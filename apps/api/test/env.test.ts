@@ -36,6 +36,10 @@ describe("parseEnv", () => {
     const env = parseEnv({ ...base, PORT: "8080", SESSION_TTL_DAYS: "7" });
     expect([env.PORT, env.SESSION_TTL_DAYS]).toEqual([8080, 7]);
   });
+  it("defaults NODE_ENV to development when unset", () => {
+    const { NODE_ENV: _omit, ...rest } = base;
+    expect(parseEnv(rest).NODE_ENV).toBe("development");
+  });
   it("rejects a missing required variable", () => {
     const { DATABASE_URL: _omit, ...rest } = base;
     expect(() => parseEnv(rest)).toThrow(/DATABASE_URL/);
