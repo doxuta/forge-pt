@@ -310,6 +310,13 @@ describe("passkey registration", () => {
     expect(same.status).toBe(200);
   });
 
+  it("refuses a body over 64 KB with 413 payload_too_large", async () => {
+    const { app } = await setup();
+    const res = await post(app, "/api/auth/login/verify", { pad: "x".repeat(64 * 1024) });
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: "payload_too_large" });
+  });
+
   it("rejects a malformed body with 400 invalid_body", async () => {
     const { app, invite } = await setup();
     const res = await post(app, "/api/auth/register/verify", {

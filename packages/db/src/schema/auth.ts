@@ -4,6 +4,7 @@ import {
   boolean,
   check,
   customType,
+  index,
   pgTable,
   text,
   timestamp,
@@ -84,5 +85,9 @@ export const webauthnChallenges = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: createdAt(),
   },
-  (t) => [check("webauthn_challenges_kind_check", sql`${t.kind} in ('register', 'login')`)],
+  (t) => [
+    check("webauthn_challenges_kind_check", sql`${t.kind} in ('register', 'login')`),
+    // issueChallenge sweeps expired rows on every options call, which anyone may hit.
+    index("webauthn_challenges_expires_at_idx").on(t.expiresAt),
+  ],
 );

@@ -15,6 +15,13 @@
       "when": 1793130585570,
       "tag": "0001_auth_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793138007350,
+      "tag": "0002_challenges_expires_at_idx",
+      "breakpoints": true
     }
   ]
 }

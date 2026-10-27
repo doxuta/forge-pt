@@ -1,5 +1,6 @@
 import type { Db } from "@forge/db";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import type { AiGateway } from "./ai/gateway.ts";
 import type { WebAuthnVerifier } from "./auth/webauthn.ts";
@@ -20,6 +21,18 @@ export type AppDeps = {
 
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
+
+  // Public via Funnel: cap buffering before any handler calls c.req.json(). WebAuthn payloads are
+  // a few KB.
+  // ponytail: no rate limiter. Behind Tailscale serve every peer is the tailscale container, so
+  // if abuse shows up add a per-IP limiter keyed on X-Forwarded-For.
+  app.use(
+    "/api/*",
+    bodyLimit({
+      maxSize: 64 * 1024,
+      onError: (c) => c.json({ error: "payload_too_large" }, 413),
+    }),
+  );
 
   app.route("/api", healthRoutes(deps));
   app.route("/api", inviteRoutes(deps));
