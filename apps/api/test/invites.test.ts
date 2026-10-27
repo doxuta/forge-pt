@@ -2,7 +2,7 @@ import { createTestDb, invites, users } from "@forge/db";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.ts";
-import { checkInvite, consumeInvite, createInvite } from "../src/auth/invites.ts";
+import { checkInvite, consumeInvite, createInvite, parseInviteArgs } from "../src/auth/invites.ts";
 import { parseEnv } from "../src/env.ts";
 
 const t0 = new Date("2026-10-28T00:00:00Z");
@@ -12,6 +12,22 @@ async function addUser(db: Awaited<ReturnType<typeof createTestDb>>, displayName
   const [u] = await db.insert(users).values({ displayName, role: "member" }).returning();
   return u!;
 }
+
+describe("invite CLI arguments", () => {
+  it("accepts a role and note, with or without the -- that pnpm forwards", () => {
+    expect(parseInviteArgs(["--", "--role", "owner", "--note", "chủ dự án"])).toEqual({
+      role: "owner",
+      note: "chủ dự án",
+    });
+    expect(parseInviteArgs(["--role", "member"])).toEqual({ role: "member", note: undefined });
+  });
+
+  it("refuses a missing or unknown role, unknown options and positionals", () => {
+    for (const args of [[], ["--role", "admin"], ["--role", "owner", "--x"], ["owner"]]) {
+      expect(parseInviteArgs(args)).toBeNull();
+    }
+  });
+});
 
 describe("invites", () => {
   it("is valid until it expires after 7 days", async () => {

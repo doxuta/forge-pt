@@ -1,5 +1,6 @@
+import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { authSessions, createTestDb, invites, passkeys, users } from "@forge/db";
-import { isoBase64URL } from "@simplewebauthn/server/helpers";
+import { isoBase64URL, isoCBOR } from "@simplewebauthn/server/helpers";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.ts";
 import { createInvite } from "../src/auth/invites.ts";
@@ -424,6 +425,85 @@ describe("passkey login", () => {
     });
     expect(replay.status).toBe(400);
     expect(await replay.json()).toEqual({ error: "challenge_expired" });
+  });
+
+  it("refuses a registration challenge at login/verify (400 challenge_expired)", async () => {
+    const { app, invite, db } = await setup();
+    await register(app, invite);
+    // A second invite yields a live register challenge while cred-1 exists.
+    const { code: second } = await createInvite(db, { role: "member", now: t0 });
+    const { body: opt } = await registerOptions(app, second);
+    const res = await post(app, "/api/auth/login/verify", {
+      challengeId: opt.challengeId,
+      response: { id: "cred-1" },
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "challenge_expired" });
+  });
+
+  it("logs in through the real @simplewebauthn/server verifier with a signed assertion", async () => {
+    const { app, db } = await setup({ webauthn: simpleWebAuthnVerifier });
+    // A software authenticator: P-256 key, stored as the COSE key a registration would store.
+    const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const jwk = publicKey.export({ format: "jwk" });
+    const cose = isoCBOR.encode(
+      new Map<number, number | Uint8Array>([
+        [1, 2], // kty: EC2
+        [3, -7], // alg: ES256
+        [-1, 1], // crv: P-256
+        [-2, isoBase64URL.toBuffer(jwk.x!)],
+        [-3, isoBase64URL.toBuffer(jwk.y!)],
+      ]),
+    );
+    const credId = isoBase64URL.fromBuffer(randomBytes(16));
+    const [u] = await db.insert(users).values({ displayName: "Tài", role: "owner" }).returning();
+    await db.insert(passkeys).values({ id: credId, userId: u!.id, publicKey: cose });
+
+    const sha256 = (data: Uint8Array | string) => createHash("sha256").update(data).digest();
+    const assertion = (challenge: string) => {
+      const clientDataJSON = Buffer.from(
+        JSON.stringify({ type: "webauthn.get", challenge, origin: "http://localhost:5173" }),
+      );
+      const counter = Buffer.alloc(4);
+      counter.writeUInt32BE(1);
+      // rpIdHash | flags UP+UV | signCount
+      const authData = Buffer.concat([sha256("localhost"), Buffer.from([0x05]), counter]);
+      const signature = sign(
+        "sha256",
+        Buffer.concat([authData, sha256(clientDataJSON)]),
+        privateKey,
+      );
+      return {
+        id: credId,
+        rawId: credId,
+        type: "public-key",
+        clientExtensionResults: {},
+        response: {
+          clientDataJSON: isoBase64URL.fromBuffer(clientDataJSON),
+          authenticatorData: isoBase64URL.fromBuffer(authData),
+          signature: isoBase64URL.fromBuffer(signature),
+        },
+      };
+    };
+
+    const opt = await json(await post(app, "/api/auth/login/options"));
+    const res = await post(app, "/api/auth/login/verify", {
+      challengeId: opt.challengeId,
+      response: assertion(opt.options.challenge),
+    });
+    expect(res.status).toBe(200);
+    expect((await json(res)).user).toMatchObject({ id: u!.id, displayName: "Tài" });
+    const [pk] = await db.select().from(passkeys);
+    expect(pk!.counter).toBe(1);
+
+    // The same signed assertion against a new challenge: the real verifier rejects it.
+    const again = await json(await post(app, "/api/auth/login/options"));
+    const replay = await post(app, "/api/auth/login/verify", {
+      challengeId: again.challengeId,
+      response: assertion(opt.options.challenge),
+    });
+    expect(replay.status).toBe(400);
+    expect(await replay.json()).toEqual({ error: "verification_failed" });
   });
 
   it("returns 400 verification_failed when the assertion does not verify", async () => {

@@ -16,7 +16,10 @@ describe("parseEnv", () => {
     ).toThrow("RP_ID phải trùng tên miền của ORIGIN");
   });
   it("rejects an ORIGIN with a trailing slash or a path", () => {
-    for (const ORIGIN of ["https://forge.tail165c5b.ts.net/", "https://forge.tail165c5b.ts.net/app"]) {
+    for (const ORIGIN of [
+      "https://forge.tail165c5b.ts.net/",
+      "https://forge.tail165c5b.ts.net/app",
+    ]) {
       expect(() => parseEnv({ ...base, ORIGIN, RP_ID: "forge.tail165c5b.ts.net" })).toThrow(
         "ORIGIN: ORIGIN chỉ gồm scheme://host[:port]",
       );

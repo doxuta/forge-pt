@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { parseArgs } from "node:util";
 import { type DbOrTx, invites } from "@forge/db";
 import { and, eq, gt, isNull } from "drizzle-orm";
 
@@ -61,4 +62,19 @@ export async function consumeInvite(
     )
     .returning({ role: invites.role });
   return row ?? null;
+}
+
+/** CLI arguments of scripts/create-invite.ts, or null when they are not usable. */
+export function parseInviteArgs(args: string[]): { role: Role; note?: string } | null {
+  try {
+    const { values } = parseArgs({
+      // pnpm forwards the `--` separator; parseArgs would treat it as "end of options".
+      args: args.filter((a) => a !== "--"),
+      options: { role: { type: "string" }, note: { type: "string" } },
+    });
+    if (values.role !== "owner" && values.role !== "member") return null;
+    return { role: values.role, note: values.note };
+  } catch {
+    return null; // unknown option or stray positional
+  }
 }
