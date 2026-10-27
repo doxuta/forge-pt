@@ -13,7 +13,8 @@ export function mockFetch(routes: Routes) {
     const route = routes[new URL(url, "http://localhost").pathname];
     if (!route) throw new TypeError("Failed to fetch");
     const [status, body] = route;
-    return new Response(JSON.stringify(body), {
+    // A 204 must not carry a body, or the Response constructor throws.
+    return new Response(status === 204 ? null : JSON.stringify(body), {
       status,
       headers: { "content-type": "application/json" },
     });

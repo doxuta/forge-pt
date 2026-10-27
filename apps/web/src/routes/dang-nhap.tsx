@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Block, BlockFooter, Button, Navbar, Page } from "konsta/react";
 import { useState } from "react";
 import { loginWithPasskey } from "../lib/auth.ts";
@@ -35,6 +35,9 @@ function Login() {
             {error}
           </p>
         )}
+        <Link to="/thu-nghiem" className="mt-4 block py-2 text-center text-accent underline">
+          Thử đồng hồ nghỉ
+        </Link>
       </Block>
       <BlockFooter>
         Forge hỗ trợ tập luyện &amp; dinh dưỡng, không thay thế tư vấn y tế.

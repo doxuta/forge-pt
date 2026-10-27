@@ -38,6 +38,16 @@ function writeCachedMe(user: User | null) {
  * and only rethrows when nothing was ever cached.
  */
 export async function fetchMe(): Promise<User> {
+  if (isLogoutPending()) {
+    // Never hand back the server's user while a logout is owed. Sent or not, the user asked to
+    // log out, so this start ends logged out (401); the flag clears only once the server agreed.
+    try {
+      await postJson("/api/auth/logout", {});
+      setLogoutPending(false);
+    } catch {}
+    writeCachedMe(null);
+    throw new ApiError(401, "logged_out");
+  }
   try {
     const { user } = await api<{ user: User }>("/api/me");
     writeCachedMe(user);
@@ -74,6 +84,31 @@ export async function registerWithPasskey(inviteCode: string, displayName: strin
     inviteCode,
     response,
   });
+  signedIn(user);
+}
+
+// Set when "Đăng xuất" could not reach the server. The server session is still alive, so
+// fetchMe must finish the logout before it trusts /api/me again.
+export const LOGOUT_PENDING_KEY = "forge.logoutPending";
+
+function setLogoutPending(on: boolean) {
+  try {
+    if (on) localStorage.setItem(LOGOUT_PENDING_KEY, "1");
+    else localStorage.removeItem(LOGOUT_PENDING_KEY);
+  } catch {}
+}
+
+function isLogoutPending(): boolean {
+  try {
+    return localStorage.getItem(LOGOUT_PENDING_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+// A fresh login supersedes any pending logout; otherwise the next start would kill the new session.
+function signedIn(user: User) {
+  setLogoutPending(false);
   writeCachedMe(user);
 }
 
@@ -81,7 +116,9 @@ export async function registerWithPasskey(inviteCode: string, displayName: strin
 export async function logout(): Promise<void> {
   try {
     await postJson("/api/auth/logout", {});
-  } catch {}
+  } catch {
+    setLogoutPending(true);
+  }
   writeCachedMe(null);
 }
 
@@ -95,5 +132,5 @@ export async function loginWithPasskey(): Promise<void> {
     challengeId,
     response,
   });
-  writeCachedMe(user);
+  signedIn(user);
 }

@@ -1,8 +1,19 @@
 import { onlineManager } from "@tanstack/react-query";
-import { fireEvent, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
-import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { LOGOUT_PENDING_KEY, ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
+
+// The passkey ceremony needs a real authenticator; the HTTP calls around it stay real.
+vi.mock("@simplewebauthn/browser", () => ({
+  startAuthentication: vi.fn(async () => ({})),
+  startRegistration: vi.fn(async () => ({})),
+}));
+
+const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
+
+const loggedCalls = (fetchMock: ReturnType<typeof mockFetch>) =>
+  fetchMock.mock.calls.filter(([url]) => String(url) === "/api/auth/logout").length;
 
 it("redirects / to /dang-nhap when /api/me answers 401", async () => {
   mockFetch({ "/api/me": [401, { error: "unauthorized" }] });
@@ -61,6 +72,64 @@ it("logs out: calls the API, drops the cached user and shows the login screen", 
   expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
   expect(localStorage.getItem(ME_STORAGE_KEY)).toBeNull();
   expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/auth/logout")).toBe(true);
+});
+
+it("finishes an offline logout before trusting the server again", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  mockFetch({}); // offline
+  renderAt("/");
+  fireEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
+  expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
+  expect(localStorage.getItem(LOGOUT_PENDING_KEY)).toBe("1");
+  cleanup();
+
+  // Back online: the old session is still valid on the server, but must not log the user back in.
+  const fetchMock = mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/auth/logout": [204, null],
+  });
+  renderAt("/");
+  expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
+  expect(loggedCalls(fetchMock)).toBe(1);
+  expect(localStorage.getItem(LOGOUT_PENDING_KEY)).toBeNull();
+  expect(localStorage.getItem(ME_STORAGE_KEY)).toBeNull();
+});
+
+it("stays logged out while a pending logout still cannot be sent", async () => {
+  localStorage.setItem(LOGOUT_PENDING_KEY, "1");
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  mockFetch({ "/api/me": [200, { user: OWNER }] }); // logout POST rejects
+  renderAt("/");
+  expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
+  expect(localStorage.getItem(LOGOUT_PENDING_KEY)).toBe("1");
+});
+
+it("a successful passkey login supersedes a pending logout", async () => {
+  localStorage.setItem(LOGOUT_PENDING_KEY, "1");
+  const fetchMock = mockFetch({
+    "/api/auth/login/options": [200, { challengeId: "c1", options: {} }],
+    "/api/auth/login/verify": [200, { user: OWNER }],
+    "/api/me": [200, { user: OWNER }],
+  });
+  renderAt("/dang-nhap");
+  fireEvent.click(await screen.findByRole("button", { name: "Đăng nhập bằng passkey" }));
+  expect(await screen.findByRole("heading", { name: "Hôm nay" })).toBeInTheDocument();
+  expect(localStorage.getItem(LOGOUT_PENDING_KEY)).toBeNull();
+  expect(loggedCalls(fetchMock)).toBe(0);
+});
+
+it("links to the gym test page from Hôm nay and from the login screen", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  mockFetch({});
+  renderAt("/");
+  expect(await screen.findByRole("link", { name: "Thử đồng hồ nghỉ" })).toHaveAttribute(
+    "href",
+    "/thu-nghiem",
+  );
+  cleanup();
+  mockFetch({ "/api/me": [401, {}] });
+  renderAt("/dang-nhap");
+  expect(await screen.findByRole("link", { name: "Thử đồng hồ nghỉ" })).toBeInTheDocument();
 });
 
 it("logs out locally even when the logout request fails offline", async () => {

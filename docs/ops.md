@@ -120,11 +120,11 @@ Chủ dự án làm trên iPhone thật. Tắt Wi-Fi, dùng 4G, để chứng mi
 
 1. [ ] Mở `https://forge.tail165c5b.ts.net` trong Safari → thấy màn "Đăng nhập Forge".
 2. [ ] Trên Mac tạo lời mời (mục "Tạo lời mời cho chủ dự án" ở trên). Mở link trên iPhone, bấm "Tạo passkey và bắt đầu", xác thực Face ID → vào màn "Hôm nay".
-3. [ ] Thêm vào màn hình chính (Chia sẻ > Thêm vào Màn hình chính). Mở từ icon → không còn thanh Safari, icon là quả tạ ấm.
+3. [ ] Thêm vào màn hình chính (Chia sẻ > Thêm vào Màn hình chính). Mở từ icon → không còn thanh Safari, icon là quả tạ ấm. Khi còn mạng, **chờ thấy "Đã sẵn sàng dùng offline"** ở lần mở đầu tiên này (service worker của app đã cài chỉ báo đúng một lần, ở lần cài đầu; bấm "Đóng" cho thông báo). Không thấy thì đợi hoặc mở lại khi còn mạng, đừng bỏ qua.
    - [ ] Nếu app hiện "Đăng nhập Forge" (đăng nhập Safari không sang app), bấm "Đăng nhập bằng passkey" và xác thực Face ID. Đây là lần thử đăng nhập passkey trong chế độ standalone.
    - [ ] Trong app đã cài, bấm "Đăng xuất" ở màn "Hôm nay" → về màn "Đăng nhập Forge". Bấm "Đăng nhập bằng passkey" lần nữa → vào lại "Hôm nay". Bước này luôn làm, kể cả khi app đã tự đăng nhập, để chắc chắn đăng nhập trong standalone chạy.
 4. [ ] Tắt hẳn app (vuốt khỏi bộ chuyển app) rồi mở lại → vẫn đăng nhập.
-5. [ ] Mở app khi còn mạng và **chờ thấy "Đã sẵn sàng dùng offline"** (service worker trong app đã cài tự tải xong dữ liệu offline; bấm "Đóng" cho thông báo). Chỉ sau đó mới bật chế độ máy bay → mở lại app vẫn được, thấy "Đang offline".
+5. [ ] Chỉ bật chế độ máy bay **sau khi đã thấy "Đã sẵn sàng dùng offline" ở bước 3** (thông báo đó không hiện lại ở các lần mở sau) → mở lại app vẫn được, thấy "Đang offline". Thử "Đăng xuất" lúc đang offline: vẫn về màn "Đăng nhập Forge"; khi có mạng lại, app hoàn tất việc đăng xuất với server và không tự đăng nhập lại.
 6. [ ] Deploy một thay đổi nhỏ trên Mac (`docker compose --env-file ~/.config/forge/forge.env -p forge up -d --build`). Sau đó **đưa app về màn hình chính rồi mở lại (hoặc vuốt tắt hẳn rồi mở lại)**; app đang nằm nền không tự điều hướng nên trình duyệt chỉ kiểm tra bản mới khi app được hiện lại → thấy "Có bản mới", bấm "Cập nhật" → nhận bản mới.
 7. [ ] Khởi động lại Mac rồi đăng nhập → trong 2 phút `curl -fsS https://forge.tail165c5b.ts.net/api/health` trả `ok`, `ai` là `up`.
 
