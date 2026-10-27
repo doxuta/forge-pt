@@ -23,13 +23,9 @@ AI_MODEL_DEFAULT=...
 
 `.env.example` trong repo chỉ liệt kê tên biến kèm giá trị giả. Thiếu `POSTGRES_PASSWORD`, `TS_AUTHKEY` hoặc `AI_MODEL_DEFAULT` thì Compose dừng ngay và báo tên biến.
 
-Mọi lệnh bên dưới chạy ở thư mục gốc của repo. Lệnh nào cũng có `--env-file` và `-p forge`:
+Mọi lệnh bên dưới chạy ở thư mục gốc của repo. Lệnh nào cũng có `--env-file` và `-p forge`.
 
-```bash
-alias forge-dc='docker compose --env-file ~/.config/forge/forge.env -p forge'
-```
-
-Đừng chạy `forge-dc config` khi không có `--quiet`, vì lệnh đó in mật khẩu ra màn hình.
+Đừng chạy `docker compose --env-file ~/.config/forge/forge.env -p forge config` khi không có `--quiet`, vì lệnh đó in mật khẩu ra màn hình.
 
 ## Việc chủ dự án làm trong Tailscale admin (một lần)
 
@@ -48,21 +44,21 @@ Mở https://login.tailscale.com/admin:
 ## Khởi động, dừng, xem log
 
 ```bash
-forge-dc up -d --build          # khởi động hoặc cập nhật sau khi pull code mới
-forge-dc ps                     # cả ba dịch vụ phải "Up", postgres phải "(healthy)"
-forge-dc logs -f api            # log API, bao gồm dòng "migrate: up to date"
-forge-dc logs -f tailscale      # log node Tailscale (có thể chứa thông tin tài khoản, đừng dán công khai)
-forge-dc exec tailscale tailscale funnel status   # phải thấy "Funnel on"
-forge-dc stop                   # dừng, giữ nguyên dữ liệu
-forge-dc down                   # dừng và xoá container, volume dữ liệu vẫn còn
+docker compose --env-file ~/.config/forge/forge.env -p forge up -d --build          # khởi động hoặc cập nhật sau khi pull code mới
+docker compose --env-file ~/.config/forge/forge.env -p forge ps                     # cả ba dịch vụ phải "Up", postgres phải "(healthy)"
+docker compose --env-file ~/.config/forge/forge.env -p forge logs -f api            # log API, bao gồm dòng "migrate: up to date"
+docker compose --env-file ~/.config/forge/forge.env -p forge logs -f tailscale      # log node Tailscale (có thể chứa thông tin tài khoản, đừng dán công khai)
+docker compose --env-file ~/.config/forge/forge.env -p forge exec tailscale tailscale funnel status   # phải thấy "Funnel on"
+docker compose --env-file ~/.config/forge/forge.env -p forge stop                   # dừng, giữ nguyên dữ liệu
+docker compose --env-file ~/.config/forge/forge.env -p forge down                   # dừng và xoá container, volume dữ liệu vẫn còn
 ```
 
 Không bao giờ chạy `down -v` hay `docker system prune` / `docker volume prune`. Docker trên máy này còn chứa dữ liệu của dự án khác, và `-v` xoá luôn database Forge.
 
-`api` dùng chung network namespace với `tailscale`. Lệnh `forge-dc restart tailscale` tự khởi động lại `api` theo. Nhưng nếu `tailscale` tự khởi động lại, ví dụ sau khi crash, thì `api` bị kẹt trong namespace cũ và Funnel trả 502. Khi đó chạy:
+`api` dùng chung network namespace với `tailscale`. Lệnh `docker compose --env-file ~/.config/forge/forge.env -p forge restart tailscale` tự khởi động lại `api` theo. Nhưng nếu `tailscale` tự khởi động lại, ví dụ sau khi crash, thì `api` bị kẹt trong namespace cũ và Funnel trả 502. Khi đó chạy:
 
 ```bash
-forge-dc up -d --force-recreate api
+docker compose --env-file ~/.config/forge/forge.env -p forge up -d --force-recreate api
 ```
 
 ## Kiểm tra
@@ -79,7 +75,7 @@ Nếu Tailscale đang chạy trên Mac, MagicDNS đưa request đi qua tailnet, 
 Chạy trong container `api`, vì container đã có sẵn `DATABASE_URL` và `ORIGIN`:
 
 ```bash
-forge-dc exec api node apps/api/scripts/create-invite.ts --role owner --note "chủ dự án"
+docker compose --env-file ~/.config/forge/forge.env -p forge exec api node apps/api/scripts/create-invite.ts --role owner --note "chủ dự án"
 # in ra https://forge.tail165c5b.ts.net/moi/<code>
 ```
 
@@ -88,5 +84,5 @@ Mở link đó trên điện thoại để đăng ký passkey. Mỗi link chỉ 
 ## Sao lưu nhanh
 
 ```bash
-forge-dc exec postgres pg_dump -U forge forge > forge-$(date +%F).sql
+docker compose --env-file ~/.config/forge/forge.env -p forge exec -T postgres pg_dump -U forge forge > forge-$(date +%F).sql
 ```
