@@ -57,6 +57,12 @@ Không bao giờ chạy `down -v` hay `docker system prune` / `docker volume pru
 
 `tailscale` và `api` là hai container độc lập trên mạng mặc định của Compose: serve gọi `api` theo tên dịch vụ (`deploy/tailscale/serve.json`). `tailscale` khởi động lại kiểu nào (lệnh `restart`, crash, Docker tự bật lại) thì `api` vẫn chạy nguyên, và health trả `ok` lại sau khoảng 10 đến 30 giây (đã thử ngày 2026-10-28 với cả `docker compose ... restart tailscale` lẫn `docker restart forge-tailscale-1`). Sau khi sửa `serve.json`, xem nó đã được nạp chưa bằng `docker compose --env-file ~/.config/forge/forge.env -p forge exec tailscale tailscale serve status` (phải thấy `proxy http://api:3000`).
 
+## Khởi động lại Mac
+
+**Việc chủ dự án phải làm một lần (bắt buộc, agent không được tự đổi):** Docker Desktop > Settings > General > bật **"Start Docker Desktop when you sign in"**. Hiện cài đặt này đang tắt (`"AutoStart": false`), nên sau mỗi lần khởi động lại (mất điện, macOS tự cập nhật) cả ba container nằm im, https://forge.tail165c5b.ts.net không vào được, và backup đêm nào cũng lỗi `postgres not ready after 5 minutes` cho tới khi có người mở Docker bằng tay.
+
+Kể cả khi đã bật, Forge và backup đêm chỉ chạy lại **sau khi chủ dự án đăng nhập vào Mac**: FileVault giữ ổ đĩa khoá tới lúc đăng nhập, còn Docker Desktop và LaunchAgent backup đều cần phiên đăng nhập của người dùng. Khởi động lại không ai đăng nhập thì Forge vẫn tắt. Các container có `restart: unless-stopped` nên tự lên khi Docker lên.
+
 ## 9router (cổng AI cục bộ)
 
 API gọi 9router tại `http://host.docker.internal:20128/v1` (đặt trong `docker-compose.yml`). 9router là dịch vụ launchd của máy Mac, không nằm trong Compose.
@@ -122,7 +128,7 @@ Chủ dự án làm trên iPhone thật. Tắt Wi-Fi, dùng 4G, để chứng mi
 4. [ ] Tắt hẳn app (vuốt khỏi bộ chuyển app) rồi mở lại → vẫn đăng nhập.
 5. [ ] Chỉ bật chế độ máy bay **sau khi đã thấy "Đã sẵn sàng dùng offline" ở bước 3** (thông báo đó không hiện lại ở các lần mở sau) → mở lại app vẫn được, thấy "Đang offline". Thử "Đăng xuất" lúc đang offline: vẫn về màn "Đăng nhập Forge"; việc đăng xuất với server được hoàn tất vào lần tiếp theo bạn mở app ở màn "Hôm nay" khi có mạng, và app không tự đăng nhập lại (sẽ thấy "Đăng nhập Forge").
 6. [ ] Deploy một thay đổi nhỏ trên Mac (`docker compose --env-file ~/.config/forge/forge.env -p forge up -d --build`). Sau đó **đưa app về màn hình chính rồi mở lại (hoặc vuốt tắt hẳn rồi mở lại)**; app đang nằm nền không tự điều hướng nên trình duyệt chỉ kiểm tra bản mới khi app được hiện lại → thấy "Có bản mới", bấm "Cập nhật" → nhận bản mới.
-7. [ ] Khởi động lại Mac rồi đăng nhập → trong 2 phút `curl -fsS https://forge.tail165c5b.ts.net/api/health` trả `ok`, `ai` là `up`.
+7. [ ] Bật "Start Docker Desktop when you sign in" trước (mục "Khởi động lại Mac" ở trên). Khởi động lại Mac rồi đăng nhập → trong 2 phút `curl -fsS https://forge.tail165c5b.ts.net/api/health` trả `ok`, `ai` là `up`.
 
 Sau khi nghiệm thu xong, làm bài thử gym theo [ops/gym-test.md](ops/gym-test.md).
 
@@ -152,7 +158,7 @@ launchctl kickstart -k gui/501/com.forge.backup                     # chạy th�
 launchctl print gui/501/com.forge.backup | grep "last exit code"    # phải ra 0
 ```
 
-Plist ghi cứng đường dẫn thư mục repo đang chứa stack (`WorkingDirectory` và đường dẫn `scripts/backup.sh`). Khi chuyển sang checkout khác (ví dụ merge nhánh rồi xoá worktree), sửa hai đường dẫn đó, chép lại vào `~/Library/LaunchAgents/`, rồi `launchctl bootout gui/501/com.forge.backup` và `bootstrap` lại. Quên bước này thì mỗi đêm backup lỗi `No such file`.
+Plist ghi cứng đường dẫn thư mục repo đang chứa stack (`WorkingDirectory` và đường dẫn `scripts/backup.sh`). Khi chuyển sang checkout khác (ví dụ merge nhánh rồi xoá worktree), làm đúng thứ tự trong mục "Chuyển sang repo chính sau khi merge" bên dưới. Quên bước này thì mỗi đêm backup lỗi `No such file`.
 
 Gỡ lịch: `launchctl bootout gui/501/com.forge.backup && rm ~/Library/LaunchAgents/com.forge.backup.plist`.
 
@@ -187,6 +193,66 @@ docker compose --env-file ~/.config/forge/forge.env -p forge exec -T postgres dr
 Khôi phục thật sau sự cố (database `forge` mất hoặc hỏng) là việc làm tay có chủ đích: khôi phục vào một database mới như trên, kiểm tra, rồi mới đổi `DATABASE_URL` hoặc đổi tên database. Script không bao giờ ghi đè `forge`.
 
 File `*.age`, `*.sql`, `*.dump*` đều bị `.gitignore` và `.dockerignore` loại. Đừng để bản sao lưu trong thư mục repo.
+
+## Chuyển sang repo chính sau khi merge
+
+Phần 0 được làm và deploy từ worktree `/Users/xuantai/forge-pt/.claude/worktrees/part0-foundation`. Stack đang chạy bám vào thư mục đó ở ba chỗ:
+
+- `forge-tailscale-1` bind-mount `<worktree>/deploy/tailscale` vào `/config`. Docker giải lại đường dẫn này mỗi lần container khởi động, nên khi worktree đã bị xoá, lần khởi động lại tiếp theo (Mac khởi động lại, Docker cập nhật, tailscale crash) không còn `serve.json`: serve và Funnel tắt mà không báo lỗi gì, iPhone không vào được Forge.
+- Nhãn `com.docker.compose.project.working_dir` của mọi container trỏ vào worktree.
+- `~/Library/LaunchAgents/com.forge.backup.plist` chạy `<worktree>/scripts/backup.sh` với `WorkingDirectory` là worktree.
+
+Dữ liệu không phụ thuộc thư mục: volume `forge_pgdata` và `forge_tsstate` đặt tên theo project `forge` (`name: forge` trong `docker-compose.yml` cộng `-p forge`), nên dựng lại stack từ checkout khác với cùng `-p forge` dùng lại đúng hai volume đó.
+
+Làm đúng thứ tự, **chỉ xoá worktree ở bước cuối**:
+
+1. Ở checkout chính, đưa `main` lên bản đã merge nhánh `worktree-part0-foundation`, rồi kiểm có đủ file:
+   ```bash
+   cd /Users/xuantai/forge-pt
+   git switch main
+   git merge --ff-only worktree-part0-foundation      # hoặc cách merge đã chọn khi kết thúc nhánh
+   ls deploy/tailscale/serve.json scripts/backup.sh deploy/launchd/com.forge.backup.plist
+   docker volume ls --filter name=forge_             # phải thấy forge_pgdata và forge_tsstate
+   ```
+2. Dựng lại cả stack từ checkout chính (cùng project `forge`, volume giữ nguyên; Forge gián đoạn vài giây):
+   ```bash
+   docker compose --env-file ~/.config/forge/forge.env -p forge up -d --build --force-recreate
+   ```
+3. Kiểm stack đã rời worktree:
+   ```bash
+   docker inspect forge-tailscale-1 --format '{{range .Mounts}}{{.Source}} {{end}}'
+   # phải chứa /Users/xuantai/forge-pt/deploy/tailscale (Docker Desktop thêm tiền tố /host_mnt), không còn .claude/worktrees
+   docker inspect forge-api-1 --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}'
+   # phải ra /Users/xuantai/forge-pt
+   docker compose --env-file ~/.config/forge/forge.env -p forge ps                  # ba dịch vụ Up, postgres (healthy)
+   docker compose --env-file ~/.config/forge/forge.env -p forge exec tailscale tailscale serve status   # Funnel on, proxy http://api:3000
+   curl -fsS --retry 15 --retry-delay 2 --retry-all-errors --max-time 5 https://forge.tail165c5b.ts.net/api/health
+   ```
+   Thêm một lần mở https://forge.tail165c5b.ts.net trên iPhone dùng 4G.
+4. Trỏ job backup sang checkout chính. File plist trong repo vẫn ghi đường dẫn worktree, nên sửa nó, commit, rồi cài lại:
+   ```bash
+   sed -i '' 's#/forge-pt/.claude/worktrees/part0-foundation#/forge-pt#g' deploy/launchd/com.forge.backup.plist
+   grep -c worktrees deploy/launchd/com.forge.backup.plist      # phải ra 0
+   git add deploy/launchd/com.forge.backup.plist
+   git commit -m "fix(ops): point the backup agent at the main checkout"
+   launchctl bootout gui/501/com.forge.backup
+   cp deploy/launchd/com.forge.backup.plist ~/Library/LaunchAgents/
+   launchctl bootstrap gui/501 ~/Library/LaunchAgents/com.forge.backup.plist
+   launchctl print gui/501/com.forge.backup | grep "working directory"   # /Users/xuantai/forge-pt
+   launchctl kickstart -k gui/501/com.forge.backup
+   ```
+   Chờ vài giây cho job chạy xong, rồi:
+   ```bash
+   launchctl print gui/501/com.forge.backup | grep "last exit code"      # phải ra 0
+   tail -1 ~/Library/Logs/forge-backup.log                             # phải là "backup: ok ..."
+   ```
+5. Chỉ khi bước 3 và 4 đều đạt mới xoá worktree (worktree đang bị khoá, nên mở khoá trước):
+   ```bash
+   cd /Users/xuantai/forge-pt
+   git worktree unlock .claude/worktrees/part0-foundation
+   git worktree remove .claude/worktrees/part0-foundation
+   ```
+   Sau đó chạy lại lệnh `curl` health ở bước 3 và `launchctl print ... | grep "last exit code"` một lần nữa.
 
 ## Postgres cho dev
 
