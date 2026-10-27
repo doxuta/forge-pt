@@ -246,8 +246,11 @@ Làm đúng thứ tự, **chỉ xoá worktree ở bước cuối**:
    launchctl print gui/501/com.forge.backup | grep "last exit code"      # phải ra 0
    tail -1 ~/Library/Logs/forge-backup.log                             # phải là "backup: ok ..."
    ```
-5. Chỉ khi bước 3 và 4 đều đạt mới xoá worktree (worktree đang bị khoá, nên mở khoá trước):
+5. Chỉ khi bước 3 và 4 đều đạt mới xoá worktree. `git worktree remove` xoá cả file bị `.gitignore` bỏ qua, mà sổ theo dõi `.superpowers/sdd/` (ledger, rulings, review) chỉ nằm trong worktree, chưa có ở checkout chính. Chép nó sang trước, kiểm bản chép, rồi mới mở khoá (worktree đang bị khoá) và xoá:
    ```bash
+   mkdir -p /Users/xuantai/forge-pt/.superpowers/sdd
+   cp -R /Users/xuantai/forge-pt/.claude/worktrees/part0-foundation/.superpowers/sdd/. /Users/xuantai/forge-pt/.superpowers/sdd/
+   ls -la /Users/xuantai/forge-pt/.superpowers/sdd /Users/xuantai/forge-pt/.superpowers/sdd/2026-10-28-forge-part0-foundation   # phải có .gitignore, progress.md
    cd /Users/xuantai/forge-pt
    git worktree unlock .claude/worktrees/part0-foundation
    git worktree remove .claude/worktrees/part0-foundation
