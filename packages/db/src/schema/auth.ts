@@ -79,8 +79,7 @@ export const webauthnChallenges = pgTable(
     challenge: text("challenge").notNull(),
     kind: text("kind").$type<ChallengeKind>().notNull(),
     inviteId: uuid("invite_id"),
-    // Registration only: the future user's id (also the WebAuthn user handle) and name.
-    userId: uuid("user_id"),
+    // Registration only: inviteId doubles as the future user's id and WebAuthn user handle.
     displayName: text("display_name"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: createdAt(),
