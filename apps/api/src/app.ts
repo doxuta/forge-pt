@@ -7,6 +7,7 @@ import type { Env } from "./env.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { inviteRoutes } from "./routes/invites.ts";
+import { serveWeb } from "./static.ts";
 
 export type AppDeps = {
   db: Db;
@@ -23,6 +24,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route("/api", healthRoutes(deps));
   app.route("/api", inviteRoutes(deps));
   app.route("/api", authRoutes(deps));
+  if (deps.env.WEB_DIST) serveWeb(app, deps.env.WEB_DIST);
 
   app.notFound((c) => c.json({ error: "not_found", message: "Không tìm thấy" }, 404));
   app.onError((err, c) => {
