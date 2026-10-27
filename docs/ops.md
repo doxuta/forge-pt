@@ -116,8 +116,8 @@ Postgres giữ dữ liệu sức khoẻ, nên bản sao lưu luôn được mã 
 
 Cách hoạt động:
 
-- `scripts/backup.sh`: chờ `pg_isready` tối đa khoảng 5 phút (sau khi Mac thức dậy Docker có thể chưa lên), chạy `pg_dump -Fc` trong container `postgres`, mã hoá bằng `age -R ~/.config/forge/backup.pub`, ghi ra file `.tmp` rồi `mv`. Đích mặc định: `~/Library/Mobile Documents/com~apple~CloudDocs/ForgeBackups/nightly/forge-YYYY-MM-DD-HHMMSS.dump.age` (iCloud Drive; tên có giờ nên không bao giờ ghi đè). Sau khi ghi xong, xoá `forge-*.dump.age` cũ hơn 30 ngày, chỉ trong thư mục đích. Lỗi nào cũng in một dòng `backup: ERROR ...` có giờ vào log; thành công thì dòng cuối là `backup: ok <file> <số byte>`.
-- **Thư mục `nightly/` do chính job launchd tạo và sở hữu.** macOS chỉ cho `/bin/bash` chạy dưới launchd liệt kê, ghi đè, xoá những file/thư mục do chính nó tạo (nhãn `com.apple.macl`); thư mục `ForgeBackups/` cấp trên và file do tiến trình khác tạo thì nó không liệt kê hay xoá được (`Operation not permitted`). Vì vậy **chạy tay/tương tác đừng ghi vào `nightly/`** (file đó job sẽ không dọn được), và không cần cấp Full Disk Access cho `/bin/bash`. Chạy tay thì ghi chỗ khác bằng biến `FORGE_BACKUP_DEST` (xem mục "Chạy tay")
+- `scripts/backup.sh`: chờ `pg_isready` tối đa khoảng 5 phút (sau khi Mac thức dậy Docker có thể chưa lên), chạy `pg_dump -Fc` trong container `postgres`, mã hoá bằng `age -R ~/.config/forge/backup.pub`, ghi ra file `.tmp` rồi `mv`. Đích (theo `FORGE_BACKUP_DEST`, ở plist là): `~/Library/Mobile Documents/com~apple~CloudDocs/ForgeBackups/nightly/forge-YYYY-MM-DD-HHMMSS.dump.age` (iCloud Drive; tên có giờ nên không bao giờ ghi đè). Sau khi ghi xong, xoá `forge-*.dump.age` cũ hơn 30 ngày, chỉ trong thư mục đích. Lỗi nào cũng in một dòng `backup: ERROR ...` có giờ vào log; thành công thì dòng cuối là `backup: ok <file> <số byte>`.
+- **Thư mục `nightly/` do chính job launchd tạo và sở hữu.** macOS chỉ cho `/bin/bash` chạy dưới launchd liệt kê, ghi đè, xoá những file/thư mục do chính nó tạo (nhãn `com.apple.macl`); thư mục `ForgeBackups/` cấp trên và file do tiến trình khác tạo thì nó không liệt kê hay xoá được (`Operation not permitted`). Vì vậy **chạy tay/tương tác đừng ghi vào `nightly/`** (file đó job sẽ không dọn được), và không cần cấp Full Disk Access cho `/bin/bash`. `FORGE_BACKUP_DEST` (đường dẫn tuyệt đối, bắt buộc, script không có giá trị mặc định) chọn thư mục đích: plist đặt nó là `nightly/`, còn chạy tay thì phải trỏ chỗ khác (xem mục "Chạy tay").
 - `deploy/launchd/com.forge.backup.plist`: chạy script lúc 03:00 mỗi ngày. Nếu Mac ngủ đúng giờ đó, launchd chạy bù khi máy thức. Nếu Mac tắt hẳn thì lần đó bị bỏ qua. Plist đặt sẵn `PATH` (launchd không có PATH của shell) và `WorkingDirectory`; log ở `~/Library/Logs/forge-backup.log`.
 - Hai khoá age nằm ở `~/.config/forge/` (chmod 600, ngoài repo): `backup.pub` để mã hoá, `backup.key` để giải mã. **`backup.key` là bí mật.** Mất nó thì mọi bản sao lưu thành rác; lộ nó thì ai có file `.age` cũng đọc được dữ liệu.
 
@@ -146,7 +146,7 @@ Ghi vào thư mục riêng, không phải `nightly/` (xem trên). Bản dump v�
 
 ```bash
 mkdir -p ~/.config/forge/backups && chmod 700 ~/.config/forge/backups
-FORGE_BACKUP_DEST=~/.config/forge/backups ./scripts/backup.sh
+FORGE_BACKUP_DEST="$HOME/.config/forge/backups" ./scripts/backup.sh
 ```
 
 Bản của job: `ls ~/Library/Mobile\ Documents/com~apple~CloudDocs/ForgeBackups/nightly/` (liệt kê từ Terminal thì được).

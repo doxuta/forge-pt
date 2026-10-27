@@ -4,9 +4,10 @@
 #
 # The plaintext dump only exists in pipes: container stdout -> age -> .tmp file.
 #
-# Default destination is .../ForgeBackups/nightly/, a folder the launchd job creates
-# itself. macOS only lets the job list/prune/replace files it created (com.apple.macl),
-# so manual runs must NOT write there: set FORGE_BACKUP_DEST to another folder, e.g.
+# FORGE_BACKUP_DEST (absolute path, required) is the destination folder. The plist sets it
+# to .../ForgeBackups/nightly/, a folder the launchd job creates itself. macOS only lets the
+# job list/prune/replace files it created (com.apple.macl), so manual runs must NOT write
+# there; use another folder, e.g.
 #   FORGE_BACKUP_DEST="$HOME/.config/forge/backups" ./scripts/backup.sh
 set -euo pipefail
 
@@ -15,10 +16,18 @@ cd "$(dirname "$0")/.."
 
 COMPOSE=(docker compose --env-file "$HOME/.config/forge/forge.env" -p forge)
 RECIPIENTS="$HOME/.config/forge/backup.pub"
-DEST_DIR="${FORGE_BACKUP_DEST:-$HOME/Library/Mobile Documents/com~apple~CloudDocs/ForgeBackups/nightly}"
+DEST_DIR="${FORGE_BACKUP_DEST:-}"
 KEEP_DAYS=30
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') backup: $*"; }
+
+case "$DEST_DIR" in
+  /?*) ;;
+  *)
+    log "ERROR FORGE_BACKUP_DEST must be set to an absolute path (got '${DEST_DIR}'). Usage: FORGE_BACKUP_DEST=/abs/dir $0"
+    exit 2
+    ;;
+esac
 
 TMP=""
 FAIL_LINE=""
@@ -51,7 +60,7 @@ mv "$TMP" "$OUT"
 TMP=""
 
 # Prune only inside DEST_DIR, only our own file pattern, only after a successful write.
-find "$DEST_DIR" -maxdepth 1 -name 'forge-*.dump.age' -mtime +"$KEEP_DAYS" -print -delete |
+find "$DEST_DIR" -mindepth 1 -maxdepth 1 -type f -name 'forge-*.dump.age' -mtime +"$KEEP_DAYS" -print -delete |
   while read -r old; do log "pruned $old"; done
 
 log "ok $OUT $(wc -c < "$OUT" | tr -d ' ')"
