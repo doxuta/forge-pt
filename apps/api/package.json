@@ -8,5 +8,12 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.5"
+  },
+  "dependencies": {
+    "@forge/db": "workspace:*",
+    "@hono/node-server": "^2.1.5",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.14",
+    "zod": "^4.6.7"
   }
 }

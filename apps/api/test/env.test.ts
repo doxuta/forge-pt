@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { parseEnv } from "../src/env.ts";
+
+const base = {
+  NODE_ENV: "test",
+  DATABASE_URL: "postgres://x",
+  ORIGIN: "http://localhost:5173",
+  RP_ID: "localhost",
+  AI_MODEL_DEFAULT: "gemini-default",
+};
+
+describe("parseEnv", () => {
+  it("rejects an RP_ID that differs from the ORIGIN host", () => {
+    expect(() =>
+      parseEnv({ ...base, ORIGIN: "https://forge.tail165c5b.ts.net", RP_ID: "localhost" }),
+    ).toThrow("RP_ID phải trùng tên miền của ORIGIN");
+  });
+  it("fills every AI route from AI_MODEL_DEFAULT and applies overrides", () => {
+    const env = parseEnv({ ...base, AI_MODEL_FOOD_PHOTO: "gemini-vision" });
+    expect(env.AI_MODELS.food_text).toBe("gemini-default");
+    expect(env.AI_MODELS.food_photo).toBe("gemini-vision");
+  });
+  it("applies defaults", () => {
+    const env = parseEnv(base);
+    expect([env.PORT, env.SESSION_TTL_DAYS, env.AI_BASE_URL]).toEqual([
+      3000,
+      30,
+      "http://127.0.0.1:20128/v1",
+    ]);
+    expect(env.RP_NAME).toBe("Forge");
+  });
+  it("strips a trailing slash from AI_BASE_URL", () => {
+    expect(parseEnv({ ...base, AI_BASE_URL: "http://x/v1/" }).AI_BASE_URL).toBe("http://x/v1");
+  });
+  it("coerces PORT and SESSION_TTL_DAYS from strings", () => {
+    const env = parseEnv({ ...base, PORT: "8080", SESSION_TTL_DAYS: "7" });
+    expect([env.PORT, env.SESSION_TTL_DAYS]).toEqual([8080, 7]);
+  });
+  it("rejects a missing required variable", () => {
+    const { DATABASE_URL: _omit, ...rest } = base;
+    expect(() => parseEnv(rest)).toThrow(/DATABASE_URL/);
+  });
+});
