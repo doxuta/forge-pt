@@ -75,16 +75,16 @@ API gọi 9router tại `http://host.docker.internal:20128/v1` (đặt trong `do
 
 ### Key và model
 
-- `GET /v1/models` mở không cần key, còn `POST /v1/chat/completions` không key trả `401`. Vì vậy `/api/health` báo `"ai":"up"` ngay cả khi key sai: health chỉ ping `/models`.
+- `GET /v1/models` mở không cần key, còn `POST /v1/chat/completions` không key trả `401`. Vì vậy `/api/health` báo `"ai":"up"` khi chưa có key: health chỉ ping `/models`.
 - Tên model có tiền tố nhà cung cấp, ví dụ `gemini/gemini-3.8-flash`. Forge không dùng nhóm `cc/` (gói Claude).
 
 ### Việc chủ dự án làm (chưa làm, Task 10 Bước 3 đến 5 đang chờ)
 
 1. Mở `http://127.0.0.1:20128` trên Mac, đăng nhập dashboard, vào mục **Endpoint & Key**, tạo key mới tên `forge`. Không dùng lại key của công cụ khác.
-2. Sửa `~/.config/forge/forge.env` (chmod 600): đặt `AI_API_KEY=<key vừa tạo>` và `AI_MODEL_DEFAULT=<model Gemini>`. Hiện cả hai còn là `REPLACE_LATER_TASK_10`. Danh sách model: `curl -fsS http://127.0.0.1:20128/v1/models` (chọn id bắt đầu bằng `gemini/`; ứng viên: `gemini/gemini-3.8-flash`). Đừng dán key vào chat hay commit.
+2. Sửa `~/.config/forge/forge.env` (chmod 600): đặt `AI_API_KEY=<key vừa tạo>` và `AI_MODEL_DEFAULT=<model Gemini>`. Placeholder ban đầu của cả hai là `REPLACE_LATER_TASK_10`. Danh sách model: `curl -fsS http://127.0.0.1:20128/v1/models` (chọn id bắt đầu bằng `gemini/`; ứng viên: `gemini/gemini-3.8-flash`). Đừng dán key vào chat hay commit.
 3. Nạp lại cấu hình: `docker compose --env-file ~/.config/forge/forge.env -p forge up -d --force-recreate api` (`restart` không đọc lại env file).
 4. Kiểm: `curl -fsS https://forge.tail165c5b.ts.net/api/health` ra `"ai":"up"`. Kiểm key thật bằng một lần gọi chat/completions có header `authorization: Bearer <key>`: phải ra `200`, không phải `401`.
-5. Sau đó chạy tiếp Bước 4 (thử `json_schema` và ảnh, ghi kết quả bên dưới) và Bước 5 (tắt thử: `launchctl bootout gui/501/ai.9router`, health phải ra `"ai":"down"` trong 3 giây với `"ok":true`; bật lại: `launchctl bootstrap gui/501 ~/Library/LaunchAgents/ai.9router.plist`).
+5. Sau đó chạy tiếp Bước 4 (thử `json_schema` và ảnh, ghi kết quả bên dưới) và Bước 5 (tắt thử: `launchctl bootout gui/501/ai.9router`, health phải ra `"ai":"down"` trong 3 giây với `"ok":true`; bật lại: `launchctl bootstrap gui/501 /Users/xuantai/Library/LaunchAgents/ai.9router.plist`). Watchdog đang tắt, nên chạy lại đúng lệnh `bootstrap` này là cách duy nhất để 9router sống lại sau bootout; quên bước này thì Forge mất AI.
 
 ### Kết quả thử model (Bước 4)
 
