@@ -77,6 +77,14 @@ export async function registerWithPasskey(inviteCode: string, displayName: strin
   writeCachedMe(user);
 }
 
+// Clears the local user even when the POST fails (offline): the user must always reach login.
+export async function logout(): Promise<void> {
+  try {
+    await postJson("/api/auth/logout", {});
+  } catch {}
+  writeCachedMe(null);
+}
+
 export async function loginWithPasskey(): Promise<void> {
   const { challengeId, options } = await postJson<{
     challengeId: string;

@@ -1,6 +1,7 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
-import { Block, Navbar, Page } from "konsta/react";
-import { meQueryOptions } from "../lib/auth.ts";
+import { useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { Block, Button, Navbar, Page } from "konsta/react";
+import { logout, meQueryOptions } from "../lib/auth.ts";
 
 export const Route = createFileRoute("/")({
   // fetchMe only throws on a definite 401 or when offline with nothing cached.
@@ -15,10 +16,24 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+
+  async function onLogout() {
+    await logout();
+    queryClient.clear();
+    await navigate({ to: "/dang-nhap" });
+  }
+
   return (
     <Page>
       <Navbar title={<h1>Hôm nay</h1>} />
       <Block>Chưa có buổi tập. Phần 1 sẽ thêm giáo án.</Block>
+      <Block>
+        <Button large outline onClick={onLogout}>
+          Đăng xuất
+        </Button>
+      </Block>
     </Page>
   );
 }

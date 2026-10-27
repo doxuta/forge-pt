@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
@@ -47,4 +47,27 @@ it("falls back to the login screen when offline with nothing cached", async () =
   mockFetch({});
   renderAt("/");
   expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
+});
+
+it("logs out: calls the API, drops the cached user and shows the login screen", async () => {
+  const user = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(user));
+  const fetchMock = mockFetch({
+    "/api/me": [200, { user }],
+    "/api/auth/logout": [204, null],
+  });
+  renderAt("/");
+  fireEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
+  expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
+  expect(localStorage.getItem(ME_STORAGE_KEY)).toBeNull();
+  expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/auth/logout")).toBe(true);
+});
+
+it("logs out locally even when the logout request fails offline", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify({ id: "u1", displayName: "Tài" }));
+  mockFetch({}); // every request rejects: offline
+  renderAt("/");
+  fireEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
+  expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
+  expect(localStorage.getItem(ME_STORAGE_KEY)).toBeNull();
 });

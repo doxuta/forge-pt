@@ -55,6 +55,21 @@ it("calls updateServiceWorker(true) when the user taps Cập nhật", () => {
   expect(onUpdate).toHaveBeenCalledOnce();
 });
 
+it("shows the offline-ready message until dismissed", () => {
+  const onDismiss = vi.fn();
+  render(
+    <UpdatePrompt
+      needRefresh={false}
+      onUpdate={() => {}}
+      offlineReady
+      onDismissOfflineReady={onDismiss}
+    />,
+  );
+  expect(screen.getByText("Đã sẵn sàng dùng offline")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+  expect(onDismiss).toHaveBeenCalledOnce();
+});
+
 it("renders nothing when no update is waiting", () => {
   render(<UpdatePrompt needRefresh={false} onUpdate={() => {}} />);
   expect(screen.queryByText("Có bản mới")).toBeNull();

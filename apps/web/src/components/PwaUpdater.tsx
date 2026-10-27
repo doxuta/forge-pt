@@ -6,11 +6,19 @@ import { UpdatePrompt } from "./UpdatePrompt.tsx";
 export function PwaUpdater() {
   const {
     needRefresh: [needRefresh],
+    offlineReady: [offlineReady, setOfflineReady],
     updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(_swUrl, r) {
       if (r) watchForUpdates(r);
     },
   });
-  return <UpdatePrompt needRefresh={needRefresh} onUpdate={() => updateServiceWorker(true)} />;
+  return (
+    <UpdatePrompt
+      needRefresh={needRefresh}
+      onUpdate={() => updateServiceWorker(true)}
+      offlineReady={offlineReady}
+      onDismissOfflineReady={() => setOfflineReady(false)}
+    />
+  );
 }
