@@ -6,7 +6,7 @@ Forge chạy trên Mac của chủ dự án bằng Docker Desktop, gồm ba dị
 |---|---|---|
 | `postgres` | Postgres 18, dữ liệu ở volume `forge_pgdata` | Chỉ mở `127.0.0.1:54329` cho máy Mac. Cổng 5432 là của Postgres khác, không đụng. |
 | `tailscale` | Node Tailscale tên `forge`, bật Funnel | Trạng thái node ở volume `forge_tsstate`. Cấu hình serve ở `deploy/tailscale/serve.json`. |
-| `api` | API Hono + bản build web (`apps/web/dist`) | Dùng chung mạng của `tailscale`. Lúc khởi động chạy migration trước, rồi mới chạy API. |
+| `api` | API Hono + bản build web (`apps/web/dist`) | Ở mạng mặc định của Compose, không mở cổng nào ra máy Mac; `tailscale` serve chuyển tiếp tới `http://api:3000`. Lúc khởi động chạy migration trước, rồi mới chạy API. |
 
 Địa chỉ công khai: **https://forge.tail165c5b.ts.net**
 
@@ -55,11 +55,7 @@ docker compose --env-file ~/.config/forge/forge.env -p forge down               
 
 Không bao giờ chạy `down -v` hay `docker system prune` / `docker volume prune`. Docker trên máy này còn chứa dữ liệu của dự án khác, và `-v` xoá luôn database Forge.
 
-`api` dùng chung network namespace với `tailscale`. Lệnh `docker compose --env-file ~/.config/forge/forge.env -p forge restart tailscale` tự khởi động lại `api` theo. Nhưng nếu `tailscale` tự khởi động lại, ví dụ sau khi crash, thì `api` bị kẹt trong namespace cũ và Funnel trả 502. Khi đó chạy:
-
-```bash
-docker compose --env-file ~/.config/forge/forge.env -p forge up -d --force-recreate api
-```
+`tailscale` và `api` là hai container độc lập trên mạng mặc định của Compose: serve gọi `api` theo tên dịch vụ (`deploy/tailscale/serve.json`). `tailscale` khởi động lại kiểu nào (lệnh `restart`, crash, Docker tự bật lại) thì `api` vẫn chạy nguyên, và health trả `ok` lại sau khoảng 10 đến 30 giây (đã thử ngày 2026-10-28 với cả `docker compose ... restart tailscale` lẫn `docker restart forge-tailscale-1`). Sau khi sửa `serve.json`, xem nó đã được nạp chưa bằng `docker compose --env-file ~/.config/forge/forge.env -p forge exec tailscale tailscale serve status` (phải thấy `proxy http://api:3000`).
 
 ## 9router (cổng AI cục bộ)
 

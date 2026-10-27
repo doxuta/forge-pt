@@ -43,12 +43,9 @@ services:
     build: .
     restart: unless-stopped
     init: true
-    # Shares the tailscale container's network: serve proxies to 127.0.0.1:3000 here.
-    network_mode: service:tailscale
+    # No published ports: tailscale serve reaches it over the default compose network as
+    # http://api:3000, so a tailscale restart of any kind leaves it reachable.
     depends_on:
-      tailscale:
-        condition: service_started
-        restart: true
       postgres:
         condition: service_healthy
     environment:

@@ -16,7 +16,7 @@ const app = createApp({
   now: () => new Date(),
 });
 
-// 0.0.0.0: in the container, Tailscale serve proxies to 127.0.0.1:3000 in the shared netns.
+// 0.0.0.0: Tailscale serve reaches the container over the compose network (http://api:3000).
 serve({ fetch: app.fetch, port: env.PORT, hostname: "0.0.0.0" }, ({ port }) => {
   console.log(`forge api listening on :${port}`);
 });
