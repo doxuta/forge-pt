@@ -1,0 +1,9 @@
+/**
+ * Seconds of rest left, computed from timestamps so a locked or throttled phone cannot drift.
+ * Rounds up: the display only reads 0 once the rest is really over, never while time remains.
+ * Clamped to [0, restSec], so a clock that moves backwards cannot show more than the full rest.
+ */
+export function remainingSec(startedAtMs: number, restSec: number, nowMs: number): number {
+  const leftMs = startedAtMs + restSec * 1000 - nowMs;
+  return Math.min(restSec, Math.max(0, Math.ceil(leftMs / 1000)));
+}

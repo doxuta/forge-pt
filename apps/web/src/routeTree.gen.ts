@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DangNhapRouteImport } from './routes/dang-nhap'
+import { Route as ThuNghiemRouteImport } from './routes/thu-nghiem'
 import { Route as MoiCodeRouteImport } from './routes/moi.$code'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +24,11 @@ const DangNhapRoute = DangNhapRouteImport.update({
   path: '/dang-nhap',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ThuNghiemRoute = ThuNghiemRouteImport.update({
+  id: '/thu-nghiem',
+  path: '/thu-nghiem',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MoiCodeRoute = MoiCodeRouteImport.update({
   id: '/moi/$code',
   path: '/moi/$code',
@@ -32,30 +38,34 @@ const MoiCodeRoute = MoiCodeRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/dang-nhap': typeof DangNhapRoute
+  '/thu-nghiem': typeof ThuNghiemRoute
   '/moi/$code': typeof MoiCodeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/dang-nhap': typeof DangNhapRoute
+  '/thu-nghiem': typeof ThuNghiemRoute
   '/moi/$code': typeof MoiCodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/dang-nhap': typeof DangNhapRoute
+  '/thu-nghiem': typeof ThuNghiemRoute
   '/moi/$code': typeof MoiCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/dang-nhap' | '/moi/$code'
+  fullPaths: '/' | '/dang-nhap' | '/thu-nghiem' | '/moi/$code'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/dang-nhap' | '/moi/$code'
-  id: '__root__' | '/' | '/dang-nhap' | '/moi/$code'
+  to: '/' | '/dang-nhap' | '/thu-nghiem' | '/moi/$code'
+  id: '__root__' | '/' | '/dang-nhap' | '/thu-nghiem' | '/moi/$code'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DangNhapRoute: typeof DangNhapRoute
+  ThuNghiemRoute: typeof ThuNghiemRoute
   MoiCodeRoute: typeof MoiCodeRoute
 }
 
@@ -75,6 +85,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DangNhapRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/thu-nghiem': {
+      id: '/thu-nghiem'
+      path: '/thu-nghiem'
+      fullPath: '/thu-nghiem'
+      preLoaderRoute: typeof ThuNghiemRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/moi/$code': {
       id: '/moi/$code'
       path: '/moi/$code'
@@ -88,6 +105,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DangNhapRoute: DangNhapRoute,
+  ThuNghiemRoute: ThuNghiemRoute,
   MoiCodeRoute: MoiCodeRoute,
 }
 export const routeTree = rootRouteImport
