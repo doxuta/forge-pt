@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import type { AiGateway } from "./ai/gateway.ts";
 import type { Env } from "./env.ts";
 import { healthRoutes } from "./routes/health.ts";
+import { inviteRoutes } from "./routes/invites.ts";
 
 export type AppDeps = { db: Db; env: Env; ai: AiGateway; now: () => Date };
 
@@ -11,6 +12,7 @@ export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
 
   app.route("/api", healthRoutes(deps));
+  app.route("/api", inviteRoutes(deps));
 
   app.notFound((c) => c.json({ error: "not_found", message: "Không tìm thấy" }, 404));
   app.onError((err, c) => {

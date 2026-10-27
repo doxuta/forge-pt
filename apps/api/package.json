@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "invite:create": "node --env-file-if-exists=../../.env scripts/create-invite.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.5"
