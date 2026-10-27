@@ -23,6 +23,14 @@ export class AiUnavailableError extends Error {
   }
 }
 
+/** The reply hit max_tokens: a cut-off string, never a usable answer. */
+export class AiTruncatedError extends AiUnavailableError {
+  constructor(message: string) {
+    super(message);
+    this.name = "AiTruncatedError";
+  }
+}
+
 const PING_TIMEOUT_MS = 3000;
 const CHAT_TIMEOUT_MS = 60000;
 
@@ -75,8 +83,15 @@ export function createAiGateway(opts: {
 
       // Router output is untrusted: anything but a string reply counts as unavailable.
       const data: unknown = await res.json().catch(() => undefined);
-      const content = (data as { choices?: Array<{ message?: { content?: unknown } }> } | undefined)
-        ?.choices?.[0]?.message?.content;
+      const choice = (
+        data as
+          | { choices?: Array<{ finish_reason?: unknown; message?: { content?: unknown } }> }
+          | undefined
+      )?.choices?.[0];
+      if (choice?.finish_reason === "length") {
+        throw new AiTruncatedError("9router reply truncated (finish_reason=length)");
+      }
+      const content = choice?.message?.content;
       if (typeof content !== "string") throw new AiUnavailableError("9router returned no content");
       return content;
     },

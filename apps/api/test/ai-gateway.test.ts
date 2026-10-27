@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { AiUnavailableError, createAiGateway } from "../src/ai/gateway.ts";
+import { AiTruncatedError, AiUnavailableError, createAiGateway } from "../src/ai/gateway.ts";
 
 const models = {
   food_text: "m-text",
@@ -54,6 +54,33 @@ describe("ai gateway", () => {
       type: "json_schema",
       json_schema: { name: "out", schema: { type: "object" }, strict: true },
     });
+  });
+
+  it("uses a 3 s timeout for ping and 60 s for chat by default", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    try {
+      const fetch = vi.fn<Fetch>(async () => ok({ choices: [{ message: { content: "x" } }] }));
+      const ai = createAiGateway({ baseUrl: "http://r/v1", models, fetch });
+      await ai.ping();
+      expect(timeout).toHaveBeenLastCalledWith(3000);
+      await ai.chat("explain", [{ role: "user", content: "x" }]);
+      expect(timeout).toHaveBeenLastCalledWith(60000);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  it("throws AiTruncatedError (an AiUnavailableError) when the reply hit max_tokens", async () => {
+    const ai = createAiGateway({
+      baseUrl: "http://r/v1",
+      models,
+      fetch: vi.fn<Fetch>(async () =>
+        ok({ choices: [{ finish_reason: "length", message: { content: '{"kcal": 4' } }] }),
+      ),
+    });
+    const reply = ai.chat("food_text", [{ role: "user", content: "x" }], { maxTokens: 5 });
+    await expect(reply).rejects.toBeInstanceOf(AiTruncatedError);
+    await expect(reply).rejects.toBeInstanceOf(AiUnavailableError);
   });
 
   it("throws AiUnavailableError on a non-2xx answer", async () => {
