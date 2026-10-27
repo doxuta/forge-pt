@@ -21,6 +21,22 @@ KEEP_DAYS=30
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') backup: $*"; }
 
+TMP=""
+FAIL_LINE=""
+on_exit() {
+  local rc=$?
+  if [ -n "$TMP" ]; then rm -f "$TMP"; fi
+  if [ "$rc" -ne 0 ]; then
+    log "ERROR exit $rc (line ${FAIL_LINE:-?})"
+    # Best effort: nobody reads the log, so also raise a macOS notification. It may be
+    # suppressed (Focus, notification settings) and must never change the exit code.
+    osascript -e "display notification \"Sao lưu Forge lỗi (exit $rc). Xem ~/Library/Logs/forge-backup.log\" with title \"Forge\"" >/dev/null 2>&1 || true
+  fi
+  exit "$rc"
+}
+trap 'FAIL_LINE=$LINENO' ERR
+trap on_exit EXIT
+
 case "$DEST_DIR" in
   /?*) ;;
   *)
@@ -28,11 +44,6 @@ case "$DEST_DIR" in
     exit 2
     ;;
 esac
-
-TMP=""
-FAIL_LINE=""
-trap 'FAIL_LINE=$LINENO' ERR
-trap 'rc=$?; if [ -n "$TMP" ]; then rm -f "$TMP"; fi; if [ "$rc" -ne 0 ]; then log "ERROR exit $rc (line ${FAIL_LINE:-?})"; fi; exit "$rc"' EXIT
 
 # After a wake from sleep Docker may not be up yet: wait up to ~5 minutes.
 log "waiting for postgres"
