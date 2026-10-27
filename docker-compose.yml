@@ -1,0 +1,67 @@
+# Forge on the owner's Mac. Secrets come from an env file outside the repo:
+#   docker compose --env-file ~/.config/forge/forge.env -p forge up -d --build
+# See docs/ops.md.
+name: forge
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: forge
+      POSTGRES_DB: forge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the env file}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    ports:
+      - "127.0.0.1:54329:5432"
+    healthcheck:
+      # Probe TCP, not the socket: the first-boot init server listens on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "forge", "-d", "forge"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  tailscale:
+    image: tailscale/tailscale:v1.104.2
+    hostname: forge
+    restart: unless-stopped
+    environment:
+      TS_HOSTNAME: forge
+      TS_AUTHKEY: ${TS_AUTHKEY:?set TS_AUTHKEY in the env file}
+      # Use the key only for the first login; later starts reuse the saved node state.
+      TS_AUTH_ONCE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tsstate:/var/lib/tailscale
+      # Mount the directory: containerboot watches it, and a missing file silently disables serve.
+      - ./deploy/tailscale:/config:ro
+
+  api:
+    build: .
+    restart: unless-stopped
+    init: true
+    # Shares the tailscale container's network: serve proxies to 127.0.0.1:3000 here.
+    network_mode: service:tailscale
+    depends_on:
+      tailscale:
+        condition: service_started
+        restart: true
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_URL: postgres://forge:${POSTGRES_PASSWORD}@postgres:5432/forge
+      ORIGIN: https://forge.tail165c5b.ts.net
+      RP_ID: forge.tail165c5b.ts.net
+      AI_BASE_URL: http://host.docker.internal:20128/v1
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL_DEFAULT: ${AI_MODEL_DEFAULT:?set AI_MODEL_DEFAULT in the env file}
+      WEB_DIST: /app/apps/web/dist
+
+volumes:
+  pgdata:
+  tsstate:
