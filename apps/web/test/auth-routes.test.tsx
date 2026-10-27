@@ -118,6 +118,22 @@ it("a successful passkey login supersedes a pending logout", async () => {
   expect(loggedCalls(fetchMock)).toBe(0);
 });
 
+it("a successful passkey registration supersedes a pending logout", async () => {
+  localStorage.setItem(LOGOUT_PENDING_KEY, "1");
+  const fetchMock = mockFetch({
+    "/api/invites/abc": [200, { status: "valid" }],
+    "/api/auth/register/options": [200, { challengeId: "c1", options: {} }],
+    "/api/auth/register/verify": [200, { user: OWNER }],
+    "/api/me": [200, { user: OWNER }],
+  });
+  renderAt("/moi/abc");
+  fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Tài" } });
+  fireEvent.click(screen.getByRole("button", { name: "Tạo passkey và bắt đầu" }));
+  expect(await screen.findByRole("heading", { name: "Hôm nay" })).toBeInTheDocument();
+  expect(localStorage.getItem(LOGOUT_PENDING_KEY)).toBeNull();
+  expect(loggedCalls(fetchMock)).toBe(0);
+});
+
 it("links to the gym test page from Hôm nay and from the login screen", async () => {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   mockFetch({});

@@ -63,7 +63,7 @@ function GymTest() {
     }
   }, []);
 
-  // Create or resume the shared context. Only works inside a gesture (tap or pointerdown) on iOS.
+  // Create or resume the shared context. Only works inside a gesture (tap, pointerup or touchend) on iOS.
   const unlockAudio = useCallback(async () => {
     if (typeof AudioContext === "undefined") return setAudioState("không hỗ trợ");
     if (!ctxRef.current) {
@@ -117,7 +117,8 @@ function GymTest() {
     beepedRef.current = false;
     startedRef.current = true;
     setNow(t);
-    setRun({ startedAt: t, restSec });
+    // Read the checkbox, not the render-scope restSec (frozen to the previous run once one exists).
+    setRun({ startedAt: t, restSec: shortRest ? 10 : 90 });
     // Both start inside the tap and do not wait for each other (a resume() can hang while interrupted).
     void unlockAudio();
     void requestWakeLock();
@@ -149,19 +150,22 @@ function GymTest() {
       if (startedRef.current && !lockRef.current) void requestWakeLock();
     };
     // After a lock/unlock the context is suspended or interrupted: any touch re-arms it without
-    // touching the timer.
-    const onPointerDown = () => {
+    // touching the timer. On touch screens only pointerup/touchend count as user activation
+    // (pointerdown does for mouse only); resume() is idempotent, so listening to both is safe.
+    const rearm = () => {
       if (ctxRef.current && ctxRef.current.state !== "running") void unlockAudio();
     };
     const sync = () => setOnline(navigator.onLine);
     document.addEventListener("visibilitychange", onVisibility);
-    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("pointerup", rearm);
+    document.addEventListener("touchend", rearm);
     window.addEventListener("online", sync);
     window.addEventListener("offline", sync);
     return () => {
       unmountedRef.current = true;
       document.removeEventListener("visibilitychange", onVisibility);
-      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("pointerup", rearm);
+      document.removeEventListener("touchend", rearm);
       window.removeEventListener("online", sync);
       window.removeEventListener("offline", sync);
       void lockRef.current?.release();

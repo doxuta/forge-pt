@@ -124,7 +124,7 @@ Chủ dự án làm trên iPhone thật. Tắt Wi-Fi, dùng 4G, để chứng mi
    - [ ] Nếu app hiện "Đăng nhập Forge" (đăng nhập Safari không sang app), bấm "Đăng nhập bằng passkey" và xác thực Face ID. Đây là lần thử đăng nhập passkey trong chế độ standalone.
    - [ ] Trong app đã cài, bấm "Đăng xuất" ở màn "Hôm nay" → về màn "Đăng nhập Forge". Bấm "Đăng nhập bằng passkey" lần nữa → vào lại "Hôm nay". Bước này luôn làm, kể cả khi app đã tự đăng nhập, để chắc chắn đăng nhập trong standalone chạy.
 4. [ ] Tắt hẳn app (vuốt khỏi bộ chuyển app) rồi mở lại → vẫn đăng nhập.
-5. [ ] Chỉ bật chế độ máy bay **sau khi đã thấy "Đã sẵn sàng dùng offline" ở bước 3** (thông báo đó không hiện lại ở các lần mở sau) → mở lại app vẫn được, thấy "Đang offline". Thử "Đăng xuất" lúc đang offline: vẫn về màn "Đăng nhập Forge"; khi có mạng lại, app hoàn tất việc đăng xuất với server và không tự đăng nhập lại.
+5. [ ] Chỉ bật chế độ máy bay **sau khi đã thấy "Đã sẵn sàng dùng offline" ở bước 3** (thông báo đó không hiện lại ở các lần mở sau) → mở lại app vẫn được, thấy "Đang offline". Thử "Đăng xuất" lúc đang offline: vẫn về màn "Đăng nhập Forge"; việc đăng xuất với server được hoàn tất vào lần tiếp theo bạn mở app ở màn "Hôm nay" khi có mạng, và app không tự đăng nhập lại (sẽ thấy "Đăng nhập Forge").
 6. [ ] Deploy một thay đổi nhỏ trên Mac (`docker compose --env-file ~/.config/forge/forge.env -p forge up -d --build`). Sau đó **đưa app về màn hình chính rồi mở lại (hoặc vuốt tắt hẳn rồi mở lại)**; app đang nằm nền không tự điều hướng nên trình duyệt chỉ kiểm tra bản mới khi app được hiện lại → thấy "Có bản mới", bấm "Cập nhật" → nhận bản mới.
 7. [ ] Khởi động lại Mac rồi đăng nhập → trong 2 phút `curl -fsS https://forge.tail165c5b.ts.net/api/health` trả `ok`, `ai` là `up`.
 

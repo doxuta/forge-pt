@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderAt } from "./utils.tsx";
 
 const diag = (name: string) => screen.getByTestId(name).textContent;
+const timerText = () => screen.getByRole("timer").textContent;
 
 // The fake context records every oscillator so tests can count beeps.
 let ctxState = "running";
@@ -79,7 +80,7 @@ it("reports unsupported APIs instead of failing", async () => {
   ).toBeInTheDocument();
   expect(diag("audioSession.type")).toBe("không hỗ trợ");
   expect(screen.getByLabelText(/audioSession = playback/)).toBeDisabled();
-  expect(screen.getByRole("timer")).toHaveTextContent("90");
+  expect(timerText()).toBe("90 giây");
 });
 
 it("unlocks audio and the wake lock inside the Bắt đầu tap and shows their state", async () => {
@@ -125,7 +126,7 @@ it("beeps exactly once when the rest reaches 0", async () => {
   await act(async () => {
     vi.advanceTimersByTime(89_000);
   });
-  expect(screen.getByRole("timer")).toHaveTextContent("1");
+  expect(timerText()).toBe("1 giây");
   expect(oscillators).toHaveLength(0);
 
   await act(async () => {
@@ -175,17 +176,42 @@ it("re-arms audio on any touch without restarting the timer", async () => {
   });
   ctxState = "interrupted";
   resume.mockClear();
-  fireEvent.pointerDown(document.body);
+  fireEvent.pointerUp(document.body);
   expect(resume).toHaveBeenCalledOnce();
-  expect(screen.getByRole("timer")).toHaveTextContent("60");
+  expect(timerText()).toBe("60 giây");
   expect(screen.getByRole("button", { name: "Xong hiệp" })).toBeInTheDocument();
+});
+
+it("also re-arms audio on touchend, and ignores pointerdown", async () => {
+  await startWithFakeTimers();
+  ctxState = "interrupted";
+  resume.mockClear();
+  fireEvent.pointerDown(document.body);
+  expect(resume).not.toHaveBeenCalled();
+  fireEvent.touchEnd(document.body);
+  expect(resume).toHaveBeenCalledOnce();
 });
 
 it("keeps the running context quiet on touch", async () => {
   await startWithFakeTimers();
   resume.mockClear();
-  fireEvent.pointerDown(document.body);
+  fireEvent.pointerUp(document.body);
   expect(resume).not.toHaveBeenCalled();
+});
+
+it("applies the short-rest box to the next rest, not the one that just ran", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  vi.stubGlobal("AudioContext", FakeAudioContext);
+  vi.stubGlobal("navigator", { onLine: true, wakeLock: { request: fakeWakeLock().request } });
+  renderAt("/thu-nghiem");
+  fireEvent.click(await screen.findByLabelText(/Nghỉ ngắn 10 giây/));
+  fireEvent.click(await screen.findByRole("button", { name: "Bắt đầu" }));
+  expect(timerText()).toBe("10 giây");
+
+  fireEvent.click(screen.getByLabelText(/Nghỉ ngắn 10 giây/)); // untick while resting
+  expect(timerText()).toBe("10 giây");
+  fireEvent.click(screen.getByRole("button", { name: "Xong hiệp" }));
+  expect(timerText()).toBe("90 giây");
 });
 
 it("asks for the wake lock again when shown after the system released it", async () => {
@@ -219,6 +245,6 @@ it("keeps a finished 10 s rest finished when the short-rest box is unticked", as
 
   fireEvent.click(screen.getByLabelText(/Nghỉ ngắn 10 giây/));
   expect(screen.getByText("Hết giờ nghỉ")).toBeInTheDocument();
-  expect(screen.getByRole("timer")).toHaveTextContent("0");
+  expect(timerText()).toBe("0 giây");
   expect(oscillators).toHaveLength(1);
 });
