@@ -17,7 +17,7 @@ Bí mật thật **chỉ** nằm ở `~/.config/forge/forge.env` (chmod 600, ngo
 ```
 POSTGRES_PASSWORD=...   # chỉ dùng ký tự A-Z a-z 0-9 . _ ~ - (mật khẩu được ghép vào DATABASE_URL)
 TS_AUTHKEY=tskey-auth-...
-AI_API_KEY=...          # để trống nếu 9router không cần key
+AI_API_KEY=...          # key của Forge tạo trong dashboard 9router (9router bắt buộc có key cho chat/completions)
 AI_MODEL_DEFAULT=...
 ```
 
@@ -60,6 +60,35 @@ Không bao giờ chạy `down -v` hay `docker system prune` / `docker volume pru
 ```bash
 docker compose --env-file ~/.config/forge/forge.env -p forge up -d --force-recreate api
 ```
+
+## 9router (cổng AI cục bộ)
+
+API gọi 9router tại `http://host.docker.internal:20128/v1` (đặt trong `docker-compose.yml`). 9router là dịch vụ launchd của máy Mac, không nằm trong Compose.
+
+### Trạng thái dịch vụ (đã bật ngày 2026-10-28)
+
+- Chỉ bật `~/Library/LaunchAgents/ai.9router.plist`: chạy `9router -p 20128 --host 127.0.0.1` với KeepAlive, nên chỉ lắng nghe trên loopback. Container `api` vẫn gọi tới được qua `host.docker.internal` (đã kiểm: `fetch` từ trong container tới `/v1/models` trả 200).
+- `com.9router.autostart.plist` **giữ tắt**: nó mở thêm một bản 9router không có `--host`, nên bind `0.0.0.0` (lộ cổng ra LAN cùng khóa nhà cung cấp) và hai bản tự `kill -9` nhau mỗi lần khởi động.
+- `ai.9router-watchdog.plist` **giữ tắt**: cứ 2 phút nó chép OAuth token của Claude Code trong keychain vào DB của 9router. Chủ dự án quyết định có bật hay không. Không có nó thì KeepAlive của `ai.9router` vẫn lo việc crash.
+- Hai plist Hermes giữ tắt. Ghi chú nằm ở `~/Library/LaunchAgents.disabled-9router-hermes/BAT-LAI.txt`.
+- Kiểm tra: `lsof -nP -iTCP:20128 -sTCP:LISTEN` phải ra đúng một dòng, địa chỉ `127.0.0.1:20128`. Claude Code không đi qua 9router: `grep -c 20128 ~/.claude/settings.json` phải ra `0`.
+
+### Key và model
+
+- `GET /v1/models` mở không cần key, còn `POST /v1/chat/completions` không key trả `401`. Vì vậy `/api/health` báo `"ai":"up"` ngay cả khi key sai: health chỉ ping `/models`.
+- Tên model có tiền tố nhà cung cấp, ví dụ `gemini/gemini-3.8-flash`. Forge không dùng nhóm `cc/` (gói Claude).
+
+### Việc chủ dự án làm (chưa làm, Task 10 Bước 3 đến 5 đang chờ)
+
+1. Mở `http://127.0.0.1:20128` trên Mac, đăng nhập dashboard, vào mục **Endpoint & Key**, tạo key mới tên `forge`. Không dùng lại key của công cụ khác.
+2. Sửa `~/.config/forge/forge.env` (chmod 600): đặt `AI_API_KEY=<key vừa tạo>` và `AI_MODEL_DEFAULT=<model Gemini>`. Hiện cả hai còn là `REPLACE_LATER_TASK_10`. Danh sách model: `curl -fsS http://127.0.0.1:20128/v1/models` (chọn id bắt đầu bằng `gemini/`; ứng viên: `gemini/gemini-3.8-flash`). Đừng dán key vào chat hay commit.
+3. Nạp lại cấu hình: `docker compose --env-file ~/.config/forge/forge.env -p forge up -d --force-recreate api` (`restart` không đọc lại env file).
+4. Kiểm: `curl -fsS https://forge.tail165c5b.ts.net/api/health` ra `"ai":"up"`. Kiểm key thật bằng một lần gọi chat/completions có header `authorization: Bearer <key>`: phải ra `200`, không phải `401`.
+5. Sau đó chạy tiếp Bước 4 (thử `json_schema` và ảnh, ghi kết quả bên dưới) và Bước 5 (tắt thử: `launchctl bootout gui/501/ai.9router`, health phải ra `"ai":"down"` trong 3 giây với `"ok":true`; bật lại: `launchctl bootstrap gui/501 ~/Library/LaunchAgents/ai.9router.plist`).
+
+### Kết quả thử model (Bước 4)
+
+Chưa có: cần key ở bước trên. Cần ghi lại: `json_schema` có trả JSON hợp lệ khớp schema không, có nhận ảnh base64 không, tên model, độ trễ.
 
 ## Kiểm tra
 
