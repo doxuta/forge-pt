@@ -63,12 +63,18 @@ export async function fetchMe(): Promise<User> {
   }
 }
 
+/** The last good /api/me, unless a logout is owed: then the user must see the login screen. */
+export const cachedMe = (): User | null => (isLogoutPending() ? null : readCachedMe());
+
 // networkMode "always": the default ("online") pauses the query while the browser reports
 // offline, so fetchMe would never reach its cached fallback and the guard would hang.
+// retry false: fetchMe already falls back to the cache, so what it throws is final (a 401 must
+// log out now, not after useQuery's backoff).
 export const meQueryOptions = queryOptions({
   queryKey: ["me"],
   queryFn: fetchMe,
   networkMode: "always",
+  retry: false,
 });
 
 export const useMe = () => useQuery(meQueryOptions);

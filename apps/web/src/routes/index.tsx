@@ -1,12 +1,20 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { Block, Button, Navbar, Page } from "konsta/react";
-import { useState } from "react";
-import { logout, meQueryOptions } from "../lib/auth.ts";
+import { useEffect, useState } from "react";
+import { ApiError } from "../lib/api.ts";
+import { cachedMe, logout, meQueryOptions, useMe } from "../lib/auth.ts";
 
 export const Route = createFileRoute("/")({
-  // fetchMe only throws on a definite 401 or when offline with nothing cached.
   beforeLoad: async ({ context }) => {
+    // A known user renders at once (the Mac may be asleep, the gym signal weak); Home
+    // revalidates /api/me in the background.
+    const cached = cachedMe();
+    if (cached) {
+      context.queryClient.setQueryData(meQueryOptions.queryKey, cached);
+      return;
+    }
+    // fetchMe only throws on a definite 401 or when offline with nothing cached.
     try {
       await context.queryClient.fetchQuery(meQueryOptions);
     } catch {
@@ -19,6 +27,12 @@ export const Route = createFileRoute("/")({
 function Home() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { error } = useMe();
+
+  // The background revalidation found the session gone.
+  useEffect(() => {
+    if (error instanceof ApiError && error.status === 401) void navigate({ to: "/dang-nhap" });
+  }, [error, navigate]);
 
   const [busy, setBusy] = useState(false);
 

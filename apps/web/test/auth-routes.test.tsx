@@ -46,6 +46,49 @@ it("stays on / with the cached user when /api/me is unreachable", async () => {
   expect(fetchMock).toHaveBeenCalled();
 });
 
+// A fetch that never settles: the Mac asleep behind Funnel, or a weak gym signal.
+const hangFetch = () => {
+  const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+};
+
+it("renders Hôm nay from the cached user at once while /api/me hangs", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  const fetchMock = hangFetch();
+  renderAt("/");
+  // Well under the 5 s request timeout: nothing waits for the network.
+  expect(
+    await screen.findByRole("heading", { name: "Hôm nay" }, { timeout: 500 }),
+  ).toBeInTheDocument();
+  // The background revalidation is still under way.
+  expect(fetchMock).toHaveBeenCalledWith("/api/me", expect.anything());
+});
+
+it("logs out to the login screen when the background revalidation answers 401", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  mockFetch({ "/api/me": [401, { error: "unauthorized" }] });
+  renderAt("/");
+  expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
+  expect(localStorage.getItem(ME_STORAGE_KEY)).toBeNull();
+});
+
+it("ignores the cached user while a logout is pending", async () => {
+  localStorage.setItem(LOGOUT_PENDING_KEY, "1");
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  hangFetch();
+  renderAt("/");
+  // The guard waits on the logout POST instead of rendering the cached user.
+  expect(await screen.findByRole("status", {}, { timeout: 2000 })).toHaveTextContent("Đang tải…");
+  expect(screen.queryByRole("heading", { name: "Hôm nay" })).not.toBeInTheDocument();
+});
+
+it("shows a loading state while /api/me is slow and nothing is cached", async () => {
+  hangFetch();
+  renderAt("/");
+  expect(await screen.findByRole("status", {}, { timeout: 2000 })).toHaveTextContent("Đang tải…");
+});
+
 it("does not pause the /api/me check while the browser reports offline", async () => {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify({ id: "u1", displayName: "Tài" }));
   mockFetch({});
