@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
-import { App, Block, Page } from "konsta/react";
+import { createRootRouteWithContext, Link, Outlet, useRouter } from "@tanstack/react-router";
+import { App, Block, Button, Navbar, Page } from "konsta/react";
 import { InstallHint } from "../components/InstallHint.tsx";
 import { OfflineBadge } from "../components/OfflineBadge.tsx";
 import { PwaUpdater } from "../components/PwaUpdater.tsx";
@@ -17,11 +17,40 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     </App>
   ),
   // Replaces the root component, so it needs its own App wrapper for the iOS theme.
-  errorComponent: () => (
-    <App theme="ios" safeAreas>
-      <Page>
-        <Block>Có lỗi xảy ra. Vui lòng thử lại sau.</Block>
-      </Page>
-    </App>
+  errorComponent: RootError,
+  // Renders inside the root Outlet, so the App wrapper is already there.
+  notFoundComponent: () => (
+    <Page>
+      <Navbar title={<h1>Không tìm thấy trang</h1>} />
+      <Block>Trang này không tồn tại.</Block>
+      <Block>
+        <HomeLink />
+      </Block>
+    </Page>
   ),
 });
+
+const HomeLink = () => (
+  <Link to="/" className="block py-2 text-center text-accent underline">
+    Về màn Hôm nay
+  </Link>
+);
+
+function RootError() {
+  const router = useRouter();
+  return (
+    <App theme="ios" safeAreas>
+      <Page>
+        <Navbar title={<h1>Có lỗi xảy ra</h1>} />
+        <Block>Không tải được trang. Kiểm tra kết nối mạng rồi thử lại.</Block>
+        <Block>
+          {/* invalidate re-runs the failed loaders and resets this error boundary. */}
+          <Button large className="mb-4" onClick={() => void router.invalidate()}>
+            Thử lại
+          </Button>
+          <HomeLink />
+        </Block>
+      </Page>
+    </App>
+  );
+}

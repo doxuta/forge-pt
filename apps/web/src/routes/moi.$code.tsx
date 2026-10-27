@@ -44,8 +44,10 @@ function Invite() {
       {status === "valid" && (
         <form onSubmit={onSubmit}>
           <List strong inset>
+            {/* Konsta renders `label` as a div; a real <label> gives the input its name. */}
             <ListInput
-              label="Tên hiển thị"
+              inputId="display-name"
+              label={<label htmlFor="display-name">Tên hiển thị</label>}
               type="text"
               value={displayName}
               onChange={(e: { target: HTMLInputElement }) => setDisplayName(e.target.value)}

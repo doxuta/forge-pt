@@ -170,7 +170,9 @@ it("a successful passkey registration supersedes a pending logout", async () => 
     "/api/me": [200, { user: OWNER }],
   });
   renderAt("/moi/abc");
-  fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Tài" } });
+  fireEvent.change(await screen.findByRole("textbox", { name: "Tên hiển thị" }), {
+    target: { value: "Tài" },
+  });
   fireEvent.click(screen.getByRole("button", { name: "Tạo passkey và bắt đầu" }));
   expect(await screen.findByRole("heading", { name: "Hôm nay" })).toBeInTheDocument();
   expect(localStorage.getItem(LOGOUT_PENDING_KEY)).toBeNull();
@@ -198,4 +200,22 @@ it("logs out locally even when the logout request fails offline", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
   expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
   expect(localStorage.getItem(ME_STORAGE_KEY)).toBeNull();
+});
+
+it("shows a Vietnamese not-found page with a way back to Hôm nay", async () => {
+  mockFetch({});
+  renderAt("/khong-co");
+  expect(await screen.findByRole("heading", { name: "Không tìm thấy trang" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Về màn Hôm nay" })).toHaveAttribute("href", "/");
+});
+
+it("offers Thử lại when a page fails to load, and retrying recovers", async () => {
+  mockFetch({ "/api/invites/abc": [500, { error: "internal" }] });
+  renderAt("/moi/abc");
+  expect(await screen.findByRole("heading", { name: "Có lỗi xảy ra" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Về màn Hôm nay" })).toHaveAttribute("href", "/");
+
+  mockFetch({ "/api/invites/abc": [200, { status: "valid" }] });
+  fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+  expect(await screen.findByRole("textbox", { name: "Tên hiển thị" })).toBeInTheDocument();
 });
