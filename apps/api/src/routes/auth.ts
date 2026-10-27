@@ -1,12 +1,11 @@
-import { randomUUID } from "node:crypto";
 import { type Db, passkeys, users, webauthnChallenges } from "@forge/db";
 import { generateAuthenticationOptions, generateRegistrationOptions } from "@simplewebauthn/server";
-import { and, eq, gt, lte, TransactionRollbackError } from "drizzle-orm";
+import { and, DrizzleQueryError, eq, gt, lte, sql, TransactionRollbackError } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import { z } from "zod";
 import type { AppDeps } from "../app.ts";
-import { checkInvite, consumeInvite } from "../auth/invites.ts";
+import { checkInvite, consumeInvite, getInvite } from "../auth/invites.ts";
 import {
   clearSessionCookie,
   requireUser,
@@ -36,6 +35,11 @@ async function parseBody<T extends z.ZodType>(c: Context, schema: T) {
   const parsed = schema.safeParse(await c.req.json().catch(() => null));
   return parsed.success ? parsed.data : null;
 }
+
+// 23505: a concurrent register/verify for the same invite already inserted this user id.
+const isUniqueViolation = (err: unknown) =>
+  err instanceof DrizzleQueryError &&
+  (err.cause as { code?: string } | undefined)?.code === "23505";
 
 const publicUser = ({ id, displayName, role, aiEnabled }: User) => ({
   id,
@@ -78,31 +82,53 @@ export function authRoutes(deps: AppDeps) {
   const { db, env, now } = deps;
   const webauthn = deps.webauthn ?? simpleWebAuthnVerifier;
   const expected = { expectedOrigin: env.ORIGIN, expectedRPID: env.RP_ID };
+  // Message only: the error never carries the credential, and test output stays quiet.
+  const failed =
+    (what: string) =>
+    (err: unknown): { verified: false; newCounter: number } => {
+      if (env.NODE_ENV !== "test") {
+        const message = err instanceof Error ? err.message : "unknown error";
+        console.warn(`passkey ${what} verification failed: ${message}`);
+      }
+      return { verified: false, newCounter: 0 };
+    };
 
   return new Hono()
+    .use("/auth/*", async (c, next) => {
+      // CSRF guard: browsers always send Origin on cross-site POSTs (SameSite=Lax alone does not
+      // stop a cross-site login/logout).
+      const origin = c.req.header("origin");
+      if (origin && origin !== env.ORIGIN) return c.json({ error: "bad_origin" }, 403);
+      await next();
+    })
     .post("/auth/register/options", async (c) => {
       const body = await parseBody(c, registerOptionsBody);
       if (!body) return c.json({ error: "invalid_body" }, 400);
       const t = now();
-      const status = await checkInvite(db, body.inviteCode, t);
-      if (status === "used") return c.json({ error: "invite_used" }, 409);
-      if (status === "expired") return c.json({ error: "invite_expired" }, 410);
-      if (status === "missing") return c.json({ error: "invite_not_found" }, 404);
+      const invite = await getInvite(db, body.inviteCode, t);
+      if (!invite) return c.json({ error: "invite_not_found" }, 404);
+      if (invite.status === "used") return c.json({ error: "invite_used" }, 409);
+      if (invite.status === "expired") return c.json({ error: "invite_expired" }, 410);
 
-      // The user id is fixed now and doubles as the WebAuthn user handle.
-      const userId = randomUUID();
+      // The invite id becomes the user id and the WebAuthn user handle, so a retry with the same
+      // invite reuses the handle and the authenticator replaces an orphaned passkey.
       const options = await generateRegistrationOptions({
         rpName: env.RP_NAME,
         rpID: env.RP_ID,
         userName: body.displayName,
         userDisplayName: body.displayName,
-        userID: uuidToBytes(userId),
+        userID: uuidToBytes(invite.id),
         attestationType: "none",
         authenticatorSelection: { residentKey: "required", userVerification: "required" },
       });
       const challengeId = await issueChallenge(
         db,
-        { challenge: options.challenge, kind: "register", userId, displayName: body.displayName },
+        {
+          challenge: options.challenge,
+          kind: "register",
+          inviteId: invite.id,
+          displayName: body.displayName,
+        },
         t,
       );
       return c.json({ challengeId, options });
@@ -112,9 +138,13 @@ export function authRoutes(deps: AppDeps) {
       if (!body) return c.json({ error: "invalid_body" }, 400);
       const t = now();
       const challenge = await takeChallenge(db, body.challengeId, "register", t);
-      const { userId, displayName } = challenge ?? {};
+      const { inviteId: userId, displayName } = challenge ?? {};
       if (!challenge || !userId || !displayName) {
         return c.json({ error: "challenge_expired" }, 400);
+      }
+      // The code must name the invite the options call was issued for (and whose id is the handle).
+      if ((await getInvite(db, body.inviteCode, t))?.id !== userId) {
+        return c.json({ error: "invite_mismatch" }, 400);
       }
 
       const result = await webauthn
@@ -123,12 +153,13 @@ export function authRoutes(deps: AppDeps) {
           expectedChallenge: challenge.challenge,
           ...expected,
         })
-        .catch(() => ({ verified: false as const }));
+        .catch(failed("registration"));
       if (!result.verified) return c.json({ error: "verification_failed" }, 400);
 
       const created = await db
         .transaction(async (tx) => {
-          // The user row must exist first: invites.used_by references it.
+          // The user row must exist first: invites.used_by references it. A concurrent verify for
+          // the same invite fails right here on the primary key.
           await tx.insert(users).values({ id: userId, displayName });
           const invite = await consumeInvite(tx, body.inviteCode, userId, t);
           if (!invite) return tx.rollback();
@@ -148,10 +179,15 @@ export function authRoutes(deps: AppDeps) {
           return { user, token };
         })
         .catch((err) => {
-          if (err instanceof TransactionRollbackError) return null;
+          if (err instanceof TransactionRollbackError || isUniqueViolation(err)) return null;
           throw err;
         });
-      if (!created) return c.json({ error: "invite_used" }, 409);
+      if (!created) {
+        // Rolled back: say whether the invite expired since options or someone else used it.
+        return (await checkInvite(db, body.inviteCode, t)) === "expired"
+          ? c.json({ error: "invite_expired" }, 410)
+          : c.json({ error: "invite_used" }, 409);
+      }
 
       setSessionCookie(c, env, created.token);
       return c.json({ user: publicUser(created.user) });
@@ -187,12 +223,13 @@ export function authRoutes(deps: AppDeps) {
           ...expected,
           credential: { id: passkey.id, publicKey: passkey.publicKey, counter: passkey.counter },
         })
-        .catch(() => ({ verified: false, newCounter: 0 }));
+        .catch(failed("login"));
       if (!result.verified) return c.json({ error: "verification_failed" }, 400);
 
       await db
         .update(passkeys)
-        .set({ counter: result.newCounter, lastUsedAt: t })
+        // Never backwards, even if a verifier reports a lower counter.
+        .set({ counter: sql`greatest(${passkeys.counter}, ${result.newCounter})`, lastUsedAt: t })
         .where(eq(passkeys.id, passkey.id));
       const [user] = await db.select().from(users).where(eq(users.id, passkey.userId));
       const { token } = await createSession(db, passkey.userId, t, env.SESSION_TTL_DAYS);

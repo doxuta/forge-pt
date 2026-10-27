@@ -23,18 +23,27 @@ export async function createInvite(
   return { code };
 }
 
+/** The invite behind a code with its status, or null when the code is unknown. */
+export async function getInvite(
+  db: DbOrTx,
+  code: string,
+  now: Date,
+): Promise<{ id: string; status: "valid" | "used" | "expired" } | null> {
+  const [row] = await db
+    .select({ id: invites.id, usedAt: invites.usedAt, expiresAt: invites.expiresAt })
+    .from(invites)
+    .where(eq(invites.codeHash, hashCode(code)));
+  if (!row) return null;
+  const status = row.usedAt ? "used" : row.expiresAt > now ? "valid" : "expired";
+  return { id: row.id, status };
+}
+
 export async function checkInvite(
   db: DbOrTx,
   code: string,
   now: Date,
 ): Promise<"valid" | "used" | "expired" | "missing"> {
-  const [row] = await db
-    .select({ usedAt: invites.usedAt, expiresAt: invites.expiresAt })
-    .from(invites)
-    .where(eq(invites.codeHash, hashCode(code)));
-  if (!row) return "missing";
-  if (row.usedAt) return "used";
-  return row.expiresAt > now ? "valid" : "expired";
+  return (await getInvite(db, code, now))?.status ?? "missing";
 }
 
 /** Atomically claims an invite: one UPDATE, so concurrent callers cannot both win. */

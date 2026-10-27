@@ -1,4 +1,4 @@
-import { authSessions, createTestDb, passkeys, users } from "@forge/db";
+import { authSessions, createTestDb, invites, passkeys, users } from "@forge/db";
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.ts";
@@ -113,7 +113,7 @@ describe("passkey registration", () => {
     expect(user).toMatchObject({ displayName: "Tài", role: "owner", aiEnabled: true });
     expect((await json(res)).user).toEqual(user);
 
-    // The WebAuthn user handle is the new user's UUID, fixed at register/options time.
+    // The WebAuthn user handle is the new user's id (the invite id).
     const handle = Buffer.from(isoBase64URL.toBuffer(opt.options.user.id)).toString("hex");
     expect(handle).toBe(user.id.replaceAll("-", ""));
   });
@@ -140,6 +140,71 @@ describe("passkey registration", () => {
     const used = await registerOptions(app, invite);
     expect(used.res.status).toBe(409);
     expect(used.body).toEqual({ error: "invite_used" });
+  });
+
+  it("uses the invite id as the one user handle for every options call", async () => {
+    const { app, invite, db } = await setup();
+    const { body: a } = await registerOptions(app, invite);
+    const { body: b } = await registerOptions(app, invite);
+    expect(a.options.user.id).toBe(b.options.user.id);
+    const [row] = await db.select().from(invites);
+    const handle = Buffer.from(isoBase64URL.toBuffer(a.options.user.id)).toString("hex");
+    expect(handle).toBe(row!.id.replaceAll("-", ""));
+  });
+
+  it("lets exactly one of two concurrent verifies win; the loser gets 409, not 500", async () => {
+    const { app, invite, db } = await setup();
+    const { body: a } = await registerOptions(app, invite, "A");
+    const { body: b } = await registerOptions(app, invite, "B");
+    const verify = (challengeId: string) =>
+      post(app, "/api/auth/register/verify", { challengeId, inviteCode: invite, response: {} });
+    const results = await Promise.all([verify(a.challengeId), verify(b.challengeId)]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const loser = results.find((r) => r.status === 409)!;
+    expect(await loser.json()).toEqual({ error: "invite_used" });
+    expect(await db.select().from(users)).toHaveLength(1);
+  });
+
+  it("returns 410 invite_expired when the invite expires between options and verify", async () => {
+    const { app, invite, clock, db } = await setup();
+    clock.now = new Date(days(7).getTime() - 2 * 60_000);
+    const { body: opt } = await registerOptions(app, invite);
+    clock.now = new Date(days(7).getTime() + 60_000);
+    const res = await post(app, "/api/auth/register/verify", {
+      challengeId: opt.challengeId,
+      inviteCode: invite,
+      response: {},
+    });
+    expect(res.status).toBe(410);
+    expect(await res.json()).toEqual({ error: "invite_expired" });
+    expect(await db.select().from(users)).toHaveLength(0);
+  });
+
+  it("refuses a verify whose invite code differs from the options call (400)", async () => {
+    const { app, invite, db } = await setup();
+    const { code: other } = await createInvite(db, { role: "member", now: t0 });
+    const { body: opt } = await registerOptions(app, invite);
+    const res = await post(app, "/api/auth/register/verify", {
+      challengeId: opt.challengeId,
+      inviteCode: other,
+      response: {},
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invite_mismatch" });
+    expect(await db.select().from(users)).toHaveLength(0);
+  });
+
+  it("refuses to replay a registration challenge (400 challenge_expired)", async () => {
+    const { app, invite } = await setup();
+    const { res, opt } = await register(app, invite);
+    expect(res.status).toBe(200);
+    const replay = await post(app, "/api/auth/register/verify", {
+      challengeId: opt.challengeId,
+      inviteCode: invite,
+      response: {},
+    });
+    expect(replay.status).toBe(400);
+    expect(await replay.json()).toEqual({ error: "challenge_expired" });
   });
 
   it("refuses an expired invite (410 invite_expired) and an unknown one (404)", async () => {
@@ -194,6 +259,55 @@ describe("passkey registration", () => {
     const { res } = await register(app, invite);
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "verification_failed" });
+  });
+
+  it("logs a verifier exception (message only) outside tests", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const throwing = fakeVerifier({
+        verifyRegistration: async () => {
+          throw new Error("Unexpected registration response origin");
+        },
+      });
+      const prod = parseEnv({ ...baseEnv, NODE_ENV: "production" });
+      const { app, invite } = await setup({ webauthn: throwing, env: prod });
+      const { res } = await register(app, invite);
+      expect(res.status).toBe(400);
+      expect(warn).toHaveBeenCalledOnce();
+      expect(String(warn.mock.calls[0]![0])).toContain("Unexpected registration response origin");
+
+      warn.mockClear();
+      const quiet = await setup({ webauthn: throwing });
+      await register(quiet.app, quiet.invite);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("rejects POST /api/auth/* from a foreign Origin (403 bad_origin)", async () => {
+    const { app, invite } = await setup();
+    const withOrigin = (path: string, origin: string, body: unknown = {}) =>
+      app.request(path, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin },
+        body: JSON.stringify(body),
+      });
+    for (const path of [
+      "/api/auth/register/options",
+      "/api/auth/login/options",
+      "/api/auth/login/verify",
+      "/api/auth/logout",
+    ]) {
+      const res = await withOrigin(path, "https://evil.example");
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "bad_origin" });
+    }
+    const same = await withOrigin("/api/auth/register/options", "http://localhost:5173", {
+      inviteCode: invite,
+      displayName: "Tài",
+    });
+    expect(same.status).toBe(200);
   });
 
   it("rejects a malformed body with 400 invalid_body", async () => {
@@ -255,6 +369,32 @@ describe("passkey login", () => {
     const [pk] = await db.select().from(passkeys);
     expect(pk).toMatchObject({ counter: 7, lastUsedAt: days(1) });
     expect((await me(app, cookiePair(res))).status).toBe(200);
+  });
+
+  it("never moves the stored counter backwards", async () => {
+    const verifyAuthentication = vi
+      .fn()
+      .mockResolvedValueOnce({ verified: true, newCounter: 7 })
+      .mockResolvedValueOnce({ verified: true, newCounter: 3 });
+    const { app, invite, db } = await setup({ webauthn: fakeVerifier({ verifyAuthentication }) });
+    await register(app, invite);
+    expect((await loginVerify(app, { id: "cred-1" })).res.status).toBe(200);
+    expect((await loginVerify(app, { id: "cred-1" })).res.status).toBe(200);
+    const [pk] = await db.select().from(passkeys);
+    expect(pk!.counter).toBe(7);
+  });
+
+  it("returns 400 verification_failed when the login verifier throws", async () => {
+    const webauthn = fakeVerifier({
+      verifyAuthentication: async () => {
+        throw new Error("Response counter value 3 was lower than expected 7");
+      },
+    });
+    const { app, invite } = await setup({ webauthn });
+    await register(app, invite);
+    const { res } = await loginVerify(app, { id: "cred-1" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "verification_failed" });
   });
 
   it("rejects login with an unknown credential (401 unknown_credential)", async () => {
