@@ -53,7 +53,13 @@ export async function fetchMe(): Promise<User> {
   }
 }
 
-export const meQueryOptions = queryOptions({ queryKey: ["me"], queryFn: fetchMe });
+// networkMode "always": the default ("online") pauses the query while the browser reports
+// offline, so fetchMe would never reach its cached fallback and the guard would hang.
+export const meQueryOptions = queryOptions({
+  queryKey: ["me"],
+  queryFn: fetchMe,
+  networkMode: "always",
+});
 
 export const useMe = () => useQuery(meQueryOptions);
 

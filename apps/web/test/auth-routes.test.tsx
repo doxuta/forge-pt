@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -32,6 +33,14 @@ it("stays on / with the cached user when /api/me is unreachable", async () => {
   expect(screen.getByText("Chưa có buổi tập. Phần 1 sẽ thêm giáo án.")).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Đăng nhập Forge" })).not.toBeInTheDocument();
   expect(fetchMock).toHaveBeenCalled();
+});
+
+it("does not pause the /api/me check while the browser reports offline", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify({ id: "u1", displayName: "Tài" }));
+  mockFetch({});
+  onlineManager.setOnline(false);
+  renderAt("/");
+  expect(await screen.findByRole("heading", { name: "Hôm nay" })).toBeInTheDocument();
 });
 
 it("falls back to the login screen when offline with nothing cached", async () => {

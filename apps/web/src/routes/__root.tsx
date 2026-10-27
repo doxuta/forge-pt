@@ -8,9 +8,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       <Outlet />
     </App>
   ),
+  // Replaces the root component, so it needs its own App wrapper for the iOS theme.
   errorComponent: () => (
-    <Page>
-      <Block>Có lỗi xảy ra. Vui lòng thử lại sau.</Block>
-    </Page>
+    <App theme="ios" safeAreas>
+      <Page>
+        <Block>Có lỗi xảy ra. Vui lòng thử lại sau.</Block>
+      </Page>
+    </App>
   ),
 });
