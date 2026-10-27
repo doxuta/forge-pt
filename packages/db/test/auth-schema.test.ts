@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { createTestDb, invites, passkeys, sessions, users } from "../src/index.ts";
+import { authSessions, createTestDb, invites, passkeys, users } from "../src/index.ts";
 
 const exp = new Date("2026-11-04T00:00:00Z");
 
@@ -19,10 +19,10 @@ describe("auth schema", () => {
     await db
       .insert(passkeys)
       .values({ id: "cred1", userId: u!.id, publicKey: new Uint8Array([1]) });
-    await db.insert(sessions).values({ userId: u!.id, tokenHash: "t1", expiresAt: exp });
+    await db.insert(authSessions).values({ userId: u!.id, tokenHash: "t1", expiresAt: exp });
     await db.delete(users).where(eq(users.id, u!.id));
     expect(await db.select().from(passkeys)).toHaveLength(0);
-    expect(await db.select().from(sessions)).toHaveLength(0);
+    expect(await db.select().from(authSessions)).toHaveLength(0);
   });
 
   it("defaults aiEnabled to true", async () => {

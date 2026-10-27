@@ -60,7 +60,8 @@ export const passkeys = pgTable("passkeys", {
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
 });
 
-export const sessions = pgTable("sessions", {
+// Login sessions. `sessions` is reserved for workout sessions (Part 1).
+export const authSessions = pgTable("auth_sessions", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id")
     .notNull()
@@ -78,6 +79,9 @@ export const webauthnChallenges = pgTable(
     challenge: text("challenge").notNull(),
     kind: text("kind").$type<ChallengeKind>().notNull(),
     inviteId: uuid("invite_id"),
+    // Registration only: the future user's id (also the WebAuthn user handle) and name.
+    userId: uuid("user_id"),
+    displayName: text("display_name"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: createdAt(),
   },
