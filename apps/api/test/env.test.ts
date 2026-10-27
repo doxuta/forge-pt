@@ -15,6 +15,16 @@ describe("parseEnv", () => {
       parseEnv({ ...base, ORIGIN: "https://forge.tail165c5b.ts.net", RP_ID: "localhost" }),
     ).toThrow("RP_ID phải trùng tên miền của ORIGIN");
   });
+  it("rejects an ORIGIN with a trailing slash or a path", () => {
+    for (const ORIGIN of ["https://forge.tail165c5b.ts.net/", "https://forge.tail165c5b.ts.net/app"]) {
+      expect(() => parseEnv({ ...base, ORIGIN, RP_ID: "forge.tail165c5b.ts.net" })).toThrow(
+        "ORIGIN: ORIGIN chỉ gồm scheme://host[:port]",
+      );
+    }
+    expect(parseEnv({ ...base, ORIGIN: "http://localhost:5173" }).ORIGIN).toBe(
+      "http://localhost:5173",
+    );
+  });
   it("fills every AI route from AI_MODEL_DEFAULT and applies overrides", () => {
     const env = parseEnv({ ...base, AI_MODEL_FOOD_PHOTO: "gemini-vision" });
     expect(env.AI_MODELS.food_text).toBe("gemini-default");
