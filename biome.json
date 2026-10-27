@@ -35,6 +35,9 @@
       "linter": { "rules": { "style": { "noNonNullAssertion": "off" } } }
     }
   ],
+  "css": {
+    "parser": { "tailwindDirectives": true }
+  },
   "javascript": {
     "formatter": {
       "quoteStyle": "double"

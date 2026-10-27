@@ -1,0 +1,21 @@
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "tailwindcss";
+@import "konsta/react/theme.css";
+
+@theme {
+  /* Konsta reads brand colours only from --color-brand-*. */
+  --color-brand-primary: #e8590c;
+  --color-ios-light-surface: #fffbf7;
+  --font-ios: "Be Vietnam Pro", system-ui, sans-serif;
+
+  --color-accent: #e8590c;
+  --color-bg: #fffbf7;
+  --color-text: #1f1b18;
+}
+
+html,
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
