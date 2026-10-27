@@ -1,0 +1,98 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { InstallHint } from "../src/components/InstallHint.tsx";
+import { OfflineBadge } from "../src/components/OfflineBadge.tsx";
+import { UpdatePrompt } from "../src/components/UpdatePrompt.tsx";
+import { isIosSafari, isStandalone, watchForUpdates } from "../src/lib/pwa.ts";
+
+const IPHONE_SAFARI =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+const IPHONE_CHROME =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0 Mobile/15E148 Safari/604.1";
+const ANDROID_CHROME =
+  "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36";
+
+const media = (matches: boolean) => () => ({ matches }) as MediaQueryList;
+
+it("detects standalone mode from display-mode or navigator.standalone", () => {
+  expect(isStandalone({ matchMedia: media(true), navigator: {} })).toBe(true);
+  expect(isStandalone({ matchMedia: media(false), navigator: { standalone: true } })).toBe(true);
+  expect(isStandalone({ matchMedia: media(false), navigator: {} })).toBe(false);
+});
+
+it("recognises iOS Safari but not other iOS browsers or Android", () => {
+  expect(isIosSafari(IPHONE_SAFARI)).toBe(true);
+  expect(isIosSafari(IPHONE_CHROME)).toBe(false);
+  expect(isIosSafari(ANDROID_CHROME)).toBe(false);
+});
+
+it("shows the install hint in iOS Safari outside the installed app", () => {
+  vi.stubGlobal("navigator", { userAgent: IPHONE_SAFARI });
+  vi.stubGlobal("matchMedia", media(false));
+  render(<InstallHint />);
+  expect(screen.getByText(/Cài Forge/)).toBeInTheDocument();
+});
+
+it("hides the install hint inside the installed app", () => {
+  vi.stubGlobal("navigator", { userAgent: IPHONE_SAFARI, standalone: true });
+  vi.stubGlobal("matchMedia", media(false));
+  render(<InstallHint />);
+  expect(screen.queryByText(/Cài Forge/)).toBeNull();
+});
+
+it("hides the install hint on non-iOS browsers", () => {
+  vi.stubGlobal("navigator", { userAgent: ANDROID_CHROME });
+  vi.stubGlobal("matchMedia", media(false));
+  render(<InstallHint />);
+  expect(screen.queryByText(/Cài Forge/)).toBeNull();
+});
+
+it("calls updateServiceWorker(true) when the user taps Cập nhật", () => {
+  const onUpdate = vi.fn();
+  render(<UpdatePrompt needRefresh onUpdate={onUpdate} />);
+  expect(screen.getByText("Có bản mới")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Cập nhật" }));
+  expect(onUpdate).toHaveBeenCalledOnce();
+});
+
+it("renders nothing when no update is waiting", () => {
+  render(<UpdatePrompt needRefresh={false} onUpdate={() => {}} />);
+  expect(screen.queryByText("Có bản mới")).toBeNull();
+});
+
+it("shows Đang offline only while the browser reports offline", () => {
+  vi.stubGlobal("navigator", { onLine: true });
+  render(<OfflineBadge />);
+  expect(screen.queryByText("Đang offline")).toBeNull();
+
+  vi.stubGlobal("navigator", { onLine: false });
+  act(() => {
+    window.dispatchEvent(new Event("offline"));
+  });
+  expect(screen.getByText("Đang offline")).toBeInTheDocument();
+
+  vi.stubGlobal("navigator", { onLine: true });
+  act(() => {
+    window.dispatchEvent(new Event("online"));
+  });
+  expect(screen.queryByText("Đang offline")).toBeNull();
+});
+
+it("checks for a new service worker when shown again, skipping while installing or offline", () => {
+  const r = { installing: null as ServiceWorker | null, update: vi.fn(async () => {}) };
+  vi.stubGlobal("navigator", { onLine: true });
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  watchForUpdates(r as unknown as ServiceWorkerRegistration);
+  const show = () => document.dispatchEvent(new Event("visibilitychange"));
+
+  show();
+  expect(r.update).toHaveBeenCalledTimes(1);
+
+  r.installing = {} as ServiceWorker;
+  show();
+  r.installing = null;
+  vi.stubGlobal("navigator", { onLine: false });
+  show();
+  expect(r.update).toHaveBeenCalledTimes(1);
+  vi.restoreAllMocks();
+});

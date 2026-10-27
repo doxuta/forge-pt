@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2B2420"/>
+      <stop offset="1" stop-color="#141010"/>
+    </linearGradient>
+    <linearGradient id="ember" gradientUnits="userSpaceOnUse" x1="0" y1="200" x2="0" y2="860">
+      <stop offset="0" stop-color="#FF8A3D"/>
+      <stop offset="1" stop-color="#D9480F"/>
+    </linearGradient>
+    <linearGradient id="flame" gradientUnits="userSpaceOnUse" x1="0" y1="792" x2="0" y2="528">
+      <stop offset="0" stop-color="#FFC233"/>
+      <stop offset="1" stop-color="#FFF6DD"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <path d="M392 490 L392 400 C392 282 440 246 512 246 C584 246 632 282 632 400 L632 490"
+        fill="none" stroke="url(#ember)" stroke-width="84" stroke-linecap="round"/>
+  <path d="M392 855 L632 855 A255 255 0 1 0 392 855 Z" fill="url(#ember)"/>
+  <path d="M512 528 C552 596 604 630 604 698 C604 758 562 792 512 792 C462 792 420 758 420 698
+           C420 656 446 628 470 608 C470 650 484 674 506 683 C494 632 490 578 512 528 Z" fill="url(#flame)"/>
+</svg>
