@@ -42,7 +42,8 @@ export const invites = pgTable(
     note: text("note"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     usedAt: timestamp("used_at", { withTimezone: true }),
-    usedBy: uuid("used_by").references(() => users.id),
+    // Deleting a user keeps the invite as a record that it was used (used_at stays set).
+    usedBy: uuid("used_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
   (t) => [check("invites_role_check", sql`${t.role} in ('owner', 'member')`)],
