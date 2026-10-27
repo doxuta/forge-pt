@@ -242,7 +242,7 @@ it("holds the load when the last session hurt (pain 3-5)", () => {
 });
 it("never invents a load for a brand-new lifter", () => {
   expect(nextPrescription(null, bench, null)).toMatchObject({ loadKg: null, reason: { ruleId: "calibration.first_set" } });
-  expect(nextPrescription(null, bench, { loadKg: 80, reps: 8 }).loadKg).toBe(80); // e1RM 106.67 → 6 reps @2 → 80
+  expect(nextPrescription(null, bench, { loadKg: 80, reps: 8 }).loadKg).toBe(82.5); // e1RM 106.67 → 6 reps @2 → 84.2 → down to 82.5
 });
 ```
 Helper `last(load, repsPerSet, rir, range = [6, 10], pain = null)` sinh `LastPerformance` từ các set làm việc. `bench` và `lateralRaise` lấy từ `@forge/content`.
@@ -335,8 +335,9 @@ it("returns an empty list when nothing fits the equipment", () => {
 **Interfaces:**
 - Produces:
   - `detectStall(points: Array<{ date: string; e1rm: number }>, adherence: number): boolean`
-    - Lấy trung vị của 3 điểm gần nhất.
-    - Là chững khi: trung vị đó không vượt mức tốt nhất trước đó ít nhất 1%; có ≥ 3 lần tập trải trên ≥ 14 ngày; và `adherence ≥ 0.8`.
+    - Sắp các điểm theo ngày. Cần ít nhất 4 điểm: 3 điểm gần nhất cộng ít nhất 1 điểm trước đó.
+    - `best` = giá trị lớn nhất trong các điểm trước 3 điểm cuối. `recent` = trung vị của 3 điểm cuối.
+    - Là chững khi đủ cả ba điều kiện: `recent < best × 1.01`; khoảng từ điểm đầu tiên tới điểm cuối ≥ 14 ngày; `adherence ≥ 0.8`.
   - `deloadDue(x: { weeksSinceDeload: number; level: Level; stalledMainLifts: number; jointPain: boolean; fatigue: boolean }): { due: boolean; reason: RuleId | null }`
     - Theo lịch: `weeksSinceDeload ≥ DELOAD_EVERY_WEEKS[level]` → reason `deload.scheduled`.
     - Phản ứng: `stalledMainLifts ≥ 2` và đang có (`jointPain` hoặc `fatigue`) → reason `deload.reactive`.
@@ -360,7 +361,7 @@ it("detects a stall only with enough exposures, days and adherence", () => {
   const flat = [{ date: "2026-10-01", e1rm: 100 }, { date: "2026-10-05", e1rm: 100 }, { date: "2026-10-09", e1rm: 100.5 }, { date: "2026-10-16", e1rm: 100.4 }];
   expect(detectStall(flat, 0.9)).toBe(true);
   expect(detectStall(flat, 0.7)).toBe(false);
-  expect(detectStall([...flat.slice(0, 3), { date: "2026-10-16", e1rm: 103 }], 0.9)).toBe(false);
+  expect(detectStall([{ date: "2026-10-01", e1rm: 100 }, { date: "2026-10-05", e1rm: 101.5 }, { date: "2026-10-09", e1rm: 102 }, { date: "2026-10-16", e1rm: 103 }], 0.9)).toBe(false);
   expect(detectStall(flat.slice(0, 2), 0.9)).toBe(false);
 });
 it("schedules deloads by level and reacts to stalls with fatigue", () => {
@@ -645,7 +646,7 @@ it("gives a brand-new user upper_a with calibration prompts", async () => {
 });
 it("moves to lower_a after a finished upper_a", async () => { /* insert done session upper_a + sets → next is lower_a */ });
 it("prefers an upper day 10h after football", async () => { /* insert sport session ending now-10h → slotKey upper_b */ });
-it("uses declared loads for the first prescription", async () => { /* PUT declared-loads bench 80x8 → main bench first set 80 */ });
+it("uses declared loads for the first prescription", async () => { /* PUT declared-loads bench 80x8 → main bench first set 82.5 */ });
 ```
 - [ ] **Step 2–4:** chạy để thấy lỗi → viết code → chạy để thấy qua.
 - [ ] **Step 5: Commit** `feat(api): add program creation and next-session planning`
@@ -880,7 +881,7 @@ it("renders the evidence card and a DOI link", async () => { /* reasons [{ruleId
 
 - [ ] **Step 1: Deploy.** Run: `pnpm test && pnpm typecheck && pnpm check && docker compose up -d --build` → Expected: tất cả PASS, các dịch vụ đều `running`.
 - [ ] **Step 2: Làm trên iPhone, đánh dấu từng mục, ghi kết quả vào `docs/ops/part1-acceptance.md`:**
-  1. Làm hết onboarding: khai bench 80 × 8, chọn 4 buổi, 60 phút → thấy "Buổi tiếp theo: Thân trên A". Mức tạ bench là 80 kg vì e1RM tính ra 106.67 kg.
+  1. Làm hết onboarding: khai bench 80 × 8, chọn 4 buổi, 60 phút → thấy "Buổi tiếp theo: Thân trên A". Mức tạ bench là 82.5 kg: e1RM tính ra 106.67 kg, nhắm 6 lần ở RIR 2 được 84.2 kg, làm tròn xuống thành 82.5 kg.
   2. Bấm "Bắt đầu", rồi bật chế độ máy bay.
   3. Tập 3 hiệp, một hiệp nhập "62,5". Đổi một bài. Khóa máy giữa lúc nghỉ, mở lại thấy đồng hồ vẫn đúng.
   4. Tắt hẳn app, mở lại → buổi tập vẫn còn, đủ các hiệp đã ghi.
