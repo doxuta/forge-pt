@@ -10,6 +10,8 @@ FROM node:22-slim
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /app /app
+# Public via Funnel: run unprivileged. /app stays root-owned and read-only to the app.
+USER node
 EXPOSE 3000
 # exec: the API replaces the shell and receives SIGTERM directly.
 CMD ["sh", "-c", "node packages/db/src/migrate-cli.ts && exec node apps/api/src/index.ts"]

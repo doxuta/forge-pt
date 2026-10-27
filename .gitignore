@@ -9,3 +9,7 @@ coverage/
 *.tsbuildinfo
 .vite/
 .claude/
+*.sql
+*.dump*
+# Migrations are SQL too: keep them tracked.
+!packages/db/migrations/*.sql

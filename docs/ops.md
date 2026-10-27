@@ -83,6 +83,20 @@ Mở link đó trên điện thoại để đăng ký passkey. Mỗi link chỉ 
 
 ## Sao lưu nhanh
 
+Bản dump chứa dữ liệu người dùng, nên ghi ra ngoài repo. Không bao giờ để trong thư mục repo, vì `COPY . .` có thể đưa nó vào image. Task 11 sẽ thay bước này bằng script sao lưu có mã hoá.
+
 ```bash
-docker compose --env-file ~/.config/forge/forge.env -p forge exec -T postgres pg_dump -U forge forge > forge-$(date +%F).sql
+mkdir -p ~/.config/forge/backups && chmod 700 ~/.config/forge/backups
+docker compose --env-file ~/.config/forge/forge.env -p forge exec -T postgres pg_dump -U forge forge > ~/.config/forge/backups/forge-$(date +%F).sql
 ```
+
+## Postgres cho dev
+
+Khi dev ở máy (`pnpm dev`, test thủ công), dùng một container Postgres riêng, dùng xong bỏ, ở `127.0.0.1:54330`:
+
+```bash
+docker run -d --name forge-pg-dev -e POSTGRES_USER=forge -e POSTGRES_PASSWORD=dev \
+  -e POSTGRES_DB=forge -p 127.0.0.1:54330:5432 postgres:18-alpine
+```
+
+Không dùng cổng 5432, vì đó là Postgres của dự án khác. Cũng không dùng cổng 54329, vì đó là database production của Compose. `DATABASE_URL` trong `.env` để dev phải trỏ tới `54330`, như trong `.env.example`.
