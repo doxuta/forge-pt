@@ -28,6 +28,16 @@ describe("parseEnv", () => {
       "http://localhost:5173",
     );
   });
+  it("reports a non-URL ORIGIN as an env error, not a TypeError", () => {
+    let err: unknown;
+    try {
+      parseEnv({ ...base, ORIGIN: "not a url" });
+    } catch (e) {
+      err = e;
+    }
+    expect(err).not.toBeInstanceOf(TypeError);
+    expect(String(err)).toMatch(/^Error: Biến môi trường không hợp lệ:\n.*ORIGIN/);
+  });
   it("fills every AI route from AI_MODEL_DEFAULT and applies overrides", () => {
     const env = parseEnv({ ...base, AI_MODEL_FOOD_PHOTO: "gemini-vision" });
     expect(env.AI_MODELS.food_text).toBe("gemini-default");

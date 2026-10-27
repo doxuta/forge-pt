@@ -37,6 +37,10 @@ function writeCachedMe(user: User | null) {
  * Any other failure (offline, timeout, 5xx) falls back to the last good result,
  * and only rethrows when nothing was ever cached.
  */
+// Bumped by logout and sign-in: a /api/me answer that started before either is stale and must
+// not rewrite the cached user (e.g. a 200 landing after "Đăng xuất" was tapped).
+let authEpoch = 0;
+
 export async function fetchMe(): Promise<User> {
   if (isLogoutPending()) {
     // Never hand back the server's user while a logout is owed. Sent or not, the user asked to
@@ -48,13 +52,14 @@ export async function fetchMe(): Promise<User> {
     writeCachedMe(null);
     throw new ApiError(401, "logged_out");
   }
+  const epoch = authEpoch;
   try {
     const { user } = await api<{ user: User }>("/api/me");
-    writeCachedMe(user);
+    if (epoch === authEpoch) writeCachedMe(user);
     return user;
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
-      writeCachedMe(null);
+      if (epoch === authEpoch) writeCachedMe(null);
       throw err;
     }
     const cached = readCachedMe();
@@ -114,12 +119,14 @@ function isLogoutPending(): boolean {
 
 // A fresh login supersedes any pending logout; otherwise the next start would kill the new session.
 function signedIn(user: User) {
+  authEpoch++;
   setLogoutPending(false);
   writeCachedMe(user);
 }
 
 // Clears the local user even when the POST fails (offline): the user must always reach login.
 export async function logout(): Promise<void> {
+  authEpoch++;
   try {
     await postJson("/api/auth/logout", {});
   } catch {

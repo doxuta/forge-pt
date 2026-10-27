@@ -219,3 +219,30 @@ it("offers Thử lại when a page fails to load, and retrying recovers", async 
   fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
   expect(await screen.findByRole("textbox", { name: "Tên hiển thị" })).toBeInTheDocument();
 });
+
+it("a /api/me answer that lands after Đăng xuất does not restore the cached user", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  let releaseMe!: () => void;
+  const meHeld = new Promise<void>((r) => {
+    releaseMe = r;
+  });
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const path = new URL(String(input), "http://localhost").pathname;
+    if (path === "/api/me") {
+      await meHeld;
+      return new Response(JSON.stringify({ user: OWNER }), { status: 200 });
+    }
+    return new Response(null, { status: 204 }); // logout
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  renderAt("/");
+  fireEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
+  expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
+  releaseMe();
+  await vi.waitFor(() =>
+    expect(fetchMock.mock.results.every((r) => r.type === "return")).toBe(true),
+  );
+  await Promise.all(fetchMock.mock.results.map((r) => r.value));
+  await new Promise((r) => setTimeout(r, 0));
+  expect(localStorage.getItem(ME_STORAGE_KEY)).toBeNull();
+});

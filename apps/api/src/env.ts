@@ -34,11 +34,11 @@ const schema = z
     WEB_DIST: optional,
   })
   // The CSRF guard and WebAuthn compare ORIGIN to the browser's Origin header byte for byte.
-  .refine((e) => new URL(e.ORIGIN).origin === e.ORIGIN, {
+  .refine((e) => URL.canParse(e.ORIGIN) && new URL(e.ORIGIN).origin === e.ORIGIN, {
     path: ["ORIGIN"],
     message: "ORIGIN chỉ gồm scheme://host[:port], không có dấu / cuối hay đường dẫn",
   })
-  .refine((e) => new URL(e.ORIGIN).hostname === e.RP_ID, {
+  .refine((e) => URL.canParse(e.ORIGIN) && new URL(e.ORIGIN).hostname === e.RP_ID, {
     path: ["RP_ID"],
     message: "RP_ID phải trùng tên miền của ORIGIN",
   });
