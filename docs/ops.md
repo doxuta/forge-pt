@@ -110,6 +110,26 @@ docker compose --env-file ~/.config/forge/forge.env -p forge exec api node apps/
 
 Mở link đó trên điện thoại để đăng ký passkey. Mỗi link chỉ dùng được một lần. Lời mời cho thành viên thì dùng `--role member`.
 
+Image runtime chỉ có Node, không có pnpm, nên trong container chỉ dùng dạng lệnh `node apps/api/scripts/create-invite.ts ...` ở trên. Trên máy dev (có pnpm và `DATABASE_URL`, `ORIGIN` trong `.env`) dạng `pnpm --filter @forge/api invite:create -- --role owner` cũng chạy được: script bỏ dấu `--` mà pnpm chuyển tiếp.
+
+## Nghiệm thu trên iPhone (Phần 0)
+
+Chủ dự án làm trên iPhone thật. Tắt Wi-Fi, dùng 4G, để chứng minh Funnel hoạt động từ ngoài tailnet. Đánh dấu từng mục:
+
+**Lưu ý trước khi bắt đầu:** Safari và app cài ra màn hình chính là hai môi trường tách biệt. Đăng nhập, service worker và IndexedDB của tab Safari không chuyển sang app đã cài (iOS không tài liệu hoá điều ngược lại). Vì vậy việc onboarding và ghi buổi tập thật phải làm trong app đã cài, không làm trong tab Safari.
+
+1. [ ] Mở `https://forge.tail165c5b.ts.net` trong Safari → thấy màn "Đăng nhập Forge".
+2. [ ] Trên Mac tạo lời mời (mục "Tạo lời mời cho chủ dự án" ở trên). Mở link trên iPhone, bấm "Tạo passkey và bắt đầu", xác thực Face ID → vào màn "Hôm nay".
+3. [ ] Thêm vào màn hình chính (Chia sẻ > Thêm vào Màn hình chính). Mở từ icon → không còn thanh Safari, icon là quả tạ ấm.
+   - [ ] Nếu app hiện "Đăng nhập Forge" (đăng nhập Safari không sang app), bấm "Đăng nhập bằng passkey" và xác thực Face ID. Đây là lần thử đăng nhập passkey trong chế độ standalone.
+   - [ ] Trong app đã cài, bấm "Đăng xuất" ở màn "Hôm nay" → về màn "Đăng nhập Forge". Bấm "Đăng nhập bằng passkey" lần nữa → vào lại "Hôm nay". Bước này luôn làm, kể cả khi app đã tự đăng nhập, để chắc chắn đăng nhập trong standalone chạy.
+4. [ ] Tắt hẳn app (vuốt khỏi bộ chuyển app) rồi mở lại → vẫn đăng nhập.
+5. [ ] Mở app khi còn mạng và **chờ thấy "Đã sẵn sàng dùng offline"** (service worker trong app đã cài tự tải xong dữ liệu offline; bấm "Đóng" cho thông báo). Chỉ sau đó mới bật chế độ máy bay → mở lại app vẫn được, thấy "Đang offline".
+6. [ ] Deploy một thay đổi nhỏ trên Mac (`docker compose --env-file ~/.config/forge/forge.env -p forge up -d --build`). Sau đó **đưa app về màn hình chính rồi mở lại (hoặc vuốt tắt hẳn rồi mở lại)**; app đang nằm nền không tự điều hướng nên trình duyệt chỉ kiểm tra bản mới khi app được hiện lại → thấy "Có bản mới", bấm "Cập nhật" → nhận bản mới.
+7. [ ] Khởi động lại Mac rồi đăng nhập → trong 2 phút `curl -fsS https://forge.tail165c5b.ts.net/api/health` trả `ok`, `ai` là `up`.
+
+Sau khi nghiệm thu xong, làm bài thử gym theo [ops/gym-test.md](ops/gym-test.md).
+
 ## Backup (sao lưu mã hoá hằng đêm)
 
 Postgres giữ dữ liệu sức khoẻ, nên bản sao lưu luôn được mã hoá bằng [age](https://github.com/FiloSottile/age). Bản dump thô đi ra khỏi container qua stdout của `docker compose exec`, được mã hoá ngay trên máy host trong một pipe, và không bao giờ được ghi xuống đĩa. Ổ đĩa Mac đã bật FileVault (`fdesetup status` ra `FileVault is On.`, kiểm ngày 2026-10-28). Nếu một ngày nó tắt, bật lại ở System Settings > Privacy & Security > FileVault.
