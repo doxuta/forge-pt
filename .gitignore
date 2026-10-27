@@ -13,3 +13,4 @@ coverage/
 *.dump*
 # Migrations are SQL too: keep them tracked.
 !packages/db/migrations/*.sql
+*.age

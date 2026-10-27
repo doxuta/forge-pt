@@ -9,3 +9,4 @@
 **/*.dump*
 # Migrations are SQL too: keep them in the build context.
 !packages/db/migrations/*.sql
+**/*.age

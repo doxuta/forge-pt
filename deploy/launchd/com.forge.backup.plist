@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.forge.backup</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/xuantai/forge-pt/.claude/worktrees/part0-foundation/scripts/backup.sh</string>
+  </array>
+  <!-- launchd starts jobs in / and with a minimal PATH: set both so docker compose and age are found. -->
+  <key>WorkingDirectory</key>
+  <string>/Users/xuantai/forge-pt/.claude/worktrees/part0-foundation</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/Users/xuantai/.docker/bin:/usr/bin:/bin</string>
+  </dict>
+  <!-- 03:00 daily; if the Mac sleeps at that time launchd runs the job on wake. -->
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>3</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/Users/xuantai/Library/Logs/forge-backup.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/xuantai/Library/Logs/forge-backup.log</string>
+</dict>
+</plist>

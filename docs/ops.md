@@ -110,14 +110,60 @@ docker compose --env-file ~/.config/forge/forge.env -p forge exec api node apps/
 
 Mở link đó trên điện thoại để đăng ký passkey. Mỗi link chỉ dùng được một lần. Lời mời cho thành viên thì dùng `--role member`.
 
-## Sao lưu nhanh
+## Backup (sao lưu mã hoá hằng đêm)
 
-Bản dump chứa dữ liệu người dùng, nên ghi ra ngoài repo. Không bao giờ để trong thư mục repo, vì `COPY . .` có thể đưa nó vào image. Task 11 sẽ thay bước này bằng script sao lưu có mã hoá.
+Postgres giữ dữ liệu sức khoẻ, nên bản sao lưu luôn được mã hoá bằng [age](https://github.com/FiloSottile/age) trước khi rời container. Ổ đĩa Mac đã bật FileVault (`fdesetup status` ra `FileVault is On.`, kiểm ngày 2026-10-28). Nếu một ngày nó tắt, bật lại ở System Settings > Privacy & Security > FileVault.
+
+Cách hoạt động:
+
+- `scripts/backup.sh`: chờ `pg_isready` tối đa khoảng 5 phút (sau khi Mac thức dậy Docker có thể chưa lên), chạy `pg_dump -Fc` trong container `postgres`, mã hoá bằng `age -R ~/.config/forge/backup.pub`, ghi ra file `.tmp` rồi `mv`. Đích: `~/Library/Mobile Documents/com~apple~CloudDocs/ForgeBackups/forge-YYYY-MM-DD.dump.age` (iCloud Drive). Sau đó xoá `forge-*.dump.age` cũ hơn 30 ngày, chỉ trong thư mục đó.
+- `deploy/launchd/com.forge.backup.plist`: chạy script lúc 03:00 mỗi ngày. Nếu Mac ngủ đúng giờ đó, launchd chạy bù khi máy thức. Nếu Mac tắt hẳn thì lần đó bị bỏ qua. Plist đặt sẵn `PATH` (launchd không có PATH của shell) và `WorkingDirectory`; log ở `~/Library/Logs/forge-backup.log`.
+- Hai khoá age nằm ở `~/.config/forge/` (chmod 600, ngoài repo): `backup.pub` để mã hoá, `backup.key` để giải mã. **`backup.key` là bí mật.** Mất nó thì mọi bản sao lưu thành rác; lộ nó thì ai có file `.age` cũng đọc được dữ liệu.
+
+### Việc chủ dự án làm (chưa làm)
+
+1. **Cất một bản `backup.key` ở ngoài máy này**, ví dụ trong trình quản lý mật khẩu hoặc một USB cất kỹ. Đừng để nó trong iCloud Drive cạnh các file `.age`, vì như vậy mã hoá không còn tác dụng. Đừng dán nội dung vào chat hay commit.
+2. **Cấp quyền iCloud Drive cho launchd.** Khi chạy dưới launchd, `/bin/bash` bị macOS chặn một số thao tác trong `~/Library/Mobile Documents` (`Operation not permitted`: liệt kê thư mục để xoá bản cũ, `mv` đè lên file đã có). Chạy tay trong Terminal thì không sao. Cách sửa (chưa kiểm là đủ): System Settings > Privacy & Security > **Full Disk Access** > bấm `+` > Cmd+Shift+G nhập `/bin/bash` > bật. Sau đó kiểm lại: `launchctl kickstart -k gui/501/com.forge.backup`, đợi vài giây, `launchctl print gui/501/com.forge.backup | grep "last exit code"` phải ra `0`, và `tail ~/Library/Logs/forge-backup.log` kết thúc bằng `backup: ok`.
+
+### Cài lịch chạy
 
 ```bash
-mkdir -p ~/.config/forge/backups && chmod 700 ~/.config/forge/backups
-docker compose --env-file ~/.config/forge/forge.env -p forge exec -T postgres pg_dump -U forge forge > ~/.config/forge/backups/forge-$(date +%F).sql
+cp deploy/launchd/com.forge.backup.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/501 ~/Library/LaunchAgents/com.forge.backup.plist
+launchctl list | grep com.forge.backup                              # phải có một dòng
+launchctl kickstart -k gui/501/com.forge.backup                     # chạy thử ngay
+launchctl print gui/501/com.forge.backup | grep "last exit code"    # phải ra 0
 ```
+
+Plist ghi cứng đường dẫn thư mục repo đang chứa stack (`WorkingDirectory` và đường dẫn `scripts/backup.sh`). Khi chuyển sang checkout khác (ví dụ merge nhánh rồi xoá worktree), sửa hai đường dẫn đó, chép lại vào `~/Library/LaunchAgents/`, rồi `launchctl bootout gui/501/com.forge.backup` và `bootstrap` lại. Quên bước này thì mỗi đêm backup lỗi `No such file`.
+
+Gỡ lịch: `launchctl bootout gui/501/com.forge.backup && rm ~/Library/LaunchAgents/com.forge.backup.plist`.
+
+### Chạy tay
+
+```bash
+./scripts/backup.sh
+ls ~/Library/Mobile\ Documents/com~apple~CloudDocs/ForgeBackups/
+```
+
+### Khôi phục và kiểm tra
+
+`scripts/restore.sh <file.dump.age> <dbname>` tạo database **mới** tên `<dbname>` (`createdb`) rồi `pg_restore --no-owner` vào đó, cả hai qua `docker compose exec -T postgres`. Nó không dùng `-C` hay `--clean`, từ chối tên `forge` (database đang chạy), và dừng nếu `<dbname>` đã tồn tại. Giải mã dùng `~/.config/forge/backup.key`.
+
+Thử khôi phục (nên làm định kỳ: bản sao lưu chưa từng khôi phục thì chưa chắc dùng được):
+
+```bash
+./scripts/restore.sh ~/Library/Mobile\ Documents/com~apple~CloudDocs/ForgeBackups/forge-YYYY-MM-DD.dump.age forge_restore_test
+# hai số này phải bằng nhau (so migrations vì lúc đầu chưa có user nào, 0 = 0 không chứng minh gì):
+docker compose --env-file ~/.config/forge/forge.env -p forge exec -T postgres psql -U forge -d forge -Atc "select count(*) from drizzle.__drizzle_migrations"
+docker compose --env-file ~/.config/forge/forge.env -p forge exec -T postgres psql -U forge -d forge_restore_test -Atc "select count(*) from drizzle.__drizzle_migrations"
+# so thêm danh sách bảng public (information_schema.tables), rồi xoá database thử:
+docker compose --env-file ~/.config/forge/forge.env -p forge exec -T postgres dropdb -U forge forge_restore_test
+```
+
+Khôi phục thật sau sự cố (database `forge` mất hoặc hỏng) là việc làm tay có chủ đích: khôi phục vào một database mới như trên, kiểm tra, rồi mới đổi `DATABASE_URL` hoặc đổi tên database. Script không bao giờ ghi đè `forge`.
+
+File `*.age`, `*.sql`, `*.dump*` đều bị `.gitignore` và `.dockerignore` loại. Đừng để bản sao lưu trong thư mục repo.
 
 ## Postgres cho dev
 
