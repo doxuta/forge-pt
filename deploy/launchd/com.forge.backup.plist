@@ -7,11 +7,11 @@
   <key>ProgramArguments</key>
   <array>
     <string>/bin/bash</string>
-    <string>/Users/xuantai/forge-pt/.claude/worktrees/part0-foundation/scripts/backup.sh</string>
+    <string>/Users/xuantai/forge-pt/scripts/backup.sh</string>
   </array>
   <!-- launchd starts jobs in / and with a minimal PATH: set both so docker compose and age are found. -->
   <key>WorkingDirectory</key>
-  <string>/Users/xuantai/forge-pt/.claude/worktrees/part0-foundation</string>
+  <string>/Users/xuantai/forge-pt</string>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key>
