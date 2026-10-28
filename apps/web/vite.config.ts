@@ -56,10 +56,13 @@ export default defineConfig({
             urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/gh\/yuhonas\/free-exercise-db@/,
             handler: "CacheFirst",
             options: {
-              cacheName: "exercise-images",
+              // v2: an earlier build cached opaque (status 0) copies, which a crossOrigin <img>
+              // cannot use; a new name never serves them.
+              cacheName: "exercise-images-v2",
               expiration: { maxEntries: 300, maxAgeSeconds: 180 * 24 * 60 * 60 },
-              // 0: the photos are cross-origin <img> loads, so the SW sees opaque responses.
-              cacheableResponse: { statuses: [0, 200] },
+              // 200 only: the <img> loads with crossOrigin="anonymous" (jsDelivr sends CORS
+              // headers), so responses are readable; an opaque one would fail a CORS load.
+              cacheableResponse: { statuses: [200] },
             },
           },
         ],
