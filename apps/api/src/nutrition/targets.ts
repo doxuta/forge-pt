@@ -1,0 +1,266 @@
+import {
+  type Db,
+  energyTargets,
+  intakeReports,
+  profiles,
+  screenings,
+  waistLogs,
+  weighIns,
+} from "@forge/db";
+import {
+  addDays,
+  ageFrom,
+  currentWeight,
+  type EnergyContext,
+  evaluateWeek,
+  goalChangeRecord,
+  type IntakeAnswer,
+  latestWaist,
+  localDate,
+  needsGoalChange,
+  nutritionLimits,
+  startRecord,
+  type TargetRecord,
+  type TodayTargets,
+  targetsView,
+  trendRate,
+  type WeighIn,
+  weekStartLocal,
+  weightTrend,
+} from "@forge/engine";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
+
+const round1 = (x: number) => Math.round(x * 10) / 10;
+const round2 = (x: number) => Math.round(x * 100) / 100;
+
+type TargetRow = typeof energyTargets.$inferSelect;
+
+const toRecord = (r: TargetRow): TargetRecord => ({
+  kind: r.kind,
+  weekStart: r.weekStart,
+  effectiveFrom: r.effectiveFrom,
+  targetKcal: r.targetKcal,
+  maintenanceKcal: r.maintenanceKcal,
+  prevTargetKcal: r.prevTargetKcal,
+  status: r.status,
+  largeChangeDay: r.largeChangeDay,
+  goal: r.goal,
+  ratePctPerWeek: r.ratePctPerWeek,
+  inputs: r.inputs,
+  undone: r.undoneAt !== null,
+});
+
+// Columns a recomputed record writes; `undone` lives in undone_at and is never set from here.
+const columns = (rec: TargetRecord) => ({
+  targetKcal: rec.targetKcal,
+  maintenanceKcal: rec.maintenanceKcal,
+  prevTargetKcal: rec.prevTargetKcal,
+  status: rec.status,
+  largeChangeDay: rec.largeChangeDay,
+  goal: rec.goal,
+  ratePctPerWeek: rec.ratePctPerWeek,
+  inputs: rec.inputs,
+});
+
+const insertValues = (userId: string, rec: TargetRecord) => ({
+  userId,
+  kind: rec.kind,
+  weekStart: rec.weekStart,
+  effectiveFrom: rec.effectiveFrom,
+  ...columns(rec),
+});
+
+const readRows = (db: Db, userId: string) =>
+  db
+    .select()
+    .from(energyTargets)
+    .where(eq(energyTargets.userId, userId))
+    .orderBy(asc(energyTargets.id));
+
+/** Everything the targets rules read for one user at `now`; 409 without a profile. */
+async function readState(db: Db, userId: string, now: Date) {
+  const [[profile], [screening], weighs, waists, answers, rows] = await Promise.all([
+    db.select().from(profiles).where(eq(profiles.userId, userId)),
+    db
+      .select({ limits: screenings.limits, answers: screenings.answers })
+      .from(screenings)
+      .where(eq(screenings.userId, userId))
+      .orderBy(desc(screenings.createdAt))
+      .limit(1),
+    db
+      .select({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status })
+      .from(weighIns)
+      .where(eq(weighIns.userId, userId))
+      .orderBy(asc(weighIns.day)),
+    db
+      .select({ day: waistLogs.day, cm: waistLogs.cm })
+      .from(waistLogs)
+      .where(eq(waistLogs.userId, userId))
+      .orderBy(asc(waistLogs.day)),
+    db
+      .select({ weekStart: intakeReports.weekStart, answer: intakeReports.answer })
+      .from(intakeReports)
+      .where(eq(intakeReports.userId, userId)),
+    readRows(db, userId),
+  ]);
+  if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
+  const today = localDate(now);
+  const m = weekStartLocal(now);
+  const weighInList: WeighIn[] = weighs;
+  const ctxNow: EnergyContext = {
+    sex: profile.sex,
+    age: ageFrom(profile.birthYear, now),
+    heightCm: profile.heightCm,
+    weightKg: currentWeight(weighInList, profile.weightKg),
+    waistCm: latestWaist(waists, profile.waistCm),
+    jobActivity: profile.jobActivity,
+    daysPerWeek: profile.daysPerWeek,
+    minutesPerSession: profile.minutesPerSession,
+    goal: profile.goal,
+    ratePctPerWeek: profile.ratePctPerWeek,
+    level: profile.level,
+    limits: nutritionLimits(screening),
+  };
+  // The weekly rule weighs the user as of the last weigh-in before this Monday.
+  const weekCtx: EnergyContext = {
+    ...ctxNow,
+    weightKg: round2(
+      currentWeight(
+        weighInList.filter((w) => w.day < m),
+        profile.weightKg,
+      ),
+    ),
+  };
+  const intake: Record<string, IntakeAnswer> = Object.fromEntries(
+    answers.map((a) => [a.weekStart, a.answer]),
+  );
+  return { today, m, weighIns: weighInList, ctxNow, weekCtx, intake, rows };
+}
+
+type State = Awaited<ReturnType<typeof readState>>;
+
+const weekly = (s: State) =>
+  evaluateWeek({
+    monday: s.m,
+    records: s.rows.map(toRecord),
+    weighIns: s.weighIns,
+    ctx: s.weekCtx,
+    intake: s.intake,
+  });
+
+/**
+ * Today's targets. Writes the start row, a goal change and this week's check-in as needed; the
+ * inserts are idempotent so parallel requests make one row each.
+ */
+export async function loadTargets(db: Db, userId: string, now: Date): Promise<TodayTargets> {
+  const s = await readState(db, userId, now);
+  let rows = s.rows;
+  if (rows.length === 0) {
+    await db
+      .insert(energyTargets)
+      .values(insertValues(userId, startRecord(s.ctxNow, s.today)))
+      .onConflictDoNothing();
+    rows = await readRows(db, userId);
+  } else if (needsGoalChange(rows.map(toRecord), s.ctxNow)) {
+    const rec = goalChangeRecord(rows.map(toRecord), s.ctxNow, s.today);
+    const { targetKcal, status, goal, ratePctPerWeek, inputs } = rec;
+    await db
+      .insert(energyTargets)
+      .values(insertValues(userId, rec))
+      .onConflictDoUpdate({
+        target: [energyTargets.userId, energyTargets.effectiveFrom],
+        targetWhere: sql`kind = 'goal_change'`,
+        set: { targetKcal, status, goal, ratePctPerWeek, inputs },
+      });
+    rows = await readRows(db, userId);
+  }
+  // One evaluation per week: any row of this week, undone or not, means it already ran.
+  if (!rows.some((r) => r.weekStart === s.m)) {
+    await db
+      .insert(energyTargets)
+      .values(insertValues(userId, weekly({ ...s, rows })))
+      .onConflictDoNothing();
+    rows = await readRows(db, userId);
+  }
+
+  const records = rows.map(toRecord);
+  const view = targetsView({ records, ctx: s.ctxNow, today: s.today });
+  const series = weightTrend(s.weighIns);
+  const trend = series.at(-1);
+  const trendKg = trend ? round1(trend.kg) : null;
+  const rate = trendRate(series);
+  const rateKgPerWeek = rate ? round2(rate.kgPerWeek) : null;
+  const asked =
+    view.status !== "paused_screening" &&
+    records.some((r) => r.kind === "weekly" && r.weekStart === s.m);
+  const week = addDays(s.m, -7);
+  if (trendKg !== null)
+    view.reasons.push({
+      ruleId: "weight.trend",
+      params: {
+        trendKg,
+        ...(rateKgPerWeek !== null && Math.abs(rateKgPerWeek) >= 0.01
+          ? { direction: rateKgPerWeek < 0 ? "giảm" : "tăng", rateKg: Math.abs(rateKgPerWeek) }
+          : {}),
+      },
+    });
+  return {
+    ...view,
+    day: s.today,
+    weighIn: s.weighIns.find((w) => w.day === s.today) ?? null,
+    trendKg,
+    rateKgPerWeek,
+    intake: asked ? { week, answer: s.intake[week] ?? null } : null,
+  };
+}
+
+const nothingToUndo = () =>
+  new HTTPException(409, { message: "Không có thay đổi nào để hoàn tác" });
+
+/** Marks this week's adjustment undone; a second undo is a no-op. */
+export async function undoThisWeek(db: Db, userId: string, now: Date): Promise<TodayTargets> {
+  // Loading first makes sure this week's row exists and gives the clamped-on-read undoable flag.
+  const view = await loadTargets(db, userId, now);
+  const tail = (await readRows(db, userId)).at(-1);
+  if (
+    tail?.kind !== "weekly" ||
+    tail.weekStart !== weekStartLocal(now) ||
+    tail.status !== "adjusted"
+  )
+    throw nothingToUndo();
+  if (tail.undoneAt === null) {
+    if (!view.undoable) throw nothingToUndo();
+    await db
+      .update(energyTargets)
+      .set({ undoneAt: now })
+      .where(and(eq(energyTargets.id, tail.id), isNull(energyTargets.undoneAt)));
+  }
+  return loadTargets(db, userId, now);
+}
+
+/** Stores last week's self-report and re-evaluates this week's live check-in in place. */
+export async function answerIntake(
+  db: Db,
+  userId: string,
+  now: Date,
+  answer: IntakeAnswer,
+): Promise<TodayTargets> {
+  const before = await loadTargets(db, userId, now);
+  if (!before.intake) throw new HTTPException(409, { message: "Chưa có tuần nào để hỏi" });
+  await db
+    .insert(intakeReports)
+    .values({ userId, weekStart: before.intake.week, answer })
+    .onConflictDoUpdate({
+      target: [intakeReports.userId, intakeReports.weekStart],
+      set: { answer },
+    });
+  const s = await readState(db, userId, now);
+  const tail = s.rows.at(-1);
+  if (tail?.kind === "weekly" && tail.weekStart === s.m && tail.undoneAt === null) {
+    // Recomputing without the row itself makes switching answers back and forth converge.
+    const rec = weekly({ ...s, rows: s.rows.slice(0, -1) });
+    await db.update(energyTargets).set(columns(rec)).where(eq(energyTargets.id, tail.id));
+  }
+  return loadTargets(db, userId, now);
+}
