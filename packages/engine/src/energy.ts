@@ -1,4 +1,4 @@
-import { ENERGY, MACROS } from "./constants.ts";
+import { CHECKIN, ENERGY, MACROS } from "./constants.ts";
 import type { Goal, Level } from "./domain.ts";
 import { localDate } from "./time.ts";
 
@@ -108,26 +108,21 @@ export function bmi(weightKg: number, heightCm: number): number {
   return weightKg / (heightCm / 100) ** 2;
 }
 
-/** Bands on the value the user sees (1 decimal), Vietnam MoH 2022 cut-offs. */
+/** Bands on the value the user sees (1 decimal), Vietnam MoH 2022 cut-offs (fixed, unlike the lean rule). */
 export function bmiBand(value: number): BmiBand {
   const shown = Math.round(value * 10) / 10;
-  return shown < ENERGY.underweightBmi
-    ? "under"
-    : shown < ENERGY.leanBmi
-      ? "normal"
-      : shown < 25
-        ? "over"
-        : "obese";
+  return shown < 18.5 ? "under" : shown < 23 ? "normal" : shown < 25 ? "over" : "obese";
 }
 
-const bandOf = (ctx: EnergyContext) => bmiBand(bmi(ctx.weightKg, ctx.heightCm));
-const loseWhileUnderweight = (ctx: EnergyContext) => ctx.goal === "lose" && bandOf(ctx) === "under";
+// Lean and underweight read the BMI as shown (1 decimal), so the screen and the caps never disagree.
+const shownBmi = (ctx: EnergyContext) => Math.round(bmi(ctx.weightKg, ctx.heightCm) * 10) / 10;
+const loseWhileUnderweight = (ctx: EnergyContext) =>
+  ctx.goal === "lose" && shownBmi(ctx) < ENERGY.underweightBmi;
 
 /** Lean := BMI < 23 and a known waist-to-height ratio < 0.47 (Part 2 has no body-fat estimate). */
 export function isLean(ctx: EnergyContext): boolean {
-  const b = bandOf(ctx);
   return (
-    (b === "under" || b === "normal") &&
+    shownBmi(ctx) < ENERGY.leanBmi &&
     ctx.waistCm !== null &&
     ctx.waistCm / ctx.heightCm < ENERGY.leanWhtr
   );
@@ -194,7 +189,8 @@ export function clampTarget(
       bound.push(tag);
     }
   };
-  if (!x.exemptStep && prev !== null) apply(Math.min(prev + 150, Math.max(prev - 150, t)), "step");
+  if (!x.exemptStep && prev !== null)
+    apply(Math.min(prev + CHECKIN.stepKcal, Math.max(prev - CHECKIN.stepKcal, t)), "step");
   apply(Math.max(t, deficitLo), "deficit");
   apply(Math.min(t, hi), "surplus");
   apply(Math.max(t, floor), "floor");
