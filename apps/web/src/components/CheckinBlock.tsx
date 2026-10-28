@@ -7,6 +7,7 @@ import { shown, useHiddenNumbers, whyReasons } from "../lib/hideNumbers.ts";
 import { profileQueryOptions } from "../lib/onboarding.ts";
 import { useOnline } from "./OfflineBadge.tsx";
 import { targetsQueryOptions } from "./TargetCard.tsx";
+import { noteQueryOptions, WeeklyNote } from "./WeeklyNote.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 const CALIBRATING = "Đang hiệu chỉnh: Forge cần thêm dữ liệu cân trước khi chỉnh calo.";
@@ -48,6 +49,8 @@ export function CheckinBlock() {
     setMessage(null);
     try {
       queryClient.setQueryData(targetsQueryOptions.queryKey, await request());
+      // The answer or the undo changes the note's facts: the stored note no longer applies.
+      void queryClient.invalidateQueries({ queryKey: noteQueryOptions.queryKey });
       return true;
     } catch (err) {
       // 409: the week moved on (past Monday 00:00, or changed on another device); refresh, no blame.
@@ -170,6 +173,7 @@ export function CheckinBlock() {
           </button>
         </section>
       </Block>
+      <WeeklyNote />
       {whyOpen && <WhySheet reasons={whyReasons(why, hidden)} onClose={() => setWhyOpen(false)} />}
     </>
   );
