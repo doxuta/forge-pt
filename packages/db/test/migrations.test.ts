@@ -15,6 +15,16 @@ describe("migrations", () => {
     expect(res.rows[0]).toEqual({ n: 0 });
   });
 
+  it("createTestDb returns isolated databases cloned from one migrated template", async () => {
+    const a = await createTestDb();
+    const b = await createTestDb();
+    await a.insert(users).values({ displayName: "only-in-a" });
+    expect(await a.select().from(users)).toHaveLength(1);
+    expect(await b.select().from(users)).toHaveLength(0);
+    // a database created after the insert must not see it either (template stays pristine)
+    expect(await (await createTestDb()).select().from(users)).toHaveLength(0);
+  });
+
   it("enforces the role and challenge kind checks", async () => {
     const db = await createTestDb();
     await expect(
