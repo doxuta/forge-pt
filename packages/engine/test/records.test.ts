@@ -1,0 +1,139 @@
+import { describe, expect, it } from "vitest";
+import type { Exercise, PersonalBest, SetLog } from "../src/index.ts";
+import { bestOf, bestsFrom, isNewRecord } from "../src/index.ts";
+import { bench, byId, lateralRaise } from "./fixtures.ts";
+
+const pushUp: Exercise = {
+  ...bench,
+  id: "push-up",
+  loadType: "bodyweight",
+  e1rmEligible: false,
+  repRange: [8, 20],
+};
+const boxJump: Exercise = {
+  ...bench,
+  id: "box-jump",
+  pattern: "plyometric",
+  loadType: "bodyweight",
+  e1rmEligible: false,
+};
+
+const set = (
+  exerciseId: string,
+  loadKg: number | null,
+  reps: number,
+  rir: number | null,
+  warm = false,
+): SetLog => ({
+  id: "x",
+  sessionId: "s",
+  exerciseId,
+  setIndex: 0,
+  loadKg,
+  reps,
+  rir,
+  pain: null,
+  isWarmup: warm,
+  completedAt: "2026-10-28T00:00:00Z",
+});
+
+describe("bestOf", () => {
+  it("takes the best e1RM for an e1RM-eligible lift", () => {
+    expect(bestOf(bench, [set(bench.id, 60, 8, 2)])).toEqual({
+      exerciseId: bench.id,
+      kind: "e1rm",
+      value: 80,
+    });
+  });
+
+  it("treats a null RIR as 0", () => {
+    expect(bestOf(bench, [set(bench.id, 60, 8, null)])?.value).toBeCloseTo(76, 6);
+  });
+
+  it("picks the highest e1RM across sets and ignores warm-ups and unusable sets", () => {
+    const sets = [
+      set(bench.id, 100, 3, 3, true),
+      set(bench.id, 60, 8, 2),
+      set(bench.id, 70, 5, 1),
+      set(bench.id, 20, 20, 0), // 20 reps to failure: no usable e1RM
+      set(bench.id, null, 8, 2),
+    ];
+    expect(bestOf(bench, sets)?.value).toBeCloseTo(84, 6);
+  });
+
+  it("returns null when no set counts", () => {
+    expect(bestOf(bench, [])).toBeNull();
+    expect(bestOf(bench, [set(bench.id, 100, 3, 1, true)])).toBeNull();
+    expect(bestOf(bench, [set(bench.id, 20, 20, 0)])).toBeNull();
+  });
+
+  it("uses the heaviest load reached inside the rep range for other external lifts", () => {
+    const sets = [set(lateralRaise.id, 10, 11, 1), set(lateralRaise.id, 8, 12, 1)];
+    expect(bestOf(lateralRaise, sets)).toEqual({
+      exerciseId: lateralRaise.id,
+      kind: "load",
+      value: 8,
+    });
+    expect(bestOf(lateralRaise, [set(lateralRaise.id, 10, 11, 1)])).toBeNull();
+  });
+
+  it("uses the most reps for bodyweight lifts", () => {
+    const sets = [
+      set(pushUp.id, null, 12, 2),
+      set(pushUp.id, null, 15, 0),
+      set(pushUp.id, null, 9, 3),
+      set(pushUp.id, null, 30, 0, true),
+    ];
+    expect(bestOf(pushUp, sets)).toEqual({ exerciseId: pushUp.id, kind: "reps", value: 15 });
+  });
+
+  it("has no record for plyometrics", () => {
+    expect(bestOf(boxJump, [set(boxJump.id, null, 5, null)])).toBeNull();
+  });
+});
+
+describe("bestsFrom", () => {
+  it("returns one best per exercise and skips unknown or recordless ones", () => {
+    const sets = [
+      set(bench.id, 60, 8, 2),
+      set(bench.id, 50, 8, 2),
+      set(lateralRaise.id, 8, 12, 1),
+      set("ghost", 50, 5, 1),
+    ];
+    const bests = bestsFrom(byId, sets);
+    expect(bests).toHaveLength(2);
+    expect(bests).toContainEqual({ exerciseId: bench.id, kind: "e1rm", value: 80 });
+    expect(bests).toContainEqual({ exerciseId: lateralRaise.id, kind: "load", value: 8 });
+  });
+});
+
+describe("isNewRecord", () => {
+  const e1rm = (value: number): PersonalBest => ({ exerciseId: "b", kind: "e1rm", value });
+
+  it("does not celebrate a first time", () => {
+    expect(isNewRecord(undefined, e1rm(80))).toBe(false);
+  });
+
+  it("needs at least 0.5 kg more e1RM", () => {
+    expect(isNewRecord(e1rm(80), e1rm(80.4))).toBe(false);
+    expect(isNewRecord(e1rm(80), e1rm(80.5))).toBe(true);
+    expect(isNewRecord(e1rm(80), e1rm(70))).toBe(false);
+  });
+
+  it("needs at least 0.01 kg more load", () => {
+    const load = (value: number): PersonalBest => ({ exerciseId: "b", kind: "load", value });
+    expect(isNewRecord(load(8), load(8))).toBe(false);
+    expect(isNewRecord(load(8), load(8.01))).toBe(true);
+  });
+
+  it("needs at least 1 more rep", () => {
+    const reps = (value: number): PersonalBest => ({ exerciseId: "b", kind: "reps", value });
+    expect(isNewRecord(reps(12), reps(12))).toBe(false);
+    expect(isNewRecord(reps(12), reps(13))).toBe(true);
+  });
+
+  it("ignores a different kind or exercise", () => {
+    expect(isNewRecord(e1rm(80), { exerciseId: "b", kind: "load", value: 200 })).toBe(false);
+    expect(isNewRecord(e1rm(80), { exerciseId: "other", kind: "e1rm", value: 200 })).toBe(false);
+  });
+});

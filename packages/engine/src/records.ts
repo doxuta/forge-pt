@@ -1,0 +1,75 @@
+import type { Exercise, SetLog } from "./domain.ts";
+import { estimateE1rm } from "./e1rm.ts";
+
+export type RecordKind = "e1rm" | "load" | "reps";
+
+export interface PersonalBest {
+  exerciseId: string;
+  kind: RecordKind;
+  value: number;
+}
+
+/** Smallest gain that counts as a new record, per kind (kg for e1rm/load, reps for reps). */
+const MIN_GAIN: Record<RecordKind, number> = { e1rm: 0.5, load: 0.01, reps: 1 };
+/** Absorbs float noise from computed e1RMs so an exact 0.5 kg gain still counts. */
+const EPSILON = 1e-9;
+
+function maxOf(values: number[]): number | null {
+  return values.length > 0 ? Math.max(...values) : null;
+}
+
+/**
+ * Best working-set result for one exercise. `sets` must all belong to `ex`.
+ * e1rm: highest e1RM (null RIR counts as 0); load: heaviest set inside the rep range;
+ * reps: most reps; plyometrics have no record.
+ */
+export function bestOf(ex: Exercise, sets: SetLog[]): PersonalBest | null {
+  if (ex.pattern === "plyometric") return null;
+  const working = sets.filter((s) => !s.isWarmup);
+  let kind: RecordKind;
+  let value: number | null;
+  if (ex.loadType === "bodyweight") {
+    kind = "reps";
+    value = maxOf(working.map((s) => s.reps));
+  } else if (ex.e1rmEligible) {
+    kind = "e1rm";
+    value = maxOf(
+      working.flatMap((s) => {
+        const e1rm = s.loadKg === null ? null : estimateE1rm(s.loadKg, s.reps, s.rir ?? 0);
+        return e1rm === null ? [] : [e1rm];
+      }),
+    );
+  } else {
+    kind = "load";
+    value = maxOf(
+      working.flatMap((s) => (s.loadKg !== null && s.reps >= ex.repRange[0] ? [s.loadKg] : [])),
+    );
+  }
+  return value === null ? null : { exerciseId: ex.id, kind, value };
+}
+
+/** One best per exercise that has one; sets of exercises missing from the catalog are skipped. */
+export function bestsFrom(
+  catalog: (id: string) => Exercise | undefined,
+  sets: SetLog[],
+): PersonalBest[] {
+  const byExercise = new Map<string, SetLog[]>();
+  for (const s of sets) {
+    const group = byExercise.get(s.exerciseId);
+    if (group) group.push(s);
+    else byExercise.set(s.exerciseId, [s]);
+  }
+  const bests: PersonalBest[] = [];
+  for (const [id, group] of byExercise) {
+    const ex = catalog(id);
+    const best = ex ? bestOf(ex, group) : null;
+    if (best) bests.push(best);
+  }
+  return bests;
+}
+
+/** True when `next` beats an existing `prev` of the same exercise and kind; a first time is not a record. */
+export function isNewRecord(prev: PersonalBest | undefined, next: PersonalBest): boolean {
+  if (!prev || prev.exerciseId !== next.exerciseId || prev.kind !== next.kind) return false;
+  return next.value - prev.value >= MIN_GAIN[next.kind] - EPSILON;
+}
