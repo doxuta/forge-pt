@@ -272,6 +272,15 @@ describe("POST /api/sync", () => {
     expect((await session(env.db, c))?.deload).toBe(false);
   });
 
+  it("does not turn a null plan reason into a 500 that blocks the outbox", async () => {
+    const env = await setupApp();
+    const u = await member(env);
+    const id = crypto.randomUUID();
+    const result = await u.sync([start(id, plan([null as unknown as Reason]))]);
+    expect(result).toEqual({ applied: 1, duplicates: 0, rejected: [] });
+    expect((await session(env.db, id))?.deload).toBe(false);
+  });
+
   it("rejects a session start when the user has no active program", async () => {
     const env = await setupApp();
     const u = await authed(env.app, env.db, env.clock);
