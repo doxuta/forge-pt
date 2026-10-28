@@ -315,7 +315,7 @@ band at t = 4, 8, 12 weeks only: { weeks, low: goal = lose ? max(c − h, 18.5·
 11. **Trần thâm hụt đo trên `max(E, ước tính công thức)`** (2026-10-29).
     - Chỉ có khoảng ±15% thì chưa đủ an toàn. Mô phỏng người ăn nhiều hơn chỉ tiêu khi công thức đúng: chỉ tiêu đi xuống 1980 trong khoảng, ăn đúng 1980 là thâm hụt 821 kcal so với 2801, vượt 25%.
     - Có neo thì chỉ tiêu không bao giờ dưới `P − maxDeficit(P)` (với user A: 2801 − 700 = 2101; sai số làm tròn ≤ 5 kcal), dù E học được thấp tới đâu.
-    - Giá phải trả: người ăn đúng chỉ tiêu mà mức duy trì thật thấp hơn `P − maxDeficit(P) − |b|` giảm chậm hơn mục tiêu. Với user A ở 0,5%/tuần là thấp hơn công thức trên ~9% (W5: dừng ở 2100–2110 thay vì 1760); ở 1%/tuần thì mọi người có mức duy trì thật dưới công thức đều bị ảnh hưởng (mức thật 0,955P ≈ 2675 chỉ được thâm hụt 574 thay vì 669). Mifflin ước tính cao hơn trung bình nhóm người Việt khoảng 3,5–5% (`docs/research/raw/part2-formulas.md`), nên đây là trường hợp thường gặp, không hiếm. Với W1–W4b (thấp hơn 10,7%), mọi số ghim không đổi: mức neo (khoảng 2075–2098 khi cân giảm dần) chỉ chạm bên trong vùng chết 50 kcal quanh 2100.
+    - Giá phải trả: người ăn đúng chỉ tiêu mà mức duy trì thật thấp hơn `P − maxDeficit(P) + |b|` giảm chậm hơn mục tiêu. Với user A ở 0,5%/tuần là thấp hơn công thức trên ~9% (W5: dừng ở 2100–2110 thay vì 1760); ở 1%/tuần thì mọi người có mức duy trì thật dưới công thức đều bị ảnh hưởng (mức thật 0,955P ≈ 2675 chỉ được thâm hụt 574 thay vì 669). Mifflin ước tính cao hơn trung bình nhóm người Việt khoảng 3,5–5% (`docs/research/raw/part2-formulas.md`), nên đây là trường hợp thường gặp, không hiếm. Với W1–W4b (thấp hơn 10,7%), mọi số ghim không đổi: mức neo (khoảng 2075–2098 khi cân giảm dần) chỉ chạm bên trong vùng chết 50 kcal quanh 2100.
     - Người tăng cân có mức duy trì thật cao hơn công thức sẽ tăng chậm hơn mục tiêu (cùng kiểu W5), vì trần ăn dư ở bước (c) đo trên `min(E, ước tính công thức)`.
 12. **Luật chững khi giảm cân** (Task 16): ngưỡng "giảm thật" là cả 3 lần tập gần nhất thấp hơn trung vị các lần tập trước đó trong cửa sổ từ 5% trở lên.
     - 5% lớn hơn sai số đo lại 1RM (Grgic 2020: trung vị 4,2%) và trùng mốc "hiệu suất giảm ≥ 5%" của research 02 §5.8.
@@ -1704,13 +1704,13 @@ it("waits for the profile check before asking a brand-new user's targets", async
 
 **Files:**
 - Create: `apps/web/src/routes/_app.tuan-nay.tsx`, `apps/web/src/components/CheckinBlock.tsx`
-- Modify: `apps/web/src/routes/_app.index.tsx` (link "Kế hoạch tuần" tới `/tuan-nay`, đặt trước "Cài đặt", class `mb-4 block min-h-11 py-2 text-center text-accent underline`), `apps/web/src/routeTree.gen.ts` (sinh lại), `apps/web/test/today.test.tsx` (test "keeps the Hôm nay links and buttons" thêm link mới)
+- Modify: `apps/web/src/routes/_app.index.tsx` (link "Kế hoạch tuần" tới `/tuan-nay`, đặt trước "Cài đặt", class `mb-4 block min-h-11 py-2 text-center text-accent underline`), `apps/web/src/routeTree.gen.ts` (sinh lại), `apps/web/test/today.test.tsx` (test "keeps the Hôm nay links and buttons" thêm link mới), `apps/web/src/routes/_app.tap.$sessionId.tsx` (`endSession`: cạnh `invalidateQueries` của `statsQueryOptions.queryKey`, thêm `void queryClient.invalidateQueries({ queryKey: ["week"] })` và `void queryClient.invalidateQueries({ queryKey: ["progress"] })`, để buổi vừa xong hiện trên Tuần này và Tiến độ)
 - Test: `apps/web/test/week.test.tsx`
 
 **Interfaces:**
-- **Consumes:** `targetsQueryOptions`, `useHiddenNumbers`, `shown`, `whyReasons` (Task 11); `WeekOverview`, `TodayTargets`, `IntakeAnswer`, `formatNumberVi` (engine); `MUSCLE_VI` (content); `postJson`, `putJson`, `failureText`, `ApiError`, `WhySheet`, `useOnline`.
+- **Consumes:** `targetsQueryOptions`, `useHiddenNumbers`, `shown`, `whyReasons` (Task 11); `WeekOverview`, `TodayTargets`, `IntakeAnswer`, `formatNumberVi` (engine); `MUSCLE_VI` (content); `postJson`, `putJson`, `failureText`, `ApiError`, `WhySheet`, `useOnline`; `flushOutbox` (`data/outbox.ts`).
 - **Produces:**
-  - `weekQueryOptions = queryOptions({ queryKey: ["week"], queryFn: () => api<WeekOverview>("/api/week"), retry: false })`.
+  - `weekQueryOptions = queryOptions({ queryKey: ["week"], queryFn: async () => { await flushOutbox().catch(() => {}); return api<WeekOverview>("/api/week"); }, retry: false })`. Đẩy outbox trước như `StreakCard`, `NextSessionCard` và `data/records.ts`, để buổi vừa xong (còn nằm trong outbox) được tính là done chứ không bị chiếu lại thành "dự kiến".
   - `CheckinBlock()`: "Hoàn tác" gọi `postJson<TodayTargets>("/api/targets/undo", {})` rồi `setQueryData(targetsQueryOptions.queryKey, res)`. Lỗi 409 (`err instanceof ApiError && err.status === 409`, ví dụ app mở qua 00:00 thứ Hai hoặc đã đổi mục tiêu ở máy khác) thì `invalidateQueries({ queryKey: ["targets"] })` thay vì báo lỗi máy chủ.
   - Khi `targets.intake !== null`, `CheckinBlock` hiện câu hỏi tự báo ăn: một `<fieldset>` với `<legend>` là câu hỏi và ba nút `type="button"`, `min-h-11`, `aria-pressed={intake.answer === giá trị}`. Bấm thì `putJson<TodayTargets>("/api/intake", { answer })` rồi `setQueryData(targetsQueryOptions.queryKey, res)`. Lỗi 409 thì invalidate `["targets"]`.
 - **Câu chữ (test ghim):**
@@ -1776,12 +1776,16 @@ it("shows Kiểm tra lại at the band edge and no question when it is not asked
 });
 it("shows the deload week with its reason", async () => { /* deload { ruleId: "deload.scheduled" } → "Tuần giảm tải"; WhySheet title from explain */ });
 it("asks for the network when offline or on error", async () => { /* /api/week 500 → "Cần mạng để xem kế hoạch tuần." */ });
+it("pushes queued ops before asking for the week", async () => {
+  /* one op in db.outbox (as in today.test.tsx "pushes queued ops before asking for the next session"), render /tuan-nay →
+     paths.indexOf("/api/sync") >= 0 and paths.indexOf("/api/sync") < paths.indexOf("/api/week") */
+});
 it("hides calorie numbers in the check-in block", async () => { /* localStorage forge.hideNumbers "1" → within region "Calo tuần này" textContent has no /\d/ */ });
 // today.test.tsx: getByRole("link", { name: "Kế hoạch tuần" }) has href "/tuan-nay"
 ```
 
 - [ ] **Step 2: Chạy test, thấy lỗi** — `pnpm --filter @forge/web test week`.
-- [ ] **Step 3: Viết route và `CheckinBlock`; chạy test web một lần để sinh `routeTree.gen.ts`.**
+- [ ] **Step 3: Viết route và `CheckinBlock`, thêm hai `invalidateQueries` (`["week"]`, `["progress"]`) vào `endSession`; chạy test web một lần để sinh `routeTree.gen.ts`.**
 - [ ] **Step 4: Chạy `pnpm --filter @forge/web test` thấy qua; `pnpm check`, `pnpm typecheck`, `pnpm --filter @forge/web build`.**
 - [ ] **Step 5: Commit** `feat(web): add the Tuần này screen with the weekly check-in` (gồm `routeTree.gen.ts`)
 
@@ -1793,7 +1797,7 @@ it("hides calorie numbers in the check-in block", async () => { /* localStorage 
 - Test: `apps/web/test/progress-screen.test.tsx`
 
 **Interfaces:**
-- **Consumes:** `ProgressView` (Task 6b), `E1RM_GAIN_PCT_4W`, `formatNumberVi` (engine); `useHiddenNumbers`, `shown`, `whyReasons` (Task 11); `WhySheet`, `useOnline`.
+- **Consumes:** `ProgressView` (Task 6b), `E1RM_GAIN_PCT_4W`, `formatNumberVi` (engine); `useHiddenNumbers`, `shown`, `whyReasons` (Task 11); `WhySheet`, `useOnline`; `flushOutbox` (`data/outbox.ts`).
 - **Produces:**
 
 ```ts
@@ -1810,7 +1814,7 @@ export function LineChart(props: { label: string; line: ChartPoint[]; dots?: Arr
   - `yLabels` thành hai `<text>`;
   - miền giá trị bao trọn mọi điểm. `chartPoints` nới trục nào có min = max thành x ± 1, y ± 0,5 trước khi quy đổi, nên một điểm nằm giữa khung thay vì chia cho 0 (xu hướng 1 điểm, bài mới có 1 buổi, chuỗi cân phẳng);
   - trả `null` khi không có điểm nào để vẽ.
-- **`queryOptions`:** `["progress"]` gọi `GET /api/progress`, `retry: false`.
+- **`queryOptions`:** `["progress"]`, `queryFn: async () => { await flushOutbox().catch(() => {}); return api<ProgressView>("/api/progress"); }`, `retry: false`. Đẩy outbox trước để điểm e1RM mới nhất và "Buổi tới" tính cả buổi vừa xong; `endSession` invalidate `["progress"]` (Task 12).
 - **Câu chữ (test ghim).** Mỗi mục là `<section aria-label=…>`. Mục "Cân nặng":
 
   | Trường hợp | Câu chữ |
