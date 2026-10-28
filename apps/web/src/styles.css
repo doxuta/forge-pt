@@ -12,6 +12,15 @@
   --color-accent: #e8590c;
   --color-bg: #fffbf7;
   --color-text: #1f1b18;
+
+  /* Record card entrance; used only under motion-safe. */
+  --animate-record-pop: record-pop 300ms ease-out;
+  @keyframes record-pop {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem) scale(0.96);
+    }
+  }
 }
 
 html,

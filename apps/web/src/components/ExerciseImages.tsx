@@ -27,6 +27,9 @@ export function ExerciseImages({ exerciseId, size }: { exerciseId: string; size:
           src={src}
           alt={decorative ? "" : `${name} — tư thế ${src.endsWith("/0.jpg") ? "đầu" : "cuối"}`}
           loading="lazy"
+          // CORS (jsDelivr allows any origin): the service worker then caches a readable 200,
+          // not an opaque response that Chrome pads in the storage quota.
+          crossOrigin="anonymous"
           width={px}
           height={(px * 3) / 4}
           // contain, not cover: a cropped photo can cut off the feet or the bar.

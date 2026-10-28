@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { startSyncTriggers } from "../data/outbox.ts";
+import { refreshRecords } from "../data/records.ts";
 import { requireMe, useLogoutOn401 } from "../lib/guards.ts";
 import { profileQueryOptions, readProfileFlag, writeProfileFlag } from "../lib/onboarding.ts";
 
@@ -22,6 +23,11 @@ function AppLayout() {
   const navigate = useNavigate();
   useLogoutOn401();
   useEffect(() => startSyncTriggers(), []);
+  // Records for celebrating a new one, also offline later. Per user; it never rejects.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: user.id re-runs it for another user.
+  useEffect(() => {
+    if (navigator.onLine) void refreshRecords();
+  }, [user.id]);
 
   // Offline, timeout or any error: do nothing, so an offline user is never pushed into onboarding.
   const { data } = useQuery(profileQueryOptions);

@@ -1,7 +1,9 @@
 import { Block, Button } from "konsta/react";
 import { useState } from "react";
+import type { SessionRecord } from "../data/db.ts";
 import { ModalSheet } from "./ModalSheet.tsx";
 import { Choice } from "./onboarding/Choice.tsx";
+import { recordLine } from "./RecordCelebration.tsx";
 
 export type FinishAnswers = {
   srpe: number;
@@ -42,9 +44,12 @@ export function EffortPicker({
 
 /** End-of-session questions; `onSave` queues session.finish and leaves. Render only while open. */
 export function FinishSheet({
+  records = [],
   onSave,
   onClose,
 }: {
+  /** Records beaten this session, listed above the questions. */
+  records?: SessionRecord[];
   onSave: (answers: FinishAnswers) => Promise<void>;
   onClose: () => void;
 }) {
@@ -67,6 +72,16 @@ export function FinishSheet({
     <ModalSheet label="Kết thúc buổi" onClose={onClose}>
       <div className="max-h-[85vh] overflow-y-auto">
         <h2 className="px-4 pt-6 text-lg font-semibold">Kết thúc buổi</h2>
+        {records.length > 0 && (
+          <section className="px-4 pt-4">
+            <h3 className="font-semibold">Kỷ lục buổi này</h3>
+            <ul className="mt-1 list-disc space-y-1 pl-5">
+              {records.map((r) => (
+                <li key={r.exerciseId}>{recordLine(r)}</li>
+              ))}
+            </ul>
+          </section>
+        )}
         <EffortPicker legend="Buổi tập nặng cỡ nào? (1–10)" value={srpe} onPick={setSrpe} />
         <Choice
           legend="Cảm giác"

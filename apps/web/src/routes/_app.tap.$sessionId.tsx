@@ -1,24 +1,29 @@
 import { exerciseById } from "@forge/content";
 import {
   adjustNextSetLoad,
+  bestOf,
   type Exercise,
   formatNumberVi as formatKg,
+  isNewRecord,
+  type PersonalBest,
   type PlannedExercise,
   type PlannedSet,
   parseKg,
   type Reason,
   roundToIncrement,
+  type SetLog,
   type SyncOp,
 } from "@forge/engine";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Block, Button, Navbar, Page } from "konsta/react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { EmergencyStop } from "../components/EmergencyStop.tsx";
 import { ExerciseImages } from "../components/ExerciseImages.tsx";
 import { type FinishAnswers, FinishSheet } from "../components/FinishSheet.tsx";
 import { ActiveReadError, nextSessionQueryOptions } from "../components/NextSessionCard.tsx";
 import { PainSheet } from "../components/PainSheet.tsx";
+import { RecordCelebration, recordLine } from "../components/RecordCelebration.tsx";
 import { RestTimer } from "../components/RestTimer.tsx";
 import { type LoadKind, type SetForm, SetRow } from "../components/SetRow.tsx";
 import { statsQueryOptions } from "../components/StreakCard.tsx";
@@ -26,7 +31,9 @@ import { SwapSheet } from "../components/SwapSheet.tsx";
 import { VideoLink } from "../components/VideoLink.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { type ActiveSession, saveActiveSession, useActiveSession } from "../data/activeSession.ts";
+import type { SessionRecord } from "../data/db.ts";
 import { enqueue } from "../data/outbox.ts";
+import { getRecord, refreshRecords, storeRecords } from "../data/records.ts";
 import { closeAudio, installAudioRearm, unlockAudio } from "../lib/beep.ts";
 import { requestWakeLock } from "../lib/wakeLock.ts";
 
@@ -153,6 +160,28 @@ function swapChoices(a: ActiveSession, view: ItemView): Exercise[] {
     .filter((ex) => ex !== undefined);
 }
 
+/**
+ * The record `log` sets, with the best it beat: the stored record raised by this session's earlier
+ * sets of the exercise, so one exercise is celebrated again only above the level just celebrated.
+ * Null without a stored record (a first time is not a record).
+ */
+function beatenRecord(
+  cur: ActiveSession,
+  ex: Exercise,
+  log: SetLog,
+  stored: PersonalBest | undefined,
+): SessionRecord | null {
+  const next = bestOf(ex, [log]);
+  if (!next || !stored) return null;
+  const earlier = bestOf(
+    ex,
+    cur.logs.filter((l) => l.exerciseId === ex.id),
+  );
+  const prev =
+    earlier && earlier.kind === stored.kind && earlier.value > stored.value ? earlier : stored;
+  return isNewRecord(prev, next) ? { ...next, previous: prev.value } : null;
+}
+
 /** "Vì sao?" for a swapped item: the swap and its recalibration, not the planned lift's reasons. */
 function swapReasons(view: ItemView): Reason[] {
   const swap: Reason = { ruleId: "swap.ranked" };
@@ -224,6 +253,8 @@ function Player({
   const [why, setWhy] = useState<Reason[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [celebration, setCelebration] = useState<string | null>(null);
+  const hideCelebration = useCallback(() => setCelebration(null), []);
 
   const current = currentSet(a);
   const key = current ? setKey(current.view.item.itemKey, current.index) : null;
@@ -252,13 +283,13 @@ function Player({
   const queue = useRef<Promise<void>>(Promise.resolve());
 
   function update(
-    change: (cur: ActiveSession) => ActiveSession | null,
+    change: (cur: ActiveSession) => ActiveSession | null | Promise<ActiveSession | null>,
     write: (next: ActiveSession) => Promise<void> = saveActiveSession,
     failText = "Không lưu được. Thử lại.",
   ): Promise<void> {
     queue.current = queue.current.then(async () => {
       try {
-        const next = change(latest.current);
+        const next = await change(latest.current);
         if (!next) return;
         await write(next);
         latest.current = next;
@@ -288,10 +319,12 @@ function Player({
     void requestWakeLock();
     if (reps === null || !canDone) return;
     let log: Omit<ActiveSession["logs"][number], "itemKey"> | undefined;
+    let record: SessionRecord | null = null;
+    let saved = false;
     setBusy(true);
     setError(null);
     await update(
-      (cur) => {
+      async (cur) => {
         // Built from the latest state, so a pain picked a moment ago is on this log. A set
         // already logged (double tap) or swapped since this render is left alone.
         const now = currentSet(cur);
@@ -335,12 +368,29 @@ function Player({
           nextLoads[nextKey] = { loadKg: to, from: to === loadKg ? null : loadKg, manual: false };
         }
 
+        // A personal best, from the stored records only (works offline). Read inside the queue,
+        // so taps stay in order; a failed read just skips the celebration.
+        let newRecords = cur.newRecords;
+        if (view.ex) {
+          const stored = await getRecord(view.exerciseId).catch(() => undefined);
+          record = beatenRecord(cur, view.ex, log, stored);
+          if (record) {
+            // One entry per exercise, still against the record the session started with.
+            const first = cur.newRecords?.find((r) => r.exerciseId === view.exerciseId);
+            newRecords = [
+              ...(cur.newRecords ?? []).filter((r) => r.exerciseId !== view.exerciseId),
+              { ...record, previous: first?.previous ?? record.previous },
+            ];
+          }
+        }
+
         return {
           ...cur,
           logs: [...cur.logs, { ...log, itemKey }],
           nextLoads,
           pendingPain: null,
           restStartedAt: Date.now(),
+          ...(newRecords && { newRecords }),
         };
       },
       async (next) => {
@@ -348,10 +398,13 @@ function Player({
         await enqueue({ op: "set.log", ...log }, async (db) => {
           await db.activeSession.put(next, "current");
         });
+        saved = true;
       },
       "Không lưu được hiệp. Thử lại.",
     );
     setBusy(false);
+    // Only for a set that was saved.
+    if (saved && record) setCelebration(`Kỷ lục mới: ${recordLine(record)}`);
   }
 
   async function onSwap(exerciseId: string) {
@@ -430,9 +483,18 @@ function Player({
       await db.activeSession.delete("current");
       await db.cachedPlan.delete("next");
     });
+    // Offline the refresh below fails: without this, the next session would celebrate the same
+    // records again against the old ones. A failure only costs that, so it never blocks leaving.
+    const won = (latest.current.newRecords ?? []).map(({ exerciseId, kind, value }) => ({
+      exerciseId,
+      kind,
+      value,
+    }));
+    await storeRecords(won).catch(() => {});
     // Reset, not invalidate: offline the refetch fails and would keep showing this session.
     await queryClient.resetQueries({ queryKey: nextSessionQueryOptions.queryKey });
     void queryClient.invalidateQueries({ queryKey: statsQueryOptions.queryKey });
+    void refreshRecords(); // pushes this session first; offline it keeps the stored records
     await navigate({ to: "/" });
   }
 
@@ -548,7 +610,9 @@ function Player({
             onClose={() => setSheet(null)}
           />
         )}
-        {sheet === "finish" && <FinishSheet onSave={onFinish} onClose={() => setSheet(null)} />}
+        {sheet === "finish" && (
+          <FinishSheet records={a.newRecords} onSave={onFinish} onClose={() => setSheet(null)} />
+        )}
         {why && <WhySheet reasons={why} onClose={() => setWhy(null)} />}
         {sheet === "pain" && (
           <PainSheet
@@ -575,6 +639,8 @@ function Player({
         )}
         <EmergencyStop onStop={onEmergencyStop} />
       </div>
+      {/* Sits above the bar, like the toasts, so the rest timer and the stop stay uncovered. */}
+      <RecordCelebration text={celebration} onClose={hideCelebration} bottom={BAR_SPACE} />
     </>
   );
 }

@@ -1,4 +1,11 @@
-import type { PlannedSession, Reason, SetLog, SyncOp, TemplateKey } from "@forge/engine";
+import type {
+  PersonalBest,
+  PlannedSession,
+  Reason,
+  SetLog,
+  SyncOp,
+  TemplateKey,
+} from "@forge/engine";
 import { Dexie, type EntityTable, type Table } from "dexie";
 import { isStandalone } from "../lib/pwa.ts";
 
@@ -32,7 +39,12 @@ export type ActiveSession = {
   >;
   pendingPain: number | null;
   restStartedAt: number | null;
+  /** Records beaten this session, one per exercise. Missing on sessions started before v2. */
+  newRecords?: SessionRecord[];
 };
+
+/** A record beaten this session; `previous` is the stored best it beat when the session began. */
+export type SessionRecord = PersonalBest & { previous: number };
 
 export type OutboxRow = { seq: number; op: SyncOp; createdAt: number };
 export type DeadLetterRow = { seq: number; op: SyncOp; error: string; at: number };
@@ -43,9 +55,13 @@ function createDb(name: string) {
     activeSession: Table<ActiveSession, "current">;
     outbox: EntityTable<OutboxRow, "seq">;
     deadLetter: EntityTable<DeadLetterRow, "seq">;
+    /** Personal bests as last fetched, so a new one is celebrated offline. */
+    records: EntityTable<PersonalBest, "exerciseId">;
   };
   // "" = out-of-line key: cachedPlan lives under "next", activeSession under "current".
   db.version(1).stores({ cachedPlan: "", activeSession: "", outbox: "++seq", deadLetter: "++seq" });
+  // Adds a table only: Dexie keeps the v1 tables and their rows.
+  db.version(2).stores({ records: "exerciseId" });
   return db;
 }
 
@@ -55,7 +71,7 @@ let current: UserDb | null = null;
 const openedNames = new Set<string>();
 
 /**
- * One DB per user (`forge-${userId}`), made current for the outbox, cachedPlan and activeSession.
+ * One DB per user (`forge-${userId}`), made current for the outbox, cachedPlan, activeSession and records.
  * Switching users closes the old instance but never deletes it: unsynced work stays with its
  * owner and is pushed when they sign in again.
  */

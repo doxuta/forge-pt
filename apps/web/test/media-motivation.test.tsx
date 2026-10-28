@@ -99,6 +99,8 @@ it("shows the start and end photos of the current exercise", async () => {
   expect(imgs[0]).toHaveAccessibleName(`${nameOf(BENCH)} — tư thế đầu`);
   expect(imgs[1]).toHaveAccessibleName(`${nameOf(BENCH)} — tư thế cuối`);
   expect(imgs[0]).toHaveAttribute("loading", "lazy");
+  // CORS, so the service worker caches a readable response rather than an opaque one.
+  expect(imgs[0]).toHaveAttribute("crossorigin", "anonymous");
 
   // A photo that fails to load is hidden, not shown broken.
   fireEvent.error(imgs[0] as HTMLElement);

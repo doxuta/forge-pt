@@ -1,0 +1,249 @@
+import { exerciseById } from "@forge/content";
+import type { PersonalBest, PlannedExercise, PlannedSession, PlannedSet } from "@forge/engine";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Dexie } from "dexie";
+import { afterEach, expect, it, vi } from "vitest";
+import { RecordCelebration } from "../src/components/RecordCelebration.tsx";
+import { type ActiveSession, openUserDb } from "../src/data/db.ts";
+import { getRecord, refreshRecords } from "../src/data/records.ts";
+import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { mockFetch, renderAt } from "./utils.tsx";
+
+const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
+
+const BENCH = "barbell-bench-press"; // external, e1RM
+const PUSH_UP = "push-up"; // bodyweight: most reps
+const PEC_DECK = "pec-deck"; // external, not e1RM: heaviest load at >= 10 reps
+
+const nameOf = (id: string) => exerciseById(id)?.nameVi ?? id;
+
+const sets = (n: number, loadKg: number | null): PlannedSet[] =>
+  Array.from({ length: n }, () => ({ targetReps: [6, 10], targetRir: 2, loadKg }));
+
+const item = (itemKey: string, exerciseId: string, s: PlannedSet[]): PlannedExercise => ({
+  itemKey,
+  exerciseId,
+  role: "main",
+  sets: s,
+  restSec: 120,
+  substitutes: [],
+  reasons: [],
+});
+
+const planOf = (exercises: PlannedExercise[]): PlannedSession => ({
+  templateKey: "ul4",
+  slotKey: "upper_a",
+  nameVi: "Thân trên A",
+  exercises,
+  estimatedMinutes: 55,
+  deload: false,
+  reasons: [],
+});
+
+const activeOf = (plan: PlannedSession): ActiveSession => ({
+  sessionId: crypto.randomUUID(),
+  slotKey: plan.slotKey,
+  templateKey: plan.templateKey,
+  plan,
+  startedAt: "2026-10-28T01:00:00.000Z",
+  logs: [],
+  swaps: {},
+  nextLoads: {},
+  pendingPain: null,
+  restStartedAt: null,
+});
+
+async function open(plan: PlannedSession, records: PersonalBest[]) {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  const active = activeOf(plan);
+  const db = openUserDb("u1");
+  await db.activeSession.put(active, "current");
+  await db.records.bulkPut(records);
+  const fetchMock = mockFetch({}); // the gym has no signal: every request fails
+  renderAt(`/tap/${active.sessionId}`);
+  await screen.findByRole("heading", { name: "Thân trên A" });
+  return { db, fetchMock };
+}
+
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+async function logSet(db: ReturnType<typeof openUserDb>, v: { kg?: string; reps: string }) {
+  const before = (await db.activeSession.get("current"))?.logs.length ?? 0;
+  if (v.kg !== undefined) type("Tạ (kg)", v.kg);
+  type("Số lần", v.reps);
+  fireEvent.click(
+    within(screen.getByRole("group", { name: "Còn mấy lần nữa?" })).getByRole("button", {
+      name: "2",
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Xong hiệp" }));
+  await waitFor(async () =>
+    expect((await db.activeSession.get("current"))?.logs).toHaveLength(before + 1),
+  );
+}
+
+const card = () => screen.queryByText(/^Kỷ lục mới:/);
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+it("celebrates a new e1RM offline, once, lists it when finishing and keeps it", async () => {
+  const { db } = await open(planOf([item("upper_a:0", BENCH, sets(3, 70))]), [
+    { exerciseId: BENCH, kind: "e1rm", value: 80 },
+  ]);
+  // 70 kg × 8 with 2 in reserve: Epley over 10 reps to failure = 93,3 kg.
+  await logSet(db, { kg: "70", reps: "8" });
+  const text = `Kỷ lục mới: ${nameOf(BENCH)} — sức mạnh ước tính 93,3 kg (trước 80 kg)`;
+  expect(await screen.findByText(text)).toBeInTheDocument();
+  expect(screen.getByText(text).closest('[role="status"]')).not.toBeNull();
+  const active = await db.activeSession.get("current");
+  expect(active?.newRecords).toEqual([
+    { exerciseId: BENCH, kind: "e1rm", value: (70 * 40) / 30, previous: 80 },
+  ]);
+
+  // The same set again beats the stored record but not the one just celebrated.
+  fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+  expect(card()).not.toBeInTheDocument();
+  await logSet(db, { kg: "70", reps: "8" });
+  expect(card()).not.toBeInTheDocument();
+  expect((await db.activeSession.get("current"))?.newRecords).toHaveLength(1);
+
+  fireEvent.click(screen.getByRole("button", { name: "Kết thúc buổi" }));
+  const sheet = screen.getByRole("dialog", { name: "Kết thúc buổi" });
+  expect(within(sheet).getByRole("heading", { name: "Kỷ lục buổi này" })).toBeInTheDocument();
+  expect(
+    within(sheet).getByText(`${nameOf(BENCH)} — sức mạnh ước tính 93,3 kg (trước 80 kg)`),
+  ).toBeInTheDocument();
+
+  // Still offline after finishing: the next session measures against 93,3, not 80.
+  fireEvent.click(
+    within(within(sheet).getByRole("group", { name: "Buổi tập nặng cỡ nào? (1–10)" })).getByRole(
+      "button",
+      { name: "6" },
+    ),
+  );
+  fireEvent.click(within(sheet).getByRole("button", { name: "Lưu buổi tập" }));
+  await waitFor(async () => expect(await db.activeSession.get("current")).toBeUndefined());
+  await waitFor(async () =>
+    expect(await getRecord(BENCH)).toEqual({
+      exerciseId: BENCH,
+      kind: "e1rm",
+      value: (70 * 40) / 30,
+    }),
+  );
+});
+
+it("fetches the records when the app opens online", async () => {
+  // Nothing opens the DB here: the app itself must, before the refresh runs.
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  mockFetch({
+    "/api/records": [200, { records: [{ exerciseId: BENCH, kind: "e1rm", value: 90 }] }],
+  });
+  renderAt("/");
+  await waitFor(async () =>
+    expect(await openUserDb("u1").records.get(BENCH)).toEqual({
+      exerciseId: BENCH,
+      kind: "e1rm",
+      value: 90,
+    }),
+  );
+});
+
+it("celebrates again only above the level just celebrated", async () => {
+  const { db } = await open(planOf([item("upper_a:0", BENCH, sets(3, 70))]), [
+    { exerciseId: BENCH, kind: "e1rm", value: 80 },
+  ]);
+  await logSet(db, { kg: "70", reps: "8" });
+  expect(await screen.findByText(/^Kỷ lục mới:/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+  await logSet(db, { kg: "75", reps: "8" });
+  expect(
+    await screen.findByText(
+      `Kỷ lục mới: ${nameOf(BENCH)} — sức mạnh ước tính 100 kg (trước 93,3 kg)`,
+    ),
+  ).toBeInTheDocument();
+  // One entry per exercise, still measured against the record the session started with.
+  expect((await db.activeSession.get("current"))?.newRecords).toEqual([
+    { exerciseId: BENCH, kind: "e1rm", value: 100, previous: 80 },
+  ]);
+});
+
+it("does not celebrate an exercise without a stored record", async () => {
+  const { db } = await open(planOf([item("upper_a:0", BENCH, sets(2, 70))]), []);
+  await logSet(db, { kg: "70", reps: "8" });
+  await logSet(db, { kg: "80", reps: "8" });
+  expect(card()).not.toBeInTheDocument();
+  expect((await db.activeSession.get("current"))?.newRecords).toBeUndefined();
+
+  fireEvent.click(screen.getByRole("button", { name: "Kết thúc buổi" }));
+  const sheet = screen.getByRole("dialog", { name: "Kết thúc buổi" });
+  expect(within(sheet).queryByText("Kỷ lục buổi này")).not.toBeInTheDocument();
+});
+
+it("words load and reps records in kg and lần", async () => {
+  const { db } = await open(
+    planOf([item("upper_a:0", PEC_DECK, sets(1, 40)), item("upper_a:1", PUSH_UP, sets(1, null))]),
+    [
+      { exerciseId: PEC_DECK, kind: "load", value: 40 },
+      { exerciseId: PUSH_UP, kind: "reps", value: 10 },
+    ],
+  );
+  await logSet(db, { kg: "42,5", reps: "12" });
+  expect(
+    await screen.findByText(`Kỷ lục mới: ${nameOf(PEC_DECK)} — 42,5 kg (trước 40 kg)`),
+  ).toBeInTheDocument();
+  await logSet(db, { reps: "12" });
+  expect(
+    await screen.findByText(`Kỷ lục mới: ${nameOf(PUSH_UP)} — 12 lần (trước 10 lần)`),
+  ).toBeInTheDocument();
+});
+
+it("hides the card by itself after 6 seconds", () => {
+  vi.useFakeTimers();
+  const onClose = vi.fn();
+  render(<RecordCelebration text="Kỷ lục mới: X — 12 lần (trước 10 lần)" onClose={onClose} />);
+  expect(screen.getByRole("status")).toHaveTextContent("Kỷ lục mới: X");
+  act(() => vi.advanceTimersByTime(5999));
+  expect(onClose).not.toHaveBeenCalled();
+  act(() => vi.advanceTimersByTime(1));
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it("refreshes the stored records from the server", async () => {
+  const db = openUserDb("u1");
+  await db.records.bulkPut([
+    { exerciseId: BENCH, kind: "e1rm", value: 80 },
+    { exerciseId: PUSH_UP, kind: "reps", value: 10 },
+  ]);
+  mockFetch({
+    "/api/records": [200, { records: [{ exerciseId: BENCH, kind: "e1rm", value: 90 }] }],
+  });
+  await refreshRecords();
+  expect(await db.records.toArray()).toEqual([{ exerciseId: BENCH, kind: "e1rm", value: 90 }]);
+  expect(await getRecord(BENCH)).toEqual({ exerciseId: BENCH, kind: "e1rm", value: 90 });
+
+  // Offline it keeps what it has and does not throw.
+  mockFetch({});
+  await refreshRecords();
+  expect(await getRecord(BENCH)).toEqual({ exerciseId: BENCH, kind: "e1rm", value: 90 });
+});
+
+it("keeps the outbox and the active session when upgrading from version 1", async () => {
+  const old = new Dexie("forge-u1");
+  old
+    .version(1)
+    .stores({ cachedPlan: "", activeSession: "", outbox: "++seq", deadLetter: "++seq" });
+  const active = activeOf(planOf([item("upper_a:0", BENCH, sets(1, 70))]));
+  const op = { op: "session.abandon", id: active.sessionId, at: "2026-10-28T02:00:00.000Z" };
+  await old.table("activeSession").put(active, "current");
+  await old.table("outbox").add({ op, createdAt: 1 });
+  old.close();
+
+  const db = openUserDb("u1");
+  expect(await db.activeSession.get("current")).toEqual(active);
+  expect(await db.outbox.toArray()).toEqual([{ seq: 1, op, createdAt: 1 }]);
+  await db.records.put({ exerciseId: BENCH, kind: "e1rm", value: 80 });
+  expect(await db.records.count()).toBe(1);
+});
