@@ -1,4 +1,4 @@
-import type { PlannedSession, SetLog, SyncOp, TemplateKey } from "@forge/engine";
+import type { PlannedSession, Reason, SetLog, SyncOp, TemplateKey } from "@forge/engine";
 import { Dexie, type EntityTable, type Table } from "dexie";
 import { isStandalone } from "../lib/pwa.ts";
 
@@ -26,6 +26,8 @@ export type ActiveSession = {
       /** Set when adjustNextSetLoad or "Giảm 10%" changed it. */
       from: number | null;
       manual: boolean;
+      /** Why it changed when not autoregulation ("Giảm 10%" stores pain.light). */
+      reason?: Reason;
     }
   >;
   pendingPain: number | null;

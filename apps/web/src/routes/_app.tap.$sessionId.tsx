@@ -11,7 +11,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Block, Button, Navbar, Page } from "konsta/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EmergencyStop } from "../components/EmergencyStop.tsx";
 import { nextSessionQueryOptions } from "../components/NextSessionCard.tsx";
 import { PainSheet } from "../components/PainSheet.tsx";
@@ -167,13 +167,29 @@ function Player({
   // RIR stays optional: a set logged without it just skips autoregulation.
   const canDone = !busy && reps !== null && (kind !== "external" || kg !== null);
 
-  async function save(next: ActiveSession) {
-    try {
-      await saveActiveSession(next);
-      onChange(next);
-    } catch {
-      setError("Không lưu được. Thử lại.");
-    }
+  // Every change starts from the newest saved state, not this render's snapshot (a tap can
+  // land before the previous save re-renders), and writes run one at a time in tap order.
+  // The ref only moves after a write succeeds, so a failed write is never built upon.
+  const latest = useRef(a);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+
+  function update(
+    change: (cur: ActiveSession) => ActiveSession | null,
+    write: (next: ActiveSession) => Promise<void> = saveActiveSession,
+    failText = "Không lưu được. Thử lại.",
+  ): Promise<void> {
+    queue.current = queue.current.then(async () => {
+      const next = change(latest.current);
+      if (!next) return;
+      try {
+        await write(next);
+        latest.current = next;
+        onChange(next);
+      } catch {
+        setError(failText);
+      }
+    });
+    return queue.current;
   }
 
   function onForm(next: SetForm) {
@@ -181,10 +197,10 @@ function Player({
     const typed = parseKg(next.kg);
     // A load the user typed is kept as theirs: autoregulation never overwrites it.
     if (key && next.kg !== f.kg && typed !== null && typed !== suggested) {
-      void save({
-        ...a,
-        nextLoads: { ...a.nextLoads, [key]: { loadKg: typed, from: null, manual: true } },
-      });
+      void update((cur) => ({
+        ...cur,
+        nextLoads: { ...cur.nextLoads, [key]: { loadKg: typed, from: null, manual: true } },
+      }));
     }
   }
 
@@ -192,72 +208,86 @@ function Player({
     // Still inside the tap: re-arm audio for the rest beep and keep the screen on.
     void unlockAudio();
     void requestWakeLock();
-    if (!current || reps === null || !canDone) return;
-    const { view, index } = current;
-    const { itemKey } = view.item;
-    const planned = view.setAt(index);
-    const loadKg = view.kind === "external" ? kg : null;
-    const rir = view.kind === "plyo" ? null : f.rir;
-    const log = {
-      id: crypto.randomUUID(),
-      sessionId: a.sessionId,
-      exerciseId: view.exerciseId,
-      setIndex: index,
-      loadKg,
-      reps,
-      rir,
-      pain: a.pendingPain,
-      isWarmup: false,
-      completedAt: new Date().toISOString(),
-      swappedFrom: view.swappedFrom,
-    };
-
-    // Autoregulate the next set from the planned target RIR (it already holds deload, return
-    // from a break and swap calibration), unless the user set that load by hand.
-    const nextLoads = { ...a.nextLoads };
-    const nextKey = setKey(itemKey, index + 1);
-    if (
-      view.ex &&
-      loadKg !== null &&
-      rir !== null &&
-      planned.targetRir !== null &&
-      index + 1 < view.item.sets.length &&
-      !nextLoads[nextKey]?.manual
-    ) {
-      const to = adjustNextSetLoad(loadKg, planned.targetRir, rir, reps, view.ex.incrementKg);
-      nextLoads[nextKey] = { loadKg: to, from: to === loadKg ? null : loadKg, manual: false };
-    }
-
-    const next: ActiveSession = {
-      ...a,
-      logs: [...a.logs, { ...log, itemKey }],
-      nextLoads,
-      pendingPain: null,
-      restStartedAt: Date.now(),
-    };
+    if (reps === null || !canDone) return;
+    let log: Omit<ActiveSession["logs"][number], "itemKey"> | undefined;
     setBusy(true);
     setError(null);
-    try {
-      await enqueue({ op: "set.log", ...log }, async (db) => {
-        await db.activeSession.put(next, "current");
-      });
-      onChange(next);
-    } catch {
-      setError("Không lưu được hiệp. Thử lại.");
-    } finally {
-      setBusy(false);
-    }
+    await update(
+      (cur) => {
+        // Built from the latest state, so a pain picked a moment ago is on this log. A set
+        // already logged (double tap) or swapped since this render is left alone.
+        const now = currentSet(cur);
+        if (
+          !now ||
+          `${setKey(now.view.item.itemKey, now.index)}:${now.view.exerciseId}` !== formKey
+        )
+          return null;
+        const { view, index } = now;
+        const { itemKey } = view.item;
+        const planned = view.setAt(index);
+        const loadKg = view.kind === "external" ? kg : null;
+        const rir = view.kind === "plyo" ? null : f.rir;
+        log = {
+          id: crypto.randomUUID(),
+          sessionId: cur.sessionId,
+          exerciseId: view.exerciseId,
+          setIndex: index,
+          loadKg,
+          reps,
+          rir,
+          pain: cur.pendingPain,
+          isWarmup: false,
+          completedAt: new Date().toISOString(),
+          swappedFrom: view.swappedFrom,
+        };
+
+        // Autoregulate the next set from the planned target RIR (it already holds deload,
+        // return from a break and swap calibration), unless the user set that load by hand.
+        const nextLoads = { ...cur.nextLoads };
+        const nextKey = setKey(itemKey, index + 1);
+        if (
+          view.ex &&
+          loadKg !== null &&
+          rir !== null &&
+          planned.targetRir !== null &&
+          index + 1 < view.item.sets.length &&
+          !nextLoads[nextKey]?.manual
+        ) {
+          const to = adjustNextSetLoad(loadKg, planned.targetRir, rir, reps, view.ex.incrementKg);
+          nextLoads[nextKey] = { loadKg: to, from: to === loadKg ? null : loadKg, manual: false };
+        }
+
+        return {
+          ...cur,
+          logs: [...cur.logs, { ...log, itemKey }],
+          nextLoads,
+          pendingPain: null,
+          restStartedAt: Date.now(),
+        };
+      },
+      async (next) => {
+        if (!log) return;
+        await enqueue({ op: "set.log", ...log }, async (db) => {
+          await db.activeSession.put(next, "current");
+        });
+      },
+      "Không lưu được hiệp. Thử lại.",
+    );
+    setBusy(false);
   }
 
   async function onSwap(exerciseId: string) {
     if (!current) return;
     const { itemKey } = current.view.item;
     setSheet(null);
-    // The old exercise's adjusted loads must not carry over to the new one.
-    const nextLoads = Object.fromEntries(
-      Object.entries(a.nextLoads).filter(([k]) => !k.startsWith(`${itemKey}:`)),
-    );
-    await save({ ...a, swaps: { ...a.swaps, [itemKey]: exerciseId }, nextLoads });
+    await update((cur) => ({
+      ...cur,
+      swaps: { ...cur.swaps, [itemKey]: exerciseId },
+      // The old exercise's adjusted loads must not carry over to the new one.
+      nextLoads: Object.fromEntries(
+        Object.entries(cur.nextLoads).filter(([k]) => !k.startsWith(`${itemKey}:`)),
+      ),
+    }));
   }
 
   const reduceFrom = kg ?? suggested;
@@ -265,19 +295,32 @@ function Player({
 
   async function onReduce() {
     if (!key || reduceFrom === null || reduceStep === undefined) return;
-    const to = Math.max(
-      reduceStep,
-      roundToIncrement(reduceFrom * PAIN_LOAD_FACTOR, reduceStep, "down"),
-    );
+    const to = roundToIncrement(reduceFrom * PAIN_LOAD_FACTOR, reduceStep, "down");
     setSheet(null);
+    // Only ever lower the load: below one step it would round to 0, so keep what is there.
+    if (to <= 0 || to >= reduceFrom) return;
     setForm({ ...f, kg: formatKg(to) });
-    await save({
-      ...a,
-      nextLoads: { ...a.nextLoads, [key]: { loadKg: to, from: reduceFrom, manual: false } },
-    });
+    await update((cur) => ({
+      ...cur,
+      nextLoads: {
+        ...cur.nextLoads,
+        [key]: {
+          loadKg: to,
+          from: reduceFrom,
+          manual: false,
+          // Pain lowered it, not autoregulation: "Vì sao?" explains the pain light.
+          reason:
+            cur.pendingPain === null
+              ? { ruleId: "pain.light" }
+              : { ruleId: "pain.light", params: { pain: cur.pendingPain } },
+        },
+      },
+    }));
   }
 
   async function onEmergencyStop() {
+    // A save still queued must not land after the delete and bring the session back.
+    await queue.current;
     await enqueue(
       { op: "session.abandon", id: a.sessionId, at: new Date().toISOString(), reason: "emergency" },
       async (db) => {
@@ -307,7 +350,7 @@ function Player({
           key={a.restStartedAt}
           startedAt={a.restStartedAt}
           restSec={restSec}
-          onSkip={() => void save({ ...a, restStartedAt: null })}
+          onSkip={() => void update((cur) => ({ ...cur, restStartedAt: null }))}
         />
       )}
       {a.plan.exercises.map((item) => {
@@ -349,6 +392,7 @@ function Player({
                     kind={view.kind}
                     loadKg={next?.loadKg ?? planned.loadKg}
                     adjustedFrom={next?.from ?? null}
+                    adjustReason={next?.reason}
                     done={log}
                     form={k === key ? { value: f, onChange: onForm, onDone, canDone } : undefined}
                     onWhy={showWhy}
@@ -377,7 +421,7 @@ function Player({
         <PainSheet
           value={a.pendingPain}
           canReduce={reduceFrom !== null && reduceStep !== undefined}
-          onPick={(level) => void save({ ...a, pendingPain: level })}
+          onPick={(level) => void update((cur) => ({ ...cur, pendingPain: level }))}
           onSwap={() => setSheet("swap")}
           onReduce={onReduce}
           onClose={() => setSheet(null)}

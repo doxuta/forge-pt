@@ -16,8 +16,10 @@ type Props = {
   kind: LoadKind;
   /** Load for this set when not done yet: nextLoads first, then the plan. */
   loadKg: number | null;
-  /** Load before autoregulation changed it, or null. */
+  /** Load before autoregulation or "Giảm 10%" changed it, or null. */
   adjustedFrom: number | null;
+  /** Why the load changed; autoreg.adjust when absent. */
+  adjustReason?: Reason;
   done?: { loadKg: number | null; reps: number; rir: number | null };
   /** Only the set being done gets inputs. */
   form?: {
@@ -30,7 +32,17 @@ type Props = {
   onWhy?: (reasons: Reason[]) => void;
 };
 
-export function SetRow({ index, planned, kind, loadKg, adjustedFrom, done, form, onWhy }: Props) {
+export function SetRow({
+  index,
+  planned,
+  kind,
+  loadKg,
+  adjustedFrom,
+  adjustReason,
+  done,
+  form,
+  onWhy,
+}: Props) {
   const [lo, hi] = planned.targetReps;
   return (
     <li className="border-b border-black/10 px-4 py-3 last:border-0">
@@ -60,7 +72,10 @@ export function SetRow({ index, planned, kind, loadKg, adjustedFrom, done, form,
                 className="text-accent underline"
                 onClick={() =>
                   onWhy?.([
-                    { ruleId: "autoreg.adjust", params: { from: adjustedFrom, to: loadKg } },
+                    adjustReason ?? {
+                      ruleId: "autoreg.adjust",
+                      params: { from: adjustedFrom, to: loadKg },
+                    },
                   ])
                 }
               >

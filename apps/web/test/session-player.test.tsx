@@ -1,7 +1,8 @@
 import { exerciseById } from "@forge/content";
 import type { PlannedExercise, PlannedSession, PlannedSet, SyncOp } from "@forge/engine";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { SetRow } from "../src/components/SetRow.tsx";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import {
@@ -287,6 +288,79 @@ it("attaches reported pain to the set and offers Giảm 10% from 6 up", async ()
   const [log] = await waitForSetLogs(db, 1);
   expect(log).toMatchObject({ loadKg: 70, pain: 7 });
   expect((await db.activeSession.get("current"))?.pendingPain).toBeNull();
+});
+
+it("labels a Giảm 10% load with the pain reason, not autoregulation", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
+  const sheet = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
+  fireEvent.click(within(sheet).getByRole("button", { name: "7" }));
+  fireEvent.click(await within(sheet).findByRole("button", { name: "Giảm 10%" }));
+  await waitFor(() => expect(kgInput().value).toBe("70"));
+  const active = await db.activeSession.get("current");
+  expect(active?.nextLoads["upper_a:0:0"]).toEqual({
+    loadKg: 70,
+    from: 80,
+    manual: false,
+    reason: { ruleId: "pain.light", params: { pain: 7 } },
+  });
+});
+
+it("opens the pain reason, not autoreg.adjust, from a pain-reduced set", () => {
+  const onWhy = vi.fn();
+  render(
+    <ul>
+      <SetRow
+        index={0}
+        planned={{ targetReps: [6, 10], targetRir: 2, loadKg: 80 }}
+        kind="external"
+        loadKg={70}
+        adjustedFrom={80}
+        adjustReason={{ ruleId: "pain.light", params: { pain: 7 } }}
+        onWhy={onWhy}
+      />
+    </ul>,
+  );
+  expect(screen.getByText("Đã chỉnh 80 → 70 kg")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Vì sao?" }));
+  expect(onWhy).toHaveBeenCalledWith([{ ruleId: "pain.light", params: { pain: 7 } }]);
+});
+
+it("never raises the load with Giảm 10%", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  // 2 × 0.9 rounds down to 0 on a 2.5 kg step: keep 2, never bump it to 2.5.
+  type(kgInput(), "2");
+  await waitFor(async () =>
+    expect((await db.activeSession.get("current"))?.nextLoads["upper_a:0:0"]?.loadKg).toBe(2),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
+  const sheet = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
+  fireEvent.click(within(sheet).getByRole("button", { name: "7" }));
+  fireEvent.click(await within(sheet).findByRole("button", { name: "Giảm 10%" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(kgInput().value).toBe("2");
+  expect(screen.queryByText(/Đã chỉnh/)).not.toBeInTheDocument();
+  expect((await db.activeSession.get("current"))?.nextLoads["upper_a:0:0"]?.loadKg).toBe(2);
+});
+
+it("keeps pain picked just before a fast Xong hiệp", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  type(repsInput(), "8");
+  pickRir("2");
+  fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
+  const sheet = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
+  // No await between the two taps: the pain save is still in flight when the set is logged.
+  fireEvent.click(within(sheet).getByRole("button", { name: "4" }));
+  fireEvent.click(doneButton());
+
+  const [log] = await waitForSetLogs(db, 1);
+  expect(log).toMatchObject({ loadKg: 80, reps: 8, pain: 4 });
+  expect(await screen.findByText("Xong: 80 kg × 8 · còn 2")).toBeInTheDocument();
+  await waitFor(async () => {
+    const active = await db.activeSession.get("current");
+    expect(active?.logs).toMatchObject([{ pain: 4 }]);
+    expect(active?.pendingPain).toBeNull();
+  });
 });
 
 it("hides kg for bodyweight lifts and kg and RIR for plyometrics", async () => {
