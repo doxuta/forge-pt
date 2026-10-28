@@ -1,4 +1,4 @@
-import { type Muscle, type Reason, TEMPLATES } from "@forge/engine";
+import { formatNumberVi, type Muscle, type Reason, TEMPLATES } from "@forge/engine";
 import { CARDS, type EvidenceCard } from "./evidence.ts";
 
 export const MUSCLE_VI: Record<Muscle, string> = {
@@ -33,7 +33,9 @@ function show(key: string, value: string | number): string | undefined {
   if (key === "skipped") return SLOT_VI.get(String(value));
   if (key === "loadFactor")
     return typeof value === "number" ? `${Math.round(value * 100)}%` : undefined;
-  return String(value);
+  // "cách đây khoảng 0 giờ" reads wrong right after a match: drop that sentence under one hour.
+  if (key === "hours") return typeof value === "number" && value >= 1 ? String(value) : undefined;
+  return typeof value === "number" ? formatNumberVi(value) : value;
 }
 
 /**

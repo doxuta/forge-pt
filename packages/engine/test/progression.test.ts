@@ -102,6 +102,41 @@ describe("nextPrescription", () => {
     ).toMatchObject({ loadKg: 8, repRange: [12, 25], reason: { ruleId: "calibration.first_set" } });
   });
 
+  it("never raises the load after a calibration logged without RIR", () => {
+    const unrated = (reps: number[]) => {
+      const p = last(60, reps, 0, [6, 10], null, { calibration: true });
+      return { ...p, sets: p.sets.map((s) => ({ ...s, rir: null })) };
+    };
+    // 60×3 read at RIR 0: e1RM 66 → 66 / (1 + 8/30) = 52.1 → 50 kg
+    expect(nextPrescription(unrated([3, 3, 3]), bench, null)).toMatchObject({
+      loadKg: 50,
+      reason: { ruleId: "calibration.first_set", params: { e1rm: 66 } },
+    });
+    // 60×10 at RIR 0 would give 62.5 and 60×15 the light-calibration 65: both are capped at 60.
+    expect(nextPrescription(unrated([10, 10, 10]), bench, null).loadKg).toBe(60);
+    expect(nextPrescription(unrated([15, 15, 15]), bench, null).loadKg).toBe(60);
+    // The same sets with a real RIR still calibrate as before.
+    expect(
+      nextPrescription(last(60, [10, 10, 10], 0, [6, 10], null, { calibration: true }), bench, null)
+        .loadKg,
+    ).toBe(62.5);
+  });
+
+  it("chooses a calibrated load for the RIR the session will ask for", () => {
+    // Declared 60×6 → e1RM 76. At RIR 2: 76 / 1.2667 = 60. At RIR 3: 76 / 1.3 = 58.5 → 57.5.
+    expect(nextPrescription(null, bench, { loadKg: 60, reps: 6 }).loadKg).toBe(60);
+    expect(nextPrescription(null, bench, { loadKg: 60, reps: 6 }, 3).loadKg).toBe(57.5);
+  });
+
+  it("never calibrates a light isolation lift down to 0 kg", () => {
+    // 2 kg × 10 @ RIR 2 → e1RM 2.8 → 1.95 rounds down to 0 → floored at one 2 kg step.
+    expect(
+      nextPrescription(last(2, [10], 2, [12, 25], null, { calibration: true }), lateralRaise, null)
+        .loadKg,
+    ).toBe(2);
+    expect(nextPrescription(null, lateralRaise, { loadKg: 2, reps: 10 }).loadKg).toBe(2);
+  });
+
   it("holds the load when the last session hurt (pain 3-5)", () => {
     expect(nextPrescription(last(80, [10, 10, 10], 2, [6, 10], 4), bench, null)).toMatchObject({
       loadKg: 80,

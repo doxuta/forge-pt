@@ -54,3 +54,18 @@ it("keeps plyometrics and loaded lifts apart", () => {
     expect(exerciseById(x.exerciseId)!.pattern).not.toBe("plyometric");
   }
 });
+
+it("never offers an isolation or core substitute without a shared primary muscle (TR7)", () => {
+  const ctx = { equipment: FULL_GYM, painFlags: new Set<Muscle>(), goal: "recomp" as const };
+  for (const target of EXERCISES) {
+    const catchAll = target.pattern === "isolation" || target.pattern === "core";
+    for (const x of rankSubstitutes(target, EXERCISES, ctx, 3)) {
+      const sub = exerciseById(x.exerciseId)!;
+      const shared = sub.primary.some((m) => target.primary.includes(m));
+      const ok = shared || (sub.pattern === target.pattern && !catchAll);
+      expect(ok, `${target.id} swaps to ${sub.id}`).toBe(true);
+    }
+  }
+  for (const x of rankSubstitutes(exerciseById("leg-extension")!, EXERCISES, ctx, 3))
+    expect(exerciseById(x.exerciseId)!.primary).toContain("quads");
+});

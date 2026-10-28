@@ -1,6 +1,9 @@
 const KG_PATTERN = /^\d{1,3}([.,]\d{1,2})?$/;
 const MAX_KG = 500;
 
+/** A number as Vietnamese users read it, with a decimal comma: 62.5 → "62,5". Used for every number shown. */
+export const formatNumberVi = (n: number): string => String(n).replace(".", ",");
+
 /** Parses a user-typed weight in kg ("62,5" and "62.5" both work). Returns null unless 0 < kg <= 500. */
 export function parseKg(input: string): number | null {
   const text = input.trim();

@@ -34,10 +34,15 @@ const LIGHT_CALIBRATION_FACTOR = 1 + 12 / 30;
 const round1 = (x: number) => Math.round(x * 10) / 10;
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
-function calibrated(e1rm: number, ex: Exercise, floorKg = 0): Prescription {
+/**
+ * Load for the bottom of the rep range at `targetRir`, never below `floorKg` nor one machine step
+ * (a light lift would otherwise round down to 0 kg).
+ */
+function calibrated(e1rm: number, ex: Exercise, targetRir: number, floorKg = 0): Prescription {
   const loadKg = Math.max(
-    loadForTarget(e1rm, ex.repRange[0], targetRirFor(ex), ex.incrementKg),
+    loadForTarget(e1rm, ex.repRange[0], targetRir, ex.incrementKg),
     floorKg,
+    ex.incrementKg,
   );
   return {
     loadKg,
@@ -49,18 +54,21 @@ function calibrated(e1rm: number, ex: Exercise, floorKg = 0): Prescription {
 /**
  * Load and rep range for the next session of an exercise.
  * Priority: pain > calibration > progression > decrease > hold.
+ * `targetRir` is the RIR the session will actually ask for (the builder raises it for deload,
+ * a return from a break and moderate-only); a calibrated load is chosen for that RIR.
  */
 export function nextPrescription(
   last: LastPerformance | null,
   ex: Exercise,
   declared: { loadKg: number; reps: number } | null,
+  targetRir = targetRirFor(ex),
 ): Prescription {
   if (last === null) {
     const e1rm = declared ? declaredToE1rm(declared.loadKg, declared.reps) : null;
     if (e1rm === null) {
       return { loadKg: null, repRange: ex.repRange, reason: { ruleId: "calibration.first_set" } };
     }
-    return calibrated(e1rm, ex);
+    return calibrated(e1rm, ex, targetRir);
   }
 
   const { loadKg, repRange } = last;
@@ -70,10 +78,21 @@ export function nextPrescription(
   if (pain >= PAIN_HOLD) return hold({ ruleId: "pain.light", params: { pain } });
 
   if (last.calibration) {
+    // RIR is optional in the workout screen. A loaded set logged without it is read as RIR 0, the
+    // lowest e1RM those reps allow, and the next load is capped at the logged one: a missing RIR
+    // must never make the next session heavier.
+    const unrated = last.sets.some((s) => !s.isWarmup && s.loadKg !== null && s.rir === null);
+    if (unrated) {
+      const e1rm = sessionE1rm(last.sets.map((s) => (s.rir === null ? { ...s, rir: 0 } : s)));
+      if (e1rm === null || loadKg === null) return hold();
+      const p = calibrated(e1rm, ex, targetRir);
+      return { ...p, loadKg: Math.min(p.loadKg as number, loadKg) };
+    }
     const e1rm = sessionE1rm(last.sets);
-    if (e1rm !== null) return calibrated(e1rm, ex);
+    if (e1rm !== null) return calibrated(e1rm, ex, targetRir);
     // Every set had r* > 12: the calibration load was light, so never prescribe below it.
-    if (loadKg !== null) return calibrated(loadKg * LIGHT_CALIBRATION_FACTOR, ex, loadKg);
+    if (loadKg !== null)
+      return calibrated(loadKg * LIGHT_CALIBRATION_FACTOR, ex, targetRir, loadKg);
     return hold();
   }
 

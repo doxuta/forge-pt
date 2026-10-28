@@ -53,7 +53,13 @@ const AMBER_SET_FACTOR = 0.8;
 const CALIBRATION_RIR = 3;
 const MODERATE_MIN_RIR = 3;
 const STALL_REDUCE_FACTOR = 0.9;
-const TIME_BOX = { plyoSets: 2, accessorySets: 2, secondarySets: 2, mainSets: 3 };
+const TIME_BOX = {
+  plyoSets: 2,
+  accessorySets: 2,
+  secondarySets: 2,
+  accessoryMinSets: 1,
+  mainSets: 3,
+};
 
 interface Draft {
   itemKey: string;
@@ -208,7 +214,14 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       };
 
     const last = input.lastPerformance.get(ex.id) ?? null;
-    const p = nextPrescription(last, ex, input.declaredLoads.get(ex.id) ?? null);
+    // The RIR step 4b ends up asking for (break ramp, then moderate-only), so a load calibrated
+    // from an e1RM is one the lifter can move for the bottom of the range at that RIR. Deload and
+    // red readiness keep the same loads on purpose and are left out.
+    const sessionRir = Math.max(
+      targetRirFor(ex) + (b?.rirDelta ?? 0),
+      input.moderateOnly ? MODERATE_MIN_RIR : 0,
+    );
+    const p = nextPrescription(last, ex, input.declaredLoads.get(ex.id) ?? null, sessionRir);
     let { loadKg, repRange } = p;
     // Reasons of the branch that overrode the prescription; null keeps the prescription's reason.
     let override: Reason[] | null = null;
@@ -304,6 +317,12 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     (key: string, f: (e: PlannedExercise) => PlannedExercise) => (xs: PlannedExercise[]) =>
       xs.map((e) => (e.itemKey === key ? f(e) : e));
   const accessories = keysOf("accessory");
+  // Short sessions (45 min) keep a minimum dose: every accessory goes down to 1 set before any is
+  // dropped, and core work is never dropped. It is the week's only direct abs volume and sits last
+  // in every lower slot, so it would otherwise be the first item to go.
+  const coreKeys = new Set(
+    exercises.filter((e) => byId.get(e.exerciseId)?.pattern === "core").map((e) => e.itemKey),
+  );
   const cuts: Array<(xs: PlannedExercise[]) => PlannedExercise[]> = [
     (xs) => {
       const firstPlyo = xs.find((e) => e.role === "plyo");
@@ -313,7 +332,10 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     },
     ...accessories.map((k) => onItem(k, trimTo(TIME_BOX.accessorySets))),
     ...keysOf("secondary").map((k) => onItem(k, trimTo(TIME_BOX.secondarySets))),
-    ...accessories.map((k) => (xs: PlannedExercise[]) => xs.filter((e) => e.itemKey !== k)),
+    ...accessories.map((k) => onItem(k, trimTo(TIME_BOX.accessoryMinSets))),
+    ...accessories
+      .filter((k) => !coreKeys.has(k))
+      .map((k) => (xs: PlannedExercise[]) => xs.filter((e) => e.itemKey !== k)),
     ...keysOf("main").map((k) => onItem(k, trimTo(TIME_BOX.mainSets))),
     (xs) => xs.filter((e) => e.role !== "plyo"),
   ];

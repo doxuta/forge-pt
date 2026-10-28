@@ -1,12 +1,9 @@
-import type { PlannedSet, Reason } from "@forge/engine";
+import { formatNumberVi as formatKg, type PlannedSet, type Reason } from "@forge/engine";
 import { Button, List, ListInput, Segmented, SegmentedButton } from "konsta/react";
 
 /** "external" shows kg and RIR, "bodyweight" hides kg, "plyo" hides kg and RIR. */
 export type LoadKind = "external" | "bodyweight" | "plyo";
 export type SetForm = { kg: string; reps: string; rir: number | null };
-
-/** Vietnamese decimal comma: 62.5 → "62,5". */
-export const formatKg = (kg: number) => String(kg).replace(".", ",");
 
 const RIR_CHOICES = [0, 1, 2, 3, 4, 5] as const; // 5 is shown as "5+"
 

@@ -33,7 +33,8 @@ export function nextSlotKey(x: {
         reasons: [
           {
             ruleId: "sport.no_heavy_lower",
-            params: { skipped: next.key, hours: Math.round(sportHours) },
+            // Floor: never "24 giờ" while still inside the 24-hour block.
+            params: { skipped: next.key, hours: Math.floor(sportHours) },
           },
         ],
       };

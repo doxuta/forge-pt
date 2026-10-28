@@ -13,7 +13,7 @@ it("has exactly one sourced card per rule id and fills params", () => {
   }
   expect(
     explain({ ruleId: "progression.double", params: { from: 80, to: 82.5 } }).bodyVi,
-  ).toContain("82.5");
+  ).toContain("82,5");
   expect(
     explain({ ruleId: "progression.double", params: { from: 80, to: 82.5 } }).bodyVi,
   ).not.toMatch(/\{\w+\}/);
@@ -79,4 +79,21 @@ it("renders every producer's params in Vietnamese and keeps a body without param
   expect(pain).toContain("giữ nguyên tạ");
   expect(pain).toContain("Giảm 10%");
   expect(pain).toContain("Đổi bài");
+});
+
+it("writes numbers with the Vietnamese decimal comma", () => {
+  expect(
+    explain({ ruleId: "progression.double", params: { from: 60, to: 62.5 } }).bodyVi,
+  ).toContain("từ 60 kg lên 62,5 kg");
+  const e1rm = explain({ ruleId: "calibration.first_set", params: { e1rm: 83.3 } }).bodyVi;
+  expect(e1rm).toContain("83,3 kg");
+  expect(e1rm).not.toContain("83.3");
+});
+
+it("drops the hours sentence right after a match instead of saying 0 hours", () => {
+  const body = (hours: number) =>
+    explain({ ruleId: "sport.no_heavy_lower", params: { skipped: "lower_a", hours } }).bodyVi;
+  expect(body(0)).not.toMatch(/0 giờ/);
+  expect(body(0)).toContain("Thân dưới A");
+  expect(body(5)).toContain("khoảng 5 giờ");
 });

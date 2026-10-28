@@ -225,6 +225,54 @@ it("keeps RIR at 3 or more for a moderate-only lifter", () => {
   }
 });
 
+it("gives calibrated loads the lifter can move at the session's raised RIR", () => {
+  // Declared 60×6 everywhere → e1RM 60 × (1 + 8/30) = 76 for every loaded exercise.
+  const e1rm = 60 * (1 + 8 / 30);
+  const declaredLoads = new Map(EXERCISES.map((e) => [e.id, { loadKg: 60, reps: 6 }]));
+  for (const over of [{ moderateOnly: true }, { breakDays: 20 }] as const) {
+    for (const slotKey of ["upper_a", "lower_a"]) {
+      const s = buildSession(base({ slotKey, declaredLoads, ...over }));
+      const loaded = s.exercises.flatMap((e) => e.sets).filter((x) => x.loadKg !== null);
+      expect(loaded.length).toBeGreaterThan(0);
+      for (const x of loaded) {
+        const needed = x.loadKg! * (1 + (x.targetReps[0] + x.targetRir!) / 30);
+        expect(needed).toBeLessThanOrEqual(e1rm + 1e-9);
+      }
+    }
+  }
+});
+
+it.each([
+  ["novice", "ul4"],
+  ["intermediate", "ul4"],
+  ["advanced", "ul4"],
+  ["novice", "ulppl5"],
+  ["intermediate", "ulppl5"],
+  ["advanced", "ulppl5"],
+] as const)("keeps direct abs and calf work in a 45-minute %s week of %s", (level, t) => {
+  let plyo = 0;
+  const week = TEMPLATES[t].slots.map((slot) => {
+    const s = buildSession(
+      base({
+        level,
+        templateKey: t,
+        slotKey: slot.key,
+        minutesAvailable: 45,
+        plyoSessionsThisWeek: plyo,
+      }),
+    );
+    if (s.exercises.some((e) => e.role === "plyo")) plyo++;
+    return s;
+  });
+  for (const m of ["abs", "calves"] as const) {
+    const hit = week.filter((s) => (fractionalSetsFromPlans([s], exerciseById)[m] ?? 0) > 0);
+    expect(hit.length, m).toBeGreaterThanOrEqual(2);
+  }
+  for (const s of week) expect(s.estimatedMinutes).toBeLessThanOrEqual(45);
+  // Still under the band at 45 minutes, and the plan says so.
+  expect(week.some((s) => s.reasons.some((r) => r.ruleId === "volume.band"))).toBe(true);
+});
+
 it("still builds a session from dumbbells, a bench and bodyweight only", () => {
   const s = buildSession(base({ equipment: new Set(["dumbbells", "bench", "bodyweight"]) }));
   expect(s.exercises.length).toBeGreaterThanOrEqual(4);

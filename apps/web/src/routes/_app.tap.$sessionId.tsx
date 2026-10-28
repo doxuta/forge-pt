@@ -2,6 +2,7 @@ import { exerciseById } from "@forge/content";
 import {
   adjustNextSetLoad,
   type Exercise,
+  formatNumberVi as formatKg,
   type PlannedExercise,
   type PlannedSet,
   parseKg,
@@ -18,7 +19,7 @@ import { type FinishAnswers, FinishSheet } from "../components/FinishSheet.tsx";
 import { nextSessionQueryOptions } from "../components/NextSessionCard.tsx";
 import { PainSheet } from "../components/PainSheet.tsx";
 import { RestTimer } from "../components/RestTimer.tsx";
-import { formatKg, type LoadKind, type SetForm, SetRow } from "../components/SetRow.tsx";
+import { type LoadKind, type SetForm, SetRow } from "../components/SetRow.tsx";
 import { SwapSheet } from "../components/SwapSheet.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { type ActiveSession, saveActiveSession, useActiveSession } from "../data/activeSession.ts";

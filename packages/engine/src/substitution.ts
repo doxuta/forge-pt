@@ -1,4 +1,4 @@
-import type { Exercise, Goal, Muscle } from "./domain.ts";
+import type { Exercise, Goal, MovementPattern, Muscle } from "./domain.ts";
 
 export interface SubstitutionContext {
   equipment: ReadonlySet<string>;
@@ -22,6 +22,8 @@ function jaccard(a: readonly Muscle[], b: readonly Muscle[]): number {
   return union === 0 ? 0 : both / union;
 }
 
+const CATCH_ALL_PATTERNS: readonly MovementPattern[] = ["isolation", "core"];
+
 // Ranks swap candidates for `target`, best first. Ties go to the lower defaultRank, then id.
 export function rankSubstitutes(
   target: Exercise,
@@ -38,7 +40,11 @@ export function rankSubstitutes(
     if ((c.pattern === "plyometric") !== (target.pattern === "plyometric")) continue;
     const samePattern = c.pattern === target.pattern;
     const primary = jaccard(c.primary, target.primary);
-    if (!samePattern && primary === 0) continue;
+    // "isolation" and "core" are catch-alls (a leg extension and a chest fly are both isolation),
+    // so for them only a shared primary muscle makes a substitute. The plyo block trains jumping,
+    // not one muscle, so any jump still swaps for any jump.
+    const catchAll = CATCH_ALL_PATTERNS.includes(target.pattern);
+    if ((!samePattern || catchAll) && primary === 0) continue;
 
     const score =
       (samePattern ? 3 : 0) +
