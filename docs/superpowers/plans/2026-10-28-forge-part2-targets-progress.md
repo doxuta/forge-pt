@@ -374,7 +374,7 @@ band at t = 4, 8, 12 weeks only: { weeks, low: goal = lose ? max(c − h, 18.5·
 | `energy.maintenance` | Mức duy trì | MIFFLIN, NNR_2023 | `kcal, prior, rmr, pal, low, high` | RMR theo Mifflin-St Jeor nhân hệ số vận động (PAL). NNR 2023 cộng 0,025 vào PAL cho mỗi giờ vận động vừa mỗi tuần; Forge tính giờ tập tạ là vận động vừa và giữ PAL trong khoảng 1,4–2,4. NNR 2023: nhu cầu của từng người có thể lệch ít nhất 2 MJ, khoảng 480 kcal mỗi ngày. "RMR của bạn khoảng {rmr} kcal, PAL {pal}, nên ước tính ban đầu là {prior} kcal." "Ba phương trình Mifflin, Henry và Ganpule cho khoảng {low}–{high} kcal." "Mức duy trì Forge đang dùng là {kcal} kcal." Công thức chỉ đúng trung bình nên Forge chỉnh lại theo xu hướng cân mỗi tuần. Không cộng calo hoạt động của đồng hồ hay Apple. |
 | `energy.rate` | Tốc độ thay đổi cân | HELMS_2014, `forge("giảm tối đa 1% cân nặng/tuần, 0,7% khi gầy; tăng tối đa 0,5%/tuần, 0,25% khi tập trên 3 năm; 7.700 kcal mỗi kg")` | `direction, ratePct, kgPerWeek, balance` | Helms 2014: giảm 0,5–1% cân nặng mỗi tuần giúp người tập tạ giữ cơ. "Mục tiêu của bạn là {direction} khoảng {ratePct}% cân nặng mỗi tuần, tức khoảng {kgPerWeek} kg." "Tốc độ này cần chênh khoảng {balance} kcal mỗi ngày so với mức duy trì." "Với mục tiêu thể trạng đẹp, chỉ tiêu bằng mức duy trì." |
 | `energy.caps` | Giới hạn an toàn | JENSEN_2014, `forge("thâm hụt tối đa min(25% mức duy trì; 750 kcal), 500 kcal khi gầy hoặc không giảm cân; ăn dư tối đa 20%; sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần hai tuần liền, ở mức sàn quá 2 tuần, hoặc BMI dưới 20 mà vẫn giảm cân; BMI dưới 18,5 thì không đặt thâm hụt")` | `floor, gap` | Hướng dẫn AHA/ACC/TOS 2013 kê 1.200–1.500 kcal (nữ) và 1.500–1.800 kcal (nam) cho người thừa cân đang giảm cân; Forge lấy đầu dưới làm sàn. "Sàn của bạn là {floor} kcal." "Sau các giới hạn an toàn, chỉ tiêu hôm nay chênh {gap} kcal so với mức duy trì." Sàn luôn thắng mọi giới hạn khác. |
-| `protein.target` | Đạm mỗi ngày | MORTON_2018, LONGLAND_2016 | `gPerKg, grams, perMeal` | Morton 2018: lợi ích của đạm với cơ khi tập tạ chững lại ở khoảng 1,6 g/kg. Longland 2016: khi thâm hụt nhiều, 2,4 g/kg giữ và tăng khối nạc tốt hơn 1,2 g/kg. Mức của Forge: 1,6 khi ăn duy trì hoặc dư; 2,0 khi thâm hụt; 2,4 khi gầy và đang giảm cân (mức này vượt khuyến nghị dài hạn tối đa 2 g/kg của Viện Dinh dưỡng). Khi có bệnh thận, mức đạm Forge đưa ra là mức tối đa, không phải mức bắt buộc. "Hôm nay bạn cần khoảng {grams} g đạm ({gPerKg} g/kg)." "Chia 3–4 bữa, mỗi bữa khoảng {perMeal} g." |
+| `protein.target` | Đạm mỗi ngày | MORTON_2018, LONGLAND_2016 | `gPerKg, grams, perMeal` | Morton 2018: lợi ích của đạm với cơ khi tập tạ chững lại ở khoảng 1,6 g/kg. Longland 2016: khi thâm hụt nhiều, 2,4 g/kg giữ và tăng khối nạc tốt hơn 1,2 g/kg. Mức của Forge: 1,6 khi ăn duy trì hoặc dư; 2,0 khi thâm hụt; 2,4 khi gầy và đang giảm cân (mức này vượt khuyến nghị dài hạn tối đa 2 g/kg của Viện Dinh dưỡng). Khi có bệnh thận, mức đạm Forge đưa ra là mức tối đa, không phải mức bắt buộc. "Hôm nay bạn cần khoảng {grams} g đạm ({gPerKg} g/kg)." "Chia ít nhất 3–4 bữa, mỗi bữa khoảng {perMeal} g." |
 | `macros.split` | Béo, tinh bột, chất xơ | THOMAS_2016, `forge("béo 27% năng lượng, tối thiểu 0,5 g/kg; tinh bột là phần còn lại; chất xơ 14 g mỗi 1.000 kcal, tối thiểu 21 g (nam), 18 g (nữ), 20/17 g từ 50 tuổi")` | `fat, carb, fiber, fiberMin` | Thomas 2016 (ACSM/AND/DC): tinh bột là nhiên liệu chính cho buổi tập; chất béo theo khuyến nghị sức khỏe chung (câu không có số). Viện Dinh dưỡng khuyên tinh bột chiếm 50–65% năng lượng; khi ăn nhiều đạm để giảm cân thì phần này thường thấp hơn. Mức béo 27% của Forge cao hơn trần 25% năng lượng mà Viện Dinh dưỡng khuyên. "Hôm nay: béo {fat} g, tinh bột {carb} g, chất xơ ít nhất {fiberMin} g, tốt nhất {fiber} g." |
 | `safety.limits` | Giới hạn theo sức khỏe | KDIGO_2024, `forge("mang thai hoặc cho con bú: không thâm hụt; insulin/sulfonylurea: giảm tối đa 0,25%/tuần; bệnh thận: đạm tối đa 0,8 g/kg")` | — | KDIGO 2024: người lớn bệnh thận mạn giai đoạn 3–5 chưa lọc máu nên giữ khoảng 0,8 g đạm mỗi kg. Nếu đang lọc máu, hãy theo mức đạm bác sĩ dặn. Liệt kê ba quy tắc sàng lọc. Xác nhận 'Bác sĩ đã đồng ý' lúc sàng lọc chỉ dành cho tập luyện, không gỡ giới hạn khi dùng insulin hoặc sulfonylurea. Mức phù hợp do bác sĩ quyết định. Forge hỗ trợ tập luyện và dinh dưỡng, không thay tư vấn y tế. |
 | `weight.trend` | Cân nặng xu hướng | TURICCHI, `forge("làm mượt EMA α = 0,1 từ lần cân thứ 3; tốc độ theo độ dốc 14 ngày; hỏi lại số lệch quá max(2,5 kg; 3%)")` | `trendKg, direction, rateKg` | Turicchi 2020: cân dao động khoảng 0,35% trong tuần, tăng cuối tuần và giảm vào ngày thường. "Cân xu hướng của bạn là {trendKg} kg." "Hai tuần qua bạn {direction} khoảng {rateKg} kg mỗi tuần." Cách cân: buổi sáng, sau khi đi vệ sinh, trước khi ăn, ít nhất 4 ngày mỗi tuần. |
@@ -696,7 +696,7 @@ export interface TodayTargets extends TargetsView {
     1. `energy.maintenance` `{ kcal: latest.maintenanceKcal, prior, rmr: Math.round(mifflin), pal: round2, low, high }`;
     2. `energy.rate`, gồm `{ direction, ratePct, kgPerWeek, balance }` khi r ≠ 0, và không có params khi r = 0;
     3. `energy.caps` `{ floor, gap: Math.abs(targetKcal − latest.maintenanceKcal) }`, khi kẹp `latest.maintenanceKcal + b` (miễn bước ±150) có `bound` khác rỗng, hoặc khi có cảnh báo;
-    4. `protein.target` `{ gPerKg, grams, perMeal }`;
+    4. `protein.target` `{ gPerKg, grams, perMeal }`; khi `ctx.limits.noHighProtein` thì bỏ `perMeal` (0,4 g/kg × 3–4 bữa = 1,2–1,6 g/kg, vượt mức tối đa 0,8 g/kg), nên câu chia bữa bị bỏ;
     5. `macros.split` `{ fat, carb, fiber, fiberMin }`;
     6. `safety.limits`, khi có cờ nào bật;
     7. `checkin.calibrating`, khi `status` ở trên là `calibrating`, `few_weighins` hoặc `too_little_data`. Params chỉ nêu điều kiện chưa đạt, lấy từ `latest.inputs`: `calibrating` → `{ readyFrom }`; `few_weighins` → `{ last7 }`; `too_little_data` → `{ points }` khi `points` < 8, cộng `{ spanDays }` khi `spanDays` < 14;
@@ -827,6 +827,11 @@ it("builds today's view with reasons in order", () => {
   expect(v.reasons[0]!.params).toEqual({ kcal: 2801, prior: 2801, rmr: 1750, pal: 1.6, low: 2720, high: 2800 });
   expect(v.reasons[1]!.params).toEqual({ direction: "giảm", ratePct: 0.5, kgPerWeek: 0.4, balance: 440 });
   expect(v.reasons[4]!.params).toEqual({ readyFrom: "2026-11-23" });
+  expect(v.reasons.find((r) => r.ruleId === "protein.target")!.params).toEqual({ gPerKg: 2, grams: 160, perMeal: 32 });
+  // kidney: 0.4 g/kg × 3–4 meals would be 1.2–1.6 g/kg, above the 0.8 g/kg cap, so the per-meal sentence goes
+  const kidney: EnergyContext = { ...A, limits: { ...NONE, noHighProtein: true } };
+  expect(targetsView({ records: [startRecord(kidney, DAY0)], ctx: kidney, today: DAY0 }).reasons.find((r) => r.ruleId === "protein.target")!.params)
+    .toEqual({ gPerKg: 0.8, grams: 64 });
 });
 it("shows this week's change, its undo and the safety re-clamp on read", () => {
   const rs = simulate(2500, M.slice(0, 3)); // ends with the 11-23 adjustment
@@ -1321,7 +1326,7 @@ it("uses the capped rate", async () => {
   - `hideNumbers.ts`:
     - `useHiddenNumbers(): [hidden: boolean, toggle: () => void]`;
     - `shown(text: string, hidden: boolean): string` trả `"•••"` khi `hidden`;
-    - `whyReasons(reasons: Reason[], hidden: boolean): Reason[]` khi `hidden` bỏ hết `params`, nên `explain` bỏ mọi câu có số.
+    - `whyReasons(reasons: Reason[], hidden: boolean): Reason[]` khi `hidden` bỏ hết `params`, nên `explain` bỏ mọi câu chứa `{param}` (số của riêng người dùng). Câu cố định của thẻ và trích dẫn nguồn vẫn hiện, kể cả số trong đó, ví dụ "khoảng 480 kcal mỗi ngày" (NNR 2023), "1.200–1.500 kcal" (AHA/ACC/TOS) hay "7.700 kcal mỗi kg" (`forge(…)` của `energy.rate`).
 
     Cờ nằm ở localStorage key `forge.hideNumbers` ("1" = ẩn). Mọi lần đọc/ghi bọc try/catch. Các component đồng bộ với nhau qua `useSyncExternalStore`.
   - `TargetCard()`:
@@ -1390,7 +1395,9 @@ it("asks to confirm a far-off weight and sends confirm on yes", async () => {
 it("refuses 25 kg without calling the server", async () => { /* "25" → error text shown; no POST */ });
 it("hides the user's own calorie and kg numbers, also inside Vì sao", async () => {
   /* click "Ẩn số" → the card's textContent has no /\d/; button reads "Hiện số"; open "Vì sao chỉ tiêu này?" →
-     dialog textContent has no /\d+\s*kcal/; re-render keeps it hidden (localStorage "forge.hideNumbers" = "1") */
+     dialog textContent contains "Mức duy trì" (the card still renders) and none of the fixture's own numbers
+     (not.toMatch(/2801|2720|2800|1750|1,6/)); fixed card text and citations may keep numbers such as "480 kcal";
+     re-render keeps it hidden (localStorage "forge.hideNumbers" = "1") */
 });
 it("waits for the profile check before asking a brand-new user's targets", async () => {
   /* as onboarding.test.tsx:334 → calledPaths does not contain "/api/targets/today" */
