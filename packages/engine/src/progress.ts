@@ -1,0 +1,74 @@
+import { PROJECTION } from "./constants.ts";
+import type { Exercise, Goal, Level, Reason, SetLog } from "./domain.ts";
+import type { BmiBand } from "./energy.ts";
+import { bestOf } from "./records.ts";
+import type { WaistLog, WeighIn } from "./weight.ts";
+
+const BMI_FLOOR = 18.5;
+const round1 = (x: number) => Math.round(x * 10) / 10;
+
+/** One e1RM point per session: the best working set of `ex` (null RIR counts as 0), rounded to 0.1 kg. */
+export function e1rmPoints(
+  ex: Exercise,
+  sessions: Array<{ day: string; sets: SetLog[] }>,
+): Array<{ day: string; e1rm: number }> {
+  return sessions.flatMap(({ day, sets }) => {
+    const best = bestOf(
+      ex,
+      sets.filter((s) => s.exerciseId === ex.id),
+    );
+    return best?.kind === "e1rm" ? [{ day, e1rm: round1(best.value) }] : [];
+  });
+}
+
+/** Weight band at 4, 8 and 12 weeks: planned rate from (T - E), +/- water and Hall & Chow noise. */
+export function projectionBand(x: {
+  trendKg: number;
+  targetKcal: number;
+  maintenanceKcal: number;
+  heightCm: number;
+  goal: Goal;
+}): Array<{ weeks: number; low: number; mid: number; high: number }> {
+  const lose = x.goal === "lose";
+  const floorKg = BMI_FLOOR * (x.heightCm / 100) ** 2;
+  const ratePlan = (100 * 7 * (x.targetKcal - x.maintenanceKcal)) / (7700 * x.trendKg); // %/week
+  return PROJECTION.weeks.map((weeks) => {
+    let c = x.trendKg * (1 + ratePlan / 100) ** weeks;
+    if (lose) c = Math.max(c, floorKg);
+    const h = PROJECTION.waterKg + PROJECTION.rateSdKgPerWeek * weeks;
+    return {
+      weeks,
+      low: round1(lose ? Math.max(c - h, floorKg) : c - h),
+      mid: round1(c),
+      high: round1(c + h),
+    };
+  });
+}
+
+export interface ProgressLift {
+  exerciseId: string;
+  nameVi: string;
+  points: Array<{ day: string; e1rm: number }>;
+  next: { loadKg: number | null; reps: [number, number]; reasons: Reason[] } | null;
+  reason: Reason;
+}
+
+export interface ProgressView {
+  weighIns: WeighIn[];
+  trend: Array<{ day: string; kg: number }>;
+  rateKgPerWeek: number | null;
+  projection: Array<{ weeks: number; low: number; mid: number; high: number }> | null;
+  body: {
+    bmi: number;
+    bmiBand: BmiBand;
+    whtr: number | null;
+    waistCm: number | null;
+    waistDay: string | null;
+  };
+  waist: WaistLog[]; // every waist log, oldest first
+  lifts: ProgressLift[];
+  level: Level;
+  goal: Goal;
+  ratePctPerWeek: number;
+  reasons: Reason[];
+}
