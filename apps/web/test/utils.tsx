@@ -25,6 +25,17 @@ export function mockFetch(routes: Routes) {
   return fetchMock;
 }
 
+type FetchMock = ReturnType<typeof mockFetch>;
+export const pathOf = (input: RequestInfo | URL) =>
+  new URL(String(input), "http://localhost").pathname;
+/** Parsed JSON bodies of every `method` request to `path`, in call order. */
+export const bodiesOf = (fetchMock: FetchMock, method: string, path: string) =>
+  fetchMock.mock.calls
+    .filter(([input, init]) => init?.method === method && pathOf(input) === path)
+    .map(([, init]) => JSON.parse(String(init?.body)));
+export const calledPaths = (fetchMock: FetchMock) =>
+  fetchMock.mock.calls.map(([input]) => pathOf(input));
+
 export function renderAt(
   path: string,
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),

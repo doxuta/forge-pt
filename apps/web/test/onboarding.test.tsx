@@ -6,7 +6,7 @@ import { expect, it, vi } from "vitest";
 import { openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { type Draft, saveDraft } from "../src/lib/onboarding.ts";
-import { mockFetch, renderAt } from "./utils.tsx";
+import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
 const FLAG = "forge.hasProfile.u1";
@@ -29,15 +29,6 @@ const PROFILE = {
 };
 
 const cacheOwner = () => localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
-
-type FetchMock = ReturnType<typeof mockFetch>;
-const pathOf = (input: RequestInfo | URL) => new URL(String(input), "http://localhost").pathname;
-/** Parsed JSON bodies of every `method` request to `path`, in call order. */
-const bodiesOf = (fetchMock: FetchMock, method: string, path: string) =>
-  fetchMock.mock.calls
-    .filter(([input, init]) => init?.method === method && pathOf(input) === path)
-    .map(([, init]) => JSON.parse(String(init?.body)));
-const calledPaths = (fetchMock: FetchMock) => fetchMock.mock.calls.map(([input]) => pathOf(input));
 
 const answer = (question: string, choice: "Có" | "Không") =>
   fireEvent.click(
