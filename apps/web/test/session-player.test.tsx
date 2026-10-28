@@ -522,6 +522,16 @@ it("keeps the rest timer and the emergency stop in a bar fixed to the bottom", a
   await waitFor(() => expect(timer.parentElement).toHaveFocus());
 });
 
+it("lifts the root toasts above the bar while the session screen is open", async () => {
+  const { unmount } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  const offset = () => document.documentElement.style.getPropertyValue("--toast-offset");
+  expect(offset()).toContain("9rem");
+  const toasts = screen.getByText("Dừng khẩn cấp").ownerDocument.querySelector(".z-50.fixed");
+  expect(toasts?.className).toContain("bottom-[var(--toast-offset,0px)]");
+  unmount();
+  await waitFor(() => expect(offset()).toBe(""));
+});
+
 it("opens sheets as modal dialogs with focus inside", async () => {
   await open(planOf([item(BENCH, sets(2, 2, 80))]));
   fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));

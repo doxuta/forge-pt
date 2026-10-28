@@ -36,6 +36,9 @@ const PAIN_LOAD_FACTOR = 0.9; // "Giảm 10%"
 
 // Session screens currently mounted (0 or 1, briefly 2 under StrictMode).
 let mountedScreens = 0;
+/** Height of the fixed bar (and the page spacer under the list); the root toasts sit above it. */
+const BAR_SPACE = "calc(9rem + env(safe-area-inset-bottom))";
+const TOAST_OFFSET = "--toast-offset";
 
 const parseReps = (text: string) => {
   const t = text.trim();
@@ -160,16 +163,19 @@ function SessionScreen() {
   const [active, setActive, retryRead] = useActiveSession();
 
   // Keep the screen on and audio armed for as long as this route is open; failures are ignored.
+  // Toasts move above the fixed bar, so no note ever covers Dừng khẩn cấp.
   useEffect(() => {
     mountedScreens++;
     const release = requestWakeLock();
     const offRearm = installAudioRearm();
+    document.documentElement.style.setProperty(TOAST_OFFSET, BAR_SPACE);
     return () => {
       mountedScreens--;
       offRearm();
       // Deferred: StrictMode remounts at once, and the live mount keeps the shared lock and audio.
       queueMicrotask(() => {
         if (mountedScreens > 0) return;
+        document.documentElement.style.removeProperty(TOAST_OFFSET);
         void release.then(
           (r) => r(),
           () => {},
@@ -523,7 +529,7 @@ function Player({
           </Button>
         </Block>
         {/* Room for the fixed bar, so nothing on the page ends up under it. */}
-        <div aria-hidden className="h-[calc(9rem+env(safe-area-inset-bottom))]" />
+        <div aria-hidden style={{ height: BAR_SPACE }} />
         {sheet === "swap" && (
           <SwapSheet
             options={swapOptions}

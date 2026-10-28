@@ -10,7 +10,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     <App theme="ios" safeAreas>
       <Outlet />
       <OfflineBadge />
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      {/* --toast-offset lifts the notes above a fixed bottom bar (the workout screen sets it). */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[var(--toast-offset,0px)] z-50 flex flex-col gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <PwaUpdater />
         <InstallHint />
       </div>

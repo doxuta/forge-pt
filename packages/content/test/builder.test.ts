@@ -2,6 +2,7 @@ import {
   type BuildSessionInput,
   buildSession,
   fractionalSetsFromPlans,
+  isPlannedSession,
   type LastPerformance,
   type Level,
   MAJOR_MUSCLES,
@@ -271,6 +272,88 @@ it.each([
   for (const s of week) expect(s.estimatedMinutes).toBeLessThanOrEqual(45);
   // Still under the band at 45 minutes, and the plan says so.
   expect(week.some((s) => s.reasons.some((r) => r.ruleId === "volume.band"))).toBe(true);
+});
+
+it("only builds plans the sync contract accepts, so a session can always start", () => {
+  const declaredLoads = new Map(EXERCISES.map((e) => [e.id, { loadKg: 2, reps: 9 }]));
+  const histories = [
+    new Map(),
+    new Map([["barbell-bench-press", holdBench(80)]]),
+    new Map([
+      [
+        "barbell-bench-press",
+        {
+          ...holdBench(2.5),
+          missStreak: 3,
+          sets: holdBench(2.5).sets.map((s) => ({ ...s, reps: 3 })),
+        },
+      ],
+    ]),
+    new Map([
+      [
+        "barbell-bench-press",
+        { ...holdBench(60), sets: holdBench(60).sets.map((s) => ({ ...s, reps: 10, rir: 3 })) },
+      ],
+    ]),
+    new Map([
+      [
+        "barbell-bench-press",
+        {
+          ...holdBench(60),
+          calibration: true,
+          sets: holdBench(60).sets.map((s) => ({ ...s, rir: null })),
+        },
+      ],
+    ]),
+  ];
+  const variants: Partial<BuildSessionInput>[] = [
+    {},
+    { deloadReason: "deload.scheduled" },
+    { readiness: "red" },
+    { readiness: "amber" },
+    { breakDays: 20 },
+    { breakDays: 40 },
+    { breakDays: 100 },
+    { moderateOnly: true },
+    { declaredLoads },
+    {
+      stallActions: new Map([
+        ["upper_a:0", "reduce"],
+        ["upper:0", "reduce"],
+      ]),
+    },
+    {
+      stallActions: new Map([
+        ["upper_a:0", "swap"],
+        ["lower_a:0", "swap"],
+      ]),
+    },
+    { hoursSinceLastSport: 2 },
+  ];
+  let n = 0;
+  for (const t of ["ul4", "ulppl5"] as const)
+    for (const slot of TEMPLATES[t].slots)
+      for (const level of ["novice", "intermediate", "advanced"] as const)
+        for (const minutesAvailable of [45, 60, 90])
+          for (const lastPerformance of histories)
+            for (const v of variants) {
+              const plan = buildSession(
+                base({
+                  templateKey: t,
+                  slotKey: slot.key,
+                  level,
+                  minutesAvailable,
+                  lastPerformance,
+                  ...v,
+                }),
+              );
+              expect(
+                isPlannedSession(plan),
+                `${t}/${slot.key}/${level}/${minutesAvailable}/${JSON.stringify(v)}`,
+              ).toBe(true);
+              n++;
+            }
+  expect(n).toBeGreaterThan(1000);
 });
 
 it("still builds a session from dumbbells, a bench and bodyweight only", () => {
