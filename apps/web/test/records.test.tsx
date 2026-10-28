@@ -85,18 +85,40 @@ async function logSet(db: ReturnType<typeof openUserDb>, v: { kg?: string; reps:
 
 const card = () => screen.queryByText(/^Kỷ lục mới:/);
 
+/** Finishes the session through the FinishSheet and waits until it is gone. */
+async function finish(db: ReturnType<typeof openUserDb>) {
+  fireEvent.click(screen.getByRole("button", { name: "Kết thúc buổi" }));
+  const sheet = screen.getByRole("dialog", { name: "Kết thúc buổi" });
+  fireEvent.click(
+    within(within(sheet).getByRole("group", { name: "Buổi tập nặng cỡ nào? (1–10)" })).getByRole(
+      "button",
+      { name: "6" },
+    ),
+  );
+  fireEvent.click(within(sheet).getByRole("button", { name: "Lưu buổi tập" }));
+  await waitFor(async () => expect(await db.activeSession.get("current")).toBeUndefined());
+}
+
+const recordsCalls = (fetchMock: ReturnType<typeof mockFetch>) =>
+  fetchMock.mock.calls.filter(([input]) => String(input).includes("/api/records"));
+
 afterEach(() => {
   vi.useRealTimers();
 });
 
 it("celebrates a new e1RM offline, once, lists it when finishing and keeps it", async () => {
-  const { db } = await open(planOf([item("upper_a:0", BENCH, sets(3, 70))]), [
+  const { db, fetchMock } = await open(planOf([item("upper_a:0", BENCH, sets(3, 70))]), [
     { exerciseId: BENCH, kind: "e1rm", value: 80 },
   ]);
+  // The app's own refresh on opening is not part of the celebration: wait for it, then watch.
+  await waitFor(() => expect(recordsCalls(fetchMock)).not.toHaveLength(0));
+  fetchMock.mockClear();
   // 70 kg × 8 with 2 in reserve: Epley over 10 reps to failure = 93,3 kg.
   await logSet(db, { kg: "70", reps: "8" });
   const text = `Kỷ lục mới: ${nameOf(BENCH)} — sức mạnh ước tính 93,3 kg (trước 80 kg)`;
   expect(await screen.findByText(text)).toBeInTheDocument();
+  // Measured against the stored record only: no request for records.
+  expect(recordsCalls(fetchMock)).toEqual([]);
   expect(screen.getByText(text).closest('[role="status"]')).not.toBeNull();
   const active = await db.activeSession.get("current");
   expect(active?.newRecords).toEqual([
@@ -133,6 +155,50 @@ it("celebrates a new e1RM offline, once, lists it when finishing and keeps it", 
       value: (70 * 40) / 30,
     }),
   );
+});
+
+it("stores every exercise's session best when finishing offline, celebrated or not", async () => {
+  const { db } = await open(
+    planOf([item("upper_a:0", BENCH, sets(2, 70)), item("upper_a:1", PUSH_UP, sets(1, null))]),
+    [{ exerciseId: BENCH, kind: "e1rm", value: 90 }],
+  );
+  await logSet(db, { kg: "70", reps: "8" }); // 93,3: celebrated
+  expect(await screen.findByText(/^Kỷ lục mới:/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+  await logSet(db, { kg: "70,25", reps: "8" }); // 93,67: under 0,5 kg more, not celebrated
+  await logSet(db, { reps: "12" }); // push-ups, no stored record: a first time
+  expect(card()).not.toBeInTheDocument();
+  await finish(db);
+  await waitFor(async () =>
+    expect(await getRecord(BENCH)).toEqual({
+      exerciseId: BENCH,
+      kind: "e1rm",
+      value: 70.25 * (1 + 10 / 30),
+    }),
+  );
+  expect(await getRecord(PUSH_UP)).toEqual({ exerciseId: PUSH_UP, kind: "reps", value: 12 });
+});
+
+it("keeps the stored records while sets are still queued for the server", async () => {
+  const db = openUserDb("u1");
+  await db.records.put({ exerciseId: BENCH, kind: "e1rm", value: 93 });
+  const op = { op: "session.abandon", id: crypto.randomUUID(), at: "2026-10-28T02:00:00.000Z" };
+  await db.outbox.add({ op, createdAt: 1 });
+  // The sync fails (no route), the records request works: its 90 lacks the queued sets.
+  mockFetch({
+    "/api/records": [200, { records: [{ exerciseId: BENCH, kind: "e1rm", value: 90 }] }],
+  });
+  await refreshRecords();
+  expect(await getRecord(BENCH)).toEqual({ exerciseId: BENCH, kind: "e1rm", value: 93 });
+
+  // Once the outbox is through, the server's records win, lower or not.
+  mockFetch({
+    "/api/sync": [200, { applied: 1, duplicates: 0, rejected: [] }],
+    "/api/records": [200, { records: [{ exerciseId: BENCH, kind: "e1rm", value: 90 }] }],
+  });
+  await refreshRecords();
+  expect(await db.outbox.count()).toBe(0);
+  expect(await getRecord(BENCH)).toEqual({ exerciseId: BENCH, kind: "e1rm", value: 90 });
 });
 
 it("fetches the records when the app opens online", async () => {

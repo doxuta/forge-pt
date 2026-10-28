@@ -2,6 +2,7 @@ import { exerciseById } from "@forge/content";
 import {
   adjustNextSetLoad,
   bestOf,
+  bestsFrom,
   type Exercise,
   formatNumberVi as formatKg,
   isNewRecord,
@@ -483,14 +484,10 @@ function Player({
       await db.activeSession.delete("current");
       await db.cachedPlan.delete("next");
     });
-    // Offline the refresh below fails: without this, the next session would celebrate the same
-    // records again against the old ones. A failure only costs that, so it never blocks leaving.
-    const won = (latest.current.newRecords ?? []).map(({ exerciseId, kind, value }) => ({
-      exerciseId,
-      kind,
-      value,
-    }));
-    await storeRecords(won).catch(() => {});
+    // Offline the refresh below fails: without this, the next session would measure against the
+    // old records (or none). Every exercise's best counts, celebrated or not (a first time, or a
+    // later set just short of a new record). A failure only costs that, so it never blocks leaving.
+    await storeRecords(bestsFrom(exerciseById, latest.current.logs)).catch(() => {});
     // Reset, not invalidate: offline the refetch fails and would keep showing this session.
     await queryClient.resetQueries({ queryKey: nextSessionQueryOptions.queryKey });
     void queryClient.invalidateQueries({ queryKey: statsQueryOptions.queryKey });
