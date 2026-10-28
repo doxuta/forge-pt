@@ -82,11 +82,14 @@ export function writeProfileFlag(userId: string, hasProfile: boolean): void {
 }
 
 // networkMode "always" + retry false: an offline answer must fail fast and leave the user alone.
+// refetchOnReconnect: TanStack turns it off for networkMode "always", so Cài đặt would keep its
+// "Cần mạng" error after the network returns.
 export const profileQueryOptions = queryOptions({
   queryKey: ["profile"],
   queryFn: () => api<{ profile: Profile | null }>("/api/profile"),
   networkMode: "always",
   retry: false,
+  refetchOnReconnect: true,
 });
 
 export const equipmentQueryOptions = queryOptions({
@@ -94,6 +97,7 @@ export const equipmentQueryOptions = queryOptions({
   queryFn: () => api<{ equipmentIds: string[] }>("/api/equipment"),
   networkMode: "always",
   retry: false,
+  refetchOnReconnect: true,
 });
 
 const VN_YEAR = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric" });

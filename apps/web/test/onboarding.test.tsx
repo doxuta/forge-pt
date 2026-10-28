@@ -1,6 +1,6 @@
 import { exerciseById } from "@forge/content";
 import type { SyncOp } from "@forge/engine";
-import { QueryClient } from "@tanstack/react-query";
+import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { openUserDb } from "../src/data/db.ts";
@@ -425,6 +425,22 @@ it("saves Cài đặt and re-creates the program only when the training days cha
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
   await vi.waitFor(() => expect(bodiesOf(fetchMock, "POST", "/api/program")).toHaveLength(1));
   expect(bodiesOf(fetchMock, "PUT", "/api/profile")[1]).toMatchObject({ daysPerWeek: 5 });
+});
+
+it("loads Cài đặt again when the network comes back", async () => {
+  cacheOwner();
+  localStorage.setItem(FLAG, "1");
+  onlineManager.setOnline(false);
+  mockFetch({}); // every request rejects: offline
+  renderAt("/cai-dat");
+  expect(await screen.findByText(/Không tải được cài đặt/)).toBeInTheDocument();
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: PROFILE }],
+    "/api/equipment": [200, { equipmentIds: ["barbell"] }],
+  });
+  onlineManager.setOnline(true);
+  expect(await screen.findByRole("button", { name: "Lưu" })).toBeInTheDocument();
 });
 
 it("tells a server error apart from a network failure on Cài đặt", async () => {
