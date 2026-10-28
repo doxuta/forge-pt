@@ -67,6 +67,11 @@ describe("bestOf", () => {
     expect(bestOf(bench, [set(bench.id, 20, 20, 0)])).toBeNull();
   });
 
+  it("never counts a 0-rep (missed) set as an e1RM", () => {
+    expect(bestOf(bench, [set(bench.id, 85, 0, null)])).toBeNull();
+    expect(bestOf(bench, [set(bench.id, 85, 0, 2), set(bench.id, 60, 8, 2)])?.value).toBe(80);
+  });
+
   it("uses the heaviest load reached inside the rep range for other external lifts", () => {
     const sets = [set(lateralRaise.id, 10, 11, 1), set(lateralRaise.id, 8, 12, 1)];
     expect(bestOf(lateralRaise, sets)).toEqual({

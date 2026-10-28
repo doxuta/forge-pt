@@ -20,7 +20,7 @@ function maxOf(values: number[]): number | null {
 
 /**
  * Best working-set result for one exercise. `sets` must all belong to `ex`.
- * e1rm: highest e1RM (null RIR counts as 0); load: heaviest set inside the rep range;
+ * e1rm: highest e1RM of sets with at least 1 rep (null RIR counts as 0); load: heaviest set inside the rep range;
  * reps: most reps; plyometrics have no record.
  */
 export function bestOf(ex: Exercise, sets: SetLog[]): PersonalBest | null {
@@ -35,7 +35,9 @@ export function bestOf(ex: Exercise, sets: SetLog[]): PersonalBest | null {
     kind = "e1rm";
     value = maxOf(
       working.flatMap((s) => {
-        const e1rm = s.loadKg === null ? null : estimateE1rm(s.loadKg, s.reps, s.rir ?? 0);
+        // A 0-rep set is a missed lift: estimateE1rm would return its load as the 1RM.
+        const e1rm =
+          s.loadKg === null || s.reps < 1 ? null : estimateE1rm(s.loadKg, s.reps, s.rir ?? 0);
         return e1rm === null ? [] : [e1rm];
       }),
     );
