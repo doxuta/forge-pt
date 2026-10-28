@@ -15,12 +15,15 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Block, Button, Navbar, Page } from "konsta/react";
 import { useEffect, useRef, useState } from "react";
 import { EmergencyStop } from "../components/EmergencyStop.tsx";
+import { ExerciseImages } from "../components/ExerciseImages.tsx";
 import { type FinishAnswers, FinishSheet } from "../components/FinishSheet.tsx";
 import { ActiveReadError, nextSessionQueryOptions } from "../components/NextSessionCard.tsx";
 import { PainSheet } from "../components/PainSheet.tsx";
 import { RestTimer } from "../components/RestTimer.tsx";
 import { type LoadKind, type SetForm, SetRow } from "../components/SetRow.tsx";
+import { statsQueryOptions } from "../components/StreakCard.tsx";
 import { SwapSheet } from "../components/SwapSheet.tsx";
+import { VideoLink } from "../components/VideoLink.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { type ActiveSession, saveActiveSession, useActiveSession } from "../data/activeSession.ts";
 import { enqueue } from "../data/outbox.ts";
@@ -429,6 +432,7 @@ function Player({
     });
     // Reset, not invalidate: offline the refetch fails and would keep showing this session.
     await queryClient.resetQueries({ queryKey: nextSessionQueryOptions.queryKey });
+    void queryClient.invalidateQueries({ queryKey: statsQueryOptions.queryKey });
     await navigate({ to: "/" });
   }
 
@@ -482,6 +486,12 @@ function Player({
                   Vì sao?
                 </button>
               </div>
+              {isCurrent && (
+                <div className="mt-2 space-y-1 px-4">
+                  <ExerciseImages exerciseId={view.exerciseId} size="lg" />
+                  <VideoLink exerciseId={view.exerciseId} />
+                </div>
+              )}
               {isCurrent && (
                 <div className="mt-2 flex gap-2 px-4">
                   <Button outline className="min-h-11" onClick={() => setSheet("swap")}>

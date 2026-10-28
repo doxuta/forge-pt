@@ -49,6 +49,20 @@ export default defineConfig({
         // woff2 so the offline app still renders in Be Vietnam Pro.
         globPatterns: ["**/*.{js,css,html,woff2}"],
         cleanupOutdatedCaches: true,
+        // Exercise photos are linked from jsDelivr at a pinned commit, never bundled: cached on
+        // first view so the workout screen still shows them offline afterwards.
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/gh\/yuhonas\/free-exercise-db@/,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "exercise-images",
+              expiration: { maxEntries: 300, maxAgeSeconds: 180 * 24 * 60 * 60 },
+              // 0: the photos are cross-origin <img> loads, so the SW sees opaque responses.
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
       },
     }),
   ],

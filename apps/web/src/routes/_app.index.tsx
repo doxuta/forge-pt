@@ -4,6 +4,7 @@ import { Block, Button, Navbar, Page } from "konsta/react";
 import { useState } from "react";
 import { NextSessionCard } from "../components/NextSessionCard.tsx";
 import { SportLogSheet } from "../components/SportLogSheet.tsx";
+import { StreakCard } from "../components/StreakCard.tsx";
 import { logout } from "../lib/auth.ts";
 
 // The `_app` layout guards this route (login, profile) and handles a background 401.
@@ -25,6 +26,7 @@ function Home() {
   return (
     <Page>
       <Navbar title={<h1>Hôm nay</h1>} />
+      <StreakCard />
       <NextSessionCard />
       <Block>
         <Button large outline className="mb-4" onClick={() => setSportOpen(true)}>

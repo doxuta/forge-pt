@@ -1,5 +1,6 @@
 import type { Exercise } from "@forge/engine";
 import { Block, Button, List, ListButton } from "konsta/react";
+import { ExerciseImages } from "./ExerciseImages.tsx";
 import { ModalSheet } from "./ModalSheet.tsx";
 
 /** Swap choices come from the plan's substitutes, so this works offline. Render only while open. */
@@ -27,7 +28,10 @@ export function SwapSheet({
         <List strong inset>
           {options.map((ex) => (
             <ListButton key={ex.id} onClick={() => onPick(ex.id)}>
-              {ex.id === plannedId ? `${ex.nameVi} (theo kế hoạch)` : ex.nameVi}
+              <span className="flex w-full items-center gap-3 text-left">
+                <ExerciseImages exerciseId={ex.id} size="sm" />
+                {ex.id === plannedId ? `${ex.nameVi} (theo kế hoạch)` : ex.nameVi}
+              </span>
             </ListButton>
           ))}
         </List>

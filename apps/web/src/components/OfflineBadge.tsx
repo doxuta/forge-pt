@@ -9,13 +9,16 @@ function subscribe(onChange: () => void) {
   };
 }
 
-export function OfflineBadge() {
-  const online = useSyncExternalStore(
+/** The browser's online flag, kept current by its online/offline events. */
+export const useOnline = () =>
+  useSyncExternalStore(
     subscribe,
     () => navigator.onLine,
     () => true,
   );
-  if (online) return null;
+
+export function OfflineBadge() {
+  if (useOnline()) return null;
   return (
     <p
       role="status"
