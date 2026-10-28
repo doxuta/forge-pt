@@ -15,6 +15,7 @@ import { Route as DangNhapRouteImport } from './routes/dang-nhap'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppCaiDatRouteImport } from './routes/_app.cai-dat'
 import { Route as AppThuNghiemRouteImport } from './routes/_app.thu-nghiem'
+import { Route as AppTienDoRouteImport } from './routes/_app.tien-do'
 import { Route as AppTuanNayRouteImport } from './routes/_app.tuan-nay'
 import { Route as MoiCodeRouteImport } from './routes/moi.$code'
 import { Route as AppTapSessionIdRouteImport } from './routes/_app.tap.$sessionId'
@@ -51,6 +52,11 @@ const AppCaiDatRoute = AppCaiDatRouteImport.update({
 const AppThuNghiemRoute = AppThuNghiemRouteImport.update({
   id: '/thu-nghiem',
   path: '/thu-nghiem',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTienDoRoute = AppTienDoRouteImport.update({
+  id: '/tien-do',
+  path: '/tien-do',
   getParentRoute: () => AppRoute,
 } as any)
 const AppTuanNayRoute = AppTuanNayRouteImport.update({
@@ -104,6 +110,7 @@ export interface FileRoutesByFullPath {
   '/dang-nhap': typeof DangNhapRoute
   '/cai-dat': typeof AppCaiDatRoute
   '/thu-nghiem': typeof AppThuNghiemRoute
+  '/tien-do': typeof AppTienDoRoute
   '/tuan-nay': typeof AppTuanNayRoute
   '/moi/$code': typeof MoiCodeRoute
   '/tap/$sessionId': typeof AppTapSessionIdRoute
@@ -119,6 +126,7 @@ export interface FileRoutesByTo {
   '/dang-nhap': typeof DangNhapRoute
   '/cai-dat': typeof AppCaiDatRoute
   '/thu-nghiem': typeof AppThuNghiemRoute
+  '/tien-do': typeof AppTienDoRoute
   '/tuan-nay': typeof AppTuanNayRoute
   '/moi/$code': typeof MoiCodeRoute
   '/tap/$sessionId': typeof AppTapSessionIdRoute
@@ -136,6 +144,7 @@ export interface FileRoutesById {
   '/dang-nhap': typeof DangNhapRoute
   '/_app/cai-dat': typeof AppCaiDatRoute
   '/_app/thu-nghiem': typeof AppThuNghiemRoute
+  '/_app/tien-do': typeof AppTienDoRoute
   '/_app/tuan-nay': typeof AppTuanNayRoute
   '/moi/$code': typeof MoiCodeRoute
   '/_app/': typeof AppIndexRoute
@@ -154,6 +163,7 @@ export interface FileRouteTypes {
     | '/dang-nhap'
     | '/cai-dat'
     | '/thu-nghiem'
+    | '/tien-do'
     | '/tuan-nay'
     | '/moi/$code'
     | '/tap/$sessionId'
@@ -169,6 +179,7 @@ export interface FileRouteTypes {
     | '/dang-nhap'
     | '/cai-dat'
     | '/thu-nghiem'
+    | '/tien-do'
     | '/tuan-nay'
     | '/moi/$code'
     | '/tap/$sessionId'
@@ -185,6 +196,7 @@ export interface FileRouteTypes {
     | '/dang-nhap'
     | '/_app/cai-dat'
     | '/_app/thu-nghiem'
+    | '/_app/tien-do'
     | '/_app/tuan-nay'
     | '/moi/$code'
     | '/_app/'
@@ -246,6 +258,13 @@ declare module '@tanstack/react-router' {
       path: '/thu-nghiem'
       fullPath: '/thu-nghiem'
       preLoaderRoute: typeof AppThuNghiemRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tien-do': {
+      id: '/_app/tien-do'
+      path: '/tien-do'
+      fullPath: '/tien-do'
+      preLoaderRoute: typeof AppTienDoRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/tuan-nay': {
@@ -317,6 +336,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppCaiDatRoute: typeof AppCaiDatRoute
   AppThuNghiemRoute: typeof AppThuNghiemRoute
+  AppTienDoRoute: typeof AppTienDoRoute
   AppTuanNayRoute: typeof AppTuanNayRoute
   AppIndexRoute: typeof AppIndexRoute
   AppTapSessionIdRoute: typeof AppTapSessionIdRoute
@@ -325,6 +345,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppCaiDatRoute: AppCaiDatRoute,
   AppThuNghiemRoute: AppThuNghiemRoute,
+  AppTienDoRoute: AppTienDoRoute,
   AppTuanNayRoute: AppTuanNayRoute,
   AppIndexRoute: AppIndexRoute,
   AppTapSessionIdRoute: AppTapSessionIdRoute,

@@ -37,6 +37,9 @@ function Home() {
         <Link to="/tuan-nay" className="mb-4 block min-h-11 py-2 text-center text-accent underline">
           Kế hoạch tuần
         </Link>
+        <Link to="/tien-do" className="mb-4 block min-h-11 py-2 text-center text-accent underline">
+          Tiến độ
+        </Link>
         <Link to="/cai-dat" className="mb-4 block py-2 text-center text-accent underline">
           Cài đặt
         </Link>

@@ -232,6 +232,7 @@ it("keeps the Hôm nay links and buttons", async () => {
   expect(await screen.findByRole("button", { name: "Vì sao buổi này?" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Ghi buổi thể thao" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Kế hoạch tuần" })).toHaveAttribute("href", "/tuan-nay");
+  expect(screen.getByRole("link", { name: "Tiến độ" })).toHaveAttribute("href", "/tien-do");
   expect(screen.getByRole("link", { name: "Cài đặt" })).toHaveAttribute("href", "/cai-dat");
   expect(screen.getByRole("link", { name: "Thử đồng hồ nghỉ" })).toHaveAttribute(
     "href",
