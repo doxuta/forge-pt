@@ -1,5 +1,5 @@
 import { exerciseById, imagesFor, videoFor } from "@forge/content";
-import type { PlannedExercise, PlannedSession, WeekStreak } from "@forge/engine";
+import type { HabitStatus, PlannedExercise, PlannedSession, WeekStreak } from "@forge/engine";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
@@ -122,15 +122,19 @@ it("keeps swap choices named by the exercise alone, with thumbnails beside them"
   expect([...thumbs].map((i) => i.getAttribute("src"))).toEqual(imagesFor(DB_BENCH));
 });
 
-// Mirrors the API's `/api/stats` habit (engine HabitStatus, Task 8).
-const NO_MISS = { expectedToday: false, trainedToday: false, missState: "none", reasons: [] };
-const ONCE = {
+const NO_MISS: HabitStatus = {
+  expectedToday: false,
+  trainedToday: false,
+  missState: "none",
+  reasons: [],
+};
+const ONCE: HabitStatus = {
   expectedToday: true,
   trainedToday: false,
   missState: "once",
   reasons: [{ ruleId: "habit.missed_once" }, { ruleId: "habit.minimum_session" }],
 };
-const stats = (s: WeekStreak, habit: object | null = NO_MISS) => ({
+const stats = (s: WeekStreak, habit: HabitStatus | null = NO_MISS) => ({
   "/api/stats": [200, { ...s, habit }] as [number, unknown],
 });
 

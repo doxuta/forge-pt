@@ -6,7 +6,7 @@ import { api } from "../lib/api.ts";
 import { useHiddenNumbers, whyReasons } from "../lib/hideNumbers.ts";
 import { WhySheet } from "./WhySheet.tsx";
 
-// Mirrors the API's GET /api/checkin/note answer (Part 4 Task 12).
+// Same shape as `WeeklyNote` in apps/api/src/routes/checkin.ts (web does not depend on @forge/api).
 export type WeeklyNoteReply = { text: string; by: "ai" | "forge"; reasons: Reason[] };
 
 export const noteQueryOptions = queryOptions({

@@ -6,7 +6,8 @@ import { api } from "../lib/api.ts";
 import { useOnline } from "./OfflineBadge.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
-// Mirrors the API's `IfThen` (Part 4 Task 11): each side is stored without "nếu"/"thì" or a final dot.
+// Same shape as `IfThen` in apps/api/src/routes/habits.ts (web does not depend on @forge/api).
+// Each side is stored without "nếu"/"thì" or a final dot.
 export type IfThen = { ifText: string; thenText: string };
 export type IfThenPlans = { action: IfThen | null; coping: IfThen | null };
 

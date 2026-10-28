@@ -1,4 +1,4 @@
-import type { Reason, WeekStreak } from "@forge/engine";
+import type { HabitStatus, MissState, WeekStreak } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Card } from "konsta/react";
 import { useState } from "react";
@@ -7,14 +7,6 @@ import { api } from "../lib/api.ts";
 import { useOnline } from "./OfflineBadge.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
-// Local mirror of the engine's habit.ts (Part 4 Task 8); switch to the engine types once merged.
-export type MissState = "none" | "once" | "twice_plus";
-export interface HabitStatus {
-  expectedToday: boolean;
-  trainedToday: boolean;
-  missState: MissState;
-  reasons: Reason[];
-}
 /** GET /api/stats: `habit` is null without an active program. */
 export type Stats = WeekStreak & { habit: HabitStatus | null };
 
