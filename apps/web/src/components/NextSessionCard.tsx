@@ -1,5 +1,5 @@
 import { exerciseById } from "@forge/content";
-import type { PlannedSession } from "@forge/engine";
+import type { PlannedSession, Reason } from "@forge/engine";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Block, Button, Card } from "konsta/react";
@@ -10,6 +10,7 @@ import { enqueue, flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText, postJson } from "../lib/api.ts";
 import { unlockAudio } from "../lib/beep.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
+import { useOnline } from "./OfflineBadge.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 /** `savedAt` is the cached plan's fetch time (ms) when the server could not be reached, else null. */
@@ -49,6 +50,24 @@ export const nextSessionQueryOptions = queryOptions({
   refetchOnReconnect: true,
 });
 
+// ponytail: the 25-minute plan is never cached, so it is offered online only. Upgrade path: save
+// it in Dexie beside `cachedPlan` "next".
+export const shortSessionQueryOptions = queryOptions({
+  queryKey: ["sessions", "next", 25],
+  queryFn: async (): Promise<NextSession> => {
+    await flushOutbox().catch(() => {});
+    const fresh = await api<{ slotKey: string; plan: PlannedSession }>(
+      "/api/sessions/next?minutes=25",
+    );
+    return { ...fresh, savedAt: null };
+  },
+  // "always": a request that loses the network fails (and says so) instead of pausing forever.
+  networkMode: "always",
+  retry: false,
+});
+
+const MINIMUM_SESSION: Reason = { ruleId: "habit.minimum_session" };
+
 const HH_MM = new Intl.DateTimeFormat("vi-VN", {
   hour: "2-digit",
   minute: "2-digit",
@@ -87,6 +106,10 @@ export function NextSessionCard() {
   const waitForProfile =
     readProfileFlag(user.id) === null && (profile.isPending || profile.data?.profile === null);
   const next = useQuery({ ...nextSessionQueryOptions, enabled: !waitForProfile });
+  // The normal query stays mounted while the short one is shown, so going back needs no refetch.
+  const [short, setShort] = useState(false);
+  const shortNext = useQuery({ ...shortSessionQueryOptions, enabled: short });
+  const online = useOnline();
   const navigate = useNavigate();
 
   if (retryRead) return <ActiveReadError onRetry={retryRead} />;
@@ -109,12 +132,53 @@ export function NextSessionCard() {
       </Card>
     );
   }
-  if (next.data) return <PlanCard next={next.data} />;
+  if (short) {
+    const toNormal = () => setShort(false);
+    if (shortNext.data)
+      return <PlanCard key="short" next={shortNext.data} short onToggle={toNormal} />;
+    return (
+      <Block>
+        {shortNext.error ? (
+          <p role="alert">{failureText(shortNext.error, "Không tải được buổi ngắn.")}</p>
+        ) : (
+          <p>Đang tải buổi ngắn…</p>
+        )}
+        <NormalSessionButton onClick={toNormal} />
+      </Block>
+    );
+  }
+  if (next.data) {
+    return (
+      <PlanCard
+        key="normal"
+        next={next.data}
+        short={false}
+        onToggle={online ? () => setShort(true) : undefined}
+      />
+    );
+  }
   if (next.error) return <LoadError error={next.error} />;
   return <Block>Đang tải buổi tiếp theo…</Block>;
 }
 
-function PlanCard({ next }: { next: NextSession }) {
+function NormalSessionButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button large outline className="mt-4" onClick={onClick}>
+      Buổi bình thường
+    </Button>
+  );
+}
+
+/** `onToggle` switches between the normal and the 25-minute plan; absent, no switch is offered. */
+function PlanCard({
+  next,
+  short,
+  onToggle,
+}: {
+  next: NextSession;
+  short: boolean;
+  onToggle?: () => void;
+}) {
   const navigate = useNavigate();
   const [status, setStatus] = useState<"idle" | "busy" | { error: string }>("idle");
   const [whyOpen, setWhyOpen] = useState(false);
@@ -179,6 +243,14 @@ function PlanCard({ next }: { next: NextSession }) {
             {status.error}
           </p>
         )}
+        {onToggle &&
+          (short ? (
+            <NormalSessionButton onClick={onToggle} />
+          ) : (
+            <Button large outline className="mt-4" onClick={onToggle}>
+              Bận? Buổi ngắn 25 phút
+            </Button>
+          ))}
         <button
           type="button"
           className="mt-4 block w-full py-2 text-center text-accent underline"
@@ -190,7 +262,7 @@ function PlanCard({ next }: { next: NextSession }) {
       {whyOpen && (
         <WhySheet
           // Each rule + params once across the session and its exercises, naming the exercises.
-          reasons={plan.reasons}
+          reasons={short ? [...plan.reasons, MINIMUM_SESSION] : plan.reasons}
           labelled={plan.exercises.map((e) => ({
             label: exerciseById(e.exerciseId)?.nameVi ?? e.exerciseId,
             reasons: e.reasons,
