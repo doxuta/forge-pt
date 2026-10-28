@@ -220,6 +220,24 @@ it("asks to confirm a far-off weight and sends confirm on yes", async () => {
   ]);
 });
 
+it("keeps the user's weights out of the weigh-in sheet while numbers are hidden (UX-5, RB-6)", async () => {
+  localStorage.setItem("forge.hideNumbers", "1");
+  openToday([200, { ...TARGETS, weighIn: { day: "2026-11-02", kg: 70.5, status: "ok" } }], {
+    "/api/weigh-ins": [
+      200,
+      { weighIn: { day: "2026-11-02", kg: 60, status: "excluded" }, refKg: 79.6 },
+    ],
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Sửa cân hôm nay" }));
+  const sheet = screen.getByRole("dialog", { name: "Cân hôm nay" });
+  const input = within(sheet).getByLabelText("Cân nặng (kg)");
+  expect(input).toHaveValue(""); // not prefilled with 70,5
+  fireEvent.change(input, { target: { value: "60" } });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Lưu cân nặng" }));
+  const question = await within(sheet).findByText(/^Số này lệch nhiều so với cân tham chiếu\./);
+  expect(question.textContent).not.toMatch(/\d/); // no 79,6 trend weight
+});
+
 it("clears the field on Cân lại", async () => {
   openToday([200, TARGETS], {
     "/api/weigh-ins": [
@@ -241,7 +259,11 @@ it("refuses 25 kg without calling the server", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Cân hôm nay" }));
   const sheet = screen.getByRole("dialog", { name: "Cân hôm nay" });
   expect(within(sheet).queryByText(/Nhập cân nặng từ 30/)).not.toBeInTheDocument();
-  fireEvent.change(within(sheet).getByLabelText("Cân nặng (kg)"), { target: { value: "25" } });
+  const input = within(sheet).getByLabelText("Cân nặng (kg)");
+  fireEvent.change(input, { target: { value: "25" } });
+  // UX-7: quiet while typing ("2" on the way to "25,5"), shown on blur
+  expect(within(sheet).queryByRole("alert")).not.toBeInTheDocument();
+  fireEvent.blur(input);
   expect(
     within(sheet).getByText("Nhập cân nặng từ 30 đến 250 kg, ví dụ 62,5."),
   ).toBeInTheDocument();

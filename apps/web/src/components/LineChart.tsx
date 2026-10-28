@@ -6,25 +6,31 @@ export interface ChartPoint {
 }
 
 const BOX = { width: 320, height: 160, pad: 8 };
+// Room on the left for the y labels, so they never sit on the oldest points.
+const LABEL_GUTTER = 44;
 const round1 = (v: number) => Math.round(v * 10) / 10;
 // A flat axis is widened so a lone value sits in the middle instead of dividing by zero.
 const widen = ([lo, hi]: [number, number], by: number): [number, number] =>
   lo === hi ? [lo - by, hi + by] : [lo, hi];
 
-/** SVG "x,y x,y" coordinates (1 decimal) of `points` inside the padded box; y grows down. */
+/**
+ * SVG "x,y x,y" coordinates (1 decimal) of `points` inside the padded box; y grows down.
+ * `box.left` (default 0) is extra room before the plot, for the y labels.
+ */
 export function chartPoints(
   points: ChartPoint[],
-  box: { width: number; height: number; pad: number },
+  box: { width: number; height: number; pad: number; left?: number },
   domain: { x: [number, number]; y: [number, number] },
 ): string {
   const [x0, x1] = widen(domain.x, 1);
   const [y0, y1] = widen(domain.y, 0.5);
-  const w = box.width - 2 * box.pad;
+  const x = box.pad + (box.left ?? 0);
+  const w = box.width - box.pad - x;
   const h = box.height - 2 * box.pad;
   return points
     .map(
       (p) =>
-        `${round1(box.pad + ((p.x - x0) / (x1 - x0)) * w)},${round1(box.pad + ((y1 - p.y) / (y1 - y0)) * h)}`,
+        `${round1(x + ((p.x - x0) / (x1 - x0)) * w)},${round1(box.pad + ((y1 - p.y) / (y1 - y0)) * h)}`,
     )
     .join(" ");
 }
@@ -52,7 +58,8 @@ export function LineChart({
   if (xs.length === 0) return null;
   const ys = [...line, ...dots].map((p) => p.y).concat(band.flatMap((b) => [b.low, b.high]));
   const domain = { x: extent(xs), y: extent(ys) };
-  const at = (points: ChartPoint[]) => chartPoints(points, BOX, domain);
+  const box = { ...BOX, left: yLabels ? LABEL_GUTTER : 0 };
+  const at = (points: ChartPoint[]) => chartPoints(points, box, domain);
   // Highs left to right, then lows back, so the polygon closes on itself.
   const bandPoints = [
     ...band.map((b) => ({ x: b.x, y: b.high })),

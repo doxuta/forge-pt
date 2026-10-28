@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Block, Button, List, ListInput } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { failureText, postJson } from "../lib/api.ts";
+import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { ModalSheet } from "./ModalSheet.tsx";
 
 type Saved = { weighIn: WeighIn; refKg: number };
@@ -10,8 +11,11 @@ type Saved = { weighIn: WeighIn; refKg: number };
 /** Logs (or replaces) today's morning weight. Render only while open. */
 export function WeighInSheet({ today, onClose }: { today: WeighIn | null; onClose: () => void }) {
   const queryClient = useQueryClient();
-  // "Sửa cân hôm nay" starts from the weight already logged.
-  const [text, setText] = useState(today ? formatNumberVi(today.kg) : "");
+  const [hidden] = useHiddenNumbers();
+  // "Sửa cân hôm nay" starts from the weight already logged, unless "Ẩn số" is on.
+  const [text, setText] = useState(today && !hidden ? formatNumberVi(today.kg) : "");
+  // The range error waits for blur or a submit, so typing "7" on the way to "72,5" stays quiet.
+  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Set when the server kept the weight out of the trend: it waits for "Đúng, dùng số này".
@@ -19,7 +23,7 @@ export function WeighInSheet({ today, onClose }: { today: WeighIn | null; onClos
 
   const parsed = parseKg(text);
   const kg = parsed !== null && isPlausibleWeight(parsed) ? parsed : null;
-  const showInvalid = text.trim() !== "" && kg === null;
+  const showInvalid = touched && text.trim() !== "" && kg === null;
 
   async function send(body: { kg: number; confirm?: true }) {
     setBusy(true);
@@ -45,6 +49,7 @@ export function WeighInSheet({ today, onClose }: { today: WeighIn | null; onClos
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
+    setTouched(true);
     if (kg !== null && !busy) void send({ kg });
   }
 
@@ -63,6 +68,7 @@ export function WeighInSheet({ today, onClose }: { today: WeighIn | null; onClos
             inputMode="decimal"
             autoComplete="off"
             value={text}
+            onBlur={() => setTouched(true)}
             onChange={(e: { target: HTMLInputElement }) => {
               setText(e.target.value);
               setFarOff(null);
@@ -77,7 +83,7 @@ export function WeighInSheet({ today, onClose }: { today: WeighIn | null; onClos
         <Block className="space-y-3">
           {farOff ? (
             <>
-              <p>{`Số này lệch nhiều so với cân tham chiếu (${formatNumberVi(Math.round(farOff.refKg * 10) / 10)} kg). Cân tham chiếu là xu hướng cân; khi chưa có xu hướng thì là trung bình các lần cân trước, hoặc cân trong hồ sơ. Nếu đúng là số trên cân, hãy xác nhận; nếu không, hãy cân lại.`}</p>
+              <p>{`Số này lệch nhiều so với cân tham chiếu${hidden ? "" : ` (${formatNumberVi(Math.round(farOff.refKg * 10) / 10)} kg)`}. Cân tham chiếu là xu hướng cân; khi chưa có xu hướng thì là trung bình các lần cân trước, hoặc cân trong hồ sơ. Nếu đúng là số trên cân, hãy xác nhận; nếu không, hãy cân lại.`}</p>
               <Button
                 large
                 type="button"

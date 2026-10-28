@@ -82,7 +82,7 @@ const INVITE = 'hãy chọn "Gần đúng"';
 
 it("lists done and planned sessions with minutes", async () => {
   openWeek();
-  expect(await screen.findByRole("heading", { name: "Tuần này" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Kế hoạch tuần" })).toBeInTheDocument();
   expect(await screen.findByText("Thân trên A · đã tập thứ Hai · 58 phút")).toBeInTheDocument();
   expect(screen.getByText("Thân dưới A · đã dừng Chủ nhật")).toBeInTheDocument();
   expect(screen.getByText("Thân dưới A · dự kiến · khoảng 62 phút")).toBeInTheDocument();
@@ -103,18 +103,51 @@ it("explains the streak target next to the template count", async () => {
   ).toBeInTheDocument();
 });
 
+/**
+ * The real POST /api/targets/undo answer for the adjustedOn1123 API fixture (USER_A, 21 daily
+ * weigh-ins), dumped from the PGlite app after the final-review fix: the undone row's status, no
+ * check-in reason, maintenance and hasEstimate back at the calibrating values.
+ */
+const UNDONE: TodayTargets = {
+  targetKcal: 2360,
+  maintenanceKcal: 2801,
+  status: "adjusted",
+  macros: {
+    proteinG: 160,
+    proteinGPerKg: 2,
+    proteinPerMealG: 32,
+    fatG: 71,
+    carbG: 270,
+    fiberG: 33,
+    fiberMinG: 21,
+  },
+  weekChange: { fromKcal: 2360, toKcal: 2240, undone: true },
+  undoable: false,
+  hasEstimate: false,
+  surplusHeld: false,
+  warnings: [],
+  reasons: [
+    {
+      ruleId: "energy.maintenance",
+      params: { kcal: 2801, prior: 2799, rmr: 1749, pal: 1.6, low: 2710, high: 2800 },
+    },
+    {
+      ruleId: "energy.rate",
+      params: { direction: "giảm", ratePct: 0.5, kgPerWeek: 0.4, balance: 439 },
+    },
+    { ruleId: "protein.target", params: { gPerKg: 2, grams: 160, perMeal: 32 } },
+    { ruleId: "macros.split", params: { fat: 71, carb: 270, fiber: 33, fiberMin: 21 } },
+    { ruleId: "weight.trend", params: { trendKg: 79.8, direction: "giảm", rateKg: 0.09 } },
+  ],
+  day: "2026-11-23",
+  weighIn: null,
+  trendKg: 79.8,
+  rateKgPerWeek: -0.09,
+  intake: { week: "2026-11-16", answer: null },
+};
+
 it("shows this week's calorie change and undoes it", async () => {
-  const fetchMock = openWeek({
-    "/api/targets/undo": [
-      200,
-      {
-        ...TARGETS,
-        targetKcal: 2360,
-        weekChange: { fromKcal: 2360, toKcal: 2240, undone: true },
-        undoable: false,
-      },
-    ],
-  });
+  const fetchMock = openWeek({ "/api/targets/undo": [200, UNDONE] });
   expect(
     await screen.findByText("Chỉ tiêu calo tuần này: 2240 kcal (trước 2360 kcal)."),
   ).toBeInTheDocument();
@@ -122,6 +155,12 @@ it("shows this week's calorie change and undoes it", async () => {
   expect(await screen.findByText("Đã giữ chỉ tiêu cũ: 2360 kcal.")).toBeInTheDocument();
   expect(bodiesOf(fetchMock, "POST", "/api/targets/undo")).toEqual([{}]);
   expect(screen.queryByRole("button", { name: "Hoàn tác" })).not.toBeInTheDocument();
+  // AWC-1/RC-1: no "Đang hiệu chỉnh", no "gần như không đổi" from last week's row
+  expect(checkin().textContent).not.toMatch(/Đang hiệu chỉnh|gần như không đổi|Kiểm tra lại/);
+  fireEvent.click(within(checkin()).getByRole("button", { name: "Vì sao calo tuần này?" }));
+  const dialog = await screen.findByRole("dialog", { name: "Vì sao?" });
+  expect(dialog.textContent).not.toMatch(/chưa đủ dữ liệu cân|23\/11/);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
   for (const b of within(checkin()).getAllByRole("button")) {
     expect(b).toHaveAttribute("type", "button");
     expect(b.className).toMatch(/min-h-11/);
@@ -208,6 +247,27 @@ it("thanks a 'less' answer and keeps the target", async () => {
   expect(
     await screen.findByText(
       "Cảm ơn bạn đã cho biết. Forge giữ chỉ tiêu 2360 kcal tuần này. Ăn đủ chỉ tiêu giúp giữ cơ và sức tập.",
+    ),
+  ).toBeInTheDocument();
+  // UX-4: a gainer is told it helps him build muscle, not keep it
+  cleanup();
+  openWeek({
+    "/api/profile": [200, { profile: { sex: "male", goal: "gain" } }],
+    "/api/targets/today": [
+      200,
+      {
+        ...TARGETS,
+        status: "intake_off",
+        targetKcal: 2950,
+        weekChange: null,
+        undoable: false,
+        intake: { week: "2026-11-16", answer: "less" },
+      },
+    ],
+  });
+  expect(
+    await screen.findByText(
+      "Cảm ơn bạn đã cho biết. Forge giữ chỉ tiêu 2950 kcal tuần này. Ăn đủ chỉ tiêu giúp tăng cơ và sức tập.",
     ),
   ).toBeInTheDocument();
 });
@@ -355,9 +415,145 @@ it("shows the deload week with its reason", async () => {
   expect(within(dialog).getByText("Tuần giảm tải theo lịch")).toBeInTheDocument();
 });
 
-it("asks for the network when offline or on error", async () => {
-  openWeek({ "/api/week": [500, { error: "http_error" }] });
+it("asks for the network only when the week cannot be fetched at all", async () => {
+  openWeek({
+    "/api/week": () => {
+      throw new TypeError("Failed to fetch");
+    },
+  });
   expect(await screen.findByText("Cần mạng để xem kế hoạch tuần.")).toBeInTheDocument();
+  cleanup();
+  openWeek({ "/api/week": [500, { error: "http_error" }] });
+  expect(
+    await screen.findByText("Không tải được kế hoạch tuần. Máy chủ đang lỗi, thử lại sau."),
+  ).toBeInTheDocument();
+});
+
+it("keeps the check-in when there is no program yet (409) and says what to do (AWC-2)", async () => {
+  openWeek({
+    "/api/week": [409, { error: "http_error", message: "Chưa có chương trình tập" }],
+    "/api/targets/today": [200, { ...TARGETS, intake: { week: "2026-11-16", answer: null } }],
+  });
+  expect(
+    await screen.findByText(
+      "Chưa có giáo án nên chưa có kế hoạch tuần. Về màn Hôm nay để tạo giáo án.",
+    ),
+  ).toBeInTheDocument();
+  expect(await screen.findByRole("group", { name: QUESTION })).toBeInTheDocument();
+  expect(within(checkin()).getByRole("button", { name: "Hoàn tác" })).toBeInTheDocument();
+  expect(screen.queryByText("Cần mạng để xem kế hoạch tuần.")).not.toBeInTheDocument();
+});
+
+it("opens the check-in's Vì sao sheet above the rest of the page (RB-2)", async () => {
+  openWeek();
+  fireEvent.click(await screen.findByRole("button", { name: "Vì sao calo tuần này?" }));
+  const dialog = await screen.findByRole("dialog", { name: "Vì sao?" });
+  // A Konsta Block is "z-10 relative": a sheet inside one is painted under the later Blocks.
+  expect(dialog.closest(".k-block")).toBeNull();
+});
+
+it("hides the check-in after a failed refresh instead of showing stale numbers (UX-6)", async () => {
+  let fail = false;
+  const fetchMock = openWeek({
+    "/api/targets/today": () => (fail ? [500, { error: "http_error" }] : [200, TARGETS]),
+    "/api/targets/undo": [409, { error: "http_error" }],
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Hoàn tác" }));
+  fail = true;
+  await waitFor(() =>
+    expect(calledPaths(fetchMock).filter((p) => p === "/api/targets/today")).toHaveLength(2),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "Calo tuần này" })).not.toBeInTheDocument(),
+  );
+});
+
+it("says an answer given after Hoàn tác is only stored (RB-3)", async () => {
+  const fetchMock = openWeek({
+    "/api/targets/today": [200, UNDONE],
+    "/api/intake": [200, { ...UNDONE, intake: { week: "2026-11-16", answer: "more" } }],
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Nhiều hơn" }));
+  expect(
+    await screen.findByText(
+      "Đã lưu câu trả lời. Tuần này giữ chỉ tiêu cũ; Forge dùng câu trả lời khi chỉnh tuần sau.",
+    ),
+  ).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "PUT", "/api/intake")).toEqual([{ answer: "more" }]);
+});
+
+it("invites a 'Gần đúng' answer when the surplus cap holds a gainer (NUM-1, RB-1)", async () => {
+  openWeek({
+    "/api/profile": [200, { profile: { sex: "male", goal: "gain" } }],
+    "/api/targets/today": [
+      200,
+      {
+        ...TARGETS,
+        status: "on_track",
+        targetKcal: 2950,
+        surplusHeld: true,
+        weekChange: null,
+        undoable: false,
+        intake: { week: "2026-11-16", answer: null },
+        reasons: [{ ruleId: "checkin.intake" }],
+      },
+    ],
+  });
+  expect(
+    await screen.findByText(
+      'Forge giữ 2950 kcal: cân cho thấy bạn có thể cần nhiều calo hơn, nhưng khi chưa có câu trả lời, Forge không cho ăn dư quá 10% trên ước tính theo công thức. Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng" để Forge tăng tiếp.',
+    ),
+  ).toBeInTheDocument();
+  expect(checkin().textContent).not.toContain("gần như không đổi");
+  expect(
+    screen.getByText(
+      "Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu, nhưng không cho ăn dư quá 10% trên ước tính theo công thức.",
+    ),
+  ).toBeInTheDocument();
+});
+
+it("lists stalled main lifts with what the next session does", async () => {
+  openWeek({
+    "/api/week": [
+      200,
+      {
+        ...WEEK,
+        stalls: [
+          {
+            itemKey: "upper_a:0",
+            exerciseId: "barbell-bench-press",
+            nameVi: "Đẩy ngực ngang",
+            action: "reduce",
+            reason: { ruleId: "stall.detected", params: { step: "reduce" } },
+          },
+          {
+            itemKey: "lower_a:0",
+            exerciseId: "back-squat",
+            nameVi: "Squat",
+            action: "keep",
+            reason: { ruleId: "progress.cut_expectation" },
+          },
+        ],
+      },
+    ],
+  });
+  const section = await screen.findByRole("region", { name: "Bài chính đang chững" });
+  expect(
+    within(section).getByText("Đẩy ngực ngang: đang chững, buổi tới giảm tạ 10% rồi tập lên lại."),
+  ).toBeInTheDocument();
+  expect(
+    within(section).getByText("Squat: đi ngang khi đang giảm cân, Forge giữ mức tạ."),
+  ).toBeInTheDocument();
+  fireEvent.click(within(section).getByRole("button", { name: "Vì sao bài chững?" }));
+  const dialog = await screen.findByRole("dialog", { name: "Vì sao?" });
+  expect(within(dialog).getAllByRole("heading", { level: 3 })).toHaveLength(2);
+});
+
+it("shows the learned maintenance once Forge has an estimate", async () => {
+  openWeek();
+  expect(
+    await screen.findByText("Mức duy trì Forge ước tính theo xu hướng cân: 2700 kcal."),
+  ).toBeInTheDocument();
 });
 
 it("pushes queued ops before asking for the week", async () => {

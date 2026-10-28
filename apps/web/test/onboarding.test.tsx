@@ -535,3 +535,22 @@ it("refreshes today's targets after a goal change", async () => {
   expect(queryClient.getQueryState(["targets", "today"])?.isInvalidated).toBe(true);
   expect(screen.queryByLabelText("Vòng eo (cm)")).not.toBeInTheDocument();
 });
+
+it("flags a height or weight the calorie targets cannot use, as the API does", async () => {
+  cacheOwner();
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: null }],
+  });
+  renderAt("/bat-dau/ho-so");
+  const height = await screen.findByRole("textbox", { name: "Chiều cao (cm)" });
+  const weight = screen.getByRole("textbox", { name: "Cân nặng (kg)" });
+  fireEvent.change(height, { target: { value: "90" } });
+  fireEvent.change(weight, { target: { value: "25" } });
+  expect(screen.getByText("Nhập số từ 100 đến 250")).toBeInTheDocument();
+  expect(screen.getByText("Nhập số kg từ 30 đến 250, ví dụ 62,5")).toBeInTheDocument();
+  fireEvent.change(height, { target: { value: "172,5" } });
+  fireEvent.change(weight, { target: { value: "68,4" } });
+  expect(screen.queryByText("Nhập số từ 100 đến 250")).not.toBeInTheDocument();
+  expect(screen.queryByText(/Nhập số kg từ 30/)).not.toBeInTheDocument();
+});

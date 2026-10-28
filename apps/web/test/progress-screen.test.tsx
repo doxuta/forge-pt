@@ -48,7 +48,10 @@ const FULL: ProgressView = {
     {
       exerciseId: "bench_press",
       nameVi: "Đẩy ngực ngang",
-      points: [{ day: "2026-10-20", e1rm: 80 }],
+      points: [
+        { day: "2026-10-13", e1rm: 78.7 },
+        { day: "2026-10-20", e1rm: 80 },
+      ],
       next: { loadKg: 62.5, reps: [6, 10], reasons: [{ ruleId: "progression.double" }] },
       reason: { ruleId: "progress.e1rm_trend", params: { exercise: "Đẩy ngực ngang", e1rm: 80 } },
     },
@@ -130,7 +133,11 @@ it("draws the weight trend with a projection band and no date promise", async ()
 it("says the trend is flat and explains a missing projection", async () => {
   openProgress({ ...FULL, rateKgPerWeek: 0, projection: null });
   expect(await screen.findByText("Cân xu hướng 78,7 kg, gần như không đổi")).toBeInTheDocument();
-  expect(screen.getByText(/^Chưa có dự báo: Forge cần ít nhất 3 tuần cân đều/)).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      /^Chưa có dự báo: Forge chỉ dự báo khi đang dùng mức duy trì học từ ít nhất 3 tuần cân đều/,
+    ),
+  ).toBeInTheDocument();
   const chart = screen.getByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
   expect(chart.querySelector("polygon")).toBeNull();
 });
@@ -183,11 +190,27 @@ it("lists a lift's e1RM, next target and the expected range", async () => {
   const chart = within(strength).getByRole("img", { name: /^Xu hướng e1RM/ });
   expect(chart).toHaveAccessibleName("Xu hướng e1RM Đẩy ngực ngang");
   expect(chart.innerHTML).not.toContain("NaN");
+  // UX-2: the scale is labelled; UX-1: the points are drawn as dots too
+  expect(chart.textContent).toBe("78,7 kg80 kg");
+  expect(chart.querySelectorAll("circle")).toHaveLength(2);
   fireEvent.click(within(strength).getByRole("button", { name: "Vì sao? – Đẩy ngực ngang" }));
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "progression.double" }).titleVi,
     explain({ ruleId: "progress.e1rm_trend" }).titleVi,
   ]);
+});
+
+it("does not draw an empty chart for a lift with one session (UX-1)", async () => {
+  openProgress({
+    ...FULL,
+    lifts: [{ ...FULL.lifts[0]!, points: [{ day: "2026-10-20", e1rm: 80 }] }],
+  });
+  const strength = await screen.findByRole("region", { name: "Sức mạnh" });
+  expect(within(strength).getByText("Đẩy ngực ngang: e1RM gần nhất 80 kg")).toBeInTheDocument();
+  expect(within(strength).queryByRole("img")).not.toBeInTheDocument();
+  expect(
+    within(strength).getByText("Cần thêm buổi tập bài này để vẽ xu hướng."),
+  ).toBeInTheDocument();
 });
 
 it("explains the strength range and says when the next load needs calibrating", async () => {
@@ -226,7 +249,21 @@ it("hides weight and body numbers, including chart labels", async () => {
   expect(await screen.findByText("BMI 26,1 (béo phì)")).toBeInTheDocument();
 });
 
-it("needs the network", async () => {
+it("blames the server, not the network, for a server error", async () => {
   openProgress([500, { error: "http_error" }]);
+  expect(
+    await screen.findByText("Không tải được tiến độ. Máy chủ đang lỗi, thử lại sau."),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("Cần mạng để xem tiến độ.")).not.toBeInTheDocument();
+});
+
+it("asks for the network when the request cannot reach the server", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  localStorage.setItem("forge.hasProfile.u1", "1");
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: { sex: "male" } }],
+  });
+  renderAt("/tien-do");
   expect(await screen.findByText("Cần mạng để xem tiến độ.")).toBeInTheDocument();
 });

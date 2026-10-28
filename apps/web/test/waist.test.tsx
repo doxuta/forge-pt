@@ -134,6 +134,9 @@ it("refuses 5 cm without calling the server", async () => {
   await openSheet();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   type("5");
+  // UX-7: quiet while typing, shown on blur
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  fireEvent.blur(screen.getByLabelText("Vòng eo (cm)"));
   expect(screen.getByRole("alert")).toHaveTextContent("Nhập vòng eo từ 10 đến 300 cm, ví dụ 82,5.");
   fireEvent.click(screen.getByRole("button", { name: "Lưu vòng eo" }));
   expect(bodiesOf(fetchMock, "POST", "/api/waist")).toHaveLength(0);
@@ -146,6 +149,18 @@ it("says so when saving fails and keeps the sheet open", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Lưu vòng eo" }));
   expect(await screen.findByText(/^Không lưu được vòng eo\./)).toBeInTheDocument();
   expect(screen.getByRole("dialog", { name: "Đo vòng eo" })).toBeInTheDocument();
+});
+
+it("keeps the previous waist out of the jump question while numbers are hidden (UX-5)", async () => {
+  localStorage.setItem("forge.hideNumbers", "1");
+  open(VIEW, { saved: false, previous: { day: null, cm: 88 } });
+  await openSheet();
+  type("84,5");
+  fireEvent.click(screen.getByRole("button", { name: "Lưu vòng eo" }));
+  const question = await screen.findByText(/Số này lệch hơn 3 cm/);
+  expect(question.textContent).toBe(
+    "Số này lệch hơn 3 cm so với số lúc đăng ký. Hãy đo lại theo hướng dẫn; nếu đúng là số trên thước, hãy xác nhận.",
+  );
 });
 
 it("hides the waist numbers but keeps the button", async () => {

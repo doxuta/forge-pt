@@ -87,7 +87,7 @@ describe("profile", () => {
       { heightCm: 251 },
       { birthYear: year - 13 }, // under 14
       { birthYear: 2100 },
-      { birthYear: year - 101 },
+      { birthYear: year - 131 },
     ]) {
       const res = await u.put("/api/profile", { ...profile, ...bad });
       expect(res.status, JSON.stringify(bad)).toBe(422);
@@ -100,7 +100,7 @@ describe("profile", () => {
     const u = await authed(app, db, clock);
     const year = Number(clock.now.toISOString().slice(0, 4));
     for (const edge of [
-      { sex: "female", weightKg: 30, heightCm: 100, birthYear: year - 100 },
+      { sex: "female", weightKg: 30, heightCm: 100, birthYear: year - 130 },
       { weightKg: 250, heightCm: 250, birthYear: year - 14 },
     ])
       expect((await u.put("/api/profile", { ...profile, ...edge })).status).toBe(200);
@@ -110,7 +110,7 @@ describe("profile", () => {
       sex: "female",
       weightKg: 30,
       heightCm: 100,
-      birthYear: year - 100,
+      birthYear: year - 130,
     });
     const res = await u.get("/api/targets/today");
     expect(res.status).toBe(200);

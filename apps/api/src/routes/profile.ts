@@ -8,11 +8,11 @@ import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { readBody } from "../http/body.ts";
 
 // Bounds sit inside the table's CHECKs and numeric precision, so bad input is a 422, never a 500.
-// Height, weight (the weigh-in range) and age (14-100) also keep the energy formulas positive and
+// Height, weight (the weigh-in range) and age (14-130, as the screening) also keep the energy formulas positive and
 // the outlier reference plausible, so a typo cannot break the calorie targets downstream.
 const cm = z.number().min(10).max(300);
 const MIN_AGE = 14;
-const MAX_AGE = 100;
+const MAX_AGE = 130; // the screening accepts ages up to 130
 
 const profileBody = (year: number) =>
   z.object({

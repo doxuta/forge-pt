@@ -18,7 +18,7 @@ import { useOnline } from "../components/OfflineBadge.tsx";
 import { ddmm, WaistSheet } from "../components/WaistSheet.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { flushOutbox } from "../data/outbox.ts";
-import { api } from "../lib/api.ts";
+import { ApiError, api, failureText } from "../lib/api.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 
 export const progressQueryOptions = queryOptions({
@@ -52,7 +52,7 @@ const pick = (reasons: Reason[], ids: string[]) => reasons.filter((r) => ids.inc
 
 function Progress() {
   const online = useOnline();
-  const { data, isError } = useQuery(progressQueryOptions);
+  const { data, isError, error } = useQuery(progressQueryOptions);
   const [hidden, toggleHidden] = useHiddenNumbers();
   const [why, setWhy] = useState<Reason[] | null>(null);
   const [measuring, setMeasuring] = useState(false);
@@ -60,8 +60,10 @@ function Progress() {
   return (
     <Page>
       <Navbar title={<h1>Tiến độ</h1>} />
-      {!online || isError ? (
+      {!online || (isError && !(error instanceof ApiError)) ? (
         <Block>Cần mạng để xem tiến độ.</Block>
+      ) : isError ? (
+        <Block>{failureText(error, "Không tải được tiến độ.")}</Block>
       ) : data ? (
         <>
           <Block>
@@ -182,10 +184,15 @@ function WeightBody({ data, onWhy }: { data: ProgressView; onWhy: () => void }) 
         band={band}
         yLabels={[`${kg(Math.min(...ys))} kg`, `${kg(Math.max(...ys))} kg`]}
       />
+      <p className="text-sm">
+        {band.length > 0
+          ? "Chấm: các lần cân · đường: cân xu hướng · vùng mờ: dự báo 8 tuần tới."
+          : "Chấm: các lần cân · đường: cân xu hướng."}
+      </p>
       <p>
         {eight
           ? `Nếu bám chỉ tiêu, sau 8 tuần cân xu hướng có thể ở khoảng ${kg(eight.low)}–${kg(eight.high)} kg.`
-          : "Chưa có dự báo: Forge cần ít nhất 3 tuần cân đều, và chỉ tiêu không bị giữ vì sàng lọc hay vì đang chờ bạn kiểm tra lại."}
+          : "Chưa có dự báo: Forge chỉ dự báo khi đang dùng mức duy trì học từ ít nhất 3 tuần cân đều, và chỉ tiêu không bị giữ vì sàng lọc hay vì đang chờ bạn kiểm tra lại."}
       </p>
       <button type="button" className={LINK_BUTTON} onClick={onWhy}>
         Vì sao cân xu hướng?
@@ -231,10 +238,19 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
       {first && last && (
         <>
           <p>{`${lift.nameVi}: e1RM gần nhất ${kg(last.e1rm)} kg`}</p>
-          <LineChart
-            label={`Xu hướng e1RM ${lift.nameVi}`}
-            line={lift.points.map((p) => ({ x: daysBetween(first.day, p.day), y: p.e1rm }))}
-          />
+          {lift.points.length >= 2 ? (
+            <LineChart
+              label={`Xu hướng e1RM ${lift.nameVi}`}
+              line={lift.points.map((p) => ({ x: daysBetween(first.day, p.day), y: p.e1rm }))}
+              dots={lift.points.map((p) => ({ x: daysBetween(first.day, p.day), y: p.e1rm }))}
+              yLabels={[
+                `${kg(Math.min(...lift.points.map((p) => p.e1rm)))} kg`,
+                `${kg(Math.max(...lift.points.map((p) => p.e1rm)))} kg`,
+              ]}
+            />
+          ) : (
+            <p>Cần thêm buổi tập bài này để vẽ xu hướng.</p>
+          )}
         </>
       )}
       {next && (
