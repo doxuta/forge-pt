@@ -66,7 +66,8 @@ export function SetRow({
               <span>{`Đã chỉnh ${formatKg(adjustedFrom)} → ${formatKg(loadKg)} kg`}</span>{" "}
               <button
                 type="button"
-                className="text-accent underline"
+                aria-label={`Vì sao? – hiệp ${index + 1}`}
+                className="-my-2 px-2 py-3 text-accent underline"
                 onClick={() =>
                   onWhy?.([
                     adjustReason ?? {
@@ -136,6 +137,7 @@ function SetInputs({
             {RIR_CHOICES.map((n) => (
               <SegmentedButton
                 key={n}
+                className="min-h-11"
                 type="button"
                 active={value.rir === n}
                 aria-pressed={value.rir === n}

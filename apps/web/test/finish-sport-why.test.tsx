@@ -151,7 +151,7 @@ it("refreshes the next session after logging football", async () => {
   fireEvent.click(within(sheet).getByRole("button", { name: "Lưu buổi thể thao" }));
 
   expect(
-    await screen.findByText("Chưa có kế hoạch. Cần mạng để tải buổi đầu tiên."),
+    await screen.findByText("Chưa có kế hoạch buổi tiếp theo. Cần mạng để tải."),
   ).toBeInTheDocument();
   expect(screen.queryByText("Buổi tiếp theo: Thân dưới A")).not.toBeInTheDocument();
   expect(await db.cachedPlan.get("next")).toBeUndefined();
@@ -178,7 +178,7 @@ it("does not show the finished session again when offline", async () => {
 
   await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   expect(
-    await screen.findByText("Chưa có kế hoạch. Cần mạng để tải buổi đầu tiên."),
+    await screen.findByText("Chưa có kế hoạch buổi tiếp theo. Cần mạng để tải."),
   ).toBeInTheDocument();
   expect(screen.queryByText("Buổi tiếp theo: Thân trên A")).not.toBeInTheDocument();
   const db = openUserDb("u1");
@@ -252,7 +252,9 @@ it("opens an exercise's reasons from its Vì sao? on the session screen", async 
   );
   mockFetch({});
   renderAt(`/tap/${sessionId}`);
-  fireEvent.click(await screen.findByRole("button", { name: "Vì sao?" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Vì sao? – Đẩy ngực thanh đòn ghế phẳng" }),
+  );
   const sheet = screen.getByRole("dialog", { name: "Vì sao?" });
   expect(within(sheet).getByText("Mức gắng sức (RIR)")).toBeInTheDocument();
   expect(within(sheet).getByText(/Mục tiêu của bài này là RIR 2/)).toBeInTheDocument();

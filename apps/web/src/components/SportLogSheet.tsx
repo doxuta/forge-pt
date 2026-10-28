@@ -1,9 +1,10 @@
 import type { SyncOp } from "@forge/engine";
 import { useQueryClient } from "@tanstack/react-query";
-import { Block, Button, List, ListInput, ListItem, Sheet, Toggle } from "konsta/react";
+import { Block, Button, List, ListInput, ListItem, Toggle } from "konsta/react";
 import { useState } from "react";
 import { enqueue } from "../data/outbox.ts";
 import { EffortPicker } from "./FinishSheet.tsx";
+import { ModalSheet } from "./ModalSheet.tsx";
 import { nextSessionQueryOptions } from "./NextSessionCard.tsx";
 import { Choice } from "./onboarding/Choice.tsx";
 
@@ -68,7 +69,7 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Sheet opened backdrop onBackdropClick={onClose} role="dialog" aria-label="Ghi buổi thể thao">
+    <ModalSheet label="Ghi buổi thể thao" onClose={onClose}>
       <div className="max-h-[85vh] overflow-y-auto">
         <h2 className="px-4 pt-6 text-lg font-semibold">Ghi buổi thể thao</h2>
         <Choice legend="Loại" name="sport-kind" options={KINDS} value={kind} onChange={pickKind} />
@@ -107,6 +108,6 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
           </Button>
         </Block>
       </div>
-    </Sheet>
+    </ModalSheet>
   );
 }

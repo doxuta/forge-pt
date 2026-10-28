@@ -1,18 +1,22 @@
 import type { Exercise } from "@forge/engine";
-import { Block, Button, List, ListButton, Sheet } from "konsta/react";
+import { Block, Button, List, ListButton } from "konsta/react";
+import { ModalSheet } from "./ModalSheet.tsx";
 
 /** Swap choices come from the plan's substitutes, so this works offline. Render only while open. */
 export function SwapSheet({
   options,
+  plannedId,
   onPick,
   onClose,
 }: {
   options: Exercise[];
+  /** The item's planned exercise; offered back (and labelled) after a swap. */
+  plannedId?: string;
   onPick: (exerciseId: string) => void;
   onClose: () => void;
 }) {
   return (
-    <Sheet opened backdrop onBackdropClick={onClose} role="dialog" aria-label="Đổi bài">
+    <ModalSheet label="Đổi bài" onClose={onClose}>
       <Block>
         <h2 className="text-lg font-semibold">Đổi bài</h2>
         {options.length === 0 && (
@@ -23,7 +27,7 @@ export function SwapSheet({
         <List strong inset>
           {options.map((ex) => (
             <ListButton key={ex.id} onClick={() => onPick(ex.id)}>
-              {ex.nameVi}
+              {ex.id === plannedId ? `${ex.nameVi} (theo kế hoạch)` : ex.nameVi}
             </ListButton>
           ))}
         </List>
@@ -33,6 +37,6 @@ export function SwapSheet({
           Đóng
         </Button>
       </Block>
-    </Sheet>
+    </ModalSheet>
   );
 }

@@ -23,7 +23,7 @@ export function GymStep({
   return (
     <>
       <Block>
-        <Button outline onClick={() => onChange({ ...value, equipmentIds: ALL_IDS })}>
+        <Button type="button" outline onClick={() => onChange({ ...value, equipmentIds: ALL_IDS })}>
           Chọn tất cả (phòng gym đủ máy)
         </Button>
       </Block>

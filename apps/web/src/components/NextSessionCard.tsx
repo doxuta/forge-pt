@@ -51,11 +51,34 @@ const HH_MM = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
 });
 
+/** Shown when the local session store could not be read: retry, never assume there is none. */
+export function ActiveReadError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <Block>
+      <p role="alert" className="mb-4">
+        Không đọc được buổi đang tập trên máy.
+      </p>
+      <Button large onClick={onRetry}>
+        Thử lại
+      </Button>
+    </Block>
+  );
+}
+
+class ActiveSessionExists extends Error {
+  readonly sessionId: string;
+  constructor(sessionId: string) {
+    super("active_exists");
+    this.sessionId = sessionId;
+  }
+}
+
 export function NextSessionCard() {
-  const [active] = useActiveSession();
+  const [active, , retryRead] = useActiveSession();
   const next = useQuery(nextSessionQueryOptions);
   const navigate = useNavigate();
 
+  if (retryRead) return <ActiveReadError onRetry={retryRead} />;
   // Wait for Dexie: never offer "Bắt đầu" while an unfinished session may exist.
   if (active === undefined) return null;
   // Local state wins over the server: a session in progress is resumable offline.
@@ -98,6 +121,10 @@ function PlanCard({ next }: { next: NextSession }) {
       await enqueue(
         { op: "session.start", id: sessionId, slotKey, templateKey, plan, startedAt },
         async (db) => {
+          // In the same transaction as the put: an unfinished session is never overwritten, even
+          // if this screen could not see it. The throw also drops the queued session.start.
+          const existing = await db.activeSession.get("current");
+          if (existing) throw new ActiveSessionExists(existing.sessionId);
           await db.activeSession.put(
             {
               sessionId,
@@ -115,7 +142,11 @@ function PlanCard({ next }: { next: NextSession }) {
           );
         },
       );
-    } catch {
+    } catch (err) {
+      if (err instanceof ActiveSessionExists) {
+        await navigate({ to: "/tap/$sessionId", params: { sessionId: err.sessionId } });
+        return;
+      }
       setStatus({ error: "Không bắt đầu được buổi tập. Thử lại." });
       return;
     }
@@ -195,7 +226,7 @@ function LoadError({ error }: { error: Error }) {
     );
   }
   if (!(error instanceof ApiError)) {
-    return <Block>Chưa có kế hoạch. Cần mạng để tải buổi đầu tiên.</Block>;
+    return <Block>Chưa có kế hoạch buổi tiếp theo. Cần mạng để tải.</Block>;
   }
   return <Block>{failureText(error, "Không tải được buổi tiếp theo.")}</Block>;
 }

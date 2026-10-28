@@ -16,7 +16,7 @@ import { Block, Button, Navbar, Page } from "konsta/react";
 import { useEffect, useRef, useState } from "react";
 import { EmergencyStop } from "../components/EmergencyStop.tsx";
 import { type FinishAnswers, FinishSheet } from "../components/FinishSheet.tsx";
-import { nextSessionQueryOptions } from "../components/NextSessionCard.tsx";
+import { ActiveReadError, nextSessionQueryOptions } from "../components/NextSessionCard.tsx";
 import { PainSheet } from "../components/PainSheet.tsx";
 import { RestTimer } from "../components/RestTimer.tsx";
 import { type LoadKind, type SetForm, SetRow } from "../components/SetRow.tsx";
@@ -96,9 +96,68 @@ function currentSet(a: ActiveSession): { view: ItemView; index: number } | null 
   return null;
 }
 
+/**
+ * A pain picked but not yet on a set, as its own set.log on the exercise it was felt on: a warm-up
+ * entry with no load and 0 reps, so it flags the muscles and holds that lift without counting as
+ * a set. It is queued only, never added to `logs` (it would mark a set done).
+ */
+function painReport(cur: ActiveSession): SyncOp | null {
+  if (cur.pendingPain === null) return null;
+  const at = currentSet(cur);
+  const last = cur.logs.at(-1);
+  const where = at
+    ? { exerciseId: at.view.exerciseId, setIndex: at.index, swappedFrom: at.view.swappedFrom }
+    : last && {
+        exerciseId: last.exerciseId,
+        setIndex: last.setIndex,
+        swappedFrom: last.swappedFrom,
+      };
+  if (!where) return null;
+  return {
+    op: "set.log",
+    id: crypto.randomUUID(),
+    sessionId: cur.sessionId,
+    ...where,
+    loadKg: null,
+    reps: 0,
+    rir: null,
+    pain: cur.pendingPain,
+    isWarmup: true,
+    completedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * What an item can be swapped to: its substitutes, minus any exercise another item now uses, and
+ * the planned exercise again once it was swapped away (picking it undoes the swap).
+ */
+function swapChoices(a: ActiveSession, view: ItemView): Exercise[] {
+  const inUse = new Set(
+    a.plan.exercises
+      .filter((e) => e.itemKey !== view.item.itemKey)
+      .map((e) => viewOf(a, e).exerciseId),
+  );
+  const ids =
+    view.swappedFrom === null
+      ? view.item.substitutes
+      : [view.swappedFrom, ...view.item.substitutes];
+  return ids
+    .filter((id) => id !== view.exerciseId && !inUse.has(id))
+    .map((id) => exerciseById(id))
+    .filter((ex) => ex !== undefined);
+}
+
+/** "Vì sao?" for a swapped item: the swap and its recalibration, not the planned lift's reasons. */
+function swapReasons(view: ItemView): Reason[] {
+  const swap: Reason = { ruleId: "swap.ranked" };
+  if (view.kind === "plyo") return [swap, { ruleId: "plyo.block" }];
+  const rir: Reason = { ruleId: "rir.target", params: { rir: SWAP_TARGET_RIR } };
+  return view.kind === "external" ? [swap, { ruleId: "calibration.first_set" }, rir] : [swap, rir];
+}
+
 function SessionScreen() {
   const { sessionId } = Route.useParams();
-  const [active, setActive] = useActiveSession();
+  const [active, setActive, retryRead] = useActiveSession();
 
   // Keep the screen on and audio armed for as long as this route is open; failures are ignored.
   useEffect(() => {
@@ -120,6 +179,13 @@ function SessionScreen() {
     };
   }, []);
 
+  if (retryRead)
+    return (
+      <Page>
+        <Navbar title={<h1>Buổi đang tập</h1>} />
+        <ActiveReadError onRetry={retryRead} />
+      </Page>
+    );
   if (active === undefined) return null;
   if (active?.sessionId !== sessionId) {
     return (
@@ -281,27 +347,50 @@ function Player({
 
   async function onSwap(exerciseId: string) {
     if (!current) return;
-    const { itemKey } = current.view.item;
+    const { itemKey, exerciseId: plannedId } = current.view.item;
     setSheet(null);
-    await update((cur) => ({
-      ...cur,
-      swaps: { ...cur.swaps, [itemKey]: exerciseId },
-      // The old exercise's adjusted loads must not carry over to the new one.
-      nextLoads: Object.fromEntries(
-        Object.entries(cur.nextLoads).filter(([k]) => !k.startsWith(`${itemKey}:`)),
-      ),
-    }));
+    let report: SyncOp | null = null;
+    await update(
+      (cur) => {
+        // Pain felt on the exercise being replaced is logged on it now, never on the new one.
+        report = painReport(cur);
+        const swaps = { ...cur.swaps, [itemKey]: exerciseId };
+        // Back to the planned exercise: no swap at all, so its planned loads return.
+        if (exerciseId === plannedId) delete swaps[itemKey];
+        return {
+          ...cur,
+          swaps,
+          pendingPain: null,
+          // The old exercise's adjusted loads must not carry over to the new one.
+          nextLoads: Object.fromEntries(
+            Object.entries(cur.nextLoads).filter(([k]) => !k.startsWith(`${itemKey}:`)),
+          ),
+        };
+      },
+      async (next) => {
+        if (!report) return saveActiveSession(next);
+        await enqueue(report, async (db) => {
+          await db.activeSession.put(next, "current");
+        });
+      },
+    );
   }
 
   const reduceFrom = kg ?? suggested;
   const reduceStep = current?.view.kind === "external" ? current.view.ex?.incrementKg : undefined;
+  // Only ever lower the load: at the lightest step 90% rounds to 0 (or to the same load), and
+  // then "Giảm 10%" is not offered at all.
+  const reduceTo =
+    reduceFrom !== null && reduceStep !== undefined
+      ? roundToIncrement(reduceFrom * PAIN_LOAD_FACTOR, reduceStep, "down")
+      : null;
+  const canReduce =
+    reduceTo !== null && reduceFrom !== null && reduceTo > 0 && reduceTo < reduceFrom;
 
   async function onReduce() {
-    if (!key || reduceFrom === null || reduceStep === undefined) return;
-    const to = roundToIncrement(reduceFrom * PAIN_LOAD_FACTOR, reduceStep, "down");
+    if (!key || reduceTo === null || reduceFrom === null || !canReduce) return;
+    const to = reduceTo;
     setSheet(null);
-    // Only ever lower the load: below one step it would round to 0, so keep what is there.
-    if (to <= 0 || to >= reduceFrom) return;
     setForm({ ...f, kg: formatKg(to) });
     await update((cur) => ({
       ...cur,
@@ -326,7 +415,9 @@ function Player({
     // A save still queued must not land after the delete and bring the session back. The catch
     // is a guard: a link never rejects, and ending must work even if one did.
     await queue.current.catch(() => {});
-    await enqueue(op, async (db) => {
+    // A pain picked after the last "Xong hiệp" is logged before the session ends, not dropped.
+    const report = painReport(latest.current);
+    await enqueue(report ? [report, op] : op, async (db) => {
       await db.activeSession.delete("current");
       await db.cachedPlan.delete("next");
     });
@@ -353,101 +444,121 @@ function Player({
 
   const lastLog = a.logs.at(-1);
   const restSec = a.plan.exercises.find((e) => e.itemKey === lastLog?.itemKey)?.restSec;
-  const swapOptions = current
-    ? current.view.item.substitutes
-        .filter((id) => id !== current.view.exerciseId)
-        .map((id) => exerciseById(id))
-        .filter((ex) => ex !== undefined)
-    : [];
+  const swapOptions = current ? swapChoices(a, current.view) : [];
+  const reduceNote = canReduce
+    ? null
+    : current?.view.kind !== "external"
+      ? "Bài này không mang tạ, hãy bấm Đổi bài."
+      : reduceFrom === null
+        ? "Chưa có mức tạ để giảm. Nhập mức tạ hoặc bấm Đổi bài."
+        : "Đã ở mức tạ nhẹ nhất của bài này, hãy bấm Đổi bài.";
 
   return (
-    <Page>
-      <Navbar title={<h1>{a.plan.nameVi}</h1>} />
-      {a.restStartedAt !== null && restSec !== undefined && (
-        <RestTimer
-          key={a.restStartedAt}
-          startedAt={a.restStartedAt}
-          restSec={restSec}
-          onSkip={() => void update((cur) => ({ ...cur, restStartedAt: null }))}
-        />
-      )}
-      {a.plan.exercises.map((item) => {
-        const view = viewOf(a, item);
-        const isCurrent = current?.view.item.itemKey === item.itemKey;
-        return (
-          <section key={item.itemKey} className="my-6">
-            <div className="flex items-baseline justify-between gap-4 px-4">
-              <h2 className="text-lg font-semibold">{view.ex?.nameVi ?? view.exerciseId}</h2>
-              <button
-                type="button"
-                className="shrink-0 text-accent underline"
-                onClick={() => setWhy(item.reasons)}
-              >
-                Vì sao?
-              </button>
-            </div>
-            {isCurrent && (
-              <div className="mt-2 flex gap-2 px-4">
-                <Button small outline onClick={() => setSheet("swap")}>
-                  Đổi bài
-                </Button>
-                <Button small outline onClick={() => setSheet("pain")}>
-                  Báo đau
-                </Button>
+    <>
+      <Page>
+        <Navbar title={<h1>{a.plan.nameVi}</h1>} />
+        {a.plan.exercises.map((item) => {
+          const view = viewOf(a, item);
+          const name = view.ex?.nameVi ?? view.exerciseId;
+          const isCurrent = current?.view.item.itemKey === item.itemKey;
+          return (
+            <section key={item.itemKey} className="my-6">
+              <div className="flex items-center justify-between gap-4 px-4">
+                <h2 className="text-lg font-semibold">{name}</h2>
+                <button
+                  type="button"
+                  aria-label={`Vì sao? – ${name}`}
+                  className="-my-2 shrink-0 px-2 py-3 text-accent underline"
+                  onClick={() =>
+                    setWhy(view.swappedFrom === null ? item.reasons : swapReasons(view))
+                  }
+                >
+                  Vì sao?
+                </button>
               </div>
-            )}
-            <ul className="mx-4 mt-2 rounded-lg bg-white">
-              {item.sets.map((_, i) => {
-                const k = setKey(item.itemKey, i);
-                const log = logOf(a, item.itemKey, i);
-                const planned = view.setAt(i);
-                const next = a.nextLoads[k];
-                return (
-                  <SetRow
-                    key={k}
-                    index={i}
-                    planned={planned}
-                    kind={view.kind}
-                    loadKg={next?.loadKg ?? planned.loadKg}
-                    adjustedFrom={next?.from ?? null}
-                    adjustReason={next?.reason}
-                    done={log}
-                    form={k === key ? { value: f, onChange: onForm, onDone, canDone } : undefined}
-                    onWhy={setWhy}
-                  />
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
-      <Block className="space-y-3">
-        {error && (
-          <p role="alert" className="text-center">
-            {error}
-          </p>
+              {isCurrent && (
+                <div className="mt-2 flex gap-2 px-4">
+                  <Button outline className="min-h-11" onClick={() => setSheet("swap")}>
+                    Đổi bài
+                  </Button>
+                  <Button outline className="min-h-11" onClick={() => setSheet("pain")}>
+                    Báo đau
+                  </Button>
+                </div>
+              )}
+              <ul className="mx-4 mt-2 rounded-lg bg-white">
+                {item.sets.map((_, i) => {
+                  const k = setKey(item.itemKey, i);
+                  const log = logOf(a, item.itemKey, i);
+                  const planned = view.setAt(i);
+                  const next = a.nextLoads[k];
+                  return (
+                    <SetRow
+                      key={k}
+                      index={i}
+                      planned={planned}
+                      kind={view.kind}
+                      loadKg={next?.loadKg ?? planned.loadKg}
+                      adjustedFrom={next?.from ?? null}
+                      adjustReason={next?.reason}
+                      done={log}
+                      form={k === key ? { value: f, onChange: onForm, onDone, canDone } : undefined}
+                      onWhy={setWhy}
+                    />
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+        <Block className="space-y-3">
+          {error && (
+            <p role="alert" className="text-center">
+              {error}
+            </p>
+          )}
+          {!current && <p className="text-center">Đã xong mọi hiệp.</p>}
+          <Button large onClick={() => setSheet("finish")}>
+            Kết thúc buổi
+          </Button>
+        </Block>
+        {/* Room for the fixed bar, so nothing on the page ends up under it. */}
+        <div aria-hidden className="h-[calc(9rem+env(safe-area-inset-bottom))]" />
+        {sheet === "swap" && (
+          <SwapSheet
+            options={swapOptions}
+            plannedId={current?.view.item.exerciseId}
+            onPick={onSwap}
+            onClose={() => setSheet(null)}
+          />
         )}
-        {!current && <p className="text-center">Đã xong mọi hiệp.</p>}
-        <Button large onClick={() => setSheet("finish")}>
-          Kết thúc buổi
-        </Button>
+        {sheet === "finish" && <FinishSheet onSave={onFinish} onClose={() => setSheet(null)} />}
+        {why && <WhySheet reasons={why} onClose={() => setWhy(null)} />}
+        {sheet === "pain" && (
+          <PainSheet
+            value={a.pendingPain}
+            canReduce={canReduce}
+            reduceNote={reduceNote}
+            onPick={(level) => void update((cur) => ({ ...cur, pendingPain: level }))}
+            onSwap={() => setSheet("swap")}
+            onReduce={onReduce}
+            onClose={() => setSheet(null)}
+          />
+        )}
+      </Page>
+      {/* Always in reach on a phone, wherever the list is scrolled: the rest countdown and the
+          emergency stop. Below the sheets (z-40), so an open sheet covers it. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 space-y-2 border-t border-black/10 bg-bg px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        {a.restStartedAt !== null && restSec !== undefined && (
+          <RestTimer
+            key={a.restStartedAt}
+            startedAt={a.restStartedAt}
+            restSec={restSec}
+            onSkip={() => void update((cur) => ({ ...cur, restStartedAt: null }))}
+          />
+        )}
         <EmergencyStop onStop={onEmergencyStop} />
-      </Block>
-      {sheet === "swap" && (
-        <SwapSheet options={swapOptions} onPick={onSwap} onClose={() => setSheet(null)} />
-      )}
-      {sheet === "finish" && <FinishSheet onSave={onFinish} onClose={() => setSheet(null)} />}
-      {why && <WhySheet reasons={why} onClose={() => setWhy(null)} />}
-      {sheet === "pain" && (
-        <PainSheet
-          value={a.pendingPain}
-          canReduce={reduceFrom !== null && reduceStep !== undefined}
-          onPick={(level) => void update((cur) => ({ ...cur, pendingPain: level }))}
-          onSwap={() => setSheet("swap")}
-          onReduce={onReduce}
-          onClose={() => setSheet(null)}
-        />
-      )}
-    </Page>
+      </div>
+    </>
   );
 }

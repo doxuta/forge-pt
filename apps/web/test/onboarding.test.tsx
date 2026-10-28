@@ -430,3 +430,67 @@ it("tells a server error apart from a network failure on Cài đặt", async () 
   ).toBeInTheDocument();
   expect(screen.queryByText(/Kiểm tra kết nối mạng/)).not.toBeInTheDocument();
 });
+
+it("says on Cài đặt how many ops the server refused", async () => {
+  cacheOwner();
+  localStorage.setItem(FLAG, "1");
+  const op = {
+    op: "session.abandon",
+    id: crypto.randomUUID(),
+    at: new Date().toISOString(),
+    reason: "user",
+  };
+  await openUserDb("u1").deadLetter.add({ op: op as SyncOp, error: "invalid", at: Date.now() });
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: PROFILE }],
+    "/api/equipment": [200, { equipmentIds: ["barbell"] }],
+  });
+  renderAt("/cai-dat");
+  expect(
+    await screen.findByText(
+      "1 thao tác không đồng bộ được với máy chủ. Dữ liệu vẫn được giữ trên máy này.",
+    ),
+  ).toBeInTheDocument();
+});
+
+it("selects every machine without saving Cài đặt or leaving the gym step", async () => {
+  cacheOwner();
+  localStorage.setItem(FLAG, "1");
+  const fetchMock = mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: PROFILE }],
+    "/api/equipment": [200, { equipmentIds: ["barbell"] }],
+  });
+  renderAt("/cai-dat");
+  fireEvent.click(await screen.findByRole("button", { name: "Chọn tất cả (phòng gym đủ máy)" }));
+  await new Promise((r) => setTimeout(r, 50));
+  expect(screen.queryByText("Đã lưu.")).not.toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toHaveLength(0);
+});
+
+it("keeps the onboarding gym step open after Chọn tất cả, so AC can still be set", async () => {
+  cacheOwner();
+  mockFetch({ "/api/me": [200, { user: OWNER }] });
+  const { router } = renderAt("/bat-dau/phong-gym");
+  fireEvent.click(await screen.findByRole("button", { name: "Chọn tất cả (phòng gym đủ máy)" }));
+  await new Promise((r) => setTimeout(r, 50));
+  expect(router.state.location.pathname).toBe("/bat-dau/phong-gym");
+  expect(screen.getByText("Phòng tập có máy lạnh")).toBeInTheDocument();
+});
+
+it("has no button inside a form that submits by accident", async () => {
+  cacheOwner();
+  localStorage.setItem(FLAG, "1");
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: PROFILE }],
+    "/api/equipment": [200, { equipmentIds: ["barbell"] }],
+  });
+  const { container } = renderAt("/cai-dat");
+  await screen.findByRole("button", { name: "Lưu" });
+  // Every button in a form says what it is: an untyped one submits the form when tapped.
+  expect(container.querySelectorAll("form button:not([type])")).toHaveLength(0);
+  const submits = [...container.querySelectorAll("form button[type=submit]")];
+  expect(submits.map((b) => b.textContent)).toEqual(["Lưu"]);
+});

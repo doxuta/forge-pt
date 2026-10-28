@@ -42,7 +42,7 @@ it("stays on / with the cached user when /api/me is unreachable", async () => {
   renderAt("/");
   expect(await screen.findByRole("heading", { name: "Hôm nay" })).toBeInTheDocument();
   expect(
-    await screen.findByText("Chưa có kế hoạch. Cần mạng để tải buổi đầu tiên."),
+    await screen.findByText("Chưa có kế hoạch buổi tiếp theo. Cần mạng để tải."),
   ).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Đăng nhập Forge" })).not.toBeInTheDocument();
   expect(fetchMock).toHaveBeenCalled();

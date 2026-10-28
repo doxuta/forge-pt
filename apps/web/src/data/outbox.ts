@@ -19,20 +19,24 @@ const flushQuietly = () => {
 };
 
 /**
- * Queues an op and, in the same IndexedDB transaction, runs `alsoWrite` (e.g. the matching
- * activeSession change), so an app kill can never leave one written without the other.
- * Only Dexie calls may be awaited inside `alsoWrite`: any other await commits the transaction.
+ * Queues one op (or several, in order) and, in the same IndexedDB transaction, runs `alsoWrite`
+ * (e.g. the matching activeSession change), so an app kill can never leave one written without
+ * the other. Only Dexie calls may be awaited inside `alsoWrite`: any other await commits the
+ * transaction.
  */
-export async function enqueue(op: SyncOp, alsoWrite?: (db: UserDb) => Promise<void>) {
+export async function enqueue(ops: SyncOp | SyncOp[], alsoWrite?: (db: UserDb) => Promise<void>) {
   // A malformed op fails here, at the call site, instead of blocking or dead-lettering later.
-  const parsed = syncOpSchema.parse(op);
+  const parsed = (Array.isArray(ops) ? ops : [ops]).map((op) => syncOpSchema.parse(op));
   const db = currentDb();
   await db.transaction("rw", [db.outbox, db.activeSession, db.cachedPlan], async () => {
-    await db.outbox.add({ op: parsed, createdAt: Date.now() });
+    for (const op of parsed) await db.outbox.add({ op, createdAt: Date.now() });
     await alsoWrite?.(db);
   });
   flushQuietly();
 }
+
+/** Ops the server refused for good (kept on this device so nothing is lost silently). */
+export const deadLetterCount = (): Promise<number> => currentDb().deadLetter.count();
 
 // Moves the batch out of the outbox in one transaction: rejected (id, op) pairs go to the
 // dead letter table, everything else was applied or a duplicate.

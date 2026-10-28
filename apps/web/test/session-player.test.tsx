@@ -322,7 +322,7 @@ it("opens the pain reason, not autoreg.adjust, from a pain-reduced set", () => {
     </ul>,
   );
   expect(screen.getByText("Đã chỉnh 80 → 70 kg")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Vì sao?" }));
+  fireEvent.click(screen.getByRole("button", { name: "Vì sao? – hiệp 1" }));
   expect(onWhy).toHaveBeenCalledWith([{ ruleId: "pain.light", params: { pain: 7 } }]);
 });
 
@@ -336,11 +336,103 @@ it("never raises the load with Giảm 10%", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
   const sheet = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
   fireEvent.click(within(sheet).getByRole("button", { name: "7" }));
-  fireEvent.click(await within(sheet).findByRole("button", { name: "Giảm 10%" }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  // At the lightest step there is nothing to take off: say so instead of a button that does nothing.
+  expect(await within(sheet).findByRole("button", { name: "Giảm 10%" })).toBeDisabled();
+  expect(
+    within(sheet).getByText("Đã ở mức tạ nhẹ nhất của bài này, hãy bấm Đổi bài."),
+  ).toBeInTheDocument();
   expect(kgInput().value).toBe("2");
   expect(screen.queryByText(/Đã chỉnh/)).not.toBeInTheDocument();
   expect((await db.activeSession.get("current"))?.nextLoads["upper_a:0:0"]?.loadKg).toBe(2);
+});
+
+it("logs pain on the exercise it was felt on when the pain sheet's Đổi bài is used", async () => {
+  const { db } = await open(
+    planOf([item(BENCH, sets(2, 2, 80), { substitutes: [DB_BENCH, MACHINE] })]),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
+  const pain = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
+  fireEvent.click(within(pain).getByRole("button", { name: "7" }));
+  fireEvent.click(await within(pain).findByRole("button", { name: "Đổi bài" }));
+  const swap = await screen.findByRole("dialog", { name: "Đổi bài" });
+  fireEvent.click(within(swap).getByRole("button", { name: nameOf(DB_BENCH) }));
+  await screen.findByRole("heading", { name: nameOf(DB_BENCH) });
+
+  await logSet({ kg: "20", reps: "8", rir: "3" });
+  const logs = await waitForSetLogs(db, 2);
+  expect(logs[0]).toMatchObject({
+    exerciseId: BENCH,
+    pain: 7,
+    isWarmup: true,
+    reps: 0,
+    loadKg: null,
+    swappedFrom: null,
+  });
+  expect(logs[1]).toMatchObject({ exerciseId: DB_BENCH, pain: null, swappedFrom: BENCH });
+  // The report is only queued: it never marks a set done on screen.
+  expect((await db.activeSession.get("current"))?.logs).toHaveLength(1);
+});
+
+it("logs a pain picked just before the emergency stop ahead of the abandon", async () => {
+  const { db, router } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
+  const pain = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
+  fireEvent.click(within(pain).getByRole("button", { name: "8" }));
+  await waitFor(async () => expect((await db.activeSession.get("current"))?.pendingPain).toBe(8));
+  fireEvent.click(within(pain).getByRole("button", { name: "Đóng" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Dừng khẩn cấp" }));
+  fireEvent.click(screen.getByRole("button", { name: "Dừng buổi tập" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  const ops = (await db.outbox.toArray()).map((r) => r.op);
+  expect(ops.map((o) => o.op)).toEqual(["set.log", "session.abandon"]);
+  expect(ops[0]).toMatchObject({ exerciseId: BENCH, pain: 8, isWarmup: true });
+});
+
+it("never offers a substitute another item already uses, and offers the planned lift back", async () => {
+  await open(
+    planOf([
+      item(BENCH, sets(1, 2, 80), { substitutes: [DB_BENCH, MACHINE] }),
+      item(DB_BENCH, sets(1, 2, 30), { itemKey: "upper_a:1", substitutes: [MACHINE] }),
+    ]),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Đổi bài" }));
+  let swap = screen.getByRole("dialog", { name: "Đổi bài" });
+  // Dumbbell bench is item 1's exercise, so only the machine is offered.
+  expect(within(swap).queryByRole("button", { name: nameOf(DB_BENCH) })).not.toBeInTheDocument();
+  fireEvent.click(within(swap).getByRole("button", { name: nameOf(MACHINE) }));
+  await screen.findByRole("heading", { name: nameOf(MACHINE) });
+
+  fireEvent.click(screen.getByRole("button", { name: "Đổi bài" }));
+  swap = screen.getByRole("dialog", { name: "Đổi bài" });
+  fireEvent.click(within(swap).getByRole("button", { name: `${nameOf(BENCH)} (theo kế hoạch)` }));
+  // Back on the plan: the planned load returns, with no calibration prompt.
+  await screen.findByRole("heading", { name: nameOf(BENCH) });
+  expect(kgInput().value).toBe("80");
+  expect(screen.queryByText(/Chưa có mức tạ/)).not.toBeInTheDocument();
+});
+
+it("explains a swapped item by the swap, not the planned lift's progression", async () => {
+  await open(
+    planOf([
+      item(BENCH, sets(2, 2, 82.5), {
+        substitutes: [DB_BENCH],
+        reasons: [{ ruleId: "progression.double", params: { from: 80, to: 82.5 } }],
+      }),
+    ]),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Đổi bài" }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Đổi bài" })).getByRole("button", {
+      name: nameOf(DB_BENCH),
+    }),
+  );
+  await screen.findByRole("heading", { name: nameOf(DB_BENCH) });
+  fireEvent.click(screen.getByRole("button", { name: `Vì sao? – ${nameOf(DB_BENCH)}` }));
+  const why = screen.getByRole("dialog", { name: "Vì sao?" });
+  expect(within(why).queryByText(/lên 82,5 kg/)).not.toBeInTheDocument();
+  expect(within(why).getByText(/tính lại mức tạ/)).toBeInTheDocument();
+  expect(within(why).getByText(/RIR 3/)).toBeInTheDocument();
 });
 
 it("keeps pain picked just before a fast Xong hiệp", async () => {
@@ -414,6 +506,30 @@ it("beeps once when the rest reaches 0", async () => {
   expect(screen.queryByText(/^Nghỉ /)).not.toBeInTheDocument();
 });
 
+it("keeps the rest timer and the emergency stop in a bar fixed to the bottom", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  // Mid-set controls are at least 44 pt tall.
+  for (const name of ["Đổi bài", "Báo đau", "0", "5+"])
+    expect(screen.getByRole("button", { name })).toHaveClass("min-h-11");
+  await logSet({ reps: "8", rir: "2" });
+  await waitForSetLogs(db, 1);
+
+  const timer = await screen.findByRole("timer");
+  const bar = timer.closest(".fixed");
+  expect(bar).not.toBeNull();
+  expect(screen.getByRole("button", { name: "Dừng khẩn cấp" }).closest(".fixed")).toBe(bar);
+  // The logged set's button is gone; focus lands on the countdown, not the top of the page.
+  await waitFor(() => expect(timer.parentElement).toHaveFocus());
+});
+
+it("opens sheets as modal dialogs with focus inside", async () => {
+  await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
+  const sheet = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
+  expect(sheet).toHaveAttribute("aria-modal", "true");
+  expect(sheet).toContainElement(document.activeElement as HTMLElement);
+});
+
 it("offers tel:115 in the emergency sheet", async () => {
   await open(planOf([item(BENCH, sets(2, 2, 80))]));
   expect(screen.queryByRole("link", { name: "Gọi 115" })).not.toBeInTheDocument();
@@ -443,7 +559,7 @@ it("ends the session from the emergency sheet without asking for effort", async 
   expect(await db.cachedPlan.get("next")).toBeUndefined();
   // Offline with no cached plan: Today asks for the network instead of the old session.
   expect(
-    await screen.findByText("Chưa có kế hoạch. Cần mạng để tải buổi đầu tiên."),
+    await screen.findByText("Chưa có kế hoạch buổi tiếp theo. Cần mạng để tải."),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Buổi tiếp theo/)).not.toBeInTheDocument();
 });

@@ -1,4 +1,4 @@
-import { Block, Button } from "konsta/react";
+import { Button } from "konsta/react";
 import { useEffect, useRef, useState } from "react";
 import { beep } from "../lib/beep.ts";
 import { remainingSec } from "../lib/restTimer.ts";
@@ -23,6 +23,13 @@ export function RestTimer({
   const left = remainingSec(startedAt, restSec, now);
   const over = left === 0;
   const beepedRef = useRef(over);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  // The "Xong hiệp" button that started this rest is gone once the set is logged: keep keyboard
+  // and screen reader focus on the page by moving it here, not back to the top.
+  useEffect(() => {
+    if (!beepedRef.current) boxRef.current?.focus({ preventScroll: true });
+  }, []);
 
   useEffect(() => {
     if (over) return;
@@ -39,13 +46,13 @@ export function RestTimer({
 
   if (over) return null;
   return (
-    <Block strong inset className="text-center">
-      <p role="timer" className="text-5xl font-semibold tabular-nums">
+    <div ref={boxRef} tabIndex={-1} className="flex items-center gap-3 outline-none">
+      <p role="timer" className="flex-1 text-3xl font-semibold tabular-nums">
         {`Nghỉ ${two(Math.floor(left / 60))}:${two(left % 60)}`}
       </p>
-      <Button clear className="mt-2" onClick={onSkip}>
+      <Button clear inline className="min-h-11" onClick={onSkip}>
         Bỏ qua nghỉ
       </Button>
-    </Block>
+    </div>
   );
 }

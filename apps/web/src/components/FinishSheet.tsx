@@ -1,5 +1,6 @@
-import { Block, Button, Sheet } from "konsta/react";
+import { Block, Button } from "konsta/react";
 import { useState } from "react";
+import { ModalSheet } from "./ModalSheet.tsx";
 import { Choice } from "./onboarding/Choice.tsx";
 
 export type FinishAnswers = {
@@ -63,7 +64,7 @@ export function FinishSheet({
   }
 
   return (
-    <Sheet opened backdrop onBackdropClick={onClose} role="dialog" aria-label="Kết thúc buổi">
+    <ModalSheet label="Kết thúc buổi" onClose={onClose}>
       <div className="max-h-[85vh] overflow-y-auto">
         <h2 className="px-4 pt-6 text-lg font-semibold">Kết thúc buổi</h2>
         <EffortPicker legend="Buổi tập nặng cỡ nào? (1–10)" value={srpe} onPick={setSrpe} />
@@ -102,6 +103,6 @@ export function FinishSheet({
           </Button>
         </Block>
       </div>
-    </Sheet>
+    </ModalSheet>
   );
 }

@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Block, Button, Navbar, Page } from "konsta/react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { GoalStep } from "../components/onboarding/GoalStep.tsx";
 import { GymStep } from "../components/onboarding/GymStep.tsx";
 import { ScheduleStep } from "../components/onboarding/ScheduleStep.tsx";
+import { deadLetterCount } from "../data/outbox.ts";
 import { failureText, postJson, putJson } from "../lib/api.ts";
 import {
   equipmentQueryOptions,
@@ -26,6 +27,7 @@ function Settings() {
   return (
     <Page>
       <Navbar title={<h1>Cài đặt</h1>} />
+      <UnsyncedNotice />
       {saved && equipmentIds ? (
         <SettingsForm profile={saved} equipmentIds={equipmentIds} />
       ) : profile.isError || equipment.isError ? (
@@ -39,6 +41,27 @@ function Settings() {
         </Link>
       </Block>
     </Page>
+  );
+}
+
+/** Ops the server refused stay on this device; say how many, so a lost set is never silent. */
+function UnsyncedNotice() {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let live = true;
+    deadLetterCount().then(
+      (n) => live && setCount(n),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (count === 0) return null;
+  return (
+    <Block>
+      <p role="alert">{`${count} thao tác không đồng bộ được với máy chủ. Dữ liệu vẫn được giữ trên máy này.`}</p>
+    </Block>
   );
 }
 

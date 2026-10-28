@@ -82,6 +82,8 @@ type Log = {
   reps: number;
   rir: number | null;
   swappedFrom?: string;
+  pain?: number;
+  isWarmup?: boolean;
 };
 
 /** Inserts a finished session (and its set logs) the way /api/sync would store it. */
@@ -118,6 +120,8 @@ async function seed(
         loadKg: l.loadKg,
         reps: l.reps,
         rir: l.rir,
+        pain: l.pain ?? null,
+        isWarmup: l.isWarmup ?? false,
         completedAt: new Date(at.getTime() + (i + 1) * 60_000),
         swappedFrom: l.swappedFrom ?? null,
       })),
@@ -139,6 +143,30 @@ describe("next session", () => {
     expect(body.plan.exercises.find((e) => e.role === "main")?.sets[0]?.loadKg).toBeNull();
     expect((await next("?minutes=45")).plan.estimatedMinutes).toBeLessThanOrEqual(45);
     expect((await u.get("/api/sessions/next?minutes=abc")).status).toBe(422);
+  });
+
+  it("keeps the last real performance and holds it after a pain-only report", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    const bench = "barbell-bench-press";
+    // Every set at the top of the range: on its own this would add 2.5 kg.
+    await seed(
+      db,
+      u.userId,
+      programId,
+      ago(clock, 3),
+      plan("upper_a", [ex("upper_a:0", bench, 80, [6, 10], 2, "main")]),
+      sets(bench, 80, 10, 2),
+    );
+    // A later session holds only a pain report on the bench (the lifter swapped away from it).
+    await seed(db, u.userId, programId, ago(clock, 1), plan("lower_b"), [
+      { exerciseId: bench, loadKg: null, reps: 0, rir: null, pain: 4, isWarmup: true },
+    ]);
+    const body = await next();
+    expect(body.slotKey).toBe("upper_a");
+    const main = find(body.plan, "upper_a:0");
+    expect(main.exerciseId).toBe(bench);
+    expect(main.sets[0]?.loadKg).toBe(80);
+    expect(main.reasons).toContainEqual({ ruleId: "pain.light", params: { pain: 4 } });
   });
 
   it("moves to lower_a after a finished upper_a", async () => {

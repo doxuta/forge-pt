@@ -15,18 +15,27 @@ export const clearActiveSession = (): Promise<void> => currentDb().activeSession
 /**
  * Reads the in-progress session once per mount: undefined while Dexie answers, null when there is
  * none. The setter only updates this screen's copy; callers write Dexie themselves first.
+ * A failed read is not "no session" (that would offer "Bắt đầu" over an unfinished one): the value
+ * stays undefined and the third item is a retry function, null otherwise.
  */
 export function useActiveSession() {
   const [active, setActive] = useState<ActiveSession | null>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt only re-runs the read.
   useEffect(() => {
     let live = true;
     getActiveSession().then(
       (s) => live && setActive(s ?? null),
-      () => live && setActive(null),
+      () => live && setFailed(true),
     );
     return () => {
       live = false;
     };
-  }, []);
-  return [active, setActive] as const;
+  }, [attempt]);
+  const retry = () => {
+    setFailed(false);
+    setAttempt((n) => n + 1);
+  };
+  return [active, setActive, failed ? retry : null] as const;
 }

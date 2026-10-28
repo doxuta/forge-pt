@@ -1,7 +1,7 @@
 import type { PlannedExercise, PlannedSession } from "@forge/engine";
 import { onlineManager } from "@tanstack/react-query";
-import { fireEvent, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
@@ -104,6 +104,53 @@ it("enqueues session.start with a client UUID when starting", async () => {
   const active = await db.activeSession.get("current");
   expect(active).toMatchObject({ sessionId: op.id, slotKey: "upper_a", plan: PLAN, logs: [] });
   expect(active?.startedAt).toBe(op.startedAt);
+});
+
+const activeOf = (sessionId: string): ActiveSession => ({
+  sessionId,
+  slotKey: "upper_a",
+  templateKey: "ul4",
+  plan: PLAN,
+  startedAt: "2026-10-28T01:00:00.000Z",
+  logs: [],
+  swaps: {},
+  nextLoads: {},
+  pendingPain: null,
+  restStartedAt: null,
+});
+
+it("offers a retry, never Bắt đầu, when the session store cannot be read", async () => {
+  cacheOwner();
+  const db = openUserDb("u1");
+  const sessionId = crypto.randomUUID();
+  await db.activeSession.put(activeOf(sessionId), "current");
+  await db.cachedPlan.put({ slotKey: "upper_a", plan: PLAN, fetchedAt: SAVED_AT }, "next");
+  mockFetch({});
+  const get = db.activeSession.get.bind(db.activeSession);
+  vi.spyOn(db.activeSession, "get").mockRejectedValueOnce(new Error("InvalidStateError"));
+  renderAt("/");
+  expect(await screen.findByText("Không đọc được buổi đang tập trên máy.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Bắt đầu" })).not.toBeInTheDocument();
+
+  vi.mocked(db.activeSession.get).mockImplementation(get);
+  fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+  expect(await screen.findByRole("button", { name: "Tiếp tục buổi đang tập" })).toBeInTheDocument();
+});
+
+it("never overwrites an unfinished session it could not see when starting", async () => {
+  cacheOwner();
+  mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }] });
+  const { router } = renderAt("/");
+  const start = await screen.findByRole("button", { name: "Bắt đầu" });
+  // Another tab (or a read that failed earlier) left a session in progress.
+  const db = openUserDb("u1");
+  const sessionId = crypto.randomUUID();
+  await db.activeSession.put(activeOf(sessionId), "current");
+
+  fireEvent.click(start);
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/tap/${sessionId}`));
+  expect((await db.activeSession.get("current"))?.sessionId).toBe(sessionId);
+  expect(await db.outbox.count()).toBe(0); // the session.start rolled back with the guard
 });
 
 it("pushes queued ops before asking for the next session", async () => {

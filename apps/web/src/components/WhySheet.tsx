@@ -1,6 +1,7 @@
 import { explain } from "@forge/content";
 import type { Reason } from "@forge/engine";
-import { Block, Button, Sheet } from "konsta/react";
+import { Block, Button } from "konsta/react";
+import { ModalSheet } from "./ModalSheet.tsx";
 
 type Strength = ReturnType<typeof explain>["sources"][number]["strength"];
 
@@ -32,7 +33,7 @@ function unique(reasons: Reason[]): Map<string, Reason> {
 export function WhySheet({ reasons, onClose }: { reasons: Reason[]; onClose: () => void }) {
   const cards = [...unique(reasons)];
   return (
-    <Sheet opened backdrop onBackdropClick={onClose} role="dialog" aria-label="Vì sao?">
+    <ModalSheet label="Vì sao?" onClose={onClose}>
       <div className="max-h-[85vh] overflow-y-auto">
         <Block className="space-y-5">
           <h2 className="text-lg font-semibold">Vì sao?</h2>
@@ -75,6 +76,6 @@ export function WhySheet({ reasons, onClose }: { reasons: Reason[]; onClose: () 
           </Button>
         </Block>
       </div>
-    </Sheet>
+    </ModalSheet>
   );
 }
