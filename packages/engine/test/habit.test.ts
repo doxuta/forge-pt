@@ -1,0 +1,94 @@
+import { expect, it } from "vitest";
+import { expectedOn, habitStatus } from "../src/index.ts";
+
+// Week Monday 2026-11-02 … Sunday 11-08; the program started 10-26, so `since` is 10-27.
+const WEEK = [
+  "2026-11-02",
+  "2026-11-03",
+  "2026-11-04",
+  "2026-11-05",
+  "2026-11-06",
+  "2026-11-07",
+  "2026-11-08",
+];
+const SINCE = "2026-10-27";
+const H1 = ["2026-11-02", "2026-11-03", "2026-11-05", "2026-11-07"];
+const H9 = ["2026-11-02", "2026-11-04", "2026-11-06", "2026-11-07"];
+
+const status = (trainedDays: string[], today: string, since = SINCE) =>
+  habitStatus({ trainedDays, daysPerWeek: 4, today, since });
+
+it("spaces 4 and 5 sessions evenly across the week", () => {
+  const row = (trained: string[], d: number) => WEEK.map((day) => expectedOn(day, trained, d));
+  expect(row([], 4)).toEqual([false, true, true, true, true, true, true]);
+  expect(row(H1, 4)).toEqual([false, false, false, false, false, false, false]);
+  expect(row(H9, 4)).toEqual([false, false, false, false, false, false, false]);
+  expect(row(["2026-11-02"], 4)).toEqual([false, false, false, true, true, true, true]);
+  expect(row(["2026-11-02", "2026-11-04"], 5)).toEqual([
+    false,
+    false,
+    true,
+    false,
+    true,
+    true,
+    true,
+  ]);
+});
+
+it("reports one miss as once and never counts further", () => {
+  expect(status(["2026-11-02"], "2026-11-06")).toMatchObject({
+    missState: "once",
+    expectedToday: true,
+    reasons: [{ ruleId: "habit.missed_once" }, { ruleId: "habit.minimum_session" }],
+  }); // H11
+  expect(status(["2026-10-12"], "2026-11-02", "2026-10-05")).toMatchObject({
+    missState: "twice_plus",
+    expectedToday: false,
+    reasons: [{ ruleId: "habit.never_miss_twice" }, { ruleId: "habit.minimum_session" }],
+  }); // H6
+  expect(status(["2026-11-02", "2026-11-03"], "2026-11-06")).toMatchObject({
+    missState: "none",
+    expectedToday: false,
+    reasons: [],
+  }); // H2
+  expect(status(["2026-11-02", "2026-11-03"], "2026-11-07")).toMatchObject({
+    missState: "none",
+    expectedToday: true,
+  }); // H3
+});
+
+it("treats a session in progress today as trained and ignores days before the program", () => {
+  // H7: the API adds the day of today's in_progress session to trainedDays.
+  expect(status(["2026-11-02", "2026-11-03", "2026-11-05"], "2026-11-05")).toEqual({
+    trainedToday: true,
+    expectedToday: false,
+    missState: "none",
+    reasons: [],
+  });
+  expect(status([], "2026-11-05", "2026-11-04")).toMatchObject({
+    missState: "once",
+    expectedToday: true,
+  }); // H8
+  expect(status(["2026-11-02", "2026-11-03", "2026-11-07"], "2026-11-08")).toMatchObject({
+    missState: "none",
+    expectedToday: false,
+  }); // H4
+  expect(status(H1, "2026-11-09")).toMatchObject({ missState: "none", expectedToday: false }); // H5
+});
+
+it("never marks a miss in a week that meets the forgiving target, whatever the weekdays", () => {
+  for (const trained of [H1, H9]) {
+    for (const today of WEEK.slice(1)) {
+      expect(status(trained, today)).toMatchObject({ missState: "none", expectedToday: false });
+    }
+  }
+  expect(status(["2026-11-02", "2026-11-03", "2026-11-04"], "2026-11-09")).toMatchObject({
+    missState: "none",
+    expectedToday: false,
+  }); // H10
+});
+
+it("counts training days, not sessions", () => {
+  // Two sessions on 11-02 are one training day: on 11-05, 1 < 2 (counting sessions would give 2 < 2).
+  expect(expectedOn("2026-11-05", ["2026-11-02", "2026-11-02"], 4)).toBe(true);
+});
