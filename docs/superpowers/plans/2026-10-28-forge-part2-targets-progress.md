@@ -1,0 +1,1529 @@
+# Forge Phần 2 — Mục tiêu và tiến độ: Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Màn "Hôm nay" cho biết hôm nay nên ăn bao nhiêu calo và đạm (kèm béo, tinh bột, chất xơ) và vì sao, có ô cân buổi sáng. Đầu mỗi tuần app tự chỉnh chỉ tiêu calo theo xu hướng cân (tối đa ±150 kcal, có "Hoàn tác"). Màn "Tuần này" cho biết tuần này tập buổi nào, mỗi buổi bao lâu, mỗi nhóm cơ bao nhiêu set. Màn "Tiến độ" cho xu hướng cân kèm dải dự báo, BMI, tỉ lệ eo/chiều cao và xu hướng e1RM kèm kỳ vọng tăng tiến.
+
+**Architecture:** Mọi công thức là hàm thuần trong `packages/engine` (`energy.ts`, `weight.ts`, `checkin.ts`, `week.ts`, `progress.ts`), có test ghim số. Postgres thêm hai bảng `weigh_ins` và `energy_targets` (migration `0006`). Bộ chỉnh tuần chạy "lười": request đầu tiên từ thứ Hai 00:00 +07 tính đúng một dòng cho tuần đó. Đổi mục tiêu được phát hiện bằng cách so ảnh chụp mục tiêu lưu trên dòng chỉ tiêu mới nhất với hồ sơ, nên `PUT /api/profile` không đổi. API chỉ là keo dán: `/api/targets/today`, `/api/targets/undo`, `/api/weigh-ins`, `/api/week`, `/api/progress`. Web thêm thẻ chỉ tiêu trên Hôm nay, hai màn `/tuan-nay` và `/tien-do`, ô vòng eo trong Cài đặt. Tất cả cần mạng.
+
+**Tech Stack:** Như Phần 1. Không thêm thư viện; biểu đồ là SVG inline.
+
+**Spec:** `docs/superpowers/specs/2026-10-28-forge-design.md` (§7.2, §7.6–7.8, §8.1, §8.5, §8.7, §12, §14, §15), sau khi Task 1 sửa theo quyết định của chủ dự án ngày 2026-10-28. Nghiên cứu: `docs/research/02-thuat-toan-dua-tren-bang-chung.md` §1.1–1.6, §2.1–2.2, §3.2–3.3, §4.4–4.6 và danh sách tài liệu tham khảo từ dòng 1009. Mọi con số, công thức và ca mẫu các task cần đều chép trong plan này (mục "Định nghĩa và hằng số"), không task nào cần file ngoài repo. Các số mẫu W1–W12, V1–V5, E1–E4, T1–T8, P1–P4 đã được tính lại độc lập và khớp.
+
+**Yêu cầu của chủ dự án (2026-10-28), nguyên văn:** "làm đơn giản thôi, quan trọng là logic mỗi ngày phải ăn target bao nhiêu calo, bài tập gì tập bao lâu cho chuẩn khoa học và tuần này tập gì, kỳ vọng tăng tiến ra sao, check in cân nặng ra sao", rồi "Không ghi món. Làm Phần 2 theo đề xuất: chỉ tiêu calo/đạm, check-in cân nặng, check-in tuần tự chỉnh calo theo xu hướng cân, màn Tuần này, kỳ vọng tăng tiến."
+
+**Thứ tự thẩm quyền khi tài liệu mâu thuẫn:** đề xuất đã được chủ dự án duyệt (gọi tắt "brief") > spec > nghiên cứu.
+
+**Yêu cầu trước:** Phần 1 và media-motivation đã merge (`main` = `b7538e8`).
+
+## Global Constraints
+
+- Như Phần 1:
+  - Node 22 type stripping: import có đuôi `.ts`, `import type`, không enum, namespace hay parameter property. Dùng pnpm, Biome, Vitest và TDD.
+  - Câu chữ trong app bằng tiếng Việt, comment code bằng tiếng Anh.
+  - Lọc test theo file bằng `pnpm --filter <pkg> test <tên>`, không chèn `--`.
+  - File mới trong `packages/engine/src/` được thêm `export * from "./<file>.ts"` vào `index.ts` ngay trong task tạo ra nó; giữ `ENGINE_VERSION`.
+  - Test có thân chỉ là comment `/* … */` là đặc tả. Người làm task phải viết đủ phần chuẩn bị và `expect` theo comment, và Step 2 phải thấy test đó đỏ.
+- Engine thuần: không đọc đồng hồ, không dùng số ngẫu nhiên. Hàm nhận `now: Date` hoặc ngày địa phương dạng `"YYYY-MM-DD"`. Ngày và tuần tính theo `Asia/Ho_Chi_Minh` (+07, không có giờ mùa hè); tuần bắt đầu thứ Hai 00:00 +07.
+- Ngoài phạm vi (brief):
+  - không ghi món, không kho món, không gọi AI, không nhập Apple Health;
+  - không check-in sáng (Phần 3), không thông báo đẩy (Phần 4);
+  - không TDEE thích nghi theo lượng ăn (A4), không ước % mỡ;
+  - không thêm dependency.
+
+  Giữ nguyên spec §8.1: "Không cộng calo hoạt động của Apple vào chỉ tiêu ăn."
+- Chỉ chạy khi có mạng (quyết định của chủ dự án). Chỉ tiêu, cân, check-in tuần, Tuần này và Tiến độ đều cần mạng; offline chỉ có màn tập và buổi tiếp theo đã lưu. Không đụng outbox, `syncOpSchema` hay Dexie.
+- Câu chữ tích cực, không trách. Spec §8.7: "Không dùng màu đỏ kiểu 'vượt calo'. Màn hình nào nhiều số cũng có nút ẩn số." Không bao giờ hứa "X kg vào ngày Y" (research 02 §1.6).
+- Định dạng số:
+  - kg hiển thị 1 chữ số thập phân qua `formatNumberVi` (dấu phẩy thập phân);
+  - kcal và gam là số nguyên, không có dấu phân cách nghìn ("2360 kcal").
+- "Vì sao?" (spec §7.8):
+  - con số nào người dùng thấy cũng có nút "Vì sao?" mở `WhySheet`;
+  - mỗi thẻ có 1–2 nguồn; nguồn nào cũng có DOI/PMID thật, hoặc là `forge("…")`.
+  - `Reason.params` không âm và đã làm tròn trong engine hoặc API. Hướng tăng/giảm đi qua param chữ `direction` ("giảm" | "tăng").
+- Giao diện: vùng bấm ≥ 44pt (`min-h-11`); mọi `<button>`/Konsta `Button` nằm trong `<form>` phải có `type`.
+- API:
+  - mỗi file route export `xRoutes(deps)`;
+  - mỗi route mới gắn `requireUser(deps), requireNotBlocked(deps)` theo từng route, không dùng `.use("*")`;
+  - đọc body qua `readBody`; giờ hiện tại lấy từ `deps.now()`;
+  - mount trong `apps/api/src/app.ts` trước `serveWeb`;
+  - thiếu hồ sơ trả 409 "Cần điền hồ sơ trước", như Phần 1.
+- DB:
+  - module schema mới được ghép vào `schema` trong `client.ts` và export ở `index.ts`;
+  - `user_id` có `onDelete: "cascade"`; numeric dùng `mode: "number"`;
+  - migration sinh bằng `pnpm --filter @forge/db db:generate --name part2_targets` (ra `0006_part2_targets`); commit file `.sql`, `meta/0006_snapshot.json` và entry trong journal.
+- Web:
+  - route mới là `_app.<slug>.tsx`, path không có dấu chấm; commit `routeTree.gen.ts` đã sinh lại;
+  - tiêu đề màn hình dùng `<Navbar title={<h1>…</h1>} />`;
+  - chữ "Tuần này" không được xuất hiện trong thẻ, link hay tờ "Vì sao?" nào mở từ màn Hôm nay, vì `media-motivation.test.tsx` kiểm `/Tuần này/` khi stats lỗi;
+  - Hôm nay chỉ có đúng một link tên "Cài đặt".
+- Commit dạng `type(scope): mô tả`, kèm trailer `Co-Authored-By: Claude Sonnet <noreply@anthropic.com>`. Trước mỗi commit chạy `pnpm check`, `pnpm typecheck` và test của các package vừa sửa.
+
+## Định nghĩa và hằng số
+
+Nhãn: [Brief] = chủ dự án đã duyệt; [Spec]; [Claude] = lựa chọn đổi được bằng một hằng số.
+
+### Hằng số (`packages/engine/src/constants.ts`, Task 3)
+
+```ts
+export const ENERGY = {
+  rho: 7700, // kcal per kg for gain and loss [Spec]
+  palMin: 1.4,
+  palMax: 2.4, // [Brief]; the spec said 2.1
+  palBase: { sedentary: 1.5, light: 1.65, moderate: 1.85, heavy: 2.1 },
+  palPerTrainingHour: 0.025, // gym hours/week count as moderate activity
+  floorKcal: { male: 1500, female: 1200 }, // [Spec]
+  deficitShare: 0.25,
+  deficitMaxKcal: 750,
+  deficitGentleKcal: 500, // lean, or goal is not "lose" [Spec]
+  mildRatePct: 0.25, // deficitCapMild => deficit <= 2.75 * W [Claude]
+  surplusShare: 0.2, // [Brief]; the spec said 5-10 %
+  loseRateMaxPct: 1.0,
+  loseRateLeanPct: 0.7,
+  gainRateMaxPct: 0.5,
+  gainRateAdvancedPct: 0.25,
+  leanBmi: 23, // lean := BMI < 23 && WHtR < 0.47 [Claude]
+  leanWhtr: 0.47,
+  underweightBmi: 18.5,
+} as const;
+export const MACROS = {
+  proteinGPerKg: { base: 1.6, deficit: 2.0, leanDeficit: 2.4, kidney: 0.8 },
+  proteinPerMealGPerKg: 0.4,
+  refBmi: 25, // BMI >= 30: protein from the weight at BMI 25
+  fatShare: 0.27,
+  fatMinGPerKg: 0.5,
+  fiberPer1000Kcal: 14,
+  fiberMinG: { male: 21, female: 18, maleFrom50: 20, femaleFrom50: 17 },
+} as const;
+export const WEIGHT = { minKg: 30, maxKg: 250, alpha: 0.1, outlierKg: 2.5, outlierShare: 0.03, rateDays: 14 } as const;
+export const CHECKIN = {
+  gain: 0.4, stepKcal: 150, deadBandKcal: 50, windowDays: 28, minSpanDays: 14,
+  minLast7: 4, minPoints: 8, gapDays: 7, transitionDays: 7, largeChangeKcal: 300,
+} as const;
+export const WARNING = { fastLossPct: 1.5, fastLossLowBmiPct: 1.0, lowBmi: 20, atFloorEvaluations: 3, fastLossEvaluations: 2 } as const;
+export const PROJECTION = { waterKg: 1.0, rateSdKgPerWeek: 0.16, weeks: [4, 8, 12] } as const;
+export const E1RM_GAIN_PCT_4W = { novice: [2, 8], intermediate: [1, 4], advanced: [0, 1.5] } as const;
+```
+
+### Công thức chỉ tiêu
+
+- **Tuổi:** năm theo giờ Việt Nam của `now` trừ `birthYear`.
+- **RMR, Mifflin đầy đủ** (W kg, H cm, A tuổi): `9.99W + 6.25H − 4.92A + (nam ? 166 : 0) − 161`. Chỉ Mifflin đi vào chỉ tiêu.
+- **Henry** (kết quả MJ × 239.006, H tính bằng mét), chỉ dùng làm dải:
+
+  | Giới | A < 30 | 30 ≤ A < 60 | A ≥ 60 |
+  |---|---|---|---|
+  | Nam | `0.0600W + 1.31H + 0.473` | `0.0476W + 2.26H − 0.574` | `0.0478W + 2.26H − 1.070` |
+  | Nữ | `0.0433W + 2.57H − 1.180` | `0.0342W + 2.10H − 0.0486` | `0.0356W + 1.76H + 0.0448` |
+
+- **Ganpule**, chỉ dùng làm dải: `(0.0481W + 0.0234H_cm − 0.0138A − c) × 1000/4.186`, với c = 0.4235 (nam), 0.9708 (nữ).
+- **PAL** = `clamp(palBase[jobActivity] + 0.025 × daysPerWeek × minutesPerSession / 60, 1.4, 2.4)`.
+- **Mức duy trì ban đầu:** `E0 = Math.round(mifflin × PAL)`. Dải = `round10(min(ba phương trình) × PAL)` đến `round10(max × PAL)`, với `round10(x) = Math.round(x / 10) * 10`.
+- **Cân W dùng để tính**, chọn theo thứ tự:
+  1. xu hướng ở lần cân được nhận gần nhất;
+  2. nếu chưa có xu hướng: lần cân được nhận gần nhất;
+  3. nếu chưa cân lần nào: `profiles.weight_kg`.
+- **BMI và gầy:** `BMI = W / (H/100)²`. "Gầy" (lean) khi BMI < 23, có vòng eo và eo/chiều cao < 0,47.
+- **Tốc độ hiệu lực r** (% cân nặng mỗi tuần, có dấu):
+  - giảm cân: bằng 0 nếu BMI < 18,5 hoặc có `noCalorieDeficit`; ngược lại `−min(rate, gầy ? 0.7 : 1.0, deficitCapMild ? 0.25 : ∞)`;
+  - tăng cân: `+min(rate, level === "advanced" ? 0.25 : 0.5)`;
+  - thể trạng đẹp: 0.
+- **Chênh mỗi ngày:** `b = 7700 × r × W / 100 / 7` kcal. ρ nhân với kg mỗi **ngày**: giảm 1%/tuần ở 70 kg cho −770, không phải −5390.
+- **`maxDeficit(E)`:**
+  - bằng 0 khi có `noCalorieDeficit`, hoặc khi giảm cân với BMI < 18,5;
+  - ngược lại là `min(0.25E, 750, (gầy || goal !== "lose") ? 500 : ∞, deficitCapMild ? 2.75W : ∞)`.
+- **Chuỗi kẹp `clampTarget(raw, { maintenanceKcal: E, prevKcal, exemptStep, ctx })`**, chạy đúng thứ tự:
+  1. (a) Nếu không được miễn và có `prevKcal`: kẹp vào `[prev − 150, prev + 150]`. Ghi nhãn `step`.
+  2. (b) `T ≥ E − maxDeficit`. Ghi nhãn `deficit`.
+  3. (c) `T ≤ 1.2E`. Ghi nhãn `surplus`.
+  4. (d) `T ≥ sàn` (nam 1500, nữ 1200). Ghi nhãn `floor`. Sàn luôn thắng, kể cả (a) và (c).
+
+  Trả về `lo = max(E − maxDeficit, sàn)`, `hi = 1.2E` và danh sách `bound` các bước đã thật sự đổi giá trị (theo thứ tự trên). `clampTarget` không làm tròn; nơi gọi làm tròn `round10` đúng một lần ở cuối, nên một giới hạn có thể lệch tối đa 5 kcal.
+- **Macro** (`T` là chỉ tiêu đã làm tròn):
+  - `refKg = BMI < 30 ? W : 25 × (H/100)²`;
+  - g đạm mỗi kg: 0.8 nếu `noHighProtein`; ngược lại 2.4 nếu `r < 0` và gầy, 2.0 nếu `r < 0`, còn lại 1.6;
+  - `P = round(g/kg × refKg)`;
+  - `F = round(max(0.27T/9, 0.5W))`;
+  - `C = max(0, round((T − 4P − 9F)/4))`;
+  - chất xơ: mức tốt `round(14T/1000)`; mức tối thiểu 21 (nam < 50 tuổi), 18 (nữ < 50), 20 (nam ≥ 50), 17 (nữ ≥ 50);
+  - đạm mỗi bữa `round(0.4 × refKg)`.
+- **BMI hiển thị:** 1 chữ số thập phân, xếp loại theo chính số đã làm tròn: < 18,5 thiếu cân; < 23 bình thường; < 25 thừa cân; ≥ 25 béo phì (Bộ Y tế 2022). **WHtR** = eo/chiều cao, 2 chữ số thập phân, nên dưới 0,5.
+
+### Xu hướng cân, số lệch và tốc độ hiển thị (Task 4)
+
+```
+accepted = weigh-ins with status ≠ "excluded", one per local day, sorted by day
+weightTrend: if accepted.length < 3 → []
+  trend = mean(first 3 kg); out = [{ day: accepted[2].day, kg: trend }]
+  for each consecutive pair (p, q) from accepted[2] on:
+    n = daysBetween(p.day, q.day)
+    for j = 1..n: x = p.kg + (q.kg − p.kg)·j/n; trend += 0.1·(x − trend); out.push({ day: p.day + j, kg: trend })
+  the series ends at the last accepted day ("giữ phẳng sau lần cân cuối")
+outlierRef(w, day, fallback): before = accepted days < day
+  → last weightTrend(before) point if any, else mean(before.kg) if any, else fallback (profile weight)
+isOutlier(kg, ref) = |kg − ref| > max(2.5, 0.03·ref)
+trendRate(series): D = last point; P = point at D − 14 days; null if P is missing
+  kgPerWeek = (D.kg − P.kg)/2; pctPerWeek = 100·kgPerWeek/D.kg
+```
+
+- Số lệch được lưu `excluded`, trừ khi người dùng xác nhận (`confirmed`). Cờ đã lưu không bao giờ được tính lại.
+- Mỗi ngày địa phương có đúng một lần cân. Cân lại trong ngày thì thay số cũ.
+
+### Bộ chỉnh tuần chỉ theo xu hướng cân (Task 5)
+
+**Mô hình.** Không có nhật ký ăn, nên lượng ăn được xấp xỉ bằng chỉ tiêu đã áp dụng hằng ngày. `E` là "mức duy trì theo cách bạn bám chỉ tiêu"; đây là chế độ dự phòng mà research 02 §1.4 gọi là "phương trình + huấn luyện chỉ theo xu hướng cân". `targetAt(records, d)` = `targetKcal` của dòng chưa hoàn tác mới nhất (theo thứ tự chèn) có `effectiveFrom ≤ d`.
+
+```
+evaluateWeek(m, records, weighIns, ctx):          // m = Monday "YYYY-MM-DD"; every inputs object also carries weightKg: ctx.weightKg
+prev = last record with undone = false; lcd = prev.largeChangeDay
+if ctx.limits.noCalorieDeficit:                   // freeze, research A9
+  E0 = maintenancePrior(ctx).kcal → status "paused_screening", E = E0, T = max(floor, round10(E0))
+start = max(m − 28, lcd + 7)                      // the 7 days after a large change are left out
+pts = accepted weigh-ins with start ≤ day ≤ m − 1
+for each consecutive pair (p, q) in pts: if q − p > 7 days → start = q.day   // a gap restarts the window
+pts = pts with day ≥ start
+hold "calibrating"     if start > m − 14                          inputs { readyFrom: mondayOnOrAfter(lcd + 21) }
+hold "few_weighins"    if accepted weigh-ins in [m − 7, m − 1] < 4 inputs { last7 }
+hold "too_little_data" if pts.length < 8 or last − first + 1 < 14 inputs { points, spanDays }
+  (a hold keeps T = prev.T and E = prev.E; checked in this order)
+s    = huberSlope(pts as { t: daysBetween(start, day), y: kg })   // kg/day
+Tbar = mean of targetAt(records, d) for d in [first.day, last.day − 1]  // intake on d moves weight d → d+1
+Ehat = Tbar − 7700·s
+E    = Math.round(prev.E + 0.4·(Ehat − prev.E))
+b    = balanceKcal(effectiveRate(ctx), ctx.weightKg)  // ctx.weightKg: the caller passes round2(trend at the last weigh-in before m)
+{ kcal: Tc, lo, hi, bound } = clampTarget(E + b, { maintenanceKcal: E, prevKcal: prev.T, exemptStep: false, ctx })
+if |Tc − prev.T| < 50 and lo ≤ prev.T ≤ hi → "on_track", T = prev.T   (E still updates)
+else → "adjusted", T = round10(Tc)
+largeChangeDay = |T − prev.T| > 300 ? m : lcd
+inputs = { windowStart: start, points, spanDays, slopeKgPerWeek: round3(7s), ratePct: round2(700s / ctx.weightKg),
+           meanTargetKcal: round1(Tbar), estimateKcal: Math.round(Ehat), weightKg: ctx.weightKg, bound: bound.join(",") }
+
+huberSlope: weights 1 → weighted least squares (a, b); repeat ≤ 50 times:
+  r = y − (a + b·t); s = max(0.3, 1.4826·median|r|); c = 1.345·s; w = |r| ≤ c ? 1 : c/|r|; refit
+  stop when |Δb| < 1e-9; return b
+```
+
+**Dòng đầu tiên, đổi mục tiêu, Hoàn tác, tuần bị bỏ:**
+
+- **`startRecord(ctx, today)`:** dùng khi user chưa có dòng nào. `E = E0`, `T = round10(clampTarget(E0 + b, { exemptStep: true }).kcal)`, `largeChangeDay = today`, `status = "calibrating"`, `inputs = { readyFrom, weightKg }`; có `noCalorieDeficit` thì đóng băng như trên.
+- **`goalChangeRecord(records, ctx, today)`:** dùng khi `goal` hoặc `ratePctPerWeek` của hồ sơ khác ảnh chụp trên dòng chưa hoàn tác mới nhất.
+  - Giữ `E` của dòng đó; `T = round10(clampTarget(E + b mới, { prevKcal: prev.T, exemptStep: true }).kcal)`.
+  - Có hiệu lực từ hôm nay, `largeChangeDay = today`, `status = "calibrating"`.
+  - Hai lần đổi trong cùng một ngày gộp vào một dòng.
+- **Hoàn tác:** chỉ được khi dòng `weekly` của tuần này có `status = "adjusted"` và là dòng mới nhất (tính cả dòng đã hoàn tác).
+  - Hoàn tác chỉ đánh dấu `undone`; `targetAt` bỏ qua dòng đó, nên T và E của dòng trước tự quay lại.
+  - Bấm Hoàn tác lần hai không có tác dụng gì.
+  - Tuần sau, cùng dữ liệu đó sẽ đề xuất lại đúng thay đổi ấy (W10).
+- **Mỗi tuần một lần, không chỉnh bù:** mỗi tuần chỉ đánh giá khi chưa có dòng nào, kể cả dòng đã hoàn tác, mang `weekStart` của tuần đó. Tuần không mở app thì không có dòng, không chỉnh bù, và không bao giờ cộng dồn n × 150 (W11).
+- **Kỷ nguyên:** một kỷ nguyên bắt đầu từ dòng `start` hoặc `goal_change` gần nhất. `hasEstimate` = có một dòng `weekly` chưa hoàn tác, nằm sau dòng đó, với status `adjusted` hoặc `on_track`. Dải dự báo chỉ hiện khi `hasEstimate`.
+- **Cảnh báo** (thay cho "cảnh báo năng lượng thấp" của spec §8.1; chỉ để hiển thị):
+  - `fast_loss`: hai dòng `weekly` có `inputs.ratePct` gần nhất đều < −1,5 (< −1,0 khi BMI < 20);
+  - `at_floor`: ba dòng `weekly` gần nhất đều đúng bằng mức sàn;
+  - `lean_cut`: đang giảm cân với BMI < 20.
+
+### Dải dự báo (Task 6)
+
+```
+r_plan = 100·7·(T − E)/(7700·W0)                 // %/week; the honest rate when a cap binds
+c(t)   = W0·(1 + r_plan/100)^t ; goal "lose": c(t) = max(c(t), 18.5·(H/100)²)
+h(t)   = 1.0 + 0.16·t                             // water/glycogen 1 kg + Hall & Chow 180 kcal/day SD ≈ 0.16 kg/week
+band at t = 4, 8, 12 weeks only: { weeks, low: c − h, mid: c, high: c + h } rounded to 1 decimal
+```
+
+### Quyết định của Claude và chỗ lệch so với bảng công thức đã soát
+
+1. **E0 không tính lại khi đổi buổi hoặc phút.**
+   - Dòng `start` được tạo ở lần mở Hôm nay đầu tiên sau khi Phần 2 lên; `E0` tính một lần từ cân lúc đó.
+   - Cài đặt chỉ sửa được số buổi và số phút. Hai trường này dời PAL tối đa ±0,1125, khoảng ±200 kcal ở RMR 1.750; bộ chỉnh tuần hấp thụ phần lệch sau khi hết hiệu chỉnh.
+   - Đường nâng cấp: khi `hasEstimate` còn false mà PAL đổi, chạy lại nhánh đổi mục tiêu.
+2. **Giới hạn an toàn (b)–(d) áp lại mỗi lần đọc**, khi có sàng lọc mới hoặc khi gầy đi, nên an toàn có hiệu lực ngay.
+   - Dòng đã lưu vẫn giữ số của bộ chỉnh, và `Tbar` dùng số đã lưu.
+   - Sai số tối đa là ΔT × số ngày bị ảnh hưởng / số ngày cửa sổ × 0,4, và chỉ xảy ra trong tuần sàng lọc đổi.
+3. **"Giảm chấn 7 ngày sau thay đổi lớn"** của brief được làm thành "bỏ hẳn 7 ngày đó khỏi cửa sổ", vì dịch chuyển nước và glycogen là một bậc nhảy chứ không phải nhiễu.
+4. **Bỏ bù trước của research A5**, vì không có lượng ăn thật. Không có cảnh báo chững riêng: bộ chỉnh tuần chính là phản ứng với chững.
+5. **Cân và vòng eo:** chỉ cân cho hôm nay, không nhập bù ngày cũ. Vòng eo sửa trong Cài đặt và nằm ở `profiles.waist_cm`; không có lịch sử eo, không nhắc đo eo mỗi 14 ngày.
+6. **Macro dùng cân lưu trên dòng chỉ tiêu** (`inputs.weightKg`), để chỉ tiêu không nhảy theo từng lần cân trong tuần.
+7. **e1RM trên Tiến độ** dùng `bestOf` (RIR bỏ trống tính như 0, bỏ hiệp 0 lần), không dùng `sessionE1rm` của luật chững (luật đó bỏ hiệp thiếu RIR).
+8. **Tuần này:**
+   - buổi `in_progress` không hiện;
+   - số buổi dự kiến = `min(số buổi của mẫu − số buổi done trong tuần, số ngày còn lại của tuần tính cả hôm nay)`;
+   - buổi dự kiến thứ hai trở đi coi như không có thể thao (`hoursSinceLastSport: null`).
+
+**Chờ chủ dự án xác nhận** (Task 1 ghi vào spec §18). Mỗi mục là một hằng số:
+
+- `palMax` 2,4 (spec ghi 2,1). Chỉ người "Lao động nặng" bị ảnh hưởng, 131–328 kcal/ngày.
+- `surplusShare` 0,2 (spec ghi "ăn dư 5–10%"). Người mới tăng 0,5%/tuần sẽ ăn dư 12,9%.
+- Đạm 2,4 g/kg tự áp khi gầy và đang giảm cân, trong khi Viện Dinh dưỡng khuyên dài hạn không quá 2 g/kg.
+- Béo 27% năng lượng (spec), trong khi trần của Viện Dinh dưỡng là 25%.
+- "Thâm hụt nhẹ" = giảm 0,25%/tuần, áp khi dùng insulin hoặc sulfonylurea mà chưa có xác nhận của bác sĩ.
+- Bệnh thận: đạm 0,8 g/kg.
+- "Gầy" := BMI < 23 và eo/chiều cao < 0,47, vì Phần 2 không có % mỡ.
+
+## Review Focus
+
+1. **Mốc thứ Hai 00:00 +07** (Chủ nhật 17:00Z), kể cả hai request đến cùng lúc: tạo đúng một dòng `weekly` cho tuần mới. Tuần không mở app thì không chỉnh bù. Test: Task 8 (mốc giờ và hai request song song), Task 5 (W11).
+2. **Cân lúc 6:30 sáng giờ Việt Nam** (23:30Z hôm trước), rồi cân lại trong ngày: lưu đúng ngày địa phương, lần sau thay lần trước, xu hướng không đếm trùng. Test: Task 8.
+3. **Người mới hoặc cân thưa** (0, 1, 2 lần cân, nghỉ cân 10 ngày):
+   - chỉ tiêu tính từ cân trong hồ sơ;
+   - xu hướng ghi "Cần 3 lần cân để có xu hướng.";
+   - biểu đồ 0–1 điểm không vỡ, không có dải dự báo;
+   - bộ chỉnh giữ nguyên kèm lý do rõ.
+
+   Test: Task 4, Task 5 (W7, W8), Task 10, Task 13.
+4. **Sàng lọc đổi giữa tuần** (mang thai, cho con bú), hoặc không có hay hỏng hàng sàng lọc: lần GET kế tiếp đã không còn thâm hụt, không đợi tới thứ Hai. Thiếu hàng hoặc `limits: []` thì coi như không giới hạn. Test: Task 8.
+5. **Đổi mục tiêu hoặc tốc độ giữa tuần**, kể cả đổi hai lần trong một ngày: chỉ tiêu mới có hiệu lực ngay, không bị trần ±150; Hoàn tác của tuần bị khoá; 3 tuần sau mới chỉnh tiếp. Test: Task 8, Task 5 (W9).
+
+---
+
+### Task 1: Docs: sửa spec và lộ trình theo quyết định "không ghi món"
+
+**Files:**
+- Modify: `docs/superpowers/specs/2026-10-28-forge-design.md`
+- Modify: `docs/superpowers/plans/2026-10-28-forge-roadmap.md`
+
+**Interfaces:** Không có code. Mỗi chỗ sửa trong spec đánh dấu **[Chủ dự án 2026-10-28]** (theo brief) hoặc **[Claude, Phần 2]**.
+
+- [ ] **Step 1: Sửa spec**
+
+  | Mục | Sửa thành |
+  |---|---|
+  | §1 | Câu "đặt chỉ tiêu ăn và giúp ghi món Việt thật nhanh" → "đặt chỉ tiêu calo và đạm mỗi ngày". |
+  | §4 G3 | "Không ghi món trong v1: chỉ tiêu calo và đạm mỗi ngày, cân buổi sáng, check-in tuần tự chỉnh calo theo xu hướng cân." |
+  | §7.2 | "Thẻ ăn" → "Thẻ chỉ tiêu: calo và đạm hôm nay, béo/tinh bột/chất xơ, nút 'Cân hôm nay', 'Vì sao?', nút ẩn số." |
+  | §7.5, §8.4 | Thêm dòng đầu: "Để sau, không làm trong v1." |
+  | §7.6 | Thêm: "Phần 2 làm riêng phần cân nặng: một lần cân cho mỗi ngày theo giờ Việt Nam, cân lại trong ngày thì thay số cũ." |
+  | §7.7 | Bỏ "calo trung bình và mức tuân thủ". "TDEE ước tính" → "mức duy trì ước tính theo xu hướng cân". Thời điểm → "tính ở lần mở app đầu tiên từ thứ Hai 00:00 (+07), dùng cân tới hết Chủ nhật; tuần không mở app thì không chỉnh bù". |
+  | §8.1 | Thay các gạch đầu dòng TDEE ban đầu, TDEE thích nghi, tốc độ, giới hạn, sàn bằng nội dung mục "Định nghĩa và hằng số" của plan này (giữ dòng "Không cộng calo hoạt động của Apple…"). |
+  | §8.5 | "Phát hiện chững cân… ghi ăn ≥ 80%…" → "Không có cảnh báo chững riêng: bộ chỉnh tuần là phản ứng với chững; tuần đặc biệt (Tết, đám cưới) thì bấm Hoàn tác." |
+  | §8.7 | "không thâm hụt quá mức nhẹ" → "mức nhẹ = giảm tối đa 0,25% cân nặng mỗi tuần". "không áp dụng mức đạm cao" → "đạm 0,8 g/kg, mức phù hợp do bác sĩ quyết định". |
+  | §11 | "Biểu đồ dùng Recharts" → "Biểu đồ vẽ bằng SVG inline, không thêm thư viện." |
+  | §12 | Thêm: "`weigh_ins` (một dòng mỗi ngày địa phương) và `energy_targets` (chỉ tiêu, mức duy trì, kết quả check-in tuần, Hoàn tác). Vòng eo vẫn ở `profiles.waist_cm`; `body_measurements`, `checkins_*`, `foods`, `food_logs*` để sau." |
+  | §14 | Phần 2 → "Mục tiêu và tiến độ: chỉ tiêu calo/đạm (RMR, PAL, macro, sàn, giới hạn sàng lọc), cân buổi sáng và xu hướng, check-in tuần tự chỉnh calo theo xu hướng cân, màn Tuần này, màn Tiến độ". Phần 4 bỏ "TDEE thích nghi, chỉnh calo, phát hiện chững" (đã làm ở Phần 2). |
+  | §15 | "Ghi món ≥ 4 ngày/tuần, mỗi món dưới 20 giây" → "Cân ≥ 4 ngày/tuần". |
+  | §18 (mới) | "## 18. Quyết định Phần 2 (2026-10-28)": trích nguyên văn hai câu của chủ dự án ở đầu plan này, thứ tự thẩm quyền, và danh sách "Chờ chủ dự án xác nhận". |
+
+- [ ] **Step 2: Sửa lộ trình**
+  - Hàng 2 thành `| 2 — Mục tiêu và tiến độ | Chỉ tiêu calo/đạm mỗi ngày, cân buổi sáng, check-in tuần tự chỉnh calo theo xu hướng cân, màn Tuần này, màn Tiến độ | \`2026-10-28-forge-part2-targets-progress.md\` |`.
+  - Danh sách "Phần 2 — Ăn uống" thay bằng 5 việc của brief, cộng một dòng "Để sau (chưa gán phần): ghi món, kho ~200 món, ảnh và mã vạch, màn đồng ý AI cho ghi món".
+  - Phần 4 mục 1 thành "Đã làm ở Phần 2 (chỉnh theo xu hướng cân, không cần ghi ăn)".
+- [ ] **Step 3: Kiểm tra** — `git diff --stat` chỉ có 2 file `.md`; đọc lại §8.1 và §14 cho khớp bảng hằng số.
+- [ ] **Step 4: Commit** `docs(spec): replace food logging with daily targets and weight-trend check-in`
+
+### Task 2: Content và engine: rule id mới, thẻ "Vì sao?", cách hiện param
+
+**Files:**
+- Modify: `packages/engine/src/domain.ts`: thêm 15 id vào cuối `ALL_RULE_IDS`.
+- Modify: `packages/content/src/evidence.ts`:
+  - thêm nguồn mới và 15 thẻ;
+  - sửa comment đầu file: nguồn mới lấy từ danh sách tham khảo research 02 và từ bảng nguồn đã đối chiếu qua Crossref/PubMed ngày 2026-10-28, có PMID.
+- Modify: `packages/content/src/explain.ts`: thêm `LEVEL_VI`, và nhánh `show()` cho `level` và `readyFrom`.
+- Test: `packages/content/test/evidence.test.ts`
+
+**Interfaces:**
+- **Produces, id mới:** `energy.maintenance`, `energy.rate`, `energy.caps`, `protein.target`, `macros.split`, `safety.limits`, `weight.trend`, `checkin.calibrating`, `checkin.weekly_adjust`, `progress.weight_band`, `progress.strength_range`, `progress.e1rm_trend`, `progress.lean_gain_range`, `progress.cut_expectation`, `body.measures`.
+- **Produces:** `LEVEL_VI: Record<Level, string>`:
+
+  | Level | Nhãn |
+  |---|---|
+  | `novice` | "mới tập (dưới 1 năm)" |
+  | `intermediate` | "đã tập đều 1–3 năm" |
+  | `advanced` | "tập trên 3 năm" |
+
+- **Nhánh `show()` mới:**
+  - `show("level", v)` trả `LEVEL_VI[v]`; giá trị lạ trả `undefined`, nên câu chứa nó bị bỏ.
+  - `show("readyFrom", "2026-11-23")` trả `"23/11"`; giá trị không khớp `^\d{4}-\d{2}-\d{2}$` trả `undefined`.
+- **Hợp đồng param:** cột Params dưới đây là hợp đồng. Task 5, 8 và 10 tạo đúng các tên này, đã làm tròn, không âm.
+
+**Nguồn mới** (citation · DOI · PMID · strength):
+
+| Hằng | citation | DOI | PMID | strength |
+|---|---|---|---|---|
+| MIFFLIN | Mifflin MD et al. 1990, Am J Clin Nutr | 10.1093/ajcn/51.2.241 | — | strong |
+| NNR_2023 | Cloetens L, Ellegård L 2023, Food Nutr Res (NNR 2023) | 10.29219/fnr.v67.10233 | — | moderate |
+| HELMS_2014 | Helms ER et al. 2014, J Int Soc Sports Nutr | 10.1186/1550-2783-11-20 | — | moderate |
+| JENSEN_2014 | Jensen MD et al. 2014, Circulation (AHA/ACC/TOS 2013) | 10.1161/01.cir.0000437739.71477.ee | — | strong |
+| MORTON_2018 | Morton RW et al. 2018, Br J Sports Med | 10.1136/bjsports-2017-097608 | — | strong |
+| LONGLAND_2016 | Longland TM et al. 2016, Am J Clin Nutr | 10.3945/ajcn.115.119339 | — | moderate |
+| THOMAS_2016 | Thomas DT et al. 2016, Med Sci Sports Exerc (ACSM/AND/DC) | 10.1249/MSS.0000000000000852 | — | strong |
+| KDIGO_2024 | KDIGO 2024 CKD guideline, Kidney Int | 10.1016/j.kint.2023.10.018 | — | strong |
+| TURICCHI | Turicchi J et al. 2020, PLoS One | 10.1371/journal.pone.0232152 | 32353079 | moderate |
+| BHUTANI | Bhutani S et al. 2017, Physiol Rep | 10.14814/phy2.13336 | 28676555 | weak |
+| HALL_CHOW | Hall KD, Chow CC 2011, Am J Clin Nutr | 10.3945/ajcn.111.014399 | 21562087 | moderate |
+| HALL_2011 | Hall KD et al. 2011, Lancet | 10.1016/S0140-6736(11)60812-X | 21872751 | moderate |
+| KRAEMER | Kraemer WJ, Ratamess NA 2004, Med Sci Sports Exerc | 10.1249/01.MSS.0000121945.36635.61 | 15064596 | weak |
+| GRGIC | Grgic J et al. 2020, Sports Med Open | 10.1186/s40798-020-00260-z | 32681399 | moderate |
+| LATELLA | Latella C et al. 2020, J Strength Cond Res | 10.1519/JSC.0000000000003657 | 32865942 | weak |
+| BENITO | Benito PJ et al. 2020, Int J Environ Res Public Health | 10.3390/ijerph17041285 | 32079265 | moderate |
+| HELMS_2023 | Helms ER et al. 2023, Sports Med Open | 10.1186/s40798-023-00651-y | 37914977 | weak |
+| MURPHY | Murphy C, Koehler K 2022, Scand J Med Sci Sports | 10.1111/sms.14075 | 34623696 | moderate |
+| GARTHE_2011 | Garthe I et al. 2011, Int J Sport Nutr Exerc Metab | 10.1123/ijsnem.21.2.97 | 21558571 | moderate |
+| TRAN_2026 | Tran et al. 2026, J ASEAN Fed Endocr Soc (QĐ 2892/QĐ-BYT) | 10.15605/jafes.041.02.5583 | — | moderate |
+| SATTAR_2026 | Sattar et al. 2026, J Endocrinol Invest (khung WHtR của NICE) | 10.1007/s40618-026-02883-7 | — | moderate |
+
+**Thẻ mới.** Mỗi thẻ có tối đa 2 nguồn. Câu có số liệu phải truy được về nguồn của chính thẻ đó; nếu không thì viết thành câu không có số, hoặc nằm trong chữ của `forge(…)`. Câu có `{param}` viết đúng như trong ngoặc kép. Mỗi thẻ có ít nhất một câu không có param, đúng với mọi người. Không câu nào chứa chữ "Tuần này" (thẻ mở được từ Hôm nay).
+
+| ruleId | titleVi | sources | Params | Nội dung bắt buộc |
+|---|---|---|---|---|
+| `energy.maintenance` | Mức duy trì | MIFFLIN, NNR_2023 | `kcal, prior, rmr, pal, low, high` | RMR theo Mifflin-St Jeor nhân hệ số vận động (PAL). PAL = mức theo công việc + 0,025 cho mỗi giờ tập mỗi tuần (NNR 2023), giới hạn 1,4–2,4. "Các phương trình khác cho khoảng {low}–{high} kcal." "Mức duy trì Forge đang dùng là {kcal} kcal." Công thức chỉ đúng trung bình nên Forge chỉnh lại theo xu hướng cân mỗi tuần. Không cộng calo hoạt động của đồng hồ hay Apple. |
+| `energy.rate` | Tốc độ thay đổi cân | HELMS_2014, `forge("giảm tối đa 1% cân nặng/tuần, 0,7% khi gầy; tăng tối đa 0,5%/tuần, 0,25% khi tập trên 3 năm; 7.700 kcal mỗi kg")` | `direction, ratePct, kgPerWeek, balance` | Helms 2014: giảm 0,5–1% cân nặng mỗi tuần giúp người tập tạ giữ cơ. "Mục tiêu của bạn là {direction} khoảng {ratePct}% cân nặng mỗi tuần, tức khoảng {kgPerWeek} kg." "Vì vậy chỉ tiêu chênh {balance} kcal mỗi ngày so với mức duy trì." "Với mục tiêu thể trạng đẹp, chỉ tiêu bằng mức duy trì." |
+| `energy.caps` | Giới hạn an toàn | JENSEN_2014, `forge("thâm hụt tối đa min(25% mức duy trì; 750 kcal), 500 kcal khi gầy hoặc không giảm cân; ăn dư tối đa 20%; sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần hai tuần liền, ở mức sàn quá 2 tuần, hoặc BMI dưới 20 mà vẫn giảm cân")` | `floor` | Hướng dẫn AHA/ACC/TOS 2013 kê 1.200–1.500 kcal (nữ) và 1.500–1.800 kcal (nam) cho người thừa cân đang giảm cân; Forge lấy đầu dưới làm sàn. "Sàn của bạn là {floor} kcal." Sàn luôn thắng mọi giới hạn khác. |
+| `protein.target` | Đạm mỗi ngày | MORTON_2018, LONGLAND_2016 | `gPerKg, grams, perMeal` | Morton 2018: lợi ích của đạm với cơ khi tập tạ chững lại ở khoảng 1,6 g/kg. Longland 2016: khi thâm hụt nhiều, 2,4 g/kg giữ và tăng khối nạc tốt hơn 1,2 g/kg. Mức của Forge: 1,6 khi ăn duy trì hoặc dư; 2,0 khi thâm hụt; 2,4 khi gầy và đang giảm cân (mức này vượt khuyến nghị dài hạn tối đa 2 g/kg của Viện Dinh dưỡng). "Hôm nay bạn cần khoảng {grams} g đạm ({gPerKg} g/kg)." "Chia 3–4 bữa, mỗi bữa khoảng {perMeal} g." |
+| `macros.split` | Béo, tinh bột, chất xơ | THOMAS_2016, `forge("béo 27% năng lượng, tối thiểu 0,5 g/kg; tinh bột là phần còn lại; chất xơ 14 g mỗi 1.000 kcal, tối thiểu 21 g (nam), 18 g (nữ), 20/17 g từ 50 tuổi")` | `fat, carb, fiber, fiberMin` | Thomas 2016 (ACSM/AND/DC): tinh bột là nhiên liệu chính cho buổi tập; chất béo theo khuyến nghị sức khỏe chung (câu không có số). Viện Dinh dưỡng khuyên tinh bột chiếm 50–65% năng lượng; khi ăn nhiều đạm để giảm cân thì phần này thường thấp hơn. "Hôm nay: béo {fat} g, tinh bột {carb} g, chất xơ ít nhất {fiberMin} g, tốt nhất {fiber} g." |
+| `safety.limits` | Giới hạn theo sức khỏe | KDIGO_2024, `forge("mang thai hoặc cho con bú: không thâm hụt; insulin/sulfonylurea chưa có xác nhận bác sĩ: giảm tối đa 0,25%/tuần; bệnh thận: đạm 0,8 g/kg")` | — | KDIGO 2024: người bệnh thận mạn nên ăn khoảng 0,8 g đạm mỗi kg. Liệt kê ba quy tắc sàng lọc. Mức phù hợp do bác sĩ quyết định. Forge hỗ trợ tập luyện và dinh dưỡng, không thay tư vấn y tế. |
+| `weight.trend` | Cân nặng xu hướng | TURICCHI, `forge("làm mượt EMA α = 0,1 từ lần cân thứ 3; tốc độ theo độ dốc 14 ngày; hỏi lại số lệch quá max(2,5 kg; 3%)")` | `trendKg, direction, rateKg` | Turicchi 2020: cân dao động khoảng 0,35% trong tuần, tăng cuối tuần và giảm vào ngày thường. "Cân xu hướng của bạn là {trendKg} kg." "Hai tuần qua bạn {direction} khoảng {rateKg} kg mỗi tuần." Cách cân: buổi sáng, sau khi đi vệ sinh, trước khi ăn, ít nhất 4 ngày mỗi tuần. |
+| `checkin.calibrating` | Đang hiệu chỉnh | BHUTANI, `forge("chờ đủ 14 ngày cân, ≥ 4 lần cân trong 7 ngày gần nhất và ≥ 8 lần trong cửa sổ; bỏ 7 ngày sau khi chỉ tiêu đổi lớn; khoảng trống > 7 ngày thì bắt đầu lại")` | `readyFrom, last7, spanDays` | Bhutani 2017: khi ăn uống ổn định, thay đổi cân sau 2 tuần có độ lệch chuẩn khoảng 1,2 kg, và phần lớn là nước và khối nạc. "Forge bắt đầu chỉnh sớm nhất từ thứ Hai {readyFrom}." "7 ngày qua có {last7} lần cân; Forge cần ít nhất 4." "Dữ liệu cân mới trải {spanDays} ngày; Forge cần ít nhất 14." Đổi mục tiêu thì Forge hiệu chỉnh lại từ đầu. |
+| `checkin.weekly_adjust` | Chỉnh calo hằng tuần | HALL_CHOW, `forge("độ dốc Huber trên cân thô 14–28 ngày; hệ số 0,4; bước tối đa ±150 kcal/ngày mỗi tuần; bỏ qua thay đổi dưới 50 kcal")` | `from, to, kept` | Hall & Chow 2011: muốn ước chênh lệch năng lượng với khoảng tin cậy 95% dưới 300 kcal/ngày thì phải cân hằng ngày hơn 28 ngày, nên Forge chỉnh từng bước nhỏ. "Từ thứ Hai, chỉ tiêu đổi từ {from} kcal thành {to} kcal." "Tốc độ đang gần mục tiêu nên chỉ tiêu giữ {kept} kcal." |
+| `progress.weight_band` | Dự báo là một dải | HALL_2011, `forge("dải ±(1 kg + 0,16 kg mỗi tuần), chỉ tới 12 tuần")` | `weeks, low, high` | Hall 2011: cân phản ứng chậm với thay đổi năng lượng, khoảng 1 năm mới đi được nửa chặng tới mức ổn định mới. Forge không đưa con số vào một ngày cụ thể. "Theo chỉ tiêu hiện tại, sau {weeks} tuần cân xu hướng có thể nằm trong khoảng {low}–{high} kg." Đây là khoảng tham khảo, không phải lời hứa. |
+| `progress.strength_range` | Sức mạnh tăng nhanh cỡ nào? | KRAEMER, `forge("dải e1RM mỗi 4 tuần: mới tập 2–8%, đã tập đều 1–3 năm 1–4%, trên 3 năm 0–1,5%")` | `level, range` | Kraemer & Ratamess 2004: sức mạnh tăng khoảng 40% ở người chưa tập, 16–20% ở người đã tập, 10% ở người tập lâu và 2% ở vận động viên ưu tú, trong các nghiên cứu dài từ 4 tuần tới 2 năm; ở các nghiên cứu 11–16 tuần, phần lớn mức tăng nằm trong 4–8 tuần đầu. Mức tăng khác nhau nhiều giữa người với người. "Với trình độ {level}, dải tham khảo của Forge là {range} mỗi 4 tuần nếu tập đều." |
+| `progress.e1rm_trend` | Xu hướng e1RM | GRGIC, LATELLA | `exercise, e1rm` | e1RM là mức tạ tối đa ước tính cho 1 lần, tính từ tạ, số lần và RIR (RIR bỏ trống tính như 0). Grgic 2020: 1RM đo lại thường lệch khoảng 4%. Latella 2020: VĐV powerlifting chỉ tăng khoảng 1% mỗi tháng. Vì vậy nên nhìn xu hướng qua nhiều tuần. "e1RM gần nhất của bạn ở bài {exercise} là khoảng {e1rm} kg." |
+| `progress.lean_gain_range` | Tăng cơ nhanh cỡ nào? | BENITO, HELMS_2023 | `rate` | App không đo được cơ. Benito 2020: các chương trình tập tạ dài trung bình khoảng 10 tuần làm khối cơ nam giới tăng trung bình khoảng 1,5 kg (1,3–1,8). Helms 2023: ở người đã tập, ăn dư nhiều hơn chủ yếu thêm mỡ. "Tốc độ tăng cân mục tiêu của bạn là {rate}% cân nặng mỗi tuần." Theo dõi cả vòng eo và e1RM. |
+| `progress.cut_expectation` | Giảm cân mà vẫn giữ sức | MURPHY, GARTHE_2011 | `rate` | Murphy 2022: thâm hụt khoảng 500 kcal/ngày làm mất mức tăng khối nạc khi tập tạ, nhưng sức mạnh vẫn tăng tương đương. Garthe 2011: nhóm giảm khoảng 0,7%/tuần tăng khối nạc khoảng 2%, nhóm giảm khoảng 1%/tuần thì không. Giữ được mức tạ là kết quả tốt. "Tốc độ giảm mục tiêu của bạn là {rate}% cân nặng mỗi tuần." |
+| `body.measures` | BMI và vòng eo | TRAN_2026, SATTAR_2026 | `bmi, whtr` | Ngưỡng BMI của Bộ Y tế 2022: dưới 18,5 thiếu cân, 18,5–22,9 bình thường, 23–24,9 thừa cân, từ 25 béo phì. NICE: tỉ lệ eo/chiều cao nên dưới 0,5. "BMI của bạn là {bmi}." "Tỉ lệ eo/chiều cao của bạn là {whtr}." Chỉ số chỉ để theo dõi, không chấm điểm ngoại hình. |
+
+- [ ] **Step 1: Viết test lỗi** (thêm vào `evidence.test.ts`; các test sẵn có đã kiểm 1–2 nguồn và thân không param cho mọi id)
+
+```ts
+it("renders the Part 2 params in Vietnamese", () => {
+  expect(explain({ ruleId: "checkin.calibrating", params: { readyFrom: "2026-11-23" } }).bodyVi).toContain("23/11");
+  const s = explain({ ruleId: "progress.strength_range", params: { level: "novice", range: "2–8%" } }).bodyVi;
+  expect(s).toContain("mới tập (dưới 1 năm)");
+  expect(s).toContain("2–8%");
+  expect(explain({ ruleId: "progress.strength_range", params: { level: "nope", range: "2–8%" } }).bodyVi).not.toContain("nope");
+  expect(explain({ ruleId: "energy.maintenance", params: { kcal: 2801, pal: 1.6 } }).bodyVi).toContain("2801 kcal");
+  expect(explain({ ruleId: "checkin.weekly_adjust", params: { from: 2360, to: 2240 } }).bodyVi).toContain("từ 2360 kcal thành 2240 kcal");
+  expect(explain({ ruleId: "checkin.weekly_adjust", params: { kept: 2170 } }).bodyVi).not.toContain("thành");
+  expect(explain({ ruleId: "weight.trend", params: { trendKg: 79.8 } }).bodyVi).toContain("79,8 kg");
+});
+it("cites a resolvable DOI or a Forge heuristic on every Part 2 card and never says 'Tuần này'", () => {
+  /* for each of the 15 new ids: 1 ≤ sources.length ≤ 2; each source is heuristic or has doi matching /^10\.\d{4,9}\//;
+     titleVi and bodyVi do not match /Tuần này/ */
+});
+```
+
+- [ ] **Step 2: Chạy test, thấy lỗi** — `pnpm --filter @forge/content test evidence` (`pnpm typecheck` cũng đỏ cho tới khi đủ 15 thẻ).
+- [ ] **Step 3: Thêm id, nguồn, thẻ, `LEVEL_VI` và nhánh `show()`.**
+- [ ] **Step 4: Chạy test thấy qua** — `pnpm --filter @forge/content test`, `pnpm --filter @forge/engine test`, `pnpm check`, `pnpm typecheck`.
+- [ ] **Step 5: Commit** `feat(content): add evidence cards for targets, weigh-ins and progress`
+
+### Task 3: Engine: giờ địa phương và chỉ tiêu năng lượng
+
+**Files:**
+- Modify: `packages/engine/src/time.ts`, `packages/engine/src/constants.ts` (khối hằng số ở trên), `packages/engine/src/index.ts`
+- Create: `packages/engine/src/energy.ts`
+- Test: `packages/engine/test/time.test.ts`, `packages/engine/test/energy.test.ts`, `packages/engine/test/constants.test.ts`
+
+**Interfaces:**
+- **Consumes:** `Goal`, `Level` (domain.ts); `weekStartLocal`.
+- **Produces (`time.ts`):**
+  - `localDate(at: Date): string` dùng lại formatter `VN_DATE`;
+  - `localMidnight(day: string): Date` = `new Date(\`${day}T00:00:00+07:00\`)`;
+  - `addDays(day: string, n: number): string`;
+  - `daysBetween(from: string, to: string): number`;
+  - `mondayOnOrAfter(day: string): string`.
+- **Produces (`energy.ts`), kiểu dữ liệu:**
+
+```ts
+export type Sex = "male" | "female";
+export type JobActivity = "sedentary" | "light" | "moderate" | "heavy";
+export interface NutritionLimits { noCalorieDeficit: boolean; deficitCapMild: boolean; noHighProtein: boolean }
+export interface EnergyContext {
+  sex: Sex; age: number; heightCm: number; weightKg: number; waistCm: number | null;
+  jobActivity: JobActivity; daysPerWeek: number; minutesPerSession: number;
+  goal: Goal; ratePctPerWeek: number; level: Level; limits: NutritionLimits;
+}
+export type ClampBound = "step" | "deficit" | "surplus" | "floor";
+export type BmiBand = "under" | "normal" | "over" | "obese";
+export interface Macros { proteinG: number; proteinGPerKg: number; proteinPerMealG: number; fatG: number; carbG: number; fiberG: number; fiberMinG: number }
+```
+
+- **Produces (`energy.ts`), hàm:**
+  - `nutritionLimits(raw: unknown): NutritionLimits`: mỗi cờ là `=== true`; thiếu hàng, `[]` hay giá trị lạ đều cho `false` (R8).
+  - `ageFrom(birthYear: number, now: Date): number`
+  - `rmr(ctx): { mifflin: number; henry: number; ganpule: number }`
+  - `pal(job: JobActivity, daysPerWeek: number, minutesPerSession: number): number`
+  - `maintenancePrior(ctx): { kcal: number; low: number; high: number }`
+  - `bmi(weightKg: number, heightCm: number): number`
+  - `bmiBand(bmi: number): BmiBand`
+  - `isLean(ctx): boolean`
+  - `effectiveRate(ctx): number`
+  - `balanceKcal(ratePct: number, weightKg: number): number` (không làm tròn)
+  - `maxDeficit(ctx, maintenanceKcal: number): number`
+  - `clampTarget(raw: number, x: { maintenanceKcal: number; prevKcal: number | null; exemptStep: boolean; ctx: EnergyContext }): { kcal: number; lo: number; hi: number; bound: ClampBound[] }`
+  - `round10(x: number): number`
+  - `initialTarget(ctx): { kcal: number; bound: ClampBound[] }`: bằng `round10(clampTarget(E0 + b, { exemptStep: true, prevKcal: null }))`, giữ `bound` của lần kẹp.
+  - `macroTargets(kcal: number, ctx: EnergyContext): Macros`
+
+- [ ] **Step 1: Viết test lỗi**
+
+```ts
+// time.test.ts
+it("converts instants to Vietnam local days and back", () => {
+  expect(localDate(new Date("2026-10-25T16:59:59Z"))).toBe("2026-10-25");
+  expect(localDate(new Date("2026-10-25T17:00:00Z"))).toBe("2026-10-26");
+  expect(localMidnight("2026-10-26").toISOString()).toBe("2026-10-25T17:00:00.000Z");
+  expect(addDays("2026-12-28", 7)).toBe("2027-01-04");
+  expect(addDays("2026-11-02", -28)).toBe("2026-10-05");
+  expect(daysBetween("2026-11-09", "2026-11-22")).toBe(13);
+  expect(mondayOnOrAfter("2026-11-23")).toBe("2026-11-23");
+  expect(mondayOnOrAfter("2026-11-25")).toBe("2026-11-30");
+});
+
+// energy.test.ts
+const NONE = { noCalorieDeficit: false, deficitCapMild: false, noHighProtein: false };
+const A: EnergyContext = { sex: "male", age: 30, heightCm: 175, weightKg: 80, waistCm: 88, jobActivity: "sedentary",
+  daysPerWeek: 4, minutesPerSession: 60, goal: "lose", ratePctPerWeek: 0.5, level: "intermediate", limits: NONE };
+const C: EnergyContext = { ...A, sex: "female", age: 60, heightCm: 148, weightKg: 48, waistCm: 75, minutesPerSession: 45, ratePctPerWeek: 1 };
+const D: EnergyContext = { ...A, heightCm: 170, weightKg: 70, waistCm: 85, jobActivity: "light", daysPerWeek: 5, ratePctPerWeek: 1 };
+const B: EnergyContext = { ...A, sex: "female", age: 25, heightCm: 158, weightKg: 52, waistCm: 66, ratePctPerWeek: 1 };
+const G: EnergyContext = { ...A, age: 22, heightCm: 172, weightKg: 60, waistCm: 72, daysPerWeek: 5, goal: "gain", ratePctPerWeek: 0.5, level: "novice" };
+
+it.each([
+  [A, 1750.35, 1718.21, 1697.44],
+  [{ ...A, sex: "female", age: 25, heightCm: 158, weightKg: 52 }, 1222.98, 1226.63, 1166.41],
+  [C, 948.32, 1041.68, 949.16],
+  [{ ...A, heightCm: 170, weightKg: 70 }, 1619.2, 1577.44, 1554.59],
+  [{ ...A, age: 29, heightCm: 168, weightKg: 62 }, 1531.7, 1528.16, 1454.78], // Henry 18–30 band
+] as const)("RMR Mifflin/Henry/Ganpule %#", (ctx, mifflin, henry, ganpule) => {
+  const r = rmr(ctx);
+  expect(r.mifflin).toBeCloseTo(mifflin, 2); expect(r.henry).toBeCloseTo(henry, 2); expect(r.ganpule).toBeCloseTo(ganpule, 2);
+});
+it("maps the job and gym hours onto PAL within 1.4–2.4", () => {
+  expect(pal("sedentary", 4, 60)).toBeCloseTo(1.6, 10); expect(pal("sedentary", 4, 45)).toBeCloseTo(1.575, 10);
+  expect(pal("light", 5, 60)).toBeCloseTo(1.775, 10); expect(pal("moderate", 5, 90)).toBeCloseTo(2.0375, 10);
+  expect(pal("heavy", 5, 90)).toBeCloseTo(2.2875, 10); expect(pal("heavy", 5, 300)).toBe(2.4);
+  expect(maintenancePrior(A)).toEqual({ kcal: 2801, low: 2720, high: 2800 });
+});
+it.each([
+  // id, ctx, E0, kcal, bound, macros [P, F, C, fiber, fiberMin]
+  ["T1", A, 2801, 2360, [], [160, 71, 270, 33, 21]],
+  ["T2", C, 1494, 1200, ["deficit", "floor"], [96, 36, 123, 17, 17]],
+  ["T2b lean", { ...C, waistCm: 68 }, 1494, 1200, ["floor"], [115, 36, 104, 17, 17]],
+  ["T3", D, 2874, 2160, ["deficit"], [140, 65, 254, 30, 21]],
+  ["T3b mild", { ...D, limits: { ...NONE, deficitCapMild: true } }, 2874, 2680, [], [140, 80, 350, 38, 21]],
+  ["T4 lean 1.0→0.7", B, 1957, 1560, [], [125, 47, 159, 22, 18]],
+  ["T5 gain novice", G, 2553, 2880, [], [96, 86, 431, 40, 21]],
+  ["T5b gain advanced", { ...G, level: "advanced" }, 2553, 2720, [], [96, 82, 400, 38, 21]],
+  ["T6 recomp", { ...A, goal: "recomp", ratePctPerWeek: 0 }, 2801, 2800, [], [128, 84, 383, 39, 21]],
+  ["T7 heavy 5×90", { ...A, jobActivity: "heavy", daysPerWeek: 5, minutesPerSession: 90, goal: "gain", ratePctPerWeek: 0.25 }, 4004, 4220, [], null],
+  ["T8 kidney", { ...A, limits: { ...NONE, noHighProtein: true } }, 2801, 2360, [], [64, 71, 366, 33, 21]],
+] as const)("%s start target", (_, ctx, e0, kcal, bound, m) => {
+  expect(maintenancePrior(ctx).kcal).toBe(e0);
+  const t = initialTarget(ctx);
+  expect(t.kcal).toBe(kcal); expect(t.bound).toEqual(bound);
+  if (m) expect(macroTargets(t.kcal, ctx)).toMatchObject({ proteinG: m[0], fatG: m[1], carbG: m[2], fiberG: m[3], fiberMinG: m[4] });
+});
+it("converts %BW per week with kg per day, never kg per week", () => {
+  expect(balanceKcal(-1, 70)).toBeCloseTo(-770, 6); expect(balanceKcal(-0.5, 80)).toBeCloseTo(-440, 6);
+});
+it("caps rates and deficits by lean, level, screening and BMI", () => {
+  expect(effectiveRate(B)).toBe(-0.7);                                   // lean caps 1.0 → 0.7
+  expect(effectiveRate({ ...G, level: "advanced" })).toBe(0.25);
+  expect(effectiveRate({ ...D, limits: { ...NONE, deficitCapMild: true } })).toBe(-0.25);
+  expect(effectiveRate({ ...A, weightKg: 56.5 })).toBe(0);               // BMI 18.4 and lose
+  expect(effectiveRate({ ...A, limits: { ...NONE, noCalorieDeficit: true } })).toBe(0);
+  expect(maxDeficit(A, 2801)).toBeCloseTo(700.25, 6);
+  expect(maxDeficit({ ...A, goal: "recomp", ratePctPerWeek: 0 }, 2801)).toBe(500);
+  expect(maxDeficit({ ...D, limits: { ...NONE, deficitCapMild: true } }, 2874)).toBeCloseTo(192.5, 6);
+  expect(maxDeficit({ ...A, limits: { ...NONE, noCalorieDeficit: true } }, 2801)).toBe(0);
+});
+it("clamps the weekly step first and lets the floor win last", () => {
+  expect(clampTarget(2000, { maintenanceKcal: 2681, prevKcal: 2360, exemptStep: false, ctx: A })).toMatchObject({ kcal: 2210, bound: ["step"] });
+  const f = clampTarget(1000, { maintenanceKcal: 1494, prevKcal: 1000, exemptStep: false, ctx: C });
+  expect(f.kcal).toBe(1200); expect(f.bound).toContain("floor");
+});
+it("reads screening limits defensively", () => {
+  expect(nutritionLimits(undefined)).toEqual(NONE); expect(nutritionLimits([])).toEqual(NONE);
+  expect(nutritionLimits({ noCalorieDeficit: "yes" })).toEqual(NONE);
+  expect(nutritionLimits({ noCalorieDeficit: true, deficitCapMild: true, noHighProtein: true, moderateOnly: true }))
+    .toEqual({ noCalorieDeficit: true, deficitCapMild: true, noHighProtein: true });
+});
+it("ages by the Vietnam calendar year and bands BMI on the shown value", () => {
+  expect(ageFrom(1996, new Date("2026-12-31T16:59:00Z"))).toBe(30);
+  expect(ageFrom(1996, new Date("2026-12-31T17:00:00Z"))).toBe(31);
+  expect([18.44, 18.49, 22.96, 24.94, 25].map(bmiBand)).toEqual(["under", "normal", "over", "over", "obese"]);
+  expect([isLean(B), isLean(C), isLean({ ...C, waistCm: 68 }), isLean({ ...B, waistCm: null })]).toEqual([true, false, true, false]);
+});
+
+// constants.test.ts
+it("keeps the owner-brief overrides of the spec", () => {
+  expect(ENERGY.palMax).toBe(2.4); // spec said 2.1
+  expect(ENERGY.surplusShare).toBe(0.2); // spec said 5–10 %
+});
+```
+
+- [ ] **Step 2: Chạy test, thấy lỗi** — `pnpm --filter @forge/engine test energy` (rồi `time`, `constants`).
+- [ ] **Step 3: Viết `time.ts` (thêm hàm), hằng số, `energy.ts`; re-export.**
+- [ ] **Step 4: Chạy test thấy qua; `pnpm check`, `pnpm typecheck`.**
+- [ ] **Step 5: Commit** `feat(engine): compute daily energy and macro targets`
+
+### Task 4: Engine: xu hướng cân và số đo lệch
+
+**Files:**
+- Create: `packages/engine/src/weight.ts`
+- Modify: `packages/engine/src/index.ts`
+- Test: `packages/engine/test/weight.test.ts`
+
+**Interfaces:**
+- **Consumes:** `addDays`, `daysBetween` (Task 3); `WEIGHT`.
+- **Produces:**
+
+```ts
+export type WeighInStatus = "ok" | "confirmed" | "excluded";
+export interface WeighIn { day: string; kg: number; status: WeighInStatus }
+export function accepted(weighIns: readonly WeighIn[]): WeighIn[];
+export function weightTrend(weighIns: readonly WeighIn[]): Array<{ day: string; kg: number }>; // unrounded
+export function currentWeight(weighIns: readonly WeighIn[], fallbackKg: number): number;   // unrounded
+export function outlierRef(weighIns: readonly WeighIn[], day: string, fallbackKg: number): number;
+export function isOutlier(kg: number, refKg: number): boolean;
+export function trendRate(series: Array<{ day: string; kg: number }>): { kgPerWeek: number; pctPerWeek: number } | null;
+export function isPlausibleWeight(kg: number): boolean; // 30 ≤ kg ≤ 250
+```
+
+- [ ] **Step 1: Viết test lỗi**
+
+```ts
+const w = (day: string, kg: number, status: WeighInStatus = "ok"): WeighIn => ({ day, kg, status });
+const E1 = [w("2026-11-02", 80), w("2026-11-03", 79.6), w("2026-11-04", 80.2), w("2026-11-05", 79.5), w("2026-11-07", 79.1)];
+it("E1: starts at the mean of three and interpolates a missing day", () => {
+  const t = weightTrend(E1);
+  expect(t.map((p) => p.day)).toEqual(["2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07"]);
+  [79.9333, 79.89, 79.831, 79.7579].forEach((kg, i) => expect(t[i]!.kg).toBeCloseTo(kg, 4));
+});
+it("E1: flags 82.9 kg, then excludes or accepts it as the user says", () => {
+  const ref = outlierRef(E1, "2026-11-08", 80);
+  expect(ref).toBeCloseTo(79.7579, 4); expect(isOutlier(82.9, ref)).toBe(true); expect(isOutlier(79.4, ref)).toBe(false);
+  const ex = weightTrend([...E1, w("2026-11-08", 82.9, "excluded"), w("2026-11-09", 79.4)]);
+  expect(ex.at(-2)!.kg).toBeCloseTo(79.7071, 4); expect(ex.at(-1)!.kg).toBeCloseTo(79.6764, 4);
+  const ok = weightTrend([...E1, w("2026-11-08", 82.9, "confirmed"), w("2026-11-09", 79.4)]);
+  expect(ok.at(-2)!.kg).toBeCloseTo(80.0721, 4); expect(ok.at(-1)!.kg).toBeCloseTo(80.0049, 4);
+});
+it("E2: a confirmed drop after a 3-week gap is followed without asking again", () => {
+  const month = Array.from({ length: 30 }, (_, i) => w(addDays("2026-11-01", i), 80));
+  const t = weightTrend([...month, w("2026-12-22", 76.8, "confirmed")]);
+  expect(t.at(-1)!.kg).toBeCloseTo(77.9802, 4);
+  expect(isOutlier(76.7, t.at(-1)!.kg)).toBe(false);
+});
+it("E3: with no trend the profile weight is the reference, then the mean of earlier weigh-ins", () => {
+  expect(isOutlier(70.5, outlierRef([], "2026-11-02", 80))).toBe(true);
+  expect(outlierRef([w("2026-11-02", 70.5, "confirmed")], "2026-11-03", 80)).toBe(70.5);
+});
+it("E4: the displayed 14-day rate lags a steady −0.35 kg/week loss", () => {
+  const ramp = Array.from({ length: 45 }, (_, i) => w(addDays("2026-11-02", i), Math.round((80 - 0.05 * i) * 100) / 100));
+  const at = (day: string) => trendRate(weightTrend(ramp.filter((x) => x.day <= day)))!.kgPerWeek;
+  expect(at("2026-11-18")).toBeCloseTo(-0.196, 3); expect(at("2026-11-25")).toBeCloseTo(-0.276, 3);
+  expect(at("2026-12-02")).toBeCloseTo(-0.315, 3); expect(at("2026-12-16")).toBeCloseTo(-0.342, 3);
+  expect(trendRate(weightTrend(ramp.slice(0, 16)))).toBeNull(); // D − 14 is before the first trend day
+});
+it("handles 0, 1 and 2 weigh-ins without a trend", () => {
+  expect(weightTrend([])).toEqual([]); expect(weightTrend(E1.slice(0, 2))).toEqual([]);
+  expect(currentWeight([], 80)).toBe(80); expect(currentWeight(E1.slice(0, 2), 80)).toBe(79.6);
+  expect(currentWeight(E1, 80)).toBeCloseTo(79.7579, 4);
+  expect([29.99, 30, 250, 250.01].map(isPlausibleWeight)).toEqual([false, true, true, false]);
+});
+```
+
+- [ ] **Step 2: Chạy test, thấy lỗi** — `pnpm --filter @forge/engine test weight`.
+- [ ] **Step 3: Viết `weight.ts` theo khối giả mã "Xu hướng cân"; re-export.**
+- [ ] **Step 4: Chạy test thấy qua; `pnpm check`, `pnpm typecheck`.**
+- [ ] **Step 5: Commit** `feat(engine): add weight trend, outlier check and trend rate`
+
+### Task 5: Engine: bộ chỉnh calo hằng tuần
+
+**Files:**
+- Create: `packages/engine/src/checkin.ts`
+- Modify: `packages/engine/src/index.ts`
+- Test: `packages/engine/test/checkin.test.ts`
+
+**Interfaces:**
+- **Consumes:** Task 3 (`EnergyContext`, `clampTarget`, `initialTarget`, `maintenancePrior`, `effectiveRate`, `balanceKcal`, `macroTargets`, `rmr`, `pal`, `bmi`, `round10`, các hàm ngày); Task 4 (`WeighIn`, `accepted`); rule id của Task 2.
+- **Produces, kiểu dữ liệu:**
+
+```ts
+export type TargetKind = "start" | "goal_change" | "weekly";
+export type CheckinStatus = "calibrating" | "few_weighins" | "too_little_data" | "adjusted" | "on_track" | "paused_screening";
+export type TargetWarning = "fast_loss" | "at_floor" | "lean_cut";
+export interface TargetRecord {
+  kind: TargetKind; weekStart: string; effectiveFrom: string;
+  targetKcal: number; maintenanceKcal: number; prevTargetKcal: number | null;
+  status: CheckinStatus; largeChangeDay: string;
+  goal: Goal; ratePctPerWeek: number;          // snapshot for goal-change detection
+  inputs: Record<string, number | string>;    // numbers the rule used, for "Vì sao?"; always has weightKg
+  undone: boolean;
+}
+export interface TargetsView {
+  targetKcal: number; maintenanceKcal: number; status: CheckinStatus; macros: Macros;
+  weekChange: { fromKcal: number; toKcal: number; undone: boolean } | null;
+  undoable: boolean; hasEstimate: boolean; warnings: TargetWarning[]; reasons: Reason[];
+}
+export interface TodayTargets extends TargetsView {
+  day: string; weighIn: WeighIn | null; trendKg: number | null; rateKgPerWeek: number | null;
+}
+```
+
+- **Produces, hàm:**
+  - `huberSlope(points: Array<{ t: number; y: number }>): number`
+  - `targetAt(records: readonly TargetRecord[], day: string): number | null`
+  - `startRecord(ctx: EnergyContext, today: string): TargetRecord`
+  - `needsGoalChange(records: readonly TargetRecord[], ctx: EnergyContext): boolean`
+  - `goalChangeRecord(records: readonly TargetRecord[], ctx: EnergyContext, today: string): TargetRecord`
+  - `evaluateWeek(x: { monday: string; records: readonly TargetRecord[]; weighIns: readonly WeighIn[]; ctx: EnergyContext }): TargetRecord`
+  - `targetWarnings(records: readonly TargetRecord[], ctx: EnergyContext): TargetWarning[]`
+  - `targetsView(x: { records: readonly TargetRecord[]; ctx: EnergyContext; today: string }): TargetsView`
+- **Quy ước:**
+  - `records` luôn theo thứ tự chèn, cũ trước, gồm cả dòng đã hoàn tác.
+  - Dòng `weekly` có `weekStart = effectiveFrom = monday`.
+  - Dòng `start`/`goal_change` có `weekStart = weekStartLocal(localMidnight(today))` và `effectiveFrom = today`.
+  - Mọi dòng chép `goal` và `ratePctPerWeek` từ `ctx`.
+- **`targetsView` (đã chốt):**
+  - `latest` = dòng chưa hoàn tác mới nhất.
+  - `targetKcal = round10(clampTarget(latest.targetKcal, { maintenanceKcal: latest.maintenanceKcal, prevKcal: null, exemptStep: true, ctx }).kcal)`: áp lại an toàn mỗi lần đọc.
+  - `macros = macroTargets(targetKcal, { ...ctx, weightKg: Number(latest.inputs.weightKg) })`.
+  - `weekChange`: lấy dòng `weekly` của tuần chứa `today` (kể cả đã hoàn tác) nếu nó có status `adjusted`. Giá trị là `{ fromKcal: prevTargetKcal, toKcal: targetKcal, undone }`.
+  - `undoable`: dòng đó là dòng cuối của `records`, `adjusted` và chưa hoàn tác.
+  - `reasons` theo đúng thứ tự:
+    1. `energy.maintenance` `{ kcal: latest.maintenanceKcal, prior, rmr: Math.round(mifflin), pal: round2, low, high }`;
+    2. `energy.rate`, gồm `{ direction, ratePct, kgPerWeek, balance }` khi r ≠ 0, và không có params khi r = 0;
+    3. `energy.caps` `{ floor }`, khi kẹp `latest.maintenanceKcal + b` (miễn bước ±150) có `bound` khác rỗng, hoặc khi có cảnh báo;
+    4. `protein.target` `{ gPerKg, grams, perMeal }`;
+    5. `macros.split` `{ fat, carb, fiber, fiberMin }`;
+    6. `safety.limits`, khi có cờ nào bật;
+    7. `checkin.calibrating`, khi status là `calibrating`, `few_weighins` hoặc `too_little_data`; params lấy từ `latest.inputs`;
+    8. `checkin.weekly_adjust`: `{ from, to }` khi `weekChange` chưa hoàn tác, `{ kept }` khi `latest` là dòng `weekly` `on_track` của tuần này.
+
+- [ ] **Step 1: Viết test lỗi.** Harness dưới đây quyết định số chính xác; giữ đúng như vậy.
+
+```ts
+const NONE = { noCalorieDeficit: false, deficitCapMild: false, noHighProtein: false };
+const A: EnergyContext = { sex: "male", age: 30, heightCm: 175, weightKg: 80, waistCm: 88, jobActivity: "sedentary",
+  daysPerWeek: 4, minutesPerSession: 60, goal: "lose", ratePctPerWeek: 0.5, level: "intermediate", limits: NONE };
+const DAY0 = "2026-11-02";
+const r2 = (x: number) => Math.round(x * 100) / 100;
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
+/** The user eats exactly the target; true maintenance is eTrue. Weight accumulates unrounded, weigh-ins store 3 decimals. */
+function simulate(eTrue: number, mondays: string[], o: {
+  skip?: string[]; before?: (m: string, records: TargetRecord[]) => void; ctx?: (m: string) => EnergyContext;
+} = {}): TargetRecord[] {
+  const records: TargetRecord[] = [startRecord(A, DAY0)]; // T 2360, E 2801
+  const truth = [80];
+  for (const m of mondays) {
+    o.before?.(m, records);
+    while (truth.length < daysBetween(DAY0, m)) {
+      const i = truth.length - 1;
+      truth.push(truth[i]! + (targetAt(records, addDays(DAY0, i))! - eTrue) / 7700);
+    }
+    const weighIns = truth.map((kg, i): WeighIn => ({ day: addDays(DAY0, i), kg: r3(kg), status: "ok" }))
+      .filter((x) => !o.skip?.includes(x.day));
+    const ctx = { ...(o.ctx?.(m) ?? A), weightKg: r2(currentWeight(weighIns, 80)) };
+    records.push(evaluateWeek({ monday: m, records, weighIns, ctx }));
+  }
+  return records;
+}
+const M = ["2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21", "2026-12-28", "2027-01-04", "2027-01-11"];
+const rows = (rs: TargetRecord[]) => rs.slice(1).map((r) => [r.weekStart, r.status, r.targetKcal, r.maintenanceKcal]);
+
+it.each([
+  ["V1", Array.from({ length: 21 }, (_, t) => ({ t, y: 80 - 0.05 * t })), -0.05],
+  ["V2 late outlier", Array.from({ length: 21 }, (_, t) => ({ t, y: 80 - 0.05 * t + (t === 20 ? 2 : 0) })), -0.043629],
+  ["V3 centre outlier", Array.from({ length: 21 }, (_, t) => ({ t, y: 80 - 0.05 * t + (t === 10 ? 2 : 0) })), -0.05],
+  ["V4", [80.3, 79.7, 80.0, 80.3, 79.4, 79.7, 79.9, 79.3, 80.1, 79.4, 79.5, 78.9, 79.5, 79.3].map((y, t) => ({ t, y })), -0.06617],
+  ["V5 sparse", [[0, 80.3], [1, 79.7], [3, 80.3], [4, 79.4], [6, 79.9], [7, 79.3], [8, 80.1], [10, 79.5], [12, 81.3], [13, 79.3]].map(([t, y]) => ({ t: t!, y: y! })), -0.025999],
+] as const)("Huber slope %s", (_, pts, slope) => expect(Math.abs(huberSlope([...pts]) - slope)).toBeLessThan(1e-6));
+
+it("starts at 2360 kcal and knows when it can first adjust", () => {
+  expect(startRecord(A, DAY0)).toMatchObject({ kind: "start", weekStart: DAY0, effectiveFrom: DAY0, targetKcal: 2360,
+    maintenanceKcal: 2801, status: "calibrating", largeChangeDay: DAY0, prevTargetKcal: null, inputs: { readyFrom: "2026-11-23", weightKg: 80 } });
+  expect(startRecord(A, "2026-11-04")).toMatchObject({ weekStart: DAY0, inputs: { readyFrom: "2026-11-30" } });
+});
+it("W1–W4b: holds two weeks, then walks toward true maintenance 2500", () => {
+  expect(rows(simulate(2500, M))).toEqual([
+    ["2026-11-09", "calibrating", 2360, 2801], ["2026-11-16", "calibrating", 2360, 2801],
+    ["2026-11-23", "adjusted", 2240, 2681], ["2026-11-30", "adjusted", 2170, 2605],
+    ["2026-12-07", "on_track", 2170, 2560], ["2026-12-14", "adjusted", 2100, 2540],
+    ["2026-12-21", "on_track", 2100, 2524], ["2026-12-28", "on_track", 2100, 2514],
+    ["2027-01-04", "on_track", 2100, 2511], ["2027-01-11", "on_track", 2100, 2507],
+  ]);
+});
+it("W2/W3: records the numbers the rule used", () => {
+  const [, , , w2, w3] = simulate(2500, M.slice(0, 4));
+  expect(w2).toMatchObject({ prevTargetKcal: 2360, inputs: { windowStart: "2026-11-09", points: 14, spanDays: 14,
+    meanTargetKcal: 2360, estimateKcal: 2500, slopeKgPerWeek: -0.127, weightKg: 79.78 } });
+  expect(w3).toMatchObject({ inputs: { points: 21, meanTargetKcal: 2324, estimateKcal: 2491 } });
+});
+it("W5: the ±150 step binds when the prior is 600 kcal too high", () => {
+  expect(rows(simulate(2200, M)).map((r) => r[2])).toEqual([2360, 2360, 2210, 2060, 1910, 1830, 1830, 1830, 1830, 1780]);
+});
+it("W6: holds a week with only 3 weigh-ins, then adjusts", () => {
+  const rs = simulate(2500, M.slice(0, 5), { skip: ["2026-11-24", "2026-11-26", "2026-11-27", "2026-11-29"] });
+  expect(rs[4]).toMatchObject({ status: "few_weighins", targetKcal: 2240, inputs: { last7: 3 } });
+  expect(rs[5]).toMatchObject({ status: "adjusted", targetKcal: 2170, maintenanceKcal: 2609 });
+});
+it("W7: 13 days of data is not enough", () => {
+  const rs = simulate(2500, M.slice(0, 3), { skip: ["2026-11-09"] });
+  expect(rs[3]).toMatchObject({ status: "too_little_data", targetKcal: 2360, inputs: { points: 13, spanDays: 13 } });
+});
+it("W8: a 10-day gap restarts the window", () => {
+  const rs = simulate(2500, M.slice(0, 7), { skip: Array.from({ length: 9 }, (_, i) => addDays("2026-11-24", i)) });
+  expect(rs.slice(4).map((r) => r.status)).toEqual(["few_weighins", "calibrating", "calibrating", "adjusted"]);
+  expect(rs[7]).toMatchObject({ targetKcal: 2170, maintenanceKcal: 2609, inputs: { windowStart: "2026-12-03" } });
+});
+it("W9: a goal change keeps E, jumps past ±150 and recalibrates three weeks", () => {
+  const recomp: EnergyContext = { ...A, goal: "recomp", ratePctPerWeek: 0 };
+  const rs = simulate(2500, M.slice(0, 9), {
+    before: (m, records) => { if (m === "2026-12-07") records.push(goalChangeRecord(records, recomp, "2026-12-02")); },
+    ctx: (m) => (m >= "2026-12-07" ? recomp : A),
+  });
+  expect(rs[5]).toMatchObject({ kind: "goal_change", effectiveFrom: "2026-12-02", targetKcal: 2610, maintenanceKcal: 2605,
+    prevTargetKcal: 2170, largeChangeDay: "2026-12-02", status: "calibrating", inputs: { readyFrom: "2026-12-28" } });
+  expect(rs.slice(6).map((r) => [r.status, r.targetKcal, r.maintenanceKcal])).toEqual([
+    ["calibrating", 2610, 2605], ["calibrating", 2610, 2605], ["calibrating", 2610, 2605],
+    ["on_track", 2610, 2563], ["adjusted", 2540, 2538],
+  ]);
+});
+it("W10: undo restores 2360 and the same change comes back next week", () => {
+  const rs = simulate(2500, M.slice(0, 4), {
+    before: (m, records) => { if (m === "2026-11-30") records[3] = { ...records[3]!, undone: true }; },
+  });
+  expect(targetAt(rs, "2026-11-24")).toBe(2360);
+  expect(rs[4]).toMatchObject({ status: "adjusted", targetKcal: 2240, maintenanceKcal: 2681 });
+});
+it("W11: one evaluation after a long absence, no catch-up", () => {
+  const rs = simulate(2500, [...M.slice(0, 7), "2027-01-18"]);
+  expect(rs.at(-1)).toMatchObject({ weekStart: "2027-01-18", inputs: { windowStart: "2026-12-21" } });
+  expect(Math.abs(rs.at(-1)!.targetKcal - rs.at(-2)!.targetKcal)).toBeLessThanOrEqual(150);
+});
+it("W12: pregnancy or breastfeeding freezes the target at maintenance", () => {
+  const ctx = { ...A, limits: { ...NONE, noCalorieDeficit: true } };
+  const start = startRecord(ctx, DAY0);
+  expect(start).toMatchObject({ status: "paused_screening", targetKcal: 2800, maintenanceKcal: 2801 });
+  expect(evaluateWeek({ monday: "2026-11-30", records: [start], weighIns: [], ctx })).toMatchObject({ status: "paused_screening", targetKcal: 2800 });
+});
+it("detects a goal or rate change against the latest snapshot", () => {
+  const rs = [startRecord(A, DAY0)];
+  expect(needsGoalChange(rs, A)).toBe(false);
+  expect(needsGoalChange(rs, { ...A, ratePctPerWeek: 0.7 })).toBe(true);
+});
+it("builds today's view with reasons in order", () => {
+  const v = targetsView({ records: [startRecord(A, DAY0)], ctx: A, today: DAY0 });
+  expect(v).toMatchObject({ targetKcal: 2360, maintenanceKcal: 2801, status: "calibrating", weekChange: null, undoable: false,
+    hasEstimate: false, warnings: [], macros: { proteinG: 160, proteinPerMealG: 32, fatG: 71, carbG: 270 } });
+  expect(v.reasons.map((r) => r.ruleId)).toEqual(["energy.maintenance", "energy.rate", "protein.target", "macros.split", "checkin.calibrating"]);
+  expect(v.reasons[0]!.params).toEqual({ kcal: 2801, prior: 2801, rmr: 1750, pal: 1.6, low: 2720, high: 2800 });
+  expect(v.reasons[1]!.params).toEqual({ direction: "giảm", ratePct: 0.5, kgPerWeek: 0.4, balance: 440 });
+  expect(v.reasons[4]!.params).toEqual({ readyFrom: "2026-11-23" });
+});
+it("shows this week's change, its undo and the safety re-clamp on read", () => {
+  const rs = simulate(2500, M.slice(0, 3)); // ends with the 11-23 adjustment
+  const v = targetsView({ records: rs, ctx: A, today: "2026-11-24" });
+  expect(v).toMatchObject({ targetKcal: 2240, weekChange: { fromKcal: 2360, toKcal: 2240, undone: false }, undoable: true, hasEstimate: true });
+  expect(v.reasons).toContainEqual({ ruleId: "checkin.weekly_adjust", params: { from: 2360, to: 2240 } });
+  const undone = rs.map((r, i) => (i === 3 ? { ...r, undone: true } : r));
+  expect(targetsView({ records: undone, ctx: A, today: "2026-11-24" })).toMatchObject({ targetKcal: 2360, undoable: false, weekChange: { undone: true } });
+  const moved = [...rs, goalChangeRecord(rs, { ...A, ratePctPerWeek: 0.25 }, "2026-11-25")];
+  expect(targetsView({ records: moved, ctx: { ...A, ratePctPerWeek: 0.25 }, today: "2026-11-25" }).undoable).toBe(false);
+  const pregnant = targetsView({ records: [startRecord(A, DAY0)], ctx: { ...A, limits: { ...NONE, noCalorieDeficit: true } }, today: DAY0 });
+  expect(pregnant.targetKcal).toBe(2800);
+  expect(pregnant.reasons.map((r) => r.ruleId)).toContain("safety.limits");
+});
+it("warns at the floor, on fast loss and on a lean cut", () => {
+  /* three non-undone weekly records with targetKcal 1500 for a male ctx → contains "at_floor"; only two → not;
+     two weekly records with inputs.ratePct −1.6 → "fast_loss"; −1.2 at BMI 19.6 (A with weightKg 60) → "fast_loss" too;
+     ctx A with weightKg 60 (BMI 19.6) and goal lose → "lean_cut"; goal recomp → no "lean_cut" */
+});
+```
+
+- [ ] **Step 2: Chạy test, thấy lỗi** — `pnpm --filter @forge/engine test checkin`.
+- [ ] **Step 3: Viết `checkin.ts` theo khối giả mã "Bộ chỉnh tuần"; re-export.**
+- [ ] **Step 4: Chạy test thấy qua; `pnpm check`, `pnpm typecheck`.**
+- [ ] **Step 5: Commit** `feat(engine): add the weight-trend weekly calorie controller`
+
+### Task 6: Engine: tuần tập và kỳ vọng tăng tiến
+
+**Files:**
+- Create: `packages/engine/src/week.ts`, `packages/engine/src/progress.ts`
+- Modify: `packages/engine/src/index.ts`
+- Test: `packages/engine/test/week.test.ts`, `packages/engine/test/progress.test.ts`, `packages/content/test/week.test.ts` (`projectWeek` cần danh mục thật)
+
+**Interfaces:**
+- **Consumes:** `nextSlotKey`, `buildSession`, `BuildSessionInput`, `fractionalSetsFromLogs`, `fractionalSetsFromPlans`, `volumeBand`, `MAJOR_MUSCLES`, `MINOR_MUSCLES`, `bestOf`, `localDate`, `localMidnight`, `weekStartLocal`, `PROJECTION`.
+- **Produces (`week.ts`):**
+
+```ts
+export function projectSlots(x: { templateKey: TemplateKey; cycleSlotKey: string | null;
+  next: { slotKey: string; reasons: Reason[] }; count: number; now: Date }): string[];
+export function slotsLeft(x: { slots: number; done: number; now: Date }): number;
+export function projectWeek(input: BuildSessionInput, slotKeys: readonly string[]): PlannedSession[];
+export interface WeekVolumeRow { muscle: Muscle; done: number; planned: number; min: number | null; max: number | null }
+export function weekVolume(x: { logs: SetLog[]; plans: PlannedSession[]; byId: (id: string) => Exercise | undefined;
+  from: Date; to: Date; level: Level }): WeekVolumeRow[];
+export interface WeekSession { slotKey: string; nameVi: string; status: "done" | "abandoned" | "planned"; day: string | null; minutes: number }
+export interface WeekOverview { weekStart: string; sessions: WeekSession[]; volume: WeekVolumeRow[];
+  deload: Reason | null; weekTarget: number; templateSlots: number }
+```
+
+- **Quy tắc `week.ts`:**
+  - **`projectSlots`:** phần tử đầu là `next.slotKey`. Con trỏ vòng ban đầu là `cycleSlotKey` nếu `next.reasons` có `sport.no_heavy_lower` (buổi đổi vì thể thao không đẩy vòng), ngược lại là `next.slotKey`. Mỗi phần tử sau = `nextSlotKey({ templateKey, cycleSlotKey: con trỏ, lastHeavySportEndedAt: null, now }).slotKey`, rồi con trỏ chuyển sang phần tử đó.
+  - **`slotsLeft`:** `min(max(0, slots − done), số ngày từ hôm nay tới Chủ nhật, tính cả hôm nay)`.
+  - **`projectWeek`:** buổi đầu dùng nguyên `input` (chính là buổi tiếp theo thật). Mỗi buổi sau dùng `hoursSinceLastSport: null`. `plyoSessionsThisWeek` tăng 1 sau mỗi buổi dự kiến có bài vai trò `plyo`.
+  - **`weekVolume`:** `done` lấy từ `fractionalSetsFromLogs(logs, byId, from, to)`; `planned` lấy từ `fractionalSetsFromPlans(plans, byId)`.
+    - Luôn có 12 hàng `MAJOR_MUSCLES` rồi `MINOR_MUSCLES` theo thứ tự khai báo, với dải `volumeBand(level, "major" | "minor")`.
+    - Nhóm cơ khác có giá trị > 0 nối thêm sau, theo thứ tự của union `Muscle`, với `min`/`max` là `null`.
+- **Produces (`progress.ts`):**
+
+```ts
+export function e1rmPoints(ex: Exercise, sessions: Array<{ day: string; sets: SetLog[] }>): Array<{ day: string; e1rm: number }>;
+export function projectionBand(x: { trendKg: number; targetKcal: number; maintenanceKcal: number; heightCm: number; goal: Goal })
+  : Array<{ weeks: number; low: number; mid: number; high: number }>;
+export interface ProgressLift { exerciseId: string; nameVi: string; points: Array<{ day: string; e1rm: number }>;
+  next: { loadKg: number | null; reps: [number, number] } | null; reason: Reason }
+export interface ProgressView {
+  weighIns: WeighIn[]; trend: Array<{ day: string; kg: number }>; rateKgPerWeek: number | null;
+  projection: Array<{ weeks: number; low: number; mid: number; high: number }> | null;
+  body: { bmi: number; bmiBand: BmiBand; whtr: number | null };
+  lifts: ProgressLift[]; level: Level; goal: Goal; ratePctPerWeek: number; reasons: Reason[];
+}
+```
+
+- **Quy tắc `progress.ts`:**
+  - **`e1rmPoints`:** mỗi buổi tối đa một điểm, bằng `bestOf(ex, sets)` có `kind === "e1rm"`, làm tròn 0,1. Buổi không có hiệp hợp lệ thì không có điểm.
+  - **`projectionBand`:** theo khối "Dải dự báo".
+
+- [ ] **Step 1: Viết test lỗi**
+
+```ts
+// week.test.ts (engine; fixtures bench + lateralRaise)
+it("projects the rest of the week from the queue", () => {
+  const now = new Date("2026-10-28T05:00:00Z");
+  expect(projectSlots({ templateKey: "ul4", cycleSlotKey: "upper_a", next: { slotKey: "lower_a", reasons: [] }, count: 3, now }))
+    .toEqual(["lower_a", "upper_b", "lower_b"]);
+  expect(projectSlots({ templateKey: "ul4", cycleSlotKey: "upper_a",
+    next: { slotKey: "upper_b", reasons: [{ ruleId: "sport.no_heavy_lower" }] }, count: 3, now })).toEqual(["upper_b", "lower_a", "upper_b"]);
+  expect(projectSlots({ templateKey: "ulppl5", cycleSlotKey: null, next: { slotKey: "upper", reasons: [] }, count: 5, now }))
+    .toEqual(["upper", "lower", "push", "pull", "legs"]);
+  expect(projectSlots({ templateKey: "ul4", cycleSlotKey: null, next: { slotKey: "upper_a", reasons: [] }, count: 0, now })).toEqual([]);
+});
+it("never plans more sessions than days left in the local week", () => {
+  expect(slotsLeft({ slots: 4, done: 1, now: new Date("2026-10-28T05:00:00Z") })).toBe(3); // Wed
+  expect(slotsLeft({ slots: 4, done: 0, now: new Date("2026-11-01T05:00:00Z") })).toBe(1); // Sun 12:00 +07
+  expect(slotsLeft({ slots: 4, done: 0, now: new Date("2026-10-25T17:00:00Z") })).toBe(4); // Mon 00:00 +07
+  expect(slotsLeft({ slots: 4, done: 5, now: new Date("2026-10-28T05:00:00Z") })).toBe(0);
+});
+it("adds done and planned fractional sets against the level band", () => {
+  /* logs: 3 working bench sets (RIR 2) completed inside [from, to), 1 warm-up, 1 bench set completed before from;
+     plans: one session with bench × 2 sets and dumbbell-lateral-raise × 3 sets; level intermediate →
+     chest { done: 3, planned: 2, min: 10, max: 16 }, triceps { done: 1.5, planned: 1 }, side_delts { done: 0, planned: 3 };
+     first 12 rows = MAJOR_MUSCLES then MINOR_MUSCLES; front_delts row appended with min null */
+});
+
+// progress.test.ts (engine)
+it("takes one e1RM point per session from the best working set", () => {
+  /* bench sets 60×8 RIR 2 (80), 60×8 RIR null (76), 60×0 RIR 0, warm-up 40×10 on 2026-11-02 → [{ day: "2026-11-02", e1rm: 80 }];
+     a session with only warm-ups → no point; lateralRaise → [] (not e1RM-eligible) */
+});
+it.each([
+  ["P1", { trendKg: 79.78, targetKcal: 2240, maintenanceKcal: 2681, heightCm: 175, goal: "lose" }, [[76.5, 78.2, 79.8], [74.3, 76.6, 78.9], [72.2, 75.1, 78.0]]],
+  ["P2", { trendKg: 48, targetKcal: 1200, maintenanceKcal: 1494, heightCm: 148, goal: "lose" }, [[45.3, 46.9, 48.6], [43.6, 45.9, 48.2], [42.0, 44.9, 47.8]]],
+  ["P3", { trendKg: 80, targetKcal: 2800, maintenanceKcal: 2800, heightCm: 175, goal: "recomp" }, [[78.4, 80, 81.6], [77.7, 80, 82.3], [77.1, 80, 82.9]]],
+  ["P4", { trendKg: 60, targetKcal: 2880, maintenanceKcal: 2553, heightCm: 172, goal: "gain" }, [[59.6, 61.2, 62.8], [60.1, 62.4, 64.7], [60.7, 63.7, 66.6]]],
+] as const)("projection band %s at 4, 8 and 12 weeks", (_, x, want) => {
+  const band = projectionBand({ ...x });
+  expect(band.map((b) => b.weeks)).toEqual([4, 8, 12]);
+  band.forEach((b, i) => expect([b.low, b.mid, b.high]).toEqual(want[i]));
+});
+it("never projects a lose path under BMI 18.5", () => {
+  const [four] = projectionBand({ trendKg: 48, targetKcal: 1200, maintenanceKcal: 1494, heightCm: 160, goal: "lose" });
+  expect(four!.mid).toBe(47.4); // 18.5 × 1.6² = 47.36
+});
+
+// packages/content/test/week.test.ts (real catalog; copy the base() input of builder.test.ts: ul4, intermediate, full gym)
+it("projects real sessions with plyo capped per week and sport only on the first", () => {
+  /* projectWeek({ ...base(), slotKey: "lower_a", hoursSinceLastSport: 5, plyoSessionsThisWeek: 1 }, ["lower_a", "upper_b", "lower_b"]) →
+     3 plans with slotKeys in order, every estimatedMinutes > 0; plans[0] has no "plyo" exercise (sport within 24 h);
+     plans[2] has a "plyo" exercise (hoursSinceLastSport reset to null, 1 + 1 ≤ PLYO_MAX_PER_WEEK) */
+});
+```
+
+- [ ] **Step 2: Chạy test, thấy lỗi** — `pnpm --filter @forge/engine test week`, `pnpm --filter @forge/engine test progress`, `pnpm --filter @forge/content test week`.
+- [ ] **Step 3: Viết `week.ts` và `progress.ts`; re-export.**
+- [ ] **Step 4: Chạy test thấy qua; `pnpm check`, `pnpm typecheck`.**
+- [ ] **Step 5: Commit** `feat(engine): project the training week and expected progress`
+
+### Task 7: DB: bảng cân nặng và chỉ tiêu (`0006_part2_targets`)
+
+**Files:**
+- Create: `packages/db/src/schema/nutrition.ts`
+- Modify: `packages/db/src/client.ts` (`import * as nutrition`; `schema = { ...auth, ...profile, ...training, ...nutrition }`), `packages/db/src/index.ts` (`export * from "./schema/nutrition.ts"`)
+- Generate: `pnpm --filter @forge/db db:generate --name part2_targets`, ra `migrations/0006_part2_targets.sql`, `meta/0006_snapshot.json` và journal idx 6
+- Test: `packages/db/test/part2-schema.test.ts`; Modify: `packages/db/test/training-schema.test.ts` (thêm `weighIns`, `energyTargets` vào danh sách cascade ở dòng 260)
+
+**Interfaces:**
+- **Quy ước:**
+  - viết tay union và helper `userId()` (cascade) như `profile.ts`, vì package db không phụ thuộc engine;
+  - ngày địa phương dùng `date(name, { mode: "string" })`;
+  - check đặt tên `<bảng>_<cột>_check`.
+- **Produces:**
+
+```ts
+export type WeighInStatus = "ok" | "confirmed" | "excluded";
+export const weighIns = pgTable("weigh_ins", {
+  userId: userId(),
+  day: date("day", { mode: "string" }).notNull(),
+  kg: numeric("kg", { precision: 5, scale: 2, mode: "number" }).notNull(),     // check 30..250
+  status: text("status").$type<WeighInStatus>().notNull(),                     // check ok|confirmed|excluded
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, /* primaryKey(userId, day) */);
+export type TargetKind = "start" | "goal_change" | "weekly";
+export type CheckinStatus = "calibrating" | "few_weighins" | "too_little_data" | "adjusted" | "on_track" | "paused_screening";
+export const energyTargets = pgTable("energy_targets", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),                  // insertion order = engine record order
+  userId: userId(),
+  kind: text("kind").$type<TargetKind>().notNull(),
+  weekStart: date("week_start", { mode: "string" }).notNull(),
+  effectiveFrom: date("effective_from", { mode: "string" }).notNull(),
+  targetKcal: integer("target_kcal").notNull(),                                 // check > 0
+  maintenanceKcal: integer("maintenance_kcal").notNull(),                       // check > 0
+  prevTargetKcal: integer("prev_target_kcal"),
+  status: text("status").$type<CheckinStatus>().notNull(),
+  largeChangeDay: date("large_change_day", { mode: "string" }).notNull(),
+  goal: text("goal").$type<Goal>().notNull(),
+  ratePctPerWeek: numeric("rate_pct_per_week", { precision: 4, scale: 2, mode: "number" }).notNull(),
+  inputs: jsonb("inputs").$type<Record<string, number | string>>().notNull(),
+  undoneAt: timestamp("undone_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, /* index (user_id); unique (user_id, week_start) where kind = 'weekly'; unique (user_id) where kind = 'start';
+      unique (user_id, effective_from) where kind = 'goal_change'; checks on kind, status, kcal */);
+```
+
+- [ ] **Step 1: Viết test lỗi**
+
+```ts
+it("keeps one weigh-in per user and local day, within 30–250 kg", async () => {
+  /* insert { day: "2026-11-02", kg: 80.4, status: "ok" } → select returns day "2026-11-02" (string) and kg 80.4 (number);
+     same (user, day) again rejects; onConflictDoUpdate on [userId, day] replaces kg; kg 29.99 and 250.01 reject; status "maybe" rejects */
+});
+it("allows one weekly row per week and one start row, and collapses same-day goal changes", async () => {
+  /* two weekly rows for week_start "2026-11-09": the second insert with .onConflictDoNothing() leaves 1 row;
+     two start rows: same; goal_change rows for "2026-11-25" twice via onConflictDoUpdate({ target: [userId, effectiveFrom],
+     targetWhere: sql`kind = 'goal_change'`, set: { targetKcal } }) → 1 row with the second targetKcal; goal_change on another day → 2 rows;
+     ids increase in insertion order; inputs jsonb round-trips { readyFrom: "2026-11-23", weightKg: 80 }; undoneAt defaults to null */
+});
+// training-schema.test.ts: the cascade list now also holds weighIns and energyTargets (both empty after deleting the user)
+```
+
+- [ ] **Step 2: Chạy test, thấy lỗi** — `pnpm --filter @forge/db test part2-schema`.
+- [ ] **Step 3: Viết schema, ghép vào `schema`, chạy `pnpm --filter @forge/db db:generate --name part2_targets`; đọc `0006_part2_targets.sql` để chắc có partial unique index (`WHERE "kind" = 'weekly'` …).**
+- [ ] **Step 4: Chạy `pnpm --filter @forge/db test` (gồm `migrations.test.ts`) thấy qua; `pnpm check`, `pnpm typecheck`.**
+- [ ] **Step 5: Commit** `feat(db): add weigh-ins and energy targets tables`
+
+### Task 8: API: cân nặng, chỉ tiêu hôm nay và Hoàn tác
+
+**Files:**
+- Create: `apps/api/src/nutrition/targets.ts`, `apps/api/src/routes/nutrition.ts`
+- Modify: `apps/api/src/app.ts` (`app.route("/api", nutritionRoutes(deps))` trước `serveWeb`)
+- Create: `apps/api/test/part2-fixtures.ts` (`USER_A`, `kgAt`, `seedDays`, `adjustedOn1123`; Task 10 dùng lại)
+- Test: `apps/api/test/nutrition.test.ts`
+
+**Interfaces:**
+- **Consumes:** Task 3–5 (`EnergyContext`, `nutritionLimits`, `ageFrom`, `localDate`, `weekStartLocal`, `currentWeight`, `weightTrend`, `trendRate`, `outlierRef`, `isOutlier`, `startRecord`, `needsGoalChange`, `goalChangeRecord`, `evaluateWeek`, `targetsView`, `TodayTargets`); Task 7 (bảng); `requireUser`, `requireNotBlocked`, `readBody`.
+- **Produces:**
+  - `loadTargets(db: Db, userId: string, now: Date): Promise<TodayTargets>`. Task 10 dùng lại hàm này.
+  - `undoThisWeek(db: Db, userId: string, now: Date): Promise<TodayTargets>`. Không có gì để hoàn tác thì ném `HTTPException(409, { message: "Không có thay đổi nào để hoàn tác" })`.
+  - Ánh xạ dòng DB sang engine: `undone: row.undoneAt !== null`; thứ tự theo `id` tăng dần.
+- **Route** (mỗi route qua `requireUser`, `requireNotBlocked`):
+
+  | Route | Body | Trả về |
+  |---|---|---|
+  | `GET /api/targets/today` | — | `TodayTargets` |
+  | `POST /api/targets/undo` | `{}` | `TodayTargets`, hoặc 409 |
+  | `POST /api/weigh-ins` | `{ kg: number, confirm?: boolean }` | `{ weighIn: WeighIn, refKg: number }` |
+
+  Với `POST /api/weigh-ins`:
+  - `kg` ngoài 30–250 trả 422 `{ error: "invalid", message: "Cân nặng phải từ 30 đến 250 kg" }`;
+  - `day = localDate(now)`;
+  - `refKg = outlierRef(các lần cân của ngày trước, day, profile.weightKg)`, trả về làm tròn 0,1;
+  - `status`: `isOutlier` thì `confirm ? "confirmed" : "excluded"`, ngược lại `"ok"`;
+  - upsert theo (user, day).
+- **`loadTargets`, đúng thứ tự:**
+  1. Đọc hồ sơ (thiếu thì 409 "Cần điền hồ sơ trước"), `limits` của lượt sàng lọc mới nhất (`nutritionLimits`), mọi lần cân (theo ngày) và mọi dòng `energy_targets` (theo `id`).
+  2. `today = localDate(now)`, `m = weekStartLocal(now)`.
+  3. `ctxNow = { sex, age: ageFrom(birthYear, now), heightCm, weightKg: currentWeight(weighIns, profile.weightKg), waistCm, jobActivity, daysPerWeek, minutesPerSession, goal, ratePctPerWeek, level, limits }`.
+  4. Chưa có dòng nào: chèn `startRecord(ctxNow, today)` bằng `.onConflictDoNothing()`, rồi đọc lại.
+  5. Ngược lại, nếu `needsGoalChange`: upsert `goalChangeRecord(records, ctxNow, today)` bằng `onConflictDoUpdate({ target: [userId, effectiveFrom], targetWhere: kind = 'goal_change', set: { targetKcal, status, goal, ratePctPerWeek, inputs } })`, rồi đọc lại.
+  6. Nếu không dòng nào (kể cả dòng đã hoàn tác) có `weekStart === m`: chèn `evaluateWeek({ monday: m, records, weighIns, ctx: { ...ctxNow, weightKg: round2(currentWeight(lần cân có day < m, profile.weightKg)) } })` bằng `.onConflictDoNothing()`, rồi đọc lại.
+  7. Trả `{ ...targetsView({ records, ctx: ctxNow, today }), day: today, weighIn, trendKg, rateKgPerWeek }`, trong đó:
+     - `weighIn` là lần cân của hôm nay, hoặc null;
+     - `trendKg` là điểm xu hướng cuối, làm tròn 0,1, hoặc null;
+     - `rateKgPerWeek` lấy từ `trendRate`, làm tròn 0,01, hoặc null.
+
+     Khi có xu hướng, nối thêm `weight.trend` `{ trendKg, direction, rateKg }` vào `reasons`; bỏ `direction`/`rateKg` khi tốc độ null hoặc |tốc độ| < 0,01.
+- **`undoThisWeek`:** dòng mới nhất (theo `id`) phải là dòng `weekly` của `m` có status `adjusted`.
+  - Nếu chưa hoàn tác: đặt `undoneAt = now`.
+  - Nếu đã hoàn tác rồi: không làm gì và vẫn trả 200.
+  - Không thoả: trả 409.
+  - Cuối cùng trả `loadTargets(...)`.
+
+- [ ] **Step 1: Viết test lỗi.** Hồ sơ mẫu `USER_A`: nam, `birthYear` 1996, 175 cm, 80 kg, eo 88, `sedentary`, lose 0,5, `intermediate`, 4 × 60. Lần cân chèn thẳng bằng `db.insert(weighIns)` (R6/R7).
+
+```ts
+// apps/api/test/part2-fixtures.ts (shared with Task 10)
+// kg on day i after 2026-11-02 when eating 2360 at true maintenance 2500 (matches Task 5's W2/W10 data)
+const kgAt = (i: number) => Math.round((80 - (140 * i) / 7700) * 1000) / 1000;
+const seedDays = (db: Db, userId: string, from: string, n: number) =>
+  db.insert(weighIns).values(Array.from({ length: n }, (_, k) => {
+    const day = addDays(from, k);
+    return { userId, day, kg: kgAt(daysBetween("2026-11-02", day)), status: "ok" as const };
+  }));
+async function adjustedOn1123() { /* setupApp; authed; PUT USER_A; for Mondays 11-02, 11-09, 11-16, 11-23: seed the 7 days before each
+  Monday (none before 11-02, then 11-02..11-08, …), set clock.now = Monday 01:00Z, GET /api/targets/today; return { app, db, clock, u } */ }
+
+// apps/api/test/nutrition.test.ts
+it("starts a user at 2360 kcal and 160 g protein", async () => {
+  /* clock 2026-11-02T01:00:00Z → targetKcal 2360, maintenanceKcal 2801, macros.proteinG 160, fatG 71, carbG 270,
+     status "calibrating", weighIn null, trendKg null; one energy_targets row kind "start" */
+});
+it("evaluates the new week once at Monday 00:00 +07, even for parallel requests", async () => {
+  /* start at 2026-11-02T01:00Z; clock 2026-11-08T16:59:00Z → GET → no weekly row; clock 2026-11-08T17:00:00Z →
+     await Promise.all([u.get(p), u.get(p)]) → exactly one row kind "weekly", week_start "2026-11-09", status "calibrating" */
+});
+it("adjusts to 2240 after two weeks of weigh-ins and lets the user undo it", async () => {
+  /* adjustedOn1123() → body: targetKcal 2240, weekChange { fromKcal: 2360, toKcal: 2240, undone: false }, undoable true;
+     POST /api/targets/undo → targetKcal 2360, undoable false; POST again → 200, same; GET → still 2360 (no re-evaluation);
+     seed 11-23..11-29, clock 2026-11-30T01:00Z, GET → targetKcal 2240 again */
+});
+it("applies a goal change the same day, outside the ±150 step, and blocks undo", async () => {
+  /* adjustedOn1123(); clock 2026-11-25T03:00Z; PUT { ...USER_A, goal: "recomp", ratePctPerWeek: 0 } → GET → targetKcal 2680,
+     status "calibrating", undoable false; POST undo → 409 { message: "Không có thay đổi nào để hoàn tác" };
+     PUT USER_A again the same day → GET → targetKcal 2240; exactly one goal_change row, effective_from "2026-11-25" */
+});
+it("drops the deficit at the next request after a pregnancy screening", async () => {
+  /* start at 11-02 (2360); POST /api/screening { answers: { age: 30, exercisesRegularly: true, knownDisease: false, symptoms: false,
+     pregnantOrBreastfeeding: true, insulinOrSulfonylurea: false, kidneyDisease: false }, attestedClearance: false } →
+     GET → targetKcal 2800, maintenanceKcal 2801, reasons contain ruleId "safety.limits" */
+});
+it("treats a missing or malformed screening as no limits", async () => {
+  /* insert screenings { answers: {}, status: "clear", limits: [] } → GET → targetKcal 2360 */
+});
+it("stores a 06:30 weigh-in on the local day and replaces a same-day re-entry", async () => {
+  /* clock 2026-11-02T23:30:00Z; POST { kg: 80.4 } → weighIn { day: "2026-11-03", kg: 80.4, status: "ok" };
+     POST { kg: 80.2 } → one weigh_ins row, kg 80.2 */
+});
+it("asks before accepting a weight far from the profile, and keeps the answer", async () => {
+  /* POST { kg: 70.5 } → weighIn.status "excluded", refKg 80; POST { kg: 70.5, confirm: true } → "confirmed";
+     GET targets → weighIn.status "confirmed" */
+});
+it("rejects weights outside 30–250 kg", async () => {
+  /* 29.9 and 250.5 → 422 { error: "invalid", message: "Cân nặng phải từ 30 đến 250 kg" } */
+});
+it("guards the routes", async () => {
+  /* no cookie → 401 on all three; no profile → 409 on GET targets/today and POST weigh-ins;
+     screening age 17 → 403 { error: "blocked" } */
+});
+```
+
+- [ ] **Step 2: Chạy test, thấy lỗi** — `pnpm --filter @forge/api test nutrition`.
+- [ ] **Step 3: Viết `targets.ts` và `nutrition.ts`; mount.**
+- [ ] **Step 4: Chạy test thấy qua; `pnpm --filter @forge/api test`, `pnpm check`, `pnpm typecheck`.**
+- [ ] **Step 5: Commit** `feat(api): serve daily targets, weigh-ins and weekly undo`
+
+### Task 9: API: `GET /api/week`
+
+**Files:**
+- Create: `apps/api/src/routes/week.ts`
+- Modify: `apps/api/src/training/assemble.ts` (mở rộng giá trị trả), `apps/api/src/app.ts` (mount)
+- Test: `apps/api/test/week.test.ts`
+
+**Interfaces:**
+- **Consumes:** Task 6 (`projectSlots`, `slotsLeft`, `projectWeek`, `weekVolume`, `WeekOverview`); `exerciseById`; `TEMPLATES`; `localDate`, `localMidnight`, `addDays`, `weekStartLocal`.
+- **Produces:**
+  - `loadEngineInputs` trả thêm, các caller cũ không đổi:
+
+    ```ts
+    { next, input, cycleSlotKey: string | null, sessions: AssembledSession[] }
+    export interface AssembledSession { id: string; slotKey: string; status: "in_progress" | "done" | "abandoned";
+      startedAt: Date; finishedAt: Date | null; plan: PlannedSession; logs: SetLog[] }
+    ```
+
+    `sessions` là mảng `all` sẵn có, cũ trước. `cycleSlotKey` là `cycleSession?.slotKey ?? null`.
+  - `GET /api/week` trả `WeekOverview`.
+- **Cách ghép, đúng thứ tự:**
+  1. `weekStart = weekStartLocal(now)`; `from = localMidnight(weekStart)`; `to = localMidnight(addDays(weekStart, 7))`.
+  2. `thisWeek` = các buổi có `weekStartLocal(startedAt) === weekStart` và `status !== "in_progress"`.
+  3. `done` = số buổi `done` trong `thisWeek`.
+  4. `slots = TEMPLATES[input.templateKey].slots`.
+  5. `keys = projectSlots({ templateKey, cycleSlotKey, next, count: slotsLeft({ slots: slots.length, done, now }), now })`.
+  6. `plans = projectWeek(input, keys)`.
+  7. `sessions` = các buổi của `thisWeek`, mỗi buổi là `{ slotKey, nameVi: plan.nameVi || tên slot, status, day: localDate(startedAt), minutes: finishedAt ? Math.round((finishedAt − startedAt) / 60000) : plan.estimatedMinutes }`, rồi nối các buổi dự kiến `{ status: "planned", day: null, minutes: estimatedMinutes }`.
+  8. `volume = weekVolume({ logs: thisWeek.flatMap((s) => s.logs), plans, byId: exerciseById, from, to, level: input.level })`.
+  9. `deload = input.deloadReason ? { ruleId: input.deloadReason } : null`.
+  10. `weekTarget = max(1, slots.length − 1)`, giống `/api/stats`; `templateSlots = slots.length`.
+
+- [ ] **Step 1: Viết test lỗi** (helper `ready()` của file: PUT hồ sơ 4 buổi `intermediate`, PUT mọi id trong `EQUIPMENT`, POST program; buổi tập chèn thẳng như `seed()` ở `next-session.test.ts`)
+
+```ts
+it("plans the whole week for a brand-new user", async () => {
+  /* clock 2026-10-28T05:00Z (Wed) → sessions = 4 planned, slotKeys ["upper_a","lower_a","upper_b","lower_b"], day null,
+     minutes > 0; weekTarget 3; templateSlots 4; deload null; volume chest { done: 0, min: 10, max: 16 } with planned > 0 */
+});
+it("shows a done session with its real minutes and plans the rest", async () => {
+  /* done upper_a 2026-10-26T01:00Z → 01:58Z with 3 working bench sets → sessions[0] { slotKey "upper_a", status "done",
+     day "2026-10-26", minutes 58 }, then planned ["lower_a","upper_b","lower_b"]; chest.done 3 */
+});
+it("lists an abandoned session without counting it and hides one in progress", async () => {
+  /* abandoned upper_a on Mon + in_progress lower_a on Tue → sessions[0].status "abandoned"; no in_progress entry;
+     4 planned entries follow (min(4 − 0, 5 days left on Wed)) */
+});
+it("plans only one session on Sunday", async () => {
+  /* clock 2026-11-01T05:00Z, nothing done this week → exactly 1 planned */
+});
+it("guards the route", async () => { /* 401; 409 without a profile; 409 "Chưa có chương trình tập" without a program; 403 blocked */ });
+```
+
+- [ ] **Step 2: Chạy test, thấy lỗi** — `pnpm --filter @forge/api test week`.
+- [ ] **Step 3: Mở rộng `loadEngineInputs`, viết `week.ts`, mount.**
+- [ ] **Step 4: Chạy `pnpm --filter @forge/api test` (gồm `next-session.test.ts`) thấy qua; `pnpm check`, `pnpm typecheck`.**
+- [ ] **Step 5: Commit** `feat(api): serve the training week overview`
+
+### Task 10: API: `GET /api/progress`
+
+**Files:**
+- Modify: `apps/api/src/routes/progress.ts` (thêm `.get("/progress", requireUser(deps), requireNotBlocked(deps), …)`)
+- Test: `apps/api/test/progress.test.ts` (thêm test)
+
+**Interfaces:**
+- **Consumes:** `loadTargets` (Task 8); `USER_A`, `seedDays`, `adjustedOn1123` từ `apps/api/test/part2-fixtures.ts` (Task 8); `loadEngineInputs` mở rộng (Task 9); `weightTrend`, `trendRate`, `currentWeight`, `bmi`, `bmiBand`, `e1rmPoints`, `projectionBand`, `buildSession`, `E1RM_GAIN_PCT_4W`, `formatNumberVi`, `TEMPLATES`, `exerciseById`.
+- **Produces:** `GET /api/progress` trả `ProgressView` (Task 6).
+- **Cách ghép:**
+  1. `targets = await loadTargets(db, userId, now)`; lỗi 409 đi thẳng ra ngoài.
+  2. **Cân:** cửa sổ là 84 ngày tới hôm nay (`day ≥ addDays(today, −83)`).
+     - `weighIns` = mọi lần cân trong cửa sổ.
+     - `trend` = `weightTrend` tính trên mọi lần cân, rồi lọc theo cửa sổ, kg làm tròn 2 chữ số.
+     - `rateKgPerWeek` = `trendRate` của toàn chuỗi, làm tròn 0,01.
+  3. **Dự báo:** `projection` có khi `targets.hasEstimate`, `status !== "paused_screening"` và có xu hướng. Khi đó `projectionBand({ trendKg: điểm xu hướng cuối, targetKcal, maintenanceKcal, heightCm, goal })`; ngược lại `null`.
+  4. **`body`:** `W = currentWeight(..., profile.weightKg)`; `bmi` làm tròn 0,1; `bmiBand(bmi)`; `whtr` = `waistCm` ? eo/chiều cao làm tròn 0,01 : `null`.
+  5. **`lifts`:** `loadEngineInputs` lỗi 409 (chưa có chương trình) thì `lifts = []`.
+     - Lấy bài của từng mục `main` trong `TEMPLATES[templateKey]` (`itemKey = \`${slot.key}:${i}\``) qua `input.lastExerciseForItem`, bỏ trùng, chỉ giữ bài `e1rmEligible`.
+     - `points = e1rmPoints(ex, buổi done trong cửa sổ → { day: localDate(startedAt), sets: logs })`; bỏ bài không có điểm nào.
+     - `next`: hiệp đầu của bài đó trong `buildSession(input)` thành `{ loadKg, reps: targetReps }`; bài không có trong buổi tới thì `null`.
+     - `reason = { ruleId: "progress.e1rm_trend", params: { exercise: ex.nameVi, e1rm: điểm cuối } }`.
+  6. **`reasons`**, theo thứ tự:
+     - `weight.trend`, khi có xu hướng;
+     - `progress.weight_band` `{ weeks: 8, low, high }` của phần tử 8 tuần, khi có `projection`;
+     - `body.measures` `{ bmi, whtr? }`;
+     - `progress.strength_range` `{ level, range: \`${formatNumberVi(lo)}–${formatNumberVi(hi)}%\` }`;
+     - goal `gain` thì thêm `progress.lean_gain_range` `{ rate }`; goal `lose` thì thêm `progress.cut_expectation` `{ rate }`.
+
+- [ ] **Step 1: Viết test lỗi**
+
+```ts
+it("answers a new user with body numbers and no trend or projection", async () => {
+  /* USER_A, no weigh-ins, no sessions → weighIns [], trend [], rateKgPerWeek null, projection null,
+     body { bmi: 26.1, bmiBand: "obese", whtr: 0.5 }, lifts [], reasons contain "progress.cut_expectation" { rate: 0.5 }
+     and not "progress.lean_gain_range" */
+});
+it("projects a band only after the first estimate", async () => {
+  /* after the 11-23 adjustment (same seeding as Task 8's adjustedOn1123) → projection weeks [4, 8, 12], projection[1].mid ≈ 76.6 (±0.1),
+     reasons contain "progress.weight_band" with weeks 8; at 11-16 (still calibrating) projection null */
+});
+it("shows a lift's e1RM trend and its next target", async () => {
+  /* done upper_a, lower_a, upper_b, lower_b (bench only in upper_a: 60×8 RIR 2). The seeded upper_a `plan` must be a valid
+     PlannedSession (isPlannedSession) holding { itemKey: "upper_a:0", exerciseId: "barbell-bench-press", role: "main" },
+     otherwise it is read as an empty plan and no main item maps to bench → next session is upper_a →
+     lifts has "barbell-bench-press" with points [{ day, e1rm: 80 }], next not null with reps of length 2,
+     reason params { exercise: <bench nameVi>, e1rm: 80 } */
+});
+it("explains lean gain only for a gain goal", async () => { /* goal gain 0.25 → "progress.lean_gain_range" { rate: 0.25 } */ });
+```
+
+- [ ] **Step 2: Chạy test, thấy lỗi** — `pnpm --filter @forge/api test progress`.
+- [ ] **Step 3: Viết route.**
+- [ ] **Step 4: Chạy `pnpm --filter @forge/api test` thấy qua; `pnpm check`, `pnpm typecheck`.**
+- [ ] **Step 5: Commit** `feat(api): serve weight, body and strength progress`
+
+### Task 11: Web: thẻ chỉ tiêu và cân trên Hôm nay, nút ẩn số
+
+**Files:**
+- Create: `apps/web/src/components/TargetCard.tsx`, `apps/web/src/components/WeighInSheet.tsx`, `apps/web/src/lib/hideNumbers.ts`
+- Modify: `apps/web/src/routes/_app.index.tsx` (`<TargetCard />` ngay sau `<NextSessionCard />`)
+- Test: `apps/web/test/targets.test.tsx`
+
+**Interfaces:**
+- **Consumes:** `TodayTargets`, `WeighIn`, `parseKg`, `isPlausibleWeight`, `formatNumberVi` (engine); `api`, `postJson`, `failureText`; `ModalSheet`, `WhySheet`, `useOnline`; `profileQueryOptions`, `readProfileFlag`.
+- **Produces:**
+  - `targetsQueryOptions = queryOptions({ queryKey: ["targets", "today"], queryFn: () => api<TodayTargets>("/api/targets/today"), retry: false })`.
+  - `hideNumbers.ts`:
+    - `useHiddenNumbers(): [hidden: boolean, toggle: () => void]`;
+    - `shown(text: string, hidden: boolean): string` trả `"•••"` khi `hidden`;
+    - `whyReasons(reasons: Reason[], hidden: boolean): Reason[]` khi `hidden` bỏ hết `params`, nên `explain` bỏ mọi câu có số.
+
+    Cờ nằm ở localStorage key `forge.hideNumbers` ("1" = ẩn). Mọi lần đọc/ghi bọc try/catch. Các component đồng bộ với nhau qua `useSyncExternalStore`.
+  - `TargetCard()`:
+    - chép `waitForProfile` của `NextSessionCard` (người mới chưa có cờ thì chờ hồ sơ);
+    - trả `null` khi `!online || isError || !data`.
+  - `WeighInSheet({ today: WeighIn | null, onClose })`:
+    - ô `type="text" inputMode="decimal" autoComplete="off"`;
+    - hợp lệ khi `parseKg` khác null và `isPlausibleWeight`;
+    - lưu xong thì `invalidateQueries({ queryKey: ["targets"] })` và `invalidateQueries({ queryKey: ["progress"] })`.
+- **Câu chữ (test ghim)** — mọi số đi qua `shown(...)`:
+
+  | Chỗ | Câu chữ |
+  |---|---|
+  | Card header | "Chỉ tiêu hôm nay" |
+  | Dòng chính | `${targetKcal} kcal · ${proteinG} g đạm` |
+  | Macro | `Béo ${fatG} g · tinh bột ${carbG} g · chất xơ ${fiberG > fiberMinG ? \`${fiberMinG}–${fiberG}\` : fiberMinG} g` |
+  | Status `calibrating`/`few_weighins`/`too_little_data` | "Đang hiệu chỉnh theo cân nặng của bạn." |
+  | Status `paused_screening` | "Chỉ tiêu giữ ở mức duy trì theo kết quả sàng lọc sức khỏe." |
+  | `weekChange` chưa hoàn tác | `Chỉ tiêu mới từ thứ Hai: ${toKcal} kcal (trước ${fromKcal} kcal).` |
+  | `fast_loss` | "Bạn đang giảm cân nhanh hơn mức nên có. Giảm chậm lại giúp giữ cơ và sức tập." |
+  | `at_floor` | "Chỉ tiêu đang ở mức sàn an toàn. Nếu thấy mệt, hãy chọn tốc độ chậm hơn." |
+  | `lean_cut` | "Cân nặng của bạn đã khá thấp so với chiều cao. Có thể cân nhắc chuyển sang mục tiêu Thể trạng đẹp." |
+  | Đã cân hôm nay | `Cân sáng nay: ${kg} kg`, thêm " (chưa tính, cần xác nhận)" khi `excluded`; nút "Sửa cân hôm nay" |
+  | Chưa cân | Nút "Cân hôm nay" |
+  | Có xu hướng | `Cân xu hướng: ${trendKg} kg` |
+  | Nút | "Vì sao chỉ tiêu này?" (WhySheet với `whyReasons(reasons, hidden)`); "Ẩn số" hoặc "Hiện số" |
+
+  Không có link nào và không có chữ "Tuần này". Mọi nút `type="button"` và có `min-h-11`.
+- **WeighInSheet:**
+
+  | Chỗ | Câu chữ |
+  |---|---|
+  | `ModalSheet` label | "Cân hôm nay" |
+  | Hướng dẫn | "Cân buổi sáng, sau khi đi vệ sinh và trước khi ăn. Nên cân ít nhất 4 ngày mỗi tuần." |
+  | Nhãn ô | "Cân nặng (kg)" |
+  | Lỗi (chỉ hiện khi đã gõ) | "Nhập cân nặng từ 30 đến 250 kg, ví dụ 62,5." |
+  | Nút gửi | "Lưu cân nặng" |
+  | Khi `weighIn.status === "excluded"` | `Số này lệch nhiều so với xu hướng của bạn (${refKg} kg). Nếu đúng là số trên cân, hãy xác nhận; nếu không, hãy cân lại.`; nút "Đúng, dùng số này" (POST lại với `confirm: true`) và "Cân lại" (xoá ô) |
+  | Nút đóng | "Đóng" |
+  | Lỗi gửi | `failureText(err, "Không lưu được cân nặng.")` |
+
+- [ ] **Step 1: Viết test lỗi**
+
+```ts
+const TARGETS: TodayTargets = { day: "2026-11-02", targetKcal: 2360, maintenanceKcal: 2801, status: "calibrating",
+  macros: { proteinG: 160, proteinGPerKg: 2, proteinPerMealG: 32, fatG: 71, carbG: 270, fiberG: 33, fiberMinG: 21 },
+  weekChange: null, undoable: false, hasEstimate: false, warnings: [], weighIn: null, trendKg: null, rateKgPerWeek: null,
+  reasons: [{ ruleId: "energy.maintenance", params: { kcal: 2801, prior: 2801, rmr: 1750, pal: 1.6, low: 2720, high: 2800 } }] };
+it("shows today's calories, protein and the weigh-in button", async () => {
+  /* mockFetch targets → "2360 kcal · 160 g đạm", "Béo 71 g · tinh bột 270 g · chất xơ 21–33 g",
+     "Đang hiệu chỉnh theo cân nặng của bạn.", button "Cân hôm nay" */
+});
+it("hides the card on a server error and when offline", async () => { /* 500 → no "Chỉ tiêu hôm nay"; navigator.onLine false → none */ });
+it("never says 'Tuần này' on Hôm nay", async () => {
+  /* targets with weekChange { fromKcal: 2360, toKcal: 2240, undone: false } → "Chỉ tiêu mới từ thứ Hai: 2240 kcal (trước 2360 kcal).";
+     queryByText(/Tuần này/) is null, also after opening "Vì sao chỉ tiêu này?" */
+});
+it("logs a weigh-in typed with a decimal comma", async () => {
+  /* click "Cân hôm nay"; type "79,6" in "Cân nặng (kg)"; click "Lưu cân nặng" → bodiesOf(POST /api/weigh-ins) [{ kg: 79.6 }];
+     /api/targets/today fetched again */
+});
+it("asks to confirm a far-off weight and sends confirm on yes", async () => {
+  /* POST answers { weighIn: { day, kg: 70.5, status: "excluded" }, refKg: 80 } → text with "(80 kg)"; click "Đúng, dùng số này" →
+     second body { kg: 70.5, confirm: true } */
+});
+it("refuses 25 kg without calling the server", async () => { /* "25" → error text shown; no POST */ });
+it("hides the user's own calorie and kg numbers, also inside Vì sao", async () => {
+  /* click "Ẩn số" → the card's textContent has no /\d/; button reads "Hiện số"; open "Vì sao chỉ tiêu này?" →
+     dialog textContent has no /\d+\s*kcal/; re-render keeps it hidden (localStorage "forge.hideNumbers" = "1") */
+});
+it("waits for the profile check before asking a brand-new user's targets", async () => {
+  /* as onboarding.test.tsx:334 → calledPaths does not contain "/api/targets/today" */
+});
+```
+
+- [ ] **Step 2: Chạy test, thấy lỗi** — `pnpm --filter @forge/web test targets`.
+- [ ] **Step 3: Viết `hideNumbers.ts`, `TargetCard.tsx`, `WeighInSheet.tsx`; gắn vào Hôm nay.**
+- [ ] **Step 4: Chạy `pnpm --filter @forge/web test` (gồm `today`, `media-motivation`, `onboarding`) thấy qua; `pnpm check`, `pnpm typecheck`.**
+- [ ] **Step 5: Commit** `feat(web): show daily targets and the morning weigh-in on Hôm nay`
+
+### Task 12: Web: màn "Tuần này"
+
+**Files:**
+- Create: `apps/web/src/routes/_app.tuan-nay.tsx`, `apps/web/src/components/CheckinBlock.tsx`
+- Modify: `apps/web/src/routes/_app.index.tsx` (link "Kế hoạch tuần" tới `/tuan-nay`, đặt trước "Cài đặt", class `mb-4 block min-h-11 py-2 text-center text-accent underline`), `apps/web/src/routeTree.gen.ts` (sinh lại), `apps/web/test/today.test.tsx` (test "keeps the Hôm nay links and buttons" thêm link mới)
+- Test: `apps/web/test/week.test.tsx`
+
+**Interfaces:**
+- **Consumes:** `targetsQueryOptions`, `useHiddenNumbers`, `shown`, `whyReasons` (Task 11); `WeekOverview`, `TodayTargets`, `formatNumberVi` (engine); `MUSCLE_VI` (content); `postJson`, `failureText`, `WhySheet`, `useOnline`.
+- **Produces:**
+  - `weekQueryOptions = queryOptions({ queryKey: ["week"], queryFn: () => api<WeekOverview>("/api/week"), retry: false })`.
+  - `CheckinBlock()`: "Hoàn tác" gọi `postJson<TodayTargets>("/api/targets/undo", {})` rồi `setQueryData(targetsQueryOptions.queryKey, res)`.
+- **Câu chữ (test ghim):**
+
+  | Chỗ | Câu chữ |
+  |---|---|
+  | `<h1>` | "Tuần này" |
+  | Vùng check-in (`<section aria-label="Calo tuần này">`), `adjusted` chưa hoàn tác | `Chỉ tiêu calo tuần này: ${toKcal} kcal (trước ${fromKcal} kcal).` và nút "Hoàn tác" khi `undoable` |
+  | Đã hoàn tác | `Đã giữ chỉ tiêu cũ: ${fromKcal} kcal.` |
+  | `on_track` | `Tốc độ thay đổi cân đang gần mục tiêu, chỉ tiêu giữ ${targetKcal} kcal.` |
+  | Status hiệu chỉnh | "Đang hiệu chỉnh: Forge cần thêm dữ liệu cân trước khi chỉnh calo." |
+  | `paused_screening` | "Chỉ tiêu giữ ở mức duy trì theo kết quả sàng lọc sức khỏe." |
+  | Nút trong vùng check-in | "Vì sao calo tuần này?" (lý do `checkin.*`, `weight.trend`, `safety.limits`); "Ẩn số"/"Hiện số" |
+  | Mục "Buổi tập", buổi done | `${nameVi} · đã tập ${thứ} · ${minutes} phút` |
+  | Buổi abandoned | `${nameVi} · đã dừng ${thứ}` |
+  | Buổi planned | `${nameVi} · dự kiến · khoảng ${minutes} phút` |
+  | Dưới danh sách buổi | `Giáo án có ${templateSlots} buổi mỗi tuần; chuỗi tuần tính đạt từ ${weekTarget} buổi.` |
+  | Có deload | "Tuần giảm tải" và nút "Vì sao tuần giảm tải?" |
+  | Mục "Set mỗi nhóm cơ", mỗi hàng | `${MUSCLE_VI[m]}: ${formatNumberVi(done + planned)} set (đã tập ${formatNumberVi(done)})`, thêm ` · dải ${min}–${max}` khi có dải |
+  | Nút của mục set | "Vì sao số set này?" (`[{ ruleId: "volume.band" }]`) |
+  | Offline hoặc lỗi | "Cần mạng để xem kế hoạch tuần." |
+  | Cuối màn | Link "Về màn Hôm nay" |
+
+  `${thứ}` lấy từ `day`: "thứ Hai" … "thứ Bảy", "Chủ nhật".
+
+- [ ] **Step 1: Viết test lỗi**
+
+```ts
+it("lists done and planned sessions with minutes", async () => {
+  /* week { sessions: [{ slotKey: "upper_a", nameVi: "Thân trên A", status: "done", day: "2026-10-26", minutes: 58 },
+     { slotKey: "lower_a", nameVi: "Thân dưới A", status: "planned", day: null, minutes: 62 }], … } →
+     "Thân trên A · đã tập thứ Hai · 58 phút", "Thân dưới A · dự kiến · khoảng 62 phút" */
+});
+it("shows fractional sets against the band", async () => { /* chest { done: 4.5, planned: 6, min: 10, max: 16 } → "ngực: 10,5 set (đã tập 4,5) · dải 10–16" */ });
+it("explains the streak target next to the template count", async () => { /* "Giáo án có 4 buổi mỗi tuần; chuỗi tuần tính đạt từ 3 buổi." */ });
+it("shows this week's calorie change and undoes it", async () => {
+  /* targets adjusted 2360 → 2240, undoable → click "Hoàn tác" → POST /api/targets/undo → answer with weekChange.undone true →
+     "Đã giữ chỉ tiêu cũ: 2360 kcal." and no "Hoàn tác" button */
+});
+it("shows the deload week with its reason", async () => { /* deload { ruleId: "deload.scheduled" } → "Tuần giảm tải"; WhySheet title from explain */ });
+it("asks for the network when offline or on error", async () => { /* /api/week 500 → "Cần mạng để xem kế hoạch tuần." */ });
+it("hides calorie numbers in the check-in block", async () => { /* localStorage forge.hideNumbers "1" → within region "Calo tuần này" textContent has no /\d/ */ });
+// today.test.tsx: getByRole("link", { name: "Kế hoạch tuần" }) has href "/tuan-nay"
+```
+
+- [ ] **Step 2: Chạy test, thấy lỗi** — `pnpm --filter @forge/web test week`.
+- [ ] **Step 3: Viết route và `CheckinBlock`; chạy test web một lần để sinh `routeTree.gen.ts`.**
+- [ ] **Step 4: Chạy `pnpm --filter @forge/web test` thấy qua; `pnpm check`, `pnpm typecheck`, `pnpm --filter @forge/web build`.**
+- [ ] **Step 5: Commit** `feat(web): add the Tuần này screen with the weekly check-in` (gồm `routeTree.gen.ts`)
+
+### Task 13: Web: màn "Tiến độ" và biểu đồ SVG
+
+**Files:**
+- Create: `apps/web/src/routes/_app.tien-do.tsx`, `apps/web/src/components/LineChart.tsx`
+- Modify: `apps/web/src/routes/_app.index.tsx` (link "Tiến độ" tới `/tien-do`, ngay sau "Kế hoạch tuần", cùng class), `apps/web/src/routeTree.gen.ts`, `apps/web/test/today.test.tsx`
+- Test: `apps/web/test/progress-screen.test.tsx`
+
+**Interfaces:**
+- **Consumes:** `ProgressView`, `E1RM_GAIN_PCT_4W`, `formatNumberVi` (engine); `useHiddenNumbers`, `shown`, `whyReasons` (Task 11); `WhySheet`, `useOnline`.
+- **Produces:**
+
+```ts
+export interface ChartPoint { x: number; y: number }
+export function chartPoints(points: ChartPoint[], box: { width: number; height: number; pad: number },
+  domain: { x: [number, number]; y: [number, number] }): string; // "x,y x,y" with 1-decimal SVG coordinates, y grows down
+export function LineChart(props: { label: string; line: ChartPoint[]; dots?: Array<ChartPoint & { muted?: boolean }>;
+  band?: Array<{ x: number; low: number; high: number }>; yLabels?: [string, string] }): ReactElement | null;
+```
+
+- **`LineChart`:**
+  - vẽ `<svg role="img" aria-label={label} viewBox="0 0 320 160">`, với `pad` = 8;
+  - `line` vẽ thành `<polyline>`, `band` thành một `<polygon>` gồm 2n điểm, `dots` thành các `<circle>` (`muted` là lần cân bị loại, vẽ nhạt);
+  - `yLabels` thành hai `<text>`;
+  - miền giá trị bao trọn mọi điểm;
+  - trả `null` khi không có điểm nào để vẽ.
+- **`queryOptions`:** `["progress"]` gọi `GET /api/progress`, `retry: false`.
+- **Câu chữ (test ghim).** Mỗi mục là `<section aria-label=…>`. Mục "Cân nặng":
+
+  | Trường hợp | Câu chữ |
+  |---|---|
+  | Có dưới 3 lần cân được nhận | "Cần 3 lần cân để có xu hướng." (không vẽ biểu đồ) |
+  | Có xu hướng | `Cân xu hướng ${trend} kg`, kèm `, ${giảm\|tăng} ${|rate|} kg mỗi tuần` (khi |rate| < 0,01 thì `, gần như không đổi`) |
+  | Biểu đồ | label "Biểu đồ cân nặng 12 tuần"; x là số ngày tính từ điểm đầu |
+  | Có `projection` | `Nếu bám chỉ tiêu, sau 8 tuần cân xu hướng có thể ở khoảng ${low}–${high} kg.` |
+  | Chưa có `projection` | "Forge cần khoảng 3 tuần cân để dự báo." |
+  | Nút | "Vì sao cân xu hướng?" |
+  | Đang ẩn số | Chỉ có "Đã ẩn số cân nặng." |
+
+  Mục "Chỉ số cơ thể":
+
+  | Trường hợp | Câu chữ |
+  |---|---|
+  | BMI | `BMI ${bmi} (${thiếu cân\|bình thường\|thừa cân\|béo phì})` |
+  | Có eo | `Eo/chiều cao ${whtr} (nên dưới 0,5)` |
+  | `whtr` null | "Thêm vòng eo trong Cài đặt để xem tỉ lệ eo/chiều cao." (chữ thường, không phải link) |
+  | Nút | "Vì sao các chỉ số này?" |
+  | Đang ẩn số | Chỉ có "Đã ẩn chỉ số cơ thể." |
+
+  Mục "Sức mạnh" (không bị ẩn số):
+
+  | Trường hợp | Câu chữ |
+  |---|---|
+  | Mỗi bài | `${nameVi}: e1RM gần nhất ${e1rm} kg`; biểu đồ label `Xu hướng e1RM ${nameVi}` |
+  | Có buổi tới | `Buổi tới: ${loadKg} kg × ${lo}–${hi} lần`; `loadKg` null thì "Buổi tới: hiệu chỉnh mức tạ" |
+  | Kỳ vọng | `Kỳ vọng với trình độ của bạn: tăng ${lo}–${hi}% mỗi 4 tuần nếu tập đều.` (từ `E1RM_GAIN_PCT_4W[level]`) |
+  | Chưa có bài nào | "Tập vài buổi có bài chính để thấy xu hướng sức mạnh." |
+  | Nút | "Vì sao kỳ vọng này?" |
+
+  Chung: `<h1>` "Tiến độ"; nút "Ẩn số"/"Hiện số"; offline hoặc lỗi thì "Cần mạng để xem tiến độ."; cuối màn link "Về màn Hôm nay". Không có câu nào kiểu "đạt … vào ngày …".
+
+- [ ] **Step 1: Viết test lỗi**
+
+```ts
+it("maps points into the padded box", () => {
+  expect(chartPoints([{ x: 0, y: 80 }, { x: 10, y: 79 }], { width: 320, height: 160, pad: 8 }, { x: [0, 10], y: [79, 80] })).toBe("8,8 312,152");
+});
+it("draws the weight trend with a projection band and no date promise", async () => {
+  /* progress with 21 weigh-ins, trend, projection [{4,…},{8, low 74.3, mid 76.6, high 78.9},{12,…}] →
+     getByRole("img", { name: "Biểu đồ cân nặng 12 tuần" }) holds a polyline and a polygon;
+     text "Nếu bám chỉ tiêu, sau 8 tuần cân xu hướng có thể ở khoảng 74,3–78,9 kg."; no /vào ngày/ */
+});
+it("asks for three weigh-ins before showing a trend", async () => { /* 2 weigh-ins → "Cần 3 lần cân để có xu hướng."; no weight chart */ });
+it("renders an empty progress without crashing", async () => {
+  /* weighIns [], trend [], lifts [] → "Cần 3 lần cân…", "Tập vài buổi có bài chính để thấy xu hướng sức mạnh." */
+});
+it("shows BMI with the Vietnamese band and WHtR", async () => { /* bmi 26.1, "obese", whtr 0.5 → "BMI 26,1 (béo phì)", "Eo/chiều cao 0,5 (nên dưới 0,5)" */ });
+it("lists a lift's e1RM, next target and the expected range", async () => {
+  /* lift bench points [{…, e1rm: 80}], next { loadKg: 62.5, reps: [6, 10] }, level intermediate →
+     "<nameVi>: e1RM gần nhất 80 kg", "Buổi tới: 62,5 kg × 6–10 lần", "tăng 1–4% mỗi 4 tuần" */
+});
+it("hides weight and body numbers, including chart labels", async () => {
+  /* forge.hideNumbers "1" → regions "Cân nặng" and "Chỉ số cơ thể" have no /\d/ and no svg; "Sức mạnh" still shows "80 kg" */
+});
+// today.test.tsx: getByRole("link", { name: "Tiến độ" }) has href "/tien-do"; "Cài đặt" still unique
+```
+
+- [ ] **Step 2: Chạy test, thấy lỗi** — `pnpm --filter @forge/web test progress-screen`.
+- [ ] **Step 3: Viết `LineChart.tsx` và route; sinh lại `routeTree.gen.ts`.**
+- [ ] **Step 4: Chạy `pnpm --filter @forge/web test` thấy qua; `pnpm check`, `pnpm typecheck`, `pnpm --filter @forge/web build`.**
+- [ ] **Step 5: Commit** `feat(web): add the Tiến độ screen with SVG charts` (gồm `routeTree.gen.ts`)
+
+### Task 14: Web: vòng eo trong Cài đặt
+
+**Files:**
+- Modify: `apps/web/src/routes/_app.cai-dat.tsx`
+- Test: `apps/web/test/onboarding.test.tsx` (phần Cài đặt)
+
+**Interfaces:**
+- **Consumes:** `parseCm` (`lib/onboarding.ts`), `formatNumberVi`.
+- **Ô "Vòng eo (cm)":**
+  - nằm trong `SettingsForm`, cùng kiểu ô của bước Hồ sơ: `type="text" inputMode="decimal" autoComplete="off"`, có `<label htmlFor>`;
+  - giá trị đầu là `formatNumberVi(profile.waistCm)`, hoặc rỗng khi null;
+  - để trống thì gửi `waistCm: null`;
+  - đã gõ mà `parseCm` trả null thì hiện "Vòng eo từ 10 đến 300 cm" và khoá nút "Lưu".
+- **Khi lưu:**
+  - body `PUT /api/profile` có `waistCm`;
+  - lưu xong thì `invalidateQueries({ queryKey: ["targets"] })` và `["progress"]`, vì mục tiêu, tốc độ và vòng eo đổi chỉ tiêu và các chỉ số.
+- **Ràng buộc:**
+  - không thêm nút nào trong form, nên test `:511` vẫn thấy đúng một nút submit "Lưu";
+  - đổi mục tiêu không cần code server mới, vì Task 8 so ảnh chụp mục tiêu.
+
+- [ ] **Step 1: Viết test lỗi**
+
+```ts
+it("saves an edited waist written with a decimal comma", async () => { /* clear "Vòng eo (cm)", type "82,5", click "Lưu" → PUT body waistCm 82.5 */ });
+it("blocks saving an impossible waist", async () => { /* type "5" → "Vòng eo từ 10 đến 300 cm"; button "Lưu" disabled */ });
+it("refreshes today's targets after a goal change", async () => {
+  /* queryClient.setQueryData(["targets","today"], TARGETS); choose "Thể trạng đẹp (giảm mỡ + lên cơ)"; click "Lưu" →
+     PUT body { goal: "recomp", ratePctPerWeek: 0 }; queryClient.getQueryState(["targets","today"])?.isInvalidated is true */
+});
+```
+
+- [ ] **Step 2: Chạy test, thấy lỗi** — `pnpm --filter @forge/web test onboarding`.
+- [ ] **Step 3: Thêm ô vòng eo và invalidate.**
+- [ ] **Step 4: Chạy toàn bộ `pnpm test`, `pnpm check`, `pnpm typecheck`, `pnpm --filter @forge/web build` thấy qua.**
+- [ ] **Step 5: Commit** `feat(web): edit waist in Cài đặt and refresh targets`
+
+---
+
+## Việc mở cho người điều phối (không phải bước của task nào)
+
+- Các ghi chú nghiên cứu dùng để viết plan này (bảng công thức, bảng nguồn đã kiểm qua Crossref/PubMed) đang nằm trong thư mục tạm của phiên lập plan. Nếu còn thì chép vào `docs/research/raw/` để tra lại. Plan đã chép đủ mọi số các task cần.
+- Hỏi chủ dự án danh sách "Chờ chủ dự án xác nhận" khi review plan. Mỗi mục đổi được bằng một hằng số, không phải sửa test nào ngoài giá trị ghim của chính nó.
+- Deploy sau khi merge: làm theo `docs/ops.md`, chạy từ checkout chính (R12). Migration `0006` tự chạy khi container khởi động.
