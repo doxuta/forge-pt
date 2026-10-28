@@ -29,7 +29,8 @@ export async function unlockAudio(): Promise<AudioStatus> {
   if (!ctx) {
     try {
       const created = new AudioContext();
-      created.addEventListener("statechange", () => emit(created.state));
+      // A context closeAudio() already dropped must not report into a newer screen.
+      created.addEventListener("statechange", () => ctx === created && emit(created.state));
       ctx = created;
     } catch (err) {
       const status: AudioStatus = `error:${errName(err)}`;
