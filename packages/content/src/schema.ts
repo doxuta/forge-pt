@@ -1,0 +1,64 @@
+import type { Exercise, MovementPattern, Muscle } from "@forge/engine";
+import { z } from "zod";
+import { FULL_GYM } from "./equipment.ts";
+
+// Record<Union, true> makes the compiler reject a missing or extra key, so the enums stay in sync
+// with the engine's unions. Type-only engine imports keep the import script runnable in plain Node.
+const MUSCLES: Record<Muscle, true> = {
+  chest: true,
+  lats: true,
+  upper_back: true,
+  front_delts: true,
+  side_delts: true,
+  rear_delts: true,
+  biceps: true,
+  triceps: true,
+  forearms: true,
+  quads: true,
+  hamstrings: true,
+  glutes: true,
+  adductors: true,
+  calves: true,
+  abs: true,
+  lower_back: true,
+};
+const PATTERNS: Record<MovementPattern, true> = {
+  squat: true,
+  hinge: true,
+  lunge: true,
+  horizontal_push: true,
+  vertical_push: true,
+  horizontal_pull: true,
+  vertical_pull: true,
+  isolation: true,
+  core: true,
+  plyometric: true,
+};
+
+const muscle = z.enum(Object.keys(MUSCLES) as [Muscle, ...Muscle[]]);
+const reps = z.number().int().positive();
+
+export const exerciseSchema: z.ZodType<Exercise> = z
+  .strictObject({
+    id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    nameVi: z.string().min(1),
+    nameEn: z.string().min(1),
+    pattern: z.enum(Object.keys(PATTERNS) as [MovementPattern, ...MovementPattern[]]),
+    primary: z.array(muscle).min(1),
+    secondary: z.array(muscle),
+    equipment: z.array(z.string().refine((q) => FULL_GYM.has(q), "unknown equipment id")).min(1),
+    riskClass: z.enum(["A", "B", "C"]),
+    repRange: z.tuple([reps, reps]).refine(([lo, hi]) => lo <= hi, "repRange is reversed"),
+    incrementKg: z.number().positive(),
+    loadType: z.enum(["external", "bodyweight"]),
+    e1rmEligible: z.boolean(),
+    unilateral: z.boolean(),
+    longLengthBias: z.boolean(),
+    skill: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    defaultRank: z.number().int().positive(),
+    cuesVi: z.array(z.string().min(1)).min(2).max(5),
+    reviewed: z.boolean(),
+  })
+  .refine((e) => e.pattern !== "plyometric" || e.loadType === "bodyweight", {
+    message: "plyometrics carry no external load",
+  });

@@ -1,0 +1,27 @@
+export const EQUIPMENT: Array<{ id: string; nameVi: string }> = [
+  { id: "barbell", nameVi: "Thanh đòn" },
+  { id: "squat_rack", nameVi: "Khung squat" },
+  { id: "bench", nameVi: "Ghế phẳng" },
+  { id: "incline_bench", nameVi: "Ghế dốc" },
+  { id: "dumbbells", nameVi: "Tạ đơn" },
+  { id: "cable", nameVi: "Máy cáp" },
+  { id: "lat_pulldown", nameVi: "Máy kéo xô" },
+  { id: "seated_row", nameVi: "Máy kéo cáp ngồi" },
+  { id: "leg_press", nameVi: "Máy đạp đùi" },
+  { id: "leg_extension", nameVi: "Máy đá đùi" },
+  { id: "leg_curl", nameVi: "Máy móc đùi" },
+  { id: "smith", nameVi: "Máy Smith" },
+  { id: "pullup_bar", nameVi: "Xà đơn" },
+  { id: "dip_bars", nameVi: "Xà kép" },
+  { id: "chest_press", nameVi: "Máy đẩy ngực" },
+  { id: "shoulder_press", nameVi: "Máy đẩy vai" },
+  { id: "pec_deck", nameVi: "Máy ép ngực" },
+  { id: "hack_squat", nameVi: "Máy hack squat" },
+  { id: "calf_machine", nameVi: "Máy bắp chân" },
+  { id: "ez_bar", nameVi: "Thanh EZ" },
+  { id: "kettlebell", nameVi: "Tạ ấm" },
+  { id: "plyo_box", nameVi: "Bục nhảy" },
+  { id: "bodyweight", nameVi: "Không cần dụng cụ" },
+];
+
+export const FULL_GYM: ReadonlySet<string> = new Set(EQUIPMENT.map((q) => q.id));
