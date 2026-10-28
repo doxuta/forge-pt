@@ -350,6 +350,13 @@ band at t = 4, 8, 12 weeks only: { weeks, low: goal = lose ? max(c − h, 18.5·
     - Không bao giờ đổi bài khi đang giảm cân: đổi bài làm mất chuỗi e1RM, mà chuỗi này chính là thước đo thành công của giai đoạn giảm cân.
     - Đếm bài chững cho giảm tải phản ứng giữ như Phần 1.
 13. **RIR bắt buộc** (Task 15): chỉ khoá nút với `LoadKind` `external`; có dòng nhắc nối bằng `aria-describedby`, nên trình đọc màn hình nói lý do nút đang khoá.
+14. **Final review (2026-10-29, sau khi gộp Task 1–16).** Sửa theo review toàn nhánh; chi tiết từng mục ở `.superpowers/sdd/2026-10-28-forge-part2-targets-progress/final-fix-report.md`.
+    - **Người tăng cân bị trần ăn dư giữ mà không ai báo** (NUM-1, RB-1). Không trả lời thì trần ăn dư đo trên ước tính theo công thức (như trước), nhưng khi mục tiêu là tăng cân, E học được cao hơn ước tính và trần đó là thứ chặn Tc, thì dòng tuần được đánh dấu `inputs.capped = "surplus"`, chỉ tiêu không bao giờ bị hạ, và `TargetsView.surplusHeld` cho màn Tuần này mời trả lời "Gần đúng". Câu "Chưa trả lời thì…" nói rõ trần 10%; thẻ `checkin.intake` nói đúng luật này.
+    - **Mốc ước tính cho người tăng cân** (NUM-2): trần ăn dư và mép trên ±15% không thấp hơn ước tính theo công thức ở cân của dòng `start`/`goal_change` gần nhất (`gainAnchorKcal`). D7 đổi: 11-23 lên 3190 (thay vì 3180), không còn dòng 12-07 "adjusted" xuống 3170, mép trên giữ ở 3335 nên "Kiểm tra lại" bắt đầu từ 12-21 (thay vì 12-14). Mọi pin W, V, D khác không đổi.
+    - **Sau Hoàn tác** (RC-1, AWC-1): `targetsView` báo status của chính dòng đã hoàn tác (`adjusted`), không mượn status "đang hiệu chỉnh" và `readyFrom` của tuần trước; không thêm lý do check-in nào. `hasEstimate` giữ định nghĩa của plan (chỉ dòng chưa hoàn tác), nên Tiến độ ẩn dự báo; câu "Chưa có dự báo" được viết lại cho đúng cả trường hợp này.
+    - **Khoảng ba phương trình** (RB-7): `low` làm tròn xuống, `high` làm tròn lên tới 10 kcal (A: 2710–2810 thay vì 2720–2800, vì 2800 < 2801).
+    - **Hồ sơ** (API-1, API-2): cân 30–250 kg như cân buổi sáng, chiều cao 100–250 cm, tuổi 14–130 theo đồng hồ máy chủ.
+    - **Chữ trên màn**: tiêu đề màn `/tuan-nay` là "Kế hoạch tuần" cho khớp link trên Hôm nay (Hôm nay không được có chữ "Tuần này", mục test ở trên); "Ít hơn" nói "tăng cơ" khi mục tiêu là tăng cân (UX-4); Tuần này liệt kê bài chính đang chững và mức duy trì học được (spec §7.7, RC-3).
 
 **Đã chốt (ruling P3 và P4, 2026-10-29)** (Task 1 ghi vào spec §21). Các số trước đây chờ chủ dự án nay theo spec, cộng một quyết định của chủ dự án về mép trên:
 
@@ -615,7 +622,7 @@ it("maps the job and gym hours onto PAL within 1.4–2.1", () => {
   expect(pal("sedentary", 4, 60)).toBeCloseTo(1.6, 10); expect(pal("sedentary", 4, 45)).toBeCloseTo(1.575, 10);
   expect(pal("light", 5, 60)).toBeCloseTo(1.775, 10); expect(pal("moderate", 5, 90)).toBeCloseTo(2.0375, 10);
   expect(pal("heavy", 4, 45)).toBe(2.1); expect(pal("heavy", 5, 90)).toBe(2.1); // 2.175 and 2.2875 before the cap
-  expect(maintenancePrior(A)).toEqual({ kcal: 2801, low: 2720, high: 2800 });
+  expect(maintenancePrior(A)).toEqual({ kcal: 2801, low: 2710, high: 2810 });
 });
 it.each([
   // id, ctx, E0, kcal, bound, macros [P, F, C, fiber, fiberMin]
@@ -1037,6 +1044,8 @@ it("D6: a hard gainer who eats to target and answers 'Gần đúng' climbs past 
   expect(rows(rp).slice(-2)).toEqual([["2027-01-04", "recheck", 3550, 3374], ["2027-01-11", "recheck", 3550, 3374]]);
   expect(rp[9]!.inputs).toMatchObject({ priorKcal: 2886, bandLow: 2453, bandHigh: 3374 });
 });
+// Superseded by Điều chỉnh mục 14 (final review): D7 now pins 3190 from 11-23, no 12-07 step down, recheck from
+// 12-21 at bandHigh 3335; see packages/engine/test/checkin.test.ts for the current pin.
 it("D7: the same hard gainer leaving the answers blank stops at the upper edge and is asked to recheck", () => {
   const rs = simulate(3400, M, { base: H });
   expect(rows(rs)).toEqual([
@@ -1122,7 +1131,7 @@ it("builds today's view with reasons in order", () => {
   expect(v).toMatchObject({ targetKcal: 2360, maintenanceKcal: 2801, status: "calibrating", weekChange: null, undoable: false,
     hasEstimate: false, warnings: [], macros: { proteinG: 160, proteinPerMealG: 32, fatG: 71, carbG: 270 } });
   expect(v.reasons.map((r) => r.ruleId)).toEqual(["energy.maintenance", "energy.rate", "protein.target", "macros.split", "checkin.calibrating"]);
-  expect(v.reasons[0]!.params).toEqual({ kcal: 2801, prior: 2801, rmr: 1750, pal: 1.6, low: 2720, high: 2800 });
+  expect(v.reasons[0]!.params).toEqual({ kcal: 2801, prior: 2801, rmr: 1750, pal: 1.6, low: 2710, high: 2810 });
   expect(v.reasons[1]!.params).toEqual({ direction: "giảm", ratePct: 0.5, kgPerWeek: 0.4, balance: 440 });
   expect(v.reasons[4]!.params).toEqual({ readyFrom: "2026-11-23" });
   expect(v.reasons.find((r) => r.ruleId === "protein.target")!.params).toEqual({ gPerKg: 2, grams: 160, perMeal: 32 });
@@ -1769,7 +1778,7 @@ it("uses the capped rate", async () => {
 const TARGETS: TodayTargets = { day: "2026-11-02", targetKcal: 2360, maintenanceKcal: 2801, status: "calibrating",
   macros: { proteinG: 160, proteinGPerKg: 2, proteinPerMealG: 32, fatG: 71, carbG: 270, fiberG: 33, fiberMinG: 21 },
   weekChange: null, undoable: false, hasEstimate: false, warnings: [], weighIn: null, trendKg: null, rateKgPerWeek: null, intake: null,
-  reasons: [{ ruleId: "energy.maintenance", params: { kcal: 2801, prior: 2801, rmr: 1750, pal: 1.6, low: 2720, high: 2800 } }] };
+  reasons: [{ ruleId: "energy.maintenance", params: { kcal: 2801, prior: 2801, rmr: 1750, pal: 1.6, low: 2710, high: 2810 } }] };
 it("shows today's calories, protein and the weigh-in button", async () => {
   /* mockFetch targets → "2360 kcal · 160 g đạm", "Béo 71 g · tinh bột 270 g · chất xơ 21–33 g",
      "Đang hiệu chỉnh theo cân nặng của bạn.", button "Cân hôm nay" */
@@ -1795,7 +1804,7 @@ it("refuses 25 kg without calling the server", async () => { /* "25" → error t
 it("hides the user's own calorie and kg numbers, also inside Vì sao", async () => {
   /* click "Ẩn số" → the card's textContent has no /\d/; button reads "Hiện số"; open "Vì sao chỉ tiêu này?" →
      dialog textContent contains "Mức duy trì" (the card still renders) and none of the fixture's own numbers
-     (not.toMatch(/2801|2720|2800|1750|1,6/)); fixed card text and citations may keep numbers such as "480 kcal";
+     (not.toMatch(/2801|2710|2810|1750|1,6/)); fixed card text and citations may keep numbers such as "480 kcal";
      re-render keeps it hidden (localStorage "forge.hideNumbers" = "1") */
 });
 it("waits for the profile check before asking a brand-new user's targets", async () => {
@@ -1825,17 +1834,17 @@ it("waits for the profile check before asking a brand-new user's targets", async
 
   | Chỗ | Câu chữ |
   |---|---|
-  | `<h1>` | "Tuần này" |
+  | `<h1>` | "Kế hoạch tuần" (trùng chữ link trên Hôm nay; final review UX-8) |
   | Vùng check-in (`<section aria-label="Calo tuần này">`), `weekChange` chưa hoàn tác (`adjusted`, hoặc `recheck` nâng chỉ tiêu) | `Chỉ tiêu calo tuần này: ${toKcal} kcal (trước ${fromKcal} kcal).` và nút "Hoàn tác" khi `undoable` |
   | Đã hoàn tác | `Đã giữ chỉ tiêu cũ: ${fromKcal} kcal.` |
   | Hoàn tác lỗi 409 | invalidate `["targets"]` và hiện "Không còn thay đổi nào để hoàn tác." |
   | Hoàn tác lỗi khác | `failureText(err, "Không hoàn tác được.")` |
-  | `on_track` | `Chỉ tiêu tính lại gần như không đổi nên Forge giữ ${targetKcal} kcal.` |
+  | `on_track` | `Chỉ tiêu tính lại gần như không đổi nên Forge giữ ${targetKcal} kcal.` (không hiện khi `surplusHeld`; khi đó là câu mời "Gần đúng" của Điều chỉnh mục 14) |
   | Status hiệu chỉnh | "Đang hiệu chỉnh: Forge cần thêm dữ liệu cân trước khi chỉnh calo." |
   | `paused_screening` | "Chỉ tiêu giữ ở mức duy trì theo kết quả sàng lọc sức khỏe." |
   | Câu hỏi (`<legend>`), khi `intake !== null` | "Tuần qua bạn ăn so với chỉ tiêu thế nào?"; nút "Ít hơn" (`less`), "Gần đúng" (`about`), "Nhiều hơn" (`more`) |
-  | Chưa trả lời (`intake.answer === null`) | "Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu." |
-  | `intake_off`, trả lời `less` | `Cảm ơn bạn đã cho biết. Forge giữ chỉ tiêu ${targetKcal} kcal tuần này. Ăn đủ chỉ tiêu giúp giữ cơ và sức tập.` |
+  | Chưa trả lời (`intake.answer === null`) | "Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu." Mục tiêu tăng cân thêm ", nhưng không cho ăn dư quá 10% trên ước tính theo công thức" trước dấu chấm (Điều chỉnh mục 14). |
+  | `intake_off`, trả lời `less` | `Cảm ơn bạn đã cho biết. Forge giữ chỉ tiêu ${targetKcal} kcal tuần này. Ăn đủ chỉ tiêu giúp giữ cơ và sức tập.` ("tăng cơ" thay "giữ cơ" khi mục tiêu là tăng cân, Điều chỉnh mục 14) |
   | `intake_off`, trả lời `more` | `Cảm ơn bạn đã cho biết. Forge giữ chỉ tiêu ${targetKcal} kcal tuần này; tuần nào ăn gần đúng chỉ tiêu, Forge sẽ chỉnh tiếp.` |
   | `recheck` | Dòng đậm "Kiểm tra lại", rồi `Mức duy trì Forge tính từ cân nặng đã chạm mép khoảng quanh ước tính theo công thức, nên Forge dừng ở mép đó; chỉ tiêu hiện là ${targetKcal} kcal. Hãy xem lại: tuần qua bạn ăn có gần đúng chỉ tiêu không, và có cân buổi sáng đều không?` (không có chữ số ngoài `targetKcal`, để chế độ ẩn số không lộ số) |
   | `recheck` ở mép trên (lý do `checkin.recheck` có `edge === "trên"`), khi `intake !== null` và `intake.answer !== "about"` | thêm sau câu trên: `Cân cho thấy bạn có thể cần nhiều calo hơn ước tính. Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng": Forge chỉ vượt mép trên của ước tính khi bạn xác nhận như vậy.` (ruling P4; ở mép dưới không có câu này, vì "Gần đúng" không mở mép dưới) |
@@ -1937,7 +1946,7 @@ export function LineChart(props: { label: string; line: ChartPoint[]; dots?: Arr
   | Có xu hướng | `Cân xu hướng ${trend} kg`, kèm `, ${giảm\|tăng} ${\|rate\|} kg mỗi tuần` (khi \|rate\| < 0,01 thì `, gần như không đổi`) |
   | Biểu đồ | label "Biểu đồ cân nặng 12 tuần"; x là số ngày tính từ điểm đầu |
   | Có `projection` | `Nếu bám chỉ tiêu, sau 8 tuần cân xu hướng có thể ở khoảng ${low}–${high} kg.` |
-  | Chưa có `projection` | "Chưa có dự báo: Forge cần ít nhất 3 tuần cân đều, và chỉ tiêu không bị giữ vì sàng lọc hay vì đang chờ bạn kiểm tra lại." |
+  | Chưa có `projection` | "Chưa có dự báo: Forge chỉ dự báo khi đang dùng mức duy trì học từ ít nhất 3 tuần cân đều, và chỉ tiêu không bị giữ vì sàng lọc hay vì đang chờ bạn kiểm tra lại." (final review AWC-1: đúng cả sau Hoàn tác) |
   | Nút | "Vì sao cân xu hướng?" |
   | Đang ẩn số | Chỉ có "Đã ẩn số cân nặng." |
 

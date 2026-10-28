@@ -136,8 +136,9 @@ Giờ ngủ và giờ dậy; chất lượng ngủ, mức mỏi cơ, mức mệt
 - Cân nặng theo xu hướng, vòng eo, mức duy trì ước tính theo xu hướng cân.
 - Engine tính các thay đổi cho tuần mới: calo (tối đa ±150 kcal), khối lượng tập theo từng nhóm cơ, deload nếu đến hạn. Thay đổi tự áp dụng từ đầu tuần mới và hiện trong check-in kèm nút "Hoàn tác". Bỏ qua check-in thì thay đổi vẫn áp dụng, và 9router có hỏng thì phần này vẫn chạy. **[Claude]**
 - Thời điểm: tính ở lần mở app đầu tiên từ thứ Hai 00:00 (+07), dùng cân tới hết Chủ nhật; tuần không mở app thì không chỉnh bù. **[Claude, Phần 2]**
-- Câu hỏi một chạm "Tuần qua bạn ăn so với chỉ tiêu thế nào?" (Ít hơn / Gần đúng / Nhiều hơn; không trả lời thì coi là gần đúng). Ít hơn hoặc nhiều hơn thì giữ chỉ tiêu và không dùng cân của tuần đó để chỉnh. Mức duy trì học được nằm trong ±15% ước tính theo công thức; chạm mép thì không hạ chỉ tiêu và nhờ người dùng kiểm tra lại **[Claude, Phần 2]**. Mép dưới luôn giữ; mép trên chỉ được vượt trong tuần người dùng trả lời "Gần đúng" (không trả lời thì vẫn dừng ở mép), và khi mức duy trì cao hơn ước tính đã được xác nhận như vậy thì trần ăn dư 10% đo trên chính mức duy trì đó **[Chủ dự án 2026-10-29]**. Khi mức duy trì học được chạm mép trên, lần nâng chỉ tiêu đó hiện như thay đổi của tuần nhưng không có nút Hoàn tác, vì hoàn tác sẽ trả lại thâm hụt lớn hơn **[Claude, Phần 2]**.
+- Câu hỏi một chạm "Tuần qua bạn ăn so với chỉ tiêu thế nào?" (Ít hơn / Gần đúng / Nhiều hơn; không trả lời thì coi là gần đúng). Ít hơn hoặc nhiều hơn thì giữ chỉ tiêu và không dùng cân của tuần đó để chỉnh. Mức duy trì học được nằm trong ±15% ước tính theo công thức; chạm mép thì không hạ chỉ tiêu và nhờ người dùng kiểm tra lại **[Claude, Phần 2]**. Mép dưới luôn giữ; mép trên chỉ được vượt trong tuần người dùng trả lời "Gần đúng" (không trả lời thì vẫn dừng ở mép), và khi mức duy trì cao hơn ước tính đã được xác nhận như vậy thì trần ăn dư 10% đo trên chính mức duy trì đó **[Chủ dự án 2026-10-29]**. Khi mức duy trì học được chạm mép trên, lần nâng chỉ tiêu đó hiện như thay đổi của tuần nhưng không có nút Hoàn tác, vì hoàn tác sẽ trả lại thâm hụt lớn hơn **[Claude, Phần 2]**. Không trả lời thì trần ăn dư đo trên ước tính theo công thức; với mục tiêu tăng cân, ước tính đó (cho trần ăn dư và mép trên) không thấp hơn ước tính ở cân lúc bắt đầu mục tiêu, và khi trần giữ chỉ tiêu dưới mức tính lại thì chỉ tiêu không bị hạ và màn hình mời trả lời "Gần đúng" **[Claude, final review Phần 2]**.
 - Tóm tắt tập: khối lượng theo từng nhóm cơ so với dải mục tiêu, xu hướng e1RM, các bài đang chững.
+- Phần 2 đặt các mục này trên màn "Kế hoạch tuần" (`/tuan-nay`): mức duy trì ước tính, thay đổi calo và Hoàn tác, câu hỏi ăn so với chỉ tiêu, buổi tập, set mỗi nhóm cơ và bài chính đang chững. Cân xu hướng, vòng eo và xu hướng e1RM nằm ở Hôm nay và Tiến độ; phần nhận xét AI để sau. **[Claude, Phần 2]**
 - AI chỉ viết phần nhận xét tiếng Việt, giải thích các thay đổi do engine tính ra. AI không tự đề xuất thay đổi.
 
 ### 7.8 "Vì sao?"
@@ -160,12 +161,12 @@ Công thức đầy đủ và nguồn trích dẫn nằm trong `docs/research/`.
 - **Mức duy trì theo xu hướng cân (thay cho TDEE thích nghi theo lượng ăn):** không có nhật ký ăn, nên lượng ăn được xấp xỉ bằng chỉ tiêu đã áp dụng. Mỗi tuần: độ dốc cân thô trong cửa sổ 28 ngày (hồi quy Huber, ρ = 7.700 kcal/kg); `Ehat = chỉ tiêu trung bình − 7.700 × độ dốc (kg/ngày)`; `E mới = E cũ + 0,4 × (Ehat − E cũ)`. Cần ≥ 8 lần cân trải ≥ 14 ngày, ≥ 4 lần cân trong 7 ngày gần nhất; bỏ 7 ngày sau một thay đổi chỉ tiêu lớn (> 300 kcal); khoảng trống > 7 ngày thì bắt đầu lại. Chưa đủ thì gắn nhãn "đang hiệu chỉnh" và giữ chỉ tiêu. **[Claude, Phần 2]**
 - **Xu hướng cân:** EMA với α = 0,1, bắt đầu từ lần cân thứ 3 (trung bình 3 lần đầu), chỉ dùng để hiển thị. Số đo lệch quá max(2,5 kg; 3%) so với xu hướng thì bị loại, trừ khi người dùng xác nhận.
 - **Tốc độ thay đổi** (% cân nặng mỗi tuần):
-  - Giảm cân: mặc định 0,5%, trần 1,0%. Người gầy (BMI < 23 và eo/chiều cao < 0,47) hoặc muốn giữ cơ: tối đa 0,7% và thâm hụt không quá 500 kcal/ngày. BMI < 18,5 thì không thâm hụt.
+  - Giảm cân: mặc định 0,5%, trần 1,0%. Người gầy (BMI < 23 và eo/chiều cao < 0,47): tối đa 0,7% và thâm hụt không quá 500 kcal/ngày. BMI < 18,5 thì không thâm hụt.
   - Tăng cân: theo hồ sơ, tối đa 0,5% (nâng cao 0,25%); ăn dư tối đa 10% mức duy trì.
   - Thể trạng đẹp: ăn ở mức duy trì, đạm ≥ 1,6 g/kg.
   - Chênh mỗi ngày so với mức duy trì: `7.700 × tốc độ × cân / 100 / 7` kcal.
-- **Đạm:** tập tạ ở mức duy trì hoặc ăn dư: 1,6 g/kg (tối đa 2,2). Đang thâm hụt: 2,0 g/kg; người gầy đang thâm hụt: 2,4 g/kg. Chia ít nhất 3–4 bữa, mỗi bữa khoảng 0,4 g/kg.
-- **Béo, tinh bột, chất xơ, rượu:** béo = max(20% năng lượng; 0,5 g/kg), mặc định 27% năng lượng. Tinh bột là phần còn lại. Chất xơ 14 g mỗi 1.000 kcal. Rượu tính 7 kcal/g.
+- **Đạm:** tập tạ ở mức duy trì hoặc ăn dư: 1,6 g/kg (khuyến nghị chung tới 2,2 g/kg; Forge không đặt mức trên 1,6 khi không thâm hụt). Đang thâm hụt: 2,0 g/kg; người gầy đang thâm hụt: 2,4 g/kg. Chia ít nhất 3–4 bữa, mỗi bữa khoảng 0,4 g/kg.
+- **Béo, tinh bột, chất xơ, rượu:** béo = max(27% năng lượng; 0,5 g/kg) (khuyến nghị chung 20–35% năng lượng). Tinh bột là phần còn lại. Chất xơ 14 g mỗi 1.000 kcal. Rượu tính 7 kcal/g.
 - **Giới hạn điều chỉnh:** chỉ tiêu calo đổi tối đa ±150 kcal mỗi tuần (thay đổi dưới 50 kcal thì giữ). Thâm hụt không quá min(25% mức duy trì, 750 kcal), đo trên mức lớn hơn giữa mức duy trì đang dùng và ước tính theo công thức. Ăn dư không quá 10%. Mức duy trì học được nằm trong ±15% ước tính theo công thức (xem 7.7). **[Claude, Phần 2]**
 - **Sàn an toàn:** 1.200 kcal (nữ) và 1.500 kcal (nam); sàn luôn thắng mọi giới hạn khác. Cảnh báo hiển thị (không chặn): giảm nhanh hai tuần liền (> 1,5%/tuần, > 1,0% khi BMI < 20), ba tuần liền ở đúng mức sàn, giảm cân khi BMI < 20.
 - **Chỉ số cơ thể:** BMI theo ngưỡng của Bộ Y tế (2022): 18,5 / 23 / 25. Tỉ lệ eo/chiều cao (WHtR) nên dưới 0,5. % mỡ chỉ hiện dưới dạng khoảng, tính từ Navy và RFM theo số đo thước dây, không bao giờ là một con số duy nhất (để sau, không làm trong Phần 2).
@@ -264,7 +265,7 @@ Safety Engine được làm trước mọi lời gọi AI.
   - Mọi con số hiển thị đều đến từ engine hoặc database.
   - AI chỉ chọn ID món ăn hoặc ID nguyên liệu (kèm số gram) qua structured output. AI không chọn bài tập.
   - Server kiểm tra ID có tồn tại không, khẩu phần và số gram có nằm trong khoảng hợp lý không. Sai thì cho AI sửa, tối đa 2 vòng.
-  - Mỗi người dùng có công tắc AI riêng, ghi vào sổ đồng ý. Tắt thì mọi tính năng AI bị ẩn, ghi món chỉ bằng tay hoặc chọn từ kho món. **[Claude]**
+  - Mỗi người dùng có công tắc AI riêng, ghi vào sổ đồng ý. Tắt thì mọi tính năng AI bị ẩn, còn lại chỉ tiêu, cân và tập; ghi món (bằng tay hay từ kho món) để sau, không làm trong v1. **[Claude]**
 - **Việc AI làm:**
   - Tách món từ câu tiếng Việt.
   - Đề xuất món từ ảnh.
@@ -282,12 +283,12 @@ Safety Engine được làm trước mọi lời gọi AI.
   - Không gửi dữ liệu định danh.
 - **Đánh giá chất lượng:**
   - Bộ đánh giá tách món từ chữ làm cùng ghi món (để sau). Bộ này sinh từ chính kho món (câu mô tả ↔ món và khẩu phần đã biết), nên không cần cân. **[Claude]**
-  - Ghi món bằng ảnh ra mắt với nhãn "thử nghiệm": bắt buộc xác nhận, khoảng sai số rộng.
+  - (Để sau, cùng ghi món) Ghi món bằng ảnh ra mắt với nhãn "thử nghiệm": bắt buộc xác nhận, khoảng sai số rộng.
   - Bộ ảnh tự cân 20–50 bữa là tùy chọn. Khi chủ dự án có thời gian thì dùng nó để chỉnh khẩu phần mặc định và chọn model.
   - Bộ golden khoảng 60 ca: dinh dưỡng, tập, an toàn, chất lượng tiếng Việt.
   - Đổi prompt hay đổi model là chạy lại.
 - **Khi Mac ngủ, tắt hoặc 9router hỏng:**
-  - Mọi phần không dùng AI vẫn chạy đủ, gồm ghi món bằng tay hoặc chọn từ kho món, tập, check-in. Thay đổi hằng tuần do engine tính nên vẫn được áp dụng.
+  - Mọi phần không dùng AI vẫn chạy đủ, gồm chỉ tiêu, cân, tập, check-in (ghi món để sau, không làm trong v1). Thay đổi hằng tuần do engine tính nên vẫn được áp dụng.
   - Các nút AI hiện trạng thái "AI đang nghỉ".
   - Nhận xét tuần được viết bù khi AI có lại. **[Claude]**
 

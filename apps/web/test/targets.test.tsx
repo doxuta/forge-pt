@@ -301,7 +301,7 @@ it("hides the user's own calorie and kg numbers, also inside Vì sao", async () 
   fireEvent.click(screen.getByRole("button", { name: "Vì sao chỉ tiêu này?" }));
   const dialog = await screen.findByRole("dialog", { name: "Vì sao?" });
   expect(dialog.textContent).toContain("Mức duy trì");
-  expect(dialog.textContent).not.toMatch(/2801|2720|2800|1750|1,6/);
+  expect(dialog.textContent).not.toMatch(/2801|2710|2810|1750|1,6/);
   expect(dialog.textContent).toContain("480 kcal");
   expect(localStorage.getItem("forge.hideNumbers")).toBe("1");
   fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
