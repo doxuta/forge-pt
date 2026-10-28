@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Block, Button, Navbar, Page } from "konsta/react";
 import { useState } from "react";
+import { NextSessionCard } from "../components/NextSessionCard.tsx";
 import { logout } from "../lib/auth.ts";
 
 // The `_app` layout guards this route (login, profile) and handles a background 401.
@@ -22,8 +23,12 @@ function Home() {
   return (
     <Page>
       <Navbar title={<h1>Hôm nay</h1>} />
-      <Block>Chưa có buổi tập. Phần 1 sẽ thêm giáo án.</Block>
+      <NextSessionCard />
       <Block>
+        {/* Task 19 opens SportLogSheet from here. */}
+        <Button large outline className="mb-4">
+          Ghi buổi thể thao
+        </Button>
         <Link to="/cai-dat" className="mb-4 block py-2 text-center text-accent underline">
           Cài đặt
         </Link>

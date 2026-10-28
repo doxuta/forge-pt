@@ -37,5 +37,6 @@ export function renderAt(
       </QueryClientProvider>,
     ),
     queryClient,
+    router,
   };
 }

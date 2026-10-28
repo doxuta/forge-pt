@@ -1,0 +1,198 @@
+import type { PlannedSession } from "@forge/engine";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { Block, Button, Card } from "konsta/react";
+import { useEffect, useState } from "react";
+import { getActiveSession } from "../data/activeSession.ts";
+import { type ActiveSession, currentDb } from "../data/db.ts";
+import { enqueue, flushOutbox } from "../data/outbox.ts";
+import { ApiError, api, failureText, postJson } from "../lib/api.ts";
+
+/** `savedAt` is the cached plan's fetch time (ms) when the server could not be reached, else null. */
+export type NextSession = { slotKey: string; plan: PlannedSession; savedAt: number | null };
+
+/**
+ * Offline-safe GET /api/sessions/next, like fetchMe: a definite 4xx (409 = no program) is
+ * rethrown; offline, timeout or 5xx fall back to the plan saved in Dexie, and only rethrow
+ * when nothing was ever saved.
+ */
+async function fetchNextSession(): Promise<NextSession> {
+  // Push the queued finish/sport ops first, so the server plans from what was just logged.
+  await flushOutbox().catch(() => {});
+  const db = currentDb();
+  let fresh: { slotKey: string; plan: PlannedSession };
+  try {
+    fresh = await api<{ slotKey: string; plan: PlannedSession }>("/api/sessions/next");
+  } catch (err) {
+    if (err instanceof ApiError && err.status < 500) throw err;
+    const cached = await db.cachedPlan.get("next");
+    if (cached) return { slotKey: cached.slotKey, plan: cached.plan, savedAt: cached.fetchedAt };
+    throw err;
+  }
+  await db.cachedPlan.put({ ...fresh, fetchedAt: Date.now() }, "next");
+  return { ...fresh, savedAt: null };
+}
+
+// networkMode "always": the default pauses while the browser reports offline, so the cached
+// fallback would never run. retry false: what fetchNextSession throws is final.
+export const nextSessionQueryOptions = queryOptions({
+  queryKey: ["sessions", "next"],
+  queryFn: fetchNextSession,
+  networkMode: "always",
+  retry: false,
+});
+
+const HH_MM = new Intl.DateTimeFormat("vi-VN", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
+/** Reads the in-progress session once per mount; undefined while Dexie answers. */
+function useActiveSession(): ActiveSession | null | undefined {
+  const [active, setActive] = useState<ActiveSession | null>();
+  useEffect(() => {
+    let live = true;
+    getActiveSession().then(
+      (s) => live && setActive(s ?? null),
+      () => live && setActive(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return active;
+}
+
+export function NextSessionCard() {
+  const active = useActiveSession();
+  const next = useQuery(nextSessionQueryOptions);
+  const navigate = useNavigate();
+
+  // Wait for Dexie: never offer "Bắt đầu" while an unfinished session may exist.
+  if (active === undefined) return null;
+  // Local state wins over the server: a session in progress is resumable offline.
+  if (active) {
+    return (
+      <Card header={`Buổi đang tập: ${active.plan.nameVi}`}>
+        <Button
+          large
+          onClick={() =>
+            void navigate({ to: "/tap/$sessionId", params: { sessionId: active.sessionId } })
+          }
+        >
+          Tiếp tục buổi đang tập
+        </Button>
+      </Card>
+    );
+  }
+  if (next.data) return <PlanCard next={next.data} />;
+  if (next.error) return <LoadError error={next.error} />;
+  return <Block>Đang tải buổi tiếp theo…</Block>;
+}
+
+function PlanCard({ next }: { next: NextSession }) {
+  const navigate = useNavigate();
+  const [status, setStatus] = useState<"idle" | "busy" | { error: string }>("idle");
+  const { slotKey, plan, savedAt } = next;
+
+  async function onStart() {
+    setStatus("busy");
+    const sessionId = crypto.randomUUID();
+    // One ISO string for both the op and activeSession, so they never disagree.
+    const startedAt = new Date().toISOString();
+    const { templateKey } = plan;
+    try {
+      await enqueue(
+        { op: "session.start", id: sessionId, slotKey, templateKey, plan, startedAt },
+        async (db) => {
+          await db.activeSession.put(
+            {
+              sessionId,
+              slotKey,
+              templateKey,
+              plan,
+              startedAt,
+              logs: [],
+              swaps: {},
+              nextLoads: {},
+              pendingPain: null,
+              restStartedAt: null,
+            },
+            "current",
+          );
+        },
+      );
+    } catch {
+      setStatus({ error: "Không bắt đầu được buổi tập. Thử lại." });
+      return;
+    }
+    await navigate({ to: "/tap/$sessionId", params: { sessionId } });
+  }
+
+  return (
+    <Card
+      header={`Buổi tiếp theo: ${plan.nameVi}`}
+      footer={savedAt !== null ? `Kế hoạch đã lưu lúc ${HH_MM.format(savedAt)}` : undefined}
+    >
+      <p className="mb-4">{`Khoảng ${plan.estimatedMinutes} phút · ${plan.exercises.length} bài`}</p>
+      <Button large onClick={onStart} disabled={status === "busy"}>
+        Bắt đầu
+      </Button>
+      {typeof status === "object" && (
+        <p role="alert" className="mt-4 text-center">
+          {status.error}
+        </p>
+      )}
+      {/* Task 19 opens WhySheet from here. */}
+      <button type="button" className="mt-4 block w-full py-2 text-center text-accent underline">
+        Vì sao buổi này?
+      </button>
+    </Card>
+  );
+}
+
+function LoadError({ error }: { error: Error }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [status, setStatus] = useState<"idle" | "busy" | { error: string }>("idle");
+
+  // A profile but no program: the onboarding's program POST failed. The server derives the
+  // template from the stored profile, so the body stays empty (as in Cài đặt).
+  async function onCreateProgram() {
+    setStatus("busy");
+    try {
+      await postJson("/api/program", {});
+    } catch (err) {
+      // 409 here means no profile after all: the onboarding is the way to make one.
+      if (err instanceof ApiError && err.status === 409) {
+        await navigate({ to: "/bat-dau/an-toan" });
+        return;
+      }
+      setStatus({ error: failureText(err, "Không tạo được giáo án.") });
+      return;
+    }
+    await queryClient.refetchQueries({ queryKey: nextSessionQueryOptions.queryKey });
+  }
+
+  if (error instanceof ApiError && error.status === 409) {
+    return (
+      <Block>
+        <p className="mb-4">Chưa có giáo án.</p>
+        <Button large onClick={onCreateProgram} disabled={status === "busy"}>
+          Tạo giáo án
+        </Button>
+        {typeof status === "object" && (
+          <p role="alert" className="mt-4 text-center">
+            {status.error}
+          </p>
+        )}
+      </Block>
+    );
+  }
+  if (!(error instanceof ApiError)) {
+    return <Block>Chưa có kế hoạch. Cần mạng để tải buổi đầu tiên.</Block>;
+  }
+  return <Block>{failureText(error, "Không tải được buổi tiếp theo.")}</Block>;
+}

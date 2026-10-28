@@ -16,6 +16,7 @@ import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppCaiDatRouteImport } from './routes/_app.cai-dat'
 import { Route as AppThuNghiemRouteImport } from './routes/_app.thu-nghiem'
 import { Route as MoiCodeRouteImport } from './routes/moi.$code'
+import { Route as AppTapSessionIdRouteImport } from './routes/_app.tap.$sessionId'
 import { Route as OnboardBatDauAnToanRouteImport } from './routes/_onboard.bat-dau.an-toan'
 import { Route as OnboardBatDauHoSoRouteImport } from './routes/_onboard.bat-dau.ho-so'
 import { Route as OnboardBatDauKinhNghiemRouteImport } from './routes/_onboard.bat-dau.kinh-nghiem'
@@ -56,6 +57,11 @@ const MoiCodeRoute = MoiCodeRouteImport.update({
   path: '/moi/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppTapSessionIdRoute = AppTapSessionIdRouteImport.update({
+  id: '/tap/$sessionId',
+  path: '/tap/$sessionId',
+  getParentRoute: () => AppRoute,
+} as any)
 const OnboardBatDauAnToanRoute = OnboardBatDauAnToanRouteImport.update({
   id: '/bat-dau/an-toan',
   path: '/bat-dau/an-toan',
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/cai-dat': typeof AppCaiDatRoute
   '/thu-nghiem': typeof AppThuNghiemRoute
   '/moi/$code': typeof MoiCodeRoute
+  '/tap/$sessionId': typeof AppTapSessionIdRoute
   '/bat-dau/an-toan': typeof OnboardBatDauAnToanRoute
   '/bat-dau/ho-so': typeof OnboardBatDauHoSoRoute
   '/bat-dau/kinh-nghiem': typeof OnboardBatDauKinhNghiemRoute
@@ -106,6 +113,7 @@ export interface FileRoutesByTo {
   '/cai-dat': typeof AppCaiDatRoute
   '/thu-nghiem': typeof AppThuNghiemRoute
   '/moi/$code': typeof MoiCodeRoute
+  '/tap/$sessionId': typeof AppTapSessionIdRoute
   '/bat-dau/an-toan': typeof OnboardBatDauAnToanRoute
   '/bat-dau/ho-so': typeof OnboardBatDauHoSoRoute
   '/bat-dau/kinh-nghiem': typeof OnboardBatDauKinhNghiemRoute
@@ -122,6 +130,7 @@ export interface FileRoutesById {
   '/_app/thu-nghiem': typeof AppThuNghiemRoute
   '/moi/$code': typeof MoiCodeRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/tap/$sessionId': typeof AppTapSessionIdRoute
   '/_onboard/bat-dau/an-toan': typeof OnboardBatDauAnToanRoute
   '/_onboard/bat-dau/ho-so': typeof OnboardBatDauHoSoRoute
   '/_onboard/bat-dau/kinh-nghiem': typeof OnboardBatDauKinhNghiemRoute
@@ -137,6 +146,7 @@ export interface FileRouteTypes {
     | '/cai-dat'
     | '/thu-nghiem'
     | '/moi/$code'
+    | '/tap/$sessionId'
     | '/bat-dau/an-toan'
     | '/bat-dau/ho-so'
     | '/bat-dau/kinh-nghiem'
@@ -150,6 +160,7 @@ export interface FileRouteTypes {
     | '/cai-dat'
     | '/thu-nghiem'
     | '/moi/$code'
+    | '/tap/$sessionId'
     | '/bat-dau/an-toan'
     | '/bat-dau/ho-so'
     | '/bat-dau/kinh-nghiem'
@@ -165,6 +176,7 @@ export interface FileRouteTypes {
     | '/_app/thu-nghiem'
     | '/moi/$code'
     | '/_app/'
+    | '/_app/tap/$sessionId'
     | '/_onboard/bat-dau/an-toan'
     | '/_onboard/bat-dau/ho-so'
     | '/_onboard/bat-dau/kinh-nghiem'
@@ -231,6 +243,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MoiCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/tap/$sessionId': {
+      id: '/_app/tap/$sessionId'
+      path: '/tap/$sessionId'
+      fullPath: '/tap/$sessionId'
+      preLoaderRoute: typeof AppTapSessionIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_onboard/bat-dau/an-toan': {
       id: '/_onboard/bat-dau/an-toan'
       path: '/bat-dau/an-toan'
@@ -280,12 +299,14 @@ interface AppRouteChildren {
   AppCaiDatRoute: typeof AppCaiDatRoute
   AppThuNghiemRoute: typeof AppThuNghiemRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppTapSessionIdRoute: typeof AppTapSessionIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppCaiDatRoute: AppCaiDatRoute,
   AppThuNghiemRoute: AppThuNghiemRoute,
   AppIndexRoute: AppIndexRoute,
+  AppTapSessionIdRoute: AppTapSessionIdRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

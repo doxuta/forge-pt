@@ -41,7 +41,9 @@ it("stays on / with the cached user when /api/me is unreachable", async () => {
   const fetchMock = mockFetch({}); // every request rejects: offline
   renderAt("/");
   expect(await screen.findByRole("heading", { name: "Hôm nay" })).toBeInTheDocument();
-  expect(screen.getByText("Chưa có buổi tập. Phần 1 sẽ thêm giáo án.")).toBeInTheDocument();
+  expect(
+    await screen.findByText("Chưa có kế hoạch. Cần mạng để tải buổi đầu tiên."),
+  ).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Đăng nhập Forge" })).not.toBeInTheDocument();
   expect(fetchMock).toHaveBeenCalled();
 });
@@ -69,7 +71,19 @@ it("logs out to the login screen when the background revalidation answers 401", 
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   mockFetch({ "/api/me": [401, { error: "unauthorized" }] });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  queryClient.setQueryData(["sessions", "next"], { slotKey: "upper_a" });
+  queryClient.setQueryData(["sessions", "next"], {
+    slotKey: "upper_a",
+    plan: {
+      templateKey: "ul4",
+      slotKey: "upper_a",
+      nameVi: "Thân trên A",
+      exercises: [],
+      estimatedMinutes: 45,
+      deload: false,
+      reasons: [],
+    },
+    savedAt: null,
+  });
   renderAt("/", queryClient);
   expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
   expect(localStorage.getItem(ME_STORAGE_KEY)).toBeNull();
