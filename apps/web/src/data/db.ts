@@ -1,0 +1,91 @@
+import type { PlannedSession, SetLog, SyncOp, TemplateKey } from "@forge/engine";
+import { Dexie, type EntityTable, type Table } from "dexie";
+import { isStandalone } from "../lib/pwa.ts";
+
+// Only `dexie` and lib/pwa.ts at runtime: test/setup.ts loads this file before any test's
+// vi.mock runs, so pulling in lib/auth.ts or lib/api.ts here would defeat those mocks.
+
+export type CachedPlan = { slotKey: string; plan: PlannedSession; fetchedAt: number /* ms */ };
+
+export type ActiveSession = {
+  sessionId: string;
+  slotKey: string;
+  templateKey: TemplateKey;
+  /** Exactly what session.start sent; never edited afterwards. */
+  plan: PlannedSession;
+  /** ISO, used as-is for the session.start op. */
+  startedAt: string;
+  logs: Array<SetLog & { itemKey: string; swappedFrom: string | null }>;
+  /** itemKey → the exercise currently in that slot. */
+  swaps: Record<string, string>;
+  /** `${itemKey}:${setIndex}` → load for that upcoming set. */
+  nextLoads: Record<
+    string,
+    {
+      loadKg: number;
+      /** Set when adjustNextSetLoad or "Giảm 10%" changed it. */
+      from: number | null;
+      manual: boolean;
+    }
+  >;
+  pendingPain: number | null;
+  restStartedAt: number | null;
+};
+
+export type OutboxRow = { seq: number; op: SyncOp; createdAt: number };
+export type DeadLetterRow = { seq: number; op: SyncOp; error: string; at: number };
+
+function createDb(name: string) {
+  const db = new Dexie(name) as Dexie & {
+    cachedPlan: Table<CachedPlan, "next">;
+    activeSession: Table<ActiveSession, "current">;
+    outbox: EntityTable<OutboxRow, "seq">;
+    deadLetter: EntityTable<DeadLetterRow, "seq">;
+  };
+  // "" = out-of-line key: cachedPlan lives under "next", activeSession under "current".
+  db.version(1).stores({ cachedPlan: "", activeSession: "", outbox: "++seq", deadLetter: "++seq" });
+  return db;
+}
+
+export type UserDb = ReturnType<typeof createDb>;
+
+let current: UserDb | null = null;
+const openedNames = new Set<string>();
+
+/**
+ * One DB per user (`forge-${userId}`), made current for the outbox, cachedPlan and activeSession.
+ * Switching users closes the old instance but never deletes it: unsynced work stays with its
+ * owner and is pushed when they sign in again.
+ */
+export function openUserDb(userId: string): UserDb {
+  const name = `forge-${userId}`;
+  if (current?.name === name) return current;
+  current?.close(); // a closed Dexie instance does not reopen, so always create a new one
+  current = createDb(name);
+  openedNames.add(name);
+  return current;
+}
+
+export function currentDb(): UserDb {
+  if (!current) throw new Error("Chưa mở DB của người dùng");
+  return current;
+}
+
+/** Asks Safari not to evict the offline data. null when the API is missing or not installed. */
+export async function requestPersistentStorage(): Promise<boolean | null> {
+  // Check the API before isStandalone: environments without it may also lack matchMedia.
+  if (!navigator.storage?.persist) return null;
+  if (!isStandalone(window)) return null;
+  try {
+    return await navigator.storage.persist();
+  } catch {
+    return null;
+  }
+}
+
+export async function resetUserDbsForTests(): Promise<void> {
+  current?.close();
+  current = null;
+  await Promise.all([...openedNames].map((name) => Dexie.delete(name)));
+  openedNames.clear();
+}
