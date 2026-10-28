@@ -164,9 +164,8 @@ function Player({
   const kg = parseKg(f.kg);
   const reps = parseReps(f.reps);
   const kind = current?.view.kind;
-  // RIR is required on loaded lifts: a working set without it never progresses.
-  const canDone =
-    !busy && reps !== null && (kind !== "external" || (kg !== null && f.rir !== null));
+  // RIR stays optional: a set logged without it just skips autoregulation.
+  const canDone = !busy && reps !== null && (kind !== "external" || kg !== null);
 
   async function save(next: ActiveSession) {
     try {

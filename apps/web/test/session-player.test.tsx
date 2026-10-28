@@ -153,8 +153,6 @@ it("keeps Xong hiệp disabled until reps and kg are valid", async () => {
       "Chưa có mức tạ cho bài này. Chọn mức tạ mà bạn làm được 6–10 lần và còn khoảng 3 lần nữa là hết sức.",
     ),
   ).toBeInTheDocument();
-  // RIR is required for loaded lifts (a set without RIR never progresses), so pick it first.
-  pickRir("2");
   expect(doneButton()).toBeDisabled();
   type(kgInput(), "abc");
   type(repsInput(), "8");
@@ -170,12 +168,18 @@ it("keeps Xong hiệp disabled until reps and kg are valid", async () => {
   expect(doneButton()).toBeEnabled();
 });
 
-it("keeps Xong hiệp disabled on a loaded lift until RIR is picked", async () => {
-  await open(planOf([item(BENCH, sets(2, 2, 80))]));
+it("logs a loaded set without RIR and leaves the next load alone", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
   type(repsInput(), "8");
-  expect(doneButton()).toBeDisabled();
-  pickRir("5+");
   expect(doneButton()).toBeEnabled();
+  fireEvent.click(doneButton());
+  const [log] = await waitForSetLogs(db, 1);
+  expect(log).toMatchObject({ loadKg: 80, reps: 8, rir: null });
+
+  expect(await screen.findByText("80 kg")).toBeInTheDocument();
+  expect(screen.queryByText(/Đã chỉnh/)).not.toBeInTheDocument();
+  const active = await db.activeSession.get("current");
+  expect(active?.nextLoads).toEqual({});
 });
 
 it("raises the next set to 85 kg after an easy set at 80 kg", async () => {
