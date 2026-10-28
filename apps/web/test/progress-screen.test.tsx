@@ -110,7 +110,13 @@ it("draws the weight trend with a projection band and no date promise", async ()
   expect(await screen.findByRole("heading", { name: "Tiến độ" })).toBeInTheDocument();
   const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
   expect(chart.querySelector("polyline")).not.toBeNull();
-  expect(chart.querySelector("polygon")?.getAttribute("points")?.split(" ")).toHaveLength(6);
+  // 3 projection points plus the last trend point, each with a high and a low corner.
+  const corners = chart.querySelector("polygon")?.getAttribute("points")?.split(" ") ?? [];
+  expect(corners).toHaveLength(8);
+  // The band opens on the trend line's last vertex, so the two touch.
+  expect(chart.querySelector("polyline")?.getAttribute("points")?.split(" ").at(-1)).toBe(
+    corners[0],
+  );
   expect(chart.querySelectorAll("circle")).toHaveLength(21);
   expect(chart.innerHTML).not.toContain("NaN");
   const weight = region("Cân nặng");

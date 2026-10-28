@@ -159,11 +159,13 @@ function WeightBody({ data, onWhy }: { data: ProgressView; onWhy: () => void }) 
   const days = [trend[0]?.day ?? last.day, ...weighIns.map((w) => w.day)].sort();
   const origin = days[0] ?? last.day;
   const x = (day: string) => daysBetween(origin, day);
-  const band = (projection ?? []).map((p) => ({
-    x: x(last.day) + 7 * p.weeks,
-    low: p.low,
-    high: p.high,
-  }));
+  // The band opens at the last trend point so it continues the line instead of floating a week out.
+  const band = projection?.length
+    ? [
+        { x: x(last.day), low: last.kg, high: last.kg },
+        ...projection.map((p) => ({ x: x(last.day) + 7 * p.weeks, low: p.low, high: p.high })),
+      ]
+    : [];
   const ys = [...weighIns.map((w) => w.kg), ...trend.map((t) => t.kg)].concat(
     band.flatMap((b) => [b.low, b.high]),
   );
