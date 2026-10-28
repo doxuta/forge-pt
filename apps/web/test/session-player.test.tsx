@@ -1,0 +1,401 @@
+import { exerciseById } from "@forge/content";
+import type { PlannedExercise, PlannedSession, PlannedSet, SyncOp } from "@forge/engine";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { type ActiveSession, openUserDb } from "../src/data/db.ts";
+import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import {
+  FakeAudioContext,
+  fakeAudio,
+  fakeWakeLock,
+  mockFetch,
+  renderAt,
+  resetFakeAudio,
+} from "./utils.tsx";
+
+const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
+
+const BENCH = "barbell-bench-press"; // external, 2.5 kg steps, 6–10 reps
+const DB_BENCH = "dumbbell-bench-press";
+const MACHINE = "chest-press-machine";
+const PUSH_UP = "push-up"; // bodyweight
+const BOX_JUMP = "box-jump"; // plyometric
+
+const nameOf = (id: string) => exerciseById(id)?.nameVi ?? id;
+
+const sets = (n: number, targetRir: number | null, loadKg: number | null): PlannedSet[] =>
+  Array.from({ length: n }, () => ({ targetReps: [6, 10], targetRir, loadKg }));
+
+const item = (
+  exerciseId: string,
+  s: PlannedSet[],
+  over: Partial<PlannedExercise> = {},
+): PlannedExercise => ({
+  itemKey: "upper_a:0",
+  exerciseId,
+  role: "main",
+  sets: s,
+  restSec: 120,
+  substitutes: [],
+  reasons: [{ ruleId: "rir.target", params: { rir: 2 } }],
+  ...over,
+});
+
+const planOf = (exercises: PlannedExercise[]): PlannedSession => ({
+  templateKey: "ul4",
+  slotKey: "upper_a",
+  nameVi: "Thân trên A",
+  exercises,
+  estimatedMinutes: 55,
+  deload: false,
+  reasons: [],
+});
+
+async function seed(plan: PlannedSession) {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  const sessionId = crypto.randomUUID();
+  const active: ActiveSession = {
+    sessionId,
+    slotKey: plan.slotKey,
+    templateKey: plan.templateKey,
+    plan,
+    startedAt: "2026-10-28T01:00:00.000Z",
+    logs: [],
+    swaps: {},
+    nextLoads: {},
+    pendingPain: null,
+    restStartedAt: null,
+  };
+  const db = openUserDb("u1");
+  await db.activeSession.put(active, "current");
+  await db.cachedPlan.put({ slotKey: plan.slotKey, plan, fetchedAt: Date.now() }, "next");
+  mockFetch({}); // the gym has no signal: every request fails and ops stay queued
+  return { db, sessionId };
+}
+
+async function open(plan: PlannedSession) {
+  const seeded = await seed(plan);
+  const rendered = renderAt(`/tap/${seeded.sessionId}`);
+  await screen.findByRole("heading", { name: "Thân trên A" });
+  return { ...seeded, ...rendered };
+}
+
+const kgInput = () => screen.getByLabelText<HTMLInputElement>("Tạ (kg)");
+const repsInput = () => screen.getByLabelText<HTMLInputElement>("Số lần");
+const doneButton = () => screen.getByRole("button", { name: "Xong hiệp" });
+const type = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } });
+const pickRir = (label: string) =>
+  fireEvent.click(
+    within(screen.getByRole("group", { name: "Còn mấy lần nữa?" })).getByRole("button", {
+      name: label,
+    }),
+  );
+
+async function logSet(v: { kg?: string; reps: string; rir?: string }) {
+  if (v.kg !== undefined) type(kgInput(), v.kg);
+  type(repsInput(), v.reps);
+  if (v.rir !== undefined) pickRir(v.rir);
+  fireEvent.click(doneButton());
+}
+
+async function outboxOps(db: ReturnType<typeof openUserDb>, op: SyncOp["op"]) {
+  return (await db.outbox.toArray()).map((r) => r.op).filter((o) => o.op === op);
+}
+
+async function waitForSetLogs(db: ReturnType<typeof openUserDb>, n: number) {
+  let logs: SyncOp[] = [];
+  await waitFor(async () => {
+    logs = await outboxOps(db, "set.log");
+    expect(logs).toHaveLength(n);
+  });
+  return logs as Extract<SyncOp, { op: "set.log" }>[];
+}
+
+beforeEach(() => {
+  resetFakeAudio();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+it("logs 62,5 kg as 62.5", async () => {
+  const { db, sessionId } = await open(planOf([item(BENCH, sets(2, 2, 60))]));
+  expect(kgInput()).toHaveAttribute("type", "text");
+  expect(kgInput()).toHaveAttribute("inputmode", "decimal");
+  await logSet({ kg: "62,5", reps: "8", rir: "2" });
+
+  const [log] = await waitForSetLogs(db, 1);
+  expect(log).toMatchObject({
+    sessionId,
+    exerciseId: BENCH,
+    setIndex: 0,
+    loadKg: 62.5,
+    reps: 8,
+    rir: 2,
+    pain: null,
+    isWarmup: false,
+    swappedFrom: null,
+  });
+  const active = await db.activeSession.get("current");
+  expect(active?.logs).toMatchObject([{ id: log?.id, itemKey: "upper_a:0", loadKg: 62.5 }]);
+  expect(active?.restStartedAt).toEqual(expect.any(Number));
+  // The rest starts with the set and can be skipped.
+  expect(await screen.findByText("Nghỉ 02:00")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Bỏ qua nghỉ" }));
+  await waitFor(() => expect(screen.queryByText(/^Nghỉ /)).not.toBeInTheDocument());
+});
+
+it("keeps Xong hiệp disabled until reps and kg are valid", async () => {
+  await open(planOf([item(BENCH, sets(2, 2, null))]));
+  expect(
+    screen.getByText(
+      "Chưa có mức tạ cho bài này. Chọn mức tạ mà bạn làm được 6–10 lần và còn khoảng 3 lần nữa là hết sức.",
+    ),
+  ).toBeInTheDocument();
+  // RIR is required for loaded lifts (a set without RIR never progresses), so pick it first.
+  pickRir("2");
+  expect(doneButton()).toBeDisabled();
+  type(kgInput(), "abc");
+  type(repsInput(), "8");
+  expect(doneButton()).toBeDisabled();
+
+  type(kgInput(), "40");
+  type(repsInput(), "");
+  expect(doneButton()).toBeDisabled();
+  type(repsInput(), "8,5");
+  expect(doneButton()).toBeDisabled();
+
+  type(repsInput(), "8");
+  expect(doneButton()).toBeEnabled();
+});
+
+it("keeps Xong hiệp disabled on a loaded lift until RIR is picked", async () => {
+  await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  type(repsInput(), "8");
+  expect(doneButton()).toBeDisabled();
+  pickRir("5+");
+  expect(doneButton()).toBeEnabled();
+});
+
+it("raises the next set to 85 kg after an easy set at 80 kg", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  expect(kgInput().value).toBe("80");
+  await logSet({ reps: "8", rir: "4" });
+  await waitForSetLogs(db, 1);
+
+  expect(await screen.findByText("Đã chỉnh 80 → 85 kg")).toBeInTheDocument();
+  expect(screen.getByText("85 kg")).toBeInTheDocument();
+  expect(kgInput().value).toBe("85");
+  const active = await db.activeSession.get("current");
+  expect(active?.nextLoads["upper_a:0:1"]).toEqual({ loadKg: 85, from: 80, manual: false });
+});
+
+it("keeps the load on a deload set done at its own target", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 4, 80))]));
+  await logSet({ reps: "8", rir: "4" });
+  await waitForSetLogs(db, 1);
+
+  expect(await screen.findByText("80 kg")).toBeInTheDocument();
+  expect(kgInput().value).toBe("80");
+  expect(screen.queryByText(/Đã chỉnh/)).not.toBeInTheDocument();
+});
+
+it("resets the load and asks for calibration after a swap", async () => {
+  const { db } = await open(
+    planOf([item(BENCH, sets(3, 2, 80), { substitutes: [DB_BENCH, MACHINE] })]),
+  );
+  await logSet({ reps: "8", rir: "4" }); // raises set 2 to 85 kg
+  await screen.findByText("Đã chỉnh 80 → 85 kg");
+
+  fireEvent.click(screen.getByRole("button", { name: "Đổi bài" }));
+  const sheet = screen.getByRole("dialog", { name: "Đổi bài" });
+  fireEvent.click(within(sheet).getByRole("button", { name: nameOf(DB_BENCH) }));
+
+  expect(
+    await screen.findByText(
+      "Chưa có mức tạ cho bài này. Chọn mức tạ mà bạn làm được 6–10 lần và còn khoảng 3 lần nữa là hết sức.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.getAllByText("6–10 lần · còn 3")).toHaveLength(2); // both remaining sets
+  expect(kgInput().value).toBe("");
+  expect(screen.queryByText(/Đã chỉnh/)).not.toBeInTheDocument();
+  const active = await db.activeSession.get("current");
+  expect(active?.swaps).toEqual({ "upper_a:0": DB_BENCH });
+  expect(active?.nextLoads).toEqual({});
+});
+
+it("keeps swappedFrom pointing at the originally planned exercise after two swaps", async () => {
+  const { db } = await open(
+    planOf([item(BENCH, sets(2, 2, 80), { substitutes: [DB_BENCH, MACHINE] })]),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Đổi bài" }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Đổi bài" })).getByRole("button", {
+      name: nameOf(DB_BENCH),
+    }),
+  );
+  await screen.findByRole("heading", { name: nameOf(DB_BENCH) });
+  fireEvent.click(screen.getByRole("button", { name: "Đổi bài" }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Đổi bài" })).getByRole("button", {
+      name: nameOf(MACHINE),
+    }),
+  );
+  await screen.findByRole("heading", { name: nameOf(MACHINE) });
+
+  await logSet({ kg: "40", reps: "8", rir: "3" });
+  const [log] = await waitForSetLogs(db, 1);
+  expect(log).toMatchObject({ exerciseId: MACHINE, swappedFrom: BENCH, setIndex: 0 });
+});
+
+it("says so when there is nothing to swap to", async () => {
+  await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  fireEvent.click(screen.getByRole("button", { name: "Đổi bài" }));
+  expect(
+    within(screen.getByRole("dialog", { name: "Đổi bài" })).getByText(
+      "Không có bài thay phù hợp với dụng cụ của bạn.",
+    ),
+  ).toBeInTheDocument();
+});
+
+it("attaches reported pain to the set and offers Giảm 10% from 6 up", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
+  const sheet = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
+  fireEvent.click(within(sheet).getByRole("button", { name: "5" }));
+  await waitFor(() =>
+    expect(within(sheet).getByRole("button", { name: "5" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    ),
+  );
+  expect(within(sheet).queryByText("Nên đổi bài hoặc giảm tạ")).not.toBeInTheDocument();
+  fireEvent.click(within(sheet).getByRole("button", { name: "7" }));
+  expect(await within(sheet).findByText("Nên đổi bài hoặc giảm tạ")).toBeInTheDocument();
+  expect(within(sheet).getByRole("button", { name: "Đổi bài" })).toBeInTheDocument();
+  await waitFor(async () => expect((await db.activeSession.get("current"))?.pendingPain).toBe(7));
+
+  fireEvent.click(within(sheet).getByRole("button", { name: "Giảm 10%" }));
+  // 80 × 0.9 = 72, rounded down to the 2.5 kg step.
+  await waitFor(() => expect(kgInput().value).toBe("70"));
+  await logSet({ reps: "6", rir: "2" });
+  const [log] = await waitForSetLogs(db, 1);
+  expect(log).toMatchObject({ loadKg: 70, pain: 7 });
+  expect((await db.activeSession.get("current"))?.pendingPain).toBeNull();
+});
+
+it("hides kg for bodyweight lifts and kg and RIR for plyometrics", async () => {
+  const { db } = await open(
+    planOf([
+      item(BOX_JUMP, [{ targetReps: [3, 5], targetRir: null, loadKg: null }], {
+        itemKey: "lower_a:plyo:0",
+        role: "plyo",
+        restSec: 90,
+      }),
+      item(PUSH_UP, [{ targetReps: [8, 20], targetRir: 2, loadKg: null }], {
+        itemKey: "upper_a:1",
+      }),
+    ]),
+  );
+  expect(screen.queryByLabelText("Tạ (kg)")).not.toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: "Còn mấy lần nữa?" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Chưa có mức tạ/)).not.toBeInTheDocument();
+  await logSet({ reps: "5" });
+  await waitForSetLogs(db, 1);
+
+  await screen.findByRole("group", { name: "Còn mấy lần nữa?" });
+  expect(screen.queryByLabelText("Tạ (kg)")).not.toBeInTheDocument();
+  expect(screen.queryByText(/Chưa có mức tạ/)).not.toBeInTheDocument();
+  await logSet({ reps: "15", rir: "2" });
+  const logs = await waitForSetLogs(db, 2);
+  expect(logs.map((l) => [l.exerciseId, l.loadKg, l.rir])).toEqual([
+    [BOX_JUMP, null, null],
+    [PUSH_UP, null, 2],
+  ]);
+});
+
+it("beeps once when the rest reaches 0", async () => {
+  vi.stubGlobal("AudioContext", FakeAudioContext);
+  await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  // Only the repaint interval and the clock are faked; waitFor would stall on a faked interval,
+  // so this test waits on the DOM (findBy) instead of polling Dexie.
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  await logSet({ reps: "8", rir: "2" });
+  expect(await screen.findByText("Nghỉ 02:00")).toBeInTheDocument();
+
+  await act(async () => {
+    vi.advanceTimersByTime(119_000);
+  });
+  expect(screen.getByText("Nghỉ 00:01")).toBeInTheDocument();
+  expect(fakeAudio.oscillators).toHaveLength(0);
+  await act(async () => {
+    vi.advanceTimersByTime(1_000);
+  });
+  expect(fakeAudio.oscillators).toHaveLength(1);
+  expect(screen.queryByText(/^Nghỉ /)).not.toBeInTheDocument();
+});
+
+it("offers tel:115 in the emergency sheet", async () => {
+  await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  expect(screen.queryByRole("link", { name: "Gọi 115" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Dừng khẩn cấp" }));
+  const sheet = screen.getByRole("dialog", { name: "Dừng khẩn cấp" });
+  expect(
+    within(sheet).getByText("Dừng tập ngay. Nếu đau ngực, khó thở hoặc chóng mặt, gọi 115."),
+  ).toBeInTheDocument();
+  expect(within(sheet).getByRole("link", { name: "Gọi 115" })).toHaveAttribute("href", "tel:115");
+});
+
+it("ends the session from the emergency sheet without asking for effort", async () => {
+  const { db, sessionId, router, queryClient } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  // A plan the Today screen would otherwise show again from the cache.
+  queryClient.setQueryData(["sessions", "next"], {
+    slotKey: "upper_a",
+    plan: planOf([]),
+    savedAt: null,
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Dừng khẩn cấp" }));
+  fireEvent.click(screen.getByRole("button", { name: "Dừng buổi tập" }));
+
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  const [abandon] = await outboxOps(db, "session.abandon");
+  expect(abandon).toMatchObject({ id: sessionId, reason: "emergency" });
+  expect(await db.activeSession.get("current")).toBeUndefined();
+  expect(await db.cachedPlan.get("next")).toBeUndefined();
+  // Offline with no cached plan: Today asks for the network instead of the old session.
+  expect(
+    await screen.findByText("Chưa có kế hoạch. Cần mạng để tải buổi đầu tiên."),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Buổi tiếp theo/)).not.toBeInTheDocument();
+});
+
+it("holds a wake lock while the session screen is open", async () => {
+  const plan = planOf([item(BENCH, sets(2, 2, 80))]);
+  const { sessionId } = await seed(plan);
+  const wake = fakeWakeLock();
+  vi.stubGlobal("navigator", { onLine: true, wakeLock: { request: wake.request } });
+  const first = renderAt(`/tap/${sessionId}`);
+  await screen.findByRole("heading", { name: "Thân trên A" });
+  await waitFor(() => expect(wake.request).toHaveBeenCalledWith("screen"));
+  first.unmount();
+  await waitFor(() => expect(wake.sentinels[0]?.release).toHaveBeenCalled());
+
+  vi.stubGlobal("navigator", {
+    onLine: true,
+    wakeLock: {
+      request: async () => {
+        throw new DOMException("no", "NotAllowedError");
+      },
+    },
+  });
+  const refused = renderAt(`/tap/${sessionId}`);
+  expect(await screen.findByRole("heading", { name: "Thân trên A" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Xong hiệp" })).toBeInTheDocument();
+  refused.unmount();
+
+  vi.stubGlobal("navigator", { onLine: true });
+  renderAt(`/tap/${sessionId}`);
+  expect(await screen.findByRole("heading", { name: "Thân trên A" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Xong hiệp" })).toBeInTheDocument();
+});

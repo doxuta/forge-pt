@@ -1,0 +1,143 @@
+import type { PlannedSet, Reason } from "@forge/engine";
+import { Button, List, ListInput, Segmented, SegmentedButton } from "konsta/react";
+
+/** "external" shows kg and RIR, "bodyweight" hides kg, "plyo" hides kg and RIR. */
+export type LoadKind = "external" | "bodyweight" | "plyo";
+export type SetForm = { kg: string; reps: string; rir: number | null };
+
+/** Vietnamese decimal comma: 62.5 → "62,5". */
+export const formatKg = (kg: number) => String(kg).replace(".", ",");
+
+const RIR_CHOICES = [0, 1, 2, 3, 4, 5] as const; // 5 is shown as "5+"
+
+type Props = {
+  index: number;
+  planned: PlannedSet;
+  kind: LoadKind;
+  /** Load for this set when not done yet: nextLoads first, then the plan. */
+  loadKg: number | null;
+  /** Load before autoregulation changed it, or null. */
+  adjustedFrom: number | null;
+  done?: { loadKg: number | null; reps: number; rir: number | null };
+  /** Only the set being done gets inputs. */
+  form?: {
+    value: SetForm;
+    onChange: (f: SetForm) => void;
+    onDone: () => void;
+    canDone: boolean;
+  };
+  /** Task 19 opens WhySheet with these reasons. */
+  onWhy?: (reasons: Reason[]) => void;
+};
+
+export function SetRow({ index, planned, kind, loadKg, adjustedFrom, done, form, onWhy }: Props) {
+  const [lo, hi] = planned.targetReps;
+  return (
+    <li className="border-b border-black/10 px-4 py-3 last:border-0">
+      <p className="text-sm opacity-70">Hiệp {index + 1}</p>
+      {done ? (
+        <p className="font-medium">{doneText(done)}</p>
+      ) : (
+        <>
+          <p>
+            {planned.targetRir === null
+              ? `${lo}–${hi} lần`
+              : `${lo}–${hi} lần · còn ${planned.targetRir}`}
+          </p>
+          {kind === "external" && loadKg !== null && (
+            <p className="font-semibold">{`${formatKg(loadKg)} kg`}</p>
+          )}
+          {kind === "external" && loadKg === null && form && (
+            <p className="text-sm">
+              {`Chưa có mức tạ cho bài này. Chọn mức tạ mà bạn làm được ${lo}–${hi} lần và còn khoảng 3 lần nữa là hết sức.`}
+            </p>
+          )}
+          {adjustedFrom !== null && loadKg !== null && (
+            <p className="text-sm">
+              <span>{`Đã chỉnh ${formatKg(adjustedFrom)} → ${formatKg(loadKg)} kg`}</span>{" "}
+              <button
+                type="button"
+                className="text-accent underline"
+                onClick={() =>
+                  onWhy?.([
+                    { ruleId: "autoreg.adjust", params: { from: adjustedFrom, to: loadKg } },
+                  ])
+                }
+              >
+                Vì sao?
+              </button>
+            </p>
+          )}
+          {form && <SetInputs kind={kind} index={index} {...form} />}
+        </>
+      )}
+    </li>
+  );
+}
+
+function doneText(d: NonNullable<Props["done"]>) {
+  const work = d.loadKg === null ? `${d.reps} lần` : `${formatKg(d.loadKg)} kg × ${d.reps}`;
+  return `Xong: ${d.rir === null ? work : `${work} · còn ${d.rir}`}`;
+}
+
+function SetInputs({
+  kind,
+  index,
+  value,
+  onChange,
+  onDone,
+  canDone,
+}: NonNullable<Props["form"]> & { kind: LoadKind; index: number }) {
+  return (
+    <div className="mt-2">
+      <List strong inset className="my-2">
+        {kind === "external" && (
+          <ListInput
+            inputId={`kg-${index}`}
+            label={<label htmlFor={`kg-${index}`}>Tạ (kg)</label>}
+            // Never type="number": Safari empties "62,5". parseKg reads both "," and ".".
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            value={value.kg}
+            onChange={(e: { target: HTMLInputElement }) =>
+              onChange({ ...value, kg: e.target.value })
+            }
+          />
+        )}
+        <ListInput
+          inputId={`reps-${index}`}
+          label={<label htmlFor={`reps-${index}`}>Số lần</label>}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          value={value.reps}
+          onChange={(e: { target: HTMLInputElement }) =>
+            onChange({ ...value, reps: e.target.value })
+          }
+        />
+      </List>
+      {kind !== "plyo" && (
+        <fieldset className="my-3">
+          <legend className="mb-1 text-sm">Còn mấy lần nữa?</legend>
+          <Segmented strong>
+            {RIR_CHOICES.map((n) => (
+              <SegmentedButton
+                key={n}
+                type="button"
+                active={value.rir === n}
+                aria-pressed={value.rir === n}
+                onClick={() => onChange({ ...value, rir: n })}
+              >
+                {n === 5 ? "5+" : String(n)}
+              </SegmentedButton>
+            ))}
+          </Segmented>
+        </fieldset>
+      )}
+      <Button large disabled={!canDone} onClick={onDone}>
+        Xong hiệp
+      </Button>
+    </div>
+  );
+}

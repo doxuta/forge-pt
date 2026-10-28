@@ -1,7 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Block, BlockTitle, Button, Navbar, Page } from "konsta/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  type AudioStatus,
+  type BeepResult,
+  beep,
+  closeAudio,
+  installAudioRearm,
+  onAudioState,
+  unlockAudio,
+} from "../lib/beep.ts";
 import { remainingSec } from "../lib/restTimer.ts";
+import { requestWakeLock, type WakeState } from "../lib/wakeLock.ts";
 
 export const Route = createFileRoute("/_app/thu-nghiem")({ component: GymTest });
 
@@ -13,7 +23,29 @@ const audioSession = () =>
   (navigator as Navigator & { audioSession?: AudioSessionLike }).audioSession;
 
 const clock = () => new Date().toLocaleTimeString("vi-VN");
-const errName = (err: unknown) => (err as { name?: string } | null)?.name ?? "lỗi";
+
+const wakeText = (s: WakeState) =>
+  s === "held"
+    ? "đang giữ sáng"
+    : s === "released"
+      ? "đã nhả (hệ thống nhả hoặc ẩn trang)"
+      : s === "unsupported"
+        ? "không hỗ trợ"
+        : `bị từ chối: ${s.slice("refused:".length)}`;
+
+const audioText = (s: AudioStatus) =>
+  s === "unsupported" ? "không hỗ trợ" : s.startsWith("error:") ? `lỗi tạo: ${s.slice(6)}` : s;
+
+const beepText = (r: BeepResult) =>
+  r === "played"
+    ? "đã phát (AudioContext = running). Có nghe thấy không?"
+    : r === "played_after_resume"
+      ? "đã phát (resume ngoài chạm: OK). Có nghe thấy không?"
+      : r === "no_context"
+        ? "KHÔNG phát, chưa có AudioContext"
+        : r.startsWith("not_played:")
+          ? `KHÔNG phát, resume ngoài chạm thất bại, state = ${r.slice("not_played:".length)}`
+          : `KHÔNG phát, resume ngoài chạm lỗi ${r.slice("resume_error:".length)}`;
 
 function GymTest() {
   // restSec is captured at tap time, so the checkbox below only affects the next rest.
@@ -29,99 +61,23 @@ function GymTest() {
   const [visState, setVisState] = useState(() => document.visibilityState);
   const [lastBeep, setLastBeep] = useState("chưa có");
 
-  const ctxRef = useRef<AudioContext | null>(null);
-  const lockRef = useRef<WakeLockSentinel | null>(null);
-  const lockPendingRef = useRef(false);
-  const unmountedRef = useRef(false);
+  const releaseRef = useRef<Promise<() => void> | null>(null);
   const beepedRef = useRef(true);
-  const startedRef = useRef(false);
 
   const restSec = run?.restSec ?? (shortRest ? 10 : 90);
   const left = run === null ? restSec : remainingSec(run.startedAt, restSec, now);
   const resting = run !== null && left > 0;
 
-  const requestWakeLock = useCallback(async () => {
-    if (!("wakeLock" in navigator)) return setWake("không hỗ trợ");
-    // One request at a time: two in flight would both pass the check and leak a lock.
-    if (lockRef.current || lockPendingRef.current) return;
-    lockPendingRef.current = true;
-    try {
-      const lock = await navigator.wakeLock.request("screen");
-      if (unmountedRef.current) return void lock.release();
-      lockRef.current = lock;
-      setWake("đang giữ sáng");
-      lock.addEventListener("release", () => {
-        // An old sentinel must not clear a newer lock.
-        if (lockRef.current !== lock) return;
-        lockRef.current = null;
-        setWake("đã nhả (hệ thống nhả hoặc ẩn trang)");
-      });
-    } catch (err) {
-      setWake(`bị từ chối: ${errName(err)}`);
-    } finally {
-      lockPendingRef.current = false;
-    }
-  }, []);
-
-  // Create or resume the shared context. Only works inside a gesture (tap, pointerup or touchend) on iOS.
-  const unlockAudio = useCallback(async () => {
-    if (typeof AudioContext === "undefined") return setAudioState("không hỗ trợ");
-    if (!ctxRef.current) {
-      try {
-        const created = new AudioContext();
-        created.addEventListener("statechange", () => setAudioState(created.state));
-        ctxRef.current = created;
-      } catch (err) {
-        return setAudioState(`lỗi tạo: ${errName(err)}`);
-      }
-    }
-    const ctx = ctxRef.current;
-    try {
-      await ctx.resume();
-    } catch {}
-    setAudioState(ctx.state);
-  }, []);
-
-  function play(ctx: AudioContext, how: string) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.frequency.value = 880;
-    gain.gain.setValueAtTime(0.4, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.8);
-    setLastBeep(`${clock()}: đã phát (${how}). Có nghe thấy không?`);
-  }
-
-  function beep() {
-    const ctx = ctxRef.current;
-    if (!ctx) return setLastBeep(`${clock()}: KHÔNG phát, chưa có AudioContext`);
-    if (ctx.state === "running") return play(ctx, "AudioContext = running");
-    // Not a gesture, so this may be refused. Try anyway and report what really happened.
-    setLastBeep(`${clock()}: AudioContext = ${ctx.state}, đang thử resume ngoài chạm...`);
-    ctx.resume().then(
-      () =>
-        ctx.state === "running"
-          ? play(ctx, "resume ngoài chạm: OK")
-          : setLastBeep(`${clock()}: KHÔNG phát, resume ngoài chạm thất bại, state = ${ctx.state}`),
-      (err) =>
-        setLastBeep(
-          `${clock()}: KHÔNG phát, resume ngoài chạm lỗi ${errName(err)}, state = ${ctx.state}`,
-        ),
-    );
-  }
-
   function startRest() {
     const t = Date.now();
     beepedRef.current = false;
-    startedRef.current = true;
     setNow(t);
     // Read the checkbox, not the render-scope restSec (frozen to the previous run once one exists).
     setRun({ startedAt: t, restSec: shortRest ? 10 : 90 });
     // Both start inside the tap and do not wait for each other (a resume() can hang while interrupted).
-    void unlockAudio();
-    void requestWakeLock();
+    void unlockAudio().then((s) => setAudioState(audioText(s)));
+    // Any returned release frees the one shared lock, so keeping the latest is enough.
+    releaseRef.current = requestWakeLock((s) => setWake(wakeText(s)));
   }
 
   // Redraw from timestamps; the interval only drives the repaint, never the value.
@@ -134,44 +90,32 @@ function GymTest() {
   useEffect(() => {
     if (run !== null && left === 0 && !beepedRef.current) {
       beepedRef.current = true;
-      beep();
+      void beep().then((r) => setLastBeep(`${clock()}: ${beepText(r)}`));
     }
   });
 
   useEffect(() => {
-    unmountedRef.current = false;
     const onVisibility = () => {
       setVisEvents((n) => n + 1);
       setVisState(document.visibilityState);
-      if (document.visibilityState !== "visible") return;
-      setNow(Date.now());
-      if (ctxRef.current) setAudioState(ctxRef.current.state);
-      // iOS releases the wake lock when the page is hidden; ask again when it is shown.
-      if (startedRef.current && !lockRef.current) void requestWakeLock();
-    };
-    // After a lock/unlock the context is suspended or interrupted: any touch re-arms it without
-    // touching the timer. On touch screens only pointerup/touchend count as user activation
-    // (pointerdown does for mouse only); resume() is idempotent, so listening to both is safe.
-    const rearm = () => {
-      if (ctxRef.current && ctxRef.current.state !== "running") void unlockAudio();
+      if (document.visibilityState === "visible") setNow(Date.now());
     };
     const sync = () => setOnline(navigator.onLine);
+    const offAudio = onAudioState((s) => setAudioState(audioText(s)));
+    const offRearm = installAudioRearm();
     document.addEventListener("visibilitychange", onVisibility);
-    document.addEventListener("pointerup", rearm);
-    document.addEventListener("touchend", rearm);
     window.addEventListener("online", sync);
     window.addEventListener("offline", sync);
     return () => {
-      unmountedRef.current = true;
       document.removeEventListener("visibilitychange", onVisibility);
-      document.removeEventListener("pointerup", rearm);
-      document.removeEventListener("touchend", rearm);
       window.removeEventListener("online", sync);
       window.removeEventListener("offline", sync);
-      void lockRef.current?.release();
-      void ctxRef.current?.close();
+      offAudio();
+      offRearm();
+      void releaseRef.current?.then((release) => release());
+      void closeAudio();
     };
-  }, [requestWakeLock, unlockAudio]);
+  }, []);
 
   function onPlayback(on: boolean) {
     setPlayback(on);

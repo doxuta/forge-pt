@@ -1,36 +1,389 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Block, Navbar, Page } from "konsta/react";
+import { exerciseById } from "@forge/content";
+import {
+  adjustNextSetLoad,
+  type Exercise,
+  type PlannedExercise,
+  type PlannedSet,
+  parseKg,
+  type Reason,
+  roundToIncrement,
+} from "@forge/engine";
+import { useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Block, Button, Navbar, Page } from "konsta/react";
 import { useEffect, useState } from "react";
-import { getActiveSession } from "../data/activeSession.ts";
-import type { ActiveSession } from "../data/db.ts";
+import { EmergencyStop } from "../components/EmergencyStop.tsx";
+import { nextSessionQueryOptions } from "../components/NextSessionCard.tsx";
+import { PainSheet } from "../components/PainSheet.tsx";
+import { RestTimer } from "../components/RestTimer.tsx";
+import { formatKg, type LoadKind, type SetForm, SetRow } from "../components/SetRow.tsx";
+import { SwapSheet } from "../components/SwapSheet.tsx";
+import { type ActiveSession, saveActiveSession, useActiveSession } from "../data/activeSession.ts";
+import { enqueue } from "../data/outbox.ts";
+import { closeAudio, installAudioRearm, unlockAudio } from "../lib/beep.ts";
+import { requestWakeLock } from "../lib/wakeLock.ts";
 
-// Placeholder until Task 18's session player: shows which session was started.
-export const Route = createFileRoute("/_app/tap/$sessionId")({ component: SessionPlaceholder });
+export const Route = createFileRoute("/_app/tap/$sessionId")({ component: SessionScreen });
 
-function SessionPlaceholder() {
+// A swapped-in exercise restarts at RIR 3 with calibration; plyo keeps the builder's 3–5 jumps.
+const SWAP_TARGET_RIR = 3;
+const PLYO_REPS: [number, number] = [3, 5];
+const PAIN_LOAD_FACTOR = 0.9; // "Giảm 10%"
+
+// Session screens currently mounted (0 or 1, briefly 2 under StrictMode).
+let mountedScreens = 0;
+
+// Task 19 opens WhySheet with these reasons.
+const showWhy = (_reasons: Reason[]) => {};
+
+const parseReps = (text: string) => {
+  const t = text.trim();
+  return /^\d{1,3}$/.test(t) && Number(t) <= 100 ? Number(t) : null;
+};
+
+/** The exercise now in an item's slot, and the sets to do for it. */
+type ItemView = {
+  item: PlannedExercise;
+  exerciseId: string;
+  ex: Exercise | undefined;
+  kind: LoadKind;
+  /** The planned exercise when this item was swapped, else null (what set.log sends). */
+  swappedFrom: string | null;
+  setAt: (i: number) => PlannedSet;
+};
+
+function viewOf(a: ActiveSession, item: PlannedExercise): ItemView {
+  const swappedTo = a.swaps[item.itemKey];
+  const exerciseId = swappedTo ?? item.exerciseId;
+  const ex = exerciseById(exerciseId);
+  const kind: LoadKind =
+    item.role === "plyo" || ex?.pattern === "plyometric"
+      ? "plyo"
+      : ex?.loadType === "bodyweight"
+        ? "bodyweight"
+        : "external";
+  return {
+    item,
+    exerciseId,
+    ex,
+    kind,
+    swappedFrom: swappedTo === undefined ? null : item.exerciseId,
+    // The plan is never edited: a swapped item's remaining sets are rebuilt from the new exercise.
+    setAt: (i) =>
+      swappedTo === undefined
+        ? (item.sets[i] as PlannedSet)
+        : kind === "plyo"
+          ? { targetReps: PLYO_REPS, targetRir: null, loadKg: null }
+          : {
+              targetReps: ex?.repRange ?? (item.sets[i] as PlannedSet).targetReps,
+              targetRir: SWAP_TARGET_RIR,
+              loadKg: null,
+            },
+  };
+}
+
+const setKey = (itemKey: string, i: number) => `${itemKey}:${i}`;
+const logOf = (a: ActiveSession, itemKey: string, i: number) =>
+  a.logs.find((l) => l.itemKey === itemKey && l.setIndex === i);
+
+/** The first set without a log, in plan order; null once every set is done. */
+function currentSet(a: ActiveSession): { view: ItemView; index: number } | null {
+  for (const item of a.plan.exercises) {
+    const index = item.sets.findIndex((_, i) => !logOf(a, item.itemKey, i));
+    if (index !== -1) return { view: viewOf(a, item), index };
+  }
+  return null;
+}
+
+function SessionScreen() {
   const { sessionId } = Route.useParams();
-  const [active, setActive] = useState<ActiveSession | null>();
+  const [active, setActive] = useActiveSession();
+
+  // Keep the screen on and audio armed for as long as this route is open; failures are ignored.
   useEffect(() => {
-    let live = true;
-    getActiveSession().then(
-      (s) => live && setActive(s ?? null),
-      () => live && setActive(null),
-    );
+    mountedScreens++;
+    const release = requestWakeLock();
+    const offRearm = installAudioRearm();
     return () => {
-      live = false;
+      mountedScreens--;
+      offRearm();
+      // Deferred: StrictMode remounts at once, and the live mount keeps the shared lock and audio.
+      queueMicrotask(() => {
+        if (mountedScreens > 0) return;
+        void release.then(
+          (r) => r(),
+          () => {},
+        );
+        void closeAudio();
+      });
     };
   }, []);
 
   if (active === undefined) return null;
-  const current = active?.sessionId === sessionId ? active : null;
+  if (active?.sessionId !== sessionId) {
+    return (
+      <Page>
+        <Navbar title={<h1>Không có buổi đang tập</h1>} />
+        <Block>
+          <Link to="/" className="block py-2 text-center text-accent underline">
+            Về màn Hôm nay
+          </Link>
+        </Block>
+      </Page>
+    );
+  }
+  return <Player active={active} onChange={setActive} />;
+}
+
+function Player({
+  active: a,
+  onChange,
+}: {
+  active: ActiveSession;
+  onChange: (next: ActiveSession) => void;
+}) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [sheet, setSheet] = useState<"swap" | "pain" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const current = currentSet(a);
+  const key = current ? setKey(current.view.item.itemKey, current.index) : null;
+  const suggested = current
+    ? (a.nextLoads[key as string]?.loadKg ?? current.view.setAt(current.index).loadKg)
+    : null;
+
+  // Inputs of the set being done; they start over when the set or its exercise changes.
+  const formKey = current ? `${key}:${current.view.exerciseId}` : null;
+  const fresh = { key: formKey, kg: suggested === null ? "" : formatKg(suggested), reps: "" };
+  const [form, setForm] = useState<SetForm & { key: string | null }>({ ...fresh, rir: null });
+  const f = form.key === formKey ? form : { ...fresh, rir: null };
+  if (form.key !== formKey) setForm(f);
+
+  const kg = parseKg(f.kg);
+  const reps = parseReps(f.reps);
+  const kind = current?.view.kind;
+  // RIR is required on loaded lifts: a working set without it never progresses.
+  const canDone =
+    !busy && reps !== null && (kind !== "external" || (kg !== null && f.rir !== null));
+
+  async function save(next: ActiveSession) {
+    try {
+      await saveActiveSession(next);
+      onChange(next);
+    } catch {
+      setError("Không lưu được. Thử lại.");
+    }
+  }
+
+  function onForm(next: SetForm) {
+    setForm({ ...next, key: formKey });
+    const typed = parseKg(next.kg);
+    // A load the user typed is kept as theirs: autoregulation never overwrites it.
+    if (key && next.kg !== f.kg && typed !== null && typed !== suggested) {
+      void save({
+        ...a,
+        nextLoads: { ...a.nextLoads, [key]: { loadKg: typed, from: null, manual: true } },
+      });
+    }
+  }
+
+  async function onDone() {
+    // Still inside the tap: re-arm audio for the rest beep and keep the screen on.
+    void unlockAudio();
+    void requestWakeLock();
+    if (!current || reps === null || !canDone) return;
+    const { view, index } = current;
+    const { itemKey } = view.item;
+    const planned = view.setAt(index);
+    const loadKg = view.kind === "external" ? kg : null;
+    const rir = view.kind === "plyo" ? null : f.rir;
+    const log = {
+      id: crypto.randomUUID(),
+      sessionId: a.sessionId,
+      exerciseId: view.exerciseId,
+      setIndex: index,
+      loadKg,
+      reps,
+      rir,
+      pain: a.pendingPain,
+      isWarmup: false,
+      completedAt: new Date().toISOString(),
+      swappedFrom: view.swappedFrom,
+    };
+
+    // Autoregulate the next set from the planned target RIR (it already holds deload, return
+    // from a break and swap calibration), unless the user set that load by hand.
+    const nextLoads = { ...a.nextLoads };
+    const nextKey = setKey(itemKey, index + 1);
+    if (
+      view.ex &&
+      loadKg !== null &&
+      rir !== null &&
+      planned.targetRir !== null &&
+      index + 1 < view.item.sets.length &&
+      !nextLoads[nextKey]?.manual
+    ) {
+      const to = adjustNextSetLoad(loadKg, planned.targetRir, rir, reps, view.ex.incrementKg);
+      nextLoads[nextKey] = { loadKg: to, from: to === loadKg ? null : loadKg, manual: false };
+    }
+
+    const next: ActiveSession = {
+      ...a,
+      logs: [...a.logs, { ...log, itemKey }],
+      nextLoads,
+      pendingPain: null,
+      restStartedAt: Date.now(),
+    };
+    setBusy(true);
+    setError(null);
+    try {
+      await enqueue({ op: "set.log", ...log }, async (db) => {
+        await db.activeSession.put(next, "current");
+      });
+      onChange(next);
+    } catch {
+      setError("Không lưu được hiệp. Thử lại.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onSwap(exerciseId: string) {
+    if (!current) return;
+    const { itemKey } = current.view.item;
+    setSheet(null);
+    // The old exercise's adjusted loads must not carry over to the new one.
+    const nextLoads = Object.fromEntries(
+      Object.entries(a.nextLoads).filter(([k]) => !k.startsWith(`${itemKey}:`)),
+    );
+    await save({ ...a, swaps: { ...a.swaps, [itemKey]: exerciseId }, nextLoads });
+  }
+
+  const reduceFrom = kg ?? suggested;
+  const reduceStep = current?.view.kind === "external" ? current.view.ex?.incrementKg : undefined;
+
+  async function onReduce() {
+    if (!key || reduceFrom === null || reduceStep === undefined) return;
+    const to = Math.max(
+      reduceStep,
+      roundToIncrement(reduceFrom * PAIN_LOAD_FACTOR, reduceStep, "down"),
+    );
+    setSheet(null);
+    setForm({ ...f, kg: formatKg(to) });
+    await save({
+      ...a,
+      nextLoads: { ...a.nextLoads, [key]: { loadKg: to, from: reduceFrom, manual: false } },
+    });
+  }
+
+  async function onEmergencyStop() {
+    await enqueue(
+      { op: "session.abandon", id: a.sessionId, at: new Date().toISOString(), reason: "emergency" },
+      async (db) => {
+        await db.activeSession.delete("current");
+        await db.cachedPlan.delete("next");
+      },
+    );
+    // Reset, not invalidate: offline the refetch fails and would keep showing this session.
+    await queryClient.resetQueries({ queryKey: nextSessionQueryOptions.queryKey });
+    await navigate({ to: "/" });
+  }
+
+  const lastLog = a.logs.at(-1);
+  const restSec = a.plan.exercises.find((e) => e.itemKey === lastLog?.itemKey)?.restSec;
+  const swapOptions = current
+    ? current.view.item.substitutes
+        .filter((id) => id !== current.view.exerciseId)
+        .map((id) => exerciseById(id))
+        .filter((ex) => ex !== undefined)
+    : [];
+
   return (
     <Page>
-      <Navbar title={<h1>{current ? current.plan.nameVi : "Không có buổi đang tập"}</h1>} />
-      <Block>
-        <Link to="/" className="block py-2 text-center text-accent underline">
-          Về màn Hôm nay
-        </Link>
+      <Navbar title={<h1>{a.plan.nameVi}</h1>} />
+      {a.restStartedAt !== null && restSec !== undefined && (
+        <RestTimer
+          key={a.restStartedAt}
+          startedAt={a.restStartedAt}
+          restSec={restSec}
+          onSkip={() => void save({ ...a, restStartedAt: null })}
+        />
+      )}
+      {a.plan.exercises.map((item) => {
+        const view = viewOf(a, item);
+        const isCurrent = current?.view.item.itemKey === item.itemKey;
+        return (
+          <section key={item.itemKey} className="my-6">
+            <div className="flex items-baseline justify-between gap-4 px-4">
+              <h2 className="text-lg font-semibold">{view.ex?.nameVi ?? view.exerciseId}</h2>
+              <button
+                type="button"
+                className="shrink-0 text-accent underline"
+                onClick={() => showWhy(item.reasons)}
+              >
+                Vì sao?
+              </button>
+            </div>
+            {isCurrent && (
+              <div className="mt-2 flex gap-2 px-4">
+                <Button small outline onClick={() => setSheet("swap")}>
+                  Đổi bài
+                </Button>
+                <Button small outline onClick={() => setSheet("pain")}>
+                  Báo đau
+                </Button>
+              </div>
+            )}
+            <ul className="mx-4 mt-2 rounded-lg bg-white">
+              {item.sets.map((_, i) => {
+                const k = setKey(item.itemKey, i);
+                const log = logOf(a, item.itemKey, i);
+                const planned = view.setAt(i);
+                const next = a.nextLoads[k];
+                return (
+                  <SetRow
+                    key={k}
+                    index={i}
+                    planned={planned}
+                    kind={view.kind}
+                    loadKg={next?.loadKg ?? planned.loadKg}
+                    adjustedFrom={next?.from ?? null}
+                    done={log}
+                    form={k === key ? { value: f, onChange: onForm, onDone, canDone } : undefined}
+                    onWhy={showWhy}
+                  />
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+      <Block className="space-y-3">
+        {error && (
+          <p role="alert" className="text-center">
+            {error}
+          </p>
+        )}
+        {!current && <p className="text-center">Đã xong mọi hiệp.</p>}
+        {/* Task 19 opens FinishSheet from here. */}
+        <Button large>Kết thúc buổi</Button>
+        <EmergencyStop onStop={onEmergencyStop} />
       </Block>
+      {sheet === "swap" && (
+        <SwapSheet options={swapOptions} onPick={onSwap} onClose={() => setSheet(null)} />
+      )}
+      {sheet === "pain" && (
+        <PainSheet
+          value={a.pendingPain}
+          canReduce={reduceFrom !== null && reduceStep !== undefined}
+          onPick={(level) => void save({ ...a, pendingPain: level })}
+          onSwap={() => setSheet("swap")}
+          onReduce={onReduce}
+          onClose={() => setSheet(null)}
+        />
+      )}
     </Page>
   );
 }

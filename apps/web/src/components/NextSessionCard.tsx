@@ -2,11 +2,12 @@ import type { PlannedSession } from "@forge/engine";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Block, Button, Card } from "konsta/react";
-import { useEffect, useState } from "react";
-import { getActiveSession } from "../data/activeSession.ts";
-import { type ActiveSession, currentDb } from "../data/db.ts";
+import { useState } from "react";
+import { useActiveSession } from "../data/activeSession.ts";
+import { currentDb } from "../data/db.ts";
 import { enqueue, flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText, postJson } from "../lib/api.ts";
+import { unlockAudio } from "../lib/beep.ts";
 
 /** `savedAt` is the cached plan's fetch time (ms) when the server could not be reached, else null. */
 export type NextSession = { slotKey: string; plan: PlannedSession; savedAt: number | null };
@@ -49,24 +50,8 @@ const HH_MM = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
 });
 
-/** Reads the in-progress session once per mount; undefined while Dexie answers. */
-function useActiveSession(): ActiveSession | null | undefined {
-  const [active, setActive] = useState<ActiveSession | null>();
-  useEffect(() => {
-    let live = true;
-    getActiveSession().then(
-      (s) => live && setActive(s ?? null),
-      () => live && setActive(null),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-  return active;
-}
-
 export function NextSessionCard() {
-  const active = useActiveSession();
+  const [active] = useActiveSession();
   const next = useQuery(nextSessionQueryOptions);
   const navigate = useNavigate();
 
@@ -78,9 +63,11 @@ export function NextSessionCard() {
       <Card header={`Buổi đang tập: ${active.plan.nameVi}`}>
         <Button
           large
-          onClick={() =>
-            void navigate({ to: "/tap/$sessionId", params: { sessionId: active.sessionId } })
-          }
+          onClick={() => {
+            // Inside the tap: iOS only lets audio start from a gesture.
+            void unlockAudio();
+            void navigate({ to: "/tap/$sessionId", params: { sessionId: active.sessionId } });
+          }}
         >
           Tiếp tục buổi đang tập
         </Button>
@@ -98,6 +85,8 @@ function PlanCard({ next }: { next: NextSession }) {
   const { slotKey, plan, savedAt } = next;
 
   async function onStart() {
+    // First, while still inside the tap: iOS only lets audio start from a gesture.
+    void unlockAudio();
     setStatus("busy");
     const sessionId = crypto.randomUUID();
     // One ISO string for both the op and activeSession, so they never disagree.

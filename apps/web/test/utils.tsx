@@ -40,3 +40,61 @@ export function renderAt(
     router,
   };
 }
+
+/**
+ * Shared AudioContext fake: every instance reads `fakeAudio.state` and records its oscillators,
+ * so tests can count beeps and flip the state. Call resetFakeAudio() in beforeEach.
+ */
+export const fakeAudio = {
+  state: "running",
+  oscillators: [] as { start: ReturnType<typeof vi.fn> }[],
+  resume: vi.fn(async () => {}),
+  statechange: [] as (() => void)[],
+};
+
+export function resetFakeAudio() {
+  fakeAudio.state = "running";
+  fakeAudio.oscillators.length = 0;
+  fakeAudio.statechange.length = 0;
+  fakeAudio.resume.mockClear();
+}
+
+export class FakeAudioContext {
+  currentTime = 0;
+  destination = {};
+  get state() {
+    return fakeAudio.state;
+  }
+  resume = fakeAudio.resume;
+  close = async () => {};
+  addEventListener = (_type: string, cb: () => void) => void fakeAudio.statechange.push(cb);
+  createGain = () => ({
+    gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+    connect: vi.fn(),
+  });
+  createOscillator = () => {
+    const osc = {
+      frequency: { value: 0 },
+      start: vi.fn(),
+      stop: vi.fn(),
+      connect: vi.fn((gain: unknown) => gain),
+    };
+    fakeAudio.oscillators.push(osc);
+    return osc;
+  };
+}
+
+/** navigator.wakeLock fake: `listeners` fire the system release, `sentinels` are the locks handed out. */
+export function fakeWakeLock() {
+  const listeners: (() => void)[] = [];
+  const sentinels: { release: ReturnType<typeof vi.fn> }[] = [];
+  const request = vi.fn(async () => {
+    const sentinel = {
+      addEventListener: (_t: string, cb: () => void) => void listeners.push(cb),
+      release: vi.fn(async () => {}),
+    };
+    sentinels.push(sentinel);
+    return sentinel;
+  });
+  return { request, listeners, sentinels };
+}

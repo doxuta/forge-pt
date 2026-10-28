@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
-import { renderAt } from "./utils.tsx";
+import { FakeAudioContext, fakeAudio, fakeWakeLock, renderAt, resetFakeAudio } from "./utils.tsx";
 
 // /thu-nghiem sits behind the login guard; a cached user renders it without waiting for /api/me.
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -9,56 +9,11 @@ const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false }
 const diag = (name: string) => screen.getByTestId(name).textContent;
 const timerText = () => screen.getByRole("timer").textContent;
 
-// The fake context records every oscillator so tests can count beeps.
-let ctxState = "running";
-const oscillators: { start: ReturnType<typeof vi.fn> }[] = [];
-const resume = vi.fn(async () => {});
-const statechange: (() => void)[] = [];
-
-class FakeAudioContext {
-  currentTime = 0;
-  destination = {};
-  get state() {
-    return ctxState;
-  }
-  resume = resume;
-  close = async () => {};
-  addEventListener = (_type: string, cb: () => void) => void statechange.push(cb);
-  createGain = () => ({
-    gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
-    connect: vi.fn(),
-  });
-  createOscillator = () => {
-    const osc = {
-      frequency: { value: 0 },
-      start: vi.fn(),
-      stop: vi.fn(),
-      connect: vi.fn((gain: unknown) => gain),
-    };
-    oscillators.push(osc);
-    return osc;
-  };
-}
-
-function fakeWakeLock() {
-  const listeners: (() => void)[] = [];
-  const sentinels: { release: () => Promise<void> }[] = [];
-  const request = vi.fn(async () => {
-    const sentinel = {
-      addEventListener: (_t: string, cb: () => void) => void listeners.push(cb),
-      release: vi.fn(async () => {}),
-    };
-    sentinels.push(sentinel);
-    return sentinel;
-  });
-  return { request, listeners, sentinels };
-}
+// The fake context (test/utils.tsx) records every oscillator so tests can count beeps.
+const { oscillators, resume } = fakeAudio;
 
 beforeEach(() => {
-  ctxState = "running";
-  oscillators.length = 0;
-  statechange.length = 0;
-  resume.mockClear();
+  resetFakeAudio();
 });
 
 afterEach(() => {
@@ -154,7 +109,7 @@ it("beeps exactly once when the rest reaches 0", async () => {
 
 it("reports KHÔNG phát when the context cannot be resumed at 0", async () => {
   await startWithFakeTimers();
-  ctxState = "suspended";
+  fakeAudio.state = "suspended";
   await act(async () => {
     vi.advanceTimersByTime(90_000);
   });
@@ -167,9 +122,9 @@ it("reports KHÔNG phát when the context cannot be resumed at 0", async () => {
 
 it("beeps after a resume outside a tap succeeds", async () => {
   await startWithFakeTimers();
-  ctxState = "suspended";
+  fakeAudio.state = "suspended";
   resume.mockImplementationOnce(async () => {
-    ctxState = "running";
+    fakeAudio.state = "running";
   });
   await act(async () => {
     vi.advanceTimersByTime(90_000);
@@ -183,7 +138,7 @@ it("re-arms audio on any touch without restarting the timer", async () => {
   await act(async () => {
     vi.advanceTimersByTime(30_000);
   });
-  ctxState = "interrupted";
+  fakeAudio.state = "interrupted";
   resume.mockClear();
   fireEvent.pointerUp(document.body);
   expect(resume).toHaveBeenCalledOnce();
@@ -193,7 +148,7 @@ it("re-arms audio on any touch without restarting the timer", async () => {
 
 it("also re-arms audio on touchend, and ignores pointerdown", async () => {
   await startWithFakeTimers();
-  ctxState = "interrupted";
+  fakeAudio.state = "interrupted";
   resume.mockClear();
   fireEvent.pointerDown(document.body);
   expect(resume).not.toHaveBeenCalled();
