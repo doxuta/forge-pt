@@ -14,7 +14,6 @@ import {
   type BuildSessionInput,
   breakAdjustment,
   deloadDue,
-  detectStall,
   type Exercise,
   hoursBetween,
   isPlannedSession,
@@ -24,7 +23,9 @@ import {
   type PlannedSession,
   type Reason,
   type SetLog,
+  type StallAction,
   sessionE1rm,
+  stallAction,
   TEMPLATES,
   weekStartLocal,
 } from "@forge/engine";
@@ -88,13 +89,29 @@ function lastBreak(done: Session[], now: Date): { days: number; returnAt: Date }
   return null;
 }
 
+export interface AssembledSession {
+  id: string;
+  slotKey: string;
+  status: "in_progress" | "done" | "abandoned";
+  startedAt: Date;
+  finishedAt: Date | null;
+  plan: PlannedSession;
+  logs: SetLog[];
+}
+
 /** Everything the session builder needs, read from the user's rows. */
 export async function loadEngineInputs(
   db: Db,
   userId: string,
   now: Date,
   minutes?: number,
-): Promise<{ next: { slotKey: string; reasons: Reason[] }; input: BuildSessionInput }> {
+): Promise<{
+  next: { slotKey: string; reasons: Reason[] };
+  input: BuildSessionInput;
+  cycleSlotKey: string | null;
+  /** Every session of the user, oldest first. */
+  sessions: AssembledSession[];
+}> {
   // ponytail: reads the user's whole history each call; one person trains ~250 sessions a year.
   // Upgrade path: bound the session/log queries to the last ~12 weeks plus the latest per slot.
   const [
@@ -252,7 +269,8 @@ export async function loadEngineInputs(
               found = { step: String(r.params?.step), at: s.startedAt };
     return found;
   };
-  const stalls = new Map<string, "reduce" | "swap">();
+  // Every stalled main lift counts for the reactive deload, "keep" included.
+  const stalls = new Map<string, StallAction>();
   for (const slot of slots)
     for (const [i, item] of slot.items.entries()) {
       if (item.role !== "main") continue;
@@ -275,8 +293,13 @@ export async function loadEngineInputs(
       });
       const weeks = Math.max(1, (now.getTime() - from.getTime()) / WEEK_MS);
       const adherence = inWindow.length / (profile.daysPerWeek * weeks);
-      if (detectStall(points, adherence))
-        stalls.set(itemKey, history?.step === "reduce" ? "swap" : "reduce");
+      const action = stallAction({
+        goal: profile.goal,
+        points,
+        adherence,
+        lastStep: history?.step ?? null,
+      });
+      if (action !== null) stalls.set(itemKey, action);
     }
 
   // Deload: the whole local week once a deload session is in it.
@@ -313,6 +336,8 @@ export async function loadEngineInputs(
 
   return {
     next,
+    cycleSlotKey: cycleSession?.slotKey ?? null,
+    sessions: all,
     input: {
       templateKey,
       slotKey: next.slotKey,

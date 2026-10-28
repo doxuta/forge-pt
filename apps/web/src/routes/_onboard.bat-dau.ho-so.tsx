@@ -1,4 +1,4 @@
-import { parseKg } from "@forge/engine";
+import { isPlausibleWeight, parseKg } from "@forge/engine";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { List, ListInput, Navbar, Page } from "konsta/react";
 import { type FormEvent, useState } from "react";
@@ -20,6 +20,8 @@ const JOBS = [
 ] as const;
 
 const CM_ERROR = "Nhập số từ 10 đến 300";
+// Same bounds as PUT /api/profile: the weigh-in range, and a height the energy formulas stay sane on.
+const HEIGHT = { min: 100, max: 250 };
 const show = (n: number | null | undefined) => (n == null ? "" : String(n));
 
 function BodyStep() {
@@ -34,8 +36,10 @@ function BodyStep() {
     neck: show(saved?.neckCm),
   });
 
-  const heightCm = parseCm(text.height);
-  const weightKg = parseKg(text.weight);
+  const cm = parseCm(text.height);
+  const heightCm = cm !== null && cm >= HEIGHT.min && cm <= HEIGHT.max ? cm : null;
+  const kg = parseKg(text.weight);
+  const weightKg = kg !== null && isPlausibleWeight(kg) ? kg : null;
   const waistCm = parseCm(text.waist);
   const neckCm = parseCm(text.neck);
   const neckOk = !text.neck.trim() || neckCm !== null; // optional
@@ -73,8 +77,13 @@ function BodyStep() {
       <form onSubmit={onSubmit}>
         <Choice legend="Giới tính" name="sex" options={SEX} value={sex} onChange={setSex} />
         <List strong inset>
-          {input("height", "Chiều cao (cm)", heightCm !== null, CM_ERROR)}
-          {input("weight", "Cân nặng (kg)", weightKg !== null, "Nhập số kg, ví dụ 62,5")}
+          {input("height", "Chiều cao (cm)", heightCm !== null, "Nhập số từ 100 đến 250")}
+          {input(
+            "weight",
+            "Cân nặng (kg)",
+            weightKg !== null,
+            "Nhập số kg từ 30 đến 250, ví dụ 62,5",
+          )}
           {input("waist", "Vòng eo (cm)", waistCm !== null, CM_ERROR)}
           {input("neck", "Vòng cổ (cm, không bắt buộc)", neckOk, CM_ERROR)}
         </List>

@@ -1,0 +1,51 @@
+import type { Reason } from "@forge/engine";
+import { useSyncExternalStore } from "react";
+
+const KEY = "forge.hideNumbers"; // "1" = hidden
+
+// Same-tab subscribers: the "storage" event only fires in other tabs.
+const listeners = new Set<() => void>();
+
+function subscribe(onChange: () => void) {
+  listeners.add(onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    listeners.delete(onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+// Read every time (no module cache), so a cleared storage is seen at once.
+function readHidden(): boolean {
+  try {
+    return localStorage.getItem(KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeHidden(hidden: boolean) {
+  try {
+    if (hidden) localStorage.setItem(KEY, "1");
+    else localStorage.removeItem(KEY);
+  } catch {
+    // Storage blocked: the toggle simply does not stick.
+  }
+  for (const l of listeners) l();
+}
+
+/** The "Ẩn số" switch, shared by every screen with numbers and remembered on this device. */
+export function useHiddenNumbers(): [hidden: boolean, toggle: () => void] {
+  const hidden = useSyncExternalStore(subscribe, readHidden, () => false);
+  return [hidden, () => writeHidden(!readHidden())];
+}
+
+/** A number as shown on screen, or "•••" while numbers are hidden. */
+export const shown = (text: string, hidden: boolean): string => (hidden ? "•••" : text);
+
+/**
+ * Reasons for WhySheet. Hidden: params are dropped, so `explain` leaves out every sentence that
+ * carries the user's own numbers; fixed card text and citations stay.
+ */
+export const whyReasons = (reasons: Reason[], hidden: boolean): Reason[] =>
+  hidden ? reasons.map(({ ruleId }) => ({ ruleId })) : reasons;

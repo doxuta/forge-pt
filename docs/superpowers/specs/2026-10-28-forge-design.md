@@ -9,9 +9,9 @@
 
 ## 1. Tóm tắt
 
-Forge là một web app (PWA) cài ra màn hình chính iPhone, đóng vai PT riêng cho chủ dự án và vài người quen. Người dùng chọn mục tiêu (tăng cân, giảm cân, thể trạng đẹp). App lên giáo án tập gym và tự điều chỉnh theo sức thật, đặt chỉ tiêu ăn và giúp ghi món Việt thật nhanh, theo dõi hồi phục bằng check-in buổi sáng, và mỗi tuần tự chỉnh lại kế hoạch theo dữ liệu.
+Forge là một web app (PWA) cài ra màn hình chính iPhone, đóng vai PT riêng cho chủ dự án và vài người quen. Người dùng chọn mục tiêu (tăng cân, giảm cân, thể trạng đẹp). App lên giáo án tập gym và tự điều chỉnh theo sức thật, đặt chỉ tiêu calo và đạm mỗi ngày, theo dõi hồi phục bằng check-in buổi sáng, và mỗi tuần tự chỉnh lại kế hoạch theo dữ liệu.
 
-Mọi con số (tạ, số hiệp, calo, đạm, mức hồi phục) do một bộ quy tắc xác định tính ra. Bộ quy tắc này viết bằng code thuần, có unit test, dựa trên nghiên cứu đã kiểm chứng. AI chỉ làm bốn việc: đọc món ăn từ chữ hoặc ảnh, giải thích "vì sao", trả lời câu hỏi ngắn dựa trên thư viện bằng chứng, và viết nhận xét tuần. AI không tự đề xuất thay đổi giáo án và không chọn bài tập.
+Mọi con số (tạ, số hiệp, calo, đạm, mức hồi phục) do một bộ quy tắc xác định tính ra. Bộ quy tắc này viết bằng code thuần, có unit test, dựa trên nghiên cứu đã kiểm chứng. AI chỉ làm bốn việc: đọc món ăn từ chữ hoặc ảnh (để sau, không làm trong v1), giải thích "vì sao", trả lời câu hỏi ngắn dựa trên thư viện bằng chứng, và viết nhận xét tuần. AI không tự đề xuất thay đổi giáo án và không chọn bài tập.
 
 ## 2. Ý định và lý do
 
@@ -33,7 +33,7 @@ Mọi con số (tạ, số hiệp, calo, đạm, mức hồi phục) do một b�
 ### Mục tiêu v1
 - G1. Chọn mục tiêu (tăng cân, giảm cân, thể trạng đẹp) thì có ngay giáo án gym và chỉ tiêu ăn tương ứng. Đổi mục tiêu lúc nào cũng được.
 - G2. Giáo án đúng trình độ từ tuần đầu, tự tăng tải, không bao giờ "nhẹ quá".
-- G3. Ghi món Việt nhanh: dưới 20 giây mỗi món, dưới 90 giây mỗi ngày.
+- G3. Không ghi món trong v1: chỉ tiêu calo và đạm mỗi ngày, cân buổi sáng, check-in tuần tự chỉnh calo theo xu hướng cân. **[Chủ dự án 2026-10-28]**
 - G4. Hồi phục: check-in buổi sáng và điểm độ nặng sau mỗi buổi quyết định buổi tập hôm nay nặng hay nhẹ.
 - G5. Mỗi tuần, calo và khối lượng tập tự điều chỉnh theo dữ liệu thật.
 - G6. Đề xuất nào cũng có "Vì sao?" kèm nguồn.
@@ -73,7 +73,7 @@ App native iOS; Apple Watch; nhịp tim trực tiếp khi đang tập; đếm s�
 9. AI qua 9router, cả dev lẫn chạy thật.
 10. Không có hạn chót; làm từng phần, phần nào xong dùng phần đó.
 11. Tên app là Forge; icon là quả tạ ấm có ngọn lửa (do Claude vẽ).
-12. Tính năng khác biệt trong v1: ghi món Việt thông minh, bộ lọc bối cảnh mỗi ngày, check-in tuần tự điều chỉnh, "Vì sao?" cùng thói quen. Không thêm tính năng phụ.
+12. Tính năng khác biệt trong v1: chỉ tiêu calo/đạm và cân buổi sáng (ghi món để sau, [Chủ dự án 2026-10-28]), bộ lọc bối cảnh mỗi ngày, check-in tuần tự điều chỉnh, "Vì sao?" cùng thói quen. Không thêm tính năng phụ.
 13. Apple Health lấy qua Phím tắt iOS.
 14. Riêng Claude Code không đi qua 9router; chỉ app mới dùng 9router.
 15. 9router chạy trên Mac; server của app gọi qua Tailscale.
@@ -99,12 +99,12 @@ App native iOS; Apple Watch; nhịp tim trực tiếp khi đang tập; đếm s�
 - **Thẻ bối cảnh:** thời tiết và AQI, mức hồi phục, tối qua có uống rượu bia không. Từ đó ra quyết định cho hôm nay: *Bình thường / Nhẹ bớt / Nghỉ chủ động*, kèm nút "Vì sao?".
 - **Kế hoạch ngoài trời hôm nay:** người dùng báo trước nếu hôm nay đá bóng, chạy hay có hoạt động ngoài trời khác, kèm giờ dự kiến. Nhờ vậy quy tắc nóng/AQI và quy tắc tránh buổi chân nặng hay plyometrics được áp dụng trước khi ra sân. **[Claude]**
 - **Thẻ "Buổi tiếp theo":** nút bắt đầu buổi tập. Giáo án xoay vòng, không gắn với thứ trong tuần.
-- **Thẻ ăn:** calo và đạm còn lại trong ngày, nút ghi món.
+- **Thẻ chỉ tiêu:** calo và đạm hôm nay, béo/tinh bột/chất xơ, nút "Cân hôm nay", "Vì sao?", nút ẩn số. **[Chủ dự án 2026-10-28]**
 - Lời nhắc check-in sáng nếu hôm đó chưa làm.
 
 ### 7.3 Buổi tập
 - Danh sách bài theo thứ tự. Mỗi hiệp ghi rõ "tạ đề xuất × số lần mục tiêu @ RIR".
-- Làm xong hiệp nào thì tick hiệp đó, nhập số lần thực tế và "còn mấy lần nữa" (RIR). App dựa vào đó chỉnh tạ cho hiệp sau.
+- Làm xong hiệp nào thì tick hiệp đó, nhập số lần thực tế và "còn mấy lần nữa" (RIR). Bài có tạ bắt buộc chọn RIR (một chạm 0–5+) trước khi bấm Xong hiệp; bài tự trọng lượng và bật nhảy thì không bắt buộc **[Chủ dự án 2026-10-29]**. App dựa vào đó chỉnh tạ cho hiệp sau.
 - Đồng hồ nghỉ tự chạy, màn hình được giữ sáng bằng Wake Lock.
 - Đổi bài khi máy bận, khi không thích hoặc khi đau. Báo đau theo thang 0–10.
 - Nút dừng khẩn cấp: đau ngực, chóng mặt, khó thở bất thường thì dừng buổi và hiện số 115.
@@ -116,6 +116,8 @@ App native iOS; Apple Watch; nhịp tim trực tiếp khi đang tập; đếm s�
 Đá bóng, cầu lông, chạy… Ghi loại môn, thời lượng và độ nặng 1–10.
 
 ### 7.5 Ghi món
+Để sau, không làm trong v1.
+
 Thứ tự mặc định, từ nhanh nhất:
 1. Món hay ăn hoặc ăn gần đây: hai chạm là xong.
 2. Gõ tiếng Việt tự nhiên (ví dụ "1 tô phở bò tái thêm trứng"). AI tách ra từng món, app khớp với kho món, người dùng xác nhận.
@@ -128,12 +130,15 @@ Các điều chỉnh đi kèm:
 - Đồ uống: cà phê, trà sữa theo cỡ, % đường và topping.
 
 ### 7.6 Check-in sáng (khoảng 10 giây)
-Giờ ngủ và giờ dậy; chất lượng ngủ, mức mỏi cơ, mức mệt, mức căng thẳng (thang 1–5); tối qua có uống rượu bia không, bao nhiêu lon hoặc ly. Cân nặng buổi sáng là tùy chọn, khuyến khích ít nhất 4 ngày mỗi tuần.
+Giờ ngủ và giờ dậy; chất lượng ngủ, mức mỏi cơ, mức mệt, mức căng thẳng (thang 1–5); tối qua có uống rượu bia không, bao nhiêu lon hoặc ly. Cân nặng buổi sáng là tùy chọn, khuyến khích ít nhất 4 ngày mỗi tuần. Phần 2 làm riêng phần cân nặng: một lần cân cho mỗi ngày theo giờ Việt Nam, cân lại trong ngày thì thay số cũ. **[Chủ dự án 2026-10-28]**
 
-### 7.7 Check-in tuần (tối Chủ nhật — [Claude])
-- Cân nặng theo xu hướng, vòng eo, calo trung bình và mức tuân thủ, TDEE ước tính.
+### 7.7 Check-in tuần (lần mở app đầu tiên từ thứ Hai — [Claude, Phần 2])
+- Cân nặng theo xu hướng, vòng eo, mức duy trì ước tính theo xu hướng cân.
 - Engine tính các thay đổi cho tuần mới: calo (tối đa ±150 kcal), khối lượng tập theo từng nhóm cơ, deload nếu đến hạn. Thay đổi tự áp dụng từ đầu tuần mới và hiện trong check-in kèm nút "Hoàn tác". Bỏ qua check-in thì thay đổi vẫn áp dụng, và 9router có hỏng thì phần này vẫn chạy. **[Claude]**
+- Thời điểm: tính ở lần mở app đầu tiên từ thứ Hai 00:00 (+07), dùng cân tới hết Chủ nhật; tuần không mở app thì không chỉnh bù. **[Claude, Phần 2]**
+- Câu hỏi một chạm "Tuần qua bạn ăn so với chỉ tiêu thế nào?" (Ít hơn / Gần đúng / Nhiều hơn; không trả lời thì coi là gần đúng). Ít hơn hoặc nhiều hơn thì giữ chỉ tiêu và không dùng cân của tuần đó để chỉnh. Mức duy trì học được nằm trong ±15% ước tính theo công thức; chạm mép thì không hạ chỉ tiêu và nhờ người dùng kiểm tra lại **[Claude, Phần 2]**. Mép dưới luôn giữ; mép trên chỉ được vượt trong tuần người dùng trả lời "Gần đúng" (không trả lời thì vẫn dừng ở mép), và khi mức duy trì cao hơn ước tính đã được xác nhận như vậy thì trần ăn dư 10% đo trên chính mức duy trì đó **[Chủ dự án 2026-10-29]**. Khi mức duy trì học được chạm mép trên, lần nâng chỉ tiêu đó hiện như thay đổi của tuần nhưng không có nút Hoàn tác, vì hoàn tác sẽ trả lại thâm hụt lớn hơn **[Claude, Phần 2]**. Không trả lời thì trần ăn dư đo trên ước tính theo công thức; với mục tiêu tăng cân, ước tính đó (cho trần ăn dư và mép trên) không thấp hơn ước tính ở cân lúc bắt đầu mục tiêu, và khi trần giữ chỉ tiêu dưới mức tính lại thì chỉ tiêu không bị hạ và màn hình mời trả lời "Gần đúng" **[Claude, final review Phần 2]**.
 - Tóm tắt tập: khối lượng theo từng nhóm cơ so với dải mục tiêu, xu hướng e1RM, các bài đang chững.
+- Phần 2 đặt các mục này trên màn "Kế hoạch tuần" (`/tuan-nay`): mức duy trì ước tính, thay đổi calo và Hoàn tác, câu hỏi ăn so với chỉ tiêu, buổi tập, set mỗi nhóm cơ và bài chính đang chững. Cân xu hướng, vòng eo và xu hướng e1RM nằm ở Hôm nay và Tiến độ; phần nhận xét AI để sau. **[Claude, Phần 2]**
 - AI chỉ viết phần nhận xét tiếng Việt, giải thích các thay đổi do engine tính ra. AI không tự đề xuất thay đổi.
 
 ### 7.8 "Vì sao?"
@@ -152,18 +157,19 @@ Công thức đầy đủ và nguồn trích dẫn nằm trong `docs/research/`.
 
 ### 8.1 Dinh dưỡng
 - **RMR:** Mifflin-St Jeor là mặc định. Hiển thị thêm khoảng Mifflin/Henry/Ganpule để người Việt tham khảo. Chỉ dùng Katch-McArdle hoặc Cunningham khi có khối nạc (FFM) đáng tin.
-- **TDEE ban đầu:** RMR × PAL. PAL từ 1.4 đến 2.1 tùy công việc và số giờ tập.
-- **TDEE thích nghi:** chỉ chạy khi có ít nhất 14 ngày dữ liệu, trong đó mỗi tuần cân ít nhất 4 ngày và ghi ăn ít nhất 4 ngày. Ước từ lượng ăn và xu hướng cân, với ρ = 7.700 kcal/kg. Chưa đủ dữ liệu thì gắn nhãn "đang hiệu chỉnh".
-- **Xu hướng cân:** EMA với α ≈ 0.1, chỉ dùng để hiển thị. Số đo lệch quá max(2,5 kg; 3%) so với xu hướng thì bị loại, trừ khi người dùng xác nhận.
-- **Tốc độ thay đổi:**
-  - Giảm cân: mặc định 0,5% cân nặng mỗi tuần, trần 1,0%. Người gầy hoặc muốn giữ cơ: tối đa 0,7% và thâm hụt không quá 500 kcal/ngày.
-  - Tăng cân: 0,25% mỗi tuần, ăn dư 5–10%.
+- **Mức duy trì ban đầu (TDEE ban đầu):** `E0 = round(RMR Mifflin × PAL)`. PAL = kẹp trong [1,4; 2,1] của (nền theo công việc: ít vận động 1,5; nhẹ 1,65; vừa 1,85; nặng 2,1) + 0,025 × số buổi/tuần × số phút mỗi buổi / 60. Dải tham khảo = (nhỏ nhất, lớn nhất của ba phương trình Mifflin, Henry, Ganpule) × PAL, làm tròn 10. Cân dùng để tính là xu hướng ở lần cân gần nhất, chưa có thì lần cân gần nhất, chưa cân thì cân lúc đăng ký. **[Chủ dự án 2026-10-28]**
+- **Mức duy trì theo xu hướng cân (thay cho TDEE thích nghi theo lượng ăn):** không có nhật ký ăn, nên lượng ăn được xấp xỉ bằng chỉ tiêu đã áp dụng. Mỗi tuần: độ dốc cân thô trong cửa sổ 28 ngày (hồi quy Huber, ρ = 7.700 kcal/kg); `Ehat = chỉ tiêu trung bình − 7.700 × độ dốc (kg/ngày)`; `E mới = E cũ + 0,4 × (Ehat − E cũ)`. Cần ≥ 8 lần cân trải ≥ 14 ngày, ≥ 4 lần cân trong 7 ngày gần nhất; bỏ 7 ngày sau một thay đổi chỉ tiêu lớn (> 300 kcal); khoảng trống > 7 ngày thì bắt đầu lại. Chưa đủ thì gắn nhãn "đang hiệu chỉnh" và giữ chỉ tiêu. **[Claude, Phần 2]**
+- **Xu hướng cân:** EMA với α = 0,1, bắt đầu từ lần cân thứ 3 (trung bình 3 lần đầu), chỉ dùng để hiển thị. Số đo lệch quá max(2,5 kg; 3%) so với xu hướng thì bị loại, trừ khi người dùng xác nhận.
+- **Tốc độ thay đổi** (% cân nặng mỗi tuần):
+  - Giảm cân: mặc định 0,5%, trần 1,0%. Người gầy (BMI < 23 và eo/chiều cao < 0,47): tối đa 0,7% và thâm hụt không quá 500 kcal/ngày. BMI < 18,5 thì không thâm hụt.
+  - Tăng cân: theo hồ sơ, tối đa 0,5% (nâng cao 0,25%); ăn dư tối đa 10% mức duy trì.
   - Thể trạng đẹp: ăn ở mức duy trì, đạm ≥ 1,6 g/kg.
-- **Đạm:** tập tạ ở mức duy trì hoặc ăn dư: 1,6 g/kg (tối đa 2,2). Đang thâm hụt: 2,0 g/kg; người gầy đang thâm hụt: 2,4 g/kg. Chia ít nhất 3–4 bữa, mỗi bữa khoảng 0,4 g/kg.
-- **Béo, tinh bột, chất xơ, rượu:** béo = max(20% năng lượng; 0,5 g/kg), mặc định 27% năng lượng. Tinh bột là phần còn lại. Chất xơ 14 g mỗi 1.000 kcal. Rượu tính 7 kcal/g.
-- **Giới hạn điều chỉnh:** chỉ tiêu calo đổi tối đa ±150 kcal mỗi tuần.
-- **Sàn an toàn:** 1.200 kcal (nữ) và 1.500 kcal (nam). Có cảnh báo khi năng lượng sẵn có thấp.
-- **Chỉ số cơ thể:** BMI theo ngưỡng của Bộ Y tế (2022): 18,5 / 23 / 25. Tỉ lệ eo/chiều cao (WHtR) nên dưới 0,5. % mỡ chỉ hiện dưới dạng khoảng, tính từ Navy và RFM theo số đo thước dây, không bao giờ là một con số duy nhất.
+  - Chênh mỗi ngày so với mức duy trì: `7.700 × tốc độ × cân / 100 / 7` kcal.
+- **Đạm:** tập tạ ở mức duy trì hoặc ăn dư: 1,6 g/kg (khuyến nghị chung tới 2,2 g/kg; Forge không đặt mức trên 1,6 khi không thâm hụt). Đang thâm hụt: 2,0 g/kg; người gầy đang thâm hụt: 2,4 g/kg. Chia ít nhất 3–4 bữa, mỗi bữa khoảng 0,4 g/kg.
+- **Béo, tinh bột, chất xơ, rượu:** béo = max(27% năng lượng; 0,5 g/kg) (khuyến nghị chung 20–35% năng lượng). Tinh bột là phần còn lại. Chất xơ 14 g mỗi 1.000 kcal. Rượu tính 7 kcal/g.
+- **Giới hạn điều chỉnh:** chỉ tiêu calo đổi tối đa ±150 kcal mỗi tuần (thay đổi dưới 50 kcal thì giữ). Thâm hụt không quá min(25% mức duy trì, 750 kcal), đo trên mức lớn hơn giữa mức duy trì đang dùng và ước tính theo công thức. Ăn dư không quá 10%. Mức duy trì học được nằm trong ±15% ước tính theo công thức (xem 7.7). **[Claude, Phần 2]**
+- **Sàn an toàn:** 1.200 kcal (nữ) và 1.500 kcal (nam); sàn luôn thắng mọi giới hạn khác. Cảnh báo hiển thị (không chặn): giảm nhanh hai tuần liền (> 1,5%/tuần, > 1,0% khi BMI < 20), ba tuần liền ở đúng mức sàn, giảm cân khi BMI < 20.
+- **Chỉ số cơ thể:** BMI theo ngưỡng của Bộ Y tế (2022): 18,5 / 23 / 25. Tỉ lệ eo/chiều cao (WHtR) nên dưới 0,5. % mỡ chỉ hiện dưới dạng khoảng, tính từ Navy và RFM theo số đo thước dây, không bao giờ là một con số duy nhất (để sau, không làm trong Phần 2).
 - **Không cộng calo hoạt động của Apple vào chỉ tiêu ăn.**
 
 ### 8.2 Tập tạ
@@ -184,7 +190,7 @@ Công thức đầy đủ và nguồn trích dẫn nằm trong `docs/research/`.
 - **Tuần hiệu chỉnh:** lấy mức tạ người dùng khai báo, hoặc hiệp đầu tập ở khoảng RIR 3. Từ đó tính e1RM bằng Epley có hiệu chỉnh theo RIR, chỉ dùng các hiệp ≤ 10–12 lần.
 - **Chỉnh tải trong buổi:** RIR thực tế lệch mục tiêu từ 2 trở lên thì chỉnh khoảng 2,5% cho mỗi đơn vị RIR ở hiệp sau.
 - **Tăng tải:** dùng double progression. Khi mọi hiệp đều chạm đỉnh dải số lần với RIR ≥ mục tiêu, buổi sau tăng một bước tạ nhỏ nhất máy cho phép. Nếu bước đó lớn hơn 10% mức tạ đang dùng thì tăng số lần trước.
-- **Chững:** e1RM không tăng ≥ 1% qua ít nhất 3 lần tập trong ít nhất 14 ngày, với mức tuân thủ ≥ 80%. Khi chững, xử lý lần lượt: kiểm tra hồi phục và ăn uống → giảm tạ 10% → đổi biến thể bài → deload.
+- **Chững:** e1RM không tăng ≥ 1% qua ít nhất 3 lần tập trong ít nhất 14 ngày, với mức tuân thủ ≥ 80%. Khi chững, xử lý lần lượt: kiểm tra hồi phục và ăn uống → giảm tạ 10% → đổi biến thể bài → deload. Khi mục tiêu là giảm cân, e1RM đi ngang là thành công: không giảm tạ, không đổi bài. Chỉ khi cả 3 lần tập gần nhất thấp hơn trung vị các lần tập trước đó ít nhất 5% thì giảm tạ 10%, và không đổi bài **[Claude, Phần 2]**.
 - **Deload:** sau 4–6 tuần (trung cấp) hoặc khi bị kích hoạt. Giảm 30–50% số set, RIR +2, giữ nguyên bài và tần suất.
 - **Đổi bài:** chấm điểm theo kiểu chuyển động, cơ chính và cơ phụ, thiết bị có sẵn, độ khó kỹ thuật, cờ đau. Đổi xong thì tính lại mức tạ và bắt đầu ở RIR 3.
 - **Plyometrics:** đặt ở đầu buổi thân dưới, liều thấp đến vừa, 2 buổi/tuần **[Claude]**. Bỏ khi đèn hồi phục đỏ hoặc vào ngày sau trận đá bóng.
@@ -205,6 +211,8 @@ Công thức đầy đủ và nguồn trích dẫn nằm trong `docs/research/`.
 - **Bước chân** (nếu có từ Phím tắt): mục tiêu tăng dần 750–1.000 bước mỗi tuần, cho đến 8.000–10.000 bước.
 
 ### 8.4 Ghi món
+Để sau, không làm trong v1.
+
 - **Bốn lớp dữ liệu,** mỗi dòng ghi rõ nguồn, phương pháp, giấy phép và ngày:
   - L0, nguyên liệu tính trên 100 g: Viện Dinh dưỡng (chỉ dùng riêng), USDA FDC (CC0), MEXT, CIQUAL.
   - L1, món ăn: công thức, khẩu phần chuẩn, hệ số S/M/L.
@@ -230,7 +238,7 @@ Công thức đầy đủ và nguồn trích dẫn nằm trong `docs/research/`.
 
 ### 8.5 Check-in tuần
 - Như mục 7.7.
-- Phát hiện chững cân: tính độ dốc của xu hướng cân trong 21 ngày, chỉ khi người dùng ghi ăn ≥ 80% số ngày. Tạm không báo chững sau các dịp như Tết, đám cưới hay sau khi nhậu.
+- Không có cảnh báo chững riêng: bộ chỉnh tuần là phản ứng với chững. Tuần đặc biệt (Tết, đám cưới): trả lời "Nhiều hơn" (hoặc "Ít hơn") ở câu hỏi "Tuần qua bạn ăn so với chỉ tiêu thế nào?" thì Forge giữ chỉ tiêu và bỏ các lần cân của tuần đó khỏi mọi lần chỉnh sau. Không trả lời thì các lần cân đó vẫn nằm trong cửa sổ 28 ngày (Huber chỉ giảm ảnh hưởng của vài ngày lệch). **[Claude, Phần 2]**
 
 ### 8.6 "Vì sao?" và thư viện bằng chứng
 - Thư viện 100–150 thẻ. Mỗi thẻ gồm: tóm tắt tiếng Việt và tiếng Anh tự viết, các con số chính, DOI hoặc PMID, nhãn độ mạnh bằng chứng.
@@ -242,7 +250,7 @@ Safety Engine được làm trước mọi lời gọi AI.
 - Chỉ người từ 18 tuổi.
 - Sàng lọc theo logic ACSM 2015.
 - Nếu kết quả sàng lọc khuyên hỏi bác sĩ: app hiện thông báo; người dùng tự xác nhận đã được bác sĩ đồng ý thì dùng bình thường. Việc xác nhận được ghi vào sổ đồng ý. **[Claude]**
-- Thai kỳ hoặc đang cho con bú: không có chỉ tiêu thâm hụt calo. Dùng insulin hoặc sulfonylurea: không thâm hụt quá mức nhẹ khi chưa có xác nhận của bác sĩ. Có bệnh thận: không áp dụng mức đạm cao. **[Claude]**
+- Thai kỳ hoặc đang cho con bú: không có chỉ tiêu thâm hụt calo. Dùng insulin hoặc sulfonylurea: không thâm hụt quá mức nhẹ (mức nhẹ = giảm tối đa 0,25% cân nặng mỗi tuần); giới hạn này luôn áp khi dùng insulin hoặc sulfonylurea; nút "Bác sĩ đã đồng ý" của Phần 1 là xác nhận cho tập luyện, không gỡ giới hạn này. Có bệnh thận: đạm tối đa 0,8 g/kg (KDIGO 2024: bệnh thận mạn giai đoạn 3–5 chưa lọc máu); mức phù hợp, nhất là khi đang lọc máu, do bác sĩ quyết định. **[Claude]**
 - SCOFF là tùy chọn. Nếu có dấu hiệu rối loạn ăn uống thì gợi ý bật chế độ ẩn số.
 - Sàn calo như mục 8.1.
 - Dừng khẩn cấp và hiện số 115 như mục 7.3.
@@ -257,7 +265,7 @@ Safety Engine được làm trước mọi lời gọi AI.
   - Mọi con số hiển thị đều đến từ engine hoặc database.
   - AI chỉ chọn ID món ăn hoặc ID nguyên liệu (kèm số gram) qua structured output. AI không chọn bài tập.
   - Server kiểm tra ID có tồn tại không, khẩu phần và số gram có nằm trong khoảng hợp lý không. Sai thì cho AI sửa, tối đa 2 vòng.
-  - Mỗi người dùng có công tắc AI riêng, ghi vào sổ đồng ý. Tắt thì mọi tính năng AI bị ẩn, ghi món chỉ bằng tay hoặc chọn từ kho món. **[Claude]**
+  - Mỗi người dùng có công tắc AI riêng, ghi vào sổ đồng ý. Tắt thì mọi tính năng AI bị ẩn, còn lại chỉ tiêu, cân và tập; ghi món (bằng tay hay từ kho món) để sau, không làm trong v1. **[Claude]**
 - **Việc AI làm:**
   - Tách món từ câu tiếng Việt.
   - Đề xuất món từ ảnh.
@@ -274,13 +282,13 @@ Safety Engine được làm trước mọi lời gọi AI.
   - Ảnh món ăn được bỏ EXIF và thu về khoảng 1.000 px.
   - Không gửi dữ liệu định danh.
 - **Đánh giá chất lượng:**
-  - Phần 2 làm bộ đánh giá cho việc tách món từ chữ. Bộ này sinh từ chính kho món (câu mô tả ↔ món và khẩu phần đã biết), nên không cần cân. **[Claude]**
-  - Ghi món bằng ảnh ra mắt với nhãn "thử nghiệm": bắt buộc xác nhận, khoảng sai số rộng.
+  - Bộ đánh giá tách món từ chữ làm cùng ghi món (để sau). Bộ này sinh từ chính kho món (câu mô tả ↔ món và khẩu phần đã biết), nên không cần cân. **[Claude]**
+  - (Để sau, cùng ghi món) Ghi món bằng ảnh ra mắt với nhãn "thử nghiệm": bắt buộc xác nhận, khoảng sai số rộng.
   - Bộ ảnh tự cân 20–50 bữa là tùy chọn. Khi chủ dự án có thời gian thì dùng nó để chỉnh khẩu phần mặc định và chọn model.
   - Bộ golden khoảng 60 ca: dinh dưỡng, tập, an toàn, chất lượng tiếng Việt.
   - Đổi prompt hay đổi model là chạy lại.
 - **Khi Mac ngủ, tắt hoặc 9router hỏng:**
-  - Mọi phần không dùng AI vẫn chạy đủ, gồm ghi món bằng tay hoặc chọn từ kho món, tập, check-in. Thay đổi hằng tuần do engine tính nên vẫn được áp dụng.
+  - Mọi phần không dùng AI vẫn chạy đủ, gồm chỉ tiêu, cân, tập, check-in (ghi món để sau, không làm trong v1). Thay đổi hằng tuần do engine tính nên vẫn được áp dụng.
   - Các nút AI hiện trạng thái "AI đang nghỉ".
   - Nhận xét tuần được viết bù khi AI có lại. **[Claude]**
 
@@ -302,7 +310,7 @@ Safety Engine được làm trước mọi lời gọi AI.
   - `packages/content`: dữ liệu seed gồm bài tập, món ăn, thẻ bằng chứng và bản dịch.
 - **Web:**
   - Vite, React 19 dạng SPA, TanStack Router.
-  - Tailwind 4 cùng Konsta UI để có giao diện kiểu iOS. Biểu đồ dùng Recharts.
+  - Tailwind 4 cùng Konsta UI để có giao diện kiểu iOS. Biểu đồ vẽ bằng SVG inline, không thêm thư viện.
   - vite-plugin-pwa để có service worker và cài được ra màn hình chính.
   - Dexie (IndexedDB) kèm hàng đợi outbox cho chế độ offline.
   - Build ra file tĩnh, để sau bọc Capacitor được.
@@ -328,6 +336,8 @@ Safety Engine được làm trước mọi lời gọi AI.
 
 `users`, `invites`, `consents`, `profiles` (mục tiêu, tốc độ), `screenings`, `user_equipment` (Phần 1; `gyms` để sau), `declared_loads` (mức tạ tự khai), `exercises` (kèm `exercise_i18n`, `exercise_media` có giấy phép, đồ thị thay thế), `programs` và `mesocycles`, `sessions` (kế hoạch và đã tập), `set_logs` (tạ, số lần, RIR, đau, bài đổi), `sport_sessions` (môn, thời lượng, sRPE), `checkins_daily`, `checkins_weekly`, `body_measurements` (cân, eo, cổ), `foods` (nguyên liệu, món, đồ đóng gói, món riêng), `food_logs` và `food_log_items` (khẩu phần, điều chỉnh, độ tin cậy), `health_samples` (đã chuẩn hóa), `context_snapshots` (thời tiết, AQI), `recommendations` (`rule_id`, `evidence_ids`, dữ liệu đầu vào), `evidence_cards`, `push_subscriptions`, `ai_calls` (việc, model, số token, chi phí).
 
+**[Claude, Phần 2]** Phần 2 thêm `weigh_ins` (một dòng mỗi ngày địa phương), `energy_targets` (chỉ tiêu, mức duy trì, kết quả check-in tuần, Hoàn tác), `intake_reports` (tự báo ăn so với chỉ tiêu, một dòng mỗi tuần) và `waist_logs` (vòng eo, một số đo mỗi ngày địa phương). `profiles.waist_cm` chỉ còn là số lúc đăng ký; `body_measurements` (vòng cổ), `checkins_*`, `foods`, `food_logs*` để sau.
+
 **[Claude, Phần 1]** `user_equipment` là một phòng tập cho mỗi người; `gyms` để sau. `exercises`, `exercise_i18n` và `evidence_cards` là dữ liệu có version trong `packages/content`, không phải bảng. Bảng phiên đăng nhập là `auth_sessions`, tách khỏi `sessions` (buổi tập).
 
 ## 13. Quyền riêng tư, bảo mật, pháp lý
@@ -341,9 +351,9 @@ Safety Engine được làm trước mọi lời gọi AI.
 
 - **Phần 0 — Nền móng:** repo, monorepo, CI, Postgres, khung API, khung PWA và icon, đăng nhập bằng lời mời và passkey, node Tailscale `forge` kèm Funnel cho địa chỉ HTTPS cố định, kết nối tới 9router trên Mac, thử trên iPhone.
 - **Phần 1 — PT cốt lõi:** onboarding; thư viện bài tập tiếng Việt (khoảng 120–200 bài cốt lõi); engine tập (mẫu giáo án, khối lượng, RIR, e1RM, double progression, đổi bài, đau, deload); màn "Buổi tiếp theo" và màn tập chạy offline; ghi thể thao khác; "Vì sao?" cho phần tập.
-- **Phần 2 — Ăn uống:** engine dinh dưỡng (RMR, PAL, macro, sàn an toàn); kho khoảng 200 món; ghi món (món yêu thích, gõ chữ, chụp ảnh ở chế độ thử nghiệm, mã vạch, dầu và nước chấm, mâm cơm, đồ uống, món ngoài kho); bộ đánh giá tách món; cân nặng, vòng eo và xu hướng.
+- **Phần 2 — Mục tiêu và tiến độ:** chỉ tiêu calo/đạm (RMR, PAL, macro, sàn, giới hạn sàng lọc), cân buổi sáng và xu hướng, check-in tuần tự chỉnh calo theo xu hướng cân (kèm câu hỏi ăn so với chỉ tiêu), nhật ký vòng eo, màn Tuần này, màn Tiến độ; RIR bắt buộc cho bài có tạ; giảm cân mà giữ sức không tính là chững.
 - **Phần 3 — Hồi phục và bối cảnh:** check-in sáng, sRPE, đèn hồi phục, rượu bia, thời tiết/WBGT/AQI, bộ lọc bối cảnh ở màn Hôm nay; Phím tắt iOS gửi dữ liệu về; khớp nhịp tim với buổi tập; bước chân.
-- **Phần 4 — Tự điều chỉnh và thói quen:** check-in tuần (TDEE thích nghi, chỉnh calo, phát hiện chững, nhận xét của AI); thư viện bằng chứng 100–150 thẻ; thông báo đẩy; kế hoạch "nếu… thì…"; "không bỏ 2 lần liền".
+- **Phần 4 — Tự điều chỉnh và thói quen:** check-in tuần (nhận xét của AI); thư viện bằng chứng 100–150 thẻ; thông báo đẩy; kế hoạch "nếu… thì…"; "không bỏ 2 lần liền".
 - **Phần 5 — Mở cho người quen:** lời mời, đồng ý, xuất và xóa dữ liệu, trần chi phí AI cho mỗi người, trang "Nguồn & giấy phép", bộ đánh giá AI.
 
 ## 15. Đo thành công
@@ -352,7 +362,7 @@ Safety Engine được làm trước mọi lời gọi AI.
 - Chỉ số gián tiếp:
   - Tập đủ ≥ 4 buổi/tuần.
   - e1RM ở các bài chính tăng.
-  - Ghi món ≥ 4 ngày/tuần, mỗi món dưới 20 giây.
+  - Cân ≥ 4 ngày/tuần.
   - Check-in sáng ≥ 5/7 ngày.
   - Không bỏ check-in tuần nào.
 - RIR thực tế bám RIR mục tiêu trong khoảng ±1. Đây là chỉ báo cho thấy bài tập không bị "nhẹ quá".
@@ -390,13 +400,13 @@ Thư viện router và chi tiết component; schema Drizzle chi tiết; cách qu
 - Dữ liệu dinh dưỡng gốc lấy từ nguồn mở; số liệu Viện Dinh dưỡng chỉ dùng riêng để đối chiếu. Món chưa có nguồn thì gắn nhãn "chưa kiểm chứng".
 - Sàng lọc: người dùng tự xác nhận đã được bác sĩ đồng ý; giới hạn riêng cho thai kỳ, thuốc tiểu đường, bệnh thận.
 - Ô "kế hoạch ngoài trời hôm nay"; hồ sơ phòng gym có mục "có máy lạnh".
-- Bộ đánh giá tách món làm ở phần 2; ghi món bằng ảnh ở chế độ thử nghiệm; mỗi người có công tắc AI riêng.
+- Bộ đánh giá tách món làm cùng ghi món (để sau); ghi món bằng ảnh ở chế độ thử nghiệm (để sau); mỗi người có công tắc AI riêng.
 - Đăng nhập bằng passkey kèm lời mời.
 - Mặc định model Gemini qua 9router, không dùng `cc/`.
 - Giao diện tiếng Việt, đơn vị kg/cm, tông sáng, màu nhấn cam lửa.
-- Nhắc check-in lúc 7:00. Check-in tuần vào tối Chủ nhật.
+- Nhắc check-in lúc 7:00. Check-in tuần tính ở lần mở app đầu tiên từ thứ Hai 00:00 (+07).
 - Repo GitHub private `forge-pt`.
-- Kho khoảng 200 món; thư viện 100–150 thẻ bằng chứng; 120–200 bài tập cốt lõi.
+- Kho khoảng 200 món (để sau); thư viện 100–150 thẻ bằng chứng; 120–200 bài tập cốt lõi.
 - Plyometrics 2 buổi/tuần, đặt ở đầu buổi thân dưới.
 - Mẫu giáo án 4 buổi Thân trên/Thân dưới và 5 buổi Thân trên, Thân dưới, Đẩy, Kéo, Chân.
 
@@ -404,3 +414,25 @@ Thư viện router và chi tiết component; schema Drizzle chi tiết; cách qu
 
 - Báo cáo nghiên cứu: `docs/research/00-tong-quan.md` và 6 phần chi tiết. Đây là nơi có công thức, nguồn và kết quả kiểm chứng.
 - Bản tóm tắt thô theo từng hướng nghiên cứu: `docs/research/raw/`.
+
+## 21. Quyết định Phần 2 (2026-10-28, 2026-10-29)
+
+**Chủ dự án, 2026-10-28, nguyên văn:** "làm đơn giản thôi, quan trọng là logic mỗi ngày phải ăn target bao nhiêu calo, bài tập gì tập bao lâu cho chuẩn khoa học và tuần này tập gì, kỳ vọng tăng tiến ra sao, check in cân nặng ra sao", rồi "Không ghi món. Làm Phần 2 theo đề xuất: chỉ tiêu calo/đạm, check-in cân nặng, check-in tuần tự chỉnh calo theo xu hướng cân, màn Tuần này, kỳ vọng tăng tiến."
+
+**Chủ dự án, 2026-10-29, nguyên văn:** "Bắt buộc chọn RIR (1 chạm 0–5+) cho bài có tạ trước khi bấm Xong hiệp."
+
+**Thứ tự thẩm quyền khi tài liệu mâu thuẫn:** đề xuất đã được chủ dự án duyệt (gọi tắt "brief") > spec > nghiên cứu. Quyết định của chủ dự án ngày 2026-10-29 có thẩm quyền ngang brief.
+
+**Đã chốt (ruling P3 và P4, 2026-10-29).** Các số trước đây chờ chủ dự án nay theo spec, cộng một quyết định của chủ dự án về mép trên:
+- `palMax` 2,1 (§8.1). Chỉ người "Lao động nặng" bị ảnh hưởng.
+- (Ruling P4) Khoảng ±15% chỉ chặn trôi xuống: mép dưới 0,85 lần ước tính và trần thâm hụt đo trên `max(E, ước tính)` luôn giữ; mép trên chỉ mở trong tuần trả lời "Gần đúng", và khi đó trần ăn dư đo trên E. Bước tối đa ±150 kcal/tuần giữ nguyên.
+- `surplusShare` 0,1 (§8.1: "ăn dư 5–10%").
+- Đạm theo §8.1: 1,6 / 2,0 / 2,4 g/kg (2,4 khi gầy và đang giảm cân). Thẻ ghi rõ mức này vượt khuyến nghị dài hạn tối đa 2 g/kg của Viện Dinh dưỡng.
+- Béo 27% năng lượng (§8.1). Thẻ ghi rõ trần 25% của Viện Dinh dưỡng.
+
+**Lựa chọn của Claude, mỗi mục đổi được bằng một hằng số (`packages/engine/src/constants.ts`):**
+- "Thâm hụt nhẹ" = giảm 0,25%/tuần, luôn áp khi dùng insulin hoặc sulfonylurea; nút "Bác sĩ đã đồng ý" của Phần 1 là xác nhận cho tập luyện, không gỡ giới hạn này.
+- Bệnh thận: đạm tối đa 0,8 g/kg (KDIGO: giai đoạn 3–5 chưa lọc máu); người lọc máu cần 1,0–1,2 g/kg, và câu hỏi sàng lọc không tách hai nhóm này.
+- "Gầy" := BMI < 23 và eo/chiều cao < 0,47, vì Phần 2 không có % mỡ.
+- Khoảng ±15% cho mức duy trì học được (`CHECKIN.maintenanceBand`), trần thâm hụt đo trên `max(E, ước tính công thức)`, bước 150 kcal, cửa sổ 28 ngày, ngưỡng hỏi lại vòng eo 3 cm / 35 ngày và nhắc đo lại sau 14 ngày (`WAIST`).
+- Luật chững khi giảm cân: ngưỡng "giảm thật" là cả 3 lần tập gần nhất thấp hơn trung vị các lần tập trước đó từ 5% trở lên; không bao giờ đổi bài khi đang giảm cân.

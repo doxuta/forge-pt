@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   createTestDb,
   declaredLoads,
+  energyTargets,
+  intakeReports,
   profiles,
   programs,
   screenings,
@@ -11,6 +13,8 @@ import {
   sportSessions,
   userEquipment,
   users,
+  waistLogs,
+  weighIns,
 } from "../src/index.ts";
 
 const t0 = new Date("2026-10-28T00:00:00Z");
@@ -252,6 +256,22 @@ describe("training schema", () => {
       srpe: 6,
       outdoor: false,
     });
+    await db.insert(weighIns).values({ userId, day: "2026-11-02", kg: 80, status: "ok" });
+    await db.insert(energyTargets).values({
+      userId,
+      kind: "start",
+      weekStart: "2026-11-02",
+      effectiveFrom: "2026-11-02",
+      targetKcal: 2360,
+      maintenanceKcal: 2801,
+      status: "calibrating",
+      largeChangeDay: "2026-11-02",
+      goal: "lose",
+      ratePctPerWeek: 0.5,
+      inputs: { weightKg: 80 },
+    });
+    await db.insert(intakeReports).values({ userId, weekStart: "2026-11-02", answer: "about" });
+    await db.insert(waistLogs).values({ userId, day: "2026-11-02", cm: 88 });
     const [s] = await db.select().from(screenings);
     expect(s).toMatchObject({ answers: { knownDisease: false }, limits: [], attestedAt: t0 });
     expect(s!.createdAt).toBeInstanceOf(Date);
@@ -266,6 +286,10 @@ describe("training schema", () => {
       sessions,
       setLogs,
       sportSessions,
+      weighIns,
+      energyTargets,
+      intakeReports,
+      waistLogs,
     ]) {
       expect(await db.select().from(table)).toHaveLength(0);
     }

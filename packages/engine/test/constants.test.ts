@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   ALL_RULE_IDS,
+  CHECKIN,
+  ENERGY,
   type Exercise,
   MAJOR_MUSCLES,
   MIN_RIR,
@@ -45,5 +47,11 @@ describe("domain and constants", () => {
       reviewed: true,
     };
     expect(e.riskClass).toBe("A");
+  });
+
+  it("follows the spec for the numbers that waited on the owner (ruling P3)", () => {
+    expect(ENERGY.palMax).toBe(2.1); // spec §8.1 "PAL từ 1.4 đến 2.1"
+    expect(ENERGY.surplusShare).toBe(0.1); // spec §8.1 "ăn dư 5–10%"
+    expect(CHECKIN.maintenanceBand).toBe(0.15);
   });
 });

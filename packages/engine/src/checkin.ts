@@ -1,0 +1,598 @@
+import { CHECKIN, ENERGY, WARNING } from "./constants.ts";
+import type { Goal, Reason } from "./domain.ts";
+import {
+  balanceKcal,
+  bmi,
+  clampTarget,
+  type EnergyContext,
+  effectiveRate,
+  initialTarget,
+  type Macros,
+  macroTargets,
+  maintenancePrior,
+  pal,
+  rmr,
+  round10,
+} from "./energy.ts";
+import { addDays, daysBetween, localMidnight, mondayOnOrAfter, weekStartLocal } from "./time.ts";
+import { accepted, type WeighIn } from "./weight.ts";
+
+export type TargetKind = "start" | "goal_change" | "weekly";
+export type CheckinStatus =
+  | "calibrating"
+  | "few_weighins"
+  | "too_little_data"
+  | "adjusted"
+  | "on_track"
+  | "paused_screening"
+  | "intake_off"
+  | "recheck";
+export type IntakeAnswer = "less" | "about" | "more"; // "Ít hơn" / "Gần đúng" / "Nhiều hơn"
+export type TargetWarning = "fast_loss" | "at_floor" | "lean_cut";
+export interface TargetRecord {
+  kind: TargetKind;
+  weekStart: string;
+  effectiveFrom: string;
+  targetKcal: number;
+  maintenanceKcal: number;
+  prevTargetKcal: number | null;
+  status: CheckinStatus;
+  largeChangeDay: string;
+  goal: Goal;
+  ratePctPerWeek: number; // snapshot for goal-change detection
+  /**
+   * Numbers the rule used, for "Vì sao?"; always has weightKg. intake "about" on a weekly row evaluated
+   * after a "Gần đúng" answer (ruling P4); side "up" | "down" on a weekly row that computed Tc.
+   */
+  inputs: Record<string, number | string>;
+  undone: boolean;
+}
+export interface TargetsView {
+  targetKcal: number;
+  maintenanceKcal: number;
+  status: CheckinStatus;
+  macros: Macros;
+  weekChange: { fromKcal: number; toKcal: number; undone: boolean } | null;
+  undoable: boolean;
+  hasEstimate: boolean;
+  /**
+   * The newest live weekly row was held by the surplus cap on the formula estimate while the learned
+   * maintenance sits above it and no "Gần đúng" answer vouched for it: the screen invites an answer.
+   */
+  surplusHeld: boolean;
+  warnings: TargetWarning[];
+  reasons: Reason[];
+}
+export interface TodayTargets extends TargetsView {
+  day: string;
+  weighIn: WeighIn | null;
+  trendKg: number | null;
+  rateKgPerWeek: number | null;
+  /** Last week's self-report (week = its Monday); null while the question is not asked (Task 8). */
+  intake: { week: string; answer: IntakeAnswer | null } | null;
+}
+
+const round1 = (x: number) => Math.round(x * 10) / 10;
+const round2 = (x: number) => Math.round(x * 100) / 100;
+const round3 = (x: number) => Math.round(x * 1000) / 1000;
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = s.length >> 1;
+  return s.length % 2 ? (s[mid] ?? 0) : ((s[mid - 1] ?? 0) + (s[mid] ?? 0)) / 2;
+};
+const live = (records: readonly TargetRecord[]) => records.filter((r) => !r.undone);
+const lastLive = (records: readonly TargetRecord[]) => live(records).at(-1);
+const weekOf = (day: string) => weekStartLocal(localMidnight(day));
+const offTarget = (a: IntakeAnswer | undefined): a is "less" | "more" =>
+  a === "less" || a === "more";
+
+/** Robust slope (per unit t) by iteratively reweighted least squares with Huber weights. */
+export function huberSlope(points: Array<{ t: number; y: number }>): number {
+  const pts = points.map((p) => ({ ...p, w: 1 }));
+  const fit = () => {
+    let sw = 0;
+    let st = 0;
+    let sy = 0;
+    for (const p of pts) {
+      sw += p.w;
+      st += p.w * p.t;
+      sy += p.w * p.y;
+    }
+    const tm = st / sw;
+    const ym = sy / sw;
+    let num = 0;
+    let den = 0;
+    for (const p of pts) {
+      num += p.w * (p.t - tm) * (p.y - ym);
+      den += p.w * (p.t - tm) ** 2;
+    }
+    const b = den === 0 ? 0 : num / den;
+    return { a: ym - b * tm, b };
+  };
+  let { a, b } = fit();
+  for (let k = 0; k < 50; k++) {
+    const r = pts.map((p) => Math.abs(p.y - (a + b * p.t)));
+    const c = 1.345 * Math.max(0.3, 1.4826 * median(r));
+    for (const [i, p] of pts.entries()) {
+      const ri = r[i] ?? 0;
+      p.w = ri <= c ? 1 : c / ri;
+    }
+    const next = fit();
+    const done = Math.abs(next.b - b) < 1e-9;
+    ({ a, b } = next);
+    if (done) break;
+  }
+  return b;
+}
+
+/** Target of the newest live row in force on `day`. */
+export function targetAt(records: readonly TargetRecord[], day: string): number | null {
+  return live(records).findLast((r) => r.effectiveFrom <= day)?.targetKcal ?? null;
+}
+
+/**
+ * Maintenance the user vouched for: E of the newest live weekly row answered "Gần đúng", else 0.
+ * ponytail: never expires, even across a goal change; upgrade path: expire it on a goal change or
+ * after N weeks without an "about" answer.
+ */
+export function confirmedKcal(records: readonly TargetRecord[]): number {
+  return (
+    live(records).findLast((r) => r.kind === "weekly" && r.inputs.intake === "about")
+      ?.maintenanceKcal ?? 0
+  );
+}
+
+/**
+ * Gain goal: the formula estimate at the epoch's start weight (start or goal-change row), else 0.
+ * The surplus cap and the upper band edge never sink below it, so a gainer who loses weight is not
+ * squeezed down week after week by a formula recomputed at the falling weight.
+ */
+export function gainAnchorKcal(records: readonly TargetRecord[], ctx: EnergyContext): number {
+  if (ctx.goal !== "gain") return 0;
+  const epoch = live(records).findLast((r) => r.kind !== "weekly");
+  return epoch ? maintenancePrior({ ...ctx, weightKg: Number(epoch.inputs.weightKg) }).kcal : 0;
+}
+
+// Pregnancy or breastfeeding: no deficit, and never below the learned maintenance.
+const frozenTarget = (ctx: EnergyContext, e: number) =>
+  Math.max(ENERGY.floorKcal[ctx.sex], round10(e));
+
+export function startRecord(ctx: EnergyContext, today: string): TargetRecord {
+  const e = maintenancePrior(ctx).kcal;
+  const frozen = ctx.limits.noCalorieDeficit;
+  return {
+    kind: "start",
+    weekStart: weekOf(today),
+    effectiveFrom: today,
+    targetKcal: frozen ? frozenTarget(ctx, e) : initialTarget(ctx).kcal,
+    maintenanceKcal: e,
+    prevTargetKcal: null,
+    status: frozen ? "paused_screening" : "calibrating",
+    largeChangeDay: today,
+    goal: ctx.goal,
+    ratePctPerWeek: ctx.ratePctPerWeek,
+    inputs: { readyFrom: mondayOnOrAfter(addDays(today, 21)), weightKg: ctx.weightKg },
+    undone: false,
+  };
+}
+
+export function needsGoalChange(records: readonly TargetRecord[], ctx: EnergyContext): boolean {
+  const last = lastLive(records);
+  return !!last && (last.goal !== ctx.goal || last.ratePctPerWeek !== ctx.ratePctPerWeek);
+}
+
+/** New goal or rate: keeps E, jumps without the ±150 step, recalibrates from today. */
+export function goalChangeRecord(
+  records: readonly TargetRecord[],
+  ctx: EnergyContext,
+  today: string,
+): TargetRecord {
+  // Two changes on one day merge into one row: measure against the row before today's change.
+  const rows = live(records);
+  const sameDay = rows.at(-1)?.kind === "goal_change" && rows.at(-1)?.effectiveFrom === today;
+  const prev = (sameDay ? rows.at(-2) : rows.at(-1)) ?? startRecord(ctx, today);
+  const e = prev.maintenanceKcal;
+  const b = balanceKcal(effectiveRate(ctx), ctx.weightKg);
+  const c = clampTarget(e + b, {
+    maintenanceKcal: e,
+    prevKcal: prev.targetKcal,
+    exemptStep: true,
+    ctx,
+    confirmedKcal: confirmedKcal(records),
+  });
+  return {
+    kind: "goal_change",
+    weekStart: weekOf(today),
+    effectiveFrom: today,
+    targetKcal: round10(c.kcal),
+    maintenanceKcal: e,
+    prevTargetKcal: prev.targetKcal,
+    status: "calibrating",
+    largeChangeDay: today,
+    goal: ctx.goal,
+    ratePctPerWeek: ctx.ratePctPerWeek,
+    inputs: { readyFrom: mondayOnOrAfter(addDays(today, 21)), weightKg: ctx.weightKg },
+    undone: false,
+  };
+}
+
+/** The weekly check-in for Monday `monday`, driven by the weight trend only (see the plan's pseudocode). */
+export function evaluateWeek(x: {
+  monday: string;
+  records: readonly TargetRecord[];
+  weighIns: readonly WeighIn[];
+  ctx: EnergyContext;
+  intake?: Readonly<Record<string, IntakeAnswer>>;
+}): TargetRecord {
+  const { monday: m, records, ctx } = x;
+  const intake = x.intake ?? {};
+  const prev = lastLive(records);
+  if (!prev) throw new Error("evaluateWeek needs a start row");
+  const lcd = prev.largeChangeDay;
+  const row = (
+    status: CheckinStatus,
+    targetKcal: number,
+    maintenanceKcal: number,
+    inputs: Record<string, number | string>,
+    largeChangeDay = lcd,
+  ): TargetRecord => ({
+    kind: "weekly",
+    weekStart: m,
+    effectiveFrom: m,
+    targetKcal,
+    maintenanceKcal,
+    prevTargetKcal: prev.targetKcal,
+    status,
+    largeChangeDay,
+    goal: ctx.goal,
+    ratePctPerWeek: ctx.ratePctPerWeek,
+    inputs: { ...inputs, weightKg: ctx.weightKg },
+    undone: false,
+  });
+  const hold = (status: CheckinStatus, inputs: Record<string, number | string>) =>
+    row(status, prev.targetKcal, prev.maintenanceKcal, inputs);
+
+  if (ctx.limits.noCalorieDeficit) {
+    // Freeze (research A9); leaving it recalibrates, since pregnancy weigh-ins say nothing about E.
+    const e = Math.max(maintenancePrior(ctx).kcal, prev.maintenanceKcal);
+    return row("paused_screening", frozenTarget(ctx, e), e, {}, m);
+  }
+  const lastWeek = addDays(m, -7);
+  const lastAnswer = intake[lastWeek];
+  if (offTarget(lastAnswer)) return hold("intake_off", { intake: lastAnswer });
+
+  // Window: the last 28 days, minus the days after a large change and every off-target week.
+  let start = [addDays(m, -CHECKIN.windowDays), addDays(lcd, CHECKIN.transitionDays)]
+    .concat(
+      Object.entries(intake)
+        .filter(([w, a]) => offTarget(a) && addDays(w, 7) <= m)
+        .map(([w]) => addDays(w, 7)),
+    )
+    .sort()
+    .at(-1) as string; // ISO days sort as strings
+  const all = accepted(x.weighIns);
+  let pts = all.filter((p) => p.day >= start && p.day < m);
+  let p: WeighIn | undefined;
+  for (const q of pts) {
+    if (p && daysBetween(p.day, q.day) > CHECKIN.gapDays) start = q.day; // a gap restarts the window
+    p = q;
+  }
+  pts = pts.filter((p) => p.day >= start);
+
+  if (start > addDays(m, -CHECKIN.minSpanDays))
+    return hold("calibrating", {
+      readyFrom: mondayOnOrAfter(addDays(start, CHECKIN.minSpanDays)),
+    });
+  const last7 = all.filter((p) => p.day >= lastWeek && p.day < m).length;
+  if (last7 < CHECKIN.minLast7) return hold("few_weighins", { last7 });
+  const first = pts[0];
+  const lastPt = pts.at(-1);
+  const spanDays = first && lastPt ? daysBetween(first.day, lastPt.day) + 1 : 0;
+  if (!first || !lastPt || pts.length < CHECKIN.minPoints || spanDays < CHECKIN.minSpanDays)
+    return hold("too_little_data", { points: pts.length, spanDays });
+
+  const s = huberSlope(pts.map((p) => ({ t: daysBetween(start, p.day), y: p.kg }))); // kg/day
+  // Intake on day d moves the weight from d to d + 1.
+  let sum = 0;
+  const days = daysBetween(first.day, lastPt.day);
+  for (let i = 0; i < days; i++) sum += targetAt(records, addDays(first.day, i)) ?? prev.targetKcal;
+  const tBar = sum / days;
+  const eHat = tBar - ENERGY.rho * s;
+  const e = Math.round(prev.maintenanceKcal + CHECKIN.gain * (eHat - prev.maintenanceKcal));
+  const prior = maintenancePrior(ctx).kcal;
+  const anchor = gainAnchorKcal(records, ctx);
+  const bandLow = Math.round((1 - CHECKIN.maintenanceBand) * prior);
+  // The upper edge opens only in a week answered "Gần đúng" (ruling P4); the lower edge always holds.
+  const confirmed = lastAnswer === "about";
+  let vouched = confirmedKcal(records);
+  const bandHigh = Math.max(
+    Math.round((1 + CHECKIN.maintenanceBand) * Math.max(prior, anchor)),
+    vouched,
+  );
+  const ec = Math.min(confirmed ? Number.POSITIVE_INFINITY : bandHigh, Math.max(bandLow, e));
+  if (confirmed) vouched = ec;
+  const b = balanceKcal(effectiveRate(ctx), ctx.weightKg);
+  const tc = clampTarget(ec + b, {
+    maintenanceKcal: ec,
+    prevKcal: prev.targetKcal,
+    exemptStep: false,
+    ctx,
+    confirmedKcal: Math.max(vouched, anchor),
+  });
+  const prevT = prev.targetKcal;
+  // A gainer's learned E above the formula, cut by the unvouched surplus cap: never lower the target.
+  const surplusHeld =
+    ctx.goal === "gain" &&
+    !confirmed &&
+    tc.bound.includes("surplus") &&
+    ec > Math.max(prior, anchor, vouched);
+  const side = tc.kcal > prevT ? "up" : tc.kcal < prevT ? "down" : null;
+  // Two evaluations running on the same side of the target skip the dead band.
+  const persistent = side !== null && prev.kind === "weekly" && prev.inputs.side === side;
+  let status: CheckinStatus;
+  let t: number;
+  if (ec !== e) {
+    status = "recheck"; // at the band edge the target never goes down
+    t = Math.max(prevT, round10(tc.kcal));
+  } else if (
+    round10(tc.kcal) === prevT ||
+    (!persistent &&
+      Math.abs(tc.kcal - prevT) < CHECKIN.deadBandKcal &&
+      tc.lo <= prevT &&
+      prevT <= tc.hi)
+  ) {
+    status = "on_track";
+    t = prevT;
+  } else {
+    status = "adjusted";
+    t = round10(tc.kcal);
+  }
+  if (surplusHeld && t < prevT) {
+    status = "on_track";
+    t = prevT;
+  }
+  return row(
+    status,
+    t,
+    ec,
+    {
+      windowStart: start,
+      points: pts.length,
+      spanDays,
+      slopeKgPerWeek: round3(7 * s),
+      ratePct: round2((700 * s) / ctx.weightKg),
+      meanTargetKcal: round1(tBar),
+      estimateKcal: Math.round(eHat),
+      bound: tc.bound.join(","),
+      ...(side ? { side } : {}),
+      ...(status === "recheck" ? { priorKcal: prior, bandLow, bandHigh } : {}),
+      ...(surplusHeld ? { capped: "surplus" } : {}),
+      ...(confirmed ? { intake: "about" } : {}),
+    },
+    Math.abs(t - prevT) > CHECKIN.largeChangeKcal ? m : lcd,
+  );
+}
+
+/** Display-only warnings: fast loss two evaluations running, three at the floor, a lean cut. */
+export function targetWarnings(
+  records: readonly TargetRecord[],
+  ctx: EnergyContext,
+): TargetWarning[] {
+  const weekly = live(records).filter((r) => r.kind === "weekly");
+  const lowBmi = bmi(ctx.weightKg, ctx.heightCm) < WARNING.lowBmi;
+  const fastPct = lowBmi ? WARNING.fastLossLowBmiPct : WARNING.fastLossPct;
+  const rates = weekly
+    .filter((r) => typeof r.inputs.ratePct === "number")
+    .slice(-WARNING.fastLossEvaluations);
+  const lastThree = weekly.slice(-WARNING.atFloorEvaluations);
+  const out: TargetWarning[] = [];
+  if (
+    rates.length === WARNING.fastLossEvaluations &&
+    rates.every((r) => Number(r.inputs.ratePct) < -fastPct)
+  )
+    out.push("fast_loss");
+  if (
+    lastThree.length === WARNING.atFloorEvaluations &&
+    lastThree.every((r) => r.targetKcal === ENERGY.floorKcal[ctx.sex])
+  )
+    out.push("at_floor");
+  if (ctx.goal === "lose" && lowBmi) out.push("lean_cut");
+  return out;
+}
+
+const DATA_HOLDS: readonly CheckinStatus[] = ["calibrating", "few_weighins", "too_little_data"];
+
+/** Today's targets, with the safety caps re-applied on read and the reasons in display order. */
+export function targetsView(x: {
+  records: readonly TargetRecord[];
+  ctx: EnergyContext;
+  today: string;
+}): TargetsView {
+  const { records, ctx, today } = x;
+  const latest = lastLive(records);
+  if (!latest) throw new Error("targetsView needs a start row");
+  const e = latest.maintenanceKcal;
+  // The formula estimate and macros use the weight stored on the row, so a moving trend never shifts them.
+  const rowCtx: EnergyContext = { ...ctx, weightKg: Number(latest.inputs.weightKg) };
+  const priorFull = maintenancePrior(rowCtx);
+  const prior = priorFull.kcal;
+  const vouched = Math.max(confirmedKcal(records), gainAnchorKcal(records, ctx));
+  const targetKcal = round10(
+    clampTarget(latest.targetKcal, {
+      maintenanceKcal: e,
+      prevKcal: null,
+      exemptStep: true,
+      ctx,
+      priorKcal: prior,
+      confirmedKcal: vouched,
+    }).kcal,
+  );
+  const reclamped = targetKcal !== latest.targetKcal;
+  const thisWeek = weekOf(today);
+  const tail = records.at(-1);
+  // This week's change was undone: last week's row is in force again, but its hold or recheck
+  // status (and readyFrom) describes last week, so the view keeps the undone row's own status.
+  const undoneTail = tail?.kind === "weekly" && tail.weekStart === thisWeek && tail.undone;
+  const status = ctx.limits.noCalorieDeficit
+    ? "paused_screening"
+    : undoneTail
+      ? tail.status
+      : latest.status;
+  const macros = macroTargets(targetKcal, rowCtx);
+
+  const changeRow =
+    !reclamped &&
+    tail?.kind === "weekly" &&
+    tail.weekStart === thisWeek &&
+    tail.prevTargetKcal !== null &&
+    (tail.status === "adjusted" ||
+      (tail.status === "recheck" && tail.targetKcal !== tail.prevTargetKcal))
+      ? tail
+      : null;
+  const weekChange = changeRow
+    ? {
+        fromKcal: changeRow.prevTargetKcal ?? changeRow.targetKcal,
+        toKcal: changeRow.targetKcal,
+        undone: changeRow.undone,
+      }
+    : null;
+  const undoable = !!changeRow && !changeRow.undone && changeRow.status === "adjusted";
+
+  const epoch = live(records).findLastIndex((r) => r.kind !== "weekly");
+  const hasEstimate = live(records)
+    .slice(epoch + 1)
+    .some((r) => r.status === "adjusted" || r.status === "on_track");
+  const warnings = targetWarnings(records, ctx);
+  const surplusHeld =
+    !undoneTail &&
+    status !== "paused_screening" &&
+    latest.kind === "weekly" &&
+    latest.inputs.capped === "surplus";
+
+  const r = effectiveRate(rowCtx);
+  const b = balanceKcal(r, rowCtx.weightKg);
+  const direction = (v: number) => (v < 0 ? "giảm" : "tăng");
+  const reasons: Reason[] = [
+    {
+      ruleId: "energy.maintenance",
+      params: {
+        kcal: e,
+        prior,
+        rmr: Math.round(rmr(rowCtx).mifflin),
+        pal: round2(pal(ctx.jobActivity, ctx.daysPerWeek, ctx.minutesPerSession)),
+        low: priorFull.low,
+        high: priorFull.high,
+      },
+    },
+    r === 0
+      ? { ruleId: "energy.rate" }
+      : {
+          ruleId: "energy.rate",
+          params: {
+            direction: direction(r),
+            ratePct: round2(Math.abs(r)),
+            kgPerWeek: round2((Math.abs(r) * rowCtx.weightKg) / 100),
+            balance: Math.round(Math.abs(b)),
+          },
+        },
+  ];
+  const capped = clampTarget(e + b, {
+    maintenanceKcal: e,
+    prevKcal: null,
+    exemptStep: true,
+    ctx,
+    priorKcal: prior,
+    confirmedKcal: vouched,
+  });
+  if (capped.bound.length > 0 || warnings.length > 0)
+    reasons.push({
+      ruleId: "energy.caps",
+      params: { floor: ENERGY.floorKcal[ctx.sex], gap: Math.abs(targetKcal - e) },
+    });
+  reasons.push({
+    ruleId: "protein.target",
+    params: {
+      gPerKg: macros.proteinGPerKg,
+      grams: macros.proteinG,
+      // 0.4 g/kg × 3–4 meals would exceed the 0.8 g/kg kidney cap, so the per-meal sentence goes.
+      ...(ctx.limits.noHighProtein ? {} : { perMeal: macros.proteinPerMealG }),
+    },
+  });
+  reasons.push({
+    ruleId: "macros.split",
+    params: {
+      fat: macros.fatG,
+      carb: macros.carbG,
+      fiber: macros.fiberG,
+      fiberMin: macros.fiberMinG,
+    },
+  });
+  if (Object.values(ctx.limits).some(Boolean)) reasons.push({ ruleId: "safety.limits" });
+
+  const inp = latest.inputs;
+  if (DATA_HOLDS.includes(status)) {
+    const params: Record<string, string | number> = {};
+    if (status === "calibrating") params.readyFrom = String(inp.readyFrom);
+    if (status === "few_weighins") params.last7 = Number(inp.last7);
+    if (status === "too_little_data") {
+      if (Number(inp.points) < CHECKIN.minPoints) params.points = Number(inp.points);
+      if (Number(inp.spanDays) < CHECKIN.minSpanDays) params.spanDays = Number(inp.spanDays);
+    }
+    reasons.push({ ruleId: "checkin.calibrating", params });
+  } else if (status === "intake_off") {
+    reasons.push({
+      ruleId: "checkin.intake",
+      params: { intake: inp.intake === "less" ? "ít hơn" : "nhiều hơn" },
+    });
+  } else if (status === "recheck") {
+    reasons.push({
+      ruleId: "checkin.recheck",
+      params: {
+        prior: Number(inp.priorKcal),
+        low: Number(inp.bandLow),
+        high: Number(inp.bandHigh),
+        edge: e <= Number(inp.bandLow) ? "dưới" : "trên",
+      },
+    });
+  }
+  if (surplusHeld && status !== "recheck") reasons.push({ ruleId: "checkin.intake" });
+
+  const keptRow =
+    !reclamped &&
+    latest.kind === "weekly" &&
+    latest.status === "on_track" &&
+    latest.weekStart === thisWeek
+      ? latest
+      : null;
+  const adjustRow = weekChange && !weekChange.undone ? changeRow : keptRow;
+  if (adjustRow) {
+    const slope = Number(adjustRow.inputs.slopeKgPerWeek);
+    const observedKg = round2(Math.abs(slope));
+    reasons.push({
+      ruleId: "checkin.weekly_adjust",
+      params: {
+        // Held by the surplus cap, the recompute did not land near the target: no "lệch dưới 50" sentence.
+        ...(adjustRow === keptRow
+          ? surplusHeld
+            ? {}
+            : { kept: targetKcal }
+          : { from: adjustRow.prevTargetKcal ?? adjustRow.targetKcal, to: adjustRow.targetKcal }),
+        ...(observedKg === 0 ? {} : { direction: direction(slope), observedKg }),
+        points: Number(adjustRow.inputs.points),
+        maintenance: adjustRow.maintenanceKcal,
+      },
+    });
+  }
+  return {
+    targetKcal,
+    maintenanceKcal: e,
+    status,
+    macros,
+    weekChange,
+    undoable,
+    hasEstimate,
+    surplusHeld,
+    warnings,
+    reasons,
+  };
+}

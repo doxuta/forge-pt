@@ -1,0 +1,133 @@
+import { formatNumberVi, type WaistResult } from "@forge/engine";
+import { useQueryClient } from "@tanstack/react-query";
+import { Block, Button, List, ListInput } from "konsta/react";
+import { type FormEvent, useState } from "react";
+import { failureText, postJson } from "../lib/api.ts";
+import { useHiddenNumbers } from "../lib/hideNumbers.ts";
+import { parseCm } from "../lib/onboarding.ts";
+import { ModalSheet } from "./ModalSheet.tsx";
+
+type Previous = Extract<WaistResult, { saved: false }>["previous"];
+
+/** "2026-11-20" as "20/11". */
+export const ddmm = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+
+/** Logs today's waist. Render only while open. */
+export function WaistSheet({ onClose }: { onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [hidden] = useHiddenNumbers();
+  const [text, setText] = useState("");
+  // The range error waits for blur or a submit, so typing "8" on the way to "82" stays quiet.
+  const [touched, setTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Set when the server found the number far from the last one: it waits for "Đúng, lưu số này".
+  const [jump, setJump] = useState<{ cm: number; previous: Previous } | null>(null);
+
+  const cm = parseCm(text);
+  const showInvalid = touched && text.trim() !== "" && cm === null;
+
+  async function send(body: { cm: number; confirm?: true }) {
+    setBusy(true);
+    setError(null);
+    let result: WaistResult;
+    try {
+      result = await postJson<WaistResult>("/api/waist", body);
+    } catch (err) {
+      setError(failureText(err, "Không lưu được vòng eo."));
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
+    if (!result.saved) {
+      setJump({ cm: body.cm, previous: result.previous });
+      return;
+    }
+    // The newest waist can flip the "lean" flag, so today's targets change too.
+    void queryClient.invalidateQueries({ queryKey: ["progress"] });
+    void queryClient.invalidateQueries({ queryKey: ["targets"] });
+    onClose();
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setTouched(true);
+    if (cm !== null && !busy) void send({ cm });
+  }
+
+  return (
+    <ModalSheet label="Đo vòng eo" onClose={onClose}>
+      <form className="max-h-[85vh] overflow-y-auto" onSubmit={onSubmit} noValidate>
+        <h2 className="px-4 pt-6 text-lg font-semibold">Đo vòng eo</h2>
+        <p className="px-4 pt-2">
+          Đo ở giữa xương sườn dưới cùng và mào chậu (xương hông), buổi sáng, sau khi thở ra bình
+          thường. Đo 2 lần rồi lấy trung bình. Nên đo 2–4 tuần một lần.
+        </p>
+        <List strong inset>
+          <ListInput
+            inputId="waist-cm"
+            label={<label htmlFor="waist-cm">Vòng eo (cm)</label>}
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            value={text}
+            onBlur={() => setTouched(true)}
+            onChange={(e: { target: HTMLInputElement }) => {
+              setText(e.target.value);
+              setJump(null);
+            }}
+          />
+        </List>
+        {showInvalid && (
+          <p role="alert" className="px-4 text-sm">
+            Nhập vòng eo từ 10 đến 300 cm, ví dụ 82,5.
+          </p>
+        )}
+        <Block className="space-y-3">
+          {jump ? (
+            <>
+              <p>{`Số này lệch hơn 3 cm so với ${
+                jump.previous.day === null
+                  ? "số lúc đăng ký"
+                  : `lần đo ngày ${ddmm(jump.previous.day)}`
+              }${hidden ? "" : ` (${formatNumberVi(jump.previous.cm)} cm)`}. Hãy đo lại theo hướng dẫn; nếu đúng là số trên thước, hãy xác nhận.`}</p>
+              <Button
+                large
+                type="button"
+                className="min-h-11"
+                disabled={busy}
+                onClick={() => void send({ cm: jump.cm, confirm: true })}
+              >
+                Đúng, lưu số này
+              </Button>
+              <Button
+                large
+                outline
+                type="button"
+                className="min-h-11"
+                onClick={() => {
+                  setText("");
+                  setJump(null);
+                }}
+              >
+                Đo lại
+              </Button>
+            </>
+          ) : (
+            <Button large type="submit" className="min-h-11" disabled={cm === null || busy}>
+              Lưu vòng eo
+            </Button>
+          )}
+          {error && (
+            <p role="alert" className="text-center">
+              {error}
+            </p>
+          )}
+          <Button clear type="button" className="min-h-11" onClick={onClose}>
+            Đóng
+          </Button>
+        </Block>
+      </form>
+    </ModalSheet>
+  );
+}

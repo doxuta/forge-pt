@@ -166,21 +166,38 @@ it("keeps Xong hiệp disabled until reps and kg are valid", async () => {
   expect(doneButton()).toBeDisabled();
 
   type(repsInput(), "8");
+  expect(doneButton()).toBeDisabled(); // RIR still missing
+  pickRir("2");
   expect(doneButton()).toBeEnabled();
 });
 
-it("logs a loaded set without RIR and leaves the next load alone", async () => {
+const RIR_HINT = "Chọn “Còn mấy lần nữa?” để lưu hiệp: Forge dùng số này để chỉnh tạ.";
+
+it("keeps Xong hiệp disabled on a loaded set until RIR is picked, and says why", async () => {
   const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
   type(repsInput(), "8");
+  expect(doneButton()).toBeDisabled();
+  expect(doneButton()).toHaveAccessibleDescription(RIR_HINT);
+  expect(screen.getByText(RIR_HINT)).toBeInTheDocument();
+  pickRir("2");
   expect(doneButton()).toBeEnabled();
+  expect(doneButton()).not.toHaveAttribute("aria-describedby");
+  expect(screen.queryByText(RIR_HINT)).not.toBeInTheDocument();
   fireEvent.click(doneButton());
   const [log] = await waitForSetLogs(db, 1);
-  expect(log).toMatchObject({ loadKg: 80, reps: 8, rir: null });
+  expect(log).toMatchObject({ loadKg: 80, reps: 8, rir: 2 });
+});
 
-  expect(await screen.findByText("80 kg")).toBeInTheDocument();
-  expect(screen.queryByText(/Đã chỉnh/)).not.toBeInTheDocument();
-  const active = await db.activeSession.get("current");
-  expect(active?.nextLoads).toEqual({});
+it("logs a bodyweight set without RIR", async () => {
+  const { db } = await open(
+    planOf([item(PUSH_UP, [{ targetReps: [8, 20], targetRir: 2, loadKg: null }])]),
+  );
+  type(repsInput(), "12");
+  expect(doneButton()).toBeEnabled();
+  expect(screen.queryByText(RIR_HINT)).not.toBeInTheDocument();
+  fireEvent.click(doneButton());
+  const [log] = await waitForSetLogs(db, 1);
+  expect(log).toMatchObject({ exerciseId: PUSH_UP, loadKg: null, reps: 12, rir: null });
 });
 
 it("raises the next set to 85 kg after an easy set at 80 kg", async () => {

@@ -76,6 +76,47 @@ describe("profile", () => {
     }
   });
 
+  it("rejects bodies the calorie targets cannot use (API-1, API-2)", async () => {
+    const { app, db, clock } = await setupApp();
+    const u = await authed(app, db, clock);
+    const year = Number(clock.now.toISOString().slice(0, 4));
+    for (const bad of [
+      { weightKg: 29.9 }, // the weigh-in range is 30-250 kg
+      { weightKg: 250.1 },
+      { heightCm: 99 },
+      { heightCm: 251 },
+      { birthYear: year - 13 }, // under 14
+      { birthYear: 2100 },
+      { birthYear: year - 131 },
+    ]) {
+      const res = await u.put("/api/profile", { ...profile, ...bad });
+      expect(res.status, JSON.stringify(bad)).toBe(422);
+      expect(await res.json()).toMatchObject({ error: "invalid" });
+    }
+  });
+
+  it("accepts the edges, and the worst-case body still gives a positive maintenance", async () => {
+    const { app, db, clock } = await setupApp();
+    const u = await authed(app, db, clock);
+    const year = Number(clock.now.toISOString().slice(0, 4));
+    for (const edge of [
+      { sex: "female", weightKg: 30, heightCm: 100, birthYear: year - 130 },
+      { weightKg: 250, heightCm: 250, birthYear: year - 14 },
+    ])
+      expect((await u.put("/api/profile", { ...profile, ...edge })).status).toBe(200);
+    // the first corner, now stored: the start row (CHECK maintenance_kcal > 0) is written, no 500
+    await u.put("/api/profile", {
+      ...profile,
+      sex: "female",
+      weightKg: 30,
+      heightCm: 100,
+      birthYear: year - 130,
+    });
+    const res = await u.get("/api/targets/today");
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { maintenanceKcal: number }).maintenanceKcal).toBeGreaterThan(0);
+  });
+
   it("needs a session", async () => {
     const { app } = await setupApp();
     expect((await app.request("/api/profile")).status).toBe(401);

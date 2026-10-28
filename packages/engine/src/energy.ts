@@ -1,0 +1,236 @@
+import { CHECKIN, ENERGY, MACROS } from "./constants.ts";
+import type { Goal, Level } from "./domain.ts";
+import { localDate } from "./time.ts";
+
+export type Sex = "male" | "female";
+export type JobActivity = "sedentary" | "light" | "moderate" | "heavy";
+export interface NutritionLimits {
+  noCalorieDeficit: boolean;
+  deficitCapMild: boolean;
+  noHighProtein: boolean;
+}
+export interface EnergyContext {
+  sex: Sex;
+  age: number;
+  heightCm: number;
+  weightKg: number;
+  waistCm: number | null;
+  jobActivity: JobActivity;
+  daysPerWeek: number;
+  minutesPerSession: number;
+  goal: Goal;
+  ratePctPerWeek: number;
+  level: Level;
+  limits: NutritionLimits;
+}
+export type ClampBound = "step" | "deficit" | "surplus" | "floor";
+export type BmiBand = "under" | "normal" | "over" | "obese";
+export interface Macros {
+  proteinG: number;
+  proteinGPerKg: number;
+  proteinPerMealG: number;
+  fatG: number;
+  carbG: number;
+  fiberG: number;
+  fiberMinG: number;
+}
+
+const isRecord = (x: unknown): x is Record<string, unknown> =>
+  typeof x === "object" && x !== null && !Array.isArray(x);
+
+/** Reads the stored screening row; anything missing or malformed means "no limit". */
+export function nutritionLimits(
+  row: { limits?: unknown; answers?: unknown } | undefined,
+): NutritionLimits {
+  const limits = isRecord(row?.limits) ? row.limits : {};
+  const answers = isRecord(row?.answers) ? row.answers : {};
+  return {
+    noCalorieDeficit: limits.noCalorieDeficit === true,
+    // The doctor's clearance in Part 1 covers exercise only, so the drug answer still caps the deficit.
+    deficitCapMild: limits.deficitCapMild === true || answers.insulinOrSulfonylurea === true,
+    noHighProtein: limits.noHighProtein === true,
+  };
+}
+
+/** Age by the Vietnam calendar year of `now`. */
+export function ageFrom(birthYear: number, now: Date): number {
+  return Number(localDate(now).slice(0, 4)) - birthYear;
+}
+
+// Henry (2005) coefficients [w, h(m), c] in MJ/day by sex and age band (<30, 30–59, >=60).
+const HENRY = {
+  male: [
+    [0.06, 1.31, 0.473],
+    [0.0476, 2.26, -0.574],
+    [0.0478, 2.26, -1.07],
+  ],
+  female: [
+    [0.0433, 2.57, -1.18],
+    [0.0342, 2.1, -0.0486],
+    [0.0356, 1.76, 0.0448],
+  ],
+} as const;
+
+export function rmr(ctx: EnergyContext): { mifflin: number; henry: number; ganpule: number } {
+  const { weightKg: w, heightCm: h, age: a, sex } = ctx;
+  const male = sex === "male";
+  const [hw, hh, hc] = HENRY[sex][a < 30 ? 0 : a < 60 ? 1 : 2];
+  return {
+    mifflin: 9.99 * w + 6.25 * h - 4.92 * a + (male ? 166 : 0) - 161,
+    henry: (hw * w + hh * (h / 100) + hc) * 239.006,
+    ganpule: ((0.0481 * w + 0.0234 * h - 0.0138 * a - (male ? 0.4235 : 0.9708)) * 1000) / 4.186,
+  };
+}
+
+export function pal(job: JobActivity, daysPerWeek: number, minutesPerSession: number): number {
+  const raw =
+    ENERGY.palBase[job] + (ENERGY.palPerTrainingHour * daysPerWeek * minutesPerSession) / 60;
+  return Math.min(ENERGY.palMax, Math.max(ENERGY.palMin, raw));
+}
+
+export function round10(x: number): number {
+  return Math.round(x / 10) * 10;
+}
+
+/** Formula maintenance: Mifflin × PAL; the other two equations only widen the shown range. */
+export function maintenancePrior(ctx: EnergyContext): { kcal: number; low: number; high: number } {
+  const r = rmr(ctx);
+  const p = pal(ctx.jobActivity, ctx.daysPerWeek, ctx.minutesPerSession);
+  const all = [r.mifflin, r.henry, r.ganpule];
+  return {
+    kcal: Math.round(r.mifflin * p),
+    // Outward to 10 kcal, so the shown range always contains kcal (2641 is not "2530–2640").
+    low: Math.floor((Math.min(...all) * p) / 10) * 10,
+    high: Math.ceil((Math.max(...all) * p) / 10) * 10,
+  };
+}
+
+export function bmi(weightKg: number, heightCm: number): number {
+  return weightKg / (heightCm / 100) ** 2;
+}
+
+/** Bands on the value the user sees (1 decimal), Vietnam MoH 2022 cut-offs (fixed, unlike the lean rule). */
+export function bmiBand(value: number): BmiBand {
+  const shown = Math.round(value * 10) / 10;
+  return shown < 18.5 ? "under" : shown < 23 ? "normal" : shown < 25 ? "over" : "obese";
+}
+
+// Safety thresholds read the raw BMI; only bmiBand (the display) rounds, so 18.47 shown as 18.5 still blocks a cut.
+const rawBmi = (ctx: EnergyContext) => bmi(ctx.weightKg, ctx.heightCm);
+const loseWhileUnderweight = (ctx: EnergyContext) =>
+  ctx.goal === "lose" && rawBmi(ctx) < ENERGY.underweightBmi;
+
+/** Lean := BMI < 23 and a known waist-to-height ratio < 0.47 (Part 2 has no body-fat estimate). */
+export function isLean(ctx: EnergyContext): boolean {
+  return (
+    rawBmi(ctx) < ENERGY.leanBmi &&
+    ctx.waistCm !== null &&
+    ctx.waistCm / ctx.heightCm < ENERGY.leanWhtr
+  );
+}
+
+/** Signed %BW per week after the safety caps. */
+export function effectiveRate(ctx: EnergyContext): number {
+  if (ctx.goal === "gain") {
+    const cap = ctx.level === "advanced" ? ENERGY.gainRateAdvancedPct : ENERGY.gainRateMaxPct;
+    return Math.min(ctx.ratePctPerWeek, cap);
+  }
+  if (ctx.goal !== "lose" || ctx.limits.noCalorieDeficit || loseWhileUnderweight(ctx)) return 0;
+  const cap = Math.min(
+    isLean(ctx) ? ENERGY.loseRateLeanPct : ENERGY.loseRateMaxPct,
+    ctx.limits.deficitCapMild ? ENERGY.mildRatePct : Number.POSITIVE_INFINITY,
+  );
+  return 0 - Math.min(ctx.ratePctPerWeek, cap); // 0 - x keeps a zero rate at +0
+}
+
+/** Daily kcal balance for a %BW/week rate: rho times kg per DAY. Not rounded. */
+export function balanceKcal(ratePct: number, weightKg: number): number {
+  return (ENERGY.rho * ratePct * weightKg) / 100 / 7;
+}
+
+export function maxDeficit(ctx: EnergyContext, maintenanceKcal: number): number {
+  if (ctx.limits.noCalorieDeficit || loseWhileUnderweight(ctx)) return 0;
+  return Math.min(
+    ENERGY.deficitShare * maintenanceKcal,
+    ENERGY.deficitMaxKcal,
+    isLean(ctx) || ctx.goal !== "lose" ? ENERGY.deficitGentleKcal : Number.POSITIVE_INFINITY,
+    ctx.limits.deficitCapMild
+      ? (ENERGY.rho * ENERGY.mildRatePct * ctx.weightKg) / 100 / 7
+      : Number.POSITIVE_INFINITY,
+  );
+}
+
+/**
+ * Clamp chain, in order: (a) weekly step, (b) deficit cap on max(E, formula),
+ * (c) surplus cap on min(E, max(formula, confirmed)), (d) sex floor, which always wins.
+ * Not rounded; the caller applies round10 once.
+ */
+export function clampTarget(
+  raw: number,
+  x: {
+    maintenanceKcal: number;
+    prevKcal: number | null;
+    exemptStep: boolean;
+    ctx: EnergyContext;
+    priorKcal?: number;
+    confirmedKcal?: number;
+  },
+): { kcal: number; lo: number; hi: number; bound: ClampBound[] } {
+  const { maintenanceKcal: e, prevKcal: prev, ctx } = x;
+  const prior = x.priorKcal ?? maintenancePrior(ctx).kcal;
+  const eRef = Math.max(e, prior);
+  const deficitLo = eRef - maxDeficit(ctx, eRef);
+  const hi = (1 + ENERGY.surplusShare) * Math.min(e, Math.max(prior, x.confirmedKcal ?? 0));
+  const floor = ENERGY.floorKcal[ctx.sex];
+  const bound: ClampBound[] = [];
+  let t = raw;
+  const apply = (next: number, tag: ClampBound) => {
+    if (next !== t) {
+      t = next;
+      bound.push(tag);
+    }
+  };
+  if (!x.exemptStep && prev !== null)
+    apply(Math.min(prev + CHECKIN.stepKcal, Math.max(prev - CHECKIN.stepKcal, t)), "step");
+  apply(Math.max(t, deficitLo), "deficit");
+  apply(Math.min(t, hi), "surplus");
+  apply(Math.max(t, floor), "floor");
+  return { kcal: t, lo: Math.max(deficitLo, floor), hi, bound };
+}
+
+export function initialTarget(ctx: EnergyContext): { kcal: number; bound: ClampBound[] } {
+  const e0 = maintenancePrior(ctx).kcal;
+  const b = balanceKcal(effectiveRate(ctx), ctx.weightKg);
+  const c = clampTarget(e0 + b, { maintenanceKcal: e0, prevKcal: null, exemptStep: true, ctx });
+  return { kcal: round10(c.kcal), bound: c.bound };
+}
+
+/** Macros for a rounded target `kcal`. */
+export function macroTargets(kcal: number, ctx: EnergyContext): Macros {
+  const w = ctx.weightKg;
+  const h = ctx.heightCm / 100;
+  const refKg = rawBmi(ctx) < 30 ? w : MACROS.refBmi * h * h;
+  const r = effectiveRate(ctx);
+  const g = MACROS.proteinGPerKg;
+  const perKg = ctx.limits.noHighProtein
+    ? g.kidney
+    : r < 0
+      ? isLean(ctx)
+        ? g.leanDeficit
+        : g.deficit
+      : g.base;
+  const proteinG = Math.round(perKg * refKg);
+  const fatG = Math.round(Math.max((MACROS.fatShare * kcal) / 9, MACROS.fatMinGPerKg * w));
+  const from50 = ctx.age >= 50;
+  const f = MACROS.fiberMinG;
+  return {
+    proteinG,
+    proteinGPerKg: perKg,
+    proteinPerMealG: Math.round(MACROS.proteinPerMealGPerKg * refKg),
+    fatG,
+    carbG: Math.max(0, Math.round((kcal - 4 * proteinG - 9 * fatG) / 4)),
+    fiberG: Math.round((MACROS.fiberPer1000Kcal * kcal) / 1000),
+    fiberMinG:
+      ctx.sex === "male" ? (from50 ? f.maleFrom50 : f.male) : from50 ? f.femaleFrom50 : f.female,
+  };
+}

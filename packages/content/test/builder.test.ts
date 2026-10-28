@@ -403,3 +403,17 @@ it("tags time-boxed sessions and the muscles that lost volume", () => {
   expect(ids).toContain("volume.band");
   expect(buildSession(base()).reasons.map((r) => r.ruleId)).not.toContain("time.boxed");
 });
+
+it("keeps a flat main lift on a cut and says why", () => {
+  const bench = buildSession(
+    base({
+      goal: "lose",
+      lastPerformance: new Map([["barbell-bench-press", holdBench(100)]]),
+      stallActions: new Map([["upper_a:0", "keep"]]),
+    }),
+  ).exercises[0];
+  expect(bench.exerciseId).toBe("barbell-bench-press");
+  expect(bench.sets[0].loadKg).toBe(100);
+  expect(bench.reasons).toContainEqual({ ruleId: "progress.cut_expectation" });
+  expect(bench.reasons.map((r) => r.ruleId)).not.toContain("stall.detected");
+});

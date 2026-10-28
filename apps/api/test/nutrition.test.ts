@@ -1,0 +1,416 @@
+import { energyTargets, intakeReports, profiles, screenings, waistLogs, weighIns } from "@forge/db";
+import type { TodayTargets, WeighIn } from "@forge/engine";
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { adjustedOn1123, seedDays, USER_A } from "./part2-fixtures.ts";
+import { authed, setupApp } from "./utils.ts";
+
+const TODAY = "/api/targets/today";
+const START = new Date("2026-11-02T01:00:00Z");
+
+type Env = Awaited<ReturnType<typeof setupApp>>;
+type WeighInRes = { weighIn: WeighIn; refKg: number };
+
+async function member(at = START, profile: object | null = USER_A) {
+  const env = await setupApp(at);
+  const u = await authed(env.app, env.db, env.clock);
+  if (profile) await u.put("/api/profile", profile);
+  return { ...env, u };
+}
+
+const targets = async (res: Response) => {
+  expect(res.status).toBe(200);
+  return (await res.json()) as TodayTargets;
+};
+
+const targetRows = (db: Env["db"], userId: string) =>
+  db.select().from(energyTargets).where(eq(energyTargets.userId, userId)).orderBy(energyTargets.id);
+
+const recomp = { ...USER_A, goal: "recomp", ratePctPerWeek: 0 };
+
+const screeningAnswers = {
+  age: 30,
+  exercisesRegularly: true,
+  knownDisease: false,
+  symptoms: false,
+  pregnantOrBreastfeeding: false,
+  insulinOrSulfonylurea: false,
+  kidneyDisease: false,
+};
+
+describe("GET /api/targets/today", () => {
+  it("starts a user at 2360 kcal and 160 g protein", async () => {
+    const { db, u } = await member();
+    const t = await targets(await u.get(TODAY));
+    expect(t).toMatchObject({
+      targetKcal: 2360,
+      maintenanceKcal: 2801,
+      status: "calibrating",
+      day: "2026-11-02",
+      weighIn: null,
+      trendKg: null,
+      rateKgPerWeek: null,
+      intake: null,
+    });
+    expect(t.macros).toMatchObject({ proteinG: 160, fatG: 71, carbG: 270 });
+    const rows = await targetRows(db, u.userId);
+    expect(rows.map((r) => r.kind)).toEqual(["start"]);
+  });
+
+  it("evaluates the new week once at Monday 00:00 +07, even for parallel requests", async () => {
+    const { db, clock, u } = await member();
+    await targets(await u.get(TODAY));
+    clock.now = new Date("2026-11-08T16:59:00Z");
+    await targets(await u.get(TODAY));
+    expect((await targetRows(db, u.userId)).filter((r) => r.kind === "weekly")).toEqual([]);
+    clock.now = new Date("2026-11-08T17:00:00Z");
+    const [a, b] = await Promise.all([u.get(TODAY), u.get(TODAY)]);
+    expect([a?.status, b?.status]).toEqual([200, 200]);
+    const weekly = (await targetRows(db, u.userId)).filter((r) => r.kind === "weekly");
+    expect(weekly).toHaveLength(1);
+    expect(weekly[0]).toMatchObject({ weekStart: "2026-11-09", status: "calibrating" });
+  });
+
+  it("adjusts to 2240 after two weeks of weigh-ins and lets the user undo it", async () => {
+    const { db, clock, u } = await adjustedOn1123();
+    const t = await targets(await u.get(TODAY));
+    expect(t.targetKcal).toBe(2240);
+    expect(t.weekChange).toEqual({ fromKcal: 2360, toKcal: 2240, undone: false });
+    expect(t.undoable).toBe(true);
+
+    const undone = await targets(await u.post("/api/targets/undo", {}));
+    expect(undone).toMatchObject({ targetKcal: 2360, undoable: false });
+    // RC-1: the undone row's status, not last week's "calibrating" with a readyFrom of today
+    expect(undone).toMatchObject({
+      status: "adjusted",
+      weekChange: { fromKcal: 2360, toKcal: 2240, undone: true },
+      surplusHeld: false,
+    });
+    expect(undone.reasons.filter((r) => r.ruleId.startsWith("checkin."))).toEqual([]);
+    const again = await targets(await u.post("/api/targets/undo", {}));
+    expect(again).toMatchObject({ targetKcal: 2360, undoable: false });
+    expect((await targets(await u.get(TODAY))).targetKcal).toBe(2360);
+
+    await seedDays(db, u.userId, "2026-11-23", 7);
+    clock.now = new Date("2026-11-30T01:00:00Z");
+    expect((await targets(await u.get(TODAY))).targetKcal).toBe(2240);
+  });
+
+  it("refuses an undo once the read-time clamp moved this week's target (409)", async () => {
+    const { u } = await adjustedOn1123();
+    expect((await targets(await u.get(TODAY))).undoable).toBe(true);
+    // The insulin answer caps the deficit at 0.25 %/week, so the read clamps 2240 up.
+    await u.post("/api/screening", {
+      answers: { ...screeningAnswers, insulinOrSulfonylurea: true },
+      attestedClearance: false,
+    });
+    const t = await targets(await u.get(TODAY));
+    expect(t.targetKcal).not.toBe(2240);
+    expect(t).toMatchObject({ undoable: false, weekChange: null });
+    const undo = await u.post("/api/targets/undo", {});
+    expect(undo.status).toBe(409);
+    expect(await undo.json()).toMatchObject({ message: "Không có thay đổi nào để hoàn tác" });
+  });
+
+  it("reports the weight trend and its weight.trend reason", async () => {
+    const { u } = await adjustedOn1123();
+    const t = await targets(await u.get(TODAY));
+    // 21 daily weigh-ins losing 140/7700 kg a day: about 0.13 kg a week
+    expect(t.trendKg).toBeCloseTo(79.7, 0);
+    expect(t.rateKgPerWeek).toBeLessThan(0);
+    expect(t.reasons).toContainEqual({
+      ruleId: "weight.trend",
+      params: { trendKg: t.trendKg, direction: "giảm", rateKg: Math.abs(t.rateKgPerWeek!) },
+    });
+    // no weigh-ins yet: no trend, and no weight.trend reason
+    const fresh = await targets(await (await member()).u.get(TODAY));
+    expect(fresh).toMatchObject({ trendKg: null, rateKgPerWeek: null });
+    expect(fresh.reasons.map((r) => r.ruleId)).not.toContain("weight.trend");
+  });
+
+  it("applies a goal change the same day, outside the ±150 step, and blocks undo", async () => {
+    const { db, clock, u } = await adjustedOn1123();
+    clock.now = new Date("2026-11-25T03:00:00Z");
+    await u.put("/api/profile", recomp);
+    const t = await targets(await u.get(TODAY));
+    expect(t).toMatchObject({
+      targetKcal: 2680,
+      status: "calibrating",
+      undoable: false,
+      weekChange: null,
+    });
+    const undo = await u.post("/api/targets/undo", {});
+    expect(undo.status).toBe(409);
+    expect(await undo.json()).toMatchObject({ message: "Không có thay đổi nào để hoàn tác" });
+
+    await u.put("/api/profile", USER_A);
+    expect((await targets(await u.get(TODAY))).targetKcal).toBe(2240);
+    const changes = (await targetRows(db, u.userId)).filter((r) => r.kind === "goal_change");
+    expect(changes).toHaveLength(1);
+    expect(changes[0]?.effectiveFrom).toBe("2026-11-25");
+  });
+
+  it("drops the deficit at the next request after a pregnancy screening", async () => {
+    const { u } = await member();
+    expect((await targets(await u.get(TODAY))).targetKcal).toBe(2360);
+    await u.post("/api/screening", {
+      answers: { ...screeningAnswers, pregnantOrBreastfeeding: true },
+      attestedClearance: false,
+    });
+    const t = await targets(await u.get(TODAY));
+    expect(t).toMatchObject({
+      targetKcal: 2800,
+      maintenanceKcal: 2801,
+      status: "paused_screening",
+    });
+    expect(t.reasons.map((r) => r.ruleId)).toContain("safety.limits");
+  });
+
+  it("keeps the mild cap after an exercise clearance", async () => {
+    const { u } = await member();
+    expect((await targets(await u.get(TODAY))).targetKcal).toBe(2360);
+    await u.post("/api/screening", {
+      answers: { ...screeningAnswers, knownDisease: true, insulinOrSulfonylurea: true },
+      attestedClearance: true,
+    });
+    expect((await targets(await u.get(TODAY))).targetKcal).toBe(2580);
+  });
+
+  it("treats a missing or malformed screening as no limits", async () => {
+    const { db, u } = await member();
+    await db
+      .insert(screenings)
+      .values({ userId: u.userId, answers: {}, status: "clear", limits: [] });
+    expect((await targets(await u.get(TODAY))).targetKcal).toBe(2360);
+  });
+});
+
+describe("POST /api/weigh-ins", () => {
+  it("stores a 06:30 weigh-in on the local day and replaces a same-day re-entry", async () => {
+    const { db, u } = await member(new Date("2026-11-02T23:30:00Z"));
+    const first = await u.post("/api/weigh-ins", { kg: 80.4 });
+    expect(first.status).toBe(200);
+    expect(((await first.json()) as WeighInRes).weighIn).toEqual({
+      day: "2026-11-03",
+      kg: 80.4,
+      status: "ok",
+    });
+    expect((await u.post("/api/weigh-ins", { kg: 80.2 })).status).toBe(200);
+    const rows = await db.select().from(weighIns).where(eq(weighIns.userId, u.userId));
+    expect(rows.map((r) => [r.day, r.kg])).toEqual([["2026-11-03", 80.2]]);
+  });
+
+  it("asks before accepting a weight far from the profile, and keeps the answer", async () => {
+    const { u } = await member();
+    const asked = await u.post("/api/weigh-ins", { kg: 70.5 });
+    expect(await asked.json()).toEqual({
+      weighIn: { day: "2026-11-02", kg: 70.5, status: "excluded" },
+      refKg: 80,
+    });
+    const confirmed = await u.post("/api/weigh-ins", { kg: 70.5, confirm: true });
+    expect(((await confirmed.json()) as WeighInRes).weighIn.status).toBe("confirmed");
+    expect((await targets(await u.get(TODAY))).weighIn?.status).toBe("confirmed");
+  });
+
+  it("rejects weights outside 30–250 kg", async () => {
+    const { u } = await member();
+    for (const kg of [29.9, 250.5]) {
+      const res = await u.post("/api/weigh-ins", { kg });
+      expect(res.status).toBe(422);
+      expect(await res.json()).toEqual({
+        error: "invalid",
+        message: "Cân nặng phải từ 30 đến 250 kg",
+      });
+    }
+  });
+});
+
+describe("PUT /api/intake", () => {
+  it("holds this week's change after an off-target answer about last week, and a later answer restores it", async () => {
+    const { db, u } = await adjustedOn1123();
+    expect((await targets(await u.get(TODAY))).intake).toEqual({
+      week: "2026-11-16",
+      answer: null,
+    });
+
+    const more = await targets(await u.put("/api/intake", { answer: "more" }));
+    expect(more).toMatchObject({
+      targetKcal: 2360,
+      status: "intake_off",
+      weekChange: null,
+      undoable: false,
+      intake: { week: "2026-11-16", answer: "more" },
+    });
+    expect(more.reasons).toContainEqual({
+      ruleId: "checkin.intake",
+      params: { intake: "nhiều hơn" },
+    });
+
+    const about = await targets(await u.put("/api/intake", { answer: "about" }));
+    expect(about).toMatchObject({ targetKcal: 2240, status: "adjusted", undoable: true });
+    const weekly = (await targetRows(db, u.userId)).filter(
+      (r) => r.kind === "weekly" && r.weekStart === "2026-11-23",
+    );
+    expect(weekly).toHaveLength(1);
+    expect(weekly[0]?.inputs.intake).toBe("about");
+  });
+
+  it("leaves the off-target week out of the next window", async () => {
+    const { db, clock, u } = await adjustedOn1123();
+    await targets(await u.put("/api/intake", { answer: "more" }));
+    await seedDays(db, u.userId, "2026-11-23", 7);
+    clock.now = new Date("2026-11-30T01:00:00Z");
+    const t = await targets(await u.get(TODAY));
+    expect(t).toMatchObject({ targetKcal: 2360, status: "calibrating" });
+    expect(t.reasons).toContainEqual({
+      ruleId: "checkin.calibrating",
+      params: { readyFrom: "2026-12-07" },
+    });
+  });
+
+  it("asks only once this week has a weekly row, and never redoes an undone change", async () => {
+    const fresh = await member();
+    expect((await targets(await fresh.u.get(TODAY))).intake).toBeNull();
+    const early = await fresh.u.put("/api/intake", { answer: "less" });
+    expect(early.status).toBe(409);
+    expect(await early.json()).toMatchObject({ message: "Chưa có tuần nào để hỏi" });
+    expect((await fresh.u.put("/api/intake", { answer: "nope" })).status).toBe(422);
+
+    const { db, u } = await adjustedOn1123();
+    await targets(await u.post("/api/targets/undo", {}));
+    const t = await targets(await u.put("/api/intake", { answer: "more" }));
+    expect(t.targetKcal).toBe(2360);
+    expect(t.weekChange).toMatchObject({ undone: true });
+    expect(t.intake?.answer).toBe("more");
+    const [row] = (await targetRows(db, u.userId)).filter(
+      (r) => r.kind === "weekly" && r.weekStart === "2026-11-23",
+    );
+    expect(row?.status).toBe("adjusted");
+    expect(row?.undoneAt).not.toBeNull();
+  });
+
+  it("only stores an answer given after a goal change", async () => {
+    const { db, clock, u } = await adjustedOn1123();
+    clock.now = new Date("2026-11-25T03:00:00Z");
+    await u.put("/api/profile", recomp);
+    const t = await targets(await u.put("/api/intake", { answer: "more" }));
+    expect(t).toMatchObject({
+      targetKcal: 2680,
+      status: "calibrating",
+      intake: { week: "2026-11-16", answer: "more" },
+    });
+    const [row] = (await targetRows(db, u.userId)).filter(
+      (r) => r.kind === "weekly" && r.weekStart === "2026-11-23",
+    );
+    expect(row).toMatchObject({ status: "adjusted", targetKcal: 2240 });
+    const reports = await db.select().from(intakeReports).where(eq(intakeReports.userId, u.userId));
+    expect(reports.map((r) => r.weekStart)).toEqual(["2026-11-16"]);
+  });
+});
+
+describe("POST /api/waist", () => {
+  it("stores one waist per local day and asks before a jump of more than 3 cm within 35 days", async () => {
+    const { db, clock, u } = await member();
+    const waist = async (body: object) => {
+      const res = await u.post("/api/waist", body);
+      expect(res.status).toBe(200);
+      return res.json();
+    };
+    const logs = () => db.select().from(waistLogs).where(eq(waistLogs.userId, u.userId));
+
+    expect(await waist({ cm: 88 })).toEqual({ saved: true, waist: { day: "2026-11-02", cm: 88 } });
+    clock.now = new Date("2026-11-10T01:00:00Z");
+    expect(await waist({ cm: 84.5 })).toEqual({
+      saved: false,
+      previous: { day: "2026-11-02", cm: 88 },
+    });
+    expect(await logs()).toHaveLength(1);
+    expect(await waist({ cm: 84.5, confirm: true })).toEqual({
+      saved: true,
+      waist: { day: "2026-11-10", cm: 84.5 },
+    });
+    expect(await waist({ cm: 85 })).toEqual({ saved: true, waist: { day: "2026-11-10", cm: 85 } });
+    const rows = await logs();
+    expect(rows.filter((r) => r.day === "2026-11-10").map((r) => r.cm)).toEqual([85]);
+    expect(rows).toHaveLength(2);
+  });
+
+  it("stores a waist without a profile: no baseline to confirm against, no 409 (plan Task 8)", async () => {
+    const { db, u } = await member(START, null);
+    const res = await u.post("/api/waist", { cm: 88 });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ saved: true, waist: { day: "2026-11-02", cm: 88 } });
+    const logs = await db.select().from(waistLogs).where(eq(waistLogs.userId, u.userId));
+    expect(logs.map((l) => l.cm)).toEqual([88]);
+  });
+
+  it("rejects a waist outside 10–300 cm", async () => {
+    const { u } = await member();
+    for (const cm of [9.9, 300.5]) {
+      const res = await u.post("/api/waist", { cm });
+      expect(res.status).toBe(422);
+      expect(await res.json()).toEqual({
+        error: "invalid",
+        message: "Vòng eo phải từ 10 đến 300 cm",
+      });
+    }
+  });
+
+  it("uses the newest waist log for the lean check", async () => {
+    const { db, u } = await member(START, { ...USER_A, weightKg: 68, waistCm: 85 });
+    const before = await targets(await u.get(TODAY));
+    expect(before.targetKcal).toBe(2240);
+    expect(before.macros).toMatchObject({ proteinG: 136, proteinGPerKg: 2 });
+
+    const asked = await u.post("/api/waist", { cm: 80 });
+    expect(await asked.json()).toEqual({ saved: false, previous: { day: null, cm: 85 } });
+    expect((await u.post("/api/waist", { cm: 80, confirm: true })).status).toBe(200);
+    const after = await targets(await u.get(TODAY));
+    expect(after.macros).toMatchObject({ proteinG: 163, proteinGPerKg: 2.4 });
+    const [profile] = await db.select().from(profiles).where(eq(profiles.userId, u.userId));
+    expect(profile?.waistCm).toBe(85);
+  });
+});
+
+describe("route guards", () => {
+  const routes: Array<[string, string, unknown]> = [
+    ["GET", TODAY, undefined],
+    ["POST", "/api/targets/undo", {}],
+    ["POST", "/api/weigh-ins", { kg: 80 }],
+    ["PUT", "/api/intake", { answer: "less" }],
+    ["POST", "/api/waist", { cm: 88 }],
+  ];
+
+  it("guards the routes", async () => {
+    const { app, db, clock } = await setupApp(START);
+    for (const [method, path, body] of routes) {
+      const res = await app.request(path, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      expect(res.status, `${method} ${path}`).toBe(401);
+    }
+
+    const u = await authed(app, db, clock);
+    expect((await u.get(TODAY)).status).toBe(409);
+    expect((await u.post("/api/weigh-ins", { kg: 80 })).status).toBe(409);
+    const intake = await u.put("/api/intake", { answer: "less" });
+    expect(intake.status).toBe(409);
+    expect(await intake.json()).toMatchObject({ message: "Cần điền hồ sơ trước" });
+
+    await u.put("/api/profile", USER_A);
+    await u.post("/api/screening", {
+      answers: { ...screeningAnswers, age: 17 },
+      attestedClearance: false,
+    });
+    for (const [method, path, body] of routes) {
+      const res =
+        method === "GET"
+          ? await u.get(path)
+          : await (method === "PUT" ? u.put : u.post)(path, body);
+      expect(res.status, `${method} ${path}`).toBe(403);
+      expect(await res.json()).toEqual({ error: "blocked" });
+    }
+  });
+});

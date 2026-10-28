@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { PlannedSession } from "../src/index.ts";
-import { applyDeload, breakAdjustment, deloadDue, detectStall, painLight } from "../src/index.ts";
+import {
+  applyDeload,
+  breakAdjustment,
+  deloadDue,
+  detectStall,
+  painLight,
+  stallAction,
+} from "../src/index.ts";
 
 const session = (
   items: { sets: number; rir: number | null; kg?: number | null }[],
@@ -154,5 +161,63 @@ describe("fatigue rules", () => {
       painLight(3, null, false),
       painLight(5, null, false),
     ]).toEqual(["green", "amber", "amber"]);
+  });
+});
+
+const FLAT = [
+  { date: "2026-10-01", e1rm: 100 },
+  { date: "2026-10-05", e1rm: 100 },
+  { date: "2026-10-09", e1rm: 100.5 },
+  { date: "2026-10-16", e1rm: 100.4 },
+];
+const DROP = [
+  { date: "2026-10-01", e1rm: 100 },
+  { date: "2026-10-05", e1rm: 94.9 },
+  { date: "2026-10-09", e1rm: 94 },
+  { date: "2026-10-16", e1rm: 94.5 },
+];
+
+describe("stallAction", () => {
+  it("treats a flat lift on a cut as success and reduces only a real drop, never swapping", () => {
+    expect(stallAction({ goal: "lose", points: FLAT, adherence: 0.9, lastStep: null })).toBe(
+      "keep",
+    );
+    expect(stallAction({ goal: "lose", points: FLAT, adherence: 0.9, lastStep: "reduce" })).toBe(
+      "keep",
+    );
+    expect(stallAction({ goal: "lose", points: DROP, adherence: 0.9, lastStep: null })).toBe(
+      "reduce",
+    );
+    expect(stallAction({ goal: "lose", points: DROP, adherence: 0.9, lastStep: "reduce" })).toBe(
+      "reduce",
+    );
+    const oneHeldDay = DROP.map((p, i) => (i === 1 ? { ...p, e1rm: 95.1 } : p)); // only 2 of the last 3 are 5 % down
+    expect(stallAction({ goal: "lose", points: oneHeldDay, adherence: 0.9, lastStep: null })).toBe(
+      "keep",
+    );
+    // one lucky earlier session (106) does not set the bar: the median of 100, 106, 99 is 100, and 96 is only 4 % under it
+    const NOISY = [
+      { date: "2026-10-01", e1rm: 100 },
+      { date: "2026-10-03", e1rm: 106 },
+      { date: "2026-10-05", e1rm: 99 },
+      { date: "2026-10-09", e1rm: 96 },
+      { date: "2026-10-12", e1rm: 96 },
+      { date: "2026-10-16", e1rm: 96 },
+    ];
+    expect(stallAction({ goal: "lose", points: NOISY, adherence: 0.9, lastStep: null })).toBe(
+      "keep",
+    );
+    expect(stallAction({ goal: "lose", points: DROP, adherence: 0.7, lastStep: null })).toBeNull();
+  });
+
+  it("keeps the Part 1 ladder for gain and recomp", () => {
+    for (const goal of ["gain", "recomp"] as const) {
+      expect(stallAction({ goal, points: FLAT, adherence: 0.9, lastStep: null })).toBe("reduce");
+      expect(stallAction({ goal, points: FLAT, adherence: 0.9, lastStep: "reduce" })).toBe("swap");
+      expect(stallAction({ goal, points: DROP, adherence: 0.9, lastStep: null })).toBe("reduce");
+    }
+    expect(
+      stallAction({ goal: "gain", points: FLAT.slice(0, 3), adherence: 0.9, lastStep: null }),
+    ).toBeNull();
   });
 });

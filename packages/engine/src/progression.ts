@@ -78,9 +78,9 @@ export function nextPrescription(
   if (pain >= PAIN_HOLD) return hold({ ruleId: "pain.light", params: { pain } });
 
   if (last.calibration) {
-    // RIR is optional in the workout screen. A loaded set logged without it is read as RIR 0, the
-    // lowest e1RM those reps allow, and the next load is capped at the logged one: a missing RIR
-    // must never make the next session heavier.
+    // Loaded sets logged before RIR became required (Part 2) may lack it.
+    // A missing RIR is read as RIR 0, the lowest e1RM those reps allow, and the next load is
+    // capped at the logged one: it must never make the next session heavier.
     const unrated = last.sets.some((s) => !s.isWarmup && s.loadKg !== null && s.rir === null);
     if (unrated) {
       const e1rm = sessionE1rm(last.sets.map((s) => (s.rir === null ? { ...s, rir: 0 } : s)));

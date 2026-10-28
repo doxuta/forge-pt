@@ -451,4 +451,95 @@ describe("next session", () => {
     expect(again.sets[0]?.loadKg).toBe(70);
     expect(again.reasons.map((r) => r.ruleId)).not.toContain("stall.detected");
   });
+
+  it("keeps a flat main lift on a cut and cuts only a real drop", async () => {
+    const bench = "barbell-bench-press";
+    const ua = plan("upper_a", [ex("upper_a:0", bench, 80, [6, 10], 2, "main")]);
+    const ub = plan("upper_b", [ex("upper_b:1", bench, 80)]);
+    /** Two full ul4 cycles in 16 days on a cut; bench on days 0, 4, 9 and 15 with the given logs. */
+    const seedCut = async (later: ReturnType<typeof sets>) => {
+      const r = await ready();
+      expect(
+        (await r.u.put("/api/profile", { ...profile, goal: "lose", ratePctPerWeek: 0.5 })).status,
+      ).toBe(200);
+      const day = (n: number) => new Date(r.clock.now.getTime() - (16.5 - n) * DAY);
+      await r.db
+        .update(programs)
+        .set({ startedAt: new Date(day(0).getTime() - HOUR) })
+        .where(eq(programs.id, r.programId));
+      for (const [d, p, logs] of [
+        [0, ua, sets(bench, 80, 8, 2)],
+        [1, plan("lower_a"), []],
+        [4, ub, later],
+        [5, plan("lower_b"), []],
+        [9, ua, later],
+        [10, plan("lower_a"), []],
+        [15, ub, later],
+        [16, plan("lower_b"), []],
+      ] as const)
+        await seed(r.db, r.u.userId, r.programId, day(d), p, [...logs]);
+      return r.next();
+    };
+
+    // Flat e1RM on a cut is a success: same load, no stall step, and the cut card says why.
+    const flat = await seedCut(sets(bench, 80, 8, 2));
+    expect(flat.slotKey).toBe("upper_a");
+    const kept = find(flat.plan, "upper_a:0");
+    expect(kept.exerciseId).toBe(bench);
+    expect(kept.sets[0]?.loadKg).toBe(80);
+    expect(kept.reasons).toContainEqual({ ruleId: "progress.cut_expectation" });
+    expect(kept.reasons.map((r) => r.ruleId)).not.toContain("stall.detected");
+    expect(flat.plan.deload).toBe(false);
+
+    // 75 kg x 8 @ RIR 2 is an e1RM of 100, 6.25 % under day 0's 106.7 on all of the last three.
+    const drop = await seedCut(sets(bench, 75, 8, 2));
+    const cut = find(drop.plan, "upper_a:0");
+    expect(cut.exerciseId).toBe(bench);
+    expect(cut.sets[0]?.loadKg).toBe(67.5); // 75 x 0.9 = 67.5 on the 2.5 kg step
+    expect(cut.reasons).toContainEqual({ ruleId: "stall.detected", params: { step: "reduce" } });
+  });
+
+  it("still counts flat main lifts kept on a cut toward the reactive deload", async () => {
+    const bench = "barbell-bench-press";
+    const row = "barbell-row";
+    const ua = plan("upper_a", [
+      ex("upper_a:0", bench, 80, [6, 10], 2, "main"),
+      ex("upper_a:1", row, 70),
+    ]);
+    const ub = plan("upper_b", [
+      ex("upper_b:0", row, 70, [6, 10], 2, "main"),
+      ex("upper_b:1", bench, 80),
+    ]);
+    const r = await ready();
+    expect(
+      (await r.u.put("/api/profile", { ...profile, goal: "lose", ratePctPerWeek: 0.5 })).status,
+    ).toBe(200);
+    const day = (n: number) => new Date(r.clock.now.getTime() - (16.5 - n) * DAY);
+    await r.db
+      .update(programs)
+      .set({ startedAt: new Date(day(0).getTime() - HOUR) })
+      .where(eq(programs.id, r.programId));
+    const flat = [...sets(bench, 80, 8, 2), ...sets(row, 70, 8, 2)];
+    for (const [d, p, logs] of [
+      [0, ua, flat],
+      [1, plan("lower_a"), []],
+      [4, ub, flat],
+      [5, plan("lower_b"), []],
+      [9, ua, flat],
+      [10, plan("lower_a"), []],
+      [15, ub, flat],
+      [16, plan("lower_b"), []],
+    ] as const)
+      await seed(r.db, r.u.userId, r.programId, day(d), p, [...logs]);
+    // Without pain or fatigue, two kept lifts are no reason to deload (the flat case above).
+    expect((await r.next()).plan.deload).toBe(false);
+    // Joint pain this week plus two stalled main lifts ("keep" on a cut) is a reactive deload.
+    await r.db.update(sessions).set({ jointPain: true }).where(eq(sessions.userId, r.u.userId));
+    const next = await r.next();
+    expect(next.plan.deload).toBe(true);
+    expect(next.plan.reasons.map((x) => x.ruleId)).toContain("deload.reactive");
+    expect(find(next.plan, "upper_a:0").reasons.map((x) => x.ruleId)).not.toContain(
+      "stall.detected",
+    );
+  });
 });

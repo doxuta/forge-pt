@@ -1,4 +1,4 @@
-import { formatNumberVi, type Muscle, type Reason, TEMPLATES } from "@forge/engine";
+import { formatNumberVi, type Level, type Muscle, type Reason, TEMPLATES } from "@forge/engine";
 import { CARDS, type EvidenceCard } from "./evidence.ts";
 
 export const MUSCLE_VI: Record<Muscle, string> = {
@@ -20,6 +20,12 @@ export const MUSCLE_VI: Record<Muscle, string> = {
   lower_back: "lưng dưới",
 };
 
+export const LEVEL_VI: Record<Level, string> = {
+  novice: "mới tập (dưới 1 năm)",
+  intermediate: "đã tập đều 1–3 năm",
+  advanced: "tập trên 3 năm",
+};
+
 // Slot keys are unique across templates (`sport.no_heavy_lower` passes the skipped slot's key).
 const SLOT_VI = new Map<string, string>(
   Object.values(TEMPLATES).flatMap((t) => t.slots.map((s) => [s.key, s.nameVi] as const)),
@@ -31,6 +37,15 @@ function show(key: string, value: string | number): string | undefined {
   if (key === "muscle")
     return Object.hasOwn(MUSCLE_VI, value) ? MUSCLE_VI[value as Muscle] : undefined;
   if (key === "skipped") return SLOT_VI.get(String(value));
+  if (key === "level")
+    return typeof value === "string" && Object.hasOwn(LEVEL_VI, value)
+      ? LEVEL_VI[value as Level]
+      : undefined;
+  // A local date "YYYY-MM-DD" reads as "dd/mm" (leading zeros kept, e.g. "03/11").
+  if (key === "readyFrom")
+    return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? `${value.slice(8, 10)}/${value.slice(5, 7)}`
+      : undefined;
   if (key === "loadFactor")
     return typeof value === "number" ? `${Math.round(value * 100)}%` : undefined;
   // "cách đây khoảng 0 giờ" reads wrong right after a match: drop that sentence under one hour.
