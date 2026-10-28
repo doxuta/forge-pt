@@ -3,10 +3,10 @@ import { Block, BlockTitle, Button, Navbar, Page } from "konsta/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { remainingSec } from "../lib/restTimer.ts";
 
-export const Route = createFileRoute("/thu-nghiem")({ component: GymTest });
+export const Route = createFileRoute("/_app/thu-nghiem")({ component: GymTest });
 
 // Gym test page (Part 0): run the 90 s rest timer on a real iPhone and read the diagnostics below.
-// No login required on purpose, so it can be opened before onboarding.
+// Lives under the `_app` layout, so it needs a login (Part 1 P1).
 
 type AudioSessionLike = { type: string };
 const audioSession = () =>

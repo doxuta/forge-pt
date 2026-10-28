@@ -5,7 +5,7 @@ Mục đích: biết trên iPhone thật thì màn hình, tiếng bíp và đồ
 ## Chuẩn bị
 
 1. Làm xong phần nghiệm thu iPhone trong [../ops.md](../ops.md) (app đã cài ra màn hình chính).
-2. Mở **app đã cài** (không dùng tab Safari), bấm "Thử đồng hồ nghỉ" trên màn "Hôm nay" (cũng có trên màn "Đăng nhập Forge"). Trang `/thu-nghiem` không cần đăng nhập; app đã cài không có thanh địa chỉ, nên đi bằng link này, và quay lại bằng "Về màn Hôm nay".
+2. Mở **app đã cài** (không dùng tab Safari). Đăng nhập, rồi bấm "Thử đồng hồ nghỉ" trên màn "Hôm nay". App đã cài không có thanh địa chỉ, nên đi bằng link này, và quay lại bằng "Về màn Hôm nay".
 3. Chế độ im lặng (công tắc bên hông máy, hoặc Nút tác vụ tuỳ đời máy) sẽ đổi theo từng hàng của ma trận bíp. Âm lượng nhạc/media đặt ở mức nghe được.
 4. Mỗi lần thử: bấm **Bắt đầu** (lần đầu) hoặc **Xong hiệp** (các lần sau) để chạy đồng hồ 90 giây. Hai nút này tạo và bật AudioContext trong lúc chạm, và xin giữ sáng màn hình. Ô "Nghỉ ngắn 10 giây" chỉ để thử bíp nhanh ở nhà; ở phòng gym dùng 90 giây.
 5. Mục **Chẩn đoán** trên trang cho bạn đọc: giữ sáng màn hình, AudioContext, `audioSession.type`, mạng, số lần trang đổi hiển thị, bíp gần nhất. Chép các giá trị đó vào bảng dưới.

@@ -1,0 +1,110 @@
+import { type Goal, type Level, parseKg, type ScreeningAnswers } from "@forge/engine";
+import { queryOptions } from "@tanstack/react-query";
+import { api } from "./api.ts";
+
+/** What PUT /api/profile takes (and GET returns, plus userId/updatedAt). */
+export type Profile = {
+  sex: "male" | "female";
+  birthYear: number;
+  heightCm: number;
+  weightKg: number;
+  waistCm: number | null;
+  neckCm: number | null;
+  jobActivity: "sedentary" | "light" | "moderate" | "heavy";
+  goal: Goal;
+  ratePctPerWeek: number;
+  level: Level;
+  daysPerWeek: 4 | 5;
+  minutesPerSession: 45 | 60 | 75 | 90;
+  preferredTime: string | null;
+  gymHasAc: boolean | null;
+};
+
+export type GoalValue = Pick<Profile, "goal" | "ratePctPerWeek">;
+export type ScheduleValue = Pick<Profile, "daysPerWeek" | "minutesPerSession" | "preferredTime">;
+export type GymValue = { equipmentIds: string[]; gymHasAc: boolean };
+export type BodyValue = Pick<
+  Profile,
+  "sex" | "heightCm" | "weightKg" | "waistCm" | "neckCm" | "jobActivity"
+>;
+
+/** Answers gathered step by step; the last step turns them into API calls. */
+export type Draft = {
+  answers?: ScreeningAnswers;
+  startNovice?: boolean;
+  body?: BodyValue;
+  goal?: GoalValue;
+  schedule?: ScheduleValue;
+  gym?: GymValue;
+};
+
+const DRAFT_KEY = "forge.onboarding";
+
+// Storage can throw (Safari private mode, quota); a lost draft only means re-typing answers.
+export function readDraft(): Draft {
+  try {
+    return JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "{}") as Draft;
+  } catch {
+    return {};
+  }
+}
+
+export function saveDraft(patch: Draft): void {
+  try {
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...readDraft(), ...patch }));
+  } catch {}
+}
+
+export function clearDraft(): void {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
+  } catch {}
+}
+
+/**
+ * "1" = the server had a profile, "0" = it answered `{ profile: null }`, missing = never asked.
+ * Lets the guard decide offline without waiting for /api/profile.
+ */
+const flagKey = (userId: string) => `forge.hasProfile.${userId}`;
+
+export function readProfileFlag(userId: string): string | null {
+  try {
+    return localStorage.getItem(flagKey(userId));
+  } catch {
+    return null;
+  }
+}
+
+export function writeProfileFlag(userId: string, hasProfile: boolean): void {
+  try {
+    localStorage.setItem(flagKey(userId), hasProfile ? "1" : "0");
+  } catch {}
+}
+
+// networkMode "always" + retry false: an offline answer must fail fast and leave the user alone.
+export const profileQueryOptions = queryOptions({
+  queryKey: ["profile"],
+  queryFn: () => api<{ profile: Profile | null }>("/api/profile"),
+  networkMode: "always",
+  retry: false,
+});
+
+export const equipmentQueryOptions = queryOptions({
+  queryKey: ["equipment"],
+  queryFn: () => api<{ equipmentIds: string[] }>("/api/equipment"),
+  networkMode: "always",
+  retry: false,
+});
+
+const VN_YEAR = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric" });
+
+/** Birth year from the screening age, using the current year in Vietnam time (+07). */
+export const birthYearFromAge = (age: number, now = new Date()) =>
+  Number(VN_YEAR.format(now)) - age;
+
+/** Parses a typed length in cm ("82,5" or "82.5"); null outside the API's 10–300 cm. */
+export function parseCm(text: string): number | null {
+  // ponytail: cm follow the same decimal rules as kg, so reuse parseKg and narrow the range.
+  const n = parseKg(text);
+  return n !== null && n >= 10 && n <= 300 ? n : null;
+}

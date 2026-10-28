@@ -1,0 +1,101 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Block, Button, Navbar, Page } from "konsta/react";
+import { type FormEvent, useState } from "react";
+import { GoalStep } from "../components/onboarding/GoalStep.tsx";
+import { GymStep } from "../components/onboarding/GymStep.tsx";
+import { ScheduleStep } from "../components/onboarding/ScheduleStep.tsx";
+import { postJson, putJson } from "../lib/api.ts";
+import {
+  equipmentQueryOptions,
+  type GoalValue,
+  type GymValue,
+  type Profile,
+  profileQueryOptions,
+  type ScheduleValue,
+} from "../lib/onboarding.ts";
+
+export const Route = createFileRoute("/_app/cai-dat")({ component: Settings });
+
+function Settings() {
+  const profile = useQuery(profileQueryOptions);
+  const equipment = useQuery(equipmentQueryOptions);
+  const saved = profile.data?.profile;
+  const equipmentIds = equipment.data?.equipmentIds;
+
+  return (
+    <Page>
+      <Navbar title={<h1>Cài đặt</h1>} />
+      {saved && equipmentIds ? (
+        <SettingsForm profile={saved} equipmentIds={equipmentIds} />
+      ) : profile.isError || equipment.isError ? (
+        <Block>Không tải được cài đặt. Cần mạng để đổi cài đặt.</Block>
+      ) : (
+        <Block role="status">Đang tải…</Block>
+      )}
+      <Block>
+        <Link to="/" className="block py-2 text-center text-accent underline">
+          Về màn Hôm nay
+        </Link>
+      </Block>
+    </Page>
+  );
+}
+
+function SettingsForm({ profile, equipmentIds }: { profile: Profile; equipmentIds: string[] }) {
+  const queryClient = useQueryClient();
+  const [goal, setGoal] = useState<GoalValue>({
+    goal: profile.goal,
+    ratePctPerWeek: profile.ratePctPerWeek,
+  });
+  const [schedule, setSchedule] = useState<ScheduleValue>({
+    daysPerWeek: profile.daysPerWeek,
+    minutesPerSession: profile.minutesPerSession,
+    preferredTime: profile.preferredTime,
+  });
+  const [gym, setGym] = useState<GymValue>({ equipmentIds, gymHasAc: profile.gymHasAc ?? false });
+  const [status, setStatus] = useState<"idle" | "busy" | "saved" | "error">("idle");
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setStatus("busy");
+    try {
+      // PUT /api/profile replaces the whole row; the server strips userId/updatedAt.
+      const saved = await putJson<{ profile: Profile }>("/api/profile", {
+        ...profile,
+        ...goal,
+        ...schedule,
+        gymHasAc: gym.gymHasAc,
+      });
+      const savedGym = await putJson<{ equipmentIds: string[] }>("/api/equipment", {
+        equipmentIds: gym.equipmentIds,
+      });
+      // The template follows the training days (ul4 / ulppl5): a new count needs a new program.
+      if (schedule.daysPerWeek !== profile.daysPerWeek) await postJson("/api/program", {});
+      queryClient.setQueryData(profileQueryOptions.queryKey, saved);
+      queryClient.setQueryData(equipmentQueryOptions.queryKey, savedGym);
+      // Minutes, equipment and template all shape the next session.
+      void queryClient.invalidateQueries({ queryKey: ["sessions", "next"] });
+      setStatus("saved");
+    } catch {
+      setStatus("error");
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit}>
+      <GoalStep value={goal} onChange={setGoal} />
+      <ScheduleStep value={schedule} onChange={setSchedule} />
+      <GymStep value={gym} onChange={setGym} />
+      <Block>
+        <Button large type="submit" disabled={status === "busy" || gym.equipmentIds.length === 0}>
+          Lưu
+        </Button>
+        <p role="status" className="mt-4 text-center">
+          {status === "saved" && "Đã lưu."}
+          {status === "error" && "Không lưu được. Kiểm tra kết nối mạng rồi thử lại."}
+        </p>
+      </Block>
+    </form>
+  );
+}

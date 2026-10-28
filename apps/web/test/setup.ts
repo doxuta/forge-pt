@@ -13,6 +13,7 @@ afterEach(async () => {
   cleanup();
   await resetUserDbsForTests();
   localStorage.clear();
+  sessionStorage.clear();
   vi.unstubAllGlobals();
   onlineManager.setOnline(true);
 });

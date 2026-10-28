@@ -9,14 +9,26 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as OnboardRouteImport } from './routes/_onboard'
 import { Route as DangNhapRouteImport } from './routes/dang-nhap'
-import { Route as ThuNghiemRouteImport } from './routes/thu-nghiem'
+import { Route as AppIndexRouteImport } from './routes/_app.index'
+import { Route as AppCaiDatRouteImport } from './routes/_app.cai-dat'
+import { Route as AppThuNghiemRouteImport } from './routes/_app.thu-nghiem'
 import { Route as MoiCodeRouteImport } from './routes/moi.$code'
+import { Route as OnboardBatDauAnToanRouteImport } from './routes/_onboard.bat-dau.an-toan'
+import { Route as OnboardBatDauHoSoRouteImport } from './routes/_onboard.bat-dau.ho-so'
+import { Route as OnboardBatDauKinhNghiemRouteImport } from './routes/_onboard.bat-dau.kinh-nghiem'
+import { Route as OnboardBatDauLichRouteImport } from './routes/_onboard.bat-dau.lich'
+import { Route as OnboardBatDauMucTieuRouteImport } from './routes/_onboard.bat-dau.muc-tieu'
+import { Route as OnboardBatDauPhongGymRouteImport } from './routes/_onboard.bat-dau.phong-gym'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardRoute = OnboardRouteImport.update({
+  id: '/_onboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DangNhapRoute = DangNhapRouteImport.update({
@@ -24,58 +36,164 @@ const DangNhapRoute = DangNhapRouteImport.update({
   path: '/dang-nhap',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ThuNghiemRoute = ThuNghiemRouteImport.update({
+const AppIndexRoute = AppIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCaiDatRoute = AppCaiDatRouteImport.update({
+  id: '/cai-dat',
+  path: '/cai-dat',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppThuNghiemRoute = AppThuNghiemRouteImport.update({
   id: '/thu-nghiem',
   path: '/thu-nghiem',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
 const MoiCodeRoute = MoiCodeRouteImport.update({
   id: '/moi/$code',
   path: '/moi/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OnboardBatDauAnToanRoute = OnboardBatDauAnToanRouteImport.update({
+  id: '/bat-dau/an-toan',
+  path: '/bat-dau/an-toan',
+  getParentRoute: () => OnboardRoute,
+} as any)
+const OnboardBatDauHoSoRoute = OnboardBatDauHoSoRouteImport.update({
+  id: '/bat-dau/ho-so',
+  path: '/bat-dau/ho-so',
+  getParentRoute: () => OnboardRoute,
+} as any)
+const OnboardBatDauKinhNghiemRoute = OnboardBatDauKinhNghiemRouteImport.update({
+  id: '/bat-dau/kinh-nghiem',
+  path: '/bat-dau/kinh-nghiem',
+  getParentRoute: () => OnboardRoute,
+} as any)
+const OnboardBatDauLichRoute = OnboardBatDauLichRouteImport.update({
+  id: '/bat-dau/lich',
+  path: '/bat-dau/lich',
+  getParentRoute: () => OnboardRoute,
+} as any)
+const OnboardBatDauMucTieuRoute = OnboardBatDauMucTieuRouteImport.update({
+  id: '/bat-dau/muc-tieu',
+  path: '/bat-dau/muc-tieu',
+  getParentRoute: () => OnboardRoute,
+} as any)
+const OnboardBatDauPhongGymRoute = OnboardBatDauPhongGymRouteImport.update({
+  id: '/bat-dau/phong-gym',
+  path: '/bat-dau/phong-gym',
+  getParentRoute: () => OnboardRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof AppIndexRoute
   '/dang-nhap': typeof DangNhapRoute
-  '/thu-nghiem': typeof ThuNghiemRoute
+  '/cai-dat': typeof AppCaiDatRoute
+  '/thu-nghiem': typeof AppThuNghiemRoute
   '/moi/$code': typeof MoiCodeRoute
+  '/bat-dau/an-toan': typeof OnboardBatDauAnToanRoute
+  '/bat-dau/ho-so': typeof OnboardBatDauHoSoRoute
+  '/bat-dau/kinh-nghiem': typeof OnboardBatDauKinhNghiemRoute
+  '/bat-dau/lich': typeof OnboardBatDauLichRoute
+  '/bat-dau/muc-tieu': typeof OnboardBatDauMucTieuRoute
+  '/bat-dau/phong-gym': typeof OnboardBatDauPhongGymRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/': typeof AppIndexRoute
   '/dang-nhap': typeof DangNhapRoute
-  '/thu-nghiem': typeof ThuNghiemRoute
+  '/cai-dat': typeof AppCaiDatRoute
+  '/thu-nghiem': typeof AppThuNghiemRoute
   '/moi/$code': typeof MoiCodeRoute
+  '/bat-dau/an-toan': typeof OnboardBatDauAnToanRoute
+  '/bat-dau/ho-so': typeof OnboardBatDauHoSoRoute
+  '/bat-dau/kinh-nghiem': typeof OnboardBatDauKinhNghiemRoute
+  '/bat-dau/lich': typeof OnboardBatDauLichRoute
+  '/bat-dau/muc-tieu': typeof OnboardBatDauMucTieuRoute
+  '/bat-dau/phong-gym': typeof OnboardBatDauPhongGymRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/_onboard': typeof OnboardRouteWithChildren
   '/dang-nhap': typeof DangNhapRoute
-  '/thu-nghiem': typeof ThuNghiemRoute
+  '/_app/cai-dat': typeof AppCaiDatRoute
+  '/_app/thu-nghiem': typeof AppThuNghiemRoute
   '/moi/$code': typeof MoiCodeRoute
+  '/_app/': typeof AppIndexRoute
+  '/_onboard/bat-dau/an-toan': typeof OnboardBatDauAnToanRoute
+  '/_onboard/bat-dau/ho-so': typeof OnboardBatDauHoSoRoute
+  '/_onboard/bat-dau/kinh-nghiem': typeof OnboardBatDauKinhNghiemRoute
+  '/_onboard/bat-dau/lich': typeof OnboardBatDauLichRoute
+  '/_onboard/bat-dau/muc-tieu': typeof OnboardBatDauMucTieuRoute
+  '/_onboard/bat-dau/phong-gym': typeof OnboardBatDauPhongGymRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/dang-nhap' | '/thu-nghiem' | '/moi/$code'
+  fullPaths:
+    | '/'
+    | '/dang-nhap'
+    | '/cai-dat'
+    | '/thu-nghiem'
+    | '/moi/$code'
+    | '/bat-dau/an-toan'
+    | '/bat-dau/ho-so'
+    | '/bat-dau/kinh-nghiem'
+    | '/bat-dau/lich'
+    | '/bat-dau/muc-tieu'
+    | '/bat-dau/phong-gym'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/dang-nhap' | '/thu-nghiem' | '/moi/$code'
-  id: '__root__' | '/' | '/dang-nhap' | '/thu-nghiem' | '/moi/$code'
+  to:
+    | '/'
+    | '/dang-nhap'
+    | '/cai-dat'
+    | '/thu-nghiem'
+    | '/moi/$code'
+    | '/bat-dau/an-toan'
+    | '/bat-dau/ho-so'
+    | '/bat-dau/kinh-nghiem'
+    | '/bat-dau/lich'
+    | '/bat-dau/muc-tieu'
+    | '/bat-dau/phong-gym'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/_onboard'
+    | '/dang-nhap'
+    | '/_app/cai-dat'
+    | '/_app/thu-nghiem'
+    | '/moi/$code'
+    | '/_app/'
+    | '/_onboard/bat-dau/an-toan'
+    | '/_onboard/bat-dau/ho-so'
+    | '/_onboard/bat-dau/kinh-nghiem'
+    | '/_onboard/bat-dau/lich'
+    | '/_onboard/bat-dau/muc-tieu'
+    | '/_onboard/bat-dau/phong-gym'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
+  OnboardRoute: typeof OnboardRouteWithChildren
   DangNhapRoute: typeof DangNhapRoute
-  ThuNghiemRoute: typeof ThuNghiemRoute
   MoiCodeRoute: typeof MoiCodeRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
+    '/_app': {
+      id: '/_app'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_onboard': {
+      id: '/_onboard'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof OnboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dang-nhap': {
@@ -85,12 +203,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DangNhapRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/thu-nghiem': {
-      id: '/thu-nghiem'
+    '/_app/': {
+      id: '/_app/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/cai-dat': {
+      id: '/_app/cai-dat'
+      path: '/cai-dat'
+      fullPath: '/cai-dat'
+      preLoaderRoute: typeof AppCaiDatRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/thu-nghiem': {
+      id: '/_app/thu-nghiem'
       path: '/thu-nghiem'
       fullPath: '/thu-nghiem'
-      preLoaderRoute: typeof ThuNghiemRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppThuNghiemRouteImport
+      parentRoute: typeof AppRoute
     }
     '/moi/$code': {
       id: '/moi/$code'
@@ -99,13 +231,90 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MoiCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_onboard/bat-dau/an-toan': {
+      id: '/_onboard/bat-dau/an-toan'
+      path: '/bat-dau/an-toan'
+      fullPath: '/bat-dau/an-toan'
+      preLoaderRoute: typeof OnboardBatDauAnToanRouteImport
+      parentRoute: typeof OnboardRoute
+    }
+    '/_onboard/bat-dau/ho-so': {
+      id: '/_onboard/bat-dau/ho-so'
+      path: '/bat-dau/ho-so'
+      fullPath: '/bat-dau/ho-so'
+      preLoaderRoute: typeof OnboardBatDauHoSoRouteImport
+      parentRoute: typeof OnboardRoute
+    }
+    '/_onboard/bat-dau/kinh-nghiem': {
+      id: '/_onboard/bat-dau/kinh-nghiem'
+      path: '/bat-dau/kinh-nghiem'
+      fullPath: '/bat-dau/kinh-nghiem'
+      preLoaderRoute: typeof OnboardBatDauKinhNghiemRouteImport
+      parentRoute: typeof OnboardRoute
+    }
+    '/_onboard/bat-dau/lich': {
+      id: '/_onboard/bat-dau/lich'
+      path: '/bat-dau/lich'
+      fullPath: '/bat-dau/lich'
+      preLoaderRoute: typeof OnboardBatDauLichRouteImport
+      parentRoute: typeof OnboardRoute
+    }
+    '/_onboard/bat-dau/muc-tieu': {
+      id: '/_onboard/bat-dau/muc-tieu'
+      path: '/bat-dau/muc-tieu'
+      fullPath: '/bat-dau/muc-tieu'
+      preLoaderRoute: typeof OnboardBatDauMucTieuRouteImport
+      parentRoute: typeof OnboardRoute
+    }
+    '/_onboard/bat-dau/phong-gym': {
+      id: '/_onboard/bat-dau/phong-gym'
+      path: '/bat-dau/phong-gym'
+      fullPath: '/bat-dau/phong-gym'
+      preLoaderRoute: typeof OnboardBatDauPhongGymRouteImport
+      parentRoute: typeof OnboardRoute
+    }
   }
 }
 
+interface AppRouteChildren {
+  AppCaiDatRoute: typeof AppCaiDatRoute
+  AppThuNghiemRoute: typeof AppThuNghiemRoute
+  AppIndexRoute: typeof AppIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppCaiDatRoute: AppCaiDatRoute,
+  AppThuNghiemRoute: AppThuNghiemRoute,
+  AppIndexRoute: AppIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
+interface OnboardRouteChildren {
+  OnboardBatDauAnToanRoute: typeof OnboardBatDauAnToanRoute
+  OnboardBatDauHoSoRoute: typeof OnboardBatDauHoSoRoute
+  OnboardBatDauKinhNghiemRoute: typeof OnboardBatDauKinhNghiemRoute
+  OnboardBatDauLichRoute: typeof OnboardBatDauLichRoute
+  OnboardBatDauMucTieuRoute: typeof OnboardBatDauMucTieuRoute
+  OnboardBatDauPhongGymRoute: typeof OnboardBatDauPhongGymRoute
+}
+
+const OnboardRouteChildren: OnboardRouteChildren = {
+  OnboardBatDauAnToanRoute: OnboardBatDauAnToanRoute,
+  OnboardBatDauHoSoRoute: OnboardBatDauHoSoRoute,
+  OnboardBatDauKinhNghiemRoute: OnboardBatDauKinhNghiemRoute,
+  OnboardBatDauLichRoute: OnboardBatDauLichRoute,
+  OnboardBatDauMucTieuRoute: OnboardBatDauMucTieuRoute,
+  OnboardBatDauPhongGymRoute: OnboardBatDauPhongGymRoute,
+}
+
+const OnboardRouteWithChildren =
+  OnboardRoute._addFileChildren(OnboardRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
+  OnboardRoute: OnboardRouteWithChildren,
   DangNhapRoute: DangNhapRoute,
-  ThuNghiemRoute: ThuNghiemRoute,
   MoiCodeRoute: MoiCodeRoute,
 }
 export const routeTree = rootRouteImport

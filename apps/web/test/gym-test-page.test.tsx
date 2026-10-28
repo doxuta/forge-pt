@@ -1,6 +1,10 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { renderAt } from "./utils.tsx";
+
+// /thu-nghiem sits behind the login guard; a cached user renders it without waiting for /api/me.
+const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
 
 const diag = (name: string) => screen.getByTestId(name).textContent;
 const timerText = () => screen.getByRole("timer").textContent;
@@ -67,6 +71,7 @@ async function startWithFakeTimers() {
   const wake = fakeWakeLock();
   vi.stubGlobal("AudioContext", FakeAudioContext);
   vi.stubGlobal("navigator", { onLine: true, wakeLock: { request: wake.request } });
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   renderAt("/thu-nghiem");
   fireEvent.click(await screen.findByRole("button", { name: "Bắt đầu" }));
   await screen.findByText("đang giữ sáng");
@@ -74,6 +79,7 @@ async function startWithFakeTimers() {
 }
 
 it("reports unsupported APIs instead of failing", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   renderAt("/thu-nghiem");
   expect(
     await screen.findByRole("heading", { name: "Thử nghiệm đồng hồ nghỉ" }),
@@ -88,6 +94,7 @@ it("unlocks audio and the wake lock inside the Bắt đầu tap and shows their 
   vi.stubGlobal("AudioContext", FakeAudioContext);
   vi.stubGlobal("navigator", { onLine: true, wakeLock: { request: wake.request } });
 
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   renderAt("/thu-nghiem");
   fireEvent.click(await screen.findByRole("button", { name: "Bắt đầu" }));
 
@@ -101,6 +108,7 @@ it("unlocks audio and the wake lock inside the Bắt đầu tap and shows their 
 it("still asks for the wake lock when AudioContext is missing", async () => {
   const wake = fakeWakeLock();
   vi.stubGlobal("navigator", { onLine: true, wakeLock: { request: wake.request } });
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   renderAt("/thu-nghiem");
   fireEvent.click(await screen.findByRole("button", { name: "Bắt đầu" }));
   expect(await screen.findByText("đang giữ sáng")).toBeInTheDocument();
@@ -116,6 +124,7 @@ it("shows a refused wake lock", async () => {
       },
     },
   });
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   renderAt("/thu-nghiem");
   fireEvent.click(await screen.findByRole("button", { name: "Bắt đầu" }));
   expect(await screen.findByText("bị từ chối: NotAllowedError")).toBeInTheDocument();
@@ -203,6 +212,7 @@ it("applies the short-rest box to the next rest, not the one that just ran", asy
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
   vi.stubGlobal("AudioContext", FakeAudioContext);
   vi.stubGlobal("navigator", { onLine: true, wakeLock: { request: fakeWakeLock().request } });
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   renderAt("/thu-nghiem");
   fireEvent.click(await screen.findByLabelText(/Nghỉ ngắn 10 giây/));
   fireEvent.click(await screen.findByRole("button", { name: "Bắt đầu" }));
@@ -235,6 +245,7 @@ it("keeps a finished 10 s rest finished when the short-rest box is unticked", as
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
   vi.stubGlobal("AudioContext", FakeAudioContext);
   vi.stubGlobal("navigator", { onLine: true, wakeLock: { request: fakeWakeLock().request } });
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   renderAt("/thu-nghiem");
   fireEvent.click(await screen.findByLabelText(/Nghỉ ngắn 10 giây/));
   fireEvent.click(await screen.findByRole("button", { name: "Bắt đầu" }));

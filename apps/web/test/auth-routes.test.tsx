@@ -1,4 +1,4 @@
-import { onlineManager } from "@tanstack/react-query";
+import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { LOGOUT_PENDING_KEY, ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -68,9 +68,22 @@ it("renders Hôm nay from the cached user at once while /api/me hangs", async ()
 it("logs out to the login screen when the background revalidation answers 401", async () => {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   mockFetch({ "/api/me": [401, { error: "unauthorized" }] });
-  renderAt("/");
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  queryClient.setQueryData(["sessions", "next"], { slotKey: "upper_a" });
+  renderAt("/", queryClient);
   expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
   expect(localStorage.getItem(ME_STORAGE_KEY)).toBeNull();
+  // The previous session's cached data must not survive into the next login.
+  expect(queryClient.getQueryData(["sessions", "next"])).toBeUndefined();
+});
+
+it("does not retry /api/me when a pending logout ends in 401", async () => {
+  localStorage.setItem(LOGOUT_PENDING_KEY, "1");
+  const fetchMock = mockFetch({ "/api/auth/logout": [500, {}] });
+  renderAt("/");
+  expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
+  expect(loggedCalls(fetchMock)).toBe(1);
+  expect(fetchMock.mock.calls.filter(([url]) => String(url) === "/api/me")).toHaveLength(0);
 });
 
 it("ignores the cached user while a logout is pending", async () => {
@@ -179,7 +192,7 @@ it("a successful passkey registration supersedes a pending logout", async () => 
   expect(loggedCalls(fetchMock)).toBe(0);
 });
 
-it("links to the gym test page from Hôm nay and from the login screen", async () => {
+it("links to the gym test page from Hôm nay only, not from the login screen", async () => {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   mockFetch({});
   renderAt("/");
@@ -190,7 +203,8 @@ it("links to the gym test page from Hôm nay and from the login screen", async (
   cleanup();
   mockFetch({ "/api/me": [401, {}] });
   renderAt("/dang-nhap");
-  expect(await screen.findByRole("link", { name: "Thử đồng hồ nghỉ" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Thử đồng hồ nghỉ" })).not.toBeInTheDocument();
 });
 
 it("logs out locally even when the logout request fails offline", async () => {
