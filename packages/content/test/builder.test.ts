@@ -1,0 +1,245 @@
+import {
+  type BuildSessionInput,
+  buildSession,
+  fractionalSetsFromPlans,
+  type LastPerformance,
+  MAJOR_MUSCLES,
+  MINOR_MUSCLES,
+  type PlannedSession,
+  TEMPLATES,
+  templateForDays,
+} from "@forge/engine";
+import { expect, it } from "vitest";
+import { EXERCISES, exerciseById, FULL_GYM } from "../src/index.ts";
+
+const base = (over: Partial<BuildSessionInput> = {}): BuildSessionInput => ({
+  templateKey: "ul4",
+  slotKey: "upper_a",
+  level: "intermediate",
+  goal: "recomp",
+  minutesAvailable: 90,
+  equipment: FULL_GYM,
+  catalog: EXERCISES,
+  lastPerformance: new Map(),
+  lastExerciseForItem: new Map(),
+  declaredLoads: new Map(),
+  painFlags: new Set(),
+  plyoSessionsThisWeek: 0,
+  hoursSinceLastSport: null,
+  readiness: "green",
+  deloadReason: null,
+  breakDays: null,
+  moderateOnly: false,
+  stallActions: new Map(),
+  ...over,
+});
+
+const expectInBands = (week: PlannedSession[]) => {
+  const v = fractionalSetsFromPlans(week, exerciseById);
+  for (const m of MAJOR_MUSCLES) {
+    expect(v[m]).toBeGreaterThanOrEqual(10);
+    expect(v[m]).toBeLessThanOrEqual(16);
+  }
+  for (const m of MINOR_MUSCLES) {
+    expect(v[m]).toBeGreaterThanOrEqual(6);
+    expect(v[m]).toBeLessThanOrEqual(16);
+  }
+  for (const s of week)
+    for (const [, n] of Object.entries(fractionalSetsFromPlans([s], exerciseById)))
+      expect(n).toBeLessThanOrEqual(10);
+  for (const m of [...MAJOR_MUSCLES, ...MINOR_MUSCLES])
+    expect(
+      week.filter((s) => (fractionalSetsFromPlans([s], exerciseById)[m] ?? 0) > 0).length,
+    ).toBeGreaterThanOrEqual(2);
+};
+
+// A bench session that neither progresses nor drops: 8 reps sits inside [6, 10] at the target RIR.
+const holdBench = (loadKg: number): LastPerformance => ({
+  loadKg,
+  repRange: [6, 10],
+  targetRir: 2,
+  sets: [0, 1, 2].map((i) => ({
+    id: `s${i}`,
+    sessionId: "prev",
+    exerciseId: "barbell-bench-press",
+    setIndex: i,
+    loadKg,
+    reps: 8,
+    rir: 2,
+    pain: null,
+    isWarmup: false,
+    completedAt: "2026-09-20T10:00:00Z",
+  })),
+  calibration: false,
+  missStreak: 0,
+  afterBreak: false,
+});
+
+it("picks ul4 for 4 days and ulppl5 for 5 days", () => {
+  expect(templateForDays(4)).toBe("ul4");
+  expect(templateForDays(5)).toBe("ulppl5");
+});
+
+it("fits the available minutes and starts upper days with a main lift", () => {
+  const s = buildSession(base({ minutesAvailable: 45 }));
+  expect(s.estimatedMinutes).toBeLessThanOrEqual(45);
+  expect(s.exercises[0].role).toBe("main");
+});
+
+it.each(["ul4", "ulppl5"] as const)(
+  "keeps an intermediate week of %s inside the volume bands",
+  (t) => {
+    expectInBands(
+      TEMPLATES[t].slots.map((slot) =>
+        buildSession(base({ templateKey: t, slotKey: slot.key, plyoSessionsThisWeek: 2 })),
+      ),
+    );
+  },
+);
+
+it.each(["ul4", "ulppl5"] as const)(
+  "keeps an intermediate week of %s inside the bands at 60 minutes with plyometrics",
+  (t) => {
+    let plyo = 0;
+    const week = TEMPLATES[t].slots.map((slot) => {
+      const s = buildSession(
+        base({
+          templateKey: t,
+          slotKey: slot.key,
+          minutesAvailable: 60,
+          plyoSessionsThisWeek: plyo,
+        }),
+      );
+      if (s.exercises.some((e) => e.role === "plyo")) plyo++;
+      return s;
+    });
+    expectInBands(week);
+  },
+);
+
+it("adds a plyometric block to lower days only when allowed", () => {
+  const roles = (o: Partial<BuildSessionInput>) =>
+    buildSession(base({ slotKey: "lower_a", ...o })).exercises.map((e) => e.role);
+  expect(roles({}).slice(0, 2)).toEqual(["plyo", "plyo"]);
+  expect(roles({ plyoSessionsThisWeek: 2 })).not.toContain("plyo");
+  expect(roles({ hoursSinceLastSport: 10 })).not.toContain("plyo");
+  expect(roles({ moderateOnly: true })).not.toContain("plyo");
+});
+
+it("gives plyometrics no load, no RIR and no calibration prompt", () => {
+  const p = buildSession(base({ slotKey: "lower_a" })).exercises.filter((e) => e.role === "plyo");
+  for (const e of p) {
+    expect(e.sets.every((s) => s.loadKg === null && s.targetRir === null)).toBe(true);
+    expect(e.reasons.map((r) => r.ruleId)).not.toContain("calibration.first_set");
+  }
+});
+
+it("asks for calibration instead of inventing loads for a new lifter", () => {
+  const main = buildSession(base()).exercises.find((e) => e.role === "main")!;
+  expect(main.sets[0].loadKg).toBeNull();
+  expect(main.reasons.map((r) => r.ruleId)).toContain("calibration.first_set");
+  expect(main.sets.every((s) => s.targetRir === 3)).toBe(true);
+});
+
+it("keeps last time's exercise for the same slot item", () => {
+  const s = buildSession(
+    base({ lastExerciseForItem: new Map([["upper_a:0", "dumbbell-bench-press"]]) }),
+  );
+  expect(s.exercises[0].exerciseId).toBe("dumbbell-bench-press");
+});
+
+it("never repeats an exercise inside one session", () => {
+  for (const slot of TEMPLATES.ul4.slots) {
+    const s = buildSession(base({ slotKey: slot.key }));
+    const ids = s.exercises.map((e) => e.exerciseId);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const e of s.exercises) for (const sub of e.substitutes) expect(ids).not.toContain(sub);
+  }
+});
+
+it("explains a dropped item by the pain flag, not missing equipment", () => {
+  const s = buildSession(base({ painFlags: new Set(["chest"]) }));
+  expect(s.reasons.map((r) => r.ruleId)).toContain("pain.light");
+});
+
+it("eases a return after 30 days off", () => {
+  const input = base({ lastPerformance: new Map([["barbell-bench-press", holdBench(80)]]) });
+  // Without the break the hold keeps 80 kg, so the 62.5 below comes from the break alone.
+  expect(buildSession(input).exercises[0].sets[0].loadKg).toBe(80);
+
+  const s = buildSession({ ...input, breakDays: 30 });
+  const bench = s.exercises[0];
+  expect(bench.exerciseId).toBe("barbell-bench-press");
+  expect(bench.sets[0].loadKg).toBe(62.5); // 80 × 0.8 = 64, rounded down to the 2.5 kg step
+  const templateSets = TEMPLATES.ul4.slots.find((x) => x.key === "upper_a")!.items[0].sets
+    .intermediate;
+  expect(bench.sets).toHaveLength(Math.round(templateSets * 0.7));
+  expect(s.reasons.map((r) => r.ruleId)).toContain("break.return");
+});
+
+it("keeps RIR at 3 or more for a moderate-only lifter", () => {
+  // Known loads, so nothing calibrates (calibration already targets RIR 3).
+  const declaredLoads = new Map(EXERCISES.map((e) => [e.id, { loadKg: 20, reps: 8 }]));
+  const input = base({ declaredLoads, plyoSessionsThisWeek: 2 });
+  const rirs = (s: PlannedSession) =>
+    s.exercises.flatMap((e) => e.sets.map((x) => x.targetRir)).filter((r) => r !== null);
+  expect(Math.min(...rirs(buildSession(input)))).toBeLessThan(3);
+
+  for (const slotKey of ["upper_a", "lower_a"]) {
+    const s = buildSession({ ...input, slotKey, moderateOnly: true });
+    expect(rirs(s).length).toBeGreaterThan(0);
+    expect(rirs(s).every((r) => r >= 3)).toBe(true);
+    for (const e of s.exercises)
+      for (const r of e.reasons.filter((x) => x.ruleId === "rir.target"))
+        expect(r.params?.rir).toBe(e.sets[0].targetRir);
+    expect(s.exercises.some((e) => e.reasons.some((r) => r.ruleId === "rir.target"))).toBe(true);
+  }
+});
+
+it("still builds a session from dumbbells, a bench and bodyweight only", () => {
+  const s = buildSession(base({ equipment: new Set(["dumbbells", "bench", "bodyweight"]) }));
+  expect(s.exercises.length).toBeGreaterThanOrEqual(4);
+  for (const e of s.exercises)
+    expect(
+      exerciseById(e.exerciseId)!.equipment.every((q) =>
+        ["dumbbells", "bench", "bodyweight"].includes(q),
+      ),
+    ).toBe(true);
+});
+
+it("swaps a stalled item to its top substitute and recalibrates it", () => {
+  const s = buildSession(base({ stallActions: new Map([["upper_a:0", "swap"]]) }));
+  const first = s.exercises[0];
+  expect(first.itemKey).toBe("upper_a:0");
+  expect(first.exerciseId).not.toBe("barbell-bench-press");
+  expect(first.reasons).toContainEqual({ ruleId: "stall.detected", params: { step: "swap" } });
+  expect(first.reasons.map((r) => r.ruleId)).toContain("calibration.first_set");
+  expect(first.sets.every((x) => x.loadKg === null && x.targetRir === 3)).toBe(true);
+});
+
+it("cuts a stalled lift by 10% once, but not in a deload week", () => {
+  const input = base({
+    lastPerformance: new Map([["barbell-bench-press", holdBench(100)]]),
+    stallActions: new Map([["upper_a:0", "reduce"]]),
+  });
+  const reduced = buildSession(input).exercises[0];
+  expect(reduced.sets[0].loadKg).toBe(90);
+  expect(reduced.reasons).toContainEqual({ ruleId: "stall.detected", params: { step: "reduce" } });
+
+  const normal = buildSession({ ...input, stallActions: new Map() });
+  const deload = buildSession({ ...input, deloadReason: "deload.scheduled" });
+  const bench = deload.exercises[0];
+  expect(bench.sets[0].loadKg).toBe(100);
+  expect(bench.reasons.map((r) => r.ruleId)).not.toContain("stall.detected");
+  expect(bench.sets.every((x) => x.targetRir === 4)).toBe(true); // RIR 2 + 2
+  expect(deload.deload).toBe(true);
+  expect(deload.reasons.map((r) => r.ruleId)).toContain("deload.scheduled");
+  expect(deload.estimatedMinutes).toBeLessThan(normal.estimatedMinutes);
+});
+
+it("tags time-boxed sessions and the muscles that lost volume", () => {
+  const ids = buildSession(base({ minutesAvailable: 45 })).reasons.map((r) => r.ruleId);
+  expect(ids).toContain("time.boxed");
+  expect(ids).toContain("volume.band");
+  expect(buildSession(base()).reasons.map((r) => r.ruleId)).not.toContain("time.boxed");
+});

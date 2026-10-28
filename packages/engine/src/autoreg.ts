@@ -2,7 +2,11 @@ import { AUTOREG, MIN_RIR, TARGET_RIR } from "./constants.ts";
 import type { Exercise, MovementPattern } from "./domain.ts";
 import { roundToIncrement } from "./units.ts";
 
-const SINGLE_JOINT_PATTERNS: readonly MovementPattern[] = ["isolation", "core", "plyometric"];
+export const SINGLE_JOINT_PATTERNS: readonly MovementPattern[] = [
+  "isolation",
+  "core",
+  "plyometric",
+];
 
 /** Target RIR: 2 for multi-joint lifts, 1 otherwise, raised to the risk-class floor. */
 export function targetRirFor(ex: Exercise): number {

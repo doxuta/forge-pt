@@ -1,12 +1,14 @@
 export const ENGINE_VERSION = "0.1.0";
 
 export * from "./autoreg.ts";
+export * from "./builder.ts";
 export * from "./constants.ts";
 export * from "./domain.ts";
 export * from "./e1rm.ts";
 export * from "./fatigue.ts";
 export * from "./progression.ts";
 export * from "./substitution.ts";
+export * from "./templates.ts";
 export * from "./time.ts";
 export * from "./units.ts";
 export * from "./volume.ts";
