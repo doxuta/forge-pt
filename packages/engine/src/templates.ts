@@ -40,7 +40,11 @@ const accessory = (muscle: Muscle, s: Record<Level, number>): SlotItem => ({
 
 // Set counts are tuned so an intermediate week lands inside the volume bands (constants.ts) both at
 // 90 minutes and at 60 minutes with the plyometric block, where only the plyo block gets trimmed.
-// The builder test in packages/content checks this against the real catalog.
+// Novice and advanced weeks land inside their bands at 90 minutes (advanced at 60 gets time-boxed).
+// 0 sets means the item is skipped at that level: ul4 novice arms get too little spillover from
+// compounds, but intermediate ul4 upper days already fill 60 minutes, so the arm items are novice-only.
+// Items are only appended, never inserted: itemKey is `${slot}:${index}`.
+// The builder test in packages/content checks all of this against the real catalog.
 export const TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }> = {
   ul4: {
     slots: [
@@ -54,8 +58,9 @@ export const TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }> = {
           secondary("vertical_pull", sets(2, 3, 3)),
           secondary("horizontal_push", sets(2, 2, 3)),
           secondary("vertical_push", sets(2, 2, 2)),
-          accessory("side_delts", sets(2, 4, 4)),
+          accessory("side_delts", sets(2, 4, 5)),
           accessory("rear_delts", sets(2, 2, 3)),
+          accessory("triceps", sets(2, 0, 0)),
         ],
       },
       {
@@ -81,8 +86,9 @@ export const TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }> = {
           secondary("vertical_push", sets(2, 2, 3)),
           secondary("vertical_pull", sets(2, 3, 3)),
           accessory("chest", sets(2, 2, 2)),
-          accessory("side_delts", sets(2, 4, 4)),
+          accessory("side_delts", sets(2, 4, 5)),
           accessory("rear_delts", sets(2, 2, 3)),
+          accessory("biceps", sets(2, 0, 0)),
         ],
       },
       {
@@ -137,7 +143,7 @@ export const TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }> = {
           main("vertical_push", sets(3, 3, 4)),
           secondary("horizontal_push", sets(2, 3, 4)),
           accessory("chest", sets(2, 2, 3)),
-          accessory("side_delts", sets(2, 4, 4)),
+          accessory("side_delts", sets(2, 4, 5)),
           accessory("triceps", sets(2, 3, 3)),
         ],
       },

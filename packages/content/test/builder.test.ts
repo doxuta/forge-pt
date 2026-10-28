@@ -3,11 +3,14 @@ import {
   buildSession,
   fractionalSetsFromPlans,
   type LastPerformance,
+  type Level,
   MAJOR_MUSCLES,
   MINOR_MUSCLES,
+  MINOR_VOLUME_BAND,
   type PlannedSession,
   TEMPLATES,
   templateForDays,
+  VOLUME_BAND,
 } from "@forge/engine";
 import { expect, it } from "vitest";
 import { EXERCISES, exerciseById, FULL_GYM } from "../src/index.ts";
@@ -34,16 +37,16 @@ const base = (over: Partial<BuildSessionInput> = {}): BuildSessionInput => ({
   ...over,
 });
 
-const expectInBands = (week: PlannedSession[]) => {
+const expectInBands = (week: PlannedSession[], level: Level = "intermediate") => {
   const v = fractionalSetsFromPlans(week, exerciseById);
-  for (const m of MAJOR_MUSCLES) {
-    expect(v[m]).toBeGreaterThanOrEqual(10);
-    expect(v[m]).toBeLessThanOrEqual(16);
-  }
-  for (const m of MINOR_MUSCLES) {
-    expect(v[m]).toBeGreaterThanOrEqual(6);
-    expect(v[m]).toBeLessThanOrEqual(16);
-  }
+  for (const [muscles, [min, max]] of [
+    [MAJOR_MUSCLES, VOLUME_BAND[level]],
+    [MINOR_MUSCLES, MINOR_VOLUME_BAND[level]],
+  ] as const)
+    for (const m of muscles) {
+      expect(v[m], m).toBeGreaterThanOrEqual(min);
+      expect(v[m], m).toBeLessThanOrEqual(max);
+    }
   for (const s of week)
     for (const [, n] of Object.entries(fractionalSetsFromPlans([s], exerciseById)))
       expect(n).toBeLessThanOrEqual(10);
@@ -116,6 +119,32 @@ it.each(["ul4", "ulppl5"] as const)(
     expectInBands(week);
   },
 );
+
+// Advanced at 60 minutes is left out on purpose: the time box cannot hold advanced volume.
+it.each([
+  ["novice", "ul4"],
+  ["novice", "ulppl5"],
+  ["advanced", "ul4"],
+  ["advanced", "ulppl5"],
+] as const)("keeps the %s week of %s inside its volume bands at 90 minutes", (level, t) => {
+  expectInBands(
+    TEMPLATES[t].slots.map((slot) =>
+      buildSession(base({ level, templateKey: t, slotKey: slot.key, plyoSessionsThisWeek: 2 })),
+    ),
+    level,
+  );
+});
+
+it("skips items with 0 sets at the lifter's level, even on amber readiness", () => {
+  for (const readiness of ["green", "amber"] as const)
+    for (const slot of TEMPLATES.ul4.slots) {
+      const s = buildSession(base({ slotKey: slot.key, readiness }));
+      const keys = new Set(s.exercises.map((e) => e.itemKey));
+      for (const [i, item] of slot.items.entries())
+        if (item.sets.intermediate === 0) expect(keys.has(`${slot.key}:${i}`)).toBe(false);
+      for (const e of s.exercises) expect(e.sets.length).toBeGreaterThan(0);
+    }
+});
 
 it("adds a plyometric block to lower days only when allowed", () => {
   const roles = (o: Partial<BuildSessionInput>) =>

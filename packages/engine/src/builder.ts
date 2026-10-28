@@ -120,6 +120,9 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   const setLevel: Level = b?.restartNovice ? "novice" : level;
   const drafts: Draft[] = [];
   for (const [i, item] of slot.items.entries()) {
+    // 0 sets = item not used at this level. Skip before pick (no `used`, no drop reason) and before
+    // the amber floor, which would otherwise bring it back as 1 set.
+    if (item.sets[setLevel] === 0) continue;
     const itemKey = `${slotKey}:${i}`;
     const picked = pick(
       itemKey,
