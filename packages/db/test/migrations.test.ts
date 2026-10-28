@@ -25,6 +25,18 @@ describe("migrations", () => {
     expect(await (await createTestDb()).select().from(users)).toHaveLength(0);
   });
 
+  it("names each primary key after its own table", async () => {
+    const db = drizzle(new PGlite(), { schema });
+    await runMigrations(db);
+    const res = await db.execute(
+      "select conrelid::regclass::text as t, conname from pg_constraint where contype = 'p' and conrelid::regclass::text in ('sessions', 'auth_sessions') order by 1",
+    );
+    expect(res.rows).toEqual([
+      { t: "auth_sessions", conname: "auth_sessions_pkey" },
+      { t: "sessions", conname: "sessions_pkey" },
+    ]);
+  });
+
   it("enforces the role and challenge kind checks", async () => {
     const db = await createTestDb();
     await expect(

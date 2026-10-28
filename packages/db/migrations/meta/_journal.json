@@ -36,6 +36,13 @@
       "when": 1793170316857,
       "tag": "0004_training",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1793182251657,
+      "tag": "0005_pkey_names",
+      "breakpoints": true
     }
   ]
 }

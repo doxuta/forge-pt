@@ -17,6 +17,7 @@ import {
   detectStall,
   type Exercise,
   hoursBetween,
+  isPlannedSession,
   type LastPerformance,
   type Muscle,
   nextSlotKey,
@@ -40,6 +41,14 @@ const DEFAULT_TARGET_RIR = 3;
 type Log = SetLog & { swappedFrom: string | null };
 type Session = Omit<typeof sessions.$inferSelect, "plan"> & { plan: PlannedSession; logs: Log[] };
 type DeloadReason = NonNullable<BuildSessionInput["deloadReason"]>;
+
+const EMPTY_PLAN: Omit<PlannedSession, "templateKey" | "slotKey"> = {
+  nameVi: "",
+  exercises: [],
+  estimatedMinutes: 0,
+  deload: false,
+  reasons: [],
+};
 
 /** Monday 00:00 in Vietnam of the week containing `at`. */
 const weekStartAt = (at: Date) => new Date(`${weekStartLocal(at)}T00:00:00+07:00`);
@@ -142,9 +151,13 @@ export async function loadEngineInputs(
     logsBySession.set(r.sessionId, [...(logsBySession.get(r.sessionId) ?? []), log]);
   }
   // Only logs of this user's own sessions are used (set_logs.user_id is not tied to the session's).
+  // A stored plan this build cannot read (a row from before the plan was validated, or schema
+  // drift) is read as empty: its logs still count, and one bad row never breaks the next session.
   const all: Session[] = sessionRows.map((s) => ({
     ...s,
-    plan: s.plan as PlannedSession,
+    plan: isPlannedSession(s.plan)
+      ? s.plan
+      : { ...EMPTY_PLAN, templateKey: s.templateKey, slotKey: s.slotKey },
     logs: logsBySession.get(s.id) ?? [],
   }));
   const done = all.filter((s) => s.status === "done");

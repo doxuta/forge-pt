@@ -272,13 +272,48 @@ describe("POST /api/sync", () => {
     expect((await session(env.db, c))?.deload).toBe(false);
   });
 
-  it("does not turn a null plan reason into a 500 that blocks the outbox", async () => {
+  it("rejects a malformed plan as invalid and keeps the next session working", async () => {
+    const env = await setupApp();
+    const u = await member(env);
+    const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
+    const noReasons = {
+      ...plan(),
+      exercises: [
+        { itemKey: "upper_a:0", exerciseId: "barbell-bench-press", role: "main", sets: [] },
+      ],
+    };
+    const result = await u.sync([
+      start(a, plan([null as unknown as Reason])),
+      start(b, noReasons as unknown as PlannedSession),
+      finish(a),
+      finish(b),
+    ]);
+    expect(result.applied).toBe(0);
+    expect(result.rejected.map((r) => r.error)).toEqual([
+      "invalid",
+      "invalid",
+      "unknown_session",
+      "unknown_session",
+    ]);
+    expect(await session(env.db, a)).toBeUndefined();
+    expect((await u.get("/api/sessions/next")).status).toBe(200);
+  });
+
+  it("still plans the next session when a stored plan cannot be read", async () => {
     const env = await setupApp();
     const u = await member(env);
     const id = crypto.randomUUID();
-    const result = await u.sync([start(id, plan([null as unknown as Reason]))]);
-    expect(result).toEqual({ applied: 1, duplicates: 0, rejected: [] });
-    expect((await session(env.db, id))?.deload).toBe(false);
+    await u.sync([start(id), finish(id)]);
+    // A row written before plans were validated: a null reason and an exercise without reasons.
+    const bad = { ...plan([null as unknown as Reason]), exercises: [{ itemKey: "upper_a:0" }] };
+    await env.db
+      .update(sessions)
+      .set({ plan: bad as PlannedSession })
+      .where(eq(sessions.id, id));
+    const res = await u.get("/api/sessions/next");
+    expect(res.status).toBe(200);
+    // The done session still counts for the rotation: upper_a is behind, lower_a is next.
+    expect(((await res.json()) as { slotKey: string }).slotKey).toBe("lower_a");
   });
 
   it("rejects a session start when the user has no active program", async () => {

@@ -51,10 +51,8 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp): Promise<Outcome> {
         .limit(1);
       if (!program) return "invalid";
       // plan.deload is also true for a red-readiness session; only real deloads count here.
-      // The schema checks only that reasons is an array, so an element may be null: `?.` keeps
-      // that from throwing a 500 that would make this op a poison op in the outbox.
       const deload = op.plan.reasons.some(
-        (r) => r?.ruleId === "deload.scheduled" || r?.ruleId === "deload.reactive",
+        (r) => r.ruleId === "deload.scheduled" || r.ruleId === "deload.reactive",
       );
       const inserted = await tx
         .insert(sessions)
