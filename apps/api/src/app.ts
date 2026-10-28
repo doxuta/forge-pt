@@ -14,6 +14,7 @@ import { profileRoutes } from "./routes/profile.ts";
 import { programRoutes } from "./routes/program.ts";
 import { screeningRoutes } from "./routes/screening.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
+import { syncRoutes } from "./routes/sync.ts";
 import { serveWeb } from "./static.ts";
 
 export type AppDeps = {
@@ -49,6 +50,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route("/api", declaredLoadRoutes(deps));
   app.route("/api", programRoutes(deps));
   app.route("/api", sessionRoutes(deps));
+  app.route("/api", syncRoutes(deps));
   if (deps.env.WEB_DIST) serveWeb(app, deps.env.WEB_DIST);
 
   app.notFound((c) => c.json({ error: "not_found", message: "Không tìm thấy" }, 404));

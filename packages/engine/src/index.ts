@@ -10,6 +10,7 @@ export * from "./progression.ts";
 export * from "./queue.ts";
 export * from "./screening.ts";
 export * from "./substitution.ts";
+export * from "./sync.ts";
 export * from "./templates.ts";
 export * from "./time.ts";
 export * from "./units.ts";
