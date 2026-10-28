@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Block, Button, Navbar, Page } from "konsta/react";
 import { useState } from "react";
+import { IfThenCard } from "../components/IfThenCard.tsx";
 import { NextSessionCard } from "../components/NextSessionCard.tsx";
 import { SportLogSheet } from "../components/SportLogSheet.tsx";
 import { StreakCard } from "../components/StreakCard.tsx";
@@ -28,6 +29,7 @@ function Home() {
     <Page>
       <Navbar title={<h1>Hôm nay</h1>} />
       <StreakCard />
+      <IfThenCard />
       <NextSessionCard />
       <TargetCard />
       <Block>

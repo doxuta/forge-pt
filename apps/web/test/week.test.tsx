@@ -1,9 +1,9 @@
-import type { TodayTargets, WeekOverview } from "@forge/engine";
+import { NOTE_FALLBACK, NOTE_HIDDEN, type TodayTargets, type WeekOverview } from "@forge/engine";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
-import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
+import { bodiesOf, calledPaths, mockFetch, pathOf, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
 
@@ -632,4 +632,85 @@ it("hides a gainer's calorie numbers in the surplus-held check-in too", async ()
   await screen.findByText(/^Forge giữ ••• kcal/);
   // Only the fixed rule number "10%" is left, as cards may keep fixed numbers (plan line 1798).
   expect(checkin().textContent?.replaceAll("10%", "")).not.toMatch(/\d/);
+});
+
+const AI_NOTE = {
+  text: "Chỉ tiêu đổi từ 2360 thành 2240 kcal.",
+  by: "ai",
+  reasons: [{ ruleId: "checkin.ai_comment" }],
+};
+const note = () => screen.getByRole("region", { name: "Nhận xét tuần" });
+const ASKED = { ...TARGETS, intake: { week: "2026-11-16", answer: null } };
+
+it("shows the weekly note under the calorie block and hides it with Ẩn số", async () => {
+  openWeek({ "/api/checkin/note": [200, AI_NOTE] });
+  expect(await screen.findByRole("heading", { name: "Nhận xét tuần" })).toBeInTheDocument();
+  expect(within(note()).getByText(AI_NOTE.text)).toBeInTheDocument();
+  expect(checkin().compareDocumentPosition(note()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(within(note()).getByRole("button", { name: "Vì sao?" }));
+  const dialog = await screen.findByRole("dialog", { name: "Vì sao?" });
+  expect(within(dialog).getAllByRole("heading", { level: 3 })).toHaveLength(1);
+  expect(dialog.closest(".k-block")).toBeNull();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
+
+  fireEvent.click(within(checkin()).getByRole("button", { name: "Ẩn số" }));
+  await waitFor(() => expect(within(note()).getByText(NOTE_HIDDEN)).toBeInTheDocument());
+  expect(note().textContent).not.toContain("2240");
+
+  // Forge's own fallback has no numbers: shown as is, numbers on or off.
+  for (const hide of [false, true]) {
+    cleanup();
+    if (hide) localStorage.setItem("forge.hideNumbers", "1");
+    else localStorage.removeItem("forge.hideNumbers");
+    openWeek({ "/api/checkin/note": [200, { ...AI_NOTE, text: NOTE_FALLBACK, by: "forge" }] });
+    expect(await screen.findByText(NOTE_FALLBACK)).toBeInTheDocument();
+    expect(note().textContent).not.toContain(NOTE_HIDDEN);
+  }
+});
+
+it("never blocks the check-in on the note", async () => {
+  const fetchMock = openWeek({ "/api/targets/today": [200, ASKED] });
+  const reply = fetchMock.getMockImplementation();
+  fetchMock.mockImplementation((input, init) =>
+    pathOf(input) === "/api/checkin/note" ? new Promise<Response>(() => {}) : reply!(input, init),
+  );
+  expect(await screen.findByRole("group", { name: QUESTION })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Vì sao calo tuần này?" })).toBeInTheDocument();
+  await waitFor(() => expect(calledPaths(fetchMock)).toContain("/api/checkin/note"));
+  expect(screen.queryByRole("region", { name: "Nhận xét tuần" })).not.toBeInTheDocument();
+
+  cleanup();
+  const failing = openWeek({
+    "/api/targets/today": [200, ASKED],
+    "/api/checkin/note": [500, { error: "http_error" }],
+  });
+  expect(await screen.findByRole("group", { name: QUESTION })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Vì sao calo tuần này?" })).toBeInTheDocument();
+  await waitFor(() => expect(calledPaths(failing)).toContain("/api/checkin/note"));
+  expect(screen.queryByRole("region", { name: "Nhận xét tuần" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Máy chủ đang lỗi/)).not.toBeInTheDocument();
+});
+
+it("refreshes the note after an intake answer", async () => {
+  const notes = (fetchMock: ReturnType<typeof mockFetch>) =>
+    calledPaths(fetchMock).filter((p) => p === "/api/checkin/note");
+  const fetchMock = openWeek({
+    "/api/targets/today": [200, ASKED],
+    "/api/intake": [200, { ...ASKED, intake: { week: "2026-11-16", answer: "about" } }],
+    "/api/checkin/note": [200, AI_NOTE],
+  });
+  await screen.findByText(AI_NOTE.text);
+  expect(notes(fetchMock)).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Gần đúng" }));
+  await waitFor(() => expect(notes(fetchMock)).toHaveLength(2));
+
+  // Hoàn tác changes the facts too.
+  cleanup();
+  const undo = openWeek({
+    "/api/targets/undo": [200, UNDONE],
+    "/api/checkin/note": [200, AI_NOTE],
+  });
+  await screen.findByText(AI_NOTE.text);
+  fireEvent.click(within(checkin()).getByRole("button", { name: "Hoàn tác" }));
+  await waitFor(() => expect(notes(undo)).toHaveLength(2));
 });

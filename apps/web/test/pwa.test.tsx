@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { InstallHint } from "../src/components/InstallHint.tsx";
@@ -154,4 +155,12 @@ it("checks for a new service worker when shown again, skipping while installing 
   show();
   expect(r.update).toHaveBeenCalledTimes(1);
   vi.restoreAllMocks();
+});
+
+it("imports the push fallback into the generated service worker", () => {
+  // Read as text: importing the config would load the router, tailwind and PWA plugins under jsdom.
+  // Paths resolve from this file, since `pnpm --filter` runs in apps/web and `pnpm test` at the root.
+  const config = readFileSync(`${import.meta.dirname}/../vite.config.ts`, "utf8");
+  expect(config).toContain('importScripts: ["push-sw.js"]');
+  expect(existsSync(`${import.meta.dirname}/../public/push-sw.js`)).toBe(true);
 });

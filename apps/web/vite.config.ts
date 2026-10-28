@@ -49,6 +49,8 @@ export default defineConfig({
         // woff2 so the offline app still renders in Be Vietnam Pro.
         globPatterns: ["**/*.{js,css,html,woff2}"],
         cleanupOutdatedCaches: true,
+        // Fallback push handler for browsers without Declarative Web Push (iOS < 18.4, desktop).
+        importScripts: ["push-sw.js"],
         // Exercise photos are linked from jsDelivr at a pinned commit, never bundled: cached on
         // first view so the workout screen still shows them offline afterwards.
         runtimeCaching: [
