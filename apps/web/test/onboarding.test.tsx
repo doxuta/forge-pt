@@ -5,7 +5,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
-import { saveDraft } from "../src/lib/onboarding.ts";
+import { type Draft, saveDraft } from "../src/lib/onboarding.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -153,34 +153,42 @@ it("offers only 4 or 5 training days", async () => {
   expect(labels).toEqual(["4", "5"]);
 });
 
+/** Every step before Kinh nghiệm, answered. */
+const FULL_DRAFT: Draft = {
+  answers: {
+    age: 30,
+    exercisesRegularly: true,
+    knownDisease: false,
+    symptoms: false,
+    pregnantOrBreastfeeding: false,
+    insulinOrSulfonylurea: false,
+    kidneyDisease: false,
+  },
+  startNovice: false,
+  body: {
+    sex: "male",
+    heightCm: 172,
+    weightKg: 70,
+    waistCm: 82,
+    neckCm: null,
+    jobActivity: "sedentary",
+  },
+  goal: { goal: "recomp", ratePctPerWeek: 0 },
+  schedule: { daysPerWeek: 4, minutesPerSession: 60, preferredTime: "18:30" },
+  gym: { equipmentIds: ["barbell", "squat_rack"], gymHasAc: true },
+};
+
 it("accepts 62,5 kg for a declared load", async () => {
   cacheOwner();
-  saveDraft({
-    answers: {
-      age: 30,
-      exercisesRegularly: true,
-      knownDisease: false,
-      symptoms: false,
-      pregnantOrBreastfeeding: false,
-      insulinOrSulfonylurea: false,
-      kidneyDisease: false,
-    },
-    startNovice: false,
-    body: {
-      sex: "male",
-      heightCm: 172,
-      weightKg: 70,
-      waistCm: 82,
-      neckCm: null,
-      jobActivity: "sedentary",
-    },
-    goal: { goal: "recomp", ratePctPerWeek: 0 },
-    schedule: { daysPerWeek: 4, minutesPerSession: 60, preferredTime: "18:30" },
-    gym: { equipmentIds: ["barbell", "squat_rack"], gymHasAc: true },
-  });
+  saveDraft(FULL_DRAFT);
+  // No profile until the PUT, or the onboarding layout's GET would leave before the form.
+  let saved = false;
   const fetchMock = mockFetch({
     "/api/me": [200, { user: OWNER }],
-    "/api/profile": [200, { profile: PROFILE }],
+    "/api/profile": (init) => {
+      saved ||= init?.method === "PUT";
+      return [200, { profile: saved ? PROFILE : null }];
+    },
     "/api/equipment": [200, { equipmentIds: ["barbell", "squat_rack"] }],
     "/api/declared-loads": [200, { items: [] }],
     "/api/program": [200, { programId: "p1", templateKey: "ul4" }],
@@ -230,8 +238,87 @@ it("renders /bat-dau/an-toan for a logged-in user without a profile", async () =
   expect(await screen.findByRole("textbox", { name: Q.age })).toBeInTheDocument();
   await new Promise((r) => setTimeout(r, 50)); // room for a redirect loop to show up
   expect(screen.getByRole("textbox", { name: Q.age })).toBeInTheDocument();
-  // The onboarding layout never checks the profile, which is what keeps it out of a loop.
+  // The onboarding layout checks the profile in the background; `null` leaves the user here.
+  expect(calledPaths(fetchMock)).toContain("/api/profile");
+});
+
+it("sends a user with a stale no-profile flag home once the server shows a profile", async () => {
+  cacheOwner();
+  localStorage.setItem(FLAG, "0"); // e.g. onboarded on another device
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: PROFILE }],
+  });
+  renderAt("/");
+  expect(await screen.findByRole("heading", { name: "Hôm nay" })).toBeInTheDocument();
+  expect(localStorage.getItem(FLAG)).toBe("1");
+});
+
+it("keeps an offline user with a no-profile flag on onboarding without asking the server", async () => {
+  cacheOwner();
+  localStorage.setItem(FLAG, "0");
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const fetchMock = mockFetch({});
+  renderAt("/");
+  expect(await screen.findByRole("textbox", { name: Q.age })).toBeInTheDocument();
+  await new Promise((r) => setTimeout(r, 50));
+  expect(screen.getByRole("textbox", { name: Q.age })).toBeInTheDocument();
   expect(calledPaths(fetchMock)).not.toContain("/api/profile");
+  expect(localStorage.getItem(FLAG)).toBe("0");
+});
+
+it("rejects an age over 130 before sending anything", async () => {
+  cacheOwner();
+  const fetchMock = mockFetch({ "/api/me": [200, { user: OWNER }] });
+  renderAt("/bat-dau/an-toan");
+  await fillScreening("150");
+  expect(await screen.findByText("Nhập tuổi bằng số, từ 0 đến 130")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Xem kết quả" })).toBeDisabled();
+  expect(bodiesOf(fetchMock, "POST", "/api/screening")).toHaveLength(0);
+});
+
+it("tells invalid input apart from a network failure on the screening", async () => {
+  cacheOwner();
+  let reply: [number, unknown] | null = [422, { error: "invalid", message: "Số quá lớn" }];
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/screening": () => {
+      if (!reply) throw new TypeError("Failed to fetch");
+      return reply;
+    },
+  });
+  renderAt("/bat-dau/an-toan");
+  await fillScreening("30");
+  expect(
+    await screen.findByText(
+      "Không gửi được câu trả lời. Thông tin chưa hợp lệ, kiểm tra lại rồi thử lại.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Kiểm tra kết nối mạng/)).not.toBeInTheDocument();
+
+  reply = null; // offline
+  fireEvent.click(screen.getByRole("button", { name: "Xem kết quả" }));
+  expect(
+    await screen.findByText("Không gửi được câu trả lời. Kiểm tra kết nối mạng rồi thử lại."),
+  ).toBeInTheDocument();
+});
+
+it("shows the minor block when creating the program answers 403 blocked", async () => {
+  cacheOwner();
+  saveDraft(FULL_DRAFT);
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": (init) => [200, { profile: init?.method === "PUT" ? PROFILE : null }],
+    "/api/equipment": [200, { equipmentIds: ["barbell", "squat_rack"] }],
+    "/api/declared-loads": [200, { items: [] }],
+    "/api/program": [403, { error: "blocked" }],
+  });
+  renderAt("/bat-dau/kinh-nghiem");
+  fireEvent.click(await screen.findByRole("radio", { name: "Đã tập đều 1–3 năm" }));
+  fireEvent.click(screen.getByRole("button", { name: "Hoàn tất" }));
+  expect(await screen.findByText("Forge hiện chỉ dành cho người từ 18 tuổi.")).toBeInTheDocument();
+  expect(screen.queryByText(/Kiểm tra kết nối mạng/)).not.toBeInTheDocument();
+  expect(localStorage.getItem(FLAG)).toBeNull();
 });
 
 it("sends a logged-in user without a profile from / to /bat-dau/an-toan", async () => {
@@ -325,4 +412,21 @@ it("saves Cài đặt and re-creates the program only when the training days cha
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
   await vi.waitFor(() => expect(bodiesOf(fetchMock, "POST", "/api/program")).toHaveLength(1));
   expect(bodiesOf(fetchMock, "PUT", "/api/profile")[1]).toMatchObject({ daysPerWeek: 5 });
+});
+
+it("tells a server error apart from a network failure on Cài đặt", async () => {
+  cacheOwner();
+  localStorage.setItem(FLAG, "1");
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": (init) =>
+      init?.method === "PUT" ? [500, { error: "internal" }] : [200, { profile: PROFILE }],
+    "/api/equipment": [200, { equipmentIds: ["barbell"] }],
+  });
+  renderAt("/cai-dat");
+  fireEvent.click(await screen.findByRole("button", { name: "Lưu" }));
+  expect(
+    await screen.findByText("Không lưu được. Máy chủ đang lỗi, thử lại sau."),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Kiểm tra kết nối mạng/)).not.toBeInTheDocument();
 });

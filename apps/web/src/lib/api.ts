@@ -39,3 +39,19 @@ export const postJson = <T>(path: string, body: unknown) =>
 
 export const putJson = <T>(path: string, body: unknown) =>
   api<T>(path, { method: "PUT", body: JSON.stringify(body) });
+
+/** The screening result for a minor; the API also answers 403 `blocked` for one. */
+export const BLOCKED_TEXT = "Forge hiện chỉ dành cho người từ 18 tuổi.";
+
+/**
+ * Vietnamese copy for a failed request, opened by `failed` (e.g. "Không lưu được."). Only a
+ * non-ApiError (TypeError when unreachable, TimeoutError after 5 s) blames the network.
+ */
+export function failureText(err: unknown, failed: string): string {
+  if (!(err instanceof ApiError)) return `${failed} Kiểm tra kết nối mạng rồi thử lại.`;
+  if (err.status === 403 && err.error === "blocked") return BLOCKED_TEXT;
+  if (err.status === 400 || err.status === 422) {
+    return `${failed} Thông tin chưa hợp lệ, kiểm tra lại rồi thử lại.`;
+  }
+  return `${failed} Máy chủ đang lỗi, thử lại sau.`;
+}

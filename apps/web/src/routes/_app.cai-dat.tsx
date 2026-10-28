@@ -5,7 +5,7 @@ import { type FormEvent, useState } from "react";
 import { GoalStep } from "../components/onboarding/GoalStep.tsx";
 import { GymStep } from "../components/onboarding/GymStep.tsx";
 import { ScheduleStep } from "../components/onboarding/ScheduleStep.tsx";
-import { postJson, putJson } from "../lib/api.ts";
+import { failureText, postJson, putJson } from "../lib/api.ts";
 import {
   equipmentQueryOptions,
   type GoalValue,
@@ -54,7 +54,7 @@ function SettingsForm({ profile, equipmentIds }: { profile: Profile; equipmentId
     preferredTime: profile.preferredTime,
   });
   const [gym, setGym] = useState<GymValue>({ equipmentIds, gymHasAc: profile.gymHasAc ?? false });
-  const [status, setStatus] = useState<"idle" | "busy" | "saved" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "busy" | "saved" | { error: string }>("idle");
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -77,8 +77,8 @@ function SettingsForm({ profile, equipmentIds }: { profile: Profile; equipmentId
       // Minutes, equipment and template all shape the next session.
       void queryClient.invalidateQueries({ queryKey: ["sessions", "next"] });
       setStatus("saved");
-    } catch {
-      setStatus("error");
+    } catch (err) {
+      setStatus({ error: failureText(err, "Không lưu được.") });
     }
   }
 
@@ -93,7 +93,7 @@ function SettingsForm({ profile, equipmentIds }: { profile: Profile; equipmentId
         </Button>
         <p role="status" className="mt-4 text-center">
           {status === "saved" && "Đã lưu."}
-          {status === "error" && "Không lưu được. Kiểm tra kết nối mạng rồi thử lại."}
+          {typeof status === "object" && status.error}
         </p>
       </Block>
     </form>

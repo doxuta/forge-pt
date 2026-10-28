@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Block, Button, List, ListInput, Navbar, Page } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { Choice } from "../components/onboarding/Choice.tsx";
-import { postJson } from "../lib/api.ts";
+import { BLOCKED_TEXT, failureText, postJson } from "../lib/api.ts";
 import { saveDraft } from "../lib/onboarding.ts";
 
 export const Route = createFileRoute("/_onboard/bat-dau/an-toan")({ component: Screening });
@@ -36,7 +36,6 @@ const YES_NO = [
   ["no", "Không"],
 ] as const;
 
-const BLOCKED = "Forge hiện chỉ dành cho người từ 18 tuổi.";
 const SEE_DOCTOR =
   "Bạn nên hỏi ý kiến bác sĩ trước khi bắt đầu tập. Khi bác sĩ đồng ý, bấm “Bác sĩ đã đồng ý” để tiếp tục.";
 const MODERATE_ONLY =
@@ -46,7 +45,11 @@ const MODERATE_ONLY =
 const PARQ_VI =
   "https://eparmedx.com/wp-content/uploads/2026/01/VIETNAMESE-PARQPLUS-2026-WORD-VERSION.pdf";
 
-const parseAge = (text: string) => (/^\d{1,3}$/.test(text.trim()) ? Number(text.trim()) : null);
+// The API takes 0–130; a minor is still sent, since the server must record the block.
+const parseAge = (text: string) => {
+  const t = text.trim();
+  return /^\d{1,3}$/.test(t) && Number(t) <= 130 ? Number(t) : null;
+};
 
 function Screening() {
   const navigate = useNavigate();
@@ -79,8 +82,8 @@ function Screening() {
       saveDraft({ answers: a, startNovice: result.limits.startNovice });
       if (result.status === "clear" && !result.limits.moderateOnly) return void (await next());
       setSent({ answers: a, result });
-    } catch {
-      setError("Không gửi được câu trả lời. Kiểm tra kết nối mạng rồi thử lại.");
+    } catch (err) {
+      setError(failureText(err, "Không gửi được câu trả lời."));
     } finally {
       setBusy(false);
     }
@@ -111,6 +114,11 @@ function Screening() {
               inputMode="numeric"
               autoComplete="off"
               value={ageText}
+              error={
+                ageText.trim() !== "" && age === null
+                  ? "Nhập tuổi bằng số, từ 0 đến 130"
+                  : undefined
+              }
               onChange={(e: { target: HTMLInputElement }) => setAgeText(e.target.value)}
             />
           </List>
@@ -132,7 +140,7 @@ function Screening() {
         </form>
       ) : sent.result.status === "blocked" ? (
         <Block>
-          <p role="alert">{BLOCKED}</p>
+          <p role="alert">{BLOCKED_TEXT}</p>
         </Block>
       ) : sent.result.status === "see_doctor" ? (
         <Block>

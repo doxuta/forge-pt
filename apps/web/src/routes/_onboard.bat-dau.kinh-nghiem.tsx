@@ -6,7 +6,7 @@ import { Block, BlockTitle, List, ListInput, Navbar, Page } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { Choice } from "../components/onboarding/Choice.tsx";
 import { StepNav } from "../components/onboarding/StepNav.tsx";
-import { postJson, putJson } from "../lib/api.ts";
+import { failureText, postJson, putJson } from "../lib/api.ts";
 import {
   birthYearFromAge,
   clearDraft,
@@ -110,8 +110,8 @@ function Experience() {
       queryClient.setQueryData(profileQueryOptions.queryKey, saved);
       clearDraft();
       await navigate({ to: "/" });
-    } catch {
-      setError("Không lưu được. Kiểm tra kết nối mạng rồi thử lại.");
+    } catch (err) {
+      setError(failureText(err, "Không lưu được."));
       setBusy(false);
     }
   }
