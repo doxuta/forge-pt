@@ -3,9 +3,11 @@ import {
   daysBetween,
   E1RM_GAIN_PCT_4W,
   formatNumberVi,
+  localDate,
   type ProgressLift,
   type ProgressView,
   type Reason,
+  WAIST,
 } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -13,6 +15,7 @@ import { Block, Navbar, Page } from "konsta/react";
 import { useState } from "react";
 import { LineChart } from "../components/LineChart.tsx";
 import { useOnline } from "../components/OfflineBadge.tsx";
+import { ddmm, WaistSheet } from "../components/WaistSheet.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { flushOutbox } from "../data/outbox.ts";
 import { api } from "../lib/api.ts";
@@ -52,6 +55,7 @@ function Progress() {
   const { data, isError } = useQuery(progressQueryOptions);
   const [hidden, toggleHidden] = useHiddenNumbers();
   const [why, setWhy] = useState<Reason[] | null>(null);
+  const [measuring, setMeasuring] = useState(false);
 
   return (
     <Page>
@@ -88,6 +92,7 @@ function Progress() {
                       ? "Đo vòng eo để xem tỉ lệ eo/chiều cao."
                       : `Eo/chiều cao ${formatNumberVi(data.body.whtr)} (nên dưới 0,5)`}
                   </p>
+                  <WaistBody data={data} />
                   <button
                     type="button"
                     className={LINK_BUTTON}
@@ -97,6 +102,9 @@ function Progress() {
                   </button>
                 </>
               )}
+              <button type="button" className={LINK_BUTTON} onClick={() => setMeasuring(true)}>
+                Đo vòng eo
+              </button>
             </section>
           </Block>
           <Block>
@@ -135,6 +143,7 @@ function Progress() {
           Về màn Hôm nay
         </Link>
       </Block>
+      {measuring && <WaistSheet onClose={() => setMeasuring(false)} />}
       {why && <WhySheet reasons={why} onClose={() => setWhy(null)} />}
     </Page>
   );
@@ -181,6 +190,34 @@ function WeightBody({ data, onWhy }: { data: ProgressView; onWhy: () => void }) 
       <button type="button" className={LINK_BUTTON} onClick={onWhy}>
         Vì sao cân xu hướng?
       </button>
+    </>
+  );
+}
+
+function WaistBody({ data }: { data: ProgressView }) {
+  const { waistCm, waistDay } = data.body;
+  const { waist } = data;
+  const first = waist[0];
+  const due = waistDay === null || daysBetween(waistDay, localDate(new Date())) >= WAIST.remindDays;
+  return (
+    <>
+      {waistCm !== null && (
+        <p>
+          {`Vòng eo ${formatNumberVi(waistCm)} cm (${waistDay === null ? "số lúc đăng ký" : `đo ngày ${ddmm(waistDay)}`})`}
+        </p>
+      )}
+      {due && <p>Đã đến lúc đo lại vòng eo.</p>}
+      {first && waist.length >= 2 && (
+        <LineChart
+          label="Biểu đồ vòng eo"
+          line={waist.map((w) => ({ x: daysBetween(first.day, w.day), y: w.cm }))}
+          dots={waist.map((w) => ({ x: daysBetween(first.day, w.day), y: w.cm }))}
+          yLabels={[
+            `${formatNumberVi(Math.min(...waist.map((w) => w.cm)))} cm`,
+            `${formatNumberVi(Math.max(...waist.map((w) => w.cm)))} cm`,
+          ]}
+        />
+      )}
     </>
   );
 }

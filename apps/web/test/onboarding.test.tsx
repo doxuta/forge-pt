@@ -514,3 +514,24 @@ it("has no button inside a form that submits by accident", async () => {
   const submits = [...container.querySelectorAll("form button[type=submit]")];
   expect(submits.map((b) => b.textContent)).toEqual(["Lưu"]);
 });
+
+it("refreshes today's targets after a goal change", async () => {
+  cacheOwner();
+  localStorage.setItem(FLAG, "1");
+  const fetchMock = mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: PROFILE }],
+    "/api/equipment": [200, { equipmentIds: ["barbell"] }],
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  renderAt("/cai-dat", queryClient);
+  queryClient.setQueryData(["targets", "today"], { targetKcal: 2360 });
+  fireEvent.click(await screen.findByRole("radio", { name: "Giảm cân (giảm mỡ)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+  expect(await screen.findByText("Đã lưu.")).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toEqual([
+    expect.objectContaining({ goal: "lose", ratePctPerWeek: 0.5 }),
+  ]);
+  expect(queryClient.getQueryState(["targets", "today"])?.isInvalidated).toBe(true);
+  expect(screen.queryByLabelText("Vòng eo (cm)")).not.toBeInTheDocument();
+});
