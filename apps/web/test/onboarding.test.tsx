@@ -1,5 +1,6 @@
 import { exerciseById } from "@forge/content";
 import type { SyncOp } from "@forge/engine";
+import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { openUserDb } from "../src/data/db.ts";
@@ -184,7 +185,10 @@ it("accepts 62,5 kg for a declared load", async () => {
     "/api/declared-loads": [200, { items: [] }],
     "/api/program": [200, { programId: "p1", templateKey: "ul4" }],
   });
-  renderAt("/bat-dau/kinh-nghiem");
+  // As when / sent the user here: the cache still says "no profile".
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  queryClient.setQueryData(["profile"], { profile: null });
+  renderAt("/bat-dau/kinh-nghiem", queryClient);
   fireEvent.click(await screen.findByRole("radio", { name: "Đã tập đều 1–3 năm" }));
   const squat = screen.getByRole("group", {
     name: exerciseById("barbell-back-squat")?.nameVi,
@@ -211,6 +215,10 @@ it("accepts 62,5 kg for a declared load", async () => {
   const writes = calledPaths(fetchMock).filter((p) => p !== "/api/me");
   expect(writes.indexOf("/api/program")).toBeGreaterThan(writes.indexOf("/api/declared-loads"));
   expect(localStorage.getItem(FLAG)).toBe("1");
+  // The stale cached `{ profile: null }` must not bounce the user back into onboarding.
+  await new Promise((r) => setTimeout(r, 50));
+  expect(screen.getByRole("heading", { name: "Hôm nay" })).toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: Q.age })).not.toBeInTheDocument();
 });
 
 it("renders /bat-dau/an-toan for a logged-in user without a profile", async () => {
