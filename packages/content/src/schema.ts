@@ -38,11 +38,16 @@ const PATTERNS: Record<MovementPattern, true> = {
 const muscle = z.enum(Object.keys(MUSCLES) as [Muscle, ...Muscle[]]);
 const reps = z.number().int().positive();
 
-export const exerciseSchema: z.ZodType<Exercise> = z
+// Engine Exercise plus content-only metadata. `upstreamId` is the free-exercise-db id used to link
+// photos (absent for hand-written entries).
+export type ContentExercise = Exercise & { upstreamId?: string };
+
+export const exerciseSchema: z.ZodType<ContentExercise> = z
   .strictObject({
     id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
     nameVi: z.string().min(1),
     nameEn: z.string().min(1),
+    upstreamId: z.string().min(1).optional(),
     pattern: z.enum(Object.keys(PATTERNS) as [MovementPattern, ...MovementPattern[]]),
     primary: z.array(muscle).min(1),
     secondary: z.array(muscle),

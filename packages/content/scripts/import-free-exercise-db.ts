@@ -1,11 +1,12 @@
 // Builds src/exercises.json: the curated catalog below, with `nameEn` taken from free-exercise-db
 // (Unlicense) at a pinned commit. Upstream is only a candidate list: muscles, equipment and every
-// training parameter are written by hand here, never mapped from upstream fields. No images.
+// training parameter are written by hand here, never mapped from upstream fields. The upstream id
+// is kept as `upstreamId` so photos can be linked (never copied) from the pinned commit.
 // Run: node packages/content/scripts/import-free-exercise-db.ts
 //      pnpm exec biome format --write packages/content/src/exercises.json
 import { writeFileSync } from "node:fs";
 import type { Exercise, Muscle } from "@forge/engine";
-import { exerciseSchema } from "../src/schema.ts";
+import { type ContentExercise, exerciseSchema } from "../src/schema.ts";
 
 const COMMIT = "f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5"; // 2026-09-27
 const SOURCE = `https://raw.githubusercontent.com/yuhonas/free-exercise-db/${COMMIT}/dist/exercises.json`;
@@ -2302,13 +2303,14 @@ const upstreamNames = new Map(
   ((await res.json()) as Array<{ id: string; name: string }>).map((u) => [u.id, u.name]),
 );
 
-const exercises: Exercise[] = Object.entries(CATALOG).map(([id, e]) => {
+const exercises: ContentExercise[] = Object.entries(CATALOG).map(([id, e]) => {
   const nameEn = "upstream" in e ? upstreamNames.get(e.upstream) : e.nameEn;
   if (!nameEn) throw new Error(`${id}: upstream id not found in free-exercise-db@${COMMIT}`);
   return {
     id,
     nameVi: e.nameVi,
     nameEn,
+    ...("upstream" in e ? { upstreamId: e.upstream } : {}),
     pattern: e.pattern,
     primary: e.primary,
     secondary: e.secondary,
