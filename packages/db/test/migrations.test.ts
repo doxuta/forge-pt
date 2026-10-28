@@ -1,8 +1,8 @@
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { describe, expect, it } from "vitest";
+import { schema } from "../src/client.ts";
 import { createTestDb, passkeys, runMigrations, users, webauthnChallenges } from "../src/index.ts";
-import * as schema from "../src/schema/auth.ts";
 
 const exp = new Date("2026-11-04T00:00:00Z");
 

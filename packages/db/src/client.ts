@@ -4,7 +4,11 @@ import type { PgDatabase, PgQueryResultHKT, PgTransaction } from "drizzle-orm/pg
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
-import * as schema from "./schema/auth.ts";
+import * as auth from "./schema/auth.ts";
+import * as profile from "./schema/profile.ts";
+import * as training from "./schema/training.ts";
+
+export const schema = { ...auth, ...profile, ...training };
 
 type Schema = typeof schema;
 
