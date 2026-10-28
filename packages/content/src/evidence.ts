@@ -165,7 +165,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Hôm nay không bật nhảy",
     bodyVi:
       "Buổi thân dưới này không có bài bật nhảy. " +
-      "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi đèn hồi phục đỏ, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở cường độ vừa theo kết quả sàng lọc, hoặc khi không có bài bật nhảy phù hợp với dụng cụ. " +
+      "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi đèn hồi phục đỏ, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở cường độ vừa theo kết quả sàng lọc, hoặc khi nhóm cơ liên quan đang được đánh dấu đau, hoặc khi không có bài bật nhảy phù hợp với dụng cụ. " +
       "Khi tập kết hợp với thể thao sức bền, sức bật là phần dễ bị ảnh hưởng nhất.",
     sources: [SCHUMANN, forge("tối đa 2 buổi bật nhảy mỗi tuần, nghỉ 24 giờ sau thể thao")],
   },
@@ -198,7 +198,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Bài này đang chững",
     bodyVi:
       "Bài này đang chững: e1RM không tăng được 1% qua ít nhất 3 lần tập gần nhất, trong 14 ngày trở lên, dù bạn tập đủ ít nhất 80% số buổi. " +
-      "Khi bài bị chững, Forge xử lý lần lượt: giảm tạ 10% rồi tập lên lại, sau đó đổi sang biến thể khác của bài, cuối cùng là giảm tải. " +
+      "Khi bài bị chững, Forge trước tiên giảm tạ 10% rồi tập lên lại. Nếu bài vẫn chững, Forge đổi sang một biến thể khác của bài. " +
+      "Khi ít nhất 2 bài chính chững cùng lúc, kèm đau khớp hoặc mệt nhiều, Forge có thể cho giảm tải sớm hơn lịch. " +
       "Hãy để ý cả giấc ngủ và ăn uống, vì hồi phục kém cũng làm bài chững.",
     sources: [forge("chững khi e1RM tăng dưới 1% qua 3 lần tập trong 14 ngày")],
   },
@@ -220,8 +221,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Nhóm cơ {muscle} đang được đánh dấu đau và không còn bài thay thế phù hợp, nên buổi này bỏ bài tác động chính vào nhóm cơ đó. " +
       "Forge đọc mức đau theo đèn giao thông: 0–2 là xanh, tập tiếp. " +
       "3–5 là vàng: vẫn tập nếu sáng hôm sau hết đau, nhưng giữ tạ, không tăng. " +
-      "Trên 5, sáng hôm sau đau hơn, hoặc đau tăng dần qua các tuần là đỏ: giảm tải hoặc đổi bài. " +
-      "Đỏ lặp lại thì nên đi khám chuyên môn. " +
+      "Trên 5, sáng hôm sau đau hơn, hoặc đau tăng dần qua các tuần là đỏ. " +
+      "Từ mức đau 3 trở lên Forge chỉ giữ tạ, không tự giảm tạ hay đổi bài. Khi đỏ, bạn nên tự giảm tạ hoặc bấm Đổi bài, và đi khám chuyên môn nếu vẫn đau. " +
       "Trong một thử nghiệm về đau gân Achilles, tiếp tục vận động có theo dõi đau cho kết quả không kém nghỉ hẳn.",
     sources: [SILBERNAGEL],
   },
@@ -245,8 +246,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "equipment.missing": {
     titleVi: "Thiếu dụng cụ",
     bodyVi:
-      "Phòng tập của bạn không có dụng cụ cho bài nào phù hợp ở vị trí này, nên buổi này bỏ qua phần đó. " +
-      "Bạn có thể cập nhật danh sách dụng cụ trong hồ sơ phòng tập. " +
+      "Không còn bài phù hợp với dụng cụ của bạn ở vị trí này, nên buổi này bỏ qua phần đó. " +
+      "Nếu thiếu dụng cụ, bạn có thể cập nhật danh sách dụng cụ trong hồ sơ phòng tập. " +
       "Tạ tự do và máy giúp cơ phát triển tương đương, nên bài trên máy hay bài tạ tự do đều dùng được.",
     sources: [HAUGEN],
   },
