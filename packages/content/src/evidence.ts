@@ -295,7 +295,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Mục tiêu của bài này là RIR {rir}: dừng mỗi hiệp khi còn khoảng {rir} lần nữa mới hết sức. " +
       "Mặc định bài đa khớp nhắm RIR 2, bài đơn khớp RIR 1, và bài tạ tự do nặng giữ ít nhất RIR 2 cho an toàn. " +
       "RIR được để cao hơn khi giảm tải, khi mới quay lại sau nghỉ, ở hiệp hiệu chỉnh, hoặc khi bạn đang tập ở cường độ vừa. " +
-      "Tập càng gần lúc hết sức thì cơ thường phát triển hơn, còn sức mạnh ít phụ thuộc RIR trong một dải rộng.",
+      "Tập càng gần lúc hết sức thì cơ thường phát triển hơn, còn sức mạnh ít phụ thuộc RIR trong một dải rộng. " +
+      "Với bài có tạ, Forge cần bạn chọn số lần còn lại ở mỗi hiệp, vì đó là số Forge dùng để chỉnh tạ cho hiệp sau và buổi sau.",
     sources: [ROBINSON],
   },
   "progress.cut_expectation": {

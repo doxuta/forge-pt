@@ -101,6 +101,8 @@ function SetInputs({
   onDone,
   canDone,
 }: NonNullable<Props["form"]> & { kind: LoadKind; index: number }) {
+  const needsRir = kind === "external" && value.rir === null;
+  const hintId = `rir-hint-${index}`;
   return (
     <div className="mt-2">
       <List strong inset className="my-2">
@@ -149,7 +151,17 @@ function SetInputs({
           </Segmented>
         </fieldset>
       )}
-      <Button large disabled={!canDone} onClick={onDone}>
+      {needsRir && (
+        <p id={hintId} className="mt-1 text-sm">
+          Chọn “Còn mấy lần nữa?” để lưu hiệp: Forge dùng số này để chỉnh tạ.
+        </p>
+      )}
+      <Button
+        large
+        disabled={!canDone}
+        onClick={onDone}
+        aria-describedby={needsRir ? hintId : undefined}
+      >
         Xong hiệp
       </Button>
     </div>

@@ -109,3 +109,9 @@ it("explains the cut rule in the stall card", () => {
     "không giảm tạ hay đổi bài",
   );
 });
+
+it("says why loaded sets need RIR", () => {
+  expect(explain({ ruleId: "rir.target", params: { rir: 2 } }).bodyVi).toContain(
+    "Với bài có tạ, Forge cần bạn chọn số lần còn lại",
+  );
+});
