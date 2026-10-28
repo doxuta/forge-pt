@@ -5,6 +5,7 @@ export * from "./constants.ts";
 export * from "./domain.ts";
 export * from "./e1rm.ts";
 export * from "./progression.ts";
+export * from "./substitution.ts";
 export * from "./time.ts";
 export * from "./units.ts";
 export * from "./volume.ts";
