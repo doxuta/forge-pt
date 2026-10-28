@@ -1,0 +1,62 @@
+import { type Muscle, type Reason, TEMPLATES } from "@forge/engine";
+import { CARDS, type EvidenceCard } from "./evidence.ts";
+
+export const MUSCLE_VI: Record<Muscle, string> = {
+  chest: "ngực",
+  lats: "xô",
+  upper_back: "lưng trên",
+  front_delts: "vai trước",
+  side_delts: "vai giữa",
+  rear_delts: "vai sau",
+  biceps: "tay trước",
+  triceps: "tay sau",
+  forearms: "cẳng tay",
+  quads: "đùi trước",
+  hamstrings: "đùi sau",
+  glutes: "mông",
+  adductors: "đùi trong",
+  calves: "bắp chân",
+  abs: "bụng",
+  lower_back: "lưng dưới",
+};
+
+// Slot keys are unique across templates (`sport.no_heavy_lower` passes the skipped slot's key).
+const SLOT_VI = new Map<string, string>(
+  Object.values(TEMPLATES).flatMap((t) => t.slots.map((s) => [s.key, s.nameVi] as const)),
+);
+const CARD_BY_RULE = new Map(CARDS.map((c) => [c.ruleId, c]));
+
+/** Display text for a param value; undefined means it cannot be shown and its sentence is dropped. */
+function show(key: string, value: string | number): string | undefined {
+  if (key === "muscle")
+    return Object.hasOwn(MUSCLE_VI, value) ? MUSCLE_VI[value as Muscle] : undefined;
+  if (key === "skipped") return SLOT_VI.get(String(value));
+  if (key === "loadFactor")
+    return typeof value === "number" ? `${Math.round(value * 100)}%` : undefined;
+  return String(value);
+}
+
+/**
+ * The "Vì sao?" card for a reason: `{param}` placeholders filled from `r.params`. A sentence whose
+ * placeholder has no showable value is dropped whole, so the text never contains a raw `{…}`.
+ */
+export function explain(r: Reason): {
+  titleVi: string;
+  bodyVi: string;
+  sources: EvidenceCard["sources"];
+} {
+  const card = CARD_BY_RULE.get(r.ruleId);
+  // A rule id from an older cached plan that this build no longer knows.
+  if (!card) return { titleVi: "Quy tắc của Forge", bodyVi: "", sources: [] };
+  const sentences = card.bodyVi.split(/(?<=[.!?])\s+/).flatMap((sentence) => {
+    let complete = true;
+    const filled = sentence.replace(/\{(\w+)\}/g, (_, key: string) => {
+      const value = r.params?.[key];
+      const text = value === undefined ? undefined : show(key, value);
+      if (text === undefined) complete = false;
+      return text ?? "";
+    });
+    return complete ? [filled] : [];
+  });
+  return { titleVi: card.titleVi, bodyVi: sentences.join(" "), sources: card.sources };
+}
