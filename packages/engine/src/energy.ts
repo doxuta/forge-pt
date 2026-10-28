@@ -114,15 +114,15 @@ export function bmiBand(value: number): BmiBand {
   return shown < 18.5 ? "under" : shown < 23 ? "normal" : shown < 25 ? "over" : "obese";
 }
 
-// Lean and underweight read the BMI as shown (1 decimal), so the screen and the caps never disagree.
-const shownBmi = (ctx: EnergyContext) => Math.round(bmi(ctx.weightKg, ctx.heightCm) * 10) / 10;
+// Safety thresholds read the raw BMI; only bmiBand (the display) rounds, so 18.47 shown as 18.5 still blocks a cut.
+const rawBmi = (ctx: EnergyContext) => bmi(ctx.weightKg, ctx.heightCm);
 const loseWhileUnderweight = (ctx: EnergyContext) =>
-  ctx.goal === "lose" && shownBmi(ctx) < ENERGY.underweightBmi;
+  ctx.goal === "lose" && rawBmi(ctx) < ENERGY.underweightBmi;
 
 /** Lean := BMI < 23 and a known waist-to-height ratio < 0.47 (Part 2 has no body-fat estimate). */
 export function isLean(ctx: EnergyContext): boolean {
   return (
-    shownBmi(ctx) < ENERGY.leanBmi &&
+    rawBmi(ctx) < ENERGY.leanBmi &&
     ctx.waistCm !== null &&
     ctx.waistCm / ctx.heightCm < ENERGY.leanWhtr
   );
@@ -208,7 +208,7 @@ export function initialTarget(ctx: EnergyContext): { kcal: number; bound: ClampB
 export function macroTargets(kcal: number, ctx: EnergyContext): Macros {
   const w = ctx.weightKg;
   const h = ctx.heightCm / 100;
-  const refKg = bmi(w, ctx.heightCm) < 30 ? w : MACROS.refBmi * h * h;
+  const refKg = rawBmi(ctx) < 30 ? w : MACROS.refBmi * h * h;
   const r = effectiveRate(ctx);
   const g = MACROS.proteinGPerKg;
   const perKg = ctx.limits.noHighProtein

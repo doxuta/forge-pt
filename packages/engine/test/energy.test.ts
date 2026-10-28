@@ -271,4 +271,15 @@ describe("energy targets", () => {
       isLean({ ...B, waistCm: null }),
     ]).toEqual([true, false, true, false]);
   });
+  it("gates safety on the raw BMI, not the rounded one shown", () => {
+    // 170 cm: 53.38 kg is BMI 18.47 (shown 18.5), 66.38 kg is 22.97 (shown 23.0).
+    const under = { ...A, heightCm: 170, weightKg: 53.38, waistCm: 75 };
+    expect(bmiBand(53.38 / 1.7 ** 2)).toBe("normal");
+    expect(effectiveRate(under)).toBe(0);
+    expect(maxDeficit(under, 2000)).toBe(0);
+    const lean = { ...under, weightKg: 66.38 };
+    expect(bmiBand(66.38 / 1.7 ** 2)).toBe("over");
+    expect(isLean(lean)).toBe(true);
+    expect(isLean({ ...lean, weightKg: 66.5 })).toBe(false);
+  });
 });
