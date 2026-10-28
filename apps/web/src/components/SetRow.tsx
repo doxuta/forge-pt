@@ -28,7 +28,7 @@ type Props = {
     onDone: () => void;
     canDone: boolean;
   };
-  /** Task 19 opens WhySheet with these reasons. */
+  /** Opens WhySheet with these reasons. */
   onWhy?: (reasons: Reason[]) => void;
 };
 

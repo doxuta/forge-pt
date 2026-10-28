@@ -8,6 +8,7 @@ import { currentDb } from "../data/db.ts";
 import { enqueue, flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText, postJson } from "../lib/api.ts";
 import { unlockAudio } from "../lib/beep.ts";
+import { WhySheet } from "./WhySheet.tsx";
 
 /** `savedAt` is the cached plan's fetch time (ms) when the server could not be reached, else null. */
 export type NextSession = { slotKey: string; plan: PlannedSession; savedAt: number | null };
@@ -82,6 +83,7 @@ export function NextSessionCard() {
 function PlanCard({ next }: { next: NextSession }) {
   const navigate = useNavigate();
   const [status, setStatus] = useState<"idle" | "busy" | { error: string }>("idle");
+  const [whyOpen, setWhyOpen] = useState(false);
   const { slotKey, plan, savedAt } = next;
 
   async function onStart() {
@@ -121,24 +123,36 @@ function PlanCard({ next }: { next: NextSession }) {
   }
 
   return (
-    <Card
-      header={`Buổi tiếp theo: ${plan.nameVi}`}
-      footer={savedAt !== null ? `Kế hoạch đã lưu lúc ${HH_MM.format(savedAt)}` : undefined}
-    >
-      <p className="mb-4">{`Khoảng ${plan.estimatedMinutes} phút · ${plan.exercises.length} bài`}</p>
-      <Button large onClick={onStart} disabled={status === "busy"}>
-        Bắt đầu
-      </Button>
-      {typeof status === "object" && (
-        <p role="alert" className="mt-4 text-center">
-          {status.error}
-        </p>
+    <>
+      <Card
+        header={`Buổi tiếp theo: ${plan.nameVi}`}
+        footer={savedAt !== null ? `Kế hoạch đã lưu lúc ${HH_MM.format(savedAt)}` : undefined}
+      >
+        <p className="mb-4">{`Khoảng ${plan.estimatedMinutes} phút · ${plan.exercises.length} bài`}</p>
+        <Button large onClick={onStart} disabled={status === "busy"}>
+          Bắt đầu
+        </Button>
+        {typeof status === "object" && (
+          <p role="alert" className="mt-4 text-center">
+            {status.error}
+          </p>
+        )}
+        <button
+          type="button"
+          className="mt-4 block w-full py-2 text-center text-accent underline"
+          onClick={() => setWhyOpen(true)}
+        >
+          Vì sao buổi này?
+        </button>
+      </Card>
+      {whyOpen && (
+        <WhySheet
+          // WhySheet shows each rule + params once across the session and its exercises.
+          reasons={[...plan.reasons, ...plan.exercises.flatMap((e) => e.reasons)]}
+          onClose={() => setWhyOpen(false)}
+        />
       )}
-      {/* Task 19 opens WhySheet from here. */}
-      <button type="button" className="mt-4 block w-full py-2 text-center text-accent underline">
-        Vì sao buổi này?
-      </button>
-    </Card>
+    </>
   );
 }
 

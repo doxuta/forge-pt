@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Block, Button, Navbar, Page } from "konsta/react";
 import { useState } from "react";
 import { NextSessionCard } from "../components/NextSessionCard.tsx";
+import { SportLogSheet } from "../components/SportLogSheet.tsx";
 import { logout } from "../lib/auth.ts";
 
 // The `_app` layout guards this route (login, profile) and handles a background 401.
@@ -12,6 +13,7 @@ function Home() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  const [sportOpen, setSportOpen] = useState(false);
 
   async function onLogout() {
     setBusy(true);
@@ -25,8 +27,7 @@ function Home() {
       <Navbar title={<h1>Hôm nay</h1>} />
       <NextSessionCard />
       <Block>
-        {/* Task 19 opens SportLogSheet from here. */}
-        <Button large outline className="mb-4">
+        <Button large outline className="mb-4" onClick={() => setSportOpen(true)}>
           Ghi buổi thể thao
         </Button>
         <Link to="/cai-dat" className="mb-4 block py-2 text-center text-accent underline">
@@ -39,6 +40,7 @@ function Home() {
           Đăng xuất
         </Button>
       </Block>
+      {sportOpen && <SportLogSheet onClose={() => setSportOpen(false)} />}
     </Page>
   );
 }

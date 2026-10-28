@@ -448,6 +448,28 @@ it("ends the session from the emergency sheet without asking for effort", async 
   expect(screen.queryByText(/Buổi tiếp theo/)).not.toBeInTheDocument();
 });
 
+it("keeps saving and still stops the session after a change throws", async () => {
+  const { db, sessionId, router } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  // The set.log id is drawn inside the queued change, so this makes that change throw.
+  vi.spyOn(crypto, "randomUUID").mockImplementationOnce(() => {
+    throw new Error("boom");
+  });
+  await logSet({ kg: "80", reps: "8", rir: "2" });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Không lưu được hiệp. Thử lại.");
+  expect(await outboxOps(db, "set.log")).toHaveLength(0);
+
+  // The queue is not stuck: the same set saves on the next tap.
+  await waitFor(() => expect(doneButton()).toBeEnabled());
+  fireEvent.click(doneButton());
+  await waitForSetLogs(db, 1);
+
+  fireEvent.click(screen.getByRole("button", { name: "Dừng khẩn cấp" }));
+  fireEvent.click(screen.getByRole("button", { name: "Dừng buổi tập" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  const [abandon] = await outboxOps(db, "session.abandon");
+  expect(abandon).toMatchObject({ id: sessionId, reason: "emergency" });
+});
+
 it("holds a wake lock while the session screen is open", async () => {
   const plan = planOf([item(BENCH, sets(2, 2, 80))]);
   const { sessionId } = await seed(plan);

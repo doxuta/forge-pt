@@ -7,17 +7,20 @@ import {
   parseKg,
   type Reason,
   roundToIncrement,
+  type SyncOp,
 } from "@forge/engine";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Block, Button, Navbar, Page } from "konsta/react";
 import { useEffect, useRef, useState } from "react";
 import { EmergencyStop } from "../components/EmergencyStop.tsx";
+import { type FinishAnswers, FinishSheet } from "../components/FinishSheet.tsx";
 import { nextSessionQueryOptions } from "../components/NextSessionCard.tsx";
 import { PainSheet } from "../components/PainSheet.tsx";
 import { RestTimer } from "../components/RestTimer.tsx";
 import { formatKg, type LoadKind, type SetForm, SetRow } from "../components/SetRow.tsx";
 import { SwapSheet } from "../components/SwapSheet.tsx";
+import { WhySheet } from "../components/WhySheet.tsx";
 import { type ActiveSession, saveActiveSession, useActiveSession } from "../data/activeSession.ts";
 import { enqueue } from "../data/outbox.ts";
 import { closeAudio, installAudioRearm, unlockAudio } from "../lib/beep.ts";
@@ -32,9 +35,6 @@ const PAIN_LOAD_FACTOR = 0.9; // "Giảm 10%"
 
 // Session screens currently mounted (0 or 1, briefly 2 under StrictMode).
 let mountedScreens = 0;
-
-// Task 19 opens WhySheet with these reasons.
-const showWhy = (_reasons: Reason[]) => {};
 
 const parseReps = (text: string) => {
   const t = text.trim();
@@ -144,7 +144,8 @@ function Player({
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [sheet, setSheet] = useState<"swap" | "pain" | null>(null);
+  const [sheet, setSheet] = useState<"swap" | "pain" | "finish" | null>(null);
+  const [why, setWhy] = useState<Reason[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -170,6 +171,7 @@ function Player({
   // Every change starts from the newest saved state, not this render's snapshot (a tap can
   // land before the previous save re-renders), and writes run one at a time in tap order.
   // The ref only moves after a write succeeds, so a failed write is never built upon.
+  // Each link catches its own failure (change or write), so the queue never stays rejected.
   const latest = useRef(a);
   const queue = useRef<Promise<void>>(Promise.resolve());
 
@@ -179,9 +181,9 @@ function Player({
     failText = "Không lưu được. Thử lại.",
   ): Promise<void> {
     queue.current = queue.current.then(async () => {
-      const next = change(latest.current);
-      if (!next) return;
       try {
+        const next = change(latest.current);
+        if (!next) return;
         await write(next);
         latest.current = next;
         onChange(next);
@@ -318,20 +320,35 @@ function Player({
     }));
   }
 
-  async function onEmergencyStop() {
-    // A save still queued must not land after the delete and bring the session back.
-    await queue.current;
-    await enqueue(
-      { op: "session.abandon", id: a.sessionId, at: new Date().toISOString(), reason: "emergency" },
-      async (db) => {
-        await db.activeSession.delete("current");
-        await db.cachedPlan.delete("next");
-      },
-    );
+  /** Queues the op that ends this session, drops it and its cached plan, and goes to Hôm nay. */
+  async function endSession(op: SyncOp) {
+    // A save still queued must not land after the delete and bring the session back. The catch
+    // is a guard: a link never rejects, and ending must work even if one did.
+    await queue.current.catch(() => {});
+    await enqueue(op, async (db) => {
+      await db.activeSession.delete("current");
+      await db.cachedPlan.delete("next");
+    });
     // Reset, not invalidate: offline the refetch fails and would keep showing this session.
     await queryClient.resetQueries({ queryKey: nextSessionQueryOptions.queryKey });
     await navigate({ to: "/" });
   }
+
+  const onEmergencyStop = () =>
+    endSession({
+      op: "session.abandon",
+      id: a.sessionId,
+      at: new Date().toISOString(),
+      reason: "emergency",
+    });
+
+  const onFinish = (answers: FinishAnswers) =>
+    endSession({
+      op: "session.finish",
+      id: a.sessionId,
+      finishedAt: new Date().toISOString(),
+      ...answers,
+    });
 
   const lastLog = a.logs.at(-1);
   const restSec = a.plan.exercises.find((e) => e.itemKey === lastLog?.itemKey)?.restSec;
@@ -363,7 +380,7 @@ function Player({
               <button
                 type="button"
                 className="shrink-0 text-accent underline"
-                onClick={() => showWhy(item.reasons)}
+                onClick={() => setWhy(item.reasons)}
               >
                 Vì sao?
               </button>
@@ -395,7 +412,7 @@ function Player({
                     adjustReason={next?.reason}
                     done={log}
                     form={k === key ? { value: f, onChange: onForm, onDone, canDone } : undefined}
-                    onWhy={showWhy}
+                    onWhy={setWhy}
                   />
                 );
               })}
@@ -410,13 +427,16 @@ function Player({
           </p>
         )}
         {!current && <p className="text-center">Đã xong mọi hiệp.</p>}
-        {/* Task 19 opens FinishSheet from here. */}
-        <Button large>Kết thúc buổi</Button>
+        <Button large onClick={() => setSheet("finish")}>
+          Kết thúc buổi
+        </Button>
         <EmergencyStop onStop={onEmergencyStop} />
       </Block>
       {sheet === "swap" && (
         <SwapSheet options={swapOptions} onPick={onSwap} onClose={() => setSheet(null)} />
       )}
+      {sheet === "finish" && <FinishSheet onSave={onFinish} onClose={() => setSheet(null)} />}
+      {why && <WhySheet reasons={why} onClose={() => setWhy(null)} />}
       {sheet === "pain" && (
         <PainSheet
           value={a.pendingPain}
