@@ -1,0 +1,274 @@
+import { describe, expect, it } from "vitest";
+import {
+  ageFrom,
+  balanceKcal,
+  bmiBand,
+  clampTarget,
+  type EnergyContext,
+  effectiveRate,
+  initialTarget,
+  isLean,
+  macroTargets,
+  maintenancePrior,
+  maxDeficit,
+  nutritionLimits,
+  pal,
+  rmr,
+} from "../src/index.ts";
+
+const NONE: EnergyContext["limits"] = {
+  noCalorieDeficit: false,
+  deficitCapMild: false,
+  noHighProtein: false,
+};
+const A: EnergyContext = {
+  sex: "male",
+  age: 30,
+  heightCm: 175,
+  weightKg: 80,
+  waistCm: 88,
+  jobActivity: "sedentary",
+  daysPerWeek: 4,
+  minutesPerSession: 60,
+  goal: "lose",
+  ratePctPerWeek: 0.5,
+  level: "intermediate",
+  limits: NONE,
+};
+const C: EnergyContext = {
+  ...A,
+  sex: "female",
+  age: 60,
+  heightCm: 148,
+  weightKg: 48,
+  waistCm: 75,
+  minutesPerSession: 45,
+  ratePctPerWeek: 1,
+};
+const D: EnergyContext = {
+  ...A,
+  heightCm: 170,
+  weightKg: 70,
+  waistCm: 85,
+  jobActivity: "light",
+  daysPerWeek: 5,
+  ratePctPerWeek: 1,
+};
+const B: EnergyContext = {
+  ...A,
+  sex: "female",
+  age: 25,
+  heightCm: 158,
+  weightKg: 52,
+  waistCm: 66,
+  ratePctPerWeek: 1,
+};
+const G: EnergyContext = {
+  ...A,
+  age: 22,
+  heightCm: 172,
+  weightKg: 60,
+  waistCm: 72,
+  daysPerWeek: 5,
+  goal: "gain",
+  ratePctPerWeek: 0.5,
+  level: "novice",
+};
+
+describe("energy targets", () => {
+  it.each([
+    [A, 1750.35, 1718.21, 1697.44],
+    [{ ...A, sex: "female", age: 25, heightCm: 158, weightKg: 52 }, 1222.98, 1226.63, 1166.41],
+    [C, 948.32, 1041.68, 949.16],
+    [{ ...A, heightCm: 170, weightKg: 70 }, 1619.2, 1577.44, 1554.59],
+    [{ ...A, age: 29, heightCm: 168, weightKg: 62 }, 1531.7, 1528.16, 1454.78], // Henry 18–30 band
+  ] as const)("RMR Mifflin/Henry/Ganpule %#", (ctx, mifflin, henry, ganpule) => {
+    const r = rmr(ctx);
+    expect(r.mifflin).toBeCloseTo(mifflin, 2);
+    expect(r.henry).toBeCloseTo(henry, 2);
+    expect(r.ganpule).toBeCloseTo(ganpule, 2);
+  });
+  it("maps the job and gym hours onto PAL within 1.4–2.1", () => {
+    expect(pal("sedentary", 4, 60)).toBeCloseTo(1.6, 10);
+    expect(pal("sedentary", 4, 45)).toBeCloseTo(1.575, 10);
+    expect(pal("light", 5, 60)).toBeCloseTo(1.775, 10);
+    expect(pal("moderate", 5, 90)).toBeCloseTo(2.0375, 10);
+    expect(pal("heavy", 4, 45)).toBe(2.1);
+    expect(pal("heavy", 5, 90)).toBe(2.1); // 2.175 and 2.2875 before the cap
+    expect(maintenancePrior(A)).toEqual({ kcal: 2801, low: 2720, high: 2800 });
+  });
+  it.each([
+    // id, ctx, E0, kcal, bound, macros [P, F, C, fiber, fiberMin]
+    ["T1", A, 2801, 2360, [], [160, 71, 270, 33, 21]],
+    ["T2", C, 1494, 1200, ["deficit", "floor"], [96, 36, 123, 17, 17]],
+    ["T2b lean", { ...C, waistCm: 68 }, 1494, 1200, ["floor"], [115, 36, 104, 17, 17]],
+    ["T3", D, 2874, 2160, ["deficit"], [140, 65, 254, 30, 21]],
+    [
+      "T3b mild",
+      { ...D, limits: { ...NONE, deficitCapMild: true } },
+      2874,
+      2680,
+      [],
+      [140, 80, 350, 38, 21],
+    ],
+    ["T4 lean 1.0→0.7", B, 1957, 1560, [], [125, 47, 159, 22, 18]],
+    ["T5 gain novice", G, 2553, 2810, ["surplus"], [96, 84, 418, 39, 21]], // +330 kcal would be 12.9 %; the 10 % cap gives 2808.3
+    ["T5b gain advanced", { ...G, level: "advanced" }, 2553, 2720, [], [96, 82, 400, 38, 21]],
+    [
+      "T6 recomp",
+      { ...A, goal: "recomp", ratePctPerWeek: 0 },
+      2801,
+      2800,
+      [],
+      [128, 84, 383, 39, 21],
+    ],
+    [
+      "T7 heavy 5×90",
+      {
+        ...A,
+        jobActivity: "heavy",
+        daysPerWeek: 5,
+        minutesPerSession: 90,
+        goal: "gain",
+        ratePctPerWeek: 0.25,
+      },
+      3676,
+      3900,
+      [],
+      null,
+    ], // PAL 2.1
+    [
+      "T8 kidney",
+      { ...A, limits: { ...NONE, noHighProtein: true } },
+      2801,
+      2360,
+      [],
+      [64, 71, 366, 33, 21],
+    ],
+  ] as const)("%s start target", (_, ctx, e0, kcal, bound, m) => {
+    expect(maintenancePrior(ctx).kcal).toBe(e0);
+    const t = initialTarget(ctx);
+    expect(t.kcal).toBe(kcal);
+    expect(t.bound).toEqual(bound);
+    if (m)
+      expect(macroTargets(t.kcal, ctx)).toMatchObject({
+        proteinG: m[0],
+        fatG: m[1],
+        carbG: m[2],
+        fiberG: m[3],
+        fiberMinG: m[4],
+      });
+  });
+  it("converts %BW per week with kg per day, never kg per week", () => {
+    expect(balanceKcal(-1, 70)).toBeCloseTo(-770, 6);
+    expect(balanceKcal(-0.5, 80)).toBeCloseTo(-440, 6);
+  });
+  it("caps rates and deficits by lean, level, screening and BMI", () => {
+    expect(effectiveRate(B)).toBe(-0.7); // lean caps 1.0 → 0.7
+    expect(effectiveRate({ ...G, level: "advanced" })).toBe(0.25);
+    expect(effectiveRate({ ...D, limits: { ...NONE, deficitCapMild: true } })).toBe(-0.25);
+    expect(effectiveRate({ ...A, weightKg: 56.5 })).toBe(0); // BMI 18.4 and lose
+    expect(effectiveRate({ ...A, limits: { ...NONE, noCalorieDeficit: true } })).toBe(0);
+    expect(maxDeficit(A, 2801)).toBeCloseTo(700.25, 6);
+    expect(maxDeficit({ ...A, goal: "recomp", ratePctPerWeek: 0 }, 2801)).toBe(500);
+    expect(maxDeficit({ ...D, limits: { ...NONE, deficitCapMild: true } }, 2874)).toBeCloseTo(
+      192.5,
+      6,
+    );
+    expect(maxDeficit({ ...A, limits: { ...NONE, noCalorieDeficit: true } }, 2801)).toBe(0);
+  });
+  it("clamps the weekly step first and lets the floor win last", () => {
+    expect(
+      clampTarget(2000, { maintenanceKcal: 2681, prevKcal: 2360, exemptStep: false, ctx: A }),
+    ).toMatchObject({ kcal: 2210, bound: ["step"] });
+    const f = clampTarget(1000, {
+      maintenanceKcal: 1494,
+      prevKcal: 1000,
+      exemptStep: false,
+      ctx: C,
+    });
+    expect(f.kcal).toBe(1200);
+    expect(f.bound).toContain("floor");
+    // a learned maintenance below the formula: the deficit cap is measured on the formula estimate (2801 at 80 kg)
+    const anchored = clampTarget(1900, {
+      maintenanceKcal: 2381,
+      prevKcal: 2050,
+      exemptStep: false,
+      ctx: A,
+    });
+    expect(anchored.kcal).toBeCloseTo(2100.75, 6);
+    expect(anchored.lo).toBeCloseTo(2100.75, 6);
+    expect(anchored.bound).toEqual(["deficit"]);
+    const surplus = clampTarget(3000, {
+      maintenanceKcal: 2553,
+      prevKcal: null,
+      exemptStep: true,
+      ctx: G,
+    });
+    expect(surplus.kcal).toBeCloseTo(2808.3, 6);
+    expect(surplus.bound).toEqual(["surplus"]); // 10 % of the maintenance in use
+    // a learned maintenance above the formula: the surplus cap is measured on the formula estimate (2553 for G)
+    expect(
+      clampTarget(3300, { maintenanceKcal: 2900, prevKcal: null, exemptStep: true, ctx: G }).kcal,
+    ).toBeCloseTo(2808.3, 6);
+    // ruling P4: the part of E that "Gần đúng" answers vouched for counts, so the cap is 1.1·min(E, max(prior, confirmed))
+    expect(
+      clampTarget(3300, {
+        maintenanceKcal: 2900,
+        prevKcal: null,
+        exemptStep: true,
+        ctx: G,
+        confirmedKcal: 2900,
+      }).kcal,
+    ).toBeCloseTo(3190, 6);
+    expect(
+      clampTarget(3300, {
+        maintenanceKcal: 2900,
+        prevKcal: null,
+        exemptStep: true,
+        ctx: G,
+        confirmedKcal: 2700,
+      }).kcal,
+    ).toBeCloseTo(2970, 6);
+  });
+  it("reads screening limits defensively", () => {
+    expect(nutritionLimits(undefined)).toEqual(NONE);
+    expect(nutritionLimits({ limits: [], answers: {} })).toEqual(NONE);
+    expect(nutritionLimits({ limits: { noCalorieDeficit: "yes" }, answers: null })).toEqual(NONE);
+    expect(
+      nutritionLimits({
+        limits: {
+          noCalorieDeficit: true,
+          deficitCapMild: true,
+          noHighProtein: true,
+          moderateOnly: true,
+        },
+        answers: {},
+      }),
+    ).toEqual({ noCalorieDeficit: true, deficitCapMild: true, noHighProtein: true });
+    // "Bác sĩ đã đồng ý" cleared exercise only: screen() stored deficitCapMild false, the answer still caps the deficit
+    expect(
+      nutritionLimits({
+        limits: { deficitCapMild: false },
+        answers: { insulinOrSulfonylurea: true },
+      }),
+    ).toEqual({ ...NONE, deficitCapMild: true });
+  });
+  it("ages by the Vietnam calendar year and bands BMI on the shown value", () => {
+    expect(ageFrom(1996, new Date("2026-12-31T16:59:00Z"))).toBe(30);
+    expect(ageFrom(1996, new Date("2026-12-31T17:00:00Z"))).toBe(31);
+    expect([18.44, 18.49, 22.96, 24.94, 25].map(bmiBand)).toEqual([
+      "under",
+      "normal",
+      "over",
+      "over",
+      "obese",
+    ]);
+    expect([
+      isLean(B),
+      isLean(C),
+      isLean({ ...C, waistCm: 68 }),
+      isLean({ ...B, waistCm: null }),
+    ]).toEqual([true, false, true, false]);
+  });
+});

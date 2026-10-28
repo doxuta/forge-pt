@@ -45,3 +45,75 @@ export const STALL = { minGain: 0.01, minExposures: 3, minDays: 14, minAdherence
 export const SESSION_TIME = { warmupMin: 5, workSec: 40, transitionMin: 1 } as const;
 export const AFTER_SPORT_NO_HEAVY_LOWER_HOURS = 24;
 export const PLYO_MAX_PER_WEEK = 2;
+
+// Part 2: energy targets, weigh-ins and the weekly check-in.
+export const ENERGY = {
+  rho: 7700, // kcal per kg for gain and loss [Spec]
+  palMin: 1.4,
+  palMax: 2.1, // [Spec] §8.1 (ruling P3)
+  palBase: { sedentary: 1.5, light: 1.65, moderate: 1.85, heavy: 2.1 },
+  palPerTrainingHour: 0.025, // gym hours/week count as moderate activity
+  floorKcal: { male: 1500, female: 1200 }, // [Spec]
+  deficitShare: 0.25,
+  deficitMaxKcal: 750,
+  deficitGentleKcal: 500, // lean, or goal is not "lose" [Spec]
+  mildRatePct: 0.25, // deficitCapMild => deficit <= 2.75 * W [Claude]
+  surplusShare: 0.1, // [Spec] §8.1 "ăn dư 5–10%" (ruling P3)
+  loseRateMaxPct: 1.0,
+  loseRateLeanPct: 0.7,
+  gainRateMaxPct: 0.5,
+  gainRateAdvancedPct: 0.25,
+  leanBmi: 23, // lean := BMI < 23 && WHtR < 0.47 [Claude]
+  leanWhtr: 0.47,
+  underweightBmi: 18.5,
+} as const;
+export const MACROS = {
+  proteinGPerKg: { base: 1.6, deficit: 2.0, leanDeficit: 2.4, kidney: 0.8 },
+  proteinPerMealGPerKg: 0.4,
+  refBmi: 25, // BMI >= 30: protein from the weight at BMI 25
+  fatShare: 0.27,
+  fatMinGPerKg: 0.5,
+  fiberPer1000Kcal: 14,
+  fiberMinG: { male: 21, female: 18, maleFrom50: 20, femaleFrom50: 17 },
+} as const;
+export const WEIGHT = {
+  minKg: 30,
+  maxKg: 250,
+  alpha: 0.1,
+  outlierKg: 2.5,
+  outlierShare: 0.03,
+  rateDays: 14,
+} as const;
+export const CHECKIN = {
+  gain: 0.4,
+  stepKcal: 150,
+  deadBandKcal: 50,
+  windowDays: 28,
+  minSpanDays: 14,
+  minLast7: 4,
+  minPoints: 8,
+  gapDays: 7,
+  transitionDays: 7,
+  largeChangeKcal: 300,
+  maintenanceBand: 0.15, // learned maintenance stays within ±15 % of the formula estimate [Claude]; above it only in a week answered "Gần đúng" (ruling P4)
+} as const;
+export const WAIST = {
+  minCm: 10,
+  maxCm: 300,
+  confirmCm: 3,
+  confirmDays: 35,
+  remindDays: 14,
+} as const; // [Claude] confirmDays covers the 2–4-week cadence the guidance asks for
+export const WARNING = {
+  fastLossPct: 1.5,
+  fastLossLowBmiPct: 1.0,
+  lowBmi: 20,
+  atFloorEvaluations: 3,
+  fastLossEvaluations: 2,
+} as const;
+export const PROJECTION = { waterKg: 1.0, rateSdKgPerWeek: 0.16, weeks: [4, 8, 12] } as const;
+export const E1RM_GAIN_PCT_4W = {
+  novice: [2, 8],
+  intermediate: [1, 4],
+  advanced: [0, 1.5],
+} as const;
