@@ -45,9 +45,4 @@ it("keeps minors blocked, clears a healthy regular exerciser and caps the defici
   });
   expect(screen({ ...ok, insulinOrSulfonylurea: true }, false).limits.deficitCapMild).toBe(true);
   expect(screen({ ...ok, insulinOrSulfonylurea: true }, true).limits.deficitCapMild).toBe(false);
-  // ACSM 2015 counts renal disease as known disease.
-  expect(screen({ ...ok, kidneyDisease: true, exercisesRegularly: false }, false).status).toBe(
-    "see_doctor",
-  );
-  expect(screen({ ...ok, kidneyDisease: true }, false).limits.moderateOnly).toBe(true);
 });

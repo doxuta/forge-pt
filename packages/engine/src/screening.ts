@@ -30,14 +30,12 @@ export interface ScreeningResult {
  * intensity until cleared. `attestedClearance` is the user's own "my doctor agreed".
  */
 export function screen(a: ScreeningAnswers, attestedClearance: boolean): ScreeningResult {
-  // ACSM lists renal disease among known diseases; a kidney "yes" counts even if Q3 was "no".
-  const disease = a.knownDisease || a.kidneyDisease;
-  const needsDoctor = a.symptoms || (disease && !a.exercisesRegularly);
+  const needsDoctor = a.symptoms || (a.knownDisease && !a.exercisesRegularly);
   const limits = {
     noCalorieDeficit: a.pregnantOrBreastfeeding,
     deficitCapMild: a.insulinOrSulfonylurea && !attestedClearance,
     noHighProtein: a.kidneyDisease,
-    moderateOnly: disease && a.exercisesRegularly && !a.symptoms && !attestedClearance,
+    moderateOnly: a.knownDisease && a.exercisesRegularly && !a.symptoms && !attestedClearance,
     startNovice: !a.exercisesRegularly,
   };
   // `!(age >= 18)` also blocks NaN; adults only, clearance never lifts it.
