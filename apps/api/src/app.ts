@@ -6,6 +6,7 @@ import type { AiGateway } from "./ai/gateway.ts";
 import type { WebAuthnVerifier } from "./auth/webauthn.ts";
 import type { Env } from "./env.ts";
 import { authRoutes } from "./routes/auth.ts";
+import { checkinRoutes } from "./routes/checkin.ts";
 import { declaredLoadRoutes } from "./routes/declared-loads.ts";
 import { equipmentRoutes } from "./routes/equipment.ts";
 import { habitRoutes } from "./routes/habits.ts";
@@ -59,6 +60,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route("/api", nutritionRoutes(deps));
   app.route("/api", weekRoutes(deps));
   app.route("/api", habitRoutes(deps));
+  app.route("/api", checkinRoutes(deps));
   if (deps.env.WEB_DIST) serveWeb(app, deps.env.WEB_DIST);
 
   app.notFound((c) => c.json({ error: "not_found", message: "Không tìm thấy" }, 404));
