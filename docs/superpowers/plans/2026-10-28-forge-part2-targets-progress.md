@@ -21,28 +21,30 @@
 **2026-10-29: quyết định của chủ dự án và đợt soát độ phủ nghiên cứu.** Plan đã qua review và soát nhất quán (`b324983`). Các mục dưới đây sửa thẳng vào task sở hữu; Task 15 và 16 là task mới ở cuối, số task cũ giữ nguyên. Quyết định của chủ dự án ngày 2026-10-29 có thẩm quyền ngang brief. Các số trước đây "chờ chủ dự án xác nhận" nay theo spec, vì spec là văn bản ràng buộc (ruling P3).
 
 1. **RIR bắt buộc cho bài có tạ.** Chủ dự án: "Bắt buộc chọn RIR (1 chạm 0–5+) cho bài có tạ trước khi bấm Xong hiệp."
-   - Thay quyết định R18 của Phần 1 (RIR tùy chọn).
+   - Thay hành vi của Phần 1: RIR tùy chọn (comment `RIR stays optional` trong `_app.tap.$sessionId.tsx`).
    - Bài tự trọng lượng và bật nhảy giữ nguyên. Engine vẫn xử lý thận trọng các log cũ thiếu RIR.
-   - Task 15 (mới).
+   - Task 1 (spec §7.3, §21), Task 15 (mới).
 2. **Bộ chỉnh tuần không trôi khi lượng ăn lệch chỉ tiêu** (lỗ #2 của đợt soát: ăn đều 2700 kcal khi mức duy trì thật là 2500 thì chỉ tiêu tụt về sàn 1500 sau 8 tuần).
    - Thêm câu hỏi một chạm "Tuần qua bạn ăn so với chỉ tiêu thế nào?".
    - Mức duy trì học được nằm trong ±15% ước tính theo công thức.
    - Trần thâm hụt đo trên mức lớn hơn giữa mức duy trì đang dùng và ước tính theo công thức.
    - Năm mô phỏng ghim số D1–D5; W5 tính lại.
-   - Task 2, 3, 5, 7, 8, 10, 11, 12.
+   - Task 1 (spec §7.7, §12, §14), Task 2, 3, 5, 7, 8, 10, 11, 12; Review Focus #5.
 3. **Nhật ký vòng eo** (lỗ #3; quyết định số 4 của chủ dự án: theo dõi tiến độ bằng cân, eo và sức tạ). Thay cho "sửa một số eo trong Cài đặt":
    - mỗi ngày địa phương một số đo, có lời dặn cách đo, nhắc đo lại sau 14 ngày;
-   - hỏi lại khi lệch quá 3 cm so với lần đo trong 14 ngày trước;
+   - hỏi lại khi lệch quá 3 cm so với lần đo trong 35 ngày trước (chưa có lần đo nào thì so với số lúc đăng ký);
    - xu hướng eo trên Tiến độ; bảng nằm trong cùng migration `0006`.
-   - Task 2, 4, 6b, 7, 8, 10, 13, 14.
+   - Task 1 (spec §12, §14), Task 2, 4, 6b, 7, 8, 10, 13, 14.
 4. **Giảm cân mà giữ được sức là thành công** (lỗ #4; spec §8.2 bước 1, research 02 §5.8).
    - Khi mục tiêu là "lose", e1RM đi ngang không kích hoạt giảm tạ 10% hay đổi bài.
-   - Chỉ một lần giảm thật (cả 3 lần tập gần nhất thấp hơn mức tốt nhất trước đó từ 5% trở lên) mới giảm tạ, và không bao giờ đổi bài.
-   - Task 16 (mới).
+   - Chỉ một lần giảm thật (cả 3 lần tập gần nhất thấp hơn trung vị các lần tập trước đó trong cửa sổ từ 5% trở lên) mới giảm tạ, và không bao giờ đổi bài.
+   - Task 1 (spec §8.2), Task 16 (mới).
 5. **Các số "chờ chủ dự án" theo spec** (ruling P3):
    - `palMax` 2,4 → 2,1; ăn dư tối đa 20% → 10%; đạm và béo giữ như spec §8.1;
    - T5, T7 và P4 tính lại;
    - vẫn là lựa chọn của Claude: "gầy", "thâm hụt nhẹ" 0,25%/tuần, đạm tối đa 0,8 g/kg khi có bệnh thận.
+
+Goal, Architecture và Spec ở đầu plan cập nhật theo các mục trên.
 
 ## Global Constraints
 
@@ -129,7 +131,7 @@ export const CHECKIN = {
   minLast7: 4, minPoints: 8, gapDays: 7, transitionDays: 7, largeChangeKcal: 300,
   maintenanceBand: 0.15, // learned maintenance stays within ±15 % of the formula estimate [Claude]
 } as const;
-export const WAIST = { minCm: 10, maxCm: 300, confirmCm: 3, confirmDays: 14, remindDays: 14 } as const; // [Claude]
+export const WAIST = { minCm: 10, maxCm: 300, confirmCm: 3, confirmDays: 35, remindDays: 14 } as const; // [Claude] confirmDays covers the 2–4-week cadence the guidance asks for
 export const WARNING = { fastLossPct: 1.5, fastLossLowBmiPct: 1.0, lowBmi: 20, atFloorEvaluations: 3, fastLossEvaluations: 2 } as const;
 export const PROJECTION = { waterKg: 1.0, rateSdKgPerWeek: 0.16, weeks: [4, 8, 12] } as const;
 export const E1RM_GAIN_PCT_4W = { novice: [2, 8], intermediate: [1, 4], advanced: [0, 1.5] } as const;
@@ -169,10 +171,10 @@ export const E1RM_GAIN_PCT_4W = { novice: [2, 8], intermediate: [1, 4], advanced
      - Trần thâm hụt đo trên mức lớn hơn giữa mức duy trì đang dùng và ước tính theo công thức.
      - Lý do: mức duy trì học được bị kéo xuống khi người dùng ăn nhiều hơn chỉ tiêu mà không báo. Nếu sau đó họ ăn đúng chỉ tiêu, thâm hụt so với ước tính công thức vẫn không vượt min(25%, 750 kcal).
      - Ước tính công thức tính ở cân lưu trên dòng chỉ tiêu (`inputs.weightKg`, như macro ở quyết định số 6), không ở cân của hôm nay. `targetsView` truyền `priorKcal` đó khi kẹp lại lúc đọc. Nếu không, xu hướng cân nhích 0,05 kg giữa tuần cũng đủ đẩy mức neo qua mốc làm tròn 10 kcal: 2100 thành 2110, và thay đổi của tuần cùng nút Hoàn tác biến mất. Gầy và sàng lọc vẫn lấy theo `ctx` hôm nay.
-  3. (c) `T ≤ 1.1E`. Ghi nhãn `surplus`.
+  3. (c) `T ≤ 1.1·min(E, priorKcal ?? maintenancePrior(ctx).kcal)`. Ghi nhãn `surplus`. Đối xứng với (b): mức duy trì học được bị đẩy lên khi người dùng ăn ít hơn chỉ tiêu mà không báo; nếu sau đó họ ăn đúng chỉ tiêu, phần ăn dư so với ước tính công thức vẫn không vượt 10%.
   4. (d) `T ≥ sàn` (nam 1500, nữ 1200). Ghi nhãn `floor`. Sàn luôn thắng, kể cả (a) và (c).
 
-  Trả về `lo = max(Eref − maxDeficit(Eref), sàn)`, `hi = 1.1E` và danh sách `bound` các bước đã thật sự đổi giá trị (theo thứ tự trên). `clampTarget` không làm tròn; nơi gọi làm tròn `round10` đúng một lần ở cuối, nên một giới hạn có thể lệch tối đa 5 kcal.
+  Trả về `lo = max(Eref − maxDeficit(Eref), sàn)`, `hi = 1.1·min(E, prior)` và danh sách `bound` các bước đã thật sự đổi giá trị (theo thứ tự trên). `clampTarget` không làm tròn; nơi gọi làm tròn `round10` đúng một lần ở cuối, nên một giới hạn có thể lệch tối đa 5 kcal.
 - **Macro** (`T` là chỉ tiêu đã làm tròn):
   - `refKg = BMI < 30 ? W : 25 × (H/100)²`;
   - g đạm mỗi kg: 0.8 nếu `noHighProtein`; ngược lại 2.4 nếu `r < 0` và gầy, 2.0 nếu `r < 0`, còn lại 1.6;
@@ -208,7 +210,7 @@ trendRate(series): D = last point; P = point at D − 14 days; null if P is miss
 **Mô hình.** Không có nhật ký ăn, nên lượng ăn được xấp xỉ bằng chỉ tiêu đã áp dụng hằng ngày. `E` là "mức duy trì theo cách bạn bám chỉ tiêu"; đây là chế độ dự phòng mà research 02 §1.4 gọi là "phương trình + huấn luyện chỉ theo xu hướng cân". Giả định "ăn bằng chỉ tiêu" sai khi người dùng ăn lệch mà không báo; ba chốt chặn là câu hỏi tự báo ăn (`intake_off`), khoảng ±15% quanh ước tính công thức (`recheck`) và trần thâm hụt đo trên `max(E, ước tính công thức)` (bước (b) của chuỗi kẹp). `targetAt(records, d)` = `targetKcal` của dòng chưa hoàn tác mới nhất (theo thứ tự chèn) có `effectiveFrom ≤ d`.
 
 ```
-evaluateWeek(m, records, weighIns, ctx, intake = {})   // m = Monday "YYYY-MM-DD"; intake: answers keyed by the Monday of the week they describe;
+evaluateWeek({ monday: m, records, weighIns, ctx, intake = {} })   // m = Monday "YYYY-MM-DD"; intake: answers keyed by the Monday of the week they describe;
                                                       // every inputs object also carries weightKg: ctx.weightKg
 prev = last record with undone = false; lcd = prev.largeChangeDay
 if ctx.limits.noCalorieDeficit:                   // freeze, research A9; never below the learned maintenance
@@ -292,7 +294,7 @@ band at t = 4, 8, 12 weeks only: { weeks, low: goal = lose ? max(c − h, 18.5·
    - Cân và vòng eo chỉ nhập cho hôm nay, không nhập bù ngày cũ; nhập lại trong ngày thì thay số cũ.
    - Vòng eo có nhật ký riêng (`waist_logs`), đo trên Tiến độ; Cài đặt không còn ô vòng eo.
    - Mọi chỗ dùng vòng eo đọc `latestWaist(logs, profiles.waist_cm)`, cùng kiểu `currentWeight(weighIns, profiles.weight_kg)`. Một nguồn duy nhất, không phải đồng bộ hai nơi; `profiles.waist_cm` chỉ còn là số lúc đăng ký.
-   - Ngưỡng hỏi lại: lệch quá 3 cm so với lần đo trong 14 ngày trước; chưa lưu cho tới khi người dùng xác nhận. Đây là heuristic của Claude (`WAIST.confirmCm`), chỉ để bắt lần đo sai chỗ, vì một số eo sai có thể lật cờ "gầy" (trần giảm 0,7 ↔ 1,0%/tuần, đạm 2,4 ↔ 2,0 g/kg).
+   - Ngưỡng hỏi lại: lệch quá 3 cm so với lần đo trong 35 ngày trước (chưa có lần đo nào thì so với số lúc đăng ký; 35 ngày phủ nhịp đo 2–4 tuần mà lời dặn yêu cầu); chưa lưu cho tới khi người dùng xác nhận. Đây là heuristic của Claude (`WAIST.confirmCm`), chỉ để bắt lần đo sai chỗ, vì một số eo sai có thể lật cờ "gầy" (trần giảm 0,7 ↔ 1,0%/tuần, đạm 2,4 ↔ 2,0 g/kg).
    - Nhắc đo lại sau 14 ngày, vì research 02 §4.6 khuyên 2–4 tuần một lần.
 6. **Macro dùng cân lưu trên dòng chỉ tiêu** (`inputs.weightKg`), để chỉ tiêu không nhảy theo từng lần cân trong tuần.
 7. **e1RM trên Tiến độ** dùng `bestOf` (RIR bỏ trống tính như 0, bỏ hiệp 0 lần), không dùng `sessionE1rm` của luật chững (luật đó bỏ hiệp thiếu RIR).
@@ -308,14 +310,16 @@ band at t = 4, 8, 12 weeks only: { weeks, low: goal = lose ? max(c − h, 18.5·
     - Chạm mép thì E dừng ở mép, dòng có status `recheck` và màn hình hỏi "Kiểm tra lại".
     - Ở mép, chỉ tiêu không bao giờ giảm (giữ, theo brief). Chỉ tiêu vẫn có thể tăng nếu chuỗi kẹp đòi; lần tăng đó hiện như thay đổi của tuần nhưng không có Hoàn tác, vì hoàn tác sẽ trả lại thâm hụt lớn hơn (lệch có chủ ý so với spec §7.7 "kèm nút Hoàn tác").
     - Giữ cứng cả hai phía thì sai: người ăn đúng chỉ tiêu mà mức duy trì thật 3400 (công thức 2801) bị giữ ở 2510, thiếu 890 kcal so với mức duy trì thật, vượt trần 750.
-    - Không có mép trên cũng sai: người tăng cân ăn 2400 kcal mà không báo bị đẩy chỉ tiêu 2720 → 3700 sau 14 tuần; có mép trên thì dừng ở 3080.
+    - Không có mép trên cũng sai: người tăng cân ăn 2400 kcal mà không báo bị đẩy chỉ tiêu 2720 → 3700 sau 14 tuần; có mép trên thì E dừng ở 1,15 lần ước tính, và trần ăn dư đo trên min(E, ước tính) giữ chỉ tiêu ≤ 1,1 lần ước tính (2810 với T5).
     - Đường nâng cấp: người ăn đúng mà công thức lệch quá 15% sẽ đứng ở mép (W5). Khi có vài câu trả lời "Gần đúng" liên tiếp thì dời tâm khoảng về E học được.
 11. **Trần thâm hụt đo trên `max(E, ước tính công thức)`** (2026-10-29).
     - Chỉ có khoảng ±15% thì chưa đủ an toàn. Mô phỏng người ăn nhiều hơn chỉ tiêu khi công thức đúng: chỉ tiêu đi xuống 1980 trong khoảng, ăn đúng 1980 là thâm hụt 821 kcal so với 2801, vượt 25%.
     - Có neo thì chỉ tiêu không bao giờ dưới `P − maxDeficit(P)` (với user A: 2801 − 700 = 2101; sai số làm tròn ≤ 5 kcal), dù E học được thấp tới đâu.
-    - Giá phải trả: người ăn đúng chỉ tiêu mà mức duy trì thật thấp hơn công thức trên ~9% (user A, giảm 0,5%/tuần) giảm chậm hơn mục tiêu (W5: dừng ở 2100–2110 thay vì 1760). Với W1–W4b (thấp hơn 10,7%), mọi số ghim không đổi: mức neo (khoảng 2075–2098 khi cân giảm dần) chỉ chạm bên trong vùng chết 50 kcal quanh 2100.
-12. **Luật chững khi giảm cân** (Task 16): ngưỡng "giảm thật" là cả 3 lần tập gần nhất thấp hơn mức tốt nhất trước đó ít nhất 5%.
+    - Giá phải trả: người ăn đúng chỉ tiêu mà mức duy trì thật thấp hơn `P − maxDeficit(P) − |b|` giảm chậm hơn mục tiêu. Với user A ở 0,5%/tuần là thấp hơn công thức trên ~9% (W5: dừng ở 2100–2110 thay vì 1760); ở 1%/tuần thì mọi người có mức duy trì thật dưới công thức đều bị ảnh hưởng (mức thật 0,955P ≈ 2675 chỉ được thâm hụt 574 thay vì 669). Mifflin ước tính cao hơn trung bình nhóm người Việt khoảng 3,5–5% (`docs/research/raw/part2-formulas.md`), nên đây là trường hợp thường gặp, không hiếm. Với W1–W4b (thấp hơn 10,7%), mọi số ghim không đổi: mức neo (khoảng 2075–2098 khi cân giảm dần) chỉ chạm bên trong vùng chết 50 kcal quanh 2100.
+    - Người tăng cân có mức duy trì thật cao hơn công thức sẽ tăng chậm hơn mục tiêu (cùng kiểu W5), vì trần ăn dư ở bước (c) đo trên `min(E, ước tính công thức)`.
+12. **Luật chững khi giảm cân** (Task 16): ngưỡng "giảm thật" là cả 3 lần tập gần nhất thấp hơn trung vị các lần tập trước đó trong cửa sổ từ 5% trở lên.
     - 5% lớn hơn sai số đo lại 1RM (Grgic 2020: trung vị 4,2%) và trùng mốc "hiệu suất giảm ≥ 5%" của research 02 §5.8.
+    - So với mức cao nhất thì một người đi ngang với nhiễu 4% bị giảm tạ nhầm 11–19% mỗi lần xét (6–9 điểm); so với trung vị thì dưới 2%.
     - Đòi cả 3 lần, nên một buổi kém không đủ.
     - Không bao giờ đổi bài khi đang giảm cân: đổi bài làm mất chuỗi e1RM, mà chuỗi này chính là thước đo thành công của giai đoạn giảm cân.
     - Đếm bài chững cho giảm tải phản ứng giữ như Phần 1.
@@ -346,7 +350,7 @@ Vẫn là lựa chọn của Claude, mỗi mục đổi được bằng một h�
 
    Test: Task 4, Task 5 (W7, W8), Task 10, Task 13.
 4. **Sàng lọc đổi giữa tuần** (mang thai, cho con bú), hoặc không có hay hỏng hàng sàng lọc: lần GET kế tiếp đã không còn thâm hụt, không đợi tới thứ Hai. Thiếu hàng hoặc `limits: []` thì coi như không giới hạn. Test: Task 8.
-5. **Đổi mục tiêu hoặc tốc độ giữa tuần**, kể cả đổi hai lần trong một ngày: chỉ tiêu mới có hiệu lực ngay, không bị trần ±150; Hoàn tác của tuần bị khoá; 3 tuần sau mới chỉnh tiếp. Câu trả lời "Tuần qua bạn ăn so với chỉ tiêu thế nào?" đến sau Hoàn tác hoặc sau khi đổi mục tiêu: chỉ được lưu, không làm lại dòng đã hoàn tác, và đổi câu trả lời qua lại cho cùng một kết quả. Test: Task 8, Task 5 (W9).
+5. **Đổi mục tiêu hoặc tốc độ giữa tuần**, kể cả đổi hai lần trong một ngày: chỉ tiêu mới có hiệu lực ngay, không bị trần ±150; Hoàn tác của tuần bị khoá; 3 tuần sau mới chỉnh tiếp. Câu trả lời "Tuần qua bạn ăn so với chỉ tiêu thế nào?" đến sau Hoàn tác hoặc sau khi đổi mục tiêu: chỉ được lưu, không làm lại dòng đã hoàn tác, và đổi câu trả lời qua lại cho cùng một kết quả. Test: Task 8 (đổi mục tiêu, Hoàn tác, câu trả lời sau Hoàn tác, câu trả lời sau khi đổi mục tiêu), Task 5 (W9).
 
 ---
 
@@ -371,10 +375,10 @@ Vẫn là lựa chọn của Claude, mỗi mục đổi được bằng một h�
   | §7.3 | Sau "nhập số lần thực tế và 'còn mấy lần nữa' (RIR)" thêm: "Bài có tạ bắt buộc chọn RIR (một chạm 0–5+) trước khi bấm Xong hiệp; bài tự trọng lượng và bật nhảy thì không bắt buộc [Chủ dự án 2026-10-29]." |
   | §7.5, §8.4 | Thêm dòng đầu: "Để sau, không làm trong v1." |
   | §7.6 | Thêm: "Phần 2 làm riêng phần cân nặng: một lần cân cho mỗi ngày theo giờ Việt Nam, cân lại trong ngày thì thay số cũ." |
-  | §7.7 | Tiêu đề "(tối Chủ nhật — [Claude])" → "(lần mở app đầu tiên từ thứ Hai — [Claude, Phần 2])". Bỏ "calo trung bình và mức tuân thủ". "TDEE ước tính" → "mức duy trì ước tính theo xu hướng cân". Thời điểm → "tính ở lần mở app đầu tiên từ thứ Hai 00:00 (+07), dùng cân tới hết Chủ nhật; tuần không mở app thì không chỉnh bù". Thêm: "Câu hỏi một chạm 'Tuần qua bạn ăn so với chỉ tiêu thế nào?' (Ít hơn / Gần đúng / Nhiều hơn; không trả lời thì coi là gần đúng). Ít hơn hoặc nhiều hơn thì giữ chỉ tiêu và không dùng cân của tuần đó để chỉnh. Mức duy trì học được nằm trong ±15% ước tính theo công thức; chạm mép thì không hạ chỉ tiêu và nhờ người dùng kiểm tra lại [Claude, Phần 2]." |
+  | §7.7 | Tiêu đề "(tối Chủ nhật — [Claude])" → "(lần mở app đầu tiên từ thứ Hai — [Claude, Phần 2])". Bỏ "calo trung bình và mức tuân thủ". "TDEE ước tính" → "mức duy trì ước tính theo xu hướng cân". Thời điểm → "tính ở lần mở app đầu tiên từ thứ Hai 00:00 (+07), dùng cân tới hết Chủ nhật; tuần không mở app thì không chỉnh bù". Thêm: "Câu hỏi một chạm 'Tuần qua bạn ăn so với chỉ tiêu thế nào?' (Ít hơn / Gần đúng / Nhiều hơn; không trả lời thì coi là gần đúng). Ít hơn hoặc nhiều hơn thì giữ chỉ tiêu và không dùng cân của tuần đó để chỉnh. Mức duy trì học được nằm trong ±15% ước tính theo công thức; chạm mép thì không hạ chỉ tiêu và nhờ người dùng kiểm tra lại [Claude, Phần 2]. Khi mức duy trì học được chạm mép trên, lần nâng chỉ tiêu đó hiện như thay đổi của tuần nhưng không có nút Hoàn tác, vì hoàn tác sẽ trả lại thâm hụt lớn hơn [Claude, Phần 2]." |
   | §8.1 | Thay các gạch đầu dòng TDEE ban đầu, TDEE thích nghi, tốc độ, giới hạn, sàn bằng nội dung mục "Định nghĩa và hằng số" của plan này (giữ dòng "Không cộng calo hoạt động của Apple…"). |
-  | §8.2 | Gạch "Chững": sau "→ deload" thêm "Khi mục tiêu là giảm cân, e1RM đi ngang là thành công: không giảm tạ, không đổi bài. Chỉ khi cả 3 lần tập gần nhất thấp hơn mức tốt nhất trước đó ít nhất 5% thì giảm tạ 10%, và không đổi bài [Claude, Phần 2]." |
-  | §8.5 | "Phát hiện chững cân… ghi ăn ≥ 80%…" → "Không có cảnh báo chững riêng: bộ chỉnh tuần là phản ứng với chững; tuần đặc biệt (Tết, đám cưới) thì bấm Hoàn tác để giữ chỉ tiêu tuần đó; các lần cân của tuần đó vẫn nằm trong cửa sổ 28 ngày (Huber chỉ giảm ảnh hưởng của vài ngày lệch), nên các tuần sau Forge có thể đề xuất lại." |
+  | §8.2 | Gạch "Chững": sau "→ deload" thêm "Khi mục tiêu là giảm cân, e1RM đi ngang là thành công: không giảm tạ, không đổi bài. Chỉ khi cả 3 lần tập gần nhất thấp hơn trung vị các lần tập trước đó ít nhất 5% thì giảm tạ 10%, và không đổi bài [Claude, Phần 2]." |
+  | §8.5 | "Phát hiện chững cân… ghi ăn ≥ 80%…" → "Không có cảnh báo chững riêng: bộ chỉnh tuần là phản ứng với chững. Tuần đặc biệt (Tết, đám cưới): trả lời 'Nhiều hơn' (hoặc 'Ít hơn') ở câu hỏi 'Tuần qua bạn ăn so với chỉ tiêu thế nào?' thì Forge giữ chỉ tiêu và bỏ các lần cân của tuần đó khỏi mọi lần chỉnh sau. Không trả lời thì các lần cân đó vẫn nằm trong cửa sổ 28 ngày (Huber chỉ giảm ảnh hưởng của vài ngày lệch) [Claude, Phần 2]." |
   | §8.7 | "không thâm hụt quá mức nhẹ khi chưa có xác nhận của bác sĩ" → "không thâm hụt quá mức nhẹ (mức nhẹ = giảm tối đa 0,25% cân nặng mỗi tuần); giới hạn này luôn áp khi dùng insulin hoặc sulfonylurea; nút 'Bác sĩ đã đồng ý' của Phần 1 là xác nhận cho tập luyện, không gỡ giới hạn này". "không áp dụng mức đạm cao" → "đạm tối đa 0,8 g/kg (KDIGO 2024: bệnh thận mạn giai đoạn 3–5 chưa lọc máu); mức phù hợp, nhất là khi đang lọc máu, do bác sĩ quyết định". |
   | §9 | "Phần 2 làm bộ đánh giá cho việc tách món từ chữ." → "Bộ đánh giá tách món từ chữ làm cùng ghi món (để sau)." |
   | §11 | "Biểu đồ dùng Recharts" → "Biểu đồ vẽ bằng SVG inline, không thêm thư viện." |
@@ -451,7 +455,7 @@ Vẫn là lựa chọn của Claude, mỗi mục đổi được bằng một h�
 |---|---|---|---|---|
 | `energy.maintenance` | Mức duy trì | MIFFLIN, NNR_2023 | `kcal, prior, rmr, pal, low, high` | RMR theo Mifflin-St Jeor nhân hệ số vận động (PAL). NNR 2023 cộng 0,025 vào PAL cho mỗi giờ vận động vừa mỗi tuần; Forge tính giờ tập tạ là vận động vừa và giữ PAL trong khoảng 1,4–2,1. NNR 2023: nhu cầu của từng người có thể lệch ít nhất 2 MJ, khoảng 480 kcal mỗi ngày. "RMR của bạn khoảng {rmr} kcal, PAL {pal}, nên ước tính ban đầu là {prior} kcal." "Ba phương trình Mifflin, Henry và Ganpule cho khoảng {low}–{high} kcal." "Mức duy trì Forge đang dùng là {kcal} kcal." Công thức chỉ đúng trung bình nên Forge chỉnh lại theo xu hướng cân mỗi tuần. Không cộng calo hoạt động của đồng hồ hay Apple. |
 | `energy.rate` | Tốc độ thay đổi cân | HELMS_2014, `forge("giảm tối đa 1% cân nặng/tuần, 0,7% khi gầy; tăng tối đa 0,5%/tuần, 0,25% khi tập trên 3 năm; 7.700 kcal mỗi kg")` | `direction, ratePct, kgPerWeek, balance` | Helms 2014: giảm 0,5–1% cân nặng mỗi tuần giúp người tập tạ giữ cơ. "Mục tiêu của bạn là {direction} khoảng {ratePct}% cân nặng mỗi tuần, tức khoảng {kgPerWeek} kg." "Tốc độ này cần chênh khoảng {balance} kcal mỗi ngày so với mức duy trì." "Với mục tiêu thể trạng đẹp, chỉ tiêu bằng mức duy trì." |
-| `energy.caps` | Giới hạn an toàn | JENSEN_2014, `forge("thâm hụt tối đa min(25% mức duy trì; 750 kcal), đo trên mức lớn hơn giữa mức duy trì đang dùng và ước tính theo công thức; 500 kcal khi gầy hoặc không giảm cân; ăn dư tối đa 10%; sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần hai tuần liền, ở mức sàn quá 2 tuần, hoặc BMI dưới 20 mà vẫn giảm cân; BMI dưới 18,5 thì không đặt thâm hụt")` | `floor, gap` | Hướng dẫn AHA/ACC/TOS 2013 kê 1.200–1.500 kcal (nữ) và 1.500–1.800 kcal (nam) cho người thừa cân đang giảm cân; Forge lấy đầu dưới làm sàn. "Sàn của bạn là {floor} kcal." "Sau các giới hạn an toàn, chỉ tiêu hôm nay chênh {gap} kcal so với mức duy trì." Sàn luôn thắng mọi giới hạn khác. Khi mức duy trì Forge học được thấp hơn ước tính theo công thức, trần thâm hụt vẫn tính theo ước tính theo công thức, để khi bạn ăn đúng chỉ tiêu thì thâm hụt không vượt trần. |
+| `energy.caps` | Giới hạn an toàn | JENSEN_2014, `forge("thâm hụt tối đa min(25% mức duy trì; 750 kcal), đo trên mức lớn hơn giữa mức duy trì đang dùng và ước tính theo công thức; 500 kcal khi gầy hoặc không giảm cân; ăn dư tối đa 10%, đo trên mức nhỏ hơn giữa mức duy trì đang dùng và ước tính theo công thức; sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần hai tuần liền, ở mức sàn quá 2 tuần, hoặc BMI dưới 20 mà vẫn giảm cân; BMI dưới 18,5 thì không đặt thâm hụt")` | `floor, gap` | Hướng dẫn AHA/ACC/TOS 2013 kê 1.200–1.500 kcal (nữ) và 1.500–1.800 kcal (nam) cho người thừa cân đang giảm cân; Forge lấy đầu dưới làm sàn. "Sàn của bạn là {floor} kcal." "Sau các giới hạn an toàn, chỉ tiêu hôm nay chênh {gap} kcal so với mức duy trì." Sàn luôn thắng mọi giới hạn khác. Khi mức duy trì Forge học được thấp hơn ước tính theo công thức, trần thâm hụt vẫn tính theo ước tính theo công thức, để khi bạn ăn đúng chỉ tiêu thì thâm hụt không vượt trần. |
 | `protein.target` | Đạm mỗi ngày | MORTON_2018, LONGLAND_2016 | `gPerKg, grams, perMeal` | Morton 2018: lợi ích của đạm với cơ khi tập tạ chững lại ở khoảng 1,6 g/kg. Longland 2016: khi thâm hụt nhiều, 2,4 g/kg giữ và tăng khối nạc tốt hơn 1,2 g/kg. Mức của Forge: 1,6 khi ăn duy trì hoặc dư; 2,0 khi thâm hụt; 2,4 khi gầy và đang giảm cân (mức này vượt khuyến nghị dài hạn tối đa 2 g/kg của Viện Dinh dưỡng). Khi có bệnh thận, mức đạm Forge đưa ra là mức tối đa, không phải mức bắt buộc. "Hôm nay bạn cần khoảng {grams} g đạm ({gPerKg} g/kg)." "Chia ít nhất 3–4 bữa, mỗi bữa khoảng {perMeal} g." |
 | `macros.split` | Béo, tinh bột, chất xơ | THOMAS_2016, `forge("béo 27% năng lượng, tối thiểu 0,5 g/kg; tinh bột là phần còn lại; chất xơ 14 g mỗi 1.000 kcal, tối thiểu 21 g (nam), 18 g (nữ), 20/17 g từ 50 tuổi")` | `fat, carb, fiber, fiberMin` | Thomas 2016 (ACSM/AND/DC): tinh bột là nhiên liệu chính cho buổi tập; chất béo theo khuyến nghị sức khỏe chung (câu không có số). Viện Dinh dưỡng khuyên tinh bột chiếm 50–65% năng lượng; khi ăn nhiều đạm để giảm cân thì phần này thường thấp hơn. Mức béo 27% của Forge cao hơn trần 25% năng lượng mà Viện Dinh dưỡng khuyên. "Hôm nay: béo {fat} g, tinh bột {carb} g, chất xơ ít nhất {fiberMin} g, tốt nhất {fiber} g." |
 | `safety.limits` | Giới hạn theo sức khỏe | KDIGO_2024, `forge("mang thai hoặc cho con bú: không thâm hụt; insulin/sulfonylurea: giảm tối đa 0,25%/tuần; bệnh thận: đạm tối đa 0,8 g/kg")` | — | KDIGO 2024: người lớn bệnh thận mạn giai đoạn 3–5 chưa lọc máu nên giữ khoảng 0,8 g đạm mỗi kg. Nếu đang lọc máu, hãy theo mức đạm bác sĩ dặn. Liệt kê ba quy tắc sàng lọc. Xác nhận 'Bác sĩ đã đồng ý' lúc sàng lọc chỉ dành cho tập luyện, không gỡ giới hạn khi dùng insulin hoặc sulfonylurea. Mức phù hợp do bác sĩ quyết định. Forge hỗ trợ tập luyện và dinh dưỡng, không thay tư vấn y tế. |
@@ -466,7 +470,7 @@ Vẫn là lựa chọn của Claude, mỗi mục đổi được bằng một h�
 | `progress.lean_gain_range` | Tăng cơ nhanh cỡ nào? | BENITO, HELMS_2023 | `rate` | App không đo được cơ. Benito 2020: các chương trình tập tạ dài trung bình khoảng 10 tuần làm khối cơ nam giới tăng trung bình khoảng 1,5 kg (1,3–1,8). Helms 2023: ở người đã tập, ăn dư nhiều hơn chủ yếu thêm mỡ. "Tốc độ tăng cân mục tiêu của bạn là {rate}% cân nặng mỗi tuần." Theo dõi cả vòng eo và e1RM. |
 | `progress.cut_expectation` | Giảm cân mà vẫn giữ sức | MURPHY, GARTHE_2011 | `rate` | Murphy 2022: thâm hụt khoảng 500 kcal/ngày làm mất mức tăng khối nạc khi tập tạ, nhưng sức mạnh vẫn tăng tương đương. Garthe 2011: nhóm giảm khoảng 0,7%/tuần tăng khối nạc khoảng 2%, nhóm giảm khoảng 1%/tuần thì không. Giữ được mức tạ là kết quả tốt. "Tốc độ giảm mục tiêu của bạn là {rate}% cân nặng mỗi tuần." |
 | `body.measures` | BMI và vòng eo | TRAN_2026, SATTAR_2026 | `bmi, whtr` | Ngưỡng BMI của Bộ Y tế 2022: dưới 18,5 thiếu cân, 18,5–22,9 bình thường, 23–24,9 thừa cân, từ 25 béo phì. NICE: tỉ lệ eo/chiều cao nên dưới 0,5. "BMI của bạn là {bmi}." "Tỉ lệ eo/chiều cao của bạn là {whtr}." Chỉ số chỉ để theo dõi, không chấm điểm ngoại hình. |
-| `body.waist` | Đo vòng eo | `forge("đo 2–4 tuần một lần, so sánh qua ít nhất 8–12 tuần; hỏi lại khi lệch quá 3 cm so với lần đo trong 14 ngày trước")` | `cm` | Cách đo: ở giữa xương sườn dưới cùng và mào chậu (xương hông), buổi sáng, sau khi thở ra bình thường; đo 2 lần rồi lấy trung bình. Luôn đo ở cùng một chỗ, vì đổi chỗ đo làm số đo lệch. Vòng eo đổi chậm, nên Forge nhắc đo lại sau vài tuần và chỉ so sánh qua nhiều tuần. Số đo lệch nhiều so với lần đo gần đây thì Forge hỏi lại trước khi lưu. "Vòng eo gần nhất của bạn là {cm} cm." Vòng eo dùng cho tỉ lệ eo/chiều cao, và cùng BMI quyết định Forge có coi bạn là người gầy khi giảm cân hay không. |
+| `body.waist` | Đo vòng eo | `forge("đo 2–4 tuần một lần, so sánh qua ít nhất 8–12 tuần; hỏi lại khi lệch quá 3 cm so với lần đo trong 35 ngày trước (chưa có lần đo nào thì so với số lúc đăng ký)")` | `cm` | Cách đo: ở giữa xương sườn dưới cùng và mào chậu (xương hông), buổi sáng, sau khi thở ra bình thường; đo 2 lần rồi lấy trung bình. Luôn đo ở cùng một chỗ, vì đổi chỗ đo làm số đo lệch. Vòng eo đổi chậm, nên Forge nhắc đo lại sau vài tuần và chỉ so sánh qua nhiều tuần. Số đo lệch nhiều so với lần đo gần đây thì Forge hỏi lại trước khi lưu. "Vòng eo gần nhất của bạn là {cm} cm." Vòng eo dùng cho tỉ lệ eo/chiều cao, và cùng BMI quyết định Forge có coi bạn là người gầy khi giảm cân hay không. |
 
 - [ ] **Step 1: Viết test lỗi** (thêm vào `evidence.test.ts`; các test sẵn có đã kiểm 1–2 nguồn và thân không param cho mọi id)
 
@@ -626,6 +630,8 @@ it("clamps the weekly step first and lets the floor win last", () => {
   expect(anchored.kcal).toBeCloseTo(2100.75, 6); expect(anchored.lo).toBeCloseTo(2100.75, 6); expect(anchored.bound).toEqual(["deficit"]);
   const surplus = clampTarget(3000, { maintenanceKcal: 2553, prevKcal: null, exemptStep: true, ctx: G });
   expect(surplus.kcal).toBeCloseTo(2808.3, 6); expect(surplus.bound).toEqual(["surplus"]); // 10 % of the maintenance in use
+  // a learned maintenance above the formula: the surplus cap is measured on the formula estimate (2553 for G)
+  expect(clampTarget(3300, { maintenanceKcal: 2900, prevKcal: null, exemptStep: true, ctx: G }).kcal).toBeCloseTo(2808.3, 6);
 });
 it("reads screening limits defensively", () => {
   expect(nutritionLimits(undefined)).toEqual(NONE); expect(nutritionLimits({ limits: [], answers: {} })).toEqual(NONE);
@@ -669,10 +675,11 @@ it("follows the spec for the numbers that waited on the owner (ruling P3)", () =
 
 ```ts
 export interface WaistLog { day: string; cm: number }
-export type WaistResult = { saved: true; waist: WaistLog } | { saved: false; previous: WaistLog }; // POST /api/waist (Task 8)
+export type WaistResult = { saved: true; waist: WaistLog } | { saved: false; previous: WaistLog | { day: null; cm: number } }; // POST /api/waist (Task 8); day null = the profile waist
 export function latestWaist(logs: readonly WaistLog[], fallbackCm: number | null): number | null; // newest day wins; no log → fallback
-// The newest log before `day` when it is at most WAIST.confirmDays old and |cm − its cm| > WAIST.confirmCm; otherwise null.
-export function waistToConfirm(logs: readonly WaistLog[], day: string, cm: number): WaistLog | null;
+// The newest log before `day` when it is at most WAIST.confirmDays old, or, with no log, the profile waist (`fallbackCm`),
+// when |cm − its cm| > WAIST.confirmCm; otherwise null.
+export function waistToConfirm(logs: readonly WaistLog[], day: string, cm: number, fallbackCm: number | null): WaistLog | { day: null; cm: number } | null;
 export type WeighInStatus = "ok" | "confirmed" | "excluded";
 export interface WeighIn { day: string; kg: number; status: WeighInStatus }
 export function accepted(weighIns: readonly WeighIn[]): WeighIn[];
@@ -725,14 +732,16 @@ it("handles 0, 1 and 2 weigh-ins without a trend", () => {
   expect(currentWeight(E1, 80)).toBeCloseTo(79.7579, 4);
   expect([29.99, 30, 250, 250.01].map(isPlausibleWeight)).toEqual([false, true, true, false]);
 });
-it("reads the newest waist and asks before a jump of more than 3 cm within 14 days", () => {
+it("reads the newest waist and asks before a jump of more than 3 cm within 35 days", () => {
   const logs: WaistLog[] = [{ day: "2026-11-20", cm: 86.5 }, { day: "2026-11-02", cm: 88 }]; // any order
   expect(latestWaist(logs, 90)).toBe(86.5); expect(latestWaist([], 90)).toBe(90); expect(latestWaist([], null)).toBeNull();
-  expect(waistToConfirm(logs, "2026-12-01", 83.4)).toEqual({ day: "2026-11-20", cm: 86.5 }); // 3.1 cm in 11 days
-  expect(waistToConfirm(logs, "2026-12-01", 83.5)).toBeNull(); // exactly 3 cm
-  expect(waistToConfirm(logs, "2026-12-05", 80)).toBeNull(); // 15 days back: no question
-  expect(waistToConfirm(logs, "2026-11-20", 83)).toBeNull(); // a same-day re-measure compares with 11-02, 18 days back
-  expect(waistToConfirm([], "2026-11-20", 60)).toBeNull(); // the profile number is not a log
+  expect(waistToConfirm(logs, "2026-12-01", 83.4, 90)).toEqual({ day: "2026-11-20", cm: 86.5 }); // 3.1 cm in 11 days
+  expect(waistToConfirm(logs, "2026-12-01", 83.5, 90)).toBeNull(); // exactly 3 cm
+  expect(waistToConfirm(logs, "2026-12-05", 80, 90)).toEqual({ day: "2026-11-20", cm: 86.5 }); // 15 days back: still asks
+  expect(waistToConfirm(logs, "2026-12-26", 80, 90)).toBeNull(); // 36 days back
+  expect(waistToConfirm(logs, "2026-11-20", 83, 90)).toEqual({ day: "2026-11-02", cm: 88 }); // same-day re-measure compares with 11-02, 18 days back
+  expect(waistToConfirm([], "2026-11-20", 60, 88)).toEqual({ day: null, cm: 88 }); // no log: the profile waist
+  expect(waistToConfirm([], "2026-11-20", 60, null)).toBeNull();
 });
 ```
 
@@ -916,7 +925,7 @@ it("D3: one off-target week holds its Monday and restarts the window after it", 
   expect(rs[4]!.inputs).toMatchObject({ readyFrom: "2026-12-07" });
   expect(rs[5]!.inputs).toMatchObject({ windowStart: "2026-11-23" });
 });
-it("D4: with daily weigh-in noise an adherent user's target only moves down, toward 2500 − 440", () => {
+it("D4: with seeded daily weigh-in noise (one pinned series) an adherent user ends near 2500 − 440 without a recheck", () => {
   // Gaussian σ 0.5 kg (research 02 §1.3), seed 1 of a mulberry32 generator, rounded to 0.1 kg: generated once, pinned here
   const NOISE = [0.5, 0.6, 0, -0.1, 0.7, -0.6, -0.8, 0.5, 0.5, 0.1, 0.3, -1.1, 0.2, 0.2, -0.4, 0.1, -0.4, 0.4, 0, -0.4,
     0, -0.1, 0.4, 0.8, 0.3, 0.8, -0.3, -0.3, 0.1, 0.4, 0.3, 1, -0.1, -0.3, -0.1, -0.4, 0.1, 0.1, 0.5, -0.3,
@@ -924,7 +933,7 @@ it("D4: with daily weigh-in noise an adherent user's target only moves down, tow
     0.1, 0.7, -0.8, -0.1, -0.1, 0.1, -0.2, -0.6, 0.2, 0.7];
   expect(rows(simulate(2500, M, { noise: NOISE }))).toEqual([
     ["2026-11-09", "calibrating", 2360, 2801], ["2026-11-16", "calibrating", 2360, 2801],
-    ["2026-11-23", "on_track", 2360, 2808], // noise hides the first two weeks' loss; the target does not move up
+    ["2026-11-23", "on_track", 2360, 2808], // with this series noise hides the first two weeks' loss; other seeds can move up once before settling
     ["2026-11-30", "adjusted", 2260, 2695], ["2026-12-07", "adjusted", 2180, 2617], ["2026-12-14", "adjusted", 2130, 2562],
     ["2026-12-21", "on_track", 2130, 2526], ["2026-12-28", "on_track", 2130, 2489], ["2027-01-04", "on_track", 2130, 2459],
     ["2027-01-11", "on_track", 2130, 2517],
@@ -1325,9 +1334,9 @@ it("keeps one intake answer per user and week, and one waist per user and local 
 
   Với `PUT /api/intake`: `answer` lạ trả 422; ngược lại `answerIntake(db, userId, now, answer)`.
 
-  Với `POST /api/waist` (không đọc hồ sơ):
+  Với `POST /api/waist` (đọc `profiles.waist_cm` làm mốc khi chưa có số đo nào; chưa có hồ sơ thì mốc là `null`, không trả 409):
   - `cm` ngoài 10–300 trả 422 `{ error: "invalid", message: "Vòng eo phải từ 10 đến 300 cm" }`;
-  - `day = localDate(now)`; `previous = waistToConfirm(mọi số đo eo, day, cm)`;
+  - `day = localDate(now)`; `previous = waistToConfirm(mọi số đo eo, day, cm, profile.waistCm)`;
   - `previous` khác null và không có `confirm: true` thì không ghi gì, trả `{ saved: false, previous }`;
   - ngược lại upsert theo (user, day) và trả `{ saved: true, waist: { day, cm } }`.
 - **`loadTargets`, đúng thứ tự:**
@@ -1430,7 +1439,12 @@ it("asks only once this week has a weekly row, and never redoes an undone change
      adjustedOn1123(); POST /api/targets/undo; PUT { answer: "more" } → targetKcal 2360, weekChange { undone: true },
      intake.answer "more"; the 11-23 weekly row still has status "adjusted" and undone_at set */
 });
-it("stores one waist per local day and asks before a jump of more than 3 cm within 14 days", async () => {
+it("only stores an answer given after a goal change", async () => {
+  /* adjustedOn1123(); clock 2026-11-25T03:00Z; PUT { ...USER_A, goal: "recomp", ratePctPerWeek: 0 }; PUT /api/intake { answer: "more" } →
+     targetKcal 2680, status "calibrating", intake { week: "2026-11-16", answer: "more" }; the 2026-11-23 weekly row still has
+     status "adjusted" and targetKcal 2240; intake_reports has one row for 2026-11-16 */
+});
+it("stores one waist per local day and asks before a jump of more than 3 cm within 35 days", async () => {
   /* clock 2026-11-02T01:00Z; POST /api/waist { cm: 88 } → { saved: true, waist: { day: "2026-11-02", cm: 88 } };
      clock 2026-11-10T01:00Z; POST { cm: 84.5 } → { saved: false, previous: { day: "2026-11-02", cm: 88 } } and still one waist_logs row;
      POST { cm: 84.5, confirm: true } → { saved: true, waist: { day: "2026-11-10", cm: 84.5 } };
@@ -1441,8 +1455,8 @@ it("rejects a waist outside 10–300 cm", async () => {
 });
 it("uses the newest waist log for the lean check", async () => {
   /* PUT { ...USER_A, weightKg: 68, waistCm: 85 } (BMI 22.2, WHtR 0.486: not lean) → GET → targetKcal 2240,
-     macros { proteinG: 136, proteinGPerKg: 2 }; POST /api/waist { cm: 80 } (no earlier log, so no question) →
-     GET → macros { proteinG: 163, proteinGPerKg: 2.4 } (WHtR 0.457: lean); profiles.waist_cm is still 85 */
+     macros { proteinG: 136, proteinGPerKg: 2 }; POST /api/waist { cm: 80 } → { saved: false, previous: { day: null, cm: 85 } } (no log yet: compared with the profile);
+     POST { cm: 80, confirm: true } → GET → macros { proteinG: 163, proteinGPerKg: 2.4 } (WHtR 0.457: lean); profiles.waist_cm is still 85 */
 });
 it("guards the routes", async () => {
   /* no cookie → 401 on all five; no profile → 409 on GET targets/today, POST weigh-ins and PUT intake;
@@ -1805,7 +1819,7 @@ export function LineChart(props: { label: string; line: ChartPoint[]; dots?: Arr
   | Có xu hướng | `Cân xu hướng ${trend} kg`, kèm `, ${giảm\|tăng} ${\|rate\|} kg mỗi tuần` (khi \|rate\| < 0,01 thì `, gần như không đổi`) |
   | Biểu đồ | label "Biểu đồ cân nặng 12 tuần"; x là số ngày tính từ điểm đầu |
   | Có `projection` | `Nếu bám chỉ tiêu, sau 8 tuần cân xu hướng có thể ở khoảng ${low}–${high} kg.` |
-  | Chưa có `projection` | "Forge cần khoảng 3 tuần cân để dự báo." |
+  | Chưa có `projection` | "Chưa có dự báo: Forge cần ít nhất 3 tuần cân đều, và chỉ tiêu không bị giữ vì sàng lọc hay vì đang chờ bạn kiểm tra lại." |
   | Nút | "Vì sao cân xu hướng?" |
   | Đang ẩn số | Chỉ có "Đã ẩn số cân nặng." |
 
@@ -1903,7 +1917,7 @@ Thay bản cũ "ô vòng eo trong Cài đặt" (mục "Điều chỉnh", số 3)
   | Nhãn ô | "Vòng eo (cm)" |
   | Lỗi (chỉ hiện khi đã gõ) | "Nhập vòng eo từ 10 đến 300 cm, ví dụ 82,5." |
   | Nút gửi | "Lưu vòng eo" |
-  | `saved: false` | `Số này lệch hơn 3 cm so với lần đo ngày ${dd/mm} (${previous.cm} cm). Hãy đo lại theo hướng dẫn; nếu đúng là số trên thước, hãy xác nhận.`; nút "Đúng, lưu số này" và "Đo lại" |
+  | `saved: false` | `Số này lệch hơn 3 cm so với lần đo ngày ${dd/mm} (${previous.cm} cm). Hãy đo lại theo hướng dẫn; nếu đúng là số trên thước, hãy xác nhận.`; `previous.day` null thì thay "lần đo ngày ${dd/mm}" bằng "số lúc đăng ký"; nút "Đúng, lưu số này" và "Đo lại" |
   | Nút đóng | "Đóng" |
   | Lỗi gửi | `failureText(err, "Không lưu được vòng eo.")` |
   | Tiến độ, có số đo | `Vòng eo ${cm} cm (đo ngày ${dd/mm})`; số lấy từ hồ sơ (`waistDay` null) thì `Vòng eo ${cm} cm (số lúc đăng ký)` |
@@ -1927,7 +1941,8 @@ it("logs a waist written with a decimal comma and refreshes progress and targets
 });
 it("asks before saving a jump of more than 3 cm and sends confirm on yes", async () => {
   /* POST answers { saved: false, previous: { day: "2026-12-01", cm: 88 } } → text with "01/12" and "(88 cm)";
-     click "Đúng, lưu số này" → second body { cm: 84.5, confirm: true }; "Đo lại" instead clears "Vòng eo (cm)" and the question */
+     click "Đúng, lưu số này" → second body { cm: 84.5, confirm: true }; "Đo lại" instead clears "Vòng eo (cm)" and the question;
+     previous { day: null, cm: 88 } → text with "số lúc đăng ký (88 cm)" */
 });
 it("refuses 5 cm without calling the server", async () => { /* "5" → "Nhập vòng eo từ 10 đến 300 cm, ví dụ 82,5."; no POST */ });
 it("hides the waist numbers but keeps the button", async () => {
@@ -1950,7 +1965,7 @@ it("refreshes today's targets after a goal change", async () => {
 
 ### Task 15: Web: bắt buộc chọn RIR cho bài có tạ
 
-Quyết định của chủ dự án ngày 2026-10-29, thay quyết định R18 của Phần 1 (RIR tùy chọn). Không phụ thuộc task nào khác của Phần 2.
+Quyết định của chủ dự án ngày 2026-10-29, thay hành vi RIR tùy chọn của Phần 1. Không phụ thuộc task nào khác của Phần 2.
 
 **Files:**
 - Modify: `apps/web/src/routes/_app.tap.$sessionId.tsx` (`canDone` và comment ở trên), `apps/web/src/components/SetRow.tsx` (`SetInputs`: dòng nhắc và `aria-describedby`), `packages/engine/src/progression.ts` (chỉ sửa comment), `packages/content/src/evidence.ts` (thẻ `rir.target` thêm một câu)
@@ -1960,7 +1975,7 @@ Quyết định của chủ dự án ngày 2026-10-29, thay quyết định R18 
 - **Consumes:** `LoadKind`, `SetForm` (`SetRow.tsx`). Konsta `Button` chuyển thuộc tính lạ xuống phần tử `<button>`, nên `aria-describedby` dùng được.
 - **Quy tắc:**
   - `canDone = !busy && reps !== null && (kind !== "external" || (kg !== null && f.rir !== null))`.
-  - Comment "RIR stays optional…" thay bằng: "RIR is required for loaded sets (owner decision 2026-10-29, replaces Part 1 ruling R18); bodyweight sets keep it optional and plyo sets have none."
+  - Comment "RIR stays optional…" thay bằng: "RIR is required for loaded sets (owner decision 2026-10-29; Part 1 left it optional); bodyweight sets keep it optional and plyo sets have none."
   - `SetInputs`, khi `kind === "external" && value.rir === null`:
     - ngay dưới nhóm "Còn mấy lần nữa?" hiện `<p id={\`rir-hint-${index}\`} className="mt-1 text-sm">` với câu nhắc;
     - nút "Xong hiệp" có `aria-describedby={\`rir-hint-${index}\`}`;
@@ -1998,8 +2013,8 @@ it("logs a bodyweight set without RIR", async () => {
   const [log] = await waitForSetLogs(db, 1);
   expect(log).toMatchObject({ exerciseId: PUSH_UP, loadKg: null, reps: 12, rir: null });
 });
-// "keeps Xong hiệp disabled until reps and kg are valid": after the last type(repsInput(), "8") the button stays disabled
-// (RIR still missing); add pickRir("2") before the final expect(doneButton()).toBeEnabled()
+// "keeps Xong hiệp disabled until reps and kg are valid": change the tail to type(repsInput(), "8"); expect(doneButton()).toBeDisabled(); // RIR still missing
+// pickRir("2"); expect(doneButton()).toBeEnabled();
 
 // packages/content/test/evidence.test.ts
 it("says why loaded sets need RIR", () => {
@@ -2034,15 +2049,15 @@ export function stallAction(x: { goal: Goal; points: Array<{ date: string; e1rm:
 - **Quy tắc `stallAction`:**
   - `detectStall(points, adherence)` sai thì `null`.
   - Goal khác `lose`: như Phần 1, `lastStep === "reduce" ? "swap" : "reduce"`.
-  - Goal `lose`: xếp điểm theo ngày; `best` = e1RM cao nhất trước 3 điểm cuối. Cả 3 điểm cuối `≤ best × (1 − STALL.cutDrop)` thì `"reduce"`, ngược lại `"keep"`. Không bao giờ trả `"swap"`.
-- **`builder.ts`:** với `"keep"`, bài và tạ giữ như `nextPrescription` cho; chỉ nối `{ ruleId: "progress.cut_expectation" }` vào `reasons` của bài đó. Tuần giảm tải vẫn bỏ qua mọi `stallActions`.
+  - Goal `lose`: xếp điểm theo ngày; `ref` = trung vị e1RM của các điểm trước 3 điểm cuối (số điểm chẵn thì trung bình hai điểm giữa; không dùng mức cao nhất: mức cao nhất của nhiều điểm có nhiễu bị đội lên 1–2 độ lệch chuẩn). Cả 3 điểm cuối `≤ ref × (1 − STALL.cutDrop)` thì `"reduce"`, ngược lại `"keep"`. Không bao giờ trả `"swap"`.
+- **`builder.ts`:** `"keep"` không đụng `loadKg`, `repRange` hay `override`. Sau khi tính `kept`, `reasons` của bài thành `[...kept, ...(override ?? []), ...(stall === "keep" ? [{ ruleId: "progress.cut_expectation" }] : [])]`. Tuần giảm tải vẫn bỏ qua mọi `stallActions` (khi đó `stall` là `undefined`).
 - **`assemble.ts`:**
   - `stalls.set(itemKey, action)` với `action = stallAction({ goal: profile.goal, points, adherence, lastStep: history?.step ?? null })`, khi `action` khác null.
   - `stalls.size` vẫn đếm mọi bài chính đang chững (cả `"keep"`). Vì vậy giảm tải phản ứng (≥ 2 bài chững kèm đau khớp hoặc mệt) giữ nguyên như Phần 1.
 - **Thẻ:**
   - `stall.detected`:
-    - nguồn thành `[GRGIC, forge("chững khi e1RM tăng dưới 1% qua 3 lần tập trong 14 ngày; khi giảm cân chỉ giảm tạ 10% khi 3 lần tập liền đều thấp hơn mức tốt nhất trước đó từ 5%, không đổi bài")]`;
-    - sau câu "Nếu bài vẫn chững, Forge đổi sang một biến thể khác của bài." thêm: "Khi bạn đang giảm cân, e1RM đi ngang được tính là giữ sức tốt, nên Forge không giảm tạ hay đổi bài vì lý do đó. Forge chỉ giảm tạ 10% khi cả 3 lần tập gần nhất đều thấp hơn mức tốt nhất trước đó ít nhất 5%, và không đổi bài. 1RM đo lại thường lệch khoảng 4%, nên mức giảm nhỏ hơn có thể chỉ là nhiễu."
+    - nguồn thành `[GRGIC, forge("chững khi e1RM tăng dưới 1% qua 3 lần tập trong 14 ngày; khi giảm cân chỉ giảm tạ 10% khi 3 lần tập liền đều thấp hơn trung vị các lần tập trước đó từ 5%, không đổi bài")]`;
+    - sau câu "Nếu bài vẫn chững, Forge đổi sang một biến thể khác của bài." thêm: "Khi bạn đang giảm cân, e1RM đi ngang được tính là giữ sức tốt, nên Forge không giảm tạ hay đổi bài vì lý do đó. Forge chỉ giảm tạ 10% khi cả 3 lần tập gần nhất đều thấp hơn mức thường đạt trước đó (trung vị) ít nhất 5%, và không đổi bài. 1RM đo lại thường lệch khoảng 4%, nên mức giảm nhỏ hơn có thể chỉ là nhiễu."
   - `progress.cut_expectation`: sau câu về giữ mức tạ, thêm câu không có số: "Vì vậy khi bạn đang giảm cân, Forge không giảm tạ hay đổi bài chỉ vì e1RM đi ngang."
 
 - [ ] **Step 1: Viết test lỗi**
@@ -2058,6 +2073,10 @@ it("treats a flat lift on a cut as success and reduces only a real drop, never s
   expect(stallAction({ goal: "lose", points: DROP, adherence: 0.9, lastStep: "reduce" })).toBe("reduce");
   const oneHeldDay = DROP.map((p, i) => (i === 1 ? { ...p, e1rm: 95.1 } : p)); // only 2 of the last 3 are 5 % down
   expect(stallAction({ goal: "lose", points: oneHeldDay, adherence: 0.9, lastStep: null })).toBe("keep");
+  // one lucky earlier session (106) does not set the bar: the median of 100, 106, 99 is 100, and 96 is only 4 % under it
+  const NOISY = [{ date: "2026-10-01", e1rm: 100 }, { date: "2026-10-03", e1rm: 106 }, { date: "2026-10-05", e1rm: 99 },
+    { date: "2026-10-09", e1rm: 96 }, { date: "2026-10-12", e1rm: 96 }, { date: "2026-10-16", e1rm: 96 }];
+  expect(stallAction({ goal: "lose", points: NOISY, adherence: 0.9, lastStep: null })).toBe("keep");
   expect(stallAction({ goal: "lose", points: DROP, adherence: 0.7, lastStep: null })).toBeNull();
 });
 it("keeps the Part 1 ladder for gain and recomp", () => {
