@@ -1,0 +1,426 @@
+import { EQUIPMENT, exerciseById } from "@forge/content";
+import { type Db, programs, sessions, setLogs, sportSessions } from "@forge/db";
+import {
+  type PlannedExercise,
+  type PlannedSession,
+  type Reason,
+  roundToIncrement,
+  weekStartLocal,
+} from "@forge/engine";
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { authed, type Clock, setupApp } from "./utils.ts";
+
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+
+const profile = {
+  sex: "male",
+  birthYear: 2003,
+  heightCm: 172.5,
+  weightKg: 68.4,
+  waistCm: 80,
+  neckCm: null,
+  jobActivity: "sedentary",
+  goal: "recomp",
+  ratePctPerWeek: 0,
+  level: "intermediate",
+  daysPerWeek: 4,
+  minutesPerSession: 60,
+  preferredTime: "18:30",
+  gymHasAc: true,
+};
+
+/** User with a 4-day profile, a full gym and an active program. */
+async function ready() {
+  const { app, db, clock } = await setupApp();
+  const u = await authed(app, db, clock);
+  await u.put("/api/profile", profile);
+  await u.put("/api/equipment", { equipmentIds: EQUIPMENT.map((q) => q.id) });
+  const res = await u.post("/api/program", {});
+  const { programId } = (await res.json()) as { programId: string };
+  const next = async (query = "") =>
+    (await (await u.get(`/api/sessions/next${query}`)).json()) as {
+      slotKey: string;
+      plan: PlannedSession;
+    };
+  return { app, db, clock, u, programId, next };
+}
+
+const ex = (
+  itemKey: string,
+  exerciseId: string,
+  loadKg: number | null,
+  targetReps: [number, number] = [6, 10],
+  targetRir = 2,
+  role: PlannedExercise["role"] = "secondary",
+  setCount = 3,
+): PlannedExercise => ({
+  itemKey,
+  exerciseId,
+  role,
+  sets: Array.from({ length: setCount }, () => ({ targetReps, targetRir, loadKg })),
+  restSec: 120,
+  substitutes: [],
+  reasons: [],
+});
+
+const plan = (slotKey: string, exercises: PlannedExercise[] = [], reasons: Reason[] = []) =>
+  ({
+    templateKey: "ul4",
+    slotKey,
+    nameVi: slotKey,
+    exercises,
+    estimatedMinutes: 60,
+    deload: false,
+    reasons,
+  }) satisfies PlannedSession;
+
+type Log = {
+  exerciseId: string;
+  loadKg: number | null;
+  reps: number;
+  rir: number | null;
+  swappedFrom?: string;
+};
+
+/** Inserts a finished session (and its set logs) the way /api/sync would store it. */
+async function seed(
+  db: Db,
+  userId: string,
+  programId: string,
+  at: Date,
+  p: PlannedSession,
+  logs: Log[] = [],
+  deload = false,
+) {
+  const id = crypto.randomUUID();
+  await db.insert(sessions).values({
+    id,
+    userId,
+    programId,
+    templateKey: p.templateKey,
+    slotKey: p.slotKey,
+    status: "done",
+    plan: p,
+    startedAt: at,
+    finishedAt: new Date(at.getTime() + HOUR),
+    deload,
+  });
+  if (logs.length)
+    await db.insert(setLogs).values(
+      logs.map((l, i) => ({
+        id: crypto.randomUUID(),
+        userId,
+        sessionId: id,
+        exerciseId: l.exerciseId,
+        setIndex: i,
+        loadKg: l.loadKg,
+        reps: l.reps,
+        rir: l.rir,
+        completedAt: new Date(at.getTime() + (i + 1) * 60_000),
+        swappedFrom: l.swappedFrom ?? null,
+      })),
+    );
+}
+
+const sets = (exerciseId: string, loadKg: number, reps: number, rir: number, n = 3): Log[] =>
+  Array.from({ length: n }, () => ({ exerciseId, loadKg, reps, rir }));
+
+const ago = (clock: Clock, days: number) => new Date(clock.now.getTime() - days * DAY);
+const find = (p: PlannedSession, itemKey: string) =>
+  p.exercises.find((e) => e.itemKey === itemKey) as PlannedExercise;
+
+describe("next session", () => {
+  it("gives a brand-new user upper_a with calibration prompts", async () => {
+    const { u, next } = await ready();
+    const body = await next();
+    expect(body.slotKey).toBe("upper_a");
+    expect(body.plan.exercises.find((e) => e.role === "main")?.sets[0]?.loadKg).toBeNull();
+    expect((await next("?minutes=45")).plan.estimatedMinutes).toBeLessThanOrEqual(45);
+    expect((await u.get("/api/sessions/next?minutes=abc")).status).toBe(422);
+  });
+
+  it("moves to lower_a after a finished upper_a", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    await seed(
+      db,
+      u.userId,
+      programId,
+      ago(clock, 1),
+      plan("upper_a", [ex("upper_a:0", "barbell-bench-press", 60, [6, 10], 2, "main")]),
+      sets("barbell-bench-press", 60, 8, 2),
+    );
+    expect((await next()).slotKey).toBe("lower_a");
+  });
+
+  it("prefers an upper day 10h after football", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    await seed(db, u.userId, programId, ago(clock, 2), plan("upper_a"));
+    await db.insert(sportSessions).values({
+      id: crypto.randomUUID(),
+      userId: u.userId,
+      kind: "football",
+      startedAt: new Date(clock.now.getTime() - 10 * HOUR - 90 * 60_000),
+      durationMin: 90,
+      srpe: 7,
+    });
+    const body = await next();
+    expect(body.slotKey).toBe("upper_b");
+    expect(body.plan.reasons).toContainEqual({
+      ruleId: "sport.no_heavy_lower",
+      params: { skipped: "lower_a", hours: 10 },
+    });
+  });
+
+  it("uses declared loads for the first prescription", async () => {
+    const { u, next } = await ready();
+    await u.put("/api/declared-loads", {
+      items: [{ exerciseId: "barbell-bench-press", loadKg: 80, reps: 8 }],
+    });
+    const main = (await next()).plan.exercises.find((e) => e.role === "main");
+    expect(main?.exerciseId).toBe("barbell-bench-press");
+    expect(main?.sets[0]?.loadKg).toBe(82.5);
+  });
+
+  it("returns 403 for /api/sessions/next after a blocked screening", async () => {
+    const { clock, u } = await ready();
+    expect((await u.get("/api/sessions/next")).status).toBe(200);
+    clock.now = new Date(clock.now.getTime() + 60_000);
+    await u.post("/api/screening", {
+      answers: {
+        age: 15,
+        exercisesRegularly: true,
+        knownDisease: false,
+        symptoms: false,
+        pregnantOrBreastfeeding: false,
+        insulinOrSulfonylurea: false,
+        kidneyDisease: false,
+      },
+      attestedClearance: false,
+    });
+    const res = await u.get("/api/sessions/next");
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "blocked" });
+    expect((await u.post("/api/program", {})).status).toBe(403);
+  });
+
+  it("keeps the whole local week as a deload and returns to normal the week after", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    // Default clock is Wednesday 07:00 in Vietnam. Week 0 starts six local weeks before this one.
+    const week0 = new Date(`${weekStartLocal(clock.now)}T00:00:00+07:00`).getTime() - 42 * DAY;
+    await db
+      .update(programs)
+      .set({ startedAt: new Date(week0) })
+      .where(eq(programs.id, programId));
+    const cycle = ["upper_a", "lower_a", "upper_b", "lower_b"];
+    for (let w = 0; w < 6; w++)
+      await seed(db, u.userId, programId, new Date(week0 + (w * 7 + 1) * DAY), plan(cycle[w % 4]!));
+
+    // Week 6: every session of the week is a deload, also after the first deload session is done.
+    for (let i = 0; i < 4; i++) {
+      const body = await next();
+      expect(body.plan.deload).toBe(true);
+      expect(body.plan.reasons).toContainEqual({ ruleId: "deload.scheduled" });
+      await seed(db, u.userId, programId, clock.now, body.plan, [], true);
+      clock.now = new Date(clock.now.getTime() + DAY); // Wed, Thu, Fri, Sat
+    }
+
+    clock.now = new Date(week0 + (7 * 7 + 1) * DAY + 10 * HOUR); // Tuesday of week 7
+    const after = await next();
+    expect(after.plan.deload).toBe(false);
+    expect(after.plan.reasons.map((r) => r.ruleId)).not.toContain("deload.scheduled");
+  });
+
+  it("keeps the return-from-break adjustment for the second session back", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    const back = ago(clock, 10); // return date
+    const before = new Date(back.getTime() - 30 * DAY); // last session before the 30-day gap
+    await db
+      .update(programs)
+      .set({ startedAt: new Date(before.getTime() - HOUR) })
+      .where(eq(programs.id, programId));
+    // Pre-break upper_a: every lift holds (reps inside the range at the target RIR).
+    const prev: Array<[number, string, number, [number, number], number]> = [
+      [0, "barbell-bench-press", 80, [6, 10], 2],
+      [1, "barbell-row", 62.5, [6, 10], 2],
+      [2, "lat-pulldown", 55, [6, 10], 2],
+      [3, "dumbbell-bench-press", 26, [6, 10], 2],
+      [4, "overhead-press", 42.5, [6, 10], 2],
+      [5, "dumbbell-lateral-raise", 10, [12, 25], 1],
+      [6, "reverse-pec-deck", 35, [10, 20], 1],
+    ];
+    await seed(
+      db,
+      u.userId,
+      programId,
+      before,
+      plan(
+        "upper_a",
+        prev.map(([i, id, kg, reps, rir]) => ex(`upper_a:${i}`, id, kg, reps, rir)),
+      ),
+      prev.flatMap(([, id, kg, reps, rir]) => sets(id, kg, reps[0] + 2, rir)),
+    );
+    // Back after 30 days: upper_a (only bench logged), then the rest of the cycle, all inside 14 days.
+    await seed(
+      db,
+      u.userId,
+      programId,
+      back,
+      plan(
+        "upper_a",
+        prev.map(([i, id, kg, reps, rir]) =>
+          ex(`upper_a:${i}`, id, i === 0 ? 62.5 : kg, reps, rir + 1),
+        ),
+      ),
+      sets("barbell-bench-press", 62.5, 8, 3),
+    );
+    for (const [d, slot] of [
+      [2, "lower_a"],
+      [4, "upper_b"],
+      [6, "lower_b"],
+    ] as const)
+      await seed(db, u.userId, programId, new Date(back.getTime() + d * DAY), plan(slot));
+
+    const body = await next();
+    expect(body.slotKey).toBe("upper_a");
+    const bench = find(body.plan, "upper_a:0");
+    expect(bench.exerciseId).toBe("barbell-bench-press");
+    expect(bench.sets.length).toBe(2); // 70% of 3
+    expect(bench.sets[0]).toMatchObject({ loadKg: 62.5, targetRir: 3 }); // not 0.8x again (50)
+    for (const [i, id, kg] of prev.slice(1)) {
+      const e = find(body.plan, `upper_a:${i}`);
+      expect(e.exerciseId).toBe(id);
+      const inc = exerciseById(id)?.incrementKg as number;
+      expect(e.sets[0]?.loadKg, id).toBe(roundToIncrement(kg * 0.8, inc, "down"));
+    }
+    expect(find(body.plan, "upper_a:1").sets[0]?.loadKg).toBe(50);
+    expect(body.plan.reasons).toContainEqual({
+      ruleId: "break.return",
+      params: { days: 30, loadFactor: 0.8 },
+    });
+    expect(body.plan.reasons.filter((r) => r.ruleId.startsWith("deload."))).toEqual([]);
+  });
+
+  it("returns to lower_a after an upper_b done as a sport swap", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    await seed(db, u.userId, programId, ago(clock, 3), plan("upper_a"));
+    await seed(
+      db,
+      u.userId,
+      programId,
+      ago(clock, 2),
+      plan(
+        "upper_b",
+        [],
+        [{ ruleId: "sport.no_heavy_lower", params: { skipped: "lower_a", hours: 10 } }],
+      ),
+    );
+    const body = await next();
+    expect(body.slotKey).toBe("lower_a");
+    expect(body.plan.reasons.map((r) => r.ruleId)).not.toContain("sport.no_heavy_lower");
+  });
+
+  it("carries the reps-first range across sessions", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    const lateral = "dumbbell-lateral-raise";
+    await seed(
+      db,
+      u.userId,
+      programId,
+      ago(clock, 6),
+      plan("upper_a", [ex("upper_a:5", lateral, 8, [12, 25], 1, "accessory", 4)]),
+      sets(lateral, 8, 25, 1, 4),
+    );
+    await seed(db, u.userId, programId, ago(clock, 5), plan("lower_a"));
+
+    const ub = await next();
+    expect(ub.slotKey).toBe("upper_b");
+    const first = find(ub.plan, "upper_b:5");
+    expect(first.exerciseId).toBe(lateral);
+    expect(first.sets[0]).toMatchObject({ loadKg: 8, targetReps: [12, 26] });
+    await seed(
+      db,
+      u.userId,
+      programId,
+      ago(clock, 4),
+      ub.plan,
+      sets(lateral, 8, 26, 1, first.sets.length),
+    );
+    await seed(db, u.userId, programId, ago(clock, 3), plan("lower_b"));
+
+    const ua = await next();
+    expect(ua.slotKey).toBe("upper_a");
+    expect(find(ua.plan, "upper_a:5").sets[0]).toMatchObject({ loadKg: 8, targetReps: [12, 27] });
+  });
+
+  it("keeps a swapped exercise for the same item next time", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    await seed(
+      db,
+      u.userId,
+      programId,
+      ago(clock, 4),
+      plan("upper_a", [ex("upper_a:0", "barbell-bench-press", 60, [6, 10], 2, "main")]),
+      sets("dumbbell-bench-press", 24, 8, 3).map((l) => ({
+        ...l,
+        swappedFrom: "barbell-bench-press",
+      })),
+    );
+    for (const [d, slot] of [
+      [3, "lower_a"],
+      [2, "upper_b"],
+      [1, "lower_b"],
+    ] as const)
+      await seed(db, u.userId, programId, ago(clock, d), plan(slot));
+    const body = await next();
+    expect(body.slotKey).toBe("upper_a");
+    expect(find(body.plan, "upper_a:0").exerciseId).toBe("dumbbell-bench-press");
+  });
+
+  it("cuts a stalled main lift by 10% once", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    const day = (n: number) => new Date(clock.now.getTime() - (16.5 - n) * DAY);
+    await db
+      .update(programs)
+      .set({ startedAt: new Date(day(0).getTime() - HOUR) })
+      .where(eq(programs.id, programId));
+    const bench = "barbell-bench-press";
+    const flat = sets(bench, 80, 8, 2); // same e1RM every time, holds at 80 kg
+    const ua = plan("upper_a", [ex("upper_a:0", bench, 80, [6, 10], 2, "main")]);
+    const ub = plan("upper_b", [ex("upper_b:1", bench, 80)]);
+    // Two full ul4 cycles in 16 days; bench on days 0, 4, 9 and 15.
+    for (const [d, p, logs] of [
+      [0, ua, flat],
+      [1, plan("lower_a"), []],
+      [4, ub, flat],
+      [5, plan("lower_b"), []],
+      [9, ua, flat],
+      [10, plan("lower_a"), []],
+      [15, ub, flat],
+      [16, plan("lower_b"), []],
+    ] as const)
+      await seed(db, u.userId, programId, day(d), p, [...logs]);
+
+    const body = await next();
+    expect(body.slotKey).toBe("upper_a");
+    const main = find(body.plan, "upper_a:0");
+    expect(main.exerciseId).toBe(bench);
+    expect(main.sets[0]?.loadKg).toBe(70); // 80 x 0.9 = 72, rounded down to the 2.5 kg step
+    expect(main.reasons).toContainEqual({ ruleId: "stall.detected", params: { step: "reduce" } });
+    expect(body.plan.deload).toBe(false);
+
+    // Once: the reduced session restarts the stall window, so the next upper_a is not cut again.
+    clock.now = new Date(clock.now.getTime() + 4 * DAY);
+    await seed(db, u.userId, programId, ago(clock, 4), body.plan, sets(bench, 70, 8, 2));
+    for (const [d, slot] of [
+      [3, "lower_a"],
+      [2, "upper_b"],
+      [1, "lower_b"],
+    ] as const)
+      await seed(db, u.userId, programId, ago(clock, d), plan(slot));
+    const again = find((await next()).plan, "upper_a:0");
+    expect(again.sets[0]?.loadKg).toBe(70);
+    expect(again.reasons.map((r) => r.ruleId)).not.toContain("stall.detected");
+  });
+});

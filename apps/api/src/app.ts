@@ -11,7 +11,9 @@ import { equipmentRoutes } from "./routes/equipment.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { inviteRoutes } from "./routes/invites.ts";
 import { profileRoutes } from "./routes/profile.ts";
+import { programRoutes } from "./routes/program.ts";
 import { screeningRoutes } from "./routes/screening.ts";
+import { sessionRoutes } from "./routes/sessions.ts";
 import { serveWeb } from "./static.ts";
 
 export type AppDeps = {
@@ -45,6 +47,8 @@ export function createApp(deps: AppDeps): Hono {
   app.route("/api", screeningRoutes(deps));
   app.route("/api", equipmentRoutes(deps));
   app.route("/api", declaredLoadRoutes(deps));
+  app.route("/api", programRoutes(deps));
+  app.route("/api", sessionRoutes(deps));
   if (deps.env.WEB_DIST) serveWeb(app, deps.env.WEB_DIST);
 
   app.notFound((c) => c.json({ error: "not_found", message: "Không tìm thấy" }, 404));
