@@ -155,6 +155,20 @@ Rà soát nhất quán lần 1 (2026-10-28):
 - C11: `/api/sync` đọc body bằng `z.array(z.unknown())` rồi `safeParse` từng op, để một op hỏng không làm cả lô 422 và chặn outbox.
 - C12: thêm `resetUserDbsForTests()`; `afterEach` của `test/setup.ts` thành async và gọi nó sau `cleanup()`, để dữ liệu Dexie không lọt giữa các test.
 
+Rà soát nhất quán lần 2 (2026-10-28):
+
+- D1: `activeSession` thêm `nextLoads` (tạ hiệp sau do autoreg, "Giảm 10%" hoặc tự sửa, có cờ `manual`) và `pendingPain`; `plan` không bao giờ sửa; mục đã đổi bài tự dựng hiệp còn lại từ `ex.repRange`, `loadKg = null`, RIR 3 và xoá `nextLoads` của mục; ghim `startedAt: string` ISO và `fetchedAt: number` ms.
+- D2: cột enum của Task 11 dùng `text(...).$type<…>()` theo mẫu `users.role`; `assemble.ts` chuyển `completedAt` sang ISO, ép `plan as PlannedSession`, `targetRir ?? 3`, `moderateOnly` mặc định `false` khi chưa có lượt sàng lọc.
+- D3: `applyDeload` và `b.rirDelta` chỉ giữ `null` cho set có `targetRir = null` (bài plyo); bài thân trọng vẫn cộng.
+- D4: Task 8 gọi `rankSubstitutes` với `limit = catalog.length` rồi mới lọc bài đã có trong buổi, ở cả bước 1 (đổi vì chững) và bước 7 (`substitutes`).
+- D5: thứ tự ghi đè tạ ở bước 4 (hiệu chỉnh → deload → reduce → `nextPrescription`, rồi `b.loadFactor`), bỏ reason `progression.*` khi tạ bị ghi đè; buổi deload bỏ qua `stallActions` (Task 13 trả Map rỗng trong tuần deload).
+- D6: bài bodyweight không phải plyo có `targetRir = targetRirFor(ex)`; Task 4 định nghĩa hiệu chỉnh là `loadKg = null` kèm `calibration.first_set` (gộp với D3 ở Task 8 bước 4).
+- D7: `db.ts` không import `lib/auth.ts`/`lib/api.ts` (setupFiles nạp trước `vi.mock`); `userId` do guard truyền vào `openUserDb`.
+- D8: `enqueue(op, alsoWrite)` ghi op và `activeSession`/`cachedPlan` trong một transaction Dexie; dùng ở Bắt đầu, Xong hiệp, FinishSheet, Dừng khẩn cấp; thêm `export type UserDb`.
+- D9: zod của `set.log`, `session.finish`, `sport.log` khớp check DB; lỗi SQLSTATE lớp 22/23 của một op thành `rejected` `invalid` và xử lý tiếp, lỗi hạ tầng vẫn 5xx; thêm test reps 500.
+- D10: nút "Bác sĩ đã đồng ý" gửi lại `POST /api/screening` với `attestedClearance: true`; server ghi `attestedAt = deps.now()`; test lọc POST theo method.
+- D11: test Task 13 seed đủ vòng `ul4` để buổi kế tiếp là `upper_a` có bench (quay lại sau nghỉ, chững) hoặc là slot có `dumbbell-lateral-raise` (reps-first).
+
 ## Global Constraints
 
 - Ràng buộc chung giống Phần 0 (Node, pnpm, import có đuôi `.ts`, câu chữ tiếng Việt, màu, quy ước commit).
@@ -389,7 +403,7 @@ it("ignores warm-ups and high-rep sets for the session e1RM", () => {
   - `interface LastPerformance { loadKg: number | null; repRange: [number, number]; targetRir: number; sets: SetLog[]; calibration: boolean; missStreak: number; afterBreak: boolean }`. `calibration` dùng ở nhánh hiệu chỉnh lại, `missStreak` dùng ở nhánh giảm tạ. `afterBreak` chỉ builder dùng (Task 8 bước 4), `nextPrescription` bỏ qua. Nguồn của từng trường: Task 13.
   - `nextPrescription(last: LastPerformance | null, ex: Exercise, declared: { loadKg: number; reps: number } | null): { loadKg: number | null; repRange: [number, number]; reason: Reason | null }`
     - Không có buổi trước, cũng không khai mức tạ: `loadKg = null`, reason `calibration.first_set`.
-    - Không có buổi trước, có khai mức tạ: `e = declaredToE1rm(...)`. `e` là `null` thì xử lý như không khai (`calibration.first_set`). Không thì `loadKg = loadForTarget(e, ex.repRange[0], targetRirFor(ex), ex.incrementKg)`, `repRange = ex.repRange`, reason `calibration.first_set` `{ e1rm }` (e làm tròn 0.1). Bài này đã có tạ thật nên không hỏi hiệu chỉnh: Task 8 và Task 18 chỉ coi là hiệu chỉnh khi `loadKg = null`.
+    - Không có buổi trước, có khai mức tạ: `e = declaredToE1rm(...)`. `e` là `null` thì xử lý như không khai (`calibration.first_set`). Không thì `loadKg = loadForTarget(e, ex.repRange[0], targetRirFor(ex), ex.incrementKg)`, `repRange = ex.repRange`, reason `calibration.first_set` `{ e1rm }` (e làm tròn 0.1). Bài này đã có tạ thật nên không hỏi hiệu chỉnh: Task 8 và Task 18 chỉ coi là hiệu chỉnh khi `loadKg = null` kèm reason `calibration.first_set` (bài bodyweight có `loadKg = null` nhưng không phải hiệu chỉnh).
     - `last.calibration = true` (buổi trước là buổi hiệu chỉnh của bài này): `e = sessionE1rm(last.sets)`. Nếu `e` khác `null` thì `loadKg = loadForTarget(e, ex.repRange[0], targetRirFor(ex), ex.incrementKg)`. Nếu `e` là `null` (mọi set có r* > 12, tức tạ hiệu chỉnh nhẹ) thì `e = last.loadKg × (1 + 12/30)` và `loadKg = Math.max(loadForTarget(e, ex.repRange[0], targetRirFor(ex), ex.incrementKg), last.loadKg)`: không bao giờ kê thấp hơn mức vừa làm được hơn 12 lần. `repRange = ex.repRange`, reason `calibration.first_set` `{ e1rm }` (làm tròn 0.1). Chỉ kích hoạt khi `calibration`, không kích hoạt chỉ vì e1RM lệch.
     - Mọi set làm việc đạt ≥ đầu trên của dải lần, với RIR ≥ mục tiêu:
       - Nếu `incrementKg / loadKg ≤ 0.10`: cộng thêm `incrementKg` (reason `progression.double`, params `{ from, to }`).
@@ -483,7 +497,7 @@ it("gives minor muscles a floor of 6", () => {
 - Test: `packages/content/test/substitution.test.ts` (cần catalog thật; import engine qua `@forge/engine`)
 
 **Interfaces:**
-- Produces: `rankSubstitutes(target: Exercise, catalog: readonly Exercise[], ctx: { equipment: ReadonlySet<string>; painFlags: ReadonlySet<Muscle>; goal: Goal }, limit = 3): Array<{ exerciseId: string; score: number; reasonVi: string }>`
+- Produces: `rankSubstitutes(target: Exercise, catalog: readonly Exercise[], ctx: { equipment: ReadonlySet<string>; painFlags: ReadonlySet<Muscle>; goal: Goal }, limit = 3): Array<{ exerciseId: string; score: number; reasonVi: string }>`. Task 8 gọi với `limit = catalog.length` rồi mới lọc bài đã có trong buổi, vì 3 bài đầu thường đã nằm trong buổi.
 - Lọc trước:
   - Bỏ chính bài đang thay.
   - Chỉ giữ bài có đủ dụng cụ.
@@ -551,7 +565,7 @@ it("keeps plyometrics and loaded lifts apart", () => {
     - Phản ứng: `stalledMainLifts ≥ 2` và đang có (`jointPain` hoặc `fatigue`) → reason `deload.reactive`.
   - `applyDeload(s: PlannedSession): PlannedSession`
     - Số set nhân 0.6, làm tròn, tối thiểu 1.
-    - RIR mục tiêu cộng 2, tối thiểu 3. Bài plyometrics giữ RIR `null`.
+    - RIR mục tiêu cộng 2, tối thiểu 3. Set có `targetRir = null` (chỉ bài plyo) giữ `null`; mọi set khác, kể cả bài thân trọng, đều cộng.
     - Giữ nguyên tạ. Đặt `deload: true`.
   - `breakAdjustment(daysSinceLast: number): { loadFactor: number; volumeFactor: number; rirDelta: number; weeks: number; restartNovice: boolean }`
     - < 14 ngày: không đổi.
@@ -618,7 +632,7 @@ it("applies the pain traffic light", () => {
   1. **Chọn bài cho từng mục.**
      - Ưu tiên bài lần trước đã dùng ở đúng mục đó, nếu bài vẫn còn dụng cụ và không dính cờ đau. Nếu không, lấy bài có `defaultRank` nhỏ nhất trong số bài khớp `pattern` (hoặc `muscle` với mục isolation), có dụng cụ và không dính cờ đau.
      - Loại các bài đã được chọn cho mục trước trong cùng buổi.
-     - `stallActions` là `swap` cho mục đó: chọn bài đầu tiên của `rankSubstitutes(...)` chưa có trong buổi, thay cho `lastExerciseForItem`, bắt đầu hiệu chỉnh, reason `stall.detected` `{ step: "swap" }`.
+     - `stallActions` là `swap` cho mục đó, chỉ khi `deloadReason = null`: chọn bài đầu tiên của `rankSubstitutes(ex, catalog, ctx, catalog.length)` chưa có trong buổi, thay cho `lastExerciseForItem`, bắt đầu hiệu chỉnh, reason `stall.detected` `{ step: "swap" }`.
      - Không tìm được bài nào thì bỏ mục đó. Nếu có bài khớp dụng cụ nhưng bị loại vì cờ đau, gắn reason `pain.light` `{ muscle }`. Không thì gắn `equipment.missing`.
   2. **Số set** lấy theo `item.sets[level]`.
      - `readiness = "amber"`: nhân với 0.8, làm tròn; bài chính tối thiểu 2 set, bài khác tối thiểu 1 set. Gắn reason `readiness.adjusted`.
@@ -632,17 +646,18 @@ it("applies the pain traffic light", () => {
 
      Nếu buổi thân dưới mà không thêm được thì gắn reason `plyo.skipped`.
   4. **Mức tạ và RIR.**
-     - Bài `loadType = "bodyweight"`: không gọi `nextPrescription`, `loadKg = null`, `targetReps = ex.repRange`, không gắn `calibration.first_set` (kể cả khi `b.restartNovice`). Bài plyo giữ `targetRir = null` và `targetReps = [3, 5]`.
+     - Bài `loadType = "bodyweight"`: không gọi `nextPrescription`, `loadKg = null`, `targetReps = ex.repRange`, không gắn `calibration.first_set` (kể cả khi `b.restartNovice`). Bài bodyweight không phải plyo có `targetRir = targetRirFor(ex)` ở mọi set (không áp quy tắc RIR 3 của hiệu chỉnh, vì không hiệu chỉnh). Bài plyo giữ `targetRir = null` và `targetReps = [3, 5]`.
      - Bài còn lại: mức tạ lấy từ `nextPrescription(lastPerformance.get(exerciseId), ex, declaredLoads.get(exerciseId))`; builder chỉ push `reason` vào `PlannedExercise.reasons` khi khác `null`. RIR mục tiêu lấy từ `targetRirFor`, trừ khi bài đang hiệu chỉnh (`loadKg = null` kèm `calibration.first_set`, kể cả do `b.restartNovice` hay `stall.detected` `{ step: "swap" }`): khi đó MỌI set của bài có `targetRir = Math.max(targetRirFor(ex), 3)` (spec §8.2; khớp dòng "RIR mục tiêu 3" ở Task 18). Quy tắc RIR này áp khi các gạch đầu dòng còn lại của bước 4 đã chốt `loadKg`, và trước bước 4b, nên deload, nghỉ dài và `moderateOnly` chồng lên giá trị này.
      - Buổi deload (`deloadReason ≠ null`) mà có `last`: không tăng tạ. Dùng `loadKg = last.loadKg`, `repRange = last.repRange`.
-     - `stallActions` là `reduce` cho mục: tạ = `roundToIncrement(last.loadKg × 0.9, incrementKg, "down")`, reason `stall.detected` `{ step: "reduce" }`.
+     - `stallActions` là `reduce` cho mục, chỉ khi `deloadReason = null`: tạ = `roundToIncrement(last.loadKg × 0.9, incrementKg, "down")`, reason `stall.detected` `{ step: "reduce" }`.
      - Nếu có `breakDays`, đặt `b = breakAdjustment(breakDays)`. Phần tạ chỉ áp cho bài có `last` mà `last.afterBreak = false` (bài chưa tập lại sau nghỉ):
        - nhân tạ với `b.loadFactor`, làm tròn xuống theo `incrementKg`;
        - nếu `b.restartNovice` thì `loadKg = null` và reason `calibration.first_set` (về hiệu chỉnh).
        - Bài đã tập lại sau nghỉ (`last.afterBreak = true`) thì tạ theo `nextPrescription` bình thường, không nhân `b.loadFactor` lần nữa và không hiệu chỉnh lại.
+     - **Thứ tự ghi đè tạ và reason** (áp cho bài không phải bodyweight/plyo). (1) Bài phải hiệu chỉnh (`b.restartNovice` với bài có `last` mà `last.afterBreak = false`, hoặc `stall.detected` `{ step: "swap" }`): `loadKg = null`. (2) Không thì nếu `deloadReason ≠ null` và có `last`: `loadKg = last.loadKg`. (3) Không thì nếu `stallActions` là `reduce`: `last.loadKg × 0.9`, làm tròn xuống. (4) Không thì dùng `loadKg` của `nextPrescription`. Sau đó, nếu có `breakDays`, `loadKg ≠ null` và `last.afterBreak = false`, nhân kết quả với `b.loadFactor`, làm tròn xuống. Khi (1), (2), (3) hoặc `b.loadFactor` đã đổi `loadKg` so với `nextPrescription`, bỏ reason `progression.*` và `calibration.first_set` `{ e1rm }` mà `nextPrescription` trả, giữ `pain.light`, rồi gắn reason của nhánh vừa ghi đè. Buổi deload bỏ qua `stallActions` và không gắn `stall.detected`.
      - **4b. Sau khi mọi bài đã có tạ** (vẫn trước bước 6), áp đúng thứ tự sau lên `PlannedSession` đã dựng:
        1. `deloadReason ≠ null`: gọi `applyDeload` và gắn `deloadReason` vào `reasons` cấp buổi (`PlannedSession.reasons`). Chỉ do `readiness = "red"`: vẫn gọi `applyDeload` nhưng gắn `readiness.adjusted` cấp buổi, không gắn `deload.*`.
-       2. Có `breakDays`: nhân số set với `b.volumeFactor` (làm tròn, tối thiểu 1) và cộng `b.rirDelta` vào RIR mục tiêu, cho mọi buổi trong cửa sổ quay lại; gắn reason `break.return` `{ days, loadFactor }` cấp buổi.
+       2. Có `breakDays`: nhân số set với `b.volumeFactor` (làm tròn, tối thiểu 1) và cộng `b.rirDelta` vào RIR mục tiêu (set có `targetRir = null`, chỉ bài plyo, giữ `null`; mọi set khác, kể cả bài thân trọng, đều cộng), cho mọi buổi trong cửa sổ quay lại; gắn reason `break.return` `{ days, loadFactor }` cấp buổi.
        3. `moderateOnly = true`: mọi bài có RIR mục tiêu ≥ 3.
        4. Cuối cùng, mỗi bài có RIR mục tiêu gắn reason `rir.target` `{ rir }` với `targetRir` cuối cùng của hiệp đầu, để "Vì sao?" khớp số trên màn hình.
   5. **Thời gian nghỉ:** bài chính và bài phụ dạng đa khớp 120 giây; bài đơn khớp 90 giây.
@@ -655,7 +670,7 @@ it("applies the pain traffic light", () => {
      6. bỏ khối plyometrics.
 
      Có cắt thì gắn reason `time.boxed`. Nhóm cơ nào mất ≥ 1 set phân số vì cắt thì gắn thêm `volume.band` `{ muscle }`.
-  7. **Bài thay thế:** `substitutes` = 3 id đầu tiên từ `rankSubstitutes`, sau khi loại các bài đã có trong buổi.
+  7. **Bài thay thế:** `substitutes = rankSubstitutes(ex, catalog, ctx, catalog.length).map((x) => x.exerciseId).filter((id) => !idsTrongBuổi.has(id)).slice(0, 3)`.
 - Số set trong mẫu do người làm task chỉnh sao cho các test về khối lượng dưới đây đều qua, ở cả 90 phút không plyo lẫn 60 phút có plyo.
 
 - [ ] **Step 1: Viết test lỗi**
@@ -839,6 +854,7 @@ it("never leaves a raw placeholder when params are missing or differ", () => {
   - Cột snake_case ghi rõ tên (`user_id`, `load_kg`, …), timestamp đều `withTimezone: true`. Check đặt tên `<bảng>_<cột>_check`.
   - Thêm check cho `profiles.level in ('novice','intermediate','advanced')`, `profiles.sex`, `profiles.goal`, `sessions.status`, `sport_sessions.kind`.
   - Mọi cột kg/cm dùng `numeric(..., { mode: "number" })`.
+  - Cột enum dùng `text(...).$type<'novice' | 'intermediate' | 'advanced'>()` (tương tự cho `goal`, `sex`, `jobActivity`, `screenings.status` = `'clear' | 'see_doctor' | 'blocked'`, `sessions.status`, `feeling`, `kind`, `programs.templateKey`/`sessions.templateKey` = `'ul4' | 'ulppl5'`), theo mẫu `users.role` của Phần 0 (`text("role").$type<Role>()` trong `packages/db/src/schema/auth.ts`). Union viết tay ngay trong schema; `packages/db` không phụ thuộc `@forge/engine`. `plan`/`answers`/`limits` là `jsonb` không gắn kiểu. Timestamp ở mode mặc định `date`, nên drizzle trả `Date`.
   - `sessions` là bảng buổi tập; bảng đăng nhập vẫn là `auth_sessions` (`authSessions`) của Phần 0.
 - Produces các bảng sau. Mọi bảng đều có `userId uuid not null references users on delete cascade`.
   - `profiles`
@@ -893,7 +909,7 @@ it("rejects an sRPE outside 1..10 and only allows 4 or 5 days", async () => { /*
   - Mọi route Task 12–14 đọc body qua `readBody` (`apps/api/src/http/body.ts`), không chép đoạn parse vào từng file.
 - Produces (mọi route đều cần `requireUser`):
   - `GET /api/profile` → `{ profile | null }`. `PUT /api/profile` (zod) → `{ profile }`. Số buổi không phải 4 hoặc 5 → 422 `{ error: "invalid", message: "Phần 1 chỉ hỗ trợ 4 hoặc 5 buổi/tuần" }`.
-  - `POST /api/screening` `{ answers, attestedClearance }` → `{ status, limits }`, lưu vào `screenings`.
+  - `POST /api/screening` `{ answers, attestedClearance }` → `{ status, limits }`, lưu vào `screenings`. `attestedAt = deps.now()` khi `attestedClearance` là true, không thì `null`.
   - `requireNotBlocked(deps)` (`apps/api/src/auth/screening-guard.ts`, theo mẫu `requireUser`): lượt sàng lọc mới nhất có `status: "blocked"` thì trả 403 `{ error: "blocked" }`. Middleware này được mount trên `/api/program`, `/api/sessions/*` (Task 13) và `/api/sync` (Task 14), theo từng route hoặc path cụ thể.
   - `PUT /api/equipment` `{ equipmentIds: string[] }` → id lạ trả 422. `GET /api/equipment` → `{ equipmentIds }`.
   - `PUT /api/declared-loads` `{ items: Array<{ exerciseId; loadKg; reps }> }` → `exerciseId` lạ trả 422. `reps` nguyên 1–10 và `loadKg` trong (0, 500], sai thì 422.
@@ -944,6 +960,7 @@ it("answers 400 invalid_body for broken JSON and keeps 404 for unknown /api path
 - Produces:
   - `POST /api/program` → `{ programId, templateKey }`. Tạo chương trình từ hồ sơ, tắt chương trình cũ nếu có.
   - `loadEngineInputs(db: Db, userId: string, now: Date, minutes?: number): Promise<{ next: { slotKey: string; reasons: Reason[] }; input: BuildSessionInput }>`. Route gọi `loadEngineInputs(db, userId, deps.now(), minutes)`. Các trường được lấy như sau:
+    - Chuyển hàng DB sang kiểu engine trong `assemble.ts`: set log → `SetLog` với `completedAt: r.completedAt.toISOString()`; `plan as PlannedSession`; `targetRir` của `LastPerformance` = `PlannedSet.targetRir ?? 3`; `moderateOnly = (latest?.limits as { moderateOnly?: boolean } | undefined)?.moderateOnly ?? false` (chưa có lượt sàng lọc thì `false`).
     - `equipment`: tập `equipmentId` trong `user_equipment` của user. `catalog` = `EXERCISES`. `declaredLoads` lấy từ `declared_loads`. `minutesAvailable` = `minutes` (từ `?minutes=`), không có thì `profile.minutesPerSession`.
     - `lastPerformance`: theo từng bài, lấy từ buổi `done` gần nhất không phải buổi deload (định nghĩa ở `deloadReason`) có set log của bài đó (theo `exerciseId` thực tế, kể cả bài đổi vào). Các trường:
       - `loadKg`: tạ của set làm việc cuối.
@@ -965,13 +982,13 @@ it("answers 400 invalid_body for broken JSON and keeps 404 for unknown /api path
       - `jointPain` = có buổi `done` nào trong 7 ngày qua có `jointPain = true`.
       - `fatigue` = ít nhất 2 trong 3 buổi `done` gần nhất có `feeling = "hard"` hoặc `srpe ≥ 9`. Phần 3 sẽ thêm đèn hồi phục.
       - `stalledMainLifts` = số bài chính mà `detectStall` trả `true`.
-    - `stallActions`: với mỗi bài `main`, chạy `detectStall` trên chuỗi e1RM trong cửa sổ chững.
+    - `stallActions`: với mỗi bài `main`, chạy `detectStall` trên chuỗi e1RM trong cửa sổ chững. Tuần deload (`deloadReason ≠ null`) thì `stallActions` là Map rỗng.
       - Chững và lần `stall.detected` gần nhất của mục đó (tìm trong `plan` của mọi buổi, theo `itemKey` và `params.step`) không có hoặc là `swap`: `reduce`.
       - Chững và lần `stall.detected` gần nhất của mục đó là `reduce`: `swap`.
     - `breakDays`: tìm khoảng nghỉ ≥ 14 ngày gần nhất, giữa hai buổi `done` liên tiếp hoặc giữa buổi `done` cuối và `now`.
       - Ngày quay lại là `startedAt` của buổi đầu tiên sau khoảng nghỉ. Chưa có buổi đó thì lấy `now`.
       - Nếu `now` < ngày quay lại + `breakAdjustment(gap).weeks × 7` ngày thì `breakDays = gap`. Không thì `null`.
-    - `moderateOnly`: lấy từ `limits` của lượt sàng lọc mới nhất.
+    - `moderateOnly`: lấy từ `limits` của lượt sàng lọc mới nhất; chưa có lượt nào thì `false` (xem bullet chuyển kiểu ở trên).
     - `readiness`: luôn là `"green"` ở Phần 1. Phần 3 thay bằng đèn hồi phục thật.
   - `GET /api/sessions/next?minutes=N` → `{ slotKey, plan: PlannedSession }`. `N` mặc định lấy từ `profile.minutesPerSession`. `plan.reasons = [...next.reasons, ...plan.reasons]`.
   - `/api/program` và `/api/sessions/*` đều qua `requireUser` rồi `requireNotBlocked`.
@@ -990,11 +1007,11 @@ it("prefers an upper day 10h after football", async () => { /* buổi upper_a do
 it("uses declared loads for the first prescription", async () => { /* PUT declared-loads bench 80x8 → main bench first set 82.5 */ });
 it("returns 403 for /api/sessions/next after a blocked screening", async () => { /* … */ });
 it("keeps the whole local week as a deload and returns to normal the week after", async () => { /* program bắt đầu 6 tuần trước (intermediate), mỗi tuần có buổi done → mọi buổi trong tuần 6 có plan.deload true; sang tuần 7 thì false */ });
-it("keeps the return-from-break adjustment for the second session back", async () => { /* gap 30 ngày, đã có 1 buổi done sau khi quay lại với bench 62.5 kg (8, 8, 8 lần) → buổi tiếp theo vẫn 70% số set và RIR +1; tạ bench lấy từ nextPrescription của buổi 62.5 kg = 62.5 (không nhân 0.8 lần nữa thành 50); bài chưa tập lại vẫn 0.8× tạ trước nghỉ */ });
+it("keeps the return-from-break adjustment for the second session back", async () => { /* gap 30 ngày; sau ngày quay lại có các buổi done upper_a (chỉ có set bench 62.5 kg × 8, 8, 8), rồi lower_a, upper_b, lower_b (không cần set log), tất cả trong 14 ngày kể từ ngày quay lại, để buổi tiếp theo là upper_a → vẫn 70% số set và RIR +1; bench = 62.5 (afterBreak, không nhân 0.8 lần nữa thành 50); các bài khác của upper_a (chưa tập lại) = 0.8× tạ trước nghỉ, làm tròn xuống */ });
 it("returns to lower_a after an upper_b done as a sport swap", async () => { /* done upper_a; done upper_b có plan.reasons chứa sport.no_heavy_lower; không có thể thao trong 24h → slotKey lower_a */ });
-it("carries the reps-first range across sessions", async () => { /* 2 buổi done dumbbell-lateral-raise 8 kg: plan [12,25] đạt 25 → plan [12,26] đạt 26 → buổi tiếp có repRange [12,27] */ });
+it("carries the reps-first range across sessions", async () => { /* 2 buổi done dumbbell-lateral-raise 8 kg: plan [12,25] đạt 25 → plan [12,26] đạt 26 → buổi tiếp có repRange [12,27]; seed sao cho buổi tiếp theo là slot có dumbbell-lateral-raise (lastExerciseForItem của slot đó trỏ tới bài này) */ });
 it("keeps a swapped exercise for the same item next time", async () => { /* upper_a done, bench đổi sang dumbbell-bench-press → upper_a tiếp theo có exercises item upper_a:0 = dumbbell-bench-press */ });
-it("cuts a stalled main lift by 10% once", async () => { /* bench e1RM phẳng qua 4 buổi trong 16 ngày, tuân thủ đủ → bench buổi tới = 0.9× làm tròn xuống, reason stall.detected */ });
+it("cuts a stalled main lift by 10% once", async () => { /* bench e1RM phẳng qua 4 buổi trong 16 ngày, tuân thủ đủ, buổi done cuối cùng là lower_b, để buổi tiếp theo là upper_a → bench buổi tới = 0.9× làm tròn xuống, reason stall.detected */ });
 ```
 - [ ] **Step 2–4:** chạy để thấy lỗi → viết code → chạy để thấy qua.
 - [ ] **Step 5: Commit** `feat(api): add program creation and next-session planning`
@@ -1013,10 +1030,10 @@ it("cuts a stalled main lift by 10% once", async () => { /* bench e1RM phẳng q
 - Produces:
   - `export type SyncOp = z.infer<typeof syncOpSchema>` (schema là nguồn duy nhất, không viết kiểu tay song song), là một trong năm dạng:
     - `{ op: "session.start"; id; slotKey; templateKey; plan; startedAt }`
-    - `{ op: "set.log"; id; sessionId; exerciseId; setIndex; loadKg: number | null; reps; rir: number | null; pain: number | null; isWarmup; completedAt; swappedFrom: string | null }` (zod: `loadKg/rir/pain: z.number().nullable()`, `swappedFrom: z.string().nullable()`). Trường thừa như `itemKey` bị zod bỏ qua (strip).
-    - `{ op: "session.finish"; id; finishedAt; srpe; feeling; jointPain }`
+    - `{ op: "set.log"; id; sessionId; exerciseId; setIndex; loadKg: number | null; reps; rir: number | null; pain: number | null; isWarmup; completedAt; swappedFrom: string | null }` (zod: `setIndex: z.int().min(0)`, `reps: z.int().min(0).max(100)`, `rir: z.int().min(0).max(10).nullable()`, `pain: z.int().min(0).max(10).nullable()`, `loadKg: z.number().gt(0).max(500).nullable()`, `swappedFrom: z.string().nullable()`, khớp check của `set_logs` ở Task 11). Trường thừa như `itemKey` bị zod bỏ qua (strip).
+    - `{ op: "session.finish"; id; finishedAt; srpe; feeling; jointPain }` (zod: `srpe: z.int().min(1).max(10)`, `feeling: z.enum(["light", "ok", "hard"]).nullable()`, `jointPain: z.boolean().nullable()`)
     - `{ op: "session.abandon"; id; at; reason: "emergency" | "user" }`
-    - `{ op: "sport.log"; id; kind; startedAt; durationMin; srpe; outdoor }`
+    - `{ op: "sport.log"; id; kind; startedAt; durationMin; srpe; outdoor }` (zod: `kind: z.enum(["football", "badminton", "run", "other"])`, `durationMin: z.int().min(1).max(600)`, `srpe: z.int().min(1).max(10)`)
   - `syncOpSchema`: schema zod cho `SyncOp`.
   - `plan` trong schema là `z.custom<PlannedSession>((v) => typeof v === "object" && v !== null && Array.isArray((v as { exercises?: unknown }).exercises) && Array.isArray((v as { reasons?: unknown }).reasons))`, để `SyncOp["plan"]` đúng là `PlannedSession` và server đọc được `plan.reasons`. Không dùng `z.record`/`z.looseObject`, vì interface `PlannedSession` không gán được vào `Record<string, unknown>`.
   - `export type SyncResult = { applied: number; duplicates: number; rejected: Array<{ id: string; op: string; error: "invalid" | "forbidden" | "unknown_session" }> }`. `op` là chuỗi thô client gửi (op sai schema có thể có `op` lạ), để outbox vẫn khớp theo (`id`, `op`) trong `packages/engine/src/sync.ts`.
@@ -1024,6 +1041,7 @@ it("cuts a stalled main lift by 10% once", async () => { /* bench e1RM phẳng q
 - Quy tắc xử lý:
   - Xử lý theo đúng thứ tự gửi lên. Mỗi op chạy trong một transaction riêng.
   - Ghi theo kiểu `ON CONFLICT (id) DO NOTHING`. Op nào bị bỏ qua vì trùng id thì tính vào `duplicates`.
+  - Lỗi dữ liệu ném ra trong transaction của một op (Postgres SQLSTATE lớp `22` hoặc `23`: vi phạm check, FK, giá trị sai…; đọc `code` ở lỗi gốc, drizzle có thể bọc trong `cause`) thì op đó vào `rejected` với `invalid`, rồi xử lý tiếp op sau. Route `/api/sync` không bao giờ trả 5xx chỉ vì dữ liệu của một op. Lỗi khác (mất kết nối DB, timeout) vẫn ném ra thành 5xx, để outbox giữ op và gửi lại, không đẩy hiệp hợp lệ vào deadLetter.
   - `session.start` ghi `sessions.deload = true` chỉ khi `plan.reasons` cấp buổi có `deload.scheduled` hoặc `deload.reactive` (buổi giảm tải vì `readiness = "red"` không tính là buổi deload).
   - `session.start` lấy `programId` là chương trình `active` của user. Chưa có chương trình thì `rejected` với `invalid`.
   - `set.log`, `session.finish` hoặc `session.abandon` trỏ tới buổi của người khác → `forbidden`.
@@ -1045,6 +1063,7 @@ it("applies a full offline session exactly once even if sent twice", async () =>
 it("handles a set that arrives in the same batch right after its session start", async () => { /* ordering */ });
 it("refuses to log sets into another user's session", async () => { /* rejected: [{ id, op: "set.log", error: "forbidden" }] */ });
 it("rejects malformed ops without blocking the rest", async () => { /* one invalid op + one valid → applied 1, rejected 1 */ });
+it("rejects one op with reps 500 as invalid and still applies the valid op after it", async () => { /* set.log reps 500 + set.log hợp lệ → rejected [{ id, op: "set.log", error: "invalid" }], applied gồm op hợp lệ, status 200 */ });
 it("abandons a session once and counts the repeat as a duplicate", async () => { /* start + abandon → status abandoned; gửi lại abandon → duplicates 1 */ });
 it("accepts a start with a real plan plus 50 set logs under 64 KB", async () => { /* 1 session.start (plan thật từ buildSession) + 50 set.log → JSON.stringify < 64 KB và được nhận */ });
 ```
@@ -1059,16 +1078,17 @@ it("accepts a start with a real plan plus 50 set logs under 64 KB", async () => 
 - Modify: `pnpm-lock.yaml` (do `pnpm add` cập nhật; commit kèm package.json).
 - Modify: `apps/web/test/setup.ts`: thêm `import "fake-indexeddb/auto";` làm dòng đầu tiên, trước mọi import có thể kéo theo `dexie` (jsdom 30.1.3 không có `indexedDB`). Đổi callback `afterEach` hiện có thành `async` và, ngay sau `cleanup()`, gọi `await resetUserDbsForTests()`, để `activeSession`, `cachedPlan` và `outbox` không lọt từ test này sang test sau.
 - Modify: `apps/web/src/main.tsx`: gọi `requestPersistentStorage()` một lần lúc mở app.
+- `db.ts` chỉ import `dexie` và `../lib/pwa.ts`. Không import `lib/auth.ts` hay `lib/api.ts`, vì `test/setup.ts` nạp `db.ts` trước mọi `vi.mock` của test file (mock `@simplewebauthn/browser` ở `auth-routes.test.tsx` sẽ mất tác dụng).
 - Test: `apps/web/test/outbox.test.ts`
 
 **Interfaces:**
-- Consumes: `SyncOp`, `SyncResult`, `syncOpSchema` (Task 14); `PlannedSession` (engine); `postJson`, `ApiError` (`apps/web/src/lib/api.ts`); `cachedMe`, `useMe` (`apps/web/src/lib/auth.ts`); `isStandalone` (`apps/web/src/lib/pwa.ts`).
+- Consumes: `SyncOp`, `SyncResult`, `syncOpSchema` (Task 14); `PlannedSession` (engine); `postJson`, `ApiError` (`apps/web/src/lib/api.ts`, chỉ `outbox.ts` dùng); `isStandalone` (`apps/web/src/lib/pwa.ts`).
 - Produces (`db.ts`):
-  - Dexie DB tên `forge-${userId}` (userId lấy từ `cachedMe()`/`useMe`), version 1. `openUserDb(userId)` trả về instance theo user và đặt nó làm DB hiện hành cho outbox, `cachedPlan` và `activeSession`. Gọi lại với cùng user thì giữ instance cũ; khi user đổi thì đóng instance cũ. `currentDb()` trả DB hiện hành và ném lỗi rõ ràng ("Chưa mở DB của người dùng") nếu chưa gọi `openUserDb`. Task 16 gọi `openUserDb` trong guard.
+  - Dexie DB tên `forge-${userId}` (userId do guard Task 16 truyền vào `openUserDb(userId)`), version 1. `export type UserDb` là kiểu instance Dexie có các bảng dưới đây (`ReturnType<typeof openUserDb>`). `openUserDb(userId)` trả về instance theo user và đặt nó làm DB hiện hành cho outbox, `cachedPlan` và `activeSession`. Gọi lại với cùng user thì giữ instance cũ; khi user đổi thì đóng instance cũ. `currentDb()` trả DB hiện hành và ném lỗi rõ ràng ("Chưa mở DB của người dùng") nếu chưa gọi `openUserDb`. Task 16 gọi `openUserDb` trong guard.
   - KHÔNG xoá outbox khi gặp 401 hay khi đăng xuất, vì làm vậy mất các hiệp tập offline chưa đồng bộ. Outbox của user A nằm lại trong DB của A và được đẩy khi A đăng nhập lại.
   - Các bảng:
-    - `cachedPlan`: khóa `"next"` → `{ slotKey, plan, fetchedAt }`.
-    - `activeSession`: khóa `"current"` → `{ sessionId, slotKey, templateKey, plan, startedAt, logs: Array<SetLog & { itemKey: string; swappedFrom: string | null }>, swaps: Record<string /* itemKey */, string /* exerciseId hiện tại */>, restStartedAt: number | null }`. Tắt app giữa buổi vẫn còn bài đã đổi và `swappedFrom`.
+    - `cachedPlan`: khóa `"next"` → `{ slotKey, plan, fetchedAt: number /* ms */ }`.
+    - `activeSession`: khóa `"current"` → `{ sessionId, slotKey, templateKey, plan, startedAt: string /* ISO, dùng thẳng cho op session.start */, logs: Array<SetLog & { itemKey: string; swappedFrom: string | null }>, swaps: Record<string /* itemKey */, string /* exerciseId hiện tại */>, nextLoads: Record<string /* `${itemKey}:${setIndex}` */, { loadKg: number; from: number | null /* khác null khi do adjustNextSetLoad hoặc 'Giảm 10%' */; manual: boolean }>, pendingPain: number | null, restStartedAt: number | null }`. `plan` giữ nguyên như lúc gửi `session.start`, không bao giờ sửa. Tắt app giữa buổi vẫn còn bài đã đổi, `swappedFrom`, tạ đã chỉnh cho hiệp sau và mức đau đang chờ.
     - `outbox`: khóa `++seq` → `{ seq, op: SyncOp, createdAt }`.
     - `deadLetter`: khóa `++seq` → `{ seq, op, error, at }`.
   - `requestPersistentStorage(): Promise<boolean | null>`. Khi `isStandalone(window)` và có `navigator.storage?.persist`, gọi `navigator.storage.persist()`. Không có API thì trả `null`, không ném lỗi.
@@ -1076,7 +1096,7 @@ it("accepts a start with a real plan plus 50 set logs under 64 KB", async () => 
 - Produces (`activeSession.ts`): `getActiveSession(): Promise<ActiveSession | undefined>`, `saveActiveSession(s: ActiveSession): Promise<void>`, `clearActiveSession(): Promise<void>`, đều đọc ghi qua `currentDb()`.
 - Produces (`outbox.ts`):
   - `configureOutbox(o: { send: (ops: SyncOp[]) => Promise<SyncResult> }): void`. Mặc định `send = (ops) => postJson<SyncResult>("/api/sync", { ops })` (`apps/web/src/lib/api.ts`).
-  - `enqueue(op: SyncOp): Promise<void>`: ghi vào outbox, rồi gọi `void flushOutbox()` (không chờ, dùng `send` đã cấu hình).
+  - `enqueue(op: SyncOp, alsoWrite?: (db: UserDb) => Promise<void>): Promise<void>`: ghi op vào outbox và chạy `alsoWrite` trong cùng một `db.transaction("rw", db.outbox, db.activeSession, db.cachedPlan, …)`, sau khi commit mới gọi `void flushOutbox()` (không chờ, dùng `send` đã cấu hình). Mọi chỗ vừa enqueue vừa sửa `activeSession`/`cachedPlan` (Bắt đầu, Xong hiệp, FinishSheet, Dừng khẩn cấp) phải đi qua `alsoWrite`, để tắt app giữa hai lần ghi không làm lệch outbox với `activeSession`.
   - `flushOutbox(): Promise<{ sent: number }>`
     - Gửi theo `seq`, mỗi lô tối đa 50 op. Outbox rỗng thì không gọi `send`.
     - Op `applied` hoặc `duplicate` thì xóa khỏi outbox. Chỉ op nằm trong `rejected[]` của phản hồi 200 mới chuyển sang `deadLetter`, khớp theo cặp (`id`, `op`).
@@ -1159,8 +1179,8 @@ it("returns null from requestPersistentStorage when the API is missing", async (
     Map sang `ScreeningAnswers`: câu 1 → `age`, câu 2 → `exercisesRegularly`, câu 3 → `knownDisease` (vẫn hỏi cả bệnh thận vì ACSM xếp bệnh thận vào nhóm bệnh đã biết), câu 4 → `symptoms`, câu 5 → `pregnantOrBreastfeeding`, câu 6 → `insulinOrSulfonylurea`, câu 7 → `kidneyDisease`.
   - **Kết quả sàng lọc:**
     - `blocked`: "Forge hiện chỉ dành cho người từ 18 tuổi."
-    - `see_doctor`: "Bạn nên hỏi ý kiến bác sĩ trước khi bắt đầu tập. Khi bác sĩ đồng ý, bấm “Bác sĩ đã đồng ý” để tiếp tục.", kèm nút "Bác sĩ đã đồng ý" và link "Xem phiếu PAR-Q+ tiếng Việt" (URL chính thức lấy từ `docs/research/06-an-toan-phap-ly-va-rui-ro.md`).
-    - `moderateOnly`: "Vì bạn có bệnh đã được chẩn đoán, Forge giữ cường độ ở mức vừa (còn ít nhất 3 lần nữa mới hết sức, không có bài bật nhảy) cho tới khi bác sĩ đồng ý.", kèm nút "Bác sĩ đã đồng ý".
+    - `see_doctor`: "Bạn nên hỏi ý kiến bác sĩ trước khi bắt đầu tập. Khi bác sĩ đồng ý, bấm “Bác sĩ đã đồng ý” để tiếp tục.", kèm nút "Bác sĩ đã đồng ý" và link "Xem phiếu PAR-Q+ tiếng Việt" (URL chính thức lấy từ `docs/research/06-an-toan-phap-ly-va-rui-ro.md`). Bấm nút thì gửi lại `POST /api/screening` với đúng `answers` cũ và `attestedClearance: true`, rồi chỉ chuyển bước khi phản hồi có `status: "clear"`.
+    - `moderateOnly`: "Vì bạn có bệnh đã được chẩn đoán, Forge giữ cường độ ở mức vừa (còn ít nhất 3 lần nữa mới hết sức, không có bài bật nhảy) cho tới khi bác sĩ đồng ý.", kèm nút "Bác sĩ đã đồng ý". Nút này cũng gửi lại `POST /api/screening` với đúng `answers` cũ và `attestedClearance: true`, để lượt sàng lọc mới nhất có `moderateOnly: false`.
     - `startNovice`: bước Kinh nghiệm chọn sẵn "Mới tập (dưới 1 năm)".
   - **Hồ sơ:**
     - "Giới tính": "Nam" / "Nữ".
@@ -1186,7 +1206,7 @@ it("returns null from requestPersistentStorage when the API is missing", async (
 ```tsx
 // apps/web/test/onboarding.test.tsx
 it("stops minors with the exact message and no way forward", async () => { /* age 17 → text shown, no "Tiếp tục" */ });
-it("lets the user continue after tapping Bác sĩ đã đồng ý", async () => { /* symptoms yes → see_doctor → tap → next step */ });
+it("lets the user continue after tapping Bác sĩ đã đồng ý", async () => { /* symptoms yes → see_doctor → tap "Bác sĩ đã đồng ý" → POST /api/screening lần hai có attestedClearance true (lọc fetchMock.mock.calls theo init?.method) → next step */ });
 it("asks about kidney disease separately from known disease", async () => { /* câu 7 "Có", câu 3 "Không" → POST /api/screening có answers.kidneyDisease true, knownDisease false */ });
 it("offers only 4 or 5 training days", async () => { /* radio labels exactly ["4", "5"] */ });
 it("accepts 62,5 kg for a declared load", async () => { /* ô kg có type="text"; type 62,5 → PUT body has loadKg 62.5 */ });
@@ -1220,7 +1240,7 @@ it("does not retry /api/me when a pending logout ends in 401", async () => {
   - Không tải được (lỗi mạng hoặc timeout): dùng bản trong `cachedPlan` và hiện "Kế hoạch đã lưu lúc {HH:mm}". Chữ "Đang offline" để cho `OfflineBadge` có sẵn ở root lo.
   - Không tải được và chưa có `cachedPlan`: "Chưa có kế hoạch. Cần mạng để tải buổi đầu tiên."
   - Thẻ hiện "Buổi tiếp theo: {nameVi}", "Khoảng {estimatedMinutes} phút · {số bài} bài", nút "Bắt đầu".
-  - Bấm "Bắt đầu": tạo `crypto.randomUUID()`, lưu `activeSession`, `enqueue` op `session.start`, rồi chuyển tới `/tap/$sessionId`.
+  - Bấm "Bắt đầu": tạo `crypto.randomUUID()`, gọi `enqueue(sessionStartOp, (db) => db.activeSession.put(…))` (một transaction, `activeSession.startedAt` là chính chuỗi ISO của op), rồi chuyển tới `/tap/$sessionId`.
   - Nếu đang có `activeSession`, thẻ đổi thành "Tiếp tục buổi đang tập".
   - Có link "Vì sao buổi này?" và nút "Ghi buổi thể thao". Task 17 chỉ đặt link và nút; Task 19 nối `WhySheet` và `SportLogSheet`.
   - Giữ nút "Đăng xuất" và link "Thử đồng hồ nghỉ" trên Hôm nay; thêm link "Cài đặt" (Task 16).
@@ -1286,8 +1306,8 @@ export function closeAudio(): Promise<void>;
     - "Số lần".
     - "Còn mấy lần nữa?": các lựa chọn 0, 1, 2, 3, 4, 5+ (5+ lưu là 5).
   - **Bấm "Xong hiệp":**
-    - Ghi thêm một log, rồi `enqueue` op `set.log`.
-    - Tính tạ cho hiệp sau bằng `adjustNextSetLoad(loadKg, plannedSet.targetRir, actualRir, reps, ex.incrementKg)`, trong đó `plannedSet` là `PlannedSet` của hiệp vừa xong trong `activeSession.plan` (sau khi đổi bài thì dùng 3). Không gọi `targetRirFor` ở màn tập, vì `PlannedSet.targetRir` đã gồm deload, nghỉ dài, `moderateOnly` và hiệu chỉnh. Áp cho mọi bài trừ bài `loadType = "bodyweight"` và bài plyo (không có tạ hoặc RIR thì bỏ qua). Nếu người dùng đã tự sửa mức tạ hiệp sau thì không ghi đè.
+    - Ghi log vào `activeSession` và `enqueue` op `set.log` trong cùng một transaction (`enqueue(op, alsoWrite)`). Log mang `pain = activeSession.pendingPain`, rồi `pendingPain` về `null` trong cùng transaction.
+    - Tính tạ cho hiệp sau bằng `adjustNextSetLoad(loadKg, plannedSet.targetRir, actualRir, reps, ex.incrementKg)`, trong đó `plannedSet` là `PlannedSet` của hiệp vừa xong trong `activeSession.plan` (sau khi đổi bài thì dùng 3). Không gọi `targetRirFor` ở màn tập, vì `PlannedSet.targetRir` đã gồm deload, nghỉ dài, `moderateOnly` và hiệu chỉnh. Áp cho mọi bài trừ bài `loadType = "bodyweight"` và bài plyo (không có tạ hoặc RIR thì bỏ qua). Nếu người dùng đã tự sửa mức tạ hiệp sau thì không ghi đè. Kết quả `adjustNextSetLoad`, "Giảm 10%" và mức tạ người dùng tự sửa đều ghi vào `activeSession.nextLoads` (tự sửa thì `manual: true`, và autoreg không ghi đè khi `manual`). SetRow ưu tiên `nextLoads` hơn `PlannedSet.loadKg`.
     - Khi `adjustNextSetLoad` đổi tạ, SetRow của hiệp sau hiện "Đã chỉnh {from} → {to} kg" kèm chữ "Vì sao?" mang reason `autoreg.adjust` `{ from, to }` (Task 19 nối WhySheet).
     - Bắt đầu đếm nghỉ.
   - **Đồng hồ nghỉ:**
@@ -1296,14 +1316,14 @@ export function closeAudio(): Promise<void>;
     - Kêu bíp khi về 0.
   - **Đổi bài:**
     - Tiêu đề "Đổi bài". Danh sách lấy từ `substitutes` có sẵn trong kế hoạch, nên dùng được khi offline.
-    - Chọn bài nào thì các hiệp còn lại chuyển sang bài đó, `loadKg = null`, RIR mục tiêu 3. Riêng bài plyo (chỉ đổi được sang bài plyo khác, Task 6) giữ `targetRir = null` và không hỏi hiệu chỉnh. Đổi bài ghi vào `activeSession.swaps[itemKey]`. Các log sau đó ghi `itemKey` và `swappedFrom` = exerciseId trong plan của mục đó (không phải bài vừa bị thay).
+    - Chọn bài nào thì các hiệp còn lại chuyển sang bài đó, `loadKg = null`, RIR mục tiêu 3. Riêng bài plyo (chỉ đổi được sang bài plyo khác, Task 6) giữ `targetRir = null` và không hỏi hiệu chỉnh. Đổi bài ghi vào `activeSession.swaps[itemKey]`. Các log sau đó ghi `itemKey` và `swappedFrom` = exerciseId trong plan của mục đó (không phải bài vừa bị thay). Với mục có `swaps[itemKey]`, màn tập tự dựng các hiệp còn lại từ bài mới: `targetReps = ex.repRange` (plyo: `[3, 5]`), `loadKg = null`, `targetRir = 3` (plyo: `null`). Không sửa `activeSession.plan`. Đổi bài thì xoá các khóa `nextLoads` của mục đó, để bài mới không nhận tạ đã chỉnh của bài cũ.
     - Danh sách rỗng thì hiện "Không có bài thay phù hợp với dụng cụ của bạn."
   - **Báo đau:**
-    - Hỏi "Đau ở mức nào? (0–10)". Giá trị được gắn vào hiệp đang làm.
+    - Hỏi "Đau ở mức nào? (0–10)". Giá trị được gắn vào hiệp đang làm. Mức đau lưu vào `activeSession.pendingPain` tới khi bấm "Xong hiệp".
     - Mức ≥ 6 thì hiện "Nên đổi bài hoặc giảm tạ" kèm hai nút "Đổi bài" và "Giảm 10%".
   - **Dừng khẩn cấp:**
     - Nút "Dừng khẩn cấp" mở thông báo: "Dừng tập ngay. Nếu đau ngực, khó thở hoặc chóng mặt, gọi 115."
-    - Kèm link "Gọi 115" (`href="tel:115"`) và nút "Kết thúc buổi": `enqueue` op `session.abandon` với `reason: "emergency"`, xóa `activeSession`, xoá `cachedPlan["next"]`, gọi `queryClient.invalidateQueries({ queryKey: ["sessions", "next"] })`, về `/`, không mở FinishSheet.
+    - Kèm link "Gọi 115" (`href="tel:115"`) và nút "Kết thúc buổi": `enqueue` op `session.abandon` với `reason: "emergency"`, cùng transaction (`alsoWrite`) xóa `activeSession` và `cachedPlan["next"]`, rồi gọi `queryClient.invalidateQueries({ queryKey: ["sessions", "next"] })`, về `/`, không mở FinishSheet.
   - Wake Lock được giữ suốt thời gian ở route này.
 
 - [ ] **Step 1: Viết test lỗi**
@@ -1330,13 +1350,13 @@ it("holds a wake lock while the session screen is open", async () => { /* vi.stu
 
 **Interfaces:**
 - Consumes: `enqueue`, `cachedPlan`, `clearActiveSession` (Task 15); `explain`, `MUSCLE_VI` (Task 10); `queryClient` (`useQueryClient`).
-- Sau khi `enqueue` ở FinishSheet và SportLogSheet: xoá `cachedPlan["next"]` rồi gọi `queryClient.invalidateQueries({ queryKey: ["sessions", "next"] })`, để Hôm nay không hiện lại buổi vừa tập hoặc buổi thân dưới ngay sau trận đá bóng.
+- Sau khi `enqueue` ở FinishSheet và SportLogSheet: xoá `cachedPlan["next"]` (trong `alsoWrite` của `enqueue`, cùng transaction với op) rồi gọi `queryClient.invalidateQueries({ queryKey: ["sessions", "next"] })`, để Hôm nay không hiện lại buổi vừa tập hoặc buổi thân dưới ngay sau trận đá bóng.
 - Câu chữ và hành vi:
   - **FinishSheet:**
     - Câu hỏi "Buổi tập nặng cỡ nào? (1–10)" là bắt buộc.
     - "Cảm giác": "Nhẹ" / "Vừa" / "Nặng".
     - "Có đau khớp không?"
-    - Nút "Lưu buổi tập" chỉ bấm được sau khi đã chọn mức nặng. Bấm thì `enqueue` op `session.finish`, xóa `activeSession`, rồi về `/`.
+    - Nút "Lưu buổi tập" chỉ bấm được sau khi đã chọn mức nặng. Bấm thì `enqueue` op `session.finish`, cùng transaction (`alsoWrite`) xóa `activeSession` và `cachedPlan["next"]`, rồi về `/`.
   - **SportLogSheet:**
     - Tiêu đề "Ghi buổi thể thao".
     - Loại: "Đá bóng" / "Cầu lông" / "Chạy bộ" / "Khác".
