@@ -19,4 +19,5 @@ export * from "./templates.ts";
 export * from "./time.ts";
 export * from "./units.ts";
 export * from "./volume.ts";
+export * from "./week.ts";
 export * from "./weight.ts";
