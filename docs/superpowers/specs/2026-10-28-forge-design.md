@@ -326,9 +326,9 @@ Safety Engine được làm trước mọi lời gọi AI.
 
 ## 12. Các thực thể dữ liệu chính
 
-`users`, `invites`, `consents`, `profiles` (mục tiêu, tốc độ), `screenings`, `gyms` và `gym_equipment`, `exercises` (kèm `exercise_i18n`, `exercise_media` có giấy phép, đồ thị thay thế), `programs` và `mesocycles`, `sessions` (kế hoạch và đã tập), `sets` (tạ, số lần, RIR, đau), `sport_sessions` (môn, thời lượng, sRPE), `checkins_daily`, `checkins_weekly`, `body_measurements` (cân, eo, cổ), `foods` (nguyên liệu, món, đồ đóng gói, món riêng), `food_logs` và `food_log_items` (khẩu phần, điều chỉnh, độ tin cậy), `health_samples` (đã chuẩn hóa), `context_snapshots` (thời tiết, AQI), `recommendations` (`rule_id`, `evidence_ids`, dữ liệu đầu vào), `evidence_cards`, `push_subscriptions`, `ai_calls` (việc, model, số token, chi phí).
+`users`, `invites`, `consents`, `profiles` (mục tiêu, tốc độ), `screenings`, `user_equipment` (Phần 1; `gyms` để sau), `declared_loads` (mức tạ tự khai), `exercises` (kèm `exercise_i18n`, `exercise_media` có giấy phép, đồ thị thay thế), `programs` và `mesocycles`, `sessions` (kế hoạch và đã tập), `set_logs` (tạ, số lần, RIR, đau, bài đổi), `sport_sessions` (môn, thời lượng, sRPE), `checkins_daily`, `checkins_weekly`, `body_measurements` (cân, eo, cổ), `foods` (nguyên liệu, món, đồ đóng gói, món riêng), `food_logs` và `food_log_items` (khẩu phần, điều chỉnh, độ tin cậy), `health_samples` (đã chuẩn hóa), `context_snapshots` (thời tiết, AQI), `recommendations` (`rule_id`, `evidence_ids`, dữ liệu đầu vào), `evidence_cards`, `push_subscriptions`, `ai_calls` (việc, model, số token, chi phí).
 
-**[Claude, Phần 1]** Tên thật trong DB: `sets` là `set_logs`; `gyms`/`gym_equipment` tạm là `user_equipment` (mỗi người một phòng tập); `exercises`, `exercise_i18n` và `evidence_cards` là dữ liệu có version trong `packages/content`, không phải bảng. Bảng phiên đăng nhập là `auth_sessions`; `sessions` là buổi tập.
+**[Claude, Phần 1]** `user_equipment` là một phòng tập cho mỗi người; `gyms` để sau. `exercises`, `exercise_i18n` và `evidence_cards` là dữ liệu có version trong `packages/content`, không phải bảng. Bảng phiên đăng nhập là `auth_sessions`, tách khỏi `sessions` (buổi tập).
 
 ## 13. Quyền riêng tư, bảo mật, pháp lý
 

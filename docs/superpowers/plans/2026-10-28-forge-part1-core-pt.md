@@ -77,6 +77,69 @@ Plan đã qua review và được đối chiếu với code Phần 0 đang chạ
 - R17: `packages/engine/src/index.ts` giữ `ENGINE_VERSION`, chỉ thêm re-export.
 - R18: spec §12 ghi tên bảng thật của Phần 1.
 
+Bổ sung sau rà soát lần hai (2026-10-28). Mã trùng danh sách trên có hậu tố "(bổ sung)":
+
+- TR9 (bổ sung): thêm `LastPerformance.afterBreak`; hệ số tạ và `restartNovice` của khoảng nghỉ chỉ áp cho bài chưa tập lại, để tạ không bị nhân 0.8 chồng qua từng buổi.
+- TR2 (bổ sung): promise của `flushOutbox` chỉ resolve sau cả lượt bổ sung (`do … while (dirty)`).
+- TR8 (bổ sung): lý do deload gắn ở `reasons` cấp buổi; `sessions.deload` chỉ `true` khi có `deload.scheduled`/`deload.reactive`; Task 13 dùng một định nghĩa "buổi deload".
+- TR10 (bổ sung): `explain` không để lộ `{e1rm}` khi `calibration.first_set` không có params (gộp với TR25-a, S5).
+- TR1 (bổ sung): sửa câu "Giữ nguyên, không có guard" mâu thuẫn với việc sửa `dang-nhap.tsx` ở Task 16 (gộp với G7).
+- TR12 (bổ sung): bullet "Nguồn dữ liệu" của Task 2 khớp Step 3: upstream chỉ là danh sách ứng viên (gộp với S4).
+- TR17 (bổ sung): cửa sổ chững mở SAU buổi `stall.detected`; chưa có hoặc lần trước là `swap` → `reduce`, lần trước là `reduce` → `swap` (gộp với G6).
+- TR13 (bổ sung): ghim thêm `chest-press-machine`, `dumbbell-bench-press`, `defaultRank` nhỏ nhất duy nhất của bench, điểm của bài thân trọng và mục 0 của `upper_a`/`upper` (gộp với S3, TR25-b).
+- TR30-a: `deloadDue` trả reason hẹp `"deload.scheduled" | "deload.reactive" | null`; Task 13 lấy reason deload đầu tiên trong `plan.reasons`.
+- TR25-a: `explain` bỏ câu còn placeholder thiếu tham số; `muscle` hiện tên tiếng Việt qua `MUSCLE_VI`.
+- TR23-a: đổi bài khi chững cũng bỏ qua bài đã có trong buổi.
+- TR24-a: màn tập không chạy `adjustNextSetLoad` cho bài thân trọng và bài plyo.
+- TR24-b: bài thân trọng lấy `targetReps = ex.repRange` và không bị `restartNovice` đưa về hiệu chỉnh.
+- TR29-a: định nghĩa khi nào trả `unknown_session`; op sai schema trả lại nguyên `id`/`op` thô, `rejected[].op` là `string`.
+- TR28-a: `setupApp` trả `deps`, `authed` trả `cookie`, test chặn sàng lọc gọi app nhỏ bằng `mini.request` (gộp với R3, S8).
+- TR30-b: `rir.target` gắn sau cùng ở bước 4b, theo RIR cuối (gộp với S6).
+- TR30-c: Task 18 để sẵn chữ "Vì sao?", Task 19 nối WhySheet (gộp với S19).
+- TR21-a: Global Constraints ghi sàn 6 cho nhóm cơ nhỏ.
+- TR25-b: mọi bài `horizontal_push` có cơ chính `chest`, nên test bỏ mục vì đau luôn có mục bị bỏ (gộp vào TR13 bổ sung).
+- G1-TR34: mỗi file engine mới phải re-export trong `index.ts` ngay trong task tạo ra nó; Files của Task 3–10 và 14 có dòng này (gộp với S1).
+- G2-P2a: guard gọi `openUserDb` rồi flush, `_app` gọi `startSyncTriggers`; `currentDb()` ném lỗi khi chưa mở (gộp với S13).
+- G3-P2b: `renderAt` nhận và trả `queryClient`; test 401 nạp sẵn `["sessions","next"]` trước khi render (gộp với S16).
+- G4-P1b-callers: Task 18 sửa `NextSessionCard` để gọi `unlockAudio()`; route tập giữ wake lock từ lúc mount và gắn rearm.
+- G5-P1b-interface: `wakeLock.ts`/`beep.ts` báo trạng thái qua callback và có `closeAudio()`; `beep()` async thử resume một lần (gộp với S20).
+- G6-TR33-TR17: gộp vào TR17 (bổ sung).
+- G7-P1c-wording: gộp vào TR1 (bổ sung).
+- P6 (bổ sung): `packages/content` có `types: ["node"]` và devDependency `@types/node`, để script import qua được `pnpm typecheck` (gộp với R11, S2).
+- P6b: con trỏ "luật R5 của Phần 0" (không tồn tại) đổi thành Global Constraints (P6).
+- R5 (bổ sung): Task 11 Step 2–4 dùng `db:generate --name training`, không gọi `drizzle-kit generate` trần.
+- R3 (bổ sung): gộp vào TR28-a.
+- R6 (bổ sung): Files của Task 2, 12, 14, 15 có `pnpm-lock.yaml`.
+- R7 (bổ sung): thay bằng cơ chế cờ của S15; hai trường hợp chuyển tới onboarding giờ là cờ "0" (beforeLoad) và server trả `{ profile: null }` (query nền).
+- R5b: spec §12 đổi `sets`, `gyms`/`gym_equipment` thành `set_logs`, `user_equipment`, thêm `declared_loads`.
+- R10 (bổ sung): test offline của `/` dùng `findByText` cho câu "Chưa có kế hoạch…".
+- R11 (bổ sung): gộp vào P6 (bổ sung).
+- R13 (bổ sung): `ApiError` 4xx khác (400, 403, 404, 422) giữ outbox và dừng; thêm test 403 `blocked`.
+- R15 (bổ sung): `mockFetch` nhận thêm `init`, để lọc `mock.calls` theo method mà vẫn typecheck.
+- R12 (bổ sung): Task 20 tách kiểm tra trong worktree với deploy sau merge; lệnh psql chạy ở `/Users/xuantai/forge-pt`.
+- S1: gộp vào G1-TR34; thêm re-export `evidence.ts`/`explain.ts` ở `packages/content/src/index.ts`.
+- S2: gộp vào P6 (bổ sung).
+- S3: gộp vào TR13 (bổ sung); thêm `REQUIRED_IDS` và kiểm `equipment` không rỗng.
+- S4: script chỉ lấy `id` và `nameEn` từ upstream; thêm test `nameEn` (gộp với TR12 bổ sung).
+- S5: gộp vào TR25-a; thêm test số thẻ đúng bằng số `RuleId` và DOI của `progression.double`.
+- S6: Task 8 thêm bước 4b theo thứ tự deload → nghỉ dài → `moderateOnly` → `rir.target`.
+- S7: bỏ test thừa ở Task 9, thêm test vòng buổi sau buổi đổi vì thể thao ở Task 13.
+- S8: gộp vào TR28-a (không thêm tham số `target`).
+- S9: helper `readBody` dùng chung cho mọi route Task 12–14.
+- S10: `loadEngineInputs` nhận `minutes` và nói rõ nguồn `equipment`, `catalog`, `declaredLoads`; test chuẩn bị dụng cụ.
+- S11: thay bằng TR9 (bổ sung): dùng `afterBreak`, không đóng băng tạ ở mức trước nghỉ.
+- S12: `sessions.programId` not null, `session.start` lấy chương trình active; `SyncOp = z.infer<typeof syncOpSchema>`.
+- S13: gộp vào G2-P2a; thêm test flush khi có mạng lại.
+- S14: `activeSession` lưu `swaps` và `itemKey`/`swappedFrom` theo log; `activeSession.ts` có interface.
+- S15: guard hồ sơ chỉ đọc cờ trong `beforeLoad`, query hồ sơ chạy nền trong layout; bước cuối onboarding đặt cờ "1".
+- S16: gộp vào G3-P2b.
+- S17: `guards.ts` và component bước onboarding dùng chung cho hai layout và màn Cài đặt.
+- S18: Task 17 tạo route tập tạm, Task 18 sửa thành màn tập thật.
+- S19: Task 19 nối WhySheet, SportLogSheet, FinishSheet vào Hôm nay và màn tập.
+- S20: gộp vào G5-P1b-interface.
+- S21: queryFn chờ `flushOutbox()`; sau khi kết thúc, dừng khẩn cấp hoặc ghi thể thao thì xoá `cachedPlan` và làm mới query.
+- S22: test chỉ có comment là đặc tả, phải viết đủ `expect`.
+
 ## Global Constraints
 
 - Ràng buộc chung giống Phần 0 (Node, pnpm, import có đuôi `.ts`, câu chữ tiếng Việt, màu, quy ước commit).
@@ -85,6 +148,7 @@ Plan đã qua review và được đối chiếu với code Phần 0 đang chạ
 - Khối lượng mỗi tuần tính bằng set phân số: cơ chính 1.0, cơ phụ 0.5. Không tính set khởi động, không tính set có RIR ≥ 5.
 - Dải khối lượng (set phân số trên mỗi nhóm cơ mỗi tuần):
   - Người mới 6–10, trung cấp 10–16, nâng cao 12–20.
+  - Nhóm cơ nhỏ (tay trước, tay sau, vai sau, bắp chân, bụng): sàn 6, trần theo level (quyết định [Claude], spec §8.2).
   - Nhóm cơ ưu tiên +4. Trần mềm 25, trần cứng 30.
   - Tối đa 10 set mỗi nhóm cơ trong một buổi.
 - Số lần và RIR:
@@ -96,6 +160,8 @@ Plan đã qua review và được đối chiếu với code Phần 0 đang chạ
 - Đầu vào số kg phải nhận cả dấu thập phân "," lẫn ".".
 - Task nào tạo package hoặc app mới thì phải thêm đường dẫn của nó vào `references` trong `tsconfig.json` gốc. Không thêm `references` giữa các package với nhau, vì sẽ thành vòng engine ⇄ content (TS6202). Engine không bao giờ phụ thuộc `@forge/content`.
 - Muốn lọc test theo file thì dùng `pnpm --filter <pkg> test <tên>`, không chèn `--`.
+- Mỗi file mới trong `packages/engine/src/` phải được thêm `export * from "./<file>.ts"` vào `packages/engine/src/index.ts` ngay trong task tạo ra nó (giữ `ENGINE_VERSION`, R17). File mới trong `packages/content/src/` mà package khác dùng thì cũng re-export từ `packages/content/src/index.ts`.
+- Test có thân chỉ là comment `/* … */` là đặc tả: người làm task phải viết đủ phần chuẩn bị và `expect` theo comment. Commit một `it` không có `expect` là lỗi. Step 2 phải thấy từng test đó đỏ, trừ test được ghi là test hồi quy (ví dụ test `does not retry /api/me…` ở Task 16).
 
 ## Review Focus
 
@@ -172,9 +238,10 @@ it("rounds to the machine increment", () => {
 ### Task 2: Content: dụng cụ, danh mục bài tập tiếng Việt, plyometrics
 
 **Files:**
-- Create: `packages/content/package.json` (name `@forge/content`, private, type module, `exports: { ".": "./src/index.ts" }`, scripts.test `vitest run`, `dependencies: { "@forge/engine": "workspace:*", "zod": "^4.6.7" }`), rồi chạy `pnpm install`.
-- Create: `packages/content/tsconfig.json` (`{ "extends": "../../tsconfig.base.json", "include": ["src", "test", "scripts"] }`).
-- Modify: `tsconfig.json` gốc, thêm `{ "path": "packages/content" }` vào `references` (sau `packages/engine`), theo luật R5 của Phần 0. Engine không bao giờ phụ thuộc `@forge/content`.
+- Create: `packages/content/package.json` (name `@forge/content`, private, type module, `exports: { ".": "./src/index.ts" }`, scripts.test `vitest run`, `dependencies: { "@forge/engine": "workspace:*", "zod": "^4.6.7" }`, `devDependencies: { "@types/node": "^26.6.5" }` giống apps/api và packages/db), rồi chạy `pnpm install`.
+- Create: `packages/content/tsconfig.json` (`{ "extends": "../../tsconfig.base.json", "compilerOptions": { "types": ["node"] }, "include": ["src", "test", "scripts"] }`, giống `apps/api/tsconfig.json`; thiếu `types: ["node"]` thì `node:fs`, `fetch`, `URL` trong script báo TS2591/TS2304 và `pnpm typecheck` đỏ).
+- Modify: `tsconfig.json` gốc, thêm `{ "path": "packages/content" }` vào `references` (sau `packages/engine`), theo Global Constraints (P6). Engine không bao giờ phụ thuộc `@forge/content`.
+- Modify: `pnpm-lock.yaml` (do `pnpm install` cập nhật; commit kèm package.json, vì CI và Dockerfile chạy `pnpm install --frozen-lockfile`).
 - Create: `packages/content/src/index.ts`, `packages/content/src/equipment.ts`, `packages/content/src/schema.ts`, `packages/content/src/exercises.json`, `packages/content/src/exercises.ts`, `packages/content/scripts/import-free-exercise-db.ts`, `packages/content/LICENSES.md`
 - Test: `packages/content/test/catalog.test.ts`
 
@@ -186,15 +253,17 @@ it("rounds to the machine increment", () => {
   - `EXERCISES: readonly Exercise[]`; `exerciseById(id: string): Exercise | undefined`; `exerciseSchema` (zod), có cả trường `loadType` (`"external" | "bodyweight"`). Mọi bài plyometrics là `"bodyweight"`.
   - Các id bắt buộc phải có: `barbell-back-squat`, `barbell-bench-press`, `barbell-row`, `overhead-press`, `romanian-deadlift`, `lat-pulldown`, `dumbbell-bench-press`, `chest-press-machine`, `leg-press`, `seated-leg-curl`, `standing-calf-raise`, `dumbbell-lateral-raise`, `box-jump`, `broad-jump`, `pogo-hops`, `lateral-bound`, `squat-jump`.
 - Nguồn dữ liệu:
-  - Chỉ lấy các trường dạng sự kiện (cơ, dụng cụ, mức độ, cơ học) từ free-exercise-db (Unlicense), ghim theo commit. **Không lấy ảnh.**
+  - free-exercise-db (Unlicense, ghim theo commit) chỉ dùng làm danh sách ứng viên và nguồn `nameEn`. Cơ, dụng cụ và thông số của từng bài ghi tay trong bảng override theo id (Step 3), không map từ trường của upstream. **Không lấy ảnh.**
   - Tên, `cuesVi` (2–5 gợi ý ngắn) và `nameVi` do người làm task tự viết bằng tiếng Việt. Mọi bài để `reviewed: false`.
   - Lõi khoảng 120 bài. Ghi nguồn và giấy phép vào `LICENSES.md`.
 
 - [ ] **Step 1: Viết test lỗi**
 ```ts
 // packages/content/test/catalog.test.ts
+const REQUIRED_IDS = ["barbell-back-squat", "barbell-bench-press", "barbell-row", "overhead-press", "romanian-deadlift", "lat-pulldown", "dumbbell-bench-press", "chest-press-machine", "leg-press", "seated-leg-curl", "standing-calf-raise", "dumbbell-lateral-raise", "box-jump", "broad-jump", "pogo-hops", "lateral-bound", "squat-jump"] as const;
 it("validates every exercise and keeps ids unique", () => {
   for (const e of EXERCISES) expect(exerciseSchema.safeParse(e).success).toBe(true);
+  for (const e of EXERCISES) { expect(e.equipment.length).toBeGreaterThan(0); expect(e.nameEn).toBeTruthy(); }
   expect(new Set(EXERCISES.map((e) => e.id)).size).toBe(EXERCISES.length);
 });
 it("only uses known equipment ids", () => {
@@ -214,17 +283,26 @@ it("curates delt heads and machine ids instead of upstream 'shoulders'/'machine'
   expect(exerciseById("dumbbell-lateral-raise")!.primary).toEqual(["side_delts"]);
 });
 it("pins values later tasks depend on", () => {
-  expect(exerciseById("barbell-bench-press")).toMatchObject({ incrementKg: 2.5, repRange: [6, 10], primary: ["chest"], pattern: "horizontal_push" });
-  expect(exerciseById("barbell-bench-press")!.secondary).toContain("triceps");
+  const bench = exerciseById("barbell-bench-press")!;
+  expect(bench).toMatchObject({ incrementKg: 2.5, repRange: [6, 10], primary: ["chest"], pattern: "horizontal_push" });
+  expect(bench.secondary).toContain("triceps");
   const hp = EXERCISES.filter((e) => e.pattern === "horizontal_push");
-  expect(Math.min(...hp.map((e) => e.defaultRank))).toBe(exerciseById("barbell-bench-press")!.defaultRank);
+  expect(hp.filter((e) => e.defaultRank <= bench.defaultRank).map((e) => e.id)).toEqual(["barbell-bench-press"]);
+  for (const e of hp) expect(e.primary).toContain("chest");
+  for (const id of ["chest-press-machine", "dumbbell-bench-press"]) expect(exerciseById(id)).toMatchObject({ pattern: "horizontal_push", primary: ["chest"], secondary: bench.secondary });
+  expect(exerciseById("chest-press-machine")!.equipment).toEqual(["chest_press"]);
+  for (const e of hp.filter((x) => x.equipment.every((q) => q === "bodyweight"))) {
+    expect(exerciseById("chest-press-machine")!.defaultRank).toBeLessThan(e.defaultRank);
+    expect(e.longLengthBias).toBe(false);
+    expect(e.skill).not.toBe(bench.skill);
+  }
   expect(exerciseById("dumbbell-lateral-raise")).toMatchObject({ incrementKg: 2, repRange: [12, 25] });
   expect(exerciseById("leg-press")!.equipment).toEqual(["leg_press"]);
-  for (const e of hp.filter((x) => x.equipment.every((q) => q === "bodyweight"))) expect(exerciseById("chest-press-machine")!.defaultRank).toBeLessThan(e.defaultRank);
 });
 ```
+Nếu Task 6 test 2 đỏ vì điểm của bài thân trọng, sửa override trong catalog, không sửa luật chấm điểm. Mọi bài `horizontal_push` có cơ chính `chest`, nên test "explains a dropped item by the pain flag" ở Task 8 luôn có mục bị bỏ.
 - [ ] **Step 2: Chạy để thấy lỗi.** Run: `pnpm --filter @forge/content test` → Expected: FAIL.
-- [ ] **Step 3: Viết script import và dữ liệu.** Script tải `dist/exercises.json` của free-exercise-db ở một commit cố định, chỉ để gợi ý ứng viên. Với mỗi id giữ lại, `primary`, `secondary`, mảng `equipment`, `pattern`, `riskClass`, `repRange`, `incrementKg`, `loadType` và `defaultRank` được ghi tay trong bảng override theo id đặt trong script. Không chép cơ phụ của upstream. Script ghi ra `exercises.json`. Viết thêm các bài plyometrics bằng tay (`loadType: "bodyweight"`). Riêng bắp chân và vai giữa: `repRange` [12, 25].
+- [ ] **Step 3: Viết script import và dữ liệu.** Script tải `dist/exercises.json` của free-exercise-db ở một commit cố định, chỉ để gợi ý ứng viên. Từ upstream, script chỉ ghi `id` và `nameEn`, rồi trộn với bảng override. Với mỗi id giữ lại, `primary`, `secondary`, mảng `equipment`, `pattern`, `riskClass`, `repRange`, `incrementKg`, `loadType` và `defaultRank` được ghi tay trong bảng override theo id đặt trong script. Không chép cơ phụ của upstream. Script ghi ra `exercises.json`. Viết thêm các bài plyometrics bằng tay (`loadType: "bodyweight"`). Riêng bắp chân và vai giữa: `repRange` [12, 25].
   - Chạy script bằng `node packages/content/scripts/import-free-exercise-db.ts` (Node ≥22.18 tự bỏ kiểu TypeScript, không thêm tsx). Ghi file xong thì chạy `pnpm exec biome format --write packages/content/src/exercises.json`.
   - `exercises.ts` import bằng `import data from "./exercises.json" with { type: "json" }` rồi `exerciseSchema.array().parse(data)`.
   - Test không chạy script và không gọi mạng.
@@ -235,6 +313,7 @@ it("pins values later tasks depend on", () => {
 
 **Files:**
 - Create: `packages/engine/src/e1rm.ts`
+- Modify: `packages/engine/src/index.ts`: thêm `export * from "./e1rm.ts"`.
 - Test: `packages/engine/test/e1rm.test.ts`
 
 **Interfaces:**
@@ -278,6 +357,7 @@ it("ignores warm-ups and high-rep sets for the session e1RM", () => {
 
 **Files:**
 - Create: `packages/engine/src/autoreg.ts`, `packages/engine/src/progression.ts`
+- Modify: `packages/engine/src/index.ts`: thêm `export * from "./autoreg.ts"` và `"./progression.ts"`.
 - Test: `packages/engine/test/autoreg.test.ts`, `packages/engine/test/progression.test.ts`, `packages/engine/test/fixtures.ts` (fixture `Exercise` viết tay)
 
 **Interfaces:**
@@ -291,7 +371,7 @@ it("ignores warm-ups and high-rep sets for the session e1RM", () => {
     - Δ ≥ 2: nhân tạ với (1 + 0.025 × min(Δ, 4)).
     - Δ ≤ −2: nhân tạ với (1 − 0.025 × min(|Δ|, 4)).
     - Làm tròn theo kiểu `nearest`.
-  - `interface LastPerformance { loadKg: number | null; repRange: [number, number]; targetRir: number; sets: SetLog[]; calibration: boolean; missStreak: number }`. `calibration` dùng ở nhánh hiệu chỉnh lại, `missStreak` dùng ở nhánh giảm tạ. Nguồn của từng trường: Task 13.
+  - `interface LastPerformance { loadKg: number | null; repRange: [number, number]; targetRir: number; sets: SetLog[]; calibration: boolean; missStreak: number; afterBreak: boolean }`. `calibration` dùng ở nhánh hiệu chỉnh lại, `missStreak` dùng ở nhánh giảm tạ. `afterBreak` chỉ builder dùng (Task 8 bước 4), `nextPrescription` bỏ qua. Nguồn của từng trường: Task 13.
   - `nextPrescription(last: LastPerformance | null, ex: Exercise, declared: { loadKg: number; reps: number } | null): { loadKg: number | null; repRange: [number, number]; reason: Reason }`
     - Không có buổi trước, cũng không khai mức tạ: `loadKg = null`, reason `calibration.first_set`.
     - Không có buổi trước, có khai mức tạ: `e = declaredToE1rm(...)`. `e` là `null` thì xử lý như không khai (`calibration.first_set`). Không thì `loadForTarget(e, ex.repRange[0], targetRirFor(ex), ex.incrementKg)`.
@@ -341,7 +421,7 @@ it("never invents a load for a brand-new lifter", () => {
   expect(nextPrescription(null, bench, { loadKg: 80, reps: 12 })).toMatchObject({ loadKg: null, reason: { ruleId: "calibration.first_set" } });
 });
 ```
-Helper `last(load, repsPerSet, rir, range = [6, 10], pain = null, over: Partial<LastPerformance> = {})` sinh `LastPerformance` từ các set làm việc; mặc định `calibration: false`, `missStreak` = 1 khi quá nửa set dưới dải và = 0 khi không. `bench`, `lateralRaise` và `byId` là fixture `Exercise` viết tay trong `packages/engine/test/fixtures.ts`, cùng giá trị đã chốt ở Task 2.
+Helper `last(load, repsPerSet, rir, range = [6, 10], pain = null, over: Partial<LastPerformance> = {})` sinh `LastPerformance` từ các set làm việc; mặc định `calibration: false`, `afterBreak: false`, `missStreak` = 1 khi quá nửa set dưới dải và = 0 khi không. `bench`, `lateralRaise` và `byId` là fixture `Exercise` viết tay trong `packages/engine/test/fixtures.ts`, cùng giá trị đã chốt ở Task 2.
 - [ ] **Step 2–4:** chạy để thấy lỗi → viết code → chạy để thấy qua (`pnpm --filter @forge/engine test`).
 - [ ] **Step 5: Commit** `feat(engine): add intra-session autoregulation and double progression`
 
@@ -349,6 +429,7 @@ Helper `last(load, repsPerSet, rir, range = [6, 10], pain = null, over: Partial<
 
 **Files:**
 - Create: `packages/engine/src/volume.ts`
+- Modify: `packages/engine/src/index.ts`: thêm `export * from "./volume.ts"`.
 - Test: `packages/engine/test/volume.test.ts`
 
 **Interfaces:**
@@ -379,6 +460,7 @@ it("gives minor muscles a floor of 6", () => {
 
 **Files:**
 - Create: `packages/engine/src/substitution.ts`
+- Modify: `packages/engine/src/index.ts`: thêm `export * from "./substitution.ts"`.
 - Test: `packages/content/test/substitution.test.ts` (cần catalog thật; import engine qua `@forge/engine`)
 
 **Interfaces:**
@@ -428,6 +510,7 @@ it("returns an empty list when nothing fits the equipment", () => {
 
 **Files:**
 - Create: `packages/engine/src/fatigue.ts`
+- Modify: `packages/engine/src/index.ts`: thêm `export * from "./fatigue.ts"`.
 - Test: `packages/engine/test/fatigue.test.ts`
 
 **Interfaces:**
@@ -436,7 +519,7 @@ it("returns an empty list when nothing fits the equipment", () => {
     - Sắp các điểm theo ngày. Cần ít nhất 4 điểm: 3 điểm gần nhất cộng ít nhất 1 điểm trước đó.
     - `best` = giá trị lớn nhất trong các điểm trước 3 điểm cuối. `recent` = trung vị của 3 điểm cuối.
     - Là chững khi đủ cả ba điều kiện: `recent < best × 1.01`; khoảng từ điểm đầu tiên tới điểm cuối ≥ 14 ngày; `adherence ≥ 0.8`.
-  - `deloadDue(x: { weeksSinceDeload: number; level: Level; stalledMainLifts: number; jointPain: boolean; fatigue: boolean }): { due: boolean; reason: RuleId | null }`
+  - `deloadDue(x: { weeksSinceDeload: number; level: Level; stalledMainLifts: number; jointPain: boolean; fatigue: boolean }): { due: boolean; reason: "deload.scheduled" | "deload.reactive" | null }`
     - Theo lịch: `weeksSinceDeload ≥ DELOAD_EVERY_WEEKS[level]` → reason `deload.scheduled`.
     - Phản ứng: `stalledMainLifts ≥ 2` và đang có (`jointPain` hoặc `fatigue`) → reason `deload.reactive`.
   - `applyDeload(s: PlannedSession): PlannedSession`
@@ -489,6 +572,7 @@ it("applies the pain traffic light", () => {
 
 **Files:**
 - Create: `packages/engine/src/templates.ts`, `packages/engine/src/builder.ts`
+- Modify: `packages/engine/src/index.ts`: thêm `export * from "./templates.ts"` và `"./builder.ts"`.
 - Test: `packages/content/test/builder.test.ts` (cần catalog thật; import engine qua `@forge/engine`)
 
 **Interfaces:**
@@ -497,6 +581,7 @@ it("applies the pain traffic light", () => {
   - `TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }>` với `SessionSlot = { key: string; nameVi: string; lowerBody: boolean; items: Array<{ role: "main" | "secondary" | "accessory"; pattern?: MovementPattern; muscle?: Muscle; sets: Record<Level, number> }> }`
     - `ul4`: `upper_a` "Thân trên A", `lower_a` "Thân dưới A", `upper_b` "Thân trên B", `lower_b` "Thân dưới B".
     - `ulppl5`: `upper` "Thân trên", `lower` "Thân dưới", `push` "Đẩy", `pull` "Kéo", `legs` "Chân".
+    - Mục 0 của `upper_a` (ul4) và `upper` (ulppl5) là `{ role: "main", pattern: "horizontal_push" }` (Task 8, 13 và 20 cần bench ở `upper_a:0`).
   - `templateForDays(days: 4 | 5): TemplateKey`
   - `interface BuildSessionInput { templateKey: TemplateKey; slotKey: string; level: Level; goal: Goal; minutesAvailable: number; equipment: ReadonlySet<string>; catalog: readonly Exercise[]; lastPerformance: ReadonlyMap<string, LastPerformance>; lastExerciseForItem: ReadonlyMap<string, string>; declaredLoads: ReadonlyMap<string, { loadKg: number; reps: number }>; painFlags: ReadonlySet<Muscle>; plyoSessionsThisWeek: number; hoursSinceLastSport: number | null; readiness: Readiness; deloadReason: "deload.scheduled" | "deload.reactive" | null; breakDays: number | null; moderateOnly: boolean; stallActions: ReadonlyMap<string, "reduce" | "swap"> }`
     - Key của `lastExerciseForItem` là `itemKey` (Task 1). Builder ghi `itemKey` vào mọi `PlannedExercise`.
@@ -506,11 +591,11 @@ it("applies the pain traffic light", () => {
   1. **Chọn bài cho từng mục.**
      - Ưu tiên bài lần trước đã dùng ở đúng mục đó, nếu bài vẫn còn dụng cụ và không dính cờ đau. Nếu không, lấy bài có `defaultRank` nhỏ nhất trong số bài khớp `pattern` (hoặc `muscle` với mục isolation), có dụng cụ và không dính cờ đau.
      - Loại các bài đã được chọn cho mục trước trong cùng buổi.
-     - `stallActions` là `swap` cho mục đó: chọn `rankSubstitutes(...)[0]` thay cho `lastExerciseForItem`, bắt đầu hiệu chỉnh, reason `stall.detected` `{ step: "swap" }`.
+     - `stallActions` là `swap` cho mục đó: chọn bài đầu tiên của `rankSubstitutes(...)` chưa có trong buổi, thay cho `lastExerciseForItem`, bắt đầu hiệu chỉnh, reason `stall.detected` `{ step: "swap" }`.
      - Không tìm được bài nào thì bỏ mục đó. Nếu có bài khớp dụng cụ nhưng bị loại vì cờ đau, gắn reason `pain.light` `{ muscle }`. Không thì gắn `equipment.missing`.
   2. **Số set** lấy theo `item.sets[level]`.
      - `readiness = "amber"`: nhân với 0.8, làm tròn; bài chính tối thiểu 2 set, bài khác tối thiểu 1 set. Gắn reason `readiness.adjusted`.
-     - `readiness = "red"` hoặc `deloadReason ≠ null`: áp `applyDeload`, gắn reason `deloadReason` (khi chỉ do `readiness = "red"` thì gắn `readiness.adjusted`).
+     - `readiness = "red"`, `deloadReason ≠ null` và khoảng nghỉ dài KHÔNG xử lý ở đây mà ở bước 4b, sau khi đã có tạ. Riêng `b.restartNovice` (bước 4) thì số set ở bước này lấy theo `novice` cho mọi buổi trong cửa sổ quay lại.
   3. **Khối plyometrics.** Thêm 2 bài plyometrics ở đầu buổi (vai trò `plyo`, 3 set × [3, 5] lần, không tạ, không RIR, nghỉ 90 giây), khi thỏa đủ các điều kiện:
      - buổi thân dưới (`lowerBody`);
      - `plyoSessionsThisWeek < 2`;
@@ -520,18 +605,19 @@ it("applies the pain traffic light", () => {
 
      Nếu buổi thân dưới mà không thêm được thì gắn reason `plyo.skipped`.
   4. **Mức tạ và RIR.**
-     - Bài `loadType = "bodyweight"`: không gọi `nextPrescription`, `loadKg = null`, không gắn `calibration.first_set`. Bài plyo giữ `targetRir = null`.
+     - Bài `loadType = "bodyweight"`: không gọi `nextPrescription`, `loadKg = null`, `targetReps = ex.repRange`, không gắn `calibration.first_set` (kể cả khi `b.restartNovice`). Bài plyo giữ `targetRir = null` và `targetReps = [3, 5]`.
      - Bài còn lại: mức tạ lấy từ `nextPrescription(lastPerformance.get(exerciseId), ex, declaredLoads.get(exerciseId))`. RIR mục tiêu lấy từ `targetRirFor`.
      - Buổi deload (`deloadReason ≠ null`) mà có `last`: không tăng tạ. Dùng `loadKg = last.loadKg`, `repRange = last.repRange`.
      - `stallActions` là `reduce` cho mục: tạ = `roundToIncrement(last.loadKg × 0.9, incrementKg, "down")`, reason `stall.detected` `{ step: "reduce" }`.
-     - Nếu có `breakDays`, đặt `b = breakAdjustment(breakDays)` rồi:
-       - nhân số set với `b.volumeFactor`, làm tròn, tối thiểu 1;
-       - cộng `b.rirDelta` vào RIR mục tiêu;
+     - Nếu có `breakDays`, đặt `b = breakAdjustment(breakDays)`. Phần tạ chỉ áp cho bài có `last` mà `last.afterBreak = false` (bài chưa tập lại sau nghỉ):
        - nhân tạ với `b.loadFactor`, làm tròn xuống theo `incrementKg`;
-       - nếu `b.restartNovice` thì dựng như `level = "novice"` và mọi bài về `calibration.first_set`;
-       - gắn reason `break.return` `{ days, loadFactor }` vào buổi.
-     - `moderateOnly = true`: mọi bài có RIR mục tiêu ≥ 3.
-     - Mỗi bài có RIR mục tiêu gắn reason `rir.target` `{ rir }`.
+       - nếu `b.restartNovice` thì `loadKg = null` và reason `calibration.first_set` (về hiệu chỉnh).
+       - Bài đã tập lại sau nghỉ (`last.afterBreak = true`) thì tạ theo `nextPrescription` bình thường, không nhân `b.loadFactor` lần nữa và không hiệu chỉnh lại.
+     - **4b. Sau khi mọi bài đã có tạ** (vẫn trước bước 6), áp đúng thứ tự sau lên `PlannedSession` đã dựng:
+       1. `deloadReason ≠ null`: gọi `applyDeload` và gắn `deloadReason` vào `reasons` cấp buổi (`PlannedSession.reasons`). Chỉ do `readiness = "red"`: vẫn gọi `applyDeload` nhưng gắn `readiness.adjusted` cấp buổi, không gắn `deload.*`.
+       2. Có `breakDays`: nhân số set với `b.volumeFactor` (làm tròn, tối thiểu 1) và cộng `b.rirDelta` vào RIR mục tiêu, cho mọi buổi trong cửa sổ quay lại; gắn reason `break.return` `{ days, loadFactor }` cấp buổi.
+       3. `moderateOnly = true`: mọi bài có RIR mục tiêu ≥ 3.
+       4. Cuối cùng, mỗi bài có RIR mục tiêu gắn reason `rir.target` `{ rir }` với `targetRir` cuối cùng của hiệp đầu, để "Vì sao?" khớp số trên màn hình.
   5. **Thời gian nghỉ:** bài chính và bài phụ dạng đa khớp 120 giây; bài đơn khớp 90 giây.
   6. **Ước tính thời gian buổi:** `5 + Σbài 1 + Σset (40 + nghỉ)/60` phút. Khi vượt `minutesAvailable`, cắt dần theo thứ tự đến khi vừa:
      1. khối plyometrics còn 1 bài × 2 set;
@@ -604,8 +690,8 @@ it("explains a dropped item by the pain flag, not missing equipment", () => {
   const s = buildSession(base({ painFlags: new Set(["chest"]) }));
   expect(s.reasons.map((r) => r.ruleId)).toContain("pain.light");
 });
-it("eases a return after 30 days off", () => { /* lastPerformance bench 80 kg (nextPrescription giữ 80), breakDays 30 → tạ 62.5 (80 × 0.8 = 64, làm tròn xuống), số set = round(sets × 0.7), reasons có break.return */ });
-it("keeps RIR at 3 or more for a moderate-only lifter", () => { /* moderateOnly true → mọi set có targetRir ≠ null đều ≥ 3 */ });
+it("eases a return after 30 days off", () => { /* lastPerformance bench 80 kg, afterBreak false (nextPrescription giữ 80), breakDays 30 → tạ 62.5 (80 × 0.8 = 64, làm tròn xuống), số set = round(sets × 0.7), reasons có break.return */ });
+it("keeps RIR at 3 or more for a moderate-only lifter", () => { /* moderateOnly true → mọi set có targetRir ≠ null đều ≥ 3; mọi reason rir.target có params.rir bằng sets[0].targetRir của bài đó */ });
 it("still builds a session from dumbbells, a bench and bodyweight only", () => {
   const s = buildSession(base({ equipment: new Set(["dumbbells", "bench", "bodyweight"]) }));
   expect(s.exercises.length).toBeGreaterThanOrEqual(4);
@@ -619,12 +705,13 @@ it("still builds a session from dumbbells, a bench and bodyweight only", () => {
 
 **Files:**
 - Create: `packages/engine/src/queue.ts`
+- Modify: `packages/engine/src/index.ts`: thêm `export * from "./queue.ts"`.
 - Test: `packages/engine/test/queue.test.ts`
 
 **Interfaces:**
 - Consumes: `TEMPLATES` (Task 8), `hoursBetween` (Task 1).
 - Produces: `nextSlotKey(x: { templateKey: TemplateKey; cycleSlotKey: string | null; lastHeavySportEndedAt: Date | null; now: Date }): { slotKey: string; reasons: Reason[] }`
-  - `cycleSlotKey` là slot của buổi `done` gần nhất được làm đúng lượt: buổi thay thế có reason `sport.no_heavy_lower` trong `plan` không đẩy vòng (Task 13 lấy giá trị này).
+  - `cycleSlotKey` là slot của buổi `done` gần nhất được làm đúng lượt: buổi thay thế có reason `sport.no_heavy_lower` trong `plan` không đẩy vòng (Task 13 lấy giá trị này và có test cho nó).
   - Lấy buổi kế tiếp theo vòng, tính từ `cycleSlotKey`.
   - Nếu buổi đó là thân dưới và buổi thể thao nặng gần nhất (`lastHeavySportEndedAt`) kết thúc chưa đến 24 giờ: lấy buổi không phải thân dưới gần nhất trong vòng, gắn reason `sport.no_heavy_lower`.
 
@@ -642,9 +729,6 @@ it("skips lower days within 24h after a match, in Vietnam time", () => {
   expect(r.reasons[0].ruleId).toBe("sport.no_heavy_lower");
   expect(nextSlotKey({ templateKey: "ul4", cycleSlotKey: "upper_a", lastHeavySportEndedAt: football, now: new Date("2026-10-28T14:00:00Z") }).slotKey).toBe("lower_a");
 });
-it("comes back to the skipped lower day after a sport swap", () => {
-  expect(nextSlotKey({ templateKey: "ul4", cycleSlotKey: "upper_a", lastHeavySportEndedAt: null, now: new Date("2026-10-29T23:00:00Z") }).slotKey).toBe("lower_a");
-}); // upper_b làm thay hôm trước không tính
 ```
 - [ ] **Step 2–4:** chạy để thấy lỗi → viết code → chạy để thấy qua.
 - [ ] **Step 5: Commit** `feat(engine): add session rotation with post-sport lower-body guard`
@@ -653,6 +737,8 @@ it("comes back to the skipped lower day after a sport swap", () => {
 
 **Files:**
 - Create: `packages/engine/src/screening.ts`, `packages/content/src/evidence.ts`, `packages/content/src/explain.ts`
+- Modify: `packages/engine/src/index.ts`: thêm `export * from "./screening.ts"`.
+- Modify: `packages/content/src/index.ts`: thêm `export * from "./evidence.ts"` và `"./explain.ts"` (Task 19 cần `explain`).
 - Test: `packages/engine/test/screening.test.ts`, `packages/content/test/evidence.test.ts`
 
 **Interfaces:**
@@ -668,11 +754,14 @@ it("comes back to the skipped lower day after a sport swap", () => {
     - Cờ giới hạn: thai kỳ hoặc cho con bú → `noCalorieDeficit`; insulin hoặc sulfonylurea mà chưa xác nhận → `deficitCapMild`; bệnh thận → `noHighProtein`.
   - `interface EvidenceCard { ruleId: RuleId; titleVi: string; bodyVi: string; sources: Array<{ citation: string; doi?: string; pmid?: string; strength: "strong" | "moderate" | "weak" | "heuristic" }> }`
   - `CARDS: readonly EvidenceCard[]`
-  - `explain(r: Reason): { titleVi: string; bodyVi: string; sources: EvidenceCard["sources"] }`: thay các chỗ `{tham_so}` trong `bodyVi` bằng giá trị trong `r.params`.
+  - `explain(r: Reason): { titleVi: string; bodyVi: string; sources: EvidenceCard["sources"] }`: thay các chỗ `{tham_so}` trong `bodyVi` bằng giá trị trong `r.params`. Câu nào còn placeholder không có trong `r.params` thì bỏ cả câu đó; không bao giờ trả về chữ có `{…}`. Tham số `muscle` hiển thị bằng tên tiếng Việt của nhóm cơ (`MUSCLE_VI`).
+  - `MUSCLE_VI: Record<Muscle, string>` trong `explain.ts` (ví dụ `chest` "ngực", `side_delts` "vai giữa"), dùng cho `pain.light` `{ muscle }` và `volume.band` `{ muscle }`.
 - Nội dung thẻ:
   - Mỗi `RuleId` có đúng một thẻ.
   - Trích dẫn và DOI/PMID lấy từ `docs/research/02-thuat-toan-dua-tren-bang-chung.md` và `docs/research/raw/training-science.md`, chọn những nguồn đã qua kiểm chứng: Pelland 2026, Robinson 2024, Schoenfeld 2017, Singer 2024, Plotkin 2022, Helms 2018, Halperin 2022, Bell 2023, Haugen 2023, Silbernagel 2007, Riebe 2015, Schumann 2022, Bosquet 2013, Reynolds 2006.
   - Thẻ cho các ngưỡng tự đặt thì ghi `strength: "heuristic"`.
+  - Cùng một `ruleId` có thể đến với params khác nhau (`pain.light` có `{ pain }` từ Task 4 và `{ muscle }` từ Task 8; `calibration.first_set` có hoặc không có `{ e1rm }`). Mỗi placeholder đặt trong câu riêng, để `explain` bỏ được câu đó; `{e1rm}` của `calibration.first_set` chỉ là thông tin phụ (con số chính hiện ở SetRow).
+  - Thẻ `progression.double` phải có ít nhất một nguồn có DOI (Task 19 và Task 20 bước 7 cần).
 
 - [ ] **Step 1: Viết test lỗi**
 ```ts
@@ -694,6 +783,12 @@ it("has exactly one sourced card per rule id and fills params", () => {
   for (const c of CARDS) { expect(c.sources.length).toBeGreaterThanOrEqual(1); expect(c.sources.length).toBeLessThanOrEqual(2); }
   expect(explain({ ruleId: "progression.double", params: { from: 80, to: 82.5 } }).bodyVi).toContain("82.5");
   expect(explain({ ruleId: "progression.double", params: { from: 80, to: 82.5 } }).bodyVi).not.toMatch(/\{\w+\}/);
+  expect(CARDS).toHaveLength(ALL_RULE_IDS.length);
+  expect(CARDS.find((c) => c.ruleId === "progression.double")!.sources.some((s) => s.doi)).toBe(true);
+});
+it("never leaves a raw placeholder when params are missing or differ", () => {
+  for (const r of [{ ruleId: "pain.light", params: { pain: 4 } }, { ruleId: "pain.light", params: { muscle: "chest" } }, { ruleId: "calibration.first_set" }, { ruleId: "calibration.first_set", params: { e1rm: 84 } }] as const) expect(explain(r).bodyVi).not.toMatch(/\{\w+\}/);
+  expect(explain({ ruleId: "pain.light", params: { muscle: "chest" } }).bodyVi).toContain(MUSCLE_VI.chest);
 });
 ```
 `ALL_RULE_IDS` là mảng `as const` export từ `domain.ts`, dùng làm nguồn cho kiểu `RuleId`.
@@ -726,7 +821,7 @@ it("has exactly one sourced card per rule id and fills params", () => {
   - `declaredLoads`: khóa chính (`userId`, `exerciseId`); `loadKg numeric`; `reps int`; `declaredAt`.
   - `programs`: `id`, `templateKey`, `startedAt`, `active boolean`.
   - `sessions`
-    - `id uuid pk` do client sinh; `programId`; `templateKey`; `slotKey`; `status` (`'in_progress' | 'done' | 'abandoned'`); `plan jsonb`.
+    - `id uuid pk` do client sinh; `programId uuid not null references programs`; `templateKey`; `slotKey`; `status` (`'in_progress' | 'done' | 'abandoned'`); `plan jsonb`.
     - `startedAt`; `finishedAt null`; `srpe int null check 1–10`; `feeling text null` (`'light' | 'ok' | 'hard'`); `jointPain boolean null`; `deload boolean`.
   - `setLogs`
     - `id uuid pk` do client sinh; `sessionId references sessions on delete cascade`; `exerciseId text`; `setIndex int`.
@@ -746,7 +841,7 @@ it("ignores a duplicate set log id (idempotent insert)", async () => {
 });
 it("rejects an sRPE outside 1..10 and only allows 4 or 5 days", async () => { /* expect inserts to reject */ });
 ```
-- [ ] **Step 2–4:** chạy để thấy lỗi → viết schema, `drizzle-kit generate` → chạy để thấy qua.
+- [ ] **Step 2–4:** chạy để thấy lỗi → viết schema, chạy `pnpm --filter @forge/db db:generate --name training` (ra `0004_training`) → chạy để thấy qua.
 - [ ] **Step 5: Commit** `feat(db): add profile, program, session, set and sport tables`
 
 ### Task 12: API: hồ sơ, sàng lọc, dụng cụ, mức tạ khai báo
@@ -754,8 +849,10 @@ it("rejects an sRPE outside 1..10 and only allows 4 or 5 days", async () => { /*
 **Files:**
 - Create: `apps/api/src/routes/profile.ts`, `apps/api/src/routes/screening.ts`, `apps/api/src/routes/equipment.ts`, `apps/api/src/routes/declared-loads.ts`, `apps/api/src/auth/screening-guard.ts`
 - Create: `apps/api/test/utils.ts` (helper test dùng chung cho Task 12, 13, 14)
+- Create: `apps/api/src/http/body.ts`: `readBody(c, schema)` trả `{ ok: true, data }`, hoặc trả sẵn Response 400 `{ error: "invalid_body" }` (JSON hỏng) / 422 `{ error: "invalid", message }` (sai zod).
 - Modify: `apps/api/src/app.ts` (gắn `app.route("/api", profileRoutes(deps))`, `screeningRoutes(deps)`, `equipmentRoutes(deps)`, `declaredLoadRoutes(deps)` trước `if (deps.env.WEB_DIST) serveWeb(...)`)
 - Modify: `apps/api/package.json` (thêm `@forge/engine` và `@forge/content` dạng `workspace:*`), rồi chạy `pnpm install`.
+- Modify: `pnpm-lock.yaml` (do `pnpm install` cập nhật; commit kèm package.json).
 - Test: `apps/api/test/onboarding.test.ts`
 
 **Interfaces:**
@@ -765,6 +862,7 @@ it("rejects an sRPE outside 1..10 and only allows 4 or 5 days", async () => { /*
   - Giờ hiện tại luôn lấy từ `deps.now()`, không gọi `new Date()`.
   - Gắn `requireUser(deps)` theo từng route (`.get("/profile", requireUser(deps), …)`) hoặc `.use("/profile", …)`. Không dùng `.use("*", …)` trong sub-app gắn ở "/api", vì khi đó path `/api` lạ trả 401 thay vì 404.
   - Body không parse được JSON thì trả 400 `{ error: "invalid_body" }` như Phần 0. Body sai theo zod hoặc vi phạm quy tắc nghiệp vụ thì trả 422 `{ error: "invalid", message }`.
+  - Mọi route Task 12–14 đọc body qua `readBody` (`apps/api/src/http/body.ts`), không chép đoạn parse vào từng file.
 - Produces (mọi route đều cần `requireUser`):
   - `GET /api/profile` → `{ profile | null }`. `PUT /api/profile` (zod) → `{ profile }`. Số buổi không phải 4 hoặc 5 → 422 `{ error: "invalid", message: "Phần 1 chỉ hỗ trợ 4 hoặc 5 buổi/tuần" }`.
   - `POST /api/screening` `{ answers, attestedClearance }` → `{ status, limits }`, lưu vào `screenings`.
@@ -773,8 +871,8 @@ it("rejects an sRPE outside 1..10 and only allows 4 or 5 days", async () => { /*
   - `PUT /api/declared-loads` `{ items: Array<{ exerciseId; loadKg; reps }> }` → `exerciseId` lạ trả 422. `reps` nguyên 1–10 và `loadKg` trong (0, 500], sai thì 422.
 - `apps/api/test/utils.ts` export:
   - `testEnv = parseEnv({ NODE_ENV: "test", DATABASE_URL: "postgres://x", ORIGIN: "http://localhost:5173", RP_ID: "localhost", AI_MODEL_DEFAULT: "m" })`.
-  - `setupApp(at = new Date("2026-10-28T00:00:00Z"))` trả về `{ db, app, clock }`, dùng `createTestDb`, `createApp` với `ai = { ping: async () => "up", chat: async () => "" }` và `now: () => clock.now`.
-  - `authed(app, db, clock)` chèn một dòng `users`, gọi `createSession(db, userId, clock.now, testEnv.SESSION_TTL_DAYS)`, rồi trả về `{ userId, get(path), post(path, body), put(path, body) }`. Mỗi request gắn header `cookie: forge_session=<token>` và content-type JSON.
+  - `setupApp(at = new Date("2026-10-28T00:00:00Z"))` trả về `{ db, app, clock, deps }`, dùng `createTestDb`, `createApp` với `ai = { ping: async () => "up" as const, chat: async () => "" }` và `now: () => clock.now`. `deps` là chính object `AppDeps` đã truyền cho `createApp`.
+  - `authed(app, db, clock)` chèn một dòng `users`, gọi `createSession(db, userId, clock.now, testEnv.SESSION_TTL_DAYS)`, rồi trả về `{ userId, cookie, get(path), post(path, body), put(path, body) }`, với `cookie = "forge_session=<token>"`. Mỗi request gắn header `cookie` đó và content-type JSON.
 
 - [ ] **Step 1: Viết test lỗi**
 ```ts
@@ -786,8 +884,14 @@ it("rejects 3 training days with the Vietnamese message", async () => {
   expect(await res.json()).toMatchObject({ message: "Phần 1 chỉ hỗ trợ 4 hoặc 5 buổi/tuần" });
 });
 it("blocks training routes after a blocked screening", async () => {
-  /* dựng một app Hono nhỏ trong test: requireUser(deps) + requireNotBlocked(deps) + route GET /x trả 200.
-     u.post("/api/screening", { answers: { ...answers, age: 17 }, attestedClearance: false }) → GET /x trả 403 { error: "blocked" } */
+  const { app, db, clock, deps } = await setupApp();
+  const u = await authed(app, db, clock);
+  const mini = new Hono<AuthVars>().get("/x", requireUser(deps), requireNotBlocked(deps), (c) => c.json({ ok: true }));
+  expect((await mini.request("/x", { headers: { cookie: u.cookie } })).status).toBe(200);
+  await u.post("/api/screening", { answers: { ...answers, age: 17 }, attestedClearance: false }); // answers: ScreeningAnswers hợp lệ khai ở đầu file
+  const res = await mini.request("/x", { headers: { cookie: u.cookie } });
+  expect(res.status).toBe(403);
+  expect(await res.json()).toEqual({ error: "blocked" });
 });
 it("rejects unknown equipment ids", async () => {
   const { app, db, clock } = await setupApp();
@@ -811,29 +915,31 @@ it("answers 400 invalid_body for broken JSON and keeps 404 for unknown /api path
 - Consumes: `buildSession`, `nextSlotKey`, `detectStall`, `deloadDue`, `breakAdjustment`, `sessionE1rm`, `templateForDays`, `weekStartLocal` (engine); `requireUser`, `requireNotBlocked` (Task 12); các bảng ở Task 11.
 - Produces:
   - `POST /api/program` → `{ programId, templateKey }`. Tạo chương trình từ hồ sơ, tắt chương trình cũ nếu có.
-  - `loadEngineInputs(db: Db, userId: string, now: Date): Promise<{ next: { slotKey: string; reasons: Reason[] }; input: BuildSessionInput }>`. Route gọi `loadEngineInputs(db, userId, deps.now())`. Các trường được lấy như sau:
-    - `lastPerformance`: theo từng bài, lấy từ buổi `done` gần nhất không phải deload có set log của bài đó (theo `exerciseId` thực tế, kể cả bài đổi vào). Các trường:
+  - `loadEngineInputs(db: Db, userId: string, now: Date, minutes?: number): Promise<{ next: { slotKey: string; reasons: Reason[] }; input: BuildSessionInput }>`. Route gọi `loadEngineInputs(db, userId, deps.now(), minutes)`. Các trường được lấy như sau:
+    - `equipment`: tập `equipmentId` trong `user_equipment` của user. `catalog` = `EXERCISES`. `declaredLoads` lấy từ `declared_loads`. `minutesAvailable` = `minutes` (từ `?minutes=`), không có thì `profile.minutesPerSession`.
+    - `lastPerformance`: theo từng bài, lấy từ buổi `done` gần nhất không phải buổi deload (định nghĩa ở `deloadReason`) có set log của bài đó (theo `exerciseId` thực tế, kể cả bài đổi vào). Các trường:
       - `loadKg`: tạ của set làm việc cuối.
       - `repRange`, `targetRir`: lấy từ `PlannedSet` đầu tiên của bài đó trong `plan` đã lưu. Bài đổi vào không có trong plan thì dùng `ex.repRange` và RIR 3.
       - `calibration`: `true` khi `loadKg` trong plan là `null` hoặc bài được đổi vào.
       - `missStreak`: số buổi liên tiếp, tính tới buổi này, có quá nửa set làm việc thấp hơn đầu dưới.
+      - `afterBreak`: `true` khi buổi nguồn có `startedAt` ≥ ngày quay lại của khoảng nghỉ đang áp (xem `breakDays`). Không có khoảng nghỉ đang áp thì `false`.
     - `lastExerciseForItem`: duyệt từng `PlannedExercise` trong `plan` của buổi `done` gần nhất có cùng `slotKey`, map `itemKey` sang `exerciseId` thực tế lấy từ set log. Set log có `swappedFrom` bằng bài trong plan thì lấy bài đổi vào. Đổi nhiều lần thì lấy bài của set cuối.
     - `painFlags`: cơ chính của các bài có set đau ≥ 6 trong 7 ngày qua.
     - `plyoSessionsThisWeek`: đếm các buổi trong tuần địa phương hiện tại có bài vai trò `plyo`.
     - `hoursSinceLastSport` và `lastHeavySportEndedAt`: tính từ `startedAt + durationMin` của buổi thể thao nặng gần nhất. Buổi nặng là `football` hoặc `badminton` với mọi thời lượng, hoặc `run` với `durationMin ≥ 60`. `other` không tính.
     - `cycleSlotKey` (cho `nextSlotKey`): lấy từ buổi `done` gần nhất không có reason `sport.no_heavy_lower`.
-    - `deloadReason`: tuần deload là cả tuần địa phương (`weekStartLocal`).
-      - Nếu tuần hiện tại đã có buổi `sessions.deload = true` (`status` khác `abandoned`), dùng lại lý do deload ghi trong `plan.reasons` của buổi đó cho mọi buổi còn lại trong tuần.
+    - `deloadReason`: tuần deload là cả tuần địa phương (`weekStartLocal`). "Buổi deload" là buổi có `sessions.deload = true` và `status` khác `abandoned`. Định nghĩa này dùng chung cho việc dùng lại lý do, cho `weeksSinceDeload` và cho việc loại buổi deload khỏi `lastPerformance`.
+      - Nếu tuần hiện tại đã có buổi deload, dùng lại lý do deload ghi trong `plan.reasons` của buổi đó (lấy reason đầu tiên có `ruleId` là `deload.scheduled` hoặc `deload.reactive`) cho mọi buổi còn lại trong tuần.
       - Nếu chưa có, gọi `deloadDue`. Trong đó `weeksSinceDeload` là số tuần trọn giữa `weekStartLocal` của buổi deload gần nhất (chưa có thì lấy `programs.startedAt`) và `weekStartLocal(now)`. Các đầu vào còn lại xem bullet về cửa sổ chững.
     - Cửa sổ chững (dùng cho `stallActions` và `deloadDue`):
-      - Điểm e1RM của mỗi bài chính lấy từ `sessionE1rm` của từng buổi `done`. Chỉ lấy từ mốc muộn nhất trong các mốc: hết tuần deload gần nhất, ngày quay lại sau nghỉ, `programs.startedAt`, lần `stall.detected` gần nhất của mục đó. Tối đa 6 tuần.
+      - Điểm e1RM của mỗi bài chính lấy từ `sessionE1rm` của từng buổi `done`. Chỉ lấy từ mốc muộn nhất trong các mốc: hết tuần deload gần nhất, ngày quay lại sau nghỉ, `programs.startedAt`, buổi ngay SAU buổi có `stall.detected` gần nhất của mục đó (không tính buổi đó, nên mỗi bước cần đủ 4 điểm e1RM mới). Tối đa 6 tuần.
       - `adherence` = số buổi `done` ÷ (`daysPerWeek` × số tuần của cửa sổ).
       - `jointPain` = có buổi `done` nào trong 7 ngày qua có `jointPain = true`.
       - `fatigue` = ít nhất 2 trong 3 buổi `done` gần nhất có `feeling = "hard"` hoặc `srpe ≥ 9`. Phần 3 sẽ thêm đèn hồi phục.
       - `stalledMainLifts` = số bài chính mà `detectStall` trả `true`.
     - `stallActions`: với mỗi bài `main`, chạy `detectStall` trên chuỗi e1RM trong cửa sổ chững.
-      - Chững và trong cửa sổ chưa có plan nào gắn `stall.detected` cho mục đó: `reduce`.
-      - Đã `reduce` mà vẫn chững (lần `stall.detected` gần nhất của mục đó là `reduce`): `swap`.
+      - Chững và lần `stall.detected` gần nhất của mục đó (tìm trong `plan` của mọi buổi, theo `itemKey` và `params.step`) không có hoặc là `swap`: `reduce`.
+      - Chững và lần `stall.detected` gần nhất của mục đó là `reduce`: `swap`.
     - `breakDays`: tìm khoảng nghỉ ≥ 14 ngày gần nhất, giữa hai buổi `done` liên tiếp hoặc giữa buổi `done` cuối và `now`.
       - Ngày quay lại là `startedAt` của buổi đầu tiên sau khoảng nghỉ. Chưa có buổi đó thì lấy `now`.
       - Nếu `now` < ngày quay lại + `breakAdjustment(gap).weeks × 7` ngày thì `breakDays = gap`. Không thì `null`.
@@ -846,7 +952,7 @@ it("answers 400 invalid_body for broken JSON and keeps 404 for unknown /api path
 ```ts
 it("gives a brand-new user upper_a with calibration prompts", async () => {
   const { app, db, clock } = await setupApp();
-  const u = await authed(app, db, clock); // PUT /api/profile (4 buổi) + POST /api/program trước
+  const u = await authed(app, db, clock); // PUT /api/profile (4 buổi) + PUT /api/equipment (mọi id trong EQUIPMENT) + POST /api/program trước; các test còn lại chuẩn bị giống vậy
   const body = await (await u.get("/api/sessions/next")).json();
   expect(body.slotKey).toBe("upper_a");
   expect(body.plan.exercises.find((e: PlannedExercise) => e.role === "main").sets[0].loadKg).toBeNull();
@@ -856,7 +962,8 @@ it("prefers an upper day 10h after football", async () => { /* buổi upper_a do
 it("uses declared loads for the first prescription", async () => { /* PUT declared-loads bench 80x8 → main bench first set 82.5 */ });
 it("returns 403 for /api/sessions/next after a blocked screening", async () => { /* … */ });
 it("keeps the whole local week as a deload and returns to normal the week after", async () => { /* program bắt đầu 6 tuần trước (intermediate), mỗi tuần có buổi done → mọi buổi trong tuần 6 có plan.deload true; sang tuần 7 thì false */ });
-it("keeps the return-from-break adjustment for the second session back", async () => { /* gap 30 ngày, đã có 1 buổi done sau khi quay lại → buổi tiếp theo vẫn 0.8× tạ và 70% số set */ });
+it("keeps the return-from-break adjustment for the second session back", async () => { /* gap 30 ngày, đã có 1 buổi done sau khi quay lại với bench 62.5 kg (8, 8, 8 lần) → buổi tiếp theo vẫn 70% số set và RIR +1; tạ bench lấy từ nextPrescription của buổi 62.5 kg = 62.5 (không nhân 0.8 lần nữa thành 50); bài chưa tập lại vẫn 0.8× tạ trước nghỉ */ });
+it("returns to lower_a after an upper_b done as a sport swap", async () => { /* done upper_a; done upper_b có plan.reasons chứa sport.no_heavy_lower; không có thể thao trong 24h → slotKey lower_a */ });
 it("carries the reps-first range across sessions", async () => { /* 2 buổi done dumbbell-lateral-raise 8 kg: plan [12,25] đạt 25 → plan [12,26] đạt 26 → buổi tiếp có repRange [12,27] */ });
 it("keeps a swapped exercise for the same item next time", async () => { /* upper_a done, bench đổi sang dumbbell-bench-press → upper_a tiếp theo có exercises item upper_a:0 = dumbbell-bench-press */ });
 it("cuts a stalled main lift by 10% once", async () => { /* bench e1RM phẳng qua 4 buổi trong 16 ngày, tuân thủ đủ → bench buổi tới = 0.9× làm tròn xuống, reason stall.detected */ });
@@ -868,32 +975,38 @@ it("cuts a stalled main lift by 10% once", async () => { /* bench e1RM phẳng q
 
 **Files:**
 - Create: `apps/api/src/routes/sync.ts`, `packages/engine/src/sync.ts` (chỉ chứa schema zod `syncOpSchema` và kiểu `SyncResult`, dùng chung cho web và API)
+- Modify: `packages/engine/src/index.ts`: thêm `export * from "./sync.ts"`.
 - Modify: `packages/engine/package.json`: chạy `pnpm --filter @forge/engine add zod@^4.6.7` (cho `syncOpSchema`). Viết schema theo cú pháp zod 4 (`z.uuid()`, `z.iso.datetime()`).
+- Modify: `pnpm-lock.yaml` (do `pnpm add` cập nhật; commit kèm package.json).
 - Modify: `apps/api/src/app.ts` (gắn `app.route("/api", syncRoutes(deps))` trước `if (deps.env.WEB_DIST) serveWeb(...)`)
 - Test: `apps/api/test/sync.test.ts` (dùng `setupApp` và `authed` của Task 12)
 
 **Interfaces:**
 - Produces:
-  - `type SyncOp` là một trong năm dạng:
+  - `export type SyncOp = z.infer<typeof syncOpSchema>` (schema là nguồn duy nhất, không viết kiểu tay song song), là một trong năm dạng:
     - `{ op: "session.start"; id; slotKey; templateKey; plan; startedAt }`
     - `{ op: "set.log"; id; sessionId; exerciseId; setIndex; loadKg; reps; rir; pain; isWarmup; completedAt; swappedFrom? }`
     - `{ op: "session.finish"; id; finishedAt; srpe; feeling; jointPain }`
     - `{ op: "session.abandon"; id; at; reason: "emergency" | "user" }`
     - `{ op: "sport.log"; id; kind; startedAt; durationMin; srpe; outdoor }`
   - `syncOpSchema`: schema zod cho `SyncOp`.
-  - `export type SyncResult = { applied: number; duplicates: number; rejected: Array<{ id: string; op: SyncOp["op"]; error: "invalid" | "forbidden" | "unknown_session" }> }` trong `packages/engine/src/sync.ts`.
+  - `export type SyncResult = { applied: number; duplicates: number; rejected: Array<{ id: string; op: string; error: "invalid" | "forbidden" | "unknown_session" }> }`. `op` là chuỗi thô client gửi (op sai schema có thể có `op` lạ), để outbox vẫn khớp theo (`id`, `op`) trong `packages/engine/src/sync.ts`.
   - `POST /api/sync { ops: SyncOp[] }` (tối đa 100 op; body chịu giới hạn 64 KB chung của `/api/*` trong `app.ts`, không nới) → `SyncResult`. Route qua `requireUser` rồi `requireNotBlocked`.
 - Quy tắc xử lý:
   - Xử lý theo đúng thứ tự gửi lên. Mỗi op chạy trong một transaction riêng.
   - Ghi theo kiểu `ON CONFLICT (id) DO NOTHING`. Op nào bị bỏ qua vì trùng id thì tính vào `duplicates`.
-  - `session.start` ghi `sessions.deload = plan.deload`.
+  - `session.start` ghi `sessions.deload = true` chỉ khi `plan.reasons` cấp buổi có `deload.scheduled` hoặc `deload.reactive` (buổi giảm tải vì `readiness = "red"` không tính là buổi deload).
+  - `session.start` lấy `programId` là chương trình `active` của user. Chưa có chương trình thì `rejected` với `invalid`.
   - `set.log`, `session.finish` hoặc `session.abandon` trỏ tới buổi của người khác → `forbidden`.
+  - `set.log`, `session.finish` hoặc `session.abandon` trỏ tới buổi chưa có trên server → `unknown_session`.
+  - Op sai schema → `invalid`, trả lại nguyên `id` và `op` thô mà client gửi (thiếu thì chuỗi rỗng).
   - `session.finish` cho một buổi đã `done` → tính vào `duplicates`.
   - `session.abandon` đặt `status = 'abandoned'`, `finishedAt = at`. Buổi đã `done` hoặc đã `abandoned` thì tính vào `duplicates`.
 
 - [ ] **Step 1: Viết test lỗi**
 ```ts
 // const u = await authed(app, db, clock); const post = (path: string, body: unknown) => u.post(path, body).then((r) => r.json());
+// Mọi user trong test đều PUT /api/profile + POST /api/program trước (session.start cần chương trình active).
 it("applies a full offline session exactly once even if sent twice", async () => {
   const ops = [start(S), setLog(S, 0), setLog(S, 1), finish(S)];
   expect(await post("/api/sync", { ops })).toEqual({ applied: 4, duplicates: 0, rejected: [] });
@@ -914,6 +1027,7 @@ it("accepts a start with a real plan plus 50 set logs under 64 KB", async () => 
 **Files:**
 - Create: `apps/web/src/data/db.ts`, `apps/web/src/data/outbox.ts`, `apps/web/src/data/activeSession.ts`
 - Modify: `apps/web/package.json`: chạy `pnpm --filter @forge/web add dexie @forge/engine@workspace:* @forge/content@workspace:* zod@^4.6.7` và `pnpm --filter @forge/web add -D fake-indexeddb`.
+- Modify: `pnpm-lock.yaml` (do `pnpm add` cập nhật; commit kèm package.json).
 - Modify: `apps/web/test/setup.ts`: thêm `import "fake-indexeddb/auto";` làm dòng đầu tiên, trước mọi import có thể kéo theo `dexie` (jsdom 30.1.3 không có `indexedDB`).
 - Modify: `apps/web/src/main.tsx`: gọi `requestPersistentStorage()` một lần lúc mở app.
 - Test: `apps/web/test/outbox.test.ts`
@@ -921,14 +1035,15 @@ it("accepts a start with a real plan plus 50 set logs under 64 KB", async () => 
 **Interfaces:**
 - Consumes: `SyncOp`, `SyncResult`, `syncOpSchema` (Task 14); `PlannedSession` (engine); `postJson`, `ApiError` (`apps/web/src/lib/api.ts`); `cachedMe`, `useMe` (`apps/web/src/lib/auth.ts`); `isStandalone` (`apps/web/src/lib/pwa.ts`).
 - Produces (`db.ts`):
-  - Dexie DB tên `forge-${userId}` (userId lấy từ `cachedMe()`/`useMe`), version 1. `openUserDb(userId)` trả về instance theo user và đặt nó làm DB hiện hành cho outbox, `cachedPlan` và `activeSession`. Khi user đổi thì đóng instance cũ.
+  - Dexie DB tên `forge-${userId}` (userId lấy từ `cachedMe()`/`useMe`), version 1. `openUserDb(userId)` trả về instance theo user và đặt nó làm DB hiện hành cho outbox, `cachedPlan` và `activeSession`. Gọi lại với cùng user thì giữ instance cũ; khi user đổi thì đóng instance cũ. `currentDb()` trả DB hiện hành và ném lỗi rõ ràng ("Chưa mở DB của người dùng") nếu chưa gọi `openUserDb`. Task 16 gọi `openUserDb` trong guard.
   - KHÔNG xoá outbox khi gặp 401 hay khi đăng xuất, vì làm vậy mất các hiệp tập offline chưa đồng bộ. Outbox của user A nằm lại trong DB của A và được đẩy khi A đăng nhập lại.
   - Các bảng:
     - `cachedPlan`: khóa `"next"` → `{ slotKey, plan, fetchedAt }`.
-    - `activeSession`: khóa `"current"` → `{ sessionId, slotKey, templateKey, plan, startedAt, logs: SetLog[], restStartedAt: number | null }`.
+    - `activeSession`: khóa `"current"` → `{ sessionId, slotKey, templateKey, plan, startedAt, logs: Array<SetLog & { itemKey: string; swappedFrom: string | null }>, swaps: Record<string /* itemKey */, string /* exerciseId hiện tại */>, restStartedAt: number | null }`. Tắt app giữa buổi vẫn còn bài đã đổi và `swappedFrom`.
     - `outbox`: khóa `++seq` → `{ seq, op: SyncOp, createdAt }`.
     - `deadLetter`: khóa `++seq` → `{ seq, op, error, at }`.
   - `requestPersistentStorage(): Promise<boolean | null>`. Khi `isStandalone(window)` và có `navigator.storage?.persist`, gọi `navigator.storage.persist()`. Không có API thì trả `null`, không ném lỗi.
+- Produces (`activeSession.ts`): `getActiveSession(): Promise<ActiveSession | undefined>`, `saveActiveSession(s: ActiveSession): Promise<void>`, `clearActiveSession(): Promise<void>`, đều đọc ghi qua `currentDb()`.
 - Produces (`outbox.ts`):
   - `configureOutbox(o: { send: (ops: SyncOp[]) => Promise<SyncResult> }): void`. Mặc định `send = (ops) => postJson<SyncResult>("/api/sync", { ops })` (`apps/web/src/lib/api.ts`).
   - `enqueue(op: SyncOp): Promise<void>`: ghi vào outbox, rồi gọi `void flushOutbox()` (không chờ, dùng `send` đã cấu hình).
@@ -940,7 +1055,8 @@ it("accepts a start with a real plan plus 50 set logs under 64 KB", async () => 
       - `ApiError` 401: giữ outbox, dừng, để guard xử lý đăng xuất (Task 16). Không chuyển vào deadLetter.
       - `ApiError` 413: chia đôi lô rồi gửi lại. Lô chỉ còn 1 op mà vẫn 413 thì chuyển op đó vào deadLetter với error `"too_large"`.
       - `ApiError` 5xx: giữ outbox và dừng.
-    - Single-flight: khi đang có một lượt flush, lần gọi mới trả về chính promise đang chạy và đánh dấu `dirty`. Lượt đang chạy xong mà `dirty` thì chạy thêm đúng một lượt nữa. Không op nào bị gửi hai lần.
+      - `ApiError` 4xx khác (400, 403 `blocked`, 404, 422): giữ outbox và dừng, không chuyển vào deadLetter. Chỉ `rejected[]` của phản hồi 200 và 413 với lô 1 op mới vào deadLetter.
+    - Single-flight: khi đang có một lượt flush, lần gọi mới trả về chính promise đang chạy và đánh dấu `dirty`. Promise đó chỉ resolve sau khi đã chạy xong cả lượt bổ sung (vòng lặp `do { dirty = false; await pass(); } while (dirty)`), nên ai `await flushOutbox()` cũng thấy outbox đã gửi hết những op đã ghi trước lúc gọi. Không op nào bị gửi hai lần.
   - `startSyncTriggers(): () => void`: flush khi có sự kiện `online`, khi `visibilitychange` sang hiện, và mỗi 30 giây.
 
 - [ ] **Step 1: Viết test lỗi (`fake-indexeddb/auto` nạp trong `test/setup.ts`)**
@@ -957,6 +1073,7 @@ it("sends queued ops in order and clears them", async () => {
 });
 it("keeps ops when the network fails", async () => { /* send ném TypeError → count stays 3 */ });
 it("keeps ops when the server answers 401", async () => { /* send ném ApiError 401 → count stays 3, deadLetter rỗng */ });
+it("keeps ops when the server answers 403 blocked", async () => { /* send ném ApiError 403 { error: "blocked" } → count stays 3, deadLetter rỗng */ });
 it("splits a batch on 413 and dead-letters a single op that is still too large", async () => { /* … */ });
 it("never sends twice when flushes overlap", async () => { /* await Promise.all([flushOutbox(), flushOutbox()]) → mỗi id chỉ xuất hiện một lần trong send.mock.calls */ });
 it("moves rejected ops to the dead letter table", async () => { /* rejected [{ id, op, error }] khớp theo (id, op) */ });
@@ -969,21 +1086,27 @@ it("returns null from requestPersistentStorage when the API is missing", async (
 ### Task 16: Web: layout có guard và onboarding
 
 **Files:**
+- Create: `apps/web/src/lib/guards.ts`, dùng chung cho `_app.tsx` và `_onboard.tsx` (không chép code giữa hai layout):
+  - `requireMe(context)`: `beforeLoad` offline-safe của `index.tsx` Phần 0 chuyển sang đây (`cachedMe()` trước, `fetchQuery(meQueryOptions)` sau, lỗi thì `redirect({ to: "/dang-nhap" })`). Có user thì gọi `openUserDb(user.id)` rồi `void flushOutbox()`, và trả về user.
+  - `useLogoutOn401()`: hiệu ứng 401 khi revalidate nền của `Home` Phần 0 chuyển sang đây. Khi `useMe` trả lỗi `ApiError` 401 thì gọi `queryClient.clear()` TRƯỚC `navigate({ to: "/dang-nhap" })`. KHÔNG xoá DB của user.
 - Create: `apps/web/src/routes/_app.tsx`, layout không path cho các màn tập.
-  - Chuyển nguyên `beforeLoad` offline-safe của `index.tsx` Phần 0 sang đây: `cachedMe()` trước, `fetchQuery(meQueryOptions)` sau, lỗi thì `redirect({ to: "/dang-nhap" })`.
-  - Chuyển luôn hiệu ứng 401 khi revalidate nền của `Home` sang đây. Khi `useMe` trả lỗi `ApiError` 401 thì gọi `queryClient.clear()` TRƯỚC `navigate({ to: "/dang-nhap" })`.
-  - Thêm kiểm tra hồ sơ: lấy `GET /api/profile` với `networkMode: "always"` và `retry: false`. Lưu cờ `forge.hasProfile.<userId>` trong localStorage: `"1"` khi có hồ sơ, `"0"` khi server trả `{ profile: null }`.
-    - Chỉ khi `GET /api/profile` trả về chắc chắn 200 `{ profile: null }` thì mới `redirect({ to: "/bat-dau/an-toan" })`.
-    - Lỗi mạng hoặc timeout thì dùng cờ đã lưu: cờ `"0"` thì chuyển tới `/bat-dau/an-toan`; cờ `"1"` hoặc không có cờ thì cho qua, để người đang offline không bị đẩy vào onboarding.
-- Create: `apps/web/src/routes/_onboard.tsx`, layout không path chỉ kiểm tra đăng nhập như trên, không kiểm tra hồ sơ.
+  - `beforeLoad` gọi `requireMe(context)`. Component layout gọi `useLogoutOn401()`, và gọi `startSyncTriggers()` trong `useEffect`, gọi hàm trả về khi unmount.
+  - Kiểm tra hồ sơ, không chờ mạng (test Phần 0 "renders Hôm nay from the cached user at once while /api/me hangs" phải vẫn xanh):
+    - `beforeLoad`: cờ `forge.hasProfile.<userId>` trong localStorage là `"0"` thì `redirect({ to: "/bat-dau/an-toan" })`. Cờ `"1"` hoặc không có cờ thì cho qua ngay.
+    - Component layout chạy query `["profile"]` (`GET /api/profile`, `networkMode: "always"`, `retry: false`): 200 có hồ sơ thì đặt cờ `"1"`; 200 `{ profile: null }` thì đặt cờ `"0"` và `navigate({ to: "/bat-dau/an-toan" })`; lỗi mạng, timeout hay lỗi khác thì không làm gì, để người đang offline không bị đẩy vào onboarding.
+- Create: `apps/web/src/routes/_onboard.tsx`, layout không path chỉ kiểm tra đăng nhập (`requireMe`, `useLogoutOn401`), không kiểm tra hồ sơ.
+- Create: `apps/web/src/components/onboarding/GoalStep.tsx`, `ScheduleStep.tsx`, `GymStep.tsx`. Route onboarding tương ứng và `_app.cai-dat.tsx` đều render các component này.
 - Create: các màn onboarding `_onboard.bat-dau.an-toan.tsx`, `_onboard.bat-dau.ho-so.tsx`, `_onboard.bat-dau.muc-tieu.tsx`, `_onboard.bat-dau.lich.tsx`, `_onboard.bat-dau.phong-gym.tsx`, `_onboard.bat-dau.kinh-nghiem.tsx` (đều nằm trong `apps/web/src/routes/`; URL vẫn là `/bat-dau/...`); `apps/web/src/lib/onboarding.ts` (giữ dữ liệu nháp trong `sessionStorage`).
-- Create: `apps/web/src/routes/_app.cai-dat.tsx`: màn "Cài đặt" dùng lại các bước Mục tiêu, Lịch và Phòng gym. Lưu qua `PUT /api/profile` và `PUT /api/equipment`. Khi số buổi mỗi tuần đổi thì gọi lại `POST /api/program`. Màn "Hôm nay" có link "Cài đặt".
+- Create: `apps/web/src/routes/_app.cai-dat.tsx`: màn "Cài đặt" render `GoalStep`, `ScheduleStep` và `GymStep`. Lưu qua `PUT /api/profile` và `PUT /api/equipment`. Khi số buổi mỗi tuần đổi thì gọi lại `POST /api/program`. Màn "Hôm nay" có link "Cài đặt".
 - Rename: `apps/web/src/routes/index.tsx` → `apps/web/src/routes/_app.index.tsx`, bỏ `beforeLoad` riêng.
 - Rename: `apps/web/src/routes/thu-nghiem.tsx` → `apps/web/src/routes/_app.thu-nghiem.tsx`, để trang thử gym cần đăng nhập (P1).
 - Modify: `apps/web/src/routes/dang-nhap.tsx`: xoá link "Thử đồng hồ nghỉ". Giữ link này trên màn Hôm nay.
-- Giữ nguyên, không có guard: `__root.tsx`, `dang-nhap.tsx`, `moi.$code.tsx`.
+- Không gắn guard (nằm ngoài layout `_app`/`_onboard`): `__root.tsx`, `dang-nhap.tsx`, `moi.$code.tsx`.
 - Modify: `docs/ops/gym-test.md` bước 2 thành: 'Đăng nhập, rồi bấm "Thử đồng hồ nghỉ" trên màn "Hôm nay".'
-- Modify: `apps/web/test/auth-routes.test.tsx`: test "links to the gym test page…" chỉ còn kiểm link ở `/`, `/dang-nhap` không còn link. Test "logs out to the login screen when the background revalidation answers 401" thêm: sau khi chuyển trang, `queryClient.getQueryData(["sessions", "next"])` phải là `undefined`.
+- Modify: `apps/web/test/auth-routes.test.tsx`: test "links to the gym test page…" chỉ còn kiểm link ở `/`, `/dang-nhap` không còn link. Test "logs out to the login screen when the background revalidation answers 401": tạo `queryClient` trước, `queryClient.setQueryData(["sessions", "next"], { slotKey: "upper_a" })`, rồi `renderAt("/", queryClient)`; sau khi thấy "Đăng nhập Forge" thì `queryClient.getQueryData(["sessions", "next"])` phải là `undefined`.
+- Modify: `apps/web/test/utils.tsx`:
+  - `renderAt(path, queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }))` nhận và trả về `{ ...render(...), queryClient }`.
+  - `mockFetch` nhận thêm tham số `(input: RequestInfo | URL, _init?: RequestInit)`, để `fetchMock.mock.calls` có kiểu `[input, init?]` và test lọc được theo `init?.method` mà không lỗi TS2493.
 - Modify: `apps/web/test/gym-test-page.test.tsx`: đặt `localStorage[ME_STORAGE_KEY]` trước `renderAt("/thu-nghiem")`.
 - Modify: `apps/web/test/setup.ts`: thêm `sessionStorage.clear()` vào `afterEach`.
 - Modify: `apps/web/src/lib/api.ts`: thêm `export const putJson = <T>(path: string, body: unknown) => api<T>(path, { method: "PUT", body: JSON.stringify(body) })`.
@@ -992,7 +1115,7 @@ it("returns null from requestPersistentStorage when the API is missing", async (
 
 **Interfaces:**
 - Consumes: các route ở Task 12 và Task 13; `parseKg` (Task 1); `postJson`, `putJson` (`apps/web/src/lib/api.ts`).
-- Mọi ô nhập dùng Konsta `ListInput` theo mẫu `inputId` + `label={<label htmlFor=…>}` như `moi.$code.tsx`. `mockFetch` chỉ so pathname, không phân biệt method, nên khi cần kiểm body của PUT thì lọc `fetchMock.mock.calls` theo `init.method`.
+- Mọi ô nhập dùng Konsta `ListInput` theo mẫu `inputId` + `label={<label htmlFor=…>}` như `moi.$code.tsx`. `mockFetch` chỉ so pathname, không phân biệt method, nên khi cần kiểm body của PUT thì lọc `fetchMock.mock.calls` theo `init?.method` (cần sửa `mockFetch` ở Files).
 - Câu chữ chính xác:
   - **Câu hỏi sàng lọc:**
     1. "Bạn bao nhiêu tuổi?"
@@ -1027,7 +1150,7 @@ it("returns null from requestPersistentStorage when the API is missing", async (
   - **Kinh nghiệm:**
     - Mức: "Mới tập (dưới 1 năm)" / "Đã tập đều 1–3 năm" / "Tập trên 3 năm".
     - Tùy chọn khai mức tạ hiện tại cho squat, bench press, row, overhead press, RDL. Mỗi bài có hai ô "Mức tạ (kg)" và "Số lần". Ô "Mức tạ (kg)" cũng là `type="text" inputMode="decimal" autoComplete="off"`, đọc bằng `parseKg`. Ô "Số lần" chỉ nhận 1–10.
-  - **Bước cuối:** lưu hồ sơ, dụng cụ và mức tạ khai báo, rồi gọi `POST /api/program`, xong chuyển về `/`.
+  - **Bước cuối:** lưu hồ sơ, dụng cụ và mức tạ khai báo, rồi gọi `POST /api/program`, đặt cờ `forge.hasProfile.<userId>` = `"1"`, xong chuyển về `/`.
 
 - [ ] **Step 1: Viết test lỗi**
 ```tsx
@@ -1040,6 +1163,7 @@ it("accepts 62,5 kg for a declared load", async () => { /* ô kg có type="text"
 it("renders /bat-dau/an-toan for a logged-in user without a profile", async () => { /* /api/me 200, /api/profile { profile: null } → hiện câu hỏi 1, không redirect lặp */ });
 it("sends a logged-in user without a profile from / to /bat-dau/an-toan", async () => { /* … */ });
 it("keeps a cached user on / when /api/profile is unreachable and no profile flag is stored", async () => { /* forge.me trong localStorage, fetch reject → vẫn ở Hôm nay */ });
+it("flushes the outbox when the app comes back online", async () => { /* user có cache, outbox có 1 op, /api/sync lỗi mạng → dispatch window "online" với /api/sync trả 200 → outbox rỗng */ });
 // apps/web/test/auth-routes.test.tsx
 it("does not retry /api/me when a pending logout ends in 401", async () => {
   /* localStorage[LOGOUT_PENDING_KEY] = "1", mock /api/auth/logout trả [500, {}], render "/" qua layout _app
@@ -1054,20 +1178,21 @@ it("does not retry /api/me when a pending logout ends in 401", async () => {
 **Files:**
 - Modify: `apps/web/src/routes/_app.index.tsx`
 - Create: `apps/web/src/components/NextSessionCard.tsx`
-- Modify: `apps/web/test/auth-routes.test.tsx`: thay câu "Chưa có buổi tập. Phần 1 sẽ thêm giáo án." bằng câu chữ mới của Hôm nay (khi offline mà không có `cachedPlan`: "Chưa có kế hoạch. Cần mạng để tải buổi đầu tiên."). Các test render `/` thêm mock `/api/profile` và `/api/sessions/next` khi cần.
+- Create: `apps/web/src/routes/_app.tap.$sessionId.tsx` (bản tạm: chỉ hiện tên buổi lấy từ `activeSession`; Task 18 thay bằng màn tập thật), để `navigate({ to: "/tap/$sessionId" })` typecheck được và test không rơi vào trang not-found.
+- Modify: `apps/web/test/auth-routes.test.tsx`: thay câu "Chưa có buổi tập. Phần 1 sẽ thêm giáo án." bằng câu chữ mới của Hôm nay (khi offline mà không có `cachedPlan`: "Chưa có kế hoạch. Cần mạng để tải buổi đầu tiên."). Các test render `/` thêm mock `/api/profile` và `/api/sessions/next` khi cần. Test "stays on / with the cached user when /api/me is unreachable" đổi dòng `screen.getByText(...)` thành `expect(await screen.findByText("Chưa có kế hoạch. Cần mạng để tải buổi đầu tiên.")).toBeInTheDocument()`, vì câu này chỉ hiện sau khi query rơi về Dexie.
 - Modify: `apps/web/src/routeTree.gen.ts` (do plugin sinh khi chạy `pnpm --filter @forge/web test` hoặc build; commit kèm route mới).
 - Test: `apps/web/test/today.test.tsx`
 
 **Interfaces:**
 - Consumes: `GET /api/sessions/next`; `cachedPlan`, `activeSession`, `enqueue` (Task 15).
 - Hành vi:
-  - Query `["sessions", "next"]` dùng `networkMode: "always"` và `retry: false`. queryFn tự gọi API và lưu kết quả vào `cachedPlan`; lỗi mạng hoặc timeout thì trả bản trong Dexie `cachedPlan` (giống `fetchMe`), và chỉ ném lỗi khi chưa có bản nào.
+  - Query `["sessions", "next"]` dùng `networkMode: "always"` và `retry: false`. queryFn gọi `await flushOutbox()` trước (bỏ qua lỗi), để server đã có `session.finish`/`sport.log` vừa ghi, rồi mới tự gọi API và lưu kết quả vào `cachedPlan`; lỗi mạng hoặc timeout thì trả bản trong Dexie `cachedPlan` (giống `fetchMe`), và chỉ ném lỗi khi chưa có bản nào.
   - Không tải được (lỗi mạng hoặc timeout): dùng bản trong `cachedPlan` và hiện "Kế hoạch đã lưu lúc {HH:mm}". Chữ "Đang offline" để cho `OfflineBadge` có sẵn ở root lo.
   - Không tải được và chưa có `cachedPlan`: "Chưa có kế hoạch. Cần mạng để tải buổi đầu tiên."
   - Thẻ hiện "Buổi tiếp theo: {nameVi}", "Khoảng {estimatedMinutes} phút · {số bài} bài", nút "Bắt đầu".
   - Bấm "Bắt đầu": tạo `crypto.randomUUID()`, lưu `activeSession`, `enqueue` op `session.start`, rồi chuyển tới `/tap/$sessionId`.
   - Nếu đang có `activeSession`, thẻ đổi thành "Tiếp tục buổi đang tập".
-  - Có link "Vì sao buổi này?" và nút "Ghi buổi thể thao".
+  - Có link "Vì sao buổi này?" và nút "Ghi buổi thể thao". Task 17 chỉ đặt link và nút; Task 19 nối `WhySheet` và `SportLogSheet`.
   - Giữ nút "Đăng xuất" và link "Thử đồng hồ nghỉ" trên Hôm nay; thêm link "Cài đặt" (Task 16).
 
 - [ ] **Step 1: Viết test lỗi**
@@ -1083,7 +1208,9 @@ it("enqueues session.start with a client UUID when starting", async () => { /* c
 ### Task 18: Web: màn tập
 
 **Files:**
-- Create: `apps/web/src/routes/_app.tap.$sessionId.tsx`, `apps/web/src/components/SetRow.tsx`, `apps/web/src/components/RestTimer.tsx`, `apps/web/src/components/SwapSheet.tsx`, `apps/web/src/components/PainSheet.tsx`, `apps/web/src/components/EmergencyStop.tsx`
+- Modify: `apps/web/src/routes/_app.tap.$sessionId.tsx` (Task 17 tạo bản tạm; thay bằng màn tập thật).
+- Modify: `apps/web/src/components/NextSessionCard.tsx` (gọi `unlockAudio()` trong handler, xem Interfaces).
+- Create: `apps/web/src/components/SetRow.tsx`, `apps/web/src/components/RestTimer.tsx`, `apps/web/src/components/SwapSheet.tsx`, `apps/web/src/components/PainSheet.tsx`, `apps/web/src/components/EmergencyStop.tsx`
 - Create: `apps/web/src/lib/wakeLock.ts`, `apps/web/src/lib/beep.ts`, TÁCH từ trang thử gym của Phần 0 (`thu-nghiem.tsx`, đã đổi thành `_app.thu-nghiem.tsx` ở Task 16), không viết lại.
 - Modify: `apps/web/src/routes/_app.thu-nghiem.tsx` (dùng hai lib này); `apps/web/test/gym-test-page.test.tsx` (phải vẫn xanh).
 - Modify: `apps/web/test/utils.tsx`: nhận `FakeAudioContext` và `fakeWakeLock` chuyển từ `gym-test-page.test.tsx`, để `session-player.test.tsx` dùng chung.
@@ -1091,19 +1218,35 @@ it("enqueues session.start with a client UUID when starting", async () => { /* c
 - Test: `apps/web/test/session-player.test.tsx`
 
 **Interfaces:**
-- Consumes: `adjustNextSetLoad`, `targetRirFor`, `parseKg`, `painLight` (engine); `remainingSec(startedAtMs, restSec, nowMs)` (`apps/web/src/lib/restTimer.ts`); `activeSession`, `enqueue` (Task 15); `exerciseById` (content).
+- Consumes: `adjustNextSetLoad`, `targetRirFor`, `parseKg`, `painLight` (engine); `remainingSec(startedAtMs, restSec, nowMs)` (`apps/web/src/lib/restTimer.ts`); `getActiveSession`, `saveActiveSession`, `clearActiveSession`, `enqueue` (Task 15); `exerciseById` (content). Task 18 không dùng `explain`/`WhySheet`: chữ "Vì sao?" ở SetRow để sẵn, Task 19 nối.
 - Produces:
-  - `requestWakeLock(): Promise<() => void>` trong `apps/web/src/lib/wakeLock.ts`, tách nguyên từ `requestWakeLock` của trang thử gym (Phần 0). Hàm phải:
-    - trả về hàm rỗng nếu không có `'wakeLock' in navigator`;
-    - bắt mọi lỗi của `request` (ví dụ `NotAllowedError` khi trang ẩn hoặc pin yếu) và coi như không làm gì;
-    - chỉ gửi một request mỗi lúc; sentinel cũ không xoá lock mới;
+  - Chữ ký của `wakeLock.ts` và `beep.ts` (tách nguyên logic từ trang thử gym Phần 0, trạng thái báo qua callback thay cho `setWake`/`setAudioState`/`setLastBeep`):
+```ts
+// apps/web/src/lib/wakeLock.ts
+export type WakeState = "held" | "released" | "unsupported" | `refused:${string}`;
+export function requestWakeLock(onState?: (s: WakeState) => void): Promise<() => void>;
+// apps/web/src/lib/beep.ts (một AudioContext dùng chung cấp module)
+export type AudioStatus = AudioContextState | "unsupported" | `error:${string}`;
+export function unlockAudio(): Promise<AudioStatus>;
+export function onAudioState(cb: (s: AudioStatus) => void): () => void;
+export function beep(): Promise<"played" | "played_after_resume" | "no_context" | `not_played:${AudioContextState}` | `resume_error:${string}`>;
+export function installAudioRearm(): () => void;
+export function closeAudio(): Promise<void>;
+```
+  - `requestWakeLock` phải:
+    - báo `"unsupported"` và trả hàm rỗng nếu không có `'wakeLock' in navigator`;
+    - bắt mọi lỗi của `request` (ví dụ `NotAllowedError` khi trang ẩn hoặc pin yếu), báo `refused:<err.name>` và không ném;
+    - chỉ gửi một request mỗi lúc; sentinel cũ không xoá lock mới; báo `"held"` khi có khóa và `"released"` khi hệ thống nhả;
     - chỉ xin lại khi `visibilitychange` sang `visible` và khóa cũ đã bị nhả;
-    - trả về hàm nhả khóa.
-  - `apps/web/src/lib/beep.ts`:
-    - `unlockAudio(): Promise<AudioContextState | "unsupported">`: tạo hoặc resume MỘT AudioContext dùng chung, chỉ gọi trong lúc chạm.
-    - `beep(): "played" | "suspended" | "none"`.
-    - `installAudioRearm(): () => void`: nghe `pointerup`/`touchend`, resume khi context chưa `running`.
-  - Màn tập gọi `unlockAudio()` và `requestWakeLock()` ngay trong handler bấm "Bắt đầu"/"Xong hiệp".
+    - trả về hàm nhả khóa và gỡ listener; gọi hàm nhả khi request còn treo thì khóa về sau bị nhả ngay (như `unmountedRef` của Phần 0).
+    - giữ trạng thái ở cấp module: gọi lại khi đang giữ khóa hoặc request đang treo thì không gửi request mới và không thêm listener `visibilitychange` thứ hai (như `startRest` của Phần 0). Hàm nhả nào được trả về cũng nhả khóa dùng chung và gỡ listener dùng chung, nên rời màn tập không để lại listener xin khóa ở màn Hôm nay.
+  - `beep.ts`:
+    - `unlockAudio()` tạo hoặc resume context dùng chung, chỉ gọi trong lúc chạm. `onAudioState` báo mỗi lần context đổi trạng thái (`statechange`) và khi tạo context lỗi; trả hàm gỡ.
+    - `beep()`: context `running` thì phát ngay (`"played"`); chưa `running` thì thử `resume()` ngoài chạm đúng một lần, rồi trả `"played_after_resume"`, `not_played:<state>` hoặc `resume_error:<name>`; chưa có context thì `"no_context"`.
+    - `installAudioRearm()` nghe `pointerup`/`touchend` (không nghe `pointerdown`), resume khi đã có context mà chưa `running`; trả hàm gỡ.
+    - `closeAudio()` đóng context dùng chung và đặt lại về `null`, để test sau không dùng lại context và listener cũ.
+  - `_app.thu-nghiem.tsx` dùng các hàm trên và vẫn hiện đúng chữ chẩn đoán của Phần 0 ("đang giữ sáng", "đã nhả …", "bị từ chối: NotAllowedError", "không hỗ trợ", trạng thái AudioContext, "đã phát", "resume ngoài chạm: OK", "KHÔNG phát … state = suspended"). Khi unmount gọi hàm nhả wake lock, hàm gỡ rearm và `closeAudio()` như Phần 0. `gym-test-page.test.tsx` không đổi assertion (test suspended vẫn thấy `resume` được gọi đúng 2 lần).
+  - Task 18 sửa luôn `NextSessionCard` (Task 17): handler "Bắt đầu" và "Tiếp tục buổi đang tập" gọi `void unlockAudio()` trước khi `navigate`. Route `/tap/$sessionId` gọi `requestWakeLock()` và `installAudioRearm()` khi mount (lỗi thì bỏ qua), gọi lại `void unlockAudio(); void requestWakeLock();` trong handler "Xong hiệp", và khi unmount gọi hàm nhả wake lock, hàm gỡ rearm và `closeAudio()`.
 - Hành vi và câu chữ:
   - **Dòng mục tiêu của hiệp:** "{lo}–{hi} lần · còn {rir}". Mức tạ hiện "{kg} kg". Nếu `loadKg = null` thì hiện: "Chưa có mức tạ cho bài này. Chọn mức tạ mà bạn làm được {lo}–{hi} lần và còn khoảng 3 lần nữa là hết sức."
     - Bài `bodyweight` ẩn ô "Tạ (kg)" và câu hiệu chỉnh. Bài plyo ẩn thêm "Còn mấy lần nữa?".
@@ -1113,8 +1256,8 @@ it("enqueues session.start with a client UUID when starting", async () => { /* c
     - "Còn mấy lần nữa?": các lựa chọn 0, 1, 2, 3, 4, 5+ (5+ lưu là 5).
   - **Bấm "Xong hiệp":**
     - Ghi thêm một log, rồi `enqueue` op `set.log`.
-    - Tính tạ cho hiệp sau bằng `adjustNextSetLoad`. Nếu người dùng đã tự sửa mức tạ hiệp sau thì không ghi đè.
-    - Khi `adjustNextSetLoad` đổi tạ, SetRow của hiệp sau hiện "Đã chỉnh {from} → {to} kg" kèm "Vì sao?" với reason `autoreg.adjust` `{ from, to }`.
+    - Tính tạ cho hiệp sau bằng `adjustNextSetLoad`, trừ bài `loadType = "bodyweight"` và bài plyo (không có tạ hoặc RIR thì bỏ qua). Nếu người dùng đã tự sửa mức tạ hiệp sau thì không ghi đè.
+    - Khi `adjustNextSetLoad` đổi tạ, SetRow của hiệp sau hiện "Đã chỉnh {from} → {to} kg" kèm chữ "Vì sao?" mang reason `autoreg.adjust` `{ from, to }` (Task 19 nối WhySheet).
     - Bắt đầu đếm nghỉ.
   - **Đồng hồ nghỉ:**
     - Hiện "Nghỉ mm:ss". Đếm nghỉ chỉ tính từ timestamp: `remainingSec(restStartedAt, restSec, Date.now())`; `setInterval` chỉ dùng để vẽ lại.
@@ -1122,14 +1265,14 @@ it("enqueues session.start with a client UUID when starting", async () => { /* c
     - Kêu bíp khi về 0.
   - **Đổi bài:**
     - Tiêu đề "Đổi bài". Danh sách lấy từ `substitutes` có sẵn trong kế hoạch, nên dùng được khi offline.
-    - Chọn bài nào thì các hiệp còn lại chuyển sang bài đó, `loadKg = null`, RIR mục tiêu 3. Các log sau đó ghi `swappedFrom`.
+    - Chọn bài nào thì các hiệp còn lại chuyển sang bài đó, `loadKg = null`, RIR mục tiêu 3. Đổi bài ghi vào `activeSession.swaps[itemKey]`. Các log sau đó ghi `itemKey` và `swappedFrom` = exerciseId trong plan của mục đó (không phải bài vừa bị thay).
     - Danh sách rỗng thì hiện "Không có bài thay phù hợp với dụng cụ của bạn."
   - **Báo đau:**
     - Hỏi "Đau ở mức nào? (0–10)". Giá trị được gắn vào hiệp đang làm.
     - Mức ≥ 6 thì hiện "Nên đổi bài hoặc giảm tạ" kèm hai nút "Đổi bài" và "Giảm 10%".
   - **Dừng khẩn cấp:**
     - Nút "Dừng khẩn cấp" mở thông báo: "Dừng tập ngay. Nếu đau ngực, khó thở hoặc chóng mặt, gọi 115."
-    - Kèm link "Gọi 115" (`href="tel:115"`) và nút "Kết thúc buổi": `enqueue` op `session.abandon` với `reason: "emergency"`, xóa `activeSession`, về `/`, không mở FinishSheet.
+    - Kèm link "Gọi 115" (`href="tel:115"`) và nút "Kết thúc buổi": `enqueue` op `session.abandon` với `reason: "emergency"`, xóa `activeSession`, xoá `cachedPlan["next"]`, gọi `queryClient.invalidateQueries({ queryKey: ["sessions", "next"] })`, về `/`, không mở FinishSheet.
   - Wake Lock được giữ suốt thời gian ở route này.
 
 - [ ] **Step 1: Viết test lỗi**
@@ -1149,10 +1292,13 @@ it("holds a wake lock while the session screen is open", async () => { /* vi.stu
 
 **Files:**
 - Create: `apps/web/src/components/FinishSheet.tsx`, `apps/web/src/components/SportLogSheet.tsx`, `apps/web/src/components/WhySheet.tsx`
+- Modify: `apps/web/src/routes/_app.index.tsx` (link "Vì sao buổi này?" mở WhySheet với `plan.reasons`; nút "Ghi buổi thể thao" mở SportLogSheet).
+- Modify: `apps/web/src/routes/_app.tap.$sessionId.tsx` (nút "Kết thúc buổi" mở FinishSheet; chữ "Vì sao?" của SetRow mở WhySheet).
 - Test: `apps/web/test/finish-sport-why.test.tsx`
 
 **Interfaces:**
-- Consumes: `enqueue` (Task 15); `explain` (Task 10).
+- Consumes: `enqueue`, `cachedPlan`, `clearActiveSession` (Task 15); `explain`, `MUSCLE_VI` (Task 10); `queryClient` (`useQueryClient`).
+- Sau khi `enqueue` ở FinishSheet và SportLogSheet: xoá `cachedPlan["next"]` rồi gọi `queryClient.invalidateQueries({ queryKey: ["sessions", "next"] })`, để Hôm nay không hiện lại buổi vừa tập hoặc buổi thân dưới ngay sau trận đá bóng.
 - Câu chữ và hành vi:
   - **FinishSheet:**
     - Câu hỏi "Buổi tập nặng cỡ nào? (1–10)" là bắt buộc.
@@ -1175,6 +1321,7 @@ it("holds a wake lock while the session screen is open", async () => { /* vi.stu
 ```tsx
 it("requires an effort score before saving the session", async () => { /* button disabled until a number is picked */ });
 it("logs football as outdoor by default", async () => { /* enqueue sport.log with outdoor true */ });
+it("refreshes the next session after logging football", async () => { /* cachedPlan lower_a; ghi đá bóng → cachedPlan["next"] bị xoá và /api/sessions/next được gọi lại */ });
 it("renders the evidence card and a DOI link", async () => { /* reasons [{ruleId:"progression.double", params}] → link starts with https://doi.org/, có chữ "Bằng chứng: " */ });
 ```
 - [ ] **Step 2–4:** chạy để thấy lỗi → viết code → chạy để thấy qua.
@@ -1182,7 +1329,7 @@ it("renders the evidence card and a DOI link", async () => { /* reasons [{ruleId
 
 ### Task 20: Nghiệm thu bằng một buổi tập thật
 
-**Trạng thái: chờ chủ dự án (chưa có iPhone).** Step 1 (test, typecheck, check, deploy) làm ngay. Step 2 và bài thử gym trong `docs/ops/gym-test.md` làm khi có iPhone. Phần 1 coi là xong code khi Step 1 PASS.
+**Trạng thái: chờ chủ dự án (chưa có iPhone).** Step 1: test, typecheck và check làm ngay trong worktree; deploy làm sau khi merge vào `main`, ở `/Users/xuantai/forge-pt`. Step 2 và bài thử gym trong `docs/ops/gym-test.md` làm khi có iPhone. Phần 1 coi là xong code khi Step 1 PASS.
 
 **Files:**
 - Create: `docs/ops/part1-acceptance.md`
@@ -1196,7 +1343,7 @@ it("renders the evidence card and a DOI link", async () => { /* reasons [{ruleId
   2. Bấm "Bắt đầu", rồi bật chế độ máy bay.
   3. Tập 3 hiệp, một hiệp nhập "62,5". Đổi một bài. Khóa máy giữa lúc nghỉ, mở lại thấy đồng hồ vẫn đúng.
   4. Tắt hẳn app, mở lại → buổi tập vẫn còn, đủ các hiệp đã ghi.
-  5. Kết thúc buổi khi vẫn đang offline. Tắt chế độ máy bay → trong 30 giây, `docker compose --env-file ~/.config/forge/forge.env -p forge exec -T postgres psql -U forge -d forge -Atc "select count(*) from set_logs"` bằng đúng số hiệp đã tập, không nhiều hơn.
+  5. Kết thúc buổi khi vẫn đang offline. Tắt chế độ máy bay → trong 30 giây, chạy ở `/Users/xuantai/forge-pt`: `docker compose --env-file ~/.config/forge/forge.env -p forge exec -T postgres psql -U forge -d forge -Atc "select count(*) from set_logs"` bằng đúng số hiệp đã tập, không nhiều hơn.
   6. Ghi một trận đá bóng vừa xong → "Buổi tiếp theo" chuyển sang một buổi thân trên, có reason `sport.no_heavy_lower`.
   7. Mở "Vì sao?" → thấy thẻ có link DOI mở được.
   8. Trong app đã cài ra màn hình chính, chạy `await navigator.storage.persisted()` qua Safari Web Inspector và ghi kết quả vào `docs/ops/part1-acceptance.md`.
