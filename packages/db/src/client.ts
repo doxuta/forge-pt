@@ -26,6 +26,15 @@ export function createDb(url: string): Db {
   return drizzle(postgres(url), { schema });
 }
 
+/**
+ * Ends the postgres-js pool behind a Db from createDb, waiting up to 5 s for queries in flight.
+ * A no-op for drivers without end() (PGlite in tests).
+ */
+export async function closeDb(db: Db): Promise<void> {
+  const client = (db as { $client?: { end?: (o: { timeout: number }) => Promise<void> } }).$client;
+  await client?.end?.({ timeout: 5 });
+}
+
 export async function runMigrations(db: Db): Promise<void> {
   // The postgres-js and pglite migrators are identical (both call dialect.migrate on the pg
   // session), so one cast covers every Db driver.
