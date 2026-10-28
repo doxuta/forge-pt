@@ -6,7 +6,7 @@ import { expect, it, vi } from "vitest";
 import { openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { type Draft, saveDraft } from "../src/lib/onboarding.ts";
-import { mockFetch, renderAt } from "./utils.tsx";
+import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
 const FLAG = "forge.hasProfile.u1";
@@ -29,15 +29,6 @@ const PROFILE = {
 };
 
 const cacheOwner = () => localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
-
-type FetchMock = ReturnType<typeof mockFetch>;
-const pathOf = (input: RequestInfo | URL) => new URL(String(input), "http://localhost").pathname;
-/** Parsed JSON bodies of every `method` request to `path`, in call order. */
-const bodiesOf = (fetchMock: FetchMock, method: string, path: string) =>
-  fetchMock.mock.calls
-    .filter(([input, init]) => init?.method === method && pathOf(input) === path)
-    .map(([, init]) => JSON.parse(String(init?.body)));
-const calledPaths = (fetchMock: FetchMock) => fetchMock.mock.calls.map(([input]) => pathOf(input));
 
 const answer = (question: string, choice: "Có" | "Không") =>
   fireEvent.click(
@@ -522,4 +513,25 @@ it("has no button inside a form that submits by accident", async () => {
   expect(container.querySelectorAll("form button:not([type])")).toHaveLength(0);
   const submits = [...container.querySelectorAll("form button[type=submit]")];
   expect(submits.map((b) => b.textContent)).toEqual(["Lưu"]);
+});
+
+it("refreshes today's targets after a goal change", async () => {
+  cacheOwner();
+  localStorage.setItem(FLAG, "1");
+  const fetchMock = mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: PROFILE }],
+    "/api/equipment": [200, { equipmentIds: ["barbell"] }],
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  renderAt("/cai-dat", queryClient);
+  queryClient.setQueryData(["targets", "today"], { targetKcal: 2360 });
+  fireEvent.click(await screen.findByRole("radio", { name: "Giảm cân (giảm mỡ)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+  expect(await screen.findByText("Đã lưu.")).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toEqual([
+    expect.objectContaining({ goal: "lose", ratePctPerWeek: 0.5 }),
+  ]);
+  expect(queryClient.getQueryState(["targets", "today"])?.isInvalidated).toBe(true);
+  expect(screen.queryByLabelText("Vòng eo (cm)")).not.toBeInTheDocument();
 });

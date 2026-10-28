@@ -99,6 +99,9 @@ function SettingsForm({ profile, equipmentIds }: { profile: Profile; equipmentId
       queryClient.setQueryData(equipmentQueryOptions.queryKey, savedGym);
       // Minutes, equipment and template all shape the next session.
       void queryClient.invalidateQueries({ queryKey: ["sessions", "next"] });
+      // A new goal or rate changes the target and the projection.
+      void queryClient.invalidateQueries({ queryKey: ["targets"] });
+      void queryClient.invalidateQueries({ queryKey: ["progress"] });
       setStatus("saved");
     } catch (err) {
       setStatus({ error: failureText(err, "Không lưu được.") });

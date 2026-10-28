@@ -5,6 +5,7 @@ import { useState } from "react";
 import { NextSessionCard } from "../components/NextSessionCard.tsx";
 import { SportLogSheet } from "../components/SportLogSheet.tsx";
 import { StreakCard } from "../components/StreakCard.tsx";
+import { TargetCard } from "../components/TargetCard.tsx";
 import { logout } from "../lib/auth.ts";
 
 // The `_app` layout guards this route (login, profile) and handles a background 401.
@@ -28,10 +29,17 @@ function Home() {
       <Navbar title={<h1>Hôm nay</h1>} />
       <StreakCard />
       <NextSessionCard />
+      <TargetCard />
       <Block>
         <Button large outline className="mb-4" onClick={() => setSportOpen(true)}>
           Ghi buổi thể thao
         </Button>
+        <Link to="/tuan-nay" className="mb-4 block min-h-11 py-2 text-center text-accent underline">
+          Kế hoạch tuần
+        </Link>
+        <Link to="/tien-do" className="mb-4 block min-h-11 py-2 text-center text-accent underline">
+          Tiến độ
+        </Link>
         <Link to="/cai-dat" className="mb-4 block py-2 text-center text-accent underline">
           Cài đặt
         </Link>
