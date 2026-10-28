@@ -12,6 +12,7 @@ import { healthRoutes } from "./routes/health.ts";
 import { inviteRoutes } from "./routes/invites.ts";
 import { profileRoutes } from "./routes/profile.ts";
 import { programRoutes } from "./routes/program.ts";
+import { progressRoutes } from "./routes/progress.ts";
 import { screeningRoutes } from "./routes/screening.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
 import { syncRoutes } from "./routes/sync.ts";
@@ -51,6 +52,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route("/api", programRoutes(deps));
   app.route("/api", sessionRoutes(deps));
   app.route("/api", syncRoutes(deps));
+  app.route("/api", progressRoutes(deps));
   if (deps.env.WEB_DIST) serveWeb(app, deps.env.WEB_DIST);
 
   app.notFound((c) => c.json({ error: "not_found", message: "Không tìm thấy" }, 404));
