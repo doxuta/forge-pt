@@ -1,6 +1,6 @@
 import { ALL_RULE_IDS } from "@forge/engine";
 import { expect, it } from "vitest";
-import { explainTopic, HABIT_TOPICS, READ_MORE, TOPIC_CARDS } from "../src/index.ts";
+import { CARDS, explainTopic, HABIT_TOPICS, READ_MORE, TOPIC_CARDS } from "../src/index.ts";
 
 it("keeps every topic card well-formed and linked from real rules", () => {
   const ids = TOPIC_CARDS.map((t) => t.topicId);
@@ -34,4 +34,32 @@ it("keeps every topic card well-formed and linked from real rules", () => {
 
 it("ships the 11 habit, reminder and AI topics", () => {
   expect(HABIT_TOPICS).toHaveLength(11);
+});
+
+it("has 102 cards in the library", () => {
+  const n = CARDS.length + TOPIC_CARDS.length;
+  expect(n).toBe(102);
+  expect(n).toBeGreaterThanOrEqual(100);
+  expect(n).toBeLessThanOrEqual(150);
+  // Keys of GROUP_VI in apps/web/src/routes/_app.thu-vien.tsx: a group missing there is not listed.
+  const groups = [
+    "technique",
+    "safety",
+    "training",
+    "volume",
+    "rir",
+    "deload",
+    "gain",
+    "energy",
+    "protein",
+    "supplement",
+    "nutrition",
+    "weigh",
+    "body",
+    "sleep",
+    "habit",
+    "reminder",
+    "ai",
+  ];
+  for (const t of TOPIC_CARDS) expect(groups, t.topicId).toContain(t.topicId.split(".")[1]);
 });

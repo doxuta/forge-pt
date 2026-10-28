@@ -36,6 +36,9 @@ function Settings() {
         <Block role="status">Đang tải…</Block>
       )}
       <Block>
+        <Link to="/thu-vien" className="block min-h-11 py-2 text-center text-accent underline">
+          Thư viện “Vì sao?”
+        </Link>
         <Link to="/" className="block py-2 text-center text-accent underline">
           Về màn Hôm nay
         </Link>

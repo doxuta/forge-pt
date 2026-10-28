@@ -231,10 +231,17 @@ it("renders the evidence card and a DOI link", () => {
   expect(within(sheet).getByText(/Mức tạ tăng từ 80 kg lên 82.5 kg/)).toBeInTheDocument();
   const [link] = within(sheet).getAllByRole("link");
   expect(link?.getAttribute("href")).toMatch(/^https:\/\/doi\.org\//);
-  expect(within(sheet).getAllByText(/^Bằng chứng: /).length).toBeGreaterThan(0);
-  expect(within(sheet).getByText("Bằng chứng: vừa")).toBeInTheDocument();
+  // Strength labels of the two rule cards only, not of the "Đọc thêm" topics below them.
+  const strengths = within(sheet)
+    .getAllByRole("heading", { level: 3 })
+    .flatMap((h) =>
+      within(h.closest("section") as HTMLElement)
+        .getAllByText(/^Bằng chứng: /)
+        .map((e) => e.textContent),
+    );
+  expect(strengths).toContain("Bằng chứng: vừa");
   // A Forge heuristic has no link, only its label.
-  expect(within(sheet).getByText("Bằng chứng: quy ước tự đặt")).toBeInTheDocument();
+  expect(strengths).toContain("Bằng chứng: quy ước tự đặt");
 });
 
 it("shows exercise-level reasons in Vì sao buổi này?", async () => {
