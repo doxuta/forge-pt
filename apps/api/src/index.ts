@@ -47,6 +47,11 @@ function shutdown(signal: NodeJS.Signals) {
   stopping = true;
   console.log(`forge api: ${signal}, shutting down`);
   setTimeout(() => process.exit(1), 8000).unref();
+  // A response whose head went out before the signal still says keep-alive: close its socket as
+  // soon as it goes idle instead of waiting out the 5 s keep-alive timeout.
+  setInterval(() => {
+    if ("closeIdleConnections" in server) server.closeIdleConnections();
+  }, 250).unref();
   server.close(() => {
     closeDb(db)
       .catch((err: unknown) => {
