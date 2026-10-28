@@ -1,3 +1,340 @@
+import { BULL_2020, HALPERIN, type Source } from "../evidence.ts";
 import type { TopicCard } from "./types.ts";
 
-export const TRAINING_TOPICS: TopicCard[] = [];
+// Each DOI below was checked on Crossref (first author, journal, title) and each PMID on PubMed
+// (esearch by DOI) on 2026-10-29. Schoenfeld & Contreras 2013 and Räntilä 2026 have no PubMed record;
+// their abstracts come from OpenAlex and Crossref. Years are the issue years PubMed lists (Scarpelli
+// was online in 2020, in print in 2022). Kept module-local so the other topic batches cannot collide
+// with these names through index.ts.
+const CURRIER_2026: Source = {
+  citation: "Currier BS et al. 2026, Med Sci Sports Exerc (ACSM)",
+  doi: "10.1249/MSS.0000000000003897",
+  pmid: "41843416",
+  strength: "strong",
+};
+const CURRIER_2023: Source = {
+  citation: "Currier BS et al. 2023, Br J Sports Med",
+  doi: "10.1136/bjsports-2023-106807",
+  pmid: "37414459",
+  strength: "moderate",
+};
+const SCHOENFELD_2016_FREQUENCY: Source = {
+  citation: "Schoenfeld BJ et al. 2016, Sports Med",
+  doi: "10.1007/s40279-016-0543-8",
+  pmid: "27102172",
+  strength: "moderate",
+};
+const SCHOENFELD_2019_FREQUENCY: Source = {
+  citation: "Schoenfeld BJ et al. 2019, J Sports Sci",
+  doi: "10.1080/02640414.2018.1555906",
+  pmid: "30558493",
+  strength: "moderate",
+};
+const SCHOENFELD_2017_LOAD: Source = {
+  citation: "Schoenfeld BJ et al. 2017, J Strength Cond Res",
+  doi: "10.1519/JSC.0000000000002200",
+  pmid: "28834797",
+  strength: "moderate",
+};
+const LOPEZ_2021: Source = {
+  citation: "Lopez P et al. 2021, Med Sci Sports Exerc",
+  doi: "10.1249/MSS.0000000000002585",
+  pmid: "33433148",
+  strength: "moderate",
+};
+const NUZZO_2024: Source = {
+  citation: "Nuzzo JL et al. 2024, Sports Med",
+  doi: "10.1007/s40279-023-01937-7",
+  pmid: "37792272",
+  strength: "moderate",
+};
+const SCHOENFELD_2016_REST: Source = {
+  citation: "Schoenfeld BJ et al. 2016, J Strength Cond Res",
+  doi: "10.1519/JSC.0000000000001272",
+  pmid: "26605807",
+  strength: "weak",
+};
+const SINGER_2024: Source = {
+  citation: "Singer A et al. 2024, Front Sports Act Living",
+  doi: "10.3389/fspor.2024.1429789",
+  pmid: "39205815",
+  strength: "moderate",
+};
+const REFALO_2023: Source = {
+  citation: "Refalo MC et al. 2023, Sports Med",
+  doi: "10.1007/s40279-022-01784-y",
+  pmid: "36334240",
+  strength: "moderate",
+};
+// Not the GRGIC (2020) of evidence.ts.
+const GRGIC_2022: Source = {
+  citation: "Grgic J et al. 2022, J Sport Health Sci",
+  doi: "10.1016/j.jshs.2021.01.007",
+  pmid: "33497853",
+  strength: "moderate",
+};
+const MORAN_NAVARRO_2017: Source = {
+  citation: "Morán-Navarro R et al. 2017, Eur J Appl Physiol",
+  doi: "10.1007/s00421-017-3725-7",
+  pmid: "28965198",
+  strength: "weak",
+};
+const SCHOENFELD_CONTRERAS_2013: Source = {
+  citation: "Schoenfeld BJ, Contreras B 2013, Strength Cond J",
+  doi: "10.1519/SSC.0b013e3182a61820",
+  strength: "weak",
+};
+const ZOURDOS_2016: Source = {
+  citation: "Zourdos MC et al. 2016, J Strength Cond Res",
+  doi: "10.1519/JSC.0000000000001049",
+  pmid: "26049792",
+  strength: "weak",
+};
+const REFALO_2024: Source = {
+  citation: "Refalo MC et al. 2024, J Strength Cond Res",
+  doi: "10.1519/JSC.0000000000004653",
+  pmid: "37967832",
+  strength: "moderate",
+};
+const ZOURDOS_2021: Source = {
+  citation: "Zourdos MC et al. 2021, J Strength Cond Res",
+  doi: "10.1519/JSC.0000000000002995",
+  pmid: "30747900",
+  strength: "moderate",
+};
+const MOESGAARD_2022: Source = {
+  citation: "Moesgaard L et al. 2022, Sports Med",
+  doi: "10.1007/s40279-021-01636-1",
+  pmid: "35044672",
+  strength: "moderate",
+};
+const KASSIANO_2022: Source = {
+  citation: "Kassiano W et al. 2022, J Strength Cond Res",
+  doi: "10.1519/JSC.0000000000004258",
+  pmid: "35438660",
+  strength: "moderate",
+};
+const BAZ_VALLE_2022: Source = {
+  citation: "Baz-Valle E et al. 2022, J Hum Kinet",
+  doi: "10.2478/hukin-2022-0017",
+  pmid: "35291645",
+  strength: "moderate",
+};
+const RANTILA_2026: Source = {
+  citation: "Räntilä A et al. 2026, J Sci Sport Exerc",
+  doi: "10.1007/s42978-026-00387-7",
+  strength: "weak",
+};
+const SCHOENFELD_2019_VOLUME: Source = {
+  citation: "Schoenfeld BJ et al. 2019, Med Sci Sports Exerc",
+  doi: "10.1249/MSS.0000000000001764",
+  pmid: "30153194",
+  strength: "weak",
+};
+const SCARPELLI_2022: Source = {
+  citation: "Scarpelli MC et al. 2022, J Strength Cond Res",
+  doi: "10.1519/JSC.0000000000003558",
+  pmid: "32108724",
+  strength: "weak",
+};
+const COLEMAN_2024: Source = {
+  citation: "Coleman M et al. 2024, PeerJ",
+  doi: "10.7717/peerj.16777",
+  pmid: "38274324",
+  strength: "weak",
+};
+const ROGERSON_2024: Source = {
+  citation: "Rogerson D et al. 2024, Sports Med Open",
+  doi: "10.1186/s40798-024-00691-y",
+  pmid: "38499934",
+  strength: "weak",
+};
+
+// Every figure below is read from the abstract of the card's own source, except Forge's own settings,
+// which match the engine: the week target max(1, days − 1) of weekStreak for 4- or 5-day templates,
+// the 25-minute short session, REST_SEC (120 s / 90 s), TARGET_RIR (2 / 1), REP_RANGE (6–10 / 10–20),
+// AUTOREG (a 1-rep miss is ignored, 2+ adjusts the next set), the advanced VOLUME_BAND (12–20) and
+// DELOAD (60% of the sets, +2 RIR).
+export const TRAINING_TOPICS: TopicCard[] = [
+  {
+    topicId: "edu.training.basics",
+    titleVi: "Khuyến nghị chung về tập tạ",
+    bodyVi:
+      "Currier 2026, khuyến nghị mới của ACSM, tổng hợp 137 bài tổng quan với hơn 30.000 người: so với không tập, tập tạ làm cơ khỏe hơn, to hơn và giúp nhiều chức năng vận động. " +
+      "Phần lớn cách sắp xếp bài, set và tạ không làm kết quả khác nhau nhiều. " +
+      "Cơ to hơn khi mỗi nhóm cơ có từ 10 set mỗi tuần; sức mạnh tăng hơn với tạ từ 80% 1RM, tập hết biên độ, 2–3 set và từ 2 buổi mỗi tuần. " +
+      "Currier 2023 gộp 178 nghiên cứu về sức mạnh và 119 nghiên cứu về tăng cơ: chương trình nào cũng hơn không tập, tạ nặng cho sức mạnh nhiều nhất, còn mức tăng cơ gần như ngang nhau giữa các chương trình, xếp đầu là tạ nặng, nhiều set, 2 buổi mỗi tuần. " +
+      "Giáo án của Forge đi theo hướng đó: nhiều set mỗi tuần, mỗi nhóm cơ lớn được tập khoảng 2 buổi mỗi tuần, và tải tăng dần.",
+    sources: [CURRIER_2026, CURRIER_2023],
+  },
+  {
+    topicId: "edu.training.minimum_days",
+    titleVi: "Tối thiểu mấy buổi mỗi tuần",
+    bodyVi:
+      "Hướng dẫn của WHO năm 2020 (Bull 2020) khuyên mọi người lớn tập tăng sức cơ đều đặn, và nhắc rằng vận động một ít vẫn hơn không vận động. " +
+      "Forge tính một tuần là đạt khi bạn tập đủ số buổi của giáo án trừ một: 3 trên 4 buổi, hoặc 4 trên 5 buổi. " +
+      "Hôm bận, một buổi ngắn 25 phút vẫn được tính, nên giữ nhịp đều quan trọng hơn tập đủ mọi buổi.",
+    sources: [BULL_2020],
+    readFrom: ["habit.minimum_session"],
+  },
+  {
+    topicId: "edu.training.frequency",
+    titleVi: "Mỗi nhóm cơ mấy lần mỗi tuần",
+    bodyVi:
+      "Schoenfeld 2016 gộp 10 nghiên cứu cùng tổng khối lượng: tập mỗi nhóm cơ 2 lần mỗi tuần cho cơ to hơn 1 lần mỗi tuần; 3 lần có hơn 2 lần hay không thì chưa rõ. " +
+      "Schoenfeld 2019 gộp 25 nghiên cứu: khi tổng số set bằng nhau, tập nhiều hay ít lần mỗi tuần cho kết quả như nhau; tập nhiều lần hơn chỉ có lợi khi nó kéo theo nhiều set hơn, và lợi đó không lớn. " +
+      "Vì vậy Forge coi tổng số set mỗi tuần là chính, và chia set của mỗi nhóm cơ lớn ra khoảng 2 buổi để buổi nào cũng không quá dài.",
+    sources: [SCHOENFELD_2016_FREQUENCY, SCHOENFELD_2019_FREQUENCY],
+    readFrom: ["volume.band"],
+  },
+  {
+    topicId: "edu.training.load_range",
+    titleVi: "Nặng hay nhẹ đều tăng cơ",
+    bodyVi:
+      "Schoenfeld 2017 gộp 21 nghiên cứu so tạ nhẹ (từ 60% 1RM trở xuống) với tạ nặng (trên 60% 1RM): cơ to lên như nhau, nhưng 1RM tăng nhiều hơn với tạ nặng. " +
+      "Lopez 2021 gộp 28 nghiên cứu với 747 người: tăng cơ không khác giữa tạ nhẹ (trên 15 lần), vừa (9–15 lần) và nặng (tối đa 8 lần), còn sức mạnh tăng hơn với tạ vừa và nặng. " +
+      "Trong cả hai, mọi hiệp đều tập tới khi hết sức; Forge thì dừng sớm hơn vài lần (xem thẻ RIR). " +
+      "Vì vậy Forge để phần lớn bài đơn khớp ở 10–20 lần và bài đa khớp ở 6–10 lần, tăng số lần trong dải trước rồi mới tăng tạ.",
+    sources: [SCHOENFELD_2017_LOAD, LOPEZ_2021],
+    readFrom: ["progression.double"],
+  },
+  {
+    topicId: "edu.training.reps_vary",
+    titleVi: "Cùng % 1RM nhưng số lần khác nhau",
+    bodyVi:
+      "Nuzzo 2024 gộp 269 nghiên cứu với 7.289 người tập tới hết sức ở các mức % 1RM khác nhau. " +
+      "Ở cùng một % 1RM, đạp đùi làm được nhiều lần hơn đẩy ngực, và số lần còn chênh nhau giữa người với người; giới, tuổi và trình độ tập thì ảnh hưởng ít. " +
+      "Vì vậy bảng % 1RM chung chỉ là ước lượng thô: Forge tính mức tạ cho từng bài từ chính mức tạ, số lần và RIR bạn ghi ở bài đó, rồi chỉnh dần qua các buổi sau.",
+    sources: [NUZZO_2024],
+    readFrom: ["calibration.first_set"],
+  },
+  {
+    topicId: "edu.training.rest",
+    titleVi: "Nghỉ giữa hiệp bao lâu",
+    bodyVi:
+      "Schoenfeld 2016: 21 nam đã tập, 8 tuần; nhóm nghỉ 3 phút giữa các hiệp tăng sức mạnh và cơ đùi trước nhiều hơn nhóm nghỉ 1 phút. " +
+      "Singer 2024 gộp 9 nghiên cứu: nghỉ trên 60 giây có lợi nhỏ cho tăng cơ, có lẽ vì giúp làm được nhiều tạ và số lần hơn; nghỉ quá 90 giây thì không thấy khác biệt rõ nữa. " +
+      "Đồng hồ nghỉ của Forge mặc định 120 giây cho bài đa khớp và 90 giây cho bài đơn khớp; chưa thấy hồi thì cứ nghỉ thêm một chút.",
+    sources: [SCHOENFELD_2016_REST, SINGER_2024],
+  },
+  {
+    topicId: "edu.training.failure",
+    titleVi: "Có cần tập tới kiệt sức?",
+    bodyVi:
+      "Refalo 2023 gộp 15 nghiên cứu: tập tới hết sức chỉ nhỉnh hơn rất ít so với dừng sớm về tăng cơ (ES 0,19); khi chỉ tính đúng lúc cơ không đẩy nổi lần nữa thì không thấy lợi rõ (ES 0,12). " +
+      "Grgic 2022 cũng gộp 15 nghiên cứu: tới hết sức hay không không khác về sức mạnh và kích thước cơ; riêng ở người đã tập, tới hết sức nhỉnh hơn một chút về tăng cơ (ES 0,15). " +
+      "Vì vậy tăng cơ không đòi hỏi tập tới kiệt sức. " +
+      "Forge nhắm dừng khi còn khoảng 2 lần ở bài đa khớp và 1 lần ở bài đơn khớp, đủ gần để cơ phát triển mà không phải gồng những lần cuối.",
+    sources: [REFALO_2023, GRGIC_2022],
+    readFrom: ["rir.target"],
+  },
+  {
+    topicId: "edu.training.recovery_time",
+    titleVi: "Cơ cần bao lâu để hồi phục",
+    bodyVi:
+      "Morán-Navarro 2017: 10 nam đã tập làm đẩy ngực và squat theo ba cách, trong đó một cách tập mọi hiệp tới hết sức. " +
+      "Tập tới hết sức làm sức bật và tốc độ đẩy tạ giảm nhiều hơn ngay sau buổi, và làm chậm hồi phục tới 24–48 giờ sau buổi, kể cả khi tổng số lần bằng cách chia nhỏ hiệp. " +
+      "Dừng trước khi hết sức thì cơ thể hồi lại nhanh hơn cho buổi kế tiếp. " +
+      "Vì vậy Forge giữ RIR mục tiêu, và cho giảm tải sớm khi bạn chững lại kèm đau hoặc mệt nhiều.",
+    sources: [MORAN_NAVARRO_2017],
+    readFrom: ["deload.reactive"],
+  },
+  {
+    topicId: "edu.training.doms",
+    titleVi: "Đau mỏi cơ hôm sau có phải tập tốt?",
+    bodyVi:
+      "Đau mỏi cơ xuất hiện sau buổi tập, nhất là sau buổi tập nặng, rất hay gặp, và nhiều người coi đó là dấu hiệu buổi tập hiệu quả. " +
+      "Schoenfeld & Contreras 2013 bàn về điều này: mức mỏi cơ không phải thước đo đáng tin cho việc cơ có phát triển hay không. " +
+      "Vì vậy Forge không dựa vào độ mỏi để chỉnh buổi tập. " +
+      "Mỏi cơ hôm sau là bình thường; đau ở khớp hay đau trong lúc tập mới là thứ nên ghi ở mức đau của hiệp, để Forge áp đèn vàng hoặc đèn đỏ.",
+    sources: [SCHOENFELD_CONTRERAS_2013],
+    readFrom: ["pain.light"],
+  },
+  {
+    topicId: "edu.rir.how_to_rate",
+    titleVi: "Cách chọn RIR",
+    bodyVi:
+      "RIR là số lần bạn còn làm thêm được, đúng kỹ thuật, trước khi hết sức. " +
+      "Cuối mỗi hiệp, tự hỏi: nếu phải làm tiếp thì mình còn được mấy lần nữa, rồi chọn số đó ở mục “Còn mấy lần nữa?”. " +
+      "Zourdos 2016 đưa ra thang RPE theo RIR (RPE 10 là còn 0 lần, RPE 9 là còn 1 lần, cứ thế), và thấy RPE càng cao thì thanh tạ đi càng chậm, ở cả người tập lâu lẫn người mới. " +
+      "Refalo 2024: 24 người đã tập đẩy ngực ở 75% 1RM tới hết sức và báo lúc thấy còn 1 hoặc còn 3; trung bình chỉ lệch 0,65 lần, hơi nghiêng về đoán thiếu, và độ chính xác không phụ thuộc giới hay số năm tập. " +
+      "Đoán lệch một chút là bình thường; ghi đều mỗi hiệp quan trọng hơn ghi thật chính xác.",
+    sources: [ZOURDOS_2016, REFALO_2024],
+    readFrom: ["rir.target"],
+  },
+  {
+    topicId: "edu.rir.accuracy",
+    titleVi: "Người tập đoán RIR lệch bao nhiêu",
+    bodyVi:
+      "Halperin 2022 gộp 12 nghiên cứu với 414 người: trung bình người tập đoán thiếu khoảng 1 lần (0,95 lần), tức thực tế còn làm được nhiều hơn mình nghĩ. " +
+      "Đoán chính xác hơn khi đã gần hết sức và khi hiệp không quá 12 lần; trình độ tập gần như không ảnh hưởng. " +
+      "Zourdos 2021: 25 nam đã tập squat ở 70% 1RM tới hết sức, trung bình 16 lần một hiệp; lúc gọi “còn 1”, thực tế lệch khoảng 2 lần (2,05), và gọi càng xa lúc hết sức thì càng lệch. " +
+      "Vì vậy Forge chỉnh tạ theo RIR bạn ghi qua nhiều buổi chứ không theo một lần: lệch 1 lần thì bỏ qua, lệch từ 2 lần trở lên mới chỉnh nhẹ hiệp sau, còn mức tạ các buổi sau chỉ tăng từng bước nhỏ, nên một lần đoán sai được sửa dần.",
+    sources: [HALPERIN, ZOURDOS_2021],
+    readFrom: ["rir.target", "autoreg.adjust"],
+  },
+  {
+    topicId: "edu.training.periodization",
+    titleVi: "Có cần chu kỳ phức tạp?",
+    bodyVi:
+      "Moesgaard 2022 gộp 35 nghiên cứu có cùng tổng khối lượng: chia chu kỳ, tức đổi số set và mức tạ theo kế hoạch, giúp 1RM tăng hơn một chút (ES 0,31) nhưng không giúp cơ to hơn (ES 0,13, không có ý nghĩa thống kê). " +
+      "Kiểu đổi theo ngày hoặc theo tuần chỉ hơn kiểu tăng dần đều về sức mạnh ở người đã tập. " +
+      "Vì vậy Forge giữ giáo án đơn giản: tăng tải dần, thêm tuần giảm tải theo lịch, không xếp chu kỳ phức tạp.",
+    sources: [MOESGAARD_2022],
+    readFrom: ["deload.scheduled"],
+  },
+  {
+    topicId: "edu.training.variation",
+    titleVi: "Có cần đổi bài thường xuyên?",
+    bodyVi:
+      "Kassiano 2022 tổng hợp 8 nghiên cứu với 241 nam trẻ. " +
+      "Đổi bài có chủ đích, chọn bài tác động vào các phần khác nhau của cơ, có thể giúp cơ phát triển đều từng vùng và tăng sức mạnh. " +
+      "Còn đổi bài liên tục, ngẫu nhiên, hoặc đổi sang bài có kích thích trùng lặp, thì có thể làm kết quả kém đi. " +
+      "Vì vậy giáo án của Forge chia sẵn các buổi với bài chính khác nhau, rồi giữ bài qua các tuần để bạn tăng tải và thấy tiến bộ. " +
+      "Khi đau, thiếu máy hoặc bạn muốn đổi, Forge xếp bài thay thế theo độ giống bài gốc.",
+    sources: [KASSIANO_2022],
+    readFrom: ["swap.ranked"],
+  },
+  {
+    topicId: "edu.volume.upper_limit",
+    titleVi: "Thêm set mãi có tốt hơn?",
+    bodyVi:
+      "Baz-Valle 2022 gộp các nghiên cứu ở nam trẻ đã tập: 12–20 set mỗi tuần cho một nhóm cơ cho kết quả như trên 20 set ở đùi trước và tay trước, chỉ tay sau thấy lợi khi tập nhiều hơn; các tác giả gợi ý 12–20 set mỗi tuần. " +
+      "Räntilä 2026: 27 vận động viên sức mạnh tăng số set mỗi tuần lên 1,5 lần trong 7 tuần nhưng không to hơn hay khỏe hơn nhóm tập như cũ. " +
+      "Vì vậy dải set của Forge cho trình độ nâng cao là 12–20 set mỗi tuần: quá mức đó, bằng chứng còn chưa rõ mà tốn thêm thời gian.",
+    sources: [BAZ_VALLE_2022, RANTILA_2026],
+    readFrom: ["volume.band"],
+  },
+  {
+    topicId: "edu.volume.size_vs_strength",
+    titleVi: "Thêm set giúp cơ to hơn là khỏe hơn",
+    bodyVi:
+      "Schoenfeld 2019: 34 nam đã tập, 3 buổi mỗi tuần trong 8 tuần, mỗi bài 1, 3 hoặc 5 set mỗi buổi. " +
+      "Sức mạnh và sức bền tăng như nhau ở cả ba nhóm, kể cả nhóm chỉ tập khoảng 13 phút mỗi buổi; còn cơ to thêm nhiều hơn khi tập nhiều set hơn. " +
+      "Vì vậy sức mạnh tăng chậm chưa chắc là cơ không phát triển: thêm set chủ yếu giúp cơ to hơn, còn sức mạnh tăng theo nhịp riêng.",
+    sources: [SCHOENFELD_2019_VOLUME],
+    readFrom: ["progress.strength_range"],
+  },
+  {
+    topicId: "edu.volume.individual",
+    titleVi: "Mỗi người hợp một mức set khác nhau",
+    bodyVi:
+      "Scarpelli 2022: 16 người đã tập, mỗi người tập hai chân theo hai cách trong 8 tuần. " +
+      "Một chân theo mức chung 22 set mỗi tuần, chân kia theo 1,2 lần số set mỗi tuần họ đã ghi trong sổ tập. " +
+      "Chân tập theo mức của riêng mình to thêm nhiều hơn, khoảng 1,08 cm² tiết diện cơ đùi ngoài. " +
+      "Vì vậy dải set theo trình độ của Forge chỉ là điểm khởi đầu, không phải con số đúng cho mọi người; Forge chưa tự đổi dải này theo số set bạn đã tập.",
+    sources: [SCARPELLI_2022],
+    readFrom: ["volume.band"],
+  },
+  {
+    topicId: "edu.deload.not_rest",
+    titleVi: "Giảm tải chứ không nghỉ hẳn",
+    bodyVi:
+      "Coleman 2024: 39 người đã tập theo chương trình 9 tuần; một nhóm nghỉ hẳn 1 tuần ở giữa, nhóm kia tập liên tục. " +
+      "Cơ chân to lên như nhau, nhưng nhóm tập liên tục tăng sức mạnh chân nhiều hơn và thấy sẵn sàng tập hơn một chút. " +
+      "Rogerson 2024 khảo sát 246 vận động viên sức mạnh và thể hình: ai cũng có tuần giảm tải, trung bình dài 6,4 ngày và cứ khoảng 5,6 tuần một lần; họ giữ bài và số buổi, bớt set, bớt tạ và để dư thêm RIR. " +
+      "Tuần giảm tải của Forge cũng giữ nguyên bài, bớt khoảng 40% số set và để dư thêm 2 RIR, chứ không nghỉ hẳn.",
+    sources: [COLEMAN_2024, ROGERSON_2024],
+    readFrom: ["deload.scheduled"],
+  },
+];
