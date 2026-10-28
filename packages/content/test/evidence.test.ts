@@ -175,3 +175,21 @@ it("cites a resolvable DOI or a Forge heuristic on every Part 2 card and never s
     expect(bodyVi).not.toMatch(/Tuần này/);
   }
 });
+
+it("explains the cut rule in the stall card", () => {
+  expect(explain({ ruleId: "stall.detected", params: { step: "reduce" } }).bodyVi).toContain(
+    "Khi bạn đang giảm cân",
+  );
+  expect(CARDS.find((c) => c.ruleId === "stall.detected")!.sources.map((s) => s.doi)).toContain(
+    "10.1186/s40798-020-00260-z",
+  );
+  expect(explain({ ruleId: "progress.cut_expectation" }).bodyVi).toContain(
+    "không giảm tạ hay đổi bài",
+  );
+});
+
+it("says why loaded sets need RIR", () => {
+  expect(explain({ ruleId: "rir.target", params: { rir: 2 } }).bodyVi).toContain(
+    "Với bài có tạ, Forge cần bạn chọn số lần còn lại",
+  );
+});

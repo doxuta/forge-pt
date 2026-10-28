@@ -273,8 +273,10 @@ function Player({
   const kg = parseKg(f.kg);
   const reps = parseReps(f.reps);
   const kind = current?.view.kind;
-  // RIR stays optional: a set logged without it just skips autoregulation.
-  const canDone = !busy && reps !== null && (kind !== "external" || kg !== null);
+  // RIR is required for loaded sets (owner decision 2026-10-29; Part 1 left it optional);
+  // bodyweight sets keep it optional and plyo sets have none.
+  const canDone =
+    !busy && reps !== null && (kind !== "external" || (kg !== null && f.rir !== null));
 
   // Every change starts from the newest saved state, not this render's snapshot (a tap can
   // land before the previous save re-renders), and writes run one at a time in tap order.

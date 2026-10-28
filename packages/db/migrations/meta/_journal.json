@@ -43,6 +43,13 @@
       "when": 1793182251657,
       "tag": "0005_pkey_names",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793215646447,
+      "tag": "0006_part2_targets",
+      "breakpoints": true
     }
   ]
 }

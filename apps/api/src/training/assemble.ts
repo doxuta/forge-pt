@@ -14,7 +14,6 @@ import {
   type BuildSessionInput,
   breakAdjustment,
   deloadDue,
-  detectStall,
   type Exercise,
   hoursBetween,
   isPlannedSession,
@@ -24,7 +23,9 @@ import {
   type PlannedSession,
   type Reason,
   type SetLog,
+  type StallAction,
   sessionE1rm,
+  stallAction,
   TEMPLATES,
   weekStartLocal,
 } from "@forge/engine";
@@ -252,7 +253,8 @@ export async function loadEngineInputs(
               found = { step: String(r.params?.step), at: s.startedAt };
     return found;
   };
-  const stalls = new Map<string, "reduce" | "swap">();
+  // Every stalled main lift counts for the reactive deload, "keep" included.
+  const stalls = new Map<string, StallAction>();
   for (const slot of slots)
     for (const [i, item] of slot.items.entries()) {
       if (item.role !== "main") continue;
@@ -275,8 +277,13 @@ export async function loadEngineInputs(
       });
       const weeks = Math.max(1, (now.getTime() - from.getTime()) / WEEK_MS);
       const adherence = inWindow.length / (profile.daysPerWeek * weeks);
-      if (detectStall(points, adherence))
-        stalls.set(itemKey, history?.step === "reduce" ? "swap" : "reduce");
+      const action = stallAction({
+        goal: profile.goal,
+        points,
+        adherence,
+        lastStep: history?.step ?? null,
+      });
+      if (action !== null) stalls.set(itemKey, action);
     }
 
   // Deload: the whole local week once a deload session is in it.
