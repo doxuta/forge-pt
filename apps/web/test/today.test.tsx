@@ -238,3 +238,20 @@ it("keeps the Hôm nay links and buttons", async () => {
   );
   expect(screen.getByRole("button", { name: "Đăng xuất" })).toBeInTheDocument();
 });
+
+it("loads the next session again when the network comes back", async () => {
+  // Right after finishing a session offline: no saved plan, so the card asks for the network.
+  cacheOwner();
+  localStorage.setItem("forge.hasProfile.u1", "1");
+  onlineManager.setOnline(false);
+  mockFetch({}); // every request rejects: offline
+  renderAt("/");
+  expect(await screen.findByText(/Cần mạng để tải/)).toBeInTheDocument();
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: { daysPerWeek: 4 } }],
+    "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }],
+  });
+  onlineManager.setOnline(true);
+  expect(await screen.findByText("Buổi tiếp theo: Thân trên A")).toBeInTheDocument();
+});

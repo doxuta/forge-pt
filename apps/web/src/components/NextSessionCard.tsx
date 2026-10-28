@@ -39,11 +39,14 @@ async function fetchNextSession(): Promise<NextSession> {
 
 // networkMode "always": the default pauses while the browser reports offline, so the cached
 // fallback would never run. retry false: what fetchNextSession throws is final.
+// refetchOnReconnect: TanStack turns it off for networkMode "always"; without it a session
+// finished offline leaves "Cần mạng để tải" (or a saved plan) up after the network returns.
 export const nextSessionQueryOptions = queryOptions({
   queryKey: ["sessions", "next"],
   queryFn: fetchNextSession,
   networkMode: "always",
   retry: false,
+  refetchOnReconnect: true,
 });
 
 const HH_MM = new Intl.DateTimeFormat("vi-VN", {
