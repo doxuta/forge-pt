@@ -4,9 +4,12 @@ import {
   createTestDb,
   declaredLoads,
   energyTargets,
+  ifThenPlans,
   intakeReports,
   profiles,
   programs,
+  pushLog,
+  pushSubscriptions,
   screenings,
   sessions,
   setLogs,
@@ -14,6 +17,7 @@ import {
   userEquipment,
   users,
   waistLogs,
+  weeklyNotes,
   weighIns,
 } from "../src/index.ts";
 
@@ -272,6 +276,14 @@ describe("training schema", () => {
     });
     await db.insert(intakeReports).values({ userId, weekStart: "2026-11-02", answer: "about" });
     await db.insert(waistLogs).values({ userId, day: "2026-11-02", cm: 88 });
+    await db
+      .insert(pushSubscriptions)
+      .values({ userId, endpoint: "https://web.push.apple.com/x", p256dh: "p", auth: "a" });
+    await db.insert(pushLog).values({ userId, kind: "weigh_in", localDate: "2026-11-03" });
+    await db.insert(weeklyNotes).values({ userId, weekStart: "2026-11-02", factsHash: "h" });
+    await db
+      .insert(ifThenPlans)
+      .values({ userId, kind: "action", ifText: "nếu trời mưa", thenText: "tập ở nhà" });
     const [s] = await db.select().from(screenings);
     expect(s).toMatchObject({ answers: { knownDisease: false }, limits: [], attestedAt: t0 });
     expect(s!.createdAt).toBeInstanceOf(Date);
@@ -290,6 +302,10 @@ describe("training schema", () => {
       energyTargets,
       intakeReports,
       waistLogs,
+      pushSubscriptions,
+      pushLog,
+      weeklyNotes,
+      ifThenPlans,
     ]) {
       expect(await db.select().from(table)).toHaveLength(0);
     }

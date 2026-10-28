@@ -5,11 +5,12 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import * as auth from "./schema/auth.ts";
+import * as habits from "./schema/habits.ts";
 import * as nutrition from "./schema/nutrition.ts";
 import * as profile from "./schema/profile.ts";
 import * as training from "./schema/training.ts";
 
-export const schema = { ...auth, ...profile, ...training, ...nutrition };
+export const schema = { ...auth, ...profile, ...training, ...nutrition, ...habits };
 
 type Schema = typeof schema;
 

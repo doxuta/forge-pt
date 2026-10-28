@@ -1,0 +1,123 @@
+import { expect, it } from "vitest";
+import {
+  acceptNote,
+  NOTE_FALLBACK,
+  NOTE_HIDDEN,
+  type NoteFacts,
+  noteFacts,
+  type TodayTargets,
+} from "../src/index.ts";
+
+const F: NoteFacts = {
+  goal: "gain",
+  status: "adjusted",
+  targetKcal: 3230,
+  maintenanceKcal: 2950,
+  fromKcal: 3080,
+  toKcal: 3230,
+  changeKcal: 150,
+  undone: false,
+  weekKg: 70.4,
+  slopeKgPerWeek: 0.18,
+  intake: "about",
+  sessionsDone: 4,
+  sessionsTarget: 3,
+};
+
+it("accepts a note that only uses the engine's numbers", () => {
+  const s = "Chỉ tiêu tăng từ 3080 lên 3230 kcal vì cân tăng chậm, khoảng 0,18 kg mỗi tuần.";
+  expect(acceptNote(`  ${s} `, F)).toBe(s); // N1
+  expect(acceptNote("Mức mới là 3.230 kcal.", F)).toBe("Mức mới là 3.230 kcal."); // N5
+  expect(acceptNote("Bạn tập 4 buổi, cân xu hướng 70,4 kg.", F)).not.toBeNull();
+  expect(acceptNote("Chỉ tiêu tăng 150 kcal.", F)).toBe("Chỉ tiêu tăng 150 kcal."); // changeKcal
+});
+
+it("rejects invented numbers, empty, long and linked notes", () => {
+  expect(acceptNote("Chỉ tiêu lên 3500 kcal.", F)).toBeNull(); // N2
+  expect(acceptNote("", F)).toBeNull();
+  expect(acceptNote("   ", F)).toBeNull(); // N3
+  expect(acceptNote("a".repeat(601), F)).toBeNull(); // N4
+  expect(acceptNote("Xem https://x.y", F)).toBeNull(); // N6
+  expect(acceptNote("Giảm 2 kg mỗi tuần.", { ...F, slopeKgPerWeek: -0.3 })).toBeNull();
+  expect(acceptNote("Chỉ tiêu thêm một trăm năm mươi kcal.", F)).toBeNull(); // N8: number in words
+  expect(acceptNote("Bạn đã lỡ một buổi.", F)).toBeNull(); // N9: talks about a miss
+});
+
+const VIEW: TodayTargets = {
+  targetKcal: 2240,
+  maintenanceKcal: 2600,
+  status: "adjusted",
+  macros: {
+    proteinG: 160,
+    proteinGPerKg: 2,
+    proteinPerMealG: 40,
+    fatG: 70,
+    carbG: 230,
+    fiberG: 30,
+    fiberMinG: 25,
+  },
+  weekChange: { fromKcal: 2360, toKcal: 2240, undone: false },
+  undoable: true,
+  hasEstimate: true,
+  surplusHeld: false,
+  warnings: [],
+  reasons: [],
+  day: "2026-11-02",
+  weighIn: null,
+  trendKg: 79.1,
+  rateKgPerWeek: -0.4,
+  intake: { week: "2026-10-26", answer: null },
+};
+const X = {
+  goal: "lose" as const,
+  weekKg: 79.4,
+  slopeKgPerWeek: -0.25,
+  sessionsDone: 3,
+  sessionsTarget: 3,
+};
+const KEYS = [
+  "goal",
+  "status",
+  "targetKcal",
+  "maintenanceKcal",
+  "fromKcal",
+  "toKcal",
+  "changeKcal",
+  "undone",
+  "weekKg",
+  "slopeKgPerWeek",
+  "intake",
+  "sessionsDone",
+  "sessionsTarget",
+];
+
+it("builds facts from today's targets and keeps the fallbacks free of digits", () => {
+  const f = noteFacts(VIEW, X);
+  expect(f).toEqual({
+    goal: "lose",
+    status: "adjusted",
+    targetKcal: 2240,
+    maintenanceKcal: 2600,
+    fromKcal: 2360,
+    toKcal: 2240,
+    changeKcal: 120,
+    undone: false,
+    weekKg: 79.4,
+    slopeKgPerWeek: -0.25,
+    intake: null,
+    sessionsDone: 3,
+    sessionsTarget: 3,
+  });
+  expect(Object.keys(f)).toEqual(KEYS);
+  expect(noteFacts({ ...VIEW, intake: { week: "2026-10-26", answer: "more" } }, X).intake).toBe(
+    "more",
+  );
+  expect(noteFacts({ ...VIEW, intake: null }, X).intake).toBeNull();
+
+  const none = noteFacts({ ...VIEW, weekChange: null }, X);
+  expect(none).toMatchObject({ fromKcal: null, toKcal: null, changeKcal: null, undone: false });
+  expect(Object.keys(none)).toEqual(KEYS);
+
+  expect(NOTE_FALLBACK).not.toMatch(/\d/); // N7
+  expect(NOTE_HIDDEN).not.toMatch(/\d/);
+});
