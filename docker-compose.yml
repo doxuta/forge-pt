@@ -58,6 +58,8 @@ services:
       AI_API_KEY: ${AI_API_KEY:-}
       AI_MODEL_DEFAULT: ${AI_MODEL_DEFAULT:?set AI_MODEL_DEFAULT in the env file}
       WEB_DIST: /app/apps/web/dist
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
 
 volumes:
   pgdata:

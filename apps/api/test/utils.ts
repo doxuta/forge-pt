@@ -15,12 +15,12 @@ export const testEnv = parseEnv({
 export type Clock = { now: Date };
 
 /** App on a fresh PGlite with a settable clock. `deps` is the exact object given to createApp. */
-export async function setupApp(at = new Date("2026-10-28T00:00:00Z")) {
+export async function setupApp(at = new Date("2026-10-28T00:00:00Z"), env = testEnv) {
   const db = await createTestDb();
   const clock: Clock = { now: at };
   const deps: AppDeps = {
     db,
-    env: testEnv,
+    env,
     ai: { ping: async () => "up" as const, chat: async () => "" },
     now: () => clock.now,
   };
@@ -45,5 +45,6 @@ export async function authed(app: Hono, db: Db, clock: Clock, displayName = "Tà
       app.request(path, { headers: { cookie, "content-type": "application/json" } }),
     post: send("POST"),
     put: send("PUT"),
+    del: send("DELETE"),
   };
 }

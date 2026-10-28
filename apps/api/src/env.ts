@@ -32,6 +32,9 @@ const schema = z
     AI_MODEL_WEEKLY_NOTE: optional,
     AI_MODEL_EXPLAIN: optional,
     WEB_DIST: optional,
+    // Web Push. Both or neither: without them push is off.
+    VAPID_PUBLIC_KEY: optional,
+    VAPID_PRIVATE_KEY: optional,
   })
   // The CSRF guard and WebAuthn compare ORIGIN to the browser's Origin header byte for byte.
   .refine((e) => URL.canParse(e.ORIGIN) && new URL(e.ORIGIN).origin === e.ORIGIN, {
@@ -41,7 +44,28 @@ const schema = z
   .refine((e) => URL.canParse(e.ORIGIN) && new URL(e.ORIGIN).hostname === e.RP_ID, {
     path: ["RP_ID"],
     message: "RP_ID phải trùng tên miền của ORIGIN",
-  });
+  })
+  .refine((e) => !e.VAPID_PUBLIC_KEY === !e.VAPID_PRIVATE_KEY, {
+    path: ["VAPID_PUBLIC_KEY"],
+    message: "VAPID_PUBLIC_KEY và VAPID_PRIVATE_KEY phải đi cùng nhau",
+  })
+  // Raw base64url of a P-256 point (65 bytes) and scalar (32 bytes), as generate-vapid-keys prints.
+  .refine(
+    (e) =>
+      (!e.VAPID_PUBLIC_KEY || /^[A-Za-z0-9_-]{87}$/.test(e.VAPID_PUBLIC_KEY)) &&
+      (!e.VAPID_PRIVATE_KEY || /^[A-Za-z0-9_-]{43}$/.test(e.VAPID_PRIVATE_KEY)),
+    {
+      path: ["VAPID_PUBLIC_KEY"],
+      message: "Khóa VAPID sai định dạng (chạy lại npx web-push generate-vapid-keys)",
+    },
+  )
+  // ORIGIN is the VAPID subject, and Apple rejects a localhost one.
+  .refine(
+    (e) =>
+      !(e.VAPID_PUBLIC_KEY && e.VAPID_PRIVATE_KEY) ||
+      (URL.canParse(e.ORIGIN) && new URL(e.ORIGIN).protocol === "https:"),
+    { path: ["ORIGIN"], message: "Thông báo đẩy cần ORIGIN https" },
+  );
 
 export type Env = {
   NODE_ENV: "development" | "production" | "test";
@@ -55,6 +79,7 @@ export type Env = {
   AI_API_KEY?: string;
   AI_MODELS: Record<AiRoute, string>;
   WEB_DIST?: string;
+  VAPID?: { publicKey: string; privateKey: string };
 };
 
 export function parseEnv(raw: Record<string, string | undefined>): Env {
@@ -84,5 +109,9 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     AI_API_KEY: e.AI_API_KEY,
     AI_MODELS: models,
     WEB_DIST: e.WEB_DIST,
+    VAPID:
+      e.VAPID_PUBLIC_KEY && e.VAPID_PRIVATE_KEY
+        ? { publicKey: e.VAPID_PUBLIC_KEY, privateKey: e.VAPID_PRIVATE_KEY }
+        : undefined,
   };
 }

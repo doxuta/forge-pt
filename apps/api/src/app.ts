@@ -5,6 +5,7 @@ import { HTTPException } from "hono/http-exception";
 import type { AiGateway } from "./ai/gateway.ts";
 import type { WebAuthnVerifier } from "./auth/webauthn.ts";
 import type { Env } from "./env.ts";
+import type { PushSender } from "./push/send.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { checkinRoutes } from "./routes/checkin.ts";
 import { declaredLoadRoutes } from "./routes/declared-loads.ts";
@@ -16,6 +17,7 @@ import { nutritionRoutes } from "./routes/nutrition.ts";
 import { profileRoutes } from "./routes/profile.ts";
 import { programRoutes } from "./routes/program.ts";
 import { progressRoutes } from "./routes/progress.ts";
+import { pushRoutes } from "./routes/push.ts";
 import { screeningRoutes } from "./routes/screening.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
 import { syncRoutes } from "./routes/sync.ts";
@@ -29,6 +31,8 @@ export type AppDeps = {
   now: () => Date;
   /** Defaults to the real @simplewebauthn/server verifier; tests inject a fake. */
   webauthn?: WebAuthnVerifier;
+  /** Set when VAPID keys are configured; push routes answer 404 `push_off` without it. */
+  push?: PushSender;
 };
 
 export function createApp(deps: AppDeps): Hono {
@@ -61,6 +65,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route("/api", weekRoutes(deps));
   app.route("/api", habitRoutes(deps));
   app.route("/api", checkinRoutes(deps));
+  app.route("/api", pushRoutes(deps));
   if (deps.env.WEB_DIST) serveWeb(app, deps.env.WEB_DIST);
 
   app.notFound((c) => c.json({ error: "not_found", message: "Không tìm thấy" }, 404));

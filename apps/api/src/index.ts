@@ -3,6 +3,7 @@ import { serve } from "@hono/node-server";
 import { createAiGateway } from "./ai/gateway.ts";
 import { createApp } from "./app.ts";
 import { parseEnv } from "./env.ts";
+import { createPushSender } from "./push/send.ts";
 
 const env = parseEnv(process.env);
 const db = createDb(env.DATABASE_URL);
@@ -15,6 +16,7 @@ const app = createApp({
     models: env.AI_MODELS,
   }),
   now: () => new Date(),
+  push: env.VAPID ? createPushSender({ ...env.VAPID, subject: env.ORIGIN }) : undefined,
 });
 
 let stopping = false;
