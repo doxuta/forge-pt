@@ -636,8 +636,7 @@ function Player({
         )}
         <EmergencyStop onStop={onEmergencyStop} />
       </div>
-      {/* Sits above the bar, like the toasts, so the rest timer and the stop stay uncovered. */}
-      <RecordCelebration text={celebration} onClose={hideCelebration} bottom={BAR_SPACE} />
+      <RecordCelebration text={celebration} onClose={hideCelebration} />
     </>
   );
 }

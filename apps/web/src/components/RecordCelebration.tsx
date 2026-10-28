@@ -25,17 +25,13 @@ export function recordLine(r: SessionRecord): string {
 /**
  * A new personal best, announced politely. The live region stays mounted so VoiceOver hears the
  * text when it appears; the card hides itself after 6 s. `onClose` must be stable.
+ *
+ * At the top of the screen, away from the next set's inputs just above the bottom bar, and
+ * tap-through except Đóng, so it never holds up the workout. z-20: under the fixed bar (z-30),
+ * whose layer holds the Dừng khẩn cấp sheet, and under the page's sheets (z-40), so any open
+ * sheet covers the card, never the other way round.
  */
-export function RecordCelebration({
-  text,
-  onClose,
-  bottom = "0px",
-}: {
-  text: string | null;
-  onClose: () => void;
-  /** Lifts the card above a fixed bottom bar, which it must never cover. */
-  bottom?: string;
-}) {
+export function RecordCelebration({ text, onClose }: { text: string | null; onClose: () => void }) {
   useEffect(() => {
     if (text === null) return;
     const timer = setTimeout(onClose, SHOW_MS);
@@ -43,16 +39,14 @@ export function RecordCelebration({
   }, [text, onClose]);
 
   return (
-    // Under the sheets (z-40): an open sheet covers the card, never the other way round.
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-0 z-30 px-4 pb-2"
-      style={{ bottom }}
+      className="pointer-events-none fixed inset-x-0 top-[calc(0.5rem+env(safe-area-inset-top))] z-20 px-4"
     >
       {text !== null && (
-        <div className="pointer-events-auto flex items-center gap-3 rounded-lg border-2 border-accent bg-white p-3 shadow-lg motion-safe:animate-record-pop">
-          <p className="flex-1 font-semibold">{text}</p>
-          <Button clear inline className="min-h-11 shrink-0" onClick={onClose}>
+        <div className="flex items-center gap-2 rounded-lg border-2 border-accent bg-white px-3 py-1 shadow-lg motion-safe:animate-record-pop">
+          <p className="flex-1 text-sm font-semibold">{text}</p>
+          <Button clear inline className="pointer-events-auto min-h-11 shrink-0" onClick={onClose}>
             Đóng
           </Button>
         </div>

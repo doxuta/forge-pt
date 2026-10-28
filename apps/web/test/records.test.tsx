@@ -1,5 +1,11 @@
 import { exerciseById } from "@forge/content";
-import type { PersonalBest, PlannedExercise, PlannedSession, PlannedSet } from "@forge/engine";
+import type {
+  PersonalBest,
+  PlannedExercise,
+  PlannedSession,
+  PlannedSet,
+  SyncOp,
+} from "@forge/engine";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Dexie } from "dexie";
 import { afterEach, expect, it, vi } from "vitest";
@@ -182,7 +188,12 @@ it("stores every exercise's session best when finishing offline, celebrated or n
 it("keeps the stored records while sets are still queued for the server", async () => {
   const db = openUserDb("u1");
   await db.records.put({ exerciseId: BENCH, kind: "e1rm", value: 93 });
-  const op = { op: "session.abandon", id: crypto.randomUUID(), at: "2026-10-28T02:00:00.000Z" };
+  const op: SyncOp = {
+    op: "session.abandon",
+    id: crypto.randomUUID(),
+    at: "2026-10-28T02:00:00.000Z",
+    reason: "user",
+  };
   await db.outbox.add({ op, createdAt: 1 });
   // The sync fails (no route), the records request works: its 90 lacks the queued sets.
   mockFetch({
@@ -275,6 +286,16 @@ it("hides the card by itself after 6 seconds", () => {
   expect(onClose).not.toHaveBeenCalled();
   act(() => vi.advanceTimersByTime(1));
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it("lets taps through to the workout, except on Đóng, and stays under the bar", () => {
+  render(<RecordCelebration text="Kỷ lục mới: X — 12 lần (trước 10 lần)" onClose={() => {}} />);
+  const status = screen.getByRole("status");
+  // jsdom has no layout: these classes are the guard. The bar is z-30, its sheets z-40.
+  expect(status).toHaveClass("pointer-events-none", "z-20");
+  expect([...status.querySelectorAll(".pointer-events-auto")]).toEqual([
+    screen.getByRole("button", { name: "Đóng" }),
+  ]);
 });
 
 it("refreshes the stored records from the server", async () => {
