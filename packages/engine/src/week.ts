@@ -10,6 +10,7 @@ import {
   type SetLog,
   type TemplateKey,
 } from "./domain.ts";
+import type { StallAction } from "./fatigue.ts";
 import { nextSlotKey } from "./queue.ts";
 import { daysBetween, localDate, weekStartLocal } from "./time.ts";
 import { fractionalSetsFromLogs, fractionalSetsFromPlans, volumeBand } from "./volume.ts";
@@ -124,11 +125,21 @@ export interface WeekSession {
   minutes: number;
 }
 
+/** A main lift the stall rule acted on (spec §7.7): reduce, swap, or keep (flat on a cut). */
+export interface WeekStall {
+  itemKey: string;
+  exerciseId: string;
+  nameVi: string;
+  action: StallAction;
+  reason: Reason;
+}
 export interface WeekOverview {
   weekStart: string;
   sessions: WeekSession[];
   volume: WeekVolumeRow[];
   deload: Reason | null;
+  /** Empty during a deload week, when the stall rule is paused. */
+  stalls: WeekStall[];
   weekTarget: number;
   templateSlots: number;
 }

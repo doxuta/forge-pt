@@ -53,9 +53,11 @@ async function liftsFor(db: Db, userId: string, now: Date, from: string): Promis
       const id = item.role === "main" && input.lastExerciseForItem.get(`${slot.key}:${i}`);
       if (id) ids.add(id);
     }
-  const done = all
-    .filter((s) => s.status === "done" && localDate(s.startedAt) >= from)
-    .map((s) => ({ day: localDate(s.startedAt), sets: s.logs }));
+  const inWindow = all.filter((s) => s.status === "done" && localDate(s.startedAt) >= from);
+  // A main lift swapped away mid-session (or by a stall) keeps the points it logged in the window.
+  for (const s of inWindow)
+    for (const pe of s.plan.exercises) if (pe.role === "main") ids.add(pe.exerciseId);
+  const done = inWindow.map((s) => ({ day: localDate(s.startedAt), sets: s.logs }));
   const plan = buildSession(input);
   return [...ids].flatMap((id): ProgressLift[] => {
     const ex = exerciseById(id);

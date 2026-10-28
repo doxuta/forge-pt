@@ -24,6 +24,7 @@ const WEEK: WeekOverview = {
   deload: null,
   weekTarget: 3,
   templateSlots: 4,
+  stalls: [],
 };
 
 const TARGETS: TodayTargets = {

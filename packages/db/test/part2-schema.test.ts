@@ -92,11 +92,16 @@ describe("part 2 schema", () => {
     expect(changes).toHaveLength(1);
     expect(changes[0]!.targetKcal).toBe(2200);
     await goalChange(2100, "2026-11-26");
-    const all = await db.select().from(energyTargets);
-    expect(all.filter((r) => r.kind === "goal_change")).toHaveLength(2);
-    const ids = all.map((r) => r.id);
-    expect(ids).toEqual([...ids].sort((a, b) => a - b));
-    expect(new Set(ids).size).toBe(ids.length);
+    // Ordered by id (heap order is not guaranteed): ids follow insertion order, and the
+    // upsert kept the first goal-change row's id.
+    const all = await db.select().from(energyTargets).orderBy(energyTargets.id);
+    expect(all.map((r) => [r.kind, r.effectiveFrom])).toEqual([
+      ["weekly", "2026-11-09"],
+      ["start", "2026-11-02"],
+      ["goal_change", "2026-11-25"],
+      ["goal_change", "2026-11-26"],
+    ]);
+    expect(new Set(all.map((r) => r.id)).size).toBe(all.length);
 
     await ins({
       weekStart: "2026-11-16",

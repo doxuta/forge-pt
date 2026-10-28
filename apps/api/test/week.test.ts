@@ -1,6 +1,7 @@
-import { EQUIPMENT } from "@forge/content";
-import { type Db, sessions, setLogs } from "@forge/db";
+import { EQUIPMENT, exerciseById } from "@forge/content";
+import { type Db, programs, sessions, setLogs } from "@forge/db";
 import type { PlannedSession, WeekOverview } from "@forge/engine";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { authed, setupApp } from "./utils.ts";
 
@@ -165,6 +166,64 @@ describe("GET /api/week", () => {
     const w = await week();
     expect(w.sessions).toHaveLength(1);
     expect(planned(w)).toHaveLength(1);
+  });
+
+  it("lists a stalled main lift with the action the next session takes (spec §7.7)", async () => {
+    const { db, u, programId, week } = await ready();
+    expect((await week()).stalls).toEqual([]);
+    const DAY = 86_400_000;
+    const day = (n: number) => new Date(WEDNESDAY.getTime() - (16.5 - n) * DAY);
+    await db
+      .update(programs)
+      .set({ startedAt: new Date(day(0).getTime() - 3_600_000) })
+      .where(eq(programs.id, programId));
+    const withBench = (slotKey: string, itemKey: string): PlannedSession => ({
+      ...plan(slotKey),
+      exercises: [
+        {
+          itemKey,
+          exerciseId: BENCH,
+          role: itemKey.endsWith(":0") ? "main" : "secondary",
+          sets: [{ targetReps: [6, 10], targetRir: 2, loadKg: 60 }],
+          restSec: 120,
+          substitutes: [],
+          reasons: [],
+        },
+      ],
+    });
+    // Flat bench (60 kg x 8 @ RIR 2) on days 0, 4, 9 and 15: a stall on a recomp goal.
+    for (const [d, slotKey] of [
+      [0, "upper_a"],
+      [1, "lower_a"],
+      [4, "upper_b"],
+      [5, "lower_b"],
+      [9, "upper_a"],
+      [10, "lower_a"],
+      [15, "upper_b"],
+      [16, "lower_b"],
+    ] as const) {
+      await seed(db, u.userId, programId, {
+        slotKey,
+        status: "done",
+        startedAt: day(d),
+        finishedAt: new Date(day(d).getTime() + 3_600_000),
+        bench: slotKey.startsWith("upper") ? 3 : 0,
+      });
+      if (slotKey.startsWith("upper"))
+        await db
+          .update(sessions)
+          .set({ plan: withBench(slotKey, slotKey === "upper_a" ? "upper_a:0" : "upper_b:1") })
+          .where(eq(sessions.startedAt, day(d)));
+    }
+    expect((await week()).stalls).toEqual([
+      {
+        itemKey: "upper_a:0",
+        exerciseId: BENCH,
+        nameVi: exerciseById(BENCH)?.nameVi,
+        action: "reduce",
+        reason: { ruleId: "stall.detected", params: { step: "reduce" } },
+      },
+    ]);
   });
 
   it("guards the route", async () => {

@@ -80,6 +80,13 @@ describe("GET /api/targets/today", () => {
 
     const undone = await targets(await u.post("/api/targets/undo", {}));
     expect(undone).toMatchObject({ targetKcal: 2360, undoable: false });
+    // RC-1: the undone row's status, not last week's "calibrating" with a readyFrom of today
+    expect(undone).toMatchObject({
+      status: "adjusted",
+      weekChange: { fromKcal: 2360, toKcal: 2240, undone: true },
+      surplusHeld: false,
+    });
+    expect(undone.reasons.filter((r) => r.ruleId.startsWith("checkin."))).toEqual([]);
     const again = await targets(await u.post("/api/targets/undo", {}));
     expect(again).toMatchObject({ targetKcal: 2360, undoable: false });
     expect((await targets(await u.get(TODAY))).targetKcal).toBe(2360);
@@ -87,6 +94,38 @@ describe("GET /api/targets/today", () => {
     await seedDays(db, u.userId, "2026-11-23", 7);
     clock.now = new Date("2026-11-30T01:00:00Z");
     expect((await targets(await u.get(TODAY))).targetKcal).toBe(2240);
+  });
+
+  it("refuses an undo once the read-time clamp moved this week's target (409)", async () => {
+    const { u } = await adjustedOn1123();
+    expect((await targets(await u.get(TODAY))).undoable).toBe(true);
+    // The insulin answer caps the deficit at 0.25 %/week, so the read clamps 2240 up.
+    await u.post("/api/screening", {
+      answers: { ...screeningAnswers, insulinOrSulfonylurea: true },
+      attestedClearance: false,
+    });
+    const t = await targets(await u.get(TODAY));
+    expect(t.targetKcal).not.toBe(2240);
+    expect(t).toMatchObject({ undoable: false, weekChange: null });
+    const undo = await u.post("/api/targets/undo", {});
+    expect(undo.status).toBe(409);
+    expect(await undo.json()).toMatchObject({ message: "Không có thay đổi nào để hoàn tác" });
+  });
+
+  it("reports the weight trend and its weight.trend reason", async () => {
+    const { u } = await adjustedOn1123();
+    const t = await targets(await u.get(TODAY));
+    // 21 daily weigh-ins losing 140/7700 kg a day: about 0.13 kg a week
+    expect(t.trendKg).toBeCloseTo(79.7, 0);
+    expect(t.rateKgPerWeek).toBeLessThan(0);
+    expect(t.reasons).toContainEqual({
+      ruleId: "weight.trend",
+      params: { trendKg: t.trendKg, direction: "giảm", rateKg: Math.abs(t.rateKgPerWeek!) },
+    });
+    // no weigh-ins yet: no trend, and no weight.trend reason
+    const fresh = await targets(await (await member()).u.get(TODAY));
+    expect(fresh).toMatchObject({ trendKg: null, rateKgPerWeek: null });
+    expect(fresh.reasons.map((r) => r.ruleId)).not.toContain("weight.trend");
   });
 
   it("applies a goal change the same day, outside the ±150 step, and blocks undo", async () => {
@@ -294,6 +333,15 @@ describe("POST /api/waist", () => {
     const rows = await logs();
     expect(rows.filter((r) => r.day === "2026-11-10").map((r) => r.cm)).toEqual([85]);
     expect(rows).toHaveLength(2);
+  });
+
+  it("stores a waist without a profile: no baseline to confirm against, no 409 (plan Task 8)", async () => {
+    const { db, u } = await member(START, null);
+    const res = await u.post("/api/waist", { cm: 88 });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ saved: true, waist: { day: "2026-11-02", cm: 88 } });
+    const logs = await db.select().from(waistLogs).where(eq(waistLogs.userId, u.userId));
+    expect(logs.map((l) => l.cm)).toEqual([88]);
   });
 
   it("rejects a waist outside 10–300 cm", async () => {

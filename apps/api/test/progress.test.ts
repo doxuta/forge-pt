@@ -394,6 +394,77 @@ describe("GET /api/progress", () => {
     });
   });
 
+  it("keeps a main lift's logged points after a mid-session swap (RB-5)", async () => {
+    const env = await setupApp(new Date("2026-11-01T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    await u.put("/api/equipment", { equipmentIds: EQUIPMENT.map((q) => q.id) });
+    const { programId } = (await (await u.post("/api/program", {})).json()) as {
+      programId: string;
+    };
+    const BENCH = "barbell-bench-press";
+    const id = crypto.randomUUID();
+    const startedAt = new Date("2026-11-02T03:00:00Z");
+    await env.db.insert(sessions).values({
+      id,
+      userId: u.userId,
+      programId,
+      templateKey: "ul4",
+      slotKey: "upper_a",
+      status: "done",
+      plan: {
+        templateKey: "ul4",
+        slotKey: "upper_a",
+        nameVi: "upper_a",
+        exercises: [
+          {
+            itemKey: "upper_a:0",
+            exerciseId: BENCH,
+            role: "main",
+            sets: [{ targetReps: [6, 10], targetRir: 2, loadKg: 62.5 }],
+            restSec: 180,
+            substitutes: [],
+            reasons: [],
+          },
+        ],
+        estimatedMinutes: 60,
+        deload: false,
+        reasons: [],
+      },
+      startedAt,
+      finishedAt: new Date(startedAt.getTime() + 3_600_000),
+    });
+    // Two bench sets, then the third swapped to dips (bodyweight, not e1RM-eligible).
+    await env.db.insert(setLogs).values(
+      (
+        [
+          [BENCH, 62.5, null],
+          [BENCH, 62.5, null],
+          ["chest-dip", null, BENCH],
+        ] as const
+      ).map(([exerciseId, loadKg, swappedFrom], setIndex) => ({
+        id: crypto.randomUUID(),
+        userId: u.userId,
+        sessionId: id,
+        exerciseId,
+        setIndex,
+        loadKg,
+        reps: 8,
+        rir: 2,
+        pain: null,
+        isWarmup: false,
+        completedAt: new Date(startedAt.getTime() + (setIndex + 1) * 60_000),
+        swappedFrom,
+      })),
+    );
+    env.clock.now = new Date("2026-11-06T01:00:00Z");
+    const v = await progress(u);
+    expect(v.lifts.find((l) => l.exerciseId === BENCH)?.points).toEqual([
+      { day: "2026-11-02", e1rm: expect.closeTo(83.3, 1) },
+    ]);
+    expect(v.lifts.map((l) => l.exerciseId)).not.toContain("chest-dip");
+  });
+
   it("explains lean gain only for a gain goal", async () => {
     const env = await setupApp(new Date("2026-11-02T01:00:00Z"));
     const u = await authed(env.app, env.db, env.clock);

@@ -5,10 +5,12 @@ import {
   localMidnight,
   projectSlots,
   projectWeek,
+  type Reason,
   slotsLeft,
   TEMPLATES,
   type WeekOverview,
   type WeekSession,
+  type WeekStall,
   weekStartLocal,
   weekVolume,
 } from "@forge/engine";
@@ -79,6 +81,15 @@ export function weekRoutes(deps: AppDeps) {
           level: input.level,
         }),
         deload: input.deloadReason ? { ruleId: input.deloadReason } : null,
+        stalls: [...input.stallActions].flatMap(([itemKey, action]): WeekStall[] => {
+          const ex = exerciseById(input.lastExerciseForItem.get(itemKey) ?? "");
+          if (!ex) return [];
+          const reason: Reason =
+            action === "keep"
+              ? { ruleId: "progress.cut_expectation" }
+              : { ruleId: "stall.detected", params: { step: action } };
+          return [{ itemKey, exerciseId: ex.id, nameVi: ex.nameVi, action, reason }];
+        }),
         // Same target as /api/stats: one rest slot of slack per week.
         weekTarget: Math.max(1, slots.length - 1),
         templateSlots: slots.length,

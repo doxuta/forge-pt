@@ -234,7 +234,14 @@ export async function undoThisWeek(db: Db, userId: string, now: Date): Promise<T
     await db
       .update(energyTargets)
       .set({ undoneAt: now })
-      .where(and(eq(energyTargets.id, tail.id), isNull(energyTargets.undoneAt)));
+      // Guarded on status too: a parallel intake answer may have turned the row into a hold.
+      .where(
+        and(
+          eq(energyTargets.id, tail.id),
+          isNull(energyTargets.undoneAt),
+          eq(energyTargets.status, "adjusted"),
+        ),
+      );
   }
   return loadTargets(db, userId, now);
 }
@@ -260,7 +267,11 @@ export async function answerIntake(
   if (tail?.kind === "weekly" && tail.weekStart === s.m && tail.undoneAt === null) {
     // Recomputing without the row itself makes switching answers back and forth converge.
     const rec = weekly({ ...s, rows: s.rows.slice(0, -1) });
-    await db.update(energyTargets).set(columns(rec)).where(eq(energyTargets.id, tail.id));
+    // A parallel Hoàn tác wins: an undone row is never rewritten (only the answer is stored).
+    await db
+      .update(energyTargets)
+      .set(columns(rec))
+      .where(and(eq(energyTargets.id, tail.id), isNull(energyTargets.undoneAt)));
   }
   return loadTargets(db, userId, now);
 }
