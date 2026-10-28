@@ -456,12 +456,13 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Ăn dư tối đa 10% mức duy trì. " +
       "Khi mức duy trì Forge học được thấp hơn ước tính theo công thức, trần thâm hụt vẫn tính theo ước tính theo công thức, để khi bạn ăn đúng chỉ tiêu thì thâm hụt không vượt trần. " +
       'Khi mức duy trì học được cao hơn ước tính, phần ăn dư cũng tính theo ước tính, trừ khi bạn đã xác nhận mức đó bằng câu trả lời "Gần đúng": khi đó phần ăn dư tính theo chính mức duy trì đó. ' +
-      "Forge nhắc bạn khi cân giảm nhanh hơn 1,5% mỗi tuần hai tuần liền, khi chỉ tiêu nằm ở mức sàn quá 2 tuần, hoặc khi BMI dưới 20 mà vẫn giảm cân. " +
+      "Khi tăng cân, ước tính dùng cho trần ăn dư không thấp hơn ước tính ở cân lúc bắt đầu mục tiêu, nên sụt cân không kéo trần xuống. " +
+      "Forge nhắc bạn khi cân giảm nhanh hơn 1,5% mỗi tuần (1,0% khi BMI dưới 20) hai tuần liền, khi chỉ tiêu nằm ở mức sàn quá 2 tuần, hoặc khi BMI dưới 20 mà vẫn giảm cân. " +
       "Với BMI dưới 18,5, Forge không đặt thâm hụt.",
     sources: [
       JENSEN_2014,
       forge(
-        "thâm hụt tối đa min(25% mức duy trì; 750 kcal), đo trên mức lớn hơn giữa mức duy trì đang dùng và ước tính theo công thức; 500 kcal khi gầy hoặc không giảm cân; ăn dư tối đa 10%, đo trên mức nhỏ hơn giữa mức duy trì đang dùng và ước tính theo công thức, trừ phần mức duy trì đã được xác nhận bằng câu trả lời 'Gần đúng'; sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần hai tuần liền, ở mức sàn quá 2 tuần, hoặc BMI dưới 20 mà vẫn giảm cân; BMI dưới 18,5 thì không đặt thâm hụt",
+        "thâm hụt tối đa min(25% mức duy trì; 750 kcal), đo trên mức lớn hơn giữa mức duy trì đang dùng và ước tính theo công thức; 500 kcal khi gầy hoặc không giảm cân; ăn dư tối đa 10%, đo trên mức nhỏ hơn giữa mức duy trì đang dùng và ước tính theo công thức, trừ phần mức duy trì đã được xác nhận bằng câu trả lời 'Gần đúng'; khi tăng cân, ước tính đó không thấp hơn ước tính ở cân lúc bắt đầu mục tiêu; sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần (1,0%/tuần khi BMI dưới 20) hai tuần liền, ở mức sàn quá 2 tuần, hoặc BMI dưới 20 mà vẫn giảm cân; BMI dưới 18,5 thì không đặt thâm hụt",
       ),
     ],
   },
@@ -568,12 +569,13 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Thomas 2014 (mô hình): cân thường chững sớm khi lượng ăn thực tế dao động quanh kế hoạch, kể cả khi đã theo khá sát. " +
       "Tuần qua bạn báo đã ăn {intake} chỉ tiêu. " +
       "Khi ăn lệch chỉ tiêu, cân của tuần đó không cho biết mức duy trì thật, nên Forge giữ chỉ tiêu và không dùng các lần cân của tuần đó để chỉnh. " +
-      'Không trả lời thì Forge coi như gần đúng, trừ một việc: Forge chỉ nâng mức duy trì vượt xa ước tính theo công thức khi bạn trả lời "Gần đúng". ' +
+      'Không trả lời thì Forge coi như gần đúng, trừ một việc: khi mức duy trì học được cao hơn ước tính theo công thức, Forge chỉ cho ăn dư tối đa 10% trên ước tính đó và không nâng mức duy trì quá 15% trên ước tính, cho tới khi bạn trả lời "Gần đúng". ' +
+      "Khi bạn đang tăng cân mà chỉ tiêu dừng ở trần đó, Forge không hạ chỉ tiêu và mời bạn trả lời. " +
       "Trả lời thật giúp Forge chỉnh đúng hơn; không có câu trả lời nào là sai.",
     sources: [
       THOMAS_2014,
       forge(
-        "hỏi một chạm mỗi tuần; ăn ít hơn hoặc nhiều hơn chỉ tiêu thì giữ chỉ tiêu và không dùng các lần cân của tuần đó cho các lần chỉnh sau; không trả lời thì coi là gần đúng, trừ việc nâng mức duy trì vượt 15% trên ước tính theo công thức: việc đó cần câu trả lời 'Gần đúng'",
+        "hỏi một chạm mỗi tuần; ăn ít hơn hoặc nhiều hơn chỉ tiêu thì giữ chỉ tiêu và không dùng các lần cân của tuần đó cho các lần chỉnh sau; không trả lời thì coi là gần đúng, trừ trần ăn dư (10% trên ước tính theo công thức, không theo mức duy trì học được) và mép trên (115% ước tính): vượt hai mức đó cần câu trả lời 'Gần đúng'; khi tăng cân mà chỉ tiêu dừng ở trần đó thì không hạ chỉ tiêu và mời trả lời",
       ),
     ],
   },

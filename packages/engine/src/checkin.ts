@@ -55,6 +55,11 @@ export interface TargetsView {
   weekChange: { fromKcal: number; toKcal: number; undone: boolean } | null;
   undoable: boolean;
   hasEstimate: boolean;
+  /**
+   * The newest live weekly row was held by the surplus cap on the formula estimate while the learned
+   * maintenance sits above it and no "Gần đúng" answer vouched for it: the screen invites an answer.
+   */
+  surplusHeld: boolean;
   warnings: TargetWarning[];
   reasons: Reason[];
 }
@@ -135,6 +140,17 @@ export function confirmedKcal(records: readonly TargetRecord[]): number {
     live(records).findLast((r) => r.kind === "weekly" && r.inputs.intake === "about")
       ?.maintenanceKcal ?? 0
   );
+}
+
+/**
+ * Gain goal: the formula estimate at the epoch's start weight (start or goal-change row), else 0.
+ * The surplus cap and the upper band edge never sink below it, so a gainer who loses weight is not
+ * squeezed down week after week by a formula recomputed at the falling weight.
+ */
+export function gainAnchorKcal(records: readonly TargetRecord[], ctx: EnergyContext): number {
+  if (ctx.goal !== "gain") return 0;
+  const epoch = live(records).findLast((r) => r.kind !== "weekly");
+  return epoch ? maintenancePrior({ ...ctx, weightKg: Number(epoch.inputs.weightKg) }).kcal : 0;
 }
 
 // Pregnancy or breastfeeding: no deficit, and never below the learned maintenance.
@@ -284,11 +300,15 @@ export function evaluateWeek(x: {
   const eHat = tBar - ENERGY.rho * s;
   const e = Math.round(prev.maintenanceKcal + CHECKIN.gain * (eHat - prev.maintenanceKcal));
   const prior = maintenancePrior(ctx).kcal;
+  const anchor = gainAnchorKcal(records, ctx);
   const bandLow = Math.round((1 - CHECKIN.maintenanceBand) * prior);
   // The upper edge opens only in a week answered "Gần đúng" (ruling P4); the lower edge always holds.
   const confirmed = lastAnswer === "about";
   let vouched = confirmedKcal(records);
-  const bandHigh = Math.max(Math.round((1 + CHECKIN.maintenanceBand) * prior), vouched);
+  const bandHigh = Math.max(
+    Math.round((1 + CHECKIN.maintenanceBand) * Math.max(prior, anchor)),
+    vouched,
+  );
   const ec = Math.min(confirmed ? Number.POSITIVE_INFINITY : bandHigh, Math.max(bandLow, e));
   if (confirmed) vouched = ec;
   const b = balanceKcal(effectiveRate(ctx), ctx.weightKg);
@@ -297,9 +317,15 @@ export function evaluateWeek(x: {
     prevKcal: prev.targetKcal,
     exemptStep: false,
     ctx,
-    confirmedKcal: vouched,
+    confirmedKcal: Math.max(vouched, anchor),
   });
   const prevT = prev.targetKcal;
+  // A gainer's learned E above the formula, cut by the unvouched surplus cap: never lower the target.
+  const surplusHeld =
+    ctx.goal === "gain" &&
+    !confirmed &&
+    tc.bound.includes("surplus") &&
+    ec > Math.max(prior, anchor, vouched);
   const side = tc.kcal > prevT ? "up" : tc.kcal < prevT ? "down" : null;
   // Two evaluations running on the same side of the target skip the dead band.
   const persistent = side !== null && prev.kind === "weekly" && prev.inputs.side === side;
@@ -321,6 +347,10 @@ export function evaluateWeek(x: {
     status = "adjusted";
     t = round10(tc.kcal);
   }
+  if (surplusHeld && t < prevT) {
+    status = "on_track";
+    t = prevT;
+  }
   return row(
     status,
     t,
@@ -336,6 +366,7 @@ export function evaluateWeek(x: {
       bound: tc.bound.join(","),
       ...(side ? { side } : {}),
       ...(status === "recheck" ? { priorKcal: prior, bandLow, bandHigh } : {}),
+      ...(surplusHeld ? { capped: "surplus" } : {}),
       ...(confirmed ? { intake: "about" } : {}),
     },
     Math.abs(t - prevT) > CHECKIN.largeChangeKcal ? m : lcd,
@@ -385,7 +416,7 @@ export function targetsView(x: {
   const rowCtx: EnergyContext = { ...ctx, weightKg: Number(latest.inputs.weightKg) };
   const priorFull = maintenancePrior(rowCtx);
   const prior = priorFull.kcal;
-  const vouched = confirmedKcal(records);
+  const vouched = Math.max(confirmedKcal(records), gainAnchorKcal(records, ctx));
   const targetKcal = round10(
     clampTarget(latest.targetKcal, {
       maintenanceKcal: e,
@@ -397,11 +428,18 @@ export function targetsView(x: {
     }).kcal,
   );
   const reclamped = targetKcal !== latest.targetKcal;
-  const status = ctx.limits.noCalorieDeficit ? "paused_screening" : latest.status;
-  const macros = macroTargets(targetKcal, rowCtx);
   const thisWeek = weekOf(today);
-
   const tail = records.at(-1);
+  // This week's change was undone: last week's row is in force again, but its hold or recheck
+  // status (and readyFrom) describes last week, so the view keeps the undone row's own status.
+  const undoneTail = tail?.kind === "weekly" && tail.weekStart === thisWeek && tail.undone;
+  const status = ctx.limits.noCalorieDeficit
+    ? "paused_screening"
+    : undoneTail
+      ? tail.status
+      : latest.status;
+  const macros = macroTargets(targetKcal, rowCtx);
+
   const changeRow =
     !reclamped &&
     tail?.kind === "weekly" &&
@@ -425,6 +463,11 @@ export function targetsView(x: {
     .slice(epoch + 1)
     .some((r) => r.status === "adjusted" || r.status === "on_track");
   const warnings = targetWarnings(records, ctx);
+  const surplusHeld =
+    !undoneTail &&
+    status !== "paused_screening" &&
+    latest.kind === "weekly" &&
+    latest.inputs.capped === "surplus";
 
   const r = effectiveRate(rowCtx);
   const b = balanceKcal(r, rowCtx.weightKg);
@@ -512,6 +555,7 @@ export function targetsView(x: {
       },
     });
   }
+  if (surplusHeld && status !== "recheck") reasons.push({ ruleId: "checkin.intake" });
 
   const keptRow =
     !reclamped &&
@@ -527,8 +571,11 @@ export function targetsView(x: {
     reasons.push({
       ruleId: "checkin.weekly_adjust",
       params: {
+        // Held by the surplus cap, the recompute did not land near the target: no "lệch dưới 50" sentence.
         ...(adjustRow === keptRow
-          ? { kept: targetKcal }
+          ? surplusHeld
+            ? {}
+            : { kept: targetKcal }
           : { from: adjustRow.prevTargetKcal ?? adjustRow.targetKcal, to: adjustRow.targetKcal }),
         ...(observedKg === 0 ? {} : { direction: direction(slope), observedKg }),
         points: Number(adjustRow.inputs.points),
@@ -544,6 +591,7 @@ export function targetsView(x: {
     weekChange,
     undoable,
     hasEstimate,
+    surplusHeld,
     warnings,
     reasons,
   };

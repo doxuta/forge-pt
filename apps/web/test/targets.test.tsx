@@ -24,6 +24,7 @@ const TARGETS: TodayTargets = {
   weekChange: null,
   undoable: false,
   hasEstimate: false,
+  surplusHeld: false,
   warnings: [],
   weighIn: null,
   trendKg: null,
@@ -32,7 +33,7 @@ const TARGETS: TodayTargets = {
   reasons: [
     {
       ruleId: "energy.maintenance",
-      params: { kcal: 2801, prior: 2801, rmr: 1750, pal: 1.6, low: 2720, high: 2800 },
+      params: { kcal: 2801, prior: 2801, rmr: 1750, pal: 1.6, low: 2710, high: 2810 },
     },
   ],
 };

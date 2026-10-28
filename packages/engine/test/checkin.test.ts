@@ -392,35 +392,92 @@ it("D6: a hard gainer who eats to target and answers 'Gần đúng' climbs past 
   ]);
   expect(rp[9]!.inputs).toMatchObject({ priorKcal: 2886, bandLow: 2453, bandHigh: 3374 });
 });
-it("D7: the same hard gainer leaving the answers blank stops at the upper edge and is asked to recheck", () => {
+it("D7: the same hard gainer leaving the answers blank is held by the surplus cap, invited to answer, then asked to recheck", () => {
   const rs = simulate(3400, M, { base: H });
+  // Final-review fix NUM-1/NUM-2: the surplus cap and upper edge are anchored at the formula for the start
+  // weight (2900 at 64 kg), and a surplus-held gainer is never moved down; before, 12-07 went 3180 -> 3170
+  // ("adjusted" down while losing) and the edge sank 3311 -> 3294 with the weight.
   expect(rows(rs)).toEqual([
     ["2026-11-09", "calibrating", 3080, 2900],
     ["2026-11-16", "calibrating", 3080, 2900],
-    ["2026-11-23", "adjusted", 3180, 3100],
-    ["2026-11-30", "on_track", 3180, 3223],
-    ["2026-12-07", "adjusted", 3170, 3294],
-    ["2026-12-14", "recheck", 3170, 3311],
-    ["2026-12-21", "recheck", 3170, 3306],
-    ["2026-12-28", "recheck", 3170, 3303],
-    ["2027-01-04", "recheck", 3170, 3298],
-    ["2027-01-11", "recheck", 3170, 3294],
+    ["2026-11-23", "adjusted", 3190, 3100],
+    ["2026-11-30", "on_track", 3190, 3223],
+    ["2026-12-07", "on_track", 3190, 3294],
+    ["2026-12-14", "on_track", 3190, 3333],
+    ["2026-12-21", "recheck", 3190, 3335],
+    ["2026-12-28", "recheck", 3190, 3335],
+    ["2027-01-04", "recheck", 3190, 3335],
+    ["2027-01-11", "recheck", 3190, 3335],
   ]);
-  expect(rs[6]!.inputs).toMatchObject({
-    priorKcal: 2879,
-    bandLow: 2447,
-    bandHigh: 3311,
-    estimateKcal: 3391,
-    ratePct: -0.35,
+  expect(rs.slice(3).every((r) => r.inputs.capped === "surplus")).toBe(true);
+  expect(rs[7]!.inputs).toMatchObject({
+    priorKcal: 2876,
+    bandLow: 2445,
+    bandHigh: 3335,
+    estimateKcal: 3400,
+    ratePct: -0.3,
   });
-  expect(rs[10]!.inputs).toMatchObject({ ratePct: -0.34 });
+  expect(rs[10]!.inputs).toMatchObject({ ratePct: -0.31 });
+  const held = targetsView({
+    records: rs.slice(0, 5),
+    ctx: { ...H, weightKg: 63.2 },
+    today: "2026-12-01",
+  });
+  expect(held).toMatchObject({ status: "on_track", targetKcal: 3190, surplusHeld: true });
+  expect(held.reasons).toContainEqual({ ruleId: "checkin.intake" });
+  // no "lệch dưới 50 kcal" sentence: the recompute was cut by the cap, not close to the target
+  expect(held.reasons.find((r) => r.ruleId === "checkin.weekly_adjust")?.params).not.toHaveProperty(
+    "kept",
+  );
   expect(
-    targetsView({ records: rs.slice(0, 7), ctx: { ...H, weightKg: 62.82 }, today: "2026-12-15" })
+    targetsView({ records: rs.slice(0, 8), ctx: { ...H, weightKg: 62.6 }, today: "2026-12-22" })
       .reasons,
   ).toContainEqual({
     ruleId: "checkin.recheck",
-    params: { prior: 2879, low: 2447, high: 3311, edge: "trên" },
+    params: { prior: 2876, low: 2445, high: 3335, edge: "trên" },
   });
+});
+// Final-review NUM-1: 70 kg, 175 cm, 25 y, gain +0.5 %/week, prior 2680, first target 2950 (surplus-capped).
+const G: EnergyContext = {
+  ...A,
+  age: 25,
+  weightKg: 70,
+  waistCm: null,
+  goal: "gain",
+  ratePctPerWeek: 0.5,
+  level: "novice",
+};
+const M16 = Array.from({ length: 16 }, (_, i) => addDays("2026-11-09", 7 * i));
+it("NUM-1: a gainer whose weight stays flat with the answers blank is flagged surplus-held, never silently on track", () => {
+  const rs = simulate(3000, M16, { base: G, eat: () => 3000 });
+  const weekly = rs.slice(3);
+  expect(weekly.every((r) => r.status === "on_track" && r.targetKcal === 2950)).toBe(true);
+  expect(weekly.every((r) => r.inputs.capped === "surplus")).toBe(true);
+  const v = targetsView({ records: rs, ctx: G, today: "2027-02-23" });
+  expect(v).toMatchObject({ targetKcal: 2950, surplusHeld: true });
+  expect(v.reasons).toContainEqual({ ruleId: "checkin.intake" });
+  // the same data answered "Gần đúng" climbs instead
+  const about = Object.fromEntries([DAY0, ...M16.slice(0, -1)].map((w) => [w, "about" as const]));
+  const answered = simulate(3000, M16, { base: G, eat: () => 3000, intake: about });
+  expect(answered.at(-1)!.targetKcal).toBeGreaterThan(3300);
+  expect(answered.at(-1)!.inputs.capped).toBeUndefined();
+});
+it("NUM-1/NUM-2: a gainer eating the target below his true maintenance is never moved down, stored or shown", () => {
+  for (const eTrue of [3000, 3300]) {
+    const rs = simulate(eTrue, M16, { base: G });
+    for (const r of rs.slice(1)) expect(r.targetKcal).toBeGreaterThanOrEqual(r.prevTargetKcal!);
+    // the upper edge stays at 1.15 × the start-weight formula (3082) while the weight falls
+    const last = rs.at(-1)!;
+    expect(Number(last.inputs.weightKg)).toBeLessThan(69.5);
+    expect(last.maintenanceKcal).toBe(eTrue === 3000 ? 2999 : 3082);
+    expect(
+      targetsView({
+        records: rs,
+        ctx: { ...G, weightKg: Number(last.inputs.weightKg) },
+        today: "2027-02-23",
+      }).targetKcal,
+    ).toBe(2950);
+  }
 });
 it("D8: a gainer who eats less than the target and answers 'Ít hơn' is held, never pushed up", () => {
   const less = Object.fromEntries([DAY0, ...M.slice(0, -1)].map((w) => [w, "less" as const]));
@@ -572,8 +629,8 @@ it("builds today's view with reasons in order", () => {
     prior: 2801,
     rmr: 1750,
     pal: 1.6,
-    low: 2720,
-    high: 2800,
+    low: 2710,
+    high: 2810,
   });
   expect(v.reasons[1]!.params).toEqual({
     direction: "giảm",
@@ -616,11 +673,18 @@ it("shows this week's change, its undo and the safety re-clamp on read", () => {
     },
   });
   const undone = rs.map((r, i) => (i === 3 ? { ...r, undone: true } : r));
-  expect(targetsView({ records: undone, ctx: A, today: "2026-11-24" })).toMatchObject({
+  const uv = targetsView({ records: undone, ctx: A, today: "2026-11-24" });
+  expect(uv).toMatchObject({
     targetKcal: 2360,
     undoable: false,
     weekChange: { undone: true },
+    // RC-1: the view keeps the undone row's status, not last week's "calibrating" with a past readyFrom
+    status: "adjusted",
+    // the plan's epoch rule: only live rows count, so the forecast waits for the next live estimate
+    hasEstimate: false,
+    surplusHeld: false,
   });
+  expect(uv.reasons.filter((r) => r.ruleId.startsWith("checkin."))).toEqual([]);
   const moved = [...rs, goalChangeRecord(rs, { ...A, ratePctPerWeek: 0.25 }, "2026-11-25")];
   const mv = targetsView({
     records: moved,

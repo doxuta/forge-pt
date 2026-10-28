@@ -99,8 +99,9 @@ export function maintenancePrior(ctx: EnergyContext): { kcal: number; low: numbe
   const all = [r.mifflin, r.henry, r.ganpule];
   return {
     kcal: Math.round(r.mifflin * p),
-    low: round10(Math.min(...all) * p),
-    high: round10(Math.max(...all) * p),
+    // Outward to 10 kcal, so the shown range always contains kcal (2641 is not "2530–2640").
+    low: Math.floor((Math.min(...all) * p) / 10) * 10,
+    high: Math.ceil((Math.max(...all) * p) / 10) * 10,
   };
 }
 

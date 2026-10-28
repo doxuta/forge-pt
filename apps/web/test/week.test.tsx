@@ -43,6 +43,7 @@ const TARGETS: TodayTargets = {
   weekChange: { fromKcal: 2360, toKcal: 2240, undone: false },
   undoable: true,
   hasEstimate: true,
+  surplusHeld: false,
   warnings: [],
   weighIn: null,
   trendKg: 79.2,

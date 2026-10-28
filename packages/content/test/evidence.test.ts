@@ -193,3 +193,45 @@ it("says why loaded sets need RIR", () => {
     "Với bài có tạ, Forge cần bạn chọn số lần còn lại",
   );
 });
+
+// Params of each Part 2 card, from the plan's evidence table (Task 2).
+const PART2_PARAMS: Record<string, string[]> = {
+  "energy.maintenance": ["kcal", "prior", "rmr", "pal", "low", "high"],
+  "energy.rate": ["direction", "ratePct", "kgPerWeek", "balance"],
+  "energy.caps": ["floor", "gap"],
+  "protein.target": ["gPerKg", "grams", "perMeal"],
+  "macros.split": ["fat", "carb", "fiber", "fiberMin"],
+  "safety.limits": [],
+  "weight.trend": ["trendKg", "direction", "rateKg"],
+  "checkin.calibrating": ["readyFrom", "last7", "points", "spanDays"],
+  "checkin.weekly_adjust": [
+    "from",
+    "to",
+    "kept",
+    "direction",
+    "observedKg",
+    "points",
+    "maintenance",
+  ],
+  "checkin.intake": ["intake"],
+  "checkin.recheck": ["prior", "low", "high", "edge"],
+  "progress.weight_band": ["weeks", "low", "high"],
+  "progress.strength_range": ["level", "range"],
+  "progress.e1rm_trend": ["exercise", "e1rm"],
+  "progress.lean_gain_range": ["rate"],
+  "progress.cut_expectation": ["rate"],
+  "body.measures": ["bmi", "whtr"],
+  "body.waist": ["cm"],
+};
+
+it("renders every Part 2 card without params, and its placeholders are exactly its params", () => {
+  for (const [ruleId, params] of Object.entries(PART2_PARAMS)) {
+    const card = CARDS.find((c) => c.ruleId === ruleId);
+    expect(card, ruleId).toBeDefined();
+    const placeholders = new Set([...card!.bodyVi.matchAll(/\{(\w+)\}/g)].map((m) => m[1]));
+    expect([...placeholders].sort(), ruleId).toEqual([...params].sort());
+    const body = explain({ ruleId: ruleId as Reason["ruleId"] }).bodyVi;
+    expect(body.length, ruleId).toBeGreaterThan(0);
+    expect(body, ruleId).not.toMatch(/\{\w+\}/);
+  }
+});

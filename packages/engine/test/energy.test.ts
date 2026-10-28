@@ -95,7 +95,8 @@ describe("energy targets", () => {
     expect(pal("moderate", 5, 90)).toBeCloseTo(2.0375, 10);
     expect(pal("heavy", 4, 45)).toBe(2.1);
     expect(pal("heavy", 5, 90)).toBe(2.1); // 2.175 and 2.2875 before the cap
-    expect(maintenancePrior(A)).toEqual({ kcal: 2801, low: 2720, high: 2800 });
+    // RB-7: rounded outward, so the range holds kcal (round10 gave high 2800 < 2801)
+    expect(maintenancePrior(A)).toEqual({ kcal: 2801, low: 2710, high: 2810 });
   });
   it.each([
     // id, ctx, E0, kcal, bound, macros [P, F, C, fiber, fiberMin]
