@@ -55,7 +55,7 @@ App native iOS; Apple Watch; nhịp tim trực tiếp khi đang tập; đếm s�
 - **[Chủ dự án]** Địa chỉ web cố định là một tên miền `*.ts.net`, công khai qua Tailscale Funnel, miễn phí.
 - **[Chủ dự án]** AI đi qua 9router cả lúc dev lẫn khi chạy thật. Chủ dự án đã được nghe các rủi ro về điều khoản, dữ liệu và độ ổn định, và vẫn chọn như vậy.
 - **[Chủ dự án]** Dữ liệu Apple Health lấy qua Phím tắt iOS (miễn phí). Cách này không lấy được đối tượng "buổi tập" của Apple. HealthKit bị khóa khi máy khóa, nên đồng bộ là best-effort và có thể trễ.
-- Chi phí: hạ tầng gần như 0 vì dùng VPS sẵn có. AI dùng model miễn phí qua 9router.
+- Chi phí: hạ tầng gần như 0 vì chạy trên Mac sẵn có của chủ dự án (Docker Compose gồm Postgres, API và node Tailscale `forge`, công khai tại https://forge.tail165c5b.ts.net qua Tailscale Funnel). AI dùng model miễn phí qua 9router.
 - Máy dev: MacBook M3 Pro, 36 GB RAM, còn khoảng 60 GB trống (Docker đang chiếm nhiều), Node 22, Docker. Chưa có Xcode, và v1 không cần.
 - Pháp lý: dữ liệu sức khỏe của người khác là dữ liệu nhạy cảm theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 (hiệu lực 01/01/2026).
 - Giấy phép dữ liệu: Bảng thành phần thực phẩm của Viện Dinh dưỡng chỉ dùng cho mục đích cá nhân, chưa có phép phân phối. Ảnh minh họa bài tập phải có giấy phép rõ ràng: không dùng ảnh của free-exercise-db, ExerciseDB hay MuscleWiki.
@@ -173,6 +173,7 @@ Công thức đầy đủ và nguồn trích dẫn nằm trong `docs/research/`.
   - Có thêm mẫu 2, 3 và 6 buổi cho người quen.
 - **Khối lượng mỗi tuần,** tính bằng set phân số (cơ chính 1,0, cơ phụ 0,5):
   - Người mới: 6–10 set/nhóm cơ/tuần. Trung cấp: 10–16. Nâng cao: 12–20.
+  - **[Claude]** Nhóm cơ nhỏ (tay trước, tay sau, vai sau, bắp chân, bụng) có sàn 6 set, trần theo level. Lý do: các nhóm này nhận nhiều set gián tiếp (0,5) từ bài đa khớp, và buổi 60 phút không đủ chỗ cho sàn của nhóm cơ lớn.
   - Nhóm cơ ưu tiên +4 set, trần mềm 25, trần cứng 30.
   - Mỗi nhóm cơ ít nhất 2 lần/tuần, tối đa 10 set/nhóm cơ trong một buổi.
 - **Số lần và RIR:**
@@ -306,7 +307,7 @@ Safety Engine được làm trước mọi lời gọi AI.
   - Dexie (IndexedDB) kèm hàng đợi outbox cho chế độ offline.
   - Build ra file tĩnh, để sau bọc Capacitor được.
 - **API:**
-  - Hono, Drizzle, Postgres trên VPS sẵn có.
+  - Hono, Drizzle, Postgres 18, chạy trong Docker Compose trên Mac của chủ dự án.
   - Web Push (VAPID / Declarative Web Push).
   - Cron cho thời tiết và AQI, check-in tuần, nhắc nhở.
 - **Đăng nhập:** lời mời cộng passkey (WebAuthn). Mọi truy vấn đều giới hạn theo `user_id` (Postgres RLS hoặc ràng buộc ở tầng truy vấn).
@@ -326,6 +327,8 @@ Safety Engine được làm trước mọi lời gọi AI.
 ## 12. Các thực thể dữ liệu chính
 
 `users`, `invites`, `consents`, `profiles` (mục tiêu, tốc độ), `screenings`, `gyms` và `gym_equipment`, `exercises` (kèm `exercise_i18n`, `exercise_media` có giấy phép, đồ thị thay thế), `programs` và `mesocycles`, `sessions` (kế hoạch và đã tập), `sets` (tạ, số lần, RIR, đau), `sport_sessions` (môn, thời lượng, sRPE), `checkins_daily`, `checkins_weekly`, `body_measurements` (cân, eo, cổ), `foods` (nguyên liệu, món, đồ đóng gói, món riêng), `food_logs` và `food_log_items` (khẩu phần, điều chỉnh, độ tin cậy), `health_samples` (đã chuẩn hóa), `context_snapshots` (thời tiết, AQI), `recommendations` (`rule_id`, `evidence_ids`, dữ liệu đầu vào), `evidence_cards`, `push_subscriptions`, `ai_calls` (việc, model, số token, chi phí).
+
+**[Claude, Phần 1]** Tên thật trong DB: `sets` là `set_logs`; `gyms`/`gym_equipment` tạm là `user_equipment` (mỗi người một phòng tập); `exercises`, `exercise_i18n` và `evidence_cards` là dữ liệu có version trong `packages/content`, không phải bảng. Bảng phiên đăng nhập là `auth_sessions`; `sessions` là buổi tập.
 
 ## 13. Quyền riêng tư, bảo mật, pháp lý
 
