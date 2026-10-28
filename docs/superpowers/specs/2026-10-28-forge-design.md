@@ -9,9 +9,9 @@
 
 ## 1. Tóm tắt
 
-Forge là một web app (PWA) cài ra màn hình chính iPhone, đóng vai PT riêng cho chủ dự án và vài người quen. Người dùng chọn mục tiêu (tăng cân, giảm cân, thể trạng đẹp). App lên giáo án tập gym và tự điều chỉnh theo sức thật, đặt chỉ tiêu calo và đạm mỗi ngày, theo dõi hồi phục bằng check-in buổi sáng, và mỗi tuần tự chỉnh lại kế hoạch theo dữ liệu.
+Forge là một web app (PWA) cài ra màn hình chính iPhone, đóng vai PT riêng cho chủ dự án [Chủ dự án 2026-10-29]. Người dùng chọn mục tiêu (tăng cân, giảm cân, thể trạng đẹp). App lên giáo án tập gym và tự điều chỉnh theo sức thật, đặt chỉ tiêu calo và đạm mỗi ngày, và mỗi tuần tự chỉnh lại kế hoạch theo dữ liệu.
 
-Mọi con số (tạ, số hiệp, calo, đạm, mức hồi phục) do một bộ quy tắc xác định tính ra. Bộ quy tắc này viết bằng code thuần, có unit test, dựa trên nghiên cứu đã kiểm chứng. AI chỉ làm bốn việc: đọc món ăn từ chữ hoặc ảnh (để sau, không làm trong v1), giải thích "vì sao", trả lời câu hỏi ngắn dựa trên thư viện bằng chứng, và viết nhận xét tuần. AI không tự đề xuất thay đổi giáo án và không chọn bài tập.
+Mọi con số (tạ, số hiệp, calo, đạm, mức hồi phục) do một bộ quy tắc xác định tính ra. Bộ quy tắc này viết bằng code thuần, có unit test, dựa trên nghiên cứu đã kiểm chứng. AI chỉ làm bốn việc: đọc món ăn từ chữ hoặc ảnh (để sau, không làm trong v1), giải thích "vì sao", trả lời câu hỏi ngắn dựa trên thư viện bằng chứng (để sau [Chủ dự án 2026-10-29]), và viết nhận xét tuần. AI không tự đề xuất thay đổi giáo án và không chọn bài tập.
 
 ## 2. Ý định và lý do
 
@@ -22,8 +22,8 @@ Mọi con số (tạ, số hiệp, calo, đạm, mức hồi phục) do một b�
 
 ## 3. Người dùng
 
-- **[Chủ dự án]** Chủ dự án và vài người quen (bạn bè, người nhà). Mỗi người có tài khoản và dữ liệu riêng, không ai xem được dữ liệu của ai. Vào bằng lời mời, không mở đăng ký tự do. Chỉ người từ 18 tuổi.
-- **[Chủ dự án]** Từ phần 0 đến phần 4 chỉ chủ dự án dùng. Trước khi mời bạn bè sẽ chốt cách đáp ứng Luật 91/2025.
+- **[Chủ dự án]** Chỉ chủ dự án dùng [Chủ dự án 2026-10-29] (trước đó: chủ dự án và vài người quen, bạn bè, người nhà; chỉ người từ 18 tuổi). Mỗi tài khoản có dữ liệu riêng, không ai xem được dữ liệu của ai (đã có từ Phần 0). Vào bằng lời mời, không mở đăng ký tự do.
+- **[Chủ dự án]** Từ phần 0 đến phần 4 chỉ chủ dự án dùng. Phần 5 (mở cho người quen): đã bỏ [Chủ dự án 2026-10-29]; nếu sau này mời ai thì phải chốt cách đáp ứng Luật 91/2025 trước.
 - Thiết bị: iPhone. Chủ dự án có AirPods Pro 3, loại này chỉ đo nhịp tim khi đang ghi một buổi tập trong app Fitness hoặc app tập có hỗ trợ. Chủ dự án không có đồng hồ, vòng tay hay nhẫn thông minh.
 - **[Claude]** Giao diện tiếng Việt; đơn vị kg và cm.
 - **[Chủ dự án]** Chủ yếu ăn ngoài: cơm bụi, quán, đồ ăn đường phố. Tập ở phòng gym có đủ máy.
@@ -34,7 +34,7 @@ Mọi con số (tạ, số hiệp, calo, đạm, mức hồi phục) do một b�
 - G1. Chọn mục tiêu (tăng cân, giảm cân, thể trạng đẹp) thì có ngay giáo án gym và chỉ tiêu ăn tương ứng. Đổi mục tiêu lúc nào cũng được.
 - G2. Giáo án đúng trình độ từ tuần đầu, tự tăng tải, không bao giờ "nhẹ quá".
 - G3. Không ghi món trong v1: chỉ tiêu calo và đạm mỗi ngày, cân buổi sáng, check-in tuần tự chỉnh calo theo xu hướng cân. **[Chủ dự án 2026-10-28]**
-- G4. Hồi phục: check-in buổi sáng và điểm độ nặng sau mỗi buổi quyết định buổi tập hôm nay nặng hay nhẹ.
+- G4. Hồi phục: điểm độ nặng sau mỗi buổi (sRPE) cho deload phản ứng. Check-in sáng bỏ cùng Phần 3 [brief 2026-10-29].
 - G5. Mỗi tuần, calo và khối lượng tập tự điều chỉnh theo dữ liệu thật.
 - G6. Đề xuất nào cũng có "Vì sao?" kèm nguồn.
 - G7. Ở gym sóng yếu hay mất mạng vẫn dùng được.
@@ -54,7 +54,7 @@ App native iOS; Apple Watch; nhịp tim trực tiếp khi đang tập; đếm s�
 - **[Chủ dự án]** Toàn bộ server chạy trên Mac của chủ dự án: API, Postgres và 9router, mở ra ngoài bằng Tailscale Funnel. Hệ quả: khi Mac ngủ hoặc tắt thì đồng bộ, thông báo đẩy và AI tạm ngừng. App trên iPhone vẫn ghi offline và đồng bộ lại khi Mac thức.
 - **[Chủ dự án]** Địa chỉ web cố định là một tên miền `*.ts.net`, công khai qua Tailscale Funnel, miễn phí.
 - **[Chủ dự án]** AI đi qua 9router cả lúc dev lẫn khi chạy thật. Chủ dự án đã được nghe các rủi ro về điều khoản, dữ liệu và độ ổn định, và vẫn chọn như vậy.
-- **[Chủ dự án]** Dữ liệu Apple Health lấy qua Phím tắt iOS (miễn phí). Cách này không lấy được đối tượng "buổi tập" của Apple. HealthKit bị khóa khi máy khóa, nên đồng bộ là best-effort và có thể trễ.
+- **[Chủ dự án]** Dữ liệu Apple Health lấy qua Phím tắt iOS (miễn phí). Cách này không lấy được đối tượng "buổi tập" của Apple. HealthKit bị khóa khi máy khóa, nên đồng bộ là best-effort và có thể trễ. (bỏ cùng Phần 3 [brief 2026-10-29])
 - Chi phí: hạ tầng gần như 0 vì chạy trên Mac sẵn có của chủ dự án (Docker Compose gồm Postgres, API và node Tailscale `forge`, công khai tại https://forge.tail165c5b.ts.net qua Tailscale Funnel). AI dùng model miễn phí qua 9router.
 - Máy dev: MacBook M3 Pro, 36 GB RAM, còn khoảng 60 GB trống (Docker đang chiếm nhiều), Node 22, Docker. Chưa có Xcode, và v1 không cần.
 - Pháp lý: dữ liệu sức khỏe của người khác là dữ liệu nhạy cảm theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 (hiệu lực 01/01/2026).
@@ -80,27 +80,29 @@ App native iOS; Apple Watch; nhịp tim trực tiếp khi đang tập; đếm s�
 16. Địa chỉ web là `*.ts.net`, công khai qua Tailscale Funnel.
 17. Từ phần 0 đến phần 4 chỉ chủ dự án dùng. Trước khi mời bạn bè sẽ chốt hướng đáp ứng Luật 91/2025.
 18. Server, database và 9router chạy hết trên Mac, mở ra ngoài bằng Tailscale Funnel.
+19. Bỏ Phần 3 [Chủ dự án 2026-10-29]. Bỏ Phần 5 (mở cho người quen) [Chủ dự án 2026-10-29]. Điều chỉnh khối lượng tập hằng tuần: để sau [Claude 2026-10-29], vì spec §14 Phần 4 chưa từng liệt kê nó (chỉ lộ trình cũ có) và đầu vào của nó (check-in sáng, sRPE cho đèn hồi phục) thuộc Phần 3, nay đã bỏ. Phần 4 gồm: nhận xét AI cho check-in tuần, thư viện 100–150 thẻ, ba thông báo đẩy (nhắc cân buổi sáng, nhắc ngày tập, nhắc check-in tuần), kế hoạch "nếu… thì…", "không bỏ 2 lần liền" [brief 2026-10-29]. Mục này thay các phần liên quan của mục 3 (check-in buổi sáng), 5 và 17 (người dùng), và 13 (Phím tắt iOS); không sửa chữ của các mục đó.
 
 ## 7. Trải nghiệm chính
 
 ### 7.1 Onboarding (≤ 5 phút)
-1. Mở lời mời, tạo tài khoản bằng passkey.
-2. Đồng ý điều khoản và xử lý dữ liệu. Màn này ghi rõ dữ liệu ăn uống và tập luyện được gửi tới AI qua 9router, tức là tới nhà cung cấp model (mặc định là Google Gemini).
+1. Mở lời mời, tạo tài khoản bằng passkey. Lời mời cho người khác: chỉ khi mời người khác, Phần 5 đã bỏ [Chủ dự án 2026-10-29].
+2. Đồng ý điều khoản và xử lý dữ liệu. Màn này ghi rõ dữ liệu ăn uống và tập luyện được gửi tới AI qua 9router, tức là tới nhà cung cấp model (mặc định là Google Gemini). Màn đồng ý: chỉ khi mời người khác [Chủ dự án 2026-10-29].
 3. Sàng lọc an toàn: xác nhận từ 18 tuổi; bộ câu hỏi theo logic ACSM 2015, viết bằng lời của mình, kèm link tới PDF PAR-Q+ tiếng Việt chính thức; hỏi về thai kỳ, cho con bú, thuốc tiểu đường, bệnh thận; SCOFF là tùy chọn.
 4. Hồ sơ: giới tính, tuổi, chiều cao, cân nặng, vòng eo, vòng cổ (tùy chọn), mức vận động trong công việc.
 5. Mục tiêu và tốc độ thay đổi.
 6. Lịch: số buổi mỗi tuần, số phút mỗi buổi, giờ hay tập.
 7. Phòng gym: chọn thiết bị từ danh sách có sẵn, chỉnh được.
 8. Kinh nghiệm tập và mức tạ hiện tại ở vài bài chính (tùy chọn).
-9. Đặt kế hoạch "nếu… thì…" (ví dụ: nếu 6:30 gửi xe xong thì vào tập).
-10. Hướng dẫn cài app ra màn hình chính, bật thông báo, và cài Phím tắt Health (bước này bỏ qua được).
+9. Đặt kế hoạch "nếu… thì…" (ví dụ: nếu 6:30 gửi xe xong thì vào tập). Phần 4 đặt ở Cài đặt vì chủ dự án đã qua onboarding [Claude, Phần 4].
+10. Hướng dẫn cài app ra màn hình chính và bật thông báo, ở Cài đặt [Claude, Phần 4]. Phím tắt Health bỏ cùng Phần 3.
 
 ### 7.2 Màn "Hôm nay"
-- **Thẻ bối cảnh:** thời tiết và AQI, mức hồi phục, tối qua có uống rượu bia không. Từ đó ra quyết định cho hôm nay: *Bình thường / Nhẹ bớt / Nghỉ chủ động*, kèm nút "Vì sao?".
-- **Kế hoạch ngoài trời hôm nay:** người dùng báo trước nếu hôm nay đá bóng, chạy hay có hoạt động ngoài trời khác, kèm giờ dự kiến. Nhờ vậy quy tắc nóng/AQI và quy tắc tránh buổi chân nặng hay plyometrics được áp dụng trước khi ra sân. **[Claude]**
+- (bỏ cùng Phần 3) **Thẻ bối cảnh:** thời tiết và AQI, mức hồi phục, tối qua có uống rượu bia không. Từ đó ra quyết định cho hôm nay: *Bình thường / Nhẹ bớt / Nghỉ chủ động*, kèm nút "Vì sao?".
+- (bỏ cùng Phần 3) **Kế hoạch ngoài trời hôm nay:** người dùng báo trước nếu hôm nay đá bóng, chạy hay có hoạt động ngoài trời khác, kèm giờ dự kiến. Nhờ vậy quy tắc nóng/AQI và quy tắc tránh buổi chân nặng hay plyometrics được áp dụng trước khi ra sân. **[Claude]**
 - **Thẻ "Buổi tiếp theo":** nút bắt đầu buổi tập. Giáo án xoay vòng, không gắn với thứ trong tuần.
 - **Thẻ chỉ tiêu:** calo và đạm hôm nay, béo/tinh bột/chất xơ, nút "Cân hôm nay", "Vì sao?", nút ẩn số. **[Chủ dự án 2026-10-28]**
-- Lời nhắc check-in sáng nếu hôm đó chưa làm.
+- (bỏ cùng Phần 3) Lời nhắc check-in sáng nếu hôm đó chưa làm.
+- Dòng "không bỏ 2 lần liền" (chỉ hiện khi hôm nay là ngày tập và vừa lỡ ngày tập dự kiến) và thẻ kế hoạch "nếu… thì…" [Claude, Phần 4].
 
 ### 7.3 Buổi tập
 - Danh sách bài theo thứ tự. Mỗi hiệp ghi rõ "tạ đề xuất × số lần mục tiêu @ RIR".
@@ -110,7 +112,7 @@ App native iOS; Apple Watch; nhịp tim trực tiếp khi đang tập; đếm s�
 - Nút dừng khẩn cấp: đau ngực, chóng mặt, khó thở bất thường thì dừng buổi và hiện số 115.
 - Cuối buổi trả lời: độ nặng 1–10 (sRPE), buổi đó nhẹ, vừa hay nặng, có đau khớp không.
 - Chạy offline hoàn toàn, có mạng thì đồng bộ.
-- Hướng dẫn: muốn có nhịp tim từ AirPods thì bắt đầu một buổi tập trong app Fitness của Apple chạy song song.
+- Hướng dẫn: muốn có nhịp tim từ AirPods thì bắt đầu một buổi tập trong app Fitness của Apple chạy song song. (bỏ cùng Phần 3)
 
 ### 7.4 Ghi thể thao khác
 Đá bóng, cầu lông, chạy… Ghi loại môn, thời lượng và độ nặng 1–10.
@@ -130,26 +132,27 @@ Các điều chỉnh đi kèm:
 - Đồ uống: cà phê, trà sữa theo cỡ, % đường và topping.
 
 ### 7.6 Check-in sáng (khoảng 10 giây)
+Bỏ cùng Phần 3 [brief 2026-10-29], trừ phần cân nặng của Phần 2.
+
 Giờ ngủ và giờ dậy; chất lượng ngủ, mức mỏi cơ, mức mệt, mức căng thẳng (thang 1–5); tối qua có uống rượu bia không, bao nhiêu lon hoặc ly. Cân nặng buổi sáng là tùy chọn, khuyến khích ít nhất 4 ngày mỗi tuần. Phần 2 làm riêng phần cân nặng: một lần cân cho mỗi ngày theo giờ Việt Nam, cân lại trong ngày thì thay số cũ. **[Chủ dự án 2026-10-28]**
 
-### 7.7 Check-in tuần (lần mở app đầu tiên từ thứ Hai — [Claude, Phần 2])
+### 7.7 Check-in tuần (lần mở app đầu tiên từ thứ Hai, hoặc vòng lặp nền 07:00–11:00 thứ Hai — [Claude, Phần 2, Phần 4])
 - Cân nặng theo xu hướng, vòng eo, mức duy trì ước tính theo xu hướng cân.
 - Engine tính các thay đổi cho tuần mới: calo (tối đa ±150 kcal), khối lượng tập theo từng nhóm cơ, deload nếu đến hạn. Thay đổi tự áp dụng từ đầu tuần mới và hiện trong check-in kèm nút "Hoàn tác". Bỏ qua check-in thì thay đổi vẫn áp dụng, và 9router có hỏng thì phần này vẫn chạy. **[Claude]**
-- Thời điểm: tính ở lần mở app đầu tiên từ thứ Hai 00:00 (+07), dùng cân tới hết Chủ nhật; tuần không mở app thì không chỉnh bù. **[Claude, Phần 2]**
+- Thời điểm: tính ở lần mở app đầu tiên từ thứ Hai 00:00 (+07), dùng cân tới hết Chủ nhật; tuần không mở app và Mac không thức sáng thứ Hai (07:00–11:00) thì không chỉnh bù. **[Claude, Phần 2]** Từ Phần 4, vòng lặp nền cũng tính dòng của tuần lúc 07:00–11:00 thứ Hai để gửi lời nhắc check-in; kết quả giống lần mở app đầu tiên vì chỉ dùng cân trước thứ Hai [Claude, Phần 4].
 - Câu hỏi một chạm "Tuần qua bạn ăn so với chỉ tiêu thế nào?" (Ít hơn / Gần đúng / Nhiều hơn; không trả lời thì coi là gần đúng). Ít hơn hoặc nhiều hơn thì giữ chỉ tiêu và không dùng cân của tuần đó để chỉnh. Mức duy trì học được nằm trong ±15% ước tính theo công thức; chạm mép thì không hạ chỉ tiêu và nhờ người dùng kiểm tra lại **[Claude, Phần 2]**. Mép dưới luôn giữ; mép trên chỉ được vượt trong tuần người dùng trả lời "Gần đúng" (không trả lời thì vẫn dừng ở mép), và khi mức duy trì cao hơn ước tính đã được xác nhận như vậy thì trần ăn dư 10% đo trên chính mức duy trì đó **[Chủ dự án 2026-10-29]**. Khi mức duy trì học được chạm mép trên, lần nâng chỉ tiêu đó hiện như thay đổi của tuần nhưng không có nút Hoàn tác, vì hoàn tác sẽ trả lại thâm hụt lớn hơn **[Claude, Phần 2]**. Không trả lời thì trần ăn dư đo trên ước tính theo công thức; với mục tiêu tăng cân, ước tính đó (cho trần ăn dư và mép trên) không thấp hơn ước tính ở cân lúc bắt đầu mục tiêu, và khi trần giữ chỉ tiêu dưới mức tính lại thì chỉ tiêu không bị hạ và màn hình mời trả lời "Gần đúng" **[Claude, final review Phần 2]**.
 - Tóm tắt tập: khối lượng theo từng nhóm cơ so với dải mục tiêu, xu hướng e1RM, các bài đang chững.
-- Phần 2 đặt các mục này trên màn "Kế hoạch tuần" (`/tuan-nay`): mức duy trì ước tính, thay đổi calo và Hoàn tác, câu hỏi ăn so với chỉ tiêu, buổi tập, set mỗi nhóm cơ và bài chính đang chững. Cân xu hướng, vòng eo và xu hướng e1RM nằm ở Hôm nay và Tiến độ; phần nhận xét AI để sau. **[Claude, Phần 2]**
-- AI chỉ viết phần nhận xét tiếng Việt, giải thích các thay đổi do engine tính ra. AI không tự đề xuất thay đổi.
+- Phần 2 đặt các mục này trên màn "Kế hoạch tuần" (`/tuan-nay`): mức duy trì ước tính, thay đổi calo và Hoàn tác, câu hỏi ăn so với chỉ tiêu, buổi tập, set mỗi nhóm cơ và bài chính đang chững. Cân xu hướng, vòng eo và xu hướng e1RM nằm ở Hôm nay và Tiến độ. **[Claude, Phần 2]**
+- AI chỉ viết phần nhận xét tiếng Việt, giải thích các thay đổi do engine tính ra. AI không tự đề xuất thay đổi. Nhận xét hiện dưới khối calo ở Tuần này. Chưa có nhận xét (AI chưa viết, đang hỏng, `users.ai_enabled` false, hay bộ số vừa đổi) thì hiện câu dự phòng cố định không có số; Ẩn số thì nhận xét bị ẩn [Claude, Phần 4].
 
 ### 7.8 "Vì sao?"
 Thẻ đề xuất nào cũng có nút "Vì sao?". Bấm vào thấy: quy tắc nào đã chạy, số liệu của chính người dùng, 1–2 nguồn từ thư viện bằng chứng, và nhãn độ mạnh của bằng chứng.
 
 ### 7.9 Thói quen
-- Kế hoạch "nếu… thì…".
-- Nguyên tắc "không bỏ 2 lần liền", không phạt khi lỡ một lần.
-- Ngày tối thiểu: buổi tập 20–25 phút vẫn được tính.
-- Nhắc tối đa 2 lần mỗi ngày, có giờ im lặng.
-- **[Claude]** Nhắc check-in lúc 7:00, mỗi người tự đổi được.
+- Kế hoạch "nếu… thì…": một kế hoạch hành động và một kế hoạch dự phòng, mỗi vế tối đa 120 ký tự, hiện mỗi ngày trên Hôm nay.
+- "Không bỏ 2 lần liền": ngày tập dự kiến là ngày mà nếu không tập thì tụt sau nhịp đều (tới hết ngày đó cần min(⌊số buổi × thứ trong tuần / 7⌋, số buổi − 1) buổi); không gắn thứ cố định; tuần đạt số buổi − 1 thì không còn ngày lỡ; thứ Hai không bao giờ là ngày dự kiến; lỡ một ngày dự kiến thì không phạt, chuỗi tuần giữ nguyên, Hôm nay mời tập lại; không bao giờ đếm số lần lỡ.
+- Ngày tối thiểu: nút "Buổi ngắn 25 phút", buổi đó vẫn tính.
+- Nhắc nhở: đúng ba loại do chủ dự án chọn [brief 2026-10-29]: cân 07:00–10:00 khi hôm nay chưa cân; check-in tuần thứ Hai 07:00–11:00 khi câu hỏi tuần chưa trả lời (thay nhắc cân của hôm đó); ngày tập trong 60 phút trước "Giờ hay tập" (đổi ở Cài đặt, mặc định 18:00). Tối đa 2 lời nhắc mỗi ngày, giờ im lặng 21:00–06:00 [Claude, Phần 4], không nhắc bù khi Mac ngủ qua giờ [Claude, Phần 4].
 
 ## 8. Bộ quy tắc (engine) và các con số mặc định
 
@@ -193,12 +196,14 @@ Công thức đầy đủ và nguồn trích dẫn nằm trong `docs/research/`.
 - **Chững:** e1RM không tăng ≥ 1% qua ít nhất 3 lần tập trong ít nhất 14 ngày, với mức tuân thủ ≥ 80%. Khi chững, xử lý lần lượt: kiểm tra hồi phục và ăn uống → giảm tạ 10% → đổi biến thể bài → deload. Khi mục tiêu là giảm cân, e1RM đi ngang là thành công: không giảm tạ, không đổi bài. Chỉ khi cả 3 lần tập gần nhất thấp hơn trung vị các lần tập trước đó ít nhất 5% thì giảm tạ 10%, và không đổi bài **[Claude, Phần 2]**.
 - **Deload:** sau 4–6 tuần (trung cấp) hoặc khi bị kích hoạt. Giảm 30–50% số set, RIR +2, giữ nguyên bài và tần suất.
 - **Đổi bài:** chấm điểm theo kiểu chuyển động, cơ chính và cơ phụ, thiết bị có sẵn, độ khó kỹ thuật, cờ đau. Đổi xong thì tính lại mức tạ và bắt đầu ở RIR 3.
-- **Plyometrics:** đặt ở đầu buổi thân dưới, liều thấp đến vừa, 2 buổi/tuần **[Claude]**. Bỏ khi đèn hồi phục đỏ hoặc vào ngày sau trận đá bóng.
+- **Plyometrics:** đặt ở đầu buổi thân dưới, liều thấp đến vừa, 2 buổi/tuần **[Claude]**. Bỏ vào ngày sau trận đá bóng.
 - **Kết hợp thể thao:** tránh buổi chân nặng trong khoảng 24 giờ sau một trận đấu hoặc một lần chạy dài. Nếu cùng ngày có cả tạ và cardio thì tập tạ trước.
 - **Nghỉ lâu:** nghỉ ≥ 14 ngày thì tuần đầu quay lại giảm tạ 10%, RIR +1. Nghỉ ≥ 28 ngày thì 2 tuần đầu giảm tạ 20% và giảm 30% khối lượng.
 - **Đau, theo kiểu đèn giao thông:** 0–2 xanh, tập tiếp. 3–5 vàng, giữ tạ, không tăng. Trên 5, hoặc sáng hôm sau đau hơn, hoặc tăng dần qua các tuần: đỏ, giảm tải hoặc đổi bài.
 
 ### 8.3 Hồi phục và bối cảnh
+Bỏ cùng Phần 3 [brief 2026-10-29]. Từ Phần 1 chỉ còn sRPE cuối buổi cho deload phản ứng; Forge không có đèn hồi phục.
+
 - **Tải buổi tập** = sRPE (1–10) × số phút. Hiển thị xu hướng 7 ngày và 42 ngày. Không dùng ACWR, không hiện "% nguy cơ chấn thương".
 - **Đèn hồi phục:** tính từ check-in sáng, so với mức nền của chính người dùng trong 14–28 ngày.
   - Xanh: tập như kế hoạch.
@@ -241,15 +246,15 @@ Công thức đầy đủ và nguồn trích dẫn nằm trong `docs/research/`.
 - Không có cảnh báo chững riêng: bộ chỉnh tuần là phản ứng với chững. Tuần đặc biệt (Tết, đám cưới): trả lời "Nhiều hơn" (hoặc "Ít hơn") ở câu hỏi "Tuần qua bạn ăn so với chỉ tiêu thế nào?" thì Forge giữ chỉ tiêu và bỏ các lần cân của tuần đó khỏi mọi lần chỉnh sau. Không trả lời thì các lần cân đó vẫn nằm trong cửa sổ 28 ngày (Huber chỉ giảm ảnh hưởng của vài ngày lệch). **[Claude, Phần 2]**
 
 ### 8.6 "Vì sao?" và thư viện bằng chứng
-- Thư viện 100–150 thẻ. Mỗi thẻ gồm: tóm tắt tiếng Việt và tiếng Anh tự viết, các con số chính, DOI hoặc PMID, nhãn độ mạnh bằng chứng.
-- Mỗi khuyến nghị lưu lại `rule_id` và `evidence_ids` đã dùng.
-- AI chỉ trả lời dựa trên thư viện này. Không có nguồn thì AI phải trả lời "chưa có nguồn".
+- Thư viện 102 thẻ: 43 thẻ quy tắc (mỗi `rule_id` một thẻ) và 59 thẻ kiến thức (`edu.*`) mở từ mục "Đọc thêm" và màn "Thư viện Vì sao?". Mỗi thẻ: tóm tắt tiếng Việt tự viết, các con số chính, DOI hoặc PMID, nhãn độ mạnh. Không có tóm tắt tiếng Anh [Claude, Phần 4].
+- Mỗi khuyến nghị lưu `rule_id` trong `Reason`; nguồn của nó là nguồn của thẻ ứng với `rule_id` đó; không có bảng `recommendations` [Claude, Phần 4].
+- AI chỉ trả lời dựa trên thư viện này. Không có nguồn thì AI phải trả lời "chưa có nguồn" (AI trả lời câu hỏi tự do: để sau).
 
 ### 8.7 An toàn
 Safety Engine được làm trước mọi lời gọi AI.
 - Chỉ người từ 18 tuổi.
 - Sàng lọc theo logic ACSM 2015.
-- Nếu kết quả sàng lọc khuyên hỏi bác sĩ: app hiện thông báo; người dùng tự xác nhận đã được bác sĩ đồng ý thì dùng bình thường. Việc xác nhận được ghi vào sổ đồng ý. **[Claude]**
+- Nếu kết quả sàng lọc khuyên hỏi bác sĩ: app hiện thông báo; người dùng tự xác nhận đã được bác sĩ đồng ý thì dùng bình thường. (Không ghi sổ đồng ý: bỏ cùng Phần 5 [Chủ dự án 2026-10-29].) **[Claude]**
 - Thai kỳ hoặc đang cho con bú: không có chỉ tiêu thâm hụt calo. Dùng insulin hoặc sulfonylurea: không thâm hụt quá mức nhẹ (mức nhẹ = giảm tối đa 0,25% cân nặng mỗi tuần); giới hạn này luôn áp khi dùng insulin hoặc sulfonylurea; nút "Bác sĩ đã đồng ý" của Phần 1 là xác nhận cho tập luyện, không gỡ giới hạn này. Có bệnh thận: đạm tối đa 0,8 g/kg (KDIGO 2024: bệnh thận mạn giai đoạn 3–5 chưa lọc máu); mức phù hợp, nhất là khi đang lọc máu, do bác sĩ quyết định. **[Claude]**
 - SCOFF là tùy chọn. Nếu có dấu hiệu rối loạn ăn uống thì gợi ý bật chế độ ẩn số.
 - Sàn calo như mục 8.1.
@@ -265,7 +270,7 @@ Safety Engine được làm trước mọi lời gọi AI.
   - Mọi con số hiển thị đều đến từ engine hoặc database.
   - AI chỉ chọn ID món ăn hoặc ID nguyên liệu (kèm số gram) qua structured output. AI không chọn bài tập.
   - Server kiểm tra ID có tồn tại không, khẩu phần và số gram có nằm trong khoảng hợp lý không. Sai thì cho AI sửa, tối đa 2 vòng.
-  - Mỗi người dùng có công tắc AI riêng, ghi vào sổ đồng ý. Tắt thì mọi tính năng AI bị ẩn, còn lại chỉ tiêu, cân và tập; ghi món (bằng tay hay từ kho món) để sau, không làm trong v1. **[Claude]**
+  - Mỗi người dùng có công tắc AI riêng, ghi vào sổ đồng ý. Tắt thì mọi tính năng AI bị ẩn, còn lại chỉ tiêu, cân và tập; ghi món (bằng tay hay từ kho món) để sau, không làm trong v1. (Công tắc riêng từng người thuộc Phần 5, đã bỏ [Chủ dự án 2026-10-29]; cột `users.ai_enabled` có sẵn, mặc định true, không có giao diện.) **[Claude]**
 - **Việc AI làm:**
   - Tách món từ câu tiếng Việt.
   - Đề xuất món từ ảnh.
@@ -285,14 +290,16 @@ Safety Engine được làm trước mọi lời gọi AI.
   - Bộ đánh giá tách món từ chữ làm cùng ghi món (để sau). Bộ này sinh từ chính kho món (câu mô tả ↔ món và khẩu phần đã biết), nên không cần cân. **[Claude]**
   - (Để sau, cùng ghi món) Ghi món bằng ảnh ra mắt với nhãn "thử nghiệm": bắt buộc xác nhận, khoảng sai số rộng.
   - Bộ ảnh tự cân 20–50 bữa là tùy chọn. Khi chủ dự án có thời gian thì dùng nó để chỉnh khẩu phần mặc định và chọn model.
-  - Bộ golden khoảng 60 ca: dinh dưỡng, tập, an toàn, chất lượng tiếng Việt.
+  - Bộ golden khoảng 60 ca: dinh dưỡng, tập, an toàn, chất lượng tiếng Việt (để sau; Phần 4 kiểm câu AI bằng `acceptNote`).
   - Đổi prompt hay đổi model là chạy lại.
 - **Khi Mac ngủ, tắt hoặc 9router hỏng:**
   - Mọi phần không dùng AI vẫn chạy đủ, gồm chỉ tiêu, cân, tập, check-in (ghi món để sau, không làm trong v1). Thay đổi hằng tuần do engine tính nên vẫn được áp dụng.
   - Các nút AI hiện trạng thái "AI đang nghỉ".
-  - Nhận xét tuần được viết bù khi AI có lại. **[Claude]**
+  - Nhận xét tuần được viết bù khi AI có lại: mỗi lần thử cách nhau ít nhất 60 phút, tối đa 6 lần cho một bộ số; bộ số đổi thì viết lại ngay [Claude, Phần 4]. **[Claude]**
 
 ## 10. Apple Health qua Phím tắt iOS
+
+Bỏ cùng Phần 3 [brief 2026-10-29].
 
 - Mỗi người dùng tự cài một Phím tắt; app đưa link iCloud kèm hướng dẫn. Phím tắt chạy bằng tự động hóa cá nhân mỗi ngày, cũng bấm chạy tay được. Nó gọi "Tìm mẫu sức khỏe", rồi POST JSON tới `/ingest/health` kèm token Bearer riêng của người đó.
 - Dữ liệu lấy về: bước chân, quãng đường đi bộ và chạy, năng lượng hoạt động, các mẫu nhịp tim, nhịp tim lúc nghỉ, HRV, giấc ngủ, cân nặng (ba thứ cuối chỉ khi có).
@@ -316,8 +323,8 @@ Safety Engine được làm trước mọi lời gọi AI.
   - Build ra file tĩnh, để sau bọc Capacitor được.
 - **API:**
   - Hono, Drizzle, Postgres 18, chạy trong Docker Compose trên Mac của chủ dự án.
-  - Web Push (VAPID / Declarative Web Push).
-  - Cron cho thời tiết và AQI, check-in tuần, nhắc nhở.
+  - Web Push: payload Declarative Web Push (iOS 18.4+), `push-sw.js` dự phòng nạp qua `workbox.importScripts`; khóa VAPID trong `~/.config/forge/forge.env`.
+  - Vòng lặp 5 phút trong tiến trình API cho nhắc nhở và nhận xét tuần; không cron [Claude, Phần 4].
 - **Đăng nhập:** lời mời cộng passkey (WebAuthn). Mọi truy vấn đều giới hạn theo `user_id` (Postgres RLS hoặc ràng buộc ở tầng truy vấn).
 - **Triển khai:**
   - Docker Compose.
@@ -338,9 +345,13 @@ Safety Engine được làm trước mọi lời gọi AI.
 
 **[Claude, Phần 2]** Phần 2 thêm `weigh_ins` (một dòng mỗi ngày địa phương), `energy_targets` (chỉ tiêu, mức duy trì, kết quả check-in tuần, Hoàn tác), `intake_reports` (tự báo ăn so với chỉ tiêu, một dòng mỗi tuần) và `waist_logs` (vòng eo, một số đo mỗi ngày địa phương). `profiles.waist_cm` chỉ còn là số lúc đăng ký; `body_measurements` (vòng cổ), `checkins_*`, `foods`, `food_logs*` để sau.
 
+**[Claude, Phần 4]** `push_subscriptions` (một dòng mỗi endpoint), `push_log` (một dòng mỗi người, loại nhắc, ngày địa phương), `weekly_notes` (nhận xét tuần, khóa theo bộ số), `if_then_plans` (kế hoạch hành động và dự phòng). `consents`, `checkins_daily`, `health_samples`, `context_snapshots`, `recommendations`, `ai_calls` để sau hoặc bỏ cùng Phần 3/5.
+
 **[Claude, Phần 1]** `user_equipment` là một phòng tập cho mỗi người; `gyms` để sau. `exercises`, `exercise_i18n` và `evidence_cards` là dữ liệu có version trong `packages/content`, không phải bảng. Bảng phiên đăng nhập là `auth_sessions`, tách khỏi `sessions` (buổi tập).
 
 ## 13. Quyền riêng tư, bảo mật, pháp lý
+
+Xuất/xóa dữ liệu, sổ đồng ý và trang "Nguồn & giấy phép": để dành (§16) cùng Phần 5, đã bỏ [Chủ dự án 2026-10-29].
 
 - Mã hóa khi truyền và khi lưu. Backup mã hóa. Nhật ký ai đã truy cập dữ liệu nhạy cảm. Người dùng tự xuất (JSON, CSV) và tự xóa dữ liệu của mình.
 - Sổ ghi nhận đồng ý: ai đồng ý gì, lúc nào, gồm cả việc dữ liệu đi qua AI bên thứ ba. App có thông báo rõ là có dùng AI.
@@ -352,9 +363,9 @@ Safety Engine được làm trước mọi lời gọi AI.
 - **Phần 0 — Nền móng:** repo, monorepo, CI, Postgres, khung API, khung PWA và icon, đăng nhập bằng lời mời và passkey, node Tailscale `forge` kèm Funnel cho địa chỉ HTTPS cố định, kết nối tới 9router trên Mac, thử trên iPhone.
 - **Phần 1 — PT cốt lõi:** onboarding; thư viện bài tập tiếng Việt (khoảng 120–200 bài cốt lõi); engine tập (mẫu giáo án, khối lượng, RIR, e1RM, double progression, đổi bài, đau, deload); màn "Buổi tiếp theo" và màn tập chạy offline; ghi thể thao khác; "Vì sao?" cho phần tập.
 - **Phần 2 — Mục tiêu và tiến độ:** chỉ tiêu calo/đạm (RMR, PAL, macro, sàn, giới hạn sàng lọc), cân buổi sáng và xu hướng, check-in tuần tự chỉnh calo theo xu hướng cân (kèm câu hỏi ăn so với chỉ tiêu), nhật ký vòng eo, màn Tuần này, màn Tiến độ; RIR bắt buộc cho bài có tạ; giảm cân mà giữ sức không tính là chững.
-- **Phần 3 — Hồi phục và bối cảnh:** check-in sáng, sRPE, đèn hồi phục, rượu bia, thời tiết/WBGT/AQI, bộ lọc bối cảnh ở màn Hôm nay; Phím tắt iOS gửi dữ liệu về; khớp nhịp tim với buổi tập; bước chân.
-- **Phần 4 — Tự điều chỉnh và thói quen:** check-in tuần (nhận xét của AI); thư viện bằng chứng 100–150 thẻ; thông báo đẩy; kế hoạch "nếu… thì…"; "không bỏ 2 lần liền".
-- **Phần 5 — Mở cho người quen:** lời mời, đồng ý, xuất và xóa dữ liệu, trần chi phí AI cho mỗi người, trang "Nguồn & giấy phép", bộ đánh giá AI.
+- **Phần 3 — Hồi phục và bối cảnh:** **Đã bỏ** [Chủ dự án 2026-10-29]; các mục chuyển vào §16.
+- **Phần 4 — Tự điều chỉnh và thói quen:** nhận xét AI cho check-in tuần; thư viện 102 thẻ bằng chứng và màn thư viện; ba thông báo đẩy; kế hoạch "nếu… thì…"; "không bỏ 2 lần liền" và buổi ngắn 25 phút. Điều chỉnh khối lượng tập hằng tuần theo dữ liệu: để sau [Claude 2026-10-29], xem §16.
+- **Phần 5 — Mở cho người quen:** **Đã bỏ** [Chủ dự án 2026-10-29]; các mục chuyển vào §16.
 
 ## 15. Đo thành công
 
@@ -363,7 +374,6 @@ Safety Engine được làm trước mọi lời gọi AI.
   - Tập đủ ≥ 4 buổi/tuần.
   - e1RM ở các bài chính tăng.
   - Cân ≥ 4 ngày/tuần.
-  - Check-in sáng ≥ 5/7 ngày.
   - Không bỏ check-in tuần nào.
 - RIR thực tế bám RIR mục tiêu trong khoảng ±1. Đây là chỉ báo cho thấy bài tập không bị "nhẹ quá".
 
@@ -376,12 +386,17 @@ Safety Engine được làm trước mọi lời gọi AI.
 - Nhận diện thiết bị gym từ ảnh.
 - Đo HRV bằng camera.
 - Nhập lịch sử Apple Health từ file `export.xml`.
+- Phần 3 (bỏ 2026-10-29): check-in sáng, sRPE dùng cho đèn hồi phục (sRPE cuối buổi của Phần 1 cho deload phản ứng giữ nguyên, đã có từ trước), đèn hồi phục, rượu bia, thời tiết/WBGT/AQI, kế hoạch ngoài trời, Phím tắt iOS và `/ingest/health`, nhịp tim, bước chân.
+- Phần 5 (bỏ 2026-10-29): lời mời thành viên, sổ đồng ý, xuất/xóa dữ liệu, trần chi phí AI, trang "Nguồn & giấy phép", bộ golden 60 ca, mẫu 2/3/6 buổi, công tắc AI riêng từng người.
+- Điều chỉnh khối lượng tập hằng tuần theo dữ liệu (lộ trình cũ Phần 4 mục 2): engine hiện dùng dải set cố định theo trình độ cộng deload; để sau [Claude 2026-10-29] vì spec §14 Phần 4 chưa từng liệt kê nó và đầu vào của nó thuộc Phần 3, nay đã bỏ.
+- Hiệu chuẩn RIR bằng AMRAP: xem §22.
+- AI trả lời câu hỏi tự do từ thư viện bằng chứng.
 
 ## 17. Rủi ro đã biết
 
 - **9router và model miễn phí:** vi phạm điều khoản thì có thể bị khóa tài khoản; bản free của Gemini cho Google dùng dữ liệu; dịch vụ có thể gián đoạn. Cách giảm rủi ro: đổi model chỉ bằng cấu hình, phần không dùng AI vẫn chạy đủ, giảm tối đa dữ liệu gửi đi, có màn đồng ý.
 - **Dữ liệu Viện Dinh dưỡng:** đã giải quyết bằng cách lấy dữ liệu mở làm gốc (mục 8.4).
-- **Luật 91/2025 khi mở cho người quen:** dữ liệu sức khỏe của người khác là dữ liệu nhạy cảm, và còn chuyển ra nước ngoài qua AI. Chủ dự án cần quyết trước khi mời ai.
+- **Luật 91/2025 khi mở cho người quen:** dữ liệu sức khỏe của người khác là dữ liệu nhạy cảm, và còn chuyển ra nước ngoài qua AI. Chủ dự án cần quyết trước khi mời ai. Rủi ro này chỉ áp dụng khi mời người khác (Phần 5 đã bỏ [Chủ dự án 2026-10-29]).
 - **Mac là máy chủ duy nhất:** Mac ngủ, hết pin, đem đi hoặc bị hỏng là app ngừng đồng bộ và ngừng AI. Mất máy hoặc hỏng ổ thì chỉ còn bản backup. Cách giảm rủi ro: app offline-first, backup mã hóa ra ngoài mỗi đêm, có thể chuyển sang VPS mà không đổi địa chỉ.
 - **Phím tắt iOS:** đồng bộ có thể trễ hoặc thất bại mà không báo. App hiện thời điểm đồng bộ gần nhất.
 - **Calo từ ảnh có thể sai nhiều:** vì vậy bắt buộc xác nhận và hiện khoảng sai số.
@@ -404,7 +419,7 @@ Thư viện router và chi tiết component; schema Drizzle chi tiết; cách qu
 - Đăng nhập bằng passkey kèm lời mời.
 - Mặc định model Gemini qua 9router, không dùng `cc/`.
 - Giao diện tiếng Việt, đơn vị kg/cm, tông sáng, màu nhấn cam lửa.
-- Nhắc check-in lúc 7:00. Check-in tuần tính ở lần mở app đầu tiên từ thứ Hai 00:00 (+07).
+- Nhắc cân 07:00–10:00, check-in tuần thứ Hai 07:00–11:00, nhắc tập 60 phút trước giờ hay tập; tối đa 2 lần/ngày. Check-in tuần tính ở lần mở app đầu tiên từ thứ Hai 00:00 (+07), hoặc ở vòng lặp nền 07:00–11:00 thứ Hai, tùy cái nào đến trước.
 - Repo GitHub private `forge-pt`.
 - Kho khoảng 200 món (để sau); thư viện 100–150 thẻ bằng chứng; 120–200 bài tập cốt lõi.
 - Plyometrics 2 buổi/tuần, đặt ở đầu buổi thân dưới.
@@ -436,3 +451,24 @@ Thư viện router và chi tiết component; schema Drizzle chi tiết; cách qu
 - "Gầy" := BMI < 23 và eo/chiều cao < 0,47, vì Phần 2 không có % mỡ.
 - Khoảng ±15% cho mức duy trì học được (`CHECKIN.maintenanceBand`), trần thâm hụt đo trên `max(E, ước tính công thức)`, bước 150 kcal, cửa sổ 28 ngày, ngưỡng hỏi lại vòng eo 3 cm / 35 ngày và nhắc đo lại sau 14 ngày (`WAIST`).
 - Luật chững khi giảm cân: ngưỡng "giảm thật" là cả 3 lần tập gần nhất thấp hơn trung vị các lần tập trước đó từ 5% trở lên; không bao giờ đổi bài khi đang giảm cân.
+
+## 22. Quyết định Phần 4 (2026-10-29)
+
+**Chủ dự án, 2026-10-29, nguyên văn:** "bỏ phần 3, làm phần còn lại của lộ trình, dọn dẹp, sửa lỗi".
+
+**Chủ dự án, 2026-10-29, trả lời câu "Phần 5 (mở cho người quen) làm tới đâu?", nguyên văn:** "Bỏ Phần 5". Cũng ngày đó, chủ dự án chọn đúng ba loại thông báo đẩy: nhắc cân buổi sáng, nhắc ngày tập, nhắc check-in tuần.
+
+**Điều chỉnh khối lượng tập hằng tuần theo dữ liệu:** chủ dự án chưa trả lời riêng. Hoãn là lựa chọn của Claude (2026-10-29): spec §14 Phần 4 chưa từng liệt kê nó (chỉ lộ trình cũ có), đầu vào của nó (check-in sáng, sRPE cho đèn hồi phục) thuộc Phần 3 đã bỏ, và "làm đơn giản thôi" (§21). Nếu sai thì cái giá là làm thêm một tính năng sau; ghi ở §16.
+
+**Brief cùng ngày** (không đặt trong ngoặc kép): Phần 3 bỏ; Phần 4 gồm nhận xét AI cho check-in tuần, thư viện 100–150 thẻ, ba thông báo đẩy, kế hoạch "nếu… thì…" và "không bỏ 2 lần liền"; đề xuất bỏ Phần 5 và để sau điều chỉnh khối lượng. Câu trả lời "Bỏ Phần 5" xác nhận đề xuất thứ nhất.
+
+**Thứ tự thẩm quyền khi tài liệu mâu thuẫn:** câu nguyên văn của chủ dự án > brief > spec > nghiên cứu.
+
+**Quyết định của Claude cho Phần 4, mỗi mục đổi được bằng một hằng số hoặc một hàm:**
+- **[Claude, Phần 4]** **Ngày tập dự kiến** = ngày mà nếu không tập thì tụt sau nhịp đều; không gắn thứ cố định (giáo án xoay vòng, spec §7.2), không thêm cột "thứ tập"; tuần đạt `max(1, d − 1)` buổi thì không còn ngày lỡ. Thứ Hai không bao giờ là ngày dự kiến, nên thứ Hai không có nhắc tập. Đổi bằng một hàm.
+- **[Claude, Phần 4]** **Thứ Hai gộp nhắc cân vào nhắc check-in** để nhắc ít (một lời nhắc buổi sáng thay vì hai) mà vẫn đủ ba loại chủ dự án chọn. Thứ Hai không có nhắc tập (Quyết định 1), nên mỗi ngày thực tế có tối đa 2 lời nhắc; trần 2 lần/ngày (spec §7.9) vẫn ghim trong `dueReminders`.
+- **[Claude, Phần 4]** **Giờ nhắc tập** = 60 phút trước "Giờ hay tập" của hồ sơ (đổi ở Cài đặt), mặc định 18:00. Giờ nhắc cân và check-in cố định. Câu §7.9 "Nhắc check-in lúc 7:00, mỗi người tự đổi được" (check-in sáng của Phần 3) được viết lại.
+- **[Claude, Phần 4]** **Vòng lặp 5 phút trong tiến trình API**, không cron, không launchd: không thêm dependency, chống trùng bằng khóa trong DB, không gửi bù sau khi Mac ngủ.
+- **[Claude, Phần 4]** **Vòng lặp tính dòng check-in của tuần từ 07:00 thứ Hai** (để biết câu hỏi tuần đã sẵn sàng). Kết quả giống lần mở app đầu tiên vì bộ chỉnh chỉ dùng cân trước thứ Hai (`targets.ts` `weekCtx`). Hệ quả: tuần Mac thức lúc 07:00–11:00 thứ Hai luôn được tính, kể cả khi không mở app.
+- **[Claude, Phần 4]** **AMRAP để hiệu chuẩn RIR: không làm.** Nghiên cứu thấy cách đo gọi RIR giữa set vững và tương đối rẻ, nhưng chính nghiên cứu khuyên cắt nó đầu tiên khi cần gọn; nó vẫn phải đi qua `PlannedSet`, `set_logs`, `sync.ts` và Dexie; câu hỏi số 10 cho chủ dự án ở `docs/research/02-thuat-toan-dua-tren-bang-chung.md` (có chấp nhận set AMRAP định kỳ trên máy không) chưa được trả lời; kết luận "vững và rẻ" nằm ở `part4-habit-evidence.md` §3; theo "làm đơn giản thôi" nên không làm, thay bằng thẻ `edu.rir.accuracy`. Lợi ích cũng nhỏ (lệch trung bình khoảng 1 rep, Halperin 2022; tập sát failure chỉ thêm ES 0,19, Refalo 2023).
+- **[Claude, Phần 4]** **Thẻ chỉ tiếng Việt.** §8.6 "tóm tắt tiếng Anh" bỏ: app một người dùng, §4 đã loại giao diện tiếng Anh. `rule_id` của mỗi khuyến nghị đã lưu trong `Reason` của buổi tập và chỉ tiêu; nguồn (`evidence_ids`) là nguồn của thẻ ứng với `rule_id` đó, nên không thêm bảng `recommendations`.
