@@ -182,6 +182,25 @@ it("never sends twice when flushes overlap", async () => {
   expect(await db.outbox.count()).toBe(0);
 });
 
+it("runs one more pass for a caller that joins a flush which is about to stop", async () => {
+  await seed(a);
+  let release = () => {};
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  send.mockImplementationOnce(async () => {
+    await gate;
+    throw new TypeError("Failed to fetch");
+  });
+  const first = flushOutbox();
+  const joined = flushOutbox(); // e.g. the "online" event fires while the first try is failing
+  expect(joined).toBe(first);
+  release();
+  await joined;
+  expect(sentIds()).toEqual([a.id, a.id]); // the failed try, then the extra pass
+  expect(await db.outbox.count()).toBe(0);
+});
+
 it("moves rejected ops to the dead letter table", async () => {
   await seed(start, finish, a);
   send.mockImplementation(async (ops) => ({
