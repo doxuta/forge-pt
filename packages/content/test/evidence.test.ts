@@ -97,3 +97,15 @@ it("drops the hours sentence right after a match instead of saying 0 hours", () 
   expect(body(0)).toContain("Thân dưới A");
   expect(body(5)).toContain("khoảng 5 giờ");
 });
+
+it("explains the cut rule in the stall card", () => {
+  expect(explain({ ruleId: "stall.detected", params: { step: "reduce" } }).bodyVi).toContain(
+    "Khi bạn đang giảm cân",
+  );
+  expect(CARDS.find((c) => c.ruleId === "stall.detected")!.sources.map((s) => s.doi)).toContain(
+    "10.1186/s40798-020-00260-z",
+  );
+  expect(explain({ ruleId: "progress.cut_expectation" }).bodyVi).toContain(
+    "không giảm tạ hay đổi bài",
+  );
+});

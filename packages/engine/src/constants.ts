@@ -41,7 +41,13 @@ export const DELOAD_EVERY_WEEKS = {
 } as const satisfies Record<Level, number>;
 export const DELOAD = { setFactor: 0.6, rirDelta: 2, minRir: 3 } as const;
 export const AUTOREG = { step: 0.025, maxDelta: 4, maxReps: 12 } as const;
-export const STALL = { minGain: 0.01, minExposures: 3, minDays: 14, minAdherence: 0.8 } as const;
+export const STALL = {
+  minGain: 0.01,
+  minExposures: 3,
+  minDays: 14,
+  minAdherence: 0.8,
+  cutDrop: 0.05, // on a cut, only a drop of 5 % under the earlier median is a real stall
+} as const;
 export const SESSION_TIME = { warmupMin: 5, workSec: 40, transitionMin: 1 } as const;
 export const AFTER_SPORT_NO_HEAVY_LOWER_HOURS = 24;
 export const PLYO_MAX_PER_WEEK = 2;

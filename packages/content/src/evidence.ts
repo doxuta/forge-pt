@@ -81,6 +81,24 @@ const SCHUMANN: Source = {
   pmid: "34757594",
   strength: "moderate",
 };
+const GRGIC: Source = {
+  citation: "Grgic J et al. 2020, Sports Med Open",
+  doi: "10.1186/s40798-020-00260-z",
+  pmid: "32681399",
+  strength: "moderate",
+};
+const MURPHY: Source = {
+  citation: "Murphy C, Koehler K 2022, Scand J Med Sci Sports",
+  doi: "10.1111/sms.14075",
+  pmid: "34623696",
+  strength: "moderate",
+};
+const GARTHE_2011: Source = {
+  citation: "Garthe I et al. 2011, Int J Sport Nutr Exerc Metab",
+  doi: "10.1123/ijsnem.21.2.97",
+  pmid: "21558571",
+  strength: "moderate",
+};
 const forge = (what: string): Source => ({
   citation: `Ngưỡng tự đặt của Forge: ${what}`,
   strength: "heuristic",
@@ -199,9 +217,17 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Bài này đang chững: e1RM không tăng được 1% qua ít nhất 3 lần tập gần nhất, trong 14 ngày trở lên, dù bạn tập đủ ít nhất 80% số buổi. " +
       "Khi bài bị chững, Forge trước tiên giảm tạ 10% rồi tập lên lại. Nếu bài vẫn chững, Forge đổi sang một biến thể khác của bài. " +
+      "Khi bạn đang giảm cân, e1RM đi ngang được tính là giữ sức tốt, nên Forge không giảm tạ hay đổi bài vì lý do đó. " +
+      "Forge chỉ giảm tạ 10% khi cả 3 lần tập gần nhất đều thấp hơn mức thường đạt trước đó (trung vị) ít nhất 5%, và không đổi bài. " +
+      "1RM đo lại thường lệch khoảng 4%, nên mức giảm nhỏ hơn có thể chỉ là nhiễu. " +
       "Khi ít nhất 2 bài chính chững cùng lúc, kèm đau khớp hoặc mệt nhiều, Forge có thể cho giảm tải sớm hơn lịch. " +
       "Hãy để ý cả giấc ngủ và ăn uống, vì hồi phục kém cũng làm bài chững.",
-    sources: [forge("chững khi e1RM tăng dưới 1% qua 3 lần tập trong 14 ngày")],
+    sources: [
+      GRGIC,
+      forge(
+        "chững khi e1RM tăng dưới 1% qua 3 lần tập trong 14 ngày; khi giảm cân chỉ giảm tạ 10% khi 3 lần tập liền đều thấp hơn trung vị các lần tập trước đó từ 5%, không đổi bài",
+      ),
+    ],
   },
   "break.return": {
     titleVi: "Quay lại sau thời gian nghỉ",
@@ -271,6 +297,16 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "RIR được để cao hơn khi giảm tải, khi mới quay lại sau nghỉ, ở hiệp hiệu chỉnh, hoặc khi bạn đang tập ở cường độ vừa. " +
       "Tập càng gần lúc hết sức thì cơ thường phát triển hơn, còn sức mạnh ít phụ thuộc RIR trong một dải rộng.",
     sources: [ROBINSON],
+  },
+  "progress.cut_expectation": {
+    titleVi: "Giảm cân mà vẫn giữ sức",
+    bodyVi:
+      "Murphy 2022: thâm hụt khoảng 500 kcal/ngày làm mất mức tăng khối nạc khi tập tạ, nhưng sức mạnh vẫn tăng tương đương. " +
+      "Garthe 2011: nhóm giảm khoảng 0,7%/tuần tăng khối nạc khoảng 2%, nhóm giảm khoảng 1%/tuần thì không. " +
+      "Giữ được mức tạ là kết quả tốt. " +
+      "Vì vậy khi bạn đang giảm cân, Forge không giảm tạ hay đổi bài chỉ vì e1RM đi ngang. " +
+      "Tốc độ giảm mục tiêu của bạn là {rate}% cân nặng mỗi tuần.",
+    sources: [MURPHY, GARTHE_2011],
   },
 };
 

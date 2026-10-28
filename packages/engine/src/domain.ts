@@ -66,6 +66,7 @@ export const ALL_RULE_IDS = [
   "equipment.missing",
   "screening.see_doctor",
   "rir.target",
+  "progress.cut_expectation",
 ] as const;
 
 export type RuleId = (typeof ALL_RULE_IDS)[number];

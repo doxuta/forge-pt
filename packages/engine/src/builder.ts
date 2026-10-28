@@ -16,7 +16,7 @@ import type {
   Reason,
   TemplateKey,
 } from "./domain.ts";
-import { applyDeload, breakAdjustment } from "./fatigue.ts";
+import { applyDeload, breakAdjustment, type StallAction } from "./fatigue.ts";
 import { type LastPerformance, nextPrescription } from "./progression.ts";
 import { rankSubstitutes, type SubstitutionContext } from "./substitution.ts";
 import { TEMPLATES } from "./templates.ts";
@@ -45,7 +45,7 @@ export interface BuildSessionInput {
   breakDays: number | null;
   moderateOnly: boolean;
   /** Keyed by itemKey; ignored in a deload week. */
-  stallActions: ReadonlyMap<string, "reduce" | "swap">;
+  stallActions: ReadonlyMap<string, StallAction>;
 }
 
 const PLYO = { exercises: 2, sets: 3, reps: [3, 5] as [number, number] };
@@ -258,7 +258,12 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       ...shell,
       sets: repeat(repRange, rir, loadKg),
       substitutes: [],
-      reasons: [...kept, ...(override ?? [])],
+      reasons: [
+        ...kept,
+        ...(override ?? []),
+        // A flat lift on a cut keeps its prescription; the card says why it is not a stall.
+        ...(stall === "keep" ? [{ ruleId: "progress.cut_expectation" } as const] : []),
+      ],
     };
   };
   let exercises = drafts.map(plan);
