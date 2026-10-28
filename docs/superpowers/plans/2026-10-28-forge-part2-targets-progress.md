@@ -8,7 +8,7 @@
 
 **Tech Stack:** Như Phần 1. Không thêm thư viện; biểu đồ là SVG inline.
 
-**Spec:** `docs/superpowers/specs/2026-10-28-forge-design.md` (§7.2, §7.3, §7.6–7.8, §8.1, §8.2, §8.5, §8.7, §12, §14, §15), sau khi Task 1 sửa theo quyết định của chủ dự án ngày 2026-10-28 và 2026-10-29. Nghiên cứu: `docs/research/02-thuat-toan-dua-tren-bang-chung.md` §1.1–1.6, §2.1–2.2, §3.2–3.3, §4.4–4.6, §5.4, §5.8 và danh sách tài liệu tham khảo từ dòng 1009. Mọi con số, công thức và ca mẫu các task cần đều chép trong plan này (mục "Định nghĩa và hằng số"). Ngoài Task 1 Step 0 (chép hai ghi chú nghiên cứu của phiên lập plan vào `docs/research/raw/`), không task nào cần file ngoài repo. Các số mẫu W1–W12, V1–V5, E1–E4, T1–T8, P1–P4 đã được tính lại độc lập và khớp; đợt điều chỉnh 2026-10-29 tính lại T5, T7, P4 và W5 bằng script, và thêm D1–D5 (bộ chỉnh tuần khi lượng ăn lệch chỉ tiêu, cân có nhiễu, mép khoảng ±15%).
+**Spec:** `docs/superpowers/specs/2026-10-28-forge-design.md` (§7.2, §7.3, §7.6–7.8, §8.1, §8.2, §8.5, §8.7, §12, §14, §15), sau khi Task 1 sửa theo quyết định của chủ dự án ngày 2026-10-28 và 2026-10-29. Nghiên cứu: `docs/research/02-thuat-toan-dua-tren-bang-chung.md` §1.1–1.6, §2.1–2.2, §3.2–3.3, §4.4–4.6, §5.4, §5.8 và danh sách tài liệu tham khảo từ dòng 1009. Mọi con số, công thức và ca mẫu các task cần đều chép trong plan này (mục "Định nghĩa và hằng số"). Ngoài Task 1 Step 0 (chép hai ghi chú nghiên cứu của phiên lập plan vào `docs/research/raw/`), không task nào cần file ngoài repo. Các số mẫu W1–W12, V1–V5, E1–E4, T1–T8, P1–P4 đã được tính lại độc lập và khớp; đợt điều chỉnh 2026-10-29 tính lại T5, T7, P4 và W5 bằng script, và thêm D1–D5 (bộ chỉnh tuần khi lượng ăn lệch chỉ tiêu, cân có nhiễu, mép khoảng ±15%); ruling P4 thêm D6–D8 (người khó tăng cân có mức duy trì thật cao hơn công thức).
 
 **Yêu cầu của chủ dự án (2026-10-28), nguyên văn:** "làm đơn giản thôi, quan trọng là logic mỗi ngày phải ăn target bao nhiêu calo, bài tập gì tập bao lâu cho chuẩn khoa học và tuần này tập gì, kỳ vọng tăng tiến ra sao, check in cân nặng ra sao", rồi "Không ghi món. Làm Phần 2 theo đề xuất: chỉ tiêu calo/đạm, check-in cân nặng, check-in tuần tự chỉnh calo theo xu hướng cân, màn Tuần này, kỳ vọng tăng tiến."
 
@@ -43,6 +43,12 @@
    - `palMax` 2,4 → 2,1; ăn dư tối đa 20% → 10%; đạm và béo giữ như spec §8.1;
    - T5, T7 và P4 tính lại;
    - vẫn là lựa chọn của Claude: "gầy", "thâm hụt nhẹ" 0,25%/tuần, đạm tối đa 0,8 g/kg khi có bệnh thận.
+6. **Người khó tăng cân vượt được mép trên** (ruling P4, 2026-10-29). Chủ dự án muốn tăng cân, tăng cơ và đốt calo nhanh; mức duy trì thật của anh có thể cao hơn ước tính công thức quá 15%. Trước đây, người như vậy dù ăn đúng chỉ tiêu vẫn bị giữ ở mép trên và sụt cân (D7: −0,34%/tuần).
+   - Mép dưới giữ nguyên: E không bao giờ dưới 0,85 lần ước tính; trần thâm hụt vẫn đo trên `max(E, ước tính)`.
+   - Mép trên: E chỉ vượt 1,15 lần ước tính trong tuần người dùng trả lời "Gần đúng". Tuần không trả lời, hoặc trả lời "Ít hơn"/"Nhiều hơn", vẫn giữ như cũ (dừng ở mép kèm "Kiểm tra lại", hoặc `intake_off`). Mép của tuần không trả lời là mức lớn hơn giữa 1,15 lần ước tính và E của tuần "Gần đúng" gần nhất.
+   - Trần ăn dư đo trên `min(E, max(ước tính, E của tuần "Gần đúng" gần nhất))`: mức duy trì đã được xác nhận thì trần là 1,1·E. Bước tối đa vẫn ±150 kcal/tuần.
+   - Mô phỏng ghim số D6–D8, cộng D1 khi trả lời "Gần đúng" mỗi tuần (mép dưới vẫn giữ, các dòng y hệt D1); mọi số ghim cũ không đổi (không test cũ nào trả lời "Gần đúng").
+   - Task 1 (spec §7.7, §21), Task 2, 3, 5, 8, 12; Review Focus #6.
 
 Goal, Architecture và Spec ở đầu plan cập nhật theo các mục trên.
 
@@ -129,7 +135,7 @@ export const WEIGHT = { minKg: 30, maxKg: 250, alpha: 0.1, outlierKg: 2.5, outli
 export const CHECKIN = {
   gain: 0.4, stepKcal: 150, deadBandKcal: 50, windowDays: 28, minSpanDays: 14,
   minLast7: 4, minPoints: 8, gapDays: 7, transitionDays: 7, largeChangeKcal: 300,
-  maintenanceBand: 0.15, // learned maintenance stays within ±15 % of the formula estimate [Claude]
+  maintenanceBand: 0.15, // learned maintenance stays within ±15 % of the formula estimate [Claude]; above it only in a week answered "Gần đúng" (ruling P4)
 } as const;
 export const WAIST = { minCm: 10, maxCm: 300, confirmCm: 3, confirmDays: 35, remindDays: 14 } as const; // [Claude] confirmDays covers the 2–4-week cadence the guidance asks for
 export const WARNING = { fastLossPct: 1.5, fastLossLowBmiPct: 1.0, lowBmi: 20, atFloorEvaluations: 3, fastLossEvaluations: 2 } as const;
@@ -165,16 +171,16 @@ export const E1RM_GAIN_PCT_4W = { novice: [2, 8], intermediate: [1, 4], advanced
 - **`maxDeficit(E)`:**
   - bằng 0 khi có `noCalorieDeficit`, hoặc khi giảm cân với BMI < 18,5;
   - ngược lại là `min(0.25E, 750, (gầy || goal !== "lose") ? 500 : ∞, deficitCapMild ? 2.75W : ∞)`.
-- **Chuỗi kẹp `clampTarget(raw, { maintenanceKcal: E, prevKcal, exemptStep, ctx, priorKcal? })`**, chạy đúng thứ tự:
+- **Chuỗi kẹp `clampTarget(raw, { maintenanceKcal: E, prevKcal, exemptStep, ctx, priorKcal?, confirmedKcal? })`**, chạy đúng thứ tự (`confirmedKcal`, mặc định 0: E của dòng `weekly` gần nhất mà người dùng đã trả lời "Gần đúng", xem `confirmedKcal(records)` ở Task 5):
   1. (a) Nếu không được miễn và có `prevKcal`: kẹp vào `[prev − 150, prev + 150]`. Ghi nhãn `step`.
   2. (b) `T ≥ Eref − maxDeficit(Eref)`, với `Eref = max(E, priorKcal ?? maintenancePrior(ctx).kcal)`. Ghi nhãn `deficit`.
      - Trần thâm hụt đo trên mức lớn hơn giữa mức duy trì đang dùng và ước tính theo công thức.
      - Lý do: mức duy trì học được bị kéo xuống khi người dùng ăn nhiều hơn chỉ tiêu mà không báo. Nếu sau đó họ ăn đúng chỉ tiêu, thâm hụt so với ước tính công thức vẫn không vượt min(25%, 750 kcal).
      - Ước tính công thức tính ở cân lưu trên dòng chỉ tiêu (`inputs.weightKg`, như macro ở quyết định số 6), không ở cân của hôm nay. `targetsView` truyền `priorKcal` đó khi kẹp lại lúc đọc. Nếu không, xu hướng cân nhích 0,05 kg giữa tuần cũng đủ đẩy mức neo qua mốc làm tròn 10 kcal: 2100 thành 2110, và thay đổi của tuần cùng nút Hoàn tác biến mất. Gầy và sàng lọc vẫn lấy theo `ctx` hôm nay.
-  3. (c) `T ≤ 1.1·min(E, priorKcal ?? maintenancePrior(ctx).kcal)`. Ghi nhãn `surplus`. Đối xứng với (b): mức duy trì học được bị đẩy lên khi người dùng ăn ít hơn chỉ tiêu mà không báo; nếu sau đó họ ăn đúng chỉ tiêu, phần ăn dư so với ước tính công thức vẫn không vượt 10%.
+  3. (c) `T ≤ 1.1·Es`, với `Es = min(E, max(priorKcal ?? maintenancePrior(ctx).kcal, confirmedKcal))`. Ghi nhãn `surplus`. Đối xứng với (b): mức duy trì học được bị đẩy lên khi người dùng ăn ít hơn chỉ tiêu mà không báo; nếu sau đó họ ăn đúng chỉ tiêu, phần ăn dư so với ước tính công thức vẫn không vượt 10%. Ngoại lệ (ruling P4): phần E đã được xác nhận bằng câu trả lời "Gần đúng" được tin, nên với `confirmedKcal ≥ E` trần là 1,1·E.
   4. (d) `T ≥ sàn` (nam 1500, nữ 1200). Ghi nhãn `floor`. Sàn luôn thắng, kể cả (a) và (c).
 
-  Trả về `lo = max(Eref − maxDeficit(Eref), sàn)`, `hi = 1.1·min(E, prior)` và danh sách `bound` các bước đã thật sự đổi giá trị (theo thứ tự trên). `clampTarget` không làm tròn; nơi gọi làm tròn `round10` đúng một lần ở cuối, nên một giới hạn có thể lệch tối đa 5 kcal.
+  Trả về `lo = max(Eref − maxDeficit(Eref), sàn)`, `hi = 1.1·Es` và danh sách `bound` các bước đã thật sự đổi giá trị (theo thứ tự trên). `clampTarget` không làm tròn; nơi gọi làm tròn `round10` đúng một lần ở cuối, nên một giới hạn có thể lệch tối đa 5 kcal.
 - **Macro** (`T` là chỉ tiêu đã làm tròn):
   - `refKg = BMI < 30 ? W : 25 × (H/100)²`;
   - g đạm mỗi kg: 0.8 nếu `noHighProtein`; ngược lại 2.4 nếu `r < 0` và gầy, 2.0 nếu `r < 0`, còn lại 1.6;
@@ -207,7 +213,7 @@ trendRate(series): D = last point; P = point at D − 14 days; null if P is miss
 
 ### Bộ chỉnh tuần chỉ theo xu hướng cân (Task 5)
 
-**Mô hình.** Không có nhật ký ăn, nên lượng ăn được xấp xỉ bằng chỉ tiêu đã áp dụng hằng ngày. `E` là "mức duy trì theo cách bạn bám chỉ tiêu"; đây là chế độ dự phòng mà research 02 §1.4 gọi là "phương trình + huấn luyện chỉ theo xu hướng cân". Giả định "ăn bằng chỉ tiêu" sai khi người dùng ăn lệch mà không báo; ba chốt chặn là câu hỏi tự báo ăn (`intake_off`), khoảng ±15% quanh ước tính công thức (`recheck`) và trần thâm hụt đo trên `max(E, ước tính công thức)` (bước (b) của chuỗi kẹp). `targetAt(records, d)` = `targetKcal` của dòng chưa hoàn tác mới nhất (theo thứ tự chèn) có `effectiveFrom ≤ d`.
+**Mô hình.** Không có nhật ký ăn, nên lượng ăn được xấp xỉ bằng chỉ tiêu đã áp dụng hằng ngày. `E` là "mức duy trì theo cách bạn bám chỉ tiêu"; đây là chế độ dự phòng mà research 02 §1.4 gọi là "phương trình + huấn luyện chỉ theo xu hướng cân". Giả định "ăn bằng chỉ tiêu" sai khi người dùng ăn lệch mà không báo; ba chốt chặn là câu hỏi tự báo ăn (`intake_off`), khoảng ±15% quanh ước tính công thức (`recheck`) và trần thâm hụt đo trên `max(E, ước tính công thức)` (bước (b) của chuỗi kẹp). Mép trên của khoảng chỉ mở khi người dùng trả lời rõ "Gần đúng" (ruling P4); mép dưới và trần thâm hụt không bao giờ mở. `targetAt(records, d)` = `targetKcal` của dòng chưa hoàn tác mới nhất (theo thứ tự chèn) có `effectiveFrom ≤ d`.
 
 ```
 evaluateWeek({ monday: m, records, weighIns, ctx, intake = {} })   // m = Monday "YYYY-MM-DD"; intake: answers keyed by the Monday of the week they describe;
@@ -229,17 +235,22 @@ s    = huberSlope(pts as { t: daysBetween(start, day), y: kg })   // kg/day
 Tbar = mean of targetAt(records, d) for d in [first.day, last.day − 1]  // intake on d moves weight d → d+1
 Ehat = Tbar − 7700·s
 E    = Math.round(prev.E + 0.4·(Ehat − prev.E))
-P    = maintenancePrior(ctx).kcal; bandLow = Math.round(0.85·P); bandHigh = Math.round(1.15·P)
-Ec   = min(bandHigh, max(bandLow, E))             // the learned maintenance stays within ±15 % of the formula estimate
+P    = maintenancePrior(ctx).kcal; bandLow = Math.round(0.85·P)
+confirmed = intake[m − 7] is "about"              // answered "Gần đúng"; an unanswered week is not confirmed (ruling P4)
+Ev   = confirmedKcal(records)                      // E of the newest live weekly row with inputs.intake = "about", else 0
+bandHigh = max(Math.round(1.15·P), Ev)             // never below the maintenance earlier answers vouched for
+Ec   = min(confirmed ? ∞ : bandHigh, max(bandLow, E))   // the lower edge always holds; the upper one only without a "Gần đúng"
+if confirmed: Ev = Ec
 b    = balanceKcal(effectiveRate(ctx), ctx.weightKg)  // ctx.weightKg: the caller passes round2(trend at the last weigh-in before m)
-{ kcal: Tc, lo, hi, bound } = clampTarget(Ec + b, { maintenanceKcal: Ec, prevKcal: prev.T, exemptStep: false, ctx })
+{ kcal: Tc, lo, hi, bound } = clampTarget(Ec + b, { maintenanceKcal: Ec, prevKcal: prev.T, exemptStep: false, ctx, confirmedKcal: Ev })
 if Ec ≠ E → "recheck", T = max(prev.T, round10(Tc))   // at the band edge the target never goes down; it may still rise
 else if round10(Tc) = prev.T or (|Tc − prev.T| < 50 and lo ≤ prev.T ≤ hi) → "on_track", T = prev.T   (E still updates; never an "adjusted" row with from = to)
 else → "adjusted", T = round10(Tc)
 the row stores maintenanceKcal = Ec; largeChangeDay = |T − prev.T| > 300 ? m : lcd
 inputs = { windowStart: start, points, spanDays, slopeKgPerWeek: round3(7s), ratePct: round2(700s / ctx.weightKg),
            meanTargetKcal: round1(Tbar), estimateKcal: Math.round(Ehat), weightKg: ctx.weightKg, bound: bound.join(",") }
-         + { priorKcal: P, bandLow, bandHigh } on a "recheck" row
+         + { priorKcal: P, bandLow, bandHigh } on a "recheck" row (bandHigh: the edge actually used)
+         + { intake: "about" } when confirmed (this is what confirmedKcal looks for)
 
 huberSlope: weights 1 → weighted least squares (a, b); repeat ≤ 50 times:
   r = y − (a + b·t); s = max(0.3, 1.4826·median|r|); c = 1.345·s; w = |r| ≤ c ? 1 : c/|r|; refit
@@ -250,7 +261,7 @@ huberSlope: weights 1 → weighted least squares (a, b); repeat ≤ 50 times:
 
 - **`startRecord(ctx, today)`:** dùng khi user chưa có dòng nào. `E = E0`, `T = initialTarget(ctx).kcal` (tức `round10(clampTarget(E0 + b, { maintenanceKcal: E0, prevKcal: null, exemptStep: true, ctx }).kcal)`), `largeChangeDay = today`, `status = "calibrating"`, `inputs = { readyFrom: mondayOnOrAfter(addDays(today, 21)), weightKg }`; có `noCalorieDeficit` thì đóng băng như trên, với `E = E0` vì chưa có `prev`.
 - **`goalChangeRecord(records, ctx, today)`:** dùng khi `goal` hoặc `ratePctPerWeek` của hồ sơ khác ảnh chụp trên dòng chưa hoàn tác mới nhất.
-  - Giữ `E` của dòng đó; `T = round10(clampTarget(E + b mới, { maintenanceKcal: E, prevKcal: prev.T, exemptStep: true, ctx }).kcal)`.
+  - Giữ `E` của dòng đó; `T = round10(clampTarget(E + b mới, { maintenanceKcal: E, prevKcal: prev.T, exemptStep: true, ctx, confirmedKcal: confirmedKcal(records) }).kcal)`.
   - Có hiệu lực từ hôm nay, `largeChangeDay = today`, `status = "calibrating"`, `inputs = { readyFrom: mondayOnOrAfter(addDays(today, 21)), weightKg }`.
   - Hai lần đổi trong cùng một ngày gộp vào một dòng.
 - **Hoàn tác:** chỉ được khi dòng `weekly` của tuần này có `status = "adjusted"`, là dòng mới nhất (tính cả dòng đã hoàn tác), và chỉ tiêu kẹp lại khi đọc vẫn bằng `targetKcal` của dòng đó (xem `targetsView`).
@@ -260,7 +271,7 @@ huberSlope: weights 1 → weighted least squares (a, b); repeat ≤ 50 times:
 - **Tự báo lượng ăn** ("Tuần qua bạn ăn so với chỉ tiêu thế nào?": Ít hơn `less` / Gần đúng `about` / Nhiều hơn `more`):
   - Hỏi trong khối check-in của Tuần này, về tuần ngay trước tuần hiện tại (`m − 7`).
   - Chỉ hỏi khi tuần hiện tại đã có dòng `weekly` và trạng thái hiển thị không phải `paused_screening`.
-  - Mỗi tuần được hỏi lưu một câu trả lời, đổi lại được. Không trả lời thì coi là `about`, và màn hình nói rõ như vậy.
+  - Mỗi tuần được hỏi lưu một câu trả lời, đổi lại được. Không trả lời thì coi là `about` cho cửa sổ cân, và màn hình nói rõ như vậy. Riêng mép trên của khoảng ±15% chỉ mở khi có câu trả lời "Gần đúng" thật (ruling P4); khi mức duy trì dừng ở mép trên, màn hình mời người dùng trả lời.
   - Lưu xong, nếu dòng `weekly` của tuần này là dòng mới nhất (theo `id`) và chưa hoàn tác, API tính lại đúng dòng đó bằng `evaluateWeek` với các câu trả lời đã lưu rồi ghi đè tại chỗ (giữ `id`).
   - Ngược lại (đã Hoàn tác, hoặc đã đổi mục tiêu sau dòng đó) thì chỉ lưu câu trả lời. Câu trả lời vẫn loại tuần đó khỏi các cửa sổ sau.
 - **Mỗi tuần một lần, không chỉnh bù:** mỗi tuần chỉ đánh giá khi chưa có dòng nào, kể cả dòng đã hoàn tác, mang `weekStart` của tuần đó. Tuần không mở app thì không có dòng, không chỉnh bù, và không bao giờ cộng dồn n × 150 (W11).
@@ -311,12 +322,14 @@ band at t = 4, 8, 12 weeks only: { weeks, low: goal = lose ? max(c − h, 18.5·
     - Ở mép, chỉ tiêu không bao giờ giảm (giữ, theo brief). Chỉ tiêu vẫn có thể tăng nếu chuỗi kẹp đòi; lần tăng đó hiện như thay đổi của tuần nhưng không có Hoàn tác, vì hoàn tác sẽ trả lại thâm hụt lớn hơn (lệch có chủ ý so với spec §7.7 "kèm nút Hoàn tác").
     - Giữ cứng cả hai phía thì sai: người ăn đúng chỉ tiêu mà mức duy trì thật 3400 (công thức 2801) bị giữ ở 2510, thiếu 890 kcal so với mức duy trì thật, vượt trần 750.
     - Không có mép trên cũng sai: người tăng cân ăn 2400 kcal mà không báo bị đẩy chỉ tiêu 2720 → 3700 sau 14 tuần; có mép trên thì E dừng ở 1,15 lần ước tính, và trần ăn dư đo trên min(E, ước tính) giữ chỉ tiêu ≤ 1,1 lần ước tính (2810 với T5).
-    - Đường nâng cấp: người ăn đúng mà công thức lệch quá 15% sẽ đứng ở mép (W5). Khi có vài câu trả lời "Gần đúng" liên tiếp thì dời tâm khoảng về E học được.
+    - **Mép trên mở theo câu trả lời "Gần đúng"** (ruling P4). Tuần trả lời "Gần đúng" thì E học được không bị kẹp trên; mép dưới vẫn kẹp. Tuần không trả lời giữ mép trên ở `max(1,15·P, E của tuần "Gần đúng" gần nhất)`. Như vậy E không bị kéo về 1,15·P chỉ vì một tuần quên trả lời; nếu kéo về, khoảng sẽ đẩy E xuống, trái với ruling chỉ chặn trôi xuống ở mép dưới.
+    - D6: người khó tăng cân (công thức 2900, mức thật 3400, mục tiêu +0,25%/tuần) ăn đúng chỉ tiêu và trả lời "Gần đúng": chỉ tiêu 3080 → 3380 (qua 3335 = 1,15·2900) ở 11-30 rồi 3530; E qua mép từ 12-14 và tới 3389; xu hướng cân từ −0,46 thành +0,17%/tuần. Chưa đúng +0,25: 3530 thấp hơn E + b ≈ 3575 khoảng 45 kcal, nằm trong vùng chết 50 kcal của `on_track` (cùng kiểu W1 dừng ở 2100). Cùng người đó với luật cũ, hoặc khi để trống (D7), dừng ở 3170 kèm "Kiểm tra lại" và sụt 0,34%/tuần.
+    - Giá phải trả: người ăn ít hơn chỉ tiêu mà vẫn trả lời "Gần đúng" lại bị đẩy lên. Với H ăn 2700 khi mức thật 2900, chỉ tiêu tăng khoảng 90 kcal mỗi tuần, 3080 → 4240 sau 14 tuần (mô phỏng, không ghim). Trả lời "Ít hơn" thì giữ nguyên (D8); để trống thì dừng ở mép trên 3170. Bước ±150 vẫn giới hạn tốc độ trôi; trần ăn dư 1,1·E không chặn được vì E cũng trôi.
 11. **Trần thâm hụt đo trên `max(E, ước tính công thức)`** (2026-10-29).
     - Chỉ có khoảng ±15% thì chưa đủ an toàn. Mô phỏng người ăn nhiều hơn chỉ tiêu khi công thức đúng: chỉ tiêu đi xuống 1980 trong khoảng, ăn đúng 1980 là thâm hụt 821 kcal so với 2801, vượt 25%.
     - Có neo thì chỉ tiêu không bao giờ dưới `P − maxDeficit(P)` (với user A: 2801 − 700 = 2101; sai số làm tròn ≤ 5 kcal), dù E học được thấp tới đâu.
     - Giá phải trả: người ăn đúng chỉ tiêu mà mức duy trì thật thấp hơn `P − maxDeficit(P) + |b|` giảm chậm hơn mục tiêu. Với user A ở 0,5%/tuần là thấp hơn công thức trên ~9% (W5: dừng ở 2100–2110 thay vì 1760); ở 1%/tuần thì mọi người có mức duy trì thật dưới công thức đều bị ảnh hưởng (mức thật 0,955P ≈ 2675 chỉ được thâm hụt 574 thay vì 669). Mifflin ước tính cao hơn trung bình nhóm người Việt khoảng 3,5–5% (`docs/research/raw/part2-formulas.md`), nên đây là trường hợp thường gặp, không hiếm. Với W1–W4b (thấp hơn 10,7%), mọi số ghim không đổi: mức neo (khoảng 2075–2098 khi cân giảm dần) chỉ chạm bên trong vùng chết 50 kcal quanh 2100.
-    - Người tăng cân có mức duy trì thật cao hơn công thức sẽ tăng chậm hơn mục tiêu (cùng kiểu W5), vì trần ăn dư ở bước (c) đo trên `min(E, ước tính công thức)`.
+    - Người tăng cân có mức duy trì thật cao hơn công thức sẽ tăng chậm hơn mục tiêu (cùng kiểu W5) khi không trả lời, vì trần ăn dư ở bước (c) đo trên `min(E, ước tính công thức)`. Trả lời "Gần đúng" thì trần đo trên E (ruling P4, D6); kể cả tuần "Gần đúng" mà E còn trong khoảng, trần ăn dư cũng đo trên E (D6 11-23: 3230 thay vì 3180).
 12. **Luật chững khi giảm cân** (Task 16): ngưỡng "giảm thật" là cả 3 lần tập gần nhất thấp hơn trung vị các lần tập trước đó trong cửa sổ từ 5% trở lên.
     - 5% lớn hơn sai số đo lại 1RM (Grgic 2020: trung vị 4,2%) và trùng mốc "hiệu suất giảm ≥ 5%" của research 02 §5.8.
     - So với mức cao nhất thì một người đi ngang với nhiễu 4% bị giảm tạ nhầm 11–19% mỗi lần xét (6–9 điểm); so với trung vị thì dưới 2%.
@@ -325,9 +338,10 @@ band at t = 4, 8, 12 weeks only: { weeks, low: goal = lose ? max(c − h, 18.5·
     - Đếm bài chững cho giảm tải phản ứng giữ như Phần 1.
 13. **RIR bắt buộc** (Task 15): chỉ khoá nút với `LoadKind` `external`; có dòng nhắc nối bằng `aria-describedby`, nên trình đọc màn hình nói lý do nút đang khoá.
 
-**Đã chốt (ruling P3, 2026-10-29)** (Task 1 ghi vào spec §21). Các số trước đây chờ chủ dự án nay theo spec:
+**Đã chốt (ruling P3 và P4, 2026-10-29)** (Task 1 ghi vào spec §21). Các số trước đây chờ chủ dự án nay theo spec, cộng một quyết định của chủ dự án về mép trên:
 
 - `palMax` 2,1 (spec §8.1). Chỉ người "Lao động nặng" bị ảnh hưởng: T7 giảm từ 4220 xuống 3900 kcal.
+- (Ruling P4) Khoảng ±15% chỉ chặn trôi xuống: mép dưới 0,85 lần ước tính và trần thâm hụt đo trên `max(E, ước tính)` luôn giữ; mép trên chỉ mở trong tuần trả lời "Gần đúng", và khi đó trần ăn dư đo trên E. Bước tối đa ±150 kcal/tuần giữ nguyên.
 - `surplusShare` 0,1 (spec: "ăn dư 5–10%"). Người mới tăng 0,5%/tuần chạm trần 10% (T5: 2810 kcal thay vì 2880).
 - Đạm theo spec §8.1: 1,6 / 2,0 / 2,4 g/kg (2,4 khi gầy và đang giảm cân). Thẻ ghi rõ mức này vượt khuyến nghị dài hạn tối đa 2 g/kg của Viện Dinh dưỡng.
 - Béo 27% năng lượng (spec). Thẻ ghi rõ trần 25% của Viện Dinh dưỡng.
@@ -351,6 +365,7 @@ Vẫn là lựa chọn của Claude, mỗi mục đổi được bằng một h�
    Test: Task 4, Task 5 (W7, W8), Task 10, Task 13.
 4. **Sàng lọc đổi giữa tuần** (mang thai, cho con bú), hoặc không có hay hỏng hàng sàng lọc: lần GET kế tiếp đã không còn thâm hụt, không đợi tới thứ Hai. Thiếu hàng hoặc `limits: []` thì coi như không giới hạn. Test: Task 8.
 5. **Đổi mục tiêu hoặc tốc độ giữa tuần**, kể cả đổi hai lần trong một ngày: chỉ tiêu mới có hiệu lực ngay, không bị trần ±150; Hoàn tác của tuần bị khoá; 3 tuần sau mới chỉnh tiếp. Câu trả lời "Tuần qua bạn ăn so với chỉ tiêu thế nào?" đến sau Hoàn tác hoặc sau khi đổi mục tiêu: chỉ được lưu, không làm lại dòng đã hoàn tác, và đổi câu trả lời qua lại cho cùng một kết quả. Test: Task 8 (đổi mục tiêu, Hoàn tác, câu trả lời sau Hoàn tác, câu trả lời sau khi đổi mục tiêu), Task 5 (W9).
+6. **Mép trên chỉ mở bằng "Gần đúng"** (ruling P4): mọi lời gọi `clampTarget` truyền `confirmedKcal(records)`, kể cả lần kẹp lại khi đọc; bỏ sót thì chỉ tiêu đã được xác nhận bị kéo về 1,1 lần ước tính và thay đổi của tuần biến mất. Mép dưới và trần thâm hụt không đổi. Test: Task 3 (kẹp ăn dư), Task 5 (D6–D8, view của D6), Task 12 (lời mời ở mép trên).
 
 ---
 
@@ -361,7 +376,7 @@ Vẫn là lựa chọn của Claude, mỗi mục đổi được bằng một h�
 - Modify: `docs/superpowers/plans/2026-10-28-forge-roadmap.md`
 - Create: `docs/research/raw/part2-evidence.md`, `docs/research/raw/part2-formulas.md` (Step 0)
 
-**Interfaces:** Không có code. Mỗi chỗ sửa trong spec đánh dấu **[Chủ dự án 2026-10-28]** (theo brief), **[Chủ dự án 2026-10-29]** (RIR bắt buộc) hoặc **[Claude, Phần 2]**.
+**Interfaces:** Không có code. Mỗi chỗ sửa trong spec đánh dấu **[Chủ dự án 2026-10-28]** (theo brief), **[Chủ dự án 2026-10-29]** (RIR bắt buộc; mép trên mở bằng "Gần đúng", ruling P4) hoặc **[Claude, Phần 2]**.
 
 - [ ] **Step 0: Chép ghi chú nghiên cứu vào repo.** Chép `/private/tmp/claude-501/-Users-xuantai/e5f968c9-4906-4b7b-968a-2f119c6dcc3d/scratchpad/part2-facts-evidence.md` thành `docs/research/raw/part2-evidence.md`, và `part2-facts-formulas.md` cùng thư mục thành `docs/research/raw/part2-formulas.md`. Đây là thư mục tạm của phiên lập plan: thiếu file thì dừng và báo người điều phối, không viết lại từ trí nhớ. Kiểm tra: `part2-evidence.md` chứa DOI của TURICCHI, BHUTANI, THOMAS_2014, KRAEMER, GRGIC, LATELLA và BENITO trong bảng nguồn của Task 2 (`grep -c` mỗi DOI ≥ 1).
 - [ ] **Step 1: Sửa spec**
@@ -375,7 +390,7 @@ Vẫn là lựa chọn của Claude, mỗi mục đổi được bằng một h�
   | §7.3 | Sau "nhập số lần thực tế và 'còn mấy lần nữa' (RIR)" thêm: "Bài có tạ bắt buộc chọn RIR (một chạm 0–5+) trước khi bấm Xong hiệp; bài tự trọng lượng và bật nhảy thì không bắt buộc [Chủ dự án 2026-10-29]." |
   | §7.5, §8.4 | Thêm dòng đầu: "Để sau, không làm trong v1." |
   | §7.6 | Thêm: "Phần 2 làm riêng phần cân nặng: một lần cân cho mỗi ngày theo giờ Việt Nam, cân lại trong ngày thì thay số cũ." |
-  | §7.7 | Tiêu đề "(tối Chủ nhật — [Claude])" → "(lần mở app đầu tiên từ thứ Hai — [Claude, Phần 2])". Bỏ "calo trung bình và mức tuân thủ". "TDEE ước tính" → "mức duy trì ước tính theo xu hướng cân". Thời điểm → "tính ở lần mở app đầu tiên từ thứ Hai 00:00 (+07), dùng cân tới hết Chủ nhật; tuần không mở app thì không chỉnh bù". Thêm: "Câu hỏi một chạm 'Tuần qua bạn ăn so với chỉ tiêu thế nào?' (Ít hơn / Gần đúng / Nhiều hơn; không trả lời thì coi là gần đúng). Ít hơn hoặc nhiều hơn thì giữ chỉ tiêu và không dùng cân của tuần đó để chỉnh. Mức duy trì học được nằm trong ±15% ước tính theo công thức; chạm mép thì không hạ chỉ tiêu và nhờ người dùng kiểm tra lại [Claude, Phần 2]. Khi mức duy trì học được chạm mép trên, lần nâng chỉ tiêu đó hiện như thay đổi của tuần nhưng không có nút Hoàn tác, vì hoàn tác sẽ trả lại thâm hụt lớn hơn [Claude, Phần 2]." |
+  | §7.7 | Tiêu đề "(tối Chủ nhật — [Claude])" → "(lần mở app đầu tiên từ thứ Hai — [Claude, Phần 2])". Bỏ "calo trung bình và mức tuân thủ". "TDEE ước tính" → "mức duy trì ước tính theo xu hướng cân". Thời điểm → "tính ở lần mở app đầu tiên từ thứ Hai 00:00 (+07), dùng cân tới hết Chủ nhật; tuần không mở app thì không chỉnh bù". Thêm: "Câu hỏi một chạm 'Tuần qua bạn ăn so với chỉ tiêu thế nào?' (Ít hơn / Gần đúng / Nhiều hơn; không trả lời thì coi là gần đúng). Ít hơn hoặc nhiều hơn thì giữ chỉ tiêu và không dùng cân của tuần đó để chỉnh. Mức duy trì học được nằm trong ±15% ước tính theo công thức; chạm mép thì không hạ chỉ tiêu và nhờ người dùng kiểm tra lại [Claude, Phần 2]. Mép dưới luôn giữ; mép trên chỉ được vượt trong tuần người dùng trả lời 'Gần đúng' (không trả lời thì vẫn dừng ở mép), và khi mức duy trì cao hơn ước tính đã được xác nhận như vậy thì trần ăn dư 10% đo trên chính mức duy trì đó [Chủ dự án 2026-10-29]. Khi mức duy trì học được chạm mép trên, lần nâng chỉ tiêu đó hiện như thay đổi của tuần nhưng không có nút Hoàn tác, vì hoàn tác sẽ trả lại thâm hụt lớn hơn [Claude, Phần 2]." |
   | §8.1 | Thay các gạch đầu dòng TDEE ban đầu, TDEE thích nghi, tốc độ, giới hạn, sàn bằng nội dung mục "Định nghĩa và hằng số" của plan này (giữ dòng "Không cộng calo hoạt động của Apple…"). |
   | §8.2 | Gạch "Chững": sau "→ deload" thêm "Khi mục tiêu là giảm cân, e1RM đi ngang là thành công: không giảm tạ, không đổi bài. Chỉ khi cả 3 lần tập gần nhất thấp hơn trung vị các lần tập trước đó ít nhất 5% thì giảm tạ 10%, và không đổi bài [Claude, Phần 2]." |
   | §8.5 | "Phát hiện chững cân… ghi ăn ≥ 80%…" → "Không có cảnh báo chững riêng: bộ chỉnh tuần là phản ứng với chững. Tuần đặc biệt (Tết, đám cưới): trả lời 'Nhiều hơn' (hoặc 'Ít hơn') ở câu hỏi 'Tuần qua bạn ăn so với chỉ tiêu thế nào?' thì Forge giữ chỉ tiêu và bỏ các lần cân của tuần đó khỏi mọi lần chỉnh sau. Không trả lời thì các lần cân đó vẫn nằm trong cửa sổ 28 ngày (Huber chỉ giảm ảnh hưởng của vài ngày lệch) [Claude, Phần 2]." |
@@ -386,7 +401,7 @@ Vẫn là lựa chọn của Claude, mỗi mục đổi được bằng một h�
   | §14 | Phần 2 → "Mục tiêu và tiến độ: chỉ tiêu calo/đạm (RMR, PAL, macro, sàn, giới hạn sàng lọc), cân buổi sáng và xu hướng, check-in tuần tự chỉnh calo theo xu hướng cân (kèm câu hỏi ăn so với chỉ tiêu), nhật ký vòng eo, màn Tuần này, màn Tiến độ; RIR bắt buộc cho bài có tạ; giảm cân mà giữ sức không tính là chững". Phần 4 bỏ "TDEE thích nghi, chỉnh calo, phát hiện chững" (đã làm ở Phần 2). |
   | §15 | "Ghi món ≥ 4 ngày/tuần, mỗi món dưới 20 giây" → "Cân ≥ 4 ngày/tuần". |
   | §19 | "Bộ đánh giá tách món làm ở phần 2; ghi món bằng ảnh ở chế độ thử nghiệm" → "Bộ đánh giá tách món làm cùng ghi món (để sau); ghi món bằng ảnh ở chế độ thử nghiệm (để sau)". "Kho khoảng 200 món" → "Kho khoảng 200 món (để sau)". Trong gạch "Nhắc check-in lúc 7:00…", chỉ sửa câu thứ hai: "Check-in tuần vào tối Chủ nhật." → "Check-in tuần tính ở lần mở app đầu tiên từ thứ Hai 00:00 (+07)." |
-  | §21 (mới) | "## 21. Quyết định Phần 2 (2026-10-28, 2026-10-29)": trích nguyên văn hai câu của chủ dự án ở đầu plan này và câu RIR bắt buộc ngày 2026-10-29 (mục "Điều chỉnh"), thứ tự thẩm quyền, danh sách "Đã chốt (ruling P3)" và các lựa chọn của Claude còn đổi được bằng một hằng số. |
+  | §21 (mới) | "## 21. Quyết định Phần 2 (2026-10-28, 2026-10-29)": trích nguyên văn hai câu của chủ dự án ở đầu plan này và câu RIR bắt buộc ngày 2026-10-29 (mục "Điều chỉnh"), thứ tự thẩm quyền, danh sách "Đã chốt (ruling P3 và P4)" và các lựa chọn của Claude còn đổi được bằng một hằng số. |
 
 - [ ] **Step 2: Sửa lộ trình**
   - Hàng 2 thành `| 2 — Mục tiêu và tiến độ | Chỉ tiêu calo/đạm mỗi ngày, cân buổi sáng, check-in tuần tự chỉnh calo theo xu hướng cân, nhật ký vòng eo, màn Tuần này, màn Tiến độ, RIR bắt buộc cho bài có tạ | \`2026-10-28-forge-part2-targets-progress.md\` |`.
@@ -455,15 +470,15 @@ Vẫn là lựa chọn của Claude, mỗi mục đổi được bằng một h�
 |---|---|---|---|---|
 | `energy.maintenance` | Mức duy trì | MIFFLIN, NNR_2023 | `kcal, prior, rmr, pal, low, high` | RMR theo Mifflin-St Jeor nhân hệ số vận động (PAL). NNR 2023 cộng 0,025 vào PAL cho mỗi giờ vận động vừa mỗi tuần; Forge tính giờ tập tạ là vận động vừa và giữ PAL trong khoảng 1,4–2,1. NNR 2023: nhu cầu của từng người có thể lệch ít nhất 2 MJ, khoảng 480 kcal mỗi ngày. "RMR của bạn khoảng {rmr} kcal, PAL {pal}, nên ước tính ban đầu là {prior} kcal." "Ba phương trình Mifflin, Henry và Ganpule cho khoảng {low}–{high} kcal." "Mức duy trì Forge đang dùng là {kcal} kcal." Công thức chỉ đúng trung bình nên Forge chỉnh lại theo xu hướng cân mỗi tuần. Không cộng calo hoạt động của đồng hồ hay Apple. |
 | `energy.rate` | Tốc độ thay đổi cân | HELMS_2014, `forge("giảm tối đa 1% cân nặng/tuần, 0,7% khi gầy; tăng tối đa 0,5%/tuần, 0,25% khi tập trên 3 năm; 7.700 kcal mỗi kg")` | `direction, ratePct, kgPerWeek, balance` | Helms 2014: giảm 0,5–1% cân nặng mỗi tuần giúp người tập tạ giữ cơ. "Mục tiêu của bạn là {direction} khoảng {ratePct}% cân nặng mỗi tuần, tức khoảng {kgPerWeek} kg." "Tốc độ này cần chênh khoảng {balance} kcal mỗi ngày so với mức duy trì." "Với mục tiêu thể trạng đẹp, chỉ tiêu bằng mức duy trì." |
-| `energy.caps` | Giới hạn an toàn | JENSEN_2014, `forge("thâm hụt tối đa min(25% mức duy trì; 750 kcal), đo trên mức lớn hơn giữa mức duy trì đang dùng và ước tính theo công thức; 500 kcal khi gầy hoặc không giảm cân; ăn dư tối đa 10%, đo trên mức nhỏ hơn giữa mức duy trì đang dùng và ước tính theo công thức; sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần hai tuần liền, ở mức sàn quá 2 tuần, hoặc BMI dưới 20 mà vẫn giảm cân; BMI dưới 18,5 thì không đặt thâm hụt")` | `floor, gap` | Hướng dẫn AHA/ACC/TOS 2013 kê 1.200–1.500 kcal (nữ) và 1.500–1.800 kcal (nam) cho người thừa cân đang giảm cân; Forge lấy đầu dưới làm sàn. "Sàn của bạn là {floor} kcal." "Sau các giới hạn an toàn, chỉ tiêu hôm nay chênh {gap} kcal so với mức duy trì." Sàn luôn thắng mọi giới hạn khác. Khi mức duy trì Forge học được thấp hơn ước tính theo công thức, trần thâm hụt vẫn tính theo ước tính theo công thức, để khi bạn ăn đúng chỉ tiêu thì thâm hụt không vượt trần. |
+| `energy.caps` | Giới hạn an toàn | JENSEN_2014, `forge("thâm hụt tối đa min(25% mức duy trì; 750 kcal), đo trên mức lớn hơn giữa mức duy trì đang dùng và ước tính theo công thức; 500 kcal khi gầy hoặc không giảm cân; ăn dư tối đa 10%, đo trên mức nhỏ hơn giữa mức duy trì đang dùng và ước tính theo công thức, trừ phần mức duy trì đã được xác nhận bằng câu trả lời 'Gần đúng'; sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần hai tuần liền, ở mức sàn quá 2 tuần, hoặc BMI dưới 20 mà vẫn giảm cân; BMI dưới 18,5 thì không đặt thâm hụt")` | `floor, gap` | Hướng dẫn AHA/ACC/TOS 2013 kê 1.200–1.500 kcal (nữ) và 1.500–1.800 kcal (nam) cho người thừa cân đang giảm cân; Forge lấy đầu dưới làm sàn. "Sàn của bạn là {floor} kcal." "Sau các giới hạn an toàn, chỉ tiêu hôm nay chênh {gap} kcal so với mức duy trì." Sàn luôn thắng mọi giới hạn khác. Khi mức duy trì Forge học được thấp hơn ước tính theo công thức, trần thâm hụt vẫn tính theo ước tính theo công thức, để khi bạn ăn đúng chỉ tiêu thì thâm hụt không vượt trần. Khi mức duy trì học được cao hơn ước tính, phần ăn dư cũng tính theo ước tính, trừ khi bạn đã trả lời "Gần đúng" cho những tuần đưa nó lên: khi đó phần ăn dư tính theo chính mức duy trì đó. |
 | `protein.target` | Đạm mỗi ngày | MORTON_2018, LONGLAND_2016 | `gPerKg, grams, perMeal` | Morton 2018: lợi ích của đạm với cơ khi tập tạ chững lại ở khoảng 1,6 g/kg. Longland 2016: khi thâm hụt nhiều, 2,4 g/kg giữ và tăng khối nạc tốt hơn 1,2 g/kg. Mức của Forge: 1,6 khi ăn duy trì hoặc dư; 2,0 khi thâm hụt; 2,4 khi gầy và đang giảm cân (mức này vượt khuyến nghị dài hạn tối đa 2 g/kg của Viện Dinh dưỡng). Khi có bệnh thận, mức đạm Forge đưa ra là mức tối đa, không phải mức bắt buộc. "Hôm nay bạn cần khoảng {grams} g đạm ({gPerKg} g/kg)." "Chia ít nhất 3–4 bữa, mỗi bữa khoảng {perMeal} g." |
 | `macros.split` | Béo, tinh bột, chất xơ | THOMAS_2016, `forge("béo 27% năng lượng, tối thiểu 0,5 g/kg; tinh bột là phần còn lại; chất xơ 14 g mỗi 1.000 kcal, tối thiểu 21 g (nam), 18 g (nữ), 20/17 g từ 50 tuổi")` | `fat, carb, fiber, fiberMin` | Thomas 2016 (ACSM/AND/DC): tinh bột là nhiên liệu chính cho buổi tập; chất béo theo khuyến nghị sức khỏe chung (câu không có số). Viện Dinh dưỡng khuyên tinh bột chiếm 50–65% năng lượng; khi ăn nhiều đạm để giảm cân thì phần này thường thấp hơn. Mức béo 27% của Forge cao hơn trần 25% năng lượng mà Viện Dinh dưỡng khuyên. "Hôm nay: béo {fat} g, tinh bột {carb} g, chất xơ ít nhất {fiberMin} g, tốt nhất {fiber} g." |
 | `safety.limits` | Giới hạn theo sức khỏe | KDIGO_2024, `forge("mang thai hoặc cho con bú: không thâm hụt; insulin/sulfonylurea: giảm tối đa 0,25%/tuần; bệnh thận: đạm tối đa 0,8 g/kg")` | — | KDIGO 2024: người lớn bệnh thận mạn giai đoạn 3–5 chưa lọc máu nên giữ khoảng 0,8 g đạm mỗi kg. Nếu đang lọc máu, hãy theo mức đạm bác sĩ dặn. Liệt kê ba quy tắc sàng lọc. Xác nhận 'Bác sĩ đã đồng ý' lúc sàng lọc chỉ dành cho tập luyện, không gỡ giới hạn khi dùng insulin hoặc sulfonylurea. Mức phù hợp do bác sĩ quyết định. Forge hỗ trợ tập luyện và dinh dưỡng, không thay tư vấn y tế. |
 | `weight.trend` | Cân nặng xu hướng | TURICCHI, `forge("làm mượt EMA α = 0,1 từ lần cân thứ 3; tốc độ theo độ dốc 14 ngày; hỏi lại số lệch quá max(2,5 kg; 3%)")` | `trendKg, direction, rateKg` | Turicchi 2020: cân dao động khoảng 0,35% trong tuần, tăng cuối tuần và giảm vào ngày thường. "Cân xu hướng của bạn là {trendKg} kg." "Hai tuần qua bạn {direction} khoảng {rateKg} kg mỗi tuần." Cách cân: buổi sáng, sau khi đi vệ sinh, trước khi ăn, ít nhất 4 ngày mỗi tuần. |
 | `checkin.calibrating` | Đang hiệu chỉnh | BHUTANI, `forge("chờ đủ 14 ngày cân, ≥ 4 lần cân trong 7 ngày gần nhất và ≥ 8 lần trong cửa sổ; bỏ 7 ngày sau khi chỉ tiêu đổi lớn; khoảng trống > 7 ngày thì bắt đầu lại")` | `readyFrom, last7, points, spanDays` | Bhutani 2017: khi ăn uống ổn định, thay đổi cân sau 2 tuần có độ lệch chuẩn khoảng 1,2 kg, và phần lớn là nước và khối nạc. "Forge bắt đầu chỉnh sớm nhất từ thứ Hai {readyFrom}." "7 ngày qua có {last7} lần cân; Forge cần ít nhất 4." "Cửa sổ có {points} lần cân; Forge cần ít nhất 8." "Dữ liệu cân mới trải {spanDays} ngày; Forge cần ít nhất 14." Đổi mục tiêu thì Forge hiệu chỉnh lại từ đầu. |
 | `checkin.weekly_adjust` | Chỉnh calo hằng tuần | HALL_CHOW, `forge("độ dốc Huber trên cân thô 14–28 ngày; hệ số 0,4; bước tối đa ±150 kcal/ngày mỗi tuần; bỏ qua thay đổi dưới 50 kcal")` | `from, to, kept, direction, observedKg, points, maintenance` | Hall & Chow 2011: muốn ước chênh lệch năng lượng với khoảng tin cậy 95% dưới 300 kcal/ngày thì phải cân hằng ngày hơn 28 ngày, nên Forge chỉnh từng bước nhỏ. "Từ thứ Hai, chỉ tiêu đổi từ {from} kcal thành {to} kcal." "Chỉ tiêu tính lại lệch dưới 50 kcal so với chỉ tiêu cũ nên Forge giữ {kept} kcal." "Qua {points} lần cân gần nhất, cân của bạn {direction} khoảng {observedKg} kg mỗi tuần; mức duy trì Forge ước tính là {maintenance} kcal." |
-| `checkin.intake` | Ăn so với chỉ tiêu | THOMAS_2014, `forge("hỏi một chạm mỗi tuần; ăn ít hơn hoặc nhiều hơn chỉ tiêu thì giữ chỉ tiêu và không dùng các lần cân của tuần đó cho các lần chỉnh sau; không trả lời thì coi là gần đúng")` | `intake` ("ít hơn" \| "nhiều hơn") | Forge không có nhật ký ăn, nên khi chỉnh calo Forge coi như bạn ăn gần đúng chỉ tiêu. Thomas 2014 (mô hình): cân thường chững sớm khi lượng ăn thực tế dao động quanh kế hoạch, kể cả khi đã theo khá sát (câu không có số). "Tuần qua bạn báo đã ăn {intake} chỉ tiêu." Khi ăn lệch chỉ tiêu, cân của tuần đó không cho biết mức duy trì thật, nên Forge giữ chỉ tiêu và không dùng các lần cân của tuần đó để chỉnh. Không trả lời thì Forge coi như gần đúng. Trả lời thật giúp Forge chỉnh đúng hơn; không có câu trả lời nào là sai. |
-| `checkin.recheck` | Kiểm tra lại | NNR_2023, `forge("mức duy trì học từ cân nằm trong khoảng ±15% ước tính theo công thức; chạm mép thì dừng ở mép, không hạ chỉ tiêu và nhờ kiểm tra lại")` | `prior, low, high` | NNR 2023: nhu cầu của từng người có thể lệch ít nhất 2 MJ, khoảng 480 kcal mỗi ngày, so với công thức. Mức duy trì Forge học từ xu hướng cân chỉ đúng khi bạn ăn gần đúng chỉ tiêu và cân đều. "Ước tính theo công thức của bạn là {prior} kcal; Forge giữ mức duy trì học được trong khoảng {low}–{high} kcal." Khi mức học được chạm mép khoảng này, Forge dừng ở mép đó, và chỉ tiêu không bị hạ thêm. Lệch xa như vậy có thể do lượng ăn khác chỉ tiêu, do cân không đều, hoặc do cơ thể bạn khác công thức. Hãy kiểm tra lại: bạn có ăn gần đúng chỉ tiêu không, và có cân buổi sáng ít nhất 4 ngày mỗi tuần không? |
+| `checkin.intake` | Ăn so với chỉ tiêu | THOMAS_2014, `forge("hỏi một chạm mỗi tuần; ăn ít hơn hoặc nhiều hơn chỉ tiêu thì giữ chỉ tiêu và không dùng các lần cân của tuần đó cho các lần chỉnh sau; không trả lời thì coi là gần đúng, trừ việc nâng mức duy trì vượt 15% trên ước tính theo công thức: việc đó cần câu trả lời 'Gần đúng'")` | `intake` ("ít hơn" \| "nhiều hơn") | Forge không có nhật ký ăn, nên khi chỉnh calo Forge coi như bạn ăn gần đúng chỉ tiêu. Thomas 2014 (mô hình): cân thường chững sớm khi lượng ăn thực tế dao động quanh kế hoạch, kể cả khi đã theo khá sát (câu không có số). "Tuần qua bạn báo đã ăn {intake} chỉ tiêu." Khi ăn lệch chỉ tiêu, cân của tuần đó không cho biết mức duy trì thật, nên Forge giữ chỉ tiêu và không dùng các lần cân của tuần đó để chỉnh. Không trả lời thì Forge coi như gần đúng, trừ một việc: Forge chỉ nâng mức duy trì vượt xa ước tính theo công thức khi bạn trả lời "Gần đúng". Trả lời thật giúp Forge chỉnh đúng hơn; không có câu trả lời nào là sai. |
+| `checkin.recheck` | Kiểm tra lại | NNR_2023, `forge("mức duy trì học từ cân không dưới 85% ước tính theo công thức; không vượt 115% ước tính, hoặc mức bạn đã xác nhận bằng 'Gần đúng' nếu cao hơn, trừ tuần bạn trả lời 'Gần đúng'; chạm mép thì dừng ở mép, không hạ chỉ tiêu và nhờ kiểm tra lại")` | `prior, low, high, edge` | NNR 2023: nhu cầu của từng người có thể lệch ít nhất 2 MJ, khoảng 480 kcal mỗi ngày, so với công thức. Mức duy trì Forge học từ xu hướng cân chỉ đúng khi bạn ăn gần đúng chỉ tiêu và cân đều. "Ước tính theo công thức của bạn là {prior} kcal; hiện Forge giữ mức duy trì học được trong khoảng {low}–{high} kcal." "Mức duy trì học được đang dừng ở mép {edge} của khoảng này." Khi mức học được chạm mép khoảng này, Forge dừng ở mép đó, và chỉ tiêu không bị hạ thêm. Mép dưới luôn giữ, để thâm hụt không quá tay. Mép trên thì khác: tuần nào bạn trả lời "Gần đúng", Forge tin cân của bạn và để mức duy trì vượt mép trên. Lệch xa như vậy có thể do lượng ăn khác chỉ tiêu, do cân không đều, hoặc do cơ thể bạn khác công thức. Hãy kiểm tra lại: bạn có ăn gần đúng chỉ tiêu không, và có cân buổi sáng ít nhất 4 ngày mỗi tuần không? |
 | `progress.weight_band` | Dự báo là một dải | HALL_2011, `forge("dải ±(1 kg + 0,16 kg mỗi tuần), chỉ tới 12 tuần")` | `weeks, low, high` | Hall 2011: cân phản ứng chậm với thay đổi năng lượng, khoảng 1 năm mới đi được nửa chặng tới mức ổn định mới. Forge không đưa con số vào một ngày cụ thể. "Theo chỉ tiêu hiện tại, sau {weeks} tuần cân xu hướng có thể nằm trong khoảng {low}–{high} kg." Đây là khoảng tham khảo, không phải lời hứa. |
 | `progress.strength_range` | Sức mạnh tăng nhanh cỡ nào? | KRAEMER, `forge("dải e1RM mỗi 4 tuần: mới tập 2–8%, đã tập đều 1–3 năm 1–4%, trên 3 năm 0–1,5%")` | `level, range` | Kraemer & Ratamess 2004: sức mạnh tăng khoảng 40% ở người chưa tập, 16–20% ở người đã tập, 10% ở người tập lâu và 2% ở vận động viên ưu tú, trong các nghiên cứu dài từ 4 tuần tới 2 năm; ở các nghiên cứu 11–16 tuần, phần lớn mức tăng nằm trong 4–8 tuần đầu. Mức tăng khác nhau nhiều giữa người với người. "Với trình độ {level}, dải tham khảo của Forge là {range} mỗi 4 tuần nếu tập đều." |
 | `progress.e1rm_trend` | Xu hướng e1RM | GRGIC, LATELLA | `exercise, e1rm` | e1RM là mức tạ tối đa ước tính cho 1 lần, tính từ tạ, số lần và RIR (RIR bỏ trống tính như 0). Grgic 2020: 1RM đo lại thường lệch khoảng 4%. Latella 2020: VĐV powerlifting chỉ tăng khoảng 1% mỗi tháng. Vì vậy nên nhìn xu hướng qua nhiều tuần. "e1RM gần nhất của bạn ở bài {exercise} là khoảng {e1rm} kg." |
@@ -486,7 +501,8 @@ it("renders the Part 2 params in Vietnamese", () => {
   expect(explain({ ruleId: "checkin.weekly_adjust", params: { kept: 2170 } }).bodyVi).not.toContain("thành");
   expect(explain({ ruleId: "weight.trend", params: { trendKg: 79.8 } }).bodyVi).toContain("79,8 kg");
   expect(explain({ ruleId: "checkin.intake", params: { intake: "nhiều hơn" } }).bodyVi).toContain("đã ăn nhiều hơn chỉ tiêu");
-  expect(explain({ ruleId: "checkin.recheck", params: { prior: 2807, low: 2386, high: 3228 } }).bodyVi).toContain("2386–3228 kcal");
+  expect(explain({ ruleId: "checkin.recheck", params: { prior: 2807, low: 2386, high: 3228, edge: "dưới" } }).bodyVi).toContain("2386–3228 kcal");
+  expect(explain({ ruleId: "checkin.recheck", params: { prior: 2900, low: 2465, high: 3335, edge: "trên" } }).bodyVi).toContain("ở mép trên");
   expect(explain({ ruleId: "body.waist", params: { cm: 86.5 } }).bodyVi).toContain("86,5 cm");
 });
 it("cites a resolvable DOI or a Forge heuristic on every Part 2 card and never says 'Tuần này'", () => {
@@ -543,7 +559,7 @@ export interface Macros { proteinG: number; proteinGPerKg: number; proteinPerMea
   - `effectiveRate(ctx): number`
   - `balanceKcal(ratePct: number, weightKg: number): number` (không làm tròn)
   - `maxDeficit(ctx, maintenanceKcal: number): number`
-  - `clampTarget(raw: number, x: { maintenanceKcal: number; prevKcal: number | null; exemptStep: boolean; ctx: EnergyContext; priorKcal?: number }): { kcal: number; lo: number; hi: number; bound: ClampBound[] }`. Bước (b) đo trên `Eref = max(maintenanceKcal, priorKcal ?? maintenancePrior(ctx).kcal)` (mục "Chuỗi kẹp").
+  - `clampTarget(raw: number, x: { maintenanceKcal: number; prevKcal: number | null; exemptStep: boolean; ctx: EnergyContext; priorKcal?: number; confirmedKcal?: number }): { kcal: number; lo: number; hi: number; bound: ClampBound[] }`. Bước (b) đo trên `Eref = max(maintenanceKcal, priorKcal ?? maintenancePrior(ctx).kcal)`; bước (c) đo trên `Es = min(maintenanceKcal, max(priorKcal ?? maintenancePrior(ctx).kcal, confirmedKcal ?? 0))` (mục "Chuỗi kẹp").
   - `round10(x: number): number`
   - `initialTarget(ctx): { kcal: number; bound: ClampBound[] }`: `const c = clampTarget(E0 + b, { maintenanceKcal: E0, prevKcal: null, exemptStep: true, ctx }); return { kcal: round10(c.kcal), bound: c.bound }`.
   - `macroTargets(kcal: number, ctx: EnergyContext): Macros`
@@ -632,6 +648,9 @@ it("clamps the weekly step first and lets the floor win last", () => {
   expect(surplus.kcal).toBeCloseTo(2808.3, 6); expect(surplus.bound).toEqual(["surplus"]); // 10 % of the maintenance in use
   // a learned maintenance above the formula: the surplus cap is measured on the formula estimate (2553 for G)
   expect(clampTarget(3300, { maintenanceKcal: 2900, prevKcal: null, exemptStep: true, ctx: G }).kcal).toBeCloseTo(2808.3, 6);
+  // ruling P4: the part of E that "Gần đúng" answers vouched for counts, so the cap is 1.1·min(E, max(prior, confirmed))
+  expect(clampTarget(3300, { maintenanceKcal: 2900, prevKcal: null, exemptStep: true, ctx: G, confirmedKcal: 2900 }).kcal).toBeCloseTo(3190, 6);
+  expect(clampTarget(3300, { maintenanceKcal: 2900, prevKcal: null, exemptStep: true, ctx: G, confirmedKcal: 2700 }).kcal).toBeCloseTo(2970, 6);
 });
 it("reads screening limits defensively", () => {
   expect(nutritionLimits(undefined)).toEqual(NONE); expect(nutritionLimits({ limits: [], answers: {} })).toEqual(NONE);
@@ -772,7 +791,8 @@ export interface TargetRecord {
   targetKcal: number; maintenanceKcal: number; prevTargetKcal: number | null;
   status: CheckinStatus; largeChangeDay: string;
   goal: Goal; ratePctPerWeek: number;          // snapshot for goal-change detection
-  inputs: Record<string, number | string>;    // numbers the rule used, for "Vì sao?"; always has weightKg
+  inputs: Record<string, number | string>;    // numbers the rule used, for "Vì sao?"; always has weightKg;
+                                               // intake "about" on a weekly row evaluated after a "Gần đúng" answer (ruling P4)
   undone: boolean;
 }
 export interface TargetsView {
@@ -790,6 +810,7 @@ export interface TodayTargets extends TargetsView {
 - **Produces, hàm:**
   - `huberSlope(points: Array<{ t: number; y: number }>): number`
   - `targetAt(records: readonly TargetRecord[], day: string): number | null`
+  - `confirmedKcal(records: readonly TargetRecord[]): number`: `maintenanceKcal` của dòng `weekly` chưa hoàn tác mới nhất có `inputs.intake === "about"`, không có thì 0 (ruling P4). Mọi lời gọi `clampTarget` trong `checkin.ts` (bộ chỉnh tuần, `goalChangeRecord`, `targetsView`) truyền giá trị này, nếu không thì lần kẹp lại khi đọc sẽ kéo chỉ tiêu đã được xác nhận về 1,1 lần ước tính.
   - `startRecord(ctx: EnergyContext, today: string): TargetRecord`
   - `needsGoalChange(records: readonly TargetRecord[], ctx: EnergyContext): boolean`
   - `goalChangeRecord(records: readonly TargetRecord[], ctx: EnergyContext, today: string): TargetRecord`
@@ -804,7 +825,7 @@ export interface TodayTargets extends TargetsView {
 - **`targetsView` (đã chốt):**
   - `latest` = dòng chưa hoàn tác mới nhất.
   - `prior = maintenancePrior({ ...ctx, weightKg: Number(latest.inputs.weightKg) }).kcal` (cân lưu trên dòng, như macro).
-  - `targetKcal = round10(clampTarget(latest.targetKcal, { maintenanceKcal: latest.maintenanceKcal, prevKcal: null, exemptStep: true, ctx, priorKcal: prior }).kcal)`: áp lại an toàn mỗi lần đọc.
+  - `targetKcal = round10(clampTarget(latest.targetKcal, { maintenanceKcal: latest.maintenanceKcal, prevKcal: null, exemptStep: true, ctx, priorKcal: prior, confirmedKcal: confirmedKcal(records) }).kcal)`: áp lại an toàn mỗi lần đọc.
   - `status = ctx.limits.noCalorieDeficit ? "paused_screening" : latest.status`.
   - `macros = macroTargets(targetKcal, { ...ctx, weightKg: Number(latest.inputs.weightKg) })`.
   - `weekChange`: dòng `weekly` của tuần chứa `today` nếu nó là dòng cuối của `records` (kể cả đã hoàn tác) và có status `adjusted`, hoặc status `recheck` với `targetKcal ≠ prevTargetKcal` (chỉ tiêu nâng ở mép trên); ngược lại `null`. Giá trị là `{ fromKcal: prevTargetKcal, toKcal: targetKcal, undone }`.
@@ -813,13 +834,13 @@ export interface TodayTargets extends TargetsView {
   - `reasons` theo đúng thứ tự:
     1. `energy.maintenance` `{ kcal: latest.maintenanceKcal, prior, rmr: Math.round(mifflin), pal: round2, low, high }`;
     2. `energy.rate`, gồm `{ direction, ratePct, kgPerWeek, balance }` khi r ≠ 0, và không có params khi r = 0;
-    3. `energy.caps` `{ floor, gap: Math.abs(targetKcal − latest.maintenanceKcal) }`, khi kẹp `latest.maintenanceKcal + b` (miễn bước ±150, cùng `priorKcal: prior`) có `bound` khác rỗng, hoặc khi có cảnh báo;
+    3. `energy.caps` `{ floor, gap: Math.abs(targetKcal − latest.maintenanceKcal) }`, khi kẹp `latest.maintenanceKcal + b` (miễn bước ±150, cùng `priorKcal: prior` và `confirmedKcal(records)`) có `bound` khác rỗng, hoặc khi có cảnh báo;
     4. `protein.target` `{ gPerKg, grams, perMeal }`; khi `ctx.limits.noHighProtein` thì bỏ `perMeal` (0,4 g/kg × 3–4 bữa = 1,2–1,6 g/kg, vượt mức tối đa 0,8 g/kg), nên câu chia bữa bị bỏ;
     5. `macros.split` `{ fat, carb, fiber, fiberMin }`;
     6. `safety.limits`, khi có cờ nào bật;
     7. `checkin.calibrating`, khi `status` ở trên là `calibrating`, `few_weighins` hoặc `too_little_data`. Params chỉ nêu điều kiện chưa đạt, lấy từ `latest.inputs`: `calibrating` → `{ readyFrom }`; `few_weighins` → `{ last7 }`; `too_little_data` → `{ points }` khi `points` < 8, cộng `{ spanDays }` khi `spanDays` < 14;
        - `checkin.intake` `{ intake: "ít hơn" | "nhiều hơn" }` (từ `latest.inputs.intake` `less`/`more`), khi status là `intake_off`;
-       - `checkin.recheck` `{ prior, low, high }` (từ `latest.inputs.priorKcal`, `bandLow`, `bandHigh`), khi status là `recheck`;
+       - `checkin.recheck` `{ prior, low, high, edge }` (từ `latest.inputs.priorKcal`, `bandLow`, `bandHigh`; `edge` = "dưới" khi `latest.maintenanceKcal ≤ bandLow`, ngược lại "trên"), khi status là `recheck`;
     8. `checkin.weekly_adjust`: `{ from, to }` khi `weekChange` khác `null` và chưa hoàn tác; `{ kept: targetKcal }` khi `latest` là dòng `weekly` `on_track` của tuần này. Cả hai trường hợp thêm `{ direction, observedKg, points, maintenance }` từ chính dòng `weekly` đó: `direction` = "giảm" khi `inputs.slopeKgPerWeek` < 0, ngược lại "tăng"; `observedKg` = |`inputs.slopeKgPerWeek`| làm tròn 0,01 (bằng 0 thì bỏ `direction` và `observedKg`); `points = inputs.points`; `maintenance = maintenanceKcal`.
 
 - [ ] **Step 1: Viết test lỗi.** Harness dưới đây quyết định số chính xác; giữ đúng như vậy.
@@ -832,13 +853,16 @@ const DAY0 = "2026-11-02";
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 /** The user eats o.eat(target) kcal a day (default: exactly the target); true maintenance is eTrue. Weight accumulates
-    unrounded; the weigh-in of day i (after DAY0) stores 3 decimals after adding o.noise[i] kg. */
+    unrounded; the weigh-in of day i (after DAY0) stores 3 decimals after adding o.noise[i] kg. o.base (default A) is the
+    profile the user starts from, at its weightKg. */
 function simulate(eTrue: number, mondays: string[], o: {
   skip?: string[]; before?: (m: string, records: TargetRecord[]) => void; ctx?: (m: string) => EnergyContext;
   eat?: (target: number) => number; intake?: Readonly<Record<string, IntakeAnswer>>; noise?: readonly number[];
+  base?: EnergyContext;
 } = {}): TargetRecord[] {
-  const records: TargetRecord[] = [startRecord(A, DAY0)]; // T 2360, E 2801
-  const truth = [80];
+  const base = o.base ?? A;
+  const records: TargetRecord[] = [startRecord(base, DAY0)]; // A: T 2360, E 2801
+  const truth = [base.weightKg];
   for (const m of mondays) {
     o.before?.(m, records);
     while (truth.length < daysBetween(DAY0, m)) {
@@ -848,7 +872,7 @@ function simulate(eTrue: number, mondays: string[], o: {
     }
     const weighIns = truth.map((kg, i): WeighIn => ({ day: addDays(DAY0, i), kg: r3(kg + (o.noise?.[i] ?? 0)), status: "ok" }))
       .filter((x) => !o.skip?.includes(x.day));
-    const ctx = { ...(o.ctx?.(m) ?? A), weightKg: r2(currentWeight(weighIns, 80)) };
+    const ctx = { ...(o.ctx?.(m) ?? base), weightKg: r2(currentWeight(weighIns, base.weightKg)) };
     records.push(evaluateWeek({ monday: m, records, weighIns, ctx, intake: o.intake }));
   }
   return records;
@@ -907,6 +931,13 @@ it("D1: eating 2700 kcal at a 2500 maintenance without answering stops at the ba
   expect(rs[4]!.inputs).toMatchObject({ priorKcal: 2808, bandLow: 2387, bandHigh: 3229, estimateKcal: 2115 });
   // eating the lowest target at the real 2500 is a 290 kcal deficit, inside min(25 %, 750) = 625 (no band: 1500 by 12-28)
   expect(2500 - Math.min(...rs.map((r) => r.targetKcal))).toBeLessThanOrEqual(625);
+  // ruling P4: answering "Gần đúng" every week opens only the upper edge; the lower edge still holds, rows unchanged
+  const about = Object.fromEntries([DAY0, ...M.slice(0, -1)].map((w) => [w, "about" as const]));
+  const ra = simulate(2500, M, { eat: () => 2700, intake: about });
+  expect(rows(ra)).toEqual(rows(rs));
+  expect(ra[4]!.inputs).toMatchObject({ intake: "about", priorKcal: 2808, bandLow: 2387, bandHigh: 3229 });
+  expect(targetsView({ records: ra.slice(0, 5), ctx: { ...A, weightKg: 80.48 }, today: "2026-12-01" }).reasons)
+    .toContainEqual({ ruleId: "checkin.recheck", params: { prior: 2808, low: 2387, high: 3229, edge: "dưới" } });
 });
 it("D2: answering 'Nhiều hơn' every week holds the target and the learned maintenance", () => {
   const more = Object.fromEntries(["2026-11-02", ...M.slice(0, -1)].map((w) => [w, "more" as const]));
@@ -948,6 +979,52 @@ it("D5: a maintenance far above the formula stops at the upper edge while the ta
   // the raise is shown as this week's change, without Hoàn tác (undoing it would bring back the bigger deficit)
   expect(targetsView({ records: rs.slice(0, 5), ctx: A, today: "2026-12-01" }))
     .toMatchObject({ status: "recheck", targetKcal: 2660, weekChange: { fromKcal: 2510, toKcal: 2660, undone: false }, undoable: false });
+});
+// Ruling P4: hard gainer H, formula 2900 (bandHigh 3335), true maintenance 3400, +0.25 %/week (b ≈ +176), start 3080
+const H: EnergyContext = { ...A, age: 25, heightCm: 178, weightKg: 64, waistCm: 74, jobActivity: "light", daysPerWeek: 5,
+  goal: "gain", ratePctPerWeek: 0.25, level: "novice" };
+it("D6: a hard gainer who eats to target and answers 'Gần đúng' climbs past the upper edge", () => {
+  const about = Object.fromEntries([DAY0, ...M.slice(0, -1)].map((w) => [w, "about" as const]));
+  const rs = simulate(3400, M, { base: H, intake: about });
+  expect(maintenancePrior(H).kcal).toBe(2900);
+  expect(rows(rs)).toEqual([
+    ["2026-11-09", "calibrating", 3080, 2900], ["2026-11-16", "calibrating", 3080, 2900],
+    ["2026-11-23", "adjusted", 3230, 3100], ["2026-11-30", "adjusted", 3380, 3224], ["2026-12-07", "adjusted", 3470, 3300],
+    ["2026-12-14", "on_track", 3470, 3339], ["2026-12-21", "adjusted", 3530, 3359], ["2026-12-28", "on_track", 3530, 3375],
+    ["2027-01-04", "on_track", 3530, 3385], ["2027-01-11", "on_track", 3530, 3389],
+  ]);
+  // the surplus cap is measured on the vouched E: 3230 at 11-23, where the P3 cap 1.1·min(E, prior) gave 3180
+  expect(rs[3]!.inputs).toMatchObject({ intake: "about", bound: "step", ratePct: -0.46 });
+  // 3530 sits 45 kcal under E + b ≈ 3575, inside the 50 kcal on_track dead band, so the trend gains +0.17 %/week against
+  // the 0.25 goal; the same user blank (D7) loses 0.34 %/week
+  expect(rs[10]!.inputs).toMatchObject({ intake: "about", ratePct: 0.17, estimateKcal: 3395 });
+  // read back on 12-01: the re-clamp keeps 3380 (without confirmedKcal it would cut to 3180 and hide the change)
+  expect(targetsView({ records: rs.slice(0, 5), ctx: { ...H, weightKg: 63.26 }, today: "2026-12-01" }))
+    .toMatchObject({ status: "adjusted", targetKcal: 3380, weekChange: { fromKcal: 3230, toKcal: 3380, undone: false }, undoable: true });
+  // answers stop after the week of 12-21: E holds at the vouched 3375, not back at 1.15·prior, and asks to recheck
+  const part = Object.fromEntries([DAY0, ...M.slice(0, 7)].map((w) => [w, "about" as const]));
+  const rp = simulate(3400, M, { base: H, intake: part });
+  expect(rows(rp).slice(-2)).toEqual([["2027-01-04", "recheck", 3550, 3375], ["2027-01-11", "recheck", 3550, 3375]]);
+  expect(rp[9]!.inputs).toMatchObject({ priorKcal: 2886, bandLow: 2453, bandHigh: 3375 });
+});
+it("D7: the same hard gainer leaving the answers blank stops at the upper edge and is asked to recheck", () => {
+  const rs = simulate(3400, M, { base: H });
+  expect(rows(rs)).toEqual([
+    ["2026-11-09", "calibrating", 3080, 2900], ["2026-11-16", "calibrating", 3080, 2900],
+    ["2026-11-23", "adjusted", 3180, 3100], ["2026-11-30", "on_track", 3180, 3223], ["2026-12-07", "adjusted", 3170, 3294],
+    ["2026-12-14", "recheck", 3170, 3311], ["2026-12-21", "recheck", 3170, 3306], ["2026-12-28", "recheck", 3170, 3303],
+    ["2027-01-04", "recheck", 3170, 3298], ["2027-01-11", "recheck", 3170, 3294],
+  ]);
+  expect(rs[6]!.inputs).toMatchObject({ priorKcal: 2879, bandLow: 2447, bandHigh: 3311, estimateKcal: 3391, ratePct: -0.35 });
+  expect(rs[10]!.inputs).toMatchObject({ ratePct: -0.34 });
+  expect(targetsView({ records: rs.slice(0, 7), ctx: { ...H, weightKg: 62.82 }, today: "2026-12-15" }).reasons)
+    .toContainEqual({ ruleId: "checkin.recheck", params: { prior: 2879, low: 2447, high: 3311, edge: "trên" } });
+});
+it("D8: a gainer who eats less than the target and answers 'Ít hơn' is held, never pushed up", () => {
+  const less = Object.fromEntries([DAY0, ...M.slice(0, -1)].map((w) => [w, "less" as const]));
+  const rs = simulate(2900, M, { base: H, eat: () => 2700, intake: less });
+  expect(rs.slice(1).map((r) => [r.status, r.targetKcal, r.maintenanceKcal])).toEqual(Array(10).fill(["intake_off", 3080, 2900]));
+  expect(rs[10]!.inputs).toMatchObject({ intake: "less", weightKg: 62.44 });
 });
 it("re-clamps with the row's own weight, so a moving trend never hides this week's change", () => {
   const rs = simulate(2200, M.slice(0, 4)); // W5 up to 11-30: 2210 → 2100, the anchored cap at prior 2806 (80.35 kg)
@@ -1053,7 +1130,7 @@ it("explains an intake hold and a band hold", () => {
   expect(v.reasons).toContainEqual({ ruleId: "checkin.intake", params: { intake: "ít hơn" } });
   const edge = simulate(2200, M.slice(0, 5)); // W5 up to the 12-07 recheck
   expect(targetsView({ records: edge, ctx: A, today: "2026-12-08" }).reasons)
-    .toContainEqual({ ruleId: "checkin.recheck", params: { prior: 2807, low: 2386, high: 3228 } });
+    .toContainEqual({ ruleId: "checkin.recheck", params: { prior: 2807, low: 2386, high: 3228, edge: "dưới" } });
 });
 it("names only the data rule that is not met yet", () => {
   const weekly: TargetRecord = { ...startRecord(A, DAY0), kind: "weekly", weekStart: "2026-11-23", effectiveFrom: "2026-11-23",
@@ -1361,7 +1438,7 @@ it("keeps one intake answer per user and week, and one waist per user and local 
 - **`answerIntake`, đúng thứ tự:**
   1. `before = await loadTargets(db, userId, now)` (bảo đảm dòng của tuần này đã có); `before.intake === null` thì 409.
   2. Upsert `intake_reports` theo (user, `before.intake.week`) với `answer`.
-  3. Đọc lại `records`. Nếu dòng mới nhất (theo `id`) là dòng `weekly` có `weekStart === m` và `undoneAt === null`: tính `evaluateWeek({ monday: m, records: records bỏ dòng đó, weighIns, ctx: weekCtx, intake })` (như bước 6), rồi `update` đúng dòng đó các cột `targetKcal, maintenanceKcal, prevTargetKcal, status, largeChangeDay, goal, ratePctPerWeek, inputs`. Ngược lại chỉ lưu câu trả lời.
+  3. Đọc lại `records`. Nếu dòng mới nhất (theo `id`) là dòng `weekly` có `weekStart === m` và `undoneAt === null`: tính `evaluateWeek({ monday: m, records: records bỏ dòng đó, weighIns, ctx: weekCtx, intake })` (như bước 6), rồi `update` đúng dòng đó các cột `targetKcal, maintenanceKcal, prevTargetKcal, status, largeChangeDay, goal, ratePctPerWeek, inputs`. Ngược lại chỉ lưu câu trả lời. Từ ruling P4, "Gần đúng" cũng có thể đổi dòng (mép trên mở, `inputs.intake = "about"`), không chỉ "Ít hơn"/"Nhiều hơn"; đổi qua lại vẫn cho cùng kết quả vì lần tính lại bỏ chính dòng đó khỏi `records`.
   4. Trả `loadTargets(db, userId, now)`.
 
 - [ ] **Step 1: Viết test lỗi.** Hồ sơ mẫu `USER_A`: nam, `birthYear` 1996, 175 cm, 80 kg, eo 88, `sedentary`, lose 0,5, `intermediate`, 4 × 60. Lần cân chèn thẳng bằng `db.insert(weighIns)` (test PGlite dễ quá thời gian chờ khi chạy cả bộ: chèn thẳng, không nâng `testTimeout`).
@@ -1427,7 +1504,8 @@ it("holds this week's change after an off-target answer about last week, and a l
   /* adjustedOn1123() (clock 2026-11-23T01:00Z) → intake { week: "2026-11-16", answer: null };
      PUT /api/intake { answer: "more" } → targetKcal 2360, status "intake_off", weekChange null, undoable false,
      intake { week: "2026-11-16", answer: "more" }, reasons contain { ruleId: "checkin.intake", params: { intake: "nhiều hơn" } };
-     PUT { answer: "about" } → targetKcal 2240, status "adjusted", undoable true; exactly one weekly row for 2026-11-23 */
+     PUT { answer: "about" } → targetKcal 2240, status "adjusted", undoable true; exactly one weekly row for 2026-11-23,
+     whose inputs now carry intake "about" (ruling P4: this is what lets a later week pass the upper edge) */
 });
 it("leaves the off-target week out of the next window", async () => {
   /* adjustedOn1123(); PUT /api/intake { answer: "more" }; seed 11-23..11-29; clock 2026-11-30T01:00Z; GET →
@@ -1730,6 +1808,7 @@ it("waits for the profile check before asking a brand-new user's targets", async
   | `intake_off`, trả lời `less` | `Cảm ơn bạn đã cho biết. Forge giữ chỉ tiêu ${targetKcal} kcal tuần này. Ăn đủ chỉ tiêu giúp giữ cơ và sức tập.` |
   | `intake_off`, trả lời `more` | `Cảm ơn bạn đã cho biết. Forge giữ chỉ tiêu ${targetKcal} kcal tuần này; tuần nào ăn gần đúng chỉ tiêu, Forge sẽ chỉnh tiếp.` |
   | `recheck` | Dòng đậm "Kiểm tra lại", rồi `Mức duy trì Forge tính từ cân nặng đã chạm mép khoảng an toàn quanh ước tính theo công thức, nên Forge dừng ở mép đó; chỉ tiêu hiện là ${targetKcal} kcal. Hãy xem lại: tuần qua bạn ăn có gần đúng chỉ tiêu không, và có cân buổi sáng đều không?` (không có chữ số ngoài `targetKcal`, để chế độ ẩn số không lộ số) |
+  | `recheck` ở mép trên (lý do `checkin.recheck` có `edge === "trên"`), khi `intake !== null` và `intake.answer !== "about"` | thêm sau câu trên: `Cân cho thấy bạn có thể cần nhiều calo hơn ước tính. Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng": Forge chỉ vượt mép trên khi bạn xác nhận như vậy.` (ruling P4; ở mép dưới không có câu này, vì "Gần đúng" không mở mép dưới) |
   | Trả lời lỗi | 409 thì invalidate `["targets"]`; lỗi khác `failureText(err, "Không lưu được câu trả lời.")` |
   | Nút trong vùng check-in | "Vì sao calo tuần này?" (lý do `checkin.*`, `weight.trend`, `safety.limits`); "Ẩn số"/"Hiện số" |
   | Mục "Buổi tập", buổi done | `${nameVi} · đã tập ${thứ} · ${minutes} phút` |
@@ -1773,6 +1852,11 @@ it("shows Kiểm tra lại at the band edge and no question when it is not asked
   /* status "recheck", targetKcal 2110, weekChange null, intake null → "Kiểm tra lại" and the recheck text with "2110 kcal";
      no group "Tuần qua bạn ăn so với chỉ tiêu thế nào?"; status "recheck" with weekChange { fromKcal: 2510, toKcal: 2660, undone: false },
      undoable false → "Chỉ tiêu calo tuần này: 2660 kcal (trước 2510 kcal)." and no "Hoàn tác" */
+});
+it("invites a 'Gần đúng' answer only at the upper edge", async () => {
+  /* status "recheck", targetKcal 3170, reasons contain { ruleId: "checkin.recheck", params: { prior: 2879, low: 2447, high: 3311, edge: "trên" } },
+     intake { week: "2026-12-07", answer: null } → text contains 'hãy chọn "Gần đúng"'; same with intake.answer "about" → no such text;
+     same with edge "dưới" and intake.answer null → no such text */
 });
 it("shows the deload week with its reason", async () => { /* deload { ruleId: "deload.scheduled" } → "Tuần giảm tải"; WhySheet title from explain */ });
 it("asks for the network when offline or on error", async () => { /* /api/week 500 → "Cần mạng để xem kế hoạch tuần." */ });
