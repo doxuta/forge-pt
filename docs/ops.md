@@ -59,7 +59,7 @@ Không bao giờ chạy `down -v` hay `docker system prune` / `docker volume pru
 
 ## Khởi động lại Mac
 
-**Việc chủ dự án phải làm một lần (bắt buộc, agent không được tự đổi):** Docker Desktop > Settings > General > bật **"Start Docker Desktop when you sign in"**. Hiện cài đặt này đang tắt (`"AutoStart": false`), nên sau mỗi lần khởi động lại (mất điện, macOS tự cập nhật) cả ba container nằm im, https://forge.tail165c5b.ts.net không vào được, và backup đêm nào cũng lỗi `postgres not ready after 5 minutes` cho tới khi có người mở Docker bằng tay.
+Docker Desktop tự mở khi đăng nhập (bật ngày 2026-10-28 theo yêu cầu của chủ dự án): `"AutoStart": true` trong `~/Library/Group Containers/group.com.docker/settings-store.json`, và `/Applications/Docker.app` có trong Login Items của macOS. Nếu cài đặt này bị tắt, sau mỗi lần khởi động lại (mất điện, macOS tự cập nhật) cả ba container nằm im, https://forge.tail165c5b.ts.net không vào được, và backup đêm nào cũng lỗi `postgres not ready after 5 minutes` cho tới khi có người mở Docker bằng tay. Kiểm: `osascript -e 'tell application "System Events" to get the name of every login item'` phải có `Docker`.
 
 Kể cả khi đã bật, Forge và backup đêm chỉ chạy lại **sau khi chủ dự án đăng nhập vào Mac**: FileVault giữ ổ đĩa khoá tới lúc đăng nhập, còn Docker Desktop và LaunchAgent backup đều cần phiên đăng nhập của người dùng. Khởi động lại không ai đăng nhập thì Forge vẫn tắt. Các container có `restart: unless-stopped` nên tự lên khi Docker lên.
 
@@ -77,20 +77,32 @@ API gọi 9router tại `http://host.docker.internal:20128/v1` (đặt trong `do
 
 ### Key và model
 
-- `GET /v1/models` mở không cần key, còn `POST /v1/chat/completions` không key trả `401`. Vì vậy `/api/health` báo `"ai":"up"` khi chưa có key: health chỉ ping `/models`.
-- Tên model có tiền tố nhà cung cấp, ví dụ `gemini/gemini-3.8-flash`. Forge không dùng nhóm `cc/` (gói Claude).
+- `GET /v1/models` mở không cần key, còn `POST /v1/chat/completions` không key trả `401`. Vì vậy `/api/health` báo `"ai":"up"` cả khi key sai: health chỉ ping `/models`.
+- Tên model có tiền tố nhà cung cấp, ví dụ `gemini/gemini-3-flash-preview`. Forge không dùng nhóm `cc/` (gói Claude).
+- Key `forge` (tạo ngày 2026-10-28) nằm trong bảng `apiKeys` của `~/.9router/db/data.sqlite`, cùng định dạng dashboard tạo (`sk-<machineId>-<6 ký tự>-<hmac8>`), và chỉ nằm trong `forge.env`. Thu hồi: tắt hoặc xoá key `forge` trong dashboard, mục **Endpoint & Key**. Bản DB trước khi thêm key: `~/.9router/db/backups/manual-before-forge-key/`.
+- `AI_MODEL_DEFAULT=gemini/gemini-3-flash-preview`. Đổi model: sửa `forge.env` rồi chạy `docker compose --env-file ~/.config/forge/forge.env -p forge up -d --force-recreate api` (`restart` không đọc lại env file).
 
-### Việc chủ dự án làm (chưa làm, Task 10 Bước 3 đến 5 đang chờ)
+### Kết quả thử model và tắt thử (2026-10-28)
 
-1. Mở `http://127.0.0.1:20128` trên Mac, đăng nhập dashboard, vào mục **Endpoint & Key**, tạo key mới tên `forge`. Không dùng lại key của công cụ khác.
-2. Sửa `~/.config/forge/forge.env` (chmod 600): đặt `AI_API_KEY=<key vừa tạo>` và `AI_MODEL_DEFAULT=<model Gemini>`. Placeholder ban đầu của cả hai là `REPLACE_LATER_TASK_10`. Danh sách model: `curl -fsS http://127.0.0.1:20128/v1/models` (chọn id bắt đầu bằng `gemini/`; ứng viên: `gemini/gemini-3.8-flash`). Đừng dán key vào chat hay commit.
-3. Nạp lại cấu hình: `docker compose --env-file ~/.config/forge/forge.env -p forge up -d --force-recreate api` (`restart` không đọc lại env file).
-4. Kiểm: `curl -fsS https://forge.tail165c5b.ts.net/api/health` ra `"ai":"up"`. Kiểm key thật bằng một lần gọi chat/completions có header `authorization: Bearer <key>`: phải ra `200`, không phải `401`.
-5. Sau đó chạy tiếp Bước 4 (thử `json_schema` và ảnh, ghi kết quả bên dưới) và Bước 5 (tắt thử: `launchctl bootout gui/501/ai.9router`, health phải ra `"ai":"down"` trong 3 giây với `"ok":true`; bật lại: `launchctl bootstrap gui/501 /Users/xuantai/Library/LaunchAgents/ai.9router.plist`). Watchdog đang tắt, nên chạy lại đúng lệnh `bootstrap` này là cách duy nhất để 9router sống lại sau bootout; quên bước này thì Forge mất AI.
+Đo thẳng trên 9router đang chạy:
 
-### Kết quả thử model (Bước 4)
+| Model | JSON (schema nằm trong prompt) | Ảnh base64 | Ghi chú |
+| --- | --- | --- | --- |
+| `gemini/gemini-3-flash-preview` (đang dùng) | đúng schema 6/6 lần, ~1,8 giây | đọc đúng, ~1,3 giây | khoảng 210–260 token suy nghĩ ẩn mỗi lần gọi |
+| `gemini/gemini-3.5-flash-lite` | đúng schema 2/2, ~0,9 giây | đọc đúng, ~2 giây | phương án dự phòng nhanh |
+| `gemini/gemini-3.6-flash` | — | đọc đúng nhưng chậm (54 giây) | |
+| `gemini/gemini-3.8-flash`, `3.7-flash`, `3.1-pro-preview` | — | — | lúc thử chỉ trả 429/503 ("high demand", hết quota) |
 
-Chưa có: cần key ở bước trên. Cần ghi lại: `json_schema` có trả JSON hợp lệ khớp schema không, có nhận ảnh base64 không, tên model, độ trễ.
+Những điều Forge phải tính đến, đã sửa trong `apps/api/src/ai/gateway.ts` ngày 2026-10-28:
+
+- Không có `"stream": false` thì 9router trả SSE (`data: {...}`), kể cả với POST thường. Gateway luôn gửi `stream: false`.
+- Với Gemini, 9router **bỏ** `response_format` (`json_schema`): model trả văn markdown. Đường Gemini của 9router cũng chỉ giữ system message **cuối cùng**. Vì vậy gateway vẫn gửi `response_format`, và còn nêu schema ngay trong system message cuối của nơi gọi (chưa có thì tự thêm một cái). Nơi gọi vẫn phải tự parse và kiểm JSON.
+- Gemini báo bị cắt cụt bằng `finish_reason: "max_tokens"`, không phải `"length"`. Gateway coi cả hai là `AiTruncatedError`.
+- Token suy nghĩ ẩn của Gemini 3 tính vào `max_tokens`: đặt 300–400 thì có lần bị cắt, đặt 1000 thì ổn. Đặt `maxTokens` từ 1024 trở lên.
+- Quota Gemini miễn phí trả 429 (9router báo thành `503`) sau khoảng 15 lần gọi trong vài phút. Một người dùng vài lần mỗi bữa thì đủ; không bắn nhiều lần gọi cho một thao tác.
+- 9router báo `prompt_tokens` khoảng 2.300 cho prompt khoảng 60 token, vì nó tự thêm ngữ cảnh.
+
+Tắt thử (Bước 5): sau `launchctl bootout gui/501/ai.9router`, health ra `{"ok":true,"db":"up","ai":"down"}` trong 1,1 giây. Sau `launchctl bootstrap gui/501 /Users/xuantai/Library/LaunchAgents/ai.9router.plist` thì `ai` về `up`, và 9router vẫn chỉ nghe ở `127.0.0.1:20128`. Watchdog đang tắt, nên chạy lại đúng lệnh `bootstrap` này là cách duy nhất để 9router sống lại sau bootout.
 
 ## Kiểm tra
 
