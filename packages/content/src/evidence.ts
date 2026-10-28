@@ -217,12 +217,14 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "pain.light": {
     titleVi: "Đèn giao thông cho cơn đau",
     bodyVi:
-      "Lần trước bạn ghi mức đau {pain}/10, nên Forge không tăng tạ ở bài này. " +
+      "Bạn đã ghi mức đau {pain}/10 ở bài này. " +
       "Nhóm cơ {muscle} đang được đánh dấu đau và không còn bài thay thế phù hợp, nên buổi này bỏ bài tác động chính vào nhóm cơ đó. " +
       "Forge đọc mức đau theo đèn giao thông: 0–2 là xanh, tập tiếp. " +
       "3–5 là vàng: vẫn tập nếu sáng hôm sau hết đau, nhưng giữ tạ, không tăng. " +
       "Trên 5, sáng hôm sau đau hơn, hoặc đau tăng dần qua các tuần là đỏ. " +
-      "Từ mức đau 3 trở lên Forge chỉ giữ tạ, không tự giảm tạ hay đổi bài. Khi đỏ, bạn nên tự giảm tạ hoặc bấm Đổi bài, và đi khám chuyên môn nếu vẫn đau. " +
+      "Sau một buổi có mức đau từ 3 trở lên, buổi kế tiếp Forge giữ nguyên tạ bài đó thay vì tăng. " +
+      "Mức đau trên 5 còn đánh dấu nhóm cơ chính của bài trong 7 ngày, và các buổi sau chọn bài không tác động chính vào nhóm cơ đó. " +
+      "Ngay trong buổi tập, Forge không tự giảm tạ hay đổi bài: khi đỏ, bạn nên giảm tạ (nút Giảm 10%) hoặc bấm Đổi bài, và đi khám chuyên môn nếu vẫn đau. " +
       "Trong một thử nghiệm về đau gân Achilles, tiếp tục vận động có theo dõi đau cho kết quả không kém nghỉ hẳn.",
     sources: [SILBERNAGEL],
   },

@@ -68,11 +68,15 @@ it("renders every producer's params in Vietnamese and keeps a body without param
   expect(explain({ ruleId: "volume.band", params: { muscle: "nope" } }).bodyVi).not.toContain(
     "nope",
   );
-  // The no-increase sentence belongs to the {pain} case only.
+  // The recorded-pain sentence belongs to the {pain} case only, and reads true both for pain
+  // logged last session (progression holds) and for "Giảm 10%" in this session.
   expect(explain({ ruleId: "pain.light", params: { muscle: "chest" } }).bodyVi).not.toContain(
-    "không tăng tạ ở bài này",
+    "Bạn đã ghi mức đau",
   );
-  expect(explain({ ruleId: "pain.light", params: { pain: 4 } }).bodyVi).toContain(
-    "không tăng tạ ở bài này",
-  );
+  const pain = explain({ ruleId: "pain.light", params: { pain: 7 } }).bodyVi;
+  expect(pain).toContain("Bạn đã ghi mức đau 7/10 ở bài này.");
+  expect(pain).not.toContain("Lần trước");
+  expect(pain).toContain("giữ nguyên tạ");
+  expect(pain).toContain("Giảm 10%");
+  expect(pain).toContain("Đổi bài");
 });
