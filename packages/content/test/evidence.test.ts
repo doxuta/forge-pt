@@ -97,3 +97,81 @@ it("drops the hours sentence right after a match instead of saying 0 hours", () 
   expect(body(0)).toContain("Thân dưới A");
   expect(body(5)).toContain("khoảng 5 giờ");
 });
+
+const PART2_RULE_IDS = [
+  "energy.maintenance",
+  "energy.rate",
+  "energy.caps",
+  "protein.target",
+  "macros.split",
+  "safety.limits",
+  "weight.trend",
+  "checkin.calibrating",
+  "checkin.weekly_adjust",
+  "checkin.intake",
+  "checkin.recheck",
+  "progress.weight_band",
+  "progress.strength_range",
+  "progress.e1rm_trend",
+  "progress.lean_gain_range",
+  "progress.cut_expectation",
+  "body.measures",
+  "body.waist",
+] as const;
+
+it("renders the Part 2 params in Vietnamese", () => {
+  expect(
+    explain({ ruleId: "checkin.calibrating", params: { readyFrom: "2026-11-23" } }).bodyVi,
+  ).toContain("23/11");
+  const s = explain({
+    ruleId: "progress.strength_range",
+    params: { level: "novice", range: "2–8%" },
+  }).bodyVi;
+  expect(s).toContain("mới tập (dưới 1 năm)");
+  expect(s).toContain("2–8%");
+  expect(
+    explain({ ruleId: "progress.strength_range", params: { level: "nope", range: "2–8%" } }).bodyVi,
+  ).not.toContain("nope");
+  expect(
+    explain({ ruleId: "energy.maintenance", params: { kcal: 2801, pal: 1.6 } }).bodyVi,
+  ).toContain("2801 kcal");
+  expect(
+    explain({ ruleId: "checkin.weekly_adjust", params: { from: 2360, to: 2240 } }).bodyVi,
+  ).toContain("từ 2360 kcal thành 2240 kcal");
+  expect(explain({ ruleId: "checkin.weekly_adjust", params: { kept: 2170 } }).bodyVi).not.toContain(
+    "thành",
+  );
+  expect(explain({ ruleId: "weight.trend", params: { trendKg: 79.8 } }).bodyVi).toContain(
+    "79,8 kg",
+  );
+  expect(explain({ ruleId: "checkin.intake", params: { intake: "nhiều hơn" } }).bodyVi).toContain(
+    "đã ăn nhiều hơn chỉ tiêu",
+  );
+  expect(
+    explain({
+      ruleId: "checkin.recheck",
+      params: { prior: 2807, low: 2386, high: 3228, edge: "dưới" },
+    }).bodyVi,
+  ).toContain("2386–3228 kcal");
+  expect(
+    explain({
+      ruleId: "checkin.recheck",
+      params: { prior: 2900, low: 2465, high: 3335, edge: "trên" },
+    }).bodyVi,
+  ).toContain("ở mép trên");
+  expect(explain({ ruleId: "body.waist", params: { cm: 86.5 } }).bodyVi).toContain("86,5 cm");
+});
+
+it("cites a resolvable DOI or a Forge heuristic on every Part 2 card and never says 'Tuần này'", () => {
+  for (const ruleId of PART2_RULE_IDS) {
+    const card = CARDS.find((c) => c.ruleId === ruleId);
+    expect(card, ruleId).toBeDefined();
+    const { sources, titleVi, bodyVi } = card!;
+    expect(sources.length).toBeGreaterThanOrEqual(1);
+    expect(sources.length).toBeLessThanOrEqual(2);
+    for (const s of sources)
+      expect(s.strength === "heuristic" || /^10\.\d{4,9}\//.test(s.doi ?? ""), ruleId).toBe(true);
+    expect(titleVi).not.toMatch(/Tuần này/);
+    expect(bodyVi).not.toMatch(/Tuần này/);
+  }
+});

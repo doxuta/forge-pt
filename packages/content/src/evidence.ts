@@ -19,7 +19,9 @@ export interface EvidenceCard {
 type Source = EvidenceCard["sources"][number];
 
 // Citations and DOIs copied from docs/research/02-thuat-toan-dua-tren-bang-chung.md (reference list);
-// the only PMID comes from docs/research/raw/training-science.md. Strength follows those documents.
+// the only Part 1 PMID comes from docs/research/raw/training-science.md. Part 2 sources come from the
+// research 02 reference list and from docs/research/raw/part2-evidence.md, each DOI checked against
+// Crossref (title, first author, year) and PubMed (PMID) on 2026-10-28. Strength follows those documents.
 const PELLAND: Source = {
   citation: "Pelland JC et al. 2026, Sports Med",
   doi: "10.1007/s40279-025-02344-w",
@@ -79,6 +81,138 @@ const SCHUMANN: Source = {
   citation: "Schumann M et al. 2022, Sports Med",
   doi: "10.1007/s40279-021-01587-7",
   pmid: "34757594",
+  strength: "moderate",
+};
+const MIFFLIN: Source = {
+  citation: "Mifflin MD et al. 1990, Am J Clin Nutr",
+  doi: "10.1093/ajcn/51.2.241",
+  pmid: "2305711",
+  strength: "strong",
+};
+const NNR_2023: Source = {
+  citation: "Cloetens L, Ellegård L 2023, Food Nutr Res (NNR 2023)",
+  doi: "10.29219/fnr.v67.10233",
+  pmid: "38084151",
+  strength: "moderate",
+};
+const HELMS_2014: Source = {
+  citation: "Helms ER et al. 2014, J Int Soc Sports Nutr",
+  doi: "10.1186/1550-2783-11-20",
+  pmid: "24864135",
+  strength: "moderate",
+};
+const JENSEN_2014: Source = {
+  citation: "Jensen MD et al. 2014, Circulation (AHA/ACC/TOS 2013)",
+  doi: "10.1161/01.cir.0000437739.71477.ee",
+  pmid: "24222017",
+  strength: "strong",
+};
+const MORTON_2018: Source = {
+  citation: "Morton RW et al. 2018, Br J Sports Med",
+  doi: "10.1136/bjsports-2017-097608",
+  pmid: "28698222",
+  strength: "strong",
+};
+const LONGLAND_2016: Source = {
+  citation: "Longland TM et al. 2016, Am J Clin Nutr",
+  doi: "10.3945/ajcn.115.119339",
+  pmid: "26817506",
+  strength: "moderate",
+};
+const THOMAS_2016: Source = {
+  citation: "Thomas DT et al. 2016, Med Sci Sports Exerc (ACSM/AND/DC)",
+  doi: "10.1249/MSS.0000000000000852",
+  pmid: "26891166",
+  strength: "strong",
+};
+const KDIGO_2024: Source = {
+  citation: "KDIGO 2024 CKD guideline, Kidney Int",
+  doi: "10.1016/j.kint.2023.10.018",
+  pmid: "38490803",
+  strength: "strong",
+};
+const TURICCHI: Source = {
+  citation: "Turicchi J et al. 2020, PLoS One",
+  doi: "10.1371/journal.pone.0232152",
+  pmid: "32353079",
+  strength: "moderate",
+};
+const BHUTANI: Source = {
+  citation: "Bhutani S et al. 2017, Physiol Rep",
+  doi: "10.14814/phy2.13336",
+  pmid: "28676555",
+  strength: "weak",
+};
+const HALL_CHOW: Source = {
+  citation: "Hall KD, Chow CC 2011, Am J Clin Nutr",
+  doi: "10.3945/ajcn.111.014399",
+  pmid: "21562087",
+  strength: "moderate",
+};
+const THOMAS_2014: Source = {
+  citation: "Thomas DM et al. 2014, Am J Clin Nutr",
+  doi: "10.3945/ajcn.113.079822",
+  pmid: "25080458",
+  strength: "weak",
+};
+const HALL_2011: Source = {
+  citation: "Hall KD et al. 2011, Lancet",
+  doi: "10.1016/S0140-6736(11)60812-X",
+  pmid: "21872751",
+  strength: "moderate",
+};
+const KRAEMER: Source = {
+  citation: "Kraemer WJ, Ratamess NA 2004, Med Sci Sports Exerc",
+  doi: "10.1249/01.MSS.0000121945.36635.61",
+  pmid: "15064596",
+  strength: "weak",
+};
+const GRGIC: Source = {
+  citation: "Grgic J et al. 2020, Sports Med Open",
+  doi: "10.1186/s40798-020-00260-z",
+  pmid: "32681399",
+  strength: "moderate",
+};
+const LATELLA: Source = {
+  citation: "Latella C et al. 2020, J Strength Cond Res",
+  doi: "10.1519/JSC.0000000000003657",
+  pmid: "32865942",
+  strength: "weak",
+};
+const BENITO: Source = {
+  citation: "Benito PJ et al. 2020, Int J Environ Res Public Health",
+  doi: "10.3390/ijerph17041285",
+  pmid: "32079265",
+  strength: "moderate",
+};
+const HELMS_2023: Source = {
+  citation: "Helms ER et al. 2023, Sports Med Open",
+  doi: "10.1186/s40798-023-00651-y",
+  pmid: "37914977",
+  strength: "weak",
+};
+const MURPHY: Source = {
+  citation: "Murphy C, Koehler K 2022, Scand J Med Sci Sports",
+  doi: "10.1111/sms.14075",
+  pmid: "34623696",
+  strength: "moderate",
+};
+const GARTHE_2011: Source = {
+  citation: "Garthe I et al. 2011, Int J Sport Nutr Exerc Metab",
+  doi: "10.1123/ijsnem.21.2.97",
+  pmid: "21558571",
+  strength: "moderate",
+};
+const TRAN_2026: Source = {
+  citation: "Tran et al. 2026, J ASEAN Fed Endocr Soc (QĐ 2892/QĐ-BYT)",
+  doi: "10.15605/jafes.041.02.5583",
+  pmid: "42802762",
+  strength: "moderate",
+};
+const SATTAR_2026: Source = {
+  citation: "Sattar et al. 2026, J Endocrinol Invest (khung WHtR của NICE)",
+  doi: "10.1007/s40618-026-02883-7",
+  pmid: "42082865",
   strength: "moderate",
 };
 const forge = (what: string): Source => ({
@@ -271,6 +405,264 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "RIR được để cao hơn khi giảm tải, khi mới quay lại sau nghỉ, ở hiệp hiệu chỉnh, hoặc khi bạn đang tập ở cường độ vừa. " +
       "Tập càng gần lúc hết sức thì cơ thường phát triển hơn, còn sức mạnh ít phụ thuộc RIR trong một dải rộng.",
     sources: [ROBINSON],
+  },
+  "energy.maintenance": {
+    titleVi: "Mức duy trì",
+    bodyVi:
+      "Mức duy trì là lượng calo giữ cân của bạn đứng yên. " +
+      "Forge ước tính nó bằng mức tiêu hao lúc nghỉ (RMR) theo công thức Mifflin-St Jeor, nhân với hệ số vận động (PAL). " +
+      "NNR 2023 cộng 0,025 vào PAL cho mỗi giờ vận động vừa mỗi tuần; Forge tính giờ tập tạ là vận động vừa và giữ PAL trong khoảng 1,4–2,1. " +
+      "RMR của bạn khoảng {rmr} kcal, PAL {pal}, nên ước tính ban đầu là {prior} kcal. " +
+      "Ba phương trình Mifflin, Henry và Ganpule cho khoảng {low}–{high} kcal. " +
+      "Mức duy trì Forge đang dùng là {kcal} kcal. " +
+      "Theo NNR 2023, nhu cầu của từng người có thể lệch ít nhất 2 MJ, khoảng 480 kcal mỗi ngày. " +
+      "Công thức chỉ đúng trung bình, nên Forge chỉnh lại theo xu hướng cân mỗi tuần. " +
+      "Forge không cộng calo hoạt động của đồng hồ hay Apple vào chỉ tiêu ăn.",
+    sources: [MIFFLIN, NNR_2023],
+  },
+  "energy.rate": {
+    titleVi: "Tốc độ thay đổi cân",
+    bodyVi:
+      "Mục tiêu của bạn là {direction} khoảng {ratePct}% cân nặng mỗi tuần, tức khoảng {kgPerWeek} kg. " +
+      "Tốc độ này cần chênh khoảng {balance} kcal mỗi ngày so với mức duy trì. " +
+      "Helms 2014: giảm 0,5–1% cân nặng mỗi tuần giúp người tập tạ giữ cơ. " +
+      "Forge giảm tối đa 1% cân nặng mỗi tuần, hoặc 0,7% khi bạn gầy; tăng tối đa 0,5% mỗi tuần, hoặc 0,25% khi bạn đã tập trên 3 năm. " +
+      "Mỗi kg cân tăng hay giảm được tính khoảng 7.700 kcal. " +
+      "Với mục tiêu thể trạng đẹp, chỉ tiêu bằng mức duy trì.",
+    sources: [
+      HELMS_2014,
+      forge(
+        "giảm tối đa 1% cân nặng/tuần, 0,7% khi gầy; tăng tối đa 0,5%/tuần, 0,25% khi tập trên 3 năm; 7.700 kcal mỗi kg",
+      ),
+    ],
+  },
+  "energy.caps": {
+    titleVi: "Giới hạn an toàn",
+    bodyVi:
+      "Hướng dẫn AHA/ACC/TOS 2013 kê 1.200–1.500 kcal (nữ) và 1.500–1.800 kcal (nam) mỗi ngày cho người thừa cân đang giảm cân; Forge lấy đầu dưới làm sàn. " +
+      "Sàn của bạn là {floor} kcal. " +
+      "Sau các giới hạn an toàn, chỉ tiêu hôm nay chênh {gap} kcal so với mức duy trì. " +
+      "Sàn luôn thắng mọi giới hạn khác. " +
+      "Thâm hụt tối đa là 25% mức duy trì và không quá 750 kcal; khi bạn gầy hoặc không đặt mục tiêu giảm cân thì tối đa 500 kcal. " +
+      "Ăn dư tối đa 10% mức duy trì. " +
+      "Khi mức duy trì Forge học được thấp hơn ước tính theo công thức, trần thâm hụt vẫn tính theo ước tính theo công thức, để khi bạn ăn đúng chỉ tiêu thì thâm hụt không vượt trần. " +
+      'Khi mức duy trì học được cao hơn ước tính, phần ăn dư cũng tính theo ước tính, trừ khi bạn đã xác nhận mức đó bằng câu trả lời "Gần đúng": khi đó phần ăn dư tính theo chính mức duy trì đó. ' +
+      "Forge nhắc bạn khi cân giảm nhanh hơn 1,5% mỗi tuần hai tuần liền, khi chỉ tiêu nằm ở mức sàn quá 2 tuần, hoặc khi BMI dưới 20 mà vẫn giảm cân. " +
+      "Với BMI dưới 18,5, Forge không đặt thâm hụt.",
+    sources: [
+      JENSEN_2014,
+      forge(
+        "thâm hụt tối đa min(25% mức duy trì; 750 kcal), đo trên mức lớn hơn giữa mức duy trì đang dùng và ước tính theo công thức; 500 kcal khi gầy hoặc không giảm cân; ăn dư tối đa 10%, đo trên mức nhỏ hơn giữa mức duy trì đang dùng và ước tính theo công thức, trừ phần mức duy trì đã được xác nhận bằng câu trả lời 'Gần đúng'; sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần hai tuần liền, ở mức sàn quá 2 tuần, hoặc BMI dưới 20 mà vẫn giảm cân; BMI dưới 18,5 thì không đặt thâm hụt",
+      ),
+    ],
+  },
+  "protein.target": {
+    titleVi: "Đạm mỗi ngày",
+    bodyVi:
+      "Hôm nay bạn cần khoảng {grams} g đạm ({gPerKg} g/kg). " +
+      "Chia ít nhất 3–4 bữa, mỗi bữa khoảng {perMeal} g. " +
+      "Morton 2018: lợi ích của đạm với cơ khi tập tạ chững lại ở khoảng 1,6 g/kg. " +
+      "Longland 2016: khi thâm hụt nhiều, 2,4 g/kg giữ và tăng khối nạc tốt hơn 1,2 g/kg. " +
+      "Mức của Forge: 1,6 g/kg khi ăn duy trì hoặc dư; 2,0 g/kg khi thâm hụt; 2,4 g/kg khi gầy và đang giảm cân. " +
+      "Mức 2,4 g/kg vượt khuyến nghị dài hạn tối đa 2 g/kg của Viện Dinh dưỡng, nên Forge chỉ dùng nó khi bạn gầy và đang giảm cân. " +
+      "Khi có bệnh thận, mức đạm Forge đưa ra là mức tối đa, không phải mức bắt buộc.",
+    sources: [MORTON_2018, LONGLAND_2016],
+  },
+  "macros.split": {
+    titleVi: "Béo, tinh bột, chất xơ",
+    bodyVi:
+      "Hôm nay: béo {fat} g, tinh bột {carb} g, chất xơ ít nhất {fiberMin} g, tốt nhất {fiber} g. " +
+      "Theo đồng thuận ACSM/AND/DC (Thomas 2016), tinh bột là nhiên liệu chính cho buổi tập, còn chất béo theo khuyến nghị sức khỏe chung. " +
+      "Forge đặt béo khoảng 27% năng lượng và ít nhất 0,5 g mỗi kg cân nặng; tinh bột là phần còn lại. " +
+      "Chất xơ khoảng 14 g mỗi 1.000 kcal, ít nhất 21 g với nam và 18 g với nữ, hoặc 20 g và 17 g từ 50 tuổi. " +
+      "Viện Dinh dưỡng khuyên tinh bột chiếm 50–65% năng lượng; khi ăn nhiều đạm để giảm cân thì phần này thường thấp hơn. " +
+      "Mức béo 27% của Forge cao hơn trần 25% năng lượng mà Viện Dinh dưỡng khuyên.",
+    sources: [
+      THOMAS_2016,
+      forge(
+        "béo 27% năng lượng, tối thiểu 0,5 g/kg; tinh bột là phần còn lại; chất xơ 14 g mỗi 1.000 kcal, tối thiểu 21 g (nam), 18 g (nữ), 20/17 g từ 50 tuổi",
+      ),
+    ],
+  },
+  "safety.limits": {
+    titleVi: "Giới hạn theo sức khỏe",
+    bodyVi:
+      "Một số câu trả lời sàng lọc làm Forge đặt giới hạn chặt hơn cho chỉ tiêu ăn. " +
+      "Đang mang thai hoặc cho con bú: Forge không đặt thâm hụt calo. " +
+      "Đang dùng insulin hoặc sulfonylurea: Forge giảm cân tối đa 0,25% cân nặng mỗi tuần. " +
+      "Có bệnh thận: Forge giữ đạm tối đa 0,8 g mỗi kg cân nặng. " +
+      "KDIGO 2024: người lớn bệnh thận mạn giai đoạn 3–5 chưa lọc máu nên giữ khoảng 0,8 g đạm mỗi kg. " +
+      "Nếu đang lọc máu, hãy theo mức đạm bác sĩ dặn. " +
+      'Xác nhận "Bác sĩ đã đồng ý" lúc sàng lọc chỉ dành cho tập luyện, không gỡ giới hạn khi dùng insulin hoặc sulfonylurea. ' +
+      "Mức phù hợp do bác sĩ quyết định. " +
+      "Forge hỗ trợ tập luyện và dinh dưỡng, không thay tư vấn y tế.",
+    sources: [
+      KDIGO_2024,
+      forge(
+        "mang thai hoặc cho con bú: không thâm hụt; insulin/sulfonylurea: giảm tối đa 0,25%/tuần; bệnh thận: đạm tối đa 0,8 g/kg",
+      ),
+    ],
+  },
+  "weight.trend": {
+    titleVi: "Cân nặng xu hướng",
+    bodyVi:
+      "Cân xu hướng của bạn là {trendKg} kg. " +
+      "Hai tuần qua bạn {direction} khoảng {rateKg} kg mỗi tuần. " +
+      "Turicchi 2020: cân dao động khoảng 0,35% trong tuần, tăng cuối tuần và giảm vào ngày thường. " +
+      "Vì vậy Forge làm mượt các lần cân thành cân xu hướng và tính tốc độ theo 14 ngày gần nhất, thay vì nhìn từng lần cân. " +
+      "Số cân lệch nhiều so với xu hướng thì Forge hỏi lại trước khi lưu. " +
+      "Cách cân: buổi sáng, sau khi đi vệ sinh, trước khi ăn, ít nhất 4 ngày mỗi tuần.",
+    sources: [
+      TURICCHI,
+      forge(
+        "làm mượt EMA α = 0,1 từ lần cân thứ 3; tốc độ theo độ dốc 14 ngày; hỏi lại số lệch quá max(2,5 kg; 3%)",
+      ),
+    ],
+  },
+  "checkin.calibrating": {
+    titleVi: "Đang hiệu chỉnh",
+    bodyVi:
+      "Forge chưa chỉnh chỉ tiêu vì chưa đủ dữ liệu cân. " +
+      "Forge bắt đầu chỉnh sớm nhất từ thứ Hai {readyFrom}. " +
+      "7 ngày qua có {last7} lần cân; Forge cần ít nhất 4. " +
+      "Cửa sổ có {points} lần cân; Forge cần ít nhất 8. " +
+      "Dữ liệu cân mới trải {spanDays} ngày; Forge cần ít nhất 14. " +
+      "Bhutani 2017: khi ăn uống ổn định, thay đổi cân sau 2 tuần có độ lệch chuẩn khoảng 1,2 kg, và phần lớn là nước và khối nạc. " +
+      "Sau khi chỉ tiêu đổi lớn, Forge bỏ qua 7 ngày cân đầu; nếu bạn ngừng cân quá 7 ngày, Forge đếm lại từ đầu. " +
+      "Đổi mục tiêu thì Forge hiệu chỉnh lại từ đầu.",
+    sources: [
+      BHUTANI,
+      forge(
+        "chờ đủ 14 ngày cân, ≥ 4 lần cân trong 7 ngày gần nhất và ≥ 8 lần trong cửa sổ; bỏ 7 ngày sau khi chỉ tiêu đổi lớn; khoảng trống > 7 ngày thì bắt đầu lại",
+      ),
+    ],
+  },
+  "checkin.weekly_adjust": {
+    titleVi: "Chỉnh calo hằng tuần",
+    bodyVi:
+      "Từ thứ Hai, chỉ tiêu đổi từ {from} kcal thành {to} kcal. " +
+      "Chỉ tiêu tính lại lệch dưới 50 kcal so với chỉ tiêu cũ nên Forge giữ {kept} kcal. " +
+      "Qua {points} lần cân gần nhất, cân của bạn {direction} khoảng {observedKg} kg mỗi tuần; mức duy trì Forge ước tính là {maintenance} kcal. " +
+      "Hall & Chow 2011: muốn ước chênh lệch năng lượng với khoảng tin cậy 95% dưới 300 kcal/ngày thì phải cân hằng ngày hơn 28 ngày, nên Forge chỉnh từng bước nhỏ. " +
+      "Mỗi tuần chỉ tiêu đổi tối đa 150 kcal mỗi ngày, và Forge bỏ qua thay đổi dưới 50 kcal, trừ khi cân lệch cùng chiều hai tuần liền.",
+    sources: [
+      HALL_CHOW,
+      forge(
+        "độ dốc Huber trên cân thô 14–28 ngày; hệ số 0,4; bước tối đa ±150 kcal/ngày mỗi tuần; bỏ qua thay đổi dưới 50 kcal, trừ khi lệch cùng chiều hai tuần liền",
+      ),
+    ],
+  },
+  "checkin.intake": {
+    titleVi: "Ăn so với chỉ tiêu",
+    bodyVi:
+      "Forge không có nhật ký ăn, nên khi chỉnh calo Forge coi như bạn ăn gần đúng chỉ tiêu. " +
+      "Thomas 2014 (mô hình): cân thường chững sớm khi lượng ăn thực tế dao động quanh kế hoạch, kể cả khi đã theo khá sát. " +
+      "Tuần qua bạn báo đã ăn {intake} chỉ tiêu. " +
+      "Khi ăn lệch chỉ tiêu, cân của tuần đó không cho biết mức duy trì thật, nên Forge giữ chỉ tiêu và không dùng các lần cân của tuần đó để chỉnh. " +
+      'Không trả lời thì Forge coi như gần đúng, trừ một việc: Forge chỉ nâng mức duy trì vượt xa ước tính theo công thức khi bạn trả lời "Gần đúng". ' +
+      "Trả lời thật giúp Forge chỉnh đúng hơn; không có câu trả lời nào là sai.",
+    sources: [
+      THOMAS_2014,
+      forge(
+        "hỏi một chạm mỗi tuần; ăn ít hơn hoặc nhiều hơn chỉ tiêu thì giữ chỉ tiêu và không dùng các lần cân của tuần đó cho các lần chỉnh sau; không trả lời thì coi là gần đúng, trừ việc nâng mức duy trì vượt 15% trên ước tính theo công thức: việc đó cần câu trả lời 'Gần đúng'",
+      ),
+    ],
+  },
+  "checkin.recheck": {
+    titleVi: "Kiểm tra lại",
+    bodyVi:
+      "Ước tính theo công thức của bạn là {prior} kcal; hiện Forge giữ mức duy trì học được trong khoảng {low}–{high} kcal. " +
+      "Mức duy trì học được đang dừng ở mép {edge} của khoảng này. " +
+      "NNR 2023: nhu cầu của từng người có thể lệch ít nhất 2 MJ, khoảng 480 kcal mỗi ngày, so với công thức. " +
+      "Mức duy trì Forge học từ xu hướng cân chỉ đúng khi bạn ăn gần đúng chỉ tiêu và cân đều. " +
+      'Khoảng Forge cho phép là 85–115% ước tính theo công thức; mép trên được nâng tới mức bạn đã xác nhận bằng "Gần đúng" nếu mức đó cao hơn. ' +
+      "Khi mức học được chạm mép khoảng này, Forge dừng ở mép đó, và chỉ tiêu không bị hạ thêm. " +
+      "Mép dưới luôn giữ, để thâm hụt không quá tay. " +
+      'Mép trên thì khác: tuần nào bạn trả lời "Gần đúng", Forge tin cân của bạn và để mức duy trì vượt mép trên. ' +
+      "Lệch xa như vậy có thể do lượng ăn khác chỉ tiêu, do cân không đều, hoặc do cơ thể bạn khác công thức. " +
+      "Hãy kiểm tra lại: bạn có ăn gần đúng chỉ tiêu không, và có cân buổi sáng ít nhất 4 ngày mỗi tuần không?",
+    sources: [
+      NNR_2023,
+      forge(
+        "mức duy trì học từ cân không dưới 85% ước tính theo công thức; không vượt 115% ước tính, hoặc mức bạn đã xác nhận bằng 'Gần đúng' nếu cao hơn, trừ tuần bạn trả lời 'Gần đúng'; chạm mép thì dừng ở mép, không hạ chỉ tiêu và nhờ kiểm tra lại",
+      ),
+    ],
+  },
+  "progress.weight_band": {
+    titleVi: "Dự báo là một dải",
+    bodyVi:
+      "Theo chỉ tiêu hiện tại, sau {weeks} tuần cân xu hướng có thể nằm trong khoảng {low}–{high} kg. " +
+      "Hall 2011: cân phản ứng chậm với thay đổi năng lượng, khoảng 1 năm mới đi được nửa chặng tới mức ổn định mới. " +
+      "Forge không đưa con số vào một ngày cụ thể. " +
+      "Dải rộng thêm theo thời gian: khoảng 1 kg cộng 0,16 kg mỗi tuần về mỗi phía, và chỉ dự báo tới 12 tuần. " +
+      "Đây là khoảng tham khảo, không phải lời hứa.",
+    sources: [HALL_2011, forge("dải ±(1 kg + 0,16 kg mỗi tuần), chỉ tới 12 tuần")],
+  },
+  "progress.strength_range": {
+    titleVi: "Sức mạnh tăng nhanh cỡ nào?",
+    bodyVi:
+      "Với trình độ {level}, dải tham khảo của Forge là {range} mỗi 4 tuần nếu tập đều. " +
+      "Kraemer & Ratamess 2004: sức mạnh tăng khoảng 40% ở người chưa tập, 16–20% ở người đã tập, 10% ở người tập lâu và 2% ở vận động viên ưu tú, trong các nghiên cứu dài từ 4 tuần tới 2 năm; ở các nghiên cứu 11–16 tuần, phần lớn mức tăng nằm trong 4–8 tuần đầu. " +
+      "Dải e1RM mỗi 4 tuần của Forge: mới tập 2–8%, đã tập đều 1–3 năm 1–4%, trên 3 năm 0–1,5%. " +
+      "Mức tăng khác nhau nhiều giữa người với người.",
+    sources: [
+      KRAEMER,
+      forge("dải e1RM mỗi 4 tuần: mới tập 2–8%, đã tập đều 1–3 năm 1–4%, trên 3 năm 0–1,5%"),
+    ],
+  },
+  "progress.e1rm_trend": {
+    titleVi: "Xu hướng e1RM",
+    bodyVi:
+      "e1RM là mức tạ tối đa ước tính cho 1 lần, tính từ tạ, số lần và RIR (RIR bỏ trống tính như 0). " +
+      "e1RM gần nhất của bạn ở bài {exercise} là khoảng {e1rm} kg. " +
+      "Grgic 2020: 1RM đo lại thường lệch khoảng 4%. " +
+      "Latella 2020: VĐV powerlifting chỉ tăng khoảng 1% mỗi tháng. " +
+      "Vì vậy nên nhìn xu hướng qua nhiều tuần.",
+    sources: [GRGIC, LATELLA],
+  },
+  "progress.lean_gain_range": {
+    titleVi: "Tăng cơ nhanh cỡ nào?",
+    bodyVi:
+      "App không đo được cơ. " +
+      "Benito 2020: các chương trình tập tạ dài trung bình khoảng 10 tuần làm khối cơ nam giới tăng trung bình khoảng 1,5 kg (1,3–1,8). " +
+      "Helms 2023: ở người đã tập, ăn dư nhiều hơn chủ yếu thêm mỡ. " +
+      "Tốc độ tăng cân mục tiêu của bạn là {rate}% cân nặng mỗi tuần. " +
+      "Theo dõi cả vòng eo và e1RM.",
+    sources: [BENITO, HELMS_2023],
+  },
+  "progress.cut_expectation": {
+    titleVi: "Giảm cân mà vẫn giữ sức",
+    bodyVi:
+      "Murphy 2022: thâm hụt khoảng 500 kcal/ngày làm mất mức tăng khối nạc khi tập tạ, nhưng sức mạnh vẫn tăng tương đương. " +
+      "Garthe 2011: nhóm giảm khoảng 0,7%/tuần tăng khối nạc khoảng 2%, nhóm giảm khoảng 1%/tuần thì không. " +
+      "Tốc độ giảm mục tiêu của bạn là {rate}% cân nặng mỗi tuần. " +
+      "Giữ được mức tạ là kết quả tốt.",
+    sources: [MURPHY, GARTHE_2011],
+  },
+  "body.measures": {
+    titleVi: "BMI và vòng eo",
+    bodyVi:
+      "BMI của bạn là {bmi}. " +
+      "Tỉ lệ eo/chiều cao của bạn là {whtr}. " +
+      "Ngưỡng BMI của Bộ Y tế 2022: dưới 18,5 thiếu cân, 18,5–22,9 bình thường, 23–24,9 thừa cân, từ 25 béo phì. " +
+      "NICE: tỉ lệ eo/chiều cao nên dưới 0,5. " +
+      "Chỉ số chỉ để theo dõi, không chấm điểm ngoại hình.",
+    sources: [TRAN_2026, SATTAR_2026],
+  },
+  "body.waist": {
+    titleVi: "Đo vòng eo",
+    bodyVi:
+      "Cách đo: ở giữa xương sườn dưới cùng và mào chậu (xương hông), buổi sáng, sau khi thở ra bình thường; đo 2 lần rồi lấy trung bình. " +
+      "Luôn đo ở cùng một chỗ, vì đổi chỗ đo làm số đo lệch. " +
+      "Vòng eo đổi chậm, nên Forge nhắc đo lại sau vài tuần và chỉ so sánh qua nhiều tuần. " +
+      "Số đo lệch nhiều so với lần đo gần đây thì Forge hỏi lại trước khi lưu. " +
+      "Vòng eo gần nhất của bạn là {cm} cm. " +
+      "Vòng eo dùng cho tỉ lệ eo/chiều cao, và cùng BMI quyết định Forge có coi bạn là người gầy khi giảm cân hay không.",
+    sources: [
+      forge(
+        "đo 2–4 tuần một lần, so sánh qua ít nhất 8–12 tuần; hỏi lại khi lệch quá 3 cm so với lần đo trong 35 ngày trước (chưa có lần đo nào thì so với số lúc đăng ký)",
+      ),
+    ],
   },
 };
 
