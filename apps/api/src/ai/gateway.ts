@@ -59,13 +59,31 @@ export function createAiGateway(opts: {
     },
 
     async chat(route, messages, chatOpts) {
-      const body: Record<string, unknown> = { model: opts.models[route], messages };
+      // 9router streams SSE unless told otherwise.
+      const body: Record<string, unknown> = { model: opts.models[route], messages, stream: false };
       if (chatOpts?.maxTokens !== undefined) body.max_tokens = chatOpts.maxTokens;
       if (chatOpts?.jsonSchema) {
         body.response_format = {
           type: "json_schema",
           json_schema: { name: "out", schema: chatOpts.jsonSchema, strict: true },
         };
+        // 9router drops response_format on its Gemini route, so state the schema in the prompt too.
+        // Its Gemini route keeps only the last system message, so fold the rule into that one.
+        const rule = `Respond ONLY with one JSON object that strictly follows this JSON schema, no prose, no code fences:\n${JSON.stringify(chatOpts.jsonSchema)}`;
+        const i = messages.findLastIndex((m) => m.role === "system");
+        if (i === -1) {
+          body.messages = [{ role: "system", content: rule }, ...messages];
+        } else {
+          const { content } = messages[i];
+          const merged: ChatMessage = {
+            role: "system",
+            content:
+              typeof content === "string"
+                ? `${content}\n\n${rule}`
+                : [...content, { type: "text", text: rule }],
+          };
+          body.messages = messages.with(i, merged);
+        }
       }
 
       let res: Response;
@@ -88,8 +106,11 @@ export function createAiGateway(opts: {
           | { choices?: Array<{ finish_reason?: unknown; message?: { content?: unknown } }> }
           | undefined
       )?.choices?.[0];
-      if (choice?.finish_reason === "length") {
-        throw new AiTruncatedError("9router reply truncated (finish_reason=length)");
+      // OpenAI says "length"; 9router passes Gemini's "max_tokens" through as is.
+      if (choice?.finish_reason === "length" || choice?.finish_reason === "max_tokens") {
+        throw new AiTruncatedError(
+          `9router reply truncated (finish_reason=${choice.finish_reason})`,
+        );
       }
       const content = choice?.message?.content;
       if (typeof content !== "string") throw new AiUnavailableError("9router returned no content");
