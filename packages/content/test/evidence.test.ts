@@ -237,3 +237,19 @@ it("renders every Part 2 card without params, and its placeholders are exactly i
     expect(body, ruleId).not.toMatch(/\{\w+\}/);
   }
 });
+
+it("has param-free cards for the Part 4 habit rules", () => {
+  for (const ruleId of [
+    "checkin.ai_comment",
+    "habit.if_then",
+    "habit.missed_once",
+    "habit.never_miss_twice",
+    "habit.minimum_session",
+  ] as const) {
+    const { bodyVi, titleVi, sources } = explain({ ruleId });
+    expect(titleVi).not.toBe("Quy tắc của Forge");
+    expect(bodyVi).not.toMatch(/Tuần này|\{/);
+    expect(sources.length).toBeGreaterThanOrEqual(1);
+  }
+  expect(explain({ ruleId: "habit.if_then" }).bodyVi).not.toMatch(/gấp đôi/);
+});

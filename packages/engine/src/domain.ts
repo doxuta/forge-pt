@@ -84,6 +84,11 @@ export const ALL_RULE_IDS = [
   "progress.cut_expectation",
   "body.measures",
   "body.waist",
+  "checkin.ai_comment",
+  "habit.if_then",
+  "habit.missed_once",
+  "habit.never_miss_twice",
+  "habit.minimum_session",
 ] as const;
 
 export type RuleId = (typeof ALL_RULE_IDS)[number];
