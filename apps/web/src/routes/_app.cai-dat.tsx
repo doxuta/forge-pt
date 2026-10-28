@@ -6,6 +6,7 @@ import { GoalStep } from "../components/onboarding/GoalStep.tsx";
 import { GymStep } from "../components/onboarding/GymStep.tsx";
 import { ScheduleStep } from "../components/onboarding/ScheduleStep.tsx";
 import { IfThenForm } from "../components/settings/IfThenForm.tsx";
+import { ReminderSettings } from "../components/settings/ReminderSettings.tsx";
 import { deadLetterCount } from "../data/outbox.ts";
 import { failureText, postJson, putJson } from "../lib/api.ts";
 import {
@@ -37,6 +38,7 @@ function Settings() {
         <Block role="status">Đang tải…</Block>
       )}
       <IfThenForm />
+      <ReminderSettings />
       <Block>
         <Link to="/thu-vien" className="block min-h-11 py-2 text-center text-accent underline">
           Thư viện “Vì sao?”
