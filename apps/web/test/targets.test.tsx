@@ -144,6 +144,19 @@ it("explains a screening pause and the warnings", async () => {
   ).toBeInTheDocument();
 });
 
+it("points a surplus-held gainer to the eating question (NUM-1)", async () => {
+  openToday([
+    200,
+    { ...TARGETS, status: "on_track", targetKcal: 2950, surplusHeld: true, weekChange: null },
+  ]);
+  expect(
+    await screen.findByText(
+      "Cân cho thấy bạn có thể cần nhiều calo hơn. Trả lời câu hỏi ăn so với chỉ tiêu ở Kế hoạch tuần để Forge tăng tiếp.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Tuần này/)).toBeNull();
+});
+
 it("never says 'Tuần này' on Hôm nay", async () => {
   openToday([
     200,

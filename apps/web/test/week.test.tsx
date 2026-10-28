@@ -588,3 +588,25 @@ it("hides calorie numbers in the check-in block", async () => {
   expect(checkin().textContent).not.toMatch(/\d/);
   expect(within(checkin()).getByRole("button", { name: "Hiện số" })).toBeInTheDocument();
 });
+
+it("hides a gainer's calorie numbers in the surplus-held check-in too", async () => {
+  localStorage.setItem("forge.hideNumbers", "1");
+  openWeek({
+    "/api/profile": [200, { profile: { sex: "male", goal: "gain" } }],
+    "/api/targets/today": [
+      200,
+      {
+        ...TARGETS,
+        status: "on_track",
+        targetKcal: 2950,
+        surplusHeld: true,
+        weekChange: null,
+        undoable: false,
+        intake: { week: "2026-11-16", answer: null },
+      },
+    ],
+  });
+  await screen.findByText(/^Forge giữ ••• kcal/);
+  // Only the fixed rule number "10%" is left, as cards may keep fixed numbers (plan line 1798).
+  expect(checkin().textContent?.replaceAll("10%", "")).not.toMatch(/\d/);
+});

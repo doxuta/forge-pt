@@ -67,7 +67,10 @@ export function TargetCard() {
     macros.fiberG > macros.fiberMinG
       ? `${n(macros.fiberMinG)}–${n(macros.fiberG)}`
       : n(macros.fiberMinG);
-  const statusText = STATUS_TEXT[data.status];
+  const statusText =
+    data.surplusHeld && data.status !== "recheck"
+      ? "Cân cho thấy bạn có thể cần nhiều calo hơn. Trả lời câu hỏi ăn so với chỉ tiêu ở Kế hoạch tuần để Forge tăng tiếp."
+      : STATUS_TEXT[data.status];
 
   return (
     <>
