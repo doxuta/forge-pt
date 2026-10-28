@@ -34,6 +34,9 @@ function Home() {
         <Button large outline className="mb-4" onClick={() => setSportOpen(true)}>
           Ghi buổi thể thao
         </Button>
+        <Link to="/tuan-nay" className="mb-4 block min-h-11 py-2 text-center text-accent underline">
+          Kế hoạch tuần
+        </Link>
         <Link to="/cai-dat" className="mb-4 block py-2 text-center text-accent underline">
           Cài đặt
         </Link>

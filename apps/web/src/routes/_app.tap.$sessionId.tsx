@@ -493,6 +493,8 @@ function Player({
     // Reset, not invalidate: offline the refetch fails and would keep showing this session.
     await queryClient.resetQueries({ queryKey: nextSessionQueryOptions.queryKey });
     void queryClient.invalidateQueries({ queryKey: statsQueryOptions.queryKey });
+    void queryClient.invalidateQueries({ queryKey: ["week"] });
+    void queryClient.invalidateQueries({ queryKey: ["progress"] });
     void refreshRecords(); // pushes this session first; offline it keeps the stored records
     await navigate({ to: "/" });
   }
