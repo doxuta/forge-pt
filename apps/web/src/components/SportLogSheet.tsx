@@ -17,6 +17,13 @@ const KINDS: [Kind, string][] = [
   ["other", "Khác"],
 ];
 
+const two = (n: number) => String(n).padStart(2, "0");
+/** A time as an <input type="datetime-local"> value, in the phone's own time zone. */
+const toLocalInput = (d: Date) =>
+  `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+/** A few seconds of clock slack, so "now" typed by the user is never "in the future". */
+const FUTURE_SLACK_MS = 60_000;
+
 const parseMinutes = (text: string) => {
   const t = text.trim();
   return /^\d{1,3}$/.test(t) && Number(t) >= 1 && Number(t) <= 600 ? Number(t) : null;
@@ -29,10 +36,17 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
   const [minutes, setMinutes] = useState("");
   const [srpe, setSrpe] = useState<number | null>(null);
   const [outdoor, setOutdoor] = useState(false);
+  // null = it just ended. A match logged later gets its real end time, so the 24-hour no-heavy-legs
+  // window starts when the match ended, not when it was logged.
+  const [endText, setEndText] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "busy" | "error">("idle");
 
   const durationMin = parseMinutes(minutes);
-  const canSave = kind !== null && durationMin !== null && srpe !== null && status !== "busy";
+  const endedAt = endText === null ? null : new Date(endText).getTime();
+  const endOk =
+    endedAt === null || (Number.isFinite(endedAt) && endedAt <= Date.now() + FUTURE_SLACK_MS);
+  const canSave =
+    kind !== null && durationMin !== null && srpe !== null && endOk && status !== "busy";
 
   function pickKind(k: Kind) {
     setKind(k);
@@ -49,8 +63,8 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
           op: "sport.log",
           id: crypto.randomUUID(),
           kind,
-          // Logged right after playing: it started `durationMin` ago.
-          startedAt: new Date(Date.now() - durationMin * 60_000).toISOString(),
+          // By default it just ended, so it started `durationMin` ago.
+          startedAt: new Date((endedAt ?? Date.now()) - durationMin * 60_000).toISOString(),
           durationMin,
           srpe,
           outdoor,
@@ -83,7 +97,20 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
             value={minutes}
             onChange={(e: { target: HTMLInputElement }) => setMinutes(e.target.value)}
           />
+          <ListInput
+            inputId="sport-ended"
+            label={<label htmlFor="sport-ended">Kết thúc lúc</label>}
+            type="datetime-local"
+            value={endText ?? toLocalInput(new Date())}
+            max={toLocalInput(new Date())}
+            onChange={(e: { target: HTMLInputElement }) => setEndText(e.target.value)}
+          />
         </List>
+        {!endOk && (
+          <p role="alert" className="px-4 text-sm">
+            Giờ kết thúc không được ở tương lai.
+          </p>
+        )}
         <EffortPicker legend="Nặng cỡ nào? (1–10)" value={srpe} onPick={setSrpe} />
         <List strong inset>
           <ListItem

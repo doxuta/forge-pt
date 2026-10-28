@@ -127,6 +127,33 @@ it("logs football as outdoor by default", async () => {
   );
 });
 
+it("starts a match logged later from the end time the user gives", async () => {
+  cacheOwner();
+  mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan: UPPER_A }] });
+  renderAt("/");
+  fireEvent.click(await screen.findByRole("button", { name: "Ghi buổi thể thao" }));
+  const sheet = screen.getByRole("dialog", { name: "Ghi buổi thể thao" });
+  fireEvent.click(within(sheet).getByRole("radio", { name: "Đá bóng" }));
+  fireEvent.change(within(sheet).getByLabelText("Thời lượng (phút)"), { target: { value: "90" } });
+  fireEvent.click(effortGroup(sheet, "Nặng cỡ nào? (1–10)").getByRole("button", { name: "8" }));
+  const ended = within(sheet).getByLabelText("Kết thúc lúc");
+  const save = within(sheet).getByRole("button", { name: "Lưu buổi thể thao" });
+
+  // A time in the future is refused.
+  fireEvent.change(ended, { target: { value: "2999-01-01T20:30" } });
+  expect(save).toBeDisabled();
+  expect(within(sheet).getByText("Giờ kết thúc không được ở tương lai.")).toBeInTheDocument();
+
+  // Last night 20:30 local, 90 minutes: it started at 19:00.
+  const y = new Date(Date.now() - 86_400_000);
+  const day = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, "0")}-${String(y.getDate()).padStart(2, "0")}`;
+  fireEvent.change(ended, { target: { value: `${day}T20:30` } });
+  fireEvent.click(save);
+  await waitFor(async () => expect(await outboxOps("sport.log")).toHaveLength(1));
+  const [sport] = await outboxOps("sport.log");
+  expect(sport?.startedAt).toBe(new Date(`${day}T19:00`).toISOString());
+});
+
 it("refreshes the next session after logging football", async () => {
   cacheOwner();
   let nextCalls = 0;
@@ -227,6 +254,24 @@ it("shows exercise-level reasons in Vì sao buổi này?", async () => {
   expect(within(sheet).getAllByText("Tăng tạ")).toHaveLength(1);
   const [link] = within(sheet).getAllByRole("link");
   expect(link?.getAttribute("href")).toMatch(/^https:\/\/doi\.org\//);
+});
+
+it("names the exercises each near-identical card is about", async () => {
+  cacheOwner();
+  const plan = planOf("upper_a", "Thân trên A", [
+    exercise("upper_a:0", "barbell-bench-press", [{ ruleId: "rir.target", params: { rir: 2 } }]),
+    exercise("upper_a:1", "dumbbell-lateral-raise", [{ ruleId: "rir.target", params: { rir: 1 } }]),
+    exercise("upper_a:2", "barbell-row", [{ ruleId: "rir.target", params: { rir: 2 } }]),
+  ]);
+  mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan }] });
+  renderAt("/");
+  fireEvent.click(await screen.findByRole("button", { name: "Vì sao buổi này?" }));
+  const sheet = screen.getByRole("dialog", { name: "Vì sao?" });
+  expect(within(sheet).getAllByText("Mức gắng sức (RIR)")).toHaveLength(2);
+  expect(
+    within(sheet).getByText("Bài: Đẩy ngực thanh đòn ghế phẳng, Kéo thanh đòn gập người"),
+  ).toBeInTheDocument();
+  expect(within(sheet).getByText("Bài: Nâng tạ đơn sang ngang")).toBeInTheDocument();
 });
 
 it("opens an exercise's reasons from its Vì sao? on the session screen", async () => {

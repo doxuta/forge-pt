@@ -331,6 +331,19 @@ it("sends a logged-in user without a profile from / to /bat-dau/an-toan", async 
   expect(localStorage.getItem(FLAG)).toBe("0");
 });
 
+it("does not ask a brand-new user's Hôm nay for a plan before the profile check", async () => {
+  cacheOwner(); // just registered: a cached user, no profile flag yet
+  const fetchMock = mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: null }],
+    "/api/sessions/next": [409, { error: "http_error", message: "Cần điền hồ sơ trước" }],
+  });
+  renderAt("/");
+  expect(await screen.findByRole("textbox", { name: Q.age })).toBeInTheDocument();
+  await new Promise((r) => setTimeout(r, 50));
+  expect(calledPaths(fetchMock)).not.toContain("/api/sessions/next");
+});
+
 it("goes straight to onboarding from a stored no-profile flag without waiting for the network", async () => {
   cacheOwner();
   localStorage.setItem(FLAG, "0");

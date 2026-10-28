@@ -1,6 +1,7 @@
+import { exerciseById } from "@forge/content";
 import type { PlannedSession } from "@forge/engine";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Block, Button, Card } from "konsta/react";
 import { useState } from "react";
 import { useActiveSession } from "../data/activeSession.ts";
@@ -8,6 +9,7 @@ import { currentDb } from "../data/db.ts";
 import { enqueue, flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText, postJson } from "../lib/api.ts";
 import { unlockAudio } from "../lib/beep.ts";
+import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { WhySheet } from "./WhySheet.tsx";
 
 /** `savedAt` is the cached plan's fetch time (ms) when the server could not be reached, else null. */
@@ -75,7 +77,13 @@ class ActiveSessionExists extends Error {
 
 export function NextSessionCard() {
   const [active, , retryRead] = useActiveSession();
-  const next = useQuery(nextSessionQueryOptions);
+  const { user } = useRouteContext({ from: "/_app" });
+  const profile = useQuery(profileQueryOptions);
+  // First visit (no stored flag): ask for a plan only once the profile is known, so a brand-new
+  // user is sent to onboarding without a 409 first. Offline (an error) the plan is asked for.
+  const waitForProfile =
+    readProfileFlag(user.id) === null && (profile.isPending || profile.data?.profile === null);
+  const next = useQuery({ ...nextSessionQueryOptions, enabled: !waitForProfile });
   const navigate = useNavigate();
 
   if (retryRead) return <ActiveReadError onRetry={retryRead} />;
@@ -178,8 +186,12 @@ function PlanCard({ next }: { next: NextSession }) {
       </Card>
       {whyOpen && (
         <WhySheet
-          // WhySheet shows each rule + params once across the session and its exercises.
-          reasons={[...plan.reasons, ...plan.exercises.flatMap((e) => e.reasons)]}
+          // Each rule + params once across the session and its exercises, naming the exercises.
+          reasons={plan.reasons}
+          labelled={plan.exercises.map((e) => ({
+            label: exerciseById(e.exerciseId)?.nameVi ?? e.exerciseId,
+            reasons: e.reasons,
+          }))}
           onClose={() => setWhyOpen(false)}
         />
       )}

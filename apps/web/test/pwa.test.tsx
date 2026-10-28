@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { InstallHint } from "../src/components/InstallHint.tsx";
 import { OfflineBadge } from "../src/components/OfflineBadge.tsx";
-import { UpdatePrompt } from "../src/components/UpdatePrompt.tsx";
+import { OFFLINE_READY_MS, UpdatePrompt } from "../src/components/UpdatePrompt.tsx";
 import { isIosSafari, isStandalone, watchForUpdates } from "../src/lib/pwa.ts";
 
 const IPHONE_SAFARI =
@@ -33,6 +33,14 @@ it("shows the install hint in iOS Safari outside the installed app", () => {
   expect(screen.getByText(/Cài Forge/)).toBeInTheDocument();
 });
 
+it("lets the install hint be closed so it never blocks a button", () => {
+  vi.stubGlobal("navigator", { userAgent: IPHONE_SAFARI });
+  vi.stubGlobal("matchMedia", media(false));
+  render(<InstallHint />);
+  fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+  expect(screen.queryByText(/Cài Forge/)).toBeNull();
+});
+
 it("hides the install hint inside the installed app", () => {
   vi.stubGlobal("navigator", { userAgent: IPHONE_SAFARI, standalone: true });
   vi.stubGlobal("matchMedia", media(false));
@@ -53,6 +61,42 @@ it("calls updateServiceWorker(true) when the user taps Cập nhật", () => {
   expect(screen.getByText("Có bản mới")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Cập nhật" }));
   expect(onUpdate).toHaveBeenCalledOnce();
+});
+
+it("puts the update note away with Để sau", () => {
+  render(<UpdatePrompt needRefresh onUpdate={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: "Để sau" }));
+  expect(screen.queryByText("Có bản mới")).toBeNull();
+});
+
+it("dismisses the offline-ready note on its own", () => {
+  vi.useFakeTimers();
+  try {
+    const onDismiss = vi.fn();
+    const { rerender } = render(
+      <UpdatePrompt
+        needRefresh={false}
+        onUpdate={() => {}}
+        offlineReady
+        onDismissOfflineReady={onDismiss}
+      />,
+    );
+    // A new callback on a re-render does not restart the countdown.
+    vi.advanceTimersByTime(OFFLINE_READY_MS - 1);
+    rerender(
+      <UpdatePrompt
+        needRefresh={false}
+        onUpdate={() => {}}
+        offlineReady
+        onDismissOfflineReady={() => onDismiss()}
+      />,
+    );
+    expect(onDismiss).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onDismiss).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("shows the offline-ready message until dismissed", () => {

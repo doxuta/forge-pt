@@ -19,19 +19,38 @@ const sourceUrl = (s: { doi?: string; pmid?: string }) =>
       ? `https://pubmed.ncbi.nlm.nih.gov/${s.pmid}`
       : undefined;
 
-/** Each rule + params once, keyed independently of param key order. */
-function unique(reasons: Reason[]): Map<string, Reason> {
-  const byKey = new Map<string, Reason>();
-  for (const r of reasons) {
+/** Reasons that belong to one exercise; its name is shown on their cards. */
+export type LabelledReasons = { label: string; reasons: Reason[] };
+
+/**
+ * Each rule + params once (keyed independently of param key order), with the names of the
+ * exercises it applies to, so near-identical cards say which lift each one is about.
+ */
+function unique(reasons: Reason[], labelled: LabelledReasons[]) {
+  const byKey = new Map<string, { reason: Reason; labels: string[] }>();
+  const add = (r: Reason, label?: string) => {
     const params = Object.entries(r.params ?? {}).sort(([a], [b]) => (a < b ? -1 : 1));
-    byKey.set(JSON.stringify([r.ruleId, params]), r);
-  }
+    const key = JSON.stringify([r.ruleId, params]);
+    const card = byKey.get(key) ?? { reason: r, labels: [] };
+    if (label && !card.labels.includes(label)) card.labels.push(label);
+    byKey.set(key, card);
+  };
+  for (const r of reasons) add(r);
+  for (const l of labelled) for (const r of l.reasons) add(r, l.label);
   return byKey;
 }
 
 /** The evidence cards behind a plan or a load change, duplicates shown once. Render only while open. */
-export function WhySheet({ reasons, onClose }: { reasons: Reason[]; onClose: () => void }) {
-  const cards = [...unique(reasons)];
+export function WhySheet({
+  reasons,
+  labelled = [],
+  onClose,
+}: {
+  reasons: Reason[];
+  labelled?: LabelledReasons[];
+  onClose: () => void;
+}) {
+  const cards = [...unique(reasons, labelled)];
   return (
     <ModalSheet label="Vì sao?" onClose={onClose}>
       <div className="max-h-[85vh] overflow-y-auto">
@@ -40,11 +59,14 @@ export function WhySheet({ reasons, onClose }: { reasons: Reason[]; onClose: () 
           {cards.length === 0 && (
             <p>Không có điều chỉnh đặc biệt nào, mọi thứ theo kế hoạch thường lệ.</p>
           )}
-          {cards.map(([key, r]) => {
-            const card = explain(r);
+          {cards.map(([key, { reason, labels }]) => {
+            const card = explain(reason);
             return (
               <section key={key} className="space-y-2">
                 <h3 className="font-semibold">{card.titleVi}</h3>
+                {labels.length > 0 && (
+                  <p className="text-sm opacity-70">{`Bài: ${labels.join(", ")}`}</p>
+                )}
                 <p>{card.bodyVi}</p>
                 <ul className="space-y-1 text-sm">
                   {card.sources.map((s) => {
