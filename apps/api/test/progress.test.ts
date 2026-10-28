@@ -1,6 +1,16 @@
 import { EQUIPMENT, exerciseById } from "@forge/content";
-import { bestOf, type PersonalBest, type PlannedSession, type WeekStreak } from "@forge/engine";
+import { sessions, setLogs, waistLogs } from "@forge/db";
+import {
+  addDays,
+  bestOf,
+  type PersonalBest,
+  type PlannedSession,
+  type ProgressView,
+  type Reason,
+  type WeekStreak,
+} from "@forge/engine";
 import { describe, expect, it } from "vitest";
+import { adjustedOn1123, seedDays, USER_A } from "./part2-fixtures.ts";
 import { authed, setupApp } from "./utils.ts";
 
 const profile = {
@@ -192,5 +202,224 @@ describe("GET /api/stats", () => {
     const env = await setupApp(NOW);
     const u = await member(env, "Mới", false);
     expect((await u.get("/api/stats")).status).toBe(409);
+  });
+});
+
+const progress = async (u: Pick<Member, "get">) => {
+  const res = await u.get("/api/progress");
+  expect(res.status).toBe(200);
+  return (await res.json()) as ProgressView;
+};
+const ruleIds = (v: ProgressView) => v.reasons.map((r: Reason) => r.ruleId);
+const reasonOf = (v: ProgressView, ruleId: string) => v.reasons.find((r) => r.ruleId === ruleId);
+
+describe("GET /api/progress", () => {
+  it("answers 401 without a session", async () => {
+    const env = await setupApp(NOW);
+    expect((await env.app.request("/api/progress")).status).toBe(401);
+  });
+
+  it("answers a new user with body numbers and no trend or projection", async () => {
+    const env = await setupApp(new Date("2026-11-02T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    const v = await progress(u);
+    expect(v.weighIns).toEqual([]);
+    expect(v.trend).toEqual([]);
+    expect(v.rateKgPerWeek).toBeNull();
+    expect(v.projection).toBeNull();
+    expect(v.body).toEqual({
+      bmi: 26.1,
+      bmiBand: "obese",
+      whtr: 0.5,
+      waistCm: 88,
+      waistDay: null,
+    });
+    expect(v.waist).toEqual([]);
+    expect(v.lifts).toEqual([]);
+    expect(v.reasons).toContainEqual({ ruleId: "progress.cut_expectation", params: { rate: 0.5 } });
+    expect(v.reasons).toContainEqual({ ruleId: "body.waist", params: { cm: 88 } });
+    expect(ruleIds(v)).not.toContain("progress.lean_gain_range");
+    expect(ruleIds(v)).not.toContain("weight.trend");
+    expect(ruleIds(v)).not.toContain("progress.weight_band");
+  });
+
+  it("reads the newest waist log and lists every log", async () => {
+    const env = await setupApp(new Date("2026-11-23T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    await env.db.insert(waistLogs).values([
+      { userId: u.userId, day: "2026-11-20", cm: 86.5 },
+      { userId: u.userId, day: "2026-11-02", cm: 88 },
+    ]);
+    const v = await progress(u);
+    expect(v.body).toMatchObject({ whtr: 0.49, waistCm: 86.5, waistDay: "2026-11-20" });
+    expect(v.waist).toEqual([
+      { day: "2026-11-02", cm: 88 },
+      { day: "2026-11-20", cm: 86.5 },
+    ]);
+    expect(v.reasons).toContainEqual({ ruleId: "body.waist", params: { cm: 86.5 } });
+  });
+
+  it("projects a band only after the first estimate", async () => {
+    const { u } = await adjustedOn1123();
+    const v = await progress(u);
+    expect(v.projection?.map((p) => p.weeks)).toEqual([4, 8, 12]);
+    expect(Math.abs((v.projection?.[1]?.mid ?? 0) - 76.6)).toBeLessThanOrEqual(0.1);
+    const band = reasonOf(v, "progress.weight_band");
+    expect(band?.params).toEqual({
+      weeks: 8,
+      low: v.projection?.[1]?.low,
+      high: v.projection?.[1]?.high,
+    });
+    expect(ruleIds(v)).toContain("weight.trend");
+    expect(v.trend.at(-1)?.day).toBe("2026-11-22");
+    expect(v.rateKgPerWeek).not.toBeNull();
+    // Every weigh-in from 11-02 to 11-22 is inside the 84-day window.
+    expect(v.weighIns).toHaveLength(21);
+
+    // Same user story stopped at 11-16: still calibrating.
+    const env = await setupApp(new Date("2026-11-02T01:00:00Z"));
+    const w = await authed(env.app, env.db, env.clock);
+    await w.put("/api/profile", USER_A);
+    for (const monday of ["2026-11-02", "2026-11-09", "2026-11-16"]) {
+      if (monday !== "2026-11-02") await seedDays(env.db, w.userId, addDays(monday, -7), 7);
+      env.clock.now = new Date(`${monday}T01:00:00Z`);
+      await w.get("/api/targets/today");
+    }
+    const early = await progress(w);
+    expect(early.projection).toBeNull();
+    expect(ruleIds(early)).not.toContain("progress.weight_band");
+  });
+
+  it("keeps weigh-ins and trend points inside the last 84 days", async () => {
+    const env = await setupApp(new Date("2027-03-01T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    await seedDays(env.db, u.userId, "2026-11-02", 120);
+    const v = await progress(u);
+    const from = addDays("2027-03-01", -83);
+    expect(v.weighIns.length).toBeGreaterThan(0);
+    expect(v.weighIns.every((w) => w.day >= from)).toBe(true);
+    expect(v.weighIns[0]?.day).toBe(from);
+    expect(v.trend[0]?.day).toBe(from);
+  });
+
+  it("shows a lift's e1RM trend and its next target", async () => {
+    const env = await setupApp(new Date("2026-11-01T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    await u.put("/api/equipment", { equipmentIds: EQUIPMENT.map((q) => q.id) });
+    const { programId } = (await (await u.post("/api/program", {})).json()) as {
+      programId: string;
+    };
+    const BENCH = "barbell-bench-press";
+    const plan = (slotKey: string): PlannedSession => ({
+      templateKey: "ul4",
+      slotKey,
+      nameVi: slotKey,
+      exercises:
+        slotKey === "upper_a"
+          ? [
+              {
+                itemKey: "upper_a:0",
+                exerciseId: BENCH,
+                role: "main",
+                sets: [{ targetReps: [6, 10], targetRir: 2, loadKg: 60 }],
+                restSec: 180,
+                substitutes: [],
+                reasons: [],
+              },
+            ]
+          : [],
+      estimatedMinutes: 60,
+      deload: false,
+      reasons: [],
+    });
+    const days = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"];
+    const slotKeys = ["upper_a", "lower_a", "upper_b", "lower_b"];
+    for (const [i, slotKey] of slotKeys.entries()) {
+      const id = crypto.randomUUID();
+      const startedAt = new Date(`${days[i]}T03:00:00Z`);
+      await env.db.insert(sessions).values({
+        id,
+        userId: u.userId,
+        programId,
+        templateKey: "ul4",
+        slotKey,
+        status: "done",
+        plan: plan(slotKey),
+        startedAt,
+        finishedAt: new Date(startedAt.getTime() + 3_600_000),
+      });
+      if (slotKey === "upper_a")
+        await env.db.insert(setLogs).values(
+          [
+            [BENCH, 60],
+            [BENCH, 60],
+            ["barbell-row", 80],
+          ].map(([exerciseId, loadKg], setIndex) => ({
+            id: crypto.randomUUID(),
+            userId: u.userId,
+            sessionId: id,
+            exerciseId: exerciseId as string,
+            setIndex,
+            loadKg: loadKg as number,
+            reps: 8,
+            rir: 2,
+            pain: null,
+            isWarmup: false,
+            completedAt: new Date(startedAt.getTime() + (setIndex + 1) * 60_000),
+            swappedFrom: null,
+          })),
+        );
+    }
+    env.clock.now = new Date("2026-11-06T01:00:00Z");
+    const v = await progress(u);
+    const bench = v.lifts.find((l) => l.exerciseId === BENCH);
+    expect(bench).toBeDefined();
+    expect(v.lifts.map((l) => l.exerciseId)).not.toContain("barbell-row");
+    expect(bench?.nameVi).toBe(exerciseById(BENCH)?.nameVi);
+    expect(bench?.points).toEqual([{ day: "2026-11-02", e1rm: 80 }]);
+    expect(bench?.next).not.toBeNull();
+    expect(bench?.next?.reps).toHaveLength(2);
+    expect(Array.isArray(bench?.next?.reasons)).toBe(true);
+    expect(bench?.reason).toEqual({
+      ruleId: "progress.e1rm_trend",
+      params: { exercise: exerciseById(BENCH)?.nameVi, e1rm: 80 },
+    });
+    expect(v.reasons).toContainEqual({
+      ruleId: "progress.strength_range",
+      params: { level: "intermediate", range: "1–4%" },
+    });
+  });
+
+  it("explains lean gain only for a gain goal", async () => {
+    const env = await setupApp(new Date("2026-11-02T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", { ...USER_A, goal: "gain", ratePctPerWeek: 0.25 });
+    const v = await progress(u);
+    expect(v.reasons).toContainEqual({
+      ruleId: "progress.lean_gain_range",
+      params: { rate: 0.25 },
+    });
+    expect(ruleIds(v)).not.toContain("progress.cut_expectation");
+  });
+
+  it("uses the capped rate", async () => {
+    const env = await setupApp(new Date("2026-11-02T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", {
+      ...USER_A,
+      goal: "gain",
+      ratePctPerWeek: 0.5,
+      level: "advanced",
+    });
+    const v = await progress(u);
+    expect(v.reasons).toContainEqual({
+      ruleId: "progress.lean_gain_range",
+      params: { rate: 0.25 },
+    });
+    expect(v.level).toBe("advanced");
   });
 });

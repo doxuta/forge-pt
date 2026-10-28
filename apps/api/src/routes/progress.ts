@@ -1,15 +1,187 @@
 import { exerciseById } from "@forge/content";
-import { profiles, programs, sessions, setLogs } from "@forge/db";
-import { bestsFrom, type SetLog, TEMPLATES, weekStreak } from "@forge/engine";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { profiles, programs, sessions, setLogs, waistLogs, weighIns } from "@forge/db";
+import {
+  addDays,
+  bestsFrom,
+  bmi,
+  bmiBand,
+  buildSession,
+  currentWeight,
+  E1RM_GAIN_PCT_4W,
+  e1rmPoints,
+  formatNumberVi,
+  latestWaist,
+  localDate,
+  type ProgressLift,
+  type ProgressView,
+  projectionBand,
+  type Reason,
+  type SetLog,
+  TEMPLATES,
+  trendRate,
+  weekStreak,
+  weightTrend,
+} from "@forge/engine";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
+import { requireNotBlocked } from "../auth/screening-guard.ts";
+import { loadTargets } from "../nutrition/targets.ts";
+import { loadEngineInputs } from "../training/assemble.ts";
+
+const WINDOW_DAYS = 84;
+const round1 = (x: number) => Math.round(x * 10) / 10;
+const round2 = (x: number) => Math.round(x * 100) / 100;
+
+type Db = AppDeps["db"];
+
+/** e1RM points of each main lift over the window, with the next session's first set; [] without a program. */
+async function liftsFor(db: Db, userId: string, now: Date, from: string): Promise<ProgressLift[]> {
+  let loaded: Awaited<ReturnType<typeof loadEngineInputs>>;
+  try {
+    loaded = await loadEngineInputs(db, userId, now);
+  } catch (e) {
+    if (e instanceof HTTPException && e.status === 409) return [];
+    throw e;
+  }
+  const { input, sessions: all } = loaded;
+  const ids = new Set<string>();
+  for (const slot of TEMPLATES[input.templateKey].slots)
+    for (const [i, item] of slot.items.entries()) {
+      const id = item.role === "main" && input.lastExerciseForItem.get(`${slot.key}:${i}`);
+      if (id) ids.add(id);
+    }
+  const done = all
+    .filter((s) => s.status === "done" && localDate(s.startedAt) >= from)
+    .map((s) => ({ day: localDate(s.startedAt), sets: s.logs }));
+  const plan = buildSession(input);
+  return [...ids].flatMap((id): ProgressLift[] => {
+    const ex = exerciseById(id);
+    if (!ex?.e1rmEligible) return [];
+    const points = e1rmPoints(ex, done);
+    const last = points.at(-1);
+    if (!last) return [];
+    const pe = plan.exercises.find((e) => e.exerciseId === id);
+    const first = pe?.sets[0];
+    return [
+      {
+        exerciseId: id,
+        nameVi: ex.nameVi,
+        points,
+        next:
+          pe && first
+            ? { loadKg: first.loadKg, reps: first.targetReps, reasons: pe.reasons }
+            : null,
+        reason: { ruleId: "progress.e1rm_trend", params: { exercise: ex.nameVi, e1rm: last.e1rm } },
+      },
+    ];
+  });
+}
 
 export function progressRoutes(deps: AppDeps) {
   const { db, now } = deps;
   return new Hono<AuthVars>()
+    .get("/progress", requireUser(deps), requireNotBlocked(deps), async (c) => {
+      const userId = c.var.user.id;
+      const at = now();
+      // Runs first: 409 without a profile, and writes this week's check-in like Today does.
+      const targets = await loadTargets(db, userId, at);
+      const [[profile], weighs, waist] = await Promise.all([
+        db.select().from(profiles).where(eq(profiles.userId, userId)),
+        db
+          .select({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status })
+          .from(weighIns)
+          .where(eq(weighIns.userId, userId))
+          .orderBy(asc(weighIns.day)),
+        db
+          .select({ day: waistLogs.day, cm: waistLogs.cm })
+          .from(waistLogs)
+          .where(eq(waistLogs.userId, userId))
+          .orderBy(asc(waistLogs.day)),
+      ]);
+      if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
+      const from = addDays(localDate(at), -(WINDOW_DAYS - 1));
+
+      // The trend runs over every weigh-in so the window's first point is already settled.
+      const series = weightTrend(weighs);
+      const rate = trendRate(series);
+      const lastTrend = series.at(-1);
+      // A maintenance clamped at its edge (recheck) is not trusted for a forecast.
+      const projection =
+        targets.hasEstimate &&
+        targets.status !== "paused_screening" &&
+        targets.status !== "recheck" &&
+        lastTrend
+          ? projectionBand({
+              trendKg: lastTrend.kg,
+              targetKcal: targets.targetKcal,
+              maintenanceKcal: targets.maintenanceKcal,
+              heightCm: profile.heightCm,
+              goal: profile.goal,
+            })
+          : null;
+
+      const weightKg = currentWeight(weighs, profile.weightKg);
+      const bmiValue = round1(bmi(weightKg, profile.heightCm));
+      const waistCm = latestWaist(waist, profile.waistCm);
+      const whtr = waistCm !== null ? round2(waistCm / profile.heightCm) : null;
+      const lifts = await liftsFor(db, userId, at, from);
+
+      const reasons: Reason[] = [];
+      const trendReason = targets.reasons.find((r) => r.ruleId === "weight.trend");
+      if (trendReason) reasons.push(trendReason);
+      const band8 = projection?.find((p) => p.weeks === 8);
+      if (band8)
+        reasons.push({
+          ruleId: "progress.weight_band",
+          params: { weeks: 8, low: band8.low, high: band8.high },
+        });
+      reasons.push({
+        ruleId: "body.measures",
+        params: { bmi: bmiValue, ...(whtr !== null ? { whtr } : {}) },
+      });
+      reasons.push(
+        waistCm !== null
+          ? { ruleId: "body.waist", params: { cm: waistCm } }
+          : { ruleId: "body.waist" },
+      );
+      const [lo, hi] = E1RM_GAIN_PCT_4W[profile.level];
+      reasons.push({
+        ruleId: "progress.strength_range",
+        params: { level: profile.level, range: `${formatNumberVi(lo)}–${formatNumberVi(hi)}%` },
+      });
+      // The effective rate after the caps, the same number Today shows.
+      const ratePct = targets.reasons.find((r) => r.ruleId === "energy.rate")?.params?.ratePct;
+      if (ratePct !== undefined) {
+        if (profile.goal === "gain")
+          reasons.push({ ruleId: "progress.lean_gain_range", params: { rate: ratePct } });
+        if (profile.goal === "lose")
+          reasons.push({ ruleId: "progress.cut_expectation", params: { rate: ratePct } });
+      }
+
+      const view: ProgressView = {
+        weighIns: weighs.filter((w) => w.day >= from),
+        trend: series.filter((p) => p.day >= from).map((p) => ({ day: p.day, kg: round2(p.kg) })),
+        rateKgPerWeek: rate ? round2(rate.kgPerWeek) : null,
+        projection,
+        body: {
+          bmi: bmiValue,
+          bmiBand: bmiBand(bmiValue),
+          whtr,
+          waistCm,
+          waistDay: waist.at(-1)?.day ?? null,
+        },
+        waist,
+        lifts,
+        level: profile.level,
+        goal: profile.goal,
+        ratePctPerWeek: profile.ratePctPerWeek,
+        reasons,
+      };
+      return c.json(view);
+    })
     .get("/records", requireUser(deps), async (c) => {
       const userId = c.var.user.id;
       // Sets of an abandoned session are real sets; an in-progress session is not final yet.
