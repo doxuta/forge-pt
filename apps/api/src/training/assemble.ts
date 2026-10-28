@@ -89,13 +89,29 @@ function lastBreak(done: Session[], now: Date): { days: number; returnAt: Date }
   return null;
 }
 
+export interface AssembledSession {
+  id: string;
+  slotKey: string;
+  status: "in_progress" | "done" | "abandoned";
+  startedAt: Date;
+  finishedAt: Date | null;
+  plan: PlannedSession;
+  logs: SetLog[];
+}
+
 /** Everything the session builder needs, read from the user's rows. */
 export async function loadEngineInputs(
   db: Db,
   userId: string,
   now: Date,
   minutes?: number,
-): Promise<{ next: { slotKey: string; reasons: Reason[] }; input: BuildSessionInput }> {
+): Promise<{
+  next: { slotKey: string; reasons: Reason[] };
+  input: BuildSessionInput;
+  cycleSlotKey: string | null;
+  /** Every session of the user, oldest first. */
+  sessions: AssembledSession[];
+}> {
   // ponytail: reads the user's whole history each call; one person trains ~250 sessions a year.
   // Upgrade path: bound the session/log queries to the last ~12 weeks plus the latest per slot.
   const [
@@ -320,6 +336,8 @@ export async function loadEngineInputs(
 
   return {
     next,
+    cycleSlotKey: cycleSession?.slotKey ?? null,
+    sessions: all,
     input: {
       templateKey,
       slotKey: next.slotKey,
