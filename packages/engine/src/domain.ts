@@ -2,7 +2,6 @@ export type Goal = "gain" | "lose" | "recomp";
 export type Level = "novice" | "intermediate" | "advanced";
 export type RiskClass = "A" | "B" | "C";
 export type TemplateKey = "ul4" | "ulppl5";
-export type Readiness = "green" | "amber" | "red";
 
 export type MovementPattern =
   | "squat"
@@ -62,7 +61,6 @@ export const ALL_RULE_IDS = [
   "break.return",
   "pain.light",
   "swap.ranked",
-  "readiness.adjusted",
   "equipment.missing",
   "screening.see_doctor",
   "rir.target",
@@ -89,6 +87,7 @@ export const ALL_RULE_IDS = [
   "habit.missed_once",
   "habit.never_miss_twice",
   "habit.minimum_session",
+  "pain.skip_muscle",
 ] as const;
 
 export type RuleId = (typeof ALL_RULE_IDS)[number];

@@ -30,7 +30,6 @@ const base = (over: Partial<BuildSessionInput> = {}): BuildSessionInput => ({
   painFlags: new Set(),
   plyoSessionsThisWeek: 0,
   hoursSinceLastSport: null,
-  readiness: "green",
   deloadReason: null,
   breakDays: null,
   moderateOnly: false,
@@ -136,15 +135,14 @@ it.each([
   );
 });
 
-it("skips items with 0 sets at the lifter's level, even on amber readiness", () => {
-  for (const readiness of ["green", "amber"] as const)
-    for (const slot of TEMPLATES.ul4.slots) {
-      const s = buildSession(base({ slotKey: slot.key, readiness }));
-      const keys = new Set(s.exercises.map((e) => e.itemKey));
-      for (const [i, item] of slot.items.entries())
-        if (item.sets.intermediate === 0) expect(keys.has(`${slot.key}:${i}`)).toBe(false);
-      for (const e of s.exercises) expect(e.sets.length).toBeGreaterThan(0);
-    }
+it("skips items with 0 sets at the lifter's level", () => {
+  for (const slot of TEMPLATES.ul4.slots) {
+    const s = buildSession(base({ slotKey: slot.key }));
+    const keys = new Set(s.exercises.map((e) => e.itemKey));
+    for (const [i, item] of slot.items.entries())
+      if (item.sets.intermediate === 0) expect(keys.has(`${slot.key}:${i}`)).toBe(false);
+    for (const e of s.exercises) expect(e.sets.length).toBeGreaterThan(0);
+  }
 });
 
 it("adds a plyometric block to lower days only when allowed", () => {
@@ -187,9 +185,24 @@ it("never repeats an exercise inside one session", () => {
   }
 });
 
-it("explains a dropped item by the pain flag, not missing equipment", () => {
+it("drops an item whose muscle is flagged with pain.skip_muscle", () => {
   const s = buildSession(base({ painFlags: new Set(["chest"]) }));
-  expect(s.reasons.map((r) => r.ruleId)).toContain("pain.light");
+  expect(s.reasons).toContainEqual({ ruleId: "pain.skip_muscle", params: { muscle: "chest" } });
+  expect(s.reasons.map((r) => r.ruleId)).not.toContain("equipment.missing");
+  // The flag no longer borrows the "pain.light" card; that one is for a logged pain level.
+  expect(s.reasons.some((r) => r.ruleId === "pain.light")).toBe(false);
+});
+
+it("still reports pain.light with the pain level when progression holds after pain", () => {
+  const last = holdBench(80);
+  const painful: LastPerformance = {
+    ...last,
+    sets: last.sets.map((x, i) => (i === 0 ? { ...x, pain: 4 } : x)),
+  };
+  const s = buildSession(base({ lastPerformance: new Map([["barbell-bench-press", painful]]) }));
+  const bench = s.exercises.find((e) => e.exerciseId === "barbell-bench-press");
+  expect(bench?.reasons).toContainEqual({ ruleId: "pain.light", params: { pain: 4 } });
+  expect(bench?.sets[0].loadKg).toBe(80);
 });
 
 it("eases a return after 30 days off", () => {
@@ -309,8 +322,6 @@ it("only builds plans the sync contract accepts, so a session can always start",
   const variants: Partial<BuildSessionInput>[] = [
     {},
     { deloadReason: "deload.scheduled" },
-    { readiness: "red" },
-    { readiness: "amber" },
     { breakDays: 20 },
     { breakDays: 40 },
     { breakDays: 100 },

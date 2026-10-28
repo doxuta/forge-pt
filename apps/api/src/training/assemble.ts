@@ -359,7 +359,6 @@ export async function loadEngineInputs(
           s.plan.exercises.some((e) => e.role === "plyo"),
       ).length,
       hoursSinceLastSport: lastHeavySportEndedAt ? hoursBetween(lastHeavySportEndedAt, now) : null,
-      readiness: "green", // Part 3 replaces this with the real recovery light
       deloadReason,
       breakDays: activeBreak?.days ?? null,
       moderateOnly: limits?.moderateOnly ?? false,

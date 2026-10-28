@@ -25,56 +25,67 @@ export type Source = EvidenceCard["sources"][number];
 export const PELLAND: Source = {
   citation: "Pelland JC et al. 2026, Sports Med",
   doi: "10.1007/s40279-025-02344-w",
+  pmid: "41343037",
   strength: "moderate",
 };
 export const ROBINSON: Source = {
   citation: "Robinson ZP et al. 2024, Sports Med",
   doi: "10.1007/s40279-024-02069-2",
+  pmid: "38970765",
   strength: "moderate",
 };
 export const HALPERIN: Source = {
   citation: "Halperin I et al. 2022, Sports Med",
   doi: "10.1007/s40279-021-01559-x",
+  pmid: "34542869",
   strength: "moderate",
 };
 export const HELMS: Source = {
   citation: "Helms ER et al. 2018, Front Physiol",
   doi: "10.3389/fphys.2018.00247",
+  pmid: "29628895",
   strength: "weak",
 };
 export const PLOTKIN: Source = {
   citation: "Plotkin D et al. 2022, PeerJ",
   doi: "10.7717/peerj.14142",
+  pmid: "36199287",
   strength: "moderate",
 };
 export const REYNOLDS: Source = {
   citation: "Reynolds JM et al. 2006, J Strength Cond Res",
   doi: "10.1519/R-15304.1",
+  pmid: "16937972",
   strength: "moderate",
 };
 export const BELL: Source = {
   citation: "Bell L et al. 2023, Sports Med Open (đồng thuận Delphi)",
   doi: "10.1186/s40798-023-00633-0",
+  pmid: "37730925",
   strength: "weak",
 };
 export const BOSQUET: Source = {
   citation: "Bosquet L et al. 2013, Scand J Med Sci Sports",
   doi: "10.1111/sms.12047",
+  pmid: "23347054",
   strength: "moderate",
 };
 export const HAUGEN: Source = {
   citation: "Haugen ME et al. 2023, BMC Sports Sci Med Rehabil",
   doi: "10.1186/s13102-023-00713-4",
+  pmid: "37582807",
   strength: "moderate",
 };
 export const RIEBE: Source = {
   citation: "Riebe D et al. 2015, Med Sci Sports Exerc (sàng lọc ACSM)",
   doi: "10.1249/MSS.0000000000000664",
+  pmid: "26473759",
   strength: "strong",
 };
 export const SILBERNAGEL: Source = {
   citation: "Silbernagel KG et al. 2007, Am J Sports Med",
   doi: "10.1177/0363546506298279",
+  pmid: "17307888",
   strength: "moderate",
 };
 export const SCHUMANN: Source = {
@@ -437,7 +448,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Hôm nay không bật nhảy",
     bodyVi:
       "Buổi thân dưới này không có bài bật nhảy. " +
-      "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi đèn hồi phục đỏ, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở cường độ vừa theo kết quả sàng lọc, hoặc khi nhóm cơ liên quan đang được đánh dấu đau, hoặc khi không có bài bật nhảy phù hợp với dụng cụ. " +
+      "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở cường độ vừa theo kết quả sàng lọc, hoặc khi nhóm cơ liên quan đang được đánh dấu đau, hoặc khi không có bài bật nhảy phù hợp với dụng cụ. " +
       "Khi tập kết hợp với thể thao sức bền, sức bật là phần dễ bị ảnh hưởng nhất.",
     sources: [SCHUMANN, forge("tối đa 2 buổi bật nhảy mỗi tuần, nghỉ 24 giờ sau thể thao")],
   },
@@ -498,7 +509,6 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Đèn giao thông cho cơn đau",
     bodyVi:
       "Bạn đã ghi mức đau {pain}/10 ở bài này. " +
-      "Nhóm cơ {muscle} đang được đánh dấu đau và không còn bài thay thế phù hợp, nên buổi này bỏ bài tác động chính vào nhóm cơ đó. " +
       "Forge đọc mức đau theo đèn giao thông: 0–2 là xanh, tập tiếp. " +
       "3–5 là vàng: vẫn tập nếu sáng hôm sau hết đau, nhưng giữ tạ, không tăng. " +
       "Trên 5, sáng hôm sau đau hơn, hoặc đau tăng dần qua các tuần là đỏ. " +
@@ -508,6 +518,21 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Trong một thử nghiệm về đau gân Achilles, tiếp tục vận động có theo dõi đau cho kết quả không kém nghỉ hẳn.",
     sources: [SILBERNAGEL],
   },
+  "pain.skip_muscle": {
+    titleVi: "Bỏ phần đang đau",
+    bodyVi:
+      "Nhóm cơ {muscle} đang được đánh dấu đau, và không còn bài thay thế không dùng tới nhóm này, nên Forge bỏ phần đó của buổi. " +
+      "Nhóm cơ được đánh dấu trong 7 ngày kể từ lần bạn báo đau trên 5/10 ở một hiệp. " +
+      "Đây không phải lệnh nghỉ hẳn: hết 7 ngày, hoặc khi bạn báo hết đau, bài quay lại. " +
+      "Forge chỉ bỏ đúng phần đụng tới chỗ đau, các bài còn lại của buổi vẫn tập như thường. " +
+      "Trong một thử nghiệm về đau gân Achilles, tiếp tục vận động có theo dõi đau cho kết quả không kém nghỉ hẳn.",
+    sources: [
+      SILBERNAGEL,
+      forge(
+        "nhóm cơ được đánh dấu 7 ngày khi báo đau trên 5; không còn bài thay không đụng nhóm đó thì bỏ phần đó của buổi",
+      ),
+    ],
+  },
   "swap.ranked": {
     titleVi: "Bài thay thế",
     bodyVi:
@@ -515,15 +540,6 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge chỉ đề xuất bài có dụng cụ ở phòng tập của bạn và không tác động chính vào nhóm cơ đang đau. " +
       "Tạ tự do và máy giúp cơ phát triển tương đương, nhưng sức mạnh gắn với từng bài, nên khi đổi bài Forge tính lại mức tạ.",
     sources: [HAUGEN],
-  },
-  "readiness.adjusted": {
-    titleVi: "Điều chỉnh theo hồi phục",
-    bodyVi:
-      "Đèn hồi phục hôm nay không xanh, nên buổi tập nhẹ hơn kế hoạch. " +
-      "Đèn vàng: bớt khoảng 20% số set, bài chính giữ ít nhất 2 set. " +
-      "Đèn đỏ: tập như tuần giảm tải, bớt khoảng 40% số set, để dư thêm 2 RIR và không bật nhảy. " +
-      "Đèn được tính từ check-in sáng, so với mức thường ngày của chính bạn.",
-    sources: [forge("mức giảm set theo đèn hồi phục")],
   },
   "equipment.missing": {
     titleVi: "Thiếu dụng cụ",
