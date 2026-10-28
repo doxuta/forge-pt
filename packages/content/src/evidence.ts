@@ -523,7 +523,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Nhóm cơ {muscle} đang được đánh dấu đau, và không còn bài thay thế không dùng tới nhóm này, nên Forge bỏ phần đó của buổi. " +
       "Nhóm cơ được đánh dấu trong 7 ngày kể từ lần bạn báo đau trên 5/10 ở một hiệp. " +
-      "Đây không phải lệnh nghỉ hẳn: hết 7 ngày, hoặc khi bạn báo hết đau, bài quay lại. " +
+      "Đây không phải lệnh nghỉ hẳn: hết 7 ngày kể từ lần báo đau, bài quay lại. " +
       "Forge chỉ bỏ đúng phần đụng tới chỗ đau, các bài còn lại của buổi vẫn tập như thường. " +
       "Trong một thử nghiệm về đau gân Achilles, tiếp tục vận động có theo dõi đau cho kết quả không kém nghỉ hẳn.",
     sources: [

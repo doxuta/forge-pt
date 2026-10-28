@@ -421,7 +421,7 @@ it("ships the 11 habit, reminder and AI topics", () => {
 **Interfaces:**
 - **Consumes:** Task 2 (`ALL_RULE_IDS` đã có 5 id mới).
 - **Produces:** `ALL_RULE_IDS` có 43 id. Bỏ type `Readiness` (`domain.ts:5`; chỉ `builder.ts` dùng).
-- `pain.skip_muscle`: params `muscle`; sources SILBERNAGEL (có sẵn), `forge("nhóm cơ được đánh dấu 7 ngày khi báo đau trên 5; không còn bài thay không đụng nhóm đó thì bỏ phần đó của buổi")`. Nội dung: "Nhóm cơ {muscle} đang được đánh dấu đau, và không còn bài thay thế không dùng tới nhóm này, nên Forge bỏ phần đó của buổi." Đây không phải lệnh nghỉ hẳn; hết 7 ngày, hoặc báo hết đau, thì bài quay lại. Kiểm lại "7 ngày" và "trên 5" với `constants.ts` trước khi viết; lệch thì viết theo hằng số.
+- `pain.skip_muscle`: params `muscle`; sources SILBERNAGEL (có sẵn), `forge("nhóm cơ được đánh dấu 7 ngày khi báo đau trên 5; không còn bài thay không đụng nhóm đó thì bỏ phần đó của buổi")`. Nội dung: "Nhóm cơ {muscle} đang được đánh dấu đau, và không còn bài thay thế không dùng tới nhóm này, nên Forge bỏ phần đó của buổi." Đây không phải lệnh nghỉ hẳn; hết 7 ngày kể từ lần báo đau thì bài quay lại (ruling P4-1: engine không xoá cờ khi báo hết đau). Kiểm lại "7 ngày" và "trên 5" với `constants.ts` trước khi viết; lệch thì viết theo hằng số.
 - PMID điền vào nguồn có sẵn: PELLAND 41343037, ROBINSON 38970765, HALPERIN 34542869, HELMS 29628895, PLOTKIN 36199287, REYNOLDS 16937972, BELL 37730925, BOSQUET 23347054, HAUGEN 37582807, RIEBE 26473759, SILBERNAGEL 17307888 (`part4-evidence-library.md` §2).
 - Thẻ đã lưu trong buổi cũ hoặc Dexie mang `readiness.adjusted` vẫn mở được: `explain()` trả "Quy tắc của Forge" (nhánh có sẵn).
 
