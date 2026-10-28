@@ -147,6 +147,8 @@ it("renders the Part 2 params in Vietnamese", () => {
   expect(explain({ ruleId: "checkin.intake", params: { intake: "nhiều hơn" } }).bodyVi).toContain(
     "đã ăn nhiều hơn chỉ tiêu",
   );
+  // Unanswered (surplus-held) week: the "ate off target, so the week is skipped" claim must go.
+  expect(explain({ ruleId: "checkin.intake" }).bodyVi).not.toContain("không dùng các lần cân");
   expect(
     explain({
       ruleId: "checkin.recheck",

@@ -84,6 +84,7 @@ export function CheckinBlock() {
     (r) => r.ruleId.startsWith("checkin.") || WHY_RULES.includes(r.ruleId),
   );
   const thanks = "Cảm ơn bạn đã cho biết.";
+  const raised = !!weekChange && !weekChange.undone && weekChange.toKcal > weekChange.fromKcal;
 
   // The sheet sits outside the Block: Konsta's Block is "z-10 relative", which would trap the
   // sheet's z-40 under the later Blocks of Tuần này.
@@ -108,7 +109,8 @@ export function CheckinBlock() {
           )}
           {surplusHeld && status !== "recheck" && (
             <p>
-              {`Forge giữ ${kcal(targetKcal)}: cân cho thấy bạn có thể cần nhiều calo hơn, nhưng khi chưa có câu trả lời, Forge không cho ăn dư quá 10% trên ước tính theo công thức.`}
+              {/* A capped week can still raise the target; "giữ" (held) would contradict the line above. */}
+              {`${raised ? `Forge chỉ nâng tới ${kcal(targetKcal)}` : `Forge giữ ${kcal(targetKcal)}`}: cân cho thấy bạn có thể cần nhiều calo hơn, nhưng khi chưa có câu trả lời, Forge không cho ăn dư quá 10% trên ước tính theo công thức.`}
               {intake?.answer !== "about" &&
                 ' Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng" để Forge tăng tiếp.'}
             </p>

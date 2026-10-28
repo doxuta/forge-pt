@@ -512,6 +512,29 @@ it("invites a 'Gần đúng' answer when the surplus cap holds a gainer (NUM-1, 
   ).toBeInTheDocument();
 });
 
+it("says 'nâng tới', not 'giữ', when a capped week still raised the target", async () => {
+  openWeek({
+    "/api/profile": [200, { profile: { sex: "male", goal: "gain" } }],
+    "/api/targets/today": [
+      200,
+      {
+        ...TARGETS,
+        status: "adjusted",
+        targetKcal: 2950,
+        surplusHeld: true,
+        weekChange: { fromKcal: 2900, toKcal: 2950, undone: false },
+        undoable: true,
+        intake: { week: "2026-11-16", answer: null },
+        reasons: [{ ruleId: "checkin.intake" }],
+      },
+    ],
+  });
+  expect(
+    await screen.findByText(/^Forge chỉ nâng tới 2950 kcal: cân cho thấy/),
+  ).toBeInTheDocument();
+  expect(checkin().textContent).not.toContain("Forge giữ 2950 kcal");
+});
+
 it("lists stalled main lifts with what the next session does", async () => {
   openWeek({
     "/api/week": [
