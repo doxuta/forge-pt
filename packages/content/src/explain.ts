@@ -42,7 +42,7 @@ function show(key: string, value: string | number): string | undefined {
       ? LEVEL_VI[value as Level]
       : undefined;
   // A local date "YYYY-MM-DD" reads as "dd/mm" (leading zeros kept, e.g. "03/11").
-  if (key === "readyFrom")
+  if (key === "readyFrom" || key === "restartDay")
     return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
       ? `${value.slice(8, 10)}/${value.slice(5, 7)}`
       : undefined;
@@ -61,26 +61,40 @@ const groupedVi = (n: number): string => {
 };
 
 /**
- * The "Vì sao?" card for a reason: `{param}` placeholders filled from `r.params`. A sentence whose
+ * Sentences of `text` with `{param}` placeholders filled from `params`. A sentence whose
  * placeholder has no showable value is dropped whole, so the text never contains a raw `{…}`.
  */
+function fill(text: string, params: Reason["params"]): string {
+  return text
+    .split(/(?<=[.!?])\s+/)
+    .flatMap((sentence) => {
+      let complete = true;
+      const filled = sentence.replace(/\{(\w+)\}/g, (_, key: string) => {
+        const value = params?.[key];
+        const shown = value === undefined ? undefined : show(key, value);
+        if (shown === undefined) complete = false;
+        return shown ?? "";
+      });
+      return complete ? [filled] : [];
+    })
+    .join(" ");
+}
+
+/** The explanation card for a reason: body and folded details, placeholders filled (see `fill`). */
 export function explain(r: Reason): {
   titleVi: string;
   bodyVi: string;
+  /** "" when the card has no details. */
+  detailVi: string;
   sources: EvidenceCard["sources"];
 } {
   const card = CARD_BY_RULE.get(r.ruleId);
   // A rule id from an older cached plan that this build no longer knows.
-  if (!card) return { titleVi: "Quy tắc của Forge", bodyVi: "", sources: [] };
-  const sentences = card.bodyVi.split(/(?<=[.!?])\s+/).flatMap((sentence) => {
-    let complete = true;
-    const filled = sentence.replace(/\{(\w+)\}/g, (_, key: string) => {
-      const value = r.params?.[key];
-      const text = value === undefined ? undefined : show(key, value);
-      if (text === undefined) complete = false;
-      return text ?? "";
-    });
-    return complete ? [filled] : [];
-  });
-  return { titleVi: card.titleVi, bodyVi: sentences.join(" "), sources: card.sources };
+  if (!card) return { titleVi: "Quy tắc của Forge", bodyVi: "", detailVi: "", sources: [] };
+  return {
+    titleVi: card.titleVi,
+    bodyVi: fill(card.bodyVi, r.params),
+    detailVi: fill(card.detailVi ?? "", r.params),
+    sources: card.sources,
+  };
 }

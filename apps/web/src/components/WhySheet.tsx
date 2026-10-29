@@ -88,6 +88,12 @@ export function WhySheet({
                   <p className="text-[13px] text-text-2">{`Bài: ${labels.join(", ")}`}</p>
                 )}
                 <Body text={card.bodyVi} />
+                {card.detailVi && (
+                  <details>
+                    <summary className="min-h-11 py-2 text-ink">Xem chi tiết</summary>
+                    <p>{card.detailVi}</p>
+                  </details>
+                )}
                 <Sources sources={card.sources} />
               </section>
             );

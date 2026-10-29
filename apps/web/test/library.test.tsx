@@ -113,6 +113,25 @@ it("shows read-more topics under a rule card", () => {
   expect(within(sheet).queryByRole("heading", { name: "Đọc thêm" })).not.toBeInTheDocument();
 });
 
+it("folds a rule card's edge cases under Xem chi tiết, below its plain answer", () => {
+  render(
+    <WhySheet
+      reasons={[{ ruleId: "checkin.calibrating", params: { readyFrom: "2026-11-23" } }]}
+      onClose={() => {}}
+    />,
+  );
+  const sheet = screen.getByRole("dialog", { name: "Tìm hiểu thêm" });
+  const lead = within(sheet).getByText(/^Forge chưa chỉnh chỉ tiêu/);
+  expect(lead.className).toContain("font-medium");
+  expect(within(sheet).getByText(/sớm nhất từ thứ Hai 23\/11/)).toBeInTheDocument();
+  const more = within(sheet).getByText("Xem chi tiết");
+  expect(more.tagName).toBe("SUMMARY");
+  expect(more.className).toContain("min-h-11");
+  const details = more.closest("details")!;
+  expect(details).not.toHaveAttribute("open");
+  expect(details).toHaveTextContent("bỏ qua 7 ngày cân đầu");
+});
+
 it("links the library from Cài đặt", async () => {
   signIn();
   mockFetch({ "/api/me": [200, { user: OWNER }] });

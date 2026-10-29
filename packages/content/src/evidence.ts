@@ -8,6 +8,11 @@ export interface EvidenceCard {
    * when that param is missing, so every sentence without one must hold for every producer.
    */
   bodyVi: string;
+  /**
+   * The policy edge cases (caps, bands, skips) behind the short body, same sentence rules; shown
+   * folded under "Xem chi tiết" so the body stays a plain answer plus the user's own numbers.
+   */
+  detailVi?: string;
   sources: Array<{
     citation: string;
     doi?: string;
@@ -566,8 +571,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Cần bác sĩ đồng ý trước khi tập khi bạn có triệu chứng như đau ngực, khó thở bất thường, chóng mặt hoặc ngất, hoặc có bệnh tim mạch, chuyển hóa, thận mà chưa tập đều. " +
       "Người có bệnh đã biết, tập đều và không có triệu chứng thì tập ở mức vừa cho tới khi bác sĩ đồng ý cho tập nặng hơn. " +
       "Khi bác sĩ đã đồng ý, bạn xác nhận trong app để tập bình thường. " +
-      "Các câu hỏi đi theo hướng dẫn ACSM 2015. " +
       "Forge hỗ trợ tập luyện & dinh dưỡng, không thay thế tư vấn y tế.",
+    detailVi: "Các câu hỏi theo hướng dẫn của Hội Y học Thể thao Mỹ.",
     sources: [RIEBE],
   },
   "rir.target": {
@@ -586,11 +591,13 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Lượng calo giữ cân là số calo mỗi ngày giúp cân nặng của bạn đứng yên: ăn đúng số này thì cân không lên, không xuống. " +
       "Forge đang dùng {kcal} kcal. " +
-      "Lúc nằm nghỉ bạn đốt khoảng {rmr} kcal, tính từ tuổi, chiều cao, cân nặng và giới tính (công thức Mifflin-St Jeor). " +
+      "Lúc nằm nghỉ bạn đốt khoảng {rmr} kcal, tính từ tuổi, chiều cao, cân nặng và giới tính. " +
       "Cả ngày, tính thêm đi lại, công việc và buổi tập, bạn đốt khoảng {pal} lần số đó, nên ước tính ban đầu là {prior} kcal. " +
+      "Đây chỉ là điểm xuất phát: mỗi tuần Forge chỉnh lại theo cân nặng trung bình của bạn.",
+    detailVi:
       "Tập càng nhiều giờ mỗi tuần thì số lần này càng cao một chút. " +
       "Ba công thức khác nhau cho khoảng {low}–{high} kcal. " +
-      "Nhu cầu thật của từng người có thể lệch khoảng 480 kcal mỗi ngày so với công thức, nên mỗi tuần Forge chỉnh lại theo cân nặng trung bình của bạn. " +
+      "Nhu cầu thật của từng người có thể lệch khoảng 480 kcal mỗi ngày so với công thức, nên Forge không dừng ở công thức. " +
       "Forge không cộng số calo vận động mà đồng hồ hay điện thoại đếm vào chỉ tiêu ăn.",
     sources: [MIFFLIN, NNR_2023],
   },
@@ -600,10 +607,11 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Chỉ tiêu ăn được đặt để cân thay đổi từ từ, đủ chậm để bạn giữ được cơ. " +
       "Mục tiêu của bạn là {direction} khoảng {ratePct}% cân nặng mỗi tuần, tức khoảng {kgPerWeek} kg. " +
       "Muốn vậy, mỗi ngày bạn ăn {eat} lượng calo giữ cân khoảng {balance} kcal. " +
+      "Với mục tiêu Thể trạng đẹp, chỉ tiêu bằng lượng calo giữ cân.",
+    detailVi:
       "Mỗi kg cân tăng hay giảm được tính khoảng 7.700 kcal. " +
       "Giảm 0,5–1% cân nặng mỗi tuần giúp người tập tạ giữ được cơ. " +
-      "Forge giảm tối đa 1% cân nặng mỗi tuần, hoặc 0,7% khi bạn gầy; tăng tối đa 0,5% mỗi tuần, hoặc 0,25% khi bạn đã tập trên 3 năm. " +
-      "Với mục tiêu Thể trạng đẹp, chỉ tiêu bằng lượng calo giữ cân.",
+      "Forge giảm tối đa 1% cân nặng mỗi tuần, hoặc 0,7% khi bạn gầy; tăng tối đa 0,5% mỗi tuần, hoặc 0,25% khi bạn đã tập trên 3 năm.",
     sources: [
       HELMS_2014,
       forge(
@@ -616,20 +624,20 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Forge có các giới hạn để chỉ tiêu ăn không bao giờ thấp hay cao tới mức thiếu an toàn. " +
       "Sàn của bạn là {floor} kcal: chỉ tiêu không bao giờ thấp hơn số này. " +
-      "Sàn lấy mức thấp nhất của hướng dẫn AHA/ACC/TOS 2013 cho người thừa cân đang giảm cân: 1.200–1.500 kcal (nữ) và 1.500–1.800 kcal (nam) mỗi ngày. " +
       "Sau các giới hạn an toàn, chỉ tiêu hôm nay cách lượng calo giữ cân {gap} kcal. " +
+      "Mỗi ngày, Forge cho ăn ít hơn mức giữ cân tối đa 25% và không quá 750 kcal (tối đa 500 kcal khi bạn gầy hoặc không đặt mục tiêu giảm cân), còn ăn nhiều hơn thì tối đa 10%.",
+    detailVi:
+      "Sàn lấy mức thấp nhất mà hướng dẫn của các hội tim mạch và béo phì Mỹ đưa ra cho người thừa cân đang giảm cân: 1.200–1.500 kcal (nữ) và 1.500–1.800 kcal (nam) mỗi ngày. " +
       "Sàn luôn thắng mọi giới hạn khác. " +
-      "Mỗi ngày, Forge cho ăn ít hơn mức giữ cân tối đa 25% và không quá 750 kcal; khi bạn gầy hoặc không đặt mục tiêu giảm cân thì tối đa 500 kcal. " +
-      "Ăn nhiều hơn mức giữ cân thì tối đa 10%. " +
-      "Khi số Forge tính từ cân của bạn thấp hơn ước tính theo công thức, giới hạn ăn ít vẫn tính theo công thức, để khi ăn đúng chỉ tiêu bạn không thiếu quá tay. " +
-      "Khi số đó cao hơn ước tính, phần ăn thêm cũng tính theo công thức, trừ khi bạn đã xác nhận bằng câu trả lời “Gần đúng”: khi đó phần ăn thêm tính theo chính số đó. " +
-      "Khi tăng cân, ước tính dùng cho giới hạn ăn thêm không thấp hơn ước tính ở cân lúc bắt đầu mục tiêu, nên sụt cân không kéo giới hạn xuống. " +
+      "Nếu cân của bạn cho thấy bạn cần ít calo hơn công thức, giới hạn ăn ít vẫn tính trên số của công thức, để khi ăn đúng chỉ tiêu bạn không thiếu quá tay. " +
+      "Nếu cân cho thấy bạn cần nhiều hơn công thức, giới hạn ăn thêm cũng tính trên số của công thức, trừ khi bạn đã trả lời “Gần đúng”: khi đó giới hạn tính trên số từ cân. " +
+      "Khi tăng cân, giới hạn ăn thêm không tụt xuống dưới mức tính ở cân lúc bắt đầu mục tiêu, nên sụt cân không kéo giới hạn xuống. " +
       "Forge nhắc bạn khi cân giảm nhanh hơn 1,5% mỗi tuần (1,0% khi BMI dưới 20) hai tuần liền, khi chỉ tiêu nằm ở mức sàn quá 2 tuần, hoặc khi BMI dưới 20 mà vẫn giảm cân. " +
       "Với BMI dưới 18,5, Forge không cho ăn ít hơn mức giữ cân.",
     sources: [
       JENSEN_2014,
       forge(
-        "ăn ít hơn mức giữ cân tối đa 25% và 750 kcal, tính trên số lớn hơn giữa lượng calo giữ cân đang dùng và ước tính theo công thức; 500 kcal khi gầy hoặc không giảm cân; ăn thêm tối đa 10%, tính trên số nhỏ hơn giữa hai số đó, trừ phần đã xác nhận bằng 'Gần đúng'; khi tăng cân, ước tính đó không thấp hơn ước tính ở cân lúc bắt đầu mục tiêu; sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần (1,0%/tuần khi BMI dưới 20) hai tuần liền, ở mức sàn quá 2 tuần, hoặc BMI dưới 20 mà vẫn giảm cân; BMI dưới 18,5 thì không cho ăn ít hơn mức giữ cân",
+        "ăn ít hơn mức giữ cân tối đa 25% và 750 kcal, tính trên số lớn hơn giữa lượng calo giữ cân đang dùng và ước tính theo công thức; 500 kcal khi gầy hoặc không giảm cân; ăn thêm tối đa 10%, tính trên số nhỏ hơn giữa hai số đó, trừ phần đã xác nhận bằng “Gần đúng”; khi tăng cân, ước tính đó không thấp hơn ước tính ở cân lúc bắt đầu mục tiêu; sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần (1,0%/tuần khi BMI dưới 20) hai tuần liền, ở mức sàn quá 2 tuần, hoặc BMI dưới 20 mà vẫn giảm cân; BMI dưới 18,5 thì không cho ăn ít hơn mức giữ cân",
       ),
     ],
   },
@@ -639,11 +647,12 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Đạm giúp giữ và xây cơ, nên Forge đặt mức đạm mỗi ngày theo cân nặng của bạn. " +
       "Hôm nay bạn cần khoảng {grams} g đạm ({gPerKg} g cho mỗi kg cân nặng). " +
       "Chia ít nhất 3–4 bữa, mỗi bữa khoảng {perMeal} g. " +
+      "Khi có bệnh thận, mức đạm Forge đưa ra là mức tối đa, không phải mức phải ăn đủ.",
+    detailVi:
       "Mức của Forge: 1,6 g mỗi kg khi ăn đủ hoặc ăn thêm; 2,0 g mỗi kg khi ăn ít hơn mức giữ cân; 2,4 g mỗi kg khi gầy và đang giảm cân. " +
       "Khi tập tạ, ăn thêm đạm có lợi cho cơ tới khoảng 1,6 g mỗi kg, sau đó gần như không thêm. " +
       "Khi ăn ít hơn mức giữ cân nhiều, 2,4 g mỗi kg giữ và tăng cơ tốt hơn 1,2 g mỗi kg. " +
-      "Mức 2,4 g mỗi kg cao hơn mức tối đa 2 g mỗi kg mà Viện Dinh dưỡng khuyên cho lâu dài, nên Forge chỉ dùng nó khi bạn gầy và đang giảm cân. " +
-      "Khi có bệnh thận, mức đạm Forge đưa ra là mức tối đa, không phải mức phải ăn đủ.",
+      "Mức 2,4 g mỗi kg cao hơn mức tối đa 2 g mỗi kg mà Viện Dinh dưỡng khuyên cho lâu dài, nên Forge chỉ dùng nó khi bạn gầy và đang giảm cân.",
     sources: [MORTON_2018, LONGLAND_2016],
   },
   "macros.split": {
@@ -651,7 +660,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Ngoài đạm, phần năng lượng còn lại chia cho chất béo và tinh bột; chất xơ có mức riêng. " +
       "Hôm nay: béo {fat} g, tinh bột {carb} g, chất xơ ít nhất {fiberMin} g, tốt nhất {fiber} g. " +
-      "Tinh bột là nguồn năng lượng chính cho buổi tập, còn chất béo theo khuyến nghị sức khỏe chung. " +
+      "Tinh bột là nguồn năng lượng chính cho buổi tập, còn chất béo theo khuyến nghị sức khỏe chung.",
+    detailVi:
       "Forge đặt béo khoảng 27% năng lượng và ít nhất 0,5 g mỗi kg cân nặng; tinh bột là phần còn lại. " +
       "Chất xơ khoảng 14 g mỗi 1.000 kcal, ít nhất 21 g với nam và 18 g với nữ, hoặc 20 g và 17 g từ 50 tuổi. " +
       "Viện Dinh dưỡng khuyên tinh bột chiếm 50–65% năng lượng; khi ăn nhiều đạm để giảm cân thì phần này thường thấp hơn. " +
@@ -669,11 +679,11 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Vì một số câu trả lời ở phần câu hỏi sức khỏe lúc đầu, Forge đặt giới hạn chặt hơn cho chỉ tiêu ăn. " +
       "Đang mang thai hoặc cho con bú: Forge không cho ăn ít hơn mức giữ cân. " +
       "Đang dùng insulin hoặc thuốc nhóm sulfonylurea: Forge giảm cân tối đa 0,25% cân nặng mỗi tuần. " +
-      "Có bệnh thận: Forge giữ đạm tối đa 0,8 g mỗi kg cân nặng. " +
-      "Theo KDIGO 2024, người lớn bệnh thận mạn giai đoạn 3–5 chưa lọc máu nên giữ khoảng 0,8 g đạm mỗi kg. " +
-      "Nếu đang lọc máu, hãy theo mức đạm bác sĩ dặn. " +
+      "Có bệnh thận: Forge giữ đạm tối đa 0,8 g mỗi kg cân nặng; nếu đang lọc máu, hãy theo mức đạm bác sĩ dặn. " +
+      "Mức phù hợp do bác sĩ quyết định.",
+    detailVi:
+      "Hướng dẫn quốc tế về bệnh thận (2024) khuyên người lớn bệnh thận mạn giai đoạn 3–5 chưa lọc máu giữ khoảng 0,8 g đạm mỗi kg. " +
       "Xác nhận “Bác sĩ đã đồng ý” lúc đầu chỉ dành cho tập luyện, không gỡ giới hạn khi dùng insulin hoặc sulfonylurea. " +
-      "Mức phù hợp do bác sĩ quyết định. " +
       "Forge hỗ trợ tập luyện và dinh dưỡng, không thay tư vấn y tế.",
     sources: [
       KDIGO_2024,
@@ -685,19 +695,21 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "weight.trend": {
     titleVi: "Cân nặng trung bình",
     bodyVi:
-      "Cân nặng trung bình gộp nhiều lần cân lại, nên nó cho biết bạn thật sự đang lên hay xuống cân, không nhảy theo từng buổi sáng. " +
+      "Cân nặng trung bình gộp nhiều lần cân lại, nên nó cho biết bạn đang thật sự lên hay xuống cân và thường không nhảy theo từng buổi sáng. " +
       "Cân nặng trung bình của bạn hiện là {trendKg} kg. " +
+      "Forge tính lại trung bình từ {restartKg} kg vì bạn đã xác nhận số này ngày {restartDay}; từ giờ trung bình sẽ đi chậm theo các lần cân mới. " +
       "Lần cân gần nhất là {lastKg} kg, khác số trung bình vì số trên cân lên xuống theo nước, muối và bữa ăn mỗi ngày. " +
-      "Lần cân {excludedKg} kg chưa được tính vào trung bình, vì số này khác xa các lần cân trước. " +
+      "Lần cân {excludedKg} kg chưa được tính vào trung bình vì nó khác xa các lần cân trước; nếu số đó đúng, hãy xác nhận để Forge tính trung bình lại từ số đó. " +
+      "Hai tuần qua, cân nặng trung bình {direction} khoảng {rateKg} kg mỗi tuần.",
+    detailVi:
       "Khi bạn nhập một số khác xa trung bình, Forge hỏi lại; nếu bạn xác nhận số đó là thật, Forge tính trung bình lại từ chính số đó. " +
-      "Hai tuần qua, cân nặng trung bình {direction} khoảng {rateKg} kg mỗi tuần. " +
       "Cân nặng lên xuống khoảng 0,35% trong tuần: thường tăng cuối tuần và giảm vào ngày thường. " +
       "Vì vậy Forge nhìn trung bình và tốc độ của 14 ngày gần nhất, không nhìn từng lần cân. " +
       "Cách cân: buổi sáng, sau khi đi vệ sinh, trước khi ăn, ít nhất 4 ngày mỗi tuần.",
     sources: [
       TURICCHI,
       forge(
-        "trung bình mỗi ngày lấy 10% số mới, từ lần cân thứ 3; tốc độ theo 14 ngày; hỏi lại số lệch quá 2,5 kg hoặc 3%, lấy số lớn hơn; số đã xác nhận thì tính trung bình lại từ đó",
+        "mỗi lần cân mới chỉ kéo trung bình đi một chút (một phần mười khoảng chênh mỗi ngày), bắt đầu từ lần cân thứ 3; tốc độ theo 14 ngày; hỏi lại số lệch quá 2,5 kg hoặc 3%, lấy số lớn hơn; số đã xác nhận thì tính trung bình lại từ đó",
       ),
     ],
   },
@@ -706,9 +718,10 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Forge chưa chỉnh chỉ tiêu, vì chưa đủ số cân để biết cơ thể bạn cần bao nhiêu calo. " +
       "Forge bắt đầu chỉnh sớm nhất từ thứ Hai {readyFrom}. " +
-      "7 ngày qua có {last7} lần cân; Forge cần ít nhất 4. " +
-      "Trong các tuần Forge đang xem có {points} lần cân; Forge cần ít nhất 8. " +
-      "Các lần cân mới trải {spanDays} ngày; Forge cần ít nhất 14. " +
+      "7 ngày qua bạn cân {last7} lần; Forge cần ít nhất 4. " +
+      "Forge đang có {points} lần cân để tính; cần ít nhất 8. " +
+      "Các lần cân đó mới kéo dài {spanDays} ngày; Forge cần ít nhất 14 ngày.",
+    detailVi:
       "Khi ăn uống ổn định, cân sau 2 tuần vẫn có thể lệch khoảng 1,2 kg, phần lớn là nước và cơ, nên Forge cần đủ số liệu mới chỉnh. " +
       "Sau khi chỉ tiêu đổi nhiều, Forge bỏ qua 7 ngày cân đầu; nếu bạn ngừng cân quá 7 ngày, Forge đếm lại từ đầu. " +
       "Khi bạn đổi mục tiêu, hoặc xác nhận một số cân khác xa thường lệ, Forge cũng làm quen lại từ đầu.",
@@ -724,8 +737,9 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Mỗi thứ Hai, Forge xem cân nặng của bạn đổi thế nào để quyết định có chỉnh chỉ tiêu calo hay không. " +
       "Từ thứ Hai, chỉ tiêu đổi từ {from} kcal thành {to} kcal. " +
-      "Chỉ tiêu tính lại lệch dưới 50 kcal so với chỉ tiêu cũ nên Forge giữ {kept} kcal. " +
-      "Qua {points} lần cân gần nhất, cân của bạn {direction} khoảng {observedKg} kg mỗi tuần, nên Forge tính lượng calo giữ cân của bạn là {maintenance} kcal. " +
+      "Tính lại thì chỉ tiêu chỉ khác số cũ chưa tới 50 kcal, nên Forge giữ nguyên {kept} kcal. " +
+      "Qua {points} lần cân gần nhất, cân của bạn {direction} khoảng {observedKg} kg mỗi tuần, nên Forge tính lượng calo giữ cân của bạn là {maintenance} kcal.",
+    detailVi:
       "Mỗi tuần chỉ tiêu đổi tối đa 150 kcal mỗi ngày, và Forge bỏ qua thay đổi dưới 50 kcal, trừ khi cân lệch cùng chiều hai tuần liền. " +
       "Phải cân hằng ngày hơn 28 ngày mới biết chắc bạn ăn dư hay thiếu bao nhiêu calo, nên Forge chỉnh từng bước nhỏ.",
     sources: [
@@ -739,17 +753,19 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Ăn so với chỉ tiêu",
     bodyVi:
       "Forge hỏi bạn ăn so với chỉ tiêu thế nào, vì cân nặng chỉ nói đúng khi biết bạn đã ăn ra sao. " +
-      "Forge không dùng các món bạn ghi để chỉnh calo, vì số calo của món chỉ là ước tính; khi chỉnh, Forge coi như bạn ăn gần đúng chỉ tiêu. " +
-      "Cân thường chững sớm khi lượng ăn thật lên xuống quanh kế hoạch, kể cả khi đã theo khá sát. " +
       // One sentence, so it drops with {intake} on an unanswered (surplus-held) week.
       "Tuần qua bạn báo đã ăn {intake} chỉ tiêu, nên cân của tuần đó không cho biết lượng calo giữ cân thật; Forge giữ chỉ tiêu và không dùng các lần cân của tuần đó để chỉnh. " +
-      "Không trả lời thì Forge coi như gần đúng, trừ một việc: khi số Forge tính từ cân cao hơn ước tính theo công thức, Forge chỉ cho ăn hơn ước tính đó tối đa 10% và không nâng lượng calo giữ cân quá 15% trên ước tính, cho tới khi bạn trả lời “Gần đúng”. " +
-      "Khi bạn đang tăng cân mà chỉ tiêu dừng ở giới hạn đó, Forge không hạ chỉ tiêu và mời bạn trả lời. " +
+      "Không trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu. " +
+      "Khi bạn đang tăng cân mà chỉ tiêu đã chạm giới hạn ăn thêm, Forge không hạ chỉ tiêu và chờ bạn trả lời. " +
       "Trả lời thật giúp Forge chỉnh đúng hơn; không có câu trả lời nào là sai.",
+    detailVi:
+      "Giới hạn đó là: khi số Forge tính từ cân cao hơn ước tính theo công thức, Forge chỉ cho ăn hơn ước tính đó tối đa 10% và không nâng lượng calo giữ cân quá 15% trên ước tính, cho tới khi bạn trả lời “Gần đúng”. " +
+      "Forge không dùng các món bạn ghi để chỉnh calo, vì số calo của món chỉ là ước tính; khi chỉnh, Forge coi như bạn ăn gần đúng chỉ tiêu. " +
+      "Một nghiên cứu dùng mô hình tính cân thấy cân thường chững sớm hơn dự tính vì lượng ăn thật lên xuống quanh kế hoạch, kể cả khi đã theo khá sát.",
     sources: [
       THOMAS_2014,
       forge(
-        "hỏi một chạm mỗi tuần; ăn ít hơn hoặc nhiều hơn chỉ tiêu thì giữ chỉ tiêu và không dùng các lần cân của tuần đó cho các lần chỉnh sau; không trả lời thì coi là gần đúng, trừ giới hạn ăn thêm (10% trên ước tính theo công thức) và giới hạn trên (115% ước tính): vượt hai mức đó cần câu trả lời 'Gần đúng'; khi tăng cân mà chỉ tiêu dừng ở giới hạn đó thì không hạ chỉ tiêu và mời trả lời",
+        "hỏi một chạm mỗi tuần; ăn ít hơn hoặc nhiều hơn chỉ tiêu thì giữ chỉ tiêu và không dùng các lần cân của tuần đó cho các lần chỉnh sau; không trả lời thì coi là gần đúng, trừ giới hạn ăn thêm (10% trên ước tính theo công thức) và giới hạn trên (115% ước tính): vượt hai mức đó cần câu trả lời “Gần đúng”; khi tăng cân mà chỉ tiêu dừng ở giới hạn đó thì không hạ chỉ tiêu và mời trả lời",
       ),
     ],
   },
@@ -757,19 +773,19 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Xem lại cách ăn và cách cân",
     bodyVi:
       "Số Forge tính từ cân của bạn khác xa công thức, nên Forge dừng ở một giới hạn và nhờ bạn xem lại cách ăn, cách cân. " +
-      "Theo công thức, lượng calo giữ cân của bạn khoảng {prior} kcal, và Forge chỉ cho số tính từ cân nằm trong khoảng {low}–{high} kcal. " +
-      "Số Forge tính từ cân của bạn đang dừng ở mép {edge} của khoảng này. " +
-      "Khoảng Forge cho phép là 85–115% ước tính theo công thức; mép trên được nâng tới số bạn đã xác nhận bằng “Gần đúng” nếu số đó cao hơn. " +
-      "Khi chạm mép, Forge dừng ở đó, và chỉ tiêu không bị hạ thêm. " +
-      "Mép dưới luôn giữ, để bạn không ăn quá ít. " +
-      "Mép trên thì khác: tuần nào bạn trả lời “Gần đúng”, Forge tin số cân của bạn và cho vượt mép trên. " +
-      "Nhu cầu của từng người có thể lệch khoảng 480 kcal mỗi ngày so với công thức, nhưng số tính từ cân chỉ đúng khi bạn ăn gần đúng chỉ tiêu và cân đều. " +
-      "Lệch xa như vậy có thể do lượng ăn khác chỉ tiêu, do cân không đều, hoặc do cơ thể bạn khác công thức. " +
+      "Theo công thức, lượng calo giữ cân của bạn khoảng {prior} kcal, và Forge chỉ dùng số tính từ cân trong khoảng {low}–{high} kcal. " +
+      "Số của bạn đang chạm giới hạn {edge} của khoảng này, nên Forge dừng ở đó và không hạ chỉ tiêu thêm. " +
       "Hãy xem lại: bạn có ăn gần đúng chỉ tiêu không, và có cân buổi sáng ít nhất 4 ngày mỗi tuần không?",
+    detailVi:
+      "Khoảng Forge cho phép là 85–115% ước tính theo công thức; giới hạn trên được nâng tới số bạn đã xác nhận bằng “Gần đúng” nếu số đó cao hơn. " +
+      "Giới hạn dưới luôn giữ, để bạn không ăn quá ít. " +
+      "Giới hạn trên thì khác: tuần nào bạn trả lời “Gần đúng”, Forge tin số cân của bạn và cho vượt giới hạn trên. " +
+      "Nhu cầu của từng người có thể lệch khoảng 480 kcal mỗi ngày so với công thức, nhưng số tính từ cân chỉ đúng khi bạn ăn gần đúng chỉ tiêu và cân đều. " +
+      "Lệch xa như vậy có thể do lượng ăn khác chỉ tiêu, do cân không đều, hoặc do cơ thể bạn khác công thức.",
     sources: [
       NNR_2023,
       forge(
-        "số tính từ cân không dưới 85% ước tính theo công thức; không vượt 115% ước tính, hoặc số bạn đã xác nhận bằng 'Gần đúng' nếu cao hơn, trừ tuần bạn trả lời 'Gần đúng'; chạm mép thì dừng ở mép, không hạ chỉ tiêu và nhờ bạn xem lại",
+        "số tính từ cân không dưới 85% ước tính theo công thức; không vượt 115% ước tính, hoặc số bạn đã xác nhận bằng “Gần đúng” nếu cao hơn, trừ tuần bạn trả lời “Gần đúng”; chạm mép thì dừng ở mép, không hạ chỉ tiêu và nhờ bạn xem lại",
       ),
     ],
   },

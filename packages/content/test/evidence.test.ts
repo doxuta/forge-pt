@@ -176,6 +176,19 @@ it("renders the Part 2 params in Vietnamese", () => {
   }).bodyVi;
   expect(counted).toContain("Lần cân gần nhất là 68,2 kg");
   expect(counted).not.toContain("chưa được tính");
+  // The owner confirmed 56: the average restarted there, said in its own sentence with the day,
+  // as the Tiến độ panel above the sheet says it ("Tính lại từ 56 kg vì bạn đã xác nhận số này").
+  const restarted = explain({
+    ruleId: "weight.trend",
+    params: { trendKg: 56, restartKg: 56, restartDay: "2026-10-30" },
+  }).bodyVi;
+  expect(restarted).toContain("Cân nặng trung bình của bạn hiện là 56 kg.");
+  expect(restarted).toContain(
+    "Forge tính lại trung bình từ 56 kg vì bạn đã xác nhận số này ngày 30/10",
+  );
+  // A confirmed jump does move the average at once: the lead must not say it never jumps.
+  expect(restarted).toContain("thường không nhảy theo từng buổi sáng");
+  expect(restarted).not.toMatch(/(?<!thường )không nhảy/u);
   expect(explain({ ruleId: "checkin.intake", params: { intake: "nhiều hơn" } }).bodyVi).toContain(
     "đã ăn nhiều hơn chỉ tiêu",
   );
@@ -192,7 +205,7 @@ it("renders the Part 2 params in Vietnamese", () => {
       ruleId: "checkin.recheck",
       params: { prior: 2900, low: 2465, high: 3335, edge: "trên" },
     }).bodyVi,
-  ).toContain("ở mép trên");
+  ).toContain("đang chạm giới hạn trên");
   expect(explain({ ruleId: "body.waist", params: { cm: 86.5 } }).bodyVi).toContain("86,5 cm");
   // Which way, in words: "ăn chênh 154 kcal" left the owner guessing.
   const rate = (eat: string) =>
@@ -208,6 +221,38 @@ it("renders the Part 2 params in Vietnamese", () => {
   expect(
     explain({ ruleId: "energy.maintenance", params: { rmr: 1749, pal: 1.6, prior: 2799 } }).bodyVi,
   ).toContain("bạn đốt khoảng 1,6 lần số đó, nên ước tính ban đầu là 2.799 kcal");
+});
+
+// The sheets the owner opens most: a plain answer plus his own numbers, the rest under "Xem chi tiết".
+it("keeps the priority sheets short, with the policy edge cases folded into the details", () => {
+  const sentences = (t: string) => t.split(/(?<=[.!?])\s+/).filter(Boolean).length;
+  for (const ruleId of [
+    "weight.trend",
+    "energy.maintenance",
+    "energy.rate",
+    "energy.caps",
+    "protein.target",
+    "macros.split",
+    "checkin.calibrating",
+    "checkin.weekly_adjust",
+    "checkin.intake",
+    "checkin.recheck",
+  ] as const) {
+    const card = CARDS.find((c) => c.ruleId === ruleId)!;
+    expect(sentences(card.bodyVi), ruleId).toBeLessThanOrEqual(6);
+    expect(card.detailVi, ruleId).toBeTruthy();
+  }
+  // A typical calo-tuần-này sheet: lead + 4 lines at most once its params are filled.
+  const calibrating = explain({
+    ruleId: "checkin.calibrating",
+    params: { readyFrom: "2026-11-23", last7: 3 },
+  });
+  expect(sentences(calibrating.bodyVi)).toBeLessThanOrEqual(5);
+  expect(calibrating.detailVi).toContain("bỏ qua 7 ngày cân đầu");
+  // Moved, not deleted: the safety numbers are still in the cards.
+  const caps = explain({ ruleId: "energy.caps", params: { floor: 1500, gap: 400 } });
+  for (const n of ["25%", "750 kcal", "500 kcal", "10%", "1.200–1.500 kcal", "18,5"])
+    expect(`${caps.bodyVi} ${caps.detailVi}`).toContain(n);
 });
 
 it("cites a resolvable DOI or a Forge heuristic on every Part 2 card and never says 'Tuần này'", () => {
@@ -250,7 +295,15 @@ const PART2_PARAMS: Record<string, string[]> = {
   "protein.target": ["gPerKg", "grams", "perMeal"],
   "macros.split": ["fat", "carb", "fiber", "fiberMin"],
   "safety.limits": [],
-  "weight.trend": ["trendKg", "lastKg", "excludedKg", "direction", "rateKg"],
+  "weight.trend": [
+    "trendKg",
+    "restartKg",
+    "restartDay",
+    "lastKg",
+    "excludedKg",
+    "direction",
+    "rateKg",
+  ],
   "checkin.calibrating": ["readyFrom", "last7", "points", "spanDays"],
   "checkin.weekly_adjust": [
     "from",
@@ -276,11 +329,12 @@ it("renders every Part 2 card without params, and its placeholders are exactly i
   for (const [ruleId, params] of Object.entries(PART2_PARAMS)) {
     const card = CARDS.find((c) => c.ruleId === ruleId);
     expect(card, ruleId).toBeDefined();
-    const placeholders = new Set([...card!.bodyVi.matchAll(/\{(\w+)\}/g)].map((m) => m[1]));
+    const text = `${card!.bodyVi} ${card!.detailVi ?? ""}`;
+    const placeholders = new Set([...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]));
     expect([...placeholders].sort(), ruleId).toEqual([...params].sort());
-    const body = explain({ ruleId: ruleId as Reason["ruleId"] }).bodyVi;
-    expect(body.length, ruleId).toBeGreaterThan(0);
-    expect(body, ruleId).not.toMatch(/\{\w+\}/);
+    const { bodyVi, detailVi } = explain({ ruleId: ruleId as Reason["ruleId"] });
+    expect(bodyVi.length, ruleId).toBeGreaterThan(0);
+    expect(`${bodyVi} ${detailVi}`, ruleId).not.toMatch(/\{\w+\}/);
   }
 });
 
