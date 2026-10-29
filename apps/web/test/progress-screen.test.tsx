@@ -185,7 +185,7 @@ it("names the hold when the health questions or a review keep the guess away", a
   }
 });
 
-it("starts a new line where a confirmed jump restarts the average", async () => {
+it("starts the chart where a confirmed jump restarts the average", async () => {
   const trend = [
     { day: "2026-10-03", kg: 70 },
     { day: "2026-10-04", kg: 69.9 },
@@ -195,7 +195,9 @@ it("starts a new line where a confirmed jump restarts the average", async () => 
   ];
   openProgress({ ...FULL, trend, projection: null });
   const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
-  expect(chart.querySelectorAll("polyline")).toHaveLength(2);
+  // The weeks before the jump are another regime: no line for them, and no 70 kg on the axis.
+  expect(chart.querySelectorAll("polyline")).toHaveLength(1);
+  expect(within(chart).queryByText(/^70/)).toBeNull();
   expect(screen.getByText("Cân nặng trung bình 56 kg")).toBeInTheDocument();
   // The new stretch shows even as a single point: a ringed marker, labelled.
   expect(chart.querySelectorAll("[data-restart]")).toHaveLength(1);
@@ -210,7 +212,7 @@ it("draws a lone restart point as a marker, with dates under the chart", async (
   ];
   openProgress({ ...FULL, trend, projection: null });
   const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
-  expect(chart.querySelectorAll("polyline")).toHaveLength(2);
+  expect(chart.querySelectorAll("polyline")).toHaveLength(1);
   expect(chart.querySelector("[data-restart]")).not.toBeNull();
   const texts = [...chart.querySelectorAll("text")].map((t) => t.textContent);
   expect(texts.filter((t) => /^\d\d\/\d\d$/.test(t ?? ""))).toHaveLength(2);

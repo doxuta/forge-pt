@@ -55,7 +55,7 @@ export function TabPage({
         right={right}
         // iOS 26's scroll edge: the page colour fading out under Konsta's blur, never a solid
         // block with a hard bottom edge.
-        colors={{ bgIos: "bg-linear-to-b from-bg from-55% to-transparent" }}
+        colors={{ bgIos: "bg-bg mask-b-from-55% mask-b-to-100%" }}
         // Konsta lifts the inner row above its fading background only for large/medium bars;
         // without z-10 the opaque top of that background paints over the glass buttons.
         innerClassName="z-10"

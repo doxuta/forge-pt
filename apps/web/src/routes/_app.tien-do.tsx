@@ -160,7 +160,12 @@ function Progress() {
 const CARD = "mx-[var(--margin)] rounded-3xl bg-card p-4";
 
 function WeightBody({ data }: { data: ProgressView }) {
-  const { weighIns, trend, rateKgPerWeek, projection, projectionHeld } = data;
+  const { rateKgPerWeek, projection, projectionHeld } = data;
+  // A confirmed jump restarts the average; what came before it (an old scale, a typo) is another
+  // regime, and plotting it would stretch the axis from 56 to 70 kg. The chart starts there.
+  const from = data.trend.findLast((t) => t.restart)?.day;
+  const weighIns = from ? data.weighIns.filter((w) => w.day >= from) : data.weighIns;
+  const trend = from ? data.trend.filter((t) => t.day >= from) : data.trend;
   const lastWeighIn = weighIns.at(-1);
   const last = trend.at(-1);
   const today = localDate(new Date());
