@@ -2,7 +2,7 @@ import { PROJECTION } from "./constants.ts";
 import type { Exercise, Goal, Level, Reason, SetLog } from "./domain.ts";
 import type { BmiBand } from "./energy.ts";
 import { bestOf } from "./records.ts";
-import type { WaistLog, WeighIn } from "./weight.ts";
+import type { TrendPoint, WaistLog, WeighIn } from "./weight.ts";
 
 const BMI_FLOOR = 18.5;
 const round1 = (x: number) => Math.round(x * 10) / 10;
@@ -55,7 +55,8 @@ export interface ProgressLift {
 
 export interface ProgressView {
   weighIns: WeighIn[];
-  trend: Array<{ day: string; kg: number }>;
+  /** The average weight; a point with `restart` starts a new line (a confirmed jump). */
+  trend: TrendPoint[];
   rateKgPerWeek: number | null;
   projection: Array<{ weeks: number; low: number; mid: number; high: number }> | null;
   body: {

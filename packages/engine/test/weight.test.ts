@@ -40,15 +40,20 @@ describe("weight trend", () => {
     const ex = weightTrend([...E1, w("2026-11-08", 82.9, "excluded"), w("2026-11-09", 79.4)]);
     expect(ex.at(-2)!.kg).toBeCloseTo(79.7071, 4);
     expect(ex.at(-1)!.kg).toBeCloseTo(79.6764, 4);
-    const ok = weightTrend([...E1, w("2026-11-08", 82.9, "confirmed"), w("2026-11-09", 79.4)]);
-    expect(ok.at(-2)!.kg).toBeCloseTo(80.0721, 4);
-    expect(ok.at(-1)!.kg).toBeCloseTo(80.0049, 4);
+    // Confirmed: the average starts again at 82.9, so 79.4 the next day is far off again and asked.
+    const real = [...E1, w("2026-11-08", 82.9, "confirmed")];
+    const ok = weightTrend([...real, w("2026-11-09", 79.4)]);
+    expect(ok.at(-2)).toEqual({ day: "2026-11-08", kg: 82.9, restart: true });
+    expect(ok.at(-1)!.kg).toBeCloseTo(82.55, 4);
+    expect(outlierRef(real, "2026-11-09", 80)).toBe(82.9);
+    expect(isOutlier(79.4, 82.9)).toBe(true);
   });
 
   it("E2: a confirmed drop after a 3-week gap is followed without asking again", () => {
     const month = Array.from({ length: 30 }, (_, i) => w(addDays("2026-11-01", i), 80));
     const t = weightTrend([...month, w("2026-12-22", 76.8, "confirmed")]);
-    expect(t.at(-1)!.kg).toBeCloseTo(77.9802, 4);
+    expect(t.at(-1)).toEqual({ day: "2026-12-22", kg: 76.8, restart: true });
+    expect(t.at(-2)!.day).toBe("2026-11-30"); // nothing filled in across the jump
     expect(isOutlier(76.7, t.at(-1)!.kg)).toBe(false);
   });
 
@@ -86,6 +91,75 @@ describe("weight trend", () => {
       w("2026-11-04", 80.2),
     ]);
     expect(t[0]!.kg).toBeCloseTo(79.9333, 4);
+  });
+});
+
+// The owner's case: six weigh-ins near 70 kg, then 56 kg confirmed as real.
+const NEAR_70 = [70.2, 69.8, 70, 69.6, 69.9, 69.7].map((kg, i) => w(addDays("2026-10-20", i), kg));
+const JUMP = w("2026-10-27", 56, "confirmed");
+
+describe("a confirmed weigh-in restarts the average", () => {
+  it("starts the average again at the confirmed weight, keeps the points before it and fills no day between", () => {
+    const before = weightTrend(NEAR_70);
+    const t = weightTrend([...NEAR_70, JUMP]);
+    expect(t.slice(0, -1)).toEqual(before);
+    expect(before.at(-1)).toEqual({ day: "2026-10-25", kg: expect.closeTo(69.9286, 4) });
+    expect(t.at(-1)).toEqual({ day: "2026-10-27", kg: 56, restart: true });
+    expect(t.some((p) => p.day === "2026-10-26")).toBe(false);
+    expect(currentWeight([...NEAR_70, JUMP], 70)).toBe(56);
+  });
+
+  it("checks the next morning against the new average, so 56,2 kg is not asked about", () => {
+    const ref = outlierRef([...NEAR_70, JUMP], "2026-10-28", 70);
+    expect(ref).toBe(56);
+    expect(isOutlier(56.2, ref)).toBe(false);
+    const t = weightTrend([...NEAR_70, JUMP, w("2026-10-28", 56.2)]);
+    expect(t.at(-1)!.kg).toBeCloseTo(56.02, 4);
+  });
+
+  it("gives no weekly rate until the new stretch is 14 days old", () => {
+    // Daily from 10-01, so the old stretch has a point 14 days before every day of the new one.
+    const daily = Array.from({ length: 26 }, (_, i) => w(addDays("2026-10-01", i), 70));
+    const after = (n: number) =>
+      Array.from({ length: n }, (_, i) => w(addDays("2026-10-28", i), 56 - 0.01 * (i + 1)));
+    const jumped = [...daily, JUMP];
+    expect(trendRate(weightTrend([...jumped, ...after(9)]))).toBeNull(); // 11-05: 10-22 is before the jump
+    expect(trendRate(weightTrend([...jumped, ...after(13)]))).toBeNull(); // 11-09: day 13 of the stretch
+    const rate = trendRate(weightTrend([...jumped, ...after(14)])); // 11-10: day 14
+    expect(rate).not.toBeNull();
+    expect(Math.abs(rate!.kgPerWeek)).toBeLessThan(0.1);
+  });
+
+  it("joins the stretches again when that day is edited back to a normal weight", () => {
+    // Nothing is stored: the series is the one a 69,8 kg day would always have given.
+    const edited = weightTrend([...NEAR_70, w("2026-10-27", 69.8)]);
+    expect(edited.slice(0, 4)).toEqual(weightTrend(NEAR_70));
+    expect(edited.map((p) => p.day).slice(-2)).toEqual(["2026-10-26", "2026-10-27"]);
+    expect(edited.some((p) => p.restart)).toBe(false);
+    expect(edited.at(-1)!.kg).toBeCloseTo(69.8997, 4);
+  });
+
+  it("makes three stretches of two confirmed jumps", () => {
+    const t = weightTrend([
+      ...NEAR_70,
+      JUMP,
+      w("2026-10-28", 56.2),
+      w("2026-11-02", 70.4, "confirmed"),
+      w("2026-11-03", 70.2),
+    ]);
+    expect(t.filter((p) => p.restart).map((p) => p.day)).toEqual(["2026-10-27", "2026-11-02"]);
+    expect(t.at(-1)!.kg).toBeCloseTo(70.38, 4);
+    expect(t.some((p) => p.day > "2026-10-28" && p.day < "2026-11-02")).toBe(false);
+  });
+
+  it("starts at once on a first weigh-in confirmed against the profile, or one before the third", () => {
+    expect(weightTrend([w("2026-11-02", 70.5, "confirmed")])).toEqual([
+      { day: "2026-11-02", kg: 70.5, restart: true },
+    ]);
+    // Two weigh-ins are no trend yet; the confirmed third opens its own stretch.
+    expect(
+      weightTrend([w("2026-10-20", 70), w("2026-10-21", 70.2), w("2026-10-22", 56, "confirmed")]),
+    ).toEqual([{ day: "2026-10-22", kg: 56, restart: true }]);
   });
 });
 

@@ -305,7 +305,10 @@ export function evaluateWeek(x: {
   let pts = all.filter((p) => p.day >= start && p.day < m);
   let p: WeighIn | undefined;
   for (const q of pts) {
-    if (p && daysBetween(p.day, q.day) > CHECKIN.gapDays) start = q.day; // a gap restarts the window
+    // A gap restarts the window, and so does a jump the user confirmed: the slope never reads it
+    // as weeks of loss or gain.
+    if ((p && daysBetween(p.day, q.day) > CHECKIN.gapDays) || q.status === "confirmed")
+      start = q.day;
     p = q;
   }
   pts = pts.filter((p) => p.day >= start);

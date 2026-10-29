@@ -533,6 +533,46 @@ it("W8: a 10-day gap restarts the window", () => {
     inputs: { windowStart: "2026-12-03" },
   });
 });
+it("W8b: a confirmed jump restarts the window: two weeks with a learned maintenance, three after a rebase", () => {
+  const jump = "2026-11-25";
+  const daily = (from: string, n: number, kg: (i: number) => number): WeighIn[] =>
+    Array.from({ length: n }, (_, i) => ({ day: addDays(from, i), kg: kg(i), status: "ok" }));
+  const weighIns: WeighIn[] = [
+    ...daily(DAY0, daysBetween(DAY0, jump), (i) => 80 - 0.02 * i),
+    { day: jump, kg: 66, status: "confirmed" },
+    ...daily(addDays(jump, 1), 18, (i) => r3(66 - 0.005 * i)),
+  ];
+  const ctx = { ...A, weightKg: 66 };
+
+  // Learned (a full evaluation ran on 11-23): no rebase, the jump only restarts the window.
+  const rs = simulate(2500, M.slice(0, 3));
+  expect(learnedMaintenance(rs)).toBe(true);
+  const held = evaluateWeek({ monday: "2026-11-30", records: rs, weighIns, ctx });
+  expect(held).toMatchObject({
+    status: "calibrating",
+    targetKcal: 2240,
+    inputs: { readyFrom: "2026-12-14" }, // the Monday on or after 11-25 + 14
+  });
+  // Two weeks on, the window opens at the jump itself: the slope never reads 14 kg as a loss.
+  const later = evaluateWeek({
+    monday: "2026-12-14",
+    records: [...rs, held],
+    weighIns: weighIns.filter((x) => x.day < "2026-12-14"),
+    ctx,
+  });
+  expect(later.inputs.windowStart).toBe(jump);
+  expect(Math.abs(Number(later.inputs.slopeKgPerWeek))).toBeLessThan(0.1);
+  expect(targetWarnings([...rs, held, later], ctx)).not.toContain("fast_loss");
+
+  // Not learned: the confirmed weigh-in rebased the target that day (largeChangeDay = the jump),
+  // so the window opens a week after it.
+  const start = [startRecord(A, DAY0)];
+  const rebased = [...start, bodyChangeRecord(start, ctx, jump)];
+  expect(evaluateWeek({ monday: "2026-11-30", records: rebased, weighIns, ctx })).toMatchObject({
+    status: "calibrating",
+    inputs: { readyFrom: "2026-12-21" }, // the Monday on or after 11-25 + 7 + 14
+  });
+});
 it("W9: a goal change keeps E, jumps past ±150 and recalibrates three weeks", () => {
   const recomp: EnergyContext = { ...A, goal: "recomp", ratePctPerWeek: 0 };
   const rs = simulate(2500, M.slice(0, 9), {

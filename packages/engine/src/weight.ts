@@ -51,20 +51,55 @@ export function accepted(weighIns: readonly WeighIn[]): WeighIn[] {
   return [...byDay.values()].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 }
 
-/** Exponential trend, one point per day from the third accepted weigh-in to the last; unrounded. */
-export function weightTrend(weighIns: readonly WeighIn[]): Array<{ day: string; kg: number }> {
-  const [a, b, c, ...rest] = accepted(weighIns);
-  if (!a || !b || !c) return [];
-  let trend = (a.kg + b.kg + c.kg) / 3;
-  const out = [{ day: c.day, kg: trend }];
-  let p = c;
-  for (const q of rest) {
-    const n = daysBetween(p.day, q.day);
-    for (let j = 1; j <= n; j++) {
-      trend += WEIGHT.alpha * (p.kg + ((q.kg - p.kg) * j) / n - trend);
-      out.push({ day: addDays(p.day, j), kg: trend });
+/** One day of the average weight. `restart` marks the first day of a stretch a confirmed jump opened. */
+export interface TrendPoint {
+  day: string;
+  kg: number;
+  restart?: true;
+}
+
+/** Accepted weigh-ins split into stretches: a confirmed one (a jump the user said is real) opens a new one. */
+function stretches(xs: readonly WeighIn[]): WeighIn[][] {
+  const out: WeighIn[][] = [];
+  for (const x of xs) {
+    const last = out.at(-1);
+    if (!last || x.status === "confirmed") out.push([x]);
+    else last.push(x);
+  }
+  return out;
+}
+
+/**
+ * Exponential trend ("Cân nặng trung bình"), one point per day; unrounded. The first stretch starts
+ * at its third weigh-in, at the mean of the first three. A stretch opened by a confirmed weigh-in
+ * starts that day at exactly that weight: the user vouched for it, so the average never lags weeks
+ * behind a real change. No day is filled in across a jump: a stretch ends at its last weigh-in.
+ * Nothing is stored: editing that day back to a normal weight (status ok) joins the stretches again.
+ */
+export function weightTrend(weighIns: readonly WeighIn[]): TrendPoint[] {
+  const out: TrendPoint[] = [];
+  for (const run of stretches(accepted(weighIns))) {
+    const [a, b, c] = run;
+    let i: number;
+    let trend: number;
+    if (a?.status === "confirmed") {
+      i = 0;
+      trend = a.kg;
+      out.push({ day: a.day, kg: trend, restart: true });
+    } else if (a && b && c) {
+      i = 2;
+      trend = (a.kg + b.kg + c.kg) / 3;
+      out.push({ day: c.day, kg: trend });
+    } else continue;
+    let p = run[i] as WeighIn;
+    for (const q of run.slice(i + 1)) {
+      const n = daysBetween(p.day, q.day);
+      for (let j = 1; j <= n; j++) {
+        trend += WEIGHT.alpha * (p.kg + ((q.kg - p.kg) * j) / n - trend);
+        out.push({ day: addDays(p.day, j), kg: trend });
+      }
+      p = q;
     }
-    p = q;
   }
   return out;
 }
@@ -86,13 +121,20 @@ export function isOutlier(kg: number, refKg: number): boolean {
   return Math.abs(kg - refKg) > Math.max(WEIGHT.outlierKg, WEIGHT.outlierShare * refKg);
 }
 
-/** Trend change over the last 14 days; null until the trend is 14 days old. */
+/**
+ * Trend change over the last 14 days; null until the current stretch is 14 days old, so a confirmed
+ * jump is never read as weeks of loss or gain.
+ */
 export function trendRate(
-  series: Array<{ day: string; kg: number }>,
+  series: readonly TrendPoint[],
 ): { kgPerWeek: number; pctPerWeek: number } | null {
   const d = series.at(-1);
   if (!d) return null;
-  const p = series.find((x) => x.day === addDays(d.day, -WEIGHT.rateDays));
+  const from = Math.max(
+    0,
+    series.findLastIndex((x) => x.restart),
+  );
+  const p = series.slice(from).find((x) => x.day === addDays(d.day, -WEIGHT.rateDays));
   if (!p) return null;
   const kgPerWeek = (d.kg - p.kg) / (WEIGHT.rateDays / 7);
   return { kgPerWeek, pctPerWeek: (100 * kgPerWeek) / d.kg };
