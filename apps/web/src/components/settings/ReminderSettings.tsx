@@ -10,7 +10,9 @@ import {
   liveSubscription,
   SubscribeError,
 } from "../../lib/push.ts";
+import { BellIcon } from "../icons.tsx";
 import { WhySheet } from "../WhySheet.tsx";
+import { SectionTitle } from "./SectionTitle.tsx";
 
 const TOPICS = [
   "edu.reminder.weigh_in",
@@ -115,9 +117,9 @@ export function ReminderSettings() {
 
   return (
     <section aria-labelledby="nhac-nho-title">
-      <h2 id="nhac-nho-title" className="px-4 pt-6 text-lg font-semibold">
+      <SectionTitle id="nhac-nho-title" Icon={BellIcon} tile="bg-[#b45309]">
         Nhắc nhở
-      </h2>
+      </SectionTitle>
       <Block>
         {state === "loading" && <p>Đang tải…</p>}
         {state === "error" && <p>Không tải được nhắc nhở. Cần mạng để đổi nhắc nhở.</p>}
