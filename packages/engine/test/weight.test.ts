@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   addDays,
   currentWeight,
+  FRESH_STRETCH,
+  freshRestart,
   isOutlier,
   isPlausibleWeight,
   latestWaist,
@@ -179,5 +181,20 @@ describe("waist", () => {
     expect(waistToConfirm(logs, "2026-11-20", 83, 90)).toEqual({ day: "2026-11-02", cm: 88 }); // same-day re-measure compares with 11-02, 18 days back
     expect(waistToConfirm([], "2026-11-20", 60, 88)).toEqual({ day: null, cm: 88 }); // no log: the profile waist
     expect(waistToConfirm([], "2026-11-20", 60, null)).toBeNull();
+  });
+});
+
+describe("freshRestart", () => {
+  const before = [w("2026-10-20", 68.7), w("2026-10-21", 68.6), w("2026-10-22", 68.8)];
+  it("is the confirmed weigh-in while its stretch is short, ignoring excluded ones", () => {
+    const jump = w("2026-10-23", 56, "confirmed");
+    expect(freshRestart(before)).toBeNull();
+    expect(freshRestart([...before, jump])).toEqual(jump);
+    expect(freshRestart([...before, jump, w("2026-10-24", 70, "excluded")])).toEqual(jump);
+    const later = Array.from({ length: FRESH_STRETCH - 1 }, (_, k) =>
+      w(addDays("2026-10-24", k), 56.1),
+    );
+    expect(freshRestart([...before, jump, ...later.slice(0, -1)])).toEqual(jump);
+    expect(freshRestart([...before, jump, ...later])).toBeNull();
   });
 });

@@ -143,11 +143,12 @@ describe("GET /api/targets/today", () => {
     // Left out: named as such, never as the everyday swing of a counted weigh-in.
     expect(trend?.params).toMatchObject({ trendKg: t.trendKg, excludedKg: 70 });
     expect(trend?.params).not.toHaveProperty("lastKg");
-    // Confirmed, it counts: the average restarts there, so there is no gap to explain.
+    // Confirmed, it counts: the average restarts there, and the sheet says so with the day (as the
+    // Tiến độ panel does), not just that the average is now 70.
     await u.post("/api/weigh-ins", { kg: 70, confirm: true });
     const after = await targets(await u.get(TODAY));
     const counted = after.reasons.find((r) => r.ruleId === "weight.trend");
-    expect(counted?.params).toEqual({ trendKg: 70 });
+    expect(counted?.params).toEqual({ trendKg: 70, restartKg: 70, restartDay: "2026-11-23" });
   });
 
   it("applies a goal change the same day, outside the ±150 step, and blocks undo", async () => {

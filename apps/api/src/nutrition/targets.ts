@@ -16,6 +16,7 @@ import {
   currentWeight,
   type EnergyContext,
   evaluateWeek,
+  freshRestart,
   goalChangeRecord,
   type IntakeAnswer,
   latestWaist,
@@ -216,11 +217,14 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
         : round1(last.kg) !== trendKg
           ? { lastKg: last.kg }
           : {};
+  // A confirmed jump the average restarted from, while that stretch is short (as WeightCard says).
+  const jump = freshRestart(s.weighIns);
   if (trendKg !== null)
     view.reasons.push({
       ruleId: "weight.trend",
       params: {
         trendKg,
+        ...(jump ? { restartKg: jump.kg, restartDay: jump.day } : {}),
         ...lastParam,
         ...(rateKgPerWeek !== null && Math.abs(rateKgPerWeek) >= 0.01
           ? { direction: rateKgPerWeek < 0 ? "giảm" : "tăng", rateKg: Math.abs(rateKgPerWeek) }

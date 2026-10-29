@@ -104,6 +104,21 @@ export function weightTrend(weighIns: readonly WeighIn[]): TrendPoint[] {
   return out;
 }
 
+/** Counted weigh-ins after a confirmed jump before the average reads as "many days" again. */
+export const FRESH_STRETCH = 7;
+
+/**
+ * The confirmed weigh-in the average started again from, while its stretch is still short (fewer
+ * than FRESH_STRETCH counted weigh-ins); else null. Right after a confirmed 56 the average is 56
+ * too, and "it moves slowly" would say the opposite of what the screen shows.
+ */
+export function freshRestart(weighIns: readonly WeighIn[]): WeighIn | null {
+  const counted = accepted(weighIns);
+  const i = counted.findLastIndex((w) => w.status === "confirmed");
+  const jump = counted[i];
+  return jump && counted.length - i < FRESH_STRETCH ? jump : null;
+}
+
 export function currentWeight(weighIns: readonly WeighIn[], fallbackKg: number): number {
   return weightTrend(weighIns).at(-1)?.kg ?? accepted(weighIns).at(-1)?.kg ?? fallbackKg;
 }
