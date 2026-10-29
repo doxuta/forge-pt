@@ -144,6 +144,17 @@ it("offers only 4 or 5 training days", async () => {
   expect(labels).toEqual(["4", "5"]);
 });
 
+it("warns, without blocking, that 45-minute sessions cannot reach every weekly set target", async () => {
+  cacheOwner();
+  mockFetch({ "/api/me": [200, { user: OWNER }] });
+  renderAt("/bat-dau/lich");
+  const hint = /Buổi 45 phút không đủ thời gian/;
+  await screen.findByRole("group", { name: "Thời lượng mỗi buổi" });
+  expect(screen.queryByText(hint)).toBeNull();
+  fireEvent.click(screen.getByRole("radio", { name: "45 phút" }));
+  expect(await screen.findByText(hint)).toBeInTheDocument();
+});
+
 /** Every step before Kinh nghiệm, answered. */
 const FULL_DRAFT: Draft = {
   answers: {

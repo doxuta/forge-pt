@@ -39,6 +39,13 @@ export function ScheduleStep({
         value={value.minutesPerSession}
         onChange={(minutesPerSession) => onChange({ ...value, minutesPerSession })}
       />
+      {/* Audit COMPUTED-2: at 45 min the time box cuts most muscles under their weekly bands. */}
+      {value.minutesPerSession === 45 && (
+        <p className="mx-[var(--margin)] t-sub text-text-2">
+          Buổi 45 phút không đủ thời gian cho số hiệp mỗi tuần của mọi nhóm cơ; Forge sẽ cắt bớt bài
+          phụ và bật nhảy. Chọn 60 phút hoặc thêm một buổi nếu được.
+        </p>
+      )}
       <List strong inset>
         <FieldRow
           id="preferred-time"

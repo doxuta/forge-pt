@@ -150,6 +150,21 @@ it.each([
   );
 });
 
+it("COMPUTED-2: at 45 minutes the plyo block goes before any accessory drops under 2 sets", () => {
+  for (const t of ["ul4", "ulppl5"] as const)
+    for (const slot of TEMPLATES[t].slots)
+      for (const level of ["novice", "intermediate", "advanced"] as const) {
+        const s = buildSession(
+          base({ templateKey: t, slotKey: slot.key, level, goal: "gain", minutesAvailable: 45 }),
+        );
+        if (!s.exercises.some((e) => e.role === "plyo")) continue;
+        for (const e of s.exercises.filter((x) => x.role === "accessory"))
+          expect(e.sets.length, `${t}/${slot.key}/${level}/${e.exerciseId}`).toBeGreaterThanOrEqual(
+            2,
+          );
+      }
+});
+
 it("skips items with 0 sets at the lifter's level", () => {
   for (const slot of TEMPLATES.ul4.slots) {
     const s = buildSession(base({ slotKey: slot.key }));

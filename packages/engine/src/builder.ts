@@ -336,12 +336,14 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     },
     ...accessories.map((k) => onItem(k, trimTo(TIME_BOX.accessorySets))),
     ...secondaries.map((k) => onItem(k, trimTo(TIME_BOX.secondarySets))),
+    // The plyo block counts 0 toward volume; accessories are the only direct abs, calf and delt
+    // work, so plyo goes before any accessory drops under 2 sets (audit COMPUTED-2).
+    (xs) => xs.filter((e) => e.role !== "plyo"),
     ...accessories.map((k) => onItem(k, trimTo(TIME_BOX.accessoryMinSets))),
     ...accessories
       .filter((k) => !coreKeys.has(k))
       .map((k) => (xs: PlannedExercise[]) => xs.filter((e) => e.itemKey !== k)),
     ...keysOf("main").map((k) => onItem(k, trimTo(TIME_BOX.mainSets))),
-    (xs) => xs.filter((e) => e.role !== "plyo"),
     // Below 45 min (the "Buổi ngắn 25 phút" button): one set per secondary, then drop secondaries
     // from the end, keeping the first. The main lift always stays.
     ...secondaries.map((k) => onItem(k, trimTo(TIME_BOX.secondaryMinSets))),
