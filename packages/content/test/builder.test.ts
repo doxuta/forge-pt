@@ -135,6 +135,36 @@ it.each(["ul4", "ulppl5"] as const)(
   },
 );
 
+// Audit EVIDENCE-1: ACSM 2026 (Currier et al., MSSE 58(4):851-872) gives >= 10 sets/muscle/week as the
+// hypertrophy dose, with no exception for small muscles. Intermediate ul4 arms sat at 6 (all indirect).
+const ul4Week = (minutesAvailable: number) => {
+  let plyo = 0;
+  return TEMPLATES.ul4.slots.map((slot) => {
+    const s = buildSession(
+      base({ slotKey: slot.key, goal: "gain", minutesAvailable, plyoSessionsThisWeek: plyo }),
+    );
+    if (s.exercises.some((e) => e.role === "plyo")) plyo++;
+    return s;
+  });
+};
+it("EVIDENCE-1: intermediate ul4 trains arms directly when the time allows and says so when it does not", () => {
+  for (const min of [75, 90]) {
+    const v = fractionalSetsFromPlans(ul4Week(min), exerciseById);
+    expect(v.biceps, `biceps ${min}`).toBeGreaterThanOrEqual(8);
+    expect(v.triceps, `triceps ${min}`).toBeGreaterThanOrEqual(8);
+    for (const m of MAJOR_MUSCLES) expect(v[m], `${m} ${min}`).toBeGreaterThanOrEqual(10);
+  }
+  // 60 minutes: the direct arm work goes first (compounds still give arms half-sets), side delts keep
+  // their only direct work, and the upper days carry the volume.band reason for the arms.
+  const week = ul4Week(60);
+  const v = fractionalSetsFromPlans(week, exerciseById);
+  expect(v.side_delts).toBeGreaterThanOrEqual(10);
+  for (const m of MAJOR_MUSCLES) expect(v[m], m).toBeGreaterThanOrEqual(10);
+  const reasons = week.flatMap((s) => s.reasons);
+  for (const muscle of ["biceps", "triceps"])
+    expect(reasons).toContainEqual({ ruleId: "volume.band", params: { muscle } });
+});
+
 // Advanced at 60 minutes is left out on purpose: the time box cannot hold advanced volume.
 it.each([
   ["novice", "ul4"],

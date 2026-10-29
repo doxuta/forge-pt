@@ -327,6 +327,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   const coreKeys = new Set(
     exercises.filter((e) => byId.get(e.exerciseId)?.pattern === "core").map((e) => e.itemKey),
   );
+  const dropFirst = slot.items.flatMap((item, i) => (item.dropFirst ? [`${slotKey}:${i}`] : []));
   const cuts: Array<(xs: PlannedExercise[]) => PlannedExercise[]> = [
     (xs) => {
       const firstPlyo = xs.find((e) => e.role === "plyo");
@@ -334,6 +335,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         .filter((e) => e.role !== "plyo" || e === firstPlyo)
         .map((e) => (e.role === "plyo" ? trimTo(TIME_BOX.plyoSets)(e) : e));
     },
+    ...dropFirst.map((k) => (xs: PlannedExercise[]) => xs.filter((e) => e.itemKey !== k)),
     ...accessories.map((k) => onItem(k, trimTo(TIME_BOX.accessorySets))),
     ...secondaries.map((k) => onItem(k, trimTo(TIME_BOX.secondarySets))),
     // The plyo block counts 0 toward volume; accessories are the only direct abs, calf and delt

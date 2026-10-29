@@ -6,6 +6,8 @@ export interface SlotItem {
   pattern?: MovementPattern;
   muscle?: Muscle;
   sets: Record<Level, number>;
+  /** The time box drops this item first, before trimming any other set. */
+  dropFirst?: true;
 }
 
 export interface SessionSlot {
@@ -41,8 +43,11 @@ const accessory = (muscle: Muscle, s: Record<Level, number>): SlotItem => ({
 // Set counts are tuned so an intermediate week lands inside the volume bands (constants.ts) both at
 // 90 minutes and at 60 minutes with the plyometric block, where only the plyo block gets trimmed.
 // Novice and advanced weeks land inside their bands at 90 minutes (advanced at 60 gets time-boxed).
-// 0 sets means the item is skipped at that level: ul4 novice arms get too little spillover from
-// compounds, but intermediate ul4 upper days already fill 60 minutes, so the arm items are novice-only.
+// 0 sets means the item is skipped at that level. ul4 arm items: compounds give arms only half-sets
+// (6/week), under the >= 10 sets/muscle/week of ACSM 2026 (Currier et al., MSSE 58(4):851-872, no
+// exception for small muscles), so intermediates get them too (audit EVIDENCE-1). Intermediate upper
+// days already fill 60 minutes, so they are `dropFirst`: kept at 75-90 min, dropped first at 60 min,
+// where side and rear delts would otherwise pay for them (the plan then carries volume.band).
 // Items are only appended, never inserted: itemKey is `${slot}:${index}`.
 // The builder test in packages/content checks all of this against the real catalog.
 export const TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }> = {
@@ -60,7 +65,7 @@ export const TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }> = {
           secondary("vertical_push", sets(2, 2, 2)),
           accessory("side_delts", sets(2, 4, 5)),
           accessory("rear_delts", sets(2, 2, 3)),
-          accessory("triceps", sets(2, 0, 0)),
+          { ...accessory("triceps", sets(2, 2, 0)), dropFirst: true },
         ],
       },
       {
@@ -88,7 +93,7 @@ export const TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }> = {
           accessory("chest", sets(2, 2, 2)),
           accessory("side_delts", sets(2, 4, 5)),
           accessory("rear_delts", sets(2, 2, 3)),
-          accessory("biceps", sets(2, 0, 0)),
+          { ...accessory("biceps", sets(2, 2, 0)), dropFirst: true },
         ],
       },
       {

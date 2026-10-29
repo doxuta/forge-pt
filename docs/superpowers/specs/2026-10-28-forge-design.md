@@ -182,7 +182,7 @@ Công thức đầy đủ và nguồn trích dẫn nằm trong `docs/research/`.
   - Có thêm mẫu 2, 3 và 6 buổi cho người quen.
 - **Khối lượng mỗi tuần,** tính bằng set phân số (cơ chính 1,0, cơ phụ 0,5):
   - Người mới: 6–10 set/nhóm cơ/tuần. Trung cấp: 10–16. Nâng cao: 12–20.
-  - **[Claude]** Nhóm cơ nhỏ (tay trước, tay sau, vai sau, bắp chân, bụng) có sàn 6 set, trần theo level. Lý do: các nhóm này nhận nhiều set gián tiếp (0,5) từ bài đa khớp, và buổi 60 phút không đủ chỗ cho sàn của nhóm cơ lớn.
+  - **[Claude]** Nhóm cơ nhỏ (tay trước, tay sau, vai sau, bắp chân, bụng) có sàn 6 set, trần theo level. Lý do: các nhóm này nhận nhiều set gián tiếp (0,5) từ bài đa khớp, và buổi 60 phút không đủ chỗ cho sàn của nhóm cơ lớn. Đây là thỏa hiệp vì thời gian, không phải bằng chứng: ACSM 2026 (Currier et al., MSSE 58(4):851–872, PMID 41843416) cho ≥ 10 set/nhóm cơ/tuần là mức giúp phì đại tốt hơn và không miễn cho cơ nhỏ. Vì vậy ul4 trung cấp có bài tay riêng (2 set mỗi buổi thân trên), giữ ở 75–90 phút; ở 60 phút đó là bài bị bỏ đầu tiên và buổi tập ghi lý do volume.band [audit EVIDENCE-1].
   - Nhóm cơ ưu tiên +4 set, trần mềm 25, trần cứng 30.
   - Mỗi nhóm cơ ít nhất 2 lần/tuần, tối đa 10 set/nhóm cơ trong một buổi.
 - **Số lần và RIR:**
