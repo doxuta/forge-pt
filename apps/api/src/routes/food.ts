@@ -1,0 +1,109 @@
+import { foodById } from "@forge/content/foods";
+import { foodLogItems } from "@forge/db";
+import {
+  addDays,
+  type FoodRecent,
+  type FoodToday,
+  foodTotals,
+  localDate,
+  nutrientsFor,
+  type RecentFood,
+} from "@forge/engine";
+import { and, asc, desc, eq, gte, isNull } from "drizzle-orm";
+import { Hono } from "hono";
+import { z } from "zod";
+import { parseFood } from "../ai/food-parse.ts";
+import type { AppDeps } from "../app.ts";
+import { type AuthVars, requireUser } from "../auth/middleware.ts";
+import { requireNotBlocked } from "../auth/screening-guard.ts";
+import { readBody } from "../http/body.ts";
+
+// Logging and deleting go through POST /api/sync (food.log, food.delete); searching the store runs
+// on the device. These routes only read, plus the AI parse.
+
+const TEXT = "Hãy gõ món đã ăn, tối đa 200 ký tự";
+const parseBody = z.object({
+  text: z.string({ error: TEXT }).normalize("NFC").trim().min(1, TEXT).max(200, TEXT),
+});
+
+/** "Món quen": today and the 29 days before it, at most 8 chips. */
+const RECENT = { days: 30, max: 8 } as const;
+
+const line = {
+  id: foodLogItems.id,
+  loggedAt: foodLogItems.loggedAt,
+  foodId: foodLogItems.foodId,
+  name: foodLogItems.name,
+  size: foodLogItems.size,
+  quantity: foodLogItems.quantity,
+  kcal: foodLogItems.kcal,
+  proteinG: foodLogItems.proteinG,
+  fatG: foodLogItems.fatG,
+  carbG: foodLogItems.carbG,
+  estimate: foodLogItems.estimate,
+};
+
+/** A store dish as the store has it now (the server recomputes it on log anyway); null if gone. */
+function asChip(row: RecentFood): RecentFood | null {
+  if (row.foodId === null) return row;
+  const food = foodById(row.foodId);
+  if (!food || !row.size) return null;
+  return {
+    foodId: food.id,
+    name: food.nameVi,
+    size: row.size,
+    quantity: row.quantity,
+    ...nutrientsFor(food, row.size, row.quantity),
+    estimate: !food.verified,
+  };
+}
+
+export function foodRoutes(deps: AppDeps) {
+  const { db, now } = deps;
+  const live = (userId: string) =>
+    and(eq(foodLogItems.userId, userId), isNull(foodLogItems.deletedAt));
+  return new Hono<AuthVars>()
+    .get("/food/today", requireUser(deps), requireNotBlocked(deps), async (c) => {
+      const day = localDate(now());
+      const rows = await db
+        .select(line)
+        .from(foodLogItems)
+        .where(and(live(c.var.user.id), eq(foodLogItems.day, day)))
+        .orderBy(asc(foodLogItems.loggedAt), asc(foodLogItems.createdAt), asc(foodLogItems.id));
+      const items = rows.map((r) => ({ ...r, loggedAt: r.loggedAt.toISOString() }));
+      return c.json({ day, items, totals: foodTotals(items) } satisfies FoodToday);
+    })
+    .get("/food/recent", requireUser(deps), requireNotBlocked(deps), async (c) => {
+      const since = addDays(localDate(now()), -(RECENT.days - 1));
+      const rows = await db
+        .select(line)
+        .from(foodLogItems)
+        .where(and(live(c.var.user.id), gte(foodLogItems.day, since)))
+        .orderBy(desc(foodLogItems.loggedAt));
+      // Store dishes group by (dish, size, quantity), custom entries by (name, kcal, protein).
+      // Rows come newest first, so each group's first row is its latest and the map keeps groups
+      // in order of their latest line.
+      const groups = new Map<string, { chip: RecentFood | null; count: number }>();
+      for (const { id: _id, loggedAt: _at, ...row } of rows) {
+        const key = JSON.stringify(
+          row.foodId === null
+            ? [null, row.name, row.kcal, row.proteinG]
+            : [row.foodId, row.size, row.quantity],
+        );
+        const group = groups.get(key);
+        if (group) group.count++;
+        else groups.set(key, { chip: asChip(row), count: 1 });
+      }
+      // Stable sort: equal counts stay most recent first.
+      const items = [...groups.values()]
+        .sort((a, b) => b.count - a.count)
+        .flatMap((g) => (g.chip ? [g.chip] : []))
+        .slice(0, RECENT.max);
+      return c.json({ items } satisfies FoodRecent);
+    })
+    .post("/food/parse", requireUser(deps), requireNotBlocked(deps), async (c) => {
+      const body = await readBody(c, parseBody);
+      if (!body.ok) return body.response;
+      return c.json(await parseFood(deps, c.var.user.id, body.data.text));
+    });
+}

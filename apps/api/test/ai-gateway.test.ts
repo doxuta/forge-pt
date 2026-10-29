@@ -142,6 +142,18 @@ describe("ai gateway", () => {
     }
   });
 
+  it("lets one chat call ask for a shorter timeout", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    try {
+      const fetch = vi.fn<Fetch>(async () => ok({ choices: [{ message: { content: "x" } }] }));
+      const ai = createAiGateway({ baseUrl: "http://r/v1", models, fetch });
+      await ai.chat("food_text", [{ role: "user", content: "x" }], { timeoutMs: 4321 });
+      expect(timeout).toHaveBeenLastCalledWith(4321);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
   it("throws AiTruncatedError (an AiUnavailableError) when the reply hit max_tokens", async () => {
     const ai = createAiGateway({
       baseUrl: "http://r/v1",

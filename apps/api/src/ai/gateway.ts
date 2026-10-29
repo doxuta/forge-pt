@@ -12,7 +12,8 @@ export interface AiGateway {
   chat(
     route: AiRoute,
     messages: ChatMessage[],
-    opts?: { jsonSchema?: Record<string, unknown>; maxTokens?: number },
+    // timeoutMs: this call only; the default fits the weekly note, not a user waiting on a sheet.
+    opts?: { jsonSchema?: Record<string, unknown>; maxTokens?: number; timeoutMs?: number },
   ): Promise<string>;
 }
 
@@ -92,7 +93,7 @@ export function createAiGateway(opts: {
           method: "POST",
           headers,
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(opts.timeoutMs ?? CHAT_TIMEOUT_MS),
+          signal: AbortSignal.timeout(chatOpts?.timeoutMs ?? opts.timeoutMs ?? CHAT_TIMEOUT_MS),
         });
       } catch (cause) {
         throw new AiUnavailableError("9router unreachable", { cause });

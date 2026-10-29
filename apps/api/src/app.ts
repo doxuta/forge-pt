@@ -10,6 +10,7 @@ import { authRoutes } from "./routes/auth.ts";
 import { checkinRoutes } from "./routes/checkin.ts";
 import { declaredLoadRoutes } from "./routes/declared-loads.ts";
 import { equipmentRoutes } from "./routes/equipment.ts";
+import { foodRoutes } from "./routes/food.ts";
 import { habitRoutes } from "./routes/habits.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { inviteRoutes } from "./routes/invites.ts";
@@ -62,6 +63,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route("/api", syncRoutes(deps));
   app.route("/api", progressRoutes(deps));
   app.route("/api", nutritionRoutes(deps));
+  app.route("/api", foodRoutes(deps));
   app.route("/api", weekRoutes(deps));
   app.route("/api", habitRoutes(deps));
   app.route("/api", checkinRoutes(deps));
