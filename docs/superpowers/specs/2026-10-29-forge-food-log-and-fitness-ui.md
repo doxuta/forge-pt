@@ -118,7 +118,7 @@ Bảng mới `food_log_items`, đặt trong `packages/db/src/schema/nutrition.ts
 | `name` | text | tên hiển thị, chụp lúc ghi |
 | `size` | text, null được | check `in ('S','M','L')`; null khi tự nhập |
 | `quantity` | numeric(3,1) | check 0,5–10 |
-| `kcal` | integer | check 0–5000 |
+| `kcal` | integer | check 0–20000 (lớn nhất có thể: món 1.400 kcal × L 1,4 × 10) |
 | `protein_g` | numeric(5,1) | |
 | `fat_g` | numeric(5,1), null được | |
 | `carb_g` | numeric(5,1), null được | |
@@ -146,6 +146,7 @@ Món được ghi qua outbox giống `sport.log`, vì ở quán sóng yếu hay 
   - `size` thuộc S/M/L, `quantity` 0,5–10 theo bước 0,5.
   - Server **tính lại** tên và dinh dưỡng từ kho và bỏ qua số máy khách gửi.
 - Tự nhập: tên dài 1–60 ký tự sau khi cắt khoảng trắng, kcal là số nguyên 0–3000, đạm 0–300, `size` là null.
+- Các giới hạn trên được kiểm trước khi chèn và trả `invalid` rõ ràng, để không op nào chạm check của bảng.
 - Chèn bằng `onConflictDoNothing(id)`, nên gửi lại thì trả `duplicate`.
 - `food.delete` đặt `deleted_at` nếu dòng đó còn sống:
   - Dòng đã xóa: `duplicate`.
@@ -247,7 +248,8 @@ App theo cài đặt sáng hay tối của iPhone:
 | `text` | #1C1C1E | #F5F5F7 | chữ chính |
 | `text-2` | #6C6C70 | #A1A1A6 | chữ phụ (5,2:1 / 6,6:1 trên `card`) |
 | `separator` | rgb(60 60 67 / .18) | rgb(84 84 88 / .6) | đường kẻ |
-| `ink` (nút, link) | #C2410C | #FF7A3D | chữ link. Nút tô màu dùng nền #C2410C chữ trắng ở cả hai chế độ (5,2:1) |
+| `ink` (link) | #C2410C | #FF7A3D | chữ link và nút viền (5,2:1 / 6,6:1). Không dùng làm nền nút |
+| `brand-primary` (nút tô màu) | #C2410C | #C2410C | nền nút chính, chữ trắng (5,2:1) ở cả hai chế độ; Konsta đọc màu này |
 | `kcal` | #E8590C | #FF7A3D | vòng calo, icon, số lớn |
 | `protein` | #248A3D | #30D158 | vòng đạm |
 | `workout` | #0071E3 | #3D9BFF | vòng buổi tập, cột tuần, màn tập |
@@ -255,7 +257,7 @@ App theo cài đặt sáng hay tối của iPhone:
 | `streak` | #B45309 | #FFB340 | chuỗi tuần, ngọn lửa |
 | `*-deep` | workout #0050A8 · protein #1B6B30 · kcal #B03A06 · weight #0B5F67 · streak #8A4006 | như cột sáng | nền gradient có chữ trắng (≥ 6:1) |
 
-**Màu chỉ số** (`kcal`, `protein`, `workout`, `weight`, `streak`) chỉ dùng cho vòng tròn, icon, phần tô và số lớn từ 24 px đậm trở lên. Chữ nhỏ luôn dùng `text` hoặc `text-2`, vì màu xanh lá sáng chỉ đạt 4,4:1. Đường nền của vòng tròn là chính màu đó ở 18% (sáng) hoặc 28% (tối). Không dùng tím hay indigo (spec §11). `--color-brand-primary` của Konsta trỏ tới `ink`.
+**Màu chỉ số** (`kcal`, `protein`, `workout`, `weight`, `streak`) chỉ dùng cho vòng tròn, icon, phần tô và số lớn từ 24 px đậm trở lên. Chữ nhỏ luôn dùng `text` hoặc `text-2`, vì màu xanh lá sáng chỉ đạt 4,4:1. Đường nền của vòng tròn là chính màu đó ở 18% (sáng) hoặc 28% (tối). Không dùng tím hay indigo (spec §11). `--color-brand-primary` của Konsta giữ #C2410C ở cả hai chế độ, vì Konsta tô nút bằng màu này với chữ trắng. Link và nút viền dùng class `text-ink` riêng.
 
 ### B.2 Chữ
 
@@ -375,7 +377,7 @@ App theo cài đặt sáng hay tối của iPhone:
 
 ### D.2 Quy tắc engine: lần cân đã xác nhận bắt đầu lại trung bình [Claude]
 
-Quy tắc không cần lưu trạng thái riêng: mọi thứ suy ra từ `status === "confirmed"` của từng lần cân. Sửa cân hôm đó về một số bình thường (status thành `ok`) là tự gỡ quy tắc.
+Chuỗi cân trung bình (điểm 1–4) không lưu trạng thái riêng: mọi thứ suy ra từ `status === "confirmed"` của từng lần cân. Sửa cân hôm đó về một số bình thường (status thành `ok`) là chuỗi trung bình trở lại như cũ. Riêng chỉ tiêu (điểm 5) có ghi một dòng, xem ở đó.
 
 1. **`weightTrend`:**
    - Các lần cân được tính chia thành từng đoạn. Mỗi đoạn mới bắt đầu ở một lần cân `confirmed`.
@@ -385,18 +387,25 @@ Quy tắc không cần lưu trạng thái riêng: mọi thứ suy ra từ `statu
    - Điểm đầu đoạn có cờ `restart: true`, để `LineChart` vẽ một nét mới.
 2. **`outlierRef`** đọc trung bình mới. Vì vậy 56,2 kg hôm sau là `ok` và không hỏi lại mỗi sáng.
 3. **`trendRate`** trả null cho tới khi đoạn hiện tại đủ 14 ngày. Không hiện "giảm 6 kg mỗi tuần", và cảnh báo `fast_loss` không bị kích hoạt sai.
-4. **`evaluateWeek`:** một lần cân `confirmed` trong cửa sổ cũng bắt đầu lại cửa sổ như khoảng trống quá 7 ngày (spec §8.1). Kết quả là trạng thái calibrating với `readyFrom` = thứ Hai sau ngày xác nhận + 14 ngày. Huber không bao giờ đọc chỗ nhảy thành tốc độ giảm cân. `ratePct` của các tuần sau cũng sạch, nên `fast_loss` đúng.
+4. **`evaluateWeek`:** một lần cân `confirmed` trong cửa sổ cũng bắt đầu lại cửa sổ như khoảng trống quá 7 ngày (spec §8.1). Kết quả là trạng thái calibrating:
+   - Đã học mức giữ cân (không rebase): `readyFrom = mondayOnOrAfter(ngày nhảy + minSpanDays)`, tức + 14 ngày.
+   - Chưa học (có rebase ở điểm 5, `largeChangeDay` = ngày nhảy): cửa sổ bắt đầu từ ngày nhảy + `transitionDays`, nên `readyFrom = mondayOnOrAfter(ngày nhảy + 7 + 14)`. Huber không bao giờ đọc chỗ nhảy thành tốc độ giảm cân. `ratePct` của các tuần sau cũng sạch, nên `fast_loss` đúng.
 5. **Chỉ tiêu:**
    - `POST /api/weigh-ins` gọi `rebaseTargets` trong cùng transaction khi dòng vừa lưu là `confirmed`, hoặc khi nó thay một dòng `confirmed`.
    - Luật giống hệt khi sửa hồ sơ (Phần 2): còn dùng mức calo giữ cân theo công thức thì tính lại từ cân mới. Đã học được mức giữ cân từ số cân thì giữ mức đó; cửa sổ check-in đã bắt đầu lại (điểm 4) và khoảng ±15% đọc cân mới ở mỗi request.
    - Đạm g/kg và các trần đã đọc `ctxNow.weightKg` ở mỗi request, nên tự theo 56 kg.
    - Lý do: spec §8.1 tính mức giữ cân ban đầu bằng "cân ở lần cân gần nhất". Một lần nhảy được xác nhận là một sửa đổi về cơ thể, cùng loại với sửa hồ sơ.
+   - Hệ quả có chủ ý: dòng `goal_change` của hôm đó được ghi đè tại chỗ (một dòng mỗi ngày). Sửa lại về 69,8 kg thì chỉ tiêu được tính lại từ 69,8 kg, nhưng việc làm quen lại từ hôm nay vẫn giữ: `largeChangeDay` vẫn là hôm nay. Chuyện này hiếm, và cái giá chỉ là chờ thêm vài tuần.
+
+**`lastWeighIn`** (mới trong `TodayTargets`): dòng `weigh_ins` mới nhất theo ngày, **bất kể status**, kèm `day` và `status`. Thẻ cân nặng hiện số này làm số lớn. Nếu nó là `excluded`, thẻ hiện dòng "Chưa tính vào trung bình. Chạm để xác nhận." (D.1), kể cả khi lần cân đó là hôm qua. Chạm vào thì mở sheet với số đó (chỉ xác nhận được cho hôm nay; ngày cũ thì nhắc "Cân lại sáng nay").
+
+**Ẩn số** ở thẻ cân nặng: số lớn, số trung bình và tốc độ đổi thành `shown()`; đường nhỏ 30 ngày không vẽ (spec §4 và §8.7: đường cân trên Hôm nay là đúng thứ mà chế độ này phải giấu).
 
 **Test** (`packages/engine/test/weight.test.ts`, `checkin.test.ts`, API `nutrition.test.ts`):
 - Sáu lần cân quanh 70 kg rồi 56 kg `confirmed`: trung bình cuối là 56. Các điểm trước giữ nguyên. Không có điểm nội suy giữa hai đoạn.
 - `outlierRef` ngày hôm sau ≈ 56. Lưu 56,2 kg thì status là `ok`.
 - `trendRate` null cho tới ngày thứ 14 của đoạn mới.
-- `evaluateWeek` với lần nhảy trong cửa sổ: trạng thái calibrating, `readyFrom` đúng.
+- `evaluateWeek` với lần nhảy trong cửa sổ: trạng thái calibrating. `readyFrom` được ghim riêng cho hai nhánh: đã học (+14 ngày) và chưa học (+7 +14 ngày).
 - Sửa hôm đó về 69,8 kg: chuỗi trung bình giống hệt lúc chưa nhảy.
 - Hai lần nhảy được xác nhận: ba đoạn.
 - API: chưa học mức giữ cân thì xác nhận tạo dòng `goal_change` hôm nay với `weightKg` 56; đã học thì các dòng không đổi; `targets/today` trả `lastWeighIn.kg = 56`.
@@ -445,7 +454,7 @@ Quy tắc không cần lưu trạng thái riêng: mọi thứ suy ra từ `statu
 - Prompt nhận xét tuần liệt kê các từ cấm cho AI. `acceptNote` loại câu có từ cấm.
 
 **Kiểm tra chạy được:** thêm `apps/web/test/copy-words.test.ts`.
-- Test đọc các file nguồn trong phạm vi trên và bỏ dòng chú thích.
+- Test đọc các file nguồn trong phạm vi trên. Test chỉ xét **nội dung chuỗi** (`"…"`, `'…'`, `` `…` ``) có ít nhất một chữ cái tiếng Việt có dấu. Cách này bỏ qua tên biến và `rule_id` như `deload.scheduled`, `rir`, `e1rm.ts`, mà vẫn bắt mọi chuỗi giao diện.
 - Test báo lỗi khi gặp từ cấm (không phân biệt hoa thường): `xu hướng`, `hiệu chỉnh`, `mức duy trì`, `sàng lọc`, `dự báo`, `tham chiếu`, `thâm hụt`, `\bdeload\b`, `\be1RM\b`, `\bRIR\b`, `\bsRPE\b`.
 - Có một danh sách ngoại lệ ghi rõ lý do: dạng "(RIR)" ngay sau chữ thường trong thẻ, và hằng số từ cấm trong prompt và `acceptNote`.
 - Test nào ghim chuỗi cũ thì sửa theo chuỗi mới.
