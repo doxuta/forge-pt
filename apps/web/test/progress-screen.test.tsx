@@ -255,14 +255,15 @@ it("shows BMI with the Vietnamese band and WHtR", async () => {
   expect(within(body).getByText("26,1")).toBeInTheDocument();
   expect(within(body).getByText("béo phì")).toBeInTheDocument();
   expect(within(body).getByText("Eo/chiều cao")).toBeInTheDocument();
-  expect(within(body).getByText("0,5")).toBeInTheDocument();
+  // The value 0,5 and the 0,5 cut-off under its bar.
+  expect(within(body).getAllByText("0,5")).toHaveLength(2);
   expect(within(body).getByText("nên dưới 0,5")).toBeInTheDocument();
   expect(within(body).getByText("Vòng eo 86 cm (đo ngày 20/10)")).toBeInTheDocument();
-  // Each zone has its own Health-style colour and its name under the bar.
+  // Each zone has its own Health-style colour, its cut-offs under the bar.
   for (const zone of ["bg-zone-low", "bg-zone-ok", "bg-zone-watch", "bg-zone-high"])
     expect(body.innerHTML).toContain(zone);
-  for (const name of ["Thiếu cân", "Bình thường", "Thừa cân", "Béo phì", "Tốt", "Nên giảm", "Cao"])
-    expect(within(body).getByText(name)).toBeInTheDocument();
+  for (const cut of ["18,5", "23", "25", "0,6"])
+    expect(within(body).getByText(cut)).toBeInTheDocument();
   fireEvent.click(within(body).getByRole("button", { name: "Tìm hiểu thêm về BMI và vòng eo" }));
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "body.measures" }).titleVi,
