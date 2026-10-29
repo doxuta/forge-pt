@@ -357,7 +357,7 @@ function OwnDish({
           Thêm món
         </Button>
         <Button clear rounded type="button" className="min-h-11" onClick={onBack}>
-          Quay lại tìm món
+          Về ô tìm món
         </Button>
       </Block>
     </form>
