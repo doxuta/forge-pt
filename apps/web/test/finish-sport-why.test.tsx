@@ -100,7 +100,7 @@ it("logs football as outdoor by default", async () => {
   cacheOwner();
   mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan: UPPER_A }] });
   renderAt("/");
-  fireEvent.click(await screen.findByRole("button", { name: "Ghi buổi thể thao" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ghi thể thao" }));
   const sheet = screen.getByRole("dialog", { name: "Ghi buổi thể thao" });
   const outdoor = within(sheet).getByRole("checkbox", { name: "Ngoài trời" });
   const save = within(sheet).getByRole("button", { name: "Lưu buổi thể thao" });
@@ -131,7 +131,7 @@ it("starts a match logged later from the end time the user gives", async () => {
   cacheOwner();
   mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan: UPPER_A }] });
   renderAt("/");
-  fireEvent.click(await screen.findByRole("button", { name: "Ghi buổi thể thao" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ghi thể thao" }));
   const sheet = screen.getByRole("dialog", { name: "Ghi buổi thể thao" });
   fireEvent.click(within(sheet).getByRole("radio", { name: "Đá bóng" }));
   fireEvent.change(within(sheet).getByLabelText("Thời lượng (phút)"), { target: { value: "90" } });
@@ -166,11 +166,13 @@ it("refreshes the next session after logging football", async () => {
     },
   });
   renderAt("/");
-  expect(await screen.findByText("Buổi tiếp theo: Thân dưới A")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("heading", { name: "Buổi tiếp theo: Thân dưới A" }),
+  ).toBeInTheDocument();
   const db = openUserDb("u1");
   expect((await db.cachedPlan.get("next"))?.slotKey).toBe("lower_a");
 
-  fireEvent.click(screen.getByRole("button", { name: "Ghi buổi thể thao" }));
+  fireEvent.click(screen.getByRole("button", { name: "Ghi thể thao" }));
   const sheet = screen.getByRole("dialog", { name: "Ghi buổi thể thao" });
   fireEvent.click(within(sheet).getByRole("radio", { name: "Đá bóng" }));
   fireEvent.change(within(sheet).getByLabelText("Thời lượng (phút)"), { target: { value: "90" } });
@@ -180,7 +182,9 @@ it("refreshes the next session after logging football", async () => {
   expect(
     await screen.findByText("Chưa có kế hoạch buổi tiếp theo. Cần mạng để tải."),
   ).toBeInTheDocument();
-  expect(screen.queryByText("Buổi tiếp theo: Thân dưới A")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Buổi tiếp theo: Thân dưới A" }),
+  ).not.toBeInTheDocument();
   expect(await db.cachedPlan.get("next")).toBeUndefined();
   expect(
     fetchMock.mock.calls.filter(([input]) => pathOf(input) === "/api/sessions/next"),
@@ -207,7 +211,9 @@ it("does not show the finished session again when offline", async () => {
   expect(
     await screen.findByText("Chưa có kế hoạch buổi tiếp theo. Cần mạng để tải."),
   ).toBeInTheDocument();
-  expect(screen.queryByText("Buổi tiếp theo: Thân trên A")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Buổi tiếp theo: Thân trên A" }),
+  ).not.toBeInTheDocument();
   const db = openUserDb("u1");
   expect(await db.activeSession.get("current")).toBeUndefined();
   expect(await db.cachedPlan.get("next")).toBeUndefined();

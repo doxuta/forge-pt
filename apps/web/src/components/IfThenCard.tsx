@@ -1,9 +1,10 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Block, Card } from "konsta/react";
+import { Card } from "konsta/react";
 import { useState } from "react";
 import { api } from "../lib/api.ts";
 import { useOnline } from "../lib/online.ts";
+import { SignpostIcon } from "./icons.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 // Same shape as `IfThen` in apps/api/src/routes/habits.ts (web does not depend on @forge/api).
@@ -27,24 +28,32 @@ export function IfThenCard() {
   const { action, coping } = data;
   if (!action && !coping) {
     return (
-      <Block>
+      <Card raised>
         <Link
           to="/cai-dat"
           hash="ke-hoach"
-          className="block min-h-11 py-2 text-center text-accent underline"
+          className="flex min-h-11 items-center gap-3 text-[15px] text-accent"
         >
-          Đặt kế hoạch “nếu… thì…”
+          <SignpostIcon className="size-6 shrink-0" />
+          <span className="underline">Đặt kế hoạch “nếu… thì…”</span>
         </Link>
-      </Block>
+      </Card>
     );
   }
   return (
-    <Card>
-      {action && <p>{sentence(action)}</p>}
-      {coping && <p className={action ? "mt-2" : undefined}>{`Dự phòng: ${sentence(coping)}`}</p>}
+    <Card raised>
+      <div className="flex gap-3 text-[15px]">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#6d28d9]/10 text-[#6d28d9]">
+          <SignpostIcon className="size-5" />
+        </span>
+        <div className="min-w-0 space-y-2 pt-1.5">
+          {action && <p className="font-semibold">{sentence(action)}</p>}
+          {coping && <p>{`Dự phòng: ${sentence(coping)}`}</p>}
+        </div>
+      </div>
       <button
         type="button"
-        className="block min-h-11 py-2 text-accent underline"
+        className="mt-1 block min-h-11 py-2 text-accent underline"
         onClick={() => setWhyOpen(true)}
       >
         Vì sao có kế hoạch này?

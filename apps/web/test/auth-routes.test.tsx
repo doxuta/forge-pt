@@ -210,7 +210,7 @@ it("links to the gym test page from Hôm nay only, not from the login screen", a
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   mockFetch({});
   renderAt("/");
-  expect(await screen.findByRole("link", { name: "Thử đồng hồ nghỉ" })).toHaveAttribute(
+  expect(await screen.findByRole("link", { name: "Đồng hồ nghỉ" })).toHaveAttribute(
     "href",
     "/thu-nghiem",
   );
@@ -218,7 +218,7 @@ it("links to the gym test page from Hôm nay only, not from the login screen", a
   mockFetch({ "/api/me": [401, {}] });
   renderAt("/dang-nhap");
   expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Thử đồng hồ nghỉ" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Đồng hồ nghỉ" })).not.toBeInTheDocument();
 });
 
 it("logs out locally even when the logout request fails offline", async () => {

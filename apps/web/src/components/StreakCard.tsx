@@ -5,6 +5,7 @@ import { useState } from "react";
 import { flushOutbox } from "../data/outbox.ts";
 import { api } from "../lib/api.ts";
 import { useOnline } from "../lib/online.ts";
+import { CheckIcon, FlameIcon } from "./icons.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 /** GET /api/stats: `habit` is null without an active program. */
@@ -25,6 +26,52 @@ export const statsQueryOptions = queryOptions({
   },
 });
 
+/**
+ * This week's sessions as a ring. A progressbar for screen readers, so the drawing stays hidden
+ * and no text in it repeats "Tuần này". pathLength 100: the dash is the share of the target,
+ * never past a full turn, and nothing is drawn at 0 (a round cap would leave a dot).
+ */
+function WeekRing({ done, target }: { done: number; target: number }) {
+  const share = target > 0 ? Math.min(done / target, 1) : 0;
+  const dash = Math.round(share * 1000) / 10;
+  return (
+    <div
+      role="progressbar"
+      aria-label="Buổi tập tuần này"
+      aria-valuemin={0}
+      aria-valuemax={target}
+      aria-valuenow={Math.min(done, target)}
+      aria-valuetext={`${done}/${target} buổi`}
+      className="relative size-16 shrink-0"
+    >
+      <svg viewBox="0 0 64 64" aria-hidden="true" className="size-16 -rotate-90">
+        <circle cx="32" cy="32" r="28" fill="none" strokeWidth="7" className="stroke-accent/15" />
+        {dash > 0 && (
+          <circle
+            data-arc
+            cx="32"
+            cy="32"
+            r="28"
+            fill="none"
+            strokeWidth="7"
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${dash} 100`}
+            className="stroke-accent"
+          />
+        )}
+      </svg>
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 flex items-center justify-center text-lg font-semibold"
+      >
+        {done}
+        <span className="text-sm font-normal text-text/65">{`/${target}`}</span>
+      </span>
+    </div>
+  );
+}
+
 /** Weekly streak on Hôm nay. Online only: offline or on any error it shows nothing. */
 export function StreakCard() {
   const online = useOnline();
@@ -34,15 +81,28 @@ export function StreakCard() {
   const habit = data.habit?.expectedToday ? data.habit : null;
   // Always positive: a broken streak is simply not mentioned.
   return (
-    <Card>
-      {data.streakWeeks >= 1 && (
-        <p className="font-semibold">{`Chuỗi ${data.streakWeeks} tuần đạt mục tiêu`}</p>
-      )}
-      <p>{`Tuần này ${data.thisWeekDone}/${data.weekTarget} buổi`}</p>
-      {data.thisWeekDone >= data.weekTarget && <p>Tuần này đã đạt mục tiêu</p>}
+    <Card raised>
+      <div className="flex items-center gap-4">
+        <WeekRing done={data.thisWeekDone} target={data.weekTarget} />
+        <div className="min-w-0 space-y-1 text-[15px]">
+          <p className="text-[17px] font-semibold">{`Tuần này ${data.thisWeekDone}/${data.weekTarget} buổi`}</p>
+          {data.streakWeeks >= 1 && (
+            <p className="flex items-center gap-1.5">
+              <FlameIcon className="size-5 shrink-0 text-accent" />
+              {`Chuỗi ${data.streakWeeks} tuần đạt mục tiêu`}
+            </p>
+          )}
+          {data.thisWeekDone >= data.weekTarget && (
+            <p className="flex items-center gap-1.5">
+              <CheckIcon className="size-5 shrink-0 text-[#15803d]" />
+              Tuần này đã đạt mục tiêu
+            </p>
+          )}
+        </div>
+      </div>
       {habit && habit.missState !== "none" && (
-        <>
-          <p className="mt-2">{RETURN_LINE[habit.missState]}</p>
+        <div className="mt-3 border-t border-black/5 pt-3 text-[15px]">
+          <p>{RETURN_LINE[habit.missState]}</p>
           <button
             type="button"
             className="block min-h-11 py-2 text-accent underline"
@@ -51,7 +111,7 @@ export function StreakCard() {
             Vì sao nên tập lại?
           </button>
           {whyOpen && <WhySheet reasons={habit.reasons} onClose={() => setWhyOpen(false)} />}
-        </>
+        </div>
       )}
     </Card>
   );

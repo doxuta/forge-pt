@@ -58,3 +58,90 @@ export const SettingsIcon = (p: IconProps) => (
     <circle cx="12" cy="12" r="3" />
   </Svg>
 );
+
+export const ScaleIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+    <path d="M8 10a4.5 4.5 0 0 1 8 0" />
+    <path d="m12 10 1.5-2.5" />
+  </Svg>
+);
+
+export const BallIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m12 7.6 4.2 3-1.6 4.9H9.4l-1.6-4.9Z" fill="currentColor" />
+    <path d="M12 7.6V3.2M16.2 10.6l4.1-1.4M14.6 15.5l2.5 3.4M9.4 15.5l-2.5 3.4M7.8 10.6 3.7 9.2" />
+  </Svg>
+);
+
+export const RulerIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="2.5" y="8" width="19" height="8" rx="1.5" />
+    <path d="M6.5 8v3M10.5 8v4M14.5 8v3M18.5 8v4" />
+  </Svg>
+);
+
+export const SignpostIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 3v2M12 11v10" />
+    <path d="M5 5h12l3 3-3 3H5Z" />
+  </Svg>
+);
+
+export const TimerIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="13.5" r="7.5" />
+    <path d="M10 2.5h4M12 6V2.5M12 13.5V10M18.5 7l1.5-1.5" />
+  </Svg>
+);
+
+export const FlameIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 3c.8 3.4 5 5.6 5 10.2a5 5 0 0 1-10 0c0-2.4 1.3-3.9 2.4-5 .3 1.8 1.2 2.9 2.3 3.4C12.4 9 11.2 6.3 12 3Z" />
+  </Svg>
+);
+
+export const DumbbellIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />
+  </Svg>
+);
+
+export const TrendUpIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 17 17 7M9 7h8v8" />
+  </Svg>
+);
+
+export const TrendDownIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 7l10 10M17 9v8H9" />
+  </Svg>
+);
+
+export const TrendFlatIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 12h16M15 7l5 5-5 5" />
+  </Svg>
+);
+
+export const CheckIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </Svg>
+);
+
+export const EyeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+    <circle cx="12" cy="12" r="3" />
+  </Svg>
+);
+
+export const EyeOffIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M10.6 5.6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.7 3.4M6.6 6.6C3.9 8.3 2.5 12 2.5 12S6 18.5 12 18.5c1.9 0 3.5-.6 4.9-1.5" />
+    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" />
+  </Svg>
+);
