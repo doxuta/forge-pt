@@ -1,4 +1,4 @@
-import { Block, Button } from "konsta/react";
+import { Block, Button, List, ListItem } from "konsta/react";
 import { useEffect, useState } from "react";
 import { ApiError, api, failureText } from "../../lib/api.ts";
 import { useOnline } from "../../lib/online.ts";
@@ -10,9 +10,8 @@ import {
   liveSubscription,
   SubscribeError,
 } from "../../lib/push.ts";
-import { BellIcon } from "../icons.tsx";
+import { Section } from "../ui.tsx";
 import { WhySheet } from "../WhySheet.tsx";
-import { SectionTitle } from "./SectionTitle.tsx";
 
 const TOPICS = [
   "edu.reminder.weigh_in",
@@ -116,11 +115,8 @@ export function ReminderSettings() {
   }
 
   return (
-    <section aria-labelledby="nhac-nho-title">
-      <SectionTitle id="nhac-nho-title" Icon={BellIcon} tone="kcal">
-        Nhắc nhở
-      </SectionTitle>
-      <Block>
+    <Section id="nhac-nho-title" title="Nhắc nhở" list>
+      <Block className="mt-0">
         {state === "loading" && <p>Đang tải…</p>}
         {state === "error" && <p>Không tải được nhắc nhở. Cần mạng để đổi nhắc nhở.</p>}
         {state === "unsupported" && (
@@ -170,15 +166,16 @@ export function ReminderSettings() {
           {message}
         </p>
         <p className="mt-4 t-sub text-text-2">Nhắc tập đến trong 60 phút trước giờ hay tập.</p>
-        <button
-          type="button"
-          className="mx-auto block min-h-11 py-2 text-ink"
-          onClick={() => setWhyOpen(true)}
-        >
-          Tìm hiểu thêm về cách Forge nhắc
-        </button>
       </Block>
+      <List strong inset className="mt-0">
+        <ListItem
+          link
+          chevronMaterial={false}
+          title="Tìm hiểu thêm về cách Forge nhắc"
+          onClick={() => setWhyOpen(true)}
+        />
+      </List>
       {whyOpen && <WhySheet reasons={[]} topics={TOPICS} onClose={() => setWhyOpen(false)} />}
-    </section>
+    </Section>
   );
 }

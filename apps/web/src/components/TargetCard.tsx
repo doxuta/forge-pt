@@ -6,16 +6,17 @@ import {
 } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
+import { List, ListItem } from "konsta/react";
 import { useState } from "react";
 import { api } from "../lib/api.ts";
-import { LINK_BUTTON } from "../lib/classes.ts";
 import { shown, useHiddenNumbers, whyReasons } from "../lib/hideNumbers.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
 import { readCopy, saveCopy } from "../lib/savedCopy.ts";
-import { EyeIcon, EyeOffIcon, TargetIcon } from "./icons.tsx";
-import { CardHeader, Panel } from "./ui.tsx";
+import { EyeIcon, EyeOffIcon } from "./icons.tsx";
+import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
+import { GlassButton } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 const SAVED_TARGETS = "targets";
@@ -59,16 +60,21 @@ const WARNING_TEXT: Record<TargetWarning, string> = {
 /** Kidney disease: protein is a ceiling of 0.8 g/kg (spec §8.7), never a target to reach. */
 export const KIDNEY_PROTEIN_G_PER_KG = 0.8;
 
-// The macro bar's parts in the activity colours; the legend names each part with its grams, so
-// colour never carries the meaning alone.
-const MACRO_BG = { protein: "bg-nutrition", fat: "bg-training", carb: "bg-training" } as const;
+// The macro bar's parts in three shades of the one nutrition hue; the legend names each part with
+// its grams, so colour never carries the meaning alone.
+const MACRO_BG = {
+  protein: "bg-nutrition",
+  fat: "bg-nutrition/60",
+  carb: "bg-nutrition/30",
+} as const;
 
 /**
- * "Chi tiết chỉ tiêu" on Hôm nay: how today's calories split into macros, what changes on Monday,
- * and why. The rings and the weight card read its query. Offline or on an error it shows today's
- * saved copy and says so, so the card never vanishes under the rings' "Chi tiết chỉ tiêu" button.
+ * "Chi tiết chỉ tiêu" on Hôm nay, a sheet opened from the summary's "Chi tiết": how today's
+ * calories split into macros, what changes on Monday, and why. Always mounted: it is the one that
+ * asks for the targets, which the summary and the weight tile read. Offline or on an error the
+ * sheet shows today's saved copy and says so.
  */
-export function TargetCard() {
+export function TargetCard({ open, onClose }: { open: boolean; onClose: () => void }) {
   const online = useOnline();
   const { user } = useRouteContext({ from: "/_app" });
   const profile = useQuery(profileQueryOptions);
@@ -81,7 +87,7 @@ export function TargetCard() {
   const stale = !online || query.isError;
   const data = query.data ?? savedTargets();
 
-  if (!data) return null;
+  if (!data || !open) return null;
   const n = (x: number) => shown(numberVi(x), hidden);
   const { macros, weekChange } = data;
   const kidney = macros.proteinGPerKg === KIDNEY_PROTEIN_G_PER_KG;
@@ -103,76 +109,81 @@ export function TargetCard() {
     { key: "carb", text: `Tinh bột ${n(macros.carbG)} g`, kcal: 4 * macros.carbG },
   ];
   const totalKcal = parts.reduce((sum, part) => sum + part.kcal, 0);
-  const titleId = "chi-tiet-chi-tieu-title";
 
   return (
     <>
-      <Panel id="chi-tiet-chi-tieu" aria-labelledby={titleId} className="scroll-mt-4">
-        <CardHeader
-          id={titleId}
-          Icon={TargetIcon}
-          tone="kcal"
-          title="Chi tiết chỉ tiêu"
-          action={
-            <button
-              type="button"
-              className="-mr-2 flex min-h-11 items-center gap-1.5 rounded-full px-2 t-sub text-ink"
-              onClick={toggleHidden}
-            >
-              {hidden ? <EyeIcon className="size-5" /> : <EyeOffIcon className="size-5" />}
-              {hidden ? "Hiện số" : "Ẩn số"}
-            </button>
-          }
-        />
-        {stale && (
-          <p className="mt-1 t-foot text-text-2">Số đã lưu trên máy. Có mạng là Forge cập nhật.</p>
-        )}
-        {/* The rings above already show the calories and protein; this card shows how they split. */}
-        <p className="mt-2 t-sub font-semibold">
-          {`Chỉ tiêu ${n(data.targetKcal)} kcal, chia ra:`}
-        </p>
-        {/* The legend below carries every value; under Ẩn số the bar is an empty track, since
-            its widths would give the split away. */}
-        <div
-          data-testid="macro-bar"
-          aria-hidden="true"
-          className={`mt-2 flex h-3 gap-0.5 overflow-hidden rounded-full ${hidden ? "bg-card-2" : ""}`}
-        >
-          {!hidden &&
-            totalKcal > 0 &&
-            parts.map((part) => (
-              <span
-                key={part.key}
-                className={`h-full ${MACRO_BG[part.key]}`}
-                style={{ width: `${Math.round((part.kcal / totalKcal) * 1000) / 10}%` }}
-              />
-            ))}
-        </div>
-        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 t-sub">
-          {parts.map((part) => (
-            <li key={part.key} className="flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className={`size-2.5 shrink-0 rounded-full ${MACRO_BG[part.key]}`}
-              />
-              {part.text}
-            </li>
-          ))}
-        </ul>
-        <div className="mt-3 space-y-2 t-sub">
-          <p className="text-text-2">{`Chất xơ ${fiber} g`}</p>
-          {statusText && <p>{statusText}</p>}
-          {weekChange && !weekChange.undone && (
-            <p>{`Chỉ tiêu mới từ thứ Hai: ${n(weekChange.toKcal)} kcal (trước ${n(weekChange.fromKcal)} kcal).`}</p>
+      <ModalSheet label="Chi tiết chỉ tiêu" onClose={onClose}>
+        <div className="max-h-[85vh] overflow-y-auto pb-6">
+          <SheetTitle
+            onClose={onClose}
+            action={
+              <GlassButton
+                aria-label={hidden ? "Hiện số" : "Ẩn số"}
+                aria-pressed={hidden}
+                onClick={toggleHidden}
+              >
+                {hidden ? <EyeIcon /> : <EyeOffIcon />}
+              </GlassButton>
+            }
+          >
+            Chi tiết chỉ tiêu
+          </SheetTitle>
+          {stale && (
+            <p className="px-4 pt-2 t-foot text-text-2">
+              Số đã lưu trên máy. Có mạng là Forge cập nhật.
+            </p>
           )}
-          {data.warnings.map((w) => (
-            <p key={w}>{WARNING_TEXT[w]}</p>
-          ))}
+          <section className="mx-[var(--margin)] mt-4 rounded-3xl bg-sheet-card p-4">
+            <p className="t-sub font-semibold">{`Chỉ tiêu ${n(data.targetKcal)} kcal, chia ra:`}</p>
+            {/* The legend below carries every value; under Ẩn số the bar is an empty track, since
+                its widths would give the split away. */}
+            <div
+              data-testid="macro-bar"
+              aria-hidden="true"
+              className={`mt-2 flex h-3 gap-0.5 overflow-hidden rounded-full ${hidden ? "bg-fill" : ""}`}
+            >
+              {!hidden &&
+                totalKcal > 0 &&
+                parts.map((part) => (
+                  <span
+                    key={part.key}
+                    className={`h-full ${MACRO_BG[part.key]}`}
+                    style={{ width: `${Math.round((part.kcal / totalKcal) * 1000) / 10}%` }}
+                  />
+                ))}
+            </div>
+            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 t-sub">
+              {parts.map((part) => (
+                <li key={part.key} className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className={`size-2.5 shrink-0 rounded-full ${MACRO_BG[part.key]}`}
+                  />
+                  {part.text}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3 space-y-2 t-sub">
+              <p className="text-text-2">{`Chất xơ ${fiber} g`}</p>
+              {statusText && <p>{statusText}</p>}
+              {weekChange && !weekChange.undone && (
+                <p>{`Chỉ tiêu mới từ thứ Hai: ${n(weekChange.toKcal)} kcal (trước ${n(weekChange.fromKcal)} kcal).`}</p>
+              )}
+              {data.warnings.map((w) => (
+                <p key={w}>{WARNING_TEXT[w]}</p>
+              ))}
+            </div>
+          </section>
+          <List strong inset colors={SHEET_LIST} className="mt-4">
+            <ListItem
+              link
+              chevronMaterial={false}
+              title="Cách Forge tính chỉ tiêu hôm nay"
+              onClick={() => setWhyOpen(true)}
+            />
+          </List>
         </div>
-        <button type="button" className={`mt-2 ${LINK_BUTTON}`} onClick={() => setWhyOpen(true)}>
-          Cách Forge tính chỉ tiêu hôm nay
-        </button>
-      </Panel>
+      </ModalSheet>
       {whyOpen && (
         <WhySheet reasons={whyReasons(data.reasons, hidden)} onClose={() => setWhyOpen(false)} />
       )}

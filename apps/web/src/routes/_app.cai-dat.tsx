@@ -2,11 +2,12 @@ import { EQUIPMENT } from "@forge/content";
 import type { WeighIn } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { Block, Button, List } from "konsta/react";
+import { Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, List } from "konsta/react";
 import { type ComponentType, type FormEvent, useEffect, useState } from "react";
 import { plansQueryOptions } from "../components/IfThenCard.tsx";
 import {
   CalendarIcon,
+  CheckIcon,
   ChevronRightIcon,
   DumbbellIcon,
   SignpostIcon,
@@ -29,10 +30,9 @@ import {
   WeightRow,
 } from "../components/settings/ProfileFields.tsx";
 import { ReminderSettings } from "../components/settings/ReminderSettings.tsx";
-import { SectionTitle } from "../components/settings/SectionTitle.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { targetsQueryOptions } from "../components/TargetCard.tsx";
-import { IconTile, type TileColour } from "../components/ui.tsx";
+import { GlassButton, IconTile, Section, type TileColour } from "../components/ui.tsx";
 import { WeighInSheet } from "../components/WeighInSheet.tsx";
 import { deadLetterCount } from "../data/outbox.ts";
 import { failureText, postJson, putJson } from "../lib/api.ts";
@@ -105,12 +105,7 @@ function Row({
 function Settings() {
   const hash = useLocation({ select: (l) => l.hash });
   const page = Object.hasOwn(PAGES, hash) ? (hash as PageId) : null;
-  if (page === "ke-hoach")
-    return (
-      <TabPage title={PAGES[page].title} back>
-        <IfThenForm titled={false} />
-      </TabPage>
-    );
+  if (page === "ke-hoach") return <IfThenForm titled={false} />;
   if (page) return <FormPage part={page} />;
   return (
     <TabPage title="Cài đặt" back>
@@ -157,24 +152,26 @@ function FormPage({ part }: { part: FormPart }) {
   const equipmentIds = equipment.data?.equipmentIds;
   // Hồ sơ's weight; asked only once a profile exists, as on Hôm nay.
   const targets = useQuery({ ...targetsQueryOptions, enabled: part === "ho-so" && saved != null });
+  if (saved && equipmentIds)
+    return (
+      <SettingsForm
+        part={part}
+        profile={saved}
+        equipmentIds={equipmentIds}
+        weight={{
+          loading: targets.isLoading,
+          today: targets.data?.day ?? null,
+          // A cached copy without these fields reads as "nothing yet", never "undefined kg".
+          lastWeighIn: targets.data?.lastWeighIn ?? null,
+          trendKg: targets.data?.trendKg ?? null,
+          weighIn: targets.data?.weighIn ?? null,
+        }}
+      />
+    );
   return (
     <TabPage title={PAGES[part].title} back>
       <UnsyncedNotice />
-      {saved && equipmentIds ? (
-        <SettingsForm
-          part={part}
-          profile={saved}
-          equipmentIds={equipmentIds}
-          weight={{
-            loading: targets.isLoading,
-            today: targets.data?.day ?? null,
-            // A cached copy without these fields reads as "nothing yet", never "undefined kg".
-            lastWeighIn: targets.data?.lastWeighIn ?? null,
-            trendKg: targets.data?.trendKg ?? null,
-            weighIn: targets.data?.weighIn ?? null,
-          }}
-        />
-      ) : profile.isError || equipment.isError ? (
+      {profile.isError || equipment.isError ? (
         <Block>Không tải được cài đặt. Cần mạng để đổi cài đặt.</Block>
       ) : (
         <Block role="status">Đang tải…</Block>
@@ -186,12 +183,11 @@ function FormPage({ part }: { part: FormPart }) {
 /** Screens with no tab of their own. */
 function OtherScreens() {
   return (
-    <section aria-labelledby="khac-title">
-      <SectionTitle id="khac-title">Khác</SectionTitle>
+    <Section id="khac-title" title="Khác" list>
       <List strong inset className="my-0!">
         <Row to="/thu-nghiem" title="Đồng hồ nghỉ" Icon={TimerIcon} tile="gray" />
       </List>
-    </section>
+    </Section>
   );
 }
 
@@ -201,8 +197,10 @@ function AccountSection() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
 
   async function onLogout() {
+    setAsking(false);
     setBusy(true);
     await logout();
     queryClient.clear();
@@ -210,24 +208,47 @@ function AccountSection() {
   }
 
   return (
-    <section aria-labelledby="tai-khoan-title">
-      <SectionTitle id="tai-khoan-title">Tài khoản</SectionTitle>
+    <Section
+      id="tai-khoan-title"
+      title="Tài khoản"
+      list
+      footer={user.displayName && `Đang đăng nhập: ${user.displayName}`}
+    >
       <div className="rows">
         <div>
           <button
             type="button"
             className="row justify-center text-destructive disabled:text-text-3"
-            onClick={onLogout}
+            onClick={() => setAsking(true)}
             disabled={busy}
           >
             Đăng xuất
           </button>
         </div>
       </div>
-      {user.displayName && (
-        <p className="mt-2 px-[calc(var(--margin)+16px)] t-foot text-text-2">{`Đang đăng nhập: ${user.displayName}`}</p>
+      {asking && (
+        // Asked first: a stray tap must not drop a passkey-only account to the login screen.
+        <Actions
+          opened
+          onBackdropClick={() => setAsking(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Đăng xuất"
+        >
+          <ActionsGroup>
+            <ActionsLabel>Đăng xuất khỏi Forge trên máy này?</ActionsLabel>
+            <ActionsButton colors={{ textIos: "text-destructive" }} onClick={onLogout}>
+              Đăng xuất
+            </ActionsButton>
+          </ActionsGroup>
+          <ActionsGroup>
+            <ActionsButton bold onClick={() => setAsking(false)}>
+              Huỷ
+            </ActionsButton>
+          </ActionsGroup>
+        </Actions>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -349,8 +370,23 @@ function SettingsForm({
 
   const noEquipment = part === "phong-tap" && gym.equipmentIds.length === 0;
   return (
-    <>
-      <form onSubmit={onSubmit}>
+    <TabPage
+      title={PAGES[part].title}
+      back
+      save={
+        <GlassButton
+          prominent
+          type="submit"
+          form="settings-form"
+          aria-label="Lưu"
+          disabled={status === "busy" || noEquipment}
+        >
+          <CheckIcon />
+        </GlassButton>
+      }
+    >
+      <UnsyncedNotice />
+      <form id="settings-form" onSubmit={onSubmit}>
         {/* The page title names the part; the region keeps that name for screen readers. */}
         <section aria-label={PAGES[part].title}>
           {part === "ho-so" && (
@@ -368,11 +404,8 @@ function SettingsForm({
           {part === "lich-tap" && <ScheduleStep value={schedule} onChange={edit(setSchedule)} />}
           {part === "phong-tap" && <GymStep value={gym} onChange={edit(setGym)} />}
         </section>
-        <div className="mt-8 px-[var(--margin)]">
-          <Button large rounded type="submit" disabled={status === "busy" || noEquipment}>
-            Lưu
-          </Button>
-          <p role="status" className="mt-2 text-center t-foot text-text-2 empty:mt-0">
+        <div className="mt-6 px-[var(--margin)]">
+          <p role="status" className="text-center t-foot text-text-2">
             {status === "saved" && "Đã lưu."}
             {typeof status === "object" && status.error}
             {status !== "saved" && noEquipment && "Chọn ít nhất một dụng cụ ở Phòng tập để lưu."}
@@ -381,6 +414,6 @@ function SettingsForm({
       </form>
       {/* Outside the form (the sheet has its own) and outside any Konsta Block. */}
       {weighOpen && <WeighInSheet today={weight.weighIn} onClose={() => setWeighOpen(false)} />}
-    </>
+    </TabPage>
   );
 }

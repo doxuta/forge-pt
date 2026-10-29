@@ -1,11 +1,13 @@
 import { formatNumberVi, type WaistResult } from "@forge/engine";
 import { useQueryClient } from "@tanstack/react-query";
-import { Block, Button, List, ListInput } from "konsta/react";
+import { Block, Button, List } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { failureText, postJson } from "../lib/api.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { parseCm } from "../lib/onboarding.ts";
-import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
+import { CheckIcon } from "./icons.tsx";
+import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
+import { FieldRow, GlassButton } from "./ui.tsx";
 
 type Previous = Extract<WaistResult, { saved: false }>["previous"];
 
@@ -58,22 +60,39 @@ export function WaistSheet({ onClose }: { onClose: () => void }) {
   return (
     <ModalSheet label="Đo vòng eo" onClose={onClose} focusId="waist-cm">
       <form className="max-h-[85vh] overflow-y-auto" onSubmit={onSubmit} noValidate>
-        <SheetTitle onClose={onClose}>Đo vòng eo</SheetTitle>
+        <SheetTitle
+          onClose={onClose}
+          action={
+            !jump && (
+              <GlassButton
+                prominent
+                type="submit"
+                aria-label="Lưu vòng eo"
+                disabled={cm === null || busy}
+              >
+                <CheckIcon />
+              </GlassButton>
+            )
+          }
+        >
+          Đo vòng eo
+        </SheetTitle>
         <p className="px-4 pt-2 t-sub text-text-2">
           Đo ở giữa xương sườn dưới cùng và mào chậu (xương hông), buổi sáng, sau khi thở ra bình
           thường. Đo 2 lần rồi lấy trung bình. Nên đo 2–4 tuần một lần.
         </p>
         {/* A white card on the grey sheet, as Health's Add Data. */}
-        <List strong inset colors={{ strongBgIos: "bg-sheet-card" }}>
-          <ListInput
-            inputId="waist-cm"
-            label={<label htmlFor="waist-cm">Vòng eo (cm)</label>}
+        <List strong inset colors={SHEET_LIST}>
+          <FieldRow
+            id="waist-cm"
+            label="Vòng eo (cm)"
+            placeholder="82,5"
             type="text"
             inputMode="decimal"
             autoComplete="off"
             value={text}
             onBlur={() => setTouched(true)}
-            onChange={(e: { target: HTMLInputElement }) => {
+            onChange={(e) => {
               setText(e.target.value);
               setJump(null);
             }}
@@ -116,11 +135,7 @@ export function WaistSheet({ onClose }: { onClose: () => void }) {
                 Đo lại
               </Button>
             </>
-          ) : (
-            <Button large rounded type="submit" className="min-h-11" disabled={cm === null || busy}>
-              Lưu vòng eo
-            </Button>
-          )}
+          ) : null}
           {error && (
             <p role="alert" className="text-center">
               {error}

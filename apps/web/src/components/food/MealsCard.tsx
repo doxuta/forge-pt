@@ -34,12 +34,12 @@ export function dishIcon(name: string): typeof MealIcon {
 export const MEALS_LIST_ID = "bua-hom-nay";
 
 /**
- * "L × 1 · ≈ 679 kcal · 41 g đạm"; a typed-in dish has no size and its numbers are exact. Under
+ * "L × 1 · 679 kcal · 41 g đạm"; a typed-in dish has no size and its numbers are exact. Under
  * Ẩn số the kcal and grams go; size and servings stay, as the name does: they say what was eaten.
  */
 export function lineDetail(item: FoodLogItem, hidden: boolean): string {
   const parts = item.size ? [`${item.size} × ${numberVi(item.quantity)}`] : [];
-  parts.push(`${item.estimate && !hidden ? "≈ " : ""}${shown(numberVi(item.kcal), hidden)} kcal`);
+  parts.push(`${shown(numberVi(item.kcal), hidden)} kcal`);
   parts.push(`${shown(numberVi(Math.round(item.proteinG)), hidden)} g đạm`);
   return parts.join(" · ");
 }
@@ -128,15 +128,13 @@ export function MealsCard({ onNote }: { onNote: (note: UndoNote) => void }) {
             MEALS.map(([meal, label]) => {
               const items = data.items.filter((item) => mealOf(item.loggedAt) === meal);
               if (items.length === 0) return null;
-              const { kcal, approx } = foodTotals(items);
+              const { kcal } = foodTotals(items);
               return (
                 <section key={meal} aria-label={label}>
                   <div className="flex items-baseline justify-between gap-2 px-4 pt-3 pb-1">
                     <h3 className="t-head text-text-2">{label}</h3>
                     {!hidden && (
-                      <span className="t-foot text-text-2 num">
-                        {`${approx ? "≈ " : ""}${numberVi(kcal)} kcal`}
-                      </span>
+                      <span className="t-foot text-text-2 num">{`${numberVi(kcal)} kcal`}</span>
                     )}
                   </div>
                   <ul className="[&>li+li>button]:border-t [&>li+li>button]:border-separator">

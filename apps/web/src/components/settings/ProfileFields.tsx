@@ -123,8 +123,7 @@ export function ProfileFields({
         value={value.sex}
         onChange={(sex) => onChange({ ...value, sex })}
       />
-      {/* mt-0: the list above ends inside its fieldset, so the two margins would not collapse. */}
-      <List strong inset className="mt-0">
+      <List strong inset className="mt-8">
         {input(
           BIRTH_YEAR_ID,
           "birthYear",

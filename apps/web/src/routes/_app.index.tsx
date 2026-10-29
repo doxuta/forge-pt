@@ -23,18 +23,19 @@ export const Route = createFileRoute("/_app/")({ component: Home });
  */
 function Home() {
   const now = new Date();
+  const [detail, setDetail] = useState(false);
   const [logging, setLogging] = useState(false);
   const [note, setNote] = useState<UndoNote | null>(null);
   const openLog = () => setLogging(true);
   return (
     <TabPage title="Hôm nay" subtitle={dayLabel(now)} actions={<LogMenu onLogFood={openLog} />}>
-      <SummaryCard />
+      <SummaryCard onDetails={() => setDetail(true)} />
       <NextSessionCard />
       <TodayDone />
       <Highlights />
       <MealsCard onNote={setNote} />
       <IfThenCard />
-      <TargetCard />
+      <TargetCard open={detail} onClose={() => setDetail(false)} />
       {logging && <FoodLogSheet onClose={() => setLogging(false)} onNote={setNote} />}
       <UndoToast note={note} onDone={() => setNote(null)} />
     </TabPage>

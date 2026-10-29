@@ -36,7 +36,7 @@ export function RestRing({ left, total }: { left: number; total: number }) {
           r={RING.r}
           fill="none"
           strokeWidth={RING.stroke}
-          className="stroke-training/18 dark:stroke-training/28"
+          className="stroke-tint/18 dark:stroke-tint/28"
         />
         {share > 0 && (
           <circle
@@ -49,7 +49,7 @@ export function RestRing({ left, total }: { left: number; total: number }) {
             pathLength={100}
             strokeDasharray="100 100"
             strokeDashoffset={Math.round((100 - share) * 10) / 10}
-            className="stroke-training motion-safe:transition-[stroke-dashoffset] motion-safe:duration-300 motion-safe:ease-linear"
+            className="stroke-tint motion-safe:transition-[stroke-dashoffset] motion-safe:duration-300 motion-safe:ease-linear"
           />
         )}
       </svg>
@@ -57,7 +57,7 @@ export function RestRing({ left, total }: { left: number; total: number }) {
           keeps the timer's text "Nghỉ 1:30" for screen readers. */}
       <p
         role="timer"
-        className="absolute inset-0 flex flex-col items-center justify-center text-center font-bold text-training tabular-nums"
+        className="absolute inset-0 flex flex-col items-center justify-center text-center font-bold text-text tabular-nums"
       >
         <span
           className="font-semibold"

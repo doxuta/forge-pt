@@ -1,5 +1,6 @@
 import { List, ListItem } from "konsta/react";
 import { CheckIcon } from "../icons.tsx";
+import { SHEET_LIST, useInSheet } from "../ModalSheet.tsx";
 
 type Props<T extends string | number> = {
   legend: string;
@@ -21,10 +22,11 @@ export function Choice<T extends string | number>({
   value,
   onChange,
 }: Props<T>) {
+  const inSheet = useInSheet();
   return (
     <fieldset>
       <legend className="px-[calc(var(--margin)+16px)] pt-8 t-head text-text-2">{legend}</legend>
-      <List strong inset dividers className="mt-2 mb-0!">
+      <List strong inset dividers className="mt-2 mb-0!" colors={inSheet ? SHEET_LIST : undefined}>
         {options.map(([v, label]) => (
           <ListItem
             key={v}

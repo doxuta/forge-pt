@@ -39,8 +39,6 @@ type Bar = {
   /** aria-valuetext: the numbers in words, or why there are none. */
   text: string;
   hidden?: boolean;
-  /** The streak line on the sessions bar (3 of a 4-session plan). */
-  mark?: number | null;
 };
 
 /**
@@ -59,7 +57,7 @@ function Metric({
   tone: keyof typeof BAR;
   label: string;
   value: string;
-  /** "/2.100 kcal": the target, in secondary text beside the figure. */
+  /** "/ 2.100 kcal": the target, in secondary text beside the figure. */
   of: string;
   left: string | null;
   bar: Bar;
@@ -104,13 +102,6 @@ function Metric({
               style={{ width: `${Math.round(share * 1000) / 10}%` }}
             />
           )}
-          {bar.mark != null && bar.max !== null && bar.max > 0 && (
-            <span
-              data-mark
-              className="absolute inset-y-0 w-0.5 bg-card"
-              style={{ left: `${Math.round((bar.mark / bar.max) * 1000) / 10}%` }}
-            />
-          )}
         </div>
       </dd>
     </div>
@@ -123,7 +114,7 @@ function Metric({
  * after the profile check) and stays up offline: today's saved copies, or a dash until the
  * network is back. Logging goes through the "+" in the top bar.
  */
-export function SummaryCard() {
+export function SummaryCard({ onDetails }: { onDetails: () => void }) {
   const titleId = useId();
   const online = useOnline();
   const [hidden] = useHiddenNumbers();
@@ -150,9 +141,9 @@ export function SummaryCard() {
   const goal = stats ? (stats.planned ?? stats.weekTarget) : null;
 
   const figure = (n: number | null, secret = hidden) =>
-    n === null ? "—" : secret ? "•••" : `${approx ? "≈ " : ""}${numberVi(n)}`;
+    n === null ? "—" : secret ? "•••" : numberVi(n);
   const of = (n: number | null, unit: string, secret = hidden) =>
-    `/${n === null ? "—" : shown(numberVi(n), secret)} ${unit}`;
+    `/ ${n === null ? "—" : shown(numberVi(n), secret)} ${unit}`;
   const words = (n: number | null, target: number | null, unit: string) => {
     if (hidden) return "Đang ẩn số";
     if (n === null) return "Đang tải";
@@ -163,12 +154,6 @@ export function SummaryCard() {
   };
   const left = (kind: Kind, n: number | null, target: number | null, secret = hidden) =>
     n === null || target === null ? null : leftLine(kind, n, target, secret);
-  const toDetails = () =>
-    document.getElementById("chi-tiet-chi-tieu")?.scrollIntoView?.({
-      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      block: "start",
-    });
-
   return (
     <Section
       id={titleId}
@@ -179,7 +164,7 @@ export function SummaryCard() {
             type="button"
             aria-label="Chi tiết chỉ tiêu"
             className="-my-3 min-h-11 t-body text-ink"
-            onClick={toDetails}
+            onClick={onDetails}
           >
             Chi tiết
           </button>
@@ -230,7 +215,6 @@ export function SummaryCard() {
             label: "Buổi tập tuần này",
             value: done,
             max: goal,
-            mark: keep !== null && goal !== null && keep < goal ? keep : null,
             text:
               done === null || goal === null
                 ? "Đang tải"

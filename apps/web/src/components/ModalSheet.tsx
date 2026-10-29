@@ -1,7 +1,15 @@
 import { Sheet } from "konsta/react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useRef } from "react";
 import { XIcon } from "./icons.tsx";
 import { GlassButton } from "./ui.tsx";
+
+const InSheet = createContext(false);
+
+/** True inside a ModalSheet: its lists sit on the sheet colour, so they need the sheet's card. */
+export const useInSheet = () => useContext(InSheet);
+
+/** Colours for a Konsta List inside a sheet: a card that stands out from the sheet in both themes. */
+export const SHEET_LIST = { strongBgIos: "bg-sheet-card" };
 
 /**
  * A Konsta bottom sheet as a modal dialog: aria-modal, focus moved into it when it opens (onto the
@@ -46,7 +54,7 @@ export function ModalSheet({
     >
       {/* The grabber: decoration only, the sheet closes on the backdrop or its × button. */}
       <div aria-hidden="true" className="mx-auto mt-1.5 h-[5px] w-9 rounded-full bg-text-3" />
-      {children}
+      <InSheet.Provider value>{children}</InSheet.Provider>
     </Sheet>
   );
 }
@@ -56,7 +64,16 @@ export function ModalSheet({
  * title centred in 17pt semibold, the sheet's heading. Without `onClose`, a left-aligned 22pt
  * title for a sheet that closes some other way.
  */
-export function SheetTitle({ onClose, children }: { onClose?: () => void; children: ReactNode }) {
+export function SheetTitle({
+  onClose,
+  action,
+  children,
+}: {
+  onClose?: () => void;
+  /** A glass control on the right (the ✓ that saves); an empty cell keeps the title centred. */
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   if (!onClose) return <h2 className="px-4 pt-4 t-title2">{children}</h2>;
   return (
     <div className="grid grid-cols-[44px_1fr_44px] items-center gap-2 px-4 pt-4">
@@ -64,6 +81,7 @@ export function SheetTitle({ onClose, children }: { onClose?: () => void; childr
         <XIcon />
       </GlassButton>
       <h2 className="text-center t-head">{children}</h2>
+      {action ?? <span aria-hidden="true" />}
     </div>
   );
 }

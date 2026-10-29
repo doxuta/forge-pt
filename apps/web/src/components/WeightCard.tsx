@@ -1,10 +1,8 @@
-import { daysBetween, formatNumberVi, freshRestart, type WeighIn } from "@forge/engine";
+import { formatNumberVi, freshRestart, type WeighIn } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
-import { Button } from "konsta/react";
 import { useId, useState } from "react";
 import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
-import { Sparkline } from "./charts.tsx";
-import { ScaleIcon } from "./icons.tsx";
+import { ChevronRightIcon, ScaleIcon } from "./icons.tsx";
 import { savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
 import { CardHeader, TILE } from "./ui.tsx";
 import { ddmm } from "./WaistSheet.tsx";
@@ -37,11 +35,11 @@ export function averageNote(weighIns: WeighIn[], today: string, hidden: boolean)
 }
 
 /**
- * "Cân nặng", a half-width tile in Hôm nay's grid (spec addendum B.4 and D.1): the number last typed
- * comes first, whatever the average says; then a 30-day line, the average in plain words and why it
- * moves slowly (or where it started again); and the button that says what it does. A weigh-in left
- * out of the average says so, and a tap opens it. It never asks for the targets itself (TargetCard
- * does, after the profile check).
+ * "Cân nặng", a half-width tile in Hôm nay's grid, as Health's: the number last typed, its unit
+ * and one footnote; the whole tile opens the weigh-in sheet (a chevron says so). The average, its
+ * rate and why it moves slowly are on Tiến độ and in the sheet's "Vì sao" row. A weigh-in left out
+ * of the average says so, and a tap opens its question. It never asks for the targets itself
+ * (TargetCard does, after the profile check).
  */
 export function WeightCard() {
   const titleId = useId();
@@ -54,85 +52,43 @@ export function WeightCard() {
   const today = targets.day;
   // A copy saved before these fields existed reads as "nothing yet".
   const last: WeighIn | null = targets.lastWeighIn ?? null;
-  const recent = targets.recentWeighIns ?? [];
-  const { weighIn, trendKg, rateKgPerWeek } = targets;
+  const { weighIn, trendKg } = targets;
   const kg = (x: number) => shown(kgText(x), hidden);
   const waiting = last?.status === "excluded";
-  const rate = rateWords(rateKgPerWeek, hidden);
-  const first = recent[0];
-  const line =
-    first && !hidden ? recent.map((w) => ({ x: daysBetween(first.day, w.day), y: w.kg })) : [];
-
-  // The number last typed.
-  const face = last && (
-    <>
-      <span className="block t-foot text-text-2">
-        {last.day === today ? "Hôm nay" : `Lần cân gần nhất · ${ddmm(last.day)}`}
-      </span>
-      <span className="block">
-        <span className="t-metric">{kg(last.kg)}</span>
-        <span className="ml-1 t-sub text-text-2">kg</span>
-      </span>
-      {waiting && (
-        <span className="mt-0.5 block t-foot text-ink">
-          Chưa tính vào trung bình. Chạm để xác nhận.
-        </span>
-      )}
-    </>
-  );
+  const note = waiting
+    ? "Chưa tính vào trung bình"
+    : trendKg !== null
+      ? `Trung bình ${kg(trendKg)} kg`
+      : "Cân thêm 2 lần để có xu hướng";
 
   return (
     <>
-      <section aria-labelledby={titleId} className={TILE}>
-        <CardHeader id={titleId} Icon={ScaleIcon} tone="weight" title="Cân nặng" />
-        <div className="mt-2">
-          {last ? (
-            waiting ? (
-              <button
-                type="button"
-                className="block min-h-11 w-full text-left"
-                onClick={() => setOpen(last.day === today ? "confirm" : "weigh")}
-              >
-                {face}
-              </button>
-            ) : (
-              face
-            )
-          ) : (
-            <p className="t-sub text-text-2">Chưa có lần cân nào.</p>
-          )}
-        </div>
-        {line.length >= 2 && (
-          <Sparkline
-            points={line}
-            tone="weight"
-            className="mt-2 h-10 w-full"
-            label={`Cân nặng 30 ngày qua, từ ${kgText(first?.kg ?? 0)} đến ${kgText(recent.at(-1)?.kg ?? 0)} kg`}
-          />
-        )}
-        <div className="mt-2 border-t border-separator pt-2 t-foot">
-          {trendKg !== null ? (
-            <>
-              <p className="t-sub">{`Cân nặng trung bình: ${kg(trendKg)} kg`}</p>
-              {rate && <p className="text-text-2">{rate}</p>}
-              <p className="mt-1 text-text-2">{averageNote(recent, today, hidden)}</p>
-            </>
-          ) : (
-            <p className="text-text-2">
-              Cân thêm vài sáng, Forge sẽ tính cân nặng trung bình: nó đi chậm hơn số trên cân và
-              không nhảy theo nước hay bữa ăn.
-            </p>
-          )}
-        </div>
-        <Button
-          rounded
+      <section aria-labelledby={titleId} className={`${TILE} relative`}>
+        <CardHeader
+          id={titleId}
+          Icon={ScaleIcon}
+          tone="weight"
+          title="Cân nặng"
+          action={<ChevronRightIcon className="size-4 text-text-3" />}
+        />
+        <button
           type="button"
-          clear
-          className="mt-auto h-auto! min-h-11 px-0! py-2 t-sub whitespace-normal"
-          onClick={() => setOpen("weigh")}
+          className="mt-2 flex min-h-11 w-full flex-1 flex-col items-start justify-end text-left"
+          onClick={() => setOpen(waiting && last?.day === today ? "confirm" : "weigh")}
         >
-          {weighTitle(weighIn)}
-        </Button>
+          {last ? (
+            <span className="block">
+              <span className="t-metric">{kg(last.kg)}</span>
+              <span className="ml-1 t-sub text-text-2">kg</span>
+            </span>
+          ) : (
+            <span className="t-sub text-text-2">Chưa có lần cân nào</span>
+          )}
+          <span className="block t-foot text-text-2">
+            {last && last.day !== today ? `${ddmm(last.day)} · ${note}` : note}
+          </span>
+          <span className="sr-only">{weighTitle(weighIn)}</span>
+        </button>
       </section>
       {open && (
         <WeighInSheet

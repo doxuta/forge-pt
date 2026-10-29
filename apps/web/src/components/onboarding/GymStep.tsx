@@ -1,6 +1,7 @@
 import { EQUIPMENT } from "@forge/content";
-import { Block, Button, Checkbox, List, ListItem, Toggle } from "konsta/react";
+import { List, ListButton, ListItem, Toggle } from "konsta/react";
 import type { GymValue } from "../../lib/onboarding.ts";
+import { CheckIcon } from "../icons.tsx";
 
 const ALL_IDS = EQUIPMENT.map((q) => q.id);
 
@@ -22,19 +23,10 @@ export function GymStep({
 
   return (
     <>
-      <Block>
-        <Button
-          type="button"
-          clear
-          rounded
-          className="min-h-11"
-          onClick={() => onChange({ ...value, equipmentIds: ALL_IDS })}
-        >
-          Chọn tất cả (phòng gym đủ máy)
-        </Button>
-      </Block>
       <fieldset>
-        <legend className="px-4 pt-2 pb-1 font-semibold">Dụng cụ ở phòng tập</legend>
+        <legend className="px-[calc(var(--margin)+16px)] pt-2 pb-1 t-head text-text-2">
+          Dụng cụ ở phòng tập
+        </legend>
         <List strong inset className="mt-2">
           {EQUIPMENT.map((q) => (
             <ListItem
@@ -42,10 +34,21 @@ export function GymStep({
               label
               title={q.nameVi}
               media={
-                <Checkbox component="div" checked={has.has(q.id)} onChange={() => toggle(q.id)} />
+                <input
+                  type="checkbox"
+                  className="sr-only"
+                  checked={has.has(q.id)}
+                  onChange={() => toggle(q.id)}
+                />
               }
+              after={has.has(q.id) ? <CheckIcon className="size-5 text-ink" /> : undefined}
             />
           ))}
+        </List>
+        <List strong inset className="mt-4">
+          <ListButton type="button" onClick={() => onChange({ ...value, equipmentIds: ALL_IDS })}>
+            Chọn tất cả (phòng gym đủ máy)
+          </ListButton>
         </List>
       </fieldset>
       <List strong inset>

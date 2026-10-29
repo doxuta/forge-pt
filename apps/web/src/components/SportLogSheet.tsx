@@ -1,12 +1,14 @@
 import type { SyncOp } from "@forge/engine";
 import { useQueryClient } from "@tanstack/react-query";
-import { Block, Button, List, ListInput, ListItem, Toggle } from "konsta/react";
+import { Block, List, ListItem, Toggle } from "konsta/react";
 import { useState } from "react";
 import { enqueue } from "../data/outbox.ts";
 import { EffortPicker } from "./FinishSheet.tsx";
-import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
+import { CheckIcon } from "./icons.tsx";
+import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
 import { nextSessionQueryOptions } from "./NextSessionCard.tsx";
 import { Choice } from "./onboarding/Choice.tsx";
+import { FieldRow, GlassButton } from "./ui.tsx";
 
 type Kind = Extract<SyncOp, { op: "sport.log" }>["kind"];
 
@@ -85,25 +87,41 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
   return (
     <ModalSheet label="Ghi buổi thể thao" onClose={onClose}>
       <div className="max-h-[85vh] overflow-y-auto">
-        <SheetTitle onClose={onClose}>Ghi buổi thể thao</SheetTitle>
+        <SheetTitle
+          onClose={onClose}
+          action={
+            <GlassButton
+              prominent
+              aria-label="Lưu buổi thể thao"
+              disabled={!canSave}
+              onClick={save}
+            >
+              <CheckIcon />
+            </GlassButton>
+          }
+        >
+          Ghi buổi thể thao
+        </SheetTitle>
         <Choice legend="Loại" name="sport-kind" options={KINDS} value={kind} onChange={pickKind} />
-        <List strong inset colors={{ strongBgIos: "bg-sheet-card" }}>
-          <ListInput
-            inputId="sport-minutes"
-            label={<label htmlFor="sport-minutes">Thời lượng (phút)</label>}
+        <List strong inset colors={SHEET_LIST}>
+          <FieldRow
+            id="sport-minutes"
+            label="Thời lượng (phút)"
+            placeholder="60"
             type="text"
             inputMode="numeric"
             autoComplete="off"
             value={minutes}
-            onChange={(e: { target: HTMLInputElement }) => setMinutes(e.target.value)}
+            onChange={(e) => setMinutes(e.target.value)}
           />
-          <ListInput
-            inputId="sport-ended"
-            label={<label htmlFor="sport-ended">Kết thúc lúc</label>}
+          <FieldRow
+            id="sport-ended"
+            label="Kết thúc lúc"
+            className="w-auto"
             type="datetime-local"
             value={endText ?? toLocalInput(new Date())}
             max={toLocalInput(new Date())}
-            onChange={(e: { target: HTMLInputElement }) => setEndText(e.target.value)}
+            onChange={(e) => setEndText(e.target.value)}
           />
         </List>
         {!endOk && (
@@ -112,7 +130,7 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
           </p>
         )}
         <EffortPicker legend="Nặng cỡ nào? (1–10)" value={srpe} onPick={setSrpe} />
-        <List strong inset colors={{ strongBgIos: "bg-sheet-card" }}>
+        <List strong inset colors={SHEET_LIST}>
           <ListItem
             label
             title="Ngoài trời"
@@ -122,9 +140,6 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
           />
         </List>
         <Block className="space-y-3">
-          <Button large rounded disabled={!canSave} onClick={save}>
-            Lưu buổi thể thao
-          </Button>
           {status === "error" && (
             <p role="alert" className="text-center">
               Không lưu được buổi thể thao. Thử lại.

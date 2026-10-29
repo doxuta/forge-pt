@@ -1,5 +1,6 @@
-import { List, ListInput } from "konsta/react";
+import { List } from "konsta/react";
 import type { ScheduleValue } from "../../lib/onboarding.ts";
+import { FieldRow } from "../ui.tsx";
 import { Choice } from "./Choice.tsx";
 
 // Part 1 only has the ul4 and ulppl5 templates.
@@ -39,14 +40,13 @@ export function ScheduleStep({
         onChange={(minutesPerSession) => onChange({ ...value, minutesPerSession })}
       />
       <List strong inset>
-        <ListInput
-          inputId="preferred-time"
-          label={<label htmlFor="preferred-time">Giờ hay tập</label>}
+        <FieldRow
+          id="preferred-time"
+          label="Giờ hay tập"
+          className="w-auto"
           type="time"
           value={value.preferredTime ?? ""}
-          onChange={(e: { target: HTMLInputElement }) =>
-            onChange({ ...value, preferredTime: e.target.value || null })
-          }
+          onChange={(e) => onChange({ ...value, preferredTime: e.target.value || null })}
         />
       </List>
     </>

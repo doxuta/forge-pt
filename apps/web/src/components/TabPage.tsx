@@ -16,6 +16,7 @@ export function TabPage({
   subtitle,
   back = false,
   actions,
+  save,
   children,
 }: {
   title: string;
@@ -25,20 +26,25 @@ export function TabPage({
   back?: boolean;
   /** Glass controls on the right; root tabs get the settings gear appended. */
   actions?: ReactNode;
+  /** A pushed form's ✓ (a prominent GlassButton) alone at the right of the bar. */
+  save?: ReactNode;
   children: ReactNode;
 }) {
   const { tabBar } = useTabPath();
+  // The gear belongs to the four root tabs; a pushed screen (a Thư viện topic) has back instead.
+  const gear = tabBar && !back;
   const right =
-    tabBar || actions ? (
+    save ??
+    (gear || actions ? (
       <GlassGroup>
         {actions}
-        {tabBar && (
+        {gear && (
           <GlassLink to="/cai-dat" label="Cài đặt">
             <SettingsIcon />
           </GlassLink>
         )}
       </GlassGroup>
-    ) : undefined;
+    ) : undefined);
   return (
     // scroll-pt: an anchor (Cài đặt#ke-hoach) scrolled into view lands below the top bar.
     <Page className="scroll-pt-[calc(max(16px,var(--k-safe-area-top))_+_44px)]">

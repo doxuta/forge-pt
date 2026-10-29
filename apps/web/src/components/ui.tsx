@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { ListItem } from "konsta/react";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 
 /**
@@ -190,5 +191,31 @@ export function GlassGroup({ children }: { children: ReactNode }) {
     <div className="glass flex h-11 items-center rounded-full [&>*]:bg-transparent! [&>*]:shadow-none! [&>*]:backdrop-filter-none!">
       {children}
     </div>
+  );
+}
+
+/**
+ * A form row as Health's Add Data: the label on the left, the value typed on the right. The whole
+ * row is the label of the input, so a tap anywhere on it focuses the field. Put it in a List.
+ */
+export function FieldRow({
+  id,
+  label,
+  className = "",
+  ...input
+}: Omit<ComponentProps<"input">, "id"> & { id: string; label: string }) {
+  return (
+    <ListItem
+      label
+      title={<span id={`${id}-label`}>{label}</span>}
+      after={
+        <input
+          id={id}
+          aria-labelledby={`${id}-label`}
+          className={`w-32 bg-transparent text-right t-body text-text outline-none placeholder:text-text-3 ${className}`}
+          {...input}
+        />
+      }
+    />
   );
 }

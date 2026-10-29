@@ -1,11 +1,14 @@
 import { formatNumberVi, isPlausibleWeight, parseKg, type WeighIn } from "@forge/engine";
 import { useQueryClient } from "@tanstack/react-query";
-import { Block, Button, List, ListInput } from "konsta/react";
+import { Block, Button, List, ListItem } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { failureText, postJson } from "../lib/api.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
-import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
+import { CheckIcon } from "./icons.tsx";
+import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
+import { FieldRow, GlassButton } from "./ui.tsx";
 import { ddmm } from "./WaistSheet.tsx";
+import { WhySheet } from "./WhySheet.tsx";
 
 type Saved = { weighIn: WeighIn; refKg: number };
 
@@ -43,6 +46,7 @@ export function WeighInSheet({
   const [text, setText] = useState(today && !hidden ? formatNumberVi(today.kg) : "");
   // The range error waits for blur or a submit, so typing "7" on the way to "72,5" stays quiet.
   const [touched, setTouched] = useState(false);
+  const [why, setWhy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Set when the server kept the weight out of the average: it waits for "Đúng, lưu … kg".
@@ -94,7 +98,23 @@ export function WeighInSheet({
   return (
     <ModalSheet label={title} onClose={onClose} focusId="weigh-in-kg">
       <form className="max-h-[85vh] overflow-y-auto" onSubmit={onSubmit} noValidate>
-        <SheetTitle onClose={onClose}>{title}</SheetTitle>
+        <SheetTitle
+          onClose={onClose}
+          action={
+            !question && (
+              <GlassButton
+                prominent
+                type="submit"
+                aria-label="Lưu cân nặng"
+                disabled={kg === null || busy}
+              >
+                <CheckIcon />
+              </GlassButton>
+            )
+          }
+        >
+          {title}
+        </SheetTitle>
         <p className="px-4 pt-2 t-sub text-text-2">
           Cân buổi sáng, sau khi đi vệ sinh và trước khi ăn. Nên cân ít nhất 4 ngày mỗi tuần.
         </p>
@@ -103,19 +123,28 @@ export function WeighInSheet({
             {`Lần cân ngày ${ddmm(stale.day)}${hidden ? "" : ` (${kgText(stale.kg)} kg)`} chưa được tính vào trung bình. Hãy cân lại sáng nay rồi nhập số mới.`}
           </p>
         )}
-        <List strong inset colors={{ strongBgIos: "bg-sheet-card" }}>
-          <ListInput
-            inputId="weigh-in-kg"
-            label={<label htmlFor="weigh-in-kg">Cân nặng (kg)</label>}
+        <List strong inset colors={SHEET_LIST}>
+          <FieldRow
+            id="weigh-in-kg"
+            label="Cân nặng (kg)"
+            placeholder="62,5"
             type="text"
             inputMode="decimal"
             autoComplete="off"
             value={text}
             onBlur={() => setTouched(true)}
-            onChange={(e: { target: HTMLInputElement }) => {
+            onChange={(e) => {
               setText(e.target.value);
               setFarOff(null);
             }}
+          />
+        </List>
+        <List strong inset colors={SHEET_LIST} className="mt-4">
+          <ListItem
+            link
+            chevronMaterial={false}
+            title="Vì sao dùng số trung bình?"
+            onClick={() => setWhy(true)}
           />
         </List>
         {showInvalid && (
@@ -151,11 +180,7 @@ export function WeighInSheet({
                 Cân lại
               </Button>
             </>
-          ) : (
-            <Button large rounded type="submit" className="min-h-11" disabled={kg === null || busy}>
-              Lưu cân nặng
-            </Button>
-          )}
+          ) : null}
           {error && (
             <p role="alert" className="text-center">
               {error}
@@ -163,6 +188,7 @@ export function WeighInSheet({
           )}
         </Block>
       </form>
+      {why && <WhySheet reasons={[{ ruleId: "weight.trend" }]} onClose={() => setWhy(false)} />}
     </ModalSheet>
   );
 }

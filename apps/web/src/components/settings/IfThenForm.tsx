@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Block, Button, List, ListInput } from "konsta/react";
+import { Block, List, ListItem } from "konsta/react";
 import { type FormEvent, useEffect, useState } from "react";
 import { failureText, putJson } from "../../lib/api.ts";
 import { type IfThen, type IfThenPlans, plansQueryOptions } from "../IfThenCard.tsx";
-import { SignpostIcon } from "../icons.tsx";
+import { CheckIcon } from "../icons.tsx";
+import { TabPage } from "../TabPage.tsx";
+import { FieldRow, GlassButton, Section } from "../ui.tsx";
 import { WhySheet } from "../WhySheet.tsx";
-import { SectionTitle } from "./SectionTitle.tsx";
 
 type Pair = { ifText: string; thenText: string };
 type Status = "idle" | "busy" | "saved" | { error: string };
@@ -27,29 +28,22 @@ function toPlan(p: Pair): IfThen | null | undefined {
  */
 export function IfThenForm({ titled = true }: { titled?: boolean }) {
   const { data, isError } = useQuery(plansQueryOptions);
+  const body = data ? (
+    <PlanFields saved={data} titled={titled} />
+  ) : isError ? (
+    <Block>Không tải được kế hoạch. Cần mạng để đổi kế hoạch.</Block>
+  ) : (
+    <Block role="status">Đang tải…</Block>
+  );
+  if (!titled) return body;
   return (
-    <section
-      id="ke-hoach"
-      aria-labelledby={titled ? "ke-hoach-title" : undefined}
-      aria-label={titled ? undefined : "Kế hoạch “nếu… thì…”"}
-    >
-      {titled && (
-        <SectionTitle id="ke-hoach-title" Icon={SignpostIcon} tone="streak">
-          Kế hoạch “nếu… thì…”
-        </SectionTitle>
-      )}
-      {data ? (
-        <PlanFields saved={data} />
-      ) : isError ? (
-        <Block>Không tải được kế hoạch. Cần mạng để đổi kế hoạch.</Block>
-      ) : (
-        <Block role="status">Đang tải…</Block>
-      )}
-    </section>
+    <Section id="ke-hoach-title" title="Kế hoạch “nếu… thì…”" list>
+      {body}
+    </Section>
   );
 }
 
-function PlanFields({ saved }: { saved: IfThenPlans }) {
+function PlanFields({ saved, titled }: { saved: IfThenPlans; titled: boolean }) {
   const queryClient = useQueryClient();
   const [action, setAction] = useState(toPair(saved.action));
   const [coping, setCoping] = useState(toPair(saved.coping));
@@ -93,8 +87,8 @@ function PlanFields({ saved }: { saved: IfThenPlans }) {
     }
   }
 
-  return (
-    <form onSubmit={onSubmit}>
+  const form = (
+    <form id="ke-hoach-form" onSubmit={onSubmit}>
       <Pairs
         legend="Kế hoạch chính"
         id="action"
@@ -109,26 +103,45 @@ function PlanFields({ saved }: { saved: IfThenPlans }) {
         onChange={edit(setCoping)}
         placeholders={["tối đó phải làm muộn", "sáng hôm sau tập buổi ngắn 25 phút"]}
       />
-      <Block>
-        <Button large rounded type="submit" disabled={status === "busy"}>
-          Lưu kế hoạch
-        </Button>
-        <p role="status" className="mt-4 text-center">
+      <Block className="mt-4">
+        <p role="status" className="text-center">
           {status === "saved" && "Đã lưu kế hoạch."}
           {typeof status === "object" && status.error}
         </p>
-        <button
-          type="button"
-          className="mx-auto block min-h-11 py-2 text-ink"
-          onClick={() => setWhyOpen(true)}
-        >
-          Tìm hiểu thêm về kế hoạch “nếu… thì…”
-        </button>
       </Block>
+      <List strong inset className="mt-0">
+        <ListItem
+          link
+          chevronMaterial={false}
+          title="Tìm hiểu thêm về kế hoạch “nếu… thì…”"
+          onClick={() => setWhyOpen(true)}
+        />
+      </List>
       {whyOpen && (
         <WhySheet reasons={[{ ruleId: "habit.if_then" }]} onClose={() => setWhyOpen(false)} />
       )}
     </form>
+  );
+  // The settings page owns its bar: the ✓ saves, as in every pushed form.
+  if (titled) return form;
+  return (
+    <TabPage
+      title="Kế hoạch “nếu… thì…”"
+      back
+      save={
+        <GlassButton
+          prominent
+          type="submit"
+          form="ke-hoach-form"
+          aria-label="Lưu kế hoạch"
+          disabled={status === "busy"}
+        >
+          <CheckIcon />
+        </GlassButton>
+      }
+    >
+      {form}
+    </TabPage>
   );
 }
 
@@ -147,31 +160,29 @@ function Pairs({
 }) {
   return (
     <fieldset>
-      <legend className="px-4 pt-4 pb-1 font-semibold">{legend}</legend>
+      <legend className="px-[calc(var(--margin)+16px)] pt-8 pb-1 t-head text-text-2">
+        {legend}
+      </legend>
       <List strong inset className="mt-2">
-        <ListInput
-          inputId={`${id}-if`}
-          label={<label htmlFor={`${id}-if`}>Nếu</label>}
+        <FieldRow
+          id={`${id}-if`}
+          label="Nếu"
           type="text"
           autoComplete="off"
           placeholder={placeholders[0]}
           maxLength={120}
           value={value.ifText}
-          onChange={(e: { target: HTMLInputElement }) =>
-            onChange({ ...value, ifText: e.target.value })
-          }
+          onChange={(e) => onChange({ ...value, ifText: e.target.value })}
         />
-        <ListInput
-          inputId={`${id}-then`}
-          label={<label htmlFor={`${id}-then`}>thì</label>}
+        <FieldRow
+          id={`${id}-then`}
+          label="thì"
           type="text"
           autoComplete="off"
           placeholder={placeholders[1]}
           maxLength={120}
           value={value.thenText}
-          onChange={(e: { target: HTMLInputElement }) =>
-            onChange({ ...value, thenText: e.target.value })
-          }
+          onChange={(e) => onChange({ ...value, thenText: e.target.value })}
         />
       </List>
     </fieldset>

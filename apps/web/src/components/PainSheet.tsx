@@ -1,9 +1,7 @@
 import { painLight } from "@forge/engine";
 import { Block, Button } from "konsta/react";
-import { CHOICE } from "../lib/classes.ts";
+import { ScalePicker } from "./FinishSheet.tsx";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
-
-const LEVELS = Array.from({ length: 11 }, (_, i) => i);
 
 /** Pain for the set being done (kept as pendingPain until "Xong hiệp"). Render only while open. */
 export function PainSheet({
@@ -31,20 +29,7 @@ export function PainSheet({
       <SheetTitle onClose={onClose}>Đau ở mức nào? (0–10)</SheetTitle>
       <Block>
         <p className="mb-3 t-sub text-text-2">0 là không đau, 10 là đau nhất.</p>
-        <div className="grid grid-cols-6 gap-2">
-          {LEVELS.map((n) => (
-            <Button
-              rounded
-              key={n}
-              tonal={value !== n}
-              colors={CHOICE}
-              aria-pressed={value === n}
-              onClick={() => onPick(n)}
-            >
-              {String(n)}
-            </Button>
-          ))}
-        </div>
+        <ScalePicker legend="Mức đau" from={0} to={10} value={value} onPick={onPick} />
         {red && (
           <div className="mt-4 space-y-2">
             <p className="font-semibold">Nên đổi bài hoặc giảm tạ</p>
