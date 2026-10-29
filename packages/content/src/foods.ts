@@ -97,17 +97,22 @@ export function searchFoods(q: string, limit = 8): { quantity: number; foods: Fo
   return { quantity, foods: hits.slice(0, limit).map((h) => h.food) };
 }
 
-// "," splits parts but not a decimal comma ("1,5 chén cơm").
-const PARTS = /(?<!\d),|,(?!\d)|\+| va | them /;
+// "," splits parts but not a decimal comma ("1,5 chén cơm"). The separator is captured so a part
+// brought in by "thêm" can prefer an add-on dish.
+const PARTS = /((?<!\d),|,(?!\d)|\+| va | them )/;
 
 /**
  * The /food/parse answer without AI: the meal split on ",", "+", "và" and "thêm", the top dish of
- * each part at size M with the amount typed in front of it. Parts without a match are skipped.
+ * each part at size M with the amount typed in front of it. A part after "thêm" ("phở bò thêm
+ * trứng") picks an add-on (category "them": trứng chần, not trứng chiên) when one matches. Parts
+ * without a match are skipped.
  */
 export function guessFoods(text: string): FoodPick[] {
   const picks: FoodPick[] = [];
-  for (const part of normalizeVi(text).split(PARTS)) {
-    const { quantity, foods: [food] = [] } = searchFoods(part, 1);
+  const pieces = normalizeVi(text).split(PARTS);
+  for (let i = 0; i < pieces.length; i += 2) {
+    const { quantity, foods: hits } = searchFoods(pieces[i] ?? "");
+    const food = (pieces[i - 1] === " them " && hits.find((f) => f.category === "them")) || hits[0];
     if (food) picks.push({ foodId: food.id, size: "M", quantity });
   }
   return mergePicks(picks);

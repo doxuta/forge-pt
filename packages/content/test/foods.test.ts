@@ -175,7 +175,9 @@ describe("guessFoods", () => {
     const picks = guessFoods("1 tô phở bò thêm trứng");
     expect(picks[0]).toEqual({ foodId: "pho-bo", size: "M", quantity: 1 });
     expect(picks).toHaveLength(2);
-    expect(normalizeVi(foodById(picks[1]!.foodId)!.nameVi)).toMatch(/^trung/);
+    // "thêm" points at an add-on: the poached egg in the bowl, not a fried egg on rice.
+    expect(picks[1]).toEqual({ foodId: "trung-chan", size: "M", quantity: 1 });
+    expect(guessFoods("trứng")[0]?.foodId).not.toBe("trung-chan");
     expect(guessFoods("2 bánh mì, 1 ly cà phê sữa đá và chuối")).toEqual([
       { foodId: "banh-mi-thit", size: "M", quantity: 2 },
       { foodId: "ca-phe-sua-da", size: "M", quantity: 1 },
