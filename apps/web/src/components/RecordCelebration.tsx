@@ -46,7 +46,13 @@ export function RecordCelebration({ text, onClose }: { text: string | null; onCl
       {text !== null && (
         <div className="flex items-center gap-2 rounded-2xl border-2 border-ink bg-card px-3 py-1 shadow-lg motion-safe:animate-record-pop">
           <p className="flex-1 text-[15px] leading-5 font-semibold">{text}</p>
-          <Button clear inline className="pointer-events-auto min-h-11 shrink-0" onClick={onClose}>
+          <Button
+            rounded
+            clear
+            inline
+            className="pointer-events-auto min-h-11 shrink-0"
+            onClick={onClose}
+          >
             Đóng
           </Button>
         </div>

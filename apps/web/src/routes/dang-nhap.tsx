@@ -27,7 +27,7 @@ function Login() {
     <Page>
       <Navbar title={<h1>Đăng nhập Forge</h1>} />
       <Block>
-        <Button large onClick={onLogin} disabled={busy}>
+        <Button rounded large onClick={onLogin} disabled={busy}>
           Đăng nhập bằng passkey
         </Button>
         {error && (

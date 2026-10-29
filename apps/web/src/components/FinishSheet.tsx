@@ -29,6 +29,7 @@ export function EffortPicker({
       <div className="grid grid-cols-5 gap-2">
         {EFFORTS.map((n) => (
           <Button
+            rounded
             key={n}
             outline={value !== n}
             aria-pressed={value === n}
@@ -105,7 +106,7 @@ export function FinishSheet({
           onChange={setJointPain}
         />
         <Block className="space-y-3">
-          <Button large disabled={srpe === null || status === "busy"} onClick={save}>
+          <Button rounded large disabled={srpe === null || status === "busy"} onClick={save}>
             Lưu buổi tập
           </Button>
           {status === "error" && (
@@ -113,7 +114,7 @@ export function FinishSheet({
               Không lưu được buổi tập. Thử lại.
             </p>
           )}
-          <Button clear onClick={onClose}>
+          <Button rounded clear onClick={onClose}>
             Quay lại
           </Button>
         </Block>

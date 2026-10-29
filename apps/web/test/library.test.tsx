@@ -22,13 +22,20 @@ it("sorts every card into five topics, and opens one from each list", async () =
   ).toBeInTheDocument();
   const grid = screen.getByRole("list", { name: "Chủ đề" });
   const tiles = within(grid).getAllByRole("link");
-  expect(tiles.map((a) => a.textContent?.replace(/\d+ thẻ$/, ""))).toEqual([
+  // Each tile: the label, a one-line teaser, the count.
+  expect(tiles.map((a) => a.querySelector("span > span")?.textContent)).toEqual([
     "Tập luyện",
     "Dinh dưỡng",
     "Thói quen",
     "Kỹ thuật và an toàn",
     "Cân nặng và cơ thể",
   ]);
+  expect(within(grid).getByRole("link", { name: /^Dinh dưỡng/ })).toHaveTextContent(
+    "Calo, đạm và chỉ tiêu mỗi ngày.",
+  );
+  // Today's reading card leads the page, in its topic's colour.
+  const featured = screen.getByRole("region", { name: /./ });
+  expect(within(featured).getByRole("button", { name: "Đọc tiếp" })).toBeInTheDocument();
   // Every card is in exactly one topic: the counts add up to all 106.
   const counts = tiles.map((a) => Number(a.textContent?.match(/(\d+) thẻ$/)?.[1]));
   expect(counts.reduce((a, b) => a + b, 0)).toBe(106);

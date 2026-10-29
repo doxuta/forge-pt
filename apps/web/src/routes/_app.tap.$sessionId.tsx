@@ -98,6 +98,37 @@ function viewOf(a: ActiveSession, item: PlannedExercise): ItemView {
 }
 
 const setKey = (itemKey: string, i: number) => `${itemKey}:${i}`;
+/**
+ * "Bài 2/7" and a segment per exercise: full once all its sets are logged, the current one marked.
+ * Words carry the count; the colours only repeat it.
+ */
+function ExerciseStrip({ a, currentKey }: { a: ActiveSession; currentKey: string | null }) {
+  const items = a.plan.exercises;
+  const doneAll = (item: (typeof items)[number]) =>
+    item.sets.every((_, i) => logOf(a, item.itemKey, i));
+  const at = items.findIndex((item) => item.itemKey === currentKey);
+  const shown = at >= 0 ? at + 1 : items.filter(doneAll).length;
+  return (
+    <div className="px-4 pt-3">
+      <p className="text-[15px] leading-5 font-semibold">{`Bài ${shown}/${items.length}`}</p>
+      <div aria-hidden="true" className="mt-1.5 flex gap-1">
+        {items.map((item) => (
+          <span
+            key={item.itemKey}
+            className={`h-1.5 flex-1 rounded-full ${
+              doneAll(item)
+                ? "bg-workout"
+                : item.itemKey === currentKey
+                  ? "bg-workout/50"
+                  : "bg-workout/15 dark:bg-workout/25"
+            }`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const logOf = (a: ActiveSession, itemKey: string, i: number) =>
   a.logs.find((l) => l.itemKey === itemKey && l.setIndex === i);
 
@@ -530,6 +561,7 @@ function Player({
     <>
       <Page>
         <Navbar title={<h1>{a.plan.nameVi}</h1>} />
+        <ExerciseStrip a={a} currentKey={current?.view.item.itemKey ?? null} />
         {a.plan.exercises.map((item) => {
           const view = viewOf(a, item);
           const name = view.ex?.nameVi ?? view.exerciseId;
@@ -557,10 +589,10 @@ function Player({
               )}
               {isCurrent && (
                 <div className="mt-2 flex gap-2 px-4">
-                  <Button outline className="min-h-11" onClick={() => setSheet("swap")}>
+                  <Button rounded outline className="min-h-11" onClick={() => setSheet("swap")}>
                     Đổi bài
                   </Button>
-                  <Button outline className="min-h-11" onClick={() => setSheet("pain")}>
+                  <Button rounded outline className="min-h-11" onClick={() => setSheet("pain")}>
                     Báo đau
                   </Button>
                 </div>
@@ -597,7 +629,7 @@ function Player({
             </p>
           )}
           {!current && <p className="text-center">Đã xong mọi hiệp.</p>}
-          <Button large onClick={() => setSheet("finish")}>
+          <Button rounded large onClick={() => setSheet("finish")}>
             Kết thúc buổi
           </Button>
         </Block>

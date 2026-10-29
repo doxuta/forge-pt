@@ -19,6 +19,7 @@ export function EmergencyStop({ onStop }: { onStop: () => Promise<void> }) {
   return (
     <>
       <Button
+        rounded
         large
         outline
         className="text-red-700 dark:text-red-400"
@@ -38,7 +39,7 @@ export function EmergencyStop({ onStop }: { onStop: () => Promise<void> }) {
             >
               Gọi 115
             </a>
-            <Button large outline disabled={status === "busy"} onClick={stop}>
+            <Button rounded large outline disabled={status === "busy"} onClick={stop}>
               Dừng buổi tập
             </Button>
             {status === "error" && (
@@ -46,7 +47,7 @@ export function EmergencyStop({ onStop }: { onStop: () => Promise<void> }) {
                 Không dừng được buổi tập. Thử lại.
               </p>
             )}
-            <Button clear onClick={() => setOpen(false)}>
+            <Button rounded clear onClick={() => setOpen(false)}>
               Quay lại
             </Button>
           </Block>

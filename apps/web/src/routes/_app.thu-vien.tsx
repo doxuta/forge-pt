@@ -3,6 +3,7 @@ import { ALL_RULE_IDS } from "@forge/engine";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { type ComponentProps, type ComponentType, useState } from "react";
 import {
+  BookIcon,
   ChevronRightIcon,
   DumbbellIcon,
   FlameIcon,
@@ -11,7 +12,15 @@ import {
   TargetIcon,
 } from "../components/icons.tsx";
 import { TabPage } from "../components/TabPage.tsx";
-import { IconDisc, Panel, type Tone } from "../components/ui.tsx";
+import {
+  IconDisc,
+  IconTile,
+  Panel,
+  TONE_DEEP_TEXT,
+  TONE_HERO,
+  TONE_TEXT,
+  type Tone,
+} from "../components/ui.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 
 type Icon = ComponentType<{ className?: string }>;
@@ -24,6 +33,8 @@ type Icon = ComponentType<{ className?: string }>;
 const TOPICS: Array<{
   key: string;
   label: string;
+  /** One line under the label: what the topic answers. */
+  teaser: string;
   tone: Tone;
   Icon: Icon;
   rules: string[];
@@ -32,6 +43,7 @@ const TOPICS: Array<{
   {
     key: "tap-luyen",
     label: "Tập luyện",
+    teaser: "Chọn bài, tăng tạ, nghỉ bao lâu.",
     tone: "workout",
     Icon: DumbbellIcon,
     rules: [
@@ -54,6 +66,7 @@ const TOPICS: Array<{
   {
     key: "dinh-duong",
     label: "Dinh dưỡng",
+    teaser: "Calo, đạm và chỉ tiêu mỗi ngày.",
     tone: "kcal",
     Icon: MealIcon,
     rules: ["energy", "protein", "macros", "safety", "checkin"],
@@ -62,6 +75,7 @@ const TOPICS: Array<{
   {
     key: "thoi-quen",
     label: "Thói quen",
+    teaser: "Giữ nhịp tập, ngủ đủ, nhắc nhở.",
     tone: "streak",
     Icon: FlameIcon,
     rules: ["habit"],
@@ -70,6 +84,7 @@ const TOPICS: Array<{
   {
     key: "ky-thuat",
     label: "Kỹ thuật và an toàn",
+    teaser: "Tập đúng tư thế, đổi bài khi đau.",
     tone: "protein",
     Icon: TargetIcon,
     rules: ["pain", "swap", "equipment", "screening"],
@@ -78,6 +93,7 @@ const TOPICS: Array<{
   {
     key: "can-nang",
     label: "Cân nặng và cơ thể",
+    teaser: "Cân lúc nào, đọc số thế nào.",
     tone: "weight",
     Icon: ScaleIcon,
     rules: [
@@ -105,6 +121,21 @@ export const Route = createFileRoute("/_app/thu-vien")({
   component: Library,
 });
 
+// Literal class names, so Tailwind finds them: each topic's tile is tinted in its colour.
+const TILE_TINT: Record<Tone, string> = {
+  kcal: "bg-kcal/12 dark:bg-kcal/20",
+  protein: "bg-protein/12 dark:bg-protein/20",
+  workout: "bg-workout/12 dark:bg-workout/20",
+  weight: "bg-weight/12 dark:bg-weight/20",
+  streak: "bg-streak/12 dark:bg-streak/20",
+};
+
+/** A reading card for today: the same one all day, the next one tomorrow. */
+function cardOfTheDay() {
+  const day = Math.floor(Date.now() / 86_400_000);
+  return TOPIC_CARDS[day % TOPIC_CARDS.length];
+}
+
 // iOS list rows: a title and a chevron, 44 px tall, a hairline between rows.
 const ROW = "flex min-h-11 w-full items-center gap-2 py-2.5 text-left text-[17px] leading-[22px]";
 
@@ -123,34 +154,69 @@ function Library() {
       {topic ? (
         <TopicCards topic={topic} onOpen={setWhy} />
       ) : (
-        <ul aria-label="Chủ đề" className="card-in mx-safe-4 my-3 grid grid-cols-2 gap-3">
-          {TOPICS.map((t, i) => {
-            const count =
-              RULE_CARDS.filter((c) => topicOfRule(c.ruleId) === t).length +
-              TOPIC_CARDS.filter((c) => topicOfReading(c.topicId) === t).length;
-            return (
-              // The odd last tile takes the whole row.
-              <li key={t.key} className={i === TOPICS.length - 1 ? "col-span-2" : undefined}>
-                <Link
-                  to="/thu-vien"
-                  search={{ chuDe: t.key }}
-                  className="flex h-full min-h-28 flex-col justify-between gap-3 rounded-[20px] bg-card p-4 active:scale-[0.98] motion-safe:transition-transform"
-                >
-                  <IconDisc Icon={t.Icon} tone={t.tone} size="lg" />
-                  <span>
-                    <span className="block text-[17px] leading-[22px] font-semibold">
-                      {t.label}
+        <>
+          <Featured onOpen={setWhy} />
+          <ul aria-label="Chủ đề" className="card-in mx-safe-4 my-3 grid grid-cols-2 gap-3">
+            {TOPICS.map((t, i) => {
+              const count =
+                RULE_CARDS.filter((c) => topicOfRule(c.ruleId) === t).length +
+                TOPIC_CARDS.filter((c) => topicOfReading(c.topicId) === t).length;
+              return (
+                // The odd last tile takes the whole row.
+                <li key={t.key} className={i === TOPICS.length - 1 ? "col-span-2" : undefined}>
+                  <Link
+                    to="/thu-vien"
+                    search={{ chuDe: t.key }}
+                    // Top-aligned: a label that wraps grows the tile down, never pushes its title up.
+                    className={`flex h-full min-h-28 flex-col justify-start gap-3 rounded-[20px] p-4 active:scale-[0.98] motion-safe:transition-transform ${TILE_TINT[t.tone]}`}
+                  >
+                    <IconTile Icon={t.Icon} tone={t.tone} size="lg" />
+                    <span>
+                      <span className="block text-[17px] leading-[22px] font-semibold">
+                        {t.label}
+                      </span>
+                      {/* Text colour, not text-2: grey on the light tint falls under 4.5:1. */}
+                      <span className="mt-0.5 block text-[13px] leading-[18px]">{t.teaser}</span>
+                      <span className="mt-1 block text-[13px] leading-[18px] font-semibold">{`${count} thẻ`}</span>
                     </span>
-                    <span className="block text-[13px] leading-[18px] text-text-2">{`${count} thẻ`}</span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
       {why && <WhySheet reasons={why.reasons} topics={why.topics} onClose={() => setWhy(null)} />}
     </TabPage>
+  );
+}
+
+/** Today's reading card as a hero in its topic's colour, with "Đọc tiếp". */
+function Featured({ onOpen }: { onOpen: (why: Why) => void }) {
+  const card = cardOfTheDay();
+  if (!card) return null;
+  const t = topicOfReading(card.topicId) ?? TOPICS[0];
+  if (!t) return null;
+  return (
+    <section
+      aria-labelledby="thu-vien-hom-nay"
+      className={`card-in mx-safe-4 my-3 rounded-[20px] bg-gradient-to-br p-4 text-white ${TONE_HERO[t.tone]}`}
+    >
+      <p className="flex items-center gap-2 text-[13px] leading-[18px] font-semibold uppercase">
+        <t.Icon className="size-4" />
+        {`Bài đọc hôm nay · ${t.label}`}
+      </p>
+      <h2 id="thu-vien-hom-nay" className="mt-2 text-[22px] leading-7 font-bold">
+        {card.titleVi}
+      </h2>
+      <button
+        type="button"
+        className={`mt-4 min-h-11 rounded-full bg-white px-5 text-[17px] font-semibold ${TONE_DEEP_TEXT[t.tone]}`}
+        onClick={() => onOpen({ reasons: [], topics: [card.topicId] })}
+      >
+        Đọc tiếp
+      </button>
+    </section>
   );
 }
 
@@ -164,7 +230,12 @@ function TopicCards({
 }) {
   const rules = RULE_CARDS.filter((c) => topicOfRule(c.ruleId) === topic);
   const reading = TOPIC_CARDS.filter((c) => topicOfReading(c.topicId) === topic);
-  const list = (id: string, title: string, rows: Array<{ key: string; title: string; why: Why }>) =>
+  const list = (
+    id: string,
+    title: string,
+    RowIcon: Icon,
+    rows: Array<{ key: string; title: string; why: Why }>,
+  ) =>
     rows.length > 0 && (
       <Panel aria-labelledby={id}>
         <div className="flex items-center gap-2.5">
@@ -177,6 +248,12 @@ function TopicCards({
           {rows.map((r) => (
             <li key={r.key}>
               <button type="button" className={ROW} onClick={() => onOpen(r.why)}>
+                <span
+                  aria-hidden="true"
+                  className={`flex size-7 shrink-0 items-center justify-center rounded-full ${TILE_TINT[topic.tone]} ${TONE_TEXT[topic.tone]}`}
+                >
+                  <RowIcon className="size-4" />
+                </span>
                 <span className="min-w-0 flex-1">{r.title}</span>
                 <ChevronRightIcon className="size-4 shrink-0 text-text-2/60" />
               </button>
@@ -190,6 +267,7 @@ function TopicCards({
       {list(
         "thu-vien-quy-tac",
         "Forge làm thế nào",
+        topic.Icon,
         rules.map((c) => ({
           key: c.ruleId,
           title: c.titleVi,
@@ -199,6 +277,7 @@ function TopicCards({
       {list(
         "thu-vien-doc-them",
         "Đọc thêm",
+        BookIcon,
         reading.map((t) => ({
           key: t.topicId,
           title: t.titleVi,

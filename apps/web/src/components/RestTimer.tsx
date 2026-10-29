@@ -53,7 +53,7 @@ export function RestTimer({
       >
         {`Nghỉ ${two(Math.floor(left / 60))}:${two(left % 60)}`}
       </p>
-      <Button clear inline className="min-h-11" onClick={onSkip}>
+      <Button rounded clear inline className="min-h-11" onClick={onSkip}>
         Bỏ qua nghỉ
       </Button>
     </div>

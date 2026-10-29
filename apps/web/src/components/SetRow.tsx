@@ -1,5 +1,6 @@
 import { formatNumberVi as formatKg, type PlannedSet, type Reason } from "@forge/engine";
 import { Button, List, ListInput, Segmented, SegmentedButton } from "konsta/react";
+import { CheckIcon } from "./icons.tsx";
 
 /** "external" shows kg and RIR, "bodyweight" hides kg, "plyo" hides kg and RIR. */
 export type LoadKind = "external" | "bodyweight" | "plyo";
@@ -42,10 +43,21 @@ export function SetRow({
 }: Props) {
   const [lo, hi] = planned.targetReps;
   return (
-    <li className="border-b border-separator px-4 py-3 last:border-0">
+    <li
+      className={`border-b border-separator px-4 py-3 first:rounded-t-[20px] last:rounded-b-[20px] last:border-0 ${done ? "bg-workout/10 dark:bg-workout/20" : ""}`}
+    >
       <p className="text-[13px] font-semibold text-text-2">Hiệp {index + 1}</p>
       {done ? (
-        <p className="font-medium">{doneText(done)}</p>
+        <p className="flex items-center gap-2 font-medium">
+          {/* A done set reads at a glance: a green check on the workout tint. */}
+          <span
+            aria-hidden="true"
+            className="flex size-6 shrink-0 items-center justify-center rounded-full bg-protein-tile text-white"
+          >
+            <CheckIcon className="size-4" />
+          </span>
+          {doneText(done)}
+        </p>
       ) : (
         <>
           <p>
@@ -158,6 +170,7 @@ function SetInputs({
         </p>
       )}
       <Button
+        rounded
         large
         disabled={!canDone}
         onClick={onDone}

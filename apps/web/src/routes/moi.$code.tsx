@@ -56,7 +56,7 @@ function Invite() {
             />
           </List>
           <Block>
-            <Button large type="submit" disabled={busy || !displayName.trim()}>
+            <Button rounded large type="submit" disabled={busy || !displayName.trim()}>
               Tạo passkey và bắt đầu
             </Button>
           </Block>

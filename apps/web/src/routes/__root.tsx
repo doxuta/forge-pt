@@ -50,7 +50,7 @@ function RootError() {
         <Block>Không tải được trang. Kiểm tra kết nối mạng rồi thử lại.</Block>
         <Block>
           {/* invalidate re-runs the failed loaders and resets this error boundary. */}
-          <Button large className="mb-4" onClick={() => void router.invalidate()}>
+          <Button rounded large className="mb-4" onClick={() => void router.invalidate()}>
             Thử lại
           </Button>
           <HomeLink />

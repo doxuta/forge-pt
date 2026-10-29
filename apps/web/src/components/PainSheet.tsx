@@ -33,6 +33,7 @@ export function PainSheet({
         <div className="grid grid-cols-6 gap-2">
           {LEVELS.map((n) => (
             <Button
+              rounded
               key={n}
               outline={value !== n}
               aria-pressed={value === n}
@@ -45,16 +46,16 @@ export function PainSheet({
         {red && (
           <div className="mt-4 space-y-2">
             <p className="font-semibold">Nên đổi bài hoặc giảm tạ</p>
-            <Button large onClick={onSwap}>
+            <Button rounded large onClick={onSwap}>
               Đổi bài
             </Button>
-            <Button large outline disabled={!canReduce} onClick={onReduce}>
+            <Button rounded large outline disabled={!canReduce} onClick={onReduce}>
               Giảm 10%
             </Button>
             {!canReduce && reduceNote && <p className="text-[15px] text-text-2">{reduceNote}</p>}
           </div>
         )}
-        <Button clear className="mt-3" onClick={onClose}>
+        <Button rounded clear className="mt-3" onClick={onClose}>
           Đóng
         </Button>
       </Block>

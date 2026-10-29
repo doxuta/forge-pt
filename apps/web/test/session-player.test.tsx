@@ -472,6 +472,18 @@ it("keeps pain picked just before a fast Xong hiệp", async () => {
   });
 });
 
+it("counts the exercises at the top and marks a done set", async () => {
+  await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  expect(screen.getByText("Bài 1/1")).toBeInTheDocument();
+  type(repsInput(), "8");
+  pickRir("2");
+  fireEvent.click(doneButton());
+  const done = await screen.findByText("Xong: 80 kg × 8 · còn dư 2 lần");
+  // A check before the text, on the workout tint of the row.
+  expect(done.querySelector("svg")).not.toBeNull();
+  expect(done.closest("li")?.className).toContain("bg-workout/10");
+});
+
 it("hides kg for bodyweight lifts and kg and RIR for plyometrics", async () => {
   const { db } = await open(
     planOf([

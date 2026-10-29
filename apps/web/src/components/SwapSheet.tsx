@@ -35,7 +35,7 @@ export function SwapSheet({
         </List>
       )}
       <Block>
-        <Button clear onClick={onClose}>
+        <Button rounded clear onClick={onClose}>
           Đóng
         </Button>
       </Block>

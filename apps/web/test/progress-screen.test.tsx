@@ -285,10 +285,12 @@ it("does not draw an empty chart for a lift with one session (UX-1)", async () =
   });
   const strength = await screen.findByRole("region", { name: "Sức mạnh" });
   expect(within(strength).getByText("80")).toBeInTheDocument();
-  expect(within(strength).queryByRole("img")).not.toBeInTheDocument();
+  // No chart yet: the session so far as a dot, and how many more it needs.
+  expect(within(strength).queryByRole("img", { name: /^Sức nâng tối đa/ })).toBeNull();
   expect(
-    within(strength).getByText("Tập thêm bài này vài buổi để vẽ biểu đồ."),
+    within(strength).getByRole("img", { name: "Đã có 1 buổi, cần 2 buổi để vẽ biểu đồ" }),
   ).toBeInTheDocument();
+  expect(within(strength).getByText("Cần thêm 1 buổi để vẽ biểu đồ")).toBeInTheDocument();
 });
 
 it("explains the strength range and says when the next load is still to find", async () => {

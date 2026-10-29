@@ -1,3 +1,4 @@
+import { imagesFor } from "@forge/content";
 import {
   type BmiBand,
   daysBetween,
@@ -386,14 +387,32 @@ function WaistBody({ data }: { data: ProgressView }) {
   );
 }
 
+/** Sessions of a lift before its chart is drawn: one point is a dot, two make a line. */
+const CHART_SESSIONS = 2;
+
 function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
   const first = lift.points[0];
   const last = lift.points.at(-1);
   const { next } = lift;
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const photo = imagesFor(lift.exerciseId)[0];
+  const missing = CHART_SESSIONS - lift.points.length;
   return (
     <div className="py-3">
       <div className="flex items-start justify-between gap-3">
-        <h3 className="min-w-0 text-[17px] leading-[22px] font-semibold">{lift.nameVi}</h3>
+        {photo && !photoFailed && (
+          <img
+            src={photo}
+            alt=""
+            loading="lazy"
+            crossOrigin="anonymous"
+            width={48}
+            height={36}
+            className="h-9 w-12 shrink-0 rounded-lg bg-white object-contain"
+            onError={() => setPhotoFailed(true)}
+          />
+        )}
+        <h3 className="min-w-0 flex-1 text-[17px] leading-[22px] font-semibold">{lift.nameVi}</h3>
         <button
           type="button"
           className="-my-2 shrink-0 px-2 py-3 text-[15px] text-ink underline"
@@ -424,7 +443,25 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
               ]}
             />
           ) : (
-            <p className="mt-1 text-[15px]">Tập thêm bài này vài buổi để vẽ biểu đồ.</p>
+            // Before the chart: the sessions so far as dots, and how many more it needs.
+            <div className="mt-2 flex items-center gap-3">
+              <span
+                role="img"
+                aria-label={`Đã có ${lift.points.length} buổi, cần ${CHART_SESSIONS} buổi để vẽ biểu đồ`}
+                className="flex gap-1.5"
+              >
+                {Array.from({ length: CHART_SESSIONS }, (_, i) => (
+                  <span
+                    // biome-ignore lint/suspicious/noArrayIndexKey: fixed slots.
+                    key={i}
+                    className={`size-3 rounded-full ${i < lift.points.length ? "bg-workout" : "border-2 border-workout/40"}`}
+                  />
+                ))}
+              </span>
+              <span className="rounded-full bg-workout/12 px-3 py-1 text-[13px] leading-[18px] font-semibold text-text dark:bg-workout/25">
+                {`Cần thêm ${missing} buổi để vẽ biểu đồ`}
+              </span>
+            </div>
           )}
         </>
       )}

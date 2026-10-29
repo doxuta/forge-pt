@@ -162,6 +162,7 @@ export function CheckinBlock() {
             <div className="clear-both flex gap-2">
               {ANSWERS.map(([answer, label]) => (
                 <Button
+                  rounded
                   key={answer}
                   type="button"
                   className="min-h-11 flex-1"

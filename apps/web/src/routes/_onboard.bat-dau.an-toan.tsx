@@ -95,7 +95,7 @@ function Screening() {
   }
 
   const attest = sent && (
-    <Button large className="mb-4" disabled={busy} onClick={() => send(sent.answers, true)}>
+    <Button rounded large className="mb-4" disabled={busy} onClick={() => send(sent.answers, true)}>
       Bác sĩ đã đồng ý
     </Button>
   );
@@ -133,7 +133,7 @@ function Screening() {
             />
           ))}
           <Block>
-            <Button large type="submit" disabled={!answers || busy}>
+            <Button rounded large type="submit" disabled={!answers || busy}>
               Xem kết quả
             </Button>
           </Block>
@@ -160,7 +160,7 @@ function Screening() {
         <Block>
           <p className="mb-4">{MODERATE_ONLY}</p>
           {attest}
-          <Button large outline disabled={busy} onClick={() => void next()}>
+          <Button rounded large outline disabled={busy} onClick={() => void next()}>
             Tiếp tục
           </Button>
         </Block>
