@@ -262,21 +262,23 @@ function Gauge({
   min,
   max,
   stops,
-  marker,
 }: {
   label: string;
   value: number;
   level: string;
   min: number;
   max: number;
-  /** Upper edges of the scale's parts, each with its colour class. */
-  stops: Array<[edge: number, colour: string]>;
-  /** A line on the scale, e.g. the 0.5 to stay under. */
-  marker?: number;
+  /** Upper edges of the scale's parts, each with its colour class and the zone's name. */
+  stops: Array<[edge: number, colour: string, name: string]>;
 }) {
   const at = (v: number) =>
     `${Math.round(((Math.min(Math.max(v, min), max) - min) / (max - min)) * 1000) / 10}%`;
   let from = min;
+  const parts = stops.map(([edge, colour, name]) => {
+    const width = ((Math.min(edge, max) - from) / (max - min)) * 100;
+    from = Math.min(edge, max);
+    return [edge, colour, name, width] as const;
+  });
   return (
     <div>
       <p className="t-foot font-semibold text-text-2">{label}</p>
@@ -284,24 +286,26 @@ function Gauge({
       <p className="t-sub">{level}</p>
       <div aria-hidden="true" className="relative mt-3 h-2">
         <div className="flex h-full gap-0.5 overflow-hidden rounded-full">
-          {stops.map(([edge, colour]) => {
-            const width = ((Math.min(edge, max) - from) / (max - min)) * 100;
-            from = Math.min(edge, max);
-            return (
-              <span key={edge} className={`h-full ${colour}`} style={{ width: `${width}%` }} />
-            );
-          })}
+          {parts.map(([edge, colour, , width]) => (
+            <span key={edge} className={`h-full ${colour}`} style={{ width: `${width}%` }} />
+          ))}
         </div>
-        {marker !== undefined && (
-          <span
-            className="absolute -top-1 h-4 w-0.5 rounded-full bg-text-2"
-            style={{ left: at(marker) }}
-          />
-        )}
         <span
           className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-card bg-text"
           style={{ left: at(value) }}
         />
+      </div>
+      {/* Each zone named under its own stretch of the bar, so the colours read without a key. */}
+      <div aria-hidden="true" className="mt-1.5 flex gap-0.5 t-cap2 text-text-2">
+        {parts.map(([edge, , name, width]) => (
+          <span
+            key={edge}
+            className="min-w-0 text-center leading-tight"
+            style={{ width: `${width}%` }}
+          >
+            {name}
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -317,11 +321,12 @@ function BodyGauges({ data }: { data: ProgressView }) {
         level={BMI_BAND_VI[bmiBand]}
         min={15}
         max={35}
+        // The Asian cut-offs Forge's bands use (WHO 2004): 18,5 / 23 / 25.
         stops={[
-          [18.5, "bg-body/35"],
-          [23, "bg-body"],
-          [25, "bg-body/35"],
-          [35, "bg-body/35"],
+          [18.5, "bg-zone-low", "Thiếu cân"],
+          [23, "bg-zone-ok", "Bình thường"],
+          [25, "bg-zone-watch", "Thừa cân"],
+          [35, "bg-zone-high", "Béo phì"],
         ]}
       />
       {whtr === null ? (
@@ -337,11 +342,10 @@ function BodyGauges({ data }: { data: ProgressView }) {
           min={0.35}
           max={0.7}
           stops={[
-            [0.5, "bg-body"],
-            [0.6, "bg-body/35"],
-            [0.7, "bg-body/35"],
+            [0.5, "bg-zone-ok", "Tốt"],
+            [0.6, "bg-zone-watch", "Nên giảm"],
+            [0.7, "bg-zone-high", "Cao"],
           ]}
-          marker={0.5}
         />
       )}
     </div>
