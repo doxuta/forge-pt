@@ -51,8 +51,11 @@ function Metric({
           {value}
         </span>
         <span className="block text-[15px] leading-5 font-semibold text-text/65">{unit}</span>
-        {/* Balanced: "Đủ chỉ tiêu / hôm nay" rather than one word alone on the second line. */}
-        {left && <span className="block text-[15px] leading-5 text-balance">{left}</span>}
+        {/* Always there, a line high: the card keeps its height while the numbers load, so the
+            session card below never jumps under a thumb. Balanced when a long line wraps. */}
+        <span data-testid="ring-left" className="block min-h-5 text-[15px] leading-5 text-balance">
+          {left ?? "\u00a0"}
+        </span>
       </dd>
     </div>
   );

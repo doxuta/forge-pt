@@ -544,6 +544,40 @@ it("adds a dish that is not in the list exactly as typed", async () => {
   expect(await within(await ringsCard()).findByText("650")).toBeInTheDocument();
 });
 
+it("reads calories typed the Vietnamese way, with a dot between the thousands", async () => {
+  openToday();
+  const sheet = await openSheet();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Tự nhập" }));
+  fireEvent.change(within(sheet).getByLabelText("Tên món"), { target: { value: "Lẩu nhà" } });
+  fireEvent.change(within(sheet).getByLabelText("Calo (kcal)"), { target: { value: "1.200" } });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm món" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(await queued()).toEqual([
+    expect.objectContaining({ op: "food.log", name: "Lẩu nhà", kcal: 1200, proteinG: 0 }),
+  ]);
+});
+
+it("keeps the rings card's height while today's numbers load", async () => {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { fetchMock } = openToday();
+  const plain = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input, init) => {
+    if (["/api/food/today", "/api/targets/today"].includes(pathOf(input))) await gate;
+    return plain(input, init);
+  });
+  const card = await ringsCard();
+  // Both "what is left" lines hold their place, a line high, before there is anything to say.
+  const slots = within(card).getAllByTestId("ring-left");
+  expect(slots.map((s) => s.textContent)).toEqual(["\u00a0", "\u00a0"]);
+  for (const slot of slots) expect(slot).toHaveClass("min-h-5");
+  release();
+  expect(await within(card).findByText("Còn 2.360 kcal")).toBe(slots[0]);
+  expect(within(card).getByText("Còn 160 g đạm")).toBe(slots[1]);
+});
+
 it("lists today's dishes by meal and deletes one with Hoàn tác", async () => {
   const pho = eaten(dish("pho-bo", "L"), "07:30");
   const coffee = eaten(dish("ca-phe-sua-da"), "09:00");

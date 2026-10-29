@@ -255,7 +255,11 @@ function OwnDish({
 
   const cleanName = name.normalize("NFC").trim();
   const nameOk = cleanName.length >= 1 && cleanName.length <= 60;
-  const kcalN = /^\d{1,4}$/.test(kcal.trim()) ? Number(kcal.trim()) : null;
+  // "650", "1200" or "1.200": a dot only ever groups thousands here.
+  const kcalText = kcal.trim();
+  const kcalN = /^(?:\d{1,4}|\d{1,2}\.\d{3})$/.test(kcalText)
+    ? Number(kcalText.replace(".", ""))
+    : null;
   const kcalOk = kcalN !== null && kcalN <= 3000;
   // Empty means "not known": 0 g. A decimal comma works ("30,5").
   const proteinText = protein.trim();
