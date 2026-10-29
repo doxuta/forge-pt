@@ -1,5 +1,5 @@
 import { explainTopic } from "@forge/content";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { WhySheet } from "../src/components/WhySheet.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -12,7 +12,7 @@ function signIn() {
   localStorage.setItem("forge.hasProfile.u1", "1");
 }
 
-it("lists every card and opens one", async () => {
+it("sorts every card into five topics, and opens one from each list", async () => {
   signIn();
   // Only the login check answers: the library itself needs no network.
   mockFetch({ "/api/me": [200, { user: OWNER }] });
@@ -20,16 +20,23 @@ it("lists every card and opens one", async () => {
   expect(
     await screen.findByRole("heading", { level: 1, name: "Thư viện “Vì sao?”" }),
   ).toBeInTheDocument();
-  const rules = screen.getByRole("region", { name: "Quy tắc Forge đang dùng" });
-  const topics = screen.getByRole("region", { name: "Đọc thêm" });
-  const buttons = [
-    ...within(rules).getAllByRole("button"),
-    ...within(topics).getAllByRole("button"),
-  ];
-  expect(buttons).toHaveLength(106);
-  for (const b of buttons) expect(b.className).toContain("min-h-11");
-  expect(within(topics).getByRole("heading", { name: "Thói quen" })).toBeInTheDocument();
+  const grid = screen.getByRole("list", { name: "Chủ đề" });
+  const tiles = within(grid).getAllByRole("link");
+  expect(tiles.map((a) => a.textContent?.replace(/\d+ thẻ$/, ""))).toEqual([
+    "Tập luyện",
+    "Dinh dưỡng",
+    "Thói quen",
+    "Kỹ thuật và an toàn",
+    "Cân nặng và cơ thể",
+  ]);
+  // Every card is in exactly one topic: the counts add up to all 106.
+  const counts = tiles.map((a) => Number(a.textContent?.match(/(\d+) thẻ$/)?.[1]));
+  expect(counts.reduce((a, b) => a + b, 0)).toBe(106);
 
+  fireEvent.click(within(grid).getByRole("link", { name: /^Dinh dưỡng/ }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Dinh dưỡng" })).toBeInTheDocument();
+  const rules = screen.getByRole("region", { name: "Forge làm thế nào" });
+  for (const b of within(rules).getAllByRole("button")) expect(b.className).toContain("min-h-11");
   fireEvent.click(within(rules).getByRole("button", { name: "Đạm mỗi ngày" }));
   let sheet = await screen.findByRole("dialog", { name: "Vì sao?" });
   expect(
@@ -42,8 +49,11 @@ it("lists every card and opens one", async () => {
   ).toBe(true);
   fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  cleanup();
 
-  fireEvent.click(within(topics).getByRole("button", { name: "Bao lâu thì thành thói quen" }));
+  renderAt("/thu-vien?chuDe=thoi-quen");
+  const reading = await screen.findByRole("region", { name: "Đọc thêm" });
+  fireEvent.click(within(reading).getByRole("button", { name: "Bao lâu thì thành thói quen" }));
   sheet = await screen.findByRole("dialog", { name: "Vì sao?" });
   expect(within(sheet).getByText("Bao lâu thì thành thói quen")).toBeInTheDocument();
   for (const s of explainTopic("edu.habit.time_to_form")?.sources ?? [])

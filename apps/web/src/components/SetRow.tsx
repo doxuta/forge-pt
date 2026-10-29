@@ -43,7 +43,7 @@ export function SetRow({
   const [lo, hi] = planned.targetReps;
   return (
     <li className="border-b border-separator px-4 py-3 last:border-0">
-      <p className="text-sm opacity-70">Hiệp {index + 1}</p>
+      <p className="text-[13px] font-semibold text-text-2">Hiệp {index + 1}</p>
       {done ? (
         <p className="font-medium">{doneText(done)}</p>
       ) : (
@@ -51,18 +51,18 @@ export function SetRow({
           <p>
             {planned.targetRir === null
               ? `${lo}–${hi} lần`
-              : `${lo}–${hi} lần · còn ${planned.targetRir}`}
+              : `${lo}–${hi} lần · còn dư ${planned.targetRir} lần`}
           </p>
           {kind === "external" && loadKg !== null && (
             <p className="font-semibold">{`${formatKg(loadKg)} kg`}</p>
           )}
           {kind === "external" && loadKg === null && form && (
-            <p className="text-sm">
+            <p className="text-[15px] text-text-2">
               {`Chưa có mức tạ cho bài này. Chọn mức tạ mà bạn làm được ${lo}–${hi} lần và còn khoảng 3 lần nữa là hết sức.`}
             </p>
           )}
           {adjustedFrom !== null && loadKg !== null && (
-            <p className="text-sm">
+            <p className="text-[15px] text-text-2">
               <span>{`Đã chỉnh ${formatKg(adjustedFrom)} → ${formatKg(loadKg)} kg`}</span>{" "}
               <button
                 type="button"
@@ -90,7 +90,7 @@ export function SetRow({
 
 function doneText(d: NonNullable<Props["done"]>) {
   const work = d.loadKg === null ? `${d.reps} lần` : `${formatKg(d.loadKg)} kg × ${d.reps}`;
-  return `Xong: ${d.rir === null ? work : `${work} · còn ${d.rir}`}`;
+  return `Xong: ${d.rir === null ? work : `${work} · còn dư ${d.rir} lần`}`;
 }
 
 function SetInputs({
@@ -134,7 +134,7 @@ function SetInputs({
       </List>
       {kind !== "plyo" && (
         <fieldset className="my-3">
-          <legend className="mb-1 text-sm">Còn mấy lần nữa?</legend>
+          <legend className="mb-1 text-[15px] font-semibold">Còn làm thêm được mấy lần?</legend>
           <Segmented strong>
             {RIR_CHOICES.map((n) => (
               <SegmentedButton
@@ -152,8 +152,8 @@ function SetInputs({
         </fieldset>
       )}
       {needsRir && (
-        <p id={hintId} className="mt-1 text-sm">
-          Chọn “Còn mấy lần nữa?” để lưu hiệp: Forge dùng số này để chỉnh tạ.
+        <p id={hintId} className="mt-1 text-[15px] text-text-2">
+          Chọn “Còn làm thêm được mấy lần?” để lưu hiệp. Forge dùng số này để chỉnh tạ.
         </p>
       )}
       <Button

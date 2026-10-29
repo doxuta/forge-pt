@@ -79,7 +79,7 @@ async function logSet(db: ReturnType<typeof openUserDb>, v: { kg?: string; reps:
   if (v.kg !== undefined) type("Tạ (kg)", v.kg);
   type("Số lần", v.reps);
   fireEvent.click(
-    within(screen.getByRole("group", { name: "Còn mấy lần nữa?" })).getByRole("button", {
+    within(screen.getByRole("group", { name: "Còn làm thêm được mấy lần?" })).getByRole("button", {
       name: "2",
     }),
   );

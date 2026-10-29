@@ -1,7 +1,7 @@
 import type { Exercise } from "@forge/engine";
 import { Block, Button, List, ListButton } from "konsta/react";
 import { ExerciseImages } from "./ExerciseImages.tsx";
-import { ModalSheet } from "./ModalSheet.tsx";
+import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 
 /** Swap choices come from the plan's substitutes, so this works offline. Render only while open. */
 export function SwapSheet({
@@ -18,12 +18,10 @@ export function SwapSheet({
 }) {
   return (
     <ModalSheet label="Đổi bài" onClose={onClose}>
-      <Block>
-        <h2 className="text-lg font-semibold">Đổi bài</h2>
-        {options.length === 0 && (
-          <p className="mt-2">Không có bài thay phù hợp với dụng cụ của bạn.</p>
-        )}
-      </Block>
+      <SheetTitle>Đổi bài</SheetTitle>
+      {options.length === 0 && (
+        <p className="px-4 pt-2">Không có bài thay phù hợp với dụng cụ của bạn.</p>
+      )}
       {options.length > 0 && (
         <List strong inset>
           {options.map((ex) => (

@@ -31,6 +31,7 @@ import { ReminderSettings } from "../components/settings/ReminderSettings.tsx";
 import { SectionTitle } from "../components/settings/SectionTitle.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { targetsQueryOptions } from "../components/TargetCard.tsx";
+import { IconTile } from "../components/ui.tsx";
 import { WeighInSheet } from "../components/WeighInSheet.tsx";
 import { deadLetterCount } from "../data/outbox.ts";
 import { failureText, postJson, putJson } from "../lib/api.ts";
@@ -106,24 +107,20 @@ function Settings() {
 /** Screens with no tab of their own. */
 function OtherScreens() {
   const rows = [
-    { to: "/thu-vien", title: "Thư viện “Vì sao?”", Icon: BookIcon, tile: "bg-[#15803d]" },
-    { to: "/thu-nghiem", title: "Đồng hồ nghỉ", Icon: TimerIcon, tile: "bg-[#b45309]" },
+    { to: "/thu-vien", title: "Thư viện “Vì sao?”", Icon: BookIcon, tone: "streak" },
+    { to: "/thu-nghiem", title: "Đồng hồ nghỉ", Icon: TimerIcon, tone: "kcal" },
   ] as const;
   return (
     <section aria-labelledby="khac-title">
-      <SectionTitle id="khac-title" Icon={GridIcon} tile="bg-[#57534e]">
+      <SectionTitle id="khac-title" Icon={GridIcon} tone="weight">
         Khác
       </SectionTitle>
       <List strong inset>
-        {rows.map(({ to, title, Icon, tile }) => (
+        {rows.map(({ to, title, Icon, tone }) => (
           <li key={to}>
             {/* iOS rows: tile, title, chevron; the hairline starts after the tile. */}
-            <Link to={to} className="flex items-center gap-3 ps-4 active:bg-black/5">
-              <span
-                className={`flex size-7 shrink-0 items-center justify-center rounded-[7px] text-white ${tile}`}
-              >
-                <Icon className="size-[1.125rem]" />
-              </span>
+            <Link to={to} className="flex items-center gap-3 ps-4 active:bg-text/5">
+              <IconTile Icon={Icon} tone={tone} />
               <span className="flex min-h-11 flex-1 items-center gap-2 py-2.5 pe-4 text-[17px] [li+li_&]:border-t [li+li_&]:border-separator">
                 <span className="min-w-0 flex-1">{title}</span>
                 <ChevronRightIcon className="size-4 shrink-0 text-text-2/60" />
@@ -152,7 +149,7 @@ function AccountSection() {
 
   return (
     <section aria-labelledby="tai-khoan-title">
-      <SectionTitle id="tai-khoan-title" Icon={LogoutIcon} tile="bg-[#475569]">
+      <SectionTitle id="tai-khoan-title" Icon={LogoutIcon} tone="workout">
         Tài khoản
       </SectionTitle>
       <Block>
@@ -280,14 +277,14 @@ function SettingsForm({
     <>
       <form onSubmit={onSubmit}>
         <section aria-labelledby="ho-so-title">
-          <SectionTitle id="ho-so-title" Icon={UserIcon} tile="bg-[#c2410c]">
+          <SectionTitle id="ho-so-title" Icon={UserIcon} tone="kcal">
             Hồ sơ
           </SectionTitle>
           <ProfileFields value={body} onChange={edit(setBody)} flagEmpty={refused} />
           <WeightRow {...weight} startKg={profile.weightKg} onWeigh={() => setWeighOpen(true)} />
         </section>
         <section aria-labelledby="muc-tieu-title">
-          <SectionTitle id="muc-tieu-title" Icon={TargetIcon} tile="bg-[#be123c]">
+          <SectionTitle id="muc-tieu-title" Icon={TargetIcon} tone="protein">
             Mục tiêu
           </SectionTitle>
           {/* The title already says "Mục tiêu": the goal group's own legend is for screen readers. */}
@@ -296,13 +293,13 @@ function SettingsForm({
           </div>
         </section>
         <section aria-labelledby="lich-tap-title">
-          <SectionTitle id="lich-tap-title" Icon={CalendarIcon} tile="bg-[#1d4ed8]">
+          <SectionTitle id="lich-tap-title" Icon={CalendarIcon} tone="workout">
             Lịch tập
           </SectionTitle>
           <ScheduleStep value={schedule} onChange={edit(setSchedule)} />
         </section>
         <section aria-labelledby="phong-tap-title">
-          <SectionTitle id="phong-tap-title" Icon={DumbbellIcon} tile="bg-[#0f766e]">
+          <SectionTitle id="phong-tap-title" Icon={DumbbellIcon} tone="weight">
             Phòng tập
           </SectionTitle>
           <GymStep value={gym} onChange={edit(setGym)} />
@@ -310,7 +307,7 @@ function SettingsForm({
         <div
           // data-save-bar lifts the root notes above the sticky bar (styles.css).
           data-save-bar={edited || undefined}
-          className={`mt-6 px-safe-4 py-3 ${edited ? "sticky bottom-[var(--tabbar-space)] z-10 border-t border-separator bg-bg/90 backdrop-blur-md" : ""}`}
+          className={`mt-6 px-safe-4 py-3 ${edited ? "sticky bottom-[var(--tabbar-space)] z-10 border-t border-separator bg-bg/90 backdrop-blur-xl" : ""}`}
         >
           <Button large rounded type="submit" disabled={status === "busy" || noEquipment}>
             Lưu

@@ -26,7 +26,7 @@ export function IfThenForm() {
   const { data, isError } = useQuery(plansQueryOptions);
   return (
     <section id="ke-hoach" aria-labelledby="ke-hoach-title">
-      <SectionTitle id="ke-hoach-title" Icon={SignpostIcon} tile="bg-[#6d28d9]">
+      <SectionTitle id="ke-hoach-title" Icon={SignpostIcon} tone="streak">
         Kế hoạch “nếu… thì…”
       </SectionTitle>
       {data ? (

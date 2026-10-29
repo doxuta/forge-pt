@@ -3,6 +3,7 @@ import { Block, Button } from "konsta/react";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeftIcon } from "../components/icons.tsx";
 import { TabPage } from "../components/TabPage.tsx";
+import { Panel } from "../components/ui.tsx";
 import {
   type AudioStatus,
   type BeepResult,
@@ -157,23 +158,23 @@ function GymTest() {
 
   return (
     <TabPage title="Đồng hồ nghỉ" lead="Bấm khi xong một hiệp. Hết giờ nghỉ sẽ có tiếng bíp.">
-      <Block strong inset className="text-center">
-        <p className="text-sm opacity-70">Nghỉ {restSec} giây</p>
-        <p role="timer" className="text-7xl font-semibold tabular-nums">
+      <Panel className="text-center">
+        <p className="text-[15px] font-semibold text-text-2">Nghỉ {restSec} giây</p>
+        <p role="timer" className="font-rounded text-7xl font-bold text-workout tabular-nums">
           {left}
-          <span className="text-xl font-normal"> giây</span>
+          <span className="text-xl font-semibold text-text-2"> giây</span>
         </p>
-        <p className="text-sm" aria-live="polite">
+        <p className="text-[15px]" aria-live="polite">
           {run === null ? "Chưa bắt đầu" : resting ? "Đang nghỉ" : "Hết giờ nghỉ"}
         </p>
-      </Block>
+      </Panel>
       <Block>
         <Button large rounded onClick={startRest}>
           {run === null ? "Bắt đầu" : "Xong hiệp"}
         </Button>
       </Block>
       {/* Closed by default: only the gym test reads these. */}
-      <details className="group mx-safe-4 rounded-3xl bg-white px-4 shadow-sm ring-1 ring-black/5">
+      <details className="group mx-safe-4 rounded-[20px] bg-card px-4">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-3 text-[15px] font-medium [&::-webkit-details-marker]:hidden">
           Chẩn đoán (cho bài thử ở phòng gym)
           <ChevronLeftIcon className="size-4 shrink-0 -rotate-90 text-text-2/60 transition-transform group-open:rotate-90" />
@@ -198,7 +199,7 @@ function GymTest() {
             />
             Nghỉ ngắn 10 giây (chỉ để thử bíp nhanh, áp dụng từ lần nghỉ sau)
           </label>
-          <dl className="space-y-2 text-sm">
+          <dl className="space-y-2 text-[15px]">
             {rows.map(([id, label, value]) => (
               <div key={id} className="flex justify-between gap-4">
                 <dt className="text-text-2">{label}</dt>

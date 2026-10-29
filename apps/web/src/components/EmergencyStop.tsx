@@ -18,7 +18,12 @@ export function EmergencyStop({ onStop }: { onStop: () => Promise<void> }) {
 
   return (
     <>
-      <Button large outline className="text-red-700" onClick={() => setOpen(true)}>
+      <Button
+        large
+        outline
+        className="text-red-700 dark:text-red-400"
+        onClick={() => setOpen(true)}
+      >
         Dừng khẩn cấp
       </Button>
       {open && (

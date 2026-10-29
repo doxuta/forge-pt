@@ -20,6 +20,10 @@ import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { loadEngineInputs } from "../training/assemble.ts";
 
+/** `firstExerciseId` of a session's plan, or nothing for an empty one. */
+const first = (exercises: ReadonlyArray<{ exerciseId: string }>) =>
+  exercises[0] ? { firstExerciseId: exercises[0].exerciseId } : {};
+
 export function weekRoutes(deps: AppDeps) {
   const { db, now } = deps;
   return new Hono<AuthVars>().get(
@@ -60,6 +64,7 @@ export function weekRoutes(deps: AppDeps) {
               minutes: s.finishedAt
                 ? Math.round((s.finishedAt.getTime() - s.startedAt.getTime()) / 60_000)
                 : s.plan.estimatedMinutes,
+              ...first(s.plan.exercises),
             }),
           ),
           ...plans.map(
@@ -69,6 +74,7 @@ export function weekRoutes(deps: AppDeps) {
               status: "planned",
               day: null,
               minutes: p.estimatedMinutes,
+              ...first(p.exercises),
             }),
           ),
         ],

@@ -1,5 +1,6 @@
 import { BlockTitle } from "konsta/react";
 import type { ComponentType, ReactNode } from "react";
+import { IconTile, type Tone } from "../ui.tsx";
 
 /**
  * A Cài đặt section heading (h2): a white glyph on a coloured tile, then the name, as in iOS
@@ -8,24 +9,19 @@ import type { ComponentType, ReactNode } from "react";
 export function SectionTitle({
   id,
   Icon,
-  tile,
+  tone,
   children,
 }: {
   /** For the section's aria-labelledby. */
   id: string;
   Icon: ComponentType<{ className?: string }>;
-  /** Tile background, dark enough for the white glyph (all 4.5:1 or more). */
-  tile: string;
+  tone: Tone;
   children: ReactNode;
 }) {
   return (
     <BlockTitle component="h2" id={id} medium>
-      <span className="flex items-center gap-3">
-        <span
-          className={`flex size-8 shrink-0 items-center justify-center rounded-[9px] text-white ${tile}`}
-        >
-          <Icon className="size-5" />
-        </span>
+      <span className="flex items-center gap-3 text-[20px] leading-[25px] font-bold">
+        <IconTile Icon={Icon} tone={tone} />
         {children}
       </span>
     </BlockTitle>

@@ -1,7 +1,7 @@
 import { Block, Button } from "konsta/react";
 import { useState } from "react";
 import type { SessionRecord } from "../data/db.ts";
-import { ModalSheet } from "./ModalSheet.tsx";
+import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 import { Choice } from "./onboarding/Choice.tsx";
 import { recordLine } from "./RecordCelebration.tsx";
 
@@ -71,7 +71,7 @@ export function FinishSheet({
   return (
     <ModalSheet label="Kết thúc buổi" onClose={onClose}>
       <div className="max-h-[85vh] overflow-y-auto">
-        <h2 className="px-4 pt-6 text-lg font-semibold">Kết thúc buổi</h2>
+        <SheetTitle>Kết thúc buổi</SheetTitle>
         {records.length > 0 && (
           <section className="px-4 pt-4">
             <h3 className="font-semibold">Kỷ lục buổi này</h3>

@@ -87,7 +87,7 @@ const doneButton = () => screen.getByRole("button", { name: "Xong hiệp" });
 const type = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } });
 const pickRir = (label: string) =>
   fireEvent.click(
-    within(screen.getByRole("group", { name: "Còn mấy lần nữa?" })).getByRole("button", {
+    within(screen.getByRole("group", { name: "Còn làm thêm được mấy lần?" })).getByRole("button", {
       name: label,
     }),
   );
@@ -171,7 +171,7 @@ it("keeps Xong hiệp disabled until reps and kg are valid", async () => {
   expect(doneButton()).toBeEnabled();
 });
 
-const RIR_HINT = "Chọn “Còn mấy lần nữa?” để lưu hiệp: Forge dùng số này để chỉnh tạ.";
+const RIR_HINT = "Chọn “Còn làm thêm được mấy lần?” để lưu hiệp. Forge dùng số này để chỉnh tạ.";
 
 it("keeps Xong hiệp disabled on a loaded set until RIR is picked, and says why", async () => {
   const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
@@ -239,7 +239,7 @@ it("resets the load and asks for calibration after a swap", async () => {
       "Chưa có mức tạ cho bài này. Chọn mức tạ mà bạn làm được 6–10 lần và còn khoảng 3 lần nữa là hết sức.",
     ),
   ).toBeInTheDocument();
-  expect(screen.getAllByText("6–10 lần · còn 3")).toHaveLength(2); // both remaining sets
+  expect(screen.getAllByText("6–10 lần · còn dư 3 lần")).toHaveLength(2); // both remaining sets
   expect(kgInput().value).toBe("");
   expect(screen.queryByText(/Đã chỉnh/)).not.toBeInTheDocument();
   const active = await db.activeSession.get("current");
@@ -464,7 +464,7 @@ it("keeps pain picked just before a fast Xong hiệp", async () => {
 
   const [log] = await waitForSetLogs(db, 1);
   expect(log).toMatchObject({ loadKg: 80, reps: 8, pain: 4 });
-  expect(await screen.findByText("Xong: 80 kg × 8 · còn 2")).toBeInTheDocument();
+  expect(await screen.findByText("Xong: 80 kg × 8 · còn dư 2 lần")).toBeInTheDocument();
   await waitFor(async () => {
     const active = await db.activeSession.get("current");
     expect(active?.logs).toMatchObject([{ pain: 4 }]);
@@ -486,12 +486,14 @@ it("hides kg for bodyweight lifts and kg and RIR for plyometrics", async () => {
     ]),
   );
   expect(screen.queryByLabelText("Tạ (kg)")).not.toBeInTheDocument();
-  expect(screen.queryByRole("group", { name: "Còn mấy lần nữa?" })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("group", { name: "Còn làm thêm được mấy lần?" }),
+  ).not.toBeInTheDocument();
   expect(screen.queryByText(/Chưa có mức tạ/)).not.toBeInTheDocument();
   await logSet({ reps: "5" });
   await waitForSetLogs(db, 1);
 
-  await screen.findByRole("group", { name: "Còn mấy lần nữa?" });
+  await screen.findByRole("group", { name: "Còn làm thêm được mấy lần?" });
   expect(screen.queryByLabelText("Tạ (kg)")).not.toBeInTheDocument();
   expect(screen.queryByText(/Chưa có mức tạ/)).not.toBeInTheDocument();
   await logSet({ reps: "15", rir: "2" });

@@ -1,6 +1,6 @@
 import { painLight } from "@forge/engine";
 import { Block, Button } from "konsta/react";
-import { ModalSheet } from "./ModalSheet.tsx";
+import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 
 const LEVELS = Array.from({ length: 11 }, (_, i) => i);
 
@@ -27,8 +27,9 @@ export function PainSheet({
   const red = value !== null && painLight(value, null, false) === "red";
   return (
     <ModalSheet label="Đau ở mức nào? (0–10)" onClose={onClose}>
+      <SheetTitle>Đau ở mức nào? (0–10)</SheetTitle>
       <Block>
-        <h2 className="mb-3 text-lg font-semibold">Đau ở mức nào? (0–10)</h2>
+        <p className="mb-3 text-[15px] leading-5 text-text-2">0 là không đau, 10 là đau nhất.</p>
         <div className="grid grid-cols-6 gap-2">
           {LEVELS.map((n) => (
             <Button
@@ -50,7 +51,7 @@ export function PainSheet({
             <Button large outline disabled={!canReduce} onClick={onReduce}>
               Giảm 10%
             </Button>
-            {!canReduce && reduceNote && <p className="text-sm">{reduceNote}</p>}
+            {!canReduce && reduceNote && <p className="text-[15px] text-text-2">{reduceNote}</p>}
           </div>
         )}
         <Button clear className="mt-3" onClick={onClose}>

@@ -126,9 +126,9 @@ function chipDetail(chip: RecentFood, hidden: boolean): string {
 }
 
 const SEGMENT =
-  "rounded-lg px-3 py-1.5 text-[15px] font-semibold peer-checked:bg-white peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-ink";
+  "rounded-lg px-3 py-1.5 text-[15px] font-semibold peer-checked:bg-card peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-ink";
 const STEP =
-  "flex min-h-11 min-w-11 items-center justify-center rounded-full text-2xl leading-none text-ink active:bg-black/5 disabled:text-text/30";
+  "flex min-h-11 min-w-11 items-center justify-center rounded-full text-2xl leading-none text-ink active:bg-text/5 disabled:text-text/30";
 
 /**
  * One dish on offer: a tick, and its numbers as set. Once ticked it opens S/M/L and the servings,
@@ -147,9 +147,7 @@ function CandidateRow({
 }) {
   const nameId = useId();
   return (
-    <li
-      className={`mx-4 mt-2 rounded-2xl bg-bg p-3 ${c.checked ? "ring-2 ring-ink" : "ring-1 ring-black/5"}`}
-    >
+    <li className={`mx-4 mt-2 rounded-2xl bg-card-2 p-3 ${c.checked ? "ring-2 ring-ink" : ""}`}>
       {/* Named by the dish, so its S/M/L and servings read as that dish's. */}
       <fieldset aria-labelledby={nameId} className="min-w-0">
         <label className="flex min-h-11 items-start gap-3">
@@ -181,7 +179,7 @@ function CandidateRow({
             {/* Flex on an inner div: older Safari will not lay a fieldset out as flex. */}
             <fieldset>
               <legend className="sr-only">Cỡ phần</legend>
-              <div className="flex rounded-xl bg-black/[0.05] p-0.5">
+              <div className="flex rounded-xl bg-text/[0.06] p-0.5">
                 {FOOD_SIZES.map((size) => (
                   <label
                     key={size}
@@ -296,7 +294,7 @@ function OwnDish({
         Số calo và đạm là của cả phần bạn ăn, ghi đúng như bạn gõ.
       </p>
       {/* Tinted and outlined: a white list on the white sheet showed no field at all. */}
-      <List strong inset outline colors={{ strongBgIos: "bg-bg" }}>
+      <List strong inset outline colors={{ strongBgIos: "bg-card-2" }}>
         <ListInput
           inputId="own-food-name"
           label={<label htmlFor="own-food-name">Tên món</label>}
@@ -525,7 +523,7 @@ export function FoodLogSheet({
                     placeholder="Ví dụ: 1 tô phở bò thêm trứng"
                     value={text}
                     onChange={(e) => onType(e.target.value)}
-                    className="min-h-11 min-w-0 flex-1 rounded-xl bg-bg px-3 text-[17px] ring-1 ring-black/10 outline-none focus:ring-2 focus:ring-ink"
+                    className="min-h-11 min-w-0 flex-1 rounded-xl bg-card-2 px-3 text-[17px] outline-none focus:ring-2 focus:ring-ink"
                   />
                   {/* Only once there is text: the placeholder keeps the whole width. */}
                   {user.aiEnabled && text.trim() !== "" && (
@@ -546,7 +544,7 @@ export function FoodLogSheet({
               </form>
               <div className="px-4 pt-2 text-[15px]">
                 {reading && <p role="status">Đang đọc món…</p>}
-                {note && <p className="rounded-xl bg-black/[0.04] px-3 py-2">{note}</p>}
+                {note && <p className="rounded-xl bg-card-2 px-3 py-2">{note}</p>}
                 {store === "failed" && (
                   <p role="alert">Không mở được danh sách món. Bạn vẫn có thể tự nhập.</p>
                 )}

@@ -80,7 +80,7 @@ export function WaistSheet({ onClose }: { onClose: () => void }) {
           />
         </List>
         {showInvalid && (
-          <p role="alert" className="px-4 text-sm">
+          <p role="alert" className="px-4 text-[15px]">
             Nhập vòng eo từ 10 đến 300 cm, ví dụ 82,5.
           </p>
         )}

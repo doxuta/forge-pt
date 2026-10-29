@@ -4,7 +4,7 @@ import { Block, Button, List, ListInput, ListItem, Toggle } from "konsta/react";
 import { useState } from "react";
 import { enqueue } from "../data/outbox.ts";
 import { EffortPicker } from "./FinishSheet.tsx";
-import { ModalSheet } from "./ModalSheet.tsx";
+import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 import { nextSessionQueryOptions } from "./NextSessionCard.tsx";
 import { Choice } from "./onboarding/Choice.tsx";
 
@@ -85,9 +85,9 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
   return (
     <ModalSheet label="Ghi buổi thể thao" onClose={onClose}>
       <div className="max-h-[85vh] overflow-y-auto">
-        <h2 className="px-4 pt-6 text-lg font-semibold">Ghi buổi thể thao</h2>
+        <SheetTitle>Ghi buổi thể thao</SheetTitle>
         <Choice legend="Loại" name="sport-kind" options={KINDS} value={kind} onChange={pickKind} />
-        <List strong inset outline colors={{ strongBgIos: "bg-bg" }}>
+        <List strong inset outline colors={{ strongBgIos: "bg-card-2" }}>
           <ListInput
             inputId="sport-minutes"
             label={<label htmlFor="sport-minutes">Thời lượng (phút)</label>}
@@ -107,12 +107,12 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
           />
         </List>
         {!endOk && (
-          <p role="alert" className="px-4 text-sm">
+          <p role="alert" className="px-4 text-[15px]">
             Giờ kết thúc không được ở tương lai.
           </p>
         )}
         <EffortPicker legend="Nặng cỡ nào? (1–10)" value={srpe} onPick={setSrpe} />
-        <List strong inset outline colors={{ strongBgIos: "bg-bg" }}>
+        <List strong inset outline colors={{ strongBgIos: "bg-card-2" }}>
           <ListItem
             label
             title="Ngoài trời"

@@ -1,3 +1,4 @@
+import { explain } from "@forge/content";
 import { NOTE_FALLBACK, NOTE_HIDDEN, type TodayTargets, type WeekOverview } from "@forge/engine";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
@@ -86,23 +87,32 @@ const INVITE = 'hãy chọn "Gần đúng"';
 it("lists done and planned sessions with minutes", async () => {
   openWeek();
   expect(await screen.findByRole("heading", { name: "Kế hoạch tuần" })).toBeInTheDocument();
-  expect(await screen.findByText("Thân trên A · đã tập thứ Hai · 58 phút")).toBeInTheDocument();
-  expect(screen.getByText("Thân dưới A · đã dừng Chủ nhật")).toBeInTheDocument();
-  expect(screen.getByText("Thân dưới A · dự kiến · khoảng 62 phút")).toBeInTheDocument();
+  const list = await screen.findByRole("region", { name: "Buổi tập" });
+  const rows = within(list)
+    .getAllByRole("listitem")
+    .map((li) => li.textContent);
+  expect(rows).toEqual([
+    "Thân trên AĐã tập thứ Hai · 58 phút",
+    "Thân dưới AĐã dừng Chủ nhật",
+    "Thân dưới ASắp tới · khoảng 62 phút",
+  ]);
   expect(screen.getByRole("link", { name: "Hôm nay" })).toHaveAttribute("href", "/");
 });
 
 it("shows fractional sets against the band", async () => {
   openWeek();
-  expect(await screen.findByText("ngực: 10,5 set (đã tập 4,5) · dải 10–16")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Vì sao số set này?" }));
+  expect(await screen.findByText("Ngực")).toBeInTheDocument();
+  expect(screen.getByText("10,5 hiệp (đã tập 4,5) · nên 10–16")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Vì sao số hiệp này?" }));
   expect(await screen.findByRole("dialog", { name: "Vì sao?" })).toBeInTheDocument();
 });
 
 it("explains the streak target next to the template count", async () => {
   openWeek();
   expect(
-    await screen.findByText("Giáo án có 4 buổi mỗi tuần; chuỗi tuần tính đạt từ 3 buổi."),
+    await screen.findByText(
+      "Giáo án có 4 buổi mỗi tuần. Tập đủ 3 buổi là tuần đó được tính vào chuỗi.",
+    ),
   ).toBeInTheDocument();
 });
 
@@ -154,10 +164,10 @@ const UNDONE: TodayTargets = {
 it("shows this week's calorie change and undoes it", async () => {
   const fetchMock = openWeek({ "/api/targets/undo": [200, UNDONE] });
   expect(
-    await screen.findByText("Chỉ tiêu calo tuần này: 2240 kcal (trước 2360 kcal)."),
+    await screen.findByText("Chỉ tiêu calo tuần này: 2.240 kcal (trước 2.360 kcal)."),
   ).toBeInTheDocument();
   fireEvent.click(within(checkin()).getByRole("button", { name: "Hoàn tác" }));
-  expect(await screen.findByText("Đã giữ chỉ tiêu cũ: 2360 kcal.")).toBeInTheDocument();
+  expect(await screen.findByText("Đã giữ chỉ tiêu cũ: 2.360 kcal.")).toBeInTheDocument();
   expect(bodiesOf(fetchMock, "POST", "/api/targets/undo")).toEqual([{}]);
   expect(screen.queryByRole("button", { name: "Hoàn tác" })).not.toBeInTheDocument();
   // AWC-1/RC-1: no "Đang hiệu chỉnh", no "gần như không đổi" from last week's row
@@ -224,7 +234,7 @@ it("asks how last week's eating compared with the target and sends one tap", asy
   fireEvent.click(within(group).getByRole("button", { name: "Nhiều hơn" }));
   expect(
     await screen.findByText(
-      "Cảm ơn bạn đã cho biết. Forge giữ chỉ tiêu 2360 kcal tuần này; tuần nào ăn gần đúng chỉ tiêu, Forge sẽ chỉnh tiếp.",
+      "Cảm ơn bạn đã cho biết. Forge giữ chỉ tiêu 2.360 kcal tuần này. Tuần nào bạn ăn gần đúng chỉ tiêu, Forge sẽ chỉnh tiếp.",
     ),
   ).toBeInTheDocument();
   expect(bodiesOf(fetchMock, "PUT", "/api/intake")).toEqual([{ answer: "more" }]);
@@ -251,7 +261,7 @@ it("thanks a 'less' answer and keeps the target", async () => {
   });
   expect(
     await screen.findByText(
-      "Cảm ơn bạn đã cho biết. Forge giữ chỉ tiêu 2360 kcal tuần này. Ăn đủ chỉ tiêu giúp giữ cơ và sức tập.",
+      "Cảm ơn bạn đã cho biết. Forge giữ chỉ tiêu 2.360 kcal tuần này. Ăn đủ chỉ tiêu giúp giữ cơ và sức tập.",
     ),
   ).toBeInTheDocument();
   // UX-4: a gainer is told it helps him build muscle, not keep it
@@ -272,7 +282,7 @@ it("thanks a 'less' answer and keeps the target", async () => {
   });
   expect(
     await screen.findByText(
-      "Cảm ơn bạn đã cho biết. Forge giữ chỉ tiêu 2950 kcal tuần này. Ăn đủ chỉ tiêu giúp tăng cơ và sức tập.",
+      "Cảm ơn bạn đã cho biết. Forge giữ chỉ tiêu 2.950 kcal tuần này. Ăn đủ chỉ tiêu giúp tăng cơ và sức tập.",
     ),
   ).toBeInTheDocument();
 });
@@ -302,17 +312,17 @@ it("refreshes on a 409 answer and explains other answer failures", async () => {
   ).toBeInTheDocument();
 });
 
-it("shows Kiểm tra lại at the band edge and no question when it is not asked", async () => {
+it("asks to look again at eating and weighing at the band edge, with no question when it is not asked", async () => {
   openWeek({
     "/api/targets/today": [
       200,
       { ...TARGETS, status: "recheck", targetKcal: 2110, weekChange: null, undoable: false },
     ],
   });
-  expect(await screen.findByText("Kiểm tra lại")).toBeInTheDocument();
+  expect(await screen.findByText("Xem lại cách ăn và cách cân")).toBeInTheDocument();
   expect(
     screen.getByText(
-      "Mức duy trì Forge tính từ cân nặng đã chạm mép khoảng quanh ước tính theo công thức, nên Forge dừng ở mép đó; chỉ tiêu hiện là 2110 kcal. Hãy xem lại: tuần qua bạn ăn có gần đúng chỉ tiêu không, và có cân buổi sáng đều không?",
+      "Lượng calo giữ cân mà Forge tính từ số cân của bạn đã chạm giới hạn Forge cho phép, nên Forge dừng ở đó. Chỉ tiêu hiện là 2.110 kcal. Hãy xem lại: tuần qua bạn có ăn gần đúng chỉ tiêu không, và có cân buổi sáng đều không?",
     ),
   ).toBeInTheDocument();
   expect(screen.queryByRole("group", { name: QUESTION })).not.toBeInTheDocument();
@@ -332,9 +342,9 @@ it("shows a raised target at the band edge without Hoàn tác", async () => {
     ],
   });
   expect(
-    await screen.findByText("Chỉ tiêu calo tuần này: 2660 kcal (trước 2510 kcal)."),
+    await screen.findByText("Chỉ tiêu calo tuần này: 2.660 kcal (trước 2.510 kcal)."),
   ).toBeInTheDocument();
-  expect(screen.getByText("Kiểm tra lại")).toBeInTheDocument();
+  expect(screen.getByText("Xem lại cách ăn và cách cân")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Hoàn tác" })).not.toBeInTheDocument();
 });
 
@@ -350,9 +360,9 @@ it("invites a 'Gần đúng' answer only at the upper edge", async () => {
   });
   let targets = recheck("trên", null);
   openWeek({ "/api/targets/today": () => [200, targets] });
-  await screen.findByText("Kiểm tra lại");
+  await screen.findByText("Xem lại cách ăn và cách cân");
   expect(checkin().textContent).toContain(
-    'Cân cho thấy bạn có thể cần nhiều calo hơn ước tính. Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng": Forge chỉ vượt mép trên của ước tính khi bạn xác nhận như vậy.',
+    'Số cân cho thấy bạn có thể cần nhiều calo hơn Forge ước tính. Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng": chỉ khi đó Forge mới vượt giới hạn trên.',
   );
 
   for (const [edge, answer] of [
@@ -362,12 +372,12 @@ it("invites a 'Gần đúng' answer only at the upper edge", async () => {
     targets = recheck(edge, answer);
     cleanup();
     openWeek({ "/api/targets/today": () => [200, targets] });
-    await screen.findByText("Kiểm tra lại");
+    await screen.findByText("Xem lại cách ăn và cách cân");
     expect(checkin().textContent).not.toContain(INVITE);
   }
 });
 
-it("says when Forge is still calibrating or paused by screening", async () => {
+it("says when Forge is still learning the body or held by the health questions", async () => {
   openWeek({
     "/api/targets/today": [
       200,
@@ -375,7 +385,9 @@ it("says when Forge is still calibrating or paused by screening", async () => {
     ],
   });
   expect(
-    await screen.findByText("Đang hiệu chỉnh: Forge cần thêm dữ liệu cân trước khi chỉnh calo."),
+    await screen.findByText(
+      "Forge đang làm quen với cơ thể bạn: cân thêm vài sáng nữa rồi Forge mới chỉnh calo.",
+    ),
   ).toBeInTheDocument();
   cleanup();
   openWeek({
@@ -385,7 +397,9 @@ it("says when Forge is still calibrating or paused by screening", async () => {
     ],
   });
   expect(
-    await screen.findByText("Chỉ tiêu giữ ở mức duy trì theo kết quả sàng lọc sức khỏe."),
+    await screen.findByText(
+      "Theo câu hỏi sức khỏe lúc đầu, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
+    ),
   ).toBeInTheDocument();
 });
 
@@ -405,7 +419,7 @@ it("says the target was kept when the check-in is on track", async () => {
     ],
   });
   expect(
-    await screen.findByText("Chỉ tiêu tính lại gần như không đổi nên Forge giữ 2360 kcal."),
+    await screen.findByText("Chỉ tiêu tính lại gần như không đổi nên Forge giữ 2.360 kcal."),
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Vì sao calo tuần này?" }));
   expect(await screen.findByRole("dialog", { name: "Vì sao?" })).toBeInTheDocument();
@@ -420,10 +434,12 @@ it("explains the check-in with its own reasons only", async () => {
 
 it("shows the deload week with its reason", async () => {
   openWeek({ "/api/week": [200, { ...WEEK, deload: { ruleId: "deload.scheduled" } }] });
-  expect(await screen.findByText("Tuần giảm tải")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Vì sao tuần giảm tải?" }));
+  expect(await screen.findByText("Tuần tập nhẹ")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Vì sao tuần tập nhẹ?" }));
   const dialog = await screen.findByRole("dialog", { name: "Vì sao?" });
-  expect(within(dialog).getByText("Tuần giảm tải theo lịch")).toBeInTheDocument();
+  expect(
+    within(dialog).getByText(explain({ ruleId: "deload.scheduled" }).titleVi),
+  ).toBeInTheDocument();
 });
 
 it("asks for the network only when the week cannot be fetched at all", async () => {
@@ -512,13 +528,13 @@ it("invites a 'Gần đúng' answer when the surplus cap holds a gainer (NUM-1, 
   });
   expect(
     await screen.findByText(
-      'Forge giữ 2950 kcal: cân cho thấy bạn có thể cần nhiều calo hơn, nhưng khi chưa có câu trả lời, Forge không cho ăn dư quá 10% trên ước tính theo công thức. Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng" để Forge tăng tiếp.',
+      'Forge giữ 2.950 kcal: số cân cho thấy bạn có thể cần ăn nhiều hơn. Khi bạn chưa trả lời câu hỏi bên dưới, Forge chỉ cho ăn hơn mức giữ cân tối đa 10%. Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng" để Forge tăng tiếp.',
     ),
   ).toBeInTheDocument();
   expect(checkin().textContent).not.toContain("gần như không đổi");
   expect(
     screen.getByText(
-      "Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu, nhưng không cho ăn dư quá 10% trên ước tính theo công thức.",
+      "Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu, nhưng chỉ cho ăn hơn mức giữ cân tối đa 10%.",
     ),
   ).toBeInTheDocument();
 });
@@ -541,9 +557,9 @@ it("says 'nâng tới', not 'giữ', when a capped week still raised the target"
     ],
   });
   expect(
-    await screen.findByText(/^Forge chỉ nâng tới 2950 kcal: cân cho thấy/),
+    await screen.findByText(/^Forge chỉ nâng tới 2.950 kcal: số cân cho thấy/),
   ).toBeInTheDocument();
-  expect(checkin().textContent).not.toContain("Forge giữ 2950 kcal");
+  expect(checkin().textContent).not.toContain("Forge giữ 2.950 kcal");
 });
 
 it("lists stalled main lifts with what the next session does", async () => {
@@ -586,7 +602,7 @@ it("lists stalled main lifts with what the next session does", async () => {
 it("shows the learned maintenance once Forge has an estimate", async () => {
   openWeek();
   expect(
-    await screen.findByText("Mức duy trì Forge ước tính theo xu hướng cân: 2700 kcal."),
+    await screen.findByText("Lượng calo giữ cân (Forge tính từ số cân của bạn): 2.700 kcal."),
   ).toBeInTheDocument();
 });
 
@@ -606,7 +622,7 @@ it("pushes queued ops before asking for the week", async () => {
   const fetchMock = openWeek({
     "/api/sync": [200, { applied: 1, duplicates: 0, rejected: [] }],
   });
-  expect(await screen.findByText("Thân trên A · đã tập thứ Hai · 58 phút")).toBeInTheDocument();
+  expect(await screen.findByText("Đã tập thứ Hai · 58 phút")).toBeInTheDocument();
   const paths = calledPaths(fetchMock);
   expect(paths.indexOf("/api/sync")).toBeGreaterThanOrEqual(0);
   expect(paths.indexOf("/api/sync")).toBeLessThan(paths.indexOf("/api/week"));

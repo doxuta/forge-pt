@@ -108,6 +108,8 @@ describe("GET /api/week", () => {
       expect(s.day).toBeNull();
       expect(s.minutes).toBeGreaterThan(0);
       expect(s.nameVi).not.toBe("");
+      // Its first exercise, for the photo on Tuần.
+      expect(s.firstExerciseId).toBeTypeOf("string");
     }
     expect(w.weekTarget).toBe(3);
     expect(w.templateSlots).toBe(4);

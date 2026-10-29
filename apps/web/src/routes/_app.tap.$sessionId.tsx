@@ -537,7 +537,7 @@ function Player({
           return (
             <section key={item.itemKey} className="my-6">
               <div className="flex items-center justify-between gap-4 px-4">
-                <h2 className="text-lg font-semibold">{name}</h2>
+                <h2 className="text-[20px] leading-[25px] font-bold">{name}</h2>
                 <button
                   type="button"
                   aria-label={`Vì sao? – ${name}`}
@@ -565,7 +565,7 @@ function Player({
                   </Button>
                 </div>
               )}
-              <ul className="mx-4 mt-2 rounded-lg bg-white">
+              <ul className="mx-4 mt-2 rounded-[20px] bg-card">
                 {item.sets.map((_, i) => {
                   const k = setKey(item.itemKey, i);
                   const log = logOf(a, item.itemKey, i);

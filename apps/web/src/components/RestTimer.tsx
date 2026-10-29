@@ -47,7 +47,10 @@ export function RestTimer({
   if (over) return null;
   return (
     <div ref={boxRef} tabIndex={-1} className="flex items-center gap-3 outline-none">
-      <p role="timer" className="flex-1 text-3xl font-semibold tabular-nums">
+      <p
+        role="timer"
+        className="flex-1 font-rounded text-[34px] leading-10 font-bold text-workout tabular-nums"
+      >
         {`Nghỉ ${two(Math.floor(left / 60))}:${two(left % 60)}`}
       </p>
       <Button clear inline className="min-h-11" onClick={onSkip}>

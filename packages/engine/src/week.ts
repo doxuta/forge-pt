@@ -123,6 +123,8 @@ export interface WeekSession {
   status: "done" | "abandoned" | "planned";
   day: string | null;
   minutes: number;
+  /** The session's first exercise, for its photo on Tuần; absent for a plan without one. */
+  firstExerciseId?: string;
 }
 
 /** A main lift the stall rule acted on (spec §7.7): reduce, swap, or keep (flat on a cut). */
