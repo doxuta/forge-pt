@@ -107,6 +107,29 @@ it("shows fractional sets against the band", async () => {
   expect(await screen.findByRole("dialog", { name: "Vì sao?" })).toBeInTheDocument();
 });
 
+it("counts this week's sessions against the plan, as Hôm nay does (review RR-3)", async () => {
+  const days = ["26", "27", "28", "29", "30", "31"]
+    .map((d) => `2026-10-${d}`)
+    .concat("2026-11-01")
+    .map((day, i) => ({ day, minutes: i === 0 ? 58 : 0 }));
+  openWeek({
+    "/api/stats": [
+      200,
+      {
+        streakWeeks: 0,
+        thisWeekDone: 1,
+        weekTarget: 3,
+        planned: 4,
+        totalDone: 1,
+        habit: null,
+        days,
+      },
+    ],
+  });
+  const strip = await screen.findByRole("region", { name: "Tuần này" });
+  expect(within(strip).getByText("1/4 buổi")).toBeInTheDocument();
+});
+
 it("explains the streak target next to the template count", async () => {
   openWeek();
   expect(

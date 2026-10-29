@@ -85,7 +85,9 @@ function DayStrip() {
         title="Tuần này"
         action={
           <span className="text-[15px] font-semibold text-text-2 tabular-nums">
-            {`${stats.thisWeekDone}/${stats.weekTarget} buổi`}
+            {/* The plan's sessions, as on Hôm nay's ring; the streak's 3 is in the note below.
+                A copy saved before `planned` existed has the streak count only. */}
+            {`${stats.thisWeekDone}/${stats.planned ?? stats.weekTarget} buổi`}
           </span>
         }
       />
