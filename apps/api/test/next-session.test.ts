@@ -629,4 +629,39 @@ describe("audit regressions (training wiring)", () => {
       params: { step: "reduce" },
     });
   });
+  it("CODE-3: a gainer on double progression (50x9, 50x10, 52.5x8 x3) is not cut 10%", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    expect(
+      (await u.put("/api/profile", { ...profile, goal: "gain", ratePctPerWeek: 0.25 })).status,
+    ).toBe(200);
+    const day = (n: number) => new Date(clock.now.getTime() - (16.5 - n) * DAY);
+    await db
+      .update(programs)
+      .set({ startedAt: new Date(day(0).getTime() - HOUR) })
+      .where(eq(programs.id, programId));
+    const bench = "barbell-bench-press";
+    const ua = (kg: number) => plan("upper_a", [ex("upper_a:0", bench, kg, [6, 10], 2, "main")]);
+    const ub = (kg: number) => plan("upper_b", [ex("upper_b:1", bench, kg)]);
+    // Double progression as nextPrescription itself prescribes it: 50x9, 50x10 (top) -> 52.5 x8.
+    for (const [d, p, logs] of [
+      [0, ub(50), sets(bench, 50, 9, 2)],
+      [1, plan("lower_b"), []],
+      [3, ua(50), sets(bench, 50, 10, 2)],
+      [4, plan("lower_a"), []],
+      [7, ub(52.5), sets(bench, 52.5, 8, 2)],
+      [8, plan("lower_b"), []],
+      [10, ua(52.5), sets(bench, 52.5, 8, 2)],
+      [11, plan("lower_a"), []],
+      [14, ub(52.5), sets(bench, 52.5, 8, 2)],
+      [15, plan("lower_b"), []],
+    ] as const)
+      await seed(db, u.userId, programId, day(d), p, [...logs]);
+    const body = await next();
+    expect(body.slotKey).toBe("upper_a");
+    const main = find(body.plan, "upper_a:0");
+    expect({ load: main.sets[0]?.loadKg, reasons: main.reasons.map((r) => r.ruleId) }).toEqual({
+      load: 52.5,
+      reasons: expect.not.arrayContaining(["stall.detected"]),
+    });
+  });
 });

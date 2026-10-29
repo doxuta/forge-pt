@@ -70,6 +70,49 @@ describe("fatigue rules", () => {
     expect(detectStall(short, 0.9)).toBe(false);
   });
 
+  it("CODE-3: never calls a lifter who is still gaining a stall, whatever the rep quantisation", () => {
+    const at = (d: number) => new Date(Date.UTC(2026, 10, 2 + d)).toISOString();
+    const days = [0, 3, 7, 10, 14, 17, 21, 24];
+    // noise-free +0.75 %/week at 2 exposures a week, judged on day 14
+    const steady = days.slice(0, 5).map((d) => ({ date: at(d), e1rm: 100 * 1.0075 ** (d / 7) }));
+    expect(detectStall(steady, 1)).toBe(false);
+    // double progression, +1 rep every 2 exposures (Epley with RIR 2), across the load step 60x10 -> 62.5x8
+    const e1 = (kg: number, reps: number) => kg * (1 + (reps + 2) / 30);
+    const dp = [
+      e1(60, 8),
+      e1(60, 8),
+      e1(60, 9),
+      e1(60, 9),
+      e1(60, 10),
+      e1(60, 10),
+      e1(62.5, 8),
+      e1(62.5, 8),
+    ];
+    for (let n = 5; n <= dp.length; n++)
+      expect(
+        detectStall(
+          days.slice(0, n).map((d, i) => ({ date: at(d), e1rm: dp[i]! })),
+          1,
+        ),
+      ).toBe(false);
+    // 50x9, 50x10 (top), then 52.5x8 three times: flat for only 11 days after the best point
+    const step = [68.33, 70, 70, 70, 70].map((e1rm, i) => ({ date: at(days[i]!), e1rm }));
+    expect(detectStall(step, 1)).toBe(false);
+    // a truly flat or falling lift over 14+ days and 3+ exposures is still a stall
+    expect(
+      detectStall(
+        days.slice(0, 5).map((d) => ({ date: at(d), e1rm: 100 })),
+        1,
+      ),
+    ).toBe(true);
+    expect(
+      detectStall(
+        days.slice(0, 5).map((d, i) => ({ date: at(d), e1rm: 100 - i })),
+        1,
+      ),
+    ).toBe(true);
+  });
+
   it("schedules deloads by level and reacts to stalls with fatigue", () => {
     expect(
       deloadDue({

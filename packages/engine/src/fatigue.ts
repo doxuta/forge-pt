@@ -4,22 +4,31 @@ import type { Goal, Level, PlannedSession } from "./domain.ts";
 const DAY_MS = 86_400_000;
 
 /**
- * A lift has stalled when the median e1RM of its last `STALL.minExposures` points is under
- * the best earlier point by less than `STALL.minGain`, over at least `STALL.minDays`, while
- * the lifter actually showed up (`adherence` >= `STALL.minAdherence`).
+ * A lift has stalled when a least-squares line through ln(e1RM) over the window gains less than
+ * `STALL.minGain` from its first to its last point, over at least `STALL.minExposures` points and
+ * `STALL.minDays`, while the lifter actually showed up (`adherence` >= `STALL.minAdherence`).
+ * A fit over the whole span, not a point-to-point comparison, so one rep (~2.5 % of e1RM near 10
+ * reps) or the e1RM dip at a double-progression load step does not read as a stall (audit CODE-3).
  */
 export function detectStall(
   points: Array<{ date: string; e1rm: number }>,
   adherence: number,
 ): boolean {
-  if (points.length <= STALL.minExposures || adherence < STALL.minAdherence) return false;
-  const sorted = [...points].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
-  const earlier = sorted.slice(0, -STALL.minExposures);
-  const last = sorted.slice(-STALL.minExposures);
-  const best = Math.max(...earlier.map((p) => p.e1rm));
-  const recent = last.map((p) => p.e1rm).sort((a, b) => a - b)[Math.floor(last.length / 2)];
-  const spanDays = (Date.parse(last[last.length - 1].date) - Date.parse(sorted[0].date)) / DAY_MS;
-  return recent < best * (1 + STALL.minGain) && spanDays >= STALL.minDays;
+  if (points.length < STALL.minExposures || adherence < STALL.minAdherence) return false;
+  const t0 = Math.min(...points.map((p) => Date.parse(p.date)));
+  const xs = points.map((p) => (Date.parse(p.date) - t0) / DAY_MS);
+  const ys = points.map((p) => Math.log(p.e1rm));
+  const spanDays = Math.max(...xs);
+  if (spanDays < STALL.minDays) return false;
+  const mx = xs.reduce((a, b) => a + b) / xs.length;
+  const my = ys.reduce((a, b) => a + b) / ys.length;
+  let sxy = 0;
+  let sxx = 0;
+  for (const [i, x] of xs.entries()) {
+    sxy += (x - mx) * (ys[i] - my);
+    sxx += (x - mx) ** 2;
+  }
+  return Math.exp((sxy / sxx) * spanDays) - 1 < STALL.minGain;
 }
 
 export type StallAction = "reduce" | "swap" | "keep";
