@@ -35,8 +35,9 @@ export function TabPage({
       }
     >
       {back ? (
-        // Sticky, and padded for the status bar by Konsta itself.
-        <Navbar left={<BackLink />} />
+        // Sticky, and padded for the status bar by Konsta itself. Solid page colour instead of
+        // Konsta's fade-to-transparent, so scrolled text never shows under the clock or "Quay lại".
+        <Navbar left={<BackLink />} colors={{ bgIos: "bg-bg" }} />
       ) : (
         // Scrolled content never runs under the status bar; zero high where there is no inset.
         <div aria-hidden className="sticky top-0 z-20 h-[var(--k-safe-area-top)] bg-bg" />
