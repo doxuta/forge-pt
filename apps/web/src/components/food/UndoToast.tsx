@@ -6,8 +6,8 @@ import { numberVi } from "../../lib/numbers.ts";
 /** A note after a food change, with the step that takes it back. */
 export type UndoNote = { text: string; undo: () => Promise<unknown> };
 
-/** Long enough to read and reach "Hoàn tác"; the list on Hôm nay can still delete or re-add later. */
-export const UNDO_NOTE_MS = 6000;
+/** Long enough to glance at the rings and reach "Hoàn tác"; the list on Hôm nay can still delete later. */
+export const UNDO_NOTE_MS = 8000;
 
 const BOX =
   "pointer-events-auto flex items-center justify-between gap-3 rounded-2xl bg-text p-3 text-[15px] text-bg shadow-lg";

@@ -45,13 +45,14 @@ function Metric({
         {label}
       </dt>
       <dd>
-        <span className="flex flex-wrap items-baseline gap-x-1">
-          <span className={`font-rounded text-[28px] leading-8 font-bold tabular-nums ${figure}`}>
-            {value}
-          </span>
-          <span className="text-[15px] font-semibold text-text/65">{unit}</span>
+        <span
+          className={`block font-rounded text-[28px] leading-8 font-bold tabular-nums ${figure}`}
+        >
+          {value}
         </span>
-        {left && <span className="block text-[15px] leading-5">{left}</span>}
+        <span className="block text-[15px] leading-5 font-semibold text-text/65">{unit}</span>
+        {/* Balanced: "Đủ chỉ tiêu / hôm nay" rather than one word alone on the second line. */}
+        {left && <span className="block text-[15px] leading-5 text-balance">{left}</span>}
       </dd>
     </div>
   );

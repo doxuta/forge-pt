@@ -11,8 +11,9 @@ import {
   type TodayTargets,
 } from "@forge/engine";
 import { onlineManager } from "@tanstack/react-query";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { addedText, UNDO_NOTE_MS, UndoToast } from "../src/components/food/UndoToast.tsx";
 import { openUserDb } from "../src/data/db.ts";
 import { mealOf } from "../src/data/food.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -298,11 +299,12 @@ it("finds a dish as it is typed, with its size and servings, and adds it", async
   expect(within(pho).getByText("1 tô · khoảng 500 g")).toBeInTheDocument();
   expect(within(pho).getByText("≈ 485 kcal · 29 g đạm")).toBeInTheDocument();
   expect(within(pho).getByRole("checkbox", { name: "Phở bò" })).not.toBeChecked();
-  expect(within(pho).getByRole("radio", { name: "M" })).toBeChecked();
-  // Nothing ticked yet, so nothing to add.
+  // Nothing ticked yet: nothing to add, and the portion controls wait for a tick.
   expect(within(sheet).queryByRole("button", { name: /^Thêm \d/ })).toBeNull();
+  expect(within(pho).queryByRole("radio")).toBeNull();
 
-  // Changing the portion ticks the dish.
+  fireEvent.click(within(pho).getByRole("checkbox", { name: "Phở bò" }));
+  expect(within(pho).getByRole("radio", { name: "M" })).toBeChecked();
   fireEvent.click(within(pho).getByRole("radio", { name: "L" }));
   fireEvent.click(within(pho).getByRole("button", { name: "Thêm nửa phần" }));
   fireEvent.click(within(pho).getByRole("button", { name: "Thêm nửa phần" }));
@@ -355,10 +357,24 @@ it("keeps the ticked dishes while the next one is typed", async () => {
 it("splits a typed meal into its dishes on the device, with no AI button when AI is off", async () => {
   openToday({}, { ...OWNER, aiEnabled: false });
   const sheet = await openSheet();
-  expect(within(sheet).queryByRole("button", { name: "Đọc món" })).toBeNull();
   typeMeal(sheet, "1 tô phở bò thêm trứng");
   expect(within(await candidate(sheet, "Phở bò")).getByRole("checkbox")).not.toBeChecked();
   expect(within(await candidate(sheet, "Trứng chiên")).getByRole("checkbox")).not.toBeChecked();
+  expect(within(sheet).queryByRole("button", { name: "Đọc món" })).toBeNull();
+});
+
+it("offers Đọc món only once there is text to read", async () => {
+  openToday();
+  const sheet = await openSheet();
+  expect(within(sheet).getByLabelText("Bạn đã ăn gì?")).toHaveAttribute(
+    "placeholder",
+    "Ví dụ: 1 tô phở bò thêm trứng",
+  );
+  expect(within(sheet).queryByRole("button", { name: "Đọc món" })).toBeNull();
+  typeMeal(sheet, "phở");
+  expect(within(sheet).getByRole("button", { name: "Đọc món" })).toBeEnabled();
+  typeMeal(sheet, "   ");
+  expect(within(sheet).queryByRole("button", { name: "Đọc món" })).toBeNull();
 });
 
 it("reads a typed meal with AI and ticks what it picked", async () => {
@@ -456,9 +472,9 @@ it("logs offline: search and Tự nhập still work, the AI button waits for the
   mockFetch({}); // every request fails
   renderAt("/");
   const sheet = await openSheet();
-  expect(within(sheet).getByRole("button", { name: "Đọc món" })).toBeDisabled();
   expect(within(sheet).getByText("Cần mạng để AI đọc câu")).toBeInTheDocument();
   typeMeal(sheet, "ca phe sua da");
+  expect(within(sheet).getByRole("button", { name: "Đọc món" })).toBeDisabled();
   fireEvent.click(within(await candidate(sheet, "Cà phê sữa đá")).getByRole("checkbox"));
   fireEvent.click(within(sheet).getByRole("button", { name: "Thêm 1 món · ≈ 130 kcal" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -636,4 +652,40 @@ it("explains that dish numbers are estimates", async () => {
   ).toBeInTheDocument();
   fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("words the undo note without numbers under Ẩn số, and lets it go after a while", () => {
+  const pho = eaten(dish("pho-bo"), "07:30");
+  const rice = eaten(own("Cơm nhà", 600, 25), "12:00");
+  expect(addedText([pho], false)).toBe("Đã thêm Phở bò, khoảng 485 kcal.");
+  expect(addedText([rice], false)).toBe("Đã thêm Cơm nhà, 600 kcal.");
+  expect(addedText([pho, rice], false)).toBe("Đã thêm 2 món, khoảng 1.085 kcal.");
+  expect(addedText([pho], true)).toBe("Đã thêm Phở bò.");
+  expect(addedText([pho, rice], true)).toBe("Đã thêm 2 món.");
+
+  vi.useFakeTimers();
+  const host = document.createElement("div");
+  host.id = "toasts";
+  document.body.append(host);
+  try {
+    const undo = vi.fn(async () => {});
+    const onDone = vi.fn();
+    const { rerender } = render(
+      <UndoToast note={{ text: "Đã xóa Phở bò.", undo }} onDone={onDone} />,
+    );
+    expect(within(host).getByRole("status")).toHaveTextContent("Đã xóa Phở bò.");
+    vi.advanceTimersByTime(UNDO_NOTE_MS - 1);
+    expect(onDone).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onDone).toHaveBeenCalledTimes(1);
+
+    // A newer note restarts the countdown; Hoàn tác runs the undo once and closes the note.
+    rerender(<UndoToast note={{ text: "Đã thêm Phở bò.", undo }} onDone={onDone} />);
+    fireEvent.click(within(host).getByRole("button", { name: "Hoàn tác" }));
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+    host.remove();
+  }
 });

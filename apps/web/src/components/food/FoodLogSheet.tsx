@@ -18,6 +18,7 @@ import { api } from "../../lib/api.ts";
 import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
 import { numberVi } from "../../lib/numbers.ts";
 import { useOnline } from "../../lib/online.ts";
+import { CheckIcon } from "../icons.tsx";
 import { ModalSheet } from "../ModalSheet.tsx";
 import { addedText, type UndoNote } from "./UndoToast.tsx";
 
@@ -129,7 +130,10 @@ const SEGMENT =
 const STEP =
   "flex min-h-11 min-w-11 items-center justify-center rounded-full text-2xl leading-none text-accent active:bg-black/5 disabled:text-text/30";
 
-/** One dish on offer: tick, S/M/L, servings, and its numbers as set. Every control is 44 px. */
+/**
+ * One dish on offer: a tick, and its numbers as set. Once ticked it opens S/M/L and the servings,
+ * so a list of eight results stays easy to scan. Every control is 44 px.
+ */
 function CandidateRow({
   c,
   rowKey,
@@ -142,85 +146,91 @@ function CandidateRow({
   onChange: (change: Partial<Candidate>) => void;
 }) {
   const nameId = useId();
-  // Setting a portion means the dish is wanted, so it ticks it too.
-  const set = (change: Partial<Candidate>) => onChange({ ...change, checked: true });
   return (
-    <li className="mx-4 mt-2 rounded-2xl bg-bg p-3 ring-1 ring-black/5">
+    <li
+      className={`mx-4 mt-2 rounded-2xl bg-bg p-3 ${c.checked ? "ring-2 ring-accent/70" : "ring-1 ring-black/5"}`}
+    >
       {/* Named by the dish, so its S/M/L and servings read as that dish's. */}
       <fieldset aria-labelledby={nameId} className="min-w-0">
-        <div className="flex items-start gap-3">
-          <label className="flex min-h-11 min-w-0 flex-1 items-start gap-3">
+        <label className="flex min-h-11 items-start gap-3">
+          {/* A round iOS-style tick over the real checkbox; its ring is 3:1 on the card. */}
+          <span className="relative mt-0.5 flex size-6 shrink-0">
             <input
               type="checkbox"
               aria-labelledby={nameId}
               checked={c.checked}
               onChange={() => onChange({ checked: !c.checked })}
-              className="mt-0.5 size-6 shrink-0 accent-[var(--color-accent)]"
+              className="peer size-6 cursor-pointer appearance-none rounded-full border-2 border-text/50 checked:border-accent checked:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             />
-            <span className="min-w-0">
-              <span id={nameId} className="block font-semibold">
-                {c.food.nameVi}
-              </span>
-              <span className="block text-[13px] text-text/65">{servingOf(c, hidden)}</span>
-            </span>
-          </label>
-          <span className="shrink-0 pt-0.5 text-right text-[15px] font-semibold">
-            {numbersOf(lineOf(c), hidden)}
+            <CheckIcon className="pointer-events-none absolute inset-0 m-auto size-4 text-white opacity-0 peer-checked:opacity-100" />
           </span>
-        </div>
-        <div className="mt-2 flex items-center justify-between gap-3">
-          {/* Flex on an inner div: older Safari will not lay a fieldset out as flex. */}
-          <fieldset>
-            <legend className="sr-only">Cỡ phần</legend>
-            <div className="flex rounded-xl bg-black/[0.05] p-0.5">
-              {FOOD_SIZES.map((size) => (
-                <label
-                  key={size}
-                  className="relative flex min-h-11 min-w-11 items-center justify-center"
+          <span className="min-w-0">
+            <span id={nameId} className="block text-[17px] leading-[22px] font-semibold">
+              {c.food.nameVi}
+            </span>
+            <span className="block text-[13px] leading-[18px] text-text/65">
+              {servingOf(c, hidden)}
+            </span>
+            <span className="block text-[15px] leading-5 font-semibold">
+              {numbersOf(lineOf(c), hidden)}
+            </span>
+          </span>
+        </label>
+        {c.checked && (
+          <div className="mt-2 flex items-center justify-between gap-3">
+            {/* Flex on an inner div: older Safari will not lay a fieldset out as flex. */}
+            <fieldset>
+              <legend className="sr-only">Cỡ phần</legend>
+              <div className="flex rounded-xl bg-black/[0.05] p-0.5">
+                {FOOD_SIZES.map((size) => (
+                  <label
+                    key={size}
+                    className="relative flex min-h-11 min-w-11 items-center justify-center"
+                  >
+                    <input
+                      type="radio"
+                      name={`food-size-${rowKey}`}
+                      value={size}
+                      checked={c.size === size}
+                      onChange={() => onChange({ size })}
+                      className="peer absolute inset-0 cursor-pointer opacity-0"
+                    />
+                    <span className={SEGMENT}>{size}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="sr-only">Số phần</legend>
+              <div className="flex items-center">
+                <button
+                  type="button"
+                  aria-label="Bớt nửa phần"
+                  className={STEP}
+                  disabled={c.quantity <= FOOD_QTY.min}
+                  onClick={() => onChange({ quantity: c.quantity - FOOD_QTY.step })}
                 >
-                  <input
-                    type="radio"
-                    name={`food-size-${rowKey}`}
-                    value={size}
-                    checked={c.size === size}
-                    onChange={() => set({ size })}
-                    className="peer absolute inset-0 cursor-pointer opacity-0"
-                  />
-                  <span className={SEGMENT}>{size}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend className="sr-only">Số phần</legend>
-            <div className="flex items-center">
-              <button
-                type="button"
-                aria-label="Bớt nửa phần"
-                className={STEP}
-                disabled={c.quantity <= FOOD_QTY.min}
-                onClick={() => set({ quantity: c.quantity - FOOD_QTY.step })}
-              >
-                −
-              </button>
-              <span
-                aria-live="polite"
-                className="min-w-8 text-center font-rounded text-[17px] font-semibold tabular-nums"
-              >
-                {numberVi(c.quantity)}
-              </span>
-              <button
-                type="button"
-                aria-label="Thêm nửa phần"
-                className={STEP}
-                disabled={c.quantity >= FOOD_QTY.max}
-                onClick={() => set({ quantity: c.quantity + FOOD_QTY.step })}
-              >
-                +
-              </button>
-            </div>
-          </fieldset>
-        </div>
+                  −
+                </button>
+                <span
+                  aria-live="polite"
+                  className="min-w-8 text-center font-rounded text-[17px] font-semibold tabular-nums"
+                >
+                  {numberVi(c.quantity)}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Thêm nửa phần"
+                  className={STEP}
+                  disabled={c.quantity >= FOOD_QTY.max}
+                  onClick={() => onChange({ quantity: c.quantity + FOOD_QTY.step })}
+                >
+                  +
+                </button>
+              </div>
+            </fieldset>
+          </div>
+        )}
       </fieldset>
     </li>
   );
@@ -513,7 +523,8 @@ export function FoodLogSheet({
                     onChange={(e) => onType(e.target.value)}
                     className="min-h-11 min-w-0 flex-1 rounded-xl bg-bg px-3 text-[17px] ring-1 ring-black/10 outline-none focus:ring-2 focus:ring-accent"
                   />
-                  {user.aiEnabled && (
+                  {/* Only once there is text: the placeholder keeps the whole width. */}
+                  {user.aiEnabled && text.trim() !== "" && (
                     <Button
                       rounded
                       inline
@@ -531,7 +542,7 @@ export function FoodLogSheet({
               </form>
               <div className="px-4 pt-2 text-[15px]">
                 {reading && <p role="status">Đang đọc món…</p>}
-                {note && <p>{note}</p>}
+                {note && <p className="rounded-xl bg-black/[0.04] px-3 py-2">{note}</p>}
                 {store === "failed" && (
                   <p role="alert">Không mở được danh sách món. Bạn vẫn có thể tự nhập.</p>
                 )}
