@@ -58,25 +58,30 @@ function openToday(targets: Reply | (() => Reply), extra: Record<string, unknown
   return fetchMock;
 }
 
-const card = () => screen.getByRole("region", { name: "Chỉ tiêu hôm nay" });
-/** The card's own weigh-in button: the quick-action tile under it has the same name. */
-const weighButton = async (name = "Cân hôm nay") =>
-  within(await screen.findByRole("region", { name: "Chỉ tiêu hôm nay" })).getByRole("button", {
-    name,
-  });
+const card = () => screen.getByRole("region", { name: "Chi tiết chỉ tiêu" });
+const weightCard = () => screen.findByRole("region", { name: "Cân nặng" });
+/** The weight card's own button: it says what it does, and the sheet carries the same title. */
+const weighButton = async (name = "Nhập cân nặng hôm nay") =>
+  within(await weightCard()).getByRole("button", { name });
 const targetCalls = (fetchMock: ReturnType<typeof mockFetch>) =>
   calledPaths(fetchMock).filter((p) => p === "/api/targets/today").length;
 
 it("shows today's calories, protein and the weigh-in button", async () => {
   openToday([200, TARGETS]);
   expect(await screen.findByText("Đạm 160 g")).toBeInTheDocument();
-  expect(within(card()).getByText("2360")).toBeInTheDocument(); // the kcal figure
+  expect(within(card()).getByText("2.360")).toBeInTheDocument(); // the kcal figure
   expect(within(card()).getByText("Béo 71 g")).toBeInTheDocument();
   expect(within(card()).getByText("Tinh bột 270 g")).toBeInTheDocument();
   expect(within(card()).getByText("Chất xơ 21–33 g")).toBeInTheDocument();
-  expect(screen.getByText("Đang hiệu chỉnh theo cân nặng của bạn.")).toBeInTheDocument();
-  const weigh = within(card()).getByRole("button", { name: "Cân hôm nay" });
+  expect(
+    screen.getByText(
+      "Forge đang làm quen với cơ thể bạn: cân thêm vài sáng nữa để chỉ tiêu sát hơn.",
+    ),
+  ).toBeInTheDocument();
+  const weigh = await weighButton();
   expect(weigh).toHaveAttribute("type", "button");
+  // No weigh-in yet: the weight card says so, and how the average will come.
+  expect(within(await weightCard()).getByText("Chưa có lần cân nào.")).toBeInTheDocument();
   for (const b of within(card()).getAllByRole("button")) {
     expect(b).toHaveAttribute("type", "button");
     expect(b.className).toMatch(/min-h-11/);
@@ -84,7 +89,7 @@ it("shows today's calories, protein and the weigh-in button", async () => {
   expect(within(card()).queryAllByRole("link")).toHaveLength(0);
 });
 
-it("caps protein for kidney disease and shows today's weight and the trend", async () => {
+it("caps protein for kidney disease, and shows today's weight before the average", async () => {
   openToday([
     200,
     {
@@ -99,17 +104,31 @@ it("caps protein for kidney disease and shows today's weight and the trend", asy
   expect(await screen.findByText("Đạm tối đa 56 g")).toBeInTheDocument();
   expect(within(card()).getByText("Đạm, tối đa")).toBeInTheDocument();
   expect(within(card()).getByText("Chất xơ 21 g")).toBeInTheDocument();
-  expect(screen.getByText("Cân sáng nay: 70,5 kg (chưa tính, cần xác nhận)")).toBeInTheDocument();
-  expect(screen.getByText("Cân xu hướng: 79,6 kg")).toBeInTheDocument();
-  expect(within(card()).getByRole("button", { name: "Sửa cân hôm nay" })).toBeInTheDocument();
-  expect(within(card()).queryByRole("button", { name: "Cân hôm nay" })).not.toBeInTheDocument();
+  const weight = await weightCard();
+  expect(within(weight).getByText("Hôm nay")).toBeInTheDocument();
+  expect(within(weight).getByText("70,5")).toBeInTheDocument();
+  expect(
+    within(weight).getByText("Chưa tính vào trung bình. Chạm để xác nhận."),
+  ).toBeInTheDocument();
+  expect(within(weight).getByText("Cân nặng trung bình: 79,6 kg")).toBeInTheDocument();
+  expect(within(weight).getByRole("button", { name: "Sửa cân nặng hôm nay" })).toBeInTheDocument();
+  expect(within(weight).queryByRole("button", { name: "Nhập cân nặng hôm nay" })).toBeNull();
+  // Today's left-out weigh-in opens straight on its question, against the average.
+  fireEvent.click(within(weight).getByRole("button", { name: /Chạm để xác nhận/ }));
+  const sheet = await screen.findByRole("dialog", { name: "Sửa cân nặng hôm nay" });
+  expect(
+    within(sheet).getByText(
+      "70,5 kg khác khá xa các lần cân gần đây (khoảng 79,6 kg). Nếu cân đúng là số này, Forge sẽ tính lại từ 70,5 kg. Nếu không chắc, hãy cân lại.",
+    ),
+  ).toBeInTheDocument();
+  expect(within(sheet).getByRole("button", { name: "Đúng, lưu 70,5 kg" })).toBeInTheDocument();
 });
 
 it("hides the card on a server error and when offline", async () => {
   const fetchMock = openToday([500, { error: "http_error" }]);
   await waitFor(() => expect(targetCalls(fetchMock)).toBe(1));
   await new Promise((r) => setTimeout(r, 20));
-  expect(screen.queryByText("Chỉ tiêu hôm nay")).not.toBeInTheDocument();
+  expect(screen.queryByText("Chi tiết chỉ tiêu")).not.toBeInTheDocument();
 });
 
 it("hides the card while offline", async () => {
@@ -117,7 +136,7 @@ it("hides the card while offline", async () => {
   openToday([200, TARGETS]);
   await screen.findByRole("heading", { name: "Hôm nay" });
   await new Promise((r) => setTimeout(r, 50));
-  expect(screen.queryByText("Chỉ tiêu hôm nay")).not.toBeInTheDocument();
+  expect(screen.queryByText("Chi tiết chỉ tiêu")).not.toBeInTheDocument();
 });
 
 it("says why the target is held", async () => {
@@ -131,7 +150,7 @@ it("says why the target is held", async () => {
 it("asks to recheck at the band edge", async () => {
   openToday([200, { ...TARGETS, status: "recheck" }]);
   expect(
-    await screen.findByText("Forge nhờ bạn kiểm tra lại cách ăn và cách cân trước khi chỉnh tiếp."),
+    await screen.findByText("Forge nhờ bạn xem lại cách ăn và cách cân trước khi chỉnh tiếp."),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Tuần qua bạn ăn/)).not.toBeInTheDocument();
 });
@@ -142,7 +161,9 @@ it("explains a screening pause and the warnings", async () => {
     { ...TARGETS, status: "paused_screening", warnings: ["fast_loss", "at_floor", "lean_cut"] },
   ]);
   expect(
-    await screen.findByText("Chỉ tiêu giữ ở mức duy trì theo kết quả sàng lọc sức khỏe."),
+    await screen.findByText(
+      "Theo câu hỏi sức khỏe lúc đầu, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
+    ),
   ).toBeInTheDocument();
   expect(
     screen.getByText(
@@ -150,7 +171,9 @@ it("explains a screening pause and the warnings", async () => {
     ),
   ).toBeInTheDocument();
   expect(
-    screen.getByText("Chỉ tiêu đang ở mức sàn an toàn. Nếu thấy mệt, hãy chọn tốc độ chậm hơn."),
+    screen.getByText(
+      "Chỉ tiêu đang ở mức thấp nhất Forge cho phép. Nếu thấy mệt, hãy chọn tốc độ chậm hơn trong Cài đặt.",
+    ),
   ).toBeInTheDocument();
   expect(
     screen.getByText(
@@ -166,7 +189,7 @@ it("points a surplus-held gainer to the eating question (NUM-1)", async () => {
   ]);
   expect(
     await screen.findByText(
-      "Cân cho thấy bạn có thể cần nhiều calo hơn. Trả lời câu hỏi ăn so với chỉ tiêu ở Kế hoạch tuần để Forge tăng tiếp.",
+      "Số cân cho thấy bạn có thể cần ăn nhiều hơn. Trả lời câu hỏi “Tuần qua bạn ăn so với chỉ tiêu thế nào?” ở tab Tuần để Forge tăng tiếp.",
     ),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Tuần này/)).toBeNull();
@@ -178,7 +201,7 @@ it("never says 'Tuần này' on Hôm nay", async () => {
     { ...TARGETS, status: "adjusted", weekChange: { fromKcal: 2360, toKcal: 2240, undone: false } },
   ]);
   expect(
-    await screen.findByText("Chỉ tiêu mới từ thứ Hai: 2240 kcal (trước 2360 kcal)."),
+    await screen.findByText("Chỉ tiêu mới từ thứ Hai: 2.240 kcal (trước 2.360 kcal)."),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Tuần này/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Vì sao chỉ tiêu này?" }));
@@ -200,7 +223,7 @@ it("logs a weigh-in typed with a decimal comma", async () => {
     "/api/weigh-ins": [200, { weighIn: { day: "2026-11-02", kg: 79.6, status: "ok" }, refKg: 80 }],
   });
   fireEvent.click(await weighButton());
-  const sheet = screen.getByRole("dialog", { name: "Cân hôm nay" });
+  const sheet = screen.getByRole("dialog", { name: "Nhập cân nặng hôm nay" });
   expect(
     within(sheet).getByText(
       "Cân buổi sáng, sau khi đi vệ sinh và trước khi ăn. Nên cân ít nhất 4 ngày mỗi tuần.",
@@ -214,7 +237,7 @@ it("logs a weigh-in typed with a decimal comma", async () => {
   fireEvent.change(input, { target: { value: "79,6" } });
   fireEvent.click(within(sheet).getByRole("button", { name: "Lưu cân nặng" }));
   await waitFor(() =>
-    expect(screen.queryByRole("dialog", { name: "Cân hôm nay" })).not.toBeInTheDocument(),
+    expect(screen.queryByRole("dialog", { name: "Nhập cân nặng hôm nay" })).not.toBeInTheDocument(),
   );
   expect(bodiesOf(fetchMock, "POST", "/api/weigh-ins")).toEqual([{ kg: 79.6 }]);
   await waitFor(() => expect(targetCalls(fetchMock)).toBeGreaterThan(before));
@@ -229,18 +252,18 @@ it("asks to confirm a far-off weight and sends confirm on yes", async () => {
     },
   });
   fireEvent.click(await weighButton());
-  const sheet = screen.getByRole("dialog", { name: "Cân hôm nay" });
+  const sheet = screen.getByRole("dialog", { name: "Nhập cân nặng hôm nay" });
   fireEvent.change(within(sheet).getByLabelText("Cân nặng (kg)"), { target: { value: "70,5" } });
   fireEvent.click(within(sheet).getByRole("button", { name: "Lưu cân nặng" }));
   expect(
     await within(sheet).findByText(
-      "Số này lệch nhiều so với cân tham chiếu (80 kg). Cân tham chiếu là xu hướng cân; khi chưa có xu hướng thì là trung bình các lần cân trước, hoặc cân trong hồ sơ. Nếu đúng là số trên cân, hãy xác nhận; nếu không, hãy cân lại.",
+      "70,5 kg khác khá xa các lần cân gần đây (khoảng 80 kg). Nếu cân đúng là số này, Forge sẽ tính lại từ 70,5 kg. Nếu không chắc, hãy cân lại.",
     ),
   ).toBeInTheDocument();
   expect(within(sheet).getByRole("button", { name: "Cân lại" })).toBeInTheDocument();
-  fireEvent.click(within(sheet).getByRole("button", { name: "Đúng, dùng số này" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đúng, lưu 70,5 kg" }));
   await waitFor(() =>
-    expect(screen.queryByRole("dialog", { name: "Cân hôm nay" })).not.toBeInTheDocument(),
+    expect(screen.queryByRole("dialog", { name: "Nhập cân nặng hôm nay" })).not.toBeInTheDocument(),
   );
   expect(bodiesOf(fetchMock, "POST", "/api/weigh-ins")).toEqual([
     { kg: 70.5 },
@@ -256,14 +279,15 @@ it("keeps the user's weights out of the weigh-in sheet while numbers are hidden 
       { weighIn: { day: "2026-11-02", kg: 60, status: "excluded" }, refKg: 79.6 },
     ],
   });
-  fireEvent.click(await weighButton("Sửa cân hôm nay"));
-  const sheet = screen.getByRole("dialog", { name: "Cân hôm nay" });
+  fireEvent.click(await weighButton("Sửa cân nặng hôm nay"));
+  const sheet = screen.getByRole("dialog", { name: "Sửa cân nặng hôm nay" });
   const input = within(sheet).getByLabelText("Cân nặng (kg)");
   expect(input).toHaveValue(""); // not prefilled with 70,5
   fireEvent.change(input, { target: { value: "60" } });
   fireEvent.click(within(sheet).getByRole("button", { name: "Lưu cân nặng" }));
-  const question = await within(sheet).findByText(/^Số này lệch nhiều so với cân tham chiếu\./);
-  expect(question.textContent).not.toMatch(/\d/); // no 79,6 trend weight
+  const question = await within(sheet).findByText(/^Số này khác khá xa các lần cân gần đây\./);
+  expect(question.textContent).not.toMatch(/\d/); // no 60 typed, no 79,6 average
+  expect(within(sheet).getByRole("button", { name: "Đúng, lưu số này" })).toBeInTheDocument();
 });
 
 it("clears the field on Cân lại", async () => {
@@ -274,18 +298,18 @@ it("clears the field on Cân lại", async () => {
     ],
   });
   fireEvent.click(await weighButton());
-  const sheet = screen.getByRole("dialog", { name: "Cân hôm nay" });
+  const sheet = screen.getByRole("dialog", { name: "Nhập cân nặng hôm nay" });
   fireEvent.change(within(sheet).getByLabelText("Cân nặng (kg)"), { target: { value: "70,5" } });
   fireEvent.click(within(sheet).getByRole("button", { name: "Lưu cân nặng" }));
   fireEvent.click(await within(sheet).findByRole("button", { name: "Cân lại" }));
   expect(within(sheet).getByLabelText("Cân nặng (kg)")).toHaveValue("");
-  expect(within(sheet).queryByText(/cân tham chiếu/)).not.toBeInTheDocument();
+  expect(within(sheet).queryByText(/khác khá xa/)).not.toBeInTheDocument();
 });
 
 it("refuses 25 kg without calling the server", async () => {
   const fetchMock = openToday([200, TARGETS]);
   fireEvent.click(await weighButton());
-  const sheet = screen.getByRole("dialog", { name: "Cân hôm nay" });
+  const sheet = screen.getByRole("dialog", { name: "Nhập cân nặng hôm nay" });
   expect(within(sheet).queryByText(/Nhập cân nặng từ 30/)).not.toBeInTheDocument();
   const input = within(sheet).getByLabelText("Cân nặng (kg)");
   fireEvent.change(input, { target: { value: "25" } });
@@ -304,7 +328,7 @@ it("refuses 25 kg without calling the server", async () => {
 it("shows a save failure", async () => {
   openToday([200, TARGETS], { "/api/weigh-ins": [500, { error: "http_error" }] });
   fireEvent.click(await weighButton());
-  const sheet = screen.getByRole("dialog", { name: "Cân hôm nay" });
+  const sheet = screen.getByRole("dialog", { name: "Nhập cân nặng hôm nay" });
   fireEvent.change(within(sheet).getByLabelText("Cân nặng (kg)"), { target: { value: "79,6" } });
   fireEvent.click(within(sheet).getByRole("button", { name: "Lưu cân nặng" }));
   expect(

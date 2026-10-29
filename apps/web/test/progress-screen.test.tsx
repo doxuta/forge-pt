@@ -1,6 +1,6 @@
 import { explain } from "@forge/content";
 import type { ProgressView, WeighIn } from "@forge/engine";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { chartPoints } from "../src/components/LineChart.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -22,6 +22,7 @@ const EMPTY: ProgressView = {
   trend: [],
   rateKgPerWeek: null,
   projection: null,
+  projectionHeld: null,
   body: { bmi: 24.2, bmiBand: "over", whtr: null, waistCm: null, waistDay: null },
   waist: [],
   lifts: [],
@@ -121,52 +122,97 @@ it("draws the weight trend with a projection band and no date promise", async ()
   expect(chart.querySelectorAll("circle")).toHaveLength(21);
   expect(chart.innerHTML).not.toContain("NaN");
   const weight = region("Cân nặng");
+  // The number last typed leads, even one left out of the average (90 kg on 21/10).
+  expect(within(weight).getByText("Lần cân gần nhất · 21/10")).toBeInTheDocument();
+  expect(within(weight).getByText("90")).toBeInTheDocument();
+  expect(within(weight).getByText("Chưa tính vào trung bình.")).toBeInTheDocument();
+  expect(within(weight).getByText("Cân nặng trung bình 78,7 kg")).toBeInTheDocument();
+  expect(within(weight).getByText("đang giảm 0,47 kg mỗi tuần")).toBeInTheDocument();
   expect(
-    within(weight).getByText("Cân xu hướng 78,7 kg, giảm 0,47 kg mỗi tuần"),
+    within(weight).getByText(
+      "Chấm: từng lần cân · Đường: cân nặng trung bình · Vùng mờ: nơi cân nặng có thể tới sau 8 tuần",
+    ),
   ).toBeInTheDocument();
   expect(
     within(weight).getByText(
-      "Nếu bám chỉ tiêu, sau 8 tuần cân xu hướng có thể ở khoảng 74,3–78,9 kg.",
+      "Nếu bám chỉ tiêu, sau 8 tuần cân nặng trung bình có thể ở khoảng 74,3–78,9 kg.",
     ),
   ).toBeInTheDocument();
   expect(document.body.textContent).not.toMatch(/vào ngày/);
-  fireEvent.click(within(weight).getByRole("button", { name: "Vì sao cân xu hướng?" }));
+  fireEvent.click(within(weight).getByRole("button", { name: "Vì sao cân nặng trung bình?" }));
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "weight.trend" }).titleVi,
     explain({ ruleId: "progress.weight_band" }).titleVi,
   ]);
 });
 
-it("says the trend is flat and explains a missing projection", async () => {
+it("says the average is flat and why there is no 8-week guess, in plain words", async () => {
   openProgress({ ...FULL, rateKgPerWeek: 0, projection: null });
-  expect(await screen.findByText("Cân xu hướng 78,7 kg, gần như không đổi")).toBeInTheDocument();
+  expect(await screen.findByText("Cân nặng trung bình 78,7 kg")).toBeInTheDocument();
+  expect(screen.getByText("gần như không đổi")).toBeInTheDocument();
   expect(
     screen.getByText(
-      /^Chưa có dự báo: Forge chỉ dự báo khi đang dùng mức duy trì học từ ít nhất 3 tuần cân đều/,
+      "Chưa đoán được cân nặng 8 tuần tới. Forge cần bạn cân đều khoảng 3 tuần để biết mỗi ngày bạn đốt bao nhiêu calo.",
     ),
   ).toBeInTheDocument();
   const chart = screen.getByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
   expect(chart.querySelector("polygon")).toBeNull();
+  expect(screen.getByText("Chấm: từng lần cân · Đường: cân nặng trung bình")).toBeInTheDocument();
 });
 
-it("shows the trend without a rate while the 14-day rate is unknown", async () => {
+it("names the hold when the health questions or a review keep the guess away", async () => {
+  for (const [held, text] of [
+    [
+      "screening",
+      "Chưa đoán được cân nặng 8 tuần tới. Theo câu hỏi sức khỏe lúc đầu, chỉ tiêu đang giữ ở mức ăn đủ để giữ cân.",
+    ],
+    [
+      "recheck",
+      "Chưa đoán được cân nặng 8 tuần tới. Forge đang chờ bạn xem lại cách ăn và cách cân ở tab Tuần.",
+    ],
+  ] as const) {
+    openProgress({ ...FULL, projection: null, projectionHeld: held });
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    cleanup();
+  }
+});
+
+it("starts a new line where a confirmed jump restarts the average", async () => {
+  const trend = [
+    { day: "2026-10-03", kg: 70 },
+    { day: "2026-10-04", kg: 69.9 },
+    { day: "2026-10-05", kg: 69.9 },
+    { day: "2026-10-07", kg: 56, restart: true as const },
+    { day: "2026-10-08", kg: 56.02 },
+  ];
+  openProgress({ ...FULL, trend, projection: null });
+  const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
+  expect(chart.querySelectorAll("polyline")).toHaveLength(2);
+  expect(screen.getByText("Cân nặng trung bình 56 kg")).toBeInTheDocument();
+});
+
+it("shows the average without a rate while the 14-day rate is unknown", async () => {
   openProgress({ ...FULL, rateKgPerWeek: null });
-  expect(await screen.findByText("Cân xu hướng 78,7 kg")).toBeInTheDocument();
+  expect(await screen.findByText("Cân nặng trung bình 78,7 kg")).toBeInTheDocument();
+  expect(screen.queryByText(/mỗi tuần|không đổi/)).toBeNull();
 });
 
 it("asks for three weigh-ins before showing a trend", async () => {
   openProgress({ ...EMPTY, weighIns: weighIns(2) });
-  expect(await screen.findByText("Cần 3 lần cân để có xu hướng.")).toBeInTheDocument();
+  expect(await screen.findByText("Cần 3 lần cân để có cân nặng trung bình.")).toBeInTheDocument();
+  // The number typed still leads.
+  expect(screen.getByText("79,9")).toBeInTheDocument();
   expect(screen.queryByRole("img", { name: "Biểu đồ cân nặng 12 tuần" })).not.toBeInTheDocument();
 });
 
 it("renders an empty progress without crashing", async () => {
   openProgress(EMPTY);
-  expect(await screen.findByText("Cần 3 lần cân để có xu hướng.")).toBeInTheDocument();
+  expect(await screen.findByText("Cần 3 lần cân để có cân nặng trung bình.")).toBeInTheDocument();
   expect(
-    screen.getByText("Tập vài buổi có bài chính để thấy xu hướng sức mạnh."),
+    screen.getByText("Tập vài buổi có bài chính để thấy sức mạnh tăng thế nào."),
   ).toBeInTheDocument();
-  expect(screen.getByText("BMI 24,2 (thừa cân)")).toBeInTheDocument();
+  expect(screen.getByText("24,2")).toBeInTheDocument();
+  expect(screen.getByText("thừa cân")).toBeInTheDocument();
   expect(screen.getByText("Đo vòng eo để xem tỉ lệ eo/chiều cao.")).toBeInTheDocument();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Hôm nay" })).toHaveAttribute("href", "/");
@@ -175,8 +221,14 @@ it("renders an empty progress without crashing", async () => {
 it("shows BMI with the Vietnamese band and WHtR", async () => {
   openProgress();
   const body = await screen.findByRole("region", { name: "Chỉ số cơ thể" });
-  expect(within(body).getByText("BMI 26,1 (béo phì)")).toBeInTheDocument();
-  expect(within(body).getByText("Eo/chiều cao 0,5 (nên dưới 0,5)")).toBeInTheDocument();
+  // Each value with its level in words beside the scale: colour never says it alone.
+  expect(within(body).getByText("BMI")).toBeInTheDocument();
+  expect(within(body).getByText("26,1")).toBeInTheDocument();
+  expect(within(body).getByText("béo phì")).toBeInTheDocument();
+  expect(within(body).getByText("Eo/chiều cao")).toBeInTheDocument();
+  expect(within(body).getByText("0,5")).toBeInTheDocument();
+  expect(within(body).getByText("nên dưới 0,5")).toBeInTheDocument();
+  expect(within(body).getByText("Vòng eo 86 cm (đo ngày 20/10)")).toBeInTheDocument();
   fireEvent.click(within(body).getByRole("button", { name: "Vì sao các chỉ số này?" }));
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "body.measures" }).titleVi,
@@ -184,18 +236,20 @@ it("shows BMI with the Vietnamese band and WHtR", async () => {
   ]);
 });
 
-it("lists a lift's e1RM, next target and the expected range", async () => {
+it("lists a lift's strength in plain words, next target and the expected range", async () => {
   openProgress();
   const strength = await screen.findByRole("region", { name: "Sức mạnh" });
-  expect(within(strength).getByText("Đẩy ngực ngang: e1RM gần nhất 80 kg")).toBeInTheDocument();
+  expect(within(strength).getByRole("heading", { name: "Đẩy ngực ngang" })).toBeInTheDocument();
+  expect(within(strength).getByText("80")).toBeInTheDocument();
+  expect(within(strength).getByText("Sức nâng tối đa (ước tính)")).toBeInTheDocument();
   expect(within(strength).getByText("Buổi tới: 62,5 kg × 6–10 lần")).toBeInTheDocument();
   expect(
     within(strength).getByText(
-      "Dải tham khảo với trình độ của bạn: e1RM tăng 1–4% mỗi 4 tuần nếu tập đều; mỗi người một khác. Khi đang giảm cân, giữ được mức tạ đã là kết quả tốt.",
+      "Với trình độ của bạn, sức nâng thường tăng khoảng 1–4% mỗi 4 tuần nếu tập đều. Mỗi người một khác. Khi đang giảm cân, giữ được mức tạ đã là tốt.",
     ),
   ).toBeInTheDocument();
-  const chart = within(strength).getByRole("img", { name: /^Xu hướng e1RM/ });
-  expect(chart).toHaveAccessibleName("Xu hướng e1RM Đẩy ngực ngang");
+  const chart = within(strength).getByRole("img");
+  expect(chart).toHaveAccessibleName("Sức nâng tối đa (ước tính) của Đẩy ngực ngang");
   expect(chart.innerHTML).not.toContain("NaN");
   // UX-2: the scale is labelled; UX-1: the points are drawn as dots too
   expect(chart.textContent).toBe("78,7 kg80 kg");
@@ -213,14 +267,14 @@ it("does not draw an empty chart for a lift with one session (UX-1)", async () =
     lifts: [{ ...FULL.lifts[0]!, points: [{ day: "2026-10-20", e1rm: 80 }] }],
   });
   const strength = await screen.findByRole("region", { name: "Sức mạnh" });
-  expect(within(strength).getByText("Đẩy ngực ngang: e1RM gần nhất 80 kg")).toBeInTheDocument();
+  expect(within(strength).getByText("80")).toBeInTheDocument();
   expect(within(strength).queryByRole("img")).not.toBeInTheDocument();
   expect(
-    within(strength).getByText("Cần thêm buổi tập bài này để vẽ xu hướng."),
+    within(strength).getByText("Tập thêm bài này vài buổi để vẽ biểu đồ."),
   ).toBeInTheDocument();
 });
 
-it("explains the strength range and says when the next load needs calibrating", async () => {
+it("explains the strength range and says when the next load is still to find", async () => {
   openProgress({
     ...FULL,
     goal: "gain",
@@ -228,10 +282,10 @@ it("explains the strength range and says when the next load needs calibrating", 
     lifts: [{ ...FULL.lifts[0]!, next: { loadKg: null, reps: [6, 10], reasons: [] } }],
   });
   const strength = await screen.findByRole("region", { name: "Sức mạnh" });
-  expect(within(strength).getByText("Buổi tới: hiệu chỉnh mức tạ")).toBeInTheDocument();
+  expect(within(strength).getByText("Buổi tới: thử tạ để tìm mức hợp")).toBeInTheDocument();
   expect(
     within(strength).getByText(
-      "Dải tham khảo với trình độ của bạn: e1RM tăng 0–1,5% mỗi 4 tuần nếu tập đều; mỗi người một khác.",
+      "Với trình độ của bạn, sức nâng thường tăng khoảng 0–1,5% mỗi 4 tuần nếu tập đều. Mỗi người một khác.",
     ),
   ).toBeInTheDocument();
   fireEvent.click(within(strength).getByRole("button", { name: "Vì sao kỳ vọng này?" }));
@@ -247,13 +301,14 @@ it("hides weight and body numbers, including chart labels", async () => {
   const strength = await screen.findByRole("region", { name: "Sức mạnh" });
   for (const name of ["Cân nặng", "Chỉ số cơ thể"]) {
     expect(region(name).textContent).not.toMatch(/\d/);
-    expect(region(name).querySelector("svg")).toBeNull();
+    // No chart at all: its lines and labels would give the numbers away.
+    expect(within(region(name)).queryByRole("img")).toBeNull();
   }
   expect(within(region("Cân nặng")).getByText("Đã ẩn số cân nặng.")).toBeInTheDocument();
   expect(within(region("Chỉ số cơ thể")).getByText("Đã ẩn chỉ số cơ thể.")).toBeInTheDocument();
   expect(strength.textContent).toContain("80 kg");
   fireEvent.click(screen.getByRole("button", { name: "Hiện số" }));
-  expect(await screen.findByText("BMI 26,1 (béo phì)")).toBeInTheDocument();
+  expect(await screen.findByText("26,1")).toBeInTheDocument();
 });
 
 it("blames the server, not the network, for a server error", async () => {

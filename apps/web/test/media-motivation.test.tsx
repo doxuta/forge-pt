@@ -136,34 +136,41 @@ const ONCE: HabitStatus = {
   reasons: [{ ruleId: "habit.missed_once" }, { ruleId: "habit.minimum_session" }],
 };
 const stats = (s: WeekStreak, habit: HabitStatus | null = NO_MISS) => ({
-  "/api/stats": [200, { ...s, habit }] as [number, unknown],
+  "/api/stats": [200, { ...s, habit, days: [] }] as [number, unknown],
 });
+const streakTile = () => screen.findByRole("region", { name: "Chuỗi tuần" });
 
 it("shows the streak and this week's count on Hôm nay", async () => {
   cacheOwner();
   mockFetch(stats({ streakWeeks: 2, thisWeekDone: 1, weekTarget: 3, totalDone: 9 }));
   renderAt("/");
-  expect(await screen.findByText("Chuỗi 2 tuần đạt mục tiêu")).toBeInTheDocument();
-  expect(screen.getByText("Tuần này 1/3 buổi")).toBeInTheDocument();
-  expect(screen.queryByText("Tuần này đã đạt mục tiêu")).not.toBeInTheDocument();
+  const tile = await streakTile();
+  expect(within(tile).getByText("2")).toBeInTheDocument();
+  expect(within(tile).getByText("tuần liền")).toBeInTheDocument();
+  expect(await screen.findByText("Còn 2 buổi tuần này")).toBeInTheDocument();
+  expect(screen.queryByText("Tuần này đã đủ buổi")).not.toBeInTheDocument();
 });
 
 it("shows only this week's count when there is no streak yet", async () => {
   cacheOwner();
   mockFetch(stats({ streakWeeks: 0, thisWeekDone: 0, weekTarget: 3, totalDone: 0 }));
   renderAt("/");
-  expect(await screen.findByText("Tuần này 0/3 buổi")).toBeInTheDocument();
-  expect(screen.queryByText(/Chuỗi/)).not.toBeInTheDocument();
-  expect(screen.queryByText("Tuần này đã đạt mục tiêu")).not.toBeInTheDocument();
+  // No streak yet is never a broken one: the tile says how to start it.
+  const tile = await streakTile();
+  expect(within(tile).getByText("Đủ 3 buổi tuần này là bắt đầu chuỗi.")).toBeInTheDocument();
+  expect(within(tile).queryByText("tuần liền")).not.toBeInTheDocument();
+  expect(await screen.findByText("Còn 3 buổi tuần này")).toBeInTheDocument();
+  expect(screen.queryByText("Tuần này đã đủ buổi")).not.toBeInTheDocument();
 });
 
 it("celebrates a week that already met its target", async () => {
   cacheOwner();
   mockFetch(stats({ streakWeeks: 3, thisWeekDone: 3, weekTarget: 3, totalDone: 12 }));
   renderAt("/");
-  expect(await screen.findByText("Tuần này đã đạt mục tiêu")).toBeInTheDocument();
-  expect(screen.getByText("Chuỗi 3 tuần đạt mục tiêu")).toBeInTheDocument();
-  expect(screen.getByText("Tuần này 3/3 buổi")).toBeInTheDocument();
+  const tile = await streakTile();
+  expect(within(tile).getByText("Tuần này đã đủ buổi")).toBeInTheDocument();
+  expect(within(tile).getByText("3")).toBeInTheDocument();
+  expect(await screen.findByText("Đủ buổi tuần này")).toBeInTheDocument();
 });
 
 const NEXT = {
@@ -179,13 +186,14 @@ it("hides the streak card when stats cannot be fetched", async () => {
   mockFetch({ "/api/stats": [500, { error: "internal" }], ...NEXT });
   const { queryClient } = renderAt("/");
   await waitFor(() => expect(queryClient.getQueryState(["stats"])?.status).toBe("error"));
-  // The if-then plan and the short-session button are up, and say nothing about this week.
+  // The if-then plan and the short-session button are up; no week tiles without the numbers.
   expect(await screen.findByText("Nếu tan làm thì đi thẳng tới phòng tập.")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Bận? Buổi ngắn 25 phút" })).toBeInTheDocument();
-  expect(screen.queryByText(/Tuần này/)).not.toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Bận? Buổi ngắn 25 phút" })).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Chuỗi tuần" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Tuần này" })).not.toBeInTheDocument();
 });
 
-it("keeps Tuần này to the streak card", async () => {
+it("keeps the return line apart from this week's numbers", async () => {
   cacheOwner();
   mockFetch({
     ...stats({ streakWeeks: 0, thisWeekDone: 1, weekTarget: 3, totalDone: 1 }, ONCE),
@@ -195,8 +203,10 @@ it("keeps Tuần này to the streak card", async () => {
   const line = await screen.findByText(
     "Hôm nay tập lại là giữ được nhịp. Buổi ngắn 25 phút cũng được tính.",
   );
-  expect(line).not.toHaveTextContent(/Tuần này/);
-  expect(await screen.findByText("Nếu tan làm thì đi thẳng tới phòng tập.")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Bận? Buổi ngắn 25 phút" })).toBeInTheDocument();
-  expect(screen.getAllByText(/Tuần này/).map((e) => e.textContent)).toEqual(["Tuần này 1/3 buổi"]);
+  // A state, never a count: the line sits with the plan, and says no number at all.
+  expect(line).not.toHaveTextContent(/Tuần này|\d\/\d/);
+  const habits = screen.getByRole("region", { name: "Giữ nhịp tập" });
+  expect(within(habits).getByText("Nếu tan làm thì đi thẳng tới phòng tập.")).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Bận? Buổi ngắn 25 phút" })).toBeInTheDocument();
+  expect(await screen.findByText("Còn 2 buổi tuần này")).toBeInTheDocument();
 });

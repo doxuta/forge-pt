@@ -46,12 +46,12 @@ export function TabPage({
           starts under that band, not behind it. */}
       <header className={`px-4 pb-1 ${back ? "pt-5" : "pt-4"}`}>
         {eyebrow && (
-          <p className="text-[13px] font-semibold uppercase tracking-wide text-text/65">
+          <p className="text-[13px] leading-[18px] font-semibold tracking-wide text-text-2 uppercase">
             {eyebrow}
           </p>
         )}
-        <h1 className="text-[2.125rem] leading-tight font-semibold tracking-tight">{title}</h1>
-        {lead && <p className="mt-1 text-[15px] text-text/70">{lead}</p>}
+        <h1 className="text-[34px] leading-[41px] font-bold tracking-tight">{title}</h1>
+        {lead && <p className="mt-0.5 text-[17px] leading-[22px] text-text-2">{lead}</p>}
       </header>
       {children}
       <div

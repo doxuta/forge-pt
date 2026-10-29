@@ -14,7 +14,7 @@ export function InstallHint() {
       <button
         type="button"
         onClick={() => setClosed(true)}
-        className="min-h-11 rounded-full bg-accent px-4 py-1.5 font-semibold text-white"
+        className="min-h-11 rounded-full bg-brand-primary px-4 py-1.5 font-semibold text-white"
       >
         Đóng
       </button>

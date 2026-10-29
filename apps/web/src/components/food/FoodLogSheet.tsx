@@ -126,9 +126,9 @@ function chipDetail(chip: RecentFood, hidden: boolean): string {
 }
 
 const SEGMENT =
-  "rounded-lg px-3 py-1.5 text-[15px] font-semibold peer-checked:bg-white peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-accent";
+  "rounded-lg px-3 py-1.5 text-[15px] font-semibold peer-checked:bg-white peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-ink";
 const STEP =
-  "flex min-h-11 min-w-11 items-center justify-center rounded-full text-2xl leading-none text-accent active:bg-black/5 disabled:text-text/30";
+  "flex min-h-11 min-w-11 items-center justify-center rounded-full text-2xl leading-none text-ink active:bg-black/5 disabled:text-text/30";
 
 /**
  * One dish on offer: a tick, and its numbers as set. Once ticked it opens S/M/L and the servings,
@@ -148,7 +148,7 @@ function CandidateRow({
   const nameId = useId();
   return (
     <li
-      className={`mx-4 mt-2 rounded-2xl bg-bg p-3 ${c.checked ? "ring-2 ring-accent/70" : "ring-1 ring-black/5"}`}
+      className={`mx-4 mt-2 rounded-2xl bg-bg p-3 ${c.checked ? "ring-2 ring-ink" : "ring-1 ring-black/5"}`}
     >
       {/* Named by the dish, so its S/M/L and servings read as that dish's. */}
       <fieldset aria-labelledby={nameId} className="min-w-0">
@@ -160,7 +160,7 @@ function CandidateRow({
               aria-labelledby={nameId}
               checked={c.checked}
               onChange={() => onChange({ checked: !c.checked })}
-              className="peer size-6 cursor-pointer appearance-none rounded-full border-2 border-text/50 checked:border-accent checked:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="peer size-6 cursor-pointer appearance-none rounded-full border-2 border-text/50 checked:border-ink checked:bg-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             />
             <CheckIcon className="pointer-events-none absolute inset-0 m-auto size-4 text-white opacity-0 peer-checked:opacity-100" />
           </span>
@@ -168,7 +168,7 @@ function CandidateRow({
             <span id={nameId} className="block text-[17px] leading-[22px] font-semibold">
               {c.food.nameVi}
             </span>
-            <span className="block text-[13px] leading-[18px] text-text/65">
+            <span className="block text-[13px] leading-[18px] text-text-2">
               {servingOf(c, hidden)}
             </span>
             <span className="block text-[15px] leading-5 font-semibold">
@@ -292,7 +292,7 @@ function OwnDish({
   return (
     <form noValidate onSubmit={onSubmit}>
       <h3 className="px-4 pt-2 text-[17px] font-semibold">Tự nhập món</h3>
-      <p className="px-4 pt-1 text-[15px] text-text/70">
+      <p className="px-4 pt-1 text-[15px] text-text-2">
         Số calo và đạm là của cả phần bạn ăn, ghi đúng như bạn gõ.
       </p>
       {/* Tinted and outlined: a white list on the white sheet showed no field at all. */}
@@ -463,7 +463,7 @@ export function FoodLogSheet({
           <h2 className="text-[22px] leading-7 font-bold">Ghi bữa ăn</h2>
           <button
             type="button"
-            className="-mr-2 min-h-11 rounded-full px-2 text-[17px] text-accent"
+            className="-mr-2 min-h-11 rounded-full px-2 text-[17px] text-ink"
             onClick={onClose}
           >
             Đóng
@@ -483,7 +483,7 @@ export function FoodLogSheet({
                 <section className="pt-2">
                   <h3
                     id={recentId}
-                    className="px-4 text-[13px] font-semibold tracking-wide text-text/65 uppercase"
+                    className="px-4 text-[13px] font-semibold tracking-wide text-text-2 uppercase"
                   >
                     Món quen
                   </h3>
@@ -502,7 +502,7 @@ export function FoodLogSheet({
                           onClick={() => void log([chip])}
                         >
                           <span className="text-[15px] font-semibold">{chip.name}</span>{" "}
-                          <span className="text-[13px] text-text/70">
+                          <span className="text-[13px] text-text-2">
                             {chipDetail(chip, hidden)}
                           </span>
                         </button>
@@ -525,7 +525,7 @@ export function FoodLogSheet({
                     placeholder="Ví dụ: 1 tô phở bò thêm trứng"
                     value={text}
                     onChange={(e) => onType(e.target.value)}
-                    className="min-h-11 min-w-0 flex-1 rounded-xl bg-bg px-3 text-[17px] ring-1 ring-black/10 outline-none focus:ring-2 focus:ring-accent"
+                    className="min-h-11 min-w-0 flex-1 rounded-xl bg-bg px-3 text-[17px] ring-1 ring-black/10 outline-none focus:ring-2 focus:ring-ink"
                   />
                   {/* Only once there is text: the placeholder keeps the whole width. */}
                   {user.aiEnabled && text.trim() !== "" && (
@@ -541,7 +541,7 @@ export function FoodLogSheet({
                   )}
                 </div>
                 {user.aiEnabled && !online && (
-                  <p className="mt-1 text-[13px] text-text/65">Cần mạng để AI đọc câu</p>
+                  <p className="mt-1 text-[13px] text-text-2">Cần mạng để AI đọc câu</p>
                 )}
               </form>
               <div className="px-4 pt-2 text-[15px]">
@@ -572,13 +572,13 @@ export function FoodLogSheet({
                 Không thấy món?{" "}
                 <button
                   type="button"
-                  className="min-h-11 font-semibold text-accent underline"
+                  className="min-h-11 font-semibold text-ink underline"
                   onClick={() => setOwn(true)}
                 >
                   Tự nhập
                 </button>
               </p>
-              <p className="px-4 pt-2 text-[13px] text-text/65">{ESTIMATE_NOTE}</p>
+              <p className="px-4 pt-2 text-[13px] text-text-2">{ESTIMATE_NOTE}</p>
             </>
           )}
           {failed && (
@@ -588,7 +588,7 @@ export function FoodLogSheet({
           )}
         </div>
         {!own && ticked.length > 0 && (
-          <div className="border-t border-black/5 bg-ios-light-surface-1 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="border-t border-separator bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <Button
               large
               rounded

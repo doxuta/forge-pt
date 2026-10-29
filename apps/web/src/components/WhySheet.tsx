@@ -114,7 +114,7 @@ function Sources({ sources }: { sources: Source[] }) {
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-accent underline"
+                className="text-ink underline"
               >
                 {s.citation}
               </a>

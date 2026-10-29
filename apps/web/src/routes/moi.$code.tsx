@@ -64,7 +64,7 @@ function Invite() {
       )}
       {error && (
         <Block>
-          <p role="alert" className="text-brand-primary">
+          <p role="alert" className="text-ink">
             {error}
           </p>
         </Block>

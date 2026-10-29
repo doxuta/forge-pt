@@ -1,10 +1,12 @@
+import type { MissState, Reason } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Card } from "konsta/react";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { savedStats, statsQueryOptions } from "../data/stats.ts";
 import { api } from "../lib/api.ts";
 import { useOnline } from "../lib/online.ts";
-import { SignpostIcon } from "./icons.tsx";
+import { ChevronRightIcon, SignpostIcon } from "./icons.tsx";
+import { CardHeader, Panel } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 // Same shape as `IfThen` in apps/api/src/routes/habits.ts (web does not depend on @forge/api).
@@ -19,48 +21,78 @@ export const plansQueryOptions = queryOptions({
 
 const sentence = (p: IfThen) => `Nếu ${p.ifText} thì ${p.thenText}.`;
 
-/** The if-then plan on Hôm nay, or a link to set one. Online only: offline or on any error it shows nothing. */
+// A state, never a count: Hôm nay never says how many sessions were missed.
+const RETURN_LINE: Record<Exclude<MissState, "none">, string> = {
+  once: "Hôm nay tập lại là giữ được nhịp. Buổi ngắn 25 phút cũng được tính.",
+  twice_plus: "Quay lại thôi, không cần bù. Buổi ngắn 25 phút hôm nay cũng được tính.",
+};
+const IF_THEN_WHY: Reason[] = [{ ruleId: "habit.if_then" }];
+
+/**
+ * "Giữ nhịp tập" on Hôm nay: the gentle line after a missed day ("không bỏ 2 lần liền") and the
+ * if-then plan, or a link to set one. The plan is online only; the line also reads today's saved
+ * stats. Nothing to say: no card.
+ */
 export function IfThenCard() {
+  const titleId = useId();
   const online = useOnline();
   const { data, isError } = useQuery(plansQueryOptions);
-  const [whyOpen, setWhyOpen] = useState(false);
-  if (!online || isError || !data) return null;
-  const { action, coping } = data;
-  if (!action && !coping) {
-    return (
-      <Card raised>
-        <Link
-          to="/cai-dat"
-          hash="ke-hoach"
-          className="flex min-h-11 items-center gap-3 text-[15px] text-accent"
-        >
-          <SignpostIcon className="size-6 shrink-0" />
-          <span className="underline">Đặt kế hoạch “nếu… thì…”</span>
-        </Link>
-      </Card>
-    );
-  }
+  const stats = useQuery(statsQueryOptions).data ?? savedStats();
+  const [why, setWhy] = useState<Reason[] | null>(null);
+  const habit = stats?.habit?.expectedToday ? stats.habit : null;
+  const missed = habit && habit.missState !== "none" ? habit : null;
+  const plans = online && !isError ? data : undefined;
+  if (!missed && !plans) return null;
+  const hasPlan = !!plans && (plans.action !== null || plans.coping !== null);
+
+  // The sheet sits outside the card, so no card ever traps it under a later one.
   return (
-    <Card raised>
-      <div className="flex gap-3 text-[15px]">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#6d28d9]/10 text-[#6d28d9]">
-          <SignpostIcon className="size-5" />
-        </span>
-        <div className="min-w-0 space-y-2 pt-1.5">
-          {action && <p className="font-semibold">{sentence(action)}</p>}
-          {coping && <p>{`Dự phòng: ${sentence(coping)}`}</p>}
+    <>
+      <Panel aria-labelledby={titleId}>
+        <CardHeader id={titleId} Icon={SignpostIcon} tone="streak" title="Giữ nhịp tập" />
+        <div className="space-y-2 text-[15px] leading-5">
+          {missed && missed.missState !== "none" && (
+            <>
+              <p className="font-semibold">{RETURN_LINE[missed.missState]}</p>
+              <button
+                type="button"
+                className="block min-h-11 text-ink underline"
+                onClick={() => setWhy(missed.reasons)}
+              >
+                Vì sao nên tập lại?
+              </button>
+            </>
+          )}
+          {plans && hasPlan && (
+            <div className={missed ? "border-t border-separator pt-3" : ""}>
+              {plans.action && <p className="font-semibold">{sentence(plans.action)}</p>}
+              {plans.coping && (
+                <p className={plans.action ? "mt-1 text-text-2" : ""}>
+                  {`Dự phòng: ${sentence(plans.coping)}`}
+                </p>
+              )}
+              <button
+                type="button"
+                className="mt-1 block min-h-11 text-ink underline"
+                onClick={() => setWhy(IF_THEN_WHY)}
+              >
+                Vì sao có kế hoạch này?
+              </button>
+            </div>
+          )}
+          {plans && !hasPlan && (
+            <Link
+              to="/cai-dat"
+              hash="ke-hoach"
+              className="flex min-h-11 items-center justify-between gap-2 text-ink"
+            >
+              <span className="underline">Đặt kế hoạch “nếu… thì…”</span>
+              <ChevronRightIcon className="size-4 shrink-0" />
+            </Link>
+          )}
         </div>
-      </div>
-      <button
-        type="button"
-        className="mt-1 block min-h-11 py-2 text-accent underline"
-        onClick={() => setWhyOpen(true)}
-      >
-        Vì sao có kế hoạch này?
-      </button>
-      {whyOpen && (
-        <WhySheet reasons={[{ ruleId: "habit.if_then" }]} onClose={() => setWhyOpen(false)} />
-      )}
-    </Card>
+      </Panel>
+      {why && <WhySheet reasons={why} onClose={() => setWhy(null)} />}
+    </>
   );
 }

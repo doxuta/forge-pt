@@ -189,6 +189,13 @@ export function progressRoutes(deps: AppDeps) {
         trend: series.filter((p) => p.day >= from).map((p) => ({ ...p, kg: round2(p.kg) })),
         rateKgPerWeek: rate ? round2(rate.kgPerWeek) : null,
         projection,
+        // The held target's own reason wins: more weigh-ins would not bring a projection back.
+        projectionHeld:
+          targets.status === "paused_screening"
+            ? "screening"
+            : targets.status === "recheck"
+              ? "recheck"
+              : null,
         body: {
           bmi: bmiValue,
           bmiBand: bmiBand(bmiValue),

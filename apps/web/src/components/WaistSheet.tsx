@@ -5,7 +5,7 @@ import { type FormEvent, useState } from "react";
 import { failureText, postJson } from "../lib/api.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { parseCm } from "../lib/onboarding.ts";
-import { ModalSheet } from "./ModalSheet.tsx";
+import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 
 type Previous = Extract<WaistResult, { saved: false }>["previous"];
 
@@ -58,13 +58,13 @@ export function WaistSheet({ onClose }: { onClose: () => void }) {
   return (
     <ModalSheet label="Đo vòng eo" onClose={onClose} focusId="waist-cm">
       <form className="max-h-[85vh] overflow-y-auto" onSubmit={onSubmit} noValidate>
-        <h2 className="px-4 pt-6 text-lg font-semibold">Đo vòng eo</h2>
-        <p className="px-4 pt-2">
+        <SheetTitle>Đo vòng eo</SheetTitle>
+        <p className="px-4 pt-2 text-[15px] leading-5 text-text-2">
           Đo ở giữa xương sườn dưới cùng và mào chậu (xương hông), buổi sáng, sau khi thở ra bình
           thường. Đo 2 lần rồi lấy trung bình. Nên đo 2–4 tuần một lần.
         </p>
         {/* Tinted and outlined: a white list on the white sheet showed no field at all. */}
-        <List strong inset outline colors={{ strongBgIos: "bg-bg" }}>
+        <List strong inset outline colors={{ strongBgIos: "bg-card-2" }}>
           <ListInput
             inputId="waist-cm"
             label={<label htmlFor="waist-cm">Vòng eo (cm)</label>}
@@ -89,9 +89,9 @@ export function WaistSheet({ onClose }: { onClose: () => void }) {
             <>
               <p>{`Số này lệch hơn 3 cm so với ${
                 jump.previous.day === null
-                  ? "số lúc đăng ký"
+                  ? "số đo lúc bắt đầu"
                   : `lần đo ngày ${ddmm(jump.previous.day)}`
-              }${hidden ? "" : ` (${formatNumberVi(jump.previous.cm)} cm)`}. Hãy đo lại theo hướng dẫn; nếu đúng là số trên thước, hãy xác nhận.`}</p>
+              }${hidden ? "" : ` (${formatNumberVi(jump.previous.cm)} cm)`}. Hãy đo lại theo hướng dẫn. Nếu đúng là số trên thước, hãy xác nhận.`}</p>
               <Button
                 large
                 rounded

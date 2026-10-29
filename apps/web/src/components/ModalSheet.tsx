@@ -41,7 +41,14 @@ export function ModalSheet({
       tabIndex={-1}
       className="outline-none"
     >
+      {/* The grabber: decoration only, the sheet closes on the backdrop or its Đóng. */}
+      <div aria-hidden="true" className="mx-auto mt-2 h-[5px] w-9 rounded-full bg-text-2/40" />
       {children}
     </Sheet>
   );
+}
+
+/** A sheet's title: 22/28 bold, the sheet's heading. */
+export function SheetTitle({ children }: { children: ReactNode }) {
+  return <h2 className="px-4 pt-4 text-[22px] leading-7 font-bold">{children}</h2>;
 }

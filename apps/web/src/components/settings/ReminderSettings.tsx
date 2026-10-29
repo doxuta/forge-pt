@@ -172,7 +172,7 @@ export function ReminderSettings() {
         <p className="mt-4 text-sm opacity-70">Nhắc tập đến trong 60 phút trước giờ hay tập.</p>
         <button
           type="button"
-          className="mx-auto block min-h-11 py-2 text-accent underline"
+          className="mx-auto block min-h-11 py-2 text-ink underline"
           onClick={() => setWhyOpen(true)}
         >
           Vì sao nhắc như vậy?

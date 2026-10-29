@@ -83,7 +83,9 @@ function Settings() {
           equipmentIds={equipmentIds}
           weight={{
             loading: targets.isLoading,
-            // A cached copy without these fields reads as "no trend yet", never "undefined kg".
+            today: targets.data?.day ?? null,
+            // A cached copy without these fields reads as "nothing yet", never "undefined kg".
+            lastWeighIn: targets.data?.lastWeighIn ?? null,
             trendKg: targets.data?.trendKg ?? null,
             weighIn: targets.data?.weighIn ?? null,
           }}
@@ -122,9 +124,9 @@ function OtherScreens() {
               >
                 <Icon className="size-[1.125rem]" />
               </span>
-              <span className="flex min-h-11 flex-1 items-center gap-2 py-2.5 pe-4 text-[17px] [li+li_&]:border-t [li+li_&]:border-black/10">
+              <span className="flex min-h-11 flex-1 items-center gap-2 py-2.5 pe-4 text-[17px] [li+li_&]:border-t [li+li_&]:border-separator">
                 <span className="min-w-0 flex-1">{title}</span>
-                <ChevronRightIcon className="size-4 shrink-0 text-text/35" />
+                <ChevronRightIcon className="size-4 shrink-0 text-text-2/60" />
               </span>
             </Link>
           </li>
@@ -155,7 +157,7 @@ function AccountSection() {
       </SectionTitle>
       <Block>
         {user.displayName && (
-          <p className="mb-4 text-text/70">{`Đang đăng nhập: ${user.displayName}`}</p>
+          <p className="mb-4 text-text-2">{`Đang đăng nhập: ${user.displayName}`}</p>
         )}
         <Button large rounded outline onClick={onLogout} disabled={busy}>
           Đăng xuất
@@ -187,7 +189,13 @@ function UnsyncedNotice() {
 }
 
 type Status = "idle" | "busy" | "saved" | { error: string };
-type Weight = { loading: boolean; trendKg: number | null; weighIn: WeighIn | null };
+type Weight = {
+  loading: boolean;
+  today: string | null;
+  lastWeighIn: WeighIn | null;
+  trendKg: number | null;
+  weighIn: WeighIn | null;
+};
 
 function SettingsForm({
   profile,
@@ -302,7 +310,7 @@ function SettingsForm({
         <div
           // data-save-bar lifts the root notes above the sticky bar (styles.css).
           data-save-bar={edited || undefined}
-          className={`mt-6 px-safe-4 py-3 ${edited ? "sticky bottom-[var(--tabbar-space)] z-10 border-t border-black/5 bg-bg/90 backdrop-blur-md" : ""}`}
+          className={`mt-6 px-safe-4 py-3 ${edited ? "sticky bottom-[var(--tabbar-space)] z-10 border-t border-separator bg-bg/90 backdrop-blur-md" : ""}`}
         >
           <Button large rounded type="submit" disabled={status === "busy" || noEquipment}>
             Lưu

@@ -42,7 +42,7 @@ export function SetRow({
 }: Props) {
   const [lo, hi] = planned.targetReps;
   return (
-    <li className="border-b border-black/10 px-4 py-3 last:border-0">
+    <li className="border-b border-separator px-4 py-3 last:border-0">
       <p className="text-sm opacity-70">Hiệp {index + 1}</p>
       {done ? (
         <p className="font-medium">{doneText(done)}</p>
@@ -67,7 +67,7 @@ export function SetRow({
               <button
                 type="button"
                 aria-label={`Vì sao? – hiệp ${index + 1}`}
-                className="-my-2 px-2 py-3 text-accent underline"
+                className="-my-2 px-2 py-3 text-ink underline"
                 onClick={() =>
                   onWhy?.([
                     adjustReason ?? {

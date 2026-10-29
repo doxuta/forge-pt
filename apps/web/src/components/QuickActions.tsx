@@ -4,32 +4,31 @@ import { type ComponentType, type ReactNode, useId, useState } from "react";
 import { BallIcon, MealIcon, RulerIcon, ScaleIcon, SignpostIcon, TimerIcon } from "./icons.tsx";
 import { SportLogSheet } from "./SportLogSheet.tsx";
 import { targetsQueryOptions } from "./TargetCard.tsx";
+import { GroupTitle, IconTile, type Tone } from "./ui.tsx";
 import { WaistSheet } from "./WaistSheet.tsx";
 import { WeighInSheet } from "./WeighInSheet.tsx";
 
 // Content from the top, so every icon in a row lines up however its label wraps; h-full so every
 // tile in a row is as tall as the tallest.
 const TILE =
-  "flex h-full min-h-24 w-full flex-col items-center justify-start gap-2 rounded-2xl bg-white px-2 pt-3 pb-2 text-center text-[13px] leading-tight font-medium shadow-sm ring-1 ring-black/5 transition-transform active:scale-95";
+  "flex h-full min-h-24 w-full flex-col items-center justify-start gap-2 rounded-[20px] bg-card px-2 pt-3.5 pb-2.5 text-center text-[13px] leading-tight font-semibold active:scale-95 motion-safe:transition-transform";
 
 type Icon = ComponentType<{ className?: string }>;
 
-/** Icon on a tinted disc over the label; the label alone names the tile. */
-function Face({ Icon, tint, label }: { Icon: Icon; tint: string; label: ReactNode }) {
+/** A white glyph on its colour over the label; the label alone names the tile. */
+function Face({ Icon, tone, label }: { Icon: Icon; tone: Tone; label: ReactNode }) {
   return (
     <>
-      <span className={`flex size-10 items-center justify-center rounded-full ${tint}`}>
-        <Icon className="size-6" />
-      </span>
-      {/* One flex item, so "Cân" and "hôm nay" wrap as text instead of stacking with the gap. */}
+      <IconTile Icon={Icon} tone={tone} size="lg" />
+      {/* One flex item, so a label wraps as text instead of stacking with the gap. */}
       <span>{label}</span>
     </>
   );
 }
 
 /**
- * Hôm nay's shortcuts to the things done now and then: a sheet, or the screen that has it. The meal
- * sheet belongs to Hôm nay (the rings and today's meals open it too), so this tile only asks for it.
+ * "Lối tắt": the things done now and then, each a sheet or the screen that has it. The meal sheet
+ * belongs to Hôm nay (the rings and today's meals open it too), so this tile only asks for it.
  */
 export function QuickActions({ onLogFood }: { onLogFood: () => void }) {
   const titleId = useId();
@@ -38,45 +37,36 @@ export function QuickActions({ onLogFood }: { onLogFood: () => void }) {
   // profile check before asking a brand-new user's targets.
   const weighIn = useQuery({ ...targetsQueryOptions, enabled: false }).data?.weighIn ?? null;
   const close = () => setOpen(null);
-  // "hôm nay" never splits across two lines.
-  const today = <span className="whitespace-nowrap">hôm nay</span>;
-  const sheets: [key: "weigh" | "sport" | "waist", label: ReactNode, Icon, tint: string][] = [
-    [
-      "weigh",
-      weighIn ? <>Sửa cân {today}</> : <>Cân {today}</>,
-      ScaleIcon,
-      "bg-[#c2410c]/10 text-[#c2410c]",
-    ],
-    ["sport", "Ghi thể thao", BallIcon, "bg-[#1d4ed8]/10 text-[#1d4ed8]"],
-    ["waist", "Đo vòng eo", RulerIcon, "bg-[#0f766e]/10 text-[#0f766e]"],
+  const sheets: [key: "weigh" | "sport" | "waist", label: string, Icon, Tone][] = [
+    ["weigh", weighIn ? "Sửa cân nặng" : "Nhập cân nặng", ScaleIcon, "weight"],
+    ["sport", "Ghi thể thao", BallIcon, "protein"],
+    ["waist", "Đo vòng eo", RulerIcon, "streak"],
   ];
 
   return (
-    <section aria-labelledby={titleId} className="mt-6">
-      <h2 id={titleId} className="px-safe-4 text-[17px] font-semibold">
-        Thao tác nhanh
-      </h2>
-      <ul className="mx-safe-4 mt-3 grid grid-cols-3 gap-3">
+    <section aria-labelledby={titleId} className="card-in">
+      <GroupTitle id={titleId}>Lối tắt</GroupTitle>
+      <ul className="mx-safe-4 mt-2 grid grid-cols-3 gap-3">
         <li>
           <button type="button" className={TILE} onClick={onLogFood}>
-            <Face Icon={MealIcon} tint="bg-kcal/10 text-kcal" label="Ghi bữa" />
+            <Face Icon={MealIcon} tone="kcal" label="Ghi bữa" />
           </button>
         </li>
-        {sheets.map(([key, label, Icon, tint]) => (
+        {sheets.map(([key, label, Icon, tone]) => (
           <li key={key}>
             <button type="button" className={TILE} onClick={() => setOpen(key)}>
-              <Face Icon={Icon} tint={tint} label={label} />
+              <Face Icon={Icon} tone={tone} label={label} />
             </button>
           </li>
         ))}
         <li>
           <Link to="/cai-dat" hash="ke-hoach" className={TILE}>
-            <Face Icon={SignpostIcon} tint="bg-[#6d28d9]/10 text-[#6d28d9]" label="Nếu… thì…" />
+            <Face Icon={SignpostIcon} tone="workout" label="Nếu… thì…" />
           </Link>
         </li>
         <li>
           <Link to="/thu-nghiem" className={TILE}>
-            <Face Icon={TimerIcon} tint="bg-[#b45309]/10 text-[#b45309]" label="Đồng hồ nghỉ" />
+            <Face Icon={TimerIcon} tone="kcal" label="Đồng hồ nghỉ" />
           </Link>
         </li>
       </ul>

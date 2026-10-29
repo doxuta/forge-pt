@@ -11,6 +11,8 @@ import {
   SEX_OPTIONS,
 } from "../../lib/onboarding.ts";
 import { Choice } from "../onboarding/Choice.tsx";
+import { ddmm } from "../WaistSheet.tsx";
+import { weighTitle } from "../WeighInSheet.tsx";
 
 /** Cài đặt › Hồ sơ as typed. Weight is not here: it follows the weigh-ins. */
 export type BodyText = {
@@ -126,47 +128,53 @@ export function ProfileFields({
 const kgText = (kg: number) => formatNumberVi(Math.round(kg * 10) / 10);
 
 /**
- * Weight, read-only: the trend once there is one, else this morning's weigh-in, else the weight
- * typed at the start. It changes through Cân hôm nay, never by editing the profile. One-line
- * captions keep the row's height fixed while the targets load (Cài đặt#ke-hoach sits below).
+ * Weight, read-only: the number last typed first (as on Hôm nay), with the average under it; the
+ * weight typed at the start while there is no weigh-in. It changes through the weigh-in sheet,
+ * never by editing the profile. One-line captions keep the rows' height fixed while the targets
+ * load (Cài đặt#ke-hoach sits below).
  */
 export function WeightRow({
   loading,
+  today,
+  lastWeighIn,
   trendKg,
   weighIn,
   startKg,
   onWeigh,
 }: {
   loading: boolean;
+  /** The server's today, to say "hôm nay" for today's weigh-in. */
+  today: string | null;
+  lastWeighIn: WeighIn | null;
   trendKg: number | null;
   weighIn: WeighIn | null;
   startKg: number;
   onWeigh: () => void;
 }) {
   const [hidden] = useHiddenNumbers();
-  const today = weighIn?.status === "excluded" ? null : weighIn;
-  const [kg, caption] =
-    trendKg !== null
-      ? [trendKg, "Theo xu hướng các lần cân"]
-      : today
-        ? [today.kg, "Lần cân sáng nay"]
-        : [startKg, "Số lúc bắt đầu"];
+  const kg = (x: number) => `${shown(kgText(x), hidden)} kg`;
+  const [value, caption] = lastWeighIn
+    ? [
+        lastWeighIn.kg,
+        `${lastWeighIn.day === today ? "Lần cân hôm nay" : `Lần cân gần nhất · ${ddmm(lastWeighIn.day)}`}${lastWeighIn.status === "excluded" ? ", chưa tính vào trung bình" : ""}`,
+      ]
+    : [startKg, "Cân nặng lúc bắt đầu"];
   return (
     <List strong inset className="mt-0">
       <ListItem
         title="Cân nặng"
-        after={
-          loading ? (
-            "…"
-          ) : (
-            <span className="font-semibold text-text">{`${shown(kgText(kg), hidden)} kg`}</span>
-          )
-        }
+        after={loading ? "…" : <span className="font-semibold text-text">{kg(value)}</span>}
         footer={loading ? "Đang tải…" : caption}
       />
+      {!loading && trendKg !== null && (
+        <ListItem
+          title="Cân nặng trung bình"
+          after={<span className="font-semibold text-text">{kg(trendKg)}</span>}
+        />
+      )}
       {/* onClick on the button itself (Konsta puts the rest props on the <li>). */}
       <ListButton type="button" linkProps={{ onClick: onWeigh }}>
-        {weighIn ? "Sửa cân hôm nay" : "Cân hôm nay"}
+        {weighTitle(weighIn)}
       </ListButton>
     </List>
   );

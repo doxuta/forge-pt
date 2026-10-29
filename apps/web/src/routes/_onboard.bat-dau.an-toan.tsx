@@ -150,7 +150,7 @@ function Screening() {
             href={PARQ_VI}
             target="_blank"
             rel="noreferrer"
-            className="block py-2 text-center text-accent underline"
+            className="block py-2 text-center text-ink underline"
           >
             Xem phiếu PAR-Q+ tiếng Việt
           </a>
@@ -167,7 +167,7 @@ function Screening() {
       )}
       {error && (
         <Block>
-          <p role="alert" className="text-brand-primary">
+          <p role="alert" className="text-ink">
             {error}
           </p>
         </Block>

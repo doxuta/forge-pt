@@ -28,8 +28,8 @@ export default defineConfig({
         lang: "vi",
         start_url: "/",
         display: "standalone",
-        background_color: "#FFFBF7",
-        theme_color: "#E8590C",
+        background_color: "#F2F2F7",
+        theme_color: "#F2F2F7",
         icons: [
           { src: "pwa-64x64.png", sizes: "64x64", type: "image/png" },
           { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
@@ -46,8 +46,7 @@ export default defineConfig({
         navigateFallback: "/index.html",
         // API responses are never cached or answered by the app shell.
         navigateFallbackDenylist: [/^\/api\//],
-        // woff2 so the offline app still renders in Be Vietnam Pro.
-        globPatterns: ["**/*.{js,css,html,woff2}"],
+        globPatterns: ["**/*.{js,css,html}"],
         cleanupOutdatedCaches: true,
         // Fallback push handler for browsers without Declarative Web Push (iOS < 18.4, desktop).
         importScripts: ["push-sw.js"],

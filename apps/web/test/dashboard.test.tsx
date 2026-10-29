@@ -1,5 +1,4 @@
 import type { PlannedExercise, PlannedSession, TodayTargets } from "@forge/engine";
-import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -62,6 +61,17 @@ const TARGETS: TodayTargets = {
   reasons: [],
 };
 
+/** GET /api/stats, an empty week unless told otherwise. */
+const statsOf = (over: Record<string, unknown> = {}) => ({
+  streakWeeks: 0,
+  thisWeekDone: 0,
+  weekTarget: 3,
+  totalDone: 0,
+  habit: null,
+  days: [],
+  ...over,
+});
+
 async function openWithTargets(targets: TodayTargets) {
   signIn();
   mockFetch({
@@ -70,8 +80,10 @@ async function openWithTargets(targets: TodayTargets) {
     "/api/targets/today": [200, targets],
   });
   const { unmount } = renderAt("/");
-  return { card: await screen.findByRole("region", { name: "Chỉ tiêu hôm nay" }), unmount };
+  return { card: await screen.findByRole("region", { name: "Chi tiết chỉ tiêu" }), unmount };
 }
+
+const weightCard = () => screen.findByRole("region", { name: "Cân nặng" });
 
 it("names the day and greets by the hour, both in Vietnam time", () => {
   expect(dayLabel(new Date("2026-10-29T03:00:00Z"))).toBe("Thứ Năm, 29/10");
@@ -103,75 +115,108 @@ it("heads Hôm nay with the date and a greeting by name", async () => {
   expect(screen.getByText(`${greeting(now)}, Tài.`)).toBeInTheDocument();
 });
 
-it("draws this week's sessions as a ring, full once the target is met", async () => {
+it("draws this week's sessions as the inner ring, with a second lap past the target", async () => {
   signIn();
   const cases = [
-    { done: 1, target: 3, now: "1", arc: "33.3 100" },
-    { done: 4, target: 3, now: "3", arc: "100 100" },
-    { done: 0, target: 3, now: "0", arc: null },
-    { done: 0, target: 0, now: "0", arc: null },
+    { done: 1, target: 3, now: "1", laps: ["66.7", null], left: "Còn 2 buổi tuần này" },
+    { done: 4, target: 3, now: "3", laps: ["0", "66.7"], left: "Đủ buổi tuần này" },
+    { done: 0, target: 3, now: "0", laps: [null, null], left: "Còn 3 buổi tuần này" },
   ];
-  for (const { done, target, now, arc } of cases) {
+  for (const { done, target, now, laps, left } of cases) {
     mockFetch({
       "/api/me": [200, { user: OWNER }],
-      "/api/stats": [
-        200,
-        { streakWeeks: 0, thisWeekDone: done, weekTarget: target, totalDone: done, habit: null },
-      ],
+      "/api/stats": [200, statsOf({ thisWeekDone: done, weekTarget: target, totalDone: done })],
     });
     const { unmount } = renderAt("/");
-    const ring = await screen.findByRole("progressbar", { name: "Buổi tập tuần này" });
+    const card = await screen.findByRole("region", { name: "Tóm tắt" });
+    const ring = await within(card).findByRole("progressbar", { name: "Buổi tập tuần này" });
+    await waitFor(() => expect(ring).toHaveAttribute("aria-valuenow", now));
     expect(ring).toHaveAttribute("aria-valuemin", "0");
     expect(ring).toHaveAttribute("aria-valuemax", String(target));
-    expect(ring).toHaveAttribute("aria-valuenow", now);
-    expect(ring).toHaveAttribute("aria-valuetext", `${done}/${target} buổi`);
-    // pathLength 100: the dash is the share of the target, never past a full turn.
-    const drawn = ring.querySelector("[data-arc]");
-    if (arc === null) expect(drawn).toBeNull();
-    else expect(drawn).toHaveAttribute("stroke-dasharray", arc);
-    expect(screen.getByText(`Tuần này ${done}/${target} buổi`)).toBeInTheDocument();
+    expect(ring).toHaveAttribute("aria-valuetext", `${done} trên ${target} buổi`);
+    // pathLength 100: each lap is drawn by its dash offset, and nothing at 0.
+    const arc = (lap: 1 | 2) =>
+      ring.querySelector(`[data-arc="${lap}"]`)?.getAttribute("stroke-dashoffset") ?? null;
+    expect([arc(1), arc(2)]).toEqual(laps);
+    expect(within(card).getByText(left)).toBeInTheDocument();
     unmount();
   }
 });
 
-it("holds the week card's place while the stats load, and drops it on an error", async () => {
+it("keeps the sessions ring in place while the stats load, and the week tiles away on an error", async () => {
   signIn();
-  const stats = { streakWeeks: 0, thisWeekDone: 1, weekTarget: 3, totalDone: 1, habit: null };
   let release = () => {};
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const fetchMock = mockFetch({ "/api/me": [200, { user: OWNER }], "/api/stats": [200, stats] });
+  const fetchMock = mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/stats": [200, statsOf({ streakWeeks: 2, thisWeekDone: 1 })],
+  });
   const plain = fetchMock.getMockImplementation();
   fetchMock.mockImplementation(async (input, init) => {
     if (pathOf(input) === "/api/stats") await gate;
     return (plain as NonNullable<typeof plain>)(input, init);
   });
   const first = renderAt("/");
-  expect(await screen.findByTestId("week-card-placeholder")).toBeInTheDocument();
-  expect(screen.queryByRole("progressbar", { name: "Buổi tập tuần này" })).toBeNull();
+  // The ring and its row are there at once, with a dash until the numbers come.
+  const ring = await screen.findByRole("progressbar", { name: "Buổi tập tuần này" });
+  expect(ring).not.toHaveAttribute("aria-valuenow");
+  expect(ring).toHaveAttribute("aria-valuetext", "Đang tải");
+  expect(screen.queryByRole("region", { name: "Chuỗi tuần" })).toBeNull();
   release();
-  expect(await screen.findByRole("progressbar", { name: "Buổi tập tuần này" })).toBeInTheDocument();
-  expect(screen.queryByTestId("week-card-placeholder")).toBeNull();
+  await waitFor(() => expect(ring).toHaveAttribute("aria-valuenow", "1"));
+  expect(await screen.findByRole("region", { name: "Chuỗi tuần" })).toBeInTheDocument();
   first.unmount();
 
+  // A failed refresh keeps today's copy saved on this device; with none, a dash and no tiles.
   const failing = mockFetch({ "/api/me": [200, { user: OWNER }], "/api/stats": [500, {}] });
-  renderAt("/");
+  const second = renderAt("/");
   await waitFor(() => expect(calledPaths(failing)).toContain("/api/stats"));
-  await waitFor(() => expect(screen.queryByTestId("week-card-placeholder")).toBeNull());
-  expect(screen.queryByRole("progressbar", { name: "Buổi tập tuần này" })).toBeNull();
+  expect(await screen.findByRole("region", { name: "Chuỗi tuần" })).toBeInTheDocument();
+  second.unmount();
+  localStorage.removeItem("forge.saved.u1.stats");
+  renderAt("/");
+  const after = await screen.findByRole("progressbar", { name: "Buổi tập tuần này" });
+  await waitFor(() =>
+    expect(calledPaths(failing).filter((p) => p === "/api/stats")).toHaveLength(2),
+  );
+  expect(after).not.toHaveAttribute("aria-valuenow");
+  expect(screen.queryByRole("region", { name: "Tuần này" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Chuỗi tuần" })).toBeNull();
 });
 
-it("drops the week placeholder at the first failed try, not after every retry", async () => {
+it("draws this week's minutes as seven columns, and the streak in weeks", async () => {
   signIn();
-  const fetchMock = mockFetch({ "/api/me": [200, { user: OWNER }] }); // /api/stats: network error
-  // The app's own retries (TanStack's default 3, 1 s apart and up).
-  const queryClient = new QueryClient();
-  renderAt("/", queryClient);
-  await waitFor(() => expect(calledPaths(fetchMock)).toContain("/api/stats"));
-  await waitFor(() => expect(screen.queryByTestId("week-card-placeholder")).toBeNull());
-  expect(queryClient.getQueryState(["stats"])?.status).toBe("pending");
-  queryClient.clear();
+  // This week in Vietnam, Monday first.
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(
+    new Date(),
+  );
+  const monday = new Date(`${today}T00:00:00Z`);
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setUTCDate(d.getUTCDate() + i);
+    return { day: d.toISOString().slice(0, 10), minutes: i === 0 ? 52 : i === 2 ? 90 : 0 };
+  });
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/stats": [200, statsOf({ streakWeeks: 3, thisWeekDone: 2, totalDone: 9, days })],
+  });
+  renderAt("/");
+  const week = await screen.findByRole("region", { name: "Tuần này" });
+  expect(within(week).getByText("142")).toBeInTheDocument();
+  const chart = within(week).getByRole("img");
+  expect(chart).toHaveAccessibleName(
+    "thứ Hai 52 phút, thứ Ba chưa có, thứ Tư 90 phút, thứ Năm chưa có, thứ Sáu chưa có, thứ Bảy chưa có, Chủ nhật chưa có",
+  );
+  // Two days with minutes are columns; the five empty days are dots.
+  expect(chart.querySelectorAll("rect")).toHaveLength(2);
+  expect(chart.querySelectorAll("circle")).toHaveLength(5);
+  const streak = screen.getByRole("region", { name: "Chuỗi tuần" });
+  expect(within(streak).getByText("3")).toBeInTheDocument();
+  expect(within(streak).getByText("tuần liền")).toBeInTheDocument();
+  expect(within(streak).getByText("Tuần nào đủ 3 buổi là thêm một.")).toBeInTheDocument();
 });
 
 it("names the muscles the next session trains, and copes with exercises it does not know", async () => {
@@ -183,7 +228,7 @@ it("names the muscles the next session trains, and copes with exercises it does 
   });
   const first = renderAt("/");
   let hero = await screen.findByRole("region", { name: "Buổi tiếp theo: Thân trên A" });
-  expect(within(hero).getByText("Khoảng 58 phút · 4 bài")).toBeInTheDocument();
+  expect(within(hero).getByText("4 bài · khoảng 58 phút")).toBeInTheDocument();
   // Each primary muscle once, in the order the session reaches it.
   const chips = within(hero).getByRole("list", { name: "Nhóm cơ chính" });
   expect(
@@ -206,7 +251,7 @@ it("names the muscles the next session trains, and copes with exercises it does 
 
 it("shows today's energy split into protein, fat and carbs, with a legend", async () => {
   const { card } = await openWithTargets(TARGETS);
-  expect(within(card).getByText("2360")).toBeInTheDocument();
+  expect(within(card).getByText("2.360")).toBeInTheDocument();
   expect(within(card).getByText("Đạm 160 g")).toBeInTheDocument();
   expect(within(card).getByText("Béo 71 g")).toBeInTheDocument();
   expect(within(card).getByText("Tinh bột 270 g")).toBeInTheDocument();
@@ -218,24 +263,47 @@ it("shows today's energy split into protein, fat and carbs, with a legend", asyn
     "27.1%",
     "45.8%",
   ]);
-  // Targets only: what was eaten and what is left live in "Ăn uống hôm nay".
+  // Targets only: what was eaten and what is left live in "Tóm tắt".
   expect(card.textContent).not.toMatch(/đã ăn|còn lại/i);
 });
 
-it("says which way the trend weight is heading", async () => {
+it("leads with the number last typed, then the average and which way it is heading", async () => {
   const cases: [number | null, string | null][] = [
-    [0.18, "tăng 0,18 kg mỗi tuần"],
-    [-0.4, "giảm 0,4 kg mỗi tuần"],
+    [0.18, "đang tăng 0,18 kg mỗi tuần"],
+    [-0.4, "đang giảm 0,4 kg mỗi tuần"],
     [0.004, "gần như không đổi"],
     [null, null],
   ];
   for (const [rate, text] of cases) {
-    const { card, unmount } = await openWithTargets({ ...TARGETS, rateKgPerWeek: rate });
-    expect(within(card).getByText("Cân xu hướng: 60,2 kg")).toBeInTheDocument();
+    const { unmount } = await openWithTargets({ ...TARGETS, rateKgPerWeek: rate });
+    const card = await weightCard();
+    expect(within(card).getByText("Hôm nay")).toBeInTheDocument();
+    expect(within(card).getByText("60,4")).toBeInTheDocument();
+    expect(within(card).getByText("Cân nặng trung bình: 60,2 kg")).toBeInTheDocument();
+    expect(
+      within(card).getByText(/^Trung bình của nhiều ngày, nên nó đi chậm hơn số trên cân/),
+    ).toBeInTheDocument();
     if (text) expect(within(card).getByText(text)).toBeInTheDocument();
     else expect(within(card).queryByText(/mỗi tuần|không đổi/)).toBeNull();
+    expect(within(card).getByRole("button", { name: "Sửa cân nặng hôm nay" })).toBeInTheDocument();
     unmount();
   }
+});
+
+it("shows an older weigh-in with its date, and one left out as waiting for a yes", async () => {
+  const left = { day: "2026-10-27", kg: 56, status: "excluded" } as const;
+  await openWithTargets({ ...TARGETS, weighIn: null, lastWeighIn: left, trendKg: 68.6 });
+  const card = await weightCard();
+  expect(within(card).getByText("Lần cân gần nhất · 27/10")).toBeInTheDocument();
+  // An older day cannot be confirmed any more: the tap says to weigh again this morning.
+  fireEvent.click(within(card).getByRole("button", { name: /Chạm để xác nhận/ }));
+  const sheet = await screen.findByRole("dialog", { name: "Nhập cân nặng hôm nay" });
+  expect(
+    within(sheet).getByText(
+      "Lần cân ngày 27/10 (56 kg) chưa được tính vào trung bình. Hãy cân lại sáng nay rồi nhập số mới.",
+    ),
+  ).toBeInTheDocument();
+  expect(within(sheet).getByLabelText("Cân nặng (kg)")).toHaveValue("");
 });
 
 it("hides every number of the nutrition card under Ẩn số, the bar's split too", async () => {
@@ -243,8 +311,13 @@ it("hides every number of the nutrition card under Ẩn số, the bar's split to
   const { card } = await openWithTargets(TARGETS);
   expect(await within(card).findByRole("button", { name: "Hiện số" })).toBeInTheDocument();
   expect(within(card).getByText("Đạm ••• g")).toBeInTheDocument();
-  expect(within(card).getByText("tăng ••• kg mỗi tuần")).toBeInTheDocument();
   expect(card.textContent).not.toMatch(/\d/);
+  // The weight card too: the number, the average and its rate, and no 30-day line at all.
+  const weight = await weightCard();
+  expect(within(weight).getByText("Cân nặng trung bình: ••• kg")).toBeInTheDocument();
+  expect(within(weight).getByText("đang tăng ••• kg mỗi tuần")).toBeInTheDocument();
+  expect(weight.textContent).not.toMatch(/\d/);
+  expect(within(weight).queryByRole("img")).toBeNull();
   // Nor anything the eye cannot read: no widths, labels or values with digits (element ids, as
   // in aria-labelledby, are not the user's numbers).
   expect(within(card).getByTestId("macro-bar").children).toHaveLength(0);
@@ -269,7 +342,7 @@ it("opens every quick action from Hôm nay", async () => {
   signIn();
   mockFetch({ "/api/me": [200, { user: OWNER }] });
   renderAt("/");
-  const quick = await screen.findByRole("region", { name: "Thao tác nhanh" });
+  const quick = await screen.findByRole("region", { name: "Lối tắt" });
   expect(within(quick).getByRole("link", { name: "Nếu… thì…" })).toHaveAttribute(
     "href",
     "/cai-dat#ke-hoach",
@@ -284,7 +357,7 @@ it("opens every quick action from Hôm nay", async () => {
   // A one-number sheet opens on its field (outlined, so it shows on the white sheet).
   const tiles: [tile: string, sheet: string, field: string | null][] = [
     ["Ghi bữa", "Ghi bữa ăn", null],
-    ["Cân hôm nay", "Cân hôm nay", "Cân nặng (kg)"],
+    ["Nhập cân nặng", "Nhập cân nặng hôm nay", "Cân nặng (kg)"],
     ["Ghi thể thao", "Ghi buổi thể thao", null],
     ["Đo vòng eo", "Đo vòng eo", "Vòng eo (cm)"],
   ];
@@ -315,15 +388,14 @@ it("opens every quick action from Hôm nay", async () => {
 
 it("labels the weigh-in tile like the card's button once today's weight is in", async () => {
   await openWithTargets(TARGETS); // weighIn is set
-  const quick = await screen.findByRole("region", { name: "Thao tác nhanh" });
-  const tile = await within(quick).findByRole("button", { name: "Sửa cân hôm nay" });
-  // Short enough not to split "hôm nay", and its icon on the same line as its neighbours'.
-  expect(within(tile).getByText("hôm nay")).toHaveClass("whitespace-nowrap");
+  const quick = await screen.findByRole("region", { name: "Lối tắt" });
+  const tile = await within(quick).findByRole("button", { name: "Sửa cân nặng" });
+  // Its icon on the same line as its neighbours', and every tile as tall as its row.
   for (const t of within(quick).getAllByRole("button")) {
     expect(t).toHaveClass("justify-start", "h-full");
     expect(t.childNodes).toHaveLength(2);
   }
-  fireEvent.click(within(quick).getByRole("button", { name: "Sửa cân hôm nay" }));
-  const sheet = await screen.findByRole("dialog", { name: "Cân hôm nay" });
+  fireEvent.click(tile);
+  const sheet = await screen.findByRole("dialog", { name: "Sửa cân nặng hôm nay" });
   expect(within(sheet).getByLabelText("Cân nặng (kg)")).toHaveValue("60,4");
 });

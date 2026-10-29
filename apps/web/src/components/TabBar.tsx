@@ -34,7 +34,8 @@ export function TabBar() {
       <Tabbar labels icons component="nav" aria-label="Các màn chính">
         {/* Konsta's ToolbarPane is left out on purpose: its touch handler clicks the link itself
             and swallows the real click, so the <a> would reload the whole page on iPhone. */}
-        <Glass className="pointer-events-auto flex h-full w-full items-center justify-between rounded-full">
+        {/* Frosted glass (spec B.3): a stronger blur and saturation than Konsta's own. */}
+        <Glass className="pointer-events-auto flex h-full w-full items-center justify-between rounded-full backdrop-blur-[20px]! backdrop-saturate-[1.8]">
           {TABS.map(({ to, label, Icon }) => {
             const active = pathname === to;
             return (
@@ -49,7 +50,7 @@ export function TabBar() {
                 // the current tab also gets a pill behind it and a bolder label.
                 className={
                   active
-                    ? "rounded-full border-4 border-transparent bg-black/[0.06] bg-clip-padding px-0"
+                    ? "rounded-full border-4 border-transparent bg-text/[0.08] bg-clip-padding px-0"
                     : "px-1"
                 }
                 icon={<Icon className="size-6" />}

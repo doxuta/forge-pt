@@ -27,7 +27,6 @@ import { PainSheet } from "../components/PainSheet.tsx";
 import { RecordCelebration, recordLine } from "../components/RecordCelebration.tsx";
 import { RestTimer } from "../components/RestTimer.tsx";
 import { type LoadKind, type SetForm, SetRow } from "../components/SetRow.tsx";
-import { statsQueryOptions } from "../components/StreakCard.tsx";
 import { SwapSheet } from "../components/SwapSheet.tsx";
 import { VideoLink } from "../components/VideoLink.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
@@ -35,6 +34,7 @@ import { type ActiveSession, saveActiveSession, useActiveSession } from "../data
 import type { SessionRecord } from "../data/db.ts";
 import { enqueue } from "../data/outbox.ts";
 import { getRecord, refreshRecords, storeRecords } from "../data/records.ts";
+import { statsQueryOptions } from "../data/stats.ts";
 import { closeAudio, installAudioRearm, unlockAudio } from "../lib/beep.ts";
 import { requestWakeLock } from "../lib/wakeLock.ts";
 
@@ -231,7 +231,7 @@ function SessionScreen() {
       <Page>
         <Navbar title={<h1>Không có buổi đang tập</h1>} />
         <Block>
-          <Link to="/" className="block py-2 text-center text-accent underline">
+          <Link to="/" className="block py-2 text-center text-ink underline">
             Về màn Hôm nay
           </Link>
         </Block>
@@ -541,7 +541,7 @@ function Player({
                 <button
                   type="button"
                   aria-label={`Vì sao? – ${name}`}
-                  className="-my-2 shrink-0 px-2 py-3 text-accent underline"
+                  className="-my-2 shrink-0 px-2 py-3 text-ink underline"
                   onClick={() =>
                     setWhy(view.swappedFrom === null ? item.reasons : swapReasons(view))
                   }
@@ -629,7 +629,7 @@ function Player({
       </Page>
       {/* Always in reach on a phone, wherever the list is scrolled: the rest countdown and the
           emergency stop. Below the sheets (z-40), so an open sheet covers it. */}
-      <div className="fixed inset-x-0 bottom-0 z-30 space-y-2 border-t border-black/10 bg-bg px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <div className="fixed inset-x-0 bottom-0 z-30 space-y-2 border-t border-separator bg-bg px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {a.restStartedAt !== null && restSec !== undefined && (
           <RestTimer
             key={a.restStartedAt}

@@ -111,7 +111,7 @@ function openToday(routes: Record<string, Reply> = {}, user: Owner = OWNER) {
   return { fetchMock, ...renderAt("/") };
 }
 
-const ringsCard = () => screen.findByRole("region", { name: "Ăn uống hôm nay" });
+const ringsCard = () => screen.findByRole("region", { name: "Tóm tắt" });
 const mealsCard = () => screen.findByRole("region", { name: "Bữa hôm nay" });
 const queued = async (): Promise<SyncOp[]> =>
   (await openUserDb("u1").outbox.toArray()).map((row) => row.op);
@@ -571,9 +571,10 @@ it("keeps the rings card's height while today's numbers load", async () => {
     return plain(input, init);
   });
   const card = await ringsCard();
-  // Both "what is left" lines hold their place, a line high, before there is anything to say.
+  // Every "what is left" line holds its place, a line high, before there is anything to say
+  // (the sessions line too: /api/stats is not answered here).
   const slots = within(card).getAllByTestId("ring-left");
-  expect(slots.map((s) => s.textContent)).toEqual(["\u00a0", "\u00a0"]);
+  expect(slots.map((s) => s.textContent)).toEqual(["\u00a0", "\u00a0", "\u00a0"]);
   for (const slot of slots) expect(slot).toHaveClass("min-h-5");
   release();
   expect(await within(card).findByText("Còn 2.360 kcal")).toBe(slots[0]);

@@ -1,4 +1,4 @@
-export type RingTone = "kcal" | "protein";
+export type RingTone = "kcal" | "protein" | "workout";
 
 export type Ring = {
   /** The progressbar's name, e.g. "Calo hôm nay". */
@@ -9,13 +9,24 @@ export type Ring = {
   /** aria-valuetext: the numbers in words, or why there are none. */
   text: string;
   tone: RingTone;
+  /** Under Ẩn số the arc is not drawn (body and food numbers; sessions stay). */
+  hidden?: boolean;
 };
 
-// Literal class names, so Tailwind finds them: the arc, its 18% track, and the darker head of a
-// second lap.
+// Literal class names, so Tailwind finds them: the arc, its track (18 % of the colour, 28 % in
+// the dark), and the darker head of a second lap.
 const TONE: Record<RingTone, { arc: string; track: string; head: string }> = {
-  kcal: { arc: "stroke-kcal", track: "stroke-kcal/18", head: "fill-kcal-deep" },
-  protein: { arc: "stroke-protein", track: "stroke-protein/18", head: "fill-protein-deep" },
+  kcal: { arc: "stroke-kcal", track: "stroke-kcal/18 dark:stroke-kcal/28", head: "fill-kcal-deep" },
+  protein: {
+    arc: "stroke-protein",
+    track: "stroke-protein/18 dark:stroke-protein/28",
+    head: "fill-protein-deep",
+  },
+  workout: {
+    arc: "stroke-workout",
+    track: "stroke-workout/18 dark:stroke-workout/28",
+    head: "fill-workout-deep",
+  },
 };
 
 const SIZE = 152;
@@ -33,7 +44,7 @@ const tenth = (x: number) => Math.round(x * 10) / 10;
  * second lap of the same colour runs on top with a darker head: never red. Nothing is drawn at 0
  * (a round cap would leave a dot), while a number is unknown, or under Ẩn số.
  */
-export function Rings({ rings, hidden }: { rings: Ring[]; hidden: boolean }) {
+export function Rings({ rings }: { rings: Ring[] }) {
   return (
     <div className="relative size-[152px] shrink-0">
       {rings.map((ring, i) => {
@@ -41,7 +52,7 @@ export function Rings({ rings, hidden }: { rings: Ring[]; hidden: boolean }) {
         const c = d / 2;
         const r = (d - STROKE) / 2;
         const { value, max } = ring;
-        const known = !hidden && value !== null && max !== null && max > 0;
+        const known = !ring.hidden && value !== null && max !== null && max > 0;
         const share = known ? value / max : 0;
         const laps = [Math.min(share, 1), Math.min(Math.max(share - 1, 0), 1)].map((s) =>
           tenth(s * 100),

@@ -14,7 +14,7 @@ export function VideoLink({ exerciseId }: { exerciseId: string }) {
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Xem video mẫu – ${ex.nameVi}${note}`}
-      className="inline-flex min-h-11 items-center text-accent underline"
+      className="inline-flex min-h-11 items-center text-ink underline"
     >
       {`Xem video mẫu${note}`}
     </a>

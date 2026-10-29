@@ -345,7 +345,30 @@ describe("GET /api/progress", () => {
     }
     const early = await progress(w);
     expect(early.projection).toBeNull();
+    // Only the weigh-ins are missing: no held reason to give.
+    expect(early.projectionHeld).toBeNull();
     expect(ruleIds(early)).not.toContain("progress.weight_band");
+  });
+
+  it("says the target is held by the health questions when there is no projection for that", async () => {
+    const env = await setupApp(new Date("2026-11-02T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    await u.post("/api/screening", {
+      answers: {
+        age: 30,
+        exercisesRegularly: true,
+        knownDisease: false,
+        symptoms: false,
+        pregnantOrBreastfeeding: true,
+        insulinOrSulfonylurea: false,
+        kidneyDisease: false,
+      },
+      attestedClearance: false,
+    });
+    const v = await progress(u);
+    expect(v.projection).toBeNull();
+    expect(v.projectionHeld).toBe("screening");
   });
 
   it("keeps weigh-ins and trend points inside the last 84 days", async () => {

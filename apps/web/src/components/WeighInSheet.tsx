@@ -4,22 +4,49 @@ import { Block, Button, List, ListInput } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { failureText, postJson } from "../lib/api.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
-import { ModalSheet } from "./ModalSheet.tsx";
+import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
+import { ddmm } from "./WaistSheet.tsx";
 
 type Saved = { weighIn: WeighIn; refKg: number };
 
-/** Logs (or replaces) today's morning weight. Render only while open. */
-export function WeighInSheet({ today, onClose }: { today: WeighIn | null; onClose: () => void }) {
+const kgText = (kg: number) => formatNumberVi(Math.round(kg * 10) / 10);
+
+/** The title of the sheet, and of the button that opens it: it says what the sheet does. */
+export const weighTitle = (today: WeighIn | null) =>
+  today ? "Sửa cân nặng hôm nay" : "Nhập cân nặng hôm nay";
+
+/**
+ * Logs (or replaces) today's morning weight. `pending` is today's weigh-in the server left out of
+ * the average: the sheet opens on its question. `stale` is an older one left out: it can no longer
+ * be confirmed, so the sheet says to weigh again. `averageKg` is shown in the question. Render
+ * only while open.
+ */
+export function WeighInSheet({
+  today,
+  pending = null,
+  stale = null,
+  averageKg = null,
+  onClose,
+}: {
+  today: WeighIn | null;
+  pending?: WeighIn | null;
+  stale?: WeighIn | null;
+  averageKg?: number | null;
+  onClose: () => void;
+}) {
   const queryClient = useQueryClient();
   const [hidden] = useHiddenNumbers();
-  // "Sửa cân hôm nay" starts from the weight already logged, unless "Ẩn số" is on.
+  const title = weighTitle(today);
+  // "Sửa cân nặng hôm nay" starts from the weight already logged, unless "Ẩn số" is on.
   const [text, setText] = useState(today && !hidden ? formatNumberVi(today.kg) : "");
   // The range error waits for blur or a submit, so typing "7" on the way to "72,5" stays quiet.
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Set when the server kept the weight out of the trend: it waits for "Đúng, dùng số này".
-  const [farOff, setFarOff] = useState<{ kg: number; refKg: number } | null>(null);
+  // Set when the server kept the weight out of the average: it waits for "Đúng, lưu … kg".
+  const [farOff, setFarOff] = useState<{ kg: number; refKg: number | null } | null>(
+    pending ? { kg: pending.kg, refKg: averageKg } : null,
+  );
 
   const parsed = parseKg(text);
   const kg = parsed !== null && isPlausibleWeight(parsed) ? parsed : null;
@@ -36,7 +63,7 @@ export function WeighInSheet({ today, onClose }: { today: WeighIn | null; onClos
       setBusy(false);
       return;
     }
-    // Stored either way (an excluded weight too), so both screens refresh now.
+    // Stored either way (a left-out weight too), so both screens refresh now.
     void queryClient.invalidateQueries({ queryKey: ["targets"] });
     void queryClient.invalidateQueries({ queryKey: ["progress"] });
     setBusy(false);
@@ -53,15 +80,28 @@ export function WeighInSheet({ today, onClose }: { today: WeighIn | null; onClos
     if (kg !== null && !busy) void send({ kg });
   }
 
+  // "56 kg khác khá xa các lần cân gần đây (khoảng 68,6 kg)." Under Ẩn số the numbers go.
+  const question = farOff && {
+    head: hidden
+      ? "Số này khác khá xa các lần cân gần đây."
+      : `${kgText(farOff.kg)} kg khác khá xa các lần cân gần đây${farOff.refKg === null ? "" : ` (khoảng ${kgText(farOff.refKg)} kg)`}.`,
+    rest: `Nếu cân đúng là số này, Forge sẽ tính lại từ ${hidden ? "số này" : `${kgText(farOff.kg)} kg`}. Nếu không chắc, hãy cân lại.`,
+    yes: hidden ? "Đúng, lưu số này" : `Đúng, lưu ${kgText(farOff.kg)} kg`,
+  };
+
   return (
-    <ModalSheet label="Cân hôm nay" onClose={onClose} focusId="weigh-in-kg">
+    <ModalSheet label={title} onClose={onClose} focusId="weigh-in-kg">
       <form className="max-h-[85vh] overflow-y-auto" onSubmit={onSubmit} noValidate>
-        <h2 className="px-4 pt-6 text-lg font-semibold">Cân hôm nay</h2>
-        <p className="px-4 pt-2">
+        <SheetTitle>{title}</SheetTitle>
+        <p className="px-4 pt-2 text-[15px] leading-5 text-text-2">
           Cân buổi sáng, sau khi đi vệ sinh và trước khi ăn. Nên cân ít nhất 4 ngày mỗi tuần.
         </p>
-        {/* Tinted and outlined: a white list on the white sheet showed no field at all. */}
-        <List strong inset outline colors={{ strongBgIos: "bg-bg" }}>
+        {stale && (
+          <p className="mx-4 mt-3 rounded-xl bg-card-2 px-3 py-2 text-[15px] leading-5">
+            {`Lần cân ngày ${ddmm(stale.day)}${hidden ? "" : ` (${kgText(stale.kg)} kg)`} chưa được tính vào trung bình. Hãy cân lại sáng nay rồi nhập số mới.`}
+          </p>
+        )}
+        <List strong inset outline colors={{ strongBgIos: "bg-card-2" }}>
           <ListInput
             inputId="weigh-in-kg"
             label={<label htmlFor="weigh-in-kg">Cân nặng (kg)</label>}
@@ -77,14 +117,14 @@ export function WeighInSheet({ today, onClose }: { today: WeighIn | null; onClos
           />
         </List>
         {showInvalid && (
-          <p role="alert" className="px-4 text-sm">
+          <p role="alert" className="px-4 text-[15px]">
             Nhập cân nặng từ 30 đến 250 kg, ví dụ 62,5.
           </p>
         )}
         <Block className="space-y-3">
-          {farOff ? (
+          {question ? (
             <>
-              <p>{`Số này lệch nhiều so với cân tham chiếu${hidden ? "" : ` (${formatNumberVi(Math.round(farOff.refKg * 10) / 10)} kg)`}. Cân tham chiếu là xu hướng cân; khi chưa có xu hướng thì là trung bình các lần cân trước, hoặc cân trong hồ sơ. Nếu đúng là số trên cân, hãy xác nhận; nếu không, hãy cân lại.`}</p>
+              <p>{`${question.head} ${question.rest}`}</p>
               <Button
                 large
                 rounded
@@ -93,7 +133,7 @@ export function WeighInSheet({ today, onClose }: { today: WeighIn | null; onClos
                 disabled={busy}
                 onClick={() => void send({ kg: farOff.kg, confirm: true })}
               >
-                Đúng, dùng số này
+                {question.yes}
               </Button>
               <Button
                 large

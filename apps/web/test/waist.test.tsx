@@ -12,6 +12,7 @@ const VIEW: ProgressView = {
   trend: [],
   rateKgPerWeek: null,
   projection: null,
+  projectionHeld: null,
   body: { bmi: 26.1, bmiBand: "obese", whtr: 0.49, waistCm: 86.5, waistDay: "2026-11-20" },
   waist: [
     { day: "2026-11-02", cm: 88 },
@@ -81,7 +82,7 @@ it("does not remind within 14 days and omits the chart for a single waist", asyn
 it("labels a registration waist and reminds to measure", async () => {
   open(body({ waistCm: 88, waistDay: null }, []));
   const body1 = await region();
-  expect(await within(body1).findByText("Vòng eo 88 cm (số lúc đăng ký)")).toBeInTheDocument();
+  expect(await within(body1).findByText("Vòng eo 88 cm (lúc bắt đầu)")).toBeInTheDocument();
   expect(within(body1).getByText("Đã đến lúc đo lại vòng eo.")).toBeInTheDocument();
   expect(within(body1).queryByRole("img")).not.toBeInTheDocument();
 });
@@ -111,7 +112,7 @@ it("asks before saving a jump of more than 3 cm and sends confirm on yes", async
   fireEvent.click(screen.getByRole("button", { name: "Lưu vòng eo" }));
   const question = await screen.findByText(/Số này lệch hơn 3 cm/);
   expect(question.textContent).toBe(
-    "Số này lệch hơn 3 cm so với lần đo ngày 01/12 (88 cm). Hãy đo lại theo hướng dẫn; nếu đúng là số trên thước, hãy xác nhận.",
+    "Số này lệch hơn 3 cm so với lần đo ngày 01/12 (88 cm). Hãy đo lại theo hướng dẫn. Nếu đúng là số trên thước, hãy xác nhận.",
   );
   fireEvent.click(screen.getByRole("button", { name: "Đúng, lưu số này" }));
   await waitFor(() => expect(bodiesOf(fetchMock, "POST", "/api/waist")).toHaveLength(2));
@@ -123,7 +124,7 @@ it("clears the field and the question on Đo lại, and names the registration n
   await openSheet();
   type("84,5");
   fireEvent.click(screen.getByRole("button", { name: "Lưu vòng eo" }));
-  expect(await screen.findByText(/số lúc đăng ký \(88 cm\)/)).toBeInTheDocument();
+  expect(await screen.findByText(/số đo lúc bắt đầu \(88 cm\)/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Đo lại" }));
   expect(screen.getByLabelText("Vòng eo (cm)")).toHaveValue("");
   expect(screen.queryByText(/Số này lệch hơn 3 cm/)).not.toBeInTheDocument();
@@ -160,7 +161,7 @@ it("keeps the previous waist out of the jump question while numbers are hidden (
   fireEvent.click(screen.getByRole("button", { name: "Lưu vòng eo" }));
   const question = await screen.findByText(/Số này lệch hơn 3 cm/);
   expect(question.textContent).toBe(
-    "Số này lệch hơn 3 cm so với số lúc đăng ký. Hãy đo lại theo hướng dẫn; nếu đúng là số trên thước, hãy xác nhận.",
+    "Số này lệch hơn 3 cm so với số đo lúc bắt đầu. Hãy đo lại theo hướng dẫn. Nếu đúng là số trên thước, hãy xác nhận.",
   );
 });
 
@@ -170,6 +171,6 @@ it("hides the waist numbers but keeps the button", async () => {
   const body1 = await region();
   expect(within(body1).getByText("Đã ẩn chỉ số cơ thể.")).toBeInTheDocument();
   expect(body1.textContent).not.toMatch(/\d/);
-  expect(body1.querySelector("svg")).toBeNull();
+  expect(within(body1).queryByRole("img")).toBeNull();
   expect(within(body1).getByRole("button", { name: "Đo vòng eo" })).toBeInTheDocument();
 });

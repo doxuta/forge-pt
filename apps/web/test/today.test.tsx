@@ -46,7 +46,7 @@ it("shows the cached plan with its saved time when the network is down", async (
     await screen.findByRole("heading", { name: "Buổi tiếp theo: Thân trên A" }),
   ).toBeInTheDocument();
   expect(screen.getByText("Kế hoạch đã lưu lúc 08:30")).toBeInTheDocument();
-  expect(screen.getByText("Khoảng 55 phút · 2 bài")).toBeInTheDocument();
+  expect(screen.getByText("2 bài · khoảng 55 phút")).toBeInTheDocument();
 });
 
 it("still shows the cached plan while the browser reports offline", async () => {
@@ -289,7 +289,7 @@ const habit = (missState: "none" | "once" | "twice_plus", expectedToday: boolean
 const statsWith = (h: ReturnType<typeof habit> | null) => ({
   "/api/stats": [
     200,
-    { streakWeeks: 1, thisWeekDone: 1, weekTarget: 3, totalDone: 5, habit: h },
+    { streakWeeks: 1, thisWeekDone: 1, weekTarget: 3, totalDone: 5, habit: h, days: [] },
   ] as [number, unknown],
 });
 const ONCE_LINE = "Hôm nay tập lại là giữ được nhịp. Buổi ngắn 25 phút cũng được tính.";
@@ -307,7 +307,7 @@ it("invites a return after a miss and never counts misses on Hôm nay", async ()
   for (const { h, line } of cases) {
     mockFetch({ ...statsWith(h), "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }] });
     const { unmount } = renderAt("/");
-    expect(await screen.findByText("Tuần này 1/3 buổi")).toBeInTheDocument();
+    expect(await screen.findByText("Còn 2 buổi tuần này")).toBeInTheDocument();
     expect(
       await screen.findByRole("heading", { name: "Buổi tiếp theo: Thân trên A" }),
     ).toBeInTheDocument();
@@ -418,9 +418,9 @@ it("loads a 25-minute session on request", async () => {
       : base(input, init),
   );
   renderAt("/");
-  expect(await screen.findByText("Khoảng 55 phút · 2 bài")).toBeInTheDocument();
+  expect(await screen.findByText("2 bài · khoảng 55 phút")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Bận? Buổi ngắn 25 phút" }));
-  expect(await screen.findByText("Khoảng 25 phút · 2 bài")).toBeInTheDocument();
+  expect(await screen.findByText("2 bài · khoảng 25 phút")).toBeInTheDocument();
   expect(fetchMock.mock.calls.some(([i]) => String(i) === "/api/sessions/next?minutes=25")).toBe(
     true,
   );
@@ -437,12 +437,12 @@ it("loads a 25-minute session on request", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
   fireEvent.click(screen.getByRole("button", { name: "Buổi bình thường" }));
-  expect(await screen.findByText("Khoảng 55 phút · 2 bài")).toBeInTheDocument();
+  expect(await screen.findByText("2 bài · khoảng 55 phút")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Buổi tiếp theo: Thân trên A" })).toBeInTheDocument();
 
   // Starting from the short card starts the short plan.
   fireEvent.click(screen.getByRole("button", { name: "Bận? Buổi ngắn 25 phút" }));
-  expect(await screen.findByText("Khoảng 25 phút · 2 bài")).toBeInTheDocument();
+  expect(await screen.findByText("2 bài · khoảng 25 phút")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Bắt đầu" }));
   await waitFor(async () => expect(await db.outbox.count()).toBe(1));
   const op = (await db.outbox.toArray())[0]?.op;
@@ -464,7 +464,7 @@ it("shows why a short session failed to load and goes back to the normal one", a
     await screen.findByText("Không tải được buổi ngắn. Kiểm tra kết nối mạng rồi thử lại."),
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Buổi bình thường" }));
-  expect(await screen.findByText("Khoảng 55 phút · 2 bài")).toBeInTheDocument();
+  expect(await screen.findByText("2 bài · khoảng 55 phút")).toBeInTheDocument();
 });
 
 it("offers no short session offline but still starts the saved plan", async () => {

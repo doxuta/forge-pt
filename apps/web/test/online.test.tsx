@@ -63,22 +63,25 @@ it("shows Hôm nay's cards and no offline pill while navigator.onLine wrongly re
     "/api/profile": [200, { profile: { sex: "male" } }],
     "/api/stats": [
       200,
-      { streakWeeks: 1, thisWeekDone: 1, weekTarget: 3, totalDone: 5, habit: null },
+      { streakWeeks: 1, thisWeekDone: 1, weekTarget: 3, totalDone: 5, habit: null, days: [] },
     ],
     "/api/targets/today": [200, TARGETS],
     "/api/plans": [200, { action: { ifText: "tan làm", thenText: "đi thẳng tới phòng tập" } }],
   });
   renderAt("/");
-  expect(await screen.findByText("Tuần này 1/3 buổi")).toBeInTheDocument();
-  expect(await screen.findByRole("region", { name: "Chỉ tiêu hôm nay" })).toBeInTheDocument();
+  expect(await screen.findByText("Còn 2 buổi tuần này")).toBeInTheDocument();
+  expect(await screen.findByRole("region", { name: "Chi tiết chỉ tiêu" })).toBeInTheDocument();
   expect(await screen.findByText("Nếu tan làm thì đi thẳng tới phòng tập.")).toBeInTheDocument();
   expect(document.body.textContent).not.toContain("Đang offline");
 
-  // A real "offline" event still counts: the online-only cards step aside, and come back with "online".
+  // A real "offline" event still counts: the online-only cards step aside (the rings and the week
+  // tiles stay, on today's saved copy), and come back with "online".
   offlineEvent();
-  await waitFor(() => expect(screen.queryByText("Tuần này 1/3 buổi")).toBeNull());
-  expect(screen.queryByRole("region", { name: "Chỉ tiêu hôm nay" })).toBeNull();
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "Chi tiết chỉ tiêu" })).toBeNull(),
+  );
+  expect(screen.getByText("Còn 2 buổi tuần này")).toBeInTheDocument();
   expect(document.body.textContent).not.toContain("Đang offline");
   onlineEvent();
-  expect(await screen.findByText("Tuần này 1/3 buổi")).toBeInTheDocument();
+  expect(await screen.findByRole("region", { name: "Chi tiết chỉ tiêu" })).toBeInTheDocument();
 });

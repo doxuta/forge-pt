@@ -76,7 +76,7 @@ function Experience() {
         <Navbar title={<h1>Kinh nghiệm</h1>} />
         <Block>Thiếu câu trả lời của các bước trước.</Block>
         <Block>
-          <Link to="/bat-dau/an-toan" className="block py-2 text-center text-accent underline">
+          <Link to="/bat-dau/an-toan" className="block py-2 text-center text-ink underline">
             Làm lại từ đầu
           </Link>
         </Block>
@@ -169,7 +169,7 @@ function Experience() {
         })}
         {error && (
           <Block>
-            <p role="alert" className="text-brand-primary">
+            <p role="alert" className="text-ink">
               {error}
             </p>
           </Block>

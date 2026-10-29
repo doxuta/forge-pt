@@ -25,7 +25,13 @@ const PROFILE = {
   updatedAt: "2026-10-28T00:00:00.000Z",
 };
 // Only what Hồ sơ reads from today's targets.
-const TARGETS = { targetKcal: 2900, trendKg: 70.44, weighIn: null };
+const TARGETS = {
+  day: "2026-10-29",
+  targetKcal: 2900,
+  trendKg: 70.44,
+  weighIn: null,
+  lastWeighIn: { day: "2026-10-28", kg: 70.2, status: "ok" },
+};
 
 // The API counts age by the Vietnam calendar year.
 const VN_YEAR = Number(
@@ -135,16 +141,19 @@ it("refuses a birth year or height the targets cannot use, in Vietnamese, and se
   ]);
 });
 
-it("shows the trend weight read-only, hides it under Ẩn số and weighs in from a sheet", async () => {
+it("shows the last weigh-in and the average read-only, hides them under Ẩn số and weighs in from a sheet", async () => {
   signIn();
   mockSettings();
   const first = renderAt("/cai-dat");
   let hoSo = await profileSection();
-  expect(await hoSo.findByText("70,4 kg")).toBeInTheDocument();
-  expect(hoSo.getByText("Theo xu hướng các lần cân")).toBeInTheDocument();
+  // The number last typed leads; the average is its own row, in plain words.
+  expect(await hoSo.findByText("70,2 kg")).toBeInTheDocument();
+  expect(hoSo.getByText("Lần cân gần nhất · 28/10")).toBeInTheDocument();
+  expect(hoSo.getByText("Cân nặng trung bình")).toBeInTheDocument();
+  expect(hoSo.getByText("70,4 kg")).toBeInTheDocument();
 
-  fireEvent.click(hoSo.getByRole("button", { name: "Cân hôm nay" }));
-  const sheet = await screen.findByRole("dialog", { name: "Cân hôm nay" });
+  fireEvent.click(hoSo.getByRole("button", { name: "Nhập cân nặng hôm nay" }));
+  const sheet = await screen.findByRole("dialog", { name: "Nhập cân nặng hôm nay" });
   // Not nested in the settings form (it has its own), nor trapped in a Konsta Block.
   expect(sheet.closest("form")).toBeNull();
   expect(sheet.closest(".k-block")).toBeNull();
@@ -153,28 +162,37 @@ it("shows the trend weight read-only, hides it under Ẩn số and weighs in fro
   localStorage.setItem(HIDE_NUMBERS_KEY, "1");
   renderAt("/cai-dat");
   hoSo = await profileSection();
-  expect(await hoSo.findByText("••• kg")).toBeInTheDocument();
+  expect(await hoSo.findAllByText("••• kg")).toHaveLength(2);
   expect(hoSo.queryByText(/70/)).toBeNull();
 });
 
-it("falls back to this morning's weigh-in, then to the weight typed at the start", async () => {
+it("says today's weigh-in, one left out of the average, then the weight typed at the start", async () => {
   signIn();
   const weighIn = { day: "2026-10-29", kg: 70.8, status: "ok" };
-  mockSettings([200, { ...TARGETS, trendKg: null, weighIn }]);
+  mockSettings([200, { ...TARGETS, trendKg: null, weighIn, lastWeighIn: weighIn }]);
   const first = renderAt("/cai-dat");
   let hoSo = await profileSection();
   expect(await hoSo.findByText("70,8 kg")).toBeInTheDocument();
-  expect(hoSo.getByText("Lần cân sáng nay")).toBeInTheDocument();
-  expect(hoSo.getByRole("button", { name: "Sửa cân hôm nay" })).toBeInTheDocument();
+  expect(hoSo.getByText("Lần cân hôm nay")).toBeInTheDocument();
+  expect(hoSo.queryByText("Cân nặng trung bình")).toBeNull();
+  expect(hoSo.getByRole("button", { name: "Sửa cân nặng hôm nay" })).toBeInTheDocument();
   first.unmount();
+
+  const left = { day: "2026-10-29", kg: 56, status: "excluded" };
+  mockSettings([200, { ...TARGETS, weighIn: left, lastWeighIn: left }]);
+  const second = renderAt("/cai-dat");
+  hoSo = await profileSection();
+  expect(await hoSo.findByText("56 kg")).toBeInTheDocument();
+  expect(hoSo.getByText("Lần cân hôm nay, chưa tính vào trung bình")).toBeInTheDocument();
+  second.unmount();
 
   // Targets unreachable: the start weight, never an error in the middle of the form.
   mockSettings([500, { error: "internal" }]);
   renderAt("/cai-dat");
   hoSo = await profileSection();
   expect(await hoSo.findByText("70 kg")).toBeInTheDocument();
-  expect(hoSo.getByText("Số lúc bắt đầu")).toBeInTheDocument();
-  expect(hoSo.getByRole("button", { name: "Cân hôm nay" })).toBeInTheDocument();
+  expect(hoSo.getByText("Cân nặng lúc bắt đầu")).toBeInTheDocument();
+  expect(hoSo.getByRole("button", { name: "Nhập cân nặng hôm nay" })).toBeInTheDocument();
 });
 
 it("shows the start weight while offline, and still scrolls to the plan", async () => {
@@ -189,7 +207,7 @@ it("shows the start weight while offline, and still scrolls to the plan", async 
   renderAt("/cai-dat#ke-hoach");
   const hoSo = await profileSection();
   expect(await hoSo.findByText("70 kg")).toBeInTheDocument();
-  expect(hoSo.getByText("Số lúc bắt đầu")).toBeInTheDocument();
+  expect(hoSo.getByText("Cân nặng lúc bắt đầu")).toBeInTheDocument();
   expect(hoSo.queryByText("Đang tải…")).toBeNull();
   expect(calledPaths(fetchMock)).not.toContain("/api/targets/today");
   await waitFor(() => expect(scrolled).toContain("ke-hoach"));

@@ -31,7 +31,7 @@ function Login() {
           Đăng nhập bằng passkey
         </Button>
         {error && (
-          <p role="alert" className="mt-4 text-brand-primary">
+          <p role="alert" className="mt-4 text-ink">
             {error}
           </p>
         )}

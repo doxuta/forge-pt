@@ -1,8 +1,8 @@
-import { exerciseById, MUSCLE_VI } from "@forge/content";
+import { exerciseById, imagesFor, MUSCLE_VI } from "@forge/content";
 import type { Muscle, PlannedSession, Reason } from "@forge/engine";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
-import { Button, Card } from "konsta/react";
+import { Button } from "konsta/react";
 import { type ReactNode, useId, useState } from "react";
 import { useActiveSession } from "../data/activeSession.ts";
 import { currentDb } from "../data/db.ts";
@@ -12,6 +12,7 @@ import { unlockAudio } from "../lib/beep.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
 import { DumbbellIcon } from "./icons.tsx";
+import { Panel, TONE_DEEP_TEXT, TONE_HERO, type Tone } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 /** `savedAt` is the cached plan's fetch time (ms) when the server could not be reached, else null. */
@@ -79,41 +80,53 @@ const HH_MM = new Intl.DateTimeFormat("vi-VN", {
 /** Shown when the local session store could not be read: retry, never assume there is none. */
 export function ActiveReadError({ onRetry }: { onRetry: () => void }) {
   return (
-    <Card raised>
+    <Panel>
       <p role="alert" className="mb-4">
         Không đọc được buổi đang tập trên máy.
       </p>
       <Button large rounded onClick={onRetry}>
         Thử lại
       </Button>
-    </Card>
+    </Panel>
   );
 }
 
-// White on #c2410c (the light end) is 5.1:1 and on #9a3412 7.3:1, so every line on the hero is plain
-// white: a translucent white would drop small text under 4.5:1.
-const HERO_START = { fillBgIos: "bg-white active:bg-white/85", fillTextIos: "text-[#9a3412]" };
+// The hero's buttons: a white fill under the tone's deep text, and a white outline.
+const heroStart = (tone: Tone) => ({
+  fillBgIos: "bg-white active:bg-white/85",
+  fillTextIos: TONE_DEEP_TEXT[tone],
+});
 const HERO_OUTLINE = {
   outlineBorderIos: "border-white",
   textIos: "text-white",
   outlineBgIos: "bg-transparent active:bg-white/15",
 };
 
+/** The hero's colour by the session's kind: upper and pull blue, lower and legs green, push orange. */
+export function slotTone(slotKey: string, short = false): Tone {
+  if (short) return "streak";
+  if (slotKey === "push") return "kcal";
+  if (slotKey.startsWith("lower") || slotKey === "legs") return "protein";
+  return "workout";
+}
+
 /** The day's main action: an overline and a big title, read as one heading ("Buổi tiếp theo: X"). */
 function HeroCard({
   overline,
   title,
+  tone,
   children,
 }: {
   overline: string;
   title: string;
+  tone: Tone;
   children: ReactNode;
 }) {
   const id = useId();
   return (
     <section
       aria-labelledby={id}
-      className="mx-safe-4 my-4 rounded-3xl bg-linear-to-br from-[#c2410c] to-[#9a3412] p-5 text-white shadow-lg shadow-[#9a3412]/25"
+      className={`card-in mx-safe-4 my-3 rounded-[20px] bg-linear-to-br ${TONE_HERO[tone]} p-5 text-white`}
     >
       <h2 id={id}>
         <span className="flex items-center gap-2 text-[13px] font-semibold tracking-wide uppercase">
@@ -121,10 +134,50 @@ function HeroCard({
           {overline}
           <span className="sr-only">:</span>
         </span>{" "}
-        <span className="mt-1 block text-2xl leading-tight font-semibold">{title}</span>
+        <span className="mt-1 block text-[22px] leading-7 font-bold">{title}</span>
       </h2>
       {children}
     </section>
+  );
+}
+
+/**
+ * The start position of the first three exercises that have a photo, on white tiles (the photos
+ * have white backgrounds); a dumbbell when none has one or every photo failed to load.
+ */
+function HeroPhotos({ plan }: { plan: PlannedSession }) {
+  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  const photos = plan.exercises
+    .flatMap((e) => {
+      const src = imagesFor(e.exerciseId)[0];
+      return src ? [{ id: e.exerciseId, src }] : [];
+    })
+    .slice(0, 3)
+    .filter((p) => !failed.has(p.src));
+  if (photos.length === 0)
+    return (
+      <span aria-hidden="true" className="mt-4 flex justify-center text-white/90">
+        <DumbbellIcon className="size-16" />
+      </span>
+    );
+  return (
+    <ul aria-hidden="true" className="mt-4 grid grid-cols-3 gap-2">
+      {photos.map((p) => (
+        <li key={p.src}>
+          <img
+            src={p.src}
+            alt=""
+            loading="lazy"
+            // CORS, like ExerciseImages: the service worker caches a readable 200.
+            crossOrigin="anonymous"
+            width={96}
+            height={72}
+            className="aspect-[4/3] w-full rounded-xl bg-white object-contain"
+            onError={() => setFailed((prev) => new Set(prev).add(p.src))}
+          />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -167,12 +220,12 @@ export function NextSessionCard() {
   // Local state wins over the server: a session in progress is resumable offline.
   if (active) {
     return (
-      <HeroCard overline="Buổi đang tập" title={active.plan.nameVi}>
+      <HeroCard overline="Buổi đang tập" title={active.plan.nameVi} tone={slotTone(active.slotKey)}>
         <Button
           large
           rounded
           className="mt-4"
-          colors={HERO_START}
+          colors={heroStart(slotTone(active.slotKey))}
           onClick={() => {
             // Inside the tap: iOS only lets audio start from a gesture.
             void unlockAudio();
@@ -189,14 +242,14 @@ export function NextSessionCard() {
     if (shortNext.data)
       return <PlanCard key="short" next={shortNext.data} short onToggle={toNormal} />;
     return (
-      <Card raised>
+      <Panel>
         {shortNext.error ? (
           <p role="alert">{failureText(shortNext.error, "Không tải được buổi ngắn.")}</p>
         ) : (
           <p>Đang tải buổi ngắn…</p>
         )}
         <NormalSessionButton onClick={toNormal} />
-      </Card>
+      </Panel>
     );
   }
   if (next.data) {
@@ -210,7 +263,7 @@ export function NextSessionCard() {
     );
   }
   if (next.error) return <LoadError error={next.error} />;
-  return <Card raised>Đang tải buổi tiếp theo…</Card>;
+  return <Panel>Đang tải buổi tiếp theo…</Panel>;
 }
 
 function NormalSessionButton({
@@ -287,10 +340,12 @@ function PlanCard({
   }
 
   const muscles = musclesOf(plan);
+  const tone = slotTone(slotKey, short);
   return (
     <>
-      <HeroCard overline="Buổi tiếp theo" title={plan.nameVi}>
-        <p className="mt-1 text-[15px]">{`Khoảng ${plan.estimatedMinutes} phút · ${plan.exercises.length} bài`}</p>
+      <HeroCard overline="Buổi tiếp theo" title={plan.nameVi} tone={tone}>
+        <p className="mt-1 text-[15px]">{`${plan.exercises.length} bài · khoảng ${plan.estimatedMinutes} phút`}</p>
+        <HeroPhotos plan={plan} />
         {muscles.length > 0 && (
           <ul aria-label="Nhóm cơ chính" className="mt-3 flex flex-wrap gap-1.5">
             {muscles.map((m) => (
@@ -307,7 +362,7 @@ function PlanCard({
           large
           rounded
           className="mt-4"
-          colors={HERO_START}
+          colors={heroStart(tone)}
           onClick={onStart}
           disabled={status === "busy"}
         >
@@ -377,7 +432,7 @@ function LoadError({ error }: { error: Error }) {
 
   if (error instanceof ApiError && error.status === 409) {
     return (
-      <Card raised>
+      <Panel>
         <p className="mb-4">Chưa có giáo án.</p>
         <Button large rounded onClick={onCreateProgram} disabled={status === "busy"}>
           Tạo giáo án
@@ -387,11 +442,11 @@ function LoadError({ error }: { error: Error }) {
             {status.error}
           </p>
         )}
-      </Card>
+      </Panel>
     );
   }
   if (!(error instanceof ApiError)) {
-    return <Card raised>Chưa có kế hoạch buổi tiếp theo. Cần mạng để tải.</Card>;
+    return <Panel>Chưa có kế hoạch buổi tiếp theo. Cần mạng để tải.</Panel>;
   }
-  return <Card raised>{failureText(error, "Không tải được buổi tiếp theo.")}</Card>;
+  return <Panel>{failureText(error, "Không tải được buổi tiếp theo.")}</Panel>;
 }

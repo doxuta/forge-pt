@@ -176,13 +176,13 @@ function GymTest() {
       <details className="group mx-safe-4 rounded-3xl bg-white px-4 shadow-sm ring-1 ring-black/5">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-3 text-[15px] font-medium [&::-webkit-details-marker]:hidden">
           Chẩn đoán (cho bài thử ở phòng gym)
-          <ChevronLeftIcon className="size-4 shrink-0 -rotate-90 text-text/40 transition-transform group-open:rotate-90" />
+          <ChevronLeftIcon className="size-4 shrink-0 -rotate-90 text-text-2/60 transition-transform group-open:rotate-90" />
         </summary>
-        <div className="space-y-3 border-t border-black/5 py-3 text-[15px]">
+        <div className="space-y-3 border-t border-separator py-3 text-[15px]">
           <label className="flex min-h-11 items-center gap-3">
             <input
               type="checkbox"
-              className="size-5 accent-accent"
+              className="size-5 accent-brand-primary"
               checked={playback}
               disabled={!audioSession()}
               onChange={(e) => onPlayback(e.target.checked)}
@@ -192,7 +192,7 @@ function GymTest() {
           <label className="flex min-h-11 items-center gap-3">
             <input
               type="checkbox"
-              className="size-5 accent-accent"
+              className="size-5 accent-brand-primary"
               checked={shortRest}
               onChange={(e) => setShortRest(e.target.checked)}
             />
@@ -201,7 +201,7 @@ function GymTest() {
           <dl className="space-y-2 text-sm">
             {rows.map(([id, label, value]) => (
               <div key={id} className="flex justify-between gap-4">
-                <dt className="text-text/70">{label}</dt>
+                <dt className="text-text-2">{label}</dt>
                 <dd className="text-right font-medium" data-testid={id}>
                   {value}
                 </dd>

@@ -32,7 +32,7 @@ const GROUP_VI: Record<string, string> = {
 
 // iOS list rows: a title and a chevron, 44 px tall, a hairline between rows.
 const ROW = "flex min-h-11 w-full items-center gap-2 py-2.5 text-left text-[15px]";
-const LIST = "divide-y divide-black/5";
+const LIST = "divide-y divide-separator";
 const RULES = ALL_RULE_IDS.flatMap((id) => CARDS.find((c) => c.ruleId === id) ?? []);
 const GROUPS = Object.entries(GROUP_VI)
   .map(([group, label]) => ({
@@ -60,7 +60,7 @@ function Library() {
                   onClick={() => setWhy({ reasons: [{ ruleId: c.ruleId }] })}
                 >
                   <span className="min-w-0 flex-1">{c.titleVi}</span>
-                  <ChevronRightIcon className="size-4 shrink-0 text-text/40" />
+                  <ChevronRightIcon className="size-4 shrink-0 text-text-2/60" />
                 </button>
               </li>
             ))}
@@ -72,7 +72,7 @@ function Library() {
           <h2 className="text-lg font-semibold">Đọc thêm</h2>
           {GROUPS.map((g) => (
             <div key={g.label}>
-              <h3 className="text-[13px] font-semibold tracking-wide text-text/65 uppercase">
+              <h3 className="text-[13px] font-semibold tracking-wide text-text-2 uppercase">
                 {g.label}
               </h3>
               <ul className={LIST}>
@@ -84,7 +84,7 @@ function Library() {
                       onClick={() => setWhy({ reasons: [], topics: [t.topicId] })}
                     >
                       <span className="min-w-0 flex-1">{t.titleVi}</span>
-                      <ChevronRightIcon className="size-4 shrink-0 text-text/40" />
+                      <ChevronRightIcon className="size-4 shrink-0 text-text-2/60" />
                     </button>
                   </li>
                 ))}

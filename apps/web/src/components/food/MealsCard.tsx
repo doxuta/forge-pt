@@ -1,13 +1,14 @@
 import { type FoodLogItem, foodTotals } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
-import { Block, Button, Card } from "konsta/react";
+import { Block, Button } from "konsta/react";
 import { useId, useState } from "react";
 import { asNew, foodTodayQueryOptions, type Meal, mealOf, useFoodLog } from "../../data/food.ts";
 import { ApiError } from "../../lib/api.ts";
 import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
 import { numberVi } from "../../lib/numbers.ts";
-import { ChevronRightIcon, PlusIcon } from "../icons.tsx";
-import { ModalSheet } from "../ModalSheet.tsx";
+import { ChevronRightIcon, MealIcon, PlusIcon } from "../icons.tsx";
+import { ModalSheet, SheetTitle } from "../ModalSheet.tsx";
+import { CardHeader, Panel } from "../ui.tsx";
 import type { UndoNote } from "./UndoToast.tsx";
 
 const MEALS: [Meal, string][] = [
@@ -63,10 +64,8 @@ function FoodLineSheet({
 
   return (
     <ModalSheet label={item.name} onClose={onClose}>
-      <div className="px-4 pt-6">
-        <h2 className="text-[22px] leading-7 font-bold">{item.name}</h2>
-        <p className="mt-1 text-[15px] text-text/70">{lineDetail(item, hidden)}</p>
-      </div>
+      <SheetTitle>{item.name}</SheetTitle>
+      <p className="px-4 pt-1 text-[15px] text-text-2">{lineDetail(item, hidden)}</p>
       <Block className="space-y-3">
         <Button large rounded type="button" className="min-h-11" disabled={busy} onClick={onDelete}>
           Xóa khỏi hôm nay
@@ -100,75 +99,76 @@ export function MealsCard({
   if (!data) return null;
   const empty = data.items.length === 0;
 
-  // The sheet sits outside the card: a Konsta Block is "z-10 relative" and would trap it.
+  // The sheet sits outside the card, so no card ever traps it under a later one.
   return (
     <>
-      <Card raised>
-        <section aria-labelledby={titleId}>
-          <div className="-mt-1 flex items-center justify-between gap-2">
-            <h2 id={titleId} className="text-[20px] leading-[25px] font-bold">
-              Bữa hôm nay
-            </h2>
-            {!empty && (
+      <Panel aria-labelledby={titleId}>
+        <CardHeader
+          id={titleId}
+          Icon={MealIcon}
+          tone="kcal"
+          title="Bữa hôm nay"
+          action={
+            !empty && (
               <button
                 type="button"
-                className="-mr-2 flex min-h-11 items-center gap-1 rounded-full px-2 text-[15px] text-accent"
+                className="-mr-2 flex min-h-11 items-center gap-1 rounded-full px-2 text-[15px] text-ink"
                 onClick={onLog}
               >
                 <PlusIcon className="size-5" />
                 Ghi thêm
               </button>
-            )}
-          </div>
-          {empty ? (
-            <>
-              <p className="mt-2 text-[15px] text-text/70">Chưa ghi món nào hôm nay.</p>
-              <Button large rounded outline type="button" className="mt-3 min-h-11" onClick={onLog}>
-                Ghi bữa ăn
-              </Button>
-            </>
-          ) : (
-            MEALS.map(([meal, label]) => {
-              const items = data.items.filter((item) => mealOf(item.loggedAt) === meal);
-              if (items.length === 0) return null;
-              const { kcal, approx } = foodTotals(items);
-              return (
-                <div key={meal} className="mt-3">
-                  <div className="flex items-baseline justify-between gap-2 border-b border-black/5 pb-1">
-                    <h3 className="text-[13px] font-semibold tracking-wide text-text/65 uppercase">
-                      {label}
-                    </h3>
-                    {!hidden && (
-                      <span className="text-[13px] font-semibold text-text/65 tabular-nums">
-                        {`${approx ? "≈ " : ""}${numberVi(kcal)} kcal`}
-                      </span>
-                    )}
-                  </div>
-                  <ul>
-                    {items.map((item) => (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          className="flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left"
-                          onClick={() => setOpen(item)}
-                        >
-                          <span className="min-w-0">
-                            <span className="block font-semibold">{item.name}</span>{" "}
-                            <span className="block text-[15px] text-text/65">
-                              {lineDetail(item, hidden)}
-                            </span>
-                          </span>
-                          <ChevronRightIcon className="size-5 shrink-0 text-text/40" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+            )
+          }
+        />
+        {empty ? (
+          <>
+            <p className="mt-1 text-[15px] text-text-2">Chưa ghi món nào hôm nay.</p>
+            <Button large rounded outline type="button" className="mt-3 min-h-11" onClick={onLog}>
+              Ghi bữa ăn
+            </Button>
+          </>
+        ) : (
+          MEALS.map(([meal, label]) => {
+            const items = data.items.filter((item) => mealOf(item.loggedAt) === meal);
+            if (items.length === 0) return null;
+            const { kcal, approx } = foodTotals(items);
+            return (
+              <div key={meal} className="mt-3">
+                <div className="flex items-baseline justify-between gap-2 border-b border-separator pb-1">
+                  <h3 className="text-[13px] font-semibold tracking-wide text-text-2 uppercase">
+                    {label}
+                  </h3>
+                  {!hidden && (
+                    <span className="text-[13px] font-semibold text-text-2 tabular-nums">
+                      {`${approx ? "≈ " : ""}${numberVi(kcal)} kcal`}
+                    </span>
+                  )}
                 </div>
-              );
-            })
-          )}
-        </section>
-      </Card>
+                <ul className="divide-y divide-separator">
+                  {items.map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        className="flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left"
+                        onClick={() => setOpen(item)}
+                      >
+                        <span className="min-w-0">
+                          <span className="block font-semibold">{item.name}</span>{" "}
+                          <span className="block text-[15px] text-text-2">
+                            {lineDetail(item, hidden)}
+                          </span>
+                        </span>
+                        <ChevronRightIcon className="size-5 shrink-0 text-text-2/60" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })
+        )}
+      </Panel>
       {open && (
         <FoodLineSheet item={open} hidden={hidden} onClose={() => setOpen(null)} onNote={onNote} />
       )}
