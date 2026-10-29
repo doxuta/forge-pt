@@ -59,9 +59,10 @@ function Settings() {
   const targets = useQuery({ ...targetsQueryOptions, enabled: saved != null });
   const hash = useLocation({ select: (l) => l.hash });
   // The router scrolls to the hash once, while the form above #ke-hoach may still be loading and
-  // later pushes it down. Scroll again once that form has its height.
+  // later pushes it down. Scroll again once that form has its height. isLoading, not isPending, for
+  // the targets: offline TanStack pauses them, and the weight row then shows the start weight.
   const settled =
-    !profile.isPending && !equipment.isPending && (saved == null || !targets.isPending);
+    !profile.isPending && !equipment.isPending && (saved == null || !targets.isLoading);
   useEffect(() => {
     if (settled && hash === "ke-hoach") document.getElementById(hash)?.scrollIntoView();
   }, [settled, hash]);
@@ -74,7 +75,7 @@ function Settings() {
           profile={saved}
           equipmentIds={equipmentIds}
           weight={{
-            loading: targets.isPending,
+            loading: targets.isLoading,
             // A cached copy without these fields reads as "no trend yet", never "undefined kg".
             trendKg: targets.data?.trendKg ?? null,
             weighIn: targets.data?.weighIn ?? null,

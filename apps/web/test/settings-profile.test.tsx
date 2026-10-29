@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -174,6 +175,26 @@ it("falls back to this morning's weigh-in, then to the weight typed at the start
   expect(await hoSo.findByText("70 kg")).toBeInTheDocument();
   expect(hoSo.getByText("Số lúc bắt đầu")).toBeInTheDocument();
   expect(hoSo.getByRole("button", { name: "Cân hôm nay" })).toBeInTheDocument();
+});
+
+it("shows the start weight while offline, and still scrolls to the plan", async () => {
+  signIn();
+  const scrolled: string[] = [];
+  Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+    scrolled.push(this.id);
+  });
+  // A real "offline" event: TanStack pauses today's targets (profile and equipment still answer).
+  onlineManager.setOnline(false);
+  const fetchMock = mockSettings();
+  renderAt("/cai-dat#ke-hoach");
+  const hoSo = await profileSection();
+  expect(await hoSo.findByText("70 kg")).toBeInTheDocument();
+  expect(hoSo.getByText("Số lúc bắt đầu")).toBeInTheDocument();
+  expect(hoSo.queryByText("Đang tải…")).toBeNull();
+  expect(calledPaths(fetchMock)).not.toContain("/api/targets/today");
+  await waitFor(() => expect(scrolled).toContain("ke-hoach"));
+  // @ts-expect-error jsdom has no scrollIntoView; drop the stub.
+  delete Element.prototype.scrollIntoView;
 });
 
 it("groups Cài đặt into titled sections, with other screens and Đăng xuất at the end", async () => {
