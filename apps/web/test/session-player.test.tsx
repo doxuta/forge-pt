@@ -475,6 +475,10 @@ it("keeps pain picked just before a fast Xong hiệp", async () => {
 it("counts the exercises at the top and marks a done set", async () => {
   await open(planOf([item(BENCH, sets(2, 2, 80))]));
   expect(screen.getByText("Bài 1/1")).toBeInTheDocument();
+  // The bar above is opaque, so scrolled sets never show under the title (review RR-5).
+  const bar = screen.getByRole("heading", { level: 1 }).closest(".k-navbar");
+  expect(bar).not.toBeNull();
+  expect(bar?.querySelector(".bg-bg")).not.toBeNull();
   type(repsInput(), "8");
   pickRir("2");
   fireEvent.click(doneButton());

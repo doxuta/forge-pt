@@ -109,7 +109,8 @@ function ExerciseStrip({ a, currentKey }: { a: ActiveSession; currentKey: string
   const at = items.findIndex((item) => item.itemKey === currentKey);
   const shown = at >= 0 ? at + 1 : items.filter(doneAll).length;
   return (
-    <div className="px-4 pt-3">
+    // pt-5: the opaque Navbar paints its background 16px below the bar (see TabPage).
+    <div className="px-4 pt-5">
       <p className="text-[15px] leading-5 font-semibold">{`Bài ${shown}/${items.length}`}</p>
       <div aria-hidden="true" className="mt-1.5 flex gap-1">
         {items.map((item) => (
@@ -560,7 +561,8 @@ function Player({
   return (
     <>
       <Page>
-        <Navbar title={<h1>{a.plan.nameVi}</h1>} />
+        {/* Opaque, as TabPage's bar: scrolled sets never show under the clock and the title. */}
+        <Navbar title={<h1>{a.plan.nameVi}</h1>} colors={{ bgIos: "bg-bg" }} />
         <ExerciseStrip a={a} currentKey={current?.view.item.itemKey ?? null} />
         {a.plan.exercises.map((item) => {
           const view = viewOf(a, item);
