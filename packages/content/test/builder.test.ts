@@ -89,6 +89,21 @@ it("fits the available minutes and starts upper days with a main lift", () => {
   expect(s.exercises[0].role).toBe("main");
 });
 
+it("keeps the 25-minute session at 25 minutes for every slot and level, main lift first", () => {
+  for (const t of ["ul4", "ulppl5"] as const)
+    for (const slot of TEMPLATES[t].slots)
+      for (const level of ["novice", "intermediate", "advanced"] as const)
+        for (const goal of ["gain", "lose", "recomp"] as const) {
+          const s = buildSession(
+            base({ templateKey: t, slotKey: slot.key, level, goal, minutesAvailable: 25 }),
+          );
+          const at = `${t}/${slot.key}/${level}/${goal}`;
+          expect(s.estimatedMinutes, at).toBeLessThanOrEqual(25);
+          expect(s.exercises[0].role, at).toBe("main");
+          expect(s.exercises.length, at).toBeGreaterThanOrEqual(2);
+        }
+});
+
 it.each(["ul4", "ulppl5"] as const)(
   "keeps an intermediate week of %s inside the volume bands",
   (t) => {

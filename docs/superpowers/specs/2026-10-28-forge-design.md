@@ -150,8 +150,8 @@ Thẻ đề xuất nào cũng có nút "Vì sao?". Bấm vào thấy: quy tắc 
 
 ### 7.9 Thói quen
 - Kế hoạch "nếu… thì…": một kế hoạch hành động và một kế hoạch dự phòng, mỗi vế tối đa 120 ký tự, hiện mỗi ngày trên Hôm nay.
-- "Không bỏ 2 lần liền": ngày tập dự kiến là ngày mà nếu không tập thì tụt sau nhịp đều (tới hết ngày đó cần min(⌊số buổi × thứ trong tuần / 7⌋, số buổi − 1) buổi); không gắn thứ cố định; tuần đạt số buổi − 1 thì không còn ngày lỡ; thứ Hai không bao giờ là ngày dự kiến; lỡ một ngày dự kiến thì không phạt, chuỗi tuần giữ nguyên, Hôm nay mời tập lại; không bao giờ đếm số lần lỡ.
-- Ngày tối thiểu: nút "Buổi ngắn 25 phút", buổi đó vẫn tính.
+- "Không bỏ 2 lần liền": ngày tập dự kiến là ngày mà nếu không tập thì tụt sau nhịp đều (tới hết ngày đó cần min(⌊số buổi × thứ trong tuần / 7⌋, số buổi − 1) buổi); không gắn thứ cố định; tuần đạt số buổi − 1 thì không còn ngày lỡ (đếm buổi xong như chuỗi tuần; nhịp đều đếm ngày tập); tuần đầu của giáo án bắt đầu giữa tuần tính "thứ" từ ngày bắt đầu [Claude, final review Phần 4]; thứ Hai không bao giờ là ngày dự kiến; lỡ một ngày dự kiến thì không phạt, chuỗi tuần giữ nguyên, Hôm nay mời tập lại; không bao giờ đếm số lần lỡ.
+- Ngày tối thiểu: nút "Buổi ngắn 25 phút", buổi đó vẫn tính. Dưới 45 phút, sau các bước cắt thường, mỗi bài phụ còn 1 hiệp rồi bỏ dần bài phụ từ cuối (giữ bài phụ đầu và bài chính) cho tới khi vừa 25 phút [Claude, final review Phần 4].
 - Nhắc nhở: đúng ba loại do chủ dự án chọn [brief 2026-10-29]: cân 07:00–10:00 khi hôm nay chưa cân; check-in tuần thứ Hai 07:00–11:00 khi câu hỏi tuần chưa trả lời (thay nhắc cân của hôm đó); ngày tập trong 60 phút trước "Giờ hay tập" (đổi ở Cài đặt, mặc định 18:00). Tối đa 2 lời nhắc mỗi ngày, giờ im lặng 21:00–06:00 [Claude, Phần 4], không nhắc bù khi Mac ngủ qua giờ [Claude, Phần 4].
 
 ## 8. Bộ quy tắc (engine) và các con số mặc định
@@ -465,7 +465,7 @@ Thư viện router và chi tiết component; schema Drizzle chi tiết; cách qu
 **Thứ tự thẩm quyền khi tài liệu mâu thuẫn:** câu nguyên văn của chủ dự án > brief > spec > nghiên cứu.
 
 **Quyết định của Claude cho Phần 4, mỗi mục đổi được bằng một hằng số hoặc một hàm:**
-- **[Claude, Phần 4]** **Ngày tập dự kiến** = ngày mà nếu không tập thì tụt sau nhịp đều; không gắn thứ cố định (giáo án xoay vòng, spec §7.2), không thêm cột "thứ tập"; tuần đạt `max(1, d − 1)` buổi thì không còn ngày lỡ. Thứ Hai không bao giờ là ngày dự kiến, nên thứ Hai không có nhắc tập. Đổi bằng một hàm.
+- **[Claude, Phần 4]** **Ngày tập dự kiến** = ngày mà nếu không tập thì tụt sau nhịp đều; không gắn thứ cố định (giáo án xoay vòng, spec §7.2), không thêm cột "thứ tập"; tuần đạt `max(1, d − 1)` buổi thì không còn ngày lỡ. Trần đếm buổi xong, như `weekStreak`, để một tuần app báo "đã đạt mục tiêu" không bao giờ còn ngày dự kiến; nhịp đều đếm ngày tập (hai buổi một ngày là một ngày). Giáo án bắt đầu (hay đổi) giữa tuần thì "thứ trong tuần" của tuần đó tính từ ngày bắt đầu, nên ngày đầu không bao giờ là ngày dự kiến và tuần lẻ đầu không bị đòi nhịp cả tuần; đổi giáo án giữa tuần vì vậy hạ ngưỡng phần còn lại của tuần đó [Claude, final review Phần 4]. Thứ Hai không bao giờ là ngày dự kiến, nên thứ Hai không có nhắc tập. Đổi bằng một hàm.
 - **[Claude, Phần 4]** **Thứ Hai gộp nhắc cân vào nhắc check-in** để nhắc ít (một lời nhắc buổi sáng thay vì hai) mà vẫn đủ ba loại chủ dự án chọn. Thứ Hai không có nhắc tập (Quyết định 1), nên mỗi ngày thực tế có tối đa 2 lời nhắc; trần 2 lần/ngày (spec §7.9) vẫn ghim trong `dueReminders`.
 - **[Claude, Phần 4]** **Giờ nhắc tập** = 60 phút trước "Giờ hay tập" của hồ sơ (đổi ở Cài đặt), mặc định 18:00. Giờ nhắc cân và check-in cố định. Câu §7.9 "Nhắc check-in lúc 7:00, mỗi người tự đổi được" (check-in sáng của Phần 3) được viết lại.
 - **[Claude, Phần 4]** **Vòng lặp 5 phút trong tiến trình API**, không cron, không launchd: không thêm dependency, chống trùng bằng khóa trong DB, không gửi bù sau khi Mac ngủ.

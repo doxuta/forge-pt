@@ -43,6 +43,26 @@ it("rejects invented numbers, empty, long and linked notes", () => {
   expect(acceptNote("Bạn đã lỡ một buổi.", F)).toBeNull(); // N9: talks about a miss
 });
 
+it("reads digits from other scripts before checking them", () => {
+  expect(acceptNote("Lên ３５００ kcal.", F)).toBeNull(); // full-width, folded to 3500
+  expect(acceptNote("Lên ３２３０ kcal.", F)).toBe("Lên 3230 kcal.");
+  expect(acceptNote("Lên ٣٢٣٠ kcal.", F)).toBeNull(); // Arabic-Indic
+  expect(acceptNote("Lên ३२३० kcal.", F)).toBeNull(); // Devanagari
+  expect(acceptNote("Tăng ⁵ kg.", F)).toBeNull(); // superscript 5
+  expect(acceptNote("Bạn đã lỡ một buổi.".normalize("NFD"), F)).toBeNull();
+});
+
+it("allows ±0.05 around an engine number and reads dots and commas", () => {
+  expect(acceptNote("Khoảng 0,2 kg mỗi tuần.", F)).not.toBeNull(); // 0.18 + 0.02
+  expect(acceptNote("Khoảng 0,23 kg mỗi tuần.", F)).not.toBeNull(); // 0.18 + 0.05
+  expect(acceptNote("Khoảng 0,25 kg mỗi tuần.", F)).toBeNull(); // 0.18 + 0.07
+  expect(acceptNote("Khoảng 0.180 kg mỗi tuần.", F)).not.toBeNull(); // a decimal, not 180
+  expect(acceptNote("Cân 70.4 kg.", F)).not.toBeNull();
+  expect(acceptNote("Mức 2.950 kcal.", F)).not.toBeNull(); // thousands
+  expect(acceptNote("Mức 2.951 kcal.", F)).toBeNull();
+  expect(acceptNote("Số 1,2,3.", F)).toBeNull(); // malformed
+});
+
 const VIEW: TodayTargets = {
   targetKcal: 2240,
   maintenanceKcal: 2600,

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { expectedOn, habitStatus } from "../src/index.ts";
+import { expectedOn, habitStatus, weekStreak } from "../src/index.ts";
 
 // Week Monday 2026-11-02 … Sunday 11-08; the program started 10-26, so `since` is 10-27.
 const WEEK = [
@@ -91,4 +91,32 @@ it("never marks a miss in a week that meets the forgiving target, whatever the w
 it("counts training days, not sessions", () => {
   // Two sessions on 11-02 are one training day: on 11-05, 1 < 2 (counting sessions would give 2 < 2).
   expect(expectedOn("2026-11-05", ["2026-11-02", "2026-11-02"], 4)).toBe(true);
+});
+
+it("ends the week's expected days once its sessions meet the weekStreak target", () => {
+  // Two sessions on Monday and one on Tuesday: weekStreak counts 3 of 3, so nothing is missed.
+  const twoOnMonday = ["2026-11-02", "2026-11-02", "2026-11-03"];
+  expect(
+    weekStreak(
+      twoOnMonday.map((d) => new Date(`${d}T01:00:00Z`)),
+      4,
+      new Date("2026-11-08T02:00:00Z"),
+    ),
+  ).toMatchObject({ thisWeekDone: 3, weekTarget: 3 });
+  for (const today of WEEK.slice(2))
+    expect(status(twoOnMonday, today)).toMatchObject({ missState: "none", expectedToday: false });
+});
+
+it("paces a program that starts mid-week from its first day", () => {
+  // Started Thursday 11-05; trained Friday and Saturday, rested Sunday.
+  const trained = ["2026-11-06", "2026-11-07"];
+  const since = "2026-11-06";
+  expect(status([], "2026-11-05", since)).toMatchObject({ expectedToday: false });
+  expect(status(trained, "2026-11-08", since)).toMatchObject({
+    missState: "none",
+    expectedToday: false,
+  });
+  expect(status(trained, "2026-11-10", since)).toMatchObject({ missState: "none" });
+  // A full week from Monday still counts every day: with no session, Wednesday is a miss.
+  expect(status([], "2026-11-04", "2026-11-03")).toMatchObject({ missState: "once" });
 });

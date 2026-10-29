@@ -54,7 +54,7 @@ export function noteFacts(
 // No \b: "ỡ" is not a \w character. A false block only shows the fallback, which is safe.
 // ponytail: small numbers in words ("hai buổi") still pass; the prompt asks for digits.
 const BLOCKED = /trăm|nghìn|ngàn|triệu|chục|mươi|mười|rưỡi|gấp đôi|gấp ba|lỡ|bỏ buổi/i;
-const THOUSANDS = /^\d{1,3}(\.\d{3})+$/; // "3.230" = 3230
+const THOUSANDS = /^[1-9]\d{0,2}(\.\d{3})+$/; // "3.230" = 3230; "0.180" stays a decimal
 
 /** "3.230" → 3230, "0,18" → 0.18; NaN for anything else odd ("1,2,3"). */
 const readNumber = (token: string) =>
@@ -62,9 +62,12 @@ const readNumber = (token: string) =>
 
 /** The AI note when every digit in it is one of the engine's numbers (±0.05), else null. */
 export function acceptNote(text: string, facts: NoteFacts): string | null {
-  // NFC so a decomposed "lỡ" cannot slip past the word filter.
-  const s = text.trim().normalize("NFC");
+  // NFKC composes a decomposed "lỡ" for the word filter and folds full-width, superscript and
+  // circled digits to ASCII for the number scan; any other numeric character (Arabic-Indic,
+  // Devanagari …) cannot be checked, so it rejects the note.
+  const s = text.trim().normalize("NFKC");
   if (!s || s.length > NOTE.maxChars || /http/i.test(s) || BLOCKED.test(s)) return null;
+  if (/(?![0-9])\p{N}/u.test(s)) return null;
   const known = Object.values(facts)
     .filter((v): v is number => typeof v === "number")
     .map(Math.abs);

@@ -17,24 +17,31 @@ const LOOKBACK_DAYS = 14;
  * A day is expected when skipping it would leave the week behind an even pace,
  * capped at the forgiving weekly target `max(1, d − 1)` (the `weekStreak` target).
  * d = 4 → thresholds 0,1,1,2,2,3,3; d = 5 → 0,1,2,2,3,4,4 (Monday is never expected).
+ * The pace counts training days (two sessions on one day are one day); the cap counts done
+ * sessions, as `weekStreak` does, so a week the app calls met never has an expected day.
+ * A program that starts mid-week is paced from its first day, not from Monday.
  * Whether `day` itself was trained does not matter here.
  */
 export function expectedOn(
   day: string,
   trainedDays: readonly string[],
   daysPerWeek: number,
+  programStart = "",
 ): boolean {
   const weekStart = weekStartLocal(localMidnight(day));
-  const weekday = daysBetween(weekStart, day) + 1; // Monday = 1 … Sunday = 7
-  // Count training days, not sessions: two sessions on one day are one day.
-  let doneBefore = 0;
-  for (const t of new Set(trainedDays)) if (t >= weekStart && t < day) doneBefore += 1;
+  const paceFrom = programStart > weekStart ? programStart : weekStart;
+  const weekday = daysBetween(paceFrom, day) + 1; // Monday (or the program's first day) = 1
+  const before = trainedDays.filter((t) => t >= weekStart && t < day);
   return (
-    doneBefore < Math.min(Math.floor((daysPerWeek * weekday) / 7), Math.max(1, daysPerWeek - 1))
+    before.length < Math.max(1, daysPerWeek - 1) &&
+    new Set(before).size < Math.floor((daysPerWeek * weekday) / 7)
   );
 }
 
-/** Walks back from yesterday to `since` (at most 14 days), stopping at a trained day or a second miss. */
+/**
+ * Walks back from yesterday to `since` (at most 14 days), stopping at a trained day or a second miss.
+ * `trainedDays` holds one entry per session; `since` is the day after the program started.
+ */
 export function habitStatus(x: {
   trainedDays: readonly string[];
   daysPerWeek: number;
@@ -42,6 +49,8 @@ export function habitStatus(x: {
   since: string;
 }): HabitStatus {
   const trained = new Set(x.trainedDays);
+  const start = addDays(x.since, -1);
+  const expected = (day: string) => expectedOn(day, x.trainedDays, x.daysPerWeek, start);
   const oldest = addDays(x.today, -LOOKBACK_DAYS);
   let misses = 0;
   for (
@@ -50,12 +59,12 @@ export function habitStatus(x: {
     day = addDays(day, -1)
   ) {
     if (trained.has(day)) break;
-    if (expectedOn(day, x.trainedDays, x.daysPerWeek)) misses += 1;
+    if (expected(day)) misses += 1;
   }
   const missState: MissState = misses === 0 ? "none" : misses === 1 ? "once" : "twice_plus";
   const trainedToday = trained.has(x.today);
   return {
-    expectedToday: !trainedToday && expectedOn(x.today, x.trainedDays, x.daysPerWeek),
+    expectedToday: !trainedToday && expected(x.today),
     trainedToday,
     missState,
     reasons:

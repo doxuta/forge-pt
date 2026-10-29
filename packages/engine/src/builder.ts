@@ -54,6 +54,7 @@ const TIME_BOX = {
   plyoSets: 2,
   accessorySets: 2,
   secondarySets: 2,
+  secondaryMinSets: 1,
   accessoryMinSets: 1,
   mainSets: 3,
 };
@@ -312,6 +313,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     (key: string, f: (e: PlannedExercise) => PlannedExercise) => (xs: PlannedExercise[]) =>
       xs.map((e) => (e.itemKey === key ? f(e) : e));
   const accessories = keysOf("accessory");
+  const secondaries = keysOf("secondary"); // last item first
   // Short sessions (45 min) keep a minimum dose: every accessory goes down to 1 set before any is
   // dropped, and core work is never dropped. It is the week's only direct abs volume and sits last
   // in every lower slot, so it would otherwise be the first item to go.
@@ -326,13 +328,19 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         .map((e) => (e.role === "plyo" ? trimTo(TIME_BOX.plyoSets)(e) : e));
     },
     ...accessories.map((k) => onItem(k, trimTo(TIME_BOX.accessorySets))),
-    ...keysOf("secondary").map((k) => onItem(k, trimTo(TIME_BOX.secondarySets))),
+    ...secondaries.map((k) => onItem(k, trimTo(TIME_BOX.secondarySets))),
     ...accessories.map((k) => onItem(k, trimTo(TIME_BOX.accessoryMinSets))),
     ...accessories
       .filter((k) => !coreKeys.has(k))
       .map((k) => (xs: PlannedExercise[]) => xs.filter((e) => e.itemKey !== k)),
     ...keysOf("main").map((k) => onItem(k, trimTo(TIME_BOX.mainSets))),
     (xs) => xs.filter((e) => e.role !== "plyo"),
+    // Below 45 min (the "Buổi ngắn 25 phút" button): one set per secondary, then drop secondaries
+    // from the end, keeping the first. The main lift always stays.
+    ...secondaries.map((k) => onItem(k, trimTo(TIME_BOX.secondaryMinSets))),
+    ...secondaries
+      .slice(0, -1)
+      .map((k) => (xs: PlannedExercise[]) => xs.filter((e) => e.itemKey !== k)),
   ];
   const before = exercises;
   // ponytail: if every cut still overruns, the session is returned as short as the rules allow.
