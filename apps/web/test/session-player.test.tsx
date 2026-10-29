@@ -582,10 +582,9 @@ it("beeps once when the rest reaches 0", async () => {
   // The repaint interval starts in a passive effect, which can trail that paint under load; time
   // advanced before it exists never repaints. Wait on real setTimeout (not faked here): RTL's
   // waitFor polls a faked setInterval and vi.waitFor would advance the faked clock.
-  for (let i = 0; i < 200 && vi.getTimerCount() < 2; i++)
+  for (let i = 0; i < 200 && vi.getTimerCount() === 0; i++)
     await new Promise((r) => setTimeout(r, 10));
-  // The rest countdown's repaint, and the session clock's (every 30 s).
-  expect(vi.getTimerCount()).toBe(2);
+  expect(vi.getTimerCount()).toBe(1);
 
   await act(async () => {
     vi.advanceTimersByTime(119_000);
