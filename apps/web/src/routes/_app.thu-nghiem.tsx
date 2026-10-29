@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Block, Button } from "konsta/react";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeftIcon } from "../components/icons.tsx";
+import { RestRing } from "../components/RestRing.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { Panel } from "../components/ui.tsx";
 import {
@@ -68,48 +69,6 @@ const beepText = (r: BeepResult) =>
         : r.startsWith("not_played:")
           ? `KHÔNG phát, resume ngoài chạm thất bại, state = ${r.slice("not_played:".length)}`
           : `KHÔNG phát, resume ngoài chạm lỗi ${r.slice("resume_error:".length)}`;
-
-const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
-
-/** The rest as a workout-colour ring that drains, with "Nghỉ 1:30" in the middle. */
-function RestRing({ left, total }: { left: number; total: number }) {
-  // pathLength 100: the arc left is the share of the rest still to go.
-  const share = total > 0 ? Math.round((left / total) * 1000) / 10 : 0;
-  return (
-    <div className="relative mx-auto size-56">
-      <svg viewBox="0 0 120 120" aria-hidden="true" className="size-full -rotate-90">
-        <circle
-          cx={60}
-          cy={60}
-          r={52}
-          fill="none"
-          strokeWidth={12}
-          className="stroke-workout/18 dark:stroke-workout/28"
-        />
-        {share > 0 && (
-          <circle
-            cx={60}
-            cy={60}
-            r={52}
-            fill="none"
-            strokeWidth={12}
-            strokeLinecap="round"
-            pathLength={100}
-            strokeDasharray="100 100"
-            strokeDashoffset={Math.round((100 - share) * 10) / 10}
-            className="stroke-workout motion-safe:transition-[stroke-dashoffset] motion-safe:duration-300 motion-safe:ease-linear"
-          />
-        )}
-      </svg>
-      <p
-        role="timer"
-        className="absolute inset-0 flex items-center justify-center font-rounded text-[44px] leading-[48px] font-bold text-workout tabular-nums"
-      >
-        {`Nghỉ ${mmss(left)}`}
-      </p>
-    </div>
-  );
-}
 
 function GymTest() {
   const diagnostics = Route.useSearch()["chan-doan"] === 1;

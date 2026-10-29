@@ -7,3 +7,6 @@ export function remainingSec(startedAtMs: number, restSec: number, nowMs: number
   const leftMs = startedAtMs + restSec * 1000 - nowMs;
   return Math.min(restSec, Math.max(0, Math.ceil(leftMs / 1000)));
 }
+
+/** "1:30", "0:05", "10:00": the rest as the Clock app's timer shows it. */
+export const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;

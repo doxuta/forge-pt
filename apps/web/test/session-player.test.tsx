@@ -142,7 +142,7 @@ it("logs 62,5 kg as 62.5", async () => {
   expect(active?.logs).toMatchObject([{ id: log?.id, itemKey: "upper_a:0", loadKg: 62.5 }]);
   expect(active?.restStartedAt).toEqual(expect.any(Number));
   // The rest starts with the set and can be skipped.
-  expect(await screen.findByText("Nghỉ 02:00")).toBeInTheDocument();
+  expect(await screen.findByText("Nghỉ 2:00")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Bỏ qua nghỉ" }));
   await waitFor(() => expect(screen.queryByText(/^Nghỉ /)).not.toBeInTheDocument());
 });
@@ -523,7 +523,7 @@ it("beeps once when the rest reaches 0", async () => {
   // so this test waits on the DOM (findBy) instead of polling Dexie.
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
   await logSet({ reps: "8", rir: "2" });
-  expect(await screen.findByText("Nghỉ 02:00")).toBeInTheDocument();
+  expect(await screen.findByText("Nghỉ 2:00")).toBeInTheDocument();
   // The repaint interval starts in a passive effect, which can trail that paint under load; time
   // advanced before it exists never repaints. Wait on real setTimeout (not faked here): RTL's
   // waitFor polls a faked setInterval and vi.waitFor would advance the faked clock.
@@ -534,7 +534,7 @@ it("beeps once when the rest reaches 0", async () => {
   await act(async () => {
     vi.advanceTimersByTime(119_000);
   });
-  expect(screen.getByText("Nghỉ 00:01")).toBeInTheDocument();
+  expect(screen.getByText("Nghỉ 0:01")).toBeInTheDocument();
   expect(fakeAudio.oscillators).toHaveLength(0);
   await act(async () => {
     vi.advanceTimersByTime(1_000);

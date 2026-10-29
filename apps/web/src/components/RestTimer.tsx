@@ -1,12 +1,10 @@
 import { Button } from "konsta/react";
 import { useEffect, useRef, useState } from "react";
 import { beep } from "../lib/beep.ts";
-import { remainingSec } from "../lib/restTimer.ts";
-
-const two = (n: number) => String(n).padStart(2, "0");
+import { mmss, remainingSec } from "../lib/restTimer.ts";
 
 /**
- * "Nghỉ mm:ss" from timestamps only; the interval just repaints. Beeps once when the rest reaches 0
+ * "Nghỉ 1:30" (as the standalone timer shows it) from timestamps only; the interval just repaints. Beeps once when the rest reaches 0
  * during this mount (a rest that ran out while the app was closed stays quiet), then hides.
  * Mount it with key={startedAt} so each rest starts fresh.
  */
@@ -51,7 +49,7 @@ export function RestTimer({
         role="timer"
         className="flex-1 font-rounded text-[34px] leading-10 font-bold text-workout tabular-nums"
       >
-        {`Nghỉ ${two(Math.floor(left / 60))}:${two(left % 60)}`}
+        {`Nghỉ ${mmss(left)}`}
       </p>
       <Button rounded clear inline className="min-h-11" onClick={onSkip}>
         Bỏ qua nghỉ
