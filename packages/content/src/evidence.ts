@@ -862,12 +862,12 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Vòng eo gần nhất của bạn là {cm} cm. " +
       "Cách đo: ở giữa xương sườn dưới cùng và mào chậu (xương hông), buổi sáng, sau khi thở ra bình thường; đo 2 lần rồi lấy trung bình. " +
       "Luôn đo ở cùng một chỗ, vì đổi chỗ đo làm số đo lệch. " +
-      "Vòng eo đổi chậm, nên Forge nhắc đo lại sau vài tuần và chỉ so sánh qua nhiều tuần. " +
+      "Vòng eo đổi chậm, nên Forge nhắc đo theo lịch bạn chọn và chỉ so sánh qua nhiều tuần. " +
       "Số đo lệch nhiều so với lần đo gần đây thì Forge hỏi lại trước khi lưu. " +
       "Vòng eo dùng cho tỉ lệ eo/chiều cao, và cùng BMI quyết định Forge có coi bạn là người gầy khi giảm cân hay không.",
     sources: [
       forge(
-        "đo 2–4 tuần một lần, so sánh qua ít nhất 8–12 tuần; hỏi lại khi lệch quá 3 cm so với lần đo trong 35 ngày trước (chưa đo lần nào thì so với số đo lúc bắt đầu)",
+        "đo mỗi tuần (hoặc mỗi 3 ngày); so trung bình 14 ngày gần nhất với 14 ngày cách đó 4 tuần, chỉ báo thay đổi từ 2,5 cm trở lên; hỏi lại khi lệch quá 3 cm so với lần đo trong 35 ngày trước (chưa đo lần nào thì so với số đo lúc bắt đầu)",
       ),
     ],
   },
