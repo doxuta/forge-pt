@@ -54,6 +54,9 @@ export function TabPage({
         left={back ? <BackLink /> : undefined}
         right={right}
         colors={{ bgIos: "bg-bg" }}
+        // Konsta lifts the inner row above its fading background only for large/medium bars;
+        // without z-10 the opaque top of that background paints over the glass buttons.
+        innerClassName="z-10"
       />
       <header className="px-[calc(var(--margin)+4px)] pt-3">
         <h1 className="t-large">{title}</h1>

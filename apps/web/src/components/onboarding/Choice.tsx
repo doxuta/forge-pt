@@ -31,16 +31,20 @@ export function Choice<T extends string | number>({
           <ListItem
             key={v}
             label
-            title={label}
-            media={
-              <input
-                type="radio"
-                className="sr-only"
-                name={name}
-                value={String(v)}
-                checked={value === v}
-                onChange={() => onChange(v)}
-              />
+            // The radio rides in the title, not `media`: Konsta's media slot keeps its width and
+            // margin even for an sr-only input, pushing the labels in past other lists' text.
+            title={
+              <>
+                {label}
+                <input
+                  type="radio"
+                  className="sr-only"
+                  name={name}
+                  value={String(v)}
+                  checked={value === v}
+                  onChange={() => onChange(v)}
+                />
+              </>
             }
             after={value === v ? <CheckIcon className="size-5 text-ink" /> : undefined}
           />

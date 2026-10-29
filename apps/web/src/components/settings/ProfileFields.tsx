@@ -191,28 +191,33 @@ export function WeightRow({
   const [hidden] = useHiddenNumbers();
   const kg = (x: number) => `${shown(kgText(x), hidden)} kg`;
   return (
-    <List strong inset className="mt-0">
-      {loading ? (
-        <ListItem title="Cân nặng" after="…" footer="Đang tải…" />
-      ) : (
-        lastWeighIn && (
+    <section aria-labelledby="weigh-ins">
+      <h2 id="weigh-ins" className="px-[calc(var(--margin)+16px)] pt-8 t-head text-text-2">
+        Cân hằng ngày
+      </h2>
+      <List strong inset className="mt-2">
+        {loading ? (
+          <ListItem title="Cân nặng" after="…" footer="Đang tải…" />
+        ) : (
+          lastWeighIn && (
+            <ListItem
+              title="Cân nặng"
+              after={<span className="font-semibold text-text">{kg(lastWeighIn.kg)}</span>}
+              footer={`${lastWeighIn.day === today ? "Lần cân hôm nay" : `Lần cân gần nhất · ${ddmm(lastWeighIn.day)}`}${lastWeighIn.status === "excluded" ? ", chưa tính vào trung bình" : ""}`}
+            />
+          )
+        )}
+        {!loading && trendKg !== null && (
           <ListItem
-            title="Cân nặng"
-            after={<span className="font-semibold text-text">{kg(lastWeighIn.kg)}</span>}
-            footer={`${lastWeighIn.day === today ? "Lần cân hôm nay" : `Lần cân gần nhất · ${ddmm(lastWeighIn.day)}`}${lastWeighIn.status === "excluded" ? ", chưa tính vào trung bình" : ""}`}
+            title="Cân nặng trung bình"
+            after={<span className="font-semibold text-text">{kg(trendKg)}</span>}
           />
-        )
-      )}
-      {!loading && trendKg !== null && (
-        <ListItem
-          title="Cân nặng trung bình"
-          after={<span className="font-semibold text-text">{kg(trendKg)}</span>}
-        />
-      )}
-      {/* onClick on the button itself (Konsta puts the rest props on the <li>). */}
-      <ListButton type="button" linkProps={{ onClick: onWeigh }}>
-        {weighTitle(weighIn)}
-      </ListButton>
-    </List>
+        )}
+        {/* onClick on the button itself (Konsta puts the rest props on the <li>). */}
+        <ListButton type="button" linkProps={{ onClick: onWeigh }}>
+          {weighTitle(weighIn)}
+        </ListButton>
+      </List>
+    </section>
   );
 }
