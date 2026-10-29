@@ -24,6 +24,7 @@ import { WhySheet } from "../components/WhySheet.tsx";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
+import { profileQueryOptions } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
 
 export const weekQueryOptions = queryOptions({
@@ -133,6 +134,44 @@ function VolumeRow({ v, scale }: { v: WeekOverview["volume"][number]; scale: num
   );
 }
 
+/**
+ * Audit EVIDENCE-2: the WHO 2020 aerobic baseline (Bull et al., BJSM, PMID 33239350) for every goal,
+ * static, no tracking. Exercise calories are never added to the target: the Monday check-in sees
+ * them in the weight trend.
+ */
+function Cardio() {
+  const goal = useQuery(profileQueryOptions).data?.profile?.goal;
+  const [open, setOpen] = useState(false);
+  return (
+    <Section id="van-dong-them" title="Vận động thêm">
+      <div className="mx-[var(--margin)] space-y-2 rounded-3xl bg-card p-4 t-sub">
+        <p>
+          Ngoài các buổi tạ, Tổ chức Y tế Thế giới khuyên 150–300 phút vận động vừa (đi bộ nhanh
+          cũng tính) hoặc 75–150 phút vận động mạnh mỗi tuần.
+        </p>
+        {goal === "lose" && (
+          <p>
+            Muốn giảm mỡ nhanh hơn thì thêm đi bộ hoặc cardio ở mức vừa đủ; cùng ngày thì tập tạ
+            trước. Forge không cộng calo vận động vào chỉ tiêu: cân nặng trung bình sẽ cho thấy.
+          </p>
+        )}
+        {(goal === "gain" || goal === "recomp") && (
+          <p>
+            Cardio không cản tăng cơ hay sức mạnh, chỉ làm giảm sức bật một chút; calo đốt thêm hiện
+            ra qua cân và Forge chỉnh chỉ tiêu mỗi thứ Hai.
+          </p>
+        )}
+      </div>
+      <LinkRow className="mt-3" onClick={() => setOpen(true)}>
+        Tìm hiểu thêm về vận động thêm
+      </LinkRow>
+      {open && (
+        <WhySheet reasons={[]} topics={["edu.training.cardio"]} onClose={() => setOpen(false)} />
+      )}
+    </Section>
+  );
+}
+
 function Week() {
   const online = useOnline();
   const { data, isError, error } = useQuery(weekQueryOptions);
@@ -225,6 +264,7 @@ function Week() {
               Cách Forge chia số hiệp
             </LinkRow>
           </Section>
+          <Cardio />
         </>
       ) : (
         <>

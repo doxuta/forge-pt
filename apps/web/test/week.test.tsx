@@ -106,6 +106,23 @@ it("shows fractional sets against the band", async () => {
   expect(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" })).toBeInTheDocument();
 });
 
+it.each([
+  ["lose", /Muốn giảm mỡ nhanh hơn/],
+  ["gain", /không cản tăng cơ/],
+  ["recomp", /không cản tăng cơ/],
+] as const)(
+  "EVIDENCE-2: gives goal %s the WHO aerobic baseline, its own line and the cardio card",
+  async (goal, line) => {
+    openWeek({ "/api/profile": [200, { profile: { sex: "male", goal } }] });
+    const box = await screen.findByRole("region", { name: "Vận động thêm" });
+    expect(within(box).getByText(/150–300 phút vận động vừa/)).toBeInTheDocument();
+    expect(await within(box).findByText(line)).toBeInTheDocument();
+    fireEvent.click(within(box).getByRole("button", { name: "Tìm hiểu thêm về vận động thêm" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" }));
+    expect(sheet.getByText("Có nên chạy, đá bóng khi đang tăng cơ?")).toBeInTheDocument();
+  },
+);
+
 it("does not repeat the week's sessions as a strip of seven days", async () => {
   openWeek();
   await screen.findByRole("region", { name: "Buổi tập" });
