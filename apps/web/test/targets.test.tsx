@@ -271,6 +271,26 @@ it("asks to confirm a far-off weight and sends confirm on yes", async () => {
   ]);
 });
 
+it("keeps the sheet's title while today's weigh-in comes back from the refresh", async () => {
+  let today: WeighIn | null = null;
+  openToday(() => [200, { ...TARGETS, weighIn: today, lastWeighIn: today }], {
+    "/api/weigh-ins": (): Reply => {
+      today = { day: "2026-11-02", kg: 56, status: "excluded" };
+      return [200, { weighIn: today, refKg: 69.9 }];
+    },
+  });
+  fireEvent.click(await weighButton());
+  const sheet = screen.getByRole("dialog", { name: "Nhập cân nặng hôm nay" });
+  fireEvent.change(within(sheet).getByLabelText("Cân nặng (kg)"), { target: { value: "56" } });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Lưu cân nặng" }));
+  expect(await within(sheet).findByText(/^56 kg khác khá xa/)).toBeInTheDocument();
+  // The card behind now says "Sửa…"; the open sheet still says what it was opened for.
+  expect(
+    await within(await weightCard()).findByRole("button", { name: "Sửa cân nặng hôm nay" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("dialog", { name: "Nhập cân nặng hôm nay" })).toBe(sheet);
+});
+
 it("keeps the user's weights out of the weigh-in sheet while numbers are hidden (UX-5, RB-6)", async () => {
   localStorage.setItem(HIDE_NUMBERS_KEY, "1");
   openToday([200, { ...TARGETS, weighIn: { day: "2026-11-02", kg: 70.5, status: "ok" } }], {

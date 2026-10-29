@@ -126,7 +126,7 @@ function chipDetail(chip: RecentFood, hidden: boolean): string {
 }
 
 const SEGMENT =
-  "rounded-lg px-3 py-1.5 text-[15px] font-semibold peer-checked:bg-card peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-ink";
+  "rounded-lg px-3 py-1.5 text-[15px] font-semibold peer-checked:bg-card peer-checked:shadow-sm dark:peer-checked:bg-text/25 peer-focus-visible:ring-2 peer-focus-visible:ring-ink";
 const STEP =
   "flex min-h-11 min-w-11 items-center justify-center rounded-full text-2xl leading-none text-ink active:bg-text/5 disabled:text-text/30";
 

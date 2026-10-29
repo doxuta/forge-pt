@@ -36,7 +36,9 @@ export function WeighInSheet({
 }) {
   const queryClient = useQueryClient();
   const [hidden] = useHiddenNumbers();
-  const title = weighTitle(today);
+  // Fixed when the sheet opens: saving refetches today's weigh-in, and the title must not flip from
+  // "Nhập…" to "Sửa…" under the question about the number just typed.
+  const [title] = useState(() => weighTitle(today));
   // "Sửa cân nặng hôm nay" starts from the weight already logged, unless "Ẩn số" is on.
   const [text, setText] = useState(today && !hidden ? formatNumberVi(today.kg) : "");
   // The range error waits for blur or a submit, so typing "7" on the way to "72,5" stays quiet.

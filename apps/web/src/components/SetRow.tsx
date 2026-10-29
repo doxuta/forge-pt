@@ -105,7 +105,8 @@ function SetInputs({
   const hintId = `rir-hint-${index}`;
   return (
     <div className="mt-2">
-      <List strong inset className="my-2">
+      {/* Tinted and outlined, as in the sheets: a list the colour of the card showed no field. */}
+      <List strong inset outline className="my-2" colors={{ strongBgIos: "bg-card-2" }}>
         {kind === "external" && (
           <ListInput
             inputId={`kg-${index}`}
