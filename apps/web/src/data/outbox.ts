@@ -38,6 +38,14 @@ export async function enqueue(ops: SyncOp | SyncOp[], alsoWrite?: (db: UserDb) =
 /** Ops the server refused for good (kept on this device so nothing is lost silently). */
 export const deadLetterCount = (): Promise<number> => currentDb().deadLetter.count();
 
+const sentListeners = new Set<(ops: SyncOp[]) => void>();
+
+/** Calls `fn` with the ops the server took (applied or duplicate) after each batch settles. */
+export function onSent(fn: (ops: SyncOp[]) => void): () => void {
+  sentListeners.add(fn);
+  return () => sentListeners.delete(fn);
+}
+
 // Moves the batch out of the outbox in one transaction: rejected (id, op) pairs go to the
 // dead letter table, everything else was applied or a duplicate.
 async function settle(db: UserDb, rows: OutboxRow[], rejected: SyncResult["rejected"]) {
@@ -49,6 +57,10 @@ async function settle(db: UserDb, rows: OutboxRow[], rejected: SyncResult["rejec
     }
     await db.outbox.bulkDelete(rows.map((row) => row.seq));
   });
+  const taken = rows
+    .filter((row) => !rejected.some((x) => x.id === row.op.id && x.op === row.op.op))
+    .map((row) => row.op);
+  for (const fn of sentListeners) fn(taken);
 }
 
 /** Sends `rows`; returns how many the server answered for, or null to stop this pass. */

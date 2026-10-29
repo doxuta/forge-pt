@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { TabBar } from "../components/TabBar.tsx";
+// Loaded before the first flush: it folds sent food ops into the saved copy of today.
+import "../data/food.ts";
 import { startSyncTriggers } from "../data/outbox.ts";
 import { refreshRecords } from "../data/records.ts";
 import { requireMe, useLogoutOn401 } from "../lib/guards.ts";

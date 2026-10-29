@@ -11,7 +11,7 @@ import { queryOptions, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "../lib/api.ts";
 import { readCopy, saveCopy } from "../lib/savedCopy.ts";
 import { currentDb } from "./db.ts";
-import { enqueue, flushOutbox } from "./outbox.ts";
+import { enqueue, flushOutbox, onSent } from "./outbox.ts";
 
 // Food lines are logged and deleted through the outbox (food.log / food.delete), so a meal is
 // counted at once, signal or not. What the screen shows is the server's list for today (or the
@@ -73,6 +73,21 @@ export function withQueued(day: string, items: FoodLogItem[], ops: SyncOp[]): Fo
   // Stable: lines logged at the same instant keep the server's order.
   return [...lines.values()].sort(byTime);
 }
+
+/**
+ * Folds food ops the server just took into today's saved copy. Without it, a line sent by the
+ * flush right after enqueue() would be in neither the outbox nor the copy, and would drop out of
+ * the rings if the GET that follows fails. A fresh GET replaces the copy as before.
+ */
+export function foldSentFood(ops: SyncOp[]): void {
+  const food = ops.filter((op) => op.op === "food.log" || op.op === "food.delete");
+  if (food.length === 0) return;
+  const today = localDate(new Date());
+  const saved = readCopy<SavedDay>(SAVED_TODAY);
+  const base: SavedDay = saved?.day === today ? saved : { day: today, items: [] };
+  saveCopy(SAVED_TODAY, { day: today, items: withQueued(today, base.items, food) });
+}
+onSent(foldSentFood);
 
 const dayOf = (day: string, items: FoodLogItem[]): FoodToday => ({
   day,

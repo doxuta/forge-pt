@@ -15,7 +15,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { expect, it, vi } from "vitest";
 import { addedText, UNDO_NOTE_MS, UndoToast } from "../src/components/food/UndoToast.tsx";
 import { openUserDb } from "../src/data/db.ts";
-import { mealOf } from "../src/data/food.ts";
+import { foodTodayQueryOptions, mealOf } from "../src/data/food.ts";
+import { enqueue, flushOutbox } from "../src/data/outbox.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { bodiesOf, mockFetch, pathOf, renderAt } from "./utils.tsx";
@@ -381,7 +382,7 @@ it("splits a typed meal into its dishes on the device, with no AI button when AI
   const sheet = await openSheet();
   typeMeal(sheet, "1 tô phở bò thêm trứng");
   expect(within(await candidate(sheet, "Phở bò")).getByRole("checkbox")).not.toBeChecked();
-  expect(within(await candidate(sheet, "Trứng chiên")).getByRole("checkbox")).not.toBeChecked();
+  expect(within(await candidate(sheet, "Trứng chần")).getByRole("checkbox")).not.toBeChecked();
   expect(within(sheet).queryByRole("button", { name: "Đọc món" })).toBeNull();
 });
 
@@ -683,6 +684,42 @@ it("hides a dish whose delete is still waiting to be sent", async () => {
   const meals = await mealsCard();
   expect(await within(meals).findByText("Cà phê sữa đá")).toBeInTheDocument();
   expect(within(meals).queryByText("Phở bò")).toBeNull();
+});
+
+// The queryFn on its own, as Hôm nay calls it.
+const fetchToday = () => (foodTodayQueryOptions.queryFn as () => Promise<FoodToday>)();
+
+it("still counts a line the flush sent when the GET after it fails", async () => {
+  signIn();
+  openUserDb("u1");
+  let up = true;
+  mockFetch({
+    "/api/sync": [200, { applied: 1, duplicates: 0, rejected: [] }],
+    "/api/food/today": () => (up ? [200, todayOf([])] : [503, { error: "http_error" }]),
+  });
+  expect((await fetchToday()).items).toEqual([]); // saves today's empty copy
+  up = false;
+  const line = eaten(own("Cơm nhà", 700, 30), "12:00");
+  await enqueue({ op: "food.log", day: TODAY, ...line });
+  await flushOutbox(); // the line leaves the outbox here
+  expect(await queued()).toEqual([]);
+  const today = await fetchToday();
+  expect(today.items.map((item) => item.id)).toEqual([line.id]);
+  expect(today.totals.kcal).toBe(700);
+});
+
+it("never shows yesterday's saved meals as today's when offline", async () => {
+  signIn();
+  openUserDb("u1");
+  const old = { ...eaten(own("Bún bò", 600, 30), "12:00"), loggedAt: at("12:00", YESTERDAY) };
+  localStorage.setItem(
+    "forge.saved.u1.food.today",
+    JSON.stringify({ day: YESTERDAY, items: [old] }),
+  );
+  mockFetch({ "/api/food/today": [503, { error: "http_error" }] });
+  const today = await fetchToday();
+  expect(today).toMatchObject({ day: TODAY, items: [] });
+  expect(today.totals.kcal).toBe(0);
 });
 
 it("offers the saved Món quen offline", async () => {
