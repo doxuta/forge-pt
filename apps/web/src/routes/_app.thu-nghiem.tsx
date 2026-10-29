@@ -1,4 +1,4 @@
-import { createFileRoute, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { Block, Button } from "konsta/react";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeftIcon } from "../components/icons.tsx";
@@ -156,11 +156,7 @@ function GymTest() {
   ];
 
   return (
-    <TabPage
-      title="Đồng hồ nghỉ"
-      lead="Bấm khi xong một hiệp. Hết giờ nghỉ sẽ có tiếng bíp."
-      back={<BackButton />}
-    >
+    <TabPage title="Đồng hồ nghỉ" lead="Bấm khi xong một hiệp. Hết giờ nghỉ sẽ có tiếng bíp.">
       <Block strong inset className="text-center">
         <p className="text-sm opacity-70">Nghỉ {restSec} giây</p>
         <p role="timer" className="text-7xl font-semibold tabular-nums">
@@ -215,22 +211,5 @@ function GymTest() {
         </div>
       </details>
     </TabPage>
-  );
-}
-
-/** No tab bar here, and the installed app has no browser back: back to wherever it was opened. */
-function BackButton() {
-  const canGoBack = useCanGoBack();
-  const router = useRouter();
-  const navigate = useNavigate();
-  return (
-    <button
-      type="button"
-      className="ms-2 mt-2 flex min-h-11 items-center gap-0.5 pe-3 text-[17px] text-accent"
-      onClick={() => (canGoBack ? router.history.back() : void navigate({ to: "/" }))}
-    >
-      <ChevronLeftIcon className="size-6" />
-      Quay lại
-    </button>
   );
 }

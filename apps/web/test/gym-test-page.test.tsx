@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { FakeAudioContext, fakeAudio, fakeWakeLock, renderAt, resetFakeAudio } from "./utils.tsx";
@@ -231,19 +231,4 @@ it("keeps the diagnostics folded away and in Vietnamese", async () => {
   expect(diag("audioSession.type")).toBe("tự động (auto)");
   fireEvent.click(screen.getByLabelText(/audioSession = playback/));
   expect(diag("audioSession.type")).toBe("phát nhạc (playback)");
-});
-
-it("goes back to the screen it was opened from, or to Hôm nay", async () => {
-  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
-  const { router } = renderAt("/thu-nghiem");
-  fireEvent.click(await screen.findByRole("button", { name: "Quay lại" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-});
-
-it("goes back in history when there is a previous screen", async () => {
-  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
-  const { router } = renderAt("/thu-vien");
-  await act(() => router.navigate({ to: "/thu-nghiem" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Quay lại" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/thu-vien"));
 });

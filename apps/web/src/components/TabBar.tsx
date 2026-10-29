@@ -13,14 +13,20 @@ const TABS = [
 
 const TAB_PATHS: ReadonlySet<string> = new Set(TABS.map((t) => t.to));
 
+/** The current pathname without a trailing slash, and whether the tab bar shows on it. */
+export function useTabPath() {
+  const pathname = useLocation({ select: (l) => l.pathname.replace(/(.)\/$/, "$1") });
+  return { pathname, tabBar: TAB_PATHS.has(pathname) };
+}
+
 /**
  * The bottom tab bar, on the five main screens only (never on the workout screen or the rest-timer
  * test page, which have their own bottom areas). One pathname rule drives both the highlight and
  * the router's aria-current, so they never disagree.
  */
 export function TabBar() {
-  const pathname = useLocation({ select: (l) => l.pathname.replace(/(.)\/$/, "$1") });
-  if (!TAB_PATHS.has(pathname)) return null;
+  const { pathname, tabBar } = useTabPath();
+  if (!tabBar) return null;
   return (
     // data-tabbar: styles.css lifts the root notes above the bar while it is on screen. z-30 like
     // the workout bar: under the notes (z-35) and the sheets (z-40). Only the pill takes taps.
