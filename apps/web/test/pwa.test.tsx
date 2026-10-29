@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { onlineManager } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { InstallHint } from "../src/components/InstallHint.tsx";
-import { OfflineBadge } from "../src/components/OfflineBadge.tsx";
 import { OFFLINE_READY_MS, UpdatePrompt } from "../src/components/UpdatePrompt.tsx";
 import { isIosSafari, isStandalone, watchForUpdates } from "../src/lib/pwa.ts";
 
@@ -120,27 +120,10 @@ it("renders nothing when no update is waiting", () => {
   expect(screen.queryByText("Có bản mới")).toBeNull();
 });
 
-it("shows Đang offline only while the browser reports offline", () => {
-  vi.stubGlobal("navigator", { onLine: true });
-  render(<OfflineBadge />);
-  expect(screen.queryByText("Đang offline")).toBeNull();
-
-  vi.stubGlobal("navigator", { onLine: false });
-  act(() => {
-    window.dispatchEvent(new Event("offline"));
-  });
-  expect(screen.getByText("Đang offline")).toBeInTheDocument();
-
-  vi.stubGlobal("navigator", { onLine: true });
-  act(() => {
-    window.dispatchEvent(new Event("online"));
-  });
-  expect(screen.queryByText("Đang offline")).toBeNull();
-});
-
 it("checks for a new service worker when shown again, skipping while installing or offline", () => {
   const r = { installing: null as ServiceWorker | null, update: vi.fn(async () => {}) };
-  vi.stubGlobal("navigator", { onLine: true });
+  // The installed iOS app reads navigator.onLine false while online: that alone never skips.
+  vi.stubGlobal("navigator", { onLine: false });
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
   watchForUpdates(r as unknown as ServiceWorkerRegistration);
   const show = () => document.dispatchEvent(new Event("visibilitychange"));
@@ -151,7 +134,7 @@ it("checks for a new service worker when shown again, skipping while installing 
   r.installing = {} as ServiceWorker;
   show();
   r.installing = null;
-  vi.stubGlobal("navigator", { onLine: false });
+  onlineManager.setOnline(false);
   show();
   expect(r.update).toHaveBeenCalledTimes(1);
   vi.restoreAllMocks();

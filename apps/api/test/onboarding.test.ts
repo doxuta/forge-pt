@@ -85,7 +85,7 @@ describe("profile", () => {
       { weightKg: 250.1 },
       { heightCm: 99 },
       { heightCm: 251 },
-      { birthYear: year - 13 }, // under 14
+      { birthYear: year - 17 }, // under 18, which the screening blocks
       { birthYear: 2100 },
       { birthYear: year - 131 },
     ]) {
@@ -101,7 +101,7 @@ describe("profile", () => {
     const year = Number(clock.now.toISOString().slice(0, 4));
     for (const edge of [
       { sex: "female", weightKg: 30, heightCm: 100, birthYear: year - 130 },
-      { weightKg: 250, heightCm: 250, birthYear: year - 14 },
+      { weightKg: 250, heightCm: 250, birthYear: year - 18 },
     ])
       expect((await u.put("/api/profile", { ...profile, ...edge })).status).toBe(200);
     // the first corner, now stored: the start row (CHECK maintenance_kcal > 0) is written, no 500

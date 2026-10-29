@@ -169,7 +169,7 @@ it("renders an empty progress without crashing", async () => {
   expect(screen.getByText("BMI 24,2 (thừa cân)")).toBeInTheDocument();
   expect(screen.getByText("Đo vòng eo để xem tỉ lệ eo/chiều cao.")).toBeInTheDocument();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Về màn Hôm nay" })).toHaveAttribute("href", "/");
+  expect(screen.getByRole("link", { name: "Hôm nay" })).toHaveAttribute("href", "/");
 });
 
 it("shows BMI with the Vietnamese band and WHtR", async () => {

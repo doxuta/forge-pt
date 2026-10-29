@@ -1,5 +1,6 @@
 import {
   type Db,
+  type DbOrTx,
   energyTargets,
   intakeReports,
   profiles,
@@ -10,12 +11,14 @@ import {
 import {
   addDays,
   ageFrom,
+  bodyChangeRecord,
   currentWeight,
   type EnergyContext,
   evaluateWeek,
   goalChangeRecord,
   type IntakeAnswer,
   latestWaist,
+  learnedMaintenance,
   localDate,
   needsGoalChange,
   nutritionLimits,
@@ -71,7 +74,7 @@ const insertValues = (userId: string, rec: TargetRecord) => ({
   ...columns(rec),
 });
 
-const readRows = (db: Db, userId: string) =>
+const readRows = (db: DbOrTx, userId: string) =>
   db
     .select()
     .from(energyTargets)
@@ -79,7 +82,7 @@ const readRows = (db: Db, userId: string) =>
     .orderBy(asc(energyTargets.id));
 
 /** Everything the targets rules read for one user at `now`; 409 without a profile. */
-async function readState(db: Db, userId: string, now: Date) {
+async function readState(db: DbOrTx, userId: string, now: Date) {
   const [[profile], [screening], weighs, waists, answers, rows] = await Promise.all([
     db.select().from(profiles).where(eq(profiles.userId, userId)),
     db
@@ -140,6 +143,19 @@ async function readState(db: Db, userId: string, now: Date) {
 
 type State = Awaited<ReturnType<typeof readState>>;
 
+/** One goal_change row per day: a second change that day (goal or body) rewrites it in place. */
+const upsertGoalChange = (db: DbOrTx, userId: string, rec: TargetRecord) => {
+  const { targetKcal, maintenanceKcal, status, goal, ratePctPerWeek, inputs } = rec;
+  return db
+    .insert(energyTargets)
+    .values(insertValues(userId, rec))
+    .onConflictDoUpdate({
+      target: [energyTargets.userId, energyTargets.effectiveFrom],
+      targetWhere: sql`kind = 'goal_change'`,
+      set: { targetKcal, maintenanceKcal, status, goal, ratePctPerWeek, inputs },
+    });
+};
+
 const weekly = (s: State) =>
   evaluateWeek({
     monday: s.m,
@@ -163,16 +179,7 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
       .onConflictDoNothing();
     rows = await readRows(db, userId);
   } else if (needsGoalChange(rows.map(toRecord), s.ctxNow)) {
-    const rec = goalChangeRecord(rows.map(toRecord), s.ctxNow, s.today);
-    const { targetKcal, status, goal, ratePctPerWeek, inputs } = rec;
-    await db
-      .insert(energyTargets)
-      .values(insertValues(userId, rec))
-      .onConflictDoUpdate({
-        target: [energyTargets.userId, energyTargets.effectiveFrom],
-        targetWhere: sql`kind = 'goal_change'`,
-        set: { targetKcal, status, goal, ratePctPerWeek, inputs },
-      });
+    await upsertGoalChange(db, userId, goalChangeRecord(rows.map(toRecord), s.ctxNow, s.today));
     rows = await readRows(db, userId);
   }
   // One evaluation per week: any row of this week, undone or not, means it already ran.
@@ -213,6 +220,19 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
     rateKgPerWeek,
     intake: asked ? { week, answer: s.intake[week] ?? null } : null,
   };
+}
+
+/**
+ * Called by PUT /api/profile when sex, birth year, height or job changed. Until weigh-ins have
+ * taught Forge a maintenance, today's target restarts from the new body, as a goal change does; a
+ * learned one is kept (the caps and the ±15 % band read the new body on every request anyway). No
+ * rows yet: nothing to do, the first request starts from the saved body.
+ */
+export async function rebaseTargets(db: DbOrTx, userId: string, now: Date): Promise<void> {
+  const s = await readState(db, userId, now);
+  const records = s.rows.map(toRecord);
+  if (records.length === 0 || learnedMaintenance(records)) return;
+  await upsertGoalChange(db, userId, bodyChangeRecord(records, s.ctxNow, s.today));
 }
 
 const nothingToUndo = () =>

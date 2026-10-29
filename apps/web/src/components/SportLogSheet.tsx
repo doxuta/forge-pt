@@ -87,7 +87,7 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
       <div className="max-h-[85vh] overflow-y-auto">
         <h2 className="px-4 pt-6 text-lg font-semibold">Ghi buổi thể thao</h2>
         <Choice legend="Loại" name="sport-kind" options={KINDS} value={kind} onChange={pickKind} />
-        <List strong inset>
+        <List strong inset outline colors={{ strongBgIos: "bg-bg" }}>
           <ListInput
             inputId="sport-minutes"
             label={<label htmlFor="sport-minutes">Thời lượng (phút)</label>}
@@ -112,7 +112,7 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
           </p>
         )}
         <EffortPicker legend="Nặng cỡ nào? (1–10)" value={srpe} onPick={setSrpe} />
-        <List strong inset>
+        <List strong inset outline colors={{ strongBgIos: "bg-bg" }}>
           <ListItem
             label
             title="Ngoài trời"
@@ -122,7 +122,7 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
           />
         </List>
         <Block className="space-y-3">
-          <Button large disabled={!canSave} onClick={save}>
+          <Button large rounded disabled={!canSave} onClick={save}>
             Lưu buổi thể thao
           </Button>
           {status === "error" && (
@@ -130,7 +130,7 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
               Không lưu được buổi thể thao. Thử lại.
             </p>
           )}
-          <Button clear onClick={onClose}>
+          <Button clear rounded onClick={onClose}>
             Đóng
           </Button>
         </Block>

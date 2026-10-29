@@ -1,8 +1,10 @@
 import { CARDS, TOPIC_CARDS } from "@forge/content";
 import { ALL_RULE_IDS } from "@forge/engine";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Block, Navbar, Page } from "konsta/react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Card } from "konsta/react";
 import { type ComponentProps, useState } from "react";
+import { ChevronRightIcon } from "../components/icons.tsx";
+import { TabPage } from "../components/TabPage.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 
 export const Route = createFileRoute("/_app/thu-vien")({ component: Library });
@@ -28,7 +30,9 @@ const GROUP_VI: Record<string, string> = {
   ai: "AI",
 };
 
-const ROW = "block min-h-11 w-full py-2 text-left text-accent underline";
+// iOS list rows: a title and a chevron, 44 px tall, a hairline between rows.
+const ROW = "flex min-h-11 w-full items-center gap-2 py-2.5 text-left text-[15px]";
+const LIST = "divide-y divide-black/5";
 const RULES = ALL_RULE_IDS.flatMap((id) => CARDS.find((c) => c.ruleId === id) ?? []);
 const GROUPS = Object.entries(GROUP_VI)
   .map(([group, label]) => ({
@@ -43,12 +47,11 @@ type Why = Pick<ComponentProps<typeof WhySheet>, "reasons" | "topics">;
 function Library() {
   const [why, setWhy] = useState<Why | null>(null);
   return (
-    <Page>
-      <Navbar title={<h1>Thư viện “Vì sao?”</h1>} />
-      <Block>
+    <TabPage title="Thư viện “Vì sao?”">
+      <Card raised>
         <section aria-label="Quy tắc Forge đang dùng" className="space-y-2">
           <h2 className="text-lg font-semibold">Quy tắc Forge đang dùng</h2>
-          <ul>
+          <ul className={LIST}>
             {RULES.map((c) => (
               <li key={c.ruleId}>
                 <button
@@ -56,20 +59,23 @@ function Library() {
                   className={ROW}
                   onClick={() => setWhy({ reasons: [{ ruleId: c.ruleId }] })}
                 >
-                  {c.titleVi}
+                  <span className="min-w-0 flex-1">{c.titleVi}</span>
+                  <ChevronRightIcon className="size-4 shrink-0 text-text/40" />
                 </button>
               </li>
             ))}
           </ul>
         </section>
-      </Block>
-      <Block>
+      </Card>
+      <Card raised>
         <section aria-label="Đọc thêm" className="space-y-4">
           <h2 className="text-lg font-semibold">Đọc thêm</h2>
           {GROUPS.map((g) => (
             <div key={g.label}>
-              <h3 className="font-semibold">{g.label}</h3>
-              <ul>
+              <h3 className="text-[13px] font-semibold tracking-wide text-text/65 uppercase">
+                {g.label}
+              </h3>
+              <ul className={LIST}>
                 {g.topics.map((t) => (
                   <li key={t.topicId}>
                     <button
@@ -77,7 +83,8 @@ function Library() {
                       className={ROW}
                       onClick={() => setWhy({ reasons: [], topics: [t.topicId] })}
                     >
-                      {t.titleVi}
+                      <span className="min-w-0 flex-1">{t.titleVi}</span>
+                      <ChevronRightIcon className="size-4 shrink-0 text-text/40" />
                     </button>
                   </li>
                 ))}
@@ -85,13 +92,8 @@ function Library() {
             </div>
           ))}
         </section>
-      </Block>
-      <Block>
-        <Link to="/cai-dat" className="block min-h-11 py-2 text-center text-accent underline">
-          Về Cài đặt
-        </Link>
-      </Block>
+      </Card>
       {why && <WhySheet reasons={why.reasons} topics={why.topics} onClose={() => setWhy(null)} />}
-    </Page>
+    </TabPage>
   );
 }

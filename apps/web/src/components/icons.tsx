@@ -1,0 +1,197 @@
+import type { ReactNode } from "react";
+
+type IconProps = { className?: string };
+
+/**
+ * A 24-unit stroke icon in currentColor. Always decorative: the text next to it names the action,
+ * so screen readers skip it. No icon dependency; add a path here when a screen needs a new one.
+ */
+function Svg({ className = "size-6", children }: IconProps & { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className={className}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const HomeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 10.5 12 3l9 7.5" />
+    <path d="M5.5 9v11.5H10V15h4v5.5h4.5V9" />
+  </Svg>
+);
+
+export const CalendarIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+    <path d="M8 3v4M16 3v4M3.5 10h17M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01" />
+  </Svg>
+);
+
+export const ProgressIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="m3 17 5.5-5.5 4 4L21 7" />
+    <path d="M15 7h6v6" />
+  </Svg>
+);
+
+export const BookIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2Z" />
+    <path d="M12 6.5v14" />
+  </Svg>
+);
+
+export const SettingsIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M10.21 5.34 10.56 2.91H13.44L13.79 5.34A6.9 6.9 0 0 1 15.45 6.02L17.41 4.56 19.44 6.59 17.98 8.55A6.9 6.9 0 0 1 18.66 10.21L21.09 10.56V13.44L18.66 13.79A6.9 6.9 0 0 1 17.98 15.45L19.44 17.41 17.41 19.44 15.45 17.98A6.9 6.9 0 0 1 13.79 18.66L13.44 21.09H10.56L10.21 18.66A6.9 6.9 0 0 1 8.55 17.98L6.59 19.44 4.56 17.41 6.02 15.45A6.9 6.9 0 0 1 5.34 13.79L2.91 13.44V10.56L5.34 10.21A6.9 6.9 0 0 1 6.02 8.55L4.56 6.59 6.59 4.56 8.55 6.02A6.9 6.9 0 0 1 10.21 5.34Z" />
+    <circle cx="12" cy="12" r="3" />
+  </Svg>
+);
+
+export const ScaleIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+    <path d="M8 10a4.5 4.5 0 0 1 8 0" />
+    <path d="m12 10 1.5-2.5" />
+  </Svg>
+);
+
+export const BallIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m12 7.6 4.2 3-1.6 4.9H9.4l-1.6-4.9Z" fill="currentColor" />
+    <path d="M12 7.6V3.2M16.2 10.6l4.1-1.4M14.6 15.5l2.5 3.4M9.4 15.5l-2.5 3.4M7.8 10.6 3.7 9.2" />
+  </Svg>
+);
+
+export const RulerIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="2.5" y="8" width="19" height="8" rx="1.5" />
+    <path d="M6.5 8v3M10.5 8v4M14.5 8v3M18.5 8v4" />
+  </Svg>
+);
+
+export const SignpostIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 3v2M12 11v10" />
+    <path d="M5 5h12l3 3-3 3H5Z" />
+  </Svg>
+);
+
+export const TimerIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="13.5" r="7.5" />
+    <path d="M10 2.5h4M12 6V2.5M12 13.5V10M18.5 7l1.5-1.5" />
+  </Svg>
+);
+
+export const FlameIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 3c.8 3.4 5 5.6 5 10.2a5 5 0 0 1-10 0c0-2.4 1.3-3.9 2.4-5 .3 1.8 1.2 2.9 2.3 3.4C12.4 9 11.2 6.3 12 3Z" />
+  </Svg>
+);
+
+export const DumbbellIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />
+  </Svg>
+);
+
+export const TrendUpIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 17 17 7M9 7h8v8" />
+  </Svg>
+);
+
+export const TrendDownIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 7l10 10M17 9v8H9" />
+  </Svg>
+);
+
+export const TrendFlatIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 12h16M15 7l5 5-5 5" />
+  </Svg>
+);
+
+export const CheckIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </Svg>
+);
+
+export const EyeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+    <circle cx="12" cy="12" r="3" />
+  </Svg>
+);
+
+export const EyeOffIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M10.6 5.6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.7 3.4M6.6 6.6C3.9 8.3 2.5 12 2.5 12S6 18.5 12 18.5c1.9 0 3.5-.6 4.9-1.5" />
+    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" />
+  </Svg>
+);
+
+export const ChevronRightIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="m9 6 6 6-6 6" />
+  </Svg>
+);
+
+export const ChevronLeftIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="m15 6-6 6 6 6" />
+  </Svg>
+);
+
+export const UserIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
+  </Svg>
+);
+
+export const TargetIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <circle cx="12" cy="12" r="4.5" />
+    <circle cx="12" cy="12" r="0.8" fill="currentColor" />
+  </Svg>
+);
+
+export const BellIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z" />
+    <path d="M10 21h4" />
+  </Svg>
+);
+
+export const GridIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+    <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+    <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+    <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+  </Svg>
+);
+
+export const LogoutIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M14 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H14" />
+    <path d="M10.5 12h10M17 8.5l3.5 3.5-3.5 3.5" />
+  </Svg>
+);

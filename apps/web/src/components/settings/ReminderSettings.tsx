@@ -1,6 +1,7 @@
 import { Block, Button } from "konsta/react";
 import { useEffect, useState } from "react";
 import { ApiError, api, failureText } from "../../lib/api.ts";
+import { useOnline } from "../../lib/online.ts";
 import {
   canPush,
   disablePush,
@@ -9,8 +10,9 @@ import {
   liveSubscription,
   SubscribeError,
 } from "../../lib/push.ts";
-import { useOnline } from "../OfflineBadge.tsx";
+import { BellIcon } from "../icons.tsx";
 import { WhySheet } from "../WhySheet.tsx";
+import { SectionTitle } from "./SectionTitle.tsx";
 
 const TOPICS = [
   "edu.reminder.weigh_in",
@@ -115,9 +117,9 @@ export function ReminderSettings() {
 
   return (
     <section aria-labelledby="nhac-nho-title">
-      <h2 id="nhac-nho-title" className="px-4 pt-6 text-lg font-semibold">
+      <SectionTitle id="nhac-nho-title" Icon={BellIcon} tile="bg-[#b45309]">
         Nhắc nhở
-      </h2>
+      </SectionTitle>
       <Block>
         {state === "loading" && <p>Đang tải…</p>}
         {state === "error" && <p>Không tải được nhắc nhở. Cần mạng để đổi nhắc nhở.</p>}
@@ -132,6 +134,7 @@ export function ReminderSettings() {
         {typeof state === "object" && !state.on && (
           <Button
             large
+            rounded
             disabled={busy}
             // No await before enablePush: its first await is subscribe, inside the tap.
             onClick={() =>
@@ -145,11 +148,12 @@ export function ReminderSettings() {
           <>
             <p>Đang bật: nhắc cân buổi sáng, nhắc ngày tập, nhắc check-in thứ Hai.</p>
             <div className="mt-4 space-y-2">
-              <Button large outline disabled={busy} onClick={sendTest}>
+              <Button large rounded outline disabled={busy} onClick={sendTest}>
                 Gửi thử
               </Button>
               <Button
                 large
+                rounded
                 clear
                 disabled={busy}
                 onClick={() =>

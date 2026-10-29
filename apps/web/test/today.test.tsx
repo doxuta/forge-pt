@@ -42,7 +42,9 @@ it("shows the cached plan with its saved time when the network is down", async (
   );
   mockFetch({}); // every request rejects: offline
   renderAt("/");
-  expect(await screen.findByText("Buổi tiếp theo: Thân trên A")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("heading", { name: "Buổi tiếp theo: Thân trên A" }),
+  ).toBeInTheDocument();
   expect(screen.getByText("Kế hoạch đã lưu lúc 08:30")).toBeInTheDocument();
   expect(screen.getByText("Khoảng 55 phút · 2 bài")).toBeInTheDocument();
 });
@@ -56,7 +58,9 @@ it("still shows the cached plan while the browser reports offline", async () => 
   mockFetch({});
   onlineManager.setOnline(false);
   renderAt("/");
-  expect(await screen.findByText("Buổi tiếp theo: Thân trên A")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("heading", { name: "Buổi tiếp theo: Thân trên A" }),
+  ).toBeInTheDocument();
 });
 
 it("offers to resume an active session", async () => {
@@ -87,7 +91,9 @@ it("enqueues session.start with a client UUID when starting", async () => {
   cacheOwner();
   mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }] });
   const { router } = renderAt("/");
-  expect(await screen.findByText("Buổi tiếp theo: Thân trên A")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("heading", { name: "Buổi tiếp theo: Thân trên A" }),
+  ).toBeInTheDocument();
   // A fresh plan is not labelled as a saved one, but is saved for the next offline start.
   expect(screen.queryByText(/Kế hoạch đã lưu lúc/)).not.toBeInTheDocument();
   const db = openUserDb("u1");
@@ -173,7 +179,9 @@ it("pushes queued ops before asking for the next session", async () => {
     "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }],
   });
   renderAt("/");
-  expect(await screen.findByText("Buổi tiếp theo: Thân trên A")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("heading", { name: "Buổi tiếp theo: Thân trên A" }),
+  ).toBeInTheDocument();
   const paths = fetchMock.mock.calls.map(([input]) => pathOf(input));
   expect(paths.indexOf("/api/sync")).toBeGreaterThanOrEqual(0);
   expect(paths.indexOf("/api/sync")).toBeLessThan(paths.indexOf("/api/sessions/next"));
@@ -194,7 +202,9 @@ it("offers Tạo giáo án when the profile has no program, and shows the plan a
   });
   renderAt("/");
   fireEvent.click(await screen.findByRole("button", { name: "Tạo giáo án" }));
-  expect(await screen.findByText("Buổi tiếp theo: Thân trên A")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("heading", { name: "Buổi tiếp theo: Thân trên A" }),
+  ).toBeInTheDocument();
   const posts = fetchMock.mock.calls.filter(
     ([input, init]) => init?.method === "POST" && pathOf(input) === "/api/program",
   );
@@ -210,7 +220,9 @@ it("does not show a saved plan when the server says there is no program", async 
   mockFetch({ "/api/sessions/next": [409, { error: "http_error" }] });
   renderAt("/");
   expect(await screen.findByRole("button", { name: "Tạo giáo án" })).toBeInTheDocument();
-  expect(screen.queryByText("Buổi tiếp theo: Thân trên A")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Buổi tiếp theo: Thân trên A" }),
+  ).not.toBeInTheDocument();
 });
 
 it("falls back to the saved plan when the server errors", async () => {
@@ -221,7 +233,9 @@ it("falls back to the saved plan when the server errors", async () => {
   );
   mockFetch({ "/api/sessions/next": [502, {}] });
   renderAt("/");
-  expect(await screen.findByText("Buổi tiếp theo: Thân trên A")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("heading", { name: "Buổi tiếp theo: Thân trên A" }),
+  ).toBeInTheDocument();
   expect(screen.getByText("Kế hoạch đã lưu lúc 08:30")).toBeInTheDocument();
 });
 
@@ -230,15 +244,15 @@ it("keeps the Hôm nay links and buttons", async () => {
   mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }] });
   renderAt("/");
   expect(await screen.findByRole("button", { name: "Vì sao buổi này?" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Ghi buổi thể thao" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Kế hoạch tuần" })).toHaveAttribute("href", "/tuan-nay");
+  // The sport log and the rest-timer test are quick actions now.
+  expect(screen.getByRole("button", { name: "Ghi thể thao" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Đồng hồ nghỉ" })).toHaveAttribute("href", "/thu-nghiem");
+  // The other screens are one tap away in the tab bar.
+  expect(screen.getByRole("link", { name: "Tuần" })).toHaveAttribute("href", "/tuan-nay");
   expect(screen.getByRole("link", { name: "Tiến độ" })).toHaveAttribute("href", "/tien-do");
   expect(screen.getByRole("link", { name: "Cài đặt" })).toHaveAttribute("href", "/cai-dat");
-  expect(screen.getByRole("link", { name: "Thử đồng hồ nghỉ" })).toHaveAttribute(
-    "href",
-    "/thu-nghiem",
-  );
-  expect(screen.getByRole("button", { name: "Đăng xuất" })).toBeInTheDocument();
+  // Đăng xuất moved to Cài đặt.
+  expect(screen.queryByRole("button", { name: "Đăng xuất" })).not.toBeInTheDocument();
 });
 
 it("loads the next session again when the network comes back", async () => {
@@ -255,7 +269,9 @@ it("loads the next session again when the network comes back", async () => {
     "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }],
   });
   onlineManager.setOnline(true);
-  expect(await screen.findByText("Buổi tiếp theo: Thân trên A")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("heading", { name: "Buổi tiếp theo: Thân trên A" }),
+  ).toBeInTheDocument();
 });
 
 const SHORT: PlannedSession = { ...PLAN, nameVi: "Thân trên A (ngắn)", estimatedMinutes: 25 };
@@ -292,7 +308,9 @@ it("invites a return after a miss and never counts misses on Hôm nay", async ()
     mockFetch({ ...statsWith(h), "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }] });
     const { unmount } = renderAt("/");
     expect(await screen.findByText("Tuần này 1/3 buổi")).toBeInTheDocument();
-    expect(await screen.findByText("Buổi tiếp theo: Thân trên A")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Buổi tiếp theo: Thân trên A" }),
+    ).toBeInTheDocument();
     if (line) {
       expect(screen.getByText(line)).toBeInTheDocument();
       expect(screen.queryByText(line === ONCE_LINE ? TWICE_LINE : ONCE_LINE)).toBeNull();
@@ -377,16 +395,16 @@ it("shows nothing for the if-then plan offline or on an error", async () => {
   mockFetch({ "/api/plans": [500, { error: "internal" }] });
   const { queryClient, unmount } = renderAt("/");
   await waitFor(() => expect(queryClient.getQueryState(["plans"])?.status).toBe("error"));
-  expect(screen.queryByText(/Nếu|Đặt kế hoạch/)).toBeNull();
+  expect(screen.queryByText(/Nếu .+ thì|Đặt kế hoạch/)).toBeNull();
   unmount();
 
-  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  onlineManager.setOnline(false);
   mockFetch({
     "/api/plans": [200, { action: { ifText: "a", thenText: "b" }, coping: null }],
   });
   renderAt("/");
   await screen.findByText(/Cần mạng để tải|Buổi tiếp theo/);
-  expect(screen.queryByText(/Nếu|Đặt kế hoạch/)).toBeNull();
+  expect(screen.queryByText(/Nếu .+ thì|Đặt kế hoạch/)).toBeNull();
 });
 
 it("loads a 25-minute session on request", async () => {
@@ -420,7 +438,7 @@ it("loads a 25-minute session on request", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Buổi bình thường" }));
   expect(await screen.findByText("Khoảng 55 phút · 2 bài")).toBeInTheDocument();
-  expect(screen.getByText("Buổi tiếp theo: Thân trên A")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Buổi tiếp theo: Thân trên A" })).toBeInTheDocument();
 
   // Starting from the short card starts the short plan.
   fireEvent.click(screen.getByRole("button", { name: "Bận? Buổi ngắn 25 phút" }));
@@ -453,10 +471,12 @@ it("offers no short session offline but still starts the saved plan", async () =
   cacheOwner();
   const db = openUserDb("u1");
   await db.cachedPlan.put({ slotKey: "upper_a", plan: PLAN, fetchedAt: SAVED_AT }, "next");
-  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  onlineManager.setOnline(false);
   mockFetch({});
   const { router } = renderAt("/");
-  expect(await screen.findByText("Buổi tiếp theo: Thân trên A")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("heading", { name: "Buổi tiếp theo: Thân trên A" }),
+  ).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Bận? Buổi ngắn 25 phút" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Bắt đầu" }));
   expect(await screen.findByRole("heading", { name: "Thân trên A" })).toBeInTheDocument();

@@ -1,7 +1,8 @@
 import { exerciseById, imagesFor, videoFor } from "@forge/content";
 import type { HabitStatus, PlannedExercise, PlannedSession, WeekStreak } from "@forge/engine";
+import { onlineManager } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
@@ -84,7 +85,7 @@ it("links the current exercise's demo video and follows a swap", async () => {
 });
 
 it("says the video needs the network while offline", async () => {
-  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  onlineManager.setOnline(false);
   await openSession(planOf([item("upper_a:0", BENCH)]));
   expect(videoLink()).toHaveTextContent("Xem video mẫu (cần mạng)");
 });

@@ -1,16 +1,17 @@
-import { exerciseById } from "@forge/content";
-import type { PlannedSession, Reason } from "@forge/engine";
+import { exerciseById, MUSCLE_VI } from "@forge/content";
+import type { Muscle, PlannedSession, Reason } from "@forge/engine";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
-import { Block, Button, Card } from "konsta/react";
-import { useState } from "react";
+import { Button, Card } from "konsta/react";
+import { type ReactNode, useId, useState } from "react";
 import { useActiveSession } from "../data/activeSession.ts";
 import { currentDb } from "../data/db.ts";
 import { enqueue, flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText, postJson } from "../lib/api.ts";
 import { unlockAudio } from "../lib/beep.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
-import { useOnline } from "./OfflineBadge.tsx";
+import { useOnline } from "../lib/online.ts";
+import { DumbbellIcon } from "./icons.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 /** `savedAt` is the cached plan's fetch time (ms) when the server could not be reached, else null. */
@@ -78,15 +79,63 @@ const HH_MM = new Intl.DateTimeFormat("vi-VN", {
 /** Shown when the local session store could not be read: retry, never assume there is none. */
 export function ActiveReadError({ onRetry }: { onRetry: () => void }) {
   return (
-    <Block>
+    <Card raised>
       <p role="alert" className="mb-4">
         Không đọc được buổi đang tập trên máy.
       </p>
-      <Button large onClick={onRetry}>
+      <Button large rounded onClick={onRetry}>
         Thử lại
       </Button>
-    </Block>
+    </Card>
   );
+}
+
+// White on #c2410c (the light end) is 5.1:1 and on #9a3412 7.3:1, so every line on the hero is plain
+// white: a translucent white would drop small text under 4.5:1.
+const HERO_START = { fillBgIos: "bg-white active:bg-white/85", fillTextIos: "text-[#9a3412]" };
+const HERO_OUTLINE = {
+  outlineBorderIos: "border-white",
+  textIos: "text-white",
+  outlineBgIos: "bg-transparent active:bg-white/15",
+};
+
+/** The day's main action: an overline and a big title, read as one heading ("Buổi tiếp theo: X"). */
+function HeroCard({
+  overline,
+  title,
+  children,
+}: {
+  overline: string;
+  title: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section
+      aria-labelledby={id}
+      className="mx-safe-4 my-4 rounded-3xl bg-linear-to-br from-[#c2410c] to-[#9a3412] p-5 text-white shadow-lg shadow-[#9a3412]/25"
+    >
+      <h2 id={id}>
+        <span className="flex items-center gap-2 text-[13px] font-semibold tracking-wide uppercase">
+          <DumbbellIcon className="size-5" />
+          {overline}
+          <span className="sr-only">:</span>
+        </span>{" "}
+        <span className="mt-1 block text-2xl leading-tight font-semibold">{title}</span>
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+const capitalized = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Each primary muscle once, in the order the session reaches it; an unknown exercise adds none. */
+function musclesOf(plan: PlannedSession): string[] {
+  const seen = new Set<Muscle>();
+  for (const e of plan.exercises)
+    for (const m of exerciseById(e.exerciseId)?.primary ?? []) seen.add(m);
+  return [...seen].map((m) => capitalized(MUSCLE_VI[m]));
 }
 
 class ActiveSessionExists extends Error {
@@ -118,9 +167,12 @@ export function NextSessionCard() {
   // Local state wins over the server: a session in progress is resumable offline.
   if (active) {
     return (
-      <Card header={`Buổi đang tập: ${active.plan.nameVi}`}>
+      <HeroCard overline="Buổi đang tập" title={active.plan.nameVi}>
         <Button
           large
+          rounded
+          className="mt-4"
+          colors={HERO_START}
           onClick={() => {
             // Inside the tap: iOS only lets audio start from a gesture.
             void unlockAudio();
@@ -129,7 +181,7 @@ export function NextSessionCard() {
         >
           Tiếp tục buổi đang tập
         </Button>
-      </Card>
+      </HeroCard>
     );
   }
   if (short) {
@@ -137,14 +189,14 @@ export function NextSessionCard() {
     if (shortNext.data)
       return <PlanCard key="short" next={shortNext.data} short onToggle={toNormal} />;
     return (
-      <Block>
+      <Card raised>
         {shortNext.error ? (
           <p role="alert">{failureText(shortNext.error, "Không tải được buổi ngắn.")}</p>
         ) : (
           <p>Đang tải buổi ngắn…</p>
         )}
         <NormalSessionButton onClick={toNormal} />
-      </Block>
+      </Card>
     );
   }
   if (next.data) {
@@ -158,12 +210,18 @@ export function NextSessionCard() {
     );
   }
   if (next.error) return <LoadError error={next.error} />;
-  return <Block>Đang tải buổi tiếp theo…</Block>;
+  return <Card raised>Đang tải buổi tiếp theo…</Card>;
 }
 
-function NormalSessionButton({ onClick }: { onClick: () => void }) {
+function NormalSessionButton({
+  onClick,
+  colors,
+}: {
+  onClick: () => void;
+  colors?: typeof HERO_OUTLINE;
+}) {
   return (
-    <Button large outline className="mt-4" onClick={onClick}>
+    <Button large rounded outline className="mt-3" colors={colors} onClick={onClick}>
       Buổi bình thường
     </Button>
   );
@@ -228,37 +286,57 @@ function PlanCard({
     await navigate({ to: "/tap/$sessionId", params: { sessionId } });
   }
 
+  const muscles = musclesOf(plan);
   return (
     <>
-      <Card
-        header={`Buổi tiếp theo: ${plan.nameVi}`}
-        footer={savedAt !== null ? `Kế hoạch đã lưu lúc ${HH_MM.format(savedAt)}` : undefined}
-      >
-        <p className="mb-4">{`Khoảng ${plan.estimatedMinutes} phút · ${plan.exercises.length} bài`}</p>
-        <Button large onClick={onStart} disabled={status === "busy"}>
+      <HeroCard overline="Buổi tiếp theo" title={plan.nameVi}>
+        <p className="mt-1 text-[15px]">{`Khoảng ${plan.estimatedMinutes} phút · ${plan.exercises.length} bài`}</p>
+        {muscles.length > 0 && (
+          <ul aria-label="Nhóm cơ chính" className="mt-3 flex flex-wrap gap-1.5">
+            {muscles.map((m) => (
+              <li
+                key={m}
+                className="rounded-full px-2.5 py-1 text-[13px] font-medium ring-1 ring-white/70 ring-inset"
+              >
+                {m}
+              </li>
+            ))}
+          </ul>
+        )}
+        <Button
+          large
+          rounded
+          className="mt-4"
+          colors={HERO_START}
+          onClick={onStart}
+          disabled={status === "busy"}
+        >
           Bắt đầu
         </Button>
         {typeof status === "object" && (
-          <p role="alert" className="mt-4 text-center">
+          <p role="alert" className="mt-3 text-center">
             {status.error}
           </p>
         )}
         {onToggle &&
           (short ? (
-            <NormalSessionButton onClick={onToggle} />
+            <NormalSessionButton onClick={onToggle} colors={HERO_OUTLINE} />
           ) : (
-            <Button large outline className="mt-4" onClick={onToggle}>
+            <Button large rounded outline className="mt-3" colors={HERO_OUTLINE} onClick={onToggle}>
               Bận? Buổi ngắn 25 phút
             </Button>
           ))}
         <button
           type="button"
-          className="mt-4 block w-full py-2 text-center text-accent underline"
+          className="mt-2 block min-h-11 w-full py-2 text-center text-white underline"
           onClick={() => setWhyOpen(true)}
         >
           Vì sao buổi này?
         </button>
-      </Card>
+        {savedAt !== null && (
+          <p className="text-center text-[13px]">{`Kế hoạch đã lưu lúc ${HH_MM.format(savedAt)}`}</p>
+        )}
+      </HeroCard>
       {whyOpen && (
         <WhySheet
           // Each rule + params once across the session and its exercises, naming the exercises.
@@ -299,9 +377,9 @@ function LoadError({ error }: { error: Error }) {
 
   if (error instanceof ApiError && error.status === 409) {
     return (
-      <Block>
+      <Card raised>
         <p className="mb-4">Chưa có giáo án.</p>
-        <Button large onClick={onCreateProgram} disabled={status === "busy"}>
+        <Button large rounded onClick={onCreateProgram} disabled={status === "busy"}>
           Tạo giáo án
         </Button>
         {typeof status === "object" && (
@@ -309,11 +387,11 @@ function LoadError({ error }: { error: Error }) {
             {status.error}
           </p>
         )}
-      </Block>
+      </Card>
     );
   }
   if (!(error instanceof ApiError)) {
-    return <Block>Chưa có kế hoạch buổi tiếp theo. Cần mạng để tải.</Block>;
+    return <Card raised>Chưa có kế hoạch buổi tiếp theo. Cần mạng để tải.</Card>;
   }
-  return <Block>{failureText(error, "Không tải được buổi tiếp theo.")}</Block>;
+  return <Card raised>{failureText(error, "Không tải được buổi tiếp theo.")}</Card>;
 }

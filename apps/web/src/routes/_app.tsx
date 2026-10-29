@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { TabBar } from "../components/TabBar.tsx";
 import { startSyncTriggers } from "../data/outbox.ts";
 import { refreshRecords } from "../data/records.ts";
 import { requireMe, useLogoutOn401 } from "../lib/guards.ts";
 import { profileQueryOptions, readProfileFlag, writeProfileFlag } from "../lib/onboarding.ts";
+import { isOnline } from "../lib/online.ts";
 
 // Pathless layout for every training screen: logged in, and a profile on file.
 export const Route = createFileRoute("/_app")({
@@ -26,7 +28,7 @@ function AppLayout() {
   // Records for celebrating a new one, also offline later. Per user; it never rejects.
   // biome-ignore lint/correctness/useExhaustiveDependencies: user.id re-runs it for another user.
   useEffect(() => {
-    if (navigator.onLine) void refreshRecords();
+    if (isOnline()) void refreshRecords();
   }, [user.id]);
 
   // Offline, timeout or any error: do nothing, so an offline user is never pushed into onboarding.
@@ -37,5 +39,10 @@ function AppLayout() {
     if (data.profile === null) void navigate({ to: "/bat-dau/an-toan" });
   }, [data, user.id, navigate]);
 
-  return <Outlet />;
+  return (
+    <>
+      <Outlet />
+      <TabBar />
+    </>
+  );
 }

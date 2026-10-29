@@ -4,24 +4,20 @@ import { List, ListInput, Navbar, Page } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { Choice } from "../components/onboarding/Choice.tsx";
 import { StepNav } from "../components/onboarding/StepNav.tsx";
-import { type BodyValue, parseCm, readDraft, saveDraft } from "../lib/onboarding.ts";
+import {
+  type BodyValue,
+  HEIGHT_ERROR,
+  JOB_OPTIONS,
+  parseCm,
+  parseHeightCm,
+  readDraft,
+  SEX_OPTIONS,
+  saveDraft,
+} from "../lib/onboarding.ts";
 
 export const Route = createFileRoute("/_onboard/bat-dau/ho-so")({ component: BodyStep });
 
-const SEX = [
-  ["male", "Nam"],
-  ["female", "Nữ"],
-] as const;
-const JOBS = [
-  ["sedentary", "Ngồi nhiều"],
-  ["light", "Đi lại nhẹ"],
-  ["moderate", "Vận động vừa"],
-  ["heavy", "Lao động nặng"],
-] as const;
-
 const CM_ERROR = "Nhập số từ 10 đến 300";
-// Same bounds as PUT /api/profile: the weigh-in range, and a height the energy formulas stay sane on.
-const HEIGHT = { min: 100, max: 250 };
 const show = (n: number | null | undefined) => (n == null ? "" : String(n));
 
 function BodyStep() {
@@ -36,8 +32,8 @@ function BodyStep() {
     neck: show(saved?.neckCm),
   });
 
-  const cm = parseCm(text.height);
-  const heightCm = cm !== null && cm >= HEIGHT.min && cm <= HEIGHT.max ? cm : null;
+  // Same bounds as PUT /api/profile: the weigh-in range, and a height the energy formulas stay sane on.
+  const heightCm = parseHeightCm(text.height);
   const kg = parseKg(text.weight);
   const weightKg = kg !== null && isPlausibleWeight(kg) ? kg : null;
   const waistCm = parseCm(text.waist);
@@ -75,9 +71,9 @@ function BodyStep() {
     <Page>
       <Navbar title={<h1>Hồ sơ</h1>} />
       <form onSubmit={onSubmit}>
-        <Choice legend="Giới tính" name="sex" options={SEX} value={sex} onChange={setSex} />
+        <Choice legend="Giới tính" name="sex" options={SEX_OPTIONS} value={sex} onChange={setSex} />
         <List strong inset>
-          {input("height", "Chiều cao (cm)", heightCm !== null, "Nhập số từ 100 đến 250")}
+          {input("height", "Chiều cao (cm)", heightCm !== null, HEIGHT_ERROR)}
           {input(
             "weight",
             "Cân nặng (kg)",
@@ -90,7 +86,7 @@ function BodyStep() {
         <Choice
           legend="Công việc hằng ngày"
           name="job"
-          options={JOBS}
+          options={JOB_OPTIONS}
           value={job}
           onChange={setJob}
         />

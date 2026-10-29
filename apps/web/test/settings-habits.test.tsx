@@ -35,7 +35,8 @@ async function openSection() {
   const section = (await screen.findByRole("region", {
     name: /Kế hoạch “nếu… thì…”/,
   })) as HTMLElement;
-  await screen.findByRole("button", { name: "Lưu kế hoạch" });
+  // A pill, like every other button on Cài đặt.
+  expect(await screen.findByRole("button", { name: "Lưu kế hoạch" })).toHaveClass("rounded-full");
   return section;
 }
 

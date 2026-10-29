@@ -13,7 +13,7 @@ export function StepNav({
 }) {
   return (
     <Block>
-      <Button large type="submit" disabled={disabled}>
+      <Button large rounded type="submit" disabled={disabled}>
         {label}
       </Button>
       <Link to={back} className="mt-4 block py-2 text-center text-accent underline">

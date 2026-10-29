@@ -10,17 +10,18 @@ import {
   WAIST,
 } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Block, Navbar, Page } from "konsta/react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Block, Card } from "konsta/react";
 import { useState } from "react";
 import { LineChart } from "../components/LineChart.tsx";
-import { useOnline } from "../components/OfflineBadge.tsx";
+import { TabPage } from "../components/TabPage.tsx";
 import { ddmm, WaistSheet } from "../components/WaistSheet.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
 import { LINK_BUTTON } from "../lib/classes.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
+import { useOnline } from "../lib/online.ts";
 
 export const progressQueryOptions = queryOptions({
   queryKey: ["progress"],
@@ -58,20 +59,19 @@ function Progress() {
   const [measuring, setMeasuring] = useState(false);
 
   return (
-    <Page>
-      <Navbar title={<h1>Tiến độ</h1>} />
+    <TabPage title="Tiến độ">
       {!online || (isError && !(error instanceof ApiError)) ? (
-        <Block>Cần mạng để xem tiến độ.</Block>
+        <Card raised>Cần mạng để xem tiến độ.</Card>
       ) : isError ? (
-        <Block>{failureText(error, "Không tải được tiến độ.")}</Block>
+        <Card raised>{failureText(error, "Không tải được tiến độ.")}</Card>
       ) : data ? (
         <>
-          <Block>
+          <Block className="my-1">
             <button type="button" className={LINK_BUTTON} onClick={toggleHidden}>
               {hidden ? "Hiện số" : "Ẩn số"}
             </button>
           </Block>
-          <Block>
+          <Card raised>
             <section aria-label="Cân nặng" className="space-y-2">
               <h2 className="text-lg font-semibold">Cân nặng</h2>
               {hidden ? (
@@ -80,8 +80,8 @@ function Progress() {
                 <WeightBody data={data} onWhy={() => setWhy(pick(data.reasons, WEIGHT_WHY))} />
               )}
             </section>
-          </Block>
-          <Block>
+          </Card>
+          <Card raised>
             <section aria-label="Chỉ số cơ thể" className="space-y-2">
               <h2 className="text-lg font-semibold">Chỉ số cơ thể</h2>
               {hidden ? (
@@ -108,8 +108,8 @@ function Progress() {
                 Đo vòng eo
               </button>
             </section>
-          </Block>
-          <Block>
+          </Card>
+          <Card raised>
             {/* Strength numbers are not body numbers, so "Ẩn số" leaves them shown. */}
             <section aria-label="Sức mạnh" className="space-y-2">
               <h2 className="text-lg font-semibold">Sức mạnh</h2>
@@ -135,19 +135,16 @@ function Progress() {
                 Vì sao kỳ vọng này?
               </button>
             </section>
-          </Block>
+          </Card>
         </>
       ) : (
-        <Block role="status">Đang tải…</Block>
+        <Card raised role="status">
+          Đang tải…
+        </Card>
       )}
-      <Block>
-        <Link to="/" className="block min-h-11 py-2 text-center text-accent underline">
-          Về màn Hôm nay
-        </Link>
-      </Block>
       {measuring && <WaistSheet onClose={() => setMeasuring(false)} />}
       {why && <WhySheet reasons={why} onClose={() => setWhy(null)} />}
-    </Page>
+    </TabPage>
   );
 }
 

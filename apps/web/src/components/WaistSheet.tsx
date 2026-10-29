@@ -56,14 +56,15 @@ export function WaistSheet({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <ModalSheet label="Đo vòng eo" onClose={onClose}>
+    <ModalSheet label="Đo vòng eo" onClose={onClose} focusId="waist-cm">
       <form className="max-h-[85vh] overflow-y-auto" onSubmit={onSubmit} noValidate>
         <h2 className="px-4 pt-6 text-lg font-semibold">Đo vòng eo</h2>
         <p className="px-4 pt-2">
           Đo ở giữa xương sườn dưới cùng và mào chậu (xương hông), buổi sáng, sau khi thở ra bình
           thường. Đo 2 lần rồi lấy trung bình. Nên đo 2–4 tuần một lần.
         </p>
-        <List strong inset>
+        {/* Tinted and outlined: a white list on the white sheet showed no field at all. */}
+        <List strong inset outline colors={{ strongBgIos: "bg-bg" }}>
           <ListInput
             inputId="waist-cm"
             label={<label htmlFor="waist-cm">Vòng eo (cm)</label>}
@@ -93,6 +94,7 @@ export function WaistSheet({ onClose }: { onClose: () => void }) {
               }${hidden ? "" : ` (${formatNumberVi(jump.previous.cm)} cm)`}. Hãy đo lại theo hướng dẫn; nếu đúng là số trên thước, hãy xác nhận.`}</p>
               <Button
                 large
+                rounded
                 type="button"
                 className="min-h-11"
                 disabled={busy}
@@ -102,6 +104,7 @@ export function WaistSheet({ onClose }: { onClose: () => void }) {
               </Button>
               <Button
                 large
+                rounded
                 outline
                 type="button"
                 className="min-h-11"
@@ -114,7 +117,7 @@ export function WaistSheet({ onClose }: { onClose: () => void }) {
               </Button>
             </>
           ) : (
-            <Button large type="submit" className="min-h-11" disabled={cm === null || busy}>
+            <Button large rounded type="submit" className="min-h-11" disabled={cm === null || busy}>
               Lưu vòng eo
             </Button>
           )}
@@ -123,7 +126,7 @@ export function WaistSheet({ onClose }: { onClose: () => void }) {
               {error}
             </p>
           )}
-          <Button clear type="button" className="min-h-11" onClick={onClose}>
+          <Button clear rounded type="button" className="min-h-11" onClick={onClose}>
             Đóng
           </Button>
         </Block>

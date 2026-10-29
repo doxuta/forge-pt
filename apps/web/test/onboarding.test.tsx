@@ -248,7 +248,7 @@ it("sends a user with a stale no-profile flag home once the server shows a profi
 it("keeps an offline user with a no-profile flag on onboarding without asking the server", async () => {
   cacheOwner();
   localStorage.setItem(FLAG, "0");
-  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  onlineManager.setOnline(false);
   const fetchMock = mockFetch({});
   renderAt("/");
   expect(await screen.findByRole("textbox", { name: Q.age })).toBeInTheDocument();

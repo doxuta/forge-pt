@@ -6,12 +6,18 @@ import { z } from "zod";
 import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { readBody } from "../http/body.ts";
+import { rebaseTargets } from "../nutrition/targets.ts";
+
+// The formula's maintenance inputs a goal-change check cannot see: the target rows snapshot only
+// goal and rate. Weight comes from the weigh-ins; days and minutes stay out (Part 2 plan, decision 1).
+const BODY = ["sex", "birthYear", "heightCm", "jobActivity"] as const;
 
 // Bounds sit inside the table's CHECKs and numeric precision, so bad input is a 422, never a 500.
-// Height, weight (the weigh-in range) and age (14-130, as the screening) also keep the energy formulas positive and
-// the outlier reference plausible, so a typo cannot break the calorie targets downstream.
+// Height, weight (the weigh-in range) and age (18-130: the screening blocks anyone under 18, and Cài đặt
+// can edit the birth year after it) also keep the energy formulas positive and the outlier reference
+// plausible, so a typo cannot break the calorie targets downstream.
 const cm = z.number().min(10).max(300);
-const MIN_AGE = 14;
+const MIN_AGE = 18; // adults only, as the screening and the spec
 const MAX_AGE = 130; // the screening accepts ages up to 130
 
 const profileBody = (year: number) =>
@@ -49,6 +55,7 @@ export function profileRoutes(deps: AppDeps) {
     .put("/profile", requireUser(deps), async (c) => {
       const body = await readBody(c, profileBody(Number(localDate(now()).slice(0, 4))));
       if (!body.ok) return body.response;
+      const userId = c.var.user.id;
       const values = {
         ...body.data,
         waistCm: body.data.waistCm ?? null,
@@ -57,11 +64,20 @@ export function profileRoutes(deps: AppDeps) {
         gymHasAc: body.data.gymHasAc ?? null,
         updatedAt: now(),
       };
-      const [profile] = await db
-        .insert(profiles)
-        .values({ ...values, userId: c.var.user.id })
-        .onConflictDoUpdate({ target: profiles.userId, set: values })
-        .returning();
+      // One transaction: a profile saved without its new target would never be noticed again,
+      // since the next save compares against the already-saved body.
+      const profile = await db.transaction(async (tx) => {
+        const [before] = await tx.select().from(profiles).where(eq(profiles.userId, userId));
+        const [saved] = await tx
+          .insert(profiles)
+          .values({ ...values, userId })
+          .onConflictDoUpdate({ target: profiles.userId, set: values })
+          .returning();
+        // Stored values on both sides, so a height rounded by the column is not a change.
+        if (before && saved && BODY.some((k) => before[k] !== saved[k]))
+          await rebaseTargets(tx, userId, now());
+        return saved;
+      });
       return c.json({ profile });
     });
 }

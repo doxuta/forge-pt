@@ -1,5 +1,5 @@
 import { exerciseById, videoFor } from "@forge/content";
-import { useOnline } from "./OfflineBadge.tsx";
+import { useOnline } from "../lib/online.ts";
 
 /** A link out to the exercise's demo video on YouTube; nothing is embedded or downloaded. */
 export function VideoLink({ exerciseId }: { exerciseId: string }) {

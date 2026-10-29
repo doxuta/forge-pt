@@ -137,7 +137,7 @@ it("logs out: calls the API, drops the cached user and shows the login screen", 
     "/api/me": [200, { user }],
     "/api/auth/logout": [204, null],
   });
-  renderAt("/");
+  renderAt("/cai-dat");
   fireEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
   expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
   expect(localStorage.getItem(ME_STORAGE_KEY)).toBeNull();
@@ -147,7 +147,7 @@ it("logs out: calls the API, drops the cached user and shows the login screen", 
 it("finishes an offline logout before trusting the server again", async () => {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   mockFetch({}); // offline
-  renderAt("/");
+  renderAt("/cai-dat");
   fireEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
   expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
   expect(localStorage.getItem(LOGOUT_PENDING_KEY)).toBe("1");
@@ -210,7 +210,7 @@ it("links to the gym test page from Hôm nay only, not from the login screen", a
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   mockFetch({});
   renderAt("/");
-  expect(await screen.findByRole("link", { name: "Thử đồng hồ nghỉ" })).toHaveAttribute(
+  expect(await screen.findByRole("link", { name: "Đồng hồ nghỉ" })).toHaveAttribute(
     "href",
     "/thu-nghiem",
   );
@@ -218,13 +218,13 @@ it("links to the gym test page from Hôm nay only, not from the login screen", a
   mockFetch({ "/api/me": [401, {}] });
   renderAt("/dang-nhap");
   expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Thử đồng hồ nghỉ" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Đồng hồ nghỉ" })).not.toBeInTheDocument();
 });
 
 it("logs out locally even when the logout request fails offline", async () => {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify({ id: "u1", displayName: "Tài" }));
   mockFetch({}); // every request rejects: offline
-  renderAt("/");
+  renderAt("/cai-dat");
   fireEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
   expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
   expect(localStorage.getItem(ME_STORAGE_KEY)).toBeNull();
@@ -263,7 +263,7 @@ it("a /api/me answer that lands after Đăng xuất does not restore the cached 
     return new Response(null, { status: 204 }); // logout
   });
   vi.stubGlobal("fetch", fetchMock);
-  renderAt("/");
+  renderAt("/cai-dat");
   fireEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
   expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
   releaseMe();

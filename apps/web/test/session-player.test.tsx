@@ -510,6 +510,12 @@ it("beeps once when the rest reaches 0", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
   await logSet({ reps: "8", rir: "2" });
   expect(await screen.findByText("Nghỉ 02:00")).toBeInTheDocument();
+  // The repaint interval starts in a passive effect, which can trail that paint under load; time
+  // advanced before it exists never repaints. Wait on real setTimeout (not faked here): RTL's
+  // waitFor polls a faked setInterval and vi.waitFor would advance the faked clock.
+  for (let i = 0; i < 200 && vi.getTimerCount() === 0; i++)
+    await new Promise((r) => setTimeout(r, 10));
+  expect(vi.getTimerCount()).toBe(1);
 
   await act(async () => {
     vi.advanceTimersByTime(119_000);

@@ -112,3 +112,38 @@ export function parseCm(text: string): number | null {
   const n = parseKg(text);
   return n !== null && n >= 10 && n <= 300 ? n : null;
 }
+
+// The body questions, shared by the onboarding step and Cài đặt › Hồ sơ.
+export const SEX_OPTIONS = [
+  ["male", "Nam"],
+  ["female", "Nữ"],
+] as const;
+export const JOB_OPTIONS = [
+  ["sedentary", "Ngồi nhiều"],
+  ["light", "Đi lại nhẹ"],
+  ["moderate", "Vận động vừa"],
+  ["heavy", "Lao động nặng"],
+] as const;
+
+export const HEIGHT_ERROR = "Nhập số từ 100 đến 250";
+
+/** A typed height; null outside PUT /api/profile's 100–250 cm, where the energy formulas stay sane. */
+export function parseHeightCm(text: string): number | null {
+  const cm = parseCm(text);
+  return cm !== null && cm >= 100 && cm <= 250 ? cm : null;
+}
+
+/**
+ * Birth years Hồ sơ takes: adults, as the screening requires (18), up to its 130 years, by the
+ * Vietnam calendar year as the API counts age. The API alone would take ages from 14.
+ */
+export const birthYearRange = (now = new Date()) => ({
+  min: birthYearFromAge(130, now),
+  max: birthYearFromAge(18, now),
+});
+
+export function parseBirthYear(text: string, now = new Date()): number | null {
+  const t = text.trim();
+  const { min, max } = birthYearRange(now);
+  return /^\d{4}$/.test(t) && Number(t) >= min && Number(t) <= max ? Number(t) : null;
+}

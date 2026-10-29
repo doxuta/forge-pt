@@ -1,6 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Block, BlockTitle, Button, Navbar, Page } from "konsta/react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Block, Button } from "konsta/react";
 import { useEffect, useRef, useState } from "react";
+import { ChevronLeftIcon } from "../components/icons.tsx";
+import { TabPage } from "../components/TabPage.tsx";
 import {
   type AudioStatus,
   type BeepResult,
@@ -10,13 +12,14 @@ import {
   onAudioState,
   unlockAudio,
 } from "../lib/beep.ts";
+import { useOnline } from "../lib/online.ts";
 import { remainingSec } from "../lib/restTimer.ts";
 import { requestWakeLock, type WakeState } from "../lib/wakeLock.ts";
 
 export const Route = createFileRoute("/_app/thu-nghiem")({ component: GymTest });
 
-// Gym test page (Part 0): run the 90 s rest timer on a real iPhone and read the diagnostics below.
-// Lives under the `_app` layout, so it needs a login (Part 1 P1).
+// Rest timer, reached from Hôm nay and Cài đặt. The diagnostics behind "Chẩn đoán" are for the gym
+// test (docs/ops/gym-test.md) on a real iPhone. Lives under the `_app` layout, so it needs a login.
 
 type AudioSessionLike = { type: string };
 const audioSession = () =>
@@ -33,8 +36,22 @@ const wakeText = (s: WakeState) =>
         ? "không hỗ trợ"
         : `bị từ chối: ${s.slice("refused:".length)}`;
 
+// Vietnamese first; the raw state stays in brackets, as docs/ops/gym-test.md names it.
+const AUDIO_STATE: Record<string, string> = {
+  running: "đang chạy",
+  suspended: "tạm dừng",
+  interrupted: "bị ngắt",
+  closed: "đã đóng",
+};
 const audioText = (s: AudioStatus) =>
-  s === "unsupported" ? "không hỗ trợ" : s.startsWith("error:") ? `lỗi tạo: ${s.slice(6)}` : s;
+  s === "unsupported"
+    ? "không hỗ trợ"
+    : s.startsWith("error:")
+      ? `lỗi tạo: ${s.slice(6)}`
+      : `${AUDIO_STATE[s] ?? s} (${s})`;
+
+const SESSION_TYPE: Record<string, string> = { auto: "tự động", playback: "phát nhạc" };
+const sessionText = (t: string) => (SESSION_TYPE[t] ? `${SESSION_TYPE[t]} (${t})` : t);
 
 const beepText = (r: BeepResult) =>
   r === "played"
@@ -55,8 +72,11 @@ function GymTest() {
   const [playback, setPlayback] = useState(false);
   const [wake, setWake] = useState("chưa xin");
   const [audioState, setAudioState] = useState("chưa tạo");
-  const [sessionType, setSessionType] = useState(() => audioSession()?.type ?? "không hỗ trợ");
-  const [online, setOnline] = useState(() => navigator.onLine);
+  const [sessionType, setSessionType] = useState(() => {
+    const type = audioSession()?.type;
+    return type ? sessionText(type) : "không hỗ trợ";
+  });
+  const online = useOnline();
   const [visEvents, setVisEvents] = useState(0);
   const [visState, setVisState] = useState(() => document.visibilityState);
   const [lastBeep, setLastBeep] = useState("chưa có");
@@ -100,16 +120,11 @@ function GymTest() {
       setVisState(document.visibilityState);
       if (document.visibilityState === "visible") setNow(Date.now());
     };
-    const sync = () => setOnline(navigator.onLine);
     const offAudio = onAudioState((s) => setAudioState(audioText(s)));
     const offRearm = installAudioRearm();
     document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("online", sync);
-    window.addEventListener("offline", sync);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("online", sync);
-      window.removeEventListener("offline", sync);
       offAudio();
       offRearm();
       void releaseRef.current?.then((release) => release());
@@ -122,22 +137,26 @@ function GymTest() {
     const session = audioSession();
     if (session) {
       session.type = on ? "playback" : "auto";
-      setSessionType(session.type);
+      setSessionType(sessionText(session.type));
     }
   }
 
-  const rows: [string, string][] = [
-    ["Giữ sáng màn hình", wake],
-    ["AudioContext", audioState],
-    ["audioSession.type", sessionType],
-    ["Mạng", online ? "online" : "offline"],
-    ["Trang", `${visState}, ${visEvents} lần đổi hiển thị`],
-    ["Bíp gần nhất", lastBeep],
+  // [test id, label, value]
+  const rows: [string, string, string][] = [
+    ["Giữ sáng màn hình", "Giữ sáng màn hình", wake],
+    ["AudioContext", "Âm thanh (AudioContext)", audioState],
+    ["audioSession.type", "Kiểu âm thanh (audioSession)", sessionType],
+    ["Mạng", "Mạng", online ? "đang có mạng" : "mất mạng"],
+    [
+      "Trang",
+      "Trang",
+      `${visState === "visible" ? "đang hiện" : "đang ẩn"}, ${visEvents} lần đổi hiển thị`,
+    ],
+    ["Bíp gần nhất", "Bíp gần nhất", lastBeep],
   ];
 
   return (
-    <Page>
-      <Navbar title={<h1>Thử nghiệm đồng hồ nghỉ</h1>} />
+    <TabPage title="Đồng hồ nghỉ" lead="Bấm khi xong một hiệp. Hết giờ nghỉ sẽ có tiếng bíp.">
       <Block strong inset className="text-center">
         <p className="text-sm opacity-70">Nghỉ {restSec} giây</p>
         <p role="timer" className="text-7xl font-semibold tabular-nums">
@@ -148,48 +167,49 @@ function GymTest() {
           {run === null ? "Chưa bắt đầu" : resting ? "Đang nghỉ" : "Hết giờ nghỉ"}
         </p>
       </Block>
-      <Block className="space-y-3">
-        <Button large onClick={startRest}>
+      <Block>
+        <Button large rounded onClick={startRest}>
           {run === null ? "Bắt đầu" : "Xong hiệp"}
         </Button>
-        <label className="flex items-center gap-3">
-          <input
-            type="checkbox"
-            className="size-5 accent-accent"
-            checked={playback}
-            disabled={!audioSession()}
-            onChange={(e) => onPlayback(e.target.checked)}
-          />
-          Đặt audioSession = playback (có thể làm nhạc đang phát bị dừng)
-        </label>
-        <label className="flex items-center gap-3">
-          <input
-            type="checkbox"
-            className="size-5 accent-accent"
-            checked={shortRest}
-            onChange={(e) => setShortRest(e.target.checked)}
-          />
-          Nghỉ ngắn 10 giây (chỉ để thử bíp nhanh, áp dụng từ lần nghỉ sau)
-        </label>
       </Block>
-      <BlockTitle>Chẩn đoán</BlockTitle>
-      <Block strong inset>
-        <dl className="space-y-2 text-sm">
-          {rows.map(([name, value]) => (
-            <div key={name} className="flex justify-between gap-4">
-              <dt className="opacity-70">{name}</dt>
-              <dd className="text-right font-medium" data-testid={name}>
-                {value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </Block>
-      <Block>
-        <Link to="/" className="block py-2 text-center text-accent underline">
-          Về màn Hôm nay
-        </Link>
-      </Block>
-    </Page>
+      {/* Closed by default: only the gym test reads these. */}
+      <details className="group mx-safe-4 rounded-3xl bg-white px-4 shadow-sm ring-1 ring-black/5">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-3 text-[15px] font-medium [&::-webkit-details-marker]:hidden">
+          Chẩn đoán (cho bài thử ở phòng gym)
+          <ChevronLeftIcon className="size-4 shrink-0 -rotate-90 text-text/40 transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="space-y-3 border-t border-black/5 py-3 text-[15px]">
+          <label className="flex min-h-11 items-center gap-3">
+            <input
+              type="checkbox"
+              className="size-5 accent-accent"
+              checked={playback}
+              disabled={!audioSession()}
+              onChange={(e) => onPlayback(e.target.checked)}
+            />
+            Đặt audioSession = playback (có thể làm nhạc đang phát bị dừng)
+          </label>
+          <label className="flex min-h-11 items-center gap-3">
+            <input
+              type="checkbox"
+              className="size-5 accent-accent"
+              checked={shortRest}
+              onChange={(e) => setShortRest(e.target.checked)}
+            />
+            Nghỉ ngắn 10 giây (chỉ để thử bíp nhanh, áp dụng từ lần nghỉ sau)
+          </label>
+          <dl className="space-y-2 text-sm">
+            {rows.map(([id, label, value]) => (
+              <div key={id} className="flex justify-between gap-4">
+                <dt className="text-text/70">{label}</dt>
+                <dd className="text-right font-medium" data-testid={id}>
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </details>
+    </TabPage>
   );
 }

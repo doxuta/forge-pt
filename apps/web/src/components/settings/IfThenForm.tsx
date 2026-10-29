@@ -3,7 +3,9 @@ import { Block, Button, List, ListInput } from "konsta/react";
 import { type FormEvent, useEffect, useState } from "react";
 import { failureText, putJson } from "../../lib/api.ts";
 import { type IfThen, type IfThenPlans, plansQueryOptions } from "../IfThenCard.tsx";
+import { SignpostIcon } from "../icons.tsx";
 import { WhySheet } from "../WhySheet.tsx";
+import { SectionTitle } from "./SectionTitle.tsx";
 
 type Pair = { ifText: string; thenText: string };
 type Status = "idle" | "busy" | "saved" | { error: string };
@@ -24,9 +26,9 @@ export function IfThenForm() {
   const { data, isError } = useQuery(plansQueryOptions);
   return (
     <section id="ke-hoach" aria-labelledby="ke-hoach-title">
-      <h2 id="ke-hoach-title" className="px-4 pt-6 text-lg font-semibold">
+      <SectionTitle id="ke-hoach-title" Icon={SignpostIcon} tile="bg-[#6d28d9]">
         Kế hoạch “nếu… thì…”
-      </h2>
+      </SectionTitle>
       {data ? (
         <PlanFields saved={data} />
       ) : isError ? (
@@ -99,7 +101,7 @@ function PlanFields({ saved }: { saved: IfThenPlans }) {
         placeholders={["tối đó phải làm muộn", "sáng hôm sau tập buổi ngắn 25 phút"]}
       />
       <Block>
-        <Button large type="submit" disabled={status === "busy"}>
+        <Button large rounded type="submit" disabled={status === "busy"}>
           Lưu kế hoạch
         </Button>
         <p role="status" className="mt-4 text-center">
