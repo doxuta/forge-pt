@@ -28,6 +28,7 @@ import {
   HEIGHT_ID,
   ProfileFields,
   readBody,
+  WEIGHT_ID,
   WeightRow,
 } from "../components/settings/ProfileFields.tsx";
 import { ReminderSettings } from "../components/settings/ReminderSettings.tsx";
@@ -306,16 +307,21 @@ function SettingsForm({
       setRefused(true);
       setStatus({ error: `Chưa lưu. Kiểm tra lại ${bad.join(" và ")} ở mục Hồ sơ.` });
       // Lưu sits far below Hồ sơ: take the user to the first field in the way.
-      const field = bad.includes("Năm sinh") ? BIRTH_YEAR_ID : HEIGHT_ID;
-      if (bad.includes("Năm sinh") || bad.includes("Chiều cao"))
-        document.getElementById(field)?.focus();
+      const field = (
+        [
+          ["Năm sinh", BIRTH_YEAR_ID],
+          ["Chiều cao", HEIGHT_ID],
+          ["Cân nặng lúc bắt đầu", WEIGHT_ID],
+        ] as const
+      ).find(([label]) => bad.includes(label));
+      if (field) document.getElementById(field[1])?.focus();
       return;
     }
     setStatus("busy");
     try {
       // PUT /api/profile replaces the whole row; the server strips userId/updatedAt. Each page
-      // edits its own fields only; the rest go back as saved. Weight, waist and neck stay as they
-      // were: they follow the weigh-ins and the waist log.
+      // edits its own fields only; the rest go back as saved. Waist and neck stay as they were:
+      // they follow the waist log. The start weight is Hồ sơ's; the weigh-ins are never touched.
       const saved = await putJson<{ profile: Profile }>("/api/profile", {
         ...profile,
         ...parsed,
@@ -354,11 +360,7 @@ function SettingsForm({
           {part === "ho-so" && (
             <>
               <ProfileFields value={body} onChange={edit(setBody)} flagEmpty={refused} />
-              <WeightRow
-                {...weight}
-                startKg={profile.weightKg}
-                onWeigh={() => setWeighOpen(true)}
-              />
+              <WeightRow {...weight} onWeigh={() => setWeighOpen(true)} />
             </>
           )}
           {part === "muc-tieu" && (

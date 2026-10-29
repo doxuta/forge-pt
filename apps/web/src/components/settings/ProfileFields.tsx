@@ -1,4 +1,4 @@
-import { formatNumberVi, type WeighIn } from "@forge/engine";
+import { formatNumberVi, isPlausibleWeight, parseKg, type WeighIn } from "@forge/engine";
 import { List, ListButton, ListInput, ListItem } from "konsta/react";
 import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
 import {
@@ -14,46 +14,63 @@ import { Choice } from "../onboarding/Choice.tsx";
 import { ddmm } from "../WaistSheet.tsx";
 import { weighTitle } from "../WeighInSheet.tsx";
 
-/** Cài đặt › Hồ sơ as typed. Weight is not here: it follows the weigh-ins. */
+/**
+ * Cài đặt › Hồ sơ as typed. The weight here is the one typed at the start; the weigh-ins are
+ * separate and never change it.
+ */
 export type BodyText = {
   sex: Profile["sex"] | undefined;
   birthYear: string;
   height: string;
+  weight: string;
   jobActivity: Profile["jobActivity"] | undefined;
 };
-export type Body = Pick<Profile, "sex" | "birthYear" | "heightCm" | "jobActivity">;
+export type Body = Pick<Profile, "sex" | "birthYear" | "heightCm" | "weightKg" | "jobActivity">;
 
 export const bodyText = (p: Profile): BodyText => ({
   sex: p.sex,
   birthYear: p.birthYear == null ? "" : String(p.birthYear),
   height: p.heightCm == null ? "" : formatNumberVi(p.heightCm),
+  weight: p.weightKg == null ? "" : formatNumberVi(p.weightKg),
   jobActivity: p.jobActivity,
 });
+
+/** The start weight as typed ("62,5" or "62.5"); null outside the weigh-in range, as onboarding. */
+export function parseStartKg(text: string): number | null {
+  const kg = parseKg(text);
+  return kg !== null && isPlausibleWeight(kg) ? kg : null;
+}
+
+export const WEIGHT_ERROR = "Nhập số kg từ 30 đến 250, ví dụ 62,5";
 
 /** The body PUT /api/profile takes, or null with the labels of the fields in the way. */
 export function readBody(t: BodyText): { body: Body | null; bad: string[] } {
   const { sex, jobActivity } = t;
   const birthYear = parseBirthYear(t.birthYear);
   const heightCm = parseHeightCm(t.height);
+  const weightKg = parseStartKg(t.weight);
   const bad = [
     !sex && "Giới tính",
     birthYear === null && "Năm sinh",
     heightCm === null && "Chiều cao",
+    weightKg === null && "Cân nặng lúc bắt đầu",
     !jobActivity && "Công việc hằng ngày",
   ].filter((x): x is string => x !== false);
   const body =
-    sex && jobActivity && birthYear !== null && heightCm !== null
-      ? { sex, birthYear, heightCm, jobActivity }
+    sex && jobActivity && birthYear !== null && heightCm !== null && weightKg !== null
+      ? { sex, birthYear, heightCm, weightKg, jobActivity }
       : null;
   return { body, bad };
 }
 
 export const BIRTH_YEAR_ID = "profile-birth-year";
 export const HEIGHT_ID = "profile-height";
+export const WEIGHT_ID = "profile-weight";
 
 /**
- * Sex, birth year, height and job, with the options and limits of the onboarding body step. A
- * field is flagged once something is typed into it, or for every field after a refused Lưu.
+ * Sex, birth year, height, start weight and job, with the options and limits of the onboarding
+ * body step. A field is flagged once something is typed into it, or for every field after a
+ * refused Lưu.
  */
 export function ProfileFields({
   value,
@@ -68,11 +85,11 @@ export function ProfileFields({
   const bad = (text: string, ok: boolean) => !ok && (flagEmpty || text.trim() !== "");
   const input = (
     id: string,
-    field: "birthYear" | "height",
+    field: "birthYear" | "height" | "weight",
     label: string,
     ok: boolean,
     error: string,
-    extra: { inputMode: "numeric" | "decimal"; autoComplete: string },
+    extra: { inputMode: "numeric" | "decimal"; autoComplete: string; info?: string },
   ) => (
     <ListInput
       inputId={id}
@@ -113,6 +130,14 @@ export function ProfileFields({
           HEIGHT_ERROR,
           { inputMode: "decimal", autoComplete: "off" },
         )}
+        {input(
+          WEIGHT_ID,
+          "weight",
+          "Cân nặng lúc bắt đầu (kg)",
+          parseStartKg(value.weight) !== null,
+          WEIGHT_ERROR,
+          { inputMode: "decimal", autoComplete: "off", info: START_WEIGHT_NOTE },
+        )}
       </List>
       <Choice
         legend="Công việc hằng ngày"
@@ -125,13 +150,17 @@ export function ProfileFields({
   );
 }
 
+/** How the start weight differs from the daily weigh-ins, in one line under its field. */
+export const START_WEIGHT_NOTE =
+  "Chỉ dùng khi chưa có lần cân nào. Cân hằng ngày thì bấm “Nhập cân nặng hôm nay” bên dưới.";
+
 const kgText = (kg: number) => formatNumberVi(Math.round(kg * 10) / 10);
 
 /**
- * Weight, read-only: the number last typed first (as on Hôm nay), with the average under it; the
- * weight typed at the start while there is no weigh-in. It changes through the weigh-in sheet,
- * never by editing the profile. One-line captions keep the rows' height fixed while the targets
- * load (Cài đặt#ke-hoach sits below).
+ * The weigh-ins, read-only: the number last typed first (as on Hôm nay), with the average under
+ * it; nothing but the button while there is no weigh-in (the start weight is the field above). They
+ * change through the weigh-in sheet, never by editing the profile. One-line captions keep the
+ * rows' height fixed while the targets load (Cài đặt#ke-hoach sits below).
  */
 export function WeightRow({
   loading,
@@ -139,7 +168,6 @@ export function WeightRow({
   lastWeighIn,
   trendKg,
   weighIn,
-  startKg,
   onWeigh,
 }: {
   loading: boolean;
@@ -148,24 +176,23 @@ export function WeightRow({
   lastWeighIn: WeighIn | null;
   trendKg: number | null;
   weighIn: WeighIn | null;
-  startKg: number;
   onWeigh: () => void;
 }) {
   const [hidden] = useHiddenNumbers();
   const kg = (x: number) => `${shown(kgText(x), hidden)} kg`;
-  const [value, caption] = lastWeighIn
-    ? [
-        lastWeighIn.kg,
-        `${lastWeighIn.day === today ? "Lần cân hôm nay" : `Lần cân gần nhất · ${ddmm(lastWeighIn.day)}`}${lastWeighIn.status === "excluded" ? ", chưa tính vào trung bình" : ""}`,
-      ]
-    : [startKg, "Cân nặng lúc bắt đầu"];
   return (
     <List strong inset className="mt-0">
-      <ListItem
-        title="Cân nặng"
-        after={loading ? "…" : <span className="font-semibold text-text">{kg(value)}</span>}
-        footer={loading ? "Đang tải…" : caption}
-      />
+      {loading ? (
+        <ListItem title="Cân nặng" after="…" footer="Đang tải…" />
+      ) : (
+        lastWeighIn && (
+          <ListItem
+            title="Cân nặng"
+            after={<span className="font-semibold text-text">{kg(lastWeighIn.kg)}</span>}
+            footer={`${lastWeighIn.day === today ? "Lần cân hôm nay" : `Lần cân gần nhất · ${ddmm(lastWeighIn.day)}`}${lastWeighIn.status === "excluded" ? ", chưa tính vào trung bình" : ""}`}
+          />
+        )
+      )}
       {!loading && trendKg !== null && (
         <ListItem
           title="Cân nặng trung bình"
