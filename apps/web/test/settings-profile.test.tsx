@@ -273,7 +273,7 @@ it("lists Cài đặt as iOS rows with their values, then reminders, other scree
   ]);
 
   const khac = within(screen.getByRole("region", { name: "Khác" }));
-  expect(khac.getByRole("link", { name: "Thư viện “Vì sao?”" })).toHaveAttribute(
+  expect(khac.getByRole("link", { name: "Thư viện kiến thức" })).toHaveAttribute(
     "href",
     "/thu-vien",
   );

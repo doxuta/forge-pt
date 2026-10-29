@@ -38,7 +38,7 @@ export function WeeklyNote() {
           {hidden && data.by === "ai" ? NOTE_HIDDEN : data.text}
         </p>
         <button type="button" className={LINK_BUTTON} onClick={() => setWhyOpen(true)}>
-          Vì sao?
+          Tìm hiểu thêm về nhận xét tuần
         </button>
       </Panel>
       {whyOpen && (

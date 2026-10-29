@@ -18,7 +18,7 @@ it("sorts every card into five topics, and opens one from each list", async () =
   mockFetch({ "/api/me": [200, { user: OWNER }] });
   renderAt("/thu-vien");
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Thư viện “Vì sao?”" }),
+    await screen.findByRole("heading", { level: 1, name: "Thư viện kiến thức" }),
   ).toBeInTheDocument();
   const grid = screen.getByRole("list", { name: "Chủ đề" });
   const tiles = within(grid).getAllByRole("link");
@@ -45,7 +45,7 @@ it("sorts every card into five topics, and opens one from each list", async () =
   const rules = screen.getByRole("region", { name: "Forge làm thế nào" });
   for (const b of within(rules).getAllByRole("button")) expect(b.className).toContain("min-h-11");
   fireEvent.click(within(rules).getByRole("button", { name: "Đạm mỗi ngày" }));
-  let sheet = await screen.findByRole("dialog", { name: "Vì sao?" });
+  let sheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(
     within(sheet).getByRole("heading", { level: 3, name: "Đạm mỗi ngày" }),
   ).toBeInTheDocument();
@@ -61,7 +61,7 @@ it("sorts every card into five topics, and opens one from each list", async () =
   renderAt("/thu-vien?chuDe=thoi-quen");
   const reading = await screen.findByRole("region", { name: "Đọc thêm" });
   fireEvent.click(within(reading).getByRole("button", { name: "Bao lâu thì thành thói quen" }));
-  sheet = await screen.findByRole("dialog", { name: "Vì sao?" });
+  sheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(within(sheet).getByText("Bao lâu thì thành thói quen")).toBeInTheDocument();
   for (const s of explainTopic("edu.habit.time_to_form")?.sources ?? [])
     expect(within(sheet).getByText(s.citation)).toBeInTheDocument();
@@ -71,7 +71,7 @@ it("shows read-more topics under a rule card", () => {
   const { unmount } = render(
     <WhySheet reasons={[{ ruleId: "checkin.ai_comment" }]} onClose={() => {}} />,
   );
-  let sheet = screen.getByRole("dialog", { name: "Vì sao?" });
+  let sheet = screen.getByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(within(sheet).getByRole("heading", { name: "Đọc thêm" })).toBeInTheDocument();
   const summary = within(sheet).getByText("Vì sao AI không tự tính số");
   expect(summary.tagName).toBe("SUMMARY");
@@ -88,7 +88,7 @@ it("shows read-more topics under a rule card", () => {
       onClose={() => {}}
     />,
   );
-  sheet = screen.getByRole("dialog", { name: "Vì sao?" });
+  sheet = screen.getByRole("dialog", { name: "Tìm hiểu thêm" });
   const titles = [...sheet.querySelectorAll("summary")].map((x) => x.textContent);
   expect(titles[0]).toBe("AI nhận dữ liệu gì");
   expect(titles.filter((t) => t === "AI nhận dữ liệu gì")).toHaveLength(1);
@@ -98,7 +98,7 @@ it("shows read-more topics under a rule card", () => {
   const second = render(
     <WhySheet reasons={[]} topics={["edu.reminder.budget"]} onClose={() => {}} />,
   );
-  sheet = screen.getByRole("dialog", { name: "Vì sao?" });
+  sheet = screen.getByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(within(sheet).getByText("Vì sao Forge nhắc ít")).toBeInTheDocument();
   // A lone topic starts open.
   expect(within(sheet).getByText("Vì sao Forge nhắc ít").closest("details")).toHaveAttribute(
@@ -108,7 +108,7 @@ it("shows read-more topics under a rule card", () => {
   second.unmount();
 
   render(<WhySheet reasons={[]} onClose={() => {}} />);
-  sheet = screen.getByRole("dialog", { name: "Vì sao?" });
+  sheet = screen.getByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(within(sheet).getByText(/Không có điều chỉnh đặc biệt nào/)).toBeInTheDocument();
   expect(within(sheet).queryByRole("heading", { name: "Đọc thêm" })).not.toBeInTheDocument();
 });
@@ -117,6 +117,6 @@ it("links the library from Cài đặt", async () => {
   signIn();
   mockFetch({ "/api/me": [200, { user: OWNER }] });
   renderAt("/cai-dat");
-  const link = await screen.findByRole("link", { name: "Thư viện “Vì sao?”" });
+  const link = await screen.findByRole("link", { name: "Thư viện kiến thức" });
   expect(link.getAttribute("href")).toBe("/thu-vien");
 });

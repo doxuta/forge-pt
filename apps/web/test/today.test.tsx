@@ -243,7 +243,9 @@ it("keeps the Hôm nay links and buttons", async () => {
   cacheOwner();
   mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }] });
   renderAt("/");
-  expect(await screen.findByRole("button", { name: "Vì sao buổi này?" })).toBeInTheDocument();
+  expect(
+    await screen.findByRole("button", { name: "Cách Forge chọn buổi tập này" }),
+  ).toBeInTheDocument();
   // The sport log and the rest-timer test are quick actions now.
   expect(screen.getByRole("button", { name: "Ghi thể thao" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Đồng hồ nghỉ" })).toHaveAttribute("href", "/thu-nghiem");
@@ -314,9 +316,9 @@ it("invites a return after a miss and never counts misses on Hôm nay", async ()
     if (line) {
       expect(screen.getByText(line)).toBeInTheDocument();
       expect(screen.queryByText(line === ONCE_LINE ? TWICE_LINE : ONCE_LINE)).toBeNull();
-      // Its "Vì sao nên tập lại?" opens the cards of the habit reasons.
-      fireEvent.click(screen.getByRole("button", { name: "Vì sao nên tập lại?" }));
-      const sheet = await screen.findByRole("dialog", { name: "Vì sao?" });
+      // Its "Tìm hiểu thêm về việc tập lại" opens the cards of the habit reasons.
+      fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về việc tập lại" }));
+      const sheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
       expect(
         within(sheet).getByRole("heading", { name: "Buổi ngắn vẫn được tính" }),
       ).toBeInTheDocument();
@@ -330,7 +332,7 @@ it("invites a return after a miss and never counts misses on Hôm nay", async ()
     } else {
       expect(screen.queryByText(ONCE_LINE)).toBeNull();
       expect(screen.queryByText(TWICE_LINE)).toBeNull();
-      expect(screen.queryByRole("button", { name: "Vì sao nên tập lại?" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Tìm hiểu thêm về việc tập lại" })).toBeNull();
     }
     expect(document.body.textContent).not.toMatch(/lỡ \d|\d+ lần lỡ/i);
     unmount();
@@ -351,8 +353,8 @@ it("shows the if-then plan and links to set one", async () => {
   const first = renderAt("/");
   expect(await screen.findByText("Nếu 6:30 gửi xe xong thì vào tập ngay.")).toBeInTheDocument();
   expect(screen.getByText("Dự phòng: Nếu tan làm muộn thì tập 25 phút.")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Vì sao có kế hoạch này?" }));
-  const sheet = await screen.findByRole("dialog", { name: "Vì sao?" });
+  fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về kế hoạch “nếu… thì…”" }));
+  const sheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(within(sheet).getByRole("heading", { name: 'Kế hoạch "nếu… thì…"' })).toBeInTheDocument();
   first.unmount();
 
@@ -428,8 +430,8 @@ it("loads a 25-minute session on request", async () => {
   const db = openUserDb("u1");
   expect((await db.cachedPlan.get("next"))?.plan.nameVi).toBe("Thân trên A");
 
-  fireEvent.click(screen.getByRole("button", { name: "Vì sao buổi này?" }));
-  const sheet = await screen.findByRole("dialog", { name: "Vì sao?" });
+  fireEvent.click(screen.getByRole("button", { name: "Cách Forge chọn buổi tập này" }));
+  const sheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(
     within(sheet).getByRole("heading", { name: "Buổi ngắn vẫn được tính" }),
   ).toBeInTheDocument();

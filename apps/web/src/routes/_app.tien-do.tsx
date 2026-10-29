@@ -113,7 +113,7 @@ function Progress() {
                   className={LINK_BUTTON}
                   onClick={() => setWhy(pick(data.reasons, BODY_WHY))}
                 >
-                  Vì sao các chỉ số này?
+                  Tìm hiểu thêm về BMI và vòng eo
                 </button>
               </>
             )}
@@ -152,7 +152,7 @@ function Progress() {
               className={LINK_BUTTON}
               onClick={() => setWhy(pick(data.reasons, STRENGTH_WHY))}
             >
-              Vì sao kỳ vọng này?
+              Tìm hiểu thêm về tốc độ tăng sức
             </button>
           </Panel>
         </>
@@ -256,7 +256,7 @@ function WeightBody({ data, onWhy }: { data: ProgressView; onWhy: () => void }) 
             : NO_PROJECTION}
       </p>
       <button type="button" className={LINK_BUTTON} onClick={onWhy}>
-        Vì sao cân nặng trung bình?
+        Tìm hiểu thêm về cân nặng trung bình
       </button>
     </>
   );
@@ -416,10 +416,10 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
         <button
           type="button"
           className="-my-2 shrink-0 px-2 py-3 text-[15px] text-ink underline"
-          aria-label={`Vì sao? – ${lift.nameVi}`}
+          aria-label={`Tìm hiểu thêm về bài ${lift.nameVi}`}
           onClick={onWhy}
         >
-          Vì sao?
+          Tìm hiểu thêm
         </button>
       </div>
       {first && last && (

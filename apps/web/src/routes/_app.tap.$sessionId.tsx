@@ -215,7 +215,7 @@ function beatenRecord(
   return isNewRecord(prev, next) ? { ...next, previous: prev.value } : null;
 }
 
-/** "Vì sao?" for a swapped item: the swap and its recalibration, not the planned lift's reasons. */
+/** "Tìm hiểu thêm" for a swapped item: the swap and its recalibration, not the planned lift's reasons. */
 function swapReasons(view: ItemView): Reason[] {
   const swap: Reason = { ruleId: "swap.ranked" };
   if (view.kind === "plyo") return [swap, { ruleId: "plyo.block" }];
@@ -497,7 +497,7 @@ function Player({
           loadKg: to,
           from: reduceFrom,
           manual: false,
-          // Pain lowered it, not autoregulation: "Vì sao?" explains the pain light.
+          // Pain lowered it, not autoregulation: the sheet explains the pain light.
           reason:
             cur.pendingPain === null
               ? { ruleId: "pain.light" }
@@ -574,13 +574,13 @@ function Player({
                 <h2 className="text-[20px] leading-[25px] font-bold">{name}</h2>
                 <button
                   type="button"
-                  aria-label={`Vì sao? – ${name}`}
+                  aria-label={`Tìm hiểu thêm về bài ${name}`}
                   className="-my-2 shrink-0 px-2 py-3 text-ink underline"
                   onClick={() =>
                     setWhy(view.swappedFrom === null ? item.reasons : swapReasons(view))
                   }
                 >
-                  Vì sao?
+                  Tìm hiểu thêm
                 </button>
               </div>
               {isCurrent && (

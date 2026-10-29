@@ -20,7 +20,7 @@ const h1 = (name: string) => screen.findByRole("heading", { level: 1, name });
 const WITH_BACK: [path: string, title: string][] = [
   ["/tuan-nay", "Kế hoạch tuần"],
   ["/tien-do", "Tiến độ"],
-  ["/thu-vien", "Thư viện “Vì sao?”"],
+  ["/thu-vien", "Thư viện kiến thức"],
   ["/cai-dat", "Cài đặt"],
   ["/cai-dat#ke-hoach", "Kế hoạch “nếu… thì…”"],
   ["/cai-dat#ho-so", "Hồ sơ"],

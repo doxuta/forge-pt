@@ -185,7 +185,7 @@ export function CheckinBlock() {
           <p className="text-text-2">{`Lượng calo giữ cân (Forge tính từ số cân của bạn): ${kcal(data.maintenanceKcal)}.`}</p>
         )}
         <button type="button" className={LINK_BUTTON} onClick={() => setWhyOpen(true)}>
-          Vì sao calo tuần này?
+          Tìm hiểu thêm về calo tuần này
         </button>
         <button type="button" className={LINK_BUTTON} onClick={toggleHidden}>
           {hidden ? "Hiện số" : "Ẩn số"}

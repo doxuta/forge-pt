@@ -220,7 +220,7 @@ function Week() {
                       className={LINK_BUTTON}
                       onClick={() => setWhy(data.deload ? [data.deload] : [])}
                     >
-                      Vì sao tuần tập nhẹ?
+                      Tìm hiểu thêm về tuần tập nhẹ
                     </button>
                   </div>
                 )}
@@ -259,7 +259,7 @@ function Week() {
                       ])
                     }
                   >
-                    Vì sao bài chững?
+                    Tìm hiểu thêm về bài bị chững
                   </button>
                 </Panel>
               )}
@@ -279,7 +279,7 @@ function Week() {
                   ))}
                 </ul>
                 <button type="button" className={LINK_BUTTON} onClick={() => setWhy(VOLUME_WHY)}>
-                  Vì sao số hiệp này?
+                  Cách Forge chia số hiệp
                 </button>
               </Panel>
             </>

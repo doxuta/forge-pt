@@ -231,8 +231,8 @@ it("renders the evidence card and a DOI link", () => {
       onClose={() => {}}
     />,
   );
-  const sheet = screen.getByRole("dialog", { name: "Vì sao?" });
-  expect(within(sheet).getByRole("heading", { name: "Vì sao?" })).toBeInTheDocument();
+  const sheet = screen.getByRole("dialog", { name: "Tìm hiểu thêm" });
+  expect(within(sheet).getByRole("heading", { name: "Tìm hiểu thêm" })).toBeInTheDocument();
   expect(within(sheet).getByText("Tăng tạ")).toBeInTheDocument();
   expect(within(sheet).getByText(/Mức tạ tăng từ 80 kg lên 82.5 kg/)).toBeInTheDocument();
   const [link] = within(sheet).getAllByRole("link");
@@ -253,7 +253,7 @@ it("renders the evidence card and a DOI link", () => {
   ).toBeGreaterThan(0);
 });
 
-it("shows exercise-level reasons in Vì sao buổi này?", async () => {
+it("shows exercise-level reasons in Cách Forge chọn buổi tập này", async () => {
   cacheOwner();
   const double = { ruleId: "progression.double" as const, params: { from: 60, to: 62.5 } };
   const plan = planOf("upper_a", "Thân trên A", [
@@ -265,8 +265,8 @@ it("shows exercise-level reasons in Vì sao buổi này?", async () => {
   ]);
   mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan }] });
   renderAt("/");
-  fireEvent.click(await screen.findByRole("button", { name: "Vì sao buổi này?" }));
-  const sheet = screen.getByRole("dialog", { name: "Vì sao?" });
+  fireEvent.click(await screen.findByRole("button", { name: "Cách Forge chọn buổi tập này" }));
+  const sheet = screen.getByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(within(sheet).getAllByText("Tăng tạ")).toHaveLength(1);
   const [link] = within(sheet).getAllByRole("link");
   expect(link?.getAttribute("href")).toMatch(/^https:\/\/doi\.org\//);
@@ -281,8 +281,8 @@ it("names the exercises each near-identical card is about", async () => {
   ]);
   mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan }] });
   renderAt("/");
-  fireEvent.click(await screen.findByRole("button", { name: "Vì sao buổi này?" }));
-  const sheet = screen.getByRole("dialog", { name: "Vì sao?" });
+  fireEvent.click(await screen.findByRole("button", { name: "Cách Forge chọn buổi tập này" }));
+  const sheet = screen.getByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(within(sheet).getAllByText("Còn dư mấy lần (RIR)")).toHaveLength(2);
   expect(
     within(sheet).getByText("Bài: Đẩy ngực thanh đòn ghế phẳng, Kéo thanh đòn gập người"),
@@ -290,7 +290,7 @@ it("names the exercises each near-identical card is about", async () => {
   expect(within(sheet).getByText("Bài: Nâng tạ đơn sang ngang")).toBeInTheDocument();
 });
 
-it("opens an exercise's reasons from its Vì sao? on the session screen", async () => {
+it("opens an exercise's reasons from its Tìm hiểu thêm on the session screen", async () => {
   cacheOwner();
   const plan = planOf("upper_a", "Thân trên A", [
     exercise("upper_a:0", "barbell-bench-press", [{ ruleId: "rir.target", params: { rir: 2 } }]),
@@ -314,9 +314,11 @@ it("opens an exercise's reasons from its Vì sao? on the session screen", async 
   mockFetch({});
   renderAt(`/tap/${sessionId}`);
   fireEvent.click(
-    await screen.findByRole("button", { name: "Vì sao? – Đẩy ngực thanh đòn ghế phẳng" }),
+    await screen.findByRole("button", {
+      name: "Tìm hiểu thêm về bài Đẩy ngực thanh đòn ghế phẳng",
+    }),
   );
-  const sheet = screen.getByRole("dialog", { name: "Vì sao?" });
+  const sheet = screen.getByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(within(sheet).getByText("Còn dư mấy lần (RIR)")).toBeInTheDocument();
   expect(within(sheet).getByText(/Mục tiêu của bài này là còn dư 2 lần/)).toBeInTheDocument();
 });

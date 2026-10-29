@@ -141,15 +141,19 @@ const ROW = "flex min-h-11 w-full items-center gap-2 py-2.5 text-left text-[17px
 
 type Why = Pick<ComponentProps<typeof WhySheet>, "reasons" | "topics">;
 
-/** Every "Vì sao?" card the app ships, by topic, readable offline. */
+/** Every explanation card the app ships, by topic, readable offline. */
 function Library() {
   const { chuDe } = Route.useSearch();
   const topic = TOPICS.find((t) => t.key === chuDe);
   const [why, setWhy] = useState<Why | null>(null);
   return (
     <TabPage
-      title={topic ? topic.label : "Thư viện “Vì sao?”"}
-      lead={topic ? undefined : "Vì sao Forge chọn bài, chỉnh tạ và đặt chỉ tiêu ăn uống."}
+      title={topic ? topic.label : "Thư viện kiến thức"}
+      lead={
+        topic
+          ? undefined
+          : "Forge chọn bài, chỉnh tạ và đặt chỉ tiêu ăn uống thế nào, giải thích ngắn gọn."
+      }
     >
       {topic ? (
         <TopicCards topic={topic} onOpen={setWhy} />

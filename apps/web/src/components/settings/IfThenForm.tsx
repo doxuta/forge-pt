@@ -122,7 +122,7 @@ function PlanFields({ saved }: { saved: IfThenPlans }) {
           className="mx-auto block min-h-11 py-2 text-ink underline"
           onClick={() => setWhyOpen(true)}
         >
-          Vì sao có kế hoạch này?
+          Tìm hiểu thêm về kế hoạch “nếu… thì…”
         </button>
       </Block>
       {whyOpen && (

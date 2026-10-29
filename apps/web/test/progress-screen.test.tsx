@@ -82,7 +82,7 @@ function openProgress(view: ProgressView | [number, unknown] = FULL) {
 
 const region = (name: string) => screen.getByRole("region", { name });
 const sheetTitles = async () => {
-  const sheet = await screen.findByRole("dialog", { name: "Vì sao?" });
+  const sheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   return within(sheet)
     .getAllByRole("heading", { level: 3 })
     .map((h) => h.textContent);
@@ -139,7 +139,9 @@ it("draws the weight trend with a projection band and no date promise", async ()
     ),
   ).toBeInTheDocument();
   expect(document.body.textContent).not.toMatch(/vào ngày/);
-  fireEvent.click(within(weight).getByRole("button", { name: "Vì sao cân nặng trung bình?" }));
+  fireEvent.click(
+    within(weight).getByRole("button", { name: "Tìm hiểu thêm về cân nặng trung bình" }),
+  );
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "weight.trend" }).titleVi,
     explain({ ruleId: "progress.weight_band" }).titleVi,
@@ -246,7 +248,7 @@ it("shows BMI with the Vietnamese band and WHtR", async () => {
   expect(within(body).getByText("0,5")).toBeInTheDocument();
   expect(within(body).getByText("nên dưới 0,5")).toBeInTheDocument();
   expect(within(body).getByText("Vòng eo 86 cm (đo ngày 20/10)")).toBeInTheDocument();
-  fireEvent.click(within(body).getByRole("button", { name: "Vì sao các chỉ số này?" }));
+  fireEvent.click(within(body).getByRole("button", { name: "Tìm hiểu thêm về BMI và vòng eo" }));
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "body.measures" }).titleVi,
     explain({ ruleId: "body.waist" }).titleVi,
@@ -271,7 +273,9 @@ it("lists a lift's strength in plain words, next target and the expected range",
   // UX-2: the scale is labelled; UX-1: the points are drawn as dots too
   expect(chart.textContent).toBe("78,7 kg80 kg");
   expect(chart.querySelectorAll("circle")).toHaveLength(2);
-  fireEvent.click(within(strength).getByRole("button", { name: "Vì sao? – Đẩy ngực ngang" }));
+  fireEvent.click(
+    within(strength).getByRole("button", { name: "Tìm hiểu thêm về bài Đẩy ngực ngang" }),
+  );
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "progression.double" }).titleVi,
     explain({ ruleId: "progress.e1rm_trend" }).titleVi,
@@ -307,7 +311,9 @@ it("explains the strength range and says when the next load is still to find", a
       "Với trình độ của bạn, sức nâng thường tăng khoảng 0–1,5% mỗi 4 tuần nếu tập đều. Mỗi người một khác.",
     ),
   ).toBeInTheDocument();
-  fireEvent.click(within(strength).getByRole("button", { name: "Vì sao kỳ vọng này?" }));
+  fireEvent.click(
+    within(strength).getByRole("button", { name: "Tìm hiểu thêm về tốc độ tăng sức" }),
+  );
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "progress.strength_range" }).titleVi,
     explain({ ruleId: "progress.cut_expectation" }).titleVi,

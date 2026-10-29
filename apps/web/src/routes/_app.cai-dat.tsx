@@ -194,7 +194,7 @@ function OtherScreens() {
         Khác
       </SectionTitle>
       <List strong inset>
-        <Row to="/thu-vien" title="Thư viện “Vì sao?”" Icon={BookIcon} tone="streak" />
+        <Row to="/thu-vien" title="Thư viện kiến thức" Icon={BookIcon} tone="streak" />
         <Row to="/thu-nghiem" title="Đồng hồ nghỉ" Icon={TimerIcon} tone="kcal" />
       </List>
     </section>

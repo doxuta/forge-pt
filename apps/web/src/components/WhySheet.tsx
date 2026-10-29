@@ -57,9 +57,9 @@ export function WhySheet({
     ...new Set([...topics, ...cards.flatMap(([, c]) => READ_MORE.get(c.reason.ruleId) ?? [])]),
   ].flatMap((id) => explainTopic(id) ?? []);
   return (
-    <ModalSheet label="Vì sao?" onClose={onClose}>
+    <ModalSheet label="Tìm hiểu thêm" onClose={onClose}>
       <div className="max-h-[85vh] overflow-y-auto">
-        <SheetTitle>Vì sao?</SheetTitle>
+        <SheetTitle>Tìm hiểu thêm</SheetTitle>
         <Block className="mt-3 space-y-5">
           {cards.length === 0 && readMore.length === 0 && (
             <p>Không có điều chỉnh đặc biệt nào, mọi thứ theo kế hoạch thường lệ.</p>

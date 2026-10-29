@@ -78,7 +78,7 @@ export function SetRow({
               <span>{`Đã chỉnh ${formatKg(adjustedFrom)} → ${formatKg(loadKg)} kg`}</span>{" "}
               <button
                 type="button"
-                aria-label={`Vì sao? – hiệp ${index + 1}`}
+                aria-label={`Cách chỉnh tạ – hiệp ${index + 1}`}
                 className="-my-2 px-2 py-3 text-ink underline"
                 onClick={() =>
                   onWhy?.([
@@ -89,7 +89,7 @@ export function SetRow({
                   ])
                 }
               >
-                Vì sao?
+                Cách chỉnh tạ
               </button>
             </p>
           )}

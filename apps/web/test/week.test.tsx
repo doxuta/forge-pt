@@ -103,8 +103,8 @@ it("shows fractional sets against the band", async () => {
   openWeek();
   expect(await screen.findByText("Ngực")).toBeInTheDocument();
   expect(screen.getByText("11 hiệp (đã tập 5) · nên 10–16")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Vì sao số hiệp này?" }));
-  expect(await screen.findByRole("dialog", { name: "Vì sao?" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Cách Forge chia số hiệp" }));
+  expect(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" })).toBeInTheDocument();
 });
 
 it("counts this week's sessions against the plan, as Hôm nay does (review RR-3)", async () => {
@@ -195,8 +195,10 @@ it("shows this week's calorie change and undoes it", async () => {
   expect(screen.queryByRole("button", { name: "Hoàn tác" })).not.toBeInTheDocument();
   // AWC-1/RC-1: no "Đang hiệu chỉnh", no "gần như không đổi" from last week's row
   expect(checkin().textContent).not.toMatch(/Đang hiệu chỉnh|gần như không đổi|Kiểm tra lại/);
-  fireEvent.click(within(checkin()).getByRole("button", { name: "Vì sao calo tuần này?" }));
-  const dialog = await screen.findByRole("dialog", { name: "Vì sao?" });
+  fireEvent.click(
+    within(checkin()).getByRole("button", { name: "Tìm hiểu thêm về calo tuần này" }),
+  );
+  const dialog = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(dialog.textContent).not.toMatch(/chưa đủ dữ liệu cân|23\/11/);
   fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
   for (const b of within(checkin()).getAllByRole("button")) {
@@ -444,22 +446,22 @@ it("says the target was kept when the check-in is on track", async () => {
   expect(
     await screen.findByText("Chỉ tiêu tính lại gần như không đổi nên Forge giữ 2.360 kcal."),
   ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Vì sao calo tuần này?" }));
-  expect(await screen.findByRole("dialog", { name: "Vì sao?" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về calo tuần này" }));
+  expect(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" })).toBeInTheDocument();
 });
 
 it("explains the check-in with its own reasons only", async () => {
   openWeek();
-  fireEvent.click(await screen.findByRole("button", { name: "Vì sao calo tuần này?" }));
-  const dialog = await screen.findByRole("dialog", { name: "Vì sao?" });
+  fireEvent.click(await screen.findByRole("button", { name: "Tìm hiểu thêm về calo tuần này" }));
+  const dialog = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(within(dialog).getAllByRole("heading", { level: 3 })).toHaveLength(1);
 });
 
 it("shows the deload week with its reason", async () => {
   openWeek({ "/api/week": [200, { ...WEEK, deload: { ruleId: "deload.scheduled" } }] });
   expect(await screen.findByText("Tuần tập nhẹ")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Vì sao tuần tập nhẹ?" }));
-  const dialog = await screen.findByRole("dialog", { name: "Vì sao?" });
+  fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về tuần tập nhẹ" }));
+  const dialog = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(
     within(dialog).getByText(explain({ ruleId: "deload.scheduled" }).titleVi),
   ).toBeInTheDocument();
@@ -494,10 +496,10 @@ it("keeps the check-in when there is no program yet (409) and says what to do (A
   expect(screen.queryByText("Cần mạng để xem kế hoạch tuần.")).not.toBeInTheDocument();
 });
 
-it("opens the check-in's Vì sao sheet above the rest of the page (RB-2)", async () => {
+it("opens the check-in's Tìm hiểu thêm sheet above the rest of the page (RB-2)", async () => {
   openWeek();
-  fireEvent.click(await screen.findByRole("button", { name: "Vì sao calo tuần này?" }));
-  const dialog = await screen.findByRole("dialog", { name: "Vì sao?" });
+  fireEvent.click(await screen.findByRole("button", { name: "Tìm hiểu thêm về calo tuần này" }));
+  const dialog = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   // A Konsta Block is "z-10 relative": a sheet inside one is painted under the later Blocks.
   expect(dialog.closest(".k-block")).toBeNull();
 });
@@ -617,8 +619,8 @@ it("lists stalled main lifts with what the next session does", async () => {
   expect(
     within(section).getByText("Squat: đi ngang khi đang giảm cân, Forge giữ mức tạ."),
   ).toBeInTheDocument();
-  fireEvent.click(within(section).getByRole("button", { name: "Vì sao bài chững?" }));
-  const dialog = await screen.findByRole("dialog", { name: "Vì sao?" });
+  fireEvent.click(within(section).getByRole("button", { name: "Tìm hiểu thêm về bài bị chững" }));
+  const dialog = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(within(dialog).getAllByRole("heading", { level: 3 })).toHaveLength(2);
 });
 
@@ -697,8 +699,8 @@ it("shows the weekly note under the calorie block and hides it with Ẩn số", 
   expect(await screen.findByRole("heading", { name: "Nhận xét tuần" })).toBeInTheDocument();
   expect(within(note()).getByText(AI_NOTE.text)).toBeInTheDocument();
   expect(checkin().compareDocumentPosition(note()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  fireEvent.click(within(note()).getByRole("button", { name: "Vì sao?" }));
-  const dialog = await screen.findByRole("dialog", { name: "Vì sao?" });
+  fireEvent.click(within(note()).getByRole("button", { name: "Tìm hiểu thêm về nhận xét tuần" }));
+  const dialog = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(within(dialog).getAllByRole("heading", { level: 3 })).toHaveLength(1);
   expect(dialog.closest(".k-block")).toBeNull();
   fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
@@ -725,7 +727,9 @@ it("never blocks the check-in on the note", async () => {
     pathOf(input) === "/api/checkin/note" ? new Promise<Response>(() => {}) : reply!(input, init),
   );
   expect(await screen.findByRole("group", { name: QUESTION })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Vì sao calo tuần này?" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Tìm hiểu thêm về calo tuần này" }),
+  ).toBeInTheDocument();
   await waitFor(() => expect(calledPaths(fetchMock)).toContain("/api/checkin/note"));
   expect(screen.queryByRole("region", { name: "Nhận xét tuần" })).not.toBeInTheDocument();
 
@@ -735,7 +739,9 @@ it("never blocks the check-in on the note", async () => {
     "/api/checkin/note": [500, { error: "http_error" }],
   });
   expect(await screen.findByRole("group", { name: QUESTION })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Vì sao calo tuần này?" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Tìm hiểu thêm về calo tuần này" }),
+  ).toBeInTheDocument();
   await waitFor(() => expect(calledPaths(failing)).toContain("/api/checkin/note"));
   expect(screen.queryByRole("region", { name: "Nhận xét tuần" })).not.toBeInTheDocument();
   expect(screen.queryByText(/Máy chủ đang lỗi/)).not.toBeInTheDocument();

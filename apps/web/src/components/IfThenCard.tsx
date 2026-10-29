@@ -68,7 +68,7 @@ export function IfThenCard() {
                 className="block min-h-11 text-ink underline"
                 onClick={() => setWhy(missed.reasons)}
               >
-                Vì sao nên tập lại?
+                Tìm hiểu thêm về việc tập lại
               </button>
             </>
           )}
@@ -85,7 +85,7 @@ export function IfThenCard() {
                 className="mt-1 block min-h-11 text-ink underline"
                 onClick={() => setWhy(IF_THEN_WHY)}
               >
-                Vì sao có kế hoạch này?
+                Tìm hiểu thêm về kế hoạch “nếu… thì…”
               </button>
             </div>
           )}

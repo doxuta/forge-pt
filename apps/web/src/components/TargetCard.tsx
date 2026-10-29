@@ -172,7 +172,7 @@ export function TargetCard() {
           ))}
         </div>
         <button type="button" className={`mt-2 ${LINK_BUTTON}`} onClick={() => setWhyOpen(true)}>
-          Vì sao chỉ tiêu này?
+          Cách Forge tính chỉ tiêu hôm nay
         </button>
       </Panel>
       {whyOpen && (

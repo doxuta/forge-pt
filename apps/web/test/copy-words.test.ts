@@ -216,3 +216,16 @@ it("uses plain Vietnamese in every string a user can see", () => {
   const all = files().flatMap((f) => offences(f, readFileSync(ROOT + f, "utf8")));
   expect(all).toEqual([]);
 });
+
+it("opens explanations with plain links, never a bare “Vì sao …?” question", () => {
+  // The owner found "Vì sao cân nặng trung bình?" hard to read; links say what they open instead,
+  // e.g. "Tìm hiểu thêm về cân nặng trung bình" or "Cách Forge chọn buổi tập này".
+  const found = files()
+    .filter((f) => f.startsWith("apps/web/src/"))
+    .flatMap((f) =>
+      pieces(readFileSync(ROOT + f, "utf8"))
+        .filter(({ text }) => /Vì sao[^.!]*\?/u.test(text.normalize("NFC")))
+        .map(({ text, line }) => `${f}:${line}: «${text.trim()}»`),
+    );
+  expect(found).toEqual([]);
+});

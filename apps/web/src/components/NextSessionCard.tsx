@@ -386,7 +386,7 @@ function PlanCard({
           className="mt-2 block min-h-11 w-full py-2 text-center text-white underline"
           onClick={() => setWhyOpen(true)}
         >
-          Vì sao buổi này?
+          Cách Forge chọn buổi tập này
         </button>
         {savedAt !== null && (
           <p className="text-center text-[13px]">{`Kế hoạch đã lưu lúc ${HH_MM.format(savedAt)}`}</p>

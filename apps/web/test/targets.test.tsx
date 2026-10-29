@@ -225,8 +225,8 @@ it("never says 'Tuần này' on Hôm nay", async () => {
     await screen.findByText("Chỉ tiêu mới từ thứ Hai: 2.240 kcal (trước 2.360 kcal)."),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Tuần này/)).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Vì sao chỉ tiêu này?" }));
-  expect(await screen.findByRole("dialog", { name: "Vì sao?" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Cách Forge tính chỉ tiêu hôm nay" }));
+  expect(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" })).toBeInTheDocument();
   expect(screen.queryByText(/Tuần này/)).toBeNull();
 });
 
@@ -377,7 +377,7 @@ it("shows a save failure", async () => {
   ).toBeInTheDocument();
 });
 
-it("hides the user's own calorie and kg numbers, also inside Vì sao", async () => {
+it("hides the user's own calorie and kg numbers, also inside Tìm hiểu thêm", async () => {
   openToday([
     200,
     {
@@ -393,8 +393,8 @@ it("hides the user's own calorie and kg numbers, also inside Vì sao", async () 
   fireEvent.click(screen.getByRole("button", { name: "Ẩn số" }));
   expect(card().textContent).not.toMatch(/\d/);
   expect(screen.getByRole("button", { name: "Hiện số" })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Vì sao chỉ tiêu này?" }));
-  const dialog = await screen.findByRole("dialog", { name: "Vì sao?" });
+  fireEvent.click(screen.getByRole("button", { name: "Cách Forge tính chỉ tiêu hôm nay" }));
+  const dialog = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(dialog.textContent).toContain("Lượng calo giữ cân");
   expect(dialog.textContent).not.toMatch(/2\.?801|2\.?710|2\.?810|1\.?750|1,6/);
   expect(dialog.textContent).toContain("480 kcal");
