@@ -403,6 +403,32 @@ it("swaps a stalled item to its top substitute and recalibrates it", () => {
   expect(first.sets.every((x) => x.loadKg === null && x.targetRir === 3)).toBe(true);
 });
 
+it.each([
+  ["ul4", "upper_a", "upper_a:3"],
+  ["ulppl5", "upper", "upper:3"],
+] as const)(
+  "CODE-4: a %s/%s swap takes the stalled lift out of the session and leaves the secondary press alone",
+  (templateKey, slotKey, secondary) => {
+    const s = buildSession(
+      base({
+        templateKey,
+        slotKey,
+        minutesAvailable: 60,
+        stallActions: new Map([[`${slotKey}:0`, "swap"]]),
+        lastExerciseForItem: new Map([
+          [`${slotKey}:0`, "barbell-bench-press"],
+          [secondary, "dumbbell-bench-press"],
+        ]),
+        lastPerformance: new Map([["barbell-bench-press", holdBench(52.5)]]),
+      }),
+    );
+    const ids = new Map(s.exercises.map((e) => [e.itemKey, e.exerciseId]));
+    expect([...ids.values()]).not.toContain("barbell-bench-press");
+    expect(ids.get(secondary)).toBe("dumbbell-bench-press");
+    expect(ids.get(`${slotKey}:0`)).not.toBe("dumbbell-bench-press");
+  },
+);
+
 it("cuts a stalled lift by 10% once, but not in a deload week", () => {
   const input = base({
     lastPerformance: new Map([["barbell-bench-press", holdBench(100)]]),

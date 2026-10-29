@@ -143,9 +143,16 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     let ex = picked;
     let swapped = false;
     if (deloadReason === null && input.stallActions.get(itemKey) === "swap") {
-      const sub = rankSubstitutes(ex, input.catalog, ctx, input.catalog.length)
+      // The stalled lift leaves the session (audit CODE-4), and a substitute that is a later item's
+      // own exercise is taken only when nothing else is left, so the swap does not just trade places.
+      used.add(picked.id);
+      const reserved = new Set(
+        slot.items.map((_, j) => input.lastExerciseForItem.get(`${slotKey}:${j}`)).slice(i + 1),
+      );
+      const subs = rankSubstitutes(ex, input.catalog, ctx, input.catalog.length)
         .map((s) => byId.get(s.exerciseId))
-        .find((s) => s !== undefined && !used.has(s.id));
+        .filter((s): s is Exercise => s !== undefined && !used.has(s.id));
+      const sub = subs.find((s) => !reserved.has(s.id)) ?? subs[0];
       if (sub) {
         ex = sub;
         swapped = true;
