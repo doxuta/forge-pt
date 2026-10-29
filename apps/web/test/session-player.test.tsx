@@ -74,10 +74,16 @@ async function seed(plan: PlannedSession) {
   return { db, sessionId };
 }
 
-async function open(plan: PlannedSession) {
+/** Opens the workout screen on one exercise's page (the first by default). */
+async function open(plan: PlannedSession, bai: string | null = plan.exercises[0]?.itemKey ?? null) {
   const seeded = await seed(plan);
-  const rendered = renderAt(`/tap/${seeded.sessionId}`);
-  await screen.findByRole("heading", { name: "Thân trên A" });
+  const rendered = renderAt(
+    `/tap/${seeded.sessionId}${bai ? `?bai=${encodeURIComponent(bai)}` : ""}`,
+  );
+  const first = plan.exercises.find((e) => e.itemKey === bai) ?? plan.exercises[0];
+  await screen.findByRole("heading", {
+    name: bai && first ? nameOf(first.exerciseId) : "Thân trên A",
+  });
   return { ...seeded, ...rendered };
 }
 
@@ -472,19 +478,62 @@ it("keeps pain picked just before a fast Xong hiệp", async () => {
   });
 });
 
-it("counts the exercises at the top and marks a done set", async () => {
-  await open(planOf([item(BENCH, sets(2, 2, 80))]));
-  expect(screen.getByText("0/1 bài xong")).toBeInTheDocument();
-  // A large title under a transparent bar whose background is the page colour, so scrolled sets
+it("lists the exercises with what is done, and an exercise page marks a done set", async () => {
+  await open(
+    planOf([item(BENCH, sets(2, 2, 80)), item(DB_BENCH, sets(1, 2, 30), { itemKey: "upper_a:1" })]),
+    null,
+  );
+  expect(screen.getByText(/^0\/2 bài xong · \d+ phút$/)).toBeInTheDocument();
+  // A large title under a transparent bar whose background is the page colour, so scrolled rows
   // fade under the scroll edge instead of showing under the clock (review RR-5).
   expect(screen.getByRole("heading", { level: 1 })).toHaveClass("t-large");
   expect(document.querySelector(".k-navbar .bg-bg")).not.toBeNull();
+  // One row per exercise: what it asks, no editor and no prominent button on the overview.
+  expect(screen.getByText("2 hiệp · 6–10 lần · 80 kg")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Xong hiệp" })).not.toBeInTheDocument();
+  expect(screen.getByText("Bấm vào một bài để xem cách làm và ghi hiệp.")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: `Mở bài ${nameOf(BENCH)}` }));
+  await screen.findByRole("heading", { name: nameOf(BENCH) });
   type(repsInput(), "8");
   pickRir("2");
   fireEvent.click(doneButton());
   const done = await screen.findByText("Xong: 80 kg × 8 · còn dư 2 lần");
   // A filled check before the text.
   expect(done.closest("button")?.querySelector("svg.text-training")).not.toBeNull();
+
+  // Back on the overview the exercise shows its progress: 1 of 2 sets.
+  fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
+  expect(await screen.findByText("1/2")).toBeInTheDocument();
+});
+
+it("ticks an exercise done from the overview, and takes the tick back", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]), null);
+  const tick = screen.getByRole("button", { name: `Xong bài – ${nameOf(BENCH)}` });
+  expect(tick).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(tick);
+  await waitFor(() => expect(tick).toHaveAttribute("aria-pressed", "true"));
+  expect(screen.getByText(/^1\/1 bài xong/)).toBeInTheDocument();
+  await waitFor(async () =>
+    expect((await db.activeSession.get("current"))?.ticks).toEqual({ "upper_a:0": true }),
+  );
+  fireEvent.click(tick);
+  await waitFor(() => expect(tick).toHaveAttribute("aria-pressed", "false"));
+});
+
+it("moves on to the next set of the same exercise when an exercise further down is logged", async () => {
+  const { db } = await open(
+    planOf([item(BENCH, sets(2, 2, 80)), item(DB_BENCH, sets(2, 2, 30), { itemKey: "upper_a:1" })]),
+    "upper_a:1",
+  );
+  await logSet({ kg: "30", reps: "8", rir: "2" });
+  await waitForSetLogs(db, 1);
+  // Set 2 of the same exercise is the open one, not the first set of the first exercise.
+  await screen.findByText("Xong: 30 kg × 8 · còn dư 2 lần");
+  expect(screen.getByRole("heading", { name: nameOf(DB_BENCH) })).toBeInTheDocument();
+  expect(doneButton()).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^Hiệp 2/ })).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("button", { name: /^Hiệp 1/ })).toHaveAttribute("aria-expanded", "false");
 });
 
 it("hides kg for bodyweight lifts and kg and RIR for plyometrics", async () => {
@@ -508,6 +557,9 @@ it("hides kg for bodyweight lifts and kg and RIR for plyometrics", async () => {
   await logSet({ reps: "5" });
   await waitForSetLogs(db, 1);
 
+  // The next exercise, from the overview.
+  fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
+  fireEvent.click(await screen.findByRole("button", { name: `Mở bài ${nameOf(PUSH_UP)}` }));
   await screen.findByRole("group", { name: "Còn làm thêm được mấy lần?" });
   expect(screen.queryByLabelText("Tạ (kg)")).not.toBeInTheDocument();
   expect(screen.queryByText(/Chưa có mức tạ/)).not.toBeInTheDocument();
@@ -549,8 +601,11 @@ it("beeps once when the rest reaches 0", async () => {
 it("keeps the rest timer and the emergency stop in a bar fixed to the bottom", async () => {
   const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
   // Mid-set controls are at least 44 pt tall.
-  for (const name of ["Đổi bài", "Báo đau", "0", "5+"])
+  for (const name of ["0", "5+"])
     expect(screen.getByRole("button", { name })).toHaveClass("min-h-11");
+  // The top bar's glass controls are 44 pt too.
+  for (const name of ["Đổi bài", "Báo đau"])
+    expect(screen.getByRole("button", { name })).toHaveClass("size-11");
   await logSet({ reps: "8", rir: "2" });
   await waitForSetLogs(db, 1);
 
@@ -565,7 +620,7 @@ it("keeps the rest timer and the emergency stop in a bar fixed to the bottom", a
 it("lifts the root toasts above the bar while the session screen is open", async () => {
   const { unmount } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
   const offset = () => document.documentElement.style.getPropertyValue("--toast-offset");
-  expect(offset()).toContain("9rem");
+  expect(offset()).toContain("72px");
   const toasts = screen.getByText("Dừng khẩn cấp").ownerDocument.querySelector(".z-35.fixed");
   expect(toasts?.className).toContain("bottom-[var(--toast-offset,0px)]");
   unmount();
@@ -657,11 +712,10 @@ it("holds a wake lock while the session screen is open", async () => {
   });
   const refused = renderAt(`/tap/${sessionId}`);
   expect(await screen.findByRole("heading", { name: "Thân trên A" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Xong hiệp" })).toBeInTheDocument();
   refused.unmount();
 
   vi.stubGlobal("navigator", { onLine: true });
   renderAt(`/tap/${sessionId}`);
   expect(await screen.findByRole("heading", { name: "Thân trên A" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Xong hiệp" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: `Mở bài ${nameOf(BENCH)}` })).toBeInTheDocument();
 });

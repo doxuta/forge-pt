@@ -1,6 +1,7 @@
 import { formatNumberVi as formatKg, type PlannedSet, type Reason } from "@forge/engine";
-import { Button, List, ListInput, Segmented, SegmentedButton } from "konsta/react";
+import { Button, List, Segmented, SegmentedButton } from "konsta/react";
 import { CheckCircleFillIcon, CircleIcon } from "./icons.tsx";
+import { FieldRow } from "./ui.tsx";
 
 /** "external" shows kg and RIR, "bodyweight" hides kg, "plyo" hides kg and RIR. */
 export type LoadKind = "external" | "bodyweight" | "plyo";
@@ -137,32 +138,31 @@ function SetInputs({
   const needsRir = kind === "external" && value.rir === null;
   const hintId = `rir-hint-${index}`;
   return (
-    <div className="mt-2">
+    // data-editor: the screen scrolls the Save button into view above the fixed bar (the margin).
+    <div data-editor className="mt-2 scroll-mb-[calc(72px+max(8px,env(safe-area-inset-bottom)))]">
       <List strong inset className="my-2" colors={{ strongBgIos: "bg-card-2" }}>
         {kind === "external" && (
-          <ListInput
-            inputId={`kg-${index}`}
-            label={<label htmlFor={`kg-${index}`}>Tạ (kg)</label>}
+          <FieldRow
+            id={`kg-${index}`}
+            label="Tạ (kg)"
             // Never type="number": Safari empties "62,5". parseKg reads both "," and ".".
             type="text"
             inputMode="decimal"
             autoComplete="off"
+            placeholder="0"
             value={value.kg}
-            onChange={(e: { target: HTMLInputElement }) =>
-              onChange({ ...value, kg: e.target.value })
-            }
+            onChange={(e) => onChange({ ...value, kg: e.target.value })}
           />
         )}
-        <ListInput
-          inputId={`reps-${index}`}
-          label={<label htmlFor={`reps-${index}`}>Số lần</label>}
+        <FieldRow
+          id={`reps-${index}`}
+          label="Số lần"
           type="text"
           inputMode="numeric"
           autoComplete="off"
+          placeholder="0"
           value={value.reps}
-          onChange={(e: { target: HTMLInputElement }) =>
-            onChange({ ...value, reps: e.target.value })
-          }
+          onChange={(e) => onChange({ ...value, reps: e.target.value })}
         />
       </List>
       {kind !== "plyo" && (

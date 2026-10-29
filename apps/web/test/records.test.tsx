@@ -66,15 +66,30 @@ async function open(plan: PlannedSession, records: PersonalBest[]) {
   await db.activeSession.put(active, "current");
   await db.records.bulkPut(records);
   const fetchMock = mockFetch({}); // the gym has no signal: every request fails
-  renderAt(`/tap/${active.sessionId}`);
-  await screen.findByRole("heading", { name: "Thân trên A" });
+  const first = plan.exercises[0];
+  renderAt(`/tap/${active.sessionId}?bai=${encodeURIComponent(first?.itemKey ?? "")}`);
+  await screen.findByRole("heading", { name: exerciseById(first?.exerciseId ?? "")?.nameVi });
   return { db, fetchMock };
 }
 
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
-async function logSet(db: ReturnType<typeof openUserDb>, v: { kg?: string; reps: string }) {
+/** Back to the overview of the session: the one place with Kết thúc. */
+const toOverview = async () => {
+  fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
+  await screen.findByRole("heading", { name: "Thân trên A" });
+};
+
+async function logSet(
+  db: ReturnType<typeof openUserDb>,
+  v: { kg?: string; reps: string; ex?: string },
+) {
+  if (v.ex) {
+    await toOverview();
+    fireEvent.click(await screen.findByRole("button", { name: `Mở bài ${nameOf(v.ex)}` }));
+    await screen.findByRole("heading", { name: nameOf(v.ex) });
+  }
   const before = (await db.activeSession.get("current"))?.logs.length ?? 0;
   if (v.kg !== undefined) type("Tạ (kg)", v.kg);
   type("Số lần", v.reps);
@@ -93,6 +108,7 @@ const card = () => screen.queryByText(/^Kỷ lục mới:/);
 
 /** Finishes the session through the FinishSheet and waits until it is gone. */
 async function finish(db: ReturnType<typeof openUserDb>) {
+  await toOverview();
   fireEvent.click(screen.getByRole("button", { name: "Kết thúc buổi" }));
   // Asked first, so a stray tap never ends the session.
   fireEvent.click(screen.getByRole("button", { name: "Kết thúc và lưu" }));
@@ -140,6 +156,7 @@ it("celebrates a new e1RM offline, once, lists it when finishing and keeps it", 
   expect(card()).not.toBeInTheDocument();
   expect((await db.activeSession.get("current"))?.newRecords).toHaveLength(1);
 
+  await toOverview();
   fireEvent.click(screen.getByRole("button", { name: "Kết thúc buổi" }));
   // Asked first, so a stray tap never ends the session.
   fireEvent.click(screen.getByRole("button", { name: "Kết thúc và lưu" }));
@@ -176,7 +193,7 @@ it("stores every exercise's session best when finishing offline, celebrated or n
   expect(await screen.findByText(/^Kỷ lục mới:/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
   await logSet(db, { kg: "70,25", reps: "8" }); // 93,67: under 0,5 kg more, not celebrated
-  await logSet(db, { reps: "12" }); // push-ups, no stored record: a first time
+  await logSet(db, { reps: "12", ex: PUSH_UP }); // push-ups, no stored record: a first time
   expect(card()).not.toBeInTheDocument();
   await finish(db);
   await waitFor(async () =>
@@ -258,6 +275,7 @@ it("does not celebrate an exercise without a stored record", async () => {
   expect(card()).not.toBeInTheDocument();
   expect((await db.activeSession.get("current"))?.newRecords ?? []).toEqual([]);
 
+  await toOverview();
   fireEvent.click(screen.getByRole("button", { name: "Kết thúc buổi" }));
   // Asked first, so a stray tap never ends the session.
   fireEvent.click(screen.getByRole("button", { name: "Kết thúc và lưu" }));
@@ -277,7 +295,7 @@ it("words load and reps records in kg and lần", async () => {
   expect(
     await screen.findByText(`Kỷ lục mới: ${nameOf(PEC_DECK)} — 42,5 kg (trước 40 kg)`),
   ).toBeInTheDocument();
-  await logSet(db, { reps: "12" });
+  await logSet(db, { reps: "12", ex: PUSH_UP });
   expect(
     await screen.findByText(`Kỷ lục mới: ${nameOf(PUSH_UP)} — 12 lần (trước 10 lần)`),
   ).toBeInTheDocument();

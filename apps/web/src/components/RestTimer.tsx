@@ -1,4 +1,3 @@
-import { Button } from "konsta/react";
 import { useEffect, useRef, useState } from "react";
 import { beep } from "../lib/beep.ts";
 import { mmss, remainingSec } from "../lib/restTimer.ts";
@@ -44,13 +43,18 @@ export function RestTimer({
 
   if (over) return null;
   return (
-    <div ref={boxRef} tabIndex={-1} className="flex items-center gap-3 outline-none">
-      <p role="timer" className="flex-1 t-metric-xl">
+    <div ref={boxRef} tabIndex={-1} className="flex min-w-0 items-center gap-3 outline-none">
+      <p role="timer" className="t-head num">
         {`Nghỉ ${mmss(left)}`}
       </p>
-      <Button rounded clear inline className="min-h-11" onClick={onSkip}>
-        Bỏ qua nghỉ
-      </Button>
+      <button
+        type="button"
+        aria-label="Bỏ qua nghỉ"
+        className="min-h-11 px-1 t-body text-ink"
+        onClick={onSkip}
+      >
+        Bỏ qua
+      </button>
     </div>
   );
 }

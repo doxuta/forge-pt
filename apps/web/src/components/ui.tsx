@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ListItem } from "konsta/react";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
+import { ChevronRightIcon } from "./icons.tsx";
 
 /**
  * A data group's name. The five old names fold into the three system hues (spec D2): kcal and
@@ -217,5 +218,27 @@ export function FieldRow({
         />
       }
     />
+  );
+}
+
+/**
+ * One navigation row in a card of its own (a chevron at the right): "Tìm hiểu thêm …" and the like.
+ * `sheet` puts the card on the sheet's own card colour. Text colour, never the tint.
+ */
+export function LinkRow({
+  sheet = false,
+  className = "",
+  children,
+  ...rest
+}: ComponentProps<"button"> & { sheet?: boolean }) {
+  return (
+    <div className={`rows ${sheet ? "bg-sheet-card!" : ""} ${className}`}>
+      <div>
+        <button type="button" className="row" {...rest}>
+          <span className="min-w-0 flex-1">{children}</span>
+          <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
+        </button>
+      </div>
+    </div>
   );
 }

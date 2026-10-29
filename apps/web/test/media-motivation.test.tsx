@@ -41,7 +41,10 @@ const planOf = (exercises: PlannedExercise[]): PlannedSession => ({
   reasons: [],
 });
 
-async function openSession(plan: PlannedSession) {
+async function openSession(
+  plan: PlannedSession,
+  bai: string | null = plan.exercises[0]?.itemKey ?? null,
+) {
   cacheOwner();
   const sessionId = crypto.randomUUID();
   const active: ActiveSession = {
@@ -58,21 +61,17 @@ async function openSession(plan: PlannedSession) {
   };
   await openUserDb("u1").activeSession.put(active, "current");
   mockFetch({}); // the gym has no signal
-  const rendered = renderAt(`/tap/${sessionId}`);
-  await screen.findByRole("heading", { name: "Thân trên A" });
+  const first = plan.exercises.find((e) => e.itemKey === bai);
+  const rendered = renderAt(`/tap/${sessionId}${bai ? `?bai=${encodeURIComponent(bai)}` : ""}`);
+  await screen.findByRole("heading", { name: first ? nameOf(first.exerciseId) : "Thân trên A" });
   return rendered;
 }
 
-/** Opens an exercise's "Hướng dẫn" sheet from the workout list. */
-function openGuide(id: string) {
-  fireEvent.click(screen.getByRole("button", { name: `Hướng dẫn – ${nameOf(id)}` }));
-  return screen.getByRole("dialog", { name: `Hướng dẫn – ${nameOf(id)}` });
-}
+/** An exercise's page holds its guide inline: this is the page. */
+const openGuide = (_id: string) => document.body;
 
 it("gives every exercise a guide with its video, loaded only on tap, and follows a swap", async () => {
   await openSession(planOf([item("upper_a:0", BENCH, [DB_BENCH]), item("upper_a:1", ROW)]));
-  // Every exercise, not only the one being done.
-  expect(screen.getAllByRole("button", { name: /^Hướng dẫn – / })).toHaveLength(2);
   const sheet = openGuide(BENCH);
   const link = within(sheet).getByRole("link", { name: `Mở trên YouTube – ${nameOf(BENCH)}` });
   expect(link).toHaveAttribute("href", videoFor(BENCH).url);
@@ -84,12 +83,11 @@ it("gives every exercise a guide with its video, loaded only on tap, and follows
   const frame = within(sheet).getByTitle(`Video mẫu – ${nameOf(BENCH)}`);
   expect(frame).toHaveAttribute("src", videoFor(BENCH).embedUrl);
   expect(frame.getAttribute("src")).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\//);
-  fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
 
   fireEvent.click(screen.getByRole("button", { name: "Đổi bài" }));
   const swap = screen.getByRole("dialog", { name: "Đổi bài" });
   fireEvent.click(within(swap).getByRole("button", { name: nameOf(DB_BENCH) }));
-  await screen.findByRole("button", { name: `Hướng dẫn – ${nameOf(DB_BENCH)}` });
+  await screen.findByRole("heading", { name: nameOf(DB_BENCH) });
   const after = openGuide(DB_BENCH);
   expect(within(after).getByRole("link", { name: /^Mở trên YouTube/ })).toHaveAttribute(
     "href",
@@ -119,7 +117,7 @@ it("shows the guide: cues, set-up, mistakes, breathing and safety", async () => 
 it("shows the start and end photos of every exercise, taking turns", async () => {
   await openSession(planOf([item("upper_a:0", BENCH), item("upper_a:1", ROW)]));
   const imgs = screen.getAllByRole("img");
-  expect(imgs.map((i) => i.getAttribute("src"))).toEqual([...imagesFor(BENCH), ...imagesFor(ROW)]);
+  expect(imgs.map((i) => i.getAttribute("src"))).toEqual(imagesFor(BENCH));
   expect(imgs[0]?.getAttribute("src")).toMatch(
     /^https:\/\/cdn\.jsdelivr\.net\/gh\/yuhonas\/free-exercise-db@/,
   );
@@ -133,7 +131,7 @@ it("shows the start and end photos of every exercise, taking turns", async () =>
 
   // A photo that fails to load is hidden, not shown broken.
   fireEvent.error(imgs[0] as HTMLElement);
-  expect(screen.getAllByRole("img")).toHaveLength(3);
+  expect(screen.getAllByRole("img")).toHaveLength(1);
 });
 
 it("captions a borrowed photo of a near variant", async () => {
@@ -179,7 +177,8 @@ it("shows the streak and this week's count on Hôm nay", async () => {
   renderAt("/");
   const tile = await streakTile();
   expect(within(tile).getByText("2")).toBeInTheDocument();
-  expect(within(tile).getByText("tuần liền")).toBeInTheDocument();
+  expect(within(tile).getByText("tuần")).toBeInTheDocument();
+  expect(within(tile).getByText("đủ 3 buổi/tuần")).toBeInTheDocument();
   expect(await screen.findByText("Còn 2 buổi theo kế hoạch")).toBeInTheDocument();
   expect(screen.queryByText("Tuần này đã đủ buổi")).not.toBeInTheDocument();
 });
@@ -188,10 +187,10 @@ it("shows only this week's count when there is no streak yet", async () => {
   cacheOwner();
   mockFetch(stats({ streakWeeks: 0, thisWeekDone: 0, weekTarget: 3, totalDone: 0 }));
   renderAt("/");
-  // No streak yet is never a broken one: the tile says how to start it.
+  // No streak yet is never a broken one: the tile reads 0 tuần and what it takes.
   const tile = await streakTile();
-  expect(within(tile).getByText("Đủ 3 buổi tuần này là bắt đầu chuỗi.")).toBeInTheDocument();
-  expect(within(tile).queryByText("tuần liền")).not.toBeInTheDocument();
+  expect(within(tile).getByText("0")).toBeInTheDocument();
+  expect(within(tile).getByText("đủ 3 buổi/tuần")).toBeInTheDocument();
   expect(await screen.findByText("Còn 3 buổi theo kế hoạch")).toBeInTheDocument();
   expect(screen.queryByText("Tuần này đã đủ buổi")).not.toBeInTheDocument();
 });

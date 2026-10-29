@@ -296,3 +296,20 @@ export const ArrowUpRightIcon = (p: IconProps) => (
     <path d="M7 17 17 7M8 7h9v9" />
   </Svg>
 );
+export const FirstAidIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3.5" y="7" width="17" height="13" rx="3" />
+    <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M12 10.5v6M9 13.5h6" />
+  </Svg>
+);
+export const SwapIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 8h14M14.5 4.5 18 8l-3.5 3.5M20 16H6M9.5 12.5 6 16l3.5 3.5" />
+  </Svg>
+);
+export const BandaidsIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-35 12 12)" />
+    <path d="M10.5 10.5h.01M13.5 13.5h.01M10.5 13.5h.01M13.5 10.5h.01" />
+  </Svg>
+);

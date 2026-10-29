@@ -1,6 +1,7 @@
-import { Block, Button } from "konsta/react";
+import { Block, List, ListButton } from "konsta/react";
 import { useState } from "react";
-import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
+import { FirstAidIcon } from "./icons.tsx";
+import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
 
 /** "Dừng khẩn cấp": safety message, a 115 call link, and an immediate end with no effort question. */
 export function EmergencyStop({ onStop }: { onStop: () => Promise<void> }) {
@@ -18,9 +19,15 @@ export function EmergencyStop({ onStop }: { onStop: () => Promise<void> }) {
 
   return (
     <>
-      <Button rounded large clear className="text-destructive!" onClick={() => setOpen(true)}>
+      {/* The one control that stays in reach on every level of the workout screen. */}
+      <button
+        type="button"
+        className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 t-sub font-semibold text-destructive"
+        onClick={() => setOpen(true)}
+      >
+        <FirstAidIcon className="size-5" />
         Dừng khẩn cấp
-      </Button>
+      </button>
       {open && (
         <ModalSheet label="Dừng khẩn cấp" onClose={() => setOpen(false)}>
           <SheetTitle onClose={() => setOpen(false)}>Dừng khẩn cấp</SheetTitle>
@@ -34,16 +41,14 @@ export function EmergencyStop({ onStop }: { onStop: () => Promise<void> }) {
             >
               Gọi 115
             </a>
-            <Button
-              rounded
-              large
-              clear
-              className="text-destructive!"
-              disabled={status === "busy"}
-              onClick={stop}
-            >
-              Dừng buổi tập
-            </Button>
+            <List strong inset colors={SHEET_LIST} className="mx-0!">
+              <ListButton
+                colors={{ textIos: "text-destructive" }}
+                onClick={() => status !== "busy" && void stop()}
+              >
+                Dừng buổi tập
+              </ListButton>
+            </List>
             {status === "error" && (
               <p role="alert" className="text-center">
                 Không dừng được buổi tập. Thử lại.

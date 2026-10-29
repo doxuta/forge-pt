@@ -1,11 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Block, List, ListItem } from "konsta/react";
+import { Block, List } from "konsta/react";
 import { type FormEvent, useEffect, useState } from "react";
 import { failureText, putJson } from "../../lib/api.ts";
 import { type IfThen, type IfThenPlans, plansQueryOptions } from "../IfThenCard.tsx";
 import { CheckIcon } from "../icons.tsx";
 import { TabPage } from "../TabPage.tsx";
-import { FieldRow, GlassButton, Section } from "../ui.tsx";
+import { FieldRow, GlassButton, LinkRow, Section } from "../ui.tsx";
 import { WhySheet } from "../WhySheet.tsx";
 
 type Pair = { ifText: string; thenText: string };
@@ -109,14 +109,7 @@ function PlanFields({ saved, titled }: { saved: IfThenPlans; titled: boolean }) 
           {typeof status === "object" && status.error}
         </p>
       </Block>
-      <List strong inset className="mt-0">
-        <ListItem
-          link
-          chevronMaterial={false}
-          title="Tìm hiểu thêm về kế hoạch “nếu… thì…”"
-          onClick={() => setWhyOpen(true)}
-        />
-      </List>
+      <LinkRow onClick={() => setWhyOpen(true)}>Tìm hiểu thêm về kế hoạch “nếu… thì…”</LinkRow>
       {whyOpen && (
         <WhySheet reasons={[{ ruleId: "habit.if_then" }]} onClose={() => setWhyOpen(false)} />
       )}

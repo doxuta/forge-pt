@@ -1,4 +1,4 @@
-import { exerciseById } from "@forge/content";
+import { exerciseById, GUIDE_FOOTER_VI, guideFor, imagesFor } from "@forge/content";
 import {
   adjustNextSetLoad,
   bestOf,
@@ -23,14 +23,13 @@ import {
   Navbar,
   Page,
 } from "konsta/react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { saveActiveSession } from "../data/activeSession.ts";
 import { type ActiveSession, currentDb, type SessionRecord, type UserDb } from "../data/db.ts";
 import { enqueue } from "../data/outbox.ts";
 import { getRecord, refreshRecords, storeRecords } from "../data/records.ts";
 import { statsQueryOptions } from "../data/stats.ts";
 import { unlockAudio } from "../lib/beep.ts";
-import { CHOICE } from "../lib/classes.ts";
 import {
   doneCount,
   firstOpen,
@@ -47,23 +46,33 @@ import {
 import { requestWakeLock } from "../lib/wakeLock.ts";
 import { BackLink } from "./BackLink.tsx";
 import { EmergencyStop } from "./EmergencyStop.tsx";
-import { ExerciseGuideSheet } from "./ExerciseGuide.tsx";
-import { ExerciseImages } from "./ExerciseImages.tsx";
+import { ExerciseVideo } from "./ExerciseGuide.tsx";
+import { ExerciseImages, ExerciseThumb } from "./ExerciseImages.tsx";
 import { type FinishAnswers, FinishSheet } from "./FinishSheet.tsx";
 import { type UndoNote, UndoToast } from "./food/UndoToast.tsx";
-import { CheckCircleFillIcon, CircleIcon } from "./icons.tsx";
+import {
+  BandaidsIcon,
+  CheckCircleFillIcon,
+  ChevronRightIcon,
+  CircleIcon,
+  SwapIcon,
+} from "./icons.tsx";
 import { nextSessionQueryOptions } from "./NextSessionCard.tsx";
 import { PainSheet } from "./PainSheet.tsx";
 import { RecordCelebration, recordLine } from "./RecordCelebration.tsx";
 import { RestTimer } from "./RestTimer.tsx";
 import { type SetForm, SetRow } from "./SetRow.tsx";
 import { SwapSheet } from "./SwapSheet.tsx";
+import { GlassButton, GlassGroup, LinkRow, Section } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 const PAIN_LOAD_FACTOR = 0.9; // "Giảm 10%"
 
-/** Height of the fixed bar (and the page spacer under the list); the root toasts sit above it. */
-export const BAR_SPACE = "calc(9rem + env(safe-area-inset-bottom))";
+/**
+ * Room for the fixed 56pt bar: its height, the gap under it (the safe area, at least 8pt) and 16pt
+ * of air. The page spacer under the content has this height; the root toasts sit above it.
+ */
+export const BAR_SPACE = "calc(72px + max(8px, env(safe-area-inset-bottom)))";
 
 const HH_MM = new Intl.DateTimeFormat("vi-VN", {
   hour: "2-digit",
@@ -224,6 +233,10 @@ type Props = {
   onSaved?: () => void;
   /** Review: "Mở lại buổi", for a done session on its own day. */
   onReopen?: () => Promise<void>;
+  /** The exercise whose page is open (`?bai=`), or none for the overview of the session. */
+  bai?: string;
+  /** Opens an exercise's page, or (undefined) goes back to the overview. */
+  onBai: (itemKey: string | undefined, replace?: boolean) => void;
 };
 
 export function SessionPlayer({
@@ -235,13 +248,14 @@ export function SessionPlayer({
   records,
   onSaved,
   onReopen,
+  bai,
+  onBai,
 }: Props) {
   const live = mode === "live";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [sheet, setSheet] = useState<"swap" | "pain" | "finish" | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
-  const [guide, setGuide] = useState<string | null>(null);
   const [why, setWhy] = useState<Reason[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -249,11 +263,28 @@ export function SessionPlayer({
   const [note, setNote] = useState<UndoNote | null>(null);
   const hideCelebration = useCallback(() => setCelebration(null), []);
 
-  // The set whose editor is open: picked by a tap, else (live) the first one still to do.
+  // The exercise whose page is open, and the set whose editor is open on it: picked by a tap, else
+  // (live) the first one of this exercise still to do. Never a set of another exercise, so
+  // logging out of order keeps the user's place.
+  const viewItem = a.plan.exercises.find((e) => e.itemKey === bai);
+  const viewView = viewItem ? viewOf(a, viewItem) : null;
   const [picked, setPicked] = useState<SetRef | null | undefined>(undefined);
-  const open = !editable ? null : picked !== undefined ? picked : live ? firstOpen(a) : null;
-  const openItem = open && a.plan.exercises.find((e) => e.itemKey === open.itemKey);
-  const openView = openItem ? viewOf(a, openItem) : null;
+  const nextIndex = viewItem
+    ? viewItem.sets.findIndex((_, i) => !logOf(a, viewItem.itemKey, i))
+    : -1;
+  const firstOfItem: SetRef | null =
+    viewItem && nextIndex !== -1 ? { itemKey: viewItem.itemKey, index: nextIndex } : null;
+  const dflt = live ? firstOfItem : null;
+  const open: SetRef | null =
+    !editable || !viewItem
+      ? null
+      : picked === undefined
+        ? dflt
+        : picked && picked.itemKey === viewItem.itemKey
+          ? picked
+          : dflt;
+  const openItem = open ? viewItem : undefined;
+  const openView = open ? viewView : null;
   const openLog = open ? logOf(a, open.itemKey, open.index) : undefined;
   const key = open ? setKey(open.itemKey, open.index) : null;
   const suggested =
@@ -405,7 +436,7 @@ export function SessionPlayer({
       "Không lưu được hiệp. Thử lại.",
     );
     setBusy(false);
-    if (saved) setPicked(live ? undefined : null);
+    if (saved) afterSave();
     // Only for a set that was saved.
     if (saved && celebrate) setCelebration(`Kỷ lục mới: ${recordLine(celebrate)}`);
   }
@@ -450,7 +481,7 @@ export function SessionPlayer({
       "Không lưu được thay đổi. Thử lại.",
     );
     setBusy(false);
-    if (saved) setPicked(live ? undefined : null);
+    if (saved) afterSave();
   }
 
   async function onDelete() {
@@ -471,7 +502,7 @@ export function SessionPlayer({
       "Không xoá được hiệp. Thử lại.",
     );
     if (!saved) return;
-    setPicked(live ? undefined : null);
+    afterSave();
     const { itemKey: _, ...sent } = removed;
     setNote({
       text: `Đã xoá hiệp ${removed.setIndex + 1} – ${name}.`,
@@ -490,20 +521,30 @@ export function SessionPlayer({
     });
   }
 
+  /**
+   * After a save, edit or delete: live moves on to the next set of the same exercise, review closes
+   * the editor; the editor's button is scrolled into view above the fixed bar.
+   */
+  function afterSave() {
+    setPicked(live ? undefined : null);
+    setTimeout(
+      () => document.querySelector("[data-editor]")?.scrollIntoView?.({ block: "nearest" }),
+      60,
+    );
+  }
+
   function toggleTick(itemKey: string) {
     void update((cur) => {
       const item = cur.plan.exercises.find((e) => e.itemKey === itemKey);
       if (!item) return null;
       return { ...cur, ticks: { ...cur.ticks, [itemKey]: !itemDone(cur, item) } };
     }, keep);
-    // A set picked in an exercise just ticked off moves on to the next one to do.
-    if (open?.itemKey === itemKey) setPicked(undefined);
   }
 
   async function onSwap(exerciseId: string) {
-    if (!openView || !open) return;
-    const target = open;
-    const { itemKey, exerciseId: plannedId } = openView.item;
+    if (!viewView) return;
+    const target = open ?? firstOfItem;
+    const { itemKey, exerciseId: plannedId } = viewView.item;
     setSheet(null);
     let report: SyncOp | null = null;
     await update(
@@ -618,7 +659,7 @@ export function SessionPlayer({
 
   const lastLog = a.logs.at(-1);
   const restSec = a.plan.exercises.find((e) => e.itemKey === lastLog?.itemKey)?.restSec;
-  const swapOptions = openView ? swapChoices(a, openView) : [];
+  const swapOptions = viewView ? swapChoices(a, viewView) : [];
   const reduceNote = canReduce
     ? null
     : openView?.kind !== "external"
@@ -629,258 +670,443 @@ export function SessionPlayer({
   const left = unloggedCount(a);
   const sum = totals(a);
   const shownRecords = records ?? a.newRecords ?? [];
-  const minutes = a.finishedAt
-    ? Math.round((Date.parse(a.finishedAt) - Date.parse(a.startedAt)) / 60_000)
-    : null;
+  const now = useNow(live);
+  // Minutes of the session: so far while it runs, start to finish once it ended.
+  const minutes = Math.max(
+    0,
+    Math.round(
+      ((a.finishedAt ? Date.parse(a.finishedAt) : now) - Date.parse(a.startedAt)) / 60_000,
+    ),
+  );
+
+  const sheets = (
+    <>
+      {sheet === "swap" && (
+        <SwapSheet
+          options={swapOptions}
+          plannedId={viewView?.item.exerciseId}
+          onPick={onSwap}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === "finish" && (
+        <FinishSheet records={a.newRecords} onSave={onFinish} onClose={() => setSheet(null)} />
+      )}
+      {why && <WhySheet reasons={why} onClose={() => setWhy(null)} />}
+      {sheet === "pain" && (
+        <PainSheet
+          value={a.pendingPain}
+          canReduce={canReduce}
+          reduceNote={reduceNote}
+          onPick={(level) => void update((cur) => ({ ...cur, pendingPain: level }), keep)}
+          onSwap={() => setSheet("swap")}
+          onReduce={onReduce}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {confirmEnd && (
+        // Asked before the finish questions, so a stray tap never ends the session.
+        <Actions
+          opened
+          onBackdropClick={() => setConfirmEnd(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Kết thúc buổi tập"
+        >
+          <ActionsGroup>
+            <ActionsLabel>
+              {left === 0
+                ? "Lưu buổi tập hôm nay?"
+                : `Kết thúc buổi tập? Còn ${left} hiệp chưa ghi.`}
+            </ActionsLabel>
+            <ActionsButton
+              bold
+              onClick={() => {
+                setConfirmEnd(false);
+                setSheet("finish");
+              }}
+            >
+              Kết thúc và lưu
+            </ActionsButton>
+          </ActionsGroup>
+          <ActionsGroup>
+            <ActionsButton onClick={() => setConfirmEnd(false)}>Tập tiếp</ActionsButton>
+          </ActionsGroup>
+        </Actions>
+      )}
+    </>
+  );
+
+  const go = (itemKey: string | undefined) => {
+    setPicked(undefined);
+    onBai(itemKey);
+  };
+  const feedback = (
+    <Block className="space-y-3">
+      {error && (
+        <p role="alert" className="text-center">
+          {error}
+        </p>
+      )}
+      {live && left === 0 && <p className="text-center">Đã xong mọi hiệp.</p>}
+    </Block>
+  );
+  // Room for the fixed bar, so nothing on the page ends up under it.
+  const spacer = live && <div aria-hidden style={{ height: BAR_SPACE }} />;
 
   return (
     <>
-      <Page>
-        {/* Transparent, as TabPage's bar: its inline title fades in under the scroll edge. */}
-        <Navbar
-          transparent
-          title={<span aria-hidden="true">{a.plan.nameVi}</span>}
-          left={<BackLink />}
-          right={
-            live && (
-              // A word, not a glyph, on purpose: ending is the one action of this bar. It always
-              // asks first, so a stray tap never ends the session.
-              <button
-                type="button"
-                aria-label="Kết thúc buổi"
-                className="glass flex h-11 items-center rounded-full px-4 t-head text-ink"
-                onClick={() => setConfirmEnd(true)}
-              >
-                Kết thúc
-              </button>
-            )
-          }
-          colors={{ bgIos: "bg-bg" }}
-        />
-        <div className="px-[calc(var(--margin)+4px)] pt-3 t-sub text-text-2">
-          <h1 className="t-large text-text">{a.plan.nameVi}</h1>
-          <p className="mt-1">{`${doneCount(a)}/${a.plan.exercises.length} bài xong`}</p>
-          {a.finishedAt && (
-            <p>
-              {`${a.status === "abandoned" ? "Đã dừng" : "Đã kết thúc"} lúc ${HH_MM.format(Date.parse(a.finishedAt))}`}
-              {minutes !== null && ` · ${minutes} phút`}
-            </p>
-          )}
-          {!live && (
-            <p>{`${sum.sets} hiệp · tổng ${formatKg(Math.round(sum.volumeKg))} kg đã nâng`}</p>
-          )}
-          {!live && !editable && <p>Buổi đã qua ngày nên chỉ xem được, không sửa được.</p>}
-        </div>
-        {!live && shownRecords.length > 0 && (
-          <section className="px-[calc(var(--margin)+16px)] pt-4">
-            <h2 className="t-head">Kỷ lục buổi này</h2>
-            <ul className="mt-1 list-disc space-y-1 pl-5">
-              {shownRecords.map((r) => (
-                <li key={r.exerciseId}>{recordLine(r)}</li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {a.plan.exercises.map((item) => {
-          const view = viewOf(a, item);
-          const name = view.ex?.nameVi ?? view.exerciseId;
-          const done = itemDone(a, item);
-          const isOpen = open?.itemKey === item.itemKey;
-          return (
-            <section key={item.itemKey} aria-label={name} className="mt-8">
-              <div className="flex items-center gap-3 px-[calc(var(--margin)+16px)]">
-                {editable ? (
-                  <button
-                    type="button"
-                    aria-pressed={done}
-                    aria-label={`Xong bài – ${name}`}
-                    onClick={() => toggleTick(item.itemKey)}
-                    className="-m-2 flex size-11 shrink-0 items-center justify-center"
-                  >
-                    {done ? (
-                      <CheckCircleFillIcon className="size-[26px] text-training" />
-                    ) : (
-                      <CircleIcon className="size-[26px] text-text-3" />
-                    )}
-                  </button>
-                ) : (
-                  done && <CheckCircleFillIcon className="size-[26px] shrink-0 text-training" />
-                )}
-                <h2 className="min-w-0 flex-1 t-title3">{name}</h2>
-              </div>
-              <div className="mt-2 flex gap-3 px-[calc(var(--margin)+16px)]">
-                <ExerciseImages
-                  exerciseId={view.exerciseId}
-                  size="loop"
-                  className="w-40 shrink-0"
-                />
-                <div className="flex flex-col items-start">
-                  <button
-                    type="button"
-                    aria-label={`Hướng dẫn – ${name}`}
-                    className="min-h-11 t-body text-ink"
-                    onClick={() => setGuide(view.exerciseId)}
-                  >
-                    Hướng dẫn
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Cách Forge xếp bài ${name}`}
-                    className="min-h-11 text-left t-body text-ink"
-                    onClick={() =>
-                      setWhy(view.swappedFrom === null ? item.reasons : swapReasons(view))
-                    }
-                  >
-                    Cách Forge xếp bài
-                  </button>
-                </div>
-              </div>
-              {live && isOpen && (
-                <div className="mt-2 flex gap-2 px-[var(--margin)]">
-                  <Button
-                    rounded
-                    tonal
-                    colors={CHOICE}
-                    className="min-h-11"
-                    onClick={() => setSheet("swap")}
-                  >
-                    Đổi bài
-                  </Button>
-                  <Button
-                    rounded
-                    tonal
-                    colors={CHOICE}
-                    className="min-h-11"
-                    onClick={() => setSheet("pain")}
-                  >
-                    Báo đau
-                  </Button>
-                </div>
-              )}
-              <ul className="mx-[var(--margin)] mt-3 overflow-hidden rounded-3xl bg-card">
-                {item.sets.map((_, i) => {
-                  const k = setKey(item.itemKey, i);
-                  const log = logOf(a, item.itemKey, i);
-                  const planned = view.setAt(i);
-                  const next = a.nextLoads[k];
-                  const formOpen = k === key;
-                  return (
-                    <SetRow
-                      key={k}
-                      index={i}
-                      planned={planned}
-                      kind={view.kind}
-                      loadKg={next?.loadKg ?? planned.loadKg}
-                      adjustedFrom={next?.from ?? null}
-                      adjustReason={next?.reason}
-                      done={log}
-                      onOpen={
-                        editable
-                          ? () => setPicked(formOpen ? null : { itemKey: item.itemKey, index: i })
-                          : undefined
-                      }
-                      form={
-                        formOpen
-                          ? {
-                              value: f,
-                              onChange: onForm,
-                              onSave: log ? onEdit : onDone,
-                              canSave,
-                              ...(log && { onDelete }),
-                            }
-                          : undefined
-                      }
-                      onWhy={setWhy}
-                    />
-                  );
-                })}
+      {viewItem && viewView ? (
+        <Page key={viewItem.itemKey}>
+          <Navbar
+            transparent
+            title={<span aria-hidden="true">{viewView.ex?.nameVi ?? viewView.exerciseId}</span>}
+            left={<BackLink fallback={() => onBai(undefined, true)} />}
+            right={
+              live && (
+                <GlassGroup>
+                  <GlassButton aria-label="Đổi bài" onClick={() => setSheet("swap")}>
+                    <SwapIcon />
+                  </GlassButton>
+                  <GlassButton aria-label="Báo đau" onClick={() => setSheet("pain")}>
+                    <BandaidsIcon />
+                  </GlassButton>
+                </GlassGroup>
+              )
+            }
+            colors={{ bgIos: "bg-bg" }}
+          />
+          <ExercisePage
+            a={a}
+            item={viewItem}
+            view={viewView}
+            open={open}
+            live={live}
+            editable={editable}
+            f={f}
+            canSave={canSave}
+            onForm={onForm}
+            onSave={openLog ? onEdit : onDone}
+            onDelete={onDelete}
+            onPick={(ref) => {
+              setPicked(ref);
+              if (ref)
+                setTimeout(
+                  () =>
+                    document.querySelector("[data-editor]")?.scrollIntoView?.({ block: "nearest" }),
+                  60,
+                );
+            }}
+            onWhy={setWhy}
+          />
+          {feedback}
+          {spacer}
+          {sheets}
+        </Page>
+      ) : (
+        <Page key="overview">
+          {/* Transparent, as TabPage's bar: its inline title fades in under the scroll edge. */}
+          <Navbar
+            transparent
+            title={<span aria-hidden="true">{a.plan.nameVi}</span>}
+            left={<BackLink />}
+            right={
+              live && (
+                // A word, not a glyph, on purpose: ending is the one action of this bar. It always
+                // asks first, so a stray tap never ends the session.
+                <button
+                  type="button"
+                  aria-label="Kết thúc buổi"
+                  className="glass flex h-11 items-center rounded-full px-4 t-head text-ink"
+                  onClick={() => setConfirmEnd(true)}
+                >
+                  Kết thúc
+                </button>
+              )
+            }
+            colors={{ bgIos: "bg-bg" }}
+          />
+          <div className="px-[calc(var(--margin)+4px)] pt-3 t-sub text-text-2">
+            <h1 className="t-large text-text">{a.plan.nameVi}</h1>
+            <p className="mt-1">{`${doneCount(a)}/${a.plan.exercises.length} bài xong · ${minutes} phút`}</p>
+            {a.finishedAt && (
+              <p>{`${a.status === "abandoned" ? "Đã dừng" : "Đã kết thúc"} lúc ${HH_MM.format(Date.parse(a.finishedAt))}`}</p>
+            )}
+            {!live && (
+              <p>{`${sum.sets} hiệp · tổng ${formatKg(Math.round(sum.volumeKg))} kg đã nâng`}</p>
+            )}
+            {!live && !editable && <p>Buổi đã qua ngày nên chỉ xem được, không sửa được.</p>}
+          </div>
+          {!live && shownRecords.length > 0 && (
+            <section className="px-[calc(var(--margin)+16px)] pt-4">
+              <h2 className="t-head">Kỷ lục buổi này</h2>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {shownRecords.map((r) => (
+                  <li key={r.exerciseId}>{recordLine(r)}</li>
+                ))}
               </ul>
             </section>
-          );
-        })}
-        <Block className="space-y-3">
-          {error && (
-            <p role="alert" className="text-center">
-              {error}
-            </p>
           )}
-          {live && left === 0 && <p className="text-center">Đã xong mọi hiệp.</p>}
-          {onReopen && <ReopenButton onReopen={onReopen} />}
-        </Block>
-        {/* Room for the fixed bar, so nothing on the page ends up under it. */}
-        {live && <div aria-hidden style={{ height: BAR_SPACE }} />}
-        {sheet === "swap" && (
-          <SwapSheet
-            options={swapOptions}
-            plannedId={openView?.item.exerciseId}
-            onPick={onSwap}
-            onClose={() => setSheet(null)}
-          />
-        )}
-        {sheet === "finish" && (
-          <FinishSheet records={a.newRecords} onSave={onFinish} onClose={() => setSheet(null)} />
-        )}
-        {guide && <ExerciseGuideSheet exerciseId={guide} onClose={() => setGuide(null)} />}
-        {why && <WhySheet reasons={why} onClose={() => setWhy(null)} />}
-        {sheet === "pain" && (
-          <PainSheet
-            value={a.pendingPain}
-            canReduce={canReduce}
-            reduceNote={reduceNote}
-            onPick={(level) => void update((cur) => ({ ...cur, pendingPain: level }), keep)}
-            onSwap={() => setSheet("swap")}
-            onReduce={onReduce}
-            onClose={() => setSheet(null)}
-          />
-        )}
-        {confirmEnd && (
-          // Asked before the finish questions, so a stray tap never ends the session.
-          <Actions
-            opened
-            onBackdropClick={() => setConfirmEnd(false)}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Kết thúc buổi tập"
+          <Section
+            id="bai-tap-title"
+            title="Bài tập"
+            footer="Bấm vào một bài để xem cách làm và ghi hiệp."
           >
-            <ActionsGroup>
-              <ActionsLabel>
-                {left === 0
-                  ? "Lưu buổi tập hôm nay?"
-                  : `Kết thúc buổi tập? Còn ${left} hiệp chưa ghi.`}
-              </ActionsLabel>
-              <ActionsButton
-                bold
-                onClick={() => {
-                  setConfirmEnd(false);
-                  setSheet("finish");
-                }}
-              >
-                Kết thúc và lưu
-              </ActionsButton>
-            </ActionsGroup>
-            <ActionsGroup>
-              <ActionsButton onClick={() => setConfirmEnd(false)}>Tập tiếp</ActionsButton>
-            </ActionsGroup>
-          </Actions>
-        )}
-      </Page>
-      {live && (
-        // Always in reach on a phone, wherever the list is scrolled: the rest countdown and the
-        // emergency stop. Below the sheets (z-40), so an open sheet covers it.
-        <div className="glass fixed inset-x-[var(--margin)] bottom-[max(8px,env(safe-area-inset-bottom))] z-30 space-y-1 rounded-[28px] px-4 py-1">
-          {a.restStartedAt !== null && restSec !== undefined && (
-            <RestTimer
-              key={a.restStartedAt}
-              startedAt={a.restStartedAt}
-              restSec={restSec}
-              onSkip={() => void update((cur) => ({ ...cur, restStartedAt: null }), keep)}
-            />
+            <ul className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
+              {a.plan.exercises.map((item) => (
+                <ExerciseRow
+                  key={item.itemKey}
+                  a={a}
+                  item={item}
+                  editable={editable}
+                  onOpen={() => go(item.itemKey)}
+                  onTick={() => toggleTick(item.itemKey)}
+                />
+              ))}
+            </ul>
+          </Section>
+          {feedback}
+          {onReopen && (
+            <Block className="space-y-3">
+              <ReopenButton onReopen={onReopen} />
+            </Block>
           )}
+          {spacer}
+          {sheets}
+        </Page>
+      )}
+      {live && (
+        // Always in reach on a phone, on every level and wherever the page is scrolled: the rest
+        // countdown and the emergency stop. Below the sheets (z-40), so an open sheet covers it.
+        <div className="glass fixed inset-x-[var(--margin)] bottom-[max(8px,env(safe-area-inset-bottom))] z-30 flex h-14 items-center gap-2 rounded-full pl-5 pr-2">
+          <div className="min-w-0 flex-1">
+            {a.restStartedAt !== null && restSec !== undefined && (
+              <RestTimer
+                key={a.restStartedAt}
+                startedAt={a.restStartedAt}
+                restSec={restSec}
+                onSkip={() => void update((cur) => ({ ...cur, restStartedAt: null }), keep)}
+              />
+            )}
+          </div>
           <EmergencyStop onStop={onEmergencyStop} />
         </div>
       )}
       {live && <RecordCelebration text={celebration} onClose={hideCelebration} />}
       <UndoToast note={note} onDone={() => setNote(null)} />
+    </>
+  );
+}
+
+/** The current time, repainted every 30 s while `on`. */
+function useNow(on: boolean) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!on) return;
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, [on]);
+  return now;
+}
+
+/** "3 hiệp · 8–10 lần · 60 kg": what the exercise asks, from the plan and the loads adjusted so far. */
+function plannedLine(a: ActiveSession, view: ItemView): string {
+  const { item } = view;
+  const [lo, hi] = view.setAt(0).targetReps;
+  const parts = [`${item.sets.length} hiệp`, `${lo === hi ? lo : `${lo}–${hi}`} lần`];
+  const kg = a.nextLoads[setKey(item.itemKey, 0)]?.loadKg ?? view.setAt(0).loadKg;
+  if (view.kind === "external" && kg !== null) parts.push(`${formatKg(kg)} kg`);
+  return parts.join(" · ");
+}
+
+/** One exercise of the overview: tick ring, photo, name and what it asks, a chevron into its page. */
+function ExerciseRow({
+  a,
+  item,
+  editable,
+  onOpen,
+  onTick,
+}: {
+  a: ActiveSession;
+  item: ActiveSession["plan"]["exercises"][number];
+  editable: boolean;
+  onOpen: () => void;
+  onTick: () => void;
+}) {
+  const view = viewOf(a, item);
+  const name = view.ex?.nameVi ?? view.exerciseId;
+  const done = itemDone(a, item);
+  const logged = item.sets.filter((_, i) => logOf(a, item.itemKey, i)).length;
+  const ring = done ? (
+    <CheckCircleFillIcon className="size-[22px] text-training" />
+  ) : (
+    <CircleIcon className="size-[22px] text-text-3" />
+  );
+  return (
+    <li className="flex items-center [&+&]:border-t [&+&]:border-separator">
+      {editable ? (
+        <button
+          type="button"
+          aria-pressed={done}
+          aria-label={`Xong bài – ${name}`}
+          onClick={onTick}
+          className="flex size-11 shrink-0 items-center justify-center pl-2"
+        >
+          {ring}
+        </button>
+      ) : (
+        <span className="flex size-11 shrink-0 items-center justify-center pl-2">{ring}</span>
+      )}
+      <button
+        type="button"
+        aria-label={`Mở bài ${name}`}
+        onClick={onOpen}
+        className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pr-4 pl-1 text-left"
+      >
+        <ExerciseThumb exerciseId={view.exerciseId} />
+        <span className="min-w-0 flex-1">
+          <span className="block t-body">{name}</span>
+          <span className="block t-sub text-text-2 num">{plannedLine(a, view)}</span>
+        </span>
+        {!done && logged > 0 && (
+          <span className="shrink-0 t-foot text-text-2 num">{`${logged}/${item.sets.length}`}</span>
+        )}
+        <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
+      </button>
+    </li>
+  );
+}
+
+/** Numbered or plain lines as the rows of an inset list. */
+function TextRows({ lines, numbered = false }: { lines: string[]; numbered?: boolean }) {
+  return (
+    <ul className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
+      {lines.map((line, i) => (
+        <li key={line} className="flex gap-3 px-4 py-3 [&+&]:border-t [&+&]:border-separator">
+          {numbered && <span className="w-4 shrink-0 t-sub text-text-2 num">{i + 1}</span>}
+          <span className="min-w-0 flex-1 t-body">{line}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * One exercise's page: the photo loop, the video, how to do it, the sets (any of them opens its
+ * editor) and the rest of the guide. The only prominent button is the open editor's save.
+ */
+function ExercisePage({
+  a,
+  item,
+  view,
+  open,
+  live,
+  editable,
+  f,
+  canSave,
+  onForm,
+  onSave,
+  onDelete,
+  onPick,
+  onWhy,
+}: {
+  a: ActiveSession;
+  item: ActiveSession["plan"]["exercises"][number];
+  view: ItemView;
+  open: SetRef | null;
+  live: boolean;
+  editable: boolean;
+  f: SetForm;
+  canSave: boolean;
+  onForm: (next: SetForm) => void;
+  onSave: () => void;
+  onDelete: () => void;
+  onPick: (ref: SetRef | null) => void;
+  onWhy: (reasons: Reason[]) => void;
+}) {
+  const name = view.ex?.nameVi ?? view.exerciseId;
+  const guide = guideFor(view.exerciseId);
+  const key = open ? setKey(open.itemKey, open.index) : null;
+  const section = (id: string, title: string, lines: string[], numbered = false) =>
+    lines.length > 0 && (
+      <Section id={id} title={title} list>
+        <TextRows lines={lines} numbered={numbered} />
+      </Section>
+    );
+  return (
+    <>
+      <header className="px-[calc(var(--margin)+4px)] pt-3">
+        <h1 className="t-large">{name}</h1>
+      </header>
+      {imagesFor(view.exerciseId).length > 0 && (
+        <div className="mx-[var(--margin)] mt-4 overflow-hidden rounded-3xl bg-white">
+          <ExerciseImages
+            exerciseId={view.exerciseId}
+            size="loop"
+            className="[&_figcaption]:px-4 [&_figcaption]:pb-2"
+          />
+        </div>
+      )}
+      <div className="px-[calc(var(--margin)+16px)] pt-2">
+        <ExerciseVideo exerciseId={view.exerciseId} />
+      </div>
+      {section("cach-lam-title", "Cách làm", view.ex?.cuesVi ?? [], true)}
+      <Section id="hiep-title" title="Hiệp" list>
+        <ul className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
+          {item.sets.map((_, i) => {
+            const k = setKey(item.itemKey, i);
+            const log = logOf(a, item.itemKey, i);
+            const planned = view.setAt(i);
+            const next = a.nextLoads[k];
+            const formOpen = k === key;
+            return (
+              <SetRow
+                key={k}
+                index={i}
+                planned={planned}
+                kind={view.kind}
+                loadKg={next?.loadKg ?? planned.loadKg}
+                adjustedFrom={next?.from ?? null}
+                adjustReason={next?.reason}
+                done={log}
+                onOpen={
+                  editable
+                    ? () => onPick(formOpen ? null : { itemKey: item.itemKey, index: i })
+                    : undefined
+                }
+                form={
+                  formOpen
+                    ? {
+                        value: f,
+                        onChange: onForm,
+                        onSave,
+                        canSave,
+                        ...(log && { onDelete }),
+                      }
+                    : undefined
+                }
+                onWhy={onWhy}
+              />
+            );
+          })}
+        </ul>
+      </Section>
+      <LinkRow
+        className="mt-6"
+        aria-label={`Cách Forge xếp bài ${name}`}
+        onClick={() => onWhy(view.swappedFrom === null ? item.reasons : swapReasons(view))}
+      >
+        Cách Forge xếp bài này
+      </LinkRow>
+      {guide && (
+        <>
+          {section("chuan-bi-title", "Chuẩn bị", guide.setupVi)}
+          {section("loi-title", "Lỗi hay gặp", guide.mistakesVi)}
+          {section("tho-title", "Thở", [guide.breathingVi])}
+          {section("an-toan-title", "An toàn", [guide.safetyVi])}
+        </>
+      )}
+      <p className="px-[calc(var(--margin)+16px)] pt-6 t-foot text-text-2">{GUIDE_FOOTER_VI}</p>
     </>
   );
 }

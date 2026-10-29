@@ -316,7 +316,7 @@ it("opens an exercise's reasons from its Tìm hiểu thêm on the session screen
     "current",
   );
   mockFetch({});
-  renderAt(`/tap/${sessionId}`);
+  renderAt(`/tap/${sessionId}?bai=${encodeURIComponent(plan.exercises[0]?.itemKey ?? "")}`);
   fireEvent.click(
     await screen.findByRole("button", {
       name: "Cách Forge xếp bài Đẩy ngực thanh đòn ghế phẳng",

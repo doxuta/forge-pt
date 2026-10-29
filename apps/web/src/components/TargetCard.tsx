@@ -6,7 +6,6 @@ import {
 } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
-import { List, ListItem } from "konsta/react";
 import { useState } from "react";
 import { api } from "../lib/api.ts";
 import { shown, useHiddenNumbers, whyReasons } from "../lib/hideNumbers.ts";
@@ -15,8 +14,8 @@ import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
 import { readCopy, saveCopy } from "../lib/savedCopy.ts";
 import { EyeIcon, EyeOffIcon } from "./icons.tsx";
-import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
-import { GlassButton } from "./ui.tsx";
+import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
+import { GlassButton, LinkRow } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 const SAVED_TARGETS = "targets";
@@ -174,14 +173,9 @@ export function TargetCard({ open, onClose }: { open: boolean; onClose: () => vo
               ))}
             </div>
           </section>
-          <List strong inset colors={SHEET_LIST} className="mt-4">
-            <ListItem
-              link
-              chevronMaterial={false}
-              title="Cách Forge tính chỉ tiêu hôm nay"
-              onClick={() => setWhyOpen(true)}
-            />
-          </List>
+          <LinkRow sheet className="mt-4" onClick={() => setWhyOpen(true)}>
+            Cách Forge tính chỉ tiêu hôm nay
+          </LinkRow>
         </div>
       </ModalSheet>
       {whyOpen && (

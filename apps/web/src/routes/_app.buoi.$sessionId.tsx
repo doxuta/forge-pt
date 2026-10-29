@@ -12,7 +12,11 @@ import { statsQueryOptions } from "../data/stats.ts";
 import { ApiError, api } from "../lib/api.ts";
 import { fromDetail } from "../lib/sessionView.ts";
 
-export const Route = createFileRoute("/_app/buoi/$sessionId")({ component: SessionReview });
+export const Route = createFileRoute("/_app/buoi/$sessionId")({
+  validateSearch: (search: Record<string, unknown>): { bai?: string } =>
+    typeof search.bai === "string" && search.bai !== "" ? { bai: search.bai } : {},
+  component: SessionReview,
+});
 
 export const sessionQueryOptions = (id: string) =>
   queryOptions({
@@ -34,6 +38,7 @@ class ActiveSessionExists extends Error {}
  */
 function SessionReview() {
   const { sessionId } = Route.useParams();
+  const { bai } = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [local, setLocal] = useState<ActiveSession | null>();
@@ -128,6 +133,15 @@ function SessionReview() {
       records={detail.data?.records}
       onSaved={() => void refresh()}
       onReopen={editable && session.status === "done" ? () => reopen(session) : undefined}
+      bai={bai}
+      onBai={(itemKey, replace) =>
+        void navigate({
+          to: "/buoi/$sessionId",
+          params: { sessionId },
+          search: itemKey ? { bai: itemKey } : {},
+          replace,
+        })
+      }
     />
   );
 }

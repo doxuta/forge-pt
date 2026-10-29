@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Block, Navbar, Page } from "konsta/react";
 import { useEffect } from "react";
 import { ActiveReadError } from "../components/NextSessionCard.tsx";
@@ -7,7 +7,12 @@ import { useActiveSession } from "../data/activeSession.ts";
 import { closeAudio, installAudioRearm } from "../lib/beep.ts";
 import { requestWakeLock } from "../lib/wakeLock.ts";
 
-export const Route = createFileRoute("/_app/tap/$sessionId")({ component: SessionScreen });
+export const Route = createFileRoute("/_app/tap/$sessionId")({
+  // ?bai=<itemKey>: one exercise's page; without it, the overview of the session.
+  validateSearch: (search: Record<string, unknown>): { bai?: string } =>
+    typeof search.bai === "string" && search.bai !== "" ? { bai: search.bai } : {},
+  component: SessionScreen,
+});
 
 // Session screens currently mounted (0 or 1, briefly 2 under StrictMode).
 let mountedScreens = 0;
@@ -15,6 +20,8 @@ const TOAST_OFFSET = "--toast-offset";
 
 function SessionScreen() {
   const { sessionId } = Route.useParams();
+  const { bai } = Route.useSearch();
+  const navigate = useNavigate();
   const [active, setActive, retryRead] = useActiveSession();
 
   // Keep the screen on and audio armed for as long as this route is open; failures are ignored.
@@ -67,5 +74,21 @@ function SessionScreen() {
       </Page>
     );
   }
-  return <SessionPlayer active={active} onChange={setActive} store="current" mode="live" />;
+  return (
+    <SessionPlayer
+      active={active}
+      onChange={setActive}
+      store="current"
+      mode="live"
+      bai={bai}
+      onBai={(itemKey, replace) =>
+        void navigate({
+          to: "/tap/$sessionId",
+          params: { sessionId },
+          search: itemKey ? { bai: itemKey } : {},
+          replace,
+        })
+      }
+    />
+  );
 }

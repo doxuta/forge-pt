@@ -93,9 +93,16 @@ const opsOf = async <K extends SyncOp["op"]>(db: ReturnType<typeof openUserDb>, 
   >[];
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const section = (id: string) => screen.getByRole("region", { name: nameOf(id) });
-const setButton = (id: string, n: number) =>
-  within(section(id)).getByRole("button", { name: new RegExp(`^Hiệp ${n}`) });
+const setButton = (n: number) => screen.getByRole("button", { name: new RegExp(`^Hiệp ${n}`) });
+/** From the overview into one exercise's page. */
+async function openEx(exerciseId: string) {
+  fireEvent.click(await screen.findByRole("button", { name: `Mở bài ${nameOf(exerciseId)}` }));
+  await screen.findByRole("heading", { name: nameOf(exerciseId) });
+}
+const backToOverview = async () => {
+  fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
+  await screen.findByRole("heading", { name: "Thân trên A" });
+};
 
 it("opens a logged set's numbers for editing in SetRow", () => {
   const onOpen = () => {};
@@ -128,7 +135,8 @@ it("opens a logged set's numbers for editing in SetRow", () => {
 
 it("edits a logged set's kg, reps and RIR during the workout and queues set.edit", async () => {
   const { db } = await openLive((id) => [logged(id, "upper_a:0", BENCH, 0, 80)]);
-  fireEvent.click(setButton(BENCH, 1));
+  await openEx(BENCH);
+  fireEvent.click(setButton(1));
   expect(screen.getByLabelText<HTMLInputElement>("Tạ (kg)").value).toBe("80");
   type("Tạ (kg)", "72,5");
   type("Số lần", "6");
@@ -145,7 +153,8 @@ it("edits a logged set's kg, reps and RIR during the workout and queues set.edit
 
 it("logs sets in any order: the second exercise's second set first", async () => {
   const { db } = await openLive();
-  fireEvent.click(setButton(ROW, 2));
+  await openEx(ROW);
+  fireEvent.click(setButton(2));
   expect(screen.getByLabelText<HTMLInputElement>("Tạ (kg)").value).toBe("60");
   type("Số lần", "9");
   fireEvent.click(
@@ -156,14 +165,16 @@ it("logs sets in any order: the second exercise's second set first", async () =>
   fireEvent.click(screen.getByRole("button", { name: "Xong hiệp" }));
   await waitFor(async () => expect(await opsOf(db, "set.log")).toHaveLength(1));
   expect((await opsOf(db, "set.log"))[0]).toMatchObject({ exerciseId: ROW, setIndex: 1, reps: 9 });
-  // Then back to the first set still to do.
-  await waitFor(() => expect(setButton(BENCH, 1)).toHaveAttribute("aria-expanded", "true"));
+  // Then on to the first set of this exercise still to do, not off to another exercise.
+  await waitFor(() => expect(setButton(1)).toHaveAttribute("aria-expanded", "true"));
+  expect(screen.getByRole("heading", { name: nameOf(ROW) })).toBeInTheDocument();
 });
 
 it("deletes a wrongly logged set and puts it back with Hoàn tác", async () => {
   const { db } = await openLive((id) => [logged(id, "upper_a:0", BENCH, 0, 80)]);
   const before = (await db.activeSession.get("current"))?.logs[0] as Log;
-  fireEvent.click(setButton(BENCH, 1));
+  await openEx(BENCH);
+  fireEvent.click(setButton(1));
   fireEvent.click(screen.getByRole("button", { name: "Xoá hiệp 1" }));
   await waitFor(async () => expect(await opsOf(db, "set.delete")).toHaveLength(1));
   expect((await opsOf(db, "set.delete"))[0]).toMatchObject({ setId: before.id });
@@ -179,17 +190,15 @@ it("deletes a wrongly logged set and puts it back with Hoàn tác", async () => 
 
 it("ticks an exercise done by hand, unticks it, and counts x/y bài", async () => {
   const { db } = await openLive();
-  expect(screen.getByText("0/2 bài xong")).toBeInTheDocument();
+  expect(screen.getByText(/^0\/2 bài xong/)).toBeInTheDocument();
   const tick = screen.getByRole("button", { name: `Xong bài – ${nameOf(BENCH)}` });
   expect(tick).toHaveAttribute("aria-pressed", "false");
   fireEvent.click(tick);
-  expect(await screen.findByText("1/2 bài xong")).toBeInTheDocument();
+  expect(await screen.findByText(/^1\/2 bài xong/)).toBeInTheDocument();
   expect(tick).toHaveAttribute("aria-pressed", "true");
   expect((await db.activeSession.get("current"))?.ticks).toEqual({ "upper_a:0": true });
-  // The next set to do moves on to the exercise not ticked.
-  expect(setButton(ROW, 1)).toHaveAttribute("aria-expanded", "true");
   fireEvent.click(tick);
-  expect(await screen.findByText("0/2 bài xong")).toBeInTheDocument();
+  expect(await screen.findByText(/^0\/2 bài xong/)).toBeInTheDocument();
 });
 
 it("marks an exercise done on its own once every set is logged", async () => {
@@ -197,7 +206,7 @@ it("marks an exercise done on its own once every set is logged", async () => {
     logged(id, "upper_a:0", BENCH, 0, 80),
     logged(id, "upper_a:0", BENCH, 1, 80),
   ]);
-  expect(screen.getByText("1/2 bài xong")).toBeInTheDocument();
+  expect(screen.getByText(/^1\/2 bài xong/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: `Xong bài – ${nameOf(BENCH)}` })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -249,7 +258,8 @@ it("keeps a finished session on the device, shows it on Hôm nay and edits it af
   expect(screen.queryByRole("button", { name: "Kết thúc buổi" })).not.toBeInTheDocument();
 
   // Fix the weight after finishing.
-  fireEvent.click(setButton(BENCH, 1));
+  await openEx(BENCH);
+  fireEvent.click(setButton(1));
   type("Tạ (kg)", "75");
   fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
   await waitFor(async () => expect(await opsOf(db, "set.edit")).toHaveLength(1));
@@ -258,7 +268,9 @@ it("keeps a finished session on the device, shows it on Hôm nay and edits it af
   expect(await screen.findByText("Xong: 75 kg × 8 · còn dư 2 lần")).toBeInTheDocument();
 
   // And add a set that was never logged.
-  fireEvent.click(setButton(ROW, 1));
+  await backToOverview();
+  await openEx(ROW);
+  fireEvent.click(setButton(1));
   type("Số lần", "10");
   fireEvent.click(
     within(screen.getByRole("group", { name: "Còn làm thêm được mấy lần?" })).getByRole("button", {
@@ -305,11 +317,15 @@ it("shows a session read from the server, read only once its day is over", async
   };
   mockFetch({ [`/api/sessions/${id}`]: [200, detail] });
   renderAt(`/buoi/${id}`);
-  expect(await screen.findByText("Xong: 82,5 kg × 8 · còn dư 2 lần")).toBeInTheDocument();
-  expect(screen.getByText("Xong: 60 kg × 8 · còn dư 2 lần")).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Kỷ lục buổi này" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Kỷ lục buổi này" })).toBeInTheDocument();
   expect(screen.getByText(/không sửa được/)).toBeInTheDocument();
+  await openEx(BENCH);
+  expect(screen.getByText("Xong: 82,5 kg × 8 · còn dư 2 lần")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /^Hiệp 1/ })).not.toBeInTheDocument();
+  await backToOverview();
+  await openEx(ROW);
+  expect(screen.getByText("Xong: 60 kg × 8 · còn dư 2 lần")).toBeInTheDocument();
+  await backToOverview();
   expect(screen.queryByRole("button", { name: "Mở lại buổi" })).not.toBeInTheDocument();
 });
 

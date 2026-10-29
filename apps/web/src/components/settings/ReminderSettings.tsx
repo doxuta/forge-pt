@@ -1,4 +1,4 @@
-import { Block, Button, List, ListItem } from "konsta/react";
+import { Block, Button } from "konsta/react";
 import { useEffect, useState } from "react";
 import { ApiError, api, failureText } from "../../lib/api.ts";
 import { useOnline } from "../../lib/online.ts";
@@ -10,7 +10,7 @@ import {
   liveSubscription,
   SubscribeError,
 } from "../../lib/push.ts";
-import { Section } from "../ui.tsx";
+import { LinkRow, Section } from "../ui.tsx";
 import { WhySheet } from "../WhySheet.tsx";
 
 const TOPICS = [
@@ -167,14 +167,7 @@ export function ReminderSettings() {
         </p>
         <p className="mt-4 t-sub text-text-2">Nhắc tập đến trong 60 phút trước giờ hay tập.</p>
       </Block>
-      <List strong inset className="mt-0">
-        <ListItem
-          link
-          chevronMaterial={false}
-          title="Tìm hiểu thêm về cách Forge nhắc"
-          onClick={() => setWhyOpen(true)}
-        />
-      </List>
+      <LinkRow onClick={() => setWhyOpen(true)}>Tìm hiểu thêm về cách Forge nhắc</LinkRow>
       {whyOpen && <WhySheet reasons={[]} topics={TOPICS} onClose={() => setWhyOpen(false)} />}
     </Section>
   );

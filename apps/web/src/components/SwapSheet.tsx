@@ -1,7 +1,7 @@
 import type { Exercise } from "@forge/engine";
-import { Block, List, ListItem } from "konsta/react";
+import { Block } from "konsta/react";
 import { ExerciseImages } from "./ExerciseImages.tsx";
-import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
+import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 
 /** Swap choices come from the plan's substitutes, so this works offline. Render only while open. */
 export function SwapSheet({
@@ -23,18 +23,18 @@ export function SwapSheet({
         <p className="px-4 pt-2">Không có bài thay phù hợp với dụng cụ của bạn.</p>
       )}
       {options.length > 0 && (
-        <List strong inset colors={SHEET_LIST} className="mt-4">
+        <ul className="mx-[var(--margin)] mt-4 overflow-hidden rounded-3xl bg-sheet-card">
           {options.map((ex) => (
-            <ListItem
-              key={ex.id}
-              link
-              chevronMaterial={false}
-              media={<ExerciseImages exerciseId={ex.id} size="sm" />}
-              title={ex.id === plannedId ? `${ex.nameVi} (theo kế hoạch)` : ex.nameVi}
-              onClick={() => onPick(ex.id)}
-            />
+            <li key={ex.id} className="[&+&]:border-t [&+&]:border-separator">
+              <button type="button" className="row" onClick={() => onPick(ex.id)}>
+                <ExerciseImages exerciseId={ex.id} size="sm" />
+                <span className="min-w-0 flex-1">
+                  {ex.id === plannedId ? `${ex.nameVi} (theo kế hoạch)` : ex.nameVi}
+                </span>
+              </button>
+            </li>
           ))}
-        </List>
+        </ul>
       )}
       <Block></Block>
     </ModalSheet>

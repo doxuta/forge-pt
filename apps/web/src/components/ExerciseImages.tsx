@@ -60,3 +60,28 @@ export function ExerciseImages({
     </figure>
   );
 }
+
+/** The first photo of an exercise at 48×36 for a list row; an empty box when it has none. */
+export function ExerciseThumb({ exerciseId }: { exerciseId: string }) {
+  const [failed, setFailed] = useState(false);
+  const src = imagesFor(exerciseId)[0];
+  return (
+    <span
+      aria-hidden="true"
+      className="block h-9 w-12 shrink-0 overflow-hidden rounded-lg bg-white"
+    >
+      {src && !failed && (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          crossOrigin="anonymous"
+          width={48}
+          height={36}
+          className="size-full object-contain"
+          onError={() => setFailed(true)}
+        />
+      )}
+    </span>
+  );
+}

@@ -1,12 +1,12 @@
 import { formatNumberVi, isPlausibleWeight, parseKg, type WeighIn } from "@forge/engine";
 import { useQueryClient } from "@tanstack/react-query";
-import { Block, Button, List, ListItem } from "konsta/react";
+import { Block, Button, List } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { failureText, postJson } from "../lib/api.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { CheckIcon } from "./icons.tsx";
 import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
-import { FieldRow, GlassButton } from "./ui.tsx";
+import { FieldRow, GlassButton, LinkRow } from "./ui.tsx";
 import { ddmm } from "./WaistSheet.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
@@ -139,14 +139,9 @@ export function WeighInSheet({
             }}
           />
         </List>
-        <List strong inset colors={SHEET_LIST} className="mt-4">
-          <ListItem
-            link
-            chevronMaterial={false}
-            title="Vì sao dùng số trung bình?"
-            onClick={() => setWhy(true)}
-          />
-        </List>
+        <LinkRow sheet className="mt-4" onClick={() => setWhy(true)}>
+          Vì sao dùng số trung bình?
+        </LinkRow>
         {showInvalid && (
           <p role="alert" className="px-4 t-sub">
             Nhập cân nặng từ 30 đến 250 kg, ví dụ 62,5.
