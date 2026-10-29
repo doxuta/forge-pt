@@ -1,0 +1,59 @@
+import { type FoodLogItem, foodTotals } from "@forge/engine";
+import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import { numberVi } from "../../lib/numbers.ts";
+
+/** A note after a food change, with the step that takes it back. */
+export type UndoNote = { text: string; undo: () => Promise<unknown> };
+
+/** Long enough to read and reach "Hoàn tác"; the list on Hôm nay can still delete or re-add later. */
+export const UNDO_NOTE_MS = 6000;
+
+const BOX =
+  "pointer-events-auto flex items-center justify-between gap-3 rounded-2xl bg-text p-3 text-[15px] text-bg shadow-lg";
+const ACTION = "min-h-11 shrink-0 rounded-full bg-accent px-4 py-1.5 font-semibold text-white";
+
+/** "Đã thêm Phở bò, khoảng 485 kcal." or, for a batch, "Đã thêm 2 món, …"; no number under Ẩn số. */
+export function addedText(items: FoodLogItem[], hidden: boolean): string {
+  const [first] = items;
+  const head =
+    items.length === 1 && first ? `Đã thêm ${first.name}` : `Đã thêm ${items.length} món`;
+  if (hidden) return `${head}.`;
+  const { kcal, approx } = foodTotals(items);
+  return `${head}, ${approx ? "khoảng " : ""}${numberVi(kcal)} kcal.`;
+}
+
+/**
+ * The note in the root's note area (over the tab bar, under any sheet), gone after UNDO_NOTE_MS or
+ * when a newer note replaces it.
+ */
+export function UndoToast({ note, onDone }: { note: UndoNote | null; onDone: () => void }) {
+  // A ref, so a new callback on each parent render does not restart the countdown.
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    if (!note) return;
+    const id = setTimeout(() => done.current(), UNDO_NOTE_MS);
+    return () => clearTimeout(id);
+  }, [note]);
+
+  const host = document.getElementById("toasts");
+  if (!note || !host) return null;
+  return createPortal(
+    <div role="status" className={BOX}>
+      <span>{note.text}</span>
+      <button
+        type="button"
+        className={ACTION}
+        onClick={() => {
+          onDone();
+          // A failed undo leaves the line as it is; the list on Hôm nay can still change it.
+          note.undo().catch(() => {});
+        }}
+      >
+        Hoàn tác
+      </button>
+    </div>,
+    host,
+  );
+}

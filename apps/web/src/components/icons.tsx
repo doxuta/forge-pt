@@ -195,3 +195,17 @@ export const LogoutIcon = (p: IconProps) => (
     <path d="M10.5 12h10M17 8.5l3.5 3.5-3.5 3.5" />
   </Svg>
 );
+
+export const PlusIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </Svg>
+);
+
+/** A fork and a knife: logging a meal. */
+export const MealIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 3v5.5a3 3 0 0 0 6 0V3M8 3v18" />
+    <path d="M18 21V3c-2.2 1.6-3.5 4.3-3.5 7.5V14H18" />
+  </Svg>
+);

@@ -10,8 +10,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       <Outlet />
       {/* --toast-offset lifts the notes above a fixed bottom bar (the workout screen sets it, and
           styles.css while the tab bar shows).
-          z-35: over that bar (z-30), under the sheets (z-40), so an open sheet's Đóng is never covered. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[var(--toast-offset,0px)] z-35 flex flex-col gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          z-35: over that bar (z-30), under the sheets (z-40), so an open sheet's Đóng is never covered.
+          id: Hôm nay's undo note renders here through a portal. */}
+      <div
+        id="toasts"
+        className="pointer-events-none fixed inset-x-0 bottom-[var(--toast-offset,0px)] z-35 flex flex-col gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      >
         <PwaUpdater />
         <InstallHint />
       </div>

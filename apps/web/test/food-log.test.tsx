@@ -1,0 +1,639 @@
+import { foodById } from "@forge/content/foods";
+import {
+  type FoodLogItem,
+  type FoodSize,
+  type FoodToday,
+  foodTotals,
+  localDate,
+  nutrientsFor,
+  type RecentFood,
+  type SyncOp,
+  type TodayTargets,
+} from "@forge/engine";
+import { onlineManager } from "@tanstack/react-query";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, it } from "vitest";
+import { openUserDb } from "../src/data/db.ts";
+import { mealOf } from "../src/data/food.ts";
+import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
+import { bodiesOf, mockFetch, pathOf, renderAt } from "./utils.tsx";
+
+const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: true };
+type Owner = typeof OWNER;
+
+const TODAY = localDate(new Date());
+const YESTERDAY = new Date(Date.parse(TODAY) - 86_400_000).toISOString().slice(0, 10);
+
+const TARGETS: TodayTargets = {
+  day: TODAY,
+  targetKcal: 2360,
+  maintenanceKcal: 2200,
+  status: "on_track",
+  macros: {
+    proteinG: 160,
+    proteinGPerKg: 1.6,
+    proteinPerMealG: 32,
+    fatG: 71,
+    carbG: 270,
+    fiberG: 33,
+    fiberMinG: 21,
+  },
+  weekChange: null,
+  undoable: false,
+  hasEstimate: true,
+  surplusHeld: false,
+  warnings: [],
+  weighIn: null,
+  trendKg: null,
+  rateKgPerWeek: null,
+  intake: null,
+  reasons: [],
+};
+
+/** An instant at hh:mm today in Vietnam (+07). */
+const at = (hhmm: string, day = TODAY) => new Date(`${day}T${hhmm}:00+07:00`).toISOString();
+
+const dish = (foodId: string, size: FoodSize = "M", quantity = 1): RecentFood => {
+  const food = foodById(foodId)!;
+  return {
+    foodId,
+    name: food.nameVi,
+    size,
+    quantity,
+    ...nutrientsFor(food, size, quantity),
+    estimate: !food.verified,
+  };
+};
+const own = (name: string, kcal: number, proteinG: number): RecentFood => ({
+  foodId: null,
+  name,
+  size: null,
+  quantity: 1,
+  kcal,
+  proteinG,
+  fatG: null,
+  carbG: null,
+  estimate: false,
+});
+const eaten = (line: RecentFood, hhmm: string): FoodLogItem => ({
+  ...line,
+  id: crypto.randomUUID(),
+  loggedAt: at(hhmm),
+});
+const todayOf = (items: FoodLogItem[]): FoodToday => ({
+  day: TODAY,
+  items,
+  totals: foodTotals(items),
+});
+
+type Reply = [number, unknown] | ((init?: RequestInit) => [number, unknown]);
+
+function signIn(user: Owner = OWNER) {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(user));
+  localStorage.setItem("forge.hasProfile.u1", "1");
+}
+
+/** Hôm nay for a returning owner; /api/sync is left out, so every queued op stays queued. */
+function openToday(routes: Record<string, Reply> = {}, user: Owner = OWNER) {
+  signIn(user);
+  const fetchMock = mockFetch({
+    "/api/me": [200, { user }],
+    "/api/profile": [200, { profile: { sex: "male" } }],
+    "/api/targets/today": [200, TARGETS],
+    "/api/food/today": [200, todayOf([])],
+    "/api/food/recent": [200, { items: [] }],
+    ...routes,
+  });
+  return { fetchMock, ...renderAt("/") };
+}
+
+const ringsCard = () => screen.findByRole("region", { name: "Ăn uống hôm nay" });
+const mealsCard = () => screen.findByRole("region", { name: "Bữa hôm nay" });
+const queued = async (): Promise<SyncOp[]> =>
+  (await openUserDb("u1").outbox.toArray()).map((row) => row.op);
+const arcOf = (ring: HTMLElement, lap: 1 | 2) =>
+  ring.querySelector(`[data-arc="${lap}"]`)?.getAttribute("stroke-dashoffset") ?? null;
+
+async function openSheet() {
+  fireEvent.click(within(await ringsCard()).getByRole("button", { name: "Ghi bữa ăn" }));
+  return screen.findByRole("dialog", { name: "Ghi bữa ăn" });
+}
+const typeMeal = (sheet: HTMLElement, text: string) =>
+  fireEvent.change(within(sheet).getByLabelText("Bạn đã ăn gì?"), { target: { value: text } });
+const candidate = (sheet: HTMLElement, name: string) => within(sheet).findByRole("group", { name });
+
+it("names the meal of a time in Vietnam: before 10:30, 14:30, 17:30, then evening", () => {
+  expect(
+    ["00:00", "10:29", "10:30", "14:29", "14:30", "17:29", "17:30", "23:59"].map((t) =>
+      mealOf(at(t)),
+    ),
+  ).toEqual(["sang", "sang", "trua", "trua", "chieu", "chieu", "toi", "toi"]);
+});
+
+it("rings today's calories and protein against the targets and says what is left", async () => {
+  const items = [eaten(dish("pho-bo", "L"), "07:30"), eaten(own("Cơm nhà", 600, 25), "12:00")];
+  openToday({ "/api/food/today": [200, todayOf(items)] });
+  const card = await ringsCard();
+  // 679 + 600 kcal, a store estimate among them; 40,6 + 25 g of protein shown as 66.
+  expect(await within(card).findByText("≈ 1.279")).toBeInTheDocument();
+  expect(within(card).getByText("/2.360 kcal")).toBeInTheDocument();
+  expect(within(card).getByText("Còn 1.081 kcal")).toBeInTheDocument();
+  expect(within(card).getByText("≈ 66")).toBeInTheDocument();
+  expect(within(card).getByText("/160 g")).toBeInTheDocument();
+  expect(within(card).getByText("Còn 94 g đạm")).toBeInTheDocument();
+
+  const kcal = within(card).getByRole("progressbar", { name: "Calo hôm nay" });
+  expect(kcal).toHaveAttribute("aria-valuemin", "0");
+  expect(kcal).toHaveAttribute("aria-valuemax", "2360");
+  expect(kcal).toHaveAttribute("aria-valuenow", "1279");
+  expect(kcal).toHaveAttribute("aria-valuetext", "khoảng 1.279 trên 2.360 kcal");
+  // pathLength 100: the arc is the share eaten, drawn by its dash offset.
+  expect(arcOf(kcal, 1)).toBe("45.8");
+  expect(arcOf(kcal, 2)).toBeNull();
+  const protein = within(card).getByRole("progressbar", { name: "Đạm hôm nay" });
+  expect(protein).toHaveAttribute("aria-valuenow", "66");
+  expect(arcOf(protein, 1)).toBe("58.7");
+});
+
+it("draws no arc before the first bite and no ≈ for typed-in numbers", async () => {
+  openToday();
+  const card = await ringsCard();
+  expect(await within(card).findByText("Còn 2.360 kcal")).toBeInTheDocument();
+  expect(within(card).getByText("Còn 160 g đạm")).toBeInTheDocument();
+  expect(card.querySelector("[data-arc]")).toBeNull();
+  expect(card.textContent).not.toContain("≈");
+});
+
+it("runs a second lap in the same colour once a target is met, never saying over", async () => {
+  const items = [eaten(own("Cơm nhà", 1300, 25), "12:00"), eaten(own("Lẩu", 1300, 25), "19:00")];
+  openToday({ "/api/food/today": [200, todayOf(items)] });
+  const card = await ringsCard();
+  expect(await within(card).findByText("Đủ chỉ tiêu hôm nay")).toBeInTheDocument();
+  expect(within(card).getByText("Còn 110 g đạm")).toBeInTheDocument();
+  const kcal = within(card).getByRole("progressbar", { name: "Calo hôm nay" });
+  expect(kcal).toHaveAttribute("aria-valuenow", "2360");
+  expect(arcOf(kcal, 1)).toBe("0");
+  expect(arcOf(kcal, 2)).toBe("89.8"); // 2600 / 2360: a tenth of a lap more
+  // Same colour on the second lap, with a darker head; never red, never "vượt".
+  const laps = [...kcal.querySelectorAll("[data-arc]")].map((el) => el.getAttribute("class"));
+  expect(laps[0]).toBe(laps[1]);
+  expect(kcal.querySelector("[data-cap]")).not.toBeNull();
+  expect(card.innerHTML).not.toMatch(/-red-|vượt|quá/i);
+});
+
+it("treats protein as a ceiling for kidney disease and never asks for more", async () => {
+  const kidney = { ...TARGETS, macros: { ...TARGETS.macros, proteinGPerKg: 0.8, proteinG: 56 } };
+  const first = openToday({
+    "/api/targets/today": [200, kidney],
+    "/api/food/today": [200, todayOf([eaten(own("Cơm nhà", 600, 41), "12:00")])],
+  });
+  let card = await ringsCard();
+  expect(await within(card).findByText("Còn tối đa 15 g")).toBeInTheDocument();
+  expect(within(card).getByText("Đạm (tối đa)")).toBeInTheDocument();
+  expect(within(card).getByRole("progressbar", { name: "Đạm tối đa hôm nay" })).toBeInTheDocument();
+  first.unmount();
+
+  openToday({
+    "/api/targets/today": [200, kidney],
+    "/api/food/today": [200, todayOf([eaten(own("Cơm nhà", 600, 60), "12:00")])],
+  });
+  card = await ringsCard();
+  expect(await within(card).findByText("Đã tới mức tối đa hôm nay")).toBeInTheDocument();
+  expect(within(card).queryByText("Đủ chỉ tiêu hôm nay")).toBeNull();
+  expect(card.textContent).not.toMatch(/Còn tối đa/);
+});
+
+it("hides every food number under Ẩn số, the rings' arcs too, but keeps the dish names", async () => {
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  const items = [eaten(dish("pho-bo", "L"), "07:30"), eaten(own("Cơm nhà", 600, 25), "12:00")];
+  openToday({ "/api/food/today": [200, todayOf(items)] });
+  const card = await ringsCard();
+  expect(await within(card).findByText("Còn ••• kcal")).toBeInTheDocument();
+  expect(card.textContent).not.toMatch(/\d/);
+  expect(card.querySelector("[data-arc]")).toBeNull();
+  const told = ["style", "title", "aria-label", "aria-valuenow", "aria-valuetext"];
+  for (const el of card.querySelectorAll("*"))
+    for (const { name, value } of el.attributes)
+      if (told.includes(name)) expect(`${name}="${value}"`).not.toMatch(/\d/);
+
+  const meals = await mealsCard();
+  expect(within(meals).getByText("Phở bò")).toBeInTheDocument();
+  expect(within(meals).getByText("Cơm nhà")).toBeInTheDocument();
+  expect(meals.textContent).not.toMatch(/\d\s*(kcal|g)\b/);
+});
+
+it("keeps the card offline with today's saved targets, and a dash without them", async () => {
+  // Online once: the targets of today are saved on this device.
+  const first = openToday();
+  expect(await within(await ringsCard()).findByText("Còn 2.360 kcal")).toBeInTheDocument();
+  first.unmount();
+
+  onlineManager.setOnline(false);
+  mockFetch({}); // every request fails
+  const second = renderAt("/");
+  let card = await ringsCard();
+  expect(await within(card).findByText("Còn 2.360 kcal")).toBeInTheDocument();
+  expect(within(card).queryByText("Chỉ tiêu sẽ hiện khi có mạng.")).toBeNull();
+  second.unmount();
+
+  // Saved yesterday: not today's targets, so the rings show their tracks and a dash.
+  localStorage.clear();
+  onlineManager.setOnline(true);
+  const third = openToday({ "/api/targets/today": [200, { ...TARGETS, day: YESTERDAY }] });
+  expect(await within(await ringsCard()).findByText("Còn 2.360 kcal")).toBeInTheDocument();
+  third.unmount();
+  onlineManager.setOnline(false);
+  mockFetch({});
+  renderAt("/");
+  card = await ringsCard();
+  expect(await within(card).findByText("Chỉ tiêu sẽ hiện khi có mạng.")).toBeInTheDocument();
+  expect(within(card).getByText("/— kcal")).toBeInTheDocument();
+  expect(within(card).getByRole("button", { name: "Ghi bữa ăn" })).toBeInTheDocument();
+});
+
+it("logs a Món quen dish in two taps and takes it back with Hoàn tác", async () => {
+  openToday({
+    "/api/food/recent": [200, { items: [dish("pho-bo"), own("Cơm mẹ nấu", 650, 30)] }],
+  });
+  const sheet = await openSheet();
+  const chips = await within(sheet).findByRole("list", { name: "Món quen" });
+  fireEvent.click(within(chips).getByRole("button", { name: /^Phở bò/ }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  const note = await screen.findByRole("status");
+  expect(note).toHaveTextContent("Đã thêm Phở bò, khoảng 485 kcal.");
+  const ops = await queued();
+  expect(ops).toHaveLength(1);
+  const [log] = ops;
+  if (log?.op !== "food.log") throw new Error(`expected food.log, got ${log?.op}`);
+  expect(log).toMatchObject({
+    foodId: "pho-bo",
+    name: "Phở bò",
+    size: "M",
+    quantity: 1,
+    kcal: 485,
+    proteinG: 29,
+    day: TODAY,
+  });
+  const card = await ringsCard();
+  expect(await within(card).findByText("≈ 485")).toBeInTheDocument();
+  expect(within(card).getByText("Còn 1.875 kcal")).toBeInTheDocument();
+  expect(await within(await mealsCard()).findByText("Phở bò")).toBeInTheDocument();
+
+  fireEvent.click(within(note).getByRole("button", { name: "Hoàn tác" }));
+  expect(await within(card).findByText("Còn 2.360 kcal")).toBeInTheDocument();
+  expect((await queued()).at(-1)).toMatchObject({ op: "food.delete", id: log.id });
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(
+    await within(await mealsCard()).findByText("Chưa ghi món nào hôm nay."),
+  ).toBeInTheDocument();
+});
+
+it("finds a dish as it is typed, with its size and servings, and adds it", async () => {
+  openToday();
+  const sheet = await openSheet();
+  typeMeal(sheet, "pho bo");
+  const pho = await candidate(sheet, "Phở bò");
+  expect(within(pho).getByText("1 tô · khoảng 500 g")).toBeInTheDocument();
+  expect(within(pho).getByText("≈ 485 kcal · 29 g đạm")).toBeInTheDocument();
+  expect(within(pho).getByRole("checkbox", { name: "Phở bò" })).not.toBeChecked();
+  expect(within(pho).getByRole("radio", { name: "M" })).toBeChecked();
+  // Nothing ticked yet, so nothing to add.
+  expect(within(sheet).queryByRole("button", { name: /^Thêm \d/ })).toBeNull();
+
+  // Changing the portion ticks the dish.
+  fireEvent.click(within(pho).getByRole("radio", { name: "L" }));
+  fireEvent.click(within(pho).getByRole("button", { name: "Thêm nửa phần" }));
+  fireEvent.click(within(pho).getByRole("button", { name: "Thêm nửa phần" }));
+  expect(within(pho).getByRole("checkbox", { name: "Phở bò" })).toBeChecked();
+  expect(within(pho).getByText("1 tô · khoảng 700 g")).toBeInTheDocument();
+  expect(within(pho).getByText("≈ 1.358 kcal · 81 g đạm")).toBeInTheDocument();
+  for (const control of [
+    ...within(pho).getAllByRole("button"),
+    ...within(pho)
+      .getAllByRole("radio")
+      .map((r) => r.closest("label")!),
+  ])
+    expect(control.className).toMatch(/min-h-11/);
+
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm 1 món · ≈ 1.358 kcal" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(await screen.findByRole("status")).toHaveTextContent("Đã thêm Phở bò, khoảng 1.358 kcal.");
+  expect(await queued()).toEqual([
+    expect.objectContaining({
+      op: "food.log",
+      foodId: "pho-bo",
+      size: "L",
+      quantity: 2,
+      kcal: 1358,
+      proteinG: 81.2,
+    }),
+  ]);
+});
+
+it("keeps the ticked dishes while the next one is typed", async () => {
+  openToday();
+  const sheet = await openSheet();
+  typeMeal(sheet, "pho bo");
+  fireEvent.click(within(await candidate(sheet, "Phở bò")).getByRole("checkbox"));
+  typeMeal(sheet, "tra da");
+  const tea = await candidate(sheet, "Trà đá");
+  expect(within(tea).getByRole("checkbox")).not.toBeChecked();
+  expect(within(await candidate(sheet, "Phở bò")).getByRole("checkbox")).toBeChecked();
+  fireEvent.click(within(tea).getByRole("checkbox"));
+  fireEvent.click(within(sheet).getByRole("button", { name: /^Thêm 2 món · ≈ / }));
+  await waitFor(async () =>
+    expect((await queued()).map((op) => op.op === "food.log" && op.foodId)).toEqual([
+      "pho-bo",
+      "tra-da",
+    ]),
+  );
+  expect(await screen.findByRole("status")).toHaveTextContent(/^Đã thêm 2 món, khoảng /);
+});
+
+it("splits a typed meal into its dishes on the device, with no AI button when AI is off", async () => {
+  openToday({}, { ...OWNER, aiEnabled: false });
+  const sheet = await openSheet();
+  expect(within(sheet).queryByRole("button", { name: "Đọc món" })).toBeNull();
+  typeMeal(sheet, "1 tô phở bò thêm trứng");
+  expect(within(await candidate(sheet, "Phở bò")).getByRole("checkbox")).not.toBeChecked();
+  expect(within(await candidate(sheet, "Trứng chiên")).getByRole("checkbox")).not.toBeChecked();
+});
+
+it("reads a typed meal with AI and ticks what it picked", async () => {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { fetchMock } = openToday({
+    "/api/food/parse": [
+      200,
+      {
+        source: "ai",
+        items: [
+          { foodId: "pho-bo", size: "M", quantity: 1 },
+          { foodId: "trung-chan", size: "M", quantity: 1 },
+        ],
+      },
+    ],
+  });
+  const plain = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input, init) => {
+    if (pathOf(input) === "/api/food/parse") await gate;
+    return plain(input, init);
+  });
+  const sheet = await openSheet();
+  typeMeal(sheet, "1 tô phở bò thêm trứng");
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đọc món" }));
+  expect(await within(sheet).findByText("Đang đọc món…")).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "POST", "/api/food/parse")).toEqual([
+    { text: "1 tô phở bò thêm trứng" },
+  ]);
+  release();
+  expect(within(await candidate(sheet, "Trứng chần")).getByRole("checkbox")).toBeChecked();
+  expect(within(await candidate(sheet, "Phở bò")).getByRole("checkbox")).toBeChecked();
+  expect(within(sheet).queryByText("Đang đọc món…")).toBeNull();
+  // 485 + 75 kcal
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm 2 món · ≈ 560 kcal" }));
+  expect(await screen.findByRole("status")).toHaveTextContent("Đã thêm 2 món, khoảng 560 kcal.");
+  expect((await queued()).map((op) => op.op === "food.log" && op.foodId)).toEqual([
+    "pho-bo",
+    "trung-chan",
+  ]);
+});
+
+it("falls back to the on-device search when AI cannot read the meal", async () => {
+  for (const reply of [
+    [503, { error: "http_error" }],
+    [200, { source: "search", items: [{ foodId: "pho-bo", size: "M", quantity: 1 }] }],
+  ] as [number, unknown][]) {
+    const { unmount } = openToday({ "/api/food/parse": reply });
+    const sheet = await openSheet();
+    typeMeal(sheet, "1 tô phở bò thêm trứng");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Đọc món" }));
+    expect(
+      await within(sheet).findByText(
+        "AI chưa đọc được câu này. Đây là các món tìm theo chữ bạn gõ, kiểm tra lại trước khi thêm.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(await candidate(sheet, "Phở bò")).getByRole("checkbox")).toBeChecked();
+    unmount();
+  }
+});
+
+it("drops an AI answer that comes back after the text changed", async () => {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { fetchMock } = openToday({
+    "/api/food/parse": [
+      200,
+      { source: "ai", items: [{ foodId: "trung-chan", size: "M", quantity: 1 }] },
+    ],
+  });
+  const plain = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input, init) => {
+    if (pathOf(input) === "/api/food/parse") await gate;
+    return plain(input, init);
+  });
+  const sheet = await openSheet();
+  typeMeal(sheet, "trứng");
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đọc món" }));
+  await within(sheet).findByText("Đang đọc món…");
+  typeMeal(sheet, "tra da");
+  expect(within(sheet).queryByText("Đang đọc món…")).toBeNull();
+  release();
+  await candidate(sheet, "Trà đá");
+  await new Promise((r) => setTimeout(r, 20));
+  expect(within(sheet).queryByRole("group", { name: "Trứng chần" })).toBeNull();
+});
+
+it("logs offline: search and Tự nhập still work, the AI button waits for the network", async () => {
+  onlineManager.setOnline(false);
+  signIn();
+  mockFetch({}); // every request fails
+  renderAt("/");
+  const sheet = await openSheet();
+  expect(within(sheet).getByRole("button", { name: "Đọc món" })).toBeDisabled();
+  expect(within(sheet).getByText("Cần mạng để AI đọc câu")).toBeInTheDocument();
+  typeMeal(sheet, "ca phe sua da");
+  fireEvent.click(within(await candidate(sheet, "Cà phê sữa đá")).getByRole("checkbox"));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm 1 món · ≈ 130 kcal" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  // Queued for the network, and counted at once.
+  expect(await queued()).toEqual([
+    expect.objectContaining({ op: "food.log", foodId: "ca-phe-sua-da" }),
+  ]);
+  expect(await within(await ringsCard()).findByText("≈ 130")).toBeInTheDocument();
+  expect(await within(await mealsCard()).findByText("Cà phê sữa đá")).toBeInTheDocument();
+});
+
+it("adds a dish that is not in the list exactly as typed", async () => {
+  openToday();
+  const sheet = await openSheet();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Tự nhập" }));
+  const name = within(sheet).getByLabelText("Tên món");
+  const kcal = within(sheet).getByLabelText("Calo (kcal)");
+  const protein = within(sheet).getByLabelText("Đạm (g)");
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm món" }));
+  expect(within(sheet).getByText("Nhập tên món, tối đa 60 ký tự.")).toBeInTheDocument();
+  expect(within(sheet).getByText("Nhập calo là số nguyên từ 0 đến 3.000.")).toBeInTheDocument();
+  fireEvent.change(name, { target: { value: "  Cơm mẹ nấu " } });
+  fireEvent.change(kcal, { target: { value: "3500" } });
+  fireEvent.change(protein, { target: { value: "abc" } });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm món" }));
+  expect(within(sheet).getByText("Nhập calo là số nguyên từ 0 đến 3.000.")).toBeInTheDocument();
+  expect(within(sheet).getByText("Nhập đạm từ 0 đến 300 g, hoặc để trống.")).toBeInTheDocument();
+  expect(await queued()).toEqual([]);
+
+  fireEvent.change(kcal, { target: { value: "650" } });
+  fireEvent.change(protein, { target: { value: "30,5" } });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm món" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(await screen.findByRole("status")).toHaveTextContent("Đã thêm Cơm mẹ nấu, 650 kcal.");
+  expect(await queued()).toEqual([
+    expect.objectContaining({
+      op: "food.log",
+      foodId: null,
+      name: "Cơm mẹ nấu",
+      size: null,
+      quantity: 1,
+      kcal: 650,
+      proteinG: 30.5,
+    }),
+  ]);
+  // Typed numbers are exact: no ≈.
+  expect(await within(await ringsCard()).findByText("650")).toBeInTheDocument();
+});
+
+it("lists today's dishes by meal and deletes one with Hoàn tác", async () => {
+  const pho = eaten(dish("pho-bo", "L"), "07:30");
+  const coffee = eaten(dish("ca-phe-sua-da"), "09:00");
+  const lunch = eaten(own("Cơm nhà", 600, 25), "12:15");
+  const tea = eaten(dish("tra-sua-tran-chau", "S"), "16:00");
+  const dinner = eaten(dish("bun-cha", "M", 1.5), "19:30");
+  openToday({ "/api/food/today": [200, todayOf([pho, coffee, lunch, tea, dinner])] });
+  const meals = await mealsCard();
+  expect(
+    (await within(meals).findAllByRole("heading", { level: 3 })).map((h) => h.textContent),
+  ).toEqual(["Bữa sáng", "Bữa trưa", "Bữa chiều", "Bữa tối"]);
+  const phoRow = within(meals).getByRole("button", { name: /^Phở bò/ });
+  expect(phoRow).toHaveTextContent("L × 1 · ≈ 679 kcal · 41 g đạm");
+  expect(within(meals).getByRole("button", { name: /^Cơm nhà/ })).toHaveTextContent(
+    "600 kcal · 25 g đạm",
+  );
+  expect(within(meals).getByRole("button", { name: /^Bún chả/ })).toHaveTextContent("M × 1,5");
+
+  fireEvent.click(phoRow);
+  const sheet = await screen.findByRole("dialog", { name: "Phở bò" });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Xóa khỏi hôm nay" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const note = await screen.findByRole("status");
+  expect(note).toHaveTextContent("Đã xóa Phở bò.");
+  expect(await queued()).toEqual([expect.objectContaining({ op: "food.delete", id: pho.id })]);
+  await waitFor(() => expect(within(meals).queryByText("Phở bò")).toBeNull());
+
+  // Hoàn tác logs a copy under a new id, at the same time, so it lands in the same meal.
+  fireEvent.click(within(note).getByRole("button", { name: "Hoàn tác" }));
+  expect(await within(meals).findByText("Phở bò")).toBeInTheDocument();
+  const copy = (await queued()).at(-1);
+  expect(copy).toMatchObject({
+    op: "food.log",
+    foodId: "pho-bo",
+    size: "L",
+    quantity: 1,
+    loggedAt: pho.loggedAt,
+    day: TODAY,
+  });
+  expect(copy?.id).not.toBe(pho.id);
+});
+
+it("asks to log a first meal when nothing is logged today", async () => {
+  openToday();
+  const meals = await mealsCard();
+  expect(await within(meals).findByText("Chưa ghi món nào hôm nay.")).toBeInTheDocument();
+  fireEvent.click(within(meals).getByRole("button", { name: "Ghi bữa ăn" }));
+  expect(await screen.findByRole("dialog", { name: "Ghi bữa ăn" })).toBeInTheDocument();
+});
+
+it("counts dishes still waiting to be sent, but none the server refused", async () => {
+  const sent = eaten(dish("pho-bo"), "07:30");
+  const refused = eaten(dish("banh-mi-thit"), "08:00");
+  const yesterday = { ...eaten(dish("xoi-ga"), "20:00"), loggedAt: at("20:00", YESTERDAY) };
+  const opOf = (item: FoodLogItem, day = TODAY) => ({
+    op: "food.log" as const,
+    id: item.id,
+    loggedAt: item.loggedAt,
+    day,
+    foodId: item.foodId,
+    name: item.name,
+    size: item.size,
+    quantity: item.quantity,
+    kcal: item.kcal,
+    proteinG: item.proteinG,
+    fatG: item.fatG,
+    carbG: item.carbG,
+  });
+  const db = openUserDb("u1");
+  for (const op of [opOf(sent), opOf(refused), opOf(yesterday, YESTERDAY)])
+    await db.outbox.add({ op, createdAt: Date.now() });
+  // The sync goes through for one and refuses the other; then today's list cannot be fetched.
+  openToday({
+    "/api/sync": [
+      200,
+      {
+        applied: 2,
+        duplicates: 0,
+        rejected: [{ id: refused.id, op: "food.log", error: "invalid" }],
+      },
+    ],
+    "/api/food/today": [500, { error: "http_error" }],
+  });
+  const meals = await mealsCard();
+  expect(await within(meals).findByText("Phở bò")).toBeInTheDocument();
+  expect(within(meals).queryByText("Bánh mì thịt")).toBeNull();
+  expect(within(meals).queryByText("Xôi gà")).toBeNull();
+  // A store dish waiting on this device is an estimate like any other.
+  expect(within(await ringsCard()).getByText("≈ 485")).toBeInTheDocument();
+});
+
+it("hides a dish whose delete is still waiting to be sent", async () => {
+  const pho = eaten(dish("pho-bo"), "07:30");
+  const coffee = eaten(dish("ca-phe-sua-da"), "09:00");
+  await openUserDb("u1").outbox.add({
+    op: { op: "food.delete", id: pho.id, at: new Date().toISOString() },
+    createdAt: Date.now(),
+  });
+  openToday({ "/api/food/today": [200, todayOf([pho, coffee])] });
+  const meals = await mealsCard();
+  expect(await within(meals).findByText("Cà phê sữa đá")).toBeInTheDocument();
+  expect(within(meals).queryByText("Phở bò")).toBeNull();
+});
+
+it("offers the saved Món quen offline", async () => {
+  const first = openToday({ "/api/food/recent": [200, { items: [dish("pho-bo")] }] });
+  let sheet = await openSheet();
+  await within(sheet).findByRole("list", { name: "Món quen" });
+  first.unmount();
+
+  onlineManager.setOnline(false);
+  mockFetch({});
+  renderAt("/");
+  sheet = await openSheet();
+  const chips = await within(sheet).findByRole("list", { name: "Món quen" });
+  expect(within(chips).getByRole("button", { name: /^Phở bò/ })).toBeInTheDocument();
+});
+
+it("explains that dish numbers are estimates", async () => {
+  openToday();
+  const sheet = await openSheet();
+  expect(
+    within(sheet).getByText(
+      "Số calo của món là ước tính. Món chưa kiểm chứng có thể lệch khoảng ±35%, món đã kiểm chứng khoảng ±20%.",
+    ),
+  ).toBeInTheDocument();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});

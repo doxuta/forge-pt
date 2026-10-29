@@ -147,7 +147,7 @@ it("holds the week card's place while the stats load, and drops it on an error",
   });
   const first = renderAt("/");
   expect(await screen.findByTestId("week-card-placeholder")).toBeInTheDocument();
-  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(screen.queryByRole("progressbar", { name: "Buổi tập tuần này" })).toBeNull();
   release();
   expect(await screen.findByRole("progressbar", { name: "Buổi tập tuần này" })).toBeInTheDocument();
   expect(screen.queryByTestId("week-card-placeholder")).toBeNull();
@@ -157,7 +157,7 @@ it("holds the week card's place while the stats load, and drops it on an error",
   renderAt("/");
   await waitFor(() => expect(calledPaths(failing)).toContain("/api/stats"));
   await waitFor(() => expect(screen.queryByTestId("week-card-placeholder")).toBeNull());
-  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(screen.queryByRole("progressbar", { name: "Buổi tập tuần này" })).toBeNull();
 });
 
 it("drops the week placeholder at the first failed try, not after every retry", async () => {
@@ -216,7 +216,7 @@ it("shows today's energy split into protein, fat and carbs, with a legend", asyn
     "27.1%",
     "45.8%",
   ]);
-  // Targets only: Forge never logs meals, so nothing says how much was eaten.
+  // Targets only: what was eaten and what is left live in "Ăn uống hôm nay".
   expect(card.textContent).not.toMatch(/đã ăn|còn lại/i);
 });
 
@@ -276,12 +276,12 @@ it("opens every quick action from Hôm nay", async () => {
     "href",
     "/thu-nghiem",
   );
-  expect(within(quick).getByRole("link", { name: "Thư viện" })).toHaveAttribute(
-    "href",
-    "/thu-vien",
-  );
+  // Thư viện is a tab: the six tiles start with logging a meal.
+  expect(within(quick).queryByRole("link", { name: "Thư viện" })).toBeNull();
+  expect(within(quick).getAllByRole("listitem")[0]).toHaveTextContent("Ghi bữa");
   // A one-number sheet opens on its field (outlined, so it shows on the white sheet).
   const tiles: [tile: string, sheet: string, field: string | null][] = [
+    ["Ghi bữa", "Ghi bữa ăn", null],
     ["Cân hôm nay", "Cân hôm nay", "Cân nặng (kg)"],
     ["Ghi thể thao", "Ghi buổi thể thao", null],
     ["Đo vòng eo", "Đo vòng eo", "Vòng eo (cm)"],

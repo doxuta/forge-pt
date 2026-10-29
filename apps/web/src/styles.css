@@ -13,6 +13,16 @@
   --color-bg: #fffbf7;
   --color-text: #1f1b18;
 
+  /* Activity colours: rings, icons, fills and figures of 24px bold and up only (small text stays
+     in the text colour). The deep shades mark the head of a ring's second lap. */
+  --color-kcal: #e8590c;
+  --color-kcal-deep: #b03a06;
+  --color-protein: #248a3d;
+  --color-protein-deep: #1b6b30;
+
+  /* Big figures: SF Pro Rounded on iPhone. */
+  --font-rounded: ui-rounded, -apple-system, system-ui, sans-serif;
+
   /* Record card entrance; used only under motion-safe. */
   --animate-record-pop: record-pop 300ms ease-out;
   @keyframes record-pop {
@@ -46,4 +56,23 @@ body {
    plus a status line wrapped to two. */
 :root:has([data-save-bar]) {
   --toast-offset: calc(var(--tabbar-space) + 8rem);
+}
+
+/* Activity rings fill once when they first show (@starting-style), and glide to a new number when the
+   data changes. Only the dash offset moves; nothing moves under "Giảm chuyển động". */
+@media (prefers-reduced-motion: no-preference) {
+  .ring-arc {
+    transition: stroke-dashoffset 800ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .ring-cap {
+    transition: opacity 200ms ease-out 700ms;
+  }
+  @starting-style {
+    .ring-arc {
+      stroke-dashoffset: 100;
+    }
+    .ring-cap {
+      opacity: 0;
+    }
+  }
 }

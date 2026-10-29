@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type ComponentType, type ReactNode, useId, useState } from "react";
-import { BallIcon, BookIcon, RulerIcon, ScaleIcon, SignpostIcon, TimerIcon } from "./icons.tsx";
+import { BallIcon, MealIcon, RulerIcon, ScaleIcon, SignpostIcon, TimerIcon } from "./icons.tsx";
 import { SportLogSheet } from "./SportLogSheet.tsx";
 import { targetsQueryOptions } from "./TargetCard.tsx";
 import { WaistSheet } from "./WaistSheet.tsx";
@@ -27,8 +27,11 @@ function Face({ Icon, tint, label }: { Icon: Icon; tint: string; label: ReactNod
   );
 }
 
-/** Hôm nay's shortcuts to the things done now and then: a sheet, or the screen that has it. */
-export function QuickActions() {
+/**
+ * Hôm nay's shortcuts to the things done now and then: a sheet, or the screen that has it. The meal
+ * sheet belongs to Hôm nay (the rings and today's meals open it too), so this tile only asks for it.
+ */
+export function QuickActions({ onLogFood }: { onLogFood: () => void }) {
   const titleId = useId();
   const [open, setOpen] = useState<"weigh" | "sport" | "waist" | null>(null);
   // Today's weigh-in from TargetCard's query, never fetched from here: TargetCard waits for the
@@ -54,6 +57,11 @@ export function QuickActions() {
         Thao tác nhanh
       </h2>
       <ul className="mx-safe-4 mt-3 grid grid-cols-3 gap-3">
+        <li>
+          <button type="button" className={TILE} onClick={onLogFood}>
+            <Face Icon={MealIcon} tint="bg-kcal/10 text-kcal" label="Ghi bữa" />
+          </button>
+        </li>
         {sheets.map(([key, label, Icon, tint]) => (
           <li key={key}>
             <button type="button" className={TILE} onClick={() => setOpen(key)}>
@@ -69,11 +77,6 @@ export function QuickActions() {
         <li>
           <Link to="/thu-nghiem" className={TILE}>
             <Face Icon={TimerIcon} tint="bg-[#b45309]/10 text-[#b45309]" label="Đồng hồ nghỉ" />
-          </Link>
-        </li>
-        <li>
-          <Link to="/thu-vien" className={TILE}>
-            <Face Icon={BookIcon} tint="bg-[#15803d]/10 text-[#15803d]" label="Thư viện" />
           </Link>
         </li>
       </ul>
