@@ -221,6 +221,7 @@ describe("PUT /api/profile, body edits (Cài đặt › Hồ sơ)", () => {
     ["sex", { sex: "female" }],
     ["birth year", { birthYear: 1970 }],
     ["job", { jobActivity: "heavy" }],
+    ["start weight", { weightKg: 72.5 }],
   ])("restarts the target from an edited %s alone", async (_, edit) => {
     const { u } = await member(START, gainer);
     const before = await targets(await u.get(TODAY));
@@ -229,6 +230,19 @@ describe("PUT /api/profile, body edits (Cài đặt › Hồ sơ)", () => {
     const after = await targets(await u.get(TODAY));
     expect(after.targetKcal).not.toBe(before.targetKcal);
     expect(after).toEqual(await freshStart(edited));
+  });
+
+  it("leaves the weigh-ins and their average alone when the start weight is edited", async () => {
+    const { db, u } = await member(START, gainer);
+    await seedDays(db, u.userId, "2026-10-20", 14);
+    const before = await targets(await u.get(TODAY));
+    const rows = () => db.select().from(weighIns).where(eq(weighIns.userId, u.userId));
+    const saved = await rows();
+    expect((await u.put("/api/profile", { ...gainer, weightKg: 60 })).status).toBe(200);
+    const after = await targets(await u.get(TODAY));
+    expect(await rows()).toEqual(saved);
+    expect(after.trendKg).toBe(before.trendKg);
+    expect(after.lastWeighIn).toEqual(before.lastWeighIn);
   });
 
   it("writes no row for a save that keeps the body, even across a new year", async () => {

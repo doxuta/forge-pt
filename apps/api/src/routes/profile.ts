@@ -9,8 +9,10 @@ import { readBody } from "../http/body.ts";
 import { rebaseTargets } from "../nutrition/targets.ts";
 
 // The formula's maintenance inputs a goal-change check cannot see: the target rows snapshot only
-// goal and rate. Weight comes from the weigh-ins; days and minutes stay out (Part 2 plan, decision 1).
-const BODY = ["sex", "birthYear", "heightCm", "jobActivity"] as const;
+// goal and rate. The start weight counts too: it is the formula's weight until the first counted
+// weigh-in (currentWeight), after which editing it changes nothing. Days and minutes stay out
+// (Part 2 plan, decision 1).
+const BODY = ["sex", "birthYear", "heightCm", "weightKg", "jobActivity"] as const;
 
 // Bounds sit inside the table's CHECKs and numeric precision, so bad input is a 422, never a 500.
 // Height, weight (the weigh-in range) and age (18-130: the screening blocks anyone under 18, and Cài đặt
