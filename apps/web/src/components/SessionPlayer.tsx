@@ -46,7 +46,7 @@ import {
 import { requestWakeLock } from "../lib/wakeLock.ts";
 import { BackLink } from "./BackLink.tsx";
 import { EmergencyStop } from "./EmergencyStop.tsx";
-import { ExerciseVideo } from "./ExerciseGuide.tsx";
+import { ExerciseVideo } from "./ExerciseVideo.tsx";
 import { ExerciseImages, ExerciseThumb } from "./ExerciseImages.tsx";
 import { type FinishAnswers, FinishSheet } from "./FinishSheet.tsx";
 import { type UndoNote, UndoToast } from "./food/UndoToast.tsx";

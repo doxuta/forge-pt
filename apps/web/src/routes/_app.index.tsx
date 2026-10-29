@@ -10,11 +10,21 @@ import { NextSessionCard } from "../components/NextSessionCard.tsx";
 import { SummaryCard } from "../components/SummaryCard.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { TargetCard } from "../components/TargetCard.tsx";
-import { TodayDone } from "../components/TodayDone.tsx";
+import { TodayDone, useTodayDone } from "../components/TodayDone.tsx";
+import { useActiveSession } from "../data/activeSession.ts";
 import { dayLabel } from "../lib/today.ts";
 
 // The `_app` layout guards this route (login, profile) and handles a background 401.
 export const Route = createFileRoute("/_app/")({ component: Home });
+
+/** Today's session slot: the next session, or (once done today) a look back at it. */
+function SessionSlot() {
+  const [active] = useActiveSession();
+  const done = useTodayDone();
+  // A session in progress (or still being read) keeps the usual card, with its resume button.
+  if (active !== null || done.length === 0) return <NextSessionCard />;
+  return <TodayDone rows={done} />;
+}
 
 /**
  * The dashboard: today's targets, the next session, the weight and streak tiles, today's meals,
@@ -30,8 +40,7 @@ function Home() {
   return (
     <TabPage title="Hôm nay" subtitle={dayLabel(now)} actions={<LogMenu onLogFood={openLog} />}>
       <SummaryCard onDetails={() => setDetail(true)} />
-      <NextSessionCard />
-      <TodayDone />
+      <SessionSlot />
       <Highlights />
       <MealsCard onNote={setNote} />
       <IfThenCard />

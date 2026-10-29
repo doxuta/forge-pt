@@ -6,7 +6,7 @@ import { type ActiveSession, currentDb } from "../data/db.ts";
 import { flushOutbox } from "../data/outbox.ts";
 import { api } from "../lib/api.ts";
 import { ChevronRightIcon } from "./icons.tsx";
-import { Panel } from "./ui.tsx";
+import { Section } from "./ui.tsx";
 
 export const todaySessionsQueryOptions = queryOptions({
   queryKey: ["sessions", "today"],
@@ -18,12 +18,13 @@ export const todaySessionsQueryOptions = queryOptions({
   retry: false,
 });
 
+export type DoneRow = { id: string; nameVi: string; abandoned: boolean };
+
 /**
- * "Hôm nay đã tập": today's finished sessions, each opening its review (sets, records, edits).
- * The copy kept on this device shows offline; the server adds any other.
+ * Today's finished sessions: the copy kept on this device (it shows offline) plus any the server
+ * lists. Empty while there is none.
  */
-export function TodayDone() {
-  const titleId = useId();
+export function useTodayDone(): DoneRow[] {
   const [last, setLast] = useState<ActiveSession | null>(null);
   const server = useQuery(todaySessionsQueryOptions);
   useEffect(() => {
@@ -40,37 +41,47 @@ export function TodayDone() {
   }, []);
 
   const today = localDate(new Date());
-  const rows = new Map<string, { nameVi: string; abandoned: boolean }>();
+  const rows = new Map<string, DoneRow>();
   for (const s of server.data ?? [])
-    rows.set(s.id, { nameVi: s.nameVi, abandoned: s.status === "abandoned" });
+    rows.set(s.id, { id: s.id, nameVi: s.nameVi, abandoned: s.status === "abandoned" });
   if (last?.status && localDate(new Date(last.startedAt)) === today)
-    rows.set(last.sessionId, { nameVi: last.plan.nameVi, abandoned: last.status === "abandoned" });
-  if (rows.size === 0) return null;
+    rows.set(last.sessionId, {
+      id: last.sessionId,
+      nameVi: last.plan.nameVi,
+      abandoned: last.status === "abandoned",
+    });
+  return [...rows.values()];
+}
+
+/**
+ * "Buổi hôm nay": once today's session is done it takes the slot of the next one, with a row to
+ * look back at what was done (and fix it). Hôm nay shows no "Bắt đầu" for the rest of that day.
+ */
+export function TodayDone({ rows }: { rows: DoneRow[] }) {
+  const titleId = useId();
+  if (rows.length === 0) return null;
   return (
-    <Panel aria-labelledby={titleId}>
-      <h2 id={titleId} className="t-head">
-        Hôm nay đã tập
-      </h2>
-      <ul className="mt-1">
-        {[...rows].map(([id, s]) => (
-          <li key={id}>
+    <Section id={titleId} title="Buổi hôm nay">
+      <ul className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
+        {rows.map((s) => (
+          <li key={s.id} className="[&+&]:border-t [&+&]:border-separator">
             <Link
               to="/buoi/$sessionId"
-              params={{ sessionId: id }}
-              className="flex min-h-11 items-center justify-between gap-2"
+              params={{ sessionId: s.id }}
+              aria-label={`Xem lại buổi tập – ${s.nameVi}`}
+              className="flex min-h-14 items-center gap-3 px-4 py-2"
             >
-              <span>
-                {s.nameVi}
-                {s.abandoned && <span className="text-text-2"> · đã dừng giữa chừng</span>}
+              <span className="min-w-0 flex-1">
+                <span className="block t-body">{s.nameVi}</span>
+                <span className="block t-sub text-text-2">
+                  {s.abandoned ? "Đã dừng giữa chừng" : "Đã xong"} · Xem lại buổi tập
+                </span>
               </span>
-              <span className="flex items-center text-text-2">
-                Xem lại
-                <ChevronRightIcon className="size-5" />
-              </span>
+              <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
             </Link>
           </li>
         ))}
       </ul>
-    </Panel>
+    </Section>
   );
 }
