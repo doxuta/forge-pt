@@ -118,14 +118,35 @@ describe("GET /api/targets/today", () => {
     // 21 daily weigh-ins losing 140/7700 kg a day: about 0.13 kg a week
     expect(t.trendKg).toBeCloseTo(79.7, 0);
     expect(t.rateKgPerWeek).toBeLessThan(0);
+    // The last number on the scale goes with the average, so the card can set them side by side.
     expect(t.reasons).toContainEqual({
       ruleId: "weight.trend",
-      params: { trendKg: t.trendKg, direction: "giảm", rateKg: Math.abs(t.rateKgPerWeek!) },
+      params: {
+        trendKg: t.trendKg,
+        lastKg: t.lastWeighIn!.kg,
+        direction: "giảm",
+        rateKg: Math.abs(t.rateKgPerWeek!),
+      },
     });
     // no weigh-ins yet: no trend, and no weight.trend reason
     const fresh = await targets(await (await member()).u.get(TODAY));
     expect(fresh).toMatchObject({ trendKg: null, rateKgPerWeek: null });
     expect(fresh.reasons.map((r) => r.ruleId)).not.toContain("weight.trend");
+  });
+
+  it("names a weigh-in left out of the average in the weight.trend reason", async () => {
+    const { u } = await adjustedOn1123();
+    const far = await u.post("/api/weigh-ins", { kg: 70 });
+    expect(((await far.json()) as WeighInRes).weighIn.status).toBe("excluded");
+    const t = await targets(await u.get(TODAY));
+    const trend = t.reasons.find((r) => r.ruleId === "weight.trend");
+    expect(trend?.params).toMatchObject({ trendKg: t.trendKg, lastKg: 70, excludedKg: 70 });
+    // Confirmed, it counts: the average restarts there and nothing is left out.
+    await u.post("/api/weigh-ins", { kg: 70, confirm: true });
+    const after = await targets(await u.get(TODAY));
+    const counted = after.reasons.find((r) => r.ruleId === "weight.trend");
+    expect(counted?.params).toMatchObject({ trendKg: 70, lastKg: 70 });
+    expect(counted?.params).not.toHaveProperty("excludedKg");
   });
 
   it("applies a goal change the same day, outside the ±150 step, and blocks undo", async () => {

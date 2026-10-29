@@ -18,6 +18,21 @@ const sourceUrl = (s: { doi?: string; pmid?: string }) =>
       ? `https://pubmed.ncbi.nlm.nih.gov/${s.pmid}`
       : undefined;
 
+/**
+ * A card's text: its first sentence, the plain answer, on a line of its own; the details under it.
+ * The split matches `explain`'s sentence rule.
+ */
+function Body({ text }: { text: string }) {
+  const at = text.search(/(?<=[.!?])\s/);
+  if (at < 0) return <p>{text}</p>;
+  return (
+    <>
+      <p className="font-medium">{text.slice(0, at)}</p>
+      <p>{text.slice(at + 1)}</p>
+    </>
+  );
+}
+
 /** Reasons that belong to one exercise; its name is shown on their cards. */
 export type LabelledReasons = { label: string; reasons: Reason[] };
 
@@ -72,7 +87,7 @@ export function WhySheet({
                 {labels.length > 0 && (
                   <p className="text-[13px] text-text-2">{`Bài: ${labels.join(", ")}`}</p>
                 )}
-                <p>{card.bodyVi}</p>
+                <Body text={card.bodyVi} />
                 <Sources sources={card.sources} />
               </section>
             );
@@ -85,7 +100,7 @@ export function WhySheet({
                 <details key={t.topicId} open={cards.length === 0 && readMore.length === 1}>
                   <summary className="min-h-11 py-2 font-semibold">{t.titleVi}</summary>
                   <div className="space-y-2">
-                    <p>{t.bodyVi}</p>
+                    <Body text={t.bodyVi} />
                     <Sources sources={t.sources} />
                   </div>
                 </details>

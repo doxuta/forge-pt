@@ -205,11 +205,15 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
     view.status !== "paused_screening" &&
     records.some((r) => r.kind === "weekly" && r.weekStart === s.m);
   const week = addDays(s.m, -7);
+  // The number last typed, beside the average; named again when it was left out of the average.
+  const last = s.weighIns.at(-1); // read ordered by day
   if (trendKg !== null)
     view.reasons.push({
       ruleId: "weight.trend",
       params: {
         trendKg,
+        ...(last ? { lastKg: last.kg } : {}),
+        ...(last?.status === "excluded" ? { excludedKg: last.kg } : {}),
         ...(rateKgPerWeek !== null && Math.abs(rateKgPerWeek) >= 0.01
           ? { direction: rateKgPerWeek < 0 ? "giảm" : "tăng", rateKg: Math.abs(rateKgPerWeek) }
           : {}),
@@ -220,7 +224,7 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
     ...view,
     day: s.today,
     weighIn: s.weighIns.find((w) => w.day === s.today) ?? null,
-    lastWeighIn: s.weighIns.at(-1) ?? null, // read ordered by day
+    lastWeighIn: last ?? null,
     recentWeighIns: accepted(s.weighIns).filter((w) => w.day >= monthAgo),
     trendKg,
     rateKgPerWeek,

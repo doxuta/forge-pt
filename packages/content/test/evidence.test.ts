@@ -161,6 +161,18 @@ it("renders the Part 2 params in Vietnamese", () => {
   expect(explain({ ruleId: "weight.trend", params: { trendKg: 79.8 } }).bodyVi).toContain(
     "79,8 kg",
   );
+  // The owner's case: a 56 left out of a 68,6 average says both numbers and why.
+  const leftOut = explain({
+    ruleId: "weight.trend",
+    params: { trendKg: 68.6, lastKg: 56, excludedKg: 56 },
+  }).bodyVi;
+  expect(leftOut).toContain("Cân nặng trung bình của bạn hiện là 68,6 kg.");
+  expect(leftOut).toContain("Lần cân gần nhất là 56 kg");
+  expect(leftOut).toContain("Lần cân 56 kg chưa được tính vào trung bình");
+  // A counted last weigh-in never reads as left out.
+  expect(
+    explain({ ruleId: "weight.trend", params: { trendKg: 68.6, lastKg: 68.2 } }).bodyVi,
+  ).not.toContain("chưa được tính");
   expect(explain({ ruleId: "checkin.intake", params: { intake: "nhiều hơn" } }).bodyVi).toContain(
     "đã ăn nhiều hơn chỉ tiêu",
   );
@@ -235,7 +247,7 @@ const PART2_PARAMS: Record<string, string[]> = {
   "protein.target": ["gPerKg", "grams", "perMeal"],
   "macros.split": ["fat", "carb", "fiber", "fiberMin"],
   "safety.limits": [],
-  "weight.trend": ["trendKg", "direction", "rateKg"],
+  "weight.trend": ["trendKg", "lastKg", "excludedKg", "direction", "rateKg"],
   "checkin.calibrating": ["readyFrom", "last7", "points", "spanDays"],
   "checkin.weekly_adjust": [
     "from",

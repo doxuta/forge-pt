@@ -146,6 +146,12 @@ it("draws the weight trend with a projection band and no date promise", async ()
     explain({ ruleId: "weight.trend" }).titleVi,
     explain({ ruleId: "progress.weight_band" }).titleVi,
   ]);
+  // The plain answer comes first, on its own line; the owner's numbers follow.
+  const sheet = within(screen.getByRole("dialog", { name: "Tìm hiểu thêm" }));
+  const lead = sheet.getByText(/^Cân nặng trung bình gộp nhiều lần cân lại/);
+  expect(lead.tagName).toBe("P");
+  expect(lead.textContent).not.toContain("78,7");
+  expect(sheet.getByText(/Cân nặng trung bình của bạn hiện là 78,7 kg\./)).toBeInTheDocument();
 });
 
 it("says the average is flat and why there is no 8-week guess, in plain words", async () => {
