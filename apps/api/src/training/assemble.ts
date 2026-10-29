@@ -308,8 +308,10 @@ export async function loadEngineInputs(
   if (deloadThisWeek) {
     deloadReason = deloadThisWeek.plan.reasons.find(isDeloadReason)?.ruleId ?? "deload.scheduled";
   } else {
+    // Count from the week after the deload week, as the stall window does: the deload week is not
+    // a hard week, so every cycle gets DELOAD_EVERY_WEEKS hard weeks (audit CODE-7).
     const since = latest([
-      lastDeload && weekStartAt(lastDeload.startedAt),
+      lastDeload && new Date(weekStartAt(lastDeload.startedAt).getTime() + WEEK_MS),
       program.startedAt,
       gap?.returnAt, // a long break counts as a deload
     ]);

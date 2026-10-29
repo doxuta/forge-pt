@@ -543,3 +543,33 @@ describe("next session", () => {
     );
   });
 });
+
+describe("audit regressions (training wiring)", () => {
+  it("CODE-7: every mesocycle gets the same 6 hard weeks before the scheduled deload", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    const thisMonday = new Date(`${weekStartLocal(clock.now)}T00:00:00+07:00`).getTime();
+    const week0 = thisMonday - 12 * 7 * DAY; // now is Wednesday of week 12
+    await db
+      .update(programs)
+      .set({ startedAt: new Date(week0) })
+      .where(eq(programs.id, programId));
+    const cycle = ["upper_a", "lower_a", "upper_b", "lower_b"];
+    // Weeks 0-5 hard, week 6 deload (the engine asks for it), weeks 7-11 hard.
+    for (let w = 0; w < 12; w++) {
+      const at = new Date(week0 + (w * 7 + 1) * DAY);
+      if (w === 6) {
+        clock.now = at;
+        const d = await next();
+        expect(d.plan.deload).toBe(true); // first cycle: 6 hard weeks, then deload
+        await seed(db, u.userId, programId, at, d.plan, [], true);
+      } else await seed(db, u.userId, programId, at, plan(cycle[w % 4]!));
+    }
+    clock.now = new Date(thisMonday + 2 * DAY);
+    const w12 = await next();
+    // Only 5 hard weeks (7-11) since the deload week: the cadence should match the first cycle.
+    expect(w12.plan.reasons.map((r) => r.ruleId)).not.toContain("deload.scheduled");
+    await seed(db, u.userId, programId, clock.now, w12.plan);
+    clock.now = new Date(thisMonday + 9 * DAY); // week 13: 6 hard weeks (7-12) since the deload
+    expect((await next()).plan.reasons.map((r) => r.ruleId)).toContain("deload.scheduled");
+  });
+});
