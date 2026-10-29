@@ -251,7 +251,7 @@ it("keeps a finished session on the device, shows it on Hôm nay and edits it af
   expect(await db.activeSession.get("current")).toBeUndefined();
 
   // Hôm nay links to it.
-  const today = await screen.findByRole("region", { name: "Hôm nay đã tập" });
+  const today = await screen.findByRole("region", { name: "Buổi hôm nay" });
   fireEvent.click(within(today).getByRole("link", { name: /Thân trên A/ }));
   await screen.findByText(/^Đã kết thúc lúc/);
   expect(screen.getByText("1 hiệp · tổng 640 kg đã nâng")).toBeInTheDocument();

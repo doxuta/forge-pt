@@ -58,7 +58,17 @@ function openToday(targets: Reply | (() => Reply), extra: Record<string, unknown
   return fetchMock;
 }
 
-const card = () => screen.getByRole("region", { name: "Chi tiết chỉ tiêu" });
+/** The details sheet opens from the summary's "Chi tiết"; its dialog is the card. */
+async function openDetails() {
+  fireEvent.click(await screen.findByRole("button", { name: "Chi tiết chỉ tiêu" }));
+  return screen.findByRole("dialog", { name: "Chi tiết chỉ tiêu" });
+}
+/** Finds text in the details sheet, opening it first when it is not open. */
+async function inDetails(text: string) {
+  if (!screen.queryByRole("dialog", { name: "Chi tiết chỉ tiêu" })) await openDetails();
+  return within(card()).findByText(text);
+}
+const card = () => screen.getByRole("dialog", { name: "Chi tiết chỉ tiêu" });
 const weightCard = () => screen.findByRole("region", { name: "Cân nặng" });
 /** The weight card's own button: it says what it does, and the sheet carries the same title. */
 const weighButton = async (name = "Nhập cân nặng hôm nay") =>
@@ -68,7 +78,7 @@ const targetCalls = (fetchMock: ReturnType<typeof mockFetch>) =>
 
 it("shows today's calories, protein and the weigh-in button", async () => {
   openToday([200, TARGETS]);
-  expect(await screen.findByText("Đạm 160 g")).toBeInTheDocument();
+  expect(await inDetails("Đạm 160 g")).toBeInTheDocument();
   expect(within(card()).getByText("Chỉ tiêu 2.360 kcal, chia ra:")).toBeInTheDocument();
   expect(within(card()).getByText("Béo 71 g")).toBeInTheDocument();
   expect(within(card()).getByText("Tinh bột 270 g")).toBeInTheDocument();
@@ -81,10 +91,10 @@ it("shows today's calories, protein and the weigh-in button", async () => {
   const weigh = await weighButton();
   expect(weigh).toHaveAttribute("type", "button");
   // No weigh-in yet: the weight card says so, and how the average will come.
-  expect(within(await weightCard()).getByText("Chưa có lần cân nào.")).toBeInTheDocument();
+  expect(within(await weightCard()).getByText("Chưa có lần cân nào")).toBeInTheDocument();
   for (const b of within(card()).getAllByRole("button")) {
     expect(b).toHaveAttribute("type", "button");
-    expect(b.className).toMatch(/min-h-11/);
+    expect(b.className).toMatch(/min-h-11|size-11|row/);
   }
   expect(within(card()).queryAllByRole("link")).toHaveLength(0);
 });
@@ -101,19 +111,15 @@ it("caps protein for kidney disease, and shows today's weight before the average
       trendKg: 79.6,
     },
   ]);
-  expect(await screen.findByText("Đạm tối đa 56 g")).toBeInTheDocument();
+  expect(await inDetails("Đạm tối đa 56 g")).toBeInTheDocument();
   expect(within(card()).getByText("Chất xơ 21 g")).toBeInTheDocument();
   const weight = await weightCard();
-  expect(within(weight).getByText("Hôm nay")).toBeInTheDocument();
   expect(within(weight).getByText("70,5")).toBeInTheDocument();
-  expect(
-    within(weight).getByText("Chưa tính vào trung bình. Chạm để xác nhận."),
-  ).toBeInTheDocument();
-  expect(within(weight).getByText("Cân nặng trung bình: 79,6 kg")).toBeInTheDocument();
+  expect(within(weight).getByText("Chưa tính vào trung bình")).toBeInTheDocument();
   expect(within(weight).getByRole("button", { name: "Sửa cân nặng hôm nay" })).toBeInTheDocument();
   expect(within(weight).queryByRole("button", { name: "Nhập cân nặng hôm nay" })).toBeNull();
   // Today's left-out weigh-in opens straight on its question, against the average.
-  fireEvent.click(within(weight).getByRole("button", { name: /Chạm để xác nhận/ }));
+  fireEvent.click(within(weight).getByRole("button", { name: "Sửa cân nặng hôm nay" }));
   const sheet = await screen.findByRole("dialog", { name: "Sửa cân nặng hôm nay" });
   expect(
     within(sheet).getByText(
@@ -135,16 +141,17 @@ it("keeps the card on today's saved copy offline, so the rings' link still lands
   const day = localDate(new Date());
   const weighIn = { day, kg: 56.2, status: "ok" as const };
   openToday([200, { ...TARGETS, day, weighIn, lastWeighIn: weighIn }]);
-  await screen.findByText("Đạm 160 g");
+  await inDetails("Đạm 160 g");
   cleanup();
   onlineManager.setOnline(false);
   mockFetch({}); // every request fails
   renderAt("/");
-  const details = await screen.findByRole("region", { name: "Chi tiết chỉ tiêu" });
+  const details = await openDetails();
   expect(
     within(details).getByText("Số đã lưu trên máy. Có mạng là Forge cập nhật."),
   ).toBeInTheDocument();
   expect(within(details).getByText("Đạm 160 g")).toBeInTheDocument();
+  fireEvent.click(within(details).getByRole("button", { name: "Đóng" }));
   const summary = screen.getByRole("region", { name: "Chỉ tiêu hôm nay" });
   expect(within(summary).getByRole("button", { name: /Chi tiết chỉ tiêu/ })).toBeInTheDocument();
   // The + menu reads today's weigh-in from the same copy as the weight card.
@@ -163,7 +170,7 @@ it("hides the card while offline", async () => {
 it("says why the target is held", async () => {
   openToday([200, { ...TARGETS, status: "intake_off" }]);
   expect(
-    await screen.findByText("Chỉ tiêu giữ nguyên theo câu trả lời của bạn về tuần qua."),
+    await inDetails("Chỉ tiêu giữ nguyên theo câu trả lời của bạn về tuần qua."),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Tuần qua bạn ăn/)).not.toBeInTheDocument();
 });
@@ -171,7 +178,7 @@ it("says why the target is held", async () => {
 it("asks to recheck at the band edge", async () => {
   openToday([200, { ...TARGETS, status: "recheck" }]);
   expect(
-    await screen.findByText("Forge nhờ bạn xem lại cách ăn và cách cân trước khi chỉnh tiếp."),
+    await inDetails("Forge nhờ bạn xem lại cách ăn và cách cân trước khi chỉnh tiếp."),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Tuần qua bạn ăn/)).not.toBeInTheDocument();
 });
@@ -182,7 +189,7 @@ it("explains a screening pause and the warnings", async () => {
     { ...TARGETS, status: "paused_screening", warnings: ["fast_loss", "at_floor", "lean_cut"] },
   ]);
   expect(
-    await screen.findByText(
+    await inDetails(
       "Theo câu hỏi sức khỏe lúc đầu, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
     ),
   ).toBeInTheDocument();
@@ -209,7 +216,7 @@ it("points a surplus-held gainer to the eating question (NUM-1)", async () => {
     { ...TARGETS, status: "on_track", targetKcal: 2950, surplusHeld: true, weekChange: null },
   ]);
   expect(
-    await screen.findByText(
+    await inDetails(
       "Số cân cho thấy bạn có thể cần ăn nhiều hơn. Trả lời câu hỏi “Tuần qua bạn ăn so với chỉ tiêu thế nào?” ở tab Tuần để Forge tăng tiếp.",
     ),
   ).toBeInTheDocument();
@@ -222,7 +229,7 @@ it("never says 'Tuần này' on Hôm nay", async () => {
     { ...TARGETS, status: "adjusted", weekChange: { fromKcal: 2360, toKcal: 2240, undone: false } },
   ]);
   expect(
-    await screen.findByText("Chỉ tiêu mới từ thứ Hai: 2.240 kcal (trước 2.360 kcal)."),
+    await inDetails("Chỉ tiêu mới từ thứ Hai: 2.240 kcal (trước 2.360 kcal)."),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Tuần này/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Cách Forge tính chỉ tiêu hôm nay" }));
@@ -235,7 +242,7 @@ it("does not repeat a week change that was undone", async () => {
     200,
     { ...TARGETS, status: "adjusted", weekChange: { fromKcal: 2360, toKcal: 2240, undone: true } },
   ]);
-  await screen.findByText("Đạm 160 g");
+  await inDetails("Đạm 160 g");
   expect(screen.queryByText(/Chỉ tiêu mới từ thứ Hai/)).toBeNull();
 });
 
@@ -389,7 +396,7 @@ it("hides the user's own calorie and kg numbers, also inside Tìm hiểu thêm",
       trendKg: 79.4,
     },
   ]);
-  await screen.findByText("Đạm 160 g");
+  await inDetails("Đạm 160 g");
   fireEvent.click(screen.getByRole("button", { name: "Ẩn số" }));
   expect(card().textContent).not.toMatch(/\d/);
   expect(screen.getByRole("button", { name: "Hiện số" })).toBeInTheDocument();
@@ -404,10 +411,11 @@ it("hides the user's own calorie and kg numbers, also inside Tìm hiểu thêm",
   // A fresh render reads the stored flag.
   cleanup();
   openToday([200, TARGETS]);
+  await openDetails();
   await screen.findByRole("button", { name: "Hiện số" });
   expect(card().textContent).not.toMatch(/\d/);
   fireEvent.click(screen.getByRole("button", { name: "Hiện số" }));
-  expect(await screen.findByText("Đạm 160 g")).toBeInTheDocument();
+  expect(await inDetails("Đạm 160 g")).toBeInTheDocument();
   expect(localStorage.getItem(HIDE_NUMBERS_KEY)).not.toBe("1");
 });
 

@@ -515,8 +515,10 @@ it("has no button inside a form that submits by accident", async () => {
     await screen.findByRole("button", { name: "Lưu" });
     // Every button in a form says what it is: an untyped one submits the form when tapped.
     expect(container.querySelectorAll("form button:not([type])"), part).toHaveLength(0);
-    const submits = [...container.querySelectorAll("form button[type=submit]")];
-    expect(submits.map((b) => b.textContent)).toEqual(["Lưu"]);
+    // The ✓ in the top bar is the one submit button, tied to the form by its id.
+    const submits = [...container.querySelectorAll("button[type=submit]")];
+    expect(submits.map((b) => b.getAttribute("aria-label"))).toEqual(["Lưu"]);
+    expect(submits[0]?.getAttribute("form")).toBe(container.querySelector("form")?.id);
     unmount();
   }
 });

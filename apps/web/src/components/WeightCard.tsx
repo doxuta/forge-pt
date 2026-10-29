@@ -59,7 +59,7 @@ export function WeightCard() {
     ? "Chưa tính vào trung bình"
     : trendKg !== null
       ? `Trung bình ${kg(trendKg)} kg`
-      : "Cân thêm 2 lần để có xu hướng";
+      : "Cân thêm 2 lần để có số trung bình";
 
   return (
     <>
@@ -73,21 +73,24 @@ export function WeightCard() {
         />
         <button
           type="button"
+          aria-label={weighTitle(weighIn)}
+          aria-describedby={`${titleId}-value`}
           className="mt-2 flex min-h-11 w-full flex-1 flex-col items-start justify-end text-left"
           onClick={() => setOpen(waiting && last?.day === today ? "confirm" : "weigh")}
         >
-          {last ? (
-            <span className="block">
-              <span className="t-metric">{kg(last.kg)}</span>
-              <span className="ml-1 t-sub text-text-2">kg</span>
+          <span id={`${titleId}-value`} className="block">
+            {last ? (
+              <span className="block">
+                <span className="t-metric">{kg(last.kg)}</span>
+                <span className="ml-1 t-sub text-text-2">kg</span>
+              </span>
+            ) : (
+              <span className="block t-sub text-text-2">Chưa có lần cân nào</span>
+            )}
+            <span className="block t-foot text-text-2">
+              {last && last.day !== today ? `${ddmm(last.day)} · ${note}` : note}
             </span>
-          ) : (
-            <span className="t-sub text-text-2">Chưa có lần cân nào</span>
-          )}
-          <span className="block t-foot text-text-2">
-            {last && last.day !== today ? `${ddmm(last.day)} · ${note}` : note}
           </span>
-          <span className="sr-only">{weighTitle(weighIn)}</span>
         </button>
       </section>
       {open && (

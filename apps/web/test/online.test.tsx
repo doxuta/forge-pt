@@ -1,5 +1,5 @@
 import type { TodayTargets } from "@forge/engine";
-import { act, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, renderHook, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { isOnline, useOnline } from "../src/lib/online.ts";
@@ -70,7 +70,8 @@ it("shows Hôm nay's cards and no offline pill while navigator.onLine wrongly re
   });
   renderAt("/");
   expect(await screen.findByText("Còn 2 buổi theo kế hoạch")).toBeInTheDocument();
-  expect(await screen.findByRole("region", { name: "Chi tiết chỉ tiêu" })).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: "Chi tiết chỉ tiêu" }));
+  expect(await screen.findByRole("dialog", { name: "Chi tiết chỉ tiêu" })).toBeInTheDocument();
   expect(await screen.findByText("Nếu tan làm thì đi thẳng tới phòng tập.")).toBeInTheDocument();
   expect(document.body.textContent).not.toContain("Đang offline");
 
@@ -79,7 +80,7 @@ it("shows Hôm nay's cards and no offline pill while navigator.onLine wrongly re
   const saved = "Số đã lưu trên máy. Có mạng là Forge cập nhật.";
   offlineEvent();
   expect(await screen.findByText(saved)).toBeInTheDocument();
-  expect(screen.getByRole("region", { name: "Chi tiết chỉ tiêu" })).toBeInTheDocument();
+  expect(screen.getByRole("dialog", { name: "Chi tiết chỉ tiêu" })).toBeInTheDocument();
   expect(screen.getByText("Còn 2 buổi theo kế hoạch")).toBeInTheDocument();
   expect(document.body.textContent).not.toContain("Đang offline");
   onlineEvent();

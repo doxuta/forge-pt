@@ -140,7 +140,7 @@ export function WeighInSheet({
           />
         </List>
         <LinkRow sheet className="mt-4" onClick={() => setWhy(true)}>
-          Vì sao dùng số trung bình?
+          Tìm hiểu thêm về số trung bình
         </LinkRow>
         {showInvalid && (
           <p role="alert" className="px-4 t-sub">

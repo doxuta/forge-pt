@@ -1,5 +1,5 @@
 import { onlineManager, QueryClient } from "@tanstack/react-query";
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { LOGOUT_PENDING_KEY, ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
@@ -9,6 +9,13 @@ vi.mock("@simplewebauthn/browser", () => ({
   startAuthentication: vi.fn(async () => ({})),
   startRegistration: vi.fn(async () => ({})),
 }));
+
+/** Đăng xuất asks first: the row, then the red button of the action sheet. */
+async function confirmLogout() {
+  fireEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
+  const ask = await screen.findByRole("dialog", { name: "Đăng xuất" });
+  fireEvent.click(within(ask).getByRole("button", { name: "Đăng xuất" }));
+}
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
 
@@ -138,7 +145,7 @@ it("logs out: calls the API, drops the cached user and shows the login screen", 
     "/api/auth/logout": [204, null],
   });
   renderAt("/cai-dat");
-  fireEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
+  await confirmLogout();
   expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
   expect(localStorage.getItem(ME_STORAGE_KEY)).toBeNull();
   expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/auth/logout")).toBe(true);
@@ -148,7 +155,7 @@ it("finishes an offline logout before trusting the server again", async () => {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   mockFetch({}); // offline
   renderAt("/cai-dat");
-  fireEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
+  await confirmLogout();
   expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
   expect(localStorage.getItem(LOGOUT_PENDING_KEY)).toBe("1");
   cleanup();
@@ -225,7 +232,7 @@ it("logs out locally even when the logout request fails offline", async () => {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify({ id: "u1", displayName: "Tài" }));
   mockFetch({}); // every request rejects: offline
   renderAt("/cai-dat");
-  fireEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
+  await confirmLogout();
   expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
   expect(localStorage.getItem(ME_STORAGE_KEY)).toBeNull();
 });
@@ -264,7 +271,7 @@ it("a /api/me answer that lands after Đăng xuất does not restore the cached 
   });
   vi.stubGlobal("fetch", fetchMock);
   renderAt("/cai-dat");
-  fireEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
+  await confirmLogout();
   expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
   releaseMe();
   await vi.waitFor(() =>

@@ -28,14 +28,20 @@ function toPlan(p: Pair): IfThen | null | undefined {
  */
 export function IfThenForm({ titled = true }: { titled?: boolean }) {
   const { data, isError } = useQuery(plansQueryOptions);
+  if (data && !titled) return <PlanFields saved={data} titled={false} />;
   const body = data ? (
-    <PlanFields saved={data} titled={titled} />
+    <PlanFields saved={data} titled />
   ) : isError ? (
     <Block>Không tải được kế hoạch. Cần mạng để đổi kế hoạch.</Block>
   ) : (
     <Block role="status">Đang tải…</Block>
   );
-  if (!titled) return body;
+  if (!titled)
+    return (
+      <TabPage title="Kế hoạch “nếu… thì…”" back>
+        {body}
+      </TabPage>
+    );
   return (
     <Section id="ke-hoach-title" title="Kế hoạch “nếu… thì…”" list>
       {body}
