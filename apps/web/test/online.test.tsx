@@ -1,0 +1,82 @@
+import type { TodayTargets } from "@forge/engine";
+import { act, renderHook, screen, waitFor } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { isOnline, useOnline } from "../src/lib/online.ts";
+import { mockFetch, renderAt } from "./utils.tsx";
+
+const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
+
+const TARGETS: TodayTargets = {
+  day: "2026-11-02",
+  targetKcal: 2950,
+  maintenanceKcal: 2700,
+  status: "on_track",
+  macros: {
+    proteinG: 112,
+    proteinGPerKg: 1.6,
+    proteinPerMealG: 28,
+    fatG: 89,
+    carbG: 427,
+    fiberG: 41,
+    fiberMinG: 30,
+  },
+  weekChange: null,
+  undoable: false,
+  hasEstimate: false,
+  surplusHeld: false,
+  warnings: [],
+  weighIn: null,
+  trendKg: null,
+  rateKgPerWeek: null,
+  intake: null,
+  reasons: [],
+};
+
+const offlineEvent = () => act(() => void window.dispatchEvent(new Event("offline")));
+const onlineEvent = () => act(() => void window.dispatchEvent(new Event("online")));
+
+it("ignores navigator.onLine and follows the online and offline events", () => {
+  // The installed iOS app reads false here while the network works.
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const { result } = renderHook(() => useOnline());
+  expect(result.current).toBe(true);
+  expect(isOnline()).toBe(true);
+
+  offlineEvent();
+  expect(result.current).toBe(false);
+  expect(isOnline()).toBe(false);
+
+  onlineEvent();
+  expect(result.current).toBe(true);
+  expect(isOnline()).toBe(true);
+});
+
+it("shows Hôm nay's cards and no offline pill while navigator.onLine wrongly reads false", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  localStorage.setItem("forge.hasProfile.u1", "1");
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: { sex: "male" } }],
+    "/api/stats": [
+      200,
+      { streakWeeks: 1, thisWeekDone: 1, weekTarget: 3, totalDone: 5, habit: null },
+    ],
+    "/api/targets/today": [200, TARGETS],
+    "/api/plans": [200, { action: { ifText: "tan làm", thenText: "đi thẳng tới phòng tập" } }],
+  });
+  renderAt("/");
+  expect(await screen.findByText("Tuần này 1/3 buổi")).toBeInTheDocument();
+  expect(await screen.findByRole("region", { name: "Chỉ tiêu hôm nay" })).toBeInTheDocument();
+  expect(await screen.findByText("Nếu tan làm thì đi thẳng tới phòng tập.")).toBeInTheDocument();
+  expect(document.body.textContent).not.toContain("Đang offline");
+
+  // A real "offline" event still counts: the online-only cards step aside, and come back with "online".
+  offlineEvent();
+  await waitFor(() => expect(screen.queryByText("Tuần này 1/3 buổi")).toBeNull());
+  expect(screen.queryByRole("region", { name: "Chỉ tiêu hôm nay" })).toBeNull();
+  expect(document.body.textContent).not.toContain("Đang offline");
+  onlineEvent();
+  expect(await screen.findByText("Tuần này 1/3 buổi")).toBeInTheDocument();
+});

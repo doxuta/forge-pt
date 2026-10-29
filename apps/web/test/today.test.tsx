@@ -380,7 +380,7 @@ it("shows nothing for the if-then plan offline or on an error", async () => {
   expect(screen.queryByText(/Nếu|Đặt kế hoạch/)).toBeNull();
   unmount();
 
-  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  onlineManager.setOnline(false);
   mockFetch({
     "/api/plans": [200, { action: { ifText: "a", thenText: "b" }, coping: null }],
   });
@@ -453,7 +453,7 @@ it("offers no short session offline but still starts the saved plan", async () =
   cacheOwner();
   const db = openUserDb("u1");
   await db.cachedPlan.put({ slotKey: "upper_a", plan: PLAN, fetchedAt: SAVED_AT }, "next");
-  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  onlineManager.setOnline(false);
   mockFetch({});
   const { router } = renderAt("/");
   expect(await screen.findByText("Buổi tiếp theo: Thân trên A")).toBeInTheDocument();

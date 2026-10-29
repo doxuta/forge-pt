@@ -12,7 +12,7 @@ import { api } from "../lib/api.ts";
 import { LINK_BUTTON } from "../lib/classes.ts";
 import { shown, useHiddenNumbers, whyReasons } from "../lib/hideNumbers.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
-import { useOnline } from "./OfflineBadge.tsx";
+import { useOnline } from "../lib/online.ts";
 import { WeighInSheet } from "./WeighInSheet.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 

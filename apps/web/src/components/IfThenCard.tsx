@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Block, Card } from "konsta/react";
 import { useState } from "react";
 import { api } from "../lib/api.ts";
-import { useOnline } from "./OfflineBadge.tsx";
+import { useOnline } from "../lib/online.ts";
 import { WhySheet } from "./WhySheet.tsx";
 
 // Same shape as `IfThen` in apps/api/src/routes/habits.ts (web does not depend on @forge/api).

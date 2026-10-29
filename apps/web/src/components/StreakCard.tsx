@@ -4,7 +4,7 @@ import { Card } from "konsta/react";
 import { useState } from "react";
 import { flushOutbox } from "../data/outbox.ts";
 import { api } from "../lib/api.ts";
-import { useOnline } from "./OfflineBadge.tsx";
+import { useOnline } from "../lib/online.ts";
 import { WhySheet } from "./WhySheet.tsx";
 
 /** GET /api/stats: `habit` is null without an active program. */

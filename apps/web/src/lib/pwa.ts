@@ -1,3 +1,5 @@
+import { isOnline } from "./online.ts";
+
 // `navigator.standalone` is an iOS-only extension that lib.dom does not declare.
 export function isStandalone(
   w: Pick<Window, "matchMedia"> & { navigator: Partial<Navigator> & { standalone?: boolean } },
@@ -16,7 +18,7 @@ const HOUR_MS = 60 * 60 * 1000;
 // for a new service worker on its own. Check when the app is shown again and once an hour.
 export function watchForUpdates(r: Pick<ServiceWorkerRegistration, "installing" | "update">) {
   const check = () => {
-    if (r.installing || !navigator.onLine) return;
+    if (r.installing || !isOnline()) return;
     r.update().catch(() => {}); // a failed check is retried on the next trigger
   };
   document.addEventListener("visibilitychange", () => {

@@ -230,9 +230,7 @@ it("loads reminders again when the network comes back", async () => {
   expect(
     await section.findByText("Không tải được nhắc nhở. Cần mạng để đổi nhắc nhở."),
   ).toBeInTheDocument();
-  const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
   act(() => window.dispatchEvent(new Event("offline")));
-  onLine.mockReturnValue(true);
   act(() => window.dispatchEvent(new Event("online")));
   expect(await section.findByRole("button", { name: "Bật nhắc nhở" })).toBeInTheDocument();
 });

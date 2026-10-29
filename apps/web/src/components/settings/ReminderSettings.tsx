@@ -1,6 +1,7 @@
 import { Block, Button } from "konsta/react";
 import { useEffect, useState } from "react";
 import { ApiError, api, failureText } from "../../lib/api.ts";
+import { useOnline } from "../../lib/online.ts";
 import {
   canPush,
   disablePush,
@@ -9,7 +10,6 @@ import {
   liveSubscription,
   SubscribeError,
 } from "../../lib/push.ts";
-import { useOnline } from "../OfflineBadge.tsx";
 import { WhySheet } from "../WhySheet.tsx";
 
 const TOPICS = [

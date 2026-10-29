@@ -1,6 +1,7 @@
 import type { TodayTargets, WeighIn } from "@forge/engine";
+import { onlineManager } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
@@ -98,8 +99,8 @@ it("hides the card on a server error and when offline", async () => {
   expect(screen.queryByText("Chỉ tiêu hôm nay")).not.toBeInTheDocument();
 });
 
-it("hides the card while the browser reports offline", async () => {
-  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+it("hides the card while offline", async () => {
+  onlineManager.setOnline(false);
   openToday([200, TARGETS]);
   await screen.findByRole("heading", { name: "Hôm nay" });
   await new Promise((r) => setTimeout(r, 50));

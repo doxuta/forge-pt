@@ -10,7 +10,7 @@ import { enqueue, flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText, postJson } from "../lib/api.ts";
 import { unlockAudio } from "../lib/beep.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
-import { useOnline } from "./OfflineBadge.tsx";
+import { useOnline } from "../lib/online.ts";
 import { WhySheet } from "./WhySheet.tsx";
 
 /** `savedAt` is the cached plan's fetch time (ms) when the server could not be reached, else null. */

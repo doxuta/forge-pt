@@ -6,7 +6,7 @@ import { ApiError, failureText, postJson, putJson } from "../lib/api.ts";
 import { LINK_BUTTON } from "../lib/classes.ts";
 import { shown, useHiddenNumbers, whyReasons } from "../lib/hideNumbers.ts";
 import { profileQueryOptions } from "../lib/onboarding.ts";
-import { useOnline } from "./OfflineBadge.tsx";
+import { useOnline } from "../lib/online.ts";
 import { targetsQueryOptions } from "./TargetCard.tsx";
 import { noteQueryOptions, WeeklyNote } from "./WeeklyNote.tsx";
 import { WhySheet } from "./WhySheet.tsx";

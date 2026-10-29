@@ -3,6 +3,7 @@ import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { requireMe, useLogoutOn401 } from "../lib/guards.ts";
 import { profileQueryOptions, writeProfileFlag } from "../lib/onboarding.ts";
+import { isOnline } from "../lib/online.ts";
 
 // Pathless layout for /bat-dau/*: logged in only, never blocked on the profile, since these are
 // the screens that create it.
@@ -21,7 +22,7 @@ function OnboardLayout() {
   // overwrite their profile and program. One background check per mount, online only: no
   // useQuery, so a focus or reconnect refetch cannot bounce the user out mid-submit.
   useEffect(() => {
-    if (!navigator.onLine) return;
+    if (!isOnline()) return;
     queryClient
       .fetchQuery(profileQueryOptions)
       .then(({ profile }) => {

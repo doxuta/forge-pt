@@ -10,6 +10,7 @@ import {
   onAudioState,
   unlockAudio,
 } from "../lib/beep.ts";
+import { useOnline } from "../lib/online.ts";
 import { remainingSec } from "../lib/restTimer.ts";
 import { requestWakeLock, type WakeState } from "../lib/wakeLock.ts";
 
@@ -56,7 +57,7 @@ function GymTest() {
   const [wake, setWake] = useState("chưa xin");
   const [audioState, setAudioState] = useState("chưa tạo");
   const [sessionType, setSessionType] = useState(() => audioSession()?.type ?? "không hỗ trợ");
-  const [online, setOnline] = useState(() => navigator.onLine);
+  const online = useOnline();
   const [visEvents, setVisEvents] = useState(0);
   const [visState, setVisState] = useState(() => document.visibilityState);
   const [lastBeep, setLastBeep] = useState("chưa có");
@@ -100,16 +101,11 @@ function GymTest() {
       setVisState(document.visibilityState);
       if (document.visibilityState === "visible") setNow(Date.now());
     };
-    const sync = () => setOnline(navigator.onLine);
     const offAudio = onAudioState((s) => setAudioState(audioText(s)));
     const offRearm = installAudioRearm();
     document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("online", sync);
-    window.addEventListener("offline", sync);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("online", sync);
-      window.removeEventListener("offline", sync);
       offAudio();
       offRearm();
       void releaseRef.current?.then((release) => release());

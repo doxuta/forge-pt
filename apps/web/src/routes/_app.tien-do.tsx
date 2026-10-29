@@ -14,13 +14,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Block, Navbar, Page } from "konsta/react";
 import { useState } from "react";
 import { LineChart } from "../components/LineChart.tsx";
-import { useOnline } from "../components/OfflineBadge.tsx";
 import { ddmm, WaistSheet } from "../components/WaistSheet.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
 import { LINK_BUTTON } from "../lib/classes.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
+import { useOnline } from "../lib/online.ts";
 
 export const progressQueryOptions = queryOptions({
   queryKey: ["progress"],

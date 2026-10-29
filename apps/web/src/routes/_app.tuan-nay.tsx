@@ -11,11 +11,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Block, Navbar, Page } from "konsta/react";
 import { useState } from "react";
 import { CheckinBlock } from "../components/CheckinBlock.tsx";
-import { useOnline } from "../components/OfflineBadge.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
 import { LINK_BUTTON } from "../lib/classes.ts";
+import { useOnline } from "../lib/online.ts";
 
 export const weekQueryOptions = queryOptions({
   queryKey: ["week"],
