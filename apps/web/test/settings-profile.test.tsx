@@ -1,9 +1,8 @@
 import { onlineManager } from "@tanstack/react-query";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { START_WEIGHT_NOTE } from "../src/components/settings/ProfileFields.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
-import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -68,7 +67,11 @@ async function profileSection() {
   return within((await screen.findByRole("region", { name: "Hồ sơ" }, SLOW)) as HTMLElement);
 }
 
-const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
+/** Type a value and leave the field, as a person does before reading its error. */
+const type = (field: HTMLElement, value: string) => {
+  fireEvent.change(field, { target: { value } });
+  fireEvent.blur(field);
+};
 
 it("fills Hồ sơ from the profile and saves the edits with the rest of the form", async () => {
   signIn();
@@ -92,11 +95,6 @@ it("fills Hồ sơ from the profile and saves the edits with the rest of the for
   expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toEqual([
     { ...PROFILE, sex: "female", birthYear: 1990, heightCm: 175, jobActivity: "moderate" },
   ]);
-  // The server may have restarted the target from the new body: today's targets are asked again.
-  await waitFor(
-    () => expect(calledPaths(fetchMock).filter((p) => p === "/api/targets/today")).toHaveLength(2),
-    SLOW,
-  );
 
   // An edit after saving makes "Đã lưu." stale.
   type(hoSo.getByRole("textbox", { name: "Năm sinh" }), "1991");
@@ -152,15 +150,17 @@ it("edits the start weight with a decimal comma, apart from the weigh-ins", asyn
   // One line says which number is which.
   expect(
     hoSo.getByText(
-      "Số cân lúc bạn mới bắt đầu; Forge chỉ dùng nó tới lần cân đầu tiên. Cân mỗi sáng thì dùng nút cân ở cuối mục này, ô này vẫn giữ nguyên.",
+      "Số cân lúc bạn mới bắt đầu dùng Forge, chỉ để tính lúc đầu. Cân hằng ngày thì ghi ở Hôm nay, ô này không đổi theo.",
     ),
   ).toBeInTheDocument();
-  expect(hoSo.getByRole("button", { name: "Nhập cân nặng hôm nay" })).toBeInTheDocument();
 
   type(hoSo.getByRole("textbox", { name: "Chiều cao (cm)" }), "173");
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
   expect(await screen.findByText("Đã lưu.", {}, SLOW)).toBeInTheDocument();
 
+  // Mid-typing is not an error: the "5" of "57" stays quiet until the field is left.
+  fireEvent.change(weight, { target: { value: "5" } });
+  expect(hoSo.queryByText("Nhập số kg từ 30 đến 250, ví dụ 62,5")).toBeNull();
   // Onboarding's range and wording; nothing is sent, and the field takes the focus.
   type(weight, "300");
   expect(hoSo.getByText("Nhập số kg từ 30 đến 250, ví dụ 62,5")).toBeInTheDocument();
@@ -183,61 +183,16 @@ it("edits the start weight with a decimal comma, apart from the weigh-ins", asyn
   expect(bodiesOf(fetchMock, "POST", "/api/weigh-ins")).toHaveLength(0);
 });
 
-it("shows the last weigh-in and the average read-only, hides them under Ẩn số and weighs in from a sheet", async () => {
+it("keeps the daily weigh-ins out of Hồ sơ: only the start weight lives there", async () => {
   signIn();
   mockSettings();
-  const first = renderAt("/cai-dat#ho-so");
-  let hoSo = await profileSection();
-  // The number last typed leads; the average is its own row, in plain words.
-  expect(await hoSo.findByText("70,2 kg")).toBeInTheDocument();
-  expect(hoSo.getByText("Lần cân gần nhất · 28/10")).toBeInTheDocument();
-  expect(hoSo.getByText("Cân nặng trung bình")).toBeInTheDocument();
-  expect(hoSo.getByText("70,4 kg")).toBeInTheDocument();
-
-  fireEvent.click(hoSo.getByRole("button", { name: "Nhập cân nặng hôm nay" }));
-  const sheet = await screen.findByRole("dialog", { name: "Nhập cân nặng hôm nay" });
-  // Not nested in the settings form (it has its own), nor trapped in a Konsta Block.
-  expect(sheet.closest("form")).toBeNull();
-  expect(sheet.closest(".k-block")).toBeNull();
-  first.unmount();
-
-  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
   renderAt("/cai-dat#ho-so");
-  hoSo = await profileSection();
-  expect(await hoSo.findAllByText("••• kg")).toHaveLength(2);
-  expect(hoSo.queryByText(/70/)).toBeNull();
-});
-
-it("says today's weigh-in, one left out of the average, and nothing more without targets", async () => {
-  signIn();
-  const weighIn = { day: "2026-10-29", kg: 70.8, status: "ok" };
-  mockSettings([200, { ...TARGETS, trendKg: null, weighIn, lastWeighIn: weighIn }]);
-  const first = renderAt("/cai-dat#ho-so");
-  let hoSo = await profileSection();
-  expect(await hoSo.findByText("70,8 kg")).toBeInTheDocument();
-  expect(hoSo.getByText("Lần cân hôm nay")).toBeInTheDocument();
-  expect(hoSo.queryByText("Cân nặng trung bình")).toBeNull();
-  expect(hoSo.getByRole("button", { name: "Sửa cân nặng hôm nay" })).toBeInTheDocument();
-  first.unmount();
-
-  const left = { day: "2026-10-29", kg: 56, status: "excluded" };
-  mockSettings([200, { ...TARGETS, weighIn: left, lastWeighIn: left }]);
-  const second = renderAt("/cai-dat#ho-so");
-  hoSo = await profileSection();
-  expect(await hoSo.findByText("56 kg")).toBeInTheDocument();
-  expect(hoSo.getByText("Lần cân hôm nay, chưa tính vào trung bình")).toBeInTheDocument();
-  second.unmount();
-
-  // Targets unreachable: the start weight field and the button, never an error mid-form.
-  mockSettings([500, { error: "internal" }]);
-  renderAt("/cai-dat#ho-so");
-  hoSo = await profileSection();
-  expect(
-    await hoSo.findByRole("button", { name: "Nhập cân nặng hôm nay" }, SLOW),
-  ).toBeInTheDocument();
-  await waitFor(() => expect(hoSo.queryByText("Đang tải…")).toBeNull(), SLOW);
-  expect(hoSo.queryByText(/Lần cân/)).toBeNull();
+  const hoSo = await profileSection();
   expect(hoSo.getByRole("textbox", { name: "Cân nặng lúc bắt đầu (kg)" })).toHaveValue("70");
+  // Two numbers called "cân nặng" on one page read as a contradiction; the daily ones are on Hôm nay.
+  expect(screen.queryByText("Cân nặng trung bình")).toBeNull();
+  expect(screen.queryByText(/Lần cân/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Nhập cân nặng hôm nay" })).toBeNull();
 });
 
 it("shows the start weight while offline", async () => {

@@ -1,5 +1,4 @@
 import { EQUIPMENT } from "@forge/content";
-import type { WeighIn } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, List } from "konsta/react";
@@ -27,13 +26,10 @@ import {
   ProfileFields,
   readBody,
   WEIGHT_ID,
-  WeightRow,
 } from "../components/settings/ProfileFields.tsx";
 import { ReminderSettings } from "../components/settings/ReminderSettings.tsx";
 import { TabPage } from "../components/TabPage.tsx";
-import { targetsQueryOptions } from "../components/TargetCard.tsx";
 import { GlassButton, IconTile, Section, type TileColour } from "../components/ui.tsx";
-import { WeighInSheet } from "../components/WeighInSheet.tsx";
 import { deadLetterCount } from "../data/outbox.ts";
 import { failureText, postJson, putJson } from "../lib/api.ts";
 import { logout } from "../lib/auth.ts";
@@ -150,24 +146,8 @@ function FormPage({ part }: { part: FormPart }) {
   const equipment = useQuery(equipmentQueryOptions);
   const saved = profile.data?.profile;
   const equipmentIds = equipment.data?.equipmentIds;
-  // Hồ sơ's weight; asked only once a profile exists, as on Hôm nay.
-  const targets = useQuery({ ...targetsQueryOptions, enabled: part === "ho-so" && saved != null });
   if (saved && equipmentIds)
-    return (
-      <SettingsForm
-        part={part}
-        profile={saved}
-        equipmentIds={equipmentIds}
-        weight={{
-          loading: targets.isLoading,
-          today: targets.data?.day ?? null,
-          // A cached copy without these fields reads as "nothing yet", never "undefined kg".
-          lastWeighIn: targets.data?.lastWeighIn ?? null,
-          trendKg: targets.data?.trendKg ?? null,
-          weighIn: targets.data?.weighIn ?? null,
-        }}
-      />
-    );
+    return <SettingsForm part={part} profile={saved} equipmentIds={equipmentIds} />;
   return (
     <TabPage title={PAGES[part].title} back>
       <UnsyncedNotice />
@@ -274,24 +254,15 @@ function UnsyncedNotice() {
 }
 
 type Status = "idle" | "busy" | "saved" | { error: string };
-type Weight = {
-  loading: boolean;
-  today: string | null;
-  lastWeighIn: WeighIn | null;
-  trendKg: number | null;
-  weighIn: WeighIn | null;
-};
 
 function SettingsForm({
   part,
   profile,
   equipmentIds,
-  weight,
 }: {
   part: FormPart;
   profile: Profile;
   equipmentIds: string[];
-  weight: Weight;
 }) {
   const queryClient = useQueryClient();
   const [body, setBody] = useState<BodyText>(() => bodyText(profile));
@@ -307,7 +278,6 @@ function SettingsForm({
   const [gym, setGym] = useState<GymValue>({ equipmentIds, gymHasAc: profile.gymHasAc ?? false });
   const [status, setStatus] = useState<Status>("idle");
   const [refused, setRefused] = useState(false);
-  const [weighOpen, setWeighOpen] = useState(false);
   const { body: parsed, bad } = readBody(body);
 
   /** Every edit makes "Đã lưu." stale. */
@@ -387,13 +357,19 @@ function SettingsForm({
     >
       <UnsyncedNotice />
       <form id="settings-form" onSubmit={onSubmit}>
+        {/* Right under the title, by the ✓ that was just tapped: at the foot of a long form a
+            "Đã lưu." or a refusal was never seen. */}
+        <div className="px-[var(--margin)] pt-1">
+          <p role="status" className="t-foot text-text-2 empty:hidden">
+            {status === "saved" && "Đã lưu."}
+            {typeof status === "object" && status.error}
+            {status !== "saved" && noEquipment && "Chọn ít nhất một dụng cụ ở Phòng tập để lưu."}
+          </p>
+        </div>
         {/* The page title names the part; the region keeps that name for screen readers. */}
         <section aria-label={PAGES[part].title}>
           {part === "ho-so" && (
-            <>
-              <ProfileFields value={body} onChange={edit(setBody)} flagEmpty={refused} />
-              <WeightRow {...weight} onWeigh={() => setWeighOpen(true)} />
-            </>
+            <ProfileFields value={body} onChange={edit(setBody)} flagEmpty={refused} />
           )}
           {part === "muc-tieu" && (
             // The page title already says "Mục tiêu": the goal group's own legend is for screen readers.
@@ -404,16 +380,8 @@ function SettingsForm({
           {part === "lich-tap" && <ScheduleStep value={schedule} onChange={edit(setSchedule)} />}
           {part === "phong-tap" && <GymStep value={gym} onChange={edit(setGym)} />}
         </section>
-        <div className="mt-6 px-[var(--margin)]">
-          <p role="status" className="text-center t-foot text-text-2">
-            {status === "saved" && "Đã lưu."}
-            {typeof status === "object" && status.error}
-            {status !== "saved" && noEquipment && "Chọn ít nhất một dụng cụ ở Phòng tập để lưu."}
-          </p>
-        </div>
       </form>
       {/* Outside the form (the sheet has its own) and outside any Konsta Block. */}
-      {weighOpen && <WeighInSheet today={weight.weighIn} onClose={() => setWeighOpen(false)} />}
     </TabPage>
   );
 }

@@ -1,6 +1,6 @@
-import { formatNumberVi, isPlausibleWeight, parseKg, type WeighIn } from "@forge/engine";
-import { List, ListButton, ListInput, ListItem } from "konsta/react";
-import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
+import { formatNumberVi, isPlausibleWeight, parseKg } from "@forge/engine";
+import { List, ListInput } from "konsta/react";
+import { useState } from "react";
 import {
   birthYearRange,
   HEIGHT_ERROR,
@@ -12,8 +12,6 @@ import {
   WEIGHT_ERROR,
 } from "../../lib/onboarding.ts";
 import { Choice } from "../onboarding/Choice.tsx";
-import { ddmm } from "../WaistSheet.tsx";
-import { weighTitle } from "../WeighInSheet.tsx";
 
 /**
  * Cài đặt › Hồ sơ as typed. The weight here is the one typed at the start; the weigh-ins are
@@ -68,8 +66,8 @@ export const WEIGHT_ID = "profile-weight";
 
 /**
  * Sex, birth year, height, start weight and job, with the options and limits of the onboarding
- * body step. A field is flagged once something is typed into it, or for every field after a
- * refused Lưu.
+ * body step. A field is flagged once the user leaves it with a bad value (never mid-typing: the
+ * "5" of "57" is not an error), or for every field after a refused Lưu.
  */
 export function ProfileFields({
   value,
@@ -81,7 +79,9 @@ export function ProfileFields({
   flagEmpty: boolean;
 }) {
   const { min, max } = birthYearRange();
-  const bad = (text: string, ok: boolean) => !ok && (flagEmpty || text.trim() !== "");
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const bad = (field: string, text: string, ok: boolean) =>
+    !ok && (flagEmpty || (left.has(field) && text.trim() !== ""));
   const input = (
     id: string,
     field: "birthYear" | "height" | "weight",
@@ -98,7 +98,7 @@ export function ProfileFields({
       value={value[field]}
       // Konsta shows the error in place of the info line; keep the info under it.
       error={
-        bad(value[field], ok) ? (
+        bad(field, value[field], ok) ? (
           extra.info ? (
             <>
               {error}
@@ -112,6 +112,7 @@ export function ProfileFields({
       onChange={(e: { target: HTMLInputElement }) =>
         onChange({ ...value, [field]: e.target.value })
       }
+      onBlur={() => setLeft((s) => new Set(s).add(field))}
     />
   );
   return (
@@ -162,62 +163,4 @@ export function ProfileFields({
 
 /** How the start weight differs from the daily weigh-ins, in one line under its field. */
 export const START_WEIGHT_NOTE =
-  "Số cân lúc bạn mới bắt đầu; Forge chỉ dùng nó tới lần cân đầu tiên. Cân mỗi sáng thì dùng nút cân ở cuối mục này, ô này vẫn giữ nguyên.";
-
-const kgText = (kg: number) => formatNumberVi(Math.round(kg * 10) / 10);
-
-/**
- * The weigh-ins, read-only: the number last typed first (as on Hôm nay), with the average under
- * it; nothing but the button while there is no weigh-in (the start weight is the field above). They
- * change through the weigh-in sheet, never by editing the profile. One-line captions keep the
- * rows' height fixed while the targets load (Cài đặt#ke-hoach sits below).
- */
-export function WeightRow({
-  loading,
-  today,
-  lastWeighIn,
-  trendKg,
-  weighIn,
-  onWeigh,
-}: {
-  loading: boolean;
-  /** The server's today, to say "hôm nay" for today's weigh-in. */
-  today: string | null;
-  lastWeighIn: WeighIn | null;
-  trendKg: number | null;
-  weighIn: WeighIn | null;
-  onWeigh: () => void;
-}) {
-  const [hidden] = useHiddenNumbers();
-  const kg = (x: number) => `${shown(kgText(x), hidden)} kg`;
-  return (
-    <section aria-labelledby="weigh-ins">
-      <h2 id="weigh-ins" className="px-[calc(var(--margin)+16px)] pt-8 t-head text-text-2">
-        Cân hằng ngày
-      </h2>
-      <List strong inset className="mt-2">
-        {loading ? (
-          <ListItem title="Cân nặng" after="…" footer="Đang tải…" />
-        ) : (
-          lastWeighIn && (
-            <ListItem
-              title="Cân nặng"
-              after={<span className="font-semibold text-text">{kg(lastWeighIn.kg)}</span>}
-              footer={`${lastWeighIn.day === today ? "Lần cân hôm nay" : `Lần cân gần nhất · ${ddmm(lastWeighIn.day)}`}${lastWeighIn.status === "excluded" ? ", chưa tính vào trung bình" : ""}`}
-            />
-          )
-        )}
-        {!loading && trendKg !== null && (
-          <ListItem
-            title="Cân nặng trung bình"
-            after={<span className="font-semibold text-text">{kg(trendKg)}</span>}
-          />
-        )}
-        {/* onClick on the button itself (Konsta puts the rest props on the <li>). */}
-        <ListButton type="button" linkProps={{ onClick: onWeigh }}>
-          {weighTitle(weighIn)}
-        </ListButton>
-      </List>
-    </section>
-  );
-}
+  "Số cân lúc bạn mới bắt đầu dùng Forge, chỉ để tính lúc đầu. Cân hằng ngày thì ghi ở Hôm nay, ô này không đổi theo.";

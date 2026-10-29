@@ -1,5 +1,6 @@
 import { imagesFor } from "@forge/content";
 import {
+  addDays,
   type BmiBand,
   daysBetween,
   E1RM_GAIN_PCT_4W,
@@ -192,8 +193,14 @@ function WeightBody({ data }: { data: ProgressView }) {
     );
   // x = days since the first point on the chart (weigh-ins start before the average does).
   const days = [trend[0]?.day ?? last.day, ...weighIns.map((w) => w.day)].sort();
-  const origin = days[0] ?? last.day;
+  // At least the last four weeks up to today, as Health draws a month: a lone weigh-in sits at
+  // its date inside a real time axis instead of floating alone in an empty box.
+  const end = [today, days.at(-1) ?? today].sort().at(-1) ?? today;
+  const origin = [days[0] ?? end, addDays(end, -27)].sort()[0] ?? end;
   const x = (day: string) => daysBetween(origin, day);
+  // A date every week back from the end, oldest first.
+  const ticks: string[] = [];
+  for (let d = end; d >= origin; d = addDays(d, -7)) ticks.unshift(d);
   // The band opens at the last point of the average so it continues the line instead of floating
   // a week out.
   const band = projection?.length
@@ -202,9 +209,6 @@ function WeightBody({ data }: { data: ProgressView }) {
         ...projection.map((p) => ({ x: x(last.day) + 7 * p.weeks, low: p.low, high: p.high })),
       ]
     : [];
-  const ys = [...weighIns.map((w) => w.kg), ...trend.map((t) => t.kg)].concat(
-    band.flatMap((b) => [b.low, b.high]),
-  );
   const eight = projection?.find((p) => p.weeks === 8);
   const restart = trend.findLast((t) => t.restart);
   const rate = rateWords(rateKgPerWeek, false);
@@ -231,17 +235,15 @@ function WeightBody({ data }: { data: ProgressView }) {
           restartLabel={restart && `Tính lại từ ${kg(restart.kg)} kg`}
           dots={weighIns.map((w) => ({ x: x(w.day), y: w.kg, muted: w.status === "excluded" }))}
           band={band}
-          yLabels={[`${kg(Math.min(...ys))} kg`, `${kg(Math.max(...ys))} kg`]}
-          xTicks={[...new Set([origin, days.at(-1) ?? last.day])].map((day) => ({
-            x: x(day),
-            label: ddmm(day),
-          }))}
+          xDomain={[0, Math.max(x(end), band.at(-1)?.x ?? 0)]}
+          yAxis={{ minSpan: 2, format: (v) => kg(v) }}
+          xTicks={ticks.map((day) => ({ x: x(day), label: ddmm(day) }))}
         />
       </div>
       <p className="mt-1 t-foot text-text-2">
         {band.length > 0
-          ? "Chấm: từng lần cân · Đường: cân nặng trung bình · Vùng mờ: nơi cân nặng có thể tới sau 8 tuần"
-          : "Chấm: từng lần cân · Đường: cân nặng trung bình"}
+          ? "Số bên phải: kg · Chấm: từng lần cân · Đường: cân nặng trung bình · Vùng mờ: nơi cân nặng có thể tới sau 8 tuần"
+          : "Số bên phải: kg · Chấm: từng lần cân · Đường: cân nặng trung bình"}
       </p>
       <p className="mt-2 t-sub">
         {eight

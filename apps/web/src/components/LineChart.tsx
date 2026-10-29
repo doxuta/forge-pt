@@ -40,6 +40,26 @@ export function chartPoints(
 
 const extent = (values: number[]): [number, number] => [Math.min(...values), Math.max(...values)];
 
+// Room on the right for Health-style axis numbers ("56,5").
+const AXIS_GUTTER = 34;
+const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
+
+/**
+ * Round gridline values covering [lo, hi], at least `minSpan` apart top to bottom, three to five
+ * lines: a 56 kg alone gets 55–57, not a hair-thin axis that blows a 0,1 kg wobble up to full height.
+ */
+export function niceTicks(lo: number, hi: number, minSpan: number): number[] {
+  if (hi - lo < minSpan) {
+    const mid = (lo + hi) / 2;
+    [lo, hi] = [mid - minSpan / 2, mid + minSpan / 2];
+  }
+  const step = STEPS.find((s) => (hi - lo) / s <= 4) ?? STEPS[STEPS.length - 1] ?? 1;
+  const out: number[] = [];
+  for (let v = Math.floor(lo / step) * step; v < hi + step - 1e-9; v += step)
+    out.push(Math.round(v * 100) / 100);
+  return out;
+}
+
 /** The line cut where a point says `restart` (a confirmed jump): each piece is drawn on its own. */
 function segments<T extends ChartPoint & { restart?: boolean }>(line: T[]): T[][] {
   const out: T[][] = [];
@@ -66,6 +86,8 @@ export function LineChart({
   band = [],
   yLabels,
   xTicks = [],
+  xDomain,
+  yAxis,
   tone = "weight",
 }: {
   label: string;
@@ -75,15 +97,26 @@ export function LineChart({
   band?: Array<{ x: number; low: number; high: number }>;
   yLabels?: [string, string];
   xTicks?: Array<{ x: number; label: string }>;
+  /** The time window to show, wider than the data (a lone weigh-in still sits in its month). */
+  xDomain?: [number, number];
+  /** Health-style axis: round gridlines with their numbers on the right, in place of `yLabels`. */
+  yAxis?: { minSpan: number; format: (v: number) => string };
   tone?: Tone;
 }): ReactElement | null {
   const xs = [...line, ...dots, ...band].map((p) => p.x);
   if (xs.length === 0) return null;
   const ys = [...line, ...dots].map((p) => p.y).concat(band.flatMap((b) => [b.low, b.high]));
-  const domain = { x: extent(xs), y: extent(ys) };
+  const [ylo, yhi] = extent(ys);
+  const grid = yAxis ? niceTicks(ylo, yhi, yAxis.minSpan) : [];
+  const domain = {
+    x: xDomain ?? extent(xs),
+    y: grid.length > 1 ? ([grid[0], grid.at(-1)] as [number, number]) : extent(ys),
+  };
   const below = xTicks.length > 0 ? TICK_GUTTER : 0;
   // The plot keeps its 160 height; the date ticks get their own strip under it.
-  const box = { ...BOX, left: yLabels ? LABEL_GUTTER : 0 };
+  const box = yAxis
+    ? { ...BOX, width: BOX.width - AXIS_GUTTER }
+    : { ...BOX, left: yLabels ? LABEL_GUTTER : 0 };
   const at = (points: ChartPoint[]) => chartPoints(points, box, domain);
   const xy = (p: ChartPoint) => at([p]).split(",").map(Number) as [number, number];
   const restarts = line.filter((p) => p.restart);
@@ -100,6 +133,44 @@ export function LineChart({
       viewBox={`0 0 ${BOX.width} ${BOX.height + below}`}
       className={`h-auto w-full ${TONE_TEXT[tone]}`}
     >
+      {grid.map((v) => {
+        const [, gy] = xy({ x: domain.x[0], y: v });
+        return (
+          <g key={`grid:${v}`}>
+            <line
+              x1={box.pad}
+              x2={box.width - box.pad}
+              y1={gy}
+              y2={gy}
+              strokeDasharray="2 3"
+              className="stroke-separator"
+            />
+            <text
+              x={BOX.width - 2}
+              y={gy + 4}
+              fontSize={11}
+              textAnchor="end"
+              className="fill-text-2"
+            >
+              {yAxis?.format(v)}
+            </text>
+          </g>
+        );
+      })}
+      {yAxis &&
+        xTicks.map((t) => {
+          const [tx] = xy({ x: t.x, y: domain.y[0] });
+          return (
+            <line
+              key={`vgrid:${t.x}`}
+              x1={tx}
+              x2={tx}
+              y1={box.pad}
+              y2={BOX.height - box.pad}
+              className="stroke-separator"
+            />
+          );
+        })}
       {band.length > 0 && (
         <polygon points={at(bandPoints)} fill="currentColor" fillOpacity={0.15} stroke="none" />
       )}
@@ -189,7 +260,7 @@ export function LineChart({
             x={tx}
             y={BOX.height + below - 3}
             fontSize={12}
-            textAnchor={i === 0 ? "start" : "end"}
+            textAnchor={i === 0 ? "start" : i === xTicks.length - 1 ? "end" : "middle"}
             className="fill-text-2"
           >
             {t.label}

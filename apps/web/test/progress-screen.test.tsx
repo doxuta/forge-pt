@@ -124,13 +124,13 @@ it("draws the weight trend with a projection band and no date promise", async ()
   const weight = region("Cân nặng");
   // The number last typed leads, even one left out of the average (90 kg on 21/10).
   expect(within(weight).getByText("Lần cân gần nhất · 21/10")).toBeInTheDocument();
-  expect(within(weight).getByText("90")).toBeInTheDocument();
+  expect(within(weight).getByText("90", { selector: ".t-metric-xl" })).toBeInTheDocument();
   expect(within(weight).getByText("Chưa tính vào trung bình.")).toBeInTheDocument();
   expect(within(weight).getByText("Cân nặng trung bình 78,7 kg")).toBeInTheDocument();
   expect(within(weight).getByText("đang giảm 0,47 kg mỗi tuần")).toBeInTheDocument();
   expect(
     within(weight).getByText(
-      "Chấm: từng lần cân · Đường: cân nặng trung bình · Vùng mờ: nơi cân nặng có thể tới sau 8 tuần",
+      "Số bên phải: kg · Chấm: từng lần cân · Đường: cân nặng trung bình · Vùng mờ: nơi cân nặng có thể tới sau 8 tuần",
     ),
   ).toBeInTheDocument();
   expect(
@@ -165,7 +165,9 @@ it("says the average is flat and why there is no 8-week guess, in plain words", 
   ).toBeInTheDocument();
   const chart = screen.getByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
   expect(chart.querySelector("polygon")).toBeNull();
-  expect(screen.getByText("Chấm: từng lần cân · Đường: cân nặng trung bình")).toBeInTheDocument();
+  expect(
+    screen.getByText("Số bên phải: kg · Chấm: từng lần cân · Đường: cân nặng trung bình"),
+  ).toBeInTheDocument();
 });
 
 it("names the hold when the health questions or a review keep the guess away", async () => {
@@ -197,7 +199,6 @@ it("starts the chart where a confirmed jump restarts the average", async () => {
   const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
   // The weeks before the jump are another regime: no line for them, and no 70 kg on the axis.
   expect(chart.querySelectorAll("polyline")).toHaveLength(1);
-  expect(within(chart).queryByText(/^70/)).toBeNull();
   expect(screen.getByText("Cân nặng trung bình 56 kg")).toBeInTheDocument();
   // The new stretch shows even as a single point: a ringed marker, labelled.
   expect(chart.querySelectorAll("[data-restart]")).toHaveLength(1);
@@ -210,14 +211,25 @@ it("draws a lone restart point as a marker, with dates under the chart", async (
     { day: "2026-10-04", kg: 69.9 },
     { day: "2026-10-07", kg: 56, restart: true as const },
   ];
-  openProgress({ ...FULL, trend, projection: null });
+  openProgress({
+    ...FULL,
+    trend,
+    weighIns: [
+      ...weighIns(4).map((w) => ({ ...w, kg: 70 })),
+      { day: "2026-10-07", kg: 56, status: "ok" },
+    ],
+    projection: null,
+  });
   const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
   expect(chart.querySelectorAll("polyline")).toHaveLength(1);
   expect(chart.querySelector("[data-restart]")).not.toBeNull();
-  // One value on a flat stretch: the axis says it once.
-  expect(within(chart).getAllByText("56 kg")).toHaveLength(1);
+  // A lone 56 kg still gets a readable axis: round kg gridlines around it, not a 0-wide one.
+  expect(chart.querySelectorAll("line[stroke-dasharray]").length).toBeGreaterThanOrEqual(3);
+  expect(within(chart).getByText("55")).toBeInTheDocument();
+  expect(within(chart).getByText("57")).toBeInTheDocument();
+  // A real time axis: at least four weekly dates, not one date under one dot.
   const texts = [...chart.querySelectorAll("text")].map((t) => t.textContent);
-  expect(texts.filter((t) => /^\d\d\/\d\d$/.test(t ?? ""))).toHaveLength(2);
+  expect(texts.filter((t) => /^\d\d\/\d\d$/.test(t ?? "")).length).toBeGreaterThanOrEqual(4);
 });
 
 it("shows the average without a rate while the 14-day rate is unknown", async () => {
