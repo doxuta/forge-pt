@@ -22,3 +22,11 @@ Một số bài không có trong free-exercise-db (ví dụ `pogo-hops`, `bulgar
 ## Nội dung tự viết
 
 Tên tiếng Việt (`nameVi`), gợi ý kỹ thuật (`cuesVi`), nhóm cơ, dụng cụ, kiểu chuyển động, loại rủi ro, dải số lần, bước tạ, `defaultRank` và mọi bài plyometrics do dự án tự viết, không dịch từ wger hay nguồn có share-alike. Mọi bài đang để `reviewed: false` cho tới khi có người duyệt.
+
+## Kho món (`src/foods.json`)
+
+- Mọi con số (gram, kcal, đạm, béo, tinh bột, cồn, hệ số cỡ S/M/L) là ước tính do Claude tự soạn từ khẩu phần thường gặp (bánh phở, bún, cơm, thịt, nước dùng, nước chấm), rồi tính kcal theo hệ số Atwater (4/4/9, cồn 7). Không chép từ bảng nào.
+- Món chưa đối chiếu với nguồn mở có ghi gram thì `source` đúng bằng `"Ước tính (Claude), chưa kiểm chứng"` và `verified: false`. Hiện mọi món đều như vậy.
+- Chỉ đặt `verified: true` khi người xây đã thật sự mở một nguồn mở có ghi gram (ví dụ USDA FoodData Central, CC0, hoặc một công thức có gram) và ghi URL vào `source`. Không bao giờ bịa trích dẫn.
+- Không đưa số liệu của Viện Dinh dưỡng vào repo (giấy phép không cho phân phối lại).
+- Tên món và từ đồng nghĩa (`aliases`) do dự án tự viết. Một vài alias là tên gọi thường ngày của đồ uống đóng lon (ví dụ "coca"), chỉ để tìm món, không phải số liệu của nhãn hàng.
