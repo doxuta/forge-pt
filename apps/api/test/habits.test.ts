@@ -163,8 +163,33 @@ describe("/api/plans", () => {
     expect(cleared.json).toEqual({ action: null, coping });
     expect(await (await u.get("/api/plans")).json()).toEqual({ action: null, coping });
 
+    // Only the matching word is stripped, on each side; "!" and "。" end a side too; NFD input works.
+    const marks = await put({
+      action: { ifText: "thì trời mưa!", thenText: "nếu được thì tập。" },
+      coping: { ifText: "Nếu bận".normalize("NFD"), thenText: "Thì tập ngắn".normalize("NFD") },
+    });
+    expect(marks.json).toEqual({
+      action: { ifText: "thì trời mưa", thenText: "nếu được thì tập" },
+      coping: { ifText: "bận", thenText: "tập ngắn" },
+    });
+    for (const action of [
+      { ifText: "", thenText: "tập" },
+      { ifText: "nếu .", thenText: "tập" },
+      { ifText: "tan làm" },
+    ]) {
+      const bad = await put({ action, coping: null });
+      expect(bad.status, JSON.stringify(action)).toBe(422);
+    }
+    expect((await put({ action: null })).status).toBe(422);
+
     const other = await member(env, "B", false);
     expect(await (await other.get("/api/plans")).json()).toEqual({ action: null, coping: null });
     expect((await env.app.request("/api/plans")).status).toBe(401);
+    const anonymous = await env.app.request("/api/plans", {
+      method: "PUT",
+      headers: { "content-type": "application/json", origin: "http://localhost:5173" },
+      body: JSON.stringify({ action: null, coping: null }),
+    });
+    expect(anonymous.status).toBe(401);
   });
 });

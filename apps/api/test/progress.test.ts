@@ -169,11 +169,12 @@ describe("GET /api/stats", () => {
     await train(u, day("10-26"), "done");
     const res = await u.get("/api/stats");
     expect(res.status).toBe(200);
-    expect((await res.json()) as WeekStreak).toMatchObject({
+    expect((await res.json()) as WeekStreak).toEqual({
       streakWeeks: 1,
       thisWeekDone: 1,
       weekTarget: 3,
       totalDone: 4,
+      habit: expect.objectContaining({ missState: expect.any(String) }),
     });
   });
 
@@ -182,11 +183,12 @@ describe("GET /api/stats", () => {
     const u = await member(env);
     await train(u, day("10-26"), "abandoned");
     await train(u, day("10-27"), "open");
-    expect(await (await u.get("/api/stats")).json()).toMatchObject({
+    expect(await (await u.get("/api/stats")).json()).toEqual({
       streakWeeks: 0,
       thisWeekDone: 0,
       weekTarget: 3,
       totalDone: 0,
+      habit: expect.objectContaining({ missState: expect.any(String) }),
     });
   });
 

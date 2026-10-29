@@ -258,9 +258,8 @@ describe("runTick weekly notes", () => {
   it("spaces AI retries and caps them", async () => {
     const env = await adjustedOn1123(); // Monday 2026-11-23 08:00 +07, the weekly row exists
     const t0 = env.clock.now.getTime();
-    const chat = vi.spyOn(env.deps.ai, "chat").mockRejectedValue(new Error("429"));
     const callMinutes: number[] = [];
-    chat.mockImplementation(async () => {
+    vi.spyOn(env.deps.ai, "chat").mockImplementation(async () => {
       callMinutes.push((env.clock.now.getTime() - t0) / 60_000);
       throw new Error("429");
     });
@@ -290,12 +289,17 @@ describe("runTick weekly notes", () => {
     const [note] = await env.db.select().from(weeklyNotes);
     expect(note?.text).toBe(GOOD);
 
-    // ai_enabled false: no AI call.
+    // ai_enabled false: no AI call. Subscribed, so the user is a tick candidate and still gets
+    // its reminder; only the AI guard keeps the note from being written.
     const off = await adjustedOn1123();
     await off.db.update(users).set({ aiEnabled: false }).where(eq(users.id, off.u.userId));
+    await subscribe(off, off.u.userId);
+    const offPush = fakePush();
+    off.deps.push = offPush.send;
     const offChat = vi.spyOn(off.deps.ai, "chat").mockResolvedValue(GOOD);
-    off.clock.now = new Date("2026-11-23T02:00:00Z");
+    off.clock.now = new Date("2026-11-23T02:00:00Z"); // Monday 09:00 +07
     await runTick(off.deps);
+    expect(offPush.calls).toHaveLength(1);
     expect(offChat).not.toHaveBeenCalled();
 
     // A user without a profile is skipped; a blocked user (with a weekly row and a device) gets
@@ -330,6 +334,32 @@ describe("runTick weekly notes", () => {
     await runTick(failing.deps);
     expect(failing.fake.calls).toHaveLength(1);
     expect(failing.fake.calls[0]).toMatchObject({ body: WEIGH_IN, ttl: 10500 });
-    expect(errors).toHaveBeenCalledWith("forge tick", expect.any(Error));
+    expect(errors).toHaveBeenCalledWith(
+      "forge tick",
+      expect.objectContaining({ message: "targets down" }),
+    );
+  });
+
+  it("sends every user's reminder before any AI call", async () => {
+    // Monday 08:00 +07: user A has a weekly row and a slow AI; user B only gets a weigh-in reminder.
+    const env = await adjustedOn1123();
+    await subscribe(env, env.u.userId);
+    const order: string[] = [];
+    const fake = fakePush(order);
+    env.deps.push = fake.send;
+    vi.spyOn(env.deps.ai, "chat").mockImplementation(async () => {
+      order.push("chat");
+      return GOOD;
+    });
+    const b = await member(env, "Minh");
+    await runTick(env.deps);
+    expect(fake.calls.map((c) => c.to.endpoint).sort()).toEqual(
+      [
+        `https://web.push.apple.com/${env.u.userId}`,
+        `https://web.push.apple.com/${b.userId}`,
+      ].sort(),
+    );
+    expect(order.slice(0, 2)).toEqual(["push", "push"]);
+    expect(order).toContain("chat");
   });
 });

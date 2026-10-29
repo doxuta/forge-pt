@@ -12,12 +12,16 @@ type Plans = { action: IfThen | null; coping: IfThen | null };
 
 const LENGTH = "Mỗi vế dài 1–120 ký tự";
 
-/** Trims, drops a leading "nếu"/"thì" (the UI already prints them) and trailing full stops. */
+/**
+ * Trims, drops a leading "nếu"/"thì" (the UI already prints them) and trailing full stops. NFC
+ * first, so a decomposed "ế" or "ì" still matches.
+ */
 const side = (lead: RegExp) =>
   z
     .string()
     .transform((s) =>
       s
+        .normalize("NFC")
         .trim()
         .replace(lead, "")
         .replace(/[.。!]+$/, "")

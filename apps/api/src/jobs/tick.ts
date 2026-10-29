@@ -1,12 +1,4 @@
-import {
-  energyTargets,
-  profiles,
-  pushLog,
-  pushSubscriptions,
-  screenings,
-  users,
-  weighIns,
-} from "@forge/db";
+import { energyTargets, profiles, pushLog, pushSubscriptions, users, weighIns } from "@forge/db";
 import {
   dueReminders,
   type HabitStatus,
@@ -15,9 +7,10 @@ import {
   REMINDERS,
   weekStartLocal,
 } from "@forge/engine";
-import { and, desc, eq, exists, or, sql } from "drizzle-orm";
+import { and, eq, exists, or, sql } from "drizzle-orm";
 import { generateNote } from "../ai/weekly-note.ts";
 import type { AppDeps } from "../app.ts";
+import { latestScreeningBlocked } from "../auth/screening-guard.ts";
 import { loadTargets } from "../nutrition/targets.ts";
 import { reminderPayload } from "../push/messages.ts";
 import { sendToUser } from "../push/send.ts";
@@ -61,10 +54,12 @@ export async function runTick(deps: TickDeps): Promise<void> {
     .innerJoin(profiles, eq(profiles.userId, users.id))
     .where(or(eq(users.aiEnabled, true), subscribed));
 
+  // ponytail: one screening query per user (N+1); fine for a handful of users. Upgrade path: fold
+  // the latest-screening check into the selection as a NOT EXISTS.
   const candidates: Candidate[] = [];
   for (const u of rows) {
     try {
-      if (!(await isBlocked(deps, u.id))) candidates.push(u);
+      if (!(await latestScreeningBlocked(db, u.id))) candidates.push(u);
     } catch (e) {
       console.error("forge tick", e);
     }
@@ -85,17 +80,6 @@ export async function runTick(deps: TickDeps): Promise<void> {
       console.error("forge tick", e);
     }
   }
-}
-
-/** Same query as auth/screening-guard.ts: the latest screening decides. */
-async function isBlocked({ db }: TickDeps, userId: string): Promise<boolean> {
-  const [latest] = await db
-    .select({ status: screenings.status })
-    .from(screenings)
-    .where(eq(screenings.userId, userId))
-    .orderBy(desc(screenings.createdAt))
-    .limit(1);
-  return latest?.status === "blocked";
 }
 
 async function hasWeeklyRow({ db }: TickDeps, userId: string, m: string): Promise<boolean> {

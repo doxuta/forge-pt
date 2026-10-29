@@ -50,15 +50,14 @@ const schema = z
     message: "VAPID_PUBLIC_KEY và VAPID_PRIVATE_KEY phải đi cùng nhau",
   })
   // Raw base64url of a P-256 point (65 bytes) and scalar (32 bytes), as generate-vapid-keys prints.
-  .refine(
-    (e) =>
-      (!e.VAPID_PUBLIC_KEY || /^[A-Za-z0-9_-]{87}$/.test(e.VAPID_PUBLIC_KEY)) &&
-      (!e.VAPID_PRIVATE_KEY || /^[A-Za-z0-9_-]{43}$/.test(e.VAPID_PRIVATE_KEY)),
-    {
-      path: ["VAPID_PUBLIC_KEY"],
-      message: "Khóa VAPID sai định dạng (chạy lại npx web-push generate-vapid-keys)",
-    },
-  )
+  .refine((e) => !e.VAPID_PUBLIC_KEY || /^[A-Za-z0-9_-]{87}$/.test(e.VAPID_PUBLIC_KEY), {
+    path: ["VAPID_PUBLIC_KEY"],
+    message: "Khóa VAPID sai định dạng (chạy lại npx web-push generate-vapid-keys)",
+  })
+  .refine((e) => !e.VAPID_PRIVATE_KEY || /^[A-Za-z0-9_-]{43}$/.test(e.VAPID_PRIVATE_KEY), {
+    path: ["VAPID_PRIVATE_KEY"],
+    message: "Khóa VAPID sai định dạng (chạy lại npx web-push generate-vapid-keys)",
+  })
   // ORIGIN is the VAPID subject, and Apple rejects a localhost one.
   .refine(
     (e) =>

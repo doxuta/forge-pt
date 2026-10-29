@@ -75,6 +75,8 @@ export function dueReminders(x: {
   sentToday: readonly ReminderKind[];
 }): DueReminder[] {
   const { now, sentToday } = x;
+  // Defense in depth: every window above already lies inside 06:00–21:00 (trainingWindow clamps
+  // to it), so no input reaches this line today; it keeps the quiet-hours rule if a window moves.
   if (inWindow(now, REMINDERS.quiet)) return [];
   const picked: DueReminder[] = [];
   const room = () => sentToday.length + picked.length < REMINDERS.maxPerDay;

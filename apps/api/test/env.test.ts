@@ -86,5 +86,10 @@ describe("parseEnv", () => {
         VAPID_PRIVATE_KEY: keys.publicKey,
       }),
     ).toThrow("sai định dạng");
+    // The error names the key that is wrong.
+    const badPrivate = () =>
+      parseEnv({ ...https, VAPID_PUBLIC_KEY: keys.publicKey, VAPID_PRIVATE_KEY: "x".repeat(10) });
+    expect(badPrivate).toThrow("VAPID_PRIVATE_KEY: Khóa VAPID sai định dạng");
+    expect(badPrivate).not.toThrow("VAPID_PUBLIC_KEY:");
   });
 });

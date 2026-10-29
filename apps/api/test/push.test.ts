@@ -282,12 +282,15 @@ describe("push routes", () => {
     const u = await authed(app, db, clock);
     const endpoint = "https://web.push.apple.com/secret-path";
     await u.post("/api/push/subscriptions", { endpoint, keys: subKeys() });
-    expect(await (await u.post("/api/push/test", {})).json()).toEqual({ sent: 0 });
-    expect(await db.select().from(pushSubscriptions)).toHaveLength(1);
-    expect(errors).toHaveBeenCalledWith(
-      "forge push: sending to web.push.apple.com failed: Socket timeout",
-    );
-    errors.mockRestore();
+    try {
+      expect(await (await u.post("/api/push/test", {})).json()).toEqual({ sent: 0 });
+      expect(await db.select().from(pushSubscriptions)).toHaveLength(1);
+      expect(errors).toHaveBeenCalledWith(
+        "forge push: sending to web.push.apple.com failed: Socket timeout",
+      );
+    } finally {
+      errors.mockRestore();
+    }
   });
 });
 

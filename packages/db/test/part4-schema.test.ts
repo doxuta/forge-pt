@@ -68,6 +68,7 @@ describe("part 4 schema", () => {
         .insert(weeklyNotes)
         .values({ userId: a, weekStart: "2026-11-02", factsHash: "h", ...patch });
     await note();
+    // A NULL text passes the length check (char_length(NULL) is NULL, and a NULL check passes).
     const [row] = await db.select().from(weeklyNotes);
     expect(row).toMatchObject({ text: null, attempts: 0, lastAttemptAt: null });
     await expect(note()).rejects.toThrow();

@@ -43,7 +43,7 @@ describe("weekly note", () => {
   it("serves the fallback in the first week, before any weekly row", async () => {
     const env = await setupApp(new Date("2026-11-04T01:00:00Z"));
     const u = await authed(env.app, env.db, env.clock);
-    await u.put("/api/profile", USER_A);
+    expect((await u.put("/api/profile", USER_A)).status).toBe(200);
     expect((await u.get("/api/targets/today")).status).toBe(200);
     const chat = vi.spyOn(env.deps.ai, "chat");
     const res = await u.get("/api/checkin/note");
@@ -117,6 +117,17 @@ describe("weekly note", () => {
     const row = await noteRow(env);
     expect(row?.attempts).toBe(1);
     expect(row?.text).toBeNull();
+  });
+
+  it("does not store a note whose facts changed during the AI call", async () => {
+    const env = await adjustedOn1123();
+    vi.spyOn(env.deps.ai, "chat").mockImplementation(async () => {
+      // The intake answer (or Hoàn tác) lands while the AI is writing.
+      await env.db.update(weeklyNotes).set({ factsHash: "changed" });
+      return GOOD;
+    });
+    expect(await generateNote(env.deps, env.u.userId)).toBe("skipped");
+    expect((await noteRow(env))?.text).toBeNull();
   });
 
   it("never calls AI again once a note is stored", async () => {

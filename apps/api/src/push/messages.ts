@@ -1,9 +1,11 @@
-import type { ReminderKind, ReminderVariant } from "@forge/engine";
+import type { MissState, ReminderKind, ReminderVariant } from "@forge/engine";
 
 type Message = { body: string; path: string };
+// Every pair dueReminders can return; a missing text fails tsc, not a tick.
+type MessageKey = "weigh_in" | "weekly/plain" | "weekly/weigh_first" | `training/${MissState}`;
 
 // weigh_in has one text; the others depend on the variant dueReminders picked.
-const MESSAGES: Record<string, Message> = {
+const MESSAGES: Record<MessageKey, Message> = {
   weigh_in: { body: "Cân sáng nay nhé: sau khi đi vệ sinh, trước khi ăn.", path: "/" },
   "weekly/plain": {
     body: "Check-in tuần đã sẵn sàng: xem calo tuần mới và trả lời một câu hỏi.",
@@ -35,7 +37,8 @@ export function reminderPayload(
   origin: string,
   day: string,
 ): string {
-  const message = MESSAGES[kind === "weigh_in" ? kind : `${kind}/${variant}`];
+  const key = kind === "weigh_in" ? kind : `${kind}/${variant}`;
+  const message = (MESSAGES as Record<string, Message | undefined>)[key];
   if (!message) throw new Error(`no reminder text for ${kind}/${variant}`);
   return payload(message, origin, `${kind}-${day}`);
 }
