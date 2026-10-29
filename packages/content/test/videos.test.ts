@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXERCISES, exerciseById, imagesFor, videoFor } from "../src/index.ts";
+import { EXERCISES, exerciseById, imagesFor, photoNoteFor, videoFor } from "../src/index.ts";
 import videos from "../src/videos.json" with { type: "json" };
 
 const IDS = new Set(EXERCISES.map((e) => e.id));
@@ -27,15 +27,37 @@ describe("videoFor", () => {
     }
   });
 
-  it("links the exact video when one is curated", () => {
-    const { url, video } = videoFor("pec-deck");
+  it("links the exact video when one is curated, with a privacy-enhanced embed", () => {
+    const { url, video, embedUrl } = videoFor("pec-deck");
     expect(video?.youtubeId).toBe("Dbly77Jgbo8");
     expect(url).toBe("https://www.youtube.com/watch?v=Dbly77Jgbo8");
+    expect(embedUrl).toBe("https://www.youtube-nocookie.com/embed/Dbly77Jgbo8?playsinline=1");
+  });
+
+  it("uses the reviewed replacements for the five flagged videos", () => {
+    expect(
+      Object.fromEntries(
+        [
+          "kettlebell-goblet-squat",
+          "bodyweight-walking-lunge",
+          "ez-bar-skull-crusher",
+          "smith-machine-split-squat",
+          "close-grip-lat-pulldown",
+        ].map((id) => [id, videoFor(id).video?.youtubeId]),
+      ),
+    ).toEqual({
+      "kettlebell-goblet-squat": "MWHIs0zxkCU",
+      "bodyweight-walking-lunge": "YYWhkctnP2o",
+      "ez-bar-skull-crusher": "eluOhtYkm-0",
+      "smith-machine-split-squat": "xGTQxrcCuEo",
+      "close-grip-lat-pulldown": "jk7IL_yYucg",
+    });
   });
 
   it("falls back to an encoded search on the English name", () => {
-    const { url, video } = videoFor("pec-deck", {});
+    const { url, video, embedUrl } = videoFor("pec-deck", {});
     expect(video).toBeNull();
+    expect(embedUrl).toBeNull();
     expect(url).toBe(
       `https://www.youtube.com/results?search_query=${encodeURIComponent(`${exerciseById("pec-deck")?.nameEn} form`)}`,
     );
@@ -56,9 +78,32 @@ describe("imagesFor", () => {
     }
   });
 
-  it("returns nothing for exercises without an upstream id", () => {
-    const without = EXERCISES.filter((e) => !e.upstreamId);
-    expect(without.length).toBeGreaterThan(0);
-    for (const e of without) expect(imagesFor(e.id), e.id).toEqual([]);
+  it("borrows a near photo for some exercises without their own, captioned when it is a variant", () => {
+    const base = `https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@${COMMIT}/exercises`;
+    // Same exercise, another upstream name: no caption.
+    expect(imagesFor("cable-curl")).toEqual([
+      `${base}/Standing_Biceps_Cable_Curl/0.jpg`,
+      `${base}/Standing_Biceps_Cable_Curl/1.jpg`,
+    ]);
+    expect(photoNoteFor("cable-curl")).toBeNull();
+    // A close variant: captioned.
+    expect(imagesFor("dumbbell-romanian-deadlift")[0]).toBe(
+      `${base}/Stiff-Legged_Dumbbell_Deadlift/0.jpg`,
+    );
+    expect(photoNoteFor("dumbbell-romanian-deadlift")).toBe("ảnh biến thể gần giống");
+    expect(photoNoteFor("barbell-bench-press")).toBeNull();
+  });
+
+  it("returns nothing for exercises without an upstream id or a near photo", () => {
+    const without = EXERCISES.filter((e) => !e.upstreamId && imagesFor(e.id).length === 0);
+    expect(without.map((e) => e.id).sort()).toEqual([
+      "cable-lateral-raise",
+      "dumbbell-hip-thrust",
+      "hanging-knee-raise",
+      "kettlebell-romanian-deadlift",
+      "pike-push-up",
+      "pogo-hops",
+      "single-leg-dumbbell-calf-raise",
+    ]);
   });
 });

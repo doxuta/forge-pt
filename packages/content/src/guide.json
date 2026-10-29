@@ -1,0 +1,1433 @@
+{
+  "arnold-press": {
+    "setupVi": ["Ngồi ghế dựng gần thẳng, lưng áp ghế", "Hất tạ lên trước vai, khuỷu ở trước thân"],
+    "mistakesVi": [
+      "Xoay tay xong rồi mới đẩy: xoay và đẩy cùng lúc thành một chuyển động liền",
+      "Ưỡn lưng rời khỏi ghế: siết bụng",
+      "Dùng tạ nặng như đẩy vai thường: giảm tạ để xoay mượt"
+    ],
+    "breathingVi": "Hít vào khi hạ, thở ra khi xoay và đẩy lên.",
+    "safetyVi": "Đau nhói vai khi xoay thì bấm Đổi bài sang đẩy vai thường."
+  },
+  "barbell-back-squat": {
+    "setupVi": [
+      "Chỉnh móc khung ngang giữa ngực để lấy và trả thanh dễ",
+      "Bước lùi vài bước ngắn ra khỏi khung, chân rộng khoảng bằng vai, mũi chân hơi mở"
+    ],
+    "mistakesVi": [
+      "Gối đổ vào trong khi đứng lên: chủ động đẩy gối theo hướng mũi chân",
+      "Hông bật lên trước ngực, người gập về trước: giữ ngực mở, đẩy lưng trên vào thanh đòn khi đứng lên",
+      "Gót nhấc khỏi sàn ở đáy: dồn trọng tâm về giữa bàn chân, chỉ xuống sâu tới mức cổ chân cho phép"
+    ],
+    "breathingVi": "Hít sâu vào bụng và gồng chặt trước mỗi lần xuống, giữ hơi qua đoạn khó nhất rồi thở ra khi gần đứng thẳng; lấy hơi lại ở tư thế đứng.",
+    "safetyVi": "Đặt chốt an toàn ngay dưới điểm sâu nhất và kẹp khóa đĩa tạ; kẹt ở đáy thì hạ người thấp thêm để thanh đòn tựa lên chốt rồi chui ra."
+  },
+  "barbell-bench-press": {
+    "setupVi": [
+      "Nằm sao cho mắt ở ngay dưới thanh đòn khi thanh còn trên giá",
+      "Nắm thanh rộng hơn vai một chút, cổ tay thẳng, nằm trên khuỷu"
+    ],
+    "mistakesVi": [
+      "Mông nhấc khỏi ghế khi đẩy: giữ mông chạm ghế, đạp chân xuống sàn chứ không đẩy hông lên",
+      "Thả thanh nảy khỏi ngực: hạ có kiểm soát, chạm nhẹ rồi mới đẩy",
+      "Khuỷu bè ngang vuông góc với thân: khép khuỷu chếch xuống dưới cho vai dễ chịu hơn"
+    ],
+    "breathingVi": "Hít sâu và giữ ngực căng khi hạ thanh, thở ra khi qua đoạn khó hoặc ở đỉnh; không thở hắt hết hơi ở đáy.",
+    "safetyVi": "Chỉ tập sát mức hỏng lần khi có người đỡ hoặc thanh chặn; đặt thanh chặn thấp hơn ngực một chút để không vướng khi thanh chạm ngực."
+  },
+  "barbell-curl": {
+    "setupVi": ["Đứng thẳng, chân rộng bằng hông, thanh buông trước đùi", "Siết nhẹ bụng và mông"],
+    "mistakesVi": [
+      "Khuỷu trôi ra trước ở đỉnh: giữ khuỷu ngay dưới vai",
+      "Cổ tay gập vào trong: cổ tay thẳng",
+      "Nảy thanh ở dưới bằng đùi: dừng ngắn ở dưới rồi mới cuốn"
+    ],
+    "breathingVi": "Thở ra khi cuốn lên, hít vào khi hạ.",
+    "safetyVi": "Thanh thẳng bắt cổ tay ngửa hết cỡ: đau cổ tay hay khuỷu thì bấm Đổi bài sang thanh EZ hoặc tạ đơn."
+  },
+  "barbell-deadlift": {
+    "setupVi": [
+      "Đứng chân rộng bằng hông, nắm thanh ngay ngoài ống chân",
+      "Hạ hông tới khi ống chân chạm nhẹ thanh, ngực mở, lưng thẳng"
+    ],
+    "mistakesVi": [
+      "Giật thanh khỏi sàn: kéo căng thanh trước rồi mới đẩy sàn",
+      "Hông bật lên trước, thanh trôi ra xa: giữ thanh sát ống chân và đùi",
+      "Hạ thanh bằng cách cúi lưng: đẩy hông ra sau trước, thanh qua gối rồi mới gập gối"
+    ],
+    "breathingVi": "Hít sâu và gồng bụng trước mỗi lần kéo, giữ hơi tới khi đứng thẳng rồi thở ra; lấy hơi lại trước lần sau.",
+    "safetyVi": "Dùng đĩa tạ cỡ chuẩn để thanh ở đúng độ cao và kẹp khóa đĩa; thấy lưng cong khi kéo thì dừng hiệp và giảm tạ."
+  },
+  "barbell-glute-bridge": {
+    "setupVi": [
+      "Ngồi trên sàn, lăn thanh đòn có đệm lên nếp hông rồi nằm ngửa",
+      "Co gối, bàn chân đặt gần mông, rộng bằng hông"
+    ],
+    "mistakesVi": [
+      "Đẩy bằng mũi chân: đẩy qua gót",
+      "Hông nâng không đều hai bên: siết cả hai bên mông, nâng thẳng lên",
+      "Hạ đập hông xuống sàn: hạ có kiểm soát, chạm nhẹ"
+    ],
+    "breathingVi": "Hít vào ở dưới, thở ra khi nâng hông.",
+    "safetyVi": "Lót đệm dày cho thanh; dùng đĩa tạ cỡ lớn để lăn thanh vào và ra dễ."
+  },
+  "barbell-hip-thrust": {
+    "setupVi": [
+      "Ngồi trên sàn lưng tựa ghế, lăn thanh đòn lên tới nếp hông",
+      "Đặt chân rộng bằng hông, sao cho ở đỉnh cẳng chân thẳng đứng"
+    ],
+    "mistakesVi": [
+      "Ưỡn lưng dưới ở đỉnh thay vì duỗi hông: khép sườn, nghiêng nhẹ xương chậu ra sau khi siết mông",
+      "Đẩy bằng mũi chân: đẩy qua gót và giữa bàn chân",
+      "Chân đặt quá xa làm đùi sau làm thay mông: kéo chân lại gần"
+    ],
+    "breathingVi": "Hít vào ở dưới, thở ra khi đẩy hông lên; tạ nặng thì gồng bụng giữ hơi qua đoạn khó.",
+    "safetyVi": "Lót đệm dày cho thanh đòn; đặt ghế sát tường hoặc giá để ghế không trượt."
+  },
+  "barbell-lunge": {
+    "setupVi": [
+      "Chỉnh móc khung ngang giữa ngực, bước lùi ra với chân rộng bằng hông",
+      "Gồng bụng và siết lưng trên để thanh không lắc khi bước"
+    ],
+    "mistakesVi": [
+      "Bước như đi dây, hai chân trên một đường: giữ hai chân rộng bằng hông",
+      "Thân đổ về trước khi hạ: giữ ngực thẳng",
+      "Gối trước đổ vào trong khi đẩy về: đẩy gối theo hướng mũi chân"
+    ],
+    "breathingVi": "Hít sâu và gồng bụng trước mỗi bước, thở ra khi đẩy về tư thế đứng.",
+    "safetyVi": "Thanh đòn trên lưng khiến mất thăng bằng nguy hiểm hơn tạ đơn: mới tập thì dùng tạ nhẹ, tập gần khung để trả thanh nhanh."
+  },
+  "barbell-row": {
+    "setupVi": [
+      "Đứng chân rộng bằng hông, thanh đòn sát ống chân, nắm sấp rộng hơn vai một chút",
+      "Nhấc thanh lên tư thế đứng rồi đẩy hông ra sau tới góc gập cần thiết"
+    ],
+    "mistakesVi": [
+      "Giật thân lên để kéo tạ: giảm tạ, giữ góc thân cố định suốt hiệp",
+      "Lưng dưới cong khi gập: gồng bụng, gập bằng hông thay vì cúi lưng",
+      "Kéo bằng tay và nhún vai về tai: nghĩ tới việc đưa khuỷu ra sau về phía hông"
+    ],
+    "breathingVi": "Hít vào và gồng bụng trước khi kéo, thở ra khi hạ thanh; giữ gồng để lưng không bị kéo cong.",
+    "safetyVi": "Bài này giữ tải lâu ở lưng dưới: chọn mức tạ giữ được lưng thẳng cả hiệp, khó chịu ở lưng dưới thì bấm Đổi bài sang bài kéo có tì ngực."
+  },
+  "barbell-shrug": {
+    "setupVi": [
+      "Lấy thanh từ khung ngang đùi để không phải kéo từ sàn",
+      "Đứng thẳng, chân rộng bằng hông"
+    ],
+    "mistakesVi": [
+      "Gập khuỷu kéo thanh: tay thẳng, chỉ vai nhún",
+      "Ngả người ra sau: đứng thẳng, gồng bụng",
+      "Đầu chúi ra trước: cổ thẳng"
+    ],
+    "breathingVi": "Thở ra khi nhún lên, hít vào khi hạ.",
+    "safetyVi": "Trả thanh về khung sau hiệp."
+  },
+  "bent-over-dumbbell-row": {
+    "setupVi": [
+      "Đứng chân rộng bằng hông, cầm hai tạ, gối hơi chùng",
+      "Đẩy hông ra sau tới góc gập cần thiết, để tạ buông thẳng dưới vai"
+    ],
+    "mistakesVi": [
+      "Đứng thẳng người dần lên khi mỏi: giữ góc thân cố định",
+      "Nhún vai về tai: kéo khuỷu ra sau về phía hông",
+      "Lưng dưới cong: gồng bụng, không giữ được thì chuyển sang bài kéo có tì ngực"
+    ],
+    "breathingVi": "Hít vào và gồng bụng trước khi kéo, thở ra khi kéo tạ lên.",
+    "safetyVi": "Bài gập người giữ tải lâu ở lưng dưới; mỏi lưng dưới thì giảm tạ hoặc bấm Đổi bài."
+  },
+  "bodyweight-bulgarian-split-squat": {
+    "setupVi": [
+      "Dùng ghế cao ngang gối hoặc thấp hơn một chút",
+      "Thử vài lần để chỉnh khoảng cách chân trước tới khi gót trước luôn chạm sàn"
+    ],
+    "mistakesVi": [
+      "Chân trước quá gần ghế làm gót nhấc lên: đặt chân trước xa hơn",
+      "Gối trước đổ vào trong: đẩy gối theo hướng ngón chân thứ hai",
+      "Đẩy bằng chân sau: lực đến từ chân trước"
+    ],
+    "breathingVi": "Hít vào khi hạ người, thở ra khi đẩy lên.",
+    "safetyVi": "Mất thăng bằng thì vịn một tay vào tường hoặc khung."
+  },
+  "bodyweight-squat": {
+    "setupVi": [
+      "Chân rộng khoảng bằng vai, mũi chân hơi mở",
+      "Đứng trước một cái ghế nếu cần mốc độ sâu"
+    ],
+    "mistakesVi": [
+      "Gối đổ vào trong: đẩy gối theo hướng mũi chân",
+      "Lưng gù khi xuống sâu: giữ ngực mở, chỉ xuống tới mức lưng còn thẳng",
+      "Nảy ở đáy: dừng một nhịp rồi mới đứng lên"
+    ],
+    "breathingVi": "Hít vào khi xuống, thở ra khi đứng lên.",
+    "safetyVi": "Bài nhẹ, hợp để khởi động; khó chịu ở gối thì giảm độ sâu."
+  },
+  "bodyweight-walking-lunge": {
+    "setupVi": [
+      "Chọn lối đi thẳng, thoáng, sàn không trơn",
+      "Tay chống hông hoặc buông tự nhiên để giữ thăng bằng"
+    ],
+    "mistakesVi": [
+      "Hai chân trên cùng một đường như đi dây: bước rộng bằng hông",
+      "Gối trước đổ vào trong: đẩy gối theo hướng mũi chân",
+      "Gót chân trước nhấc khỏi sàn: bước dài hơn, dồn lực vào giữa bàn chân"
+    ],
+    "breathingVi": "Hít vào khi bước và hạ người, thở ra khi đạp lên.",
+    "safetyVi": "Gối sau chỉ gần chạm sàn, không đập xuống."
+  },
+  "box-jump": {
+    "setupVi": [
+      "Đặt bục trên sàn phẳng, không trơn, kiểm tra bục không cập kênh",
+      "Đứng cách bục khoảng nửa bước, hai chân rộng bằng hông"
+    ],
+    "mistakesVi": [
+      "Chọn bục quá cao rồi co gối sát ngực để với lên: bục chỉ cần cao tới mức tiếp đất ở tư thế nửa squat",
+      "Tiếp đất nặng, gối đổ vào trong: hạ hông êm và đẩy gối theo hướng mũi chân",
+      "Nhảy liên tục không dừng: mỗi lần là một cú bật riêng, đứng vững rồi mới làm lần sau"
+    ],
+    "breathingVi": "Hít vào khi vung tay ra sau và hạ hông, thở ra mạnh khi bật lên; thở đều lại trong lúc bước xuống.",
+    "safetyVi": "Tập phần bật nhảy khi còn sung sức ở đầu buổi; trượt chân, tiếp đất lảo đảo hoặc đau gót, gối thì dừng bật nhảy hôm đó."
+  },
+  "broad-jump": {
+    "setupVi": [
+      "Chọn khoảng sàn trống, phẳng, không trơn phía trước",
+      "Đứng chân rộng bằng hông, mũi chân sát vạch xuất phát"
+    ],
+    "mistakesVi": [
+      "Tiếp đất gối thẳng, nặng nề: chùng gối, hạ hông để hấp thụ lực",
+      "Ngã về trước khi tiếp đất: chỉ tính những lần nhảy đứng vững được",
+      "Gối đổ vào trong khi tiếp đất: đẩy gối theo hướng mũi chân"
+    ],
+    "breathingVi": "Hít vào khi vung tay ra sau, thở ra mạnh khi bật; thở đều lại trước lần sau.",
+    "safetyVi": "Đi giày bám, sàn khô; tiếp đất không vững thì nhảy ngắn lại, đừng cố xa hơn."
+  },
+  "bulgarian-split-squat": {
+    "setupVi": [
+      "Dùng ghế cao ngang gối hoặc thấp hơn một chút",
+      "Thử một lần không tạ để chỉnh khoảng cách chân trước, rồi mới cầm tạ"
+    ],
+    "mistakesVi": [
+      "Chân trước quá gần ghế làm gót nhấc lên: đặt chân trước xa hơn",
+      "Gối trước đổ vào trong: đẩy gối theo hướng ngón chân thứ hai",
+      "Đẩy bằng chân sau: chân sau chỉ giữ thăng bằng, lực đến từ chân trước"
+    ],
+    "breathingVi": "Hít vào khi hạ người, thở ra khi đẩy lên; giữ gồng bụng để thân không lắc.",
+    "safetyVi": "Mất thăng bằng thì đặt ghế cạnh khung để vịn một tay; đặt tạ xuống sàn trước khi rút chân khỏi ghế."
+  },
+  "cable-chest-press": {
+    "setupVi": [
+      "Chỉnh hai ròng rọc ngang ngực, cầm hai tay cầm rồi bước ra khỏi máy một bước",
+      "Gồng bụng để thân đứng vững khi đẩy"
+    ],
+    "mistakesVi": [
+      "Thân bị dây kéo ngả ra sau: bước rộng hơn, đổ người về trước",
+      "Vai nhô lên phía tai: hạ vai xuống",
+      "Khuỷu bè ngang vai: khép khuỷu chếch xuống"
+    ],
+    "breathingVi": "Thở ra khi đẩy, hít vào khi về.",
+    "safetyVi": "Trả tay cầm về máy có kiểm soát, không buông cho dây bật."
+  },
+  "cable-crunch": {
+    "setupVi": [
+      "Gắn dây thừng ở ròng rọc cao, quỳ cách máy khoảng nửa bước",
+      "Lót thảm dưới gối, hông thẳng trên gối trước khi bắt đầu"
+    ],
+    "mistakesVi": [
+      "Gập ở hông thay vì cuộn cột sống: hông đứng yên, kéo xương sườn về phía xương chậu",
+      "Kéo bằng tay: tay chỉ giữ dây, khoảng cách tay và đầu không đổi",
+      "Bật lên quá nhanh: về chậm tới khi bụng giãn hẳn"
+    ],
+    "breathingVi": "Thở ra hết khi cuộn người xuống, hít vào khi về.",
+    "safetyVi": "Bắt đầu với tạ nhẹ để cảm nhận bụng làm việc; mỏi cổ hay lưng dưới nhiều hơn bụng thì giảm tạ."
+  },
+  "cable-curl": {
+    "setupVi": [
+      "Gắn thanh thẳng hoặc thanh EZ ngắn ở ròng rọc thấp",
+      "Nắm tay ngửa rộng bằng vai, đứng thẳng"
+    ],
+    "mistakesVi": [
+      "Ngả người ra sau để kéo: thân đứng yên",
+      "Khuỷu trôi ra trước ở đỉnh: giữ khuỷu ngay dưới vai",
+      "Cổ tay gập vào trong: cổ tay thẳng"
+    ],
+    "breathingVi": "Thở ra khi cuốn lên, hít vào khi hạ.",
+    "safetyVi": "Trả tay cầm về máy có kiểm soát."
+  },
+  "cable-fly": {
+    "setupVi": [
+      "Chỉnh hai ròng rọc ngang vai hoặc cao hơn, cầm hai tay cầm",
+      "Đứng chân trước chân sau, người hơi đổ về trước"
+    ],
+    "mistakesVi": [
+      "Gập khuỷu thành bài đẩy: giữ góc khuỷu cố định",
+      "Mở tay quá rộng ra sau thân: chỉ mở tới khi ngực căng",
+      "Vai nhô lên tai: hạ vai, ngực mở"
+    ],
+    "breathingVi": "Thở ra khi khép tay vào, hít vào khi mở ra.",
+    "safetyVi": "Trả tay cầm về máy từng bên có kiểm soát, không buông cho dây bật."
+  },
+  "cable-glute-kickback": {
+    "setupVi": [
+      "Chỉnh ròng rọc thấp nhất, đeo dây cổ chân vào chân tập",
+      "Đứng cách máy một bước, hơi gập hông, chân trụ hơi chùng"
+    ],
+    "mistakesVi": [
+      "Đá quá cao để với tầm: dừng khi hông đã duỗi hết",
+      "Xoay hông mở ra ngoài: giữ hông vuông với máy"
+    ],
+    "breathingVi": "Thở ra khi đá chân ra sau, hít vào khi về.",
+    "safetyVi": "Vịn máy chắc vì đang đứng một chân."
+  },
+  "cable-hammer-curl": {
+    "setupVi": ["Đứng thẳng cách máy nửa bước", "Siết nhẹ bụng để thân không ngả"],
+    "mistakesVi": [
+      "Ngả người ra sau để kéo: thân đứng yên",
+      "Khuỷu trôi ra trước ở đỉnh: giữ khuỷu ngay dưới vai",
+      "Xoay cổ tay khi kéo: giữ lòng bàn tay hướng vào nhau"
+    ],
+    "breathingVi": "Thở ra khi cuốn lên, hít vào khi hạ.",
+    "safetyVi": "Trả dây về máy có kiểm soát."
+  },
+  "cable-hip-adduction": {
+    "setupVi": [
+      "Chỉnh ròng rọc thấp nhất, đứng nghiêng với chân tập ở phía gần máy",
+      "Bước ra xa máy đủ để dây căng khi chân dang ra"
+    ],
+    "mistakesVi": [
+      "Nghiêng thân để kéo: thân đứng thẳng",
+      "Dang chân quá rộng ở điểm về: chỉ dang tới khi đùi trong căng vừa phải"
+    ],
+    "breathingVi": "Thở ra khi kéo chân vào, hít vào khi về.",
+    "safetyVi": "Vịn máy chắc; đau ở háng thì giảm tầm dang chân."
+  },
+  "cable-lateral-raise": {
+    "setupVi": [
+      "Đứng nghiêng với máy, tay tập ở phía xa máy, tay kia vịn máy giữ thăng bằng",
+      "Khuỷu hơi cong và giữ cố định"
+    ],
+    "mistakesVi": [
+      "Nghiêng người ra xa máy để kéo: thân đứng vững, chỉ tay di chuyển",
+      "Nhún vai khi nâng: hạ vai xuống, dừng ở ngang vai",
+      "Cổ tay dẫn đường thay vì khuỷu: khuỷu đi trước"
+    ],
+    "breathingVi": "Thở ra khi nâng tay, hít vào khi hạ.",
+    "safetyVi": "Dùng tạ nhẹ và tăng từ từ; đau nhói phía trước vai thì nâng chếch ra trước một chút và giảm tầm."
+  },
+  "cable-pull-through": {
+    "setupVi": [
+      "Gắn dây thừng ở ròng rọc thấp, cầm dây rồi bước ra xa máy hai, ba bước",
+      "Đứng chân rộng hơn hông một chút, gối hơi chùng"
+    ],
+    "mistakesVi": [
+      "Gập gối thành squat: gối chỉ hơi chùng, động tác ở hông",
+      "Kéo bằng tay: tay chỉ giữ dây, thả thẳng xuống giữa hai chân",
+      "Đứng quá gần máy nên dây chùng ở đỉnh: bước ra xa để dây luôn căng"
+    ],
+    "breathingVi": "Hít vào khi đẩy hông ra sau, thở ra khi đứng thẳng lên.",
+    "safetyVi": "Bài nhẹ cho lưng; đứng vững trước khi kéo và trả dây về máy có kiểm soát."
+  },
+  "cable-rear-delt-fly": {
+    "setupVi": [
+      "Đứng giữa máy, lùi ra một bước để cáp căng khi tay duỗi trước ngực",
+      "Khuỷu hơi cong và giữ cố định suốt hiệp"
+    ],
+    "mistakesVi": [
+      "Gập khuỷu kéo bằng tay sau: giữ góc khuỷu cố định",
+      "Nhún vai về tai: vai hạ",
+      "Ngả người ra sau: thân đứng yên"
+    ],
+    "breathingVi": "Thở ra khi kéo tay ra sau, hít vào khi về.",
+    "safetyVi": "Dùng tạ nhẹ; đau nhói vai thì thu hẹp tầm."
+  },
+  "cable-triceps-pushdown": {
+    "setupVi": [
+      "Ròng rọc đặt cao, dùng thanh ngắn hoặc dây thừng",
+      "Đứng sát máy, người hơi đổ trước, gối hơi chùng"
+    ],
+    "mistakesVi": [
+      "Khuỷu trôi lên xuống theo tạ: khuỷu đứng yên hai bên thân",
+      "Gập thân dồn sức người xuống tay cầm: giảm tạ, thân giữ cố định",
+      "Cổ tay gập ra sau khi đè: giữ cổ tay thẳng hàng với cẳng tay"
+    ],
+    "breathingVi": "Thở ra khi đè xuống, hít vào khi về.",
+    "safetyVi": "Đau khuỷu thì đổi sang dây thừng và giảm tạ."
+  },
+  "cable-woodchop": {
+    "setupVi": [
+      "Cầm tay cầm bằng hai tay, bước ra để dây căng, chân rộng hơn vai",
+      "Gối hơi chùng, tay gần thẳng"
+    ],
+    "mistakesVi": [
+      "Kéo bằng tay: tay gần thẳng, lực đến từ thân và hông",
+      "Gập lưng xuống để kéo: xoay thân, lưng thẳng",
+      "Chân đứng cứng không xoay: xoay gót chân sau theo hông"
+    ],
+    "breathingVi": "Thở ra khi kéo chéo xuống, hít vào khi về.",
+    "safetyVi": "Dùng tạ nhẹ, chuyển động có kiểm soát; khó chịu ở lưng dưới thì giảm tầm xoay."
+  },
+  "chest-dip": {
+    "setupVi": [
+      "Nắm hai xà, đẩy người lên tới khi tay duỗi, vai ép xuống xa tai",
+      "Co hai chân ra sau để thân dễ đổ về trước"
+    ],
+    "mistakesVi": [
+      "Vai nhô lên phía tai ở đáy: giữ vai hạ, chỉ xuống tới độ sâu kiểm soát được",
+      "Hạ quá nhanh rồi bật lên: hạ chậm, dừng ngắn ở dưới",
+      "Khuỷu bè quá rộng: khuỷu hướng ra sau, hơi chếch ra ngoài"
+    ],
+    "breathingVi": "Hít vào khi hạ người, thở ra khi đẩy lên.",
+    "safetyVi": "Bài này dồn tải nhiều lên khớp vai: đau nhói ở vai thì hạ nông hơn hoặc bấm Đổi bài."
+  },
+  "chest-press-machine": {
+    "setupVi": [
+      "Chỉnh tay đòn về vị trí bắt đầu để ngực căng vừa phải",
+      "Hai bàn chân đặt chắc trên sàn hoặc trên bệ của máy"
+    ],
+    "mistakesVi": [
+      "Vai nhô ra trước khi đẩy hết tầm: giữ lưng áp đệm",
+      "Một tay đẩy mạnh hơn tay kia: đẩy đều hai tay",
+      "Thả tạ đập về chồng tạ: về chậm có kiểm soát"
+    ],
+    "breathingVi": "Thở ra khi đẩy, hít vào khi về.",
+    "safetyVi": "Máy an toàn để tập gần mức hỏng lần; đau nhói phía trước vai thì rút ngắn tầm về."
+  },
+  "chest-supported-dumbbell-row": {
+    "setupVi": [
+      "Nằm sấp, ngực tựa phần đầu ghế, mũi chân chống sàn",
+      "Để tạ treo thẳng dưới vai trước khi kéo"
+    ],
+    "mistakesVi": [
+      "Ngửa cổ nhìn ra trước: nhìn xuống sàn, cổ thẳng theo lưng",
+      "Nhún vai về tai: kéo khuỷu ra sau, vai hạ",
+      "Kéo ngắn tầm: hạ tạ hết để lưng giãn rồi mới kéo"
+    ],
+    "breathingVi": "Thở ra khi kéo tạ lên, hít vào khi hạ.",
+    "safetyVi": "Bài kéo này đỡ tải cho lưng dưới; đặt tạ xuống sàn trước khi đứng dậy khỏi ghế."
+  },
+  "chin-up": {
+    "setupVi": ["Bước lên bục để với xà", "Nắm xà tay ngửa, ngón cái vòng quanh xà"],
+    "mistakesVi": [
+      "Đá chân lấy đà: siết bụng",
+      "Vươn cằm lên thay vì kéo người: đưa ngực lên về phía xà",
+      "Thả rơi người ở cuối: hạ chậm có kiểm soát"
+    ],
+    "breathingVi": "Thở ra khi kéo lên, hít vào khi hạ xuống.",
+    "safetyVi": "Tay ngửa dồn tải lên khuỷu và cổ tay: đau khuỷu thì bấm Đổi bài."
+  },
+  "close-grip-lat-pulldown": {
+    "setupVi": [
+      "Gắn tay cầm chữ V vào ròng rọc cao, chỉnh đệm đùi vừa sát",
+      "Ngồi xuống khi tay đã nắm tay cầm, thân hơi ngả ra sau"
+    ],
+    "mistakesVi": [
+      "Ngả người ra sau rồi giật về: giữ góc thân cố định",
+      "Kéo tay cầm xuống tận bụng bằng tay: kéo khuỷu xuống và ra sau, dừng ở ngực",
+      "Gù vai khi kéo: ngực hướng lên đón tay cầm"
+    ],
+    "breathingVi": "Thở ra khi kéo xuống, hít vào khi để tay cầm lên.",
+    "safetyVi": "Kết thúc hiệp thì để tay cầm lên từ từ, không buông cho tạ rơi."
+  },
+  "concentration-curl": {
+    "setupVi": [
+      "Ngồi mép ghế, hai chân dang rộng, gập người về trước",
+      "Tay không tập chống lên đùi kia"
+    ],
+    "mistakesVi": [
+      "Dùng thân kéo tạ lên: chỉ cẳng tay chuyển động",
+      "Cổ tay gập vào trong: cổ tay thẳng",
+      "Cuốn ngắn tầm: cuốn lên tới khi tay trước co hết"
+    ],
+    "breathingVi": "Thở ra khi cuốn lên, hít vào khi hạ.",
+    "safetyVi": "Bài nhẹ cho khớp; hạ có kiểm soát."
+  },
+  "crunch": {
+    "setupVi": [
+      "Nằm ngửa trên thảm, bàn chân đặt trên sàn",
+      "Giữ cằm cách ngực khoảng một nắm tay suốt hiệp"
+    ],
+    "mistakesVi": [
+      "Ngồi dậy hết cỡ bằng hông: chỉ cuộn phần lưng trên khỏi sàn",
+      "Bật lên bằng đà: cuộn chậm, dừng ngắn ở đỉnh"
+    ],
+    "breathingVi": "Thở ra khi cuộn lên, hít vào khi hạ.",
+    "safetyVi": "Mỏi cổ thì đặt tay chéo trước ngực và nhìn chéo lên trần."
+  },
+  "dead-bug": {
+    "setupVi": [
+      "Nằm ngửa, tay duỗi thẳng lên trần, hông và gối co vuông góc",
+      "Làm chậm để cảm nhận bụng giữ lưng"
+    ],
+    "mistakesVi": [
+      "Duỗi tay chân quá nhanh: làm chậm, mỗi bên một nhịp",
+      "Duỗi chân quá thấp làm lưng võng: duỗi chân cao hơn"
+    ],
+    "breathingVi": "Thở ra hết khi duỗi tay chân ra xa, hít vào khi thu về.",
+    "safetyVi": "Bài an toàn, hợp để khởi động bụng."
+  },
+  "dumbbell-bench-press": {
+    "setupVi": [
+      "Ngồi mép ghế, dựng tạ trên đùi rồi ngả lưng, dùng gối hất tạ lên ngang ngực",
+      "Hai bàn chân đặt chắc trên sàn, lưng trên áp ghế"
+    ],
+    "mistakesVi": [
+      "Hạ tạ quá nông: hạ tới khi ngực căng, tạ ngang ngực",
+      "Khuỷu bè ngang thân: khép khuỷu chếch xuống",
+      "Hai tạ đi lệch nhau: đẩy đều hai tay, lệch nhiều thì giảm tạ"
+    ],
+    "breathingVi": "Hít vào khi hạ tạ, thở ra khi đẩy lên.",
+    "safetyVi": "Kết thúc hiệp thì đưa tạ về ngực, co gối và ngồi dậy cùng tạ; không buông tạ sang hai bên khi tay đang duỗi."
+  },
+  "dumbbell-curl": {
+    "setupVi": [
+      "Đứng thẳng, chân rộng bằng hông, tạ buông hai bên đùi",
+      "Siết nhẹ bụng và mông để thân không đung đưa"
+    ],
+    "mistakesVi": [
+      "Đung đưa thân để đưa tạ lên: giảm tạ hoặc tựa lưng vào tường",
+      "Khuỷu trôi ra trước ở đỉnh: giữ khuỷu ngay dưới vai",
+      "Cổ tay gập vào trong để kéo: giữ cổ tay thẳng"
+    ],
+    "breathingVi": "Thở ra khi cuốn tạ lên, hít vào khi hạ.",
+    "safetyVi": "Không thả rơi tạ ở cuối tầm vì giật mạnh vào khuỷu; hạ có kiểm soát."
+  },
+  "dumbbell-fly": {
+    "setupVi": [
+      "Nằm trên ghế phẳng, tạ ở trên ngực, lòng bàn tay hướng vào nhau",
+      "Hai chân chắc trên sàn, bả vai ép xuống ghế"
+    ],
+    "mistakesVi": [
+      "Gập duỗi khuỷu thành bài đẩy: giữ góc khuỷu cố định",
+      "Dùng tạ nặng làm vai bị kéo căng quá: giảm tạ",
+      "Đập hai tạ vào nhau ở đỉnh: dừng trước khi tạ chạm nhau"
+    ],
+    "breathingVi": "Hít vào khi mở tạ ra, thở ra khi khép lên.",
+    "safetyVi": "Đau nhói phía trước vai ở cuối tầm thì hạ nông hơn."
+  },
+  "dumbbell-hip-thrust": {
+    "setupVi": [
+      "Ngồi tựa lưng vào cạnh ghế, đặt tạ đơn nằm ngang trên nếp hông, hai tay giữ hai đầu tạ",
+      "Đặt chân rộng bằng hông, sao cho ở đỉnh cẳng chân thẳng đứng"
+    ],
+    "mistakesVi": [
+      "Ưỡn lưng dưới ở đỉnh: khép sườn, nghiêng nhẹ xương chậu ra sau khi siết mông",
+      "Ngửa cằm lên trần: nhìn về phía trước, cằm hơi cúi",
+      "Tạ lăn lệch khỏi hông: hai tay giữ tạ cân bằng suốt hiệp"
+    ],
+    "breathingVi": "Hít vào ở dưới, thở ra khi đẩy hông lên.",
+    "safetyVi": "Lót khăn hoặc đệm dưới tạ; đặt ghế sát tường để ghế không trượt."
+  },
+  "dumbbell-lateral-raise": {
+    "setupVi": [
+      "Chọn tạ nhẹ hơn mức nghĩ, cầm tạ hai bên thân, lòng bàn tay hướng vào người",
+      "Khuỷu hơi cong và giữ nguyên góc khuỷu suốt hiệp"
+    ],
+    "mistakesVi": [
+      "Nâng quá ngang vai rồi nhún vai: dừng ở ngang vai",
+      "Đánh đà bằng lưng và chân: giảm tạ, hoặc tựa lưng vào tường hay ngồi để tập",
+      "Cổ tay dẫn đường, cao hơn khuỷu: khuỷu đi trước, cổ tay ngang hoặc thấp hơn khuỷu một chút"
+    ],
+    "breathingVi": "Thở ra khi nâng tạ, hít vào khi hạ; giữ nhịp thở đều.",
+    "safetyVi": "Bài cô lập không cần tạ nặng; đau nhói phía trước vai khi nâng thì nâng chếch ra trước một chút và hạ thấp tầm nâng."
+  },
+  "dumbbell-overhead-triceps-extension": {
+    "setupVi": [
+      "Ngồi ghế có tựa lưng, hoặc đứng và gồng bụng",
+      "Đưa tạ lên trên đầu bằng hai tay, lòng bàn tay đỡ dưới đĩa tạ"
+    ],
+    "mistakesVi": [
+      "Ưỡn lưng khi duỗi tay: gồng bụng, khép sườn",
+      "Cổ tay gập để giữ tạ: cổ tay thẳng, tạ đỡ trong lòng bàn tay"
+    ],
+    "breathingVi": "Thở ra khi duỗi tay, hít vào khi hạ tạ.",
+    "safetyVi": "Cầm chắc tạ trên đầu; đặt tạ xuống bằng cách đưa về trước ngực, không thả ra sau lưng."
+  },
+  "dumbbell-pullover": {
+    "setupVi": [
+      "Nằm dọc ghế, đầu ở mép ghế, hai tay ôm một đầu tạ",
+      "Gồng bụng, khép sườn để lưng dưới không ưỡn khi tạ ra sau đầu"
+    ],
+    "mistakesVi": [
+      "Gập duỗi khuỷu thành bài tay sau: giữ góc khuỷu cố định",
+      "Hạ quá sâu làm vai căng nhói: dừng khi xô và ngực căng vừa"
+    ],
+    "breathingVi": "Hít vào khi hạ tạ ra sau đầu, thở ra khi kéo về.",
+    "safetyVi": "Tạ đi ngang qua mặt nên cầm thật chắc và dùng tạ vừa phải."
+  },
+  "dumbbell-reverse-fly": {
+    "setupVi": [
+      "Ngồi mép ghế gập người tới khi ngực gần đùi, hoặc đứng gập hông",
+      "Tạ buông dưới vai, lòng bàn tay hướng vào nhau"
+    ],
+    "mistakesVi": [
+      "Đẩy thân lên để vung tạ: giữ thân yên",
+      "Gập khuỷu kéo tạ như bài kéo: giữ góc khuỷu cố định",
+      "Nhún vai về tai: vai hạ"
+    ],
+    "breathingVi": "Thở ra khi mở tay, hít vào khi hạ.",
+    "safetyVi": "Đứng gập lâu mỏi lưng dưới thì chuyển sang ngồi hoặc nằm sấp ghế dốc để tập."
+  },
+  "dumbbell-reverse-lunge": {
+    "setupVi": [
+      "Đứng chân rộng bằng hông, tạ buông hai bên thân",
+      "Chừa khoảng trống phía sau đủ một bước dài"
+    ],
+    "mistakesVi": [
+      "Bước lùi quá ngắn làm gót chân trước nhấc lên: bước dài hơn",
+      "Hai chân trên cùng một đường như đi dây: giữ hai chân rộng bằng hông",
+      "Thân lắc sang bên: gồng bụng, bước có kiểm soát"
+    ],
+    "breathingVi": "Hít vào khi bước lùi và hạ người, thở ra khi đạp về.",
+    "safetyVi": "Mất thăng bằng thì tập không tạ hoặc vịn một tay vào giá; gối sau chỉ chạm nhẹ, không đập xuống sàn."
+  },
+  "dumbbell-romanian-deadlift": {
+    "setupVi": [
+      "Đứng chân rộng bằng hông, tạ đơn trước đùi, lòng bàn tay hướng vào người",
+      "Gồng bụng, kéo vai xuống trước khi bắt đầu hạ"
+    ],
+    "mistakesVi": [
+      "Cúi bằng lưng thay vì đẩy hông ra sau: nghĩ tới việc dùng mông chạm bức tường phía sau",
+      "Gối gập nhiều, tạ đi xuống trước gối: gối hơi chùng và giữ cố định",
+      "Ngửa cổ nhìn lên: mắt nhìn sàn phía trước, cổ thẳng theo lưng"
+    ],
+    "breathingVi": "Hít vào và gồng bụng trước khi hạ, thở ra khi đứng thẳng lên.",
+    "safetyVi": "Lưng mỏi hơn đùi sau là dấu hiệu tạ nặng hoặc lưng bị cong; giảm tạ và hạ nông hơn."
+  },
+  "dumbbell-shrug": {
+    "setupVi": [
+      "Đứng thẳng, chân rộng bằng hông",
+      "Cầm tạ chắc, có thể dùng dây quấn cổ tay khi tạ nặng"
+    ],
+    "mistakesVi": [
+      "Gập khuỷu kéo tạ: tay thẳng, chỉ vai nhún",
+      "Đầu chúi ra trước: cổ thẳng, mắt nhìn trước",
+      "Nảy nhanh không dừng: hạ chậm hết tầm"
+    ],
+    "breathingVi": "Thở ra khi nhún lên, hít vào khi hạ.",
+    "safetyVi": "Đặt tạ xuống bằng cách gập gối, lưng thẳng."
+  },
+  "dumbbell-skull-crusher": {
+    "setupVi": [
+      "Ngồi mép ghế, dựng tạ trên đùi rồi ngả lưng, đưa tạ lên trên vai",
+      "Lòng bàn tay hướng vào nhau"
+    ],
+    "mistakesVi": [
+      "Khuỷu bè ra hai bên: giữ khuỷu hướng lên trần",
+      "Hạ nhanh không kiểm soát: hạ chậm, tạ đi sát hai bên đầu"
+    ],
+    "breathingVi": "Hít vào khi hạ tạ, thở ra khi duỗi lên.",
+    "safetyVi": "Mỏi thì đưa tạ về ngực rồi ngồi dậy, không cố thêm lần khi tạ đang ở cạnh đầu."
+  },
+  "dumbbell-step-up": {
+    "setupVi": [
+      "Kiểm tra ghế hoặc bục chắc chắn, không lật",
+      "Đứng sát bục, tạ buông hai bên thân"
+    ],
+    "mistakesVi": [
+      "Thân đổ quá nhiều về trước: giữ ngực mở, đẩy hông lên thẳng",
+      "Gối chân trên đổ vào trong: đẩy gối theo hướng mũi chân",
+      "Chưa đứng thẳng hẳn trên bục đã hạ: duỗi hết hông và gối chân trên rồi mới hạ"
+    ],
+    "breathingVi": "Thở ra khi bước lên, hít vào khi hạ xuống.",
+    "safetyVi": "Bục càng cao càng dễ mất thăng bằng: chọn độ cao để đùi không lên quá ngang hông."
+  },
+  "dumbbell-walking-lunge": {
+    "setupVi": [
+      "Chọn lối đi thẳng, thoáng, đủ dài cho cả hiệp",
+      "Tạ buông hai bên thân, vai hạ, gồng bụng"
+    ],
+    "mistakesVi": [
+      "Hai chân trên cùng một đường như đi dây: bước rộng bằng hông",
+      "Gối trước đổ vào trong: đẩy gối theo hướng mũi chân",
+      "Đạp bằng chân sau để bước: lực đến từ chân trước"
+    ],
+    "breathingVi": "Hít vào khi bước và hạ người, thở ra khi đạp lên.",
+    "safetyVi": "Cầm tạ nặng dễ mất thăng bằng: bước lảo đảo thì giảm tạ, đặt tạ xuống bằng cách gập gối."
+  },
+  "dumbbell-wrist-curl": {
+    "setupVi": ["Ngồi mép ghế, hai chân rộng bằng hông", "Cầm tạ nhẹ, các ngón tay ôm tạ"],
+    "mistakesVi": [
+      "Nhấc cẳng tay khỏi đùi: cẳng tay luôn tựa đùi",
+      "Dùng tạ quá nặng nên cuốn ngắn: giảm tạ, cuốn hết tầm"
+    ],
+    "breathingVi": "Thở đều: thở ra khi cuốn lên, hít vào khi hạ.",
+    "safetyVi": "Cổ tay là khớp nhỏ: tăng tạ rất chậm."
+  },
+  "ez-bar-curl": {
+    "setupVi": [
+      "Đứng thẳng, chân rộng bằng hông, thanh buông trước đùi",
+      "Siết nhẹ bụng và mông để thân không đung đưa"
+    ],
+    "mistakesVi": [
+      "Khuỷu trôi ra trước ở đỉnh: giữ khuỷu ngay dưới vai",
+      "Cổ tay gập vào trong: giữ cổ tay thẳng",
+      "Nảy thanh ở dưới bằng đùi: dừng ngắn ở dưới rồi mới cuốn"
+    ],
+    "breathingVi": "Thở ra khi cuốn lên, hít vào khi hạ.",
+    "safetyVi": "Thanh EZ đỡ cổ tay hơn thanh thẳng; đau khuỷu thì giảm tạ."
+  },
+  "ez-bar-skull-crusher": {
+    "setupVi": [
+      "Ngồi mép ghế, đặt thanh trên đùi rồi ngả lưng, đưa thanh lên trên vai",
+      "Nắm phần cong của thanh EZ, hẹp hơn vai một chút"
+    ],
+    "mistakesVi": [
+      "Khuỷu bè ra hai bên: giữ khuỷu hướng lên trần, khép vào",
+      "Hạ nhanh không kiểm soát: hạ chậm, nhất là đoạn gần đầu"
+    ],
+    "breathingVi": "Hít vào khi hạ thanh, thở ra khi duỗi lên.",
+    "safetyVi": "Thanh hạ sát đầu nên dùng tạ vừa phải; mỏi thì đưa thanh về ngực rồi ngồi dậy thay vì cố thêm lần."
+  },
+  "face-pull": {
+    "setupVi": [
+      "Cầm dây thừng với ngón cái hướng về phía mình, lùi ra để dây căng",
+      "Đứng chân trước chân sau hoặc rộng bằng hông, gồng bụng"
+    ],
+    "mistakesVi": [
+      "Ngả người ra sau để kéo: dùng tạ nhẹ hơn",
+      "Kéo xuống cằm, khuỷu thấp: giữ khuỷu cao ngang vai",
+      "Nhún vai: vai hạ, kéo bằng vai sau"
+    ],
+    "breathingVi": "Thở ra khi kéo về, hít vào khi duỗi tay.",
+    "safetyVi": "Bài nhẹ cho vai; trả dây về máy có kiểm soát."
+  },
+  "feet-elevated-push-up": {
+    "setupVi": [
+      "Kê mũi chân lên ghế thấp trước, quen rồi mới tăng độ cao",
+      "Tay chống dưới vai hoặc hơi rộng hơn"
+    ],
+    "mistakesVi": [
+      "Võng lưng dưới: siết mông và bụng",
+      "Đầu chúi xuống trước ngực: hạ cả thân, cổ thẳng",
+      "Khuỷu bè ngang vai: khép khuỷu chếch xuống"
+    ],
+    "breathingVi": "Hít vào khi hạ, thở ra khi đẩy lên.",
+    "safetyVi": "Kê càng cao càng dồn tải lên vai: đau vai thì hạ độ cao chỗ kê chân."
+  },
+  "front-squat": {
+    "setupVi": [
+      "Đặt thanh ở móc khung ngang vai, bước vào để thanh nằm sát cổ trên vai trước",
+      "Đặt các ngón tay dưới thanh rộng hơn vai một chút, hoặc bắt chéo tay nếu cổ tay kém dẻo"
+    ],
+    "mistakesVi": [
+      "Khuỷu rơi xuống làm thanh lăn ra trước: nâng khuỷu lên mỗi lần đứng dậy",
+      "Lưng trên gù khi xuống: giữ ngực cao, gồng bụng",
+      "Dồn trọng tâm lên mũi chân: giữ cả bàn chân trên sàn"
+    ],
+    "breathingVi": "Hít sâu và gồng bụng trước khi xuống, giữ hơi qua đoạn khó, thở ra khi gần đứng thẳng.",
+    "safetyVi": "Đặt chốt an toàn ngay dưới điểm sâu nhất; kẹt ở đáy thì đẩy thanh ra trước cho rơi lên chốt và bước lùi ra."
+  },
+  "goblet-squat": {
+    "setupVi": [
+      "Dựng tạ đơn đứng, hai lòng bàn tay đỡ dưới đĩa trên như cầm cái chén",
+      "Chân rộng hơn vai một chút, mũi chân mở ra ngoài"
+    ],
+    "mistakesVi": [
+      "Tạ rời xa ngực làm lưng gù: kẹp tạ sát xương ức suốt hiệp",
+      "Gót nhấc khỏi sàn: đứng rộng hơn, chỉ xuống tới độ sâu còn giữ được gót",
+      "Đứng lên bằng cách đẩy hông lên trước: ngực và hông đi lên cùng lúc"
+    ],
+    "breathingVi": "Hít vào khi xuống, thở ra khi đứng lên; giữ gồng bụng ở đáy.",
+    "safetyVi": "Nhấc tạ lên và đặt tạ xuống bằng cách gập gối, lưng thẳng, không cúi lưng nhấc tạ từ sàn."
+  },
+  "good-morning": {
+    "setupVi": [
+      "Lấy thanh từ khung như khi squat, bước lùi ra, chân rộng bằng hông",
+      "Gồng bụng và siết lưng trên để thanh nằm chắc trên vai"
+    ],
+    "mistakesVi": [
+      "Gập thấp hơn mức giữ được lưng thẳng: dừng khi đùi sau căng hoặc lưng bắt đầu muốn cong",
+      "Gập gối thành squat: gối hơi chùng và giữ nguyên",
+      "Đứng lên bằng lưng: đẩy hông ra trước để đứng lên"
+    ],
+    "breathingVi": "Hít sâu và gồng bụng trước khi gập, giữ hơi khi xuống và lên, thở ra ở đỉnh.",
+    "safetyVi": "Tập trong khung có chốt an toàn; bài này tạo đòn bẩy lớn lên lưng dưới nên tăng tạ rất chậm."
+  },
+  "hack-squat": {
+    "setupVi": [
+      "Đặt chân giữa bàn đạp, rộng khoảng bằng vai, mũi chân hơi mở",
+      "Mở cần gạt an toàn khi đã đứng vững, đóng lại ngay khi xong hiệp"
+    ],
+    "mistakesVi": [
+      "Hông cuộn khỏi đệm ở đáy: chỉ hạ tới độ sâu còn giữ được hông áp đệm",
+      "Gối đổ vào trong: đẩy gối theo hướng mũi chân",
+      "Khóa cứng gối ở đỉnh: dừng ngay trước khi gối thẳng hẳn"
+    ],
+    "breathingVi": "Hít sâu và gồng bụng trước khi hạ, thở ra khi đẩy gần lên hết.",
+    "safetyVi": "Biết rõ vị trí cần gạt an toàn trước khi bắt đầu; không tập tới mức hỏng lần khi chưa chắc cách cài lại chốt."
+  },
+  "hammer-curl": {
+    "setupVi": ["Đứng thẳng, tạ buông hai bên đùi", "Siết nhẹ bụng để thân không đung đưa"],
+    "mistakesVi": [
+      "Đung đưa thân để đưa tạ lên: giảm tạ",
+      "Khuỷu trôi ra trước ở đỉnh: giữ khuỷu ngay dưới vai",
+      "Cổ tay gập: cổ tay thẳng hàng cẳng tay"
+    ],
+    "breathingVi": "Thở ra khi cuốn lên, hít vào khi hạ.",
+    "safetyVi": "Hạ có kiểm soát, không thả rơi tạ ở cuối tầm."
+  },
+  "hanging-knee-raise": {
+    "setupVi": [
+      "Bước lên bục để với xà, nắm xà rộng bằng vai",
+      "Treo yên, kéo vai xuống xa tai trước khi bắt đầu"
+    ],
+    "mistakesVi": [
+      "Chỉ nâng đùi mà hông không cuộn: kéo xương chậu về phía xương sườn",
+      "Treo lỏng vai: giữ vai chắc, kéo xuống"
+    ],
+    "breathingVi": "Thở ra khi nâng gối, hít vào khi hạ.",
+    "safetyVi": "Tay mỏi không giữ được xà thì dùng dây quấn cổ tay; xuống khỏi xà bằng bục, không buông rơi."
+  },
+  "hanging-leg-raise": {
+    "setupVi": [
+      "Bước lên bục để với xà, nắm xà rộng bằng vai",
+      "Treo yên, vai kéo xuống, hai chân khép"
+    ],
+    "mistakesVi": [
+      "Chỉ nâng chân bằng hông, lưng không cuộn: cuộn xương chậu lên ở cuối",
+      "Gập gối khi mỏi: chuyển sang co gối thay vì làm sai",
+      "Treo lỏng vai: giữ vai chắc"
+    ],
+    "breathingVi": "Thở ra khi nâng chân, hít vào khi hạ.",
+    "safetyVi": "Chưa nâng được chân thẳng có kiểm soát thì bấm Đổi bài sang treo xà co gối; xuống khỏi xà bằng bục."
+  },
+  "incline-barbell-bench-press": {
+    "setupVi": [
+      "Nằm sao cho thanh trên giá ở ngay trên mắt",
+      "Nắm thanh rộng hơn vai một chút, cổ tay thẳng"
+    ],
+    "mistakesVi": [
+      "Hạ thanh xuống giữa ngực hoặc bụng: hạ về phía ngực trên, dưới xương đòn",
+      "Mông nhấc khỏi ghế: giữ mông chạm ghế",
+      "Khuỷu bè ngang vai: khép khuỷu chếch xuống"
+    ],
+    "breathingVi": "Hít sâu và giữ ngực căng khi hạ, thở ra khi qua đoạn khó.",
+    "safetyVi": "Không tập sát mức hỏng lần khi không có người đỡ hoặc thanh chặn; trên ghế dốc rất khó tự thoát nên càng cần thanh chặn."
+  },
+  "incline-dumbbell-curl": {
+    "setupVi": [
+      "Ngồi lưng áp ghế dốc, tạ buông thẳng xuống hai bên",
+      "Đầu và vai tựa ghế suốt hiệp"
+    ],
+    "mistakesVi": [
+      "Nhổm vai khỏi ghế để cuốn: vai và lưng luôn áp ghế",
+      "Cổ tay gập vào trong: giữ cổ tay thẳng"
+    ],
+    "breathingVi": "Thở ra khi cuốn lên, hít vào khi hạ.",
+    "safetyVi": "Tư thế này kéo giãn tay trước mạnh: dùng tạ nhẹ hơn cuốn đứng, đau nhói phía trước vai thì dựng ghế đứng hơn."
+  },
+  "incline-dumbbell-fly": {
+    "setupVi": [
+      "Ngồi lưng áp ghế dốc, đưa tạ lên trên ngực",
+      "Bả vai ép xuống ghế, chân chắc trên sàn"
+    ],
+    "mistakesVi": [
+      "Gập duỗi khuỷu thành bài đẩy: giữ góc khuỷu cố định",
+      "Hạ tạ quá sâu làm vai căng nhói: dừng khi ngực căng",
+      "Lưng rời khỏi ghế: lưng trên và mông luôn chạm ghế"
+    ],
+    "breathingVi": "Hít vào khi mở tạ ra, thở ra khi khép lên.",
+    "safetyVi": "Kết thúc hiệp thì khép tạ lên ngực rồi về đùi trước khi ngồi dậy."
+  },
+  "incline-dumbbell-press": {
+    "setupVi": [
+      "Ngồi lưng áp ghế, dựng tạ trên đùi rồi dùng gối hất tạ lên ngang vai khi ngả lưng",
+      "Ép bả vai xuống ghế, hai chân chắc trên sàn"
+    ],
+    "mistakesVi": [
+      "Ghế dựng quá đứng thành bài đẩy vai: hạ độ dốc nếu thấy vai trước làm hết việc",
+      "Khuỷu bè ngang vai: khép khuỷu chếch xuống",
+      "Cong lưng khỏi ghế để đẩy: mông và lưng trên luôn chạm ghế"
+    ],
+    "breathingVi": "Hít vào khi hạ tạ, thở ra khi đẩy lên.",
+    "safetyVi": "Kết thúc hiệp thì đưa tạ về đùi rồi mới ngồi dậy; không buông tạ từ tư thế tay duỗi."
+  },
+  "inverted-row": {
+    "setupVi": [
+      "Kiểm tra thanh nằm chắc trên cả hai móc khung",
+      "Nắm thanh rộng hơn vai một chút, gót chân chống sàn"
+    ],
+    "mistakesVi": [
+      "Võng hông: siết mông và bụng",
+      "Ngửa cằm lên để chạm thanh: kéo ngực lên, cổ thẳng",
+      "Kéo nửa tầm: hạ tới khi tay duỗi hẳn"
+    ],
+    "breathingVi": "Thở ra khi kéo người lên, hít vào khi hạ.",
+    "safetyVi": "Muốn dễ hơn thì đặt thanh cao lên hoặc co gối, đừng để hông võng để gượng thêm lần."
+  },
+  "kettlebell-goblet-squat": {
+    "setupVi": [
+      "Nhấc tạ ấm lên trước ngực bằng hai tay, khuỷu chỉ xuống sàn",
+      "Chân rộng hơn vai một chút, mũi chân mở ra ngoài"
+    ],
+    "mistakesVi": [
+      "Để tạ trôi ra trước làm lưng gù: kéo tạ sát ngực",
+      "Gối đổ vào trong khi đứng lên: dùng khuỷu đẩy nhẹ gối ra ở đáy",
+      "Đứng lên bằng cách đẩy hông lên trước: ngực và hông đi lên cùng lúc"
+    ],
+    "breathingVi": "Hít vào khi xuống, thở ra khi đứng lên; giữ gồng bụng ở đáy.",
+    "safetyVi": "Nhấc tạ từ sàn lên ngực bằng chân, lưng thẳng; đặt tạ xuống cũng theo cách đó."
+  },
+  "kettlebell-overhead-press": {
+    "setupVi": [
+      "Đưa tạ ấm lên trước ngực bằng hai tay rồi mới chuyển sang một tay",
+      "Đứng chân rộng bằng hông, tay không tập nắm chặt để thân gồng hơn"
+    ],
+    "mistakesVi": [
+      "Cổ tay gập ra sau dưới sức nặng: nắm quai sâu trong lòng bàn tay",
+      "Đẩy vòng ra ngoài: đẩy thẳng lên, bắp tay sát tai ở đỉnh",
+      "Ưỡn lưng khi mỏi: siết mông và bụng, giảm tạ"
+    ],
+    "breathingVi": "Hít vào và gồng bụng trước khi đẩy, thở ra khi tạ lên tới đỉnh.",
+    "safetyVi": "Hạ tạ về ngực có kiểm soát, không để tạ ấm quật vào cẳng tay."
+  },
+  "kettlebell-romanian-deadlift": {
+    "setupVi": [
+      "Đặt tạ ấm giữa hai bàn chân, gập hông nhấc tạ lên tư thế đứng",
+      "Chân rộng bằng hông, tay duỗi, tạ treo trước đùi"
+    ],
+    "mistakesVi": [
+      "Cúi bằng lưng: đẩy hông ra sau, lưng thẳng",
+      "Vung tạ ra trước như swing: hạ và lên chậm, tạ đi sát chân",
+      "Gối gập nhiều: gối hơi chùng và cố định"
+    ],
+    "breathingVi": "Hít vào và gồng bụng trước khi hạ, thở ra khi đứng thẳng.",
+    "safetyVi": "Lưng mỏi hơn đùi sau thì giảm độ sâu; đặt tạ xuống sàn bằng tư thế gập hông, lưng thẳng."
+  },
+  "kettlebell-row": {
+    "setupVi": [
+      "Đứng chân trước chân sau, tay không tập chống lên đùi trước",
+      "Đặt tạ trên sàn ngay dưới vai bên tập"
+    ],
+    "mistakesVi": [
+      "Xoay thân để kéo: giữ vai vuông với sàn",
+      "Kéo tạ lên ngực: kéo khuỷu về phía hông",
+      "Lưng gù khi với tạ: gập bằng hông, lưng thẳng"
+    ],
+    "breathingVi": "Thở ra khi kéo tạ lên, hít vào khi hạ.",
+    "safetyVi": "Đặt tạ xuống sàn bằng tư thế gập hông, không buông tạ rơi."
+  },
+  "lat-pulldown": {
+    "setupVi": [
+      "Chỉnh đệm đùi vừa sát để người không bị kéo lên khi tạ nặng",
+      "Đứng nắm thanh bằng tay sấp rồi mới ngồi xuống"
+    ],
+    "mistakesVi": [
+      "Ngả người ra sau nhiều để kéo: thân chỉ hơi ngả và giữ cố định",
+      "Kéo thanh ra sau gáy: luôn kéo trước mặt về phía ngực trên",
+      "Thả thanh lên quá nhanh: về chậm, để vai được kéo lên hết tầm"
+    ],
+    "breathingVi": "Thở ra khi kéo thanh xuống, hít vào khi để thanh lên.",
+    "safetyVi": "Kết thúc hiệp thì để thanh lên từ từ rồi mới đứng dậy, không buông cho tạ rơi đập xuống."
+  },
+  "lateral-bound": {
+    "setupVi": [
+      "Chọn khoảng sàn trống rộng ra hai bên",
+      "Đứng một chân, gối và hông hơi gập như tư thế chuẩn bị"
+    ],
+    "mistakesVi": [
+      "Nhảy quá xa rồi tiếp đất lảo đảo: rút ngắn khoảng cách tới khi giữ được thăng bằng",
+      "Tiếp đất bằng gót với gối thẳng: tiếp đất cả bàn chân, gối chùng",
+      "Thân đổ nghiêng mạnh khi tiếp đất: giữ ngực mở, hông thấp"
+    ],
+    "breathingVi": "Hít vào khi hạ người lấy đà, thở ra khi bật sang ngang.",
+    "safetyVi": "Sàn khô, giày bám; đau gối hay cổ chân khi tiếp đất thì dừng bật nhảy hôm đó."
+  },
+  "leg-extension": {
+    "setupVi": [
+      "Chỉnh lưng ghế để mặt sau đầu gối chạm mép đệm ngồi",
+      "Nắm tay cầm hai bên ghế để hông không nhấc lên"
+    ],
+    "mistakesVi": [
+      "Đá tạ lên bằng đà rồi thả rơi: duỗi có kiểm soát và hạ chậm",
+      "Hông nhấc khỏi ghế khi duỗi: giảm tạ, kéo tay cầm để giữ hông",
+      "Chỉ làm nửa tầm phía trên: hạ xuống hết mức máy cho phép"
+    ],
+    "breathingVi": "Thở ra khi duỗi gối, hít vào khi hạ.",
+    "safetyVi": "Bài này dồn tải trực tiếp vào gối: tăng tạ từ từ, đau nhói phía trước gối thì giảm tạ hoặc thu hẹp tầm."
+  },
+  "leg-press": {
+    "setupVi": [
+      "Đặt chân giữa bàn đạp, rộng khoảng bằng vai; chân đặt cao dồn vào mông, đặt thấp dồn vào đùi trước",
+      "Chỉnh lưng ghế sao cho khi hạ sâu đầu gối không ép vào ngực"
+    ],
+    "mistakesVi": [
+      "Nhấc gót khỏi bàn đạp ở đáy: đặt chân cao hơn một chút, đẩy bằng cả bàn chân",
+      "Chống tay vào gối để đẩy: tay nắm tay cầm hai bên ghế",
+      "Hạ bàn đạp nhanh rồi bật lên: hạ có kiểm soát, đổi chiều êm"
+    ],
+    "breathingVi": "Hít vào khi hạ bàn đạp, thở ra khi đẩy lên; tạ nặng thì gồng bụng giữ hơi qua đoạn khó.",
+    "safetyVi": "Xong hiệp thì gạt chốt an toàn về vị trí khóa rồi mới rút chân khỏi bàn đạp."
+  },
+  "leg-press-calf-raise": {
+    "setupVi": [
+      "Ngồi vào máy, đẩy bàn đạp lên với chân đặt như khi đạp đùi rồi mới dời chân xuống mép dưới",
+      "Dùng mức tạ nhẹ hơn nhiều so với đạp đùi"
+    ],
+    "mistakesVi": [
+      "Gập gối để đẩy: gối gần thẳng, chỉ cổ chân chuyển động",
+      "Hai bàn chân lệch nhau trên bàn đạp: đặt chân cân đối, rộng bằng hông"
+    ],
+    "breathingVi": "Thở đều: thở ra khi đẩy, hít vào khi hạ gót.",
+    "safetyVi": "Mũi chân trượt khỏi bàn đạp là nguy hiểm: nếu máy có chốt chặn dưới thì cài ở vị trí cao, và dời chân về giữa bàn đạp trước khi khóa máy."
+  },
+  "lying-leg-curl": {
+    "setupVi": ["Chỉnh đệm chân ngay trên gót, sát cổ chân", "Nắm tay cầm phía trước để giữ người"],
+    "mistakesVi": [
+      "Đá đệm lên bằng đà: kéo đều, hạ chậm",
+      "Kéo nửa tầm: kéo gót về gần mông hết mức máy cho phép",
+      "Duỗi căng mũi chân làm bắp chân chuột rút: thả lỏng cổ chân hoặc kéo nhẹ mũi chân về"
+    ],
+    "breathingVi": "Thở ra khi gập gối, hít vào khi hạ.",
+    "safetyVi": "Chuột rút đùi sau thì dừng hiệp và duỗi chân nhẹ nhàng."
+  },
+  "one-arm-dumbbell-row": {
+    "setupVi": [
+      "Tay và gối cùng bên chống lên ghế, chân kia đứng vững trên sàn",
+      "Để tạ treo thẳng dưới vai trước khi kéo"
+    ],
+    "mistakesVi": [
+      "Xoay thân để kéo tạ: giữ hông và vai vuông với sàn",
+      "Kéo tạ lên ngực thay vì về hông: đưa khuỷu về phía túi quần sau",
+      "Giật tạ bằng đà: kéo đều, dừng ngắn ở đỉnh"
+    ],
+    "breathingVi": "Thở ra khi kéo tạ lên, hít vào khi hạ.",
+    "safetyVi": "Nhấc tạ từ sàn lên bằng chân, lưng thẳng."
+  },
+  "overhead-cable-triceps-extension": {
+    "setupVi": [
+      "Gắn dây thừng ở ròng rọc thấp hoặc ngang ngực, cầm dây rồi quay lưng bước ra",
+      "Đứng chân trước chân sau, người hơi đổ về trước, gồng bụng"
+    ],
+    "mistakesVi": [
+      "Khuỷu bè rộng ra hai bên: khép khuỷu hướng về trước",
+      "Ưỡn lưng khi duỗi tay: gồng bụng, khép sườn"
+    ],
+    "breathingVi": "Thở ra khi duỗi tay, hít vào khi về.",
+    "safetyVi": "Đau khuỷu khi giãn sâu thì giảm tạ và giảm độ sâu."
+  },
+  "overhead-press": {
+    "setupVi": [
+      "Chỉnh móc khung ngang ngực trên, lấy thanh và bước lùi một bước ngắn",
+      "Chân rộng bằng hông, nhìn từ phía trước thấy cẳng tay thẳng đứng"
+    ],
+    "mistakesVi": [
+      "Ưỡn lưng thành đẩy ngực: siết mông và bụng, khép sườn xuống",
+      "Đẩy thanh vòng ra trước mặt: lùi cằm lại để thanh đi thẳng lên",
+      "Khuỷu lùi ra sau thanh ở điểm bắt đầu: để khuỷu hơi ở trước thanh"
+    ],
+    "breathingVi": "Hít sâu và gồng bụng trước mỗi lần đẩy, thở ra khi thanh qua đỉnh đầu; lấy hơi lại khi thanh về vai.",
+    "safetyVi": "Không đẩy nổi thì hạ thanh về vai rồi trả về khung; tập trong khung có chốt an toàn ngang ngực để cất thanh dễ."
+  },
+  "pallof-press": {
+    "setupVi": [
+      "Chỉnh ròng rọc ngang ngực, cầm tay cầm bằng hai tay rồi bước ra để dây căng",
+      "Đứng chân rộng bằng hông, gối hơi chùng, gồng bụng và siết mông"
+    ],
+    "mistakesVi": [
+      "Đứng quá gần máy nên dây chùng: bước ra xa để dây luôn căng",
+      "Thân xoay theo dây: dùng tạ nhẹ hơn, giữ hông và vai vuông"
+    ],
+    "breathingVi": "Thở đều trong lúc giữ, thở ra khi đẩy tay ra; không nín thở.",
+    "safetyVi": "Bài nhẹ cho lưng; trả tay cầm về máy có kiểm soát."
+  },
+  "pec-deck": {
+    "setupVi": [
+      "Chỉnh điểm mở của tay đòn để ngực căng vừa phải ở đầu hiệp",
+      "Lưng và đầu áp đệm, ép nhẹ bả vai xuống"
+    ],
+    "mistakesVi": [
+      "Mở tay quá rộng ra sau thân: chỉ mở tới khi ngực căng, vai không bị kéo ra trước",
+      "Vai nhô ra trước khi ép: giữ ngực mở, lưng áp đệm",
+      "Đẩy bằng tay thay vì ép bằng ngực: nghĩ tới việc đưa hai khuỷu lại gần nhau"
+    ],
+    "breathingVi": "Thở ra khi ép tay vào, hít vào khi mở ra.",
+    "safetyVi": "Đau nhói phía trước vai ở cuối tầm mở thì chỉnh điểm mở hẹp lại."
+  },
+  "pike-push-up": {
+    "setupVi": [
+      "Chống tay rộng bằng vai, đi chân lại gần tay tới khi hông cao",
+      "Đặt thảm dưới đầu nếu sàn cứng"
+    ],
+    "mistakesVi": [
+      "Hông hạ thấp thành hít đất thường: giữ hông cao",
+      "Khuỷu bè ngang: khép khuỷu về phía sau",
+      "Hạ nhanh, đầu chạm sàn mạnh: hạ chậm có kiểm soát"
+    ],
+    "breathingVi": "Hít vào khi hạ, thở ra khi đẩy lên.",
+    "safetyVi": "Tư thế đầu thấp có thể làm choáng: đứng dậy từ từ sau hiệp."
+  },
+  "pogo-hops": {
+    "setupVi": [
+      "Chọn sàn phẳng, đi giày có đệm vừa phải",
+      "Đứng chân rộng bằng hông, tay thả lỏng hoặc chống hông"
+    ],
+    "mistakesVi": [
+      "Gập gối nhiều thành bật squat: giữ gối gần thẳng",
+      "Nhảy quá cao làm chậm nhịp: bật thấp, nhanh, nhịp đều"
+    ],
+    "breathingVi": "Thở đều, nhẹ theo nhịp nảy; không nín thở.",
+    "safetyVi": "Bài dồn tải lên gân gót và bắp chân: bắt đầu nhẹ, đau gân gót thì dừng."
+  },
+  "pull-up": {
+    "setupVi": [
+      "Bước lên bục hoặc ghế để với xà, không nhảy giật lên",
+      "Nắm xà chắc, ngón cái vòng quanh xà"
+    ],
+    "mistakesVi": [
+      "Đá chân lấy đà: siết bụng, bắt chéo chân nếu cần",
+      "Chỉ kéo nửa tầm trên: hạ tới khi tay duỗi hẳn",
+      "Nhún vai về tai ở dưới: kéo vai xuống trước khi gập khuỷu"
+    ],
+    "breathingVi": "Thở ra khi kéo lên, hít vào khi hạ xuống.",
+    "safetyVi": "Xuống khỏi xà bằng cách đặt chân lên bục, không buông rơi; đau khuỷu thì bấm Đổi bài sang kéo xô máy."
+  },
+  "push-up": {
+    "setupVi": [
+      "Chống tay dưới vai hoặc hơi rộng hơn, ngón tay xòe hướng về trước",
+      "Siết mông và bụng trước khi hạ"
+    ],
+    "mistakesVi": [
+      "Võng hông hoặc chổng mông: giữ thân như tấm ván",
+      "Chỉ cúi đầu, ngực không xuống: hạ cả thân, cổ thẳng",
+      "Khuỷu bè ngang vai: khép khuỷu chếch xuống"
+    ],
+    "breathingVi": "Hít vào khi hạ, thở ra khi đẩy lên.",
+    "safetyVi": "Đau cổ tay thì chống lên nắm tay hoặc tay cầm hít đất để cổ tay thẳng."
+  },
+  "reverse-crunch": {
+    "setupVi": [
+      "Nằm ngửa trên thảm, tay để dọc thân hoặc nắm vật cố định phía sau đầu",
+      "Nhấc chân lên, gối co, đùi gần vuông góc với sàn"
+    ],
+    "mistakesVi": [
+      "Vung chân lấy đà: cuộn hông chậm bằng bụng",
+      "Ấn tay xuống sàn để đẩy: tay chỉ giữ thăng bằng"
+    ],
+    "breathingVi": "Thở ra khi cuộn hông lên, hít vào khi hạ.",
+    "safetyVi": "Khó chịu ở lưng dưới thì giảm tầm cuộn."
+  },
+  "reverse-pec-deck": {
+    "setupVi": [
+      "Chỉnh tay đòn của máy về vị trí phía trước, ghế cao sao cho tay cầm ngang vai",
+      "Ngực tựa đệm, cầm tay cầm, khuỷu hơi cong"
+    ],
+    "mistakesVi": [
+      "Nhún vai về phía tai: hạ vai xuống, giữ cổ dài",
+      "Gập khuỷu để kéo: tay gần thẳng, góc khuỷu cố định",
+      "Giật tạ ra sau bằng đà: mở tay đều, về chậm"
+    ],
+    "breathingVi": "Thở ra khi mở tay ra sau, hít vào khi về.",
+    "safetyVi": "Dùng tạ vừa sức; đau nhói khớp vai thì thu hẹp tầm mở."
+  },
+  "romanian-deadlift": {
+    "setupVi": [
+      "Lấy thanh từ khung ngang đùi, hoặc kéo deadlift từ sàn lên để bắt đầu ở tư thế đứng",
+      "Chân rộng bằng hông, nắm thanh ngay ngoài đùi"
+    ],
+    "mistakesVi": [
+      "Gập gối nhiều thành squat: gối chỉ hơi chùng, hông đi ra sau",
+      "Cong lưng để hạ thấp hơn: độ sâu tùy độ dẻo đùi sau, dừng khi lưng bắt đầu muốn cong",
+      "Thanh rời xa chân: dùng xô ép thanh sát đùi suốt hiệp"
+    ],
+    "breathingVi": "Hít sâu và gồng bụng ở tư thế đứng, giữ hơi khi hạ và đứng lên, thở ra ở đỉnh.",
+    "safetyVi": "Lưng dưới mỏi hơn đùi sau là dấu hiệu tạ quá nặng hoặc lưng bị cong; giảm tạ và quay video từ bên hông để kiểm tra."
+  },
+  "seated-cable-row": {
+    "setupVi": [
+      "Đặt chân chắc lên bàn đạp, gối hơi chùng",
+      "Nắm tay cầm rồi ngồi lùi ra để dây căng khi tay duỗi"
+    ],
+    "mistakesVi": [
+      "Ngả thân ra sau để kéo: thân chỉ dao động rất ít",
+      "Nhún vai về tai: kéo khuỷu ra sau, vai hạ",
+      "Gù lưng khi duỗi tay về: vai đưa ra trước nhưng lưng vẫn thẳng"
+    ],
+    "breathingVi": "Thở ra khi kéo về, hít vào khi duỗi tay ra.",
+    "safetyVi": "Xong hiệp thì co gối, nghiêng người về trước để trả tay cầm về máy, không buông dây."
+  },
+  "seated-calf-raise": {
+    "setupVi": [
+      "Đặt nửa trước bàn chân lên bục, gót buông tự do",
+      "Nhón lên để mở chốt an toàn, khóa lại khi xong hiệp"
+    ],
+    "mistakesVi": [
+      "Đẩy đệm bằng tay: tay chỉ giữ, lực đến từ bắp chân",
+      "Mũi chân xoay ra hoặc vào quá mức: đặt chân thẳng, rộng bằng hông"
+    ],
+    "breathingVi": "Thở đều: thở ra khi nhón lên, hít vào khi hạ gót.",
+    "safetyVi": "Khóa chốt trước khi rút chân ra."
+  },
+  "seated-dumbbell-lateral-raise": {
+    "setupVi": [
+      "Ngồi mép ghế, chân chắc trên sàn, tạ buông hai bên",
+      "Khuỷu hơi cong và giữ cố định"
+    ],
+    "mistakesVi": [
+      "Nhún vai khi nâng: hạ vai, dừng ở ngang vai",
+      "Ngả người ra sau để nâng: giữ thân thẳng"
+    ],
+    "breathingVi": "Thở ra khi nâng tạ, hít vào khi hạ.",
+    "safetyVi": "Đau nhói phía trước vai thì nâng chếch ra trước một chút và hạ thấp tầm nâng."
+  },
+  "seated-dumbbell-shoulder-press": {
+    "setupVi": [
+      "Dựng tạ trên đùi, dùng gối hất từng tạ lên ngang vai",
+      "Hai chân chắc trên sàn, lưng trên áp ghế"
+    ],
+    "mistakesVi": [
+      "Ưỡn lưng rời khỏi ghế: siết bụng, lưng áp ghế",
+      "Khuỷu lùi ra sau thân: để khuỷu hơi ở trước người",
+      "Một tay lên trước tay kia: đẩy đều hai tay"
+    ],
+    "breathingVi": "Hít vào khi hạ tạ, thở ra khi đẩy lên.",
+    "safetyVi": "Xong hiệp đưa tạ về vai rồi về đùi, không thả rơi tạ từ trên cao."
+  },
+  "seated-leg-curl": {
+    "setupVi": [
+      "Chỉnh lưng ghế để đầu gối thẳng hàng với trục xoay của máy",
+      "Đặt đệm chân ngay trên gót, sát cổ chân"
+    ],
+    "mistakesVi": [
+      "Nhấc mông khỏi ghế để kéo: khóa đệm đùi chặt hơn, giảm tạ",
+      "Thả đệm bật lên nhanh: về chậm tới khi gối gần thẳng",
+      "Chỉ làm nửa tầm: kéo xuống hết tầm máy cho phép"
+    ],
+    "breathingVi": "Thở ra khi gập gối, hít vào khi duỗi về.",
+    "safetyVi": "Bị chuột rút đùi sau thì dừng hiệp và duỗi chân nhẹ nhàng; tăng tạ từ từ."
+  },
+  "shoulder-press-machine": {
+    "setupVi": [
+      "Chọn kiểu tay cầm cho cổ tay thẳng, khuỷu hơi ở trước thân",
+      "Hai chân đặt chắc trên sàn"
+    ],
+    "mistakesVi": [
+      "Ưỡn lưng rời khỏi đệm: siết bụng",
+      "Nhún vai về tai ở đỉnh: giữ vai hạ",
+      "Thả tạ đập về: về có kiểm soát"
+    ],
+    "breathingVi": "Thở ra khi đẩy lên, hít vào khi hạ.",
+    "safetyVi": "Đau nhói vai ở điểm thấp thì chỉnh ghế cao hơn để rút ngắn tầm."
+  },
+  "single-arm-cable-row": {
+    "setupVi": [
+      "Chỉnh ròng rọc ngang bụng, hoặc dùng máy kéo cáp ngồi với tay cầm đơn",
+      "Tay không tập chống lên đùi hoặc vịn máy"
+    ],
+    "mistakesVi": [
+      "Kéo về ngực thay vì về hông: khuỷu đi sát thân về phía hông",
+      "Nhún vai về tai: vai hạ",
+      "Gù lưng khi duỗi tay: lưng thẳng, chỉ vai đưa ra trước"
+    ],
+    "breathingVi": "Thở ra khi kéo về, hít vào khi duỗi tay.",
+    "safetyVi": "Trả tay cầm về máy có kiểm soát."
+  },
+  "single-arm-lat-pulldown": {
+    "setupVi": [
+      "Gắn tay cầm đơn ở ròng rọc cao, quỳ hoặc ngồi lệch sang bên tay tập",
+      "Tay không tập vịn máy hoặc chống lên đùi"
+    ],
+    "mistakesVi": [
+      "Xoay thân để kéo: thân giữ yên",
+      "Kéo về ngực bằng tay: kéo khuỷu xuống về phía hông",
+      "Gập cổ tay khi kéo: cổ tay thẳng"
+    ],
+    "breathingVi": "Thở ra khi kéo xuống, hít vào khi để tay lên.",
+    "safetyVi": "Trả tay cầm về có kiểm soát, không buông dây."
+  },
+  "single-leg-dumbbell-calf-raise": {
+    "setupVi": [
+      "Cầm tạ ở tay cùng bên chân tập, tay kia vịn tường hoặc giá",
+      "Đặt nửa trước bàn chân lên bậc, móc chân kia ra sau"
+    ],
+    "mistakesVi": [
+      "Gập gối nhún để đẩy: gối gần thẳng",
+      "Dồn lực lệch ra mép ngoài bàn chân: đẩy qua ngón cái và ngón trỏ"
+    ],
+    "breathingVi": "Thở đều: thở ra khi nhón lên, hít vào khi hạ gót.",
+    "safetyVi": "Bậc phải khô và chắc; vịn chắc để không trượt khỏi bậc."
+  },
+  "single-leg-glute-bridge": {
+    "setupVi": ["Nằm ngửa trên thảm, tay để dọc thân áp sàn", "Đặt gót chân trụ gần mông"],
+    "mistakesVi": [
+      "Hông xệ về bên chân duỗi: giữ hai bên hông ngang nhau",
+      "Ưỡn lưng dưới ở đỉnh: khép sườn, chỉ nâng tới khi hông duỗi",
+      "Đẩy bằng tay: tay chỉ giữ thăng bằng"
+    ],
+    "breathingVi": "Hít vào ở dưới, thở ra khi nâng hông.",
+    "safetyVi": "Chuột rút đùi sau thì kéo gót gần mông hơn và nghỉ một chút."
+  },
+  "single-leg-romanian-deadlift": {
+    "setupVi": [
+      "Đứng gần tường hoặc giá tạ để có chỗ chạm tay giữ thăng bằng",
+      "Dồn trọng tâm vào chân trụ, gối chân trụ hơi chùng"
+    ],
+    "mistakesVi": [
+      "Hông bên chân sau xoay mở lên trần: giữ mũi chân sau hướng xuống sàn",
+      "Cúi bằng lưng: thân và chân sau di chuyển như một khối",
+      "Vội vàng rồi mất thăng bằng: làm chậm, chạm nhẹ chân sau xuống sàn giữa các lần nếu cần"
+    ],
+    "breathingVi": "Hít vào khi hạ người, thở ra khi trở về đứng thẳng.",
+    "safetyVi": "Bắt đầu với tạ nhẹ, ưu tiên thăng bằng; thấy lảo đảo thì đặt chân sau xuống sàn ngay."
+  },
+  "smith-machine-bench-press": {
+    "setupVi": [
+      "Hạ thử thanh khi chưa lắp tạ để biết điểm chạm ngực và móc khóa gần nhất",
+      "Nắm thanh rộng hơn vai một chút, ép bả vai xuống ghế"
+    ],
+    "mistakesVi": [
+      "Khuỷu bè ngang vuông góc với thân: khép khuỷu chếch xuống",
+      "Mông nhấc khỏi ghế: giữ mông chạm ghế",
+      "Quên xoay thanh khóa sau hiệp: xoay cổ tay khóa thanh vào móc rồi mới buông tay"
+    ],
+    "breathingVi": "Hít vào khi hạ thanh, thở ra khi đẩy lên.",
+    "safetyVi": "Không đẩy nổi thì xoay cổ tay khóa thanh vào móc gần nhất; không kịp thì hạ thanh nằm lên chốt an toàn."
+  },
+  "smith-machine-calf-raise": {
+    "setupVi": [
+      "Chỉnh thanh ngang vai, đặt bục hoặc đĩa tạ chắc chắn dưới thanh",
+      "Đặt thanh lên lưng trên như squat, mở khóa rồi đứng thẳng"
+    ],
+    "mistakesVi": [
+      "Gập gối nhún để đẩy: gối gần thẳng",
+      "Bục trượt dưới chân: dùng bục chống trượt, kiểm tra trước khi lắp tạ"
+    ],
+    "breathingVi": "Thở đều: thở ra khi nhón lên, hít vào khi hạ gót.",
+    "safetyVi": "Đặt chốt an toàn ngay dưới thanh ở tư thế hạ gót thấp nhất, để thanh không rơi sâu nếu trượt chân."
+  },
+  "smith-machine-incline-press": {
+    "setupVi": [
+      "Hạ thử thanh khi chưa lắp tạ để chỉnh ghế sao cho thanh chạm ngực trên",
+      "Ép bả vai xuống ghế, chân chắc trên sàn"
+    ],
+    "mistakesVi": [
+      "Ghế quá dốc thành bài đẩy vai: hạ độ dốc nếu vai trước làm hết việc",
+      "Khuỷu bè ngang vai: khép khuỷu chếch xuống",
+      "Quên xoay thanh khóa sau hiệp: xoay cổ tay khóa thanh vào móc rồi mới buông tay"
+    ],
+    "breathingVi": "Hít vào khi hạ thanh, thở ra khi đẩy lên.",
+    "safetyVi": "Không đẩy nổi thì xoay cổ tay khóa thanh vào móc gần nhất; không kịp thì hạ thanh nằm lên chốt an toàn."
+  },
+  "smith-machine-row": {
+    "setupVi": [
+      "Chỉnh thanh ở móc thấp ngang gối, bước sát thanh",
+      "Nắm sấp rộng hơn vai một chút, mở khóa thanh khi đã gập người đúng góc"
+    ],
+    "mistakesVi": [
+      "Đứng thẳng người dần lên khi mỏi: giữ góc thân",
+      "Lưng dưới cong: gồng bụng, gập bằng hông",
+      "Nhún vai về tai: kéo khuỷu ra sau"
+    ],
+    "breathingVi": "Hít vào và gồng bụng trước khi kéo, thở ra khi kéo thanh lên.",
+    "safetyVi": "Mỏi lưng dưới thì giảm tạ hoặc bấm Đổi bài; xoay thanh khóa vào móc trước khi đứng thẳng dậy."
+  },
+  "smith-machine-shoulder-press": {
+    "setupVi": [
+      "Hạ thử thanh khi chưa lắp tạ để chỉnh ghế, thanh không chạm mũi",
+      "Nắm thanh rộng hơn vai một chút, cổ tay thẳng"
+    ],
+    "mistakesVi": [
+      "Ghế đặt lệch làm thanh đi sau đầu: thanh luôn đi trước mặt",
+      "Ưỡn lưng rời khỏi ghế: siết bụng",
+      "Quên xoay thanh khóa sau hiệp: xoay cổ tay khóa thanh vào móc rồi mới buông"
+    ],
+    "breathingVi": "Hít vào khi hạ thanh, thở ra khi đẩy lên.",
+    "safetyVi": "Đặt chốt an toàn ngang ngực trên để thanh không thể rơi xuống mặt."
+  },
+  "smith-machine-split-squat": {
+    "setupVi": [
+      "Chỉnh thanh ngang vai, đặt chốt an toàn dưới điểm thấp nhất",
+      "Đặt chân trước lên trước thanh một chút để thân đứng thẳng khi hạ"
+    ],
+    "mistakesVi": [
+      "Hai chân quá gần nhau làm gót trước nhấc: tách chân dài hơn",
+      "Gối trước đổ vào trong: đẩy gối theo hướng mũi chân",
+      "Đẩy bằng chân sau: chân sau chỉ giữ thăng bằng"
+    ],
+    "breathingVi": "Hít vào khi hạ người, thở ra khi đẩy lên.",
+    "safetyVi": "Xoay thanh khóa vào móc trước khi đổi chân."
+  },
+  "smith-machine-squat": {
+    "setupVi": [
+      "Chỉnh thanh ngang vai, đặt thanh lên cơ thang như squat thanh đòn",
+      "Đứng chân rộng khoảng bằng vai, mũi chân hơi mở"
+    ],
+    "mistakesVi": [
+      "Gối đổ vào trong khi đứng lên: đẩy gối theo hướng mũi chân",
+      "Dựa hẳn vào thanh và ngả người ra sau: thân vẫn thẳng, gồng bụng như squat thường"
+    ],
+    "breathingVi": "Hít sâu và gồng bụng trước khi xuống, thở ra khi gần đứng thẳng.",
+    "safetyVi": "Mỏi hay mất kiểm soát thì xoay cổ tay khóa thanh vào móc gần nhất thay vì cố đẩy tiếp."
+  },
+  "split-squat-jump": {
+    "setupVi": [
+      "Chọn sàn phẳng, đủ chỗ cho bước chân trước và sau",
+      "Mới tập thì hạ nông và bật thấp để quen nhịp đổi chân"
+    ],
+    "mistakesVi": [
+      "Gối trước đổ vào trong khi tiếp đất: đẩy gối theo hướng mũi chân",
+      "Tiếp đất với thân đổ về trước: giữ ngực thẳng, hông hạ thẳng xuống",
+      "Làm nhanh tới mất kiểm soát: dừng một nhịp sau mỗi lần tiếp đất"
+    ],
+    "breathingVi": "Hít vào khi hạ người, thở ra khi bật lên đổi chân.",
+    "safetyVi": "Tiếp đất không êm hoặc gối sau đập xuống sàn thì bật thấp lại hoặc bấm Đổi bài sang bài bật đơn giản hơn."
+  },
+  "squat-jump": {
+    "setupVi": ["Chọn sàn phẳng, không trơn, phía trên đầu thoáng", "Đứng chân rộng bằng vai"],
+    "mistakesVi": [
+      "Tiếp đất gối thẳng, nặng nề: chùng gối để hấp thụ lực",
+      "Gối đổ vào trong khi tiếp đất: đẩy gối theo hướng mũi chân",
+      "Bật tiếp khi đã mỏi, độ cao giảm: dừng hiệp khi lần bật thấp hẳn"
+    ],
+    "breathingVi": "Hít vào khi hạ người, thở ra mạnh khi bật lên.",
+    "safetyVi": "Tập ở đầu buổi khi chân còn sung sức; đau gối hay gót khi tiếp đất thì dừng."
+  },
+  "standing-calf-raise": {
+    "setupVi": [
+      "Chỉnh đệm vai để đứng thẳng mà gót vẫn hạ được sâu",
+      "Đặt nửa trước bàn chân lên bục, hai chân rộng bằng hông"
+    ],
+    "mistakesVi": [
+      "Nảy ở đáy: dừng hẳn ở điểm thấp nhất rồi mới nhón lên",
+      "Gập gối để đẩy tạ: gối gần thẳng, chỉ cổ chân chuyển động",
+      "Nhón nửa vời: lên tới khi đứng trên đầu ngón chân"
+    ],
+    "breathingVi": "Thở đều: thở ra khi nhón lên, hít vào khi hạ gót.",
+    "safetyVi": "Đặt chân chắc để không trượt khỏi mép bục; đau gân gót khi hạ sâu thì giảm tạ hoặc giảm độ sâu."
+  },
+  "standing-dumbbell-shoulder-press": {
+    "setupVi": [
+      "Nhấc tạ lên vai bằng chân, lưng thẳng",
+      "Lòng bàn tay hướng ra trước hoặc vào nhau, chọn kiểu dễ chịu cho vai"
+    ],
+    "mistakesVi": [
+      "Ngả lưng thành đẩy ngực khi mỏi: dừng hiệp sớm hơn hoặc giảm tạ",
+      "Nhún gối lấy đà: đứng vững, chỉ tay đẩy",
+      "Hai tạ đi lệch nhau: đẩy đều hai tay"
+    ],
+    "breathingVi": "Hít sâu và gồng bụng trước mỗi lần đẩy, thở ra khi tạ qua đầu.",
+    "safetyVi": "Xong hiệp hạ tạ về vai rồi về đùi trước khi đặt xuống."
+  },
+  "straight-arm-pulldown": {
+    "setupVi": [
+      "Gắn thanh thẳng hoặc dây thừng ở ròng rọc cao, lùi ra một bước",
+      "Gập hông nhẹ, lưng thẳng, gồng bụng"
+    ],
+    "mistakesVi": [
+      "Gập khuỷu thành bài đè tay sau: giữ góc khuỷu cố định",
+      "Gập thân lên xuống để kéo: thân đứng yên",
+      "Nhún vai về tai: vai hạ"
+    ],
+    "breathingVi": "Thở ra khi kéo xuống, hít vào khi về.",
+    "safetyVi": "Trả thanh về máy có kiểm soát."
+  },
+  "underhand-lat-pulldown": {
+    "setupVi": ["Chỉnh đệm đùi vừa sát", "Đứng nắm thanh tay ngửa rồi mới ngồi xuống"],
+    "mistakesVi": [
+      "Ngả người ra sau nhiều để kéo: giữ góc thân",
+      "Kéo bằng tay trước: kéo vai xuống trước rồi mới gập khuỷu",
+      "Thả thanh lên nhanh: về chậm"
+    ],
+    "breathingVi": "Thở ra khi kéo xuống, hít vào khi để thanh lên.",
+    "safetyVi": "Tay ngửa dồn tải lên khuỷu và cổ tay: đau khuỷu thì giảm tạ hoặc bấm Đổi bài."
+  }
+}
