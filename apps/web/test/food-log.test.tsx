@@ -663,7 +663,9 @@ it("groups today's dishes by meal with each meal's calories, no colour per meal"
       .map((b) => b.textContent),
   ).toHaveLength(3);
   // Each meal's calories in its header row, in secondary text; no share bar, no tinted bubbles.
-  expect(within(meals).getAllByText(/^\d[\d.]* kcal$/, { selector: "span" }).length).toBeGreaterThan(0);
+  expect(
+    within(meals).getAllByText(/^\d[\d.]* kcal$/, { selector: "span" }).length,
+  ).toBeGreaterThan(0);
   expect(meals.innerHTML).not.toMatch(/bg-(kcal|protein|workout|streak|nutrition|training)/);
   expect(dishIcon("Phở bò")).toBe(BowlIcon);
   expect(dishIcon("Cà phê sữa đá")).toBe(CupIcon);

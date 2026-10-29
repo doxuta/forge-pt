@@ -781,7 +781,6 @@ export function SessionPlayer({
             item={viewItem}
             view={viewView}
             open={open}
-            live={live}
             editable={editable}
             f={f}
             canSave={canSave}
@@ -1000,7 +999,6 @@ function ExercisePage({
   item,
   view,
   open,
-  live,
   editable,
   f,
   canSave,
@@ -1014,7 +1012,6 @@ function ExercisePage({
   item: ActiveSession["plan"]["exercises"][number];
   view: ItemView;
   open: SetRef | null;
-  live: boolean;
   editable: boolean;
   f: SetForm;
   canSave: boolean;

@@ -13,16 +13,15 @@ import {
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { DumbbellIcon, EyeIcon, EyeOffIcon, RulerIcon, ScaleIcon } from "../components/icons.tsx";
+import { EyeIcon, EyeOffIcon } from "../components/icons.tsx";
 import { LineChart } from "../components/LineChart.tsx";
 import { TabPage } from "../components/TabPage.tsx";
-import { CardHeader, GlassButton, Panel } from "../components/ui.tsx";
+import { ActionRow, GlassButton, LinkRow, Panel, Section } from "../components/ui.tsx";
 import { ddmm, WaistSheet } from "../components/WaistSheet.tsx";
 import { averageNote, rateWords } from "../components/WeightCard.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
-import { LINK_BUTTON } from "../lib/classes.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { useOnline } from "../lib/online.ts";
 
@@ -84,67 +83,69 @@ function Progress() {
         <Panel>{failureText(error, "Không tải được tiến độ.")}</Panel>
       ) : data ? (
         <>
-          <Panel aria-labelledby="tien-do-can-nang">
-            <CardHeader id="tien-do-can-nang" Icon={ScaleIcon} tone="weight" title="Cân nặng" />
-            {hidden ? (
-              <p className="t-sub text-text-2">Đã ẩn số cân nặng.</p>
-            ) : (
-              <WeightBody data={data} onWhy={() => setWhy(pick(data.reasons, WEIGHT_WHY))} />
-            )}
-          </Panel>
-          <Panel aria-labelledby="tien-do-co-the">
-            <CardHeader id="tien-do-co-the" Icon={RulerIcon} tone="protein" title="Chỉ số cơ thể" />
-            {hidden ? (
-              <p className="t-sub text-text-2">Đã ẩn chỉ số cơ thể.</p>
-            ) : (
-              <>
-                <BodyGauges data={data} />
-                <WaistBody data={data} />
-                <button
-                  type="button"
-                  className={LINK_BUTTON}
-                  onClick={() => setWhy(pick(data.reasons, BODY_WHY))}
-                >
-                  Tìm hiểu thêm về BMI và vòng eo
-                </button>
-              </>
-            )}
-            <button type="button" className={LINK_BUTTON} onClick={() => setMeasuring(true)}>
-              Đo vòng eo
-            </button>
-          </Panel>
-          {/* Strength numbers are not body numbers, so "Ẩn số" leaves them shown. */}
-          <Panel aria-labelledby="tien-do-suc-manh">
-            <CardHeader id="tien-do-suc-manh" Icon={DumbbellIcon} tone="workout" title="Sức mạnh" />
-            {data.lifts.length === 0 ? (
-              <p className="t-sub">Tập vài buổi có bài chính để thấy sức mạnh tăng thế nào.</p>
-            ) : (
-              <p className="t-foot text-text-2">
-                Sức nâng tối đa (ước tính) là mức tạ bạn có thể nâng đúng 1 lần. Forge tính từ các
-                hiệp bạn ghi, không cần thử tạ nặng.
-              </p>
-            )}
-            <div className="divide-y divide-separator">
-              {data.lifts.map((lift) => (
-                <Lift
-                  key={lift.exerciseId}
-                  lift={lift}
-                  onWhy={() => setWhy([...(lift.next?.reasons ?? []), lift.reason])}
-                />
-              ))}
+          <Section id="tien-do-can-nang" title="Cân nặng">
+            <div className={CARD}>
+              {hidden ? (
+                <p className="t-sub text-text-2">Đã ẩn số cân nặng.</p>
+              ) : (
+                <WeightBody data={data} />
+              )}
             </div>
-            <p className="mt-3 t-sub">
-              {`Với trình độ của bạn, sức nâng thường tăng khoảng ${E1RM_GAIN_PCT_4W[data.level].map(formatNumberVi).join("–")}% mỗi 4 tuần nếu tập đều. Mỗi người một khác.`}
-              {data.goal === "lose" && " Khi đang giảm cân, giữ được mức tạ đã là tốt."}
-            </p>
-            <button
-              type="button"
-              className={LINK_BUTTON}
-              onClick={() => setWhy(pick(data.reasons, STRENGTH_WHY))}
-            >
+            {!hidden && (
+              <LinkRow className="mt-3" onClick={() => setWhy(pick(data.reasons, WEIGHT_WHY))}>
+                Tìm hiểu thêm về cân nặng trung bình
+              </LinkRow>
+            )}
+          </Section>
+          <Section id="tien-do-co-the" title="Chỉ số cơ thể">
+            <div className={CARD}>
+              {hidden ? (
+                <p className="t-sub text-text-2">Đã ẩn chỉ số cơ thể.</p>
+              ) : (
+                <>
+                  <BodyGauges data={data} />
+                  <WaistBody data={data} />
+                </>
+              )}
+            </div>
+            {!hidden && (
+              <LinkRow className="mt-3" onClick={() => setWhy(pick(data.reasons, BODY_WHY))}>
+                Tìm hiểu thêm về BMI và vòng eo
+              </LinkRow>
+            )}
+            <ActionRow className="mt-3" onClick={() => setMeasuring(true)}>
+              Đo vòng eo
+            </ActionRow>
+          </Section>
+          {/* Strength numbers are not body numbers, so "Ẩn số" leaves them shown. */}
+          <Section id="tien-do-suc-manh" title="Sức mạnh">
+            <div className={CARD}>
+              {data.lifts.length === 0 ? (
+                <p className="t-sub">Tập vài buổi có bài chính để thấy sức mạnh tăng thế nào.</p>
+              ) : (
+                <p className="t-foot text-text-2">
+                  Sức nâng tối đa (ước tính) là mức tạ bạn có thể nâng đúng 1 lần. Forge tính từ các
+                  hiệp bạn ghi, không cần thử tạ nặng.
+                </p>
+              )}
+              <div className="divide-y divide-separator">
+                {data.lifts.map((lift) => (
+                  <Lift
+                    key={lift.exerciseId}
+                    lift={lift}
+                    onWhy={() => setWhy([...(lift.next?.reasons ?? []), lift.reason])}
+                  />
+                ))}
+              </div>
+              <p className="mt-3 t-sub">
+                {`Với trình độ của bạn, sức nâng thường tăng khoảng ${E1RM_GAIN_PCT_4W[data.level].map(formatNumberVi).join("–")}% mỗi 4 tuần nếu tập đều. Mỗi người một khác.`}
+                {data.goal === "lose" && " Khi đang giảm cân, giữ được mức tạ đã là tốt."}
+              </p>
+            </div>
+            <LinkRow className="mt-3" onClick={() => setWhy(pick(data.reasons, STRENGTH_WHY))}>
               Tìm hiểu thêm về sức mạnh
-            </button>
-          </Panel>
+            </LinkRow>
+          </Section>
         </>
       ) : (
         <Panel role="status">Đang tải…</Panel>
@@ -155,7 +156,10 @@ function Progress() {
   );
 }
 
-function WeightBody({ data, onWhy }: { data: ProgressView; onWhy: () => void }) {
+/** A card of a section: the card colour, 24px corners, 16px padding. */
+const CARD = "mx-[var(--margin)] rounded-3xl bg-card p-4";
+
+function WeightBody({ data }: { data: ProgressView }) {
   const { weighIns, trend, rateKgPerWeek, projection, projectionHeld } = data;
   const lastWeighIn = weighIns.at(-1);
   const last = trend.at(-1);
@@ -241,9 +245,6 @@ function WeightBody({ data, onWhy }: { data: ProgressView; onWhy: () => void }) 
             ? HELD[projectionHeld]
             : NO_PROJECTION}
       </p>
-      <button type="button" className={LINK_BUTTON} onClick={onWhy}>
-        Tìm hiểu thêm về cân nặng trung bình
-      </button>
     </>
   );
 }
@@ -272,7 +273,7 @@ function Gauge({
     `${Math.round(((Math.min(Math.max(v, min), max) - min) / (max - min)) * 1000) / 10}%`;
   let from = min;
   return (
-    <div className="rounded-2xl bg-card-2 p-3">
+    <div>
       <p className="t-foot font-semibold text-text-2">{label}</p>
       <p className="t-metric">{formatNumberVi(value)}</p>
       <p className="t-sub">{level}</p>
@@ -312,14 +313,14 @@ function BodyGauges({ data }: { data: ProgressView }) {
         min={15}
         max={35}
         stops={[
-          [18.5, "bg-training/60"],
-          [23, "bg-nutrition"],
-          [25, "bg-training"],
-          [35, "bg-nutrition"],
+          [18.5, "bg-body/35"],
+          [23, "bg-body"],
+          [25, "bg-body/35"],
+          [35, "bg-body/35"],
         ]}
       />
       {whtr === null ? (
-        <div className="rounded-2xl bg-card-2 p-3 t-sub">
+        <div className="t-sub">
           <p className="t-foot font-semibold text-text-2">Eo/chiều cao</p>
           <p className="mt-1">Đo vòng eo để xem tỉ lệ eo/chiều cao.</p>
         </div>
@@ -331,9 +332,9 @@ function BodyGauges({ data }: { data: ProgressView }) {
           min={0.35}
           max={0.7}
           stops={[
-            [0.5, "bg-nutrition"],
-            [0.6, "bg-training"],
-            [0.7, "bg-nutrition"],
+            [0.5, "bg-body"],
+            [0.6, "bg-body/35"],
+            [0.7, "bg-body/35"],
           ]}
           marker={0.5}
         />
@@ -358,7 +359,7 @@ function WaistBody({ data }: { data: ProgressView }) {
       {first && waist.length >= 2 && (
         <LineChart
           label="Biểu đồ vòng eo"
-          tone="protein"
+          tone="weight"
           line={waist.map((w) => ({ x: daysBetween(first.day, w.day), y: w.cm }))}
           dots={waist.map((w) => ({ x: daysBetween(first.day, w.day), y: w.cm }))}
           yLabels={[

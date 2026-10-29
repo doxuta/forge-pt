@@ -2,10 +2,8 @@ import { NOTE_HIDDEN, type Reason } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { api } from "../lib/api.ts";
-import { LINK_BUTTON } from "../lib/classes.ts";
 import { useHiddenNumbers, whyReasons } from "../lib/hideNumbers.ts";
-import { BookIcon } from "./icons.tsx";
-import { CardHeader, Panel } from "./ui.tsx";
+import { LinkRow, Section } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 // Same shape as `WeeklyNote` in apps/api/src/routes/checkin.ts (web does not depend on @forge/api).
@@ -32,13 +30,14 @@ export function WeeklyNote() {
   // The sheet sits outside the card, as in CheckinBlock.
   return (
     <>
-      <Panel aria-labelledby={titleId}>
-        <CardHeader id={titleId} Icon={BookIcon} tone="weight" title="Nhận xét tuần" />
-        <p className="t-sub">{hidden && data.by === "ai" ? NOTE_HIDDEN : data.text}</p>
-        <button type="button" className={LINK_BUTTON} onClick={() => setWhyOpen(true)}>
+      <Section id={titleId} title="Nhận xét tuần">
+        <div className="mx-[var(--margin)] rounded-3xl bg-card p-4">
+          <p className="t-body">{hidden && data.by === "ai" ? NOTE_HIDDEN : data.text}</p>
+        </div>
+        <LinkRow className="mt-3" onClick={() => setWhyOpen(true)}>
           Tìm hiểu thêm về nhận xét tuần
-        </button>
-      </Panel>
+        </LinkRow>
+      </Section>
       {whyOpen && (
         <WhySheet reasons={whyReasons(data.reasons, hidden)} onClose={() => setWhyOpen(false)} />
       )}

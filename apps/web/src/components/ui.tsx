@@ -234,9 +234,27 @@ export function LinkRow({
   return (
     <div className={`rows ${sheet ? "bg-sheet-card!" : ""} ${className}`}>
       <div>
-        <button type="button" className="row" {...rest}>
+        <button type="button" className="row min-h-11" {...rest}>
           <span className="min-w-0 flex-1">{children}</span>
           <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** One action in a card of its own, in the tint ("Đo vòng eo"): no chevron, as it does something. */
+export function ActionRow({
+  sheet = false,
+  className = "",
+  children,
+  ...rest
+}: ComponentProps<"button"> & { sheet?: boolean }) {
+  return (
+    <div className={`rows ${sheet ? "bg-sheet-card!" : ""} ${className}`}>
+      <div>
+        <button type="button" className="row min-h-11 text-ink" {...rest}>
+          {children}
         </button>
       </div>
     </div>

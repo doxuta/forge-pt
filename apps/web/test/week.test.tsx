@@ -107,27 +107,24 @@ it("shows fractional sets against the band", async () => {
   expect(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" })).toBeInTheDocument();
 });
 
-it("counts this week's sessions against the plan, as Hôm nay does (review RR-3)", async () => {
-  const days = ["26", "27", "28", "29", "30", "31"]
-    .map((d) => `2026-10-${d}`)
-    .concat("2026-11-01")
-    .map((day, i) => ({ day, minutes: i === 0 ? 58 : 0 }));
-  openWeek({
-    "/api/stats": [
-      200,
-      {
-        streakWeeks: 0,
-        thisWeekDone: 1,
-        weekTarget: 3,
-        planned: 4,
-        totalDone: 1,
-        habit: null,
-        days,
-      },
-    ],
-  });
-  const strip = await screen.findByRole("region", { name: "Tuần này" });
-  expect(within(strip).getByText("1/4 buổi")).toBeInTheDocument();
+it("does not repeat the week's sessions as a strip of seven days", async () => {
+  openWeek();
+  await screen.findByRole("region", { name: "Buổi tập" });
+  expect(screen.queryByRole("region", { name: "Tuần này" })).toBeNull();
+});
+
+it("puts the sessions first, then the calories, the note and the sets", async () => {
+  openWeek();
+  await screen.findByRole("region", { name: "Buổi tập" });
+  await screen.findByRole("region", { name: "Calo tuần này" });
+  await screen.findByRole("region", { name: "Số hiệp mỗi nhóm cơ" });
+  const order = [...document.querySelectorAll("section[aria-labelledby] > div > h2")].map(
+    (h) => h.textContent,
+  );
+  const at = (t: string) => order.indexOf(t);
+  expect(at("Buổi tập")).toBeGreaterThanOrEqual(0);
+  expect(at("Buổi tập")).toBeLessThan(at("Calo tuần này"));
+  expect(at("Calo tuần này")).toBeLessThan(at("Số hiệp mỗi nhóm cơ"));
 });
 
 it("explains the streak target next to the template count", async () => {

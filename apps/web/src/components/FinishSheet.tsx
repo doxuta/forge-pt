@@ -13,8 +13,6 @@ export type FinishAnswers = {
   jointPain: boolean | null;
 };
 
-const EFFORTS = Array.from({ length: 10 }, (_, i) => i + 1);
-
 /** A 1–10 (or 0–10) scale as one segmented control, named by its legend. */
 export function ScalePicker({
   legend,
