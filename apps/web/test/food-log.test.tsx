@@ -445,7 +445,7 @@ it("reads a typed meal with AI and ticks what it picked", async () => {
   ]);
 });
 
-it("does not say AI failed when the fetch never left the phone", async () => {
+it("says the guesses are a text search when the fetch never left the phone", async () => {
   openToday();
   // The browser still says online, but the request fails like it does with no signal.
   const sheet = await openSheet();
@@ -453,6 +453,12 @@ it("does not say AI failed when the fetch never left the phone", async () => {
   typeMeal(sheet, "1 tô phở bò thêm trứng");
   fireEvent.click(within(sheet).getByRole("button", { name: "Đọc món" }));
   expect(within(await candidate(sheet, "Phở bò")).getByRole("checkbox")).toBeChecked();
+  // Ticked guesses always say where they came from (review RR-4), without blaming the AI.
+  expect(
+    within(sheet).getByText(
+      "Không gửi được cho AI. Đây là các món tìm theo chữ bạn gõ, kiểm tra lại trước khi thêm.",
+    ),
+  ).toBeInTheDocument();
   expect(within(sheet).queryByText(/^AI chưa đọc được/)).toBeNull();
 });
 

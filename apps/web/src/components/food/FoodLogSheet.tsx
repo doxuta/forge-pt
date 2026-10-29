@@ -65,6 +65,9 @@ const parseMeal = (text: string) =>
 
 const FALLBACK_NOTE =
   "AI chưa đọc được câu này. Đây là các món tìm theo chữ bạn gõ, kiểm tra lại trước khi thêm.";
+// The request never reached the server (weak signal): the guesses are ticked, so say what they are.
+const NOT_SENT_NOTE =
+  "Không gửi được cho AI. Đây là các món tìm theo chữ bạn gõ, kiểm tra lại trước khi thêm.";
 const NOTHING_NOTE = "Không thấy món nào khớp. Thử gõ tên khác, hoặc bấm Tự nhập.";
 const ESTIMATE_NOTE =
   "Số calo của món là ước tính. Món chưa kiểm chứng có thể lệch khoảng ±35%, món đã kiểm chứng khoảng ±20%.";
@@ -421,17 +424,17 @@ export function FoodLogSheet({
     setReading(true);
     setNote(null);
     let picks: FoodPick[];
-    let fallback = false;
+    let fallback: string | null = null;
     try {
       const answer = await parseMeal(typed);
       picks = answer.items;
-      fallback = answer.source === "search";
+      if (answer.source === "search") fallback = FALLBACK_NOTE;
     } catch (err) {
-      // Offline, late or a server error: the same answer the server gives without AI. Offline,
-      // AI was never asked, so the note does not say it failed ("Cần mạng…" says why).
+      // Offline, late or a server error: the same answer the server gives without AI, ticked,
+      // so the note always says where they came from. A failed fetch (TypeError) or a phone that
+      // went offline means AI was never asked, so that note does not say AI failed.
       picks = ready.guessFoods(typed);
-      // A failed fetch (TypeError) is no network either, whatever the browser reports.
-      fallback = isOnline() && !(err instanceof TypeError);
+      fallback = !isOnline() || err instanceof TypeError ? NOT_SENT_NOTE : FALLBACK_NOTE;
     }
     if (mine !== ticket.current) return;
     setReading(false);
@@ -441,7 +444,7 @@ export function FoodLogSheet({
         prev.filter((c) => c.checked),
       ),
     );
-    setNote(picks.length === 0 ? NOTHING_NOTE : fallback ? FALLBACK_NOTE : null);
+    setNote(picks.length === 0 ? NOTHING_NOTE : fallback);
   }
 
   async function log(lines: RecentFood[]) {
