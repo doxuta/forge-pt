@@ -261,11 +261,11 @@ describe("POST /api/sync", () => {
     const env = await setupApp();
     const u = await member(env);
     const [a, b, c] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
-    const red = { ...plan([{ ruleId: "readiness.adjusted" }]), deload: true };
+    const flagged = { ...plan([{ ruleId: "time.boxed" }]), deload: true };
     await u.sync([
       start(a, plan([{ ruleId: "deload.scheduled" }])),
       start(b, plan([{ ruleId: "deload.reactive" }])),
-      start(c, red),
+      start(c, flagged),
     ]);
     expect((await session(env.db, a))?.deload).toBe(true);
     expect((await session(env.db, b))?.deload).toBe(true);

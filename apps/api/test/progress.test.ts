@@ -174,6 +174,7 @@ describe("GET /api/stats", () => {
       thisWeekDone: 1,
       weekTarget: 3,
       totalDone: 4,
+      habit: expect.objectContaining({ missState: expect.any(String) }),
     });
   });
 
@@ -187,6 +188,7 @@ describe("GET /api/stats", () => {
       thisWeekDone: 0,
       weekTarget: 3,
       totalDone: 0,
+      habit: expect.objectContaining({ missState: expect.any(String) }),
     });
   });
 

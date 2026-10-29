@@ -16,6 +16,8 @@ beforeAll(() => {
   writeFileSync(join(fixtureDir, "index.html"), "<!doctype html><title>Forge</title>");
   mkdirSync(join(fixtureDir, "assets"));
   writeFileSync(join(fixtureDir, "assets", "app.js"), "console.log('forge')");
+  writeFileSync(join(fixtureDir, "sw.js"), "self.skipWaiting()");
+  writeFileSync(join(fixtureDir, "push-sw.js"), "self.addEventListener('push', () => {})");
 });
 
 async function appWithWeb() {
@@ -58,5 +60,15 @@ describe("serving the web build", () => {
     const bare = await app.request("/api");
     expect(bare.status).toBe(404);
     expect(bare.headers.get("content-type")).toContain("application/json");
+  });
+
+  it("serves the service worker files without caching", async () => {
+    const app = await appWithWeb();
+    for (const path of ["/sw.js", "/push-sw.js"]) {
+      const res = await app.request(path);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("cache-control")).toBe("no-cache");
+    }
+    expect((await app.request("/assets/app.js")).headers.get("cache-control")).toBeNull();
   });
 });

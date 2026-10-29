@@ -1,5 +1,5 @@
 import { exerciseById, imagesFor, videoFor } from "@forge/content";
-import type { PlannedExercise, PlannedSession, WeekStreak } from "@forge/engine";
+import type { HabitStatus, PlannedExercise, PlannedSession, WeekStreak } from "@forge/engine";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
@@ -122,7 +122,21 @@ it("keeps swap choices named by the exercise alone, with thumbnails beside them"
   expect([...thumbs].map((i) => i.getAttribute("src"))).toEqual(imagesFor(DB_BENCH));
 });
 
-const stats = (s: WeekStreak) => ({ "/api/stats": [200, s] as [number, unknown] });
+const NO_MISS: HabitStatus = {
+  expectedToday: false,
+  trainedToday: false,
+  missState: "none",
+  reasons: [],
+};
+const ONCE: HabitStatus = {
+  expectedToday: true,
+  trainedToday: false,
+  missState: "once",
+  reasons: [{ ruleId: "habit.missed_once" }, { ruleId: "habit.minimum_session" }],
+};
+const stats = (s: WeekStreak, habit: HabitStatus | null = NO_MISS) => ({
+  "/api/stats": [200, { ...s, habit }] as [number, unknown],
+});
 
 it("shows the streak and this week's count on Hôm nay", async () => {
   cacheOwner();
@@ -151,10 +165,37 @@ it("celebrates a week that already met its target", async () => {
   expect(screen.getByText("Tuần này 3/3 buổi")).toBeInTheDocument();
 });
 
+const NEXT = {
+  "/api/sessions/next": [200, { slotKey: "upper_a", plan: planOf([item("upper_a:0", BENCH)]) }],
+  "/api/plans": [
+    200,
+    { action: { ifText: "tan làm", thenText: "đi thẳng tới phòng tập" }, coping: null },
+  ],
+} as Record<string, [number, unknown]>;
+
 it("hides the streak card when stats cannot be fetched", async () => {
   cacheOwner();
-  mockFetch({ "/api/stats": [500, { error: "internal" }] });
+  mockFetch({ "/api/stats": [500, { error: "internal" }], ...NEXT });
   const { queryClient } = renderAt("/");
   await waitFor(() => expect(queryClient.getQueryState(["stats"])?.status).toBe("error"));
+  // The if-then plan and the short-session button are up, and say nothing about this week.
+  expect(await screen.findByText("Nếu tan làm thì đi thẳng tới phòng tập.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Bận? Buổi ngắn 25 phút" })).toBeInTheDocument();
   expect(screen.queryByText(/Tuần này/)).not.toBeInTheDocument();
+});
+
+it("keeps Tuần này to the streak card", async () => {
+  cacheOwner();
+  mockFetch({
+    ...stats({ streakWeeks: 0, thisWeekDone: 1, weekTarget: 3, totalDone: 1 }, ONCE),
+    ...NEXT,
+  });
+  renderAt("/");
+  const line = await screen.findByText(
+    "Hôm nay tập lại là giữ được nhịp. Buổi ngắn 25 phút cũng được tính.",
+  );
+  expect(line).not.toHaveTextContent(/Tuần này/);
+  expect(await screen.findByText("Nếu tan làm thì đi thẳng tới phòng tập.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Bận? Buổi ngắn 25 phút" })).toBeInTheDocument();
+  expect(screen.getAllByText(/Tuần này/).map((e) => e.textContent)).toEqual(["Tuần này 1/3 buổi"]);
 });

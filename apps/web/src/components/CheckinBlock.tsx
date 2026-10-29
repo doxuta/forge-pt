@@ -3,10 +3,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Block, Button } from "konsta/react";
 import { useState } from "react";
 import { ApiError, failureText, postJson, putJson } from "../lib/api.ts";
+import { LINK_BUTTON } from "../lib/classes.ts";
 import { shown, useHiddenNumbers, whyReasons } from "../lib/hideNumbers.ts";
 import { profileQueryOptions } from "../lib/onboarding.ts";
 import { useOnline } from "./OfflineBadge.tsx";
 import { targetsQueryOptions } from "./TargetCard.tsx";
+import { noteQueryOptions, WeeklyNote } from "./WeeklyNote.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 const CALIBRATING = "Đang hiệu chỉnh: Forge cần thêm dữ liệu cân trước khi chỉnh calo.";
@@ -22,7 +24,6 @@ const ANSWERS: [IntakeAnswer, string][] = [
   ["more", "Nhiều hơn"],
 ];
 const WHY_RULES = ["weight.trend", "safety.limits"];
-const LINK_BUTTON = "block min-h-11 w-full py-2 text-center text-accent underline";
 
 const isConflict = (err: unknown) => err instanceof ApiError && err.status === 409;
 
@@ -48,11 +49,14 @@ export function CheckinBlock() {
     setMessage(null);
     try {
       queryClient.setQueryData(targetsQueryOptions.queryKey, await request());
+      // The answer or the undo changes the note's facts: the stored note no longer applies.
+      void queryClient.invalidateQueries({ queryKey: noteQueryOptions.queryKey });
       return true;
     } catch (err) {
       // 409: the week moved on (past Monday 00:00, or changed on another device); refresh, no blame.
       if (isConflict(err)) {
         void queryClient.invalidateQueries({ queryKey: ["targets"] });
+        void queryClient.invalidateQueries({ queryKey: noteQueryOptions.queryKey });
         if (conflict) setMessage(conflict);
       } else setMessage(failureText(err, failed));
       return false;
@@ -170,6 +174,7 @@ export function CheckinBlock() {
           </button>
         </section>
       </Block>
+      <WeeklyNote />
       {whyOpen && <WhySheet reasons={whyReasons(why, hidden)} onClose={() => setWhyOpen(false)} />}
     </>
   );

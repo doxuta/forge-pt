@@ -1,4 +1,5 @@
 import { useRegisterSW } from "virtual:pwa-register/react";
+import { onAppOpen } from "../lib/push.ts";
 import { watchForUpdates } from "../lib/pwa.ts";
 import { UpdatePrompt } from "./UpdatePrompt.tsx";
 
@@ -10,7 +11,10 @@ export function PwaUpdater() {
     updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(_swUrl, r) {
-      if (r) watchForUpdates(r);
+      if (!r) return;
+      watchForUpdates(r);
+      // Keep the server's copy of this device's subscription fresh.
+      void onAppOpen(r);
     },
   });
   return (

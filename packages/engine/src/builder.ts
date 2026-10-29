@@ -12,7 +12,6 @@ import type {
   Muscle,
   PlannedExercise,
   PlannedSession,
-  Readiness,
   Reason,
   TemplateKey,
 } from "./domain.ts";
@@ -40,7 +39,6 @@ export interface BuildSessionInput {
   painFlags: ReadonlySet<Muscle>;
   plyoSessionsThisWeek: number;
   hoursSinceLastSport: number | null;
-  readiness: Readiness;
   deloadReason: "deload.scheduled" | "deload.reactive" | null;
   breakDays: number | null;
   moderateOnly: boolean;
@@ -49,7 +47,6 @@ export interface BuildSessionInput {
 }
 
 const PLYO = { exercises: 2, sets: 3, reps: [3, 5] as [number, number] };
-const AMBER_SET_FACTOR = 0.8;
 const CALIBRATION_RIR = 3;
 const MODERATE_MIN_RIR = 3;
 const STALL_REDUCE_FACTOR = 0.9;
@@ -57,6 +54,7 @@ const TIME_BOX = {
   plyoSets: 2,
   accessorySets: 2,
   secondarySets: 2,
+  secondaryMinSets: 1,
   accessoryMinSets: 1,
   mainSets: 3,
 };
@@ -94,7 +92,7 @@ const trimTo = (n: number) => (e: PlannedExercise) =>
 
 /** Builds one session of the program: picks exercises, loads, RIR, rest and fits it to the time. */
 export function buildSession(input: BuildSessionInput): PlannedSession {
-  const { slotKey, level, deloadReason, breakDays, readiness } = input;
+  const { slotKey, level, deloadReason, breakDays } = input;
   const slot = TEMPLATES[input.templateKey].slots.find((s) => s.key === slotKey);
   if (!slot) throw new Error(`unknown slot ${input.templateKey}/${slotKey}`);
 
@@ -119,15 +117,16 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     const best = candidates.find((e) => !painedMuscle(e) && !used.has(e.id));
     if (best) return best;
     const muscle = candidates.map(painedMuscle).find((m) => m !== undefined);
-    return muscle ? { ruleId: "pain.light", params: { muscle } } : { ruleId: "equipment.missing" };
+    return muscle
+      ? { ruleId: "pain.skip_muscle", params: { muscle } }
+      : { ruleId: "equipment.missing" };
   };
 
   // Steps 1–2: one exercise per template item, sets by level (novice while restarting after 90+ days).
   const setLevel: Level = b?.restartNovice ? "novice" : level;
   const drafts: Draft[] = [];
   for (const [i, item] of slot.items.entries()) {
-    // 0 sets = item not used at this level. Skip before pick (no `used`, no drop reason) and before
-    // the amber floor, which would otherwise bring it back as 1 set.
+    // 0 sets = item not used at this level. Skip before pick (no `used`, no drop reason).
     if (item.sets[setLevel] === 0) continue;
     const itemKey = `${slotKey}:${i}`;
     const picked = pick(
@@ -153,18 +152,13 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       }
     }
     used.add(ex.id);
-    let setCount = item.sets[setLevel];
-    if (readiness === "amber")
-      setCount = Math.max(item.role === "main" ? 2 : 1, Math.round(setCount * AMBER_SET_FACTOR));
-    drafts.push({ itemKey, role: item.role, ex, setCount, swapped });
+    drafts.push({ itemKey, role: item.role, ex, setCount: item.sets[setLevel], swapped });
   }
-  if (readiness === "amber") pushUnique(reasons, { ruleId: "readiness.adjusted" });
 
   // Step 3: plyometric block at the start of a lower-body day.
   if (slot.lowerBody) {
     const allowed =
       input.plyoSessionsThisWeek < PLYO_MAX_PER_WEEK &&
-      readiness !== "red" &&
       (input.hoursSinceLastSport === null ||
         input.hoursSinceLastSport >= AFTER_SPORT_NO_HEAVY_LOWER_HOURS) &&
       !input.moderateOnly;
@@ -215,8 +209,8 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
 
     const last = input.lastPerformance.get(ex.id) ?? null;
     // The RIR step 4b ends up asking for (break ramp, then moderate-only), so a load calibrated
-    // from an e1RM is one the lifter can move for the bottom of the range at that RIR. Deload and
-    // red readiness keep the same loads on purpose and are left out.
+    // from an e1RM is one the lifter can move for the bottom of the range at that RIR. A deload
+    // keeps the same loads on purpose and is left out.
     const sessionRir = Math.max(
       targetRirFor(ex) + (b?.rirDelta ?? 0),
       input.moderateOnly ? MODERATE_MIN_RIR : 0,
@@ -268,7 +262,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   };
   let exercises = drafts.map(plan);
 
-  // Step 4b: deload / red readiness, then the return-from-break ramp, then moderate-only, then rir.target.
+  // Step 4b: deload, then the return-from-break ramp, then moderate-only, then rir.target.
   const shellSession = (xs: PlannedExercise[]): PlannedSession => ({
     templateKey: input.templateKey,
     slotKey,
@@ -281,9 +275,6 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   if (deloadReason !== null) {
     exercises = applyDeload(shellSession(exercises)).exercises;
     pushUnique(reasons, { ruleId: deloadReason });
-  } else if (readiness === "red") {
-    exercises = applyDeload(shellSession(exercises)).exercises;
-    pushUnique(reasons, { ruleId: "readiness.adjusted" });
   }
   if (b && breakDays !== null) {
     exercises = exercises.map((e) => ({
@@ -322,6 +313,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     (key: string, f: (e: PlannedExercise) => PlannedExercise) => (xs: PlannedExercise[]) =>
       xs.map((e) => (e.itemKey === key ? f(e) : e));
   const accessories = keysOf("accessory");
+  const secondaries = keysOf("secondary"); // last item first
   // Short sessions (45 min) keep a minimum dose: every accessory goes down to 1 set before any is
   // dropped, and core work is never dropped. It is the week's only direct abs volume and sits last
   // in every lower slot, so it would otherwise be the first item to go.
@@ -336,13 +328,19 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         .map((e) => (e.role === "plyo" ? trimTo(TIME_BOX.plyoSets)(e) : e));
     },
     ...accessories.map((k) => onItem(k, trimTo(TIME_BOX.accessorySets))),
-    ...keysOf("secondary").map((k) => onItem(k, trimTo(TIME_BOX.secondarySets))),
+    ...secondaries.map((k) => onItem(k, trimTo(TIME_BOX.secondarySets))),
     ...accessories.map((k) => onItem(k, trimTo(TIME_BOX.accessoryMinSets))),
     ...accessories
       .filter((k) => !coreKeys.has(k))
       .map((k) => (xs: PlannedExercise[]) => xs.filter((e) => e.itemKey !== k)),
     ...keysOf("main").map((k) => onItem(k, trimTo(TIME_BOX.mainSets))),
     (xs) => xs.filter((e) => e.role !== "plyo"),
+    // Below 45 min (the "Buổi ngắn 25 phút" button): one set per secondary, then drop secondaries
+    // from the end, keeping the first. The main lift always stays.
+    ...secondaries.map((k) => onItem(k, trimTo(TIME_BOX.secondaryMinSets))),
+    ...secondaries
+      .slice(0, -1)
+      .map((k) => (xs: PlannedExercise[]) => xs.filter((e) => e.itemKey !== k)),
   ];
   const before = exercises;
   // ponytail: if every cut still overruns, the session is returned as short as the rules allow.

@@ -9,6 +9,7 @@ import { useRouteContext } from "@tanstack/react-router";
 import { Button, Card } from "konsta/react";
 import { useState } from "react";
 import { api } from "../lib/api.ts";
+import { LINK_BUTTON } from "../lib/classes.ts";
 import { shown, useHiddenNumbers, whyReasons } from "../lib/hideNumbers.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "./OfflineBadge.tsx";
@@ -40,7 +41,6 @@ const WARNING_TEXT: Record<TargetWarning, string> = {
 
 const KIDNEY_PROTEIN_G_PER_KG = 0.8;
 const kgText = (kg: number) => formatNumberVi(Math.round(kg * 10) / 10);
-const LINK_BUTTON = "block min-h-11 w-full py-2 text-center text-accent underline";
 
 /** Today's calories, macros and morning weigh-in on Hôm nay. Online only: offline or on any error it shows nothing. */
 export function TargetCard() {

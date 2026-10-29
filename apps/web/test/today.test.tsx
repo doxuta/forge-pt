@@ -1,6 +1,6 @@
 import type { PlannedExercise, PlannedSession } from "@forge/engine";
 import { onlineManager } from "@tanstack/react-query";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -256,4 +256,211 @@ it("loads the next session again when the network comes back", async () => {
   });
   onlineManager.setOnline(true);
   expect(await screen.findByText("Buổi tiếp theo: Thân trên A")).toBeInTheDocument();
+});
+
+const SHORT: PlannedSession = { ...PLAN, nameVi: "Thân trên A (ngắn)", estimatedMinutes: 25 };
+const habit = (missState: "none" | "once" | "twice_plus", expectedToday: boolean) => ({
+  expectedToday,
+  trainedToday: false,
+  missState,
+  reasons:
+    missState === "once"
+      ? [{ ruleId: "habit.missed_once" }, { ruleId: "habit.minimum_session" }]
+      : missState === "twice_plus"
+        ? [{ ruleId: "habit.never_miss_twice" }, { ruleId: "habit.minimum_session" }]
+        : [],
+});
+const statsWith = (h: ReturnType<typeof habit> | null) => ({
+  "/api/stats": [
+    200,
+    { streakWeeks: 1, thisWeekDone: 1, weekTarget: 3, totalDone: 5, habit: h },
+  ] as [number, unknown],
+});
+const ONCE_LINE = "Hôm nay tập lại là giữ được nhịp. Buổi ngắn 25 phút cũng được tính.";
+const TWICE_LINE = "Quay lại thôi, không cần bù. Buổi ngắn 25 phút hôm nay cũng được tính.";
+
+it("invites a return after a miss and never counts misses on Hôm nay", async () => {
+  cacheOwner();
+  const cases = [
+    { h: habit("once", true), line: ONCE_LINE },
+    { h: habit("twice_plus", true), line: TWICE_LINE },
+    { h: habit("none", true), line: null },
+    { h: habit("once", false), line: null },
+    { h: null, line: null },
+  ];
+  for (const { h, line } of cases) {
+    mockFetch({ ...statsWith(h), "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }] });
+    const { unmount } = renderAt("/");
+    expect(await screen.findByText("Tuần này 1/3 buổi")).toBeInTheDocument();
+    expect(await screen.findByText("Buổi tiếp theo: Thân trên A")).toBeInTheDocument();
+    if (line) {
+      expect(screen.getByText(line)).toBeInTheDocument();
+      expect(screen.queryByText(line === ONCE_LINE ? TWICE_LINE : ONCE_LINE)).toBeNull();
+      // Its "Vì sao nên tập lại?" opens the cards of the habit reasons.
+      fireEvent.click(screen.getByRole("button", { name: "Vì sao nên tập lại?" }));
+      const sheet = await screen.findByRole("dialog", { name: "Vì sao?" });
+      expect(
+        within(sheet).getByRole("heading", { name: "Buổi ngắn vẫn được tính" }),
+      ).toBeInTheDocument();
+      expect(
+        within(sheet).getByRole("heading", {
+          name: line === ONCE_LINE ? "Lỡ một buổi: không sao" : "Đừng bỏ hai lần liền",
+        }),
+      ).toBeInTheDocument();
+      fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    } else {
+      expect(screen.queryByText(ONCE_LINE)).toBeNull();
+      expect(screen.queryByText(TWICE_LINE)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Vì sao nên tập lại?" })).toBeNull();
+    }
+    expect(document.body.textContent).not.toMatch(/lỡ \d|\d+ lần lỡ/i);
+    unmount();
+  }
+});
+
+it("shows the if-then plan and links to set one", async () => {
+  cacheOwner();
+  mockFetch({
+    "/api/plans": [
+      200,
+      {
+        action: { ifText: "6:30 gửi xe xong", thenText: "vào tập ngay" },
+        coping: { ifText: "tan làm muộn", thenText: "tập 25 phút" },
+      },
+    ],
+  });
+  const first = renderAt("/");
+  expect(await screen.findByText("Nếu 6:30 gửi xe xong thì vào tập ngay.")).toBeInTheDocument();
+  expect(screen.getByText("Dự phòng: Nếu tan làm muộn thì tập 25 phút.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Vì sao có kế hoạch này?" }));
+  const sheet = await screen.findByRole("dialog", { name: "Vì sao?" });
+  expect(within(sheet).getByRole("heading", { name: 'Kế hoạch "nếu… thì…"' })).toBeInTheDocument();
+  first.unmount();
+
+  mockFetch({
+    "/api/plans": [
+      200,
+      { action: { ifText: "6:30 gửi xe xong", thenText: "vào tập ngay" }, coping: null },
+    ],
+  });
+  const second = renderAt("/");
+  expect(await screen.findByText("Nếu 6:30 gửi xe xong thì vào tập ngay.")).toBeInTheDocument();
+  expect(screen.queryByText(/Dự phòng/)).toBeNull();
+  second.unmount();
+
+  // Only a fallback plan: just its line.
+  mockFetch({
+    "/api/plans": [
+      200,
+      { action: null, coping: { ifText: "tan làm muộn", thenText: "tập 25 phút" } },
+    ],
+  });
+  const third = renderAt("/");
+  expect(
+    await screen.findByText("Dự phòng: Nếu tan làm muộn thì tập 25 phút."),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Đặt kế hoạch “nếu… thì…”" })).toBeNull();
+  third.unmount();
+
+  mockFetch({ "/api/plans": [200, { action: null, coping: null }] });
+  renderAt("/");
+  expect(await screen.findByRole("link", { name: "Đặt kế hoạch “nếu… thì…”" })).toHaveAttribute(
+    "href",
+    "/cai-dat#ke-hoach",
+  );
+  expect(screen.getAllByRole("link", { name: "Cài đặt" })).toHaveLength(1);
+});
+
+it("shows nothing for the if-then plan offline or on an error", async () => {
+  cacheOwner();
+  mockFetch({ "/api/plans": [500, { error: "internal" }] });
+  const { queryClient, unmount } = renderAt("/");
+  await waitFor(() => expect(queryClient.getQueryState(["plans"])?.status).toBe("error"));
+  expect(screen.queryByText(/Nếu|Đặt kế hoạch/)).toBeNull();
+  unmount();
+
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  mockFetch({
+    "/api/plans": [200, { action: { ifText: "a", thenText: "b" }, coping: null }],
+  });
+  renderAt("/");
+  await screen.findByText(/Cần mạng để tải|Buổi tiếp theo/);
+  expect(screen.queryByText(/Nếu|Đặt kế hoạch/)).toBeNull();
+});
+
+it("loads a 25-minute session on request", async () => {
+  cacheOwner();
+  const fetchMock = mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }] });
+  const base = fetchMock.getMockImplementation();
+  if (!base) throw new Error("no fetch mock");
+  fetchMock.mockImplementation(async (input, init) =>
+    String(input).includes("minutes=25")
+      ? new Response(JSON.stringify({ slotKey: "upper_a", plan: SHORT }), { status: 200 })
+      : base(input, init),
+  );
+  renderAt("/");
+  expect(await screen.findByText("Khoảng 55 phút · 2 bài")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Bận? Buổi ngắn 25 phút" }));
+  expect(await screen.findByText("Khoảng 25 phút · 2 bài")).toBeInTheDocument();
+  expect(fetchMock.mock.calls.some(([i]) => String(i) === "/api/sessions/next?minutes=25")).toBe(
+    true,
+  );
+  // The short plan is never saved as the offline plan.
+  const db = openUserDb("u1");
+  expect((await db.cachedPlan.get("next"))?.plan.nameVi).toBe("Thân trên A");
+
+  fireEvent.click(screen.getByRole("button", { name: "Vì sao buổi này?" }));
+  const sheet = await screen.findByRole("dialog", { name: "Vì sao?" });
+  expect(
+    within(sheet).getByRole("heading", { name: "Buổi ngắn vẫn được tính" }),
+  ).toBeInTheDocument();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  fireEvent.click(screen.getByRole("button", { name: "Buổi bình thường" }));
+  expect(await screen.findByText("Khoảng 55 phút · 2 bài")).toBeInTheDocument();
+  expect(screen.getByText("Buổi tiếp theo: Thân trên A")).toBeInTheDocument();
+
+  // Starting from the short card starts the short plan.
+  fireEvent.click(screen.getByRole("button", { name: "Bận? Buổi ngắn 25 phút" }));
+  expect(await screen.findByText("Khoảng 25 phút · 2 bài")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Bắt đầu" }));
+  await waitFor(async () => expect(await db.outbox.count()).toBe(1));
+  const op = (await db.outbox.toArray())[0]?.op;
+  expect(op).toMatchObject({ op: "session.start", plan: SHORT });
+});
+
+it("shows why a short session failed to load and goes back to the normal one", async () => {
+  cacheOwner();
+  const fetchMock = mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }] });
+  const base = fetchMock.getMockImplementation();
+  if (!base) throw new Error("no fetch mock");
+  fetchMock.mockImplementation(async (input, init) => {
+    if (String(input).includes("minutes=25")) throw new TypeError("Failed to fetch");
+    return base(input, init);
+  });
+  renderAt("/");
+  fireEvent.click(await screen.findByRole("button", { name: "Bận? Buổi ngắn 25 phút" }));
+  expect(
+    await screen.findByText("Không tải được buổi ngắn. Kiểm tra kết nối mạng rồi thử lại."),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Buổi bình thường" }));
+  expect(await screen.findByText("Khoảng 55 phút · 2 bài")).toBeInTheDocument();
+});
+
+it("offers no short session offline but still starts the saved plan", async () => {
+  cacheOwner();
+  const db = openUserDb("u1");
+  await db.cachedPlan.put({ slotKey: "upper_a", plan: PLAN, fetchedAt: SAVED_AT }, "next");
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  mockFetch({});
+  const { router } = renderAt("/");
+  expect(await screen.findByText("Buổi tiếp theo: Thân trên A")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Bận? Buổi ngắn 25 phút" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Bắt đầu" }));
+  expect(await screen.findByRole("heading", { name: "Thân trên A" })).toBeInTheDocument();
+  const op = (await db.outbox.toArray())[0]?.op;
+  expect(op).toMatchObject({ op: "session.start", plan: PLAN });
+  expect(router.state.location.pathname).toBe(`/tap/${op?.id}`);
 });

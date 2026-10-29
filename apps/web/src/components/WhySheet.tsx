@@ -1,9 +1,9 @@
-import { explain } from "@forge/content";
+import { explain, explainTopic, READ_MORE, type Source } from "@forge/content";
 import type { Reason } from "@forge/engine";
 import { Block, Button } from "konsta/react";
 import { ModalSheet } from "./ModalSheet.tsx";
 
-type Strength = ReturnType<typeof explain>["sources"][number]["strength"];
+type Strength = Source["strength"];
 
 const STRENGTH_VI: Record<Strength, string> = {
   strong: "mạnh",
@@ -44,19 +44,25 @@ function unique(reasons: Reason[], labelled: LabelledReasons[]) {
 export function WhySheet({
   reasons,
   labelled = [],
+  topics = [],
   onClose,
 }: {
   reasons: Reason[];
   labelled?: LabelledReasons[];
+  /** Topic card ids shown under "Đọc thêm", before the ones the rule cards link to. */
+  topics?: string[];
   onClose: () => void;
 }) {
   const cards = [...unique(reasons, labelled)];
+  const readMore = [
+    ...new Set([...topics, ...cards.flatMap(([, c]) => READ_MORE.get(c.reason.ruleId) ?? [])]),
+  ].flatMap((id) => explainTopic(id) ?? []);
   return (
     <ModalSheet label="Vì sao?" onClose={onClose}>
       <div className="max-h-[85vh] overflow-y-auto">
         <Block className="space-y-5">
           <h2 className="text-lg font-semibold">Vì sao?</h2>
-          {cards.length === 0 && (
+          {cards.length === 0 && readMore.length === 0 && (
             <p>Không có điều chỉnh đặc biệt nào, mọi thứ theo kế hoạch thường lệ.</p>
           )}
           {cards.map(([key, { reason, labels }]) => {
@@ -68,36 +74,57 @@ export function WhySheet({
                   <p className="text-sm opacity-70">{`Bài: ${labels.join(", ")}`}</p>
                 )}
                 <p>{card.bodyVi}</p>
-                <ul className="space-y-1 text-sm">
-                  {card.sources.map((s) => {
-                    const url = sourceUrl(s);
-                    return (
-                      <li key={s.citation}>
-                        {url ? (
-                          <a
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-accent underline"
-                          >
-                            {s.citation}
-                          </a>
-                        ) : (
-                          <span>{s.citation}</span>
-                        )}
-                        <span className="block opacity-70">{`Bằng chứng: ${STRENGTH_VI[s.strength]}`}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <Sources sources={card.sources} />
               </section>
             );
           })}
+          {readMore.length > 0 && (
+            <section className="space-y-2">
+              <h2 className="text-lg font-semibold">Đọc thêm</h2>
+              {readMore.map((t) => (
+                // A lone topic (e.g. opened from the library) starts open.
+                <details key={t.topicId} open={cards.length === 0 && readMore.length === 1}>
+                  <summary className="min-h-11 py-2 font-semibold">{t.titleVi}</summary>
+                  <div className="space-y-2">
+                    <p>{t.bodyVi}</p>
+                    <Sources sources={t.sources} />
+                  </div>
+                </details>
+              ))}
+            </section>
+          )}
           <Button clear onClick={onClose}>
             Đóng
           </Button>
         </Block>
       </div>
     </ModalSheet>
+  );
+}
+
+function Sources({ sources }: { sources: Source[] }) {
+  return (
+    <ul className="space-y-1 text-sm">
+      {sources.map((s) => {
+        const url = sourceUrl(s);
+        return (
+          <li key={s.citation}>
+            {url ? (
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-accent underline"
+              >
+                {s.citation}
+              </a>
+            ) : (
+              <span>{s.citation}</span>
+            )}
+            <span className="block opacity-70">{`Bằng chứng: ${STRENGTH_VI[s.strength]}`}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

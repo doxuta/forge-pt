@@ -37,7 +37,7 @@ export const seedDays = (db: Db, userId: string, from: string, n: number) =>
  * adjusts 2360 → 2240. The clock is left at 2026-11-23T01:00Z.
  */
 export async function adjustedOn1123() {
-  const { app, db, clock } = await setupApp(new Date("2026-11-02T01:00:00Z"));
+  const { app, db, clock, deps } = await setupApp(new Date("2026-11-02T01:00:00Z"));
   const u = await authed(app, db, clock);
   await u.put("/api/profile", USER_A);
   for (const monday of ["2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23"]) {
@@ -45,5 +45,5 @@ export async function adjustedOn1123() {
     clock.now = new Date(`${monday}T01:00:00Z`);
     await u.get("/api/targets/today");
   }
-  return { app, db, clock, u };
+  return { app, db, clock, deps, u };
 }

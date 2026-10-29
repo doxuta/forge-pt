@@ -10,6 +10,7 @@ import {
   E1RM_GAIN_PCT_4W,
   e1rmPoints,
   formatNumberVi,
+  type HabitStatus,
   latestWaist,
   localDate,
   type ProgressLift,
@@ -19,6 +20,7 @@ import {
   type SetLog,
   TEMPLATES,
   trendRate,
+  type WeekStreak,
   weekStreak,
   weightTrend,
 } from "@forge/engine";
@@ -30,6 +32,7 @@ import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { loadTargets } from "../nutrition/targets.ts";
 import { loadEngineInputs } from "../training/assemble.ts";
+import { loadHabit } from "../training/habit.ts";
 
 const WINDOW_DAYS = 84;
 const round1 = (x: number) => Math.round(x * 10) / 10;
@@ -215,7 +218,8 @@ export function progressRoutes(deps: AppDeps) {
     })
     .get("/stats", requireUser(deps), async (c) => {
       const userId = c.var.user.id;
-      const [[profile], [program], done] = await Promise.all([
+      const at = now();
+      const [[profile], [program], done, habit] = await Promise.all([
         db
           .select({ daysPerWeek: profiles.daysPerWeek })
           .from(profiles)
@@ -230,18 +234,22 @@ export function progressRoutes(deps: AppDeps) {
           .select({ startedAt: sessions.startedAt })
           .from(sessions)
           .where(and(eq(sessions.userId, userId), eq(sessions.status, "done"))),
+        // Reads programs.startedAt and today's in-progress session; the streak counts done ones only.
+        loadHabit(db, userId, at),
       ]);
       if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
       // A program has no days column: its template has one slot per training day.
       const daysPerWeek = program
         ? TEMPLATES[program.templateKey].slots.length
         : profile.daysPerWeek;
-      return c.json(
-        weekStreak(
+      const stats: WeekStreak & { habit: HabitStatus | null } = {
+        ...weekStreak(
           done.map((s) => s.startedAt),
           daysPerWeek,
-          now(),
+          at,
         ),
-      );
+        habit,
+      };
+      return c.json(stats);
     });
 }

@@ -1,10 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import { Block, Button, Navbar, Page } from "konsta/react";
 import { type FormEvent, useEffect, useState } from "react";
 import { GoalStep } from "../components/onboarding/GoalStep.tsx";
 import { GymStep } from "../components/onboarding/GymStep.tsx";
 import { ScheduleStep } from "../components/onboarding/ScheduleStep.tsx";
+import { IfThenForm } from "../components/settings/IfThenForm.tsx";
+import { ReminderSettings } from "../components/settings/ReminderSettings.tsx";
 import { deadLetterCount } from "../data/outbox.ts";
 import { failureText, postJson, putJson } from "../lib/api.ts";
 import {
@@ -23,6 +25,13 @@ function Settings() {
   const equipment = useQuery(equipmentQueryOptions);
   const saved = profile.data?.profile;
   const equipmentIds = equipment.data?.equipmentIds;
+  const hash = useLocation({ select: (l) => l.hash });
+  // The router scrolls to the hash once, while the form above #ke-hoach may still be loading and
+  // later pushes it down. Scroll again once that form has its height.
+  const settled = !profile.isPending && !equipment.isPending;
+  useEffect(() => {
+    if (settled && hash === "ke-hoach") document.getElementById(hash)?.scrollIntoView();
+  }, [settled, hash]);
 
   return (
     <Page>
@@ -35,7 +44,12 @@ function Settings() {
       ) : (
         <Block role="status">Đang tải…</Block>
       )}
+      <IfThenForm />
+      <ReminderSettings />
       <Block>
+        <Link to="/thu-vien" className="block min-h-11 py-2 text-center text-accent underline">
+          Thư viện “Vì sao?”
+        </Link>
         <Link to="/" className="block py-2 text-center text-accent underline">
           Về màn Hôm nay
         </Link>

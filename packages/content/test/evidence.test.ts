@@ -1,6 +1,21 @@
-import { ALL_RULE_IDS, type Reason } from "@forge/engine";
+import { ALL_RULE_IDS, type Reason, type RuleId } from "@forge/engine";
 import { expect, it } from "vitest";
-import { CARDS, explain, MUSCLE_VI } from "../src/index.ts";
+import {
+  BELL,
+  BOSQUET,
+  CARDS,
+  explain,
+  HALPERIN,
+  HAUGEN,
+  HELMS,
+  MUSCLE_VI,
+  PELLAND,
+  PLOTKIN,
+  REYNOLDS,
+  RIEBE,
+  ROBINSON,
+  SILBERNAGEL,
+} from "../src/index.ts";
 
 it("has exactly one sourced card per rule id and fills params", () => {
   expect(new Set(CARDS.map((c) => c.ruleId)).size).toBe(ALL_RULE_IDS.length);
@@ -28,11 +43,13 @@ it("never leaves a raw placeholder when params are missing or differ", () => {
   const reasons: Reason[] = [
     { ruleId: "pain.light", params: { pain: 4 } },
     { ruleId: "pain.light", params: { muscle: "chest" } },
+    { ruleId: "pain.skip_muscle" },
+    { ruleId: "pain.skip_muscle", params: { muscle: "chest" } },
     { ruleId: "calibration.first_set" },
     { ruleId: "calibration.first_set", params: { e1rm: 84 } },
   ];
   for (const r of reasons) expect(explain(r).bodyVi).not.toMatch(/\{\w+\}/);
-  expect(explain({ ruleId: "pain.light", params: { muscle: "chest" } }).bodyVi).toContain(
+  expect(explain({ ruleId: "pain.skip_muscle", params: { muscle: "chest" } }).bodyVi).toContain(
     MUSCLE_VI.chest,
   );
 });
@@ -236,4 +253,52 @@ it("renders every Part 2 card without params, and its placeholders are exactly i
     expect(body.length, ruleId).toBeGreaterThan(0);
     expect(body, ruleId).not.toMatch(/\{\w+\}/);
   }
+});
+
+it("has param-free cards for the Part 4 habit rules", () => {
+  for (const ruleId of [
+    "checkin.ai_comment",
+    "habit.if_then",
+    "habit.missed_once",
+    "habit.never_miss_twice",
+    "habit.minimum_session",
+  ] as const) {
+    const { bodyVi, titleVi, sources } = explain({ ruleId });
+    expect(titleVi).not.toBe("Quy tắc của Forge");
+    expect(bodyVi).not.toMatch(/Tuần này|\{/);
+    expect(sources.length).toBeGreaterThanOrEqual(1);
+  }
+  expect(explain({ ruleId: "habit.if_then" }).bodyVi).not.toMatch(/gấp đôi/);
+});
+
+it("drops the Part 3 readiness rule and splits the skipped-muscle card", () => {
+  expect(ALL_RULE_IDS).not.toContain("readiness.adjusted");
+  expect(ALL_RULE_IDS).toHaveLength(43);
+  // A card stored in an old session or in Dexie still opens, under the generic title.
+  expect(explain({ ruleId: "readiness.adjusted" as RuleId }).titleVi).toBe("Quy tắc của Forge");
+  const skip = explain({ ruleId: "pain.skip_muscle", params: { muscle: "chest" } });
+  expect(skip.bodyVi).toContain("ngực");
+  expect(skip.bodyVi).toContain("7 ngày");
+  expect(skip.bodyVi).not.toMatch(/\{\w+\}/);
+  expect(explain({ ruleId: "plyo.skipped" }).bodyVi).not.toMatch(/đèn|hồi phục/);
+  // The skip sentence moved out of pain.light, which now speaks only of the logged pain level.
+  const light = explain({ ruleId: "pain.light", params: { muscle: "chest" } }).bodyVi;
+  expect(light).not.toContain("bỏ bài tác động chính");
+  const pain = explain({ ruleId: "pain.light", params: { pain: 7 } }).bodyVi;
+  expect(pain).not.toContain("bỏ bài tác động chính");
+  expect(pain).toContain("Giảm 10%");
+  for (const [source, pmid] of [
+    [PELLAND, "41343037"],
+    [ROBINSON, "38970765"],
+    [HALPERIN, "34542869"],
+    [HELMS, "29628895"],
+    [PLOTKIN, "36199287"],
+    [REYNOLDS, "16937972"],
+    [BELL, "37730925"],
+    [BOSQUET, "23347054"],
+    [HAUGEN, "37582807"],
+    [RIEBE, "26473759"],
+    [SILBERNAGEL, "17307888"],
+  ] as const)
+    expect(source.pmid, source.citation).toBe(pmid);
 });

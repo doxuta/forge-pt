@@ -16,206 +16,355 @@ export interface EvidenceCard {
   }>;
 }
 
-type Source = EvidenceCard["sources"][number];
+export type Source = EvidenceCard["sources"][number];
 
 // Citations and DOIs copied from docs/research/02-thuat-toan-dua-tren-bang-chung.md (reference list);
 // the only Part 1 PMID comes from docs/research/raw/training-science.md. Part 2 sources come from the
 // research 02 reference list and from docs/research/raw/part2-evidence.md, each DOI checked against
 // Crossref (title, first author, year) and PubMed (PMID) on 2026-10-28. Strength follows those documents.
-const PELLAND: Source = {
+export const PELLAND: Source = {
   citation: "Pelland JC et al. 2026, Sports Med",
   doi: "10.1007/s40279-025-02344-w",
+  pmid: "41343037",
   strength: "moderate",
 };
-const ROBINSON: Source = {
+export const ROBINSON: Source = {
   citation: "Robinson ZP et al. 2024, Sports Med",
   doi: "10.1007/s40279-024-02069-2",
+  pmid: "38970765",
   strength: "moderate",
 };
-const HALPERIN: Source = {
+export const HALPERIN: Source = {
   citation: "Halperin I et al. 2022, Sports Med",
   doi: "10.1007/s40279-021-01559-x",
+  pmid: "34542869",
   strength: "moderate",
 };
-const HELMS: Source = {
+export const HELMS: Source = {
   citation: "Helms ER et al. 2018, Front Physiol",
   doi: "10.3389/fphys.2018.00247",
+  pmid: "29628895",
   strength: "weak",
 };
-const PLOTKIN: Source = {
+export const PLOTKIN: Source = {
   citation: "Plotkin D et al. 2022, PeerJ",
   doi: "10.7717/peerj.14142",
+  pmid: "36199287",
   strength: "moderate",
 };
-const REYNOLDS: Source = {
+export const REYNOLDS: Source = {
   citation: "Reynolds JM et al. 2006, J Strength Cond Res",
   doi: "10.1519/R-15304.1",
+  pmid: "16937972",
   strength: "moderate",
 };
-const BELL: Source = {
+export const BELL: Source = {
   citation: "Bell L et al. 2023, Sports Med Open (đồng thuận Delphi)",
   doi: "10.1186/s40798-023-00633-0",
+  pmid: "37730925",
   strength: "weak",
 };
-const BOSQUET: Source = {
+export const BOSQUET: Source = {
   citation: "Bosquet L et al. 2013, Scand J Med Sci Sports",
   doi: "10.1111/sms.12047",
+  pmid: "23347054",
   strength: "moderate",
 };
-const HAUGEN: Source = {
+export const HAUGEN: Source = {
   citation: "Haugen ME et al. 2023, BMC Sports Sci Med Rehabil",
   doi: "10.1186/s13102-023-00713-4",
+  pmid: "37582807",
   strength: "moderate",
 };
-const RIEBE: Source = {
+export const RIEBE: Source = {
   citation: "Riebe D et al. 2015, Med Sci Sports Exerc (sàng lọc ACSM)",
   doi: "10.1249/MSS.0000000000000664",
+  pmid: "26473759",
   strength: "strong",
 };
-const SILBERNAGEL: Source = {
+export const SILBERNAGEL: Source = {
   citation: "Silbernagel KG et al. 2007, Am J Sports Med",
   doi: "10.1177/0363546506298279",
+  pmid: "17307888",
   strength: "moderate",
 };
-const SCHUMANN: Source = {
+export const SCHUMANN: Source = {
   citation: "Schumann M et al. 2022, Sports Med",
   doi: "10.1007/s40279-021-01587-7",
   pmid: "34757594",
   strength: "moderate",
 };
-const MIFFLIN: Source = {
+export const MIFFLIN: Source = {
   citation: "Mifflin MD et al. 1990, Am J Clin Nutr",
   doi: "10.1093/ajcn/51.2.241",
   pmid: "2305711",
   strength: "strong",
 };
-const NNR_2023: Source = {
+export const NNR_2023: Source = {
   citation: "Cloetens L, Ellegård L 2023, Food Nutr Res (NNR 2023)",
   doi: "10.29219/fnr.v67.10233",
   pmid: "38084151",
   strength: "moderate",
 };
-const HELMS_2014: Source = {
+export const HELMS_2014: Source = {
   citation: "Helms ER et al. 2014, J Int Soc Sports Nutr",
   doi: "10.1186/1550-2783-11-20",
   pmid: "24864135",
   strength: "moderate",
 };
-const JENSEN_2014: Source = {
+export const JENSEN_2014: Source = {
   citation: "Jensen MD et al. 2014, Circulation (AHA/ACC/TOS 2013)",
   doi: "10.1161/01.cir.0000437739.71477.ee",
   pmid: "24222017",
   strength: "strong",
 };
-const MORTON_2018: Source = {
+export const MORTON_2018: Source = {
   citation: "Morton RW et al. 2018, Br J Sports Med",
   doi: "10.1136/bjsports-2017-097608",
   pmid: "28698222",
   strength: "strong",
 };
-const LONGLAND_2016: Source = {
+export const LONGLAND_2016: Source = {
   citation: "Longland TM et al. 2016, Am J Clin Nutr",
   doi: "10.3945/ajcn.115.119339",
   pmid: "26817506",
   strength: "moderate",
 };
-const THOMAS_2016: Source = {
+export const THOMAS_2016: Source = {
   citation: "Thomas DT et al. 2016, Med Sci Sports Exerc (ACSM/AND/DC)",
   doi: "10.1249/MSS.0000000000000852",
   pmid: "26891166",
   strength: "strong",
 };
-const KDIGO_2024: Source = {
+export const KDIGO_2024: Source = {
   citation: "KDIGO 2024 CKD guideline, Kidney Int",
   doi: "10.1016/j.kint.2023.10.018",
   pmid: "38490803",
   strength: "strong",
 };
-const TURICCHI: Source = {
+export const TURICCHI: Source = {
   citation: "Turicchi J et al. 2020, PLoS One",
   doi: "10.1371/journal.pone.0232152",
   pmid: "32353079",
   strength: "moderate",
 };
-const BHUTANI: Source = {
+export const BHUTANI: Source = {
   citation: "Bhutani S et al. 2017, Physiol Rep",
   doi: "10.14814/phy2.13336",
   pmid: "28676555",
   strength: "weak",
 };
-const HALL_CHOW: Source = {
+export const HALL_CHOW: Source = {
   citation: "Hall KD, Chow CC 2011, Am J Clin Nutr",
   doi: "10.3945/ajcn.111.014399",
   pmid: "21562087",
   strength: "moderate",
 };
-const THOMAS_2014: Source = {
+export const THOMAS_2014: Source = {
   citation: "Thomas DM et al. 2014, Am J Clin Nutr",
   doi: "10.3945/ajcn.113.079822",
   pmid: "25080458",
   strength: "weak",
 };
-const HALL_2011: Source = {
+export const HALL_2011: Source = {
   citation: "Hall KD et al. 2011, Lancet",
   doi: "10.1016/S0140-6736(11)60812-X",
   pmid: "21872751",
   strength: "moderate",
 };
-const KRAEMER: Source = {
+export const KRAEMER: Source = {
   citation: "Kraemer WJ, Ratamess NA 2004, Med Sci Sports Exerc",
   doi: "10.1249/01.MSS.0000121945.36635.61",
   pmid: "15064596",
   strength: "weak",
 };
-const GRGIC: Source = {
+export const GRGIC: Source = {
   citation: "Grgic J et al. 2020, Sports Med Open",
   doi: "10.1186/s40798-020-00260-z",
   pmid: "32681399",
   strength: "moderate",
 };
-const LATELLA: Source = {
+export const LATELLA: Source = {
   citation: "Latella C et al. 2020, J Strength Cond Res",
   doi: "10.1519/JSC.0000000000003657",
   pmid: "32865942",
   strength: "weak",
 };
-const BENITO: Source = {
+export const BENITO: Source = {
   citation: "Benito PJ et al. 2020, Int J Environ Res Public Health",
   doi: "10.3390/ijerph17041285",
   pmid: "32079265",
   strength: "moderate",
 };
-const HELMS_2023: Source = {
+export const HELMS_2023: Source = {
   citation: "Helms ER et al. 2023, Sports Med Open",
   doi: "10.1186/s40798-023-00651-y",
   pmid: "37914977",
   strength: "weak",
 };
-const MURPHY: Source = {
+export const MURPHY: Source = {
   citation: "Murphy C, Koehler K 2022, Scand J Med Sci Sports",
   doi: "10.1111/sms.14075",
   pmid: "34623696",
   strength: "moderate",
 };
-const GARTHE_2011: Source = {
+export const GARTHE_2011: Source = {
   citation: "Garthe I et al. 2011, Int J Sport Nutr Exerc Metab",
   doi: "10.1123/ijsnem.21.2.97",
   pmid: "21558571",
   strength: "moderate",
 };
-const TRAN_2026: Source = {
+export const TRAN_2026: Source = {
   citation: "Tran et al. 2026, J ASEAN Fed Endocr Soc (QĐ 2892/QĐ-BYT)",
   doi: "10.15605/jafes.041.02.5583",
   pmid: "42802762",
   strength: "moderate",
 };
-const SATTAR_2026: Source = {
+export const SATTAR_2026: Source = {
   citation: "Sattar et al. 2026, J Endocrinol Invest (khung WHtR của NICE)",
   doi: "10.1007/s40618-026-02883-7",
   pmid: "42082865",
   strength: "moderate",
 };
-const forge = (what: string): Source => ({
+// Part 4 sources: docs/research/raw/part4-habit-evidence.md and part4-evidence-library.md. Each DOI
+// re-checked on Crossref (first author, year, journal, title) and each PMID on PubMed (esearch by
+// DOI) on 2026-10-29; "no PMID" means PubMed has no record for that DOI.
+export const MICHIE_2009: Source = {
+  citation: "Michie S et al. 2009, Health Psychol",
+  doi: "10.1037/a0016136",
+  pmid: "19916637",
+  strength: "moderate",
+};
+export const BURKE_2022: Source = {
+  citation: "Burke LE et al. 2022, Obesity (SMARTER)",
+  doi: "10.1002/oby.23321",
+  pmid: "34898011",
+  strength: "moderate",
+};
+export const SILVA_2018: Source = {
+  citation: "Silva MAV da et al. 2018, PLoS One",
+  doi: "10.1371/journal.pone.0206294",
+  pmid: "30427874",
+  strength: "moderate",
+};
+export const BELANGER_GRAVEL_2013: Source = {
+  citation: "Bélanger-Gravel A et al. 2013, Health Psychol Rev",
+  doi: "10.1080/17437199.2011.560095",
+  strength: "moderate",
+};
+export const LALLY_2010: Source = {
+  citation: "Lally P et al. 2010, Eur J Soc Psychol",
+  doi: "10.1002/ejsp.674",
+  strength: "moderate",
+};
+export const ANDERBERG_2025: Source = {
+  citation: "Anderberg I et al. 2025, Body Image",
+  doi: "10.1016/j.bodyim.2024.101836",
+  pmid: "39671845",
+  strength: "weak",
+};
+export const MILKMAN_2021: Source = {
+  citation: "Milkman KL et al. 2021, Nature",
+  doi: "10.1038/s41586-021-04128-4",
+  pmid: "34880497",
+  strength: "moderate",
+};
+export const IVERSEN_2021: Source = {
+  citation: "Iversen VM et al. 2021, Sports Med",
+  doi: "10.1007/s40279-021-01490-1",
+  pmid: "34125411",
+  strength: "moderate",
+};
+export const SINGH_2024: Source = {
+  citation: "Singh B et al. 2024, Healthcare (Basel)",
+  doi: "10.3390/healthcare12232488",
+  pmid: "39685110",
+  strength: "weak",
+};
+export const KAUSHAL_2015: Source = {
+  citation: "Kaushal N, Rhodes RE 2015, J Behav Med",
+  doi: "10.1007/s10865-015-9640-7",
+  pmid: "25851609",
+  strength: "weak",
+};
+export const SILVERMAN_2023: Source = {
+  citation: "Silverman J, Barasch A 2023, J Consum Res",
+  doi: "10.1093/jcr/ucac029",
+  strength: "weak",
+};
+export const SNIEHOTTA_2005: Source = {
+  citation: "Sniehotta FF et al. 2005, Eur J Soc Psychol",
+  doi: "10.1002/ejsp.258",
+  strength: "weak",
+};
+export const PENG_2022: Source = {
+  citation: "Peng S et al. 2022, Int J Environ Res Public Health",
+  doi: "10.3390/ijerph19127337",
+  pmid: "35742582",
+  strength: "moderate",
+};
+export const PATEL_2021: Source = {
+  citation: "Patel ML et al. 2021, Obesity",
+  doi: "10.1002/oby.23088",
+  pmid: "33624440",
+  strength: "moderate",
+};
+export const KLASNJA_2019: Source = {
+  citation: "Klasnja P et al. 2019, Ann Behav Med (HeartSteps)",
+  doi: "10.1093/abm/kay067",
+  pmid: "30192907",
+  strength: "moderate",
+};
+export const HEAD_2013: Source = {
+  citation: "Head KJ et al. 2013, Soc Sci Med",
+  doi: "10.1016/j.socscimed.2013.08.003",
+  pmid: "24161087",
+  strength: "moderate",
+};
+export const SMITH_2020: Source = {
+  citation: "Smith DM et al. 2020, Am J Prev Med",
+  doi: "10.1016/j.amepre.2019.08.014",
+  pmid: "31759805",
+  strength: "moderate",
+};
+export const BIDARGADDI_2018: Source = {
+  citation: "Bidargaddi N et al. 2018, JMIR mHealth uHealth",
+  doi: "10.2196/10123",
+  pmid: "30497999",
+  strength: "moderate",
+};
+export const ZHENG_2015: Source = {
+  citation: "Zheng Y et al. 2015, Obesity",
+  doi: "10.1002/oby.20946",
+  pmid: "25521523",
+  strength: "moderate",
+};
+export const VUORINEN_2021: Source = {
+  citation: "Vuorinen AL et al. 2021, J Med Internet Res",
+  doi: "10.2196/25529",
+  pmid: "34075879",
+  strength: "weak",
+};
+export const MERRILL_2026: Source = {
+  citation: "Merrill et al. 2026, Nat Commun",
+  doi: "10.1038/s41467-025-67922-y",
+  pmid: "41526380",
+  strength: "moderate",
+};
+export const LARANJO_2021: Source = {
+  citation: "Laranjo L et al. 2021, Br J Sports Med",
+  doi: "10.1136/bjsports-2020-102892",
+  pmid: "33355160",
+  strength: "moderate",
+};
+// Not used by a Part 4 habit card; declared here so the technique and training topic batches share it.
+export const BULL_2020: Source = {
+  citation: "Bull FC et al. 2020, Br J Sports Med (WHO 2020)",
+  doi: "10.1136/bjsports-2020-102955",
+  pmid: "33239350",
+  strength: "strong",
+};
+export const forge = (what: string): Source => ({
   citation: `Ngưỡng tự đặt của Forge: ${what}`,
   strength: "heuristic",
 });
@@ -299,7 +448,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Hôm nay không bật nhảy",
     bodyVi:
       "Buổi thân dưới này không có bài bật nhảy. " +
-      "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi đèn hồi phục đỏ, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở cường độ vừa theo kết quả sàng lọc, hoặc khi nhóm cơ liên quan đang được đánh dấu đau, hoặc khi không có bài bật nhảy phù hợp với dụng cụ. " +
+      "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở cường độ vừa theo kết quả sàng lọc, hoặc khi nhóm cơ liên quan đang được đánh dấu đau, hoặc khi không có bài bật nhảy phù hợp với dụng cụ. " +
       "Khi tập kết hợp với thể thao sức bền, sức bật là phần dễ bị ảnh hưởng nhất.",
     sources: [SCHUMANN, forge("tối đa 2 buổi bật nhảy mỗi tuần, nghỉ 24 giờ sau thể thao")],
   },
@@ -360,7 +509,6 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Đèn giao thông cho cơn đau",
     bodyVi:
       "Bạn đã ghi mức đau {pain}/10 ở bài này. " +
-      "Nhóm cơ {muscle} đang được đánh dấu đau và không còn bài thay thế phù hợp, nên buổi này bỏ bài tác động chính vào nhóm cơ đó. " +
       "Forge đọc mức đau theo đèn giao thông: 0–2 là xanh, tập tiếp. " +
       "3–5 là vàng: vẫn tập nếu sáng hôm sau hết đau, nhưng giữ tạ, không tăng. " +
       "Trên 5, sáng hôm sau đau hơn, hoặc đau tăng dần qua các tuần là đỏ. " +
@@ -370,6 +518,21 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Trong một thử nghiệm về đau gân Achilles, tiếp tục vận động có theo dõi đau cho kết quả không kém nghỉ hẳn.",
     sources: [SILBERNAGEL],
   },
+  "pain.skip_muscle": {
+    titleVi: "Bỏ phần đang đau",
+    bodyVi:
+      "Nhóm cơ {muscle} đang được đánh dấu đau, và không còn bài thay thế không dùng tới nhóm này, nên Forge bỏ phần đó của buổi. " +
+      "Nhóm cơ được đánh dấu trong 7 ngày kể từ lần bạn báo đau trên 5/10 ở một hiệp. " +
+      "Đây không phải lệnh nghỉ hẳn: hết 7 ngày kể từ lần báo đau, bài quay lại. " +
+      "Forge chỉ bỏ đúng phần đụng tới chỗ đau, các bài còn lại của buổi vẫn tập như thường. " +
+      "Trong một thử nghiệm về đau gân Achilles, tiếp tục vận động có theo dõi đau cho kết quả không kém nghỉ hẳn.",
+    sources: [
+      SILBERNAGEL,
+      forge(
+        "nhóm cơ được đánh dấu 7 ngày khi báo đau trên 5; không còn bài thay không đụng nhóm đó thì bỏ phần đó của buổi",
+      ),
+    ],
+  },
   "swap.ranked": {
     titleVi: "Bài thay thế",
     bodyVi:
@@ -377,15 +540,6 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge chỉ đề xuất bài có dụng cụ ở phòng tập của bạn và không tác động chính vào nhóm cơ đang đau. " +
       "Tạ tự do và máy giúp cơ phát triển tương đương, nhưng sức mạnh gắn với từng bài, nên khi đổi bài Forge tính lại mức tạ.",
     sources: [HAUGEN],
-  },
-  "readiness.adjusted": {
-    titleVi: "Điều chỉnh theo hồi phục",
-    bodyVi:
-      "Đèn hồi phục hôm nay không xanh, nên buổi tập nhẹ hơn kế hoạch. " +
-      "Đèn vàng: bớt khoảng 20% số set, bài chính giữ ít nhất 2 set. " +
-      "Đèn đỏ: tập như tuần giảm tải, bớt khoảng 40% số set, để dư thêm 2 RIR và không bật nhảy. " +
-      "Đèn được tính từ check-in sáng, so với mức thường ngày của chính bạn.",
-    sources: [forge("mức giảm set theo đèn hồi phục")],
   },
   "equipment.missing": {
     titleVi: "Thiếu dụng cụ",
@@ -674,6 +828,59 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       forge(
         "đo 2–4 tuần một lần, so sánh qua ít nhất 8–12 tuần; hỏi lại khi lệch quá 3 cm so với lần đo trong 35 ngày trước (chưa có lần đo nào thì so với số lúc đăng ký)",
       ),
+    ],
+  },
+  "checkin.ai_comment": {
+    titleVi: "Nhận xét tuần do AI viết",
+    bodyVi:
+      "Mọi con số trong check-in tuần do engine của Forge tính, và engine có test. " +
+      "AI chỉ diễn đạt lại các con số đó bằng lời; câu nào có số lạ thì bị bỏ. " +
+      "Michie 2009: tự theo dõi đi cùng mục tiêu và phản hồi cho hiệu quả 0,42, so với 0,26 khi không kết hợp. " +
+      "Burke 2022: tin phản hồi tự động gửi hằng ngày không làm giảm cân thêm so với chỉ tự theo dõi, nên Forge chỉ viết một nhận xét mỗi tuần. " +
+      "Chưa có thử nghiệm nào cho thấy nhận xét do AI viết giúp tập hay ăn tốt hơn. " +
+      "AI hỏng thì thay đổi của tuần vẫn được áp dụng, chỉ thiếu phần nhận xét.",
+    sources: [MICHIE_2009, BURKE_2022],
+  },
+  "habit.if_then": {
+    titleVi: 'Kế hoạch "nếu… thì…"',
+    bodyVi:
+      'Kế hoạch "nếu… thì…" gắn một việc cụ thể với một tình huống cụ thể, ví dụ "nếu tan làm thì đi thẳng tới phòng tập". ' +
+      "Với vận động, hiệu quả nhỏ đến vừa: d khoảng 0,24–0,31 (Bélanger-Gravel 2013), SMD 0,25 ở nhóm được củng cố kế hoạch (Silva 2018). " +
+      "Có thêm kế hoạch cho trở ngại thì giúp hơn, và kế hoạch được nhắc lại thì giúp hơn. " +
+      "Vì vậy Forge hiện kế hoạch của bạn mỗi ngày trên Hôm nay.",
+    sources: [SILVA_2018, BELANGER_GRAVEL_2013],
+  },
+  "habit.missed_once": {
+    titleVi: "Lỡ một buổi: không sao",
+    bodyVi:
+      "Lally 2010: bỏ lỡ một lần không ảnh hưởng đáng kể tới việc hình thành thói quen. " +
+      "Anderberg 2025: áp lực đạt mục tiêu và cảm giác tội lỗi từ app theo dõi ăn uống và tập luyện gắn với triệu chứng rối loạn ăn uống. " +
+      "Vì vậy Forge không phạt, không có ngày đỏ, và chuỗi tuần giữ nguyên. " +
+      "Forge chỉ mời bạn tập lại ở ngày tập kế tiếp.",
+    sources: [LALLY_2010, ANDERBERG_2025],
+  },
+  "habit.never_miss_twice": {
+    titleVi: "Đừng bỏ hai lần liền",
+    bodyVi:
+      "Milkman 2021 (61.293 hội viên phòng gym, chương trình 4 tuần): cách hiệu quả nhất là thưởng nhỏ để khuyến khích quay lại sau một buổi lỡ. " +
+      'Quy tắc "không bỏ hai lần liền" là quy ước của Forge, chưa có thử nghiệm so sánh trực tiếp. ' +
+      "Không cần tập bù; tập lại là đủ.",
+    sources: [
+      MILKMAN_2021,
+      forge(
+        "ngày tập dự kiến: ngày mà nếu không tập thì tụt sau nhịp đều, tức tới hết ngày đó cần min(⌊số buổi mỗi tuần × thứ trong tuần / 7⌋, số buổi − 1) buổi; tuần đạt số buổi − 1 thì không còn ngày lỡ; lỡ hai ngày dự kiến liền thì mời quay lại bằng buổi ngắn, không bù buổi, không phạt",
+      ),
+    ],
+  },
+  "habit.minimum_session": {
+    titleVi: "Buổi ngắn vẫn được tính",
+    bodyVi:
+      "Iversen 2021: tập tạ gọn thời gian vẫn tăng được sức mạnh và cơ, nếu ưu tiên bài nhiều khớp và mỗi nhóm cơ có tối thiểu khoảng 4 set mỗi tuần. " +
+      "Hôm bận, một buổi 25 phút tốt hơn bỏ hẳn, và vẫn giữ được nhịp. " +
+      'Forge rút gọn buổi theo thứ tự ưu tiên bài (xem thẻ "Gọn theo thời gian").',
+    sources: [
+      IVERSEN_2021,
+      forge("buổi ngắn 25 phút tính như một buổi tập trong chuỗi tuần và nhịp tập"),
     ],
   },
 };

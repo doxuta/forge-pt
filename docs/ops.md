@@ -19,6 +19,8 @@ POSTGRES_PASSWORD=...   # chỉ dùng ký tự A-Z a-z 0-9 . _ ~ - (mật khẩu
 TS_AUTHKEY=tskey-auth-...
 AI_API_KEY=...          # key của Forge tạo trong dashboard 9router (9router bắt buộc có key cho chat/completions)
 AI_MODEL_DEFAULT=...
+VAPID_PUBLIC_KEY=...    # tùy chọn, đi cùng VAPID_PRIVATE_KEY; xem mục "Thông báo đẩy (VAPID)"
+VAPID_PRIVATE_KEY=...
 ```
 
 `.env.example` trong repo chỉ liệt kê tên biến kèm giá trị giả. Thiếu `POSTGRES_PASSWORD`, `TS_AUTHKEY` hoặc `AI_MODEL_DEFAULT` thì Compose dừng ngay và báo tên biến.
@@ -103,6 +105,51 @@ Những điều Forge phải tính đến, đã sửa trong `apps/api/src/ai/gat
 - 9router báo `prompt_tokens` khoảng 2.300 cho prompt khoảng 60 token, vì nó tự thêm ngữ cảnh.
 
 Tắt thử (Bước 5): sau `launchctl bootout gui/501/ai.9router`, health ra `{"ok":true,"db":"up","ai":"down"}` trong 1,1 giây. Sau `launchctl bootstrap gui/501 /Users/xuantai/Library/LaunchAgents/ai.9router.plist` thì `ai` về `up`, và 9router vẫn chỉ nghe ở `127.0.0.1:20128`. Watchdog đang tắt, nên chạy lại đúng lệnh `bootstrap` này là cách duy nhất để 9router sống lại sau bootout.
+
+## Thông báo đẩy (VAPID)
+
+Nhắc cân sáng, nhắc check-in tuần và nhắc tập đi qua Web Push, cần một cặp khóa VAPID. Khóa chỉ đọc từ biến môi trường (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`), nằm ở `~/.config/forge/forge.env`. Không có khóa thì mục "Nhắc nhở" trong Cài đặt ẩn và mọi thứ khác chạy bình thường.
+
+**Tạo khóa một lần (Chủ dự án làm).** Claude không đọc, không ghi file này.
+
+1. Chạy ở thư mục bất kỳ, không phải trong repo: `npx web-push generate-vapid-keys --json`.
+2. Thêm hai dòng `VAPID_PUBLIC_KEY=…` và `VAPID_PRIVATE_KEY=…` (giá trị lấy từ kết quả lệnh trên) vào `~/.config/forge/forge.env`. Đừng dán khóa vào repo, chat hay log.
+3. Sao lưu `~/.config/forge/forge.env` cùng khóa giải mã backup (mục "Backup"). Mất khóa thì mọi đăng ký thông báo ở mọi thiết bị (iPhone) phải bật lại.
+4. Khởi động lại API theo mục "Khởi động, dừng, xem log" (`docker compose --env-file ~/.config/forge/forge.env -p forge up -d --build`). Kiểm tra: mở Forge, Cài đặt hiện mục "Nhắc nhở".
+
+**Container ra được dịch vụ push của Apple.** Lệnh này in `403` (Apple từ chối vì không có chữ ký, nhưng chứng tỏ kết nối ra được):
+
+```bash
+docker run --rm node:22-slim node -e "fetch('https://web.push.apple.com/',{method:'POST'}).then(r=>console.log(r.status))"
+```
+
+**Không đổi khóa tùy tiện.** Đổi khóa thì mọi đăng ký cũ hỏng: Apple trả `403 VapidPkHashMismatch`, Forge xóa đăng ký đó ở máy chủ và gỡ đăng ký trên máy khi mở app. Sau đó mở Forge › Cài đặt › Nhắc nhở › bấm "Bật nhắc nhở" lại (Chủ dự án làm; iOS đòi một cử chỉ bấm).
+
+**Khi nào nhắc được gửi.**
+
+- Mac ngủ hay tắt thì không có nhắc. Mac thức lại trong cửa sổ của lời nhắc thì gửi đúng một lần; quá cửa sổ thì bỏ qua, không gửi dồn.
+- Cửa sổ: cân 07:00–10:00; check-in thứ Hai 07:00–11:00 (thay nhắc cân của sáng thứ Hai); tập 60 phút trước "Giờ hay tập" (mặc định 18:00).
+- Tối đa 2 nhắc mỗi ngày, không nhắc trong 21:00–06:00.
+- Vòng lặp chạy mỗi 5 phút trong tiến trình API; không cron, không launchd.
+
+**Kiểm tra nhanh.** Không được có lỗi lặp lại:
+
+```bash
+docker compose --env-file ~/.config/forge/forge.env -p forge logs api | grep "forge tick"
+```
+
+## Bật nhắc nhở trên iPhone
+
+Chủ dự án làm, một lần, sau khi đã thêm khóa VAPID và khởi động lại API (mục trên).
+
+1. iPhone chạy iOS 16.4 trở lên. Thông báo dạng declarative cần iOS 18.4 trở lên; máy cũ hơn dùng `push-sw.js`.
+2. Mở https://forge.tail165c5b.ts.net trong Safari › Chia sẻ › Thêm vào Màn hình chính.
+3. Mở Forge **từ biểu tượng** trên Màn hình chính (không mở trong Safari) › Cài đặt › Nhắc nhở › "Bật nhắc nhở" › Cho phép.
+4. Bấm "Gửi thử", rồi khóa máy: thông báo tiếng Việt hiện ra; bấm vào thì mở đúng Forge, không mở Safari. (Tùy chọn, trước bước 2: thử "Bật nhắc nhở" và "Gửi thử" từ Safari trên Mac ở địa chỉ Funnel, để loại lỗi máy chủ trước khi thử trên iPhone.)
+5. Đặt "Giờ hay tập" trong Cài đặt để nhắc tập đến đúng lúc.
+6. Tắt: nút "Tắt nhắc nhở" trong Forge, hoặc Cài đặt iPhone › Forge › Thông báo.
+7. Xóa app khỏi Màn hình chính rồi cài lại: lần gửi sau nhận 410, Forge xóa đăng ký cũ. Mở app mới và bật lại.
+8. Không thấy thông báo: kiểm tra Tập trung (Focus) và Tóm tắt theo lịch của iOS; xem log `forge tick` (lệnh ở mục trên); kiểm tra Mac đang thức.
 
 ## Kiểm tra
 

@@ -16,7 +16,6 @@ const base = (over: Partial<BuildSessionInput> = {}): BuildSessionInput => ({
   painFlags: new Set(),
   plyoSessionsThisWeek: 0,
   hoursSinceLastSport: null,
-  readiness: "green",
   deloadReason: null,
   breakDays: null,
   moderateOnly: false,

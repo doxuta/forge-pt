@@ -19,6 +19,7 @@ import { ddmm, WaistSheet } from "../components/WaistSheet.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
+import { LINK_BUTTON } from "../lib/classes.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 
 export const progressQueryOptions = queryOptions({
@@ -33,7 +34,6 @@ export const progressQueryOptions = queryOptions({
 
 export const Route = createFileRoute("/_app/tien-do")({ component: Progress });
 
-const LINK_BUTTON = "block min-h-11 w-full py-2 text-center text-accent underline";
 const BMI_BAND_VI: Record<BmiBand, string> = {
   under: "thiếu cân",
   normal: "bình thường",

@@ -50,7 +50,7 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp): Promise<Outcome> {
         .orderBy(desc(programs.startedAt))
         .limit(1);
       if (!program) return "invalid";
-      // plan.deload is also true for a red-readiness session; only real deloads count here.
+      // plan.deload comes from the client; only a plan carrying a deload reason counts as a deload here.
       const deload = op.plan.reasons.some(
         (r) => r.ruleId === "deload.scheduled" || r.ruleId === "deload.reactive",
       );

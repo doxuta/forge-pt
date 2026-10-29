@@ -15,6 +15,7 @@ import { useOnline } from "../components/OfflineBadge.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
+import { LINK_BUTTON } from "../lib/classes.ts";
 
 export const weekQueryOptions = queryOptions({
   queryKey: ["week"],
@@ -29,7 +30,6 @@ export const weekQueryOptions = queryOptions({
 export const Route = createFileRoute("/_app/tuan-nay")({ component: Week });
 
 const WEEKDAY_VI = ["thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật"];
-const LINK_BUTTON = "block min-h-11 w-full py-2 text-center text-accent underline";
 const VOLUME_WHY: Reason[] = [{ ruleId: "volume.band" }];
 const STALL_VI: Record<StallAction, string> = {
   reduce: "đang chững, buổi tới giảm tạ 10% rồi tập lên lại",
