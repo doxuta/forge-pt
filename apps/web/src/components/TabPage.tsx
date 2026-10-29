@@ -20,7 +20,8 @@ export function TabPage({
   children: ReactNode;
 }) {
   return (
-    <Page>
+    // scroll-pt: an anchor (Cài đặt#ke-hoach) scrolled into view lands below the status-bar band.
+    <Page className="scroll-pt-[var(--k-safe-area-top)]">
       {/* Scrolled content never runs under the status bar; zero high where there is no inset. */}
       <div aria-hidden className="sticky top-0 z-20 h-[var(--k-safe-area-top)] bg-bg" />
       <header className="px-4 pt-4 pb-1">
