@@ -10,15 +10,15 @@ import { QuickActions } from "../components/QuickActions.tsx";
 import { SummaryCard } from "../components/SummaryCard.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { TargetCard } from "../components/TargetCard.tsx";
-import { WeightCard } from "../components/WeightCard.tsx";
 import { dayLabel, greeting } from "../lib/today.ts";
 
 // The `_app` layout guards this route (login, profile) and handles a background 401.
 export const Route = createFileRoute("/_app/")({ component: Home });
 
 /**
- * The dashboard (spec addendum B.4): the rings, the next session, this week and the streak, the
- * weight, today's meals, the habit card, the targets in detail, then the shortcuts. One meal sheet
+ * The dashboard (spec addendum B.4): the rings, the next session, a 2 × 2 grid (this week, the
+ * streak, the weight, today's meals), the meal list, the habit card, the targets in detail, then
+ * the shortcuts. One meal sheet
  * and one undo note serve every card.
  */
 function Home() {
@@ -33,7 +33,6 @@ function Home() {
       <SummaryCard onLog={openLog} />
       <NextSessionCard />
       <Highlights />
-      <WeightCard />
       <MealsCard onLog={openLog} onNote={setNote} />
       <IfThenCard />
       <TargetCard />

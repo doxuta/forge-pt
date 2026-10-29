@@ -12,7 +12,7 @@ const TINT: Record<Tone, string> = {
   weight: "bg-weight/15 text-weight",
   streak: "bg-streak/15 text-streak",
 };
-const TILE: Record<Tone, string> = {
+const SOLID: Record<Tone, string> = {
   kcal: "bg-kcal-tile",
   protein: "bg-protein-tile",
   workout: "bg-workout-tile",
@@ -55,6 +55,9 @@ export function Panel({ className = "", children, ...rest }: ComponentProps<"sec
     </section>
   );
 }
+
+/** A half-width tile of Hôm nay's grid: the card colour, a column whose last child sits at the foot. */
+export const TILE = "flex min-w-0 flex-col rounded-[20px] bg-card p-4";
 
 /** A group's title above its cards, like "Nổi bật" in Sức khỏe: 20/25 bold. */
 export function GroupTitle({ id, children }: { id?: string; children: ReactNode }) {
@@ -104,7 +107,7 @@ export function IconTile({
   return (
     <span
       aria-hidden="true"
-      className={`flex ${box} shrink-0 items-center justify-center text-white ${TILE[tone]}`}
+      className={`flex ${box} shrink-0 items-center justify-center text-white ${SOLID[tone]}`}
     >
       <Icon className={size === "sm" ? "size-[18px]" : "size-6"} />
     </span>

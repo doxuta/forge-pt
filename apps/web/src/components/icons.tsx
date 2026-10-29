@@ -209,3 +209,27 @@ export const MealIcon = (p: IconProps) => (
     <path d="M18 21V3c-2.2 1.6-3.5 4.3-3.5 7.5V14H18" />
   </Svg>
 );
+
+/** A noodle bowl: phở, bún, mì, cháo. */
+export const BowlIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0Z" />
+    <path d="M9 20.5h6M14 3.5 9.5 11M18.5 4.5 12 11" />
+  </Svg>
+);
+
+/** A cup: coffee, tea, milk, juice, beer. */
+export const CupIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 8h11v6.5A4.5 4.5 0 0 1 11.5 19h-2A4.5 4.5 0 0 1 5 14.5V8Z" />
+    <path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8.5 3.5v2M12.5 3.5v2" />
+  </Svg>
+);
+
+/** A bowl of rice: cơm and other plates. */
+export const RiceIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3.5 12h17a8.5 8.5 0 0 1-17 0Z" />
+    <path d="M6 12a6 4.5 0 0 1 12 0M9 20.5h6" />
+  </Svg>
+);

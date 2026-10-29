@@ -13,7 +13,9 @@ import {
 import { onlineManager } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { dishIcon } from "../src/components/food/MealsCard.tsx";
 import { addedText, UNDO_NOTE_MS, UndoToast } from "../src/components/food/UndoToast.tsx";
+import { BowlIcon, CupIcon, MealIcon, RiceIcon } from "../src/components/icons.tsx";
 import { openUserDb } from "../src/data/db.ts";
 import { foodTodayQueryOptions, mealOf } from "../src/data/food.ts";
 import { enqueue, flushOutbox } from "../src/data/outbox.ts";
@@ -623,6 +625,29 @@ it("lists today's dishes by meal and deletes one with Hoàn tác", async () => {
     day: TODAY,
   });
   expect(copy?.id).not.toBe(pho.id);
+});
+
+it("sums today's meals in a tile, and colours each meal by its share of the day", async () => {
+  const items = [
+    eaten(dish("pho-bo"), "07:30"),
+    eaten(dish("ca-phe-sua-da"), "09:00"),
+    eaten(own("Cơm nhà", 600, 25), "12:00"),
+  ];
+  openToday({ "/api/food/today": [200, todayOf(items)] });
+  const tile = await screen.findByRole("button", {
+    name: "Bữa hôm nay: 3 món, gần nhất Cơm nhà. Xem danh sách",
+  });
+  expect(within(tile).getByText("3")).toBeInTheDocument();
+  expect(within(tile).getByText("Gần nhất: Cơm nhà")).toBeInTheDocument();
+  const meals = await mealsCard();
+  // Each meal's calories and its share of the day; the rows carry a bowl, a cup, a plate of rice.
+  expect(
+    within(meals).getByText(/^≈ \d[\d.]* kcal · \d+%$/, { selector: "span" }),
+  ).toBeInTheDocument();
+  expect(dishIcon("Phở bò")).toBe(BowlIcon);
+  expect(dishIcon("Cà phê sữa đá")).toBe(CupIcon);
+  expect(dishIcon("Cơm nhà")).toBe(RiceIcon);
+  expect(dishIcon("Bánh mì thịt")).toBe(MealIcon);
 });
 
 it("asks to log a first meal when nothing is logged today", async () => {

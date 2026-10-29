@@ -214,7 +214,16 @@ it("draws this week's minutes as seven columns, and the streak in weeks", async 
   });
   mockFetch({
     "/api/me": [200, { user: OWNER }],
-    "/api/stats": [200, statsOf({ streakWeeks: 3, thisWeekDone: 2, totalDone: 9, days })],
+    "/api/stats": [
+      200,
+      statsOf({
+        streakWeeks: 3,
+        thisWeekDone: 2,
+        totalDone: 9,
+        days,
+        lastWeeks: [0, 1, 3, 4, 3, 2].map((done, i) => ({ week: `w${i}`, done })),
+      }),
+    ],
   });
   renderAt("/");
   const week = await screen.findByRole("region", { name: "Tuần này" });
@@ -228,6 +237,10 @@ it("draws this week's minutes as seven columns, and the streak in weeks", async 
   expect(chart.querySelectorAll("circle")).toHaveLength(5);
   const streak = screen.getByRole("region", { name: "Chuỗi tuần" });
   expect(within(streak).getByText("3")).toBeInTheDocument();
+  // The last six weeks as flames and dots, said in words too.
+  expect(
+    within(streak).getByRole("img", { name: "6 tuần qua: 3 tuần đủ 3 buổi" }),
+  ).toBeInTheDocument();
   expect(within(streak).getByText("tuần liền")).toBeInTheDocument();
   expect(
     within(streak).getByText("Tập đủ 3 buổi một tuần là chuỗi dài thêm 1 tuần."),

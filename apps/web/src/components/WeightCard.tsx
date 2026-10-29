@@ -6,7 +6,7 @@ import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { Sparkline } from "./charts.tsx";
 import { ScaleIcon } from "./icons.tsx";
 import { savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
-import { CardHeader, Panel } from "./ui.tsx";
+import { IconDisc, TILE } from "./ui.tsx";
 import { ddmm } from "./WaistSheet.tsx";
 import { WeighInSheet, weighTitle } from "./WeighInSheet.tsx";
 
@@ -42,10 +42,11 @@ export function averageNote(weighIns: WeighIn[], today: string, hidden: boolean)
 }
 
 /**
- * "Cân nặng" on Hôm nay (spec addendum D.1): the number last typed comes first, whatever the
- * average says; then the average in plain words and why it moves slowly; a 30-day line; and the
- * button that says what it does. A weigh-in left out of the average says so, and a tap opens it.
- * It never asks for the targets itself (TargetCard does, after the profile check).
+ * "Cân nặng", a half-width tile in Hôm nay's grid (spec addendum B.4 and D.1): the number last typed
+ * comes first, whatever the average says; then a 30-day line, the average in plain words and why it
+ * moves slowly (or where it started again); and the button that says what it does. A weigh-in left
+ * out of the average says so, and a tap opens it. It never asks for the targets itself (TargetCard
+ * does, after the profile check).
  */
 export function WeightCard() {
   const titleId = useId();
@@ -67,91 +68,86 @@ export function WeightCard() {
   const line =
     first && !hidden ? recent.map((w) => ({ x: daysBetween(first.day, w.day), y: w.kg })) : [];
 
-  // The number last typed, and the small line beside it.
+  // The number last typed.
   const face = last && (
     <>
-      <span className="min-w-0">
-        <span className="block text-[13px] leading-[18px] font-semibold text-text-2">
-          {last.day === today ? "Hôm nay" : `Lần cân gần nhất · ${ddmm(last.day)}`}
-        </span>
-        <span className="block">
-          <span className="font-rounded text-[34px] leading-10 font-bold text-weight tabular-nums">
-            {kg(last.kg)}
-          </span>
-          <span className="ml-1 text-[17px] font-semibold text-text-2">kg</span>
-        </span>
-        {waiting && (
-          <span className="mt-0.5 block text-[15px] leading-5 font-semibold text-ink">
-            Chưa tính vào trung bình. Chạm để xác nhận.
-          </span>
-        )}
+      <span className="block text-[13px] leading-[18px] font-semibold text-text-2">
+        {last.day === today ? "Hôm nay" : `Lần cân gần nhất · ${ddmm(last.day)}`}
       </span>
-      {line.length >= 2 && (
-        <Sparkline
-          points={line}
-          tone="weight"
-          className="mb-1 h-12 w-32 shrink-0"
-          label={`Cân nặng 30 ngày qua, từ ${kgText(first?.kg ?? 0)} đến ${kgText(recent.at(-1)?.kg ?? 0)} kg`}
-        />
+      <span className="block">
+        <span className="font-rounded text-[28px] leading-8 font-bold text-weight tabular-nums">
+          {kg(last.kg)}
+        </span>
+        <span className="ml-1 text-[15px] font-semibold text-text-2">kg</span>
+      </span>
+      {waiting && (
+        <span className="mt-0.5 block text-[13px] leading-[18px] font-semibold text-ink">
+          Chưa tính vào trung bình. Chạm để xác nhận.
+        </span>
       )}
     </>
   );
 
   return (
     <>
-      <Panel aria-labelledby={titleId}>
-        <CardHeader id={titleId} Icon={ScaleIcon} tone="weight" title="Cân nặng" />
-        {last ? (
-          waiting ? (
-            <button
-              type="button"
-              className="mt-1 flex w-full items-end justify-between gap-3 text-left"
-              onClick={() => setOpen(last.day === today ? "confirm" : "weigh")}
-            >
-              {face}
-            </button>
+      <section aria-labelledby={titleId} className={TILE}>
+        <div className="flex items-center gap-2">
+          <IconDisc Icon={ScaleIcon} tone="weight" size="sm" />
+          <h2 id={titleId} className="text-[15px] leading-5 font-semibold">
+            Cân nặng
+          </h2>
+        </div>
+        <div className="mt-2">
+          {last ? (
+            waiting ? (
+              <button
+                type="button"
+                className="block min-h-11 w-full text-left"
+                onClick={() => setOpen(last.day === today ? "confirm" : "weigh")}
+              >
+                {face}
+              </button>
+            ) : (
+              face
+            )
           ) : (
-            <div className="mt-1 flex items-end justify-between gap-3">{face}</div>
-          )
-        ) : (
-          <p className="mt-1 text-[15px] text-text-2">Chưa có lần cân nào.</p>
+            <p className="text-[15px] leading-5 text-text-2">Chưa có lần cân nào.</p>
+          )}
+        </div>
+        {line.length >= 2 && (
+          <Sparkline
+            points={line}
+            tone="weight"
+            className="mt-2 h-10 w-full"
+            label={`Cân nặng 30 ngày qua, từ ${kgText(first?.kg ?? 0)} đến ${kgText(recent.at(-1)?.kg ?? 0)} kg`}
+          />
         )}
-        <div className="mt-3 border-t border-separator pt-3">
+        <div className="mt-2 border-t border-separator pt-2 text-[13px] leading-[18px]">
           {trendKg !== null ? (
             <>
-              <p className="text-[15px] leading-5">
-                <span className="font-semibold">{`Cân nặng trung bình: ${kg(trendKg)} kg`}</span>
-                {rate && (
-                  <>
-                    <span aria-hidden="true" className="text-text-2">
-                      {" · "}
-                    </span>
-                    <span className="text-text-2">{rate}</span>
-                  </>
-                )}
+              <p className="text-[15px] leading-5 font-semibold">
+                {`Cân nặng trung bình: ${kg(trendKg)} kg`}
               </p>
-              <p className="mt-1 text-[13px] leading-[18px] text-text-2">
-                {averageNote(recent, today, hidden)}
-              </p>
+              {rate && <p className="text-text-2">{rate}</p>}
+              <p className="mt-1 text-text-2">{averageNote(recent, today, hidden)}</p>
             </>
           ) : (
-            <p className="text-[13px] leading-[18px] text-text-2">
+            <p className="text-text-2">
               Cân thêm vài sáng, Forge sẽ tính cân nặng trung bình: nó đi chậm hơn số trên cân và
               không nhảy theo nước hay bữa ăn.
             </p>
           )}
         </div>
         <Button
-          large
           rounded
           type="button"
-          className="mt-4 min-h-11"
+          className="mt-auto h-auto! min-h-11 py-2 text-[15px] leading-5 whitespace-normal"
           outline={weighIn !== null}
           onClick={() => setOpen("weigh")}
         >
           {weighTitle(weighIn)}
         </Button>
-      </Panel>
+      </section>
       {open && (
         <WeighInSheet
           today={weighIn}
