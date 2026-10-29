@@ -2,7 +2,7 @@ import type { WeighIn } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Block, Button, List } from "konsta/react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import {
   BookIcon,
   CalendarIcon,
@@ -63,8 +63,15 @@ function Settings() {
   // the targets: offline TanStack pauses them, and the weight row then shows the start weight.
   const settled =
     !profile.isPending && !equipment.isPending && (saved == null || !targets.isLoading);
+  // Once per visit of the hash: a later refetch (the network coming back) toggles `settled` again
+  // and must not pull someone editing Hồ sơ down to the plan.
+  const scrolledFor = useRef<string | null>(null);
   useEffect(() => {
-    if (settled && hash === "ke-hoach") document.getElementById(hash)?.scrollIntoView();
+    if (hash !== "ke-hoach") scrolledFor.current = null;
+    else if (settled && scrolledFor.current !== hash) {
+      scrolledFor.current = hash;
+      document.getElementById(hash)?.scrollIntoView();
+    }
   }, [settled, hash]);
 
   return (
@@ -150,7 +157,7 @@ function AccountSection() {
         {user.displayName && (
           <p className="mb-4 text-text/70">{`Đang đăng nhập: ${user.displayName}`}</p>
         )}
-        <Button large outline onClick={onLogout} disabled={busy}>
+        <Button large rounded outline onClick={onLogout} disabled={busy}>
           Đăng xuất
         </Button>
       </Block>
@@ -293,6 +300,8 @@ function SettingsForm({
           <GymStep value={gym} onChange={edit(setGym)} />
         </section>
         <div
+          // data-save-bar lifts the root notes above the sticky bar (styles.css).
+          data-save-bar={edited || undefined}
           className={`mt-6 px-safe-4 py-3 ${edited ? "sticky bottom-[var(--tabbar-space)] z-10 border-t border-black/5 bg-bg/90 backdrop-blur-md" : ""}`}
         >
           <Button large rounded type="submit" disabled={status === "busy" || noEquipment}>

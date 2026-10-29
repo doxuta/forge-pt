@@ -101,7 +101,7 @@ function PlanFields({ saved }: { saved: IfThenPlans }) {
         placeholders={["tối đó phải làm muộn", "sáng hôm sau tập buổi ngắn 25 phút"]}
       />
       <Block>
-        <Button large type="submit" disabled={status === "busy"}>
+        <Button large rounded type="submit" disabled={status === "busy"}>
           Lưu kế hoạch
         </Button>
         <p role="status" className="mt-4 text-center">

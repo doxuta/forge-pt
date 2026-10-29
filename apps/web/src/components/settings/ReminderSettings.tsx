@@ -134,6 +134,7 @@ export function ReminderSettings() {
         {typeof state === "object" && !state.on && (
           <Button
             large
+            rounded
             disabled={busy}
             // No await before enablePush: its first await is subscribe, inside the tap.
             onClick={() =>
@@ -147,11 +148,12 @@ export function ReminderSettings() {
           <>
             <p>Đang bật: nhắc cân buổi sáng, nhắc ngày tập, nhắc check-in thứ Hai.</p>
             <div className="mt-4 space-y-2">
-              <Button large outline disabled={busy} onClick={sendTest}>
+              <Button large rounded outline disabled={busy} onClick={sendTest}>
                 Gửi thử
               </Button>
               <Button
                 large
+                rounded
                 clear
                 disabled={busy}
                 onClick={() =>

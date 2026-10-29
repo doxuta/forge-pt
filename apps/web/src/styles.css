@@ -40,3 +40,10 @@ body {
 :root:has([data-tabbar]) {
   --toast-offset: var(--tabbar-space);
 }
+
+/* Cài đặt's sticky Lưu bar sits on the tab bar; the notes go above both, never over Lưu. Later than the
+   rule above, so it wins while both match. 6.5rem covers the bar: about 4.25rem of button and padding,
+   plus one status line. */
+:root:has([data-save-bar]) {
+  --toast-offset: calc(var(--tabbar-space) + 6.5rem);
+}

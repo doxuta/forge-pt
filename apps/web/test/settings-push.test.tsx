@@ -114,7 +114,7 @@ it("shows the button when getSubscription never settles before permission is gra
   reg.pushManager.getSubscription.mockImplementation(() => new Promise<never>(() => {}));
   renderAt("/cai-dat");
   const section = await reminders();
-  expect(await section.findByRole("button", { name: "Bật nhắc nhở" })).toBeInTheDocument();
+  expect(await section.findByRole("button", { name: "Bật nhắc nhở" })).toHaveClass("rounded-full");
   expect(reg.pushManager.getSubscription).not.toHaveBeenCalled();
 });
 

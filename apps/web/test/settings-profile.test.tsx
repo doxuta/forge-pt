@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
@@ -197,6 +197,31 @@ it("shows the start weight while offline, and still scrolls to the plan", async 
   delete Element.prototype.scrollIntoView;
 });
 
+it("scrolls to the plan once per visit, not again when the network comes back", async () => {
+  signIn();
+  const scrolled: string[] = [];
+  Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+    scrolled.push(this.id);
+  });
+  onlineManager.setOnline(false);
+  const fetchMock = mockSettings();
+  const reply = fetchMock.getMockImplementation()!;
+  // Real latency: the refetch shows fetching, then success, in two renders.
+  fetchMock.mockImplementation(async (input, init) => {
+    if (String(input) === "/api/targets/today") await new Promise((r) => setTimeout(r, 80));
+    return reply(input, init);
+  });
+  renderAt("/cai-dat#ke-hoach");
+  await waitFor(() => expect(scrolled).toContain("ke-hoach"));
+  const before = scrolled.filter((id) => id === "ke-hoach").length;
+  act(() => onlineManager.setOnline(true));
+  expect(await screen.findByText("70,4 kg", {}, SLOW)).toBeInTheDocument();
+  await new Promise((r) => setTimeout(r, 100));
+  expect(scrolled.filter((id) => id === "ke-hoach")).toHaveLength(before);
+  // @ts-expect-error jsdom has no scrollIntoView; drop the stub.
+  delete Element.prototype.scrollIntoView;
+});
+
 it("groups Cài đặt into titled sections, with other screens and Đăng xuất at the end", async () => {
   signIn();
   mockSettings();
@@ -226,6 +251,13 @@ it("groups Cài đặt into titled sections, with other screens and Đăng xuấ
   const account = within(screen.getByRole("region", { name: "Tài khoản" }));
   expect(account.getByText("Đang đăng nhập: Tài")).toBeInTheDocument();
   expect(account.getByRole("button", { name: "Đăng xuất" })).toBeInTheDocument();
+
+  // One button shape on the page; "Chọn tất cả" is a full touch target too.
+  for (const name of ["Lưu", "Đăng xuất", "Chọn tất cả (phòng gym đủ máy)"])
+    expect(screen.getByRole("button", { name }), name).toHaveClass("rounded-full");
+  expect(screen.getByRole("button", { name: "Chọn tất cả (phòng gym đủ máy)" })).toHaveClass(
+    "min-h-11",
+  );
 });
 
 it("pins Lưu to the bottom once something changed, and says why it is off", async () => {
@@ -235,9 +267,12 @@ it("pins Lưu to the bottom once something changed, and says why it is off", asy
   const save = await screen.findByRole("button", { name: "Lưu" }, SLOW);
   const bar = save.parentElement as HTMLElement;
   expect(bar.className).not.toContain("sticky");
+  expect(bar).not.toHaveAttribute("data-save-bar");
   const gym = within(screen.getByRole("region", { name: "Phòng tập" }));
   fireEvent.click(gym.getByRole("checkbox", { name: /Thanh đòn/ }));
   expect(bar.className).toContain("sticky");
+  // styles.css lifts the root notes above the bar while it carries this.
+  expect(bar).toHaveAttribute("data-save-bar");
   expect(save).toBeDisabled();
   expect(within(bar).getByRole("status")).toHaveTextContent(
     "Chọn ít nhất một dụng cụ ở Phòng tập để lưu.",
