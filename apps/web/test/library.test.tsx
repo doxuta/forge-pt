@@ -139,3 +139,15 @@ it("leaves the library off Cài đặt: it is a tab of its own", async () => {
   await screen.findByRole("heading", { level: 1, name: "Cài đặt" });
   expect(screen.queryByRole("link", { name: "Thư viện kiến thức" })).toBeNull();
 });
+
+it("keeps the settings gear off a pushed topic page, and on the root tab", async () => {
+  signIn();
+  mockFetch({ "/api/me": [200, { user: OWNER }] });
+  renderAt("/thu-vien?chuDe=thoi-quen");
+  await screen.findByRole("button", { name: "Quay lại" });
+  expect(screen.queryByRole("link", { name: "Cài đặt" })).toBeNull();
+  cleanup();
+  renderAt("/thu-vien");
+  expect(await screen.findByRole("link", { name: "Cài đặt" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Quay lại" })).toBeNull();
+});

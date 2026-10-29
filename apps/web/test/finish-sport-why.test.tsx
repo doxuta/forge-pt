@@ -326,3 +326,27 @@ it("opens an exercise's reasons from its Tìm hiểu thêm on the session screen
   expect(within(sheet).getByText("Còn dư mấy lần (RIR)")).toBeInTheDocument();
   expect(within(sheet).getByText(/Mục tiêu của bài này là còn dư 2 lần/)).toBeInTheDocument();
 });
+
+it("puts every list in a sheet on the sheet's own card colour", async () => {
+  const { App } = await import("konsta/react");
+  const { Choice } = await import("../src/components/onboarding/Choice.tsx");
+  const { ModalSheet } = await import("../src/components/ModalSheet.tsx");
+  const options = [
+    ["a", "Một"],
+    ["b", "Hai"],
+  ] as const;
+  const choice = <Choice legend="Chọn" name="x" options={options} value="a" onChange={() => {}} />;
+  const listClass = (root: HTMLElement) => root.querySelector(".k-list")?.className ?? "";
+  // In dark mode the sheet and a plain list share one colour: the list needs its own card.
+  const sheet = render(
+    <App theme="ios">
+      <ModalSheet label="Hộp" onClose={() => {}}>
+        {choice}
+      </ModalSheet>
+    </App>,
+  );
+  expect(listClass(sheet.baseElement)).toContain("bg-sheet-card");
+  sheet.unmount();
+  const page = render(<App theme="ios">{choice}</App>);
+  expect(listClass(page.baseElement)).not.toContain("bg-sheet-card");
+});

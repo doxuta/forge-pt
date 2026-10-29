@@ -281,3 +281,20 @@ it("a /api/me answer that lands after Đăng xuất does not restore the cached 
   await new Promise((r) => setTimeout(r, 0));
   expect(localStorage.getItem(ME_STORAGE_KEY)).toBeNull();
 });
+
+it("asks before logging out, and Huỷ keeps the user signed in", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  const fetchMock = mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/auth/logout": [204, null],
+  });
+  renderAt("/cai-dat");
+  // One tap on the row only opens the question.
+  fireEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
+  const ask = await screen.findByRole("dialog", { name: "Đăng xuất" });
+  expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/auth/logout")).toBe(false);
+  fireEvent.click(within(ask).getByRole("button", { name: "Huỷ" }));
+  expect(screen.queryByRole("dialog", { name: "Đăng xuất" })).toBeNull();
+  expect(localStorage.getItem(ME_STORAGE_KEY)).not.toBeNull();
+  expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/auth/logout")).toBe(false);
+});

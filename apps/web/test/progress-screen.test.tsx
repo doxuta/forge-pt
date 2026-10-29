@@ -254,6 +254,9 @@ it("shows BMI with the Vietnamese band and WHtR", async () => {
   expect(within(body).getByText("0,5")).toBeInTheDocument();
   expect(within(body).getByText("nên dưới 0,5")).toBeInTheDocument();
   expect(within(body).getByText("Vòng eo 86 cm (đo ngày 20/10)")).toBeInTheDocument();
+  // Body numbers are one hue (indigo): no blue or green bars in the gauges.
+  expect(body.innerHTML).not.toMatch(/bg-(training|nutrition)/);
+  expect(body.innerHTML).toContain("bg-body");
   fireEvent.click(within(body).getByRole("button", { name: "Tìm hiểu thêm về BMI và vòng eo" }));
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "body.measures" }).titleVi,

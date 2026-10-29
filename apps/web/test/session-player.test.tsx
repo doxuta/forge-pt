@@ -612,6 +612,10 @@ it("keeps the rest timer and the emergency stop in a bar fixed to the bottom", a
   const timer = await screen.findByRole("timer");
   const bar = timer.closest(".fixed");
   expect(bar).not.toBeNull();
+  // A 56 pt capsule, the countdown at 17 pt: it never grows over the set's own buttons.
+  expect(bar).toHaveClass("h-14", "rounded-full");
+  expect(timer).toHaveClass("t-head");
+  expect(document.querySelector("[data-editor]")?.className).toContain("scroll-mb-");
   expect(screen.getByRole("button", { name: "Dừng khẩn cấp" }).closest(".fixed")).toBe(bar);
   // The logged set's button is gone; focus lands on the countdown, not the top of the page.
   await waitFor(() => expect(timer.parentElement).toHaveFocus());

@@ -263,6 +263,13 @@ it("shows today's energy split into protein, fat and carbs, with a legend", asyn
     "27.1%",
     "45.8%",
   ]);
+  // One hue: three shades of the nutrition colour, never the training blue.
+  expect([...bar.children].map((s) => s.className.match(/bg-\S+/)?.[0])).toEqual([
+    "bg-nutrition",
+    "bg-nutrition/60",
+    "bg-nutrition/30",
+  ]);
+  expect(card.innerHTML).not.toContain("bg-training");
   // Targets only: what was eaten and what is left live in "Tóm tắt".
   expect(card.textContent).not.toMatch(/đã ăn|còn lại/i);
 });

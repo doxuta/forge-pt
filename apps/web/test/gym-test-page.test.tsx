@@ -242,3 +242,19 @@ it("keeps the diagnostics folded away and in Vietnamese", async () => {
   fireEvent.click(screen.getByLabelText(/audioSession = playback/));
   expect(diag("audioSession.type")).toBe("phát nhạc (playback)");
 });
+
+it("draws the rest ring in the tint with the time in the text colour, not in the training blue", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  renderAt("/thu-nghiem");
+  const timer = await screen.findByRole("timer");
+  expect(timer.className).toContain("text-text");
+  expect(timer.className).not.toContain("training");
+  const strokes = [...(timer.parentElement?.querySelectorAll("circle") ?? [])].map(
+    (c) => c.getAttribute("class") ?? "",
+  );
+  expect(strokes.length).toBeGreaterThan(0);
+  for (const cls of strokes) {
+    expect(cls).toContain("stroke-tint");
+    expect(cls).not.toContain("training");
+  }
+});
