@@ -304,10 +304,10 @@ describe("editing a finished session", () => {
         slotKey: t.plan.slotKey,
         templateKey: "ul4",
         plan: t.plan,
-        startedAt: minute(80),
+        startedAt: minute(55),
       },
-      { op: "session.abandon", id: S2, at: minute(81), reason: "emergency" },
-      { op: "session.reopen", id: S2, at: minute(82) },
+      { op: "session.abandon", id: S2, at: minute(56), reason: "emergency" },
+      { op: "session.reopen", id: S2, at: minute(58) },
     ]);
     expect(r.rejected.map((x) => [x.op, x.error])).toEqual([["session.reopen", "invalid"]]);
     const [stopped] = await t.db.select().from(sessions).where(eq(sessions.id, S2));
