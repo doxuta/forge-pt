@@ -240,7 +240,7 @@ describe("GET /api/week", () => {
     await u.put("/api/profile", profile);
     const noProgram = await u.get("/api/week");
     expect(noProgram.status).toBe(409);
-    expect(await noProgram.json()).toMatchObject({ message: "Chưa có chương trình tập" });
+    expect(await noProgram.json()).toMatchObject({ message: "Chưa có giáo án" });
 
     const blocked = await authed(app, db, clock, "Bị chặn");
     await blocked.put("/api/profile", profile);

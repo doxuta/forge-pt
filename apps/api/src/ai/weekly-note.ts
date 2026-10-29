@@ -11,6 +11,7 @@ import {
 import {
   acceptNote,
   addDays,
+  JARGON,
   localMidnight,
   NOTE,
   type NoteFacts,
@@ -83,8 +84,14 @@ export async function currentFacts(db: Db, userId: string, now: Date): Promise<N
 export const factsHash = (f: NoteFacts): string =>
   createHash("sha256").update(JSON.stringify(f)).digest("hex");
 
-const SYSTEM =
-  "Bạn viết nhận xét tuần cho app tập gym Forge. Viết 2–3 câu tiếng Việt, giọng tích cực, giải thích các con số trong dữ liệu. Chỉ dùng đúng các con số có trong dữ liệu, không thêm số mới, không đổi đơn vị. Viết mọi con số bằng chữ số, đúng như trong dữ liệu. Không trách, không nói về buổi lỡ hay số buổi còn thiếu. Không đề xuất thay đổi chỉ tiêu hay bài tập, không khuyên y tế, không nhắc thuốc hay chất cấm. Không chào, không dùng tên người dùng. `status` nghĩa là: calibrating = đang hiệu chỉnh, few_weighins = ít lần cân, too_little_data = chưa đủ dữ liệu, adjusted = đã chỉnh chỉ tiêu, on_track = giữ chỉ tiêu, paused_screening = tạm dừng vì sàng lọc sức khỏe, intake_off = tuần ăn lệch chỉ tiêu, recheck = cần kiểm tra lại. `intake`: less = ăn ít hơn, about = gần đúng, more = nhiều hơn. `goal`: gain = tăng cân, lose = giảm cân, recomp = giữ cân, đổi vóc dáng.";
+const SYSTEM = [
+  "Bạn viết nhận xét tuần cho app tập gym Forge. Viết 2–3 câu tiếng Việt, giọng tích cực, như nói với một người bạn: câu ngắn, mỗi câu một ý, giải thích các con số trong dữ liệu.",
+  "Chỉ dùng đúng các con số có trong dữ liệu, không thêm số mới, không đổi đơn vị. Viết mọi con số bằng chữ số, đúng như trong dữ liệu.",
+  "Không trách, không nói về buổi lỡ hay số buổi còn thiếu. Không đề xuất thay đổi chỉ tiêu hay bài tập, không khuyên y tế, không nhắc thuốc hay chất cấm. Không chào, không dùng tên người dùng.",
+  `Không dùng các từ khó hiểu sau: ${JARGON.join(", ")}. Nói "cân nặng trung bình" thay cho cách gọi chuyên môn, "lượng calo giữ cân" cho maintenanceKcal.`,
+  "`status` nghĩa là: calibrating = Forge đang làm quen với cơ thể, chưa chỉnh calo; few_weighins = tuần qua cân ít lần; too_little_data = chưa đủ số cân để chỉnh; adjusted = đã chỉnh chỉ tiêu; on_track = giữ chỉ tiêu; paused_screening = giữ chỉ tiêu theo câu hỏi sức khỏe lúc đầu; intake_off = tuần qua ăn lệch chỉ tiêu; recheck = cần xem lại cách ăn và cách cân.",
+  "`intake`: less = ăn ít hơn, about = gần đúng, more = nhiều hơn. `goal`: gain = tăng cân, lose = giảm cân, recomp = giữ cân, đổi vóc dáng.",
+].join(" ");
 
 /** The AI sees the facts only: no name, no user id, no if-then plan text. */
 export const noteMessages = (f: NoteFacts): ChatMessage[] => [

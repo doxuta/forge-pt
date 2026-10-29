@@ -301,10 +301,10 @@ describe("push messages", () => {
       [
         "weekly",
         "plain",
-        "Check-in tuần đã sẵn sàng: xem calo tuần mới và trả lời một câu hỏi.",
+        "Calo tuần mới đã có: mở tab Tuần để xem và trả lời một câu hỏi.",
         "/tuan-nay",
       ],
-      ["weekly", "weigh_first", "Cân sáng nay rồi xem check-in tuần nhé.", "/"],
+      ["weekly", "weigh_first", "Cân sáng nay rồi xem calo tuần mới nhé.", "/"],
       ["training", "none", "Hôm nay là ngày tập. Buổi tiếp theo đã sẵn sàng.", "/"],
       [
         "training",

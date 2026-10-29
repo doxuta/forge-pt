@@ -73,7 +73,7 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
     topicId: "edu.technique.full_rom",
     titleVi: "Tập hết biên độ",
     bodyVi:
-      "Wolf 2023 gộp các nghiên cứu so tập hết biên độ với tập một phần biên độ: hết biên độ nhỉnh hơn ở hầu hết kết quả, nhưng chênh lệch rất nhỏ (SMD 0,12). " +
+      "Wolf 2023 gộp các nghiên cứu so tập hết biên độ với tập một phần biên độ: hết biên độ nhỉnh hơn ở hầu hết kết quả, nhưng chênh lệch rất nhỏ. " +
       "Tập một phần biên độ ở đoạn cơ bị kéo dài có thể cho cơ phát triển không kém, dù bằng chứng chưa chắc. " +
       "Varovic 2025 gộp 12 nghiên cứu: tập ở chiều dài cơ dài hơn hay ngắn hơn cho mức tăng cơ từng vùng gần như nhau. " +
       "Vì vậy cứ tập hết biên độ mà bạn kiểm soát được; khi đau hay vướng thì bớt phần cuối biên độ thay vì bỏ bài.",
@@ -115,7 +115,7 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
       "Fradkin 2010 tổng hợp 32 nghiên cứu về khởi động có vận động (không chỉ giãn cơ): khởi động giúp thành tích tốt hơn ở 79% chỉ số được đo, và hầu như không thấy hại. " +
       "Forge tính sẵn 5 phút khởi động vào thời gian mỗi buổi. " +
       "Trước bài chính, làm 1–3 hiệp làm nóng với mức tạ tăng dần; số hiệp này là ngưỡng Forge tự đặt. " +
-      "Hiệp làm nóng không tính vào khối lượng tuần và không dùng để ước tính e1RM, nên hiệp hiệu chỉnh hãy làm sau khi đã làm nóng.",
+      "Hiệp làm nóng không tính vào số hiệp của tuần và không dùng để ước tính sức nâng tối đa, nên hiệp thử tạ hãy làm sau khi đã làm nóng.",
     sources: [FRADKIN_2010, forge("1–3 hiệp làm nóng nhẹ dần trước bài chính")],
     readFrom: ["calibration.first_set"],
   },
@@ -166,7 +166,7 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
     bodyVi:
       "WHO 2020 khuyên người lớn vận động vừa 150–300 phút hoặc vận động mạnh 75–150 phút mỗi tuần, cùng với tập tăng sức cơ đều đặn. " +
       "Schumann 2022 gộp 43 nghiên cứu: tập sức bền cùng giai đoạn với tập tạ không làm giảm tăng cơ hay sức mạnh tối đa, chỉ làm giảm sức bật, rõ hơn khi tập chung một buổi. " +
-      "Vì vậy chạy hay đá bóng vẫn nên giữ; calo đốt thêm sẽ hiện ra qua xu hướng cân, và check-in tuần chỉnh chỉ tiêu theo đó. " +
+      "Vì vậy chạy hay đá bóng vẫn nên giữ; calo đốt thêm sẽ hiện ra qua cân nặng trung bình, và mỗi thứ Hai Forge chỉnh chỉ tiêu theo đó. " +
       "Forge tránh buổi chân nặng và bài bật nhảy trong 24 giờ sau một buổi thể thao nặng.",
     sources: [BULL_2020, SCHUMANN],
     readFrom: ["sport.no_heavy_lower"],

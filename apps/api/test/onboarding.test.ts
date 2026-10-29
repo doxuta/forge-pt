@@ -57,7 +57,9 @@ describe("profile", () => {
     const u = await authed(app, db, clock);
     const res = await u.put("/api/profile", { ...profile, daysPerWeek: 3 });
     expect(res.status).toBe(422);
-    expect(await res.json()).toMatchObject({ message: "Phần 1 chỉ hỗ trợ 4 hoặc 5 buổi/tuần" });
+    expect(await res.json()).toMatchObject({
+      message: "Forge hiện chỉ có giáo án 4 hoặc 5 buổi mỗi tuần",
+    });
   });
 
   it("rejects values the database would refuse", async () => {

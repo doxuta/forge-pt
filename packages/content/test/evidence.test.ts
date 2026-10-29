@@ -64,7 +64,7 @@ it("renders every producer's params in Vietnamese and keeps a body without param
   const shapes: Array<[Reason, string]> = [
     [{ ruleId: "sport.no_heavy_lower", params: { skipped: "lower_a", hours: 5 } }, "Thân dưới A"],
     [{ ruleId: "break.return", params: { days: 30, loadFactor: 0.8 } }, "80%"],
-    [{ ruleId: "rir.target", params: { rir: 2 } }, "RIR 2"],
+    [{ ruleId: "rir.target", params: { rir: 2 } }, "còn dư 2 lần"],
     [{ ruleId: "progression.reps_first", params: { reps: 13 } }, "13 lần"],
     [{ ruleId: "progression.decrease", params: { from: 80, to: 76 } }, "76 kg"],
     [{ ruleId: "volume.band", params: { muscle: "side_delts" } }, "vai giữa"],
@@ -151,10 +151,10 @@ it("renders the Part 2 params in Vietnamese", () => {
   ).not.toContain("nope");
   expect(
     explain({ ruleId: "energy.maintenance", params: { kcal: 2801, pal: 1.6 } }).bodyVi,
-  ).toContain("2801 kcal");
+  ).toContain("2.801 kcal");
   expect(
     explain({ ruleId: "checkin.weekly_adjust", params: { from: 2360, to: 2240 } }).bodyVi,
-  ).toContain("từ 2360 kcal thành 2240 kcal");
+  ).toContain("từ 2.360 kcal thành 2.240 kcal");
   expect(explain({ ruleId: "checkin.weekly_adjust", params: { kept: 2170 } }).bodyVi).not.toContain(
     "thành",
   );
@@ -171,7 +171,7 @@ it("renders the Part 2 params in Vietnamese", () => {
       ruleId: "checkin.recheck",
       params: { prior: 2807, low: 2386, high: 3228, edge: "dưới" },
     }).bodyVi,
-  ).toContain("2386–3228 kcal");
+  ).toContain("2.386–3.228 kcal");
   expect(
     explain({
       ruleId: "checkin.recheck",

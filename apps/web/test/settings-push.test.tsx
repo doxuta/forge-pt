@@ -43,7 +43,7 @@ const TOPICS = [
   "edu.reminder.budget",
   "edu.reminder.ios_install",
 ];
-const ON_TEXT = "Đang bật: nhắc cân buổi sáng, nhắc ngày tập, nhắc check-in thứ Hai.";
+const ON_TEXT = "Đang bật: nhắc cân buổi sáng, nhắc ngày tập, nhắc xem calo tuần mới vào thứ Hai.";
 
 afterEach(() => {
   delete (navigator as { serviceWorker?: unknown }).serviceWorker;

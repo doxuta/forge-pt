@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import {
   acceptNote,
+  JARGON,
+  JARGON_PATTERN,
   NOTE_FALLBACK,
   NOTE_HIDDEN,
   type NoteFacts,
@@ -28,7 +30,7 @@ it("accepts a note that only uses the engine's numbers", () => {
   const s = "Chỉ tiêu tăng từ 3080 lên 3230 kcal vì cân tăng chậm, khoảng 0,18 kg mỗi tuần.";
   expect(acceptNote(`  ${s} `, F)).toBe(s); // N1
   expect(acceptNote("Mức mới là 3.230 kcal.", F)).toBe("Mức mới là 3.230 kcal."); // N5
-  expect(acceptNote("Bạn tập 4 buổi, cân xu hướng 70,4 kg.", F)).not.toBeNull();
+  expect(acceptNote("Bạn tập 4 buổi, cân nặng trung bình 70,4 kg.", F)).not.toBeNull();
   expect(acceptNote("Chỉ tiêu tăng 150 kcal.", F)).toBe("Chỉ tiêu tăng 150 kcal."); // changeKcal
 });
 
@@ -41,6 +43,22 @@ it("rejects invented numbers, empty, long and linked notes", () => {
   expect(acceptNote("Giảm 2 kg mỗi tuần.", { ...F, slopeKgPerWeek: -0.3 })).toBeNull();
   expect(acceptNote("Chỉ tiêu thêm một trăm năm mươi kcal.", F)).toBeNull(); // N8: number in words
   expect(acceptNote("Bạn đã lỡ một buổi.", F)).toBeNull(); // N9: talks about a miss
+});
+
+it("drops a note that uses a word the owner could not read (spec addendum D.3)", () => {
+  for (const s of [
+    "Cân xu hướng 70,4 kg.",
+    "Forge đang hiệu chỉnh chỉ tiêu.",
+    "Mức duy trì là 2950 kcal.",
+    "Tuần sau là tuần deload.",
+    "e1RM của bạn tăng.",
+    "Giữ RIR 2 ở mỗi hiệp.",
+    "XU HƯỚNG cân đang lên.",
+  ])
+    expect(acceptNote(s, F), s).toBeNull();
+  // Whole words only for the short English ones: "Rirang" or "pride" are not RIR or e1RM.
+  expect(JARGON_PATTERN.test("Prideful Rirang")).toBe(false);
+  expect(JARGON).toContain("sàng lọc");
 });
 
 it("reads digits from other scripts before checking them", () => {

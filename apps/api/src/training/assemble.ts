@@ -148,7 +148,7 @@ export async function loadEngineInputs(
     db.select().from(sportSessions).where(eq(sportSessions.userId, userId)),
   ]);
   if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
-  if (!program) throw new HTTPException(409, { message: "Chưa có chương trình tập" });
+  if (!program) throw new HTTPException(409, { message: "Chưa có giáo án" });
 
   const logsBySession = new Map<string, Log[]>();
   for (const r of logRows) {

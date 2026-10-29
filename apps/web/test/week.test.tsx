@@ -458,7 +458,7 @@ it("asks for the network only when the week cannot be fetched at all", async () 
 
 it("keeps the check-in when there is no program yet (409) and says what to do (AWC-2)", async () => {
   openWeek({
-    "/api/week": [409, { error: "http_error", message: "Chưa có chương trình tập" }],
+    "/api/week": [409, { error: "http_error", message: "Chưa có giáo án" }],
     "/api/targets/today": [200, { ...TARGETS, intake: { week: "2026-11-16", answer: null } }],
   });
   expect(

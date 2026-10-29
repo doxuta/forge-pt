@@ -50,8 +50,15 @@ function show(key: string, value: string | number): string | undefined {
     return typeof value === "number" ? `${Math.round(value * 100)}%` : undefined;
   // "cách đây khoảng 0 giờ" reads wrong right after a match: drop that sentence under one hour.
   if (key === "hours") return typeof value === "number" && value >= 1 ? String(value) : undefined;
-  return typeof value === "number" ? formatNumberVi(value) : value;
+  return typeof value === "number" ? groupedVi(value) : value;
 }
+
+/** A number as Vietnamese write it: a dot between thousands, a comma for decimals ("2.801", "83,3"). */
+const groupedVi = (n: number): string => {
+  const [whole = "", part] = formatNumberVi(n).split(",");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return part === undefined ? grouped : `${grouped},${part}`;
+};
 
 /**
  * The "Vì sao?" card for a reason: `{param}` placeholders filled from `r.params`. A sentence whose

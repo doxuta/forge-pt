@@ -48,17 +48,17 @@ export const HABIT_TOPICS: TopicCard[] = [
     bodyVi:
       'Sniehotta 2005: ngoài kế hoạch hành động (tập lúc nào, ở đâu), nên có kế hoạch cho trở ngại, ví dụ "nếu tan làm muộn thì tập buổi ngắn 25 phút". ' +
       "Kế hoạch cho trở ngại càng quan trọng khi đã tập được một thời gian. " +
-      "Peng 2022: lập kế hoạch giúp vận động nhiều hơn, SMD 0,35, rõ hơn ở nam và khi kế hoạch được củng cố.",
+      "Peng 2022: lập kế hoạch giúp vận động nhiều hơn ở mức nhỏ đến vừa, rõ hơn ở nam và khi kế hoạch được nhắc lại.",
     sources: [SNIEHOTTA_2005, PENG_2022],
     readFrom: ["habit.if_then"],
   },
   {
     topicId: "edu.habit.tracking_feedback",
-    titleVi: "Vì sao cân, ghi buổi tập và check-in",
+    titleVi: "Vì sao cân, ghi buổi tập và xem calo mỗi tuần",
     bodyVi:
       "Michie 2009: tự theo dõi đi cùng mục tiêu và phản hồi hiệu quả hơn tự theo dõi một mình. " +
       "Patel 2021: trong các chương trình giảm cân, ai tự theo dõi qua app, web hay cân điện tử càng đều thì thường giảm cân càng nhiều. " +
-      "Đó là vòng của Forge: cân, ghi buổi tập, rồi check-in tuần để nhận phản hồi.",
+      "Đó là vòng của Forge: cân, ghi buổi tập, rồi mỗi thứ Hai xem lại calo của tuần để nhận phản hồi.",
     sources: [MICHIE_2009, PATEL_2021],
     readFrom: ["checkin.ai_comment"],
   },
@@ -98,7 +98,7 @@ export const HABIT_TOPICS: TopicCard[] = [
     bodyVi:
       "Merrill 2026: rút ra nhận xét từ số liệu sức khỏe cần suy luận số phức tạp, việc khó với LLM thông thường nên cần công cụ như viết code. " +
       "Hệ thống của bài, có viết và chạy code, đạt 84% đúng ở câu hỏi có đáp án số. " +
-      "Vì vậy ở Forge, engine có test tính mọi con số, còn AI chỉ viết lời.",
+      "Vì vậy ở Forge, mọi con số do các quy tắc đã được kiểm tra kỹ tính ra, còn AI chỉ viết lời.",
     sources: [MERRILL_2026],
     readFrom: ["checkin.ai_comment"],
   },
@@ -106,14 +106,14 @@ export const HABIT_TOPICS: TopicCard[] = [
     topicId: "edu.ai.data_sent",
     titleVi: "AI nhận dữ liệu gì",
     bodyVi:
-      "Khi viết nhận xét tuần, Forge chỉ gửi cho AI bộ số của check-in tuần: mục tiêu, trạng thái, chỉ tiêu calo, mức duy trì, thay đổi calo, cân và độ dốc cân của lần check-in, câu trả lời ăn so với chỉ tiêu, và số buổi tập tuần trước. " +
+      "Khi viết nhận xét tuần, Forge chỉ gửi cho AI các con số của tuần: mục tiêu, trạng thái, chỉ tiêu calo, lượng calo giữ cân, thay đổi calo, cân nặng và tốc độ thay đổi cân của tuần, câu trả lời ăn so với chỉ tiêu, và số buổi tập tuần trước. " +
       'Forge không gửi tên, mã người dùng, kế hoạch "nếu… thì…" hay ảnh. ' +
       "Đây là chính sách của Forge, không phải bằng chứng khoa học. " +
-      "Dữ liệu đi qua 9router tới nhà cung cấp model. " +
-      "AI hỏng hay tắt thì check-in tuần vẫn đủ, chỉ thiếu phần nhận xét.",
+      "Dữ liệu đi qua 9router tới nhà cung cấp AI. " +
+      "AI hỏng hay tắt thì phần calo của tuần vẫn đủ, chỉ thiếu phần nhận xét.",
     sources: [
       forge(
-        "chỉ gửi bộ số của check-in tuần: mục tiêu, trạng thái, chỉ tiêu, mức duy trì, thay đổi calo, cân và độ dốc cân dùng cho lần check-in, câu trả lời ăn so với chỉ tiêu, số buổi tập tuần trước; không gửi tên, mã người dùng, kế hoạch nếu… thì… hay ảnh",
+        "chỉ gửi các con số của tuần: mục tiêu, trạng thái, chỉ tiêu, lượng calo giữ cân, thay đổi calo, cân nặng và tốc độ thay đổi cân của tuần, câu trả lời ăn so với chỉ tiêu, số buổi tập tuần trước; không gửi tên, mã người dùng, kế hoạch nếu… thì… hay ảnh",
       ),
     ],
     readFrom: ["checkin.ai_comment"],
@@ -126,7 +126,7 @@ export const HABIT_TOPICS: TopicCard[] = [
       "Zheng 2015: ở người đang giảm cân, cân đều đi kèm giảm cân nhiều hơn và không đi kèm trầm cảm hay lo âu. " +
       "Vuorinen 2021: trong những đợt ngừng cân từ 30 ngày trở lên, cân thường tăng. " +
       "Các bằng chứng này đều ở người giảm cân. " +
-      "Khi bạn tăng cân, Forge nhắc cân để đường xu hướng cân có đủ số liệu.",
+      "Khi bạn tăng cân, Forge nhắc cân để cân nặng trung bình có đủ số liệu.",
     sources: [ZHENG_2015, VUORINEN_2021],
     readFrom: ["weight.trend"],
   },
@@ -148,11 +148,11 @@ export const HABIT_TOPICS: TopicCard[] = [
   },
   {
     topicId: "edu.reminder.weekly_checkin",
-    titleVi: "Nhắc check-in tuần",
+    titleVi: "Nhắc xem calo tuần mới",
     bodyVi:
-      "Forge nhắc check-in vào thứ Hai từ 07:00 tới 11:00, khi bạn chưa trả lời câu hỏi ăn so với chỉ tiêu; hôm đó lời nhắc này thay cho nhắc cân. " +
-      "Bidargaddi 2018: push làm khả năng tự ghi trong 24 giờ tăng khoảng 4%, một mức tăng nhỏ. " +
-      "Đây là push của app cài từ kho ứng dụng; chưa có nghiên cứu về Web Push trên iOS.",
+      "Forge nhắc xem calo tuần mới vào thứ Hai từ 07:00 tới 11:00, khi bạn chưa trả lời câu hỏi ăn so với chỉ tiêu; hôm đó lời nhắc này thay cho nhắc cân. " +
+      "Bidargaddi 2018: thông báo làm khả năng tự ghi trong 24 giờ tăng khoảng 4%, một mức tăng nhỏ. " +
+      "Đây là thông báo của app cài từ kho ứng dụng; chưa có nghiên cứu về thông báo của web app trên iOS.",
     sources: [
       BIDARGADDI_2018,
       forge(

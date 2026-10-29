@@ -449,7 +449,7 @@ it("explains a swapped item by the swap, not the planned lift's progression", as
   const why = screen.getByRole("dialog", { name: "Vì sao?" });
   expect(within(why).queryByText(/lên 82,5 kg/)).not.toBeInTheDocument();
   expect(within(why).getByText(/tính lại mức tạ/)).toBeInTheDocument();
-  expect(within(why).getByText(/RIR 3/)).toBeInTheDocument();
+  expect(within(why).getByText(/còn dư 3 lần/)).toBeInTheDocument();
 });
 
 it("keeps pain picked just before a fast Xong hiệp", async () => {

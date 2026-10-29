@@ -146,7 +146,7 @@ export function ReminderSettings() {
         )}
         {typeof state === "object" && state.on && (
           <>
-            <p>Đang bật: nhắc cân buổi sáng, nhắc ngày tập, nhắc check-in thứ Hai.</p>
+            <p>Đang bật: nhắc cân buổi sáng, nhắc ngày tập, nhắc xem calo tuần mới vào thứ Hai.</p>
             <div className="mt-4 space-y-2">
               <Button large rounded outline disabled={busy} onClick={sendTest}>
                 Gửi thử

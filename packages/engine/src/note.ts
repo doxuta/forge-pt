@@ -20,8 +20,8 @@ export interface NoteFacts {
 
 export const NOTE = { maxChars: 600, maxTokens: 1024, retryMinutes: 60, maxAttempts: 6 } as const; // [Claude]
 export const NOTE_FALLBACK =
-  "Chưa có nhận xét tuần. Thay đổi của tuần vẫn được áp dụng; bấm “Vì sao calo tuần này?” để xem lý do.";
-export const NOTE_HIDDEN = "Nhận xét có số liệu nên đang ẩn.";
+  "Chưa có nhận xét cho tuần này. Chỉ tiêu mới vẫn được áp dụng; bấm “Vì sao calo tuần này?” để xem lý do.";
+export const NOTE_HIDDEN = "Nhận xét có số của bạn nên đang ẩn.";
 
 export function noteFacts(
   t: TodayTargets,
@@ -51,6 +51,31 @@ export function noteFacts(
   };
 }
 
+/**
+ * Words the owner could not read (spec addendum D.3): never in a screen's copy (apps/web's
+ * copy-words test reads this list), never in the weekly note (the prompt lists them, and a note
+ * that still uses one is dropped for the fallback).
+ */
+export const JARGON = [
+  "xu hướng",
+  "hiệu chỉnh",
+  "mức duy trì",
+  "sàng lọc",
+  "dự báo",
+  "tham chiếu",
+  "thâm hụt",
+  "deload",
+  "e1RM",
+  "RIR",
+  "sRPE",
+] as const;
+
+/** JARGON as one case-insensitive pattern; the ASCII words match whole words only. */
+export const JARGON_PATTERN = new RegExp(
+  JARGON.map((w) => (/^[A-Za-z0-9]+$/.test(w) ? `\\b${w}\\b` : w)).join("|"),
+  "iu",
+);
+
 // No \b: "ỡ" is not a \w character. A false block only shows the fallback, which is safe.
 // ponytail: small numbers in words ("hai buổi") still pass; the prompt asks for digits.
 const BLOCKED = /trăm|nghìn|ngàn|triệu|chục|mươi|mười|rưỡi|gấp đôi|gấp ba|lỡ|bỏ buổi/i;
@@ -67,6 +92,7 @@ export function acceptNote(text: string, facts: NoteFacts): string | null {
   // Devanagari …) cannot be checked, so it rejects the note.
   const s = text.trim().normalize("NFKC");
   if (!s || s.length > NOTE.maxChars || /http/i.test(s) || BLOCKED.test(s)) return null;
+  if (JARGON_PATTERN.test(s)) return null;
   if (/(?![0-9])\p{N}/u.test(s)) return null;
   const known = Object.values(facts)
     .filter((v): v is number => typeof v === "number")

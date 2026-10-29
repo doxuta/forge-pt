@@ -194,7 +194,7 @@ it("offers Tạo giáo án when the profile has no program, and shows the plan a
     "/api/sessions/next": () =>
       hasProgram
         ? [200, { slotKey: "upper_a", plan: PLAN }]
-        : [409, { error: "http_error", message: "Chưa có chương trình tập" }],
+        : [409, { error: "http_error", message: "Chưa có giáo án" }],
     "/api/program": () => {
       hasProgram = true;
       return [200, { programId: "p1", templateKey: "ul4" }];

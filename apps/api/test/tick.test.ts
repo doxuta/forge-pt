@@ -26,7 +26,7 @@ vi.mock("../src/nutrition/targets.ts", async (orig) => {
 
 const ORIGIN = "http://localhost:5173";
 const WEIGH_IN = "Cân sáng nay nhé: sau khi đi vệ sinh, trước khi ăn.";
-const WEEKLY_WEIGH_FIRST = "Cân sáng nay rồi xem check-in tuần nhé.";
+const WEEKLY_WEIGH_FIRST = "Cân sáng nay rồi xem calo tuần mới nhé.";
 const TRAINING_ONCE = "Hôm nay là ngày tập. Quay lại nhịp thôi, buổi ngắn 25 phút cũng được tính.";
 const GOOD = "Chỉ tiêu đổi từ 2360 thành 2240 kcal.";
 

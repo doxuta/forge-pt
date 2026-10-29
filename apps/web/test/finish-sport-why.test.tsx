@@ -280,7 +280,7 @@ it("names the exercises each near-identical card is about", async () => {
   renderAt("/");
   fireEvent.click(await screen.findByRole("button", { name: "Vì sao buổi này?" }));
   const sheet = screen.getByRole("dialog", { name: "Vì sao?" });
-  expect(within(sheet).getAllByText("Mức gắng sức (RIR)")).toHaveLength(2);
+  expect(within(sheet).getAllByText("Còn dư mấy lần (RIR)")).toHaveLength(2);
   expect(
     within(sheet).getByText("Bài: Đẩy ngực thanh đòn ghế phẳng, Kéo thanh đòn gập người"),
   ).toBeInTheDocument();
@@ -314,6 +314,6 @@ it("opens an exercise's reasons from its Vì sao? on the session screen", async 
     await screen.findByRole("button", { name: "Vì sao? – Đẩy ngực thanh đòn ghế phẳng" }),
   );
   const sheet = screen.getByRole("dialog", { name: "Vì sao?" });
-  expect(within(sheet).getByText("Mức gắng sức (RIR)")).toBeInTheDocument();
-  expect(within(sheet).getByText(/Mục tiêu của bài này là RIR 2/)).toBeInTheDocument();
+  expect(within(sheet).getByText("Còn dư mấy lần (RIR)")).toBeInTheDocument();
+  expect(within(sheet).getByText(/Mục tiêu của bài này là còn dư 2 lần/)).toBeInTheDocument();
 });

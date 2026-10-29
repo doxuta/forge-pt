@@ -77,7 +77,7 @@ export const HAUGEN: Source = {
   strength: "moderate",
 };
 export const RIEBE: Source = {
-  citation: "Riebe D et al. 2015, Med Sci Sports Exerc (sàng lọc ACSM)",
+  citation: "Riebe D et al. 2015, Med Sci Sports Exerc (câu hỏi sức khỏe trước khi tập, ACSM)",
   doi: "10.1249/MSS.0000000000000664",
   pmid: "26473759",
   strength: "strong",
@@ -371,126 +371,127 @@ export const forge = (what: string): Source => ({
 
 const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "calibration.first_set": {
-    titleVi: "Hiệu chỉnh mức tạ",
+    titleVi: "Thử tạ để tìm mức hợp",
     bodyVi:
-      "Forge ước tính sức của bạn ở bài này bằng 1RM ước tính (e1RM), tức mức tạ tối đa bạn nâng được 1 lần. " +
-      "e1RM tính theo công thức Epley từ mức tạ và số lần, cộng thêm số lần bạn ghi là còn dư (RIR). " +
-      "Dữ liệu lấy từ mức tạ bạn khai báo hoặc từ hiệp hiệu chỉnh, là hiệp bạn tập với mức tạ tự chọn và dừng khi còn dư vài lần. " +
-      "Công thức chỉ đáng tin với hiệp không quá 10–12 lần tính tới lúc hết sức. " +
-      "Ước tính gần nhất của bạn: e1RM khoảng {e1rm} kg. " +
-      "Người tập thường đoán RIR lệch khoảng 1 lần, nên Forge chỉnh dần mức tạ theo số liệu bạn ghi.",
+      "Forge cần biết sức của bạn ở bài này để chọn mức tạ. " +
+      "Forge dùng sức nâng tối đa (ước tính): mức tạ bạn có thể nâng đúng 1 lần (e1RM), tính từ mức tạ, số lần và số lần bạn còn dư. " +
+      "Số liệu lấy từ mức tạ bạn khai lúc đầu, hoặc từ hiệp thử tạ: bạn tự chọn mức tạ và dừng khi còn dư vài lần. " +
+      "Cách tính này chỉ đúng với hiệp không quá 10–12 lần tính tới lúc hết sức. " +
+      "Lần gần nhất, sức nâng tối đa của bạn khoảng {e1rm} kg. " +
+      "Ai cũng hay đoán lệch số lần còn dư khoảng 1 lần, nên Forge chỉnh tạ dần theo số bạn ghi.",
     sources: [REYNOLDS, HALPERIN],
   },
   "progression.double": {
     titleVi: "Tăng tạ",
     bodyVi:
-      "Lần trước mọi hiệp đều chạm đỉnh dải số lần mà vẫn còn dư đủ RIR mục tiêu. " +
-      "Vì vậy buổi này tăng một bước tạ nhỏ nhất mà dụng cụ cho phép. " +
+      "Lần trước, hiệp nào bạn cũng làm tới số lần cao nhất của bài mà vẫn còn dư như mục tiêu. " +
+      "Vì vậy buổi này tăng một nấc tạ nhỏ nhất mà dụng cụ cho phép. " +
       "Mức tạ tăng từ {from} kg lên {to} kg. " +
-      "Đây là tăng tải kép (double progression): tăng số lần trong dải trước, chạm đỉnh dải thì mới tăng tạ. " +
-      "Tăng số lần và tăng tạ đều là cách tăng tải có bằng chứng.",
+      "Cách này gọi là tăng kép: tăng số lần trước, làm tới số lần cao nhất rồi mới tăng tạ. " +
+      "Nghiên cứu cho thấy tăng số lần hay tăng tạ đều giúp cơ khỏe lên.",
     sources: [PLOTKIN],
   },
   "progression.reps_first": {
     titleVi: "Tăng số lần trước",
     bodyVi:
-      "Lần trước mọi hiệp đều chạm đỉnh dải số lần mà vẫn còn dư đủ RIR mục tiêu. " +
-      "Bước tạ nhỏ nhất của bài này lớn hơn 10% mức tạ đang dùng, nên buổi này giữ tạ và tăng số lần trước. " +
-      "Đỉnh dải mới là {reps} lần. " +
-      "Khi đỉnh dải đã cao hơn dải gốc 3 lần, Forge mới tăng tạ. " +
-      "Một thử nghiệm 8 tuần cho thấy tăng số lần giúp cơ phát triển tương đương tăng tạ.",
-    sources: [PLOTKIN, forge("tăng số lần trước khi bước tạ lớn hơn 10%, tối đa 3 lần")],
+      "Lần trước, hiệp nào bạn cũng làm tới số lần cao nhất của bài mà vẫn còn dư như mục tiêu. " +
+      "Nấc tạ nhỏ nhất của bài này nặng hơn 10% mức tạ đang dùng, nên buổi này giữ tạ và tăng số lần trước. " +
+      "Số lần cao nhất mới là {reps} lần. " +
+      "Khi đã làm hơn số lần ban đầu 3 lần, Forge mới tăng tạ. " +
+      "Một thử nghiệm 8 tuần cho thấy tăng số lần giúp cơ to lên ngang với tăng tạ.",
+    sources: [PLOTKIN, forge("tăng số lần trước khi nấc tạ nặng hơn 10%, thêm tối đa 3 lần")],
   },
   "progression.decrease": {
     titleVi: "Giảm tạ",
     bodyVi:
-      "Hai buổi liền, phần lớn hiệp của bài này chưa đạt đáy dải số lần. " +
-      "Vì vậy buổi này giảm tạ khoảng 5% để bạn tập lại đủ số lần. " +
+      "Hai buổi liền, phần lớn hiệp của bài này chưa làm đủ số lần thấp nhất. " +
+      "Vì vậy buổi này giảm tạ khoảng 5% để bạn làm lại đủ số lần. " +
       "Mức tạ giảm từ {from} kg xuống {to} kg. " +
-      "Khi lại chạm đỉnh dải, Forge tăng tạ trở lại như bình thường.",
-    sources: [forge("giảm 5% sau 2 buổi liền hụt dải số lần")],
+      "Khi làm lại được tới số lần cao nhất, Forge tăng tạ như bình thường.",
+    sources: [forge("giảm 5% sau 2 buổi liền không đủ số lần")],
   },
   "autoreg.adjust": {
     titleVi: "Chỉnh tạ trong buổi",
     bodyVi:
-      "RIR thực tế của hiệp vừa rồi lệch mục tiêu từ 2 lần trở lên, nên hiệp sau được chỉnh tạ. " +
-      "Mỗi lần lệch tương ứng khoảng 2,5% mức tạ, tính tối đa 4 lần lệch. " +
-      "Forge chỉ chỉnh với hiệp không quá 12 lần, vì ở hiệp dài RIR khó đoán đúng hơn. " +
-      "Tự điều chỉnh tạ theo RIR cho kết quả không kém tập theo % 1RM cố định.",
-    sources: [HELMS, forge("2,5% mỗi lần lệch RIR")],
+      "Hiệp vừa rồi, số lần bạn còn dư khác mục tiêu từ 2 lần trở lên, nên hiệp sau được chỉnh tạ. " +
+      "Mỗi lần khác tương ứng khoảng 2,5% mức tạ, tính tối đa 4 lần. " +
+      "Forge chỉ chỉnh với hiệp không quá 12 lần, vì hiệp càng dài thì càng khó đoán đúng số lần còn dư. " +
+      "Chỉnh tạ theo số lần còn dư cho kết quả không kém tập theo một mức tạ cố định.",
+    sources: [HELMS, forge("2,5% mức tạ cho mỗi lần còn dư khác mục tiêu")],
   },
   "volume.band": {
-    titleVi: "Khối lượng tập mỗi tuần",
+    titleVi: "Số hiệp mỗi tuần",
     bodyVi:
-      "Lần này nhóm cơ {muscle} bị bớt ít nhất 1 set vì buổi tập được cắt cho vừa thời gian. " +
-      "Forge đếm khối lượng mỗi tuần bằng set phân số: bài tác động chính vào nhóm cơ tính 1 set, tác động phụ tính 0,5 set. " +
-      "Mỗi nhóm cơ được giữ trong dải theo trình độ: người mới 6–10, trung cấp 10–16, nâng cao 12–20 set mỗi tuần. " +
-      "Tập nhiều set hơn thường giúp cơ phát triển hơn, nhưng lợi ích giảm dần.",
+      "Lần này nhóm cơ {muscle} bị bớt ít nhất 1 hiệp, vì buổi tập được cắt cho vừa thời gian. " +
+      "Forge đếm số hiệp mỗi tuần cho từng nhóm cơ: bài dùng chính nhóm cơ đó tính 1 hiệp, bài dùng phụ tính nửa hiệp. " +
+      "Mỗi nhóm cơ được giữ trong khoảng hợp với trình độ: người mới 6–10, người đã tập đều 10–16, người tập lâu năm 12–20 hiệp mỗi tuần. " +
+      "Tập nhiều hiệp hơn thường giúp cơ to hơn, nhưng càng nhiều thì phần lợi thêm càng ít.",
     sources: [PELLAND],
   },
   "time.boxed": {
     titleVi: "Gọn theo thời gian",
     bodyVi:
       "Buổi tập dự kiến dài hơn số phút bạn có, nên Forge cắt bớt cho vừa. " +
-      "Thứ tự cắt cố định: bớt bật nhảy, bớt set ở bài bổ trợ rồi bài phụ, bỏ bài bổ trợ, rồi mới bớt set bài chính, sau cùng bỏ hẳn bật nhảy. " +
-      "Mỗi lần chỉ cắt một chỗ và dừng ngay khi vừa thời gian.",
+      "Thứ tự cắt luôn như nhau: bớt bật nhảy, bớt hiệp ở bài bổ trợ rồi bài phụ, bỏ bài bổ trợ, rồi mới bớt hiệp bài chính, sau cùng bỏ hẳn bật nhảy. " +
+      "Mỗi lần chỉ cắt một chỗ, và dừng ngay khi vừa thời gian.",
     sources: [forge("thứ tự cắt buổi tập cho vừa thời gian")],
   },
   "plyo.block": {
     titleVi: "Bật nhảy đầu buổi",
     bodyVi:
-      "Bài bật nhảy (plyometrics) đặt ở đầu buổi thân dưới, khi cơ còn khỏe, với liều thấp đến vừa: vài hiệp ngắn, mỗi hiệp 3–5 lần. " +
+      "Bài bật nhảy được đặt ở đầu buổi thân dưới, khi cơ còn khỏe, với lượng vừa phải: vài hiệp ngắn, mỗi hiệp 3–5 lần. " +
       "Forge xếp bật nhảy tối đa 2 buổi mỗi tuần. " +
-      "Hiệp bật nhảy không có mức tạ và không tính RIR.",
-    sources: [forge("liều bật nhảy và tối đa 2 buổi mỗi tuần")],
+      "Hiệp bật nhảy không có mức tạ và không hỏi số lần còn dư.",
+    sources: [forge("lượng bật nhảy và tối đa 2 buổi mỗi tuần")],
   },
   "plyo.skipped": {
     titleVi: "Hôm nay không bật nhảy",
     bodyVi:
       "Buổi thân dưới này không có bài bật nhảy. " +
-      "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở cường độ vừa theo kết quả sàng lọc, hoặc khi nhóm cơ liên quan đang được đánh dấu đau, hoặc khi không có bài bật nhảy phù hợp với dụng cụ. " +
-      "Khi tập kết hợp với thể thao sức bền, sức bật là phần dễ bị ảnh hưởng nhất.",
+      "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở mức vừa theo câu hỏi sức khỏe lúc đầu, khi nhóm cơ liên quan đang đau, hoặc khi phòng tập không có dụng cụ cho bài bật nhảy. " +
+      "Khi tập cùng lúc với thể thao sức bền như chạy hay đá bóng, sức bật là phần dễ bị ảnh hưởng nhất.",
     sources: [SCHUMANN, forge("tối đa 2 buổi bật nhảy mỗi tuần, nghỉ 24 giờ sau thể thao")],
   },
   "sport.no_heavy_lower": {
     titleVi: "Tránh buổi chân sau thể thao",
     bodyVi:
       "Buổi thể thao nặng gần nhất của bạn mới cách đây khoảng {hours} giờ. " +
-      "Forge tránh buổi chân nặng trong 24 giờ sau một trận đấu hoặc một lần chạy dài, nên hôm nay tập buổi khác. " +
-      "Buổi {skipped} vẫn giữ lượt và sẽ quay lại ở lần tập sau khi đã qua 24 giờ. " +
-      "Tập sức bền cùng giai đoạn với tập tạ hầu như không làm giảm sức mạnh tối đa hay sự phát triển của cơ, nhưng làm giảm sức bật, rõ nhất khi hai buổi tập sát nhau.",
+      "Forge tránh buổi chân nặng trong 24 giờ sau một trận bóng hay một lần chạy dài, nên hôm nay tập buổi khác. " +
+      "Buổi {skipped} vẫn giữ lượt và sẽ quay lại ở lần tập sau, khi đã qua 24 giờ. " +
+      "Tập sức bền cùng giai đoạn với tập tạ hầu như không làm giảm sức mạnh hay độ to của cơ, nhưng làm giảm sức bật, rõ nhất khi hai buổi sát nhau.",
     sources: [SCHUMANN, forge("tránh buổi chân nặng 24 giờ sau thể thao")],
   },
   "deload.scheduled": {
-    titleVi: "Tuần giảm tải theo lịch",
+    titleVi: "Tuần tập nhẹ theo lịch",
     bodyVi:
-      "Đã đến tuần giảm tải theo lịch: người mới sau mỗi 8 tuần, trung cấp sau mỗi 6 tuần, nâng cao sau mỗi 5 tuần. " +
-      "Tuần này giữ nguyên bài, không tăng tạ, bớt khoảng 40% số set và để dư thêm 2 RIR (ít nhất RIR 3). " +
-      "Giảm tải giúp bớt mệt mỏi tích lũy cả về thể chất lẫn tinh thần, để các tuần sau tập tốt hơn.",
-    sources: [BELL, forge("giảm tải sau 8, 6 hoặc 5 tuần theo trình độ")],
+      "Đã tới tuần tập nhẹ (deload) theo lịch: người mới sau mỗi 8 tuần, người đã tập đều sau mỗi 6 tuần, người tập lâu năm sau mỗi 5 tuần. " +
+      "Tuần này giữ nguyên bài, không tăng tạ, bớt khoảng 40% số hiệp, và dừng mỗi hiệp sớm hơn 2 lần (còn dư ít nhất 3 lần). " +
+      "Tuần tập nhẹ giúp cơ thể và đầu óc bớt mệt dồn lại, để các tuần sau tập tốt hơn.",
+    sources: [BELL, forge("tuần tập nhẹ sau 8, 6 hoặc 5 tuần theo trình độ")],
   },
   "deload.reactive": {
-    titleVi: "Giảm tải sớm",
+    titleVi: "Tập nhẹ sớm hơn lịch",
     bodyVi:
-      "Ít nhất 2 bài chính của bạn đang chững lại, kèm đau khớp hoặc mệt nhiều, nên Forge cho giảm tải sớm hơn lịch. " +
-      "Tuần này giữ nguyên bài, không tăng tạ, bớt khoảng 40% số set và để dư thêm 2 RIR (ít nhất RIR 3). " +
-      "Giảm tải có thể lên lịch trước hoặc kích hoạt theo tình trạng của người tập.",
-    sources: [BELL, forge("giảm tải sớm khi 2 bài chính chững kèm đau hoặc mệt")],
+      "Ít nhất 2 bài chính của bạn đang chững lại, kèm đau khớp hoặc mệt nhiều, nên Forge cho tập nhẹ sớm hơn lịch. " +
+      "Tuần này giữ nguyên bài, không tăng tạ, bớt khoảng 40% số hiệp, và dừng mỗi hiệp sớm hơn 2 lần (còn dư ít nhất 3 lần). " +
+      "Tuần tập nhẹ có thể theo lịch, hoặc tới sớm hơn khi cơ thể cần.",
+    sources: [BELL, forge("tập nhẹ sớm khi 2 bài chính chững kèm đau hoặc mệt")],
   },
   "stall.detected": {
     titleVi: "Bài này đang chững",
     bodyVi:
-      "Bài này đang chững: e1RM không tăng được 1% qua ít nhất 3 lần tập gần nhất, trong 14 ngày trở lên, dù bạn tập đủ ít nhất 80% số buổi. " +
-      "Khi bài bị chững, Forge trước tiên giảm tạ 10% rồi tập lên lại. Nếu bài vẫn chững, Forge đổi sang một biến thể khác của bài. " +
-      "Khi bạn đang giảm cân, e1RM đi ngang được tính là giữ sức tốt, nên Forge không giảm tạ hay đổi bài vì lý do đó. " +
-      "Forge chỉ giảm tạ 10% khi cả 3 lần tập gần nhất đều thấp hơn mức thường đạt trước đó (trung vị) ít nhất 5%, và không đổi bài. " +
-      "1RM đo lại thường lệch khoảng 4%, nên mức giảm nhỏ hơn có thể chỉ là nhiễu. " +
-      "Khi ít nhất 2 bài chính chững cùng lúc, kèm đau khớp hoặc mệt nhiều, Forge có thể cho giảm tải sớm hơn lịch. " +
+      "Bài này đang chững: sức nâng tối đa (ước tính) không tăng được 1% qua ít nhất 3 lần tập gần nhất, trong 14 ngày trở lên, dù bạn tập đủ ít nhất 80% số buổi. " +
+      "Khi bài bị chững, trước tiên Forge giảm tạ 10% rồi tập lên lại. " +
+      "Nếu vẫn chững, Forge đổi sang một bài tương tự. " +
+      "Khi bạn đang giảm cân, sức nâng đi ngang là giữ sức tốt, nên Forge không giảm tạ hay đổi bài vì chuyện đó. " +
+      "Lúc giảm cân, Forge chỉ giảm tạ 10% khi cả 3 lần tập gần nhất đều thấp hơn mức bạn thường đạt ít nhất 5%, và không đổi bài. " +
+      "Đo lại sức nâng tối đa thường lệch khoảng 4%, nên mức giảm nhỏ hơn có thể chỉ là một ngày yếu. " +
+      "Khi ít nhất 2 bài chính chững cùng lúc, kèm đau khớp hoặc mệt nhiều, Forge có thể cho tập nhẹ sớm hơn lịch. " +
       "Hãy để ý cả giấc ngủ và ăn uống, vì hồi phục kém cũng làm bài chững.",
     sources: [
       GRGIC,
       forge(
-        "chững khi e1RM tăng dưới 1% qua 3 lần tập trong 14 ngày; khi giảm cân chỉ giảm tạ 10% khi 3 lần tập liền đều thấp hơn trung vị các lần tập trước đó từ 5%, không đổi bài",
+        "chững khi sức nâng tối đa (ước tính) tăng dưới 1% qua 3 lần tập trong 14 ngày; khi giảm cân chỉ giảm tạ 10% khi 3 lần tập liền đều thấp hơn mức giữa của các lần trước từ 5%, không đổi bài",
       ),
     ],
   },
@@ -498,34 +499,35 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Quay lại sau thời gian nghỉ",
     bodyVi:
       "Bạn đã nghỉ {days} ngày kể từ buổi tập trước. " +
-      "Sức mạnh giảm dần theo thời gian nghỉ, nên Forge cho quay lại nhẹ hơn. " +
-      "Nghỉ từ 14 ngày: giảm tạ 10% và để dư thêm 1 RIR trong 1 tuần. " +
-      "Nghỉ từ 28 ngày: giảm tạ 20%, bớt 30% số set và để dư thêm 1 RIR trong 2 tuần. " +
-      "Nghỉ từ 90 ngày: bắt đầu lại như người mới, với hiệp hiệu chỉnh. " +
+      "Nghỉ càng lâu thì sức càng giảm, nên Forge cho quay lại nhẹ hơn. " +
+      "Nghỉ từ 14 ngày: giảm tạ 10% và dừng mỗi hiệp sớm hơn 1 lần trong 1 tuần. " +
+      "Nghỉ từ 28 ngày: giảm tạ 20%, bớt 30% số hiệp và dừng sớm hơn 1 lần trong 2 tuần. " +
+      "Nghỉ từ 90 ngày: bắt đầu lại như người mới, với hiệp thử tạ. " +
       "Các bài còn mức tạ cũ được tập ở khoảng {loadFactor} mức đó.",
-    sources: [BOSQUET, forge("mốc 14, 28, 90 ngày và mức giảm tạ, giảm set")],
+    sources: [BOSQUET, forge("mốc 14, 28, 90 ngày và mức giảm tạ, giảm hiệp")],
   },
   "pain.light": {
     titleVi: "Đèn giao thông cho cơn đau",
     bodyVi:
       "Bạn đã ghi mức đau {pain}/10 ở bài này. " +
-      "Forge đọc mức đau theo đèn giao thông: 0–2 là xanh, tập tiếp. " +
+      "Forge đọc mức đau như đèn giao thông. " +
+      "0–2 là xanh: tập tiếp. " +
       "3–5 là vàng: vẫn tập nếu sáng hôm sau hết đau, nhưng giữ tạ, không tăng. " +
       "Trên 5, sáng hôm sau đau hơn, hoặc đau tăng dần qua các tuần là đỏ. " +
       "Sau một buổi có mức đau từ 3 trở lên, buổi kế tiếp Forge giữ nguyên tạ bài đó thay vì tăng. " +
-      "Mức đau trên 5 còn đánh dấu nhóm cơ chính của bài trong 7 ngày, và các buổi sau chọn bài không tác động chính vào nhóm cơ đó. " +
-      "Ngay trong buổi tập, Forge không tự giảm tạ hay đổi bài: khi đỏ, bạn nên giảm tạ (nút Giảm 10%) hoặc bấm Đổi bài, và đi khám chuyên môn nếu vẫn đau. " +
-      "Trong một thử nghiệm về đau gân Achilles, tiếp tục vận động có theo dõi đau cho kết quả không kém nghỉ hẳn.",
+      "Mức đau trên 5 còn đánh dấu nhóm cơ chính của bài trong 7 ngày, và các buổi sau chọn bài không dùng chính nhóm cơ đó. " +
+      "Trong buổi tập, Forge không tự giảm tạ hay đổi bài: khi đỏ, bạn nên bấm Giảm 10% hoặc Đổi bài, và đi khám nếu vẫn đau. " +
+      "Trong một thử nghiệm về đau gân Achilles, vẫn vận động nhưng theo dõi mức đau cho kết quả không kém nghỉ hẳn.",
     sources: [SILBERNAGEL],
   },
   "pain.skip_muscle": {
     titleVi: "Bỏ phần đang đau",
     bodyVi:
-      "Nhóm cơ {muscle} đang được đánh dấu đau, và không còn bài thay thế không dùng tới nhóm này, nên Forge bỏ phần đó của buổi. " +
+      "Nhóm cơ {muscle} đang được đánh dấu đau, và không còn bài thay nào không dùng tới nhóm này, nên Forge bỏ phần đó của buổi. " +
       "Nhóm cơ được đánh dấu trong 7 ngày kể từ lần bạn báo đau trên 5/10 ở một hiệp. " +
       "Đây không phải lệnh nghỉ hẳn: hết 7 ngày kể từ lần báo đau, bài quay lại. " +
       "Forge chỉ bỏ đúng phần đụng tới chỗ đau, các bài còn lại của buổi vẫn tập như thường. " +
-      "Trong một thử nghiệm về đau gân Achilles, tiếp tục vận động có theo dõi đau cho kết quả không kém nghỉ hẳn.",
+      "Trong một thử nghiệm về đau gân Achilles, vẫn vận động nhưng theo dõi mức đau cho kết quả không kém nghỉ hẳn.",
     sources: [
       SILBERNAGEL,
       forge(
@@ -536,62 +538,62 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "swap.ranked": {
     titleVi: "Bài thay thế",
     bodyVi:
-      "Các bài thay thế được xếp theo độ giống bài gốc: cùng kiểu chuyển động, cùng nhóm cơ chính và cơ phụ, độ khó kỹ thuật tương đương. " +
-      "Forge chỉ đề xuất bài có dụng cụ ở phòng tập của bạn và không tác động chính vào nhóm cơ đang đau. " +
-      "Tạ tự do và máy giúp cơ phát triển tương đương, nhưng sức mạnh gắn với từng bài, nên khi đổi bài Forge tính lại mức tạ.",
+      "Các bài thay thế được xếp theo độ giống bài gốc: cùng kiểu chuyển động, cùng nhóm cơ chính và cơ phụ, độ khó tương đương. " +
+      "Forge chỉ gợi ý bài có dụng cụ ở phòng tập của bạn và không dùng chính nhóm cơ đang đau. " +
+      "Tạ tự do và máy giúp cơ to lên như nhau, nhưng sức mạnh gắn với từng bài, nên khi đổi bài Forge tính lại mức tạ.",
     sources: [HAUGEN],
   },
   "equipment.missing": {
     titleVi: "Thiếu dụng cụ",
     bodyVi:
-      "Không còn bài phù hợp với dụng cụ của bạn ở vị trí này, nên buổi này bỏ qua phần đó. " +
-      "Nếu thiếu dụng cụ, bạn có thể cập nhật danh sách dụng cụ trong hồ sơ phòng tập. " +
-      "Tạ tự do và máy giúp cơ phát triển tương đương, nên bài trên máy hay bài tạ tự do đều dùng được.",
+      "Không còn bài nào hợp với dụng cụ của bạn ở chỗ này, nên buổi này bỏ qua phần đó. " +
+      "Nếu phòng tập có thêm dụng cụ, bạn cập nhật ở mục Phòng tập trong Cài đặt. " +
+      "Tạ tự do và máy giúp cơ to lên như nhau, nên bài trên máy hay bài tạ tự do đều dùng được.",
     sources: [HAUGEN],
   },
   "screening.see_doctor": {
     titleVi: "Nên hỏi ý kiến bác sĩ",
     bodyVi:
-      "Theo câu trả lời sàng lọc, bạn nên hỏi ý kiến bác sĩ trước khi tập. " +
-      "Forge sàng lọc theo logic của ACSM 2015: có triệu chứng như đau ngực, khó thở bất thường, chóng mặt hoặc ngất, hoặc có bệnh tim mạch, chuyển hóa, thận mà chưa tập đều, thì cần bác sĩ đồng ý trước khi tập. " +
-      "Người có bệnh đã biết, tập đều và không có triệu chứng thì tập ở cường độ vừa cho tới khi bác sĩ đồng ý tập nặng hơn. " +
+      "Theo câu trả lời của bạn ở phần câu hỏi sức khỏe lúc đầu, bạn nên hỏi ý kiến bác sĩ trước khi tập. " +
+      "Các câu hỏi đi theo hướng dẫn ACSM 2015: có triệu chứng như đau ngực, khó thở bất thường, chóng mặt hoặc ngất, hoặc có bệnh tim mạch, chuyển hóa, thận mà chưa tập đều, thì cần bác sĩ đồng ý trước khi tập. " +
+      "Người có bệnh đã biết, tập đều và không có triệu chứng thì tập ở mức vừa cho tới khi bác sĩ đồng ý cho tập nặng hơn. " +
       "Khi bác sĩ đã đồng ý, bạn xác nhận trong app để tập bình thường. " +
       "Forge hỗ trợ tập luyện & dinh dưỡng, không thay thế tư vấn y tế.",
     sources: [RIEBE],
   },
   "rir.target": {
-    titleVi: "Mức gắng sức (RIR)",
+    titleVi: "Còn dư mấy lần (RIR)",
     bodyVi:
-      "Mục tiêu của bài này là RIR {rir}: dừng mỗi hiệp khi còn khoảng {rir} lần nữa mới hết sức. " +
-      "Mặc định bài đa khớp nhắm RIR 2, bài đơn khớp RIR 1, và bài tạ tự do nặng giữ ít nhất RIR 2 cho an toàn. " +
-      "RIR được để cao hơn khi giảm tải, khi mới quay lại sau nghỉ, ở hiệp hiệu chỉnh, hoặc khi bạn đang tập ở cường độ vừa. " +
-      "Tập càng gần lúc hết sức thì cơ thường phát triển hơn, còn sức mạnh ít phụ thuộc RIR trong một dải rộng. " +
+      "Mục tiêu của bài này là còn dư {rir} lần: dừng mỗi hiệp khi bạn còn làm thêm được khoảng {rir} lần nữa. " +
+      "Thường thì bài nhiều khớp nhắm còn dư 2 lần, bài một khớp còn dư 1 lần, và bài tạ tự do nặng luôn còn dư ít nhất 2 lần cho an toàn. " +
+      "Forge để dư nhiều hơn trong tuần tập nhẹ, khi bạn mới quay lại sau thời gian nghỉ, ở hiệp thử tạ, hoặc khi bạn đang tập ở mức vừa. " +
+      "Tập càng gần lúc hết sức thì cơ thường to lên nhiều hơn, còn sức mạnh thì ít phụ thuộc vào số lần còn dư. " +
       "Với bài có tạ, Forge cần bạn chọn số lần còn lại ở mỗi hiệp, vì đó là số Forge dùng để chỉnh tạ cho hiệp sau và buổi sau.",
     sources: [ROBINSON],
   },
   "energy.maintenance": {
-    titleVi: "Mức duy trì",
+    titleVi: "Lượng calo giữ cân",
     bodyVi:
-      "Mức duy trì là lượng calo giữ cân của bạn đứng yên. " +
-      "Forge ước tính nó bằng mức tiêu hao lúc nghỉ (RMR) theo công thức Mifflin-St Jeor, nhân với hệ số vận động (PAL). " +
-      "NNR 2023 cộng 0,025 vào PAL cho mỗi giờ vận động vừa mỗi tuần; Forge tính giờ tập tạ là vận động vừa và giữ PAL trong khoảng 1,4–2,1. " +
-      "RMR của bạn khoảng {rmr} kcal, PAL {pal}, nên ước tính ban đầu là {prior} kcal. " +
-      "Ba phương trình Mifflin, Henry và Ganpule cho khoảng {low}–{high} kcal. " +
-      "Mức duy trì Forge đang dùng là {kcal} kcal. " +
-      "Theo NNR 2023, nhu cầu của từng người có thể lệch ít nhất 2 MJ, khoảng 480 kcal mỗi ngày. " +
-      "Công thức chỉ đúng trung bình, nên Forge chỉnh lại theo xu hướng cân mỗi tuần. " +
-      "Forge không cộng calo hoạt động của đồng hồ hay Apple vào chỉ tiêu ăn.",
+      "Lượng calo giữ cân là số calo mỗi ngày giúp cân nặng của bạn đứng yên. " +
+      "Forge tính số calo bạn đốt lúc nghỉ theo công thức Mifflin-St Jeor, rồi nhân với mức vận động hằng ngày. " +
+      "Mỗi giờ tập trong tuần làm mức vận động tăng thêm một chút, và Forge giữ nó trong khoảng 1,4–2,1. " +
+      "Lúc nghỉ bạn đốt khoảng {rmr} kcal, mức vận động là {pal}, nên ước tính ban đầu là {prior} kcal. " +
+      "Ba công thức khác nhau cho khoảng {low}–{high} kcal. " +
+      "Forge đang dùng {kcal} kcal. " +
+      "Theo khuyến nghị dinh dưỡng Bắc Âu 2023 (NNR), nhu cầu của từng người có thể lệch khoảng 480 kcal mỗi ngày so với công thức. " +
+      "Công thức chỉ đúng cho số đông, nên mỗi tuần Forge chỉnh lại theo cân nặng trung bình của bạn. " +
+      "Forge không cộng số calo vận động mà đồng hồ hay điện thoại đếm vào chỉ tiêu ăn.",
     sources: [MIFFLIN, NNR_2023],
   },
   "energy.rate": {
     titleVi: "Tốc độ thay đổi cân",
     bodyVi:
       "Mục tiêu của bạn là {direction} khoảng {ratePct}% cân nặng mỗi tuần, tức khoảng {kgPerWeek} kg. " +
-      "Tốc độ này cần chênh khoảng {balance} kcal mỗi ngày so với mức duy trì. " +
-      "Helms 2014: giảm 0,5–1% cân nặng mỗi tuần giúp người tập tạ giữ cơ. " +
+      "Muốn vậy, mỗi ngày bạn ăn chênh khoảng {balance} kcal so với lượng calo giữ cân. " +
+      "Theo Helms (2014), giảm 0,5–1% cân nặng mỗi tuần giúp người tập tạ giữ được cơ. " +
       "Forge giảm tối đa 1% cân nặng mỗi tuần, hoặc 0,7% khi bạn gầy; tăng tối đa 0,5% mỗi tuần, hoặc 0,25% khi bạn đã tập trên 3 năm. " +
       "Mỗi kg cân tăng hay giảm được tính khoảng 7.700 kcal. " +
-      "Với mục tiêu thể trạng đẹp, chỉ tiêu bằng mức duy trì.",
+      "Với mục tiêu Thể trạng đẹp, chỉ tiêu bằng lượng calo giữ cân.",
     sources: [
       HELMS_2014,
       forge(
@@ -602,45 +604,46 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "energy.caps": {
     titleVi: "Giới hạn an toàn",
     bodyVi:
-      "Hướng dẫn AHA/ACC/TOS 2013 kê 1.200–1.500 kcal (nữ) và 1.500–1.800 kcal (nam) mỗi ngày cho người thừa cân đang giảm cân; Forge lấy đầu dưới làm sàn. " +
+      "Hướng dẫn AHA/ACC/TOS 2013 cho người thừa cân đang giảm cân là 1.200–1.500 kcal (nữ) và 1.500–1.800 kcal (nam) mỗi ngày. " +
+      "Forge lấy mức thấp nhất làm sàn. " +
       "Sàn của bạn là {floor} kcal. " +
-      "Sau các giới hạn an toàn, chỉ tiêu hôm nay chênh {gap} kcal so với mức duy trì. " +
+      "Sau các giới hạn an toàn, chỉ tiêu hôm nay chênh {gap} kcal so với lượng calo giữ cân. " +
       "Sàn luôn thắng mọi giới hạn khác. " +
-      "Thâm hụt tối đa là 25% mức duy trì và không quá 750 kcal; khi bạn gầy hoặc không đặt mục tiêu giảm cân thì tối đa 500 kcal. " +
-      "Ăn dư tối đa 10% mức duy trì. " +
-      "Khi mức duy trì Forge học được thấp hơn ước tính theo công thức, trần thâm hụt vẫn tính theo ước tính theo công thức, để khi bạn ăn đúng chỉ tiêu thì thâm hụt không vượt trần. " +
-      'Khi mức duy trì học được cao hơn ước tính, phần ăn dư cũng tính theo ước tính, trừ khi bạn đã xác nhận mức đó bằng câu trả lời "Gần đúng": khi đó phần ăn dư tính theo chính mức duy trì đó. ' +
-      "Khi tăng cân, ước tính dùng cho trần ăn dư không thấp hơn ước tính ở cân lúc bắt đầu mục tiêu, nên sụt cân không kéo trần xuống. " +
+      "Mỗi ngày, Forge cho ăn ít hơn mức giữ cân tối đa 25% và không quá 750 kcal; khi bạn gầy hoặc không đặt mục tiêu giảm cân thì tối đa 500 kcal. " +
+      "Ăn nhiều hơn mức giữ cân thì tối đa 10%. " +
+      "Khi số Forge tính từ cân của bạn thấp hơn ước tính theo công thức, giới hạn ăn ít vẫn tính theo công thức, để khi ăn đúng chỉ tiêu bạn không thiếu quá tay. " +
+      'Khi số đó cao hơn ước tính, phần ăn thêm cũng tính theo công thức, trừ khi bạn đã xác nhận bằng câu trả lời "Gần đúng": khi đó phần ăn thêm tính theo chính số đó. ' +
+      "Khi tăng cân, ước tính dùng cho giới hạn ăn thêm không thấp hơn ước tính ở cân lúc bắt đầu mục tiêu, nên sụt cân không kéo giới hạn xuống. " +
       "Forge nhắc bạn khi cân giảm nhanh hơn 1,5% mỗi tuần (1,0% khi BMI dưới 20) hai tuần liền, khi chỉ tiêu nằm ở mức sàn quá 2 tuần, hoặc khi BMI dưới 20 mà vẫn giảm cân. " +
-      "Với BMI dưới 18,5, Forge không đặt thâm hụt.",
+      "Với BMI dưới 18,5, Forge không cho ăn ít hơn mức giữ cân.",
     sources: [
       JENSEN_2014,
       forge(
-        "thâm hụt tối đa min(25% mức duy trì; 750 kcal), đo trên mức lớn hơn giữa mức duy trì đang dùng và ước tính theo công thức; 500 kcal khi gầy hoặc không giảm cân; ăn dư tối đa 10%, đo trên mức nhỏ hơn giữa mức duy trì đang dùng và ước tính theo công thức, trừ phần mức duy trì đã được xác nhận bằng câu trả lời 'Gần đúng'; khi tăng cân, ước tính đó không thấp hơn ước tính ở cân lúc bắt đầu mục tiêu; sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần (1,0%/tuần khi BMI dưới 20) hai tuần liền, ở mức sàn quá 2 tuần, hoặc BMI dưới 20 mà vẫn giảm cân; BMI dưới 18,5 thì không đặt thâm hụt",
+        "ăn ít hơn mức giữ cân tối đa 25% và 750 kcal, tính trên số lớn hơn giữa lượng calo giữ cân đang dùng và ước tính theo công thức; 500 kcal khi gầy hoặc không giảm cân; ăn thêm tối đa 10%, tính trên số nhỏ hơn giữa hai số đó, trừ phần đã xác nhận bằng 'Gần đúng'; khi tăng cân, ước tính đó không thấp hơn ước tính ở cân lúc bắt đầu mục tiêu; sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần (1,0%/tuần khi BMI dưới 20) hai tuần liền, ở mức sàn quá 2 tuần, hoặc BMI dưới 20 mà vẫn giảm cân; BMI dưới 18,5 thì không cho ăn ít hơn mức giữ cân",
       ),
     ],
   },
   "protein.target": {
     titleVi: "Đạm mỗi ngày",
     bodyVi:
-      "Hôm nay bạn cần khoảng {grams} g đạm ({gPerKg} g/kg). " +
+      "Hôm nay bạn cần khoảng {grams} g đạm ({gPerKg} g cho mỗi kg cân nặng). " +
       "Chia ít nhất 3–4 bữa, mỗi bữa khoảng {perMeal} g. " +
-      "Morton 2018: lợi ích của đạm với cơ khi tập tạ chững lại ở khoảng 1,6 g/kg. " +
-      "Longland 2016: khi thâm hụt nhiều, 2,4 g/kg giữ và tăng khối nạc tốt hơn 1,2 g/kg. " +
-      "Mức của Forge: 1,6 g/kg khi ăn duy trì hoặc dư; 2,0 g/kg khi thâm hụt; 2,4 g/kg khi gầy và đang giảm cân. " +
-      "Mức 2,4 g/kg vượt khuyến nghị dài hạn tối đa 2 g/kg của Viện Dinh dưỡng, nên Forge chỉ dùng nó khi bạn gầy và đang giảm cân. " +
-      "Khi có bệnh thận, mức đạm Forge đưa ra là mức tối đa, không phải mức bắt buộc.",
+      "Theo Morton (2018), khi tập tạ, ăn thêm đạm có lợi cho cơ tới khoảng 1,6 g mỗi kg, sau đó gần như không thêm. " +
+      "Theo Longland (2016), khi ăn ít hơn mức giữ cân nhiều, 2,4 g mỗi kg giữ và tăng cơ tốt hơn 1,2 g mỗi kg. " +
+      "Mức của Forge: 1,6 g mỗi kg khi ăn đủ hoặc ăn thêm; 2,0 g mỗi kg khi ăn ít hơn mức giữ cân; 2,4 g mỗi kg khi gầy và đang giảm cân. " +
+      "Mức 2,4 g mỗi kg cao hơn mức tối đa 2 g mỗi kg mà Viện Dinh dưỡng khuyên cho lâu dài, nên Forge chỉ dùng nó khi bạn gầy và đang giảm cân. " +
+      "Khi có bệnh thận, mức đạm Forge đưa ra là mức tối đa, không phải mức phải ăn đủ.",
     sources: [MORTON_2018, LONGLAND_2016],
   },
   "macros.split": {
     titleVi: "Béo, tinh bột, chất xơ",
     bodyVi:
       "Hôm nay: béo {fat} g, tinh bột {carb} g, chất xơ ít nhất {fiberMin} g, tốt nhất {fiber} g. " +
-      "Theo đồng thuận ACSM/AND/DC (Thomas 2016), tinh bột là nhiên liệu chính cho buổi tập, còn chất béo theo khuyến nghị sức khỏe chung. " +
+      "Theo đồng thuận ACSM/AND/DC (Thomas 2016), tinh bột là nguồn năng lượng chính cho buổi tập, còn chất béo theo khuyến nghị sức khỏe chung. " +
       "Forge đặt béo khoảng 27% năng lượng và ít nhất 0,5 g mỗi kg cân nặng; tinh bột là phần còn lại. " +
       "Chất xơ khoảng 14 g mỗi 1.000 kcal, ít nhất 21 g với nam và 18 g với nữ, hoặc 20 g và 17 g từ 50 tuổi. " +
       "Viện Dinh dưỡng khuyên tinh bột chiếm 50–65% năng lượng; khi ăn nhiều đạm để giảm cân thì phần này thường thấp hơn. " +
-      "Mức béo 27% của Forge cao hơn trần 25% năng lượng mà Viện Dinh dưỡng khuyên.",
+      "Mức béo 27% của Forge cao hơn mức 25% năng lượng mà Viện Dinh dưỡng khuyên.",
     sources: [
       THOMAS_2016,
       forge(
@@ -651,53 +654,54 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "safety.limits": {
     titleVi: "Giới hạn theo sức khỏe",
     bodyVi:
-      "Một số câu trả lời sàng lọc làm Forge đặt giới hạn chặt hơn cho chỉ tiêu ăn. " +
-      "Đang mang thai hoặc cho con bú: Forge không đặt thâm hụt calo. " +
-      "Đang dùng insulin hoặc sulfonylurea: Forge giảm cân tối đa 0,25% cân nặng mỗi tuần. " +
+      "Một số câu trả lời ở phần câu hỏi sức khỏe lúc đầu làm Forge đặt giới hạn chặt hơn cho chỉ tiêu ăn. " +
+      "Đang mang thai hoặc cho con bú: Forge không cho ăn ít hơn mức giữ cân. " +
+      "Đang dùng insulin hoặc thuốc nhóm sulfonylurea: Forge giảm cân tối đa 0,25% cân nặng mỗi tuần. " +
       "Có bệnh thận: Forge giữ đạm tối đa 0,8 g mỗi kg cân nặng. " +
-      "KDIGO 2024: người lớn bệnh thận mạn giai đoạn 3–5 chưa lọc máu nên giữ khoảng 0,8 g đạm mỗi kg. " +
+      "Theo KDIGO 2024, người lớn bệnh thận mạn giai đoạn 3–5 chưa lọc máu nên giữ khoảng 0,8 g đạm mỗi kg. " +
       "Nếu đang lọc máu, hãy theo mức đạm bác sĩ dặn. " +
-      'Xác nhận "Bác sĩ đã đồng ý" lúc sàng lọc chỉ dành cho tập luyện, không gỡ giới hạn khi dùng insulin hoặc sulfonylurea. ' +
+      'Xác nhận "Bác sĩ đã đồng ý" lúc đầu chỉ dành cho tập luyện, không gỡ giới hạn khi dùng insulin hoặc sulfonylurea. ' +
       "Mức phù hợp do bác sĩ quyết định. " +
       "Forge hỗ trợ tập luyện và dinh dưỡng, không thay tư vấn y tế.",
     sources: [
       KDIGO_2024,
       forge(
-        "mang thai hoặc cho con bú: không thâm hụt; insulin/sulfonylurea: giảm tối đa 0,25%/tuần; bệnh thận: đạm tối đa 0,8 g/kg",
+        "mang thai hoặc cho con bú: không ăn ít hơn mức giữ cân; insulin/sulfonylurea: giảm tối đa 0,25%/tuần; bệnh thận: đạm tối đa 0,8 g/kg",
       ),
     ],
   },
   "weight.trend": {
-    titleVi: "Cân nặng xu hướng",
+    titleVi: "Cân nặng trung bình",
     bodyVi:
-      "Cân xu hướng của bạn là {trendKg} kg. " +
+      "Cân nặng trung bình của bạn là {trendKg} kg. " +
       "Hai tuần qua bạn {direction} khoảng {rateKg} kg mỗi tuần. " +
-      "Turicchi 2020: cân dao động khoảng 0,35% trong tuần, tăng cuối tuần và giảm vào ngày thường. " +
-      "Vì vậy Forge làm mượt các lần cân thành cân xu hướng và tính tốc độ theo 14 ngày gần nhất, thay vì nhìn từng lần cân. " +
-      "Số cân lệch nhiều so với xu hướng thì Forge hỏi lại trước khi lưu. " +
+      "Theo Turicchi (2020), cân nặng lên xuống khoảng 0,35% trong tuần: thường tăng cuối tuần và giảm vào ngày thường. " +
+      "Vì vậy Forge lấy trung bình của nhiều lần cân, và tính tốc độ theo 14 ngày gần nhất, thay vì nhìn từng lần cân. " +
+      "Số trung bình đi chậm hơn số trên cân, và không nhảy theo nước hay bữa ăn. " +
+      "Khi bạn nhập một số khác xa trung bình, Forge hỏi lại; nếu bạn xác nhận số đó là thật, Forge tính trung bình lại từ chính số đó. " +
       "Cách cân: buổi sáng, sau khi đi vệ sinh, trước khi ăn, ít nhất 4 ngày mỗi tuần.",
     sources: [
       TURICCHI,
       forge(
-        "làm mượt EMA α = 0,1 từ lần cân thứ 3; tốc độ theo độ dốc 14 ngày; hỏi lại số lệch quá max(2,5 kg; 3%)",
+        "trung bình mỗi ngày lấy 10% số mới, từ lần cân thứ 3; tốc độ theo 14 ngày; hỏi lại số lệch quá 2,5 kg hoặc 3%, lấy số lớn hơn; số đã xác nhận thì tính trung bình lại từ đó",
       ),
     ],
   },
   "checkin.calibrating": {
-    titleVi: "Đang hiệu chỉnh",
+    titleVi: "Forge đang làm quen với cơ thể bạn",
     bodyVi:
-      "Forge chưa chỉnh chỉ tiêu vì chưa đủ dữ liệu cân. " +
+      "Forge chưa chỉnh chỉ tiêu vì chưa đủ số cân. " +
       "Forge bắt đầu chỉnh sớm nhất từ thứ Hai {readyFrom}. " +
       "7 ngày qua có {last7} lần cân; Forge cần ít nhất 4. " +
-      "Cửa sổ có {points} lần cân; Forge cần ít nhất 8. " +
-      "Dữ liệu cân mới trải {spanDays} ngày; Forge cần ít nhất 14. " +
-      "Bhutani 2017: khi ăn uống ổn định, thay đổi cân sau 2 tuần có độ lệch chuẩn khoảng 1,2 kg, và phần lớn là nước và khối nạc. " +
-      "Sau khi chỉ tiêu đổi lớn, Forge bỏ qua 7 ngày cân đầu; nếu bạn ngừng cân quá 7 ngày, Forge đếm lại từ đầu. " +
-      "Đổi mục tiêu thì Forge hiệu chỉnh lại từ đầu.",
+      "Trong các tuần Forge đang xem có {points} lần cân; Forge cần ít nhất 8. " +
+      "Các lần cân mới trải {spanDays} ngày; Forge cần ít nhất 14. " +
+      "Theo Bhutani (2017), khi ăn uống ổn định, cân sau 2 tuần vẫn có thể lệch khoảng 1,2 kg, phần lớn là nước và cơ. " +
+      "Sau khi chỉ tiêu đổi nhiều, Forge bỏ qua 7 ngày cân đầu; nếu bạn ngừng cân quá 7 ngày, Forge đếm lại từ đầu. " +
+      "Khi bạn đổi mục tiêu, hoặc xác nhận một số cân khác xa thường lệ, Forge cũng làm quen lại từ đầu.",
     sources: [
       BHUTANI,
       forge(
-        "chờ đủ 14 ngày cân, ≥ 4 lần cân trong 7 ngày gần nhất và ≥ 8 lần trong cửa sổ; bỏ 7 ngày sau khi chỉ tiêu đổi lớn; khoảng trống > 7 ngày thì bắt đầu lại",
+        "chờ đủ 14 ngày cân, ít nhất 4 lần cân trong 7 ngày gần nhất và 8 lần trong các tuần đang xem; bỏ 7 ngày sau khi chỉ tiêu đổi nhiều; nghỉ cân quá 7 ngày, hoặc xác nhận một số cân khác xa, thì bắt đầu lại",
       ),
     ],
   },
@@ -706,103 +710,107 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Từ thứ Hai, chỉ tiêu đổi từ {from} kcal thành {to} kcal. " +
       "Chỉ tiêu tính lại lệch dưới 50 kcal so với chỉ tiêu cũ nên Forge giữ {kept} kcal. " +
-      "Qua {points} lần cân gần nhất, cân của bạn {direction} khoảng {observedKg} kg mỗi tuần; mức duy trì Forge ước tính là {maintenance} kcal. " +
-      "Hall & Chow 2011: muốn ước chênh lệch năng lượng với khoảng tin cậy 95% dưới 300 kcal/ngày thì phải cân hằng ngày hơn 28 ngày, nên Forge chỉnh từng bước nhỏ. " +
+      "Qua {points} lần cân gần nhất, cân của bạn {direction} khoảng {observedKg} kg mỗi tuần, nên Forge tính lượng calo giữ cân của bạn là {maintenance} kcal. " +
+      "Theo Hall và Chow (2011), muốn biết chắc bạn ăn dư hay thiếu bao nhiêu calo thì phải cân hằng ngày hơn 28 ngày, nên Forge chỉnh từng bước nhỏ. " +
       "Mỗi tuần chỉ tiêu đổi tối đa 150 kcal mỗi ngày, và Forge bỏ qua thay đổi dưới 50 kcal, trừ khi cân lệch cùng chiều hai tuần liền.",
     sources: [
       HALL_CHOW,
       forge(
-        "độ dốc Huber trên cân thô 14–28 ngày; hệ số 0,4; bước tối đa ±150 kcal/ngày mỗi tuần; bỏ qua thay đổi dưới 50 kcal, trừ khi lệch cùng chiều hai tuần liền",
+        "đường thẳng qua các lần cân 14–28 ngày, ít bị một số lạ kéo lệch; mỗi lần chỉnh 40% phần chênh; tối đa ±150 kcal/ngày mỗi tuần; bỏ qua thay đổi dưới 50 kcal, trừ khi lệch cùng chiều hai tuần liền",
       ),
     ],
   },
   "checkin.intake": {
     titleVi: "Ăn so với chỉ tiêu",
     bodyVi:
-      "Forge không có nhật ký ăn, nên khi chỉnh calo Forge coi như bạn ăn gần đúng chỉ tiêu. " +
-      "Thomas 2014 (mô hình): cân thường chững sớm khi lượng ăn thực tế dao động quanh kế hoạch, kể cả khi đã theo khá sát. " +
+      "Forge không dùng các món bạn ghi để chỉnh calo, vì số calo của món chỉ là ước tính. " +
+      "Khi chỉnh, Forge coi như bạn ăn gần đúng chỉ tiêu. " +
+      "Theo mô hình của Thomas (2014), cân thường chững sớm khi lượng ăn thật lên xuống quanh kế hoạch, kể cả khi đã theo khá sát. " +
       // One sentence, so it drops with {intake} on an unanswered (surplus-held) week.
-      "Tuần qua bạn báo đã ăn {intake} chỉ tiêu, nên cân của tuần đó không cho biết mức duy trì thật; Forge giữ chỉ tiêu và không dùng các lần cân của tuần đó để chỉnh. " +
-      'Không trả lời thì Forge coi như gần đúng, trừ một việc: khi mức duy trì học được cao hơn ước tính theo công thức, Forge chỉ cho ăn dư tối đa 10% trên ước tính đó và không nâng mức duy trì quá 15% trên ước tính, cho tới khi bạn trả lời "Gần đúng". ' +
-      "Khi bạn đang tăng cân mà chỉ tiêu dừng ở trần đó, Forge không hạ chỉ tiêu và mời bạn trả lời. " +
+      "Tuần qua bạn báo đã ăn {intake} chỉ tiêu, nên cân của tuần đó không cho biết lượng calo giữ cân thật; Forge giữ chỉ tiêu và không dùng các lần cân của tuần đó để chỉnh. " +
+      'Không trả lời thì Forge coi như gần đúng, trừ một việc: khi số Forge tính từ cân cao hơn ước tính theo công thức, Forge chỉ cho ăn hơn ước tính đó tối đa 10% và không nâng lượng calo giữ cân quá 15% trên ước tính, cho tới khi bạn trả lời "Gần đúng". ' +
+      "Khi bạn đang tăng cân mà chỉ tiêu dừng ở giới hạn đó, Forge không hạ chỉ tiêu và mời bạn trả lời. " +
       "Trả lời thật giúp Forge chỉnh đúng hơn; không có câu trả lời nào là sai.",
     sources: [
       THOMAS_2014,
       forge(
-        "hỏi một chạm mỗi tuần; ăn ít hơn hoặc nhiều hơn chỉ tiêu thì giữ chỉ tiêu và không dùng các lần cân của tuần đó cho các lần chỉnh sau; không trả lời thì coi là gần đúng, trừ trần ăn dư (10% trên ước tính theo công thức, không theo mức duy trì học được) và mép trên (115% ước tính): vượt hai mức đó cần câu trả lời 'Gần đúng'; khi tăng cân mà chỉ tiêu dừng ở trần đó thì không hạ chỉ tiêu và mời trả lời",
+        "hỏi một chạm mỗi tuần; ăn ít hơn hoặc nhiều hơn chỉ tiêu thì giữ chỉ tiêu và không dùng các lần cân của tuần đó cho các lần chỉnh sau; không trả lời thì coi là gần đúng, trừ giới hạn ăn thêm (10% trên ước tính theo công thức) và giới hạn trên (115% ước tính): vượt hai mức đó cần câu trả lời 'Gần đúng'; khi tăng cân mà chỉ tiêu dừng ở giới hạn đó thì không hạ chỉ tiêu và mời trả lời",
       ),
     ],
   },
   "checkin.recheck": {
-    titleVi: "Kiểm tra lại",
+    titleVi: "Xem lại cách ăn và cách cân",
     bodyVi:
-      "Ước tính theo công thức của bạn là {prior} kcal; hiện Forge giữ mức duy trì học được trong khoảng {low}–{high} kcal. " +
-      "Mức duy trì học được đang dừng ở mép {edge} của khoảng này. " +
-      "NNR 2023: nhu cầu của từng người có thể lệch ít nhất 2 MJ, khoảng 480 kcal mỗi ngày, so với công thức. " +
-      "Mức duy trì Forge học từ xu hướng cân chỉ đúng khi bạn ăn gần đúng chỉ tiêu và cân đều. " +
-      'Khoảng Forge cho phép là 85–115% ước tính theo công thức; mép trên được nâng tới mức bạn đã xác nhận bằng "Gần đúng" nếu mức đó cao hơn. ' +
-      "Khi mức học được chạm mép khoảng này, Forge dừng ở mép đó, và chỉ tiêu không bị hạ thêm. " +
-      "Mép dưới luôn giữ, để thâm hụt không quá tay. " +
-      'Mép trên thì khác: tuần nào bạn trả lời "Gần đúng", Forge tin cân của bạn và để mức duy trì vượt mép trên. ' +
+      "Theo công thức, lượng calo giữ cân của bạn khoảng {prior} kcal, và Forge chỉ cho số tính từ cân nằm trong khoảng {low}–{high} kcal. " +
+      "Số Forge tính từ cân của bạn đang dừng ở mép {edge} của khoảng này. " +
+      "Theo NNR 2023, nhu cầu của từng người có thể lệch khoảng 480 kcal mỗi ngày so với công thức. " +
+      "Số Forge tính từ cân chỉ đúng khi bạn ăn gần đúng chỉ tiêu và cân đều. " +
+      'Khoảng Forge cho phép là 85–115% ước tính theo công thức; mép trên được nâng tới số bạn đã xác nhận bằng "Gần đúng" nếu số đó cao hơn. ' +
+      "Khi chạm mép, Forge dừng ở đó, và chỉ tiêu không bị hạ thêm. " +
+      "Mép dưới luôn giữ, để bạn không ăn quá ít. " +
+      'Mép trên thì khác: tuần nào bạn trả lời "Gần đúng", Forge tin số cân của bạn và cho vượt mép trên. ' +
       "Lệch xa như vậy có thể do lượng ăn khác chỉ tiêu, do cân không đều, hoặc do cơ thể bạn khác công thức. " +
-      "Hãy kiểm tra lại: bạn có ăn gần đúng chỉ tiêu không, và có cân buổi sáng ít nhất 4 ngày mỗi tuần không?",
+      "Hãy xem lại: bạn có ăn gần đúng chỉ tiêu không, và có cân buổi sáng ít nhất 4 ngày mỗi tuần không?",
     sources: [
       NNR_2023,
       forge(
-        "mức duy trì học từ cân không dưới 85% ước tính theo công thức; không vượt 115% ước tính, hoặc mức bạn đã xác nhận bằng 'Gần đúng' nếu cao hơn, trừ tuần bạn trả lời 'Gần đúng'; chạm mép thì dừng ở mép, không hạ chỉ tiêu và nhờ kiểm tra lại",
+        "số tính từ cân không dưới 85% ước tính theo công thức; không vượt 115% ước tính, hoặc số bạn đã xác nhận bằng 'Gần đúng' nếu cao hơn, trừ tuần bạn trả lời 'Gần đúng'; chạm mép thì dừng ở mép, không hạ chỉ tiêu và nhờ bạn xem lại",
       ),
     ],
   },
   "progress.weight_band": {
-    titleVi: "Dự báo là một dải",
+    titleVi: "Ước đoán là một khoảng",
     bodyVi:
-      "Theo chỉ tiêu hiện tại, sau {weeks} tuần cân xu hướng có thể nằm trong khoảng {low}–{high} kg. " +
-      "Hall 2011: cân phản ứng chậm với thay đổi năng lượng, khoảng 1 năm mới đi được nửa chặng tới mức ổn định mới. " +
-      "Forge không đưa con số vào một ngày cụ thể. " +
-      "Dải rộng thêm theo thời gian: khoảng 1 kg cộng 0,16 kg mỗi tuần về mỗi phía, và chỉ dự báo tới 12 tuần. " +
-      "Đây là khoảng tham khảo, không phải lời hứa.",
-    sources: [HALL_2011, forge("dải ±(1 kg + 0,16 kg mỗi tuần), chỉ tới 12 tuần")],
+      "Nếu bám chỉ tiêu hiện tại, sau {weeks} tuần cân nặng trung bình có thể nằm trong khoảng {low}–{high} kg. " +
+      "Theo Hall (2011), cân phản ứng chậm với thay đổi ăn uống: khoảng 1 năm mới đi được nửa đường tới mức ổn định mới. " +
+      "Forge không hứa con số vào một ngày cụ thể. " +
+      "Khoảng này rộng dần theo thời gian: thêm khoảng 1 kg cộng 0,16 kg mỗi tuần về mỗi phía, và Forge chỉ đoán tới 12 tuần. " +
+      "Đây là khoảng để tham khảo, không phải lời hứa.",
+    sources: [HALL_2011, forge("khoảng ±(1 kg + 0,16 kg mỗi tuần), chỉ tới 12 tuần")],
   },
   "progress.strength_range": {
     titleVi: "Sức mạnh tăng nhanh cỡ nào?",
     bodyVi:
-      "Với trình độ {level}, dải tham khảo của Forge là {range} mỗi 4 tuần nếu tập đều. " +
-      "Kraemer & Ratamess 2004: sức mạnh tăng khoảng 40% ở người chưa tập, 16–20% ở người đã tập, 10% ở người tập lâu và 2% ở vận động viên ưu tú, trong các nghiên cứu dài từ 4 tuần tới 2 năm; ở các nghiên cứu 11–16 tuần, phần lớn mức tăng nằm trong 4–8 tuần đầu. " +
-      "Dải e1RM mỗi 4 tuần của Forge: mới tập 2–8%, đã tập đều 1–3 năm 1–4%, trên 3 năm 0–1,5%. " +
+      "Với trình độ {level}, sức nâng thường tăng khoảng {range} mỗi 4 tuần nếu tập đều. " +
+      "Theo Kraemer và Ratamess (2004), sức mạnh tăng khoảng 40% ở người chưa tập, 16–20% ở người đã tập, 10% ở người tập lâu và 2% ở vận động viên giỏi, trong các nghiên cứu dài từ 4 tuần tới 2 năm. " +
+      "Ở các nghiên cứu 11–16 tuần, phần lớn mức tăng nằm trong 4–8 tuần đầu. " +
+      "Khoảng của Forge cho sức nâng tối đa (ước tính) mỗi 4 tuần: mới tập 2–8%, đã tập đều 1–3 năm 1–4%, trên 3 năm 0–1,5%. " +
       "Mức tăng khác nhau nhiều giữa người với người.",
     sources: [
       KRAEMER,
-      forge("dải e1RM mỗi 4 tuần: mới tập 2–8%, đã tập đều 1–3 năm 1–4%, trên 3 năm 0–1,5%"),
+      forge(
+        "sức nâng tối đa (ước tính) mỗi 4 tuần: mới tập 2–8%, đã tập đều 1–3 năm 1–4%, trên 3 năm 0–1,5%",
+      ),
     ],
   },
   "progress.e1rm_trend": {
-    titleVi: "Xu hướng e1RM",
+    titleVi: "Sức nâng tối đa (ước tính)",
     bodyVi:
-      "e1RM là mức tạ tối đa ước tính cho 1 lần, tính từ tạ, số lần và RIR (RIR bỏ trống tính như 0). " +
-      "e1RM gần nhất của bạn ở bài {exercise} là khoảng {e1rm} kg. " +
-      "Grgic 2020: 1RM đo lại thường lệch khoảng 4%. " +
-      "Latella 2020: VĐV powerlifting chỉ tăng khoảng 1% mỗi tháng. " +
-      "Vì vậy nên nhìn xu hướng qua nhiều tuần.",
+      "Sức nâng tối đa (ước tính) là mức tạ bạn có thể nâng đúng 1 lần (e1RM), tính từ mức tạ, số lần và số lần còn dư (bỏ trống thì tính như không còn dư). " +
+      "Lần gần nhất, sức nâng tối đa của bạn ở bài {exercise} khoảng {e1rm} kg. " +
+      "Theo Grgic (2020), đo lại sức nâng tối đa thường lệch khoảng 4%. " +
+      "Theo Latella (2020), vận động viên cử tạ sức mạnh chỉ tăng khoảng 1% mỗi tháng. " +
+      "Vì vậy hãy nhìn sức nâng qua nhiều tuần, đừng nhìn một buổi.",
     sources: [GRGIC, LATELLA],
   },
   "progress.lean_gain_range": {
     titleVi: "Tăng cơ nhanh cỡ nào?",
     bodyVi:
       "App không đo được cơ. " +
-      "Benito 2020: các chương trình tập tạ dài trung bình khoảng 10 tuần làm khối cơ nam giới tăng trung bình khoảng 1,5 kg (1,3–1,8). " +
-      "Helms 2023: ở người đã tập, ăn dư nhiều hơn chủ yếu thêm mỡ. " +
+      "Theo Benito (2020), các chương trình tập tạ dài trung bình khoảng 10 tuần làm khối cơ của nam tăng trung bình khoảng 1,5 kg (1,3–1,8). " +
+      "Theo Helms (2023), ở người đã tập, ăn thêm nhiều hơn chủ yếu là thêm mỡ. " +
       "Tốc độ tăng cân mục tiêu của bạn là {rate}% cân nặng mỗi tuần. " +
-      "Theo dõi cả vòng eo và e1RM.",
+      "Hãy theo dõi cả vòng eo và sức nâng tối đa.",
     sources: [BENITO, HELMS_2023],
   },
   "progress.cut_expectation": {
     titleVi: "Giảm cân mà vẫn giữ sức",
     bodyVi:
-      "Murphy 2022: thâm hụt khoảng 500 kcal/ngày làm mất mức tăng khối nạc khi tập tạ, nhưng sức mạnh vẫn tăng tương đương. " +
-      "Garthe 2011: nhóm giảm khoảng 0,7%/tuần tăng khối nạc khoảng 2%, nhóm giảm khoảng 1%/tuần thì không. " +
+      "Theo Murphy (2022), ăn ít hơn mức giữ cân khoảng 500 kcal mỗi ngày làm mất phần cơ tăng thêm khi tập tạ, nhưng sức mạnh vẫn tăng tương đương. " +
+      "Theo Garthe (2011), nhóm giảm khoảng 0,7% cân mỗi tuần vẫn tăng khoảng 2% khối nạc, nhóm giảm khoảng 1% mỗi tuần thì không. " +
       "Tốc độ giảm mục tiêu của bạn là {rate}% cân nặng mỗi tuần. " +
       "Giữ được mức tạ là kết quả tốt. " +
-      "Vì vậy khi bạn đang giảm cân, Forge không giảm tạ hay đổi bài chỉ vì e1RM đi ngang.",
+      "Vì vậy khi bạn đang giảm cân, Forge không giảm tạ hay đổi bài chỉ vì sức nâng đi ngang.",
     sources: [MURPHY, GARTHE_2011],
   },
   "body.measures": {
@@ -826,35 +834,35 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Vòng eo dùng cho tỉ lệ eo/chiều cao, và cùng BMI quyết định Forge có coi bạn là người gầy khi giảm cân hay không.",
     sources: [
       forge(
-        "đo 2–4 tuần một lần, so sánh qua ít nhất 8–12 tuần; hỏi lại khi lệch quá 3 cm so với lần đo trong 35 ngày trước (chưa có lần đo nào thì so với số lúc đăng ký)",
+        "đo 2–4 tuần một lần, so sánh qua ít nhất 8–12 tuần; hỏi lại khi lệch quá 3 cm so với lần đo trong 35 ngày trước (chưa đo lần nào thì so với số đo lúc bắt đầu)",
       ),
     ],
   },
   "checkin.ai_comment": {
     titleVi: "Nhận xét tuần do AI viết",
     bodyVi:
-      "Mọi con số trong check-in tuần do engine của Forge tính, và engine có test. " +
+      "Mọi con số về calo của tuần do Forge tự tính, bằng các quy tắc đã được kiểm tra kỹ. " +
       "AI chỉ diễn đạt lại các con số đó bằng lời; câu nào có số lạ thì bị bỏ. " +
-      "Michie 2009: tự theo dõi đi cùng mục tiêu và phản hồi cho hiệu quả 0,42, so với 0,26 khi không kết hợp. " +
-      "Burke 2022: tin phản hồi tự động gửi hằng ngày không làm giảm cân thêm so với chỉ tự theo dõi, nên Forge chỉ viết một nhận xét mỗi tuần. " +
+      "Theo Michie (2009), tự theo dõi đi kèm mục tiêu và phản hồi giúp nhiều hơn tự theo dõi một mình. " +
+      "Theo Burke (2022), tin nhắn phản hồi tự động mỗi ngày không giúp giảm cân thêm so với chỉ tự theo dõi, nên Forge chỉ viết một nhận xét mỗi tuần. " +
       "Chưa có thử nghiệm nào cho thấy nhận xét do AI viết giúp tập hay ăn tốt hơn. " +
-      "AI hỏng thì thay đổi của tuần vẫn được áp dụng, chỉ thiếu phần nhận xét.",
+      "Nếu AI hỏng, thay đổi của tuần vẫn được áp dụng, chỉ thiếu phần nhận xét.",
     sources: [MICHIE_2009, BURKE_2022],
   },
   "habit.if_then": {
     titleVi: 'Kế hoạch "nếu… thì…"',
     bodyVi:
       'Kế hoạch "nếu… thì…" gắn một việc cụ thể với một tình huống cụ thể, ví dụ "nếu tan làm thì đi thẳng tới phòng tập". ' +
-      "Với vận động, hiệu quả nhỏ đến vừa: d khoảng 0,24–0,31 (Bélanger-Gravel 2013), SMD 0,25 ở nhóm được củng cố kế hoạch (Silva 2018). " +
-      "Có thêm kế hoạch cho trở ngại thì giúp hơn, và kế hoạch được nhắc lại thì giúp hơn. " +
+      "Với việc vận động, cách này giúp ở mức nhỏ đến vừa, theo hai tổng quan (Bélanger-Gravel 2013, Silva 2018). " +
+      "Có thêm kế hoạch cho lúc gặp trở ngại thì giúp hơn, và kế hoạch được nhắc lại thì giúp hơn. " +
       "Vì vậy Forge hiện kế hoạch của bạn mỗi ngày trên Hôm nay.",
     sources: [SILVA_2018, BELANGER_GRAVEL_2013],
   },
   "habit.missed_once": {
     titleVi: "Lỡ một buổi: không sao",
     bodyVi:
-      "Lally 2010: bỏ lỡ một lần không ảnh hưởng đáng kể tới việc hình thành thói quen. " +
-      "Anderberg 2025: áp lực đạt mục tiêu và cảm giác tội lỗi từ app theo dõi ăn uống và tập luyện gắn với triệu chứng rối loạn ăn uống. " +
+      "Theo Lally (2010), lỡ một lần không ảnh hưởng đáng kể tới việc tạo thói quen. " +
+      "Theo Anderberg (2025), áp lực đạt mục tiêu và cảm giác tội lỗi từ app theo dõi ăn uống, tập luyện gắn với dấu hiệu rối loạn ăn uống. " +
       "Vì vậy Forge không phạt, không có ngày đỏ, và chuỗi tuần giữ nguyên. " +
       "Forge chỉ mời bạn tập lại ở ngày tập kế tiếp.",
     sources: [LALLY_2010, ANDERBERG_2025],
@@ -862,20 +870,20 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "habit.never_miss_twice": {
     titleVi: "Đừng bỏ hai lần liền",
     bodyVi:
-      "Milkman 2021 (61.293 hội viên phòng gym, chương trình 4 tuần): cách hiệu quả nhất là thưởng nhỏ để khuyến khích quay lại sau một buổi lỡ. " +
+      "Theo Milkman (2021), với 61.293 hội viên phòng gym trong chương trình 4 tuần, cách hiệu quả nhất là thưởng nhỏ để khuyến khích quay lại sau một buổi lỡ. " +
       'Quy tắc "không bỏ hai lần liền" là quy ước của Forge, chưa có thử nghiệm so sánh trực tiếp. ' +
       "Không cần tập bù; tập lại là đủ.",
     sources: [
       MILKMAN_2021,
       forge(
-        "ngày tập dự kiến: ngày mà nếu không tập thì tụt sau nhịp đều, tức tới hết ngày đó cần min(⌊số buổi mỗi tuần × thứ trong tuần / 7⌋, số buổi − 1) buổi; tuần đạt số buổi − 1 thì không còn ngày lỡ; lỡ hai ngày dự kiến liền thì mời quay lại bằng buổi ngắn, không bù buổi, không phạt",
+        "ngày tập dự kiến: ngày mà nếu không tập thì tuần đó chậm hơn nhịp đều; tuần đã đủ số buổi trừ 1 thì không còn ngày lỡ; lỡ hai ngày dự kiến liền thì mời quay lại bằng buổi ngắn, không bù buổi, không phạt",
       ),
     ],
   },
   "habit.minimum_session": {
     titleVi: "Buổi ngắn vẫn được tính",
     bodyVi:
-      "Iversen 2021: tập tạ gọn thời gian vẫn tăng được sức mạnh và cơ, nếu ưu tiên bài nhiều khớp và mỗi nhóm cơ có tối thiểu khoảng 4 set mỗi tuần. " +
+      "Theo Iversen (2021), tập tạ gọn thời gian vẫn tăng được sức mạnh và cơ, nếu ưu tiên bài nhiều khớp và mỗi nhóm cơ có ít nhất khoảng 4 hiệp mỗi tuần. " +
       "Hôm bận, một buổi 25 phút tốt hơn bỏ hẳn, và vẫn giữ được nhịp. " +
       'Forge rút gọn buổi theo thứ tự ưu tiên bài (xem thẻ "Gọn theo thời gian").',
     sources: [

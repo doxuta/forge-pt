@@ -187,7 +187,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     bodyVi:
       "Iraki 2019 tổng hợp nghiên cứu cho người tập thể hình tự nhiên ở giai đoạn lên cơ: ăn dư khoảng 10–20% và tăng khoảng 0,25–0,5% cân nặng mỗi tuần với người mới và người tập trung bình; người tập lâu năm nên dư ít hơn và tăng chậm hơn. " +
       "Slater 2019 nhận xét rằng chưa ai biết mức dư nào là tối ưu cho tăng cơ, và các con số hay được khuyên chưa từng được kiểm chứng ở người tập tạ. " +
-      "Vì bằng chứng còn ít, Forge chọn phía thận trọng: tăng tối đa 0,5% cân nặng mỗi tuần, 0,25% khi bạn đã tập trên 3 năm, và phần ăn dư không quá 10% mức duy trì. " +
+      "Vì bằng chứng còn ít, Forge chọn phía thận trọng: tăng tối đa 0,5% cân nặng mỗi tuần, 0,25% khi bạn đã tập trên 3 năm, và chỉ ăn hơn mức giữ cân tối đa 10%. " +
       "Mục tiêu là lên cơ đều mà không thêm mỡ nhiều hơn cần thiết.",
     sources: [IRAKI_2019, SLATER_2019],
     readFrom: ["energy.rate"],
@@ -200,7 +200,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Nhóm ăn theo thực đơn dư năng lượng ăn nhiều hơn (khoảng 3.585 so với 2.964 kcal mỗi ngày) và tăng cân nhiều hơn (3,9% so với 1,5%). " +
       "Nhưng mỡ của nhóm này cũng tăng nhiều hơn hẳn (15% so với 3%), trong khi khối nạc tăng như nhau ở hai nhóm. " +
       "Nghĩa là ăn dư quá tay chủ yếu thêm mỡ chứ không thêm cơ. " +
-      "Vì vậy Forge giới hạn phần ăn dư ở 10% mức duy trì và tốc độ tăng ở 0,5% cân nặng mỗi tuần.",
+      "Vì vậy Forge chỉ cho ăn hơn mức giữ cân tối đa 10%, và tăng tối đa 0,5% cân nặng mỗi tuần.",
     sources: [GARTHE_2013],
     readFrom: ["energy.caps"],
   },
@@ -209,12 +209,12 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     titleVi: "Ăn nhiều mà không lên cân",
     bodyVi:
       "Levine 1999 cho 16 người không béo ăn dư 1.000 kcal mỗi ngày trong 8 tuần. " +
-      "Hai phần ba phần tiêu hao tăng thêm đến từ vận động ngoài giờ tập (NEAT): cựa quậy, giữ tư thế, đi lại trong ngày. " +
-      "Lượng mỡ tích thêm chênh nhau tới 10 lần giữa người này với người kia, và ai tăng NEAT nhiều thì ít lên mỡ. " +
+      "Hai phần ba phần calo đốt thêm đến từ vận động ngoài giờ tập: cựa quậy, giữ tư thế, đi lại trong ngày. " +
+      "Lượng mỡ tích thêm chênh nhau tới 10 lần giữa người này với người kia, và ai tự vận động thêm nhiều thì ít lên mỡ. " +
       "Vì vậy, theo Levine, nhu cầu thật của bạn có thể cao hơn công thức. " +
       "Careau 2021 (1.754 người) thấy cơ thể bù lại trung bình 28% năng lượng tiêu cho vận động, và mức bù khác nhau nhiều giữa người với người, nên không công thức nào đoán trước được cho từng người. " +
-      "Forge không đoán thêm mà học mức duy trì từ xu hướng cân: mỗi tuần chỉ tiêu đổi tối đa 150 kcal mỗi ngày, và mức duy trì học được giữ trong khoảng tới 115% ước tính theo công thức. " +
-      'Tuần nào bạn trả lời "Gần đúng" về lượng ăn, Forge tin cân của bạn và cho mức duy trì vượt mép đó. ' +
+      "Forge không đoán thêm mà tính lượng calo giữ cân từ cân nặng của bạn: mỗi tuần chỉ tiêu đổi tối đa 150 kcal mỗi ngày, và số tính từ cân được giữ tới 115% ước tính theo công thức. " +
+      'Tuần nào bạn trả lời "Gần đúng" về lượng ăn, Forge tin cân của bạn và cho lượng calo giữ cân vượt mép đó. ' +
       "Nếu cân vẫn đứng yên, hãy kiểm tra lại: bạn có ăn gần đúng chỉ tiêu và cân ít nhất 4 buổi sáng mỗi tuần không?",
     sources: [LEVINE_1999, CAREAU_2021],
     readFrom: ["checkin.recheck"],
@@ -227,7 +227,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Kreitzman 1992 xét người ăn kiêng rất ít calo: cân thay đổi nhanh lúc đầu phần lớn do glycogen và nước, và khi ăn nhiều tinh bột trở lại thì cân tăng vọt. " +
       "Cùng cơ chế đó, khi bạn bắt đầu ăn dư, nhất là ăn thêm cơm và tinh bột, cân mấy ngày đầu có thể nhảy nhanh. " +
       "Phần nhảy này có thể chủ yếu là glycogen và nước, chưa phải cơ hay mỡ (suy ra từ cơ chế trên, bài không đo ở người ăn dư). " +
-      "Vì vậy Forge nhìn cân xu hướng và tốc độ theo 14 ngày, và sau khi chỉ tiêu đổi lớn thì bỏ qua 7 ngày cân đầu khi chỉnh calo.",
+      "Vì vậy Forge nhìn cân nặng trung bình và tốc độ theo 14 ngày, và sau khi chỉ tiêu đổi nhiều thì bỏ qua 7 ngày cân đầu khi chỉnh calo.",
     sources: [KREITZMAN_1992],
     readFrom: ["weight.trend"],
   },
@@ -239,7 +239,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Barakat 2020 tổng hợp các nghiên cứu cho thấy giảm mỡ và tăng cơ cùng lúc không chỉ xảy ra ở người mới tập hay người thừa cân, mà cả ở người đã tập tạ. " +
       "Hai yếu tố chính là tập tạ có tăng tiến và ăn uống theo bằng chứng; giấc ngủ cũng góp phần. " +
       "Bài cũng lưu ý rằng cách đo thành phần cơ thể có sai số, nên cần đọc từng kết quả thận trọng. " +
-      'Với mục tiêu "Thể trạng đẹp", Forge đặt chỉ tiêu bằng mức duy trì, nên cân gần như đứng yên: hãy theo dõi vòng eo và e1RM thay vì cân. ' +
+      'Với mục tiêu "Thể trạng đẹp", Forge đặt chỉ tiêu bằng lượng calo giữ cân, nên cân gần như đứng yên: hãy theo dõi vòng eo và sức nâng tối đa thay vì cân. ' +
       "Đây là lựa chọn của Forge chứ không phải kết luận của bài: nếu ưu tiên của bạn là lên cơ nhanh hơn, mục tiêu tăng cân với mức ăn dư nhỏ hợp hơn.",
     sources: [BARAKAT_2020],
     readFrom: ["progress.lean_gain_range"],
@@ -248,21 +248,21 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     topicId: "edu.energy.rmr_muscular",
     titleVi: "Công thức tính sai với người nhiều cơ",
     bodyVi:
-      "Jagim 2018 đo mức tiêu hao lúc nghỉ (RMR) của 22 nữ và 28 nam vận động viên rồi so với 5 phương trình hay dùng: cả 5 đều tính thấp hơn số đo thật. " +
-      "O'Neill 2023 gộp 29 nghiên cứu với 1.430 vận động viên và thấy độ chính xác của các phương trình chênh nhau nhiều. " +
+      "Jagim 2018 đo số calo đốt lúc nghỉ của 22 nữ và 28 nam vận động viên rồi so với 5 công thức hay dùng: cả 5 đều tính thấp hơn số đo thật. " +
+      "O'Neill 2023 gộp 29 nghiên cứu với 1.430 vận động viên và thấy độ chính xác của các công thức chênh nhau nhiều. " +
       "Mifflin-St Jeor, công thức Forge dùng để ước tính ban đầu, nằm trong nhóm lệch rõ so với số đo thật ở vận động viên. " +
-      "Không phương trình nào chắc chắn đúng cho từng người. " +
-      "Vì vậy Forge chỉ dùng công thức làm điểm xuất phát, rồi chỉnh mức duy trì theo xu hướng cân mỗi tuần.",
+      "Không công thức nào chắc chắn đúng cho từng người. " +
+      "Vì vậy Forge chỉ dùng công thức làm điểm xuất phát, rồi mỗi tuần chỉnh lượng calo giữ cân theo cân nặng trung bình của bạn.",
     sources: [JAGIM_2018, ONEILL_2023],
     readFrom: ["energy.maintenance"],
   },
   {
     topicId: "edu.energy.how_learned",
-    titleVi: "Forge học mức duy trì từ cân của bạn thế nào",
+    titleVi: "Forge tính lượng calo giữ cân từ cân của bạn thế nào",
     bodyVi:
       "Sanghvi 2015 kiểm tra một mô hình chỉ dùng thông tin ban đầu và các lần cân lặp lại để ước tính thay đổi lượng ăn, trên 140 người ăn giảm calo trong 2 năm (nghiên cứu ở người giảm cân, không phải người tăng cân). " +
       "So với phương pháp chuẩn (nước đánh dấu kép và DXA), trung bình mô hình lệch dưới 40 kcal mỗi ngày, còn từng người lệch khoảng 215 kcal mỗi ngày. " +
-      "Forge dùng cùng ý nhưng đơn giản hơn: lấy chỉ tiêu bạn đã ăn trừ phần năng lượng ứng với độ dốc cân của 28 ngày, rồi mỗi tuần chỉ dịch mức duy trì 40% về phía con số đó. " +
+      "Forge dùng cùng ý nhưng đơn giản hơn: lấy chỉ tiêu bạn đã ăn trừ phần calo ứng với tốc độ thay đổi cân trong 28 ngày, rồi mỗi tuần chỉ dịch lượng calo giữ cân 40% về phía con số đó. " +
       "Từng tuần có thể lệch, nên Forge cần đủ lần cân và không đổi chỉ tiêu quá 150 kcal mỗi tuần.",
     sources: [SANGHVI_2015],
     readFrom: ["checkin.weekly_adjust"],
@@ -273,7 +273,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     bodyVi:
       "Choe 2025 gộp 56 nghiên cứu về Apple Watch: nhịp tim và số bước khá sát, nhưng calo tiêu hao thì kém chính xác; mọi nhóm phân tích đều có sai số trung bình vượt ngưỡng 10% thường coi là đạt. " +
       "Careau 2021 (1.754 người) còn thấy cơ thể bù lại trung bình 28% năng lượng tiêu cho vận động, nên chỉ khoảng 72% số calo đốt thêm thật sự làm tổng tiêu hao trong ngày tăng lên. " +
-      "Mức duy trì của Forge đã tính giờ tập qua hệ số vận động và được chỉnh theo xu hướng cân, nên cộng thêm calo của đồng hồ là đếm trùng. " +
+      "Lượng calo giữ cân của Forge đã tính giờ tập của bạn, và được chỉnh theo cân nặng trung bình, nên cộng thêm calo của đồng hồ là đếm trùng. " +
       "Vì vậy Forge không cộng calo hoạt động của đồng hồ vào chỉ tiêu ăn.",
     sources: [CHOE_2025, CAREAU_2021],
     readFrom: ["energy.maintenance"],
@@ -297,7 +297,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     bodyVi:
       "Schoenfeld 2013 gộp 23 nghiên cứu (525 người) về tăng cơ và 20 nghiên cứu (478 người) về sức mạnh. " +
       "Khi gộp đơn giản, ăn đạm quanh buổi tập có vẻ giúp tăng cơ ở mức nhỏ đến vừa. " +
-      "Nhưng khi tính cả các yếu tố khác, nhất là tổng lượng đạm, thì không còn khác biệt về tăng cơ lẫn sức mạnh; với tăng cơ, tổng đạm cả ngày là yếu tố dự báo mạnh nhất. " +
+      "Nhưng khi tính cả các yếu tố khác, nhất là tổng lượng đạm, thì không còn khác biệt về tăng cơ lẫn sức mạnh; với tăng cơ, tổng đạm cả ngày mới là điều quan trọng nhất. " +
       "Vì vậy không cần vội ăn đạm ngay khi tập xong. " +
       "Ăn đủ chỉ tiêu đạm của ngày mới là điều quan trọng.",
     sources: [SCHOENFELD_2013_TIMING],
@@ -309,7 +309,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     bodyVi:
       "Có. Chỉ tiêu đạm của Forge là tổng lượng đạm trong ngày, nên đạm trong cơm vẫn được tính. " +
       "Nhưng chất lượng đạm, tức đủ các axit amin thiết yếu và tiêu hóa được bao nhiêu, khác nhau giữa các loại thực phẩm. " +
-      "Han 2019 đo điểm chất lượng đạm DIAAS của 9 loại ngũ cốc nấu chín (thí nghiệm trên chuột): gạo trắng được 37, gạo lứt 42, cao nhất là kiều mạch 68. " +
+      "Han 2019 chấm điểm chất lượng đạm của 9 loại ngũ cốc nấu chín (thí nghiệm trên chuột): gạo trắng được 37, gạo lứt 42, cao nhất là kiều mạch 68. " +
       "Vì vậy đừng để cơm gánh phần lớn chỉ tiêu đạm: mỗi bữa nên có thêm thịt, cá, trứng, sữa hoặc đậu.",
     sources: [HAN_2019],
     readFrom: ["protein.target"],
@@ -319,10 +319,10 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     titleVi: "Ăn nhiều đạm có hại thận?",
     bodyVi:
       "Devries 2018 gộp 28 nghiên cứu (1.358 người lớn không có bệnh thận), so chế độ nhiều đạm (từ 1,5 g/kg mỗi ngày) với chế độ đạm thường hoặc ít. " +
-      "Sau can thiệp, mức lọc cầu thận (GFR) ở nhóm nhiều đạm nhỉnh hơn một chút, nhưng mức thay đổi GFR không khác giữa hai nhóm. " +
+      "Sau nghiên cứu, mức lọc của thận ở nhóm nhiều đạm nhỉnh hơn một chút, nhưng mức thay đổi không khác giữa hai nhóm. " +
       "Kết luận của bài: ở người lớn khỏe mạnh, ăn nhiều đạm không làm hại chức năng thận. " +
       "Điều này không áp dụng cho người đã có bệnh thận. " +
-      "Khi bạn khai có bệnh thận lúc sàng lọc, Forge giữ đạm tối đa 0,8 g/kg, và mức phù hợp do bác sĩ quyết định.",
+      "Khi bạn khai có bệnh thận ở phần câu hỏi sức khỏe lúc đầu, Forge giữ đạm tối đa 0,8 g/kg, và mức phù hợp do bác sĩ quyết định.",
     sources: [DEVRIES_2018],
     readFrom: ["protein.target"],
   },
@@ -368,7 +368,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Simpson & Mazzeo 2017 khảo sát 493 sinh viên: người dùng app đếm calo lo lắng về ăn uống và kiêng khem nhiều hơn; đây là khảo sát một thời điểm nên chưa biết cái nào gây ra cái nào. " +
       "Roth 2024 gộp 9 nghiên cứu (13.507 người) và không thấy việc tự theo dõi cân nặng hay ăn uống đi kèm triệu chứng rối loạn ăn uống ở người bình thường; các tác giả cho rằng yếu tố riêng của từng người quyết định ai bị ảnh hưởng. " +
       'Vì vậy với đa số, nhìn số không có hại; nhưng nếu số calo hay số cân làm bạn căng thẳng, hãy bấm "Ẩn số". ' +
-      "Khi ẩn, số calo, đạm, béo, tinh bột và cân được ẩn đi, còn chỉ tiêu, check-in tuần và buổi tập vẫn chạy như cũ. " +
+      "Khi ẩn, số calo, đạm, béo, tinh bột và cân được ẩn đi, còn chỉ tiêu, việc chỉnh calo mỗi tuần và buổi tập vẫn chạy như cũ. " +
       "Số sức mạnh vẫn hiện vì đó không phải số cơ thể. " +
       "Lựa chọn này được nhớ trên máy bạn đang dùng.",
     sources: [SIMPSON_2017, ROTH_2024],
@@ -378,12 +378,12 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     titleVi: "Cân mỗi ngày để làm gì",
     bodyVi:
       "Lý do chính Forge mời bạn cân mỗi sáng là để lọc nhiễu: cân dao động từ ngày này sang ngày khác theo nước và thức ăn trong người, nên một lần cân riêng lẻ nói được rất ít. " +
-      "Càng nhiều lần cân, cân xu hướng càng sát thực tế; Forge cần ít nhất 4 lần cân trong 7 ngày trước thứ Hai để chỉnh calo của tuần. " +
+      "Càng nhiều lần cân, cân nặng trung bình càng sát thực tế; Forge cần ít nhất 4 lần cân trong 7 ngày trước thứ Hai để chỉnh calo của tuần. " +
       "Bằng chứng về cân đều đặn đến từ người giảm cân. " +
       "Zheng 2015 tổng hợp 17 nghiên cứu ở người lớn đang điều trị giảm cân: cân đều đi kèm giảm được nhiều cân hơn, và không đi kèm trầm cảm hay lo âu. " +
       "Vuorinen 2021 theo dõi 9.768 người dùng cân thông minh: trung bình họ cân 2,8 lần mỗi tuần, và cân nhiều ngày hơn chỉ liên quan yếu với giảm cân (r = −0,111). " +
       "Đây là nghiên cứu về giảm và giữ cân, không nói gì về lên cơ. " +
-      "Với bạn, cân đều là để Forge thấy xu hướng thật và chỉnh calo đúng hướng; quên vài ngày cũng không sao.",
+      "Với bạn, cân đều là để Forge thấy cân nặng đang đi về đâu và chỉnh calo đúng hướng; quên vài ngày cũng không sao.",
     sources: [ZHENG_2015, VUORINEN_2021],
     readFrom: ["weight.trend"],
   },
@@ -394,7 +394,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Orsama 2014 theo dõi cân mỗi ngày của 80 người lớn (4.657 lần cân): cân thường cao nhất vào Chủ nhật và thứ Hai, rồi giảm dần trong tuần; tăng bắt đầu từ thứ Bảy, giảm bắt đầu từ thứ Ba. " +
       "Kiểu dao động này rõ nhất ở người giảm hoặc giữ cân và yếu nhất ở người tăng cân chậm. " +
       "Tác giả khuyên coi chênh lệch giữa cuối tuần và ngày thường là bình thường, không phải dấu hiệu tăng cân. " +
-      "Vì vậy Forge chỉnh calo theo xu hướng cân của 28 ngày chứ không theo một lần cân.",
+      "Vì vậy Forge chỉnh calo theo cân nặng của 28 ngày chứ không theo một lần cân.",
     sources: [ORSAMA_2014],
     readFrom: ["weight.trend"],
   },
@@ -406,7 +406,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Có một liên quan xấu nhỏ với một số mặt tâm lý như lòng tự trọng, và ở một số người ảnh hưởng có thể nặng hơn. " +
       "Roth 2024 gộp 9 nghiên cứu (13.507 người) cũng không thấy việc theo dõi cân nặng đi kèm triệu chứng rối loạn ăn uống ở mức chung; ai bị ảnh hưởng là tùy từng người. " +
       "Vậy với đa số, cân đều không làm tâm trạng tệ đi, nhưng không phải ai cũng vậy. " +
-      'Nếu nhìn số cân làm bạn thấy nặng nề, hãy bật "Ẩn số": số cân được ẩn đi, còn cân xu hướng và check-in tuần vẫn chạy.',
+      'Nếu nhìn số cân làm bạn thấy nặng nề, hãy bật "Ẩn số": số cân được ẩn đi, còn cân nặng trung bình và việc chỉnh calo mỗi tuần vẫn chạy như cũ.',
     sources: [BENN_2016, ROTH_2024],
     readFrom: ["weight.trend"],
   },
@@ -450,7 +450,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     titleVi: "Giờ ngủ đều",
     bodyVi:
       "Windred 2024 dùng dữ liệu vòng đeo tay của 60.977 người trong UK Biobank (tuổi trung bình 62,8) để chấm độ đều của giờ ngủ và giờ dậy. " +
-      "Sau trung bình 6,3 năm theo dõi, các nhóm ngủ đều hơn có nguy cơ tử vong thấp hơn 20–48% so với nhóm ngủ thất thường nhất, và độ đều dự báo tốt hơn số giờ ngủ. " +
+      "Sau trung bình 6,3 năm theo dõi, các nhóm ngủ đều hơn có nguy cơ tử vong thấp hơn 20–48% so với nhóm ngủ thất thường nhất, và ngủ đều cho biết nhiều hơn số giờ ngủ. " +
       "Đây là nghiên cứu quan sát ở người phần lớn đã lớn tuổi, chưa chứng minh ngủ đều gây ra kết quả đó. " +
       "Lời khuyên chung: cố đi ngủ và thức dậy vào giờ gần giống nhau mỗi ngày, kể cả cuối tuần. " +
       "Forge không đo giấc ngủ của bạn.",

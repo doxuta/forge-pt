@@ -36,7 +36,7 @@ const profileBody = (year: number) =>
     goal: z.enum(["gain", "lose", "recomp"]),
     ratePctPerWeek: z.number().min(0).max(1),
     level: z.enum(["novice", "intermediate", "advanced"]),
-    daysPerWeek: z.literal([4, 5], { error: "Phần 1 chỉ hỗ trợ 4 hoặc 5 buổi/tuần" }),
+    daysPerWeek: z.literal([4, 5], { error: "Forge hiện chỉ có giáo án 4 hoặc 5 buổi mỗi tuần" }),
     minutesPerSession: z.literal([45, 60, 75, 90]),
     preferredTime: z
       .string()
