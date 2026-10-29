@@ -74,7 +74,7 @@ export function FinishSheet({
   return (
     <ModalSheet label="Kết thúc buổi" onClose={onClose}>
       <div className="max-h-[85vh] overflow-y-auto">
-        <SheetTitle>Kết thúc buổi</SheetTitle>
+        <SheetTitle onClose={onClose}>Kết thúc buổi</SheetTitle>
         {records.length > 0 && (
           <section className="px-4 pt-4">
             <h3 className="font-semibold">Kỷ lục buổi này</h3>
@@ -116,9 +116,6 @@ export function FinishSheet({
               Không lưu được buổi tập. Thử lại.
             </p>
           )}
-          <Button rounded clear onClick={onClose}>
-            Quay lại
-          </Button>
         </Block>
       </div>
     </ModalSheet>

@@ -16,8 +16,8 @@ export function StepNav({
       <Button large rounded type="submit" disabled={disabled}>
         {label}
       </Button>
-      <Link to={back} className="mt-4 block py-2 text-center text-ink">
-        Quay lại
+      <Link to={back} className="mt-2 block min-h-11 py-2 text-center t-body text-ink">
+        Bước trước
       </Link>
     </Block>
   );

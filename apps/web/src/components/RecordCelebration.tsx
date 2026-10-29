@@ -1,8 +1,8 @@
 import { exerciseById } from "@forge/content";
 import { formatNumberVi } from "@forge/engine";
-import { Button } from "konsta/react";
 import { useEffect } from "react";
 import type { SessionRecord } from "../data/db.ts";
+import { XIcon } from "./icons.tsx";
 
 const SHOW_MS = 6000;
 
@@ -44,17 +44,16 @@ export function RecordCelebration({ text, onClose }: { text: string | null; onCl
       className="pointer-events-none fixed inset-x-0 top-[calc(0.5rem+env(safe-area-inset-top))] z-20 px-4"
     >
       {text !== null && (
-        <div className="flex items-center gap-2 rounded-2xl border-2 border-ink bg-card px-3 py-1 shadow-lg record-pop">
+        <div className="glass flex min-h-12 items-center gap-2 rounded-full py-1 pr-1 pl-5 record-pop">
           <p className="flex-1 t-sub font-semibold">{text}</p>
-          <Button
-            rounded
-            clear
-            inline
-            className="pointer-events-auto min-h-11 shrink-0"
+          <button
+            type="button"
+            aria-label="Đóng"
+            className="pointer-events-auto flex size-11 shrink-0 items-center justify-center text-text-2"
             onClick={onClose}
           >
-            Đóng
-          </Button>
+            <XIcon className="size-5" />
+          </button>
         </div>
       )}
     </div>

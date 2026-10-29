@@ -1,4 +1,5 @@
-import { List, ListItem, Radio } from "konsta/react";
+import { List, ListItem } from "konsta/react";
+import { CheckIcon } from "../icons.tsx";
 
 type Props<T extends string | number> = {
   legend: string;
@@ -9,8 +10,9 @@ type Props<T extends string | number> = {
 };
 
 /**
- * A radio group named by its legend, so every question keeps its own "Có"/"Không" apart.
- * Radio renders as a div inside ListItem's <label>, which gives each input its accessible name.
+ * A radio group named by its legend, so every question keeps its own "Có"/"Không" apart. As an
+ * iOS selection list: the whole row is the label, the radio itself is visually hidden, and the
+ * picked row carries a tint checkmark on the right.
  */
 export function Choice<T extends string | number>({
   legend,
@@ -21,22 +23,24 @@ export function Choice<T extends string | number>({
 }: Props<T>) {
   return (
     <fieldset>
-      <legend className="px-4 pt-6 pb-1 font-semibold">{legend}</legend>
-      <List strong inset className="mt-2">
+      <legend className="px-[calc(var(--margin)+16px)] pt-8 t-head text-text-2">{legend}</legend>
+      <List strong inset dividers className="mt-2 mb-0!">
         {options.map(([v, label]) => (
           <ListItem
             key={v}
             label
             title={label}
             media={
-              <Radio
-                component="div"
+              <input
+                type="radio"
+                className="sr-only"
                 name={name}
                 value={String(v)}
                 checked={value === v}
                 onChange={() => onChange(v)}
               />
             }
+            after={value === v ? <CheckIcon className="size-5 text-ink" /> : undefined}
           />
         ))}
       </List>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { XIcon } from "./icons.tsx";
 
 const BOX =
   "glass pointer-events-auto flex min-h-12 items-center justify-between gap-3 rounded-full py-1 pr-2 pl-5 t-sub text-text";
@@ -36,8 +37,13 @@ export function UpdatePrompt({
       {offlineReady && (
         <div role="status" className={BOX}>
           <span>Đã sẵn sàng dùng offline</span>
-          <button type="button" onClick={onDismissOfflineReady} className={ACTION}>
-            Đóng
+          <button
+            type="button"
+            aria-label="Đóng"
+            onClick={onDismissOfflineReady}
+            className="flex size-11 shrink-0 items-center justify-center text-text-2"
+          >
+            <XIcon className="size-5" />
           </button>
         </div>
       )}

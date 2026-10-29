@@ -1,6 +1,6 @@
 import { Block, Button } from "konsta/react";
 import { useState } from "react";
-import { ModalSheet } from "./ModalSheet.tsx";
+import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 
 /** "Dừng khẩn cấp": safety message, a 115 call link, and an immediate end with no effort question. */
 export function EmergencyStop({ onStop }: { onStop: () => Promise<void> }) {
@@ -23,6 +23,7 @@ export function EmergencyStop({ onStop }: { onStop: () => Promise<void> }) {
       </Button>
       {open && (
         <ModalSheet label="Dừng khẩn cấp" onClose={() => setOpen(false)}>
+          <SheetTitle onClose={() => setOpen(false)}>Dừng khẩn cấp</SheetTitle>
           <Block className="space-y-3">
             <p className="t-title3">
               Dừng tập ngay. Nếu đau ngực, khó thở hoặc chóng mặt, gọi 115.
@@ -48,9 +49,6 @@ export function EmergencyStop({ onStop }: { onStop: () => Promise<void> }) {
                 Không dừng được buổi tập. Thử lại.
               </p>
             )}
-            <Button rounded clear onClick={() => setOpen(false)}>
-              Quay lại
-            </Button>
           </Block>
         </ModalSheet>
       )}
