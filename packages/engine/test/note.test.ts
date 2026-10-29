@@ -84,6 +84,8 @@ const VIEW: TodayTargets = {
   reasons: [],
   day: "2026-11-02",
   weighIn: null,
+  lastWeighIn: null,
+  recentWeighIns: [],
   trendKg: 79.1,
   rateKgPerWeek: -0.4,
   intake: { week: "2026-10-26", answer: null },

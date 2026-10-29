@@ -9,6 +9,7 @@ import {
   weighIns,
 } from "@forge/db";
 import {
+  accepted,
   addDays,
   ageFrom,
   bodyChangeRecord,
@@ -36,6 +37,8 @@ import { HTTPException } from "hono/http-exception";
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
 const round2 = (x: number) => Math.round(x * 100) / 100;
+// Days of weigh-ins behind Hôm nay's small weight line.
+const RECENT_DAYS = 30;
 
 type TargetRow = typeof energyTargets.$inferSelect;
 
@@ -212,10 +215,13 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
           : {}),
       },
     });
+  const monthAgo = addDays(s.today, -(RECENT_DAYS - 1));
   return {
     ...view,
     day: s.today,
     weighIn: s.weighIns.find((w) => w.day === s.today) ?? null,
+    lastWeighIn: s.weighIns.at(-1) ?? null, // read ordered by day
+    recentWeighIns: accepted(s.weighIns).filter((w) => w.day >= monthAgo),
     trendKg,
     rateKgPerWeek,
     intake: asked ? { week, answer: s.intake[week] ?? null } : null,
@@ -223,10 +229,12 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
 }
 
 /**
- * Called by PUT /api/profile when sex, birth year, height or job changed. Until weigh-ins have
- * taught Forge a maintenance, today's target restarts from the new body, as a goal change does; a
- * learned one is kept (the caps and the ±15 % band read the new body on every request anyway). No
- * rows yet: nothing to do, the first request starts from the saved body.
+ * Called by PUT /api/profile when sex, birth year, height or job changed, and by POST
+ * /api/weigh-ins when a weigh-in is confirmed as a real jump (or such a day is edited). Until
+ * weigh-ins have taught Forge a maintenance, today's target restarts from the new body, as a goal
+ * change does; a learned one is kept (the caps and the ±15 % band read the new body on every
+ * request anyway, and the check-in window restarts at the jump). No rows yet: nothing to do, the
+ * first request starts from the saved body.
  */
 export async function rebaseTargets(db: DbOrTx, userId: string, now: Date): Promise<void> {
   const s = await readState(db, userId, now);

@@ -16,7 +16,7 @@ import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { readBody } from "../http/body.ts";
-import { answerIntake, loadTargets, undoThisWeek } from "../nutrition/targets.ts";
+import { answerIntake, loadTargets, rebaseTargets, undoThisWeek } from "../nutrition/targets.ts";
 
 const kgMessage = "Cân nặng phải từ 30 đến 250 kg";
 const cmMessage = "Vòng eo phải từ 10 đến 300 cm";
@@ -57,16 +57,24 @@ export function nutritionRoutes(deps: AppDeps) {
           .where(eq(weighIns.userId, userId)),
       ]);
       if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
-      const day = localDate(now());
+      const at = now();
+      const day = localDate(at);
       const refKg = outlierRef(all, day, profile.weightKg);
       const { kg, confirm } = body.data;
       const status = isOutlier(kg, refKg) ? (confirm ? "confirmed" : "excluded") : "ok";
-      const [weighIn] = await db
-        .insert(weighIns)
-        .values({ userId, day, kg, status })
-        .onConflictDoUpdate({ target: [weighIns.userId, weighIns.day], set: { kg, status } })
-        .returning({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status });
-      return c.json({ weighIn: weighIn as WeighIn, refKg: round1(refKg) });
+      const wasConfirmed = all.some((w) => w.day === day && w.status === "confirmed");
+      // One transaction: a confirmed jump (or an edit of one) restarts the target from the new
+      // weight like a body edit, and a weigh-in saved without it would never be noticed again.
+      const weighIn = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(weighIns)
+          .values({ userId, day, kg, status })
+          .onConflictDoUpdate({ target: [weighIns.userId, weighIns.day], set: { kg, status } })
+          .returning({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status });
+        if (status === "confirmed" || wasConfirmed) await rebaseTargets(tx, userId, at);
+        return row as WeighIn;
+      });
+      return c.json({ weighIn, refKg: round1(refKg) });
     })
     .put("/intake", requireUser(deps), requireNotBlocked(deps), async (c) => {
       const body = await readBody(c, intakeBody);

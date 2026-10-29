@@ -66,6 +66,10 @@ export interface TargetsView {
 export interface TodayTargets extends TargetsView {
   day: string;
   weighIn: WeighIn | null;
+  /** The newest weigh-in whatever its status (an excluded one too): the number the user last typed. */
+  lastWeighIn: WeighIn | null;
+  /** The weigh-ins that count from the last 30 days, oldest first: Hôm nay's small weight line. */
+  recentWeighIns: WeighIn[];
   trendKg: number | null;
   rateKgPerWeek: number | null;
   /** Last week's self-report (week = its Monday); null while the question is not asked (Task 8). */

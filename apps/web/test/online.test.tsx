@@ -27,6 +27,8 @@ const TARGETS: TodayTargets = {
   surplusHeld: false,
   warnings: [],
   weighIn: null,
+  lastWeighIn: null,
+  recentWeighIns: [],
   trendKg: null,
   rateKgPerWeek: null,
   intake: null,

@@ -29,6 +29,8 @@ const TARGETS: TodayTargets = {
   surplusHeld: false,
   warnings: [],
   weighIn: null,
+  lastWeighIn: null,
+  recentWeighIns: [],
   trendKg: null,
   rateKgPerWeek: null,
   intake: null,
@@ -89,6 +91,8 @@ it("caps protein for kidney disease and shows today's weight and the trend", asy
       ...TARGETS,
       macros: { ...TARGETS.macros, proteinGPerKg: 0.8, proteinG: 56, fiberG: 21 },
       weighIn: { day: "2026-11-02", kg: 70.5, status: "excluded" },
+      lastWeighIn: { day: "2026-11-02", kg: 70.5, status: "excluded" },
+      recentWeighIns: [],
       trendKg: 79.6,
     },
   ]);
@@ -315,6 +319,8 @@ it("hides the user's own calorie and kg numbers, also inside Vì sao", async () 
       ...TARGETS,
       weekChange: { fromKcal: 2360, toKcal: 2240, undone: false },
       weighIn: { day: "2026-11-02", kg: 79.6, status: "ok" },
+      lastWeighIn: { day: "2026-11-02", kg: 79.6, status: "ok" },
+      recentWeighIns: [{ day: "2026-11-02", kg: 79.6, status: "ok" }],
       trendKg: 79.4,
     },
   ]);

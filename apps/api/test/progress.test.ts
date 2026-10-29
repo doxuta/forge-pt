@@ -10,6 +10,7 @@ import {
   type WeekStreak,
 } from "@forge/engine";
 import { describe, expect, it } from "vitest";
+import type { Stats } from "../src/routes/progress.ts";
 import { adjustedOn1123, seedDays, USER_A } from "./part2-fixtures.ts";
 import { authed, setupApp } from "./utils.ts";
 
@@ -175,6 +176,7 @@ describe("GET /api/stats", () => {
       weekTarget: 3,
       totalDone: 4,
       habit: expect.objectContaining({ missState: expect.any(String) }),
+      days: expect.any(Array),
     });
   });
 
@@ -189,7 +191,59 @@ describe("GET /api/stats", () => {
       weekTarget: 3,
       totalDone: 0,
       habit: expect.objectContaining({ missState: expect.any(String) }),
+      days: expect.any(Array),
     });
+  });
+
+  it("adds up this week's minutes per day, Monday first: finished sessions and sports", async () => {
+    const env = await setupApp(NOW);
+    const u = await member(env);
+    await train(u, day("10-23"), "done"); // last week
+    const S = crypto.randomUUID();
+    const ops = [
+      // Tuesday 18:00–18:52 (+07)
+      {
+        op: "session.start",
+        id: S,
+        slotKey: "lower_a",
+        templateKey: "ul4",
+        plan,
+        startedAt: "2026-10-27T11:00:00.000Z",
+      },
+      {
+        op: "session.finish",
+        id: S,
+        finishedAt: "2026-10-27T11:52:00.000Z",
+        srpe: 7,
+        feeling: "ok",
+        jointPain: false,
+      },
+      // Monday: 90 minutes of football at 19:00, and 20 minutes of running at 06:30 (+07)
+      {
+        op: "sport.log",
+        id: crypto.randomUUID(),
+        kind: "football",
+        startedAt: "2026-10-26T12:00:00.000Z",
+        durationMin: 90,
+        srpe: 8,
+        outdoor: true,
+      },
+      {
+        op: "sport.log",
+        id: crypto.randomUUID(),
+        kind: "run",
+        startedAt: "2026-10-25T23:30:00.000Z",
+        durationMin: 20,
+        srpe: 5,
+        outdoor: true,
+      },
+    ];
+    expect((await u.post("/api/sync", { ops })).status).toBe(200);
+    await train(u, day("10-28"), "open"); // not finished: no minutes yet
+    const { days } = (await (await u.get("/api/stats")).json()) as Stats;
+    expect(days).toEqual(
+      [110, 52, 0, 0, 0, 0, 0].map((minutes, i) => ({ day: addDays("2026-10-26", i), minutes })),
+    );
   });
 
   it("does not count another user's sessions", async () => {

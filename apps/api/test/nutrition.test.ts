@@ -1,5 +1,5 @@
 import { energyTargets, intakeReports, profiles, screenings, waistLogs, weighIns } from "@forge/db";
-import type { TodayTargets, WeighIn } from "@forge/engine";
+import { addDays, type TodayTargets, type WeighIn } from "@forge/engine";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { adjustedOn1123, seedDays, USER_A } from "./part2-fixtures.ts";
@@ -311,6 +311,96 @@ describe("POST /api/weigh-ins", () => {
     const confirmed = await u.post("/api/weigh-ins", { kg: 70.5, confirm: true });
     expect(((await confirmed.json()) as WeighInRes).weighIn.status).toBe("confirmed");
     expect((await targets(await u.get(TODAY))).weighIn?.status).toBe("confirmed");
+  });
+
+  it("restarts a formula-only target from a jump the user confirms, and shows the number typed", async () => {
+    // The owner's case: six weigh-ins near 70 kg, then 56 kg confirmed as real.
+    const near70 = { ...USER_A, weightKg: 70 };
+    const { db, clock, u } = await member(START, near70);
+    await db.insert(weighIns).values(
+      [70.2, 69.8, 70, 69.6, 69.9, 69.7].map((kg, i) => ({
+        userId: u.userId,
+        day: addDays("2026-10-27", i),
+        kg,
+        status: "ok" as const,
+      })),
+    );
+    const before = await targets(await u.get(TODAY));
+    expect(before.trendKg).toBe(69.9);
+    const asked = (await (await u.post("/api/weigh-ins", { kg: 56 })).json()) as WeighInRes;
+    expect(asked).toEqual({
+      weighIn: { day: "2026-11-02", kg: 56, status: "excluded" },
+      refKg: 69.9,
+    });
+    // Not counted yet: the average stays, but the number typed is what the screen shows first.
+    const waiting = await targets(await u.get(TODAY));
+    expect(waiting).toMatchObject({ trendKg: 69.9, lastWeighIn: asked.weighIn });
+    expect(waiting.recentWeighIns.map((w) => w.kg)).toEqual([70.2, 69.8, 70, 69.6, 69.9, 69.7]);
+
+    await u.post("/api/weigh-ins", { kg: 56, confirm: true });
+    const after = await targets(await u.get(TODAY));
+    const confirmed = { day: "2026-11-02", kg: 56, status: "confirmed" };
+    expect(after).toMatchObject({ trendKg: 56, weighIn: confirmed, lastWeighIn: confirmed });
+    expect(after.recentWeighIns.at(-1)).toEqual(confirmed);
+    // Like a body edit: the target restarts from 56 kg, as a member who started at 56 kg would.
+    const fresh = await targets(
+      await (await member(START, { ...near70, weightKg: 56 })).u.get(TODAY),
+    );
+    // (BMI 18,3 at 56 kg: no deficit any more, so the target goes up, not down.)
+    expect(after.targetKcal).toBe(fresh.targetKcal);
+    expect(after.maintenanceKcal).toBe(fresh.maintenanceKcal);
+    expect(after.macros).toEqual(fresh.macros);
+    const changes = (await targetRows(db, u.userId)).filter((r) => r.kind === "goal_change");
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({
+      effectiveFrom: "2026-11-02",
+      largeChangeDay: "2026-11-02",
+      prevTargetKcal: before.targetKcal,
+      inputs: { weightKg: 56 },
+    });
+
+    // Next morning 56,2 kg is close to the new average: saved without a question.
+    clock.now = new Date("2026-11-03T01:00:00Z");
+    const next = (await (await u.post("/api/weigh-ins", { kg: 56.2 })).json()) as WeighInRes;
+    expect(next).toEqual({ weighIn: { day: "2026-11-03", kg: 56.2, status: "ok" }, refKg: 56 });
+  });
+
+  it("recomputes from the weight again when a confirmed day is edited back", async () => {
+    const near70 = { ...USER_A, weightKg: 70 };
+    const { db, u } = await member(START, near70);
+    await db.insert(weighIns).values(
+      [70.2, 69.8, 70, 69.6, 69.9, 69.7].map((kg, i) => ({
+        userId: u.userId,
+        day: addDays("2026-10-27", i),
+        kg,
+        status: "ok" as const,
+      })),
+    );
+    const before = await targets(await u.get(TODAY));
+    await u.post("/api/weigh-ins", { kg: 56, confirm: true });
+    const edited = (await (await u.post("/api/weigh-ins", { kg: 69.8 })).json()) as WeighInRes;
+    expect(edited.weighIn.status).toBe("ok");
+    const after = await targets(await u.get(TODAY));
+    expect(after.trendKg).toBe(69.9);
+    // From today's average (69,9 kg with the edited day), so within a rounding step of the start.
+    expect(Math.abs(after.targetKcal - before.targetKcal)).toBeLessThanOrEqual(10);
+    const changes = (await targetRows(db, u.userId)).filter((r) => r.kind === "goal_change");
+    expect(changes).toHaveLength(1); // rewritten in place, one row a day
+    expect(Number(changes[0]?.inputs.weightKg)).toBeCloseTo(69.9, 1);
+  });
+
+  it("keeps a learned maintenance when a jump is confirmed: only the average starts again", async () => {
+    const { db, u } = await adjustedOn1123();
+    const learned = await targets(await u.get(TODAY));
+    const rows = await targetRows(db, u.userId);
+    await u.post("/api/weigh-ins", { kg: 66, confirm: true });
+    expect(await targetRows(db, u.userId)).toEqual(rows);
+    const after = await targets(await u.get(TODAY));
+    expect(after).toMatchObject({
+      maintenanceKcal: learned.maintenanceKcal,
+      trendKg: 66,
+      lastWeighIn: { day: "2026-11-23", kg: 66, status: "confirmed" },
+    });
   });
 
   it("rejects weights outside 30–250 kg", async () => {

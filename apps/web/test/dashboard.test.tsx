@@ -54,6 +54,8 @@ const TARGETS: TodayTargets = {
   surplusHeld: false,
   warnings: [],
   weighIn: { day: "2026-10-29", kg: 60.4, status: "ok" },
+  lastWeighIn: { day: "2026-10-29", kg: 60.4, status: "ok" },
+  recentWeighIns: [{ day: "2026-10-29", kg: 60.4, status: "ok" }],
   trendKg: 60.2,
   rateKgPerWeek: 0.18,
   intake: null,

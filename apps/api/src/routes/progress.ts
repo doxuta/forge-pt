@@ -1,5 +1,13 @@
 import { exerciseById } from "@forge/content";
-import { profiles, programs, sessions, setLogs, waistLogs, weighIns } from "@forge/db";
+import {
+  profiles,
+  programs,
+  sessions,
+  setLogs,
+  sportSessions,
+  waistLogs,
+  weighIns,
+} from "@forge/db";
 import {
   addDays,
   bestsFrom,
@@ -13,6 +21,7 @@ import {
   type HabitStatus,
   latestWaist,
   localDate,
+  localMidnight,
   type ProgressLift,
   type ProgressView,
   projectionBand,
@@ -21,10 +30,11 @@ import {
   TEMPLATES,
   trendRate,
   type WeekStreak,
+  weekStartLocal,
   weekStreak,
   weightTrend,
 } from "@forge/engine";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { AppDeps } from "../app.ts";
@@ -35,6 +45,13 @@ import { loadEngineInputs } from "../training/assemble.ts";
 import { loadHabit } from "../training/habit.ts";
 
 const WINDOW_DAYS = 84;
+
+/** GET /api/stats. `habit` is null without an active program. */
+export type Stats = WeekStreak & {
+  habit: HabitStatus | null;
+  /** This week, Monday to Sunday: minutes of finished sessions and sports started that day. */
+  days: Array<{ day: string; minutes: number }>;
+};
 const round1 = (x: number) => Math.round(x * 10) / 10;
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
@@ -168,7 +185,8 @@ export function progressRoutes(deps: AppDeps) {
 
       const view: ProgressView = {
         weighIns: weighs.filter((w) => w.day >= from),
-        trend: series.filter((p) => p.day >= from).map((p) => ({ day: p.day, kg: round2(p.kg) })),
+        // `restart` rides along: the chart starts a new line at a confirmed jump.
+        trend: series.filter((p) => p.day >= from).map((p) => ({ ...p, kg: round2(p.kg) })),
         rateKgPerWeek: rate ? round2(rate.kgPerWeek) : null,
         projection,
         body: {
@@ -219,7 +237,10 @@ export function progressRoutes(deps: AppDeps) {
     .get("/stats", requireUser(deps), async (c) => {
       const userId = c.var.user.id;
       const at = now();
-      const [[profile], [program], done, habit] = await Promise.all([
+      const monday = weekStartLocal(at);
+      const weekFrom = localMidnight(monday);
+      const weekTo = localMidnight(addDays(monday, 7));
+      const [[profile], [program], done, habit, sports] = await Promise.all([
         db
           .select({ daysPerWeek: profiles.daysPerWeek })
           .from(profiles)
@@ -231,24 +252,49 @@ export function progressRoutes(deps: AppDeps) {
           .orderBy(desc(programs.startedAt))
           .limit(1),
         db
-          .select({ startedAt: sessions.startedAt })
+          .select({ startedAt: sessions.startedAt, finishedAt: sessions.finishedAt })
           .from(sessions)
           .where(and(eq(sessions.userId, userId), eq(sessions.status, "done"))),
         // Reads programs.startedAt and today's in-progress session; the streak counts done ones only.
         loadHabit(db, userId, at),
+        db
+          .select({ startedAt: sportSessions.startedAt, minutes: sportSessions.durationMin })
+          .from(sportSessions)
+          .where(
+            and(
+              eq(sportSessions.userId, userId),
+              gte(sportSessions.startedAt, weekFrom),
+              lt(sportSessions.startedAt, weekTo),
+            ),
+          ),
       ]);
       if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
       // A program has no days column: its template has one slot per training day.
       const daysPerWeek = program
         ? TEMPLATES[program.templateKey].slots.length
         : profile.daysPerWeek;
-      const stats: WeekStreak & { habit: HabitStatus | null } = {
+      // Minutes moved on each day of this week, Monday first: finished sessions and sports.
+      const minutes = new Map<string, number>();
+      const add = (startedAt: Date, n: number) => {
+        if (startedAt < weekFrom || startedAt >= weekTo) return;
+        const day = localDate(startedAt);
+        minutes.set(day, (minutes.get(day) ?? 0) + n);
+      };
+      for (const s of done)
+        if (s.finishedAt)
+          add(s.startedAt, Math.round((s.finishedAt.getTime() - s.startedAt.getTime()) / 60_000));
+      for (const s of sports) add(s.startedAt, s.minutes);
+      const stats: Stats = {
         ...weekStreak(
           done.map((s) => s.startedAt),
           daysPerWeek,
           at,
         ),
         habit,
+        days: Array.from({ length: 7 }, (_, i) => {
+          const day = addDays(monday, i);
+          return { day, minutes: minutes.get(day) ?? 0 };
+        }),
       };
       return c.json(stats);
     });
