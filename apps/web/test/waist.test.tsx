@@ -2,6 +2,7 @@ import type { ProgressView } from "@forge/engine";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -152,7 +153,7 @@ it("says so when saving fails and keeps the sheet open", async () => {
 });
 
 it("keeps the previous waist out of the jump question while numbers are hidden (UX-5)", async () => {
-  localStorage.setItem("forge.hideNumbers", "1");
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
   open(VIEW, { saved: false, previous: { day: null, cm: 88 } });
   await openSheet();
   type("84,5");
@@ -164,7 +165,7 @@ it("keeps the previous waist out of the jump question while numbers are hidden (
 });
 
 it("hides the waist numbers but keeps the button", async () => {
-  localStorage.setItem("forge.hideNumbers", "1");
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
   open(VIEW);
   const body1 = await region();
   expect(within(body1).getByText("Đã ẩn chỉ số cơ thể.")).toBeInTheDocument();

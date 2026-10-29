@@ -2,6 +2,7 @@ import type { TodayTargets, WeighIn } from "@forge/engine";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -234,7 +235,7 @@ it("asks to confirm a far-off weight and sends confirm on yes", async () => {
 });
 
 it("keeps the user's weights out of the weigh-in sheet while numbers are hidden (UX-5, RB-6)", async () => {
-  localStorage.setItem("forge.hideNumbers", "1");
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
   openToday([200, { ...TARGETS, weighIn: { day: "2026-11-02", kg: 70.5, status: "ok" } }], {
     "/api/weigh-ins": [
       200,
@@ -316,7 +317,7 @@ it("hides the user's own calorie and kg numbers, also inside Vì sao", async () 
   expect(dialog.textContent).toContain("Mức duy trì");
   expect(dialog.textContent).not.toMatch(/2801|2710|2810|1750|1,6/);
   expect(dialog.textContent).toContain("480 kcal");
-  expect(localStorage.getItem("forge.hideNumbers")).toBe("1");
+  expect(localStorage.getItem(HIDE_NUMBERS_KEY)).toBe("1");
   fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
 
   // A fresh render reads the stored flag.
@@ -326,7 +327,7 @@ it("hides the user's own calorie and kg numbers, also inside Vì sao", async () 
   expect(card().textContent).not.toMatch(/\d/);
   fireEvent.click(screen.getByRole("button", { name: "Hiện số" }));
   expect(await screen.findByText("2360 kcal · 160 g đạm")).toBeInTheDocument();
-  expect(localStorage.getItem("forge.hideNumbers")).not.toBe("1");
+  expect(localStorage.getItem(HIDE_NUMBERS_KEY)).not.toBe("1");
 });
 
 it("waits for the profile check before asking a brand-new user's targets", async () => {

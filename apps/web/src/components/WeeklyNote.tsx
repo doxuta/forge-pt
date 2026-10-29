@@ -3,6 +3,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Block } from "konsta/react";
 import { useState } from "react";
 import { api } from "../lib/api.ts";
+import { LINK_BUTTON } from "../lib/classes.ts";
 import { useHiddenNumbers, whyReasons } from "../lib/hideNumbers.ts";
 import { WhySheet } from "./WhySheet.tsx";
 
@@ -33,11 +34,7 @@ export function WeeklyNote() {
         <section aria-label="Nhận xét tuần" className="space-y-2">
           <h2 className="text-lg font-semibold">Nhận xét tuần</h2>
           <p>{hidden && data.by === "ai" ? NOTE_HIDDEN : data.text}</p>
-          <button
-            type="button"
-            className="block min-h-11 w-full py-2 text-center text-accent underline"
-            onClick={() => setWhyOpen(true)}
-          >
+          <button type="button" className={LINK_BUTTON} onClick={() => setWhyOpen(true)}>
             Vì sao?
           </button>
         </section>

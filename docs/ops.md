@@ -19,6 +19,8 @@ POSTGRES_PASSWORD=...   # chỉ dùng ký tự A-Z a-z 0-9 . _ ~ - (mật khẩu
 TS_AUTHKEY=tskey-auth-...
 AI_API_KEY=...          # key của Forge tạo trong dashboard 9router (9router bắt buộc có key cho chat/completions)
 AI_MODEL_DEFAULT=...
+VAPID_PUBLIC_KEY=...    # tùy chọn, đi cùng VAPID_PRIVATE_KEY; xem mục "Thông báo đẩy (VAPID)"
+VAPID_PRIVATE_KEY=...
 ```
 
 `.env.example` trong repo chỉ liệt kê tên biến kèm giá trị giả. Thiếu `POSTGRES_PASSWORD`, `TS_AUTHKEY` hoặc `AI_MODEL_DEFAULT` thì Compose dừng ngay và báo tên biến.
@@ -112,7 +114,7 @@ Nhắc cân sáng, nhắc check-in tuần và nhắc tập đi qua Web Push, c�
 
 1. Chạy ở thư mục bất kỳ, không phải trong repo: `npx web-push generate-vapid-keys --json`.
 2. Thêm hai dòng `VAPID_PUBLIC_KEY=…` và `VAPID_PRIVATE_KEY=…` (giá trị lấy từ kết quả lệnh trên) vào `~/.config/forge/forge.env`. Đừng dán khóa vào repo, chat hay log.
-3. Sao lưu `~/.config/forge/forge.env` cùng khóa giải mã backup (mục "Backup"). Mất khóa thì mọi đăng ký trên máy phải làm lại.
+3. Sao lưu `~/.config/forge/forge.env` cùng khóa giải mã backup (mục "Backup"). Mất khóa thì mọi đăng ký thông báo ở mọi thiết bị (iPhone) phải bật lại.
 4. Khởi động lại API theo mục "Khởi động, dừng, xem log" (`docker compose --env-file ~/.config/forge/forge.env -p forge up -d --build`). Kiểm tra: mở Forge, Cài đặt hiện mục "Nhắc nhở".
 
 **Container ra được dịch vụ push của Apple.** Lệnh này in `403` (Apple từ chối vì không có chữ ký, nhưng chứng tỏ kết nối ra được):

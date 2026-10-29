@@ -59,13 +59,34 @@ it("shows read-more topics under a rule card", () => {
   const summary = within(sheet).getByText("Vì sao AI không tự tính số");
   expect(summary.tagName).toBe("SUMMARY");
   expect(summary.className).toContain("min-h-11");
+  // Beside a rule card, read-more topics start closed.
+  expect(summary.closest("details")).not.toHaveAttribute("open");
   unmount();
+
+  // Explicit topics come first, a topic already listed is not repeated, an unknown id is skipped.
+  const merged = render(
+    <WhySheet
+      reasons={[{ ruleId: "checkin.ai_comment" }]}
+      topics={["edu.ai.data_sent", "edu.nope"]}
+      onClose={() => {}}
+    />,
+  );
+  sheet = screen.getByRole("dialog", { name: "Vì sao?" });
+  const titles = [...sheet.querySelectorAll("summary")].map((x) => x.textContent);
+  expect(titles[0]).toBe("AI nhận dữ liệu gì");
+  expect(titles.filter((t) => t === "AI nhận dữ liệu gì")).toHaveLength(1);
+  expect(titles).toHaveLength(3);
+  merged.unmount();
 
   const second = render(
     <WhySheet reasons={[]} topics={["edu.reminder.budget"]} onClose={() => {}} />,
   );
   sheet = screen.getByRole("dialog", { name: "Vì sao?" });
   expect(within(sheet).getByText("Vì sao Forge nhắc ít")).toBeInTheDocument();
+  // A lone topic starts open.
+  expect(within(sheet).getByText("Vì sao Forge nhắc ít").closest("details")).toHaveAttribute(
+    "open",
+  );
   expect(within(sheet).queryByText(/Không có điều chỉnh đặc biệt nào/)).not.toBeInTheDocument();
   second.unmount();
 

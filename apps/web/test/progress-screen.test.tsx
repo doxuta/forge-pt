@@ -4,6 +4,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { chartPoints } from "../src/components/LineChart.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -241,7 +242,7 @@ it("explains the strength range and says when the next load needs calibrating", 
 });
 
 it("hides weight and body numbers, including chart labels", async () => {
-  localStorage.setItem("forge.hideNumbers", "1");
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
   openProgress();
   const strength = await screen.findByRole("region", { name: "Sức mạnh" });
   for (const name of ["Cân nặng", "Chỉ số cơ thể"]) {

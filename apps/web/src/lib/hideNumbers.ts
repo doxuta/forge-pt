@@ -1,7 +1,7 @@
 import type { Reason } from "@forge/engine";
 import { useSyncExternalStore } from "react";
 
-const KEY = "forge.hideNumbers"; // "1" = hidden
+export const HIDE_NUMBERS_KEY = "forge.hideNumbers"; // "1" = hidden
 
 // Same-tab subscribers: the "storage" event only fires in other tabs.
 const listeners = new Set<() => void>();
@@ -18,7 +18,7 @@ function subscribe(onChange: () => void) {
 // Read every time (no module cache), so a cleared storage is seen at once.
 function readHidden(): boolean {
   try {
-    return localStorage.getItem(KEY) === "1";
+    return localStorage.getItem(HIDE_NUMBERS_KEY) === "1";
   } catch {
     return false;
   }
@@ -26,8 +26,8 @@ function readHidden(): boolean {
 
 function writeHidden(hidden: boolean) {
   try {
-    if (hidden) localStorage.setItem(KEY, "1");
-    else localStorage.removeItem(KEY);
+    if (hidden) localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+    else localStorage.removeItem(HIDE_NUMBERS_KEY);
   } catch {
     // Storage blocked: the toggle simply does not stick.
   }
