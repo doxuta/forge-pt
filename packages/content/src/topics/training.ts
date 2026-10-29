@@ -250,7 +250,7 @@ export const TRAINING_TOPICS: TopicCard[] = [
     titleVi: "Đau mỏi cơ hôm sau có phải tập tốt?",
     bodyVi:
       "Đau mỏi cơ xuất hiện sau buổi tập, nhất là sau buổi tập nặng, rất hay gặp, và nhiều người coi đó là dấu hiệu buổi tập hiệu quả. " +
-      "Schoenfeld & Contreras 2013 bàn về điều này: mức mỏi cơ không phải thước đo đáng tin cho việc cơ có phát triển hay không. " +
+      "Schoenfeld & Contreras 2013 đặt câu hỏi liệu mức mỏi cơ có phải thước đo đáng tin cho việc cơ phát triển hay không, và chưa có bằng chứng cho thấy là có. " +
       "Vì vậy Forge không dựa vào độ mỏi để chỉnh buổi tập. " +
       "Mỏi cơ hôm sau là bình thường; đau ở khớp hay đau trong lúc tập mới là thứ nên ghi ở mức đau của hiệp, để Forge áp đèn vàng hoặc đèn đỏ.",
     sources: [SCHOENFELD_CONTRERAS_2013],

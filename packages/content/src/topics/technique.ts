@@ -167,7 +167,7 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
       "WHO 2020 khuyên người lớn vận động vừa 150–300 phút hoặc vận động mạnh 75–150 phút mỗi tuần, cùng với tập tăng sức cơ đều đặn. " +
       "Schumann 2022 gộp 43 nghiên cứu: tập sức bền cùng giai đoạn với tập tạ không làm giảm tăng cơ hay sức mạnh tối đa, chỉ làm giảm sức bật, rõ hơn khi tập chung một buổi. " +
       "Vì vậy chạy hay đá bóng vẫn nên giữ; calo đốt thêm sẽ hiện ra qua xu hướng cân, và check-in tuần chỉnh chỉ tiêu theo đó. " +
-      "Forge chỉ tránh buổi chân nặng trong 24 giờ sau một buổi thể thao nặng.",
+      "Forge tránh buổi chân nặng và bài bật nhảy trong 24 giờ sau một buổi thể thao nặng.",
     sources: [BULL_2020, SCHUMANN],
     readFrom: ["sport.no_heavy_lower"],
   },

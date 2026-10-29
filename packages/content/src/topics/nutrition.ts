@@ -211,8 +211,8 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Levine 1999 cho 16 người không béo ăn dư 1.000 kcal mỗi ngày trong 8 tuần. " +
       "Hai phần ba phần tiêu hao tăng thêm đến từ vận động ngoài giờ tập (NEAT): cựa quậy, giữ tư thế, đi lại trong ngày. " +
       "Lượng mỡ tích thêm chênh nhau tới 10 lần giữa người này với người kia, và ai tăng NEAT nhiều thì ít lên mỡ. " +
-      "Careau 2021 (1.754 người) thấy cơ thể bù lại trung bình 28% năng lượng tiêu cho vận động, và mức bù khác nhau nhiều giữa người với người. " +
-      "Vì vậy nhu cầu thật của bạn có thể cao hơn công thức. " +
+      "Vì vậy, theo Levine, nhu cầu thật của bạn có thể cao hơn công thức. " +
+      "Careau 2021 (1.754 người) thấy cơ thể bù lại trung bình 28% năng lượng tiêu cho vận động, và mức bù khác nhau nhiều giữa người với người, nên không công thức nào đoán trước được cho từng người. " +
       "Forge không đoán thêm mà học mức duy trì từ xu hướng cân: mỗi tuần chỉ tiêu đổi tối đa 150 kcal mỗi ngày, và mức duy trì học được giữ trong khoảng tới 115% ước tính theo công thức. " +
       'Tuần nào bạn trả lời "Gần đúng" về lượng ăn, Forge tin cân của bạn và cho mức duy trì vượt mép đó. ' +
       "Nếu cân vẫn đứng yên, hãy kiểm tra lại: bạn có ăn gần đúng chỉ tiêu và cân ít nhất 4 buổi sáng mỗi tuần không?",
@@ -226,7 +226,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Cơ thể trữ tinh bột dưới dạng glycogen trong gan và cơ, và glycogen được trữ kèm nước, khoảng 3–4 phần nước cho mỗi phần glycogen. " +
       "Kreitzman 1992 xét người ăn kiêng rất ít calo: cân thay đổi nhanh lúc đầu phần lớn do glycogen và nước, và khi ăn nhiều tinh bột trở lại thì cân tăng vọt. " +
       "Cùng cơ chế đó, khi bạn bắt đầu ăn dư, nhất là ăn thêm cơm và tinh bột, cân mấy ngày đầu có thể nhảy nhanh. " +
-      "Phần nhảy này chủ yếu là glycogen và nước, chưa phải cơ hay mỡ. " +
+      "Phần nhảy này có thể chủ yếu là glycogen và nước, chưa phải cơ hay mỡ (suy ra từ cơ chế trên, bài không đo ở người ăn dư). " +
       "Vì vậy Forge nhìn cân xu hướng và tốc độ theo 14 ngày, và sau khi chỉ tiêu đổi lớn thì bỏ qua 7 ngày cân đầu khi chỉnh calo.",
     sources: [KREITZMAN_1992],
     readFrom: ["weight.trend"],
@@ -297,7 +297,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     bodyVi:
       "Schoenfeld 2013 gộp 23 nghiên cứu (525 người) về tăng cơ và 20 nghiên cứu (478 người) về sức mạnh. " +
       "Khi gộp đơn giản, ăn đạm quanh buổi tập có vẻ giúp tăng cơ ở mức nhỏ đến vừa. " +
-      "Nhưng khi tính cả các yếu tố khác, nhất là tổng lượng đạm, thì không còn khác biệt về tăng cơ lẫn sức mạnh; tổng đạm cả ngày là yếu tố dự báo mạnh nhất. " +
+      "Nhưng khi tính cả các yếu tố khác, nhất là tổng lượng đạm, thì không còn khác biệt về tăng cơ lẫn sức mạnh; với tăng cơ, tổng đạm cả ngày là yếu tố dự báo mạnh nhất. " +
       "Vì vậy không cần vội ăn đạm ngay khi tập xong. " +
       "Ăn đủ chỉ tiêu đạm của ngày mới là điều quan trọng.",
     sources: [SCHOENFELD_2013_TIMING],
@@ -333,7 +333,6 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Theo quan điểm chính thức của Hội Dinh dưỡng Thể thao Quốc tế (ISSN, Kreider 2017), creatine làm tăng lượng creatine trong cơ, giúp tập cường độ cao tốt hơn và từ đó tiến bộ hơn theo thời gian; nó cũng có thể giúp hồi phục sau tập. " +
       "Dùng ngắn hạn và dài hạn, tới 30 g mỗi ngày trong 5 năm, được ghi nhận là an toàn và dung nạp tốt ở người khỏe; con số này là mức đã được nghiên cứu, không phải liều nên uống. " +
       "Creatine không bắt buộc, và Forge không tính nó vào chỉ tiêu nào. " +
-      "Forge chỉ nhắc tới creatine, whey và caffeine, những loại đã có bằng chứng an toàn. " +
       "Nếu bạn đang có bệnh hoặc dùng thuốc, hãy hỏi bác sĩ trước khi dùng.",
     sources: [KREIDER_2017],
     readFrom: ["macros.split"],
@@ -418,7 +417,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "BMI chỉ lấy cân nặng chia cho bình phương chiều cao, nên không biết phần cân đó là cơ hay mỡ. " +
       "Nhóm chuyên gia WHO 2004 thấy ở người châu Á, nguy cơ đái tháo đường týp 2 và bệnh tim mạch đã cao ở BMI thấp hơn ngưỡng thừa cân 25 của WHO; mốc nguy cơ thay đổi từ 22 đến 25 tùy quần thể, và nhóm đề xuất mốc hành động 23. " +
       "Ngưỡng thừa cân của Bộ Y tế cũng bắt đầu từ 23. " +
-      'Vì vậy khi bạn lên cơ, BMI có thể vào dải "thừa cân" dù mỡ không tăng. ' +
+      'Ngoài hai nguồn trên, theo chính cách tính BMI: khi bạn lên cơ, BMI có thể vào dải "thừa cân" dù mỡ không tăng. ' +
       "Đừng dựa riêng vào BMI: theo dõi thêm vòng eo, tỉ lệ eo/chiều cao và sức mạnh của bạn.",
     sources: [WHO_2004, TRAN_2026],
     readFrom: ["body.measures"],
@@ -430,7 +429,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Theo đồng thuận của Viện Hàn lâm Y học Giấc ngủ Hoa Kỳ và Hội Nghiên cứu Giấc ngủ (Watson 2015), người lớn nên ngủ từ 7 giờ trở lên mỗi đêm, đều đặn, để có sức khỏe tốt nhất. " +
       "Ngủ đủ cũng là một phần của hồi phục sau tập. " +
       "Đây là lời khuyên chung: Forge không đo giấc ngủ của bạn. " +
-      "Nếu một bài chững lại, hãy xem lại cả giấc ngủ lẫn ăn uống.",
+      "Bài tập chững lại thì giấc ngủ là một trong những thứ đáng xem lại, cùng với ăn uống.",
     sources: [WATSON_2015],
     readFrom: ["stall.detected"],
   },
