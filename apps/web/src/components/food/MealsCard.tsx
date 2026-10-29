@@ -113,7 +113,10 @@ function FoodLineSheet({
   );
 }
 
-/** "Bữa hôm nay": today's dishes by meal; a tap on one opens it, to delete it. */
+/**
+ * "Món đã ghi": today's dishes by meal, under the "Bữa hôm nay" tile (a second "Bữa hôm nay" right
+ * below it read as the same block twice); a tap on a dish opens it, to delete it.
+ */
 export function MealsCard({
   onLog,
   onNote,
@@ -137,7 +140,7 @@ export function MealsCard({
           id={titleId}
           Icon={MealIcon}
           tone="kcal"
-          title="Bữa hôm nay"
+          title="Món đã ghi"
           action={
             !empty && (
               <button
@@ -228,16 +231,18 @@ export function MealsCard({
 }
 
 /**
- * "Bữa hôm nay" as a half-width tile of Hôm nay's grid: how many dishes, the last one, and each
- * meal's calories as a small bar. A tap scrolls to the list. Under Ẩn số the bars go.
+ * "Bữa hôm nay" as a half-width tile of Hôm nay's grid, top-aligned and full however tall the
+ * weight tile beside it makes it: how many dishes, each meal's calories as a small bar, the last
+ * three dishes and "Xem các món" at the foot; a tap scrolls to the list. With nothing logged yet a
+ * tap opens "Ghi bữa ăn" instead. Under Ẩn số the bars go.
  */
-export function MealsTile() {
+export function MealsTile({ onLog }: { onLog: () => void }) {
   const { data, error } = useQuery(foodTodayQueryOptions);
   const [hidden] = useHiddenNumbers();
   if (error instanceof ApiError && error.status < 500) return null;
   if (!data) return null;
   const count = data.items.length;
-  const lastDish = data.items.at(-1);
+  const latest = data.items.slice(-3).reverse();
   const perMeal = MEALS.map(([meal]) => ({
     meal,
     kcal: foodTotals(data.items.filter((item) => mealOf(item.loggedAt) === meal)).kcal,
@@ -250,10 +255,15 @@ export function MealsTile() {
     });
   const said =
     count === 0
-      ? "Bữa hôm nay: chưa ghi món nào"
-      : `Bữa hôm nay: ${count} món, gần nhất ${lastDish?.name}. Xem danh sách`;
+      ? "Bữa hôm nay: chưa ghi món nào. Ghi bữa ăn"
+      : `Bữa hôm nay: ${count} món, gần nhất ${latest[0]?.name}. Xem danh sách`;
   return (
-    <button type="button" aria-label={said} className={`${TILE} text-left`} onClick={toList}>
+    <button
+      type="button"
+      aria-label={said}
+      className={`${TILE} text-left`}
+      onClick={count === 0 ? onLog : toList}
+    >
       <span className="flex items-center gap-2">
         <IconDisc Icon={MealIcon} tone="kcal" size="sm" />
         <span className="text-[15px] leading-5 font-semibold">Bữa hôm nay</span>
@@ -264,11 +274,8 @@ export function MealsTile() {
         </span>
         <span className="ml-1 text-[15px] font-semibold text-text-2">món</span>
       </span>
-      <span className="block truncate text-[13px] leading-[18px] text-text-2">
-        {lastDish ? `Gần nhất: ${lastDish.name}` : "Chưa ghi món nào"}
-      </span>
       {!hidden && (
-        <span aria-hidden="true" className="mt-auto block space-y-1.5 pt-3">
+        <span aria-hidden="true" className="mt-2 block space-y-1.5">
           {perMeal.map(({ meal, kcal }) => (
             <span key={meal} className="flex items-center gap-2 text-[13px] leading-4 text-text-2">
               <span className="w-10 shrink-0">{SHORT[meal]}</span>
@@ -284,6 +291,42 @@ export function MealsTile() {
           ))}
         </span>
       )}
+      {count === 0 ? (
+        <span className="mt-3 block text-[13px] leading-[18px] text-text-2">
+          Chưa ghi món nào. Ăn gì thì ghi lại để cộng vào calo hôm nay.
+        </span>
+      ) : (
+        <span className="mt-3 block">
+          <span className="block text-[13px] leading-[18px] text-text-2">Gần nhất</span>
+          {latest.map((item) => {
+            const Icon = dishIcon(item.name);
+            return (
+              <span key={item.id} className="mt-1.5 flex min-w-0 items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className={`flex size-6 shrink-0 items-center justify-center rounded-full ${MEAL_TINT[mealOf(item.loggedAt)]}`}
+                >
+                  <Icon className="size-3.5" />
+                </span>
+                <span className="truncate text-[15px] leading-5 font-semibold">{item.name}</span>
+              </span>
+            );
+          })}
+        </span>
+      )}
+      <span className="mt-auto flex items-center gap-0.5 pt-3 text-[15px] leading-5 text-ink">
+        {count === 0 ? (
+          <>
+            <PlusIcon className="size-4" />
+            Ghi bữa ăn
+          </>
+        ) : (
+          <>
+            Xem các món
+            <ChevronRightIcon className="size-4" />
+          </>
+        )}
+      </span>
     </button>
   );
 }

@@ -32,7 +32,7 @@ function Home() {
     <TabPage title="Hôm nay" eyebrow={dayLabel(now)} lead={hello}>
       <SummaryCard onLog={openLog} />
       <NextSessionCard />
-      <Highlights />
+      <Highlights onLog={openLog} />
       <MealsCard onLog={openLog} onNote={setNote} />
       <IfThenCard />
       <TargetCard />

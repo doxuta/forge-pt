@@ -115,7 +115,7 @@ function openToday(routes: Record<string, Reply> = {}, user: Owner = OWNER) {
 }
 
 const ringsCard = () => screen.findByRole("region", { name: "Tóm tắt" });
-const mealsCard = () => screen.findByRole("region", { name: "Bữa hôm nay" });
+const mealsCard = () => screen.findByRole("region", { name: "Món đã ghi" });
 const queued = async (): Promise<SyncOp[]> =>
   (await openUserDb("u1").outbox.toArray()).map((row) => row.op);
 const arcOf = (ring: HTMLElement, lap: 1 | 2) =>
@@ -661,7 +661,15 @@ it("sums today's meals in a tile, and colours each meal by its share of the day"
     name: "Bữa hôm nay: 3 món, gần nhất Cơm nhà. Xem danh sách",
   });
   expect(within(tile).getByText("3")).toBeInTheDocument();
-  expect(within(tile).getByText("Gần nhất: Cơm nhà")).toBeInTheDocument();
+  // The last three dishes, newest first, fill the tile (review RR-6).
+  expect(within(tile).getByText("Gần nhất")).toBeInTheDocument();
+  expect(
+    within(tile)
+      .getAllByText(/^(Cơm nhà|Cà phê sữa đá|Phở bò)$/)
+      .map((el) => el.textContent),
+  ).toEqual(["Cơm nhà", "Cà phê sữa đá", "Phở bò"]);
+  // The list below has its own name, not a second "Bữa hôm nay".
+  expect(screen.queryByRole("region", { name: "Bữa hôm nay" })).toBeNull();
   const meals = await mealsCard();
   // Each meal's calories and its share of the day; the rows carry a bowl, a cup, a plate of rice.
   expect(
@@ -678,6 +686,14 @@ it("asks to log a first meal when nothing is logged today", async () => {
   const meals = await mealsCard();
   expect(await within(meals).findByText("Chưa ghi món nào hôm nay.")).toBeInTheDocument();
   fireEvent.click(within(meals).getByRole("button", { name: "Ghi bữa ăn" }));
+  expect(await screen.findByRole("dialog", { name: "Ghi bữa ăn" })).toBeInTheDocument();
+});
+
+it("opens Ghi bữa ăn from the empty meals tile", async () => {
+  openToday();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Bữa hôm nay: chưa ghi món nào. Ghi bữa ăn" }),
+  );
   expect(await screen.findByRole("dialog", { name: "Ghi bữa ăn" })).toBeInTheDocument();
 });
 

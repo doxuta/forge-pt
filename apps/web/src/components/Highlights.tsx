@@ -44,7 +44,7 @@ function WeekFlames({
  * them up offline; a tile with nothing to show stays away. Always positive: a broken streak is
  * simply not mentioned, and missed sessions are never counted.
  */
-export function Highlights() {
+export function Highlights({ onLog }: { onLog: () => void }) {
   const { data } = useQuery(statsQueryOptions);
   const stats = data ?? savedStats();
   const weekId = useId();
@@ -113,7 +113,7 @@ export function Highlights() {
         </section>
       )}
       <WeightCard />
-      <MealsTile />
+      <MealsTile onLog={onLog} />
     </div>
   );
 }
