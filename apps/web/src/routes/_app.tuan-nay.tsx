@@ -1,4 +1,4 @@
-import { imagesFor, MUSCLE_VI } from "@forge/content";
+import { MUSCLE_VI } from "@forge/content";
 import {
   daysBetween,
   formatNumberVi,

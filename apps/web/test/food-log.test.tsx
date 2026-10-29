@@ -115,7 +115,7 @@ function openToday(routes: Record<string, Reply> = {}, user: Owner = OWNER) {
 }
 
 const ringsCard = () => screen.findByRole("region", { name: "Chỉ tiêu hôm nay" });
-const mealsCard = () => screen.findByRole("region", { name: "Món đã ghi" });
+const mealsCard = () => screen.findByRole("region", { name: "Bữa hôm nay" });
 const queued = async (): Promise<SyncOp[]> =>
   (await openUserDb("u1").outbox.toArray()).map((row) => row.op);
 // The share of the target a bar fills, as its width; null when nothing is drawn.
@@ -651,51 +651,33 @@ it("lists today's dishes by meal and deletes one with Hoàn tác", async () => {
   expect(copy?.id).not.toBe(pho.id);
 });
 
-it("sums today's meals in a tile, and colours each meal by its share of the day", async () => {
+it("groups today's dishes by meal with each meal's calories, no colour per meal", async () => {
   const items = [
     eaten(dish("pho-bo"), "07:30"),
     eaten(dish("ca-phe-sua-da"), "09:00"),
     eaten(own("Cơm nhà", 600, 25), "12:00"),
   ];
   openToday({ "/api/food/today": [200, todayOf(items)] });
-  const tile = await screen.findByRole("button", {
-    name: "Bữa hôm nay: 3 món, gần nhất Cơm nhà. Xem danh sách",
-  });
-  expect(within(tile).getByText("3")).toBeInTheDocument();
-  // The last three dishes, newest first, fill the tile (review RR-6).
-  expect(within(tile).getByText("Gần nhất")).toBeInTheDocument();
-  expect(
-    within(tile)
-      .getAllByText(/^(Cơm nhà|Cà phê sữa đá|Phở bò)$/)
-      .map((el) => el.textContent),
-  ).toEqual(["Cơm nhà", "Cà phê sữa đá", "Phở bò"]);
-  // The list below has its own name, not a second "Bữa hôm nay".
-  expect(screen.queryByRole("region", { name: "Bữa hôm nay" })).toBeNull();
   const meals = await mealsCard();
-  // Each meal's calories and its share of the day; the rows carry a bowl, a cup, a plate of rice.
   expect(
-    within(meals).getByText(/^≈ \d[\d.]* kcal · \d+%$/, { selector: "span" }),
-  ).toBeInTheDocument();
+    within(meals)
+      .getAllByRole("button")
+      .map((b) => b.textContent),
+  ).toHaveLength(3);
+  // Each meal's calories in its header row, in secondary text; no share bar, no tinted bubbles.
+  expect(within(meals).getByText(/^≈ \d[\d.]* kcal$/, { selector: "span" })).toBeInTheDocument();
+  expect(meals.innerHTML).not.toMatch(/bg-(kcal|protein|workout|streak|nutrition|training)/);
   expect(dishIcon("Phở bò")).toBe(BowlIcon);
   expect(dishIcon("Cà phê sữa đá")).toBe(CupIcon);
   expect(dishIcon("Cơm nhà")).toBe(RiceIcon);
   expect(dishIcon("Bánh mì thịt")).toBe(MealIcon);
 });
 
-it("asks to log a first meal when nothing is logged today", async () => {
+it("says nothing is logged yet, with no log button of its own", async () => {
   openToday();
   const meals = await mealsCard();
   expect(await within(meals).findByText("Chưa ghi món nào hôm nay.")).toBeInTheDocument();
-  fireEvent.click(within(meals).getByRole("button", { name: "Ghi bữa ăn" }));
-  expect(await screen.findByRole("dialog", { name: "Ghi bữa ăn" })).toBeInTheDocument();
-});
-
-it("opens Ghi bữa ăn from the empty meals tile", async () => {
-  openToday();
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Bữa hôm nay: chưa ghi món nào. Ghi bữa ăn" }),
-  );
-  expect(await screen.findByRole("dialog", { name: "Ghi bữa ăn" })).toBeInTheDocument();
+  expect(within(meals).queryByRole("button")).toBeNull();
 });
 
 it("counts dishes still waiting to be sent, but none the server refused", async () => {

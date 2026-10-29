@@ -185,7 +185,7 @@ it("keeps the sessions ring in place while the stats load, and the week tiles aw
   expect(screen.queryByRole("region", { name: "Chuỗi tuần" })).toBeNull();
 });
 
-it("draws this week's minutes as seven columns, and the streak in weeks", async () => {
+it("shows the streak in weeks, with the last weeks as checks", async () => {
   signIn();
   // This week in Vietnam, Monday first.
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(
@@ -212,18 +212,11 @@ it("draws this week's minutes as seven columns, and the streak in weeks", async 
     ],
   });
   renderAt("/");
-  const week = await screen.findByRole("region", { name: "Tuần này" });
-  expect(within(week).getByText("142")).toBeInTheDocument();
-  const chart = within(week).getByRole("img");
-  expect(chart).toHaveAccessibleName(
-    "thứ Hai 52 phút, thứ Ba chưa có, thứ Tư 90 phút, thứ Năm chưa có, thứ Sáu chưa có, thứ Bảy chưa có, Chủ nhật chưa có",
-  );
-  // Two days with minutes are columns; the five empty days are dots.
-  expect(chart.querySelectorAll("rect")).toHaveLength(2);
-  expect(chart.querySelectorAll("circle")).toHaveLength(5);
-  const streak = screen.getByRole("region", { name: "Chuỗi tuần" });
+  // The minutes tile is gone: this week's sessions are a row of "Chỉ tiêu hôm nay".
+  const streak = await screen.findByRole("region", { name: "Chuỗi tuần" });
+  expect(screen.queryByRole("region", { name: "Tuần này" })).toBeNull();
   expect(within(streak).getByText("3")).toBeInTheDocument();
-  // The last six weeks as flames and dots, said in words too.
+  // The last six weeks as checks and empty circles, said in words too.
   expect(
     within(streak).getByRole("img", { name: "6 tuần qua: 3 tuần đủ 3 buổi" }),
   ).toBeInTheDocument();

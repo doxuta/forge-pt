@@ -528,8 +528,7 @@ export function FoodLogSheet({
                           className="flex min-h-11 flex-col items-start rounded-2xl bg-kcal/10 px-3.5 py-2 text-left whitespace-nowrap active:scale-95 motion-safe:transition-transform"
                           onClick={() => void log([chip])}
                         >
-                          <span className="text-[15px] font-semibold">{chip.name}</span>
-                          {""}
+                          <span className="text-[15px] font-semibold">{chip.name}</span>{" "}
                           <span className="text-[13px] text-text-2">
                             {chipDetail(chip, hidden)}
                           </span>

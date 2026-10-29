@@ -6,7 +6,7 @@ import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { Sparkline } from "./charts.tsx";
 import { ScaleIcon } from "./icons.tsx";
 import { savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
-import { IconDisc, TILE } from "./ui.tsx";
+import { CardHeader, TILE } from "./ui.tsx";
 import { ddmm } from "./WaistSheet.tsx";
 import { WeighInSheet, weighTitle } from "./WeighInSheet.tsx";
 
@@ -66,17 +66,15 @@ export function WeightCard() {
   // The number last typed.
   const face = last && (
     <>
-      <span className="block text-[13px] leading-[18px] font-semibold text-text-2">
+      <span className="block t-foot text-text-2">
         {last.day === today ? "Hôm nay" : `Lần cân gần nhất · ${ddmm(last.day)}`}
       </span>
       <span className="block">
-        <span className="text-[28px] leading-8 font-bold text-weight tabular-nums">
-          {kg(last.kg)}
-        </span>
-        <span className="ml-1 text-[15px] font-semibold text-text-2">kg</span>
+        <span className="t-metric">{kg(last.kg)}</span>
+        <span className="ml-1 t-sub text-text-2">kg</span>
       </span>
       {waiting && (
-        <span className="mt-0.5 block text-[13px] leading-[18px] font-semibold text-ink">
+        <span className="mt-0.5 block t-foot text-ink">
           Chưa tính vào trung bình. Chạm để xác nhận.
         </span>
       )}
@@ -86,12 +84,7 @@ export function WeightCard() {
   return (
     <>
       <section aria-labelledby={titleId} className={TILE}>
-        <div className="flex items-center gap-2">
-          <IconDisc Icon={ScaleIcon} tone="weight" size="sm" />
-          <h2 id={titleId} className="text-[15px] leading-5 font-semibold">
-            Cân nặng
-          </h2>
-        </div>
+        <CardHeader id={titleId} Icon={ScaleIcon} tone="weight" title="Cân nặng" />
         <div className="mt-2">
           {last ? (
             waiting ? (
@@ -106,7 +99,7 @@ export function WeightCard() {
               face
             )
           ) : (
-            <p className="text-[15px] leading-5 text-text-2">Chưa có lần cân nào.</p>
+            <p className="t-sub text-text-2">Chưa có lần cân nào.</p>
           )}
         </div>
         {line.length >= 2 && (
@@ -117,12 +110,10 @@ export function WeightCard() {
             label={`Cân nặng 30 ngày qua, từ ${kgText(first?.kg ?? 0)} đến ${kgText(recent.at(-1)?.kg ?? 0)} kg`}
           />
         )}
-        <div className="mt-2 border-t border-separator pt-2 text-[13px] leading-[18px]">
+        <div className="mt-2 border-t border-separator pt-2 t-foot">
           {trendKg !== null ? (
             <>
-              <p className="text-[15px] leading-5 font-semibold">
-                {`Cân nặng trung bình: ${kg(trendKg)} kg`}
-              </p>
+              <p className="t-sub">{`Cân nặng trung bình: ${kg(trendKg)} kg`}</p>
               {rate && <p className="text-text-2">{rate}</p>}
               <p className="mt-1 text-text-2">{averageNote(recent, today, hidden)}</p>
             </>
@@ -136,8 +127,8 @@ export function WeightCard() {
         <Button
           rounded
           type="button"
-          className="mt-auto h-auto! min-h-11 py-2 text-[15px] leading-5 whitespace-normal"
-          outline={weighIn !== null}
+          clear
+          className="mt-auto h-auto! min-h-11 px-0! py-2 t-sub whitespace-normal"
           onClick={() => setOpen("weigh")}
         >
           {weighTitle(weighIn)}

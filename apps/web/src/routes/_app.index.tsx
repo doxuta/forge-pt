@@ -31,8 +31,8 @@ function Home() {
       <SummaryCard />
       <NextSessionCard />
       <TodayDone />
-      <Highlights onLog={openLog} />
-      <MealsCard onLog={openLog} onNote={setNote} />
+      <Highlights />
+      <MealsCard onNote={setNote} />
       <IfThenCard />
       <TargetCard />
       {logging && <FoodLogSheet onClose={() => setLogging(false)} onNote={setNote} />}
