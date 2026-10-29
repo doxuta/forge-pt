@@ -24,6 +24,13 @@ const subKeys = () => ({
 
 const vapid = () => webpush.generateVAPIDKeys();
 
+/** The same 65-byte shape with the last byte flipped: almost surely not on P-256. */
+const offCurve = (p256dh: string) => {
+  const b = Buffer.from(p256dh, "base64url");
+  b[64]! ^= 1;
+  return b.toString("base64url");
+};
+
 type Call = { to: PushTarget; payload: string; opts: { ttl: number; topic: string } };
 
 /** Records each send and answers from `results` in order ("sent" once they run out). */
@@ -68,7 +75,7 @@ describe("push sender", () => {
       TTL: 300,
       urgency: "high",
       topic: "weigh_in",
-      timeout: 10_000,
+      timeout: 5_000,
       vapidDetails: { subject: ORIGIN, publicKey: keys.publicKey, privateKey: keys.privateKey },
     });
 
@@ -83,6 +90,17 @@ describe("push sender", () => {
       body: '{"reason":"BadJwtToken"}',
     });
     await expect(reject({ statusCode: 500 })).rejects.toEqual({ statusCode: 500 });
+  });
+
+  it("gives up on a stalled push service at the deadline", async () => {
+    const keys = { ...vapid(), subject: ORIGIN };
+    const target = { endpoint: "https://web.push.apple.com/x", ...subKeys() };
+    const hang = (() => new Promise(() => {})) as typeof webpush.sendNotification;
+    const started = Date.now();
+    await expect(
+      createPushSender(keys, hang, 50)(target, "{}", { ttl: 60, topic: "test" }),
+    ).rejects.toThrow("no answer in 50 ms");
+    expect(Date.now() - started).toBeLessThan(1_000);
   });
 
   it("builds a request Apple accepts, without the network", () => {
@@ -131,6 +149,13 @@ describe("push sender", () => {
       { endpoint: "https://web.push.apple.com/x" },
       { endpoint: "https://web.push.apple.com/x", keys: { ...keys, p256dh: "short" } },
       { endpoint: "https://web.push.apple.com/x", keys: { ...keys, auth: "a+b/c" } },
+      // Right characters, but web-push could never encrypt to them.
+      { endpoint: "https://web.push.apple.com/x", keys: { ...keys, p256dh: "A".repeat(88) } },
+      {
+        endpoint: "https://web.push.apple.com/x",
+        keys: { ...keys, p256dh: offCurve(keys.p256dh) },
+      },
+      { endpoint: "https://web.push.apple.com/x", keys: { ...keys, auth: "A".repeat(16) } },
       { endpoint: "https://web.push.apple.com/x", expirationTime: "soon", keys },
     ]) {
       const res = await u.post("/api/push/subscriptions", body);
@@ -225,6 +250,27 @@ describe("push routes", () => {
     expect(left).toHaveLength(1);
     expect(left[0]!.endpoint).toBe(fake.calls[0]!.to.endpoint);
     expect(await db.select().from(pushLog)).toHaveLength(0);
+  });
+
+  it("sends to all devices at once, so a slow one does not hold the others", async () => {
+    const { app, db, clock, deps } = await pushApp();
+    const started: string[] = [];
+    let release = () => {};
+    const slow = new Promise<void>((r) => {
+      release = r;
+    });
+    deps.push = async (to) => {
+      started.push(new URL(to.endpoint).host);
+      if (to.endpoint.includes("apple")) await slow;
+      return "sent";
+    };
+    const u = await authed(app, db, clock);
+    for (const endpoint of ["https://web.push.apple.com/a", "https://fcm.googleapis.com/fcm/b"])
+      await u.post("/api/push/subscriptions", { endpoint, keys: subKeys() });
+    const pending = u.post("/api/push/test", {});
+    await vi.waitFor(() => expect(started).toHaveLength(2));
+    release();
+    expect(await (await pending).json()).toEqual({ sent: 2 });
   });
 
   it("logs a failing device by host and keeps its subscription", async () => {

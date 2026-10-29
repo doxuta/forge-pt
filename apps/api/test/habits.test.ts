@@ -93,6 +93,24 @@ describe("GET /api/stats habit", () => {
     expect(none.habit).toBeNull();
     expect(none.weekTarget).toBe(3);
   });
+
+  it("never expects a day in a week the streak already counts as met", async () => {
+    const env = await setupApp(new Date("2026-10-26T03:00:00Z"));
+    const u = await member(env, "A");
+    // Two done sessions on Monday 11-02 and one on Tuesday: 3 of 3 for weekStreak.
+    for (const at of [
+      "2026-11-02T00:00:00.000Z",
+      "2026-11-02T11:00:00.000Z",
+      "2026-11-03T11:00:00.000Z",
+    ])
+      await train(u, at, "done");
+    for (const day of ["2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08"]) {
+      env.clock.now = new Date(`${day}T02:00:00Z`); // 09:00 +07
+      const s = await stats(u);
+      expect(s.thisWeekDone, day).toBeGreaterThanOrEqual(s.weekTarget);
+      expect(s.habit, day).toMatchObject({ expectedToday: false, missState: "none" });
+    }
+  });
 });
 
 describe("/api/plans", () => {
