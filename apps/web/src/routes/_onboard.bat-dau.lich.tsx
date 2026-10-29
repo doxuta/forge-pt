@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Navbar, Page } from "konsta/react";
 import { type FormEvent, useState } from "react";
+import { OnboardPage } from "../components/onboarding/OnboardPage.tsx";
 import { ScheduleStep } from "../components/onboarding/ScheduleStep.tsx";
 import { StepNav } from "../components/onboarding/StepNav.tsx";
 import { readDraft, type ScheduleValue, saveDraft } from "../lib/onboarding.ts";
@@ -20,12 +20,11 @@ function SchedulePage() {
   }
 
   return (
-    <Page>
-      <Navbar title={<h1>Lịch tập</h1>} />
+    <OnboardPage step={4} title="Lịch tập">
       <form onSubmit={onSubmit}>
         <ScheduleStep value={schedule} onChange={setSchedule} />
-        <StepNav back="/bat-dau/muc-tieu" disabled={false} />
+        <StepNav disabled={false} />
       </form>
-    </Page>
+    </OnboardPage>
   );
 }

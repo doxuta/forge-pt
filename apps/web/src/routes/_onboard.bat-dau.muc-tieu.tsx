@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Navbar, Page } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { GoalStep } from "../components/onboarding/GoalStep.tsx";
+import { OnboardPage } from "../components/onboarding/OnboardPage.tsx";
 import { StepNav } from "../components/onboarding/StepNav.tsx";
 import { readDraft, saveDraft } from "../lib/onboarding.ts";
 
@@ -19,12 +19,11 @@ function GoalPage() {
   }
 
   return (
-    <Page>
-      <Navbar title={<h1>Mục tiêu</h1>} />
+    <OnboardPage step={3} title="Mục tiêu">
       <form onSubmit={onSubmit}>
         <GoalStep value={goal} onChange={setGoal} />
-        <StepNav back="/bat-dau/ho-so" disabled={!goal} />
+        <StepNav disabled={!goal} />
       </form>
-    </Page>
+    </OnboardPage>
   );
 }

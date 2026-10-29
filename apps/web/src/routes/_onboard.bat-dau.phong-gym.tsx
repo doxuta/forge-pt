@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Navbar, Page } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { GymStep } from "../components/onboarding/GymStep.tsx";
+import { OnboardPage } from "../components/onboarding/OnboardPage.tsx";
 import { StepNav } from "../components/onboarding/StepNav.tsx";
 import { type GymValue, readDraft, saveDraft } from "../lib/onboarding.ts";
 
@@ -20,13 +20,12 @@ function GymPage() {
   }
 
   return (
-    <Page>
-      <Navbar title={<h1>Phòng gym</h1>} />
+    <OnboardPage step={5} title="Phòng gym">
       <form onSubmit={onSubmit}>
         <GymStep value={gym} onChange={setGym} />
         {/* No equipment at all would leave the planner nothing to choose from. */}
-        <StepNav back="/bat-dau/lich" disabled={gym.equipmentIds.length === 0} />
+        <StepNav disabled={gym.equipmentIds.length === 0} />
       </form>
-    </Page>
+    </OnboardPage>
   );
 }

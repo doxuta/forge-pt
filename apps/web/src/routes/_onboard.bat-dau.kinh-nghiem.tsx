@@ -2,9 +2,10 @@ import { exerciseById } from "@forge/content";
 import { type Level, parseKg } from "@forge/engine";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Block, BlockTitle, List, ListInput, Navbar, Page } from "konsta/react";
+import { Block, BlockTitle, List, ListInput } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { Choice } from "../components/onboarding/Choice.tsx";
+import { OnboardPage } from "../components/onboarding/OnboardPage.tsx";
 import { StepNav } from "../components/onboarding/StepNav.tsx";
 import { failureText, postJson, putJson } from "../lib/api.ts";
 import {
@@ -72,15 +73,14 @@ function Experience() {
   // sessionStorage dies with the app, so a resumed wizard can arrive here with gaps.
   if (!answers || !body || !goal || !schedule || !gym) {
     return (
-      <Page>
-        <Navbar title={<h1>Kinh nghiệm</h1>} />
+      <OnboardPage step={6} title="Kinh nghiệm">
         <Block>Thiếu câu trả lời của các bước trước.</Block>
         <Block>
           <Link to="/bat-dau/an-toan" className="block py-2 text-center text-ink">
             Làm lại từ đầu
           </Link>
         </Block>
-      </Page>
+      </OnboardPage>
     );
   }
 
@@ -120,8 +120,7 @@ function Experience() {
     setTyped({ ...typed, [id]: { ...EMPTY_ROW, ...typed[id], [field]: value } });
 
   return (
-    <Page>
-      <Navbar title={<h1>Kinh nghiệm</h1>} />
+    <OnboardPage step={6} title="Kinh nghiệm">
       <form onSubmit={onSubmit}>
         <Choice
           legend="Bạn tập tạ bao lâu rồi?"
@@ -174,8 +173,8 @@ function Experience() {
             </p>
           </Block>
         )}
-        <StepNav back="/bat-dau/phong-gym" label="Hoàn tất" disabled={!level || !items || busy} />
+        <StepNav label="Hoàn tất" disabled={!level || !items || busy} />
       </form>
-    </Page>
+    </OnboardPage>
   );
 }

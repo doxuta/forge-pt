@@ -1,8 +1,9 @@
 import { isPlausibleWeight, parseKg } from "@forge/engine";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { List, ListInput, Navbar, Page } from "konsta/react";
+import { List, ListInput } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { Choice } from "../components/onboarding/Choice.tsx";
+import { OnboardPage } from "../components/onboarding/OnboardPage.tsx";
 import { StepNav } from "../components/onboarding/StepNav.tsx";
 import {
   type BodyValue,
@@ -69,8 +70,7 @@ function BodyStep() {
   );
 
   return (
-    <Page>
-      <Navbar title={<h1>Hồ sơ</h1>} />
+    <OnboardPage step={2} title="Hồ sơ">
       <form onSubmit={onSubmit}>
         <Choice legend="Giới tính" name="sex" options={SEX_OPTIONS} value={sex} onChange={setSex} />
         <List strong inset>
@@ -86,8 +86,8 @@ function BodyStep() {
           value={job}
           onChange={setJob}
         />
-        <StepNav back="/bat-dau/an-toan" disabled={!body} />
+        <StepNav disabled={!body} />
       </form>
-    </Page>
+    </OnboardPage>
   );
 }

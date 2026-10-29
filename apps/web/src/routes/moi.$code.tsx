@@ -1,6 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Block, Button, List, ListInput, Navbar, Page } from "konsta/react";
+import { Button, List, Page } from "konsta/react";
 import { type FormEvent, useState } from "react";
+import { DumbbellIcon } from "../components/icons.tsx";
+import { FieldRow } from "../components/ui.tsx";
 import { ApiError, api } from "../lib/api.ts";
 import { registerWithPasskey } from "../lib/auth.ts";
 
@@ -40,35 +42,54 @@ function Invite() {
 
   return (
     <Page>
-      <Navbar title={<h1>Bạn được mời dùng Forge</h1>} />
-      {status === "valid" && (
-        <form onSubmit={onSubmit}>
-          <List strong inset>
-            {/* Konsta renders `label` as a div; a real <label> gives the input its name. */}
-            <ListInput
-              inputId="display-name"
-              label={<label htmlFor="display-name">Tên hiển thị</label>}
-              type="text"
-              value={displayName}
-              onChange={(e: { target: HTMLInputElement }) => setDisplayName(e.target.value)}
-              required
-              maxLength={60}
-            />
-          </List>
-          <Block>
-            <Button rounded large type="submit" disabled={busy || !displayName.trim()}>
-              Tạo passkey và bắt đầu
-            </Button>
-          </Block>
-        </form>
-      )}
-      {error && (
-        <Block>
-          <p role="alert" className="text-ink">
+      <main className="flex min-h-full flex-col px-[var(--margin)] pt-[calc(env(safe-area-inset-top)+12vh)]">
+        <div className="flex flex-col items-center text-center">
+          <span
+            aria-hidden="true"
+            className="flex size-16 items-center justify-center rounded-[18px] bg-tint text-white"
+          >
+            <DumbbellIcon className="size-9" />
+          </span>
+          <h1 className="mt-6 t-title1">Bạn được mời dùng Forge</h1>
+          {status === "valid" && (
+            <p className="mt-2 t-body text-text-2">Đặt tên cho tài khoản rồi tạo passkey.</p>
+          )}
+        </div>
+        {status === "valid" && (
+          <form id="invite-form" className="mt-8 -mx-[var(--margin)]" onSubmit={onSubmit}>
+            <List strong inset>
+              <FieldRow
+                id="display-name"
+                label="Tên hiển thị"
+                type="text"
+                placeholder="Tài"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                required
+                maxLength={60}
+              />
+            </List>
+          </form>
+        )}
+        {error && (
+          <p role="alert" className="mt-4 text-center text-ink">
             {error}
           </p>
-        </Block>
-      )}
+        )}
+        {status === "valid" && (
+          <div className="mt-auto pt-8 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <Button
+              rounded
+              large
+              type="submit"
+              form="invite-form"
+              disabled={busy || !displayName.trim()}
+            >
+              Tạo passkey và bắt đầu
+            </Button>
+          </div>
+        )}
+      </main>
     </Page>
   );
 }

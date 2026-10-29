@@ -1,8 +1,10 @@
 import type { ScreeningAnswers, ScreeningResult } from "@forge/engine";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Block, Button, List, ListInput, Navbar, Page } from "konsta/react";
+import { Block, Button, List } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { Choice } from "../components/onboarding/Choice.tsx";
+import { OnboardPage } from "../components/onboarding/OnboardPage.tsx";
+import { FieldRow } from "../components/ui.tsx";
 import { BLOCKED_TEXT, failureText, postJson } from "../lib/api.ts";
 import { saveDraft } from "../lib/onboarding.ts";
 
@@ -101,27 +103,28 @@ function Screening() {
   );
 
   return (
-    <Page>
-      <Navbar title={<h1>An toàn trước khi tập</h1>} />
+    <OnboardPage step={1} title="An toàn trước khi tập">
       {sent === null ? (
         <form onSubmit={onSubmit}>
           <Block>Vài câu hỏi để Forge biết bạn tập ở mức nào là an toàn.</Block>
           <List strong inset>
-            <ListInput
-              inputId="age"
-              label={<label htmlFor="age">Bạn bao nhiêu tuổi?</label>}
+            <FieldRow
+              id="age"
+              label="Bạn bao nhiêu tuổi?"
               type="text"
               inputMode="numeric"
               autoComplete="off"
+              placeholder="25"
               value={ageText}
-              error={
-                ageText.trim() !== "" && age === null
-                  ? "Nhập tuổi bằng số, từ 0 đến 130"
-                  : undefined
-              }
-              onChange={(e: { target: HTMLInputElement }) => setAgeText(e.target.value)}
+              aria-invalid={ageText.trim() !== "" && age === null ? true : undefined}
+              onChange={(e) => setAgeText(e.target.value)}
             />
           </List>
+          {ageText.trim() !== "" && age === null && (
+            <p role="alert" className="px-[calc(var(--margin)+16px)] pt-2 t-foot text-destructive">
+              Nhập tuổi bằng số, từ 0 đến 130
+            </p>
+          )}
           {QUESTIONS.map(([key, question]) => (
             <Choice
               key={key}
@@ -172,6 +175,6 @@ function Screening() {
           </p>
         </Block>
       )}
-    </Page>
+    </OnboardPage>
   );
 }

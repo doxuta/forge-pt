@@ -1,24 +1,15 @@
-import { Link, type LinkProps } from "@tanstack/react-router";
-import { Block, Button } from "konsta/react";
+import { Button } from "konsta/react";
 
-/** Submit button plus "Quay lại" for a wizard step; the installed app has no browser back. */
-export function StepNav({
-  back,
-  disabled,
-  label = "Tiếp tục",
-}: {
-  back: LinkProps["to"];
-  disabled: boolean;
-  label?: string;
-}) {
+/**
+ * The step's one prominent button, pinned at the foot of the screen (the way back is the bar's
+ * back button). The forms around it submit on it.
+ */
+export function StepNav({ disabled, label = "Tiếp tục" }: { disabled: boolean; label?: string }) {
   return (
-    <Block>
+    <div className="sticky bottom-0 mt-6 bg-bg px-[var(--margin)] pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <Button large rounded type="submit" disabled={disabled}>
         {label}
       </Button>
-      <Link to={back} className="mt-2 block min-h-11 py-2 text-center t-body text-ink">
-        Bước trước
-      </Link>
-    </Block>
+    </div>
   );
 }
