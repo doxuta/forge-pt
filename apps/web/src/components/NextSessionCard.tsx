@@ -126,16 +126,17 @@ function HeroCard({
   const id = useId();
   return (
     <section aria-labelledby={id} className="mt-8">
-      <h2 id={id}>
-        <span className="block px-[calc(var(--margin)+16px)] t-title2">
-          {overline}
-          <span className="sr-only">:</span>
-        </span>{" "}
-        <span className="mx-[var(--margin)] mt-2 block rounded-t-3xl bg-card px-4 pt-4 t-title2">
-          {title}
-        </span>
+      {/* One heading for both lines ("Buổi tiếp theo: X"); the card shows the name visually. */}
+      <h2 id={id} className="mb-2 px-[calc(var(--margin)+16px)] t-title2">
+        {overline}
+        <span className="sr-only">{`: ${title}`}</span>
       </h2>
-      <div className="mx-[var(--margin)] rounded-b-3xl bg-card px-4 pb-4">{children}</div>
+      <div className="mx-[var(--margin)] rounded-3xl bg-card p-4">
+        <p aria-hidden="true" className="t-title2">
+          {title}
+        </p>
+        {children}
+      </div>
     </section>
   );
 }

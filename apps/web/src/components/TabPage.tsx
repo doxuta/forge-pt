@@ -49,7 +49,7 @@ export function TabPage({
         right={right}
         colors={{ bgIos: "bg-bg" }}
       />
-      <header className="px-[calc(var(--margin)+4px)] pt-1">
+      <header className="px-[calc(var(--margin)+4px)] pt-3">
         <h1 className="t-large">{title}</h1>
         {subtitle && <p className="mt-1 t-sub text-text-2">{subtitle}</p>}
       </header>

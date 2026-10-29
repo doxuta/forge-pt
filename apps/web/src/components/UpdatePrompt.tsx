@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
 const BOX =
-  "pointer-events-auto flex items-center justify-between gap-3 rounded-2xl bg-text p-3 text-sm text-bg shadow-lg";
-const ACTION = "min-h-11 rounded-full bg-brand-primary px-4 py-1.5 font-semibold text-white";
-const LATER = "min-h-11 px-2 font-semibold";
+  "glass pointer-events-auto flex min-h-12 items-center justify-between gap-3 rounded-full py-1 pr-2 pl-5 t-sub text-text";
+const ACTION = "min-h-11 shrink-0 px-3 t-sub font-semibold text-ink";
+const LATER = "min-h-11 px-2 t-sub text-text-2";
 
 /** The offline-ready note sits over the page's last button, so it goes away on its own. */
 export const OFFLINE_READY_MS = 4000;

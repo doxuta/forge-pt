@@ -38,7 +38,7 @@ export function CheckinBlock() {
   const queryClient = useQueryClient();
   const { data, isError } = useQuery(targetsQueryOptions);
   const goal = useQuery(profileQueryOptions).data?.profile?.goal;
-  const [hidden, toggleHidden] = useHiddenNumbers();
+  const [hidden] = useHiddenNumbers();
   const [whyOpen, setWhyOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -185,9 +185,6 @@ export function CheckinBlock() {
         )}
         <button type="button" className={LINK_BUTTON} onClick={() => setWhyOpen(true)}>
           Tìm hiểu thêm về calo tuần này
-        </button>
-        <button type="button" className={LINK_BUTTON} onClick={toggleHidden}>
-          {hidden ? "Hiện số" : "Ẩn số"}
         </button>
       </Panel>
       <WeeklyNote />

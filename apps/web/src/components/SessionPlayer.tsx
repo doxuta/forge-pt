@@ -641,7 +641,7 @@ export function SessionPlayer({
           title={<span aria-hidden="true">{a.plan.nameVi}</span>}
           colors={{ bgIos: "bg-bg" }}
         />
-        <div className="px-[calc(var(--margin)+4px)] pt-1 t-sub text-text-2">
+        <div className="px-[calc(var(--margin)+4px)] pt-3 t-sub text-text-2">
           <h1 className="t-large text-text">{a.plan.nameVi}</h1>
           <p className="mt-1">{`${doneCount(a)}/${a.plan.exercises.length} bài xong`}</p>
           {a.finishedAt && (

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Actions, ActionsButton, ActionsGroup } from "konsta/react";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { PlusIcon } from "./icons.tsx";
 import { SportLogSheet } from "./SportLogSheet.tsx";
 import { savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
@@ -30,24 +31,30 @@ export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
       <GlassButton aria-label="Ghi" aria-haspopup="dialog" onClick={() => setMenu(true)}>
         <PlusIcon />
       </GlassButton>
-      <Actions data-log-menu opened={menu} onBackdropClick={() => setMenu(false)}>
-        <ActionsGroup>
-          <ActionsButton bold onClick={pick(onLogFood)}>
-            Ghi bữa ăn
-          </ActionsButton>
-          <ActionsButton onClick={pick(() => setOpen("weigh"))}>
-            {weighIn ? "Sửa cân nặng" : "Nhập cân nặng"}
-          </ActionsButton>
-          <ActionsButton onClick={pick(() => setOpen("sport"))}>Ghi thể thao</ActionsButton>
-          <ActionsButton onClick={pick(() => setOpen("waist"))}>Đo vòng eo</ActionsButton>
-        </ActionsGroup>
-        <ActionsGroup>
-          <ActionsButton onClick={() => setMenu(false)}>Huỷ</ActionsButton>
-        </ActionsGroup>
-      </Actions>
-      {open === "weigh" && <WeighInSheet today={weighIn} onClose={close} />}
-      {open === "sport" && <SportLogSheet onClose={close} />}
-      {open === "waist" && <WaistSheet onClose={close} />}
+      {/* On the body: inside the top bar the sheet would be clipped to the bar's corner. */}
+      {createPortal(
+        <>
+          <Actions data-log-menu opened={menu} onBackdropClick={() => setMenu(false)}>
+            <ActionsGroup>
+              <ActionsButton bold onClick={pick(onLogFood)}>
+                Ghi bữa ăn
+              </ActionsButton>
+              <ActionsButton onClick={pick(() => setOpen("weigh"))}>
+                {weighIn ? "Sửa cân nặng" : "Nhập cân nặng"}
+              </ActionsButton>
+              <ActionsButton onClick={pick(() => setOpen("sport"))}>Ghi thể thao</ActionsButton>
+              <ActionsButton onClick={pick(() => setOpen("waist"))}>Đo vòng eo</ActionsButton>
+            </ActionsGroup>
+            <ActionsGroup>
+              <ActionsButton onClick={() => setMenu(false)}>Huỷ</ActionsButton>
+            </ActionsGroup>
+          </Actions>
+          {open === "weigh" && <WeighInSheet today={weighIn} onClose={close} />}
+          {open === "sport" && <SportLogSheet onClose={close} />}
+          {open === "waist" && <WaistSheet onClose={close} />}
+        </>,
+        document.body,
+      )}
     </>
   );
 }

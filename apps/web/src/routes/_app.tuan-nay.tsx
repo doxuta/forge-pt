@@ -18,15 +18,18 @@ import {
   ChevronRightIcon,
   CircleIcon,
   DumbbellIcon,
+  EyeIcon,
+  EyeOffIcon,
   TrendFlatIcon,
 } from "../components/icons.tsx";
 import { TabPage } from "../components/TabPage.tsx";
-import { CardHeader, Panel, Section } from "../components/ui.tsx";
+import { CardHeader, GlassButton, Panel, Section } from "../components/ui.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { flushOutbox } from "../data/outbox.ts";
 import { savedStats, statsQueryOptions } from "../data/stats.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
 import { LINK_BUTTON } from "../lib/classes.ts";
+import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { useOnline } from "../lib/online.ts";
 
 export const weekQueryOptions = queryOptions({
@@ -191,18 +194,24 @@ function Week() {
   const online = useOnline();
   const { data, isError, error } = useQuery(weekQueryOptions);
   const [why, setWhy] = useState<Reason[] | null>(null);
+  const [hidden, toggleHidden] = useHiddenNumbers();
   const scale = data
     ? Math.max(...data.volume.map((v) => Math.max(v.done + v.planned, v.max ?? 0)), 1)
     : 1;
 
   return (
-    <TabPage title="Tuần này">
-      <DayStrip />
+    <TabPage
+      title="Tuần này"
+      actions={
+        <GlassButton aria-label={hidden ? "Hiện số" : "Ẩn số"} onClick={toggleHidden}>
+          {hidden ? <EyeIcon /> : <EyeOffIcon />}
+        </GlassButton>
+      }
+    >
       {!online ? (
         <Panel>{NEED_NETWORK}</Panel>
       ) : (
         <>
-          <CheckinBlock />
           {isError ? (
             <Panel>{weekError(error)}</Panel>
           ) : data ? (
@@ -285,8 +294,11 @@ function Week() {
           ) : (
             <Panel role="status">Đang tải…</Panel>
           )}
+          <CheckinBlock />
         </>
       )}
+      {/* Last, and offline too: it reads the stats Hôm nay saved. */}
+      <DayStrip />
       {why && <WhySheet reasons={why} onClose={() => setWhy(null)} />}
     </TabPage>
   );

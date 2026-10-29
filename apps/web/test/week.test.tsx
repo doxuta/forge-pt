@@ -661,7 +661,7 @@ it("hides calorie numbers in the check-in block", async () => {
   await screen.findByRole("button", { name: "Hoàn tác" });
   expect(checkin().textContent).toContain("Chỉ tiêu calo tuần này");
   expect(checkin().textContent).not.toMatch(/\d/);
-  expect(within(checkin()).getByRole("button", { name: "Hiện số" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Hiện số" })).toBeInTheDocument();
 });
 
 it("hides a gainer's calorie numbers in the surplus-held check-in too", async () => {
@@ -705,7 +705,7 @@ it("shows the weekly note under the calorie block and hides it with Ẩn số", 
   expect(dialog.closest(".k-block")).toBeNull();
   fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
 
-  fireEvent.click(within(checkin()).getByRole("button", { name: "Ẩn số" }));
+  fireEvent.click(screen.getByRole("button", { name: "Ẩn số" }));
   await waitFor(() => expect(within(note()).getByText(NOTE_HIDDEN)).toBeInTheDocument());
   expect(note().textContent).not.toContain("2240");
 
