@@ -8,6 +8,7 @@ export * from "./domain.ts";
 export * from "./e1rm.ts";
 export * from "./energy.ts";
 export * from "./fatigue.ts";
+export * from "./food.ts";
 export * from "./habit.ts";
 export * from "./note.ts";
 export * from "./progress.ts";

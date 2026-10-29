@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import {
+  type FoodPick,
+  foodTotals,
+  mergePicks,
+  normalizeVi,
+  nutrientsFor,
+  splitQuantity,
+  toQuantity,
+} from "../src/index.ts";
+
+const pho = { kcal: 450, proteinG: 25, fatG: 10, carbG: 65, sizes: { S: 0.7, M: 1, L: 1.4 } };
+
+describe("normalizeVi", () => {
+  it("lowercases, strips diacritics and turns đ into d", () => {
+    expect(normalizeVi("Phở Bò")).toBe("pho bo");
+    expect(normalizeVi("ĐẬU PHỤ")).toBe("dau phu");
+    expect(normalizeVi("Bún đậu mắm tôm")).toBe("bun dau mam tom");
+    expect(normalizeVi("Mì Quảng ếch")).toBe("mi quang ech");
+  });
+
+  it("collapses whitespace and reads decomposed input the same", () => {
+    expect(normalizeVi("  Mì   Quảng\tgà ")).toBe("mi quang ga");
+    expect(normalizeVi("Phở gà".normalize("NFD"))).toBe("pho ga");
+  });
+});
+
+describe("toQuantity", () => {
+  it("rounds to the 0.5 step, drops less than half a serving and caps at 10", () => {
+    const raw = [0, 0.2, 0.25, 0.5, 1.24, 1.3, 9.8, 10, 10.2, 99, -1, Number.NaN];
+    expect(raw.map(toQuantity)).toEqual([null, null, 0.5, 0.5, 1, 1.5, 10, 10, 10, 10, null, null]);
+  });
+});
+
+describe("splitQuantity", () => {
+  it("reads a leading amount and drops the unit word right after it", () => {
+    expect(splitQuantity("2 trứng")).toEqual({ quantity: 2, rest: "trung" });
+    expect(splitQuantity("1 tô phở bò")).toEqual({ quantity: 1, rest: "pho bo" });
+    expect(splitQuantity("1,5 đĩa cơm tấm")).toEqual({ quantity: 1.5, rest: "com tam" });
+    expect(splitQuantity("1.5 chén cơm")).toEqual({ quantity: 1.5, rest: "com" });
+    expect(splitQuantity("nửa ổ bánh mì")).toEqual({ quantity: 0.5, rest: "banh mi" });
+    expect(splitQuantity("Một ly cà phê sữa đá")).toEqual({ quantity: 1, rest: "ca phe sua da" });
+  });
+
+  it("defaults to 1 and keeps a unit-like first word when no amount comes before it", () => {
+    expect(splitQuantity("phở bò")).toEqual({ quantity: 1, rest: "pho bo" });
+    // cải (greens) and cái (a unit) both normalize to "cai"
+    expect(splitQuantity("cải xào tỏi")).toEqual({ quantity: 1, rest: "cai xao toi" });
+    // grams are not servings
+    expect(splitQuantity("100g ức gà")).toEqual({ quantity: 1, rest: "100g uc ga" });
+  });
+
+  it("keeps the amount usable: snapped to 0.5, at most 10, 1 when nothing was eaten", () => {
+    expect(splitQuantity("1.3 tô phở").quantity).toBe(1.5);
+    expect(splitQuantity("99 trứng").quantity).toBe(10);
+    expect(splitQuantity("0 trứng")).toEqual({ quantity: 1, rest: "trung" });
+    expect(splitQuantity("2 tô")).toEqual({ quantity: 2, rest: "to" });
+  });
+});
+
+describe("nutrientsFor", () => {
+  it("scales size M by the size factor and the quantity", () => {
+    expect(nutrientsFor(pho, "M", 1)).toEqual({ kcal: 450, proteinG: 25, fatG: 10, carbG: 65 });
+    expect(nutrientsFor(pho, "L", 2)).toEqual({ kcal: 1260, proteinG: 70, fatG: 28, carbG: 182 });
+  });
+
+  it("rounds kcal to a whole number and grams to one decimal, halves up despite float noise", () => {
+    // 0.7 × 0.5 is 0.34999… in binary floats: 450 × 0.35 must still round to 158.
+    expect(nutrientsFor(pho, "S", 0.5)).toEqual({
+      kcal: 158,
+      proteinG: 8.8,
+      fatG: 3.5,
+      carbG: 22.8,
+    });
+    expect(nutrientsFor({ ...pho, proteinG: 28.3 }, "S", 1).proteinG).toBe(19.8);
+  });
+});
+
+describe("foodTotals", () => {
+  it("sums the day, counts a missing fat or carb as 0 and flags estimates", () => {
+    expect(foodTotals([])).toEqual({ kcal: 0, proteinG: 0, fatG: 0, carbG: 0, approx: false });
+    const items = [
+      { kcal: 450, proteinG: 25.3, fatG: 10, carbG: 65, estimate: true },
+      { kcal: 300, proteinG: 0.1, fatG: null, carbG: null, estimate: false },
+    ];
+    expect(foodTotals(items)).toEqual({
+      kcal: 750,
+      proteinG: 25.4,
+      fatG: 10,
+      carbG: 65,
+      approx: true,
+    });
+    expect(foodTotals(items.slice(1)).approx).toBe(false);
+  });
+});
+
+describe("mergePicks", () => {
+  const p = (foodId: string, size: FoodPick["size"], quantity: number): FoodPick => ({
+    foodId,
+    size,
+    quantity,
+  });
+
+  it("adds up the same dish and size, keeps first-seen order, caps at 10", () => {
+    expect(mergePicks([p("a", "M", 1), p("b", "M", 1), p("a", "M", 2), p("a", "L", 1)])).toEqual([
+      p("a", "M", 3),
+      p("b", "M", 1),
+      p("a", "L", 1),
+    ]);
+    expect(mergePicks([p("a", "M", 6), p("a", "M", 6)])).toEqual([p("a", "M", 10)]);
+  });
+});
