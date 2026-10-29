@@ -96,7 +96,19 @@ export function ProfileFields({
       type="text"
       {...extra}
       value={value[field]}
-      error={bad(value[field], ok) ? error : undefined}
+      // Konsta shows the error in place of the info line; keep the info under it.
+      error={
+        bad(value[field], ok) ? (
+          extra.info ? (
+            <>
+              {error}
+              <span className="mt-1 block text-text-2">{extra.info}</span>
+            </>
+          ) : (
+            error
+          )
+        ) : undefined
+      }
       onChange={(e: { target: HTMLInputElement }) =>
         onChange({ ...value, [field]: e.target.value })
       }
@@ -151,7 +163,7 @@ export function ProfileFields({
 
 /** How the start weight differs from the daily weigh-ins, in one line under its field. */
 export const START_WEIGHT_NOTE =
-  "Chỉ dùng khi chưa có lần cân nào. Cân mỗi ngày thì nhập ở nút “cân nặng hôm nay” bên dưới.";
+  "Số cân lúc bạn mới bắt đầu; Forge chỉ dùng nó tới lần cân đầu tiên. Cân mỗi sáng thì dùng nút cân ở cuối mục này, ô này vẫn giữ nguyên.";
 
 const kgText = (kg: number) => formatNumberVi(Math.round(kg * 10) / 10);
 

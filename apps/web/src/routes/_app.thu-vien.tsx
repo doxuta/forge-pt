@@ -150,9 +150,7 @@ function Library() {
     <TabPage
       title={topic ? topic.label : "Thư viện kiến thức"}
       lead={
-        topic
-          ? undefined
-          : "Forge chọn bài, chỉnh tạ và đặt chỉ tiêu ăn uống thế nào, giải thích ngắn gọn."
+        topic ? undefined : "Giải thích ngắn: Forge chọn bài, chỉnh tạ và đặt chỉ tiêu ăn thế nào."
       }
     >
       {topic ? (

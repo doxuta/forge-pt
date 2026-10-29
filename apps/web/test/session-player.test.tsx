@@ -339,7 +339,7 @@ it("opens the pain reason, not autoreg.adjust, from a pain-reduced set", () => {
     </ul>,
   );
   expect(screen.getByText("Đã chỉnh 80 → 70 kg")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Cách chỉnh tạ – hiệp 1" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cách Forge chỉnh tạ – hiệp 1" }));
   expect(onWhy).toHaveBeenCalledWith([{ ruleId: "pain.light", params: { pain: 7 } }]);
 });
 
@@ -445,7 +445,7 @@ it("explains a swapped item by the swap, not the planned lift's progression", as
     }),
   );
   await screen.findByRole("heading", { name: nameOf(DB_BENCH) });
-  fireEvent.click(screen.getByRole("button", { name: `Tìm hiểu thêm về bài ${nameOf(DB_BENCH)}` }));
+  fireEvent.click(screen.getByRole("button", { name: `Cách Forge xếp bài ${nameOf(DB_BENCH)}` }));
   const why = screen.getByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(within(why).queryByText(/lên 82,5 kg/)).not.toBeInTheDocument();
   expect(within(why).getByText(/tính lại mức tạ/)).toBeInTheDocument();

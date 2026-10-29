@@ -152,7 +152,7 @@ function Progress() {
               className={LINK_BUTTON}
               onClick={() => setWhy(pick(data.reasons, STRENGTH_WHY))}
             >
-              Tìm hiểu thêm về tốc độ tăng sức
+              Tìm hiểu thêm về sức mạnh
             </button>
           </Panel>
         </>
@@ -416,10 +416,10 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
         <button
           type="button"
           className="-my-2 shrink-0 px-2 py-3 text-[15px] text-ink underline"
-          aria-label={`Tìm hiểu thêm về bài ${lift.nameVi}`}
+          aria-label={`Cách Forge tính tạ bài ${lift.nameVi}`}
           onClick={onWhy}
         >
-          Tìm hiểu thêm
+          Cách Forge tính tạ
         </button>
       </div>
       {first && last && (

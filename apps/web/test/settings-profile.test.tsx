@@ -1,6 +1,7 @@
 import { onlineManager } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
+import { START_WEIGHT_NOTE } from "../src/components/settings/ProfileFields.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
@@ -151,7 +152,7 @@ it("edits the start weight with a decimal comma, apart from the weigh-ins", asyn
   // One line says which number is which.
   expect(
     hoSo.getByText(
-      "Chỉ dùng khi chưa có lần cân nào. Cân mỗi ngày thì nhập ở nút “cân nặng hôm nay” bên dưới.",
+      "Số cân lúc bạn mới bắt đầu; Forge chỉ dùng nó tới lần cân đầu tiên. Cân mỗi sáng thì dùng nút cân ở cuối mục này, ô này vẫn giữ nguyên.",
     ),
   ).toBeInTheDocument();
   expect(hoSo.getByRole("button", { name: "Nhập cân nặng hôm nay" })).toBeInTheDocument();
@@ -163,6 +164,8 @@ it("edits the start weight with a decimal comma, apart from the weigh-ins", asyn
   // Onboarding's range and wording; nothing is sent, and the field takes the focus.
   type(weight, "300");
   expect(hoSo.getByText("Nhập số kg từ 30 đến 250, ví dụ 62,5")).toBeInTheDocument();
+  // The line telling the two weights apart stays under the error.
+  expect(hoSo.getByText(START_WEIGHT_NOTE)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
   expect(
     await screen.findByText("Chưa lưu. Kiểm tra lại Cân nặng lúc bắt đầu ở mục Hồ sơ.", {}, SLOW),

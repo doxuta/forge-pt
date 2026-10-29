@@ -574,13 +574,13 @@ function Player({
                 <h2 className="text-[20px] leading-[25px] font-bold">{name}</h2>
                 <button
                   type="button"
-                  aria-label={`Tìm hiểu thêm về bài ${name}`}
+                  aria-label={`Cách Forge xếp bài ${name}`}
                   className="-my-2 shrink-0 px-2 py-3 text-ink underline"
                   onClick={() =>
                     setWhy(view.swappedFrom === null ? item.reasons : swapReasons(view))
                   }
                 >
-                  Tìm hiểu thêm
+                  Cách Forge xếp bài
                 </button>
               </div>
               {isCurrent && (

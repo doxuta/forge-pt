@@ -78,7 +78,7 @@ export function SetRow({
               <span>{`Đã chỉnh ${formatKg(adjustedFrom)} → ${formatKg(loadKg)} kg`}</span>{" "}
               <button
                 type="button"
-                aria-label={`Cách chỉnh tạ – hiệp ${index + 1}`}
+                aria-label={`Cách Forge chỉnh tạ – hiệp ${index + 1}`}
                 className="-my-2 px-2 py-3 text-ink underline"
                 onClick={() =>
                   onWhy?.([
@@ -89,7 +89,7 @@ export function SetRow({
                   ])
                 }
               >
-                Cách chỉnh tạ
+                Cách Forge chỉnh tạ
               </button>
             </p>
           )}

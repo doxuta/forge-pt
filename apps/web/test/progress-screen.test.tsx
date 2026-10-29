@@ -280,7 +280,7 @@ it("lists a lift's strength in plain words, next target and the expected range",
   expect(chart.textContent).toBe("78,7 kg80 kg");
   expect(chart.querySelectorAll("circle")).toHaveLength(2);
   fireEvent.click(
-    within(strength).getByRole("button", { name: "Tìm hiểu thêm về bài Đẩy ngực ngang" }),
+    within(strength).getByRole("button", { name: "Cách Forge tính tạ bài Đẩy ngực ngang" }),
   );
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "progression.double" }).titleVi,
@@ -317,9 +317,7 @@ it("explains the strength range and says when the next load is still to find", a
       "Với trình độ của bạn, sức nâng thường tăng khoảng 0–1,5% mỗi 4 tuần nếu tập đều. Mỗi người một khác.",
     ),
   ).toBeInTheDocument();
-  fireEvent.click(
-    within(strength).getByRole("button", { name: "Tìm hiểu thêm về tốc độ tăng sức" }),
-  );
+  fireEvent.click(within(strength).getByRole("button", { name: "Tìm hiểu thêm về sức mạnh" }));
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "progress.strength_range" }).titleVi,
     explain({ ruleId: "progress.cut_expectation" }).titleVi,

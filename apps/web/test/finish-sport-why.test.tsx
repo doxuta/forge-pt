@@ -315,7 +315,7 @@ it("opens an exercise's reasons from its Tìm hiểu thêm on the session screen
   renderAt(`/tap/${sessionId}`);
   fireEvent.click(
     await screen.findByRole("button", {
-      name: "Tìm hiểu thêm về bài Đẩy ngực thanh đòn ghế phẳng",
+      name: "Cách Forge xếp bài Đẩy ngực thanh đòn ghế phẳng",
     }),
   );
   const sheet = screen.getByRole("dialog", { name: "Tìm hiểu thêm" });
