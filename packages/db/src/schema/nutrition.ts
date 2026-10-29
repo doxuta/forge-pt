@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   date,
   index,
@@ -29,6 +30,7 @@ export type CheckinStatus =
   | "intake_off"
   | "recheck";
 export type IntakeAnswer = "less" | "about" | "more";
+export type FoodSize = "S" | "M" | "L";
 
 const userId = () =>
   uuid("user_id")
@@ -108,6 +110,47 @@ export const intakeReports = pgTable(
   (t) => [
     primaryKey({ columns: [t.userId, t.weekStart] }),
     check("intake_reports_answer_check", sql`${t.answer} in ('less', 'about', 'more')`),
+  ],
+);
+
+// One logged line: a store dish (food_id + size) or a custom entry (both null). Name and numbers
+// are a snapshot, so the dish store can change without touching logs. There is no meal table: the
+// UI derives breakfast/lunch/dinner from logged_at.
+export const foodLogItems = pgTable(
+  "food_log_items",
+  {
+    // Client-generated, so a replayed food.log never adds a second row.
+    id: uuid("id").primaryKey(),
+    userId: userId(),
+    // Vietnam local day of logged_at, like weigh_ins.day
+    day: date("day", { mode: "string" }).notNull(),
+    loggedAt: timestamp("logged_at", { withTimezone: true }).notNull(),
+    foodId: text("food_id"),
+    name: text("name").notNull(),
+    size: text("size").$type<FoodSize>(),
+    quantity: numeric("quantity", { precision: 3, scale: 1, mode: "number" }).notNull(),
+    kcal: integer("kcal").notNull(),
+    proteinG: numeric("protein_g", { precision: 5, scale: 1, mode: "number" }).notNull(),
+    fatG: numeric("fat_g", { precision: 5, scale: 1, mode: "number" }),
+    carbG: numeric("carb_g", { precision: 5, scale: 1, mode: "number" }),
+    // From the store with verified=false: shown with "≈".
+    estimate: boolean("estimate").notNull(),
+    // Soft delete: a hard delete would let a replayed food.log bring the line back.
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("food_log_items_user_id_day_idx").on(t.userId, t.day),
+    check("food_log_items_size_check", sql`${t.size} in ('S', 'M', 'L')`),
+    check("food_log_items_kind_check", sql`(${t.foodId} is null) = (${t.size} is null)`),
+    check("food_log_items_name_check", sql`char_length(${t.name}) between 1 and 60`),
+    check("food_log_items_quantity_check", sql`${t.quantity} between 0.5 and 10`),
+    // 1,400 kcal × size L 1.4 × 10 = 19,600
+    check("food_log_items_kcal_check", sql`${t.kcal} between 0 and 20000`),
+    check(
+      "food_log_items_grams_check",
+      sql`${t.proteinG} >= 0 and ${t.fatG} >= 0 and ${t.carbG} >= 0`,
+    ),
   ],
 );
 

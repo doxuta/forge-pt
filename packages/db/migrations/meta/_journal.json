@@ -57,6 +57,13 @@
       "when": 1793226904317,
       "tag": "0007_part4_habits",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1793267524146,
+      "tag": "0008_food_log",
+      "breakpoints": true
     }
   ]
 }
