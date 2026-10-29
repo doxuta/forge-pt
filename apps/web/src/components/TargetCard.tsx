@@ -1,6 +1,7 @@
 import {
   type CheckinStatus,
   formatNumberVi,
+  localDate,
   type TargetWarning,
   type TodayTargets,
 } from "@forge/engine";
@@ -13,15 +14,29 @@ import { LINK_BUTTON } from "../lib/classes.ts";
 import { shown, useHiddenNumbers, whyReasons } from "../lib/hideNumbers.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
+import { readCopy, saveCopy } from "../lib/savedCopy.ts";
 import { EyeIcon, EyeOffIcon, TrendDownIcon, TrendFlatIcon, TrendUpIcon } from "./icons.tsx";
 import { WeighInSheet } from "./WeighInSheet.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
+const SAVED_TARGETS = "targets";
+
 export const targetsQueryOptions = queryOptions({
   queryKey: ["targets", "today"],
-  queryFn: () => api<TodayTargets>("/api/targets/today"),
+  queryFn: async () => {
+    const targets = await api<TodayTargets>("/api/targets/today");
+    // Saved for the rings on Hôm nay, which still show today's targets offline.
+    saveCopy(SAVED_TARGETS, targets);
+    return targets;
+  },
   retry: false,
 });
+
+/** Today's targets as last fetched on this device; null for another day's copy or none. */
+export function savedTargets(): TodayTargets | null {
+  const saved = readCopy<TodayTargets>(SAVED_TARGETS);
+  return saved?.day === localDate(new Date()) ? saved : null;
+}
 
 const CALIBRATING = "Đang hiệu chỉnh theo cân nặng của bạn.";
 const STATUS_TEXT: Partial<Record<CheckinStatus, string>> = {
@@ -40,7 +55,8 @@ const WARNING_TEXT: Record<TargetWarning, string> = {
     "Cân nặng của bạn đã khá thấp so với chiều cao. Có thể cân nhắc chuyển sang mục tiêu Thể trạng đẹp.",
 };
 
-const KIDNEY_PROTEIN_G_PER_KG = 0.8;
+/** Kidney disease: protein is a ceiling of 0.8 g/kg (spec §8.7), never a target to reach. */
+export const KIDNEY_PROTEIN_G_PER_KG = 0.8;
 const kgText = (kg: number) => formatNumberVi(Math.round(kg * 10) / 10);
 
 // Categorical slots run through the dataviz palette validator (light, on white): orange, yellow,
@@ -123,8 +139,8 @@ export function TargetCard() {
       ? "Cân cho thấy bạn có thể cần nhiều calo hơn. Trả lời câu hỏi ăn so với chỉ tiêu ở Kế hoạch tuần để Forge tăng tiếp."
       : STATUS_TEXT[data.status];
 
-  // Shares of the energy (4 kcal/g protein and carbs, 9 fat), not of the grams. Targets only:
-  // Forge never logs meals ("Không ghi món"), so nothing here says how much was eaten.
+  // Shares of the energy (4 kcal/g protein and carbs, 9 fat), not of the grams. Targets only: what
+  // was eaten and what is left show in "Ăn uống hôm nay".
   const parts: { key: keyof typeof MACRO_BG; text: string; kcal: number }[] = [
     { key: "protein", text: `Đạm ${protein} g`, kcal: 4 * macros.proteinG },
     { key: "fat", text: `Béo ${n(macros.fatG)} g`, kcal: 9 * macros.fatG },
