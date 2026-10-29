@@ -98,10 +98,12 @@ function WeekCardPlaceholder() {
 /** Weekly streak on Hôm nay. Online only: offline or on any error it shows nothing. */
 export function StreakCard() {
   const online = useOnline();
-  const { data, isError, isPending } = useQuery(statsQueryOptions);
+  const { data, isError, isPending, failureCount } = useQuery(statsQueryOptions);
   const [whyOpen, setWhyOpen] = useState(false);
   if (!online || isError) return null;
-  if (isPending) return <WeekCardPlaceholder />;
+  // Only until the first try fails: offline at launch the retries take ~7 s, and the card is gone
+  // either way, so it leaves now rather than after the thumb has found Bắt đầu.
+  if (isPending) return failureCount === 0 ? <WeekCardPlaceholder /> : null;
   const habit = data.habit?.expectedToday ? data.habit : null;
   // Always positive: a broken streak is simply not mentioned.
   return (

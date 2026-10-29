@@ -1,4 +1,5 @@
 import type { PlannedExercise, PlannedSession, TodayTargets } from "@forge/engine";
+import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -157,6 +158,18 @@ it("holds the week card's place while the stats load, and drops it on an error",
   await waitFor(() => expect(calledPaths(failing)).toContain("/api/stats"));
   await waitFor(() => expect(screen.queryByTestId("week-card-placeholder")).toBeNull());
   expect(screen.queryByRole("progressbar")).toBeNull();
+});
+
+it("drops the week placeholder at the first failed try, not after every retry", async () => {
+  signIn();
+  const fetchMock = mockFetch({ "/api/me": [200, { user: OWNER }] }); // /api/stats: network error
+  // The app's own retries (TanStack's default 3, 1 s apart and up).
+  const queryClient = new QueryClient();
+  renderAt("/", queryClient);
+  await waitFor(() => expect(calledPaths(fetchMock)).toContain("/api/stats"));
+  await waitFor(() => expect(screen.queryByTestId("week-card-placeholder")).toBeNull());
+  expect(queryClient.getQueryState(["stats"])?.status).toBe("pending");
+  queryClient.clear();
 });
 
 it("names the muscles the next session trains, and copes with exercises it does not know", async () => {
