@@ -543,7 +543,7 @@ it("lifts the root toasts above the bar while the session screen is open", async
   const { unmount } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
   const offset = () => document.documentElement.style.getPropertyValue("--toast-offset");
   expect(offset()).toContain("9rem");
-  const toasts = screen.getByText("Dừng khẩn cấp").ownerDocument.querySelector(".z-50.fixed");
+  const toasts = screen.getByText("Dừng khẩn cấp").ownerDocument.querySelector(".z-35.fixed");
   expect(toasts?.className).toContain("bottom-[var(--toast-offset,0px)]");
   unmount();
   await waitFor(() => expect(offset()).toBe(""));
