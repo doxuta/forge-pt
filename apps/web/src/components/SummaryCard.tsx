@@ -14,13 +14,17 @@ import { Panel } from "./ui.tsx";
 
 type Kind = "kcal" | "protein" | "ceiling" | "sessions";
 
-/** What is left of a target in words; at or past it, a line that never says "over". */
+/**
+ * What is left of a target in words; at or past it, a line that never says "over". Under Ẩn số a
+ * food line says only that the numbers are hidden: "Đủ chỉ tiêu" would still tell how much was eaten.
+ */
 function leftLine(kind: Kind, done: number, target: number, hidden: boolean): string {
   const left = target - done;
-  const n = shown(numberVi(left), hidden);
+  if (kind === "sessions") return left > 0 ? `Còn ${left} buổi theo kế hoạch` : "Đủ buổi tuần này";
+  if (hidden) return "Đang ẩn số";
+  const n = numberVi(left);
   // Kidney disease: protein is a ceiling, so reaching it is no goal met and nothing asks for more.
   if (kind === "ceiling") return left > 0 ? `Còn tối đa ${n} g` : "Đã tới mức tối đa hôm nay";
-  if (kind === "sessions") return left > 0 ? `Còn ${left} buổi tuần này` : "Đủ buổi tuần này";
   if (left <= 0) return "Đủ chỉ tiêu hôm nay";
   return kind === "kcal" ? `Còn ${n} kcal` : `Còn ${n} g đạm`;
 }
@@ -40,7 +44,7 @@ function Metric({
   tone: keyof typeof DOT;
   label: string;
   value: string;
-  /** "/2.100 kcal": the target, after the figure (and under it when the row is too narrow). */
+  /** "/2.100 kcal": the target, always on its own line under the figure, so the rows align. */
   of: string;
   left: string | null;
 }) {
@@ -51,13 +55,13 @@ function Metric({
         {label}
       </dt>
       <dd>
-        <span className="flex flex-wrap items-baseline gap-x-1">
-          <span
-            className={`font-rounded text-[28px] leading-8 font-bold tabular-nums ${FIGURE[tone]}`}
-          >
-            {value}
-          </span>
-          <span className="text-[15px] leading-5 font-semibold text-text-2 tabular-nums">{of}</span>
+        <span
+          className={`block font-rounded text-[26px] leading-[30px] font-bold whitespace-nowrap tabular-nums ${FIGURE[tone]}`}
+        >
+          {value}
+        </span>
+        <span className="block text-[13px] leading-[18px] font-semibold whitespace-nowrap text-text-2 tabular-nums">
+          {of}
         </span>
         {/* Always there, a line high: the card keeps its height while the numbers load, so the
             session card below never jumps under a thumb. Balanced when a long line wraps. */}
@@ -95,7 +99,10 @@ export function SummaryCard({ onLog }: { onLog: () => void }) {
   const proteinTarget = targets?.macros.proteinG ?? null;
   const kidney = targets?.macros.proteinGPerKg === KIDNEY_PROTEIN_G_PER_KG;
   const done = stats?.thisWeekDone ?? null;
-  const goal = stats?.weekTarget ?? null;
+  // The ring is the plan (4 sessions); the streak line (3) is a tick on it. A copy saved before
+  // `planned` existed has the streak line only.
+  const keep = stats?.weekTarget ?? null;
+  const goal = stats ? (stats.planned ?? stats.weekTarget) : null;
 
   const figure = (n: number | null, secret = hidden) =>
     n === null ? "—" : secret ? "•••" : `${approx ? "≈ " : ""}${numberVi(n)}`;
@@ -161,7 +168,11 @@ export function SummaryCard({ onLog }: { onLog: () => void }) {
                 label: "Buổi tập tuần này",
                 value: done,
                 max: goal,
-                text: done === null || goal === null ? "Đang tải" : `${done} trên ${goal} buổi`,
+                mark: keep !== null && goal !== null && keep < goal ? keep : null,
+                text:
+                  done === null || goal === null
+                    ? "Đang tải"
+                    : `${done} trên ${goal} buổi, đủ ${keep} buổi là giữ chuỗi`,
                 tone: "workout",
               },
             ]}

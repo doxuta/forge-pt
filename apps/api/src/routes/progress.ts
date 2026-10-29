@@ -48,6 +48,10 @@ const WINDOW_DAYS = 84;
 
 /** GET /api/stats. `habit` is null without an active program. */
 export type Stats = WeekStreak & {
+  /** Sessions the plan has each week; weekTarget (one fewer) is what keeps the streak. */
+  planned: number;
+  /** Done gym sessions in each of the last 6 weeks (Monday first), oldest first, this week last. */
+  lastWeeks: Array<{ week: string; done: number }>;
   habit: HabitStatus | null;
   /** This week, Monday to Sunday: minutes of finished sessions and sports started that day. */
   days: Array<{ day: string; minutes: number }>;
@@ -291,12 +295,20 @@ export function progressRoutes(deps: AppDeps) {
         if (s.finishedAt)
           add(s.startedAt, Math.round((s.finishedAt.getTime() - s.startedAt.getTime()) / 60_000));
       for (const s of sports) add(s.startedAt, s.minutes);
+      const doneDays = done.map((s) => localDate(s.startedAt));
       const stats: Stats = {
         ...weekStreak(
           done.map((s) => s.startedAt),
           daysPerWeek,
           at,
         ),
+        planned: daysPerWeek,
+        lastWeeks: Array.from({ length: 6 }, (_, i) => {
+          const week = addDays(monday, -7 * (5 - i));
+          const next = addDays(week, 7);
+          const done = doneDays.filter((d) => d >= week && d < next).length;
+          return { week, done };
+        }),
         habit,
         days: Array.from({ length: 7 }, (_, i) => {
           const day = addDays(monday, i);

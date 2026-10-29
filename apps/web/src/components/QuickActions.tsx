@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { type ComponentType, type ReactNode, useId, useState } from "react";
 import { BallIcon, MealIcon, RulerIcon, ScaleIcon, SignpostIcon, TimerIcon } from "./icons.tsx";
 import { SportLogSheet } from "./SportLogSheet.tsx";
-import { targetsQueryOptions } from "./TargetCard.tsx";
+import { savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
 import { GroupTitle, IconTile, type Tone } from "./ui.tsx";
 import { WaistSheet } from "./WaistSheet.tsx";
 import { WeighInSheet } from "./WeighInSheet.tsx";
@@ -33,9 +33,10 @@ function Face({ Icon, tone, label }: { Icon: Icon; tone: Tone; label: ReactNode 
 export function QuickActions({ onLogFood }: { onLogFood: () => void }) {
   const titleId = useId();
   const [open, setOpen] = useState<"weigh" | "sport" | "waist" | null>(null);
-  // Today's weigh-in from TargetCard's query, never fetched from here: TargetCard waits for the
-  // profile check before asking a brand-new user's targets.
-  const weighIn = useQuery({ ...targetsQueryOptions, enabled: false }).data?.weighIn ?? null;
+  // Today's weigh-in from TargetCard's query (or today's saved copy offline, as WeightCard), never
+  // fetched from here: TargetCard waits for the profile check before asking a brand-new user's targets.
+  const { data } = useQuery({ ...targetsQueryOptions, enabled: false });
+  const weighIn = (data ?? savedTargets())?.weighIn ?? null;
   const close = () => setOpen(null);
   const sheets: [key: "weigh" | "sport" | "waist", label: string, Icon, Tone][] = [
     ["weigh", weighIn ? "Sửa cân nặng" : "Nhập cân nặng", ScaleIcon, "weight"],

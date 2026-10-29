@@ -1,4 +1,4 @@
-import type { TodayTargets, WeighIn } from "@forge/engine";
+import { localDate, type TodayTargets, type WeighIn } from "@forge/engine";
 import { onlineManager } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
@@ -69,7 +69,7 @@ const targetCalls = (fetchMock: ReturnType<typeof mockFetch>) =>
 it("shows today's calories, protein and the weigh-in button", async () => {
   openToday([200, TARGETS]);
   expect(await screen.findByText("Đạm 160 g")).toBeInTheDocument();
-  expect(within(card()).getByText("2.360")).toBeInTheDocument(); // the kcal figure
+  expect(within(card()).getByText("Chỉ tiêu 2.360 kcal, chia ra:")).toBeInTheDocument();
   expect(within(card()).getByText("Béo 71 g")).toBeInTheDocument();
   expect(within(card()).getByText("Tinh bột 270 g")).toBeInTheDocument();
   expect(within(card()).getByText("Chất xơ 21–33 g")).toBeInTheDocument();
@@ -102,7 +102,6 @@ it("caps protein for kidney disease, and shows today's weight before the average
     },
   ]);
   expect(await screen.findByText("Đạm tối đa 56 g")).toBeInTheDocument();
-  expect(within(card()).getByText("Đạm, tối đa")).toBeInTheDocument();
   expect(within(card()).getByText("Chất xơ 21 g")).toBeInTheDocument();
   const weight = await weightCard();
   expect(within(weight).getByText("Hôm nay")).toBeInTheDocument();
@@ -124,11 +123,33 @@ it("caps protein for kidney disease, and shows today's weight before the average
   expect(within(sheet).getByRole("button", { name: "Đúng, lưu 70,5 kg" })).toBeInTheDocument();
 });
 
-it("hides the card on a server error and when offline", async () => {
+it("hides the card on a server error with nothing saved", async () => {
   const fetchMock = openToday([500, { error: "http_error" }]);
   await waitFor(() => expect(targetCalls(fetchMock)).toBe(1));
   await new Promise((r) => setTimeout(r, 20));
   expect(screen.queryByText("Chi tiết chỉ tiêu")).not.toBeInTheDocument();
+});
+
+it("keeps the card on today's saved copy offline, so the rings' link still lands on it", async () => {
+  // savedTargets keeps today's copy only.
+  const day = localDate(new Date());
+  const weighIn = { day, kg: 56.2, status: "ok" as const };
+  openToday([200, { ...TARGETS, day, weighIn, lastWeighIn: weighIn }]);
+  await screen.findByText("Đạm 160 g");
+  cleanup();
+  onlineManager.setOnline(false);
+  mockFetch({}); // every request fails
+  renderAt("/");
+  const details = await screen.findByRole("region", { name: "Chi tiết chỉ tiêu" });
+  expect(
+    within(details).getByText("Số đã lưu trên máy. Có mạng là Forge cập nhật."),
+  ).toBeInTheDocument();
+  expect(within(details).getByText("Đạm 160 g")).toBeInTheDocument();
+  const summary = screen.getByRole("region", { name: "Tóm tắt" });
+  expect(within(summary).getByRole("button", { name: /Chi tiết chỉ tiêu/ })).toBeInTheDocument();
+  // Lối tắt reads today's weigh-in from the same copy as the weight card.
+  const quick = screen.getByRole("region", { name: "Lối tắt" });
+  expect(within(quick).getByRole("button", { name: "Sửa cân nặng" })).toBeInTheDocument();
 });
 
 it("hides the card while offline", async () => {

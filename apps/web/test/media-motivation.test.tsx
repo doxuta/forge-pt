@@ -147,7 +147,7 @@ it("shows the streak and this week's count on Hôm nay", async () => {
   const tile = await streakTile();
   expect(within(tile).getByText("2")).toBeInTheDocument();
   expect(within(tile).getByText("tuần liền")).toBeInTheDocument();
-  expect(await screen.findByText("Còn 2 buổi tuần này")).toBeInTheDocument();
+  expect(await screen.findByText("Còn 2 buổi theo kế hoạch")).toBeInTheDocument();
   expect(screen.queryByText("Tuần này đã đủ buổi")).not.toBeInTheDocument();
 });
 
@@ -159,7 +159,7 @@ it("shows only this week's count when there is no streak yet", async () => {
   const tile = await streakTile();
   expect(within(tile).getByText("Đủ 3 buổi tuần này là bắt đầu chuỗi.")).toBeInTheDocument();
   expect(within(tile).queryByText("tuần liền")).not.toBeInTheDocument();
-  expect(await screen.findByText("Còn 3 buổi tuần này")).toBeInTheDocument();
+  expect(await screen.findByText("Còn 3 buổi theo kế hoạch")).toBeInTheDocument();
   expect(screen.queryByText("Tuần này đã đủ buổi")).not.toBeInTheDocument();
 });
 
@@ -208,5 +208,5 @@ it("keeps the return line apart from this week's numbers", async () => {
   const habits = screen.getByRole("region", { name: "Giữ nhịp tập" });
   expect(within(habits).getByText("Nếu tan làm thì đi thẳng tới phòng tập.")).toBeInTheDocument();
   expect(await screen.findByRole("button", { name: "Bận? Buổi ngắn 25 phút" })).toBeInTheDocument();
-  expect(await screen.findByText("Còn 2 buổi tuần này")).toBeInTheDocument();
+  expect(await screen.findByText("Còn 2 buổi theo kế hoạch")).toBeInTheDocument();
 });

@@ -307,7 +307,7 @@ it("invites a return after a miss and never counts misses on Hôm nay", async ()
   for (const { h, line } of cases) {
     mockFetch({ ...statsWith(h), "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }] });
     const { unmount } = renderAt("/");
-    expect(await screen.findByText("Còn 2 buổi tuần này")).toBeInTheDocument();
+    expect(await screen.findByText("Còn 2 buổi theo kế hoạch")).toBeInTheDocument();
     expect(
       await screen.findByRole("heading", { name: "Buổi tiếp theo: Thân trên A" }),
     ).toBeInTheDocument();

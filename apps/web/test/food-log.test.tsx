@@ -213,8 +213,9 @@ it("hides every food number under Ẩn số, the rings' arcs too, but keeps the 
   const items = [eaten(dish("pho-bo", "L"), "07:30"), eaten(own("Cơm nhà", 600, 25), "12:00")];
   openToday({ "/api/food/today": [200, todayOf(items)] });
   const card = await ringsCard();
-  expect(await within(card).findByText("Còn ••• kcal")).toBeInTheDocument();
-  expect(card.textContent).not.toMatch(/\d/);
+  // Neither a number nor "Đủ chỉ tiêu": every food line just says the numbers are hidden.
+  expect(await within(card).findAllByText("Đang ẩn số")).toHaveLength(2);
+  expect(card.textContent).not.toMatch(/\d|Còn|Đủ/);
   expect(card.querySelector("[data-arc]")).toBeNull();
   const told = ["style", "title", "aria-label", "aria-valuenow", "aria-valuetext"];
   for (const el of card.querySelectorAll("*"))

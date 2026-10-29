@@ -115,25 +115,38 @@ it("heads Hôm nay with the date and a greeting by name", async () => {
   expect(screen.getByText(`${greeting(now)}, Tài.`)).toBeInTheDocument();
 });
 
-it("draws this week's sessions as the inner ring, with a second lap past the target", async () => {
+it("draws this week's sessions against the plan, with the streak line as a tick", async () => {
   signIn();
+  // A 4-session plan: 3 keep the streak. A copy saved before `planned` has only the 3.
   const cases = [
-    { done: 1, target: 3, now: "1", laps: ["66.7", null], left: "Còn 2 buổi tuần này" },
-    { done: 4, target: 3, now: "3", laps: ["0", "66.7"], left: "Đủ buổi tuần này" },
-    { done: 0, target: 3, now: "0", laps: [null, null], left: "Còn 3 buổi tuần này" },
+    { done: 1, planned: 4, now: "1", laps: ["75", null], left: "Còn 3 buổi theo kế hoạch" },
+    { done: 5, planned: 4, now: "4", laps: ["0", "75"], left: "Đủ buổi tuần này" },
+    { done: 0, planned: 4, now: "0", laps: [null, null], left: "Còn 4 buổi theo kế hoạch" },
+    {
+      done: 1,
+      planned: undefined,
+      now: "1",
+      laps: ["66.7", null],
+      left: "Còn 2 buổi theo kế hoạch",
+    },
   ];
-  for (const { done, target, now, laps, left } of cases) {
+  for (const { done, planned, now, laps, left } of cases) {
     mockFetch({
       "/api/me": [200, { user: OWNER }],
-      "/api/stats": [200, statsOf({ thisWeekDone: done, weekTarget: target, totalDone: done })],
+      "/api/stats": [200, statsOf({ thisWeekDone: done, weekTarget: 3, planned, totalDone: done })],
     });
     const { unmount } = renderAt("/");
     const card = await screen.findByRole("region", { name: "Tóm tắt" });
     const ring = await within(card).findByRole("progressbar", { name: "Buổi tập tuần này" });
     await waitFor(() => expect(ring).toHaveAttribute("aria-valuenow", now));
+    const goal = planned ?? 3;
     expect(ring).toHaveAttribute("aria-valuemin", "0");
-    expect(ring).toHaveAttribute("aria-valuemax", String(target));
-    expect(ring).toHaveAttribute("aria-valuetext", `${done} trên ${target} buổi`);
+    expect(ring).toHaveAttribute("aria-valuemax", String(goal));
+    expect(ring).toHaveAttribute(
+      "aria-valuetext",
+      `${done} trên ${goal} buổi, đủ 3 buổi là giữ chuỗi`,
+    );
+    expect(ring.querySelector("[data-mark]") !== null).toBe(planned === 4);
     // pathLength 100: each lap is drawn by its dash offset, and nothing at 0.
     const arc = (lap: 1 | 2) =>
       ring.querySelector(`[data-arc="${lap}"]`)?.getAttribute("stroke-dashoffset") ?? null;
@@ -251,7 +264,7 @@ it("names the muscles the next session trains, and copes with exercises it does 
 
 it("shows today's energy split into protein, fat and carbs, with a legend", async () => {
   const { card } = await openWithTargets(TARGETS);
-  expect(within(card).getByText("2.360")).toBeInTheDocument();
+  expect(within(card).getByText("Chỉ tiêu 2.360 kcal, chia ra:")).toBeInTheDocument();
   expect(within(card).getByText("Đạm 160 g")).toBeInTheDocument();
   expect(within(card).getByText("Béo 71 g")).toBeInTheDocument();
   expect(within(card).getByText("Tinh bột 270 g")).toBeInTheDocument();

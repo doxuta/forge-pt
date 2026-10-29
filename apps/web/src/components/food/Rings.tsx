@@ -11,21 +11,30 @@ export type Ring = {
   tone: RingTone;
   /** Under Ẩn số the arc is not drawn (body and food numbers; sessions stay). */
   hidden?: boolean;
+  /** A tick across the ring at this value (the sessions that keep the streak); null for none. */
+  mark?: number | null;
 };
 
 // Literal class names, so Tailwind finds them: the arc, its track (18 % of the colour, 28 % in
 // the dark), and the darker head of a second lap.
-const TONE: Record<RingTone, { arc: string; track: string; head: string }> = {
-  kcal: { arc: "stroke-kcal", track: "stroke-kcal/18 dark:stroke-kcal/28", head: "fill-kcal-deep" },
+const TONE: Record<RingTone, { arc: string; track: string; head: string; fill: string }> = {
+  kcal: {
+    arc: "stroke-kcal",
+    track: "stroke-kcal/18 dark:stroke-kcal/28",
+    head: "fill-kcal-deep",
+    fill: "fill-kcal",
+  },
   protein: {
     arc: "stroke-protein",
     track: "stroke-protein/18 dark:stroke-protein/28",
     head: "fill-protein-deep",
+    fill: "fill-protein",
   },
   workout: {
     arc: "stroke-workout",
     track: "stroke-workout/18 dark:stroke-workout/28",
     head: "fill-workout-deep",
+    fill: "fill-workout",
   },
 };
 
@@ -94,13 +103,34 @@ export function Rings({ rings }: { rings: Ring[] }) {
                     />
                   ),
               )}
+              {/* The head of a second lap, as on the Watch: the arc's own colour over a soft shade
+                  just ahead of it, so it reads as the lap lying on top, not a dot on the ring. */}
               {second > 0 && (
-                <circle
-                  data-cap
-                  cx={c + r * Math.cos(head)}
-                  cy={c + r * Math.sin(head)}
-                  r={STROKE / 2 - 1}
-                  className={`ring-cap ${tone.head}`}
+                <g data-cap className="ring-cap">
+                  <circle
+                    cx={c + r * Math.cos(head + 0.06)}
+                    cy={c + r * Math.sin(head + 0.06)}
+                    r={STROKE / 2}
+                    className={tone.head}
+                    opacity={0.35}
+                  />
+                  <circle
+                    cx={c + r * Math.cos(head)}
+                    cy={c + r * Math.sin(head)}
+                    r={STROKE / 2}
+                    className={tone.fill}
+                  />
+                </g>
+              )}
+              {ring.mark != null && max !== null && max > 0 && (
+                <line
+                  data-mark
+                  x1={c + (r - STROKE / 2) * Math.cos((ring.mark / max) * 2 * Math.PI)}
+                  y1={c + (r - STROKE / 2) * Math.sin((ring.mark / max) * 2 * Math.PI)}
+                  x2={c + (r + STROKE / 2) * Math.cos((ring.mark / max) * 2 * Math.PI)}
+                  y2={c + (r + STROKE / 2) * Math.sin((ring.mark / max) * 2 * Math.PI)}
+                  strokeWidth={2}
+                  className="stroke-card"
                 />
               )}
             </svg>

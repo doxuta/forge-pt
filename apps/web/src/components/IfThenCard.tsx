@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { savedStats, statsQueryOptions } from "../data/stats.ts";
 import { api } from "../lib/api.ts";
 import { useOnline } from "../lib/online.ts";
+import { readCopy, saveCopy } from "../lib/savedCopy.ts";
 import { ChevronRightIcon, SignpostIcon } from "./icons.tsx";
 import { CardHeader, Panel } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
@@ -14,9 +15,16 @@ import { WhySheet } from "./WhySheet.tsx";
 export type IfThen = { ifText: string; thenText: string };
 export type IfThenPlans = { action: IfThen | null; coping: IfThen | null };
 
+const SAVED_PLANS = "plans";
+
 export const plansQueryOptions = queryOptions({
   queryKey: ["plans"],
-  queryFn: () => api<IfThenPlans>("/api/plans"),
+  queryFn: async () => {
+    const plans = await api<IfThenPlans>("/api/plans");
+    // Saved for Hôm nay, whose habit card still shows the plan offline.
+    saveCopy(SAVED_PLANS, plans);
+    return plans;
+  },
 });
 
 const sentence = (p: IfThen) => `Nếu ${p.ifText} thì ${p.thenText}.`;
@@ -30,8 +38,8 @@ const IF_THEN_WHY: Reason[] = [{ ruleId: "habit.if_then" }];
 
 /**
  * "Giữ nhịp tập" on Hôm nay: the gentle line after a missed day ("không bỏ 2 lần liền") and the
- * if-then plan, or a link to set one. The plan is online only; the line also reads today's saved
- * stats. Nothing to say: no card.
+ * if-then plan, or a link to set one. Offline both read the copies saved on this device. Nothing to
+ * say: no card.
  */
 export function IfThenCard() {
   const titleId = useId();
@@ -41,7 +49,8 @@ export function IfThenCard() {
   const [why, setWhy] = useState<Reason[] | null>(null);
   const habit = stats?.habit?.expectedToday ? stats.habit : null;
   const missed = habit && habit.missState !== "none" ? habit : null;
-  const plans = online && !isError ? data : undefined;
+  // Offline or on an error: the plan as last fetched on this device (a plan has no day).
+  const plans = online && !isError ? data : (readCopy<IfThenPlans>(SAVED_PLANS) ?? undefined);
   if (!missed && !plans) return null;
   const hasPlan = !!plans && (plans.action !== null || plans.coping !== null);
 

@@ -63,23 +63,10 @@ export const KIDNEY_PROTEIN_G_PER_KG = 0.8;
 // colour never carries the meaning alone.
 const MACRO_BG = { protein: "bg-protein", fat: "bg-streak", carb: "bg-workout" } as const;
 
-/** A big figure with its label above and its unit beside. */
-function Stat({ label, value, unit }: { label: string; value: string; unit: string }) {
-  return (
-    <div className="rounded-2xl bg-card-2 px-3 py-2.5">
-      <dt className="text-[13px] font-semibold text-text-2">{label}</dt>
-      <dd className="mt-0.5">
-        <span className="font-rounded text-[28px] leading-8 font-bold tabular-nums">{value}</span>
-        <span className="ml-1 text-[15px] font-semibold text-text-2">{unit}</span>
-      </dd>
-    </div>
-  );
-}
-
 /**
- * "Chi tiết chỉ tiêu" on Hôm nay: today's calories and macros, what changes on Monday, and why.
- * The rings and the weight card read its query. Online only: offline or on any error it shows
- * nothing (the rings keep today's saved numbers).
+ * "Chi tiết chỉ tiêu" on Hôm nay: how today's calories split into macros, what changes on Monday,
+ * and why. The rings and the weight card read its query. Offline or on an error it shows today's
+ * saved copy and says so, so the card never vanishes under the rings' "Chi tiết chỉ tiêu" button.
  */
 export function TargetCard() {
   const online = useOnline();
@@ -88,11 +75,13 @@ export function TargetCard() {
   // As NextSessionCard: a brand-new user is sent to onboarding without a 409 first.
   const waitForProfile =
     readProfileFlag(user.id) === null && (profile.isPending || profile.data?.profile === null);
-  const { data, isError } = useQuery({ ...targetsQueryOptions, enabled: !waitForProfile });
+  const query = useQuery({ ...targetsQueryOptions, enabled: !waitForProfile });
   const [hidden, toggleHidden] = useHiddenNumbers();
   const [whyOpen, setWhyOpen] = useState(false);
+  const stale = !online || query.isError;
+  const data = query.data ?? savedTargets();
 
-  if (!online || isError || !data) return null;
+  if (!data) return null;
   const n = (x: number) => shown(numberVi(x), hidden);
   const { macros, weekChange } = data;
   const kidney = macros.proteinGPerKg === KIDNEY_PROTEIN_G_PER_KG;
@@ -135,16 +124,21 @@ export function TargetCard() {
             </button>
           }
         />
-        <dl className="mt-2 grid grid-cols-2 gap-3">
-          <Stat label="Calo" value={n(data.targetKcal)} unit="kcal" />
-          <Stat label={kidney ? "Đạm, tối đa" : "Đạm"} value={n(macros.proteinG)} unit="g" />
-        </dl>
+        {stale && (
+          <p className="mt-1 text-[13px] leading-[18px] text-text-2">
+            Số đã lưu trên máy. Có mạng là Forge cập nhật.
+          </p>
+        )}
+        {/* The rings above already show the calories and protein; this card shows how they split. */}
+        <p className="mt-2 text-[15px] leading-5 font-semibold">
+          {`Chỉ tiêu ${n(data.targetKcal)} kcal, chia ra:`}
+        </p>
         {/* The legend below carries every value; under Ẩn số the bar is an empty track, since
             its widths would give the split away. */}
         <div
           data-testid="macro-bar"
           aria-hidden="true"
-          className={`mt-4 flex h-3 gap-0.5 overflow-hidden rounded-full ${hidden ? "bg-card-2" : ""}`}
+          className={`mt-2 flex h-3 gap-0.5 overflow-hidden rounded-full ${hidden ? "bg-card-2" : ""}`}
         >
           {!hidden &&
             totalKcal > 0 &&

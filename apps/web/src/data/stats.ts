@@ -6,6 +6,10 @@ import { flushOutbox } from "./outbox.ts";
 
 /** GET /api/stats, as `Stats` in apps/api/src/routes/progress.ts (web does not depend on @forge/api). */
 export type Stats = WeekStreak & {
+  /** Sessions the plan has each week; missing from a copy saved before it existed. */
+  planned?: number;
+  /** Done sessions in each of the last 6 weeks, oldest first; missing from an older copy. */
+  lastWeeks?: Array<{ week: string; done: number }>;
   /** Null without an active program. */
   habit: HabitStatus | null;
   /** This week, Monday first: minutes of finished sessions and sports started that day. */

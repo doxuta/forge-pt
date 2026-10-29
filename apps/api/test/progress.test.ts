@@ -175,6 +175,15 @@ describe("GET /api/stats", () => {
       thisWeekDone: 1,
       weekTarget: 3,
       totalDone: 4,
+      planned: 4,
+      lastWeeks: [
+        { week: "2026-09-21", done: 0 },
+        { week: "2026-09-28", done: 0 },
+        { week: "2026-10-05", done: 0 },
+        { week: "2026-10-12", done: 0 },
+        { week: "2026-10-19", done: 3 },
+        { week: "2026-10-26", done: 1 },
+      ],
       habit: expect.objectContaining({ missState: expect.any(String) }),
       days: expect.any(Array),
     });
@@ -190,6 +199,8 @@ describe("GET /api/stats", () => {
       thisWeekDone: 0,
       weekTarget: 3,
       totalDone: 0,
+      planned: 4,
+      lastWeeks: expect.any(Array),
       habit: expect.objectContaining({ missState: expect.any(String) }),
       days: expect.any(Array),
     });
