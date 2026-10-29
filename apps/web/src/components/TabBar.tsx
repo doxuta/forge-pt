@@ -41,7 +41,9 @@ export function TabBar() {
               <TabbarLink
                 key={to}
                 component={Link}
-                linkProps={{ to, activeOptions: { exact: true } }}
+                // replace on the current tab: from Cài đặt#ke-hoach its tab would otherwise stack
+                // a second Cài đặt, and the first "Quay lại" would only step between the two.
+                linkProps={{ to, replace: active, activeOptions: { exact: true } }}
                 active={active}
                 // px-1, not Konsta's px-4, so "Thư viện" fits a fifth of a phone. Not colour alone:
                 // the current tab also gets a pill behind it and a bolder label.

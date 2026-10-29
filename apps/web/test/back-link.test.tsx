@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
 
@@ -108,4 +108,26 @@ it("lands on Hôm nay from a screen opened straight from its URL", async () => {
     expect(router.state.location.pathname).toBe("/");
     unmount();
   }
+});
+
+it("takes one tap back to Hôm nay after Cài đặt#ke-hoach, then its own tab", async () => {
+  signIn();
+  // jsdom has no scrollIntoView, which Cài đặt calls for #ke-hoach.
+  Element.prototype.scrollIntoView = vi.fn();
+  const { router } = renderAt("/");
+  await h1("Hôm nay");
+  await act(() => router.navigate({ to: "/cai-dat", hash: "ke-hoach" }));
+  await h1("Cài đặt");
+  // Same screen, only the hash differs: the tab swaps the entry rather than stacking a second
+  // Cài đặt that the first "Quay lại" would only return to.
+  const tabs = screen.getByRole("navigation", { name: "Các màn chính" });
+  fireEvent.click(within(tabs).getByRole("link", { name: "Cài đặt" }));
+  await waitFor(() => expect(router.state.location.hash).toBe(""));
+  expect(router.state.location.pathname).toBe("/cai-dat");
+  fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
+  expect(await h1("Hôm nay")).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/");
+  expect(router.history.canGoBack()).toBe(false);
+  // @ts-expect-error jsdom has no scrollIntoView; drop the stub.
+  delete Element.prototype.scrollIntoView;
 });
