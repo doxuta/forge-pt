@@ -226,6 +226,20 @@ Mọi route dùng `requireUser` và `requireNotBlocked`.
 
 **Giữ nguyên lần này:** check-in tuần, câu tự báo "Tuần qua bạn ăn so với chỉ tiêu thế nào?" và toàn bộ bộ quy tắc năng lượng. Nhật ký món **không** đi vào mức duy trì, check-in hay nhận xét tuần. Không có TDEE tính theo lượng ăn.
 
+### A.7 Ghi chú khi làm phía sau [Claude]
+
+- **Kho món:** 208 món và 13 món thêm, trong đó 23 món Đà Nẵng. Mọi món đều `verified: false` với chuỗi ước tính. Bia có thêm `alcoholG` (cồn 7 kcal/g) vì năng lượng của bia chủ yếu đến từ cồn; test năng lượng cộng cả phần này.
+- **Nạp kho:** web nạp bằng `import("@forge/content/foods")`. Kho không nằm trong `@forge/content` gốc, nên màn Hôm nay không phải tải nó.
+- **Tìm món:** `searchFoods(q, limit = 8)` trả `{ quantity, foods }`. Món cùng hạng giữ thứ tự trong kho (món hay ăn đặt trước). Từ chỉ đơn vị chỉ bị bỏ khi đứng ngay sau số lượng, vì "cái" và "cải" chuẩn hóa giống nhau. `guessFoods(text)` là kết quả `source: "search"` của `/food/parse`.
+- **Kiểu dùng chung** nằm trong `@forge/engine`: `FoodLogItem`, `FoodToday`, `RecentFood`, `FoodRecent`, `FoodPick`, `FoodParse`, cùng `nutrientsFor`, `foodTotals`, `toQuantity` và `mergePicks`.
+- **Món tự nhập:** kcal và đạm là tổng của cả dòng, đúng như người dùng gõ, không nhân với `quantity`.
+- **Món quen:** `/food/recent` trả `{ items: RecentFood[] }`. Món trong kho lấy số hiện tại của kho, món tự nhập lấy dòng mới nhất của nhóm. Mỗi chip đủ để tạo một `food.log` mới, chỉ cần thêm `id`, `loggedAt` và `day`.
+- **Đọc món bằng AI:**
+  - JSON hỏng hoặc sai dạng thì cho AI sửa, tối đa 2 lần.
+  - Món có id lạ, cỡ sai hoặc số lượng dưới 0,5 thì bị bỏ. Số lượng trên 10 bị kẹp về 10.
+  - Bỏ hết mà không còn món nào thì cũng cho AI sửa.
+  - AI trả danh sách rỗng thì dùng kết quả tìm ngay, không hỏi lại.
+
 ---
 
 ## B. Giao diện kiểu Apple Fitness / Sức khỏe
