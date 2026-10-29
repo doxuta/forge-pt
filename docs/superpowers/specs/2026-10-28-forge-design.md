@@ -164,7 +164,7 @@ Công thức đầy đủ và nguồn trích dẫn nằm trong `docs/research/`.
 - **Mức duy trì theo xu hướng cân (thay cho TDEE thích nghi theo lượng ăn):** không có nhật ký ăn, nên lượng ăn được xấp xỉ bằng chỉ tiêu đã áp dụng. Mỗi tuần: độ dốc cân thô trong cửa sổ 28 ngày (hồi quy Huber, ρ = 7.700 kcal/kg); `Ehat = chỉ tiêu trung bình − 7.700 × độ dốc (kg/ngày)`; `E mới = E cũ + 0,4 × (Ehat − E cũ)`. Cần ≥ 8 lần cân trải ≥ 14 ngày, ≥ 4 lần cân trong 7 ngày gần nhất; bỏ 7 ngày sau một thay đổi chỉ tiêu lớn (> 300 kcal); khoảng trống > 7 ngày thì bắt đầu lại. Chưa đủ thì gắn nhãn "đang hiệu chỉnh" và giữ chỉ tiêu. **[Claude, Phần 2]**
 - **Xu hướng cân:** EMA với α = 0,1, bắt đầu từ lần cân thứ 3 (trung bình 3 lần đầu), chỉ dùng để hiển thị. Số đo lệch quá max(2,5 kg; 3%) so với xu hướng thì bị loại, trừ khi người dùng xác nhận.
 - **Tốc độ thay đổi** (% cân nặng mỗi tuần):
-  - Giảm cân: mặc định 0,5%, trần 1,0%. Người gầy (BMI < 23 và eo/chiều cao < 0,47): tối đa 0,7% và thâm hụt không quá 500 kcal/ngày. BMI < 18,5 thì không thâm hụt.
+  - Giảm cân: mặc định 0,5%, trần 1,0%. Người gầy (BMI < 23 và eo/chiều cao < 0,47; chưa có số eo thì BMI < 23 là đủ, để giới hạn an toàn không tắt khi thiếu số đo [audit COMPUTED-1]): tối đa 0,7% và thâm hụt không quá 500 kcal/ngày. BMI < 18,5 thì không thâm hụt.
   - Tăng cân: theo hồ sơ, tối đa 0,5% (nâng cao 0,25%); không có trần ăn dư riêng, phần dư chỉ do tốc độ quyết định **[Chủ dự án 2026-10-30 "bỏ mức trần"]**.
   - Thể trạng đẹp: ăn ở mức duy trì, đạm ≥ 1,6 g/kg.
   - Chênh mỗi ngày so với mức duy trì: `7.700 × tốc độ × cân / 100 / 7` kcal.

@@ -120,12 +120,14 @@ const rawBmi = (ctx: EnergyContext) => bmi(ctx.weightKg, ctx.heightCm);
 const loseWhileUnderweight = (ctx: EnergyContext) =>
   ctx.goal === "lose" && rawBmi(ctx) < ENERGY.underweightBmi;
 
-/** Lean := BMI < 23 and a known waist-to-height ratio < 0.47 (Part 2 has no body-fat estimate). */
+/**
+ * Lean := BMI < 23 and waist-to-height ratio < 0.47 (Part 2 has no body-fat estimate). An unknown
+ * waist under BMI 23 counts as lean: a safety guard fails closed (audit COMPUTED-1).
+ */
 export function isLean(ctx: EnergyContext): boolean {
   return (
     rawBmi(ctx) < ENERGY.leanBmi &&
-    ctx.waistCm !== null &&
-    ctx.waistCm / ctx.heightCm < ENERGY.leanWhtr
+    (ctx.waistCm === null || ctx.waistCm / ctx.heightCm < ENERGY.leanWhtr)
   );
 }
 

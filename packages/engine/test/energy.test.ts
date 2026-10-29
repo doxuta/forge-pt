@@ -243,7 +243,16 @@ describe("energy targets", () => {
       isLean(C),
       isLean({ ...C, waistCm: 68 }),
       isLean({ ...B, waistCm: null }),
-    ]).toEqual([true, false, true, false]);
+      isLean({ ...A, waistCm: null }),
+    ]).toEqual([true, false, true, true, false]); // an unknown waist under BMI 23 fails closed: lean
+  });
+  it("COMPUTED-1: a lean-BMI cut with no waist gets the lean caps, not the non-lean ones", () => {
+    // owner-like: male 23 y, 172 cm, 56 kg (BMI 18.9), sedentary 4 x 60, lose 1.0 %/week
+    const thin: EnergyContext = { ...A, age: 23, heightCm: 172, weightKg: 56, ratePctPerWeek: 1 };
+    const noWaist = { ...thin, waistCm: null };
+    expect(initialTarget(noWaist).kcal).toBe(initialTarget({ ...thin, waistCm: 78 }).kcal);
+    expect([effectiveRate(noWaist), initialTarget(noWaist).kcal]).toEqual([-0.7, 2010]);
+    expect(macroTargets(2010, noWaist).proteinGPerKg).toBe(2.4);
   });
   it("gates safety on the raw BMI, not the rounded one shown", () => {
     // 170 cm: 53.38 kg is BMI 18.47 (shown 18.5), 66.38 kg is 22.97 (shown 23.0).
