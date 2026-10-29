@@ -7,6 +7,7 @@ import type { WebAuthnVerifier } from "./auth/webauthn.ts";
 import type { Env } from "./env.ts";
 import type { PushSender } from "./push/send.ts";
 import { authRoutes } from "./routes/auth.ts";
+import { bodyRoutes } from "./routes/body.ts";
 import { checkinRoutes } from "./routes/checkin.ts";
 import { declaredLoadRoutes } from "./routes/declared-loads.ts";
 import { equipmentRoutes } from "./routes/equipment.ts";
@@ -63,6 +64,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route("/api", syncRoutes(deps));
   app.route("/api", progressRoutes(deps));
   app.route("/api", nutritionRoutes(deps));
+  app.route("/api", bodyRoutes(deps));
   app.route("/api", foodRoutes(deps));
   app.route("/api", weekRoutes(deps));
   app.route("/api", habitRoutes(deps));

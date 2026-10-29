@@ -120,6 +120,8 @@ describe("readGirths", () => {
     // The screenshot of the prototype: 78.0 against 79.2 is within the tape's error.
     expect(one("waist", [at(30, 79.2), at(2, 78)])).toMatchObject({ state: "same", d4w: -1.2 });
     expect(one("arm", [at(30, 33), at(1, 34)])).toMatchObject({ state: "up", d4w: 1 });
+    // Halves round away from zero, either way.
+    expect(one("hip", [at(30, 90), at(28, 90.5), at(0, 88.5)])).toMatchObject({ d4w: -1.8 });
   });
 
   it("compares the mean of the last 14 days with the 14 days four weeks before", () => {

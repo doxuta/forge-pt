@@ -44,6 +44,8 @@ const profileBody = (year: number) =>
       .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
       .nullish(),
     gymHasAc: z.boolean().nullish(),
+    // Left out (onboarding's body step, an older client), the stored cadence stays.
+    measureCadenceDays: z.literal([3, 7]).optional(),
   });
 
 /**

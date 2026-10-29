@@ -23,8 +23,10 @@ export interface GirthLog {
   cm: number;
 }
 
-// toPrecision first: (33.3 + 33.4) / 2 is 33.349999…, which must round to 33.4 as typed by hand.
-const round1 = (x: number) => Math.round(Number((x * 10).toPrecision(12))) / 10;
+// toPrecision first: (33.3 + 33.4) / 2 is 33.349999…, which must round to 33.4 as by hand; and
+// halves round away from zero, so -1.75 is -1.8 like 1.75 is 1.8.
+const round1 = (x: number) =>
+  Math.sign(x) * (Math.round(Number((Math.abs(x) * 10).toPrecision(12))) / 10);
 const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
 
 /** One session's value: one reading as is, the mean of two, the median of three; 0.1 cm. */

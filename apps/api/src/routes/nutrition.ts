@@ -1,4 +1,4 @@
-import { profiles, waistLogs, weighIns } from "@forge/db";
+import { type DbOrTx, profiles, waistLogs, weighIns } from "@forge/db";
 import {
   isOutlier,
   localDate,
@@ -32,6 +32,16 @@ const waistBody = z.object({
 const intakeBody = z.object({ answer: z.enum(["less", "about", "more"]) });
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
+
+/** Today's waist, replacing a reading taken earlier the same day. */
+export async function saveWaist(db: DbOrTx, userId: string, day: string, cm: number) {
+  const [waist] = await db
+    .insert(waistLogs)
+    .values({ userId, day, cm })
+    .onConflictDoUpdate({ target: [waistLogs.userId, waistLogs.day], set: { cm } })
+    .returning({ day: waistLogs.day, cm: waistLogs.cm });
+  return waist as WaistLog;
+}
 
 export function nutritionRoutes(deps: AppDeps) {
   const { db, now } = deps;
@@ -97,11 +107,7 @@ export function nutritionRoutes(deps: AppDeps) {
       const { cm, confirm } = body.data;
       const previous = waistToConfirm(logs, day, cm, profile?.waistCm ?? null);
       if (previous && !confirm) return c.json({ saved: false, previous } satisfies WaistResult);
-      const [waist] = await db
-        .insert(waistLogs)
-        .values({ userId, day, cm })
-        .onConflictDoUpdate({ target: [waistLogs.userId, waistLogs.day], set: { cm } })
-        .returning({ day: waistLogs.day, cm: waistLogs.cm });
-      return c.json({ saved: true, waist: waist as WaistLog } satisfies WaistResult);
+      const waist = await saveWaist(db, userId, day, cm);
+      return c.json({ saved: true, waist } satisfies WaistResult);
     });
 }
