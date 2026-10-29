@@ -215,7 +215,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Lượng mỡ tích thêm chênh nhau tới 10 lần giữa người này với người kia, và ai tự vận động thêm nhiều thì ít lên mỡ. " +
       "Một nghiên cứu khác với 1.754 người thấy cơ thể bù lại trung bình 28% năng lượng tiêu cho vận động, và mức bù khác nhau nhiều giữa người với người, nên không công thức nào đoán trước được cho từng người. " +
       "Mỗi tuần chỉ tiêu đổi tối đa 150 kcal mỗi ngày, và số tính từ cân được giữ tới 115% ước tính theo công thức. " +
-      "Tuần nào bạn trả lời “Gần đúng” về lượng ăn, Forge tin cân của bạn và cho lượng calo giữ cân vượt mép đó. " +
+      "Tuần nào bạn trả lời “Gần đúng” về lượng ăn, Forge tin cân của bạn và cho lượng calo giữ cân vượt giới hạn 115% đó. " +
       "Nếu cân vẫn đứng yên, hãy kiểm tra lại: bạn có ăn gần đúng chỉ tiêu và cân ít nhất 4 buổi sáng mỗi tuần không?",
     sources: [LEVINE_1999, CAREAU_2021],
     readFrom: ["checkin.recheck"],

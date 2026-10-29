@@ -27,6 +27,18 @@ it("names no author, year or guideline acronym in the prose", () => {
   expect(found.map(([id, t]) => `${id}: ${t.match(AUTHOR_YEAR) ?? t.match(ACRONYM)}`)).toEqual([]);
 });
 
+it("avoids the stiff phrases the owner stumbled on", () => {
+  const STIFF = /\bmép\b|các tuần (?:Forge )?đang xem|lần cân mới trải/u;
+  expect(
+    texts.filter(([, t]) => STIFF.test(t)).map(([id, t]) => `${id}: ${t.match(STIFF)}`),
+  ).toEqual([]);
+});
+
+it("opens every card with a short plain answer (the bold line in the sheet)", () => {
+  const leads = [...CARDS, ...TOPIC_CARDS].map((c) => sentences(c.bodyVi)[0] ?? "");
+  expect(leads.filter((l) => l.length > 160)).toEqual([]);
+});
+
 it("uses curly quotes", () => {
   expect(texts.filter(([, t]) => t.includes('"')).map(([id]) => id)).toEqual([]);
 });

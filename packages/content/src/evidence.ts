@@ -728,7 +728,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     sources: [
       BHUTANI,
       forge(
-        "chờ đủ 14 ngày cân, ít nhất 4 lần cân trong 7 ngày gần nhất và 8 lần trong các tuần đang xem; bỏ 7 ngày sau khi chỉ tiêu đổi nhiều; nghỉ cân quá 7 ngày, hoặc xác nhận một số cân khác xa, thì bắt đầu lại",
+        "chờ đủ 14 ngày cân, ít nhất 4 lần cân trong 7 ngày gần nhất và 8 lần trong các tuần Forge dùng để tính; bỏ 7 ngày sau khi chỉ tiêu đổi nhiều; nghỉ cân quá 7 ngày, hoặc xác nhận một số cân khác xa, thì bắt đầu lại",
       ),
     ],
   },
@@ -785,7 +785,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     sources: [
       NNR_2023,
       forge(
-        "số tính từ cân không dưới 85% ước tính theo công thức; không vượt 115% ước tính, hoặc số bạn đã xác nhận bằng “Gần đúng” nếu cao hơn, trừ tuần bạn trả lời “Gần đúng”; chạm mép thì dừng ở mép, không hạ chỉ tiêu và nhờ bạn xem lại",
+        "số tính từ cân không dưới 85% ước tính theo công thức; không vượt 115% ước tính, hoặc số bạn đã xác nhận bằng “Gần đúng” nếu cao hơn, trừ tuần bạn trả lời “Gần đúng”; chạm giới hạn thì dừng ở đó, không hạ chỉ tiêu và nhờ bạn xem lại",
       ),
     ],
   },
