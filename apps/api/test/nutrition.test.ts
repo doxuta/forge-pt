@@ -214,6 +214,23 @@ describe("PUT /api/profile, body edits (Cài đặt › Hồ sơ)", () => {
     });
   });
 
+  // One field at a time: each must restart the target on its own (a combined edit hides a field
+  // dropped from the server's BODY list).
+  it.each([
+    ["height", { heightCm: 185 }],
+    ["sex", { sex: "female" }],
+    ["birth year", { birthYear: 1970 }],
+    ["job", { jobActivity: "heavy" }],
+  ])("restarts the target from an edited %s alone", async (_, edit) => {
+    const { u } = await member(START, gainer);
+    const before = await targets(await u.get(TODAY));
+    const edited = { ...gainer, ...edit };
+    expect((await u.put("/api/profile", edited)).status).toBe(200);
+    const after = await targets(await u.get(TODAY));
+    expect(after.targetKcal).not.toBe(before.targetKcal);
+    expect(after).toEqual(await freshStart(edited));
+  });
+
   it("writes no row for a save that keeps the body, even across a new year", async () => {
     const at = new Date("2026-12-31T01:00:00Z");
     const { db, clock, u } = await member(at, gainer);

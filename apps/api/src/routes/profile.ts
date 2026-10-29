@@ -13,10 +13,11 @@ import { rebaseTargets } from "../nutrition/targets.ts";
 const BODY = ["sex", "birthYear", "heightCm", "jobActivity"] as const;
 
 // Bounds sit inside the table's CHECKs and numeric precision, so bad input is a 422, never a 500.
-// Height, weight (the weigh-in range) and age (14-130, as the screening) also keep the energy formulas positive and
-// the outlier reference plausible, so a typo cannot break the calorie targets downstream.
+// Height, weight (the weigh-in range) and age (18-130: the screening blocks anyone under 18, and Cài đặt
+// can edit the birth year after it) also keep the energy formulas positive and the outlier reference
+// plausible, so a typo cannot break the calorie targets downstream.
 const cm = z.number().min(10).max(300);
-const MIN_AGE = 14;
+const MIN_AGE = 18; // adults only, as the screening and the spec
 const MAX_AGE = 130; // the screening accepts ages up to 130
 
 const profileBody = (year: number) =>
