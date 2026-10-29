@@ -54,7 +54,7 @@ export const HABIT_TOPICS: TopicCard[] = [
   },
   {
     topicId: "edu.habit.tracking_feedback",
-    titleVi: "Vì sao cân, ghi buổi tập và xem calo mỗi tuần",
+    titleVi: "Cân, ghi buổi tập và xem calo mỗi tuần để làm gì",
     bodyVi:
       "Michie 2009: tự theo dõi đi cùng mục tiêu và phản hồi hiệu quả hơn tự theo dõi một mình. " +
       "Patel 2021: trong các chương trình giảm cân, ai tự theo dõi qua app, web hay cân điện tử càng đều thì thường giảm cân càng nhiều. " +
@@ -64,7 +64,7 @@ export const HABIT_TOPICS: TopicCard[] = [
   },
   {
     topicId: "edu.reminder.budget",
-    titleVi: "Vì sao Forge nhắc ít",
+    titleVi: "Forge chỉ nhắc khi cần",
     bodyVi:
       "Klasnja 2019: tác dụng của lời gợi ý vận động lớn nhất lúc đầu rồi giảm dần theo thời gian. " +
       "Head 2013: tin nhắn có tần suất giảm dần hoặc theo từng người hiệu quả hơn tần suất cố định. " +
@@ -94,7 +94,7 @@ export const HABIT_TOPICS: TopicCard[] = [
   },
   {
     topicId: "edu.ai.why_engine",
-    titleVi: "Vì sao AI không tự tính số",
+    titleVi: "AI không tự tính số",
     bodyVi:
       "Merrill 2026: rút ra nhận xét từ số liệu sức khỏe cần suy luận số phức tạp, việc khó với LLM thông thường nên cần công cụ như viết code. " +
       "Hệ thống của bài, có viết và chạy code, đạt 84% đúng ở câu hỏi có đáp án số. " +
@@ -123,8 +123,8 @@ export const HABIT_TOPICS: TopicCard[] = [
     titleVi: "Nhắc cân buổi sáng",
     bodyVi:
       "Forge chỉ nhắc cân từ 07:00 tới 10:00, và chỉ khi hôm đó bạn chưa cân. " +
-      "Zheng 2015: ở người đang giảm cân, cân đều đi kèm giảm cân nhiều hơn và không đi kèm trầm cảm hay lo âu. " +
-      "Vuorinen 2021: trong những đợt ngừng cân từ 30 ngày trở lên, cân thường tăng. " +
+      "Ở người đang giảm cân, cân đều đi kèm giảm cân nhiều hơn và không đi kèm trầm cảm hay lo âu. " +
+      "Trong những đợt ngừng cân từ 30 ngày trở lên, cân thường tăng. " +
       "Các bằng chứng này đều ở người giảm cân. " +
       "Khi bạn tăng cân, Forge nhắc cân để cân nặng trung bình có đủ số liệu.",
     sources: [ZHENG_2015, VUORINEN_2021],
@@ -150,9 +150,10 @@ export const HABIT_TOPICS: TopicCard[] = [
     topicId: "edu.reminder.weekly_checkin",
     titleVi: "Nhắc xem calo tuần mới",
     bodyVi:
-      "Forge nhắc xem calo tuần mới vào thứ Hai từ 07:00 tới 11:00, khi bạn chưa trả lời câu hỏi ăn so với chỉ tiêu; hôm đó lời nhắc này thay cho nhắc cân. " +
-      "Bidargaddi 2018: thông báo làm khả năng tự ghi trong 24 giờ tăng khoảng 4%, một mức tăng nhỏ. " +
-      "Đây là thông báo của app cài từ kho ứng dụng; chưa có nghiên cứu về thông báo của web app trên iOS.",
+      "Mỗi thứ Hai, Forge nhắc bạn xem calo tuần mới một lần, từ 07:00 tới 11:00, nếu bạn chưa trả lời câu hỏi ăn so với chỉ tiêu. " +
+      "Hôm đó lời nhắc này thay cho nhắc cân, để bạn không nhận hai thông báo. " +
+      "Thông báo làm khả năng tự ghi trong 24 giờ tăng khoảng 4%, một mức tăng nhỏ. " +
+      "Số này đo ở app cài từ kho ứng dụng; chưa có nghiên cứu về thông báo của web app trên iOS.",
     sources: [
       BIDARGADDI_2018,
       forge(

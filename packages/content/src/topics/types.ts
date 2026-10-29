@@ -6,5 +6,5 @@ export interface TopicCard {
   titleVi: string;
   bodyVi: string; // no {param}: a topic card is the same for everyone
   sources: Source[]; // 1–2
-  readFrom?: RuleId[]; // rule cards whose "Vì sao?" sheet lists this card under "Đọc thêm"
+  readFrom?: RuleId[]; // rule cards whose explanation sheet lists this card under "Đọc thêm"
 }

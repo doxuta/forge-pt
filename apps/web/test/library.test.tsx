@@ -73,7 +73,7 @@ it("shows read-more topics under a rule card", () => {
   );
   let sheet = screen.getByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(within(sheet).getByRole("heading", { name: "Đọc thêm" })).toBeInTheDocument();
-  const summary = within(sheet).getByText("Vì sao AI không tự tính số");
+  const summary = within(sheet).getByText("AI không tự tính số");
   expect(summary.tagName).toBe("SUMMARY");
   expect(summary.className).toContain("min-h-11");
   // Beside a rule card, read-more topics start closed.
@@ -99,9 +99,9 @@ it("shows read-more topics under a rule card", () => {
     <WhySheet reasons={[]} topics={["edu.reminder.budget"]} onClose={() => {}} />,
   );
   sheet = screen.getByRole("dialog", { name: "Tìm hiểu thêm" });
-  expect(within(sheet).getByText("Vì sao Forge nhắc ít")).toBeInTheDocument();
+  expect(within(sheet).getByText("Forge chỉ nhắc khi cần")).toBeInTheDocument();
   // A lone topic starts open.
-  expect(within(sheet).getByText("Vì sao Forge nhắc ít").closest("details")).toHaveAttribute(
+  expect(within(sheet).getByText("Forge chỉ nhắc khi cần").closest("details")).toHaveAttribute(
     "open",
   );
   expect(within(sheet).queryByText(/Không có điều chỉnh đặc biệt nào/)).not.toBeInTheDocument();
