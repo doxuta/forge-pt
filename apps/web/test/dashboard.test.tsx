@@ -106,14 +106,14 @@ it("draws this week's sessions against the plan, with the streak line as a tick"
   signIn();
   // A 4-session plan: 3 keep the streak. A copy saved before `planned` has only the 3.
   const cases = [
-    { done: 1, planned: 4, now: "1", laps: ["75", null], left: "Còn 3 buổi theo kế hoạch" },
-    { done: 5, planned: 4, now: "4", laps: ["0", "75"], left: "Đủ buổi tuần này" },
-    { done: 0, planned: 4, now: "0", laps: [null, null], left: "Còn 4 buổi theo kế hoạch" },
+    { done: 1, planned: 4, now: "1", laps: "25%", left: "Còn 3 buổi theo kế hoạch" },
+    { done: 5, planned: 4, now: "4", laps: "100%", left: "Đủ buổi tuần này" },
+    { done: 0, planned: 4, now: "0", laps: null, left: "Còn 4 buổi theo kế hoạch" },
     {
       done: 1,
       planned: undefined,
       now: "1",
-      laps: ["66.7", null],
+      laps: "33.3%",
       left: "Còn 2 buổi theo kế hoạch",
     },
   ];
@@ -123,7 +123,7 @@ it("draws this week's sessions against the plan, with the streak line as a tick"
       "/api/stats": [200, statsOf({ thisWeekDone: done, weekTarget: 3, planned, totalDone: done })],
     });
     const { unmount } = renderAt("/");
-    const card = await screen.findByRole("region", { name: "Tóm tắt" });
+    const card = await screen.findByRole("region", { name: "Chỉ tiêu hôm nay" });
     const ring = await within(card).findByRole("progressbar", { name: "Buổi tập tuần này" });
     await waitFor(() => expect(ring).toHaveAttribute("aria-valuenow", now));
     const goal = planned ?? 3;
@@ -134,10 +134,9 @@ it("draws this week's sessions against the plan, with the streak line as a tick"
       `${done} trên ${goal} buổi, đủ 3 buổi là giữ chuỗi`,
     );
     expect(ring.querySelector("[data-mark]") !== null).toBe(planned === 4);
-    // pathLength 100: each lap is drawn by its dash offset, and nothing at 0.
-    const arc = (lap: 1 | 2) =>
-      ring.querySelector(`[data-arc="${lap}"]`)?.getAttribute("stroke-dashoffset") ?? null;
-    expect([arc(1), arc(2)]).toEqual(laps);
+    // The bar fills the share done (full past the plan), and nothing at 0.
+    const fill = (ring.querySelector("[data-fill]") as HTMLElement | null)?.style.width ?? null;
+    expect(fill).toEqual(laps);
     expect(within(card).getByText(left)).toBeInTheDocument();
     unmount();
   }

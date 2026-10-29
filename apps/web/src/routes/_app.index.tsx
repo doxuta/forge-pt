@@ -28,7 +28,7 @@ function Home() {
   const openLog = () => setLogging(true);
   return (
     <TabPage title="Hôm nay" subtitle={dayLabel(now)} actions={<LogMenu onLogFood={openLog} />}>
-      <SummaryCard onLog={openLog} />
+      <SummaryCard />
       <NextSessionCard />
       <TodayDone />
       <Highlights onLog={openLog} />

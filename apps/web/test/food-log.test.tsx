@@ -114,15 +114,20 @@ function openToday(routes: Record<string, Reply> = {}, user: Owner = OWNER) {
   return { fetchMock, ...renderAt("/") };
 }
 
-const ringsCard = () => screen.findByRole("region", { name: "Tóm tắt" });
+const ringsCard = () => screen.findByRole("region", { name: "Chỉ tiêu hôm nay" });
 const mealsCard = () => screen.findByRole("region", { name: "Món đã ghi" });
 const queued = async (): Promise<SyncOp[]> =>
   (await openUserDb("u1").outbox.toArray()).map((row) => row.op);
-const arcOf = (ring: HTMLElement, lap: 1 | 2) =>
-  ring.querySelector(`[data-arc="${lap}"]`)?.getAttribute("stroke-dashoffset") ?? null;
+// The share of the target a bar fills, as its width; null when nothing is drawn.
+const fillOf = (bar: HTMLElement) =>
+  (bar.querySelector("[data-fill]") as HTMLElement | null)?.style.width ?? null;
 
+// Logging goes through the + menu in the top bar.
 async function openSheet() {
-  fireEvent.click(within(await ringsCard()).getByRole("button", { name: "Ghi bữa ăn" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ghi" }));
+  await screen.findByRole("button", { name: "Huỷ" });
+  const menu = document.querySelector("[data-log-menu]") as HTMLElement;
+  fireEvent.click(within(menu).getByRole("button", { name: "Ghi bữa ăn" }));
   return screen.findByRole("dialog", { name: "Ghi bữa ăn" });
 }
 const typeMeal = (sheet: HTMLElement, text: string) =>
@@ -154,24 +159,23 @@ it("rings today's calories and protein against the targets and says what is left
   expect(kcal).toHaveAttribute("aria-valuemax", "2360");
   expect(kcal).toHaveAttribute("aria-valuenow", "1279");
   expect(kcal).toHaveAttribute("aria-valuetext", "khoảng 1.279 trên 2.360 kcal");
-  // pathLength 100: the arc is the share eaten, drawn by its dash offset.
-  expect(arcOf(kcal, 1)).toBe("45.8");
-  expect(arcOf(kcal, 2)).toBeNull();
+  // The bar fills the share eaten.
+  expect(fillOf(kcal)).toBe("54.2%");
   const protein = within(card).getByRole("progressbar", { name: "Đạm hôm nay" });
   expect(protein).toHaveAttribute("aria-valuenow", "66");
-  expect(arcOf(protein, 1)).toBe("58.7");
+  expect(fillOf(protein)).toBe("41.3%");
 });
 
-it("draws no arc before the first bite and no ≈ for typed-in numbers", async () => {
+it("draws no bar before the first bite and no ≈ for typed-in numbers", async () => {
   openToday();
   const card = await ringsCard();
   expect(await within(card).findByText("Còn 2.360 kcal")).toBeInTheDocument();
   expect(within(card).getByText("Còn 160 g đạm")).toBeInTheDocument();
-  expect(card.querySelector("[data-arc]")).toBeNull();
+  expect(card.querySelector("[data-fill]")).toBeNull();
   expect(card.textContent).not.toContain("≈");
 });
 
-it("runs a second lap in the same colour once a target is met, never saying over", async () => {
+it("fills the bar once a target is met, never saying over", async () => {
   const items = [eaten(own("Cơm nhà", 1300, 25), "12:00"), eaten(own("Lẩu", 1300, 25), "19:00")];
   openToday({ "/api/food/today": [200, todayOf(items)] });
   const card = await ringsCard();
@@ -179,12 +183,8 @@ it("runs a second lap in the same colour once a target is met, never saying over
   expect(within(card).getByText("Còn 110 g đạm")).toBeInTheDocument();
   const kcal = within(card).getByRole("progressbar", { name: "Calo hôm nay" });
   expect(kcal).toHaveAttribute("aria-valuenow", "2360");
-  expect(arcOf(kcal, 1)).toBe("0");
-  expect(arcOf(kcal, 2)).toBe("89.8"); // 2600 / 2360: a tenth of a lap more
-  // Same colour on the second lap, with a darker head; never red, never "vượt".
-  const laps = [...kcal.querySelectorAll("[data-arc]")].map((el) => el.getAttribute("class"));
-  expect(laps[0]).toBe(laps[1]);
-  expect(kcal.querySelector("[data-cap]")).not.toBeNull();
+  // 2600 / 2360: full, in the same colour; never red, never "vượt".
+  expect(fillOf(kcal)).toBe("100%");
   expect(card.innerHTML).not.toMatch(/-red-|vượt|quá/i);
 });
 
@@ -218,7 +218,7 @@ it("hides every food number under Ẩn số, the rings' arcs too, but keeps the 
   // Neither a number nor "Đủ chỉ tiêu": every food line just says the numbers are hidden.
   expect(await within(card).findAllByText("Đang ẩn số")).toHaveLength(2);
   expect(card.textContent).not.toMatch(/\d|Còn|Đủ/);
-  expect(card.querySelector("[data-arc]")).toBeNull();
+  expect(card.querySelector("[data-fill]")).toBeNull();
   const told = ["style", "title", "aria-label", "aria-valuenow", "aria-valuetext"];
   for (const el of card.querySelectorAll("*"))
     for (const { name, value } of el.attributes)
@@ -256,7 +256,8 @@ it("keeps the card offline with today's saved targets, and a dash without them",
   card = await ringsCard();
   expect(await within(card).findByText("Chỉ tiêu sẽ hiện khi có mạng.")).toBeInTheDocument();
   expect(within(card).getByText("/— kcal")).toBeInTheDocument();
-  expect(within(card).getByRole("button", { name: "Ghi bữa ăn" })).toBeInTheDocument();
+  // No log button in the card: the + in the top bar is the one way in.
+  expect(within(card).queryByRole("button", { name: "Ghi bữa ăn" })).toBeNull();
 });
 
 it("logs a Món quen dish in two taps and takes it back with Hoàn tác", async () => {

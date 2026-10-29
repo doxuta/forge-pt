@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Button } from "konsta/react";
 import { useId } from "react";
 import { foodTodayQueryOptions } from "../data/food.ts";
 import { savedStats, statsQueryOptions } from "../data/stats.ts";
@@ -7,10 +6,9 @@ import { ApiError } from "../lib/api.ts";
 import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
-import { Rings } from "./food/Rings.tsx";
-import { ChevronRightIcon, PlusIcon } from "./icons.tsx";
+import { DumbbellIcon, FlameIcon, MealIcon } from "./icons.tsx";
 import { KIDNEY_PROTEIN_G_PER_KG, savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
-import { Panel } from "./ui.tsx";
+import { CardHeader, Section, type Tone } from "./ui.tsx";
 
 type Kind = "kcal" | "protein" | "ceiling" | "sessions";
 
@@ -29,56 +27,103 @@ function leftLine(kind: Kind, done: number, target: number, hidden: boolean): st
   return kind === "kcal" ? `Còn ${n} kcal` : `Còn ${n} g đạm`;
 }
 
-// Literal class names, so Tailwind finds them.
-const DOT = { kcal: "bg-kcal", protein: "bg-protein", workout: "bg-workout" } as const;
-const FIGURE = { kcal: "text-kcal", protein: "text-protein", workout: "text-workout" } as const;
+// Literal class names, so Tailwind finds them: the bar's fill in the group's hue.
+const BAR = { kcal: "bg-nutrition", protein: "bg-nutrition", workout: "bg-training" } as const;
+const ICON = { kcal: FlameIcon, protein: MealIcon, workout: DumbbellIcon } as const;
 
-/** One row beside the rings: a dot and label, the big figure over its target, then what is left. */
+type Bar = {
+  /** The bar's accessible name ("Calo hôm nay"). */
+  label: string;
+  value: number | null;
+  max: number | null;
+  /** aria-valuetext: the numbers in words, or why there are none. */
+  text: string;
+  hidden?: boolean;
+  /** The streak line on the sessions bar (3 of a 4-session plan). */
+  mark?: number | null;
+};
+
+/**
+ * One metric row, as on Health: the group name in its hue with what is left on the right, the
+ * figure in the label colour over its target, and a 4px bar (full once the target is met; never
+ * red, never "over").
+ */
 function Metric({
   tone,
   label,
   value,
   of,
   left,
+  bar,
 }: {
-  tone: keyof typeof DOT;
+  tone: keyof typeof BAR;
   label: string;
   value: string;
-  /** "/2.100 kcal": the target, always on its own line under the figure, so the rows align. */
+  /** "/2.100 kcal": the target, in secondary text beside the figure. */
   of: string;
   left: string | null;
+  bar: Bar;
 }) {
+  const id = useId();
+  const known = !bar.hidden && bar.value !== null && bar.max !== null && bar.max > 0;
+  const share = known ? Math.min((bar.value as number) / (bar.max as number), 1) : 0;
   return (
-    <div>
-      <dt className="flex items-center gap-1.5 text-[13px] leading-[18px] font-semibold text-text-2">
-        <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${DOT[tone]}`} />
-        {label}
+    <div className="px-4 py-3 [&+&]:border-t [&+&]:border-separator">
+      <dt>
+        <CardHeader
+          id={id}
+          Icon={ICON[tone]}
+          tone={tone as Tone}
+          title={label}
+          action={
+            // Always there: the card keeps its height while the numbers load.
+            <span data-testid="ring-left" className="min-h-5 shrink-0 t-foot text-text-2">
+              {left ?? "\u00a0"}
+            </span>
+          }
+        />
       </dt>
       <dd>
-        <span
-          className={`block text-[26px] leading-[30px] font-bold whitespace-nowrap tabular-nums ${FIGURE[tone]}`}
+        <span className="mt-1 flex items-baseline gap-1 whitespace-nowrap">
+          <span className="t-metric">{value}</span>
+          <span className="t-sub text-text-2 num">{of}</span>
+        </span>
+        <div
+          role="progressbar"
+          aria-label={bar.label}
+          aria-valuemin={0}
+          aria-valuemax={known ? (bar.max as number) : undefined}
+          aria-valuenow={known ? Math.min(bar.value as number, bar.max as number) : undefined}
+          aria-valuetext={bar.text}
+          className="relative mt-2 h-1 overflow-hidden rounded-full bg-fill"
         >
-          {value}
-        </span>
-        <span className="block text-[13px] leading-[18px] font-semibold whitespace-nowrap text-text-2 tabular-nums">
-          {of}
-        </span>
-        {/* Always there, a line high: the card keeps its height while the numbers load, so the
-            session card below never jumps under a thumb. Balanced when a long line wraps. */}
-        <span data-testid="ring-left" className="block min-h-5 text-[15px] leading-5 text-balance">
-          {left ?? " "}
-        </span>
+          {share > 0 && (
+            <span
+              data-fill
+              className={`absolute inset-y-0 left-0 rounded-full motion-safe:transition-[width] motion-safe:duration-400 ${BAR[tone]}`}
+              style={{ width: `${Math.round(share * 1000) / 10}%` }}
+            />
+          )}
+          {bar.mark != null && bar.max !== null && bar.max > 0 && (
+            <span
+              data-mark
+              className="absolute inset-y-0 w-0.5 bg-card"
+              style={{ left: `${Math.round((bar.mark / bar.max) * 1000) / 10}%` }}
+            />
+          )}
+        </div>
       </dd>
     </div>
   );
 }
 
 /**
- * "Tóm tắt": today's calories and protein and this week's sessions as Activity-style rings, against
- * the targets. It never asks for the targets itself (TargetCard does, after the profile check) and
- * stays up offline: today's saved copies, or tracks and a dash until the network is back.
+ * "Chỉ tiêu hôm nay": today's calories and protein and this week's sessions as metric rows with
+ * a thin bar each, against the targets. It never asks for the targets itself (TargetCard does,
+ * after the profile check) and stays up offline: today's saved copies, or a dash until the
+ * network is back. Logging goes through the "+" in the top bar.
  */
-export function SummaryCard({ onLog }: { onLog: () => void }) {
+export function SummaryCard() {
   const titleId = useId();
   const online = useOnline();
   const [hidden] = useHiddenNumbers();
@@ -99,7 +144,7 @@ export function SummaryCard({ onLog }: { onLog: () => void }) {
   const proteinTarget = targets?.macros.proteinG ?? null;
   const kidney = targets?.macros.proteinGPerKg === KIDNEY_PROTEIN_G_PER_KG;
   const done = stats?.thisWeekDone ?? null;
-  // The ring is the plan (4 sessions); the streak line (3) is a tick on it. A copy saved before
+  // The bar is the plan (4 sessions); the streak line (3) is a tick on it. A copy saved before
   // `planned` existed has the streak line only.
   const keep = stats?.weekTarget ?? null;
   const goal = stats ? (stats.planned ?? stats.weekTarget) : null;
@@ -125,90 +170,74 @@ export function SummaryCard({ onLog }: { onLog: () => void }) {
     });
 
   return (
-    <Panel aria-labelledby={titleId}>
-      <div className="-mt-2 flex min-h-11 items-center justify-between gap-2">
-        <h2 id={titleId} className="text-[20px] leading-[25px] font-bold">
-          Tóm tắt
-        </h2>
-        {targets && (
+    <Section
+      id={titleId}
+      title="Chỉ tiêu hôm nay"
+      action={
+        targets && (
           <button
             type="button"
-            className="-mr-2 flex min-h-11 items-center gap-0.5 rounded-full px-2 text-[15px] text-ink"
+            aria-label="Chi tiết chỉ tiêu"
+            className="-my-3 min-h-11 t-body text-ink"
             onClick={toDetails}
           >
-            Chi tiết chỉ tiêu
-            <ChevronRightIcon className="size-4" />
+            Chi tiết
           </button>
-        )}
-      </div>
-      <div className="mt-2 flex items-center gap-4">
-        {/* A tap on the rings goes to the targets too; the button above is the keyboard way. */}
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: the header button does the same. */}
-        {/* biome-ignore lint/a11y/useKeyWithClickEvents: the header button does the same. */}
-        <div onClick={targets ? toDetails : undefined}>
-          <Rings
-            rings={[
-              {
-                label: "Calo hôm nay",
-                value: kcal,
-                max: kcalTarget,
-                text: words(kcal, kcalTarget, "kcal"),
-                tone: "kcal",
-                hidden,
-              },
-              {
-                label: kidney ? "Đạm tối đa hôm nay" : "Đạm hôm nay",
-                value: protein,
-                max: proteinTarget,
-                text: words(protein, proteinTarget, "g"),
-                tone: "protein",
-                hidden,
-              },
-              {
-                label: "Buổi tập tuần này",
-                value: done,
-                max: goal,
-                mark: keep !== null && goal !== null && keep < goal ? keep : null,
-                text:
-                  done === null || goal === null
-                    ? "Đang tải"
-                    : `${done} trên ${goal} buổi, đủ ${keep} buổi là giữ chuỗi`,
-                tone: "workout",
-              },
-            ]}
-          />
-        </div>
-        <dl className="min-w-0 flex-1 space-y-2.5">
-          <Metric
-            tone="kcal"
-            label="Calo"
-            value={figure(kcal)}
-            of={of(kcalTarget, "kcal")}
-            left={left("kcal", kcal, kcalTarget)}
-          />
-          <Metric
-            tone="protein"
-            label={kidney ? "Đạm (tối đa)" : "Đạm"}
-            value={figure(protein)}
-            of={of(proteinTarget, "g")}
-            left={left(kidney ? "ceiling" : "protein", protein, proteinTarget)}
-          />
-          <Metric
-            tone="workout"
-            label="Buổi tập"
-            value={done === null ? "—" : String(done)}
-            of={of(goal, "buổi", false)}
-            left={left("sessions", done, goal, false)}
-          />
-        </dl>
-      </div>
-      {!targets && (!online || targetsQuery.isError) && (
-        <p className="mt-3 text-[15px] text-text-2">Chỉ tiêu sẽ hiện khi có mạng.</p>
-      )}
-      <Button large rounded type="button" className="mt-4 min-h-11 gap-2" onClick={onLog}>
-        <PlusIcon className="size-5" />
-        Ghi bữa ăn
-      </Button>
-    </Panel>
+        )
+      }
+      footer={
+        !targets && (!online || targetsQuery.isError)
+          ? "Chỉ tiêu sẽ hiện khi có mạng."
+          : "Số calo là ước lượng."
+      }
+    >
+      <dl className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
+        <Metric
+          tone="kcal"
+          label="Calo"
+          value={figure(kcal)}
+          of={of(kcalTarget, "kcal")}
+          left={left("kcal", kcal, kcalTarget)}
+          bar={{
+            label: "Calo hôm nay",
+            value: kcal,
+            max: kcalTarget,
+            text: words(kcal, kcalTarget, "kcal"),
+            hidden,
+          }}
+        />
+        <Metric
+          tone="protein"
+          label={kidney ? "Đạm (tối đa)" : "Đạm"}
+          value={figure(protein)}
+          of={of(proteinTarget, "g")}
+          left={left(kidney ? "ceiling" : "protein", protein, proteinTarget)}
+          bar={{
+            label: kidney ? "Đạm tối đa hôm nay" : "Đạm hôm nay",
+            value: protein,
+            max: proteinTarget,
+            text: words(protein, proteinTarget, "g"),
+            hidden,
+          }}
+        />
+        <Metric
+          tone="workout"
+          label="Buổi tập"
+          value={done === null ? "—" : String(done)}
+          of={of(goal, "buổi", false)}
+          left={left("sessions", done, goal, false)}
+          bar={{
+            label: "Buổi tập tuần này",
+            value: done,
+            max: goal,
+            mark: keep !== null && goal !== null && keep < goal ? keep : null,
+            text:
+              done === null || goal === null
+                ? "Đang tải"
+                : `${done} trên ${goal} buổi, đủ ${keep} buổi là giữ chuỗi`,
+          }}
+        />
+      </dl>
+    </Section>
   );
 }

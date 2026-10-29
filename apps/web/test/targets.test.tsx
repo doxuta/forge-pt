@@ -145,7 +145,7 @@ it("keeps the card on today's saved copy offline, so the rings' link still lands
     within(details).getByText("Số đã lưu trên máy. Có mạng là Forge cập nhật."),
   ).toBeInTheDocument();
   expect(within(details).getByText("Đạm 160 g")).toBeInTheDocument();
-  const summary = screen.getByRole("region", { name: "Tóm tắt" });
+  const summary = screen.getByRole("region", { name: "Chỉ tiêu hôm nay" });
   expect(within(summary).getByRole("button", { name: /Chi tiết chỉ tiêu/ })).toBeInTheDocument();
   // The + menu reads today's weigh-in from the same copy as the weight card.
   fireEvent.click(screen.getByRole("button", { name: "Ghi" }));
