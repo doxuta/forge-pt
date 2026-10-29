@@ -63,9 +63,7 @@ it("leaves the tab bar off the workout screen, the rest-timer test page and the 
   tap.unmount();
 
   const test = renderAt("/thu-nghiem");
-  expect(
-    await screen.findByRole("heading", { name: "Thử nghiệm đồng hồ nghỉ" }),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Đồng hồ nghỉ" })).toBeInTheDocument();
   expect(screen.queryByRole("navigation")).toBeNull();
   test.unmount();
 

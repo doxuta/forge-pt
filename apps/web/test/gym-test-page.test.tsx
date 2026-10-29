@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { FakeAudioContext, fakeAudio, fakeWakeLock, renderAt, resetFakeAudio } from "./utils.tsx";
@@ -36,9 +36,7 @@ async function startWithFakeTimers() {
 it("reports unsupported APIs instead of failing", async () => {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   renderAt("/thu-nghiem");
-  expect(
-    await screen.findByRole("heading", { name: "Thử nghiệm đồng hồ nghỉ" }),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Đồng hồ nghỉ" })).toBeInTheDocument();
   expect(diag("audioSession.type")).toBe("không hỗ trợ");
   expect(screen.getByLabelText(/audioSession = playback/)).toBeDisabled();
   expect(timerText()).toBe("90 giây");
@@ -57,7 +55,7 @@ it("unlocks audio and the wake lock inside the Bắt đầu tap and shows their 
   expect(resume).toHaveBeenCalledOnce();
   expect(wake.request).toHaveBeenCalledWith("screen");
   expect(await screen.findByText("đang giữ sáng")).toBeInTheDocument();
-  expect(diag("AudioContext")).toBe("running");
+  expect(diag("AudioContext")).toBe("đang chạy (running)");
 });
 
 it("still asks for the wake lock when AudioContext is missing", async () => {
@@ -213,4 +211,39 @@ it("keeps a finished 10 s rest finished when the short-rest box is unticked", as
   expect(screen.getByText("Hết giờ nghỉ")).toBeInTheDocument();
   expect(timerText()).toBe("0 giây");
   expect(oscillators).toHaveLength(1);
+});
+
+it("keeps the diagnostics folded away and in Vietnamese", async () => {
+  vi.stubGlobal("navigator", { onLine: true, audioSession: { type: "auto" } });
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  renderAt("/thu-nghiem");
+  await screen.findByRole("heading", { name: "Đồng hồ nghỉ" });
+  expect(screen.queryByText("Thử nghiệm đồng hồ nghỉ")).toBeNull();
+  const details = screen.getByTestId("Mạng").closest("details");
+  expect(details).not.toBeNull();
+  expect(details?.open).toBe(false);
+  expect(details?.querySelector("summary")?.textContent).toBe(
+    "Chẩn đoán (cho bài thử ở phòng gym)",
+  );
+  expect(details).toContainElement(screen.getByLabelText(/audioSession = playback/));
+  expect(diag("Mạng")).toBe("đang có mạng");
+  expect(diag("Trang")).toMatch(/^đang (hiện|ẩn), 0 lần đổi hiển thị$/);
+  expect(diag("audioSession.type")).toBe("tự động (auto)");
+  fireEvent.click(screen.getByLabelText(/audioSession = playback/));
+  expect(diag("audioSession.type")).toBe("phát nhạc (playback)");
+});
+
+it("goes back to the screen it was opened from, or to Hôm nay", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  const { router } = renderAt("/thu-nghiem");
+  fireEvent.click(await screen.findByRole("button", { name: "Quay lại" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+});
+
+it("goes back in history when there is a previous screen", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  const { router } = renderAt("/thu-vien");
+  await act(() => router.navigate({ to: "/thu-nghiem" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Quay lại" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/thu-vien"));
 });

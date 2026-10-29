@@ -5,10 +5,10 @@ Mục đích: biết trên iPhone thật thì màn hình, tiếng bíp và đồ
 ## Chuẩn bị
 
 1. Làm xong phần nghiệm thu iPhone trong [../ops.md](../ops.md) (app đã cài ra màn hình chính).
-2. Đăng nhập, rồi bấm "Thử đồng hồ nghỉ" trên màn "Hôm nay".
+2. Đăng nhập, rồi trên màn "Hôm nay" bấm ô "Đồng hồ nghỉ" ở mục "Thao tác nhanh" (hoặc Cài đặt › Khác › Đồng hồ nghỉ).
 3. Chế độ im lặng (công tắc bên hông máy, hoặc Nút tác vụ tuỳ đời máy) sẽ đổi theo từng hàng của ma trận bíp. Âm lượng nhạc/media đặt ở mức nghe được.
-4. Mỗi lần thử: bấm **Bắt đầu** (lần đầu) hoặc **Xong hiệp** (các lần sau) để chạy đồng hồ 90 giây. Hai nút này tạo và bật AudioContext trong lúc chạm, và xin giữ sáng màn hình. Ô "Nghỉ ngắn 10 giây" chỉ để thử bíp nhanh ở nhà; ở phòng gym dùng 90 giây.
-5. Mục **Chẩn đoán** trên trang cho bạn đọc: giữ sáng màn hình, AudioContext, `audioSession.type`, mạng, số lần trang đổi hiển thị, bíp gần nhất. Chép các giá trị đó vào bảng dưới.
+4. Mỗi lần thử: bấm **Bắt đầu** (lần đầu) hoặc **Xong hiệp** (các lần sau) để chạy đồng hồ 90 giây. Hai nút này tạo và bật AudioContext trong lúc chạm, và xin giữ sáng màn hình. Ô "Nghỉ ngắn 10 giây" (trong mục Chẩn đoán) chỉ để thử bíp nhanh ở nhà; ở phòng gym dùng 90 giây.
+5. Bấm dòng **Chẩn đoán (cho bài thử ở phòng gym)** ở cuối trang để mở ra (mặc định đóng). Mục này cho bạn đọc: giữ sáng màn hình, âm thanh (AudioContext), kiểu âm thanh (audioSession), mạng ("đang có mạng" hoặc "mất mạng"), trang đang hiện hay ẩn và số lần đổi hiển thị, bíp gần nhất. Trạng thái âm thanh hiện bằng tiếng Việt kèm tên gốc trong ngoặc, ví dụ "đang chạy (running)", "tạm dừng (suspended)", "bị ngắt (interrupted)". Chép các giá trị đó vào bảng dưới.
 
 Bíp "đã phát" trên trang chỉ nghĩa là code đã gọi phát. Nghe được hay không là việc của tai bạn, ghi vào cột "Nghe thấy?".
 
@@ -23,7 +23,7 @@ Bíp "đã phát" trên trang chỉ nghĩa là code đã gọi phát. Nghe đư�
 
 ## Ma trận tiếng bíp
 
-Với mỗi hàng, chạy một hiệp đầy đủ và để bíp tự kêu khi hết giờ. Ô `audioSession = playback` trên trang bật/tắt `navigator.audioSession.type`. Mặc định tắt (giá trị "auto").
+Với mỗi hàng, chạy một hiệp đầy đủ và để bíp tự kêu khi hết giờ. Ô `audioSession = playback` trong mục Chẩn đoán bật/tắt `navigator.audioSession.type`. Mặc định tắt (dòng "Kiểu âm thanh" ghi "tự động (auto)"; bật thì ghi "phát nhạc (playback)").
 
 | Hoàn cảnh | audioSession | AudioContext lúc bíp | Nghe thấy? | Nhạc có bị dừng? |
 |---|---|---|---|---|
@@ -37,7 +37,7 @@ Với mỗi hàng, chạy một hiệp đầy đủ và để bíp tự kêu khi
 Ghi chú để đọc kết quả:
 
 - AudioContext chưa chạy (`suspended` hoặc `interrupted`) lúc hết giờ nghĩa là bíp không phát được. Sau khi khóa rồi mở máy, chạm vào màn hình bất kỳ đâu (không bấm Xong hiệp, vì nút đó chạy lại đồng hồ) để bật lại âm thanh. Khi hết giờ mà âm thanh đang tắt, trang cũng tự thử `resume()` không cần chạm và ghi kết quả vào "Bíp gần nhất".
-- Đặt ô `audioSession = playback` **trước** khi bấm Bắt đầu. Nhạc dừng khi âm thanh của trang bắt đầu, không phải lúc bạn tích ô. Nếu máy không hỗ trợ `audioSession`, ô bị khoá và dòng `audioSession.type` ghi "không hỗ trợ".
+- Đặt ô `audioSession = playback` **trước** khi bấm Bắt đầu. Nhạc dừng khi âm thanh của trang bắt đầu, không phải lúc bạn tích ô. Nếu máy không hỗ trợ `audioSession`, ô bị khoá và dòng "Kiểu âm thanh (audioSession)" ghi "không hỗ trợ".
 - `playback` giúp bíp kêu cả khi Im lặng BẬT, nhưng theo MDN loại này dừng nhạc đang phát. Cột "Nhạc có bị dừng?" cho biết điều đó có thật trên máy bạn không.
 - iOS không có rung (Vibration API), nên không có phương án rung thay bíp.
 - Chỉ đặt `audioSession.type = "playback"` làm mặc định ở Phần 1 nếu bíp nhất thiết phải kêu khi Im lặng BẬT và bạn chấp nhận nhạc bị dừng.
