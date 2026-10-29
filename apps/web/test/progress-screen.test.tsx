@@ -214,6 +214,8 @@ it("draws a lone restart point as a marker, with dates under the chart", async (
   const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
   expect(chart.querySelectorAll("polyline")).toHaveLength(1);
   expect(chart.querySelector("[data-restart]")).not.toBeNull();
+  // One value on a flat stretch: the axis says it once.
+  expect(within(chart).getAllByText("56 kg")).toHaveLength(1);
   const texts = [...chart.querySelectorAll("text")].map((t) => t.textContent);
   expect(texts.filter((t) => /^\d\d\/\d\d$/.test(t ?? ""))).toHaveLength(2);
 });

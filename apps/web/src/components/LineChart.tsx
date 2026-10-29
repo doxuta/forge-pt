@@ -163,12 +163,22 @@ export function LineChart({
         })()}
       {yLabels && (
         <>
-          <text x={BOX.pad} y={BOX.height - BOX.pad + 4} fontSize={12} className="fill-text-2">
-            {yLabels[0]}
-          </text>
-          <text x={BOX.pad} y={BOX.pad + 4} fontSize={12} className="fill-text-2">
-            {yLabels[1]}
-          </text>
+          {/* A flat stretch (one weigh-in after a restart) has one value: say it once, mid-height
+              where the line sits. */}
+          {yLabels[0] === yLabels[1] ? (
+            <text x={BOX.pad} y={BOX.height / 2 + 4} fontSize={12} className="fill-text-2">
+              {yLabels[0]}
+            </text>
+          ) : (
+            <>
+              <text x={BOX.pad} y={BOX.height - BOX.pad + 4} fontSize={12} className="fill-text-2">
+                {yLabels[0]}
+              </text>
+              <text x={BOX.pad} y={BOX.pad + 4} fontSize={12} className="fill-text-2">
+                {yLabels[1]}
+              </text>
+            </>
+          )}
         </>
       )}
       {xTicks.map((t, i) => {
