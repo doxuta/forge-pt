@@ -296,18 +296,23 @@ it("invites a return after a miss and never counts misses on Hôm nay", async ()
     if (line) {
       expect(screen.getByText(line)).toBeInTheDocument();
       expect(screen.queryByText(line === ONCE_LINE ? TWICE_LINE : ONCE_LINE)).toBeNull();
-      // Its "Vì sao?" opens the cards of the habit reasons.
-      fireEvent.click(screen.getByRole("button", { name: "Vì sao?" }));
+      // Its "Vì sao nên tập lại?" opens the cards of the habit reasons.
+      fireEvent.click(screen.getByRole("button", { name: "Vì sao nên tập lại?" }));
       const sheet = await screen.findByRole("dialog", { name: "Vì sao?" });
       expect(
         within(sheet).getByRole("heading", { name: "Buổi ngắn vẫn được tính" }),
+      ).toBeInTheDocument();
+      expect(
+        within(sheet).getByRole("heading", {
+          name: line === ONCE_LINE ? "Lỡ một buổi: không sao" : "Đừng bỏ hai lần liền",
+        }),
       ).toBeInTheDocument();
       fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     } else {
       expect(screen.queryByText(ONCE_LINE)).toBeNull();
       expect(screen.queryByText(TWICE_LINE)).toBeNull();
-      expect(screen.queryByRole("button", { name: "Vì sao?" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Vì sao nên tập lại?" })).toBeNull();
     }
     expect(document.body.textContent).not.toMatch(/lỡ \d|\d+ lần lỡ/i);
     unmount();
@@ -328,7 +333,7 @@ it("shows the if-then plan and links to set one", async () => {
   const first = renderAt("/");
   expect(await screen.findByText("Nếu 6:30 gửi xe xong thì vào tập ngay.")).toBeInTheDocument();
   expect(screen.getByText("Dự phòng: Nếu tan làm muộn thì tập 25 phút.")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Vì sao?" }));
+  fireEvent.click(screen.getByRole("button", { name: "Vì sao có kế hoạch này?" }));
   const sheet = await screen.findByRole("dialog", { name: "Vì sao?" });
   expect(within(sheet).getByRole("heading", { name: 'Kế hoạch "nếu… thì…"' })).toBeInTheDocument();
   first.unmount();
@@ -343,6 +348,20 @@ it("shows the if-then plan and links to set one", async () => {
   expect(await screen.findByText("Nếu 6:30 gửi xe xong thì vào tập ngay.")).toBeInTheDocument();
   expect(screen.queryByText(/Dự phòng/)).toBeNull();
   second.unmount();
+
+  // Only a fallback plan: just its line.
+  mockFetch({
+    "/api/plans": [
+      200,
+      { action: null, coping: { ifText: "tan làm muộn", thenText: "tập 25 phút" } },
+    ],
+  });
+  const third = renderAt("/");
+  expect(
+    await screen.findByText("Dự phòng: Nếu tan làm muộn thì tập 25 phút."),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Đặt kế hoạch “nếu… thì…”" })).toBeNull();
+  third.unmount();
 
   mockFetch({ "/api/plans": [200, { action: null, coping: null }] });
   renderAt("/");

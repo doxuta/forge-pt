@@ -1,9 +1,9 @@
 import { explainTopic } from "@forge/content";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
-import { keyBytes, refreshPush } from "../src/lib/push.ts";
-import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
+import { keyBytes, onAppOpen, refreshPush } from "../src/lib/push.ts";
+import { bodiesOf, calledPaths, mockFetch, pathOf, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
 const PROFILE = {
@@ -138,9 +138,91 @@ it("subscribes from the tap with subscribe as the first await", async () => {
   expect(bodiesOf(fetchMock, "POST", "/api/push/subscriptions")).toEqual([SUB_JSON]);
   expect(bodiesOf(fetchMock, "POST", "/api/push/subscriptions")[0].expirationTime).toBeNull();
 
+  // The status line exists before its message, so a screen reader announces the message.
+  const status = section.getByRole("status");
   fireEvent.click(section.getByRole("button", { name: "Gửi thử" }));
-  expect(await section.findByText("Đã gửi thông báo thử.")).toBeInTheDocument();
+  expect(await section.findByText("Đã gửi thông báo thử.")).toBe(status);
   expect(bodiesOf(fetchMock, "POST", "/api/push/test")).toEqual([{}]);
+  // The server may wait up to 8 s per device, so the test call waits longer than the usual 5 s.
+  const [, init] = fetchMock.mock.calls.find(([input]) => String(input) === "/api/push/test")!;
+  expect(init?.signal).toBeInstanceOf(AbortSignal);
+});
+
+it("drops the device subscription when the server does not store it", async () => {
+  signIn();
+  mockSettings({ "/api/push/subscriptions": [500, { error: "internal" }] });
+  const reg = fakePush();
+  const sub = makeSub(KEY_BYTES);
+  reg.pushManager.subscribe.mockResolvedValue(sub);
+  renderAt("/cai-dat");
+  const section = await reminders();
+  fireEvent.click(await section.findByRole("button", { name: "Bật nhắc nhở" }));
+  expect(
+    await section.findByText("Không bật được. Máy chủ đang lỗi, thử lại sau."),
+  ).toBeInTheDocument();
+  expect(sub.unsubscribe).toHaveBeenCalledOnce();
+  expect(section.getByRole("button", { name: "Bật nhắc nhở" })).toBeInTheDocument();
+});
+
+it("does not blame the network when the device refuses to subscribe", async () => {
+  signIn();
+  mockSettings();
+  const reg = fakePush();
+  reg.pushManager.subscribe.mockRejectedValue(new DOMException("dismissed", "NotAllowedError"));
+  renderAt("/cai-dat");
+  const section = await reminders();
+  fireEvent.click(await section.findByRole("button", { name: "Bật nhắc nhở" }));
+  expect(
+    await section.findByText("Không bật được. Máy chưa cho đăng ký thông báo, thử lại sau."),
+  ).toBeInTheDocument();
+});
+
+it("shows a subscription made with an old server key as off", async () => {
+  signIn();
+  mockSettings();
+  const stale = makeSub(new Uint8Array(65).fill(9));
+  fakePush("granted", stale);
+  renderAt("/cai-dat");
+  const section = await reminders();
+  expect(await section.findByRole("button", { name: "Bật nhắc nhở" })).toBeInTheDocument();
+  expect(stale.unsubscribe).toHaveBeenCalledOnce();
+});
+
+it("loads reminders again when the network comes back", async () => {
+  signIn();
+  const fetchMock = mockSettings({ "/api/push/key": [200, { publicKey: KEY }] });
+  fakePush();
+  let keyCalls = 0;
+  fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+    const path = new URL(String(input), "http://localhost").pathname;
+    const body =
+      path === "/api/push/key"
+        ? keyCalls++ === 0
+          ? null
+          : { publicKey: KEY }
+        : path === "/api/me"
+          ? { user: OWNER }
+          : path === "/api/profile"
+            ? { profile: PROFILE }
+            : path === "/api/equipment"
+              ? { equipmentIds: ["barbell"] }
+              : { action: null, coping: null };
+    if (body === null) throw new TypeError("Failed to fetch");
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  });
+  renderAt("/cai-dat");
+  const section = await reminders();
+  expect(
+    await section.findByText("Không tải được nhắc nhở. Cần mạng để đổi nhắc nhở."),
+  ).toBeInTheDocument();
+  const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  act(() => window.dispatchEvent(new Event("offline")));
+  onLine.mockReturnValue(true);
+  act(() => window.dispatchEvent(new Event("online")));
+  expect(await section.findByRole("button", { name: "Bật nhắc nhở" })).toBeInTheDocument();
 });
 
 it("turns reminders off and explains them", async () => {
@@ -179,6 +261,17 @@ it("explains how to enable reminders where push is unavailable", async () => {
   expect(section.queryByRole("button", { name: "Bật nhắc nhở" })).toBeNull();
   cleanup();
 
+  // A Safari tab with the server unreachable: the install steps still show.
+  mockSettings({ "/api/push/key": [500, { error: "internal" }] });
+  renderAt("/cai-dat");
+  section = await reminders();
+  expect(
+    await section.findByText(
+      "Thêm Forge vào Màn hình chính (iOS 16.4 trở lên) rồi mở từ biểu tượng để bật nhắc nhở.",
+    ),
+  ).toBeInTheDocument();
+  cleanup();
+
   // PushManager without standalone display mode (desktop Chrome): the button shows.
   mockSettings();
   fakePush();
@@ -205,9 +298,21 @@ it("explains how to enable reminders where push is unavailable", async () => {
     "/api/push/key": [404, { error: "push_off", message: "Thông báo đẩy chưa bật trên máy chủ" }],
   });
   fakePush();
+  // Hold the 404 until the section has mounted, so its going away is the 404's doing.
+  let answerKey = () => {};
+  const keyHeld = new Promise<void>((r) => {
+    answerKey = r;
+  });
+  const reply = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input, init) => {
+    if (pathOf(input) === "/api/push/key") await keyHeld;
+    return reply(input, init);
+  });
   renderAt("/cai-dat");
+  expect(await screen.findByRole("region", { name: "Nhắc nhở" })).toBeInTheDocument();
   await screen.findByRole("button", { name: "Lưu kế hoạch" });
   await waitFor(() => expect(calledPaths(fetchMock)).toContain("/api/push/key"));
+  answerKey();
   await waitFor(() => expect(screen.queryByRole("region", { name: "Nhắc nhở" })).toBeNull());
 });
 
@@ -242,4 +347,27 @@ it("refreshes the subscription on app open", async () => {
   vi.stubGlobal("Notification", { permission: "granted" });
   mockFetch({});
   await expect(refreshPush(asReg(regWith(makeSub(KEY_BYTES))), KEY)).resolves.toBeUndefined();
+});
+
+it("asks for the server key on app open only for a subscribed device", async () => {
+  const fetchMock = mockFetch({
+    "/api/push/key": [200, { publicKey: KEY }],
+    "/api/push/subscriptions": [204, null],
+  });
+  // No push in this browser, or not granted, or no subscription: no request at all.
+  await onAppOpen(asReg(regWith(makeSub(KEY_BYTES))), {} as Window);
+  vi.stubGlobal("PushManager", class {});
+  vi.stubGlobal("Notification", { permission: "default" });
+  await onAppOpen(asReg(regWith(makeSub(KEY_BYTES))));
+  vi.stubGlobal("Notification", { permission: "granted" });
+  await onAppOpen(asReg(regWith(null)));
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  // Subscribed: fetch the key, then re-send the subscription.
+  await onAppOpen(asReg(regWith(makeSub(KEY_BYTES))));
+  expect(calledPaths(fetchMock)).toEqual(["/api/push/key", "/api/push/subscriptions"]);
+
+  // Key request refused (signed out, push off): resolves quietly.
+  mockFetch({ "/api/push/key": [401, { error: "unauthorized" }] });
+  await expect(onAppOpen(asReg(regWith(makeSub(KEY_BYTES))))).resolves.toBeUndefined();
 });

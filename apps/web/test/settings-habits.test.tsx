@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
 
@@ -102,6 +102,66 @@ it("fills the pairs from the saved plan and clears a pair sent empty", async () 
   expect(bodiesOf(fetchMock, "PUT", "/api/plans")).toEqual([
     { action: { ifText: "6:30 gửi xe xong", thenText: "vào tập ngay" }, coping: null },
   ]);
+});
+
+it("clears a stale message on edit and takes newer server data into untouched fields", async () => {
+  signIn();
+  mockSettings();
+  const { queryClient } = renderAt("/cai-dat");
+  await openSection();
+  const action = within(screen.getByRole("group", { name: "Kế hoạch chính" }));
+  const coping = within(screen.getByRole("group", { name: "Dự phòng" }));
+  fireEvent.change(action.getByLabelText("Nếu"), { target: { value: "6:30 gửi xe xong" } });
+  fireEvent.change(action.getByLabelText("thì"), { target: { value: "vào tập ngay" } });
+  fireEvent.click(screen.getByRole("button", { name: "Lưu kế hoạch" }));
+  expect(await screen.findByText("Đã lưu kế hoạch.")).toBeInTheDocument();
+  await waitFor(() => expect(queryClient.isFetching({ queryKey: ["plans"] })).toBe(0));
+
+  // A newer copy arrives (saved on another device): the untouched form shows it.
+  const other = { ifText: "tan làm muộn", thenText: "tập 25 phút" };
+  act(() => {
+    queryClient.setQueryData(["plans"], { action: other, coping: null });
+  });
+  await waitFor(() => expect(action.getByLabelText("Nếu")).toHaveValue("tan làm muộn"));
+
+  // Editing drops "Đã lưu kế hoạch." and keeps the edit when more server data arrives.
+  fireEvent.change(coping.getByLabelText("Nếu"), { target: { value: "mưa to" } });
+  expect(screen.queryByText("Đã lưu kế hoạch.")).toBeNull();
+  act(() => {
+    queryClient.setQueryData(["plans"], { action: null, coping: null });
+  });
+  expect(coping.getByLabelText("Nếu")).toHaveValue("mưa to");
+  expect(action.getByLabelText("Nếu")).toHaveValue("tan làm muộn");
+});
+
+it("scrolls to the plan once the settings form above it has loaded", async () => {
+  signIn();
+  const scrolled: { id: string; formShown: boolean }[] = [];
+  const scrollIntoView = vi.fn(function (this: Element) {
+    scrolled.push({
+      id: this.id,
+      formShown: screen.queryByRole("button", { name: "Lưu" }) !== null,
+    });
+  });
+  Element.prototype.scrollIntoView = scrollIntoView;
+  const fetchMock = mockSettings();
+  // Equipment answers late, as it is never cached when arriving from Hôm nay.
+  let answer = () => {};
+  const held = new Promise<void>((r) => {
+    answer = r;
+  });
+  const reply = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input, init) => {
+    if (String(input) === "/api/equipment") await held;
+    return reply(input, init);
+  });
+  renderAt("/cai-dat#ke-hoach");
+  await openSection();
+  answer();
+  await screen.findByRole("button", { name: "Lưu" });
+  await waitFor(() => expect(scrolled.at(-1)).toEqual({ id: "ke-hoach", formShown: true }));
+  // @ts-expect-error jsdom has no scrollIntoView; drop the stub.
+  delete Element.prototype.scrollIntoView;
 });
 
 it("explains the plan and reports a refused save", async () => {

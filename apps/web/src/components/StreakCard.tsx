@@ -48,7 +48,7 @@ export function StreakCard() {
             className="block min-h-11 py-2 text-accent underline"
             onClick={() => setWhyOpen(true)}
           >
-            Vì sao?
+            Vì sao nên tập lại?
           </button>
           {whyOpen && <WhySheet reasons={habit.reasons} onClose={() => setWhyOpen(false)} />}
         </>

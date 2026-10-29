@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Block, Button, List, ListInput } from "konsta/react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { failureText, putJson } from "../../lib/api.ts";
 import { type IfThen, type IfThenPlans, plansQueryOptions } from "../IfThenCard.tsx";
 import { WhySheet } from "../WhySheet.tsx";
@@ -44,6 +44,21 @@ function PlanFields({ saved }: { saved: IfThenPlans }) {
   const [coping, setCoping] = useState(toPair(saved.coping));
   const [status, setStatus] = useState<Status>("idle");
   const [whyOpen, setWhyOpen] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  // A newer copy from the server (e.g. saved on another device) replaces untouched fields only.
+  useEffect(() => {
+    if (dirty) return;
+    setAction(toPair(saved.action));
+    setCoping(toPair(saved.coping));
+  }, [saved, dirty]);
+
+  /** An edit makes the last message stale ("Đã lưu kế hoạch." no longer covers the fields). */
+  const edit = (set: (p: Pair) => void) => (p: Pair) => {
+    set(p);
+    setDirty(true);
+    setStatus("idle");
+  };
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -58,6 +73,8 @@ function PlanFields({ saved }: { saved: IfThenPlans }) {
       // Show the text the server kept (it strips a leading "nếu"/"thì" and a final dot).
       setAction(toPair(next.action));
       setCoping(toPair(next.coping));
+      queryClient.setQueryData(plansQueryOptions.queryKey, next);
+      setDirty(false);
       void queryClient.invalidateQueries({ queryKey: ["plans"] });
       setStatus("saved");
     } catch (err) {
@@ -71,14 +88,14 @@ function PlanFields({ saved }: { saved: IfThenPlans }) {
         legend="Kế hoạch chính"
         id="action"
         value={action}
-        onChange={setAction}
+        onChange={edit(setAction)}
         placeholders={["6:30 gửi xe xong", "vào tập ngay"]}
       />
       <Pairs
         legend="Dự phòng"
         id="coping"
         value={coping}
-        onChange={setCoping}
+        onChange={edit(setCoping)}
         placeholders={["tối đó phải làm muộn", "sáng hôm sau tập buổi ngắn 25 phút"]}
       />
       <Block>

@@ -1,7 +1,15 @@
 import { Block, Button } from "konsta/react";
 import { useEffect, useState } from "react";
-import { ApiError, api, failureText, postJson } from "../../lib/api.ts";
-import { canPush, disablePush, enablePush, keyBytes } from "../../lib/push.ts";
+import { ApiError, api, failureText } from "../../lib/api.ts";
+import {
+  canPush,
+  disablePush,
+  enablePush,
+  keyBytes,
+  liveSubscription,
+  SubscribeError,
+} from "../../lib/push.ts";
+import { useOnline } from "../OfflineBadge.tsx";
 import { WhySheet } from "../WhySheet.tsx";
 
 const TOPICS = [
@@ -14,7 +22,8 @@ const TOPICS = [
 
 type Ready = { reg: ServiceWorkerRegistration; key: Uint8Array<ArrayBuffer>; on: boolean };
 type Load = "loading" | "hidden" | "error" | "unsupported" | "denied" | Ready;
-type Status = "idle" | "busy" | string;
+
+const pushOff = (err: unknown) => err instanceof ApiError && err.status === 404;
 
 /**
  * Everything the tap needs (registration, key bytes, current subscription) is loaded before the
@@ -24,50 +33,81 @@ async function load(): Promise<Exclude<Load, "loading">> {
   try {
     const keyReq = api<{ publicKey: string }>("/api/push/key");
     if (!canPush(window)) {
-      await keyReq;
-      return "unsupported";
+      // The install steps do not need the server: only "push is off" (404) hides them.
+      return await keyReq.then(
+        () => "unsupported",
+        (err) => (pushOff(err) ? "hidden" : "unsupported"),
+      );
     }
     // `ready` resolves only once a worker is active; getRegistration() may not have one yet on
     // the first open after adding to the Home Screen.
     const [{ publicKey }, reg] = await Promise.all([keyReq, navigator.serviceWorker.ready]);
     const key = keyBytes(publicKey);
     if (Notification.permission === "denied") return "denied";
-    return { reg, key, on: (await reg.pushManager.getSubscription()) !== null };
+    // A subscription made with an old server key is dropped, so the button shows again.
+    return { reg, key, on: (await liveSubscription(reg, key)) !== null };
   } catch (err) {
-    return err instanceof ApiError && err.status === 404 ? "hidden" : "error";
+    return pushOff(err) ? "hidden" : "error";
   }
 }
 
 /** The "Nhắc nhở" section of Cài đặt; hidden while push is off on the server. */
 export function ReminderSettings() {
+  const online = useOnline();
   const [state, setState] = useState<Load>("loading");
-  const [status, setStatus] = useState<Status>("idle");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
   const [whyOpen, setWhyOpen] = useState(false);
 
+  // Loads on mount, and again when the network comes back after a failed load.
+  const needsLoad = state === "loading" || state === "error";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `online` re-runs a failed load once the network is back.
   useEffect(() => {
+    if (!needsLoad) return;
     let live = true;
     load().then((s) => live && setState(s));
     return () => {
       live = false;
     };
-  }, []);
+  }, [needsLoad, online]);
 
   if (state === "hidden") return null;
 
   function run(ready: Ready, action: () => Promise<boolean>, failed: string) {
-    setStatus("busy");
+    setBusy(true);
+    setMessage("");
     action().then(
       (on) => {
         setState({ ...ready, on });
-        setStatus("idle");
+        setBusy(false);
       },
       (err) => {
-        if (Notification.permission === "denied") {
-          setState("denied");
-          setStatus("idle");
-        } else setStatus(failureText(err, failed));
+        setBusy(false);
+        if (Notification.permission === "denied") setState("denied");
+        else if (err instanceof SubscribeError)
+          setMessage(`${failed} Máy chưa cho đăng ký thông báo, thử lại sau.`);
+        else setMessage(failureText(err, failed));
       },
     );
+  }
+
+  function sendTest() {
+    setBusy(true);
+    setMessage("");
+    // The server gives each device up to 8 s, all at once; the default 5 s would cut it short.
+    api<{ sent: number }>("/api/push/test", {
+      method: "POST",
+      body: "{}",
+      signal: AbortSignal.timeout(15_000),
+    })
+      .then(
+        ({ sent }) =>
+          setMessage(
+            sent > 0 ? "Đã gửi thông báo thử." : "Chưa gửi được. Tắt rồi bật lại nhắc nhở.",
+          ),
+        (err) => setMessage(failureText(err, "Không gửi được.")),
+      )
+      .finally(() => setBusy(false));
   }
 
   return (
@@ -89,7 +129,7 @@ export function ReminderSettings() {
         {typeof state === "object" && !state.on && (
           <Button
             large
-            disabled={status === "busy"}
+            disabled={busy}
             // No await before enablePush: its first await is subscribe, inside the tap.
             onClick={() =>
               run(state, () => enablePush(state.reg, state.key).then(() => true), "Không bật được.")
@@ -102,29 +142,13 @@ export function ReminderSettings() {
           <>
             <p>Đang bật: nhắc cân buổi sáng, nhắc ngày tập, nhắc check-in thứ Hai.</p>
             <div className="mt-4 space-y-2">
-              <Button
-                large
-                outline
-                disabled={status === "busy"}
-                onClick={() => {
-                  setStatus("busy");
-                  postJson<{ sent: number }>("/api/push/test", {}).then(
-                    ({ sent }) =>
-                      setStatus(
-                        sent > 0
-                          ? "Đã gửi thông báo thử."
-                          : "Chưa gửi được. Tắt rồi bật lại nhắc nhở.",
-                      ),
-                    (err) => setStatus(failureText(err, "Không gửi được.")),
-                  );
-                }}
-              >
+              <Button large outline disabled={busy} onClick={sendTest}>
                 Gửi thử
               </Button>
               <Button
                 large
                 clear
-                disabled={status === "busy"}
+                disabled={busy}
                 onClick={() =>
                   run(state, () => disablePush(state.reg).then(() => false), "Không tắt được.")
                 }
@@ -134,11 +158,10 @@ export function ReminderSettings() {
             </div>
           </>
         )}
-        {status !== "idle" && status !== "busy" && (
-          <p role="status" className="mt-4 text-center">
-            {status}
-          </p>
-        )}
+        {/* Always mounted, so a screen reader announces each new message. */}
+        <p role="status" className="mt-4 text-center">
+          {message}
+        </p>
         <p className="mt-4 text-sm opacity-70">Nhắc tập đến trong 60 phút trước giờ hay tập.</p>
         <button
           type="button"

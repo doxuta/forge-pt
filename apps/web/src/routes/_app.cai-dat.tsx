@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import { Block, Button, Navbar, Page } from "konsta/react";
 import { type FormEvent, useEffect, useState } from "react";
 import { GoalStep } from "../components/onboarding/GoalStep.tsx";
@@ -25,6 +25,13 @@ function Settings() {
   const equipment = useQuery(equipmentQueryOptions);
   const saved = profile.data?.profile;
   const equipmentIds = equipment.data?.equipmentIds;
+  const hash = useLocation({ select: (l) => l.hash });
+  // The router scrolls to the hash once, while the form above #ke-hoach may still be loading and
+  // later pushes it down. Scroll again once that form has its height.
+  const settled = !profile.isPending && !equipment.isPending;
+  useEffect(() => {
+    if (settled && hash === "ke-hoach") document.getElementById(hash)?.scrollIntoView();
+  }, [settled, hash]);
 
   return (
     <Page>

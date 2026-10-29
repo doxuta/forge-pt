@@ -47,7 +47,7 @@ export function IfThenCard() {
         className="block min-h-11 py-2 text-accent underline"
         onClick={() => setWhyOpen(true)}
       >
-        Vì sao?
+        Vì sao có kế hoạch này?
       </button>
       {whyOpen && (
         <WhySheet reasons={[{ ruleId: "habit.if_then" }]} onClose={() => setWhyOpen(false)} />
