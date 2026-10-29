@@ -93,29 +93,72 @@ const readNumber = (token: string) =>
 // Letters only Vietnamese spelling uses (precomposed after NFKC); English never has them.
 const VI_LETTER = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
 
-/** A reply that is JSON, a code fence, markup, a scrap or English is not a note for the owner. */
+// Vietnamese words with no tone mark or hat, and the units and names a note may use. Units and
+// the app's name count as neither Vietnamese nor English: "Lên 3230 kcal." is a note.
+const VI_PLAIN = new Set(
+  "anh cho chi con khi nay theo trong tay sau hay hai bao cao thay thanh nhanh nhau vui xin tin tim gian giao kia".split(
+    " ",
+  ),
+);
+const NEUTRAL = new Set(["kcal", "calo", "forge", "gym"]);
+// Markup an AI adds around a note: braces, tags, code ticks, bold, headings, list bullets.
+const MARKUP = /[{}<>`]|\*\*|__|^\s*#|^\s*[-*•]\s/m;
+
+/**
+ * A reply that is JSON, markup, a scrap or English is not a note for the owner: its first word
+ * must be Vietnamese (no "Here is the note: …"), and so must most of its words of 3+ letters.
+ */
 function looksLikeVietnameseProse(s: string): boolean {
-  if (/^[{[<`]/.test(s)) return false;
-  const letters = s.match(/\p{L}/gu)?.length ?? 0;
-  return letters >= 5 && VI_LETTER.test(s);
+  if (MARKUP.test(s)) return false;
+  const words = (s.match(/\p{L}+/gu) ?? []).map((w) => w.toLowerCase());
+  if (words.join("").length < 5) return false; // a scrap: "OK.", "Ừ."
+  const vi = (w: string) => VI_LETTER.test(w) || VI_PLAIN.has(w);
+  const first = words.find((w) => !NEUTRAL.has(w));
+  if (first === undefined || !vi(first)) return false;
+  const counted = words.filter((w) => w.length >= 3 && !NEUTRAL.has(w));
+  return counted.filter(vi).length >= 0.6 * counted.length;
 }
 
-/** The AI note when every digit in it is one of the engine's numbers (±0.05), else null. */
-export function acceptNote(text: string, facts: NoteFacts): string | null {
+/** Which guard turned a reply away; the log names it. */
+export type NoteRejection =
+  | "empty_or_long"
+  | "link"
+  | "blocked_word"
+  | "not_prose"
+  | "jargon"
+  | "number";
+
+/**
+ * The AI note, or the guard that rejects it: every digit must be one of the engine's numbers
+ * (±0.05), and the text must read as plain Vietnamese prose free of the words the owner could not
+ * read.
+ */
+export function judgeNote(
+  text: string,
+  facts: NoteFacts,
+): { note: string } | { rejectedBy: NoteRejection } {
   // NFKC composes a decomposed "lỡ" for the word filter and folds full-width, superscript and
   // circled digits to ASCII for the number scan; any other numeric character (Arabic-Indic,
   // Devanagari …) cannot be checked, so it rejects the note.
   const s = text.trim().normalize("NFKC");
-  if (!s || s.length > NOTE.maxChars || /http/i.test(s) || BLOCKED.test(s)) return null;
-  if (!looksLikeVietnameseProse(s)) return null;
-  if (JARGON_PATTERN.test(s)) return null;
-  if (/(?![0-9])\p{N}/u.test(s)) return null;
+  if (!s || s.length > NOTE.maxChars) return { rejectedBy: "empty_or_long" };
+  if (/http/i.test(s)) return { rejectedBy: "link" };
+  if (BLOCKED.test(s)) return { rejectedBy: "blocked_word" };
+  if (!looksLikeVietnameseProse(s)) return { rejectedBy: "not_prose" };
+  if (JARGON_PATTERN.test(s)) return { rejectedBy: "jargon" };
+  if (/(?![0-9])\p{N}/u.test(s)) return { rejectedBy: "number" };
   const known = Object.values(facts)
     .filter((v): v is number => typeof v === "number")
     .map(Math.abs);
   for (const token of s.match(/\d+(?:[.,]\d+)*/g) ?? []) {
     const n = readNumber(token);
-    if (!known.some((k) => Math.abs(k - n) <= 0.05 + 1e-9)) return null;
+    if (!known.some((k) => Math.abs(k - n) <= 0.05 + 1e-9)) return { rejectedBy: "number" };
   }
-  return s;
+  return { note: s };
+}
+
+/** The AI note when every guard in judgeNote passes, else null. */
+export function acceptNote(text: string, facts: NoteFacts): string | null {
+  const r = judgeNote(text, facts);
+  return "note" in r ? r.note : null;
 }

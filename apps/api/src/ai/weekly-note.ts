@@ -9,9 +9,9 @@ import {
   weeklyNotes,
 } from "@forge/db";
 import {
-  acceptNote,
   addDays,
   JARGON,
+  judgeNote,
   localMidnight,
   NOTE,
   type NoteFacts,
@@ -85,7 +85,7 @@ export const factsHash = (f: NoteFacts): string =>
   createHash("sha256").update(JSON.stringify(f)).digest("hex");
 
 const SYSTEM = [
-  "Bạn viết nhận xét tuần cho app tập gym Forge. Viết 2–3 câu tiếng Việt, giọng tích cực, như nói với một người bạn: câu ngắn, mỗi câu một ý, giải thích các con số trong dữ liệu.",
+  "Bạn viết nhận xét tuần cho app tập gym Forge. Viết 2–3 câu tiếng Việt, giọng tích cực, như nói với một người bạn: câu ngắn, mỗi câu một ý, giải thích các con số trong dữ liệu. Chỉ trả về đoạn văn đó: không JSON, không Markdown, không câu dẫn kiểu “Đây là nhận xét”.",
   "Chỉ dùng đúng các con số có trong dữ liệu, không thêm số mới, không đổi đơn vị. Viết mọi con số bằng chữ số, đúng như trong dữ liệu.",
   "Không trách, không nói về buổi lỡ hay số buổi còn thiếu. Không đề xuất thay đổi chỉ tiêu hay bài tập, không khuyên y tế, không nhắc thuốc hay chất cấm. Không chào, không dùng tên người dùng.",
   `Không dùng các từ khó hiểu sau: ${JARGON.join(", ")}. Nói "cân nặng trung bình" thay cho cách gọi chuyên môn, "lượng calo giữ cân" cho maintenanceKcal.`,
@@ -149,11 +149,12 @@ export async function generateNote(
     if (claimed.length === 0) return "skipped";
 
     const reply = await ai.chat("weekly_note", noteMessages(facts), { maxTokens: NOTE.maxTokens });
-    const text = acceptNote(reply, facts);
-    if (text === null) {
-      console.error("weekly note: reply rejected by the number guard");
+    const judged = judgeNote(reply, facts);
+    if ("rejectedBy" in judged) {
+      console.error(`weekly note: reply rejected by the ${judged.rejectedBy} guard`);
       return "failed";
     }
+    const text = judged.note;
     // Stored only while the facts are still the ones this call was claimed for.
     const stored = await db
       .update(weeklyNotes)

@@ -3,6 +3,7 @@ import {
   acceptNote,
   JARGON,
   JARGON_PATTERN,
+  judgeNote,
   NOTE_FALLBACK,
   NOTE_HIDDEN,
   type NoteFacts,
@@ -69,9 +70,35 @@ it("drops a reply that is not Vietnamese prose", () => {
     "<p>Chỉ tiêu tăng 150 kcal.</p>",
     "Your target went up by 150 kcal.",
     "OK.",
+    // Review RR-2: English with one Vietnamese word, a lead-in, a "json" tag, Markdown. The
+    // numbers are F's, so only the prose guard can turn these away.
+    "Your target stays at 3230 kcal. Cố lên!",
+    "Great week, Tài! Keep going and eat to plan.",
+    'json\n{"note": "Tuần này tốt."}',
+    "json Tuần này bạn tập 4 buổi.",
+    "**Nhận xét:** Tuần này bạn tập 4 buổi.",
+    "# Nhận xét\nTuần này bạn tập 4 buổi.",
+    "- Tuần này bạn tập 4 buổi.\n- Chỉ tiêu tăng 150 kcal.",
+    "Here is the note: Tuần này bạn tập 4 buổi.",
+    "Weekly note: Tuần này bạn tập 4 buổi, cố lên nhé.",
   ])
-    expect(acceptNote(s, F), s).toBeNull();
+    expect(judgeNote(s, F), s).toEqual({ rejectedBy: "not_prose" });
   expect(acceptNote("Lên 3230 kcal.", F)).toBe("Lên 3230 kcal.");
+  expect(acceptNote("Tuần này bạn tập 4 buổi. Cố lên nhé!", F)).not.toBeNull();
+  // Unaccented Vietnamese words and the app's name are not English; a minus is not a list.
+  expect(
+    acceptNote("Forge giữ chỉ tiêu 3230 kcal cho tuần sau, khi cân tăng đều.", F),
+  ).not.toBeNull();
+  expect(acceptNote("Cân giảm -0,18 kg mỗi tuần.", F)).not.toBeNull();
+});
+
+it("names the guard that turned a reply away", () => {
+  expect(judgeNote("Chỉ tiêu lên 3500 kcal.", F)).toEqual({ rejectedBy: "number" });
+  expect(judgeNote("Cân xu hướng 70,4 kg.", F)).toEqual({ rejectedBy: "jargon" });
+  expect(judgeNote("Xem https://x.y", F)).toEqual({ rejectedBy: "link" });
+  expect(judgeNote("Bạn đã lỡ một buổi.", F)).toEqual({ rejectedBy: "blocked_word" });
+  expect(judgeNote("", F)).toEqual({ rejectedBy: "empty_or_long" });
+  expect(judgeNote("Lên 3230 kcal.", F)).toEqual({ note: "Lên 3230 kcal." });
 });
 
 it("reads digits from other scripts before checking them", () => {

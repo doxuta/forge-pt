@@ -107,13 +107,16 @@ describe("weekly note", () => {
   });
 
   it.each([
-    ["an empty reply", ""],
-    ["a number that is not in the facts", "Chỉ tiêu lên 3500 kcal."],
-  ])("does not store %s", async (_, reply) => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    ["an empty reply", "", "empty_or_long"],
+    ["a number that is not in the facts", "Chỉ tiêu lên 3500 kcal.", "number"],
+    ["an empty JSON list", '{"items":[]}', "not_prose"],
+  ])("does not store %s", async (_, reply, guard) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const env = await adjustedOn1123();
     vi.spyOn(env.deps.ai, "chat").mockResolvedValue(reply);
     expect(await generateNote(env.deps, env.u.userId)).toBe("failed");
+    // The log names the guard that turned the reply away (review RR-2).
+    expect(log).toHaveBeenCalledWith(`weekly note: reply rejected by the ${guard} guard`);
     const row = await noteRow(env);
     expect(row?.attempts).toBe(1);
     expect(row?.text).toBeNull();
