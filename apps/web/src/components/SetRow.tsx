@@ -1,6 +1,6 @@
 import { formatNumberVi as formatKg, type PlannedSet, type Reason } from "@forge/engine";
 import { Button, List, ListInput, Segmented, SegmentedButton } from "konsta/react";
-import { CheckIcon } from "./icons.tsx";
+import { CheckCircleFillIcon, CircleIcon } from "./icons.tsx";
 
 /** "external" shows kg and RIR, "bodyweight" hides kg, "plyo" hides kg and RIR. */
 export type LoadKind = "external" | "bodyweight" | "plyo";
@@ -67,34 +67,40 @@ export function SetRow({
       : target;
   const head = (
     <>
-      <span className="text-[13px] font-semibold text-text-2">{`Hiệp ${index + 1}`}</span>
-      <span className="flex items-center gap-2">
-        {done && <CheckIcon aria-hidden="true" className="size-5 shrink-0" />}
-        <span>{done ? `Xong: ${summary}` : summary}</span>
+      {done ? (
+        <CheckCircleFillIcon className="size-[22px] shrink-0 text-training" />
+      ) : (
+        <CircleIcon className="size-[22px] shrink-0 text-text-3" />
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block t-body">{`Hiệp ${index + 1}`}</span>
+        <span className={`block t-sub num ${done ? "text-text-2" : "text-text-3"}`}>
+          {done ? `Xong: ${summary}` : summary}
+        </span>
       </span>
     </>
   );
   return (
-    <li className="border-b border-separator px-4 py-2 last:border-0">
+    <li className="px-4 py-1 [&+&]:border-t [&+&]:border-separator">
       {onOpen ? (
         <button
           type="button"
           aria-expanded={form !== undefined}
           onClick={onOpen}
-          className="flex min-h-11 w-full flex-col items-start text-left"
+          className="flex min-h-11 w-full items-center gap-3 py-1.5 text-left"
         >
           {head}
         </button>
       ) : (
-        <p className="flex min-h-11 flex-col justify-center">{head}</p>
+        <p className="flex min-h-11 items-center gap-3 py-1.5">{head}</p>
       )}
       {form && !done && kind === "external" && loadKg === null && (
-        <p className="text-[15px] text-text-2">
+        <p className="t-sub text-text-2">
           {`Chưa có mức tạ cho bài này. Chọn mức tạ mà bạn làm được ${lo}–${hi} lần và còn khoảng 3 lần nữa là hết sức.`}
         </p>
       )}
       {!done && adjustedFrom !== null && loadKg !== null && (
-        <p className="text-[15px] text-text-2">
+        <p className="t-sub text-text-2">
           <span>{`Đã chỉnh ${formatKg(adjustedFrom)} → ${formatKg(loadKg)} kg`}</span>{" "}
           <button
             type="button"
@@ -161,7 +167,7 @@ function SetInputs({
       </List>
       {kind !== "plyo" && (
         <fieldset className="my-3">
-          <legend className="mb-1 text-[15px] font-semibold">Còn làm thêm được mấy lần?</legend>
+          <legend className="mb-1 t-sub font-semibold">Còn làm thêm được mấy lần?</legend>
           <Segmented strong>
             {RIR_CHOICES.map((n) => (
               <SegmentedButton
@@ -179,7 +185,7 @@ function SetInputs({
         </fieldset>
       )}
       {needsRir && (
-        <p id={hintId} className="mt-1 text-[15px] text-text-2">
+        <p id={hintId} className="mt-1 t-sub text-text-2">
           Chọn “Còn làm thêm được mấy lần?” để lưu hiệp. Forge dùng số này để chỉnh tạ.
         </p>
       )}

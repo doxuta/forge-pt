@@ -30,6 +30,7 @@ import { enqueue } from "../data/outbox.ts";
 import { getRecord, refreshRecords, storeRecords } from "../data/records.ts";
 import { statsQueryOptions } from "../data/stats.ts";
 import { unlockAudio } from "../lib/beep.ts";
+import { CHOICE } from "../lib/classes.ts";
 import {
   doneCount,
   firstOpen,
@@ -49,7 +50,7 @@ import { ExerciseGuideSheet } from "./ExerciseGuide.tsx";
 import { ExerciseImages } from "./ExerciseImages.tsx";
 import { type FinishAnswers, FinishSheet } from "./FinishSheet.tsx";
 import { type UndoNote, UndoToast } from "./food/UndoToast.tsx";
-import { CheckIcon } from "./icons.tsx";
+import { CheckCircleFillIcon, CircleIcon } from "./icons.tsx";
 import { nextSessionQueryOptions } from "./NextSessionCard.tsx";
 import { PainSheet } from "./PainSheet.tsx";
 import { RecordCelebration, recordLine } from "./RecordCelebration.tsx";
@@ -634,11 +635,15 @@ export function SessionPlayer({
   return (
     <>
       <Page>
-        {/* Opaque, as TabPage's bar: scrolled sets never show under the clock and the title. */}
-        <Navbar title={<h1>{a.plan.nameVi}</h1>} colors={{ bgIos: "bg-bg" }} />
-        {/* pt-5: the opaque Navbar paints its background 16px below the bar (see TabPage). */}
-        <div className="px-4 pt-5 text-[15px] text-text-2">
-          <p className="font-semibold text-text">{`${doneCount(a)}/${a.plan.exercises.length} bài xong`}</p>
+        {/* Transparent, as TabPage's bar: its inline title fades in under the scroll edge. */}
+        <Navbar
+          transparent
+          title={<span aria-hidden="true">{a.plan.nameVi}</span>}
+          colors={{ bgIos: "bg-bg" }}
+        />
+        <div className="px-[calc(var(--margin)+4px)] pt-1 t-sub text-text-2">
+          <h1 className="t-large text-text">{a.plan.nameVi}</h1>
+          <p className="mt-1">{`${doneCount(a)}/${a.plan.exercises.length} bài xong`}</p>
           {a.finishedAt && (
             <p>
               {`${a.status === "abandoned" ? "Đã dừng" : "Đã kết thúc"} lúc ${HH_MM.format(Date.parse(a.finishedAt))}`}
@@ -651,8 +656,8 @@ export function SessionPlayer({
           {!live && !editable && <p>Buổi đã qua ngày nên chỉ xem được, không sửa được.</p>}
         </div>
         {!live && shownRecords.length > 0 && (
-          <section className="px-4 pt-4">
-            <h2 className="font-semibold">Kỷ lục buổi này</h2>
+          <section className="px-[calc(var(--margin)+16px)] pt-4">
+            <h2 className="t-head">Kỷ lục buổi này</h2>
             <ul className="mt-1 list-disc space-y-1 pl-5">
               {shownRecords.map((r) => (
                 <li key={r.exerciseId}>{recordLine(r)}</li>
@@ -666,8 +671,8 @@ export function SessionPlayer({
           const done = itemDone(a, item);
           const isOpen = open?.itemKey === item.itemKey;
           return (
-            <section key={item.itemKey} aria-label={name} className="my-6">
-              <div className="flex items-start gap-3 px-4">
+            <section key={item.itemKey} aria-label={name} className="mt-8">
+              <div className="flex items-center gap-3 px-[calc(var(--margin)+16px)]">
                 {editable ? (
                   <button
                     type="button"
@@ -676,19 +681,18 @@ export function SessionPlayer({
                     onClick={() => toggleTick(item.itemKey)}
                     className="-m-2 flex size-11 shrink-0 items-center justify-center"
                   >
-                    <span
-                      aria-hidden="true"
-                      className={`flex size-6 items-center justify-center rounded-full border-2 ${done ? "border-text bg-text text-bg" : "border-text-2"}`}
-                    >
-                      {done && <CheckIcon className="size-4" />}
-                    </span>
+                    {done ? (
+                      <CheckCircleFillIcon className="size-[26px] text-training" />
+                    ) : (
+                      <CircleIcon className="size-[26px] text-text-3" />
+                    )}
                   </button>
                 ) : (
-                  done && <CheckIcon aria-hidden="true" className="mt-0.5 size-6 shrink-0" />
+                  done && <CheckCircleFillIcon className="size-[26px] shrink-0 text-training" />
                 )}
-                <h2 className="min-w-0 flex-1 text-[20px] leading-[25px] font-bold">{name}</h2>
+                <h2 className="min-w-0 flex-1 t-title3">{name}</h2>
               </div>
-              <div className="mt-2 flex gap-3 px-4">
+              <div className="mt-2 flex gap-3 px-[calc(var(--margin)+16px)]">
                 <ExerciseImages
                   exerciseId={view.exerciseId}
                   size="loop"
@@ -698,7 +702,7 @@ export function SessionPlayer({
                   <button
                     type="button"
                     aria-label={`Hướng dẫn – ${name}`}
-                    className="min-h-11 font-semibold text-ink"
+                    className="min-h-11 t-body text-ink"
                     onClick={() => setGuide(view.exerciseId)}
                   >
                     Hướng dẫn
@@ -706,7 +710,7 @@ export function SessionPlayer({
                   <button
                     type="button"
                     aria-label={`Cách Forge xếp bài ${name}`}
-                    className="min-h-11 text-left text-ink"
+                    className="min-h-11 text-left t-body text-ink"
                     onClick={() =>
                       setWhy(view.swappedFrom === null ? item.reasons : swapReasons(view))
                     }
@@ -716,16 +720,28 @@ export function SessionPlayer({
                 </div>
               </div>
               {live && isOpen && (
-                <div className="mt-2 flex gap-2 px-4">
-                  <Button rounded tonal className="min-h-11" onClick={() => setSheet("swap")}>
+                <div className="mt-2 flex gap-2 px-[var(--margin)]">
+                  <Button
+                    rounded
+                    tonal
+                    colors={CHOICE}
+                    className="min-h-11"
+                    onClick={() => setSheet("swap")}
+                  >
                     Đổi bài
                   </Button>
-                  <Button rounded tonal className="min-h-11" onClick={() => setSheet("pain")}>
+                  <Button
+                    rounded
+                    tonal
+                    colors={CHOICE}
+                    className="min-h-11"
+                    onClick={() => setSheet("pain")}
+                  >
                     Báo đau
                   </Button>
                 </div>
               )}
-              <ul className="mx-4 mt-2 rounded-[20px] bg-card">
+              <ul className="mx-[var(--margin)] mt-3 overflow-hidden rounded-3xl bg-card">
                 {item.sets.map((_, i) => {
                   const k = setKey(item.itemKey, i);
                   const log = logOf(a, item.itemKey, i);
@@ -840,7 +856,7 @@ export function SessionPlayer({
       {live && (
         // Always in reach on a phone, wherever the list is scrolled: the rest countdown and the
         // emergency stop. Below the sheets (z-40), so an open sheet covers it.
-        <div className="fixed inset-x-0 bottom-0 z-30 space-y-2 border-t border-separator bg-bg px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <div className="glass fixed inset-x-[var(--margin)] bottom-[max(8px,env(safe-area-inset-bottom))] z-30 space-y-1 rounded-[28px] px-4 py-1">
           {a.restStartedAt !== null && restSec !== undefined && (
             <RestTimer
               key={a.restStartedAt}

@@ -475,16 +475,16 @@ it("keeps pain picked just before a fast Xong hiệp", async () => {
 it("counts the exercises at the top and marks a done set", async () => {
   await open(planOf([item(BENCH, sets(2, 2, 80))]));
   expect(screen.getByText("0/1 bài xong")).toBeInTheDocument();
-  // The bar above is opaque, so scrolled sets never show under the title (review RR-5).
-  const bar = screen.getByRole("heading", { level: 1 }).closest(".k-navbar");
-  expect(bar).not.toBeNull();
-  expect(bar?.querySelector(".bg-bg")).not.toBeNull();
+  // A large title under a transparent bar whose background is the page colour, so scrolled sets
+  // fade under the scroll edge instead of showing under the clock (review RR-5).
+  expect(screen.getByRole("heading", { level: 1 })).toHaveClass("t-large");
+  expect(document.querySelector(".k-navbar .bg-bg")).not.toBeNull();
   type(repsInput(), "8");
   pickRir("2");
   fireEvent.click(doneButton());
   const done = await screen.findByText("Xong: 80 kg × 8 · còn dư 2 lần");
-  // A check before the text.
-  expect(done.parentElement?.querySelector("svg")).not.toBeNull();
+  // A filled check before the text.
+  expect(done.closest("button")?.querySelector("svg.text-training")).not.toBeNull();
 });
 
 it("hides kg for bodyweight lifts and kg and RIR for plyometrics", async () => {
