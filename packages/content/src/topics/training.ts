@@ -272,7 +272,7 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.rir.autoreg_evidence",
     titleVi: "Chỉnh tạ theo RIR có tốt hơn theo % 1RM không",
     bodyVi:
-      "Hickmott 2022 gộp 15 nghiên cứu ở người đã tập tạ: chọn mức tạ theo RIR hay theo tốc độ thanh tạ cho sức mạnh 1RM tăng tương đương cách dùng % 1RM cố định (chênh 2,07 kg, không có ý nghĩa thống kê). " +
+      "Hickmott 2022 tổng hợp nghiên cứu ở người đã tập tạ; trong 6 nghiên cứu so cách chọn mức tạ, chọn theo RIR hay theo tốc độ thanh tạ cho sức mạnh 1RM tăng tương đương cách dùng % 1RM cố định (chênh 2,07 kg, không có ý nghĩa thống kê). " +
       "Nghĩa là chỉnh theo RIR không làm bạn mạnh hơn hẳn, nhưng cũng không kém. " +
       "Forge chọn RIR vì không cần đo 1RM và tự theo kịp những ngày bạn khỏe hay mệt.",
     sources: [HICKMOTT_2022],

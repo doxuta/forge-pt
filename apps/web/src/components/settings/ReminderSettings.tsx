@@ -168,7 +168,7 @@ export function ReminderSettings() {
           className="mx-auto block min-h-11 py-2 text-accent underline"
           onClick={() => setWhyOpen(true)}
         >
-          Vì sao?
+          Vì sao nhắc như vậy?
         </button>
       </Block>
       {whyOpen && <WhySheet reasons={[]} topics={TOPICS} onClose={() => setWhyOpen(false)} />}

@@ -77,7 +77,7 @@ export const HABIT_TOPICS: TopicCard[] = [
     bodyVi:
       "Laranjo 2021 gộp 28 thử nghiệm ngẫu nhiên với 7.454 người lớn dùng app hoặc thiết bị đeo có tự theo dõi và phản hồi: vận động tăng ở mức nhỏ tới vừa (SDM 0,35), tương đương khoảng 1.850 bước mỗi ngày. " +
       "Nhóm có tin nhắn và có cá nhân hóa hiệu quả hơn. " +
-      "Vì vậy Forge nhắc theo dữ liệu của chính bạn (chưa cân, ngày tập chưa có buổi, câu hỏi tuần chưa trả lời) thay vì nhắc giờ cố định cho mọi người.",
+      "Vì vậy lời nhắc của Forge dựa trên việc của chính bạn: chỉ nhắc khi hôm đó còn việc chưa làm (chưa cân, ngày tập chưa có buổi, câu hỏi tuần chưa trả lời), và nhắc tập theo giờ bạn hay tập.",
     sources: [LARANJO_2021],
   },
   {

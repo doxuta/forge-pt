@@ -241,7 +241,7 @@ it("turns reminders off and explains them", async () => {
   ]);
   expect(sub.unsubscribe).toHaveBeenCalledOnce();
 
-  fireEvent.click(section.getByRole("button", { name: "Vì sao?" }));
+  fireEvent.click(section.getByRole("button", { name: "Vì sao nhắc như vậy?" }));
   const sheet = within(await screen.findByRole("dialog", { name: "Vì sao?" }));
   for (const id of TOPICS)
     expect(sheet.getByText(explainTopic(id)?.titleVi ?? id)).toBeInTheDocument();

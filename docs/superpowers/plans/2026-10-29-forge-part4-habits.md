@@ -1231,6 +1231,7 @@ it("refreshes the subscription on app open", async () => {
 
 - Final review (AW-1): trần của `expectedOn` đếm số ngày tập trong khi `weekStreak` đếm số buổi xong, nên hai buổi một ngày cho ra "Tuần này đã đạt mục tiêu" cùng lúc với lời mời tập lại và push ngày tập. Sửa: trần đếm buổi (như spec §22 "tuần đạt `max(1, d − 1)` buổi"), nhịp đều vẫn đếm ngày (thay chữ "số ngày tập" ở mã giả mục "Không bỏ 2 lần liền" cho phần trần).
 - Final review (ENG-2): giáo án bắt đầu giữa tuần bị đòi nhịp cả tuần tính từ thứ Hai (ngày đầu đã là ngày dự kiến). Sửa: tuần đó tính "thứ" từ ngày bắt đầu; đổi giáo án giữa tuần vì vậy hạ ngưỡng phần còn lại của tuần. Ghi ở spec §7.9 và §22.
+- Final review (COV-1): 6 trong 102 thẻ chỉ có nguồn `forge()`, nên số thẻ có nguồn đã kiểm dưới mốc 100. Sửa: thêm 4 thẻ đã đối chiếu abstract PubMed (`edu.weigh.weekend` Orsama 2014, `edu.energy.how_learned` Sanghvi 2015, `edu.rir.autoreg_evidence` Hickmott 2022, `edu.reminder.prompts_work` Laranjo 2021); thư viện 106 thẻ, 100 thẻ có DOI/PMID; test đếm chỉ tính thẻ có nguồn không phải `forge()`. Graham & Cleather 2021 bỏ vì PubMed không có abstract.
 - Final review (P4E2E-1): nút "Buổi ngắn 25 phút" cho buổi 40 phút ở Thân trên vì bước cắt dừng ở bài chính 3 hiệp. Sửa: thêm bước cắt bài phụ còn 1 hiệp rồi bỏ dần bài phụ từ cuối; test mọi slot và trình độ ở 25 phút.
 
 ## Việc mở cho người điều phối (không phải bước của task nào)

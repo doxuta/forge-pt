@@ -360,7 +360,7 @@ it("only builds plans the sync contract accepts, so a session can always start",
   for (const t of ["ul4", "ulppl5"] as const)
     for (const slot of TEMPLATES[t].slots)
       for (const level of ["novice", "intermediate", "advanced"] as const)
-        for (const minutesAvailable of [45, 60, 90])
+        for (const minutesAvailable of [25, 45, 60, 90])
           for (const lastPerformance of histories)
             for (const v of variants) {
               const plan = buildSession(

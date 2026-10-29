@@ -185,7 +185,7 @@ it("explains the plan and reports a refused save", async () => {
     await screen.findByText("Không lưu được. Thông tin chưa hợp lệ, kiểm tra lại rồi thử lại."),
   ).toBeInTheDocument();
 
-  fireEvent.click(section.getByRole("button", { name: "Vì sao?" }));
+  fireEvent.click(section.getByRole("button", { name: "Vì sao có kế hoạch này?" }));
   const sheet = await screen.findByRole("dialog", { name: "Vì sao?" });
   expect(within(sheet).getByRole("heading", { name: 'Kế hoạch "nếu… thì…"' })).toBeInTheDocument();
 });

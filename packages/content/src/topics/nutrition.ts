@@ -260,7 +260,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     topicId: "edu.energy.how_learned",
     titleVi: "Forge học mức duy trì từ cân của bạn thế nào",
     bodyVi:
-      "Sanghvi 2015 kiểm tra một mô hình chỉ dùng thông tin ban đầu và các lần cân lặp lại để ước tính thay đổi lượng ăn, trên 140 người theo dõi 2 năm. " +
+      "Sanghvi 2015 kiểm tra một mô hình chỉ dùng thông tin ban đầu và các lần cân lặp lại để ước tính thay đổi lượng ăn, trên 140 người ăn giảm calo trong 2 năm (nghiên cứu ở người giảm cân, không phải người tăng cân). " +
       "So với phương pháp chuẩn (nước đánh dấu kép và DXA), trung bình mô hình lệch dưới 40 kcal mỗi ngày, còn từng người lệch khoảng 215 kcal mỗi ngày. " +
       "Forge dùng cùng ý nhưng đơn giản hơn: lấy chỉ tiêu bạn đã ăn trừ phần năng lượng ứng với độ dốc cân của 28 ngày, rồi mỗi tuần chỉ dịch mức duy trì 40% về phía con số đó. " +
       "Từng tuần có thể lệch, nên Forge cần đủ lần cân và không đổi chỉ tiêu quá 150 kcal mỗi tuần.",
