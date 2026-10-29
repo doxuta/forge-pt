@@ -297,11 +297,11 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     topicId: "edu.protein.timing",
     titleVi: "Ăn đạm ngay sau tập?",
     bodyVi:
-      "Schoenfeld 2013 gộp 23 nghiên cứu (525 người) về tăng cơ và 20 nghiên cứu (478 người) về sức mạnh. " +
+      "Không cần vội ăn đạm ngay sau tập: ăn đủ đạm cả ngày mới là điều quan trọng. " +
+      "Một tổng hợp 23 nghiên cứu (525 người) về tăng cơ và 20 nghiên cứu (478 người) về sức mạnh. " +
       "Khi gộp đơn giản, ăn đạm quanh buổi tập có vẻ giúp tăng cơ ở mức nhỏ đến vừa. " +
       "Nhưng khi tính cả các yếu tố khác, nhất là tổng lượng đạm, thì không còn khác biệt về tăng cơ lẫn sức mạnh; với tăng cơ, tổng đạm cả ngày mới là điều quan trọng nhất. " +
-      "Vì vậy không cần vội ăn đạm ngay khi tập xong. " +
-      "Ăn đủ chỉ tiêu đạm của ngày mới là điều quan trọng.",
+      "Vì vậy Forge chỉ đặt chỉ tiêu đạm cho cả ngày.",
     sources: [SCHOENFELD_2013_TIMING],
     readFrom: ["protein.target"],
   },
@@ -320,9 +320,10 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     topicId: "edu.protein.kidney_healthy",
     titleVi: "Ăn nhiều đạm có hại thận?",
     bodyVi:
-      "Devries 2018 gộp 28 nghiên cứu (1.358 người lớn không có bệnh thận), so chế độ nhiều đạm (từ 1,5 g/kg mỗi ngày) với chế độ đạm thường hoặc ít. " +
+      "Ở người khỏe, ăn nhiều đạm không hại thận; người đã có bệnh thận thì khác. " +
+      "Một tổng hợp 28 nghiên cứu (1.358 người lớn không có bệnh thận), so chế độ nhiều đạm (từ 1,5 g/kg mỗi ngày) với chế độ đạm thường hoặc ít. " +
       "Sau nghiên cứu, mức lọc của thận ở nhóm nhiều đạm nhỉnh hơn một chút, nhưng mức thay đổi không khác giữa hai nhóm. " +
-      "Kết luận của bài: ở người lớn khỏe mạnh, ăn nhiều đạm không làm hại chức năng thận. " +
+      "Kết luận: ở người lớn khỏe mạnh, ăn nhiều đạm không làm hại chức năng thận. " +
       "Điều này không áp dụng cho người đã có bệnh thận. " +
       "Khi bạn khai có bệnh thận ở phần câu hỏi sức khỏe lúc đầu, Forge giữ đạm tối đa 0,8 g/kg, và mức phù hợp do bác sĩ quyết định.",
     sources: [DEVRIES_2018],
@@ -332,7 +333,8 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     topicId: "edu.supplement.creatine",
     titleVi: "Creatine",
     bodyVi:
-      "Theo quan điểm chính thức của Hội Dinh dưỡng Thể thao Quốc tế (ISSN, Kreider 2017), creatine làm tăng lượng creatine trong cơ, giúp tập cường độ cao tốt hơn và từ đó tiến bộ hơn theo thời gian; nó cũng có thể giúp hồi phục sau tập. " +
+      "Creatine giúp tập nặng tốt hơn và an toàn với người khỏe, nhưng không bắt buộc. " +
+      "Theo Hội Dinh dưỡng Thể thao Quốc tế, creatine làm tăng lượng creatine trong cơ, giúp tập cường độ cao tốt hơn và từ đó tiến bộ hơn theo thời gian; nó cũng có thể giúp hồi phục sau tập. " +
       "Dùng ngắn hạn và dài hạn, tới 30 g mỗi ngày trong 5 năm, được ghi nhận là an toàn và dung nạp tốt ở người khỏe; con số này là mức đã được nghiên cứu, không phải liều nên uống. " +
       "Creatine không bắt buộc, và Forge không tính nó vào chỉ tiêu nào. " +
       "Nếu bạn đang có bệnh hoặc dùng thuốc, hãy hỏi bác sĩ trước khi dùng.",
@@ -355,7 +357,8 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     topicId: "edu.supplement.caffeine",
     titleVi: "Cà phê trước buổi tập",
     bodyVi:
-      "Theo ISSN (Guest 2021), caffeine giúp nhiều mặt của hiệu suất tập, như sức bền cơ, tốc độ động tác và sức mạnh, ở nhiều nhưng không phải mọi nghiên cứu, với mức lợi nhỏ đến vừa. " +
+      "Cà phê trước buổi tập giúp tập tốt hơn một chút, nhưng có thể làm khó ngủ. " +
+      "Theo Hội Dinh dưỡng Thể thao Quốc tế, caffeine giúp nhiều mặt của hiệu suất tập, như sức bền cơ, tốc độ động tác và sức mạnh, ở nhiều nhưng không phải mọi nghiên cứu, với mức lợi nhỏ đến vừa. " +
       "Liều cho tác dụng ổn định là 3–6 mg mỗi kg cân nặng, thường dùng khoảng 60 phút trước khi tập; liều rất cao như 9 mg/kg gây nhiều tác dụng phụ mà không cần thiết. " +
       "Mỗi người phản ứng khác nhau: có người khó ngủ hay bồn chồn sau khi dùng caffeine. " +
       "Nếu bạn tập buổi tối và thấy khó ngủ, hãy bớt hoặc bỏ cà phê trước buổi tập. " +
@@ -367,8 +370,9 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     topicId: "edu.nutrition.hide_numbers",
     titleVi: "Chế độ ẩn số",
     bodyVi:
-      "Simpson & Mazzeo 2017 khảo sát 493 sinh viên: người dùng app đếm calo lo lắng về ăn uống và kiêng khem nhiều hơn; đây là khảo sát một thời điểm nên chưa biết cái nào gây ra cái nào. " +
-      "Roth 2024 gộp 9 nghiên cứu (13.507 người) và không thấy việc tự theo dõi cân nặng hay ăn uống đi kèm triệu chứng rối loạn ăn uống ở người bình thường; các tác giả cho rằng yếu tố riêng của từng người quyết định ai bị ảnh hưởng. " +
+      "Nếu nhìn số làm bạn căng thẳng, hãy bật “Ẩn số”: Forge vẫn chạy như cũ, chỉ không hiện số. " +
+      "Một khảo sát 493 sinh viên: người dùng app đếm calo lo lắng về ăn uống và kiêng khem nhiều hơn; đây là khảo sát một thời điểm nên chưa biết cái nào gây ra cái nào. " +
+      "Một tổng hợp 9 nghiên cứu (13.507 người) và không thấy việc tự theo dõi cân nặng hay ăn uống đi kèm triệu chứng rối loạn ăn uống ở người bình thường; các tác giả cho rằng yếu tố riêng của từng người quyết định ai bị ảnh hưởng. " +
       'Vì vậy với đa số, nhìn số không có hại; nhưng nếu số calo hay số cân làm bạn căng thẳng, hãy bấm "Ẩn số". ' +
       "Khi ẩn, số calo, đạm, béo, tinh bột và cân được ẩn đi, còn chỉ tiêu, việc chỉnh calo mỗi tuần và buổi tập vẫn chạy như cũ. " +
       "Số sức mạnh vẫn hiện vì đó không phải số cơ thể. " +
@@ -428,7 +432,8 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     topicId: "edu.sleep.hours",
     titleVi: "Ngủ bao nhiêu là đủ",
     bodyVi:
-      "Theo đồng thuận của Viện Hàn lâm Y học Giấc ngủ Hoa Kỳ và Hội Nghiên cứu Giấc ngủ (Watson 2015), người lớn nên ngủ từ 7 giờ trở lên mỗi đêm, đều đặn, để có sức khỏe tốt nhất. " +
+      "Người lớn nên ngủ từ 7 giờ trở lên mỗi đêm. " +
+      "Đây là đồng thuận của các hội giấc ngủ Hoa Kỳ: ngủ đủ và đều đặn để có sức khỏe tốt nhất. " +
       "Ngủ đủ cũng là một phần của hồi phục sau tập. " +
       "Đây là lời khuyên chung: Forge không đo giấc ngủ của bạn. " +
       "Bài tập chững lại thì giấc ngủ là một trong những thứ đáng xem lại, cùng với ăn uống.",
@@ -439,8 +444,9 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     topicId: "edu.sleep.muscle",
     titleVi: "Thiếu ngủ và cơ bắp",
     bodyVi:
-      "Lamon 2021 cho 13 người trẻ khỏe thức trắng một đêm: so với khi ngủ bình thường, tổng hợp đạm cơ sau bữa ăn giảm 18%, cortisol tăng 21% và testosterone giảm 24%. " +
-      "Craven 2022 gộp 69 bài báo: ngủ từ 6 giờ trở xuống trước khi tập làm hiệu suất giảm trung bình 7,56%, ở mọi loại bài kiểm tra, kể cả sức mạnh. " +
+      "Thiếu ngủ làm cơ khó phát triển và làm buổi tập kém đi. " +
+      "Một nghiên cứu cho 13 người trẻ khỏe thức trắng một đêm: so với khi ngủ bình thường, tổng hợp đạm cơ sau bữa ăn giảm 18%, cortisol tăng 21% và testosterone giảm 24%. " +
+      "Một tổng hợp 69 bài báo: ngủ từ 6 giờ trở xuống trước khi tập làm hiệu suất giảm trung bình 7,56%, ở mọi loại bài kiểm tra, kể cả sức mạnh. " +
       "Ảnh hưởng rõ nhất khi thức trắng hoặc phải dậy sớm hơn thường lệ; bài kiểm tra buổi sáng hầu như không bị ảnh hưởng, còn buổi chiều thì có. " +
       "Đây là lời khuyên chung: Forge không đo giấc ngủ của bạn. " +
       "Nếu một bài chững lại, hãy xem lại cả giấc ngủ lẫn ăn uống.",
@@ -451,7 +457,8 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     topicId: "edu.sleep.regular",
     titleVi: "Giờ ngủ đều",
     bodyVi:
-      "Windred 2024 dùng dữ liệu vòng đeo tay của 60.977 người trong UK Biobank (tuổi trung bình 62,8) để chấm độ đều của giờ ngủ và giờ dậy. " +
+      "Đi ngủ và thức dậy vào giờ gần giống nhau mỗi ngày tốt cho sức khỏe, có khi hơn cả ngủ dài. " +
+      "Một nghiên cứu dùng dữ liệu vòng đeo tay của 60.977 người trong UK Biobank (tuổi trung bình 62,8) để chấm độ đều của giờ ngủ và giờ dậy. " +
       "Sau trung bình 6,3 năm theo dõi, các nhóm ngủ đều hơn có nguy cơ tử vong thấp hơn 20–48% so với nhóm ngủ thất thường nhất, và ngủ đều cho biết nhiều hơn số giờ ngủ. " +
       "Đây là nghiên cứu quan sát ở người phần lớn đã lớn tuổi, chưa chứng minh ngủ đều gây ra kết quả đó. " +
       "Lời khuyên chung: cố đi ngủ và thức dậy vào giờ gần giống nhau mỗi ngày, kể cả cuối tuần. " +

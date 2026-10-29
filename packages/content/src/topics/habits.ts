@@ -26,8 +26,9 @@ export const HABIT_TOPICS: TopicCard[] = [
     topicId: "edu.habit.time_to_form",
     titleVi: "Bao lâu thì thành thói quen",
     bodyVi:
-      "Lally 2010: thời gian để một việc làm hằng ngày trở nên gần như tự động khác nhau nhiều giữa người với người, từ 18 tới 254 ngày. " +
-      "Singh 2024 tổng hợp các nghiên cứu về thói quen sức khỏe: trung vị khoảng 59–66 ngày. " +
+      "Đi tập thường cần khoảng 2 tháng mới thành thói quen, và mỗi người nhanh chậm khác nhau. " +
+      "Thời gian để một việc làm hằng ngày trở nên gần như tự động khác nhau nhiều giữa người với người, từ 18 tới 254 ngày. " +
+      "Tổng hợp các nghiên cứu về thói quen sức khỏe cho mức giữa khoảng 59–66 ngày. " +
       "Vì vậy sau vài tuần mà việc đi tập vẫn chưa thấy tự nhiên là bình thường; cứ tập đều là được.",
     sources: [LALLY_2010, SINGH_2024],
     readFrom: ["habit.never_miss_twice"],
@@ -36,8 +37,9 @@ export const HABIT_TOPICS: TopicCard[] = [
     topicId: "edu.habit.weekly_streak",
     titleVi: "Chuỗi tuần đạt mục tiêu",
     bodyVi:
-      "Kaushal 2015: người mới vào phòng gym tập ít nhất 4 buổi mỗi tuần trong 6 tuần thì hình thành thói quen tập. " +
-      "Silverman 2023: thấy chuỗi bị đứt làm người ta dễ bỏ cuộc hơn so với thấy chuỗi còn nguyên. " +
+      "Chuỗi của Forge đếm theo tuần và tha một buổi, vì chuỗi bị đứt làm người ta dễ bỏ cuộc. " +
+      "Người mới vào phòng gym tập ít nhất 4 buổi mỗi tuần trong 6 tuần thì hình thành thói quen tập. " +
+      "Thấy chuỗi bị đứt làm người ta dễ bỏ cuộc hơn so với thấy chuỗi còn nguyên. " +
       "Vì vậy chuỗi của Forge đếm theo tuần, tha một buổi mỗi tuần, và không bao giờ nhắc tới chuỗi đứt.",
     sources: [KAUSHAL_2015, SILVERMAN_2023],
     readFrom: ["habit.missed_once"],
@@ -46,9 +48,10 @@ export const HABIT_TOPICS: TopicCard[] = [
     topicId: "edu.habit.coping_plan",
     titleVi: "Kế hoạch dự phòng khi bận",
     bodyVi:
-      'Sniehotta 2005: ngoài kế hoạch hành động (tập lúc nào, ở đâu), nên có kế hoạch cho trở ngại, ví dụ "nếu tan làm muộn thì tập buổi ngắn 25 phút". ' +
+      "Nên có sẵn một kế hoạch cho ngày bận, ví dụ tập buổi ngắn thay vì bỏ hẳn. " +
+      'Ngoài kế hoạch hành động (tập lúc nào, ở đâu), nên có kế hoạch cho trở ngại, ví dụ "nếu tan làm muộn thì tập buổi ngắn 25 phút". ' +
       "Kế hoạch cho trở ngại càng quan trọng khi đã tập được một thời gian. " +
-      "Peng 2022: lập kế hoạch giúp vận động nhiều hơn ở mức nhỏ đến vừa, rõ hơn ở nam và khi kế hoạch được nhắc lại.",
+      "Lập kế hoạch giúp vận động nhiều hơn ở mức nhỏ đến vừa, rõ hơn ở nam và khi kế hoạch được nhắc lại.",
     sources: [SNIEHOTTA_2005, PENG_2022],
     readFrom: ["habit.if_then"],
   },
@@ -56,8 +59,9 @@ export const HABIT_TOPICS: TopicCard[] = [
     topicId: "edu.habit.tracking_feedback",
     titleVi: "Cân, ghi buổi tập và xem calo mỗi tuần để làm gì",
     bodyVi:
-      "Michie 2009: tự theo dõi đi cùng mục tiêu và phản hồi hiệu quả hơn tự theo dõi một mình. " +
-      "Patel 2021: trong các chương trình giảm cân, ai tự theo dõi qua app, web hay cân điện tử càng đều thì thường giảm cân càng nhiều. " +
+      "Tự theo dõi giúp nhiều nhất khi có mục tiêu và có phản hồi, nên Forge gộp cả ba vào một vòng mỗi tuần. " +
+      "Tự theo dõi đi cùng mục tiêu và phản hồi hiệu quả hơn tự theo dõi một mình. " +
+      "Trong các chương trình giảm cân, ai tự theo dõi qua app, web hay cân điện tử càng đều thì thường giảm cân càng nhiều. " +
       "Đó là vòng của Forge: cân, ghi buổi tập, rồi mỗi thứ Hai xem lại calo của tuần để nhận phản hồi.",
     sources: [MICHIE_2009, PATEL_2021],
     readFrom: ["checkin.ai_comment"],
@@ -66,8 +70,9 @@ export const HABIT_TOPICS: TopicCard[] = [
     topicId: "edu.reminder.budget",
     titleVi: "Forge chỉ nhắc khi cần",
     bodyVi:
-      "Klasnja 2019: tác dụng của lời gợi ý vận động lớn nhất lúc đầu rồi giảm dần theo thời gian. " +
-      "Head 2013: tin nhắn có tần suất giảm dần hoặc theo từng người hiệu quả hơn tần suất cố định. " +
+      "Forge nhắc ít, vì lời nhắc dày đặc sẽ nhanh mất tác dụng. " +
+      "Tác dụng của lời gợi ý vận động lớn nhất lúc đầu rồi giảm dần theo thời gian. " +
+      "Tin nhắn có tần suất giảm dần hoặc theo từng người hiệu quả hơn tần suất cố định. " +
       "Vì vậy Forge chỉ có 3 loại nhắc, tối đa 2 lần mỗi ngày, và không nhắc từ 21:00 tới 06:00.",
     sources: [KLASNJA_2019, HEAD_2013],
   },
@@ -75,7 +80,8 @@ export const HABIT_TOPICS: TopicCard[] = [
     topicId: "edu.reminder.prompts_work",
     titleVi: "App nhắc vận động có tác dụng không",
     bodyVi:
-      "Laranjo 2021 gộp 28 thử nghiệm ngẫu nhiên với 7.454 người lớn dùng app hoặc thiết bị đeo có tự theo dõi và phản hồi: vận động tăng ở mức nhỏ tới vừa (SDM 0,35), tương đương khoảng 1.850 bước mỗi ngày. " +
+      "Có, lời nhắc giúp vận động nhiều hơn một chút, nhất là khi nhắc đúng việc của bạn. " +
+      "Một tổng hợp 28 thử nghiệm ngẫu nhiên với 7.454 người lớn dùng app hoặc thiết bị đeo có tự theo dõi và phản hồi: vận động tăng ở mức nhỏ tới vừa (hệ số 0,35), tương đương khoảng 1.850 bước mỗi ngày. " +
       "Nhóm có tin nhắn và có cá nhân hóa hiệu quả hơn. " +
       "Vì vậy lời nhắc của Forge dựa trên việc của chính bạn: chỉ nhắc khi hôm đó còn việc chưa làm (chưa cân, ngày tập chưa có buổi, câu hỏi tuần chưa trả lời), và nhắc tập theo giờ bạn hay tập.",
     sources: [LARANJO_2021],
@@ -84,6 +90,7 @@ export const HABIT_TOPICS: TopicCard[] = [
     topicId: "edu.reminder.ios_install",
     titleVi: "Muốn nhận thông báo phải thêm vào Màn hình chính",
     bodyVi:
+      "Trên iPhone, Forge chỉ gửi được thông báo khi bạn mở nó từ biểu tượng trên Màn hình chính. " +
       'Từ iOS 16.4, iPhone chỉ gửi thông báo cho web app đã được thêm ra Màn hình chính, và chỉ sau khi bạn bấm cho phép (theo bài "Web Push for Web Apps on iOS and iPadOS" của WebKit, 2023). ' +
       "Muốn nhận nhắc nhở, hãy mở Forge từ biểu tượng trên Màn hình chính rồi bật trong Cài đặt.",
     sources: [
@@ -96,8 +103,9 @@ export const HABIT_TOPICS: TopicCard[] = [
     topicId: "edu.ai.why_engine",
     titleVi: "AI không tự tính số",
     bodyVi:
-      "Merrill 2026: rút ra nhận xét từ số liệu sức khỏe cần suy luận số phức tạp, việc khó với LLM thông thường nên cần công cụ như viết code. " +
-      "Hệ thống của bài, có viết và chạy code, đạt 84% đúng ở câu hỏi có đáp án số. " +
+      "AI dễ tính sai số, nên ở Forge mọi con số do quy tắc tính, AI chỉ viết lời. " +
+      "Rút ra nhận xét từ số liệu sức khỏe cần suy luận số phức tạp, việc khó với AI trò chuyện thông thường nên cần công cụ như viết code. " +
+      "Một hệ thống có viết và chạy code đạt 84% đúng ở câu hỏi có đáp án số. " +
       "Vì vậy ở Forge, mọi con số do các quy tắc đã được kiểm tra kỹ tính ra, còn AI chỉ viết lời.",
     sources: [MERRILL_2026],
     readFrom: ["checkin.ai_comment"],
@@ -134,7 +142,8 @@ export const HABIT_TOPICS: TopicCard[] = [
     topicId: "edu.reminder.training_day",
     titleVi: "Nhắc ngày tập",
     bodyVi:
-      "Smith 2020: tin nhắn nhắc vận động làm số bước mỗi ngày tăng, d = 0,38. " +
+      "Forge nhắc vào ngày tập chưa có buổi, khoảng một giờ trước giờ bạn hay tập. " +
+      "Tin nhắn nhắc vận động làm số bước mỗi ngày tăng ở mức vừa (d = 0,38). " +
       "Forge chỉ nhắc vào ngày tập dự kiến chưa có buổi, trong 60 phút trước giờ bạn hay tập. " +
       "Sau một buổi lỡ, lời nhắc là lời mời quay lại, không trách. " +
       "Buổi tập xong khi offline mà chưa đồng bộ thì Forge chưa thấy, nên bạn có thể vẫn nhận lời nhắc.",

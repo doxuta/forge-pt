@@ -73,18 +73,20 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
     topicId: "edu.technique.full_rom",
     titleVi: "Tập hết biên độ",
     bodyVi:
-      "Wolf 2023 gộp các nghiên cứu so tập hết biên độ với tập một phần biên độ: hết biên độ nhỉnh hơn ở hầu hết kết quả, nhưng chênh lệch rất nhỏ. " +
+      "Cứ tập hết biên độ mà bạn kiểm soát được; tập một phần cũng không kém bao nhiêu. " +
+      "Một tổng hợp các nghiên cứu so tập hết biên độ với tập một phần biên độ: hết biên độ nhỉnh hơn ở hầu hết kết quả, nhưng chênh lệch rất nhỏ. " +
       "Tập một phần biên độ ở đoạn cơ bị kéo dài có thể cho cơ phát triển không kém, dù bằng chứng chưa chắc. " +
-      "Varovic 2025 gộp 12 nghiên cứu: tập ở chiều dài cơ dài hơn hay ngắn hơn cho mức tăng cơ từng vùng gần như nhau. " +
-      "Vì vậy cứ tập hết biên độ mà bạn kiểm soát được; khi đau hay vướng thì bớt phần cuối biên độ thay vì bỏ bài.",
+      "Một tổng hợp 12 nghiên cứu khác: tập ở chiều dài cơ dài hơn hay ngắn hơn cho mức tăng cơ từng vùng gần như nhau. " +
+      "Khi đau hay vướng thì bớt phần cuối biên độ thay vì bỏ bài.",
     sources: [WOLF_2023, VAROVIC_2025],
   },
   {
     topicId: "edu.technique.long_length",
     titleVi: "Bài nhấn đoạn cơ dài",
     bodyVi:
-      "Maeo 2021: sau 12 tuần, chân tập cuộn đùi ngồi có cả nhóm đùi sau to thêm 14%, chân tập cuộn đùi nằm chỉ 9%. " +
-      "Maeo 2023: sau 12 tuần, tay tập duỗi tay sau với cáp qua đầu có cơ tay sau to thêm 19,9%, tay tập với cánh tay dọc thân 13,9%, dù mức tạ dùng nhẹ hơn. " +
+      "Bài để cơ được kéo dài ra có thể giúp cơ to hơn một chút. " +
+      "Trong một nghiên cứu 12 tuần, chân tập cuộn đùi ngồi có cả nhóm đùi sau to thêm 14%, chân tập cuộn đùi nằm chỉ 9%. " +
+      "Trong một nghiên cứu 12 tuần khác, tay tập duỗi tay sau với cáp qua đầu có cơ tay sau to thêm 19,9%, tay tập với cánh tay dọc thân 13,9%, dù mức tạ dùng nhẹ hơn. " +
       "Ở cả hai, tư thế để cơ được kéo dài hơn cho cơ to hơn. " +
       "Đây là hai nghiên cứu nhỏ trên hai bài cụ thể, nên Forge chỉ cho các bài nhấn đoạn cơ dài thêm chút điểm khi xếp bài thay thế, không bắt buộc.",
     sources: [MAEO_2021, MAEO_2023],
@@ -93,26 +95,29 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
     topicId: "edu.technique.squat_depth",
     titleVi: "Squat sâu tới đâu",
     bodyVi:
-      "Kubo 2019: 17 nam tập squat 10 tuần, một nhóm squat sâu, một nhóm squat nửa. " +
+      "Nên squat sâu trong mức bạn vẫn giữ được kỹ thuật, vì squat sâu giúp mông và đùi trong to hơn. " +
+      "Trong một nghiên cứu, 17 nam tập squat 10 tuần, một nhóm squat sâu, một nhóm squat nửa. " +
       "Đùi trước to thêm gần như nhau (4,9% và 4,6%), nhưng squat sâu làm cơ mông (6,7% so với 2,2%) và cơ khép đùi trong (6,2% so với 2,7%) to hơn. " +
       "Đùi sau không đổi ở cả hai nhóm. " +
-      "Vì vậy nên xuống sâu trong mức bạn vẫn giữ được kỹ thuật; giữ lưng dưới thẳng là gợi ý của Forge, không phải kết quả của nghiên cứu.",
+      "Giữ lưng dưới thẳng là gợi ý của Forge, không phải kết quả của nghiên cứu.",
     sources: [KUBO_2019],
   },
   {
     topicId: "edu.technique.tempo",
     titleVi: "Tốc độ lên xuống",
     bodyVi:
-      "Schoenfeld 2015 gộp 8 nghiên cứu: mỗi lần lặp dài từ 0,5 tới 8 giây cho mức tăng cơ tương tự. " +
+      "Không cần đếm nhịp: lên xuống có kiểm soát và đúng kỹ thuật là đủ. " +
+      "Một tổng hợp 8 nghiên cứu: mỗi lần lặp dài từ 0,5 tới 8 giây cho mức tăng cơ tương tự. " +
       "Lặp rất chậm, trên 10 giây mỗi lần, có vẻ kém hơn, dù còn ít nghiên cứu. " +
-      "Vì vậy Forge không bắt đếm nhịp: lên xuống có kiểm soát và đúng kỹ thuật là đủ.",
+      "Vì vậy Forge không bắt đếm nhịp.",
     sources: [SCHOENFELD_2015],
   },
   {
     topicId: "edu.technique.warmup",
     titleVi: "Khởi động và hiệp làm nóng",
     bodyVi:
-      "Fradkin 2010 tổng hợp 32 nghiên cứu về khởi động có vận động (không chỉ giãn cơ): khởi động giúp thành tích tốt hơn ở 79% chỉ số được đo, và hầu như không thấy hại. " +
+      "Khởi động và vài hiệp làm nóng trước bài chính giúp tập tốt hơn mà hầu như không có hại. " +
+      "Một tổng hợp 32 nghiên cứu về khởi động có vận động (không chỉ giãn cơ): khởi động giúp thành tích tốt hơn ở 79% chỉ số được đo, và hầu như không thấy hại. " +
       "Forge tính sẵn 5 phút khởi động vào thời gian mỗi buổi. " +
       "Trước bài chính, làm 1–3 hiệp làm nóng với mức tạ tăng dần; số hiệp này là ngưỡng Forge tự đặt. " +
       "Hiệp làm nóng không tính vào số hiệp của tuần và không dùng để ước tính sức nâng tối đa, nên hiệp thử tạ hãy làm sau khi đã làm nóng.",
@@ -123,7 +128,8 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
     topicId: "edu.technique.unilateral",
     titleVi: "Bài một bên",
     bodyVi:
-      "Kassiano 2025 gộp 9 nghiên cứu: tập từng tay, từng chân và tập cả hai bên cùng lúc làm cơ to tương đương. " +
+      "Tập từng bên hay cả hai bên đều làm cơ to như nhau; chọn theo dụng cụ và sở thích. " +
+      "Một tổng hợp 9 nghiên cứu: tập từng tay, từng chân và tập cả hai bên cùng lúc làm cơ to tương đương. " +
       "Sức mạnh thì theo đúng kiểu đã tập: tập hai bên khỏe hơn ở bài hai bên, tập một bên khỏe hơn ở bài một bên. " +
       "Vì vậy bài một bên trong giáo án là một lựa chọn ngang hàng, dùng khi hợp dụng cụ hay khi bạn thích, không phải vì giúp to cơ hơn.",
     sources: [KASSIANO_2025],
@@ -132,7 +138,8 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
     topicId: "edu.safety.injury_risk",
     titleVi: "Tập tạ có dễ chấn thương?",
     bodyVi:
-      "Keogh và Winwood 2017 tổng hợp 20 nghiên cứu về chấn thương ở vận động viên các môn tạ. " +
+      "Tập tạ ít chấn thương hơn các môn đồng đội phổ biến. " +
+      "Một tổng hợp 20 nghiên cứu về chấn thương ở vận động viên các môn tạ. " +
       "Tỉ lệ chấn thương tương đối thấp so với các môn đồng đội phổ biến; thấp nhất là thể hình, khoảng 0,24–1 chấn thương mỗi 1.000 giờ, cao nhất là strongman (4,5–6,1) và Highland Games (7,5). " +
       "Chỗ hay bị nhất là vai, lưng dưới, gối, khuỷu tay và cổ tay, bàn tay; thường là căng cơ, viêm gân và bong gân. " +
       "Số liệu này từ vận động viên thi đấu và phần lớn là hồi cứu, nên chỉ là ước lượng thô cho người tập phòng gym.",
@@ -143,7 +150,8 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
     topicId: "edu.safety.pain_during",
     titleVi: "Hơi đau khi tập có phải dừng?",
     bodyVi:
-      "Smith 2017 gộp 7 thử nghiệm với 385 người đau cơ xương khớp mạn tính. " +
+      "Hơi đau khi tập chưa chắc phải dừng, nhưng đau mới, đau nhói hay đau tăng dần thì nên dừng. " +
+      "Một tổng hợp 7 thử nghiệm với 385 người đau cơ xương khớp mạn tính. " +
       "Bài tập cho phép hơi đau giảm đau ngắn hạn nhỉnh hơn bài tập không đau một chút (hệ số ảnh hưởng 0,27), còn về lâu dài thì không khác. " +
       "Hơi đau khi tập vì vậy không nhất thiết là lý do phải dừng, và đó là lý do của đèn vàng ở Forge. " +
       "Nghiên cứu này ở người đau mạn tính: đau mới xuất hiện, đau nhói hay đau tăng dần thì dừng bài đó và ghi mức đau.",
@@ -154,7 +162,8 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
     topicId: "edu.safety.emergency_stop",
     titleVi: "Khi nào bấm dừng khẩn cấp",
     bodyVi:
-      "Riebe 2015 (ACSM): với đa số người, tập luyện là an toàn, và biến cố tim mạch khi tập thường có dấu hiệu báo trước. " +
+      "Đau ngực, khó thở bất thường, chóng mặt hay sắp ngất khi tập thì bấm Dừng khẩn cấp và gọi 115. " +
+      "Theo ACSM, với đa số người, tập luyện là an toàn, và biến cố tim mạch khi tập thường có dấu hiệu báo trước. " +
       "Đang tập mà đau hay tức ngực, khó thở bất thường, chóng mặt hoặc thấy sắp ngất thì bấm Dừng khẩn cấp: dừng tập ngay, và gọi 115. " +
       "Đau ở cơ hay khớp mà không có các dấu hiệu trên thì ghi mức đau ở hiệp đó thay vì dừng khẩn cấp. " +
       "Forge hỗ trợ tập luyện, không thay thế cấp cứu hay tư vấn y tế.",
@@ -164,8 +173,9 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
     topicId: "edu.training.cardio",
     titleVi: "Có nên chạy, đá bóng khi đang tăng cơ?",
     bodyVi:
-      "WHO 2020 khuyên người lớn vận động vừa 150–300 phút hoặc vận động mạnh 75–150 phút mỗi tuần, cùng với tập tăng sức cơ đều đặn. " +
-      "Schumann 2022 gộp 43 nghiên cứu: tập sức bền cùng giai đoạn với tập tạ không làm giảm tăng cơ hay sức mạnh tối đa, chỉ làm giảm sức bật, rõ hơn khi tập chung một buổi. " +
+      "Có, cứ giữ chạy hay đá bóng: tập sức bền không làm giảm tăng cơ hay sức mạnh, chỉ ảnh hưởng sức bật. " +
+      "WHO khuyên người lớn vận động vừa 150–300 phút hoặc vận động mạnh 75–150 phút mỗi tuần, cùng với tập tăng sức cơ đều đặn. " +
+      "Một tổng hợp 43 nghiên cứu: tập sức bền cùng giai đoạn với tập tạ không làm giảm tăng cơ hay sức mạnh tối đa, chỉ làm giảm sức bật, rõ hơn khi tập chung một buổi. " +
       "Vì vậy chạy hay đá bóng vẫn nên giữ; calo đốt thêm sẽ hiện ra qua cân nặng trung bình, và mỗi thứ Hai Forge chỉnh chỉ tiêu theo đó. " +
       "Forge tránh buổi chân nặng và bài bật nhảy trong 24 giờ sau một buổi thể thao nặng.",
     sources: [BULL_2020, SCHUMANN],

@@ -166,10 +166,11 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.training.basics",
     titleVi: "Khuyến nghị chung về tập tạ",
     bodyVi:
-      "Currier 2026, khuyến nghị mới của ACSM, tổng hợp 137 bài tổng quan với hơn 30.000 người: so với không tập, tập tạ làm cơ khỏe hơn, to hơn và giúp nhiều chức năng vận động. " +
+      "Tập tạ kiểu nào cũng hơn không tập; điều quan trọng là đủ hiệp, tạ tăng dần và tập đều. " +
+      "Khuyến nghị mới của ACSM tổng hợp 137 bài tổng quan với hơn 30.000 người: so với không tập, tập tạ làm cơ khỏe hơn, to hơn và giúp nhiều chức năng vận động. " +
       "Phần lớn cách sắp xếp bài, hiệp và tạ không làm kết quả khác nhau nhiều. " +
       "Cơ to hơn khi mỗi nhóm cơ có từ 10 hiệp mỗi tuần; sức mạnh tăng hơn với tạ từ 80% mức tạ tối đa, tập hết biên độ, 2–3 hiệp và từ 2 buổi mỗi tuần. " +
-      "Currier 2023 gộp 178 nghiên cứu về sức mạnh và 119 nghiên cứu về tăng cơ: chương trình nào cũng hơn không tập, tạ nặng cho sức mạnh nhiều nhất, còn mức tăng cơ gần như ngang nhau giữa các chương trình, xếp đầu là tạ nặng, nhiều hiệp, 2 buổi mỗi tuần. " +
+      "Một tổng hợp 178 nghiên cứu về sức mạnh và 119 nghiên cứu về tăng cơ: chương trình nào cũng hơn không tập, tạ nặng cho sức mạnh nhiều nhất, còn mức tăng cơ gần như ngang nhau giữa các chương trình, xếp đầu là tạ nặng, nhiều hiệp, 2 buổi mỗi tuần. " +
       "Giáo án của Forge đi theo hướng đó: nhiều hiệp mỗi tuần, mỗi nhóm cơ lớn được tập khoảng 2 buổi mỗi tuần, và tạ tăng dần.",
     sources: [CURRIER_2026, CURRIER_2023],
   },
@@ -177,7 +178,8 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.training.minimum_days",
     titleVi: "Tối thiểu mấy buổi mỗi tuần",
     bodyVi:
-      "Hướng dẫn của WHO năm 2020 (Bull 2020) khuyên mọi người lớn tập tăng sức cơ đều đặn, và nhắc rằng vận động một ít vẫn hơn không vận động. " +
+      "Tập ít vẫn hơn không tập, nên Forge tính tuần đạt khi bạn thiếu tối đa một buổi. " +
+      "Hướng dẫn năm 2020 của WHO khuyên mọi người lớn tập tăng sức cơ đều đặn, và nhắc rằng vận động một ít vẫn hơn không vận động. " +
       "Forge tính một tuần là đạt khi bạn tập đủ số buổi của giáo án trừ một: 3 trên 4 buổi, hoặc 4 trên 5 buổi. " +
       "Hôm bận, một buổi ngắn 25 phút vẫn được tính, nên giữ nhịp đều quan trọng hơn tập đủ mọi buổi.",
     sources: [BULL_2020],
@@ -187,8 +189,9 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.training.frequency",
     titleVi: "Mỗi nhóm cơ mấy lần mỗi tuần",
     bodyVi:
-      "Schoenfeld 2016 gộp 10 nghiên cứu cùng tổng số hiệp: tập mỗi nhóm cơ 2 lần mỗi tuần cho cơ to hơn 1 lần mỗi tuần; 3 lần có hơn 2 lần hay không thì chưa rõ. " +
-      "Schoenfeld 2019 gộp 25 nghiên cứu: khi tổng số hiệp bằng nhau, tập nhiều hay ít lần mỗi tuần cho kết quả như nhau; tập nhiều lần hơn chỉ có lợi khi nó kéo theo nhiều hiệp hơn, và lợi đó không lớn. " +
+      "Mỗi nhóm cơ tập khoảng 2 lần mỗi tuần là đủ; tổng số hiệp mới là điều chính. " +
+      "Một tổng hợp 10 nghiên cứu cùng tổng số hiệp: tập mỗi nhóm cơ 2 lần mỗi tuần cho cơ to hơn 1 lần mỗi tuần; 3 lần có hơn 2 lần hay không thì chưa rõ. " +
+      "Một tổng hợp 25 nghiên cứu khác: khi tổng số hiệp bằng nhau, tập nhiều hay ít lần mỗi tuần cho kết quả như nhau; tập nhiều lần hơn chỉ có lợi khi nó kéo theo nhiều hiệp hơn, và lợi đó không lớn. " +
       "Vì vậy Forge coi tổng số hiệp mỗi tuần là chính, và chia hiệp của mỗi nhóm cơ lớn ra khoảng 2 buổi để buổi nào cũng không quá dài.",
     sources: [SCHOENFELD_2016_FREQUENCY, SCHOENFELD_2019_FREQUENCY],
     readFrom: ["volume.band"],
@@ -197,8 +200,9 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.training.load_range",
     titleVi: "Nặng hay nhẹ đều tăng cơ",
     bodyVi:
-      "Schoenfeld 2017 gộp 21 nghiên cứu so tạ nhẹ (từ 60% mức tạ tối đa trở xuống) với tạ nặng (trên 60% mức tạ tối đa): cơ to lên như nhau, nhưng mức tạ tối đa tăng nhiều hơn với tạ nặng. " +
-      "Lopez 2021 gộp 28 nghiên cứu với 747 người: tăng cơ không khác giữa tạ nhẹ (trên 15 lần), vừa (9–15 lần) và nặng (tối đa 8 lần), còn sức mạnh tăng hơn với tạ vừa và nặng. " +
+      "Tạ nặng hay nhẹ đều giúp cơ to lên như nhau, nhưng tạ nặng giúp khỏe hơn. " +
+      "Một tổng hợp 21 nghiên cứu so tạ nhẹ (từ 60% mức tạ tối đa trở xuống) với tạ nặng (trên 60% mức tạ tối đa): cơ to lên như nhau, nhưng mức tạ tối đa tăng nhiều hơn với tạ nặng. " +
+      "Một tổng hợp 28 nghiên cứu với 747 người: tăng cơ không khác giữa tạ nhẹ (trên 15 lần), vừa (9–15 lần) và nặng (tối đa 8 lần), còn sức mạnh tăng hơn với tạ vừa và nặng. " +
       "Trong cả hai, mọi hiệp đều tập tới khi hết sức; Forge thì dừng sớm hơn vài lần (xem thẻ “Còn dư mấy lần (RIR)”). " +
       "Vì vậy Forge để phần lớn bài đơn khớp ở 10–20 lần và bài đa khớp ở 6–10 lần, tăng số lần trong dải trước rồi mới tăng tạ.",
     sources: [SCHOENFELD_2017_LOAD, LOPEZ_2021],
@@ -208,7 +212,8 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.training.reps_vary",
     titleVi: "Cùng mức tạ nhưng số lần khác nhau",
     bodyVi:
-      "Nuzzo 2024 gộp 269 nghiên cứu với 7.289 người tập tới hết sức ở các mức phần trăm mức tạ tối đa khác nhau. " +
+      "Cùng một phần trăm mức tạ, mỗi bài và mỗi người làm được số lần khác nhau, nên Forge tính tạ riêng cho từng bài. " +
+      "Một tổng hợp 269 nghiên cứu với 7.289 người tập tới hết sức ở các mức phần trăm mức tạ tối đa khác nhau. " +
       "Ở cùng một mức phần trăm, đạp đùi làm được nhiều lần hơn đẩy ngực, và số lần còn chênh nhau giữa người với người; giới, tuổi và trình độ tập thì ảnh hưởng ít. " +
       "Vì vậy bảng phần trăm chung chỉ là ước lượng thô: Forge tính mức tạ cho từng bài từ chính mức tạ, số lần và số lần còn dư bạn ghi ở bài đó, rồi chỉnh dần qua các buổi sau.",
     sources: [NUZZO_2024],
@@ -218,8 +223,9 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.training.rest",
     titleVi: "Nghỉ giữa hiệp bao lâu",
     bodyVi:
-      "Schoenfeld 2016: 21 nam đã tập, 8 tuần; nhóm nghỉ 3 phút giữa các hiệp tăng sức mạnh và cơ đùi trước nhiều hơn nhóm nghỉ 1 phút. " +
-      "Singer 2024 gộp 9 nghiên cứu: nghỉ trên 60 giây có lợi nhỏ cho tăng cơ, có lẽ vì giúp làm được nhiều tạ và số lần hơn; nghỉ quá 90 giây thì không thấy khác biệt rõ nữa. " +
+      "Nghỉ khoảng 1,5–2 phút giữa các hiệp là vừa; chưa hồi thì nghỉ thêm. " +
+      "Một nghiên cứu 8 tuần với 21 nam đã tập: nhóm nghỉ 3 phút giữa các hiệp tăng sức mạnh và cơ đùi trước nhiều hơn nhóm nghỉ 1 phút. " +
+      "Một tổng hợp 9 nghiên cứu: nghỉ trên 60 giây có lợi nhỏ cho tăng cơ, có lẽ vì giúp làm được nhiều tạ và số lần hơn; nghỉ quá 90 giây thì không thấy khác biệt rõ nữa. " +
       "Đồng hồ nghỉ của Forge mặc định 120 giây cho bài đa khớp và 90 giây cho bài đơn khớp; chưa thấy hồi thì cứ nghỉ thêm một chút.",
     sources: [SCHOENFELD_2016_REST, SINGER_2024],
   },
@@ -227,8 +233,9 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.training.failure",
     titleVi: "Có cần tập tới kiệt sức?",
     bodyVi:
-      "Refalo 2023 gộp 15 nghiên cứu: tập tới hết sức chỉ nhỉnh hơn rất ít so với dừng sớm về tăng cơ; khi chỉ tính đúng lúc cơ không đẩy nổi lần nữa thì không thấy lợi rõ. " +
-      "Grgic 2022 cũng gộp 15 nghiên cứu: tới hết sức hay không không khác về sức mạnh và kích thước cơ; riêng ở người đã tập, tới hết sức nhỉnh hơn một chút về tăng cơ. " +
+      "Không cần tập tới kiệt sức: dừng khi còn dư 1–2 lần vẫn tăng cơ gần như tương đương. " +
+      "Một tổng hợp 15 nghiên cứu: tập tới hết sức chỉ nhỉnh hơn rất ít so với dừng sớm về tăng cơ; khi chỉ tính đúng lúc cơ không đẩy nổi lần nữa thì không thấy lợi rõ. " +
+      "Một tổng hợp 15 nghiên cứu khác: tới hết sức hay không không khác về sức mạnh và kích thước cơ; riêng ở người đã tập, tới hết sức nhỉnh hơn một chút về tăng cơ. " +
       "Vì vậy tăng cơ không đòi hỏi tập tới kiệt sức. " +
       "Forge nhắm dừng khi còn khoảng 2 lần ở bài đa khớp và 1 lần ở bài đơn khớp, đủ gần để cơ phát triển mà không phải gồng những lần cuối.",
     sources: [REFALO_2023, GRGIC_2022],
@@ -238,7 +245,8 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.training.recovery_time",
     titleVi: "Cơ cần bao lâu để hồi phục",
     bodyVi:
-      "Morán-Navarro 2017: 10 nam đã tập làm đẩy ngực và squat theo ba cách, trong đó một cách tập mọi hiệp tới hết sức. " +
+      "Tập tới kiệt sức làm cơ hồi chậm hơn, có khi tới 1–2 ngày; dừng sớm hơn thì hồi nhanh hơn. " +
+      "Trong một nghiên cứu, 10 nam đã tập làm đẩy ngực và squat theo ba cách, trong đó một cách tập mọi hiệp tới hết sức. " +
       "Tập tới hết sức làm sức bật và tốc độ đẩy tạ giảm nhiều hơn ngay sau buổi, và làm chậm hồi phục tới 24–48 giờ sau buổi, kể cả khi tổng số lần bằng cách chia nhỏ hiệp. " +
       "Dừng trước khi hết sức thì cơ thể hồi lại nhanh hơn cho buổi kế tiếp. " +
       "Vì vậy Forge giữ số lần còn dư như mục tiêu, và cho tập nhẹ sớm khi bạn chững lại kèm đau hoặc mệt nhiều.",
@@ -272,8 +280,8 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.rir.autoreg_evidence",
     titleVi: "Chỉnh tạ theo số lần còn dư có tốt hơn không",
     bodyVi:
-      "Hickmott 2022 tổng hợp nghiên cứu ở người đã tập tạ; trong 6 nghiên cứu so cách chọn mức tạ, chọn theo số lần còn dư hay theo tốc độ thanh tạ cho sức mạnh tăng tương đương cách dùng một phần trăm cố định (chênh 2,07 kg, có thể chỉ do ngẫu nhiên). " +
-      "Nghĩa là chỉnh theo số lần còn dư không làm bạn mạnh hơn hẳn, nhưng cũng không kém. " +
+      "Chỉnh tạ theo số lần còn dư không làm bạn mạnh hơn hẳn, nhưng cũng không kém, và dễ theo hơn. " +
+      "Một tổng hợp nghiên cứu ở người đã tập tạ; trong 6 nghiên cứu so cách chọn mức tạ, chọn theo số lần còn dư hay theo tốc độ thanh tạ cho sức mạnh tăng tương đương cách dùng một phần trăm cố định (chênh 2,07 kg, có thể chỉ do ngẫu nhiên). " +
       "Forge chọn cách này vì không cần thử mức tạ nặng nhất và tự theo kịp những ngày bạn khỏe hay mệt.",
     sources: [HICKMOTT_2022],
     readFrom: ["autoreg.adjust"],
@@ -282,9 +290,10 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.rir.accuracy",
     titleVi: "Người tập đoán số lần còn dư lệch bao nhiêu",
     bodyVi:
-      "Halperin 2022 gộp 12 nghiên cứu với 414 người: trung bình người tập đoán thiếu khoảng 1 lần (0,95 lần), tức thực tế còn làm được nhiều hơn mình nghĩ. " +
+      "Người tập thường đoán lệch khoảng 1 lần, nên Forge chỉnh tạ dần qua nhiều buổi chứ không theo một lần đoán. " +
+      "Một tổng hợp 12 nghiên cứu với 414 người: trung bình người tập đoán thiếu khoảng 1 lần (0,95 lần), tức thực tế còn làm được nhiều hơn mình nghĩ. " +
       "Đoán chính xác hơn khi đã gần hết sức và khi hiệp không quá 12 lần; trình độ tập gần như không ảnh hưởng. " +
-      "Zourdos 2021: 25 nam đã tập squat ở 70% mức tạ tối đa tới hết sức, trung bình 16 lần một hiệp; lúc gọi “còn 1”, thực tế lệch khoảng 2 lần (2,05), và gọi càng xa lúc hết sức thì càng lệch. " +
+      "Trong một nghiên cứu khác, 25 nam đã tập squat ở 70% mức tạ tối đa tới hết sức, trung bình 16 lần một hiệp; lúc gọi “còn 1”, thực tế lệch khoảng 2 lần (2,05), và gọi càng xa lúc hết sức thì càng lệch. " +
       "Vì vậy Forge chỉnh tạ theo số lần còn dư bạn ghi qua nhiều buổi chứ không theo một lần: lệch 1 lần thì bỏ qua, lệch từ 2 lần trở lên mới chỉnh nhẹ hiệp sau, còn mức tạ các buổi sau chỉ tăng từng bước nhỏ, nên một lần đoán sai được sửa dần.",
     sources: [HALPERIN, ZOURDOS_2021],
     readFrom: ["rir.target", "autoreg.adjust"],
@@ -293,7 +302,8 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.training.periodization",
     titleVi: "Có cần chu kỳ phức tạp?",
     bodyVi:
-      "Moesgaard 2022 gộp 35 nghiên cứu có cùng tổng số hiệp: chia chu kỳ, tức đổi số hiệp và mức tạ theo kế hoạch, giúp mức tạ tối đa tăng hơn một chút nhưng không giúp cơ to hơn. " +
+      "Không cần chu kỳ phức tạp: tăng tạ dần và có tuần tập nhẹ là đủ. " +
+      "Một tổng hợp 35 nghiên cứu có cùng tổng số hiệp: chia chu kỳ, tức đổi số hiệp và mức tạ theo kế hoạch, giúp mức tạ tối đa tăng hơn một chút nhưng không giúp cơ to hơn. " +
       "Kiểu đổi theo ngày hoặc theo tuần chỉ hơn kiểu tăng dần đều về sức mạnh ở người đã tập. " +
       "Vì vậy Forge giữ giáo án đơn giản: tăng tạ dần, thêm tuần tập nhẹ theo lịch, không xếp chu kỳ phức tạp.",
     sources: [MOESGAARD_2022],
@@ -303,7 +313,8 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.training.variation",
     titleVi: "Có cần đổi bài thường xuyên?",
     bodyVi:
-      "Kassiano 2022 tổng hợp 8 nghiên cứu với 241 nam trẻ. " +
+      "Không cần đổi bài thường xuyên; giữ bài qua các tuần giúp bạn tăng tạ và thấy tiến bộ. " +
+      "Một tổng hợp 8 nghiên cứu với 241 nam trẻ. " +
       "Đổi bài có chủ đích, chọn bài tác động vào các phần khác nhau của cơ, có thể giúp cơ phát triển đều từng vùng và tăng sức mạnh. " +
       "Còn đổi bài liên tục, ngẫu nhiên, hoặc đổi sang bài có kích thích trùng lặp, thì có thể làm kết quả kém đi. " +
       "Vì vậy giáo án của Forge chia sẵn các buổi với bài chính khác nhau, rồi giữ bài qua các tuần để bạn tăng tạ và thấy tiến bộ. " +
@@ -315,8 +326,9 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.volume.upper_limit",
     titleVi: "Thêm hiệp mãi có tốt hơn?",
     bodyVi:
-      "Baz-Valle 2022 gộp các nghiên cứu ở nam trẻ đã tập: 12–20 hiệp mỗi tuần cho một nhóm cơ cho kết quả như trên 20 hiệp ở đùi trước và tay trước, chỉ tay sau thấy lợi khi tập nhiều hơn; các tác giả gợi ý 12–20 hiệp mỗi tuần. " +
-      "Räntilä 2026: 27 vận động viên sức mạnh tăng số hiệp mỗi tuần lên 1,5 lần trong 7 tuần nhưng không to hơn hay khỏe hơn nhóm tập như cũ. " +
+      "Thêm hiệp chỉ có lợi tới một mức; quá khoảng 20 hiệp mỗi tuần cho một nhóm cơ thì chưa thấy lợi rõ. " +
+      "Một tổng hợp các nghiên cứu ở nam trẻ đã tập: 12–20 hiệp mỗi tuần cho một nhóm cơ cho kết quả như trên 20 hiệp ở đùi trước và tay trước, chỉ tay sau thấy lợi khi tập nhiều hơn; các tác giả gợi ý 12–20 hiệp mỗi tuần. " +
+      "Trong một nghiên cứu khác, 27 vận động viên sức mạnh tăng số hiệp mỗi tuần lên 1,5 lần trong 7 tuần nhưng không to hơn hay khỏe hơn nhóm tập như cũ. " +
       "Vì vậy dải hiệp của Forge cho trình độ nâng cao là 12–20 hiệp mỗi tuần: quá mức đó, bằng chứng còn chưa rõ mà tốn thêm thời gian.",
     sources: [BAZ_VALLE_2022, RANTILA_2026],
     readFrom: ["volume.band"],
@@ -325,9 +337,10 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.volume.size_vs_strength",
     titleVi: "Thêm hiệp giúp cơ to hơn là khỏe hơn",
     bodyVi:
-      "Schoenfeld 2019: 34 nam đã tập, 3 buổi mỗi tuần trong 8 tuần, mỗi bài 1, 3 hoặc 5 hiệp mỗi buổi. " +
+      "Thêm hiệp chủ yếu giúp cơ to hơn, còn sức mạnh tăng theo nhịp riêng. " +
+      "Trong một nghiên cứu, 34 nam đã tập, 3 buổi mỗi tuần trong 8 tuần, mỗi bài 1, 3 hoặc 5 hiệp mỗi buổi. " +
       "Sức mạnh và sức bền tăng như nhau ở cả ba nhóm, kể cả nhóm chỉ tập khoảng 13 phút mỗi buổi; còn cơ to thêm nhiều hơn khi tập nhiều hiệp hơn. " +
-      "Vì vậy sức mạnh tăng chậm chưa chắc là cơ không phát triển: thêm hiệp chủ yếu giúp cơ to hơn, còn sức mạnh tăng theo nhịp riêng.",
+      "Vì vậy sức mạnh tăng chậm chưa chắc là cơ không phát triển.",
     sources: [SCHOENFELD_2019_VOLUME],
     readFrom: ["progress.strength_range"],
   },
@@ -335,7 +348,8 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.volume.individual",
     titleVi: "Mỗi người hợp một mức hiệp khác nhau",
     bodyVi:
-      "Scarpelli 2022: 16 người đã tập, mỗi người tập hai chân theo hai cách trong 8 tuần. " +
+      "Mỗi người hợp một số hiệp khác nhau, nên dải hiệp của Forge chỉ là điểm khởi đầu. " +
+      "Trong một nghiên cứu, 16 người đã tập, mỗi người tập hai chân theo hai cách trong 8 tuần. " +
       "Một chân theo mức chung 22 hiệp mỗi tuần, chân kia theo 1,2 lần số hiệp mỗi tuần họ đã ghi trong sổ tập. " +
       "Chân tập theo mức của riêng mình to thêm nhiều hơn, khoảng 1,08 cm² tiết diện cơ đùi ngoài. " +
       "Vì vậy dải hiệp theo trình độ của Forge chỉ là điểm khởi đầu, không phải con số đúng cho mọi người; Forge chưa tự đổi dải này theo số hiệp bạn đã tập.",
@@ -346,9 +360,10 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.deload.not_rest",
     titleVi: "Tập nhẹ chứ không nghỉ hẳn",
     bodyVi:
-      "Coleman 2024: 39 người đã tập theo chương trình 9 tuần; một nhóm nghỉ hẳn 1 tuần ở giữa, nhóm kia tập liên tục. " +
+      "Tuần tập nhẹ vẫn tập, chỉ nhẹ hơn, vì nghỉ hẳn có thể làm sức mạnh tăng chậm hơn. " +
+      "Trong một nghiên cứu, 39 người đã tập theo chương trình 9 tuần; một nhóm nghỉ hẳn 1 tuần ở giữa, nhóm kia tập liên tục. " +
       "Cơ chân to lên như nhau, nhưng nhóm tập liên tục tăng sức mạnh chân nhiều hơn và thấy sẵn sàng tập hơn một chút. " +
-      "Rogerson 2024 khảo sát 246 vận động viên sức mạnh và thể hình: ai cũng có tuần tập nhẹ, trung bình dài 6,4 ngày và cứ khoảng 5,6 tuần một lần; họ giữ bài và số buổi, bớt hiệp, bớt tạ và dừng mỗi hiệp sớm hơn. " +
+      "Một khảo sát 246 vận động viên sức mạnh và thể hình: ai cũng có tuần tập nhẹ, trung bình dài 6,4 ngày và cứ khoảng 5,6 tuần một lần; họ giữ bài và số buổi, bớt hiệp, bớt tạ và dừng mỗi hiệp sớm hơn. " +
       "Tuần tập nhẹ của Forge cũng giữ nguyên bài, bớt khoảng 40% số hiệp và dừng mỗi hiệp sớm hơn 2 lần, chứ không nghỉ hẳn.",
     sources: [COLEMAN_2024, ROGERSON_2024],
     readFrom: ["deload.scheduled"],
