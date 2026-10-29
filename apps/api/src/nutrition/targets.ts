@@ -241,7 +241,8 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
 }
 
 /**
- * Called by PUT /api/profile when sex, birth year, height, start weight or job changed, and by POST
+ * Called by PUT /api/profile when sex, birth year, height or job changed, or the start weight while
+ * no weigh-in counts yet (it is the formula's weight only until then), and by POST
  * /api/weigh-ins when a weigh-in is confirmed as a real jump (or such a day is edited). Until
  * weigh-ins have taught Forge a maintenance, today's target restarts from the new body, as a goal
  * change does; a learned one is kept (the caps and the ±15 % band read the new body on every

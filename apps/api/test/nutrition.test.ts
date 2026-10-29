@@ -267,6 +267,27 @@ describe("PUT /api/profile, body edits (Cài đặt › Hồ sơ)", () => {
     expect(after.lastWeighIn).toEqual(before.lastWeighIn);
   });
 
+  // Once a weigh-in counts, the formula weighs the user by the weigh-ins (currentWeight), so the
+  // start weight is out of it: an edit must not restart calibration or push readyFrom out.
+  it.each([
+    ["an average", 14],
+    ["one or two weigh-ins, no average yet", 2],
+  ])("keeps the target and readyFrom when the start weight is edited with %s", async (_, n) => {
+    const { db, u } = await member(START, gainer);
+    await seedDays(db, u.userId, addDays("2026-11-02", -n), n);
+    const before = await targets(await u.get(TODAY));
+    const rowsBefore = await targetRows(db, u.userId);
+    expect((await u.put("/api/profile", { ...gainer, weightKg: 66 })).status).toBe(200);
+    const after = await targets(await u.get(TODAY));
+    expect(await targetRows(db, u.userId)).toEqual(rowsBefore);
+    expect(after.targetKcal).toBe(before.targetKcal);
+    expect(after.maintenanceKcal).toBe(before.maintenanceKcal);
+    const calibrating = (t: TodayTargets) =>
+      t.reasons.find((r) => r.ruleId === "checkin.calibrating");
+    expect(calibrating(before)?.params?.readyFrom).toBeDefined();
+    expect(calibrating(after)).toEqual(calibrating(before));
+  });
+
   it("writes no row for a save that keeps the body, even across a new year", async () => {
     const at = new Date("2026-12-31T01:00:00Z");
     const { db, clock, u } = await member(at, gainer);

@@ -1,6 +1,6 @@
-import { profiles } from "@forge/db";
-import { localDate, WEIGHT } from "@forge/engine";
-import { eq } from "drizzle-orm";
+import { type DbOrTx, profiles, weighIns } from "@forge/db";
+import { currentWeight, localDate, WEIGHT } from "@forge/engine";
+import { asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps } from "../app.ts";
@@ -9,10 +9,9 @@ import { readBody } from "../http/body.ts";
 import { rebaseTargets } from "../nutrition/targets.ts";
 
 // The formula's maintenance inputs a goal-change check cannot see: the target rows snapshot only
-// goal and rate. The start weight counts too: it is the formula's weight until the first counted
-// weigh-in (currentWeight), after which editing it changes nothing. Days and minutes stay out
-// (Part 2 plan, decision 1).
-const BODY = ["sex", "birthYear", "heightCm", "weightKg", "jobActivity"] as const;
+// goal and rate. Days and minutes stay out (Part 2 plan, decision 1). The start weight is compared
+// apart (formulaWeightChanged): it is the formula's weight only until the first counted weigh-in.
+const BODY = ["sex", "birthYear", "heightCm", "jobActivity"] as const;
 
 // Bounds sit inside the table's CHECKs and numeric precision, so bad input is a 422, never a 500.
 // Height, weight (the weigh-in range) and age (18-130: the screening blocks anyone under 18, and Cài đặt
@@ -47,6 +46,21 @@ const profileBody = (year: number) =>
     gymHasAc: z.boolean().nullish(),
   });
 
+/**
+ * Whether an edited start weight moves the formula's weight. Once a weigh-in counts, the formula
+ * weighs the user by the weigh-ins (currentWeight) and the start weight is out of it: rebasing then
+ * would only restart calibration and push the first adjustment out.
+ */
+async function formulaWeightChanged(tx: DbOrTx, userId: string, fromKg: number, toKg: number) {
+  if (fromKg === toKg) return false;
+  const ws = await tx
+    .select({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status })
+    .from(weighIns)
+    .where(eq(weighIns.userId, userId))
+    .orderBy(asc(weighIns.day));
+  return currentWeight(ws, fromKg) !== currentWeight(ws, toKg);
+}
+
 export function profileRoutes(deps: AppDeps) {
   const { db, now } = deps;
   return new Hono<AuthVars>()
@@ -76,7 +90,12 @@ export function profileRoutes(deps: AppDeps) {
           .onConflictDoUpdate({ target: profiles.userId, set: values })
           .returning();
         // Stored values on both sides, so a height rounded by the column is not a change.
-        if (before && saved && BODY.some((k) => before[k] !== saved[k]))
+        if (!before || !saved) return saved;
+        const bodyChanged = BODY.some((k) => before[k] !== saved[k]);
+        if (
+          bodyChanged ||
+          (await formulaWeightChanged(tx, userId, before.weightKg, saved.weightKg))
+        )
           await rebaseTargets(tx, userId, now());
         return saved;
       });
