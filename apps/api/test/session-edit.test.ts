@@ -1,4 +1,5 @@
 import { EQUIPMENT, exerciseById } from "@forge/content";
+import { sessions, setLogs } from "@forge/db";
 import {
   buildSession,
   type PlannedSession,
@@ -7,6 +8,7 @@ import {
   type TodaySession,
   type WeekOverview,
 } from "@forge/engine";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import type { Stats } from "../src/routes/progress.ts";
 import { loadEngineInputs } from "../src/training/assemble.ts";
@@ -227,6 +229,91 @@ describe("editing a finished session", () => {
     expect(ahead.rejected).toHaveLength(1);
   });
 
+  it("refuses a client time on the session's own day once the server clock is a week past it", async () => {
+    const t = await trained([[60, 8, 2]]);
+    // `at` claims the session's own day, but the server's clock says it is 8 days later.
+    t.clock.now = new Date(Date.parse(NOW.toISOString()) + 8 * 86_400_000);
+    const stale = await t.sync([
+      edit(t.setIds[0] as string, 55, 8, 2, minute(60)),
+      { op: "set.delete", id: crypto.randomUUID(), setId: t.setIds[0], at: minute(60) },
+      {
+        op: "set.log",
+        id: crypto.randomUUID(),
+        sessionId: t.S,
+        exerciseId: t.main.exerciseId,
+        setIndex: 1,
+        loadKg: 60,
+        reps: 8,
+        rir: 2,
+        pain: null,
+        isWarmup: false,
+        completedAt: minute(60),
+        swappedFrom: null,
+      },
+      { op: "session.reopen", id: t.S, at: minute(60) },
+    ]);
+    expect(stale.rejected.map((x) => [x.op, x.error])).toEqual([
+      ["set.edit", "invalid"],
+      ["set.delete", "invalid"],
+      ["set.log", "invalid"],
+      ["session.reopen", "invalid"],
+    ]);
+    const rows = await t.db.select().from(setLogs).where(eq(setLogs.sessionId, t.S));
+    expect(rows.map((r) => [r.id, r.loadKg])).toEqual([[t.setIds[0], 60]]);
+    const [row] = await t.db.select().from(sessions).where(eq(sessions.id, t.S));
+    expect(row?.status).toBe("done");
+  });
+
+  it("stores the rir of an edit, and the next load reads it", async () => {
+    const t = await trained([[60, 8, 2]]);
+    const before = await t.nextLoad();
+    await t.sync([edit(t.setIds[0] as string, 60, 8, 0)]);
+    const [row] = await t.db
+      .select()
+      .from(setLogs)
+      .where(eq(setLogs.id, t.setIds[0] as string));
+    expect(row?.rir).toBe(0);
+    expect((await t.json<SessionDetail>(`/api/sessions/${t.S}`)).logs[0]?.rir).toBe(0);
+    const direct = await trained([[60, 8, 0]]);
+    expect(await t.nextLoad()).toBe(await direct.nextLoad());
+    expect(before).toBeDefined();
+  });
+
+  it("clears the effort answers on reopen and refuses to reopen an emergency stop", async () => {
+    const t = await trained([[60, 8, 2]]);
+    const [done] = await t.db.select().from(sessions).where(eq(sessions.id, t.S));
+    expect([done?.srpe, done?.feeling, done?.jointPain]).toEqual([7, "ok", false]);
+    await t.sync([{ op: "session.reopen", id: t.S, at: minute(60) }]);
+    const [open] = await t.db.select().from(sessions).where(eq(sessions.id, t.S));
+    expect([open?.srpe, open?.feeling, open?.jointPain]).toEqual([null, null, null]);
+
+    // An abandoned session stays final, even on its own day.
+    const S2 = crypto.randomUUID();
+    const r = await t.sync([
+      {
+        op: "session.finish",
+        id: t.S,
+        finishedAt: minute(70),
+        srpe: 7,
+        feeling: "ok",
+        jointPain: false,
+      },
+      {
+        op: "session.start",
+        id: S2,
+        slotKey: t.plan.slotKey,
+        templateKey: "ul4",
+        plan: t.plan,
+        startedAt: minute(80),
+      },
+      { op: "session.abandon", id: S2, at: minute(81), reason: "emergency" },
+      { op: "session.reopen", id: S2, at: minute(82) },
+    ]);
+    expect(r.rejected.map((x) => [x.op, x.error])).toEqual([["session.reopen", "invalid"]]);
+    const [stopped] = await t.db.select().from(sessions).where(eq(sessions.id, S2));
+    expect(stopped?.status).toBe("abandoned");
+  });
+
   it("keeps another user's sets out of reach and calls an unknown set invalid", async () => {
     const t = await trained([[60, 8, 2]]);
     const other = await authed(t.app, t.db, t.clock, "Khác");
@@ -324,6 +411,19 @@ describe("GET /api/sessions/:id", () => {
     expect(today).toEqual([
       { id: t.S, nameVi: t.plan.nameVi, status: "done", startedAt: T0, finishedAt: minute(50) },
     ]);
+    // A session still in progress is not "done today": it is the workout screen's, not review's.
+    const open = crypto.randomUUID();
+    await t.sync([
+      {
+        op: "session.start",
+        id: open,
+        slotKey: t.plan.slotKey,
+        templateKey: "ul4",
+        plan: t.plan,
+        startedAt: minute(70),
+      },
+    ]);
+    expect((await t.json<TodaySession[]>("/api/sessions/today")).map((s) => s.id)).toEqual([t.S]);
     t.clock.now = new Date(NEXT_DAY);
     expect(await t.json<TodaySession[]>("/api/sessions/today")).toEqual([]);
   });
