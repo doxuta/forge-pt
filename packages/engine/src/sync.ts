@@ -1,8 +1,11 @@
 import { z } from "zod";
 import type { PlannedSession } from "./domain.ts";
+import { FOOD_QTY, FOOD_SIZES } from "./food.ts";
+import { localDate } from "./time.ts";
 
 // Offline outbox ops shared by the web client and POST /api/sync. Unknown keys (e.g. itemKey on a
-// set log) are stripped. Bounds match the set_logs / sessions / sport_sessions CHECKs.
+// set log) are stripped. Bounds match the set_logs / sessions / sport_sessions / food_log_items
+// CHECKs.
 
 const templateKey = z.enum(["ul4", "ulppl5"]);
 
@@ -96,12 +99,57 @@ const sportLog = z.object({
   outdoor: z.boolean(),
 });
 
+// Grams fit food_log_items' numeric(5,1); kcal fits its check (1,400 kcal × L 1.4 × 10 = 19,600).
+const grams = z.number().min(0).max(9999);
+const CUSTOM_MAX = { kcal: 3000, grams: 300 };
+
+const foodLog = z
+  .object({
+    op: z.literal("food.log"),
+    id: z.uuid(),
+    loggedAt: z.iso.datetime(),
+    // Sent rather than taken from the server clock: an op replayed after a night offline must
+    // still land on the day it was eaten.
+    day: z.iso.date(),
+    foodId: z.string().min(1).nullable(),
+    name: z.string().normalize("NFC").trim().min(1).max(60),
+    size: z.enum(FOOD_SIZES).nullable(),
+    quantity: z.number().min(FOOD_QTY.min).max(FOOD_QTY.max).multipleOf(FOOD_QTY.step),
+    kcal: z.int().min(0).max(20000),
+    proteinG: grams,
+    fatG: grams.nullish(),
+    carbG: grams.nullish(),
+  })
+  .refine((o) => o.day === localDate(new Date(o.loggedAt)), {
+    message: "day is not the Vietnam day of loggedAt",
+  })
+  // A store dish needs a size (the server recomputes its numbers); a custom entry has none and
+  // carries its line total as typed.
+  .refine(
+    (o) =>
+      o.foodId === null
+        ? o.size === null &&
+          o.kcal <= CUSTOM_MAX.kcal &&
+          [o.proteinG, o.fatG ?? 0, o.carbG ?? 0].every((g) => g <= CUSTOM_MAX.grams)
+        : o.size !== null,
+    { message: "size or numbers do not fit the entry kind" },
+  );
+
+// Soft delete: a replayed food.log must not bring a deleted line back.
+const foodDelete = z.object({
+  op: z.literal("food.delete"),
+  id: z.uuid(),
+  at: z.iso.datetime(),
+});
+
 export const syncOpSchema = z.discriminatedUnion("op", [
   sessionStart,
   setLog,
   sessionFinish,
   sessionAbandon,
   sportLog,
+  foodLog,
+  foodDelete,
 ]);
 
 export type SyncOp = z.infer<typeof syncOpSchema>;

@@ -1,6 +1,7 @@
-import { type DbOrTx, programs, sessions, setLogs, sportSessions } from "@forge/db";
-import { type SyncOp, type SyncResult, syncOpSchema } from "@forge/engine";
-import { and, desc, eq } from "drizzle-orm";
+import { foodById } from "@forge/content/foods";
+import { type DbOrTx, foodLogItems, programs, sessions, setLogs, sportSessions } from "@forge/db";
+import { nutrientsFor, type SyncOp, type SyncResult, syncOpSchema } from "@forge/engine";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps } from "../app.ts";
@@ -13,6 +14,11 @@ type Outcome = "applied" | "duplicate" | Rejection;
 
 // Each op is parsed on its own so one broken op never turns the whole batch into a 422.
 const syncBody = z.object({ ops: z.array(z.unknown()).min(1).max(100) });
+
+// A food line may wait in the outbox for a week (phone offline, Mac asleep) and may run a few
+// minutes ahead of the server clock.
+const FOOD_MAX_AGE_MS = 7 * 86_400_000;
+const FOOD_MAX_AHEAD_MS = 5 * 60_000;
 
 /** True for Postgres data errors (SQLSTATE class 22/23), looking through drizzle's `cause`. */
 function isDataError(err: unknown): boolean {
@@ -40,7 +46,7 @@ async function sessionAccess(tx: DbOrTx, id: string, userId: string) {
   return row.userId === userId ? "ok" : "forbidden";
 }
 
-async function apply(tx: DbOrTx, userId: string, op: SyncOp): Promise<Outcome> {
+async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise<Outcome> {
   switch (op.op) {
     case "session.start": {
       const [program] = await tx
@@ -113,6 +119,63 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp): Promise<Outcome> {
         .returning({ id: sportSessions.id });
       return inserted.length ? "applied" : "duplicate";
     }
+    case "food.log": {
+      // The schema already tied `day` to loggedAt; the server clock only bounds how old a
+      // queued line may be.
+      const loggedAt = new Date(op.loggedAt);
+      const t = loggedAt.getTime();
+      if (t < now.getTime() - FOOD_MAX_AGE_MS || t > now.getTime() + FOOD_MAX_AHEAD_MS) {
+        return "invalid";
+      }
+      let line: Pick<
+        typeof foodLogItems.$inferInsert,
+        "foodId" | "name" | "size" | "kcal" | "proteinG" | "fatG" | "carbG" | "estimate"
+      >;
+      if (op.foodId === null) {
+        line = {
+          foodId: null,
+          name: op.name,
+          size: null,
+          kcal: op.kcal,
+          proteinG: op.proteinG,
+          fatG: op.fatG ?? null,
+          carbG: op.carbG ?? null,
+          estimate: false,
+        };
+      } else {
+        // Store dishes: the client's name and numbers are ignored.
+        const food = foodById(op.foodId);
+        if (!food || !op.size) return "invalid";
+        line = {
+          foodId: food.id,
+          name: food.nameVi,
+          size: op.size,
+          ...nutrientsFor(food, op.size, op.quantity),
+          estimate: !food.verified,
+        };
+      }
+      const inserted = await tx
+        .insert(foodLogItems)
+        .values({ id: op.id, userId, day: op.day, loggedAt, quantity: op.quantity, ...line })
+        .onConflictDoNothing({ target: foodLogItems.id })
+        .returning({ id: foodLogItems.id });
+      return inserted.length ? "applied" : "duplicate";
+    }
+    case "food.delete": {
+      const [row] = await tx
+        .select({ userId: foodLogItems.userId })
+        .from(foodLogItems)
+        .where(eq(foodLogItems.id, op.id));
+      // The outbox sends in order, so a log always comes before its delete.
+      if (!row) return "invalid";
+      if (row.userId !== userId) return "forbidden";
+      const deleted = await tx
+        .update(foodLogItems)
+        .set({ deletedAt: new Date(op.at) })
+        .where(and(eq(foodLogItems.id, op.id), isNull(foodLogItems.deletedAt)))
+        .returning({ id: foodLogItems.id });
+      return deleted.length ? "applied" : "duplicate";
+    }
   }
 }
 
@@ -126,6 +189,7 @@ export function syncRoutes(deps: AppDeps) {
       const body = await readBody(c, syncBody);
       if (!body.ok) return body.response;
       const userId = c.var.user.id;
+      const at = deps.now();
       const result: SyncResult = { applied: 0, duplicates: 0, rejected: [] };
       // In the order sent, one transaction per op, so a set can follow its session.start.
       for (const raw of body.data.ops) {
@@ -133,7 +197,7 @@ export function syncRoutes(deps: AppDeps) {
         let outcome: Outcome = "invalid";
         if (parsed.success) {
           try {
-            outcome = await db.transaction((tx) => apply(tx, userId, parsed.data));
+            outcome = await db.transaction((tx) => apply(tx, userId, parsed.data, at));
           } catch (err) {
             // Only bad data rejects the op. Anything else (lost connection, timeout) becomes a 5xx,
             // so the outbox keeps the op and retries it.

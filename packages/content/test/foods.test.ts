@@ -1,4 +1,4 @@
-import { FOOD_ESTIMATE_SOURCE, normalizeVi } from "@forge/engine";
+import { FOOD_ESTIMATE_SOURCE, normalizeVi, nutrientsFor, syncOpSchema } from "@forge/engine";
 import { describe, expect, it } from "vitest";
 import { FOOD_CATEGORIES, foodById, foods, guessFoods, searchFoods } from "../src/foods.ts";
 
@@ -81,6 +81,23 @@ describe("foods.json", () => {
     for (const f of foods) {
       if (f.verified) expect(f.source, f.id).toMatch(/https?:\/\//);
       else expect(f.source, f.id).toBe(FOOD_ESTIMATE_SOURCE);
+    }
+  });
+
+  it("turns every dish, even 10 × size L, into a food.log the outbox accepts", () => {
+    for (const f of foods) {
+      const op = {
+        op: "food.log",
+        id: "6f1c2a0e-5b7d-4c1e-9a3b-2d4e6f8a0b1c",
+        loggedAt: "2026-11-02T05:00:00.000Z",
+        day: "2026-11-02",
+        foodId: f.id,
+        name: f.nameVi,
+        size: "L",
+        quantity: 10,
+        ...nutrientsFor(f, "L", 10),
+      };
+      expect(syncOpSchema.safeParse(op).success, f.id).toBe(true);
     }
   });
 
