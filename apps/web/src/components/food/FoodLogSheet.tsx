@@ -17,7 +17,7 @@ import { foodRecentQueryOptions, useFoodLog } from "../../data/food.ts";
 import { api } from "../../lib/api.ts";
 import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
 import { numberVi } from "../../lib/numbers.ts";
-import { useOnline } from "../../lib/online.ts";
+import { isOnline, useOnline } from "../../lib/online.ts";
 import { CheckIcon } from "../icons.tsx";
 import { ModalSheet } from "../ModalSheet.tsx";
 import { addedText, type UndoNote } from "./UndoToast.tsx";
@@ -252,6 +252,9 @@ function OwnDish({
   const [tried, setTried] = useState(false);
 
   const cleanName = name.normalize("NFC").trim();
+  // "pizza hải sản" sits among "Phở bò" and "Mì Quảng gà": a dish name starts with a capital.
+  const [head = "", ...tail] = cleanName;
+  const shownName = head.toLocaleUpperCase("vi") + tail.join("");
   const nameOk = cleanName.length >= 1 && cleanName.length <= 60;
   // "650", "1200" or "1.200": a dot only ever groups thousands here.
   const kcalText = kcal.trim();
@@ -275,7 +278,7 @@ function OwnDish({
     if (!nameOk || kcalN === null || !kcalOk || proteinN === null || !proteinOk || busy) return;
     onAdd({
       foodId: null,
-      name: cleanName,
+      name: shownName,
       size: null,
       quantity: 1,
       kcal: kcalN,
@@ -286,6 +289,32 @@ function OwnDish({
     });
   }
 
+  const errors: Record<string, string | null> = {
+    "own-food-name": tried && !nameOk ? "Nhập tên món, tối đa 60 ký tự." : null,
+    "own-food-kcal": tried && !kcalOk ? "Nhập calo là số nguyên từ 0 đến 3.000." : null,
+    "own-food-protein": tried && !proteinOk ? "Nhập đạm từ 0 đến 300 g, hoặc để trống." : null,
+  };
+  // Konsta's ListInput passes no aria props to its input: tie each error to its field here.
+  useEffect(() => {
+    for (const [id, error] of Object.entries(errors)) {
+      const input = document.getElementById(id);
+      if (!input) continue;
+      if (error) {
+        input.setAttribute("aria-invalid", "true");
+        input.setAttribute("aria-describedby", `${id}-error`);
+      } else {
+        input.removeAttribute("aria-invalid");
+        input.removeAttribute("aria-describedby");
+      }
+    }
+  });
+  /** The field's error, red under the field (Konsta's error slot), read out when it shows. */
+  const errorOf = (id: string) =>
+    errors[id] ? (
+      <span id={`${id}-error`} role="alert">
+        {errors[id]}
+      </span>
+    ) : undefined;
   const field = (e: { target: HTMLInputElement }) => e.target.value;
   return (
     <form noValidate onSubmit={onSubmit}>
@@ -302,6 +331,7 @@ function OwnDish({
           autoComplete="off"
           maxLength={60}
           value={name}
+          error={errorOf("own-food-name")}
           onChange={(e: { target: HTMLInputElement }) => setName(field(e))}
         />
         <ListInput
@@ -311,6 +341,7 @@ function OwnDish({
           inputMode="numeric"
           autoComplete="off"
           value={kcal}
+          error={errorOf("own-food-kcal")}
           onChange={(e: { target: HTMLInputElement }) => setKcal(field(e))}
         />
         <ListInput
@@ -321,14 +352,10 @@ function OwnDish({
           autoComplete="off"
           placeholder="Để trống nếu không biết"
           value={protein}
+          error={errorOf("own-food-protein")}
           onChange={(e: { target: HTMLInputElement }) => setProtein(field(e))}
         />
       </List>
-      <div className="space-y-1 px-4 text-[15px]">
-        {tried && !nameOk && <p role="alert">Nhập tên món, tối đa 60 ký tự.</p>}
-        {tried && !kcalOk && <p role="alert">Nhập calo là số nguyên từ 0 đến 3.000.</p>}
-        {tried && !proteinOk && <p role="alert">Nhập đạm từ 0 đến 300 g, hoặc để trống.</p>}
-      </div>
       <Block className="space-y-3">
         <Button large rounded type="submit" className="min-h-11" disabled={busy}>
           Thêm món
@@ -399,10 +426,12 @@ export function FoodLogSheet({
       const answer = await parseMeal(typed);
       picks = answer.items;
       fallback = answer.source === "search";
-    } catch {
-      // Offline, late or a server error: the same answer the server gives without AI.
+    } catch (err) {
+      // Offline, late or a server error: the same answer the server gives without AI. Offline,
+      // AI was never asked, so the note does not say it failed ("Cần mạng…" says why).
       picks = ready.guessFoods(typed);
-      fallback = true;
+      // A failed fetch (TypeError) is no network either, whatever the browser reports.
+      fallback = isOnline() && !(err instanceof TypeError);
     }
     if (mine !== ticket.current) return;
     setReading(false);

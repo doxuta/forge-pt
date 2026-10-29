@@ -445,6 +445,17 @@ it("reads a typed meal with AI and ticks what it picked", async () => {
   ]);
 });
 
+it("does not say AI failed when the fetch never left the phone", async () => {
+  openToday();
+  // The browser still says online, but the request fails like it does with no signal.
+  const sheet = await openSheet();
+  mockFetch({}); // every request fails from here on
+  typeMeal(sheet, "1 tô phở bò thêm trứng");
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đọc món" }));
+  expect(within(await candidate(sheet, "Phở bò")).getByRole("checkbox")).toBeChecked();
+  expect(within(sheet).queryByText(/^AI chưa đọc được/)).toBeNull();
+});
+
 it("falls back to the on-device search when AI cannot read the meal", async () => {
   for (const reply of [
     [503, { error: "http_error" }],
@@ -522,7 +533,13 @@ it("adds a dish that is not in the list exactly as typed", async () => {
   fireEvent.click(within(sheet).getByRole("button", { name: "Thêm món" }));
   expect(within(sheet).getByText("Nhập tên món, tối đa 60 ký tự.")).toBeInTheDocument();
   expect(within(sheet).getByText("Nhập calo là số nguyên từ 0 đến 3.000.")).toBeInTheDocument();
-  fireEvent.change(name, { target: { value: "  Cơm mẹ nấu " } });
+  // Each error sits under its own field and is tied to it.
+  expect(within(sheet).getByLabelText("Calo (kcal)")).toHaveAttribute("aria-invalid", "true");
+  expect(within(sheet).getByLabelText("Calo (kcal)")).toHaveAccessibleDescription(
+    "Nhập calo là số nguyên từ 0 đến 3.000.",
+  );
+  expect(within(sheet).getByLabelText("Đạm (g)")).not.toHaveAttribute("aria-invalid");
+  fireEvent.change(name, { target: { value: "  cơm mẹ nấu " } });
   fireEvent.change(kcal, { target: { value: "3500" } });
   fireEvent.change(protein, { target: { value: "abc" } });
   fireEvent.click(within(sheet).getByRole("button", { name: "Thêm món" }));
