@@ -309,11 +309,9 @@ it("opens each part on its own page with its own Lưu, sending the rest as saved
 
   renderAt("/cai-dat#phong-tap");
   const gym = within(await screen.findByRole("region", { name: "Phòng tập" }, SLOW));
-  for (const name of ["Lưu", "Chọn tất cả (phòng gym đủ máy)"])
-    expect(screen.getByRole("button", { name }), name).toHaveClass("rounded-full");
-  expect(gym.getByRole("button", { name: "Chọn tất cả (phòng gym đủ máy)" })).toHaveClass(
-    "min-h-11",
-  );
+  // The ✓ in the top bar is the page's one prominent button; "Chọn tất cả" is a row of the list.
+  expect(screen.getByRole("button", { name: "Lưu" })).toHaveClass("rounded-full", "bg-tint");
+  expect(gym.getByRole("button", { name: "Chọn tất cả (phòng gym đủ máy)" })).toBeInTheDocument();
 });
 
 it("opens the plan page from #ke-hoach, the link on Hôm nay", async () => {
@@ -335,13 +333,12 @@ it("keeps Lưu in the page, and says why it is off", async () => {
   mockSettings();
   renderAt("/cai-dat#phong-tap");
   const save = await screen.findByRole("button", { name: "Lưu" }, SLOW);
-  const bar = save.parentElement as HTMLElement;
-  // No sticky glass bar over the tab bar any more: Cài đặt is pushed, with no tab bar.
-  expect(bar.className).not.toContain("sticky");
+  // In the top bar of the pushed page, not a bar over the content.
+  expect(save.closest(".k-navbar")).not.toBeNull();
   const gym = within(screen.getByRole("region", { name: "Phòng tập" }));
   fireEvent.click(gym.getByRole("checkbox", { name: /Thanh đòn/ }));
   expect(save).toBeDisabled();
-  expect(within(bar).getByRole("status")).toHaveTextContent(
+  expect(screen.getByRole("status")).toHaveTextContent(
     "Chọn ít nhất một dụng cụ ở Phòng tập để lưu.",
   );
 });

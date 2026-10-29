@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Block, List } from "konsta/react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { failureText, putJson } from "../../lib/api.ts";
 import { type IfThen, type IfThenPlans, plansQueryOptions } from "../IfThenCard.tsx";
 import { CheckIcon } from "../icons.tsx";
@@ -28,9 +28,10 @@ function toPlan(p: Pair): IfThen | null | undefined {
  */
 export function IfThenForm({ titled = true }: { titled?: boolean }) {
   const { data, isError } = useQuery(plansQueryOptions);
-  if (data && !titled) return <PlanFields saved={data} titled={false} />;
+  // The ✓ of the page's bar belongs to the form below it, which hands it up.
+  const [save, setSave] = useState<ReactNode>(null);
   const body = data ? (
-    <PlanFields saved={data} titled />
+    <PlanFields saved={data} onSave={titled ? undefined : setSave} />
   ) : isError ? (
     <Block>Không tải được kế hoạch. Cần mạng để đổi kế hoạch.</Block>
   ) : (
@@ -38,8 +39,10 @@ export function IfThenForm({ titled = true }: { titled?: boolean }) {
   );
   if (!titled)
     return (
-      <TabPage title="Kế hoạch “nếu… thì…”" back>
-        {body}
+      <TabPage title="Kế hoạch “nếu… thì…”" back save={save ?? undefined}>
+        <section id="ke-hoach" aria-label="Kế hoạch “nếu… thì…”">
+          {body}
+        </section>
       </TabPage>
     );
   return (
@@ -49,7 +52,14 @@ export function IfThenForm({ titled = true }: { titled?: boolean }) {
   );
 }
 
-function PlanFields({ saved, titled }: { saved: IfThenPlans; titled: boolean }) {
+function PlanFields({
+  saved,
+  onSave,
+}: {
+  saved: IfThenPlans;
+  /** Receives the page's ✓ button; absent when the form has no bar of its own. */
+  onSave?: (button: ReactNode) => void;
+}) {
   const queryClient = useQueryClient();
   const [action, setAction] = useState(toPair(saved.action));
   const [coping, setCoping] = useState(toPair(saved.coping));
@@ -70,6 +80,20 @@ function PlanFields({ saved, titled }: { saved: IfThenPlans; titled: boolean }) 
     setDirty(true);
     setStatus("idle");
   };
+
+  useEffect(() => {
+    onSave?.(
+      <GlassButton
+        prominent
+        type="submit"
+        form="ke-hoach-form"
+        aria-label="Lưu kế hoạch"
+        disabled={status === "busy"}
+      >
+        <CheckIcon />
+      </GlassButton>,
+    );
+  }, [onSave, status]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -93,7 +117,7 @@ function PlanFields({ saved, titled }: { saved: IfThenPlans; titled: boolean }) 
     }
   }
 
-  const form = (
+  return (
     <form id="ke-hoach-form" onSubmit={onSubmit}>
       <Pairs
         legend="Kế hoạch chính"
@@ -120,27 +144,6 @@ function PlanFields({ saved, titled }: { saved: IfThenPlans; titled: boolean }) 
         <WhySheet reasons={[{ ruleId: "habit.if_then" }]} onClose={() => setWhyOpen(false)} />
       )}
     </form>
-  );
-  // The settings page owns its bar: the ✓ saves, as in every pushed form.
-  if (titled) return form;
-  return (
-    <TabPage
-      title="Kế hoạch “nếu… thì…”"
-      back
-      save={
-        <GlassButton
-          prominent
-          type="submit"
-          form="ke-hoach-form"
-          aria-label="Lưu kế hoạch"
-          disabled={status === "busy"}
-        >
-          <CheckIcon />
-        </GlassButton>
-      }
-    >
-      {form}
-    </TabPage>
   );
 }
 

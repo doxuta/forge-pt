@@ -11,15 +11,15 @@ import {
 } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
-import { Block, Button, List, ListInput } from "konsta/react";
+import { Block, Button, List, ListButton, ListInput } from "konsta/react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { foodRecentQueryOptions, useFoodLog } from "../../data/food.ts";
 import { api } from "../../lib/api.ts";
 import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
 import { numberVi } from "../../lib/numbers.ts";
 import { isOnline, useOnline } from "../../lib/online.ts";
-import { CheckIcon } from "../icons.tsx";
-import { ModalSheet, SheetTitle } from "../ModalSheet.tsx";
+import { CheckIcon, MicIcon } from "../icons.tsx";
+import { ModalSheet, SHEET_LIST, SheetTitle } from "../ModalSheet.tsx";
 import { addedText, type UndoNote } from "./UndoToast.tsx";
 
 type Store = typeof import("@forge/content/foods");
@@ -68,7 +68,7 @@ const FALLBACK_NOTE =
 // The request never reached the server (weak signal): the guesses are ticked, so say what they are.
 const NOT_SENT_NOTE =
   "Không gửi được cho AI. Đây là các món tìm theo chữ bạn gõ, kiểm tra lại trước khi thêm.";
-const NOTHING_NOTE = "Không thấy món nào khớp. Thử gõ tên khác, hoặc bấm Tự nhập.";
+const NOTHING_NOTE = "Không thấy món nào khớp. Thử gõ tên khác, hoặc bấm Tự nhập món.";
 const ESTIMATE_NOTE =
   "Số calo của món là ước tính. Món chưa kiểm chứng có thể lệch khoảng ±35%, món đã kiểm chứng khoảng ±20%.";
 
@@ -107,25 +107,19 @@ const lineOf = (c: Candidate): RecentFood => ({
   estimate: !c.food.verified,
 });
 
-/** "1 tô · khoảng 500 g" for one serving of the chosen size (ml for drinks); just "1 tô" under Ẩn số. */
-function servingOf(c: Candidate, hidden: boolean): string {
-  if (hidden) return c.food.serving;
-  const amount = Math.round((c.food.grams * c.food.sizes[c.size]) / 10) * 10;
-  return `${c.food.serving} · khoảng ${numberVi(amount)} ${c.food.category === "do-uong" ? "ml" : "g"}`;
+/** "1 tô · 485 kcal · 29 g đạm": one serving of the chosen size, as one line. The estimate lives in the footer. */
+function numbersOf(c: Candidate, hidden: boolean): string {
+  const line = lineOf(c);
+  const kcal = `${shown(numberVi(line.kcal), hidden)} kcal`;
+  return `${c.food.serving} · ${kcal} · ${shown(numberVi(Math.round(line.proteinG)), hidden)} g đạm`;
 }
 
-/** "≈ 485 kcal · 29 g đạm" for the line as set. */
-function numbersOf(line: RecentFood, hidden: boolean): string {
-  const kcal = `${line.estimate && !hidden ? "≈ " : ""}${shown(numberVi(line.kcal), hidden)} kcal`;
-  return `${kcal} · ${shown(numberVi(Math.round(line.proteinG)), hidden)} g đạm`;
-}
-
-/** A "Món quen" chip's second line: "M · ≈ 485 kcal", "M × 2 · …", or "650 kcal" typed in. */
+/** A "Món quen" chip's second line: "M · 485 kcal", "M × 2 · …", or "650 kcal" typed in. */
 function chipDetail(chip: RecentFood, hidden: boolean): string {
   const size = chip.size
     ? `${chip.size}${chip.quantity === 1 ? "" : ` × ${numberVi(chip.quantity)}`} · `
     : "";
-  return `${size}${chip.estimate && !hidden ? "≈ " : ""}${shown(numberVi(chip.kcal), hidden)} kcal`;
+  return `${size}${shown(numberVi(chip.kcal), hidden)} kcal`;
 }
 
 const SEGMENT =
@@ -167,8 +161,7 @@ function CandidateRow({
             <span id={nameId} className="block t-body">
               {c.food.nameVi}
             </span>
-            <span className="block t-sub text-text-2">{servingOf(c, hidden)}</span>
-            <span className="block t-sub text-text-2">{numbersOf(lineOf(c), hidden)}</span>
+            <span className="block t-sub text-text-2">{numbersOf(c, hidden)}</span>
           </span>
           {c.checked && <CheckIcon className="mt-0.5 size-5 shrink-0 text-ink" />}
         </label>
@@ -318,7 +311,7 @@ function OwnDish({
         Số calo và đạm là của cả phần bạn ăn, ghi đúng như bạn gõ.
       </p>
       {/* A white card on the grey sheet, as Health's Add Data. */}
-      <List strong inset colors={{ strongBgIos: "bg-sheet-card" }}>
+      <List strong inset colors={SHEET_LIST}>
         <ListInput
           inputId="own-food-name"
           label={<label htmlFor="own-food-name">Tên món</label>}
@@ -469,7 +462,6 @@ export function FoodLogSheet({
   const ticked = candidates.filter((c) => c.checked);
   const tickedLines = ticked.map(lineOf);
   const total = tickedLines.reduce((sum, line) => sum + line.kcal, 0);
-  const approx = tickedLines.some((line) => line.estimate) && !hidden;
   // Keys stay put while a row's size changes; the same dish twice (two sizes from AI) gets #1.
   const seen = new Map<string, number>();
   const keys = candidates.map((c) => {
@@ -522,10 +514,11 @@ export function FoodLogSheet({
                 </section>
               )}
               <form className="px-4 pt-4" onSubmit={onSubmit}>
-                <label htmlFor={inputId} className="block t-sub font-semibold">
+                <label htmlFor={inputId} className="sr-only">
                   Bạn đã ăn gì?
                 </label>
-                <div className="mt-2 flex items-center gap-2">
+                {/* A capsule on the sheet, as Health's search field; "Đọc món" is the mic inside it. */}
+                <div className="flex min-h-11 items-center gap-2 rounded-full bg-fill-3 pr-1.5 pl-4">
                   <input
                     id={inputId}
                     type="text"
@@ -535,19 +528,18 @@ export function FoodLogSheet({
                     placeholder="Ví dụ: 1 tô phở bò thêm trứng"
                     value={text}
                     onChange={(e) => onType(e.target.value)}
-                    className="min-h-11 min-w-0 flex-1 rounded-xl bg-card-2 px-3 t-body outline-none focus:ring-2 focus:ring-ink"
+                    className="min-h-11 min-w-0 flex-1 bg-transparent t-body outline-none placeholder:text-text-3"
                   />
                   {/* Only once there is text: the placeholder keeps the whole width. */}
                   {user.aiEnabled && text.trim() !== "" && (
-                    <Button
-                      rounded
-                      inline
+                    <button
                       type="submit"
-                      className="min-h-11 shrink-0 px-4"
+                      aria-label="Đọc món"
                       disabled={!canRead}
+                      className="glass flex size-8 shrink-0 items-center justify-center rounded-full text-text-2 disabled:opacity-40 [&_svg]:size-[18px]"
                     >
-                      Đọc món
-                    </Button>
+                      <MicIcon />
+                    </button>
                   )}
                 </div>
                 {user.aiEnabled && !online && (
@@ -561,36 +553,30 @@ export function FoodLogSheet({
                   <p role="alert">Không mở được danh sách món. Bạn vẫn có thể tự nhập.</p>
                 )}
               </div>
-              {candidates.length > 0 && (
-                <ul
-                  aria-label="Món tìm được"
-                  className="mx-4 mt-2 overflow-hidden rounded-3xl bg-sheet-card"
-                >
-                  {candidates.map((c, i) => (
-                    <CandidateRow
-                      key={keys[i]}
-                      rowKey={keys[i] ?? String(i)}
-                      c={c}
-                      hidden={hidden}
-                      onChange={(change) =>
-                        setCandidates((prev) =>
-                          prev.map((x, j) => (j === i ? { ...x, ...change } : x)),
-                        )
-                      }
-                    />
-                  ))}
-                </ul>
-              )}
-              <p className="px-4 pt-4 t-sub">
-                Không thấy món?{" "}
-                <button
-                  type="button"
-                  className="min-h-11 font-semibold text-ink"
-                  onClick={() => setOwn(true)}
-                >
-                  Tự nhập
-                </button>
-              </p>
+              <ul
+                aria-label="Món tìm được"
+                className="mx-4 mt-2 overflow-hidden rounded-3xl bg-sheet-card"
+              >
+                {candidates.map((c, i) => (
+                  <CandidateRow
+                    key={keys[i]}
+                    rowKey={keys[i] ?? String(i)}
+                    c={c}
+                    hidden={hidden}
+                    onChange={(change) =>
+                      setCandidates((prev) =>
+                        prev.map((x, j) => (j === i ? { ...x, ...change } : x)),
+                      )
+                    }
+                  />
+                ))}
+                {/* The way out when the list has no such dish: the last row of the same card. */}
+                <li className={candidates.length > 0 ? "border-t border-separator" : ""}>
+                  <List strong inset colors={SHEET_LIST} className="m-0! rounded-none!">
+                    <ListButton onClick={() => setOwn(true)}>Tự nhập món…</ListButton>
+                  </List>
+                </li>
+              </ul>
               <p className="px-4 pt-2 t-foot text-text-2">{ESTIMATE_NOTE}</p>
             </>
           )}
@@ -610,7 +596,7 @@ export function FoodLogSheet({
               disabled={busy}
               onClick={() => void log(tickedLines)}
             >
-              {`Thêm ${ticked.length} món · ${approx ? "≈ " : ""}${shown(numberVi(total), hidden)} kcal`}
+              {`Thêm ${ticked.length} món · ${shown(numberVi(total), hidden)} kcal`}
             </Button>
           </div>
         )}

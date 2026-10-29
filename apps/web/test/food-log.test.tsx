@@ -147,11 +147,11 @@ it("rings today's calories and protein against the targets and says what is left
   openToday({ "/api/food/today": [200, todayOf(items)] });
   const card = await ringsCard();
   // 679 + 600 kcal, a store estimate among them; 40,6 + 25 g of protein shown as 66.
-  expect(await within(card).findByText("≈ 1.279")).toBeInTheDocument();
-  expect(within(card).getByText("/2.360 kcal")).toBeInTheDocument();
+  expect(await within(card).findByText("1.279")).toBeInTheDocument();
+  expect(within(card).getByText("/ 2.360 kcal")).toBeInTheDocument();
   expect(within(card).getByText("Còn 1.081 kcal")).toBeInTheDocument();
-  expect(within(card).getByText("≈ 66")).toBeInTheDocument();
-  expect(within(card).getByText("/160 g")).toBeInTheDocument();
+  expect(within(card).getByText("66")).toBeInTheDocument();
+  expect(within(card).getByText("/ 160 g")).toBeInTheDocument();
   expect(within(card).getByText("Còn 94 g đạm")).toBeInTheDocument();
 
   const kcal = within(card).getByRole("progressbar", { name: "Calo hôm nay" });
@@ -166,7 +166,7 @@ it("rings today's calories and protein against the targets and says what is left
   expect(fillOf(protein)).toBe("41.3%");
 });
 
-it("draws no bar before the first bite and no ≈ for typed-in numbers", async () => {
+it("draws no bar before the first bite and no for typed-in numbers", async () => {
   openToday();
   const card = await ringsCard();
   expect(await within(card).findByText("Còn 2.360 kcal")).toBeInTheDocument();
@@ -255,7 +255,7 @@ it("keeps the card offline with today's saved targets, and a dash without them",
   renderAt("/");
   card = await ringsCard();
   expect(await within(card).findByText("Chỉ tiêu sẽ hiện khi có mạng.")).toBeInTheDocument();
-  expect(within(card).getByText("/— kcal")).toBeInTheDocument();
+  expect(within(card).getByText("/ — kcal")).toBeInTheDocument();
   // No log button in the card: the + in the top bar is the one way in.
   expect(within(card).queryByRole("button", { name: "Ghi bữa ăn" })).toBeNull();
 });
@@ -285,7 +285,7 @@ it("logs a Món quen dish in two taps and takes it back with Hoàn tác", async 
     day: TODAY,
   });
   const card = await ringsCard();
-  expect(await within(card).findByText("≈ 485")).toBeInTheDocument();
+  expect(await within(card).findByText("485")).toBeInTheDocument();
   expect(within(card).getByText("Còn 1.875 kcal")).toBeInTheDocument();
   expect(await within(await mealsCard()).findByText("Phở bò")).toBeInTheDocument();
 
@@ -315,7 +315,7 @@ it("counts a dish logged while today's list is still on its way", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   // The first answer read the outbox before the dish was queued: it must not be the last word.
   release();
-  expect(await within(await ringsCard()).findByText("≈ 485")).toBeInTheDocument();
+  expect(await within(await ringsCard()).findByText("485")).toBeInTheDocument();
 });
 
 it("finds a dish as it is typed, with its size and servings, and adds it", async () => {
@@ -323,8 +323,7 @@ it("finds a dish as it is typed, with its size and servings, and adds it", async
   const sheet = await openSheet();
   typeMeal(sheet, "pho bo");
   const pho = await candidate(sheet, "Phở bò");
-  expect(within(pho).getByText("1 tô · khoảng 500 g")).toBeInTheDocument();
-  expect(within(pho).getByText("≈ 485 kcal · 29 g đạm")).toBeInTheDocument();
+  expect(within(pho).getByText("1 tô · 485 kcal · 29 g đạm")).toBeInTheDocument();
   expect(within(pho).getByRole("checkbox", { name: "Phở bò" })).not.toBeChecked();
   // Nothing ticked yet: nothing to add, and the portion controls wait for a tick.
   expect(within(sheet).queryByRole("button", { name: /^Thêm \d/ })).toBeNull();
@@ -336,8 +335,7 @@ it("finds a dish as it is typed, with its size and servings, and adds it", async
   fireEvent.click(within(pho).getByRole("button", { name: "Thêm nửa phần" }));
   fireEvent.click(within(pho).getByRole("button", { name: "Thêm nửa phần" }));
   expect(within(pho).getByRole("checkbox", { name: "Phở bò" })).toBeChecked();
-  expect(within(pho).getByText("1 tô · khoảng 700 g")).toBeInTheDocument();
-  expect(within(pho).getByText("≈ 1.358 kcal · 81 g đạm")).toBeInTheDocument();
+  expect(within(pho).getByText("1 tô · 1.358 kcal · 81 g đạm")).toBeInTheDocument();
   for (const control of [
     ...within(pho).getAllByRole("button"),
     ...within(pho)
@@ -346,7 +344,7 @@ it("finds a dish as it is typed, with its size and servings, and adds it", async
   ])
     expect(control.className).toMatch(/min-h-11/);
 
-  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm 1 món · ≈ 1.358 kcal" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm 1 món · 1.358 kcal" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(await screen.findByRole("status")).toHaveTextContent("Đã thêm Phở bò, khoảng 1.358 kcal.");
   expect(await queued()).toEqual([
@@ -371,7 +369,7 @@ it("keeps the ticked dishes while the next one is typed", async () => {
   expect(within(tea).getByRole("checkbox")).not.toBeChecked();
   expect(within(await candidate(sheet, "Phở bò")).getByRole("checkbox")).toBeChecked();
   fireEvent.click(within(tea).getByRole("checkbox"));
-  fireEvent.click(within(sheet).getByRole("button", { name: /^Thêm 2 món · ≈ / }));
+  fireEvent.click(within(sheet).getByRole("button", { name: /^Thêm 2 món · / }));
   await waitFor(async () =>
     expect((await queued()).map((op) => op.op === "food.log" && op.foodId)).toEqual([
       "pho-bo",
@@ -438,7 +436,7 @@ it("reads a typed meal with AI and ticks what it picked", async () => {
   expect(within(await candidate(sheet, "Phở bò")).getByRole("checkbox")).toBeChecked();
   expect(within(sheet).queryByText("Đang đọc món…")).toBeNull();
   // 485 + 75 kcal
-  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm 2 món · ≈ 560 kcal" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm 2 món · 560 kcal" }));
   expect(await screen.findByRole("status")).toHaveTextContent("Đã thêm 2 món, khoảng 560 kcal.");
   expect((await queued()).map((op) => op.op === "food.log" && op.foodId)).toEqual([
     "pho-bo",
@@ -520,20 +518,20 @@ it("logs offline: search and Tự nhập still work, the AI button waits for the
   typeMeal(sheet, "ca phe sua da");
   expect(within(sheet).getByRole("button", { name: "Đọc món" })).toBeDisabled();
   fireEvent.click(within(await candidate(sheet, "Cà phê sữa đá")).getByRole("checkbox"));
-  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm 1 món · ≈ 130 kcal" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm 1 món · 130 kcal" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   // Queued for the network, and counted at once.
   expect(await queued()).toEqual([
     expect.objectContaining({ op: "food.log", foodId: "ca-phe-sua-da" }),
   ]);
-  expect(await within(await ringsCard()).findByText("≈ 130")).toBeInTheDocument();
+  expect(await within(await ringsCard()).findByText("130")).toBeInTheDocument();
   expect(await within(await mealsCard()).findByText("Cà phê sữa đá")).toBeInTheDocument();
 });
 
 it("adds a dish that is not in the list exactly as typed", async () => {
   openToday();
   const sheet = await openSheet();
-  fireEvent.click(within(sheet).getByRole("button", { name: "Tự nhập" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Tự nhập món…" }));
   const name = within(sheet).getByLabelText("Tên món");
   const kcal = within(sheet).getByLabelText("Calo (kcal)");
   const protein = within(sheet).getByLabelText("Đạm (g)");
@@ -577,7 +575,7 @@ it("adds a dish that is not in the list exactly as typed", async () => {
 it("reads calories typed the Vietnamese way, with a dot between the thousands", async () => {
   openToday();
   const sheet = await openSheet();
-  fireEvent.click(within(sheet).getByRole("button", { name: "Tự nhập" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Tự nhập món…" }));
   fireEvent.change(within(sheet).getByLabelText("Tên món"), { target: { value: "Lẩu nhà" } });
   fireEvent.change(within(sheet).getByLabelText("Calo (kcal)"), { target: { value: "1.200" } });
   fireEvent.click(within(sheet).getByRole("button", { name: "Thêm món" }));
@@ -621,7 +619,7 @@ it("lists today's dishes by meal and deletes one with Hoàn tác", async () => {
     (await within(meals).findAllByRole("heading", { level: 3 })).map((h) => h.textContent),
   ).toEqual(["Bữa sáng", "Bữa trưa", "Bữa chiều", "Bữa tối"]);
   const phoRow = within(meals).getByRole("button", { name: /^Phở bò/ });
-  expect(phoRow).toHaveTextContent("L × 1 · ≈ 679 kcal · 41 g đạm");
+  expect(phoRow).toHaveTextContent("L × 1 · 679 kcal · 41 g đạm");
   expect(within(meals).getByRole("button", { name: /^Cơm nhà/ })).toHaveTextContent(
     "600 kcal · 25 g đạm",
   );
@@ -665,7 +663,7 @@ it("groups today's dishes by meal with each meal's calories, no colour per meal"
       .map((b) => b.textContent),
   ).toHaveLength(3);
   // Each meal's calories in its header row, in secondary text; no share bar, no tinted bubbles.
-  expect(within(meals).getByText(/^≈ \d[\d.]* kcal$/, { selector: "span" })).toBeInTheDocument();
+  expect(within(meals).getAllByText(/^\d[\d.]* kcal$/, { selector: "span" }).length).toBeGreaterThan(0);
   expect(meals.innerHTML).not.toMatch(/bg-(kcal|protein|workout|streak|nutrition|training)/);
   expect(dishIcon("Phở bò")).toBe(BowlIcon);
   expect(dishIcon("Cà phê sữa đá")).toBe(CupIcon);
@@ -718,7 +716,7 @@ it("counts dishes still waiting to be sent, but none the server refused", async 
   expect(within(meals).queryByText("Bánh mì thịt")).toBeNull();
   expect(within(meals).queryByText("Xôi gà")).toBeNull();
   // A store dish waiting on this device is an estimate like any other.
-  expect(within(await ringsCard()).getByText("≈ 485")).toBeInTheDocument();
+  expect(within(await ringsCard()).getByText("485")).toBeInTheDocument();
 });
 
 it("hides a dish whose delete is still waiting to be sent", async () => {

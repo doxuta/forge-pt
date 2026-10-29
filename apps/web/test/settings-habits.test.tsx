@@ -151,7 +151,7 @@ it("explains the plan and reports a refused save", async () => {
   const action = within(screen.getByRole("group", { name: "Kế hoạch chính" }));
   fireEvent.change(action.getByLabelText("Nếu"), { target: { value: "a" } });
   fireEvent.change(action.getByLabelText("thì"), { target: { value: "." } });
-  fireEvent.click(section.getByRole("button", { name: "Lưu kế hoạch" }));
+  fireEvent.click(screen.getByRole("button", { name: "Lưu kế hoạch" }));
   expect(
     await screen.findByText("Không lưu được. Thông tin chưa hợp lệ, kiểm tra lại rồi thử lại."),
   ).toBeInTheDocument();
