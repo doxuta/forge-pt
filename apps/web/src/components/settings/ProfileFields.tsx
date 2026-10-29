@@ -9,6 +9,7 @@ import {
   parseBirthYear,
   parseHeightCm,
   SEX_OPTIONS,
+  WEIGHT_ERROR,
 } from "../../lib/onboarding.ts";
 import { Choice } from "../onboarding/Choice.tsx";
 import { ddmm } from "../WaistSheet.tsx";
@@ -40,8 +41,6 @@ export function parseStartKg(text: string): number | null {
   const kg = parseKg(text);
   return kg !== null && isPlausibleWeight(kg) ? kg : null;
 }
-
-export const WEIGHT_ERROR = "Nhập số kg từ 30 đến 250, ví dụ 62,5";
 
 /** The body PUT /api/profile takes, or null with the labels of the fields in the way. */
 export function readBody(t: BodyText): { body: Body | null; bad: string[] } {
@@ -152,7 +151,7 @@ export function ProfileFields({
 
 /** How the start weight differs from the daily weigh-ins, in one line under its field. */
 export const START_WEIGHT_NOTE =
-  "Chỉ dùng khi chưa có lần cân nào. Cân hằng ngày thì bấm “Nhập cân nặng hôm nay” bên dưới.";
+  "Chỉ dùng khi chưa có lần cân nào. Cân mỗi ngày thì nhập ở nút “cân nặng hôm nay” bên dưới.";
 
 const kgText = (kg: number) => formatNumberVi(Math.round(kg * 10) / 10);
 

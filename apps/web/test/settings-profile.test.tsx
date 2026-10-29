@@ -151,7 +151,7 @@ it("edits the start weight with a decimal comma, apart from the weigh-ins", asyn
   // One line says which number is which.
   expect(
     hoSo.getByText(
-      "Chỉ dùng khi chưa có lần cân nào. Cân hằng ngày thì bấm “Nhập cân nặng hôm nay” bên dưới.",
+      "Chỉ dùng khi chưa có lần cân nào. Cân mỗi ngày thì nhập ở nút “cân nặng hôm nay” bên dưới.",
     ),
   ).toBeInTheDocument();
   expect(hoSo.getByRole("button", { name: "Nhập cân nặng hôm nay" })).toBeInTheDocument();

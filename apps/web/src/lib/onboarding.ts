@@ -126,6 +126,7 @@ export const JOB_OPTIONS = [
 ] as const;
 
 export const HEIGHT_ERROR = "Nhập số từ 100 đến 250";
+export const WEIGHT_ERROR = "Nhập số kg từ 30 đến 250, ví dụ 62,5";
 
 /** A typed height; null outside PUT /api/profile's 100–250 cm, where the energy formulas stay sane. */
 export function parseHeightCm(text: string): number | null {

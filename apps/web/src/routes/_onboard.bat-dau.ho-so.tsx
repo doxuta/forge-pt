@@ -13,6 +13,7 @@ import {
   readDraft,
   SEX_OPTIONS,
   saveDraft,
+  WEIGHT_ERROR,
 } from "../lib/onboarding.ts";
 
 export const Route = createFileRoute("/_onboard/bat-dau/ho-so")({ component: BodyStep });
@@ -74,12 +75,7 @@ function BodyStep() {
         <Choice legend="Giới tính" name="sex" options={SEX_OPTIONS} value={sex} onChange={setSex} />
         <List strong inset>
           {input("height", "Chiều cao (cm)", heightCm !== null, HEIGHT_ERROR)}
-          {input(
-            "weight",
-            "Cân nặng (kg)",
-            weightKg !== null,
-            "Nhập số kg từ 30 đến 250, ví dụ 62,5",
-          )}
+          {input("weight", "Cân nặng (kg)", weightKg !== null, WEIGHT_ERROR)}
           {input("waist", "Vòng eo (cm)", waistCm !== null, CM_ERROR)}
           {input("neck", "Vòng cổ (cm, không bắt buộc)", neckOk, CM_ERROR)}
         </List>
