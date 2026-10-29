@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   addDays,
+  bodyChangeRecord,
   currentWeight,
   daysBetween,
   type EnergyContext,
@@ -8,6 +9,7 @@ import {
   goalChangeRecord,
   huberSlope,
   type IntakeAnswer,
+  learnedMaintenance,
   maintenancePrior,
   needsGoalChange,
   startRecord,
@@ -604,6 +606,40 @@ it("detects a goal or rate change against the latest snapshot", () => {
   const rs = [startRecord(A, DAY0)];
   expect(needsGoalChange(rs, A)).toBe(false);
   expect(needsGoalChange(rs, { ...A, ratePctPerWeek: 0.7 })).toBe(true);
+});
+it("restarts from an edited body as a start today, and a goal change that day keeps the new E", () => {
+  const day = "2026-11-04";
+  const taller = { ...A, heightCm: 185 };
+  const rs = [startRecord(A, DAY0)];
+  const body = bodyChangeRecord(rs, taller, day);
+  expect(body).toEqual({
+    ...startRecord(taller, day),
+    kind: "goal_change",
+    prevTargetKcal: 2360,
+  });
+  const recomp = { ...taller, goal: "recomp" as const, ratePctPerWeek: 0 };
+  // Merged into the body row: E is the body edit's E0, prev T the one before both changes.
+  expect(goalChangeRecord([...rs, body], recomp, day)).toEqual({
+    ...goalChangeRecord(rs, recomp, day),
+    targetKcal: startRecord(recomp, day).targetKcal,
+    maintenanceKcal: body.maintenanceKcal,
+  });
+});
+it("counts E as learned only after a live full weekly evaluation", () => {
+  const rs = simulate(2500, M.slice(0, 3)); // calibrating, calibrating, adjusted on 11-23
+  expect(rs.map((r) => r.status)).toEqual([
+    "calibrating",
+    "calibrating",
+    "calibrating",
+    "adjusted",
+  ]);
+  expect(learnedMaintenance(rs.slice(0, 3))).toBe(false);
+  expect(learnedMaintenance(rs)).toBe(true);
+  expect(learnedMaintenance(rs.map((r, i) => (i === 3 ? { ...r, undone: true } : r)))).toBe(false);
+  // A goal change starts a new epoch, but E is still the learned one.
+  expect(
+    learnedMaintenance([...rs, goalChangeRecord(rs, { ...A, goal: "recomp" }, "2026-11-25")]),
+  ).toBe(true);
 });
 it("builds today's view with reasons in order", () => {
   const v = targetsView({ records: [startRecord(A, DAY0)], ctx: A, today: DAY0 });

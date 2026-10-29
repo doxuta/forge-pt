@@ -181,17 +181,23 @@ export function needsGoalChange(records: readonly TargetRecord[], ctx: EnergyCon
   return !!last && (last.goal !== ctx.goal || last.ratePctPerWeek !== ctx.ratePctPerWeek);
 }
 
+/** The row in force before today's changes: two changes on one day merge into one row. */
+function beforeToday(records: readonly TargetRecord[], today: string): TargetRecord | undefined {
+  const rows = live(records);
+  const last = rows.at(-1);
+  return last?.kind === "goal_change" && last.effectiveFrom === today ? rows.at(-2) : last;
+}
+
 /** New goal or rate: keeps E, jumps without the ±150 step, recalibrates from today. */
 export function goalChangeRecord(
   records: readonly TargetRecord[],
   ctx: EnergyContext,
   today: string,
 ): TargetRecord {
-  // Two changes on one day merge into one row: measure against the row before today's change.
-  const rows = live(records);
-  const sameDay = rows.at(-1)?.kind === "goal_change" && rows.at(-1)?.effectiveFrom === today;
-  const prev = (sameDay ? rows.at(-2) : rows.at(-1)) ?? startRecord(ctx, today);
-  const e = prev.maintenanceKcal;
+  const prev = beforeToday(records, today) ?? startRecord(ctx, today);
+  // E of the newest row: a goal change copies E, so it is prev's, unless a body edit earlier
+  // today restarted E from the formula (bodyChangeRecord).
+  const e = (lastLive(records) ?? prev).maintenanceKcal;
   const b = balanceKcal(effectiveRate(ctx), ctx.weightKg);
   const c = clampTarget(e + b, {
     maintenanceKcal: e,
@@ -213,6 +219,31 @@ export function goalChangeRecord(
     ratePctPerWeek: ctx.ratePctPerWeek,
     inputs: { readyFrom: mondayOnOrAfter(addDays(today, 21)), weightKg: ctx.weightKg },
     undone: false,
+  };
+}
+
+/** E came from the weight trend at least once: a live weekly row ran the full evaluation. */
+export function learnedMaintenance(records: readonly TargetRecord[]): boolean {
+  return live(records).some(
+    (r) =>
+      r.kind === "weekly" &&
+      (r.status === "adjusted" || r.status === "on_track" || r.status === "recheck"),
+  );
+}
+
+/**
+ * A corrected sex, age, height or job while E is still the formula's (no learnedMaintenance): the
+ * start rule again from today, filed as a goal change (no ±150 step, a new calibration).
+ */
+export function bodyChangeRecord(
+  records: readonly TargetRecord[],
+  ctx: EnergyContext,
+  today: string,
+): TargetRecord {
+  return {
+    ...startRecord(ctx, today),
+    kind: "goal_change",
+    prevTargetKcal: beforeToday(records, today)?.targetKcal ?? null,
   };
 }
 

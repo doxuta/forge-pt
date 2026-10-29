@@ -185,6 +185,90 @@ describe("GET /api/targets/today", () => {
   });
 });
 
+describe("PUT /api/profile, body edits (Cài đặt › Hồ sơ)", () => {
+  const gainer = { ...USER_A, goal: "gain", ratePctPerWeek: 0.25 };
+  const goalChanges = async (db: Env["db"], userId: string) =>
+    (await targetRows(db, userId)).filter((r) => r.kind === "goal_change");
+  /** Day one of a new member with `profile`: what a restart from that body must show. */
+  const freshStart = async (profile: object, at = START) =>
+    targets(await (await member(at, profile)).u.get(TODAY));
+
+  it("restarts a formula-only target from an edited height, job, sex or birth year the same day", async () => {
+    const { db, u } = await member(START, gainer);
+    const before = await targets(await u.get(TODAY));
+    const taller = { ...gainer, heightCm: 185 };
+    await u.put("/api/profile", taller);
+    const after = await targets(await u.get(TODAY));
+    expect(after.targetKcal).toBeGreaterThan(before.targetKcal);
+    expect(after).toEqual(await freshStart(taller));
+
+    // A second edit the same day lands on the same row.
+    const busier = { ...taller, jobActivity: "moderate", sex: "female", birthYear: 1990 };
+    await u.put("/api/profile", busier);
+    expect(await targets(await u.get(TODAY))).toEqual(await freshStart(busier));
+    const changes = await goalChanges(db, u.userId);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({
+      effectiveFrom: "2026-11-02",
+      prevTargetKcal: before.targetKcal,
+    });
+  });
+
+  it("writes no row for a save that keeps the body, even across a new year", async () => {
+    const at = new Date("2026-12-31T01:00:00Z");
+    const { db, clock, u } = await member(at, gainer);
+    const before = await targets(await u.get(TODAY));
+    // Lưu sends the whole profile; the age moves from 30 to 31 on 1 January (Vietnam time).
+    clock.now = new Date("2027-01-01T01:00:00Z");
+    await u.put("/api/profile", { ...gainer, gymHasAc: true, preferredTime: "18:30" });
+    const after = await targets(await u.get(TODAY));
+    expect(await goalChanges(db, u.userId)).toEqual([]);
+    expect(after.reasons).toContainEqual(
+      before.reasons.find((r) => r.ruleId === "checkin.calibrating"),
+    );
+  });
+
+  it("keeps a maintenance learned from weigh-ins, also after a later goal change", async () => {
+    const { db, clock, u } = await adjustedOn1123();
+    const learned = await targets(await u.get(TODAY));
+    await u.put("/api/profile", { ...USER_A, heightCm: 185 });
+    const after = await targets(await u.get(TODAY));
+    expect(after.maintenanceKcal).toBe(learned.maintenanceKcal);
+    expect(await goalChanges(db, u.userId)).toEqual([]);
+
+    // A goal change opens a new epoch with no estimate of its own, but E stays the learned one.
+    clock.now = new Date("2026-11-25T03:00:00Z");
+    await u.put("/api/profile", { ...recomp, heightCm: 185 });
+    await targets(await u.get(TODAY));
+    clock.now = new Date("2026-11-26T03:00:00Z");
+    await u.put("/api/profile", { ...recomp, heightCm: 185, jobActivity: "heavy" });
+    const t = await targets(await u.get(TODAY));
+    expect(t.maintenanceKcal).toBe(learned.maintenanceKcal);
+    expect(await goalChanges(db, u.userId)).toHaveLength(1);
+  });
+
+  it("merges a body edit and a goal change on one day, in either order", async () => {
+    const edited = { ...gainer, heightCm: 185, goal: "recomp", ratePctPerWeek: 0 };
+    const oracle = await freshStart(edited);
+
+    const bodyFirst = await member(START, gainer);
+    await targets(await bodyFirst.u.get(TODAY));
+    await bodyFirst.u.put("/api/profile", { ...gainer, heightCm: 185 });
+    await targets(await bodyFirst.u.get(TODAY));
+    await bodyFirst.u.put("/api/profile", edited);
+    expect(await targets(await bodyFirst.u.get(TODAY))).toEqual(oracle);
+    expect(await goalChanges(bodyFirst.db, bodyFirst.u.userId)).toHaveLength(1);
+
+    const goalFirst = await member(START, gainer);
+    await targets(await goalFirst.u.get(TODAY));
+    await goalFirst.u.put("/api/profile", { ...gainer, goal: "recomp", ratePctPerWeek: 0 });
+    await targets(await goalFirst.u.get(TODAY));
+    await goalFirst.u.put("/api/profile", edited);
+    expect(await targets(await goalFirst.u.get(TODAY))).toEqual(oracle);
+    expect(await goalChanges(goalFirst.db, goalFirst.u.userId)).toHaveLength(1);
+  });
+});
+
 describe("POST /api/weigh-ins", () => {
   it("stores a 06:30 weigh-in on the local day and replaces a same-day re-entry", async () => {
     const { db, u } = await member(new Date("2026-11-02T23:30:00Z"));
