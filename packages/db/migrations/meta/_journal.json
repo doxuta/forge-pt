@@ -64,6 +64,13 @@
       "when": 1793267524146,
       "tag": "0008_food_log",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1793314454263,
+      "tag": "0009_body_measurements",
+      "breakpoints": true
     }
   ]
 }

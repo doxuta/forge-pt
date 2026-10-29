@@ -7,6 +7,7 @@ import {
   numeric,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uuid,
@@ -50,6 +51,8 @@ export const profiles = pgTable(
     minutesPerSession: integer("minutes_per_session").notNull(),
     preferredTime: text("preferred_time"),
     gymHasAc: boolean("gym_has_ac"),
+    /** How often the app asks for the tape measurements: every 7 or every 3 days. */
+    measureCadenceDays: smallint("measure_cadence_days").$type<3 | 7>().notNull().default(7),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -62,6 +65,7 @@ export const profiles = pgTable(
     check("profiles_level_check", sql`${t.level} in ('novice', 'intermediate', 'advanced')`),
     check("profiles_days_per_week_check", sql`${t.daysPerWeek} in (4, 5)`),
     check("profiles_minutes_per_session_check", sql`${t.minutesPerSession} in (45, 60, 75, 90)`),
+    check("profiles_measure_cadence_days_check", sql`${t.measureCadenceDays} in (3, 7)`),
   ],
 );
 
