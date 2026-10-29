@@ -37,3 +37,6 @@ export function daysBetween(from: string, to: string): number {
 export function mondayOnOrAfter(day: string): string {
   return addDays(day, (8 - new Date(Date.parse(day)).getUTCDay()) % 7);
 }
+
+/** "2026-11-20" as "20/11". */
+export const ddmm = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
