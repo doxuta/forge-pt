@@ -192,8 +192,6 @@ it("renders the Part 2 params in Vietnamese", () => {
   expect(explain({ ruleId: "checkin.intake", params: { intake: "nhiều hơn" } }).bodyVi).toContain(
     "đã ăn nhiều hơn chỉ tiêu",
   );
-  // Unanswered (surplus-held) week: the "ate off target, so the week is skipped" claim must go.
-  expect(explain({ ruleId: "checkin.intake" }).bodyVi).not.toContain("không dùng các lần cân");
   expect(
     explain({
       ruleId: "checkin.recheck",
@@ -251,7 +249,7 @@ it("keeps the priority sheets short, with the policy edge cases folded into the 
   expect(calibrating.detailVi).toContain("bỏ qua 7 ngày cân đầu");
   // Moved, not deleted: the safety numbers are still in the cards.
   const caps = explain({ ruleId: "energy.caps", params: { floor: 1500, gap: 400 } });
-  for (const n of ["25%", "750 kcal", "500 kcal", "10%", "1.200–1.500 kcal", "18,5"])
+  for (const n of ["25%", "750 kcal", "500 kcal", "0,5%", "1.200–1.500 kcal", "18,5"])
     expect(`${caps.bodyVi} ${caps.detailVi}`).toContain(n);
 });
 

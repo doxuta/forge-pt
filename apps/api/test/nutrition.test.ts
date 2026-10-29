@@ -84,7 +84,6 @@ describe("GET /api/targets/today", () => {
     expect(undone).toMatchObject({
       status: "adjusted",
       weekChange: { fromKcal: 2360, toKcal: 2240, undone: true },
-      surplusHeld: false,
     });
     expect(undone.reasons.filter((r) => r.ruleId.startsWith("checkin."))).toEqual([]);
     const again = await targets(await u.post("/api/targets/undo", {}));

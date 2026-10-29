@@ -46,7 +46,6 @@ const TARGETS: TodayTargets = {
   weekChange: { fromKcal: 2360, toKcal: 2240, undone: false },
   undoable: true,
   hasEstimate: true,
-  surplusHeld: false,
   warnings: [],
   weighIn: null,
   lastWeighIn: null,
@@ -157,7 +156,6 @@ const UNDONE: TodayTargets = {
   weekChange: { fromKcal: 2360, toKcal: 2240, undone: true },
   undoable: false,
   hasEstimate: false,
-  surplusHeld: false,
   warnings: [],
   reasons: [
     {
@@ -531,59 +529,6 @@ it("says an answer given after Hoàn tác is only stored (RB-3)", async () => {
   expect(bodiesOf(fetchMock, "PUT", "/api/intake")).toEqual([{ answer: "more" }]);
 });
 
-it("invites a 'Gần đúng' answer when the surplus cap holds a gainer (NUM-1, RB-1)", async () => {
-  openWeek({
-    "/api/profile": [200, { profile: { sex: "male", goal: "gain" } }],
-    "/api/targets/today": [
-      200,
-      {
-        ...TARGETS,
-        status: "on_track",
-        targetKcal: 2950,
-        surplusHeld: true,
-        weekChange: null,
-        undoable: false,
-        intake: { week: "2026-11-16", answer: null },
-        reasons: [{ ruleId: "checkin.intake" }],
-      },
-    ],
-  });
-  expect(
-    await screen.findByText(
-      'Forge giữ 2.950 kcal: số cân cho thấy bạn có thể cần ăn nhiều hơn. Khi bạn chưa trả lời câu hỏi bên dưới, chỉ tiêu không cao hơn lượng calo giữ cân quá 10%. Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng" để Forge tăng tiếp.',
-    ),
-  ).toBeInTheDocument();
-  expect(checkin().textContent).not.toContain("gần như không đổi");
-  expect(
-    screen.getByText(
-      "Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu, và chỉ tiêu tuần sau không cao hơn lượng calo giữ cân quá 10%.",
-    ),
-  ).toBeInTheDocument();
-});
-
-it("says 'nâng tới', not 'giữ', when a capped week still raised the target", async () => {
-  openWeek({
-    "/api/profile": [200, { profile: { sex: "male", goal: "gain" } }],
-    "/api/targets/today": [
-      200,
-      {
-        ...TARGETS,
-        status: "adjusted",
-        targetKcal: 2950,
-        surplusHeld: true,
-        weekChange: { fromKcal: 2900, toKcal: 2950, undone: false },
-        undoable: true,
-        intake: { week: "2026-11-16", answer: null },
-        reasons: [{ ruleId: "checkin.intake" }],
-      },
-    ],
-  });
-  expect(
-    await screen.findByText(/^Forge chỉ nâng tới 2.950 kcal: số cân cho thấy/),
-  ).toBeInTheDocument();
-  expect(checkin().textContent).not.toContain("Forge giữ 2.950 kcal");
-});
-
 it("lists stalled main lifts with what the next session does", async () => {
   openWeek({
     "/api/week": [
@@ -659,28 +604,6 @@ it("hides calorie numbers in the check-in block", async () => {
   expect(checkin().textContent).toContain("Chỉ tiêu calo tuần này");
   expect(checkin().textContent).not.toMatch(/\d/);
   expect(screen.getByRole("button", { name: "Hiện số" })).toBeInTheDocument();
-});
-
-it("hides a gainer's calorie numbers in the surplus-held check-in too", async () => {
-  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
-  openWeek({
-    "/api/profile": [200, { profile: { sex: "male", goal: "gain" } }],
-    "/api/targets/today": [
-      200,
-      {
-        ...TARGETS,
-        status: "on_track",
-        targetKcal: 2950,
-        surplusHeld: true,
-        weekChange: null,
-        undoable: false,
-        intake: { week: "2026-11-16", answer: null },
-      },
-    ],
-  });
-  await screen.findByText(/^Forge giữ ••• kcal/);
-  // Only the fixed rule number "10%" is left, as cards may keep fixed numbers (plan line 1798).
-  expect(checkin().textContent?.replaceAll("10%", "")).not.toMatch(/\d/);
 });
 
 const AI_NOTE = {

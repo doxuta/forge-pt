@@ -625,19 +625,18 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge có các giới hạn để chỉ tiêu ăn không bao giờ thấp hay cao tới mức thiếu an toàn. " +
       "Sàn của bạn là {floor} kcal: chỉ tiêu không bao giờ thấp hơn số này. " +
       "Sau các giới hạn an toàn, chỉ tiêu hôm nay cách lượng calo giữ cân {gap} kcal. " +
-      "Mỗi ngày, Forge cho ăn ít hơn mức giữ cân tối đa 25% và không quá 750 kcal (tối đa 500 kcal khi bạn gầy hoặc không đặt mục tiêu giảm cân), còn ăn nhiều hơn thì tối đa 10%.",
+      "Mỗi ngày, Forge cho ăn ít hơn mức giữ cân tối đa 25% và không quá 750 kcal (tối đa 500 kcal khi bạn gầy hoặc không đặt mục tiêu giảm cân). Phần ăn thêm khi tăng cân chỉ đến từ tốc độ tăng cân, tối đa 0,5% cân nặng mỗi tuần.",
     detailVi:
       "Sàn lấy mức thấp nhất mà hướng dẫn của các hội tim mạch và béo phì Mỹ đưa ra cho người thừa cân đang giảm cân: 1.200–1.500 kcal (nữ) và 1.500–1.800 kcal (nam) mỗi ngày. " +
       "Sàn luôn thắng mọi giới hạn khác. " +
       "Nếu cân của bạn cho thấy bạn cần ít calo hơn công thức, giới hạn ăn ít vẫn tính trên số của công thức, để khi ăn đúng chỉ tiêu bạn không thiếu quá tay. " +
-      "Nếu cân cho thấy bạn cần nhiều hơn công thức, giới hạn ăn thêm cũng tính trên số của công thức, trừ khi bạn đã trả lời “Gần đúng”: khi đó giới hạn tính trên số từ cân. " +
-      "Khi tăng cân, giới hạn ăn thêm không tụt xuống dưới mức tính ở cân lúc bắt đầu mục tiêu, nên sụt cân không kéo giới hạn xuống. " +
+      "Nếu cân cho thấy bạn cần nhiều hơn công thức, chỉ tiêu theo số từ cân (tới 115% công thức khi bạn chưa trả lời “Gần đúng”), không theo một trần ăn thêm riêng. " +
       "Forge nhắc bạn khi cân giảm nhanh hơn 1,5% mỗi tuần (1,0% khi BMI dưới 20) hai tuần liền, khi chỉ tiêu nằm ở mức sàn quá 2 tuần, hoặc khi BMI dưới 20 mà vẫn giảm cân. " +
       "Với BMI dưới 18,5, Forge không cho ăn ít hơn mức giữ cân.",
     sources: [
       JENSEN_2014,
       forge(
-        "ăn ít hơn mức giữ cân tối đa 25% và 750 kcal, tính trên số lớn hơn giữa lượng calo giữ cân đang dùng và ước tính theo công thức; 500 kcal khi gầy hoặc không giảm cân; ăn thêm tối đa 10%, tính trên số nhỏ hơn giữa hai số đó, trừ phần đã xác nhận bằng “Gần đúng”; khi tăng cân, ước tính đó không thấp hơn ước tính ở cân lúc bắt đầu mục tiêu; sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần (1,0%/tuần khi BMI dưới 20) hai tuần liền, ở mức sàn quá 2 tuần, hoặc BMI dưới 20 mà vẫn giảm cân; BMI dưới 18,5 thì không cho ăn ít hơn mức giữ cân",
+        "ăn ít hơn mức giữ cân tối đa 25% và 750 kcal, tính trên số lớn hơn giữa lượng calo giữ cân đang dùng và ước tính theo công thức; 500 kcal khi gầy hoặc không giảm cân; không có trần ăn thêm riêng, phần dư chỉ theo tốc độ tăng cân (tối đa 0,5%/tuần, 0,25% khi tập trên 3 năm); sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần (1,0%/tuần khi BMI dưới 20) hai tuần liền, ở mức sàn quá 2 tuần, hoặc BMI dưới 20 mà vẫn giảm cân; BMI dưới 18,5 thì không cho ăn ít hơn mức giữ cân",
       ),
     ],
   },
@@ -753,19 +752,17 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Ăn so với chỉ tiêu",
     bodyVi:
       "Forge hỏi bạn ăn so với chỉ tiêu thế nào, vì cân nặng chỉ nói đúng khi biết bạn đã ăn ra sao. " +
-      // One sentence, so it drops with {intake} on an unanswered (surplus-held) week.
       "Tuần qua bạn báo đã ăn {intake} chỉ tiêu, nên cân của tuần đó không cho biết lượng calo giữ cân thật; Forge giữ chỉ tiêu và không dùng các lần cân của tuần đó để chỉnh. " +
       "Không trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu. " +
-      "Khi bạn đang tăng cân mà chỉ tiêu đã chạm giới hạn ăn thêm, Forge không hạ chỉ tiêu và chờ bạn trả lời. " +
       "Trả lời thật giúp Forge chỉnh đúng hơn; không có câu trả lời nào là sai.",
     detailVi:
-      "Giới hạn đó là: khi số Forge tính từ cân cao hơn ước tính theo công thức, Forge chỉ cho ăn hơn ước tính đó tối đa 10% và không nâng lượng calo giữ cân quá 15% trên ước tính, cho tới khi bạn trả lời “Gần đúng”. " +
+      "Khi số Forge tính từ cân cao hơn ước tính theo công thức, Forge không nâng lượng calo giữ cân quá 15% trên ước tính cho tới khi bạn trả lời “Gần đúng”. " +
       "Forge không dùng các món bạn ghi để chỉnh calo, vì số calo của món chỉ là ước tính; khi chỉnh, Forge coi như bạn ăn gần đúng chỉ tiêu. " +
       "Một nghiên cứu dùng mô hình tính cân thấy cân thường chững sớm hơn dự tính vì lượng ăn thật lên xuống quanh kế hoạch, kể cả khi đã theo khá sát.",
     sources: [
       THOMAS_2014,
       forge(
-        "hỏi một chạm mỗi tuần; ăn ít hơn hoặc nhiều hơn chỉ tiêu thì giữ chỉ tiêu và không dùng các lần cân của tuần đó cho các lần chỉnh sau; không trả lời thì coi là gần đúng, trừ giới hạn ăn thêm (10% trên ước tính theo công thức) và giới hạn trên (115% ước tính): vượt hai mức đó cần câu trả lời “Gần đúng”; khi tăng cân mà chỉ tiêu dừng ở giới hạn đó thì không hạ chỉ tiêu và mời trả lời",
+        "hỏi một chạm mỗi tuần; ăn ít hơn hoặc nhiều hơn chỉ tiêu thì giữ chỉ tiêu và không dùng các lần cân của tuần đó cho các lần chỉnh sau; không trả lời thì coi là gần đúng, trừ giới hạn trên (115% ước tính): vượt mức đó cần câu trả lời “Gần đúng”",
       ),
     ],
   },

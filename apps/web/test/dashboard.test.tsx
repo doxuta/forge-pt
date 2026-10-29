@@ -50,7 +50,6 @@ const TARGETS: TodayTargets = {
   weekChange: null,
   undoable: false,
   hasEstimate: true,
-  surplusHeld: false,
   warnings: [],
   weighIn: { day: "2026-10-29", kg: 60.4, status: "ok" },
   lastWeighIn: { day: "2026-10-29", kg: 60.4, status: "ok" },

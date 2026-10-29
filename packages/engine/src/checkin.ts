@@ -55,11 +55,6 @@ export interface TargetsView {
   weekChange: { fromKcal: number; toKcal: number; undone: boolean } | null;
   undoable: boolean;
   hasEstimate: boolean;
-  /**
-   * The newest live weekly row was held by the surplus cap on the formula estimate while the learned
-   * maintenance sits above it and no "Gần đúng" answer vouched for it: the screen invites an answer.
-   */
-  surplusHeld: boolean;
   warnings: TargetWarning[];
   reasons: Reason[];
 }
@@ -148,7 +143,7 @@ export function confirmedKcal(records: readonly TargetRecord[]): number {
 
 /**
  * Gain goal: the formula estimate at the epoch's start weight (start or goal-change row), else 0.
- * The surplus cap and the upper band edge never sink below it, so a gainer who loses weight is not
+ * The upper band edge never sinks below it, so a gainer who loses weight is not
  * squeezed down week after week by a formula recomputed at the falling weight.
  */
 export function gainAnchorKcal(records: readonly TargetRecord[], ctx: EnergyContext): number {
@@ -208,7 +203,6 @@ export function goalChangeRecord(
     prevKcal: prev.targetKcal,
     exemptStep: true,
     ctx,
-    confirmedKcal: confirmedKcal(records),
   });
   return {
     kind: "goal_change",
@@ -355,15 +349,8 @@ export function evaluateWeek(x: {
     prevKcal: prev.targetKcal,
     exemptStep: false,
     ctx,
-    confirmedKcal: Math.max(vouched, anchor),
   });
   const prevT = prev.targetKcal;
-  // A gainer's learned E above the formula, cut by the unvouched surplus cap: never lower the target.
-  const surplusHeld =
-    ctx.goal === "gain" &&
-    !confirmed &&
-    tc.bound.includes("surplus") &&
-    ec > Math.max(prior, anchor, vouched);
   const side = tc.kcal > prevT ? "up" : tc.kcal < prevT ? "down" : null;
   // Two evaluations running on the same side of the target skip the dead band.
   const persistent = side !== null && prev.kind === "weekly" && prev.inputs.side === side;
@@ -374,20 +361,13 @@ export function evaluateWeek(x: {
     t = Math.max(prevT, round10(tc.kcal));
   } else if (
     round10(tc.kcal) === prevT ||
-    (!persistent &&
-      Math.abs(tc.kcal - prevT) < CHECKIN.deadBandKcal &&
-      tc.lo <= prevT &&
-      prevT <= tc.hi)
+    (!persistent && Math.abs(tc.kcal - prevT) < CHECKIN.deadBandKcal && tc.lo <= prevT)
   ) {
     status = "on_track";
     t = prevT;
   } else {
     status = "adjusted";
     t = round10(tc.kcal);
-  }
-  if (surplusHeld && t < prevT) {
-    status = "on_track";
-    t = prevT;
   }
   return row(
     status,
@@ -404,7 +384,6 @@ export function evaluateWeek(x: {
       bound: tc.bound.join(","),
       ...(side ? { side } : {}),
       ...(status === "recheck" ? { priorKcal: prior, bandLow, bandHigh } : {}),
-      ...(surplusHeld ? { capped: "surplus" } : {}),
       ...(confirmed ? { intake: "about" } : {}),
     },
     Math.abs(t - prevT) > CHECKIN.largeChangeKcal ? m : lcd,
@@ -454,7 +433,6 @@ export function targetsView(x: {
   const rowCtx: EnergyContext = { ...ctx, weightKg: Number(latest.inputs.weightKg) };
   const priorFull = maintenancePrior(rowCtx);
   const prior = priorFull.kcal;
-  const vouched = Math.max(confirmedKcal(records), gainAnchorKcal(records, ctx));
   const targetKcal = round10(
     clampTarget(latest.targetKcal, {
       maintenanceKcal: e,
@@ -462,7 +440,6 @@ export function targetsView(x: {
       exemptStep: true,
       ctx,
       priorKcal: prior,
-      confirmedKcal: vouched,
     }).kcal,
   );
   const reclamped = targetKcal !== latest.targetKcal;
@@ -501,11 +478,6 @@ export function targetsView(x: {
     .slice(epoch + 1)
     .some((r) => r.status === "adjusted" || r.status === "on_track");
   const warnings = targetWarnings(records, ctx);
-  const surplusHeld =
-    !undoneTail &&
-    status !== "paused_screening" &&
-    latest.kind === "weekly" &&
-    latest.inputs.capped === "surplus";
 
   const r = effectiveRate(rowCtx);
   const b = balanceKcal(r, rowCtx.weightKg);
@@ -541,7 +513,6 @@ export function targetsView(x: {
     exemptStep: true,
     ctx,
     priorKcal: prior,
-    confirmedKcal: vouched,
   });
   if (capped.bound.length > 0 || warnings.length > 0)
     reasons.push({
@@ -594,7 +565,6 @@ export function targetsView(x: {
       },
     });
   }
-  if (surplusHeld && status !== "recheck") reasons.push({ ruleId: "checkin.intake" });
 
   const keptRow =
     !reclamped &&
@@ -610,11 +580,8 @@ export function targetsView(x: {
     reasons.push({
       ruleId: "checkin.weekly_adjust",
       params: {
-        // Held by the surplus cap, the recompute did not land near the target: no "lệch dưới 50" sentence.
         ...(adjustRow === keptRow
-          ? surplusHeld
-            ? {}
-            : { kept: targetKcal }
+          ? { kept: targetKcal }
           : { from: adjustRow.prevTargetKcal ?? adjustRow.targetKcal, to: adjustRow.targetKcal }),
         ...(observedKg === 0 ? {} : { direction: direction(slope), observedKg }),
         points: Number(adjustRow.inputs.points),
@@ -630,7 +597,6 @@ export function targetsView(x: {
     weekChange,
     undoable,
     hasEstimate,
-    surplusHeld,
     warnings,
     reasons,
   };

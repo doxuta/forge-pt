@@ -23,7 +23,7 @@ export interface EnergyContext {
   level: Level;
   limits: NutritionLimits;
 }
-export type ClampBound = "step" | "deficit" | "surplus" | "floor";
+export type ClampBound = "step" | "deficit" | "floor";
 export type BmiBand = "under" | "normal" | "over" | "obese";
 export interface Macros {
   proteinG: number;
@@ -161,8 +161,9 @@ export function maxDeficit(ctx: EnergyContext, maintenanceKcal: number): number 
 }
 
 /**
- * Clamp chain, in order: (a) weekly step, (b) deficit cap on max(E, formula),
- * (c) surplus cap on min(E, max(formula, confirmed)), (d) sex floor, which always wins.
+ * Clamp chain, in order: (a) weekly step, (b) deficit cap on max(E, formula), (c) sex floor,
+ * which always wins. No surplus cap (owner 2026-10-30 "bỏ mức trần"): a surplus only comes from
+ * the gain rate, which effectiveRate already caps at 0.5 %/week (0.25 % advanced).
  * Not rounded; the caller applies round10 once.
  */
 export function clampTarget(
@@ -173,14 +174,12 @@ export function clampTarget(
     exemptStep: boolean;
     ctx: EnergyContext;
     priorKcal?: number;
-    confirmedKcal?: number;
   },
-): { kcal: number; lo: number; hi: number; bound: ClampBound[] } {
+): { kcal: number; lo: number; bound: ClampBound[] } {
   const { maintenanceKcal: e, prevKcal: prev, ctx } = x;
   const prior = x.priorKcal ?? maintenancePrior(ctx).kcal;
   const eRef = Math.max(e, prior);
   const deficitLo = eRef - maxDeficit(ctx, eRef);
-  const hi = (1 + ENERGY.surplusShare) * Math.min(e, Math.max(prior, x.confirmedKcal ?? 0));
   const floor = ENERGY.floorKcal[ctx.sex];
   const bound: ClampBound[] = [];
   let t = raw;
@@ -193,9 +192,8 @@ export function clampTarget(
   if (!x.exemptStep && prev !== null)
     apply(Math.min(prev + CHECKIN.stepKcal, Math.max(prev - CHECKIN.stepKcal, t)), "step");
   apply(Math.max(t, deficitLo), "deficit");
-  apply(Math.min(t, hi), "surplus");
   apply(Math.max(t, floor), "floor");
-  return { kcal: t, lo: Math.max(deficitLo, floor), hi, bound };
+  return { kcal: t, lo: Math.max(deficitLo, floor), bound };
 }
 
 export function initialTarget(ctx: EnergyContext): { kcal: number; bound: ClampBound[] } {

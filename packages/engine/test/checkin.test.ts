@@ -355,7 +355,6 @@ it("D6: a hard gainer who eats to target and answers 'Gần đúng' climbs past 
     ["2027-01-04", "adjusted", 3560, 3384],
     ["2027-01-11", "on_track", 3560, 3390],
   ]);
-  // the surplus cap is measured on the vouched E: 3230 at 11-23, where the P3 cap 1.1·min(E, prior) gave 3180
   expect(rs[3]!.inputs).toMatchObject({ intake: "about", bound: "step", ratePct: -0.46 });
   // Tc stays above prev.T week after week, so the 50 kcal dead band never holds it (it held 3530, 33 kcal under
   // E + b ≈ 3563, before the same-side rule); by 01-11 3560 sits 4 kcal under E + b ≈ 3564 and the trend gains +0.20 %/week.
@@ -376,7 +375,7 @@ it("D6: a hard gainer who eats to target and answers 'Gần đúng' climbs past 
     long.slice(-4).map((r) => [r.status, r.targetKcal, r.maintenanceKcal, r.inputs.ratePct]),
   ).toEqual(Array(4).fill(["on_track", 3580, 3400, 0.25]));
   expect(long[16]!.inputs.ratePct).toBe(0.24); // 02-22, the week before
-  // read back on 12-01: the re-clamp keeps 3380 (without confirmedKcal it would cut to 3180 and hide the change)
+  // read back on 12-01: the re-clamp keeps 3380
   expect(
     targetsView({ records: rs.slice(0, 5), ctx: { ...H, weightKg: 63.26 }, today: "2026-12-01" }),
   ).toMatchObject({
@@ -394,52 +393,43 @@ it("D6: a hard gainer who eats to target and answers 'Gần đúng' climbs past 
   ]);
   expect(rp[9]!.inputs).toMatchObject({ priorKcal: 2886, bandLow: 2453, bandHigh: 3374 });
 });
-it("D7: the same hard gainer leaving the answers blank is held by the surplus cap, invited to answer, then asked to recheck", () => {
+it("D7: the same hard gainer leaving the answers blank climbs to the upper edge, is asked to recheck and still gains", () => {
   const rs = simulate(3400, M, { base: H });
-  // Final-review fix NUM-1/NUM-2: the surplus cap and upper edge are anchored at the formula for the start
-  // weight (2900 at 64 kg), and a surplus-held gainer is never moved down; before, 12-07 went 3180 -> 3170
-  // ("adjusted" down while losing) and the edge sank 3311 -> 3294 with the weight.
+  // Owner 2026-10-30 "bỏ mức trần": no surplus cap on the formula, so a blank gainer follows his learned E up to
+  // the upper edge (1.15 × the start-weight formula, 3335) and keeps E + b there. Before, the cap held him at
+  // 3190, under his true maintenance 3400, and he lost 0.3 %/week on a gain goal.
   expect(rows(rs)).toEqual([
     ["2026-11-09", "calibrating", 3080, 2900],
     ["2026-11-16", "calibrating", 3080, 2900],
-    ["2026-11-23", "adjusted", 3190, 3100],
-    ["2026-11-30", "on_track", 3190, 3223],
-    ["2026-12-07", "on_track", 3190, 3294],
-    ["2026-12-14", "on_track", 3190, 3333],
-    ["2026-12-21", "recheck", 3190, 3335],
-    ["2026-12-28", "recheck", 3190, 3335],
-    ["2027-01-04", "recheck", 3190, 3335],
-    ["2027-01-11", "recheck", 3190, 3335],
+    ["2026-11-23", "adjusted", 3230, 3100],
+    ["2026-11-30", "adjusted", 3380, 3224],
+    ["2026-12-07", "adjusted", 3470, 3300],
+    ["2026-12-14", "recheck", 3510, 3335],
+    ["2026-12-21", "recheck", 3510, 3335],
+    ["2026-12-28", "recheck", 3510, 3335],
+    ["2027-01-04", "recheck", 3510, 3335],
+    ["2027-01-11", "recheck", 3510, 3335],
   ]);
-  expect(rs.slice(3).every((r) => r.inputs.capped === "surplus")).toBe(true);
+  expect(rs.slice(1).every((r) => r.inputs.capped === undefined)).toBe(true);
   expect(rs[7]!.inputs).toMatchObject({
-    priorKcal: 2876,
-    bandLow: 2445,
+    priorKcal: 2883,
+    bandLow: 2451,
     bandHigh: 3335,
-    estimateKcal: 3400,
-    ratePct: -0.3,
+    estimateKcal: 3392,
   });
-  expect(rs[10]!.inputs).toMatchObject({ ratePct: -0.31 });
-  const held = targetsView({
-    records: rs.slice(0, 5),
-    ctx: { ...H, weightKg: 63.2 },
-    today: "2026-12-01",
-  });
-  expect(held).toMatchObject({ status: "on_track", targetKcal: 3190, surplusHeld: true });
-  expect(held.reasons).toContainEqual({ ruleId: "checkin.intake" });
-  // no "lệch dưới 50 kcal" sentence: the recompute was cut by the cap, not close to the target
-  expect(held.reasons.find((r) => r.ruleId === "checkin.weekly_adjust")?.params).not.toHaveProperty(
-    "kept",
-  );
+  expect(rs[10]!.inputs).toMatchObject({ ratePct: 0.16 });
   expect(
-    targetsView({ records: rs.slice(0, 8), ctx: { ...H, weightKg: 62.6 }, today: "2026-12-22" })
+    targetsView({ records: rs.slice(0, 5), ctx: { ...H, weightKg: 63.2 }, today: "2026-12-01" }),
+  ).toMatchObject({ status: "adjusted", targetKcal: 3380 });
+  expect(
+    targetsView({ records: rs.slice(0, 8), ctx: { ...H, weightKg: 63.06 }, today: "2026-12-22" })
       .reasons,
   ).toContainEqual({
     ruleId: "checkin.recheck",
-    params: { prior: 2876, low: 2445, high: 3335, edge: "trên" },
+    params: { prior: 2883, low: 2451, high: 3335, edge: "trên" },
   });
 });
-// Final-review NUM-1: 70 kg, 175 cm, 25 y, gain +0.5 %/week, prior 2680, first target 2950 (surplus-capped).
+// Final-review NUM-1: 70 kg, 175 cm, 25 y, gain +0.5 %/week, prior 2680, first target 3070 (E + b, no surplus cap).
 const G: EnergyContext = {
   ...A,
   age: 25,
@@ -450,35 +440,35 @@ const G: EnergyContext = {
   level: "novice",
 };
 const M16 = Array.from({ length: 16 }, (_, i) => addDays("2026-11-09", 7 * i));
-it("NUM-1: a gainer whose weight stays flat with the answers blank is flagged surplus-held, never silently on track", () => {
+it("NUM-1: a gainer whose weight stays flat with the answers blank climbs to the upper edge and is asked to recheck, never silently on track", () => {
   const rs = simulate(3000, M16, { base: G, eat: () => 3000 });
-  const weekly = rs.slice(3);
-  expect(weekly.every((r) => r.status === "on_track" && r.targetKcal === 2950)).toBe(true);
-  expect(weekly.every((r) => r.inputs.capped === "surplus")).toBe(true);
+  expect(rs.slice(6).every((r) => r.status === "recheck" && r.targetKcal === 3470)).toBe(true);
+  expect(rs.slice(1).some((r) => r.status === "on_track")).toBe(false);
   const v = targetsView({ records: rs, ctx: G, today: "2027-02-23" });
-  expect(v).toMatchObject({ targetKcal: 2950, surplusHeld: true });
-  expect(v.reasons).toContainEqual({ ruleId: "checkin.intake" });
-  // the same data answered "Gần đúng" climbs instead
+  expect(v).toMatchObject({ targetKcal: 3470, status: "recheck" });
+  expect(v.reasons).toContainEqual(expect.objectContaining({ ruleId: "checkin.recheck" }));
+  // the same data answered "Gần đúng" climbs past the edge
   const about = Object.fromEntries([DAY0, ...M16.slice(0, -1)].map((w) => [w, "about" as const]));
   const answered = simulate(3000, M16, { base: G, eat: () => 3000, intake: about });
-  expect(answered.at(-1)!.targetKcal).toBeGreaterThan(3300);
-  expect(answered.at(-1)!.inputs.capped).toBeUndefined();
+  expect(answered.at(-1)!.targetKcal).toBeGreaterThan(3470);
 });
-it("NUM-1/NUM-2: a gainer eating the target below his true maintenance is never moved down, stored or shown", () => {
-  for (const eTrue of [3000, 3300]) {
-    const rs = simulate(eTrue, M16, { base: G });
+it("NUM-1/NUM-2: a gainer eating the target is never moved down, and gains whatever his true maintenance", () => {
+  for (const [eTrue, e, t] of [
+    [3000, 2999, 3410],
+    [3300, 3097, 3490],
+  ]) {
+    const rs = simulate(eTrue!, M16, { base: G });
     for (const r of rs.slice(1)) expect(r.targetKcal).toBeGreaterThanOrEqual(r.prevTargetKcal!);
-    // the upper edge stays at 1.15 × the start-weight formula (3082) while the weight falls
     const last = rs.at(-1)!;
-    expect(Number(last.inputs.weightKg)).toBeLessThan(69.5);
-    expect(last.maintenanceKcal).toBe(eTrue === 3000 ? 2999 : 3082);
+    expect(Number(last.inputs.weightKg)).toBeGreaterThan(G.weightKg);
+    expect([last.maintenanceKcal, last.targetKcal]).toEqual([e, t]);
     expect(
       targetsView({
         records: rs,
         ctx: { ...G, weightKg: Number(last.inputs.weightKg) },
         today: "2027-02-23",
       }).targetKcal,
-    ).toBe(2950);
+    ).toBe(t);
   }
 });
 it("D8: a gainer who eats less than the target and answers 'Ít hơn' is held, never pushed up", () => {
@@ -759,7 +749,6 @@ it("shows this week's change, its undo and the safety re-clamp on read", () => {
     status: "adjusted",
     // the plan's epoch rule: only live rows count, so the forecast waits for the next live estimate
     hasEstimate: false,
-    surplusHeld: false,
   });
   expect(uv.reasons.filter((r) => r.ruleId.startsWith("checkin."))).toEqual([]);
   const moved = [...rs, goalChangeRecord(rs, { ...A, ratePctPerWeek: 0.25 }, "2026-11-25")];
@@ -849,4 +838,53 @@ it("warns at the floor, on fast loss and on a lean cut", () => {
     "lean_cut",
   );
   expect(targetWarnings([start], A)).toEqual([]);
+});
+
+// Audit CODE-1/CODE-2 (owner "bỏ mức trần"): with true maintenance 300 kcal over the formula (inside the
+// +15 % band), no goal may be held below the learned maintenance by a surplus cap on the formula.
+const OWNER: EnergyContext = {
+  ...A,
+  age: 23,
+  heightCm: 172,
+  weightKg: 55.5,
+  waistCm: 80,
+  goal: "gain",
+  ratePctPerWeek: 0.25,
+};
+const near = (t: number, e: number) => Math.abs(t - e) <= 5; // round10 of E
+it("CODE-1: recomp and a BMI-paused cut sit at the learned maintenance, not 10 % over the formula", () => {
+  for (const ctx of [
+    { ...OWNER, goal: "recomp" as const, ratePctPerWeek: 0 },
+    { ...OWNER, goal: "lose" as const, ratePctPerWeek: 0.5 },
+  ]) {
+    const last = simulate(maintenancePrior(ctx).kcal + 300, M16, { base: ctx }).at(-1)!;
+    expect(near(last.targetKcal, last.maintenanceKcal)).toBe(true);
+  }
+});
+it("CODE-1: a pregnancy freeze is shown at the stored target, never re-clamped below the learned E", () => {
+  const woman: EnergyContext = {
+    ...OWNER,
+    sex: "female",
+    age: 30,
+    heightCm: 160,
+    weightKg: 55,
+    waistCm: 74,
+    goal: "recomp",
+    ratePctPerWeek: 0,
+  };
+  const frozen = { ...woman, limits: { ...NONE, noCalorieDeficit: true } };
+  const m = M16[10]!;
+  const rs = simulate(maintenancePrior(woman).kcal + 300, M16.slice(0, 11), {
+    base: woman,
+    ctx: (d) => (d === m ? frozen : woman),
+  });
+  const view = targetsView({ records: rs, ctx: frozen, today: m });
+  expect(view.targetKcal).toBe(rs.at(-1)!.targetKcal);
+  expect(view.targetKcal).toBeGreaterThanOrEqual(view.maintenanceKcal - 5);
+});
+it("CODE-2: a gainer whose maintenance is 12 % over the formula still gains without answering", () => {
+  const rs = simulate(maintenancePrior(OWNER).kcal + 300, M16.slice(0, 14), { base: OWNER });
+  const last = rs.at(-1)!;
+  expect(last.targetKcal).toBeGreaterThan(last.maintenanceKcal);
+  expect(Number(last.inputs.weightKg)).toBeGreaterThan(OWNER.weightKg);
 });

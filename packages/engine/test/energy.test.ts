@@ -113,7 +113,7 @@ describe("energy targets", () => {
       [140, 80, 350, 38, 21],
     ],
     ["T4 lean 1.0→0.7", B, 1957, 1560, [], [125, 47, 159, 22, 18]],
-    ["T5 gain novice", G, 2553, 2810, ["surplus"], [96, 84, 418, 39, 21]], // +330 kcal would be 12.9 %; the 10 % cap gives 2808.3
+    ["T5 gain novice", G, 2553, 2880, [], [96, 86, 431, 40, 21]], // +330 kcal (12.9 %): no surplus cap, the 0.5 %/week rate cap bounds it
     ["T5b gain advanced", { ...G, level: "advanced" }, 2553, 2720, [], [96, 82, 400, 38, 21]],
     [
       "T6 recomp",
@@ -200,37 +200,10 @@ describe("energy targets", () => {
     expect(anchored.kcal).toBeCloseTo(2100.75, 6);
     expect(anchored.lo).toBeCloseTo(2100.75, 6);
     expect(anchored.bound).toEqual(["deficit"]);
-    const surplus = clampTarget(3000, {
-      maintenanceKcal: 2553,
-      prevKcal: null,
-      exemptStep: true,
-      ctx: G,
-    });
-    expect(surplus.kcal).toBeCloseTo(2808.3, 6);
-    expect(surplus.bound).toEqual(["surplus"]); // 10 % of the maintenance in use
-    // a learned maintenance above the formula: the surplus cap is measured on the formula estimate (2553 for G)
+    // owner 2026-10-30 "bỏ mức trần": no surplus cap, above the formula or not (it held rate-0 goals under E)
     expect(
-      clampTarget(3300, { maintenanceKcal: 2900, prevKcal: null, exemptStep: true, ctx: G }).kcal,
-    ).toBeCloseTo(2808.3, 6);
-    // ruling P4: the part of E that "Gần đúng" answers vouched for counts, so the cap is 1.1·min(E, max(prior, confirmed))
-    expect(
-      clampTarget(3300, {
-        maintenanceKcal: 2900,
-        prevKcal: null,
-        exemptStep: true,
-        ctx: G,
-        confirmedKcal: 2900,
-      }).kcal,
-    ).toBeCloseTo(3190, 6);
-    expect(
-      clampTarget(3300, {
-        maintenanceKcal: 2900,
-        prevKcal: null,
-        exemptStep: true,
-        ctx: G,
-        confirmedKcal: 2700,
-      }).kcal,
-    ).toBeCloseTo(2970, 6);
+      clampTarget(3300, { maintenanceKcal: 2900, prevKcal: null, exemptStep: true, ctx: G }),
+    ).toMatchObject({ kcal: 3300, bound: [] });
   });
   it("reads screening limits defensively", () => {
     expect(nutritionLimits(undefined)).toEqual(NONE);

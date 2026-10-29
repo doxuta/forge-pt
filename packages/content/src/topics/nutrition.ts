@@ -175,8 +175,8 @@ const WINDRED_2024: Source = {
 };
 
 // Every figure below is read from the PubMed (or Crossref) abstract of the card's own source, with
-// two kinds of exception. Forge's own constants: ENERGY (0,5% and 0,25% gain rates, 3 years, 10%
-// surplus), CHECKIN (150 kcal step, 115% edge, 4 weigh-ins in 7 days, 7 days skipped after a large
+// two kinds of exception. Forge's own constants: ENERGY (0,5% and 0,25% gain rates, 3 years),
+// CHECKIN (150 kcal step, 115% edge, 4 weigh-ins in 7 days, 7 days skipped after a large
 // change, 14-day rate), MACROS (0,4 g/kg per meal, 0,8 g/kg kidney cap). And "7 giờ" in
 // edu.sleep.hours: Watson's PubMed abstract only says a recommendation was made; the number is the
 // consensus statement itself (PMC4434546, "Adults should sleep 7 or more hours per night").
@@ -185,7 +185,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     topicId: "edu.gain.surplus_size",
     titleVi: "Ăn dư bao nhiêu là vừa",
     bodyVi:
-      "Khi tăng cơ, chỉ nên ăn dư một chút: Forge cho ăn nhiều hơn lượng calo giữ cân không quá 10%. " +
+      "Khi tăng cơ, chỉ nên ăn dư một chút: Forge cho ăn dư đúng phần cần để tăng theo tốc độ bạn chọn, không đặt thêm trần theo phần trăm. " +
       "Tổng hợp nghiên cứu ở người tập thể hình tự nhiên khuyên ăn dư khoảng 10–20% và tăng khoảng 0,25–0,5% cân nặng mỗi tuần với người mới và người tập trung bình; người tập lâu năm nên dư ít hơn và tăng chậm hơn. " +
       "Nhưng chưa ai biết mức dư nào là tốt nhất cho tăng cơ, và các con số hay được khuyên chưa từng được kiểm chứng ở người tập tạ. " +
       "Vì bằng chứng còn ít, Forge chọn phía thận trọng: tăng tối đa 0,5% cân nặng mỗi tuần, 0,25% khi bạn đã tập trên 3 năm. " +
@@ -201,7 +201,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Một nghiên cứu chia ngẫu nhiên 39 vận động viên đỉnh cao vào hai nhóm trong một đợt tăng cân 8–12 tuần; cả hai nhóm tập thêm 4 buổi sức mạnh mỗi tuần. " +
       "Nhóm ăn theo thực đơn dư năng lượng ăn nhiều hơn (khoảng 3.585 so với 2.964 kcal mỗi ngày) và tăng cân nhiều hơn (3,9% so với 1,5%). " +
       "Nhưng mỡ của nhóm này cũng tăng nhiều hơn hẳn (15% so với 3%), trong khi khối nạc tăng như nhau ở hai nhóm. " +
-      "Vì vậy Forge chỉ cho ăn nhiều hơn lượng calo giữ cân không quá 10%, và tăng tối đa 0,5% cân nặng mỗi tuần.",
+      "Vì vậy Forge giới hạn tốc độ tăng: tối đa 0,5% cân nặng mỗi tuần (0,25% khi đã tập trên 3 năm).",
     sources: [GARTHE_2013],
     readFrom: ["energy.caps"],
   },

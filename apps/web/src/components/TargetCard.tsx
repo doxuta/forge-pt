@@ -95,10 +95,7 @@ export function TargetCard({ open, onClose }: { open: boolean; onClose: () => vo
     macros.fiberG > macros.fiberMinG
       ? `${n(macros.fiberMinG)}–${n(macros.fiberG)}`
       : n(macros.fiberMinG);
-  const statusText =
-    data.surplusHeld && data.status !== "recheck"
-      ? "Số cân cho thấy bạn có thể cần ăn nhiều hơn. Trả lời câu hỏi “Tuần qua bạn ăn so với chỉ tiêu thế nào?” ở tab Tuần để Forge tăng tiếp."
-      : STATUS_TEXT[data.status];
+  const statusText = STATUS_TEXT[data.status];
 
   // Shares of the energy (4 kcal/g protein and carbs, 9 fat), not of the grams. Targets only: what
   // was eaten and what is left show in "Tóm tắt".

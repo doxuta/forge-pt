@@ -64,7 +64,6 @@ export const ENERGY = {
   deficitMaxKcal: 750,
   deficitGentleKcal: 500, // lean, or goal is not "lose" [Spec]
   mildRatePct: 0.25, // deficitCapMild => deficit <= 2.75 * W [Claude]
-  surplusShare: 0.1, // [Spec] §8.1 "ăn dư 5–10%" (ruling P3)
   loseRateMaxPct: 1.0,
   loseRateLeanPct: 0.7,
   gainRateMaxPct: 0.5,

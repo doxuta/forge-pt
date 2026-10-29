@@ -26,7 +26,6 @@ const TARGETS: TodayTargets = {
   weekChange: null,
   undoable: false,
   hasEstimate: false,
-  surplusHeld: false,
   warnings: [],
   weighIn: null,
   lastWeighIn: null,
@@ -208,19 +207,6 @@ it("explains a screening pause and the warnings", async () => {
       "Cân nặng của bạn đã khá thấp so với chiều cao. Có thể cân nhắc chuyển sang mục tiêu Thể trạng đẹp.",
     ),
   ).toBeInTheDocument();
-});
-
-it("points a surplus-held gainer to the eating question (NUM-1)", async () => {
-  openToday([
-    200,
-    { ...TARGETS, status: "on_track", targetKcal: 2950, surplusHeld: true, weekChange: null },
-  ]);
-  expect(
-    await inDetails(
-      "Số cân cho thấy bạn có thể cần ăn nhiều hơn. Trả lời câu hỏi “Tuần qua bạn ăn so với chỉ tiêu thế nào?” ở tab Tuần để Forge tăng tiếp.",
-    ),
-  ).toBeInTheDocument();
-  expect(screen.queryByText(/Tuần này/)).toBeNull();
 });
 
 it("never says 'Tuần này' on Hôm nay", async () => {

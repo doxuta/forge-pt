@@ -86,13 +86,12 @@ export function CheckinBlock() {
         );
     });
 
-  const { status, weekChange, intake, targetKcal, surplusHeld } = data;
+  const { status, weekChange, intake, targetKcal } = data;
   const edge = data.reasons.find((r) => r.ruleId === "checkin.recheck")?.params?.edge;
   const why = data.reasons.filter(
     (r) => r.ruleId.startsWith("checkin.") || WHY_RULES.includes(r.ruleId),
   );
   const thanks = "Cảm ơn bạn đã cho biết.";
-  const raised = !!weekChange && !weekChange.undone && weekChange.toKcal > weekChange.fromKcal;
 
   // The sheet sits outside the card, so no card ever traps it under a later one.
   return (
@@ -114,16 +113,8 @@ export function CheckinBlock() {
               Hoàn tác
             </button>
           )}
-          {status === "on_track" && !surplusHeld && (
+          {status === "on_track" && (
             <p>{`Chỉ tiêu tính lại gần như không đổi nên Forge giữ ${kcal(targetKcal)}.`}</p>
-          )}
-          {surplusHeld && status !== "recheck" && (
-            <p>
-              {/* A capped week can still raise the target; "giữ" (held) would contradict the line above. */}
-              {`${raised ? `Forge chỉ nâng tới ${kcal(targetKcal)}` : `Forge giữ ${kcal(targetKcal)}`}: số cân cho thấy bạn có thể cần ăn nhiều hơn. Khi bạn chưa trả lời câu hỏi bên dưới, chỉ tiêu không cao hơn lượng calo giữ cân quá 10%.`}
-              {intake?.answer !== "about" &&
-                ' Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng" để Forge tăng tiếp.'}
-            </p>
           )}
           {HELD_TEXT[status] && <p>{HELD_TEXT[status]}</p>}
           {status === "intake_off" && intake?.answer === "less" && (
@@ -166,7 +157,7 @@ export function CheckinBlock() {
                 ))}
               </Segmented>
               {intake.answer === null && (
-                <p>{`Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu${goal === "gain" ? ", và chỉ tiêu tuần sau không cao hơn lượng calo giữ cân quá 10%" : ""}.`}</p>
+                <p>Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu.</p>
               )}
             </fieldset>
           )}

@@ -137,7 +137,6 @@ const VIEW: TodayTargets = {
   weekChange: { fromKcal: 2360, toKcal: 2240, undone: false },
   undoable: true,
   hasEstimate: true,
-  surplusHeld: false,
   warnings: [],
   reasons: [],
   day: "2026-11-02",
