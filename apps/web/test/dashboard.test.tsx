@@ -363,7 +363,6 @@ it("opens every log sheet from the + menu in the top bar", async () => {
     ["Ghi bữa ăn", "Ghi bữa ăn", null],
     ["Nhập cân nặng", "Nhập cân nặng hôm nay", "Cân nặng (kg)"],
     ["Ghi thể thao", "Ghi buổi thể thao", null],
-    ["Đo vòng eo", "Đo vòng eo", "Vòng eo (cm)"],
   ];
   for (const [item, sheet, field] of items) {
     const menu = await openLogMenu();
@@ -374,6 +373,37 @@ it("opens every log sheet from the + menu in the top bar", async () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   }
+});
+
+it("takes the tape measurements to their own page from the + menu", async () => {
+  signIn();
+  mockFetch({ "/api/me": [200, { user: OWNER }] });
+  const { router } = renderAt("/");
+  const menu = await openLogMenu();
+  fireEvent.click(menu.getByRole("button", { name: "Nhập số đo" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/so-do"));
+});
+
+it("shows a row to the measuring page on a measuring day", async () => {
+  signIn();
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/stats": [200, statsOf({ measureDue: true })],
+  });
+  const { router } = renderAt("/");
+  fireEvent.click(await screen.findByRole("link", { name: /Đến lịch đo số đo/ }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/so-do"));
+});
+
+it("shows no measuring row on other days", async () => {
+  signIn();
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/stats": [200, statsOf({ measureDue: false })],
+  });
+  renderAt("/");
+  await screen.findByText("Chuỗi tuần");
+  expect(screen.queryByRole("link", { name: /Đến lịch đo số đo/ })).toBeNull();
 });
 
 it("labels the weigh-in item like the card's button once today's weight is in", async () => {

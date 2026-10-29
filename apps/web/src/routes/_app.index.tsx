@@ -6,6 +6,7 @@ import { type UndoNote, UndoToast } from "../components/food/UndoToast.tsx";
 import { Highlights } from "../components/Highlights.tsx";
 import { IfThenCard } from "../components/IfThenCard.tsx";
 import { LogMenu } from "../components/LogMenu.tsx";
+import { MeasureDue } from "../components/MeasureDue.tsx";
 import { NextSessionCard } from "../components/NextSessionCard.tsx";
 import { SummaryCard } from "../components/SummaryCard.tsx";
 import { TabPage } from "../components/TabPage.tsx";
@@ -27,8 +28,8 @@ function SessionSlot() {
 }
 
 /**
- * The dashboard: today's targets, the next session, the weight and streak tiles, today's meals,
- * the habit card, the targets in detail. Logging goes through the "+" in the top bar only. One
+ * The dashboard: today's targets, the next session, the weight and streak tiles, a row on a
+ * measuring day, today's meals, the habit card, the targets in detail. Logging goes through the "+" in the top bar only. One
  * meal sheet and one undo note serve the whole screen.
  */
 function Home() {
@@ -42,6 +43,7 @@ function Home() {
       <SummaryCard onDetails={() => setDetail(true)} />
       <SessionSlot />
       <Highlights />
+      <MeasureDue />
       <MealsCard onNote={setNote} />
       <IfThenCard />
       <TargetCard open={detail} onClose={() => setDetail(false)} />

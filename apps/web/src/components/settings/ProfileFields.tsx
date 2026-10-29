@@ -1,4 +1,4 @@
-import { formatNumberVi, isPlausibleWeight, parseKg, type WeighIn } from "@forge/engine";
+import { ddmm, formatNumberVi, isPlausibleWeight, parseKg, type WeighIn } from "@forge/engine";
 import { List, ListButton, ListInput, ListItem } from "konsta/react";
 import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
 import {
@@ -12,7 +12,6 @@ import {
   WEIGHT_ERROR,
 } from "../../lib/onboarding.ts";
 import { Choice } from "../onboarding/Choice.tsx";
-import { ddmm } from "../WaistSheet.tsx";
 import { weighTitle } from "../WeighInSheet.tsx";
 
 /**

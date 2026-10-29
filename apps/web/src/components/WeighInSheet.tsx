@@ -1,4 +1,4 @@
-import { formatNumberVi, isPlausibleWeight, parseKg, type WeighIn } from "@forge/engine";
+import { ddmm, formatNumberVi, isPlausibleWeight, parseKg, type WeighIn } from "@forge/engine";
 import { useQueryClient } from "@tanstack/react-query";
 import { Block, Button, List } from "konsta/react";
 import { type FormEvent, useState } from "react";
@@ -7,7 +7,6 @@ import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { CheckIcon } from "./icons.tsx";
 import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
 import { FieldRow, GlassButton, LinkRow } from "./ui.tsx";
-import { ddmm } from "./WaistSheet.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 type Saved = { weighIn: WeighIn; refKg: number };
