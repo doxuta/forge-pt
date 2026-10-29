@@ -102,7 +102,7 @@ it("lists done and planned sessions with minutes", async () => {
 it("shows fractional sets against the band", async () => {
   openWeek();
   expect(await screen.findByText("Ngực")).toBeInTheDocument();
-  expect(screen.getByText("10,5 hiệp (đã tập 4,5) · nên 10–16")).toBeInTheDocument();
+  expect(screen.getByText("11 hiệp (đã tập 5) · nên 10–16")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Vì sao số hiệp này?" }));
   expect(await screen.findByRole("dialog", { name: "Vì sao?" })).toBeInTheDocument();
 });
@@ -146,7 +146,7 @@ const UNDONE: TodayTargets = {
     },
     {
       ruleId: "energy.rate",
-      params: { direction: "giảm", ratePct: 0.5, kgPerWeek: 0.4, balance: 439 },
+      params: { direction: "giảm", ratePct: 0.5, kgPerWeek: 0.4, eat: "ít hơn", balance: 439 },
     },
     { ruleId: "protein.target", params: { gPerKg: 2, grams: 160, perMeal: 32 } },
     { ruleId: "macros.split", params: { fat: 71, carb: 270, fiber: 33, fiberMin: 21 } },
@@ -528,13 +528,13 @@ it("invites a 'Gần đúng' answer when the surplus cap holds a gainer (NUM-1, 
   });
   expect(
     await screen.findByText(
-      'Forge giữ 2.950 kcal: số cân cho thấy bạn có thể cần ăn nhiều hơn. Khi bạn chưa trả lời câu hỏi bên dưới, Forge chỉ cho ăn hơn mức giữ cân tối đa 10%. Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng" để Forge tăng tiếp.',
+      'Forge giữ 2.950 kcal: số cân cho thấy bạn có thể cần ăn nhiều hơn. Khi bạn chưa trả lời câu hỏi bên dưới, chỉ tiêu không cao hơn lượng calo giữ cân quá 10%. Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng" để Forge tăng tiếp.',
     ),
   ).toBeInTheDocument();
   expect(checkin().textContent).not.toContain("gần như không đổi");
   expect(
     screen.getByText(
-      "Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu, nhưng chỉ cho ăn hơn mức giữ cân tối đa 10%.",
+      "Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu, và chỉ tiêu tuần sau không cao hơn lượng calo giữ cân quá 10%.",
     ),
   ).toBeInTheDocument();
 });

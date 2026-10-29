@@ -129,7 +129,7 @@ export function CheckinBlock() {
         {surplusHeld && status !== "recheck" && (
           <p>
             {/* A capped week can still raise the target; "giữ" (held) would contradict the line above. */}
-            {`${raised ? `Forge chỉ nâng tới ${kcal(targetKcal)}` : `Forge giữ ${kcal(targetKcal)}`}: số cân cho thấy bạn có thể cần ăn nhiều hơn. Khi bạn chưa trả lời câu hỏi bên dưới, Forge chỉ cho ăn hơn mức giữ cân tối đa 10%.`}
+            {`${raised ? `Forge chỉ nâng tới ${kcal(targetKcal)}` : `Forge giữ ${kcal(targetKcal)}`}: số cân cho thấy bạn có thể cần ăn nhiều hơn. Khi bạn chưa trả lời câu hỏi bên dưới, chỉ tiêu không cao hơn lượng calo giữ cân quá 10%.`}
             {intake?.answer !== "about" &&
               ' Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng" để Forge tăng tiếp.'}
           </p>
@@ -175,7 +175,7 @@ export function CheckinBlock() {
               ))}
             </div>
             {intake.answer === null && (
-              <p>{`Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu${goal === "gain" ? ", nhưng chỉ cho ăn hơn mức giữ cân tối đa 10%" : ""}.`}</p>
+              <p>{`Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu${goal === "gain" ? ", và chỉ tiêu tuần sau không cao hơn lượng calo giữ cân quá 10%" : ""}.`}</p>
             )}
           </fieldset>
         )}

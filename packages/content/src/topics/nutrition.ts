@@ -187,7 +187,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     bodyVi:
       "Iraki 2019 tổng hợp nghiên cứu cho người tập thể hình tự nhiên ở giai đoạn lên cơ: ăn dư khoảng 10–20% và tăng khoảng 0,25–0,5% cân nặng mỗi tuần với người mới và người tập trung bình; người tập lâu năm nên dư ít hơn và tăng chậm hơn. " +
       "Slater 2019 nhận xét rằng chưa ai biết mức dư nào là tối ưu cho tăng cơ, và các con số hay được khuyên chưa từng được kiểm chứng ở người tập tạ. " +
-      "Vì bằng chứng còn ít, Forge chọn phía thận trọng: tăng tối đa 0,5% cân nặng mỗi tuần, 0,25% khi bạn đã tập trên 3 năm, và chỉ ăn hơn mức giữ cân tối đa 10%. " +
+      "Vì bằng chứng còn ít, Forge chọn phía thận trọng: tăng tối đa 0,5% cân nặng mỗi tuần, 0,25% khi bạn đã tập trên 3 năm, và chỉ ăn nhiều hơn lượng calo giữ cân không quá 10%. " +
       "Mục tiêu là lên cơ đều mà không thêm mỡ nhiều hơn cần thiết.",
     sources: [IRAKI_2019, SLATER_2019],
     readFrom: ["energy.rate"],
@@ -200,7 +200,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Nhóm ăn theo thực đơn dư năng lượng ăn nhiều hơn (khoảng 3.585 so với 2.964 kcal mỗi ngày) và tăng cân nhiều hơn (3,9% so với 1,5%). " +
       "Nhưng mỡ của nhóm này cũng tăng nhiều hơn hẳn (15% so với 3%), trong khi khối nạc tăng như nhau ở hai nhóm. " +
       "Nghĩa là ăn dư quá tay chủ yếu thêm mỡ chứ không thêm cơ. " +
-      "Vì vậy Forge chỉ cho ăn hơn mức giữ cân tối đa 10%, và tăng tối đa 0,5% cân nặng mỗi tuần.",
+      "Vì vậy Forge chỉ cho ăn nhiều hơn lượng calo giữ cân không quá 10%, và tăng tối đa 0,5% cân nặng mỗi tuần.",
     sources: [GARTHE_2013],
     readFrom: ["energy.caps"],
   },

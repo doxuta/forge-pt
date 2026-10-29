@@ -72,7 +72,9 @@ export function Highlights() {
               Tuần này đã đủ buổi
             </p>
           ) : (
-            stats.streakWeeks >= 1 && <p>{`Tuần nào đủ ${stats.weekTarget} buổi là thêm một.`}</p>
+            stats.streakWeeks >= 1 && (
+              <p>{`Tập đủ ${stats.weekTarget} buổi một tuần là chuỗi dài thêm 1 tuần.`}</p>
+            )
           )}
         </div>
       </section>

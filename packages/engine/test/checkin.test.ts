@@ -712,6 +712,7 @@ it("builds today's view with reasons in order", () => {
     direction: "giảm",
     ratePct: 0.5,
     kgPerWeek: 0.4,
+    eat: "ít hơn",
     balance: 440,
   });
   expect(v.reasons[4]!.params).toEqual({ readyFrom: "2026-11-23" });

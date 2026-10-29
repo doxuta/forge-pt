@@ -229,7 +229,9 @@ it("draws this week's minutes as seven columns, and the streak in weeks", async 
   const streak = screen.getByRole("region", { name: "Chuỗi tuần" });
   expect(within(streak).getByText("3")).toBeInTheDocument();
   expect(within(streak).getByText("tuần liền")).toBeInTheDocument();
-  expect(within(streak).getByText("Tuần nào đủ 3 buổi là thêm một.")).toBeInTheDocument();
+  expect(
+    within(streak).getByText("Tập đủ 3 buổi một tuần là chuỗi dài thêm 1 tuần."),
+  ).toBeInTheDocument();
 });
 
 it("names the muscles the next session trains, and copes with exercises it does not know", async () => {

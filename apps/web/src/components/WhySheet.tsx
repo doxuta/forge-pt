@@ -3,13 +3,12 @@ import type { Reason } from "@forge/engine";
 import { Block, Button } from "konsta/react";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 
-type Strength = Source["strength"];
+type Strength = Exclude<Source["strength"], "heuristic">;
 
 const STRENGTH_VI: Record<Strength, string> = {
   strong: "mạnh",
   moderate: "vừa",
   weak: "yếu",
-  heuristic: "quy ước tự đặt",
 };
 
 const sourceUrl = (s: { doi?: string; pmid?: string }) =>
@@ -121,7 +120,10 @@ function Sources({ sources }: { sources: Source[] }) {
             ) : (
               <span>{s.citation}</span>
             )}
-            <span className="block text-text-2">{`Bằng chứng: ${STRENGTH_VI[s.strength]}`}</span>
+            {/* A rule Forge chose itself says so in its citation; no "evidence" line under it. */}
+            {s.strength !== "heuristic" && (
+              <span className="block text-text-2">{`Bằng chứng: ${STRENGTH_VI[s.strength]}`}</span>
+            )}
           </li>
         );
       })}

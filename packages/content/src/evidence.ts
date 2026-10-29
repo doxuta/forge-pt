@@ -365,7 +365,7 @@ export const BULL_2020: Source = {
   strength: "strong",
 };
 export const forge = (what: string): Source => ({
-  citation: `Ngưỡng tự đặt của Forge: ${what}`,
+  citation: `Forge tự chọn mức này, chưa có nghiên cứu riêng: ${what}`,
   strength: "heuristic",
 });
 
@@ -392,7 +392,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     sources: [PLOTKIN],
   },
   "progression.reps_first": {
-    titleVi: "Tăng số lần trước",
+    titleVi: "Tăng số lần trước, tăng tạ sau",
     bodyVi:
       "Lần trước, hiệp nào bạn cũng làm tới số lần cao nhất của bài mà vẫn còn dư như mục tiêu. " +
       "Nấc tạ nhỏ nhất của bài này nặng hơn 10% mức tạ đang dùng, nên buổi này giữ tạ và tăng số lần trước. " +
@@ -575,9 +575,10 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Lượng calo giữ cân",
     bodyVi:
       "Lượng calo giữ cân là số calo mỗi ngày giúp cân nặng của bạn đứng yên. " +
-      "Forge tính số calo bạn đốt lúc nghỉ theo công thức Mifflin-St Jeor, rồi nhân với mức vận động hằng ngày. " +
-      "Mỗi giờ tập trong tuần làm mức vận động tăng thêm một chút, và Forge giữ nó trong khoảng 1,4–2,1. " +
-      "Lúc nghỉ bạn đốt khoảng {rmr} kcal, mức vận động là {pal}, nên ước tính ban đầu là {prior} kcal. " +
+      "Forge tính số calo bạn đốt lúc nằm nghỉ từ tuổi, chiều cao, cân nặng và giới tính (công thức Mifflin-St Jeor). " +
+      "Lúc nghỉ bạn đốt khoảng {rmr} kcal. " +
+      "Cả ngày, tính thêm đi lại, công việc và buổi tập, bạn đốt khoảng {pal} lần số đó, nên ước tính ban đầu là {prior} kcal. " +
+      "Tập càng nhiều giờ mỗi tuần thì số lần này càng cao một chút. " +
       "Ba công thức khác nhau cho khoảng {low}–{high} kcal. " +
       "Forge đang dùng {kcal} kcal. " +
       "Theo khuyến nghị dinh dưỡng Bắc Âu 2023 (NNR), nhu cầu của từng người có thể lệch khoảng 480 kcal mỗi ngày so với công thức. " +
@@ -589,7 +590,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Tốc độ thay đổi cân",
     bodyVi:
       "Mục tiêu của bạn là {direction} khoảng {ratePct}% cân nặng mỗi tuần, tức khoảng {kgPerWeek} kg. " +
-      "Muốn vậy, mỗi ngày bạn ăn chênh khoảng {balance} kcal so với lượng calo giữ cân. " +
+      "Muốn vậy, mỗi ngày bạn ăn {eat} lượng calo giữ cân khoảng {balance} kcal. " +
       "Theo Helms (2014), giảm 0,5–1% cân nặng mỗi tuần giúp người tập tạ giữ được cơ. " +
       "Forge giảm tối đa 1% cân nặng mỗi tuần, hoặc 0,7% khi bạn gầy; tăng tối đa 0,5% mỗi tuần, hoặc 0,25% khi bạn đã tập trên 3 năm. " +
       "Mỗi kg cân tăng hay giảm được tính khoảng 7.700 kcal. " +
@@ -639,7 +640,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Béo, tinh bột, chất xơ",
     bodyVi:
       "Hôm nay: béo {fat} g, tinh bột {carb} g, chất xơ ít nhất {fiberMin} g, tốt nhất {fiber} g. " +
-      "Theo đồng thuận ACSM/AND/DC (Thomas 2016), tinh bột là nguồn năng lượng chính cho buổi tập, còn chất béo theo khuyến nghị sức khỏe chung. " +
+      "Theo khuyến nghị chung của các hội dinh dưỡng và y học thể thao Mỹ, Canada (Thomas 2016), tinh bột là nguồn năng lượng chính cho buổi tập, còn chất béo theo khuyến nghị sức khỏe chung. " +
       "Forge đặt béo khoảng 27% năng lượng và ít nhất 0,5 g mỗi kg cân nặng; tinh bột là phần còn lại. " +
       "Chất xơ khoảng 14 g mỗi 1.000 kcal, ít nhất 21 g với nam và 18 g với nữ, hoặc 20 g và 17 g từ 50 tuổi. " +
       "Viện Dinh dưỡng khuyên tinh bột chiếm 50–65% năng lượng; khi ăn nhiều đạm để giảm cân thì phần này thường thấp hơn. " +

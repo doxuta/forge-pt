@@ -179,6 +179,20 @@ it("renders the Part 2 params in Vietnamese", () => {
     }).bodyVi,
   ).toContain("ở mép trên");
   expect(explain({ ruleId: "body.waist", params: { cm: 86.5 } }).bodyVi).toContain("86,5 cm");
+  // Which way, in words: "ăn chênh 154 kcal" left the owner guessing.
+  const rate = (eat: string) =>
+    explain({
+      ruleId: "energy.rate",
+      params: { direction: "tăng", ratePct: 0.25, kgPerWeek: 0.14, eat, balance: 154 },
+    }).bodyVi;
+  expect(rate("nhiều hơn")).toContain(
+    "mỗi ngày bạn ăn nhiều hơn lượng calo giữ cân khoảng 154 kcal",
+  );
+  expect(rate("ít hơn")).toContain("ăn ít hơn lượng calo giữ cân");
+  // A plain multiple of the resting burn, not a bare "mức vận động là 1,6".
+  expect(
+    explain({ ruleId: "energy.maintenance", params: { rmr: 1749, pal: 1.6, prior: 2799 } }).bodyVi,
+  ).toContain("bạn đốt khoảng 1,6 lần số đó, nên ước tính ban đầu là 2.799 kcal");
 });
 
 it("cites a resolvable DOI or a Forge heuristic on every Part 2 card and never says 'Tuần này'", () => {
@@ -216,7 +230,7 @@ it("says why loaded sets need RIR", () => {
 // Params of each Part 2 card, from the plan's evidence table (Task 2).
 const PART2_PARAMS: Record<string, string[]> = {
   "energy.maintenance": ["kcal", "prior", "rmr", "pal", "low", "high"],
-  "energy.rate": ["direction", "ratePct", "kgPerWeek", "balance"],
+  "energy.rate": ["direction", "ratePct", "kgPerWeek", "eat", "balance"],
   "energy.caps": ["floor", "gap"],
   "protein.target": ["gPerKg", "grams", "perMeal"],
   "macros.split": ["fat", "carb", "fiber", "fiberMin"],

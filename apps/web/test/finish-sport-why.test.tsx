@@ -242,12 +242,15 @@ it("renders the evidence card and a DOI link", () => {
     .getAllByRole("heading", { level: 3 })
     .flatMap((h) =>
       within(h.closest("section") as HTMLElement)
-        .getAllByText(/^Bằng chứng: /)
+        .queryAllByText(/^Bằng chứng: /)
         .map((e) => e.textContent),
     );
   expect(strengths).toContain("Bằng chứng: vừa");
-  // A Forge heuristic has no link, only its label.
-  expect(strengths).toContain("Bằng chứng: quy ước tự đặt");
+  // A Forge heuristic has no link and no evidence line: its citation says Forge chose it.
+  expect(strengths).not.toContain("Bằng chứng: quy ước tự đặt");
+  expect(
+    within(sheet).getAllByText(/^Forge tự chọn mức này, chưa có nghiên cứu riêng: /).length,
+  ).toBeGreaterThan(0);
 });
 
 it("shows exercise-level reasons in Vì sao buổi này?", async () => {

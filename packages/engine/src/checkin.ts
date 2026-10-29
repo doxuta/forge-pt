@@ -530,6 +530,7 @@ export function targetsView(x: {
             direction: direction(r),
             ratePct: round2(Math.abs(r)),
             kgPerWeek: round2((Math.abs(r) * rowCtx.weightKg) / 100),
+            eat: r < 0 ? "ít hơn" : "nhiều hơn",
             balance: Math.round(Math.abs(b)),
           },
         },

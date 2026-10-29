@@ -62,7 +62,9 @@ function weekError(err: unknown): string {
 }
 
 // Fractional sets (0.5 per secondary muscle) are summed as floats.
-const sets = (x: number) => formatNumberVi(Math.round(x * 10) / 10);
+// Whole sets: a set that also works a second muscle counts half there, but "1,5 hiệp" reads as a
+// set cut in two.
+const sets = (x: number) => formatNumberVi(Math.round(x));
 
 /**
  * This week as seven small rings, Monday to Sunday, as in Fitness: full on a day with training

@@ -68,6 +68,11 @@ export const JARGON = [
   "e1RM",
   "RIR",
   "sRPE",
+  // Phrases the owner stumbled on in the "Vì sao?" cards (review VIS-F7).
+  "ăn chênh",
+  "quy ước tự đặt",
+  "mức vận động là",
+  "Ngưỡng tự đặt",
 ] as const;
 
 /** JARGON as one case-insensitive pattern; the ASCII words match whole words only. */
