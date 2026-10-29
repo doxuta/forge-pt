@@ -1,0 +1,99 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, it } from "vitest";
+import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { mockFetch, renderAt } from "./utils.tsx";
+
+const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
+const TABS: [label: string, href: string][] = [
+  ["Hôm nay", "/"],
+  ["Tuần", "/tuan-nay"],
+  ["Tiến độ", "/tien-do"],
+  ["Thư viện", "/thu-vien"],
+  ["Cài đặt", "/cai-dat"],
+];
+
+function signIn() {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  localStorage.setItem("forge.hasProfile.u1", "1");
+  // Only the login check answers; every screen copes with the rest failing.
+  mockFetch({ "/api/me": [200, { user: OWNER }] });
+}
+
+const tabBar = () => screen.findByRole("navigation", { name: "Các màn chính" });
+
+it("shows the five tabs on each main screen and marks only the current one", async () => {
+  signIn();
+  for (const [current, path] of TABS) {
+    const { unmount } = renderAt(path);
+    const links = within(await tabBar()).getAllByRole("link");
+    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual(TABS);
+    for (const a of links) {
+      // The label is the link's whole accessible name: the icon is hidden from screen readers.
+      expect(a).toHaveAccessibleName(a.textContent ?? "");
+      if (a.textContent === current) expect(a).toHaveAttribute("aria-current", "page");
+      else expect(a).not.toHaveAttribute("aria-current");
+      // The highlight (Konsta's active state) follows the same tab as aria-current.
+      expect(a.classList.contains("k-tabbar-link-active")).toBe(a.textContent === current);
+    }
+    unmount();
+  }
+});
+
+it("moves between the main screens from the tab bar", async () => {
+  signIn();
+  const { router } = renderAt("/");
+  fireEvent.click(within(await tabBar()).getByRole("link", { name: "Tiến độ" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Tiến độ" })).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/tien-do");
+  const nav = await tabBar();
+  expect(within(nav).getByRole("link", { name: "Tiến độ" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  expect(within(nav).getByRole("link", { name: "Hôm nay" })).not.toHaveAttribute("aria-current");
+});
+
+it("leaves the tab bar off the workout screen, the rest-timer test page and the login screen", async () => {
+  signIn();
+  const tap = renderAt(`/tap/${crypto.randomUUID()}`);
+  expect(
+    await screen.findByRole("heading", { name: "Không có buổi đang tập" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("navigation")).toBeNull();
+  tap.unmount();
+
+  const test = renderAt("/thu-nghiem");
+  expect(
+    await screen.findByRole("heading", { name: "Thử nghiệm đồng hồ nghỉ" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("navigation")).toBeNull();
+  test.unmount();
+
+  localStorage.clear();
+  mockFetch({ "/api/me": [401, {}] });
+  renderAt("/dang-nhap");
+  expect(await screen.findByRole("heading", { name: "Đăng nhập Forge" })).toBeInTheDocument();
+  expect(screen.queryByRole("navigation")).toBeNull();
+});
+
+it("leaves the tab bar off onboarding", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  localStorage.setItem("forge.hasProfile.u1", "0");
+  mockFetch({ "/api/me": [200, { user: OWNER }] });
+  const { router } = renderAt("/");
+  await waitFor(() => expect(router.state.location.pathname).toBe("/bat-dau/an-toan"));
+  expect(await screen.findByRole("textbox", { name: "Bạn bao nhiêu tuổi?" })).toBeInTheDocument();
+  expect(screen.queryByRole("navigation")).toBeNull();
+});
+
+it("keeps the last content clear of the tab bar on every main screen", async () => {
+  signIn();
+  for (const [, path] of TABS) {
+    const { container, unmount } = renderAt(path);
+    await tabBar();
+    // Konsta's Page is the scroller: its last child is the spacer as tall as the bar.
+    const page = container.querySelector(".k-page");
+    expect(page?.lastElementChild?.className).toContain("--tabbar-space");
+    unmount();
+  }
+});

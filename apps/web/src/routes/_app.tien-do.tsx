@@ -10,10 +10,11 @@ import {
   WAIST,
 } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Block, Navbar, Page } from "konsta/react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Block } from "konsta/react";
 import { useState } from "react";
 import { LineChart } from "../components/LineChart.tsx";
+import { TabPage } from "../components/TabPage.tsx";
 import { ddmm, WaistSheet } from "../components/WaistSheet.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { flushOutbox } from "../data/outbox.ts";
@@ -58,8 +59,7 @@ function Progress() {
   const [measuring, setMeasuring] = useState(false);
 
   return (
-    <Page>
-      <Navbar title={<h1>Tiến độ</h1>} />
+    <TabPage title="Tiến độ">
       {!online || (isError && !(error instanceof ApiError)) ? (
         <Block>Cần mạng để xem tiến độ.</Block>
       ) : isError ? (
@@ -140,14 +140,9 @@ function Progress() {
       ) : (
         <Block role="status">Đang tải…</Block>
       )}
-      <Block>
-        <Link to="/" className="block min-h-11 py-2 text-center text-accent underline">
-          Về màn Hôm nay
-        </Link>
-      </Block>
       {measuring && <WaistSheet onClose={() => setMeasuring(false)} />}
       {why && <WhySheet reasons={why} onClose={() => setWhy(null)} />}
-    </Page>
+    </TabPage>
   );
 }
 

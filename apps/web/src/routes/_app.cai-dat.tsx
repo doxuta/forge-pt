@@ -1,14 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
-import { Block, Button, Navbar, Page } from "konsta/react";
+import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { Block, BlockTitle, Button } from "konsta/react";
 import { type FormEvent, useEffect, useState } from "react";
 import { GoalStep } from "../components/onboarding/GoalStep.tsx";
 import { GymStep } from "../components/onboarding/GymStep.tsx";
 import { ScheduleStep } from "../components/onboarding/ScheduleStep.tsx";
 import { IfThenForm } from "../components/settings/IfThenForm.tsx";
 import { ReminderSettings } from "../components/settings/ReminderSettings.tsx";
+import { TabPage } from "../components/TabPage.tsx";
 import { deadLetterCount } from "../data/outbox.ts";
 import { failureText, postJson, putJson } from "../lib/api.ts";
+import { logout } from "../lib/auth.ts";
 import {
   equipmentQueryOptions,
   type GoalValue,
@@ -34,8 +36,7 @@ function Settings() {
   }, [settled, hash]);
 
   return (
-    <Page>
-      <Navbar title={<h1>Cài đặt</h1>} />
+    <TabPage title="Cài đặt">
       <UnsyncedNotice />
       {saved && equipmentIds ? (
         <SettingsForm profile={saved} equipmentIds={equipmentIds} />
@@ -50,11 +51,34 @@ function Settings() {
         <Link to="/thu-vien" className="block min-h-11 py-2 text-center text-accent underline">
           Thư viện “Vì sao?”
         </Link>
-        <Link to="/" className="block py-2 text-center text-accent underline">
-          Về màn Hôm nay
-        </Link>
       </Block>
-    </Page>
+      <AccountBlock />
+    </TabPage>
+  );
+}
+
+/** Đăng xuất, shown whatever else on this screen failed to load. */
+function AccountBlock() {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+
+  async function onLogout() {
+    setBusy(true);
+    await logout();
+    queryClient.clear();
+    await navigate({ to: "/dang-nhap" });
+  }
+
+  return (
+    <>
+      <BlockTitle>Tài khoản</BlockTitle>
+      <Block>
+        <Button large outline onClick={onLogout} disabled={busy}>
+          Đăng xuất
+        </Button>
+      </Block>
+    </>
   );
 }
 

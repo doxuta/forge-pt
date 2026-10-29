@@ -87,7 +87,7 @@ it("lists done and planned sessions with minutes", async () => {
   expect(await screen.findByText("Thân trên A · đã tập thứ Hai · 58 phút")).toBeInTheDocument();
   expect(screen.getByText("Thân dưới A · đã dừng Chủ nhật")).toBeInTheDocument();
   expect(screen.getByText("Thân dưới A · dự kiến · khoảng 62 phút")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Về màn Hôm nay" })).toHaveAttribute("href", "/");
+  expect(screen.getByRole("link", { name: "Hôm nay" })).toHaveAttribute("href", "/");
 });
 
 it("shows fractional sets against the band", async () => {

@@ -1,8 +1,9 @@
 import { CARDS, TOPIC_CARDS } from "@forge/content";
 import { ALL_RULE_IDS } from "@forge/engine";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Block, Navbar, Page } from "konsta/react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Block } from "konsta/react";
 import { type ComponentProps, useState } from "react";
+import { TabPage } from "../components/TabPage.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 
 export const Route = createFileRoute("/_app/thu-vien")({ component: Library });
@@ -43,8 +44,7 @@ type Why = Pick<ComponentProps<typeof WhySheet>, "reasons" | "topics">;
 function Library() {
   const [why, setWhy] = useState<Why | null>(null);
   return (
-    <Page>
-      <Navbar title={<h1>Thư viện “Vì sao?”</h1>} />
+    <TabPage title="Thư viện “Vì sao?”">
       <Block>
         <section aria-label="Quy tắc Forge đang dùng" className="space-y-2">
           <h2 className="text-lg font-semibold">Quy tắc Forge đang dùng</h2>
@@ -86,12 +86,7 @@ function Library() {
           ))}
         </section>
       </Block>
-      <Block>
-        <Link to="/cai-dat" className="block min-h-11 py-2 text-center text-accent underline">
-          Về Cài đặt
-        </Link>
-      </Block>
       {why && <WhySheet reasons={why.reasons} topics={why.topics} onClose={() => setWhy(null)} />}
-    </Page>
+    </TabPage>
   );
 }

@@ -231,14 +231,16 @@ it("keeps the Hôm nay links and buttons", async () => {
   renderAt("/");
   expect(await screen.findByRole("button", { name: "Vì sao buổi này?" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Ghi buổi thể thao" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Kế hoạch tuần" })).toHaveAttribute("href", "/tuan-nay");
+  // The other screens are one tap away in the tab bar.
+  expect(screen.getByRole("link", { name: "Tuần" })).toHaveAttribute("href", "/tuan-nay");
   expect(screen.getByRole("link", { name: "Tiến độ" })).toHaveAttribute("href", "/tien-do");
   expect(screen.getByRole("link", { name: "Cài đặt" })).toHaveAttribute("href", "/cai-dat");
   expect(screen.getByRole("link", { name: "Thử đồng hồ nghỉ" })).toHaveAttribute(
     "href",
     "/thu-nghiem",
   );
-  expect(screen.getByRole("button", { name: "Đăng xuất" })).toBeInTheDocument();
+  // Đăng xuất moved to Cài đặt.
+  expect(screen.queryByRole("button", { name: "Đăng xuất" })).not.toBeInTheDocument();
 });
 
 it("loads the next session again when the network comes back", async () => {

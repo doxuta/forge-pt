@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { TabBar } from "../components/TabBar.tsx";
 import { startSyncTriggers } from "../data/outbox.ts";
 import { refreshRecords } from "../data/records.ts";
 import { requireMe, useLogoutOn401 } from "../lib/guards.ts";
@@ -38,5 +39,10 @@ function AppLayout() {
     if (data.profile === null) void navigate({ to: "/bat-dau/an-toan" });
   }, [data, user.id, navigate]);
 
-  return <Outlet />;
+  return (
+    <>
+      <Outlet />
+      <TabBar />
+    </>
+  );
 }

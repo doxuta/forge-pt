@@ -7,10 +7,11 @@ import {
   type WeekOverview,
 } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Block, Navbar, Page } from "konsta/react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Block } from "konsta/react";
 import { useState } from "react";
 import { CheckinBlock } from "../components/CheckinBlock.tsx";
+import { TabPage } from "../components/TabPage.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
@@ -55,8 +56,7 @@ function Week() {
   const [why, setWhy] = useState<Reason[] | null>(null);
 
   return (
-    <Page>
-      <Navbar title={<h1>Kế hoạch tuần</h1>} />
+    <TabPage title="Kế hoạch tuần">
       {!online ? (
         <Block>{NEED_NETWORK}</Block>
       ) : (
@@ -147,12 +147,7 @@ function Week() {
           )}
         </>
       )}
-      <Block>
-        <Link to="/" className="block min-h-11 py-2 text-center text-accent underline">
-          Về màn Hôm nay
-        </Link>
-      </Block>
       {why && <WhySheet reasons={why} onClose={() => setWhy(null)} />}
-    </Page>
+    </TabPage>
   );
 }
