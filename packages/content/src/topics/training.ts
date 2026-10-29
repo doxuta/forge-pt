@@ -167,7 +167,7 @@ export const TRAINING_TOPICS: TopicCard[] = [
     titleVi: "Khuyến nghị chung về tập tạ",
     bodyVi:
       "Tập tạ kiểu nào cũng hơn không tập; điều quan trọng là đủ hiệp, tạ tăng dần và tập đều. " +
-      "Khuyến nghị mới của ACSM tổng hợp 137 bài tổng quan với hơn 30.000 người: so với không tập, tập tạ làm cơ khỏe hơn, to hơn và giúp nhiều chức năng vận động. " +
+      "Khuyến nghị mới của Hội Y học Thể thao Mỹ tổng hợp 137 bài tổng quan với hơn 30.000 người: so với không tập, tập tạ làm cơ khỏe hơn, to hơn và giúp nhiều chức năng vận động. " +
       "Phần lớn cách sắp xếp bài, hiệp và tạ không làm kết quả khác nhau nhiều. " +
       "Cơ to hơn khi mỗi nhóm cơ có từ 10 hiệp mỗi tuần; sức mạnh tăng hơn với tạ từ 80% mức tạ tối đa, tập hết biên độ, 2–3 hiệp và từ 2 buổi mỗi tuần. " +
       "Một tổng hợp 178 nghiên cứu về sức mạnh và 119 nghiên cứu về tăng cơ: chương trình nào cũng hơn không tập, tạ nặng cho sức mạnh nhiều nhất, còn mức tăng cơ gần như ngang nhau giữa các chương trình, xếp đầu là tạ nặng, nhiều hiệp, 2 buổi mỗi tuần. " +
@@ -179,7 +179,7 @@ export const TRAINING_TOPICS: TopicCard[] = [
     titleVi: "Tối thiểu mấy buổi mỗi tuần",
     bodyVi:
       "Tập ít vẫn hơn không tập, nên Forge tính tuần đạt khi bạn thiếu tối đa một buổi. " +
-      "Hướng dẫn năm 2020 của WHO khuyên mọi người lớn tập tăng sức cơ đều đặn, và nhắc rằng vận động một ít vẫn hơn không vận động. " +
+      "Hướng dẫn năm 2020 của Tổ chức Y tế Thế giới khuyên mọi người lớn tập tăng sức cơ đều đặn, và nhắc rằng vận động một ít vẫn hơn không vận động. " +
       "Forge tính một tuần là đạt khi bạn tập đủ số buổi của giáo án trừ một: 3 trên 4 buổi, hoặc 4 trên 5 buổi. " +
       "Hôm bận, một buổi ngắn 25 phút vẫn được tính, nên giữ nhịp đều quan trọng hơn tập đủ mọi buổi.",
     sources: [BULL_2020],
@@ -213,8 +213,7 @@ export const TRAINING_TOPICS: TopicCard[] = [
     titleVi: "Cùng mức tạ nhưng số lần khác nhau",
     bodyVi:
       "Cùng một phần trăm mức tạ, mỗi bài và mỗi người làm được số lần khác nhau, nên Forge tính tạ riêng cho từng bài. " +
-      "Một tổng hợp 269 nghiên cứu với 7.289 người tập tới hết sức ở các mức phần trăm mức tạ tối đa khác nhau. " +
-      "Ở cùng một mức phần trăm, đạp đùi làm được nhiều lần hơn đẩy ngực, và số lần còn chênh nhau giữa người với người; giới, tuổi và trình độ tập thì ảnh hưởng ít. " +
+      "Một tổng hợp 269 nghiên cứu với 7.289 người tập tới hết sức ở các mức phần trăm mức tạ tối đa khác nhau cho thấy: ở cùng một mức phần trăm, đạp đùi làm được nhiều lần hơn đẩy ngực, và số lần còn chênh nhau giữa người với người; giới, tuổi và trình độ tập thì ảnh hưởng ít. " +
       "Vì vậy bảng phần trăm chung chỉ là ước lượng thô: Forge tính mức tạ cho từng bài từ chính mức tạ, số lần và số lần còn dư bạn ghi ở bài đó, rồi chỉnh dần qua các buổi sau.",
     sources: [NUZZO_2024],
     readFrom: ["calibration.first_set"],
@@ -257,8 +256,9 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.training.doms",
     titleVi: "Đau mỏi cơ hôm sau có phải tập tốt?",
     bodyVi:
-      "Đau mỏi cơ xuất hiện sau buổi tập, nhất là sau buổi tập nặng, rất hay gặp, và nhiều người coi đó là dấu hiệu buổi tập hiệu quả. " +
-      "Schoenfeld & Contreras 2013 đặt câu hỏi liệu mức mỏi cơ có phải thước đo đáng tin cho việc cơ phát triển hay không, và chưa có bằng chứng cho thấy là có. " +
+      "Đau mỏi hôm sau không cho biết buổi tập tốt hay không: không đau vẫn có thể là một buổi tập tốt. " +
+      "Đau mỏi cơ sau buổi tập, nhất là sau buổi tập nặng, rất hay gặp, và nhiều người coi đó là dấu hiệu buổi tập hiệu quả. " +
+      "Một bài tổng quan đặt câu hỏi liệu mức đau mỏi có phải thước đo đáng tin cho việc cơ phát triển hay không, và chưa có bằng chứng cho thấy là có. " +
       "Vì vậy Forge không dựa vào độ mỏi để chỉnh buổi tập. " +
       "Mỏi cơ hôm sau là bình thường; đau ở khớp hay đau trong lúc tập mới là thứ nên ghi ở mức đau của hiệp, để Forge áp đèn vàng hoặc đèn đỏ.",
     sources: [SCHOENFELD_CONTRERAS_2013],
@@ -268,10 +268,10 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.rir.how_to_rate",
     titleVi: "Cách chọn số lần còn dư",
     bodyVi:
+      "Cuối mỗi hiệp, tự hỏi nếu phải làm tiếp thì mình còn được mấy lần nữa, rồi chọn số đó ở mục “Còn làm thêm được mấy lần?”. " +
       "Số lần còn dư (RIR) là số lần bạn còn làm thêm được, đúng kỹ thuật, trước khi hết sức. " +
-      "Cuối mỗi hiệp, tự hỏi: nếu phải làm tiếp thì mình còn được mấy lần nữa, rồi chọn số đó ở mục “Còn làm thêm được mấy lần?”. " +
-      "Zourdos 2016 đưa ra thang độ nặng theo số lần còn dư (nặng nhất là không còn lần nào, kế đó là còn 1 lần, cứ thế), và thấy càng gần hết sức thì thanh tạ đi càng chậm, ở cả người tập lâu lẫn người mới. " +
-      "Refalo 2024: 24 người đã tập đẩy ngực ở 75% mức tạ tối đa tới hết sức và báo lúc thấy còn 1 hoặc còn 3; trung bình chỉ lệch 0,65 lần, hơi nghiêng về đoán thiếu, và độ chính xác không phụ thuộc giới hay số năm tập. " +
+      "Một nghiên cứu đưa ra thang độ nặng theo số lần còn dư (nặng nhất là không còn lần nào, kế đó là còn 1 lần, cứ thế), và thấy càng gần hết sức thì thanh tạ đi càng chậm, ở cả người tập lâu lẫn người mới. " +
+      "Trong một nghiên cứu khác, 24 người đã tập đẩy ngực ở 75% mức tạ tối đa tới hết sức và báo lúc thấy còn 1 hoặc còn 3; trung bình họ chỉ đoán lệch 0,65 lần, hơi nghiêng về đoán thiếu, và độ chính xác không phụ thuộc giới hay số năm tập. " +
       "Đoán lệch một chút là bình thường; ghi đều mỗi hiệp quan trọng hơn ghi thật chính xác.",
     sources: [ZOURDOS_2016, REFALO_2024],
     readFrom: ["rir.target"],
@@ -281,7 +281,7 @@ export const TRAINING_TOPICS: TopicCard[] = [
     titleVi: "Chỉnh tạ theo số lần còn dư có tốt hơn không",
     bodyVi:
       "Chỉnh tạ theo số lần còn dư không làm bạn mạnh hơn hẳn, nhưng cũng không kém, và dễ theo hơn. " +
-      "Một tổng hợp nghiên cứu ở người đã tập tạ; trong 6 nghiên cứu so cách chọn mức tạ, chọn theo số lần còn dư hay theo tốc độ thanh tạ cho sức mạnh tăng tương đương cách dùng một phần trăm cố định (chênh 2,07 kg, có thể chỉ do ngẫu nhiên). " +
+      "Một tổng hợp nghiên cứu ở người đã tập tạ cho thấy: trong 6 nghiên cứu so cách chọn mức tạ, chọn theo số lần còn dư hay theo tốc độ thanh tạ cho sức mạnh tăng tương đương cách dùng một phần trăm cố định (chênh 2,07 kg, có thể chỉ do ngẫu nhiên). " +
       "Forge chọn cách này vì không cần thử mức tạ nặng nhất và tự theo kịp những ngày bạn khỏe hay mệt.",
     sources: [HICKMOTT_2022],
     readFrom: ["autoreg.adjust"],
@@ -314,8 +314,7 @@ export const TRAINING_TOPICS: TopicCard[] = [
     titleVi: "Có cần đổi bài thường xuyên?",
     bodyVi:
       "Không cần đổi bài thường xuyên; giữ bài qua các tuần giúp bạn tăng tạ và thấy tiến bộ. " +
-      "Một tổng hợp 8 nghiên cứu với 241 nam trẻ. " +
-      "Đổi bài có chủ đích, chọn bài tác động vào các phần khác nhau của cơ, có thể giúp cơ phát triển đều từng vùng và tăng sức mạnh. " +
+      "Một tổng hợp 8 nghiên cứu với 241 nam trẻ cho thấy đổi bài có chủ đích, chọn bài tác động vào các phần khác nhau của cơ, có thể giúp cơ phát triển đều từng vùng và tăng sức mạnh. " +
       "Còn đổi bài liên tục, ngẫu nhiên, hoặc đổi sang bài có kích thích trùng lặp, thì có thể làm kết quả kém đi. " +
       "Vì vậy giáo án của Forge chia sẵn các buổi với bài chính khác nhau, rồi giữ bài qua các tuần để bạn tăng tạ và thấy tiến bộ. " +
       "Khi đau, thiếu máy hoặc bạn muốn đổi, Forge xếp bài thay thế theo độ giống bài gốc.",

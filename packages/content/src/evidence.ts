@@ -852,7 +852,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "BMI của bạn là {bmi}. " +
       "Tỉ lệ eo/chiều cao của bạn là {whtr}. " +
       "Ngưỡng BMI của Bộ Y tế 2022: dưới 18,5 thiếu cân, 18,5–22,9 bình thường, 23–24,9 thừa cân, từ 25 béo phì. " +
-      "Tỉ lệ eo/chiều cao nên dưới 0,5, theo NICE.",
+      "Tỉ lệ eo/chiều cao nên dưới 0,5, theo hướng dẫn y tế của Anh.",
     sources: [TRAN_2026, SATTAR_2026],
   },
   "body.waist": {
@@ -883,7 +883,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     sources: [MICHIE_2009, BURKE_2022],
   },
   "habit.if_then": {
-    titleVi: 'Kế hoạch "nếu… thì…"',
+    titleVi: "Kế hoạch “nếu… thì…”",
     bodyVi:
       "Kế hoạch “nếu… thì…” giúp bạn nhớ đi tập, bằng cách gắn việc tập với một tình huống cụ thể trong ngày. " +
       "Ví dụ: “nếu tan làm thì đi thẳng tới phòng tập”. " +

@@ -38,8 +38,8 @@ export const HABIT_TOPICS: TopicCard[] = [
     titleVi: "Chuỗi tuần đạt mục tiêu",
     bodyVi:
       "Chuỗi của Forge đếm theo tuần và tha một buổi, vì chuỗi bị đứt làm người ta dễ bỏ cuộc. " +
-      "Người mới vào phòng gym tập ít nhất 4 buổi mỗi tuần trong 6 tuần thì hình thành thói quen tập. " +
-      "Thấy chuỗi bị đứt làm người ta dễ bỏ cuộc hơn so với thấy chuỗi còn nguyên. " +
+      "Một nghiên cứu thấy người mới vào phòng gym tập ít nhất 4 buổi mỗi tuần trong 6 tuần thì hình thành thói quen tập. " +
+      "Một nghiên cứu khác thấy nhìn chuỗi bị đứt làm người ta dễ bỏ cuộc hơn so với nhìn chuỗi còn nguyên. " +
       "Vì vậy chuỗi của Forge đếm theo tuần, tha một buổi mỗi tuần, và không bao giờ nhắc tới chuỗi đứt.",
     sources: [KAUSHAL_2015, SILVERMAN_2023],
     readFrom: ["habit.missed_once"],
@@ -49,7 +49,7 @@ export const HABIT_TOPICS: TopicCard[] = [
     titleVi: "Kế hoạch dự phòng khi bận",
     bodyVi:
       "Nên có sẵn một kế hoạch cho ngày bận, ví dụ tập buổi ngắn thay vì bỏ hẳn. " +
-      'Ngoài kế hoạch hành động (tập lúc nào, ở đâu), nên có kế hoạch cho trở ngại, ví dụ "nếu tan làm muộn thì tập buổi ngắn 25 phút". ' +
+      "Ngoài kế hoạch hành động (tập lúc nào, ở đâu), nên có kế hoạch cho trở ngại, ví dụ “nếu tan làm muộn thì tập buổi ngắn 25 phút”. " +
       "Kế hoạch cho trở ngại càng quan trọng khi đã tập được một thời gian. " +
       "Lập kế hoạch giúp vận động nhiều hơn ở mức nhỏ đến vừa, rõ hơn ở nam và khi kế hoạch được nhắc lại.",
     sources: [SNIEHOTTA_2005, PENG_2022],
@@ -91,7 +91,7 @@ export const HABIT_TOPICS: TopicCard[] = [
     titleVi: "Muốn nhận thông báo phải thêm vào Màn hình chính",
     bodyVi:
       "Trên iPhone, Forge chỉ gửi được thông báo khi bạn mở nó từ biểu tượng trên Màn hình chính. " +
-      'Từ iOS 16.4, iPhone chỉ gửi thông báo cho web app đã được thêm ra Màn hình chính, và chỉ sau khi bạn bấm cho phép (theo bài "Web Push for Web Apps on iOS and iPadOS" của WebKit, 2023). ' +
+      "Từ iOS 16.4, iPhone chỉ gửi thông báo cho web app đã được thêm ra Màn hình chính, và chỉ sau khi bạn bấm cho phép. " +
       "Muốn nhận nhắc nhở, hãy mở Forge từ biểu tượng trên Màn hình chính rồi bật trong Cài đặt.",
     sources: [
       forge(
@@ -114,10 +114,11 @@ export const HABIT_TOPICS: TopicCard[] = [
     topicId: "edu.ai.data_sent",
     titleVi: "AI nhận dữ liệu gì",
     bodyVi:
-      "Khi viết nhận xét tuần, Forge chỉ gửi cho AI các con số của tuần: mục tiêu, trạng thái, chỉ tiêu calo, lượng calo giữ cân, thay đổi calo, cân nặng và tốc độ thay đổi cân của tuần, câu trả lời ăn so với chỉ tiêu, và số buổi tập tuần trước. " +
-      'Forge không gửi tên, mã người dùng, kế hoạch "nếu… thì…" hay ảnh. ' +
+      "Forge chỉ gửi cho AI các con số của tuần, không gửi tên hay ảnh của bạn. " +
+      "Khi viết nhận xét tuần, Forge gửi: mục tiêu, trạng thái, chỉ tiêu calo, lượng calo giữ cân, thay đổi calo, cân nặng và tốc độ thay đổi cân của tuần, câu trả lời ăn so với chỉ tiêu, và số buổi tập tuần trước. " +
+      "Forge cũng không gửi mã người dùng hay kế hoạch “nếu… thì…” của bạn. " +
       "Đây là chính sách của Forge, không phải bằng chứng khoa học. " +
-      "Dữ liệu đi qua 9router tới nhà cung cấp AI. " +
+      "Dữ liệu đi qua máy chủ trung gian của Forge tới nhà cung cấp AI. " +
       "AI hỏng hay tắt thì phần calo của tuần vẫn đủ, chỉ thiếu phần nhận xét.",
     sources: [
       forge(

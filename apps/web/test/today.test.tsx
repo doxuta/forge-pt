@@ -355,7 +355,9 @@ it("shows the if-then plan and links to set one", async () => {
   expect(screen.getByText("Dự phòng: Nếu tan làm muộn thì tập 25 phút.")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về kế hoạch “nếu… thì…”" }));
   const sheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
-  expect(within(sheet).getByRole("heading", { name: 'Kế hoạch "nếu… thì…"' })).toBeInTheDocument();
+  expect(
+    within(sheet).getByRole("heading", { name: "Kế hoạch “nếu… thì…”", level: 3 }),
+  ).toBeInTheDocument();
   first.unmount();
 
   mockFetch({

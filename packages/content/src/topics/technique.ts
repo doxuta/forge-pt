@@ -139,8 +139,7 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
     titleVi: "Tập tạ có dễ chấn thương?",
     bodyVi:
       "Tập tạ ít chấn thương hơn các môn đồng đội phổ biến. " +
-      "Một tổng hợp 20 nghiên cứu về chấn thương ở vận động viên các môn tạ. " +
-      "Tỉ lệ chấn thương tương đối thấp so với các môn đồng đội phổ biến; thấp nhất là thể hình, khoảng 0,24–1 chấn thương mỗi 1.000 giờ, cao nhất là strongman (4,5–6,1) và Highland Games (7,5). " +
+      "Một tổng hợp 20 nghiên cứu về chấn thương ở vận động viên các môn tạ cho thấy tỉ lệ chấn thương tương đối thấp so với các môn đồng đội phổ biến; thấp nhất là thể hình, khoảng 0,24–1 chấn thương mỗi 1.000 giờ, cao nhất là strongman (4,5–6,1) và Highland Games (7,5). " +
       "Chỗ hay bị nhất là vai, lưng dưới, gối, khuỷu tay và cổ tay, bàn tay; thường là căng cơ, viêm gân và bong gân. " +
       "Số liệu này từ vận động viên thi đấu và phần lớn là hồi cứu, nên chỉ là ước lượng thô cho người tập phòng gym.",
     sources: [KEOGH_2017],
@@ -151,8 +150,7 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
     titleVi: "Hơi đau khi tập có phải dừng?",
     bodyVi:
       "Hơi đau khi tập chưa chắc phải dừng, nhưng đau mới, đau nhói hay đau tăng dần thì nên dừng. " +
-      "Một tổng hợp 7 thử nghiệm với 385 người đau cơ xương khớp mạn tính. " +
-      "Bài tập cho phép hơi đau giảm đau ngắn hạn nhỉnh hơn bài tập không đau một chút (hệ số ảnh hưởng 0,27), còn về lâu dài thì không khác. " +
+      "Một tổng hợp 7 thử nghiệm với 385 người đau cơ xương khớp mạn tính cho thấy bài tập cho phép hơi đau giảm đau ngắn hạn nhỉnh hơn bài tập không đau một chút (hệ số ảnh hưởng 0,27), còn về lâu dài thì không khác. " +
       "Hơi đau khi tập vì vậy không nhất thiết là lý do phải dừng, và đó là lý do của đèn vàng ở Forge. " +
       "Nghiên cứu này ở người đau mạn tính: đau mới xuất hiện, đau nhói hay đau tăng dần thì dừng bài đó và ghi mức đau.",
     sources: [SMITH_2017],
@@ -163,7 +161,7 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
     titleVi: "Khi nào bấm dừng khẩn cấp",
     bodyVi:
       "Đau ngực, khó thở bất thường, chóng mặt hay sắp ngất khi tập thì bấm Dừng khẩn cấp và gọi 115. " +
-      "Theo ACSM, với đa số người, tập luyện là an toàn, và biến cố tim mạch khi tập thường có dấu hiệu báo trước. " +
+      "Theo Hội Y học Thể thao Mỹ, với đa số người, tập luyện là an toàn, và biến cố tim mạch khi tập thường có dấu hiệu báo trước. " +
       "Đang tập mà đau hay tức ngực, khó thở bất thường, chóng mặt hoặc thấy sắp ngất thì bấm Dừng khẩn cấp: dừng tập ngay, và gọi 115. " +
       "Đau ở cơ hay khớp mà không có các dấu hiệu trên thì ghi mức đau ở hiệp đó thay vì dừng khẩn cấp. " +
       "Forge hỗ trợ tập luyện, không thay thế cấp cứu hay tư vấn y tế.",
@@ -174,7 +172,7 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
     titleVi: "Có nên chạy, đá bóng khi đang tăng cơ?",
     bodyVi:
       "Có, cứ giữ chạy hay đá bóng: tập sức bền không làm giảm tăng cơ hay sức mạnh, chỉ ảnh hưởng sức bật. " +
-      "WHO khuyên người lớn vận động vừa 150–300 phút hoặc vận động mạnh 75–150 phút mỗi tuần, cùng với tập tăng sức cơ đều đặn. " +
+      "Tổ chức Y tế Thế giới khuyên người lớn vận động vừa 150–300 phút hoặc vận động mạnh 75–150 phút mỗi tuần, cùng với tập tăng sức cơ đều đặn. " +
       "Một tổng hợp 43 nghiên cứu: tập sức bền cùng giai đoạn với tập tạ không làm giảm tăng cơ hay sức mạnh tối đa, chỉ làm giảm sức bật, rõ hơn khi tập chung một buổi. " +
       "Vì vậy chạy hay đá bóng vẫn nên giữ; calo đốt thêm sẽ hiện ra qua cân nặng trung bình, và mỗi thứ Hai Forge chỉnh chỉ tiêu theo đó. " +
       "Forge tránh buổi chân nặng và bài bật nhảy trong 24 giờ sau một buổi thể thao nặng.",

@@ -236,11 +236,11 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     topicId: "edu.gain.recomp",
     titleVi: "Vừa giảm mỡ vừa tăng cơ được không?",
     bodyVi:
-      "Được, kể cả khi bạn đã tập lâu. " +
-      "Barakat 2020 tổng hợp các nghiên cứu cho thấy giảm mỡ và tăng cơ cùng lúc không chỉ xảy ra ở người mới tập hay người thừa cân, mà cả ở người đã tập tạ. " +
+      "Được: vừa giảm mỡ vừa tăng cơ có thể xảy ra, kể cả khi bạn đã tập lâu. " +
+      "Một bài tổng quan cho thấy giảm mỡ và tăng cơ cùng lúc không chỉ xảy ra ở người mới tập hay người thừa cân, mà cả ở người đã tập tạ. " +
       "Hai yếu tố chính là tập tạ có tăng tiến và ăn uống theo bằng chứng; giấc ngủ cũng góp phần. " +
       "Bài cũng lưu ý rằng cách đo thành phần cơ thể có sai số, nên cần đọc từng kết quả thận trọng. " +
-      'Với mục tiêu "Thể trạng đẹp", Forge đặt chỉ tiêu bằng lượng calo giữ cân, nên cân gần như đứng yên: hãy theo dõi vòng eo và sức nâng tối đa thay vì cân. ' +
+      "Với mục tiêu “Thể trạng đẹp”, Forge đặt chỉ tiêu bằng lượng calo giữ cân, nên cân gần như đứng yên: hãy theo dõi vòng eo và sức nâng tối đa thay vì cân. " +
       "Đây là lựa chọn của Forge chứ không phải kết luận của bài: nếu ưu tiên của bạn là lên cơ nhanh hơn, mục tiêu tăng cân với mức ăn dư nhỏ hợp hơn.",
     sources: [BARAKAT_2020],
     readFrom: ["progress.lean_gain_range"],
@@ -252,7 +252,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Công thức chỉ là điểm xuất phát, vì nó hay tính thiếu với người nhiều cơ. " +
       "Một nghiên cứu đo số calo đốt lúc nghỉ của 22 nữ và 28 nam vận động viên rồi so với 5 công thức hay dùng: cả 5 đều tính thấp hơn số đo thật. " +
       "Một tổng hợp 29 nghiên cứu với 1.430 vận động viên thấy độ chính xác của các công thức chênh nhau nhiều. " +
-      "Mifflin-St Jeor, công thức Forge dùng để ước tính ban đầu, nằm trong nhóm lệch rõ so với số đo thật ở vận động viên. " +
+      "Công thức Forge dùng để ước tính ban đầu nằm trong nhóm lệch rõ so với số đo thật ở vận động viên. " +
       "Vì vậy mỗi tuần Forge chỉnh lượng calo giữ cân theo cân nặng trung bình của bạn.",
     sources: [JAGIM_2018, ONEILL_2023],
     readFrom: ["energy.maintenance"],
@@ -284,11 +284,10 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     topicId: "edu.protein.per_meal",
     titleVi: "Mỗi bữa hấp thu được bao nhiêu đạm?",
     bodyVi:
+      "Không có trần cứng cho mỗi bữa: cơ vẫn dùng đạm của bữa nhiều đạm, chỉ dùng chậm và kéo dài hơn. " +
       "Có ý cho rằng mỗi bữa cơ chỉ dùng được khoảng 20–25 g đạm, phần dư bị đốt bỏ. " +
-      "Schoenfeld & Aragon 2018 xem lại bằng chứng: ăn quá 20 g thì cơ thể đốt nhiều đạm hơn, nhưng không phải toàn bộ phần thêm bị bỏ phí. " +
-      "Họ gợi ý khoảng 0,4 g/kg mỗi bữa, chia ít nhất 4 bữa để đạt tối thiểu 1,6 g/kg mỗi ngày. " +
-      "Trommelen 2023 cho người vừa tập ăn 100 g đạm thì phản ứng tạo cơ lớn hơn và kéo dài hơn (trên 12 giờ) so với 25 g. " +
-      "Vậy không có trần cứng cho mỗi bữa: bữa nhiều đạm vẫn được dùng, chỉ kéo dài hơn. " +
+      "Một bài tổng quan xem lại bằng chứng: ăn quá 20 g thì cơ thể đốt nhiều đạm hơn, nhưng không phải toàn bộ phần thêm bị bỏ phí; các tác giả gợi ý khoảng 0,4 g/kg mỗi bữa, chia ít nhất 4 bữa để đạt tối thiểu 1,6 g/kg mỗi ngày. " +
+      "Một nghiên cứu khác cho người vừa tập ăn 100 g đạm thì phản ứng tạo cơ lớn hơn và kéo dài hơn (trên 12 giờ) so với 25 g. " +
       "Forge gợi ý mỗi bữa khoảng 0,4 g/kg vì chia đều nhiều bữa là cách dễ ăn đủ đạm cả ngày, không phải vì phần dư bị bỏ phí.",
     sources: [TROMMELEN_2023, SCHOENFELD_ARAGON_2018],
     readFrom: ["protein.target"],
@@ -298,8 +297,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     titleVi: "Ăn đạm ngay sau tập?",
     bodyVi:
       "Không cần vội ăn đạm ngay sau tập: ăn đủ đạm cả ngày mới là điều quan trọng. " +
-      "Một tổng hợp 23 nghiên cứu (525 người) về tăng cơ và 20 nghiên cứu (478 người) về sức mạnh. " +
-      "Khi gộp đơn giản, ăn đạm quanh buổi tập có vẻ giúp tăng cơ ở mức nhỏ đến vừa. " +
+      "Một tổng hợp 23 nghiên cứu (525 người) về tăng cơ và 20 nghiên cứu (478 người) về sức mạnh cho thấy: khi gộp đơn giản, ăn đạm quanh buổi tập có vẻ giúp tăng cơ ở mức nhỏ đến vừa. " +
       "Nhưng khi tính cả các yếu tố khác, nhất là tổng lượng đạm, thì không còn khác biệt về tăng cơ lẫn sức mạnh; với tăng cơ, tổng đạm cả ngày mới là điều quan trọng nhất. " +
       "Vì vậy Forge chỉ đặt chỉ tiêu đạm cho cả ngày.",
     sources: [SCHOENFELD_2013_TIMING],
@@ -309,9 +307,9 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     topicId: "edu.protein.rice_quality",
     titleVi: "Đạm trong cơm có tính không?",
     bodyVi:
-      "Có. Chỉ tiêu đạm của Forge là tổng lượng đạm trong ngày, nên đạm trong cơm vẫn được tính. " +
+      "Đạm trong cơm vẫn được tính, vì chỉ tiêu đạm của Forge là tổng lượng đạm trong ngày. " +
       "Nhưng chất lượng đạm, tức đủ các axit amin thiết yếu và tiêu hóa được bao nhiêu, khác nhau giữa các loại thực phẩm. " +
-      "Han 2019 chấm điểm chất lượng đạm của 9 loại ngũ cốc nấu chín (thí nghiệm trên chuột): gạo trắng được 37, gạo lứt 42, cao nhất là kiều mạch 68. " +
+      "Một nghiên cứu chấm điểm chất lượng đạm của 9 loại ngũ cốc nấu chín (thí nghiệm trên chuột): gạo trắng được 37, gạo lứt 42, cao nhất là kiều mạch 68. " +
       "Vì vậy đừng để cơm gánh phần lớn chỉ tiêu đạm: mỗi bữa nên có thêm thịt, cá, trứng, sữa hoặc đậu.",
     sources: [HAN_2019],
     readFrom: ["protein.target"],
@@ -321,8 +319,8 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     titleVi: "Ăn nhiều đạm có hại thận?",
     bodyVi:
       "Ở người khỏe, ăn nhiều đạm không hại thận; người đã có bệnh thận thì khác. " +
-      "Một tổng hợp 28 nghiên cứu (1.358 người lớn không có bệnh thận), so chế độ nhiều đạm (từ 1,5 g/kg mỗi ngày) với chế độ đạm thường hoặc ít. " +
-      "Sau nghiên cứu, mức lọc của thận ở nhóm nhiều đạm nhỉnh hơn một chút, nhưng mức thay đổi không khác giữa hai nhóm. " +
+      "Một tổng hợp 28 nghiên cứu (1.358 người lớn không có bệnh thận) đã so chế độ nhiều đạm (từ 1,5 g/kg mỗi ngày) với chế độ đạm thường hoặc ít. " +
+      "Kết quả cho thấy sau nghiên cứu, mức lọc của thận ở nhóm nhiều đạm nhỉnh hơn một chút, nhưng mức thay đổi không khác giữa hai nhóm. " +
       "Kết luận: ở người lớn khỏe mạnh, ăn nhiều đạm không làm hại chức năng thận. " +
       "Điều này không áp dụng cho người đã có bệnh thận. " +
       "Khi bạn khai có bệnh thận ở phần câu hỏi sức khỏe lúc đầu, Forge giữ đạm tối đa 0,8 g/kg, và mức phù hợp do bác sĩ quyết định.",
@@ -345,10 +343,10 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     topicId: "edu.supplement.whey",
     titleVi: "Whey có cần không?",
     bodyVi:
-      "Không bắt buộc. " +
-      "Theo ISSN (Jäger 2017), đa số người tập cần khoảng 1,4–2,0 g đạm mỗi kg mỗi ngày, và hoàn toàn có thể ăn đủ bằng đồ ăn thường. " +
+      "Whey không bắt buộc: đồ ăn thường đủ cho bạn đạt chỉ tiêu đạm. " +
+      "Theo Hội Dinh dưỡng Thể thao Quốc tế, đa số người tập cần khoảng 1,4–2,0 g đạm mỗi kg mỗi ngày, và hoàn toàn có thể ăn đủ bằng đồ ăn thường. " +
       "Bột đạm như whey chỉ là một cách tiện để ăn đủ đạm có chất lượng. " +
-      "ISSN gợi ý mỗi lần ăn khoảng 20–40 g đạm chất lượng cao (khoảng 0,25 g/kg), chia đều mỗi 3–4 giờ; ăn trước hay sau buổi tập đều được, tùy bạn thấy hợp. " +
+      "Hội này gợi ý mỗi lần ăn khoảng 20–40 g đạm chất lượng cao (khoảng 0,25 g/kg), chia đều mỗi 3–4 giờ; ăn trước hay sau buổi tập đều được, tùy bạn thấy hợp. " +
       "Nếu bữa ăn hằng ngày đã đủ chỉ tiêu đạm của Forge thì không cần whey.",
     sources: [JAGER_2017],
     readFrom: ["protein.target"],
@@ -372,8 +370,8 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     bodyVi:
       "Nếu nhìn số làm bạn căng thẳng, hãy bật “Ẩn số”: Forge vẫn chạy như cũ, chỉ không hiện số. " +
       "Một khảo sát 493 sinh viên: người dùng app đếm calo lo lắng về ăn uống và kiêng khem nhiều hơn; đây là khảo sát một thời điểm nên chưa biết cái nào gây ra cái nào. " +
-      "Một tổng hợp 9 nghiên cứu (13.507 người) và không thấy việc tự theo dõi cân nặng hay ăn uống đi kèm triệu chứng rối loạn ăn uống ở người bình thường; các tác giả cho rằng yếu tố riêng của từng người quyết định ai bị ảnh hưởng. " +
-      'Vì vậy với đa số, nhìn số không có hại; nhưng nếu số calo hay số cân làm bạn căng thẳng, hãy bấm "Ẩn số". ' +
+      "Một tổng hợp 9 nghiên cứu (13.507 người) không thấy việc tự theo dõi cân nặng hay ăn uống đi kèm triệu chứng rối loạn ăn uống ở người bình thường; các tác giả cho rằng yếu tố riêng của từng người quyết định ai bị ảnh hưởng. " +
+      "Vì vậy với đa số, nhìn số không có hại. " +
       "Khi ẩn, số calo, đạm, béo, tinh bột và cân được ẩn đi, còn chỉ tiêu, việc chỉnh calo mỗi tuần và buổi tập vẫn chạy như cũ. " +
       "Số sức mạnh vẫn hiện vì đó không phải số cơ thể. " +
       "Lựa chọn này được nhớ trên máy bạn đang dùng.",
@@ -421,9 +419,9 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     titleVi: "BMI không phân biệt cơ và mỡ",
     bodyVi:
       "BMI chỉ lấy cân nặng chia cho bình phương chiều cao, nên không biết phần cân đó là cơ hay mỡ. " +
-      "Nhóm chuyên gia WHO 2004 thấy ở người châu Á, nguy cơ đái tháo đường týp 2 và bệnh tim mạch đã cao ở BMI thấp hơn ngưỡng thừa cân 25 của WHO; mốc nguy cơ thay đổi từ 22 đến 25 tùy quần thể, và nhóm đề xuất mốc hành động 23. " +
+      "Một nhóm chuyên gia của Tổ chức Y tế Thế giới thấy ở người châu Á, nguy cơ đái tháo đường týp 2 và bệnh tim mạch đã cao ở BMI thấp hơn ngưỡng thừa cân 25 của tổ chức này; mốc nguy cơ thay đổi từ 22 đến 25 tùy quần thể, và nhóm đề xuất mốc hành động 23. " +
       "Ngưỡng thừa cân của Bộ Y tế cũng bắt đầu từ 23. " +
-      'Ngoài hai nguồn trên, theo chính cách tính BMI: khi bạn lên cơ, BMI có thể vào dải "thừa cân" dù mỡ không tăng. ' +
+      "Ngoài hai nguồn trên, theo chính cách tính BMI: khi bạn lên cơ, BMI có thể vào dải “thừa cân” dù mỡ không tăng. " +
       "Đừng dựa riêng vào BMI: theo dõi thêm vòng eo, tỉ lệ eo/chiều cao và sức mạnh của bạn.",
     sources: [WHO_2004, TRAN_2026],
     readFrom: ["body.measures"],

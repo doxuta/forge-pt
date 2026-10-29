@@ -158,7 +158,9 @@ it("explains the plan and reports a refused save", async () => {
 
   fireEvent.click(section.getByRole("button", { name: "Tìm hiểu thêm về kế hoạch “nếu… thì…”" }));
   const sheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
-  expect(within(sheet).getByRole("heading", { name: 'Kế hoạch "nếu… thì…"' })).toBeInTheDocument();
+  expect(
+    within(sheet).getByRole("heading", { name: "Kế hoạch “nếu… thì…”", level: 3 }),
+  ).toBeInTheDocument();
 });
 
 it("tells the user when the plan cannot be loaded", async () => {
