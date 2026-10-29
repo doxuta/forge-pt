@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { editableOn, syncOpSchema } from "../src/index.ts";
+
+const ID = "6f1c1d1e-8f7a-4c1b-9d55-0c7f0e9d2a11";
+const SET = "1b2c3d4e-5f60-4a1b-8c2d-3e4f5a6b7c8d";
+const AT = "2026-10-28T12:00:00.000Z";
+
+describe("set.edit / set.delete / session.reopen ops", () => {
+  it("parses an edit of a logged set's numbers", () => {
+    const op = { op: "set.edit", id: ID, setId: SET, loadKg: 62.5, reps: 8, rir: 2, at: AT };
+    expect(syncOpSchema.parse(op)).toEqual(op);
+    expect(syncOpSchema.safeParse({ ...op, loadKg: null, rir: null }).success).toBe(true);
+  });
+
+  it("bounds an edit like a set log", () => {
+    const op = { op: "set.edit", id: ID, setId: SET, loadKg: 60, reps: 8, rir: 2, at: AT };
+    for (const bad of [{ loadKg: 0 }, { loadKg: 501 }, { reps: 101 }, { rir: 11 }, { setId: "x" }])
+      expect(syncOpSchema.safeParse({ ...op, ...bad }).success, JSON.stringify(bad)).toBe(false);
+  });
+
+  it("parses a delete and a reopen", () => {
+    expect(syncOpSchema.safeParse({ op: "set.delete", id: ID, setId: SET, at: AT }).success).toBe(
+      true,
+    );
+    expect(syncOpSchema.safeParse({ op: "session.reopen", id: ID, at: AT }).success).toBe(true);
+    expect(syncOpSchema.safeParse({ op: "session.reopen", id: ID }).success).toBe(false);
+  });
+});
+
+describe("editableOn", () => {
+  // 2026-10-28 in Vietnam runs from 2026-10-27T17:00Z to 2026-10-28T17:00Z.
+  const startedAt = new Date("2026-10-28T11:00:00Z"); // 18:00 +07
+
+  it("allows changes on the session's own local day", () => {
+    expect(editableOn({ startedAt }, new Date("2026-10-28T16:59:00Z"))).toBe(true); // 23:59 +07
+  });
+
+  it("refuses them from the next local day on, and before the session", () => {
+    expect(editableOn({ startedAt }, new Date("2026-10-28T17:00:00Z"))).toBe(false); // 00:00 +07
+    expect(editableOn({ startedAt }, new Date("2026-10-27T16:59:00Z"))).toBe(false);
+  });
+
+  it("reads Vietnam days, not UTC days", () => {
+    // 06:00 +07 on the 29th is still the 28th in UTC.
+    const morning = new Date("2026-10-28T23:00:00Z");
+    expect(editableOn({ startedAt: morning }, new Date("2026-10-29T10:00:00Z"))).toBe(true);
+    expect(editableOn({ startedAt: new Date("2026-10-28T12:00:00Z") }, morning)).toBe(false);
+  });
+
+  it("keeps the finishing day of a session that ran past midnight", () => {
+    const late = { startedAt: new Date("2026-10-28T16:30:00Z"), finishedAt: null };
+    const after = new Date("2026-10-28T17:40:00Z"); // 00:40 +07 on the 29th
+    expect(editableOn(late, after)).toBe(false);
+    expect(editableOn({ ...late, finishedAt: new Date("2026-10-28T17:30:00Z") }, after)).toBe(true);
+  });
+});

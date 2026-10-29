@@ -57,6 +57,7 @@ export function weekRoutes(deps: AppDeps) {
         sessions: [
           ...thisWeek.map(
             (s): WeekSession => ({
+              id: s.id,
               slotKey: s.slotKey,
               nameVi: s.plan.nameVi || slotName(s.slotKey),
               status: s.status as "done" | "abandoned",

@@ -130,6 +130,7 @@ describe("GET /api/week", () => {
     });
     const w = await week();
     expect(w.sessions[0]).toEqual({
+      id: expect.any(String),
       slotKey: "upper_a",
       nameVi: "upper_a",
       status: "done",

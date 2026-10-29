@@ -1,4 +1,18 @@
-import { buildSession } from "@forge/engine";
+import { exerciseById } from "@forge/content";
+import { sessions, setLogs } from "@forge/db";
+import {
+  bestOf,
+  buildSession,
+  editableOn,
+  isNewRecord,
+  isPlannedSession,
+  localDate,
+  localMidnight,
+  type SessionDetail,
+  type SetLog,
+  type TodaySession,
+} from "@forge/engine";
+import { and, asc, eq, gte, inArray, lt, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps } from "../app.ts";
@@ -8,23 +22,130 @@ import { loadEngineInputs } from "../training/assemble.ts";
 
 // `undefined` (no ?minutes=) falls back to profile.minutesPerSession.
 const minutesQuery = z.coerce.number().int().min(15).max(240).optional();
+const sessionId = z.uuid();
+
+type LogRow = typeof setLogs.$inferSelect;
+const toLog = (r: LogRow): SetLog & { swappedFrom: string | null } => ({
+  id: r.id,
+  sessionId: r.sessionId,
+  exerciseId: r.exerciseId,
+  setIndex: r.setIndex,
+  loadKg: r.loadKg,
+  reps: r.reps,
+  rir: r.rir,
+  pain: r.pain,
+  isWarmup: r.isWarmup,
+  completedAt: r.completedAt.toISOString(),
+  swappedFrom: r.swappedFrom,
+});
 
 export function sessionRoutes(deps: AppDeps) {
   const { db, now } = deps;
-  return new Hono<AuthVars>().get(
-    "/sessions/next",
-    requireUser(deps),
-    requireNotBlocked(deps),
-    async (c) => {
-      const minutes = minutesQuery.safeParse(c.req.query("minutes"));
-      if (!minutes.success)
-        return c.json({ error: "invalid", message: "Số phút phải từ 15 đến 240" }, 422);
-      const { next, input } = await loadEngineInputs(db, c.var.user.id, now(), minutes.data);
-      const plan = buildSession(input);
-      return c.json({
-        slotKey: next.slotKey,
-        plan: { ...plan, reasons: [...next.reasons, ...plan.reasons] },
-      });
-    },
+  return (
+    new Hono<AuthVars>()
+      .get("/sessions/next", requireUser(deps), requireNotBlocked(deps), async (c) => {
+        const minutes = minutesQuery.safeParse(c.req.query("minutes"));
+        if (!minutes.success)
+          return c.json({ error: "invalid", message: "Số phút phải từ 15 đến 240" }, 422);
+        const { next, input } = await loadEngineInputs(db, c.var.user.id, now(), minutes.data);
+        const plan = buildSession(input);
+        return c.json({
+          slotKey: next.slotKey,
+          plan: { ...plan, reasons: [...next.reasons, ...plan.reasons] },
+        });
+      })
+      // Today's finished sessions, for "Hôm nay đã tập" on a phone that has no local copy.
+      .get("/sessions/today", requireUser(deps), async (c) => {
+        const day = localDate(now());
+        const rows = await db
+          .select()
+          .from(sessions)
+          .where(
+            and(
+              eq(sessions.userId, c.var.user.id),
+              ne(sessions.status, "in_progress"),
+              gte(sessions.startedAt, localMidnight(day)),
+              lt(sessions.startedAt, new Date(localMidnight(day).getTime() + 86_400_000)),
+            ),
+          )
+          .orderBy(asc(sessions.startedAt));
+        return c.json(
+          rows.map(
+            (s): TodaySession => ({
+              id: s.id,
+              nameVi: isPlannedSession(s.plan) ? s.plan.nameVi : "",
+              status: s.status,
+              startedAt: s.startedAt.toISOString(),
+              finishedAt: s.finishedAt?.toISOString() ?? null,
+            }),
+          ),
+        );
+      })
+      .get("/sessions/:id", requireUser(deps), async (c) => {
+        const id = sessionId.safeParse(c.req.param("id"));
+        if (!id.success) return c.json({ error: "not_found" }, 404);
+        const userId = c.var.user.id;
+        const [s] = await db
+          .select()
+          .from(sessions)
+          .where(and(eq(sessions.id, id.data), eq(sessions.userId, userId)));
+        if (!s || !isPlannedSession(s.plan)) return c.json({ error: "not_found" }, 404);
+        const logs = (
+          await db
+            .select()
+            .from(setLogs)
+            .where(and(eq(setLogs.sessionId, s.id), eq(setLogs.isWarmup, false)))
+            .orderBy(asc(setLogs.completedAt), asc(setLogs.setIndex))
+        ).map(toLog);
+
+        // A record is a best of this session above every earlier done or abandoned session's,
+        // recomputed from the rows each time, so an edit moves it.
+        const ids = [...new Set(logs.map((l) => l.exerciseId))];
+        const earlier = ids.length
+          ? (
+              await db
+                .select({ log: setLogs })
+                .from(setLogs)
+                .innerJoin(sessions, eq(sessions.id, setLogs.sessionId))
+                .where(
+                  and(
+                    eq(setLogs.userId, userId),
+                    eq(sessions.userId, userId),
+                    inArray(sessions.status, ["done", "abandoned"]),
+                    lt(sessions.startedAt, s.startedAt),
+                    inArray(setLogs.exerciseId, ids),
+                    eq(setLogs.isWarmup, false),
+                  ),
+                )
+            ).map(({ log }) => toLog(log))
+          : [];
+        const records = ids.flatMap((exId) => {
+          const ex = exerciseById(exId);
+          if (!ex) return [];
+          const best = bestOf(
+            ex,
+            logs.filter((l) => l.exerciseId === exId),
+          );
+          const prev = bestOf(
+            ex,
+            earlier.filter((l) => l.exerciseId === exId),
+          );
+          return best && prev && isNewRecord(prev, best) ? [{ ...best, previous: prev.value }] : [];
+        });
+
+        const detail: SessionDetail = {
+          id: s.id,
+          slotKey: s.slotKey,
+          templateKey: s.templateKey,
+          status: s.status,
+          startedAt: s.startedAt.toISOString(),
+          finishedAt: s.finishedAt?.toISOString() ?? null,
+          plan: s.plan,
+          logs,
+          records,
+          editable: s.status === "in_progress" || editableOn(s, now()),
+        };
+        return c.json(detail);
+      })
   );
 }

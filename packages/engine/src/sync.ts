@@ -1,7 +1,16 @@
 import { z } from "zod";
-import type { PlannedSession } from "./domain.ts";
+import type { PlannedSession, SetLog, TemplateKey } from "./domain.ts";
 import { FOOD_QTY, FOOD_SIZES } from "./food.ts";
+import type { PersonalBest } from "./records.ts";
 import { localDate } from "./time.ts";
+
+/**
+ * A logged session may be changed (sets edited, added or deleted, or reopened) on the Vietnam day it
+ * started or finished on only (a session past midnight keeps both). `at` is when the change was
+ * made, not when it reached the server, so an edit queued offline at 23:50 still counts.
+ */
+export const editableOn = (s: { startedAt: Date; finishedAt?: Date | null }, at: Date): boolean =>
+  [s.startedAt, s.finishedAt].some((d) => d && localDate(d) === localDate(at));
 
 // Offline outbox ops shared by the web client and POST /api/sync. Unknown keys (e.g. itemKey on a
 // set log) are stripped. Bounds match the set_logs / sessions / sport_sessions / food_log_items
@@ -135,6 +144,34 @@ const foodLog = z
     { message: "size or numbers do not fit the entry kind" },
   );
 
+// A logged set's numbers changed after the fact. `id` is the op's own (two edits of one set must
+// not share it: the outbox matches rejections by id and op); `setId` is the set_logs row.
+const setEdit = z.object({
+  op: z.literal("set.edit"),
+  id: z.uuid(),
+  setId: z.uuid(),
+  loadKg: setLog.shape.loadKg,
+  reps: setLog.shape.reps,
+  rir: setLog.shape.rir,
+  // When the change was made: the server bounds it to the session's local day.
+  at: z.iso.datetime(),
+});
+
+// Hard delete; undo sends the same set.log again, which the outbox keeps in order.
+const setDelete = z.object({
+  op: z.literal("set.delete"),
+  id: z.uuid(),
+  setId: z.uuid(),
+  at: z.iso.datetime(),
+});
+
+// A finished session back in progress, on its own local day only (an "end" tapped by mistake).
+const sessionReopen = z.object({
+  op: z.literal("session.reopen"),
+  id: z.uuid(),
+  at: z.iso.datetime(),
+});
+
 // Soft delete: a replayed food.log must not bring a deleted line back.
 const foodDelete = z.object({
   op: z.literal("food.delete"),
@@ -150,6 +187,9 @@ export const syncOpSchema = z.discriminatedUnion("op", [
   sportLog,
   foodLog,
   foodDelete,
+  setEdit,
+  setDelete,
+  sessionReopen,
 ]);
 
 export type SyncOp = z.infer<typeof syncOpSchema>;
@@ -159,4 +199,26 @@ export type SyncResult = {
   applied: number;
   duplicates: number;
   rejected: Array<{ id: string; op: string; error: "invalid" | "forbidden" | "unknown_session" }>;
+};
+
+/** GET /api/sessions/:id: one stored session as it is now, edits included. */
+export type SessionDetail = {
+  id: string;
+  slotKey: string;
+  templateKey: TemplateKey;
+  status: "in_progress" | "done" | "abandoned";
+  startedAt: string;
+  finishedAt: string | null;
+  plan: PlannedSession;
+  /** Working sets in the order they were done; pain-only reports are left out. */
+  logs: Array<SetLog & { swappedFrom: string | null }>;
+  /** Bests this session set, each with the best before it (a first time is not a record). */
+  records: Array<PersonalBest & { previous: number }>;
+  /** True while editableOn(session, server now). */
+  editable: boolean;
+};
+
+/** GET /api/sessions/today: today's done and abandoned sessions, oldest first. */
+export type TodaySession = Pick<SessionDetail, "id" | "status" | "startedAt" | "finishedAt"> & {
+  nameVi: string;
 };

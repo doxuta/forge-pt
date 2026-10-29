@@ -1,6 +1,12 @@
 import { foodById } from "@forge/content/foods";
 import { type DbOrTx, foodLogItems, programs, sessions, setLogs, sportSessions } from "@forge/db";
-import { nutrientsFor, type SyncOp, type SyncResult, syncOpSchema } from "@forge/engine";
+import {
+  editableOn,
+  nutrientsFor,
+  type SyncOp,
+  type SyncResult,
+  syncOpSchema,
+} from "@forge/engine";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -20,6 +26,11 @@ const syncBody = z.object({ ops: z.array(z.unknown()).min(1).max(100) });
 const FOOD_MAX_AGE_MS = 7 * 86_400_000;
 const FOOD_MAX_AHEAD_MS = 5 * 60_000;
 
+/** A client time the outbox could really have queued: at most a week old, a few minutes ahead. */
+const plausible = (at: Date, now: Date) =>
+  at.getTime() >= now.getTime() - FOOD_MAX_AGE_MS &&
+  at.getTime() <= now.getTime() + FOOD_MAX_AHEAD_MS;
+
 /** True for Postgres data errors (SQLSTATE class 22/23), looking through drizzle's `cause`. */
 function isDataError(err: unknown): boolean {
   for (let e = err; e instanceof Object; e = (e as { cause?: unknown }).cause) {
@@ -36,14 +47,41 @@ function rawKey(raw: unknown, key: "id" | "op"): string {
   return typeof value === "string" ? value : "";
 }
 
-/** For ops that point at a session: who owns it, if the server has it. */
+/** For ops that point at a session: who owns it, if the server has it, and its state. */
 async function sessionAccess(tx: DbOrTx, id: string, userId: string) {
   const [row] = await tx
-    .select({ userId: sessions.userId })
+    .select({
+      userId: sessions.userId,
+      status: sessions.status,
+      startedAt: sessions.startedAt,
+      finishedAt: sessions.finishedAt,
+    })
     .from(sessions)
     .where(eq(sessions.id, id));
-  if (!row) return "unknown_session";
-  return row.userId === userId ? "ok" : "forbidden";
+  if (!row) return "unknown_session" as const;
+  return row.userId === userId ? row : ("forbidden" as const);
+}
+
+type SessionRow = Exclude<Awaited<ReturnType<typeof sessionAccess>>, string>;
+
+/**
+ * Whether a change made at `at` may touch the session: always while it is in progress (a queued
+ * set may land days later), otherwise only on its own local day and at a time the outbox could
+ * really have queued. Edits, deletes and late sets of a finished session share this rule.
+ */
+const mayChange = (s: SessionRow, at: Date, now: Date) =>
+  s.status === "in_progress" || (plausible(at, now) && editableOn(s, at));
+
+/** The set row behind set.edit / set.delete, with its session, checked for owner and day. */
+async function setAccess(tx: DbOrTx, setId: string, userId: string, at: Date, now: Date) {
+  const [row] = await tx
+    .select({ sessionId: setLogs.sessionId })
+    .from(setLogs)
+    .where(eq(setLogs.id, setId));
+  if (!row) return null;
+  const s = await sessionAccess(tx, row.sessionId, userId);
+  if (typeof s === "string") return s === "forbidden" ? s : "invalid";
+  return mayChange(s, at, now) ? "ok" : "invalid";
 }
 
 async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise<Outcome> {
@@ -79,7 +117,16 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
     }
     case "set.log": {
       const access = await sessionAccess(tx, op.sessionId, userId);
-      if (access !== "ok") return access;
+      if (typeof access === "string") return access;
+      // A set added to a finished session: same day rule as an edit. A retry of a set it already
+      // has stays a duplicate, however late it comes.
+      if (!mayChange(access, new Date(op.completedAt), now)) {
+        const [had] = await tx
+          .select({ id: setLogs.id })
+          .from(setLogs)
+          .where(eq(setLogs.id, op.id));
+        return had ? "duplicate" : "invalid";
+      }
       const { op: _, sessionId, completedAt, ...log } = op;
       const inserted = await tx
         .insert(setLogs)
@@ -88,10 +135,48 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
         .returning({ id: setLogs.id });
       return inserted.length ? "applied" : "duplicate";
     }
+    case "set.edit": {
+      const access = await setAccess(tx, op.setId, userId, new Date(op.at), now);
+      if (access === null) return "invalid"; // the outbox sends in order: its set.log came first
+      if (access !== "ok") return access;
+      // Only the numbers: completedAt orders the logs the progression reads, so it stays.
+      await tx
+        .update(setLogs)
+        .set({ loadKg: op.loadKg, reps: op.reps, rir: op.rir })
+        .where(eq(setLogs.id, op.setId));
+      return "applied";
+    }
+    case "set.delete": {
+      const access = await setAccess(tx, op.setId, userId, new Date(op.at), now);
+      // Gone already: a retried delete. Undo is the same set.log again, which inserts it back.
+      if (access === null) return "duplicate";
+      if (access !== "ok") return access;
+      await tx.delete(setLogs).where(eq(setLogs.id, op.setId));
+      return "applied";
+    }
+    case "session.reopen": {
+      const access = await sessionAccess(tx, op.id, userId);
+      if (typeof access === "string") return access;
+      if (access.status === "in_progress") return "duplicate";
+      if (access.status !== "done" || !mayChange(access, new Date(op.at), now)) return "invalid";
+      // Back to in progress: the week, the streak and the plan stop counting it until it is
+      // finished again (with fresh answers).
+      await tx
+        .update(sessions)
+        .set({
+          status: "in_progress",
+          finishedAt: null,
+          srpe: null,
+          feeling: null,
+          jointPain: null,
+        })
+        .where(eq(sessions.id, op.id));
+      return "applied";
+    }
     case "session.finish":
     case "session.abandon": {
       const access = await sessionAccess(tx, op.id, userId);
-      if (access !== "ok") return access;
+      if (typeof access === "string") return access;
       const set =
         op.op === "session.finish"
           ? {

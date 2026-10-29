@@ -118,6 +118,8 @@ export function weekVolume(x: {
 }
 
 export interface WeekSession {
+  /** The stored session (done or abandoned), for its detail page; absent for a planned one. */
+  id?: string;
   slotKey: string;
   nameVi: string;
   status: "done" | "abandoned" | "planned";
