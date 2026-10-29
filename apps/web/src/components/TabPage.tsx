@@ -53,12 +53,16 @@ export function TabPage({
         title={<span aria-hidden="true">{title}</span>}
         left={back ? <BackLink /> : undefined}
         right={right}
-        colors={{ bgIos: "bg-bg" }}
+        // iOS 26's scroll edge: the page colour fading out under Konsta's blur, never a solid
+        // block with a hard bottom edge.
+        colors={{ bgIos: "bg-linear-to-b from-bg from-55% to-transparent" }}
         // Konsta lifts the inner row above its fading background only for large/medium bars;
         // without z-10 the opaque top of that background paints over the glass buttons.
         innerClassName="z-10"
       />
-      <header className="px-[calc(var(--margin)+4px)] pt-3">
+      {/* pt-5: Konsta's blur reaches 16px under the bar; the title's stacked Vietnamese marks
+          (Hồ, Tiến) start below it instead of blurring into it. */}
+      <header className="px-[calc(var(--margin)+4px)] pt-5">
         <h1 className="t-large">{title}</h1>
         {subtitle && <p className="mt-1 t-sub text-text-2">{subtitle}</p>}
       </header>
