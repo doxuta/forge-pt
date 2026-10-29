@@ -351,11 +351,11 @@ export const MERRILL_2026: Source = {
   pmid: "41526380",
   strength: "moderate",
 };
-export const HAVERS_2025: Source = {
-  citation: "Havers et al. 2025, Biol Sport",
-  doi: "10.5114/biolsport.2025.145911",
-  pmid: "40182716",
-  strength: "weak",
+export const LARANJO_2021: Source = {
+  citation: "Laranjo L et al. 2021, Br J Sports Med",
+  doi: "10.1136/bjsports-2020-102892",
+  pmid: "33355160",
+  strength: "moderate",
 };
 // Not used by a Part 4 habit card; declared here so the technique and training topic batches share it.
 export const BULL_2020: Source = {

@@ -1,11 +1,11 @@
 import {
   BIDARGADDI_2018,
   forge,
-  HAVERS_2025,
   HEAD_2013,
   KAUSHAL_2015,
   KLASNJA_2019,
   LALLY_2010,
+  LARANJO_2021,
   MERRILL_2026,
   MICHIE_2009,
   PATEL_2021,
@@ -72,6 +72,15 @@ export const HABIT_TOPICS: TopicCard[] = [
     sources: [KLASNJA_2019, HEAD_2013],
   },
   {
+    topicId: "edu.reminder.prompts_work",
+    titleVi: "App nhắc vận động có tác dụng không",
+    bodyVi:
+      "Laranjo 2021 gộp 28 thử nghiệm ngẫu nhiên với 7.454 người lớn dùng app hoặc thiết bị đeo có tự theo dõi và phản hồi: vận động tăng ở mức nhỏ tới vừa (SDM 0,35), tương đương khoảng 1.850 bước mỗi ngày. " +
+      "Nhóm có tin nhắn và có cá nhân hóa hiệu quả hơn. " +
+      "Vì vậy Forge nhắc theo dữ liệu của chính bạn (chưa cân, ngày tập chưa có buổi, câu hỏi tuần chưa trả lời) thay vì nhắc giờ cố định cho mọi người.",
+    sources: [LARANJO_2021],
+  },
+  {
     topicId: "edu.reminder.ios_install",
     titleVi: "Muốn nhận thông báo phải thêm vào Màn hình chính",
     bodyVi:
@@ -89,9 +98,8 @@ export const HABIT_TOPICS: TopicCard[] = [
     bodyVi:
       "Merrill 2026: rút ra nhận xét từ số liệu sức khỏe cần suy luận số phức tạp, việc khó với LLM thông thường nên cần công cụ như viết code. " +
       "Hệ thống của bài, có viết và chạy code, đạt 84% đúng ở câu hỏi có đáp án số. " +
-      "Havers 2025: chất lượng giáo án tăng cơ do GPT-4 và Gemini viết khác nhau giữa hai model và phụ thuộc vào lượng thông tin trong câu lệnh. " +
       "Vì vậy ở Forge, engine có test tính mọi con số, còn AI chỉ viết lời.",
-    sources: [MERRILL_2026, HAVERS_2025],
+    sources: [MERRILL_2026],
     readFrom: ["checkin.ai_comment"],
   },
   {

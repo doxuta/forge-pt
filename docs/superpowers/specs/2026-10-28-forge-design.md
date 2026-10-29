@@ -246,7 +246,7 @@ Bỏ cùng Phần 3 [brief 2026-10-29]. Từ Phần 1 chỉ còn sRPE cuối bu�
 - Không có cảnh báo chững riêng: bộ chỉnh tuần là phản ứng với chững. Tuần đặc biệt (Tết, đám cưới): trả lời "Nhiều hơn" (hoặc "Ít hơn") ở câu hỏi "Tuần qua bạn ăn so với chỉ tiêu thế nào?" thì Forge giữ chỉ tiêu và bỏ các lần cân của tuần đó khỏi mọi lần chỉnh sau. Không trả lời thì các lần cân đó vẫn nằm trong cửa sổ 28 ngày (Huber chỉ giảm ảnh hưởng của vài ngày lệch). **[Claude, Phần 2]**
 
 ### 8.6 "Vì sao?" và thư viện bằng chứng
-- Thư viện 102 thẻ: 43 thẻ quy tắc (mỗi `rule_id` một thẻ) và 59 thẻ kiến thức (`edu.*`) mở từ mục "Đọc thêm" và màn "Thư viện Vì sao?". Mỗi thẻ: tóm tắt tiếng Việt tự viết, các con số chính, DOI hoặc PMID, nhãn độ mạnh. Không có tóm tắt tiếng Anh [Claude, Phần 4].
+- Thư viện 106 thẻ: 43 thẻ quy tắc (mỗi `rule_id` một thẻ) và 63 thẻ kiến thức (`edu.*`) mở từ mục "Đọc thêm" và màn "Thư viện Vì sao?". Mỗi thẻ: tóm tắt tiếng Việt tự viết, các con số chính, DOI hoặc PMID, nhãn độ mạnh. Không có tóm tắt tiếng Anh [Claude, Phần 4]. 6 thẻ chỉ nêu chính sách hay ngưỡng của Forge (nguồn `forge()`, nhãn "Ngưỡng tự đặt", không DOI/PMID) và không tính vào mốc 100 thẻ có nguồn; 100 thẻ còn lại có DOI hoặc PMID đã kiểm [Claude, final review Phần 4].
 - Mỗi khuyến nghị lưu `rule_id` trong `Reason`; nguồn của nó là nguồn của thẻ ứng với `rule_id` đó; không có bảng `recommendations` [Claude, Phần 4].
 - AI chỉ trả lời dựa trên thư viện này. Không có nguồn thì AI phải trả lời "chưa có nguồn" (AI trả lời câu hỏi tự do: để sau).
 
@@ -364,7 +364,7 @@ Xuất/xóa dữ liệu, sổ đồng ý và trang "Nguồn & giấy phép": đ�
 - **Phần 1 — PT cốt lõi:** onboarding; thư viện bài tập tiếng Việt (khoảng 120–200 bài cốt lõi); engine tập (mẫu giáo án, khối lượng, RIR, e1RM, double progression, đổi bài, đau, deload); màn "Buổi tiếp theo" và màn tập chạy offline; ghi thể thao khác; "Vì sao?" cho phần tập.
 - **Phần 2 — Mục tiêu và tiến độ:** chỉ tiêu calo/đạm (RMR, PAL, macro, sàn, giới hạn sàng lọc), cân buổi sáng và xu hướng, check-in tuần tự chỉnh calo theo xu hướng cân (kèm câu hỏi ăn so với chỉ tiêu), nhật ký vòng eo, màn Tuần này, màn Tiến độ; RIR bắt buộc cho bài có tạ; giảm cân mà giữ sức không tính là chững.
 - **Phần 3 — Hồi phục và bối cảnh:** **Đã bỏ** [Chủ dự án 2026-10-29]; các mục chuyển vào §16.
-- **Phần 4 — Tự điều chỉnh và thói quen:** nhận xét AI cho check-in tuần; thư viện 102 thẻ bằng chứng và màn thư viện; ba thông báo đẩy; kế hoạch "nếu… thì…"; "không bỏ 2 lần liền" và buổi ngắn 25 phút. Điều chỉnh khối lượng tập hằng tuần theo dữ liệu: để sau [Claude 2026-10-29], xem §16.
+- **Phần 4 — Tự điều chỉnh và thói quen:** nhận xét AI cho check-in tuần; thư viện 106 thẻ bằng chứng và màn thư viện; ba thông báo đẩy; kế hoạch "nếu… thì…"; "không bỏ 2 lần liền" và buổi ngắn 25 phút. Điều chỉnh khối lượng tập hằng tuần theo dữ liệu: để sau [Claude 2026-10-29], xem §16.
 - **Phần 5 — Mở cho người quen:** **Đã bỏ** [Chủ dự án 2026-10-29]; các mục chuyển vào §16.
 
 ## 15. Đo thành công
@@ -414,8 +414,8 @@ Thư viện router và chi tiết component; schema Drizzle chi tiết; cách qu
 - Món ngoài kho: AI ghép từ nguyên liệu, người dùng xác nhận, có thể lưu thành món riêng.
 - Dữ liệu dinh dưỡng gốc lấy từ nguồn mở; số liệu Viện Dinh dưỡng chỉ dùng riêng để đối chiếu. Món chưa có nguồn thì gắn nhãn "chưa kiểm chứng".
 - Sàng lọc: người dùng tự xác nhận đã được bác sĩ đồng ý; giới hạn riêng cho thai kỳ, thuốc tiểu đường, bệnh thận.
-- Ô "kế hoạch ngoài trời hôm nay"; hồ sơ phòng gym có mục "có máy lạnh".
-- Bộ đánh giá tách món làm cùng ghi món (để sau); ghi món bằng ảnh ở chế độ thử nghiệm (để sau); mỗi người có công tắc AI riêng.
+- Ô "kế hoạch ngoài trời hôm nay"; hồ sơ phòng gym có mục "có máy lạnh" (bỏ cùng Phần 3 [brief 2026-10-29]: ô "Ngoài trời" ở ghi thể thao và mục "có máy lạnh" vẫn lưu nhưng chưa quy tắc nào đọc, giữ cho quy tắc nóng sau này).
+- Bộ đánh giá tách món làm cùng ghi món (để sau); ghi món bằng ảnh ở chế độ thử nghiệm (để sau); mỗi người có công tắc AI riêng (bỏ cùng Phần 5 [Chủ dự án 2026-10-29], xem §9 và §16).
 - Đăng nhập bằng passkey kèm lời mời.
 - Mặc định model Gemini qua 9router, không dùng `cc/`.
 - Giao diện tiếng Việt, đơn vị kg/cm, tông sáng, màu nhấn cam lửa.
@@ -456,7 +456,7 @@ Thư viện router và chi tiết component; schema Drizzle chi tiết; cách qu
 
 **Chủ dự án, 2026-10-29, nguyên văn:** "bỏ phần 3, làm phần còn lại của lộ trình, dọn dẹp, sửa lỗi".
 
-**Chủ dự án, 2026-10-29, trả lời câu "Phần 5 (mở cho người quen) làm tới đâu?", nguyên văn:** "Bỏ Phần 5". Cũng ngày đó, chủ dự án chọn đúng ba loại thông báo đẩy: nhắc cân buổi sáng, nhắc ngày tập, nhắc check-in tuần.
+**Chủ dự án, 2026-10-29, trả lời câu hỏi có bỏ Phần 5 (mở cho người quen) hay không, nguyên văn:** "Bỏ Phần 5". Cũng ngày đó, chủ dự án chọn đúng ba loại thông báo đẩy: nhắc cân buổi sáng, nhắc ngày tập, nhắc check-in tuần [brief 2026-10-29].
 
 **Điều chỉnh khối lượng tập hằng tuần theo dữ liệu:** chủ dự án chưa trả lời riêng. Hoãn là lựa chọn của Claude (2026-10-29): spec §14 Phần 4 chưa từng liệt kê nó (chỉ lộ trình cũ có), đầu vào của nó (check-in sáng, sRPE cho đèn hồi phục) thuộc Phần 3 đã bỏ, và "làm đơn giản thôi" (§21). Nếu sai thì cái giá là làm thêm một tính năng sau; ghi ở §16.
 
@@ -466,7 +466,7 @@ Thư viện router và chi tiết component; schema Drizzle chi tiết; cách qu
 
 **Quyết định của Claude cho Phần 4, mỗi mục đổi được bằng một hằng số hoặc một hàm:**
 - **[Claude, Phần 4]** **Ngày tập dự kiến** = ngày mà nếu không tập thì tụt sau nhịp đều; không gắn thứ cố định (giáo án xoay vòng, spec §7.2), không thêm cột "thứ tập"; tuần đạt `max(1, d − 1)` buổi thì không còn ngày lỡ. Trần đếm buổi xong, như `weekStreak`, để một tuần app báo "đã đạt mục tiêu" không bao giờ còn ngày dự kiến; nhịp đều đếm ngày tập (hai buổi một ngày là một ngày). Giáo án bắt đầu (hay đổi) giữa tuần thì "thứ trong tuần" của tuần đó tính từ ngày bắt đầu, nên ngày đầu không bao giờ là ngày dự kiến và tuần lẻ đầu không bị đòi nhịp cả tuần; đổi giáo án giữa tuần vì vậy hạ ngưỡng phần còn lại của tuần đó [Claude, final review Phần 4]. Thứ Hai không bao giờ là ngày dự kiến, nên thứ Hai không có nhắc tập. Đổi bằng một hàm.
-- **[Claude, Phần 4]** **Thứ Hai gộp nhắc cân vào nhắc check-in** để nhắc ít (một lời nhắc buổi sáng thay vì hai) mà vẫn đủ ba loại chủ dự án chọn. Thứ Hai không có nhắc tập (Quyết định 1), nên mỗi ngày thực tế có tối đa 2 lời nhắc; trần 2 lần/ngày (spec §7.9) vẫn ghim trong `dueReminders`.
+- **[Claude, Phần 4]** **Thứ Hai gộp nhắc cân vào nhắc check-in** để nhắc ít (một lời nhắc buổi sáng thay vì hai) mà vẫn đủ ba loại chủ dự án chọn. Thứ Hai không có nhắc tập (mục Ngày tập dự kiến ở trên), nên mỗi ngày thực tế có tối đa 2 lời nhắc; trần 2 lần/ngày (spec §7.9) vẫn ghim trong `dueReminders`.
 - **[Claude, Phần 4]** **Giờ nhắc tập** = 60 phút trước "Giờ hay tập" của hồ sơ (đổi ở Cài đặt), mặc định 18:00. Giờ nhắc cân và check-in cố định. Câu §7.9 "Nhắc check-in lúc 7:00, mỗi người tự đổi được" (check-in sáng của Phần 3) được viết lại.
 - **[Claude, Phần 4]** **Vòng lặp 5 phút trong tiến trình API**, không cron, không launchd: không thêm dependency, chống trùng bằng khóa trong DB, không gửi bù sau khi Mac ngủ.
 - **[Claude, Phần 4]** **Vòng lặp tính dòng check-in của tuần từ 07:00 thứ Hai** (để biết câu hỏi tuần đã sẵn sàng). Kết quả giống lần mở app đầu tiên vì bộ chỉnh chỉ dùng cân trước thứ Hai (`targets.ts` `weekCtx`). Hệ quả: tuần Mac thức lúc 07:00–11:00 thứ Hai luôn được tính, kể cả khi không mở app.

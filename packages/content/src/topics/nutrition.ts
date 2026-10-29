@@ -6,6 +6,18 @@ import type { TopicCard } from "./types.ts";
 // Years are the issue years PubMed lists (Garthe 2013, Han 2019 and Windred 2024 were online a year
 // earlier). Kept module-local so the other topic batches cannot collide with these names through
 // index.ts.
+const ORSAMA_2014: Source = {
+  citation: "Orsama AL et al. 2014, Obes Facts",
+  doi: "10.1159/000356147",
+  pmid: "24504358",
+  strength: "weak",
+};
+const SANGHVI_2015: Source = {
+  citation: "Sanghvi A et al. 2015, Am J Clin Nutr",
+  doi: "10.3945/ajcn.115.111070",
+  pmid: "26040640",
+  strength: "moderate",
+};
 const IRAKI_2019: Source = {
   citation: "Iraki J et al. 2019, Sports (Basel)",
   doi: "10.3390/sports7070154",
@@ -245,6 +257,17 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     readFrom: ["energy.maintenance"],
   },
   {
+    topicId: "edu.energy.how_learned",
+    titleVi: "Forge học mức duy trì từ cân của bạn thế nào",
+    bodyVi:
+      "Sanghvi 2015 kiểm tra một mô hình chỉ dùng thông tin ban đầu và các lần cân lặp lại để ước tính thay đổi lượng ăn, trên 140 người theo dõi 2 năm. " +
+      "So với phương pháp chuẩn (nước đánh dấu kép và DXA), trung bình mô hình lệch dưới 40 kcal mỗi ngày, còn từng người lệch khoảng 215 kcal mỗi ngày. " +
+      "Forge dùng cùng ý nhưng đơn giản hơn: lấy chỉ tiêu bạn đã ăn trừ phần năng lượng ứng với độ dốc cân của 28 ngày, rồi mỗi tuần chỉ dịch mức duy trì 40% về phía con số đó. " +
+      "Từng tuần có thể lệch, nên Forge cần đủ lần cân và không đổi chỉ tiêu quá 150 kcal mỗi tuần.",
+    sources: [SANGHVI_2015],
+    readFrom: ["checkin.weekly_adjust"],
+  },
+  {
     topicId: "edu.energy.no_watch_kcal",
     titleVi: "Vì sao không cộng calo của đồng hồ",
     bodyVi:
@@ -363,6 +386,17 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Đây là nghiên cứu về giảm và giữ cân, không nói gì về lên cơ. " +
       "Với bạn, cân đều là để Forge thấy xu hướng thật và chỉnh calo đúng hướng; quên vài ngày cũng không sao.",
     sources: [ZHENG_2015, VUORINEN_2021],
+    readFrom: ["weight.trend"],
+  },
+  {
+    topicId: "edu.weigh.weekend",
+    titleVi: "Cân thứ Hai cao hơn là bình thường",
+    bodyVi:
+      "Orsama 2014 theo dõi cân mỗi ngày của 80 người lớn (4.657 lần cân): cân thường cao nhất vào Chủ nhật và thứ Hai, rồi giảm dần trong tuần; tăng bắt đầu từ thứ Bảy, giảm bắt đầu từ thứ Ba. " +
+      "Kiểu dao động này rõ nhất ở người giảm hoặc giữ cân và yếu nhất ở người tăng cân chậm. " +
+      "Tác giả khuyên coi chênh lệch giữa cuối tuần và ngày thường là bình thường, không phải dấu hiệu tăng cân. " +
+      "Vì vậy Forge chỉnh calo theo xu hướng cân của 28 ngày chứ không theo một lần cân.",
+    sources: [ORSAMA_2014],
     readFrom: ["weight.trend"],
   },
   {

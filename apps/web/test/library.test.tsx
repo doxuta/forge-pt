@@ -26,7 +26,7 @@ it("lists every card and opens one", async () => {
     ...within(rules).getAllByRole("button"),
     ...within(topics).getAllByRole("button"),
   ];
-  expect(buttons).toHaveLength(102);
+  expect(buttons).toHaveLength(106);
   for (const b of buttons) expect(b.className).toContain("min-h-11");
   expect(within(topics).getByRole("heading", { name: "Thói quen" })).toBeInTheDocument();
 

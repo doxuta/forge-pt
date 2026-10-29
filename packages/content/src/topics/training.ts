@@ -6,6 +6,12 @@ import type { TopicCard } from "./types.ts";
 // their abstracts come from OpenAlex and Crossref. Years are the issue years PubMed lists (Scarpelli
 // was online in 2020, in print in 2022). Kept module-local so the other topic batches cannot collide
 // with these names through index.ts.
+const HICKMOTT_2022: Source = {
+  citation: "Hickmott LM et al. 2022, Sports Med Open",
+  doi: "10.1186/s40798-021-00404-9",
+  pmid: "35038063",
+  strength: "moderate",
+};
 const CURRIER_2026: Source = {
   citation: "Currier BS et al. 2026, Med Sci Sports Exerc (ACSM)",
   doi: "10.1249/MSS.0000000000003897",
@@ -261,6 +267,16 @@ export const TRAINING_TOPICS: TopicCard[] = [
       "Đoán lệch một chút là bình thường; ghi đều mỗi hiệp quan trọng hơn ghi thật chính xác.",
     sources: [ZOURDOS_2016, REFALO_2024],
     readFrom: ["rir.target"],
+  },
+  {
+    topicId: "edu.rir.autoreg_evidence",
+    titleVi: "Chỉnh tạ theo RIR có tốt hơn theo % 1RM không",
+    bodyVi:
+      "Hickmott 2022 gộp 15 nghiên cứu ở người đã tập tạ: chọn mức tạ theo RIR hay theo tốc độ thanh tạ cho sức mạnh 1RM tăng tương đương cách dùng % 1RM cố định (chênh 2,07 kg, không có ý nghĩa thống kê). " +
+      "Nghĩa là chỉnh theo RIR không làm bạn mạnh hơn hẳn, nhưng cũng không kém. " +
+      "Forge chọn RIR vì không cần đo 1RM và tự theo kịp những ngày bạn khỏe hay mệt.",
+    sources: [HICKMOTT_2022],
+    readFrom: ["autoreg.adjust"],
   },
   {
     topicId: "edu.rir.accuracy",
