@@ -45,6 +45,7 @@ import {
   viewOf,
 } from "../lib/sessionView.ts";
 import { requestWakeLock } from "../lib/wakeLock.ts";
+import { BackLink } from "./BackLink.tsx";
 import { EmergencyStop } from "./EmergencyStop.tsx";
 import { ExerciseGuideSheet } from "./ExerciseGuide.tsx";
 import { ExerciseImages } from "./ExerciseImages.tsx";
@@ -639,6 +640,21 @@ export function SessionPlayer({
         <Navbar
           transparent
           title={<span aria-hidden="true">{a.plan.nameVi}</span>}
+          left={<BackLink />}
+          right={
+            live && (
+              // A word, not a glyph, on purpose: ending is the one action of this bar. It always
+              // asks first, so a stray tap never ends the session.
+              <button
+                type="button"
+                aria-label="Kết thúc buổi"
+                className="glass flex h-11 items-center rounded-full px-4 t-head text-ink"
+                onClick={() => setConfirmEnd(true)}
+              >
+                Kết thúc
+              </button>
+            )
+          }
           colors={{ bgIos: "bg-bg" }}
         />
         <div className="px-[calc(var(--margin)+4px)] pt-3 t-sub text-text-2">
@@ -789,11 +805,6 @@ export function SessionPlayer({
             </p>
           )}
           {live && left === 0 && <p className="text-center">Đã xong mọi hiệp.</p>}
-          {live && (
-            <Button rounded large onClick={() => setConfirmEnd(true)}>
-              Kết thúc buổi
-            </Button>
-          )}
           {onReopen && <ReopenButton onReopen={onReopen} />}
         </Block>
         {/* Room for the fixed bar, so nothing on the page ends up under it. */}

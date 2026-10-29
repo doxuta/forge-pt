@@ -129,7 +129,7 @@ function chipDetail(chip: RecentFood, hidden: boolean): string {
 }
 
 const SEGMENT =
-  "rounded-lg px-3 py-1.5 t-sub font-semibold peer-checked:bg-card peer-checked:shadow-sm dark:peer-checked:bg-text/25 peer-focus-visible:ring-2 peer-focus-visible:ring-ink";
+  "rounded-lg px-3 py-1.5 t-sub font-semibold peer-checked:bg-card peer-checked:shadow-sm dark:peer-checked:bg-fill peer-focus-visible:ring-2 peer-focus-visible:ring-ink";
 const STEP =
   "flex min-h-11 min-w-11 items-center justify-center rounded-full text-2xl leading-none text-ink active:bg-text/5 disabled:text-text/30";
 
@@ -150,35 +150,34 @@ function CandidateRow({
 }) {
   const nameId = useId();
   return (
-    <li className={`mx-4 mt-2 rounded-2xl bg-card-2 p-3 ${c.checked ? "ring-2 ring-ink" : ""}`}>
+    <li className="px-4 py-2 [&+&]:border-t [&+&]:border-separator">
       {/* Named by the dish, so its S/M/L and servings read as that dish's. */}
       <fieldset aria-labelledby={nameId} className="min-w-0">
         <label className="flex min-h-11 items-start gap-3">
-          {/* A round iOS-style tick over the real checkbox; its ring is 3:1 on the card. */}
-          <span className="relative mt-0.5 flex size-6 shrink-0">
-            <input
-              type="checkbox"
-              aria-labelledby={nameId}
-              checked={c.checked}
-              onChange={() => onChange({ checked: !c.checked })}
-              className="peer size-6 cursor-pointer appearance-none rounded-full border-2 border-text/50 checked:border-ink checked:bg-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-            />
-            <CheckIcon className="pointer-events-none absolute inset-0 m-auto size-4 text-white opacity-0 peer-checked:opacity-100" />
-          </span>
-          <span className="min-w-0">
-            <span id={nameId} className="block t-head">
+          {/* The real checkbox, visually hidden: the whole row is its label, and a picked row
+              carries a tint checkmark on the right, as an iOS selection list. */}
+          <input
+            type="checkbox"
+            aria-labelledby={nameId}
+            checked={c.checked}
+            onChange={() => onChange({ checked: !c.checked })}
+            className="peer sr-only"
+          />
+          <span className="min-w-0 flex-1 rounded-md peer-focus-visible:ring-2 peer-focus-visible:ring-ink">
+            <span id={nameId} className="block t-body">
               {c.food.nameVi}
             </span>
-            <span className="block t-foot text-text-2">{servingOf(c, hidden)}</span>
-            <span className="block t-sub font-semibold">{numbersOf(lineOf(c), hidden)}</span>
+            <span className="block t-sub text-text-2">{servingOf(c, hidden)}</span>
+            <span className="block t-sub text-text-2">{numbersOf(lineOf(c), hidden)}</span>
           </span>
+          {c.checked && <CheckIcon className="mt-0.5 size-5 shrink-0 text-ink" />}
         </label>
         {c.checked && (
           <div className="mt-2 flex items-center justify-between gap-3">
             {/* Flex on an inner div: older Safari will not lay a fieldset out as flex. */}
             <fieldset>
               <legend className="sr-only">Cỡ phần</legend>
-              <div className="flex rounded-xl bg-text/[0.06] p-0.5">
+              <div className="flex rounded-xl bg-fill-3 p-0.5">
                 {FOOD_SIZES.map((size) => (
                   <label
                     key={size}
@@ -563,7 +562,10 @@ export function FoodLogSheet({
                 )}
               </div>
               {candidates.length > 0 && (
-                <ul aria-label="Món tìm được">
+                <ul
+                  aria-label="Món tìm được"
+                  className="mx-4 mt-2 overflow-hidden rounded-3xl bg-sheet-card"
+                >
                   {candidates.map((c, i) => (
                     <CandidateRow
                       key={keys[i]}
