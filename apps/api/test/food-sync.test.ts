@@ -171,6 +171,15 @@ describe("POST /api/sync food.delete", () => {
     expect((await line(env, op.id))?.deletedAt).toEqual(NOW);
   });
 
+  it("stamps deleted_at with the server clock, not the time the client sent", async () => {
+    const env = await setupApp(NOW);
+    const u = await member(env);
+    const op = log();
+    await u.sync([op]);
+    expect(await u.sync([del(op.id, "2099-01-01T00:00:00.000Z")])).toEqual(applied);
+    expect((await line(env, op.id))?.deletedAt).toEqual(NOW);
+  });
+
   it("refuses another user's line and reports a line it never saw as invalid", async () => {
     const env = await setupApp(NOW);
     const owner = await member(env, "Chủ");

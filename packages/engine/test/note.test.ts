@@ -61,6 +61,19 @@ it("drops a note that uses a word the owner could not read (spec addendum D.3)",
   expect(JARGON).toContain("sàng lọc");
 });
 
+it("drops a reply that is not Vietnamese prose", () => {
+  for (const s of [
+    '{"items":[]}',
+    '[{"note":"Tốt lắm"}]',
+    "```\nChỉ tiêu tăng 150 kcal.\n```",
+    "<p>Chỉ tiêu tăng 150 kcal.</p>",
+    "Your target went up by 150 kcal.",
+    "OK.",
+  ])
+    expect(acceptNote(s, F), s).toBeNull();
+  expect(acceptNote("Lên 3230 kcal.", F)).toBe("Lên 3230 kcal.");
+});
+
 it("reads digits from other scripts before checking them", () => {
   expect(acceptNote("Lên ３５００ kcal.", F)).toBeNull(); // full-width, folded to 3500
   expect(acceptNote("Lên ３２３０ kcal.", F)).toBe("Lên 3230 kcal.");

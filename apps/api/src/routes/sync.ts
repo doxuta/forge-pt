@@ -171,7 +171,8 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
       if (row.userId !== userId) return "forbidden";
       const deleted = await tx
         .update(foodLogItems)
-        .set({ deletedAt: new Date(op.at) })
+        // Server clock: the client's `at` is unbounded and only the IS NULL check reads it.
+        .set({ deletedAt: now })
         .where(and(eq(foodLogItems.id, op.id), isNull(foodLogItems.deletedAt)))
         .returning({ id: foodLogItems.id });
       return deleted.length ? "applied" : "duplicate";

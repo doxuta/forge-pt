@@ -10,7 +10,7 @@ const SEARCH = {
   source: "search",
   items: [
     { foodId: "pho-bo", size: "M", quantity: 1 },
-    { foodId: "trung-chien", size: "M", quantity: 1 },
+    { foodId: "trung-chan", size: "M", quantity: 1 },
   ],
 };
 

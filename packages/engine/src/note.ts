@@ -85,6 +85,16 @@ const THOUSANDS = /^[1-9]\d{0,2}(\.\d{3})+$/; // "3.230" = 3230; "0.180" stays a
 const readNumber = (token: string) =>
   Number(THOUSANDS.test(token) ? token.replaceAll(".", "") : token.replace(",", "."));
 
+// Letters only Vietnamese spelling uses (precomposed after NFKC); English never has them.
+const VI_LETTER = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+
+/** A reply that is JSON, a code fence, markup, a scrap or English is not a note for the owner. */
+function looksLikeVietnameseProse(s: string): boolean {
+  if (/^[{[<`]/.test(s)) return false;
+  const letters = s.match(/\p{L}/gu)?.length ?? 0;
+  return letters >= 5 && VI_LETTER.test(s);
+}
+
 /** The AI note when every digit in it is one of the engine's numbers (±0.05), else null. */
 export function acceptNote(text: string, facts: NoteFacts): string | null {
   // NFKC composes a decomposed "lỡ" for the word filter and folds full-width, superscript and
@@ -92,6 +102,7 @@ export function acceptNote(text: string, facts: NoteFacts): string | null {
   // Devanagari …) cannot be checked, so it rejects the note.
   const s = text.trim().normalize("NFKC");
   if (!s || s.length > NOTE.maxChars || /http/i.test(s) || BLOCKED.test(s)) return null;
+  if (!looksLikeVietnameseProse(s)) return null;
   if (JARGON_PATTERN.test(s)) return null;
   if (/(?![0-9])\p{N}/u.test(s)) return null;
   const known = Object.values(facts)
