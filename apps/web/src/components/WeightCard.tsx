@@ -24,6 +24,23 @@ export function rateWords(rate: number | null, hidden: boolean): string | null {
 export const AVERAGE_NOTE =
   "Trung bình của nhiều ngày, nên nó đi chậm hơn số trên cân và không nhảy theo nước hay bữa ăn.";
 
+/** Counted weigh-ins after a confirmed jump before the average reads as "many days" again. */
+const FRESH_STRETCH = 7;
+
+/**
+ * The line under the average: AVERAGE_NOTE, or, while the average's current stretch began at a
+ * weigh-in the owner confirmed and is still short, where it started again. Right after a confirmed
+ * 56 the average is 56 too, and "it moves slowly" would say the opposite of what the screen shows.
+ */
+export function averageNote(weighIns: WeighIn[], today: string, hidden: boolean): string {
+  const counted = weighIns.filter((w) => w.status !== "excluded");
+  const i = counted.findLastIndex((w) => w.status === "confirmed");
+  const jump = counted[i];
+  if (!jump || counted.length - i >= FRESH_STRETCH) return AVERAGE_NOTE;
+  const when = jump.day === today ? "hôm nay" : `ngày ${ddmm(jump.day)}`;
+  return `Tính lại từ ${shown(kgText(jump.kg), hidden)} kg vì bạn đã xác nhận số này ${when}. Từ giờ trung bình sẽ đi chậm theo các lần cân mới.`;
+}
+
 /**
  * "Cân nặng" on Hôm nay (spec addendum D.1): the number last typed comes first, whatever the
  * average says; then the average in plain words and why it moves slowly; a 30-day line; and the
@@ -113,7 +130,9 @@ export function WeightCard() {
                   </>
                 )}
               </p>
-              <p className="mt-1 text-[13px] leading-[18px] text-text-2">{AVERAGE_NOTE}</p>
+              <p className="mt-1 text-[13px] leading-[18px] text-text-2">
+                {averageNote(recent, today, hidden)}
+              </p>
             </>
           ) : (
             <p className="text-[13px] leading-[18px] text-text-2">

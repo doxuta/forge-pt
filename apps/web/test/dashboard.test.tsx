@@ -303,6 +303,46 @@ it("leads with the number last typed, then the average and which way it is headi
   }
 });
 
+it("says the average started again at a confirmed jump, until it has a week of weigh-ins", async () => {
+  // The owner's case: six weigh-ins near 70 kg, then 56 kg confirmed today.
+  const day = TARGETS.day;
+  const old = ["10-27", "10-28", "10-29", "10-30", "10-31", "11-01"].map((d, i) => ({
+    day: `2026-${d}`,
+    kg: 70 - i * 0.1,
+    status: "ok" as const,
+  }));
+  const jump = { day, kg: 56, status: "confirmed" as const };
+  await openWithTargets({
+    ...TARGETS,
+    weighIn: jump,
+    lastWeighIn: jump,
+    recentWeighIns: [...old, jump],
+    trendKg: 56,
+    rateKgPerWeek: null,
+  });
+  const card = await weightCard();
+  expect(within(card).getByText("Cân nặng trung bình: 56 kg")).toBeInTheDocument();
+  expect(
+    within(card).getByText(
+      "Tính lại từ 56 kg vì bạn đã xác nhận số này hôm nay. Từ giờ trung bình sẽ đi chậm theo các lần cân mới.",
+    ),
+  ).toBeInTheDocument();
+  expect(within(card).queryByText(/^Trung bình của nhiều ngày/)).toBeNull();
+});
+
+it("goes back to the usual line once the new stretch has a week of weigh-ins", async () => {
+  const days = ["10-26", "10-27", "10-28", "10-29", "10-30", "10-31", "11-01"];
+  const recent = days.map((d, i) => ({
+    day: `2026-${d}`,
+    kg: 56 + i * 0.1,
+    status: i === 0 ? ("confirmed" as const) : ("ok" as const),
+  }));
+  await openWithTargets({ ...TARGETS, recentWeighIns: recent });
+  const card = await weightCard();
+  expect(within(card).getByText(/^Trung bình của nhiều ngày/)).toBeInTheDocument();
+  expect(within(card).queryByText(/^Tính lại từ/)).toBeNull();
+});
+
 it("shows an older weigh-in with its date, and one left out as waiting for a yes", async () => {
   const left = { day: "2026-10-27", kg: 56, status: "excluded" } as const;
   await openWithTargets({ ...TARGETS, weighIn: null, lastWeighIn: left, trendKg: 68.6 });

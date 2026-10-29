@@ -189,6 +189,23 @@ it("starts a new line where a confirmed jump restarts the average", async () => 
   const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
   expect(chart.querySelectorAll("polyline")).toHaveLength(2);
   expect(screen.getByText("Cân nặng trung bình 56 kg")).toBeInTheDocument();
+  // The new stretch shows even as a single point: a ringed marker, labelled.
+  expect(chart.querySelectorAll("[data-restart]")).toHaveLength(1);
+  expect(within(chart).getByText("Tính lại từ 56 kg")).toBeInTheDocument();
+});
+
+it("draws a lone restart point as a marker, with dates under the chart", async () => {
+  const trend = [
+    { day: "2026-10-03", kg: 70 },
+    { day: "2026-10-04", kg: 69.9 },
+    { day: "2026-10-07", kg: 56, restart: true as const },
+  ];
+  openProgress({ ...FULL, trend, projection: null });
+  const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
+  expect(chart.querySelectorAll("polyline")).toHaveLength(2);
+  expect(chart.querySelector("[data-restart]")).not.toBeNull();
+  const texts = [...chart.querySelectorAll("text")].map((t) => t.textContent);
+  expect(texts.filter((t) => /^\d\d\/\d\d$/.test(t ?? ""))).toHaveLength(2);
 });
 
 it("shows the average without a rate while the 14-day rate is unknown", async () => {

@@ -7,8 +7,10 @@ export interface ChartPoint {
 }
 
 const BOX = { width: 320, height: 160, pad: 8 };
-// Room on the left for the y labels, so they never sit on the oldest points.
-const LABEL_GUTTER = 48;
+// Room on the left for the y labels ("70,3 kg" at 12 px), so they never sit on the oldest points.
+const LABEL_GUTTER = 60;
+// Room under the plot for the date ticks.
+const TICK_GUTTER = 18;
 const round1 = (v: number) => Math.round(v * 10) / 10;
 // A flat axis is widened so a lone value sits in the middle instead of dividing by zero.
 const widen = ([lo, hi]: [number, number], by: number): [number, number] =>
@@ -50,31 +52,42 @@ function segments<T extends ChartPoint & { restart?: boolean }>(line: T[]): T[][
 }
 
 /**
- * A small line chart in one activity colour: `line` as polylines (a new one at each `restart`),
- * `band` as one shaded polygon, `dots` as circles (`muted` = a weigh-in left out). `yLabels` are
- * [bottom, top], in the secondary text colour. Null when there is nothing to draw.
+ * A small line chart in one activity colour: `line` as polylines (a new one at each `restart`,
+ * whose first point is a ringed marker, the last one labelled `restartLabel`), `band` as one
+ * shaded polygon, `dots` as circles (`muted` = a weigh-in left out). `yLabels` are [bottom, top]
+ * in a gutter of their own, `xTicks` dates under the plot, both in the secondary text colour.
+ * Null when there is nothing to draw.
  */
 export function LineChart({
   label,
   line,
+  restartLabel,
   dots = [],
   band = [],
   yLabels,
+  xTicks = [],
   tone = "weight",
 }: {
   label: string;
   line: Array<ChartPoint & { restart?: boolean }>;
+  restartLabel?: string | false | undefined;
   dots?: Array<ChartPoint & { muted?: boolean }>;
   band?: Array<{ x: number; low: number; high: number }>;
   yLabels?: [string, string];
+  xTicks?: Array<{ x: number; label: string }>;
   tone?: Tone;
 }): ReactElement | null {
   const xs = [...line, ...dots, ...band].map((p) => p.x);
   if (xs.length === 0) return null;
   const ys = [...line, ...dots].map((p) => p.y).concat(band.flatMap((b) => [b.low, b.high]));
   const domain = { x: extent(xs), y: extent(ys) };
+  const below = xTicks.length > 0 ? TICK_GUTTER : 0;
+  // The plot keeps its 160 height; the date ticks get their own strip under it.
   const box = { ...BOX, left: yLabels ? LABEL_GUTTER : 0 };
   const at = (points: ChartPoint[]) => chartPoints(points, box, domain);
+  const xy = (p: ChartPoint) => at([p]).split(",").map(Number) as [number, number];
+  const restarts = line.filter((p) => p.restart);
+  const lastRestart = restarts.at(-1);
   // Highs left to right, then lows back, so the polygon closes on itself.
   const bandPoints = [
     ...band.map((b) => ({ x: b.x, y: b.high })),
@@ -84,7 +97,7 @@ export function LineChart({
     <svg
       role="img"
       aria-label={label}
-      viewBox={`0 0 ${BOX.width} ${BOX.height}`}
+      viewBox={`0 0 ${BOX.width} ${BOX.height + below}`}
       className={`h-auto w-full ${TONE_TEXT[tone]}`}
     >
       {band.length > 0 && (
@@ -114,9 +127,43 @@ export function LineChart({
           />
         );
       })}
+      {restarts.map((p) => {
+        const [cx, cy] = xy(p);
+        return (
+          <circle
+            key={`restart:${p.x}`}
+            data-restart
+            cx={cx}
+            cy={cy}
+            r={5}
+            strokeWidth={2.5}
+            stroke="currentColor"
+            className="fill-card"
+          />
+        );
+      })}
+      {lastRestart &&
+        restartLabel &&
+        (() => {
+          const [cx, cy] = xy(lastRestart);
+          // Left of the marker near the right edge, above it unless it sits at the top.
+          const right = cx > BOX.width / 2;
+          return (
+            <text
+              x={right ? cx - 9 : cx + 9}
+              y={cy < 24 ? cy + 18 : cy - 9}
+              fontSize={12}
+              fontWeight={600}
+              textAnchor={right ? "end" : "start"}
+              className="fill-text"
+            >
+              {restartLabel}
+            </text>
+          );
+        })()}
       {yLabels && (
         <>
-          <text x={BOX.pad} y={BOX.height - 2} fontSize={12} className="fill-text-2">
+          <text x={BOX.pad} y={BOX.height - BOX.pad + 4} fontSize={12} className="fill-text-2">
             {yLabels[0]}
           </text>
           <text x={BOX.pad} y={BOX.pad + 4} fontSize={12} className="fill-text-2">
@@ -124,6 +171,21 @@ export function LineChart({
           </text>
         </>
       )}
+      {xTicks.map((t, i) => {
+        const [tx] = xy({ x: t.x, y: domain.y[0] });
+        return (
+          <text
+            key={t.label}
+            x={tx}
+            y={BOX.height + below - 3}
+            fontSize={12}
+            textAnchor={i === 0 ? "start" : "end"}
+            className="fill-text-2"
+          >
+            {t.label}
+          </text>
+        );
+      })}
     </svg>
   );
 }

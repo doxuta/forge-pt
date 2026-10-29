@@ -17,7 +17,7 @@ import { LineChart } from "../components/LineChart.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { CardHeader, Panel } from "../components/ui.tsx";
 import { ddmm, WaistSheet } from "../components/WaistSheet.tsx";
-import { AVERAGE_NOTE, rateWords } from "../components/WeightCard.tsx";
+import { averageNote, rateWords } from "../components/WeightCard.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
@@ -208,6 +208,7 @@ function WeightBody({ data, onWhy }: { data: ProgressView; onWhy: () => void }) 
     band.flatMap((b) => [b.low, b.high]),
   );
   const eight = projection?.find((p) => p.weeks === 8);
+  const restart = trend.findLast((t) => t.restart);
   const rate = rateWords(rateKgPerWeek, false);
   return (
     <>
@@ -223,15 +224,22 @@ function WeightBody({ data, onWhy }: { data: ProgressView; onWhy: () => void }) 
           </>
         )}
       </p>
-      <p className="mt-1 text-[13px] leading-[18px] text-text-2">{AVERAGE_NOTE}</p>
+      <p className="mt-1 text-[13px] leading-[18px] text-text-2">
+        {averageNote(weighIns, today, false)}
+      </p>
       <div className="mt-3">
         <LineChart
           label="Biểu đồ cân nặng 12 tuần"
           tone="weight"
           line={trend.map((t) => ({ x: x(t.day), y: t.kg, restart: t.restart }))}
+          restartLabel={restart && `Tính lại từ ${kg(restart.kg)} kg`}
           dots={weighIns.map((w) => ({ x: x(w.day), y: w.kg, muted: w.status === "excluded" }))}
           band={band}
           yLabels={[`${kg(Math.min(...ys))} kg`, `${kg(Math.max(...ys))} kg`]}
+          xTicks={[...new Set([origin, days.at(-1) ?? last.day])].map((day) => ({
+            x: x(day),
+            label: ddmm(day),
+          }))}
         />
       </div>
       <p className="mt-1 text-[13px] leading-[18px] text-text-2">
