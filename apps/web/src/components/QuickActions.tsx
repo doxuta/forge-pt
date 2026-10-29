@@ -7,9 +7,10 @@ import { targetsQueryOptions } from "./TargetCard.tsx";
 import { WaistSheet } from "./WaistSheet.tsx";
 import { WeighInSheet } from "./WeighInSheet.tsx";
 
-// Content from the top, so every icon in a row lines up however its label wraps.
+// Content from the top, so every icon in a row lines up however its label wraps; h-full so every
+// tile in a row is as tall as the tallest.
 const TILE =
-  "flex min-h-24 w-full flex-col items-center justify-start gap-2 rounded-2xl bg-white px-2 pt-3 pb-2 text-center text-[13px] leading-tight font-medium shadow-sm ring-1 ring-black/5 transition-transform active:scale-95";
+  "flex h-full min-h-24 w-full flex-col items-center justify-start gap-2 rounded-2xl bg-white px-2 pt-3 pb-2 text-center text-[13px] leading-tight font-medium shadow-sm ring-1 ring-black/5 transition-transform active:scale-95";
 
 type Icon = ComponentType<{ className?: string }>;
 
@@ -20,7 +21,8 @@ function Face({ Icon, tint, label }: { Icon: Icon; tint: string; label: ReactNod
       <span className={`flex size-10 items-center justify-center rounded-full ${tint}`}>
         <Icon className="size-6" />
       </span>
-      {label}
+      {/* One flex item, so "Cân" and "hôm nay" wrap as text instead of stacking with the gap. */}
+      <span>{label}</span>
     </>
   );
 }

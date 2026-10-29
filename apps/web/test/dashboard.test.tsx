@@ -299,8 +299,16 @@ it("opens every quick action from Hôm nay", async () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   }
-  for (const el of [...within(quick).getAllByRole("button"), ...within(quick).getAllByRole("link")])
+  for (const el of [
+    ...within(quick).getAllByRole("button"),
+    ...within(quick).getAllByRole("link"),
+  ]) {
     expect(el.className).toMatch(/min-h-/);
+    // One flex item for the icon, one for the whole label: a label split into several items
+    // stacks its words with the gap. Every tile fills its grid row, so a row shares one height.
+    expect(el.childNodes).toHaveLength(2);
+    expect(el).toHaveClass("h-full");
+  }
 });
 
 it("labels the weigh-in tile like the card's button once today's weight is in", async () => {
@@ -309,7 +317,10 @@ it("labels the weigh-in tile like the card's button once today's weight is in", 
   const tile = await within(quick).findByRole("button", { name: "Sửa cân hôm nay" });
   // Short enough not to split "hôm nay", and its icon on the same line as its neighbours'.
   expect(within(tile).getByText("hôm nay")).toHaveClass("whitespace-nowrap");
-  for (const t of within(quick).getAllByRole("button")) expect(t).toHaveClass("justify-start");
+  for (const t of within(quick).getAllByRole("button")) {
+    expect(t).toHaveClass("justify-start", "h-full");
+    expect(t.childNodes).toHaveLength(2);
+  }
   fireEvent.click(within(quick).getByRole("button", { name: "Sửa cân hôm nay" }));
   const sheet = await screen.findByRole("dialog", { name: "Cân hôm nay" });
   expect(within(sheet).getByLabelText("Cân nặng (kg)")).toHaveValue("60,4");
