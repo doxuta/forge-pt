@@ -17,10 +17,14 @@ import { useOnline } from "../lib/online.ts";
 import { remainingSec } from "../lib/restTimer.ts";
 import { requestWakeLock, type WakeState } from "../lib/wakeLock.ts";
 
-export const Route = createFileRoute("/_app/thu-nghiem")({ component: GymTest });
-
-// Rest timer, reached from Hôm nay and Cài đặt. The diagnostics behind "Chẩn đoán" are for the gym
-// test (docs/ops/gym-test.md) on a real iPhone. Lives under the `_app` layout, so it needs a login.
+// Rest timer, reached from Hôm nay and Cài đặt. The diagnostics are for the gym test
+// (docs/ops/gym-test.md) on a real iPhone only, so they show behind ?chan-doan=1 and never on the
+// owner's own timer. Lives under the `_app` layout, so it needs a login.
+export const Route = createFileRoute("/_app/thu-nghiem")({
+  component: GymTest,
+  validateSearch: (search: Record<string, unknown>): { "chan-doan"?: 1 } =>
+    String(search["chan-doan"]) === "1" ? { "chan-doan": 1 } : {},
+});
 
 type AudioSessionLike = { type: string };
 const audioSession = () =>
@@ -65,7 +69,50 @@ const beepText = (r: BeepResult) =>
           ? `KHÔNG phát, resume ngoài chạm thất bại, state = ${r.slice("not_played:".length)}`
           : `KHÔNG phát, resume ngoài chạm lỗi ${r.slice("resume_error:".length)}`;
 
+const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+
+/** The rest as a workout-colour ring that drains, with "Nghỉ 1:30" in the middle. */
+function RestRing({ left, total }: { left: number; total: number }) {
+  // pathLength 100: the arc left is the share of the rest still to go.
+  const share = total > 0 ? Math.round((left / total) * 1000) / 10 : 0;
+  return (
+    <div className="relative mx-auto size-56">
+      <svg viewBox="0 0 120 120" aria-hidden="true" className="size-full -rotate-90">
+        <circle
+          cx={60}
+          cy={60}
+          r={52}
+          fill="none"
+          strokeWidth={12}
+          className="stroke-workout/18 dark:stroke-workout/28"
+        />
+        {share > 0 && (
+          <circle
+            cx={60}
+            cy={60}
+            r={52}
+            fill="none"
+            strokeWidth={12}
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray="100 100"
+            strokeDashoffset={Math.round((100 - share) * 10) / 10}
+            className="stroke-workout motion-safe:transition-[stroke-dashoffset] motion-safe:duration-300 motion-safe:ease-linear"
+          />
+        )}
+      </svg>
+      <p
+        role="timer"
+        className="absolute inset-0 flex items-center justify-center font-rounded text-[44px] leading-[48px] font-bold text-workout tabular-nums"
+      >
+        {`Nghỉ ${mmss(left)}`}
+      </p>
+    </div>
+  );
+}
+
 function GymTest() {
+  const diagnostics = Route.useSearch()["chan-doan"] === 1;
   // restSec is captured at tap time, so the checkbox below only affects the next rest.
   const [run, setRun] = useState<{ startedAt: number; restSec: number } | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -159,12 +206,8 @@ function GymTest() {
   return (
     <TabPage title="Đồng hồ nghỉ" lead="Bấm khi xong một hiệp. Hết giờ nghỉ sẽ có tiếng bíp.">
       <Panel className="text-center">
-        <p className="text-[15px] font-semibold text-text-2">Nghỉ {restSec} giây</p>
-        <p role="timer" className="font-rounded text-7xl font-bold text-workout tabular-nums">
-          {left}
-          <span className="text-xl font-semibold text-text-2"> giây</span>
-        </p>
-        <p className="text-[15px]" aria-live="polite">
+        <RestRing left={left} total={restSec} />
+        <p className="mt-2 text-[15px]" aria-live="polite">
           {run === null ? "Chưa bắt đầu" : resting ? "Đang nghỉ" : "Hết giờ nghỉ"}
         </p>
       </Panel>
@@ -173,44 +216,46 @@ function GymTest() {
           {run === null ? "Bắt đầu" : "Xong hiệp"}
         </Button>
       </Block>
-      {/* Closed by default: only the gym test reads these. */}
-      <details className="group mx-safe-4 rounded-[20px] bg-card px-4">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-3 text-[15px] font-medium [&::-webkit-details-marker]:hidden">
-          Chẩn đoán (cho bài thử ở phòng gym)
-          <ChevronLeftIcon className="size-4 shrink-0 -rotate-90 text-text-2/60 transition-transform group-open:rotate-90" />
-        </summary>
-        <div className="space-y-3 border-t border-separator py-3 text-[15px]">
-          <label className="flex min-h-11 items-center gap-3">
-            <input
-              type="checkbox"
-              className="size-5 accent-brand-primary"
-              checked={playback}
-              disabled={!audioSession()}
-              onChange={(e) => onPlayback(e.target.checked)}
-            />
-            Đặt audioSession = playback (có thể làm nhạc đang phát bị dừng)
-          </label>
-          <label className="flex min-h-11 items-center gap-3">
-            <input
-              type="checkbox"
-              className="size-5 accent-brand-primary"
-              checked={shortRest}
-              onChange={(e) => setShortRest(e.target.checked)}
-            />
-            Nghỉ ngắn 10 giây (chỉ để thử bíp nhanh, áp dụng từ lần nghỉ sau)
-          </label>
-          <dl className="space-y-2 text-[15px]">
-            {rows.map(([id, label, value]) => (
-              <div key={id} className="flex justify-between gap-4">
-                <dt className="text-text-2">{label}</dt>
-                <dd className="text-right font-medium" data-testid={id}>
-                  {value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </details>
+      {/* Only with ?chan-doan=1, and closed even then: only the gym test reads these. */}
+      {diagnostics && (
+        <details className="group mx-safe-4 rounded-[20px] bg-card px-4">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-3 text-[15px] font-medium [&::-webkit-details-marker]:hidden">
+            Chẩn đoán (cho bài thử ở phòng gym)
+            <ChevronLeftIcon className="size-4 shrink-0 -rotate-90 text-text-2/60 transition-transform group-open:rotate-90" />
+          </summary>
+          <div className="space-y-3 border-t border-separator py-3 text-[15px]">
+            <label className="flex min-h-11 items-center gap-3">
+              <input
+                type="checkbox"
+                className="size-5 accent-brand-primary"
+                checked={playback}
+                disabled={!audioSession()}
+                onChange={(e) => onPlayback(e.target.checked)}
+              />
+              Đặt audioSession = playback (có thể làm nhạc đang phát bị dừng)
+            </label>
+            <label className="flex min-h-11 items-center gap-3">
+              <input
+                type="checkbox"
+                className="size-5 accent-brand-primary"
+                checked={shortRest}
+                onChange={(e) => setShortRest(e.target.checked)}
+              />
+              Nghỉ ngắn 10 giây (chỉ để thử bíp nhanh, áp dụng từ lần nghỉ sau)
+            </label>
+            <dl className="space-y-2 text-[15px]">
+              {rows.map(([id, label, value]) => (
+                <div key={id} className="flex justify-between gap-4">
+                  <dt className="text-text-2">{label}</dt>
+                  <dd className="text-right font-medium" data-testid={id}>
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </details>
+      )}
     </TabPage>
   );
 }

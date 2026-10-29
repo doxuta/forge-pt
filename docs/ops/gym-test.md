@@ -5,7 +5,7 @@ Mục đích: biết trên iPhone thật thì màn hình, tiếng bíp và đồ
 ## Chuẩn bị
 
 1. Làm xong phần nghiệm thu iPhone trong [../ops.md](../ops.md) (app đã cài ra màn hình chính).
-2. Đăng nhập, rồi trên màn "Hôm nay" bấm ô "Đồng hồ nghỉ" ở mục "Thao tác nhanh" (hoặc Cài đặt › Khác › Đồng hồ nghỉ).
+2. Đăng nhập, rồi mở thẳng địa chỉ `/thu-nghiem?chan-doan=1` (thêm `?chan-doan=1` vào sau địa chỉ của màn "Đồng hồ nghỉ"). Mở từ ô "Đồng hồ nghỉ" ở mục "Lối tắt" của Hôm nay hay từ Cài đặt › Khác thì không có mục Chẩn đoán: mục này chỉ để thử, người dùng không thấy.
 3. Chế độ im lặng (công tắc bên hông máy, hoặc Nút tác vụ tuỳ đời máy) sẽ đổi theo từng hàng của ma trận bíp. Âm lượng nhạc/media đặt ở mức nghe được.
 4. Mỗi lần thử: bấm **Bắt đầu** (lần đầu) hoặc **Xong hiệp** (các lần sau) để chạy đồng hồ 90 giây. Hai nút này tạo và bật AudioContext trong lúc chạm, và xin giữ sáng màn hình. Ô "Nghỉ ngắn 10 giây" (trong mục Chẩn đoán) chỉ để thử bíp nhanh ở nhà; ở phòng gym dùng 90 giây.
 5. Bấm dòng **Chẩn đoán (cho bài thử ở phòng gym)** ở cuối trang để mở ra (mặc định đóng). Mục này cho bạn đọc: giữ sáng màn hình, âm thanh (AudioContext), kiểu âm thanh (audioSession), mạng ("đang có mạng" hoặc "mất mạng"), trang đang hiện hay ẩn và số lần đổi hiển thị, bíp gần nhất. Trạng thái âm thanh hiện bằng tiếng Việt kèm tên gốc trong ngoặc, ví dụ "đang chạy (running)", "tạm dừng (suspended)", "bị ngắt (interrupted)". Chép các giá trị đó vào bảng dưới.
