@@ -107,7 +107,7 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
           />
         </List>
         {!endOk && (
-          <p role="alert" className="px-4 text-[15px]">
+          <p role="alert" className="px-4 t-sub">
             Giờ kết thúc không được ở tương lai.
           </p>
         )}

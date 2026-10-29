@@ -56,7 +56,7 @@ export function ExerciseImages({
   return (
     <figure className={className}>
       <span className="pose-loop">{photos}</span>
-      {note && <figcaption className="mt-1 text-[13px] text-text-2">{note}</figcaption>}
+      {note && <figcaption className="mt-1 t-foot text-text-2">{note}</figcaption>}
     </figure>
   );
 }

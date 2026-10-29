@@ -170,7 +170,7 @@ function GymTest() {
     >
       <Panel className="text-center">
         <RestRing left={left} total={restSec} />
-        <p className="mt-2 text-[15px]" aria-live="polite">
+        <p className="mt-2 t-sub" aria-live="polite">
           {run === null ? "Chưa bắt đầu" : resting ? "Đang nghỉ" : "Hết giờ nghỉ"}
         </p>
       </Panel>
@@ -182,11 +182,11 @@ function GymTest() {
       {/* Only with ?chan-doan=1, and closed even then: only the gym test reads these. */}
       {diagnostics && (
         <details className="group mx-safe-4 rounded-[20px] bg-card px-4">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-3 text-[15px] font-medium [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-3 t-sub font-medium [&::-webkit-details-marker]:hidden">
             Chẩn đoán (cho bài thử ở phòng gym)
             <ChevronLeftIcon className="size-4 shrink-0 -rotate-90 text-text-2/60 transition-transform group-open:rotate-90" />
           </summary>
-          <div className="space-y-3 border-t border-separator py-3 text-[15px]">
+          <div className="space-y-3 border-t border-separator py-3 t-sub">
             <label className="flex min-h-11 items-center gap-3">
               <input
                 type="checkbox"
@@ -206,7 +206,7 @@ function GymTest() {
               />
               Nghỉ ngắn 10 giây (chỉ để thử bíp nhanh, áp dụng từ lần nghỉ sau)
             </label>
-            <dl className="space-y-2 text-[15px]">
+            <dl className="space-y-2 t-sub">
               {rows.map(([id, label, value]) => (
                 <div key={id} className="flex justify-between gap-4">
                   <dt className="text-text-2">{label}</dt>

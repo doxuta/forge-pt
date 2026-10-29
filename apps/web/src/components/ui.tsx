@@ -30,7 +30,7 @@ const TONE_WORDS: Record<Tone, string> = {
 /** A card: the card colour, 24px corners (concentric with Konsta's inset lists), 16px padding. */
 export function Panel({ className = "", children, ...rest }: ComponentProps<"section">) {
   return (
-    <section className={`mx-[var(--margin)] my-3 rounded-3xl bg-card p-4 ${className}`} {...rest}>
+    <section className={`mx-[var(--margin)] my-6 rounded-3xl bg-card p-4 ${className}`} {...rest}>
       {children}
     </section>
   );

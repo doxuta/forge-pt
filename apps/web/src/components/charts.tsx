@@ -87,11 +87,11 @@ const WEEKDAY_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const WEEKDAY_LONG = ["thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật"];
 // Literal class names, so Tailwind finds them.
 const BAR: Record<Tone, { fill: string; dim: string; dot: string }> = {
-  kcal: { fill: "fill-kcal", dim: "fill-kcal/45", dot: "fill-kcal/25" },
-  protein: { fill: "fill-protein", dim: "fill-protein/45", dot: "fill-protein/25" },
-  workout: { fill: "fill-workout", dim: "fill-workout/45", dot: "fill-workout/25" },
-  weight: { fill: "fill-weight", dim: "fill-weight/45", dot: "fill-weight/25" },
-  streak: { fill: "fill-streak", dim: "fill-streak/45", dot: "fill-streak/25" },
+  kcal: { fill: "fill-nutrition", dim: "fill-nutrition/45", dot: "fill-nutrition/25" },
+  protein: { fill: "fill-nutrition", dim: "fill-nutrition/45", dot: "fill-nutrition/25" },
+  workout: { fill: "fill-training", dim: "fill-training/45", dot: "fill-training/25" },
+  weight: { fill: "fill-body", dim: "fill-body/45", dot: "fill-body/25" },
+  streak: { fill: "fill-training", dim: "fill-training/45", dot: "fill-training/25" },
 };
 
 /**
@@ -141,10 +141,7 @@ export function WeekBars({
           );
         })}
       </svg>
-      <div
-        aria-hidden="true"
-        className="mt-1 grid grid-cols-7 text-center text-[13px] leading-[18px]"
-      >
+      <div aria-hidden="true" className="mt-1 grid grid-cols-7 text-center t-foot">
         {days.map((d, i) => (
           <span
             key={d.day}

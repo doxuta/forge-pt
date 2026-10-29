@@ -30,7 +30,7 @@ export function PainSheet({
     <ModalSheet label="Đau ở mức nào? (0–10)" onClose={onClose}>
       <SheetTitle onClose={onClose}>Đau ở mức nào? (0–10)</SheetTitle>
       <Block>
-        <p className="mb-3 text-[15px] leading-5 text-text-2">0 là không đau, 10 là đau nhất.</p>
+        <p className="mb-3 t-sub text-text-2">0 là không đau, 10 là đau nhất.</p>
         <div className="grid grid-cols-6 gap-2">
           {LEVELS.map((n) => (
             <Button
@@ -54,7 +54,7 @@ export function PainSheet({
             <Button rounded large clear disabled={!canReduce} onClick={onReduce}>
               Giảm 10%
             </Button>
-            {!canReduce && reduceNote && <p className="text-[15px] text-text-2">{reduceNote}</p>}
+            {!canReduce && reduceNote && <p className="t-sub text-text-2">{reduceNote}</p>}
           </div>
         )}
       </Block>

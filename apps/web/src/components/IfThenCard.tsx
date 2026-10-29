@@ -59,7 +59,7 @@ export function IfThenCard() {
     <>
       <Panel aria-labelledby={titleId}>
         <CardHeader id={titleId} Icon={SignpostIcon} tone="streak" title="Giữ nhịp tập" />
-        <div className="space-y-2 text-[15px] leading-5">
+        <div className="space-y-2 t-sub">
           {missed && missed.missState !== "none" && (
             <>
               <p className="font-semibold">{RETURN_LINE[missed.missState]}</p>

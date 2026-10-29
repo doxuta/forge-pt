@@ -169,9 +169,7 @@ export function ReminderSettings() {
         <p role="status" className="mt-4 text-center">
           {message}
         </p>
-        <p className="mt-4 text-[15px] text-text-2">
-          Nhắc tập đến trong 60 phút trước giờ hay tập.
-        </p>
+        <p className="mt-4 t-sub text-text-2">Nhắc tập đến trong 60 phút trước giờ hay tập.</p>
         <button
           type="button"
           className="mx-auto block min-h-11 py-2 text-ink"

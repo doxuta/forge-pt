@@ -95,11 +95,11 @@ export function WeighInSheet({
     <ModalSheet label={title} onClose={onClose} focusId="weigh-in-kg">
       <form className="max-h-[85vh] overflow-y-auto" onSubmit={onSubmit} noValidate>
         <SheetTitle onClose={onClose}>{title}</SheetTitle>
-        <p className="px-4 pt-2 text-[15px] leading-5 text-text-2">
+        <p className="px-4 pt-2 t-sub text-text-2">
           Cân buổi sáng, sau khi đi vệ sinh và trước khi ăn. Nên cân ít nhất 4 ngày mỗi tuần.
         </p>
         {stale && (
-          <p className="mx-4 mt-3 rounded-xl bg-card-2 px-3 py-2 text-[15px] leading-5">
+          <p className="mx-4 mt-3 rounded-xl bg-card-2 px-3 py-2 t-sub">
             {`Lần cân ngày ${ddmm(stale.day)}${hidden ? "" : ` (${kgText(stale.kg)} kg)`} chưa được tính vào trung bình. Hãy cân lại sáng nay rồi nhập số mới.`}
           </p>
         )}
@@ -119,7 +119,7 @@ export function WeighInSheet({
           />
         </List>
         {showInvalid && (
-          <p role="alert" className="px-4 text-[15px]">
+          <p role="alert" className="px-4 t-sub">
             Nhập cân nặng từ 30 đến 250 kg, ví dụ 62,5.
           </p>
         )}

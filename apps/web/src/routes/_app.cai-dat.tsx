@@ -91,7 +91,7 @@ function Row({
         className="flex items-center gap-3 ps-4 active:bg-fill-4"
       >
         <IconTile Icon={Icon} tile={tile} />
-        <span className="flex min-h-11 min-w-0 flex-1 items-center gap-2 py-2.5 pe-4 text-[17px] [li+li_&]:border-t [li+li_&]:border-separator">
+        <span className="flex min-h-11 min-w-0 flex-1 items-center gap-2 py-2.5 pe-4 t-body [li+li_&]:border-t [li+li_&]:border-separator">
           <span className="min-w-0 flex-1">{title}</span>
           {value && <span className="shrink-0 text-text-2">{value}</span>}
           <ChevronRightIcon className="size-4 shrink-0 text-text-3" />

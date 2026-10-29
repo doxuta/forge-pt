@@ -16,7 +16,7 @@ import { useState } from "react";
 import { DumbbellIcon, EyeIcon, EyeOffIcon, RulerIcon, ScaleIcon } from "../components/icons.tsx";
 import { LineChart } from "../components/LineChart.tsx";
 import { TabPage } from "../components/TabPage.tsx";
-import { CardHeader, Panel } from "../components/ui.tsx";
+import { CardHeader, GlassButton, Panel } from "../components/ui.tsx";
 import { ddmm, WaistSheet } from "../components/WaistSheet.tsx";
 import { averageNote, rateWords } from "../components/WeightCard.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
@@ -70,7 +70,14 @@ function Progress() {
   const [measuring, setMeasuring] = useState(false);
 
   return (
-    <TabPage title="Tiến độ">
+    <TabPage
+      title="Tiến độ"
+      actions={
+        <GlassButton aria-label={hidden ? "Hiện số" : "Ẩn số"} onClick={toggleHidden}>
+          {hidden ? <EyeIcon /> : <EyeOffIcon />}
+        </GlassButton>
+      }
+    >
       {!online || (isError && !(error instanceof ApiError)) ? (
         <Panel>Cần mạng để xem tiến độ.</Panel>
       ) : isError ? (
@@ -78,24 +85,9 @@ function Progress() {
       ) : data ? (
         <>
           <Panel aria-labelledby="tien-do-can-nang">
-            <CardHeader
-              id="tien-do-can-nang"
-              Icon={ScaleIcon}
-              tone="weight"
-              title="Cân nặng"
-              action={
-                <button
-                  type="button"
-                  className="-mr-2 flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[15px] text-ink"
-                  onClick={toggleHidden}
-                >
-                  {hidden ? <EyeIcon className="size-5" /> : <EyeOffIcon className="size-5" />}
-                  {hidden ? "Hiện số" : "Ẩn số"}
-                </button>
-              }
-            />
+            <CardHeader id="tien-do-can-nang" Icon={ScaleIcon} tone="weight" title="Cân nặng" />
             {hidden ? (
-              <p className="text-[15px] text-text-2">Đã ẩn số cân nặng.</p>
+              <p className="t-sub text-text-2">Đã ẩn số cân nặng.</p>
             ) : (
               <WeightBody data={data} onWhy={() => setWhy(pick(data.reasons, WEIGHT_WHY))} />
             )}
@@ -103,7 +95,7 @@ function Progress() {
           <Panel aria-labelledby="tien-do-co-the">
             <CardHeader id="tien-do-co-the" Icon={RulerIcon} tone="protein" title="Chỉ số cơ thể" />
             {hidden ? (
-              <p className="text-[15px] text-text-2">Đã ẩn chỉ số cơ thể.</p>
+              <p className="t-sub text-text-2">Đã ẩn chỉ số cơ thể.</p>
             ) : (
               <>
                 <BodyGauges data={data} />
@@ -125,11 +117,9 @@ function Progress() {
           <Panel aria-labelledby="tien-do-suc-manh">
             <CardHeader id="tien-do-suc-manh" Icon={DumbbellIcon} tone="workout" title="Sức mạnh" />
             {data.lifts.length === 0 ? (
-              <p className="text-[15px]">
-                Tập vài buổi có bài chính để thấy sức mạnh tăng thế nào.
-              </p>
+              <p className="t-sub">Tập vài buổi có bài chính để thấy sức mạnh tăng thế nào.</p>
             ) : (
-              <p className="text-[13px] leading-[18px] text-text-2">
+              <p className="t-foot text-text-2">
                 Sức nâng tối đa (ước tính) là mức tạ bạn có thể nâng đúng 1 lần. Forge tính từ các
                 hiệp bạn ghi, không cần thử tạ nặng.
               </p>
@@ -143,7 +133,7 @@ function Progress() {
                 />
               ))}
             </div>
-            <p className="mt-3 text-[15px] leading-5">
+            <p className="mt-3 t-sub">
               {`Với trình độ của bạn, sức nâng thường tăng khoảng ${E1RM_GAIN_PCT_4W[data.level].map(formatNumberVi).join("–")}% mỗi 4 tuần nếu tập đều. Mỗi người một khác.`}
               {data.goal === "lose" && " Khi đang giảm cân, giữ được mức tạ đã là tốt."}
             </p>
@@ -172,17 +162,15 @@ function WeightBody({ data, onWhy }: { data: ProgressView; onWhy: () => void }) 
   const today = localDate(new Date());
   const head = lastWeighIn && (
     <div>
-      <p className="text-[13px] leading-[18px] font-semibold text-text-2">
+      <p className="t-foot font-semibold text-text-2">
         {lastWeighIn.day === today ? "Hôm nay" : `Lần cân gần nhất · ${ddmm(lastWeighIn.day)}`}
       </p>
       <p>
-        <span className="text-[34px] leading-10 font-bold text-weight tabular-nums">
-          {kg(lastWeighIn.kg)}
-        </span>
-        <span className="ml-1 text-[17px] font-semibold text-text-2">kg</span>
+        <span className="t-metric-xl">{kg(lastWeighIn.kg)}</span>
+        <span className="ml-1 t-head text-text-2">kg</span>
       </p>
       {lastWeighIn.status === "excluded" && (
-        <p className="text-[15px] text-text-2">Chưa tính vào trung bình.</p>
+        <p className="t-sub text-text-2">Chưa tính vào trung bình.</p>
       )}
     </div>
   );
@@ -190,7 +178,7 @@ function WeightBody({ data, onWhy }: { data: ProgressView; onWhy: () => void }) 
     return (
       <>
         {head}
-        <p className="mt-2 text-[15px]">Cần 3 lần cân để có cân nặng trung bình.</p>
+        <p className="mt-2 t-sub">Cần 3 lần cân để có cân nặng trung bình.</p>
       </>
     );
   // x = days since the first point on the chart (weigh-ins start before the average does).
@@ -214,7 +202,7 @@ function WeightBody({ data, onWhy }: { data: ProgressView; onWhy: () => void }) 
   return (
     <>
       {head}
-      <p className="mt-2 text-[15px] leading-5">
+      <p className="mt-2 t-sub">
         <span className="font-semibold">{`Cân nặng trung bình ${kg(last.kg)} kg`}</span>
         {rate && (
           <>
@@ -225,9 +213,7 @@ function WeightBody({ data, onWhy }: { data: ProgressView; onWhy: () => void }) 
           </>
         )}
       </p>
-      <p className="mt-1 text-[13px] leading-[18px] text-text-2">
-        {averageNote(weighIns, today, false)}
-      </p>
+      <p className="mt-1 t-foot text-text-2">{averageNote(weighIns, today, false)}</p>
       <div className="mt-3">
         <LineChart
           label="Biểu đồ cân nặng 12 tuần"
@@ -243,12 +229,12 @@ function WeightBody({ data, onWhy }: { data: ProgressView; onWhy: () => void }) 
           }))}
         />
       </div>
-      <p className="mt-1 text-[13px] leading-[18px] text-text-2">
+      <p className="mt-1 t-foot text-text-2">
         {band.length > 0
           ? "Chấm: từng lần cân · Đường: cân nặng trung bình · Vùng mờ: nơi cân nặng có thể tới sau 8 tuần"
           : "Chấm: từng lần cân · Đường: cân nặng trung bình"}
       </p>
-      <p className="mt-2 text-[15px] leading-5">
+      <p className="mt-2 t-sub">
         {eight
           ? `Nếu bám chỉ tiêu, sau 8 tuần cân nặng trung bình có thể ở khoảng ${kg(eight.low)}–${kg(eight.high)} kg.`
           : projectionHeld
@@ -287,9 +273,9 @@ function Gauge({
   let from = min;
   return (
     <div className="rounded-2xl bg-card-2 p-3">
-      <p className="text-[13px] font-semibold text-text-2">{label}</p>
-      <p className="text-[28px] leading-8 font-bold tabular-nums">{formatNumberVi(value)}</p>
-      <p className="text-[15px] leading-5">{level}</p>
+      <p className="t-foot font-semibold text-text-2">{label}</p>
+      <p className="t-metric">{formatNumberVi(value)}</p>
+      <p className="t-sub">{level}</p>
       <div aria-hidden="true" className="relative mt-3 h-2">
         <div className="flex h-full gap-0.5 overflow-hidden rounded-full">
           {stops.map(([edge, colour]) => {
@@ -326,15 +312,15 @@ function BodyGauges({ data }: { data: ProgressView }) {
         min={15}
         max={35}
         stops={[
-          [18.5, "bg-workout/60"],
-          [23, "bg-protein"],
-          [25, "bg-streak"],
-          [35, "bg-kcal"],
+          [18.5, "bg-training/60"],
+          [23, "bg-nutrition"],
+          [25, "bg-training"],
+          [35, "bg-nutrition"],
         ]}
       />
       {whtr === null ? (
-        <div className="rounded-2xl bg-card-2 p-3 text-[15px] leading-5">
-          <p className="text-[13px] font-semibold text-text-2">Eo/chiều cao</p>
+        <div className="rounded-2xl bg-card-2 p-3 t-sub">
+          <p className="t-foot font-semibold text-text-2">Eo/chiều cao</p>
           <p className="mt-1">Đo vòng eo để xem tỉ lệ eo/chiều cao.</p>
         </div>
       ) : (
@@ -345,9 +331,9 @@ function BodyGauges({ data }: { data: ProgressView }) {
           min={0.35}
           max={0.7}
           stops={[
-            [0.5, "bg-protein"],
-            [0.6, "bg-streak"],
-            [0.7, "bg-kcal"],
+            [0.5, "bg-nutrition"],
+            [0.6, "bg-training"],
+            [0.7, "bg-nutrition"],
           ]}
           marker={0.5}
         />
@@ -362,7 +348,7 @@ function WaistBody({ data }: { data: ProgressView }) {
   const first = waist[0];
   const due = waistDay === null || daysBetween(waistDay, localDate(new Date())) >= WAIST.remindDays;
   return (
-    <div className="mt-3 space-y-1 text-[15px] leading-5">
+    <div className="mt-3 space-y-1 t-sub">
       {waistCm !== null && (
         <p>
           {`Vòng eo ${formatNumberVi(waistCm)} cm (${waistDay === null ? "lúc bắt đầu" : `đo ngày ${ddmm(waistDay)}`})`}
@@ -410,10 +396,10 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
             onError={() => setPhotoFailed(true)}
           />
         )}
-        <h3 className="min-w-0 flex-1 text-[17px] leading-[22px] font-semibold">{lift.nameVi}</h3>
+        <h3 className="min-w-0 flex-1 t-head">{lift.nameVi}</h3>
         <button
           type="button"
-          className="-my-2 shrink-0 px-2 py-3 text-[15px] text-ink"
+          className="-my-2 shrink-0 px-2 py-3 t-sub text-ink"
           aria-label={`Cách Forge tính tạ bài ${lift.nameVi}`}
           onClick={onWhy}
         >
@@ -423,12 +409,10 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
       {first && last && (
         <>
           <p>
-            <span className="text-[28px] leading-8 font-bold text-workout tabular-nums">
-              {kg(last.e1rm)}
-            </span>
-            <span className="ml-1 text-[15px] font-semibold text-text-2">kg</span>
+            <span className="t-metric">{kg(last.e1rm)}</span>
+            <span className="ml-1 t-sub font-semibold text-text-2">kg</span>
           </p>
-          <p className="text-[13px] leading-[18px] text-text-2">Sức nâng tối đa (ước tính)</p>
+          <p className="t-foot text-text-2">Sức nâng tối đa (ước tính)</p>
           {lift.points.length >= 2 ? (
             <LineChart
               label={`Sức nâng tối đa (ước tính) của ${lift.nameVi}`}
@@ -452,19 +436,17 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
                   <span
                     // biome-ignore lint/suspicious/noArrayIndexKey: fixed slots.
                     key={i}
-                    className={`size-3 rounded-full ${i < lift.points.length ? "bg-workout" : "border-2 border-workout/40"}`}
+                    className={`size-3 rounded-full ${i < lift.points.length ? "bg-training" : "border-2 border-training/40"}`}
                   />
                 ))}
               </span>
-              <span className="rounded-full bg-workout/12 px-3 py-1 text-[13px] leading-[18px] font-semibold text-text dark:bg-workout/25">
-                {`Cần thêm ${missing} buổi để vẽ biểu đồ`}
-              </span>
+              <span className="t-foot text-text-2">{`Cần thêm ${missing} buổi để vẽ biểu đồ`}</span>
             </div>
           )}
         </>
       )}
       {next && (
-        <p className="mt-1 text-[15px] leading-5">
+        <p className="mt-1 t-sub">
           {next.loadKg === null
             ? "Buổi tới: thử tạ để tìm mức hợp"
             : `Buổi tới: ${kg(next.loadKg)} kg × ${next.reps[0]}–${next.reps[1]} lần`}

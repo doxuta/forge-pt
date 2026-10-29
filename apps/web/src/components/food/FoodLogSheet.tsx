@@ -129,7 +129,7 @@ function chipDetail(chip: RecentFood, hidden: boolean): string {
 }
 
 const SEGMENT =
-  "rounded-lg px-3 py-1.5 text-[15px] font-semibold peer-checked:bg-card peer-checked:shadow-sm dark:peer-checked:bg-text/25 peer-focus-visible:ring-2 peer-focus-visible:ring-ink";
+  "rounded-lg px-3 py-1.5 t-sub font-semibold peer-checked:bg-card peer-checked:shadow-sm dark:peer-checked:bg-text/25 peer-focus-visible:ring-2 peer-focus-visible:ring-ink";
 const STEP =
   "flex min-h-11 min-w-11 items-center justify-center rounded-full text-2xl leading-none text-ink active:bg-text/5 disabled:text-text/30";
 
@@ -166,15 +166,11 @@ function CandidateRow({
             <CheckIcon className="pointer-events-none absolute inset-0 m-auto size-4 text-white opacity-0 peer-checked:opacity-100" />
           </span>
           <span className="min-w-0">
-            <span id={nameId} className="block text-[17px] leading-[22px] font-semibold">
+            <span id={nameId} className="block t-head">
               {c.food.nameVi}
             </span>
-            <span className="block text-[13px] leading-[18px] text-text-2">
-              {servingOf(c, hidden)}
-            </span>
-            <span className="block text-[15px] leading-5 font-semibold">
-              {numbersOf(lineOf(c), hidden)}
-            </span>
+            <span className="block t-foot text-text-2">{servingOf(c, hidden)}</span>
+            <span className="block t-sub font-semibold">{numbersOf(lineOf(c), hidden)}</span>
           </span>
         </label>
         {c.checked && (
@@ -213,10 +209,7 @@ function CandidateRow({
                 >
                   −
                 </button>
-                <span
-                  aria-live="polite"
-                  className="min-w-8 text-center text-[17px] font-semibold tabular-nums"
-                >
+                <span aria-live="polite" className="min-w-8 text-center t-head tabular-nums">
                   {numberVi(c.quantity)}
                 </span>
                 <button
@@ -321,8 +314,8 @@ function OwnDish({
   const field = (e: { target: HTMLInputElement }) => e.target.value;
   return (
     <form noValidate onSubmit={onSubmit}>
-      <h3 className="px-4 pt-2 text-[17px] font-semibold">Tự nhập món</h3>
-      <p className="px-4 pt-1 text-[15px] text-text-2">
+      <h3 className="px-4 pt-2 t-head">Tự nhập món</h3>
+      <p className="px-4 pt-1 t-sub text-text-2">
         Số calo và đạm là của cả phần bạn ăn, ghi đúng như bạn gõ.
       </p>
       {/* A white card on the grey sheet, as Health's Add Data. */}
@@ -504,7 +497,7 @@ export function FoodLogSheet({
             <>
               {recent.length > 0 && (
                 <section className="pt-2">
-                  <h3 id={recentId} className="px-4 text-[13px] font-semibold text-text-2">
+                  <h3 id={recentId} className="px-4 t-foot font-semibold text-text-2">
                     Món quen
                   </h3>
                   <ul
@@ -518,13 +511,11 @@ export function FoodLogSheet({
                         <button
                           type="button"
                           disabled={busy}
-                          className="flex min-h-11 flex-col items-start rounded-2xl bg-kcal/10 px-3.5 py-2 text-left whitespace-nowrap active:scale-95 motion-safe:transition-transform"
+                          className="flex min-h-11 flex-col items-start rounded-2xl bg-fill-3 px-3.5 py-2 text-left whitespace-nowrap active:scale-95 motion-safe:transition-transform"
                           onClick={() => void log([chip])}
                         >
-                          <span className="text-[15px] font-semibold">{chip.name}</span>{" "}
-                          <span className="text-[13px] text-text-2">
-                            {chipDetail(chip, hidden)}
-                          </span>
+                          <span className="t-sub font-semibold">{chip.name}</span>{" "}
+                          <span className="t-foot text-text-2">{chipDetail(chip, hidden)}</span>
                         </button>
                       </li>
                     ))}
@@ -532,7 +523,7 @@ export function FoodLogSheet({
                 </section>
               )}
               <form className="px-4 pt-4" onSubmit={onSubmit}>
-                <label htmlFor={inputId} className="block text-[15px] font-semibold">
+                <label htmlFor={inputId} className="block t-sub font-semibold">
                   Bạn đã ăn gì?
                 </label>
                 <div className="mt-2 flex items-center gap-2">
@@ -545,7 +536,7 @@ export function FoodLogSheet({
                     placeholder="Ví dụ: 1 tô phở bò thêm trứng"
                     value={text}
                     onChange={(e) => onType(e.target.value)}
-                    className="min-h-11 min-w-0 flex-1 rounded-xl bg-card-2 px-3 text-[17px] outline-none focus:ring-2 focus:ring-ink"
+                    className="min-h-11 min-w-0 flex-1 rounded-xl bg-card-2 px-3 t-body outline-none focus:ring-2 focus:ring-ink"
                   />
                   {/* Only once there is text: the placeholder keeps the whole width. */}
                   {user.aiEnabled && text.trim() !== "" && (
@@ -561,10 +552,10 @@ export function FoodLogSheet({
                   )}
                 </div>
                 {user.aiEnabled && !online && (
-                  <p className="mt-1 text-[13px] text-text-2">Cần mạng để AI đọc câu</p>
+                  <p className="mt-1 t-foot text-text-2">Cần mạng để AI đọc câu</p>
                 )}
               </form>
-              <div className="px-4 pt-2 text-[15px]">
+              <div className="px-4 pt-2 t-sub">
                 {reading && <p role="status">Đang đọc món…</p>}
                 {note && <p className="rounded-xl bg-card-2 px-3 py-2">{note}</p>}
                 {store === "failed" && (
@@ -588,7 +579,7 @@ export function FoodLogSheet({
                   ))}
                 </ul>
               )}
-              <p className="px-4 pt-4 text-[15px]">
+              <p className="px-4 pt-4 t-sub">
                 Không thấy món?{" "}
                 <button
                   type="button"
@@ -598,7 +589,7 @@ export function FoodLogSheet({
                   Tự nhập
                 </button>
               </p>
-              <p className="px-4 pt-2 text-[13px] text-text-2">{ESTIMATE_NOTE}</p>
+              <p className="px-4 pt-2 t-foot text-text-2">{ESTIMATE_NOTE}</p>
             </>
           )}
           {failed && (

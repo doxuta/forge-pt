@@ -397,7 +397,7 @@ function SessionPreview({ plan }: { plan: PlannedSession }) {
   if (plan.exercises.length === 0) return null;
   return (
     <Panel aria-labelledby={titleId}>
-      <h2 id={titleId} className="text-[17px] leading-[22px] font-semibold">
+      <h2 id={titleId} className="t-head">
         Các bài trong buổi
       </h2>
       <ul className="mt-2 divide-y divide-separator">
@@ -408,7 +408,7 @@ function SessionPreview({ plan }: { plan: PlannedSession }) {
               <ExerciseImages exerciseId={e.exerciseId} size="loop" className="w-20 shrink-0" />
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{name}</p>
-                <p className="text-[15px] text-text-2">{setsLine(e)}</p>
+                <p className="t-sub text-text-2">{setsLine(e)}</p>
               </div>
               <button
                 type="button"

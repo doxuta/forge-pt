@@ -61,7 +61,7 @@ export const KIDNEY_PROTEIN_G_PER_KG = 0.8;
 
 // The macro bar's parts in the activity colours; the legend names each part with its grams, so
 // colour never carries the meaning alone.
-const MACRO_BG = { protein: "bg-protein", fat: "bg-streak", carb: "bg-workout" } as const;
+const MACRO_BG = { protein: "bg-nutrition", fat: "bg-training", carb: "bg-training" } as const;
 
 /**
  * "Chi tiết chỉ tiêu" on Hôm nay: how today's calories split into macros, what changes on Monday,
@@ -116,7 +116,7 @@ export function TargetCard() {
           action={
             <button
               type="button"
-              className="-mr-2 flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[15px] text-ink"
+              className="-mr-2 flex min-h-11 items-center gap-1.5 rounded-full px-2 t-sub text-ink"
               onClick={toggleHidden}
             >
               {hidden ? <EyeIcon className="size-5" /> : <EyeOffIcon className="size-5" />}
@@ -125,12 +125,10 @@ export function TargetCard() {
           }
         />
         {stale && (
-          <p className="mt-1 text-[13px] leading-[18px] text-text-2">
-            Số đã lưu trên máy. Có mạng là Forge cập nhật.
-          </p>
+          <p className="mt-1 t-foot text-text-2">Số đã lưu trên máy. Có mạng là Forge cập nhật.</p>
         )}
         {/* The rings above already show the calories and protein; this card shows how they split. */}
-        <p className="mt-2 text-[15px] leading-5 font-semibold">
+        <p className="mt-2 t-sub font-semibold">
           {`Chỉ tiêu ${n(data.targetKcal)} kcal, chia ra:`}
         </p>
         {/* The legend below carries every value; under Ẩn số the bar is an empty track, since
@@ -150,7 +148,7 @@ export function TargetCard() {
               />
             ))}
         </div>
-        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[15px]">
+        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 t-sub">
           {parts.map((part) => (
             <li key={part.key} className="flex items-center gap-1.5">
               <span
@@ -161,7 +159,7 @@ export function TargetCard() {
             </li>
           ))}
         </ul>
-        <div className="mt-3 space-y-2 text-[15px] leading-5">
+        <div className="mt-3 space-y-2 t-sub">
           <p className="text-text-2">{`Chất xơ ${fiber} g`}</p>
           {statusText && <p>{statusText}</p>}
           {weekChange && !weekChange.undone && (

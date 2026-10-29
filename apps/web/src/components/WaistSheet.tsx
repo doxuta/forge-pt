@@ -59,7 +59,7 @@ export function WaistSheet({ onClose }: { onClose: () => void }) {
     <ModalSheet label="Đo vòng eo" onClose={onClose} focusId="waist-cm">
       <form className="max-h-[85vh] overflow-y-auto" onSubmit={onSubmit} noValidate>
         <SheetTitle onClose={onClose}>Đo vòng eo</SheetTitle>
-        <p className="px-4 pt-2 text-[15px] leading-5 text-text-2">
+        <p className="px-4 pt-2 t-sub text-text-2">
           Đo ở giữa xương sườn dưới cùng và mào chậu (xương hông), buổi sáng, sau khi thở ra bình
           thường. Đo 2 lần rồi lấy trung bình. Nên đo 2–4 tuần một lần.
         </p>
@@ -80,7 +80,7 @@ export function WaistSheet({ onClose }: { onClose: () => void }) {
           />
         </List>
         {showInvalid && (
-          <p role="alert" className="px-4 text-[15px]">
+          <p role="alert" className="px-4 t-sub">
             Nhập vòng eo từ 10 đến 300 cm, ví dụ 82,5.
           </p>
         )}

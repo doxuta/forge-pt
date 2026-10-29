@@ -98,7 +98,7 @@ export function ExerciseGuideSheet({
             {section("An toàn", [guide.safetyVi])}
           </>
         )}
-        <p className="px-4 pt-4 text-[15px] text-text-2">{GUIDE_FOOTER_VI}</p>
+        <p className="px-4 pt-4 t-sub text-text-2">{GUIDE_FOOTER_VI}</p>
       </div>
     </ModalSheet>
   );

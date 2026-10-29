@@ -10,7 +10,7 @@ export type UndoNote = { text: string; undo: () => Promise<unknown> };
 export const UNDO_NOTE_MS = 8000;
 
 const BOX =
-  "pointer-events-auto flex items-center justify-between gap-3 rounded-2xl bg-text p-3 text-[15px] text-bg shadow-lg";
+  "pointer-events-auto flex items-center justify-between gap-3 rounded-2xl bg-text p-3 t-sub text-bg shadow-lg";
 const ACTION =
   "min-h-11 shrink-0 rounded-full bg-brand-primary px-4 py-1.5 font-semibold text-white";
 

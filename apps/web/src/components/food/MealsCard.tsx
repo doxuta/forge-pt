@@ -80,7 +80,7 @@ function FoodLineSheet({
   return (
     <ModalSheet label={item.name} onClose={onClose}>
       <SheetTitle onClose={onClose}>{item.name}</SheetTitle>
-      <p className="px-4 pt-1 text-[15px] text-text-2">{lineDetail(item, hidden)}</p>
+      <p className="px-4 pt-1 t-sub text-text-2">{lineDetail(item, hidden)}</p>
       <Block className="space-y-3">
         <Button
           large

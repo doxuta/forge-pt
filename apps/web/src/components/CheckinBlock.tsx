@@ -98,19 +98,17 @@ export function CheckinBlock() {
   // The sheet sits outside the card, so no card ever traps it under a later one.
   return (
     <>
-      <Panel aria-label="Calo tuần này" className="space-y-2 text-[15px] leading-5">
+      <Panel aria-label="Calo tuần này" className="space-y-2 t-sub">
         <div className="-mt-1 flex items-center gap-3">
           <IconDisc Icon={FlameIcon} tone="kcal" size="lg" />
           <div className="min-w-0">
-            <h2 className="text-[20px] leading-[25px] font-bold">Calo tuần này</h2>
-            <p className="text-[13px] leading-[18px] text-text-2">Mỗi thứ Hai Forge xem lại</p>
+            <h2 className="t-title3">Calo tuần này</h2>
+            <p className="t-foot text-text-2">Mỗi thứ Hai Forge xem lại</p>
           </div>
         </div>
         <p>
-          <span className="text-[34px] leading-10 font-bold text-kcal tabular-nums">
-            {shown(numberVi(targetKcal), hidden)}
-          </span>
-          <span className="ml-1 text-[17px] font-semibold text-text-2">kcal mỗi ngày</span>
+          <span className="t-metric-xl">{shown(numberVi(targetKcal), hidden)}</span>
+          <span className="ml-1 t-head text-text-2">kcal mỗi ngày</span>
         </p>
         {weekChange &&
           (weekChange.undone ? (

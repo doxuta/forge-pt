@@ -34,9 +34,7 @@ export function WeeklyNote() {
     <>
       <Panel aria-labelledby={titleId}>
         <CardHeader id={titleId} Icon={BookIcon} tone="weight" title="Nhận xét tuần" />
-        <p className="text-[15px] leading-5">
-          {hidden && data.by === "ai" ? NOTE_HIDDEN : data.text}
-        </p>
+        <p className="t-sub">{hidden && data.by === "ai" ? NOTE_HIDDEN : data.text}</p>
         <button type="button" className={LINK_BUTTON} onClick={() => setWhyOpen(true)}>
           Tìm hiểu thêm về nhận xét tuần
         </button>

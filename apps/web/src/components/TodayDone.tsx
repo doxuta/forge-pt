@@ -48,7 +48,7 @@ export function TodayDone() {
   if (rows.size === 0) return null;
   return (
     <Panel aria-labelledby={titleId}>
-      <h2 id={titleId} className="text-[17px] leading-[22px] font-semibold">
+      <h2 id={titleId} className="t-head">
         Hôm nay đã tập
       </h2>
       <ul className="mt-1">

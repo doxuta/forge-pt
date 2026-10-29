@@ -85,7 +85,7 @@ export function WhySheet({
               <section key={key} className="space-y-2">
                 <h3 className="font-semibold">{card.titleVi}</h3>
                 {labels.length > 0 && (
-                  <p className="text-[13px] text-text-2">{`Bài: ${labels.join(", ")}`}</p>
+                  <p className="t-foot text-text-2">{`Bài: ${labels.join(", ")}`}</p>
                 )}
                 <Body text={card.bodyVi} />
                 {card.detailVi && (
@@ -100,7 +100,7 @@ export function WhySheet({
           })}
           {readMore.length > 0 && (
             <section className="space-y-2">
-              <h2 className="text-[20px] leading-[25px] font-bold">Đọc thêm</h2>
+              <h2 className="t-title3">Đọc thêm</h2>
               {readMore.map((t) => (
                 // A lone topic (e.g. opened from the library) starts open.
                 <details key={t.topicId} open={cards.length === 0 && readMore.length === 1}>
@@ -121,7 +121,7 @@ export function WhySheet({
 
 function Sources({ sources }: { sources: Source[] }) {
   return (
-    <ul className="space-y-1 text-[13px] leading-[18px]">
+    <ul className="space-y-1 t-foot">
       {sources.map((s) => {
         const url = sourceUrl(s);
         return (
