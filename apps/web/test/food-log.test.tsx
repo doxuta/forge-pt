@@ -291,6 +291,26 @@ it("logs a Món quen dish in two taps and takes it back with Hoàn tác", async 
   ).toBeInTheDocument();
 });
 
+it("counts a dish logged while today's list is still on its way", async () => {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { fetchMock } = openToday({ "/api/food/recent": [200, { items: [dish("pho-bo")] }] });
+  const plain = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input, init) => {
+    if (pathOf(input) === "/api/food/today") await gate;
+    return plain(input, init);
+  });
+  const sheet = await openSheet();
+  const chips = await within(sheet).findByRole("list", { name: "Món quen" });
+  fireEvent.click(within(chips).getByRole("button", { name: /^Phở bò/ }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  // The first answer read the outbox before the dish was queued: it must not be the last word.
+  release();
+  expect(await within(await ringsCard()).findByText("≈ 485")).toBeInTheDocument();
+});
+
 it("finds a dish as it is typed, with its size and servings, and adds it", async () => {
   openToday();
   const sheet = await openSheet();
