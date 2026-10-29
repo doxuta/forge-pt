@@ -41,6 +41,14 @@ export type ActiveSession = {
   restStartedAt: number | null;
   /** Records beaten this session, one per exercise. Missing on sessions started before v2. */
   newRecords?: SessionRecord[];
+  /**
+   * itemKey → done ticked (true) or unticked (false) by hand; absent = done once all its sets are
+   * logged. On this device only: the server reads sets, not ticks.
+   */
+  ticks?: Record<string, boolean>;
+  /** Set on the finished copy kept under "last" (see endSession), absent while in progress. */
+  status?: "done" | "abandoned";
+  finishedAt?: string;
 };
 
 /** A record beaten this session; `previous` is the stored best it beat when the session began. */
@@ -52,13 +60,14 @@ export type DeadLetterRow = { seq: number; op: SyncOp; error: string; at: number
 function createDb(name: string) {
   const db = new Dexie(name) as Dexie & {
     cachedPlan: Table<CachedPlan, "next">;
-    activeSession: Table<ActiveSession, "current">;
+    activeSession: Table<ActiveSession, "current" | "last">;
     outbox: EntityTable<OutboxRow, "seq">;
     deadLetter: EntityTable<DeadLetterRow, "seq">;
     /** Personal bests as last fetched, so a new one is celebrated offline. */
     records: EntityTable<PersonalBest, "exerciseId">;
   };
-  // "" = out-of-line key: cachedPlan lives under "next", activeSession under "current".
+  // "" = out-of-line key: cachedPlan lives under "next", activeSession under "current" (the session
+  // in progress) and "last" (the last one finished on this device, for review and same-day edits).
   db.version(1).stores({ cachedPlan: "", activeSession: "", outbox: "++seq", deadLetter: "++seq" });
   // Adds a table only: Dexie keeps the v1 tables and their rows.
   db.version(2).stores({ records: "exerciseId" });

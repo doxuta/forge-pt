@@ -94,6 +94,8 @@ const card = () => screen.queryByText(/^Kỷ lục mới:/);
 /** Finishes the session through the FinishSheet and waits until it is gone. */
 async function finish(db: ReturnType<typeof openUserDb>) {
   fireEvent.click(screen.getByRole("button", { name: "Kết thúc buổi" }));
+  // Asked first, so a stray tap never ends the session.
+  fireEvent.click(screen.getByRole("button", { name: "Kết thúc và lưu" }));
   const sheet = screen.getByRole("dialog", { name: "Kết thúc buổi" });
   fireEvent.click(
     within(within(sheet).getByRole("group", { name: "Buổi tập nặng cỡ nào? (1–10)" })).getByRole(
@@ -139,6 +141,8 @@ it("celebrates a new e1RM offline, once, lists it when finishing and keeps it", 
   expect((await db.activeSession.get("current"))?.newRecords).toHaveLength(1);
 
   fireEvent.click(screen.getByRole("button", { name: "Kết thúc buổi" }));
+  // Asked first, so a stray tap never ends the session.
+  fireEvent.click(screen.getByRole("button", { name: "Kết thúc và lưu" }));
   const sheet = screen.getByRole("dialog", { name: "Kết thúc buổi" });
   expect(within(sheet).getByRole("heading", { name: "Kỷ lục buổi này" })).toBeInTheDocument();
   expect(
@@ -252,9 +256,11 @@ it("does not celebrate an exercise without a stored record", async () => {
   await logSet(db, { kg: "70", reps: "8" });
   await logSet(db, { kg: "80", reps: "8" });
   expect(card()).not.toBeInTheDocument();
-  expect((await db.activeSession.get("current"))?.newRecords).toBeUndefined();
+  expect((await db.activeSession.get("current"))?.newRecords ?? []).toEqual([]);
 
   fireEvent.click(screen.getByRole("button", { name: "Kết thúc buổi" }));
+  // Asked first, so a stray tap never ends the session.
+  fireEvent.click(screen.getByRole("button", { name: "Kết thúc và lưu" }));
   const sheet = screen.getByRole("dialog", { name: "Kết thúc buổi" });
   expect(within(sheet).queryByText("Kỷ lục buổi này")).not.toBeInTheDocument();
 });

@@ -78,6 +78,8 @@ it("requires an effort score before saving the session", async () => {
   const sessionId = await seedSession();
   renderAt(`/tap/${sessionId}`);
   fireEvent.click(await screen.findByRole("button", { name: "Kết thúc buổi" }));
+  // Asked first, so a stray tap never ends the session.
+  fireEvent.click(screen.getByRole("button", { name: "Kết thúc và lưu" }));
   const sheet = screen.getByRole("dialog", { name: "Kết thúc buổi" });
   const save = within(sheet).getByRole("button", { name: "Lưu buổi tập" });
   expect(save).toBeDisabled();
@@ -201,6 +203,8 @@ it("does not show the finished session again when offline", async () => {
   });
   const { router } = renderAt(`/tap/${sessionId}`, queryClient);
   fireEvent.click(await screen.findByRole("button", { name: "Kết thúc buổi" }));
+  // Asked first, so a stray tap never ends the session.
+  fireEvent.click(screen.getByRole("button", { name: "Kết thúc và lưu" }));
   const sheet = screen.getByRole("dialog", { name: "Kết thúc buổi" });
   fireEvent.click(
     effortGroup(sheet, "Buổi tập nặng cỡ nào? (1–10)").getByRole("button", { name: "6" }),

@@ -13,7 +13,7 @@ const cacheOwner = () => localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWN
 const BENCH = "barbell-bench-press";
 const DB_BENCH = "dumbbell-bench-press";
 const ROW = "barbell-row";
-const GOBLET = "kettlebell-goblet-squat"; // no upstream photos
+const NO_PHOTO = "pike-push-up"; // no upstream photo and no near one
 
 const nameOf = (id: string) => exerciseById(id)?.nameVi ?? id;
 
@@ -63,37 +63,63 @@ async function openSession(plan: PlannedSession) {
   return rendered;
 }
 
-const videoLink = () => screen.getByRole("link", { name: /^Xem video mẫu/ });
+/** Opens an exercise's "Hướng dẫn" sheet from the workout list. */
+function openGuide(id: string) {
+  fireEvent.click(screen.getByRole("button", { name: `Hướng dẫn – ${nameOf(id)}` }));
+  return screen.getByRole("dialog", { name: `Hướng dẫn – ${nameOf(id)}` });
+}
 
-it("links the current exercise's demo video and follows a swap", async () => {
+it("gives every exercise a guide with its video, loaded only on tap, and follows a swap", async () => {
   await openSession(planOf([item("upper_a:0", BENCH, [DB_BENCH]), item("upper_a:1", ROW)]));
-  // Only the exercise being done gets the link.
-  expect(screen.getAllByRole("link", { name: /^Xem video mẫu/ })).toHaveLength(1);
-  const link = videoLink();
+  // Every exercise, not only the one being done.
+  expect(screen.getAllByRole("button", { name: /^Hướng dẫn – / })).toHaveLength(2);
+  const sheet = openGuide(BENCH);
+  const link = within(sheet).getByRole("link", { name: `Mở trên YouTube – ${nameOf(BENCH)}` });
   expect(link).toHaveAttribute("href", videoFor(BENCH).url);
-  expect(link.getAttribute("href")).toMatch(/^https:\/\/www\.youtube\.com\//);
   expect(link).toHaveAttribute("target", "_blank");
   expect(link).toHaveAttribute("rel", "noopener noreferrer");
-  expect(link).toHaveAccessibleName(`Xem video mẫu – ${nameOf(BENCH)}`);
-  expect(link).not.toHaveTextContent("(cần mạng)");
+  // Nothing from YouTube loads until the video is tapped.
+  expect(sheet.querySelector("iframe")).toBeNull();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Xem video mẫu" }));
+  const frame = within(sheet).getByTitle(`Video mẫu – ${nameOf(BENCH)}`);
+  expect(frame).toHaveAttribute("src", videoFor(BENCH).embedUrl);
+  expect(frame.getAttribute("src")).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\//);
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
 
   fireEvent.click(screen.getByRole("button", { name: "Đổi bài" }));
-  const sheet = screen.getByRole("dialog", { name: "Đổi bài" });
-  fireEvent.click(within(sheet).getByRole("button", { name: nameOf(DB_BENCH) }));
-  await waitFor(() => expect(videoLink()).toHaveAttribute("href", videoFor(DB_BENCH).url));
-  expect(videoLink()).toHaveAccessibleName(`Xem video mẫu – ${nameOf(DB_BENCH)}`);
+  const swap = screen.getByRole("dialog", { name: "Đổi bài" });
+  fireEvent.click(within(swap).getByRole("button", { name: nameOf(DB_BENCH) }));
+  await screen.findByRole("button", { name: `Hướng dẫn – ${nameOf(DB_BENCH)}` });
+  const after = openGuide(DB_BENCH);
+  expect(within(after).getByRole("link", { name: /^Mở trên YouTube/ })).toHaveAttribute(
+    "href",
+    videoFor(DB_BENCH).url,
+  );
 });
 
 it("says the video needs the network while offline", async () => {
   onlineManager.setOnline(false);
   await openSession(planOf([item("upper_a:0", BENCH)]));
-  expect(videoLink()).toHaveTextContent("Xem video mẫu (cần mạng)");
+  const sheet = openGuide(BENCH);
+  expect(within(sheet).getByRole("button", { name: "Xem video mẫu (cần mạng)" })).toBeDisabled();
+  expect(within(sheet).getByRole("link", { name: /^Mở trên YouTube/ })).toHaveTextContent(
+    "Mở trên YouTube (cần mạng)",
+  );
 });
 
-it("shows the start and end photos of the current exercise", async () => {
+it("shows the guide: cues, set-up, mistakes, breathing and safety", async () => {
+  await openSession(planOf([item("upper_a:0", BENCH)]));
+  const sheet = openGuide(BENCH);
+  for (const h of ["Cách làm", "Chuẩn bị", "Lỗi hay gặp", "Thở", "An toàn"])
+    expect(within(sheet).getByRole("heading", { name: h })).toBeInTheDocument();
+  expect(within(sheet).getByText(exerciseById(BENCH)?.cuesVi[0] as string)).toBeInTheDocument();
+  expect(within(sheet).getByText(/Báo đau/)).toBeInTheDocument();
+});
+
+it("shows the start and end photos of every exercise, taking turns", async () => {
   await openSession(planOf([item("upper_a:0", BENCH), item("upper_a:1", ROW)]));
   const imgs = screen.getAllByRole("img");
-  expect(imgs.map((i) => i.getAttribute("src"))).toEqual(imagesFor(BENCH));
+  expect(imgs.map((i) => i.getAttribute("src"))).toEqual([...imagesFor(BENCH), ...imagesFor(ROW)]);
   expect(imgs[0]?.getAttribute("src")).toMatch(
     /^https:\/\/cdn\.jsdelivr\.net\/gh\/yuhonas\/free-exercise-db@/,
   );
@@ -102,15 +128,22 @@ it("shows the start and end photos of the current exercise", async () => {
   expect(imgs[0]).toHaveAttribute("loading", "lazy");
   // CORS, so the service worker caches a readable response rather than an opaque one.
   expect(imgs[0]).toHaveAttribute("crossorigin", "anonymous");
+  // The CSS crossfade (side by side under Reduce Motion) lives on this wrapper.
+  expect(imgs[0]?.parentElement).toHaveClass("pose-loop");
 
   // A photo that fails to load is hidden, not shown broken.
   fireEvent.error(imgs[0] as HTMLElement);
-  expect(screen.getAllByRole("img")).toHaveLength(1);
+  expect(screen.getAllByRole("img")).toHaveLength(3);
+});
+
+it("captions a borrowed photo of a near variant", async () => {
+  await openSession(planOf([item("upper_a:0", "dumbbell-romanian-deadlift")]));
+  expect(screen.getByText("ảnh biến thể gần giống")).toBeInTheDocument();
 });
 
 it("renders no photo for an exercise without one", async () => {
-  expect(imagesFor(GOBLET)).toEqual([]);
-  await openSession(planOf([item("upper_a:0", GOBLET)]));
+  expect(imagesFor(NO_PHOTO)).toEqual([]);
+  await openSession(planOf([item("upper_a:0", NO_PHOTO)]));
   expect(screen.queryAllByRole("img")).toHaveLength(0);
 });
 

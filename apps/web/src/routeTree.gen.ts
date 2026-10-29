@@ -19,6 +19,7 @@ import { Route as AppThuVienRouteImport } from './routes/_app.thu-vien'
 import { Route as AppTienDoRouteImport } from './routes/_app.tien-do'
 import { Route as AppTuanNayRouteImport } from './routes/_app.tuan-nay'
 import { Route as MoiCodeRouteImport } from './routes/moi.$code'
+import { Route as AppBuoiSessionIdRouteImport } from './routes/_app.buoi.$sessionId'
 import { Route as AppTapSessionIdRouteImport } from './routes/_app.tap.$sessionId'
 import { Route as OnboardBatDauAnToanRouteImport } from './routes/_onboard.bat-dau.an-toan'
 import { Route as OnboardBatDauHoSoRouteImport } from './routes/_onboard.bat-dau.ho-so'
@@ -75,6 +76,11 @@ const MoiCodeRoute = MoiCodeRouteImport.update({
   path: '/moi/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppBuoiSessionIdRoute = AppBuoiSessionIdRouteImport.update({
+  id: '/buoi/$sessionId',
+  path: '/buoi/$sessionId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTapSessionIdRoute = AppTapSessionIdRouteImport.update({
   id: '/tap/$sessionId',
   path: '/tap/$sessionId',
@@ -120,6 +126,7 @@ export interface FileRoutesByFullPath {
   '/tien-do': typeof AppTienDoRoute
   '/tuan-nay': typeof AppTuanNayRoute
   '/moi/$code': typeof MoiCodeRoute
+  '/buoi/$sessionId': typeof AppBuoiSessionIdRoute
   '/tap/$sessionId': typeof AppTapSessionIdRoute
   '/bat-dau/an-toan': typeof OnboardBatDauAnToanRoute
   '/bat-dau/ho-so': typeof OnboardBatDauHoSoRoute
@@ -137,6 +144,7 @@ export interface FileRoutesByTo {
   '/tien-do': typeof AppTienDoRoute
   '/tuan-nay': typeof AppTuanNayRoute
   '/moi/$code': typeof MoiCodeRoute
+  '/buoi/$sessionId': typeof AppBuoiSessionIdRoute
   '/tap/$sessionId': typeof AppTapSessionIdRoute
   '/bat-dau/an-toan': typeof OnboardBatDauAnToanRoute
   '/bat-dau/ho-so': typeof OnboardBatDauHoSoRoute
@@ -157,6 +165,7 @@ export interface FileRoutesById {
   '/_app/tuan-nay': typeof AppTuanNayRoute
   '/moi/$code': typeof MoiCodeRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/buoi/$sessionId': typeof AppBuoiSessionIdRoute
   '/_app/tap/$sessionId': typeof AppTapSessionIdRoute
   '/_onboard/bat-dau/an-toan': typeof OnboardBatDauAnToanRoute
   '/_onboard/bat-dau/ho-so': typeof OnboardBatDauHoSoRoute
@@ -176,6 +185,7 @@ export interface FileRouteTypes {
     | '/tien-do'
     | '/tuan-nay'
     | '/moi/$code'
+    | '/buoi/$sessionId'
     | '/tap/$sessionId'
     | '/bat-dau/an-toan'
     | '/bat-dau/ho-so'
@@ -193,6 +203,7 @@ export interface FileRouteTypes {
     | '/tien-do'
     | '/tuan-nay'
     | '/moi/$code'
+    | '/buoi/$sessionId'
     | '/tap/$sessionId'
     | '/bat-dau/an-toan'
     | '/bat-dau/ho-so'
@@ -212,6 +223,7 @@ export interface FileRouteTypes {
     | '/_app/tuan-nay'
     | '/moi/$code'
     | '/_app/'
+    | '/_app/buoi/$sessionId'
     | '/_app/tap/$sessionId'
     | '/_onboard/bat-dau/an-toan'
     | '/_onboard/bat-dau/ho-so'
@@ -300,6 +312,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MoiCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/buoi/$sessionId': {
+      id: '/_app/buoi/$sessionId'
+      path: '/buoi/$sessionId'
+      fullPath: '/buoi/$sessionId'
+      preLoaderRoute: typeof AppBuoiSessionIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/tap/$sessionId': {
       id: '/_app/tap/$sessionId'
       path: '/tap/$sessionId'
@@ -359,6 +378,7 @@ interface AppRouteChildren {
   AppTienDoRoute: typeof AppTienDoRoute
   AppTuanNayRoute: typeof AppTuanNayRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppBuoiSessionIdRoute: typeof AppBuoiSessionIdRoute
   AppTapSessionIdRoute: typeof AppTapSessionIdRoute
 }
 
@@ -369,6 +389,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppTienDoRoute: AppTienDoRoute,
   AppTuanNayRoute: AppTuanNayRoute,
   AppIndexRoute: AppIndexRoute,
+  AppBuoiSessionIdRoute: AppBuoiSessionIdRoute,
   AppTapSessionIdRoute: AppTapSessionIdRoute,
 }
 

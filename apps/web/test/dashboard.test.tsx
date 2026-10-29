@@ -467,3 +467,25 @@ it("labels the weigh-in tile like the card's button once today's weight is in", 
   const sheet = await screen.findByRole("dialog", { name: "Sửa cân nặng hôm nay" });
   expect(within(sheet).getByLabelText("Cân nặng (kg)")).toHaveValue("60,4");
 });
+
+it("previews every exercise of the next session with its sets, photos and guide", async () => {
+  signIn();
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/sessions/next": [
+      200,
+      { slotKey: "upper_a", plan: planOf(["barbell-bench-press", "barbell-row"]) },
+    ],
+  });
+  renderAt("/");
+  const preview = await screen.findByRole("region", { name: "Các bài trong buổi" });
+  const rows = within(preview).getAllByRole("listitem");
+  expect(rows).toHaveLength(2);
+  expect(within(rows[0] as HTMLElement).getByText("1 hiệp · 6–10 lần · 40 kg")).toBeInTheDocument();
+  expect(within(rows[0] as HTMLElement).getAllByRole("img").length).toBeGreaterThan(0);
+  const guide = within(rows[1] as HTMLElement).getByRole("button", { name: /^Hướng dẫn – / });
+  fireEvent.click(guide);
+  expect(
+    await screen.findByRole("dialog", { name: guide.getAttribute("aria-label") as string }),
+  ).toBeInTheDocument();
+});

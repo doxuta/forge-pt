@@ -207,7 +207,7 @@ it("raises the next set to 85 kg after an easy set at 80 kg", async () => {
   await waitForSetLogs(db, 1);
 
   expect(await screen.findByText("Đã chỉnh 80 → 85 kg")).toBeInTheDocument();
-  expect(screen.getByText("85 kg")).toBeInTheDocument();
+  expect(screen.getByText("85 kg · 6–10 lần · còn dư 2 lần")).toBeInTheDocument();
   expect(kgInput().value).toBe("85");
   const active = await db.activeSession.get("current");
   expect(active?.nextLoads["upper_a:0:1"]).toEqual({ loadKg: 85, from: 80, manual: false });
@@ -218,7 +218,7 @@ it("keeps the load on a deload set done at its own target", async () => {
   await logSet({ reps: "8", rir: "4" });
   await waitForSetLogs(db, 1);
 
-  expect(await screen.findByText("80 kg")).toBeInTheDocument();
+  expect(await screen.findByText("80 kg · 6–10 lần · còn dư 4 lần")).toBeInTheDocument();
   expect(kgInput().value).toBe("80");
   expect(screen.queryByText(/Đã chỉnh/)).not.toBeInTheDocument();
 });
@@ -474,7 +474,7 @@ it("keeps pain picked just before a fast Xong hiệp", async () => {
 
 it("counts the exercises at the top and marks a done set", async () => {
   await open(planOf([item(BENCH, sets(2, 2, 80))]));
-  expect(screen.getByText("Bài 1/1")).toBeInTheDocument();
+  expect(screen.getByText("0/1 bài xong")).toBeInTheDocument();
   // The bar above is opaque, so scrolled sets never show under the title (review RR-5).
   const bar = screen.getByRole("heading", { level: 1 }).closest(".k-navbar");
   expect(bar).not.toBeNull();
@@ -483,9 +483,8 @@ it("counts the exercises at the top and marks a done set", async () => {
   pickRir("2");
   fireEvent.click(doneButton());
   const done = await screen.findByText("Xong: 80 kg × 8 · còn dư 2 lần");
-  // A check before the text, on the workout tint of the row.
-  expect(done.querySelector("svg")).not.toBeNull();
-  expect(done.closest("li")?.className).toContain("bg-workout/10");
+  // A check before the text.
+  expect(done.parentElement?.querySelector("svg")).not.toBeNull();
 });
 
 it("hides kg for bodyweight lifts and kg and RIR for plyometrics", async () => {

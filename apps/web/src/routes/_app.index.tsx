@@ -10,6 +10,7 @@ import { QuickActions } from "../components/QuickActions.tsx";
 import { SummaryCard } from "../components/SummaryCard.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { TargetCard } from "../components/TargetCard.tsx";
+import { TodayDone } from "../components/TodayDone.tsx";
 import { dayLabel, greeting } from "../lib/today.ts";
 
 // The `_app` layout guards this route (login, profile) and handles a background 401.
@@ -32,6 +33,7 @@ function Home() {
     <TabPage title="Hôm nay" eyebrow={dayLabel(now)} lead={hello}>
       <SummaryCard onLog={openLog} />
       <NextSessionCard />
+      <TodayDone />
       <Highlights onLog={openLog} />
       <MealsCard onLog={openLog} onNote={setNote} />
       <IfThenCard />

@@ -26,6 +26,8 @@
   --color-separator: rgb(60 60 67 / 0.18);
   /* Links and outlined buttons; never a button fill (that is brand-primary). */
   --color-ink: #c2410c;
+  /* Destructive words (delete a set): text only, never a fill. */
+  --color-destructive: #e9152d;
 
   /* Activity colours: rings, icons, fills and figures of 24px bold and up only (small text stays
      in text or text-2). The deep shades carry white text on gradients (6:1 or more) and mark the
@@ -74,6 +76,7 @@
   --color-text-2: #a1a1a6;
   --color-separator: rgb(84 84 88 / 0.6);
   --color-ink: #ff7a3d;
+  --color-destructive: #ff4245;
   --color-kcal: #ff7a3d;
   --color-protein: #30d158;
   --color-workout: #3d9bff;
@@ -161,5 +164,37 @@ body {
   }
   .card-in:nth-child(n + 8) {
     animation-delay: 200ms;
+  }
+}
+
+/* An exercise's start and end photos taking turns like a GIF (1.2 s each); side by side, still,
+   under Reduce Motion. The second photo sits on the first and fades in and out. */
+.pose-loop {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pose-loop {
+    grid-template-columns: 1fr;
+  }
+  .pose-loop > * {
+    grid-area: 1 / 1;
+  }
+  .pose-loop > :nth-child(2) {
+    animation: pose-swap 2.4s infinite;
+  }
+}
+@keyframes pose-swap {
+  0%,
+  45% {
+    opacity: 0;
+  }
+  50%,
+  95% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }

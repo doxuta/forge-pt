@@ -9,7 +9,7 @@ import {
   type WeekSession,
 } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { CheckinBlock } from "../components/CheckinBlock.tsx";
 import { CalendarIcon, CheckIcon, DumbbellIcon, TrendFlatIcon } from "../components/icons.tsx";
@@ -130,8 +130,8 @@ function SessionCard({ s, weekStart }: { s: WeekSession; weekStart: string }) {
       : s.status === "abandoned"
         ? `Đã dừng ${day}`
         : `Sắp tới · khoảng ${s.minutes} phút`;
-  return (
-    <li className="card-in flex overflow-hidden rounded-[20px] bg-card">
+  const body = (
+    <>
       <span aria-hidden="true" className={`w-1.5 shrink-0 ${BAND[tone]}`} />
       <div className="flex min-w-0 flex-1 items-center gap-3 p-3 pl-3.5">
         <IconDisc Icon={s.status === "done" ? CheckIcon : DumbbellIcon} tone={tone} />
@@ -152,6 +152,18 @@ function SessionCard({ s, weekStart }: { s: WeekSession; weekStart: string }) {
           />
         )}
       </div>
+    </>
+  );
+  return (
+    <li className="card-in overflow-hidden rounded-[20px] bg-card">
+      {/* A done or stopped session opens what was done in it. */}
+      {s.id ? (
+        <Link to="/buoi/$sessionId" params={{ sessionId: s.id }} className="flex">
+          {body}
+        </Link>
+      ) : (
+        <div className="flex">{body}</div>
+      )}
     </li>
   );
 }

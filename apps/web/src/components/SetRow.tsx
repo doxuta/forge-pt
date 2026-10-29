@@ -19,17 +19,30 @@ type Props = {
   /** Why the load changed; autoreg.adjust when absent. */
   adjustReason?: Reason;
   done?: { loadKg: number | null; reps: number; rir: number | null };
-  /** Only the set being done gets inputs. */
+  /** Opens this set's editor; absent on a session that can no longer change. */
+  onOpen?: () => void;
+  /** The open set's inputs: a logged set saves its changes, a new one logs it. */
   form?: {
     value: SetForm;
     onChange: (f: SetForm) => void;
-    onDone: () => void;
-    canDone: boolean;
+    onSave: () => void;
+    canSave: boolean;
+    /** Logged sets only. */
+    onDelete?: () => void;
   };
   /** Opens WhySheet with these reasons. */
   onWhy?: (reasons: Reason[]) => void;
 };
 
+export function doneText(d: NonNullable<Props["done"]>) {
+  const work = d.loadKg === null ? `${d.reps} lần` : `${formatKg(d.loadKg)} kg × ${d.reps}`;
+  return d.rir === null ? work : `${work} · còn dư ${d.rir} lần`;
+}
+
+/**
+ * One set: what was logged (or the target), the whole row a button that opens its editor. Any set
+ * opens, logged or not, in any order; only one is open at a time.
+ */
 export function SetRow({
   index,
   planned,
@@ -38,87 +51,88 @@ export function SetRow({
   adjustedFrom,
   adjustReason,
   done,
+  onOpen,
   form,
   onWhy,
 }: Props) {
   const [lo, hi] = planned.targetReps;
+  const target =
+    planned.targetRir === null
+      ? `${lo}–${hi} lần`
+      : `${lo}–${hi} lần · còn dư ${planned.targetRir} lần`;
+  const summary = done
+    ? doneText(done)
+    : kind === "external" && loadKg !== null
+      ? `${formatKg(loadKg)} kg · ${target}`
+      : target;
+  const head = (
+    <>
+      <span className="text-[13px] font-semibold text-text-2">{`Hiệp ${index + 1}`}</span>
+      <span className="flex items-center gap-2">
+        {done && <CheckIcon aria-hidden="true" className="size-5 shrink-0" />}
+        <span>{done ? `Xong: ${summary}` : summary}</span>
+      </span>
+    </>
+  );
   return (
-    <li
-      className={`border-b border-separator px-4 py-3 first:rounded-t-[20px] last:rounded-b-[20px] last:border-0 ${done ? "bg-workout/10 dark:bg-workout/20" : ""}`}
-    >
-      <p className="text-[13px] font-semibold text-text-2">Hiệp {index + 1}</p>
-      {done ? (
-        <p className="flex items-center gap-2 font-medium">
-          {/* A done set reads at a glance: a green check on the workout tint. */}
-          <span
-            aria-hidden="true"
-            className="flex size-6 shrink-0 items-center justify-center rounded-full bg-protein-tile text-white"
-          >
-            <CheckIcon className="size-4" />
-          </span>
-          {doneText(done)}
-        </p>
+    <li className="border-b border-separator px-4 py-2 last:border-0">
+      {onOpen ? (
+        <button
+          type="button"
+          aria-expanded={form !== undefined}
+          onClick={onOpen}
+          className="flex min-h-11 w-full flex-col items-start text-left"
+        >
+          {head}
+        </button>
       ) : (
-        <>
-          <p>
-            {planned.targetRir === null
-              ? `${lo}–${hi} lần`
-              : `${lo}–${hi} lần · còn dư ${planned.targetRir} lần`}
-          </p>
-          {kind === "external" && loadKg !== null && (
-            <p className="font-semibold">{`${formatKg(loadKg)} kg`}</p>
-          )}
-          {kind === "external" && loadKg === null && form && (
-            <p className="text-[15px] text-text-2">
-              {`Chưa có mức tạ cho bài này. Chọn mức tạ mà bạn làm được ${lo}–${hi} lần và còn khoảng 3 lần nữa là hết sức.`}
-            </p>
-          )}
-          {adjustedFrom !== null && loadKg !== null && (
-            <p className="text-[15px] text-text-2">
-              <span>{`Đã chỉnh ${formatKg(adjustedFrom)} → ${formatKg(loadKg)} kg`}</span>{" "}
-              <button
-                type="button"
-                aria-label={`Cách Forge chỉnh tạ – hiệp ${index + 1}`}
-                className="-my-2 px-2 py-3 text-ink underline"
-                onClick={() =>
-                  onWhy?.([
-                    adjustReason ?? {
-                      ruleId: "autoreg.adjust",
-                      params: { from: adjustedFrom, to: loadKg },
-                    },
-                  ])
-                }
-              >
-                Cách Forge chỉnh tạ
-              </button>
-            </p>
-          )}
-          {form && <SetInputs kind={kind} index={index} {...form} />}
-        </>
+        <p className="flex min-h-11 flex-col justify-center">{head}</p>
       )}
+      {form && !done && kind === "external" && loadKg === null && (
+        <p className="text-[15px] text-text-2">
+          {`Chưa có mức tạ cho bài này. Chọn mức tạ mà bạn làm được ${lo}–${hi} lần và còn khoảng 3 lần nữa là hết sức.`}
+        </p>
+      )}
+      {!done && adjustedFrom !== null && loadKg !== null && (
+        <p className="text-[15px] text-text-2">
+          <span>{`Đã chỉnh ${formatKg(adjustedFrom)} → ${formatKg(loadKg)} kg`}</span>{" "}
+          <button
+            type="button"
+            aria-label={`Cách Forge chỉnh tạ – hiệp ${index + 1}`}
+            className="-my-2 px-2 py-3 text-ink"
+            onClick={() =>
+              onWhy?.([
+                adjustReason ?? {
+                  ruleId: "autoreg.adjust",
+                  params: { from: adjustedFrom, to: loadKg },
+                },
+              ])
+            }
+          >
+            Cách Forge chỉnh tạ
+          </button>
+        </p>
+      )}
+      {form && <SetInputs kind={kind} index={index} logged={done !== undefined} {...form} />}
     </li>
   );
-}
-
-function doneText(d: NonNullable<Props["done"]>) {
-  const work = d.loadKg === null ? `${d.reps} lần` : `${formatKg(d.loadKg)} kg × ${d.reps}`;
-  return `Xong: ${d.rir === null ? work : `${work} · còn dư ${d.rir} lần`}`;
 }
 
 function SetInputs({
   kind,
   index,
+  logged,
   value,
   onChange,
-  onDone,
-  canDone,
-}: NonNullable<Props["form"]> & { kind: LoadKind; index: number }) {
+  onSave,
+  canSave,
+  onDelete,
+}: NonNullable<Props["form"]> & { kind: LoadKind; index: number; logged: boolean }) {
   const needsRir = kind === "external" && value.rir === null;
   const hintId = `rir-hint-${index}`;
   return (
     <div className="mt-2">
-      {/* Tinted and outlined, as in the sheets: a list the colour of the card showed no field. */}
-      <List strong inset outline className="my-2" colors={{ strongBgIos: "bg-card-2" }}>
+      <List strong inset className="my-2" colors={{ strongBgIos: "bg-card-2" }}>
         {kind === "external" && (
           <ListInput
             inputId={`kg-${index}`}
@@ -172,12 +186,17 @@ function SetInputs({
       <Button
         rounded
         large
-        disabled={!canDone}
-        onClick={onDone}
+        disabled={!canSave}
+        onClick={onSave}
         aria-describedby={needsRir ? hintId : undefined}
       >
-        Xong hiệp
+        {logged ? "Lưu thay đổi" : "Xong hiệp"}
       </Button>
+      {onDelete && (
+        <Button rounded clear className="mt-2 text-destructive" onClick={onDelete}>
+          {`Xoá hiệp ${index + 1}`}
+        </Button>
+      )}
     </div>
   );
 }

@@ -1,5 +1,11 @@
 import { exerciseById, imagesFor, MUSCLE_VI } from "@forge/content";
-import type { Muscle, PlannedSession, Reason } from "@forge/engine";
+import {
+  formatNumberVi,
+  type Muscle,
+  type PlannedExercise,
+  type PlannedSession,
+  type Reason,
+} from "@forge/engine";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Button } from "konsta/react";
@@ -11,6 +17,8 @@ import { ApiError, api, failureText, postJson } from "../lib/api.ts";
 import { unlockAudio } from "../lib/beep.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
+import { ExerciseGuideSheet } from "./ExerciseGuide.tsx";
+import { ExerciseImages } from "./ExerciseImages.tsx";
 import { DumbbellIcon } from "./icons.tsx";
 import { Panel, TONE_DEEP_TEXT, TONE_HERO, type Tone } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
@@ -392,6 +400,7 @@ function PlanCard({
           <p className="text-center text-[13px]">{`Kế hoạch đã lưu lúc ${HH_MM.format(savedAt)}`}</p>
         )}
       </HeroCard>
+      <SessionPreview plan={plan} />
       {whyOpen && (
         <WhySheet
           // Each rule + params once across the session and its exercises, naming the exercises.
@@ -404,6 +413,52 @@ function PlanCard({
         />
       )}
     </>
+  );
+}
+
+/** "3 hiệp · 6–10 lần · 60 kg": the first set's target stands for the exercise. */
+function setsLine(e: PlannedExercise): string {
+  const first = e.sets[0];
+  if (!first) return "";
+  const [lo, hi] = first.targetReps;
+  const load = first.loadKg === null ? "" : ` · ${formatNumberVi(first.loadKg)} kg`;
+  return `${e.sets.length} hiệp · ${lo}–${hi} lần${load}`;
+}
+
+/** Every exercise of the plan before starting: its photos, sets, and how to do it. */
+function SessionPreview({ plan }: { plan: PlannedSession }) {
+  const titleId = useId();
+  const [guide, setGuide] = useState<string | null>(null);
+  if (plan.exercises.length === 0) return null;
+  return (
+    <Panel aria-labelledby={titleId}>
+      <h2 id={titleId} className="text-[17px] leading-[22px] font-semibold">
+        Các bài trong buổi
+      </h2>
+      <ul className="mt-2 divide-y divide-separator">
+        {plan.exercises.map((e) => {
+          const name = exerciseById(e.exerciseId)?.nameVi ?? e.exerciseId;
+          return (
+            <li key={e.itemKey} className="flex items-center gap-3 py-2">
+              <ExerciseImages exerciseId={e.exerciseId} size="loop" className="w-20 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{name}</p>
+                <p className="text-[15px] text-text-2">{setsLine(e)}</p>
+              </div>
+              <button
+                type="button"
+                aria-label={`Hướng dẫn – ${name}`}
+                className="min-h-11 shrink-0 text-ink"
+                onClick={() => setGuide(e.exerciseId)}
+              >
+                Hướng dẫn
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {guide && <ExerciseGuideSheet exerciseId={guide} onClose={() => setGuide(null)} />}
+    </Panel>
   );
 }
 

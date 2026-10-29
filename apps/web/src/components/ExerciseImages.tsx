@@ -1,17 +1,28 @@
-import { exerciseById, imagesFor } from "@forge/content";
+import { exerciseById, imagesFor, photoNoteFor } from "@forge/content";
 import { useState } from "react";
 
 // Two lg photos plus the gap fit a 375pt phone inside the page's 1rem gutters.
 const SIZE = {
   lg: { box: "w-36 rounded-lg", px: 144 },
   sm: { box: "w-10 rounded", px: 40 },
+  // One frame wide: the two photos take turns in it (styles.css .pose-loop).
+  loop: { box: "w-full rounded-lg", px: 160 },
 } as const;
 
 /**
- * Start and end position photos side by side; nothing when the exercise has none. `sm` is a
- * decorative thumbnail beside the exercise's name, so it stays out of the accessible name.
+ * Start and end position photos; nothing when the exercise has none. `loop` shows them in turn
+ * like a GIF (side by side under Reduce Motion), with the caption of a near-variant photo. `sm` is
+ * a decorative thumbnail beside the exercise's name, so it stays out of the accessible name.
  */
-export function ExerciseImages({ exerciseId, size }: { exerciseId: string; size: "lg" | "sm" }) {
+export function ExerciseImages({
+  exerciseId,
+  size,
+  className = "",
+}: {
+  exerciseId: string;
+  size: "lg" | "sm" | "loop";
+  className?: string;
+}) {
   // By src, so a photo that failed stays hidden only for that exercise.
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const srcs = imagesFor(exerciseId).filter((src) => !failed.has(src));
@@ -19,24 +30,33 @@ export function ExerciseImages({ exerciseId, size }: { exerciseId: string; size:
   const name = exerciseById(exerciseId)?.nameVi ?? exerciseId;
   const { box, px } = SIZE[size];
   const decorative = size === "sm";
+  const note = size === "loop" ? photoNoteFor(exerciseId) : null;
+  const photos = srcs.map((src) => (
+    <img
+      key={src}
+      src={src}
+      alt={decorative ? "" : `${name} — tư thế ${src.endsWith("/0.jpg") ? "đầu" : "cuối"}`}
+      loading="lazy"
+      // CORS (jsDelivr allows any origin): the service worker then caches a readable 200,
+      // not an opaque response that Chrome pads in the storage quota.
+      crossOrigin="anonymous"
+      width={px}
+      height={(px * 3) / 4}
+      // contain, not cover: a cropped photo can cut off the feet or the bar.
+      className={`${box} aspect-[4/3] bg-white object-contain`}
+      onError={() => setFailed((prev) => new Set(prev).add(src))}
+    />
+  ));
+  if (size !== "loop")
+    return (
+      <span className={`flex shrink-0 gap-2 ${className}`} aria-hidden={decorative || undefined}>
+        {photos}
+      </span>
+    );
   return (
-    <span className="flex shrink-0 gap-2" aria-hidden={decorative || undefined}>
-      {srcs.map((src) => (
-        <img
-          key={src}
-          src={src}
-          alt={decorative ? "" : `${name} — tư thế ${src.endsWith("/0.jpg") ? "đầu" : "cuối"}`}
-          loading="lazy"
-          // CORS (jsDelivr allows any origin): the service worker then caches a readable 200,
-          // not an opaque response that Chrome pads in the storage quota.
-          crossOrigin="anonymous"
-          width={px}
-          height={(px * 3) / 4}
-          // contain, not cover: a cropped photo can cut off the feet or the bar.
-          className={`${box} aspect-[4/3] bg-white object-contain`}
-          onError={() => setFailed((prev) => new Set(prev).add(src))}
-        />
-      ))}
-    </span>
+    <figure className={className}>
+      <span className="pose-loop">{photos}</span>
+      {note && <figcaption className="mt-1 text-[13px] text-text-2">{note}</figcaption>}
+    </figure>
   );
 }
