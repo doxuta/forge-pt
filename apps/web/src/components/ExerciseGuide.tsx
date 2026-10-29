@@ -2,7 +2,7 @@ import { exerciseById, GUIDE_FOOTER_VI, guideFor, videoFor } from "@forge/conten
 import { useState } from "react";
 import { useOnline } from "../lib/online.ts";
 import { ExerciseImages } from "./ExerciseImages.tsx";
-import { PlayIcon, XIcon } from "./icons.tsx";
+import { PlayIcon } from "./icons.tsx";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 
 /**
@@ -84,17 +84,7 @@ export function ExerciseGuideSheet({
   return (
     <ModalSheet label={`Hướng dẫn – ${name}`} onClose={onClose}>
       <div className="max-h-[85vh] overflow-y-auto pb-6">
-        <div className="flex items-start justify-between gap-2 pr-2">
-          <SheetTitle>{name}</SheetTitle>
-          <button
-            type="button"
-            aria-label="Đóng"
-            onClick={onClose}
-            className="mt-3 flex size-11 shrink-0 items-center justify-center text-text-2"
-          >
-            <XIcon className="size-6" />
-          </button>
-        </div>
+        <SheetTitle onClose={onClose}>{name}</SheetTitle>
         <ExerciseImages exerciseId={exerciseId} size="loop" className="px-4 pt-3" />
         <div className="px-4 pt-2">
           <ExerciseVideo exerciseId={exerciseId} />

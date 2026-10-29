@@ -1,5 +1,6 @@
 import { painLight } from "@forge/engine";
 import { Block, Button } from "konsta/react";
+import { CHOICE } from "../lib/classes.ts";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 
 const LEVELS = Array.from({ length: 11 }, (_, i) => i);
@@ -27,7 +28,7 @@ export function PainSheet({
   const red = value !== null && painLight(value, null, false) === "red";
   return (
     <ModalSheet label="Đau ở mức nào? (0–10)" onClose={onClose}>
-      <SheetTitle>Đau ở mức nào? (0–10)</SheetTitle>
+      <SheetTitle onClose={onClose}>Đau ở mức nào? (0–10)</SheetTitle>
       <Block>
         <p className="mb-3 text-[15px] leading-5 text-text-2">0 là không đau, 10 là đau nhất.</p>
         <div className="grid grid-cols-6 gap-2">
@@ -35,7 +36,8 @@ export function PainSheet({
             <Button
               rounded
               key={n}
-              outline={value !== n}
+              tonal={value !== n}
+              colors={CHOICE}
               aria-pressed={value === n}
               onClick={() => onPick(n)}
             >
@@ -49,15 +51,12 @@ export function PainSheet({
             <Button rounded large onClick={onSwap}>
               Đổi bài
             </Button>
-            <Button rounded large outline disabled={!canReduce} onClick={onReduce}>
+            <Button rounded large clear disabled={!canReduce} onClick={onReduce}>
               Giảm 10%
             </Button>
             {!canReduce && reduceNote && <p className="text-[15px] text-text-2">{reduceNote}</p>}
           </div>
         )}
-        <Button rounded clear className="mt-3" onClick={onClose}>
-          Đóng
-        </Button>
       </Block>
     </ModalSheet>
   );

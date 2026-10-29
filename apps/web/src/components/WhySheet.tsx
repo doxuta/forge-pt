@@ -1,6 +1,6 @@
 import { explain, explainTopic, READ_MORE, type Source } from "@forge/content";
 import type { Reason } from "@forge/engine";
-import { Block, Button } from "konsta/react";
+import { Block } from "konsta/react";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 
 type Strength = Exclude<Source["strength"], "heuristic">;
@@ -74,7 +74,7 @@ export function WhySheet({
   return (
     <ModalSheet label="Tìm hiểu thêm" onClose={onClose}>
       <div className="max-h-[85vh] overflow-y-auto">
-        <SheetTitle>Tìm hiểu thêm</SheetTitle>
+        <SheetTitle onClose={onClose}>Tìm hiểu thêm</SheetTitle>
         <Block className="mt-3 space-y-5">
           {cards.length === 0 && readMore.length === 0 && (
             <p>Không có điều chỉnh đặc biệt nào, mọi thứ theo kế hoạch thường lệ.</p>
@@ -113,9 +113,6 @@ export function WhySheet({
               ))}
             </section>
           )}
-          <Button clear rounded onClick={onClose}>
-            Đóng
-          </Button>
         </Block>
       </div>
     </ModalSheet>

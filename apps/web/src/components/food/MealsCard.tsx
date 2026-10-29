@@ -79,7 +79,7 @@ function FoodLineSheet({
 
   return (
     <ModalSheet label={item.name} onClose={onClose}>
-      <SheetTitle>{item.name}</SheetTitle>
+      <SheetTitle onClose={onClose}>{item.name}</SheetTitle>
       <p className="px-4 pt-1 text-[15px] text-text-2">{lineDetail(item, hidden)}</p>
       <Block className="space-y-3">
         <Button
@@ -98,9 +98,6 @@ function FoodLineSheet({
             Không xóa được món. Thử lại.
           </p>
         )}
-        <Button clear rounded type="button" className="min-h-11" onClick={onClose}>
-          Đóng
-        </Button>
       </Block>
     </ModalSheet>
   );

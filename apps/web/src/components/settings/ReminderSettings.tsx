@@ -148,7 +148,7 @@ export function ReminderSettings() {
           <>
             <p>Đang bật: nhắc cân buổi sáng, nhắc ngày tập, nhắc xem calo tuần mới vào thứ Hai.</p>
             <div className="mt-4 space-y-2">
-              <Button large rounded outline disabled={busy} onClick={sendTest}>
+              <Button large rounded clear disabled={busy} onClick={sendTest}>
                 Gửi thử
               </Button>
               <Button

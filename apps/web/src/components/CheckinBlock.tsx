@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "konsta/react";
 import { useState } from "react";
 import { ApiError, failureText, postJson, putJson } from "../lib/api.ts";
-import { LINK_BUTTON } from "../lib/classes.ts";
+import { CHOICE, LINK_BUTTON } from "../lib/classes.ts";
 import { shown, useHiddenNumbers, whyReasons } from "../lib/hideNumbers.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { profileQueryOptions } from "../lib/onboarding.ts";
@@ -166,7 +166,8 @@ export function CheckinBlock() {
                   key={answer}
                   type="button"
                   className="min-h-11 flex-1"
-                  outline={intake.answer !== answer}
+                  tonal={intake.answer !== answer}
+                  colors={CHOICE}
                   aria-pressed={intake.answer === answer}
                   disabled={busy}
                   onClick={() => onAnswer(answer)}

@@ -1,6 +1,7 @@
 import { Block, Button } from "konsta/react";
 import { useState } from "react";
 import type { SessionRecord } from "../data/db.ts";
+import { CHOICE } from "../lib/classes.ts";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 import { Choice } from "./onboarding/Choice.tsx";
 import { recordLine } from "./RecordCelebration.tsx";
@@ -31,7 +32,8 @@ export function EffortPicker({
           <Button
             rounded
             key={n}
-            outline={value !== n}
+            tonal={value !== n}
+            colors={CHOICE}
             aria-pressed={value === n}
             onClick={() => onPick(n)}
           >

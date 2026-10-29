@@ -94,7 +94,7 @@ export function WeighInSheet({
   return (
     <ModalSheet label={title} onClose={onClose} focusId="weigh-in-kg">
       <form className="max-h-[85vh] overflow-y-auto" onSubmit={onSubmit} noValidate>
-        <SheetTitle>{title}</SheetTitle>
+        <SheetTitle onClose={onClose}>{title}</SheetTitle>
         <p className="px-4 pt-2 text-[15px] leading-5 text-text-2">
           Cân buổi sáng, sau khi đi vệ sinh và trước khi ăn. Nên cân ít nhất 4 ngày mỗi tuần.
         </p>
@@ -103,7 +103,7 @@ export function WeighInSheet({
             {`Lần cân ngày ${ddmm(stale.day)}${hidden ? "" : ` (${kgText(stale.kg)} kg)`} chưa được tính vào trung bình. Hãy cân lại sáng nay rồi nhập số mới.`}
           </p>
         )}
-        <List strong inset outline colors={{ strongBgIos: "bg-card-2" }}>
+        <List strong inset colors={{ strongBgIos: "bg-sheet-card" }}>
           <ListInput
             inputId="weigh-in-kg"
             label={<label htmlFor="weigh-in-kg">Cân nặng (kg)</label>}
@@ -140,7 +140,7 @@ export function WeighInSheet({
               <Button
                 large
                 rounded
-                outline
+                clear
                 type="button"
                 className="min-h-11"
                 onClick={() => {
@@ -161,9 +161,6 @@ export function WeighInSheet({
               {error}
             </p>
           )}
-          <Button clear rounded type="button" className="min-h-11" onClick={onClose}>
-            Đóng
-          </Button>
         </Block>
       </form>
     </ModalSheet>

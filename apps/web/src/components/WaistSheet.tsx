@@ -58,13 +58,13 @@ export function WaistSheet({ onClose }: { onClose: () => void }) {
   return (
     <ModalSheet label="Đo vòng eo" onClose={onClose} focusId="waist-cm">
       <form className="max-h-[85vh] overflow-y-auto" onSubmit={onSubmit} noValidate>
-        <SheetTitle>Đo vòng eo</SheetTitle>
+        <SheetTitle onClose={onClose}>Đo vòng eo</SheetTitle>
         <p className="px-4 pt-2 text-[15px] leading-5 text-text-2">
           Đo ở giữa xương sườn dưới cùng và mào chậu (xương hông), buổi sáng, sau khi thở ra bình
           thường. Đo 2 lần rồi lấy trung bình. Nên đo 2–4 tuần một lần.
         </p>
-        {/* Tinted and outlined: a white list on the white sheet showed no field at all. */}
-        <List strong inset outline colors={{ strongBgIos: "bg-card-2" }}>
+        {/* A white card on the grey sheet, as Health's Add Data. */}
+        <List strong inset colors={{ strongBgIos: "bg-sheet-card" }}>
           <ListInput
             inputId="waist-cm"
             label={<label htmlFor="waist-cm">Vòng eo (cm)</label>}
@@ -105,7 +105,7 @@ export function WaistSheet({ onClose }: { onClose: () => void }) {
               <Button
                 large
                 rounded
-                outline
+                clear
                 type="button"
                 className="min-h-11"
                 onClick={() => {
@@ -126,9 +126,6 @@ export function WaistSheet({ onClose }: { onClose: () => void }) {
               {error}
             </p>
           )}
-          <Button clear rounded type="button" className="min-h-11" onClick={onClose}>
-            Đóng
-          </Button>
         </Block>
       </form>
     </ModalSheet>

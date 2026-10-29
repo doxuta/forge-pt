@@ -19,7 +19,7 @@ import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
 import { numberVi } from "../../lib/numbers.ts";
 import { isOnline, useOnline } from "../../lib/online.ts";
 import { CheckIcon } from "../icons.tsx";
-import { ModalSheet } from "../ModalSheet.tsx";
+import { ModalSheet, SheetTitle } from "../ModalSheet.tsx";
 import { addedText, type UndoNote } from "./UndoToast.tsx";
 
 type Store = typeof import("@forge/content/foods");
@@ -325,8 +325,8 @@ function OwnDish({
       <p className="px-4 pt-1 text-[15px] text-text-2">
         Số calo và đạm là của cả phần bạn ăn, ghi đúng như bạn gõ.
       </p>
-      {/* Tinted and outlined: a white list on the white sheet showed no field at all. */}
-      <List strong inset outline colors={{ strongBgIos: "bg-card-2" }}>
+      {/* A white card on the grey sheet, as Health's Add Data. */}
+      <List strong inset colors={{ strongBgIos: "bg-sheet-card" }}>
         <ListInput
           inputId="own-food-name"
           label={<label htmlFor="own-food-name">Tên món</label>}
@@ -489,15 +489,8 @@ export function FoodLogSheet({
   return (
     <ModalSheet label="Ghi bữa ăn" onClose={onClose}>
       <div className="flex max-h-[85vh] flex-col">
-        <div className="flex items-center justify-between gap-2 px-4 pt-5 pb-1">
-          <h2 className="text-[22px] leading-7 font-bold">Ghi bữa ăn</h2>
-          <button
-            type="button"
-            className="-mr-2 min-h-11 rounded-full px-2 text-[17px] text-ink"
-            onClick={onClose}
-          >
-            Đóng
-          </button>
+        <div className="pb-2">
+          <SheetTitle onClose={onClose}>Ghi bữa ăn</SheetTitle>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto pb-4">
           {own ? (

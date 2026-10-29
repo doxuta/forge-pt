@@ -25,7 +25,7 @@ export function GymStep({
       <Block>
         <Button
           type="button"
-          outline
+          clear
           rounded
           className="min-h-11"
           onClick={() => onChange({ ...value, equipmentIds: ALL_IDS })}

@@ -1,5 +1,5 @@
 import type { Exercise } from "@forge/engine";
-import { Block, Button, List, ListButton } from "konsta/react";
+import { Block, List, ListButton } from "konsta/react";
 import { ExerciseImages } from "./ExerciseImages.tsx";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 
@@ -18,7 +18,7 @@ export function SwapSheet({
 }) {
   return (
     <ModalSheet label="Đổi bài" onClose={onClose}>
-      <SheetTitle>Đổi bài</SheetTitle>
+      <SheetTitle onClose={onClose}>Đổi bài</SheetTitle>
       {options.length === 0 && (
         <p className="px-4 pt-2">Không có bài thay phù hợp với dụng cụ của bạn.</p>
       )}
@@ -34,11 +34,7 @@ export function SwapSheet({
           ))}
         </List>
       )}
-      <Block>
-        <Button rounded clear onClick={onClose}>
-          Đóng
-        </Button>
-      </Block>
+      <Block></Block>
     </ModalSheet>
   );
 }

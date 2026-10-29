@@ -160,7 +160,7 @@ function Screening() {
         <Block>
           <p className="mb-4">{MODERATE_ONLY}</p>
           {attest}
-          <Button rounded large outline disabled={busy} onClick={() => void next()}>
+          <Button rounded large clear disabled={busy} onClick={() => void next()}>
             Tiếp tục
           </Button>
         </Block>
