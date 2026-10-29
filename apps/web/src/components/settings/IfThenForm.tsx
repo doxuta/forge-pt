@@ -21,14 +21,23 @@ function toPlan(p: Pair): IfThen | null | undefined {
   return ifText && thenText ? { ifText, thenText } : undefined;
 }
 
-/** The "nếu… thì…" section of Cài đặt, the target of the link on Hôm nay (`#ke-hoach`). */
-export function IfThenForm() {
+/**
+ * The "nếu… thì…" plan: Cài đặt's #ke-hoach page, the target of the link on Hôm nay. `titled`
+ * false when the page title already names it.
+ */
+export function IfThenForm({ titled = true }: { titled?: boolean }) {
   const { data, isError } = useQuery(plansQueryOptions);
   return (
-    <section id="ke-hoach" aria-labelledby="ke-hoach-title">
-      <SectionTitle id="ke-hoach-title" Icon={SignpostIcon} tone="streak">
-        Kế hoạch “nếu… thì…”
-      </SectionTitle>
+    <section
+      id="ke-hoach"
+      aria-labelledby={titled ? "ke-hoach-title" : undefined}
+      aria-label={titled ? undefined : "Kế hoạch “nếu… thì…”"}
+    >
+      {titled && (
+        <SectionTitle id="ke-hoach-title" Icon={SignpostIcon} tone="streak">
+          Kế hoạch “nếu… thì…”
+        </SectionTitle>
+      )}
       {data ? (
         <PlanFields saved={data} />
       ) : isError ? (

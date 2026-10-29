@@ -1,6 +1,6 @@
 import { onlineManager } from "@tanstack/react-query";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
@@ -72,7 +72,7 @@ const type = (field: HTMLElement, value: string) => fireEvent.change(field, { ta
 it("fills Hồ sơ from the profile and saves the edits with the rest of the form", async () => {
   signIn();
   const fetchMock = mockSettings();
-  renderAt("/cai-dat");
+  renderAt("/cai-dat#ho-so");
   const hoSo = await profileSection();
   expect(hoSo.getByRole("radio", { name: "Nam" })).toBeChecked();
   expect(hoSo.getByRole("textbox", { name: "Năm sinh" })).toHaveValue("1996");
@@ -106,7 +106,7 @@ it("fills Hồ sơ from the profile and saves the edits with the rest of the for
 it("refuses a birth year or height the targets cannot use, in Vietnamese, and sends nothing", async () => {
   signIn();
   const fetchMock = mockSettings();
-  renderAt("/cai-dat");
+  renderAt("/cai-dat#ho-so");
   const hoSo = await profileSection();
   const year = hoSo.getByRole("textbox", { name: "Năm sinh" });
   const height = hoSo.getByRole("textbox", { name: "Chiều cao (cm)" });
@@ -144,7 +144,7 @@ it("refuses a birth year or height the targets cannot use, in Vietnamese, and se
 it("shows the last weigh-in and the average read-only, hides them under Ẩn số and weighs in from a sheet", async () => {
   signIn();
   mockSettings();
-  const first = renderAt("/cai-dat");
+  const first = renderAt("/cai-dat#ho-so");
   let hoSo = await profileSection();
   // The number last typed leads; the average is its own row, in plain words.
   expect(await hoSo.findByText("70,2 kg")).toBeInTheDocument();
@@ -160,7 +160,7 @@ it("shows the last weigh-in and the average read-only, hides them under Ẩn s�
   first.unmount();
 
   localStorage.setItem(HIDE_NUMBERS_KEY, "1");
-  renderAt("/cai-dat");
+  renderAt("/cai-dat#ho-so");
   hoSo = await profileSection();
   expect(await hoSo.findAllByText("••• kg")).toHaveLength(2);
   expect(hoSo.queryByText(/70/)).toBeNull();
@@ -170,7 +170,7 @@ it("says today's weigh-in, one left out of the average, then the weight typed at
   signIn();
   const weighIn = { day: "2026-10-29", kg: 70.8, status: "ok" };
   mockSettings([200, { ...TARGETS, trendKg: null, weighIn, lastWeighIn: weighIn }]);
-  const first = renderAt("/cai-dat");
+  const first = renderAt("/cai-dat#ho-so");
   let hoSo = await profileSection();
   expect(await hoSo.findByText("70,8 kg")).toBeInTheDocument();
   expect(hoSo.getByText("Lần cân hôm nay")).toBeInTheDocument();
@@ -180,7 +180,7 @@ it("says today's weigh-in, one left out of the average, then the weight typed at
 
   const left = { day: "2026-10-29", kg: 56, status: "excluded" };
   mockSettings([200, { ...TARGETS, weighIn: left, lastWeighIn: left }]);
-  const second = renderAt("/cai-dat");
+  const second = renderAt("/cai-dat#ho-so");
   hoSo = await profileSection();
   expect(await hoSo.findByText("56 kg")).toBeInTheDocument();
   expect(hoSo.getByText("Lần cân hôm nay, chưa tính vào trung bình")).toBeInTheDocument();
@@ -188,76 +188,48 @@ it("says today's weigh-in, one left out of the average, then the weight typed at
 
   // Targets unreachable: the start weight, never an error in the middle of the form.
   mockSettings([500, { error: "internal" }]);
-  renderAt("/cai-dat");
+  renderAt("/cai-dat#ho-so");
   hoSo = await profileSection();
   expect(await hoSo.findByText("70 kg")).toBeInTheDocument();
   expect(hoSo.getByText("Cân nặng lúc bắt đầu")).toBeInTheDocument();
   expect(hoSo.getByRole("button", { name: "Nhập cân nặng hôm nay" })).toBeInTheDocument();
 });
 
-it("shows the start weight while offline, and still scrolls to the plan", async () => {
+it("shows the start weight while offline", async () => {
   signIn();
-  const scrolled: string[] = [];
-  Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
-    scrolled.push(this.id);
-  });
   // A real "offline" event: TanStack pauses today's targets (profile and equipment still answer).
   onlineManager.setOnline(false);
   const fetchMock = mockSettings();
-  renderAt("/cai-dat#ke-hoach");
+  renderAt("/cai-dat#ho-so");
   const hoSo = await profileSection();
   expect(await hoSo.findByText("70 kg")).toBeInTheDocument();
   expect(hoSo.getByText("Cân nặng lúc bắt đầu")).toBeInTheDocument();
   expect(hoSo.queryByText("Đang tải…")).toBeNull();
   expect(calledPaths(fetchMock)).not.toContain("/api/targets/today");
-  await waitFor(() => expect(scrolled).toContain("ke-hoach"));
-  // @ts-expect-error jsdom has no scrollIntoView; drop the stub.
-  delete Element.prototype.scrollIntoView;
 });
 
-it("scrolls to the plan once per visit, not again when the network comes back", async () => {
-  signIn();
-  const scrolled: string[] = [];
-  Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
-    scrolled.push(this.id);
-  });
-  onlineManager.setOnline(false);
-  const fetchMock = mockSettings();
-  const reply = fetchMock.getMockImplementation()!;
-  // Real latency: the refetch shows fetching, then success, in two renders.
-  fetchMock.mockImplementation(async (input, init) => {
-    if (String(input) === "/api/targets/today") await new Promise((r) => setTimeout(r, 80));
-    return reply(input, init);
-  });
-  renderAt("/cai-dat#ke-hoach");
-  await waitFor(() => expect(scrolled).toContain("ke-hoach"));
-  const before = scrolled.filter((id) => id === "ke-hoach").length;
-  act(() => onlineManager.setOnline(true));
-  expect(await screen.findByText("70,4 kg", {}, SLOW)).toBeInTheDocument();
-  await new Promise((r) => setTimeout(r, 100));
-  expect(scrolled.filter((id) => id === "ke-hoach")).toHaveLength(before);
-  // @ts-expect-error jsdom has no scrollIntoView; drop the stub.
-  delete Element.prototype.scrollIntoView;
-});
-
-it("groups Cài đặt into titled sections, with other screens and Đăng xuất at the end", async () => {
+it("lists Cài đặt as iOS rows with their values, then reminders, other screens and Đăng xuất", async () => {
   signIn();
   mockSettings();
   renderAt("/cai-dat");
-  await screen.findByRole("button", { name: "Lưu" }, SLOW);
+  const rows = within(await screen.findByRole("region", { name: "Cài đặt chính" }, SLOW));
+  // Each row opens its own page and says what is set now.
+  const row = (name: RegExp) => rows.getByRole("link", { name });
+  expect(await rows.findByRole("link", { name: "Hồ sơ, Nam · 172,5 cm" })).toHaveAttribute(
+    "href",
+    "/cai-dat#ho-so",
+  );
+  expect(row(/^Mục tiêu, Tăng cân$/)).toHaveAttribute("href", "/cai-dat#muc-tieu");
+  expect(row(/^Lịch tập, 4 buổi · 60 phút$/)).toHaveAttribute("href", "/cai-dat#lich-tap");
+  expect(row(/^Phòng tập, 1\/\d+ dụng cụ$/)).toHaveAttribute("href", "/cai-dat#phong-tap");
+  expect(row(/^Kế hoạch “nếu… thì…”/)).toHaveAttribute("href", "/cai-dat#ke-hoach");
+  // No form on the top page: every Lưu belongs to its own page.
+  expect(screen.queryByRole("button", { name: "Lưu" })).toBeNull();
   expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-    "Hồ sơ",
-    "Mục tiêu",
-    "Lịch tập",
-    "Phòng tập",
-    "Kế hoạch “nếu… thì…”",
     "Nhắc nhở",
     "Khác",
     "Tài khoản",
   ]);
-  // The goal radios keep their group name under the section title.
-  const muc = within(screen.getByRole("region", { name: "Mục tiêu" }));
-  expect(muc.getByRole("group", { name: "Mục tiêu" })).toBeInTheDocument();
 
   const khac = within(screen.getByRole("region", { name: "Khác" }));
   expect(khac.getByRole("link", { name: "Thư viện “Vì sao?”" })).toHaveAttribute(
@@ -268,20 +240,57 @@ it("groups Cài đặt into titled sections, with other screens and Đăng xuấ
 
   const account = within(screen.getByRole("region", { name: "Tài khoản" }));
   expect(account.getByText("Đang đăng nhập: Tài")).toBeInTheDocument();
-  expect(account.getByRole("button", { name: "Đăng xuất" })).toBeInTheDocument();
+  expect(account.getByRole("button", { name: "Đăng xuất" })).toHaveClass("rounded-full");
+});
 
-  // One button shape on the page; "Chọn tất cả" is a full touch target too.
-  for (const name of ["Lưu", "Đăng xuất", "Chọn tất cả (phòng gym đủ máy)"])
+it("opens each part on its own page with its own Lưu, sending the rest as saved", async () => {
+  signIn();
+  const fetchMock = mockSettings();
+  renderAt("/cai-dat#muc-tieu");
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Mục tiêu" }, SLOW),
+  ).toBeInTheDocument();
+  // The goal radios keep their group name under the page title.
+  const muc = within(await screen.findByRole("region", { name: "Mục tiêu" }, SLOW));
+  expect(muc.getByRole("group", { name: "Mục tiêu" })).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Hồ sơ" })).toBeNull();
+  fireEvent.click(muc.getByRole("radio", { name: /^Giảm cân/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+  expect(await screen.findByText("Đã lưu.", {}, SLOW)).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toEqual([
+    expect.objectContaining({ ...PROFILE, goal: "lose", ratePctPerWeek: expect.any(Number) }),
+  ]);
+  // Equipment is Phòng tập's: Mục tiêu never sends it.
+  expect(bodiesOf(fetchMock, "PUT", "/api/equipment")).toHaveLength(0);
+  cleanup();
+
+  renderAt("/cai-dat#phong-tap");
+  const gym = within(await screen.findByRole("region", { name: "Phòng tập" }, SLOW));
+  for (const name of ["Lưu", "Chọn tất cả (phòng gym đủ máy)"])
     expect(screen.getByRole("button", { name }), name).toHaveClass("rounded-full");
-  expect(screen.getByRole("button", { name: "Chọn tất cả (phòng gym đủ máy)" })).toHaveClass(
+  expect(gym.getByRole("button", { name: "Chọn tất cả (phòng gym đủ máy)" })).toHaveClass(
     "min-h-11",
   );
+});
+
+it("opens the plan page from #ke-hoach, the link on Hôm nay", async () => {
+  signIn();
+  mockSettings();
+  renderAt("/cai-dat#ke-hoach");
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Kế hoạch “nếu… thì…”" }, SLOW),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Kế hoạch “nếu… thì…”" })).toHaveAttribute(
+    "id",
+    "ke-hoach",
+  );
+  expect(screen.queryByRole("region", { name: "Hồ sơ" })).toBeNull();
 });
 
 it("pins Lưu to the bottom once something changed, and says why it is off", async () => {
   signIn();
   mockSettings();
-  renderAt("/cai-dat");
+  renderAt("/cai-dat#phong-tap");
   const save = await screen.findByRole("button", { name: "Lưu" }, SLOW);
   const bar = save.parentElement as HTMLElement;
   expect(bar.className).not.toContain("sticky");
@@ -295,29 +304,4 @@ it("pins Lưu to the bottom once something changed, and says why it is off", asy
   expect(within(bar).getByRole("status")).toHaveTextContent(
     "Chọn ít nhất một dụng cụ ở Phòng tập để lưu.",
   );
-});
-
-it("scrolls to the plan again once Hồ sơ's weight has loaded", async () => {
-  signIn();
-  const scrolled: { id: string; weightShown: boolean }[] = [];
-  Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
-    scrolled.push({ id: this.id, weightShown: screen.queryByText("70,4 kg") !== null });
-  });
-  const fetchMock = mockSettings();
-  let answer = () => {};
-  const held = new Promise<void>((r) => {
-    answer = r;
-  });
-  const reply = fetchMock.getMockImplementation()!;
-  fetchMock.mockImplementation(async (input, init) => {
-    if (String(input) === "/api/targets/today") await held;
-    return reply(input, init);
-  });
-  renderAt("/cai-dat#ke-hoach");
-  await screen.findByRole("button", { name: "Lưu" }, SLOW);
-  answer();
-  await screen.findByText("70,4 kg");
-  await waitFor(() => expect(scrolled.at(-1)).toEqual({ id: "ke-hoach", weightShown: true }));
-  // @ts-expect-error jsdom has no scrollIntoView; drop the stub.
-  delete Element.prototype.scrollIntoView;
 });

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
 
@@ -43,7 +43,7 @@ async function openSection() {
 it("saves the if-then plan", async () => {
   signIn();
   const fetchMock = mockSettings();
-  const { container } = renderAt("/cai-dat");
+  const { container } = renderAt("/cai-dat#ke-hoach");
   const section = await openSection();
   expect(section.id).toBe("ke-hoach");
   expect(container.querySelector("#ke-hoach")).toBe(section);
@@ -87,7 +87,7 @@ it("fills the pairs from the saved plan and clears a pair sent empty", async () 
     action: { ifText: "6:30 gửi xe xong", thenText: "vào tập ngay" },
     coping: { ifText: "tan làm muộn", thenText: "tập 25 phút" },
   });
-  renderAt("/cai-dat");
+  renderAt("/cai-dat#ke-hoach");
   await openSection();
   const action = within(screen.getByRole("group", { name: "Kế hoạch chính" }));
   const coping = within(screen.getByRole("group", { name: "Dự phòng" }));
@@ -108,7 +108,7 @@ it("fills the pairs from the saved plan and clears a pair sent empty", async () 
 it("clears a stale message on edit and takes newer server data into untouched fields", async () => {
   signIn();
   mockSettings();
-  const { queryClient } = renderAt("/cai-dat");
+  const { queryClient } = renderAt("/cai-dat#ke-hoach");
   await openSection();
   const action = within(screen.getByRole("group", { name: "Kế hoạch chính" }));
   const coping = within(screen.getByRole("group", { name: "Dự phòng" }));
@@ -135,36 +135,6 @@ it("clears a stale message on edit and takes newer server data into untouched fi
   expect(action.getByLabelText("Nếu")).toHaveValue("tan làm muộn");
 });
 
-it("scrolls to the plan once the settings form above it has loaded", async () => {
-  signIn();
-  const scrolled: { id: string; formShown: boolean }[] = [];
-  const scrollIntoView = vi.fn(function (this: Element) {
-    scrolled.push({
-      id: this.id,
-      formShown: screen.queryByRole("button", { name: "Lưu" }) !== null,
-    });
-  });
-  Element.prototype.scrollIntoView = scrollIntoView;
-  const fetchMock = mockSettings();
-  // Equipment answers late, as it is never cached when arriving from Hôm nay.
-  let answer = () => {};
-  const held = new Promise<void>((r) => {
-    answer = r;
-  });
-  const reply = fetchMock.getMockImplementation()!;
-  fetchMock.mockImplementation(async (input, init) => {
-    if (String(input) === "/api/equipment") await held;
-    return reply(input, init);
-  });
-  renderAt("/cai-dat#ke-hoach");
-  await openSection();
-  answer();
-  await screen.findByRole("button", { name: "Lưu" });
-  await waitFor(() => expect(scrolled.at(-1)).toEqual({ id: "ke-hoach", formShown: true }));
-  // @ts-expect-error jsdom has no scrollIntoView; drop the stub.
-  delete Element.prototype.scrollIntoView;
-});
-
 it("explains the plan and reports a refused save", async () => {
   signIn();
   mockFetch({
@@ -176,7 +146,7 @@ it("explains the plan and reports a refused save", async () => {
         ? [422, { error: "invalid", message: "Mỗi vế dài 1–120 ký tự" }]
         : [200, NO_PLANS],
   });
-  renderAt("/cai-dat");
+  renderAt("/cai-dat#ke-hoach");
   const section = within(await openSection());
   const action = within(screen.getByRole("group", { name: "Kế hoạch chính" }));
   fireEvent.change(action.getByLabelText("Nếu"), { target: { value: "a" } });
@@ -199,10 +169,10 @@ it("tells the user when the plan cannot be loaded", async () => {
     "/api/equipment": [200, { equipmentIds: ["barbell"] }],
     "/api/plans": [500, { error: "internal" }],
   });
-  renderAt("/cai-dat");
+  renderAt("/cai-dat#ke-hoach");
   expect(
     await screen.findByText("Không tải được kế hoạch. Cần mạng để đổi kế hoạch."),
   ).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Lưu kế hoạch" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Lưu" })).toBeInTheDocument();
+  // The plan page holds the plan only: no other form to save here.
 });

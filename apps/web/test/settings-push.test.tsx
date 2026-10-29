@@ -328,7 +328,7 @@ it("explains how to enable reminders where push is unavailable", async () => {
   });
   renderAt("/cai-dat");
   expect(await screen.findByRole("region", { name: "Nhắc nhở" })).toBeInTheDocument();
-  await screen.findByRole("button", { name: "Lưu kế hoạch" });
+  await screen.findByRole("region", { name: "Khác" });
   await waitFor(() => expect(calledPaths(fetchMock)).toContain("/api/push/key"));
   answerKey();
   await waitFor(() => expect(screen.queryByRole("region", { name: "Nhắc nhở" })).toBeNull());

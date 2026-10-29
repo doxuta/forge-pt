@@ -399,13 +399,16 @@ it("saves Cài đặt and re-creates the program only when the training days cha
   });
   renderAt("/");
   fireEvent.click(await screen.findByRole("link", { name: "Cài đặt" }));
+  // Lịch tập is a row of Cài đặt: its page has its own Lưu.
+  fireEvent.click(await screen.findByRole("link", { name: /^Lịch tập/ }));
   fireEvent.click(await screen.findByRole("radio", { name: "75 phút" }));
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
   expect(await screen.findByText("Đã lưu.")).toBeInTheDocument();
   expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toEqual([
     expect.objectContaining({ minutesPerSession: 75, daysPerWeek: 4 }),
   ]);
-  expect(bodiesOf(fetchMock, "PUT", "/api/equipment")).toEqual([{ equipmentIds: ["barbell"] }]);
+  // Equipment is Phòng tập's page: Lịch tập leaves it alone.
+  expect(bodiesOf(fetchMock, "PUT", "/api/equipment")).toHaveLength(0);
   expect(bodiesOf(fetchMock, "POST", "/api/program")).toHaveLength(0);
 
   fireEvent.click(
@@ -423,7 +426,7 @@ it("loads Cài đặt again when the network comes back", async () => {
   localStorage.setItem(FLAG, "1");
   onlineManager.setOnline(false);
   mockFetch({}); // every request rejects: offline
-  renderAt("/cai-dat");
+  renderAt("/cai-dat#ho-so");
   expect(await screen.findByText(/Không tải được cài đặt/)).toBeInTheDocument();
   mockFetch({
     "/api/me": [200, { user: OWNER }],
@@ -443,7 +446,7 @@ it("tells a server error apart from a network failure on Cài đặt", async () 
       init?.method === "PUT" ? [500, { error: "internal" }] : [200, { profile: PROFILE }],
     "/api/equipment": [200, { equipmentIds: ["barbell"] }],
   });
-  renderAt("/cai-dat");
+  renderAt("/cai-dat#muc-tieu");
   fireEvent.click(await screen.findByRole("button", { name: "Lưu" }));
   expect(
     await screen.findByText("Không lưu được. Máy chủ đang lỗi, thử lại sau."),
@@ -482,7 +485,7 @@ it("selects every machine without saving Cài đặt or leaving the gym step", a
     "/api/profile": [200, { profile: PROFILE }],
     "/api/equipment": [200, { equipmentIds: ["barbell"] }],
   });
-  renderAt("/cai-dat");
+  renderAt("/cai-dat#phong-tap");
   fireEvent.click(await screen.findByRole("button", { name: "Chọn tất cả (phòng gym đủ máy)" }));
   await new Promise((r) => setTimeout(r, 50));
   expect(screen.queryByText("Đã lưu.")).not.toBeInTheDocument();
@@ -507,12 +510,15 @@ it("has no button inside a form that submits by accident", async () => {
     "/api/profile": [200, { profile: PROFILE }],
     "/api/equipment": [200, { equipmentIds: ["barbell"] }],
   });
-  const { container } = renderAt("/cai-dat");
-  await screen.findByRole("button", { name: "Lưu" });
-  // Every button in a form says what it is: an untyped one submits the form when tapped.
-  expect(container.querySelectorAll("form button:not([type])")).toHaveLength(0);
-  const submits = [...container.querySelectorAll("form button[type=submit]")];
-  expect(submits.map((b) => b.textContent)).toEqual(["Lưu"]);
+  for (const part of ["ho-so", "muc-tieu", "lich-tap", "phong-tap"]) {
+    const { container, unmount } = renderAt(`/cai-dat#${part}`);
+    await screen.findByRole("button", { name: "Lưu" });
+    // Every button in a form says what it is: an untyped one submits the form when tapped.
+    expect(container.querySelectorAll("form button:not([type])"), part).toHaveLength(0);
+    const submits = [...container.querySelectorAll("form button[type=submit]")];
+    expect(submits.map((b) => b.textContent)).toEqual(["Lưu"]);
+    unmount();
+  }
 });
 
 it("refreshes today's targets after a goal change", async () => {
@@ -524,7 +530,7 @@ it("refreshes today's targets after a goal change", async () => {
     "/api/equipment": [200, { equipmentIds: ["barbell"] }],
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  renderAt("/cai-dat", queryClient);
+  renderAt("/cai-dat#muc-tieu", queryClient);
   queryClient.setQueryData(["targets", "today"], { targetKcal: 2360 });
   fireEvent.click(await screen.findByRole("radio", { name: "Giảm cân (giảm mỡ)" }));
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
