@@ -75,7 +75,7 @@ function Settings() {
           equipmentIds={equipmentIds}
           weight={{
             loading: targets.isPending,
-            // `??`, not a type cast: a partial copy in the cache has no trend, never "NaN kg".
+            // A cached copy without these fields reads as "no trend yet", never "undefined kg".
             trendKg: targets.data?.trendKg ?? null,
             weighIn: targets.data?.weighIn ?? null,
           }}

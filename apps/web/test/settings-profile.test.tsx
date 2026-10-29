@@ -52,8 +52,12 @@ function mockSettings(targets: [number, unknown] = [200, TARGETS]) {
   });
 }
 
+// Cài đặt is a long form: under a busy `pnpm -r test` one run of the first test below passed the
+// 1 s default of a find. Waits on its renders get more room; nothing here waits on a real timer.
+const SLOW = { timeout: 3000 };
+
 async function profileSection() {
-  return within((await screen.findByRole("region", { name: "Hồ sơ" })) as HTMLElement);
+  return within((await screen.findByRole("region", { name: "Hồ sơ" }, SLOW)) as HTMLElement);
 }
 
 const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
@@ -75,15 +79,16 @@ it("fills Hồ sơ from the profile and saves the edits with the rest of the for
   type(hoSo.getByRole("textbox", { name: "Chiều cao (cm)" }), "175");
   fireEvent.click(hoSo.getByRole("radio", { name: "Vận động vừa" }));
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
-  expect(await screen.findByText("Đã lưu.")).toBeInTheDocument();
+  expect(await screen.findByText("Đã lưu.", {}, SLOW)).toBeInTheDocument();
 
   // Weight, waist, neck and level go back as they were.
   expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toEqual([
     { ...PROFILE, sex: "female", birthYear: 1990, heightCm: 175, jobActivity: "moderate" },
   ]);
   // The server may have restarted the target from the new body: today's targets are asked again.
-  await waitFor(() =>
-    expect(calledPaths(fetchMock).filter((p) => p === "/api/targets/today")).toHaveLength(2),
+  await waitFor(
+    () => expect(calledPaths(fetchMock).filter((p) => p === "/api/targets/today")).toHaveLength(2),
+    SLOW,
   );
 
   // An edit after saving makes "Đã lưu." stale.
@@ -109,7 +114,7 @@ it("refuses a birth year or height the targets cannot use, in Vietnamese, and se
 
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
   expect(
-    await screen.findByText("Chưa lưu. Kiểm tra lại Năm sinh và Chiều cao ở mục Hồ sơ."),
+    await screen.findByText("Chưa lưu. Kiểm tra lại Năm sinh và Chiều cao ở mục Hồ sơ.", {}, SLOW),
   ).toBeInTheDocument();
   expect(year).toHaveFocus();
   expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toHaveLength(0);
@@ -123,7 +128,7 @@ it("refuses a birth year or height the targets cannot use, in Vietnamese, and se
   expect(hoSo.queryByText(YEAR_ERROR)).toBeNull();
   expect(hoSo.queryByText("Nhập số từ 100 đến 250")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
-  expect(await screen.findByText("Đã lưu.")).toBeInTheDocument();
+  expect(await screen.findByText("Đã lưu.", {}, SLOW)).toBeInTheDocument();
   expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toEqual([
     expect.objectContaining({ birthYear: 1996, heightCm: 172.5 }),
   ]);
@@ -175,7 +180,7 @@ it("groups Cài đặt into titled sections, with other screens and Đăng xuấ
   signIn();
   mockSettings();
   renderAt("/cai-dat");
-  await screen.findByRole("button", { name: "Lưu" });
+  await screen.findByRole("button", { name: "Lưu" }, SLOW);
   expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
     "Hồ sơ",
     "Mục tiêu",
@@ -206,7 +211,7 @@ it("pins Lưu to the bottom once something changed, and says why it is off", asy
   signIn();
   mockSettings();
   renderAt("/cai-dat");
-  const save = await screen.findByRole("button", { name: "Lưu" });
+  const save = await screen.findByRole("button", { name: "Lưu" }, SLOW);
   const bar = save.parentElement as HTMLElement;
   expect(bar.className).not.toContain("sticky");
   const gym = within(screen.getByRole("region", { name: "Phòng tập" }));
@@ -235,7 +240,7 @@ it("scrolls to the plan again once Hồ sơ's weight has loaded", async () => {
     return reply(input, init);
   });
   renderAt("/cai-dat#ke-hoach");
-  await screen.findByRole("button", { name: "Lưu" });
+  await screen.findByRole("button", { name: "Lưu" }, SLOW);
   answer();
   await screen.findByText("70,4 kg");
   await waitFor(() => expect(scrolled.at(-1)).toEqual({ id: "ke-hoach", weightShown: true }));
