@@ -760,7 +760,11 @@ export function SessionPlayer({
         <Page key={viewItem.itemKey}>
           <Navbar
             transparent
-            title={<span aria-hidden="true">{viewView.ex?.nameVi ?? viewView.exerciseId}</span>}
+            title={
+              <span aria-hidden="true" className="block max-w-[46vw] truncate">
+                {viewView.ex?.nameVi ?? viewView.exerciseId}
+              </span>
+            }
             left={<BackLink fallback={() => onBai(undefined, true)} />}
             right={
               live && (
