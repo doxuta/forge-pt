@@ -1,4 +1,5 @@
 import { EQUIPMENT } from "@forge/content";
+import { formatNumberVi, type WeighIn } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, List } from "konsta/react";
@@ -29,6 +30,7 @@ import {
 } from "../components/settings/ProfileFields.tsx";
 import { ReminderSettings } from "../components/settings/ReminderSettings.tsx";
 import { TabPage } from "../components/TabPage.tsx";
+import { targetsQueryOptions } from "../components/TargetCard.tsx";
 import { GlassButton, IconTile, Section, type TileColour } from "../components/ui.tsx";
 import { deadLetterCount } from "../data/outbox.ts";
 import { failureText, postJson, putJson } from "../lib/api.ts";
@@ -146,8 +148,18 @@ function FormPage({ part }: { part: FormPart }) {
   const equipment = useQuery(equipmentQueryOptions);
   const saved = profile.data?.profile;
   const equipmentIds = equipment.data?.equipmentIds;
-  if (saved && equipmentIds)
-    return <SettingsForm part={part} profile={saved} equipmentIds={equipmentIds} />;
+  // Hồ sơ shows the weight now: the last weigh-in once there is one, the start weight before.
+  const targets = useQuery({ ...targetsQueryOptions, enabled: part === "ho-so" && saved != null });
+  const waiting = part === "ho-so" && targets.isLoading;
+  if (saved && equipmentIds && !waiting)
+    return (
+      <SettingsForm
+        part={part}
+        profile={saved}
+        equipmentIds={equipmentIds}
+        lastWeighIn={targets.data?.lastWeighIn ?? null}
+      />
+    );
   return (
     <TabPage title={PAGES[part].title} back>
       <UnsyncedNotice />
@@ -259,13 +271,19 @@ function SettingsForm({
   part,
   profile,
   equipmentIds,
+  lastWeighIn,
 }: {
   part: FormPart;
   profile: Profile;
   equipmentIds: string[];
+  /** The last weigh-in, which Hồ sơ's weight field shows and restarts from when changed. */
+  lastWeighIn: WeighIn | null;
 }) {
   const queryClient = useQueryClient();
-  const [body, setBody] = useState<BodyText>(() => bodyText(profile));
+  const [body, setBody] = useState<BodyText>(() => ({
+    ...bodyText(profile),
+    ...(lastWeighIn ? { weight: formatNumberVi(lastWeighIn.kg) } : {}),
+  }));
   const [goal, setGoal] = useState<GoalValue>({
     goal: profile.goal,
     ratePctPerWeek: profile.ratePctPerWeek,
@@ -298,7 +316,7 @@ function SettingsForm({
         [
           ["Năm sinh", BIRTH_YEAR_ID],
           ["Chiều cao", HEIGHT_ID],
-          ["Cân nặng lúc bắt đầu", WEIGHT_ID],
+          ["Cân nặng hiện tại", WEIGHT_ID],
         ] as const
       ).find(([label]) => bad.includes(label));
       if (field) document.getElementById(field[1])?.focus();
@@ -309,13 +327,19 @@ function SettingsForm({
       // PUT /api/profile replaces the whole row; the server strips userId/updatedAt. Each page
       // edits its own fields only; the rest go back as saved. Waist and neck stay as they were:
       // they follow the waist log. The start weight is Hồ sơ's; the weigh-ins are never touched.
+      // One weight, as the user sees it. Before any weigh-in it is the profile's start weight
+      // (the server restarts the target from it). After, the start weight stays history and a
+      // new number becomes today's weigh-in that the average, BMI and target restart from.
+      const restartKg = lastWeighIn && parsed.weightKg !== lastWeighIn.kg ? parsed.weightKg : null;
       const saved = await putJson<{ profile: Profile }>("/api/profile", {
         ...profile,
         ...parsed,
+        ...(lastWeighIn ? { weightKg: profile.weightKg } : {}),
         ...goal,
         ...schedule,
         gymHasAc: gym.gymHasAc,
       });
+      if (restartKg !== null) await postJson("/api/weigh-ins", { kg: restartKg, restart: true });
       const savedGym =
         part === "phong-tap"
           ? await putJson<{ equipmentIds: string[] }>("/api/equipment", {

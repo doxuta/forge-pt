@@ -371,6 +371,30 @@ describe("POST /api/weigh-ins", () => {
     expect((await targets(await u.get(TODAY))).weighIn?.status).toBe("confirmed");
   });
 
+  it("restarts the average and the target from a weight stated in Hồ sơ, even a small change", async () => {
+    const near70 = { ...USER_A, weightKg: 70 };
+    const { db, u } = await member(START, near70);
+    await db.insert(weighIns).values(
+      [70.2, 69.8, 70, 69.6, 69.9, 69.7].map((kg, i) => ({
+        userId: u.userId,
+        day: addDays("2026-10-27", i),
+        kg,
+        status: "ok" as const,
+      })),
+    );
+    // 68 kg is within the outlier band: as a plain weigh-in it would only nudge the average.
+    const res = (await (
+      await u.post("/api/weigh-ins", { kg: 68, restart: true })
+    ).json()) as WeighInRes;
+    expect(res.weighIn).toEqual({ day: "2026-11-02", kg: 68, status: "confirmed" });
+    const after = await targets(await u.get(TODAY));
+    expect(after.trendKg).toBe(68);
+    const fresh = await targets(
+      await (await member(START, { ...near70, weightKg: 68 })).u.get(TODAY),
+    );
+    expect(after.targetKcal).toBe(fresh.targetKcal);
+  });
+
   it("restarts a formula-only target from a jump the user confirms, and shows the number typed", async () => {
     // The owner's case: six weigh-ins near 70 kg, then 56 kg confirmed as real.
     const near70 = { ...USER_A, weightKg: 70 };

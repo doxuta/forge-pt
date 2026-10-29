@@ -50,7 +50,7 @@ export function readBody(t: BodyText): { body: Body | null; bad: string[] } {
     !sex && "Giới tính",
     birthYear === null && "Năm sinh",
     heightCm === null && "Chiều cao",
-    weightKg === null && "Cân nặng lúc bắt đầu",
+    weightKg === null && "Cân nặng hiện tại",
     !jobActivity && "Công việc hằng ngày",
   ].filter((x): x is string => x !== false);
   const body =
@@ -144,7 +144,7 @@ export function ProfileFields({
         {input(
           WEIGHT_ID,
           "weight",
-          "Cân nặng lúc bắt đầu (kg)",
+          "Cân nặng hiện tại (kg)",
           parseStartKg(value.weight) !== null,
           WEIGHT_ERROR,
           { inputMode: "decimal", autoComplete: "off", info: START_WEIGHT_NOTE },
@@ -161,6 +161,6 @@ export function ProfileFields({
   );
 }
 
-/** How the start weight differs from the daily weigh-ins, in one line under its field. */
+/** What saving a new number here does, in one line under the field. */
 export const START_WEIGHT_NOTE =
-  "Số cân lúc bạn mới bắt đầu dùng Forge, chỉ để tính lúc đầu. Cân hằng ngày thì ghi ở Hôm nay, ô này không đổi theo.";
+  "Số cân mới nhất của bạn. Đổi số này rồi lưu thì Forge tính lại từ số mới: cân nặng trung bình, BMI và calo mỗi ngày.";

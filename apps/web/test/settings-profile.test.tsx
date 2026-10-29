@@ -56,6 +56,10 @@ function mockSettings(targets: [number, unknown] = [200, TARGETS], profile = PRO
         : [200, { profile }],
     "/api/equipment": [200, { equipmentIds: ["barbell"] }],
     "/api/targets/today": targets,
+    "/api/weigh-ins": (init) => [
+      200,
+      { weighIn: { day: "2026-10-30", ...JSON.parse(String(init?.body)), status: "confirmed" } },
+    ],
   });
 }
 
@@ -82,7 +86,8 @@ it("fills Hồ sơ from the profile and saves the edits with the rest of the for
   expect(hoSo.getByRole("textbox", { name: "Năm sinh" })).toHaveValue("1996");
   expect(hoSo.getByRole("textbox", { name: "Chiều cao (cm)" })).toHaveValue("172,5");
   expect(hoSo.getByRole("radio", { name: "Ngồi nhiều" })).toBeChecked();
-  expect(hoSo.getByRole("textbox", { name: "Cân nặng lúc bắt đầu (kg)" })).toHaveValue("70");
+  // The weight now: the last weigh-in (70,2 on 28/10), not the 70 kg typed at the start.
+  expect(hoSo.getByRole("textbox", { name: "Cân nặng hiện tại (kg)" })).toHaveValue("70,2");
 
   fireEvent.click(hoSo.getByRole("radio", { name: "Nữ" }));
   type(hoSo.getByRole("textbox", { name: "Năm sinh" }), "1990");
@@ -95,6 +100,8 @@ it("fills Hồ sơ from the profile and saves the edits with the rest of the for
   expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toEqual([
     { ...PROFILE, sex: "female", birthYear: 1990, heightCm: 175, jobActivity: "moderate" },
   ]);
+  // The weight was left alone: no weigh-in.
+  expect(bodiesOf(fetchMock, "POST", "/api/weigh-ins")).toHaveLength(0);
 
   // An edit after saving makes "Đã lưu." stale.
   type(hoSo.getByRole("textbox", { name: "Năm sinh" }), "1991");
@@ -139,20 +146,19 @@ it("refuses a birth year or height the targets cannot use, in Vietnamese, and se
   ]);
 });
 
-it("edits the start weight with a decimal comma, apart from the weigh-ins", async () => {
+it("edits the weight with a decimal comma before any weigh-in: the start weight itself", async () => {
   signIn();
   // Two decimals, as the column keeps: a Lưu that leaves the field alone sends the same number.
-  const fetchMock = mockSettings([200, TARGETS], { ...PROFILE, weightKg: 62.25 });
+  const fetchMock = mockSettings([200, { ...TARGETS, lastWeighIn: null, weighIn: null }], {
+    ...PROFILE,
+    weightKg: 62.25,
+  });
   renderAt("/cai-dat#ho-so");
   const hoSo = await profileSection();
-  const weight = hoSo.getByRole("textbox", { name: "Cân nặng lúc bắt đầu (kg)" });
+  const weight = hoSo.getByRole("textbox", { name: "Cân nặng hiện tại (kg)" });
   expect(weight).toHaveValue("62,25");
-  // One line says which number is which.
-  expect(
-    hoSo.getByText(
-      "Số cân lúc bạn mới bắt đầu dùng Forge, chỉ để tính lúc đầu. Cân hằng ngày thì ghi ở Hôm nay, ô này không đổi theo.",
-    ),
-  ).toBeInTheDocument();
+  // One line says what saving a new number does.
+  expect(hoSo.getByText(START_WEIGHT_NOTE)).toBeInTheDocument();
 
   type(hoSo.getByRole("textbox", { name: "Chiều cao (cm)" }), "173");
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
@@ -164,11 +170,11 @@ it("edits the start weight with a decimal comma, apart from the weigh-ins", asyn
   // Onboarding's range and wording; nothing is sent, and the field takes the focus.
   type(weight, "300");
   expect(hoSo.getByText("Nhập số kg từ 30 đến 250, ví dụ 62,5")).toBeInTheDocument();
-  // The line telling the two weights apart stays under the error.
+  // The line saying what the number does stays under the error.
   expect(hoSo.getByText(START_WEIGHT_NOTE)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
   expect(
-    await screen.findByText("Chưa lưu. Kiểm tra lại Cân nặng lúc bắt đầu ở mục Hồ sơ.", {}, SLOW),
+    await screen.findByText("Chưa lưu. Kiểm tra lại Cân nặng hiện tại ở mục Hồ sơ.", {}, SLOW),
   ).toBeInTheDocument();
   expect(weight).toHaveFocus();
 
@@ -179,16 +185,30 @@ it("edits the start weight with a decimal comma, apart from the weigh-ins", asyn
     { ...PROFILE, heightCm: 173, weightKg: 62.25 },
     { ...PROFILE, heightCm: 173, weightKg: 68.6 },
   ]);
-  // Never a weigh-in: the daily weights stay as they were.
+  // No weigh-in yet: the start weight is the weight, and the server restarts the target from it.
   expect(bodiesOf(fetchMock, "POST", "/api/weigh-ins")).toHaveLength(0);
 });
 
-it("keeps the daily weigh-ins out of Hồ sơ: only the start weight lives there", async () => {
+it("restarts everything from a new weight typed in Hồ sơ once weigh-ins exist", async () => {
+  signIn();
+  const fetchMock = mockSettings();
+  renderAt("/cai-dat#ho-so");
+  const hoSo = await profileSection();
+  type(hoSo.getByRole("textbox", { name: "Cân nặng hiện tại (kg)" }), "56");
+  fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+  expect(await screen.findByText("Đã lưu.", {}, SLOW)).toBeInTheDocument();
+  // The start weight stays history; 56 kg becomes today's weigh-in the average, BMI and calories
+  // restart from, so Hôm nay and Tiến độ change with it.
+  expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toEqual([PROFILE]);
+  expect(bodiesOf(fetchMock, "POST", "/api/weigh-ins")).toEqual([{ kg: 56, restart: true }]);
+});
+
+it("shows one weight in Hồ sơ: no second weigh-in block beside it", async () => {
   signIn();
   mockSettings();
   renderAt("/cai-dat#ho-so");
   const hoSo = await profileSection();
-  expect(hoSo.getByRole("textbox", { name: "Cân nặng lúc bắt đầu (kg)" })).toHaveValue("70");
+  expect(hoSo.getByRole("textbox", { name: "Cân nặng hiện tại (kg)" })).toHaveValue("70,2");
   // Two numbers called "cân nặng" on one page read as a contradiction; the daily ones are on Hôm nay.
   expect(screen.queryByText("Cân nặng trung bình")).toBeNull();
   expect(screen.queryByText(/Lần cân/)).toBeNull();
@@ -202,7 +222,7 @@ it("shows the start weight while offline", async () => {
   const fetchMock = mockSettings();
   renderAt("/cai-dat#ho-so");
   const hoSo = await profileSection();
-  expect(hoSo.getByRole("textbox", { name: "Cân nặng lúc bắt đầu (kg)" })).toHaveValue("70");
+  expect(hoSo.getByRole("textbox", { name: "Cân nặng hiện tại (kg)" })).toHaveValue("70");
   expect(hoSo.queryByText("Đang tải…")).toBeNull();
   expect(calledPaths(fetchMock)).not.toContain("/api/targets/today");
 });

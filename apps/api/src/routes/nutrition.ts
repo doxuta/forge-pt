@@ -24,6 +24,9 @@ const cmMessage = "Vòng eo phải từ 10 đến 300 cm";
 const weighInBody = z.object({
   kg: z.number({ error: kgMessage }).min(30, kgMessage).max(250, kgMessage),
   confirm: z.boolean().optional(),
+  // Hồ sơ's "Cân nặng hiện tại": the user states their weight now, so the average restarts from
+  // it even when the change is too small to look like a jump.
+  restart: z.boolean().optional(),
 });
 const waistBody = z.object({
   cm: z.number({ error: cmMessage }).min(10, cmMessage).max(300, cmMessage),
@@ -60,8 +63,14 @@ export function nutritionRoutes(deps: AppDeps) {
       const at = now();
       const day = localDate(at);
       const refKg = outlierRef(all, day, profile.weightKg);
-      const { kg, confirm } = body.data;
-      const status = isOutlier(kg, refKg) ? (confirm ? "confirmed" : "excluded") : "ok";
+      const { kg, confirm, restart } = body.data;
+      const status = restart
+        ? "confirmed"
+        : isOutlier(kg, refKg)
+          ? confirm
+            ? "confirmed"
+            : "excluded"
+          : "ok";
       const wasConfirmed = all.some((w) => w.day === day && w.status === "confirmed");
       // One transaction: a confirmed jump (or an edit of one) restarts the target from the new
       // weight like a body edit, and a weigh-in saved without it would never be noticed again.
