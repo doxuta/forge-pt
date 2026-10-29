@@ -572,4 +572,61 @@ describe("audit regressions (training wiring)", () => {
     clock.now = new Date(thisMonday + 9 * DAY); // week 13: 6 hard weeks (7-12) since the deload
     expect((await next()).plan.reasons.map((r) => r.ruleId)).toContain("deload.scheduled");
   });
+
+  it("CODE-8: a 'reduce' planned in a session abandoned before any set does not move the ladder to 'swap'", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    const bench = "barbell-bench-press";
+    const flat = sets(bench, 80, 8, 2);
+    const ua = plan("upper_a", [ex("upper_a:0", bench, 80, [6, 10], 2, "main")]);
+    const ub = plan("upper_b", [ex("upper_b:1", bench, 80)]);
+    const cycle = async (startMs: number) => {
+      const day = (n: number) => new Date(startMs + n * DAY);
+      for (const [d, p, logs] of [
+        [0, ua, flat],
+        [1, plan("lower_a"), []],
+        [4, ub, flat],
+        [5, plan("lower_b"), []],
+        [9, ua, flat],
+        [10, plan("lower_a"), []],
+        [15, ub, flat],
+        [16, plan("lower_b"), []],
+      ] as const)
+        await seed(db, u.userId, programId, day(d), p, [...logs]);
+    };
+    const t0 = clock.now.getTime() - 16.5 * DAY;
+    await db
+      .update(programs)
+      .set({ startedAt: new Date(t0 - HOUR) })
+      .where(eq(programs.id, programId));
+    await cycle(t0);
+    const first = await next();
+    expect(find(first.plan, "upper_a:0").reasons).toContainEqual({
+      ruleId: "stall.detected",
+      params: { step: "reduce" },
+    });
+    // The lifter opens that session and abandons it before any set: the reduce never happened.
+    const id = crypto.randomUUID();
+    await db.insert(sessions).values({
+      id,
+      userId: u.userId,
+      programId,
+      templateKey: "ul4",
+      slotKey: "upper_a",
+      status: "abandoned",
+      plan: first.plan,
+      startedAt: clock.now,
+      finishedAt: null,
+      deload: false,
+    });
+    // Two more flat ul4 cycles at the same 80 kg (the load was never cut).
+    const t1 = clock.now.getTime() + DAY;
+    await cycle(t1);
+    clock.now = new Date(t1 + 16.5 * DAY);
+    const again = await next();
+    expect(again.slotKey).toBe("upper_a");
+    expect(find(again.plan, "upper_a:0").reasons).toContainEqual({
+      ruleId: "stall.detected",
+      params: { step: "reduce" },
+    });
+  });
 });

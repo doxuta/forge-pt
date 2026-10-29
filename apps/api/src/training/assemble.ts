@@ -259,11 +259,18 @@ export async function loadEngineInputs(
 
   // Stall window per main item: e1RM points of the item's current exercise.
   const lastDeload = all.filter(isDeload).at(-1);
+  // Only a step the lifter carried out counts: a planned reduce in a session abandoned before any
+  // working set of that exercise never happened (audit CODE-8).
   const stallHistory = (itemKey: string) => {
     let found: { step: string; at: Date } | null = null;
     for (const s of all)
       for (const e of s.plan.exercises)
-        if (e.itemKey === itemKey)
+        if (
+          e.itemKey === itemKey &&
+          s.logs.some(
+            (l) => !l.isWarmup && (l.exerciseId === e.exerciseId || l.swappedFrom === e.exerciseId),
+          )
+        )
           for (const r of e.reasons)
             if (r.ruleId === "stall.detected")
               found = { step: String(r.params?.step), at: s.startedAt };
