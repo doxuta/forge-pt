@@ -54,13 +54,14 @@ export function WeighInSheet({ today, onClose }: { today: WeighIn | null; onClos
   }
 
   return (
-    <ModalSheet label="Cân hôm nay" onClose={onClose}>
+    <ModalSheet label="Cân hôm nay" onClose={onClose} focusId="weigh-in-kg">
       <form className="max-h-[85vh] overflow-y-auto" onSubmit={onSubmit} noValidate>
         <h2 className="px-4 pt-6 text-lg font-semibold">Cân hôm nay</h2>
         <p className="px-4 pt-2">
           Cân buổi sáng, sau khi đi vệ sinh và trước khi ăn. Nên cân ít nhất 4 ngày mỗi tuần.
         </p>
-        <List strong inset>
+        {/* Tinted and outlined: a white list on the white sheet showed no field at all. */}
+        <List strong inset outline colors={{ strongBgIos: "bg-bg" }}>
           <ListInput
             inputId="weigh-in-kg"
             label={<label htmlFor="weigh-in-kg">Cân nặng (kg)</label>}
@@ -86,6 +87,7 @@ export function WeighInSheet({ today, onClose }: { today: WeighIn | null; onClos
               <p>{`Số này lệch nhiều so với cân tham chiếu${hidden ? "" : ` (${formatNumberVi(Math.round(farOff.refKg * 10) / 10)} kg)`}. Cân tham chiếu là xu hướng cân; khi chưa có xu hướng thì là trung bình các lần cân trước, hoặc cân trong hồ sơ. Nếu đúng là số trên cân, hãy xác nhận; nếu không, hãy cân lại.`}</p>
               <Button
                 large
+                rounded
                 type="button"
                 className="min-h-11"
                 disabled={busy}
@@ -95,6 +97,7 @@ export function WeighInSheet({ today, onClose }: { today: WeighIn | null; onClos
               </Button>
               <Button
                 large
+                rounded
                 outline
                 type="button"
                 className="min-h-11"
@@ -107,7 +110,7 @@ export function WeighInSheet({ today, onClose }: { today: WeighIn | null; onClos
               </Button>
             </>
           ) : (
-            <Button large type="submit" className="min-h-11" disabled={kg === null || busy}>
+            <Button large rounded type="submit" className="min-h-11" disabled={kg === null || busy}>
               Lưu cân nặng
             </Button>
           )}
@@ -116,7 +119,7 @@ export function WeighInSheet({ today, onClose }: { today: WeighIn | null; onClos
               {error}
             </p>
           )}
-          <Button clear type="button" className="min-h-11" onClick={onClose}>
+          <Button clear rounded type="button" className="min-h-11" onClick={onClose}>
             Đóng
           </Button>
         </Block>

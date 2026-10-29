@@ -93,7 +93,7 @@ export function WhySheet({
               ))}
             </section>
           )}
-          <Button clear onClick={onClose}>
+          <Button clear rounded onClick={onClose}>
             Đóng
           </Button>
         </Block>

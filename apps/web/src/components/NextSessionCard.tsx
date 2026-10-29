@@ -83,7 +83,7 @@ export function ActiveReadError({ onRetry }: { onRetry: () => void }) {
       <p role="alert" className="mb-4">
         Không đọc được buổi đang tập trên máy.
       </p>
-      <Button large onClick={onRetry}>
+      <Button large rounded onClick={onRetry}>
         Thử lại
       </Button>
     </Card>
@@ -379,7 +379,7 @@ function LoadError({ error }: { error: Error }) {
     return (
       <Card raised>
         <p className="mb-4">Chưa có giáo án.</p>
-        <Button large onClick={onCreateProgram} disabled={status === "busy"}>
+        <Button large rounded onClick={onCreateProgram} disabled={status === "busy"}>
           Tạo giáo án
         </Button>
         {typeof status === "object" && (

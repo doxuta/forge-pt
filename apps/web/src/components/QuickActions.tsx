@@ -1,19 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type ComponentType, useId, useState } from "react";
+import { type ComponentType, type ReactNode, useId, useState } from "react";
 import { BallIcon, BookIcon, RulerIcon, ScaleIcon, SignpostIcon, TimerIcon } from "./icons.tsx";
 import { SportLogSheet } from "./SportLogSheet.tsx";
 import { targetsQueryOptions } from "./TargetCard.tsx";
 import { WaistSheet } from "./WaistSheet.tsx";
 import { WeighInSheet } from "./WeighInSheet.tsx";
 
+// Content from the top, so every icon in a row lines up however its label wraps.
 const TILE =
-  "flex min-h-24 w-full flex-col items-center justify-center gap-2 rounded-2xl bg-white p-2 text-center text-[13px] leading-tight font-medium shadow-sm ring-1 ring-black/5 transition-transform active:scale-95";
+  "flex min-h-24 w-full flex-col items-center justify-start gap-2 rounded-2xl bg-white px-2 pt-3 pb-2 text-center text-[13px] leading-tight font-medium shadow-sm ring-1 ring-black/5 transition-transform active:scale-95";
 
 type Icon = ComponentType<{ className?: string }>;
 
 /** Icon on a tinted disc over the label; the label alone names the tile. */
-function Face({ Icon, tint, label }: { Icon: Icon; tint: string; label: string }) {
+function Face({ Icon, tint, label }: { Icon: Icon; tint: string; label: ReactNode }) {
   return (
     <>
       <span className={`flex size-10 items-center justify-center rounded-full ${tint}`}>
@@ -32,10 +33,12 @@ export function QuickActions() {
   // profile check before asking a brand-new user's targets.
   const weighIn = useQuery({ ...targetsQueryOptions, enabled: false }).data?.weighIn ?? null;
   const close = () => setOpen(null);
-  const sheets: [key: "weigh" | "sport" | "waist", label: string, Icon, tint: string][] = [
+  // "hôm nay" never splits across two lines.
+  const today = <span className="whitespace-nowrap">hôm nay</span>;
+  const sheets: [key: "weigh" | "sport" | "waist", label: ReactNode, Icon, tint: string][] = [
     [
       "weigh",
-      weighIn ? "Sửa cân hôm nay" : "Cân hôm nay",
+      weighIn ? <>Sửa cân {today}</> : <>Cân {today}</>,
       ScaleIcon,
       "bg-[#c2410c]/10 text-[#c2410c]",
     ],

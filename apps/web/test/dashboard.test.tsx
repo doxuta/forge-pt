@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { dayLabel, greeting } from "../src/lib/today.ts";
-import { mockFetch, renderAt } from "./utils.tsx";
+import { calledPaths, mockFetch, pathOf, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
 
@@ -131,6 +131,34 @@ it("draws this week's sessions as a ring, full once the target is met", async ()
   }
 });
 
+it("holds the week card's place while the stats load, and drops it on an error", async () => {
+  signIn();
+  const stats = { streakWeeks: 0, thisWeekDone: 1, weekTarget: 3, totalDone: 1, habit: null };
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const fetchMock = mockFetch({ "/api/me": [200, { user: OWNER }], "/api/stats": [200, stats] });
+  const plain = fetchMock.getMockImplementation();
+  fetchMock.mockImplementation(async (input, init) => {
+    if (pathOf(input) === "/api/stats") await gate;
+    return (plain as NonNullable<typeof plain>)(input, init);
+  });
+  const first = renderAt("/");
+  expect(await screen.findByTestId("week-card-placeholder")).toBeInTheDocument();
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  release();
+  expect(await screen.findByRole("progressbar", { name: "Buổi tập tuần này" })).toBeInTheDocument();
+  expect(screen.queryByTestId("week-card-placeholder")).toBeNull();
+  first.unmount();
+
+  const failing = mockFetch({ "/api/me": [200, { user: OWNER }], "/api/stats": [500, {}] });
+  renderAt("/");
+  await waitFor(() => expect(calledPaths(failing)).toContain("/api/stats"));
+  await waitFor(() => expect(screen.queryByTestId("week-card-placeholder")).toBeNull());
+  expect(screen.queryByRole("progressbar")).toBeNull();
+});
+
 it("names the muscles the next session trains, and copes with exercises it does not know", async () => {
   signIn();
   const ids = ["barbell-bench-press", "barbell-row", "lat-pulldown", "barbell-curl"];
@@ -239,16 +267,22 @@ it("opens every quick action from Hôm nay", async () => {
     "href",
     "/thu-vien",
   );
-  const tiles: [tile: string, sheet: string][] = [
-    ["Cân hôm nay", "Cân hôm nay"],
-    ["Ghi thể thao", "Ghi buổi thể thao"],
-    ["Đo vòng eo", "Đo vòng eo"],
+  // A one-number sheet opens on its field (outlined, so it shows on the white sheet).
+  const tiles: [tile: string, sheet: string, field: string | null][] = [
+    ["Cân hôm nay", "Cân hôm nay", "Cân nặng (kg)"],
+    ["Ghi thể thao", "Ghi buổi thể thao", null],
+    ["Đo vòng eo", "Đo vòng eo", "Vòng eo (cm)"],
   ];
-  for (const [tile, sheet] of tiles) {
+  for (const [tile, sheet, field] of tiles) {
     const button = within(quick).getByRole("button", { name: tile });
     expect(button).toHaveAttribute("type", "button");
     fireEvent.click(button);
     const dialog = await screen.findByRole("dialog", { name: sheet });
+    if (field) {
+      const input = within(dialog).getByLabelText(field);
+      expect(input).toHaveFocus();
+      expect(input.closest(".k-list")).toHaveClass("border");
+    } else expect(dialog).toHaveFocus();
     fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   }
@@ -259,7 +293,10 @@ it("opens every quick action from Hôm nay", async () => {
 it("labels the weigh-in tile like the card's button once today's weight is in", async () => {
   await openWithTargets(TARGETS); // weighIn is set
   const quick = await screen.findByRole("region", { name: "Thao tác nhanh" });
-  expect(await within(quick).findByRole("button", { name: "Sửa cân hôm nay" })).toBeInTheDocument();
+  const tile = await within(quick).findByRole("button", { name: "Sửa cân hôm nay" });
+  // Short enough not to split "hôm nay", and its icon on the same line as its neighbours'.
+  expect(within(tile).getByText("hôm nay")).toHaveClass("whitespace-nowrap");
+  for (const t of within(quick).getAllByRole("button")) expect(t).toHaveClass("justify-start");
   fireEvent.click(within(quick).getByRole("button", { name: "Sửa cân hôm nay" }));
   const sheet = await screen.findByRole("dialog", { name: "Cân hôm nay" });
   expect(within(sheet).getByLabelText("Cân nặng (kg)")).toHaveValue("60,4");

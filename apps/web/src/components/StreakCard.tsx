@@ -72,12 +72,36 @@ function WeekRing({ done, target }: { done: number; target: number }) {
   );
 }
 
+/**
+ * Holds the week card's place while /api/stats loads, so the session card below does not jump
+ * down under a thumb aimed at "Bắt đầu". Decorative: no progressbar until there is a number.
+ */
+function WeekCardPlaceholder() {
+  return (
+    <Card raised>
+      <div
+        data-testid="week-card-placeholder"
+        aria-hidden="true"
+        className="flex items-center gap-4"
+      >
+        {/* The ring's empty track: 7 of 64 units, as WeekRing draws it. */}
+        <div className="size-16 shrink-0 rounded-full border-[7px] border-accent/15" />
+        <div className="flex-1 space-y-2.5 motion-safe:animate-pulse">
+          <div className="h-4 w-40 rounded-full bg-black/10" />
+          <div className="h-3.5 w-52 max-w-full rounded-full bg-black/5" />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 /** Weekly streak on Hôm nay. Online only: offline or on any error it shows nothing. */
 export function StreakCard() {
   const online = useOnline();
-  const { data, isError } = useQuery(statsQueryOptions);
+  const { data, isError, isPending } = useQuery(statsQueryOptions);
   const [whyOpen, setWhyOpen] = useState(false);
-  if (!online || isError || !data) return null;
+  if (!online || isError) return null;
+  if (isPending) return <WeekCardPlaceholder />;
   const habit = data.habit?.expectedToday ? data.habit : null;
   // Always positive: a broken streak is simply not mentioned.
   return (
