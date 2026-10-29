@@ -1,6 +1,6 @@
 import type { CheckinStatus, IntakeAnswer, TodayTargets } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Block, Button } from "konsta/react";
+import { Button, Card } from "konsta/react";
 import { useState } from "react";
 import { ApiError, failureText, postJson, putJson } from "../lib/api.ts";
 import { LINK_BUTTON } from "../lib/classes.ts";
@@ -90,11 +90,11 @@ export function CheckinBlock() {
   const thanks = "Cảm ơn bạn đã cho biết.";
   const raised = !!weekChange && !weekChange.undone && weekChange.toKcal > weekChange.fromKcal;
 
-  // The sheet sits outside the Block: Konsta's Block is "z-10 relative", which would trap the
-  // sheet's z-40 under the later Blocks of Tuần này.
+  // The sheet sits outside the card: a Konsta Block is "z-10 relative", which would trap the
+  // sheet's z-40 under later Blocks, so no sheet ever goes inside one.
   return (
     <>
-      <Block>
+      <Card raised>
         <section aria-label="Calo tuần này" className="space-y-2">
           <h2 className="text-lg font-semibold">Calo tuần này</h2>
           {weekChange &&
@@ -173,7 +173,7 @@ export function CheckinBlock() {
             {hidden ? "Hiện số" : "Ẩn số"}
           </button>
         </section>
-      </Block>
+      </Card>
       <WeeklyNote />
       {whyOpen && <WhySheet reasons={whyReasons(why, hidden)} onClose={() => setWhyOpen(false)} />}
     </>

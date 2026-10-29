@@ -1,6 +1,6 @@
 import { NOTE_HIDDEN, type Reason } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { Block } from "konsta/react";
+import { Card } from "konsta/react";
 import { useState } from "react";
 import { api } from "../lib/api.ts";
 import { LINK_BUTTON } from "../lib/classes.ts";
@@ -27,10 +27,10 @@ export function WeeklyNote() {
   // A failed refresh hides the note too: it may have been written for facts that changed.
   if (isError || !data) return null;
 
-  // The sheet sits outside the Block, as in CheckinBlock (Konsta's Block traps its z-index).
+  // The sheet sits outside the card, as in CheckinBlock (Konsta's Block traps its z-index).
   return (
     <>
-      <Block>
+      <Card raised>
         <section aria-label="Nhận xét tuần" className="space-y-2">
           <h2 className="text-lg font-semibold">Nhận xét tuần</h2>
           <p>{hidden && data.by === "ai" ? NOTE_HIDDEN : data.text}</p>
@@ -38,7 +38,7 @@ export function WeeklyNote() {
             Vì sao?
           </button>
         </section>
-      </Block>
+      </Card>
       {whyOpen && (
         <WhySheet reasons={whyReasons(data.reasons, hidden)} onClose={() => setWhyOpen(false)} />
       )}

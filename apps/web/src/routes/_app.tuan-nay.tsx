@@ -8,7 +8,7 @@ import {
 } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Block } from "konsta/react";
+import { Card } from "konsta/react";
 import { useState } from "react";
 import { CheckinBlock } from "../components/CheckinBlock.tsx";
 import { TabPage } from "../components/TabPage.tsx";
@@ -58,15 +58,15 @@ function Week() {
   return (
     <TabPage title="Kế hoạch tuần">
       {!online ? (
-        <Block>{NEED_NETWORK}</Block>
+        <Card raised>{NEED_NETWORK}</Card>
       ) : (
         <>
           <CheckinBlock />
           {isError ? (
-            <Block>{weekError(error)}</Block>
+            <Card raised>{weekError(error)}</Card>
           ) : data ? (
             <>
-              <Block>
+              <Card raised>
                 <section aria-label="Buổi tập" className="space-y-2">
                   <h2 className="text-lg font-semibold">Buổi tập</h2>
                   {data.deload && (
@@ -98,9 +98,9 @@ function Week() {
                   </ul>
                   <p>{`Giáo án có ${data.templateSlots} buổi mỗi tuần; chuỗi tuần tính đạt từ ${data.weekTarget} buổi.`}</p>
                 </section>
-              </Block>
+              </Card>
               {data.stalls.length > 0 && (
-                <Block>
+                <Card raised>
                   <section aria-label="Bài chính đang chững" className="space-y-2">
                     <h2 className="text-lg font-semibold">Bài chính đang chững</h2>
                     <ul className="space-y-1">
@@ -123,9 +123,9 @@ function Week() {
                       Vì sao bài chững?
                     </button>
                   </section>
-                </Block>
+                </Card>
               )}
-              <Block>
+              <Card raised>
                 <section aria-label="Set mỗi nhóm cơ" className="space-y-2">
                   <h2 className="text-lg font-semibold">Set mỗi nhóm cơ</h2>
                   <ul className="space-y-1">
@@ -140,10 +140,12 @@ function Week() {
                     Vì sao số set này?
                   </button>
                 </section>
-              </Block>
+              </Card>
             </>
           ) : (
-            <Block role="status">Đang tải…</Block>
+            <Card raised role="status">
+              Đang tải…
+            </Card>
           )}
         </>
       )}
