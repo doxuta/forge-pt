@@ -2,6 +2,20 @@ import { api, postJson } from "./api.ts";
 
 const SUBSCRIPTIONS = "/api/push/subscriptions";
 
+/**
+ * iOS answers PushManager calls through a system daemon; when that daemon is down (it crashes at
+ * launch in the iOS 27.0 Simulator) the calls never settle. Give up instead of hanging the screen.
+ */
+export const PUSH_TIMEOUT_MS = 10_000;
+function timed<T>(call: Promise<T>): Promise<T> {
+  return Promise.race([
+    call,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("push service did not answer")), PUSH_TIMEOUT_MS),
+    ),
+  ]);
+}
+
 /** The VAPID public key (base64url, unpadded) as the bytes `subscribe` takes. */
 export function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
   const base64 = base64url
@@ -33,11 +47,11 @@ export async function enablePush(
   reg: ServiceWorkerRegistration,
   key: Uint8Array<ArrayBuffer>,
 ): Promise<void> {
-  const sub = await reg.pushManager
-    .subscribe({ userVisibleOnly: true, applicationServerKey: key })
-    .catch((err: unknown) => {
-      throw new SubscribeError(err);
-    });
+  const sub = await timed(
+    reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }),
+  ).catch((err: unknown) => {
+    throw new SubscribeError(err);
+  });
   try {
     await postJson(SUBSCRIPTIONS, sub.toJSON());
   } catch (err) {
@@ -48,7 +62,7 @@ export async function enablePush(
 
 /** Server first: if the DELETE fails nothing has changed and the user can try again. */
 export async function disablePush(reg: ServiceWorkerRegistration): Promise<void> {
-  const sub = await reg.pushManager.getSubscription();
+  const sub = await timed(reg.pushManager.getSubscription());
   if (!sub) return;
   await api(SUBSCRIPTIONS, { method: "DELETE", body: JSON.stringify({ endpoint: sub.endpoint }) });
   await sub.unsubscribe();
@@ -65,7 +79,7 @@ export async function liveSubscription(
   reg: ServiceWorkerRegistration,
   key: Uint8Array,
 ): Promise<PushSubscription | null> {
-  const sub = await reg.pushManager.getSubscription();
+  const sub = await timed(reg.pushManager.getSubscription());
   if (!sub) return null;
   // ponytail: a subscription without applicationServerKey counts as live; upgrade path: save the
   // key in localStorage at subscribe time and compare against that.
@@ -102,7 +116,7 @@ export async function refreshPush(
 export async function onAppOpen(reg: ServiceWorkerRegistration, w: Window = window): Promise<void> {
   try {
     if (!canPush(w) || Notification.permission !== "granted") return;
-    if (!(await reg.pushManager.getSubscription())) return;
+    if (!(await timed(reg.pushManager.getSubscription()))) return;
     const { publicKey } = await api<{ publicKey: string }>("/api/push/key");
     await refreshPush(reg, publicKey);
   } catch {

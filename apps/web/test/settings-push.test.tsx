@@ -2,7 +2,15 @@ import { explainTopic } from "@forge/content";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
-import { keyBytes, onAppOpen, refreshPush } from "../src/lib/push.ts";
+import {
+  enablePush,
+  keyBytes,
+  liveSubscription,
+  onAppOpen,
+  PUSH_TIMEOUT_MS,
+  refreshPush,
+  SubscribeError,
+} from "../src/lib/push.ts";
 import { bodiesOf, calledPaths, mockFetch, pathOf, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -382,4 +390,24 @@ it("asks for the server key on app open only for a subscribed device", async () 
   // Key request refused (signed out, push off): resolves quietly.
   mockFetch({ "/api/push/key": [401, { error: "unauthorized" }] });
   await expect(onAppOpen(asReg(regWith(makeSub(KEY_BYTES))))).resolves.toBeUndefined();
+});
+
+it("gives up on a push service that never answers instead of hanging", async () => {
+  // The iOS 27.0 Simulator's webpushd crashes at launch, so PushManager calls never settle.
+  vi.useFakeTimers();
+  try {
+    const reg = regWith(null);
+    const never = () => new Promise<never>(() => {});
+    reg.pushManager.getSubscription.mockImplementation(never);
+    reg.pushManager.subscribe.mockImplementation(never);
+    const live = liveSubscription(asReg(reg), KEY_BYTES);
+    const enable = enablePush(asReg(reg), KEY_BYTES);
+    const liveErr = live.catch((e: unknown) => e);
+    const enableErr = enable.catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(PUSH_TIMEOUT_MS);
+    expect(await liveErr).toBeInstanceOf(Error);
+    expect(await enableErr).toBeInstanceOf(SubscribeError);
+  } finally {
+    vi.useRealTimers();
+  }
 });
