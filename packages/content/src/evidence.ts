@@ -687,7 +687,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Cân nặng trung bình gộp nhiều lần cân lại, nên nó cho biết bạn thật sự đang lên hay xuống cân, không nhảy theo từng buổi sáng. " +
       "Cân nặng trung bình của bạn hiện là {trendKg} kg. " +
-      "Lần cân gần nhất là {lastKg} kg: hai số này thường khác nhau, vì số trên cân lên xuống theo nước, muối và bữa ăn. " +
+      "Lần cân gần nhất là {lastKg} kg, khác số trung bình vì số trên cân lên xuống theo nước, muối và bữa ăn mỗi ngày. " +
       "Lần cân {excludedKg} kg chưa được tính vào trung bình, vì số này khác xa các lần cân trước. " +
       "Khi bạn nhập một số khác xa trung bình, Forge hỏi lại; nếu bạn xác nhận số đó là thật, Forge tính trung bình lại từ chính số đó. " +
       "Hai tuần qua, cân nặng trung bình {direction} khoảng {rateKg} kg mỗi tuần. " +
