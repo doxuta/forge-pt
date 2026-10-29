@@ -42,7 +42,9 @@ export function TabPage({
         // Scrolled content never runs under the status bar; zero high where there is no inset.
         <div aria-hidden className="sticky top-0 z-20 h-[var(--k-safe-area-top)] bg-bg" />
       )}
-      <header className={`px-4 pb-1 ${back ? "pt-1" : "pt-4"}`}>
+      {/* pt-5 with the Navbar: Konsta paints its background 16px below the bar, so the title
+          starts under that band, not behind it. */}
+      <header className={`px-4 pb-1 ${back ? "pt-5" : "pt-4"}`}>
         {eyebrow && (
           <p className="text-[13px] font-semibold uppercase tracking-wide text-text/65">
             {eyebrow}
