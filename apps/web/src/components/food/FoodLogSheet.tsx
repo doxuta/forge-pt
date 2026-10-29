@@ -215,7 +215,7 @@ function CandidateRow({
                 </button>
                 <span
                   aria-live="polite"
-                  className="min-w-8 text-center font-rounded text-[17px] font-semibold tabular-nums"
+                  className="min-w-8 text-center text-[17px] font-semibold tabular-nums"
                 >
                   {numberVi(c.quantity)}
                 </span>
@@ -511,10 +511,7 @@ export function FoodLogSheet({
             <>
               {recent.length > 0 && (
                 <section className="pt-2">
-                  <h3
-                    id={recentId}
-                    className="px-4 text-[13px] font-semibold tracking-wide text-text-2 uppercase"
-                  >
+                  <h3 id={recentId} className="px-4 text-[13px] font-semibold text-text-2">
                     Món quen
                   </h3>
                   <ul
@@ -531,7 +528,8 @@ export function FoodLogSheet({
                           className="flex min-h-11 flex-col items-start rounded-2xl bg-kcal/10 px-3.5 py-2 text-left whitespace-nowrap active:scale-95 motion-safe:transition-transform"
                           onClick={() => void log([chip])}
                         >
-                          <span className="text-[15px] font-semibold">{chip.name}</span>{" "}
+                          <span className="text-[15px] font-semibold">{chip.name}</span>
+                          {""}
                           <span className="text-[13px] text-text-2">
                             {chipDetail(chip, hidden)}
                           </span>
@@ -602,7 +600,7 @@ export function FoodLogSheet({
                 Không thấy món?{" "}
                 <button
                   type="button"
-                  className="min-h-11 font-semibold text-ink underline"
+                  className="min-h-11 font-semibold text-ink"
                   onClick={() => setOwn(true)}
                 >
                   Tự nhập

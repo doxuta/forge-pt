@@ -9,7 +9,6 @@ const TABS: [label: string, href: string][] = [
   ["Tuần", "/tuan-nay"],
   ["Tiến độ", "/tien-do"],
   ["Thư viện", "/thu-vien"],
-  ["Cài đặt", "/cai-dat"],
 ];
 
 function signIn() {
@@ -21,7 +20,7 @@ function signIn() {
 
 const tabBar = () => screen.findByRole("navigation", { name: "Các màn chính" });
 
-it("shows the five tabs on each main screen and marks only the current one", async () => {
+it("shows the four tabs on each main screen and marks only the current one", async () => {
   signIn();
   for (const [current, path] of TABS) {
     const { unmount } = renderAt(path);
@@ -32,8 +31,8 @@ it("shows the five tabs on each main screen and marks only the current one", asy
       expect(a).toHaveAccessibleName(a.textContent ?? "");
       if (a.textContent === current) expect(a).toHaveAttribute("aria-current", "page");
       else expect(a).not.toHaveAttribute("aria-current");
-      // The highlight (Konsta's active state) follows the same tab as aria-current.
-      expect(a.classList.contains("k-tabbar-link-active")).toBe(a.textContent === current);
+      // The neutral pill follows the same tab as aria-current.
+      expect(a.classList.contains("bg-fill-3")).toBe(a.textContent === current);
     }
     unmount();
   }
@@ -53,8 +52,13 @@ it("moves between the main screens from the tab bar", async () => {
   expect(within(nav).getByRole("link", { name: "Hôm nay" })).not.toHaveAttribute("aria-current");
 });
 
-it("leaves the tab bar off the workout screen, the rest-timer test page and the login screen", async () => {
+it("leaves the tab bar off Cài đặt, the workout screen, the rest-timer test page and login", async () => {
   signIn();
+  const settings = renderAt("/cai-dat");
+  expect(await screen.findByRole("heading", { level: 1, name: "Cài đặt" })).toBeInTheDocument();
+  expect(screen.queryByRole("navigation")).toBeNull();
+  settings.unmount();
+
   const tap = renderAt(`/tap/${crypto.randomUUID()}`);
   expect(
     await screen.findByRole("heading", { name: "Không có buổi đang tập" }),

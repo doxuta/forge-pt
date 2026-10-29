@@ -163,7 +163,11 @@ function GymTest() {
   ];
 
   return (
-    <TabPage title="Đồng hồ nghỉ" lead="Bấm khi xong một hiệp. Hết giờ nghỉ sẽ có tiếng bíp.">
+    <TabPage
+      title="Đồng hồ nghỉ"
+      back
+      subtitle="Bấm khi xong một hiệp. Hết giờ nghỉ sẽ có tiếng bíp."
+    >
       <Panel className="text-center">
         <RestRing left={left} total={restSec} />
         <p className="mt-2 text-[15px]" aria-live="polite">

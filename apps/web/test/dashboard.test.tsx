@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
-import { dayLabel, greeting } from "../src/lib/today.ts";
+import { dayLabel } from "../src/lib/today.ts";
 import { calledPaths, mockFetch, pathOf, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -85,34 +85,21 @@ async function openWithTargets(targets: TodayTargets) {
 
 const weightCard = () => screen.findByRole("region", { name: "Cân nặng" });
 
-it("names the day and greets by the hour, both in Vietnam time", () => {
-  expect(dayLabel(new Date("2026-10-29T03:00:00Z"))).toBe("Thứ Năm, 29/10");
+it("names the day in Vietnam time", () => {
+  expect(dayLabel(new Date("2026-10-29T03:00:00Z"))).toBe("Thứ Năm, 29 tháng 10");
   // 00:30 on Monday 2 November in Vietnam is still Sunday in UTC.
-  expect(dayLabel(new Date("2026-11-01T17:30:00Z"))).toBe("Thứ Hai, 02/11");
-  expect(dayLabel(new Date("2026-11-01T03:00:00Z"))).toBe("Chủ nhật, 01/11");
-  // h:30 in Vietnam (+07).
-  const at = (h: number) => new Date(Date.UTC(2026, 9, 29, (h + 17) % 24, 30));
-  expect([3, 4, 10, 11, 12, 13, 17, 18, 23].map((h) => greeting(at(h)))).toEqual([
-    "Chào buổi tối",
-    "Chào buổi sáng",
-    "Chào buổi sáng",
-    "Chào buổi trưa",
-    "Chào buổi trưa",
-    "Chào buổi chiều",
-    "Chào buổi chiều",
-    "Chào buổi tối",
-    "Chào buổi tối",
-  ]);
+  expect(dayLabel(new Date("2026-11-01T17:30:00Z"))).toBe("Thứ Hai, 2 tháng 11");
+  expect(dayLabel(new Date("2026-11-01T03:00:00Z"))).toBe("Chủ nhật, 1 tháng 11");
 });
 
-it("heads Hôm nay with the date and a greeting by name", async () => {
+it("heads Hôm nay with the date, no greeting", async () => {
   signIn();
   mockFetch({ "/api/me": [200, { user: OWNER }] });
   renderAt("/");
   expect(await screen.findByRole("heading", { level: 1, name: "Hôm nay" })).toBeInTheDocument();
   const now = new Date();
   expect(screen.getByText(dayLabel(now))).toBeInTheDocument();
-  expect(screen.getByText(`${greeting(now)}, Tài.`)).toBeInTheDocument();
+  expect(screen.queryByText(/Chào buổi/)).not.toBeInTheDocument();
 });
 
 it("draws this week's sessions against the plan, with the streak line as a tick", async () => {
@@ -258,12 +245,8 @@ it("names the muscles the next session trains, and copes with exercises it does 
   let hero = await screen.findByRole("region", { name: "Buổi tiếp theo: Thân trên A" });
   expect(within(hero).getByText("4 bài · khoảng 58 phút")).toBeInTheDocument();
   // Each primary muscle once, in the order the session reaches it.
-  const chips = within(hero).getByRole("list", { name: "Nhóm cơ chính" });
-  expect(
-    within(chips)
-      .getAllByRole("listitem")
-      .map((li) => li.textContent),
-  ).toEqual(["Ngực", "Lưng trên", "Xô", "Tay trước"]);
+  // Plain words in the subtitle, not chips.
+  expect(within(hero).getByText("Ngực, Lưng trên, Xô, Tay trước")).toBeInTheDocument();
   expect(within(hero).getByRole("button", { name: "Bắt đầu" })).toBeInTheDocument();
   first.unmount();
 
@@ -406,64 +389,42 @@ it("hides every number of the nutrition card under Ẩn số, the bar's split to
   expect(within(card).getByTestId("macro-bar").children).toHaveLength(3);
 });
 
-it("opens every quick action from Hôm nay", async () => {
+// The glass "+" in the top bar: Hôm nay's one way in for logging.
+async function openLogMenu() {
+  fireEvent.click(await screen.findByRole("button", { name: "Ghi" }));
+  await screen.findByRole("button", { name: "Huỷ" });
+  return within(document.querySelector("[data-log-menu]") as HTMLElement);
+}
+
+it("opens every log sheet from the + menu in the top bar", async () => {
   signIn();
   mockFetch({ "/api/me": [200, { user: OWNER }] });
   renderAt("/");
-  const quick = await screen.findByRole("region", { name: "Lối tắt" });
-  expect(within(quick).getByRole("link", { name: "Nếu… thì…" })).toHaveAttribute(
-    "href",
-    "/cai-dat#ke-hoach",
-  );
-  expect(within(quick).getByRole("link", { name: "Đồng hồ nghỉ" })).toHaveAttribute(
-    "href",
-    "/thu-nghiem",
-  );
-  // Thư viện is a tab: the six tiles start with logging a meal.
-  expect(within(quick).queryByRole("link", { name: "Thư viện" })).toBeNull();
-  expect(within(quick).getAllByRole("listitem")[0]).toHaveTextContent("Ghi bữa");
+  await screen.findByRole("heading", { level: 1, name: "Hôm nay" });
+  // The old shortcut tiles are gone.
+  expect(screen.queryByRole("region", { name: "Lối tắt" })).toBeNull();
   // A one-number sheet opens on its field (outlined, so it shows on the white sheet).
-  const tiles: [tile: string, sheet: string, field: string | null][] = [
-    ["Ghi bữa", "Ghi bữa ăn", null],
+  const items: [item: string, sheet: string, field: string | null][] = [
+    ["Ghi bữa ăn", "Ghi bữa ăn", null],
     ["Nhập cân nặng", "Nhập cân nặng hôm nay", "Cân nặng (kg)"],
     ["Ghi thể thao", "Ghi buổi thể thao", null],
     ["Đo vòng eo", "Đo vòng eo", "Vòng eo (cm)"],
   ];
-  for (const [tile, sheet, field] of tiles) {
-    const button = within(quick).getByRole("button", { name: tile });
-    expect(button).toHaveAttribute("type", "button");
-    fireEvent.click(button);
+  for (const [item, sheet, field] of items) {
+    const menu = await openLogMenu();
+    fireEvent.click(menu.getByRole("button", { name: item }));
     const dialog = await screen.findByRole("dialog", { name: sheet });
-    if (field) {
-      const input = within(dialog).getByLabelText(field);
-      expect(input).toHaveFocus();
-      expect(input.closest(".k-list")).toHaveClass("border");
-    } else expect(dialog).toHaveFocus();
+    if (field) expect(within(dialog).getByLabelText(field)).toHaveFocus();
+    else expect(dialog).toHaveFocus();
     fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   }
-  for (const el of [
-    ...within(quick).getAllByRole("button"),
-    ...within(quick).getAllByRole("link"),
-  ]) {
-    expect(el.className).toMatch(/min-h-/);
-    // One flex item for the icon, one for the whole label: a label split into several items
-    // stacks its words with the gap. Every tile fills its grid row, so a row shares one height.
-    expect(el.childNodes).toHaveLength(2);
-    expect(el).toHaveClass("h-full");
-  }
 });
 
-it("labels the weigh-in tile like the card's button once today's weight is in", async () => {
+it("labels the weigh-in item like the card's button once today's weight is in", async () => {
   await openWithTargets(TARGETS); // weighIn is set
-  const quick = await screen.findByRole("region", { name: "Lối tắt" });
-  const tile = await within(quick).findByRole("button", { name: "Sửa cân nặng" });
-  // Its icon on the same line as its neighbours', and every tile as tall as its row.
-  for (const t of within(quick).getAllByRole("button")) {
-    expect(t).toHaveClass("justify-start", "h-full");
-    expect(t.childNodes).toHaveLength(2);
-  }
-  fireEvent.click(tile);
+  const menu = await openLogMenu();
+  fireEvent.click(menu.getByRole("button", { name: "Sửa cân nặng" }));
   const sheet = await screen.findByRole("dialog", { name: "Sửa cân nặng hôm nay" });
   expect(within(sheet).getByLabelText("Cân nặng (kg)")).toHaveValue("60,4");
 });

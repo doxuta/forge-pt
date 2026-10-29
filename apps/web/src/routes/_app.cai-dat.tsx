@@ -6,12 +6,9 @@ import { Block, Button, List } from "konsta/react";
 import { type ComponentType, type FormEvent, useEffect, useState } from "react";
 import { plansQueryOptions } from "../components/IfThenCard.tsx";
 import {
-  BookIcon,
   CalendarIcon,
   ChevronRightIcon,
   DumbbellIcon,
-  GridIcon,
-  LogoutIcon,
   SignpostIcon,
   TargetIcon,
   TimerIcon,
@@ -35,7 +32,7 @@ import { ReminderSettings } from "../components/settings/ReminderSettings.tsx";
 import { SectionTitle } from "../components/settings/SectionTitle.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { targetsQueryOptions } from "../components/TargetCard.tsx";
-import { IconTile, type Tone } from "../components/ui.tsx";
+import { IconTile, type TileColour } from "../components/ui.tsx";
 import { WeighInSheet } from "../components/WeighInSheet.tsx";
 import { deadLetterCount } from "../data/outbox.ts";
 import { failureText, postJson, putJson } from "../lib/api.ts";
@@ -57,12 +54,12 @@ type Icon = ComponentType<{ className?: string }>;
 // Each row of Cài đặt opens its own page at /cai-dat#…, as in iOS Settings: one short form and
 // its own Lưu. Hôm nay's "Nếu… thì…" links straight to #ke-hoach.
 const PAGES = {
-  "ho-so": { title: "Hồ sơ", Icon: UserIcon, tone: "kcal" },
-  "muc-tieu": { title: "Mục tiêu", Icon: TargetIcon, tone: "protein" },
-  "lich-tap": { title: "Lịch tập", Icon: CalendarIcon, tone: "workout" },
-  "phong-tap": { title: "Phòng tập", Icon: DumbbellIcon, tone: "weight" },
-  "ke-hoach": { title: "Kế hoạch “nếu… thì…”", Icon: SignpostIcon, tone: "streak" },
-} as const satisfies Record<string, { title: string; Icon: Icon; tone: Tone }>;
+  "ho-so": { title: "Hồ sơ", Icon: UserIcon, tile: "gray" },
+  "muc-tieu": { title: "Mục tiêu", Icon: TargetIcon, tile: "green" },
+  "lich-tap": { title: "Lịch tập", Icon: CalendarIcon, tile: "blue" },
+  "phong-tap": { title: "Phòng tập", Icon: DumbbellIcon, tile: "indigo" },
+  "ke-hoach": { title: "Kế hoạch “nếu… thì…”", Icon: SignpostIcon, tile: "teal" },
+} as const satisfies Record<string, { title: string; Icon: Icon; tile: TileColour }>;
 type PageId = keyof typeof PAGES;
 export type FormPart = Exclude<PageId, "ke-hoach">;
 
@@ -77,13 +74,13 @@ function Row({
   title,
   value,
   Icon,
-  tone,
+  tile,
   ...link
 }: {
   title: string;
   value?: string;
   Icon: Icon;
-  tone: Tone;
+  tile: TileColour;
 } & ({ to: "/thu-vien" | "/thu-nghiem"; hash?: undefined } | { to: "/cai-dat"; hash: string })) {
   return (
     <li>
@@ -91,13 +88,13 @@ function Row({
       <Link
         {...link}
         aria-label={value ? `${title}, ${value}` : undefined}
-        className="flex items-center gap-3 ps-4 active:bg-text/5"
+        className="flex items-center gap-3 ps-4 active:bg-fill-4"
       >
-        <IconTile Icon={Icon} tone={tone} />
+        <IconTile Icon={Icon} tile={tile} />
         <span className="flex min-h-11 min-w-0 flex-1 items-center gap-2 py-2.5 pe-4 text-[17px] [li+li_&]:border-t [li+li_&]:border-separator">
           <span className="min-w-0 flex-1">{title}</span>
           {value && <span className="shrink-0 text-text-2">{value}</span>}
-          <ChevronRightIcon className="size-4 shrink-0 text-text-2/60" />
+          <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
         </span>
       </Link>
     </li>
@@ -110,13 +107,13 @@ function Settings() {
   const page = Object.hasOwn(PAGES, hash) ? (hash as PageId) : null;
   if (page === "ke-hoach")
     return (
-      <TabPage title={PAGES[page].title}>
+      <TabPage title={PAGES[page].title} back>
         <IfThenForm titled={false} />
       </TabPage>
     );
   if (page) return <FormPage part={page} />;
   return (
-    <TabPage title="Cài đặt">
+    <TabPage title="Cài đặt" back>
       <UnsyncedNotice />
       <MainRows />
       <ReminderSettings />
@@ -161,7 +158,7 @@ function FormPage({ part }: { part: FormPart }) {
   // Hồ sơ's weight; asked only once a profile exists, as on Hôm nay.
   const targets = useQuery({ ...targetsQueryOptions, enabled: part === "ho-so" && saved != null });
   return (
-    <TabPage title={PAGES[part].title}>
+    <TabPage title={PAGES[part].title} back>
       <UnsyncedNotice />
       {saved && equipmentIds ? (
         <SettingsForm
@@ -190,12 +187,9 @@ function FormPage({ part }: { part: FormPart }) {
 function OtherScreens() {
   return (
     <section aria-labelledby="khac-title">
-      <SectionTitle id="khac-title" Icon={GridIcon} tone="weight">
-        Khác
-      </SectionTitle>
-      <List strong inset>
-        <Row to="/thu-vien" title="Thư viện kiến thức" Icon={BookIcon} tone="streak" />
-        <Row to="/thu-nghiem" title="Đồng hồ nghỉ" Icon={TimerIcon} tone="kcal" />
+      <SectionTitle id="khac-title">Khác</SectionTitle>
+      <List strong inset className="my-0!">
+        <Row to="/thu-nghiem" title="Đồng hồ nghỉ" Icon={TimerIcon} tile="gray" />
       </List>
     </section>
   );
@@ -217,17 +211,22 @@ function AccountSection() {
 
   return (
     <section aria-labelledby="tai-khoan-title">
-      <SectionTitle id="tai-khoan-title" Icon={LogoutIcon} tone="workout">
-        Tài khoản
-      </SectionTitle>
-      <Block>
-        {user.displayName && (
-          <p className="mb-4 text-text-2">{`Đang đăng nhập: ${user.displayName}`}</p>
-        )}
-        <Button large rounded outline onClick={onLogout} disabled={busy}>
-          Đăng xuất
-        </Button>
-      </Block>
+      <SectionTitle id="tai-khoan-title">Tài khoản</SectionTitle>
+      <div className="rows">
+        <div>
+          <button
+            type="button"
+            className="row justify-center text-destructive disabled:text-text-3"
+            onClick={onLogout}
+            disabled={busy}
+          >
+            Đăng xuất
+          </button>
+        </div>
+      </div>
+      {user.displayName && (
+        <p className="mt-2 px-[calc(var(--margin)+16px)] t-foot text-text-2">{`Đang đăng nhập: ${user.displayName}`}</p>
+      )}
     </section>
   );
 }
@@ -286,8 +285,6 @@ function SettingsForm({
   });
   const [gym, setGym] = useState<GymValue>({ equipmentIds, gymHasAc: profile.gymHasAc ?? false });
   const [status, setStatus] = useState<Status>("idle");
-  // After the first change the Lưu bar sticks to the bottom: Phòng tập alone is a long list.
-  const [edited, setEdited] = useState(false);
   const [refused, setRefused] = useState(false);
   const [weighOpen, setWeighOpen] = useState(false);
   const { body: parsed, bad } = readBody(body);
@@ -297,7 +294,6 @@ function SettingsForm({
     <T,>(set: (value: T) => void) =>
     (value: T) => {
       set(value);
-      setEdited(true);
       setStatus("idle");
     };
 
@@ -372,15 +368,11 @@ function SettingsForm({
           {part === "lich-tap" && <ScheduleStep value={schedule} onChange={edit(setSchedule)} />}
           {part === "phong-tap" && <GymStep value={gym} onChange={edit(setGym)} />}
         </section>
-        <div
-          // data-save-bar lifts the root notes above the sticky bar (styles.css).
-          data-save-bar={edited || undefined}
-          className={`mt-6 px-safe-4 py-3 ${edited ? "sticky bottom-[var(--tabbar-space)] z-10 border-t border-separator bg-bg/90 backdrop-blur-xl" : ""}`}
-        >
+        <div className="mt-8 px-[var(--margin)]">
           <Button large rounded type="submit" disabled={status === "busy" || noEquipment}>
             Lưu
           </Button>
-          <p role="status" className="mt-2 text-center text-[15px] empty:mt-0">
+          <p role="status" className="mt-2 text-center t-foot text-text-2 empty:mt-0">
             {status === "saved" && "Đã lưu."}
             {typeof status === "object" && status.error}
             {status !== "saved" && noEquipment && "Chọn ít nhất một dụng cụ ở Phòng tập để lưu."}

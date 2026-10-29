@@ -33,8 +33,8 @@ it("sorts every card into five topics, and opens one from each list", async () =
   expect(within(grid).getByRole("link", { name: /^Dinh dưỡng/ })).toHaveTextContent(
     "Calo, đạm và chỉ tiêu mỗi ngày.",
   );
-  // Today's reading card leads the page, in its topic's colour.
-  const featured = screen.getByRole("region", { name: /./ });
+  // Today's reading card leads the page, as one row.
+  const featured = screen.getAllByRole("region")[0] as HTMLElement;
   expect(within(featured).getByRole("button", { name: "Đọc tiếp" })).toBeInTheDocument();
   // Every card is in exactly one topic: the counts add up to all 106.
   const counts = tiles.map((a) => Number(a.textContent?.match(/(\d+) thẻ$/)?.[1]));
@@ -132,10 +132,10 @@ it("folds a rule card's edge cases under Xem chi tiết, below its plain answer"
   expect(details).toHaveTextContent("bỏ qua 7 ngày cân đầu");
 });
 
-it("links the library from Cài đặt", async () => {
+it("leaves the library off Cài đặt: it is a tab of its own", async () => {
   signIn();
   mockFetch({ "/api/me": [200, { user: OWNER }] });
   renderAt("/cai-dat");
-  const link = await screen.findByRole("link", { name: "Thư viện kiến thức" });
-  expect(link.getAttribute("href")).toBe("/thu-vien");
+  await screen.findByRole("heading", { level: 1, name: "Cài đặt" });
+  expect(screen.queryByRole("link", { name: "Thư viện kiến thức" })).toBeNull();
 });

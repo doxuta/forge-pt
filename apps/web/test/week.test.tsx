@@ -86,7 +86,7 @@ const INVITE = 'hãy chọn "Gần đúng"';
 
 it("lists done and planned sessions with minutes", async () => {
   openWeek();
-  expect(await screen.findByRole("heading", { name: "Kế hoạch tuần" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Tuần này" })).toBeInTheDocument();
   const list = await screen.findByRole("region", { name: "Buổi tập" });
   const rows = within(list)
     .getAllByRole("listitem")

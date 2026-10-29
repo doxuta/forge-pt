@@ -12,22 +12,21 @@ function signIn(hasProfile = true) {
   mockFetch({ "/api/me": [200, { user: OWNER }] });
 }
 
-// Konsta's back link, found by its class: onboarding's StepNav and the workout sheets have
-// buttons of their own named "Quay lại".
-const backLinks = () => document.querySelectorAll(".k-navbar-back-link");
+// The top bar's back button, found by its marker: onboarding's StepNav and the workout sheets
+// have buttons of their own named "Quay lại".
+const backLinks = () => document.querySelectorAll("[data-back]");
 const h1 = (name: string) => screen.findByRole("heading", { level: 1, name });
 
+// Pushed screens only: the four root tabs have none (iOS puts no back on a tab's root).
 const WITH_BACK: [path: string, title: string][] = [
-  ["/tuan-nay", "Kế hoạch tuần"],
-  ["/tien-do", "Tiến độ"],
-  ["/thu-vien", "Thư viện kiến thức"],
+  ["/thu-vien?chuDe=dinh-duong", "Dinh dưỡng"],
   ["/cai-dat", "Cài đặt"],
   ["/cai-dat#ke-hoach", "Kế hoạch “nếu… thì…”"],
   ["/cai-dat#ho-so", "Hồ sơ"],
   ["/thu-nghiem", "Đồng hồ nghỉ"],
 ];
 
-it("puts a 44 pt 'Quay lại' at the left of the navbar on every screen but Hôm nay", async () => {
+it("puts a 44 pt glass back button at the left of the navbar on pushed screens only", async () => {
   signIn();
   for (const [path, title] of WITH_BACK) {
     const { unmount } = renderAt(path);
@@ -39,8 +38,19 @@ it("puts a 44 pt 'Quay lại' at the left of the navbar on every screen but Hôm
     expect(screen.getByRole("button", { name: "Quay lại" })).toBe(back);
     expect(back.tagName).toBe("BUTTON");
     expect(back).toHaveAttribute("type", "button");
-    expect(back).toHaveClass("min-h-11", "min-w-11");
-    expect(within(back).getByText("Quay lại")).toBeVisible();
+    // 44 × 44, glyph only: the name is in aria-label, never a visible "Quay lại".
+    expect(back).toHaveClass("size-11", "glass");
+    expect(back).toHaveTextContent("");
+    unmount();
+  }
+  for (const [path, title] of [
+    ["/tuan-nay", "Tuần này"],
+    ["/tien-do", "Tiến độ"],
+    ["/thu-vien", "Thư viện kiến thức"],
+  ] as const) {
+    const { unmount } = renderAt(path);
+    await h1(title);
+    expect(backLinks()).toHaveLength(0);
     unmount();
   }
 });
@@ -75,12 +85,11 @@ it("leaves the back link off Hôm nay, the workout screen, onboarding, login and
   expect(backLinks()).toHaveLength(0);
 });
 
-it("goes back to Hôm nay after opening Cài đặt from the tab bar", async () => {
+it("goes back to Hôm nay after opening Cài đặt from the gear in the top bar", async () => {
   signIn();
   const { router } = renderAt("/");
   await h1("Hôm nay");
-  const tabs = await screen.findByRole("navigation", { name: "Các màn chính" });
-  fireEvent.click(within(tabs).getByRole("link", { name: "Cài đặt" }));
+  fireEvent.click(screen.getByRole("link", { name: "Cài đặt" }));
   await h1("Cài đặt");
   fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
   expect(await h1("Hôm nay")).toBeInTheDocument();
@@ -114,18 +123,14 @@ it("lands on Hôm nay from a screen opened straight from its URL", async () => {
   }
 });
 
-it("takes one tap back to Hôm nay after Cài đặt#ke-hoach, then its own tab", async () => {
+it("takes one tap back to Hôm nay after Cài đặt#ke-hoach", async () => {
   signIn();
   const { router } = renderAt("/");
   await h1("Hôm nay");
   await act(() => router.navigate({ to: "/cai-dat", hash: "ke-hoach" }));
   await h1("Kế hoạch “nếu… thì…”");
-  // Same screen, only the hash differs: the tab swaps the entry rather than stacking a second
-  // Cài đặt that the first "Quay lại" would only return to.
-  const tabs = screen.getByRole("navigation", { name: "Các màn chính" });
-  fireEvent.click(within(tabs).getByRole("link", { name: "Cài đặt" }));
-  await waitFor(() => expect(router.state.location.hash).toBe(""));
-  expect(router.state.location.pathname).toBe("/cai-dat");
+  // Cài đặt is pushed, so it has no tab bar to stack a second entry from.
+  expect(screen.queryByRole("navigation", { name: "Các màn chính" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
   expect(await h1("Hôm nay")).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/");

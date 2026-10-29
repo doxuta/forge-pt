@@ -12,7 +12,7 @@ function Svg({ className = "size-6", children }: IconProps & { children: ReactNo
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.8}
+      strokeWidth={1.6}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -243,5 +243,56 @@ export const RiceIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M3.5 12h17a8.5 8.5 0 0 1-17 0Z" />
     <path d="M6 12a6 4.5 0 0 1 12 0M9 20.5h6" />
+  </Svg>
+);
+
+/** A solid 24-unit glyph for the tab bar: iOS fills every tab glyph, selected or not. */
+function Solid({ className = "size-6", children }: IconProps & { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+      className={className}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const HomeFillIcon = (p: IconProps) => (
+  <Solid {...p}>
+    <path d="M11.3 2.6a1.1 1.1 0 0 1 1.4 0l8.6 7.2c.4.4.2 1.1-.4 1.1H19.5v9.4c0 .6-.5 1.1-1.1 1.1H14.5v-6h-5v6H5.6c-.6 0-1.1-.5-1.1-1.1v-9.4H3.1c-.6 0-.8-.7-.4-1.1Z" />
+  </Solid>
+);
+export const CalendarFillIcon = (p: IconProps) => (
+  <Solid {...p}>
+    <path d="M7.5 2.5c.6 0 1 .4 1 1V4.5h7V3.5a1 1 0 1 1 2 0V4.5h1.5A2.5 2.5 0 0 1 21.5 7v1.5h-19V7A2.5 2.5 0 0 1 5 4.5h1.5V3.5c0-.6.4-1 1-1ZM2.5 10h19v9A2.5 2.5 0 0 1 19 21.5H5A2.5 2.5 0 0 1 2.5 19Z" />
+  </Solid>
+);
+export const ProgressFillIcon = (p: IconProps) => (
+  <Solid {...p}>
+    <path d="M5 2.5A2.5 2.5 0 0 0 2.5 5v14A2.5 2.5 0 0 0 5 21.5h14a2.5 2.5 0 0 0 2.5-2.5V5A2.5 2.5 0 0 0 19 2.5Zm12.7 5.3a1 1 0 0 1 0 1.4l-5 5a1 1 0 0 1-1.4 0L9 11.9l-2.3 2.3a1 1 0 1 1-1.4-1.4l3-3a1 1 0 0 1 1.4 0l2.3 2.3 4.3-4.3a1 1 0 0 1 1.4 0Z" />
+  </Solid>
+);
+export const BookFillIcon = (p: IconProps) => (
+  <Solid {...p}>
+    <path d="M2.5 5.2c0-.6.4-1.1 1-1.2C6 3.6 8.7 4 11 5.4v15.1C8.6 19.2 6 18.9 3.4 19.4c-.5.1-.9-.3-.9-.8ZM13 5.4C15.3 4 18 3.6 20.5 4c.6.1 1 .6 1 1.2v13.4c0 .5-.4.9-.9.8-2.6-.5-5.2-.2-7.6 1.1Z" />
+  </Solid>
+);
+export const CircleIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+  </Svg>
+);
+export const CheckCircleFillIcon = (p: IconProps) => (
+  <Solid {...p}>
+    <path d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19Zm4.2 6.3a1 1 0 0 0-1.4.1l-4 4.6-1.6-1.6a1 1 0 1 0-1.4 1.4l2.4 2.4a1 1 0 0 0 1.5-.1l4.6-5.4a1 1 0 0 0-.1-1.4Z" />
+  </Solid>
+);
+export const ArrowUpRightIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 17 17 7M8 7h9v9" />
   </Svg>
 );

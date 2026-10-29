@@ -208,7 +208,8 @@ export function MealsCard({
                           })()}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block font-semibold">{item.name}</span>{" "}
+                          <span className="block font-semibold">{item.name}</span>
+                          {""}
                           <span className="block text-[15px] text-text-2">
                             {lineDetail(item, hidden)}
                           </span>
@@ -269,9 +270,7 @@ export function MealsTile({ onLog }: { onLog: () => void }) {
         <span className="text-[15px] leading-5 font-semibold">Bữa hôm nay</span>
       </span>
       <span className="mt-2 block">
-        <span className="font-rounded text-[28px] leading-8 font-bold text-kcal tabular-nums">
-          {count}
-        </span>
+        <span className="text-[28px] leading-8 font-bold text-kcal tabular-nums">{count}</span>
         <span className="ml-1 text-[15px] font-semibold text-text-2">món</span>
       </span>
       {!hidden && (

@@ -19,8 +19,7 @@ import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
 import { ExerciseGuideSheet } from "./ExerciseGuide.tsx";
 import { ExerciseImages } from "./ExerciseImages.tsx";
-import { DumbbellIcon } from "./icons.tsx";
-import { Panel, TONE_DEEP_TEXT, TONE_HERO, type Tone } from "./ui.tsx";
+import { Panel, type Tone } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 /** `savedAt` is the cached plan's fetch time (ms) when the server could not be reached, else null. */
@@ -99,18 +98,10 @@ export function ActiveReadError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-// The hero's buttons: a white fill under the tone's deep text, and a white outline.
-const heroStart = (tone: Tone) => ({
-  fillBgIos: "bg-white active:bg-white/85",
-  fillTextIos: TONE_DEEP_TEXT[tone],
-});
-const HERO_OUTLINE = {
-  outlineBorderIos: "border-white",
-  textIos: "text-white",
-  outlineBgIos: "bg-transparent active:bg-white/15",
-};
+// Secondary actions under "Bắt đầu": plain tint words, no fill or border.
+const PLAIN = "mt-2 min-h-11";
 
-/** The hero's colour by the session's kind: upper and pull blue, lower and legs green, push orange. */
+/** The kind of a session. ponytail: everything training is one hue now; kept for its callers. */
 export function slotTone(slotKey: string, short = false): Tone {
   if (short) return "streak";
   if (slotKey === "push") return "kcal";
@@ -118,33 +109,33 @@ export function slotTone(slotKey: string, short = false): Tone {
   return "workout";
 }
 
-/** The day's main action: an overline and a big title, read as one heading ("Buổi tiếp theo: X"). */
+/**
+ * The day's main action as a plain card under an outside section header ("Buổi tiếp theo"), the
+ * session's name as the card's title: read as one heading ("Buổi tiếp theo: X").
+ */
 function HeroCard({
   overline,
   title,
-  tone,
   children,
 }: {
   overline: string;
   title: string;
-  tone: Tone;
+  tone?: Tone;
   children: ReactNode;
 }) {
   const id = useId();
   return (
-    <section
-      aria-labelledby={id}
-      className={`card-in mx-safe-4 my-3 rounded-[20px] bg-linear-to-br ${TONE_HERO[tone]} p-5 text-white`}
-    >
+    <section aria-labelledby={id} className="mt-8">
       <h2 id={id}>
-        <span className="flex items-center gap-2 text-[13px] font-semibold tracking-wide uppercase">
-          <DumbbellIcon className="size-5" />
+        <span className="block px-[calc(var(--margin)+16px)] t-title2">
           {overline}
           <span className="sr-only">:</span>
         </span>{" "}
-        <span className="mt-1 block text-[22px] leading-7 font-bold">{title}</span>
+        <span className="mx-[var(--margin)] mt-2 block rounded-t-3xl bg-card px-4 pt-4 t-title2">
+          {title}
+        </span>
       </h2>
-      {children}
+      <div className="mx-[var(--margin)] rounded-b-3xl bg-card px-4 pb-4">{children}</div>
     </section>
   );
 }
@@ -160,16 +151,11 @@ function HeroPhotos({ plan }: { plan: PlannedSession }) {
       const src = imagesFor(e.exerciseId)[0];
       return src ? [{ id: e.exerciseId, src }] : [];
     })
-    .slice(0, 3)
+    .slice(0, 4)
     .filter((p) => !failed.has(p.src));
-  if (photos.length === 0)
-    return (
-      <span aria-hidden="true" className="mt-4 flex justify-center text-white/90">
-        <DumbbellIcon className="size-16" />
-      </span>
-    );
+  if (photos.length === 0) return null;
   return (
-    <ul aria-hidden="true" className="mt-4 grid grid-cols-3 gap-2">
+    <ul aria-hidden="true" className="mt-3 flex gap-2">
       {photos.map((p) => (
         <li key={p.src}>
           <img
@@ -178,9 +164,9 @@ function HeroPhotos({ plan }: { plan: PlannedSession }) {
             loading="lazy"
             // CORS, like ExerciseImages: the service worker caches a readable 200.
             crossOrigin="anonymous"
-            width={96}
-            height={72}
-            className="aspect-[4/3] w-full rounded-xl bg-white object-contain"
+            width={64}
+            height={48}
+            className="h-12 w-16 rounded-lg bg-white object-contain ring-1 ring-separator"
             onError={() => setFailed((prev) => new Set(prev).add(p.src))}
           />
         </li>
@@ -228,12 +214,11 @@ export function NextSessionCard() {
   // Local state wins over the server: a session in progress is resumable offline.
   if (active) {
     return (
-      <HeroCard overline="Buổi đang tập" title={active.plan.nameVi} tone={slotTone(active.slotKey)}>
+      <HeroCard overline="Buổi đang tập" title={active.plan.nameVi}>
         <Button
           large
           rounded
           className="mt-4"
-          colors={heroStart(slotTone(active.slotKey))}
           onClick={() => {
             // Inside the tap: iOS only lets audio start from a gesture.
             void unlockAudio();
@@ -274,15 +259,9 @@ export function NextSessionCard() {
   return <Panel>Đang tải buổi tiếp theo…</Panel>;
 }
 
-function NormalSessionButton({
-  onClick,
-  colors,
-}: {
-  onClick: () => void;
-  colors?: typeof HERO_OUTLINE;
-}) {
+function NormalSessionButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button large rounded outline className="mt-3" colors={colors} onClick={onClick}>
+    <Button large rounded clear className={PLAIN} onClick={onClick}>
       Buổi bình thường
     </Button>
   );
@@ -348,56 +327,42 @@ function PlanCard({
   }
 
   const muscles = musclesOf(plan);
-  const tone = slotTone(slotKey, short);
   return (
     <>
-      <HeroCard overline="Buổi tiếp theo" title={plan.nameVi} tone={tone}>
-        <p className="mt-1 text-[15px]">{`${plan.exercises.length} bài · khoảng ${plan.estimatedMinutes} phút`}</p>
-        <HeroPhotos plan={plan} />
+      <HeroCard overline="Buổi tiếp theo" title={plan.nameVi}>
+        <p className="mt-1 t-sub text-text-2">{`${plan.exercises.length} bài · khoảng ${plan.estimatedMinutes} phút`}</p>
         {muscles.length > 0 && (
-          <ul aria-label="Nhóm cơ chính" className="mt-3 flex flex-wrap gap-1.5">
-            {muscles.map((m) => (
-              <li
-                key={m}
-                className="rounded-full px-2.5 py-1 text-[13px] font-medium ring-1 ring-white/70 ring-inset"
-              >
-                {m}
-              </li>
-            ))}
-          </ul>
+          <p className="t-sub text-text-2">
+            <span className="sr-only">Nhóm cơ chính: </span>
+            {muscles.join(", ")}
+          </p>
         )}
-        <Button
-          large
-          rounded
-          className="mt-4"
-          colors={heroStart(tone)}
-          onClick={onStart}
-          disabled={status === "busy"}
-        >
+        <HeroPhotos plan={plan} />
+        <Button large rounded className="mt-4" onClick={onStart} disabled={status === "busy"}>
           Bắt đầu
         </Button>
         {typeof status === "object" && (
-          <p role="alert" className="mt-3 text-center">
+          <p role="alert" className="mt-3 text-center t-sub">
             {status.error}
           </p>
         )}
         {onToggle &&
           (short ? (
-            <NormalSessionButton onClick={onToggle} colors={HERO_OUTLINE} />
+            <NormalSessionButton onClick={onToggle} />
           ) : (
-            <Button large rounded outline className="mt-3" colors={HERO_OUTLINE} onClick={onToggle}>
+            <Button large rounded clear className={PLAIN} onClick={onToggle}>
               Bận? Buổi ngắn 25 phút
             </Button>
           ))}
         <button
           type="button"
-          className="mt-2 block min-h-11 w-full py-2 text-center text-white underline"
+          className="mt-1 block min-h-11 w-full py-2 text-center t-body text-ink"
           onClick={() => setWhyOpen(true)}
         >
           Cách Forge chọn buổi tập này
         </button>
         {savedAt !== null && (
-          <p className="text-center text-[13px]">{`Kế hoạch đã lưu lúc ${HH_MM.format(savedAt)}`}</p>
+          <p className="text-center t-foot text-text-2">{`Kế hoạch đã lưu lúc ${HH_MM.format(savedAt)}`}</p>
         )}
       </HeroCard>
       <SessionPreview plan={plan} />

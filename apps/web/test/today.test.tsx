@@ -246,9 +246,8 @@ it("keeps the Hôm nay links and buttons", async () => {
   expect(
     await screen.findByRole("button", { name: "Cách Forge chọn buổi tập này" }),
   ).toBeInTheDocument();
-  // The sport log and the rest-timer test are quick actions now.
-  expect(screen.getByRole("button", { name: "Ghi thể thao" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Đồng hồ nghỉ" })).toHaveAttribute("href", "/thu-nghiem");
+  // Logging is behind the + in the top bar; the rest timer lives in Cài đặt.
+  expect(screen.getByRole("button", { name: "Ghi" })).toBeInTheDocument();
   // The other screens are one tap away in the tab bar.
   expect(screen.getByRole("link", { name: "Tuần" })).toHaveAttribute("href", "/tuan-nay");
   expect(screen.getByRole("link", { name: "Tiến độ" })).toHaveAttribute("href", "/tien-do");

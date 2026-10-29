@@ -174,7 +174,7 @@ export function ReminderSettings() {
         </p>
         <button
           type="button"
-          className="mx-auto block min-h-11 py-2 text-ink underline"
+          className="mx-auto block min-h-11 py-2 text-ink"
           onClick={() => setWhyOpen(true)}
         >
           Tìm hiểu thêm về cách Forge nhắc

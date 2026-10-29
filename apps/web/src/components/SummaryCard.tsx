@@ -56,7 +56,7 @@ function Metric({
       </dt>
       <dd>
         <span
-          className={`block font-rounded text-[26px] leading-[30px] font-bold whitespace-nowrap tabular-nums ${FIGURE[tone]}`}
+          className={`block text-[26px] leading-[30px] font-bold whitespace-nowrap tabular-nums ${FIGURE[tone]}`}
         >
           {value}
         </span>

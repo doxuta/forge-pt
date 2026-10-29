@@ -1,120 +1,131 @@
+import { Link } from "@tanstack/react-router";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 
-/** The five activity colours (styles.css). */
+/**
+ * A data group's name. The five old names fold into the three system hues (spec D2): kcal and
+ * protein are nutrition (green), workout and streak are training (blue), weight is body (indigo).
+ * ponytail: callers still pass the old names; rename at call sites when each screen is redone.
+ */
 export type Tone = "kcal" | "protein" | "workout" | "weight" | "streak";
 type Icon = ComponentType<{ className?: string }>;
 
 // Literal class names, so Tailwind finds them.
-const TINT: Record<Tone, string> = {
-  kcal: "bg-kcal/15 text-kcal",
-  protein: "bg-protein/15 text-protein",
-  workout: "bg-workout/15 text-workout",
-  weight: "bg-weight/15 text-weight",
-  streak: "bg-streak/15 text-streak",
-};
-const SOLID: Record<Tone, string> = {
-  kcal: "bg-kcal-tile",
-  protein: "bg-protein-tile",
-  workout: "bg-workout-tile",
-  weight: "bg-weight-tile",
-  streak: "bg-streak-tile",
-};
-/** A tone's own colour as text: for icons and figures of 24px bold and up only. */
+/** A tone's mark colour: glyphs, progress bars and chart marks (never big numbers or surfaces). */
 export const TONE_TEXT: Record<Tone, string> = {
-  kcal: "text-kcal",
-  protein: "text-protein",
-  workout: "text-workout",
-  weight: "text-weight",
-  streak: "text-streak",
+  kcal: "text-nutrition",
+  protein: "text-nutrition",
+  workout: "text-training",
+  weight: "text-body",
+  streak: "text-training",
 };
-/** Hero gradients, from the deep shade to a darker one: white text is 6:1 or more at both ends. */
-export const TONE_HERO: Record<Tone, string> = {
-  kcal: "from-kcal-deep to-[color-mix(in_oklab,var(--color-kcal-deep)_70%,black)]",
-  protein: "from-protein-deep to-[color-mix(in_oklab,var(--color-protein-deep)_70%,black)]",
-  workout: "from-workout-deep to-[color-mix(in_oklab,var(--color-workout-deep)_70%,black)]",
-  weight: "from-weight-deep to-[color-mix(in_oklab,var(--color-weight-deep)_70%,black)]",
-  streak: "from-streak-deep to-[color-mix(in_oklab,var(--color-streak-deep)_70%,black)]",
-};
-/** The deep shade as text: a white button's label on a hero. */
-export const TONE_DEEP_TEXT: Record<Tone, string> = {
-  kcal: "text-kcal-deep",
-  protein: "text-protein-deep",
-  workout: "text-workout-deep",
-  weight: "text-weight-deep",
-  streak: "text-streak-deep",
+/** A tone's AA shade for a group name in words, on a card. */
+const TONE_WORDS: Record<Tone, string> = {
+  kcal: "text-nutrition-text",
+  protein: "text-nutrition-text",
+  workout: "text-training-text",
+  weight: "text-body-text",
+  streak: "text-training-text",
 };
 
-/**
- * A card (spec B.3): the card colour, 20 px corners, 16 px padding, no border or shadow. It eases
- * in once when it first shows (styles.css, motion-safe only).
- */
+/** A card: the card colour, 24px corners (concentric with Konsta's inset lists), 16px padding. */
 export function Panel({ className = "", children, ...rest }: ComponentProps<"section">) {
   return (
-    <section className={`card-in mx-safe-4 my-3 rounded-[20px] bg-card p-4 ${className}`} {...rest}>
+    <section className={`mx-[var(--margin)] my-3 rounded-3xl bg-card p-4 ${className}`} {...rest}>
       {children}
     </section>
   );
 }
 
 /** A half-width tile of Hôm nay's grid: the card colour, a column whose last child sits at the foot. */
-export const TILE = "flex min-w-0 flex-col rounded-[20px] bg-card p-4";
+export const TILE = "flex min-h-[120px] min-w-0 flex-col rounded-3xl bg-card p-4";
 
-/** A group's title above its cards, like "Nổi bật" in Sức khỏe: 20/25 bold. */
+/**
+ * A section of a screen: an outside header aligned with the text inside the cards (margin + 16),
+ * an optional plain action on its right, the content, and a footnote. `list` picks the Settings
+ * style header (17 semibold, secondary) over the dashboard one (22 bold).
+ */
+export function Section({
+  id,
+  title,
+  action,
+  footer,
+  list = false,
+  className = "",
+  children,
+}: {
+  id?: string;
+  title?: ReactNode;
+  action?: ReactNode;
+  footer?: ReactNode;
+  list?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-labelledby={title && id ? id : undefined}
+      className={`mt-8 first-of-type:mt-6 ${className}`}
+    >
+      {title && (
+        <div className="mb-2 flex items-baseline justify-between gap-3 px-[calc(var(--margin)+16px)]">
+          <h2 id={id} className={list ? "t-head text-text-2" : "t-title2"}>
+            {title}
+          </h2>
+          {action}
+        </div>
+      )}
+      {children}
+      {footer && (
+        <div className="mt-2 px-[calc(var(--margin)+16px)] t-foot text-text-2">{footer}</div>
+      )}
+    </section>
+  );
+}
+
+/** Kept for older screens: a dashboard section title on its own. */
 export function GroupTitle({ id, children }: { id?: string; children: ReactNode }) {
   return (
-    <h2 id={id} className="px-safe-4 pt-5 pb-0.5 text-[20px] leading-[25px] font-bold">
+    <h2 id={id} className="mt-8 mb-2 px-[calc(var(--margin)+16px)] t-title2">
       {children}
     </h2>
   );
 }
 
-/** An icon in its colour on a round tint of it. Decorative: the text beside it names the thing. */
-export function IconDisc({
-  Icon,
-  tone,
-  size = "md",
-}: {
-  Icon: Icon;
-  tone: Tone;
-  size?: "sm" | "md" | "lg";
-}) {
-  const box = size === "sm" ? "size-7" : size === "md" ? "size-9" : "size-11";
-  const glyph = size === "sm" ? "size-4" : size === "md" ? "size-5" : "size-6";
+/** A bare glyph in its group's mark colour, no disc behind it. Decorative. */
+export function IconDisc({ Icon, tone }: { Icon: Icon; tone: Tone; size?: "sm" | "md" | "lg" }) {
+  return (
+    <span aria-hidden="true" className={`flex shrink-0 items-center ${TONE_TEXT[tone]}`}>
+      <Icon className="size-[17px]" />
+    </span>
+  );
+}
+
+const TILES = {
+  gray: "bg-tile-gray",
+  green: "bg-tile-green",
+  blue: "bg-tile-blue",
+  indigo: "bg-tile-indigo",
+  teal: "bg-tile-teal",
+  red: "bg-tile-red",
+} as const;
+export type TileColour = keyof typeof TILES;
+
+/** A white glyph on a solid 29px rounded square, as in iOS Settings. Decorative. */
+export function IconTile({ Icon, tile = "gray" }: { Icon: Icon; tile?: TileColour }) {
   return (
     <span
       aria-hidden="true"
-      className={`flex ${box} shrink-0 items-center justify-center rounded-full ${TINT[tone]}`}
+      className={`flex size-[29px] shrink-0 items-center justify-center rounded-[7px] text-white ${TILES[tile]}`}
     >
-      <Icon className={glyph} />
+      <Icon className="size-[18px]" />
     </span>
   );
 }
 
 /**
- * A white glyph on a solid rounded square, as in iOS Settings (29 px, 7 px corners); `lg` is the
- * 40 px shortcut tile. Decorative: the text beside it names the thing.
+ * A card's own heading row, as on Health's tiles: a 17px glyph and the group name in its hue (h2),
+ * and an optional action on the right.
  */
-export function IconTile({
-  Icon,
-  tone,
-  size = "sm",
-}: {
-  Icon: Icon;
-  tone: Tone;
-  size?: "sm" | "lg";
-}) {
-  const box = size === "sm" ? "size-[29px] rounded-[7px]" : "size-10 rounded-[10px]";
-  return (
-    <span
-      aria-hidden="true"
-      className={`flex ${box} shrink-0 items-center justify-center text-white ${SOLID[tone]}`}
-    >
-      <Icon className={size === "sm" ? "size-[18px]" : "size-6"} />
-    </span>
-  );
-}
-
-/** A card's own heading row: a tinted icon, the title (h2), and an optional action on the right. */
 export function CardHeader({
   id,
   Icon,
@@ -129,12 +140,55 @@ export function CardHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="-mt-1 flex min-h-11 items-center gap-2.5">
-      <IconDisc Icon={Icon} tone={tone} size="sm" />
-      <h2 id={id} className="min-w-0 flex-1 text-[17px] leading-[22px] font-semibold">
+    <div className="flex min-h-6 items-center gap-1.5">
+      <IconDisc Icon={Icon} tone={tone} />
+      <h2 id={id} className={`min-w-0 flex-1 t-sub font-semibold ${TONE_WORDS[tone]}`}>
         {title}
       </h2>
       {action}
+    </div>
+  );
+}
+
+const GLASS_BTN =
+  "flex size-11 shrink-0 items-center justify-center rounded-full text-text [&_svg]:size-5";
+
+/** A round 44pt glass control for a top bar. `aria-label` names it; the glyph is decorative. */
+export function GlassButton({
+  prominent = false,
+  className = "",
+  children,
+  ...rest
+}: ComponentProps<"button"> & { "aria-label": string; prominent?: boolean }) {
+  return (
+    <button
+      type="button"
+      className={`${GLASS_BTN} ${prominent ? "bg-tint text-white disabled:bg-fill-2 disabled:text-text-3" : "glass"} ${className}`}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** The same control as a link (the settings gear). */
+export function GlassLink({
+  label,
+  children,
+  ...rest
+}: ComponentProps<typeof Link> & { label: string; children: ReactNode }) {
+  return (
+    <Link aria-label={label} className={`${GLASS_BTN} glass`} {...rest}>
+      {children}
+    </Link>
+  );
+}
+
+/** Several top-bar controls sharing one glass capsule, no dividers. */
+export function GlassGroup({ children }: { children: ReactNode }) {
+  return (
+    <div className="glass flex h-11 items-center rounded-full [&>*]:bg-transparent! [&>*]:shadow-none! [&>*]:backdrop-filter-none!">
+      {children}
     </div>
   );
 }

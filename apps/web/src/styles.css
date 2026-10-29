@@ -1,93 +1,119 @@
 @import "tailwindcss";
 @import "konsta/react/theme.css";
 
-/* Colour tokens (spec addendum B.1). The light values live here; `.dark` below swaps them, and
+/* Colour tokens (iOS 27 redesign spec §1). Light values here; `.dark` below swaps them, and
    index.html puts `.dark` on <html> from the phone's own light/dark setting. Plain @theme (not
    inline), so every utility reads the variable and follows the swap. */
 @theme {
   /* Konsta reads brand colours only from --color-brand-*: the fill of its buttons, toggles and
-     radios, with white text (5.2:1) in both schemes. */
+     radios, with white text (5.18:1) in both schemes. */
   --color-brand-primary: #c2410c;
-  /* Konsta's own surfaces, matched to the tokens: page, then cards, lists and sheets. */
   --color-ios-light-surface: #f2f2f7;
   --color-ios-dark-surface: #000000;
   --color-ios-dark-surface-1: #1c1c1e;
   --color-ios-dark-surface-3: #1c1c1e;
   --color-ios-dark-glass: rgb(30 30 30 / 0.6);
-  /* System fonts: SF Pro on iPhone, with full Vietnamese marks; numbers in SF Pro Rounded. */
   --font-ios: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
-  --font-rounded: ui-rounded, -apple-system, system-ui, sans-serif;
 
+  /* Surfaces */
   --color-bg: #f2f2f7;
   --color-card: #ffffff;
   --color-card-2: #f2f2f7;
-  --color-text: #1c1c1e;
+  --color-sheet: #f2f2f7;
+  --color-sheet-card: #ffffff;
+
+  /* Labels */
+  --color-text: #000000;
   --color-text-2: #6c6c70;
-  --color-separator: rgb(60 60 67 / 0.18);
-  /* Links and outlined buttons; never a button fill (that is brand-primary). */
+  --color-text-3: rgb(60 60 67 / 0.3);
+
+  /* Separators and fills */
+  --color-separator: rgb(60 60 67 / 0.12);
+  --color-fill: rgb(120 120 128 / 0.2);
+  --color-fill-2: rgb(120 120 128 / 0.16);
+  --color-fill-3: rgb(118 118 128 / 0.12);
+  --color-fill-4: rgb(116 116 128 / 0.08);
+
+  /* The one tint: fills (tint) and interactive words and glyphs (ink). */
+  --color-tint: #c2410c;
   --color-ink: #c2410c;
-  /* Destructive words (delete a set): text only, never a fill. */
+
+  /* Three data hues: glyphs, group names, progress bars and chart marks only, never big numbers
+     or surfaces. -text is the AA shade for words on a card. Red is for destructive actions only. */
+  --color-nutrition: #34c759;
+  --color-nutrition-text: #008932;
+  --color-training: #0088ff;
+  --color-training-text: #1e6ef4;
+  --color-body: #6155f5;
+  --color-body-text: #564ade;
   --color-destructive: #e9152d;
 
-  /* Activity colours: rings, icons, fills and figures of 24px bold and up only (small text stays
-     in text or text-2). The deep shades carry white text on gradients (6:1 or more) and mark the
-     head of a ring's second lap. */
-  --color-kcal: #e8590c;
-  --color-protein: #248a3d;
-  --color-workout: #0071e3;
-  --color-weight: #0e7c86;
-  --color-streak: #b45309;
-  --color-kcal-deep: #b03a06;
-  --color-protein-deep: #1b6b30;
-  --color-workout-deep: #0050a8;
-  --color-weight-deep: #0b5f67;
-  --color-streak-deep: #8a4006;
-  /* Solid icon tiles under a white glyph (Cài đặt rows, shortcuts): the light shades in both
-     schemes, since white on the bright dark-scheme shades drops under 3:1. */
-  --color-kcal-tile: #e8590c;
-  --color-protein-tile: #248a3d;
-  --color-workout-tile: #0071e3;
-  --color-weight-tile: #0e7c86;
-  --color-streak-tile: #b45309;
+  /* ponytail: the old five activity names alias the three hues until every caller is migrated;
+     delete these once `grep -rE '(kcal|protein|workout|weight|streak)' --include=*.tsx` finds no
+     class names. */
+  --color-kcal: var(--color-nutrition);
+  --color-protein: var(--color-nutrition);
+  --color-workout: var(--color-training);
+  --color-streak: var(--color-training);
+  --color-weight: var(--color-body);
 
-  /* Cards ease in once when they first show; only under motion-safe. */
-  --animate-card-in: card-in 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  @keyframes card-in {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-  }
-  /* Record card entrance; used only under motion-safe. */
-  --animate-record-pop: record-pop 300ms ease-out;
-  @keyframes record-pop {
-    from {
-      opacity: 0;
-      transform: translateY(0.5rem) scale(0.96);
-    }
-  }
+  /* Settings icon tiles (solid under a white glyph): the light values in both schemes. */
+  --color-tile-gray: #8e8e93;
+  --color-tile-green: #34c759;
+  --color-tile-blue: #0088ff;
+  --color-tile-indigo: #6155f5;
+  --color-tile-teal: #00c3d0;
+  --color-tile-red: #ff383c;
 }
 
 .dark {
   --color-bg: #000000;
   --color-card: #1c1c1e;
   --color-card-2: #2c2c2e;
-  --color-text: #f5f5f7;
-  --color-text-2: #a1a1a6;
-  --color-separator: rgb(84 84 88 / 0.6);
-  --color-ink: #ff7a3d;
+  --color-sheet: #1c1c1e;
+  --color-sheet-card: #2c2c2e;
+  --color-text: #ffffff;
+  --color-text-2: rgb(235 235 245 / 0.6);
+  --color-text-3: rgb(235 235 245 / 0.3);
+  --color-separator: rgb(84 84 88 / 0.5);
+  --color-fill: rgb(120 120 128 / 0.36);
+  --color-fill-2: rgb(120 120 128 / 0.32);
+  --color-fill-3: rgb(118 118 128 / 0.24);
+  --color-fill-4: rgb(118 118 128 / 0.18);
+  --color-ink: #ff9230;
+  --color-nutrition: #30d158;
+  --color-nutrition-text: #30d158;
+  --color-training: #0091ff;
+  --color-training-text: #0091ff;
+  --color-body: #6d7cff;
+  --color-body-text: #6d7cff;
   --color-destructive: #ff4245;
-  --color-kcal: #ff7a3d;
-  --color-protein: #30d158;
-  --color-workout: #3d9bff;
-  --color-weight: #3cc8d6;
-  --color-streak: #ffb340;
+}
+
+@media (prefers-contrast: more) {
+  :root:not(.dark) {
+    --color-text-2: rgb(60 60 67 / 0.8);
+    --color-separator: rgb(60 60 67 / 0.3);
+  }
+  .dark {
+    --color-text-2: rgb(235 235 245 / 0.7);
+    --color-ink: #ffa056;
+    --color-training-text: #5cb8ff;
+    --color-body-text: #a7aaff;
+  }
 }
 
 :root {
   color-scheme: light dark;
-  /* Height of the bottom tab bar: Konsta's iOS bar is 4rem of links over 1rem and the home indicator. */
-  --tabbar-space: calc(5rem + env(safe-area-inset-bottom));
+  /* Screen margin: 16pt, 20pt on the widest phones. Cards, inset lists and headers all hang off it. */
+  --margin: 16px;
+  /* The floating tab bar: 62px high, 21px above the bottom edge on a Face ID phone. */
+  --tabbar-space: calc(62px + max(8px, calc(env(safe-area-inset-bottom) - 13px)));
+}
+@media (min-width: 430px) {
+  :root {
+    --margin: 20px;
+  }
 }
 
 html,
@@ -96,11 +122,79 @@ body {
   color: var(--color-text);
 }
 
-/* Konsta writes its outlined and clear buttons, links, the active tab and "Quay lại" in the brand
-   colour. #C2410C is only 3:1 on a dark card, so in the dark those words take the lighter ink;
-   fills keep #C2410C under white text. Unlayered, so it wins over the utility. */
+/* Type scale: HIG Large sizes, no letter-spacing (spec §2). */
+.t-large {
+  font: 700 34px / 41px var(--font-ios);
+}
+.t-title1 {
+  font: 700 28px / 34px var(--font-ios);
+}
+.t-title2 {
+  font: 700 22px / 28px var(--font-ios);
+}
+.t-title3 {
+  font: 600 20px / 25px var(--font-ios);
+}
+.t-head {
+  font: 600 17px / 22px var(--font-ios);
+}
+.t-body {
+  font: 400 17px / 22px var(--font-ios);
+}
+.t-sub {
+  font: 400 15px / 20px var(--font-ios);
+}
+.t-foot {
+  font: 400 13px / 18px var(--font-ios);
+}
+.t-cap {
+  font: 400 12px / 16px var(--font-ios);
+}
+.t-cap2 {
+  font: 400 11px / 13px var(--font-ios);
+}
+.t-metric {
+  font: 600 28px / 34px var(--font-ios);
+  font-variant-numeric: tabular-nums;
+}
+.t-metric-xl {
+  font: 700 34px / 41px var(--font-ios);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Konsta writes clear buttons, links and the active tab in the brand colour. #C2410C is only 3:1
+   on a dark card, so in the dark those words take the lighter ink; fills keep #C2410C under white
+   text. Unlayered, so it wins over the utility. */
 .dark .text-primary {
   color: var(--color-ink);
+}
+
+/* Konsta's inset lists sit a fixed 16px in; follow --margin instead. Unlayered, so it wins. */
+.k-list.ml-safe-4 {
+  margin-left: calc(var(--margin) + env(safe-area-inset-left));
+  margin-right: calc(var(--margin) + env(safe-area-inset-right));
+}
+
+/* Liquid-glass stand-in for controls only (tab bar, top-bar buttons, banners): never on cards.
+   Opaque enough to read without Reduce Transparency, which Safari does not expose. */
+.glass {
+  background: rgb(255 255 255 / 0.72);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(0 0 0 / 0.08),
+    0 8px 24px rgb(0 0 0 / 0.12);
+}
+.dark .glass {
+  background: rgb(30 30 30 / 0.6);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.12),
+    0 8px 24px rgb(0 0 0 / 0.4);
+}
+@media (prefers-contrast: more) {
+  .glass {
+    box-shadow: inset 0 0 0 1px var(--color-text-3);
+  }
 }
 
 /* The root notes sit above the tab bar while it is on screen (the workout screen's inline value wins
@@ -110,31 +204,8 @@ body {
   --toast-offset: var(--tabbar-space);
 }
 
-/* Cài đặt's sticky Lưu bar sits on the tab bar; the notes go above both, never over Lưu. Later than the
-   rule above, so it wins while both match. 8rem covers the bar: about 4.25rem of button and padding,
-   plus a status line wrapped to two. */
-:root:has([data-save-bar]) {
-  --toast-offset: calc(var(--tabbar-space) + 8rem);
-}
-
-/* Activity rings fill once when they first show (@starting-style), and glide to a new number when the
-   data changes. Only the dash offset moves; nothing moves under "Giảm chuyển động". */
 @media (prefers-reduced-motion: no-preference) {
-  .ring-arc {
-    transition: stroke-dashoffset 800ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .ring-cap {
-    transition: opacity 200ms ease-out 700ms;
-  }
-  @starting-style {
-    .ring-arc {
-      stroke-dashoffset: 100;
-    }
-    .ring-cap {
-      opacity: 0;
-    }
-  }
-  /* Bars and the weight line grow in the same way, once. */
+  /* Chart bars grow in once. */
   .bar-grow {
     transform-box: fill-box;
     transform-origin: bottom;
@@ -145,25 +216,15 @@ body {
       transform: scaleY(0);
     }
   }
-  /* Cards ease in one after another, 40 ms apart; a screen's first card is its third child (after
-     the bar strip and the title), and from the sixth card on they share the last delay. */
-  .card-in {
-    animation: var(--animate-card-in);
+  /* A new record's card, as feedback to the set just logged. */
+  .record-pop {
+    animation: record-pop 300ms ease-out;
   }
-  .card-in:nth-child(4) {
-    animation-delay: 40ms;
-  }
-  .card-in:nth-child(5) {
-    animation-delay: 80ms;
-  }
-  .card-in:nth-child(6) {
-    animation-delay: 120ms;
-  }
-  .card-in:nth-child(7) {
-    animation-delay: 160ms;
-  }
-  .card-in:nth-child(n + 8) {
-    animation-delay: 200ms;
+}
+@keyframes record-pop {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.96);
   }
 }
 
@@ -197,4 +258,33 @@ body {
   100% {
     opacity: 0;
   }
+}
+
+/* A hand-built inset grouped list (for rows that are buttons or router links): the card, 24px
+   corners, and a hairline above every row but the first, starting at the text (16px in). */
+.rows {
+  margin-inline: var(--margin);
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--color-card);
+}
+.rows > * + * > * {
+  background-image: linear-gradient(var(--color-separator), var(--color-separator));
+  background-size: calc(100% - 16px) 1px;
+  background-position: right top;
+  background-repeat: no-repeat;
+}
+/* One row: 44pt or more, 16px in, title then trailing value and chevron. */
+.row {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  text-align: left;
+  font: 400 17px / 22px var(--font-ios);
+}
+.row:active {
+  background-color: var(--color-fill-4);
 }

@@ -9,7 +9,7 @@ import { CheckIcon, FlameIcon, TimerIcon } from "./icons.tsx";
 import { IconDisc, TILE } from "./ui.tsx";
 import { WeightCard } from "./WeightCard.tsx";
 
-const FIGURE = "font-rounded text-[28px] leading-8 font-bold tabular-nums";
+const FIGURE = "text-[28px] leading-8 font-bold tabular-nums";
 const UNIT = "ml-1 text-[15px] font-semibold text-text-2";
 
 /** The last weeks as flames (a week with enough sessions) and dots; this week last. */
@@ -55,7 +55,7 @@ export function Highlights({ onLog }: { onLog: () => void }) {
   const minutes = days.reduce((sum, d) => sum + d.value, 0);
   const met = stats ? stats.thisWeekDone >= stats.weekTarget : false;
   return (
-    <div className="card-in mx-safe-4 my-3 grid grid-cols-2 gap-3">
+    <div className="mx-safe-4 my-3 grid grid-cols-2 gap-3">
       {stats && (
         <section aria-labelledby={weekId} className={TILE}>
           <div className="flex items-center gap-2">

@@ -107,7 +107,7 @@ export function CheckinBlock() {
           </div>
         </div>
         <p>
-          <span className="font-rounded text-[34px] leading-10 font-bold text-kcal tabular-nums">
+          <span className="text-[34px] leading-10 font-bold text-kcal tabular-nums">
             {shown(numberVi(targetKcal), hidden)}
           </span>
           <span className="ml-1 text-[17px] font-semibold text-text-2">kcal mỗi ngày</span>

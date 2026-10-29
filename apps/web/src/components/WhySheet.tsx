@@ -130,12 +130,7 @@ function Sources({ sources }: { sources: Source[] }) {
         return (
           <li key={s.citation}>
             {url ? (
-              <a
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-ink underline"
-              >
+              <a href={url} target="_blank" rel="noopener noreferrer" className="text-ink">
                 {s.citation}
               </a>
             ) : (

@@ -12,10 +12,16 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { CheckinBlock } from "../components/CheckinBlock.tsx";
-import { CalendarIcon, CheckIcon, DumbbellIcon, TrendFlatIcon } from "../components/icons.tsx";
-import { slotTone } from "../components/NextSessionCard.tsx";
+import {
+  CalendarIcon,
+  CheckCircleFillIcon,
+  ChevronRightIcon,
+  CircleIcon,
+  DumbbellIcon,
+  TrendFlatIcon,
+} from "../components/icons.tsx";
 import { TabPage } from "../components/TabPage.tsx";
-import { CardHeader, GroupTitle, IconDisc, Panel, type Tone } from "../components/ui.tsx";
+import { CardHeader, Panel, Section } from "../components/ui.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { flushOutbox } from "../data/outbox.ts";
 import { savedStats, statsQueryOptions } from "../data/stats.ts";
@@ -44,15 +50,6 @@ const STALL_VI: Record<StallAction, string> = {
   keep: "đi ngang khi đang giảm cân, Forge giữ mức tạ",
 };
 const NEED_NETWORK = "Cần mạng để xem kế hoạch tuần.";
-// Literal class names, so Tailwind finds them: the band down a session card's left edge.
-const BAND: Record<Tone, string> = {
-  kcal: "bg-kcal",
-  protein: "bg-protein",
-  workout: "bg-workout",
-  weight: "bg-weight",
-  streak: "bg-streak",
-};
-
 /** Only a failed fetch is a network problem; a 409 is "no program yet" (the check-in still shows). */
 function weekError(err: unknown): string {
   if (!(err instanceof ApiError)) return NEED_NETWORK;
@@ -67,8 +64,9 @@ function weekError(err: unknown): string {
 const sets = (x: number) => formatNumberVi(Math.round(x));
 
 /**
- * This week as seven small rings, Monday to Sunday, as in Fitness: full on a day with training
- * (a session or a sport), today's label bold. Reads the stats Hôm nay saved, so it shows offline.
+ * This week as seven days, Monday to Sunday: a filled check on a day with training (a session or
+ * a sport), an empty circle otherwise, today's label bold. Reads the stats Hôm nay saved, so it
+ * shows offline.
  */
 function DayStrip() {
   const titleId = useId();
@@ -84,7 +82,7 @@ function DayStrip() {
         tone="workout"
         title="Tuần này"
         action={
-          <span className="text-[15px] font-semibold text-text-2 tabular-nums">
+          <span className="t-sub text-text-2 num">
             {/* The plan's sessions, as on Hôm nay's ring; the streak's 3 is in the note below.
                 A copy saved before `planned` existed has the streak count only. */}
             {`${stats.thisWeekDone}/${stats.planned ?? stats.weekTarget} buổi`}
@@ -97,16 +95,14 @@ function DayStrip() {
           const isToday = d.day === today;
           return (
             <li key={d.day} className="flex flex-col items-center gap-1">
-              <span
-                className={`text-[13px] leading-[18px] ${isToday ? "font-bold text-text" : "font-medium text-text-2"}`}
-              >
+              <span className={`t-foot ${isToday ? "font-semibold text-text" : "text-text-2"}`}>
                 {WEEKDAY_SHORT[i]}
               </span>
-              <span
-                className={`flex size-9 items-center justify-center rounded-full border-[5px] ${trained ? "border-workout" : "border-workout/18 dark:border-workout/28"}`}
-              >
-                {trained && <CheckIcon className="size-3.5 text-workout" />}
-              </span>
+              {trained ? (
+                <CheckCircleFillIcon className="size-[22px] text-training" />
+              ) : (
+                <CircleIcon className="size-[22px] text-text-3" />
+              )}
               <span className="sr-only">
                 {`${WEEKDAY_VI[i]}: ${trained ? `đã tập ${d.minutes} phút` : "chưa tập"}`}
               </span>
@@ -118,12 +114,12 @@ function DayStrip() {
   );
 }
 
-/** One session: its kind's colour down the left, its name, when and how long, its first photo. */
-function SessionCard({ s, weekStart }: { s: WeekSession; weekStart: string }) {
-  const [failed, setFailed] = useState(false);
-  const tone = slotTone(s.slotKey);
+/**
+ * One session as an inset-list row, as in Reminders: a filled check when done, an empty circle
+ * otherwise, its name, when and how long, and a chevron when it opens what was done in it.
+ */
+function SessionRow({ s, weekStart }: { s: WeekSession; weekStart: string }) {
   const day = s.day ? WEEKDAY_VI[daysBetween(weekStart, s.day)] : "";
-  const src = s.firstExerciseId ? imagesFor(s.firstExerciseId)[0] : undefined;
   const status =
     s.status === "done"
       ? `Đã tập ${day} · ${s.minutes} phút`
@@ -132,37 +128,27 @@ function SessionCard({ s, weekStart }: { s: WeekSession; weekStart: string }) {
         : `Sắp tới · khoảng ${s.minutes} phút`;
   const body = (
     <>
-      <span aria-hidden="true" className={`w-1.5 shrink-0 ${BAND[tone]}`} />
-      <div className="flex min-w-0 flex-1 items-center gap-3 p-3 pl-3.5">
-        <IconDisc Icon={s.status === "done" ? CheckIcon : DumbbellIcon} tone={tone} />
-        <div className="min-w-0 flex-1">
-          <p className="text-[17px] leading-[22px] font-semibold">{s.nameVi}</p>
-          <p className="text-[15px] leading-5 text-text-2">{status}</p>
-        </div>
-        {src && !failed && (
-          <img
-            src={src}
-            alt=""
-            loading="lazy"
-            crossOrigin="anonymous"
-            width={64}
-            height={48}
-            className="h-12 w-16 shrink-0 rounded-xl bg-white object-contain"
-            onError={() => setFailed(true)}
-          />
-        )}
-      </div>
+      {s.status === "done" ? (
+        <CheckCircleFillIcon className="size-[22px] shrink-0 text-training" />
+      ) : (
+        <CircleIcon className="size-[22px] shrink-0 text-text-3" />
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block">{s.nameVi}</span>
+        <span className="block t-sub text-text-2">{status}</span>
+      </span>
+      {s.id && <ChevronRightIcon className="size-4 shrink-0 text-text-3" />}
     </>
   );
   return (
-    <li className="card-in overflow-hidden rounded-[20px] bg-card">
+    <li>
       {/* A done or stopped session opens what was done in it. */}
       {s.id ? (
-        <Link to="/buoi/$sessionId" params={{ sessionId: s.id }} className="flex">
+        <Link to="/buoi/$sessionId" params={{ sessionId: s.id }} className="row">
           {body}
         </Link>
       ) : (
-        <div className="flex">{body}</div>
+        <div className="row">{body}</div>
       )}
     </li>
   );
@@ -174,26 +160,26 @@ function VolumeRow({ v, scale }: { v: WeekOverview["volume"][number]; scale: num
   const pct = (x: number) => `${Math.min(100, Math.round((x / scale) * 1000) / 10)}%`;
   return (
     <li className="py-2">
-      <p className="flex items-baseline justify-between gap-2 text-[15px] leading-5">
-        <span className="font-semibold">{`${MUSCLE_VI[v.muscle].charAt(0).toUpperCase()}${MUSCLE_VI[v.muscle].slice(1)}`}</span>
-        <span className="text-text-2 tabular-nums">
+      <p className="flex items-baseline justify-between gap-2 t-sub">
+        <span>{`${MUSCLE_VI[v.muscle].charAt(0).toUpperCase()}${MUSCLE_VI[v.muscle].slice(1)}`}</span>
+        <span className="text-text-2 num">
           {`${sets(total)} hiệp (đã tập ${sets(v.done)})`}
           {v.min !== null && v.max !== null && ` · nên ${v.min}–${v.max}`}
         </span>
       </p>
-      <div aria-hidden="true" className="relative mt-1.5 h-2 rounded-full bg-card-2">
+      <div aria-hidden="true" className="relative mt-1.5 h-1 rounded-full bg-fill">
         {v.min !== null && v.max !== null && (
           <span
-            className="absolute inset-y-0 rounded-full bg-protein/25"
+            className="absolute inset-y-0 rounded-full bg-training/20"
             style={{ left: pct(v.min), width: `calc(${pct(v.max)} - ${pct(v.min)})` }}
           />
         )}
         <span
-          className="absolute inset-y-0 left-0 rounded-full bg-workout/40"
+          className="absolute inset-y-0 left-0 rounded-full bg-training/45"
           style={{ width: pct(total) }}
         />
         <span
-          className="absolute inset-y-0 left-0 rounded-full bg-workout"
+          className="absolute inset-y-0 left-0 rounded-full bg-training"
           style={{ width: pct(v.done) }}
         />
       </div>
@@ -210,7 +196,7 @@ function Week() {
     : 1;
 
   return (
-    <TabPage title="Kế hoạch tuần">
+    <TabPage title="Tuần này">
       <DayStrip />
       {!online ? (
         <Panel>{NEED_NETWORK}</Panel>
@@ -221,11 +207,14 @@ function Week() {
             <Panel>{weekError(error)}</Panel>
           ) : data ? (
             <>
-              <section aria-label="Buổi tập" className="card-in">
-                <GroupTitle>Buổi tập</GroupTitle>
+              <Section
+                id="tuan-buoi-tap"
+                title="Buổi tập"
+                footer={`Giáo án có ${data.templateSlots} buổi mỗi tuần. Tập đủ ${data.weekTarget} buổi là tuần đó được tính vào chuỗi.`}
+              >
                 {data.deload && (
-                  <div className="mx-safe-4 mt-2 rounded-[20px] bg-streak/15 p-3 text-[15px] leading-5">
-                    <p className="font-semibold">Tuần tập nhẹ</p>
+                  <div className="mx-[var(--margin)] mb-3 rounded-3xl bg-card px-4 pt-3 t-sub">
+                    <p className="t-head">Tuần tập nhẹ</p>
                     <p className="text-text-2">Tạ và số hiệp giảm bớt để cơ thể hồi lại.</p>
                     <button
                       type="button"
@@ -236,16 +225,13 @@ function Week() {
                     </button>
                   </div>
                 )}
-                <ul className="mx-safe-4 mt-2 space-y-2">
+                <ul aria-label="Buổi tập" className="rows">
                   {data.sessions.map((s, i) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: a slot may repeat; the list never reorders.
-                    <SessionCard key={i} s={s} weekStart={data.weekStart} />
+                    <SessionRow key={i} s={s} weekStart={data.weekStart} />
                   ))}
                 </ul>
-                <p className="mx-safe-4 mt-2 px-1 text-[13px] leading-[18px] text-text-2">
-                  {`Giáo án có ${data.templateSlots} buổi mỗi tuần. Tập đủ ${data.weekTarget} buổi là tuần đó được tính vào chuỗi.`}
-                </p>
-              </section>
+              </Section>
               {data.stalls.length > 0 && (
                 <Panel aria-labelledby="bai-chung">
                   <CardHeader
@@ -254,7 +240,7 @@ function Week() {
                     tone="streak"
                     title="Bài chính đang chững"
                   />
-                  <ul className="space-y-1 text-[15px] leading-5">
+                  <ul className="mt-2 space-y-1 t-sub">
                     {data.stalls.map((s) => (
                       <li key={s.itemKey}>{`${s.nameVi}: ${STALL_VI[s.action]}.`}</li>
                     ))}
@@ -282,8 +268,9 @@ function Week() {
                   tone="workout"
                   title="Số hiệp mỗi nhóm cơ"
                 />
-                <p className="text-[13px] leading-[18px] text-text-2">
-                  Cột đậm: đã tập · Cột nhạt: còn trong kế hoạch · Nền xanh lá: khoảng nên tập
+                <p className="mt-1 t-foot text-text-2">
+                  Thanh đậm là số đã tập, thanh nhạt là phần còn trong kế hoạch, nền mờ là khoảng
+                  nên tập.
                 </p>
                 <ul className="divide-y divide-separator">
                   {data.volume.map((v) => (

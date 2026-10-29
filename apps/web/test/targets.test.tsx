@@ -147,9 +147,9 @@ it("keeps the card on today's saved copy offline, so the rings' link still lands
   expect(within(details).getByText("Đạm 160 g")).toBeInTheDocument();
   const summary = screen.getByRole("region", { name: "Tóm tắt" });
   expect(within(summary).getByRole("button", { name: /Chi tiết chỉ tiêu/ })).toBeInTheDocument();
-  // Lối tắt reads today's weigh-in from the same copy as the weight card.
-  const quick = screen.getByRole("region", { name: "Lối tắt" });
-  expect(within(quick).getByRole("button", { name: "Sửa cân nặng" })).toBeInTheDocument();
+  // The + menu reads today's weigh-in from the same copy as the weight card.
+  fireEvent.click(screen.getByRole("button", { name: "Ghi" }));
+  expect(await screen.findByRole("button", { name: "Sửa cân nặng" })).toBeInTheDocument();
 });
 
 it("hides the card while offline", async () => {

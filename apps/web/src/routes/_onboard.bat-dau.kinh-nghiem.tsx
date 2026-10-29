@@ -76,7 +76,7 @@ function Experience() {
         <Navbar title={<h1>Kinh nghiệm</h1>} />
         <Block>Thiếu câu trả lời của các bước trước.</Block>
         <Block>
-          <Link to="/bat-dau/an-toan" className="block py-2 text-center text-ink underline">
+          <Link to="/bat-dau/an-toan" className="block py-2 text-center text-ink">
             Làm lại từ đầu
           </Link>
         </Block>

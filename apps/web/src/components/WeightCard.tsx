@@ -70,7 +70,7 @@ export function WeightCard() {
         {last.day === today ? "Hôm nay" : `Lần cân gần nhất · ${ddmm(last.day)}`}
       </span>
       <span className="block">
-        <span className="font-rounded text-[28px] leading-8 font-bold text-weight tabular-nums">
+        <span className="text-[28px] leading-8 font-bold text-weight tabular-nums">
           {kg(last.kg)}
         </span>
         <span className="ml-1 text-[15px] font-semibold text-text-2">kg</span>

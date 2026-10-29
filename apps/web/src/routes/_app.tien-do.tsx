@@ -176,7 +176,7 @@ function WeightBody({ data, onWhy }: { data: ProgressView; onWhy: () => void }) 
         {lastWeighIn.day === today ? "Hôm nay" : `Lần cân gần nhất · ${ddmm(lastWeighIn.day)}`}
       </p>
       <p>
-        <span className="font-rounded text-[34px] leading-10 font-bold text-weight tabular-nums">
+        <span className="text-[34px] leading-10 font-bold text-weight tabular-nums">
           {kg(lastWeighIn.kg)}
         </span>
         <span className="ml-1 text-[17px] font-semibold text-text-2">kg</span>
@@ -288,9 +288,7 @@ function Gauge({
   return (
     <div className="rounded-2xl bg-card-2 p-3">
       <p className="text-[13px] font-semibold text-text-2">{label}</p>
-      <p className="font-rounded text-[28px] leading-8 font-bold tabular-nums">
-        {formatNumberVi(value)}
-      </p>
+      <p className="text-[28px] leading-8 font-bold tabular-nums">{formatNumberVi(value)}</p>
       <p className="text-[15px] leading-5">{level}</p>
       <div aria-hidden="true" className="relative mt-3 h-2">
         <div className="flex h-full gap-0.5 overflow-hidden rounded-full">
@@ -415,7 +413,7 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
         <h3 className="min-w-0 flex-1 text-[17px] leading-[22px] font-semibold">{lift.nameVi}</h3>
         <button
           type="button"
-          className="-my-2 shrink-0 px-2 py-3 text-[15px] text-ink underline"
+          className="-my-2 shrink-0 px-2 py-3 text-[15px] text-ink"
           aria-label={`Cách Forge tính tạ bài ${lift.nameVi}`}
           onClick={onWhy}
         >
@@ -425,7 +423,7 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
       {first && last && (
         <>
           <p>
-            <span className="font-rounded text-[28px] leading-8 font-bold text-workout tabular-nums">
+            <span className="text-[28px] leading-8 font-bold text-workout tabular-nums">
               {kg(last.e1rm)}
             </span>
             <span className="ml-1 text-[15px] font-semibold text-text-2">kg</span>

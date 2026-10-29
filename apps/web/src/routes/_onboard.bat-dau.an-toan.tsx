@@ -150,7 +150,7 @@ function Screening() {
             href={PARQ_VI}
             target="_blank"
             rel="noreferrer"
-            className="block py-2 text-center text-ink underline"
+            className="block py-2 text-center text-ink"
           >
             Xem phiếu PAR-Q+ tiếng Việt
           </a>

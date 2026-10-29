@@ -275,16 +275,15 @@ it("lists Cài đặt as iOS rows with their values, then reminders, other scree
     "Tài khoản",
   ]);
 
+  // Thư viện is a tab of its own now, so Khác only has the rest timer.
   const khac = within(screen.getByRole("region", { name: "Khác" }));
-  expect(khac.getByRole("link", { name: "Thư viện kiến thức" })).toHaveAttribute(
-    "href",
-    "/thu-vien",
-  );
+  expect(khac.queryByRole("link", { name: "Thư viện kiến thức" })).toBeNull();
   expect(khac.getByRole("link", { name: "Đồng hồ nghỉ" })).toHaveAttribute("href", "/thu-nghiem");
 
   const account = within(screen.getByRole("region", { name: "Tài khoản" }));
   expect(account.getByText("Đang đăng nhập: Tài")).toBeInTheDocument();
-  expect(account.getByRole("button", { name: "Đăng xuất" })).toHaveClass("rounded-full");
+  // A destructive row, as Settings' Sign Out: red words, no outlined button.
+  expect(account.getByRole("button", { name: "Đăng xuất" })).toHaveClass("text-destructive");
 });
 
 it("opens each part on its own page with its own Lưu, sending the rest as saved", async () => {
@@ -331,19 +330,16 @@ it("opens the plan page from #ke-hoach, the link on Hôm nay", async () => {
   expect(screen.queryByRole("region", { name: "Hồ sơ" })).toBeNull();
 });
 
-it("pins Lưu to the bottom once something changed, and says why it is off", async () => {
+it("keeps Lưu in the page, and says why it is off", async () => {
   signIn();
   mockSettings();
   renderAt("/cai-dat#phong-tap");
   const save = await screen.findByRole("button", { name: "Lưu" }, SLOW);
   const bar = save.parentElement as HTMLElement;
+  // No sticky glass bar over the tab bar any more: Cài đặt is pushed, with no tab bar.
   expect(bar.className).not.toContain("sticky");
-  expect(bar).not.toHaveAttribute("data-save-bar");
   const gym = within(screen.getByRole("region", { name: "Phòng tập" }));
   fireEvent.click(gym.getByRole("checkbox", { name: /Thanh đòn/ }));
-  expect(bar.className).toContain("sticky");
-  // styles.css lifts the root notes above the bar while it carries this.
-  expect(bar).toHaveAttribute("data-save-bar");
   expect(save).toBeDisabled();
   expect(within(bar).getByRole("status")).toHaveTextContent(
     "Chọn ít nhất một dụng cụ ở Phòng tập để lưu.",

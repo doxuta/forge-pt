@@ -206,10 +206,10 @@ it("a successful passkey registration supersedes a pending logout", async () => 
   expect(loggedCalls(fetchMock)).toBe(0);
 });
 
-it("links to the gym test page from Hôm nay only, not from the login screen", async () => {
+it("links to the gym test page from Cài đặt only, not from the login screen", async () => {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   mockFetch({});
-  renderAt("/");
+  renderAt("/cai-dat");
   expect(await screen.findByRole("link", { name: "Đồng hồ nghỉ" })).toHaveAttribute(
     "href",
     "/thu-nghiem",

@@ -57,7 +57,7 @@ export function RestRing({ left, total }: { left: number; total: number }) {
           keeps the timer's text "Nghỉ 1:30" for screen readers. */}
       <p
         role="timer"
-        className="absolute inset-0 flex flex-col items-center justify-center text-center font-rounded font-bold text-workout tabular-nums"
+        className="absolute inset-0 flex flex-col items-center justify-center text-center font-bold text-workout tabular-nums"
       >
         <span
           className="font-semibold"
