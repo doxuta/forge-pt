@@ -44,6 +44,9 @@ async function load(): Promise<Exclude<Load, "loading">> {
     const [{ publicKey }, reg] = await Promise.all([keyReq, navigator.serviceWorker.ready]);
     const key = keyBytes(publicKey);
     if (Notification.permission === "denied") return "denied";
+    // No permission means no subscription; and the installed app on iOS 27 hangs
+    // getSubscription while permission is "default", which left this section loading forever.
+    if (Notification.permission !== "granted") return { reg, key, on: false };
     // A subscription made with an old server key is dropped, so the button shows again.
     return { reg, key, on: (await liveSubscription(reg, key)) !== null };
   } catch (err) {

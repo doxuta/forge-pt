@@ -106,6 +106,18 @@ it("decodes the VAPID key", () => {
   expect([...bytes]).toEqual([...KEY_BYTES]);
 });
 
+it("shows the button when getSubscription never settles before permission is granted", async () => {
+  // The installed app on iOS 27 (Simulator) hangs getSubscription while permission is "default".
+  signIn();
+  mockSettings({});
+  const reg = fakePush("default");
+  reg.pushManager.getSubscription.mockImplementation(() => new Promise<never>(() => {}));
+  renderAt("/cai-dat");
+  const section = await reminders();
+  expect(await section.findByRole("button", { name: "Bật nhắc nhở" })).toBeInTheDocument();
+  expect(reg.pushManager.getSubscription).not.toHaveBeenCalled();
+});
+
 it("subscribes from the tap with subscribe as the first await", async () => {
   signIn();
   const fetchMock = mockSettings({
