@@ -258,7 +258,7 @@ describe("energy targets", () => {
     const thin: EnergyContext = { ...A, age: 23, heightCm: 172, weightKg: 62, ratePctPerWeek: 1 };
     const noWaist = { ...thin, waistCm: null };
     expect(initialTarget(noWaist).kcal).toBe(initialTarget({ ...thin, waistCm: 78 }).kcal);
-    expect(effectiveRate(noWaist)).toBe(-0.7);
+    expect([effectiveRate(noWaist), initialTarget(noWaist).kcal]).toEqual([-0.7, 2060]);
     expect(macroTargets(initialTarget(noWaist).kcal, noWaist).proteinGPerKg).toBe(2.4);
   });
   it("owner case: 172 cm, 56 kg (BMI 18.9) choosing to lose gets maintenance, no deficit", () => {

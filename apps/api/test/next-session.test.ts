@@ -123,7 +123,6 @@ async function seed(
         rir: l.rir,
         pain: l.pain ?? null,
         painKind: l.painKind ?? null,
-        painKind: l.painKind ?? null,
         isWarmup: l.isWarmup ?? false,
         completedAt: new Date(at.getTime() + (i + 1) * 60_000),
         swappedFrom: l.swappedFrom ?? null,

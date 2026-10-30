@@ -21,7 +21,9 @@ it("RECOMP: Thể trạng đẹp trains like gain and differs only in food", () 
   expect(t.bodyVi).toMatch(/phần tập[^.]*giống hệt mục tiêu tăng cân/u);
   expect(t.bodyVi).toContain("10 hiệp");
   expect(t.bodyVi).toContain("còn dư 1–3 lần");
-  expect(t.bodyVi).toMatch(/mức giữ cân hoặc ít hơn một chút/u);
-  expect(t.bodyVi).toContain("1,6 g đạm");
+  // The food difference is calories (maintenance, not a surplus); protein is the same as gain.
+  expect(t.bodyVi).toMatch(/khác ở số calo: giữ cân thay vì ăn dư/u);
+  expect(t.bodyVi).toMatch(/Đạm thì giống mục tiêu tăng cân[^.]*1,6 g đạm/u);
+  expect(t.bodyVi).not.toMatch(/ăn nhiều đạm|ít hơn một chút\./u);
   expect(t.sources.map((s) => s.doi)).toContain("10.1249/MSS.0000000000003897");
 });

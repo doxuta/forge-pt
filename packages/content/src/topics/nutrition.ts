@@ -242,9 +242,9 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Bài cũng lưu ý rằng cách đo thành phần cơ thể có sai số, nên cần đọc từng kết quả thận trọng. " +
       "Vì vậy phần tập của “Thể trạng đẹp” giống hệt mục tiêu tăng cân, không phải một mức nằm giữa tăng và giảm: mỗi nhóm cơ từ 10 hiệp mỗi tuần, tạ tăng dần, dừng khi còn dư 1–3 lần. " +
       "Một tổng hợp lớn của hội y học thể thao Mỹ thấy cơ to hơn khi mỗi nhóm cơ có từ 10 hiệp mỗi tuần và tạ tăng dần, ở cả người mới lẫn người đã tập. " +
-      "Chỉ cách ăn là khác: ăn ở mức giữ cân hoặc ít hơn một chút, và ăn nhiều đạm. " +
-      "Ăn ít hơn mức giữ cân khoảng 500 kcal mỗi ngày đã làm mất phần cơ tăng thêm (xem thẻ “Giảm cân mà vẫn giữ sức”), nên nếu ăn ít hơn thì chỉ ít hơn một chút. " +
-      "Forge chọn mức giữ cân và 1,6 g đạm mỗi kg cân nặng (xem thẻ “Đạm mỗi ngày”), nên cân gần như đứng yên: hãy theo dõi vòng eo và sức nâng tối đa thay vì cân. " +
+      "Chỉ cách ăn là khác, và khác ở số calo: giữ cân thay vì ăn dư. Đạm thì giống mục tiêu tăng cân, vì tập tạ cần đủ đạm ở cả hai: Forge đặt 1,6 g đạm mỗi kg cân nặng (xem thẻ “Đạm mỗi ngày”). " +
+      "Ăn ít hơn mức giữ cân khoảng 500 kcal mỗi ngày đã làm mất phần cơ tăng thêm (xem thẻ “Giảm cân mà vẫn giữ sức”). Bằng chứng cho phép ăn ít hơn mức giữ cân một chút, nhưng Forge không đặt mức ăn ít hơn cho mục tiêu này. " +
+      "Vì ăn ở mức giữ cân nên cân gần như đứng yên: hãy theo dõi vòng eo và sức nâng tối đa thay vì cân. " +
       "Nếu ưu tiên của bạn là lên cơ nhanh hơn, mục tiêu tăng cân hợp hơn: tập y như vậy, chỉ ăn dư một chút.",
     sources: [BARAKAT_2020, CURRIER_2026],
     readFrom: ["progress.lean_gain_range"],
