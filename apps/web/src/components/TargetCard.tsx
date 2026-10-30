@@ -53,7 +53,7 @@ const WARNING_TEXT: Record<TargetWarning, string> = {
   at_floor:
     "Chỉ tiêu đang ở mức thấp nhất Forge cho phép. Nếu thấy mệt, hãy chọn tốc độ chậm hơn trong Cài đặt.",
   lean_cut:
-    "Cân nặng của bạn đã khá thấp so với chiều cao. Có thể cân nhắc chuyển sang mục tiêu Thể trạng đẹp.",
+    "BMI của bạn dưới 20, nên Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, không cho ăn ít đi. Tập tạ đều vẫn giúp bớt mỡ và lên cơ.",
 };
 
 /** Kidney disease: protein is a ceiling of 0.8 g/kg (spec §8.7), never a target to reach. */

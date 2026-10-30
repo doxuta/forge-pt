@@ -1,10 +1,9 @@
-import { PROJECTION } from "./constants.ts";
+import { ENERGY, PROJECTION } from "./constants.ts";
 import type { Exercise, Goal, Level, Reason, SetLog } from "./domain.ts";
 import type { BmiBand } from "./energy.ts";
 import { bestOf } from "./records.ts";
 import type { TrendPoint, WaistLog, WeighIn } from "./weight.ts";
 
-const BMI_FLOOR = 18.5;
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
 /** One e1RM point per session: the best working set of `ex` (null RIR counts as 0), rounded to 0.1 kg. */
@@ -30,7 +29,8 @@ export function projectionBand(x: {
   goal: Goal;
 }): Array<{ weeks: number; low: number; mid: number; high: number }> {
   const lose = x.goal === "lose";
-  const floorKg = BMI_FLOOR * (x.heightCm / 100) ** 2;
+  // A cut stops at BMI 20 (energy.ts), so the projection never forecasts below it.
+  const floorKg = ENERGY.lowBmi * (x.heightCm / 100) ** 2;
   const ratePlan = (100 * 7 * (x.targetKcal - x.maintenanceKcal)) / (7700 * x.trendKg); // %/week
   return PROJECTION.weeks.map((weeks) => {
     let c = x.trendKg * (1 + ratePlan / 100) ** weeks;

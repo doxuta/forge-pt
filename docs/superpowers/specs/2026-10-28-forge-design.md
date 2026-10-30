@@ -164,15 +164,15 @@ Công thức đầy đủ và nguồn trích dẫn nằm trong `docs/research/`.
 - **Mức duy trì theo xu hướng cân (thay cho TDEE thích nghi theo lượng ăn):** không có nhật ký ăn, nên lượng ăn được xấp xỉ bằng chỉ tiêu đã áp dụng. Mỗi tuần: độ dốc cân thô trong cửa sổ 28 ngày (hồi quy Huber, ρ = 7.700 kcal/kg); `Ehat = chỉ tiêu trung bình − 7.700 × độ dốc (kg/ngày)`; `E mới = E cũ + 0,4 × (Ehat − E cũ)`. Cần ≥ 8 lần cân trải ≥ 14 ngày, ≥ 4 lần cân trong 7 ngày gần nhất; bỏ 7 ngày sau một thay đổi chỉ tiêu lớn (> 300 kcal); khoảng trống > 7 ngày thì bắt đầu lại. Chưa đủ thì gắn nhãn "đang hiệu chỉnh" và giữ chỉ tiêu. **[Claude, Phần 2]**
 - **Xu hướng cân:** EMA với α = 0,1, bắt đầu từ lần cân thứ 3 (trung bình 3 lần đầu), chỉ dùng để hiển thị. Số đo lệch quá max(2,5 kg; 3%) so với xu hướng thì bị loại, trừ khi người dùng xác nhận.
 - **Tốc độ thay đổi** (% cân nặng mỗi tuần):
-  - Giảm cân: mặc định 0,5%, trần 1,0%. Người gầy (BMI < 23 và eo/chiều cao < 0,47; chưa có số eo thì BMI < 23 là đủ, để giới hạn an toàn không tắt khi thiếu số đo [audit COMPUTED-1]): tối đa 0,7% và thâm hụt không quá 500 kcal/ngày. BMI < 18,5 thì không thâm hụt.
+  - Giảm cân: mặc định 0,5%, trần 1,0%. Người BMI < 23 và eo/chiều cao < 0,47 (chưa có số eo thì BMI < 23 là đủ, để giới hạn an toàn không tắt khi thiếu số đo [audit COMPUTED-1]): tối đa 0,7% và thâm hụt không quá 500 kcal/ngày. BMI < 20 thì không thâm hụt: dưới 18,5 là thiếu cân (WHO GHO "Underweight among adults, BMI < 18.5"; WHO Expert Consultation 2004, Lancet, doi 10.1016/S0140-6736(03)15268-3, giữ mốc này cho người châu Á), còn 18,5 ≤ BMI < 20 là dải "BMI thấp" của Forge, nằm trong mức bình thường, được cùng mức an toàn nhưng không bao giờ bị gọi là "gầy" hay "thiếu cân" **[Chủ dự án 2026-10-30]**. Không có guideline tập luyện riêng cho người BMI thấp; mốc 20 là lựa chọn an toàn của chủ dự án, suy ra từ phân loại WHO và việc thâm hụt làm giảm tăng cơ (Murphy & Koehler 2022, doi 10.1111/sms.14075) **[Chủ dự án 2026-10-30]**. BMI tính từ cân hiện tại (xu hướng, rồi lần cân gần nhất, rồi cân lúc đăng ký), giống mọi chỗ khác.
   - Tăng cân: theo hồ sơ, tối đa 0,5% (nâng cao 0,25%); không có trần ăn dư riêng, phần dư chỉ do tốc độ quyết định **[Chủ dự án 2026-10-30 "bỏ mức trần"]**.
   - Thể trạng đẹp: ăn ở mức duy trì, đạm ≥ 1,6 g/kg.
   - Chênh mỗi ngày so với mức duy trì: `7.700 × tốc độ × cân / 100 / 7` kcal.
-- **Đạm:** tập tạ ở mức duy trì hoặc ăn dư: 1,6 g/kg (khuyến nghị chung tới 2,2 g/kg; Forge không đặt mức trên 1,6 khi không thâm hụt). Đang thâm hụt: 2,0 g/kg; người gầy đang thâm hụt: 2,4 g/kg. Chia ít nhất 3–4 bữa, mỗi bữa khoảng 0,4 g/kg.
+- **Đạm:** tập tạ ở mức duy trì hoặc ăn dư: 1,6 g/kg (khuyến nghị chung tới 2,2 g/kg; Forge không đặt mức trên 1,6 khi không thâm hụt). Đang thâm hụt: 2,0 g/kg; người BMI < 23 và eo/chiều cao < 0,47 đang thâm hụt: 2,4 g/kg. Chia ít nhất 3–4 bữa, mỗi bữa khoảng 0,4 g/kg.
 - **Béo, tinh bột, chất xơ, rượu:** béo = max(27% năng lượng; 0,5 g/kg) (khuyến nghị chung 20–35% năng lượng). Tinh bột là phần còn lại. Chất xơ 14 g mỗi 1.000 kcal. Rượu tính 7 kcal/g.
 - **Giới hạn điều chỉnh:** chỉ tiêu calo đổi tối đa ±150 kcal mỗi tuần (thay đổi dưới 50 kcal thì giữ). Thâm hụt không quá min(25% mức duy trì, 750 kcal), đo trên mức lớn hơn giữa mức duy trì đang dùng và ước tính theo công thức. Mức duy trì học được nằm trong ±15% ước tính theo công thức (xem 7.7). **[Claude, Phần 2]**
-- **Sàn an toàn:** 1.200 kcal (nữ) và 1.500 kcal (nam); sàn luôn thắng mọi giới hạn khác. Cảnh báo hiển thị (không chặn): giảm nhanh hai tuần liền (> 1,5%/tuần, > 1,0% khi BMI < 20), ba tuần liền ở đúng mức sàn, giảm cân khi BMI < 20.
-- **Chỉ số cơ thể:** BMI theo ngưỡng của Bộ Y tế (2022): 18,5 / 23 / 25. Tỉ lệ eo/chiều cao (WHtR) nên dưới 0,5. % mỡ chỉ hiện dưới dạng khoảng, tính từ Navy và RFM theo số đo thước dây, không bao giờ là một con số duy nhất (để sau, không làm trong Phần 2).
+- **Sàn an toàn:** 1.200 kcal (nữ) và 1.500 kcal (nam); sàn luôn thắng mọi giới hạn khác. Cảnh báo hiển thị (không chặn): giảm nhanh hai tuần liền (> 1,5%/tuần, > 1,0% khi BMI < 20), ba tuần liền ở đúng mức sàn, và khi chọn giảm cân mà BMI < 20 thì nói rõ chỉ tiêu đang giữ ở mức duy trì.
+- **Chỉ số cơ thể:** BMI theo ngưỡng của Bộ Y tế (2022): 18,5 / 23 / 25, thêm dải "BMI thấp" 18,5–19,9 của Forge trong mức bình thường **[Chủ dự án 2026-10-30]**. BMI hiển thị được cắt (không làm tròn lên) tới 1 chữ số thập phân, để số hiển thị, tên dải và luật thâm hụt luôn khớp (19,99 hiện 19,9 "thấp", không hiện 20,0) **[Claude]**. Tỉ lệ eo/chiều cao (WHtR) nên dưới 0,5. % mỡ chỉ hiện dưới dạng khoảng, tính từ Navy và RFM theo số đo thước dây, không bao giờ là một con số duy nhất (để sau, không làm trong Phần 2).
 - **Không cộng calo hoạt động của Apple vào chỉ tiêu ăn.**
 
 ### 8.2 Tập tạ
@@ -443,13 +443,13 @@ Thư viện router và chi tiết component; schema Drizzle chi tiết; cách qu
 - `palMax` 2,1 (§8.1). Chỉ người "Lao động nặng" bị ảnh hưởng.
 - (Ruling P4) Khoảng ±15% chỉ chặn trôi xuống: mép dưới 0,85 lần ước tính và trần thâm hụt đo trên `max(E, ước tính)` luôn giữ; mép trên chỉ mở trong tuần trả lời "Gần đúng", và khi đó trần ăn dư đo trên E. Bước tối đa ±150 kcal/tuần giữ nguyên.
 - `surplusShare` 0,1 (§8.1: "ăn dư 5–10%").
-- Đạm theo §8.1: 1,6 / 2,0 / 2,4 g/kg (2,4 khi gầy và đang giảm cân). Thẻ ghi rõ mức này vượt khuyến nghị dài hạn tối đa 2 g/kg của Viện Dinh dưỡng.
+- Đạm theo §8.1: 1,6 / 2,0 / 2,4 g/kg (2,4 khi BMI < 23, eo/chiều cao < 0,47 và đang giảm cân). Thẻ ghi rõ mức này vượt khuyến nghị dài hạn tối đa 2 g/kg của Viện Dinh dưỡng.
 - Béo 27% năng lượng (§8.1). Thẻ ghi rõ trần 25% của Viện Dinh dưỡng.
 
 **Lựa chọn của Claude, mỗi mục đổi được bằng một hằng số (`packages/engine/src/constants.ts`):**
 - "Thâm hụt nhẹ" = giảm 0,25%/tuần, luôn áp khi dùng insulin hoặc sulfonylurea; nút "Bác sĩ đã đồng ý" của Phần 1 là xác nhận cho tập luyện, không gỡ giới hạn này.
 - Bệnh thận: đạm tối đa 0,8 g/kg (KDIGO: giai đoạn 3–5 chưa lọc máu); người lọc máu cần 1,0–1,2 g/kg, và câu hỏi sàng lọc không tách hai nhóm này.
-- "Gầy" := BMI < 23 và eo/chiều cao < 0,47, vì Phần 2 không có % mỡ.
+- Luật "người ít mỡ" (`isLean`) := BMI < 23 và eo/chiều cao < 0,47, vì Phần 2 không có % mỡ. Chữ trên màn hình nói thẳng tiêu chí này, không gọi là "gầy", vì luật này bao cả người BMI 18,6 **[Chủ dự án 2026-10-30]**.
 - Khoảng ±15% cho mức duy trì học được (`CHECKIN.maintenanceBand`), trần thâm hụt đo trên `max(E, ước tính công thức)`, bước 150 kcal, cửa sổ 28 ngày, ngưỡng hỏi lại vòng eo 3 cm / 35 ngày và nhắc đo lại sau 14 ngày (`WAIST`).
 - Luật chững khi giảm cân: ngưỡng "giảm thật" là cả 3 lần tập gần nhất thấp hơn trung vị các lần tập trước đó từ 5% trở lên; không bao giờ đổi bài khi đang giảm cân.
 

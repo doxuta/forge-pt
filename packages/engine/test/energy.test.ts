@@ -3,6 +3,7 @@ import {
   ageFrom,
   balanceKcal,
   bmiBand,
+  bmiShown,
   clampTarget,
   type EnergyContext,
   effectiveRate,
@@ -14,6 +15,7 @@ import {
   nutritionLimits,
   pal,
   rmr,
+  round10,
 } from "../src/index.ts";
 
 const NONE: EnergyContext["limits"] = {
@@ -231,10 +233,15 @@ describe("energy targets", () => {
   it("ages by the Vietnam calendar year and bands BMI on the shown value", () => {
     expect(ageFrom(1996, new Date("2026-12-31T16:59:00Z"))).toBe(30);
     expect(ageFrom(1996, new Date("2026-12-31T17:00:00Z"))).toBe(31);
-    expect([18.44, 18.49, 22.96, 24.94, 25].map(bmiBand)).toEqual([
+    // Shown BMI is cut to 1 decimal (never rounded up), so the shown number and its band always agree.
+    expect([18.44, 18.49, 19.99, 22.96, 24.94, 25].map(bmiShown)).toEqual([
+      18.4, 18.4, 19.9, 22.9, 24.9, 25,
+    ]);
+    expect([18.44, 18.49, 19.99, 22.96, 24.94, 25].map(bmiBand)).toEqual([
       "under",
+      "under",
+      "low",
       "normal",
-      "over",
       "over",
       "obese",
     ]);
@@ -247,21 +254,42 @@ describe("energy targets", () => {
     ]).toEqual([true, false, true, true, false]); // an unknown waist under BMI 23 fails closed: lean
   });
   it("COMPUTED-1: a lean-BMI cut with no waist gets the lean caps, not the non-lean ones", () => {
-    // owner-like: male 23 y, 172 cm, 56 kg (BMI 18.9), sedentary 4 x 60, lose 1.0 %/week
-    const thin: EnergyContext = { ...A, age: 23, heightCm: 172, weightKg: 56, ratePctPerWeek: 1 };
+    // male 23 y, 172 cm, 62 kg (BMI 21.0, above the low band), sedentary 4 x 60, lose 1.0 %/week
+    const thin: EnergyContext = { ...A, age: 23, heightCm: 172, weightKg: 62, ratePctPerWeek: 1 };
     const noWaist = { ...thin, waistCm: null };
     expect(initialTarget(noWaist).kcal).toBe(initialTarget({ ...thin, waistCm: 78 }).kcal);
-    expect([effectiveRate(noWaist), initialTarget(noWaist).kcal]).toEqual([-0.7, 2010]);
-    expect(macroTargets(2010, noWaist).proteinGPerKg).toBe(2.4);
+    expect(effectiveRate(noWaist)).toBe(-0.7);
+    expect(macroTargets(initialTarget(noWaist).kcal, noWaist).proteinGPerKg).toBe(2.4);
   });
-  it("gates safety on the raw BMI, not the rounded one shown", () => {
-    // 170 cm: 53.38 kg is BMI 18.47 (shown 18.5), 66.38 kg is 22.97 (shown 23.0).
+  it("owner case: 172 cm, 56 kg (BMI 18.9) choosing to lose gets maintenance, no deficit", () => {
+    const owner: EnergyContext = { ...A, age: 23, heightCm: 172, weightKg: 56, ratePctPerWeek: 1 };
+    expect(bmiBand(56 / 1.72 ** 2)).toBe("low"); // not "under": 18.9 is not underweight
+    expect(effectiveRate(owner)).toBe(0);
+    expect(initialTarget(owner).kcal).toBe(round10(maintenancePrior(owner).kcal));
+  });
+  it.each([
+    // heightCm 100: BMI is the weight in kg, so no float noise near the cut-offs.
+    [18.49, "under", 0],
+    [18.5, "low", 0],
+    [19.99, "low", 0],
+    [20, "normal", -0.5],
+  ] as const)("LOW-BMI: BMI %s is %s and a lose goal gets rate %s", (b, band, rate) => {
+    const ctx: EnergyContext = { ...A, heightCm: 100, weightKg: b, waistCm: 40 };
+    expect(bmiBand(b)).toBe(band);
+    expect(effectiveRate(ctx)).toBe(rate);
+    if (rate === 0) expect(maxDeficit(ctx, 2000)).toBe(0);
+    else expect(maxDeficit(ctx, 2000)).toBeGreaterThan(0);
+    // The low band only blocks a cut: gain and recomp are untouched.
+    expect(effectiveRate({ ...ctx, goal: "gain", ratePctPerWeek: 0.25 })).toBe(0.25);
+  });
+  it("gates safety on the raw BMI, the same value the shown band is cut from", () => {
+    // 170 cm: 53.38 kg is BMI 18.47 (shown 18.4), 66.38 kg is 22.97 (shown 22.9).
     const under = { ...A, heightCm: 170, weightKg: 53.38, waistCm: 75 };
-    expect(bmiBand(53.38 / 1.7 ** 2)).toBe("normal");
+    expect(bmiBand(53.38 / 1.7 ** 2)).toBe("under");
     expect(effectiveRate(under)).toBe(0);
     expect(maxDeficit(under, 2000)).toBe(0);
     const lean = { ...under, weightKg: 66.38 };
-    expect(bmiBand(66.38 / 1.7 ** 2)).toBe("over");
+    expect(bmiBand(66.38 / 1.7 ** 2)).toBe("normal");
     expect(isLean(lean)).toBe(true);
     expect(isLean({ ...lean, weightKg: 66.5 })).toBe(false);
   });

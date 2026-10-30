@@ -390,13 +390,13 @@ export function evaluateWeek(x: {
   );
 }
 
-/** Display-only warnings: fast loss two evaluations running, three at the floor, a lean cut. */
+/** Display-only warnings: fast loss two evaluations running, three at the floor, a cut held at BMI < 20. */
 export function targetWarnings(
   records: readonly TargetRecord[],
   ctx: EnergyContext,
 ): TargetWarning[] {
   const weekly = live(records).filter((r) => r.kind === "weekly");
-  const lowBmi = bmi(ctx.weightKg, ctx.heightCm) < WARNING.lowBmi;
+  const lowBmi = bmi(ctx.weightKg, ctx.heightCm) < ENERGY.lowBmi;
   const fastPct = lowBmi ? WARNING.fastLossLowBmiPct : WARNING.fastLossPct;
   const rates = weekly
     .filter((r) => typeof r.inputs.ratePct === "number")

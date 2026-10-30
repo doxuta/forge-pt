@@ -311,6 +311,19 @@ describe("GET /api/progress", () => {
     expect(ruleIds(v)).not.toContain("progress.weight_band");
   });
 
+  it("LOW-BMI: shows BMI 19.96 as 19,9 in the low band, never as 20,0 or underweight", async () => {
+    const env = await setupApp(new Date("2026-11-02T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    // 150 cm, 44.9 kg: BMI 19.955, which rounding would show as 20.0 while the cut is held.
+    await u.put("/api/profile", { ...USER_A, heightCm: 150, weightKg: 44.9, waistCm: 66 });
+    const v = await progress(u);
+    expect(v.body).toMatchObject({ bmi: 19.9, bmiBand: "low" });
+    expect(v.reasons).toContainEqual({
+      ruleId: "body.measures",
+      params: { bmi: 19.9, whtr: 0.44 },
+    });
+  });
+
   it("reads the newest waist log and lists every log", async () => {
     const env = await setupApp(new Date("2026-11-23T01:00:00Z"));
     const u = await authed(env.app, env.db, env.clock);

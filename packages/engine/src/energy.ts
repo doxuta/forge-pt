@@ -24,7 +24,7 @@ export interface EnergyContext {
   limits: NutritionLimits;
 }
 export type ClampBound = "step" | "deficit" | "floor";
-export type BmiBand = "under" | "normal" | "over" | "obese";
+export type BmiBand = "under" | "low" | "normal" | "over" | "obese";
 export interface Macros {
   proteinG: number;
   proteinGPerKg: number;
@@ -109,16 +109,28 @@ export function bmi(weightKg: number, heightCm: number): number {
   return weightKg / (heightCm / 100) ** 2;
 }
 
-/** Bands on the value the user sees (1 decimal), Vietnam MoH 2022 cut-offs (fixed, unlike the lean rule). */
-export function bmiBand(value: number): BmiBand {
-  const shown = Math.round(value * 10) / 10;
-  return shown < 18.5 ? "under" : shown < 23 ? "normal" : shown < 25 ? "over" : "obese";
+/**
+ * BMI as shown: cut to 1 decimal, never rounded up, so every cut-off (all multiples of 0.1) gives
+ * the same answer on the shown number as on the raw one: 19.99 shows 19.9, not "20.0" with a cut held.
+ */
+export function bmiShown(value: number): number {
+  return Math.floor(value * 10) / 10;
 }
 
-// Safety thresholds read the raw BMI; only bmiBand (the display) rounds, so 18.47 shown as 18.5 still blocks a cut.
+/**
+ * Vietnam MoH 2022 cut-offs (WHO's 18.5 for underweight), plus Forge's "low" band 18.5-20 inside
+ * MoH "normal", where a lose goal gets no deficit. Reads the shown value, which agrees with the raw one.
+ */
+export function bmiBand(value: number): BmiBand {
+  const shown = bmiShown(value);
+  if (shown < ENERGY.underweightBmi) return "under";
+  if (shown < ENERGY.lowBmi) return "low";
+  return shown < 23 ? "normal" : shown < 25 ? "over" : "obese";
+}
+
 const rawBmi = (ctx: EnergyContext) => bmi(ctx.weightKg, ctx.heightCm);
-const loseWhileUnderweight = (ctx: EnergyContext) =>
-  ctx.goal === "lose" && rawBmi(ctx) < ENERGY.underweightBmi;
+// Under BMI 20 (low or underweight) a lose goal is held at maintenance.
+const loseAtLowBmi = (ctx: EnergyContext) => ctx.goal === "lose" && rawBmi(ctx) < ENERGY.lowBmi;
 
 /**
  * Lean := BMI < 23 and waist-to-height ratio < 0.47 (Part 2 has no body-fat estimate). An unknown
@@ -137,7 +149,7 @@ export function effectiveRate(ctx: EnergyContext): number {
     const cap = ctx.level === "advanced" ? ENERGY.gainRateAdvancedPct : ENERGY.gainRateMaxPct;
     return Math.min(ctx.ratePctPerWeek, cap);
   }
-  if (ctx.goal !== "lose" || ctx.limits.noCalorieDeficit || loseWhileUnderweight(ctx)) return 0;
+  if (ctx.goal !== "lose" || ctx.limits.noCalorieDeficit || loseAtLowBmi(ctx)) return 0;
   const cap = Math.min(
     isLean(ctx) ? ENERGY.loseRateLeanPct : ENERGY.loseRateMaxPct,
     ctx.limits.deficitCapMild ? ENERGY.mildRatePct : Number.POSITIVE_INFINITY,
@@ -151,7 +163,7 @@ export function balanceKcal(ratePct: number, weightKg: number): number {
 }
 
 export function maxDeficit(ctx: EnergyContext, maintenanceKcal: number): number {
-  if (ctx.limits.noCalorieDeficit || loseWhileUnderweight(ctx)) return 0;
+  if (ctx.limits.noCalorieDeficit || loseAtLowBmi(ctx)) return 0;
   return Math.min(
     ENERGY.deficitShare * maintenanceKcal,
     ENERGY.deficitMaxKcal,

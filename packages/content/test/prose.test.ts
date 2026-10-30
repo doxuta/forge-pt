@@ -52,3 +52,14 @@ it("gives every 'Một tổng hợp…' sentence a verb", () => {
   );
   expect(verbless).toEqual([]);
 });
+
+it("LOW-BMI: never calls a lifter 'gầy', and 'thiếu cân' only for BMI under 18,5", () => {
+  // The lean rule (BMI < 23, waist < 0,47 × height) covers BMI 18,6; the words would be wrong there.
+  expect(texts.filter(([, t]) => /gầy/iu.test(t)).map(([id]) => id)).toEqual([]);
+  const underweight = texts.flatMap(([id, t]) =>
+    sentences(t)
+      .filter((s) => /thiếu cân/u.test(s) && !/[dD]ưới 18,5[^,;]* thiếu cân/u.test(s))
+      .map((s) => `${id}: ${s}`),
+  );
+  expect(underweight).toEqual([]);
+});

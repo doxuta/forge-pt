@@ -614,15 +614,15 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Chỉ tiêu ăn được đặt để cân thay đổi từ từ, đủ chậm để bạn giữ được cơ. " +
       "Mục tiêu của bạn là {direction} khoảng {ratePct}% cân nặng mỗi tuần, tức khoảng {kgPerWeek} kg. " +
       "Muốn vậy, mỗi ngày bạn ăn {eat} lượng calo giữ cân khoảng {balance} kcal. " +
-      "Với mục tiêu Thể trạng đẹp, chỉ tiêu bằng lượng calo giữ cân.",
+      "Với mục tiêu Thể trạng đẹp, hoặc khi chọn giảm cân mà BMI dưới 20, chỉ tiêu bằng lượng calo giữ cân.",
     detailVi:
       "Mỗi kg cân tăng hay giảm được tính khoảng 7.700 kcal. " +
       "Giảm 0,5–1% cân nặng mỗi tuần giúp người tập tạ giữ được cơ. " +
-      "Forge giảm tối đa 1% cân nặng mỗi tuần, hoặc 0,7% khi bạn gầy; tăng tối đa 0,5% mỗi tuần, hoặc 0,25% khi bạn đã tập trên 3 năm.",
+      "Forge giảm tối đa 1% cân nặng mỗi tuần, hoặc 0,7% khi BMI dưới 23 và vòng eo dưới 0,47 lần chiều cao; tăng tối đa 0,5% mỗi tuần, hoặc 0,25% khi bạn đã tập trên 3 năm.",
     sources: [
       HELMS_2014,
       forge(
-        "giảm tối đa 1% cân nặng/tuần, 0,7% khi gầy; tăng tối đa 0,5%/tuần, 0,25% khi tập trên 3 năm; 7.700 kcal mỗi kg",
+        "giảm tối đa 1% cân nặng/tuần, 0,7% khi BMI dưới 23 và eo dưới 0,47 lần chiều cao; BMI dưới 20 thì không giảm; tăng tối đa 0,5%/tuần, 0,25% khi tập trên 3 năm; 7.700 kcal mỗi kg",
       ),
     ],
   },
@@ -632,18 +632,19 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge có các giới hạn để chỉ tiêu ăn không bao giờ thấp hay cao tới mức thiếu an toàn. " +
       "Sàn của bạn là {floor} kcal: chỉ tiêu không bao giờ thấp hơn số này. " +
       "Sau các giới hạn an toàn, chỉ tiêu hôm nay cách lượng calo giữ cân {gap} kcal. " +
-      "Mỗi ngày, Forge cho ăn ít hơn mức giữ cân tối đa 25% và không quá 750 kcal (tối đa 500 kcal khi bạn gầy hoặc không đặt mục tiêu giảm cân). Phần ăn thêm khi tăng cân chỉ đến từ tốc độ tăng cân, tối đa 0,5% cân nặng mỗi tuần.",
+      "Mỗi ngày, Forge cho ăn ít hơn mức giữ cân tối đa 25% và không quá 750 kcal (tối đa 500 kcal khi BMI dưới 23 và vòng eo dưới 0,47 lần chiều cao, hoặc khi không đặt mục tiêu giảm cân). Phần ăn thêm khi tăng cân chỉ đến từ tốc độ tăng cân, tối đa 0,5% cân nặng mỗi tuần.",
     detailVi:
       "Sàn lấy mức thấp nhất mà hướng dẫn của các hội tim mạch và béo phì Mỹ đưa ra cho người thừa cân đang giảm cân: 1.200–1.500 kcal (nữ) và 1.500–1.800 kcal (nam) mỗi ngày. " +
       "Sàn luôn thắng mọi giới hạn khác. " +
       "Nếu cân của bạn cho thấy bạn cần ít calo hơn công thức, giới hạn ăn ít vẫn tính trên số của công thức, để khi ăn đúng chỉ tiêu bạn không thiếu quá tay. " +
       "Nếu cân cho thấy bạn cần nhiều hơn công thức, chỉ tiêu theo số từ cân (tới 115% công thức khi bạn chưa trả lời “Gần đúng”), không theo một trần ăn thêm riêng. " +
-      "Forge nhắc bạn khi cân giảm nhanh hơn 1,5% mỗi tuần (1,0% khi BMI dưới 20) hai tuần liền, khi chỉ tiêu nằm ở mức sàn quá 2 tuần, hoặc khi BMI dưới 20 mà vẫn giảm cân. " +
-      "Với BMI dưới 18,5, Forge không cho ăn ít hơn mức giữ cân.",
+      "Forge nhắc bạn khi cân giảm nhanh hơn 1,5% mỗi tuần (1,0% khi BMI dưới 20) hai tuần liền, hoặc khi chỉ tiêu nằm ở mức sàn quá 2 tuần. " +
+      "Với BMI dưới 20, Forge không cho ăn ít hơn mức giữ cân dù bạn chọn giảm cân, và nói rõ lý do. " +
+      "Dưới 18,5 là thiếu cân theo Tổ chức Y tế Thế giới; từ 18,5 tới dưới 20 vẫn là bình thường, Forge chỉ gọi là BMI thấp và giữ cùng mức an toàn.",
     sources: [
       JENSEN_2014,
       forge(
-        "ăn ít hơn mức giữ cân tối đa 25% và 750 kcal, tính trên số lớn hơn giữa lượng calo giữ cân đang dùng và ước tính theo công thức; 500 kcal khi gầy hoặc không giảm cân; không có trần ăn thêm riêng, phần dư chỉ theo tốc độ tăng cân (tối đa 0,5%/tuần, 0,25% khi tập trên 3 năm); sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần (1,0%/tuần khi BMI dưới 20) hai tuần liền, ở mức sàn quá 2 tuần, hoặc BMI dưới 20 mà vẫn giảm cân; BMI dưới 18,5 thì không cho ăn ít hơn mức giữ cân",
+        "ăn ít hơn mức giữ cân tối đa 25% và 750 kcal, tính trên số lớn hơn giữa lượng calo giữ cân đang dùng và ước tính theo công thức; 500 kcal khi BMI dưới 23 và eo dưới 0,47 lần chiều cao, hoặc không giảm cân; không có trần ăn thêm riêng, phần dư chỉ theo tốc độ tăng cân (tối đa 0,5%/tuần, 0,25% khi tập trên 3 năm); sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần (1,0%/tuần khi BMI dưới 20) hai tuần liền, hoặc ở mức sàn quá 2 tuần; BMI dưới 20 (dưới 18,5 thiếu cân, 18,5 tới dưới 20 BMI thấp) thì không cho ăn ít hơn mức giữ cân dù chọn giảm cân",
       ),
     ],
   },
@@ -655,10 +656,10 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Chia ít nhất 3–4 bữa, mỗi bữa khoảng {perMeal} g. " +
       "Khi có bệnh thận, mức đạm Forge đưa ra là mức tối đa, không phải mức phải ăn đủ.",
     detailVi:
-      "Mức của Forge: 1,6 g mỗi kg khi ăn đủ hoặc ăn thêm; 2,0 g mỗi kg khi ăn ít hơn mức giữ cân; 2,4 g mỗi kg khi gầy và đang giảm cân. " +
+      "Mức của Forge: 1,6 g mỗi kg khi ăn đủ hoặc ăn thêm; 2,0 g mỗi kg khi ăn ít hơn mức giữ cân; 2,4 g mỗi kg khi đang giảm cân với BMI dưới 23 và vòng eo dưới 0,47 lần chiều cao. " +
       "Khi tập tạ, ăn thêm đạm có lợi cho cơ tới khoảng 1,6 g mỗi kg, sau đó gần như không thêm. " +
       "Khi ăn ít hơn mức giữ cân nhiều, 2,4 g mỗi kg giữ và tăng cơ tốt hơn 1,2 g mỗi kg. " +
-      "Mức 2,4 g mỗi kg cao hơn mức tối đa 2 g mỗi kg mà Viện Dinh dưỡng khuyên cho lâu dài, nên Forge chỉ dùng nó khi bạn gầy và đang giảm cân.",
+      "Mức 2,4 g mỗi kg cao hơn mức tối đa 2 g mỗi kg mà Viện Dinh dưỡng khuyên cho lâu dài, nên Forge chỉ dùng nó trong trường hợp đó.",
     sources: [MORTON_2018, LONGLAND_2016],
   },
   "macros.split": {
@@ -856,6 +857,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "BMI của bạn là {bmi}. " +
       "Tỉ lệ eo/chiều cao của bạn là {whtr}. " +
       "Ngưỡng BMI của Bộ Y tế 2022: dưới 18,5 thiếu cân, 18,5–22,9 bình thường, 23–24,9 thừa cân, từ 25 béo phì. " +
+      "Trong khoảng bình thường, Forge tách riêng 18,5–19,9 là BMI thấp: khi bạn chọn giảm cân ở mức này, Forge giữ chỉ tiêu ở mức giữ cân. " +
       "Tỉ lệ eo/chiều cao nên dưới 0,5, theo hướng dẫn y tế của Anh.",
     sources: [TRAN_2026, SATTAR_2026],
   },
@@ -868,7 +870,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Luôn đo ở cùng một chỗ, vì đổi chỗ đo làm số đo lệch. " +
       "Vòng eo đổi chậm, nên Forge nhắc đo lại sau vài tuần và chỉ so sánh qua nhiều tuần. " +
       "Số đo lệch nhiều so với lần đo gần đây thì Forge hỏi lại trước khi lưu. " +
-      "Vòng eo dùng cho tỉ lệ eo/chiều cao, và cùng BMI quyết định Forge có coi bạn là người gầy khi giảm cân hay không.",
+      "Vòng eo dùng cho tỉ lệ eo/chiều cao, và cùng BMI quyết định Forge có giảm cân chậm hơn cho bạn hay không (khi BMI dưới 23 và vòng eo dưới 0,47 lần chiều cao).",
     sources: [
       forge(
         "đo 2–4 tuần một lần, so sánh qua ít nhất 8–12 tuần; hỏi lại khi lệch quá 3 cm so với lần đo trong 35 ngày trước (chưa đo lần nào thì so với số đo lúc bắt đầu)",

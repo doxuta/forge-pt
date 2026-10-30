@@ -72,7 +72,8 @@ export const ENERGY = {
   gainRateAdvancedPct: 0.25,
   leanBmi: 23, // lean := BMI < 23 && WHtR < 0.47 [Claude]
   leanWhtr: 0.47,
-  underweightBmi: 18.5,
+  underweightBmi: 18.5, // WHO, unchanged for Asians (WHO expert consultation 2004)
+  lowBmi: 20, // Forge's "BMI thấp" band 18.5-20: a lose goal gets no deficit [Chủ dự án 2026-10-30]
 } as const;
 export const MACROS = {
   proteinGPerKg: { base: 1.6, deficit: 2.0, leanDeficit: 2.4, kidney: 0.8 },
@@ -113,8 +114,7 @@ export const WAIST = {
 } as const; // [Claude] confirmDays covers the 2–4-week cadence the guidance asks for
 export const WARNING = {
   fastLossPct: 1.5,
-  fastLossLowBmiPct: 1.0,
-  lowBmi: 20,
+  fastLossLowBmiPct: 1.0, // below ENERGY.lowBmi
   atFloorEvaluations: 3,
   fastLossEvaluations: 2,
 } as const;

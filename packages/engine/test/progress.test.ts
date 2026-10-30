@@ -62,8 +62,8 @@ describe("projectionBand", () => {
       { trendKg: 48, targetKcal: 1200, maintenanceKcal: 1494, heightCm: 148, goal: "lose" },
       [
         [45.3, 46.9, 48.6],
-        [43.6, 45.9, 48.2],
-        [42.0, 44.9, 47.8],
+        [43.8, 45.9, 48.2], // low edge floored at BMI 20: 20 × 1.48² = 43.8
+        [43.8, 44.9, 47.8],
       ],
     ],
     [
@@ -90,15 +90,15 @@ describe("projectionBand", () => {
     expect(band.map((b) => [b.low, b.mid, b.high])).toEqual(want);
   });
 
-  it("never projects a lose path under BMI 18.5", () => {
+  it("never projects a lose path under BMI 20, where the deficit stops", () => {
     const [four] = projectionBand({
-      trendKg: 48,
+      trendKg: 52,
       targetKcal: 1200,
       maintenanceKcal: 1494,
       heightCm: 160,
       goal: "lose",
     });
-    expect(four!.mid).toBe(47.4); // 18.5 × 1.6² = 47.36
-    expect(four!.low).toBe(47.4); // the lower edge is floored too
+    expect(four!.mid).toBe(51.2); // 20 × 1.6² = 51.2
+    expect(four!.low).toBe(51.2); // the lower edge is floored too
   });
 });

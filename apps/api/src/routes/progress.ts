@@ -13,6 +13,7 @@ import {
   bestsFrom,
   bmi,
   bmiBand,
+  bmiShown,
   buildSession,
   currentWeight,
   E1RM_GAIN_PCT_4W,
@@ -56,7 +57,6 @@ export type Stats = WeekStreak & {
   /** This week, Monday to Sunday: minutes of finished sessions and sports started that day. */
   days: Array<{ day: string; minutes: number }>;
 };
-const round1 = (x: number) => Math.round(x * 10) / 10;
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
 type Db = AppDeps["db"];
@@ -150,7 +150,8 @@ export function progressRoutes(deps: AppDeps) {
           : null;
 
       const weightKg = currentWeight(weighs, profile.weightKg);
-      const bmiValue = round1(bmi(weightKg, profile.heightCm));
+      const rawBmi = bmi(weightKg, profile.heightCm);
+      const bmiValue = bmiShown(rawBmi);
       const waistCm = latestWaist(waist, profile.waistCm);
       const whtr = waistCm !== null ? round2(waistCm / profile.heightCm) : null;
       const lifts = await liftsFor(db, userId, at, from);
@@ -202,7 +203,7 @@ export function progressRoutes(deps: AppDeps) {
               : null,
         body: {
           bmi: bmiValue,
-          bmiBand: bmiBand(bmiValue),
+          bmiBand: bmiBand(rawBmi),
           whtr,
           waistCm,
           waistDay: waist.at(-1)?.day ?? null,

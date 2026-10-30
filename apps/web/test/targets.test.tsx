@@ -204,7 +204,7 @@ it("explains a screening pause and the warnings", async () => {
   ).toBeInTheDocument();
   expect(
     screen.getByText(
-      "Cân nặng của bạn đã khá thấp so với chiều cao. Có thể cân nhắc chuyển sang mục tiêu Thể trạng đẹp.",
+      "BMI của bạn dưới 20, nên Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, không cho ăn ít đi. Tập tạ đều vẫn giúp bớt mỡ và lên cơ.",
     ),
   ).toBeInTheDocument();
 });

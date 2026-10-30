@@ -283,6 +283,14 @@ it("shows BMI with the Vietnamese band and WHtR", async () => {
   ]);
 });
 
+it("LOW-BMI: calls BMI 18,9 low, never underweight", async () => {
+  openProgress({ ...FULL, body: { ...FULL.body, bmi: 18.9, bmiBand: "low" } });
+  const body = await screen.findByRole("region", { name: "Chỉ số cơ thể" });
+  expect(within(body).getByText("18,9")).toBeInTheDocument();
+  expect(within(body).getByText("thấp")).toBeInTheDocument();
+  expect(body.textContent).not.toMatch(/thiếu cân|gầy/u);
+});
+
 it("lists a lift's strength in plain words, next target and the expected range", async () => {
   openProgress();
   const strength = await screen.findByRole("region", { name: "Sức mạnh" });

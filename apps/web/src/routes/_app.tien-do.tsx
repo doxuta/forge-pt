@@ -40,6 +40,7 @@ export const Route = createFileRoute("/_app/tien-do")({ component: Progress });
 
 const BMI_BAND_VI: Record<BmiBand, string> = {
   under: "thiếu cân",
+  low: "thấp", // 18,5–19,9: inside MoH "normal", never called underweight
   normal: "bình thường",
   over: "thừa cân",
   obese: "béo phì",
