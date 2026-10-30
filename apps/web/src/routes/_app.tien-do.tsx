@@ -337,7 +337,7 @@ function BodyGauges({ data }: { data: ProgressView }) {
         value={bmi}
         level={BMI_BAND_VI[bmiBand]}
         min={15}
-        max={35}
+        max={30}
         // The Asian cut-offs Forge's bands use (WHO 2004): 18,5 / 23 / 25, plus Forge's own
         // "BMI thấp" stretch 18,5–20 where a cut is held at maintenance.
         stops={[
@@ -345,7 +345,7 @@ function BodyGauges({ data }: { data: ProgressView }) {
           [20, "bg-zone-lowish"],
           [23, "bg-zone-ok"],
           [25, "bg-zone-watch"],
-          [35, "bg-zone-high"],
+          [30, "bg-zone-high"],
         ]}
       />
       {whtr === null ? (
