@@ -2,6 +2,7 @@ import {
   type Db,
   type DbOrTx,
   energyTargets,
+  foodLogItems,
   intakeReports,
   profiles,
   screenings,
@@ -19,6 +20,7 @@ import {
   freshRestart,
   goalChangeRecord,
   type IntakeAnswer,
+  intakeFromLogs,
   latestWaist,
   learnedMaintenance,
   localDate,
@@ -33,7 +35,7 @@ import {
   weekStartLocal,
   weightTrend,
 } from "@forge/engine";
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
@@ -114,6 +116,18 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
   if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
   const today = localDate(now);
   const m = weekStartLocal(now);
+  const lastWeek = addDays(m, -7);
+  const food = await db
+    .select({ day: foodLogItems.day, kcal: foodLogItems.kcal })
+    .from(foodLogItems)
+    .where(
+      and(
+        eq(foodLogItems.userId, userId),
+        isNull(foodLogItems.deletedAt),
+        gte(foodLogItems.day, lastWeek),
+        lt(foodLogItems.day, m),
+      ),
+    );
   const weighInList: WeighIn[] = weighs;
   const ctxNow: EnergyContext = {
     sex: profile.sex,
@@ -139,10 +153,30 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
       ),
     ),
   };
-  const intake: Record<string, IntakeAnswer> = Object.fromEntries(
+  const answered: Record<string, IntakeAnswer> = Object.fromEntries(
     answers.map((a) => [a.weekStart, a.answer]),
   );
-  return { today, m, weighIns: weighInList, ctxNow, weekCtx, intake, rows };
+  // Last week's eating from its food logs, against the target in force each day. It stands in for
+  // an unanswered intake question; a typed answer always wins.
+  const records = rows.map(toRecord);
+  const fromLogs = intakeFromLogs(
+    Array.from({ length: 7 }, (_, i) => addDays(lastWeek, i)).flatMap((day) => {
+      const upTo = records.filter((r) => r.effectiveFrom <= day);
+      if (!upTo.some((r) => !r.undone)) return [];
+      const items = food.filter((f) => f.day === day);
+      return [
+        {
+          kcal: items.length > 0 ? items.reduce((sum, f) => sum + f.kcal, 0) : null,
+          targetKcal: targetsView({ records: upTo, ctx: ctxNow, today: day }).targetKcal,
+        },
+      ];
+    }),
+  );
+  const intake =
+    fromLogs && answered[lastWeek] === undefined
+      ? { ...answered, [lastWeek]: fromLogs.answer }
+      : answered;
+  return { today, m, weighIns: weighInList, ctxNow, weekCtx, intake, answered, fromLogs, rows };
 }
 
 type State = Awaited<ReturnType<typeof readState>>;
@@ -240,7 +274,7 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
     recentWeighIns: accepted(s.weighIns).filter((w) => w.day >= monthAgo),
     trendKg,
     rateKgPerWeek,
-    intake: asked ? { week, answer: s.intake[week] ?? null } : null,
+    intake: asked ? { week, answer: s.answered[week] ?? null, fromLogs: s.fromLogs } : null,
   };
 }
 

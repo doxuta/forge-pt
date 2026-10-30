@@ -281,6 +281,65 @@ const ruleIds = (v: ProgressView) => v.reasons.map((r: Reason) => r.ruleId);
 const reasonOf = (v: ProgressView, ruleId: string) => v.reasons.find((r) => r.ruleId === ruleId);
 
 describe("GET /api/progress", () => {
+  it("logs last night's sleep across midnight and rewrites it on a second log", async () => {
+    const env = await setupApp(new Date("2026-11-02T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    const first = await u.post("/api/sleep", { bedTime: "23:30", wakeTime: "06:15" });
+    expect(await first.json()).toEqual({
+      sleep: { day: "2026-11-02", bedTime: "23:30", wakeTime: "06:15", minutes: 405 },
+    });
+    await u.post("/api/sleep", { bedTime: "22:45", wakeTime: "06:15" });
+    expect((await progress(u)).sleep).toEqual([
+      { day: "2026-11-02", bedTime: "22:45", wakeTime: "06:15", minutes: 450 },
+    ]);
+    for (const bad of [
+      { bedTime: "24:00", wakeTime: "06:00" },
+      { bedTime: "23:00", wakeTime: "23:10" },
+      { bedTime: "6h", wakeTime: "07:00" },
+    ])
+      expect((await u.post("/api/sleep", bad)).status).toBe(422);
+  });
+
+  it("checks the 7 days before today: food from 4 logged days, sessions, sleep from 3 nights", async () => {
+    const env = await setupApp(new Date("2026-11-02T12:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    await progress(u); // start row from 2026-11-02
+    for (let i = 0; i < 4; i++) {
+      env.clock.now = new Date(`${addDays("2026-11-02", i)}T12:00:00Z`);
+      const at = env.clock.now.toISOString();
+      const ops = [
+        {
+          op: "food.log",
+          id: crypto.randomUUID(),
+          loggedAt: at,
+          day: addDays("2026-11-02", i),
+          foodId: null,
+          name: "Cơm nhà",
+          size: null,
+          quantity: 1,
+          kcal: 1800,
+          proteinG: 150,
+        },
+      ];
+      expect((await u.post("/api/sync", { ops })).status).toBe(200);
+      expect((await u.post("/api/sleep", { bedTime: "00:30", wakeTime: "06:00" })).status).toBe(
+        200,
+      );
+    }
+    env.clock.now = new Date("2026-11-06T12:00:00Z");
+    const v = await progress(u);
+    const target = v.foodDays[0].targetKcal;
+    expect(v.weekCheck).toEqual({
+      foodDaysLogged: 4,
+      kcal: { mark: "low", avg: 1800, target },
+      protein: { mark: "ok", avg: 150, target: v.foodDays[0].targetProteinG },
+      sessions: { mark: "low", done: 0, planned: 4 },
+      sleep: { mark: "low", nights: 4, avgMinutes: 330 },
+    });
+  });
+
   it("keeps an earlier day's own target after a goal change", async () => {
     const env = await setupApp(new Date("2026-11-02T12:00:00Z"));
     const u = await authed(env.app, env.db, env.clock);

@@ -87,6 +87,9 @@ export function CheckinBlock() {
     });
 
   const { status, weekChange, intake, targetKcal } = data;
+  // What the check-in used: the typed answer, else what last week's food logs say.
+  const answer = intake ? (intake.answer ?? intake.fromLogs?.answer ?? null) : null;
+  const ANSWER_WORD = { less: "ít hơn", about: "gần đúng", more: "nhiều hơn" } as const;
   const edge = data.reasons.find((r) => r.ruleId === "checkin.recheck")?.params?.edge;
   const why = data.reasons.filter(
     (r) => r.ruleId.startsWith("checkin.") || WHY_RULES.includes(r.ruleId),
@@ -117,11 +120,11 @@ export function CheckinBlock() {
             <p>{`Chỉ tiêu tính lại gần như không đổi nên Forge giữ ${kcal(targetKcal)}.`}</p>
           )}
           {HELD_TEXT[status] && <p>{HELD_TEXT[status]}</p>}
-          {status === "intake_off" && intake?.answer === "less" && (
-            <p>{`${thanks} Forge giữ chỉ tiêu ${kcal(targetKcal)} tuần này. Ăn đủ chỉ tiêu giúp ${goal === "gain" ? "tăng cơ" : "giữ cơ"} và sức tập.`}</p>
+          {status === "intake_off" && answer === "less" && (
+            <p>{`${intake?.answer ? `${thanks} ` : ""}Forge giữ chỉ tiêu ${kcal(targetKcal)} tuần này. Ăn đủ chỉ tiêu giúp ${goal === "gain" ? "tăng cơ" : "giữ cơ"} và sức tập.`}</p>
           )}
-          {status === "intake_off" && intake?.answer === "more" && (
-            <p>{`${thanks} Forge giữ chỉ tiêu ${kcal(targetKcal)} tuần này. Tuần nào bạn ăn gần đúng chỉ tiêu, Forge sẽ chỉnh tiếp.`}</p>
+          {status === "intake_off" && answer === "more" && (
+            <p>{`${intake?.answer ? `${thanks} ` : ""}Forge giữ chỉ tiêu ${kcal(targetKcal)} tuần này. Tuần nào bạn ăn gần đúng chỉ tiêu, Forge sẽ chỉnh tiếp.`}</p>
           )}
           {status === "recheck" && (
             <>
@@ -147,7 +150,7 @@ export function CheckinBlock() {
                     key={answer}
                     type="button"
                     className="min-h-11"
-                    active={intake.answer === answer}
+                    active={(intake.answer ?? intake.fromLogs?.answer) === answer}
                     aria-pressed={intake.answer === answer}
                     disabled={busy}
                     onClick={() => onAnswer(answer)}
@@ -156,8 +159,14 @@ export function CheckinBlock() {
                   </SegmentedButton>
                 ))}
               </Segmented>
-              {intake.answer === null && (
-                <p>Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu.</p>
+              {intake.answer === null && intake.fromLogs && (
+                <p>{`Forge điền sẵn từ món bạn ghi (${intake.fromLogs.days}/7 ngày): trung bình ${shown(numberVi(intake.fromLogs.avgKcal), hidden)} kcal mỗi ngày so với chỉ tiêu ${shown(numberVi(intake.fromLogs.avgTargetKcal), hidden)} kcal, tức ${ANSWER_WORD[intake.fromLogs.answer]}. Nếu bạn ghi thiếu món, hãy chọn lại.`}</p>
+              )}
+              {intake.answer === null && !intake.fromLogs && (
+                <p>
+                  Chưa trả lời và ghi món chưa đủ bốn ngày thì Forge coi như bạn ăn gần đúng chỉ
+                  tiêu.
+                </p>
               )}
             </fieldset>
           )}

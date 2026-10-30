@@ -1,8 +1,10 @@
-import { profiles, waistLogs, weighIns } from "@forge/db";
+import { profiles, sleepLogs, waistLogs, weighIns } from "@forge/db";
 import {
   isOutlier,
   localDate,
   outlierRef,
+  type SleepLog,
+  sleepMinutes,
   type WaistLog,
   type WaistResult,
   type WeighIn,
@@ -28,6 +30,18 @@ const weighInBody = z.object({
   // it even when the change is too small to look like a jump.
   restart: z.boolean().optional(),
 });
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const timeMessage = "Nhập giờ dạng 23:30";
+const sleepMessage = "Giấc ngủ phải dài từ 30 phút đến 18 tiếng";
+const sleepBody = z
+  .object({
+    bedTime: z.string({ error: timeMessage }).regex(TIME, timeMessage),
+    wakeTime: z.string({ error: timeMessage }).regex(TIME, timeMessage),
+  })
+  .refine((b) => {
+    const minutes = sleepMinutes(b.bedTime, b.wakeTime);
+    return minutes >= 30 && minutes <= 1080;
+  }, sleepMessage);
 const waistBody = z.object({
   cm: z.number({ error: cmMessage }).min(10, cmMessage).max(300, cmMessage),
   confirm: z.boolean().optional(),
@@ -38,79 +52,102 @@ const round1 = (x: number) => Math.round(x * 10) / 10;
 
 export function nutritionRoutes(deps: AppDeps) {
   const { db, now } = deps;
-  return new Hono<AuthVars>()
-    .get("/targets/today", requireUser(deps), requireNotBlocked(deps), async (c) =>
-      c.json(await loadTargets(db, c.var.user.id, now())),
-    )
-    .post("/targets/undo", requireUser(deps), requireNotBlocked(deps), async (c) =>
-      c.json(await undoThisWeek(db, c.var.user.id, now())),
-    )
-    .post("/weigh-ins", requireUser(deps), requireNotBlocked(deps), async (c) => {
-      const body = await readBody(c, weighInBody);
-      if (!body.ok) return body.response;
-      const userId = c.var.user.id;
-      const [[profile], all] = await Promise.all([
-        db
-          .select({ weightKg: profiles.weightKg })
-          .from(profiles)
-          .where(eq(profiles.userId, userId)),
-        db
-          .select({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status })
-          .from(weighIns)
-          .where(eq(weighIns.userId, userId)),
-      ]);
-      if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
-      const at = now();
-      const day = localDate(at);
-      const refKg = outlierRef(all, day, profile.weightKg);
-      const { kg, confirm, restart } = body.data;
-      const status = restart
-        ? "confirmed"
-        : isOutlier(kg, refKg)
-          ? confirm
-            ? "confirmed"
-            : "excluded"
-          : "ok";
-      const wasConfirmed = all.some((w) => w.day === day && w.status === "confirmed");
-      // One transaction: a confirmed jump (or an edit of one) restarts the target from the new
-      // weight like a body edit, and a weigh-in saved without it would never be noticed again.
-      const weighIn = await db.transaction(async (tx) => {
-        const [row] = await tx
-          .insert(weighIns)
-          .values({ userId, day, kg, status })
-          .onConflictDoUpdate({ target: [weighIns.userId, weighIns.day], set: { kg, status } })
-          .returning({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status });
-        if (status === "confirmed" || wasConfirmed) await rebaseTargets(tx, userId, at);
-        return row as WeighIn;
-      });
-      return c.json({ weighIn, refKg: round1(refKg) });
-    })
-    .put("/intake", requireUser(deps), requireNotBlocked(deps), async (c) => {
-      const body = await readBody(c, intakeBody);
-      if (!body.ok) return body.response;
-      return c.json(await answerIntake(db, c.var.user.id, now(), body.data.answer));
-    })
-    .post("/waist", requireUser(deps), requireNotBlocked(deps), async (c) => {
-      const body = await readBody(c, waistBody);
-      if (!body.ok) return body.response;
-      const userId = c.var.user.id;
-      // Without a profile there is no baseline yet; the reading still saves.
-      const [[profile], logs] = await Promise.all([
-        db.select({ waistCm: profiles.waistCm }).from(profiles).where(eq(profiles.userId, userId)),
-        db
-          .select({ day: waistLogs.day, cm: waistLogs.cm })
-          .from(waistLogs)
-          .where(eq(waistLogs.userId, userId)),
-      ]);
-      const day = localDate(now());
-      const { cm, confirm } = body.data;
-      const previous = waistToConfirm(logs, day, cm, profile?.waistCm ?? null);
-      if (previous && !confirm) return c.json({ saved: false, previous } satisfies WaistResult);
-      const [waist] = await db
-        .insert(waistLogs)
-        .values({ userId, day, cm })
-        .onConflictDoUpdate({ target: [waistLogs.userId, waistLogs.day], set: { cm } })
-        .returning({ day: waistLogs.day, cm: waistLogs.cm });
-      return c.json({ saved: true, waist: waist as WaistLog } satisfies WaistResult);
-    });
+  return (
+    new Hono<AuthVars>()
+      .get("/targets/today", requireUser(deps), requireNotBlocked(deps), async (c) =>
+        c.json(await loadTargets(db, c.var.user.id, now())),
+      )
+      .post("/targets/undo", requireUser(deps), requireNotBlocked(deps), async (c) =>
+        c.json(await undoThisWeek(db, c.var.user.id, now())),
+      )
+      .post("/weigh-ins", requireUser(deps), requireNotBlocked(deps), async (c) => {
+        const body = await readBody(c, weighInBody);
+        if (!body.ok) return body.response;
+        const userId = c.var.user.id;
+        const [[profile], all] = await Promise.all([
+          db
+            .select({ weightKg: profiles.weightKg })
+            .from(profiles)
+            .where(eq(profiles.userId, userId)),
+          db
+            .select({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status })
+            .from(weighIns)
+            .where(eq(weighIns.userId, userId)),
+        ]);
+        if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
+        const at = now();
+        const day = localDate(at);
+        const refKg = outlierRef(all, day, profile.weightKg);
+        const { kg, confirm, restart } = body.data;
+        const status = restart
+          ? "confirmed"
+          : isOutlier(kg, refKg)
+            ? confirm
+              ? "confirmed"
+              : "excluded"
+            : "ok";
+        const wasConfirmed = all.some((w) => w.day === day && w.status === "confirmed");
+        // One transaction: a confirmed jump (or an edit of one) restarts the target from the new
+        // weight like a body edit, and a weigh-in saved without it would never be noticed again.
+        const weighIn = await db.transaction(async (tx) => {
+          const [row] = await tx
+            .insert(weighIns)
+            .values({ userId, day, kg, status })
+            .onConflictDoUpdate({ target: [weighIns.userId, weighIns.day], set: { kg, status } })
+            .returning({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status });
+          if (status === "confirmed" || wasConfirmed) await rebaseTargets(tx, userId, at);
+          return row as WeighIn;
+        });
+        return c.json({ weighIn, refKg: round1(refKg) });
+      })
+      .put("/intake", requireUser(deps), requireNotBlocked(deps), async (c) => {
+        const body = await readBody(c, intakeBody);
+        if (!body.ok) return body.response;
+        return c.json(await answerIntake(db, c.var.user.id, now(), body.data.answer));
+      })
+      // Last night, the one that ended this morning; logging again rewrites it.
+      .post("/sleep", requireUser(deps), requireNotBlocked(deps), async (c) => {
+        const body = await readBody(c, sleepBody);
+        if (!body.ok) return body.response;
+        const { bedTime, wakeTime } = body.data;
+        const values = { bedTime, wakeTime, minutes: sleepMinutes(bedTime, wakeTime) };
+        const [sleep] = await db
+          .insert(sleepLogs)
+          .values({ userId: c.var.user.id, day: localDate(now()), ...values })
+          .onConflictDoUpdate({ target: [sleepLogs.userId, sleepLogs.day], set: values })
+          .returning({
+            day: sleepLogs.day,
+            bedTime: sleepLogs.bedTime,
+            wakeTime: sleepLogs.wakeTime,
+            minutes: sleepLogs.minutes,
+          });
+        return c.json({ sleep: sleep as SleepLog });
+      })
+      .post("/waist", requireUser(deps), requireNotBlocked(deps), async (c) => {
+        const body = await readBody(c, waistBody);
+        if (!body.ok) return body.response;
+        const userId = c.var.user.id;
+        // Without a profile there is no baseline yet; the reading still saves.
+        const [[profile], logs] = await Promise.all([
+          db
+            .select({ waistCm: profiles.waistCm })
+            .from(profiles)
+            .where(eq(profiles.userId, userId)),
+          db
+            .select({ day: waistLogs.day, cm: waistLogs.cm })
+            .from(waistLogs)
+            .where(eq(waistLogs.userId, userId)),
+        ]);
+        const day = localDate(now());
+        const { cm, confirm } = body.data;
+        const previous = waistToConfirm(logs, day, cm, profile?.waistCm ?? null);
+        if (previous && !confirm) return c.json({ saved: false, previous } satisfies WaistResult);
+        const [waist] = await db
+          .insert(waistLogs)
+          .values({ userId, day, cm })
+          .onConflictDoUpdate({ target: [waistLogs.userId, waistLogs.day], set: { cm } })
+          .returning({ day: waistLogs.day, cm: waistLogs.cm });
+        return c.json({ saved: true, waist: waist as WaistLog } satisfies WaistResult);
+      })
+  );
 }

@@ -27,6 +27,14 @@ const EMPTY: ProgressView = {
   waist: [],
   lifts: [],
   foodDays: [],
+  sleep: [],
+  weekCheck: {
+    foodDaysLogged: 0,
+    kcal: { mark: "unknown", avg: null, target: null },
+    protein: { mark: "unknown", avg: null, target: null },
+    sessions: { mark: "low", done: 0, planned: 4 },
+    sleep: { mark: "unknown", nights: 0, avgMinutes: null },
+  },
   level: "intermediate",
   goal: "lose",
   ratePctPerWeek: 0.5,
@@ -236,7 +244,7 @@ it("draws a lone restart point as a marker, with dates under the chart", async (
 it("shows the average without a rate while the 14-day rate is unknown", async () => {
   openProgress({ ...FULL, rateKgPerWeek: null });
   expect(await screen.findByText("Cân nặng trung bình 78,7 kg")).toBeInTheDocument();
-  expect(screen.queryByText(/mỗi tuần|không đổi/)).toBeNull();
+  expect(within(region("Cân nặng")).queryByText(/mỗi tuần|không đổi/)).toBeNull();
 });
 
 it("asks for three weigh-ins before showing a trend", async () => {
@@ -451,5 +459,39 @@ it("asks for food logs when no day has any", async () => {
   const food = await screen.findByRole("region", { name: "Ăn uống từng ngày" });
   expect(
     within(food).getByText("Ghi món ăn ở Hôm nay để thấy mỗi ngày bạn ăn bao nhiêu."),
+  ).toBeInTheDocument();
+});
+
+it("names last week's likely reasons from the logs, and asks for logs it lacks", async () => {
+  openProgress({
+    ...EMPTY,
+    weekCheck: {
+      foodDaysLogged: 5,
+      kcal: { mark: "low", avg: 2100, target: 2580 },
+      protein: { mark: "ok", avg: 90, target: 88 },
+      sessions: { mark: "ok", done: 4, planned: 4 },
+      sleep: { mark: "low", nights: 6, avgMinutes: 365 },
+    },
+  });
+  const week = await screen.findByRole("region", { name: "Tuần qua" });
+  expect(
+    within(week).getByText("Trung bình 2.100 / 2.580 kcal mỗi ngày (5/7 ngày có ghi): thiếu."),
+  ).toBeInTheDocument();
+  expect(
+    within(week).getByText("Trung bình 6 giờ 05 mỗi đêm (6/7 đêm có ghi): thiếu."),
+  ).toBeInTheDocument();
+  expect(
+    within(week).getByText(
+      "Nếu cân nặng hay sức nâng chưa đi đúng hướng, lý do có thể là: ăn thiếu calo, ngủ dưới 7 tiếng.",
+    ),
+  ).toBeInTheDocument();
+  cleanup();
+  openProgress(EMPTY);
+  const empty = await screen.findByRole("region", { name: "Tuần qua" });
+  expect(
+    within(empty).getByText("Mới ghi món 0/7 ngày. Cần ít nhất 4 ngày để biết."),
+  ).toBeInTheDocument();
+  expect(
+    within(empty).getByText(/lý do có thể là: tập ít buổi hơn kế hoạch\./),
   ).toBeInTheDocument();
 });

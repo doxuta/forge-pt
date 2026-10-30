@@ -69,7 +69,15 @@ export interface TodayTargets extends TargetsView {
   trendKg: number | null;
   rateKgPerWeek: number | null;
   /** Last week's self-report (week = its Monday); null while the question is not asked (Task 8). */
-  intake: { week: string; answer: IntakeAnswer | null } | null;
+  /**
+   * Last week's intake question: the typed answer, and what the food logs say (null with fewer
+   * than INTAKE_MIN_DAYS logged days). Unanswered, the logs' answer is the one the check-in uses.
+   */
+  intake: {
+    week: string;
+    answer: IntakeAnswer | null;
+    fromLogs: { answer: IntakeAnswer; days: number; avgKcal: number; avgTargetKcal: number } | null;
+  } | null;
 }
 
 const round1 = (x: number) => Math.round(x * 10) / 10;

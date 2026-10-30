@@ -193,7 +193,7 @@ const UNDONE: TodayTargets = {
   recentWeighIns: [],
   trendKg: 79.8,
   rateKgPerWeek: -0.09,
-  intake: { week: "2026-11-16", answer: null },
+  intake: { week: "2026-11-16", answer: null, fromLogs: null },
 };
 
 it("shows this week's calorie change and undoes it", async () => {
@@ -243,7 +243,7 @@ it("says why the undo failed on another error", async () => {
 });
 
 it("asks how last week's eating compared with the target and sends one tap", async () => {
-  const asked = { ...TARGETS, intake: { week: "2026-11-16", answer: null } };
+  const asked = { ...TARGETS, intake: { week: "2026-11-16", answer: null, fromLogs: null } };
   const fetchMock = openWeek({
     "/api/targets/today": [200, asked],
     "/api/intake": [
@@ -254,13 +254,15 @@ it("asks how last week's eating compared with the target and sends one tap", asy
         targetKcal: 2360,
         weekChange: null,
         undoable: false,
-        intake: { week: "2026-11-16", answer: "more" },
+        intake: { week: "2026-11-16", answer: "more", fromLogs: null },
       },
     ],
   });
   const group = await screen.findByRole("group", { name: QUESTION });
   expect(
-    screen.getByText("Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu."),
+    screen.getByText(
+      "Chưa trả lời và ghi món chưa đủ bốn ngày thì Forge coi như bạn ăn gần đúng chỉ tiêu.",
+    ),
   ).toBeInTheDocument();
   for (const name of ["Ít hơn", "Gần đúng", "Nhiều hơn"]) {
     const b = within(group).getByRole("button", { name });
@@ -278,7 +280,9 @@ it("asks how last week's eating compared with the target and sends one tap", asy
   expect(screen.getByRole("button", { name: "Nhiều hơn" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.queryByRole("button", { name: "Hoàn tác" })).not.toBeInTheDocument();
   expect(
-    screen.queryByText("Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu."),
+    screen.queryByText(
+      "Chưa trả lời và ghi món chưa đủ bốn ngày thì Forge coi như bạn ăn gần đúng chỉ tiêu.",
+    ),
   ).not.toBeInTheDocument();
 });
 
@@ -292,7 +296,7 @@ it("thanks a 'less' answer and keeps the target", async () => {
         targetKcal: 2360,
         weekChange: null,
         undoable: false,
-        intake: { week: "2026-11-16", answer: "less" },
+        intake: { week: "2026-11-16", answer: "less", fromLogs: null },
       },
     ],
   });
@@ -313,7 +317,7 @@ it("thanks a 'less' answer and keeps the target", async () => {
         targetKcal: 2950,
         weekChange: null,
         undoable: false,
-        intake: { week: "2026-11-16", answer: "less" },
+        intake: { week: "2026-11-16", answer: "less", fromLogs: null },
       },
     ],
   });
@@ -325,7 +329,7 @@ it("thanks a 'less' answer and keeps the target", async () => {
 });
 
 it("refreshes on a 409 answer and explains other answer failures", async () => {
-  const asked = { ...TARGETS, intake: { week: "2026-11-16", answer: null } };
+  const asked = { ...TARGETS, intake: { week: "2026-11-16", answer: null, fromLogs: null } };
   let status = 409;
   const fetchMock = openWeek({
     "/api/targets/today": [200, asked],
@@ -496,7 +500,10 @@ it("asks for the network only when the week cannot be fetched at all", async () 
 it("keeps the check-in when there is no program yet (409) and says what to do (AWC-2)", async () => {
   openWeek({
     "/api/week": [409, { error: "http_error", message: "Chưa có giáo án" }],
-    "/api/targets/today": [200, { ...TARGETS, intake: { week: "2026-11-16", answer: null } }],
+    "/api/targets/today": [
+      200,
+      { ...TARGETS, intake: { week: "2026-11-16", answer: null, fromLogs: null } },
+    ],
   });
   expect(
     await screen.findByText(
@@ -535,7 +542,10 @@ it("hides the check-in after a failed refresh instead of showing stale numbers (
 it("says an answer given after Hoàn tác is only stored (RB-3)", async () => {
   const fetchMock = openWeek({
     "/api/targets/today": [200, UNDONE],
-    "/api/intake": [200, { ...UNDONE, intake: { week: "2026-11-16", answer: "more" } }],
+    "/api/intake": [
+      200,
+      { ...UNDONE, intake: { week: "2026-11-16", answer: "more", fromLogs: null } },
+    ],
   });
   fireEvent.click(await screen.findByRole("button", { name: "Nhiều hơn" }));
   expect(
@@ -615,7 +625,10 @@ it("pushes queued ops before asking for the week", async () => {
 it("hides calorie numbers in the check-in block", async () => {
   localStorage.setItem(HIDE_NUMBERS_KEY, "1");
   openWeek({
-    "/api/targets/today": [200, { ...TARGETS, intake: { week: "2026-11-16", answer: null } }],
+    "/api/targets/today": [
+      200,
+      { ...TARGETS, intake: { week: "2026-11-16", answer: null, fromLogs: null } },
+    ],
   });
   await screen.findByRole("button", { name: "Hoàn tác" });
   expect(checkin().textContent).toContain("Chỉ tiêu calo tuần này");
@@ -629,7 +642,7 @@ const AI_NOTE = {
   reasons: [{ ruleId: "checkin.ai_comment" }],
 };
 const note = () => screen.getByRole("region", { name: "Nhận xét tuần" });
-const ASKED = { ...TARGETS, intake: { week: "2026-11-16", answer: null } };
+const ASKED = { ...TARGETS, intake: { week: "2026-11-16", answer: null, fromLogs: null } };
 
 it("shows the weekly note under the calorie block and hides it with Ẩn số", async () => {
   openWeek({ "/api/checkin/note": [200, AI_NOTE] });
@@ -689,7 +702,10 @@ it("refreshes the note after an intake answer", async () => {
     calledPaths(fetchMock).filter((p) => p === "/api/checkin/note");
   const fetchMock = openWeek({
     "/api/targets/today": [200, ASKED],
-    "/api/intake": [200, { ...ASKED, intake: { week: "2026-11-16", answer: "about" } }],
+    "/api/intake": [
+      200,
+      { ...ASKED, intake: { week: "2026-11-16", answer: "about", fromLogs: null } },
+    ],
     "/api/checkin/note": [200, AI_NOTE],
   });
   await screen.findByText(AI_NOTE.text);
@@ -706,4 +722,34 @@ it("refreshes the note after an intake answer", async () => {
   await screen.findByText(AI_NOTE.text);
   fireEvent.click(within(checkin()).getByRole("button", { name: "Hoàn tác" }));
   await waitFor(() => expect(notes(undo)).toHaveLength(2));
+});
+
+it("pre-fills last week's answer from the food logs and says how", async () => {
+  openWeek({
+    "/api/targets/today": [
+      200,
+      {
+        ...TARGETS,
+        status: "intake_off",
+        targetKcal: 2360,
+        weekChange: null,
+        undoable: false,
+        intake: {
+          week: "2026-11-16",
+          answer: null,
+          fromLogs: { answer: "less", days: 5, avgKcal: 1900, avgTargetKcal: 2360 },
+        },
+      },
+    ],
+  });
+  const group = await screen.findByRole("group", { name: QUESTION });
+  expect(within(group).getByRole("button", { name: "Ít hơn" }).className).toMatch(/active|bg-/);
+  expect(
+    screen.getByText(
+      "Forge điền sẵn từ món bạn ghi (5/7 ngày): trung bình 1.900 kcal mỗi ngày so với chỉ tiêu 2.360 kcal, tức ít hơn. Nếu bạn ghi thiếu món, hãy chọn lại.",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/^Forge giữ chỉ tiêu 2\.360 kcal tuần này\. Ăn đủ chỉ tiêu/),
+  ).toBeInTheDocument();
 });

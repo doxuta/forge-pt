@@ -1,4 +1,12 @@
-import { energyTargets, intakeReports, profiles, screenings, waistLogs, weighIns } from "@forge/db";
+import {
+  energyTargets,
+  foodLogItems,
+  intakeReports,
+  profiles,
+  screenings,
+  waistLogs,
+  weighIns,
+} from "@forge/db";
 import { addDays, type TodayTargets, type WeighIn } from "@forge/engine";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -497,12 +505,70 @@ describe("POST /api/weigh-ins", () => {
   });
 });
 
+describe("intake from food logs", () => {
+  /** USER_A as adjustedOn1123, with `kcal` logged on `days` of the week of 11-16 before 11-23 opens. */
+  async function loggedWeek(kcal: number, days: number) {
+    const env = await setupApp(START);
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    for (const monday of ["2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23"]) {
+      if (monday !== "2026-11-02") await seedDays(env.db, u.userId, addDays(monday, -7), 7);
+      if (monday === "2026-11-23")
+        await env.db.insert(foodLogItems).values(
+          Array.from({ length: days }, (_, i) => ({
+            id: crypto.randomUUID(),
+            userId: u.userId,
+            day: addDays("2026-11-16", i),
+            loggedAt: new Date(`${addDays("2026-11-16", i)}T05:00:00Z`),
+            name: "Cơm nhà",
+            quantity: 1,
+            kcal,
+            proteinG: 30,
+            estimate: false,
+          })),
+        );
+      env.clock.now = new Date(`${monday}T01:00:00Z`);
+      await u.get(TODAY);
+    }
+    return { ...env, u };
+  }
+
+  it("holds the change when 4+ logged days average over 110 % of the target, as a typed answer would", async () => {
+    const { u } = await loggedWeek(3000, 5);
+    const t = await targets(await u.get(TODAY));
+    expect(t).toMatchObject({
+      targetKcal: 2360,
+      status: "intake_off",
+      intake: {
+        week: "2026-11-16",
+        answer: null,
+        fromLogs: { answer: "more", days: 5, avgKcal: 3000, avgTargetKcal: 2360 },
+      },
+    });
+  });
+
+  it("lets a typed answer overrule the logs", async () => {
+    const { u } = await loggedWeek(3000, 5);
+    const t = await targets(await u.put("/api/intake", { answer: "about" }));
+    expect(t).toMatchObject({ targetKcal: 2240, status: "adjusted" });
+    expect(t.intake?.answer).toBe("about");
+  });
+
+  it("does not judge a week with 3 logged days", async () => {
+    const { u } = await loggedWeek(3000, 3);
+    const t = await targets(await u.get(TODAY));
+    expect(t).toMatchObject({ targetKcal: 2240, status: "adjusted" });
+    expect(t.intake?.fromLogs).toBeNull();
+  });
+});
+
 describe("PUT /api/intake", () => {
   it("holds this week's change after an off-target answer about last week, and a later answer restores it", async () => {
     const { db, u } = await adjustedOn1123();
     expect((await targets(await u.get(TODAY))).intake).toEqual({
       week: "2026-11-16",
       answer: null,
+      fromLogs: null,
     });
 
     const more = await targets(await u.put("/api/intake", { answer: "more" }));

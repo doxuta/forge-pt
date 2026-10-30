@@ -2,21 +2,30 @@ import { imagesFor } from "@forge/content";
 import {
   addDays,
   type BmiBand,
+  type CheckMark,
   daysBetween,
   E1RM_GAIN_PCT_4W,
   type FoodDay,
   formatNumberVi,
+  INTAKE_BAND,
+  INTAKE_MIN_DAYS,
+  intakeMark,
   localDate,
+  PROTEIN_OK,
   type ProgressLift,
   type ProgressView,
   type Reason,
+  SLEEP_MIN_NIGHTS,
+  SLEEP_OK_MINUTES,
   WAIST,
+  type WeekCheck,
 } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { EyeIcon, EyeOffIcon } from "../components/icons.tsx";
 import { LineChart } from "../components/LineChart.tsx";
+import { hoursVi } from "../components/SleepSheet.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { ActionRow, GlassButton, LinkRow, Panel, Section } from "../components/ui.tsx";
 import { ddmm, WaistSheet } from "../components/WaistSheet.tsx";
@@ -100,6 +109,11 @@ function Progress() {
                 Tìm hiểu thêm về cân nặng trung bình
               </LinkRow>
             )}
+          </Section>
+          <Section id="tien-do-tuan-qua" title="Tuần qua">
+            <div className={CARD}>
+              <WeekCheckBody check={data.weekCheck} />
+            </div>
           </Section>
           {/* What was eaten is not a body number, so "Ẩn số" leaves it shown. */}
           <Section id="tien-do-an-uong" title="Ăn uống từng ngày">
@@ -493,11 +507,6 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
   );
 }
 
-/** "Đủ" calories: within this share of the day's target either way. A Forge choice. */
-export const KCAL_BAND = 0.1;
-/** Protein counts as "đủ" from this share of the target up; more is never flagged. */
-export const PROTEIN_OK = 0.9;
-
 type Mark = { dot: string; word: string };
 const MARK = {
   low: { dot: "bg-zone-low", word: "thiếu" },
@@ -505,10 +514,8 @@ const MARK = {
   high: { dot: "bg-zone-watch", word: "dư" },
 } satisfies Record<string, Mark>;
 
-export function kcalMark(kcal: number, target: number): Mark {
-  if (kcal < target * (1 - KCAL_BAND)) return MARK.low;
-  return kcal > target * (1 + KCAL_BAND) ? MARK.high : MARK.ok;
-}
+export const kcalMark = (kcal: number, target: number): Mark =>
+  ({ less: MARK.low, about: MARK.ok, more: MARK.high })[intakeMark(kcal, target)];
 export const proteinMark = (g: number, target: number): Mark =>
   g < target * PROTEIN_OK ? MARK.low : MARK.ok;
 
@@ -596,8 +603,95 @@ export function FoodDays({ days }: { days: FoodDay[] }) {
         </p>
       )}
       <p className="mt-2 t-foot text-text-2">
-        {`Số sau dấu / là chỉ tiêu của ngày đó. Calo "đủ" khi lệch chỉ tiêu không quá ${KCAL_BAND * 100}%; đạm "đủ" từ ${PROTEIN_OK * 100}% chỉ tiêu trở lên. Ngày "Chưa ghi" không tính là ăn 0 kcal.`}
+        {`Số sau dấu / là chỉ tiêu của ngày đó. Calo "đủ" khi lệch chỉ tiêu không quá ${INTAKE_BAND * 100}%; đạm "đủ" từ ${PROTEIN_OK * 100}% chỉ tiêu trở lên. Ngày "Chưa ghi" không tính là ăn 0 kcal.`}
         {days.some((d) => d.approx) && " Có món là số ước lượng."}
+      </p>
+    </>
+  );
+}
+
+const CHECK_DOT: Record<CheckMark, string> = {
+  ok: "bg-zone-ok",
+  low: "bg-zone-low",
+  high: "bg-zone-watch",
+  unknown: "bg-separator",
+};
+
+function CheckRow({ label, mark, text }: { label: string; mark: CheckMark; text: string }) {
+  return (
+    <li className="flex min-h-11 items-start gap-3 py-2">
+      <span aria-hidden className={`mt-1.5 size-2.5 shrink-0 rounded-full ${CHECK_DOT[mark]}`} />
+      <span className="t-sub">
+        <span className="font-semibold text-text">{label}</span>
+        <span className="block text-text-2">{text}</span>
+      </span>
+    </li>
+  );
+}
+
+/**
+ * "Tuần qua": the 7 days before today, one row per thing that moves weight and strength, then
+ * the ones off target named as the likely reasons. Too few logs say so instead of guessing.
+ */
+export function WeekCheckBody({ check }: { check: WeekCheck }) {
+  const { kcal, protein, sessions, sleep } = check;
+  const reasons = [
+    kcal.mark === "low" && "ăn thiếu calo",
+    kcal.mark === "high" && "ăn dư calo",
+    protein.mark === "low" && "thiếu đạm",
+    sessions.mark === "low" && "tập ít buổi hơn kế hoạch",
+    sleep.mark === "low" && "ngủ dưới 7 tiếng",
+  ].filter((x): x is string => x !== false);
+  const unknown = [
+    kcal.mark === "unknown" && "món ăn",
+    sleep.mark === "unknown" && "giấc ngủ",
+  ].filter((x): x is string => x !== false);
+  return (
+    <>
+      <p className="t-foot text-text-2">7 ngày trước hôm nay.</p>
+      <ul className="mt-1 divide-y divide-separator">
+        <CheckRow
+          label="Calo"
+          mark={kcal.mark}
+          text={
+            kcal.avg === null || kcal.target === null
+              ? `Mới ghi món ${check.foodDaysLogged}/7 ngày. Cần ít nhất ${INTAKE_MIN_DAYS} ngày để biết.`
+              : `Trung bình ${numberVi(kcal.avg)} / ${numberVi(kcal.target)} kcal mỗi ngày (${check.foodDaysLogged}/7 ngày có ghi): ${kcal.mark === "ok" ? "đủ" : kcal.mark === "low" ? "thiếu" : "dư"}.`
+          }
+        />
+        <CheckRow
+          label="Đạm"
+          mark={protein.mark}
+          text={
+            protein.avg === null || protein.target === null
+              ? "Chưa đủ ngày ghi món để biết."
+              : `Trung bình ${numberVi(protein.avg)} / ${numberVi(protein.target)} g mỗi ngày: ${protein.mark === "ok" ? "đủ" : "thiếu"}.`
+          }
+        />
+        <CheckRow
+          label="Buổi tập"
+          mark={sessions.mark}
+          text={`Đã tập ${sessions.done} ngày, kế hoạch ${sessions.planned} buổi mỗi tuần (2 buổi trong 1 ngày tính 1): ${sessions.mark === "ok" ? "đủ" : "thiếu"}.`}
+        />
+        <CheckRow
+          label="Giấc ngủ"
+          mark={sleep.mark}
+          text={
+            sleep.avgMinutes === null
+              ? `Mới ghi ${sleep.nights}/7 đêm. Cần ít nhất ${SLEEP_MIN_NIGHTS} đêm để biết.`
+              : `Trung bình ${hoursVi(sleep.avgMinutes)} mỗi đêm (${sleep.nights}/7 đêm có ghi): ${sleep.mark === "ok" ? "đủ" : "thiếu"}.`
+          }
+        />
+      </ul>
+      <p className="mt-3 t-sub">
+        {reasons.length > 0
+          ? `Nếu cân nặng hay sức nâng chưa đi đúng hướng, lý do có thể là: ${reasons.join(", ")}.`
+          : unknown.length > 0
+            ? `Ghi thêm ${unknown.join(" và ")} để Forge chỉ ra được lý do khi chưa tiến bộ.`
+            : "Tuần qua bạn làm đủ cả. Nếu cân vẫn đứng, Forge tự chỉnh calo ở lần kiểm tra mỗi tuần."}
+      </p>
+      <p className="mt-2 t-foot text-text-2">
+        {`Calo "đủ" khi lệch chỉ tiêu không quá ${INTAKE_BAND * 100}%, đạm từ ${PROTEIN_OK * 100}% chỉ tiêu, buổi tập khi thiếu không quá 1 buổi so với kế hoạch, giấc ngủ từ ${SLEEP_OK_MINUTES / 60} tiếng mỗi đêm (khuyến nghị của Hội Y học Giấc ngủ Mỹ). Ngủ ít khi đang ăn ít hơn mức giữ cân làm giảm ít mỡ hơn và mất cơ nhiều hơn (Nedeltcheva 2010).`}
       </p>
     </>
   );

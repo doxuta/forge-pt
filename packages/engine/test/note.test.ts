@@ -145,7 +145,7 @@ const VIEW: TodayTargets = {
   recentWeighIns: [],
   trendKg: 79.1,
   rateKgPerWeek: -0.4,
-  intake: { week: "2026-10-26", answer: null },
+  intake: { week: "2026-10-26", answer: null, fromLogs: null },
 };
 const X = {
   goal: "lose" as const,
@@ -188,9 +188,10 @@ it("builds facts from today's targets and keeps the fallbacks free of digits", (
     sessionsTarget: 3,
   });
   expect(Object.keys(f)).toEqual(KEYS);
-  expect(noteFacts({ ...VIEW, intake: { week: "2026-10-26", answer: "more" } }, X).intake).toBe(
-    "more",
-  );
+  expect(
+    noteFacts({ ...VIEW, intake: { week: "2026-10-26", answer: "more", fromLogs: null } }, X)
+      .intake,
+  ).toBe("more");
   expect(noteFacts({ ...VIEW, intake: null }, X).intake).toBeNull();
 
   const none = noteFacts({ ...VIEW, weekChange: null }, X);

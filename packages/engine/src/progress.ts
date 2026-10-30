@@ -89,8 +89,122 @@ export interface ProgressView {
   lifts: ProgressLift[];
   /** "Ăn từng ngày": the last 14 days since the targets started, newest first. */
   foodDays: FoodDay[];
+  /** The last 14 nights logged, newest first. */
+  sleep: SleepLog[];
+  /** "Tuần qua": the 7 days before today, checked one by one. */
+  weekCheck: WeekCheck;
   level: Level;
   goal: Goal;
   ratePctPerWeek: number;
   reasons: Reason[];
+}
+
+/** Calories count as "đủ" within this share of the target either way. A Forge choice. */
+export const INTAKE_BAND = 0.1;
+/** Protein counts as "đủ" from this share of the target up; more is never flagged. */
+export const PROTEIN_OK = 0.9;
+/** Days logged out of 7 before a week's eating is judged from the logs. */
+export const INTAKE_MIN_DAYS = 4;
+/** AASM/SRS 2015: adults need 7 hours or more a night. */
+export const SLEEP_OK_MINUTES = 420;
+/** Nights logged out of 7 before sleep is judged. */
+export const SLEEP_MIN_NIGHTS = 3;
+
+/** One night: bed and wake as typed (HH:MM), `day` is the morning it ended. */
+export interface SleepLog {
+  day: string;
+  bedTime: string;
+  wakeTime: string;
+  minutes: number;
+}
+
+/** Minutes from bed to wake, across midnight when wake is earlier on the clock. */
+export function sleepMinutes(bedTime: string, wakeTime: string): number {
+  const at = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  return (at(wakeTime) - at(bedTime) + 1440) % 1440;
+}
+
+export type IntakeMark = "less" | "about" | "more";
+export const intakeMark = (kcal: number, target: number): IntakeMark =>
+  kcal < target * (1 - INTAKE_BAND) ? "less" : kcal > target * (1 + INTAKE_BAND) ? "more" : "about";
+
+/**
+ * A week's eating from its food logs, or null with fewer than INTAKE_MIN_DAYS logged days.
+ * Compares the average logged kcal with the average target of those same days.
+ */
+export function intakeFromLogs(
+  days: ReadonlyArray<{ kcal: number | null; targetKcal: number }>,
+): { answer: IntakeMark; days: number; avgKcal: number; avgTargetKcal: number } | null {
+  const logged = days.filter((d): d is { kcal: number; targetKcal: number } => d.kcal !== null);
+  if (logged.length < INTAKE_MIN_DAYS) return null;
+  const mean = (pick: (d: (typeof logged)[number]) => number) =>
+    Math.round(logged.reduce((sum, d) => sum + pick(d), 0) / logged.length);
+  const avgKcal = mean((d) => d.kcal);
+  const avgTargetKcal = mean((d) => d.targetKcal);
+  return {
+    answer: intakeMark(avgKcal, avgTargetKcal),
+    days: logged.length,
+    avgKcal,
+    avgTargetKcal,
+  };
+}
+
+/** ok: on target; low/high: off it; unknown: too few logs to say. */
+export type CheckMark = "ok" | "low" | "high" | "unknown";
+export interface WeekCheck {
+  foodDaysLogged: number;
+  kcal: { mark: CheckMark; avg: number | null; target: number | null };
+  protein: { mark: CheckMark; avg: number | null; target: number | null };
+  sessions: { mark: CheckMark; done: number; planned: number };
+  sleep: { mark: CheckMark; nights: number; avgMinutes: number | null };
+}
+
+/**
+ * The 7 days before today, item by item: eating (from INTAKE_MIN_DAYS logged days), protein,
+ * training days against the forgiving weekly target max(1, d − 1) (as weekStreak), sleep (from
+ * SLEEP_MIN_NIGHTS nights). `days` and `nights` hold only those 7 days.
+ */
+export function weekCheck(x: {
+  days: readonly FoodDay[];
+  nights: readonly SleepLog[];
+  sessionsDone: number;
+  daysPerWeek: number;
+}): WeekCheck {
+  const logged = x.days.filter((d) => d.kcal !== null && d.proteinG !== null);
+  const judged = logged.length >= INTAKE_MIN_DAYS;
+  const mean = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) / xs.length);
+  const kcal = judged ? mean(logged.map((d) => d.kcal ?? 0)) : null;
+  const kcalTarget = judged ? mean(logged.map((d) => d.targetKcal)) : null;
+  const protein = judged ? mean(logged.map((d) => d.proteinG ?? 0)) : null;
+  const proteinTarget = judged ? mean(logged.map((d) => d.targetProteinG)) : null;
+  const kcalMark: CheckMark =
+    kcal === null || kcalTarget === null
+      ? "unknown"
+      : ({ less: "low", about: "ok", more: "high" } as const)[intakeMark(kcal, kcalTarget)];
+  const sleepAvg =
+    x.nights.length >= SLEEP_MIN_NIGHTS ? mean(x.nights.map((n) => n.minutes)) : null;
+  return {
+    foodDaysLogged: logged.length,
+    kcal: { mark: kcalMark, avg: kcal, target: kcalTarget },
+    protein: {
+      mark:
+        protein === null || proteinTarget === null
+          ? "unknown"
+          : protein < proteinTarget * PROTEIN_OK
+            ? "low"
+            : "ok",
+      avg: protein,
+      target: proteinTarget,
+    },
+    sessions: {
+      mark: x.sessionsDone >= Math.max(1, x.daysPerWeek - 1) ? "ok" : "low",
+      done: x.sessionsDone,
+      planned: x.daysPerWeek,
+    },
+    sleep: {
+      mark: sleepAvg === null ? "unknown" : sleepAvg >= SLEEP_OK_MINUTES ? "ok" : "low",
+      nights: x.nights.length,
+      avgMinutes: sleepAvg,
+    },
+  };
 }

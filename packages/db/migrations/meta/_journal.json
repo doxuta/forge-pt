@@ -71,6 +71,13 @@
       "when": 1793341142604,
       "tag": "0009_pain_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1793347865606,
+      "tag": "0010_sleep_logs",
+      "breakpoints": true
     }
   ]
 }

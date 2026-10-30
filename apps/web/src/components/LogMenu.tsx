@@ -1,8 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import type { ProgressView } from "@forge/engine";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Actions, ActionsButton, ActionsGroup } from "konsta/react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { PlusIcon } from "./icons.tsx";
+import { SleepSheet } from "./SleepSheet.tsx";
 import { SportLogSheet } from "./SportLogSheet.tsx";
 import { savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
 import { GlassButton } from "./ui.tsx";
@@ -16,11 +18,14 @@ import { WeighInSheet } from "./WeighInSheet.tsx";
  */
 export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
   const [menu, setMenu] = useState(false);
-  const [open, setOpen] = useState<"weigh" | "sport" | "waist" | null>(null);
+  const [open, setOpen] = useState<"weigh" | "sleep" | "sport" | "waist" | null>(null);
   // Today's weigh-in from TargetCard's query (or today's saved copy offline), never fetched from
   // here: TargetCard waits for the profile check before asking a brand-new user's targets.
   const { data } = useQuery({ ...targetsQueryOptions, enabled: false });
   const weighIn = (data ?? savedTargets())?.weighIn ?? null;
+  // The last logged night from Tiến độ's cached data, as the pickers' start; never fetched here.
+  const queryClient = useQueryClient();
+  const sleep = queryClient.getQueryData<ProgressView>(["progress"])?.sleep[0] ?? null;
   const pick = (run: () => void) => () => {
     setMenu(false);
     run();
@@ -42,6 +47,7 @@ export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
               <ActionsButton onClick={pick(() => setOpen("weigh"))}>
                 {weighIn ? "Sửa cân nặng" : "Nhập cân nặng"}
               </ActionsButton>
+              <ActionsButton onClick={pick(() => setOpen("sleep"))}>Ghi giấc ngủ</ActionsButton>
               <ActionsButton onClick={pick(() => setOpen("sport"))}>Ghi thể thao</ActionsButton>
               <ActionsButton onClick={pick(() => setOpen("waist"))}>Đo vòng eo</ActionsButton>
             </ActionsGroup>
@@ -50,6 +56,7 @@ export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
             </ActionsGroup>
           </Actions>
           {open === "weigh" && <WeighInSheet today={weighIn} onClose={close} />}
+          {open === "sleep" && <SleepSheet last={sleep} onClose={close} />}
           {open === "sport" && <SportLogSheet onClose={close} />}
           {open === "waist" && <WaistSheet onClose={close} />}
         </>,

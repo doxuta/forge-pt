@@ -5,6 +5,7 @@ import {
   programs,
   sessions,
   setLogs,
+  sleepLogs,
   sportSessions,
   waistLogs,
   weighIns,
@@ -34,6 +35,7 @@ import {
   TEMPLATES,
   trendRate,
   type WeekStreak,
+  weekCheck,
   weekStartLocal,
   weekStreak,
   weightTrend,
@@ -213,6 +215,39 @@ export function progressRoutes(deps: AppDeps) {
         kcal: targets.targetKcal,
         proteinG: targets.macros.proteinG,
       });
+      // "Tuần qua": the 7 days before today.
+      const weekFrom = addDays(targets.day, -7);
+      const [sleep, done] = await Promise.all([
+        db
+          .select({
+            day: sleepLogs.day,
+            bedTime: sleepLogs.bedTime,
+            wakeTime: sleepLogs.wakeTime,
+            minutes: sleepLogs.minutes,
+          })
+          .from(sleepLogs)
+          .where(and(eq(sleepLogs.userId, userId), gte(sleepLogs.day, addDays(targets.day, -13))))
+          .orderBy(desc(sleepLogs.day)),
+        db
+          .select({ finishedAt: sessions.finishedAt })
+          .from(sessions)
+          .where(
+            and(
+              eq(sessions.userId, userId),
+              eq(sessions.status, "done"),
+              gte(sessions.finishedAt, localMidnight(weekFrom)),
+              lt(sessions.finishedAt, localMidnight(targets.day)),
+            ),
+          ),
+      ]);
+      const inWeek = (day: string) => day >= weekFrom && day < targets.day;
+      const check = weekCheck({
+        days: foodDays.filter((d) => inWeek(d.day)),
+        nights: sleep.filter((n) => inWeek(n.day)),
+        // Training days, not sessions: two sessions on one day are one day, as habit pacing counts.
+        sessionsDone: new Set(done.map((d) => localDate(d.finishedAt ?? at))).size,
+        daysPerWeek: profile.daysPerWeek,
+      });
 
       const reasons: Reason[] = [];
       const trendReason = targets.reasons.find((r) => r.ruleId === "weight.trend");
@@ -269,6 +304,8 @@ export function progressRoutes(deps: AppDeps) {
         waist,
         lifts,
         foodDays,
+        sleep,
+        weekCheck: check,
         level: profile.level,
         goal: profile.goal,
         ratePctPerWeek: profile.ratePctPerWeek,

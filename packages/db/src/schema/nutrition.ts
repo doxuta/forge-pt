@@ -167,3 +167,21 @@ export const waistLogs = pgTable(
     check("waist_logs_cm_check", sql`${t.cm} between 10 and 300`),
   ],
 );
+
+/** One night per wake-up day: bed and wake as typed (HH:MM, Vietnam time), minutes worked out. */
+export const sleepLogs = pgTable(
+  "sleep_logs",
+  {
+    userId: userId(),
+    // The morning the night ended on
+    day: date("day", { mode: "string" }).notNull(),
+    bedTime: text("bed_time").notNull(),
+    wakeTime: text("wake_time").notNull(),
+    minutes: integer("minutes").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.day] }),
+    check("sleep_logs_minutes_check", sql`${t.minutes} between 30 and 1080`),
+  ],
+);
