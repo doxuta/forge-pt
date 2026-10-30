@@ -88,8 +88,9 @@ export function CheckinBlock() {
 
   const { status, weekChange, intake, targetKcal } = data;
   // What the check-in used: the typed answer, else what last week's food logs say.
-  const answer = intake ? (intake.answer ?? intake.fromLogs?.answer ?? null) : null;
-  const ANSWER_WORD = { less: "ít hơn", about: "gần đúng", more: "nhiều hơn" } as const;
+  // Logs count only when they say "more" (logged food runs low, so real intake is higher still).
+  const logged = intake?.fromLogs?.answer === "more" ? "more" : null;
+  const answer = intake ? (intake.answer ?? logged) : null;
   const edge = data.reasons.find((r) => r.ruleId === "checkin.recheck")?.params?.edge;
   const why = data.reasons.filter(
     (r) => r.ruleId.startsWith("checkin.") || WHY_RULES.includes(r.ruleId),
@@ -150,7 +151,7 @@ export function CheckinBlock() {
                     key={answer}
                     type="button"
                     className="min-h-11"
-                    active={(intake.answer ?? intake.fromLogs?.answer) === answer}
+                    active={(intake.answer ?? logged) === answer}
                     aria-pressed={intake.answer === answer}
                     disabled={busy}
                     onClick={() => onAnswer(answer)}
@@ -160,13 +161,15 @@ export function CheckinBlock() {
                 ))}
               </Segmented>
               {intake.answer === null && intake.fromLogs && (
-                <p>{`Forge điền sẵn từ món bạn ghi (${intake.fromLogs.days}/7 ngày): trung bình ${shown(numberVi(intake.fromLogs.avgKcal), hidden)} kcal mỗi ngày so với chỉ tiêu ${shown(numberVi(intake.fromLogs.avgTargetKcal), hidden)} kcal, tức ${ANSWER_WORD[intake.fromLogs.answer]}. Nếu bạn ghi thiếu món, hãy chọn lại.`}</p>
-              )}
-              {intake.answer === null && !intake.fromLogs && (
                 <p>
-                  Chưa trả lời và ghi món chưa đủ bốn ngày thì Forge coi như bạn ăn gần đúng chỉ
-                  tiêu.
+                  {`Theo món bạn ghi (${intake.fromLogs.days}/7 ngày): trung bình ${shown(numberVi(intake.fromLogs.avgKcal), hidden)} kcal mỗi ngày, chỉ tiêu ${shown(numberVi(intake.fromLogs.avgTargetKcal), hidden)} kcal. `}
+                  {logged
+                    ? "Forge điền sẵn “Nhiều hơn”. Nếu bạn ghi nhầm, hãy chọn lại."
+                    : "Người ghi món thường ghi thiếu, nên Forge không tự điền khi số ghi bằng hoặc thấp hơn chỉ tiêu. Hãy tự chọn."}
                 </p>
+              )}
+              {intake.answer === null && !logged && (
+                <p>Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu.</p>
               )}
             </fieldset>
           )}

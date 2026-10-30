@@ -176,8 +176,10 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
   const answered: Record<string, IntakeAnswer> = Object.fromEntries(
     answers.map((a) => [a.weekStart, a.answer]),
   );
-  // Last week's eating from its food logs, against the target in force each day. It stands in for
-  // an unanswered intake question; a typed answer always wins.
+  // Last week's eating from its food logs, against the target in force each day. Logs run low
+  // (Burrows 2019), so only "more" stands in for an unanswered question: real intake is higher
+  // still. "less" or "about" from logs may be missed food, so they are shown, never applied. A typed
+  // answer always wins.
   const records = rows.map(toRecord);
   const fromLogs = intakeFromLogs(
     Array.from({ length: 7 }, (_, i) => addDays(lastWeek, i)).flatMap((day) => {
@@ -195,7 +197,7 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
     }),
   );
   const intake =
-    fromLogs && answered[lastWeek] === undefined
+    fromLogs?.answer === "more" && answered[lastWeek] === undefined
       ? { ...answered, [lastWeek]: fromLogs.answer }
       : answered;
   return {

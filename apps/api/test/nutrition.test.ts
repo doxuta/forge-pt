@@ -554,6 +554,13 @@ describe("intake from food logs", () => {
     expect(t.intake?.answer).toBe("about");
   });
 
+  it("shows but never applies logs under the target: missed food reads as eating less", async () => {
+    const { u } = await loggedWeek(1500, 6);
+    const t = await targets(await u.get(TODAY));
+    expect(t).toMatchObject({ targetKcal: 2240, status: "adjusted" });
+    expect(t.intake?.fromLogs).toMatchObject({ answer: "less", days: 6, avgKcal: 1500 });
+  });
+
   it("does not judge a week with 3 logged days", async () => {
     const { u } = await loggedWeek(3000, 3);
     const t = await targets(await u.get(TODAY));
@@ -695,18 +702,18 @@ describe("POST /api/waist", () => {
   });
 
   it("uses the newest waist log for the lean check", async () => {
-    const { db, u } = await member(START, { ...USER_A, weightKg: 68, waistCm: 85 });
+    const { db, u } = await member(START, { ...USER_A, weightKg: 68, waistCm: 90 });
     const before = await targets(await u.get(TODAY));
     expect(before.targetKcal).toBe(2240);
     expect(before.macros).toMatchObject({ proteinG: 136, proteinGPerKg: 2 });
 
-    const asked = await u.post("/api/waist", { cm: 80 });
-    expect(await asked.json()).toEqual({ saved: false, previous: { day: null, cm: 85 } });
-    expect((await u.post("/api/waist", { cm: 80, confirm: true })).status).toBe(200);
+    const asked = await u.post("/api/waist", { cm: 85 });
+    expect(await asked.json()).toEqual({ saved: false, previous: { day: null, cm: 90 } });
+    expect((await u.post("/api/waist", { cm: 85, confirm: true })).status).toBe(200);
     const after = await targets(await u.get(TODAY));
     expect(after.macros).toMatchObject({ proteinG: 163, proteinGPerKg: 2.4 });
     const [profile] = await db.select().from(profiles).where(eq(profiles.userId, u.userId));
-    expect(profile?.waistCm).toBe(85);
+    expect(profile?.waistCm).toBe(90);
   });
 });
 

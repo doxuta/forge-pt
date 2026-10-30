@@ -346,7 +346,7 @@ describe("GET /api/progress", () => {
     await u.put("/api/profile", USER_A); // 80 kg
     await u.get("/api/targets/today"); // start row from Tuesday
     env.clock.now = new Date("2026-11-04T14:00:00Z"); // Wed 21:00
-    const before = await (await u.get("/api/targets/today")).json();
+    const before = (await (await u.get("/api/targets/today")).json()) as { sportKcal: number; targetKcal: number };
     expect(before.sportKcal).toBe(0);
     const ops = [
       {

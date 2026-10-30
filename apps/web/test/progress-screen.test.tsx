@@ -482,7 +482,7 @@ it("names last week's likely reasons from the logs, and asks for logs it lacks",
   ).toBeInTheDocument();
   expect(
     within(week).getByText(
-      "Nếu cân nặng hay sức nâng chưa đi đúng hướng, lý do có thể là: ăn thiếu calo, ngủ dưới 7 tiếng.",
+      "Nếu cân nặng hay sức nâng chưa đi đúng hướng, lý do có thể là: ăn thiếu calo (hoặc ghi thiếu món), ngủ dưới 7 tiếng.",
     ),
   ).toBeInTheDocument();
   cleanup();

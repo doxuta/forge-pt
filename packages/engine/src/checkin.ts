@@ -73,7 +73,8 @@ export interface TodayTargets extends TargetsView {
   /** Last week's self-report (week = its Monday); null while the question is not asked (Task 8). */
   /**
    * Last week's intake question: the typed answer, and what the food logs say (null with fewer
-   * than INTAKE_MIN_DAYS logged days). Unanswered, the logs' answer is the one the check-in uses.
+   * than INTAKE_MIN_DAYS logged days). Unanswered, the check-in uses the logs' answer only when it
+   * is "more": logs run low, so a lower figure may be missed food.
    */
   intake: {
     week: string;

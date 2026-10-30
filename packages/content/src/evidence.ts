@@ -177,12 +177,6 @@ export const HALL_CHOW: Source = {
   pmid: "21562087",
   strength: "moderate",
 };
-export const THOMAS_2014: Source = {
-  citation: "Thomas DM et al. 2014, Am J Clin Nutr",
-  doi: "10.3945/ajcn.113.079822",
-  pmid: "25080458",
-  strength: "weak",
-};
 export const HALL_2011: Source = {
   citation: "Hall KD et al. 2011, Lancet",
   doi: "10.1016/S0140-6736(11)60812-X",
@@ -380,6 +374,16 @@ export const BULL_2020: Source = {
   doi: "10.1136/bjsports-2020-102955",
   pmid: "33239350",
   strength: "strong",
+};
+export const BURROWS_2019: Source = {
+  citation: "Burrows TL et al. 2019, Front Endocrinol",
+  doi: "10.3389/fendo.2019.00850",
+  strength: "moderate",
+};
+export const BROWNING_2010: Source = {
+  citation: "Browning LM, Hsieh SD, Ashwell M 2010, Nutr Res Rev",
+  doi: "10.1017/S0954422410000144",
+  strength: "moderate",
 };
 export const forge = (what: string): Source => ({
   citation: `Forge tự chọn mức này, chưa có nghiên cứu riêng: ${what}`,
@@ -646,11 +650,11 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     detailVi:
       "Mỗi kg cân tăng hay giảm được tính khoảng 7.700 kcal. " +
       "Giảm 0,5–1% cân nặng mỗi tuần giúp người tập tạ giữ được cơ. " +
-      "Forge giảm tối đa 1% cân nặng mỗi tuần, hoặc 0,7% khi BMI dưới 23 và vòng eo dưới 0,47 lần chiều cao; tăng tối đa 0,5% mỗi tuần, hoặc 0,25% khi bạn đã tập trên 3 năm.",
+      "Forge giảm tối đa 1% cân nặng mỗi tuần, hoặc 0,7% khi BMI dưới 23 và vòng eo dưới 0,5 lần chiều cao; tăng tối đa 0,5% mỗi tuần, hoặc 0,25% khi bạn đã tập trên 3 năm.",
     sources: [
       HELMS_2014,
       forge(
-        "giảm tối đa 1% cân nặng/tuần, 0,7% khi BMI dưới 23 và eo dưới 0,47 lần chiều cao; BMI dưới 20 thì không giảm; tăng tối đa 0,5%/tuần, 0,25% khi tập trên 3 năm; 7.700 kcal mỗi kg",
+        "giảm tối đa 1% cân nặng/tuần, 0,7% khi BMI dưới 23 và eo dưới 0,5 lần chiều cao; BMI dưới 20 thì không giảm; tăng tối đa 0,5%/tuần, 0,25% khi tập trên 3 năm; 7.700 kcal mỗi kg",
       ),
     ],
   },
@@ -660,7 +664,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge có các giới hạn để chỉ tiêu ăn không bao giờ thấp hay cao tới mức thiếu an toàn. " +
       "Sàn của bạn là {floor} kcal: chỉ tiêu không bao giờ thấp hơn số này. " +
       "Sau các giới hạn an toàn, chỉ tiêu hôm nay cách lượng calo giữ cân {gap} kcal. " +
-      "Mỗi ngày, Forge cho ăn ít hơn mức giữ cân tối đa 25% và không quá 750 kcal (tối đa 500 kcal khi BMI dưới 23 và vòng eo dưới 0,47 lần chiều cao, hoặc khi không đặt mục tiêu giảm cân). Phần ăn thêm khi tăng cân chỉ đến từ tốc độ tăng cân, tối đa 0,5% cân nặng mỗi tuần.",
+      "Mỗi ngày, Forge cho ăn ít hơn mức giữ cân tối đa 25% và không quá 750 kcal (tối đa 500 kcal khi BMI dưới 23 và vòng eo dưới 0,5 lần chiều cao, hoặc khi không đặt mục tiêu giảm cân). Phần ăn thêm khi tăng cân chỉ đến từ tốc độ tăng cân, tối đa 0,5% cân nặng mỗi tuần.",
     detailVi:
       "Sàn lấy mức thấp nhất mà hướng dẫn của các hội tim mạch và béo phì Mỹ đưa ra cho người thừa cân đang giảm cân: 1.200–1.500 kcal (nữ) và 1.500–1.800 kcal (nam) mỗi ngày. " +
       "Sàn luôn thắng mọi giới hạn khác. " +
@@ -672,7 +676,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     sources: [
       JENSEN_2014,
       forge(
-        "ăn ít hơn mức giữ cân tối đa 25% và 750 kcal, tính trên số lớn hơn giữa lượng calo giữ cân đang dùng và ước tính theo công thức; 500 kcal khi BMI dưới 23 và eo dưới 0,47 lần chiều cao, hoặc không giảm cân; không có trần ăn thêm riêng, phần dư chỉ theo tốc độ tăng cân (tối đa 0,5%/tuần, 0,25% khi tập trên 3 năm); sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần (1,0%/tuần khi BMI dưới 20) hai tuần liền, hoặc ở mức sàn quá 2 tuần; BMI dưới 20 (dưới 18,5 thiếu cân, 18,5 tới dưới 20 BMI thấp) thì không cho ăn ít hơn mức giữ cân dù chọn giảm cân",
+        "ăn ít hơn mức giữ cân tối đa 25% và 750 kcal, tính trên số lớn hơn giữa lượng calo giữ cân đang dùng và ước tính theo công thức; 500 kcal khi BMI dưới 23 và eo dưới 0,5 lần chiều cao, hoặc không giảm cân; không có trần ăn thêm riêng, phần dư chỉ theo tốc độ tăng cân (tối đa 0,5%/tuần, 0,25% khi tập trên 3 năm); sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần (1,0%/tuần khi BMI dưới 20) hai tuần liền, hoặc ở mức sàn quá 2 tuần; BMI dưới 20 (dưới 18,5 thiếu cân, 18,5 tới dưới 20 BMI thấp) thì không cho ăn ít hơn mức giữ cân dù chọn giảm cân",
       ),
     ],
   },
@@ -684,7 +688,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Chia ít nhất 3–4 bữa, mỗi bữa khoảng {perMeal} g. " +
       "Khi có bệnh thận, mức đạm Forge đưa ra là mức tối đa, không phải mức phải ăn đủ.",
     detailVi:
-      "Mức của Forge: 1,6 g mỗi kg khi ăn đủ hoặc ăn thêm; 2,0 g mỗi kg khi ăn ít hơn mức giữ cân; 2,4 g mỗi kg khi đang giảm cân với BMI dưới 23 và vòng eo dưới 0,47 lần chiều cao. " +
+      "Mức của Forge: 1,6 g mỗi kg khi ăn đủ hoặc ăn thêm; 2,0 g mỗi kg khi ăn ít hơn mức giữ cân; 2,4 g mỗi kg khi đang giảm cân với BMI dưới 23 và vòng eo dưới 0,5 lần chiều cao. " +
       "Khi tập tạ, ăn thêm đạm có lợi cho cơ tới khoảng 1,6 g mỗi kg, sau đó gần như không thêm. " +
       "Khi ăn ít hơn mức giữ cân nhiều, 2,4 g mỗi kg giữ và tăng cơ tốt hơn 1,2 g mỗi kg. " +
       "Mức 2,4 g mỗi kg cao hơn mức tối đa 2 g mỗi kg mà Viện Dinh dưỡng khuyên cho lâu dài, nên Forge chỉ dùng nó trong trường hợp đó.",
@@ -793,12 +797,14 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Trả lời thật giúp Forge chỉnh đúng hơn; không có câu trả lời nào là sai.",
     detailVi:
       "Khi số Forge tính từ cân cao hơn ước tính theo công thức, Forge không nâng lượng calo giữ cân quá 15% trên ước tính cho tới khi bạn trả lời “Gần đúng”. " +
-      "Forge không dùng các món bạn ghi để chỉnh calo, vì số calo của món chỉ là ước tính; khi chỉnh, Forge coi như bạn ăn gần đúng chỉ tiêu. " +
-      "Một nghiên cứu dùng mô hình tính cân thấy cân thường chững sớm hơn dự tính vì lượng ăn thật lên xuống quanh kế hoạch, kể cả khi đã theo khá sát.",
+      "Khi bạn chưa trả lời và đã ghi món ít nhất 4 trong 7 ngày, Forge so trung bình calo ghi được với chỉ tiêu. " +
+      "Nghiên cứu so cách ghi món với cách đo chuẩn (nước đánh dấu kép) thấy người ta thường ghi thiếu calo, nên Forge chỉ tự điền khi số ghi đã cao hơn chỉ tiêu quá 10%: khi đó bạn chắc chắn đã ăn nhiều hơn. " +
+      "Số ghi bằng hoặc thấp hơn chỉ tiêu có thể do quên ghi món, nên Forge chỉ cho bạn xem, không tự dùng. " +
+      "Vì vậy câu trả lời của bạn vẫn là nguồn chính.",
     sources: [
-      THOMAS_2014,
+      BURROWS_2019,
       forge(
-        "hỏi một chạm mỗi tuần; ăn ít hơn hoặc nhiều hơn chỉ tiêu thì giữ chỉ tiêu và không dùng các lần cân của tuần đó cho các lần chỉnh sau; không trả lời thì coi là gần đúng, trừ giới hạn trên (115% ước tính): vượt mức đó cần câu trả lời “Gần đúng”",
+        "tự điền “Nhiều hơn” khi 4/7 ngày ghi món trung bình vượt chỉ tiêu quá 10%; hỏi một chạm mỗi tuần; ăn ít hơn hoặc nhiều hơn chỉ tiêu thì giữ chỉ tiêu và không dùng các lần cân của tuần đó cho các lần chỉnh sau; không trả lời thì coi là gần đúng, trừ giới hạn trên (115% ước tính): vượt mức đó cần câu trả lời “Gần đúng”",
       ),
     ],
   },
@@ -898,8 +904,9 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Luôn đo ở cùng một chỗ, vì đổi chỗ đo làm số đo lệch. " +
       "Vòng eo đổi chậm, nên Forge nhắc đo lại sau vài tuần và chỉ so sánh qua nhiều tuần. " +
       "Số đo lệch nhiều so với lần đo gần đây thì Forge hỏi lại trước khi lưu. " +
-      "Vòng eo dùng cho tỉ lệ eo/chiều cao, và cùng BMI quyết định Forge có giảm cân chậm hơn cho bạn hay không (khi BMI dưới 23 và vòng eo dưới 0,47 lần chiều cao).",
+      "Vòng eo dùng cho tỉ lệ eo/chiều cao, và cùng BMI quyết định Forge có giảm cân chậm hơn cho bạn hay không (khi BMI dưới 23 và vòng eo dưới 0,5 lần chiều cao).",
     sources: [
+      BROWNING_2010,
       forge(
         "đo 2–4 tuần một lần, so sánh qua ít nhất 8–12 tuần; hỏi lại khi lệch quá 3 cm so với lần đo trong 35 ngày trước (chưa đo lần nào thì so với số đo lúc bắt đầu)",
       ),

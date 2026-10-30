@@ -45,7 +45,7 @@ export function noteFacts(
     undone: c ? c.undone : false,
     weekKg: x.weekKg,
     slopeKgPerWeek: x.slopeKgPerWeek,
-    intake: t.intake?.answer ?? t.intake?.fromLogs?.answer ?? null,
+    intake: t.intake?.answer ?? (t.intake?.fromLogs?.answer === "more" ? "more" : null),
     sessionsDone: x.sessionsDone,
     sessionsTarget: x.sessionsTarget,
   };

@@ -262,9 +262,7 @@ it("asks how last week's eating compared with the target and sends one tap", asy
   });
   const group = await screen.findByRole("group", { name: QUESTION });
   expect(
-    screen.getByText(
-      "Chưa trả lời và ghi món chưa đủ bốn ngày thì Forge coi như bạn ăn gần đúng chỉ tiêu.",
-    ),
+    screen.getByText("Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu."),
   ).toBeInTheDocument();
   for (const name of ["Ít hơn", "Gần đúng", "Nhiều hơn"]) {
     const b = within(group).getByRole("button", { name });
@@ -282,9 +280,7 @@ it("asks how last week's eating compared with the target and sends one tap", asy
   expect(screen.getByRole("button", { name: "Nhiều hơn" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.queryByRole("button", { name: "Hoàn tác" })).not.toBeInTheDocument();
   expect(
-    screen.queryByText(
-      "Chưa trả lời và ghi món chưa đủ bốn ngày thì Forge coi như bạn ăn gần đúng chỉ tiêu.",
-    ),
+    screen.queryByText("Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu."),
   ).not.toBeInTheDocument();
 });
 
@@ -726,32 +722,31 @@ it("refreshes the note after an intake answer", async () => {
   await waitFor(() => expect(notes(undo)).toHaveLength(2));
 });
 
-it("pre-fills last week's answer from the food logs and says how", async () => {
-  openWeek({
-    "/api/targets/today": [
-      200,
-      {
-        ...TARGETS,
-        status: "intake_off",
-        targetKcal: 2360,
-        weekChange: null,
-        undoable: false,
-        intake: {
-          week: "2026-11-16",
-          answer: null,
-          fromLogs: { answer: "less", days: 5, avgKcal: 1900, avgTargetKcal: 2360 },
-        },
-      },
-    ],
+it("pre-fills only a logged 'more', and shows a low log without applying it", async () => {
+  const logs = (answer: "less" | "more", avgKcal: number) => ({
+    ...TARGETS,
+    intake: {
+      week: "2026-11-16",
+      answer: null,
+      fromLogs: { answer, days: 5, avgKcal, avgTargetKcal: 2360 },
+    },
   });
-  const group = await screen.findByRole("group", { name: QUESTION });
-  expect(within(group).getByRole("button", { name: "Ít hơn" }).className).toMatch(/active|bg-/);
+  openWeek({ "/api/targets/today": [200, logs("more", 2800)] });
+  let group = await screen.findByRole("group", { name: QUESTION });
+  expect(within(group).getByRole("button", { name: "Nhiều hơn" }).className).toMatch(/active|bg-/);
+  expect(screen.getByText(/Forge điền sẵn “Nhiều hơn”\./)).toBeInTheDocument();
   expect(
-    screen.getByText(
-      "Forge điền sẵn từ món bạn ghi (5/7 ngày): trung bình 1.900 kcal mỗi ngày so với chỉ tiêu 2.360 kcal, tức ít hơn. Nếu bạn ghi thiếu món, hãy chọn lại.",
-    ),
+    screen.getByText(/trung bình 2\.800 kcal mỗi ngày, chỉ tiêu 2\.360 kcal/),
   ).toBeInTheDocument();
+  cleanup();
+  openWeek({ "/api/targets/today": [200, logs("less", 1900)] });
+  group = await screen.findByRole("group", { name: QUESTION });
+  // None is highlighted: all three buttons look alike.
+  const look = (name: string) => within(group).getByRole("button", { name }).className;
+  expect(look("Ít hơn")).toBe(look("Gần đúng"));
+  expect(look("Nhiều hơn")).toBe(look("Gần đúng"));
+  expect(screen.getByText(/Người ghi món thường ghi thiếu/)).toBeInTheDocument();
   expect(
-    screen.getByText(/^Forge giữ chỉ tiêu 2\.360 kcal tuần này\. Ăn đủ chỉ tiêu/),
+    screen.getByText("Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu."),
   ).toBeInTheDocument();
 });

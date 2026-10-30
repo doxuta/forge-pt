@@ -70,8 +70,8 @@ export const ENERGY = {
   loseRateLeanPct: 0.7,
   gainRateMaxPct: 0.5,
   gainRateAdvancedPct: 0.25,
-  leanBmi: 23, // lean := BMI < 23 && WHtR < 0.47 [Claude]
-  leanWhtr: 0.47,
+  leanBmi: 23, // lean := BMI < 23 && WHtR < 0.5 (Browning 2010: 0.5 boundary in 14 countries)
+  leanWhtr: 0.5,
   underweightBmi: 18.5, // WHO, unchanged for Asians (WHO expert consultation 2004)
   lowBmi: 20, // Forge's "BMI thấp" band 18.5-20: a lose goal gets no deficit [Chủ dự án 2026-10-30]
 } as const;

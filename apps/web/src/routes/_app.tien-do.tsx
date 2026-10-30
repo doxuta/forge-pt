@@ -636,7 +636,7 @@ function CheckRow({ label, mark, text }: { label: string; mark: CheckMark; text:
 export function WeekCheckBody({ check }: { check: WeekCheck }) {
   const { kcal, protein, sessions, sleep } = check;
   const reasons = [
-    kcal.mark === "low" && "ăn thiếu calo",
+    kcal.mark === "low" && "ăn thiếu calo (hoặc ghi thiếu món)",
     kcal.mark === "high" && "ăn dư calo",
     protein.mark === "low" && "thiếu đạm",
     sessions.mark === "low" && "tập ít buổi hơn kế hoạch",
@@ -691,7 +691,7 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
             : "Tuần qua bạn làm đủ cả. Nếu cân vẫn đứng, Forge tự chỉnh calo ở lần kiểm tra mỗi tuần."}
       </p>
       <p className="mt-2 t-foot text-text-2">
-        {`Calo "đủ" khi lệch chỉ tiêu không quá ${INTAKE_BAND * 100}%, đạm từ ${PROTEIN_OK * 100}% chỉ tiêu, buổi tập khi thiếu không quá 1 buổi so với kế hoạch, giấc ngủ từ ${SLEEP_OK_MINUTES / 60} tiếng mỗi đêm (khuyến nghị của Hội Y học Giấc ngủ Mỹ). Ngủ ít khi đang ăn ít hơn mức giữ cân làm giảm ít mỡ hơn và mất cơ nhiều hơn (Nedeltcheva 2010).`}
+        {`Calo "đủ" khi lệch chỉ tiêu không quá ${INTAKE_BAND * 100}%, đạm từ ${PROTEIN_OK * 100}% chỉ tiêu, buổi tập khi thiếu không quá 1 buổi so với kế hoạch, giấc ngủ từ ${SLEEP_OK_MINUTES / 60} tiếng mỗi đêm (khuyến nghị của Hội Y học Giấc ngủ Mỹ). Người ghi món thường ghi thiếu calo, nên "thiếu" có thể là quên ghi; cân nặng mới là số Forge dùng để chỉnh calo. Ngủ ít khi đang ăn ít hơn mức giữ cân làm giảm ít mỡ hơn và mất cơ nhiều hơn (Nedeltcheva 2010).`}
       </p>
     </>
   );
