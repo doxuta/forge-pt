@@ -497,6 +497,48 @@ describe("next session", () => {
     expect(again.reasons.map((r) => r.ruleId)).not.toContain("stall.detected");
   });
 
+  it("does not read a pain cut as a stall (the window restarts at the cut)", async () => {
+    const bench = "barbell-bench-press";
+    const seedPainCut = async (reason: Reason | null) => {
+      const r = await ready();
+      const day = (n: number) => new Date(r.clock.now.getTime() - (16.5 - n) * DAY);
+      await r.db
+        .update(programs)
+        .set({ startedAt: new Date(day(0).getTime() - HOUR) })
+        .where(eq(programs.id, r.programId));
+      const main = (load: number, reasons: Reason[] = []) => ({
+        ...ex("upper_a:0", bench, load, [6, 10], 2, "main"),
+        reasons,
+      });
+      const cut = plan("upper_a", [main(70, reason ? [reason] : [])]);
+      // Bench on days 0, 4, 9 and 15: 80 x 8, 80 x 8, the planned pain cut 70 x 8, then 70 x 9.
+      for (const [d, p, logs] of [
+        [0, plan("upper_a", [main(80)]), sets(bench, 80, 8, 2)],
+        [1, plan("lower_a"), []],
+        [4, plan("upper_b", [ex("upper_b:1", bench, 80)]), sets(bench, 80, 8, 2)],
+        [5, plan("lower_b"), []],
+        [9, cut, sets(bench, 70, 8, 2)],
+        [10, plan("lower_a"), []],
+        [15, plan("upper_b", [ex("upper_b:1", bench, 70)]), sets(bench, 70, 9, 2)],
+        [16, plan("lower_b"), []],
+      ] as const)
+        await seed(r.db, r.u.userId, r.programId, day(d), p, [...logs]);
+      return find((await r.next()).plan, "upper_a:0");
+    };
+
+    // Control: the same numbers with no pain behind the lighter load are a real drop.
+    expect((await seedPainCut(null)).reasons).toContainEqual({
+      ruleId: "stall.detected",
+      params: { step: "reduce" },
+    });
+    // The lifter cut for long-standing pain: 70 kg stays 70 kg, no second cut and no stall card.
+    for (const ruleId of ["pain.chronic", "pain.light"] as const) {
+      const main = await seedPainCut({ ruleId, params: { pain: 6 } });
+      expect(main.sets[0]?.loadKg).toBe(70);
+      expect(main.reasons.map((r) => r.ruleId)).not.toContain("stall.detected");
+    }
+  });
+
   it("keeps a flat main lift on a cut and cuts only a real drop", async () => {
     const bench = "barbell-bench-press";
     const ua = plan("upper_a", [ex("upper_a:0", bench, 80, [6, 10], 2, "main")]);

@@ -277,6 +277,23 @@ export async function loadEngineInputs(
               found = { step: String(r.params?.step), at: s.startedAt };
     return found;
   };
+  // The newest carried-out session that eased this item for pain (a hold or the long-standing
+  // cut). The e1RM after such a session starts from a lighter load on purpose, so the stall
+  // window starts at it instead of reading the cut as a drop.
+  const painRestart = (itemKey: string) => {
+    let found: Date | null = null;
+    for (const s of all)
+      for (const e of s.plan.exercises)
+        if (
+          e.itemKey === itemKey &&
+          e.reasons.some((r) => r.ruleId === "pain.chronic" || r.ruleId === "pain.light") &&
+          s.logs.some(
+            (l) => !l.isWarmup && (l.exerciseId === e.exerciseId || l.swappedFrom === e.exerciseId),
+          )
+        )
+          found = s.startedAt;
+    return found;
+  };
   // Every stalled main lift counts for the reactive deload, "keep" included.
   const stalls = new Map<string, StallAction>();
   for (const slot of slots)
@@ -292,6 +309,7 @@ export async function loadEngineInputs(
         program.startedAt,
         // The session that acted on the last stall is not part of the next window.
         history && new Date(history.at.getTime() + 1),
+        painRestart(itemKey), // the eased session itself is the first point of the new window
         new Date(now.getTime() - STALL_WINDOW_MS),
       ]);
       const inWindow = done.filter((s) => s.startedAt >= from && s.startedAt <= now);
