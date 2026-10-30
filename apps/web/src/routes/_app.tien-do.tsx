@@ -305,11 +305,24 @@ function Gauge({
       </div>
       {/* The cut-offs under the bar where the colours change, so the zones read without a key. */}
       <div aria-hidden="true" className="relative mt-1 h-4 t-cap2 text-text-2">
-        {parts.slice(0, -1).map(([edge]) => (
-          <span key={edge} className="absolute -translate-x-1/2" style={{ left: at(edge) }}>
-            {formatNumberVi(edge)}
-          </span>
-        ))}
+        {parts.slice(0, -1).map(([edge], i, cuts) => {
+          // Two cut-offs close together (18,5 and 20) would print on top of each other: the
+          // first sits left of its line, the second right of its own.
+          const near = (j: number) => {
+            const other = cuts[j]?.[0];
+            return other !== undefined && Math.abs(other - edge) / (max - min) < 0.12;
+          };
+          const shift = near(i + 1)
+            ? "-translate-x-full pr-0.5"
+            : near(i - 1)
+              ? "pl-0.5"
+              : "-translate-x-1/2";
+          return (
+            <span key={edge} className={`absolute ${shift}`} style={{ left: at(edge) }}>
+              {formatNumberVi(edge)}
+            </span>
+          );
+        })}
       </div>
     </div>
   );
@@ -325,9 +338,11 @@ function BodyGauges({ data }: { data: ProgressView }) {
         level={BMI_BAND_VI[bmiBand]}
         min={15}
         max={35}
-        // The Asian cut-offs Forge's bands use (WHO 2004): 18,5 / 23 / 25.
+        // The Asian cut-offs Forge's bands use (WHO 2004): 18,5 / 23 / 25, plus Forge's own
+        // "BMI thấp" stretch 18,5–20 where a cut is held at maintenance.
         stops={[
           [18.5, "bg-zone-low"],
+          [20, "bg-zone-lowish"],
           [23, "bg-zone-ok"],
           [25, "bg-zone-watch"],
           [35, "bg-zone-high"],

@@ -1,3 +1,4 @@
+import { bmi } from "@forge/engine";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { GoalStep } from "../components/onboarding/GoalStep.tsx";
@@ -10,6 +11,7 @@ export const Route = createFileRoute("/_onboard/bat-dau/muc-tieu")({ component: 
 function GoalPage() {
   const navigate = useNavigate();
   const [goal, setGoal] = useState(() => readDraft().goal ?? null);
+  const body = readDraft().body;
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -21,7 +23,11 @@ function GoalPage() {
   return (
     <OnboardPage step={3} title="Mục tiêu">
       <form onSubmit={onSubmit}>
-        <GoalStep value={goal} onChange={setGoal} />
+        <GoalStep
+          value={goal}
+          onChange={setGoal}
+          bmi={body ? bmi(body.weightKg, body.heightCm) : null}
+        />
         <StepNav disabled={!goal} />
       </form>
     </OnboardPage>

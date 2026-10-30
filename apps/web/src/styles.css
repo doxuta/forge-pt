@@ -55,8 +55,9 @@
   --color-tile-indigo: #6155f5;
   --color-tile-teal: #00c3d0;
   --color-tile-red: #ff383c;
-  /* Health-style zones on the body gauges (Tiến độ): low, fine, watch, high. */
+  /* Health-style zones on the body gauges (Tiến độ): underweight, low (18,5–20), fine, watch, high. */
   --color-zone-low: #ffcc00;
+  --color-zone-lowish: #a8d84c;
   --color-zone-ok: #34c759;
   --color-zone-watch: #ff8d28;
   --color-zone-high: #ff383c;

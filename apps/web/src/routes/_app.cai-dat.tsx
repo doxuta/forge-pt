@@ -1,5 +1,5 @@
 import { EQUIPMENT } from "@forge/content";
-import { formatNumberVi, type WeighIn } from "@forge/engine";
+import { bmi, formatNumberVi, type WeighIn } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, List } from "konsta/react";
@@ -398,7 +398,11 @@ function SettingsForm({
           {part === "muc-tieu" && (
             // The page title already says "Mục tiêu": the goal group's own legend is for screen readers.
             <div className="pt-2 [&>fieldset:first-child>legend]:sr-only">
-              <GoalStep value={goal} onChange={edit(setGoal)} />
+              <GoalStep
+                value={goal}
+                onChange={edit(setGoal)}
+                bmi={bmi(lastWeighIn?.kg ?? profile.weightKg, profile.heightCm)}
+              />
             </div>
           )}
           {part === "lich-tap" && <ScheduleStep value={schedule} onChange={edit(setSchedule)} />}

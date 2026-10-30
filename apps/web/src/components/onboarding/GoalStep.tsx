@@ -1,4 +1,4 @@
-import type { Goal } from "@forge/engine";
+import { ENERGY, formatNumberVi, type Goal } from "@forge/engine";
 import type { GoalValue } from "../../lib/onboarding.ts";
 import { Choice } from "./Choice.tsx";
 
@@ -24,14 +24,21 @@ const RATES: Record<Exclude<Goal, "recomp">, [number, string][]> = {
 };
 const DEFAULT_RATE: Record<Goal, number> = { lose: 0.5, gain: 0.25, recomp: 0 };
 
-/** Goal and weekly rate. Shared by onboarding and Cài đặt. */
+/**
+ * Goal and weekly rate. Shared by onboarding and Cài đặt. `bmi` (from the current weight) below
+ * Forge's low band holds a lose goal at maintenance, so no rate is offered as "khuyên dùng" there:
+ * the step says so instead of suggesting a deficit the targets will not give.
+ */
 export function GoalStep({
   value,
   onChange,
+  bmi = null,
 }: {
   value: GoalValue | null;
   onChange: (value: GoalValue) => void;
+  bmi?: number | null;
 }) {
+  const heldAtMaintenance = value?.goal === "lose" && bmi !== null && bmi < ENERGY.lowBmi;
   return (
     <>
       <Choice
@@ -41,14 +48,21 @@ export function GoalStep({
         value={value?.goal}
         onChange={(goal) => onChange({ goal, ratePctPerWeek: DEFAULT_RATE[goal] })}
       />
-      {value && value.goal !== "recomp" && (
-        <Choice
-          legend="Tốc độ thay đổi"
-          name="rate"
-          options={RATES[value.goal]}
-          value={value.ratePctPerWeek}
-          onChange={(ratePctPerWeek) => onChange({ goal: value.goal, ratePctPerWeek })}
-        />
+      {heldAtMaintenance ? (
+        <p className="px-[calc(var(--margin)+16px)] pt-4 t-sub text-text-2">
+          {`BMI của bạn là ${formatNumberVi(Math.floor(bmi * 10) / 10)}, dưới 20. Forge sẽ không cắt calo: ăn đủ giữ cân và tập để giữ cơ. Muốn bớt mỡ mà vẫn lên cơ, chọn "Thể trạng đẹp".`}
+        </p>
+      ) : (
+        value &&
+        value.goal !== "recomp" && (
+          <Choice
+            legend="Tốc độ thay đổi"
+            name="rate"
+            options={RATES[value.goal]}
+            value={value.ratePctPerWeek}
+            onChange={(ratePctPerWeek) => onChange({ goal: value.goal, ratePctPerWeek })}
+          />
+        )
       )}
     </>
   );
