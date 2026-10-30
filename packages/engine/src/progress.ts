@@ -151,7 +151,18 @@ export function intakeFromLogs(
 
 /** ok: on target; low/high: off it; unknown: too few logs to say. */
 export type CheckMark = "ok" | "low" | "high" | "unknown";
+/** Net walking cost: ~0.5 kcal per kg per km (ACSM), at a 0.76 m step. */
+export const STEP_KCAL_PER_KG_PER_1000 = 0.38;
+/** A drop in daily steps from this size on is named as a likely reason. A Forge choice. */
+export const STEPS_DROP = 2000;
+export const stepsKcal = (steps: number, weightKg: number) =>
+  Math.round(((steps / 1000) * STEP_KCAL_PER_KG_PER_1000 * weightKg) / 10) * 10;
+
 export interface WeekCheck {
+  /** Days marked ill or away in the 7: sessions are not judged short when there are any. */
+  flaggedDays: number;
+  /** Daily steps as last logged in the 7 days, and in the 7 before; diffKcal: now − before. */
+  steps: { avg: number | null; prevAvg: number | null; diffKcal: number | null };
   foodDaysLogged: number;
   kcal: { mark: CheckMark; avg: number | null; target: number | null };
   protein: { mark: CheckMark; avg: number | null; target: number | null };
@@ -169,7 +180,17 @@ export function weekCheck(x: {
   nights: readonly SleepLog[];
   sessionsDone: number;
   daysPerWeek: number;
+  flaggedDays?: number;
+  steps?: { avg: number | null; prevAvg: number | null };
+  weightKg?: number;
 }): WeekCheck {
+  const flaggedDays = x.flaggedDays ?? 0;
+  const avg = x.steps?.avg ?? null;
+  const prevAvg = x.steps?.prevAvg ?? null;
+  const diffKcal =
+    avg !== null && prevAvg !== null && x.weightKg !== undefined
+      ? stepsKcal(avg - prevAvg, x.weightKg)
+      : null;
   const logged = x.days.filter((d) => d.kcal !== null && d.proteinG !== null);
   const judged = logged.length >= INTAKE_MIN_DAYS;
   const mean = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) / xs.length);
@@ -183,7 +204,10 @@ export function weekCheck(x: {
       : ({ less: "low", about: "ok", more: "high" } as const)[intakeMark(kcal, kcalTarget)];
   const sleepAvg =
     x.nights.length >= SLEEP_MIN_NIGHTS ? mean(x.nights.map((n) => n.minutes)) : null;
+  const sessionsOk = x.sessionsDone >= Math.max(1, x.daysPerWeek - 1);
   return {
+    flaggedDays,
+    steps: { avg, prevAvg, diffKcal },
     foodDaysLogged: logged.length,
     kcal: { mark: kcalMark, avg: kcal, target: kcalTarget },
     protein: {
@@ -197,7 +221,7 @@ export function weekCheck(x: {
       target: proteinTarget,
     },
     sessions: {
-      mark: x.sessionsDone >= Math.max(1, x.daysPerWeek - 1) ? "ok" : "low",
+      mark: sessionsOk ? "ok" : flaggedDays > 0 ? "unknown" : "low",
       done: x.sessionsDone,
       planned: x.daysPerWeek,
     },

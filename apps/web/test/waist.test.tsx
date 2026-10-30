@@ -22,6 +22,8 @@ const VIEW: ProgressView = {
   foodDays: [],
   sleep: [],
   weekCheck: {
+    flaggedDays: 0,
+    steps: { avg: null, prevAvg: null, diffKcal: null },
     foodDaysLogged: 0,
     kcal: { mark: "unknown", avg: null, target: null },
     protein: { mark: "unknown", avg: null, target: null },

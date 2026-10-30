@@ -185,3 +185,35 @@ export const sleepLogs = pgTable(
     check("sleep_logs_minutes_check", sql`${t.minutes} between 30 and 1080`),
   ],
 );
+
+/** "Bước chân": the daily average over the 7 days up to `day`, as the Health app shows it. */
+export const stepLogs = pgTable(
+  "step_logs",
+  {
+    userId: userId(),
+    day: date("day", { mode: "string" }).notNull(),
+    steps: integer("steps").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.day] }),
+    check("step_logs_steps_check", sql`${t.steps} between 0 and 100000`),
+  ],
+);
+
+export type DayFlagKind = "sick" | "travel" | "other";
+
+/** A day the user marked as off the usual: ill, away, or another break. */
+export const dayFlags = pgTable(
+  "day_flags",
+  {
+    userId: userId(),
+    day: date("day", { mode: "string" }).notNull(),
+    kind: text("kind").$type<DayFlagKind>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.day] }),
+    check("day_flags_kind_check", sql`${t.kind} in ('sick', 'travel', 'other')`),
+  ],
+);

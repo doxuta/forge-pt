@@ -18,6 +18,7 @@ import {
   round10,
   sportKcal,
   sportKcalByDay,
+  stepsKcal,
 } from "../src/index.ts";
 
 const NONE: EnergyContext["limits"] = {
@@ -321,5 +322,13 @@ describe("sportKcal", () => {
       ["2026-11-02", 180],
       ["2026-11-03", 540],
     ]);
+  });
+});
+
+describe("stepsKcal", () => {
+  it("costs 0.38 kcal per kg per 1,000 steps, rounded to 10", () => {
+    // 6,000 steps at 55 kg: 6 × 0.38 × 55 = 125.4 → 130.
+    expect(stepsKcal(6000, 55)).toBe(130);
+    expect(stepsKcal(-5000, 55)).toBe(-100);
   });
 });

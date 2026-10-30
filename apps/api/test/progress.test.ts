@@ -332,6 +332,8 @@ describe("GET /api/progress", () => {
     const v = await progress(u);
     const target = v.foodDays[0].targetKcal;
     expect(v.weekCheck).toEqual({
+      flaggedDays: 0,
+      steps: { avg: null, prevAvg: null, diffKcal: null },
       foodDaysLogged: 4,
       kcal: { mark: "low", avg: 1800, target },
       protein: { mark: "ok", avg: 150, target: v.foodDays[0].targetProteinG },
@@ -346,7 +348,10 @@ describe("GET /api/progress", () => {
     await u.put("/api/profile", USER_A); // 80 kg
     await u.get("/api/targets/today"); // start row from Tuesday
     env.clock.now = new Date("2026-11-04T14:00:00Z"); // Wed 21:00
-    const before = (await (await u.get("/api/targets/today")).json()) as { sportKcal: number; targetKcal: number };
+    const before = (await (await u.get("/api/targets/today")).json()) as {
+      sportKcal: number;
+      targetKcal: number;
+    };
     expect(before.sportKcal).toBe(0);
     const ops = [
       {
@@ -368,6 +373,23 @@ describe("GET /api/progress", () => {
       ["2026-11-04", before.targetKcal + 720],
       ["2026-11-03", before.targetKcal],
     ]);
+  });
+
+  it("reads steps against the week before and counts flagged days", async () => {
+    const env = await setupApp(new Date("2026-11-02T12:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A); // 80 kg
+    expect((await u.post("/api/steps", { steps: 9000 })).status).toBe(200);
+    expect((await u.post("/api/steps", { steps: 100001 })).status).toBe(422);
+    env.clock.now = new Date("2026-11-08T12:00:00Z");
+    await u.put("/api/day-flag", { kind: "sick" });
+    env.clock.now = new Date("2026-11-09T12:00:00Z");
+    await u.post("/api/steps", { steps: 4000 });
+    const v = await progress(u);
+    // 5,000 fewer steps at 80 kg: 5 × 0.38 × 80 = 152 → 150 kcal a day.
+    expect(v.weekCheck.steps).toEqual({ avg: 4000, prevAvg: 9000, diffKcal: -150 });
+    expect(v.weekCheck.flaggedDays).toBe(1);
+    expect(v.weekCheck.sessions.mark).toBe("unknown");
   });
 
   it("keeps an earlier day's own target after a goal change", async () => {

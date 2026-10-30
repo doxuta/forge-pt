@@ -12,6 +12,7 @@ const FLAG = "forge.hasProfile.u1";
 const TARGETS: TodayTargets = {
   day: "2026-11-02",
   sportKcal: 0,
+  dayFlag: null,
   targetKcal: 2360,
   maintenanceKcal: 2801,
   status: "calibrating",

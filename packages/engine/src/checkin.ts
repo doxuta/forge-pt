@@ -59,10 +59,14 @@ export interface TargetsView {
   warnings: TargetWarning[];
   reasons: Reason[];
 }
+export type DayFlagKind = "sick" | "travel" | "other";
+
 export interface TodayTargets extends TargetsView {
   day: string;
   /** Today's logged sports, in kcal beyond resting: Hôm nay's target is targetKcal + this. */
   sportKcal: number;
+  /** Today marked ill, away or another break; null on a usual day. */
+  dayFlag: DayFlagKind | null;
   weighIn: WeighIn | null;
   /** The newest weigh-in whatever its status (an excluded one too): the number the user last typed. */
   lastWeighIn: WeighIn | null;

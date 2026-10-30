@@ -120,3 +120,25 @@ it("paces a program that starts mid-week from its first day", () => {
   // A full week from Monday still counts every day: with no session, Wednesday is a miss.
   expect(status([], "2026-11-04", "2026-11-03")).toMatchObject({ missState: "once" });
 });
+
+it("never counts a day marked ill or away as a miss, nor expects training on it", () => {
+  // Same as H11 (a miss on 11-05), but 11-05 was marked ill.
+  expect(
+    habitStatus({
+      trainedDays: ["2026-11-02"],
+      daysPerWeek: 4,
+      today: "2026-11-06",
+      since: SINCE,
+      excusedDays: ["2026-11-03", "2026-11-04", "2026-11-05"],
+    }),
+  ).toMatchObject({ missState: "none", expectedToday: true });
+  expect(
+    habitStatus({
+      trainedDays: ["2026-11-02"],
+      daysPerWeek: 4,
+      today: "2026-11-06",
+      since: SINCE,
+      excusedDays: ["2026-11-06"],
+    }),
+  ).toMatchObject({ expectedToday: false });
+});

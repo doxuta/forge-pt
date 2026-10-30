@@ -1,0 +1,84 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { Block, List } from "konsta/react";
+import { type FormEvent, useState } from "react";
+import { failureText, postJson } from "../lib/api.ts";
+import { CheckIcon } from "./icons.tsx";
+import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
+import { FieldRow, GlassButton } from "./ui.tsx";
+
+/** "8.000" or "8000" as 8000; null outside 0–100,000 or not a whole number. */
+export function parseSteps(text: string): number | null {
+  const t = text.replace(/[.\s]/g, "");
+  if (!/^\d+$/.test(t)) return null;
+  const n = Number(t);
+  return n <= 100000 ? n : null;
+}
+
+/** Logs the daily step average of the last 7 days. Render only while open. */
+export function StepsSheet({ onClose }: { onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const steps = parseSteps(text);
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (steps === null || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await postJson("/api/steps", { steps });
+    } catch (err) {
+      setError(failureText(err, "Không lưu được số bước."));
+      setBusy(false);
+      return;
+    }
+    void queryClient.invalidateQueries({ queryKey: ["progress"] });
+    onClose();
+  }
+
+  return (
+    <ModalSheet label="Ghi bước chân" onClose={onClose} focusId="steps-avg">
+      <form className="max-h-[85vh] overflow-y-auto" onSubmit={onSubmit} noValidate>
+        <SheetTitle
+          onClose={onClose}
+          action={
+            <GlassButton
+              prominent
+              type="submit"
+              aria-label="Lưu bước chân"
+              disabled={steps === null || busy}
+            >
+              <CheckIcon />
+            </GlassButton>
+          }
+        >
+          Bước chân
+        </SheetTitle>
+        <p className="px-4 pt-2 t-sub text-text-2">
+          Mở app Sức khỏe, chọn Bước, xem trung bình mỗi ngày của tuần qua rồi nhập số đó. Ghi mỗi
+          tuần một lần là đủ.
+        </p>
+        <List strong inset colors={SHEET_LIST}>
+          <FieldRow
+            id="steps-avg"
+            label="Bước mỗi ngày"
+            placeholder="7.500"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </List>
+        <Block>
+          {text.trim() !== "" && steps === null && (
+            <p role="alert">Nhập số bước từ 0 đến 100.000, ví dụ 7.500.</p>
+          )}
+          {error && <p role="alert">{error}</p>}
+        </Block>
+      </form>
+    </ModalSheet>
+  );
+}

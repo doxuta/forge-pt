@@ -123,6 +123,7 @@ it("allows ±0.05 around an engine number and reads dots and commas", () => {
 
 const VIEW: TodayTargets = {
   sportKcal: 0,
+  dayFlag: null,
   targetKcal: 2240,
   maintenanceKcal: 2600,
   status: "adjusted",

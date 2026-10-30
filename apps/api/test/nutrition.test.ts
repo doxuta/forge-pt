@@ -1,4 +1,5 @@
 import {
+  dayFlags,
   energyTargets,
   foodLogItems,
   intakeReports,
@@ -566,6 +567,41 @@ describe("intake from food logs", () => {
     const t = await targets(await u.get(TODAY));
     expect(t).toMatchObject({ targetKcal: 2240, status: "adjusted" });
     expect(t.intake?.fromLogs).toBeNull();
+  });
+});
+
+describe("days marked ill or away", () => {
+  it("marks and clears today, and Hôm nay's targets carry the mark", async () => {
+    const { u } = await member();
+    const sick = await targets(await u.put("/api/day-flag", { kind: "sick" }));
+    expect(sick.dayFlag).toBe("sick");
+    expect((await targets(await u.get(TODAY))).dayFlag).toBe("sick");
+    expect((await targets(await u.put("/api/day-flag", { kind: null }))).dayFlag).toBeNull();
+    expect((await u.put("/api/day-flag", { kind: "holiday" })).status).toBe(422);
+  });
+
+  it("leaves flagged days' weigh-ins out of the weekly check-in", async () => {
+    const env = await setupApp(START);
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    for (const monday of ["2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23"]) {
+      if (monday !== "2026-11-02") await seedDays(env.db, u.userId, addDays(monday, -7), 7);
+      if (monday === "2026-11-23")
+        // Away the whole last week: too few usable weigh-ins left in the last 7 days.
+        await env.db.insert(dayFlags).values(
+          Array.from({ length: 7 }, (_, i) => ({
+            userId: u.userId,
+            day: addDays("2026-11-16", i),
+            kind: "travel" as const,
+          })),
+        );
+      env.clock.now = new Date(`${monday}T01:00:00Z`);
+      await u.get(TODAY);
+    }
+    const t = await targets(await u.get(TODAY));
+    // Without the flags this week adjusts 2360 → 2240 (adjustedOn1123).
+    expect(t.targetKcal).toBe(2360);
+    expect(t.status).not.toBe("adjusted");
   });
 });
 

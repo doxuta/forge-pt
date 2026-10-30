@@ -10,6 +10,7 @@ const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false }
 const TARGETS: TodayTargets = {
   day: "2026-11-02",
   sportKcal: 0,
+  dayFlag: null,
   targetKcal: 2950,
   maintenanceKcal: 2700,
   status: "on_track",

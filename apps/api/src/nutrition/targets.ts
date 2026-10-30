@@ -1,6 +1,7 @@
 import {
   type Db,
   type DbOrTx,
+  dayFlags,
   energyTargets,
   foodLogItems,
   intakeReports,
@@ -134,6 +135,10 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
         gte(sportSessions.startedAt, localMidnight(addDays(lastWeek, -7))),
       ),
     );
+  const flags = await db
+    .select({ day: dayFlags.day, kind: dayFlags.kind })
+    .from(dayFlags)
+    .where(eq(dayFlags.userId, userId));
   const food = await db
     .select({ day: foodLogItems.day, kcal: foodLogItems.kcal })
     .from(foodLogItems)
@@ -200,7 +205,12 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
     fromLogs?.answer === "more" && answered[lastWeek] === undefined
       ? { ...answered, [lastWeek]: fromLogs.answer }
       : answered;
+  // Weigh-ins of a day marked ill or away say little about energy balance (water, food away from
+  // home): the weekly check-in leaves them out. The average on screen still shows them.
+  const flagged = new Set(flags.map((f) => f.day));
   return {
+    checkinWeighIns: weighInList.filter((w) => !flagged.has(w.day)),
+    todayFlag: flags.find((f) => f.day === today)?.kind ?? null,
     today,
     m,
     weighIns: weighInList,
@@ -233,7 +243,7 @@ const weekly = (s: State) =>
   evaluateWeek({
     monday: s.m,
     records: s.rows.map(toRecord),
-    weighIns: s.weighIns,
+    weighIns: s.checkinWeighIns,
     ctx: s.weekCtx,
     intake: s.intake,
   });
@@ -305,6 +315,7 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
     ...view,
     day: s.today,
     sportKcal: s.sportByDay.get(s.today) ?? 0,
+    dayFlag: s.todayFlag,
     weighIn: s.weighIns.find((w) => w.day === s.today) ?? null,
     lastWeighIn: last ?? null,
     recentWeighIns: accepted(s.weighIns).filter((w) => w.day >= monthAgo),

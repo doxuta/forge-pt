@@ -78,6 +78,13 @@
       "when": 1793347865606,
       "tag": "0010_sleep_logs",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1793349945544,
+      "tag": "0011_steps_day_flags",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,6 @@
 import { exerciseById } from "@forge/content";
 import {
+  dayFlags,
   foodLogItems,
   profiles,
   programs,
@@ -7,6 +8,7 @@ import {
   setLogs,
   sleepLogs,
   sportSessions,
+  stepLogs,
   waistLogs,
   weighIns,
 } from "@forge/db";
@@ -217,7 +219,7 @@ export function progressRoutes(deps: AppDeps) {
       });
       // "Tuần qua": the 7 days before today.
       const weekFrom = addDays(targets.day, -7);
-      const [sleep, done] = await Promise.all([
+      const [sleep, done, steps, flags] = await Promise.all([
         db
           .select({
             day: sleepLogs.day,
@@ -239,13 +241,32 @@ export function progressRoutes(deps: AppDeps) {
               lt(sessions.finishedAt, localMidnight(targets.day)),
             ),
           ),
+        db
+          .select({ day: stepLogs.day, steps: stepLogs.steps })
+          .from(stepLogs)
+          .where(and(eq(stepLogs.userId, userId), gte(stepLogs.day, addDays(targets.day, -13))))
+          .orderBy(desc(stepLogs.day)),
+        db
+          .select({ day: dayFlags.day })
+          .from(dayFlags)
+          .where(and(eq(dayFlags.userId, userId), gte(dayFlags.day, weekFrom))),
       ]);
+      // Steps: the newest log of the last 7 days (today included: it describes the days before),
+      // and the newest of the 7 before that.
+      const stepsIn = (from: string, to: string) =>
+        steps.find((s) => s.day >= from && s.day <= to)?.steps ?? null;
       const inWeek = (day: string) => day >= weekFrom && day < targets.day;
       const check = weekCheck({
         days: foodDays.filter((d) => inWeek(d.day)),
         nights: sleep.filter((n) => inWeek(n.day)),
         // Training days, not sessions: two sessions on one day are one day, as habit pacing counts.
         sessionsDone: new Set(done.map((d) => localDate(d.finishedAt ?? at))).size,
+        flaggedDays: flags.filter((f) => inWeek(f.day)).length,
+        steps: {
+          avg: stepsIn(addDays(targets.day, -6), targets.day),
+          prevAvg: stepsIn(addDays(targets.day, -13), addDays(targets.day, -7)),
+        },
+        weightKg,
         daysPerWeek: profile.daysPerWeek,
       });
 

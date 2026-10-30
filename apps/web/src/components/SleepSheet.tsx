@@ -39,7 +39,7 @@ export function SleepSheet({ last, onClose }: { last: SleepLog | null; onClose: 
   }
 
   return (
-    <ModalSheet label="Ghi giấc ngủ" onClose={onClose} focusId="sleep-bed">
+    <ModalSheet label="Ghi giấc ngủ" onClose={onClose}>
       <form className="max-h-[85vh] overflow-y-auto" onSubmit={onSubmit} noValidate>
         <SheetTitle
           onClose={onClose}

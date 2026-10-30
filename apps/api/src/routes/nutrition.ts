@@ -1,4 +1,4 @@
-import { profiles, sleepLogs, waistLogs, weighIns } from "@forge/db";
+import { dayFlags, profiles, sleepLogs, stepLogs, waistLogs, weighIns } from "@forge/db";
 import {
   isOutlier,
   localDate,
@@ -10,7 +10,7 @@ import {
   type WeighIn,
   waistToConfirm,
 } from "@forge/engine";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -42,6 +42,15 @@ const sleepBody = z
     const minutes = sleepMinutes(b.bedTime, b.wakeTime);
     return minutes >= 30 && minutes <= 1080;
   }, sleepMessage);
+const stepsMessage = "Số bước phải từ 0 đến 100.000";
+const stepsBody = z.object({
+  steps: z
+    .number({ error: stepsMessage })
+    .int(stepsMessage)
+    .min(0, stepsMessage)
+    .max(100000, stepsMessage),
+});
+const flagBody = z.object({ kind: z.enum(["sick", "travel", "other"]).nullable() });
 const waistBody = z.object({
   cm: z.number({ error: cmMessage }).min(10, cmMessage).max(300, cmMessage),
   confirm: z.boolean().optional(),
@@ -122,6 +131,34 @@ export function nutritionRoutes(deps: AppDeps) {
             minutes: sleepLogs.minutes,
           });
         return c.json({ sleep: sleep as SleepLog });
+      })
+      // The daily average over the last 7 days, from the Health app; logging again today rewrites it.
+      .post("/steps", requireUser(deps), requireNotBlocked(deps), async (c) => {
+        const body = await readBody(c, stepsBody);
+        if (!body.ok) return body.response;
+        const { steps } = body.data;
+        const day = localDate(now());
+        await db
+          .insert(stepLogs)
+          .values({ userId: c.var.user.id, day, steps })
+          .onConflictDoUpdate({ target: [stepLogs.userId, stepLogs.day], set: { steps } });
+        return c.json({ day, steps });
+      })
+      // Marks today ill, away or another break; null clears the mark.
+      .put("/day-flag", requireUser(deps), requireNotBlocked(deps), async (c) => {
+        const body = await readBody(c, flagBody);
+        if (!body.ok) return body.response;
+        const userId = c.var.user.id;
+        const day = localDate(now());
+        const { kind } = body.data;
+        if (kind === null)
+          await db.delete(dayFlags).where(and(eq(dayFlags.userId, userId), eq(dayFlags.day, day)));
+        else
+          await db
+            .insert(dayFlags)
+            .values({ userId, day, kind })
+            .onConflictDoUpdate({ target: [dayFlags.userId, dayFlags.day], set: { kind } });
+        return c.json(await loadTargets(db, userId, now()));
       })
       .post("/waist", requireUser(deps), requireNotBlocked(deps), async (c) => {
         const body = await readBody(c, waistBody);

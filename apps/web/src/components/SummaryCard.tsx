@@ -175,9 +175,11 @@ export function SummaryCard({ onDetails }: { onDetails: () => void }) {
       footer={
         !targets && (!online || targetsQuery.isError)
           ? "Chỉ tiêu sẽ hiện khi có mạng."
-          : sport > 0
-            ? `Số calo là ước lượng. Chỉ tiêu hôm nay gồm ${shown(numberVi(sport), hidden)} kcal thêm cho buổi thể thao bạn đã ghi.`
-            : "Số calo là ước lượng."
+          : targets?.dayFlag
+            ? "Hôm nay bạn đánh dấu ốm hoặc đi xa: Forge không dùng số cân hôm nay để chỉnh calo và không tính là bỏ buổi."
+            : sport > 0
+              ? `Số calo là ước lượng. Chỉ tiêu hôm nay gồm ${shown(numberVi(sport), hidden)} kcal thêm cho buổi thể thao bạn đã ghi.`
+              : "Số calo là ước lượng."
       }
     >
       <dl className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">

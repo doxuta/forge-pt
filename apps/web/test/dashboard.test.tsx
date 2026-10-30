@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { dayLabel } from "../src/lib/today.ts";
-import { calledPaths, mockFetch, pathOf, renderAt } from "./utils.tsx";
+import { bodiesOf, calledPaths, mockFetch, pathOf, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
 
@@ -36,6 +36,7 @@ const planOf = (ids: string[]): PlannedSession => ({
 const TARGETS: TodayTargets = {
   day: "2026-10-29",
   sportKcal: 0,
+  dayFlag: null,
   targetKcal: 2360,
   maintenanceKcal: 2200,
   status: "on_track",
@@ -364,6 +365,10 @@ it("opens every log sheet from the + menu in the top bar", async () => {
     ["Nhập cân nặng", "Nhập cân nặng hôm nay", "Cân nặng (kg)"],
     ["Ghi thể thao", "Ghi buổi thể thao", null],
     ["Đo vòng eo", "Đo vòng eo", "Vòng eo (cm)"],
+    // The time pickers would pop up on focus, so the sleep sheet focuses itself.
+    ["Ghi giấc ngủ", "Ghi giấc ngủ", null],
+    ["Ghi bước chân", "Ghi bước chân", "Bước mỗi ngày"],
+    ["Hôm nay ốm hoặc đi xa", "Hôm nay khác thường", null],
   ];
   for (const [item, sheet, field] of items) {
     const menu = await openLogMenu();
@@ -404,4 +409,26 @@ it("keeps the exercise list off Hôm nay: four photos and how many more", async 
   expect(screen.queryByRole("button", { name: /^Hướng dẫn/ })).toBeNull();
   expect(hero.querySelectorAll("img").length).toBeLessThanOrEqual(4);
   expect(within(hero).getByText("+2")).toBeInTheDocument();
+});
+
+it("marks today ill from the + menu and says so under the targets", async () => {
+  signIn();
+  const fetchMock = mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: { sex: "male" } }],
+    "/api/targets/today": [200, TARGETS],
+    "/api/day-flag": [200, { ...TARGETS, dayFlag: "sick" }],
+  });
+  renderAt("/");
+  await screen.findByRole("button", { name: "Chi tiết chỉ tiêu" });
+  const menu = await openLogMenu();
+  fireEvent.click(menu.getByRole("button", { name: "Hôm nay ốm hoặc đi xa" }));
+  const sheet = await screen.findByRole("dialog", { name: "Hôm nay khác thường" });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Ốm" }));
+  expect(
+    await screen.findByText(
+      "Hôm nay bạn đánh dấu ốm hoặc đi xa: Forge không dùng số cân hôm nay để chỉnh calo và không tính là bỏ buổi.",
+    ),
+  ).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "PUT", "/api/day-flag")).toEqual([{ kind: "sick" }]);
 });

@@ -17,6 +17,7 @@ import {
   type Reason,
   SLEEP_MIN_NIGHTS,
   SLEEP_OK_MINUTES,
+  STEPS_DROP,
   WAIST,
   type WeekCheck,
 } from "@forge/engine";
@@ -634,13 +635,17 @@ function CheckRow({ label, mark, text }: { label: string; mark: CheckMark; text:
  * the ones off target named as the likely reasons. Too few logs say so instead of guessing.
  */
 export function WeekCheckBody({ check }: { check: WeekCheck }) {
-  const { kcal, protein, sessions, sleep } = check;
+  const { kcal, protein, sessions, sleep, steps } = check;
+  const stepsDrop =
+    steps.avg !== null && steps.prevAvg !== null && steps.prevAvg - steps.avg >= STEPS_DROP;
   const reasons = [
     kcal.mark === "low" && "ăn thiếu calo (hoặc ghi thiếu món)",
     kcal.mark === "high" && "ăn dư calo",
     protein.mark === "low" && "thiếu đạm",
     sessions.mark === "low" && "tập ít buổi hơn kế hoạch",
     sleep.mark === "low" && "ngủ dưới 7 tiếng",
+    stepsDrop &&
+      `đi lại ít hơn tuần trước (khoảng ${numberVi(Math.abs(steps.diffKcal ?? 0))} kcal mỗi ngày)`,
   ].filter((x): x is string => x !== false);
   const unknown = [
     kcal.mark === "unknown" && "món ăn",
@@ -671,7 +676,7 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
         <CheckRow
           label="Buổi tập"
           mark={sessions.mark}
-          text={`Đã tập ${sessions.done} ngày, kế hoạch ${sessions.planned} buổi mỗi tuần (2 buổi trong 1 ngày tính 1): ${sessions.mark === "ok" ? "đủ" : "thiếu"}.`}
+          text={`Đã tập ${sessions.done} ngày, kế hoạch ${sessions.planned} buổi mỗi tuần (2 buổi trong 1 ngày tính 1): ${sessions.mark === "ok" ? "đủ" : sessions.mark === "low" ? "thiếu" : `có ${check.flaggedDays} ngày ốm hoặc đi xa nên Forge không tính là thiếu`}.`}
         />
         <CheckRow
           label="Giấc ngủ"
@@ -682,7 +687,21 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
               : `Trung bình ${hoursVi(sleep.avgMinutes)} mỗi đêm (${sleep.nights}/7 đêm có ghi): ${sleep.mark === "ok" ? "đủ" : "thiếu"}.`
           }
         />
+        <CheckRow
+          label="Bước chân"
+          mark={steps.avg === null ? "unknown" : stepsDrop ? "low" : "ok"}
+          text={
+            steps.avg === null
+              ? "Chưa ghi tuần này. Lấy số trung bình mỗi ngày trong app Sức khỏe, ghi ở nút + của Hôm nay."
+              : steps.prevAvg === null
+                ? `Trung bình ${numberVi(steps.avg)} bước mỗi ngày.`
+                : `Trung bình ${numberVi(steps.avg)} bước mỗi ngày, tuần trước ${numberVi(steps.prevAvg)}${steps.diffKcal ? ` (${steps.diffKcal > 0 ? "đốt thêm" : "đốt ít hơn"} khoảng ${numberVi(Math.abs(steps.diffKcal))} kcal mỗi ngày)` : ""}.`
+          }
+        />
       </ul>
+      {check.flaggedDays > 0 && (
+        <p className="mt-2 t-sub text-text-2">{`Có ${check.flaggedDays} ngày bạn đánh dấu ốm hoặc đi xa: Forge không dùng số cân các ngày đó để chỉnh calo.`}</p>
+      )}
       <p className="mt-3 t-sub">
         {reasons.length > 0
           ? `Nếu cân nặng hay sức nâng chưa đi đúng hướng, lý do có thể là: ${reasons.join(", ")}.`
@@ -691,7 +710,7 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
             : "Tuần qua bạn làm đủ cả. Nếu cân vẫn đứng, Forge tự chỉnh calo ở lần kiểm tra mỗi tuần."}
       </p>
       <p className="mt-2 t-foot text-text-2">
-        {`Calo "đủ" khi lệch chỉ tiêu không quá ${INTAKE_BAND * 100}%, đạm từ ${PROTEIN_OK * 100}% chỉ tiêu, buổi tập khi thiếu không quá 1 buổi so với kế hoạch, giấc ngủ từ ${SLEEP_OK_MINUTES / 60} tiếng mỗi đêm (khuyến nghị của Hội Y học Giấc ngủ Mỹ). Người ghi món thường ghi thiếu calo, nên "thiếu" có thể là quên ghi; cân nặng mới là số Forge dùng để chỉnh calo. Ngủ ít khi đang ăn ít hơn mức giữ cân làm giảm ít mỡ hơn và mất cơ nhiều hơn (Nedeltcheva 2010).`}
+        {`Calo "đủ" khi lệch chỉ tiêu không quá ${INTAKE_BAND * 100}%, đạm từ ${PROTEIN_OK * 100}% chỉ tiêu, buổi tập khi thiếu không quá 1 buổi so với kế hoạch, giấc ngủ từ ${SLEEP_OK_MINUTES / 60} tiếng mỗi đêm (khuyến nghị của Hội Y học Giấc ngủ Mỹ). Bước chân: đi bộ đốt thêm khoảng 0,5 kcal mỗi kg cho mỗi km (ACSM); Forge nêu khi số bước giảm từ 2.000 bước mỗi ngày. Người ghi món thường ghi thiếu calo, nên "thiếu" có thể là quên ghi; cân nặng mới là số Forge dùng để chỉnh calo. Ngủ ít khi đang ăn ít hơn mức giữ cân làm giảm ít mỡ hơn và mất cơ nhiều hơn (Nedeltcheva 2010).`}
       </p>
     </>
   );

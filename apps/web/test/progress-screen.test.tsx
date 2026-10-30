@@ -29,6 +29,8 @@ const EMPTY: ProgressView = {
   foodDays: [],
   sleep: [],
   weekCheck: {
+    flaggedDays: 0,
+    steps: { avg: null, prevAvg: null, diffKcal: null },
     foodDaysLogged: 0,
     kcal: { mark: "unknown", avg: null, target: null },
     protein: { mark: "unknown", avg: null, target: null },
@@ -466,6 +468,8 @@ it("names last week's likely reasons from the logs, and asks for logs it lacks",
   openProgress({
     ...EMPTY,
     weekCheck: {
+      flaggedDays: 0,
+      steps: { avg: 4000, prevAvg: 9000, diffKcal: -100 },
       foodDaysLogged: 5,
       kcal: { mark: "low", avg: 2100, target: 2580 },
       protein: { mark: "ok", avg: 90, target: 88 },
@@ -482,7 +486,7 @@ it("names last week's likely reasons from the logs, and asks for logs it lacks",
   ).toBeInTheDocument();
   expect(
     within(week).getByText(
-      "Nếu cân nặng hay sức nâng chưa đi đúng hướng, lý do có thể là: ăn thiếu calo (hoặc ghi thiếu món), ngủ dưới 7 tiếng.",
+      "Nếu cân nặng hay sức nâng chưa đi đúng hướng, lý do có thể là: ăn thiếu calo (hoặc ghi thiếu món), ngủ dưới 7 tiếng, đi lại ít hơn tuần trước (khoảng 100 kcal mỗi ngày).",
     ),
   ).toBeInTheDocument();
   cleanup();

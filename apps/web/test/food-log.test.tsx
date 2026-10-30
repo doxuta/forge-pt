@@ -32,6 +32,7 @@ const YESTERDAY = new Date(Date.parse(TODAY) - 86_400_000).toISOString().slice(0
 const TARGETS: TodayTargets = {
   day: TODAY,
   sportKcal: 0,
+  dayFlag: null,
   targetKcal: 2360,
   maintenanceKcal: 2200,
   status: "on_track",

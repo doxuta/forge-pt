@@ -32,6 +32,7 @@ const WEEK: WeekOverview = {
 const TARGETS: TodayTargets = {
   day: "2026-11-23",
   sportKcal: 0,
+  dayFlag: null,
   targetKcal: 2240,
   maintenanceKcal: 2700,
   status: "adjusted",
@@ -160,6 +161,7 @@ it("explains the streak target next to the template count", async () => {
  */
 const UNDONE: TodayTargets = {
   sportKcal: 0,
+  dayFlag: null,
   targetKcal: 2360,
   maintenanceKcal: 2801,
   status: "adjusted",

@@ -47,8 +47,11 @@ export function habitStatus(x: {
   daysPerWeek: number;
   today: string;
   since: string;
+  /** Days marked ill or away: never a miss, and the walk steps over them. */
+  excusedDays?: readonly string[];
 }): HabitStatus {
   const trained = new Set(x.trainedDays);
+  const excused = new Set(x.excusedDays ?? []);
   const start = addDays(x.since, -1);
   const expected = (day: string) => expectedOn(day, x.trainedDays, x.daysPerWeek, start);
   const oldest = addDays(x.today, -LOOKBACK_DAYS);
@@ -59,12 +62,13 @@ export function habitStatus(x: {
     day = addDays(day, -1)
   ) {
     if (trained.has(day)) break;
+    if (excused.has(day)) continue;
     if (expected(day)) misses += 1;
   }
   const missState: MissState = misses === 0 ? "none" : misses === 1 ? "once" : "twice_plus";
   const trainedToday = trained.has(x.today);
   return {
-    expectedToday: !trainedToday && expected(x.today),
+    expectedToday: !trainedToday && !excused.has(x.today) && expected(x.today),
     trainedToday,
     missState,
     reasons:

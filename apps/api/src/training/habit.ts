@@ -1,4 +1,4 @@
-import { type Db, programs, sessions } from "@forge/db";
+import { type Db, dayFlags, programs, sessions } from "@forge/db";
 import {
   addDays,
   type HabitStatus,
@@ -15,7 +15,7 @@ const SESSION_WINDOW_DAYS = 21;
 /** The never-miss-twice state of the active program; null without one. */
 export async function loadHabit(db: Db, userId: string, now: Date): Promise<HabitStatus | null> {
   const today = localDate(now);
-  const [[program], rows] = await Promise.all([
+  const [[program], rows, flags] = await Promise.all([
     db
       .select({ templateKey: programs.templateKey, startedAt: programs.startedAt })
       .from(programs)
@@ -32,6 +32,12 @@ export async function loadHabit(db: Db, userId: string, now: Date): Promise<Habi
           gte(sessions.startedAt, localMidnight(addDays(today, -SESSION_WINDOW_DAYS))),
         ),
       ),
+    db
+      .select({ day: dayFlags.day })
+      .from(dayFlags)
+      .where(
+        and(eq(dayFlags.userId, userId), gte(dayFlags.day, addDays(today, -SESSION_WINDOW_DAYS))),
+      ),
   ]);
   if (!program) return null;
   // A session in progress today already counts as training today.
@@ -41,6 +47,7 @@ export async function loadHabit(db: Db, userId: string, now: Date): Promise<Habi
     .map((s) => s.day);
   return habitStatus({
     trainedDays,
+    excusedDays: flags.map((f) => f.day),
     // A program has no days column: its template has one slot per training day.
     daysPerWeek: TEMPLATES[program.templateKey].slots.length,
     today,

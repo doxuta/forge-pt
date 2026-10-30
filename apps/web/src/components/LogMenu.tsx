@@ -3,9 +3,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Actions, ActionsButton, ActionsGroup } from "konsta/react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { DayFlagSheet, FLAG_WORD } from "./DayFlagSheet.tsx";
 import { PlusIcon } from "./icons.tsx";
 import { SleepSheet } from "./SleepSheet.tsx";
 import { SportLogSheet } from "./SportLogSheet.tsx";
+import { StepsSheet } from "./StepsSheet.tsx";
 import { savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
 import { GlassButton } from "./ui.tsx";
 import { WaistSheet } from "./WaistSheet.tsx";
@@ -18,11 +20,15 @@ import { WeighInSheet } from "./WeighInSheet.tsx";
  */
 export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
   const [menu, setMenu] = useState(false);
-  const [open, setOpen] = useState<"weigh" | "sleep" | "sport" | "waist" | null>(null);
+  const [open, setOpen] = useState<"weigh" | "sleep" | "steps" | "flag" | "sport" | "waist" | null>(
+    null,
+  );
   // Today's weigh-in from TargetCard's query (or today's saved copy offline), never fetched from
   // here: TargetCard waits for the profile check before asking a brand-new user's targets.
   const { data } = useQuery({ ...targetsQueryOptions, enabled: false });
-  const weighIn = (data ?? savedTargets())?.weighIn ?? null;
+  const saved = data ?? savedTargets();
+  const weighIn = saved?.weighIn ?? null;
+  const flag = saved?.dayFlag ?? null;
   // The last logged night from Tiến độ's cached data, as the pickers' start; never fetched here.
   const queryClient = useQueryClient();
   const sleep = queryClient.getQueryData<ProgressView>(["progress"])?.sleep[0] ?? null;
@@ -50,6 +56,10 @@ export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
               <ActionsButton onClick={pick(() => setOpen("sleep"))}>Ghi giấc ngủ</ActionsButton>
               <ActionsButton onClick={pick(() => setOpen("sport"))}>Ghi thể thao</ActionsButton>
               <ActionsButton onClick={pick(() => setOpen("waist"))}>Đo vòng eo</ActionsButton>
+              <ActionsButton onClick={pick(() => setOpen("steps"))}>Ghi bước chân</ActionsButton>
+              <ActionsButton onClick={pick(() => setOpen("flag"))}>
+                {flag ? `Hôm nay: ${FLAG_WORD[flag]}` : "Hôm nay ốm hoặc đi xa"}
+              </ActionsButton>
             </ActionsGroup>
             <ActionsGroup>
               <ActionsButton onClick={() => setMenu(false)}>Huỷ</ActionsButton>
@@ -59,6 +69,8 @@ export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
           {open === "sleep" && <SleepSheet last={sleep} onClose={close} />}
           {open === "sport" && <SportLogSheet onClose={close} />}
           {open === "waist" && <WaistSheet onClose={close} />}
+          {open === "steps" && <StepsSheet onClose={close} />}
+          {open === "flag" && <DayFlagSheet current={flag} onClose={close} />}
         </>,
         document.body,
       )}
