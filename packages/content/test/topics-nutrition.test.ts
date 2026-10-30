@@ -15,3 +15,13 @@ it("ships the 23 nutrition, weigh-in, body and sleep topics", () => {
     expect(`${t.titleVi} ${t.bodyVi}`, t.topicId).not.toMatch(/Forge (đo|theo dõi) giấc ngủ/);
   expect(READ_MORE.get("protein.target")).toHaveLength(5);
 });
+
+it("RECOMP: Thể trạng đẹp trains like gain and differs only in food", () => {
+  const t = NUTRITION_TOPICS.find((x) => x.topicId === "edu.gain.recomp")!;
+  expect(t.bodyVi).toMatch(/phần tập[^.]*giống hệt mục tiêu tăng cân/u);
+  expect(t.bodyVi).toContain("10 hiệp");
+  expect(t.bodyVi).toContain("còn dư 1–3 lần");
+  expect(t.bodyVi).toMatch(/mức giữ cân hoặc ít hơn một chút/u);
+  expect(t.bodyVi).toContain("1,6 g đạm");
+  expect(t.sources.map((s) => s.doi)).toContain("10.1249/MSS.0000000000003897");
+});

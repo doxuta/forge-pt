@@ -5,7 +5,8 @@ import { Choice } from "./Choice.tsx";
 const GOALS = [
   ["gain", "Tăng cân (lên cơ)"],
   ["lose", "Giảm cân (giảm mỡ)"],
-  ["recomp", "Thể trạng đẹp (giảm mỡ + lên cơ)"],
+  // Trains exactly like gain; only the food differs (maintenance, 1.6 g/kg protein).
+  ["recomp", "Thể trạng đẹp (tập như tăng cơ, ăn đủ giữ cân)"],
 ] as const;
 
 // % of body weight per week. Recomp has no rate to pick and stores 0.
