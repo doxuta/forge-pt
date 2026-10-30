@@ -1,4 +1,4 @@
-import { BULL_2020, HALPERIN, type Source } from "../evidence.ts";
+import { BULL_2020, CURRIER_2026, HALPERIN, type Source } from "../evidence.ts";
 import type { TopicCard } from "./types.ts";
 
 // Each DOI below was checked on Crossref (first author, journal, title) and each PMID on PubMed
@@ -11,12 +11,6 @@ const HICKMOTT_2022: Source = {
   doi: "10.1186/s40798-021-00404-9",
   pmid: "35038063",
   strength: "moderate",
-};
-const CURRIER_2026: Source = {
-  citation: "Currier BS et al. 2026, Med Sci Sports Exerc (ACSM)",
-  doi: "10.1249/MSS.0000000000003897",
-  pmid: "41843416",
-  strength: "strong",
 };
 const CURRIER_2023: Source = {
   citation: "Currier BS et al. 2023, Br J Sports Med",

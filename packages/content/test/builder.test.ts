@@ -165,6 +165,89 @@ it("EVIDENCE-1: intermediate ul4 trains arms directly when the time allows and s
     expect(reasons).toContainEqual({ ruleId: "volume.band", params: { muscle } });
 });
 
+// ACSM 2026 (Currier et al., MSSE 58(4):851-872): >= 10 sets/muscle/week enhances hypertrophy with no
+// exception by training status, so a novice week carries the intermediate dose; novices differ in
+// load (calibration at RIR 3, then double progression), not in sets.
+const levelWeek = (level: Level, t: "ul4" | "ulppl5", minutesAvailable: number) => {
+  let plyo = 0;
+  return TEMPLATES[t].slots.map((slot) => {
+    const s = buildSession(
+      base({
+        level,
+        templateKey: t,
+        slotKey: slot.key,
+        goal: "gain",
+        minutesAvailable,
+        plyoSessionsThisWeek: plyo,
+      }),
+    );
+    if (s.exercises.some((e) => e.role === "plyo")) plyo++;
+    return s;
+  });
+};
+const majors = (week: PlannedSession[]) => {
+  const v = fractionalSetsFromPlans(week, exerciseById);
+  return Object.fromEntries(MAJOR_MUSCLES.map((m) => [m, v[m] ?? 0]));
+};
+const UL4_FULL = {
+  chest: 10,
+  lats: 12,
+  upper_back: 11,
+  quads: 12,
+  hamstrings: 12,
+  glutes: 12,
+  side_delts: 10,
+};
+const ULPPL5_FULL = {
+  chest: 10,
+  lats: 12,
+  upper_back: 11.5,
+  quads: 11,
+  hamstrings: 11,
+  glutes: 12,
+  side_delts: 10.5,
+};
+it.each([
+  [
+    "ul4",
+    45,
+    { chest: 9, lats: 9, upper_back: 7.5, quads: 9, hamstrings: 9, glutes: 10, side_delts: 4 },
+  ],
+  ["ul4", 60, UL4_FULL],
+  ["ul4", 75, UL4_FULL],
+  ["ul4", 90, UL4_FULL],
+  [
+    "ulppl5",
+    45,
+    { chest: 10, lats: 11, upper_back: 10.5, quads: 9, hamstrings: 9, glutes: 10, side_delts: 7.5 },
+  ],
+  ["ulppl5", 60, ULPPL5_FULL],
+  ["ulppl5", 75, ULPPL5_FULL],
+  ["ulppl5", 90, ULPPL5_FULL],
+] as const)(
+  "ACSM-2026: a novice %s week at %i minutes has these major-muscle sets",
+  (t, min, expected) => {
+    const week = levelWeek("novice", t, min);
+    expect(majors(week)).toEqual(expected);
+    for (const s of week) expect(s.estimatedMinutes, s.slotKey).toBeLessThanOrEqual(min);
+    // Every muscle the week leaves under its floor is named in some session's volume.band reason.
+    const v = fractionalSetsFromPlans(week, exerciseById);
+    const named = new Set(
+      week.flatMap((s) =>
+        s.reasons.filter((r) => r.ruleId === "volume.band").map((r) => r.params?.muscle),
+      ),
+    );
+    for (const [muscles, floor] of [
+      [MAJOR_MUSCLES, VOLUME_BAND.novice[0]],
+      [MINOR_MUSCLES, MINOR_VOLUME_BAND.novice[0]],
+    ] as const)
+      for (const m of muscles)
+        if ((v[m] ?? 0) < floor) expect(named.has(m), `${t}/${min}/${m}`).toBe(true);
+    // Same dose as an intermediate at every minutes option.
+    expect(v).toEqual(fractionalSetsFromPlans(levelWeek("intermediate", t, min), exerciseById));
+  },
+);
+
 // Advanced at 60 minutes is left out on purpose: the time box cannot hold advanced volume.
 it.each([
   ["novice", "ul4"],

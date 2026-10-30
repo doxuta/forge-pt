@@ -17,9 +17,12 @@ export interface SessionSlot {
   items: SlotItem[];
 }
 
-const sets = (novice: number, intermediate: number, advanced: number): Record<Level, number> => ({
-  novice,
-  intermediate,
+// Novice and intermediate share one dose: ACSM 2026 (Currier et al., MSSE 58(4):851-872) finds
+// >= 10 sets/muscle/week enhances hypertrophy with no exception by training status. A novice differs
+// in load, not sets: calibration sets at RIR 3, then double progression (ACSM: start lower, progress).
+const sets = (core: number, advanced: number): Record<Level, number> => ({
+  novice: core,
+  intermediate: core,
   advanced,
 });
 
@@ -40,13 +43,14 @@ const accessory = (muscle: Muscle, s: Record<Level, number>): SlotItem => ({
   sets: s,
 });
 
-// Set counts are tuned so an intermediate week lands inside the volume bands (constants.ts) both at
-// 90 minutes and at 60 minutes with the plyometric block, where only the plyo block gets trimmed.
-// Novice and advanced weeks land inside their bands at 90 minutes (advanced at 60 gets time-boxed).
+// Set counts are tuned so a novice or intermediate week lands inside the volume bands (constants.ts)
+// both at 90 minutes and at 60 minutes with the plyometric block, where only the plyo block gets
+// trimmed. At 45 minutes no template reaches 10 sets for every major muscle (the plan carries
+// volume.band). Advanced weeks land inside their band at 90 minutes (advanced at 60 gets time-boxed).
 // 0 sets means the item is skipped at that level. ul4 arm items: compounds give arms only half-sets
 // (6/week), under the >= 10 sets/muscle/week of ACSM 2026 (Currier et al., MSSE 58(4):851-872, no
-// exception for small muscles), so intermediates get them too (audit EVIDENCE-1). Intermediate upper
-// days already fill 60 minutes, so they are `dropFirst`: kept at 75-90 min, dropped first at 60 min,
+// exception for small muscles), so novices and intermediates get them too (audit EVIDENCE-1). Their
+// upper days already fill 60 minutes, so they are `dropFirst`: kept at 75-90 min, dropped first at 60 min,
 // where side and rear delts would otherwise pay for them (the plan then carries volume.band).
 // Items are only appended, never inserted: itemKey is `${slot}:${index}`.
 // The builder test in packages/content checks all of this against the real catalog.
@@ -58,14 +62,14 @@ export const TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }> = {
         nameVi: "Thân trên A",
         lowerBody: false,
         items: [
-          main("horizontal_push", sets(3, 3, 4)),
-          secondary("horizontal_pull", sets(2, 3, 4)),
-          secondary("vertical_pull", sets(2, 3, 3)),
-          secondary("horizontal_push", sets(2, 2, 3)),
-          secondary("vertical_push", sets(2, 2, 2)),
-          accessory("side_delts", sets(2, 4, 5)),
-          accessory("rear_delts", sets(2, 2, 3)),
-          { ...accessory("triceps", sets(2, 2, 0)), dropFirst: true },
+          main("horizontal_push", sets(3, 4)),
+          secondary("horizontal_pull", sets(3, 4)),
+          secondary("vertical_pull", sets(3, 3)),
+          secondary("horizontal_push", sets(2, 3)),
+          secondary("vertical_push", sets(2, 2)),
+          accessory("side_delts", sets(4, 5)),
+          accessory("rear_delts", sets(2, 3)),
+          { ...accessory("triceps", sets(2, 0)), dropFirst: true },
         ],
       },
       {
@@ -73,12 +77,12 @@ export const TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }> = {
         nameVi: "Thân dưới A",
         lowerBody: true,
         items: [
-          main("squat", sets(3, 3, 4)),
-          secondary("hinge", sets(2, 3, 3)),
-          accessory("quads", sets(2, 3, 3)),
-          accessory("hamstrings", sets(2, 3, 3)),
-          accessory("calves", sets(3, 3, 4)),
-          accessory("abs", sets(3, 3, 3)),
+          main("squat", sets(3, 4)),
+          secondary("hinge", sets(3, 3)),
+          accessory("quads", sets(3, 3)),
+          accessory("hamstrings", sets(3, 3)),
+          accessory("calves", sets(3, 4)),
+          accessory("abs", sets(3, 3)),
         ],
       },
       {
@@ -86,14 +90,14 @@ export const TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }> = {
         nameVi: "Thân trên B",
         lowerBody: false,
         items: [
-          main("horizontal_pull", sets(3, 3, 4)),
-          secondary("horizontal_push", sets(2, 3, 4)),
-          secondary("vertical_push", sets(2, 2, 3)),
-          secondary("vertical_pull", sets(2, 3, 3)),
-          accessory("chest", sets(2, 2, 2)),
-          accessory("side_delts", sets(2, 4, 5)),
-          accessory("rear_delts", sets(2, 2, 3)),
-          { ...accessory("biceps", sets(2, 2, 0)), dropFirst: true },
+          main("horizontal_pull", sets(3, 4)),
+          secondary("horizontal_push", sets(3, 4)),
+          secondary("vertical_push", sets(2, 3)),
+          secondary("vertical_pull", sets(3, 3)),
+          accessory("chest", sets(2, 2)),
+          accessory("side_delts", sets(4, 5)),
+          accessory("rear_delts", sets(2, 3)),
+          { ...accessory("biceps", sets(2, 0)), dropFirst: true },
         ],
       },
       {
@@ -101,12 +105,12 @@ export const TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }> = {
         nameVi: "Thân dưới B",
         lowerBody: true,
         items: [
-          main("hinge", sets(3, 3, 4)),
-          secondary("lunge", sets(2, 3, 3)),
-          accessory("quads", sets(2, 3, 3)),
-          accessory("hamstrings", sets(2, 3, 3)),
-          accessory("calves", sets(3, 3, 4)),
-          accessory("abs", sets(3, 3, 3)),
+          main("hinge", sets(3, 4)),
+          secondary("lunge", sets(3, 3)),
+          accessory("quads", sets(3, 3)),
+          accessory("hamstrings", sets(3, 3)),
+          accessory("calves", sets(3, 4)),
+          accessory("abs", sets(3, 3)),
         ],
       },
     ],
@@ -118,13 +122,13 @@ export const TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }> = {
         nameVi: "Thân trên",
         lowerBody: false,
         items: [
-          main("horizontal_push", sets(3, 3, 4)),
-          secondary("horizontal_pull", sets(2, 3, 4)),
-          secondary("vertical_pull", sets(2, 2, 3)),
-          secondary("horizontal_push", sets(2, 2, 3)),
-          secondary("vertical_push", sets(2, 2, 3)),
-          accessory("side_delts", sets(2, 4, 4)),
-          accessory("biceps", sets(2, 2, 3)),
+          main("horizontal_push", sets(3, 4)),
+          secondary("horizontal_pull", sets(3, 4)),
+          secondary("vertical_pull", sets(2, 3)),
+          secondary("horizontal_push", sets(2, 3)),
+          secondary("vertical_push", sets(2, 3)),
+          accessory("side_delts", sets(4, 4)),
+          accessory("biceps", sets(2, 3)),
         ],
       },
       {
@@ -132,12 +136,12 @@ export const TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }> = {
         nameVi: "Thân dưới",
         lowerBody: true,
         items: [
-          main("squat", sets(3, 3, 4)),
-          secondary("hinge", sets(2, 3, 3)),
-          accessory("quads", sets(2, 2, 3)),
-          accessory("hamstrings", sets(2, 2, 3)),
-          accessory("calves", sets(3, 3, 4)),
-          accessory("abs", sets(3, 3, 3)),
+          main("squat", sets(3, 4)),
+          secondary("hinge", sets(3, 3)),
+          accessory("quads", sets(2, 3)),
+          accessory("hamstrings", sets(2, 3)),
+          accessory("calves", sets(3, 4)),
+          accessory("abs", sets(3, 3)),
         ],
       },
       {
@@ -145,11 +149,11 @@ export const TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }> = {
         nameVi: "Đẩy",
         lowerBody: false,
         items: [
-          main("vertical_push", sets(3, 3, 4)),
-          secondary("horizontal_push", sets(2, 3, 4)),
-          accessory("chest", sets(2, 2, 3)),
-          accessory("side_delts", sets(2, 4, 5)),
-          accessory("triceps", sets(2, 3, 3)),
+          main("vertical_push", sets(3, 4)),
+          secondary("horizontal_push", sets(3, 4)),
+          accessory("chest", sets(2, 3)),
+          accessory("side_delts", sets(4, 5)),
+          accessory("triceps", sets(3, 3)),
         ],
       },
       {
@@ -157,10 +161,10 @@ export const TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }> = {
         nameVi: "Kéo",
         lowerBody: false,
         items: [
-          main("vertical_pull", sets(3, 3, 4)),
-          secondary("horizontal_pull", sets(2, 4, 4)),
-          accessory("rear_delts", sets(4, 4, 4)),
-          accessory("biceps", sets(3, 3, 3)),
+          main("vertical_pull", sets(3, 4)),
+          secondary("horizontal_pull", sets(4, 4)),
+          accessory("rear_delts", sets(4, 4)),
+          accessory("biceps", sets(3, 3)),
         ],
       },
       {
@@ -168,12 +172,12 @@ export const TEMPLATES: Record<TemplateKey, { slots: SessionSlot[] }> = {
         nameVi: "Chân",
         lowerBody: true,
         items: [
-          main("hinge", sets(3, 3, 4)),
-          secondary("lunge", sets(2, 3, 3)),
-          accessory("quads", sets(2, 3, 3)),
-          accessory("hamstrings", sets(2, 3, 3)),
-          accessory("calves", sets(3, 3, 4)),
-          accessory("abs", sets(3, 3, 3)),
+          main("hinge", sets(3, 4)),
+          secondary("lunge", sets(3, 3)),
+          accessory("quads", sets(3, 3)),
+          accessory("hamstrings", sets(3, 3)),
+          accessory("calves", sets(3, 4)),
+          accessory("abs", sets(3, 3)),
         ],
       },
     ],

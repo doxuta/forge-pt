@@ -103,7 +103,7 @@ describe("volumeBand", () => {
   it("gives minor muscles a floor of 6", () => {
     expect(volumeBand("intermediate", "major")).toEqual({ min: 10, max: 16 });
     expect(volumeBand("intermediate", "minor")).toEqual({ min: 6, max: 16 });
-    expect(volumeBand("novice", "minor")).toEqual({ min: 6, max: 10 });
+    expect(volumeBand("novice", "minor")).toEqual({ min: 6, max: 16 });
     expect(volumeBand("advanced", "major")).toEqual({ min: 12, max: 20 });
   });
 });

@@ -1,8 +1,10 @@
 import type { Level, RiskClass } from "./domain.ts";
 
 // Weekly fractional sets per muscle (primary 1.0, secondary 0.5). Warm-ups and sets at RIR >= 5 do not count.
+// Novice = intermediate: ACSM 2026 (doi 10.1249/MSS.0000000000003897) gives >= 10 with no exception by
+// training status.
 export const VOLUME_BAND = {
-  novice: [6, 10],
+  novice: [10, 16],
   intermediate: [10, 16],
   advanced: [12, 20],
 } as const satisfies Record<Level, readonly [number, number]>;

@@ -27,6 +27,12 @@ export type Source = EvidenceCard["sources"][number];
 // the only Part 1 PMID comes from docs/research/raw/training-science.md. Part 2 sources come from the
 // research 02 reference list and from docs/research/raw/part2-evidence.md, each DOI checked against
 // Crossref (title, first author, year) and PubMed (PMID) on 2026-10-28. Strength follows those documents.
+export const CURRIER_2026: Source = {
+  citation: "Currier BS et al. 2026, Med Sci Sports Exerc (ACSM)",
+  doi: "10.1249/MSS.0000000000003897",
+  pmid: "41843416",
+  strength: "strong",
+};
 export const PELLAND: Source = {
   citation: "Pelland JC et al. 2026, Sports Med",
   doi: "10.1007/s40279-025-02344-w",
@@ -432,9 +438,10 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge đếm số hiệp mỗi tuần của từng nhóm cơ, để bạn tập đủ mà không quá sức. " +
       "Lần này nhóm cơ {muscle} bị bớt ít nhất 1 hiệp, vì buổi tập được cắt cho vừa thời gian. " +
       "Bài dùng chính nhóm cơ đó tính 1 hiệp, bài dùng phụ tính nửa hiệp. " +
-      "Khoảng nên tập mỗi tuần cho một nhóm cơ: người mới 6–10 hiệp, người đã tập đều 10–16, người tập lâu năm 12–20. " +
+      "Khoảng nên tập mỗi tuần cho một nhóm cơ: người mới và người đã tập đều 10–16 hiệp, người tập lâu năm 12–20. " +
+      "Từ 10 hiệp mỗi tuần cơ to hơn, ở cả người mới lẫn người đã tập; người mới chỉ khác ở mức tạ: bắt đầu nhẹ bằng hiệp thử tạ rồi tăng dần. " +
       "Tập nhiều hiệp hơn thường giúp cơ to hơn, nhưng càng nhiều thì phần lợi thêm càng ít.",
-    sources: [PELLAND],
+    sources: [CURRIER_2026, PELLAND],
   },
   "time.boxed": {
     titleVi: "Gọn theo thời gian",
