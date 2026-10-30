@@ -286,10 +286,26 @@ it("keeps a finished session on the device, shows it on Hôm nay and edits it af
 it("reopens a session finished by mistake, back to the workout screen", async () => {
   const { db, sessionId } = await openLive((id) => [logged(id, "upper_a:0", BENCH, 0, 80)]);
   await finish(db);
+  // Trained for an hour, finished two hours ago.
+  const hour = 3_600_000;
+  const last = await db.activeSession.get("last");
+  if (!last) throw new Error("no finished session");
+  await db.activeSession.put(
+    {
+      ...last,
+      startedAt: new Date(Date.now() - 3 * hour).toISOString(),
+      finishedAt: new Date(Date.now() - 2 * hour).toISOString(),
+    },
+    "last",
+  );
   renderAt(`/buoi/${sessionId}`);
   fireEvent.click(await screen.findByRole("button", { name: "Mở lại buổi" }));
   await waitFor(async () => expect(await opsOf(db, "session.reopen")).toHaveLength(1));
   const current = await db.activeSession.get("current");
+  // The clock picks up at the hour trained, not the three hours since the start.
+  const ran = (Date.now() - Date.parse(current?.startedAt ?? "")) / 60_000;
+  expect(ran).toBeGreaterThan(59);
+  expect(ran).toBeLessThan(62);
   expect(current).toMatchObject({ sessionId, logs: [expect.objectContaining({ loadKg: 80 })] });
   expect(current?.status).toBeUndefined();
   expect(await db.activeSession.get("last")).toBeUndefined();

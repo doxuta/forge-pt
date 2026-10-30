@@ -112,8 +112,12 @@ function SessionReview() {
       async (db) => {
         // The throw also drops the queued reopen: one session in progress at a time.
         if (await db.activeSession.get("current")) throw new ActiveSessionExists();
-        const { status: _, finishedAt: __, ...rest } = s;
-        await db.activeSession.put({ ...rest, restStartedAt: null }, "current");
+        const { status: _, finishedAt, ...rest } = s;
+        // The clock resumes where it stopped: the time between finishing and reopening is not
+        // part of the session (a morning session reopened at night is not "736 phút").
+        const gap = finishedAt ? Date.now() - Date.parse(finishedAt) : 0;
+        const startedAt = new Date(Date.parse(s.startedAt) + Math.max(0, gap)).toISOString();
+        await db.activeSession.put({ ...rest, startedAt, restStartedAt: null }, "current");
         if ((await db.activeSession.get("last"))?.sessionId === s.sessionId)
           await db.activeSession.delete("last");
       },
