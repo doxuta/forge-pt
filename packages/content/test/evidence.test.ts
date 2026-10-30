@@ -397,6 +397,9 @@ it("PAIN: explains long-standing pain from Smith 2017 and marks the 24-hour rule
   expect(`${c.bodyVi} ${c.detailVi}`).toMatch(/giảm tạ|nhẹ đi/u);
   expect(`${c.bodyVi} ${c.detailVi}`).toContain("biên độ");
   expect(c.detailVi).toMatch(/24 giờ[^.]*kinh nghiệm thực hành/u);
+  // The ceiling: from 8 the pain counts as new, and the card says that threshold is Forge's own.
+  expect(c.bodyVi).toMatch(/Từ 8 trở lên[^.]*đau mới[^.]*đi khám/u);
+  expect(policy.citation).toMatch(/từ 8 trở lên xem như đau mới; ngưỡng 8/u);
   // Acute pain stays on the skip card, with the advice to see a doctor or physio.
   const skip = explain({ ruleId: "pain.skip_muscle", params: { muscle: "chest" } }).bodyVi;
   expect(skip).toMatch(/đau mới/u);

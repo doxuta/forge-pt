@@ -123,6 +123,7 @@ async function seed(
         rir: l.rir,
         pain: l.pain ?? null,
         painKind: l.painKind ?? null,
+        painKind: l.painKind ?? null,
         isWarmup: l.isWarmup ?? false,
         completedAt: new Date(at.getTime() + (i + 1) * 60_000),
         swappedFrom: l.swappedFrom ?? null,
@@ -209,6 +210,13 @@ describe("next session", () => {
     const acute = await benchDay(painLog(3, "acute"));
     expect(acute.exercises.map((e) => e.exerciseId)).not.toContain(bench);
     expect(acute.reasons).toContainEqual({
+      ruleId: "pain.skip_muscle",
+      params: { muscle: "chest" },
+    });
+    // Long-standing pain stops being "tolerable" at 8 of 10: it is treated as new pain.
+    const severe = await benchDay(painLog(8, "chronic"));
+    expect(severe.exercises.map((e) => e.exerciseId)).not.toContain(bench);
+    expect(severe.reasons).toContainEqual({
       ruleId: "pain.skip_muscle",
       params: { muscle: "chest" },
     });

@@ -567,6 +567,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Với cơn đau đã có từ lâu và không nặng thêm, Forge giữ bài và chỉnh cho nhẹ đi thay vì bỏ hẳn. " +
       "Lần trước bạn ghi đau {pain}/10 ở bài này và chọn “Đau đã lâu”. " +
       "Đau từ 3 tới 5: buổi sau giữ nguyên tạ. Trên 5: buổi sau giảm tạ khoảng 10%, rồi tăng lại dần từng bước nhỏ như thường lệ. " +
+      "Từ 8 trở lên thì không còn là đau ổn định chịu được: Forge xem như đau mới, tránh bài dùng nhóm cơ đó 7 ngày và khuyên bạn đi khám. " +
       "Trong buổi, bạn có thể làm biên độ ngắn hơn hoặc đổi sang kiểu bài nhẹ cho chỗ đau, miễn đau ở mức chịu được. " +
       "Một tổng hợp 7 thử nghiệm với 385 người đau cơ xương lâu ngày thấy: tập có cho phép đau một chút giảm đau ngắn hạn nhỉnh hơn tập tránh hẳn đau; về lâu dài hai cách như nhau.",
     detailVi:
@@ -576,7 +577,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     sources: [
       SMITH_2017,
       forge(
-        "đau đã lâu: 3–5 giữ tạ, trên 5 giảm khoảng 10% rồi tăng lại dần, không đánh dấu nhóm cơ; mốc về mức thường trong khoảng 24 giờ là quy tắc thực hành, không có nguồn",
+        "đau đã lâu: 3–5 giữ tạ, trên 5 giảm khoảng 10% rồi tăng lại dần, không đánh dấu nhóm cơ; từ 8 trở lên xem như đau mới; ngưỡng 8 và mốc về mức thường trong khoảng 24 giờ là quy tắc thực hành, không có nguồn",
       ),
     ],
   },

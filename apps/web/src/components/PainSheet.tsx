@@ -1,4 +1,4 @@
-import { type PainKind, painLight } from "@forge/engine";
+import { isNewPain, type PainKind, painLight } from "@forge/engine";
 import { Block, Button } from "konsta/react";
 import { ScalePicker } from "./FinishSheet.tsx";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
@@ -41,6 +41,8 @@ export function PainSheet({
 }) {
   // Red during a set is pain above 5, the same line the pain.light card draws.
   const red = value !== null && painLight(value, null, false) === "red";
+  // New pain, or long-standing pain at the ceiling: avoid the area, do not just lighten the lift.
+  const fresh = isNewPain(value, kind);
   const swap = (
     <Button rounded large onClick={onSwap}>
       Đổi bài
@@ -74,8 +76,14 @@ export function PainSheet({
             <p className="t-sub text-text-2">
               Đau mới: mới chấn thương, sưng, đau tăng dần, tê hay yếu, hoặc đau nhói.
             </p>
-            {kind === "acute" && (
+            {fresh && (
               <div className="mt-4 space-y-2">
+                {kind === "chronic" && (
+                  <p className="t-sub">
+                    Đau đã lâu mà lên tới mức này thì Forge xem như đau mới, không còn là đau chịu
+                    được.
+                  </p>
+                )}
                 <p className="font-semibold">
                   Dừng bài này; nếu đổi, chọn bài không làm đau chỗ đó
                 </p>
@@ -93,7 +101,7 @@ export function PainSheet({
                 </Button>
               </div>
             )}
-            {kind === "chronic" && (
+            {kind === "chronic" && !fresh && (
               <div className="mt-4 space-y-2">
                 <p className="font-semibold">Không cần bỏ bài, chỉ cần nhẹ đi</p>
                 <p className="t-sub">

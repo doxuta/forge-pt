@@ -1,11 +1,12 @@
 import { exerciseById } from "@forge/content";
-import type {
-  Exercise,
-  Muscle,
-  PlannedExercise,
-  PlannedSet,
-  SessionDetail,
-  TemplateKey,
+import {
+  type Exercise,
+  isNewPain,
+  type Muscle,
+  type PlannedExercise,
+  type PlannedSet,
+  type SessionDetail,
+  type TemplateKey,
 } from "@forge/engine";
 import type { LoadKind } from "../components/SetRow.tsx";
 import type { ActiveSession } from "../data/db.ts";
@@ -57,11 +58,10 @@ export function viewOf(a: ActiveSession, item: PlannedExercise): ItemView {
 
 /**
  * Muscles to keep away from: those of earlier new pain this session, plus the exercise being
- * reported now when the pending pain is new (acute) and above 0.
+ * reported now when the pending pain counts as new (see isNewPain).
  */
 export function painAvoid(a: ActiveSession, view: ItemView | null): Muscle[] {
-  const now =
-    a.pendingPainKind === "acute" && (a.pendingPain ?? 0) > 0 ? (view?.ex?.primary ?? []) : [];
+  const now = isNewPain(a.pendingPain, a.pendingPainKind) ? (view?.ex?.primary ?? []) : [];
   return [...new Set([...(a.painMuscles ?? []), ...now])];
 }
 

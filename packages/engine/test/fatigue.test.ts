@@ -3,8 +3,10 @@ import type { PlannedSession } from "../src/index.ts";
 import {
   applyDeload,
   breakAdjustment,
+  CHRONIC_PAIN_CEILING,
   deloadDue,
   detectStall,
+  isNewPain,
   painFlagsMuscles,
   painLight,
   stallAction,
@@ -199,9 +201,24 @@ describe("fatigue rules", () => {
       false,
       false,
     ]);
-    expect([flags(10, "chronic"), flags(6, "chronic")]).toEqual([false, false]);
+    // Long-standing pain flags nothing below 8 of 10; from 8 it is treated as new pain.
+    expect([flags(6, "chronic"), flags(7, "chronic")]).toEqual([false, false]);
+    expect([flags(8, "chronic"), flags(10, "chronic")]).toEqual([true, true]);
+    expect(CHRONIC_PAIN_CEILING).toBe(8);
     // Unanswered (or logged before the question): the old rule, red pain above 5.
     expect([flags(5, null), flags(6, null), flags(6)]).toEqual([false, true, true]);
+  });
+
+  it("PAIN: isNewPain is new pain at any level, or long-standing from the ceiling", () => {
+    expect([
+      isNewPain(1, "acute"),
+      isNewPain(0, "acute"),
+      isNewPain(null, "acute"),
+      isNewPain(7, "chronic"),
+      isNewPain(8, "chronic"),
+      isNewPain(9, null),
+      isNewPain(9, undefined),
+    ]).toEqual([true, false, false, false, true, false, false]);
   });
 
   it("applies the pain traffic light", () => {

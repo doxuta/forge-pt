@@ -377,6 +377,22 @@ it("PAIN: new pain offers only swaps that spare the painful muscles", async () =
   expect(within(swap).queryByRole("button", { name: nameOf(MACHINE) })).toBeNull();
 });
 
+it("PAIN: long-standing pain at 8 or more is handled as new pain", async () => {
+  await open(planOf([item(BENCH, sets(2, 2, 80), { substitutes: [DB_BENCH, LAT_PULLDOWN] })]));
+  fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
+  const sheet = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
+  fireEvent.click(within(sheet).getByRole("button", { name: "8" }));
+  const group = await within(sheet).findByRole("group", { name: "Đau này mới hay đã lâu?" });
+  fireEvent.click(within(group).getByRole("radio", { name: /Đau đã lâu/u }));
+  expect(await within(sheet).findByText(/xem như đau mới/u)).toBeInTheDocument();
+  expect(within(sheet).getByText(/bác sĩ hoặc chuyên viên/u)).toBeInTheDocument();
+  expect(within(sheet).queryByRole("button", { name: "Giảm 10%" })).toBeNull();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đổi bài" }));
+  const swap = await screen.findByRole("dialog", { name: "Đổi bài" });
+  expect(within(swap).queryByRole("button", { name: nameOf(DB_BENCH) })).toBeNull();
+  expect(within(swap).getByRole("button", { name: nameOf(LAT_PULLDOWN) })).toBeInTheDocument();
+});
+
 it("PAIN: long-standing pain keeps every swap on offer", async () => {
   await open(planOf([item(BENCH, sets(2, 2, 80), { substitutes: [DB_BENCH, LAT_PULLDOWN] })]));
   const sheet = await reportPain("4", /Đau đã lâu/u);

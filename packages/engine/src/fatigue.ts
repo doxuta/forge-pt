@@ -1,5 +1,5 @@
 import { DELOAD, DELOAD_EVERY_WEEKS, STALL } from "./constants.ts";
-import type { Goal, Level, PlannedSession, SetLog } from "./domain.ts";
+import type { Goal, Level, PainKind, PlannedSession, SetLog } from "./domain.ts";
 
 const DAY_MS = 86_400_000;
 
@@ -118,15 +118,26 @@ export function breakAdjustment(daysSinceLast: number): {
 const PAIN_FLAG_MIN = 6;
 
 /**
+ * Long-standing pain from this level up is treated as new pain: "stable and tolerable" does not
+ * reach 8 of 10, and Smith 2017 only supports modifying with tolerable pain. A Forge choice.
+ */
+export const CHRONIC_PAIN_CEILING = 8;
+
+/** New pain (above 0): answered "new", or answered "long-standing" at or above the ceiling. */
+export function isNewPain(pain: number | null, kind: PainKind | null | undefined): boolean {
+  const level = pain ?? 0;
+  return level > 0 && (kind === "acute" || (kind === "chronic" && level >= CHRONIC_PAIN_CEILING));
+}
+
+/**
  * Whether a logged pain flags the exercise's primary muscles for 7 days, so the builder avoids them.
- * Acute pain (new injury, swelling, rising, numbness or weakness, sharp) does at any level; long-standing
- * stable pain never does: progression lightens the lift instead (Smith 2017, BJSM). Unanswered keeps
- * the old red rule.
+ * New pain (new injury, swelling, rising, numbness or weakness, sharp; or long-standing at 8 or
+ * more) does at any level; long-standing stable pain below the ceiling never does: progression
+ * lightens the lift instead (Smith 2017, BJSM). Unanswered keeps the old red rule.
  */
 export function painFlagsMuscles(log: Pick<SetLog, "pain" | "painKind">): boolean {
-  const pain = log.pain ?? 0;
-  if (log.painKind === "chronic") return false;
-  return log.painKind === "acute" ? pain > 0 : pain >= PAIN_FLAG_MIN;
+  if (!log.painKind) return (log.pain ?? 0) >= PAIN_FLAG_MIN;
+  return isNewPain(log.pain, log.painKind);
 }
 
 /** Pain traffic light on a 0–10 scale; pain worse the next morning or rising week over week is red. */
