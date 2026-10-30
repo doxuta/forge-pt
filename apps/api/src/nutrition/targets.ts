@@ -6,6 +6,7 @@ import {
   intakeReports,
   profiles,
   screenings,
+  sportSessions,
   waistLogs,
   weighIns,
 } from "@forge/db";
@@ -24,8 +25,10 @@ import {
   latestWaist,
   learnedMaintenance,
   localDate,
+  localMidnight,
   needsGoalChange,
   nutritionLimits,
+  sportKcalByDay,
   startRecord,
   type TargetRecord,
   type TodayTargets,
@@ -117,6 +120,20 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
   const today = localDate(now);
   const m = weekStartLocal(now);
   const lastWeek = addDays(m, -7);
+  const sports = await db
+    .select({
+      kind: sportSessions.kind,
+      startedAt: sportSessions.startedAt,
+      durationMin: sportSessions.durationMin,
+      srpe: sportSessions.srpe,
+    })
+    .from(sportSessions)
+    .where(
+      and(
+        eq(sportSessions.userId, userId),
+        gte(sportSessions.startedAt, localMidnight(addDays(lastWeek, -7))),
+      ),
+    );
   const food = await db
     .select({ day: foodLogItems.day, kcal: foodLogItems.kcal })
     .from(foodLogItems)
@@ -153,6 +170,9 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
       ),
     ),
   };
+  // Sports go on top of their own day's target; the check-in's rows never hold them, so a
+  // regular match is not learned into maintenance and then added again.
+  const sportByDay = sportKcalByDay(sports, ctxNow.weightKg);
   const answered: Record<string, IntakeAnswer> = Object.fromEntries(
     answers.map((a) => [a.weekStart, a.answer]),
   );
@@ -167,7 +187,9 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
       return [
         {
           kcal: items.length > 0 ? items.reduce((sum, f) => sum + f.kcal, 0) : null,
-          targetKcal: targetsView({ records: upTo, ctx: ctxNow, today: day }).targetKcal,
+          targetKcal:
+            targetsView({ records: upTo, ctx: ctxNow, today: day }).targetKcal +
+            (sportByDay.get(day) ?? 0),
         },
       ];
     }),
@@ -176,7 +198,18 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
     fromLogs && answered[lastWeek] === undefined
       ? { ...answered, [lastWeek]: fromLogs.answer }
       : answered;
-  return { today, m, weighIns: weighInList, ctxNow, weekCtx, intake, answered, fromLogs, rows };
+  return {
+    today,
+    m,
+    weighIns: weighInList,
+    ctxNow,
+    weekCtx,
+    intake,
+    answered,
+    fromLogs,
+    sportByDay,
+    rows,
+  };
 }
 
 type State = Awaited<ReturnType<typeof readState>>;
@@ -269,6 +302,7 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
   return {
     ...view,
     day: s.today,
+    sportKcal: s.sportByDay.get(s.today) ?? 0,
     weighIn: s.weighIns.find((w) => w.day === s.today) ?? null,
     lastWeighIn: last ?? null,
     recentWeighIns: accepted(s.weighIns).filter((w) => w.day >= monthAgo),
@@ -296,7 +330,10 @@ export async function targetsOn(
     const upTo = records.filter((r) => r.effectiveFrom <= day);
     if (!upTo.some((r) => !r.undone)) continue;
     const v = targetsView({ records: upTo, ctx: s.ctxNow, today: day });
-    out.set(day, { kcal: v.targetKcal, proteinG: v.macros.proteinG });
+    out.set(day, {
+      kcal: v.targetKcal + (s.sportByDay.get(day) ?? 0),
+      proteinG: v.macros.proteinG,
+    });
   }
   return out;
 }

@@ -35,6 +35,7 @@ const planOf = (ids: string[]): PlannedSession => ({
 
 const TARGETS: TodayTargets = {
   day: "2026-10-29",
+  sportKcal: 0,
   targetKcal: 2360,
   maintenanceKcal: 2200,
   status: "on_track",

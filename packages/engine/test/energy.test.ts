@@ -16,6 +16,8 @@ import {
   pal,
   rmr,
   round10,
+  sportKcal,
+  sportKcalByDay,
 } from "../src/index.ts";
 
 const NONE: EnergyContext["limits"] = {
@@ -292,5 +294,32 @@ describe("energy targets", () => {
     expect(bmiBand(66.38 / 1.7 ** 2)).toBe("normal");
     expect(isLean(lean)).toBe(true);
     expect(isLean({ ...lean, weightKg: 66.5 })).toBe(false);
+  });
+});
+
+describe("sportKcal", () => {
+  it("counts the net cost: (MET − 1) × kg × hours, rounded to 10", () => {
+    // Casual football 7 MET, 55 kg, 90 min: 6 × 55 × 1.5 = 495 → 500.
+    expect(sportKcal("football", 90, 5, 55)).toBe(500);
+    // Hard (sRPE 7+): 10 MET → 9 × 55 × 1.5 = 742.5 → 740.
+    expect(sportKcal("football", 90, 7, 55)).toBe(740);
+    // Social badminton 5.5 MET, 60 kg, 60 min: 4.5 × 60 = 270.
+    expect(sportKcal("badminton", 60, 4, 60)).toBe(270);
+  });
+
+  it("adds up a day's sports by the Vietnam day they started on", () => {
+    const byDay = sportKcalByDay(
+      [
+        { kind: "run", startedAt: new Date("2026-11-02T16:30:00Z"), durationMin: 30, srpe: 5 }, // 23:30 +07
+        { kind: "run", startedAt: new Date("2026-11-02T17:30:00Z"), durationMin: 30, srpe: 5 }, // 00:30 next day
+        { kind: "other", startedAt: new Date("2026-11-03T01:00:00Z"), durationMin: 60, srpe: 8 },
+      ],
+      60,
+    );
+    // run casual 7 MET: 6 × 60 × 0.5 = 180; other hard 7 MET: 6 × 60 = 360.
+    expect([...byDay]).toEqual([
+      ["2026-11-02", 180],
+      ["2026-11-03", 540],
+    ]);
   });
 });

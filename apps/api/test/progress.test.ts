@@ -340,6 +340,36 @@ describe("GET /api/progress", () => {
     });
   });
 
+  it("adds a logged sport's kcal to its own day's target only", async () => {
+    const env = await setupApp(new Date("2026-11-03T14:00:00Z")); // Tue 21:00 +07
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A); // 80 kg
+    await u.get("/api/targets/today"); // start row from Tuesday
+    env.clock.now = new Date("2026-11-04T14:00:00Z"); // Wed 21:00
+    const before = await (await u.get("/api/targets/today")).json();
+    expect(before.sportKcal).toBe(0);
+    const ops = [
+      {
+        op: "sport.log",
+        id: crypto.randomUUID(),
+        kind: "football",
+        startedAt: "2026-11-04T11:00:00.000Z", // Wed 18:00 +07
+        durationMin: 90,
+        srpe: 5,
+        outdoor: true,
+      },
+    ];
+    expect((await u.post("/api/sync", { ops })).status).toBe(200);
+    const after = await (await u.get("/api/targets/today")).json();
+    // Casual football 7 MET: 6 × 80 kg × 1.5 h = 720 kcal on top; the base target is unchanged.
+    expect(after).toMatchObject({ sportKcal: 720, targetKcal: before.targetKcal });
+    const v = await progress(u);
+    expect(v.foodDays.map((d) => [d.day, d.targetKcal])).toEqual([
+      ["2026-11-04", before.targetKcal + 720],
+      ["2026-11-03", before.targetKcal],
+    ]);
+  });
+
   it("keeps an earlier day's own target after a goal change", async () => {
     const env = await setupApp(new Date("2026-11-02T12:00:00Z"));
     const u = await authed(env.app, env.db, env.clock);

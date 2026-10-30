@@ -212,7 +212,7 @@ export function progressRoutes(deps: AppDeps) {
       const lifts = await liftsFor(db, userId, at, from);
       const foodDays = await foodDaysFor(db, userId, at, {
         day: targets.day,
-        kcal: targets.targetKcal,
+        kcal: targets.targetKcal + targets.sportKcal,
         proteinG: targets.macros.proteinG,
       });
       // "Tuần qua": the 7 days before today.

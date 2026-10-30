@@ -11,6 +11,7 @@ const FLAG = "forge.hasProfile.u1";
 
 const TARGETS: TodayTargets = {
   day: "2026-11-02",
+  sportKcal: 0,
   targetKcal: 2360,
   maintenanceKcal: 2801,
   status: "calibrating",
@@ -169,7 +170,9 @@ it("hides the card while offline", async () => {
 it("says why the target is held", async () => {
   openToday([200, { ...TARGETS, status: "intake_off" }]);
   expect(
-    await inDetails("Chỉ tiêu giữ nguyên vì tuần qua bạn ăn lệch chỉ tiêu (theo món bạn ghi hoặc câu trả lời của bạn)."),
+    await inDetails(
+      "Chỉ tiêu giữ nguyên vì tuần qua bạn ăn lệch chỉ tiêu (theo món bạn ghi hoặc câu trả lời của bạn).",
+    ),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Tuần qua bạn ăn/)).not.toBeInTheDocument();
 });

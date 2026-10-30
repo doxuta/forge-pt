@@ -131,7 +131,9 @@ export function SummaryCard({ onDetails }: { onDetails: () => void }) {
   const kcal = totals?.kcal ?? null;
   // Protein is shown whole, and what is left is worked out from the shown figure.
   const protein = totals ? Math.round(totals.proteinG) : null;
-  const kcalTarget = targets?.targetKcal ?? null;
+  // A copy saved before sportKcal existed has none.
+  const sport = targets?.sportKcal ?? 0;
+  const kcalTarget = targets ? targets.targetKcal + sport : null;
   const proteinTarget = targets?.macros.proteinG ?? null;
   const kidney = targets?.macros.proteinGPerKg === KIDNEY_PROTEIN_G_PER_KG;
   const done = stats?.thisWeekDone ?? null;
@@ -173,7 +175,9 @@ export function SummaryCard({ onDetails }: { onDetails: () => void }) {
       footer={
         !targets && (!online || targetsQuery.isError)
           ? "Chỉ tiêu sẽ hiện khi có mạng."
-          : "Số calo là ước lượng."
+          : sport > 0
+            ? `Số calo là ước lượng. Chỉ tiêu hôm nay gồm ${shown(numberVi(sport), hidden)} kcal thêm cho buổi thể thao bạn đã ghi.`
+            : "Số calo là ước lượng."
       }
     >
       <dl className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">

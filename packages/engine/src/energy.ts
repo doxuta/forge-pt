@@ -247,3 +247,48 @@ export function macroTargets(kcal: number, ctx: EnergyContext): Macros {
       ctx.sex === "male" ? (from50 ? f.maleFrom50 : f.male) : from50 ? f.femaleFrom50 : f.female,
   };
 }
+
+/**
+ * METs per sport, [casual, hard] (2024 Adult Compendium: soccer casual 7.0 / competitive 10.0,
+ * badminton social 5.5 / competitive 7.0, jogging 7.0 / running ~10 km/h 9.8, other moderate /
+ * vigorous). Effort 7 of 10 or more (sRPE) reads as hard.
+ */
+export const SPORT_MET = {
+  football: [7, 10],
+  badminton: [5.5, 7],
+  run: [7, 9.8],
+  other: [4, 7],
+} as const;
+export const SPORT_HARD_SRPE = 7;
+
+/**
+ * Extra kcal a sport burns beyond resting, rounded to 10: (MET − 1) × kg × hours (ACSM net
+ * cost). It goes on top of that day's target only: the gym sessions are already in the PAL.
+ */
+export function sportKcal(
+  kind: keyof typeof SPORT_MET,
+  durationMin: number,
+  srpe: number,
+  weightKg: number,
+): number {
+  const met = SPORT_MET[kind][srpe >= SPORT_HARD_SRPE ? 1 : 0];
+  return Math.round(((met - 1) * weightKg * durationMin) / 60 / 10) * 10;
+}
+
+/** The sport kcal of each Vietnam day the sports started on. */
+export function sportKcalByDay(
+  sports: ReadonlyArray<{
+    kind: keyof typeof SPORT_MET;
+    startedAt: Date;
+    durationMin: number;
+    srpe: number;
+  }>,
+  weightKg: number,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const s of sports) {
+    const day = localDate(s.startedAt);
+    out.set(day, (out.get(day) ?? 0) + sportKcal(s.kind, s.durationMin, s.srpe, weightKg));
+  }
+  return out;
+}

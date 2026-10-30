@@ -2,7 +2,7 @@ import type { SyncOp } from "@forge/engine";
 import { useQueryClient } from "@tanstack/react-query";
 import { Block, List, ListItem, Toggle } from "konsta/react";
 import { useState } from "react";
-import { enqueue } from "../data/outbox.ts";
+import { enqueue, flushOutbox } from "../data/outbox.ts";
 import { EffortPicker } from "./FinishSheet.tsx";
 import { CheckIcon } from "./icons.tsx";
 import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
@@ -81,6 +81,10 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
     }
     // Reset, not invalidate: offline the refetch fails and would keep showing the old plan.
     await queryClient.resetQueries({ queryKey: nextSessionQueryOptions.queryKey });
+    // A sport adds kcal to its day's target: send it now so the targets read it.
+    await flushOutbox().catch(() => {});
+    void queryClient.invalidateQueries({ queryKey: ["targets"] });
+    void queryClient.invalidateQueries({ queryKey: ["progress"] });
     onClose();
   }
 
