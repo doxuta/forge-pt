@@ -83,6 +83,7 @@ type Log = {
   rir: number | null;
   swappedFrom?: string;
   pain?: number;
+  painKind?: "acute" | "chronic";
   isWarmup?: boolean;
 };
 
@@ -121,6 +122,7 @@ async function seed(
         reps: l.reps,
         rir: l.rir,
         pain: l.pain ?? null,
+        painKind: l.painKind ?? null,
         isWarmup: l.isWarmup ?? false,
         completedAt: new Date(at.getTime() + (i + 1) * 60_000),
         swappedFrom: l.swappedFrom ?? null,
@@ -167,6 +169,49 @@ describe("next session", () => {
     expect(main.exerciseId).toBe(bench);
     expect(main.sets[0]?.loadKg).toBe(80);
     expect(main.reasons).toContainEqual({ ruleId: "pain.light", params: { pain: 4 } });
+  });
+
+  it("PAIN: long-standing pain keeps the lift 10 % lighter; acute pain swaps it out", async () => {
+    const bench = "barbell-bench-press";
+    const benchDay = async (painLog: Log) => {
+      const env = await ready();
+      await seed(
+        env.db,
+        env.u.userId,
+        env.programId,
+        ago(env.clock, 3),
+        plan("upper_a", [ex("upper_a:0", bench, 80, [6, 10], 2, "main")]),
+        [...sets(bench, 80, 10, 2), painLog],
+      );
+      // lower_a, upper_b and lower_b since, so the next session is upper_a again.
+      for (const [d, slot] of [
+        [2.5, "lower_a"],
+        [2, "upper_b"],
+        [1, "lower_b"],
+      ] as const)
+        await seed(env.db, env.u.userId, env.programId, ago(env.clock, d), plan(slot));
+      return (await env.next()).plan;
+    };
+    const painLog = (pain: number, painKind: "acute" | "chronic"): Log => ({
+      exerciseId: bench,
+      loadKg: null,
+      reps: 0,
+      rir: null,
+      pain,
+      painKind,
+      isWarmup: true,
+    });
+    const chronic = find(await benchDay(painLog(7, "chronic")), "upper_a:0");
+    expect(chronic.exerciseId).toBe(bench);
+    expect(chronic.sets[0]?.loadKg).toBe(70); // 80 x 0.9 = 72, down to the 2.5 kg step
+    expect(chronic.reasons).toContainEqual({ ruleId: "pain.chronic", params: { pain: 7 } });
+    // Acute pain, even mild: the chest is flagged and the bench gives way to a non-chest lift.
+    const acute = await benchDay(painLog(3, "acute"));
+    expect(acute.exercises.map((e) => e.exerciseId)).not.toContain(bench);
+    expect(acute.reasons).toContainEqual({
+      ruleId: "pain.skip_muscle",
+      params: { muscle: "chest" },
+    });
   });
 
   it("moves to lower_a after a finished upper_a", async () => {

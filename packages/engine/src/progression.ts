@@ -24,6 +24,8 @@ export interface Prescription {
 }
 
 const PAIN_HOLD = 3;
+const PAIN_RED_ABOVE = 5;
+const CHRONIC_PAIN_FACTOR = 0.9;
 const MAX_STEP_RATIO = 0.1;
 const REPS_FIRST_EXTRA = 3;
 const DECREASE_FACTOR = 0.95;
@@ -53,7 +55,8 @@ function calibrated(e1rm: number, ex: Exercise, targetRir: number, floorKg = 0):
 
 /**
  * Load and rep range for the next session of an exercise.
- * Priority: pain > calibration > progression > decrease > hold.
+ * Priority: pain (long-standing: hold or ~10 % lighter; otherwise hold) > calibration > progression
+ * > decrease > hold.
  * `targetRir` is the RIR the session will actually ask for (the builder raises it for deload,
  * a return from a break and moderate-only); a calibrated load is chosen for that RIR.
  */
@@ -74,7 +77,19 @@ export function nextPrescription(
   const { loadKg, repRange } = last;
   const hold = (reason: Reason | null = null): Prescription => ({ loadKg, repRange, reason });
 
-  const pain = Math.max(0, ...last.sets.map((s) => s.pain ?? 0));
+  const worst = last.sets.reduce<SetLog | null>(
+    (w, s) => ((s.pain ?? 0) > (w?.pain ?? 0) ? s : w),
+    null,
+  );
+  const pain = worst?.pain ?? 0;
+  if (pain >= PAIN_HOLD && worst?.painKind === "chronic") {
+    // Long-standing pain: keep the lift and lighten it (Smith 2017, BJSM); red pain takes ~10 % off,
+    // and double progression then brings the load back one small step at a time.
+    const reason: Reason = { ruleId: "pain.chronic", params: { pain } };
+    if (pain <= PAIN_RED_ABOVE || loadKg === null) return hold(reason);
+    const lighter = roundToIncrement(loadKg * CHRONIC_PAIN_FACTOR, ex.incrementKg, "down");
+    return { loadKg: lighter > 0 ? lighter : loadKg, repRange, reason };
+  }
   if (pain >= PAIN_HOLD) return hold({ ruleId: "pain.light", params: { pain } });
 
   if (last.calibration) {

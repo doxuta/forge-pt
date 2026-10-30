@@ -108,7 +108,7 @@ App native iOS; Apple Watch; nhịp tim trực tiếp khi đang tập; đếm s�
 - Danh sách bài theo thứ tự. Mỗi hiệp ghi rõ "tạ đề xuất × số lần mục tiêu @ RIR".
 - Làm xong hiệp nào thì tick hiệp đó, nhập số lần thực tế và "còn mấy lần nữa" (RIR). Bài có tạ bắt buộc chọn RIR (một chạm 0–5+) trước khi bấm Xong hiệp; bài tự trọng lượng và bật nhảy thì không bắt buộc **[Chủ dự án 2026-10-29]**. App dựa vào đó chỉnh tạ cho hiệp sau.
 - Đồng hồ nghỉ tự chạy, màn hình được giữ sáng bằng Wake Lock.
-- Đổi bài khi máy bận, khi không thích hoặc khi đau. Báo đau theo thang 0–10.
+- Đổi bài khi máy bận, khi không thích hoặc khi đau. Báo đau theo thang 0–10; chọn mức trên 0 thì hỏi thêm một câu "Đau này mới hay đã lâu?" (Đau mới hoặc khác lạ / Đau đã lâu, quen thuộc, không nặng thêm), lưu ở `set_logs.pain_kind` (null = chưa trả lời) **[Chủ dự án 2026-10-30]**.
 - Nút dừng khẩn cấp: đau ngực, chóng mặt, khó thở bất thường thì dừng buổi và hiện số 115.
 - Cuối buổi trả lời: độ nặng 1–10 (sRPE), buổi đó nhẹ, vừa hay nặng, có đau khớp không.
 - Chạy offline hoàn toàn, có mạng thì đồng bộ.
@@ -201,6 +201,10 @@ Công thức đầy đủ và nguồn trích dẫn nằm trong `docs/research/`.
 - **Kết hợp thể thao:** tránh buổi chân nặng trong khoảng 24 giờ sau một trận đấu hoặc một lần chạy dài. Nếu cùng ngày có cả tạ và cardio thì tập tạ trước.
 - **Nghỉ lâu:** nghỉ ≥ 14 ngày thì tuần đầu quay lại giảm tạ 10%, RIR +1. Nghỉ ≥ 28 ngày thì 2 tuần đầu giảm tạ 20% và giảm 30% khối lượng.
 - **Đau, theo kiểu đèn giao thông:** 0–2 xanh, tập tiếp. 3–5 vàng, giữ tạ, không tăng. Trên 5, hoặc sáng hôm sau đau hơn, hoặc tăng dần qua các tuần: đỏ, giảm tải hoặc đổi bài.
+- **Đau cấp và đau mạn tách riêng** **[Chủ dự án 2026-10-30]**:
+  - Đau mới (mới chấn thương, sưng, đau tăng dần, tê hay yếu, đau nhói): ở bất kỳ mức nào, nhóm cơ chính của bài bị đánh dấu 7 ngày và builder chọn bài không dùng chính nhóm cơ đó (`pain.skip_muscle`); màn báo đau khuyên đổi bài và đi khám bác sĩ hoặc chuyên viên vật lý trị liệu. Thay bài hoặc tránh bài và chuyển tới chuyên gia là thực hành chuẩn, chưa có nguồn trong phiên rà soát **[Claude]**. Nút dừng khẩn cấp và số 115 giữ nguyên.
+  - Đau đã lâu, ổn định: không đánh dấu nhóm cơ, giữ bài và chỉnh: 3–5 giữ tạ; trên 5 buổi sau giảm khoảng 10% tạ (làm tròn xuống bước tạ), rồi double progression đưa tạ lên lại từng bước (`pain.chronic`); trong buổi gợi ý giảm tạ, làm biên độ ngắn hơn hoặc đổi kiểu bài, giữ đau ở mức chịu được [Smith 2017, BJSM, doi 10.1136/bjsports-2016-097383, PMID 28596288: 7 RCT, 385 người, bài tập cho phép đau nhỉnh hơn ngắn hạn (ES −0,27), trung và dài hạn như nhau]. Quy tắc "đau về mức thường trong khoảng 24 giờ" là quy tắc thực hành, không có nguồn **[Claude]**; mốc 10% và ngưỡng 3/5 là lựa chọn của Forge **[Claude]**.
+  - Chưa trả lời (và mọi log trước câu hỏi này): giữ luật cũ, tức đỏ (trên 5) thì đánh dấu nhóm cơ như đau mới, để phía an toàn thắng **[Claude]**.
 
 ### 8.3 Hồi phục và bối cảnh
 Bỏ cùng Phần 3 [brief 2026-10-29]. Từ Phần 1 chỉ còn sRPE cuối buổi cho deload phản ứng; Forge không có đèn hồi phục.

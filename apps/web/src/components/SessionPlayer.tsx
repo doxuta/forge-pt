@@ -120,6 +120,7 @@ function painReport(cur: ActiveSession, at: SetRef | null): SyncOp | null {
     reps: 0,
     rir: null,
     pain: cur.pendingPain,
+    painKind: cur.pendingPainKind ?? null,
     isWarmup: true,
     completedAt: new Date().toISOString(),
   };
@@ -402,6 +403,7 @@ export function SessionPlayer({
           reps,
           rir: view.kind === "plyo" ? null : f.rir,
           pain: cur.pendingPain,
+          painKind: cur.pendingPain === null ? null : (cur.pendingPainKind ?? null),
           isWarmup: false,
           completedAt: new Date().toISOString(),
           swappedFrom: view.swappedFrom,
@@ -428,6 +430,7 @@ export function SessionPlayer({
           logs,
           nextLoads,
           pendingPain: null,
+          pendingPainKind: null,
           restStartedAt: live ? Date.now() : cur.restStartedAt,
           ...(newRecords && { newRecords }),
         };
@@ -558,6 +561,7 @@ export function SessionPlayer({
           ...cur,
           swaps,
           pendingPain: null,
+          pendingPainKind: null,
           // The old exercise's adjusted loads must not carry over to the new one.
           nextLoads: Object.fromEntries(
             Object.entries(cur.nextLoads).filter(([k]) => !k.startsWith(`${itemKey}:`)),
@@ -619,7 +623,14 @@ export function SessionPlayer({
     const report = painReport(cur, open);
     await enqueue(report ? [report, op] : op, async (db) => {
       await db.activeSession.put(
-        { ...cur, status, finishedAt, pendingPain: null, restStartedAt: null },
+        {
+          ...cur,
+          status,
+          finishedAt,
+          pendingPain: null,
+          pendingPainKind: null,
+          restStartedAt: null,
+        },
         "last",
       );
       await db.activeSession.delete("current");
@@ -696,6 +707,8 @@ export function SessionPlayer({
       {sheet === "pain" && (
         <PainSheet
           value={a.pendingPain}
+          kind={a.pendingPainKind ?? null}
+          onKind={(kind) => void update((cur) => ({ ...cur, pendingPainKind: kind }), keep)}
           canReduce={canReduce}
           reduceNote={reduceNote}
           onPick={(level) => void update((cur) => ({ ...cur, pendingPain: level }), keep)}

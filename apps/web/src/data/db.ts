@@ -1,4 +1,5 @@
 import type {
+  PainKind,
   PersonalBest,
   PlannedSession,
   Reason,
@@ -38,6 +39,8 @@ export type ActiveSession = {
     }
   >;
   pendingPain: number | null;
+  /** "Đau này mới hay đã lâu?" for pendingPain; missing on sessions started before the question. */
+  pendingPainKind?: PainKind | null;
   restStartedAt: number | null;
   /** Records beaten this session, one per exercise. Missing on sessions started before v2. */
   newRecords?: SessionRecord[];

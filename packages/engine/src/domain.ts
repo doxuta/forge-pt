@@ -88,6 +88,7 @@ export const ALL_RULE_IDS = [
   "habit.never_miss_twice",
   "habit.minimum_session",
   "pain.skip_muscle",
+  "pain.chronic",
 ] as const;
 
 export type RuleId = (typeof ALL_RULE_IDS)[number];
@@ -127,9 +128,13 @@ export interface SetLog {
   reps: number;
   rir: number | null;
   pain: number | null;
+  /** "Đau mới hay đã lâu?" Missing or null: not answered, read as acute (the safe side). */
+  painKind?: PainKind | null;
   isWarmup: boolean;
   completedAt: string;
 }
+
+export type PainKind = "acute" | "chronic";
 
 export interface PlannedSet {
   targetReps: [number, number];

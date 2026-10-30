@@ -313,6 +313,43 @@ it("attaches reported pain to the set and offers Giảm 10% from 6 up", async ()
   expect((await db.activeSession.get("current"))?.pendingPain).toBeNull();
 });
 
+it("PAIN: asks whether the pain is new or long-standing and logs the answer on the set", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
+  const sheet = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
+  // No question before a level above 0 is picked.
+  expect(within(sheet).queryByRole("group", { name: "Đau này mới hay đã lâu?" })).toBeNull();
+  fireEvent.click(within(sheet).getByRole("button", { name: "4" }));
+  const kind = await within(sheet).findByRole("group", { name: "Đau này mới hay đã lâu?" });
+
+  // New pain: swap away and see a doctor or physio; no "Giảm 10%" to keep loading it.
+  fireEvent.click(within(kind).getByRole("radio", { name: /Đau mới/u }));
+  expect(
+    await within(sheet).findByText(/bác sĩ hoặc chuyên viên vật lý trị liệu/u),
+  ).toBeInTheDocument();
+  expect(within(sheet).getByRole("button", { name: "Đổi bài" })).toBeInTheDocument();
+  expect(within(sheet).queryByRole("button", { name: "Giảm 10%" })).toBeNull();
+
+  // Long-standing pain: modify, do not remove.
+  fireEvent.click(within(kind).getByRole("radio", { name: /Đau đã lâu/u }));
+  expect(await within(sheet).findByText(/biên độ ngắn hơn/u)).toBeInTheDocument();
+  expect(within(sheet).getByRole("button", { name: "Giảm 10%" })).toBeInTheDocument();
+  await waitFor(async () =>
+    expect(await db.activeSession.get("current")).toMatchObject({
+      pendingPain: 4,
+      pendingPainKind: "chronic",
+    }),
+  );
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+  await logSet({ reps: "8", rir: "2" });
+  const [log] = await waitForSetLogs(db, 1);
+  expect(log).toMatchObject({ pain: 4, painKind: "chronic" });
+  expect(await db.activeSession.get("current")).toMatchObject({
+    pendingPain: null,
+    pendingPainKind: null,
+  });
+});
+
 it("labels a Giảm 10% load with the pain reason, not autoregulation", async () => {
   const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
   fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));

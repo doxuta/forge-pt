@@ -77,6 +77,8 @@ const setLog = z.object({
   reps: z.int().min(0).max(100),
   rir: z.int().min(0).max(10).nullable(),
   pain: z.int().min(0).max(10).nullable(),
+  // Optional: ops an older client queued before the question existed still sync.
+  painKind: z.enum(["acute", "chronic"]).nullish(),
   isWarmup: z.boolean(),
   completedAt: z.iso.datetime(),
   swappedFrom: z.string().nullable(),

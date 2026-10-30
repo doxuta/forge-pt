@@ -99,6 +99,12 @@ export const SILBERNAGEL: Source = {
   pmid: "17307888",
   strength: "moderate",
 };
+export const SMITH_2017: Source = {
+  citation: "Smith BE et al. 2017, Br J Sports Med",
+  doi: "10.1136/bjsports-2016-097383",
+  pmid: "28596288",
+  strength: "moderate",
+};
 export const SCHUMANN: Source = {
   citation: "Schumann M et al. 2022, Sports Med",
   doi: "10.1007/s40279-021-01587-7",
@@ -533,7 +539,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Vàng, từ 3 tới 5: vẫn tập nếu sáng hôm sau hết đau, nhưng giữ tạ, không tăng. " +
       "Đỏ: đau trên 5, sáng hôm sau đau hơn, hoặc đau tăng dần qua các tuần. " +
       "Sau một buổi có mức đau từ 3 trở lên, buổi kế tiếp Forge giữ nguyên tạ bài đó thay vì tăng. " +
-      "Mức đau trên 5 còn đánh dấu nhóm cơ chính của bài trong 7 ngày, và các buổi sau chọn bài không dùng chính nhóm cơ đó. " +
+      "Đau mới (mới chấn thương, sưng, đau tăng dần, tê hay yếu, đau nhói), hoặc đau trên 5 mà chưa chọn loại đau, đánh dấu nhóm cơ chính của bài trong 7 ngày, và các buổi sau chọn bài không dùng chính nhóm cơ đó. " +
+      "Đau đã lâu và không nặng thêm thì Forge giữ bài và chỉnh nhẹ đi, không bỏ bài. " +
       "Trong buổi tập, Forge không tự giảm tạ hay đổi bài: khi đỏ, bạn nên bấm Giảm 10% hoặc Đổi bài, và đi khám nếu vẫn đau. " +
       "Trong một thử nghiệm về đau gân Achilles, vẫn vận động nhưng theo dõi mức đau cho kết quả không kém nghỉ hẳn.",
     sources: [SILBERNAGEL],
@@ -543,13 +550,33 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Forge bỏ phần đụng tới chỗ đang đau, các bài còn lại của buổi vẫn tập như thường. " +
       "Nhóm cơ {muscle} đang được đánh dấu đau, và không còn bài thay nào không dùng tới nhóm này. " +
-      "Nhóm cơ được đánh dấu trong 7 ngày kể từ lần bạn báo đau trên 5/10 ở một hiệp. " +
+      "Nhóm cơ được đánh dấu trong 7 ngày kể từ lần bạn báo đau mới ở một hiệp (hoặc đau trên 5/10 mà chưa chọn loại đau). " +
+      "Với đau mới, nên đi khám bác sĩ hoặc chuyên viên vật lý trị liệu trước khi tập lại phần đó. " +
       "Đây không phải lệnh nghỉ hẳn: hết 7 ngày kể từ lần báo đau, bài quay lại. " +
       "Trong một thử nghiệm về đau gân Achilles, vẫn vận động nhưng theo dõi mức đau cho kết quả không kém nghỉ hẳn.",
     sources: [
       SILBERNAGEL,
       forge(
-        "nhóm cơ được đánh dấu 7 ngày khi báo đau trên 5; không còn bài thay không đụng nhóm đó thì bỏ phần đó của buổi",
+        "nhóm cơ được đánh dấu 7 ngày khi báo đau mới ở bất kỳ mức nào, hoặc đau trên 5 mà chưa chọn loại đau; đau đã lâu không đánh dấu; không còn bài thay không đụng nhóm đó thì bỏ phần đó của buổi",
+      ),
+    ],
+  },
+  "pain.chronic": {
+    titleVi: "Đau đã lâu: chỉnh bài, không bỏ bài",
+    bodyVi:
+      "Với cơn đau đã có từ lâu và không nặng thêm, Forge giữ bài và chỉnh cho nhẹ đi thay vì bỏ hẳn. " +
+      "Lần trước bạn ghi đau {pain}/10 ở bài này và chọn “Đau đã lâu”. " +
+      "Đau từ 3 tới 5: buổi sau giữ nguyên tạ. Trên 5: buổi sau giảm tạ khoảng 10%, rồi tăng lại dần từng bước nhỏ như thường lệ. " +
+      "Trong buổi, bạn có thể làm biên độ ngắn hơn hoặc đổi sang kiểu bài nhẹ cho chỗ đau, miễn đau ở mức chịu được. " +
+      "Một tổng hợp 7 thử nghiệm với 385 người đau cơ xương lâu ngày thấy: tập có cho phép đau một chút giảm đau ngắn hạn nhỉnh hơn tập tránh hẳn đau; về lâu dài hai cách như nhau.",
+    detailVi:
+      "Cách tự kiểm tra: sau buổi tập, đau nên về mức thường ngày trong khoảng 24 giờ; nếu chưa về, lần sau giảm thêm. " +
+      "Mốc 24 giờ này là kinh nghiệm thực hành, nghiên cứu trên không kiểm tra nó. " +
+      "Nếu đau đổi khác (mới chấn thương, sưng, đau tăng dần, tê hay yếu, đau nhói), hãy chọn “Đau mới” khi báo đau và đi khám.",
+    sources: [
+      SMITH_2017,
+      forge(
+        "đau đã lâu: 3–5 giữ tạ, trên 5 giảm khoảng 10% rồi tăng lại dần, không đánh dấu nhóm cơ; mốc về mức thường trong khoảng 24 giờ là quy tắc thực hành, không có nguồn",
       ),
     ],
   },

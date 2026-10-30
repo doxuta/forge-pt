@@ -54,3 +54,26 @@ describe("editableOn", () => {
     expect(editableOn({ ...late, finishedAt: new Date("2026-10-28T17:30:00Z") }, after)).toBe(true);
   });
 });
+
+describe("set.log pain kind", () => {
+  const log = {
+    op: "set.log",
+    id: ID,
+    sessionId: SET,
+    exerciseId: "barbell-bench-press",
+    setIndex: 0,
+    loadKg: null,
+    reps: 0,
+    rir: null,
+    pain: 6,
+    isWarmup: true,
+    completedAt: AT,
+    swappedFrom: null,
+  };
+  it("PAIN: accepts acute, long-standing or no answer, so ops queued by an older client still sync", () => {
+    expect(syncOpSchema.safeParse(log).success).toBe(true);
+    for (const painKind of ["acute", "chronic", null])
+      expect(syncOpSchema.parse({ ...log, painKind })).toMatchObject({ painKind });
+    expect(syncOpSchema.safeParse({ ...log, painKind: "sharp" }).success).toBe(false);
+  });
+});

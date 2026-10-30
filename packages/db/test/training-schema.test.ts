@@ -179,6 +179,10 @@ describe("training schema", () => {
     await expect(set({ rir: 11 })).rejects.toThrow();
     await expect(set({ pain: -1 })).rejects.toThrow();
     await expect(set({ pain: 11 })).rejects.toThrow();
+    await expect(set({ painKind: "sharp" as "acute" })).rejects.toThrow();
+    await set({ pain: 7, painKind: "chronic" });
+    await set({ pain: 3, painKind: "acute" });
+    await db.delete(setLogs);
     await set({ reps: 0, rir: null, pain: 10, loadKg: null, swappedFrom: "dumbbell-press" });
     const [row] = await db.select().from(setLogs);
     expect(row).toMatchObject({ loadKg: null, reps: 0, rir: null, pain: 10 });

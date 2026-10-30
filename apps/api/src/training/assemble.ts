@@ -21,6 +21,7 @@ import {
   type Muscle,
   nextSlotKey,
   type PlannedSession,
+  painFlagsMuscles,
   type Reason,
   type SetLog,
   type StallAction,
@@ -35,7 +36,6 @@ import { HTTPException } from "hono/http-exception";
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
 const BREAK_MIN_DAYS = 14;
-const PAIN_FLAG_MIN = 6;
 const STALL_WINDOW_MS = 6 * WEEK_MS;
 const DEFAULT_TARGET_RIR = 3;
 
@@ -161,6 +161,7 @@ export async function loadEngineInputs(
       reps: r.reps,
       rir: r.rir,
       pain: r.pain,
+      painKind: r.painKind,
       isWarmup: r.isWarmup,
       completedAt: r.completedAt.toISOString(),
       swappedFrom: r.swappedFrom,
@@ -338,7 +339,7 @@ export async function loadEngineInputs(
   const painFlags = new Set<Muscle>();
   for (const s of all)
     for (const l of s.logs)
-      if ((l.pain ?? 0) >= PAIN_FLAG_MIN && Date.parse(l.completedAt) >= now.getTime() - WEEK_MS)
+      if (painFlagsMuscles(l) && Date.parse(l.completedAt) >= now.getTime() - WEEK_MS)
         for (const m of exerciseById(l.exerciseId)?.primary ?? []) painFlags.add(m);
 
   const limits = screening?.limits as { moderateOnly?: boolean } | undefined;

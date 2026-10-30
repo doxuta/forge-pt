@@ -36,9 +36,9 @@ it("sorts every card into five topics, and opens one from each list", async () =
   // Today's reading card leads the page, as one row.
   const featured = screen.getAllByRole("region")[0] as HTMLElement;
   expect(within(featured).getByRole("button", { name: "Đọc tiếp" })).toBeInTheDocument();
-  // Every card is in exactly one topic: the counts add up to all 106.
+  // Every card is in exactly one topic: the counts add up to all 107.
   const counts = tiles.map((a) => Number(a.textContent?.match(/(\d+) thẻ$/)?.[1]));
-  expect(counts.reduce((a, b) => a + b, 0)).toBe(106);
+  expect(counts.reduce((a, b) => a + b, 0)).toBe(107);
 
   fireEvent.click(within(grid).getByRole("link", { name: /^Dinh dưỡng/ }));
   expect(await screen.findByRole("heading", { level: 1, name: "Dinh dưỡng" })).toBeInTheDocument();

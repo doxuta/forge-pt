@@ -251,8 +251,8 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         ];
       }
     }
-    const kept =
-      p.reason && (override === null || p.reason.ruleId === "pain.light") ? [p.reason] : [];
+    const painReason = p.reason?.ruleId === "pain.light" || p.reason?.ruleId === "pain.chronic";
+    const kept = p.reason && (override === null || painReason) ? [p.reason] : [];
     // An external lift without a load is a calibration set: start at RIR 3 (spec §8.2).
     const rir = loadKg === null ? Math.max(targetRirFor(ex), CALIBRATION_RIR) : targetRirFor(ex);
     return {

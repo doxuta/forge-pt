@@ -144,6 +144,34 @@ describe("nextPrescription", () => {
     });
   });
 
+  it("PAIN: long-standing pain modifies the lift instead of removing it (Smith 2017)", () => {
+    const withKind = (pain: number, painKind: "acute" | "chronic"): LastPerformance => {
+      const l = last(80, [10, 10, 10], 2, [6, 10], pain);
+      return { ...l, sets: l.sets.map((x) => ({ ...x, painKind })) };
+    };
+    const chronic = (pain: number) => withKind(pain, "chronic");
+    // 1-2: progress as usual; 3-5: hold; above 5: about 10 % lighter, then double progression again.
+    expect(nextPrescription(chronic(2), bench, null)).toMatchObject({ loadKg: 82.5 });
+    expect(nextPrescription(chronic(4), bench, null)).toEqual({
+      loadKg: 80,
+      repRange: [6, 10],
+      reason: { ruleId: "pain.chronic", params: { pain: 4 } },
+    });
+    expect(nextPrescription(chronic(7), bench, null)).toEqual({
+      loadKg: 70, // 80 x 0.9 = 72, rounded down to the 2.5 kg step
+      repRange: [6, 10],
+      reason: { ruleId: "pain.chronic", params: { pain: 7 } },
+    });
+    // At the lightest step there is nothing to take off: it holds.
+    const light = { ...chronic(7), loadKg: 2.5 };
+    expect(nextPrescription(light, bench, null).loadKg).toBe(2.5);
+    // Acute or unanswered pain keeps the traffic-light hold.
+    expect(nextPrescription(withKind(4, "acute"), bench, null).reason).toEqual({
+      ruleId: "pain.light",
+      params: { pain: 4 },
+    });
+  });
+
   it("never invents a load for a brand-new lifter", () => {
     expect(nextPrescription(null, bench, null)).toMatchObject({
       loadKg: null,

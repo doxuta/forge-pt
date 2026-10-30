@@ -1,48 +1,104 @@
-import { painLight } from "@forge/engine";
+import { type PainKind, painLight } from "@forge/engine";
 import { Block, Button } from "konsta/react";
 import { ScalePicker } from "./FinishSheet.tsx";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
+import { Choice } from "./onboarding/Choice.tsx";
+
+const KINDS = [
+  ["acute", "Đau mới hoặc khác lạ"],
+  ["chronic", "Đau đã lâu, quen thuộc, không nặng thêm"],
+] as const;
 
 /** Pain for the set being done (kept as pendingPain until "Xong hiệp"). Render only while open. */
 export function PainSheet({
   value,
+  kind,
   canReduce,
   reduceNote = null,
   onPick,
+  onKind,
   onSwap,
   onReduce,
   onClose,
 }: {
   value: number | null;
+  /** The answer to "Đau này mới hay đã lâu?"; null until answered. */
+  kind: PainKind | null;
   canReduce: boolean;
   /** Why "Giảm 10%" is off (e.g. already the lightest step), shown under it. */
   reduceNote?: string | null;
   onPick: (level: number) => void;
+  onKind: (kind: PainKind) => void;
   onSwap: () => void;
   onReduce: () => void;
   onClose: () => void;
 }) {
   // Red during a set is pain above 5, the same line the pain.light card draws.
   const red = value !== null && painLight(value, null, false) === "red";
+  const swap = (
+    <Button rounded large onClick={onSwap}>
+      Đổi bài
+    </Button>
+  );
+  const reduce = (
+    <>
+      <Button rounded large clear disabled={!canReduce} onClick={onReduce}>
+        Giảm 10%
+      </Button>
+      {!canReduce && reduceNote && <p className="t-sub text-text-2">{reduceNote}</p>}
+    </>
+  );
   return (
     <ModalSheet label="Đau ở mức nào? (0–10)" onClose={onClose}>
       <SheetTitle onClose={onClose}>Đau ở mức nào? (0–10)</SheetTitle>
       <Block>
         <p className="mb-3 t-sub text-text-2">0 là không đau, 10 là đau nhất.</p>
         <ScalePicker legend="Mức đau" from={0} to={10} value={value} onPick={onPick} />
-        {red && (
-          <div className="mt-4 space-y-2">
-            <p className="font-semibold">Nên đổi bài hoặc giảm tạ</p>
-            <Button rounded large onClick={onSwap}>
-              Đổi bài
-            </Button>
-            <Button rounded large clear disabled={!canReduce} onClick={onReduce}>
-              Giảm 10%
-            </Button>
-            {!canReduce && reduceNote && <p className="t-sub text-text-2">{reduceNote}</p>}
-          </div>
-        )}
       </Block>
+      {value !== null && value > 0 && (
+        <>
+          <Choice
+            legend="Đau này mới hay đã lâu?"
+            name="pain-kind"
+            options={KINDS}
+            value={kind}
+            onChange={onKind}
+          />
+          <Block>
+            <p className="t-sub text-text-2">
+              Đau mới: mới chấn thương, sưng, đau tăng dần, tê hay yếu, hoặc đau nhói.
+            </p>
+            {kind === "acute" && (
+              <div className="mt-4 space-y-2">
+                <p className="font-semibold">Dừng bài này, đổi sang bài không đè lên chỗ đau</p>
+                <p className="t-sub">
+                  Nên đi khám bác sĩ hoặc chuyên viên vật lý trị liệu. Các buổi sau Forge chọn bài
+                  không dùng chính nhóm cơ này trong 7 ngày.
+                </p>
+                {swap}
+              </div>
+            )}
+            {kind === "chronic" && (
+              <div className="mt-4 space-y-2">
+                <p className="font-semibold">Không cần bỏ bài, chỉ cần nhẹ đi</p>
+                <p className="t-sub">
+                  Giảm tạ, làm biên độ ngắn hơn hoặc đổi kiểu bài, sao cho đau ở mức chịu được và về
+                  mức thường trong khoảng 24 giờ.
+                </p>
+                {reduce}
+                {swap}
+              </div>
+            )}
+            {kind === null && red && (
+              <div className="mt-4 space-y-2">
+                <p className="font-semibold">Nên đổi bài hoặc giảm tạ</p>
+                {swap}
+                {reduce}
+              </div>
+            )}
+          </Block>
+        </>
+      )}
     </ModalSheet>
   );
 }

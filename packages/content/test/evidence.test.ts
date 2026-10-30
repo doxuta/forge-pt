@@ -354,7 +354,7 @@ it("has param-free cards for the Part 4 habit rules", () => {
 
 it("drops the Part 3 readiness rule and splits the skipped-muscle card", () => {
   expect(ALL_RULE_IDS).not.toContain("readiness.adjusted");
-  expect(ALL_RULE_IDS).toHaveLength(43);
+  expect(ALL_RULE_IDS).toHaveLength(44);
   // A card stored in an old session or in Dexie still opens, under the generic title.
   expect(explain({ ruleId: "readiness.adjusted" as RuleId }).titleVi).toBe("Quy tắc của Forge");
   const skip = explain({ ruleId: "pain.skip_muscle", params: { muscle: "chest" } });
@@ -382,4 +382,23 @@ it("drops the Part 3 readiness rule and splits the skipped-muscle card", () => {
     [SILBERNAGEL, "17307888"],
   ] as const)
     expect(source.pmid, source.citation).toBe(pmid);
+});
+
+it("PAIN: explains long-standing pain from Smith 2017 and marks the 24-hour rule as practice", () => {
+  const card = CARDS.find((c) => c.ruleId === "pain.chronic")!;
+  expect(card.sources.find((s) => s.doi)).toMatchObject({
+    doi: "10.1136/bjsports-2016-097383",
+    pmid: "28596288",
+  });
+  const policy = card.sources.find((s) => s.strength === "heuristic")!;
+  expect(policy.citation).toMatch(/24 giờ[^;]*thực hành/u);
+  const c = explain({ ruleId: "pain.chronic", params: { pain: 7 } });
+  expect(c.bodyVi).toContain("7/10");
+  expect(`${c.bodyVi} ${c.detailVi}`).toMatch(/giảm tạ|nhẹ đi/u);
+  expect(`${c.bodyVi} ${c.detailVi}`).toContain("biên độ");
+  expect(c.detailVi).toMatch(/24 giờ[^.]*kinh nghiệm thực hành/u);
+  // Acute pain stays on the skip card, with the advice to see a doctor or physio.
+  const skip = explain({ ruleId: "pain.skip_muscle", params: { muscle: "chest" } }).bodyVi;
+  expect(skip).toMatch(/đau mới/u);
+  expect(skip).toMatch(/bác sĩ|vật lý trị liệu/u);
 });

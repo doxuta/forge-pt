@@ -1,5 +1,5 @@
 import { DELOAD, DELOAD_EVERY_WEEKS, STALL } from "./constants.ts";
-import type { Goal, Level, PlannedSession } from "./domain.ts";
+import type { Goal, Level, PlannedSession, SetLog } from "./domain.ts";
 
 const DAY_MS = 86_400_000;
 
@@ -112,6 +112,21 @@ export function breakAdjustment(daysSinceLast: number): {
   if (daysSinceLast >= 14)
     return { loadFactor: 0.9, volumeFactor: 1, rirDelta: 1, weeks: 1, restartNovice };
   return { loadFactor: 1, volumeFactor: 1, rirDelta: 0, weeks: 0, restartNovice };
+}
+
+/** Unanswered pain flags the muscles from this level up: the red light (above 5). */
+const PAIN_FLAG_MIN = 6;
+
+/**
+ * Whether a logged pain flags the exercise's primary muscles for 7 days, so the builder avoids them.
+ * Acute pain (new injury, swelling, rising, numbness or weakness, sharp) does at any level; long-standing
+ * stable pain never does: progression lightens the lift instead (Smith 2017, BJSM). Unanswered keeps
+ * the old red rule.
+ */
+export function painFlagsMuscles(log: Pick<SetLog, "pain" | "painKind">): boolean {
+  const pain = log.pain ?? 0;
+  if (log.painKind === "chronic") return false;
+  return log.painKind === "acute" ? pain > 0 : pain >= PAIN_FLAG_MIN;
 }
 
 /** Pain traffic light on a 0–10 scale; pain worse the next morning or rising week over week is red. */

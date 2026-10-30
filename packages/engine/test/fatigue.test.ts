@@ -5,6 +5,7 @@ import {
   breakAdjustment,
   deloadDue,
   detectStall,
+  painFlagsMuscles,
   painLight,
   stallAction,
 } from "../src/index.ts";
@@ -188,6 +189,19 @@ describe("fatigue rules", () => {
     expect(breakAdjustment(28)).toMatchObject({ loadFactor: 0.8, volumeFactor: 0.7, weeks: 2 });
     expect(breakAdjustment(90).restartNovice).toBe(true);
     expect(breakAdjustment(89).restartNovice).toBe(false);
+  });
+
+  it("PAIN: acute pain at any level flags the muscles, long-standing pain never does", () => {
+    const flags = (pain: number | null, painKind?: "acute" | "chronic" | null) =>
+      painFlagsMuscles({ pain, painKind });
+    expect([flags(1, "acute"), flags(0, "acute"), flags(null, "acute")]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect([flags(10, "chronic"), flags(6, "chronic")]).toEqual([false, false]);
+    // Unanswered (or logged before the question): the old rule, red pain above 5.
+    expect([flags(5, null), flags(6, null), flags(6)]).toEqual([false, true, true]);
   });
 
   it("applies the pain traffic light", () => {
