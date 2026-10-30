@@ -15,9 +15,11 @@ export function PainSheet({
   kind,
   canReduce,
   reduceNote = null,
+  canSwap,
   onPick,
   onKind,
   onSwap,
+  onSkip,
   onReduce,
   onClose,
 }: {
@@ -27,9 +29,13 @@ export function PainSheet({
   canReduce: boolean;
   /** Why "Giảm 10%" is off (e.g. already the lightest step), shown under it. */
   reduceNote?: string | null;
+  /** False when no swap is left that spares the painful muscles (new pain filters them out). */
+  canSwap: boolean;
   onPick: (level: number) => void;
   onKind: (kind: PainKind) => void;
   onSwap: () => void;
+  /** Drops the exercise: its open sets stay unlogged. */
+  onSkip: () => void;
   onReduce: () => void;
   onClose: () => void;
 }) {
@@ -77,7 +83,14 @@ export function PainSheet({
                   Nên đi khám bác sĩ hoặc chuyên viên vật lý trị liệu. Các buổi sau Forge chọn bài
                   không dùng chính nhóm cơ này trong 7 ngày.
                 </p>
-                {swap}
+                {canSwap ? (
+                  swap
+                ) : (
+                  <p className="t-sub">Không còn bài thay nào tránh được chỗ đau này.</p>
+                )}
+                <Button rounded large clear={canSwap} onClick={onSkip}>
+                  Bỏ bài này
+                </Button>
               </div>
             )}
             {kind === "chronic" && (

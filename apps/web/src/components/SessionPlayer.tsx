@@ -6,6 +6,7 @@ import {
   type Exercise,
   formatNumberVi as formatKg,
   isNewRecord,
+  type Muscle,
   parseKg,
   type Reason,
   roundToIncrement,
@@ -35,7 +36,9 @@ import {
   firstOpen,
   type ItemView,
   itemDone,
+  loadsAny,
   logOf,
+  painAvoid,
   type SetRef,
   SWAP_TARGET_RIR,
   setKey,
@@ -126,6 +129,12 @@ function painReport(cur: ActiveSession, at: SetRef | null): SyncOp | null {
   };
 }
 
+/** Why "Giảm 10%" cut the load: the long-standing-pain card for that answer, else the pain light. */
+function painReason(cur: ActiveSession): Reason {
+  const ruleId = cur.pendingPainKind === "chronic" ? "pain.chronic" : "pain.light";
+  return cur.pendingPain === null ? { ruleId } : { ruleId, params: { pain: cur.pendingPain } };
+}
+
 /**
  * What an item can be swapped to: its substitutes, minus any exercise another item now uses, and
  * the planned exercise again once it was swapped away (picking it undoes the swap).
@@ -140,10 +149,13 @@ function swapChoices(a: ActiveSession, view: ItemView): Exercise[] {
     view.swappedFrom === null
       ? view.item.substitutes
       : [view.swappedFrom, ...view.item.substitutes];
+  // New pain: nothing that loads the same muscles is offered (a swap onto them is no swap).
+  const avoid = painAvoid(a, view);
   return ids
     .filter((id) => id !== view.exerciseId && !inUse.has(id))
     .map((id) => exerciseById(id))
-    .filter((ex) => ex !== undefined);
+    .filter((ex) => ex !== undefined)
+    .filter((ex) => !loadsAny(ex, avoid));
 }
 
 /**
@@ -412,6 +424,7 @@ export function SessionPlayer({
         const { itemKey: _, ...sent } = log;
         op = { op: "set.log", ...sent };
         const logs = [...cur.logs, log];
+        const painMuscles = painAvoid(cur, view);
         // Autoregulate the next set from the planned target RIR (it already holds deload,
         // return from a break and swap calibration), unless the user set that load by hand.
         const nextLoads = adjustAfter(cur, view, target.index, log);
@@ -431,6 +444,7 @@ export function SessionPlayer({
           nextLoads,
           pendingPain: null,
           pendingPainKind: null,
+          ...(painMuscles.length > 0 && { painMuscles }),
           restStartedAt: live ? Date.now() : cur.restStartedAt,
           ...(newRecords && { newRecords }),
         };
@@ -554,6 +568,7 @@ export function SessionPlayer({
       (cur) => {
         // Pain felt on the exercise being replaced is logged on it now, never on the new one.
         report = painReport(cur, target);
+        const painMuscles = painAvoid(cur, viewOf(cur, viewView.item));
         const swaps = { ...cur.swaps, [itemKey]: exerciseId };
         // Back to the planned exercise: no swap at all, so its planned loads return.
         if (exerciseId === plannedId) delete swaps[itemKey];
@@ -562,6 +577,7 @@ export function SessionPlayer({
           swaps,
           pendingPain: null,
           pendingPainKind: null,
+          ...(painMuscles.length > 0 && { painMuscles }),
           // The old exercise's adjusted loads must not carry over to the new one.
           nextLoads: Object.fromEntries(
             Object.entries(cur.nextLoads).filter(([k]) => !k.startsWith(`${itemKey}:`)),
@@ -570,6 +586,33 @@ export function SessionPlayer({
       },
       (next) => (report ? queued(report)(next) : keep(next)),
     );
+  }
+
+  /**
+   * New pain and nothing to swap to: the exercise is dropped (ticked done, its open sets stay
+   * unlogged) and the pain is logged on it now. Back to the overview.
+   */
+  async function onSkip() {
+    if (!viewView) return;
+    const target = open ?? firstOfItem;
+    const { itemKey } = viewView.item;
+    setSheet(null);
+    let report: SyncOp | null = null;
+    const saved = await update(
+      (cur) => {
+        report = painReport(cur, target);
+        const painMuscles = painAvoid(cur, viewOf(cur, viewView.item));
+        return {
+          ...cur,
+          ticks: { ...cur.ticks, [itemKey]: true },
+          pendingPain: null,
+          pendingPainKind: null,
+          ...(painMuscles.length > 0 && { painMuscles }),
+        };
+      },
+      (next) => (report ? queued(report)(next) : keep(next)),
+    );
+    if (saved) onBai(undefined);
   }
 
   const reduceFrom = kg ?? suggested;
@@ -599,10 +642,7 @@ export function SessionPlayer({
             from: reduceFrom,
             manual: false,
             // Pain lowered it, not autoregulation: the sheet explains the pain light.
-            reason:
-              cur.pendingPain === null
-                ? { ruleId: "pain.light" }
-                : { ruleId: "pain.light", params: { pain: cur.pendingPain } },
+            reason: painReason(cur),
           },
         },
       }),
@@ -712,7 +752,9 @@ export function SessionPlayer({
           canReduce={canReduce}
           reduceNote={reduceNote}
           onPick={(level) => void update((cur) => ({ ...cur, pendingPain: level }), keep)}
+          canSwap={swapOptions.length > 0}
           onSwap={() => setSheet("swap")}
+          onSkip={onSkip}
           onReduce={onReduce}
           onClose={() => setSheet(null)}
         />
@@ -875,6 +917,7 @@ export function SessionPlayer({
                   a={a}
                   item={item}
                   editable={editable}
+                  avoid={painAvoid(a, null)}
                   onOpen={() => go(item.itemKey)}
                   onTick={() => toggleTick(item.itemKey)}
                 />
@@ -940,12 +983,15 @@ function ExerciseRow({
   a,
   item,
   editable,
+  avoid,
   onOpen,
   onTick,
 }: {
   a: ActiveSession;
   item: ActiveSession["plan"]["exercises"][number];
   editable: boolean;
+  /** Muscles with new pain this session; a not-done exercise loading them is marked. */
+  avoid: Muscle[];
   onOpen: () => void;
   onTick: () => void;
 }) {
@@ -983,6 +1029,11 @@ function ExerciseRow({
         <span className="min-w-0 flex-1">
           <span className="block t-body">{name}</span>
           <span className="block t-sub text-text-2 num">{plannedLine(a, view)}</span>
+          {!done && loadsAny(view.ex, avoid) && (
+            <span className="block t-sub text-text-2">
+              Cùng nhóm cơ với chỗ đau mới, nên bỏ qua
+            </span>
+          )}
         </span>
         {!done && logged > 0 && (
           <span className="shrink-0 t-foot text-text-2 num">{`${logged}/${item.sets.length}`}</span>

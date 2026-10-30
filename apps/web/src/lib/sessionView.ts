@@ -1,6 +1,7 @@
 import { exerciseById } from "@forge/content";
 import type {
   Exercise,
+  Muscle,
   PlannedExercise,
   PlannedSet,
   SessionDetail,
@@ -53,6 +54,20 @@ export function viewOf(a: ActiveSession, item: PlannedExercise): ItemView {
             },
   };
 }
+
+/**
+ * Muscles to keep away from: those of earlier new pain this session, plus the exercise being
+ * reported now when the pending pain is new (acute) and above 0.
+ */
+export function painAvoid(a: ActiveSession, view: ItemView | null): Muscle[] {
+  const now =
+    a.pendingPainKind === "acute" && (a.pendingPain ?? 0) > 0 ? (view?.ex?.primary ?? []) : [];
+  return [...new Set([...(a.painMuscles ?? []), ...now])];
+}
+
+/** True when the exercise loads any of `muscles` as a primary mover. */
+export const loadsAny = (ex: Exercise | undefined, muscles: Muscle[]) =>
+  muscles.length > 0 && !!ex?.primary.some((m) => muscles.includes(m));
 
 export const setKey = (itemKey: string, i: number) => `${itemKey}:${i}`;
 
