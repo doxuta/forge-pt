@@ -54,6 +54,8 @@ export function stallAction(x: {
 }): StallAction | null {
   if (!detectStall(x.points, x.adherence)) return null;
   if (x.goal !== "lose") return x.lastStep === "reduce" ? "swap" : "reduce";
+  // A cut needs earlier points to measure a drop against; with none, nothing is judged yet.
+  if (x.points.length <= STALL.minExposures) return null;
   const sorted = [...x.points].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
   const ref = median(sorted.slice(0, -STALL.minExposures).map((p) => p.e1rm));
   const dropped = sorted

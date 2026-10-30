@@ -251,6 +251,9 @@ describe("stallAction", () => {
       "keep",
     );
     expect(stallAction({ goal: "lose", points: DROP, adherence: 0.7, lastStep: null })).toBeNull();
+    // three points over 14+ days is a stall, but a cut has no earlier median to judge a drop against
+    const three = [DROP[0]!, DROP[2]!, DROP[3]!];
+    expect(stallAction({ goal: "lose", points: three, adherence: 0.9, lastStep: null })).toBeNull();
   });
 
   it("keeps the Part 1 ladder for gain and recomp", () => {
