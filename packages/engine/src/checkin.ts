@@ -7,6 +7,7 @@ import {
   type EnergyContext,
   effectiveRate,
   initialTarget,
+  loseAtLowBmi,
   type Macros,
   macroTargets,
   maintenancePrior,
@@ -453,7 +454,11 @@ export function targetsView(x: {
     : undoneTail
       ? tail.status
       : latest.status;
-  const macros = macroTargets(targetKcal, rowCtx);
+  // The row's weight drives the estimate; but a lose goal under BMI 20 on the current weight is
+  // held at maintenance (the clamp above), so its rate and protein read the current weight too
+  // and never describe a deficit the target no longer has.
+  const heldCtx = loseAtLowBmi(ctx) ? ctx : rowCtx;
+  const macros = macroTargets(targetKcal, heldCtx);
 
   const changeRow =
     !reclamped &&
@@ -479,8 +484,8 @@ export function targetsView(x: {
     .some((r) => r.status === "adjusted" || r.status === "on_track");
   const warnings = targetWarnings(records, ctx);
 
-  const r = effectiveRate(rowCtx);
-  const b = balanceKcal(r, rowCtx.weightKg);
+  const r = effectiveRate(heldCtx);
+  const b = balanceKcal(r, heldCtx.weightKg);
   const direction = (v: number) => (v < 0 ? "giảm" : "tăng");
   const reasons: Reason[] = [
     {
@@ -501,7 +506,7 @@ export function targetsView(x: {
           params: {
             direction: direction(r),
             ratePct: round2(Math.abs(r)),
-            kgPerWeek: round2((Math.abs(r) * rowCtx.weightKg) / 100),
+            kgPerWeek: round2((Math.abs(r) * heldCtx.weightKg) / 100),
             eat: r < 0 ? "ít hơn" : "nhiều hơn",
             balance: Math.round(Math.abs(b)),
           },

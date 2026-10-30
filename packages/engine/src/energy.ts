@@ -130,7 +130,8 @@ export function bmiBand(value: number): BmiBand {
 
 const rawBmi = (ctx: EnergyContext) => bmi(ctx.weightKg, ctx.heightCm);
 // Under BMI 20 (low or underweight) a lose goal is held at maintenance.
-const loseAtLowBmi = (ctx: EnergyContext) => ctx.goal === "lose" && rawBmi(ctx) < ENERGY.lowBmi;
+export const loseAtLowBmi = (ctx: EnergyContext) =>
+  ctx.goal === "lose" && rawBmi(ctx) < ENERGY.lowBmi;
 
 /**
  * Lean := BMI < 23 and waist-to-height ratio < 0.47 (Part 2 has no body-fat estimate). An unknown

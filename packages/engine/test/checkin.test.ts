@@ -671,6 +671,27 @@ it("counts E as learned only after a live full weekly evaluation", () => {
     learnedMaintenance([...rs, goalChangeRecord(rs, { ...A, goal: "recomp" }, "2026-11-25")]),
   ).toBe(true);
 });
+it("describes no deficit once the weight falls under BMI 20 after the row was written", () => {
+  const tall: EnergyContext = { ...A, heightCm: 172, weightKg: 60 }; // BMI 20.28: a real cut
+  const start = startRecord(tall, DAY0);
+  expect(start.targetKcal).toBeLessThan(start.maintenanceKcal);
+  const rate = (v: ReturnType<typeof targetsView>) =>
+    v.reasons.find((r) => r.ruleId === "energy.rate")?.params;
+  const before = targetsView({ records: [start], ctx: tall, today: DAY0 });
+  expect(rate(before)).toMatchObject({ direction: "giảm", eat: "ít hơn" });
+  expect(before.macros.proteinGPerKg).toBeGreaterThan(1.6);
+
+  // Mid-week the average crosses BMI 20 (59 kg = 19.94): the target is held at maintenance, and
+  // the rate and protein lines say the same, not "giảm 0,5%" and the deficit protein.
+  const v = targetsView({ records: [start], ctx: { ...tall, weightKg: 59 }, today: DAY0 });
+  expect(v.targetKcal).toBe(Math.round(v.maintenanceKcal / 10) * 10); // maintenance, to 10 kcal
+  expect(v.warnings).toEqual(["lean_cut"]);
+  expect(rate(v)).toBeUndefined();
+  expect(v.macros.proteinGPerKg).toBe(1.6);
+  expect(v.reasons.find((r) => r.ruleId === "protein.target")?.params).toMatchObject({
+    gPerKg: 1.6,
+  });
+});
 it("builds today's view with reasons in order", () => {
   const v = targetsView({ records: [startRecord(A, DAY0)], ctx: A, today: DAY0 });
   expect(v).toMatchObject({
