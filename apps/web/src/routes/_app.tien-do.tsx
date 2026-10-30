@@ -4,6 +4,7 @@ import {
   type BmiBand,
   daysBetween,
   E1RM_GAIN_PCT_4W,
+  type FoodDay,
   formatNumberVi,
   localDate,
   type ProgressLift,
@@ -24,6 +25,7 @@ import { WhySheet } from "../components/WhySheet.tsx";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
+import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
 
 export const progressQueryOptions = queryOptions({
@@ -98,6 +100,12 @@ function Progress() {
                 Tìm hiểu thêm về cân nặng trung bình
               </LinkRow>
             )}
+          </Section>
+          {/* What was eaten is not a body number, so "Ẩn số" leaves it shown. */}
+          <Section id="tien-do-an-uong" title="Ăn uống từng ngày">
+            <div className={CARD}>
+              <FoodDays days={data.foodDays} />
+            </div>
           </Section>
           <Section id="tien-do-co-the" title="Chỉ số cơ thể">
             <div className={CARD}>
@@ -482,5 +490,115 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
         </p>
       )}
     </div>
+  );
+}
+
+/** "Đủ" calories: within this share of the day's target either way. A Forge choice. */
+export const KCAL_BAND = 0.1;
+/** Protein counts as "đủ" from this share of the target up; more is never flagged. */
+export const PROTEIN_OK = 0.9;
+
+type Mark = { dot: string; word: string };
+const MARK = {
+  low: { dot: "bg-zone-low", word: "thiếu" },
+  ok: { dot: "bg-zone-ok", word: "đủ" },
+  high: { dot: "bg-zone-watch", word: "dư" },
+} satisfies Record<string, Mark>;
+
+export function kcalMark(kcal: number, target: number): Mark {
+  if (kcal < target * (1 - KCAL_BAND)) return MARK.low;
+  return kcal > target * (1 + KCAL_BAND) ? MARK.high : MARK.ok;
+}
+export const proteinMark = (g: number, target: number): Mark =>
+  g < target * PROTEIN_OK ? MARK.low : MARK.ok;
+
+const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+const dayLabel = (day: string, today: string) =>
+  day === today ? "Hôm nay" : `${WEEKDAY[new Date(`${day}T00:00:00Z`).getUTCDay()]} ${ddmm(day)}`;
+
+/** One figure of a row: "2.390 / 2.580", with the mark after a finished day. */
+function Cell({
+  value,
+  target,
+  unit,
+  mark,
+}: {
+  value: number;
+  target: number;
+  unit: string;
+  mark: Mark | null;
+}) {
+  return (
+    <span className="flex flex-col items-end">
+      <span className="t-sub text-text tabular-nums">
+        {numberVi(value)}
+        <span className="text-text-2">{` / ${numberVi(target)}${unit}`}</span>
+      </span>
+      {mark && (
+        <span className="flex items-center gap-1.5 t-foot text-text-2">
+          <span aria-hidden className={`size-2 rounded-full ${mark.dot}`} />
+          {mark.word}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * "Ăn uống từng ngày": what each of the last 14 days logged against that day's targets. A day
+ * with nothing logged says so instead of showing 0; today is not judged while it is still going.
+ */
+export function FoodDays({ days }: { days: FoodDay[] }) {
+  const today = localDate(new Date());
+  const done = days.filter((d) => d.day !== today && d.kcal !== null);
+  const avg = (pick: (d: FoodDay) => number) =>
+    Math.round(done.reduce((sum, d) => sum + pick(d), 0) / done.length);
+  if (days.every((d) => d.kcal === null))
+    return <p className="t-sub">Ghi món ăn ở Hôm nay để thấy mỗi ngày bạn ăn bao nhiêu.</p>;
+  return (
+    <>
+      <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 t-foot text-text-2">
+        <span>Ngày</span>
+        <span className="text-right">Calo (kcal)</span>
+        <span className="text-right">Đạm</span>
+      </div>
+      <ul className="mt-1 divide-y divide-separator">
+        {days.map((d) => (
+          <li
+            key={d.day}
+            className="grid min-h-11 grid-cols-[1fr_auto_auto] items-center gap-x-4 py-2"
+          >
+            <span className="t-sub text-text">{dayLabel(d.day, today)}</span>
+            {d.kcal === null || d.proteinG === null ? (
+              <span className="col-span-2 text-right t-sub text-text-2">Chưa ghi</span>
+            ) : (
+              <>
+                <Cell
+                  value={d.kcal}
+                  target={d.targetKcal}
+                  unit=""
+                  mark={d.day === today ? null : kcalMark(d.kcal, d.targetKcal)}
+                />
+                <Cell
+                  value={Math.round(d.proteinG)}
+                  target={d.targetProteinG}
+                  unit=" g"
+                  mark={d.day === today ? null : proteinMark(d.proteinG, d.targetProteinG)}
+                />
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      {done.length > 0 && (
+        <p className="mt-3 t-sub">
+          {`Trung bình ${done.length} ngày đã ghi (không tính hôm nay): ${numberVi(avg((d) => d.kcal ?? 0))} kcal và ${numberVi(avg((d) => d.proteinG ?? 0))} g đạm mỗi ngày.`}
+        </p>
+      )}
+      <p className="mt-2 t-foot text-text-2">
+        {`Số sau dấu / là chỉ tiêu của ngày đó. Calo "đủ" khi lệch chỉ tiêu không quá ${KCAL_BAND * 100}%; đạm "đủ" từ ${PROTEIN_OK * 100}% chỉ tiêu trở lên. Ngày "Chưa ghi" không tính là ăn 0 kcal.`}
+        {days.some((d) => d.approx) && " Có món là số ước lượng."}
+      </p>
+    </>
   );
 }

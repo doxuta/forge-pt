@@ -1,5 +1,6 @@
 import { exerciseById } from "@forge/content";
 import {
+  foodLogItems,
   profiles,
   programs,
   sessions,
@@ -18,6 +19,8 @@ import {
   currentWeight,
   E1RM_GAIN_PCT_4W,
   e1rmPoints,
+  type FoodDay,
+  foodTotals,
   formatNumberVi,
   type HabitStatus,
   latestWaist,
@@ -35,17 +38,67 @@ import {
   weekStreak,
   weightTrend,
 } from "@forge/engine";
-import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
-import { loadTargets } from "../nutrition/targets.ts";
+import { loadTargets, targetsOn } from "../nutrition/targets.ts";
 import { loadEngineInputs } from "../training/assemble.ts";
 import { loadHabit } from "../training/habit.ts";
 
 const WINDOW_DAYS = 84;
+/** "Ăn từng ngày": two weeks, today included. */
+const FOOD_DAYS = 14;
+
+/** Each of the last FOOD_DAYS days that had a target, newest first; today reads Hôm nay's own numbers. */
+async function foodDaysFor(
+  db: AppDeps["db"],
+  userId: string,
+  at: Date,
+  today: { day: string; kcal: number; proteinG: number },
+): Promise<FoodDay[]> {
+  const days = Array.from({ length: FOOD_DAYS }, (_, i) => addDays(today.day, -i));
+  const oldest = days[days.length - 1];
+  const [rows, targets] = await Promise.all([
+    db
+      .select({
+        day: foodLogItems.day,
+        kcal: foodLogItems.kcal,
+        proteinG: foodLogItems.proteinG,
+        fatG: foodLogItems.fatG,
+        carbG: foodLogItems.carbG,
+        estimate: foodLogItems.estimate,
+      })
+      .from(foodLogItems)
+      .where(
+        and(
+          eq(foodLogItems.userId, userId),
+          isNull(foodLogItems.deletedAt),
+          gte(foodLogItems.day, oldest),
+        ),
+      ),
+    targetsOn(db, userId, at, days),
+  ]);
+  targets.set(today.day, { kcal: today.kcal, proteinG: today.proteinG });
+  return days.flatMap((day) => {
+    const target = targets.get(day);
+    if (!target) return [];
+    const items = rows.filter((r) => r.day === day);
+    const totals = items.length > 0 ? foodTotals(items) : null;
+    return [
+      {
+        day,
+        kcal: totals?.kcal ?? null,
+        proteinG: totals?.proteinG ?? null,
+        approx: totals?.approx ?? false,
+        targetKcal: target.kcal,
+        targetProteinG: target.proteinG,
+      },
+    ];
+  });
+}
 
 /** GET /api/stats. `habit` is null without an active program. */
 export type Stats = WeekStreak & {
@@ -155,6 +208,11 @@ export function progressRoutes(deps: AppDeps) {
       const waistCm = latestWaist(waist, profile.waistCm);
       const whtr = waistCm !== null ? round2(waistCm / profile.heightCm) : null;
       const lifts = await liftsFor(db, userId, at, from);
+      const foodDays = await foodDaysFor(db, userId, at, {
+        day: targets.day,
+        kcal: targets.targetKcal,
+        proteinG: targets.macros.proteinG,
+      });
 
       const reasons: Reason[] = [];
       const trendReason = targets.reasons.find((r) => r.ruleId === "weight.trend");
@@ -210,6 +268,7 @@ export function progressRoutes(deps: AppDeps) {
         },
         waist,
         lifts,
+        foodDays,
         level: profile.level,
         goal: profile.goal,
         ratePctPerWeek: profile.ratePctPerWeek,

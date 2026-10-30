@@ -281,6 +281,85 @@ const ruleIds = (v: ProgressView) => v.reasons.map((r: Reason) => r.ruleId);
 const reasonOf = (v: ProgressView, ruleId: string) => v.reasons.find((r) => r.ruleId === ruleId);
 
 describe("GET /api/progress", () => {
+  it("keeps an earlier day's own target after a goal change", async () => {
+    const env = await setupApp(new Date("2026-11-02T12:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A); // lose
+    const monday = (await progress(u)).foodDays[0];
+    env.clock.now = new Date("2026-11-04T01:00:00Z");
+    expect((await u.put("/api/profile", { ...USER_A, goal: "gain" })).status).toBe(200);
+    const v = await progress(u);
+    const wednesday = v.foodDays[0];
+    expect(wednesday.day).toBe("2026-11-04");
+    expect(wednesday.targetKcal).toBeGreaterThan(monday.targetKcal);
+    expect(v.foodDays.map((d) => [d.day, d.targetKcal])).toEqual([
+      ["2026-11-04", wednesday.targetKcal],
+      ["2026-11-03", monday.targetKcal],
+      ["2026-11-02", monday.targetKcal],
+    ]);
+  });
+
+  it("lists each day's food against that day's targets, newest first, from the first target", async () => {
+    const env = await setupApp(new Date("2026-11-02T12:00:00Z")); // Mon 19:00 +07
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    const line = (kcal: number, proteinG: number, at: string) => ({
+      op: "food.log",
+      id: crypto.randomUUID(),
+      loggedAt: at,
+      day: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(at)),
+      foodId: null,
+      name: "Cơm nhà",
+      size: null,
+      quantity: 1,
+      kcal,
+      proteinG,
+    });
+    const first = await progress(u); // writes the start row (effective 2026-11-02)
+    const target = {
+      kcal: first.foodDays[0].targetKcal,
+      proteinG: first.foodDays[0].targetProteinG,
+    };
+    const sync = async (ops: unknown[]) => {
+      const res = await u.post("/api/sync", { ops });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ rejected: [] });
+    };
+    await sync([
+      line(600, 30.4, "2026-11-02T04:00:00.000Z"),
+      line(500, 20, "2026-11-02T11:00:00.000Z"),
+    ]);
+    env.clock.now = new Date("2026-11-04T01:00:00Z"); // Wed: Tue has no log
+    await sync([line(400, 15, "2026-11-04T00:30:00.000Z")]);
+    const v = await progress(u);
+    expect(v.foodDays).toEqual([
+      {
+        day: "2026-11-04",
+        kcal: 400,
+        proteinG: 15,
+        approx: false,
+        targetKcal: target.kcal,
+        targetProteinG: target.proteinG,
+      },
+      {
+        day: "2026-11-03",
+        kcal: null,
+        proteinG: null,
+        approx: false,
+        targetKcal: target.kcal,
+        targetProteinG: target.proteinG,
+      },
+      {
+        day: "2026-11-02",
+        kcal: 1100,
+        proteinG: 50.4,
+        approx: false,
+        targetKcal: target.kcal,
+        targetProteinG: target.proteinG,
+      },
+    ]);
+  });
+
   it("answers 401 without a session", async () => {
     const env = await setupApp(NOW);
     expect((await env.app.request("/api/progress")).status).toBe(401);

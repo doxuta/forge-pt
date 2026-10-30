@@ -54,6 +54,19 @@ export interface ProgressLift {
   reason: Reason;
 }
 
+/**
+ * One day of food logs against the targets in force that day. kcal and proteinG are null when
+ * nothing was logged: no log is not "ate nothing". approx: an estimated line is in the sum.
+ */
+export interface FoodDay {
+  day: string;
+  kcal: number | null;
+  proteinG: number | null;
+  approx: boolean;
+  targetKcal: number;
+  targetProteinG: number;
+}
+
 export interface ProgressView {
   weighIns: WeighIn[];
   /** The average weight; a point with `restart` starts a new line (a confirmed jump). */
@@ -74,6 +87,8 @@ export interface ProgressView {
   };
   waist: WaistLog[]; // every waist log, oldest first
   lifts: ProgressLift[];
+  /** "Ăn từng ngày": the last 14 days since the targets started, newest first. */
+  foodDays: FoodDay[];
   level: Level;
   goal: Goal;
   ratePctPerWeek: number;

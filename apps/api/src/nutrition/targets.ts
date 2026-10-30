@@ -245,6 +245,29 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
 }
 
 /**
+ * The kcal and protein targets in force on each of `days`, as Hôm nay showed them on that day:
+ * the rows that had taken effect by then, read with today's body. Days before the first row are
+ * left out. Read-only: call loadTargets first so this week's row exists.
+ */
+export async function targetsOn(
+  db: DbOrTx,
+  userId: string,
+  now: Date,
+  days: readonly string[],
+): Promise<Map<string, { kcal: number; proteinG: number }>> {
+  const s = await readState(db, userId, now);
+  const records = s.rows.map(toRecord);
+  const out = new Map<string, { kcal: number; proteinG: number }>();
+  for (const day of days) {
+    const upTo = records.filter((r) => r.effectiveFrom <= day);
+    if (!upTo.some((r) => !r.undone)) continue;
+    const v = targetsView({ records: upTo, ctx: s.ctxNow, today: day });
+    out.set(day, { kcal: v.targetKcal, proteinG: v.macros.proteinG });
+  }
+  return out;
+}
+
+/**
  * Called by PUT /api/profile when sex, birth year, height or job changed, or the start weight while
  * no weigh-in counts yet (it is the formula's weight only until then), and by POST
  * /api/weigh-ins when a weigh-in is confirmed as a real jump (or such a day is edited). Until

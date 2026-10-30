@@ -19,6 +19,7 @@ const VIEW: ProgressView = {
     { day: "2026-11-20", cm: 86.5 },
   ],
   lifts: [],
+  foodDays: [],
   level: "intermediate",
   goal: "lose",
   ratePctPerWeek: 0.5,
