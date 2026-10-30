@@ -29,8 +29,9 @@ export function projectionBand(x: {
   goal: Goal;
 }): Array<{ weeks: number; low: number; mid: number; high: number }> {
   const lose = x.goal === "lose";
-  // A cut stops at BMI 20 (energy.ts), so the projection never forecasts below it.
-  const floorKg = ENERGY.lowBmi * (x.heightCm / 100) ** 2;
+  // A cut stops at BMI 20 (energy.ts), so the projection never forecasts below it; a lifter already
+  // under it is held at maintenance, so the floor is today's weight, never a climb up to BMI 20.
+  const floorKg = Math.min(x.trendKg, ENERGY.lowBmi * (x.heightCm / 100) ** 2);
   const ratePlan = (100 * 7 * (x.targetKcal - x.maintenanceKcal)) / (7700 * x.trendKg); // %/week
   return PROJECTION.weeks.map((weeks) => {
     let c = x.trendKg * (1 + ratePlan / 100) ** weeks;

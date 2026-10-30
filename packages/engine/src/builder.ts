@@ -233,7 +233,8 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       repRange = ex.repRange;
       override = [{ ruleId: "calibration.first_set" }, ...swapReasons];
     } else if (deloadReason !== null && last) {
-      loadKg = last.loadKg;
+      // A deload keeps last time's load, except the cut a long-standing pain asked for.
+      loadKg = p.reason?.ruleId === "pain.chronic" ? p.loadKg : last.loadKg;
       repRange = last.repRange;
       override = [{ ruleId: deloadReason }];
     } else if (stall === "reduce" && last && last.loadKg !== null) {

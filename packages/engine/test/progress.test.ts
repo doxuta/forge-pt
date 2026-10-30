@@ -90,6 +90,21 @@ describe("projectionBand", () => {
     expect(band.map((b) => [b.low, b.mid, b.high])).toEqual(want);
   });
 
+  it("projects a held cut under BMI 20 as flat, never as a gain up to BMI 20", () => {
+    // Owner case: 56 kg at 172 cm (BMI 18.9) choosing to lose eats at maintenance.
+    const band = projectionBand({
+      trendKg: 56,
+      targetKcal: 2300,
+      maintenanceKcal: 2300,
+      heightCm: 172,
+      goal: "lose",
+    });
+    for (const b of band) {
+      expect(b.mid).toBe(56);
+      expect(b.low).toBeLessThanOrEqual(56);
+    }
+  });
+
   it("never projects a lose path under BMI 20, where the deficit stops", () => {
     const [four] = projectionBand({
       trendKg: 52,

@@ -70,7 +70,9 @@ export function PainSheet({
             </p>
             {kind === "acute" && (
               <div className="mt-4 space-y-2">
-                <p className="font-semibold">Dừng bài này, đổi sang bài không đè lên chỗ đau</p>
+                <p className="font-semibold">
+                  Dừng bài này; nếu đổi, chọn bài không làm đau chỗ đó
+                </p>
                 <p className="t-sub">
                   Nên đi khám bác sĩ hoặc chuyên viên vật lý trị liệu. Các buổi sau Forge chọn bài
                   không dùng chính nhóm cơ này trong 7 ngày.

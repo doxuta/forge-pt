@@ -348,6 +348,22 @@ it("still reports pain.light with the pain level when progression holds after pa
   expect(bench?.sets[0].loadKg).toBe(80);
 });
 
+it("PAIN: a deload week keeps the long-standing-pain cut its card promises", () => {
+  const last = holdBench(80);
+  const chronic: LastPerformance = {
+    ...last,
+    sets: last.sets.map((x, i) => (i === 0 ? { ...x, pain: 7, painKind: "chronic" } : x)),
+  };
+  const input = base({ lastPerformance: new Map([["barbell-bench-press", chronic]]) });
+  for (const deloadReason of [null, "deload.reactive"] as const) {
+    const bench = buildSession({ ...input, deloadReason }).exercises.find(
+      (e) => e.exerciseId === "barbell-bench-press",
+    )!;
+    expect(bench.sets[0].loadKg, String(deloadReason)).toBe(70); // 80 x 0.9 = 72, down to 70
+    expect(bench.reasons).toContainEqual({ ruleId: "pain.chronic", params: { pain: 7 } });
+  }
+});
+
 it("eases a return after 30 days off", () => {
   const input = base({ lastPerformance: new Map([["barbell-bench-press", holdBench(80)]]) });
   // Without the break the hold keeps 80 kg, so the 62.5 below comes from the break alone.
