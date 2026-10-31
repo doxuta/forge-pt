@@ -166,6 +166,9 @@ export function GlassButton({
     <button
       type="button"
       className={`${GLASS_BTN} ${prominent ? "bg-tint text-white disabled:bg-fill-2 disabled:text-text-3" : "glass"} ${className}`}
+      // Keep the focus where it is: on iOS a tap that blurs a field closes the keyboard, the sheet
+      // slides down under the finger, and the click lands beside the button (a second tap needed).
+      onMouseDown={(e) => e.preventDefault()}
       {...rest}
     >
       {children}

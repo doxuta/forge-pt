@@ -447,3 +447,20 @@ it("reads steps typed with a dot, a comma or a space", async () => {
     null,
   ]);
 });
+
+it("keeps the field focused when a sheet's ✓ is pressed, so one tap saves on iOS", async () => {
+  signIn();
+  mockFetch({ "/api/me": [200, { user: OWNER }] });
+  renderAt("/");
+  await screen.findByRole("heading", { level: 1, name: "Hôm nay" });
+  const menu = await openLogMenu();
+  fireEvent.click(menu.getByRole("button", { name: "Ghi bước chân" }));
+  const sheet = await screen.findByRole("dialog", { name: "Ghi bước chân" });
+  const field = within(sheet).getByLabelText("Bước mỗi ngày");
+  expect(field).toHaveFocus();
+  fireEvent.change(field, { target: { value: "8000" } });
+  // fireEvent returns false when the handler called preventDefault: the press does not blur.
+  expect(fireEvent.mouseDown(within(sheet).getByRole("button", { name: "Lưu bước chân" }))).toBe(
+    false,
+  );
+});
