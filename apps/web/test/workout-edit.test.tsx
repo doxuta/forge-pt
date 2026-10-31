@@ -8,7 +8,7 @@ import type {
   WeekOverview,
 } from "@forge/engine";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { SetRow } from "../src/components/SetRow.tsx";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -284,6 +284,12 @@ it("keeps a finished session on the device, shows it on Hôm nay and edits it af
 });
 
 it("reopens a session finished by mistake, back to the workout screen", async () => {
+  // Midday, so "three hours ago" is still today: reopening is a same-day action. Only Date is
+  // faked; the real timers keep Dexie and the queries running.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-30T12:00:00+07:00") });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const { db, sessionId } = await openLive((id) => [logged(id, "upper_a:0", BENCH, 0, 80)]);
   await finish(db);
   // Trained for an hour, finished two hours ago.
