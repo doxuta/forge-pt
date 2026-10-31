@@ -638,6 +638,42 @@ describe("next session", () => {
   });
 });
 
+describe("after a day marked ill", () => {
+  it("eases the first session back once, and only for a sick mark after the last session", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    await seed(
+      db,
+      u.userId,
+      programId,
+      ago(clock, 4),
+      plan("upper_b", [ex("upper_b:0", "barbell-bench-press", 60, [6, 10], 2, "main")]),
+      sets("barbell-bench-press", 60, 8, 2),
+    );
+    const before = await next();
+    expect(before.plan.reasons.map((r) => r.ruleId)).not.toContain("illness.return");
+    // Marked ill yesterday (the route allows the 6 days before today).
+    const yesterday = new Date(ago(clock, 1).getTime() + 7 * HOUR).toISOString().slice(0, 10);
+    expect((await u.put("/api/day-flag", { kind: "sick", day: yesterday })).status).toBe(200);
+    const eased = await next();
+    expect(eased.plan.reasons).toContainEqual({ ruleId: "illness.return" });
+    for (const e of eased.plan.exercises)
+      for (const s of e.sets)
+        if (s.targetRir !== null) expect(s.targetRir).toBeGreaterThanOrEqual(2);
+    // A session done after the sick day: the next one is back to normal.
+    await seed(db, u.userId, programId, ago(clock, 0.1), plan(eased.slotKey));
+    expect((await next()).plan.reasons.map((r) => r.ruleId)).not.toContain("illness.return");
+  });
+
+  it("refuses a mark for a day outside today and the 6 days before", async () => {
+    const { clock, u } = await ready();
+    const day = (n: number) =>
+      new Date(ago(clock, n).getTime() + 7 * HOUR).toISOString().slice(0, 10);
+    expect((await u.put("/api/day-flag", { kind: "travel", day: day(6) })).status).toBe(200);
+    expect((await u.put("/api/day-flag", { kind: "travel", day: day(7) })).status).toBe(422);
+    expect((await u.put("/api/day-flag", { kind: "travel", day: day(-1) })).status).toBe(422);
+  });
+});
+
 describe("audit regressions (training wiring)", () => {
   it("CODE-7: every mesocycle gets the same 6 hard weeks before the scheduled deload", async () => {
     const { db, clock, u, programId, next } = await ready();

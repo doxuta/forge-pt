@@ -1,5 +1,6 @@
 import { dayFlags, profiles, sleepLogs, stepLogs, waistLogs, weighIns } from "@forge/db";
 import {
+  addDays,
   isOutlier,
   localDate,
   outlierRef,
@@ -50,7 +51,14 @@ const stepsBody = z.object({
     .min(0, stepsMessage)
     .max(100000, stepsMessage),
 });
-const flagBody = z.object({ kind: z.enum(["sick", "travel", "other"]).nullable() });
+const flagBody = z.object({
+  kind: z.enum(["sick", "travel", "other"]).nullable(),
+  // Today or one of the 6 days before; checked against the clock in the route.
+  day: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+});
 const waistBody = z.object({
   cm: z.number({ error: cmMessage }).min(10, cmMessage).max(300, cmMessage),
   confirm: z.boolean().optional(),
@@ -149,8 +157,13 @@ export function nutritionRoutes(deps: AppDeps) {
         const body = await readBody(c, flagBody);
         if (!body.ok) return body.response;
         const userId = c.var.user.id;
-        const day = localDate(now());
-        const { kind } = body.data;
+        const today = localDate(now());
+        const { kind, day = today } = body.data;
+        if (day > today || day < addDays(today, -6))
+          return c.json(
+            { error: "invalid", message: "Chỉ đánh dấu được hôm nay hoặc 6 ngày trước" },
+            422,
+          );
         if (kind === null)
           await db.delete(dayFlags).where(and(eq(dayFlags.userId, userId), eq(dayFlags.day, day)));
         else

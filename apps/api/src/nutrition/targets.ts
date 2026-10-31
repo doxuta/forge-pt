@@ -211,6 +211,9 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
   return {
     checkinWeighIns: weighInList.filter((w) => !flagged.has(w.day)),
     todayFlag: flags.find((f) => f.day === today)?.kind ?? null,
+    recentFlags: flags
+      .filter((f) => f.day >= addDays(today, -6) && f.day <= today)
+      .sort((a, b) => b.day.localeCompare(a.day)),
     today,
     m,
     weighIns: weighInList,
@@ -316,6 +319,7 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
     day: s.today,
     sportKcal: s.sportByDay.get(s.today) ?? 0,
     dayFlag: s.todayFlag,
+    recentDayFlags: s.recentFlags,
     weighIn: s.weighIns.find((w) => w.day === s.today) ?? null,
     lastWeighIn: last ?? null,
     recentWeighIns: accepted(s.weighIns).filter((w) => w.day >= monthAgo),

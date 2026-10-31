@@ -1,6 +1,7 @@
 import { EXERCISES, exerciseById } from "@forge/content";
 import {
   type Db,
+  dayFlags,
   declaredLoads,
   profiles,
   programs,
@@ -11,13 +12,17 @@ import {
   userEquipment,
 } from "@forge/db";
 import {
+  addDays,
   type BuildSessionInput,
   breakAdjustment,
+  daysBetween,
   deloadDue,
   type Exercise,
   hoursBetween,
   isPlannedSession,
   type LastPerformance,
+  localDate,
+  localMidnight,
   type Muscle,
   nextSlotKey,
   type PlannedSession,
@@ -37,6 +42,8 @@ const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
 const BREAK_MIN_DAYS = 14;
 const STALL_WINDOW_MS = 6 * WEEK_MS;
+// A sick mark older than this no longer eases the next session.
+const ILLNESS_EASE_DAYS = 14;
 const DEFAULT_TARGET_RIR = 3;
 
 type Log = SetLog & { swappedFrom: string | null };
@@ -123,6 +130,7 @@ export async function loadEngineInputs(
     sessionRows,
     logRows,
     sports,
+    sickRows,
   ] = await Promise.all([
     db.select().from(profiles).where(eq(profiles.userId, userId)),
     db
@@ -146,6 +154,12 @@ export async function loadEngineInputs(
       .where(eq(setLogs.userId, userId))
       .orderBy(asc(setLogs.completedAt), asc(setLogs.setIndex)),
     db.select().from(sportSessions).where(eq(sportSessions.userId, userId)),
+    db
+      .select({ day: dayFlags.day })
+      .from(dayFlags)
+      .where(and(eq(dayFlags.userId, userId), eq(dayFlags.kind, "sick")))
+      .orderBy(desc(dayFlags.day))
+      .limit(1),
   ]);
   if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
   if (!program) throw new HTTPException(409, { message: "Chưa có giáo án" });
@@ -190,6 +204,15 @@ export async function loadEngineInputs(
     gap && now.getTime() < gap.returnAt.getTime() + breakAdjustment(gap.days).weeks * WEEK_MS
       ? gap
       : null;
+
+  // The first session after a day marked ill is eased (a longer break's ramp wins over it).
+  const lastSick = sickRows[0]?.day ?? null;
+  const lastDone = done.at(-1);
+  const afterIllness =
+    activeBreak === null &&
+    lastSick !== null &&
+    daysBetween(lastSick, localDate(now)) <= ILLNESS_EASE_DAYS &&
+    (!lastDone || localDate(lastDone.startedAt) <= lastSick);
 
   // Session rotation and the post-sport guard.
   const heavyEnds = sports
@@ -310,6 +333,8 @@ export async function loadEngineInputs(
         // The session that acted on the last stall is not part of the next window.
         history && new Date(history.at.getTime() + 1),
         painRestart(itemKey), // the eased session itself is the first point of the new window
+        // Sets lifted while ill say little about a stall: the window starts after the last sick day.
+        lastSick === null ? null : localMidnight(addDays(lastSick, 1)),
         new Date(now.getTime() - STALL_WINDOW_MS),
       ]);
       const inWindow = done.filter((s) => s.startedAt >= from && s.startedAt <= now);
@@ -389,6 +414,7 @@ export async function loadEngineInputs(
       hoursSinceLastSport: lastHeavySportEndedAt ? hoursBetween(lastHeavySportEndedAt, now) : null,
       deloadReason,
       breakDays: activeBreak?.days ?? null,
+      afterIllness,
       moderateOnly: limits?.moderateOnly ?? false,
       stallActions: deloadReason === null ? stalls : new Map(),
     },

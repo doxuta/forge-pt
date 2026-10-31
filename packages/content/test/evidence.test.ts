@@ -354,7 +354,7 @@ it("has param-free cards for the Part 4 habit rules", () => {
 
 it("drops the Part 3 readiness rule and splits the skipped-muscle card", () => {
   expect(ALL_RULE_IDS).not.toContain("readiness.adjusted");
-  expect(ALL_RULE_IDS).toHaveLength(44);
+  expect(ALL_RULE_IDS).toHaveLength(45); // + illness.return
   // A card stored in an old session or in Dexie still opens, under the generic title.
   expect(explain({ ruleId: "readiness.adjusted" as RuleId }).titleVi).toBe("Quy tắc của Forge");
   const skip = explain({ ruleId: "pain.skip_muscle", params: { muscle: "chest" } });

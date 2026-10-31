@@ -59,6 +59,7 @@ export const ALL_RULE_IDS = [
   "deload.reactive",
   "stall.detected",
   "break.return",
+  "illness.return",
   "pain.light",
   "swap.ranked",
   "equipment.missing",

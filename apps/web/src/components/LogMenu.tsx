@@ -29,6 +29,8 @@ export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
   const saved = data ?? savedTargets();
   const weighIn = saved?.weighIn ?? null;
   const flag = saved?.dayFlag ?? null;
+  // A copy saved before recentDayFlags existed has none.
+  const flags = saved?.recentDayFlags ?? [];
   // The last logged night from Tiến độ's cached data, as the pickers' start; never fetched here.
   const queryClient = useQueryClient();
   const sleep = queryClient.getQueryData<ProgressView>(["progress"])?.sleep[0] ?? null;
@@ -58,7 +60,7 @@ export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
               <ActionsButton onClick={pick(() => setOpen("waist"))}>Đo vòng eo</ActionsButton>
               <ActionsButton onClick={pick(() => setOpen("steps"))}>Ghi bước chân</ActionsButton>
               <ActionsButton onClick={pick(() => setOpen("flag"))}>
-                {flag ? `Hôm nay: ${FLAG_WORD[flag]}` : "Hôm nay ốm hoặc đi xa"}
+                {flag ? `Hôm nay: ${FLAG_WORD[flag]}` : "Ngày ốm hoặc đi xa"}
               </ActionsButton>
             </ActionsGroup>
             <ActionsGroup>
@@ -70,7 +72,7 @@ export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
           {open === "sport" && <SportLogSheet onClose={close} />}
           {open === "waist" && <WaistSheet onClose={close} />}
           {open === "steps" && <StepsSheet onClose={close} />}
-          {open === "flag" && <DayFlagSheet current={flag} onClose={close} />}
+          {open === "flag" && <DayFlagSheet flags={flags} onClose={close} />}
         </>,
         document.body,
       )}

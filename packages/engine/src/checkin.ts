@@ -67,6 +67,8 @@ export interface TodayTargets extends TargetsView {
   sportKcal: number;
   /** Today marked ill, away or another break; null on a usual day. */
   dayFlag: DayFlagKind | null;
+  /** Marks of today and the 6 days before, newest first: they can still be set or cleared. */
+  recentDayFlags: Array<{ day: string; kind: DayFlagKind }>;
   weighIn: WeighIn | null;
   /** The newest weigh-in whatever its status (an excluded one too): the number the user last typed. */
   lastWeighIn: WeighIn | null;

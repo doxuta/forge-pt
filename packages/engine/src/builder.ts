@@ -15,7 +15,7 @@ import type {
   Reason,
   TemplateKey,
 } from "./domain.ts";
-import { applyDeload, breakAdjustment, type StallAction } from "./fatigue.ts";
+import { applyDeload, breakAdjustment, ILLNESS_RETURN, type StallAction } from "./fatigue.ts";
 import { type LastPerformance, nextPrescription } from "./progression.ts";
 import { rankSubstitutes, type SubstitutionContext } from "./substitution.ts";
 import { TEMPLATES } from "./templates.ts";
@@ -41,6 +41,8 @@ export interface BuildSessionInput {
   hoursSinceLastSport: number | null;
   deloadReason: "deload.scheduled" | "deload.reactive" | null;
   breakDays: number | null;
+  /** The first session after a day marked ill (a break of 14+ days wins over it). */
+  afterIllness?: boolean;
   moderateOnly: boolean;
   /** Keyed by itemKey; ignored in a deload week. */
   stallActions: ReadonlyMap<string, StallAction>;
@@ -102,7 +104,12 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     painFlags: input.painFlags,
     goal: input.goal,
   };
-  const b = breakDays === null ? null : breakAdjustment(breakDays);
+  const b =
+    breakDays !== null ? breakAdjustment(breakDays) : input.afterIllness ? ILLNESS_RETURN : null;
+  const easeReason: Reason =
+    breakDays !== null
+      ? { ruleId: "break.return", params: { days: breakDays, loadFactor: b?.loadFactor ?? 1 } }
+      : { ruleId: "illness.return" };
   const reasons: Reason[] = [];
   const used = new Set<string>();
 
@@ -246,10 +253,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       const eased = roundToIncrement(loadKg * b.loadFactor, ex.incrementKg, "down");
       if (eased !== loadKg) {
         loadKg = eased;
-        override = [
-          ...(override ?? []),
-          { ruleId: "break.return", params: { days: breakDays ?? 0, loadFactor: b.loadFactor } },
-        ];
+        override = [...(override ?? []), easeReason];
       }
     }
     const painReason = p.reason?.ruleId === "pain.light" || p.reason?.ruleId === "pain.chronic";
@@ -284,17 +288,14 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     exercises = applyDeload(shellSession(exercises)).exercises;
     pushUnique(reasons, { ruleId: deloadReason });
   }
-  if (b && breakDays !== null) {
+  if (b) {
     exercises = exercises.map((e) => ({
       ...e,
       sets: e.sets
         .slice(0, Math.max(1, Math.round(e.sets.length * b.volumeFactor)))
         .map((s) => ({ ...s, targetRir: s.targetRir === null ? null : s.targetRir + b.rirDelta })),
     }));
-    pushUnique(reasons, {
-      ruleId: "break.return",
-      params: { days: breakDays, loadFactor: b.loadFactor },
-    });
+    pushUnique(reasons, easeReason);
   }
   if (input.moderateOnly)
     exercises = exercises.map((e) => ({

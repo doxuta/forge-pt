@@ -13,6 +13,7 @@ const TARGETS: TodayTargets = {
   day: "2026-11-02",
   sportKcal: 0,
   dayFlag: null,
+  recentDayFlags: [],
   targetKcal: 2360,
   maintenanceKcal: 2801,
   status: "calibrating",

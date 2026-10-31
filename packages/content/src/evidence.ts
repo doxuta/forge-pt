@@ -534,6 +534,15 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Các bài còn mức tạ cũ được tập ở khoảng {loadFactor} mức đó.",
     sources: [BOSQUET, forge("mốc 14, 28, 90 ngày và mức giảm tạ, giảm hiệp")],
   },
+  "illness.return": {
+    titleVi: "Quay lại sau khi ốm",
+    bodyVi:
+      "Bạn đã đánh dấu ốm sau buổi tập trước, nên buổi này nhẹ hơn một chút để cơ thể bắt nhịp lại. " +
+      "Các bài chính tập ở khoảng 90% mức tạ cũ, mỗi hiệp dừng sớm hơn 1 lần. " +
+      "Từ buổi sau, Forge tăng tạ lại như thường nếu bạn tập đủ số lần. " +
+      "Nếu còn sốt, đau người hay mệt nhiều, hãy nghỉ thêm: tập khi đang sốt không giúp gì cho cơ.",
+    sources: [forge("buổi đầu sau ngày ốm: 90% mức tạ, dừng sớm hơn 1 lần, chỉ 1 buổi")],
+  },
   "pain.light": {
     titleVi: "Đèn giao thông cho cơn đau",
     bodyVi:

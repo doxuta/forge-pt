@@ -98,6 +98,18 @@ export function applyDeload(s: PlannedSession): PlannedSession {
   };
 }
 
+/**
+ * The first session after a day marked ill: loads at 90 % and each set stopped 1 rep earlier, as
+ * the 14-day break step. A Forge choice: no trial measures the first session back from a cold.
+ */
+export const ILLNESS_RETURN = {
+  loadFactor: 0.9,
+  volumeFactor: 1,
+  rirDelta: 1,
+  weeks: 0,
+  restartNovice: false,
+} as const;
+
 /** Ramp-back after a gap since the last session; 90+ days restarts the novice calibration. */
 export function breakAdjustment(daysSinceLast: number): {
   loadFactor: number;

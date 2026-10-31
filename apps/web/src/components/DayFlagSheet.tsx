@@ -1,9 +1,10 @@
-import type { DayFlagKind, TodayTargets } from "@forge/engine";
+import { addDays, type DayFlagKind, localDate, type TodayTargets } from "@forge/engine";
 import { useQueryClient } from "@tanstack/react-query";
 import { Block, Button } from "konsta/react";
 import { useState } from "react";
 import { failureText, putJson } from "../lib/api.ts";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
+import { ddmm } from "./WaistSheet.tsx";
 
 export const FLAG_WORD: Record<DayFlagKind, string> = {
   sick: "Ốm",
@@ -11,15 +12,29 @@ export const FLAG_WORD: Record<DayFlagKind, string> = {
   other: "Nghỉ vì việc khác",
 };
 
-/** Marks today ill, away or another break, or clears the mark. Render only while open. */
+const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+const dayWord = (day: string, today: string) =>
+  day === today
+    ? "Hôm nay"
+    : day === addDays(today, -1)
+      ? "Hôm qua"
+      : `${WEEKDAY[new Date(`${day}T00:00:00Z`).getUTCDay()]} ${ddmm(day)}`;
+
+/**
+ * Marks today or one of the 6 days before ill, away or another break, or clears the mark.
+ * Render only while open.
+ */
 export function DayFlagSheet({
-  current,
+  flags,
   onClose,
 }: {
-  current: DayFlagKind | null;
+  flags: ReadonlyArray<{ day: string; kind: DayFlagKind }>;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const today = localDate(new Date());
+  const [day, setDay] = useState(today);
+  const current = flags.find((f) => f.day === day)?.kind ?? null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,7 +42,7 @@ export function DayFlagSheet({
     setBusy(true);
     setError(null);
     try {
-      const targets = await putJson<TodayTargets>("/api/day-flag", { kind });
+      const targets = await putJson<TodayTargets>("/api/day-flag", { kind, day });
       queryClient.setQueryData(["targets", "today"], targets);
     } catch (err) {
       setError(failureText(err, "Không lưu được."));
@@ -40,14 +55,29 @@ export function DayFlagSheet({
   }
 
   return (
-    <ModalSheet label="Hôm nay khác thường" onClose={onClose}>
+    <ModalSheet label="Ngày khác thường" onClose={onClose}>
       <div className="max-h-[85vh] overflow-y-auto">
-        <SheetTitle onClose={onClose}>Hôm nay khác thường</SheetTitle>
+        <SheetTitle onClose={onClose}>Ngày khác thường</SheetTitle>
         <p className="px-4 pt-2 t-sub text-text-2">
           Ngày ốm hoặc đi xa, cân thường lệch vì nước và ăn uống khác ngày thường. Forge sẽ không
-          dùng số cân hôm nay để chỉnh calo, và không tính hôm nay là bỏ buổi.
+          dùng số cân ngày đó để chỉnh calo, không tính ngày đó là bỏ buổi, và buổi đầu sau ngày ốm
+          sẽ nhẹ hơn một chút.
         </p>
         <Block className="space-y-3">
+          <label className="flex min-h-11 items-center justify-between gap-3 t-body">
+            <span>Ngày</span>
+            <select
+              className="rounded-xl bg-card px-3 py-2 t-body text-text"
+              value={day}
+              onChange={(e) => setDay(e.target.value)}
+            >
+              {Array.from({ length: 7 }, (_, i) => addDays(today, -i)).map((d) => (
+                <option key={d} value={d}>
+                  {`${dayWord(d, today)}${flags.some((f) => f.day === d) ? " (đã đánh dấu)" : ""}`}
+                </option>
+              ))}
+            </select>
+          </label>
           {(Object.keys(FLAG_WORD) as DayFlagKind[]).map((kind) => (
             <Button
               key={kind}

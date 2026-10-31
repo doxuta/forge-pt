@@ -37,6 +37,7 @@ const TARGETS: TodayTargets = {
   day: "2026-10-29",
   sportKcal: 0,
   dayFlag: null,
+  recentDayFlags: [],
   targetKcal: 2360,
   maintenanceKcal: 2200,
   status: "on_track",
@@ -368,7 +369,7 @@ it("opens every log sheet from the + menu in the top bar", async () => {
     // The time pickers would pop up on focus, so the sleep sheet focuses itself.
     ["Ghi giấc ngủ", "Ghi giấc ngủ", null],
     ["Ghi bước chân", "Ghi bước chân", "Bước mỗi ngày"],
-    ["Hôm nay ốm hoặc đi xa", "Hôm nay khác thường", null],
+    ["Ngày ốm hoặc đi xa", "Ngày khác thường", null],
   ];
   for (const [item, sheet, field] of items) {
     const menu = await openLogMenu();
@@ -422,13 +423,15 @@ it("marks today ill from the + menu and says so under the targets", async () => 
   renderAt("/");
   await screen.findByRole("button", { name: "Chi tiết chỉ tiêu" });
   const menu = await openLogMenu();
-  fireEvent.click(menu.getByRole("button", { name: "Hôm nay ốm hoặc đi xa" }));
-  const sheet = await screen.findByRole("dialog", { name: "Hôm nay khác thường" });
+  fireEvent.click(menu.getByRole("button", { name: "Ngày ốm hoặc đi xa" }));
+  const sheet = await screen.findByRole("dialog", { name: "Ngày khác thường" });
   fireEvent.click(within(sheet).getByRole("button", { name: "Ốm" }));
   expect(
     await screen.findByText(
       "Hôm nay bạn đánh dấu ốm hoặc đi xa: Forge không dùng số cân hôm nay để chỉnh calo và không tính là bỏ buổi.",
     ),
   ).toBeInTheDocument();
-  expect(bodiesOf(fetchMock, "PUT", "/api/day-flag")).toEqual([{ kind: "sick" }]);
+  expect(bodiesOf(fetchMock, "PUT", "/api/day-flag")).toEqual([
+    { kind: "sick", day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
+  ]);
 });
