@@ -189,3 +189,36 @@ describe("nextPrescription", () => {
     });
   });
 });
+
+describe("the session after a sick day's eased one", () => {
+  it("goes straight back to the load from before the ease when the range was met", () => {
+    const p = nextPrescription(
+      last(72.5, [8, 8, 7], 3, [6, 10], null, { easedFrom: 80 }),
+      bench,
+      null,
+    );
+    expect(p).toEqual({
+      loadKg: 80,
+      repRange: [6, 10],
+      reason: { ruleId: "progression.double", params: { from: 72.5, to: 80 } },
+    });
+  });
+
+  it("keeps the eased load when most sets fell short of the range", () => {
+    const p = nextPrescription(
+      last(72.5, [5, 4, 6], 3, [6, 10], null, { easedFrom: 80 }),
+      bench,
+      null,
+    );
+    expect(p.loadKg).toBe(72.5);
+  });
+
+  it("lets pain win over the restore", () => {
+    const p = nextPrescription(
+      last(72.5, [8, 8, 8], 3, [6, 10], 4, { easedFrom: 80 }),
+      bench,
+      null,
+    );
+    expect(p).toMatchObject({ loadKg: 72.5, reason: { ruleId: "pain.light" } });
+  });
+});

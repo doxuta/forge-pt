@@ -252,8 +252,15 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     if (b && loadKg !== null && notBackYet) {
       const eased = roundToIncrement(loadKg * b.loadFactor, ex.incrementKg, "down");
       if (eased !== loadKg) {
+        const from = loadKg;
         loadKg = eased;
-        override = [...(override ?? []), easeReason];
+        override = [
+          ...(override ?? []),
+          // The load it eased from, so the next session can go straight back to it.
+          easeReason.ruleId === "illness.return"
+            ? { ruleId: "illness.return", params: { from } }
+            : easeReason,
+        ];
       }
     }
     const painReason = p.reason?.ruleId === "pain.light" || p.reason?.ruleId === "pain.chronic";

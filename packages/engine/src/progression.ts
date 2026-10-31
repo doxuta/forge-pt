@@ -15,6 +15,8 @@ export interface LastPerformance {
   missStreak: number;
   /** Used by the session builder only; ignored here. */
   afterBreak: boolean;
+  /** The load before the first session after a sick day eased it; null when not eased. */
+  easedFrom?: number | null;
 }
 
 export interface Prescription {
@@ -91,6 +93,19 @@ export function nextPrescription(
     return { loadKg: lighter > 0 ? lighter : loadKg, repRange, reason };
   }
   if (pain >= PAIN_HOLD) return hold({ ruleId: "pain.light", params: { pain } });
+
+  // The session after a sick day was eased on purpose: done within the range, the next one goes
+  // straight back to the load from before, instead of rebuilding a step at a time.
+  if (last.easedFrom != null && loadKg !== null && last.easedFrom > loadKg) {
+    const working = last.sets.filter((s) => !s.isWarmup);
+    const short = working.filter((s) => s.reps < repRange[0]).length * 2 > working.length;
+    if (!short)
+      return {
+        loadKg: last.easedFrom,
+        repRange,
+        reason: { ruleId: "progression.double", params: { from: loadKg, to: last.easedFrom } },
+      };
+  }
 
   if (last.calibration) {
     // Loaded sets logged before RIR became required (Part 2) may lack it.

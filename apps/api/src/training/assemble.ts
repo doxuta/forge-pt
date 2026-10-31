@@ -244,6 +244,13 @@ export async function loadEngineInputs(
     }
   }
 
+  // The load an exercise was eased from in a session after a sick day (illness.return carries it).
+  const easedFromIn = (s: Session, exerciseId: string): number | null => {
+    const from = s.plan.exercises
+      .find((e) => e.exerciseId === exerciseId)
+      ?.reasons.find((r) => r.ruleId === "illness.return")?.params?.from;
+    return typeof from === "number" ? from : null;
+  };
   // Last performance per exercise, from the latest done non-deload session that logged it.
   const lastPerformance = new Map<string, LastPerformance>();
   const sessionsByExercise = new Map<string, Session[]>(); // newest first
@@ -278,6 +285,7 @@ export async function loadEngineInputs(
       calibration: p.calibration,
       missStreak,
       afterBreak: activeBreak !== null && src.startedAt >= activeBreak.returnAt,
+      easedFrom: easedFromIn(src, id),
     });
   }
 
