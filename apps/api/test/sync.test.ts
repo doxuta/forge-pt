@@ -329,7 +329,8 @@ describe("POST /api/sync", () => {
   });
 
   it("logs a sport session once", async () => {
-    const env = await setupApp();
+    // The clock after the match: a sport dated ahead of now is refused.
+    const env = await setupApp(new Date("2026-10-28T12:00:00Z"));
     const u = await member(env);
     const op = {
       op: "sport.log",

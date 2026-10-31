@@ -435,3 +435,15 @@ it("marks today ill from the + menu and says so under the targets", async () => 
     { kind: "sick", day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
   ]);
 });
+
+it("reads steps typed with a dot, a comma or a space", async () => {
+  const { parseSteps } = await import("../src/components/StepsSheet.tsx");
+  expect(["7.500", "7,500", "7 500", "7500"].map(parseSteps)).toEqual([7500, 7500, 7500, 7500]);
+  expect(["", "abc", "-5", "100.001", "7.5k"].map(parseSteps)).toEqual([
+    null,
+    null,
+    null,
+    null,
+    null,
+  ]);
+});

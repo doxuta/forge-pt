@@ -52,11 +52,18 @@ const stepsBody = z.object({
     .max(100000, stepsMessage),
 });
 const flagBody = z.object({
-  kind: z.enum(["sick", "travel", "other"]).nullable(),
+  kind: z
+    .enum(["sick", "travel", "other"], { error: "Chọn ốm, đi xa hoặc nghỉ vì việc khác" })
+    .nullable(),
   // Today or one of the 6 days before; checked against the clock in the route.
   day: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày không hợp lệ")
+    // A real calendar day: Date.parse rolls "2026-02-30" over to 03-02, and the database refuses it.
+    .refine((d) => {
+      const t = Date.parse(d);
+      return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+    }, "Ngày không hợp lệ")
     .optional(),
 });
 const waistBody = z.object({

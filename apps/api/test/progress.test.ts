@@ -392,6 +392,30 @@ describe("GET /api/progress", () => {
     expect(v.weekCheck.sessions.mark).toBe("unknown");
   });
 
+  it("refuses a sport dated ahead of now or older than a week", async () => {
+    const env = await setupApp(new Date("2026-11-04T14:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    const sport = (startedAt: string) => ({
+      op: "sport.log",
+      id: crypto.randomUUID(),
+      kind: "football",
+      startedAt,
+      durationMin: 90,
+      srpe: 5,
+      outdoor: true,
+    });
+    const res = await u.post("/api/sync", {
+      ops: [sport("2026-11-05T11:00:00.000Z"), sport("2026-10-20T11:00:00.000Z")],
+    });
+    const body = (await res.json()) as { applied: number; rejected: unknown[] };
+    expect(body.applied).toBe(0);
+    expect(body.rejected).toHaveLength(2);
+    expect(
+      ((await (await u.get("/api/targets/today")).json()) as { sportKcal: number }).sportKcal,
+    ).toBe(0);
+  });
+
   it("keeps an earlier day's own target after a goal change", async () => {
     const env = await setupApp(new Date("2026-11-02T12:00:00Z"));
     const u = await authed(env.app, env.db, env.clock);

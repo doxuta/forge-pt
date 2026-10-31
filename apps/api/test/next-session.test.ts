@@ -671,6 +671,13 @@ describe("after a day marked ill", () => {
     expect((await u.put("/api/day-flag", { kind: "travel", day: day(6) })).status).toBe(200);
     expect((await u.put("/api/day-flag", { kind: "travel", day: day(7) })).status).toBe(422);
     expect((await u.put("/api/day-flag", { kind: "travel", day: day(-1) })).status).toBe(422);
+    // Not a calendar day, and not a kind.
+    expect((await u.put("/api/day-flag", { kind: "travel", day: "2026-02-30" })).status).toBe(422);
+    const bad = await u.put("/api/day-flag", { kind: "holiday" });
+    expect(await bad.json()).toEqual({
+      error: "invalid",
+      message: "Chọn ốm, đi xa hoặc nghỉ vì việc khác",
+    });
   });
 });
 

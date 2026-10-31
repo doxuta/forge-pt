@@ -197,6 +197,8 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
     }
     case "sport.log": {
       const { op: _, startedAt, ...sport } = op;
+      // A sport adds kcal to its day's target: never a day ahead, nor older than an outbox keeps it.
+      if (!plausible(new Date(startedAt), now)) return "invalid";
       const inserted = await tx
         .insert(sportSessions)
         .values({ ...sport, userId, startedAt: new Date(startedAt) })

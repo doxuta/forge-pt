@@ -6,9 +6,9 @@ import { CheckIcon } from "./icons.tsx";
 import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
 import { FieldRow, GlassButton } from "./ui.tsx";
 
-/** "8.000" or "8000" as 8000; null outside 0–100,000 or not a whole number. */
+/** "8.000", "8,000" or "8000" as 8000; null outside 0–100,000 or not a whole number. */
 export function parseSteps(text: string): number | null {
-  const t = text.replace(/[.\s]/g, "");
+  const t = text.replace(/[.,\s]/g, "");
   if (!/^\d+$/.test(t)) return null;
   const n = Number(t);
   return n <= 100000 ? n : null;
