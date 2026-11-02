@@ -1,8 +1,11 @@
 import { EQUIPMENT, exerciseById } from "@forge/content";
-import { type Db, programs, sessions, setLogs, sportSessions } from "@forge/db";
+import { type Db, programs, sessions, setLogs, sleepLogs, sportSessions } from "@forge/db";
 import {
+  addDays,
+  localDate,
   type PlannedExercise,
   type PlannedSession,
+  type Readiness,
   type Reason,
   roundToIncrement,
   weekStartLocal,
@@ -43,6 +46,7 @@ async function ready() {
     (await (await u.get(`/api/sessions/next${query}`)).json()) as {
       slotKey: string;
       plan: PlannedSession;
+      readiness: Readiness | null;
     };
   return { app, db, clock, u, programId, next };
 }
@@ -678,6 +682,133 @@ describe("after a day marked ill", () => {
       error: "invalid",
       message: "Chọn ốm, đi xa hoặc nghỉ vì việc khác",
     });
+  });
+});
+
+describe("readiness: a lighter session offered after a short night or on a sick day", () => {
+  /** Bench on upper_a 4 days ago, then lower_b 2 days ago: the next session is upper_a again. */
+  const benchBefore = async (
+    env: Awaited<ReturnType<typeof ready>>,
+    loadKg: number,
+    reasons: Reason[] = [],
+  ) => {
+    const { db, clock, u, programId } = env;
+    const p = plan("upper_a", [ex("upper_a:0", "barbell-bench-press", loadKg, [6, 10], 2, "main")]);
+    p.exercises[0]!.reasons = reasons;
+    await seed(
+      db,
+      u.userId,
+      programId,
+      ago(clock, 4),
+      p,
+      sets("barbell-bench-press", loadKg, 8, 2),
+    );
+    await seed(db, u.userId, programId, ago(clock, 2), plan("lower_b"));
+  };
+
+  it("offers it after a logged night under 6 hours, and builds the easy plan on request", async () => {
+    const env = await ready();
+    const { u, next } = env;
+    await benchBefore(env, 80);
+    expect((await next()).readiness).toBeNull();
+    // 01:00 to 06:10 is 310 minutes, logged for this morning.
+    expect((await u.post("/api/sleep", { bedTime: "01:00", wakeTime: "06:10" })).status).toBe(200);
+    const normal = await next();
+    expect(normal.readiness).toEqual({ reason: "short_sleep", minutes: 310 });
+    expect(normal.plan.reasons.map((r) => r.ruleId)).not.toContain("readiness.easy");
+
+    const easy = await next("?easy=1");
+    expect(easy.readiness).toEqual({ reason: "short_sleep", minutes: 310 });
+    expect(easy.slotKey).toBe(normal.slotKey);
+    expect(easy.plan.reasons).toContainEqual({ ruleId: "readiness.easy" });
+    const bench = (p: PlannedSession) =>
+      p.exercises.find((e) => e.exerciseId === "barbell-bench-press") as PlannedExercise;
+    const from = bench(normal.plan).sets[0]!.loadKg as number;
+    expect(bench(easy.plan).sets[0]!.loadKg).toBe(roundToIncrement(from * 0.9, 2.5, "down"));
+    expect(bench(easy.plan).sets).toHaveLength(bench(normal.plan).sets.length - 1);
+    expect(bench(easy.plan).sets[0]!.targetRir).toBe(bench(normal.plan).sets[0]!.targetRir! + 1);
+    // Short sessions can be easy too.
+    const both = await next("?minutes=25&easy=1");
+    expect(both.plan.reasons).toContainEqual({ ruleId: "readiness.easy" });
+    expect(both.plan.estimatedMinutes).toBeLessThanOrEqual(25);
+    expect((await u.get("/api/sessions/next?easy=yes")).status).toBe(422);
+  });
+
+  it("says nothing for a night of 6 hours or more, or a short night logged on another day", async () => {
+    const { db, clock, u, next } = await ready();
+    // 23:00 to 05:40 is 400 minutes.
+    expect((await u.post("/api/sleep", { bedTime: "23:00", wakeTime: "05:40" })).status).toBe(200);
+    expect((await next()).readiness).toBeNull();
+    await db.delete(sleepLogs);
+    await db.insert(sleepLogs).values({
+      userId: u.userId,
+      day: addDays(localDate(clock.now), -1),
+      bedTime: "02:00",
+      wakeTime: "06:00",
+      minutes: 240,
+    });
+    expect((await next()).readiness).toBeNull();
+  });
+
+  it("offers it on a day marked ill, where the plan is already eased and easy takes a set off", async () => {
+    const env = await ready();
+    const { clock, u, next } = env;
+    await benchBefore(env, 80);
+    const today = localDate(clock.now);
+    expect((await u.put("/api/day-flag", { kind: "sick", day: today })).status).toBe(200);
+    const normal = await next();
+    expect(normal.readiness).toEqual({ reason: "sick" });
+    expect(normal.plan.reasons).toContainEqual({ ruleId: "illness.return" });
+    const easy = await next("?easy=1");
+    expect(easy.plan.reasons).toContainEqual({ ruleId: "readiness.easy" });
+    const bench = (p: PlannedSession) =>
+      p.exercises.find((e) => e.exerciseId === "barbell-bench-press") as PlannedExercise;
+    // Never a second 10 % cut: 80 x 0.9 = 72, down to 70, in both.
+    expect(bench(normal.plan).sets[0]!.loadKg).toBe(70);
+    expect(bench(easy.plan).sets[0]!.loadKg).toBe(70);
+    expect(bench(easy.plan).sets).toHaveLength(bench(normal.plan).sets.length - 1);
+    // The same exercises at the same loads, only fewer sets.
+    const loads = (p: PlannedSession) => p.exercises.map((e) => [e.exerciseId, e.sets[0]?.loadKg]);
+    expect(loads(easy.plan)).toEqual(loads(normal.plan));
+    // A travel mark is not a reason.
+    expect((await u.put("/api/day-flag", { kind: "travel", day: today })).status).toBe(200);
+    expect((await next()).readiness).toBeNull();
+  });
+
+  it("offers nothing in a deload week, after a long break, or once a session is done today", async () => {
+    const short = { bedTime: "01:00", wakeTime: "06:10" };
+    {
+      const { db, clock, u, programId, next } = await ready();
+      expect((await u.post("/api/sleep", short)).status).toBe(200);
+      // A deload session yesterday (the default clock is a Wednesday) makes the week a deload.
+      await seed(db, u.userId, programId, ago(clock, 1), plan("upper_a"), [], true);
+      const body = await next();
+      expect(body.plan.deload).toBe(true);
+      expect(body.readiness).toBeNull();
+      expect((await next("?easy=1")).plan).toEqual(body.plan);
+    }
+    {
+      const { db, clock, u, programId, next } = await ready();
+      expect((await u.post("/api/sleep", short)).status).toBe(200);
+      await seed(db, u.userId, programId, ago(clock, 20), plan("upper_a"));
+      const body = await next();
+      expect(body.plan.reasons.map((r) => r.ruleId)).toContain("break.return");
+      expect(body.readiness).toBeNull();
+    }
+    {
+      const { db, clock, u, programId, next } = await ready();
+      expect((await u.post("/api/sleep", short)).status).toBe(200);
+      await seed(db, u.userId, programId, ago(clock, 0.1), plan("upper_a"));
+      expect((await next()).readiness).toBeNull();
+    }
+  });
+
+  it("goes straight back to the load from before after an easy session", async () => {
+    const env = await ready();
+    await benchBefore(env, 70, [{ ruleId: "readiness.easy", params: { from: 80 } }]);
+    const body = await env.next();
+    const bench = body.plan.exercises.find((e) => e.exerciseId === "barbell-bench-press");
+    expect(bench?.sets[0]?.loadKg).toBe(80);
   });
 });
 

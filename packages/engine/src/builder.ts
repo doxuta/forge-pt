@@ -15,7 +15,13 @@ import type {
   Reason,
   TemplateKey,
 } from "./domain.ts";
-import { applyDeload, breakAdjustment, ILLNESS_RETURN, type StallAction } from "./fatigue.ts";
+import {
+  applyDeload,
+  breakAdjustment,
+  ILLNESS_RETURN,
+  READINESS_EASY,
+  type StallAction,
+} from "./fatigue.ts";
 import { type LastPerformance, nextPrescription } from "./progression.ts";
 import { rankSubstitutes, type SubstitutionContext } from "./substitution.ts";
 import { TEMPLATES } from "./templates.ts";
@@ -43,10 +49,19 @@ export interface BuildSessionInput {
   breakDays: number | null;
   /** The first session after a day marked ill (a break of 14+ days wins over it). */
   afterIllness?: boolean;
+  /** "Tập nhẹ hơn", chosen by the lifter after a short night or on a sick day (readiness.easy). */
+  easy?: boolean;
   moderateOnly: boolean;
   /** Keyed by itemKey; ignored in a deload week. */
   stallActions: ReadonlyMap<string, StallAction>;
 }
+
+/**
+ * Whether "Tập nhẹ hơn" changes anything. A deload week or a break ramp already eases more than it
+ * would, so on top of one it changes nothing more (and is not offered).
+ */
+export const easyApplies = (x: Pick<BuildSessionInput, "deloadReason" | "breakDays">): boolean =>
+  x.deloadReason === null && x.breakDays === null;
 
 const PLYO = { exercises: 2, sets: 3, reps: [3, 5] as [number, number] };
 const CALIBRATION_RIR = 3;
@@ -104,12 +119,22 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     painFlags: input.painFlags,
     goal: input.goal,
   };
+  // After a sick day the loads and RIR are already eased, so "Tập nhẹ hơn" only takes the set off.
+  const easy = input.easy === true && easyApplies(input);
   const b =
-    breakDays !== null ? breakAdjustment(breakDays) : input.afterIllness ? ILLNESS_RETURN : null;
+    breakDays !== null
+      ? breakAdjustment(breakDays)
+      : input.afterIllness
+        ? ILLNESS_RETURN
+        : easy
+          ? READINESS_EASY
+          : null;
   const easeReason: Reason =
     breakDays !== null
       ? { ruleId: "break.return", params: { days: breakDays, loadFactor: b?.loadFactor ?? 1 } }
-      : { ruleId: "illness.return" };
+      : input.afterIllness
+        ? { ruleId: "illness.return" }
+        : { ruleId: "readiness.easy" };
   const reasons: Reason[] = [];
   const used = new Set<string>();
 
@@ -249,7 +274,9 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       repRange = last.repRange;
       override = [{ ruleId: "stall.detected", params: { step: "reduce" } }];
     }
-    if (b && loadKg !== null && notBackYet) {
+    // "Tập nhẹ hơn" leaves accessories alone: 10 % of a small weight is a whole step or more.
+    const easesLoad = easeReason.ruleId !== "readiness.easy" || d.role !== "accessory";
+    if (b && loadKg !== null && notBackYet && easesLoad) {
       const eased = roundToIncrement(loadKg * b.loadFactor, ex.incrementKg, "down");
       if (eased !== loadKg) {
         const from = loadKg;
@@ -257,9 +284,9 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         override = [
           ...(override ?? []),
           // The load it eased from, so the next session can go straight back to it.
-          easeReason.ruleId === "illness.return"
-            ? { ruleId: "illness.return", params: { from } }
-            : easeReason,
+          easeReason.ruleId === "break.return"
+            ? easeReason
+            : { ruleId: easeReason.ruleId, params: { from } },
         ];
       }
     }
@@ -281,7 +308,8 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   };
   let exercises = drafts.map(plan);
 
-  // Step 4b: deload, then the return-from-break ramp, then moderate-only, then rir.target.
+  // Step 4b: deload, then the return-from-break ramp (or "Tập nhẹ hơn"), then moderate-only, then
+  // rir.target.
   const shellSession = (xs: PlannedExercise[]): PlannedSession => ({
     templateKey: input.templateKey,
     slotKey,
@@ -377,6 +405,16 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     for (const [muscle, n] of Object.entries(was))
       if (n - (now[muscle as Muscle] ?? 0) >= 1)
         pushUnique(reasons, { ruleId: "volume.band", params: { muscle } });
+  }
+
+  // Step 6b: "Tập nhẹ hơn" takes a set off after the time box, so the lighter plan is the same
+  // exercises with fewer sets; before it, the freed minutes would keep an item the box drops.
+  if (easy) {
+    const { setsLess, minSetsToCut } = READINESS_EASY;
+    exercises = exercises.map((e) =>
+      e.sets.length >= minSetsToCut ? { ...e, sets: e.sets.slice(0, -setsLess) } : e,
+    );
+    pushUnique(reasons, { ruleId: "readiness.easy" });
   }
 
   // Step 7: up to 3 ranked substitutes per exercise, never one already in the session.

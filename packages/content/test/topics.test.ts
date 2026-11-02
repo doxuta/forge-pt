@@ -39,9 +39,9 @@ it("ships the 12 habit, reminder and AI topics", () => {
   expect(HABIT_TOPICS).toHaveLength(12);
 });
 
-it("has 108 cards in the library, at least 100 of them with a literature source", () => {
+it("has 109 cards in the library, at least 100 of them with a literature source", () => {
   const n = CARDS.length + TOPIC_CARDS.length;
-  expect(n).toBe(108);
+  expect(n).toBe(109); // + readiness.easy
   expect(n).toBeLessThanOrEqual(150);
   // A Forge-policy card (forge(), strength "heuristic") does not count toward the 100 (spec §8.6).
   const sourced = [...CARDS.map((c) => c.sources), ...TOPIC_CARDS.map((t) => t.sources)].filter(

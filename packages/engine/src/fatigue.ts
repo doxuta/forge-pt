@@ -110,6 +110,30 @@ export const ILLNESS_RETURN = {
   restartNovice: false,
 } as const;
 
+/** A night shorter than this (minutes) offers an easier session the next day. A Forge choice. */
+export const SHORT_SLEEP_MINUTES = 360;
+
+/** Why Forge offers an easier session today; the lifter chooses, nothing is forced. */
+export type Readiness = { reason: "short_sleep"; minutes: number } | { reason: "sick" };
+
+/** Today's offer from last night's logged sleep and today's sick mark (ill wins over sleep). */
+export function readinessToday(x: {
+  sleepMinutes: number | null;
+  sickToday: boolean;
+}): Readiness | null {
+  if (x.sickToday) return { reason: "sick" };
+  if (x.sleepMinutes !== null && x.sleepMinutes < SHORT_SLEEP_MINUTES)
+    return { reason: "short_sleep", minutes: x.sleepMinutes };
+  return null;
+}
+
+/**
+ * "Tập nhẹ hơn" (readiness.easy): main and secondary loads at 90 %, each set stopped 1 rep
+ * earlier, and one set fewer per exercise from 3 sets. The illness.return numbers plus the set;
+ * a Forge choice, no trial doses the session after a short night.
+ */
+export const READINESS_EASY = { ...ILLNESS_RETURN, setsLess: 1, minSetsToCut: 3 } as const;
+
 /** Ramp-back after a gap since the last session; 90+ days restarts the novice calibration. */
 export function breakAdjustment(daysSinceLast: number): {
   loadFactor: number;
