@@ -1,4 +1,9 @@
-import type { PlannedExercise, PlannedSession, TodayTargets } from "@forge/engine";
+import {
+  localDate,
+  type PlannedExercise,
+  type PlannedSession,
+  type TodayTargets,
+} from "@forge/engine";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -38,6 +43,7 @@ const TARGETS: TodayTargets = {
   sportKcal: 0,
   dayFlag: null,
   recentDayFlags: [],
+  sleepMinutes: null,
   targetKcal: 2360,
   maintenanceKcal: 2200,
   status: "on_track",
@@ -493,4 +499,45 @@ it("keeps the field focused when a sheet's ✓ is pressed, so one tap saves on i
   expect(fireEvent.mouseDown(within(sheet).getByRole("button", { name: "Lưu bước chân" }))).toBe(
     false,
   );
+});
+
+it("lists the day's few things at the top, ticked from what was logged", async () => {
+  signIn();
+  const today = localDate(new Date());
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: { sex: "male" } }],
+    "/api/targets/today": [
+      200,
+      {
+        ...TARGETS,
+        day: today,
+        weighIn: { day: today, kg: 60.4, status: "ok" },
+        sleepMinutes: 330,
+      },
+    ],
+    "/api/stats": [
+      200,
+      statsOf({
+        habit: { expectedToday: true, trainedToday: false, missState: "none", reasons: [] },
+      }),
+    ],
+    "/api/food/today": [
+      200,
+      { day: today, items: [], totals: { kcal: 0, proteinG: 0, fatG: 0, carbG: 0, approx: false } },
+    ],
+  });
+  renderAt("/");
+  const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+  // The habit state comes with the week's stats, after the targets.
+  await within(list).findByText("Tập hôm nay");
+  const rows = within(list).getAllByRole("listitem");
+  expect(rows.map((r) => r.textContent)).toEqual([
+    "Xong: Cân buổi sáng60,4 kg",
+    "Xong: Ghi giấc ngủ đêm quangủ 5 giờ 30",
+    "Chưa: Tập hôm nayđể giữ nhịp tuần này",
+    expect.stringMatching(/^Chưa: Ăn đủ đạmcòn \d+ g$/),
+    expect.stringMatching(/^Chưa: Ăn đủ calocòn [\d.]+ kcal$/),
+  ]);
+  expect(within(list).getByText("2/5 xong")).toBeInTheDocument();
 });

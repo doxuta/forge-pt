@@ -35,6 +35,8 @@ export function SleepSheet({ last, onClose }: { last: SleepLog | null; onClose: 
       return;
     }
     void queryClient.invalidateQueries({ queryKey: ["progress"] });
+    // Hôm nay's "Việc hôm nay" reads last night's sleep from today's targets.
+    void queryClient.invalidateQueries({ queryKey: ["targets"] });
     onClose();
   }
 

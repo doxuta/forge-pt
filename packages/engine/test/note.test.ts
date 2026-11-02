@@ -125,6 +125,7 @@ const VIEW: TodayTargets = {
   sportKcal: 0,
   dayFlag: null,
   recentDayFlags: [],
+  sleepMinutes: null,
   targetKcal: 2240,
   maintenanceKcal: 2600,
   status: "adjusted",

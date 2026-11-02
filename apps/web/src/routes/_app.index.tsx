@@ -11,6 +11,7 @@ import { NextSessionCard } from "../components/NextSessionCard.tsx";
 import { SummaryCard } from "../components/SummaryCard.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { TargetCard } from "../components/TargetCard.tsx";
+import { TodayChecklist } from "../components/TodayChecklist.tsx";
 import { TodayDone, useTodayDone } from "../components/TodayDone.tsx";
 import { useActiveSession } from "../data/activeSession.ts";
 import { dayLabel } from "../lib/today.ts";
@@ -40,6 +41,7 @@ function Home() {
   const openLog = () => setLogging(true);
   return (
     <TabPage title="Hôm nay" subtitle={dayLabel(now)} actions={<LogMenu onLogFood={openLog} />}>
+      <TodayChecklist />
       <SummaryCard onDetails={() => setDetail(true)} />
       <SessionSlot />
       <Highlights />

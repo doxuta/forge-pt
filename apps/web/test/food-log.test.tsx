@@ -34,6 +34,7 @@ const TARGETS: TodayTargets = {
   sportKcal: 0,
   dayFlag: null,
   recentDayFlags: [],
+  sleepMinutes: null,
   targetKcal: 2360,
   maintenanceKcal: 2200,
   status: "on_track",

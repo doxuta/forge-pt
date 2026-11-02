@@ -7,6 +7,7 @@ import {
   intakeReports,
   profiles,
   screenings,
+  sleepLogs,
   sportSessions,
   waistLogs,
   weighIns,
@@ -139,6 +140,10 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
     .select({ day: dayFlags.day, kind: dayFlags.kind })
     .from(dayFlags)
     .where(eq(dayFlags.userId, userId));
+  const [sleep] = await db
+    .select({ minutes: sleepLogs.minutes })
+    .from(sleepLogs)
+    .where(and(eq(sleepLogs.userId, userId), eq(sleepLogs.day, today)));
   const food = await db
     .select({ day: foodLogItems.day, kcal: foodLogItems.kcal })
     .from(foodLogItems)
@@ -211,6 +216,7 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
   return {
     checkinWeighIns: weighInList.filter((w) => !flagged.has(w.day)),
     todayFlag: flags.find((f) => f.day === today)?.kind ?? null,
+    sleepMinutes: sleep?.minutes ?? null,
     recentFlags: flags
       .filter((f) => f.day >= addDays(today, -6) && f.day <= today)
       .sort((a, b) => b.day.localeCompare(a.day)),
@@ -319,6 +325,7 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
     day: s.today,
     sportKcal: s.sportByDay.get(s.today) ?? 0,
     dayFlag: s.todayFlag,
+    sleepMinutes: s.sleepMinutes,
     recentDayFlags: s.recentFlags,
     weighIn: s.weighIns.find((w) => w.day === s.today) ?? null,
     lastWeighIn: last ?? null,
