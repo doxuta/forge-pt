@@ -60,6 +60,10 @@ export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
       to: "/so-do",
       label: "Nhập số đo",
     };
+  if (v.kind === "unclear")
+    return {
+      text: "Cân mỗi sáng trước khi ăn. Sau khoảng 3 tuần cân đều, Forge sẽ nói được bạn đang lên cơ hay lên mỡ.",
+    };
   if (v.kind === "not_gaining" || v.kind === "not_losing")
     return {
       text: "Cứ ăn đúng chỉ tiêu và cân đều mỗi sáng: Forge tự chỉnh calo ở lần kiểm tra tới.",

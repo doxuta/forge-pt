@@ -558,3 +558,13 @@ it("asks for the tape when weight goes up and nothing says what", async () => {
   ).toBeInTheDocument();
   expect(within(week).getByRole("button", { name: "Nhập số đo" })).toBeInTheDocument();
 });
+
+it("asks for steady weigh-ins before it can say where the body is going", async () => {
+  openProgress({
+    ...EMPTY,
+    weekCheck: { ...EMPTY.weekCheck, sessions: { mark: "ok", done: 4, planned: 4 } },
+  });
+  const week = await screen.findByRole("region", { name: "Tuần của bạn" });
+  expect(within(week).getByText("Cần thêm vài tuần cân để Forge đánh giá.")).toBeInTheDocument();
+  expect(within(week).getByText(/^Cân mỗi sáng trước khi ăn\./)).toBeInTheDocument();
+});
