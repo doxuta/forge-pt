@@ -49,6 +49,7 @@ const TOPICS: Array<{
       "deload",
       "stall",
       "break",
+      "readiness",
       "progress.strength_range",
       "progress.e1rm_trend",
     ],

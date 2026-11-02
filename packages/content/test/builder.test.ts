@@ -652,6 +652,27 @@ it("READINESS: an easy session lifts 90 %, stops 1 rep earlier and has one set f
   expect(easy.estimatedMinutes).toBeLessThan(normal.estimatedMinutes);
 });
 
+it("READINESS: under a time limit easy keeps the same exercises with fewer sets, never more", () => {
+  const { input } = easyInput();
+  for (const t of ["ul4", "ulppl5"] as const)
+    for (const slot of TEMPLATES[t].slots)
+      for (const minutesAvailable of [25, 45, 60]) {
+        const over = { templateKey: t, slotKey: slot.key, minutesAvailable };
+        const normal = buildSession({ ...input, ...over });
+        const easy = buildSession({ ...input, ...over, easy: true });
+        const at = `${t}/${slot.key}/${minutesAvailable}`;
+        expect(
+          easy.exercises.map((e) => e.exerciseId),
+          at,
+        ).toEqual(normal.exercises.map((e) => e.exerciseId));
+        for (const e of easy.exercises)
+          expect(e.sets.length, at).toBeLessThanOrEqual(exOf(normal, e.exerciseId).sets.length);
+        const total = (s: PlannedSession) => s.exercises.reduce((n, e) => n + e.sets.length, 0);
+        expect(total(easy), at).toBeLessThan(total(normal));
+        expect(easy.estimatedMinutes, at).toBeLessThanOrEqual(normal.estimatedMinutes);
+      }
+});
+
 it("READINESS: easy adds nothing to a deload week or a break ramp, which already ease more", () => {
   const { input } = easyInput();
   for (const over of [

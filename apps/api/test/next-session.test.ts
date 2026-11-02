@@ -767,6 +767,9 @@ describe("readiness: a lighter session offered after a short night or on a sick 
     expect(bench(normal.plan).sets[0]!.loadKg).toBe(70);
     expect(bench(easy.plan).sets[0]!.loadKg).toBe(70);
     expect(bench(easy.plan).sets).toHaveLength(bench(normal.plan).sets.length - 1);
+    // The same exercises at the same loads, only fewer sets.
+    const loads = (p: PlannedSession) => p.exercises.map((e) => [e.exerciseId, e.sets[0]?.loadKg]);
+    expect(loads(easy.plan)).toEqual(loads(normal.plan));
     // A travel mark is not a reason.
     expect((await u.put("/api/day-flag", { kind: "travel", day: today })).status).toBe(200);
     expect((await next()).readiness).toBeNull();

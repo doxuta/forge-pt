@@ -308,7 +308,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   };
   let exercises = drafts.map(plan);
 
-  // Step 4b: deload, then the return-from-break ramp, then "Tập nhẹ hơn", then moderate-only, then
+  // Step 4b: deload, then the return-from-break ramp (or "Tập nhẹ hơn"), then moderate-only, then
   // rir.target.
   const shellSession = (xs: PlannedExercise[]): PlannedSession => ({
     templateKey: input.templateKey,
@@ -331,13 +331,6 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         .map((s) => ({ ...s, targetRir: s.targetRir === null ? null : s.targetRir + b.rirDelta })),
     }));
     pushUnique(reasons, easeReason);
-  }
-  if (easy) {
-    const { setsLess, minSetsToCut } = READINESS_EASY;
-    exercises = exercises.map((e) =>
-      e.sets.length >= minSetsToCut ? { ...e, sets: e.sets.slice(0, -setsLess) } : e,
-    );
-    pushUnique(reasons, { ruleId: "readiness.easy" });
   }
   if (input.moderateOnly)
     exercises = exercises.map((e) => ({
@@ -412,6 +405,16 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     for (const [muscle, n] of Object.entries(was))
       if (n - (now[muscle as Muscle] ?? 0) >= 1)
         pushUnique(reasons, { ruleId: "volume.band", params: { muscle } });
+  }
+
+  // Step 6b: "Tập nhẹ hơn" takes a set off after the time box, so the lighter plan is the same
+  // exercises with fewer sets; before it, the freed minutes would keep an item the box drops.
+  if (easy) {
+    const { setsLess, minSetsToCut } = READINESS_EASY;
+    exercises = exercises.map((e) =>
+      e.sets.length >= minSetsToCut ? { ...e, sets: e.sets.slice(0, -setsLess) } : e,
+    );
+    pushUnique(reasons, { ruleId: "readiness.easy" });
   }
 
   // Step 7: up to 3 ranked substitutes per exercise, never one already in the session.
