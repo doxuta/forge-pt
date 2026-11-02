@@ -1,11 +1,15 @@
 import type { Food } from "@forge/content/foods";
 import {
+  CUSTOM_MAX,
   FOOD_QTY,
   FOOD_SIZES,
+  type FoodEstimate,
   type FoodLogItem,
   type FoodParse,
   type FoodPick,
   type FoodSize,
+  localDate,
+  normalizeVi,
   nutrientsFor,
   type RecentFood,
 } from "@forge/engine";
@@ -13,19 +17,31 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
 import { Block, Button, List, ListButton, ListInput } from "konsta/react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { foodRecentQueryOptions, useFoodLog } from "../../data/food.ts";
+import { atTime, foodRecentQueryOptions, timeOf, useFoodLog } from "../../data/food.ts";
 import { api } from "../../lib/api.ts";
 import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
 import { numberVi } from "../../lib/numbers.ts";
 import { isOnline, useOnline } from "../../lib/online.ts";
 import { CheckIcon, MicIcon } from "../icons.tsx";
 import { ModalSheet, SHEET_LIST, SheetTitle } from "../ModalSheet.tsx";
+import {
+  capitalized,
+  EatenAt,
+  readGrams,
+  readKcal,
+  ServingFields,
+  Servings,
+  servingsTotal,
+} from "./fields.tsx";
 import { addedText, type UndoNote } from "./UndoToast.tsx";
 
 type Store = typeof import("@forge/content/foods");
 
 /** A dish on offer in the sheet, as the user has set it. */
 type Candidate = { food: Food; size: FoodSize; quantity: number; checked: boolean };
+
+/** A dish the store lacks, as the AI estimated it; kcal and protein of one portion as typed. */
+type Guess = { e: FoodEstimate; quantity: number; checked: boolean; kcal: string; protein: string };
 
 // The dish list loads with the sheet, never with Hôm nay. One load per app run; a failed one
 // (chunk missing offline before the app was ever cached) is tried again next time.
@@ -71,6 +87,33 @@ const NOT_SENT_NOTE =
 const NOTHING_NOTE = "Không thấy món nào khớp. Thử gõ tên khác, hoặc bấm Tự nhập món.";
 const ESTIMATE_NOTE =
   "Số calo của món là ước tính. Món chưa kiểm chứng có thể lệch khoảng ±35%, món đã kiểm chứng khoảng ±20%.";
+const GUESS_NOTE = "Món lạ do AI ước tính, có thể lệch nhiều. Sửa số nếu bạn biết rõ hơn.";
+
+const guessOf = (e: FoodEstimate): Guess => ({
+  e,
+  quantity: 1,
+  checked: true,
+  kcal: String(e.kcal),
+  protein: numberVi(e.proteinG),
+});
+
+/**
+ * The line a guess logs: a custom entry (numbers are the line total) flagged as an estimate. Null
+ * while its numbers cannot be logged.
+ */
+function guessLine(g: Guess): RecentFood | null {
+  const total = servingsTotal(g.e, g.kcal, g.protein, g.quantity);
+  return (
+    total && {
+      foodId: null,
+      name: capitalized(g.e.name),
+      size: null,
+      quantity: g.quantity,
+      ...total,
+      estimate: true,
+    }
+  );
+}
 
 const toCandidates = (store: Store, picks: FoodPick[], checked: boolean): Candidate[] =>
   picks.flatMap((p) => {
@@ -124,8 +167,6 @@ function chipDetail(chip: RecentFood, hidden: boolean): string {
 
 const SEGMENT =
   "rounded-lg px-3 py-1.5 t-sub font-semibold peer-checked:bg-card peer-checked:shadow-sm dark:peer-checked:bg-fill peer-focus-visible:ring-2 peer-focus-visible:ring-ink";
-const STEP =
-  "flex min-h-11 min-w-11 items-center justify-center rounded-full text-2xl leading-none text-ink active:bg-text/5 disabled:text-text/30";
 
 /**
  * One dish on offer: a tick, and its numbers as set. Once ticked it opens S/M/L and the servings,
@@ -189,32 +230,68 @@ function CandidateRow({
                 ))}
               </div>
             </fieldset>
-            <fieldset>
-              <legend className="sr-only">Số phần</legend>
-              <div className="flex items-center">
-                <button
-                  type="button"
-                  aria-label="Bớt nửa phần"
-                  className={STEP}
-                  disabled={c.quantity <= FOOD_QTY.min}
-                  onClick={() => onChange({ quantity: c.quantity - FOOD_QTY.step })}
-                >
-                  −
-                </button>
-                <span aria-live="polite" className="min-w-8 text-center t-head tabular-nums">
-                  {numberVi(c.quantity)}
-                </span>
-                <button
-                  type="button"
-                  aria-label="Thêm nửa phần"
-                  className={STEP}
-                  disabled={c.quantity >= FOOD_QTY.max}
-                  onClick={() => onChange({ quantity: c.quantity + FOOD_QTY.step })}
-                >
-                  +
-                </button>
-              </div>
-            </fieldset>
+            <Servings quantity={c.quantity} onChange={(quantity) => onChange({ quantity })} />
+          </div>
+        )}
+      </fieldset>
+    </li>
+  );
+}
+
+/**
+ * A dish the store lacks, as the AI estimated it: a tick, the portion the AI assumed, and once
+ * ticked its kcal and protein of one portion (to change) and the servings.
+ */
+function GuessRow({
+  g,
+  hidden,
+  onChange,
+}: {
+  g: Guess;
+  hidden: boolean;
+  onChange: (change: Partial<Guess>) => void;
+}) {
+  const nameId = useId();
+  const kcal = readKcal(g.kcal) ?? g.e.kcal;
+  const protein = readGrams(g.protein) ?? g.e.proteinG;
+  return (
+    <li className="px-4 py-2 [&+&]:border-t [&+&]:border-separator">
+      <fieldset aria-labelledby={nameId} className="min-w-0">
+        <label className="flex min-h-11 items-start gap-3">
+          <input
+            type="checkbox"
+            aria-labelledby={nameId}
+            checked={g.checked}
+            onChange={() => onChange({ checked: !g.checked })}
+            className="peer sr-only"
+          />
+          <span className="min-w-0 flex-1 rounded-md peer-focus-visible:ring-2 peer-focus-visible:ring-ink">
+            <span id={nameId} className="block t-body">
+              {capitalized(g.e.name)}
+            </span>
+            <span className="block t-sub text-text-2">{`AI ước tính · ${g.e.portion}`}</span>
+            <span className="block t-sub text-text-2">
+              {`${shown(numberVi(kcal), hidden)} kcal · ${shown(numberVi(Math.round(protein)), hidden)} g đạm`}
+            </span>
+          </span>
+          {g.checked && <CheckIcon className="mt-0.5 size-5 shrink-0 text-ink" />}
+        </label>
+        {g.checked && (
+          <div className="mt-2 space-y-2">
+            <ServingFields
+              kcal={g.kcal}
+              protein={g.protein}
+              valid={guessLine(g) !== null}
+              hidden={hidden}
+              onChange={onChange}
+            />
+            <div className="flex justify-end">
+              <Servings
+                quantity={g.quantity}
+                more={guessLine({ ...g, quantity: g.quantity + FOOD_QTY.step }) !== null}
+                onChange={(quantity) => onChange({ quantity })}
+              />
+            </div>
           </div>
         )}
       </fieldset>
@@ -240,25 +317,12 @@ function OwnDish({
   const [tried, setTried] = useState(false);
 
   const cleanName = name.normalize("NFC").trim();
-  // "pizza hải sản" sits among "Phở bò" and "Mì Quảng gà": a dish name starts with a capital.
-  const [head = "", ...tail] = cleanName;
-  const shownName = head.toLocaleUpperCase("vi") + tail.join("");
+  const shownName = capitalized(cleanName);
   const nameOk = cleanName.length >= 1 && cleanName.length <= 60;
-  // "650", "1200" or "1.200": a dot only ever groups thousands here.
-  const kcalText = kcal.trim();
-  const kcalN = /^(?:\d{1,4}|\d{1,2}\.\d{3})$/.test(kcalText)
-    ? Number(kcalText.replace(".", ""))
-    : null;
-  const kcalOk = kcalN !== null && kcalN <= 3000;
-  // Empty means "not known": 0 g. A decimal comma works ("30,5").
-  const proteinText = protein.trim();
-  const proteinN =
-    proteinText === ""
-      ? 0
-      : /^\d{1,3}(?:[.,]\d)?$/.test(proteinText)
-        ? Number(proteinText.replace(",", "."))
-        : null;
-  const proteinOk = proteinN !== null && proteinN <= 300;
+  const kcalN = readKcal(kcal);
+  const kcalOk = kcalN !== null && kcalN <= CUSTOM_MAX.kcal;
+  const proteinN = readGrams(protein);
+  const proteinOk = proteinN !== null && proteinN <= CUSTOM_MAX.grams;
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -381,10 +445,15 @@ export function FoodLogSheet({
   const [own, setOwn] = useState(false);
   const [text, setText] = useState("");
   const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [guesses, setGuesses] = useState<Guess[]>([]);
   const [reading, setReading] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // "Giờ ăn": null until the user picks one, which means now (at the moment of adding).
+  const [time, setTime] = useState<string | null>(null);
+  const eatenAt = () => (time ? atTime(localDate(new Date()), time) : new Date());
+  const future = eatenAt() > new Date();
   // Bumped by each edit of the text and each read: an AI answer for older text is dropped.
   const ticket = useRef(0);
 
@@ -409,10 +478,12 @@ export function FoodLogSheet({
     setReading(true);
     setNote(null);
     let picks: FoodPick[];
+    let estimates: FoodEstimate[] = [];
     let fallback: string | null = null;
     try {
       const answer = await parseMeal(typed);
       picks = answer.items;
+      estimates = answer.estimates ?? [];
       if (answer.source === "search") fallback = FALLBACK_NOTE;
     } catch (err) {
       // Offline, late or a server error: the same answer the server gives without AI, ticked,
@@ -429,15 +500,25 @@ export function FoodLogSheet({
         prev.filter((c) => c.checked),
       ),
     );
-    setNote(picks.length === 0 ? NOTHING_NOTE : fallback);
+    // New estimates on top, ticked; ticked ones from an earlier read stay unless named again.
+    setGuesses((prev) => {
+      const names = new Set(estimates.map((e) => normalizeVi(e.name)));
+      return [
+        ...estimates.map(guessOf),
+        ...prev.filter((g) => g.checked && !names.has(normalizeVi(g.e.name))),
+      ];
+    });
+    setNote(picks.length === 0 && estimates.length === 0 ? NOTHING_NOTE : fallback);
   }
 
   async function log(lines: RecentFood[]) {
+    const at = eatenAt();
+    if (at > new Date()) return; // the field says so
     setBusy(true);
     setFailed(false);
     let items: FoodLogItem[];
     try {
-      items = await add(lines);
+      items = await add(lines, at);
     } catch {
       setBusy(false);
       setFailed(true);
@@ -450,6 +531,7 @@ export function FoodLogSheet({
   function onType(value: string) {
     ticket.current++;
     setText(value);
+    setGuesses((prev) => prev.filter((g) => g.checked));
     setReading(false);
     setNote(null);
   }
@@ -459,9 +541,12 @@ export function FoodLogSheet({
     if (canRead) void read();
   }
 
-  const ticked = candidates.filter((c) => c.checked);
-  const tickedLines = ticked.map(lineOf);
+  const tickedGuesses = guesses.filter((g) => g.checked).map(guessLine);
+  // A guess whose numbers cannot be logged holds the add button back until it is fixed.
+  const guessLines = tickedGuesses.filter((line) => line !== null);
+  const tickedLines = [...guessLines, ...candidates.filter((c) => c.checked).map(lineOf)];
   const total = tickedLines.reduce((sum, line) => sum + line.kcal, 0);
+  const tickedCount = tickedGuesses.length + tickedLines.length - guessLines.length;
   // Keys stay put while a row's size changes; the same dish twice (two sizes from AI) gets #1.
   const seen = new Map<string, number>();
   const keys = candidates.map((c) => {
@@ -475,6 +560,12 @@ export function FoodLogSheet({
       <div className="flex max-h-[85vh] flex-col">
         <div className="pb-2">
           <SheetTitle onClose={onClose}>Ghi bữa ăn</SheetTitle>
+          {/* For every way in: Món quen, the list and Tự nhập. */}
+          <EatenAt
+            value={time ?? timeOf(new Date())}
+            future={future}
+            onChange={(value) => setTime(value || null)}
+          />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto pb-4">
           {own ? (
@@ -557,6 +648,16 @@ export function FoodLogSheet({
                 aria-label="Món tìm được"
                 className="mx-4 mt-2 overflow-hidden rounded-3xl bg-sheet-card"
               >
+                {guesses.map((g, i) => (
+                  <GuessRow
+                    key={`guess-${normalizeVi(g.e.name)}`}
+                    g={g}
+                    hidden={hidden}
+                    onChange={(change) =>
+                      setGuesses((prev) => prev.map((x, j) => (j === i ? { ...x, ...change } : x)))
+                    }
+                  />
+                ))}
                 {candidates.map((c, i) => (
                   <CandidateRow
                     key={keys[i]}
@@ -571,12 +672,17 @@ export function FoodLogSheet({
                   />
                 ))}
                 {/* The way out when the list has no such dish: the last row of the same card. */}
-                <li className={candidates.length > 0 ? "border-t border-separator" : ""}>
+                <li
+                  className={
+                    candidates.length + guesses.length > 0 ? "border-t border-separator" : ""
+                  }
+                >
                   <List strong inset colors={SHEET_LIST} className="m-0! rounded-none!">
                     <ListButton onClick={() => setOwn(true)}>Tự nhập món…</ListButton>
                   </List>
                 </li>
               </ul>
+              {guesses.length > 0 && <p className="px-4 pt-2 t-foot text-text-2">{GUESS_NOTE}</p>}
               <p className="px-4 pt-2 t-foot text-text-2">{ESTIMATE_NOTE}</p>
             </>
           )}
@@ -586,17 +692,17 @@ export function FoodLogSheet({
             </p>
           )}
         </div>
-        {!own && ticked.length > 0 && (
+        {!own && tickedCount > 0 && (
           <div className="border-t border-separator bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <Button
               large
               rounded
               type="button"
               className="min-h-11"
-              disabled={busy}
+              disabled={busy || guessLines.length < tickedGuesses.length}
               onClick={() => void log(tickedLines)}
             >
-              {`Thêm ${ticked.length} món · ${shown(numberVi(total), hidden)} kcal`}
+              {`Thêm ${tickedCount} món · ${shown(numberVi(total), hidden)} kcal`}
             </Button>
           </div>
         )}

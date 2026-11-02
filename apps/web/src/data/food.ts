@@ -32,9 +32,15 @@ const VN_HH_MM = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Ho_Chi_Minh",
 });
 
+/** "07:30": the time of an instant in Vietnam. */
+export const timeOf = (at: Date): string => VN_HH_MM.format(at);
+
+/** The instant of "07:30" on a Vietnam day. */
+export const atTime = (day: string, hhmm: string): Date => new Date(`${day}T${hhmm}:00+07:00`);
+
 /** The meal of a line, by its time in Vietnam: before 10:30, 14:30, 17:30, then the evening. */
 export function mealOf(loggedAt: string): Meal {
-  const hhmm = VN_HH_MM.format(new Date(loggedAt)); // "07:30": zero-padded, so strings compare
+  const hhmm = timeOf(new Date(loggedAt)); // "07:30": zero-padded, so strings compare
   if (hhmm < "10:30") return "sang";
   if (hhmm < "14:30") return "trua";
   if (hhmm < "17:30") return "chieu";
@@ -45,9 +51,8 @@ const byTime = (a: FoodLogItem, b: FoodLogItem) =>
   a.loggedAt < b.loggedAt ? -1 : a.loggedAt > b.loggedAt ? 1 : 0;
 
 /**
- * A queued food.log as a line. ponytail: the op carries no `estimate` flag and every store dish is
- * unverified today, so a queued store dish counts as an estimate. Once sent, the server's row (with
- * the store's real flag) takes its place.
+ * A queued food.log as a line. An op queued before it carried `estimate` counts a store dish as an
+ * estimate (every store dish is unverified today). Once sent, the server's row takes its place.
  */
 const lineOf = (op: FoodLogOp): FoodLogItem => ({
   id: op.id,
@@ -60,7 +65,7 @@ const lineOf = (op: FoodLogOp): FoodLogItem => ({
   proteinG: op.proteinG,
   fatG: op.fatG ?? null,
   carbG: op.carbG ?? null,
-  estimate: op.foodId !== null,
+  estimate: op.estimate ?? op.foodId !== null,
 });
 
 /** `day`'s lines with queued ops applied in order; a server row wins over its own queued log. */
@@ -168,6 +173,7 @@ const opOf = (item: FoodLogItem): FoodLogOp => ({
   proteinG: item.proteinG,
   fatG: item.fatG,
   carbG: item.carbG,
+  estimate: item.estimate,
 });
 
 /** A logged line as what a new log of it needs (Hoàn tác of a delete logs a copy). */
@@ -196,6 +202,19 @@ export function useFoodLog() {
       await enqueue(items.map(opOf));
       await show((current) => [...current, ...items].sort(byTime));
       return items;
+    },
+    /**
+     * An edit: the line deleted and logged again, as changed, under a new id at `at`. The same two
+     * ops as Xóa then Hoàn tác, in one write, so the server checks the new line like any other.
+     * ponytail: no food.edit op. If the new line is refused (queued past a week), the old one is
+     * still deleted; the refused op stays in the dead letter table on this device.
+     */
+    async replace(old: FoodLogItem, line: RecentFood, at: Date): Promise<FoodLogItem> {
+      const item = { ...line, id: crypto.randomUUID(), loggedAt: at.toISOString() };
+      const gone = { op: "food.delete" as const, id: old.id, at: new Date().toISOString() };
+      await enqueue([gone, opOf(item)]);
+      await show((current) => [...current.filter((i) => i.id !== old.id), item].sort(byTime));
+      return item;
     },
     async remove(items: FoodLogItem[]): Promise<void> {
       const at = new Date().toISOString();

@@ -166,6 +166,102 @@ describe("parseFood", () => {
     expect(timeouts[2]).toBeLessThan(timeouts[1]!);
   });
 
+  describe("dishes the store does not have", () => {
+    const COM_CHAY = {
+      name: "cơm cháy chà bông",
+      portion: "1 đĩa ~150 g",
+      kcal: 600,
+      proteinG: 15,
+      fatG: 24,
+      carbG: 80, // 4·15 + 4·80 + 9·24 = 596
+    };
+    const both = (unknown: unknown[], items: unknown[] = []) => JSON.stringify({ items, unknown });
+
+    it("returns the store's picks and the AI's estimate for the rest", async () => {
+      const { chat, parse } = await setup();
+      chat.mockResolvedValue(both([COM_CHAY], [{ foodId: "pho-bo", size: "M", quantity: 1 }]));
+      expect(await parse("1 tô phở bò với đĩa cơm cháy chà bông")).toEqual({
+        source: "ai",
+        items: [{ foodId: "pho-bo", size: "M", quantity: 1 }],
+        estimates: [{ ...COM_CHAY, name: "cơm cháy chà bông" }],
+      });
+      expect(chat).toHaveBeenCalledTimes(1);
+    });
+
+    it("answers with estimates alone when nothing is in the store", async () => {
+      const { chat, parse } = await setup();
+      chat.mockResolvedValue(both([COM_CHAY]));
+      expect(await parse("cơm cháy chà bông")).toEqual({
+        source: "ai",
+        items: [],
+        estimates: [COM_CHAY],
+      });
+    });
+
+    it("drops estimates whose numbers cannot be right, and never fixes the picks for them", async () => {
+      const { chat, parse } = await setup();
+      chat.mockResolvedValue(
+        both(
+          [
+            { ...COM_CHAY, name: "lệch", kcal: 1000 }, // 596 is 40 % under
+            { ...COM_CHAY, name: "quá to", kcal: 5000, fatG: 300, carbG: 300, proteinG: 300 },
+            { ...COM_CHAY, name: "không calo", kcal: 0, proteinG: 0, fatG: 0, carbG: 0 },
+            { ...COM_CHAY, name: "đạm âm", proteinG: -1 },
+            { ...COM_CHAY, name: "nhiều đạm", proteinG: 301 },
+            { ...COM_CHAY, name: "   " },
+            { ...COM_CHAY, name: "x".repeat(61) },
+            { ...COM_CHAY, portion: "" },
+            { ...COM_CHAY, kcal: "600" },
+            { ...COM_CHAY, name: "Phở bò" }, // the store has it: the store wins
+            { ...COM_CHAY, name: "bánh căn", kcal: 700, carbG: 105 }, // 4·15+4·105+9·24 = 696
+          ],
+          [{ foodId: "pho-bo", size: "M", quantity: 1 }],
+        ),
+      );
+      expect(await parse()).toEqual({
+        source: "ai",
+        items: [{ foodId: "pho-bo", size: "M", quantity: 1 }],
+        estimates: [{ ...COM_CHAY, name: "bánh căn", kcal: 700, carbG: 105 }],
+      });
+      expect(chat).toHaveBeenCalledTimes(1);
+    });
+
+    it("rounds the numbers and keeps one of each name", async () => {
+      const { chat, parse } = await setup();
+      chat.mockResolvedValue(
+        both([
+          { ...COM_CHAY, kcal: 600.4, proteinG: 15.04 },
+          { ...COM_CHAY, name: "Cơm Cháy Chà Bông" },
+        ]),
+      );
+      expect((await parse()).estimates).toEqual([{ ...COM_CHAY, kcal: 600, proteinG: 15 }]);
+    });
+
+    it("falls back to today's search when every estimate is dropped and nothing was picked", async () => {
+      const { chat, parse } = await setup();
+      chat.mockResolvedValue(both([{ ...COM_CHAY, kcal: 5000 }]));
+      expect(await parse()).toEqual(SEARCH);
+      expect(chat).toHaveBeenCalledTimes(1);
+    });
+
+    it("still answers like today when AI is down", async () => {
+      const { chat, parse } = await setup();
+      chat.mockRejectedValue(new AiUnavailableError("9router answered 502"));
+      expect(await parse()).toEqual(SEARCH);
+    });
+
+    it("still sends the store list and asks for the unknown dishes apart", async () => {
+      const { chat, parse } = await setup();
+      chat.mockResolvedValue(both([COM_CHAY]));
+      await parse();
+      const [system] = chat.mock.calls[0]![1] as ChatMessage[];
+      expect(system!.content).toContain("pho-bo | Phở bò |");
+      expect(system!.content).toContain("unknown");
+      const schema = chat.mock.calls[0]![2]?.jsonSchema as { required: string[] };
+      expect(schema.required).toEqual(["items", "unknown"]);
+    });
+  });
+
   it("logs a bug in the AI path but still answers", async () => {
     const { chat, parse } = await setup();
     const error = vi.spyOn(console, "error").mockImplementation(() => {});

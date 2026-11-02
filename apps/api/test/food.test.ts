@@ -203,6 +203,45 @@ describe("GET /api/food/recent", () => {
   });
 });
 
+describe("editing a line (the app deletes it and logs it again under a new id)", () => {
+  it("leaves only the changed line in today, the day's sums and Món quen", async () => {
+    const env = await setupApp(NOW);
+    const u = await member(env);
+    const pho = store("pho-bo", "2026-11-02T00:30:00.000Z"); // 07:30
+    const guess = {
+      ...custom("Cơm cháy chà bông", 600, 15, "2026-11-02T03:45:00.000Z"),
+      fatG: 24,
+      carbG: 80,
+      estimate: true,
+    };
+    await u.sync([pho, guess]);
+    // Phở: 2 servings at 08:00. Cơm cháy: 500 kcal instead, still an estimate, same time.
+    const pho2 = store("pho-bo", "2026-11-02T01:00:00.000Z", "M", 2);
+    const guess2 = { ...guess, id: crypto.randomUUID(), kcal: 500, fatG: null, carbG: null };
+    await u.sync([
+      { op: "food.delete", id: pho.id, at: NOW.toISOString() },
+      pho2,
+      { op: "food.delete", id: guess.id, at: NOW.toISOString() },
+      guess2,
+    ]);
+
+    const today = await u.json<FoodToday>("/api/food/today");
+    const two = nutrientsFor(foodById("pho-bo")!, "M", 2);
+    expect(today.items.map((i) => [i.id, i.loggedAt, i.quantity, i.kcal, i.estimate])).toEqual([
+      [pho2.id, pho2.loggedAt, 2, two.kcal, true],
+      [guess2.id, guess2.loggedAt, 1, 500, true],
+    ]);
+    expect(today.totals).toMatchObject({ kcal: two.kcal + 500, approx: true });
+
+    const { items } = await u.json<FoodRecent>("/api/food/recent");
+    // Most recent first; the old lines count for nothing.
+    expect(items.map((i) => [i.name, i.quantity, i.kcal])).toEqual([
+      ["Cơm cháy chà bông", 1, 500],
+      ["Phở bò", 2, two.kcal],
+    ]);
+  });
+});
+
 describe("POST /api/food/parse", () => {
   const reply = (items: unknown[]) => JSON.stringify({ items });
 

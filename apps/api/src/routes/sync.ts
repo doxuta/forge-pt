@@ -227,7 +227,7 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
           proteinG: op.proteinG,
           fatG: op.fatG ?? null,
           carbG: op.carbG ?? null,
-          estimate: false,
+          estimate: op.estimate ?? false,
         };
       } else {
         // Store dishes: the client's name and numbers are ignored.
