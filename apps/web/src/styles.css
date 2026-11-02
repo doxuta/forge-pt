@@ -311,6 +311,42 @@ body {
   }
 }
 
+/* Hỏi Forge: a message said in this sitting rises in, and three dots pulse only while Forge reads.
+   Still under Reduce Motion. */
+.typing-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-text-2);
+  opacity: 0.4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bubble-in {
+    animation: bubble-in 220ms ease-out;
+  }
+  .typing-dot {
+    animation: typing-dot 1.2s ease-in-out infinite;
+  }
+}
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+@keyframes typing-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.4;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
 /* An exercise's start and end photos taking turns like a GIF (1.2 s each); side by side, still,
    under Reduce Motion. The second photo sits on the first and fades in and out. */
 .pose-loop {

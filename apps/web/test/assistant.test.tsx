@@ -280,10 +280,27 @@ it("closes the chat when it points to the session to start", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Hỏi Forge" })).toBeNull());
 });
 
-it("shows the chat button first on every root tab", async () => {
+it("sets the chat button beside the tab bar on the root tabs, not in the top bar", async () => {
   openToday({});
-  const bar = await screen.findByRole("button", { name: "Hỏi Forge" });
-  const group = bar.parentElement as HTMLElement;
-  expect(group.firstElementChild).toBe(bar);
-  expect(within(group).getByRole("button", { name: "Ghi" })).toBeInTheDocument();
+  const chat = await screen.findByRole("button", { name: "Hỏi Forge" });
+  const tabs = screen.getByRole("navigation", { name: "Các màn chính" });
+  expect(chat.previousElementSibling).toBe(tabs);
+  const log = screen.getByRole("button", { name: "Ghi" });
+  expect(log.parentElement?.contains(chat)).toBe(false);
+});
+
+it("starts an empty chat with a greeting and starters: a question goes out, a phrase waits", async () => {
+  openToday({ "/api/assistant": [200, reply([], "Còn 88 g đạm.")] });
+  const sheet = await openChat();
+  const starters = within(sheet).getByRole("list", { name: "Gợi ý" });
+  fireEvent.click(within(starters).getByRole("button", { name: "Sáng nay cân …" }));
+  expect(within(sheet).getByLabelText("Hỏi hoặc nhờ Forge ghi")).toHaveValue("Sáng nay cân ");
+  fireEvent.change(within(sheet).getByLabelText("Hỏi hoặc nhờ Forge ghi"), {
+    target: { value: "" },
+  });
+  fireEvent.click(
+    within(starters).getByRole("button", { name: "Hôm nay còn thiếu bao nhiêu đạm?" }),
+  );
+  expect(await within(sheet).findByText("Còn 88 g đạm.")).toBeInTheDocument();
+  expect(within(sheet).queryByRole("list", { name: "Gợi ý" })).toBeNull();
 });

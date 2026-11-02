@@ -23,7 +23,7 @@ import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
 import { FLAG_WORD, saveDayFlag } from "./DayFlagSheet.tsx";
 import { ScalePicker } from "./FinishSheet.tsx";
-import { ArrowUpIcon, ChatIcon, CheckIcon } from "./icons.tsx";
+import { ArrowUpIcon, ChatIcon, CheckIcon, DumbbellIcon } from "./icons.tsx";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 import { hoursVi, saveSleep } from "./SleepSheet.tsx";
 import { KINDS, logSport, outdoorByDefault } from "./SportLogSheet.tsx";
@@ -340,6 +340,30 @@ function ActionCard({
 }
 
 /** The chat: today's turns, a card under each proposed action, the field to ask. Render only while open. */
+/**
+ * Starters for an empty chat. A question goes straight out; a phrase ending in a space only starts
+ * the line, so the number or the dish is his own.
+ */
+const STARTERS = [
+  "Hôm nay còn thiếu bao nhiêu đạm?",
+  "Buổi tập hôm nay có gì?",
+  "Sáng nay cân ",
+  "Trưa nay ăn ",
+  "Đêm qua ngủ từ ",
+];
+
+/** Forge's face in the chat: the app's dumbbell on the tint, as on the invite screen. */
+function ForgeAvatar() {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-7 shrink-0 items-center justify-center rounded-full bg-tint text-white"
+    >
+      <DumbbellIcon className="size-4" />
+    </span>
+  );
+}
+
 export function AssistantSheet({
   session,
   onClose,
@@ -351,6 +375,9 @@ export function AssistantSheet({
   const online = useOnline();
   const [day] = useState(() => localDate(new Date()));
   const [turns, setTurns] = useState<Turn[]>(() => readChat(user.id, day));
+  // Today's earlier turns come back still; only the ones said in this sitting rise in.
+  const restored = useRef(turns.length);
+  const input = useRef<HTMLInputElement>(null);
   const [ui, setUi] = useState<Record<string, CardUi>>({});
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -408,9 +435,20 @@ export function AssistantSheet({
     }
   }
 
-  async function send(e: FormEvent) {
+  function send(e: FormEvent) {
     e.preventDefault();
-    const text = draft.trim();
+    void submit(draft.trim());
+  }
+
+  /** A starter: a question goes out at once, the start of a line waits in the field for the rest. */
+  function start(text: string) {
+    if (text.endsWith(" ")) {
+      setDraft(text);
+      input.current?.focus();
+    } else void submit(text);
+  }
+
+  async function submit(text: string) {
     if (!text || busy || !online || !user.aiEnabled) return;
     const next: Turn[] = [...turns, { role: "user", text }];
     setTurns(next);
@@ -445,60 +483,106 @@ export function AssistantSheet({
 
   const blocked = !user.aiEnabled ? AI_OFF : !online ? OFFLINE : null;
   return (
-    <ModalSheet label="Hỏi Forge" onClose={onClose} focusId="assistant-text">
+    <ModalSheet
+      label="Hỏi Forge"
+      onClose={onClose}
+      // An empty chat opens on its greeting and starters, keyboard down; a chat under way opens
+      // ready to type.
+      focusId={restored.current > 0 ? "assistant-text" : undefined}
+    >
       <div className="flex h-[min(85vh,calc(var(--vvh,100vh)-1rem))] flex-col">
         <SheetTitle onClose={onClose}>Hỏi Forge</SheetTitle>
         <div ref={list} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
           {turns.length === 0 && (
-            <p className="t-sub text-text-2">
-              Gõ, hoặc bấm mic trên bàn phím để nói, ví dụ “sáng nay cân 55,4”, “trưa ăn cơm tấm”,
-              “hôm nay còn thiếu bao nhiêu đạm?”. Forge chỉ lưu khi bạn bấm Áp dụng.
-            </p>
+            <div className="flex flex-col items-center pt-4 text-center">
+              <span
+                aria-hidden="true"
+                className="flex size-14 items-center justify-center rounded-[16px] bg-tint text-white"
+              >
+                <DumbbellIcon className="size-8" />
+              </span>
+              <p className="mt-3 t-title3">{`Chào ${user.displayName}!`}</p>
+              <p className="mt-1 t-sub text-text-2">
+                Kể Forge nghe hôm nay bạn ăn gì, tập gì, cân bao nhiêu: gõ, hoặc bấm mic trên bàn
+                phím để nói. Forge chỉ lưu khi bạn bấm Áp dụng.
+              </p>
+              <ul aria-label="Gợi ý" className="mt-4 flex flex-wrap justify-center gap-2">
+                {STARTERS.map((text) => (
+                  <li key={text}>
+                    <button
+                      type="button"
+                      className="press-dim min-h-11 rounded-full bg-sheet-card px-4 t-sub text-text"
+                      disabled={blocked !== null}
+                      onClick={() => start(text)}
+                    >
+                      {text.endsWith(" ") ? `${text}…` : text}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           {turns.map((turn, t) =>
             turn.role === "user" ? (
               <p
                 // biome-ignore lint/suspicious/noArrayIndexKey: turns are only ever appended.
                 key={t}
-                className="ml-auto w-fit max-w-[85%] rounded-2xl bg-tint px-3 py-2 text-white"
+                className={`ml-auto w-fit max-w-[85%] rounded-2xl bg-tint px-3 py-2 text-white ${t >= restored.current ? "bubble-in" : ""}`}
               >
                 {turn.text}
               </p>
             ) : (
-              // biome-ignore lint/suspicious/noArrayIndexKey: turns are only ever appended.
-              <div key={t} className="max-w-[92%]">
-                <p className="w-fit whitespace-pre-line rounded-2xl bg-sheet-card px-3 py-2">
-                  {turn.text}
-                </p>
-                {turn.cards?.map((card, c) => (
-                  <ActionCard
-                    // biome-ignore lint/suspicious/noArrayIndexKey: a turn's cards never change order.
-                    key={c}
-                    card={card}
-                    ui={ui[keyOf(t, c)] ?? {}}
-                    session={summary}
-                    onApply={() => void applyOne(t, c, card)}
-                    onConfirm={() => {
-                      const q = ui[keyOf(t, c)]?.question;
-                      if (q) void run(t, c, q.confirm);
-                    }}
-                    onPick={(n) => patchUi(keyOf(t, c), { pick: n })}
-                    onClose={onClose}
-                  />
-                ))}
-                {(turn.cards?.filter((x) => !x.saved && x.action.type !== "start_session").length ??
-                  0) > 1 && (
-                  <Button rounded clear className="mt-2 min-h-11" onClick={() => void applyAll(t)}>
-                    Áp dụng tất cả
-                  </Button>
-                )}
+              <div
+                // biome-ignore lint/suspicious/noArrayIndexKey: turns are only ever appended.
+                key={t}
+                className={`flex max-w-[92%] items-start gap-2 ${t >= restored.current ? "bubble-in" : ""}`}
+              >
+                <ForgeAvatar />
+                <div className="min-w-0">
+                  <p className="w-fit whitespace-pre-line rounded-2xl bg-sheet-card px-3 py-2">
+                    {turn.text}
+                  </p>
+                  {turn.cards?.map((card, c) => (
+                    <ActionCard
+                      // biome-ignore lint/suspicious/noArrayIndexKey: a turn's cards never change order.
+                      key={c}
+                      card={card}
+                      ui={ui[keyOf(t, c)] ?? {}}
+                      session={summary}
+                      onApply={() => void applyOne(t, c, card)}
+                      onConfirm={() => {
+                        const q = ui[keyOf(t, c)]?.question;
+                        if (q) void run(t, c, q.confirm);
+                      }}
+                      onPick={(n) => patchUi(keyOf(t, c), { pick: n })}
+                      onClose={onClose}
+                    />
+                  ))}
+                  {(turn.cards?.filter((x) => !x.saved && x.action.type !== "start_session")
+                    .length ?? 0) > 1 && (
+                    <Button
+                      rounded
+                      clear
+                      className="mt-2 min-h-11"
+                      onClick={() => void applyAll(t)}
+                    >
+                      Áp dụng tất cả
+                    </Button>
+                  )}
+                </div>
               </div>
             ),
           )}
           {busy && (
-            <p role="status" className="t-sub text-text-2">
-              Forge đang đọc…
-            </p>
+            <div role="status" className="bubble-in flex items-center gap-2">
+              <ForgeAvatar />
+              <span className="flex h-9 items-center gap-1 rounded-2xl bg-sheet-card px-3">
+                <span className="sr-only">Forge đang đọc…</span>
+                <span aria-hidden="true" className="typing-dot" />
+                <span aria-hidden="true" className="typing-dot [animation-delay:150ms]" />
+                <span aria-hidden="true" className="typing-dot [animation-delay:300ms]" />
+              </span>
+            </div>
           )}
         </div>
         {blocked && (
@@ -515,6 +599,7 @@ export function AssistantSheet({
             Hỏi hoặc nhờ Forge ghi
           </label>
           <input
+            ref={input}
             id="assistant-text"
             type="text"
             autoComplete="off"
@@ -539,14 +624,36 @@ export function AssistantSheet({
   );
 }
 
-/** The glass chat button of a top bar; the sheet opens on the body (a bar would clip it). */
-export function AssistantButton({ session }: { session?: ChatSession }) {
+/**
+ * The chat button: a glass control in a top bar (the workout screen), or, `dock`, the round glass
+ * button beside the tab bar on the root tabs, as iOS 26 sets search beside its tabs, in the
+ * thumb's reach. The sheet opens on the body (a bar would clip it).
+ */
+export function AssistantButton({
+  session,
+  dock = false,
+}: {
+  session?: ChatSession;
+  dock?: boolean;
+}) {
   const [open, setOpen] = useState(false);
+  const label = { "aria-label": "Hỏi Forge", "aria-haspopup": "dialog" } as const;
   return (
     <>
-      <GlassButton aria-label="Hỏi Forge" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <ChatIcon />
-      </GlassButton>
+      {dock ? (
+        <button
+          type="button"
+          {...label}
+          className="glass press-sink flex size-[62px] shrink-0 items-center justify-center rounded-full text-ink"
+          onClick={() => setOpen(true)}
+        >
+          <ChatIcon className="size-[26px]" />
+        </button>
+      ) : (
+        <GlassButton {...label} onClick={() => setOpen(true)}>
+          <ChatIcon />
+        </GlassButton>
+      )}
       {open &&
         createPortal(
           <AssistantSheet session={session} onClose={() => setOpen(false)} />,

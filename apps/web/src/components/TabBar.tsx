@@ -1,5 +1,6 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { TabbarLink } from "konsta/react";
+import { AssistantButton } from "./AssistantSheet.tsx";
 import { BookFillIcon, CalendarFillIcon, HomeFillIcon, ProgressFillIcon } from "./icons.tsx";
 
 /** The four main screens, in tab order. Cài đặt is pushed from the gear on each of them. */
@@ -19,23 +20,25 @@ export function useTabPath() {
 }
 
 /**
- * The floating glass tab bar, on the four main screens only. Rendered directly rather than through
- * Konsta's <Tabbar>, which paints a tall blur band under it. One pathname rule drives both the
- * highlight and the router's aria-current, so they never disagree.
+ * The floating glass tab bar, on the four main screens only, with Hỏi Forge in its own glass circle
+ * beside it (as iOS 26 sets search beside its tabs). Rendered directly rather than through Konsta's
+ * <Tabbar>, which paints a tall blur band under it. One pathname rule drives both the highlight and
+ * the router's aria-current, so they never disagree.
  */
 export function TabBar() {
   const { pathname, tabBar } = useTabPath();
   if (!tabBar) return null;
   return (
-    // data-tabbar: styles.css lifts the root notes above the bar. z-30: under notes and sheets.
-    <nav
-      data-tabbar
-      aria-label="Các màn chính"
-      className="fixed inset-x-[var(--margin)] bottom-[max(8px,calc(env(safe-area-inset-bottom)-13px))] z-30 h-[62px]"
-    >
-      {/* Konsta's ToolbarPane is left out on purpose: its touch handler clicks the link itself
-          and swallows the real click, so the <a> would reload the whole page on iPhone. */}
-      <div className="glass flex h-full items-center rounded-full p-1">
+    // z-30: under notes and sheets.
+    <div className="fixed inset-x-[var(--margin)] bottom-[max(8px,calc(env(safe-area-inset-bottom)-13px))] z-30 flex h-[62px] gap-2">
+      {/* data-tabbar: styles.css lifts the root notes above the bar. Konsta's ToolbarPane is left
+          out on purpose: its touch handler clicks the link itself and swallows the real click, so
+          the <a> would reload the whole page on iPhone. */}
+      <nav
+        data-tabbar
+        aria-label="Các màn chính"
+        className="glass flex h-full min-w-0 flex-1 items-center rounded-full p-1"
+      >
         {TABS.map(({ to, label, Icon }) => {
           const active = pathname === to;
           return (
@@ -52,7 +55,8 @@ export function TabBar() {
             />
           );
         })}
-      </div>
-    </nav>
+      </nav>
+      <AssistantButton dock />
+    </div>
   );
 }
