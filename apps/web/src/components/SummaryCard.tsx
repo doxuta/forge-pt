@@ -96,10 +96,12 @@ function Metric({
           className="relative mt-2 h-1 overflow-hidden rounded-full bg-fill"
         >
           {share > 0 && (
+            // Full width, slid left by what is missing: a slide animates off the main thread,
+            // where a width change would lay the card out again on every frame.
             <span
               data-fill
-              className={`absolute inset-y-0 left-0 rounded-full motion-safe:transition-[width] motion-safe:duration-400 ${BAR[tone]}`}
-              style={{ width: `${Math.round(share * 1000) / 10}%` }}
+              className={`absolute inset-0 rounded-full motion-safe:transition-transform motion-safe:duration-400 ${BAR[tone]}`}
+              style={{ transform: `translateX(${Math.round((share - 1) * 1000) / 10}%)` }}
             />
           )}
         </div>
@@ -165,7 +167,7 @@ export function SummaryCard({ onDetails }: { onDetails: () => void }) {
           <button
             type="button"
             aria-label="Chi tiết chỉ tiêu"
-            className="-my-3 min-h-11 t-body text-ink"
+            className="press-dim -my-3 min-h-11 t-body text-ink"
             onClick={onDetails}
           >
             Chi tiết

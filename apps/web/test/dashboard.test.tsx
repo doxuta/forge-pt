@@ -9,7 +9,7 @@ import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { dayLabel } from "../src/lib/today.ts";
-import { bodiesOf, calledPaths, mockFetch, pathOf, renderAt } from "./utils.tsx";
+import { bodiesOf, calledPaths, fillShare, mockFetch, pathOf, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
 
@@ -145,7 +145,7 @@ it("draws this week's sessions against the plan, with the streak line as a tick"
     // No tick on the bar: it would read like a rendering glitch.
     expect(ring.querySelector("[data-mark]")).toBeNull();
     // The bar fills the share done (full past the plan), and nothing at 0.
-    const fill = (ring.querySelector("[data-fill]") as HTMLElement | null)?.style.width ?? null;
+    const fill = fillShare(ring);
     expect(fill).toEqual(laps);
     expect(within(card).getByText(left)).toBeInTheDocument();
     unmount();

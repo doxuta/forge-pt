@@ -21,7 +21,7 @@ import { foodTodayQueryOptions, mealOf } from "../src/data/food.ts";
 import { enqueue, flushOutbox } from "../src/data/outbox.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
-import { bodiesOf, mockFetch, pathOf, renderAt } from "./utils.tsx";
+import { bodiesOf, fillShare, mockFetch, pathOf, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: true };
 type Owner = typeof OWNER;
@@ -121,9 +121,8 @@ const ringsCard = () => screen.findByRole("region", { name: "Chỉ tiêu hôm na
 const mealsCard = () => screen.findByRole("region", { name: "Bữa hôm nay" });
 const queued = async (): Promise<SyncOp[]> =>
   (await openUserDb("u1").outbox.toArray()).map((row) => row.op);
-// The share of the target a bar fills, as its width; null when nothing is drawn.
-const fillOf = (bar: HTMLElement) =>
-  (bar.querySelector("[data-fill]") as HTMLElement | null)?.style.width ?? null;
+// The share of the target a bar fills; null when nothing is drawn.
+const fillOf = fillShare;
 
 // Logging goes through the + menu in the top bar.
 async function openSheet() {

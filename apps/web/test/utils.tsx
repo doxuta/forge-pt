@@ -109,3 +109,14 @@ export function fakeWakeLock() {
   });
   return { request, listeners, sentinels };
 }
+
+/**
+ * The share of its track a progress bar's fill covers ("33.3%"), read back from how far the fill
+ * slides left; null when no fill is drawn.
+ */
+export function fillShare(bar: Element): string | null {
+  const fill = bar.querySelector<HTMLElement>("[data-fill]");
+  if (!fill) return null;
+  const slide = /^translateX\((-?[\d.]+)%\)$/.exec(fill.style.transform);
+  return slide ? `${Math.round((100 + Number(slide[1])) * 10) / 10}%` : fill.style.transform;
+}
