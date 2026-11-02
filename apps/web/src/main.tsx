@@ -4,9 +4,11 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { requestPersistentStorage } from "./data/db.ts";
+import { selectNumberOnFocus } from "./lib/selectNumber.ts";
 import { createAppRouter } from "./router.ts";
 
 void requestPersistentStorage();
+selectNumberOnFocus(document);
 
 // iOS scrolls the whole window to bring a focused field above the keyboard and leaves it there
 // once the keyboard closes, pushing the sticky Navbar ("Quay lại") off screen. The app scrolls
