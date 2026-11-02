@@ -319,6 +319,14 @@ export const MicIcon = (p: IconProps) => (
     <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />
   </Svg>
 );
+export const QuestionIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.8c0 1.7-2.4 2.1-2.4 3.7" />
+    <path d="M12 17.2h.01" />
+  </Svg>
+);
+
 export const ChatIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M20.5 11.5c0 4.14-3.8 7.5-8.5 7.5a9.6 9.6 0 0 1-3.2-.54L4 20l1.3-3.7a6.9 6.9 0 0 1-1.8-4.8C3.5 7.36 7.3 4 12 4s8.5 3.36 8.5 7.5Z" />

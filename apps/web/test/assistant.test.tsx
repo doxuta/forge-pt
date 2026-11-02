@@ -289,18 +289,27 @@ it("sets the chat button beside the tab bar on the root tabs, not in the top bar
   expect(log.parentElement?.contains(chat)).toBe(false);
 });
 
-it("starts an empty chat with a greeting and starters: a question goes out, a phrase waits", async () => {
+it("opens an empty chat on a guide to what Forge does: a question goes out, a line waits", async () => {
   openToday({ "/api/assistant": [200, reply([], "Còn 88 g đạm.")] });
   const sheet = await openChat();
-  const starters = within(sheet).getByRole("list", { name: "Gợi ý" });
-  fireEvent.click(within(starters).getByRole("button", { name: "Sáng nay cân …" }));
-  expect(within(sheet).getByLabelText("Hỏi hoặc nhờ Forge ghi")).toHaveValue("Sáng nay cân ");
-  fireEvent.change(within(sheet).getByLabelText("Hỏi hoặc nhờ Forge ghi"), {
-    target: { value: "" },
-  });
-  fireEvent.click(
-    within(starters).getByRole("button", { name: "Hôm nay còn thiếu bao nhiêu đạm?" }),
-  );
+  const field = within(sheet).getByLabelText("Hỏi hoặc nhờ Forge ghi");
+  let guide = within(sheet).getByRole("region", { name: "Cách dùng Hỏi Forge" });
+  expect(within(guide).getByText("Ghi bữa ăn, Forge tự tra calo")).toBeInTheDocument();
+  expect(within(guide).queryByText("Ghi hiệp đang tập")).toBeNull();
+  fireEvent.click(within(guide).getByRole("button", { name: "Sáng nay cân …" }));
+  expect(field).toHaveValue("Sáng nay cân ");
+  fireEvent.change(field, { target: { value: "" } });
+  fireEvent.click(within(guide).getByRole("button", { name: "Hôm nay còn thiếu bao nhiêu đạm?" }));
   expect(await within(sheet).findByText("Còn 88 g đạm.")).toBeInTheDocument();
-  expect(within(sheet).queryByRole("list", { name: "Gợi ý" })).toBeNull();
+  // Under way: the guide steps aside, quick lines sit over the field, and "Cách dùng" brings it back.
+  expect(within(sheet).queryByRole("region", { name: "Cách dùng Hỏi Forge" })).toBeNull();
+  const quick = within(sheet).getByRole("list", { name: "Gợi ý nhanh" });
+  fireEvent.click(within(quick).getByRole("button", { name: "Sáng nay cân …" }));
+  expect(field).toHaveValue("Sáng nay cân ");
+  expect(within(sheet).queryByRole("list", { name: "Gợi ý nhanh" })).toBeNull();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Cách dùng" }));
+  guide = within(sheet).getByRole("region", { name: "Cách dùng Hỏi Forge" });
+  expect(within(sheet).queryByText("Còn 88 g đạm.")).toBeNull();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Cách dùng" }));
+  expect(within(sheet).getByText("Còn 88 g đạm.")).toBeInTheDocument();
 });

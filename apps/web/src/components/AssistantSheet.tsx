@@ -23,7 +23,7 @@ import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
 import { FLAG_WORD, saveDayFlag } from "./DayFlagSheet.tsx";
 import { ScalePicker } from "./FinishSheet.tsx";
-import { ArrowUpIcon, ChatIcon, CheckIcon, DumbbellIcon } from "./icons.tsx";
+import { ArrowUpIcon, ChatIcon, CheckIcon, DumbbellIcon, MicIcon, QuestionIcon } from "./icons.tsx";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 import { hoursVi, saveSleep } from "./SleepSheet.tsx";
 import { KINDS, logSport, outdoorByDefault } from "./SportLogSheet.tsx";
@@ -339,18 +339,80 @@ function ActionCard({
   );
 }
 
-/** The chat: today's turns, a card under each proposed action, the field to ask. Render only while open. */
 /**
- * Starters for an empty chat. A question goes straight out; a phrase ending in a space only starts
- * the line, so the number or the dish is his own.
+ * What Hỏi Forge does, with lines to try under each: the guide and the suggestions in one. A
+ * question goes out at once; any other line waits in the field for his own numbers or dish (one
+ * ending in a space is only the start of a line).
  */
-const STARTERS = [
-  "Hôm nay còn thiếu bao nhiêu đạm?",
-  "Buổi tập hôm nay có gì?",
-  "Sáng nay cân ",
-  "Trưa nay ăn ",
-  "Đêm qua ngủ từ ",
+const GUIDE: Array<{ title: string; lines: string[] }> = [
+  { title: "Ghi bữa ăn, Forge tự tra calo", lines: ["Trưa nay ăn cơm tấm sườn, trà đá"] },
+  { title: "Ghi cân nặng và số đo", lines: ["Sáng nay cân ", "Vòng eo 78, vòng ngực 92"] },
+  {
+    title: "Ghi giấc ngủ và bước chân",
+    lines: ["Đêm qua ngủ từ 23h đến 6h30", "Hôm nay đi 8000 bước"],
+  },
+  { title: "Ghi vận động khác", lines: ["Chiều nay đá bóng 90 phút"] },
+  { title: "Báo ốm hay đi vắng", lines: ["Hôm nay bị sốt, nghỉ tập"] },
+  {
+    title: "Hỏi về hôm nay và tuần này",
+    lines: [
+      "Hôm nay còn thiếu bao nhiêu đạm?",
+      "Buổi tập hôm nay có gì?",
+      "Tuần này tôi tập mấy buổi rồi?",
+    ],
+  },
 ];
+/** In a workout the sets come first. */
+const IN_SESSION = { title: "Ghi hiệp đang tập", lines: ["Đẩy ngực 40 ký 8 lần"] };
+
+/** The few lines most days need, above the field once a chat is under way; the meal by the hour. */
+function quickLines(now: Date): string[] {
+  const h = now.getHours();
+  const meal = h < 10 ? "Sáng nay ăn " : h < 15 ? "Trưa nay ăn " : "Tối nay ăn ";
+  return [meal, "Hôm nay còn thiếu bao nhiêu đạm?", "Sáng nay cân ", "Đêm qua ngủ từ "];
+}
+
+const lineText = (line: string) => (line.endsWith(" ") ? `${line}…` : line);
+const LINE_BUTTON = "press-dim min-h-11 rounded-full bg-sheet-card px-4 text-left t-sub text-text";
+
+/** What Forge can do, a line to try under each; a tap asks, or starts the line in the field. */
+function Guide({
+  inSession,
+  disabled,
+  onPick,
+}: {
+  inSession: boolean;
+  disabled: boolean;
+  onPick: (line: string) => void;
+}) {
+  return (
+    <section aria-label="Cách dùng Hỏi Forge" className="space-y-4">
+      {(inSession ? [IN_SESSION, ...GUIDE] : GUIDE).map((group) => (
+        <div key={group.title}>
+          <h3 className="t-foot font-semibold text-text-2">{group.title}</h3>
+          <ul className="mt-1.5 flex flex-wrap gap-2">
+            {group.lines.map((line) => (
+              <li key={line}>
+                <button
+                  type="button"
+                  className={LINE_BUTTON}
+                  disabled={disabled}
+                  onClick={() => onPick(line)}
+                >
+                  {lineText(line)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <p className="flex items-start gap-2 t-foot text-text-2">
+        <MicIcon className="mt-px size-4 shrink-0" />
+        Bấm mic trên bàn phím để nói thay vì gõ. Forge chỉ lưu khi bạn bấm Áp dụng trên thẻ nó gửi.
+      </p>
+    </section>
+  );
+}
 
 /** Forge's face in the chat: the app's dumbbell on the tint, as on the invite screen. */
 function ForgeAvatar() {
@@ -364,6 +426,7 @@ function ForgeAvatar() {
   );
 }
 
+/** The chat: today's turns, a card under each proposed action, the field to ask. Render only while open. */
 export function AssistantSheet({
   session,
   onClose,
@@ -378,6 +441,8 @@ export function AssistantSheet({
   // Today's earlier turns come back still; only the ones said in this sitting rise in.
   const restored = useRef(turns.length);
   const input = useRef<HTMLInputElement>(null);
+  // The guide over a chat under way (an empty chat always shows it).
+  const [guide, setGuide] = useState(false);
   const [ui, setUi] = useState<Record<string, CardUi>>({});
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -440,12 +505,14 @@ export function AssistantSheet({
     void submit(draft.trim());
   }
 
-  /** A starter: a question goes out at once, the start of a line waits in the field for the rest. */
-  function start(text: string) {
-    if (text.endsWith(" ")) {
-      setDraft(text);
+  /** A suggested line: a question goes out at once, any other waits in the field for his own. */
+  function pick(line: string) {
+    setGuide(false);
+    if (line.endsWith("?")) void submit(line);
+    else {
+      setDraft(line);
       input.current?.focus();
-    } else void submit(text);
+    }
   }
 
   async function submit(text: string) {
@@ -491,10 +558,25 @@ export function AssistantSheet({
       focusId={restored.current > 0 ? "assistant-text" : undefined}
     >
       <div className="flex h-[min(85vh,calc(var(--vvh,100vh)-1rem))] flex-col">
-        <SheetTitle onClose={onClose}>Hỏi Forge</SheetTitle>
+        <SheetTitle
+          onClose={onClose}
+          action={
+            turns.length > 0 && (
+              <GlassButton
+                aria-label="Cách dùng"
+                aria-pressed={guide}
+                onClick={() => setGuide((on) => !on)}
+              >
+                <QuestionIcon />
+              </GlassButton>
+            )
+          }
+        >
+          Hỏi Forge
+        </SheetTitle>
         <div ref={list} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
           {turns.length === 0 && (
-            <div className="flex flex-col items-center pt-4 text-center">
+            <div className="flex flex-col items-center pt-2 text-center">
               <span
                 aria-hidden="true"
                 className="flex size-14 items-center justify-center rounded-[16px] bg-tint text-white"
@@ -503,76 +585,66 @@ export function AssistantSheet({
               </span>
               <p className="mt-3 t-title3">{`Chào ${user.displayName}!`}</p>
               <p className="mt-1 t-sub text-text-2">
-                Kể Forge nghe hôm nay bạn ăn gì, tập gì, cân bao nhiêu: gõ, hoặc bấm mic trên bàn
-                phím để nói. Forge chỉ lưu khi bạn bấm Áp dụng.
+                Nhắn cho Forge như nhắn tin bình thường. Đây là những việc Forge làm được, bấm một
+                dòng để thử.
               </p>
-              <ul aria-label="Gợi ý" className="mt-4 flex flex-wrap justify-center gap-2">
-                {STARTERS.map((text) => (
-                  <li key={text}>
-                    <button
-                      type="button"
-                      className="press-dim min-h-11 rounded-full bg-sheet-card px-4 t-sub text-text"
-                      disabled={blocked !== null}
-                      onClick={() => start(text)}
-                    >
-                      {text.endsWith(" ") ? `${text}…` : text}
-                    </button>
-                  </li>
-                ))}
-              </ul>
             </div>
           )}
-          {turns.map((turn, t) =>
-            turn.role === "user" ? (
-              <p
-                // biome-ignore lint/suspicious/noArrayIndexKey: turns are only ever appended.
-                key={t}
-                className={`ml-auto w-fit max-w-[85%] rounded-2xl bg-tint px-3 py-2 text-white ${t >= restored.current ? "bubble-in" : ""}`}
-              >
-                {turn.text}
-              </p>
-            ) : (
-              <div
-                // biome-ignore lint/suspicious/noArrayIndexKey: turns are only ever appended.
-                key={t}
-                className={`flex max-w-[92%] items-start gap-2 ${t >= restored.current ? "bubble-in" : ""}`}
-              >
-                <ForgeAvatar />
-                <div className="min-w-0">
-                  <p className="w-fit whitespace-pre-line rounded-2xl bg-sheet-card px-3 py-2">
-                    {turn.text}
-                  </p>
-                  {turn.cards?.map((card, c) => (
-                    <ActionCard
-                      // biome-ignore lint/suspicious/noArrayIndexKey: a turn's cards never change order.
-                      key={c}
-                      card={card}
-                      ui={ui[keyOf(t, c)] ?? {}}
-                      session={summary}
-                      onApply={() => void applyOne(t, c, card)}
-                      onConfirm={() => {
-                        const q = ui[keyOf(t, c)]?.question;
-                        if (q) void run(t, c, q.confirm);
-                      }}
-                      onPick={(n) => patchUi(keyOf(t, c), { pick: n })}
-                      onClose={onClose}
-                    />
-                  ))}
-                  {(turn.cards?.filter((x) => !x.saved && x.action.type !== "start_session")
-                    .length ?? 0) > 1 && (
-                    <Button
-                      rounded
-                      clear
-                      className="mt-2 min-h-11"
-                      onClick={() => void applyAll(t)}
-                    >
-                      Áp dụng tất cả
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ),
+          {(turns.length === 0 || guide) && (
+            <Guide inSession={session !== undefined} disabled={blocked !== null} onPick={pick} />
           )}
+          {!guide &&
+            turns.map((turn, t) =>
+              turn.role === "user" ? (
+                <p
+                  // biome-ignore lint/suspicious/noArrayIndexKey: turns are only ever appended.
+                  key={t}
+                  className={`ml-auto w-fit max-w-[85%] rounded-2xl bg-tint px-3 py-2 text-white ${t >= restored.current ? "bubble-in" : ""}`}
+                >
+                  {turn.text}
+                </p>
+              ) : (
+                <div
+                  // biome-ignore lint/suspicious/noArrayIndexKey: turns are only ever appended.
+                  key={t}
+                  className={`flex max-w-[92%] items-start gap-2 ${t >= restored.current ? "bubble-in" : ""}`}
+                >
+                  <ForgeAvatar />
+                  <div className="min-w-0">
+                    <p className="w-fit whitespace-pre-line rounded-2xl bg-sheet-card px-3 py-2">
+                      {turn.text}
+                    </p>
+                    {turn.cards?.map((card, c) => (
+                      <ActionCard
+                        // biome-ignore lint/suspicious/noArrayIndexKey: a turn's cards never change order.
+                        key={c}
+                        card={card}
+                        ui={ui[keyOf(t, c)] ?? {}}
+                        session={summary}
+                        onApply={() => void applyOne(t, c, card)}
+                        onConfirm={() => {
+                          const q = ui[keyOf(t, c)]?.question;
+                          if (q) void run(t, c, q.confirm);
+                        }}
+                        onPick={(n) => patchUi(keyOf(t, c), { pick: n })}
+                        onClose={onClose}
+                      />
+                    ))}
+                    {(turn.cards?.filter((x) => !x.saved && x.action.type !== "start_session")
+                      .length ?? 0) > 1 && (
+                      <Button
+                        rounded
+                        clear
+                        className="mt-2 min-h-11"
+                        onClick={() => void applyAll(t)}
+                      >
+                        Áp dụng tất cả
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ),
+            )}
           {busy && (
             <div role="status" className="bubble-in flex items-center gap-2">
               <ForgeAvatar />
@@ -589,6 +661,24 @@ export function AssistantSheet({
           <p role="alert" className="px-4 pb-2 t-sub">
             {blocked}
           </p>
+        )}
+        {turns.length > 0 && !guide && !draft && !busy && blocked === null && (
+          <ul
+            aria-label="Gợi ý nhanh"
+            className="flex gap-2 overflow-x-auto px-4 pt-2 [scrollbar-width:none]"
+          >
+            {quickLines(new Date()).map((line) => (
+              <li key={line} className="shrink-0">
+                <button
+                  type="button"
+                  className={`${LINE_BUTTON} whitespace-nowrap`}
+                  onClick={() => pick(line)}
+                >
+                  {lineText(line)}
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
         <form
           onSubmit={send}
