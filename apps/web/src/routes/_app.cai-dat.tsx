@@ -37,6 +37,7 @@ import { GlassButton, IconTile, Section, type TileColour } from "../components/u
 import { deadLetterCount } from "../data/outbox.ts";
 import { failureText, postJson, putJson } from "../lib/api.ts";
 import { logout } from "../lib/auth.ts";
+import { type Lang, lang, setLang } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import {
   equipmentQueryOptions,
@@ -119,6 +120,7 @@ function Settings() {
       <MainRows />
       <ReminderSettings />
       <OtherScreens />
+      <LanguageSection />
       <AccountSection />
     </TabPage>
   );
@@ -177,6 +179,36 @@ function FormPage({ part }: { part: FormPart }) {
         <Block role="status">Đang tải…</Block>
       )}
     </TabPage>
+  );
+}
+
+/**
+ * Ngôn ngữ / Language: Vietnamese or English on this device. Each name is written in its own
+ * language, so whoever reads either finds theirs; a pick reloads the app into it.
+ */
+function LanguageSection() {
+  const now = lang();
+  const pick = (next: Lang) => () => {
+    if (next !== now) setLang(next);
+  };
+  return (
+    <Section id="ngon-ngu-title" title="Ngôn ngữ · Language" list>
+      <List strong inset className="my-0!">
+        {(
+          [
+            ["vi", "Tiếng Việt"],
+            ["en", "English"],
+          ] as const
+        ).map(([id, name]) => (
+          <li key={id}>
+            <button type="button" aria-pressed={now === id} className="row" onClick={pick(id)}>
+              <span className="min-w-0 flex-1">{name}</span>
+              {now === id && <CheckIcon className="size-5 shrink-0 text-ink" />}
+            </button>
+          </li>
+        ))}
+      </List>
+    </Section>
   );
 }
 

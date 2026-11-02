@@ -1,4 +1,10 @@
 import type { RuleId } from "@forge/engine";
+import { FROM_PROGRESS_TOPICS } from "./from-progress.ts";
+import { FROM_SESSION_TOPICS } from "./from-session.ts";
+import { FROM_SETTINGS_TOPICS } from "./from-settings.ts";
+import { FROM_SHEETS_TOPICS } from "./from-sheets.ts";
+import { FROM_TODAY_TOPICS } from "./from-today.ts";
+import { FROM_WEEK_TOPICS } from "./from-week.ts";
 import { HABIT_TOPICS } from "./habits.ts";
 import { NUTRITION_TOPICS } from "./nutrition.ts";
 import { TECHNIQUE_TOPICS } from "./technique.ts";
@@ -16,6 +22,12 @@ export const TOPIC_CARDS: TopicCard[] = [
   ...TECHNIQUE_TOPICS,
   ...TRAINING_TOPICS,
   ...NUTRITION_TOPICS,
+  ...FROM_TODAY_TOPICS,
+  ...FROM_WEEK_TOPICS,
+  ...FROM_PROGRESS_TOPICS,
+  ...FROM_SESSION_TOPICS,
+  ...FROM_SHEETS_TOPICS,
+  ...FROM_SETTINGS_TOPICS,
 ];
 
 const BY_ID = new Map(TOPIC_CARDS.map((t) => [t.topicId, t]));

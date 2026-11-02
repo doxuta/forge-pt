@@ -265,6 +265,7 @@ it("lists Cài đặt as iOS rows with their values, then reminders, other scree
   expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
     "Nhắc nhở",
     "Khác",
+    "Ngôn ngữ · Language",
     "Tài khoản",
   ]);
 

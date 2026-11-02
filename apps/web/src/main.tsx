@@ -4,9 +4,12 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { requestPersistentStorage } from "./data/db.ts";
+import { lang } from "./lib/i18n.ts";
 import { keepFocusOnButtons, selectNumberOnFocus, trackKeyboard } from "./lib/selectNumber.ts";
 import { createAppRouter } from "./router.ts";
 
+// Read by VoiceOver and by the system's hyphenation and spell check.
+document.documentElement.lang = lang();
 void requestPersistentStorage();
 selectNumberOnFocus(document);
 keepFocusOnButtons(document);
