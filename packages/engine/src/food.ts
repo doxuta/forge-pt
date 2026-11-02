@@ -34,7 +34,7 @@ export type FoodLogItem = {
   proteinG: number;
   fatG: number | null;
   carbG: number | null;
-  /** From the store with verified=false: the UI shows "≈". */
+  /** From the store with verified=false, or an AI estimate of a dish the store lacks: "khoảng". */
   estimate: boolean;
 };
 
@@ -44,7 +44,20 @@ export type RecentFood = Omit<FoodLogItem, "id" | "loggedAt">;
 export type FoodTotals = FoodNutrients & { approx: boolean };
 export type FoodToday = { day: string; items: FoodLogItem[]; totals: FoodTotals };
 export type FoodRecent = { items: RecentFood[] };
-export type FoodParse = { source: "ai" | "search"; items: FoodPick[] };
+/**
+ * A dish the store does not have, as the AI estimated it for the portion it assumed ("1 đĩa ~350
+ * g"). Logged as a custom line with estimate=true; the user may change the numbers first.
+ */
+export type FoodEstimate = {
+  name: string;
+  portion: string;
+  kcal: number;
+  proteinG: number;
+  fatG: number;
+  carbG: number;
+};
+/** `estimates` only on an AI answer that has some. */
+export type FoodParse = { source: "ai" | "search"; items: FoodPick[]; estimates?: FoodEstimate[] };
 
 /** Lowercase, no diacritics, đ → d (NFD does not split đ), single spaces: "Phở Bò" → "pho bo". */
 export function normalizeVi(s: string): string {

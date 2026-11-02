@@ -98,6 +98,25 @@ describe("POST /api/sync food.log", () => {
     });
   });
 
+  it("keeps an AI estimate's flag on a custom entry, never the client's flag on a store dish", async () => {
+    const env = await setupApp(NOW);
+    const u = await member(env);
+    const guess = custom({
+      name: "Cơm cháy chà bông",
+      kcal: 520,
+      fatG: 20,
+      carbG: 70,
+      estimate: true,
+    });
+    const exact = custom({ estimate: false });
+    // pho-bo is unverified: the store's flag wins over what the client sent.
+    const store = log({ estimate: false });
+    expect((await u.sync([guess, exact, store])).applied).toBe(3);
+    expect(await line(env, guess.id)).toMatchObject({ foodId: null, kcal: 520, estimate: true });
+    expect((await line(env, exact.id))?.estimate).toBe(false);
+    expect((await line(env, store.id))?.estimate).toBe(true);
+  });
+
   it("rejects a dish the store does not have", async () => {
     const env = await setupApp(NOW);
     const u = await member(env);

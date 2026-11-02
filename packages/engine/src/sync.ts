@@ -112,7 +112,8 @@ const sportLog = z.object({
 
 // Grams fit food_log_items' numeric(5,1); kcal fits its check (1,400 kcal × L 1.4 × 10 = 19,600).
 const grams = z.number().min(0).max(9999);
-const CUSTOM_MAX = { kcal: 3000, grams: 300 };
+/** Bounds of a custom line's totals (typed in, or an AI estimate × servings). */
+export const CUSTOM_MAX = { kcal: 3000, grams: 300 } as const;
 
 const foodLog = z
   .object({
@@ -130,6 +131,9 @@ const foodLog = z
     proteinG: grams,
     fatG: grams.nullish(),
     carbG: grams.nullish(),
+    // A custom line that is an AI estimate. Optional: ops queued before it existed have none. The
+    // server ignores it for a store dish (the store says).
+    estimate: z.boolean().optional(),
   })
   .refine((o) => o.day === localDate(new Date(o.loggedAt)), {
     message: "day is not the Vietnam day of loggedAt",
