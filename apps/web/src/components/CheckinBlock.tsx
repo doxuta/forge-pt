@@ -8,9 +8,10 @@ import { shown, useHiddenNumbers, whyReasons } from "../lib/hideNumbers.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { profileQueryOptions } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
+import { FlameIcon } from "./icons.tsx";
 import { targetsQueryOptions } from "./TargetCard.tsx";
-import { LinkRow, Section } from "./ui.tsx";
-import { noteQueryOptions, WeeklyNote } from "./WeeklyNote.tsx";
+import { Section } from "./ui.tsx";
+import { MoreRow, noteQueryOptions, WeeklyNote } from "./WeeklyNote.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 const LEARNING =
@@ -97,92 +98,96 @@ export function CheckinBlock() {
   );
   const thanks = "Cảm ơn bạn đã cho biết.";
 
-  // The sheet sits outside the card, so no card ever traps it under a later one.
+  // The sheet sits outside the card, so no card ever traps it under a later one. One card: the
+  // figure led by the calorie flame, what changed, the question, then its "Tìm hiểu thêm" row.
   return (
     <>
       <Section id="calo-tuan-title" title="Calo tuần này" footer="Mỗi thứ Hai Forge xem lại.">
-        <div className="mx-[var(--margin)] space-y-2 rounded-3xl bg-card p-4 t-sub">
-          <p>
-            <span className="t-metric-xl text-nutrition-text">
-              {shown(numberVi(targetKcal), hidden)}
-            </span>
-            <span className="ml-1 t-head text-nutrition-text">kcal mỗi ngày</span>
-          </p>
-          {weekChange &&
-            (weekChange.undone ? (
-              <p>{`Đã giữ chỉ tiêu cũ: ${kcal(weekChange.fromKcal)}.`}</p>
-            ) : (
-              <p>{`Chỉ tiêu calo tuần này: ${kcal(weekChange.toKcal)} (trước ${kcal(weekChange.fromKcal)}).`}</p>
-            ))}
-          {data.undoable && (
-            <button type="button" className={LINK_BUTTON} disabled={busy} onClick={onUndo}>
-              Hoàn tác
-            </button>
-          )}
-          {status === "on_track" && (
-            <p>{`Chỉ tiêu tính lại gần như không đổi nên Forge giữ ${kcal(targetKcal)}.`}</p>
-          )}
-          {HELD_TEXT[status] && <p>{HELD_TEXT[status]}</p>}
-          {status === "intake_off" && answer === "less" && (
-            <p>{`${intake?.answer ? `${thanks} ` : ""}Forge giữ chỉ tiêu ${kcal(targetKcal)} tuần này. Ăn đủ chỉ tiêu giúp ${goal === "gain" ? "tăng cơ" : "giữ cơ"} và sức tập.`}</p>
-          )}
-          {status === "intake_off" && answer === "more" && (
-            <p>{`${intake?.answer ? `${thanks} ` : ""}Forge giữ chỉ tiêu ${kcal(targetKcal)} tuần này. Tuần nào bạn ăn gần đúng chỉ tiêu, Forge sẽ chỉnh tiếp.`}</p>
-          )}
-          {status === "recheck" && (
-            <>
-              <p className="font-semibold">Xem lại cách ăn và cách cân</p>
-              <p>
-                {`Lượng calo giữ cân mà Forge tính từ số cân của bạn đã chạm giới hạn Forge cho phép, nên Forge dừng ở đó. Chỉ tiêu hiện là ${kcal(targetKcal)}. Hãy xem lại: tuần qua bạn có ăn gần đúng chỉ tiêu không, và có cân buổi sáng đều không?`}
-                {/* Ruling P4: only "Gần đúng" lifts the upper edge; nothing opens the lower one. */}
-                {edge === "trên" &&
-                  intake !== null &&
-                  intake.answer !== "about" &&
-                  ' Số cân cho thấy bạn có thể cần nhiều calo hơn Forge ước tính. Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng": chỉ khi đó Forge mới vượt giới hạn trên.'}
-              </p>
-            </>
-          )}
-          {intake && (
-            <fieldset className="space-y-2 pt-2">
-              <legend className="float-left mb-2 w-full t-head">
-                Tuần qua bạn ăn so với chỉ tiêu thế nào?
-              </legend>
-              <Segmented strong className="clear-both">
-                {ANSWERS.map(([answer, label]) => (
-                  <SegmentedButton
-                    key={answer}
-                    type="button"
-                    className="min-h-11"
-                    active={(intake.answer ?? logged) === answer}
-                    aria-pressed={intake.answer === answer}
-                    disabled={busy}
-                    onClick={() => onAnswer(answer)}
-                  >
-                    {label}
-                  </SegmentedButton>
-                ))}
-              </Segmented>
-              {intake.answer === null && intake.fromLogs && (
+        <div className="rows">
+          <div className="space-y-2 p-4 t-sub">
+            <p className="flex items-center gap-2">
+              <FlameIcon className="size-7 shrink-0 text-nutrition" />
+              <span>
+                <span className="t-metric-xl text-nutrition-text">
+                  {shown(numberVi(targetKcal), hidden)}
+                </span>
+                <span className="ml-1 t-head text-nutrition-text">kcal mỗi ngày</span>
+              </span>
+            </p>
+            {weekChange &&
+              (weekChange.undone ? (
+                <p>{`Đã giữ chỉ tiêu cũ: ${kcal(weekChange.fromKcal)}.`}</p>
+              ) : (
+                <p>{`Chỉ tiêu calo tuần này: ${kcal(weekChange.toKcal)} (trước ${kcal(weekChange.fromKcal)}).`}</p>
+              ))}
+            {data.undoable && (
+              <button type="button" className={LINK_BUTTON} disabled={busy} onClick={onUndo}>
+                Hoàn tác
+              </button>
+            )}
+            {status === "on_track" && (
+              <p>{`Chỉ tiêu tính lại gần như không đổi nên Forge giữ ${kcal(targetKcal)}.`}</p>
+            )}
+            {HELD_TEXT[status] && <p>{HELD_TEXT[status]}</p>}
+            {status === "intake_off" && answer === "less" && (
+              <p>{`${intake?.answer ? `${thanks} ` : ""}Forge giữ chỉ tiêu ${kcal(targetKcal)} tuần này. Ăn đủ chỉ tiêu giúp ${goal === "gain" ? "tăng cơ" : "giữ cơ"} và sức tập.`}</p>
+            )}
+            {status === "intake_off" && answer === "more" && (
+              <p>{`${intake?.answer ? `${thanks} ` : ""}Forge giữ chỉ tiêu ${kcal(targetKcal)} tuần này. Tuần nào bạn ăn gần đúng chỉ tiêu, Forge sẽ chỉnh tiếp.`}</p>
+            )}
+            {status === "recheck" && (
+              <>
+                <p className="font-semibold">Xem lại cách ăn và cách cân</p>
                 <p>
-                  {`Theo món bạn ghi (${intake.fromLogs.days}/7 ngày): trung bình ${shown(numberVi(intake.fromLogs.avgKcal), hidden)} kcal mỗi ngày, chỉ tiêu ${shown(numberVi(intake.fromLogs.avgTargetKcal), hidden)} kcal. `}
-                  {logged
-                    ? "Forge điền sẵn “Nhiều hơn”. Nếu bạn ghi nhầm, hãy chọn lại."
-                    : "Người ghi món thường ghi thiếu, nên Forge không tự điền khi số ghi bằng hoặc thấp hơn chỉ tiêu. Hãy tự chọn."}
+                  {`Lượng calo giữ cân mà Forge tính từ số cân của bạn đã chạm giới hạn Forge cho phép, nên Forge dừng ở đó. Chỉ tiêu hiện là ${kcal(targetKcal)}. Hãy xem lại: tuần qua bạn có ăn gần đúng chỉ tiêu không, và có cân buổi sáng đều không?`}
+                  {/* Ruling P4: only "Gần đúng" lifts the upper edge; nothing opens the lower one. */}
+                  {edge === "trên" &&
+                    intake !== null &&
+                    intake.answer !== "about" &&
+                    ' Số cân cho thấy bạn có thể cần nhiều calo hơn Forge ước tính. Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng": chỉ khi đó Forge mới vượt giới hạn trên.'}
                 </p>
-              )}
-              {intake.answer === null && !logged && (
-                <p>Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu.</p>
-              )}
-            </fieldset>
-          )}
-          {message && <p role="status">{message}</p>}
-          {data.hasEstimate && (
-            <p className="text-text-2">{`Lượng calo giữ cân (Forge tính từ số cân của bạn): ${kcal(data.maintenanceKcal)}.`}</p>
-          )}
+              </>
+            )}
+            {intake && (
+              <fieldset className="space-y-2 pt-2">
+                <legend className="float-left mb-2 w-full t-head">
+                  Tuần qua bạn ăn so với chỉ tiêu thế nào?
+                </legend>
+                <Segmented strong className="clear-both">
+                  {ANSWERS.map(([answer, label]) => (
+                    <SegmentedButton
+                      key={answer}
+                      type="button"
+                      className="min-h-11"
+                      active={(intake.answer ?? logged) === answer}
+                      aria-pressed={intake.answer === answer}
+                      disabled={busy}
+                      onClick={() => onAnswer(answer)}
+                    >
+                      {label}
+                    </SegmentedButton>
+                  ))}
+                </Segmented>
+                {intake.answer === null && intake.fromLogs && (
+                  <p>
+                    {`Theo món bạn ghi (${intake.fromLogs.days}/7 ngày): trung bình ${shown(numberVi(intake.fromLogs.avgKcal), hidden)} kcal mỗi ngày, chỉ tiêu ${shown(numberVi(intake.fromLogs.avgTargetKcal), hidden)} kcal. `}
+                    {logged
+                      ? "Forge điền sẵn “Nhiều hơn”. Nếu bạn ghi nhầm, hãy chọn lại."
+                      : "Người ghi món thường ghi thiếu, nên Forge không tự điền khi số ghi bằng hoặc thấp hơn chỉ tiêu. Hãy tự chọn."}
+                  </p>
+                )}
+                {intake.answer === null && !logged && (
+                  <p>Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu.</p>
+                )}
+              </fieldset>
+            )}
+            {message && <p role="status">{message}</p>}
+            {data.hasEstimate && (
+              <p className="text-text-2">{`Lượng calo giữ cân (Forge tính từ số cân của bạn): ${kcal(data.maintenanceKcal)}.`}</p>
+            )}
+          </div>
+          <MoreRow onClick={() => setWhyOpen(true)}>Tìm hiểu thêm về calo tuần này</MoreRow>
         </div>
-        <LinkRow className="mt-3" onClick={() => setWhyOpen(true)}>
-          Tìm hiểu thêm về calo tuần này
-        </LinkRow>
       </Section>
       <WeeklyNote />
       {whyOpen && <WhySheet reasons={whyReasons(why, hidden)} onClose={() => setWhyOpen(false)} />}

@@ -1,4 +1,4 @@
-import { explain } from "@forge/content";
+import { explain, imagesFor } from "@forge/content";
 import { NOTE_FALLBACK, NOTE_HIDDEN, type TodayTargets, type WeekOverview } from "@forge/engine";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
@@ -100,6 +100,45 @@ it("lists done and planned sessions with minutes", async () => {
     "Thân dưới ASắp tới · khoảng 62 phút",
   ]);
   expect(screen.getByRole("link", { name: "Hôm nay" })).toHaveAttribute("href", "/");
+});
+
+it("leads each session with its first lift's photo, the tick on a done one", async () => {
+  const src = imagesFor("barbell-bench-press")[0];
+  expect(src).toBeTruthy();
+  openWeek({
+    "/api/week": [
+      200,
+      {
+        ...WEEK,
+        sessions: [
+          { ...WEEK.sessions[0], id: "s1", firstExerciseId: "barbell-bench-press" },
+          { ...WEEK.sessions[2], firstExerciseId: "barbell-bench-press" },
+          WEEK.sessions[2],
+        ],
+      },
+    ],
+  });
+  const list = await screen.findByRole("list", { name: "Buổi tập" });
+  const [done, planned, bare] = within(list).getAllByRole("listitem");
+  // The pictures add no words: the rows read as before.
+  expect([done, planned, bare].map((li) => li.textContent)).toEqual([
+    "Thân trên AĐã tập thứ Hai · 58 phút",
+    "Thân dưới ASắp tới · khoảng 62 phút",
+    "Thân dưới ASắp tới · khoảng 62 phút",
+  ]);
+  for (const li of [done, planned]) {
+    expect(li.querySelector("img")).toHaveAttribute("src", src);
+    expect(li.querySelector("img")).toHaveAttribute("alt", "");
+  }
+  // Done: the training tick and the way into what was done.
+  expect(done.querySelector('svg.text-training[aria-hidden="true"]')).not.toBeNull();
+  expect(within(done).getByRole("link")).toHaveAttribute("href", "/buoi/s1");
+  // Planned: plain, no tick and no link.
+  expect(planned.querySelector("svg.text-training")).toBeNull();
+  expect(within(planned).queryByRole("link")).toBeNull();
+  // A plan with no exercise: the dumbbell tile in the training tint, no photo.
+  expect(bare.querySelector("img")).toBeNull();
+  expect(bare.querySelector('span[aria-hidden="true"].bg-training\\/15')).not.toBeNull();
 });
 
 it("shows fractional sets against the band", async () => {
@@ -677,6 +716,31 @@ it("shows the weekly note under the calorie block and hides it with Ẩn số", 
     openWeek({ "/api/checkin/note": [200, { ...AI_NOTE, text: NOTE_FALLBACK, by: "forge" }] });
     expect(await screen.findByText(NOTE_FALLBACK)).toBeInTheDocument();
     expect(note().textContent).not.toContain(NOTE_HIDDEN);
+  }
+});
+
+it("ends the calorie and note cards with their own Tìm hiểu thêm row, each led by its glyph", async () => {
+  openWeek({ "/api/checkin/note": [200, AI_NOTE] });
+  await screen.findByRole("region", { name: "Calo tuần này" });
+  const kcalMore = within(checkin()).getByRole("button", {
+    name: "Tìm hiểu thêm về calo tuần này",
+  });
+  const kcalCard = kcalMore.closest(".rows");
+  // One card: the figure, the change, Hoàn tác and the row, no second card for the row.
+  expect(kcalCard).toContainElement(within(checkin()).getByText("2.240"));
+  expect(kcalCard).toContainElement(within(checkin()).getByRole("button", { name: "Hoàn tác" }));
+  expect(checkin().querySelectorAll(".rows")).toHaveLength(1);
+  expect(kcalCard?.querySelector('svg.text-nutrition[aria-hidden="true"]')).not.toBeNull();
+
+  await screen.findByText(AI_NOTE.text);
+  const noteMore = within(note()).getByRole("button", { name: "Tìm hiểu thêm về nhận xét tuần" });
+  const noteCard = noteMore.closest(".rows");
+  expect(noteCard).toContainElement(within(note()).getByText(AI_NOTE.text));
+  expect(note().querySelectorAll(".rows")).toHaveLength(1);
+  expect(noteCard?.querySelector('svg.text-nutrition[aria-hidden="true"]')).not.toBeNull();
+  for (const b of [kcalMore, noteMore]) {
+    expect(b).toHaveAttribute("type", "button");
+    expect(b.className).toMatch(/\btext-ink\b/);
   }
 });
 
