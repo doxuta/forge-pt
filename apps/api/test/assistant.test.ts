@@ -219,10 +219,32 @@ describe("POST /api/assistant", () => {
     expect(body.actions[0]).toMatchObject({ type: "food", guessed: true });
   });
 
-  it("answers the plain failure message, with no action, when the AI is down or late", async () => {
+  it("answers the plain failure message, with no action, when the AI is down and the words say nothing plain", async () => {
     const { chat, ask } = await setup();
-    chat.mockRejectedValue(new AiUnavailableError("9router answered 502"));
-    expect((await ask("cân 55")).body).toEqual({ reply: AI_FAILED, actions: [] });
+    chat.mockRejectedValue(new AiUnavailableError("9router answered 429"));
+    expect((await ask("hôm nay tôi còn thiếu bao nhiêu đạm")).body).toEqual({
+      reply: AI_FAILED,
+      actions: [],
+    });
+  });
+
+  it("reads a weight or the store's dishes itself when the AI is down, marked for checking", async () => {
+    const { chat, ask } = await setup();
+    chat.mockRejectedValue(new AiUnavailableError("9router answered 429"));
+    const weight = (await ask("sáng nay cân 55,4 kg")).body;
+    expect(weight.actions).toEqual([{ type: "weigh_in", kg: 55.4 }]);
+    expect(weight.reply).toMatch(/Kiểm tra lại/);
+    const food = (await ask("trưa ăn phở bò với 1 đĩa cơm cháy chà bông")).body;
+    expect(food.actions).toHaveLength(1);
+    expect(food.actions[0]).toMatchObject({
+      type: "food",
+      guessed: true,
+      lines: [expect.objectContaining({ foodId: "pho-bo" })],
+    });
+    // Out of range stays out, as with the AI, and is never read as a dish.
+    const far = (await ask("cân 900")).body;
+    expect(far.actions).toEqual([]);
+    expect(far.reply).toMatch(/^Mình chưa ghi được: /);
   });
 
   it("repairs a broken reply once, then gives up", async () => {
@@ -237,7 +259,7 @@ describe("POST /api/assistant", () => {
 
     chat.mockReset();
     chat.mockResolvedValue("Bạn cân 55 kg");
-    expect((await ask("cân 55")).body).toEqual({ reply: AI_FAILED, actions: [] });
+    expect((await ask("hôm nay thế nào")).body).toEqual({ reply: AI_FAILED, actions: [] });
     expect(chat).toHaveBeenCalledTimes(2);
   });
 
@@ -258,7 +280,7 @@ describe("POST /api/assistant", () => {
     const res = await askAssistant(
       env.deps,
       u.userId,
-      [{ role: "user", text: "cân 55" }],
+      [{ role: "user", text: "hôm nay thế nào" }],
       undefined,
       {
         budgetMs: 50,

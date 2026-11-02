@@ -171,6 +171,15 @@ describe("searchFoods", () => {
 });
 
 describe("guessFoods", () => {
+  it("splits on với and kèm, and skips a part the store does not have", () => {
+    expect(guessFoods("phở bò với 1 đĩa cơm cháy chà bông").map((p) => p.foodId)).toEqual([
+      "pho-bo",
+    ]);
+    const two = guessFoods("cơm tấm sườn kèm 1 ly trà đá").map((p) => p.foodId);
+    expect(two[0]).toMatch(/^com-tam/);
+    expect(two).toHaveLength(2);
+  });
+
   it("splits a meal on commas, +, và and thêm, one top dish per part at size M", () => {
     const picks = guessFoods("1 tô phở bò thêm trứng");
     expect(picks[0]).toEqual({ foodId: "pho-bo", size: "M", quantity: 1 });

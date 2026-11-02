@@ -97,12 +97,16 @@ export function searchFoods(q: string, limit = 8): { quantity: number; foods: Fo
   return { quantity, foods: hits.slice(0, limit).map((h) => h.food) };
 }
 
+// Words around a meal that name no dish: when ("trưa nay", "lúc 12h30"), who, "ăn"/"uống".
+const FILLER =
+  /\b(?:sang|trua|chieu|toi|dem|nay|qua|hom|bua|minh|em|anh|vua|roi|da|co|an|uong|luc \d{1,2}(?:h|g|:)?\d{0,2}|\d{1,2}h\d{0,2}|gio)\b/g;
+
 // "," splits parts but not a decimal comma ("1,5 chén cơm"). The separator is captured so a part
 // brought in by "thêm" can prefer an add-on dish.
-const PARTS = /((?<!\d),|,(?!\d)|\+| va | them )/;
+const PARTS = /((?<!\d),|,(?!\d)|\+|;| va | voi | kem | them )/;
 
 /**
- * The /food/parse answer without AI: the meal split on ",", "+", "và" and "thêm", the top dish of
+ * The /food/parse answer without AI: the meal split on ",", ";", "+", "và", "với", "kèm" and "thêm", the top dish of
  * each part at size M with the amount typed in front of it. A part after "thêm" ("phở bò thêm
  * trứng") picks an add-on (category "them": trứng chần, not trứng chiên) when one matches. Parts
  * without a match are skipped.
@@ -111,7 +115,8 @@ export function guessFoods(text: string): FoodPick[] {
   const picks: FoodPick[] = [];
   const pieces = normalizeVi(text).split(PARTS);
   for (let i = 0; i < pieces.length; i += 2) {
-    const { quantity, foods: hits } = searchFoods(pieces[i] ?? "");
+    const part = (pieces[i] ?? "").replace(FILLER, " ").replace(/\s+/g, " ").trim();
+    const { quantity, foods: hits } = searchFoods(part);
     const food = (pieces[i - 1] === " them " && hits.find((f) => f.category === "them")) || hits[0];
     if (food) picks.push({ foodId: food.id, size: "M", quantity });
   }

@@ -459,6 +459,49 @@ const REPAIR: ChatMessage = {
   content: `Câu trả lời trên chưa dùng được. Hãy trả lại đúng một object JSON {"reply": "...", "actions": [...]} theo schema, không thêm chữ nào khác, và reply không dùng các từ: ${JARGON.join(", ")}.`,
 };
 
+/** "cân 55,4", "cân nặng 55.4 kg": the weight in a sentence, or null. */
+const WEIGHT =
+  /c[aâ]n(?:\s*n[aặ]ng)?\s*(?:l[aà]\s*)?(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:kg|k[ýy]|k[íi]|$|\s)/i;
+
+/**
+ * Without AI (the router down, out of quota, out of time): the plainest reading of the last
+ * message — a weight, else the dishes the store search finds — marked for checking. Anything
+ * else waits for AI. A ponytail: two patterns cover what is typed most; the AI covers the rest.
+ */
+async function withoutAi(
+  deps: Pick<AppDeps, "db" | "ai" | "now">,
+  userId: string,
+  text: string,
+  now: Date,
+  session: AssistantSession | undefined,
+): Promise<AssistantReply> {
+  const note = "AI đang bận nên Forge tự đọc câu của bạn. Kiểm tra lại trước khi bấm Áp dụng.";
+  const kg = WEIGHT.exec(text)?.[1];
+  if (kg) {
+    const c = checkAction(
+      { type: "weigh_in", kg: Number(kg.replace(",", ".")) } as Raw,
+      now,
+      session,
+    );
+    if ("ok" in c) return { reply: note, actions: [c.ok] };
+    // A weight out of range is still a weight: never read it as a dish ("cân" ~ "canh").
+    return {
+      reply: `Mình chưa ghi được: ${"drop" in c && c.drop ? c.drop : AI_FAILED}`,
+      actions: [],
+    };
+  }
+  const parse = await parseFood(deps, userId, text.slice(0, 200), { budgetMs: 0 });
+  const lines = linesOf(parse);
+  if (lines.length === 0) return { reply: AI_FAILED, actions: [] };
+  const at = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(now);
+  return { reply: note, actions: [{ type: "food", text, at, lines, guessed: true }] };
+}
+
 /**
  * One chat turn. Never throws for the AI: down, late or still broken after one repair gives the
  * plain failure message and no action. Food actions are resolved through the food parse within
@@ -498,12 +541,12 @@ export async function askAssistant(
     } catch (err) {
       // AI resting (Mac asleep, router down, out of time) is expected; anything else is a bug.
       if (!(err instanceof AiUnavailableError)) console.error("assistant failed", err);
-      return { reply: AI_FAILED, actions: [] };
+      return withoutAi(deps, userId, turns.at(-1)?.text ?? "", now, session);
     }
     answer = parseReply(reply);
     if (!answer) messages = [...messages, { role: "assistant", content: reply }, REPAIR];
   }
-  if (!answer) return { reply: AI_FAILED, actions: [] };
+  if (!answer) return withoutAi(deps, userId, turns.at(-1)?.text ?? "", now, session);
 
   const drops: string[] = [];
   const checked: Checked[] = [];
