@@ -11,6 +11,7 @@ import { ApiError, api, failureText, postJson } from "../lib/api.ts";
 import { unlockAudio } from "../lib/beep.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
+import { DumbbellIcon, PlayIcon } from "./icons.tsx";
 import { hoursVi } from "./SleepSheet.tsx";
 import { Panel, type Tone } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
@@ -117,15 +118,23 @@ const PLAIN = "mt-2 min-h-11";
  * The day's main action as a plain card under an outside section header ("Buổi tiếp theo"), the
  * session's name as the card's title: read as one heading ("Buổi tiếp theo: X").
  */
+/**
+ * The session's card, as Fitness lays out a workout: the dumbbell in the training hue, a round ▶ to
+ * start (its name says what it does), the session's name, then the details. A solid tint of the
+ * training hue sets it apart from the plain cards around it.
+ */
 function HeroCard({
   overline,
   title,
+  play,
   children,
 }: {
   overline: string;
   title: string;
   tone?: Tone;
-  children: ReactNode;
+  /** The ▶: its accessible name ("Bắt đầu"), and what a tap does. */
+  play: { label: string; onClick: () => void; disabled?: boolean };
+  children?: ReactNode;
 }) {
   const id = useId();
   return (
@@ -135,8 +144,20 @@ function HeroCard({
         {overline}
         <span className="sr-only">{`: ${title}`}</span>
       </h2>
-      <div className="mx-[var(--margin)] rounded-3xl bg-card p-4">
-        <p aria-hidden="true" className="t-title2">
+      <div className="mx-[var(--margin)] rounded-3xl bg-training/12 p-4">
+        <div className="flex items-start justify-between gap-4">
+          <DumbbellIcon className="size-11 text-training-text" />
+          <button
+            type="button"
+            aria-label={play.label}
+            disabled={play.disabled}
+            onClick={play.onClick}
+            className="press-sink flex size-14 shrink-0 items-center justify-center rounded-full bg-training text-white disabled:opacity-40"
+          >
+            <PlayIcon className="size-7 translate-x-0.5 [&_path]:fill-current" />
+          </button>
+        </div>
+        <p aria-hidden="true" className="mt-2 t-title2">
           {title}
         </p>
         {children}
@@ -226,19 +247,19 @@ export function NextSessionCard() {
   // Local state wins over the server: a session in progress is resumable offline.
   if (active) {
     return (
-      <HeroCard overline="Buổi đang tập" title={active.plan.nameVi}>
-        <Button
-          large
-          rounded
-          className="mt-4"
-          onClick={() => {
+      <HeroCard
+        overline="Buổi đang tập"
+        title={active.plan.nameVi}
+        play={{
+          label: "Tiếp tục buổi đang tập",
+          onClick: () => {
             // Inside the tap: iOS only lets audio start from a gesture.
             void unlockAudio();
             void navigate({ to: "/tap/$sessionId", params: { sessionId: active.sessionId } });
-          }}
-        >
-          Tiếp tục buổi đang tập
-        </Button>
+          },
+        }}
+      >
+        <p className="mt-1 t-sub text-text-2">Đang tập dở. Bấm ▶ để vào tiếp.</p>
       </HeroCard>
     );
   }
@@ -378,7 +399,11 @@ function PlanCard({
   const muscles = musclesOf(plan);
   return (
     <>
-      <HeroCard overline="Buổi tiếp theo" title={plan.nameVi}>
+      <HeroCard
+        overline="Buổi tiếp theo"
+        title={plan.nameVi}
+        play={{ label: "Bắt đầu", onClick: () => void onStart(), disabled: status === "busy" }}
+      >
         <p className="mt-1 t-sub text-text-2">{`${plan.exercises.length} bài · khoảng ${plan.estimatedMinutes} phút`}</p>
         {muscles.length > 0 && (
           <p className="t-sub text-text-2">
@@ -393,9 +418,6 @@ function PlanCard({
             {easy ? "Tập như bình thường" : "Tập nhẹ hơn"}
           </Button>
         )}
-        <Button large rounded className="mt-4" onClick={onStart} disabled={status === "busy"}>
-          Bắt đầu
-        </Button>
         {typeof status === "object" && (
           <p role="alert" className="mt-3 text-center t-sub">
             {status.error}
