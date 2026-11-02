@@ -540,6 +540,10 @@ it("lists the day's few things at the top, ticked from what was logged", async (
     expect.stringMatching(/^Chưa: Ăn đủ calocòn [\d.]+ kcal$/),
   ]);
   expect(within(list).getByText("2/5 xong")).toBeInTheDocument();
+  // The line over the list joins last night's short sleep to today's session.
+  expect(
+    within(list).getByText("Đêm qua bạn ngủ 5 giờ 30. Buổi hôm nay có bản nhẹ hơn nếu thấy mệt."),
+  ).toBeInTheDocument();
 });
 
 it("says training is unfinished, not done, when today's session is only started", async () => {
@@ -561,4 +565,7 @@ it("says training is unfinished, not done, when today's session is only started"
   const list = await screen.findByRole("region", { name: "Việc hôm nay" });
   expect(await within(list).findByText("đang tập dở")).toBeInTheDocument();
   expect(within(list).queryByText("đã xong")).toBeNull();
+  expect(
+    within(list).getByText("Buổi tập đang dở. Vào tiếp khi bạn sẵn sàng."),
+  ).toBeInTheDocument();
 });

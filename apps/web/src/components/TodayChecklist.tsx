@@ -1,4 +1,4 @@
-import { localDate } from "@forge/engine";
+import { localDate, SHORT_SLEEP_MINUTES, SLEEP_OK_MINUTES } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { foodTodayQueryOptions } from "../data/food.ts";
 import { savedStats, statsQueryOptions } from "../data/stats.ts";
@@ -14,6 +14,63 @@ type Item = { label: string; detail?: string; state: "done" | "todo" | "rest" };
 
 /** Protein counts as reached from this share of the target, as Tiến độ's "đủ". */
 const ENOUGH = 0.9;
+
+/** What the day's ticks below add up to, read from the same values. */
+export type DayState = {
+  sick: boolean;
+  /** A session finished today. */
+  trained: boolean;
+  /** A session started today and not finished. */
+  training: boolean;
+  /** The plan asks for a session today. */
+  expected: boolean;
+  sleepMinutes: number | null;
+  /** Grams of protein still to eat; null once enough. */
+  proteinLeft: number | null;
+  /** Kcal still to eat; null once enough. */
+  kcalLeft: number | null;
+  /** Things not ticked yet, rest rows aside. */
+  todo: number;
+  /** Ẩn số: no figure about food or the body. */
+  hidden: boolean;
+};
+
+/**
+ * The line over the list: what the day's things add up to and what matters next, joining one to
+ * another (last night's sleep to today's session, the session to the protein still to eat), as
+ * Oura and WHOOP open their day. Never a score, never "over"; a sick day asks for nothing.
+ */
+export function todayHeadline(d: DayState): string {
+  if (d.sick) return "Hôm nay nghỉ cho khoẻ. Chỉ cần ăn đủ và ngủ sớm.";
+  if (d.todo === 0) return "Xong hết việc hôm nay. Ngủ đủ 7 tiếng để mai cơ thể hồi phục.";
+  if (d.training) return "Buổi tập đang dở. Vào tiếp khi bạn sẵn sàng.";
+  if (d.trained) {
+    if (d.proteinLeft !== null)
+      return d.hidden
+        ? "Đã tập xong. Ăn đủ đạm hôm nay để cơ phục hồi."
+        : `Đã tập xong. Còn ${numberVi(d.proteinLeft)} g đạm để cơ phục hồi.`;
+    if (d.kcalLeft !== null)
+      return d.hidden
+        ? "Đã tập xong, đủ đạm. Ăn đủ calo để có sức cho buổi sau."
+        : `Đã tập xong, đủ đạm. Còn ${numberVi(d.kcalLeft)} kcal để có sức cho buổi sau.`;
+    return `Đã tập xong và ăn đủ. Còn ${d.todo} việc nữa là trọn ngày.`;
+  }
+  if (d.expected) {
+    const m = d.sleepMinutes;
+    if (m === null)
+      return "Hôm nay có buổi tập. Ghi giấc ngủ đêm qua để Forge biết bạn đủ sức chưa.";
+    // The same night that offers "Tập nhẹ hơn" on the session card below.
+    if (m < SHORT_SLEEP_MINUTES)
+      return `Đêm qua bạn ngủ ${hoursVi(m)}. Buổi hôm nay có bản nhẹ hơn nếu thấy mệt.`;
+    if (m >= SLEEP_OK_MINUTES) return `Đêm qua bạn ngủ ${hoursVi(m)}, đủ sức cho buổi tập hôm nay.`;
+    return `Đêm qua bạn ngủ ${hoursVi(m)}. Hôm nay tập theo kế hoạch.`;
+  }
+  if (d.proteinLeft !== null)
+    return d.hidden
+      ? "Hôm nay nghỉ tập. Ăn đủ đạm để cơ phục hồi sau các buổi trước."
+      : `Hôm nay nghỉ tập. Còn ${numberVi(d.proteinLeft)} g đạm để cơ phục hồi sau các buổi trước.`;
+  return "Hôm nay nghỉ tập. Ngày nghỉ là lúc cơ phục hồi và lớn lên.";
+}
 
 /**
  * "Việc hôm nay": the day's few things in one list, each ticked as it is done — the morning
@@ -72,6 +129,17 @@ export function TodayChecklist() {
   ];
   const count = items.filter((i) => i.state === "done").length;
   const total = items.filter((i) => i.state !== "rest").length;
+  const headline = todayHeadline({
+    sick,
+    trained,
+    training,
+    expected: stats?.habit?.expectedToday === true,
+    sleepMinutes: targets.sleepMinutes,
+    proteinLeft: protein >= proteinTarget * ENOUGH ? null : proteinTarget - protein,
+    kcalLeft: kcal >= kcalTarget * ENOUGH ? null : kcalTarget - kcal,
+    todo: total - count,
+    hidden,
+  });
 
   return (
     <Section
@@ -79,27 +147,30 @@ export function TodayChecklist() {
       title="Việc hôm nay"
       action={<span className="t-sub text-text-2">{`${count}/${total} xong`}</span>}
     >
-      <ul className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
-        {items.map((item) => (
-          <li
-            key={item.label}
-            className="flex min-h-11 items-center gap-3 px-4 py-2 [&+&]:border-t [&+&]:border-separator"
-          >
-            {item.state === "done" ? (
-              <CheckCircleFillIcon aria-hidden className="size-5 shrink-0 text-tint" />
-            ) : (
-              <CircleIcon aria-hidden className="size-5 shrink-0 text-text-3" />
-            )}
-            <span className="min-w-0 flex-1 t-body text-text">
-              <span className="sr-only">
-                {item.state === "done" ? "Xong: " : item.state === "rest" ? "" : "Chưa: "}
+      <div className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
+        <p className="px-4 pt-3.5 pb-3 t-head">{headline}</p>
+        <ul className="border-t border-separator">
+          {items.map((item) => (
+            <li
+              key={item.label}
+              className="flex min-h-11 items-center gap-3 px-4 py-2 [&+&]:border-t [&+&]:border-separator"
+            >
+              {item.state === "done" ? (
+                <CheckCircleFillIcon aria-hidden className="size-5 shrink-0 text-tint" />
+              ) : (
+                <CircleIcon aria-hidden className="size-5 shrink-0 text-text-3" />
+              )}
+              <span className="min-w-0 flex-1 t-body text-text">
+                <span className="sr-only">
+                  {item.state === "done" ? "Xong: " : item.state === "rest" ? "" : "Chưa: "}
+                </span>
+                {item.label}
               </span>
-              {item.label}
-            </span>
-            {item.detail && <span className="t-sub text-text-2">{item.detail}</span>}
-          </li>
-        ))}
-      </ul>
+              {item.detail && <span className="t-sub text-text-2">{item.detail}</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
     </Section>
   );
 }
