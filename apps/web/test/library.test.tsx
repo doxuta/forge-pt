@@ -1,4 +1,4 @@
-import { explainTopic } from "@forge/content";
+import { explainTopic, TOPIC_CARDS } from "@forge/content";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { WhySheet } from "../src/components/WhySheet.tsx";
@@ -6,6 +6,9 @@ import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
+/** The colour-standard hue a glyph is drawn in (styles.css). */
+const hueOf = (el: Element | null | undefined) =>
+  el?.getAttribute("class")?.match(/\b(?:text|bg)-(training|nutrition|sleep|body)\b/)?.[1];
 
 function signIn() {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
@@ -33,9 +36,35 @@ it("sorts every card into five topics, and opens one from each list", async () =
   expect(within(grid).getByRole("link", { name: /^Dinh dưỡng/ })).toHaveTextContent(
     "Calo, đạm và chỉ tiêu mỗi ngày.",
   );
-  // Today's reading card leads the page, as one row.
+  // Each row is led by its topic's glyph in the topic's hue, before the label.
+  expect(tiles.map((a) => hueOf(a.firstElementChild))).toEqual([
+    "training",
+    "nutrition",
+    "sleep",
+    "training",
+    "body",
+  ]);
+  expect(tiles.every((a) => a.firstElementChild?.tagName === "svg")).toBe(true);
+  // Today's reading card leads the page: one card-sized button, named Đọc tiếp, its title as the
+  // description, its glyph and soft tile in one topic hue.
   const featured = screen.getAllByRole("region")[0] as HTMLElement;
-  expect(within(featured).getByRole("button", { name: "Đọc tiếp" })).toBeInTheDocument();
+  expect(featured).toBe(screen.getByRole("region", { name: "Bài đọc hôm nay" }));
+  const today = TOPIC_CARDS[Math.floor(Date.now() / 86_400_000) % TOPIC_CARDS.length]!;
+  const read = within(featured).getByRole("button", { name: "Đọc tiếp" });
+  expect(within(featured).getAllByRole("button")).toEqual([read]);
+  expect(read).toHaveAccessibleDescription(today.titleVi);
+  expect(read.className).toContain("rounded-3xl");
+  expect(within(read).getByText(today.titleVi).className).toContain("t-title3");
+  const tile = read.querySelector("[aria-hidden] > svg")?.parentElement;
+  expect(hueOf(tile)).toBeDefined();
+  expect(tile?.className).toContain(`bg-${hueOf(tile)}/15`);
+  // Its short line is the card's first sentence.
+  expect(read).toHaveTextContent(today.bodyVi.split(". ")[0] as string);
+  fireEvent.click(read);
+  let sheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
+  expect(within(sheet).getByText(today.titleVi)).toBeInTheDocument();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   // Every card is in exactly one topic: the counts add up to all 109.
   const counts = tiles.map((a) => Number(a.textContent?.match(/(\d+) thẻ$/)?.[1]));
   expect(counts.reduce((a, b) => a + b, 0)).toBe(109);
@@ -43,9 +72,14 @@ it("sorts every card into five topics, and opens one from each list", async () =
   fireEvent.click(within(grid).getByRole("link", { name: /^Dinh dưỡng/ }));
   expect(await screen.findByRole("heading", { level: 1, name: "Dinh dưỡng" })).toBeInTheDocument();
   const rules = screen.getByRole("region", { name: "Forge làm thế nào" });
-  for (const b of within(rules).getAllByRole("button")) expect(b.className).toContain("min-h-11");
+  for (const b of within(rules).getAllByRole("button")) {
+    expect(b.className).toContain("min-h-11");
+    // Each rule row is led by the topic's glyph, in the topic's hue.
+    expect(b.firstElementChild?.tagName).toBe("svg");
+    expect(hueOf(b.firstElementChild)).toBe("nutrition");
+  }
   fireEvent.click(within(rules).getByRole("button", { name: "Đạm mỗi ngày" }));
-  let sheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
+  sheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(
     within(sheet).getByRole("heading", { level: 3, name: "Đạm mỗi ngày" }),
   ).toBeInTheDocument();
@@ -60,6 +94,8 @@ it("sorts every card into five topics, and opens one from each list", async () =
 
   renderAt("/thu-vien?chuDe=thoi-quen");
   const reading = await screen.findByRole("region", { name: "Đọc thêm" });
+  for (const b of within(reading).getAllByRole("button"))
+    expect(hueOf(b.firstElementChild)).toBe("sleep");
   fireEvent.click(within(reading).getByRole("button", { name: "Bao lâu thì thành thói quen" }));
   sheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(within(sheet).getByText("Bao lâu thì thành thói quen")).toBeInTheDocument();

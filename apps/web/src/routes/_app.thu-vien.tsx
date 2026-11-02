@@ -5,19 +5,30 @@ import { type ComponentProps, type ComponentType, useState } from "react";
 import {
   ChevronRightIcon,
   DumbbellIcon,
-  FlameIcon,
   MealIcon,
+  MoonIcon,
   ScaleIcon,
   TargetIcon,
 } from "../components/icons.tsx";
 import { TabPage } from "../components/TabPage.tsx";
-import { Section, type Tone } from "../components/ui.tsx";
+import { ChevronCircle, Section } from "../components/ui.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 
 type Icon = ComponentType<{ className?: string }>;
 
 /**
- * The library's five topics (spec addendum B.4), each with its colour and icon: the rule cards
+ * The colour standard's hues a topic can take (styles.css): the mark colour for its glyph, and a
+ * soft tile of the same hue behind the glyph on the featured card. Literal, so Tailwind finds them.
+ */
+const HUE = {
+  training: { glyph: "text-training", tile: "bg-training/15" },
+  nutrition: { glyph: "text-nutrition", tile: "bg-nutrition/15" },
+  sleep: { glyph: "text-sleep", tile: "bg-sleep/15" },
+  body: { glyph: "text-body", tile: "bg-body/15" },
+} as const;
+
+/**
+ * The library's five topics (spec addendum B.4), each with its hue and glyph: the rule cards
  * Forge uses by the first part of their id (a whole id where one part is split), and the reading
  * cards by the middle part of theirs.
  */
@@ -26,7 +37,7 @@ const TOPICS: Array<{
   label: string;
   /** One line under the label: what the topic answers. */
   teaser: string;
-  tone: Tone;
+  hue: (typeof HUE)[keyof typeof HUE];
   Icon: Icon;
   rules: string[];
   reading: string[];
@@ -35,7 +46,7 @@ const TOPICS: Array<{
     key: "tap-luyen",
     label: "Tập luyện",
     teaser: "Chọn bài, tăng tạ, nghỉ bao lâu.",
-    tone: "workout",
+    hue: HUE.training,
     Icon: DumbbellIcon,
     rules: [
       "calibration",
@@ -60,7 +71,7 @@ const TOPICS: Array<{
     key: "dinh-duong",
     label: "Dinh dưỡng",
     teaser: "Calo, đạm và chỉ tiêu mỗi ngày.",
-    tone: "kcal",
+    hue: HUE.nutrition,
     Icon: MealIcon,
     rules: ["energy", "protein", "macros", "safety", "checkin"],
     reading: ["energy", "protein", "supplement", "nutrition"],
@@ -69,8 +80,8 @@ const TOPICS: Array<{
     key: "thoi-quen",
     label: "Thói quen",
     teaser: "Giữ nhịp tập, ngủ đủ, nhắc nhở.",
-    tone: "streak",
-    Icon: FlameIcon,
+    hue: HUE.sleep,
+    Icon: MoonIcon,
     rules: ["habit"],
     reading: ["habit", "sleep", "reminder", "ai"],
   },
@@ -78,7 +89,7 @@ const TOPICS: Array<{
     key: "ky-thuat",
     label: "Kỹ thuật và an toàn",
     teaser: "Tập đúng tư thế, đổi bài khi đau.",
-    tone: "workout",
+    hue: HUE.training,
     Icon: TargetIcon,
     rules: ["pain", "swap", "equipment", "screening"],
     reading: ["technique", "safety"],
@@ -87,7 +98,7 @@ const TOPICS: Array<{
     key: "can-nang",
     label: "Cân nặng và cơ thể",
     teaser: "Cân lúc nào, đọc số thế nào.",
-    tone: "weight",
+    hue: HUE.body,
     Icon: ScaleIcon,
     rules: [
       "weight",
@@ -122,6 +133,18 @@ function cardOfTheDay() {
 
 const CHEVRON = <ChevronRightIcon className="size-4 shrink-0 text-text-3" />;
 
+/**
+ * A list row led by its topic's 24px glyph, as Health lists its categories. The hairline above it
+ * starts at the text (16 + 24 + 12px gap), as iOS insets it; important, since that hairline comes
+ * from unlayered CSS in styles.css that a plain utility cannot beat.
+ */
+const GLYPH_ROW = "row bg-size-[calc(100%-52px)_1px]!";
+
+/** A topic's glyph at the head of a row, in the topic's hue. Decorative: the label names the row. */
+function Glyph({ topic }: { topic: (typeof TOPICS)[number] }) {
+  return <topic.Icon className={`size-6 shrink-0 ${topic.hue.glyph}`} />;
+}
+
 type Why = Pick<ComponentProps<typeof WhySheet>, "reasons" | "topics">;
 
 /** Every explanation card the app ships, by topic, readable offline. */
@@ -148,7 +171,8 @@ function Library() {
                   TOPIC_CARDS.filter((c) => topicOfReading(c.topicId) === t).length;
                 return (
                   <li key={t.key}>
-                    <Link to="/thu-vien" search={{ chuDe: t.key }} className="row">
+                    <Link to="/thu-vien" search={{ chuDe: t.key }} className={GLYPH_ROW}>
+                      <Glyph topic={t} />
                       <span className="min-w-0 flex-1">
                         <span className="block">{t.label}</span>
                         <span className="block t-sub text-text-2">{t.teaser}</span>
@@ -168,38 +192,49 @@ function Library() {
   );
 }
 
-/** Today's reading card: one row under its own header, opening the card. */
+/**
+ * Today's reading card, as Fitness features one: a card under its own header, its topic's glyph on
+ * a soft tile of the topic's hue beside the topic's name, the title larger, the card's first
+ * sentence, and a chevron disc. One button opening the card; its title is the button's description.
+ */
 function Featured({ onOpen }: { onOpen: (why: Why) => void }) {
   const card = cardOfTheDay();
   if (!card) return null;
   const t = topicOfReading(card.topicId) ?? TOPICS[0];
   if (!t) return null;
+  // The first sentence; the whole text when it has only one. Clamped to two lines below.
+  const lead = card.bodyVi.slice(0, card.bodyVi.indexOf(". ") + 1) || card.bodyVi;
   return (
-    <section aria-labelledby="thu-vien-hom-nay" className="mt-6">
-      <h2 className="mb-2 px-[calc(var(--margin)+16px)] t-title2">Bài đọc hôm nay</h2>
-      <div className="rows">
-        <div>
-          <button
-            type="button"
-            aria-label="Đọc tiếp"
-            className="row"
-            onClick={() => onOpen({ reasons: [], topics: [card.topicId] })}
-          >
-            <span className="min-w-0 flex-1">
-              <span id="thu-vien-hom-nay" className="block">
-                {card.titleVi}
-              </span>
-              <span className="block t-sub text-text-2">{t.label}</span>
+    <Section id="thu-vien-hom-nay" title="Bài đọc hôm nay">
+      <div className="mx-[var(--margin)]">
+        <button
+          type="button"
+          aria-label="Đọc tiếp"
+          aria-describedby="thu-vien-bai-doc"
+          className="press-dim block w-full rounded-3xl bg-card p-4 text-left"
+          onClick={() => onOpen({ reasons: [], topics: [card.topicId] })}
+        >
+          <span className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${t.hue.tile} ${t.hue.glyph}`}
+            >
+              <t.Icon className="size-7" />
             </span>
-            {CHEVRON}
-          </button>
-        </div>
+            <span className="min-w-0 flex-1 t-sub text-text-2">{t.label}</span>
+            <ChevronCircle />
+          </span>
+          <span id="thu-vien-bai-doc" className="mt-3 block t-title3 text-text">
+            {card.titleVi}
+          </span>
+          <span className="mt-1 line-clamp-2 t-sub text-text-2">{lead}</span>
+        </button>
       </div>
-    </section>
+    </Section>
   );
 }
 
-/** One topic: Forge's own rules, then the reading cards, as iOS lists with chevrons. */
+/** One topic: Forge's own rules, then the reading cards, as iOS lists led by the topic's glyph. */
 function TopicCards({
   topic,
   onOpen,
@@ -215,7 +250,12 @@ function TopicCards({
         <ul className="rows">
           {rows.map((r) => (
             <li key={r.key}>
-              <button type="button" className="row min-h-11" onClick={() => onOpen(r.why)}>
+              <button
+                type="button"
+                className={`${GLYPH_ROW} min-h-11`}
+                onClick={() => onOpen(r.why)}
+              >
+                <Glyph topic={topic} />
                 <span className="min-w-0 flex-1">{r.title}</span>
                 {CHEVRON}
               </button>
