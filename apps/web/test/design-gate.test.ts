@@ -11,14 +11,14 @@ const files = (readdirSync(SRC, { recursive: true }) as string[])
   .map((f) => ({ f, lines: readFileSync(`${SRC}/${f}`, "utf8").split("\n") }));
 const COMMENT = /^\s*(\/\/|\*|\/\*|\{\/\*)/;
 
+// Rings and rounded figures are back (2026-11-03): the owner asked for Hôm nay in Apple Fitness's
+// style, so they left this list on purpose.
 const BANNED: Array<[why: string, pattern: RegExp]> = [
   ["uppercase eyebrows", /\buppercase\b/],
   ["underlined links", /\bunderline\b/],
   ["letter-spacing", /\btracking-/],
   ["gradients", /\bbg-(gradient|linear)-/],
   ["the card entrance animation", /\bcard-in\b/],
-  ["rings", /\bring-(arc|cap)\b/],
-  ["rounded numerals", /font-rounded/],
   // Protein has its own hue again (2026-11-03, the owner: calo and đạm looked alike); the
   // other four stay purged.
   ["the old activity colours", /\b(text|bg|fill|stroke|border)-(kcal|workout|weight|streak)\b/],

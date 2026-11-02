@@ -2,10 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { savedStats, statsQueryOptions } from "../data/stats.ts";
 import { CheckIcon } from "./icons.tsx";
-import { CardHeader, TILE } from "./ui.tsx";
+import { CardHeader, TILE, TONE_FIGURE } from "./ui.tsx";
 import { WeightCard } from "./WeightCard.tsx";
 
-const UNIT = "ml-1 t-sub text-text-2";
+const UNIT = `ml-1 t-sub font-semibold ${TONE_FIGURE.workout}`;
 
 /**
  * The two tiles under the session card, as on Health's summary: the weight, and the weekly streak
@@ -25,7 +25,7 @@ export function Highlights() {
         <section aria-labelledby={streakId} className={TILE}>
           <CardHeader id={streakId} Icon={CheckIcon} tone="workout" title="Chuỗi tuần" />
           <p className="mt-auto pt-2">
-            <span className="t-metric">{stats.streakWeeks}</span>
+            <span className={`t-metric ${TONE_FIGURE.workout}`}>{stats.streakWeeks}</span>
             <span className={UNIT}>tuần</span>
           </p>
           <p className="t-foot text-text-2">

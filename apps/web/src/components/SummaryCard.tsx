@@ -6,9 +6,8 @@ import { ApiError } from "../lib/api.ts";
 import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
-import { DumbbellIcon, FlameIcon, MealIcon } from "./icons.tsx";
 import { KIDNEY_PROTEIN_G_PER_KG, savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
-import { CardHeader, Section, type Tone } from "./ui.tsx";
+import { Section } from "./ui.tsx";
 
 type Kind = "kcal" | "protein" | "ceiling" | "sessions";
 
@@ -27,12 +26,24 @@ function leftLine(kind: Kind, done: number, target: number, hidden: boolean): st
   return kind === "kcal" ? `Còn ${n} kcal` : `Còn ${n} g đạm`;
 }
 
-// Literal class names, so Tailwind finds them: the bar's fill in the group's hue.
-const BAR = { kcal: "bg-nutrition", protein: "bg-protein", workout: "bg-training" } as const;
-const ICON = { kcal: FlameIcon, protein: MealIcon, workout: DumbbellIcon } as const;
+// Literal class names, so Tailwind finds them: a ring in its group's hue (grey for a ceiling), and
+// the figure beside it in the AA shade of the same hue.
+const RING = {
+  kcal: "text-nutrition",
+  protein: "text-protein",
+  workout: "text-training",
+  ceiling: "text-text-2",
+} as const;
+const FIGURE = {
+  kcal: "text-nutrition-text",
+  protein: "text-protein-text",
+  workout: "text-training-text",
+  ceiling: "text-text",
+} as const;
+type RingTone = keyof typeof RING;
 
 type Bar = {
-  /** The bar's accessible name ("Calo hôm nay"). */
+  /** The ring's accessible name ("Calo hôm nay"). */
   label: string;
   value: number | null;
   max: number | null;
@@ -41,10 +52,100 @@ type Bar = {
   hidden?: boolean;
 };
 
+const SIZE = 150;
+const STROKE = 15;
+const GAP = 3;
+
 /**
- * One metric row, as on Health: the group name in its hue with what is left on the right, the
- * figure in the label colour over its target, and a 4px bar (full once the target is met; never
- * red, never "over").
+ * Today's rings, as Fitness draws Move, Exercise and Stand: calories outside, then protein, then
+ * this week's sessions, each a progress bar to assistive tech. A track in the hue, the fill swept
+ * from 12 o'clock with round ends, full at the target and never past it (never "over"), empty
+ * under Ẩn số; a ceiling (kidney disease) is grey, never a goal to close.
+ */
+function Rings({ arcs }: { arcs: Array<{ tone: RingTone; bar: Bar }> }) {
+  const c = SIZE / 2;
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: an SVG cannot be a fieldset; the group names the rings' progress bars, where a title would make WebKit read them as one image.
+    <svg
+      role="group"
+      aria-label="Vòng chỉ tiêu hôm nay"
+      viewBox={`0 0 ${SIZE} ${SIZE}`}
+      className="size-[124px] shrink-0 min-[400px]:size-[150px]"
+    >
+      <g transform={`rotate(-90 ${c} ${c})`}>
+        {arcs.map(({ tone, bar }, i) => {
+          const r = c - STROKE / 2 - i * (STROKE + GAP);
+          const known = !bar.hidden && bar.value !== null && bar.max !== null && bar.max > 0;
+          const share = known ? Math.min((bar.value as number) / (bar.max as number), 1) : 0;
+          // The share drawn, to a tenth of a percent; the dash leaves the rest of the circle.
+          const pct = Math.round(share * 1000) / 10;
+          return (
+            // biome-ignore lint/a11y/noInteractiveElementToNoninteractiveRole: an SVG group is no control; each ring is a progress bar, as the rows' bars were.
+            <g
+              key={bar.label}
+              role="progressbar"
+              aria-label={bar.label}
+              aria-valuemin={0}
+              aria-valuemax={known ? (bar.max as number) : undefined}
+              aria-valuenow={known ? Math.min(bar.value as number, bar.max as number) : undefined}
+              aria-valuetext={bar.text}
+              className={RING[tone]}
+            >
+              <circle
+                cx={c}
+                cy={c}
+                r={r}
+                fill="none"
+                stroke="currentColor"
+                strokeOpacity={0.2}
+                strokeWidth={STROKE}
+              />
+              {share > 0 && (
+                <circle
+                  data-fill
+                  className="ring-fill"
+                  cx={c}
+                  cy={c}
+                  r={r}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={STROKE}
+                  strokeLinecap="round"
+                  pathLength={100}
+                  strokeDasharray="100 100"
+                  style={{ strokeDashoffset: String(Math.round((100 - pct) * 10) / 10) }}
+                />
+              )}
+            </g>
+          );
+        })}
+      </g>
+      {/* Each ring's start at 12 o'clock, as Fitness marks it: a cap in the hue with an arrow the
+          way the ring fills. */}
+      {arcs.map(({ tone, bar }, i) => {
+        const r = c - STROKE / 2 - i * (STROKE + GAP);
+        return (
+          <g key={bar.label} aria-hidden="true" className={RING[tone]}>
+            <circle cx={c} cy={c - r} r={STROKE / 2} fill="currentColor" />
+            <path
+              d={`M${c - 3.5} ${c - r}h6.5m-3-3 3 3-3 3`}
+              fill="none"
+              stroke="black"
+              strokeOpacity={0.7}
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/**
+ * One figure beside the rings, as Fitness sets "Move 4/250 CAL": the name in the label colour, the
+ * figure and its target in the ring's hue, and what is left under them (never "over").
  */
 function Metric({
   tone,
@@ -52,59 +153,26 @@ function Metric({
   value,
   of,
   left,
-  bar,
 }: {
-  tone: keyof typeof BAR;
+  tone: RingTone;
   label: string;
   value: string;
-  /** "/ 2.100 kcal": the target, in secondary text beside the figure. */
+  /** "/ 2.100 kcal": the target, beside the figure. */
   of: string;
   left: string | null;
-  bar: Bar;
 }) {
-  const id = useId();
-  const known = !bar.hidden && bar.value !== null && bar.max !== null && bar.max > 0;
-  const share = known ? Math.min((bar.value as number) / (bar.max as number), 1) : 0;
   return (
-    <div className="px-4 py-3 [&+&]:border-t [&+&]:border-separator">
-      <dt>
-        <CardHeader
-          id={id}
-          Icon={ICON[tone]}
-          tone={tone as Tone}
-          title={label}
-          action={
-            // Always there: the card keeps its height while the numbers load.
-            <span data-testid="ring-left" className="min-h-5 shrink-0 t-foot text-text-2">
-              {left ?? "\u00a0"}
-            </span>
-          }
-        />
-      </dt>
+    <div>
+      <dt className="t-sub text-text">{label}</dt>
       <dd>
-        <span className="mt-1 flex items-baseline gap-1 whitespace-nowrap">
-          <span className="t-metric">{value}</span>
-          <span className="t-sub text-text-2 num">{of}</span>
+        <span className={`flex items-baseline gap-1 whitespace-nowrap ${FIGURE[tone]}`}>
+          <span className="t-ring">{value}</span>
+          <span className="t-foot font-semibold num">{of}</span>
         </span>
-        <div
-          role="progressbar"
-          aria-label={bar.label}
-          aria-valuemin={0}
-          aria-valuemax={known ? (bar.max as number) : undefined}
-          aria-valuenow={known ? Math.min(bar.value as number, bar.max as number) : undefined}
-          aria-valuetext={bar.text}
-          className="relative mt-2 h-1 overflow-hidden rounded-full bg-fill"
-        >
-          {share > 0 && (
-            // Full width, slid left by what is missing: a slide animates off the main thread,
-            // where a width change would lay the card out again on every frame.
-            <span
-              data-fill
-              className={`absolute inset-0 rounded-full motion-safe:transition-transform motion-safe:duration-400 ${BAR[tone]}`}
-              style={{ transform: `translateX(${Math.round((share - 1) * 1000) / 10}%)` }}
-            />
-          )}
-        </div>
+        {/* Always there: the card keeps its height while the numbers load. */}
+        <span data-testid="ring-left" className="block min-h-5 t-foot text-text-2">
+          {left ?? "\u00a0"}
+        </span>
       </dd>
     </div>
   );
@@ -184,52 +252,67 @@ export function SummaryCard({ onDetails }: { onDetails: () => void }) {
               : "Số calo là ước lượng."
       }
     >
-      <dl className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
-        <Metric
-          tone="kcal"
-          label="Calo"
-          value={figure(kcal)}
-          of={of(kcalTarget, "kcal")}
-          left={left("kcal", kcal, kcalTarget)}
-          bar={{
-            label: "Calo hôm nay",
-            value: kcal,
-            max: kcalTarget,
-            text: words(kcal, kcalTarget, "kcal"),
-            hidden,
-          }}
+      <div className="mx-[var(--margin)] flex items-center gap-4 rounded-3xl bg-card p-4">
+        <Rings
+          arcs={[
+            {
+              tone: "kcal",
+              bar: {
+                label: "Calo hôm nay",
+                value: kcal,
+                max: kcalTarget,
+                text: words(kcal, kcalTarget, "kcal"),
+                hidden,
+              },
+            },
+            {
+              tone: kidney ? "ceiling" : "protein",
+              bar: {
+                label: kidney ? "Đạm tối đa hôm nay" : "Đạm hôm nay",
+                value: protein,
+                max: proteinTarget,
+                text: words(protein, proteinTarget, "g"),
+                hidden,
+              },
+            },
+            {
+              tone: "workout",
+              bar: {
+                label: "Buổi tập tuần này",
+                value: done,
+                max: goal,
+                text:
+                  done === null || goal === null
+                    ? "Đang tải"
+                    : `${done} trên ${goal} buổi, đủ ${keep} buổi là giữ chuỗi`,
+              },
+            },
+          ]}
         />
-        <Metric
-          tone="protein"
-          label={kidney ? "Đạm (tối đa)" : "Đạm"}
-          value={figure(protein)}
-          of={of(proteinTarget, "g")}
-          left={left(kidney ? "ceiling" : "protein", protein, proteinTarget)}
-          bar={{
-            label: kidney ? "Đạm tối đa hôm nay" : "Đạm hôm nay",
-            value: protein,
-            max: proteinTarget,
-            text: words(protein, proteinTarget, "g"),
-            hidden,
-          }}
-        />
-        <Metric
-          tone="workout"
-          label="Buổi tập"
-          value={done === null ? "—" : String(done)}
-          of={of(goal, "buổi", false)}
-          left={left("sessions", done, goal, false)}
-          bar={{
-            label: "Buổi tập tuần này",
-            value: done,
-            max: goal,
-            text:
-              done === null || goal === null
-                ? "Đang tải"
-                : `${done} trên ${goal} buổi, đủ ${keep} buổi là giữ chuỗi`,
-          }}
-        />
-      </dl>
+        <dl className="min-w-0 flex-1 space-y-1.5">
+          <Metric
+            tone="kcal"
+            label="Calo"
+            value={figure(kcal)}
+            of={of(kcalTarget, "kcal")}
+            left={left("kcal", kcal, kcalTarget)}
+          />
+          <Metric
+            tone={kidney ? "ceiling" : "protein"}
+            label={kidney ? "Đạm (tối đa)" : "Đạm"}
+            value={figure(protein)}
+            of={of(proteinTarget, "g")}
+            left={left(kidney ? "ceiling" : "protein", protein, proteinTarget)}
+          />
+          <Metric
+            tone="workout"
+            label="Buổi tập"
+            value={done === null ? "—" : String(done)}
+            of={of(goal, "buổi", false)}
+            left={left("sessions", done, goal, false)}
+          />
+        </dl>
+      </div>
     </Section>
   );
 }

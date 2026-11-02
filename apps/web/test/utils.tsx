@@ -111,12 +111,14 @@ export function fakeWakeLock() {
 }
 
 /**
- * The share of its track a progress bar's fill covers ("33.3%"), read back from how far the fill
- * slides left; null when no fill is drawn.
+ * The share of its ring a progress bar's fill covers ("33.3%"), read back from how much of the
+ * circle (pathLength 100) the dash leaves undrawn; null when no fill is drawn.
  */
 export function fillShare(bar: Element): string | null {
-  const fill = bar.querySelector<HTMLElement>("[data-fill]");
+  const fill = bar.querySelector<SVGElement>("[data-fill]");
   if (!fill) return null;
-  const slide = /^translateX\((-?[\d.]+)%\)$/.exec(fill.style.transform);
-  return slide ? `${Math.round((100 + Number(slide[1])) * 10) / 10}%` : fill.style.transform;
+  const undrawn = Number(fill.style.strokeDashoffset);
+  return Number.isNaN(undrawn)
+    ? fill.style.strokeDashoffset
+    : `${Math.round((100 - undrawn) * 10) / 10}%`;
 }

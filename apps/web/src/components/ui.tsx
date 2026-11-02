@@ -20,8 +20,11 @@ export const TONE_TEXT: Record<Tone, string> = {
   weight: "text-body",
   streak: "text-training",
 };
-/** A tone's AA shade for a group name in words, on a card. */
-const TONE_WORDS: Record<Tone, string> = {
+/**
+ * A tone's AA shade for a figure on a card: as Fitness sets "191" in its hue under a title in the
+ * label colour (2026-11-03, the owner's call; the figures were in the label colour before).
+ */
+export const TONE_FIGURE: Record<Tone, string> = {
   kcal: "text-nutrition-text",
   protein: "text-protein-text",
   workout: "text-training-text",
@@ -125,8 +128,8 @@ export function IconTile({ Icon, tile = "gray" }: { Icon: Icon; tile?: TileColou
 }
 
 /**
- * A card's own heading row, as on Health's tiles: a 17px glyph and the group name in its hue (h2),
- * and an optional action on the right.
+ * A card's own heading row, as on Fitness's tiles: a 17px glyph in the group's hue, the name in the
+ * label colour (h2), and an optional action on the right.
  */
 export function CardHeader({
   id,
@@ -144,11 +147,23 @@ export function CardHeader({
   return (
     <div className="flex min-h-6 items-center gap-1.5">
       <IconDisc Icon={Icon} tone={tone} />
-      <h2 id={id} className={`min-w-0 flex-1 t-sub font-semibold ${TONE_WORDS[tone]}`}>
+      <h2 id={id} className="min-w-0 flex-1 t-head text-text">
         {title}
       </h2>
       {action}
     </div>
+  );
+}
+
+/** A tile's way in, as Fitness marks it: a chevron on a grey disc. */
+export function ChevronCircle() {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-7 shrink-0 items-center justify-center rounded-full bg-fill-3 text-text-2"
+    >
+      <ChevronRightIcon className="size-4" />
+    </span>
   );
 }
 

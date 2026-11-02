@@ -2,9 +2,9 @@ import { ddmm, formatNumberVi, freshRestart, type WeighIn } from "@forge/engine"
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
-import { ChevronRightIcon, ScaleIcon } from "./icons.tsx";
+import { ScaleIcon } from "./icons.tsx";
 import { savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
-import { CardHeader, TILE } from "./ui.tsx";
+import { CardHeader, ChevronCircle, TILE, TONE_FIGURE } from "./ui.tsx";
 import { WeighInSheet, weighTitle } from "./WeighInSheet.tsx";
 
 const kgText = (kg: number) => formatNumberVi(Math.round(kg * 10) / 10);
@@ -68,7 +68,7 @@ export function WeightCard() {
           Icon={ScaleIcon}
           tone="weight"
           title="Cân nặng"
-          action={<ChevronRightIcon className="size-4 text-text-3" />}
+          action={<ChevronCircle />}
         />
         <button
           type="button"
@@ -80,8 +80,8 @@ export function WeightCard() {
           <span id={`${titleId}-value`} className="block">
             {last ? (
               <span className="block">
-                <span className="t-metric">{kg(last.kg)}</span>
-                <span className="ml-1 t-sub text-text-2">kg</span>
+                <span className={`t-metric ${TONE_FIGURE.weight}`}>{kg(last.kg)}</span>
+                <span className={`ml-1 t-sub font-semibold ${TONE_FIGURE.weight}`}>kg</span>
               </span>
             ) : (
               <span className="block t-sub text-text-2">Chưa có lần cân nào</span>
