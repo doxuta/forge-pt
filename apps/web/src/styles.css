@@ -130,12 +130,15 @@ body {
 @layer components {
   .t-large {
     font: 700 34px / 41px var(--font-ios);
+    text-wrap: balance;
   }
   .t-title1 {
     font: 700 28px / 34px var(--font-ios);
+    text-wrap: balance;
   }
   .t-title2 {
     font: 700 22px / 28px var(--font-ios);
+    text-wrap: balance;
   }
   .t-title3 {
     font: 600 20px / 25px var(--font-ios);
@@ -155,8 +158,9 @@ body {
   .t-cap {
     font: 400 12px / 16px var(--font-ios);
   }
+  /* 14px, not HIG's 13: at 13 a wrapped line's stacked marks (Ẫ, Ặ) touch the line above. */
   .t-cap2 {
-    font: 400 11px / 13px var(--font-ios);
+    font: 400 11px / 14px var(--font-ios);
   }
   .t-metric {
     font: 600 28px / 34px var(--font-ios);
@@ -165,6 +169,50 @@ body {
   .t-metric-xl {
     font: 700 34px / 41px var(--font-ios);
     font-variant-numeric: tabular-nums;
+  }
+  /* Figures of equal width, so numbers in a column or ticking up keep their place. */
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Press feedback, as on iOS (Konsta's base clears Safari's grey tap box on everything): a plain
+     button or link dims, a glass control sinks a little. Instant on the press, eased back over
+     150ms on release. */
+  .press-dim,
+  .press-sink {
+    transition-property: opacity, transform;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+  }
+  .press-dim:active {
+    opacity: 0.55;
+    transition-duration: 0ms;
+  }
+  .press-sink:active {
+    transform: scale(0.94);
+    transition-duration: 0ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .press-sink:active {
+      transform: none;
+      opacity: 0.6;
+    }
+  }
+}
+
+@layer base {
+  /* A paragraph ends without a lone last word (iOS 26+; older Safari breaks lines as before). */
+  p {
+    text-wrap: pretty;
+  }
+  /* No double-tap zoom on a control tapped twice quickly (a stepper, the ✓ of a set). */
+  a,
+  button,
+  input,
+  label,
+  select,
+  textarea {
+    touch-action: manipulation;
   }
 }
 
@@ -182,25 +230,47 @@ body {
 }
 
 /* Liquid-glass stand-in for controls only (tab bar, top-bar buttons, banners): never on cards.
-   Opaque enough to read without Reduce Transparency, which Safari does not expose. */
+   Mostly opaque, as iOS 26.1 and 27 tint their own glass: it reads without Reduce Transparency
+   (which Safari does not expose), and a 10px blur with no saturation pass costs each frame much
+   less while the page scrolls under the bar. */
 .glass {
-  background: rgb(255 255 255 / 0.72);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background: rgb(255 255 255 / 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   box-shadow:
     inset 0 0 0 0.5px rgb(0 0 0 / 0.08),
     0 8px 24px rgb(0 0 0 / 0.12);
 }
 .dark .glass {
-  background: rgb(30 30 30 / 0.6);
+  background: rgb(30 30 30 / 0.82);
   box-shadow:
     inset 0 0 0 0.5px rgb(255 255 255 / 0.12),
     0 8px 24px rgb(0 0 0 / 0.4);
 }
 @media (prefers-contrast: more) {
-  .glass {
+  .glass,
+  .dark .glass {
+    background: var(--color-card);
     box-shadow: inset 0 0 0 1px var(--color-text-3);
   }
+}
+
+/* Konsta draws its own glass in every iOS top bar: a 2px blur band under the bar and a blurred
+   capsule behind each side. Forge's controls bring their own .glass, so those only doubled the
+   blur work of every frame while the page scrolled under the bar. The capsule still blooms when
+   pressed. Unlayered, so it wins over Konsta's utilities. */
+.k-navbar > :first-child,
+.k-navbar .k-glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.k-navbar .k-glass {
+  background: none;
+  box-shadow: none;
+}
+/* In the top bar the capsule blooms on a press; a sinking glyph inside it would fight that. */
+.k-navbar .press-sink:active {
+  transform: none;
 }
 
 /* The root notes sit above the tab bar while it is on screen (the workout screen's inline value wins

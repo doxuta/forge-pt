@@ -7,8 +7,8 @@ import { useTabPath } from "./TabBar.tsx";
 import { GlassGroup, GlassLink } from "./ui.tsx";
 
 /**
- * A screen: a transparent Konsta Navbar (its inline title fades in as the page scrolls, under
- * Konsta's soft scroll edge), then a large title as the screen's only h1 (Konsta's large Navbar
+ * A screen: a transparent Konsta Navbar (its inline title fades in as the page scrolls, over a
+ * soft scroll edge), then a large title as the screen's only h1 (Konsta's large Navbar
  * renders the title twice), the content, and a spacer clear of the tab bar or home indicator.
  * Root tabs carry Hỏi Forge first and the settings gear last around their `actions`; pushed
  * screens get `back`.
@@ -56,15 +56,16 @@ export function TabPage({
         title={<span aria-hidden="true">{title}</span>}
         left={back ? <BackLink /> : undefined}
         right={right}
-        // iOS 26's scroll edge: the page colour fading out under Konsta's blur, never a solid
-        // block with a hard bottom edge.
-        colors={{ bgIos: "bg-bg mask-b-from-55% mask-b-to-100%" }}
+        // iOS 26's scroll edge: the page colour fading out below the bar, never a solid block
+        // with a hard bottom edge. Solid for the first three quarters, so a heading scrolled
+        // under the bar's title never shows through it (there is no blur behind it to soften it).
+        colors={{ bgIos: "bg-bg mask-b-from-75% mask-b-to-100%" }}
         // Konsta lifts the inner row above its fading background only for large/medium bars;
         // without z-10 the opaque top of that background paints over the glass buttons.
         innerClassName="z-10"
       />
-      {/* pt-5: Konsta's blur reaches 16px under the bar; the title's stacked Vietnamese marks
-          (Hồ, Tiến) start below it instead of blurring into it. */}
+      {/* pt-5: the bar's fading edge reaches 16px under it; the title's stacked Vietnamese
+          marks (Hồ, Tiến) start below it instead of fading into it. */}
       <header className="px-[calc(var(--margin)+4px)] pt-5">
         <h1 className="t-large">{title}</h1>
         {subtitle && <p className="mt-1 t-sub text-text-2">{subtitle}</p>}
