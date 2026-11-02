@@ -67,7 +67,7 @@ const sessionStart = z.object({
   startedAt: z.iso.datetime(),
 });
 
-const setLog = z.object({
+export const setLogShape = z.object({
   op: z.literal("set.log"),
   id: z.uuid(),
   sessionId: z.uuid(),
@@ -100,7 +100,7 @@ const sessionAbandon = z.object({
   reason: z.enum(["emergency", "user"]),
 });
 
-const sportLog = z.object({
+export const sportLogShape = z.object({
   op: z.literal("sport.log"),
   id: z.uuid(),
   kind: z.enum(["football", "badminton", "run", "other"]),
@@ -160,9 +160,9 @@ const setEdit = z.object({
   op: z.literal("set.edit"),
   id: z.uuid(),
   setId: z.uuid(),
-  loadKg: setLog.shape.loadKg,
-  reps: setLog.shape.reps,
-  rir: setLog.shape.rir,
+  loadKg: setLogShape.shape.loadKg,
+  reps: setLogShape.shape.reps,
+  rir: setLogShape.shape.rir,
   // When the change was made: the server bounds it to the session's local day.
   at: z.iso.datetime(),
 });
@@ -191,10 +191,10 @@ const foodDelete = z.object({
 
 export const syncOpSchema = z.discriminatedUnion("op", [
   sessionStart,
-  setLog,
+  setLogShape,
   sessionFinish,
   sessionAbandon,
-  sportLog,
+  sportLogShape,
   foodLog,
   foodDelete,
   setEdit,

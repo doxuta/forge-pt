@@ -1,5 +1,6 @@
 import { exerciseById, GUIDE_FOOTER_VI, guideFor, imagesFor } from "@forge/content";
 import {
+  type AssistantSession,
   adjustNextSetLoad,
   bestOf,
   bestsFrom,
@@ -47,6 +48,7 @@ import {
   viewOf,
 } from "../lib/sessionView.ts";
 import { requestWakeLock } from "../lib/wakeLock.ts";
+import { AssistantButton, type AssistantSetAction } from "./AssistantSheet.tsx";
 import { BackLink } from "./BackLink.tsx";
 import { EmergencyStop } from "./EmergencyStop.tsx";
 import { ExerciseImages, ExerciseThumb } from "./ExerciseImages.tsx";
@@ -385,18 +387,17 @@ export function SessionPlayer({
     }
   }
 
-  async function onDone() {
-    // Still inside the tap: re-arm audio for the rest beep and keep the screen on.
-    if (live) {
-      void unlockAudio();
-      void requestWakeLock();
-    }
-    if (reps === null || !canSave || !open) return;
-    const target = open;
+  /**
+   * Logs one set (the editor's "Xong hiệp" and Hỏi Forge). `form` is the editor's key: a set
+   * swapped or edited since that render is left alone. Resolves true once saved.
+   */
+  async function logSet(
+    target: SetRef,
+    v: { kg: number | null; reps: number; rir: number | null },
+    form: string | null,
+  ): Promise<boolean> {
     let op: SyncOp | undefined;
     let celebrate: SessionRecord | null = null;
-    setBusy(true);
-    setError(null);
     const saved = await update(
       async (cur) => {
         // Built from the latest state, so a pain picked a moment ago is on this log. A set
@@ -404,16 +405,19 @@ export function SessionPlayer({
         const item = cur.plan.exercises.find((e) => e.itemKey === target.itemKey);
         if (!item || logOf(cur, target.itemKey, target.index)) return null;
         const view = viewOf(cur, item);
-        if (`${setKey(target.itemKey, target.index)}:${view.exerciseId}:new` !== formKey)
+        if (
+          form !== null &&
+          `${setKey(target.itemKey, target.index)}:${view.exerciseId}:new` !== form
+        )
           return null;
         const log: Log = {
           id: crypto.randomUUID(),
           sessionId: cur.sessionId,
           exerciseId: view.exerciseId,
           setIndex: target.index,
-          loadKg: view.kind === "external" ? kg : null,
-          reps,
-          rir: view.kind === "plyo" ? null : f.rir,
+          loadKg: view.kind === "external" ? v.kg : null,
+          reps: v.reps,
+          rir: view.kind === "plyo" ? null : v.rir,
           pain: cur.pendingPain,
           painKind: cur.pendingPain === null ? null : (cur.pendingPainKind ?? null),
           isWarmup: false,
@@ -452,11 +456,76 @@ export function SessionPlayer({
       (next) => (op ? queued(op)(next) : Promise.resolve()),
       "Không lưu được hiệp. Thử lại.",
     );
-    setBusy(false);
-    if (saved) afterSave();
     // Only for a set that was saved.
     if (saved && celebrate) setCelebration(`Kỷ lục mới: ${recordLine(celebrate)}`);
+    return saved;
   }
+
+  async function onDone() {
+    // Still inside the tap: re-arm audio for the rest beep and keep the screen on.
+    if (live) {
+      void unlockAudio();
+      void requestWakeLock();
+    }
+    if (reps === null || !canSave || !open) return;
+    setBusy(true);
+    setError(null);
+    const saved = await logSet(open, { kg, reps, rir: f.rir }, formKey);
+    setBusy(false);
+    if (saved) afterSave();
+  }
+
+  /**
+   * A set told to Hỏi Forge: the first set still to do of the exercise named, through the same
+   * path as "Xong hiệp". Resolves with what went wrong, or null once saved.
+   */
+  async function chatSet(s: AssistantSetAction): Promise<string | null> {
+    // Still inside the Áp dụng tap (nothing awaited before here): arm audio and the screen lock.
+    void unlockAudio();
+    void requestWakeLock();
+    const cur = latest.current;
+    const item = cur.plan.exercises.find(
+      (e) =>
+        viewOf(cur, e).exerciseId === s.exerciseId &&
+        e.sets.some((_, i) => !logOf(cur, e.itemKey, i)),
+    );
+    if (!item) return "Bài này đã ghi đủ hiệp.";
+    const kind = viewOf(cur, item).kind;
+    if (kind === "external" && s.loadKg === null) return "Bài này cần số ký của tạ.";
+    if (kind === "external" && s.rir === null) return "Chọn còn làm thêm được mấy lần.";
+    const index = item.sets.findIndex((_, i) => !logOf(cur, item.itemKey, i));
+    const saved = await logSet(
+      { itemKey: item.itemKey, index },
+      { kg: s.loadKg, reps: s.reps, rir: s.rir },
+      null,
+    );
+    return saved ? null : "Không lưu được hiệp. Thử lại.";
+  }
+
+  /** What Hỏi Forge reads of the session: per exercise, the sets done and the next one. */
+  const chatSession = (): AssistantSession => ({
+    exercises: a.plan.exercises.map((item) => {
+      const view = viewOf(a, item);
+      const next = item.sets.findIndex((_, i) => !logOf(a, item.itemKey, i));
+      return {
+        exerciseId: view.exerciseId,
+        nameVi: view.ex?.nameVi ?? view.exerciseId,
+        done: item.sets.filter((_, i) => logOf(a, item.itemKey, i)).length,
+        sets: item.sets.length,
+        next:
+          next === -1
+            ? null
+            : {
+                loadKg:
+                  view.kind === "external"
+                    ? (a.nextLoads[setKey(item.itemKey, next)]?.loadKg ?? view.setAt(next).loadKg)
+                    : null,
+                reps: view.setAt(next).targetReps,
+              },
+      };
+    }),
+  });
+  const chat = live && <AssistantButton session={{ summary: chatSession, onSet: chatSet }} />;
 
   async function onEdit() {
     if (reps === null || !canSave || !openLog || !openItem) return;
@@ -824,6 +893,7 @@ export function SessionPlayer({
             right={
               live && (
                 <GlassGroup>
+                  {chat}
                   <GlassButton aria-label="Đổi bài" onClick={() => setSheet("swap")}>
                     <SwapIcon />
                   </GlassButton>
@@ -870,16 +940,19 @@ export function SessionPlayer({
             left={<BackLink />}
             right={
               live && (
-                // A word, not a glyph, on purpose: ending is the one action of this bar. It always
-                // asks first, so a stray tap never ends the session.
-                <button
-                  type="button"
-                  aria-label="Kết thúc buổi"
-                  className="glass flex h-11 items-center rounded-full px-4 t-head text-ink"
-                  onClick={() => setConfirmEnd(true)}
-                >
-                  Kết thúc
-                </button>
+                <div className="flex items-center gap-2">
+                  {chat}
+                  {/* A word, not a glyph, on purpose: ending is the bar's main action. It always
+                      asks first, so a stray tap never ends the session. */}
+                  <button
+                    type="button"
+                    aria-label="Kết thúc buổi"
+                    className="glass flex h-11 items-center rounded-full px-4 t-head text-ink"
+                    onClick={() => setConfirmEnd(true)}
+                  >
+                    Kết thúc
+                  </button>
+                </div>
               )
             }
             colors={{ bgIos: "bg-bg" }}

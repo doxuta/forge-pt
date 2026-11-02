@@ -1,5 +1,5 @@
 import { ddmm, formatNumberVi, isPlausibleWeight, parseKg, type WeighIn } from "@forge/engine";
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Block, Button, List } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { failureText, postJson } from "../lib/api.ts";
@@ -12,6 +12,32 @@ import { WhySheet } from "./WhySheet.tsx";
 type Saved = { weighIn: WeighIn; refKg: number };
 
 const kgText = (kg: number) => formatNumberVi(Math.round(kg * 10) / 10);
+
+/**
+ * Logs today's weight (the sheet and Hỏi Forge). Stored either way, a left-out weight too, so
+ * Hôm nay and Tiến độ refresh now; status "excluded" waits for the far-off question.
+ */
+export async function saveWeighIn(
+  queryClient: QueryClient,
+  body: { kg: number; confirm?: true },
+): Promise<Saved> {
+  const saved = await postJson<Saved>("/api/weigh-ins", body);
+  void queryClient.invalidateQueries({ queryKey: ["targets"] });
+  void queryClient.invalidateQueries({ queryKey: ["progress"] });
+  return saved;
+}
+
+/** The question about a weight far from the recent ones. Under Ẩn số the numbers go. */
+export function farOffQuestion(kg: number, refKg: number | null, hidden: boolean) {
+  return {
+    // "56 kg khác khá xa các lần cân gần đây (khoảng 68,6 kg)."
+    head: hidden
+      ? "Số này khác khá xa các lần cân gần đây."
+      : `${kgText(kg)} kg khác khá xa các lần cân gần đây${refKg === null ? "" : ` (khoảng ${kgText(refKg)} kg)`}.`,
+    rest: `Nếu cân đúng là số này, Forge sẽ tính lại từ ${hidden ? "số này" : `${kgText(kg)} kg`}. Nếu không chắc, hãy cân lại.`,
+    yes: hidden ? "Đúng, lưu số này" : `Đúng, lưu ${kgText(kg)} kg`,
+  };
+}
 
 /** The title of the sheet, and of the button that opens it: it says what the sheet does. */
 export const weighTitle = (today: WeighIn | null) =>
@@ -62,15 +88,12 @@ export function WeighInSheet({
     setError(null);
     let saved: Saved;
     try {
-      saved = await postJson<Saved>("/api/weigh-ins", body);
+      saved = await saveWeighIn(queryClient, body);
     } catch (err) {
       setError(failureText(err, "Không lưu được cân nặng."));
       setBusy(false);
       return;
     }
-    // Stored either way (a left-out weight too), so both screens refresh now.
-    void queryClient.invalidateQueries({ queryKey: ["targets"] });
-    void queryClient.invalidateQueries({ queryKey: ["progress"] });
     setBusy(false);
     if (saved.weighIn.status === "excluded") {
       setFarOff({ kg: saved.weighIn.kg, refKg: saved.refKg });
@@ -85,14 +108,7 @@ export function WeighInSheet({
     if (kg !== null && !busy) void send({ kg });
   }
 
-  // "56 kg khác khá xa các lần cân gần đây (khoảng 68,6 kg)." Under Ẩn số the numbers go.
-  const question = farOff && {
-    head: hidden
-      ? "Số này khác khá xa các lần cân gần đây."
-      : `${kgText(farOff.kg)} kg khác khá xa các lần cân gần đây${farOff.refKg === null ? "" : ` (khoảng ${kgText(farOff.refKg)} kg)`}.`,
-    rest: `Nếu cân đúng là số này, Forge sẽ tính lại từ ${hidden ? "số này" : `${kgText(farOff.kg)} kg`}. Nếu không chắc, hãy cân lại.`,
-    yes: hidden ? "Đúng, lưu số này" : `Đúng, lưu ${kgText(farOff.kg)} kg`,
-  };
+  const question = farOff && farOffQuestion(farOff.kg, farOff.refKg, hidden);
 
   return (
     <ModalSheet label={title} onClose={onClose} focusId="weigh-in-kg">

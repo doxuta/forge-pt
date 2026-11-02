@@ -1,0 +1,551 @@
+import { rangeText, SITE_SHORT_VI } from "@forge/content";
+import { foodById } from "@forge/content/foods";
+import {
+  type AssistantAction,
+  type AssistantReply,
+  type AssistantSession,
+  type AssistantTurn,
+  ddmm,
+  type FoodParse,
+  formatNumberVi,
+  JARGON,
+  JARGON_PATTERN,
+  localDate,
+  nutrientsFor,
+  type RecentFood,
+  SITES,
+  type Site,
+  setLogShape,
+  sportLogShape,
+} from "@forge/engine";
+import { z } from "zod";
+import type { AppDeps } from "../app.ts";
+import { loadTargets } from "../nutrition/targets.ts";
+import { measureEntry } from "../routes/body.ts";
+import { parseBody as foodParseBody, foodToday } from "../routes/food.ts";
+import {
+  FLAG_DAY_MESSAGE,
+  flagBody,
+  flagDayOk,
+  sleepBody,
+  stepsBody,
+  weighInBody,
+} from "../routes/nutrition.ts";
+import { progressView, statsView } from "../routes/progress.ts";
+import { parseFood } from "./food-parse.ts";
+import { AiUnavailableError, type ChatMessage } from "./gateway.ts";
+
+// "Hỏi Forge": the AI reads a sentence and proposes actions from a closed set; every action is
+// checked here against the bounds of the endpoint or op it maps to, food numbers come from the
+// food parse (store picks and guarded estimates), and the user applies each one with a tap. This
+// module never writes.
+export const ASSISTANT = {
+  /** The whole turn, the food parse included: someone is waiting on the chat. */
+  budgetMs: 15_000,
+  /** The chat call and its one repair; the rest of the budget is the food parse's. */
+  chatMs: 10_000,
+  maxRepairs: 1,
+  maxTokens: 2048,
+  maxActions: 8,
+  maxReplyChars: 800,
+} as const;
+
+export const AI_FAILED = "Không gửi được cho AI, thử lại hoặc ghi bằng nút +.";
+const NOT_UNDERSTOOD = "Mình chưa hiểu ý bạn. Bạn nói lại rõ hơn giúp mình nhé.";
+/** A minute of clock slack: "ăn lúc 12:00" said at 11:59:30 is not the future. */
+const FUTURE_SLACK_MS = 60_000;
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const VN_TIME = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+const VN_WEEKDAY = new Intl.DateTimeFormat("vi-VN", {
+  weekday: "long",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+/** The instant of "07:30" on a Vietnam day. */
+const atTime = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`);
+const n1 = (x: number) => formatNumberVi(Math.round(x * 10) / 10);
+const hoursVi = (minutes: number) => `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút`;
+
+const FLAG_VI = { sick: "ốm", travel: "đi xa", other: "nghỉ vì việc khác" };
+
+// ---------------------------------------------------------------- context
+
+/**
+ * What the AI may answer from: today's numbers in plain Vietnamese, a few hundred tokens. Each
+ * part is left out when it cannot be read (no profile yet: 409), never failing the chat.
+ */
+export async function contextOf(
+  db: AppDeps["db"],
+  userId: string,
+  at: Date,
+  session: AssistantSession | undefined,
+): Promise<string> {
+  const quiet = <T>(p: Promise<T>) => p.catch(() => null);
+  // Targets first: it writes this week's check-in, which the progress view reads again.
+  const targets = await quiet(loadTargets(db, userId, at));
+  const [food, stats, progress] = await Promise.all([
+    quiet(foodToday(db, userId, at)),
+    quiet(statsView(db, userId, at)),
+    quiet(progressView(db, userId, at)),
+  ]);
+  const day = localDate(at);
+  const out = [
+    `Bây giờ: ${VN_WEEKDAY.format(at)}, ngày ${ddmm(day)}/${day.slice(0, 4)} (${day}), lúc ${VN_TIME.format(at)} giờ Việt Nam.`,
+  ];
+  if (targets) {
+    const m = targets.macros;
+    const kcal = targets.targetKcal + targets.sportKcal;
+    out.push(
+      `Chỉ tiêu ăn hôm nay: ${kcal} kcal${targets.sportKcal > 0 ? ` (đã cộng ${targets.sportKcal} kcal thể thao)` : ""}, đạm ${m.proteinG} g, béo ${m.fatG} g, tinh bột ${m.carbG} g.`,
+    );
+    const w = targets.weighIn;
+    out.push(
+      w
+        ? `Cân sáng nay: ${n1(w.kg)} kg${w.status === "excluded" ? " (khác xa các lần trước, chưa tính vào trung bình)" : ""}.`
+        : "Hôm nay chưa cân.",
+    );
+    if (targets.trendKg !== null)
+      out.push(
+        `Cân nặng trung bình: ${n1(targets.trendKg)} kg${targets.rateKgPerWeek === null ? "" : `, thay đổi ${n1(targets.rateKgPerWeek)} kg mỗi tuần`}.`,
+      );
+    out.push(
+      targets.sleepMinutes === null
+        ? "Giấc ngủ đêm qua: chưa ghi."
+        : `Giấc ngủ đêm qua: ${hoursVi(targets.sleepMinutes)}.`,
+    );
+    if (targets.dayFlag) out.push(`Hôm nay đánh dấu: ${FLAG_VI[targets.dayFlag]}.`);
+    if (food) {
+      const t = food.totals;
+      out.push(
+        food.items.length === 0
+          ? "Hôm nay chưa ghi món nào."
+          : `Đã ăn hôm nay: ${food.items
+              .map(
+                (i) =>
+                  `${VN_TIME.format(new Date(i.loggedAt))} ${i.name}${i.size ? ` (${i.size} × ${formatNumberVi(i.quantity)})` : ""} ${i.kcal} kcal, ${n1(i.proteinG)} g đạm`,
+              )
+              .join("; ")}.`,
+        `Tổng đã ăn: ${t.kcal} kcal, ${n1(t.proteinG)} g đạm, ${n1(t.fatG)} g béo, ${n1(t.carbG)} g tinh bột.`,
+        `Còn lại so với chỉ tiêu: ${kcal - t.kcal} kcal, ${n1(m.proteinG - t.proteinG)} g đạm (số âm là đã vượt).`,
+      );
+    }
+  }
+  if (stats)
+    out.push(
+      `Buổi tập tuần này: ${stats.thisWeekDone} buổi, cần ${stats.weekTarget} buổi để giữ chuỗi; chuỗi ${stats.streakWeeks} tuần liền.`,
+    );
+  if (progress) {
+    const c = progress.weekCheck;
+    const parts = [
+      c.kcal.avg === null
+        ? "ăn: ghi chưa đủ ngày"
+        : `ăn trung bình ${c.kcal.avg} kcal mỗi ngày (chỉ tiêu ${c.kcal.target})`,
+      c.protein.avg === null ? null : `đạm ${c.protein.avg} g (chỉ tiêu ${c.protein.target})`,
+      `tập ${c.sessions.done}/${c.sessions.planned} buổi`,
+      c.sleep.avgMinutes === null ? null : `ngủ trung bình ${hoursVi(c.sleep.avgMinutes)}`,
+      c.steps.avg === null ? null : `bước chân ${c.steps.avg} mỗi ngày`,
+    ];
+    out.push(`7 ngày qua: ${parts.filter(Boolean).join(", ")}.`);
+    const b = progress.body;
+    if (b.waistCm !== null)
+      out.push(
+        `Vòng eo gần nhất: ${n1(b.waistCm)} cm${b.waistDay ? ` (ngày ${ddmm(b.waistDay)})` : ""}.`,
+      );
+    const v = progress.verdict;
+    if (v.weightChange !== null)
+      out.push(
+        `4 tuần qua: cân nặng trung bình thay đổi ${n1(v.weightChange)} kg${v.waistChange === null ? "" : `, vòng eo thay đổi ${n1(v.waistChange)} cm`}.`,
+      );
+  }
+  if (session) {
+    out.push("Buổi đang tập (id | tên | đã xong | hiệp tới):");
+    for (const e of session.exercises) {
+      const next = e.next
+        ? `${e.next.loadKg === null ? "không tạ" : `${n1(e.next.loadKg)} kg`} × ${e.next.reps[0]}–${e.next.reps[1]} lần`
+        : "đã xong";
+      out.push(`- ${e.exerciseId} | ${e.nameVi} | ${e.done}/${e.sets} hiệp | ${next}`);
+    }
+  } else out.push("Buổi đang tập: không có.");
+  return out.join("\n");
+}
+
+// ---------------------------------------------------------------- prompt and schema
+
+const SITE_LIST = SITES.map((s) => `${s} (${SITE_SHORT_VI[s].toLowerCase()})`).join(", ");
+
+// The JSON keys stay English; the words the user reads never use the gym terms (copy-words test).
+const RULES = [
+  "Bạn là trợ lý trong app tập gym Forge, nói chuyện với chủ app bằng tiếng Việt: thân thiện, câu ngắn, tối đa 3 câu.",
+  "Người dùng gõ hoặc đọc một câu để ghi lại món ăn, cân nặng, giấc ngủ, bước chân, số đo, buổi thể thao, ngày ốm hoặc đi xa, hiệp đang tập; hoặc hỏi về ngày của họ.",
+  "Bạn không lưu gì cả. Bạn trả về reply (câu trả lời) và actions (các việc đề xuất); người dùng bấm Áp dụng thì app mới lưu.",
+  "Quy tắc:",
+  "- Chỉ dùng con số người dùng đã nói. Không tự đặt ra số. Thiếu số cần thiết hoặc câu không rõ (ví dụ “40 ký” mà không nói là cân nặng hay tạ của bài nào) thì hỏi lại một câu ngắn trong reply và không tạo action đó.",
+  "- Câu hỏi về ngày của người dùng: chỉ trả lời từ phần Dữ liệu bên dưới, đọc đúng số trong đó. Không có trong dữ liệu thì nói là chưa có. Câu hỏi thì actions rỗng.",
+  "- Không khuyên về bệnh hay thuốc. Viết số kiểu Việt Nam (55,4 kg).",
+  `- Không dùng các từ khó hiểu sau: ${JARGON.join(", ")}. Nói “hiệp” và “còn dư mấy lần”.`,
+  "- Khi tạo action, reply nói ngắn gọn các việc đó và nhắc bấm Áp dụng để lưu.",
+  "Các loại action (trường type):",
+  "- food: món ăn. text là phần câu nói về một bữa, giữ nguyên chữ người dùng; mỗi bữa một action. at là giờ ăn hôm nay dạng HH:MM (7h là 07:00). Không nói giờ thì dùng giờ hiện tại; chỉ nói buổi thì sáng 07:00, trưa 12:00, chiều 16:00, tối 19:00. Không bao giờ là giờ chưa tới.",
+  "- weigh_in: cân nặng sáng nay, kg.",
+  "- sleep: giấc ngủ đêm qua, bedTime và wakeTime dạng HH:MM 24 giờ (11h45 tối là 23:45).",
+  "- steps: số bước trung bình mỗi ngày của tuần qua, số nguyên.",
+  `- measure: số đo vòng bằng thước dây, entries là danh sách {site, cm}; site là một trong: ${SITE_LIST}.`,
+  "- sport: buổi thể thao. kind là football (đá bóng, đá banh), badminton (cầu lông), run (chạy bộ) hoặc other; durationMin là số phút; effort là mức nặng 1–10 nếu người dùng nói, không nói thì null; endedAt là giờ kết thúc hôm nay dạng HH:MM nếu người dùng nói, không thì null.",
+  "- day_flag: đánh dấu ngày. kind là sick (ốm), travel (đi xa), other (nghỉ vì việc khác) hoặc null để bỏ đánh dấu; day dạng YYYY-MM-DD, hôm nay hoặc 6 ngày trước.",
+  "- set: một hiệp của buổi đang tập. Chỉ khi có Buổi đang tập; exerciseId lấy đúng id trong danh sách đó. loadKg là số ký của tạ (null nếu bài không mang tạ), reps là số lần, repsLeft là số lần còn làm thêm được nếu người dùng nói (“còn 2”), không nói thì null.",
+  "- start_session: khi người dùng muốn ghi hiệp mà không có buổi đang tập; reply bảo họ mở buổi tập. Không có trường nào khác.",
+].join("\n");
+
+const str = { type: "string" };
+const num = { type: "number" };
+const int = { type: "integer" };
+const nullable = (t: string) => ({ type: [t, "null"] });
+const variant = (type: string, props: Record<string, unknown> = {}) => ({
+  type: "object",
+  properties: { type: { type: "string", enum: [type] }, ...props },
+  // Strict mode: every property listed.
+  required: ["type", ...Object.keys(props)],
+  additionalProperties: false,
+});
+
+const JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    reply: str,
+    actions: {
+      type: "array",
+      maxItems: ASSISTANT.maxActions,
+      items: {
+        anyOf: [
+          variant("food", { text: str, at: str }),
+          variant("weigh_in", { kg: num }),
+          variant("sleep", { bedTime: str, wakeTime: str }),
+          variant("steps", { steps: int }),
+          variant("measure", {
+            entries: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { site: { type: "string", enum: [...SITES] }, cm: num },
+                required: ["site", "cm"],
+                additionalProperties: false,
+              },
+            },
+          }),
+          variant("sport", {
+            kind: { type: "string", enum: ["football", "badminton", "run", "other"] },
+            durationMin: int,
+            effort: nullable("integer"),
+            endedAt: nullable("string"),
+          }),
+          variant("day_flag", {
+            kind: { type: ["string", "null"], enum: ["sick", "travel", "other", null] },
+            day: str,
+          }),
+          variant("set", {
+            exerciseId: str,
+            loadKg: nullable("number"),
+            reps: int,
+            repsLeft: nullable("integer"),
+          }),
+          variant("start_session"),
+        ],
+      },
+    },
+  },
+  required: ["reply", "actions"],
+  additionalProperties: false,
+};
+
+// ---------------------------------------------------------------- checking the reply
+
+// Loose on purpose: each action is checked one by one below.
+const replyShape = z.object({ reply: z.string(), actions: z.array(z.unknown()).default([]) });
+
+// What the AI sends per type, before the bounds of the endpoint it maps to.
+const raw = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("food"), text: z.string(), at: z.string() }),
+  z.object({ type: z.literal("weigh_in"), kg: z.number() }),
+  z.object({ type: z.literal("sleep"), bedTime: z.string(), wakeTime: z.string() }),
+  z.object({ type: z.literal("steps"), steps: z.number() }),
+  z.object({
+    type: z.literal("measure"),
+    entries: z.array(z.object({ site: z.string(), cm: z.number() })).min(1),
+  }),
+  z.object({
+    type: z.literal("sport"),
+    kind: z.string(),
+    durationMin: z.number(),
+    effort: z.number().nullish(),
+    endedAt: z.string().nullish(),
+  }),
+  z.object({
+    type: z.literal("day_flag"),
+    kind: z.string().nullable(),
+    day: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal("set"),
+    exerciseId: z.string(),
+    loadKg: z.number().nullable(),
+    reps: z.number(),
+    repsLeft: z.number().nullish(),
+  }),
+  z.object({ type: z.literal("start_session") }),
+]);
+type Raw = z.infer<typeof raw>;
+
+type Checked =
+  /** also: sites of a measure left out, for the reply. */
+  | { ok: Exclude<AssistantAction, { type: "food" }>; also?: string[] }
+  | { food: { text: string; at: string } }
+  | { drop: string };
+
+const firstIssue = (r: { error?: z.ZodError }) => r.error?.issues[0]?.message ?? "";
+const isSite = (s: string): s is Site => (SITES as readonly string[]).includes(s);
+
+/** One action against the bounds of the endpoint or op it maps to; a reason when it fails. */
+function checkAction(a: Raw, now: Date, session: AssistantSession | undefined): Checked {
+  const today = localDate(now);
+  const future = (hhmm: string) => atTime(today, hhmm).getTime() > now.getTime() + FUTURE_SLACK_MS;
+  switch (a.type) {
+    case "food": {
+      const text = foodParseBody.shape.text.safeParse(a.text);
+      if (!text.success) return { drop: "Một bữa ăn không có tên món." };
+      if (!HHMM.test(a.at) || future(a.at))
+        return { drop: `Giờ ăn ${a.at} chưa tới hoặc không đúng dạng giờ.` };
+      return { food: { text: text.data, at: a.at } };
+    }
+    case "weigh_in": {
+      const r = weighInBody.safeParse({ kg: a.kg });
+      return r.success
+        ? { ok: { type: "weigh_in", kg: r.data.kg } }
+        : { drop: `${firstIssue(r)}.` };
+    }
+    case "sleep": {
+      const r = sleepBody.safeParse({ bedTime: a.bedTime, wakeTime: a.wakeTime });
+      return r.success ? { ok: { type: "sleep", ...r.data } } : { drop: `${firstIssue(r)}.` };
+    }
+    case "steps": {
+      const r = stepsBody.safeParse({ steps: a.steps });
+      return r.success
+        ? { ok: { type: "steps", steps: r.data.steps } }
+        : { drop: `${firstIssue(r)}.` };
+    }
+    case "measure": {
+      const entries: Array<{ site: Site; cm: number }> = [];
+      const drops: string[] = [];
+      for (const e of a.entries) {
+        if (!isSite(e.site)) {
+          drops.push(
+            `Forge chỉ đo các vòng: ${SITES.map((x) => SITE_SHORT_VI[x].toLowerCase()).join(", ")}.`,
+          );
+          continue;
+        }
+        if (entries.some((x) => x.site === e.site)) continue;
+        const r = measureEntry.safeParse({ site: e.site, readings: [e.cm] });
+        if (r.success) entries.push({ site: e.site, cm: e.cm });
+        else drops.push(rangeText(e.site));
+      }
+      // ponytail: a measure card with some sites kept says nothing of the dropped ones but the
+      // reply's line; one action per card keeps the cards simple.
+      return entries.length > 0
+        ? { ok: { type: "measure", entries }, ...(drops.length > 0 && { also: drops }) }
+        : { drop: drops.join(" ") };
+    }
+    case "sport": {
+      const r = sportLogShape.pick({ kind: true, durationMin: true }).safeParse(a);
+      if (!r.success) return { drop: "Buổi thể thao cần loại và số phút từ 1 đến 600." };
+      const effort = a.effort ?? null;
+      if (effort !== null && !sportLogShape.shape.srpe.safeParse(effort).success)
+        return { drop: "Mức nặng của buổi thể thao là từ 1 đến 10." };
+      const endedAt = a.endedAt ?? null;
+      if (endedAt !== null && (!HHMM.test(endedAt) || future(endedAt)))
+        return { drop: "Giờ kết thúc buổi thể thao không được ở tương lai." };
+      return { ok: { type: "sport", ...r.data, srpe: effort, endedAt } };
+    }
+    case "day_flag": {
+      const r = flagBody.safeParse({ kind: a.kind, day: a.day ?? today });
+      if (!r.success) return { drop: `${firstIssue(r)}.` };
+      const day = r.data.day ?? today;
+      if (!flagDayOk(day, today)) return { drop: `${FLAG_DAY_MESSAGE}.` };
+      return { ok: { type: "day_flag", kind: r.data.kind, day } };
+    }
+    case "set": {
+      if (!session) return { drop: "Chưa có buổi đang tập nên chưa ghi được hiệp." };
+      if (!session.exercises.some((e) => e.exerciseId === a.exerciseId))
+        return { drop: "Bài này không có trong buổi đang tập." };
+      const load = setLogShape.shape.loadKg.safeParse(a.loadKg);
+      const reps = setLogShape.shape.reps.min(1).safeParse(a.reps);
+      const rir = setLogShape.shape.rir.safeParse(a.repsLeft ?? null);
+      if (!load.success || !reps.success || !rir.success)
+        return { drop: "Số ký hoặc số lần của hiệp không hợp lệ." };
+      return {
+        ok: {
+          type: "set",
+          exerciseId: a.exerciseId,
+          loadKg: load.data,
+          reps: reps.data,
+          rir: rir.data,
+        },
+      };
+    }
+    case "start_session":
+      return session ? { drop: "" } : { ok: { type: "start_session" } };
+  }
+}
+
+/** The food parse's answer as lines to log: store dishes as the store has them, estimates as custom lines. */
+function linesOf(parse: FoodParse): RecentFood[] {
+  const store = parse.items.flatMap((p): RecentFood[] => {
+    const food = foodById(p.foodId);
+    return food
+      ? [
+          {
+            foodId: food.id,
+            name: food.nameVi,
+            size: p.size,
+            quantity: p.quantity,
+            ...nutrientsFor(food, p.size, p.quantity),
+            estimate: !food.verified,
+          },
+        ]
+      : [];
+  });
+  const guesses = (parse.estimates ?? []).map(
+    (e): RecentFood => ({
+      foodId: null,
+      name: e.name.charAt(0).toLocaleUpperCase("vi") + e.name.slice(1),
+      size: null,
+      quantity: 1,
+      kcal: e.kcal,
+      proteinG: e.proteinG,
+      fatG: e.fatG,
+      carbG: e.carbG,
+      estimate: true,
+    }),
+  );
+  return [...store, ...guesses];
+}
+
+/** Rejects with AiUnavailableError after `ms`, even if the gateway ignores its own timeout. */
+function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new AiUnavailableError("assistant: out of time")), ms);
+  });
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+}
+
+/** The reply as JSON of the right shape whose text uses no word the owner cannot read; else null. */
+function parseReply(reply: string): z.infer<typeof replyShape> | null {
+  try {
+    // Gemini sometimes wraps the object in a code fence despite the instruction.
+    const json: unknown = JSON.parse(reply.trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
+    const parsed = replyShape.safeParse(json);
+    return parsed.success && !JARGON_PATTERN.test(parsed.data.reply) ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+const REPAIR: ChatMessage = {
+  role: "user",
+  content: `Câu trả lời trên chưa dùng được. Hãy trả lại đúng một object JSON {"reply": "...", "actions": [...]} theo schema, không thêm chữ nào khác, và reply không dùng các từ: ${JARGON.join(", ")}.`,
+};
+
+/**
+ * One chat turn. Never throws for the AI: down, late or still broken after one repair gives the
+ * plain failure message and no action. Food actions are resolved through the food parse within
+ * the same time budget.
+ */
+export async function askAssistant(
+  deps: Pick<AppDeps, "db" | "ai" | "now">,
+  userId: string,
+  turns: AssistantTurn[],
+  session: AssistantSession | undefined,
+  opts: { budgetMs?: number } = {},
+): Promise<AssistantReply> {
+  const started = Date.now();
+  const budget = opts.budgetMs ?? ASSISTANT.budgetMs;
+  const deadline = started + budget;
+  const chatDeadline = started + Math.min(ASSISTANT.chatMs, budget);
+  const now = deps.now();
+  const context = await contextOf(deps.db, userId, now, session);
+  let messages: ChatMessage[] = [
+    { role: "system", content: `${RULES}\n\nDữ liệu:\n${context}` },
+    ...turns.map((t): ChatMessage => ({ role: t.role, content: t.text })),
+  ];
+  let answer: z.infer<typeof replyShape> | null = null;
+  for (let round = 0; round <= ASSISTANT.maxRepairs && !answer; round++) {
+    const left = chatDeadline - Date.now();
+    if (left <= 0) break;
+    let reply: string;
+    try {
+      reply = await withDeadline(
+        deps.ai.chat("assistant", messages, {
+          jsonSchema: JSON_SCHEMA,
+          maxTokens: ASSISTANT.maxTokens,
+          timeoutMs: left,
+        }),
+        left,
+      );
+    } catch (err) {
+      // AI resting (Mac asleep, router down, out of time) is expected; anything else is a bug.
+      if (!(err instanceof AiUnavailableError)) console.error("assistant failed", err);
+      return { reply: AI_FAILED, actions: [] };
+    }
+    answer = parseReply(reply);
+    if (!answer) messages = [...messages, { role: "assistant", content: reply }, REPAIR];
+  }
+  if (!answer) return { reply: AI_FAILED, actions: [] };
+
+  const drops: string[] = [];
+  const checked: Checked[] = [];
+  for (const item of answer.actions.slice(0, ASSISTANT.maxActions)) {
+    const a = raw.safeParse(item);
+    const c: Checked = a.success
+      ? checkAction(a.data, now, session)
+      : { drop: "Một đề xuất không đọc được." };
+    checked.push(c);
+    if ("drop" in c && c.drop) drops.push(c.drop);
+    if ("ok" in c && c.also) drops.push(...c.also);
+  }
+  // A set without a session: offer the way to start one, once.
+  if (
+    !session &&
+    answer.actions.some((a) => (a as { type?: unknown } | null)?.type === "set") &&
+    !checked.some((c) => "ok" in c && c.ok.type === "start_session")
+  )
+    checked.push({ ok: { type: "start_session" } });
+
+  // Food in parallel, each with whatever is left of the turn (none left: the on-device search).
+  const actions = await Promise.all(
+    checked.map(async (c): Promise<AssistantAction | null> => {
+      if ("ok" in c) return c.ok;
+      if (!("food" in c)) return null;
+      const parse = await parseFood(deps, userId, c.food.text, {
+        budgetMs: Math.max(0, deadline - Date.now()),
+      });
+      const lines = linesOf(parse);
+      if (lines.length === 0) {
+        drops.push(`Không tìm thấy món nào trong “${c.food.text}”, hãy ghi bằng nút +.`);
+        return null;
+      }
+      return { type: "food", ...c.food, lines, guessed: parse.source === "search" };
+    }),
+  );
+  const kept = actions.filter((a): a is AssistantAction => a !== null);
+  // Proposed but none usable: the model's words ("Đã ghi.") would claim what nothing did.
+  if (answer.actions.length > 0 && kept.length === 0 && drops.length > 0)
+    return { reply: `Mình chưa ghi được: ${[...new Set(drops)].join(" ")}`, actions: [] };
+  let reply = answer.reply.normalize("NFC").trim().slice(0, ASSISTANT.maxReplyChars);
+  if (!reply) reply = kept.length > 0 ? "Bấm Áp dụng để lưu." : NOT_UNDERSTOOD;
+  if (drops.length > 0) reply += `\n\nChưa đề xuất được: ${[...new Set(drops)].join(" ")}`;
+  return { reply, actions: kept };
+}

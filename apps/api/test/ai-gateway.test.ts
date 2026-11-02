@@ -7,6 +7,7 @@ const models = {
   food_label: "m-label",
   weekly_note: "m-week",
   explain: "m-explain",
+  assistant: "m-assistant",
 };
 type Fetch = typeof fetch;
 const ok = (body: unknown) =>

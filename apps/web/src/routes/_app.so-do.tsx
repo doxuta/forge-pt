@@ -15,8 +15,8 @@ import { type FormEvent, useState } from "react";
 import { CheckIcon } from "../components/icons.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { FieldRow, GlassButton } from "../components/ui.tsx";
-import { bodyQueryOptions, type MeasureResult } from "../data/body.ts";
-import { failureText, postJson } from "../lib/api.ts";
+import { bodyQueryOptions, type MeasureResult, saveMeasurements } from "../data/body.ts";
+import { failureText } from "../lib/api.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { useOnline } from "../lib/online.ts";
 
@@ -87,9 +87,7 @@ function MeasurePage() {
     setError(null);
     let results: MeasureResult[];
     try {
-      ({ results } = await postJson<{ results: MeasureResult[] }>("/api/measurements", {
-        entries,
-      }));
+      results = await saveMeasurements(queryClient, entries);
     } catch (err) {
       setError(failureText(err, "Chưa lưu được số đo."));
       setBusy(false);
@@ -104,9 +102,6 @@ function MeasurePage() {
           ? { kind: "jump", previous: r.previous }
           : { kind: "repeat" };
     setOutcome(next);
-    // The waist can flip the "lean" flag, so today's targets move too.
-    for (const key of ["body", "progress", "stats", "targets"])
-      void queryClient.invalidateQueries({ queryKey: [key] });
     // Done once every site typed is saved.
     const pending = SITES.some(
       (s) => next[s]?.kind !== "saved" && texts[s].some((t) => t.trim() !== ""),

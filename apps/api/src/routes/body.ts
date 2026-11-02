@@ -47,7 +47,7 @@ export type BodyView = {
   readings: GirthReading[];
 };
 
-const entry = z
+export const measureEntry = z
   .object({
     site: z.enum(SITES),
     readings: z.array(z.number()).min(1).max(3),
@@ -60,7 +60,7 @@ const entry = z
   });
 const measureBody = z.object({
   entries: z
-    .array(entry)
+    .array(measureEntry)
     .min(1)
     .max(SITES.length)
     .refine((es) => new Set(es.map((e) => e.site)).size === es.length, "Mỗi vòng chỉ nhập một lần"),

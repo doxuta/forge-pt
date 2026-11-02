@@ -32,7 +32,7 @@ import { answerIntake, loadTargets, rebaseTargets, undoThisWeek } from "../nutri
 const kgMessage = "Cân nặng phải từ 30 đến 250 kg";
 const cmMessage = "Vòng eo phải từ 10 đến 300 cm";
 
-const weighInBody = z.object({
+export const weighInBody = z.object({
   kg: z.number({ error: kgMessage }).min(30, kgMessage).max(250, kgMessage),
   confirm: z.boolean().optional(),
   // Hồ sơ's "Cân nặng hiện tại": the user states their weight now, so the average restarts from
@@ -42,7 +42,7 @@ const weighInBody = z.object({
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const timeMessage = "Nhập giờ dạng 23:30";
 const sleepMessage = "Giấc ngủ phải dài từ 30 phút đến 18 tiếng";
-const sleepBody = z
+export const sleepBody = z
   .object({
     bedTime: z.string({ error: timeMessage }).regex(TIME, timeMessage),
     wakeTime: z.string({ error: timeMessage }).regex(TIME, timeMessage),
@@ -52,14 +52,14 @@ const sleepBody = z
     return minutes >= 30 && minutes <= 1080;
   }, sleepMessage);
 const stepsMessage = "Số bước phải từ 0 đến 100.000";
-const stepsBody = z.object({
+export const stepsBody = z.object({
   steps: z
     .number({ error: stepsMessage })
     .int(stepsMessage)
     .min(0, stepsMessage)
     .max(100000, stepsMessage),
 });
-const flagBody = z.object({
+export const flagBody = z.object({
   kind: z
     .enum(["sick", "travel", "other"], { error: "Chọn ốm, đi xa hoặc nghỉ vì việc khác" })
     .nullable(),
@@ -74,6 +74,9 @@ const flagBody = z.object({
     }, "Ngày không hợp lệ")
     .optional(),
 });
+export const FLAG_DAY_MESSAGE = "Chỉ đánh dấu được hôm nay hoặc 6 ngày trước";
+/** A day mark goes on today or one of the 6 days before. */
+export const flagDayOk = (day: string, today: string) => day <= today && day >= addDays(today, -6);
 const waistBody = z.object({
   cm: z.number({ error: cmMessage }).min(10, cmMessage).max(300, cmMessage),
   confirm: z.boolean().optional(),
@@ -184,11 +187,8 @@ export function nutritionRoutes(deps: AppDeps) {
         const userId = c.var.user.id;
         const today = localDate(now());
         const { kind, day = today } = body.data;
-        if (day > today || day < addDays(today, -6))
-          return c.json(
-            { error: "invalid", message: "Chỉ đánh dấu được hôm nay hoặc 6 ngày trước" },
-            422,
-          );
+        if (!flagDayOk(day, today))
+          return c.json({ error: "invalid", message: FLAG_DAY_MESSAGE }, 422);
         if (kind === null)
           await db.delete(dayFlags).where(and(eq(dayFlags.userId, userId), eq(dayFlags.day, day)));
         else

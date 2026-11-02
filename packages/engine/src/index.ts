@@ -1,5 +1,6 @@
 export const ENGINE_VERSION = "0.1.0";
 
+export * from "./assistant.ts";
 export * from "./autoreg.ts";
 export * from "./builder.ts";
 export * from "./checkin.ts";

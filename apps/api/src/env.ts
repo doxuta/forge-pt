@@ -7,6 +7,7 @@ const ROUTE_OVERRIDES: Record<AiRoute, string> = {
   food_label: "AI_MODEL_FOOD_LABEL",
   weekly_note: "AI_MODEL_WEEKLY_NOTE",
   explain: "AI_MODEL_EXPLAIN",
+  assistant: "AI_MODEL_ASSISTANT",
 };
 
 const optional = z.string().min(1).optional();
@@ -31,6 +32,7 @@ const schema = z
     AI_MODEL_FOOD_LABEL: optional,
     AI_MODEL_WEEKLY_NOTE: optional,
     AI_MODEL_EXPLAIN: optional,
+    AI_MODEL_ASSISTANT: optional,
     WEB_DIST: optional,
     // Web Push. Both or neither: without them push is off.
     VAPID_PUBLIC_KEY: optional,

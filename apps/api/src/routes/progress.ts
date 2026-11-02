@@ -169,186 +169,262 @@ async function liftsFor(db: Db, userId: string, now: Date, from: string): Promis
   });
 }
 
+/** GET /api/progress; also the assistant's context. 409 without a profile. */
+export async function progressView(db: Db, userId: string, at: Date): Promise<ProgressView> {
+  // Runs first: 409 without a profile, and writes this week's check-in like Today does.
+  const targets = await loadTargets(db, userId, at);
+  const [[profile], weighs, waist] = await Promise.all([
+    db.select().from(profiles).where(eq(profiles.userId, userId)),
+    db
+      .select({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status })
+      .from(weighIns)
+      .where(eq(weighIns.userId, userId))
+      .orderBy(asc(weighIns.day)),
+    db
+      .select({ day: waistLogs.day, cm: waistLogs.cm })
+      .from(waistLogs)
+      .where(eq(waistLogs.userId, userId))
+      .orderBy(asc(waistLogs.day)),
+  ]);
+  if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
+  const from = addDays(localDate(at), -(WINDOW_DAYS - 1));
+
+  // The trend runs over every weigh-in so the window's first point is already settled.
+  const series = weightTrend(weighs);
+  const rate = trendRate(series);
+  const lastTrend = series.at(-1);
+  // A maintenance clamped at its edge (recheck) is not trusted for a forecast.
+  const projection =
+    targets.hasEstimate &&
+    targets.status !== "paused_screening" &&
+    targets.status !== "recheck" &&
+    lastTrend
+      ? projectionBand({
+          trendKg: lastTrend.kg,
+          targetKcal: targets.targetKcal,
+          maintenanceKcal: targets.maintenanceKcal,
+          heightCm: profile.heightCm,
+          goal: profile.goal,
+        })
+      : null;
+
+  const weightKg = currentWeight(weighs, profile.weightKg);
+  const rawBmi = bmi(weightKg, profile.heightCm);
+  const bmiValue = bmiShown(rawBmi);
+  const waistCm = latestWaist(waist, profile.waistCm);
+  const whtr = waistCm !== null ? round2(waistCm / profile.heightCm) : null;
+  const lifts = await liftsFor(db, userId, at, from);
+  const foodDays = await foodDaysFor(db, userId, at, {
+    day: targets.day,
+    kcal: targets.targetKcal + targets.sportKcal,
+    proteinG: targets.macros.proteinG,
+  });
+  // "Tuần qua": the 7 days before today.
+  const weekFrom = addDays(targets.day, -7);
+  const [sleep, done, steps, flags] = await Promise.all([
+    db
+      .select({
+        day: sleepLogs.day,
+        bedTime: sleepLogs.bedTime,
+        wakeTime: sleepLogs.wakeTime,
+        minutes: sleepLogs.minutes,
+      })
+      .from(sleepLogs)
+      .where(and(eq(sleepLogs.userId, userId), gte(sleepLogs.day, addDays(targets.day, -13))))
+      .orderBy(desc(sleepLogs.day)),
+    db
+      .select({ finishedAt: sessions.finishedAt })
+      .from(sessions)
+      .where(
+        and(
+          eq(sessions.userId, userId),
+          eq(sessions.status, "done"),
+          gte(sessions.finishedAt, localMidnight(weekFrom)),
+          lt(sessions.finishedAt, localMidnight(targets.day)),
+        ),
+      ),
+    db
+      .select({ day: stepLogs.day, steps: stepLogs.steps })
+      .from(stepLogs)
+      .where(and(eq(stepLogs.userId, userId), gte(stepLogs.day, addDays(targets.day, -13))))
+      .orderBy(desc(stepLogs.day)),
+    db
+      .select({ day: dayFlags.day })
+      .from(dayFlags)
+      .where(and(eq(dayFlags.userId, userId), gte(dayFlags.day, weekFrom))),
+  ]);
+  // Steps: the newest log of the last 7 days (today included: it describes the days before),
+  // and the newest of the 7 before that.
+  const stepsIn = (from: string, to: string) =>
+    steps.find((s) => s.day >= from && s.day <= to)?.steps ?? null;
+  const inWeek = (day: string) => day >= weekFrom && day < targets.day;
+  const check = weekCheck({
+    days: foodDays.filter((d) => inWeek(d.day)),
+    nights: sleep.filter((n) => inWeek(n.day)),
+    // Training days, not sessions: two sessions on one day are one day, as habit pacing counts.
+    sessionsDone: new Set(done.map((d) => localDate(d.finishedAt ?? at))).size,
+    flaggedDays: flags.filter((f) => inWeek(f.day)).length,
+    steps: {
+      avg: stepsIn(addDays(targets.day, -6), targets.day),
+      prevAvg: stepsIn(addDays(targets.day, -13), addDays(targets.day, -7)),
+    },
+    weightKg,
+    daysPerWeek: profile.daysPerWeek,
+  });
+
+  const reasons: Reason[] = [];
+  const trendReason = targets.reasons.find((r) => r.ruleId === "weight.trend");
+  if (trendReason) reasons.push(trendReason);
+  const band8 = projection?.find((p) => p.weeks === 8);
+  if (band8)
+    reasons.push({
+      ruleId: "progress.weight_band",
+      params: { weeks: 8, low: band8.low, high: band8.high },
+    });
+  reasons.push({
+    ruleId: "body.measures",
+    params: { bmi: bmiValue, ...(whtr !== null ? { whtr } : {}) },
+  });
+  reasons.push(
+    waistCm !== null ? { ruleId: "body.waist", params: { cm: waistCm } } : { ruleId: "body.waist" },
+  );
+  const [lo, hi] = E1RM_GAIN_PCT_4W[profile.level];
+  reasons.push({
+    ruleId: "progress.strength_range",
+    params: { level: profile.level, range: `${formatNumberVi(lo)}–${formatNumberVi(hi)}%` },
+  });
+  // The effective rate after the caps, the same number Today shows.
+  const ratePct = targets.reasons.find((r) => r.ruleId === "energy.rate")?.params?.ratePct;
+  if (ratePct !== undefined) {
+    if (profile.goal === "gain")
+      reasons.push({ ruleId: "progress.lean_gain_range", params: { rate: ratePct } });
+    if (profile.goal === "lose")
+      reasons.push({ ruleId: "progress.cut_expectation", params: { rate: ratePct } });
+  }
+
+  const view: ProgressView = {
+    weighIns: weighs.filter((w) => w.day >= from),
+    // `restart` rides along: the chart starts a new line at a confirmed jump.
+    trend: series.filter((p) => p.day >= from).map((p) => ({ ...p, kg: round2(p.kg) })),
+    rateKgPerWeek: rate ? round2(rate.kgPerWeek) : null,
+    projection,
+    // The held target's own reason wins: more weigh-ins would not bring a projection back.
+    projectionHeld:
+      targets.status === "paused_screening"
+        ? "screening"
+        : targets.status === "recheck"
+          ? "recheck"
+          : null,
+    body: {
+      bmi: bmiValue,
+      bmiBand: bmiBand(rawBmi),
+      whtr,
+      waistCm,
+      waistDay: waist.at(-1)?.day ?? null,
+    },
+    waist,
+    lifts,
+    foodDays,
+    sleep,
+    weekCheck: check,
+    verdict: bodyVerdict({
+      goal: profile.goal,
+      ratePctPerWeek: profile.ratePctPerWeek,
+      weightKg,
+      today: targets.day,
+      trend: series,
+      girths: readGirths(await seriesOf(db, userId)),
+      lifts,
+    }),
+    level: profile.level,
+    goal: profile.goal,
+    ratePctPerWeek: profile.ratePctPerWeek,
+    reasons,
+  };
+  return view;
+}
+
+/** GET /api/stats; also the assistant's context. 409 without a profile. */
+export async function statsView(db: Db, userId: string, at: Date): Promise<Stats> {
+  const monday = weekStartLocal(at);
+  const weekFrom = localMidnight(monday);
+  const weekTo = localMidnight(addDays(monday, 7));
+  const [[profile], [program], done, habit, sports, lastMeasured] = await Promise.all([
+    db
+      .select({
+        daysPerWeek: profiles.daysPerWeek,
+        cadenceDays: profiles.measureCadenceDays,
+      })
+      .from(profiles)
+      .where(eq(profiles.userId, userId)),
+    db
+      .select({ templateKey: programs.templateKey })
+      .from(programs)
+      .where(and(eq(programs.userId, userId), eq(programs.active, true)))
+      .orderBy(desc(programs.startedAt))
+      .limit(1),
+    db
+      .select({ startedAt: sessions.startedAt, finishedAt: sessions.finishedAt })
+      .from(sessions)
+      .where(and(eq(sessions.userId, userId), eq(sessions.status, "done"))),
+    // Reads programs.startedAt and today's in-progress session; the streak counts done ones only.
+    loadHabit(db, userId, at),
+    db
+      .select({ startedAt: sportSessions.startedAt, minutes: sportSessions.durationMin })
+      .from(sportSessions)
+      .where(
+        and(
+          eq(sportSessions.userId, userId),
+          gte(sportSessions.startedAt, weekFrom),
+          lt(sportSessions.startedAt, weekTo),
+        ),
+      ),
+    lastMeasureDay(db, userId),
+  ]);
+  if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
+  // A program has no days column: its template has one slot per training day.
+  const daysPerWeek = program ? TEMPLATES[program.templateKey].slots.length : profile.daysPerWeek;
+  // Minutes moved on each day of this week, Monday first: finished sessions and sports.
+  const minutes = new Map<string, number>();
+  const add = (startedAt: Date, n: number) => {
+    if (startedAt < weekFrom || startedAt >= weekTo) return;
+    const day = localDate(startedAt);
+    minutes.set(day, (minutes.get(day) ?? 0) + n);
+  };
+  for (const s of done)
+    if (s.finishedAt)
+      add(s.startedAt, Math.round((s.finishedAt.getTime() - s.startedAt.getTime()) / 60_000));
+  for (const s of sports) add(s.startedAt, s.minutes);
+  const doneDays = done.map((s) => localDate(s.startedAt));
+  const stats: Stats = {
+    ...weekStreak(
+      done.map((s) => s.startedAt),
+      daysPerWeek,
+      at,
+    ),
+    planned: daysPerWeek,
+    lastWeeks: Array.from({ length: 6 }, (_, i) => {
+      const week = addDays(monday, -7 * (5 - i));
+      const next = addDays(week, 7);
+      const done = doneDays.filter((d) => d >= week && d < next).length;
+      return { week, done };
+    }),
+    habit,
+    days: Array.from({ length: 7 }, (_, i) => {
+      const day = addDays(monday, i);
+      return { day, minutes: minutes.get(day) ?? 0 };
+    }),
+    measureDue: measureDue(lastMeasured, localDate(at), profile.cadenceDays),
+  };
+  return stats;
+}
+
 export function progressRoutes(deps: AppDeps) {
   const { db, now } = deps;
   return new Hono<AuthVars>()
-    .get("/progress", requireUser(deps), requireNotBlocked(deps), async (c) => {
-      const userId = c.var.user.id;
-      const at = now();
-      // Runs first: 409 without a profile, and writes this week's check-in like Today does.
-      const targets = await loadTargets(db, userId, at);
-      const [[profile], weighs, waist] = await Promise.all([
-        db.select().from(profiles).where(eq(profiles.userId, userId)),
-        db
-          .select({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status })
-          .from(weighIns)
-          .where(eq(weighIns.userId, userId))
-          .orderBy(asc(weighIns.day)),
-        db
-          .select({ day: waistLogs.day, cm: waistLogs.cm })
-          .from(waistLogs)
-          .where(eq(waistLogs.userId, userId))
-          .orderBy(asc(waistLogs.day)),
-      ]);
-      if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
-      const from = addDays(localDate(at), -(WINDOW_DAYS - 1));
-
-      // The trend runs over every weigh-in so the window's first point is already settled.
-      const series = weightTrend(weighs);
-      const rate = trendRate(series);
-      const lastTrend = series.at(-1);
-      // A maintenance clamped at its edge (recheck) is not trusted for a forecast.
-      const projection =
-        targets.hasEstimate &&
-        targets.status !== "paused_screening" &&
-        targets.status !== "recheck" &&
-        lastTrend
-          ? projectionBand({
-              trendKg: lastTrend.kg,
-              targetKcal: targets.targetKcal,
-              maintenanceKcal: targets.maintenanceKcal,
-              heightCm: profile.heightCm,
-              goal: profile.goal,
-            })
-          : null;
-
-      const weightKg = currentWeight(weighs, profile.weightKg);
-      const rawBmi = bmi(weightKg, profile.heightCm);
-      const bmiValue = bmiShown(rawBmi);
-      const waistCm = latestWaist(waist, profile.waistCm);
-      const whtr = waistCm !== null ? round2(waistCm / profile.heightCm) : null;
-      const lifts = await liftsFor(db, userId, at, from);
-      const foodDays = await foodDaysFor(db, userId, at, {
-        day: targets.day,
-        kcal: targets.targetKcal + targets.sportKcal,
-        proteinG: targets.macros.proteinG,
-      });
-      // "Tuần qua": the 7 days before today.
-      const weekFrom = addDays(targets.day, -7);
-      const [sleep, done, steps, flags] = await Promise.all([
-        db
-          .select({
-            day: sleepLogs.day,
-            bedTime: sleepLogs.bedTime,
-            wakeTime: sleepLogs.wakeTime,
-            minutes: sleepLogs.minutes,
-          })
-          .from(sleepLogs)
-          .where(and(eq(sleepLogs.userId, userId), gte(sleepLogs.day, addDays(targets.day, -13))))
-          .orderBy(desc(sleepLogs.day)),
-        db
-          .select({ finishedAt: sessions.finishedAt })
-          .from(sessions)
-          .where(
-            and(
-              eq(sessions.userId, userId),
-              eq(sessions.status, "done"),
-              gte(sessions.finishedAt, localMidnight(weekFrom)),
-              lt(sessions.finishedAt, localMidnight(targets.day)),
-            ),
-          ),
-        db
-          .select({ day: stepLogs.day, steps: stepLogs.steps })
-          .from(stepLogs)
-          .where(and(eq(stepLogs.userId, userId), gte(stepLogs.day, addDays(targets.day, -13))))
-          .orderBy(desc(stepLogs.day)),
-        db
-          .select({ day: dayFlags.day })
-          .from(dayFlags)
-          .where(and(eq(dayFlags.userId, userId), gte(dayFlags.day, weekFrom))),
-      ]);
-      // Steps: the newest log of the last 7 days (today included: it describes the days before),
-      // and the newest of the 7 before that.
-      const stepsIn = (from: string, to: string) =>
-        steps.find((s) => s.day >= from && s.day <= to)?.steps ?? null;
-      const inWeek = (day: string) => day >= weekFrom && day < targets.day;
-      const check = weekCheck({
-        days: foodDays.filter((d) => inWeek(d.day)),
-        nights: sleep.filter((n) => inWeek(n.day)),
-        // Training days, not sessions: two sessions on one day are one day, as habit pacing counts.
-        sessionsDone: new Set(done.map((d) => localDate(d.finishedAt ?? at))).size,
-        flaggedDays: flags.filter((f) => inWeek(f.day)).length,
-        steps: {
-          avg: stepsIn(addDays(targets.day, -6), targets.day),
-          prevAvg: stepsIn(addDays(targets.day, -13), addDays(targets.day, -7)),
-        },
-        weightKg,
-        daysPerWeek: profile.daysPerWeek,
-      });
-
-      const reasons: Reason[] = [];
-      const trendReason = targets.reasons.find((r) => r.ruleId === "weight.trend");
-      if (trendReason) reasons.push(trendReason);
-      const band8 = projection?.find((p) => p.weeks === 8);
-      if (band8)
-        reasons.push({
-          ruleId: "progress.weight_band",
-          params: { weeks: 8, low: band8.low, high: band8.high },
-        });
-      reasons.push({
-        ruleId: "body.measures",
-        params: { bmi: bmiValue, ...(whtr !== null ? { whtr } : {}) },
-      });
-      reasons.push(
-        waistCm !== null
-          ? { ruleId: "body.waist", params: { cm: waistCm } }
-          : { ruleId: "body.waist" },
-      );
-      const [lo, hi] = E1RM_GAIN_PCT_4W[profile.level];
-      reasons.push({
-        ruleId: "progress.strength_range",
-        params: { level: profile.level, range: `${formatNumberVi(lo)}–${formatNumberVi(hi)}%` },
-      });
-      // The effective rate after the caps, the same number Today shows.
-      const ratePct = targets.reasons.find((r) => r.ruleId === "energy.rate")?.params?.ratePct;
-      if (ratePct !== undefined) {
-        if (profile.goal === "gain")
-          reasons.push({ ruleId: "progress.lean_gain_range", params: { rate: ratePct } });
-        if (profile.goal === "lose")
-          reasons.push({ ruleId: "progress.cut_expectation", params: { rate: ratePct } });
-      }
-
-      const view: ProgressView = {
-        weighIns: weighs.filter((w) => w.day >= from),
-        // `restart` rides along: the chart starts a new line at a confirmed jump.
-        trend: series.filter((p) => p.day >= from).map((p) => ({ ...p, kg: round2(p.kg) })),
-        rateKgPerWeek: rate ? round2(rate.kgPerWeek) : null,
-        projection,
-        // The held target's own reason wins: more weigh-ins would not bring a projection back.
-        projectionHeld:
-          targets.status === "paused_screening"
-            ? "screening"
-            : targets.status === "recheck"
-              ? "recheck"
-              : null,
-        body: {
-          bmi: bmiValue,
-          bmiBand: bmiBand(rawBmi),
-          whtr,
-          waistCm,
-          waistDay: waist.at(-1)?.day ?? null,
-        },
-        waist,
-        lifts,
-        foodDays,
-        sleep,
-        weekCheck: check,
-        verdict: bodyVerdict({
-          goal: profile.goal,
-          ratePctPerWeek: profile.ratePctPerWeek,
-          weightKg,
-          today: targets.day,
-          trend: series,
-          girths: readGirths(await seriesOf(db, userId)),
-          lifts,
-        }),
-        level: profile.level,
-        goal: profile.goal,
-        ratePctPerWeek: profile.ratePctPerWeek,
-        reasons,
-      };
-      return c.json(view);
-    })
+    .get("/progress", requireUser(deps), requireNotBlocked(deps), async (c) =>
+      c.json(await progressView(db, c.var.user.id, now())),
+    )
     .get("/records", requireUser(deps), async (c) => {
       const userId = c.var.user.id;
       // Sets of an abandoned session are real sets; an in-progress session is not final yet.
@@ -378,81 +454,7 @@ export function progressRoutes(deps: AppDeps) {
       }));
       return c.json({ records: bestsFrom(exerciseById, sets) });
     })
-    .get("/stats", requireUser(deps), async (c) => {
-      const userId = c.var.user.id;
-      const at = now();
-      const monday = weekStartLocal(at);
-      const weekFrom = localMidnight(monday);
-      const weekTo = localMidnight(addDays(monday, 7));
-      const [[profile], [program], done, habit, sports, lastMeasured] = await Promise.all([
-        db
-          .select({
-            daysPerWeek: profiles.daysPerWeek,
-            cadenceDays: profiles.measureCadenceDays,
-          })
-          .from(profiles)
-          .where(eq(profiles.userId, userId)),
-        db
-          .select({ templateKey: programs.templateKey })
-          .from(programs)
-          .where(and(eq(programs.userId, userId), eq(programs.active, true)))
-          .orderBy(desc(programs.startedAt))
-          .limit(1),
-        db
-          .select({ startedAt: sessions.startedAt, finishedAt: sessions.finishedAt })
-          .from(sessions)
-          .where(and(eq(sessions.userId, userId), eq(sessions.status, "done"))),
-        // Reads programs.startedAt and today's in-progress session; the streak counts done ones only.
-        loadHabit(db, userId, at),
-        db
-          .select({ startedAt: sportSessions.startedAt, minutes: sportSessions.durationMin })
-          .from(sportSessions)
-          .where(
-            and(
-              eq(sportSessions.userId, userId),
-              gte(sportSessions.startedAt, weekFrom),
-              lt(sportSessions.startedAt, weekTo),
-            ),
-          ),
-        lastMeasureDay(db, userId),
-      ]);
-      if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
-      // A program has no days column: its template has one slot per training day.
-      const daysPerWeek = program
-        ? TEMPLATES[program.templateKey].slots.length
-        : profile.daysPerWeek;
-      // Minutes moved on each day of this week, Monday first: finished sessions and sports.
-      const minutes = new Map<string, number>();
-      const add = (startedAt: Date, n: number) => {
-        if (startedAt < weekFrom || startedAt >= weekTo) return;
-        const day = localDate(startedAt);
-        minutes.set(day, (minutes.get(day) ?? 0) + n);
-      };
-      for (const s of done)
-        if (s.finishedAt)
-          add(s.startedAt, Math.round((s.finishedAt.getTime() - s.startedAt.getTime()) / 60_000));
-      for (const s of sports) add(s.startedAt, s.minutes);
-      const doneDays = done.map((s) => localDate(s.startedAt));
-      const stats: Stats = {
-        ...weekStreak(
-          done.map((s) => s.startedAt),
-          daysPerWeek,
-          at,
-        ),
-        planned: daysPerWeek,
-        lastWeeks: Array.from({ length: 6 }, (_, i) => {
-          const week = addDays(monday, -7 * (5 - i));
-          const next = addDays(week, 7);
-          const done = doneDays.filter((d) => d >= week && d < next).length;
-          return { week, done };
-        }),
-        habit,
-        days: Array.from({ length: 7 }, (_, i) => {
-          const day = addDays(monday, i);
-          return { day, minutes: minutes.get(day) ?? 0 };
-        }),
-        measureDue: measureDue(lastMeasured, localDate(at), profile.cadenceDays),
-      };
-      return c.json(stats);
-    });
+    .get("/stats", requireUser(deps), async (c) =>
+      c.json(await statsView(db, c.var.user.id, now())),
+    );
 }

@@ -1,5 +1,5 @@
 import { type SleepLog, sleepMinutes } from "@forge/engine";
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Block, List } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { failureText, postJson } from "../lib/api.ts";
@@ -10,6 +10,17 @@ import { FieldRow, GlassButton } from "./ui.tsx";
 /** "7 giờ 05" for 425 minutes. */
 export const hoursVi = (minutes: number) =>
   `${Math.floor(minutes / 60)} giờ ${String(minutes % 60).padStart(2, "0")}`;
+
+/** Logs last night (the sheet and Hỏi Forge) and refreshes what shows it. */
+export async function saveSleep(
+  queryClient: QueryClient,
+  body: { bedTime: string; wakeTime: string },
+): Promise<void> {
+  await postJson<{ sleep: SleepLog }>("/api/sleep", body);
+  void queryClient.invalidateQueries({ queryKey: ["progress"] });
+  // Hôm nay's "Việc hôm nay" reads last night's sleep from today's targets.
+  void queryClient.invalidateQueries({ queryKey: ["targets"] });
+}
 
 /** Logs last night: bed and wake on the native time pickers. Render only while open. */
 export function SleepSheet({ last, onClose }: { last: SleepLog | null; onClose: () => void }) {
@@ -28,15 +39,12 @@ export function SleepSheet({ last, onClose }: { last: SleepLog | null; onClose: 
     setBusy(true);
     setError(null);
     try {
-      await postJson<{ sleep: SleepLog }>("/api/sleep", { bedTime, wakeTime });
+      await saveSleep(queryClient, { bedTime, wakeTime });
     } catch (err) {
       setError(failureText(err, "Không lưu được giấc ngủ."));
       setBusy(false);
       return;
     }
-    void queryClient.invalidateQueries({ queryKey: ["progress"] });
-    // Hôm nay's "Việc hôm nay" reads last night's sleep from today's targets.
-    void queryClient.invalidateQueries({ queryKey: ["targets"] });
     onClose();
   }
 

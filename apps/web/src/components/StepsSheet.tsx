@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Block, List } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { failureText, postJson } from "../lib/api.ts";
@@ -12,6 +12,12 @@ export function parseSteps(text: string): number | null {
   if (!/^\d+$/.test(t)) return null;
   const n = Number(t);
   return n <= 100000 ? n : null;
+}
+
+/** Logs the daily step average (the sheet and Hỏi Forge) and refreshes Tiến độ. */
+export async function saveSteps(queryClient: QueryClient, steps: number): Promise<void> {
+  await postJson("/api/steps", { steps });
+  void queryClient.invalidateQueries({ queryKey: ["progress"] });
 }
 
 /** Logs the daily step average of the last 7 days. Render only while open. */
@@ -28,13 +34,12 @@ export function StepsSheet({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      await postJson("/api/steps", { steps });
+      await saveSteps(queryClient, steps);
     } catch (err) {
       setError(failureText(err, "Không lưu được số bước."));
       setBusy(false);
       return;
     }
-    void queryClient.invalidateQueries({ queryKey: ["progress"] });
     onClose();
   }
 

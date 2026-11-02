@@ -1,5 +1,5 @@
 import type { SyncOp } from "@forge/engine";
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Block, List, ListItem, Toggle } from "konsta/react";
 import { useState } from "react";
 import { enqueue, flushOutbox } from "../data/outbox.ts";
@@ -12,7 +12,41 @@ import { FieldRow, GlassButton } from "./ui.tsx";
 
 type Kind = Extract<SyncOp, { op: "sport.log" }>["kind"];
 
-const KINDS: [Kind, string][] = [
+/** Football and running are usually outside. */
+export const outdoorByDefault = (k: Kind) => k === "football" || k === "run";
+
+/**
+ * Queues a sport session (the sheet and Hỏi Forge) that ended at `endedAt` (now when null), drops
+ * the cached next plan so it can avoid heavy legs, sends it now and refreshes the targets.
+ */
+export async function logSport(
+  queryClient: QueryClient,
+  s: { kind: Kind; durationMin: number; srpe: number; outdoor: boolean; endedAt: number | null },
+): Promise<void> {
+  await enqueue(
+    {
+      op: "sport.log",
+      id: crypto.randomUUID(),
+      kind: s.kind,
+      // By default it just ended, so it started `durationMin` ago.
+      startedAt: new Date((s.endedAt ?? Date.now()) - s.durationMin * 60_000).toISOString(),
+      durationMin: s.durationMin,
+      srpe: s.srpe,
+      outdoor: s.outdoor,
+    },
+    async (db) => {
+      await db.cachedPlan.delete("next");
+    },
+  );
+  // Reset, not invalidate: offline the refetch fails and would keep showing the old plan.
+  await queryClient.resetQueries({ queryKey: nextSessionQueryOptions.queryKey });
+  // A sport adds kcal to its day's target: send it now so the targets read it.
+  await flushOutbox().catch(() => {});
+  void queryClient.invalidateQueries({ queryKey: ["targets"] });
+  void queryClient.invalidateQueries({ queryKey: ["progress"] });
+}
+
+export const KINDS: [Kind, string][] = [
   ["football", "Đá bóng"],
   ["badminton", "Cầu lông"],
   ["run", "Chạy bộ"],
@@ -52,39 +86,19 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
 
   function pickKind(k: Kind) {
     setKind(k);
-    // Football and running are usually outside; the user can still flip it.
-    setOutdoor(k === "football" || k === "run");
+    // The user can still flip it.
+    setOutdoor(outdoorByDefault(k));
   }
 
   async function save() {
     if (kind === null || durationMin === null || srpe === null) return;
     setStatus("busy");
     try {
-      await enqueue(
-        {
-          op: "sport.log",
-          id: crypto.randomUUID(),
-          kind,
-          // By default it just ended, so it started `durationMin` ago.
-          startedAt: new Date((endedAt ?? Date.now()) - durationMin * 60_000).toISOString(),
-          durationMin,
-          srpe,
-          outdoor,
-        },
-        async (db) => {
-          await db.cachedPlan.delete("next");
-        },
-      );
+      await logSport(queryClient, { kind, durationMin, srpe, outdoor, endedAt });
     } catch {
       setStatus("error");
       return;
     }
-    // Reset, not invalidate: offline the refetch fails and would keep showing the old plan.
-    await queryClient.resetQueries({ queryKey: nextSessionQueryOptions.queryKey });
-    // A sport adds kcal to its day's target: send it now so the targets read it.
-    await flushOutbox().catch(() => {});
-    void queryClient.invalidateQueries({ queryKey: ["targets"] });
-    void queryClient.invalidateQueries({ queryKey: ["progress"] });
     onClose();
   }
 

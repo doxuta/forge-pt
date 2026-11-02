@@ -1,5 +1,5 @@
 import { foodById } from "@forge/content/foods";
-import { foodLogItems } from "@forge/db";
+import { type Db, foodLogItems } from "@forge/db";
 import {
   addDays,
   type FoodRecent,
@@ -22,7 +22,7 @@ import { readBody } from "../http/body.ts";
 // on the device. These routes only read, plus the AI parse.
 
 const TEXT = "Hãy gõ món đã ăn, tối đa 200 ký tự";
-const parseBody = z.object({
+export const parseBody = z.object({
   text: z.string({ error: TEXT }).normalize("NFC").trim().min(1, TEXT).max(200, TEXT),
 });
 
@@ -58,21 +58,27 @@ function asChip(row: RecentFood): RecentFood | null {
   };
 }
 
+const live = (userId: string) =>
+  and(eq(foodLogItems.userId, userId), isNull(foodLogItems.deletedAt));
+
+/** GET /api/food/today; also the assistant's context. */
+export async function foodToday(db: Db, userId: string, at: Date): Promise<FoodToday> {
+  const day = localDate(at);
+  const rows = await db
+    .select(line)
+    .from(foodLogItems)
+    .where(and(live(userId), eq(foodLogItems.day, day)))
+    .orderBy(asc(foodLogItems.loggedAt), asc(foodLogItems.createdAt), asc(foodLogItems.id));
+  const items = rows.map((r) => ({ ...r, loggedAt: r.loggedAt.toISOString() }));
+  return { day, items, totals: foodTotals(items) };
+}
+
 export function foodRoutes(deps: AppDeps) {
   const { db, now } = deps;
-  const live = (userId: string) =>
-    and(eq(foodLogItems.userId, userId), isNull(foodLogItems.deletedAt));
   return new Hono<AuthVars>()
-    .get("/food/today", requireUser(deps), requireNotBlocked(deps), async (c) => {
-      const day = localDate(now());
-      const rows = await db
-        .select(line)
-        .from(foodLogItems)
-        .where(and(live(c.var.user.id), eq(foodLogItems.day, day)))
-        .orderBy(asc(foodLogItems.loggedAt), asc(foodLogItems.createdAt), asc(foodLogItems.id));
-      const items = rows.map((r) => ({ ...r, loggedAt: r.loggedAt.toISOString() }));
-      return c.json({ day, items, totals: foodTotals(items) } satisfies FoodToday);
-    })
+    .get("/food/today", requireUser(deps), requireNotBlocked(deps), async (c) =>
+      c.json(await foodToday(db, c.var.user.id, now())),
+    )
     .get("/food/recent", requireUser(deps), requireNotBlocked(deps), async (c) => {
       const since = addDays(localDate(now()), -(RECENT.days - 1));
       const rows = await db
