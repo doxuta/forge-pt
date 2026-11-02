@@ -112,7 +112,11 @@ export function WeighInSheet({
 
   return (
     <ModalSheet label={title} onClose={onClose} focusId="weigh-in-kg">
-      <form className="max-h-[85vh] overflow-y-auto" onSubmit={onSubmit} noValidate>
+      <form
+        className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto"
+        onSubmit={onSubmit}
+        noValidate
+      >
         <SheetTitle
           onClose={onClose}
           action={

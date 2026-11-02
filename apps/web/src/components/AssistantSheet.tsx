@@ -446,7 +446,7 @@ export function AssistantSheet({
   const blocked = !user.aiEnabled ? AI_OFF : !online ? OFFLINE : null;
   return (
     <ModalSheet label="Hỏi Forge" onClose={onClose} focusId="assistant-text">
-      <div className="flex h-[85vh] flex-col">
+      <div className="flex h-[min(85vh,calc(var(--vvh,100vh)-1rem))] flex-col">
         <SheetTitle onClose={onClose}>Hỏi Forge</SheetTitle>
         <div ref={list} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
           {turns.length === 0 && (

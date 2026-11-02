@@ -45,7 +45,11 @@ export function StepsSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <ModalSheet label="Ghi bước chân" onClose={onClose} focusId="steps-avg">
-      <form className="max-h-[85vh] overflow-y-auto" onSubmit={onSubmit} noValidate>
+      <form
+        className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto"
+        onSubmit={onSubmit}
+        noValidate
+      >
         <SheetTitle
           onClose={onClose}
           action={

@@ -557,7 +557,7 @@ export function FoodLogSheet({
 
   return (
     <ModalSheet label="Ghi bữa ăn" onClose={onClose}>
-      <div className="flex max-h-[85vh] flex-col">
+      <div className="flex max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] flex-col">
         <div className="pb-2">
           <SheetTitle onClose={onClose}>Ghi bữa ăn</SheetTitle>
           {/* For every way in: Món quen, the list and Tự nhập. */}

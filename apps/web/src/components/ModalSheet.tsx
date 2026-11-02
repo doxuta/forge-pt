@@ -35,6 +35,9 @@ export function ModalSheet({
     (ref.current?.querySelector<HTMLElement>(`#${focusId}`) ?? ref.current)?.focus();
     return () => {
       if (opener?.isConnected) opener.focus();
+      // iOS scrolled the window for the keyboard; a field removed while focused fires no focusout
+      // (main.tsx's reset), so the top bar stayed half off screen after the sheet closed.
+      if (window.scrollY !== 0) window.scrollTo(0, 0);
     };
   }, []);
   return (
@@ -51,6 +54,9 @@ export function ModalSheet({
       tabIndex={-1}
       colors={{ bgIos: "bg-sheet" }}
       className="focus:outline-none"
+      // Konsta hangs the sheet from top: 100% (then lifts it by its height): moving that line up by
+      // the keyboard keeps the sheet above it, not behind it (lib/selectNumber.ts keeps --kb).
+      style={{ top: "calc(100% - var(--kb, 0px))" }}
     >
       {/* The grabber: decoration only, the sheet closes on the backdrop or its × button. */}
       <div aria-hidden="true" className="mx-auto mt-1.5 h-[5px] w-9 rounded-full bg-text-3" />

@@ -29,3 +29,22 @@ export function keepFocusOnButtons(doc: Document): void {
     if (typing && e.target instanceof Element && e.target.closest("button")) e.preventDefault();
   });
 }
+
+/**
+ * Keeps two CSS variables on <html> in step with the iOS keyboard: --vvh, the height left above
+ * it, and --kb, how far it reaches into the page. Sheets sit at bottom: var(--kb) and size to
+ * --vvh, so a field never hides behind the keyboard and the sheet's title never leaves the screen.
+ */
+export function trackKeyboard(win: Window): void {
+  const vv = win.visualViewport;
+  if (!vv) return;
+  const root = win.document.documentElement;
+  const update = () => {
+    const kb = Math.max(0, win.innerHeight - vv.height - vv.offsetTop);
+    root.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
+    root.style.setProperty("--kb", `${Math.round(kb)}px`);
+  };
+  vv.addEventListener("resize", update);
+  vv.addEventListener("scroll", update);
+  update();
+}

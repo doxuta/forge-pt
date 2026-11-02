@@ -84,7 +84,7 @@ export function FinishSheet({
 
   return (
     <ModalSheet label="Kết thúc buổi" onClose={onClose}>
-      <div className="max-h-[85vh] overflow-y-auto">
+      <div className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto">
         <SheetTitle
           onClose={onClose}
           action={

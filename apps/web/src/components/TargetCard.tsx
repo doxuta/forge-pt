@@ -110,7 +110,7 @@ export function TargetCard({ open, onClose }: { open: boolean; onClose: () => vo
   return (
     <>
       <ModalSheet label="Chi tiết chỉ tiêu" onClose={onClose}>
-        <div className="max-h-[85vh] overflow-y-auto pb-6">
+        <div className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto pb-6">
           <SheetTitle
             onClose={onClose}
             action={

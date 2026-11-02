@@ -73,7 +73,7 @@ export function WhySheet({
   ].flatMap((id) => explainTopic(id) ?? []);
   return (
     <ModalSheet label="Tìm hiểu thêm" onClose={onClose}>
-      <div className="max-h-[85vh] overflow-y-auto">
+      <div className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto">
         <SheetTitle onClose={onClose}>Tìm hiểu thêm</SheetTitle>
         <Block className="mt-3 space-y-5">
           {cards.length === 0 && readMore.length === 0 && (

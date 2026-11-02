@@ -64,7 +64,7 @@ export function DayFlagSheet({
 
   return (
     <ModalSheet label="Ngày khác thường" onClose={onClose}>
-      <div className="max-h-[85vh] overflow-y-auto">
+      <div className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto">
         <SheetTitle onClose={onClose}>Ngày khác thường</SheetTitle>
         <p className="px-4 pt-2 t-sub text-text-2">
           Ngày ốm hoặc đi xa, cân thường lệch vì nước và ăn uống khác ngày thường. Forge sẽ không

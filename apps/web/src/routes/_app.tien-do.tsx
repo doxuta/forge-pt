@@ -487,7 +487,7 @@ function GirthSheet({
   const cms = logs.map((l) => l.cm);
   return (
     <ModalSheet label={name} onClose={onClose}>
-      <div className="max-h-[85vh] overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
+      <div className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
         <SheetTitle onClose={onClose}>{name}</SheetTitle>
         <p className="px-4 pt-4 t-body">{girthDetail(reading, hidden)}</p>
         {!hidden && first && lastLog && logs.length >= 2 && (
