@@ -45,9 +45,8 @@ const byTime = (a: FoodLogItem, b: FoodLogItem) =>
   a.loggedAt < b.loggedAt ? -1 : a.loggedAt > b.loggedAt ? 1 : 0;
 
 /**
- * A queued food.log as a line. ponytail: the op carries no `estimate` flag and every store dish is
- * unverified today, so a queued store dish counts as an estimate. Once sent, the server's row (with
- * the store's real flag) takes its place.
+ * A queued food.log as a line. An op queued before it carried `estimate` counts a store dish as an
+ * estimate (every store dish is unverified today). Once sent, the server's row takes its place.
  */
 const lineOf = (op: FoodLogOp): FoodLogItem => ({
   id: op.id,
@@ -60,7 +59,7 @@ const lineOf = (op: FoodLogOp): FoodLogItem => ({
   proteinG: op.proteinG,
   fatG: op.fatG ?? null,
   carbG: op.carbG ?? null,
-  estimate: op.foodId !== null,
+  estimate: op.estimate ?? op.foodId !== null,
 });
 
 /** `day`'s lines with queued ops applied in order; a server row wins over its own queued log. */
@@ -168,6 +167,7 @@ const opOf = (item: FoodLogItem): FoodLogOp => ({
   proteinG: item.proteinG,
   fatG: item.fatG,
   carbG: item.carbG,
+  estimate: item.estimate,
 });
 
 /** A logged line as what a new log of it needs (Hoàn tác of a delete logs a copy). */

@@ -446,6 +446,115 @@ it("reads a typed meal with AI and ticks what it picked", async () => {
   ]);
 });
 
+it("offers a dish the store lacks as an AI estimate the user can change before adding", async () => {
+  openToday({
+    "/api/food/parse": [
+      200,
+      {
+        source: "ai",
+        items: [{ foodId: "trung-chan", size: "M", quantity: 1 }],
+        estimates: [
+          {
+            name: "cơm cháy chà bông",
+            portion: "1 đĩa ~150 g",
+            kcal: 600,
+            proteinG: 15,
+            fatG: 24,
+            carbG: 80,
+          },
+        ],
+      },
+    ],
+  });
+  const sheet = await openSheet();
+  typeMeal(sheet, "cơm cháy chà bông thêm trứng");
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đọc món" }));
+  const row = await candidate(sheet, "Cơm cháy chà bông");
+  expect(within(row).getByRole("checkbox")).toBeChecked();
+  expect(within(row).getByText("AI ước tính · 1 đĩa ~150 g")).toBeInTheDocument();
+  expect(
+    within(sheet).getByText(
+      "Món lạ do AI ước tính, có thể lệch nhiều. Sửa số nếu bạn biết rõ hơn.",
+    ),
+  ).toBeInTheDocument();
+  // 600 + 75 kcal
+  expect(within(sheet).getByRole("button", { name: "Thêm 2 món · 675 kcal" })).toBeEnabled();
+
+  // Numbers that cannot be logged hold the add button back.
+  const kcal = within(row).getByLabelText("Calo mỗi phần (kcal)");
+  fireEvent.change(kcal, { target: { value: "abc" } });
+  expect(within(row).getByRole("alert")).toBeInTheDocument();
+  expect(within(sheet).getByRole("button", { name: /^Thêm 2 món/ })).toBeDisabled();
+
+  // The user knows better: 450 kcal and 12 g a plate, two plates.
+  fireEvent.change(kcal, { target: { value: "450" } });
+  fireEvent.change(within(row).getByLabelText("Đạm mỗi phần (g)"), { target: { value: "12" } });
+  fireEvent.click(within(row).getByRole("button", { name: "Thêm nửa phần" }));
+  fireEvent.click(within(row).getByRole("button", { name: "Thêm nửa phần" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm 2 món · 975 kcal" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const ops = await queued();
+  expect(ops).toEqual([
+    expect.objectContaining({
+      op: "food.log",
+      foodId: null,
+      name: "Cơm cháy chà bông",
+      size: null,
+      quantity: 2,
+      kcal: 900,
+      proteinG: 24,
+      // The AI's fat and carb no longer fit numbers the user changed.
+      fatG: null,
+      carbG: null,
+      estimate: true,
+    }),
+    expect.objectContaining({ op: "food.log", foodId: "trung-chan" }),
+  ]);
+  // An estimate makes the day's total approximate.
+  expect(await screen.findByRole("status")).toHaveTextContent("Đã thêm 2 món, khoảng 975 kcal.");
+});
+
+it("keeps the AI's numbers, fat and carb included, when the user leaves them be", async () => {
+  openToday({
+    "/api/food/parse": [
+      200,
+      {
+        source: "ai",
+        items: [],
+        estimates: [
+          {
+            name: "Bánh căn",
+            portion: "1 khay 10 cái",
+            kcal: 400,
+            proteinG: 12,
+            fatG: 10,
+            carbG: 65,
+          },
+        ],
+      },
+    ],
+  });
+  const sheet = await openSheet();
+  typeMeal(sheet, "bánh căn");
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đọc món" }));
+  await candidate(sheet, "Bánh căn");
+  expect(within(sheet).queryByText(/^Không thấy món nào khớp/)).toBeNull();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm 1 món · 400 kcal" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(await queued()).toEqual([
+    expect.objectContaining({
+      foodId: null,
+      name: "Bánh căn",
+      quantity: 1,
+      kcal: 400,
+      proteinG: 12,
+      fatG: 10,
+      carbG: 65,
+      estimate: true,
+    }),
+  ]);
+});
+
 it("says the guesses are a text search when the fetch never left the phone", async () => {
   openToday();
   // The browser still says online, but the request fails like it does with no signal.
