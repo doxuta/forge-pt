@@ -18,6 +18,7 @@ import {
   bmi,
   bmiBand,
   bmiShown,
+  bodyVerdict,
   buildSession,
   currentWeight,
   E1RM_GAIN_PCT_4W,
@@ -34,6 +35,7 @@ import {
   type ProgressView,
   projectionBand,
   type Reason,
+  readGirths,
   type SetLog,
   TEMPLATES,
   trendRate,
@@ -52,7 +54,7 @@ import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { loadTargets, targetsOn } from "../nutrition/targets.ts";
 import { loadEngineInputs } from "../training/assemble.ts";
 import { loadHabit } from "../training/habit.ts";
-import { lastMeasureDay } from "./body.ts";
+import { lastMeasureDay, seriesOf } from "./body.ts";
 
 const WINDOW_DAYS = 84;
 /** "Ăn từng ngày": two weeks, today included. */
@@ -331,6 +333,15 @@ export function progressRoutes(deps: AppDeps) {
         foodDays,
         sleep,
         weekCheck: check,
+        verdict: bodyVerdict({
+          goal: profile.goal,
+          ratePctPerWeek: profile.ratePctPerWeek,
+          weightKg,
+          today: targets.day,
+          trend: series,
+          girths: readGirths(await seriesOf(db, userId)),
+          lifts,
+        }),
         level: profile.level,
         goal: profile.goal,
         ratePctPerWeek: profile.ratePctPerWeek,

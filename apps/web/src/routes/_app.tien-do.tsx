@@ -31,6 +31,7 @@ import { ModalSheet, SheetTitle } from "../components/ModalSheet.tsx";
 import { hoursVi } from "../components/SleepSheet.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { ActionRow, GlassButton, LinkRow, Panel, Section } from "../components/ui.tsx";
+import { WeekSummary } from "../components/WeekSummary.tsx";
 import { averageNote, rateWords } from "../components/WeightCard.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { type BodyView, bodyQueryOptions } from "../data/body.ts";
@@ -98,6 +99,12 @@ function Progress() {
         <Panel>{failureText(error, "Không tải được tiến độ.")}</Panel>
       ) : data ? (
         <>
+          <WeekSummary
+            verdict={data.verdict}
+            check={data.weekCheck}
+            rate={data.ratePctPerWeek}
+            hidden={hidden}
+          />
           <Section id="tien-do-can-nang" title="Cân nặng">
             <div className={CARD}>
               {hidden ? (

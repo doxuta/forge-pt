@@ -37,6 +37,15 @@ const EMPTY: ProgressView = {
     sessions: { mark: "low", done: 0, planned: 4 },
     sleep: { mark: "unknown", nights: 0, avgMinutes: null },
   },
+  verdict: {
+    kind: "unclear",
+    weightChange: null,
+    expectedChange: -1.6,
+    waistChange: null,
+    sitesUp: [],
+    liftsUp: [],
+    liftsDown: [],
+  },
   level: "intermediate",
   goal: "lose",
   ratePctPerWeek: 0.5,
@@ -498,4 +507,54 @@ it("names last week's likely reasons from the logs, and asks for logs it lacks",
   expect(
     within(empty).getByText(/lý do có thể là: tập ít buổi hơn kế hoạch\./),
   ).toBeInTheDocument();
+});
+
+it("puts the week's direction, what it rests on and one thing to do at the top", async () => {
+  const fatGain: ProgressView = {
+    ...EMPTY,
+    goal: "gain",
+    ratePctPerWeek: 0.5,
+    verdict: {
+      kind: "fat_gain",
+      weightChange: 1.2,
+      expectedChange: 1.1,
+      waistChange: 3,
+      sitesUp: [],
+      liftsUp: [],
+      liftsDown: [],
+    },
+  };
+  openProgress(fatGain);
+  const week = await screen.findByRole("region", { name: "Tuần của bạn" });
+  expect(within(week).getByText("Đang lên cân nhưng phần lớn là mỡ.")).toBeInTheDocument();
+  expect(
+    within(week).getByText("Cân nặng trung bình +1,2 kg (mục tiêu khoảng +1,1 kg)."),
+  ).toBeInTheDocument();
+  expect(within(week).getByText("Vòng eo +3 cm.")).toBeInTheDocument();
+  expect(
+    within(week).getByText("Giảm tốc độ tăng cân xuống 0,25%/tuần để lên ít mỡ hơn."),
+  ).toBeInTheDocument();
+  expect(within(week).getByRole("button", { name: "Đổi mục tiêu" })).toBeInTheDocument();
+});
+
+it("asks for the tape when weight goes up and nothing says what", async () => {
+  openProgress({
+    ...EMPTY,
+    goal: "gain",
+    verdict: {
+      kind: "gain_unknown",
+      weightChange: 0.6,
+      expectedChange: 0.6,
+      waistChange: null,
+      sitesUp: [],
+      liftsUp: [],
+      liftsDown: [],
+    },
+    weekCheck: { ...EMPTY.weekCheck, sessions: { mark: "ok", done: 4, planned: 4 } },
+  });
+  const week = await screen.findByRole("region", { name: "Tuần của bạn" });
+  expect(
+    within(week).getByText("Đo vòng eo và bắp tay mỗi tuần để Forge biết bạn lên cơ hay lên mỡ."),
+  ).toBeInTheDocument();
+  expect(within(week).getByRole("button", { name: "Nhập số đo" })).toBeInTheDocument();
 });

@@ -82,7 +82,7 @@ export async function lastMeasureDay(db: Db, userId: string): Promise<string | n
   return days.at(-1) ?? null;
 }
 
-async function seriesOf(db: DbOrTx, userId: string): Promise<Record<Site, GirthLog[]>> {
+export async function seriesOf(db: DbOrTx, userId: string): Promise<Record<Site, GirthLog[]>> {
   const [girths, waist] = await Promise.all([
     db
       .select({ day: bodyMeasurements.day, site: bodyMeasurements.site, cm: bodyMeasurements.cm })

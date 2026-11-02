@@ -303,6 +303,12 @@ describe("a month of daily use", () => {
     const end = await get<ProgressView>("end", "/api/progress");
     const lifts = end?.lifts.map((l) => `${l.exerciseId}`) ?? [];
     log.push(`lifts tracked: ${lifts.length}`);
+    // A month of weigh-ins is enough to read the direction, and the loads that went up show.
+    // This month's simulated weight rose ~0.2 kg against 0.5 expected: "not gaining", which the
+    // weekly check-in answered with more kcal.
+    if (end?.verdict.kind !== "not_gaining" || end.verdict.liftsUp.length === 0)
+      note("end", `verdict ${JSON.stringify(end?.verdict)}`);
+    log.push(`verdict: ${JSON.stringify(end?.verdict)}`);
 
     if (process.env.MONTH_SIM_LOG)
       writeFileSync(

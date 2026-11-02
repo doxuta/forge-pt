@@ -2,6 +2,7 @@ import { ENERGY, PROJECTION } from "./constants.ts";
 import type { Exercise, Goal, Level, Reason, SetLog } from "./domain.ts";
 import type { BmiBand } from "./energy.ts";
 import { bestOf } from "./records.ts";
+import type { BodyVerdict } from "./verdict.ts";
 import type { TrendPoint, WaistLog, WeighIn } from "./weight.ts";
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
@@ -93,6 +94,8 @@ export interface ProgressView {
   sleep: SleepLog[];
   /** "Tuần qua": the 7 days before today, checked one by one. */
   weekCheck: WeekCheck;
+  /** "Lên cơ hay lên mỡ": weight, waist, limb girths and strength over the last four weeks. */
+  verdict: BodyVerdict;
   level: Level;
   goal: Goal;
   ratePctPerWeek: number;
