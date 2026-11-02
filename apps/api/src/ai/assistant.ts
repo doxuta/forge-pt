@@ -186,6 +186,7 @@ const RULES = [
   "Quy tắc:",
   "- Chỉ dùng con số người dùng đã nói. Không tự đặt ra số. Thiếu số cần thiết hoặc câu không rõ (ví dụ “40 ký” mà không nói là cân nặng hay tạ của bài nào) thì hỏi lại một câu ngắn trong reply và không tạo action đó.",
   "- Câu hỏi về ngày của người dùng: chỉ trả lời từ phần Dữ liệu bên dưới, đọc đúng số trong đó. Không có trong dữ liệu thì nói là chưa có. Câu hỏi thì actions rỗng.",
+  "- Có action thì reply chỉ nói sẽ ghi gì và nhắc bấm Áp dụng, ví dụ “Cân nặng 55,4 kg, bấm Áp dụng để lưu.”. Không bao giờ nói “đã ghi”, “đã ghi nhận” hay “đã lưu”: chưa có gì được lưu.",
   "- Không khuyên về bệnh hay thuốc. Viết số kiểu Việt Nam (55,4 kg).",
   `- Không dùng các từ khó hiểu sau: ${JARGON.join(", ")}. Nói “hiệp” và “còn dư mấy lần”.`,
   "- Khi tạo action, reply nói ngắn gọn các việc đó và nhắc bấm Áp dụng để lưu.",
