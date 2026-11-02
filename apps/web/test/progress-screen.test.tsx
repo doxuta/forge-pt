@@ -1,5 +1,5 @@
 import { explain } from "@forge/content";
-import { localDate, type ProgressView, type WeighIn } from "@forge/engine";
+import { addDays, ddmm, localDate, type ProgressView, type WeighIn } from "@forge/engine";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { chartPoints } from "../src/components/LineChart.tsx";
@@ -10,6 +10,22 @@ import { mockFetch, renderAt } from "./utils.tsx";
 /** The average weight line, whose figure sits in its own coloured span. */
 const averageLine = (text: string) => (_: string, el: Element | null) =>
   el?.tagName === "SPAN" && el.textContent === text;
+/** A whole `tag` whose text, split over coloured spans, reads `text`. */
+const whole = (tag: string, text: string) => (_: string, el: Element | null) =>
+  el?.tagName === tag && el.textContent === text;
+/** The words of a chart: every SVG text but the weekly dates. */
+const chartWords = (chart: Element) =>
+  [...chart.querySelectorAll("text")]
+    .map((t) => t.textContent ?? "")
+    .filter((t) => !/^\d\d\/\d\d$/.test(t))
+    .sort();
+/** Where a chart's dates sit, left to right. */
+const dateXs = (chart: Element) =>
+  [...chart.querySelectorAll("text")]
+    .filter((t) => /^\d\d\/\d\d$/.test(t.textContent ?? ""))
+    .map((t) => Number(t.getAttribute("x")));
+/** BMI on a 175 cm owner: kg = BMI × 1,75². */
+const kgAt = (bmi: number) => Math.round(bmi * 1.75 ** 2 * 100) / 100;
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
 
@@ -69,8 +85,9 @@ const FULL: ProgressView = {
     { weeks: 8, low: 74.3, mid: 76.6, high: 78.9 },
     { weeks: 12, low: 72.9, mid: 75.4, high: 77.9 },
   ],
+  // The last trend point, 78,71 kg on 175 cm, as the API cuts it.
   body: {
-    bmi: 26.1,
+    bmi: 25.7,
     bmiBand: "obese",
     heightCm: 175,
     whtr: 0.5,
@@ -92,7 +109,7 @@ const FULL: ProgressView = {
   reasons: [
     { ruleId: "weight.trend", params: { trendKg: 78.7, direction: "giảm", rateKg: 0.47 } },
     { ruleId: "progress.weight_band", params: { weeks: 8, low: 74.3, high: 78.9 } },
-    { ruleId: "body.measures", params: { bmi: 26.1, whtr: 0.5 } },
+    { ruleId: "body.measures", params: { bmi: 25.7, whtr: 0.5 } },
     { ruleId: "body.waist", params: { cm: 86 } },
     { ruleId: "progress.strength_range", params: { level: "intermediate", range: "1–4%" } },
     { ruleId: "progress.cut_expectation", params: { rate: 0.5 } },
@@ -295,8 +312,11 @@ it("shows BMI with the Vietnamese band and WHtR", async () => {
   const body = await screen.findByRole("region", { name: "Chỉ số cơ thể" });
   // Each value with its level in words beside the scale: colour never says it alone.
   expect(within(body).getByText("BMI")).toBeInTheDocument();
-  expect(within(body).getByText("26,1")).toBeInTheDocument();
-  expect(within(body).getByText("béo phì")).toBeInTheDocument();
+  expect(within(body).getByText("25,7", { ignore: "svg text, script, style" })).toBeInTheDocument();
+  // The gauge's level; the chart under it names its zones in its own SVG text.
+  expect(
+    within(body).getByText("béo phì", { ignore: "svg text, script, style" }),
+  ).toBeInTheDocument();
   expect(within(body).getByText("Eo/chiều cao")).toBeInTheDocument();
   // The value 0,5 and the 0,5 cut-off under its bar.
   expect(within(body).getAllByText("0,5")).toHaveLength(2);
@@ -314,6 +334,26 @@ it("shows BMI with the Vietnamese band and WHtR", async () => {
   // The gauges' own labels: the BMI chart under them has its own axis numbers.
   for (const cut of ["18,5", "20", "23", "25", "0,6"])
     expect(within(body).getByText(cut, { ignore: "svg text, script, style" })).toBeInTheDocument();
+  // Under the gauges, the BMI chart says the reading and the change in words first.
+  expect(within(body).getByText(whole("P", "BMI 25,7 · mức béo phì"))).toBeInTheDocument();
+  expect(within(body).getByText("Giảm 0,4 trong 2 tuần")).toBeInTheDocument();
+  const chart = within(body).getByRole("img", {
+    name: "BMI 25,7, mức béo phì. Giảm 0,4 trong 2 tuần.",
+  });
+  // 79,9 → 78,7 kg is BMI 26,1 → 25,7: the 25 cut-off and the two zones it parts, named. The
+  // dot's value is the gauge's own figure.
+  expect(chartWords(chart)).toEqual(["25", "25,7", "béo phì", "thừa cân"]);
+  expect(chart.querySelector(".fill-zone-watch")).not.toBeNull();
+  expect(chart.querySelector(".fill-zone-high")).not.toBeNull();
+  // A falling line comes into the last dot from above, so its value sits under it.
+  const dot = chart.querySelector("circle");
+  const value = within(chart).getByText("25,7");
+  expect(Number(value.getAttribute("y"))).toBeGreaterThan(Number(dot?.getAttribute("cy")));
+  // The value and the zone names sit on a halo in the card colour, readable on any stripe.
+  for (const text of [value, within(chart).getByText("béo phì")]) {
+    expect(text).toHaveAttribute("paint-order", "stroke");
+    expect(text).toHaveClass("stroke-card");
+  }
   fireEvent.click(within(body).getByRole("button", { name: "Tìm hiểu thêm về BMI và vòng eo" }));
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "body.measures" }).titleVi,
@@ -322,11 +362,182 @@ it("shows BMI with the Vietnamese band and WHtR", async () => {
 });
 
 it("LOW-BMI: calls BMI 18,9 low, never underweight", async () => {
-  openProgress({ ...FULL, body: { ...FULL.body, bmi: 18.9, bmiBand: "low" } });
+  // A trend that matches the reading, so the chart's range holds the 18,5 cut-off.
+  const trend = Array.from({ length: 15 }, (_, i) => ({
+    day: `2026-10-${String(i + 3).padStart(2, "0")}`,
+    kg: kgAt(18.95),
+  }));
+  openProgress({
+    ...FULL,
+    trend,
+    weighIns: [],
+    projection: null,
+    body: { ...FULL.body, bmi: 18.9, bmiBand: "low" },
+  });
   const body = await screen.findByRole("region", { name: "Chỉ số cơ thể" });
-  expect(within(body).getByText("18,9")).toBeInTheDocument();
-  expect(within(body).getByText("thấp")).toBeInTheDocument();
-  expect(body.textContent).not.toMatch(/thiếu cân|gầy/u);
+  const outside = { ignore: "svg text, script, style" };
+  expect(within(body).getByText("18,9", outside)).toBeInTheDocument();
+  expect(within(body).getByText("thấp", outside)).toBeInTheDocument();
+  expect(within(body).getByText(whole("P", "BMI 18,9 · mức thấp"))).toBeInTheDocument();
+  // The chart names the stripe under 18,5; the reading itself is never called underweight.
+  const chart = within(body).getByRole("img");
+  expect(chartWords(chart)).toContain("thiếu cân");
+  expect(body.textContent?.replace(chart.textContent ?? "", "")).not.toMatch(/thiếu cân|gầy/u);
+});
+
+it("draws BMI only since a confirmed jump, over the zones it touches, named in words", async () => {
+  // The owner's case: an old scale at 70 kg, then a confirmed restart at BMI 18,6 held for 2 weeks.
+  const trend = [
+    { day: "2026-10-03", kg: 70 },
+    { day: "2026-10-04", kg: 69.9 },
+    { day: "2026-10-05", kg: 69.9 },
+    ...Array.from({ length: 15 }, (_, i) => ({
+      day: `2026-10-${String(i + 7).padStart(2, "0")}`,
+      kg: kgAt(18.62) + (i % 2) * 0.05,
+      ...(i === 0 && { restart: true as const }),
+    })),
+  ];
+  openProgress({
+    ...FULL,
+    trend,
+    weighIns: [],
+    projection: null,
+    body: { ...FULL.body, bmi: 18.6, bmiBand: "low" },
+  });
+  const body = await screen.findByRole("region", { name: "Chỉ số cơ thể" });
+  expect(within(body).getByText(whole("P", "BMI 18,6 · mức thấp"))).toBeInTheDocument();
+  expect(within(body).getByText("Giữ quanh 18,6 trong 2 tuần")).toBeInTheDocument();
+  const chart = within(body).getByRole("img", {
+    name: "BMI 18,6, mức thấp. Giữ quanh 18,6 trong 2 tuần.",
+  });
+  // One line, no ring at the restart: only the last point's dot.
+  expect(chart.querySelectorAll("polyline")).toHaveLength(1);
+  expect(chart.querySelectorAll("circle")).toHaveLength(1);
+  expect(chart.querySelector("[data-restart]")).toBeNull();
+  expect(chart.querySelectorAll("polyline")[0]?.getAttribute("points")?.split(" ")).toHaveLength(
+    15,
+  );
+  // No band over the plot: the 18,5 cut-off alone on the side, the two zones it parts named, the
+  // last value beside its dot. The old 70 kg (BMI 22,9) stretches nothing.
+  expect(chartWords(chart)).toEqual(["18,5", "18,6", "thiếu cân", "thấp"]);
+  expect(chart.querySelectorAll("rect")).toHaveLength(2);
+  expect(chart.querySelector("polygon")).toBeNull();
+  // The reading itself is "thấp": "thiếu cân" names only the stripe under 18,5.
+  expect(body.textContent?.replace(chart.textContent ?? "", "")).not.toMatch(/thiếu cân/u);
+  expect(chart.innerHTML).not.toContain("NaN");
+});
+
+it("widens the BMI chart to the nearest cut-off and says a rise in words", async () => {
+  // BMI 21,2 → 21,6 over the 4 weeks up to today: ±1 holds no cut-off, so the chart reaches
+  // down to 20.
+  const today = localDate(new Date());
+  const trend = Array.from({ length: 29 }, (_, i) => ({
+    day: addDays(today, i - 28),
+    kg: kgAt(21.2 + (0.4 * i) / 28),
+  }));
+  openProgress({
+    ...FULL,
+    trend,
+    weighIns: [],
+    projection: null,
+    body: { ...FULL.body, bmi: 21.6, bmiBand: "normal" },
+  });
+  const body = await screen.findByRole("region", { name: "Chỉ số cơ thể" });
+  const chart = within(body).getByRole("img", {
+    name: "BMI 21,6, mức bình thường. Tăng 0,4 trong 4 tuần.",
+  });
+  expect(chartWords(chart)).toEqual(["20", "21,6", "bình thường", "thấp"]);
+  // A rising line comes into the last dot from below, so its value sits above it.
+  const dot = chart.querySelector("circle");
+  const value = within(chart).getByText("21,6");
+  expect(Number(value.getAttribute("y"))).toBeLessThan(Number(dot?.getAttribute("cy")));
+  // Four weeks: a date every week, today last.
+  expect(dateXs(chart)).toHaveLength(5);
+  expect([...chart.querySelectorAll("text")].at(-1)?.textContent).toBe(ddmm(today));
+});
+
+it("thins the BMI chart's dates over 12 weeks so they never overlap, today still shown", async () => {
+  const today = localDate(new Date());
+  const trend = Array.from({ length: 84 }, (_, i) => ({
+    day: addDays(today, i - 83),
+    kg: kgAt(23.4 - (0.6 * i) / 83),
+  }));
+  openProgress({
+    ...FULL,
+    trend,
+    weighIns: [],
+    projection: null,
+    body: { ...FULL.body, bmi: 22.8, bmiBand: "normal" },
+  });
+  const body = await screen.findByRole("region", { name: "Chỉ số cơ thể" });
+  const chart = within(body).getByRole("img", {
+    name: "BMI 22,8, mức bình thường. Giảm 0,6 trong 12 tuần.",
+  });
+  const xs = dateXs(chart);
+  expect(xs.length).toBeGreaterThanOrEqual(3);
+  for (const [i, x] of xs.entries()) if (i > 0) expect(x - (xs[i - 1] ?? 0)).toBeGreaterThan(34);
+  const dates = [...chart.querySelectorAll("text")].map((t) => t.textContent);
+  expect(dates.at(-1)).toBe(ddmm(today));
+});
+
+it("puts the BMI value on the side the last week's line leaves free", async () => {
+  // 12 weeks: down 1 for 9 weeks, then up 0,5 over the last 3. The end rises into the dot, so its
+  // value sits above it, though the whole stretch fell.
+  const today = localDate(new Date());
+  const trend = Array.from({ length: 84 }, (_, i) => ({
+    day: addDays(today, i - 83),
+    kg: kgAt(i <= 62 ? 23.45 - i / 62 : 22.45 + (0.5 * (i - 62)) / 21),
+  }));
+  openProgress({
+    ...FULL,
+    trend,
+    weighIns: [],
+    projection: null,
+    body: { ...FULL.body, bmi: 22.9, bmiBand: "normal" },
+  });
+  const body = await screen.findByRole("region", { name: "Chỉ số cơ thể" });
+  const chart = within(body).getByRole("img", {
+    name: "BMI 22,9, mức bình thường. Giảm 0,5 trong 12 tuần.",
+  });
+  const dot = chart.querySelector("circle");
+  const value = within(chart).getByText("22,9");
+  expect(Number(value.getAttribute("y"))).toBeLessThan(Number(dot?.getAttribute("cy")));
+});
+
+it("keeps the BMI value inside the chart when the dot sits at its top", async () => {
+  // BMI 35 held: the range reaches down to the 25 cut-off, so the dot sits near the top edge and
+  // its value moves under it rather than off the box.
+  const trend = Array.from({ length: 15 }, (_, i) => ({
+    day: `2026-10-${String(i + 3).padStart(2, "0")}`,
+    kg: kgAt(35),
+  }));
+  openProgress({
+    ...FULL,
+    trend,
+    weighIns: [],
+    projection: null,
+    body: { ...FULL.body, bmi: 35, bmiBand: "obese" },
+  });
+  const body = await screen.findByRole("region", { name: "Chỉ số cơ thể" });
+  const chart = within(body).getByRole("img");
+  const dot = chart.querySelector("circle");
+  const y = Number(within(chart).getByText("35").getAttribute("y"));
+  expect(y).toBeGreaterThanOrEqual(10);
+  expect(y).toBeGreaterThan(Number(dot?.getAttribute("cy")));
+});
+
+it("says one sentence instead of a BMI chart while the stretch has one point", async () => {
+  const trend = [
+    { day: "2026-10-03", kg: 70 },
+    { day: "2026-10-04", kg: 69.9 },
+    { day: "2026-10-07", kg: 56, restart: true as const },
+  ];
+  openProgress({ ...FULL, trend, projection: null });
+  const body = await screen.findByRole("region", { name: "Chỉ số cơ thể" });
+  expect(
+    within(body).getByText("Cân thêm vài ngày để thấy BMI thay đổi ra sao."),
+  ).toBeInTheDocument();
+  expect(within(body).queryByRole("img")).toBeNull();
 });
 
 it("lists a lift's strength in plain words, next target and the expected range", async () => {
@@ -405,7 +616,9 @@ it("hides weight and body numbers, including chart labels", async () => {
   expect(within(region("Chỉ số cơ thể")).getByText("Đã ẩn chỉ số cơ thể.")).toBeInTheDocument();
   expect(strength.textContent).toContain("80 kg");
   fireEvent.click(screen.getByRole("button", { name: "Hiện số" }));
-  expect(await screen.findByText("26,1")).toBeInTheDocument();
+  expect(
+    await screen.findByText("25,7", { ignore: "svg text, script, style" }),
+  ).toBeInTheDocument();
 });
 
 it("blames the server, not the network, for a server error", async () => {
@@ -551,15 +764,72 @@ it("puts the week's direction, what it rests on and one thing to do at the top",
   };
   openProgress(fatGain);
   const week = await screen.findByRole("region", { name: "Tuần của bạn" });
-  expect(within(week).getByText("Đang lên cân nhưng phần lớn là mỡ.")).toBeInTheDocument();
-  expect(
-    within(week).getByText("Cân nặng trung bình +1,2 kg (mục tiêu khoảng +1,1 kg)."),
-  ).toBeInTheDocument();
-  expect(within(week).getByText("Vòng eo +3 cm.")).toBeInTheDocument();
-  expect(
-    within(week).getByText("Giảm tốc độ tăng cân xuống 0,25%/tuần để lên ít mỡ hơn."),
-  ).toBeInTheDocument();
+  // The verdict leads the card.
+  const headline = within(week).getByText("Đang lên cân nhưng phần lớn là mỡ.");
+  expect(week.querySelector("p")).toBe(headline);
+  // One row each, its glyph and figure in the body's teal.
+  const weight = within(week).getByText(
+    whole("LI", "Cân nặng trung bình +1,2 kg (mục tiêu khoảng +1,1 kg)"),
+  );
+  const waist = within(week).getByText(whole("LI", "Vòng eo +3 cm"));
+  expect(within(weight).getByText("+1,2 kg")).toHaveClass("text-body-text");
+  expect(within(waist).getByText("+3 cm")).toHaveClass("text-body-text");
+  for (const row of [weight, waist])
+    expect(row.querySelector("span[aria-hidden]")).toHaveClass("text-body");
+  const action = within(week).getByText("Giảm tốc độ tăng cân xuống 0,25%/tuần để lên ít mỡ hơn.");
+  expect(action.parentElement?.querySelector("span[aria-hidden]")).toHaveClass("text-body");
   expect(within(week).getByRole("button", { name: "Đổi mục tiêu" })).toBeInTheDocument();
+});
+
+it("leads each row of the week with its metric's glyph and colour", async () => {
+  openProgress({
+    ...EMPTY,
+    goal: "gain",
+    verdict: {
+      kind: "lean_gain",
+      weightChange: 0.5,
+      expectedChange: 0,
+      waistChange: null,
+      sitesUp: [],
+      liftsUp: ["Squat"],
+      liftsDown: ["Đẩy ngực ngang"],
+    },
+    weekCheck: {
+      ...EMPTY.weekCheck,
+      sessions: { mark: "ok", done: 4, planned: 4 },
+      sleep: { mark: "low", nights: 6, avgMinutes: 365 },
+    },
+  });
+  const week = await screen.findByRole("region", { name: "Tuần của bạn" });
+  // No target given, no note: the change alone.
+  expect(within(week).getByText(whole("LI", "Cân nặng trung bình +0,5 kg"))).toBeInTheDocument();
+  // Strength in training blue, up or down: never red.
+  for (const [row, names] of [
+    ["Sức nâng tăng Squat", "Squat"],
+    ["Sức nâng giảm Đẩy ngực ngang", "Đẩy ngực ngang"],
+  ]) {
+    const li = within(week).getByText(whole("LI", row));
+    expect(within(li).getByText(names)).toHaveClass("text-training-text");
+    expect(li.querySelector("span[aria-hidden]")).toHaveClass("text-training");
+  }
+  expect(week.innerHTML).not.toMatch(/destructive|zone-high/);
+  // The one thing to do is sleep: its glyph in sleep's indigo, the words unchanged.
+  const action = within(week).getByText(
+    "Ngủ đủ 7 tiếng: tuần qua trung bình 6 giờ 05 mỗi đêm. Ngủ ít làm lên cơ chậm hơn.",
+  );
+  expect(action.parentElement?.querySelector("span[aria-hidden]")).toHaveClass("text-sleep");
+});
+
+it("hides the week's weight and waist rows under Ẩn số", async () => {
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  openProgress({
+    ...EMPTY,
+    verdict: { ...EMPTY.verdict, kind: "fat_loss", weightChange: -1.2, waistChange: -2 },
+  });
+  const week = await screen.findByRole("region", { name: "Tuần của bạn" });
+  expect(within(week).getByText("Đang giảm mỡ mà vẫn giữ được sức.")).toBeInTheDocument();
+  expect(within(week).queryByRole("listitem")).toBeNull();
+  expect(week.textContent).not.toMatch(/kg|cm/);
 });
 
 it("asks for the tape when weight goes up and nothing says what", async () => {

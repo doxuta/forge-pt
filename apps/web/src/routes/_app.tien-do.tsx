@@ -2,6 +2,7 @@ import { dueText, girthChange, girthDetail, imagesFor, SITE_HOW_VI, SITE_VI } fr
 import {
   addDays,
   type BmiBand,
+  bmi,
   type CheckMark,
   daysBetween,
   ddmm,
@@ -60,6 +61,19 @@ const BMI_BAND_VI: Record<BmiBand, string> = {
   over: "thừa cân",
   obese: "béo phì",
 };
+/**
+ * The BMI zones, lowest first, each up to its `top`: the Asian cut-offs Forge's bands use (WHO 2004:
+ * 18,5 / 23 / 25) plus Forge's own "BMI thấp" stretch 18,5–20 where a cut is held at maintenance.
+ * The gauge and the chart under it read this one list. Literal class names, so Tailwind finds them.
+ */
+const BMI_ZONES = [
+  { top: 18.5, band: "under", bg: "bg-zone-low", fill: "fill-zone-low" },
+  { top: 20, band: "low", bg: "bg-zone-lowish", fill: "fill-zone-lowish" },
+  { top: 23, band: "normal", bg: "bg-zone-ok", fill: "fill-zone-ok" },
+  { top: 25, band: "over", bg: "bg-zone-watch", fill: "fill-zone-watch" },
+  { top: Number.POSITIVE_INFINITY, band: "obese", bg: "bg-zone-high", fill: "fill-zone-high" },
+] as const satisfies ReadonlyArray<{ top: number; band: BmiBand; bg: string; fill: string }>;
+const BMI_CUTS: number[] = BMI_ZONES.slice(0, -1).map((z) => z.top);
 const WEIGHT_WHY = ["weight.trend", "progress.weight_band"];
 const BODY_WHY = ["body.measures", "body.waist"];
 const STRENGTH_WHY = [
@@ -360,43 +374,211 @@ function Gauge({
   );
 }
 
+/** The BMI chart's box: the plot, a gutter on its left for the cut-offs, one on its right for the names. */
+const BMI_BOX = { width: 320, plot: 148, left: 30, names: 74, dates: 18 };
+
 /**
- * BMI along the average weight, under the gauges: the line in the body colour over a shaded band
- * for the normal range Forge's bands use (18,5–22,9), on the weight chart's time axis.
+ * The BMI range the chart shows: the data and 1 point either side, widened to the nearest cut-off
+ * when none falls inside, and at least half a point past each cut-off inside, so no zone is a sliver.
+ */
+function bmiRange(values: number[]): [number, number] {
+  let lo = Math.min(...values) - 1;
+  let hi = Math.max(...values) + 1;
+  if (!BMI_CUTS.some((c) => c > lo && c < hi)) {
+    const gap = (c: number) => (c < lo ? lo - c : c - hi);
+    const near = BMI_CUTS.reduce((a, c) => (gap(c) < gap(a) ? c : a));
+    [lo, hi] = [Math.min(lo, near), Math.max(hi, near)];
+  }
+  // Cut-offs are 1,5 apart or more, so half a point past one never reaches the next.
+  for (const c of BMI_CUTS)
+    if (c >= lo && c <= hi) [lo, hi] = [Math.min(lo, c - 0.5), Math.max(hi, c + 0.5)];
+  return [lo, hi];
+}
+
+/**
+ * What BMI did over a stretch, in words: "Giữ quanh 18,6 trong 2 tuần", "Tăng 0,4 trong 10 ngày".
+ * `shown` is the reading as the gauge prints it, so a held BMI names the same figure.
+ */
+function bmiChange(
+  first: { day: string; bmi: number },
+  last: { day: string; bmi: number },
+  shown: number,
+): string {
+  const days = daysBetween(first.day, last.day);
+  const span = days < 14 ? `${days} ngày` : `${Math.round(days / 7)} tuần`;
+  const delta = Math.round((last.bmi - first.bmi) * 10) / 10;
+  if (Math.abs(delta) <= 0.1) return `Giữ quanh ${formatNumberVi(shown)} trong ${span}`;
+  return `${delta > 0 ? "Tăng" : "Giảm"} ${formatNumberVi(Math.abs(delta))} trong ${span}`;
+}
+
+/**
+ * BMI along the average weight, under the gauges: the reading and what changed in words first,
+ * then the line since the last confirmed jump over faint stripes in the gauge's zone colours, each
+ * zone named inside its stripe and the cut-offs as the only numbers on the side.
  */
 function BmiChart({ data }: { data: ProgressView }) {
   const { trend, body } = data;
-  if (trend.length < 2) return null;
-  const today = localDate(new Date());
-  const m2 = (body.heightCm / 100) ** 2;
-  const end = [today, trend.at(-1)?.day ?? today].sort().at(-1) ?? today;
-  const origin = [trend[0]?.day ?? end, addDays(end, -27)].sort()[0] ?? end;
-  const x = (day: string) => daysBetween(origin, day);
-  const ticks: string[] = [];
-  for (let d = end; d >= origin; d = addDays(d, -7)) ticks.unshift(d);
-  const normal = { low: 18.5, high: 22.9 };
-  return (
-    <div className="mt-4">
-      <p className="t-foot font-semibold text-text-2">BMI theo cân nặng trung bình</p>
-      <LineChart
-        label="Biểu đồ BMI theo cân nặng trung bình"
-        tone="weight"
-        line={trend.map((t) => ({
-          x: x(t.day),
-          y: Math.round((t.kg / m2) * 10) / 10,
-          restart: t.restart,
-        }))}
-        band={[
-          { x: 0, ...normal },
-          { x: x(end), ...normal },
-        ]}
-        xDomain={[0, x(end)]}
-        yAxis={{ minSpan: 2, format: (v) => formatNumberVi(v) }}
-        xTicks={ticks.map((day) => ({ x: x(day), label: ddmm(day) }))}
-      />
-      <p className="mt-1 t-foot text-text-2">
-        Vùng mờ: BMI bình thường cho người Việt (18,5–22,9).
+  if (trend.length === 0) return null;
+  // As the weight chart: a confirmed jump restarts the average, and what came before is not drawn.
+  const from = trend.findLast((t) => t.restart)?.day;
+  const stretch = (from ? trend.filter((t) => t.day >= from) : trend).map((t) => ({
+    day: t.day,
+    bmi: bmi(t.kg, body.heightCm),
+  }));
+  const first = stretch[0];
+  const last = stretch.at(-1);
+  if (!first || !last || stretch.length < 2)
+    return (
+      <p className="mt-4 border-t border-separator pt-4 t-sub text-text-2">
+        Cân thêm vài ngày để thấy BMI thay đổi ra sao.
       </p>
+    );
+  const reading = `BMI ${formatNumberVi(body.bmi)}`;
+  const level = `mức ${BMI_BAND_VI[body.bmiBand]}`;
+  // The last point is the reading the gauge shows: body.bmi, from the unrounded kg.
+  const value = formatNumberVi(body.bmi);
+  const change = bmiChange(first, last, body.bmi);
+  // The weight chart's time axis: at least the last four weeks up to today.
+  const today = localDate(new Date());
+  const end = [today, last.day].sort().at(-1) ?? today;
+  const origin = [first.day, addDays(end, -27)].sort()[0] ?? end;
+  const { width: W, plot: H, left: L, names: R } = BMI_BOX;
+  // The line keeps clear of both gutters: the zone names never sit on it.
+  const x0 = L + 6;
+  const x1 = W - R;
+  const span = daysBetween(origin, end);
+  const sx = (day: string) => x0 + (daysBetween(origin, day) / span) * (x1 - x0);
+  // A date every week back from today; every few weeks when a week is narrower than a date
+  // (36 units, "27/10" and a gap), as over the 12 weeks the screen can hold.
+  const step = 7 * Math.ceil(36 / (((x1 - x0) * 7) / span));
+  const ticks: string[] = [];
+  for (let d = end; d >= origin; d = addDays(d, -step)) ticks.unshift(d);
+  const [lo, hi] = bmiRange(stretch.map((p) => p.bmi));
+  const sy = (v: number) => ((hi - v) / (hi - lo)) * H;
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+  const [cx, cy] = [r1(sx(last.day)), r1(sy(last.bmi))];
+  // The value sits left of the dot, on the side the last week's line does not come from, and
+  // flips when that side would leave the box (a BMI far above the 25 cut-off sits at the top).
+  const weekAgo = stretch.findLast((p) => daysBetween(p.day, last.day) >= 7) ?? first;
+  let labelY = last.bmi < weekAgo.bmi ? cy + 17 : cy - 9;
+  if (labelY - 9 < 0) labelY = cy + 17;
+  else if (labelY > H) labelY = cy - 9;
+  return (
+    <div className="mt-4 border-t border-separator pt-4">
+      <p className="t-head text-text">
+        <span className="text-body-text">{reading}</span>
+        {` · ${level}`}
+      </p>
+      <p className="t-sub text-text-2">{change}</p>
+      <svg
+        role="img"
+        aria-label={`${reading}, ${level}. ${change}.`}
+        viewBox={`0 0 ${W} ${H + BMI_BOX.dates}`}
+        className="mt-3 h-auto w-full text-body"
+      >
+        {BMI_ZONES.map((z, i) => {
+          const top = Math.min(z.top, hi);
+          const bottom = Math.max(BMI_ZONES[i - 1]?.top ?? lo, lo);
+          if (top <= bottom) return null;
+          const y = sy(top);
+          const h = sy(bottom) - y;
+          return (
+            <g key={z.band}>
+              {/* Fainter in the dark, where the zone colours at 18% turn muddy on the grey card. */}
+              <rect
+                x={L}
+                y={r1(y)}
+                width={W - L}
+                height={r1(h)}
+                className={`${z.fill} opacity-18 dark:opacity-12`}
+              />
+              {/* A zone cut thinner than its name keeps only its colour. */}
+              {h >= 13 && (
+                // A halo in the card colour keeps the name readable on the stripe in light mode.
+                <text
+                  x={W - 6}
+                  y={r1(y + h / 2 + 4)}
+                  fontSize={11}
+                  textAnchor="end"
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
+                  className="fill-text-2 stroke-card"
+                >
+                  {BMI_BAND_VI[z.band]}
+                </text>
+              )}
+            </g>
+          );
+        })}
+        {BMI_CUTS.filter((c) => c > lo && c < hi).map((c) => (
+          <g key={c}>
+            <line
+              x1={L}
+              x2={W}
+              y1={r1(sy(c))}
+              y2={r1(sy(c))}
+              strokeDasharray="2 3"
+              className="stroke-separator"
+            />
+            <text
+              x={L - 4}
+              y={r1(sy(c) + 4)}
+              fontSize={11}
+              textAnchor="end"
+              className="fill-text-2"
+            >
+              {formatNumberVi(c)}
+            </text>
+          </g>
+        ))}
+        <polyline
+          points={stretch.map((p) => `${r1(sx(p.day))},${r1(sy(p.bmi))}`).join(" ")}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle
+          cx={cx}
+          cy={cy}
+          r={4.5}
+          fill="currentColor"
+          strokeWidth={2}
+          className="stroke-card"
+        />
+        {/* The same halo: the line and the stripes stop short of the figure. */}
+        <text
+          x={cx - 9}
+          y={r1(labelY)}
+          fontSize={12}
+          fontWeight={600}
+          textAnchor="end"
+          strokeWidth={3}
+          strokeLinejoin="round"
+          paintOrder="stroke"
+          className="fill-body-text stroke-card"
+        >
+          {value}
+        </text>
+        {/* Each date centred on its day; the names' gutter leaves room for the last one. */}
+        {ticks.map((d) => {
+          const tx = r1(sx(d));
+          return (
+            <text
+              key={d}
+              x={tx}
+              y={H + BMI_BOX.dates - 3}
+              fontSize={12}
+              textAnchor={tx - x0 < 16 ? "start" : "middle"}
+              className="fill-text-2"
+            >
+              {ddmm(d)}
+            </text>
+          );
+        })}
+      </svg>
     </div>
   );
 }
@@ -411,15 +593,7 @@ function BodyGauges({ data }: { data: ProgressView }) {
         level={BMI_BAND_VI[bmiBand]}
         min={15}
         max={30}
-        // The Asian cut-offs Forge's bands use (WHO 2004): 18,5 / 23 / 25, plus Forge's own
-        // "BMI thấp" stretch 18,5–20 where a cut is held at maintenance.
-        stops={[
-          [18.5, "bg-zone-low"],
-          [20, "bg-zone-lowish"],
-          [23, "bg-zone-ok"],
-          [25, "bg-zone-watch"],
-          [30, "bg-zone-high"],
-        ]}
+        stops={BMI_ZONES.map((z): [number, string] => [Math.min(z.top, 30), z.bg])}
       />
       {whtr === null ? (
         <div className="t-sub">
