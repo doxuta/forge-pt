@@ -88,11 +88,14 @@ function FoodLineSheet({
   const custom = item.foodId === null;
   const base = perServing(item);
   const [quantity, setQuantity] = useState(item.quantity);
-  const [time, setTime] = useState(timeOf(new Date(item.loggedAt)));
+  const eaten = new Date(item.loggedAt);
+  const [time, setTime] = useState(timeOf(eaten));
   const [kcal, setKcal] = useState(String(base.kcal));
   const [protein, setProtein] = useState(numberVi(base.proteinG));
 
-  const at = atTime(localDate(new Date(item.loggedAt)), time || timeOf(new Date(item.loggedAt)));
+  // The field shows minutes only: an untouched time keeps the line's exact instant.
+  const timeChanged = time !== "" && time !== timeOf(eaten);
+  const at = timeChanged ? atTime(localDate(eaten), time) : eaten;
   const future = at > new Date();
   const typed = kcal !== String(base.kcal) || protein !== numberVi(base.proteinG);
   /** The numbers at `q` servings; null while typed numbers cannot be logged. */
@@ -109,7 +112,7 @@ function FoodLineSheet({
     };
   };
   const total = totalAt(quantity);
-  const changed = quantity !== item.quantity || at.getTime() !== Date.parse(item.loggedAt) || typed;
+  const changed = quantity !== item.quantity || timeChanged || typed;
 
   async function onSave() {
     if (!total || future || !changed) return;

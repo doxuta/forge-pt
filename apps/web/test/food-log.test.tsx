@@ -1076,3 +1076,17 @@ it("changes the numbers of a dish the AI estimated, which stays an estimate", ()
     });
     expect(await screen.findByRole("status")).toHaveTextContent("Đã sửa Cơm cháy chà bông.");
   }));
+
+it("keeps a dish's exact time when only its servings change", () =>
+  atNoon(async () => {
+    const pho = { ...eaten(dish("pho-bo"), "07:30"), loggedAt: `${TODAY}T00:30:42.123Z` };
+    openToday({ "/api/food/today": [200, todayOf([pho])] });
+    fireEvent.click(await within(await mealsCard()).findByRole("button", { name: /^Phở bò/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Phở bò" });
+    const save = within(sheet).getByRole("button", { name: "Lưu" });
+    expect(save).toBeDisabled();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Thêm nửa phần" }));
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect((await queued()).at(-1)).toMatchObject({ op: "food.log", loggedAt: pho.loggedAt });
+  }));
