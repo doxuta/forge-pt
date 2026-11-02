@@ -380,3 +380,15 @@ it("links Tuần's done sessions to their detail page", async () => {
   expect(link).toHaveAttribute("href", `/buoi/${id}`);
   expect(screen.queryByRole("link", { name: /Thân dưới A/ })).not.toBeInTheDocument();
 });
+
+it("never says sets are left when every exercise is ticked done", async () => {
+  // Bench with one of its sets logged, then both exercises ticked done by hand.
+  await openLive((id) => [logged(id, "upper_a:0", BENCH, 2, 40)]);
+  for (const tick of screen.getAllByRole("button", { name: /^Xong bài – / }))
+    if (tick.getAttribute("aria-pressed") === "false") fireEvent.click(tick);
+  expect(await screen.findByText(/^2\/2 bài xong/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Kết thúc buổi" }));
+  const ask = screen.getByRole("dialog", { name: "Kết thúc buổi tập" });
+  expect(within(ask).getByText("Lưu buổi tập hôm nay?")).toBeInTheDocument();
+  expect(within(ask).queryByText(/chưa ghi/)).toBeNull();
+});

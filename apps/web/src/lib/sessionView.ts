@@ -81,9 +81,15 @@ export const itemDone = (a: ActiveSession, item: PlannedExercise): boolean =>
 export const doneCount = (a: ActiveSession) =>
   a.plan.exercises.filter((e) => itemDone(a, e)).length;
 
-/** Planned sets with no log yet, whatever the ticks say. */
+/**
+ * Planned sets with no log yet in exercises not marked done. An exercise ticked done is done, its
+ * unlogged sets included: "7/7 bài xong" and "Còn 3 hiệp chưa ghi" must never show together.
+ */
 export const unloggedCount = (a: ActiveSession) =>
-  a.plan.exercises.reduce((n, e) => n + e.sets.filter((_, i) => !logOf(a, e.itemKey, i)).length, 0);
+  a.plan.exercises.reduce(
+    (n, e) => (itemDone(a, e) ? n : n + e.sets.filter((_, i) => !logOf(a, e.itemKey, i)).length),
+    0,
+  );
 
 /** A set of the plan, by item and index. */
 export type SetRef = { itemKey: string; index: number };
