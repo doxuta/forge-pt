@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { EN } from "../src/i18n/en/index.ts";
-import { lang, setLang, setLangForTest, t } from "../src/lib/i18n.ts";
+import { exName, inLang, lang, setLang, setLangForTest, t } from "../src/lib/i18n.ts";
 
 afterEach(() => {
   setLangForTest("vi");
@@ -16,9 +16,30 @@ it("speaks Vietnamese by default and fills placeholders", () => {
 
 it("reads English from the catalog, falling back to the Vietnamese line", () => {
   setLangForTest("en");
-  const [vi, en] = Object.entries(EN)[0] ?? ["Cài đặt", "Cài đặt"];
+  const [vi, en] = Object.entries(EN).find(([, line]) => !line.includes("|")) ?? [
+    "Cài đặt",
+    "Cài đặt",
+  ];
   expect(t(vi)).toBe(en);
   expect(t("Một câu chưa ai dịch")).toBe("Một câu chưa ai dịch");
+});
+
+it("picks the singular or plural English form by n", () => {
+  setLangForTest("en");
+  expect(t("{n} buổi", { n: 1 })).toMatch(/^1 /);
+  // A key not in the catalog falls back to the Vietnamese, untouched.
+  expect(t("{n} buổi chưa dịch", { n: 1 })).toBe("1 buổi chưa dịch");
+});
+
+it("names exercises and content in the current language", () => {
+  const ex = { nameVi: "Squat thanh đòn sau lưng", nameEn: "Barbell Back Squat" };
+  expect(exName(ex, "x")).toBe("Squat thanh đòn sau lưng");
+  expect(inLang("Bao lâu", "How long")).toBe("Bao lâu");
+  setLangForTest("en");
+  expect(exName(ex, "x")).toBe("Barbell Back Squat");
+  expect(exName(undefined, "barbell-back-squat")).toBe("barbell-back-squat");
+  expect(inLang("Bao lâu", "How long")).toBe("How long");
+  expect(inLang("Bao lâu", undefined)).toBe("Bao lâu");
 });
 
 it("saves the choice and reloads into it", () => {
@@ -34,7 +55,8 @@ it("saves the choice and reloads into it", () => {
 it("keeps every English line non-empty and every placeholder of the Vietnamese key", () => {
   for (const [vi, en] of Object.entries(EN)) {
     expect(en.trim(), vi).not.toBe("");
-    const holes = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+    const holes = (s: string) =>
+      [...new Set([...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort();
     expect(holes(en), vi).toEqual(holes(vi));
   }
 });

@@ -5,8 +5,9 @@ import { EN } from "../i18n/en/index.ts";
  * a user can see is written in Vietnamese in the code and passed through t(): with English on, the
  * line comes from the English catalog (src/i18n/en), keyed by the Vietnamese text itself; with
  * Vietnamese on, or a line not translated yet, the Vietnamese is shown. {name} placeholders are
- * filled from `vars` in either language. A switch reloads the app, so every screen, cached label
- * and Intl formatter starts again in the new language.
+ * filled from `vars` in either language. An English line may hold a singular and a plural form
+ * split by "|" ("{n} session|{n} sessions"): the first is used when vars.n is 1. A switch reloads
+ * the app, so every screen, cached label and Intl formatter starts again in the new language.
  */
 export type Lang = "vi" | "en";
 
@@ -46,8 +47,22 @@ export const setLangForTest = (next: Lang) => {
 
 /** The line in the current language, placeholders filled. */
 export function t(vi: string, vars?: Record<string, string | number>): string {
-  const line = current === "en" ? (EN[vi] ?? vi) : vi;
+  let line = current === "en" ? (EN[vi] ?? vi) : vi;
+  if (current === "en" && line.includes("|")) {
+    const [one = line, many = line] = line.split("|");
+    line = Number(vars?.n) === 1 ? one : many;
+  }
   return vars
     ? line.replace(/\{(\w+)\}/g, (all, k: string) => (k in vars ? String(vars[k]) : all))
     : line;
 }
+
+/** An exercise's name in the current language: its standard English name, or the Vietnamese one. */
+export const exName = (
+  ex: { nameVi: string; nameEn: string } | undefined,
+  fallback: string,
+): string => (ex ? (current === "en" ? ex.nameEn : ex.nameVi) : fallback);
+
+/** A content card's text in the current language, Vietnamese when no English is written yet. */
+export const inLang = (vi: string, en: string | undefined): string =>
+  current === "en" && en ? en : vi;
