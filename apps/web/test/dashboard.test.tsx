@@ -541,3 +541,24 @@ it("lists the day's few things at the top, ticked from what was logged", async (
   ]);
   expect(within(list).getByText("2/5 xong")).toBeInTheDocument();
 });
+
+it("says training is unfinished, not done, when today's session is only started", async () => {
+  signIn();
+  const today = localDate(new Date());
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: { sex: "male" } }],
+    "/api/targets/today": [200, { ...TARGETS, day: today, weighIn: null }],
+    "/api/stats": [
+      200,
+      statsOf({
+        habit: { expectedToday: false, trainedToday: true, missState: "none", reasons: [] },
+      }),
+    ],
+    "/api/sessions/today": [200, []],
+  });
+  renderAt("/");
+  const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+  expect(await within(list).findByText("đang tập dở")).toBeInTheDocument();
+  expect(within(list).queryByText("đã xong")).toBeNull();
+});

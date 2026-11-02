@@ -7,6 +7,7 @@ import { numberVi } from "../lib/numbers.ts";
 import { CheckCircleFillIcon, CircleIcon } from "./icons.tsx";
 import { hoursVi } from "./SleepSheet.tsx";
 import { savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
+import { todaySessionsQueryOptions } from "./TodayDone.tsx";
 import { Section } from "./ui.tsx";
 
 type Item = { label: string; detail?: string; state: "done" | "todo" | "rest" };
@@ -24,12 +25,14 @@ export function TodayChecklist() {
   const targets = useQuery({ ...targetsQueryOptions, enabled: false }).data ?? savedTargets();
   const stats = useQuery(statsQueryOptions).data ?? savedStats();
   const food = useQuery(foodTodayQueryOptions).data;
+  const sessions = useQuery(todaySessionsQueryOptions).data ?? [];
   if (!targets || targets.day !== localDate(new Date())) return null;
 
   const sick = targets.dayFlag === "sick";
-  // From the server's habit state (a session in progress counts): the session card owns the
-  // copy kept on this device.
-  const trained = stats?.habit?.trainedToday === true;
+  // A session finished today, not one only started: the habit state counts a session in progress
+  // (one opened by mistake at 00:50 with no set read "đã xong").
+  const trained = sessions.some((x) => x.status === "done");
+  const training = !trained && stats?.habit?.trainedToday === true;
   const kcalTarget = targets.targetKcal + (targets.sportKcal ?? 0);
   const kcal = food?.totals.kcal ?? 0;
   const protein = Math.round(food?.totals.proteinG ?? 0);
@@ -51,9 +54,11 @@ export function TodayChecklist() {
       ? { label: "Nghỉ ngơi vì ốm", detail: "không cần tập", state: "rest" }
       : trained
         ? { label: "Tập", detail: "đã xong", state: "done" }
-        : stats?.habit?.expectedToday
-          ? { label: "Tập hôm nay", detail: "để giữ nhịp tuần này", state: "todo" }
-          : { label: "Tập", detail: "hôm nay nghỉ cũng được", state: "rest" },
+        : training
+          ? { label: "Tập", detail: "đang tập dở", state: "todo" }
+          : stats?.habit?.expectedToday
+            ? { label: "Tập hôm nay", detail: "để giữ nhịp tuần này", state: "todo" }
+            : { label: "Tập", detail: "hôm nay nghỉ cũng được", state: "rest" },
     {
       label: "Ăn đủ đạm",
       detail: protein >= proteinTarget * ENOUGH ? undefined : left(proteinTarget - protein, "g"),

@@ -39,10 +39,16 @@ export function trackKeyboard(win: Window): void {
   const vv = win.visualViewport;
   if (!vv) return;
   const root = win.document.documentElement;
+  let last = "";
   const update = () => {
-    const kb = Math.max(0, win.innerHeight - vv.height - vv.offsetTop);
-    root.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
-    root.style.setProperty("--kb", `${Math.round(kb)}px`);
+    const kb = Math.round(Math.max(0, win.innerHeight - vv.height - vv.offsetTop));
+    const vvh = Math.round(vv.height);
+    // Only on a change: viewport scroll events fire all through a swipe, and a style write on
+    // <html> each time restyles the whole page mid-scroll.
+    if (`${kb}/${vvh}` === last) return;
+    last = `${kb}/${vvh}`;
+    root.style.setProperty("--vvh", `${vvh}px`);
+    root.style.setProperty("--kb", `${kb}px`);
   };
   vv.addEventListener("resize", update);
   vv.addEventListener("scroll", update);

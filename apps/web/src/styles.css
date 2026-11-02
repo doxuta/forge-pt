@@ -119,6 +119,12 @@ body {
   color: var(--color-text);
 }
 
+/* A swipe past the end of the page stays in the page instead of passing to the window, where iOS
+   held the page still until the bounce settled. */
+.k-page {
+  overscroll-behavior-y: contain;
+}
+
 /* Type scale: HIG Large sizes, no letter-spacing (spec §2). In the components layer, so a utility
    beside it (font-semibold, text-center) still wins. */
 @layer components {
