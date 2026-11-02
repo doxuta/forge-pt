@@ -119,8 +119,8 @@ const PLAIN = "mt-2 min-h-11";
  * session's name as the card's title: read as one heading ("Buổi tiếp theo: X").
  */
 /**
- * The session's card, as Fitness lays out a workout: the dumbbell in the training hue, a round ▶ to
- * start (its name says what it does), the session's name, then the details. The same grey card as
+ * The session's card, as Fitness lays out a workout: the dumbbell in the training hue, a round ▶ in
+ * the tint, Forge's colour for the main action (its name says what it does), the session's name, then the details. The same grey card as
  * every other on the screen (the owner's call: one card colour reads calmer than a tinted one).
  */
 function HeroCard({
@@ -152,7 +152,7 @@ function HeroCard({
             aria-label={play.label}
             disabled={play.disabled}
             onClick={play.onClick}
-            className="press-sink flex size-14 shrink-0 items-center justify-center rounded-full bg-training text-white disabled:opacity-40"
+            className="press-sink flex size-14 shrink-0 items-center justify-center rounded-full bg-tint text-white disabled:opacity-40"
           >
             <PlayIcon className="size-7 translate-x-0.5 [&_path]:fill-current" />
           </button>
