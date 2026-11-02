@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { keepFocusOnButtons, selectNumberOnFocus, trackKeyboard } from "../src/lib/selectNumber.ts";
 
 it("selects a number field's value on focus, and leaves text fields alone", async () => {
@@ -47,4 +47,26 @@ it("tracks how far the keyboard reaches into the page", () => {
   vv.height = 800;
   listeners.resize?.();
   expect(css("--kb")).toBe("0px");
+});
+
+it("writes the keyboard variables only when they change, not on every viewport scroll", () => {
+  const listeners: Record<string, () => void> = {};
+  const vv = {
+    height: 500,
+    offsetTop: 0,
+    addEventListener: (t: string, f: () => void) => {
+      listeners[t] = f;
+    },
+  };
+  const win = { visualViewport: vv, innerHeight: 800, document } as unknown as Window;
+  const set = vi.spyOn(document.documentElement.style, "setProperty");
+  trackKeyboard(win);
+  expect(set).toHaveBeenCalledTimes(2);
+  // A swipe fires viewport scroll all the way through; a write each time restyled the page.
+  for (let i = 0; i < 20; i++) listeners.scroll?.();
+  expect(set).toHaveBeenCalledTimes(2);
+  vv.height = 800;
+  listeners.resize?.();
+  expect(set).toHaveBeenCalledTimes(4);
+  set.mockRestore();
 });
