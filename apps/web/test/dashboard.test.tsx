@@ -546,6 +546,34 @@ it("lists the day's few things at the top, ticked from what was logged", async (
   ).toBeInTheDocument();
 });
 
+it("asks for no more protein when it is a ceiling (kidney disease)", async () => {
+  signIn();
+  const today = localDate(new Date());
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: { sex: "male" } }],
+    "/api/targets/today": [
+      200,
+      { ...TARGETS, day: today, macros: { ...TARGETS.macros, proteinG: 48, proteinGPerKg: 0.8 } },
+    ],
+    "/api/stats": [
+      200,
+      statsOf({
+        habit: { expectedToday: false, trainedToday: false, missState: "none", reasons: [] },
+      }),
+    ],
+    "/api/food/today": [
+      200,
+      { day: today, items: [], totals: { kcal: 0, proteinG: 0, fatG: 0, carbG: 0, approx: false } },
+    ],
+  });
+  renderAt("/");
+  const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+  await within(list).findByText("Ăn đủ calo");
+  expect(within(list).queryByText("Ăn đủ đạm")).toBeNull();
+  expect(list.textContent).not.toMatch(/đạm/);
+});
+
 it("says training is unfinished, not done, when today's session is only started", async () => {
   signIn();
   const today = localDate(new Date());

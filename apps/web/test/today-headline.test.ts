@@ -7,6 +7,7 @@ const DAY: DayState = {
   training: false,
   expected: true,
   sleepMinutes: 450,
+  proteinCeiling: false,
   proteinLeft: 88,
   kcalLeft: 2580,
   todo: 4,
@@ -66,6 +67,21 @@ describe("the line over Việc hôm nay", () => {
     expect(line({ expected: false, proteinLeft: null })).toBe(
       "Hôm nay nghỉ tập. Ngày nghỉ là lúc cơ phục hồi và lớn lên.",
     );
+  });
+
+  it("never asks for more protein when protein is a ceiling (kidney disease)", () => {
+    const kidney = { proteinCeiling: true, proteinLeft: null };
+    expect(line({ ...kidney, trained: true })).toBe(
+      "Đã tập xong. Còn 2.580 kcal để có sức cho buổi sau.",
+    );
+    for (const d of [
+      { trained: true },
+      { trained: true, kcalLeft: null, todo: 1 },
+      { expected: false },
+      { sleepMinutes: 330 },
+      { hidden: true, trained: true },
+    ] satisfies Partial<DayState>[])
+      expect(line({ ...kidney, ...d })).not.toMatch(/đạm/);
   });
 
   it("says no food figure under Ẩn số", () => {

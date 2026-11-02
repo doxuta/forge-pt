@@ -6,7 +6,7 @@ import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { CheckCircleFillIcon, CircleIcon } from "./icons.tsx";
 import { hoursVi } from "./SleepSheet.tsx";
-import { savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
+import { KIDNEY_PROTEIN_G_PER_KG, savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
 import { todaySessionsQueryOptions } from "./TodayDone.tsx";
 import { Section } from "./ui.tsx";
 
@@ -25,7 +25,9 @@ export type DayState = {
   /** The plan asks for a session today. */
   expected: boolean;
   sleepMinutes: number | null;
-  /** Grams of protein still to eat; null once enough. */
+  /** Kidney disease: protein is a ceiling, not a goal, so nothing asks for more. */
+  proteinCeiling: boolean;
+  /** Grams of protein still to eat; null once enough, and always under a ceiling. */
   proteinLeft: number | null;
   /** Kcal still to eat; null once enough. */
   kcalLeft: number | null;
@@ -49,10 +51,12 @@ export function todayHeadline(d: DayState): string {
       return d.hidden
         ? "Đã tập xong. Ăn đủ đạm hôm nay để cơ phục hồi."
         : `Đã tập xong. Còn ${numberVi(d.proteinLeft)} g đạm để cơ phục hồi.`;
-    if (d.kcalLeft !== null)
+    if (d.kcalLeft !== null) {
+      const done = d.proteinCeiling ? "Đã tập xong." : "Đã tập xong, đủ đạm.";
       return d.hidden
-        ? "Đã tập xong, đủ đạm. Ăn đủ calo để có sức cho buổi sau."
-        : `Đã tập xong, đủ đạm. Còn ${numberVi(d.kcalLeft)} kcal để có sức cho buổi sau.`;
+        ? `${done} Ăn đủ calo để có sức cho buổi sau.`
+        : `${done} Còn ${numberVi(d.kcalLeft)} kcal để có sức cho buổi sau.`;
+    }
     return `Đã tập xong và ăn đủ. Còn ${d.todo} việc nữa là trọn ngày.`;
   }
   if (d.expected) {
@@ -86,6 +90,8 @@ export function TodayChecklist() {
   if (!targets || targets.day !== localDate(new Date())) return null;
 
   const sick = targets.dayFlag === "sick";
+  // Kidney disease: protein is a ceiling (as on Chỉ tiêu hôm nay), so no row or line asks for more.
+  const kidney = targets.macros.proteinGPerKg === KIDNEY_PROTEIN_G_PER_KG;
   // A session finished today, not one only started: the habit state counts a session in progress
   // (one opened by mistake at 00:50 with no set read "đã xong").
   const trained = sessions.some((x) => x.status === "done");
@@ -116,11 +122,16 @@ export function TodayChecklist() {
           : stats?.habit?.expectedToday
             ? { label: "Tập hôm nay", detail: "để giữ nhịp tuần này", state: "todo" }
             : { label: "Tập", detail: "hôm nay nghỉ cũng được", state: "rest" },
-    {
-      label: "Ăn đủ đạm",
-      detail: protein >= proteinTarget * ENOUGH ? undefined : left(proteinTarget - protein, "g"),
-      state: protein >= proteinTarget * ENOUGH ? "done" : "todo",
-    },
+    ...(kidney
+      ? []
+      : [
+          {
+            label: "Ăn đủ đạm",
+            detail:
+              protein >= proteinTarget * ENOUGH ? undefined : left(proteinTarget - protein, "g"),
+            state: protein >= proteinTarget * ENOUGH ? "done" : "todo",
+          } satisfies Item,
+        ]),
     {
       label: "Ăn đủ calo",
       detail: kcal >= kcalTarget * ENOUGH ? undefined : left(kcalTarget - kcal, "kcal"),
@@ -135,7 +146,8 @@ export function TodayChecklist() {
     training,
     expected: stats?.habit?.expectedToday === true,
     sleepMinutes: targets.sleepMinutes,
-    proteinLeft: protein >= proteinTarget * ENOUGH ? null : proteinTarget - protein,
+    proteinCeiling: kidney,
+    proteinLeft: kidney || protein >= proteinTarget * ENOUGH ? null : proteinTarget - protein,
     kcalLeft: kcal >= kcalTarget * ENOUGH ? null : kcalTarget - kcal,
     todo: total - count,
     hidden,
