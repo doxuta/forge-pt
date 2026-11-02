@@ -205,8 +205,8 @@ function WeightBody({ data }: { data: ProgressView }) {
         {lastWeighIn.day === today ? "Hôm nay" : `Lần cân gần nhất · ${ddmm(lastWeighIn.day)}`}
       </p>
       <p>
-        <span className="t-metric-xl">{kg(lastWeighIn.kg)}</span>
-        <span className="ml-1 t-head text-text-2">kg</span>
+        <span className="t-metric-xl text-body-text">{kg(lastWeighIn.kg)}</span>
+        <span className="ml-1 t-head text-body-text">kg</span>
       </p>
       {lastWeighIn.status === "excluded" && (
         <p className="t-sub text-text-2">Chưa tính vào trung bình.</p>
@@ -245,7 +245,10 @@ function WeightBody({ data }: { data: ProgressView }) {
     <>
       {head}
       <p className="mt-2 t-sub">
-        <span className="font-semibold">{`Cân nặng trung bình ${kg(last.kg)} kg`}</span>
+        <span className="font-semibold">
+          {"Cân nặng trung bình "}
+          <span className="text-body-text">{`${kg(last.kg)} kg`}</span>
+        </span>
         {rate && (
           <>
             <span aria-hidden="true" className="text-text-2">
@@ -315,7 +318,7 @@ function Gauge({
   return (
     <div>
       <p className="t-foot font-semibold text-text-2">{label}</p>
-      <p className="t-metric">{formatNumberVi(value)}</p>
+      <p className="t-metric text-body-text">{formatNumberVi(value)}</p>
       <p className="flex items-center gap-1.5 t-sub">
         <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${zone}`} />
         {level}
@@ -433,7 +436,7 @@ function Girths() {
                   <span className="block t-foot text-text-2">{girthChange(r, hidden)}</span>
                 </span>
                 {r.last && (
-                  <span className="shrink-0 text-text-2">{`${shown(formatNumberVi(r.last.cm), hidden)} cm`}</span>
+                  <span className="shrink-0 font-semibold text-body-text">{`${shown(formatNumberVi(r.last.cm), hidden)} cm`}</span>
                 )}
               </>
             );
@@ -553,8 +556,8 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
       {first && last && (
         <>
           <p>
-            <span className="t-metric">{kg(last.e1rm)}</span>
-            <span className="ml-1 t-sub font-semibold text-text-2">kg</span>
+            <span className="t-metric text-training-text">{kg(last.e1rm)}</span>
+            <span className="ml-1 t-sub font-semibold text-training-text">kg</span>
           </p>
           <p className="t-foot text-text-2">Sức nâng tối đa (ước tính)</p>
           {lift.points.length >= 2 ? (
@@ -622,16 +625,19 @@ function Cell({
   target,
   unit,
   mark,
+  tone,
 }: {
   value: number;
   target: number;
   unit: string;
   mark: Mark | null;
+  /** The figure's colour: its metric's AA shade. */
+  tone: "text-nutrition-text" | "text-protein-text";
 }) {
   return (
     <span className="flex flex-col items-end">
       <span className="t-sub text-text tabular-nums">
-        {numberVi(value)}
+        <span className={`font-semibold ${tone}`}>{numberVi(value)}</span>
         <span className="text-text-2">{` / ${numberVi(target)}${unit}`}</span>
       </span>
       {mark && (
@@ -659,8 +665,8 @@ export function FoodDays({ days }: { days: FoodDay[] }) {
     <>
       <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 t-foot text-text-2">
         <span>Ngày</span>
-        <span className="text-right">Calo (kcal)</span>
-        <span className="text-right">Đạm</span>
+        <span className="text-right font-semibold text-nutrition-text">Calo (kcal)</span>
+        <span className="text-right font-semibold text-protein-text">Đạm</span>
       </div>
       <ul className="mt-1 divide-y divide-separator">
         {days.map((d) => (
@@ -677,12 +683,14 @@ export function FoodDays({ days }: { days: FoodDay[] }) {
                   value={d.kcal}
                   target={d.targetKcal}
                   unit=""
+                  tone="text-nutrition-text"
                   mark={d.day === today ? null : kcalMark(d.kcal, d.targetKcal)}
                 />
                 <Cell
                   value={Math.round(d.proteinG)}
                   target={d.targetProteinG}
                   unit=" g"
+                  tone="text-protein-text"
                   mark={d.day === today ? null : proteinMark(d.proteinG, d.targetProteinG)}
                 />
               </>
@@ -710,12 +718,31 @@ const CHECK_DOT: Record<CheckMark, string> = {
   unknown: "bg-separator",
 };
 
-function CheckRow({ label, mark, text }: { label: string; mark: CheckMark; text: string }) {
+// Literal class names, so Tailwind finds them: each row's name in its metric's colour (the colour
+// standard in styles.css); steps go with training.
+const CHECK_NAME = {
+  kcal: "text-nutrition-text",
+  protein: "text-protein-text",
+  training: "text-training-text",
+  sleep: "text-sleep",
+} as const;
+
+function CheckRow({
+  label,
+  tone,
+  mark,
+  text,
+}: {
+  label: string;
+  tone: keyof typeof CHECK_NAME;
+  mark: CheckMark;
+  text: string;
+}) {
   return (
     <li className="flex min-h-11 items-start gap-3 py-2">
       <span aria-hidden className={`mt-1.5 size-2.5 shrink-0 rounded-full ${CHECK_DOT[mark]}`} />
       <span className="t-sub">
-        <span className="font-semibold text-text">{label}</span>
+        <span className={`font-semibold ${CHECK_NAME[tone]}`}>{label}</span>
         <span className="block text-text-2">{text}</span>
       </span>
     </li>
@@ -749,6 +776,7 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
       <ul className="mt-1 divide-y divide-separator">
         <CheckRow
           label="Calo"
+          tone="kcal"
           mark={kcal.mark}
           text={
             kcal.avg === null || kcal.target === null
@@ -758,6 +786,7 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
         />
         <CheckRow
           label="Đạm"
+          tone="protein"
           mark={protein.mark}
           text={
             protein.avg === null || protein.target === null
@@ -767,11 +796,13 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
         />
         <CheckRow
           label="Buổi tập"
+          tone="training"
           mark={sessions.mark}
           text={`Đã tập ${sessions.done} ngày, kế hoạch ${sessions.planned} buổi mỗi tuần (2 buổi trong 1 ngày tính 1): ${sessions.mark === "ok" ? "đủ" : sessions.mark === "low" ? "thiếu" : `có ${check.flaggedDays} ngày ốm hoặc đi xa nên Forge không tính là thiếu`}.`}
         />
         <CheckRow
           label="Giấc ngủ"
+          tone="sleep"
           mark={sleep.mark}
           text={
             sleep.avgMinutes === null
@@ -781,6 +812,7 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
         />
         <CheckRow
           label="Bước chân"
+          tone="training"
           mark={steps.avg === null ? "unknown" : stepsDrop ? "low" : "ok"}
           text={
             steps.avg === null

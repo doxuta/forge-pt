@@ -105,7 +105,9 @@ it("lists done and planned sessions with minutes", async () => {
 it("shows fractional sets against the band", async () => {
   openWeek();
   expect(await screen.findByText("Ngực")).toBeInTheDocument();
-  expect(screen.getByText("11 hiệp (đã tập 5) · nên 10–16")).toBeInTheDocument();
+  expect(
+    screen.getByText((_, el) => el?.textContent === "11 hiệp (đã tập 5) · nên 10–16"),
+  ).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Cách Forge chia số hiệp" }));
   expect(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" })).toBeInTheDocument();
 });
@@ -620,7 +622,11 @@ it("pushes queued ops before asking for the week", async () => {
   const fetchMock = openWeek({
     "/api/sync": [200, { applied: 1, duplicates: 0, rejected: [] }],
   });
-  expect(await screen.findByText("Đã tập thứ Hai · 58 phút")).toBeInTheDocument();
+  expect(
+    await screen.findByText(
+      (_, el) => el?.tagName === "SPAN" && el.textContent === "Đã tập thứ Hai · 58 phút",
+    ),
+  ).toBeInTheDocument();
   const paths = calledPaths(fetchMock);
   expect(paths.indexOf("/api/sync")).toBeGreaterThanOrEqual(0);
   expect(paths.indexOf("/api/sync")).toBeLessThan(paths.indexOf("/api/week"));

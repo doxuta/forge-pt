@@ -40,18 +40,23 @@
   --color-tint: #c2410c;
   --color-ink: #c2410c;
 
-  /* Four data hues: glyphs, group names, progress bars and chart marks only, never big numbers
-     or surfaces. -text is the AA shade for words on a card. Red is for destructive actions only,
-     and never marks food. Protein has its own (iOS purple) so it never reads as the calories
-     beside it; the owner asked for that on 2026-11-03. */
+  /* The colour standard (2026-11-03; the owner found the colours had no rule):
+     - Cards: one grey; titles in the label colour, everything secondary in text-2.
+     - The tint (orange): only what can be tapped (buttons, links, the active tab).
+     - Each metric one colour, the same on every screen, for its glyph, its big figure and unit,
+       its ring, bar and chart: calories green (nutrition), protein purple, training blue, body
+       teal, sleep indigo. -text is the AA shade for words and figures on a card.
+     - Zone colours (yellow to red) only on the body gauges; red otherwise only for what
+       destroys, never on food. */
   --color-nutrition: #34c759;
   --color-nutrition-text: #008932;
   --color-protein: #cb30e0;
   --color-protein-text: #b02ac7;
   --color-training: #0088ff;
   --color-training-text: #1e6ef4;
-  --color-body: #6155f5;
-  --color-body-text: #564ade;
+  --color-body: #0098a8;
+  --color-body-text: #007c86;
+  --color-sleep: #5856d6;
   --color-destructive: #e9152d;
   /* The band between the + menu's groups. */
   --color-menu-gap: rgb(0 0 0 / 0.08);
@@ -92,8 +97,9 @@
   --color-protein-text: #db34f2;
   --color-training: #0091ff;
   --color-training-text: #0091ff;
-  --color-body: #6d7cff;
-  --color-body-text: #6d7cff;
+  --color-body: #00d2e0;
+  --color-body-text: #00d2e0;
+  --color-sleep: #7d7aff;
   --color-destructive: #ff4245;
   --color-menu-gap: rgb(0 0 0 / 0.3);
 }
@@ -108,7 +114,7 @@
     --color-ink: #ffa056;
     --color-training-text: #5cb8ff;
     --color-protein-text: #e57bff;
-    --color-body-text: #a7aaff;
+    --color-body-text: #7ee8f0;
   }
 }
 

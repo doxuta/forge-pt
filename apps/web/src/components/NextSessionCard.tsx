@@ -3,7 +3,7 @@ import type { Muscle, PlannedSession, Readiness, Reason } from "@forge/engine";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Button } from "konsta/react";
-import { type ReactNode, useId, useState } from "react";
+import { type ComponentType, type ReactNode, useId, useState } from "react";
 import { useActiveSession } from "../data/activeSession.ts";
 import { currentDb } from "../data/db.ts";
 import { enqueue, flushOutbox } from "../data/outbox.ts";
@@ -11,7 +11,13 @@ import { ApiError, api, failureText, postJson } from "../lib/api.ts";
 import { unlockAudio } from "../lib/beep.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
-import { DumbbellIcon } from "./icons.tsx";
+import {
+  DumbbellFillIcon,
+  PlayFillIcon,
+  QuestionIcon,
+  TimerIcon,
+  TrendDownIcon,
+} from "./icons.tsx";
 import { hoursVi } from "./SleepSheet.tsx";
 import { Panel, type Tone } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
@@ -119,18 +125,27 @@ const PLAIN = "mt-2 min-h-11";
  * session's name as the card's title: read as one heading ("Buổi tiếp theo: X").
  */
 /**
- * The session's card: the dumbbell in the training hue beside the session's name, then the details
- * and the start as a full-width button in the tint (the owner found a round ▶ ugly).
+ * The session's card, in Fitness's proportions: a solid dumbbell and a round play button of the
+ * same size, both in the tint (the play button is named for what it does), the session's name
+ * large under them, the details, then the options as a row of tiles. The same grey card as every
+ * other on the screen.
  */
 function HeroCard({
   overline,
   title,
+  play,
+  options,
+  footer,
   children,
 }: {
   overline: string;
   title: string;
   tone?: Tone;
-  children: ReactNode;
+  play: { label: string; onClick: () => void; disabled?: boolean };
+  /** OptionTiles, side by side under the details. */
+  options?: ReactNode;
+  footer?: ReactNode;
+  children?: ReactNode;
 }) {
   const id = useId();
   return (
@@ -141,13 +156,51 @@ function HeroCard({
         <span className="sr-only">{`: ${title}`}</span>
       </h2>
       <div className="mx-[var(--margin)] rounded-3xl bg-card p-4">
-        <p aria-hidden="true" className="flex items-center gap-2.5 t-title2">
-          <DumbbellIcon className="size-7 shrink-0 text-training-text" />
+        <div className="flex items-center justify-between">
+          <DumbbellFillIcon className="size-[60px] text-tint" />
+          <button
+            type="button"
+            aria-label={play.label}
+            disabled={play.disabled}
+            onClick={play.onClick}
+            className="press-sink flex size-[60px] shrink-0 items-center justify-center rounded-full bg-tint text-white disabled:opacity-40"
+          >
+            <PlayFillIcon className="size-7 translate-x-px" />
+          </button>
+        </div>
+        <p aria-hidden="true" className="mt-3 t-title1">
           {title}
         </p>
         {children}
+        {options && <div className="mt-4 grid auto-cols-fr grid-flow-col gap-2">{options}</div>}
+        {footer}
       </div>
     </section>
+  );
+}
+
+/** One option under the session, as Fitness's tiles: a glyph over a short word; the name says it all. */
+function OptionTile({
+  Icon,
+  word,
+  label,
+  onClick,
+}: {
+  Icon: ComponentType<{ className?: string }>;
+  word: string;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="press-dim flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl bg-fill-4 px-2 py-2 t-foot font-semibold text-ink"
+    >
+      <Icon className="size-5" />
+      <span aria-hidden="true">{word}</span>
+    </button>
   );
 }
 
@@ -232,19 +285,19 @@ export function NextSessionCard() {
   // Local state wins over the server: a session in progress is resumable offline.
   if (active) {
     return (
-      <HeroCard overline="Buổi đang tập" title={active.plan.nameVi}>
-        <Button
-          large
-          rounded
-          className="mt-4"
-          onClick={() => {
+      <HeroCard
+        overline="Buổi đang tập"
+        title={active.plan.nameVi}
+        play={{
+          label: "Tiếp tục buổi đang tập",
+          onClick: () => {
             // Inside the tap: iOS only lets audio start from a gesture.
             void unlockAudio();
             void navigate({ to: "/tap/$sessionId", params: { sessionId: active.sessionId } });
-          }}
-        >
-          Tiếp tục buổi đang tập
-        </Button>
+          },
+        }}
+      >
+        <p className="mt-1 t-sub text-text-2">Đang tập dở, bấm nút chạy để vào tiếp.</p>
       </HeroCard>
     );
   }
@@ -384,7 +437,42 @@ function PlanCard({
   const muscles = musclesOf(plan);
   return (
     <>
-      <HeroCard overline="Buổi tiếp theo" title={plan.nameVi}>
+      <HeroCard
+        overline="Buổi tiếp theo"
+        title={plan.nameVi}
+        play={{ label: "Bắt đầu", onClick: () => void onStart(), disabled: status === "busy" }}
+        options={
+          <>
+            {onEasy && (
+              <OptionTile
+                Icon={TrendDownIcon}
+                word={easy ? "Bình thường" : "Nhẹ hơn"}
+                label={easy ? "Tập như bình thường" : "Tập nhẹ hơn"}
+                onClick={onEasy}
+              />
+            )}
+            {onToggle && (
+              <OptionTile
+                Icon={TimerIcon}
+                word={short ? "Bình thường" : "25 phút"}
+                label={short ? "Buổi bình thường" : "Bận? Buổi ngắn 25 phút"}
+                onClick={onToggle}
+              />
+            )}
+            <OptionTile
+              Icon={QuestionIcon}
+              word="Lý do"
+              label="Cách Forge chọn buổi tập này"
+              onClick={() => setWhyOpen(true)}
+            />
+          </>
+        }
+        footer={
+          savedAt !== null && (
+            <p className="mt-3 text-center t-foot text-text-2">{`Kế hoạch đã lưu lúc ${HH_MM.format(savedAt)}`}</p>
+          )
+        }
+      >
         <p className="mt-1 t-sub text-text-2">{`${plan.exercises.length} bài · khoảng ${plan.estimatedMinutes} phút`}</p>
         {muscles.length > 0 && (
           <p className="t-sub text-text-2">
@@ -394,36 +482,10 @@ function PlanCard({
         )}
         <HeroPhotos plan={plan} />
         {readiness && <p className="mt-3 t-body">{readinessText(readiness)}</p>}
-        {onEasy && (
-          <Button large rounded clear className={PLAIN} onClick={onEasy}>
-            {easy ? "Tập như bình thường" : "Tập nhẹ hơn"}
-          </Button>
-        )}
-        <Button large rounded className="mt-4" onClick={onStart} disabled={status === "busy"}>
-          Bắt đầu
-        </Button>
         {typeof status === "object" && (
           <p role="alert" className="mt-3 text-center t-sub">
             {status.error}
           </p>
-        )}
-        {onToggle &&
-          (short ? (
-            <NormalSessionButton onClick={onToggle} />
-          ) : (
-            <Button large rounded clear className={PLAIN} onClick={onToggle}>
-              Bận? Buổi ngắn 25 phút
-            </Button>
-          ))}
-        <button
-          type="button"
-          className="press-dim mt-1 block min-h-11 w-full py-2 text-center t-body text-ink"
-          onClick={() => setWhyOpen(true)}
-        >
-          Cách Forge chọn buổi tập này
-        </button>
-        {savedAt !== null && (
-          <p className="text-center t-foot text-text-2">{`Kế hoạch đã lưu lúc ${HH_MM.format(savedAt)}`}</p>
         )}
       </HeroCard>
       {whyOpen && (

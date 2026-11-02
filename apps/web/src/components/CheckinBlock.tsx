@@ -103,8 +103,10 @@ export function CheckinBlock() {
       <Section id="calo-tuan-title" title="Calo tuần này" footer="Mỗi thứ Hai Forge xem lại.">
         <div className="mx-[var(--margin)] space-y-2 rounded-3xl bg-card p-4 t-sub">
           <p>
-            <span className="t-metric-xl">{shown(numberVi(targetKcal), hidden)}</span>
-            <span className="ml-1 t-head text-text-2">kcal mỗi ngày</span>
+            <span className="t-metric-xl text-nutrition-text">
+              {shown(numberVi(targetKcal), hidden)}
+            </span>
+            <span className="ml-1 t-head text-nutrition-text">kcal mỗi ngày</span>
           </p>
           {weekChange &&
             (weekChange.undone ? (

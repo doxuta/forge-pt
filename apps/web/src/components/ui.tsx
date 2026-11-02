@@ -241,7 +241,8 @@ export function FieldRow({
 
 /**
  * One navigation row in a card of its own (a chevron at the right): "Tìm hiểu thêm …" and the like.
- * `sheet` puts the card on the sheet's own card colour. Text colour, never the tint.
+ * `sheet` puts the card on the sheet's own card colour. In the tint, as everything to tap (the
+ * owner found the label-coloured rows faint and hard to tell from text).
  */
 export function LinkRow({
   sheet = false,
@@ -252,7 +253,7 @@ export function LinkRow({
   return (
     <div className={`rows ${sheet ? "bg-sheet-card!" : ""} ${className}`}>
       <div>
-        <button type="button" className="row min-h-11" {...rest}>
+        <button type="button" className="row min-h-11 text-ink" {...rest}>
           <span className="min-w-0 flex-1">{children}</span>
           <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
         </button>

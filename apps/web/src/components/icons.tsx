@@ -319,6 +319,23 @@ export const MicIcon = (p: IconProps) => (
     <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />
   </Svg>
 );
+/** Solid glyphs, as SF Symbols' .fill: the session card's mark and its play button. */
+export const DumbbellFillIcon = (p: IconProps) => (
+  <Solid {...p}>
+    <rect x="0.75" y="8.25" width="3.25" height="7.5" rx="1.4" />
+    <rect x="4.5" y="5" width="4" height="14" rx="1.6" />
+    <rect x="8" y="10.5" width="8" height="3" rx="1" />
+    <rect x="15.5" y="5" width="4" height="14" rx="1.6" />
+    <rect x="20" y="8.25" width="3.25" height="7.5" rx="1.4" />
+  </Solid>
+);
+
+export const PlayFillIcon = (p: IconProps) => (
+  <Solid {...p}>
+    <path d="M7.5 4.9v14.2a1.1 1.1 0 0 0 1.68.93l11.2-7.1a1.1 1.1 0 0 0 0-1.86l-11.2-7.1A1.1 1.1 0 0 0 7.5 4.9Z" />
+  </Solid>
+);
+
 export const MoonIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6Z" />

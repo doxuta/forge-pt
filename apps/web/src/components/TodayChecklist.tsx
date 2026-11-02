@@ -22,11 +22,11 @@ import { Section } from "./ui.tsx";
 type Kind = "weigh" | "sleep" | "train" | "sick" | "protein" | "kcal";
 type Item = { kind: Kind; label: string; detail?: string; state: "done" | "todo" | "rest" };
 
-// Literal class names, so Tailwind finds them: each row's glyph in its group's hue, as Fitness
-// marks its categories (sleep takes the teal of the settings tiles).
+// Literal class names, so Tailwind finds them: each row's glyph in its metric's own colour, the same
+// on every screen (the colour standard in styles.css).
 const GLYPH: Record<Kind, [Icon: typeof ScaleIcon, colour: string]> = {
   weigh: [ScaleIcon, "text-body"],
-  sleep: [MoonIcon, "text-tile-teal"],
+  sleep: [MoonIcon, "text-sleep"],
   train: [DumbbellIcon, "text-training"],
   sick: [BandaidsIcon, "text-text-2"],
   protein: [MealIcon, "text-protein"],

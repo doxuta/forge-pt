@@ -7,6 +7,10 @@ import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
 
+/** The average weight line, whose figure sits in its own coloured span. */
+const averageLine = (text: string) => (_: string, el: Element | null) =>
+  el?.tagName === "SPAN" && el.textContent === text;
+
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
 
 // One weigh-in a day from 2026-10-01, sliding down 0.1 kg a day.
@@ -146,7 +150,7 @@ it("draws the weight trend with a projection band and no date promise", async ()
   expect(within(weight).getByText("Lần cân gần nhất · 21/10")).toBeInTheDocument();
   expect(within(weight).getByText("90", { selector: ".t-metric-xl" })).toBeInTheDocument();
   expect(within(weight).getByText("Chưa tính vào trung bình.")).toBeInTheDocument();
-  expect(within(weight).getByText("Cân nặng trung bình 78,7 kg")).toBeInTheDocument();
+  expect(within(weight).getByText(averageLine("Cân nặng trung bình 78,7 kg"))).toBeInTheDocument();
   expect(within(weight).getByText("đang giảm 0,47 kg mỗi tuần")).toBeInTheDocument();
   expect(
     within(weight).getByText(
@@ -176,7 +180,7 @@ it("draws the weight trend with a projection band and no date promise", async ()
 
 it("says the average is flat and why there is no 8-week guess, in plain words", async () => {
   openProgress({ ...FULL, rateKgPerWeek: 0, projection: null });
-  expect(await screen.findByText("Cân nặng trung bình 78,7 kg")).toBeInTheDocument();
+  expect(await screen.findByText(averageLine("Cân nặng trung bình 78,7 kg"))).toBeInTheDocument();
   expect(screen.getByText("gần như không đổi")).toBeInTheDocument();
   expect(
     screen.getByText(
@@ -219,7 +223,7 @@ it("starts the chart where a confirmed jump restarts the average", async () => {
   const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
   // The weeks before the jump are another regime: no line for them, and no 70 kg on the axis.
   expect(chart.querySelectorAll("polyline")).toHaveLength(1);
-  expect(screen.getByText("Cân nặng trung bình 56 kg")).toBeInTheDocument();
+  expect(screen.getByText(averageLine("Cân nặng trung bình 56 kg"))).toBeInTheDocument();
   // The new stretch shows even as a single point: a ringed marker, labelled.
   expect(chart.querySelectorAll("[data-restart]")).toHaveLength(1);
   expect(within(chart).getByText("Tính lại từ 56 kg")).toBeInTheDocument();
@@ -254,7 +258,7 @@ it("draws a lone restart point as a marker, with dates under the chart", async (
 
 it("shows the average without a rate while the 14-day rate is unknown", async () => {
   openProgress({ ...FULL, rateKgPerWeek: null });
-  expect(await screen.findByText("Cân nặng trung bình 78,7 kg")).toBeInTheDocument();
+  expect(await screen.findByText(averageLine("Cân nặng trung bình 78,7 kg"))).toBeInTheDocument();
   expect(within(region("Cân nặng")).queryByText(/mỗi tuần|không đổi/)).toBeNull();
 });
 

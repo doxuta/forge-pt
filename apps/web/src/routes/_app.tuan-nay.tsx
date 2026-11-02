@@ -67,12 +67,22 @@ const sets = (x: number) => formatNumberVi(Math.round(x));
  */
 function SessionRow({ s, weekStart }: { s: WeekSession; weekStart: string }) {
   const day = s.day ? WEEKDAY_VI[daysBetween(weekStart, s.day)] : "";
+  // The minutes in the training hue, as every training figure (the colour standard in styles.css).
+  const minutes = <span className="font-semibold text-training-text">{`${s.minutes} phút`}</span>;
   const status =
-    s.status === "done"
-      ? `Đã tập ${day} · ${s.minutes} phút`
-      : s.status === "abandoned"
-        ? `Đã dừng ${day}`
-        : `Sắp tới · khoảng ${s.minutes} phút`;
+    s.status === "done" ? (
+      <>
+        {`Đã tập ${day} · `}
+        {minutes}
+      </>
+    ) : s.status === "abandoned" ? (
+      `Đã dừng ${day}`
+    ) : (
+      <>
+        {"Sắp tới · khoảng "}
+        {minutes}
+      </>
+    );
   const body = (
     <>
       {s.status === "done" ? (
@@ -110,7 +120,8 @@ function VolumeRow({ v, scale }: { v: WeekOverview["volume"][number]; scale: num
       <p className="flex items-baseline justify-between gap-2 t-sub">
         <span>{`${MUSCLE_VI[v.muscle].charAt(0).toUpperCase()}${MUSCLE_VI[v.muscle].slice(1)}`}</span>
         <span className="text-text-2 num">
-          {`${sets(total)} hiệp (đã tập ${sets(v.done)})`}
+          <span className="font-semibold text-training-text">{`${sets(total)} hiệp`}</span>
+          {` (đã tập ${sets(v.done)})`}
           {v.min !== null && v.max !== null && ` · nên ${v.min}–${v.max}`}
         </span>
       </p>
