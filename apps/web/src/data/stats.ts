@@ -14,6 +14,8 @@ export type Stats = WeekStreak & {
   habit: HabitStatus | null;
   /** This week, Monday first: minutes of finished sessions and sports started that day. */
   days: Array<{ day: string; minutes: number }>;
+  /** A measuring day; missing from a copy saved before it existed. */
+  measureDue?: boolean;
 };
 
 const SAVED = "stats";

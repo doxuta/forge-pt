@@ -1,12 +1,14 @@
-import { imagesFor } from "@forge/content";
+import { dueText, girthChange, girthDetail, imagesFor, SITE_HOW_VI, SITE_VI } from "@forge/content";
 import {
   addDays,
   type BmiBand,
   type CheckMark,
   daysBetween,
+  ddmm,
   E1RM_GAIN_PCT_4W,
   type FoodDay,
   formatNumberVi,
+  type GirthReading,
   INTAKE_BAND,
   INTAKE_MIN_DAYS,
   intakeMark,
@@ -18,23 +20,23 @@ import {
   SLEEP_MIN_NIGHTS,
   SLEEP_OK_MINUTES,
   STEPS_DROP,
-  WAIST,
   type WeekCheck,
 } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { EyeIcon, EyeOffIcon } from "../components/icons.tsx";
+import { ChevronRightIcon, EyeIcon, EyeOffIcon } from "../components/icons.tsx";
 import { LineChart } from "../components/LineChart.tsx";
+import { ModalSheet, SheetTitle } from "../components/ModalSheet.tsx";
 import { hoursVi } from "../components/SleepSheet.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { ActionRow, GlassButton, LinkRow, Panel, Section } from "../components/ui.tsx";
-import { ddmm, WaistSheet } from "../components/WaistSheet.tsx";
 import { averageNote, rateWords } from "../components/WeightCard.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
+import { type BodyView, bodyQueryOptions } from "../data/body.ts";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
-import { useHiddenNumbers } from "../lib/hideNumbers.ts";
+import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
 
@@ -80,7 +82,6 @@ function Progress() {
   const { data, isError, error } = useQuery(progressQueryOptions);
   const [hidden, toggleHidden] = useHiddenNumbers();
   const [why, setWhy] = useState<Reason[] | null>(null);
-  const [measuring, setMeasuring] = useState(false);
 
   return (
     <TabPage
@@ -138,10 +139,8 @@ function Progress() {
                 Tìm hiểu thêm về BMI và vòng eo
               </LinkRow>
             )}
-            <ActionRow className="mt-3" onClick={() => setMeasuring(true)}>
-              Đo vòng eo
-            </ActionRow>
           </Section>
+          <Girths />
           {/* Strength numbers are not body numbers, so "Ẩn số" leaves them shown. */}
           <Section id="tien-do-suc-manh" title="Sức mạnh">
             <div className={CARD}>
@@ -175,7 +174,6 @@ function Progress() {
       ) : (
         <Panel role="status">Đang tải…</Panel>
       )}
-      {measuring && <WaistSheet onClose={() => setMeasuring(false)} />}
       {why && <WhySheet reasons={why} onClose={() => setWhy(null)} />}
     </TabPage>
   );
@@ -396,30 +394,117 @@ function BodyGauges({ data }: { data: ProgressView }) {
 
 function WaistBody({ data }: { data: ProgressView }) {
   const { waistCm, waistDay } = data.body;
-  const { waist } = data;
-  const first = waist[0];
-  const due = waistDay === null || daysBetween(waistDay, localDate(new Date())) >= WAIST.remindDays;
+  if (waistCm === null) return null;
   return (
-    <div className="mt-3 space-y-1 t-sub">
-      {waistCm !== null && (
-        <p>
-          {`Vòng eo ${formatNumberVi(waistCm)} cm (${waistDay === null ? "lúc bắt đầu" : `đo ngày ${ddmm(waistDay)}`})`}
+    <p className="mt-3 t-sub">
+      {`Vòng eo ${formatNumberVi(waistCm)} cm (${waistDay === null ? "lúc bắt đầu" : `đo ngày ${ddmm(waistDay)}`})`}
+    </p>
+  );
+}
+
+/**
+ * "Số đo": each site's latest value and its change over 4 weeks in words; a tap opens its history.
+ * Sites never measured stay listed, so the list says what is left to measure.
+ */
+function Girths() {
+  const { data, isError } = useQuery(bodyQueryOptions);
+  const [hidden] = useHiddenNumbers();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState<GirthReading | null>(null);
+  return (
+    <Section id="tien-do-so-do" title="Số đo">
+      {data?.due && (
+        <p className="mb-2 px-[calc(var(--margin)+16px)] t-sub">{dueText(data.cadenceDays)}</p>
+      )}
+      {data ? (
+        <div className="rows">
+          {data.readings.map((r) => {
+            const inner = (
+              <>
+                <span className="min-w-0 flex-1">
+                  <span className="block">{SITE_VI[r.site]}</span>
+                  <span className="block t-foot text-text-2">{girthChange(r, hidden)}</span>
+                </span>
+                {r.last && (
+                  <span className="shrink-0 text-text-2">{`${shown(formatNumberVi(r.last.cm), hidden)} cm`}</span>
+                )}
+              </>
+            );
+            return (
+              <div key={r.site}>
+                {r.last ? (
+                  <button type="button" className="row" onClick={() => setOpen(r)}>
+                    {inner}
+                    <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
+                  </button>
+                ) : (
+                  <div className="row">{inner}</div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="px-[calc(var(--margin)+16px)] t-sub text-text-2" role="status">
+          {isError ? "Không tải được số đo." : "Đang tải…"}
         </p>
       )}
-      {due && <p className="text-text-2">Đã đến lúc đo lại vòng eo.</p>}
-      {first && waist.length >= 2 && (
-        <LineChart
-          label="Biểu đồ vòng eo"
-          tone="weight"
-          line={waist.map((w) => ({ x: daysBetween(first.day, w.day), y: w.cm }))}
-          dots={waist.map((w) => ({ x: daysBetween(first.day, w.day), y: w.cm }))}
-          yLabels={[
-            `${formatNumberVi(Math.min(...waist.map((w) => w.cm)))} cm`,
-            `${formatNumberVi(Math.max(...waist.map((w) => w.cm)))} cm`,
-          ]}
-        />
+      <ActionRow className="mt-3" onClick={() => void navigate({ to: "/so-do" })}>
+        Nhập số đo
+      </ActionRow>
+      {open && data && (
+        <GirthSheet reading={open} body={data} hidden={hidden} onClose={() => setOpen(null)} />
       )}
-    </div>
+    </Section>
+  );
+}
+
+/** One site: the change in full, every session as a chart, and how to measure it. */
+function GirthSheet({
+  reading,
+  body,
+  hidden,
+  onClose,
+}: {
+  reading: GirthReading;
+  body: BodyView;
+  hidden: boolean;
+  onClose: () => void;
+}) {
+  const name = SITE_VI[reading.site];
+  const logs = body.series[reading.site];
+  const first = logs[0];
+  const lastLog = logs.at(-1);
+  const x = (day: string) => (first ? daysBetween(first.day, day) : 0);
+  const points = logs.map((l) => ({ x: x(l.day), y: l.cm }));
+  const cms = logs.map((l) => l.cm);
+  return (
+    <ModalSheet label={name} onClose={onClose}>
+      <div className="max-h-[85vh] overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
+        <SheetTitle onClose={onClose}>{name}</SheetTitle>
+        <p className="px-4 pt-4 t-body">{girthDetail(reading, hidden)}</p>
+        {!hidden && first && lastLog && logs.length >= 2 && (
+          <div className="mx-4 mt-4 rounded-3xl bg-sheet-card p-4">
+            <LineChart
+              label={`Biểu đồ ${name}`}
+              tone="weight"
+              line={points}
+              dots={points}
+              yLabels={[
+                `${formatNumberVi(Math.min(...cms))} cm`,
+                `${formatNumberVi(Math.max(...cms))} cm`,
+              ]}
+              xTicks={[...new Set([first.day, lastLog.day])].map((day) => ({
+                x: x(day),
+                label: ddmm(day),
+              }))}
+            />
+            <p className="mt-1 t-foot text-text-2">{`${logs.length} lần đo`}</p>
+          </div>
+        )}
+        <p className="px-4 pt-4 t-foot text-text-2">{SITE_HOW_VI[reading.site]}</p>
+      </div>
+    </ModalSheet>
   );
 }
 

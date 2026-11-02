@@ -1,10 +1,9 @@
-import { addDays, type DayFlagKind, localDate, type TodayTargets } from "@forge/engine";
+import { addDays, type DayFlagKind, ddmm, localDate, type TodayTargets } from "@forge/engine";
 import { useQueryClient } from "@tanstack/react-query";
 import { Block, Button } from "konsta/react";
 import { useState } from "react";
 import { failureText, putJson } from "../lib/api.ts";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
-import { ddmm } from "./WaistSheet.tsx";
 
 export const FLAG_WORD: Record<DayFlagKind, string> = {
   sick: "Ốm",

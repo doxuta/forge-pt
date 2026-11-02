@@ -186,6 +186,7 @@ describe("GET /api/stats", () => {
       ],
       habit: expect.objectContaining({ missState: expect.any(String) }),
       days: expect.any(Array),
+      measureDue: true,
     });
   });
 
@@ -203,6 +204,7 @@ describe("GET /api/stats", () => {
       lastWeeks: expect.any(Array),
       habit: expect.objectContaining({ missState: expect.any(String) }),
       days: expect.any(Array),
+      measureDue: true,
     });
   });
 

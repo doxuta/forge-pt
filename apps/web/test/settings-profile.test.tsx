@@ -1,8 +1,11 @@
+import { readGirths, SITES } from "@forge/engine";
 import { onlineManager } from "@tanstack/react-query";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { START_WEIGHT_NOTE } from "../src/components/settings/ProfileFields.tsx";
+import type { BodyView } from "../src/data/body.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -22,6 +25,7 @@ const PROFILE = {
   minutesPerSession: 60,
   preferredTime: "18:30",
   gymHasAc: true,
+  measureCadenceDays: 7,
   updatedAt: "2026-10-28T00:00:00.000Z",
 };
 // Only what Hồ sơ reads from today's targets.
@@ -46,9 +50,23 @@ function signIn() {
   localStorage.setItem("forge.hasProfile.u1", "1");
 }
 
+const girths = Object.fromEntries(SITES.map((s) => [s, []])) as unknown as BodyView["series"];
+girths.chest = [{ day: "2026-11-20", cm: 92.3 }];
+girths.waist = [{ day: "2026-11-27", cm: 78 }];
+girths.arm = [{ day: "2026-11-27", cm: 33.2 }];
+const BODY: BodyView = {
+  today: "2026-11-29",
+  cadenceDays: 7,
+  due: false,
+  lastDay: "2026-11-27",
+  series: girths,
+  readings: readGirths(girths),
+};
+
 /** PUT /api/profile echoes its body, as the API does. */
 function mockSettings(targets: [number, unknown] = [200, TARGETS], profile = PROFILE) {
   return mockFetch({
+    "/api/body": [200, BODY],
     "/api/me": [200, { user: OWNER }],
     "/api/profile": (init) =>
       init?.method === "PUT"
@@ -316,4 +334,46 @@ it("keeps Lưu in the page, and says why it is off", async () => {
   expect(screen.getByRole("status")).toHaveTextContent(
     "Chọn ít nhất một dụng cụ ở Phòng tập để lưu.",
   );
+});
+
+it("shows the last tape measurements under the weigh-ins and goes to the measuring page", async () => {
+  signIn();
+  mockSettings();
+  const { router } = renderAt("/cai-dat#ho-so");
+  const section = within(
+    (await screen.findByRole("region", { name: "Số đo cơ thể" }, SLOW)) as HTMLElement,
+  );
+  expect(await section.findByText("27/11")).toBeInTheDocument();
+  expect(section.getByText("Ngực 92,3 · Eo 78 · Bắp tay 33,2")).toBeInTheDocument();
+  fireEvent.click(section.getByRole("button", { name: "Nhập số đo" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/so-do"));
+});
+
+it("keeps only the day of the last measurements under Ẩn số", async () => {
+  signIn();
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  mockSettings();
+  renderAt("/cai-dat#ho-so");
+  const section = (await screen.findByRole(
+    "region",
+    { name: "Số đo cơ thể" },
+    SLOW,
+  )) as HTMLElement;
+  expect(await within(section).findByText("27/11")).toBeInTheDocument();
+  expect(section.textContent?.replace("27/11", "")).not.toMatch(/\d/);
+});
+
+it("asks for the tape every 3 days once chosen, with the rest of Hồ sơ", async () => {
+  signIn();
+  const fetchMock = mockSettings();
+  renderAt("/cai-dat#ho-so");
+  const hoSo = await profileSection();
+  const cadence = within(hoSo.getByRole("group", { name: "Nhắc đo số đo" }));
+  expect(cadence.getByRole("radio", { name: "Mỗi tuần" })).toBeChecked();
+  fireEvent.click(cadence.getByRole("radio", { name: "Mỗi 3 ngày" }));
+  fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+  expect(await screen.findByText("Đã lưu.", {}, SLOW)).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toEqual([
+    { ...PROFILE, measureCadenceDays: 3 },
+  ]);
 });

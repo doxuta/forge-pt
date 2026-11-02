@@ -15,10 +15,12 @@ import {
   TimerIcon,
   UserIcon,
 } from "../components/icons.tsx";
+import { Choice } from "../components/onboarding/Choice.tsx";
 import { GoalStep } from "../components/onboarding/GoalStep.tsx";
 import { GymStep } from "../components/onboarding/GymStep.tsx";
 import { ScheduleStep } from "../components/onboarding/ScheduleStep.tsx";
 import { IfThenForm } from "../components/settings/IfThenForm.tsx";
+import { MeasureRow } from "../components/settings/MeasureRow.tsx";
 import {
   BIRTH_YEAR_ID,
   type BodyText,
@@ -60,6 +62,12 @@ const PAGES = {
 } as const satisfies Record<string, { title: string; Icon: Icon; tile: TileColour }>;
 type PageId = keyof typeof PAGES;
 export type FormPart = Exclude<PageId, "ke-hoach">;
+
+/** How often Hôm nay and Tiến độ ask for the tape measurements. */
+const CADENCE_OPTIONS = [
+  [7, "Mỗi tuần"],
+  [3, "Mỗi 3 ngày"],
+] as const;
 
 const GOAL_SHORT: Record<Profile["goal"], string> = {
   gain: "Tăng cân",
@@ -293,6 +301,7 @@ function SettingsForm({
     minutesPerSession: profile.minutesPerSession,
     preferredTime: profile.preferredTime,
   });
+  const [cadence, setCadence] = useState<3 | 7>(profile.measureCadenceDays ?? 7);
   const [gym, setGym] = useState<GymValue>({ equipmentIds, gymHasAc: profile.gymHasAc ?? false });
   const [status, setStatus] = useState<Status>("idle");
   const [refused, setRefused] = useState(false);
@@ -338,6 +347,7 @@ function SettingsForm({
         ...goal,
         ...schedule,
         gymHasAc: gym.gymHasAc,
+        measureCadenceDays: cadence,
       });
       if (restartKg !== null) await postJson("/api/weigh-ins", { kg: restartKg, restart: true });
       const savedGym =
@@ -393,7 +403,17 @@ function SettingsForm({
         {/* The page title names the part; the region keeps that name for screen readers. */}
         <section aria-label={PAGES[part].title}>
           {part === "ho-so" && (
-            <ProfileFields value={body} onChange={edit(setBody)} flagEmpty={refused} />
+            <>
+              <ProfileFields value={body} onChange={edit(setBody)} flagEmpty={refused} />
+              <MeasureRow />
+              <Choice
+                legend="Nhắc đo số đo"
+                name="measure-cadence"
+                options={CADENCE_OPTIONS}
+                value={cadence}
+                onChange={edit(setCadence)}
+              />
+            </>
           )}
           {part === "muc-tieu" && (
             // The page title already says "Mục tiêu": the goal group's own legend is for screen readers.

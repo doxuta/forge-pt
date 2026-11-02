@@ -1,11 +1,10 @@
-import { formatNumberVi, freshRestart, type WeighIn } from "@forge/engine";
+import { ddmm, formatNumberVi, freshRestart, type WeighIn } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { ChevronRightIcon, ScaleIcon } from "./icons.tsx";
 import { savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
 import { CardHeader, TILE } from "./ui.tsx";
-import { ddmm } from "./WaistSheet.tsx";
 import { WeighInSheet, weighTitle } from "./WeighInSheet.tsx";
 
 const kgText = (kg: number) => formatNumberVi(Math.round(kg * 10) / 10);

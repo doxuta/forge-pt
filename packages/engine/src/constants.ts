@@ -112,6 +112,33 @@ export const WAIST = {
   confirmDays: 35,
   remindDays: 14,
 } as const; // [Claude] confirmDays covers the 2–4-week cadence the guidance asks for
+/**
+ * Tape-measure sites, in cm: the range accepted, the change worth reporting (MDC95 of two
+ * self-taken readings), the jump from a reading of the last GIRTH_WINDOW.confirmDays that is asked
+ * again before saving, and the gap between two readings that asks for a third. All [Claude] from
+ * the measure research §3.3; wrist and ankle (the owner asked for them) follow the limbs, scaled to
+ * their size. The waist keeps WAIST's range and jump.
+ */
+export const GIRTH = {
+  chest: { minCm: 50, maxCm: 200, mdcCm: 3, confirmCm: 4, thirdCm: 1 },
+  waist: {
+    minCm: WAIST.minCm,
+    maxCm: WAIST.maxCm,
+    mdcCm: 2.5,
+    confirmCm: WAIST.confirmCm,
+    thirdCm: 1,
+  },
+  hip: { minCm: 50, maxCm: 200, mdcCm: 2.5, confirmCm: 3, thirdCm: 1 },
+  arm: { minCm: 15, maxCm: 70, mdcCm: 1, confirmCm: 1.5, thirdCm: 0.5 },
+  forearm: { minCm: 15, maxCm: 60, mdcCm: 1, confirmCm: 1.5, thirdCm: 0.5 },
+  wrist: { minCm: 10, maxCm: 30, mdcCm: 0.5, confirmCm: 1, thirdCm: 0.5 },
+  neck: { minCm: 20, maxCm: 70, mdcCm: 1, confirmCm: 1.5, thirdCm: 0.5 },
+  thigh: { minCm: 25, maxCm: 110, mdcCm: 2, confirmCm: 3, thirdCm: 0.5 },
+  calf: { minCm: 20, maxCm: 80, mdcCm: 1.5, confirmCm: 2, thirdCm: 0.5 },
+  ankle: { minCm: 15, maxCm: 40, mdcCm: 0.5, confirmCm: 1, thirdCm: 0.5 },
+} as const;
+/** Latest window, the gap to the earlier one (both nowDays long), and how far back a jump is checked. */
+export const GIRTH_WINDOW = { nowDays: 14, gapDays: 28, confirmDays: WAIST.confirmDays } as const;
 export const WARNING = {
   fastLossPct: 1.5,
   fastLossLowBmiPct: 1.0, // below ENERGY.lowBmi

@@ -1,4 +1,5 @@
 import { WAIST, WEIGHT } from "./constants.ts";
+import { toConfirm } from "./girth.ts";
 import { addDays, daysBetween } from "./time.ts";
 
 export interface WaistLog {
@@ -27,14 +28,7 @@ export function waistToConfirm(
   cm: number,
   fallbackCm: number | null,
 ): WaistLog | { day: null; cm: number } | null {
-  let prev: WaistLog | undefined;
-  for (const l of logs) if (l.day < day && (!prev || l.day > prev.day)) prev = l;
-  if (prev) {
-    if (daysBetween(prev.day, day) > WAIST.confirmDays) return null;
-    return Math.abs(cm - prev.cm) > WAIST.confirmCm ? prev : null;
-  }
-  if (fallbackCm === null) return null;
-  return Math.abs(cm - fallbackCm) > WAIST.confirmCm ? { day: null, cm: fallbackCm } : null;
+  return toConfirm(logs, day, cm, fallbackCm, WAIST.confirmCm, WAIST.confirmDays);
 }
 
 export type WeighInStatus = "ok" | "confirmed" | "excluded";

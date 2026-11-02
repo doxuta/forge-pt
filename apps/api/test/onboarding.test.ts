@@ -41,7 +41,12 @@ describe("profile", () => {
     expect(await (await u.get("/api/profile")).json()).toEqual({ profile: null });
     const res = await u.put("/api/profile", profile);
     expect(res.status).toBe(200);
-    const saved = { ...profile, userId: u.userId, updatedAt: clock.now.toISOString() };
+    const saved = {
+      ...profile,
+      measureCadenceDays: 7, // not asked at onboarding: weekly
+      userId: u.userId,
+      updatedAt: clock.now.toISOString(),
+    };
     expect(await res.json()).toEqual({ profile: saved });
     expect(await (await u.get("/api/profile")).json()).toEqual({ profile: saved });
 

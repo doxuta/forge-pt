@@ -1,5 +1,6 @@
 import type { ProgressView } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { Actions, ActionsButton, ActionsGroup } from "konsta/react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -10,19 +11,17 @@ import { SportLogSheet } from "./SportLogSheet.tsx";
 import { StepsSheet } from "./StepsSheet.tsx";
 import { savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
 import { GlassButton } from "./ui.tsx";
-import { WaistSheet } from "./WaistSheet.tsx";
 import { WeighInSheet } from "./WeighInSheet.tsx";
 
 /**
  * Hôm nay's one way in for logging: a glass "+" in the top bar opening an action sheet. The meal
  * sheet belongs to Hôm nay (one sheet and one undo note for the whole screen), so it only asks
- * for it; the other three sheets live here.
+ * for it; the weigh-in and sport sheets live here, and the tape measurements have their own page.
  */
 export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
   const [menu, setMenu] = useState(false);
-  const [open, setOpen] = useState<"weigh" | "sleep" | "steps" | "flag" | "sport" | "waist" | null>(
-    null,
-  );
+  const [open, setOpen] = useState<"weigh" | "sleep" | "steps" | "flag" | "sport" | null>(null);
+  const navigate = useNavigate();
   // Today's weigh-in from TargetCard's query (or today's saved copy offline), never fetched from
   // here: TargetCard waits for the profile check before asking a brand-new user's targets.
   const { data } = useQuery({ ...targetsQueryOptions, enabled: false });
@@ -57,7 +56,9 @@ export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
               </ActionsButton>
               <ActionsButton onClick={pick(() => setOpen("sleep"))}>Ghi giấc ngủ</ActionsButton>
               <ActionsButton onClick={pick(() => setOpen("sport"))}>Ghi thể thao</ActionsButton>
-              <ActionsButton onClick={pick(() => setOpen("waist"))}>Đo vòng eo</ActionsButton>
+              <ActionsButton onClick={pick(() => void navigate({ to: "/so-do" }))}>
+                Nhập số đo
+              </ActionsButton>
               <ActionsButton onClick={pick(() => setOpen("steps"))}>Ghi bước chân</ActionsButton>
               <ActionsButton onClick={pick(() => setOpen("flag"))}>
                 {flag ? `Hôm nay: ${FLAG_WORD[flag]}` : "Ngày ốm hoặc đi xa"}
@@ -70,7 +71,6 @@ export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
           {open === "weigh" && <WeighInSheet today={weighIn} onClose={close} />}
           {open === "sleep" && <SleepSheet last={sleep} onClose={close} />}
           {open === "sport" && <SportLogSheet onClose={close} />}
-          {open === "waist" && <WaistSheet onClose={close} />}
           {open === "steps" && <StepsSheet onClose={close} />}
           {open === "flag" && <DayFlagSheet flags={flags} onClose={close} />}
         </>,

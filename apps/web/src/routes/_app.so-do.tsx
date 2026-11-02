@@ -1,0 +1,283 @@
+import {
+  jumpText,
+  MEASURE_LEAD,
+  rangeText,
+  repeatText,
+  SITE_EXAMPLE,
+  SITE_HOW_VI,
+  SITE_VI,
+} from "@forge/content";
+import { ddmm, formatNumberVi, GIRTH, needsThird, parseKg, SITES, type Site } from "@forge/engine";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Button, List } from "konsta/react";
+import { type FormEvent, useState } from "react";
+import { CheckIcon } from "../components/icons.tsx";
+import { TabPage } from "../components/TabPage.tsx";
+import { FieldRow, GlassButton } from "../components/ui.tsx";
+import { bodyQueryOptions, type MeasureResult } from "../data/body.ts";
+import { failureText, postJson } from "../lib/api.ts";
+import { useHiddenNumbers } from "../lib/hideNumbers.ts";
+import { useOnline } from "../lib/online.ts";
+
+export const Route = createFileRoute("/_app/so-do")({ component: MeasurePage });
+
+type Texts = [string, string, string];
+type Outcome =
+  | { kind: "saved" }
+  | { kind: "jump"; previous: { day: string | null; cm: number } }
+  | { kind: "repeat" };
+type Entry = { site: Site; readings: number[]; confirm?: true };
+
+const EMPTY: Texts = ["", "", ""];
+const blank = () => Object.fromEntries(SITES.map((s) => [s, EMPTY])) as Record<Site, Texts>;
+
+/** A reading as typed ("33,5" or "33.5"), or null outside the site's range. */
+const parseGirth = (site: Site, text: string) => {
+  const cm = parseKg(text);
+  return cm !== null && cm >= GIRTH[site].minCm && cm <= GIRTH[site].maxCm ? cm : null;
+};
+
+/**
+ * What a site's fields hold: nothing, a number out of range, two readings waiting for a third,
+ * or readings ready to send.
+ */
+function readSite(site: Site, texts: Texts) {
+  const typed = texts.filter((t) => t.trim() !== "");
+  const readings = typed.map((t) => parseGirth(site, t));
+  if (readings.length === 0) return { state: "empty" } as const;
+  if (readings.some((r) => r === null)) return { state: "bad" } as const;
+  const ok = readings as number[];
+  const pair = [texts[0], texts[1]].map((t) => parseGirth(site, t));
+  const third = pair[0] != null && pair[1] != null && needsThird(site, pair as number[]);
+  if (third && texts[2].trim() === "") return { state: "third", pair: pair as number[] } as const;
+  return { state: "ready", readings: ok, third } as const;
+}
+
+/**
+ * Cài đặt › Hồ sơ › Nhập số đo: all ten sites on one page, each with how to measure it and two
+ * readings (a third when they disagree). Any of them can be left empty; ✓ saves the rest.
+ */
+function MeasurePage() {
+  const online = useOnline();
+  const [hidden] = useHiddenNumbers();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const body = useQuery(bodyQueryOptions).data;
+  const [texts, setTexts] = useState(blank);
+  // A field's range message waits for blur, so typing "3" on the way to "33" stays quiet.
+  const [left, setLeft] = useState<Set<string>>(() => new Set());
+  const [outcome, setOutcome] = useState<Partial<Record<Site, Outcome>>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const read = (site: Site) =>
+    outcome[site]?.kind === "saved" ? ({ state: "empty" } as const) : readSite(site, texts[site]);
+  const states = SITES.map((site) => ({ site, ...read(site) }));
+  const ready = states.flatMap((s) =>
+    s.state === "ready" && outcome[s.site]?.kind !== "jump"
+      ? [{ site: s.site, readings: s.readings }]
+      : [],
+  );
+  const blocked = states.some((s) => s.state === "bad" || s.state === "third");
+  const canSave = online && !busy && ready.length > 0 && !blocked;
+
+  async function send(entries: Entry[]) {
+    setBusy(true);
+    setError(null);
+    let results: MeasureResult[];
+    try {
+      ({ results } = await postJson<{ results: MeasureResult[] }>("/api/measurements", {
+        entries,
+      }));
+    } catch (err) {
+      setError(failureText(err, "Chưa lưu được số đo."));
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
+    const next = { ...outcome };
+    for (const r of results)
+      next[r.site] = r.saved
+        ? { kind: "saved" }
+        : r.reason === "jump"
+          ? { kind: "jump", previous: r.previous }
+          : { kind: "repeat" };
+    setOutcome(next);
+    // The waist can flip the "lean" flag, so today's targets move too.
+    for (const key of ["body", "progress", "stats", "targets"])
+      void queryClient.invalidateQueries({ queryKey: [key] });
+    // Done once every site typed is saved.
+    const pending = SITES.some(
+      (s) => next[s]?.kind !== "saved" && texts[s].some((t) => t.trim() !== ""),
+    );
+    if (!pending) void navigate({ to: "/tien-do", replace: true });
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setLeft(new Set(SITES.flatMap((s) => [0, 1, 2].map((i) => `${s}-${i}`))));
+    if (canSave) void send(ready);
+  }
+
+  const edit = (site: Site, i: number, value: string) => {
+    setTexts((t) => ({ ...t, [site]: t[site].map((x, j) => (j === i ? value : x)) as Texts }));
+    // A new number takes back the question about the old one.
+    setOutcome((o) => ({ ...o, [site]: undefined }));
+  };
+
+  return (
+    <TabPage
+      title="Nhập số đo"
+      back
+      save={
+        <GlassButton
+          prominent
+          type="submit"
+          form="measure-form"
+          aria-label="Lưu số đo"
+          disabled={!canSave}
+        >
+          <CheckIcon />
+        </GlassButton>
+      }
+    >
+      <p className="px-[calc(var(--margin)+16px)] pt-2 t-sub text-text-2">{MEASURE_LEAD}</p>
+      <form id="measure-form" onSubmit={onSubmit} noValidate>
+        {states.map((s) => {
+          const { site } = s;
+          const done = outcome[site];
+          const last = body?.series[site].at(-1);
+          const showThird = s.state === "third" || (s.state === "ready" && s.third);
+          const titleId = `${site}-title`;
+          return (
+            <section key={site} aria-labelledby={titleId}>
+              <h2 id={titleId} className="px-[calc(var(--margin)+16px)] pt-8 t-head text-text-2">
+                {SITE_VI[site]}
+              </h2>
+              <p className="mt-1 px-[calc(var(--margin)+16px)] t-foot text-text-2">
+                {SITE_HOW_VI[site]}
+              </p>
+              {done?.kind === "saved" ? (
+                <p className="mt-2 px-[calc(var(--margin)+16px)] t-sub">Đã lưu.</p>
+              ) : (
+                <>
+                  <List strong inset className="mt-2 mb-0!">
+                    {(showThird ? [0, 1, 2] : [0, 1]).map((i) => (
+                      <FieldRow
+                        key={i}
+                        id={`${site}-${i}`}
+                        label={`Lần ${i + 1} (cm)`}
+                        placeholder={formatNumberVi(SITE_EXAMPLE[site])}
+                        type="text"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        value={texts[site][i]}
+                        onBlur={() => setLeft((l) => new Set(l).add(`${site}-${i}`))}
+                        onChange={(e) => edit(site, i, e.target.value)}
+                      />
+                    ))}
+                  </List>
+                  <SiteNote
+                    site={site}
+                    badRange={[0, 1, 2].some(
+                      (i) =>
+                        left.has(`${site}-${i}`) &&
+                        texts[site][i].trim() !== "" &&
+                        parseGirth(site, texts[site][i]) === null,
+                    )}
+                    third={s.state === "third" ? s.pair : null}
+                    outcome={done}
+                    hidden={hidden}
+                    last={last}
+                    busy={busy}
+                    readings={s.state === "ready" ? s.readings : null}
+                    onConfirm={(readings) => void send([{ site, readings, confirm: true }])}
+                    onAgain={() => {
+                      setTexts((t) => ({ ...t, [site]: EMPTY }));
+                      setOutcome((o) => ({ ...o, [site]: undefined }));
+                    }}
+                  />
+                </>
+              )}
+            </section>
+          );
+        })}
+        <div className="mt-6 space-y-2 px-[calc(var(--margin)+16px)] t-foot text-text-2">
+          {!online && <p>Cần mạng để lưu số đo.</p>}
+          {error && <p role="alert">{error}</p>}
+          {body && (
+            <p>{`Forge nhắc đo ${body.cadenceDays === 7 ? "mỗi tuần" : "mỗi 3 ngày"}; đổi ở Cài đặt › Hồ sơ.`}</p>
+          )}
+        </div>
+      </form>
+    </TabPage>
+  );
+}
+
+/** Under a site's fields: what is wrong with them, the question about a jump, the last reading. */
+function SiteNote({
+  site,
+  badRange,
+  third,
+  outcome,
+  hidden,
+  last,
+  busy,
+  readings,
+  onConfirm,
+  onAgain,
+}: {
+  site: Site;
+  /** A field left with a number out of the site's range. */
+  badRange: boolean;
+  /** Two readings waiting for a third. */
+  third: number[] | null;
+  outcome: Outcome | undefined;
+  hidden: boolean;
+  last: { day: string; cm: number } | undefined;
+  busy: boolean;
+  readings: number[] | null;
+  onConfirm: (readings: number[]) => void;
+  onAgain: () => void;
+}) {
+  return (
+    <div className="mt-2 space-y-2 px-[calc(var(--margin)+16px)] t-foot text-text-2">
+      {badRange && (
+        <p role="alert" className="text-text">
+          {rangeText(site)}
+        </p>
+      )}
+      {third && <p className="text-text">{repeatText(site, third)}</p>}
+      {outcome?.kind === "repeat" && readings && (
+        <p className="text-text">{repeatText(site, readings)}</p>
+      )}
+      {outcome?.kind === "jump" && readings && (
+        <div className="space-y-2">
+          <p className="t-sub text-text">{jumpText(site, outcome.previous, hidden)}</p>
+          <div className="flex gap-3">
+            <Button
+              rounded
+              type="button"
+              className="min-h-11"
+              disabled={busy}
+              onClick={() => onConfirm(readings)}
+            >
+              Đúng, lưu số này
+            </Button>
+            <Button rounded clear type="button" className="min-h-11" onClick={onAgain}>
+              Đo lại
+            </Button>
+          </div>
+        </div>
+      )}
+      {last && (
+        <p>
+          {hidden
+            ? `Lần trước ${ddmm(last.day)}`
+            : `Lần trước ${formatNumberVi(last.cm)} cm · ${ddmm(last.day)}`}
+        </p>
+      )}
+    </div>
+  );
+}

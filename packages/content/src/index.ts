@@ -1,3 +1,4 @@
+export * from "./body-copy.ts";
 export * from "./equipment.ts";
 export * from "./evidence.ts";
 export * from "./exercises.ts";

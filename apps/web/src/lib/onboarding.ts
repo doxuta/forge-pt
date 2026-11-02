@@ -18,6 +18,8 @@ export type Profile = {
   minutesPerSession: 45 | 60 | 75 | 90;
   preferredTime: string | null;
   gymHasAc: boolean | null;
+  /** How often Forge asks for the tape measurements; missing from a copy saved before it existed. */
+  measureCadenceDays?: 3 | 7;
 };
 
 export type GoalValue = Pick<Profile, "goal" | "ratePctPerWeek">;

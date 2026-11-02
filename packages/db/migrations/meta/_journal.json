@@ -85,6 +85,13 @@
       "when": 1793349945544,
       "tag": "0011_steps_day_flags",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1793624789935,
+      "tag": "0012_body_measurements",
+      "breakpoints": true
     }
   ]
 }

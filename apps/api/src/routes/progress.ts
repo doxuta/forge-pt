@@ -29,6 +29,7 @@ import {
   latestWaist,
   localDate,
   localMidnight,
+  measureDue,
   type ProgressLift,
   type ProgressView,
   projectionBand,
@@ -51,6 +52,7 @@ import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { loadTargets, targetsOn } from "../nutrition/targets.ts";
 import { loadEngineInputs } from "../training/assemble.ts";
 import { loadHabit } from "../training/habit.ts";
+import { lastMeasureDay } from "./body.ts";
 
 const WINDOW_DAYS = 84;
 /** "Ăn từng ngày": two weeks, today included. */
@@ -113,6 +115,8 @@ export type Stats = WeekStreak & {
   habit: HabitStatus | null;
   /** This week, Monday to Sunday: minutes of finished sessions and sports started that day. */
   days: Array<{ day: string; minutes: number }>;
+  /** No tape measurement within the cadence chosen in the profile. */
+  measureDue: boolean;
 };
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
@@ -369,9 +373,12 @@ export function progressRoutes(deps: AppDeps) {
       const monday = weekStartLocal(at);
       const weekFrom = localMidnight(monday);
       const weekTo = localMidnight(addDays(monday, 7));
-      const [[profile], [program], done, habit, sports] = await Promise.all([
+      const [[profile], [program], done, habit, sports, lastMeasured] = await Promise.all([
         db
-          .select({ daysPerWeek: profiles.daysPerWeek })
+          .select({
+            daysPerWeek: profiles.daysPerWeek,
+            cadenceDays: profiles.measureCadenceDays,
+          })
           .from(profiles)
           .where(eq(profiles.userId, userId)),
         db
@@ -396,6 +403,7 @@ export function progressRoutes(deps: AppDeps) {
               lt(sportSessions.startedAt, weekTo),
             ),
           ),
+        lastMeasureDay(db, userId),
       ]);
       if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
       // A program has no days column: its template has one slot per training day.
@@ -432,6 +440,7 @@ export function progressRoutes(deps: AppDeps) {
           const day = addDays(monday, i);
           return { day, minutes: minutes.get(day) ?? 0 };
         }),
+        measureDue: measureDue(lastMeasured, localDate(at), profile.cadenceDays),
       };
       return c.json(stats);
     });
