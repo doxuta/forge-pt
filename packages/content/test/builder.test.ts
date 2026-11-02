@@ -9,6 +9,7 @@ import {
   MINOR_MUSCLES,
   MINOR_VOLUME_BAND,
   type PlannedSession,
+  roundToIncrement,
   TEMPLATES,
   templateForDays,
   VOLUME_BAND,
@@ -499,6 +500,9 @@ it("only builds plans the sync contract accepts, so a session can always start",
       ]),
     },
     { hoursSinceLastSport: 2 },
+    { easy: true },
+    { easy: true, afterIllness: true },
+    { easy: true, moderateOnly: true },
   ];
   let n = 0;
   for (const t of ["ul4", "ulppl5"] as const)
@@ -591,6 +595,91 @@ it("cuts a stalled lift by 10% once, but not in a deload week", () => {
   expect(deload.deload).toBe(true);
   expect(deload.reasons.map((r) => r.ruleId)).toContain("deload.scheduled");
   expect(deload.estimatedMinutes).toBeLessThan(normal.estimatedMinutes);
+});
+
+const perfOf = (exerciseId: string, loadKg: number): LastPerformance => ({
+  ...holdBench(loadKg),
+  sets: holdBench(loadKg).sets.map((x) => ({ ...x, exerciseId })),
+});
+
+/** upper_a with a load on the main lift, one secondary and one accessory, never time-boxed. */
+const easyInput = () => {
+  const plain = buildSession(base({ minutesAvailable: 240 }));
+  const row = plain.exercises.find((e) => e.role === "secondary")!.exerciseId;
+  const side = plain.exercises.find((e) => e.role === "accessory")!.exerciseId;
+  const input = base({
+    minutesAvailable: 240,
+    lastPerformance: new Map([
+      ["barbell-bench-press", holdBench(80)],
+      [row, perfOf(row, 60)],
+      [side, perfOf(side, 10)],
+    ]),
+  });
+  return { input, row, side };
+};
+const exOf = (s: PlannedSession, id: string) => s.exercises.find((e) => e.exerciseId === id)!;
+
+it("READINESS: an easy session lifts 90 %, stops 1 rep earlier and has one set fewer from 3", () => {
+  const { input, row, side } = easyInput();
+  const normal = buildSession(input);
+  const easy = buildSession({ ...input, easy: true });
+  expect(normal.reasons.map((r) => r.ruleId)).not.toContain("time.boxed");
+  expect(easy.exercises.map((e) => e.exerciseId)).toEqual(
+    normal.exercises.map((e) => e.exerciseId),
+  );
+
+  expect(exOf(normal, "barbell-bench-press").sets[0].loadKg).toBe(80);
+  const bench = exOf(easy, "barbell-bench-press");
+  expect(bench.sets[0].loadKg).toBe(70); // 80 x 0.9 = 72, down to the 2.5 kg step
+  // The load it eased from, so the next session goes straight back to it.
+  expect(bench.reasons).toContainEqual({ ruleId: "readiness.easy", params: { from: 80 } });
+  const rowInc = exerciseById(row)!.incrementKg;
+  expect(exOf(easy, row).sets[0].loadKg).toBe(roundToIncrement(60 * 0.9, rowInc, "down"));
+  // Accessories keep their load: a 10 % cut on a small weight is a whole step or more.
+  expect(exOf(easy, side).sets[0].loadKg).toBe(exOf(normal, side).sets[0].loadKg);
+
+  for (const e of normal.exercises) {
+    const n = e.sets.length;
+    const eased = exOf(easy, e.exerciseId);
+    expect(eased.sets, e.exerciseId).toHaveLength(n >= 3 ? n - 1 : n);
+    for (const [i, s] of eased.sets.entries())
+      expect(s.targetRir, e.exerciseId).toBe(
+        e.sets[i].targetRir === null ? null : (e.sets[i].targetRir as number) + 1,
+      );
+  }
+  expect(easy.reasons).toContainEqual({ ruleId: "readiness.easy" });
+  expect(normal.reasons.map((r) => r.ruleId)).not.toContain("readiness.easy");
+  expect(easy.estimatedMinutes).toBeLessThan(normal.estimatedMinutes);
+});
+
+it("READINESS: easy adds nothing to a deload week or a break ramp, which already ease more", () => {
+  const { input } = easyInput();
+  for (const over of [
+    { deloadReason: "deload.scheduled" },
+    { deloadReason: "deload.reactive" },
+    { breakDays: 20 },
+    { breakDays: 40 },
+  ] as const)
+    expect(buildSession({ ...input, ...over, easy: true }), JSON.stringify(over)).toEqual(
+      buildSession({ ...input, ...over }),
+    );
+});
+
+it("READINESS: after a sick day easy only takes a set off, never a second 10 % cut", () => {
+  const { input } = easyInput();
+  const ill = buildSession({ ...input, afterIllness: true });
+  const both = buildSession({ ...input, afterIllness: true, easy: true });
+  for (const e of ill.exercises) {
+    const eased = exOf(both, e.exerciseId);
+    expect(eased.sets[0].loadKg, e.exerciseId).toBe(e.sets[0].loadKg);
+    expect(eased.sets[0].targetRir, e.exerciseId).toBe(e.sets[0].targetRir);
+    expect(eased.sets, e.exerciseId).toHaveLength(
+      e.sets.length >= 3 ? e.sets.length - 1 : e.sets.length,
+    );
+  }
+  expect(exOf(both, "barbell-bench-press").sets[0].loadKg).toBe(70);
+  expect(both.reasons).toContainEqual({ ruleId: "illness.return" });
+  expect(both.reasons).toContainEqual({ ruleId: "readiness.easy" });
 });
 
 it("tags time-boxed sessions and the muscles that lost volume", () => {

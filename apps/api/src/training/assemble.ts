@@ -8,6 +8,7 @@ import {
   screenings,
   sessions,
   setLogs,
+  sleepLogs,
   sportSessions,
   userEquipment,
 } from "@forge/db";
@@ -18,6 +19,7 @@ import {
   daysBetween,
   deloadDue,
   type Exercise,
+  easyApplies,
   hoursBetween,
   isPlannedSession,
   type LastPerformance,
@@ -27,7 +29,9 @@ import {
   nextSlotKey,
   type PlannedSession,
   painFlagsMuscles,
+  type Readiness,
   type Reason,
+  readinessToday,
   type SetLog,
   type StallAction,
   sessionE1rm,
@@ -118,7 +122,10 @@ export async function loadEngineInputs(
   cycleSlotKey: string | null;
   /** Every session of the user, oldest first. */
   sessions: AssembledSession[];
+  /** Why a lighter session is offered today ("Tập nhẹ hơn"); null when nothing is offered. */
+  readiness: Readiness | null;
 }> {
+  const today = localDate(now);
   // ponytail: reads the user's whole history each call; one person trains ~250 sessions a year.
   // Upgrade path: bound the session/log queries to the last ~12 weeks plus the latest per slot.
   const [
@@ -131,6 +138,7 @@ export async function loadEngineInputs(
     logRows,
     sports,
     sickRows,
+    [sleepToday],
   ] = await Promise.all([
     db.select().from(profiles).where(eq(profiles.userId, userId)),
     db
@@ -160,6 +168,11 @@ export async function loadEngineInputs(
       .where(and(eq(dayFlags.userId, userId), eq(dayFlags.kind, "sick")))
       .orderBy(desc(dayFlags.day))
       .limit(1),
+    // Last night: the sleep row of the morning it ended on.
+    db
+      .select({ minutes: sleepLogs.minutes })
+      .from(sleepLogs)
+      .where(and(eq(sleepLogs.userId, userId), eq(sleepLogs.day, today))),
   ]);
   if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
   if (!program) throw new HTTPException(409, { message: "Chưa có giáo án" });
@@ -244,11 +257,13 @@ export async function loadEngineInputs(
     }
   }
 
-  // The load an exercise was eased from in a session after a sick day (illness.return carries it).
+  // The load an exercise was eased from in a session after a sick day or in a "Tập nhẹ hơn"
+  // session (illness.return or readiness.easy carries it).
   const easedFromIn = (s: Session, exerciseId: string): number | null => {
     const from = s.plan.exercises
       .find((e) => e.exerciseId === exerciseId)
-      ?.reasons.find((r) => r.ruleId === "illness.return")?.params?.from;
+      ?.reasons.find((r) => r.ruleId === "illness.return" || r.ruleId === "readiness.easy")
+      ?.params?.from;
     return typeof from === "number" ? from : null;
   };
   // Last performance per exercise, from the latest done non-deload session that logged it.
@@ -395,10 +410,19 @@ export async function loadEngineInputs(
 
   const limits = screening?.limits as { moderateOnly?: boolean } | undefined;
 
+  // Offered only when "Tập nhẹ hơn" would change the plan (not in a deload week or a break ramp)
+  // and for today's training: once a session is done today the next one is another day's.
+  const breakDays = activeBreak?.days ?? null;
+  const readiness =
+    easyApplies({ deloadReason, breakDays }) && !done.some((s) => localDate(s.startedAt) === today)
+      ? readinessToday({ sleepMinutes: sleepToday?.minutes ?? null, sickToday: lastSick === today })
+      : null;
+
   return {
     next,
     cycleSlotKey: cycleSession?.slotKey ?? null,
     sessions: all,
+    readiness,
     input: {
       templateKey,
       slotKey: next.slotKey,
@@ -421,7 +445,7 @@ export async function loadEngineInputs(
       ).length,
       hoursSinceLastSport: lastHeavySportEndedAt ? hoursBetween(lastHeavySportEndedAt, now) : null,
       deloadReason,
-      breakDays: activeBreak?.days ?? null,
+      breakDays,
       afterIllness,
       moderateOnly: limits?.moderateOnly ?? false,
       stallActions: deloadReason === null ? stalls : new Map(),

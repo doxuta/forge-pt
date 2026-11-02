@@ -9,6 +9,8 @@ import {
   isNewPain,
   painFlagsMuscles,
   painLight,
+  readinessToday,
+  SHORT_SLEEP_MINUTES,
   stallAction,
 } from "../src/index.ts";
 
@@ -296,5 +298,20 @@ describe("stallAction", () => {
     expect(
       stallAction({ goal: "gain", points: FLAT.slice(0, 3), adherence: 0.9, lastStep: null }),
     ).toBeNull();
+  });
+});
+
+describe("readinessToday", () => {
+  it("offers an easier session after a night under 6 hours or on a day marked ill", () => {
+    expect(readinessToday({ sleepMinutes: 310, sickToday: false })).toEqual({
+      reason: "short_sleep",
+      minutes: 310,
+    });
+    expect(readinessToday({ sleepMinutes: 359, sickToday: false })?.reason).toBe("short_sleep");
+    expect(readinessToday({ sleepMinutes: SHORT_SLEEP_MINUTES, sickToday: false })).toBeNull();
+    expect(readinessToday({ sleepMinutes: null, sickToday: false })).toBeNull();
+    expect(readinessToday({ sleepMinutes: null, sickToday: true })).toEqual({ reason: "sick" });
+    // Both: being ill is the reason that matters more.
+    expect(readinessToday({ sleepMinutes: 200, sickToday: true })).toEqual({ reason: "sick" });
   });
 });

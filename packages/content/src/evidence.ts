@@ -93,6 +93,13 @@ export const RIEBE: Source = {
   pmid: "26473759",
   strength: "strong",
 };
+// A narrative review, so "weak" (as HELMS). DOI checked on Crossref and PMID on PubMed, 2026-11-02.
+export const KNOWLES: Source = {
+  citation: "Knowles OE et al. 2018, J Sci Med Sport",
+  doi: "10.1016/j.jsams.2018.01.012",
+  pmid: "29422383",
+  strength: "weak",
+};
 export const SILBERNAGEL: Source = {
   citation: "Silbernagel KG et al. 2007, Am J Sports Med",
   doi: "10.1177/0363546506298279",
@@ -542,6 +549,19 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Từ buổi sau, Forge tăng tạ lại như thường nếu bạn tập đủ số lần. " +
       "Nếu còn sốt, đau người hay mệt nhiều, hãy nghỉ thêm: tập khi đang sốt không giúp gì cho cơ.",
     sources: [forge("buổi đầu sau ngày ốm: 90% mức tạ, dừng sớm hơn 1 lần, chỉ 1 buổi")],
+  },
+  "readiness.easy": {
+    titleVi: "Buổi nhẹ hơn hôm nay",
+    bodyVi:
+      "Bạn đã chọn tập nhẹ hơn vì đêm qua ngủ ít hoặc hôm nay đang ốm. " +
+      "Các bài chính và bài phụ tập ở khoảng 90% mức tạ, mỗi hiệp dừng sớm hơn 1 lần, và bài nào có từ 3 hiệp trở lên thì bớt 1 hiệp. " +
+      "Nếu bạn đã đánh dấu ốm, mức tạ đã được giảm sẵn, nên buổi nhẹ hơn chỉ bớt thêm 1 hiệp. " +
+      "Từ buổi sau, Forge quay lại mức tạ cũ nếu bạn tập đủ số lần. " +
+      "Thiếu ngủ một đêm thường làm sức ở các bài nhiều khớp như đẩy ngực, gánh đùi giảm đi, nên tập nhẹ hơn một chút vẫn giữ được nhịp mà không cố quá sức.",
+    detailVi:
+      "Forge chỉ gợi ý khi đêm qua bạn ghi ngủ dưới 6 giờ, hoặc hôm nay bạn đánh dấu ốm. " +
+      "Trong tuần tập nhẹ hoặc lúc đang tập lại sau một thời gian nghỉ, buổi tập đã nhẹ hơn mức này, nên Forge không gợi ý thêm.",
+    sources: [KNOWLES, forge("mốc ngủ dưới 6 giờ; 90% mức tạ, dừng sớm hơn 1 lần, bớt 1 hiệp")],
   },
   "pain.light": {
     titleVi: "Đèn giao thông cho cơn đau",

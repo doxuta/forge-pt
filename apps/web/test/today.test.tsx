@@ -487,3 +487,90 @@ it("offers no short session offline but still starts the saved plan", async () =
   expect(op).toMatchObject({ op: "session.start", plan: PLAN });
   expect(router.state.location.pathname).toBe(`/tap/${op?.id}`);
 });
+
+const EASY: PlannedSession = {
+  ...PLAN,
+  estimatedMinutes: 45,
+  reasons: [{ ruleId: "readiness.easy" }],
+};
+
+/** The next session with today's offer; `?easy=1` answers the lighter plan. */
+function mockNextWith(readiness: unknown) {
+  const fetchMock = mockFetch({
+    "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN, readiness }],
+  });
+  const base = fetchMock.getMockImplementation();
+  if (!base) throw new Error("no fetch mock");
+  fetchMock.mockImplementation(async (input, init) =>
+    String(input).includes("easy=1")
+      ? new Response(JSON.stringify({ slotKey: "upper_a", plan: EASY, readiness }), {
+          status: 200,
+        })
+      : base(input, init),
+  );
+  return fetchMock;
+}
+
+it("offers a lighter session after a short night, and starts the plan shown", async () => {
+  cacheOwner();
+  const fetchMock = mockNextWith({ reason: "short_sleep", minutes: 310 });
+  renderAt("/");
+  expect(await screen.findByText("Đêm qua bạn ngủ 5 giờ 10. Tập nhẹ hơn hôm nay?")).toBeVisible();
+  expect(screen.getByText("2 bài · khoảng 55 phút")).toBeInTheDocument();
+  // The offer is never saved with the offline plan.
+  const db = openUserDb("u1");
+  await waitFor(async () => expect(await db.cachedPlan.get("next")).toBeDefined());
+  expect(await db.cachedPlan.get("next")).not.toHaveProperty("readiness");
+
+  fireEvent.click(screen.getByRole("button", { name: "Tập nhẹ hơn" }));
+  expect(await screen.findByText("2 bài · khoảng 45 phút")).toBeInTheDocument();
+  expect(fetchMock.mock.calls.some(([i]) => String(i) === "/api/sessions/next?easy=1")).toBe(true);
+  // The lighter plan is not saved as the offline plan either.
+  expect((await db.cachedPlan.get("next"))?.plan).toEqual(PLAN);
+  fireEvent.click(screen.getByRole("button", { name: "Tập như bình thường" }));
+  expect(await screen.findByText("2 bài · khoảng 55 phút")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Tập nhẹ hơn" }));
+  expect(await screen.findByText("2 bài · khoảng 45 phút")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Bắt đầu" }));
+  await waitFor(async () => expect(await db.outbox.count()).toBe(1));
+  expect((await db.outbox.toArray())[0]?.op).toMatchObject({ op: "session.start", plan: EASY });
+});
+
+it("says so on a day marked ill, and the short session can be lighter too", async () => {
+  cacheOwner();
+  const fetchMock = mockNextWith({ reason: "sick" });
+  renderAt("/");
+  expect(
+    await screen.findByText("Hôm nay bạn đánh dấu ốm. Tập nhẹ hơn hoặc nghỉ hẳn cũng được."),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Tập nhẹ hơn" }));
+  expect(await screen.findByText("2 bài · khoảng 45 phút")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Bận? Buổi ngắn 25 phút" }));
+  await waitFor(() =>
+    expect(
+      fetchMock.mock.calls.some(([i]) => String(i) === "/api/sessions/next?minutes=25&easy=1"),
+    ).toBe(true),
+  );
+});
+
+it("offers no lighter session without a reason today", async () => {
+  cacheOwner();
+  mockNextWith(null);
+  renderAt("/");
+  expect(await screen.findByText("2 bài · khoảng 55 phút")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Tập nhẹ hơn" })).toBeNull();
+  expect(screen.queryByText(/Đêm qua bạn ngủ|đánh dấu ốm/)).toBeNull();
+});
+
+it("offers no lighter session offline, where the plan comes from the cache", async () => {
+  cacheOwner();
+  await openUserDb("u1").cachedPlan.put(
+    { slotKey: "upper_a", plan: PLAN, fetchedAt: SAVED_AT },
+    "next",
+  );
+  mockFetch({});
+  renderAt("/");
+  expect(await screen.findByText("Kế hoạch đã lưu lúc 08:30")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Tập nhẹ hơn" })).toBeNull();
+});

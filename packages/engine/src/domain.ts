@@ -60,6 +60,7 @@ export const ALL_RULE_IDS = [
   "stall.detected",
   "break.return",
   "illness.return",
+  "readiness.easy",
   "pain.light",
   "swap.ranked",
   "equipment.missing",

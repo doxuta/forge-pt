@@ -1,5 +1,5 @@
 import { exerciseById, imagesFor, MUSCLE_VI } from "@forge/content";
-import type { Muscle, PlannedSession, Reason } from "@forge/engine";
+import type { Muscle, PlannedSession, Readiness, Reason } from "@forge/engine";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Button } from "konsta/react";
@@ -11,11 +11,21 @@ import { ApiError, api, failureText, postJson } from "../lib/api.ts";
 import { unlockAudio } from "../lib/beep.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
+import { hoursVi } from "./SleepSheet.tsx";
 import { Panel, type Tone } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
-/** `savedAt` is the cached plan's fetch time (ms) when the server could not be reached, else null. */
-export type NextSession = { slotKey: string; plan: PlannedSession; savedAt: number | null };
+/**
+ * `savedAt` is the cached plan's fetch time (ms) when the server could not be reached, else null.
+ * `readiness` is why a lighter session is offered today; never from the cache (offline: no offer).
+ */
+export type NextSession = {
+  slotKey: string;
+  plan: PlannedSession;
+  readiness: Readiness | null;
+  savedAt: number | null;
+};
+type NextResponse = { slotKey: string; plan: PlannedSession; readiness?: Readiness | null };
 
 /**
  * Offline-safe GET /api/sessions/next, like fetchMe: a definite 4xx (409 = no program) is
@@ -26,17 +36,24 @@ async function fetchNextSession(): Promise<NextSession> {
   // Push the queued finish/sport ops first, so the server plans from what was just logged.
   await flushOutbox().catch(() => {});
   const db = currentDb();
-  let fresh: { slotKey: string; plan: PlannedSession };
+  let fresh: NextResponse;
   try {
-    fresh = await api<{ slotKey: string; plan: PlannedSession }>("/api/sessions/next");
+    fresh = await api<NextResponse>("/api/sessions/next");
   } catch (err) {
     if (err instanceof ApiError && err.status < 500) throw err;
     const cached = await db.cachedPlan.get("next");
-    if (cached) return { slotKey: cached.slotKey, plan: cached.plan, savedAt: cached.fetchedAt };
+    if (cached)
+      return {
+        slotKey: cached.slotKey,
+        plan: cached.plan,
+        readiness: null,
+        savedAt: cached.fetchedAt,
+      };
     throw err;
   }
-  await db.cachedPlan.put({ ...fresh, fetchedAt: Date.now() }, "next");
-  return { ...fresh, savedAt: null };
+  const { slotKey, plan } = fresh;
+  await db.cachedPlan.put({ slotKey, plan, fetchedAt: Date.now() }, "next");
+  return { slotKey, plan, readiness: fresh.readiness ?? null, savedAt: null };
 }
 
 // networkMode "always": the default pauses while the browser reports offline, so the cached
@@ -51,21 +68,24 @@ export const nextSessionQueryOptions = queryOptions({
   refetchOnReconnect: true,
 });
 
-// ponytail: the 25-minute plan is never cached, so it is offered online only. Upgrade path: save
-// it in Dexie beside `cachedPlan` "next".
-export const shortSessionQueryOptions = queryOptions({
-  queryKey: ["sessions", "next", 25],
-  queryFn: async (): Promise<NextSession> => {
-    await flushOutbox().catch(() => {});
-    const fresh = await api<{ slotKey: string; plan: PlannedSession }>(
-      "/api/sessions/next?minutes=25",
-    );
-    return { ...fresh, savedAt: null };
-  },
-  // "always": a request that loses the network fails (and says so) instead of pausing forever.
-  networkMode: "always",
-  retry: false,
-});
+// ponytail: the 25-minute and the lighter plan are never cached, so they are offered online only.
+// Upgrade path: save them in Dexie beside `cachedPlan` "next".
+export const variantSessionQueryOptions = (v: { short: boolean; easy: boolean }) =>
+  queryOptions({
+    queryKey: ["sessions", "next", v],
+    queryFn: async (): Promise<NextSession> => {
+      await flushOutbox().catch(() => {});
+      const query = new URLSearchParams({
+        ...(v.short ? { minutes: "25" } : {}),
+        ...(v.easy ? { easy: "1" } : {}),
+      });
+      const fresh = await api<NextResponse>(`/api/sessions/next?${query}`);
+      return { slotKey: fresh.slotKey, plan: fresh.plan, readiness: null, savedAt: null };
+    },
+    // "always": a request that loses the network fails (and says so) instead of pausing forever.
+    networkMode: "always",
+    retry: false,
+  });
 
 const MINIMUM_SESSION: Reason = { ruleId: "habit.minimum_session" };
 
@@ -197,9 +217,14 @@ export function NextSessionCard() {
   const waitForProfile =
     readProfileFlag(user.id) === null && (profile.isPending || profile.data?.profile === null);
   const next = useQuery({ ...nextSessionQueryOptions, enabled: !waitForProfile });
-  // The normal query stays mounted while the short one is shown, so going back needs no refetch.
+  // The normal query stays mounted while the short or lighter one is shown, so going back needs
+  // no refetch.
   const [short, setShort] = useState(false);
-  const shortNext = useQuery({ ...shortSessionQueryOptions, enabled: short });
+  const [easy, setEasy] = useState(false);
+  const variant = useQuery({
+    ...variantSessionQueryOptions({ short, easy }),
+    enabled: short || easy,
+  });
   const online = useOnline();
   const navigate = useNavigate();
 
@@ -225,16 +250,34 @@ export function NextSessionCard() {
       </HeroCard>
     );
   }
-  if (short) {
-    const toNormal = () => setShort(false);
-    if (shortNext.data)
-      return <PlanCard key="short" next={shortNext.data} short onToggle={toNormal} />;
+  // Today's offer comes with the normal plan only; offline (a cached plan) there is none.
+  const readiness = online ? (next.data?.readiness ?? null) : null;
+  // Once on, the way back stays even if the offer goes away (offline, say).
+  const onEasy = readiness || easy ? () => setEasy((on) => !on) : undefined;
+  if (short || easy) {
+    const toNormal = () => {
+      setShort(false);
+      setEasy(false);
+    };
+    if (variant.data)
+      return (
+        <PlanCard
+          key={`${short}-${easy}`}
+          next={variant.data}
+          short={short}
+          onToggle={short ? () => setShort(false) : online ? () => setShort(true) : undefined}
+          readiness={readiness}
+          easy={easy}
+          onEasy={onEasy}
+        />
+      );
+    const what = short ? "buổi ngắn" : "buổi nhẹ hơn";
     return (
       <Panel>
-        {shortNext.error ? (
-          <p role="alert">{failureText(shortNext.error, "Không tải được buổi ngắn.")}</p>
+        {variant.error ? (
+          <p role="alert">{failureText(variant.error, `Không tải được ${what}.`)}</p>
         ) : (
-          <p>Đang tải buổi ngắn…</p>
+          <p>{`Đang tải ${what}…`}</p>
         )}
         <NormalSessionButton onClick={toNormal} />
       </Panel>
@@ -247,6 +290,9 @@ export function NextSessionCard() {
         next={next.data}
         short={false}
         onToggle={online ? () => setShort(true) : undefined}
+        readiness={readiness}
+        easy={false}
+        onEasy={onEasy}
       />
     );
   }
@@ -262,15 +308,31 @@ function NormalSessionButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** `onToggle` switches between the normal and the 25-minute plan; absent, no switch is offered. */
+/** Today's offer in plain words: why a lighter session may suit today. */
+function readinessText(r: Readiness): string {
+  return r.reason === "sick"
+    ? "Hôm nay bạn đánh dấu ốm. Tập nhẹ hơn hoặc nghỉ hẳn cũng được."
+    : `Đêm qua bạn ngủ ${hoursVi(r.minutes)}. Tập nhẹ hơn hôm nay?`;
+}
+
+/**
+ * `onToggle` switches between the normal and the 25-minute plan, `onEasy` between the normal and
+ * the lighter one ("Tập nhẹ hơn"); absent, that switch is not offered.
+ */
 function PlanCard({
   next,
   short,
   onToggle,
+  readiness,
+  easy,
+  onEasy,
 }: {
   next: NextSession;
   short: boolean;
   onToggle?: () => void;
+  readiness: Readiness | null;
+  easy: boolean;
+  onEasy?: () => void;
 }) {
   const navigate = useNavigate();
   const [status, setStatus] = useState<"idle" | "busy" | { error: string }>("idle");
@@ -333,6 +395,12 @@ function PlanCard({
           </p>
         )}
         <HeroPhotos plan={plan} />
+        {readiness && <p className="mt-3 t-body">{readinessText(readiness)}</p>}
+        {onEasy && (
+          <Button large rounded clear className={PLAIN} onClick={onEasy}>
+            {easy ? "Tập như bình thường" : "Tập nhẹ hơn"}
+          </Button>
+        )}
         <Button large rounded className="mt-4" onClick={onStart} disabled={status === "busy"}>
           Bắt đầu
         </Button>

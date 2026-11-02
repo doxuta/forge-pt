@@ -22,6 +22,8 @@ import { loadEngineInputs } from "../training/assemble.ts";
 
 // `undefined` (no ?minutes=) falls back to profile.minutesPerSession.
 const minutesQuery = z.coerce.number().int().min(15).max(240).optional();
+// ?easy=1: "Tập nhẹ hơn", the lighter plan the lifter chose (readiness.easy).
+const easyQuery = z.literal("1").optional();
 const sessionId = z.uuid();
 
 type LogRow = typeof setLogs.$inferSelect;
@@ -48,11 +50,19 @@ export function sessionRoutes(deps: AppDeps) {
         const minutes = minutesQuery.safeParse(c.req.query("minutes"));
         if (!minutes.success)
           return c.json({ error: "invalid", message: "Số phút phải từ 15 đến 240" }, 422);
-        const { next, input } = await loadEngineInputs(db, c.var.user.id, now(), minutes.data);
-        const plan = buildSession(input);
+        const easy = easyQuery.safeParse(c.req.query("easy"));
+        if (!easy.success) return c.json({ error: "invalid", message: "easy chỉ nhận 1" }, 422);
+        const { next, input, readiness } = await loadEngineInputs(
+          db,
+          c.var.user.id,
+          now(),
+          minutes.data,
+        );
+        const plan = buildSession({ ...input, easy: easy.data === "1" });
         return c.json({
           slotKey: next.slotKey,
           plan: { ...plan, reasons: [...next.reasons, ...plan.reasons] },
+          readiness,
         });
       })
       // Today's finished sessions, for "Hôm nay đã tập" on a phone that has no local copy.
