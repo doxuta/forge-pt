@@ -37,7 +37,8 @@ describe("six weeks of tape measurements", () => {
     let cadence: 3 | 7 = 7;
     const saved: Partial<Record<Site, Array<{ day: string; cm: number }>>> = {};
     const keep = (site: Site, day: string, cm: number) => {
-      const list = (saved[site] ??= []);
+      saved[site] ??= [];
+      const list = saved[site];
       const same = list.findIndex((l) => l.day === day);
       if (same >= 0) list[same] = { day, cm };
       else list.push({ day, cm });

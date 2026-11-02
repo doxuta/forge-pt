@@ -130,10 +130,27 @@ describe("a month of daily use", () => {
       // Train by the plan.
       if (TRAIN_WEEKDAYS.has(weekday) && !sick) {
         env.clock.now = at(day, "18:00");
-        const next = await get<{ slotKey: string; plan: PlannedSession }>(
-          day,
-          "/api/sessions/next",
-        );
+        const next = await get<{
+          slotKey: string;
+          plan: PlannedSession;
+          readiness: { reason: string; minutes?: number } | null;
+        }>(day, "/api/sessions/next");
+        // A night under 6 h offers a lighter session; a usual night does not.
+        const shortNight = (slept.get(day) ?? 999) < 360;
+        if (next && (next.readiness?.reason === "short_sleep") !== shortNight)
+          note(day, `readiness ${JSON.stringify(next.readiness)} after ${slept.get(day)} min`);
+        if (next?.readiness) {
+          const easy = await get<{ plan: PlannedSession }>(day, "/api/sessions/next?easy=1");
+          const total = (p: PlannedSession) => p.exercises.reduce((n, e) => n + e.sets.length, 0);
+          if (easy && total(easy.plan) >= total(next.plan))
+            note(day, `easy plan has ${total(easy.plan)} sets, normal ${total(next.plan)}`);
+          for (const e of easy?.plan.exercises ?? []) {
+            const normal = next.plan.exercises.find((x) => x.itemKey === e.itemKey);
+            const a = e.sets[0]?.loadKg;
+            const b = normal?.sets[0]?.loadKg;
+            if (a != null && b != null && a > b) note(day, `easy ${e.exerciseId} ${a} > ${b}`);
+          }
+        }
         if (next) {
           const p = next.plan;
           const afterSick =

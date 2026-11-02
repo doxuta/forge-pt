@@ -50,6 +50,7 @@ const TOPICS: Array<{
       "stall",
       "break",
       "readiness",
+      "illness",
       "progress.strength_range",
       "progress.e1rm_trend",
     ],
