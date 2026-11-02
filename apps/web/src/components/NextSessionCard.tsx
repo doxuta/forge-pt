@@ -229,9 +229,9 @@ function HeroPhotos({ plan }: { plan: PlannedSession }) {
             loading="lazy"
             // CORS, like ExerciseImages: the service worker caches a readable 200.
             crossOrigin="anonymous"
-            width={64}
+            width={72}
             height={48}
-            className="h-12 w-16 rounded-lg bg-white object-contain ring-1 ring-separator"
+            className="h-12 w-[72px] rounded-lg object-cover"
             onError={() => setFailed((prev) => new Set(prev).add(p.src))}
           />
         </li>

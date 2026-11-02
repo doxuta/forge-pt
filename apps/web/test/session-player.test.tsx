@@ -666,7 +666,7 @@ it("lists the exercises with what is done, and an exercise page marks a done set
 
   // Back on the overview the exercise shows its progress: 1 of 2 sets.
   fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
-  expect(await screen.findByText("1/2")).toBeInTheDocument();
+  expect(await screen.findByText("1/2 hiệp")).toBeInTheDocument();
 });
 
 it("ticks an exercise done from the overview, and takes the tick back", async () => {

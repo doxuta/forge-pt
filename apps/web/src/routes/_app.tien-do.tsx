@@ -579,9 +579,9 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
             alt=""
             loading="lazy"
             crossOrigin="anonymous"
-            width={48}
+            width={54}
             height={36}
-            className="h-9 w-12 shrink-0 rounded-lg bg-white object-contain"
+            className="h-9 w-[54px] shrink-0 rounded-lg object-cover"
             onError={() => setPhotoFailed(true)}
           />
         )}

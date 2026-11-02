@@ -72,8 +72,10 @@ async function foodDaysFor(
   days: string[] = Array.from({ length: FOOD_DAYS }, (_, i) => addDays(today.day, -i)),
 ): Promise<FoodDay[]> {
   if (days.length === 0) return [];
-  const oldest = days.reduce((a, b) => (a < b ? a : b));
-  const newest = days.reduce((a, b) => (a > b ? a : b));
+  // ISO days sort as text.
+  const sorted = [...days].sort();
+  const oldest = sorted[0] as string;
+  const newest = sorted.at(-1) as string;
   const [rows, targets] = await Promise.all([
     db
       .select({

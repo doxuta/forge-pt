@@ -52,7 +52,7 @@ import { requestWakeLock } from "../lib/wakeLock.ts";
 import { AssistantButton, type AssistantSetAction } from "./AssistantSheet.tsx";
 import { BackLink } from "./BackLink.tsx";
 import { EmergencyStop } from "./EmergencyStop.tsx";
-import { ExerciseImages, ExerciseThumb } from "./ExerciseImages.tsx";
+import { ExerciseCover, ExerciseImages } from "./ExerciseImages.tsx";
 import { ExerciseVideo } from "./ExerciseVideo.tsx";
 import { type FinishAnswers, FinishSheet } from "./FinishSheet.tsx";
 import { type UndoNote, UndoToast } from "./food/UndoToast.tsx";
@@ -965,6 +965,7 @@ export function SessionPlayer({
             }
             colors={{ bgIos: "bg-bg" }}
           />
+          <SessionHero plan={a.plan} />
           <div className="px-[calc(var(--margin)+4px)] pt-3 t-sub text-text-2">
             <h1 className="t-large text-text">{a.plan.nameVi}</h1>
             <p className="mt-1">{`${doneCount(a)}/${a.plan.exercises.length} bài xong · ${minutes} phút`}</p>
@@ -991,7 +992,7 @@ export function SessionPlayer({
             title="Bài tập"
             footer="Bấm vào một bài để xem cách làm và ghi hiệp."
           >
-            <ul className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
+            <ul className="mx-[var(--margin)] space-y-3">
               {a.plan.exercises.map((item) => (
                 <ExerciseRow
                   key={item.itemKey}
@@ -1080,50 +1081,76 @@ function ExerciseRow({
   const name = view.ex?.nameVi ?? view.exerciseId;
   const done = itemDone(a, item);
   const logged = item.sets.filter((_, i) => logOf(a, item.itemKey, i)).length;
+  // The tick sits on the photo's corner, as Fitness+ sets its badges: a disc that reads on any photo.
   const ring = done ? (
-    <CheckCircleFillIcon className="size-[22px] text-training" />
+    <span className="flex size-7 items-center justify-center rounded-full bg-white">
+      <CheckCircleFillIcon className="size-7 text-training" />
+    </span>
   ) : (
-    <CircleIcon className="size-[22px] text-text-3" />
+    <span className="flex size-7 items-center justify-center rounded-full bg-black/45">
+      <CircleIcon className="size-[22px] text-white" />
+    </span>
   );
   return (
-    <li className="flex items-center [&+&]:border-t [&+&]:border-separator">
+    <li className="relative">
+      <button
+        type="button"
+        aria-label={`Mở bài ${name}`}
+        onClick={onOpen}
+        className="press-dim flex w-full items-center gap-3 text-left"
+      >
+        <span className="relative w-[44%] shrink-0">
+          <ExerciseCover exerciseId={view.exerciseId} className="block w-full rounded-2xl" />
+          {!done && logged > 0 && (
+            <span className="absolute right-2 bottom-2 rounded-full bg-black/60 px-2 py-0.5 t-foot font-semibold text-white num">
+              {`${logged}/${item.sets.length} hiệp`}
+            </span>
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block t-head">{name}</span>
+          <span className="mt-0.5 block t-sub text-text-2 num">{plannedLine(a, view)}</span>
+          {!done && loadsAny(view.ex, avoid) && (
+            <span className="mt-0.5 block t-sub text-text-2">
+              Cùng nhóm cơ với chỗ đau mới, nên bỏ qua
+            </span>
+          )}
+        </span>
+        <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
+      </button>
       {editable ? (
         <button
           type="button"
           aria-pressed={done}
           aria-label={`Xong bài – ${name}`}
           onClick={onTick}
-          className="press-dim flex size-11 shrink-0 items-center justify-center pl-2"
+          className="press-sink absolute top-0 left-0 flex size-11 items-center justify-center"
         >
           {ring}
         </button>
       ) : (
-        <span className="press-dim flex size-11 shrink-0 items-center justify-center pl-2">
+        <span className="absolute top-0 left-0 flex size-11 items-center justify-center">
           {ring}
         </span>
       )}
-      <button
-        type="button"
-        aria-label={`Mở bài ${name}`}
-        onClick={onOpen}
-        className="press-dim flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pr-4 pl-1 text-left"
-      >
-        <ExerciseThumb exerciseId={view.exerciseId} />
-        <span className="min-w-0 flex-1">
-          <span className="block t-body">{name}</span>
-          <span className="block t-sub text-text-2 num">{plannedLine(a, view)}</span>
-          {!done && loadsAny(view.ex, avoid) && (
-            <span className="block t-sub text-text-2">
-              Cùng nhóm cơ với chỗ đau mới, nên bỏ qua
-            </span>
-          )}
-        </span>
-        {!done && logged > 0 && (
-          <span className="shrink-0 t-foot text-text-2 num">{`${logged}/${item.sets.length}`}</span>
-        )}
-        <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
-      </button>
     </li>
+  );
+}
+
+/**
+ * The session's picture at the top of its page, as Fitness+ opens a workout: the first main lift's
+ * photo (else the first exercise with one) wide across the page.
+ */
+function SessionHero({ plan }: { plan: ActiveSession["plan"] }) {
+  const withPhoto = plan.exercises.filter((e) => imagesFor(e.exerciseId).length > 0);
+  const lead = withPhoto.find((e) => e.role === "main") ?? withPhoto[0];
+  if (!lead) return null;
+  return (
+    <ExerciseCover
+      exerciseId={lead.exerciseId}
+      aspect="aspect-[16/9]"
+      className="mx-[var(--margin)] mt-1 block w-[calc(100%-2*var(--margin))] rounded-3xl"
+    />
   );
 }
 
@@ -1187,7 +1214,7 @@ function ExercisePage({
         <h1 className="t-large">{name}</h1>
       </header>
       {imagesFor(view.exerciseId).length > 0 && (
-        <div className="mx-[var(--margin)] mt-4 overflow-hidden rounded-3xl bg-white">
+        <div className="mx-[var(--margin)] mt-4 overflow-hidden rounded-3xl bg-card">
           <ExerciseImages
             exerciseId={view.exerciseId}
             size="loop"

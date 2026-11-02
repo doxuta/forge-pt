@@ -1,7 +1,9 @@
 import { exerciseById, imagesFor, photoNoteFor } from "@forge/content";
 import { useState } from "react";
+import { DumbbellIcon } from "./icons.tsx";
 
-// Two lg photos plus the gap fit a 375pt phone inside the page's 1rem gutters.
+// Two lg photos plus the gap fit a 375pt phone inside the page's 1rem gutters. The photos are 3:2
+// (a few 2:3): a 3:2 box filled edge to edge, never a smaller photo on white bars.
 const SIZE = {
   lg: { box: "w-36 rounded-lg", px: 144 },
   sm: { box: "w-10 rounded", px: 40 },
@@ -41,9 +43,9 @@ export function ExerciseImages({
       // not an opaque response that Chrome pads in the storage quota.
       crossOrigin="anonymous"
       width={px}
-      height={(px * 3) / 4}
-      // contain, not cover: a cropped photo can cut off the feet or the bar.
-      className={`${box} aspect-[4/3] bg-white object-contain`}
+      height={(px * 2) / 3}
+      // The loop shows the whole photo at its own shape; a thumbnail fills its 3:2 box.
+      className={size === "loop" ? `${box} h-auto` : `${box} aspect-[3/2] object-cover`}
       onError={() => setFailed((prev) => new Set(prev).add(src))}
     />
   ));
@@ -61,27 +63,41 @@ export function ExerciseImages({
   );
 }
 
-/** The first photo of an exercise at 48×36 for a list row; an empty box when it has none. */
-export function ExerciseThumb({ exerciseId }: { exerciseId: string }) {
+/**
+ * An exercise's first photo filling a box (3:2 by default) edge to edge, for a card or a hero; the
+ * dumbbell on a training tint when it has none or the photo fails. Decorative: the name is beside it.
+ */
+export function ExerciseCover({
+  exerciseId,
+  className = "",
+  aspect = "aspect-[3/2]",
+}: {
+  exerciseId: string;
+  className?: string;
+  aspect?: string;
+}) {
   const [failed, setFailed] = useState(false);
   const src = imagesFor(exerciseId)[0];
+  if (!src || failed)
+    return (
+      <span
+        aria-hidden="true"
+        className={`flex items-center justify-center bg-training/15 text-training-text ${aspect} ${className}`}
+      >
+        <DumbbellIcon className="size-1/3" />
+      </span>
+    );
   return (
-    <span
+    <img
+      src={src}
+      alt=""
       aria-hidden="true"
-      className="block h-9 w-12 shrink-0 overflow-hidden rounded-lg bg-white"
-    >
-      {src && !failed && (
-        <img
-          src={src}
-          alt=""
-          loading="lazy"
-          crossOrigin="anonymous"
-          width={48}
-          height={36}
-          className="size-full object-contain"
-          onError={() => setFailed(true)}
-        />
-      )}
-    </span>
+      loading="lazy"
+      crossOrigin="anonymous"
+      width={300}
+      height={200}
+      className={`object-cover ${aspect} ${className}`}
+      onError={() => setFailed(true)}
+    />
   );
 }

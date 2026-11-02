@@ -125,7 +125,7 @@ function Rings({ arcs }: { arcs: Array<{ tone: RingTone; bar: Bar }> }) {
       {arcs.map(({ tone, bar }, i) => {
         const r = c - STROKE / 2 - i * (STROKE + GAP);
         return (
-          <g key={bar.label} aria-hidden="true" className={RING[tone]}>
+          <g key={bar.label} className={RING[tone]}>
             <circle cx={c} cy={c - r} r={STROKE / 2} fill="currentColor" />
             <path
               d={`M${c - 3.5} ${c - r}h6.5m-3-3 3 3-3 3`}
