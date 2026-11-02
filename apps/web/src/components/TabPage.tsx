@@ -1,5 +1,6 @@
 import { Navbar, Page } from "konsta/react";
 import type { ReactNode } from "react";
+import { AssistantButton } from "./AssistantSheet.tsx";
 import { BackLink } from "./BackLink.tsx";
 import { SettingsIcon } from "./icons.tsx";
 import { useTabPath } from "./TabBar.tsx";
@@ -9,7 +10,8 @@ import { GlassGroup, GlassLink } from "./ui.tsx";
  * A screen: a transparent Konsta Navbar (its inline title fades in as the page scrolls, under
  * Konsta's soft scroll edge), then a large title as the screen's only h1 (Konsta's large Navbar
  * renders the title twice), the content, and a spacer clear of the tab bar or home indicator.
- * Root tabs carry the settings gear at the right of their `actions`; pushed screens get `back`.
+ * Root tabs carry Hỏi Forge first and the settings gear last around their `actions`; pushed
+ * screens get `back`.
  */
 export function TabPage({
   title,
@@ -24,7 +26,7 @@ export function TabPage({
   subtitle?: ReactNode;
   /** A glass back button on the left: pushed screens only, never a root tab. */
   back?: boolean;
-  /** Glass controls on the right; root tabs get the settings gear appended. */
+  /** Glass controls on the right; root tabs get Hỏi Forge before and the gear after. */
   actions?: ReactNode;
   /** A pushed form's ✓ (a prominent GlassButton) alone at the right of the bar. */
   save?: ReactNode;
@@ -37,6 +39,7 @@ export function TabPage({
     save ??
     (gear || actions ? (
       <GlassGroup>
+        {gear && <AssistantButton />}
         {actions}
         {gear && (
           <GlassLink to="/cai-dat" label="Cài đặt">

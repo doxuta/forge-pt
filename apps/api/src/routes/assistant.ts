@@ -40,8 +40,7 @@ const assistantBody = z.object({
         .max(30),
     })
     .optional(),
-  // The phone's clock, read but not used: the server's decides what "today" and "not yet" are.
-  now: z.string().optional(),
+  // No clock from the phone: the server's decides what "today" and "not yet" are.
 });
 
 export function assistantRoutes(deps: AppDeps) {
@@ -51,7 +50,7 @@ export function assistantRoutes(deps: AppDeps) {
     requireNotBlocked(deps),
     async (c) => {
       if (!c.var.user.aiEnabled)
-        return c.json({ error: "ai_off", message: "AI đang tắt. Bật lại trong Cài đặt." }, 403);
+        return c.json({ error: "ai_off", message: "AI đang tắt cho tài khoản này." }, 403);
       const body = await readBody(c, assistantBody);
       if (!body.ok) return body.response;
       const { messages, activeSession } = body.data;

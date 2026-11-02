@@ -1,5 +1,5 @@
 import { addDays, type DayFlagKind, ddmm, localDate, type TodayTargets } from "@forge/engine";
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Block, Button } from "konsta/react";
 import { useState } from "react";
 import { failureText, putJson } from "../lib/api.ts";
@@ -18,6 +18,18 @@ const dayWord = (day: string, today: string) =>
     : day === addDays(today, -1)
       ? "Hôm qua"
       : `${WEEKDAY[new Date(`${day}T00:00:00Z`).getUTCDay()]} ${ddmm(day)}`;
+
+/** Marks (or clears, null) a day (the sheet and Hỏi Forge) and refreshes what reads it. */
+export async function saveDayFlag(
+  queryClient: QueryClient,
+  kind: DayFlagKind | null,
+  day: string,
+): Promise<void> {
+  const targets = await putJson<TodayTargets>("/api/day-flag", { kind, day });
+  queryClient.setQueryData(["targets", "today"], targets);
+  void queryClient.invalidateQueries({ queryKey: ["progress"] });
+  void queryClient.invalidateQueries({ queryKey: ["stats"] });
+}
 
 /**
  * Marks today or one of the 6 days before ill, away or another break, or clears the mark.
@@ -41,15 +53,12 @@ export function DayFlagSheet({
     setBusy(true);
     setError(null);
     try {
-      const targets = await putJson<TodayTargets>("/api/day-flag", { kind, day });
-      queryClient.setQueryData(["targets", "today"], targets);
+      await saveDayFlag(queryClient, kind, day);
     } catch (err) {
       setError(failureText(err, "Không lưu được."));
       setBusy(false);
       return;
     }
-    void queryClient.invalidateQueries({ queryKey: ["progress"] });
-    void queryClient.invalidateQueries({ queryKey: ["stats"] });
     onClose();
   }
 

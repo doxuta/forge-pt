@@ -1,0 +1,279 @@
+import { foodById } from "@forge/content/foods";
+import {
+  type AssistantAction,
+  type AssistantReply,
+  type FoodToday,
+  localDate,
+  nutrientsFor,
+  type PlannedSession,
+  type RecentFood,
+  type SyncOp,
+} from "@forge/engine";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, it } from "vitest";
+import { AI_FAILED } from "../src/components/AssistantSheet.tsx";
+import { type ActiveSession, openUserDb } from "../src/data/db.ts";
+import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { bodiesOf, mockFetch, renderAt } from "./utils.tsx";
+
+const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: true };
+const TODAY = localDate(new Date());
+const EMPTY_DAY: FoodToday = {
+  day: TODAY,
+  items: [],
+  totals: { kcal: 0, proteinG: 0, fatG: 0, carbG: 0, approx: false },
+};
+
+type Reply = [number, unknown] | ((init?: RequestInit) => [number, unknown]);
+
+const reply = (actions: AssistantAction[], text = "Bấm Áp dụng để lưu."): AssistantReply => ({
+  reply: text,
+  actions,
+});
+
+/** Hôm nay for a returning owner; /api/sync is left out, so queued ops stay queued. */
+function openToday(routes: Record<string, Reply>, user = OWNER) {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(user));
+  localStorage.setItem("forge.hasProfile.u1", "1");
+  const fetchMock = mockFetch({
+    "/api/me": [200, { user }],
+    "/api/profile": [200, { profile: { sex: "male" } }],
+    "/api/food/today": [200, EMPTY_DAY],
+    "/api/food/recent": [200, { items: [] }],
+    ...routes,
+  });
+  return { fetchMock, ...renderAt("/") };
+}
+
+async function openChat() {
+  fireEvent.click(await screen.findByRole("button", { name: "Hỏi Forge" }));
+  return screen.findByRole("dialog", { name: "Hỏi Forge" });
+}
+
+function ask(sheet: HTMLElement, text: string) {
+  fireEvent.change(within(sheet).getByLabelText("Hỏi hoặc nhờ Forge ghi"), {
+    target: { value: text },
+  });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Gửi" }));
+}
+
+const queued = async (): Promise<SyncOp[]> =>
+  (await openUserDb("u1").outbox.toArray()).map((row) => row.op);
+
+const weighIn = (kg: number, status: "ok" | "excluded") => ({
+  weighIn: { day: TODAY, kg, status },
+  refKg: 68.6,
+});
+
+it("opens from Hôm nay, shows the card and saves a weigh-in only on Áp dụng", async () => {
+  const { fetchMock } = openToday({
+    "/api/assistant": [200, reply([{ type: "weigh_in", kg: 55.2 }], "Cân nặng sáng nay 55,2 kg.")],
+    "/api/weigh-ins": [200, weighIn(55.2, "ok")],
+  });
+  const sheet = await openChat();
+  ask(sheet, "sáng nay cân 55,2");
+
+  expect(await within(sheet).findByText("Cân nặng sáng nay 55,2 kg.")).toBeInTheDocument();
+  expect(within(sheet).getByText("Cân nặng 55,2 kg")).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "POST", "/api/assistant")).toEqual([
+    { messages: [{ role: "user", text: "sáng nay cân 55,2" }] },
+  ]);
+  // Nothing saved before the tap.
+  expect(bodiesOf(fetchMock, "POST", "/api/weigh-ins")).toEqual([]);
+
+  fireEvent.click(within(sheet).getByRole("button", { name: "Áp dụng" }));
+  expect(await within(sheet).findByText("Đã lưu")).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "POST", "/api/weigh-ins")).toEqual([{ kg: 55.2 }]);
+  expect(within(sheet).queryByRole("button", { name: "Áp dụng" })).toBeNull();
+});
+
+it("asks the far-off question before a weigh-in counts as saved", async () => {
+  const { fetchMock } = openToday({
+    "/api/assistant": [200, reply([{ type: "weigh_in", kg: 56 }])],
+    "/api/weigh-ins": (init) =>
+      JSON.parse(String(init?.body)).confirm
+        ? [200, weighIn(56, "ok")]
+        : [200, weighIn(56, "excluded")],
+  });
+  const sheet = await openChat();
+  ask(sheet, "cân 56");
+  fireEvent.click(await within(sheet).findByRole("button", { name: "Áp dụng" }));
+  const yes = await within(sheet).findByRole("button", { name: "Đúng, lưu 56 kg" });
+  expect(within(sheet).getByText(/56 kg khác khá xa các lần cân gần đây/)).toBeInTheDocument();
+  expect(within(sheet).queryByText("Đã lưu")).toBeNull();
+  fireEvent.click(yes);
+  expect(await within(sheet).findByText("Đã lưu")).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "POST", "/api/weigh-ins")).toEqual([
+    { kg: 56 },
+    { kg: 56, confirm: true },
+  ]);
+});
+
+it("queues one food.log per line at the meal's time, and never twice after reopening", async () => {
+  const pho = foodById("pho-bo")!;
+  const line: RecentFood = {
+    foodId: "pho-bo",
+    name: pho.nameVi,
+    size: "M",
+    quantity: 1,
+    ...nutrientsFor(pho, "M", 1),
+    estimate: !pho.verified,
+  };
+  // A time already past today, whenever the test runs.
+  const at = "00:00";
+  openToday({
+    "/api/assistant": [
+      200,
+      reply([{ type: "food", text: "phở bò", at, lines: [line], guessed: false }]),
+    ],
+  });
+  let sheet = await openChat();
+  ask(sheet, "ăn phở bò lúc 0h");
+  expect(
+    await within(sheet).findByText(`${pho.nameVi} · M × 1 · ${line.kcal} kcal · ${at}`),
+  ).toBeInTheDocument();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Áp dụng" }));
+  expect(await within(sheet).findByText("Đã lưu")).toBeInTheDocument();
+
+  const ops = (await queued()).filter((op) => op.op === "food.log");
+  expect(ops).toHaveLength(1);
+  expect(ops[0]).toMatchObject({
+    foodId: "pho-bo",
+    size: "M",
+    quantity: 1,
+    day: TODAY,
+    loggedAt: new Date(`${TODAY}T${at}:00+07:00`).toISOString(),
+  });
+
+  // Closed and opened again: today's chat is back, the card still saved.
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Hỏi Forge" })).toBeNull());
+  sheet = await openChat();
+  expect(within(sheet).getByText("ăn phở bò lúc 0h")).toBeInTheDocument();
+  expect(within(sheet).getByText("Đã lưu")).toBeInTheDocument();
+  expect(within(sheet).queryByRole("button", { name: "Áp dụng" })).toBeNull();
+});
+
+it("asks for the effort of a sport the sentence did not grade before applying it", async () => {
+  openToday({
+    "/api/assistant": [
+      200,
+      reply([
+        { type: "sport", kind: "football", durationMin: 90, srpe: null, endedAt: null },
+        { type: "steps", steps: 7500 },
+      ]),
+    ],
+    "/api/steps": [200, { day: TODAY, steps: 7500 }],
+  });
+  const sheet = await openChat();
+  ask(sheet, "đá banh 90 phút, bước chân 7500");
+  expect(await within(sheet).findByText("Đá bóng · 90 phút")).toBeInTheDocument();
+  const [sport] = within(sheet).getAllByRole("button", { name: "Áp dụng" });
+  expect(sport).toBeDisabled();
+  // "Áp dụng tất cả" stops at the card waiting for him.
+  fireEvent.click(within(sheet).getByRole("button", { name: "Áp dụng tất cả" }));
+  await waitFor(async () => expect(await queued()).toEqual([]));
+  fireEvent.click(within(sheet).getByRole("button", { name: "7" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Áp dụng tất cả" }));
+  await waitFor(() => expect(within(sheet).getAllByText("Đã lưu")).toHaveLength(2));
+  const ops = await queued();
+  expect(ops).toEqual([
+    expect.objectContaining({ op: "sport.log", kind: "football", durationMin: 90, srpe: 7 }),
+  ]);
+});
+
+it("says plainly when the AI cannot be reached, and saves nothing", async () => {
+  openToday({});
+  const sheet = await openChat();
+  ask(sheet, "cân 55");
+  expect(await within(sheet).findByText(AI_FAILED)).toBeInTheDocument();
+  expect(within(sheet).queryByRole("button", { name: "Áp dụng" })).toBeNull();
+});
+
+it("explains that AI is off instead of sending", async () => {
+  const { fetchMock } = openToday({}, { ...OWNER, aiEnabled: false });
+  const sheet = await openChat();
+  expect(within(sheet).getByRole("alert")).toHaveTextContent("AI đang tắt cho tài khoản này");
+  expect(within(sheet).getByRole("button", { name: "Gửi" })).toBeDisabled();
+  expect(bodiesOf(fetchMock, "POST", "/api/assistant")).toEqual([]);
+});
+
+it("logs a set told mid-workout through the player's own path", async () => {
+  const BENCH = "barbell-bench-press";
+  const plan: PlannedSession = {
+    templateKey: "ul4",
+    slotKey: "upper_a",
+    nameVi: "Thân trên A",
+    exercises: [
+      {
+        itemKey: "upper_a:0",
+        exerciseId: BENCH,
+        role: "main",
+        sets: [0, 1, 2].map(() => ({ targetReps: [6, 10], targetRir: 2, loadKg: 40 })),
+        restSec: 120,
+        substitutes: [],
+        reasons: [],
+      },
+    ],
+    estimatedMinutes: 55,
+    deload: false,
+    reasons: [],
+  };
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  const sessionId = crypto.randomUUID();
+  const active: ActiveSession = {
+    sessionId,
+    slotKey: plan.slotKey,
+    templateKey: plan.templateKey,
+    plan,
+    startedAt: new Date().toISOString(),
+    logs: [],
+    swaps: {},
+    nextLoads: {},
+    pendingPain: null,
+    restStartedAt: null,
+  };
+  await openUserDb("u1").activeSession.put(active, "current");
+  const fetchMock = mockFetch({
+    "/api/assistant": [
+      200,
+      reply([{ type: "set", exerciseId: BENCH, loadKg: 40, reps: 8, rir: 2 }]),
+    ],
+  });
+  renderAt(`/tap/${sessionId}?bai=upper_a%3A0`);
+  const sheet = await openChat();
+  ask(sheet, "bench 40 ký 8 lần còn 2");
+  expect(await within(sheet).findByText(/40 kg × 8 lần, còn dư 2$/)).toBeInTheDocument();
+  // The model was told what the session holds.
+  expect(bodiesOf(fetchMock, "POST", "/api/assistant")[0].activeSession.exercises).toEqual([
+    expect.objectContaining({
+      exerciseId: BENCH,
+      done: 0,
+      sets: 3,
+      next: { loadKg: 40, reps: [6, 10] },
+    }),
+  ]);
+  fireEvent.click(within(sheet).getByRole("button", { name: "Áp dụng" }));
+  expect(await within(sheet).findByText("Đã lưu")).toBeInTheDocument();
+  const sets = (await queued()).filter((op) => op.op === "set.log");
+  expect(sets).toEqual([
+    expect.objectContaining({
+      sessionId,
+      exerciseId: BENCH,
+      setIndex: 0,
+      loadKg: 40,
+      reps: 8,
+      rir: 2,
+    }),
+  ]);
+  const saved = await openUserDb("u1").activeSession.get("current");
+  expect(saved?.logs).toHaveLength(1);
+});
+
+it("shows the chat button first on every root tab", async () => {
+  openToday({});
+  const bar = await screen.findByRole("button", { name: "Hỏi Forge" });
+  const group = bar.parentElement as HTMLElement;
+  expect(group.firstElementChild).toBe(bar);
+  expect(within(group).getByRole("button", { name: "Ghi" })).toBeInTheDocument();
+});
