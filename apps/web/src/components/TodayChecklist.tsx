@@ -4,13 +4,34 @@ import { foodTodayQueryOptions } from "../data/food.ts";
 import { savedStats, statsQueryOptions } from "../data/stats.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { numberVi } from "../lib/numbers.ts";
-import { CheckCircleFillIcon, CircleIcon } from "./icons.tsx";
+import {
+  BandaidsIcon,
+  CheckCircleFillIcon,
+  CircleIcon,
+  DumbbellIcon,
+  FlameIcon,
+  MealIcon,
+  MoonIcon,
+  ScaleIcon,
+} from "./icons.tsx";
 import { hoursVi } from "./SleepSheet.tsx";
 import { KIDNEY_PROTEIN_G_PER_KG, savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
 import { todaySessionsQueryOptions } from "./TodayDone.tsx";
 import { Section } from "./ui.tsx";
 
-type Item = { label: string; detail?: string; state: "done" | "todo" | "rest" };
+type Kind = "weigh" | "sleep" | "train" | "sick" | "protein" | "kcal";
+type Item = { kind: Kind; label: string; detail?: string; state: "done" | "todo" | "rest" };
+
+// Literal class names, so Tailwind finds them: each row's glyph in its group's hue, as Fitness
+// marks its categories (sleep takes the teal of the settings tiles).
+const GLYPH: Record<Kind, [Icon: typeof ScaleIcon, colour: string]> = {
+  weigh: [ScaleIcon, "text-body"],
+  sleep: [MoonIcon, "text-tile-teal"],
+  train: [DumbbellIcon, "text-training"],
+  sick: [BandaidsIcon, "text-text-2"],
+  protein: [MealIcon, "text-protein"],
+  kcal: [FlameIcon, "text-nutrition"],
+};
 
 /** Protein counts as reached from this share of the target, as Tiến độ's "đủ". */
 const ENOUGH = 0.9;
@@ -104,28 +125,31 @@ export function TodayChecklist() {
 
   const items: Item[] = [
     {
+      kind: "weigh",
       label: "Cân buổi sáng",
       detail: targets.weighIn && !hidden ? `${numberVi(targets.weighIn.kg)} kg` : undefined,
       state: targets.weighIn ? "done" : "todo",
     },
     {
+      kind: "sleep",
       label: "Ghi giấc ngủ đêm qua",
       detail: targets.sleepMinutes != null ? `ngủ ${hoursVi(targets.sleepMinutes)}` : undefined,
       state: targets.sleepMinutes != null ? "done" : "todo",
     },
     sick
-      ? { label: "Nghỉ ngơi vì ốm", detail: "không cần tập", state: "rest" }
+      ? { kind: "sick", label: "Nghỉ ngơi vì ốm", detail: "không cần tập", state: "rest" }
       : trained
-        ? { label: "Tập", detail: "đã xong", state: "done" }
+        ? { kind: "train", label: "Tập", detail: "đã xong", state: "done" }
         : training
-          ? { label: "Tập", detail: "đang tập dở", state: "todo" }
+          ? { kind: "train", label: "Tập", detail: "đang tập dở", state: "todo" }
           : stats?.habit?.expectedToday
-            ? { label: "Tập hôm nay", detail: "để giữ nhịp tuần này", state: "todo" }
-            : { label: "Tập", detail: "hôm nay nghỉ cũng được", state: "rest" },
+            ? { kind: "train", label: "Tập hôm nay", detail: "để giữ nhịp tuần này", state: "todo" }
+            : { kind: "train", label: "Tập", detail: "hôm nay nghỉ cũng được", state: "rest" },
     ...(kidney
       ? []
       : [
           {
+            kind: "protein",
             label: "Ăn đủ đạm",
             detail:
               protein >= proteinTarget * ENOUGH ? undefined : left(proteinTarget - protein, "g"),
@@ -133,6 +157,7 @@ export function TodayChecklist() {
           } satisfies Item,
         ]),
     {
+      kind: "kcal",
       label: "Ăn đủ calo",
       detail: kcal >= kcalTarget * ENOUGH ? undefined : left(kcalTarget - kcal, "kcal"),
       state: kcal >= kcalTarget * ENOUGH ? "done" : "todo",
@@ -162,25 +187,31 @@ export function TodayChecklist() {
       <div className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
         <p className="px-4 pt-3.5 pb-3 t-head">{headline}</p>
         <ul className="border-t border-separator">
-          {items.map((item) => (
-            <li
-              key={item.label}
-              className="flex min-h-11 items-center gap-3 px-4 py-2 [&+&]:border-t [&+&]:border-separator"
-            >
-              {item.state === "done" ? (
-                <CheckCircleFillIcon aria-hidden className="size-5 shrink-0 text-tint" />
-              ) : (
-                <CircleIcon aria-hidden className="size-5 shrink-0 text-text-3" />
-              )}
-              <span className="min-w-0 flex-1 t-body text-text">
-                <span className="sr-only">
-                  {item.state === "done" ? "Xong: " : item.state === "rest" ? "" : "Chưa: "}
+          {items.map((item) => {
+            const [Glyph, colour] = GLYPH[item.kind];
+            return (
+              <li
+                key={item.label}
+                className="flex min-h-11 items-center gap-3 px-4 py-2 [&+&]:border-t [&+&]:border-separator"
+              >
+                <Glyph className={`size-[22px] shrink-0 ${colour}`} />
+                <span className="min-w-0 flex-1 t-body text-text">
+                  <span className="sr-only">
+                    {item.state === "done" ? "Xong: " : item.state === "rest" ? "" : "Chưa: "}
+                  </span>
+                  {item.label}
                 </span>
-                {item.label}
-              </span>
-              {item.detail && <span className="t-sub text-text-2">{item.detail}</span>}
-            </li>
-          ))}
+                {item.detail && <span className="t-sub text-text-2">{item.detail}</span>}
+                {item.state === "done" ? (
+                  <CheckCircleFillIcon aria-hidden className="size-5 shrink-0 text-tint" />
+                ) : item.state === "todo" ? (
+                  <CircleIcon aria-hidden className="size-5 shrink-0 text-text-3" />
+                ) : (
+                  <span aria-hidden="true" className="size-5 shrink-0" />
+                )}
+              </li>
+            );
+          })}
         </ul>
       </div>
     </Section>
