@@ -44,6 +44,7 @@ import {
   SWAP_TARGET_RIR,
   setKey,
   totals,
+  unloggedByItem,
   unloggedCount,
   viewOf,
 } from "../lib/sessionView.ts";
@@ -841,7 +842,14 @@ export function SessionPlayer({
             <ActionsLabel>
               {left === 0
                 ? "Lưu buổi tập hôm nay?"
-                : `Kết thúc buổi tập? Còn ${left} hiệp chưa ghi.`}
+                : // Named, so a ticked exercise still missing its numbers is plain: "7/7 bài xong"
+                  // counts ticks, this counts the numbers Forge needs for the next loads.
+                  `Còn ${left} hiệp chưa ghi số: ${unloggedByItem(a)
+                    .map(
+                      ({ item, count }) =>
+                        `${exerciseById(item.exerciseId)?.nameVi ?? item.exerciseId} (${count})`,
+                    )
+                    .join(", ")}. Ghi số để Forge chọn tạ buổi sau cho đúng.`}
             </ActionsLabel>
             <ActionsButton
               bold
