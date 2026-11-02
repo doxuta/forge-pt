@@ -14,6 +14,12 @@ it("keeps a swipe past the page's end inside the page", () => {
   expect(page.some((r) => /overscroll-behavior-y:\s*contain/.test(r.body))).toBe(true);
 });
 
+it("sizes the app to the screen that shows, so a full scroll reaches the last card", () => {
+  // 100vh is taller than the visible screen on iPhone; the page's foot sat under the tab bar.
+  const app = rules.filter((r) => r.sels.includes(".k-app"));
+  expect(app.some((r) => /min-height:\s*100dvh/.test(r.body))).toBe(true);
+});
+
 it("never locks the window's own scrolling", () => {
   // overflow: hidden on html/body froze the page's scrolling on iOS.
   const root = rules.filter((r) => r.sels.some((s) => /^(html|body|:root)$/.test(s)));

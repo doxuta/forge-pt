@@ -132,6 +132,14 @@ body {
   overscroll-behavior-y: contain;
 }
 
+/* Konsta sizes its app root min-h-screen (100vh), which on iPhone is taller than what shows (836px
+   against 796px under Safari's bar): each page's last 40px sat below the screen, so a full scroll
+   left the last card under the tab bar. The dynamic viewport is the height that shows (iOS 15.4+;
+   older Safari keeps 100vh). Unlayered, so it wins over the utility. */
+.k-app {
+  min-height: 100dvh;
+}
+
 /* Type scale: HIG Large sizes, no letter-spacing (spec §2). In the components layer, so a utility
    beside it (font-semibold, text-center) still wins. */
 @layer components {
