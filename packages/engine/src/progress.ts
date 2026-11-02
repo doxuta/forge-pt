@@ -82,6 +82,8 @@ export interface ProgressView {
   body: {
     bmi: number;
     bmiBand: BmiBand;
+    /** The profile's height, for BMI along the weight line. */
+    heightCm: number;
     whtr: number | null;
     waistCm: number | null;
     waistDay: string | null;

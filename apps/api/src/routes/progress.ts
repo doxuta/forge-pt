@@ -45,7 +45,7 @@ import {
   weekStreak,
   weightTrend,
 } from "@forge/engine";
-import { and, asc, desc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { AppDeps } from "../app.ts";
@@ -60,15 +60,20 @@ const WINDOW_DAYS = 84;
 /** "Ăn từng ngày": two weeks, today included. */
 const FOOD_DAYS = 14;
 
-/** Each of the last FOOD_DAYS days that had a target, newest first; today reads Hôm nay's own numbers. */
+/**
+ * Each of `days` (by default the last FOOD_DAYS, newest first) that had a target, in that order;
+ * today reads Hôm nay's own numbers.
+ */
 async function foodDaysFor(
   db: AppDeps["db"],
   userId: string,
   at: Date,
   today: { day: string; kcal: number; proteinG: number },
+  days: string[] = Array.from({ length: FOOD_DAYS }, (_, i) => addDays(today.day, -i)),
 ): Promise<FoodDay[]> {
-  const days = Array.from({ length: FOOD_DAYS }, (_, i) => addDays(today.day, -i));
-  const oldest = days[days.length - 1];
+  if (days.length === 0) return [];
+  const oldest = days.reduce((a, b) => (a < b ? a : b));
+  const newest = days.reduce((a, b) => (a > b ? a : b));
   const [rows, targets] = await Promise.all([
     db
       .select({
@@ -85,6 +90,7 @@ async function foodDaysFor(
           eq(foodLogItems.userId, userId),
           isNull(foodLogItems.deletedAt),
           gte(foodLogItems.day, oldest),
+          lte(foodLogItems.day, newest),
         ),
       ),
     targetsOn(db, userId, at, days),
@@ -318,6 +324,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
     body: {
       bmi: bmiValue,
       bmiBand: bmiBand(rawBmi),
+      heightCm: profile.heightCm,
       whtr,
       waistCm,
       waistDay: waist.at(-1)?.day ?? null,
@@ -421,40 +428,66 @@ export async function statsView(db: Db, userId: string, at: Date): Promise<Stats
 
 export function progressRoutes(deps: AppDeps) {
   const { db, now } = deps;
-  return new Hono<AuthVars>()
-    .get("/progress", requireUser(deps), requireNotBlocked(deps), async (c) =>
-      c.json(await progressView(db, c.var.user.id, now())),
-    )
-    .get("/records", requireUser(deps), async (c) => {
-      const userId = c.var.user.id;
-      // Sets of an abandoned session are real sets; an in-progress session is not final yet.
-      const rows = await db
-        .select({ log: setLogs })
-        .from(setLogs)
-        .innerJoin(sessions, eq(sessions.id, setLogs.sessionId))
-        .where(
-          and(
-            eq(setLogs.userId, userId),
-            eq(sessions.userId, userId),
-            inArray(sessions.status, ["done", "abandoned"]),
-            eq(setLogs.isWarmup, false),
-          ),
+  return (
+    new Hono<AuthVars>()
+      .get("/progress", requireUser(deps), requireNotBlocked(deps), async (c) =>
+        c.json(await progressView(db, c.var.user.id, now())),
+      )
+      // "Ăn uống từng ngày" as a calendar: every day of one month up to today that had a target,
+      // oldest first. A month is "YYYY-MM"; a month after today's is empty.
+      .get("/progress/food-month", requireUser(deps), requireNotBlocked(deps), async (c) => {
+        const month = c.req.query("month") ?? "";
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
+          return c.json({ error: "invalid", message: "Tháng phải có dạng YYYY-MM" }, 422);
+        const at = now();
+        const targets = await loadTargets(db, c.var.user.id, at);
+        const days: string[] = [];
+        for (let d = `${month}-01`; d.startsWith(month) && d <= targets.day; d = addDays(d, 1))
+          days.push(d);
+        const foodDays = await foodDaysFor(
+          db,
+          c.var.user.id,
+          at,
+          {
+            day: targets.day,
+            kcal: targets.targetKcal + targets.sportKcal,
+            proteinG: targets.macros.proteinG,
+          },
+          days,
         );
-      const sets: SetLog[] = rows.map(({ log }) => ({
-        id: log.id,
-        sessionId: log.sessionId,
-        exerciseId: log.exerciseId,
-        setIndex: log.setIndex,
-        loadKg: log.loadKg,
-        reps: log.reps,
-        rir: log.rir,
-        pain: log.pain,
-        isWarmup: log.isWarmup,
-        completedAt: log.completedAt.toISOString(),
-      }));
-      return c.json({ records: bestsFrom(exerciseById, sets) });
-    })
-    .get("/stats", requireUser(deps), async (c) =>
-      c.json(await statsView(db, c.var.user.id, now())),
-    );
+        return c.json({ days: foodDays });
+      })
+      .get("/records", requireUser(deps), async (c) => {
+        const userId = c.var.user.id;
+        // Sets of an abandoned session are real sets; an in-progress session is not final yet.
+        const rows = await db
+          .select({ log: setLogs })
+          .from(setLogs)
+          .innerJoin(sessions, eq(sessions.id, setLogs.sessionId))
+          .where(
+            and(
+              eq(setLogs.userId, userId),
+              eq(sessions.userId, userId),
+              inArray(sessions.status, ["done", "abandoned"]),
+              eq(setLogs.isWarmup, false),
+            ),
+          );
+        const sets: SetLog[] = rows.map(({ log }) => ({
+          id: log.id,
+          sessionId: log.sessionId,
+          exerciseId: log.exerciseId,
+          setIndex: log.setIndex,
+          loadKg: log.loadKg,
+          reps: log.reps,
+          rir: log.rir,
+          pain: log.pain,
+          isWarmup: log.isWarmup,
+          completedAt: log.completedAt.toISOString(),
+        }));
+        return c.json({ records: bestsFrom(exerciseById, sets) });
+      })
+      .get("/stats", requireUser(deps), async (c) =>
+        c.json(await statsView(db, c.var.user.id, now())),
+      )
+  );
 }

@@ -14,7 +14,14 @@ const VIEW: ProgressView = {
   rateKgPerWeek: null,
   projection: null,
   projectionHeld: null,
-  body: { bmi: 26.1, bmiBand: "obese", whtr: 0.49, waistCm: 86.5, waistDay: "2026-11-20" },
+  body: {
+    bmi: 26.1,
+    bmiBand: "obese",
+    heightCm: 175,
+    whtr: 0.49,
+    waistCm: 86.5,
+    waistDay: "2026-11-20",
+  },
   waist: [
     { day: "2026-11-02", cm: 88 },
     { day: "2026-11-20", cm: 86.5 },

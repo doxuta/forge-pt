@@ -1,7 +1,7 @@
 import { explain } from "@forge/content";
-import { addDays, localDate, type ProgressView, type WeighIn } from "@forge/engine";
+import { localDate, type ProgressView, type WeighIn } from "@forge/engine";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { chartPoints } from "../src/components/LineChart.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
@@ -27,7 +27,7 @@ const EMPTY: ProgressView = {
   rateKgPerWeek: null,
   projection: null,
   projectionHeld: null,
-  body: { bmi: 24.2, bmiBand: "over", whtr: null, waistCm: null, waistDay: null },
+  body: { bmi: 24.2, bmiBand: "over", heightCm: 175, whtr: null, waistCm: null, waistDay: null },
   waist: [],
   lifts: [],
   foodDays: [],
@@ -69,7 +69,14 @@ const FULL: ProgressView = {
     { weeks: 8, low: 74.3, mid: 76.6, high: 78.9 },
     { weeks: 12, low: 72.9, mid: 75.4, high: 77.9 },
   ],
-  body: { bmi: 26.1, bmiBand: "obese", whtr: 0.5, waistCm: 86, waistDay: "2026-10-20" },
+  body: {
+    bmi: 26.1,
+    bmiBand: "obese",
+    heightCm: 175,
+    whtr: 0.5,
+    waistCm: 86,
+    waistDay: "2026-10-20",
+  },
   lifts: [
     {
       exerciseId: "bench_press",
@@ -304,8 +311,9 @@ it("shows BMI with the Vietnamese band and WHtR", async () => {
     "bg-zone-high",
   ])
     expect(body.innerHTML).toContain(zone);
+  // The gauges' own labels: the BMI chart under them has its own axis numbers.
   for (const cut of ["18,5", "20", "23", "25", "0,6"])
-    expect(within(body).getByText(cut)).toBeInTheDocument();
+    expect(within(body).getByText(cut, { ignore: "svg text, script, style" })).toBeInTheDocument();
   fireEvent.click(within(body).getByRole("button", { name: "Tìm hiểu thêm về BMI và vòng eo" }));
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "body.measures" }).titleVi,
@@ -419,41 +427,54 @@ it("asks for the network when the request cannot reach the server", async () => 
   expect(await screen.findByText("Cần mạng để xem tiến độ.")).toBeInTheDocument();
 });
 
-it("lists each day's calories and protein with a mark, never judging today or an unlogged day", async () => {
-  const today = localDate(new Date());
-  const t = { targetKcal: 2580, targetProteinG: 88 };
-  openProgress({
-    ...EMPTY,
-    foodDays: [
-      { day: today, kcal: 485, proteinG: 29.4, approx: false, ...t },
-      { day: addDays(today, -1), kcal: 2600, proteinG: 70, approx: true, ...t },
-      { day: addDays(today, -2), kcal: null, proteinG: null, approx: false, ...t },
-      { day: addDays(today, -3), kcal: 2000, proteinG: 90, approx: false, ...t },
-      { day: addDays(today, -4), kcal: 3000, proteinG: 100, approx: false, ...t },
-    ],
-  });
-  const food = await screen.findByRole("region", { name: "Ăn uống từng ngày" });
-  const rows = within(food).getAllByRole("listitem");
-  expect(rows.map((r) => r.textContent)).toEqual([
-    "Hôm nay485 / 2.58029 / 88 g",
-    expect.stringMatching(/^T\d \d\d\/\d\d|^CN /),
-    expect.stringContaining("Chưa ghi"),
-    expect.any(String),
-    expect.any(String),
-  ]);
-  // 2.600 is within 10 % of 2.580; 70 g is under 90 % of 88 g.
-  expect(rows[1].textContent).toContain("2.600 / 2.580đủ");
-  expect(rows[1].textContent).toContain("70 / 88 gthiếu");
-  expect(rows[3].textContent).toContain("2.000 / 2.580thiếu");
-  expect(rows[3].textContent).toContain("90 / 88 gđủ");
-  expect(rows[4].textContent).toContain("3.000 / 2.580dư");
-  // Averages leave out today and the unlogged day: (2600 + 2000 + 3000) / 3, (70 + 90 + 100) / 3.
-  expect(
-    within(food).getByText(
-      "Trung bình 3 ngày đã ghi (không tính hôm nay): 2.533 kcal và 87 g đạm mỗi ngày.",
-    ),
-  ).toBeInTheDocument();
-  expect(within(food).getByText(/Có món là số ước lượng\./)).toBeInTheDocument();
+it("shows a month of food as a calendar: rings per day, the picked day's numbers, today never judged", async () => {
+  // Mid-month, so every day below is in the month on screen.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-20T05:00:00Z") });
+  try {
+    const t = { targetKcal: 2580, targetProteinG: 88 };
+    openProgress({
+      ...EMPTY,
+      foodDays: [
+        { day: "2026-11-20", kcal: 485, proteinG: 29.4, approx: false, ...t },
+        { day: "2026-11-19", kcal: 2600, proteinG: 70, approx: true, ...t },
+        { day: "2026-11-18", kcal: null, proteinG: null, approx: false, ...t },
+        { day: "2026-11-17", kcal: 2000, proteinG: 90, approx: false, ...t },
+        { day: "2026-11-16", kcal: 3000, proteinG: 100, approx: false, ...t },
+      ],
+    });
+    const food = await screen.findByRole("region", { name: "Ăn uống từng ngày" });
+    expect(within(food).getByText("Tháng 11, 2026")).toBeInTheDocument();
+    // Each day with a target is a button saying what was eaten; today is picked and never judged.
+    const day = (name: string) => within(food).getByRole("button", { name });
+    expect(day("Hôm nay: 485 / 2.580 kcal, 29 / 88 g đạm")).toHaveAttribute("aria-pressed", "true");
+    // 2.600 is within 10 % of 2.580; 70 g is under 90 % of 88 g.
+    day("T5 19/11: 2.600 / 2.580 kcal đủ, 70 / 88 g đạm thiếu");
+    day("T4 18/11: chưa ghi");
+    day("T3 17/11: 2.000 / 2.580 kcal thiếu, 90 / 88 g đạm đủ");
+    day("T2 16/11: 3.000 / 2.580 kcal dư, 100 / 88 g đạm đủ");
+    // A day before Forge had targets is no button.
+    expect(within(food).queryByRole("button", { name: /15\/11/ })).toBeNull();
+    // A tap shows that day's numbers under the grid.
+    fireEvent.click(day("T2 16/11: 3.000 / 2.580 kcal dư, 100 / 88 g đạm đủ"));
+    expect(day("T2 16/11: 3.000 / 2.580 kcal dư, 100 / 88 g đạm đủ")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(within(food).getByText("dư")).toBeInTheDocument();
+    // Averages leave out today and the unlogged day: (2600 + 2000 + 3000) / 3, (70 + 90 + 100) / 3.
+    expect(
+      within(food).getByText(
+        "Trung bình 3 ngày đã ghi (không tính hôm nay): 2.533 kcal và 87 g đạm mỗi ngày.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(food).getByText(/Có món là số ước lượng\./)).toBeInTheDocument();
+    // No month after this one; the one before is a tap away.
+    expect(within(food).getByRole("button", { name: "Tháng sau" })).toBeDisabled();
+    fireEvent.click(within(food).getByRole("button", { name: "Tháng trước" }));
+    expect(await within(food).findByText("Tháng 10, 2026")).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("asks for food logs when no day has any", async () => {

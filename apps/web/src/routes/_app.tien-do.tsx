@@ -25,7 +25,7 @@ import {
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ChevronRightIcon, EyeIcon, EyeOffIcon } from "../components/icons.tsx";
+import { ChevronLeftIcon, ChevronRightIcon, EyeIcon, EyeOffIcon } from "../components/icons.tsx";
 import { LineChart } from "../components/LineChart.tsx";
 import { ModalSheet, SheetTitle } from "../components/ModalSheet.tsx";
 import { hoursVi } from "../components/SleepSheet.tsx";
@@ -127,7 +127,7 @@ function Progress() {
           {/* What was eaten is not a body number, so "Ẩn số" leaves it shown. */}
           <Section id="tien-do-an-uong" title="Ăn uống từng ngày">
             <div className={CARD}>
-              <FoodDays days={data.foodDays} />
+              <FoodCalendar fallback={data.foodDays} />
             </div>
           </Section>
           <Section id="tien-do-co-the" title="Chỉ số cơ thể">
@@ -137,6 +137,7 @@ function Progress() {
               ) : (
                 <>
                   <BodyGauges data={data} />
+                  <BmiChart data={data} />
                   <WaistBody data={data} />
                 </>
               )}
@@ -355,6 +356,47 @@ function Gauge({
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/**
+ * BMI along the average weight, under the gauges: the line in the body colour over a shaded band
+ * for the normal range Forge's bands use (18,5–22,9), on the weight chart's time axis.
+ */
+function BmiChart({ data }: { data: ProgressView }) {
+  const { trend, body } = data;
+  if (trend.length < 2) return null;
+  const today = localDate(new Date());
+  const m2 = (body.heightCm / 100) ** 2;
+  const end = [today, trend.at(-1)?.day ?? today].sort().at(-1) ?? today;
+  const origin = [trend[0]?.day ?? end, addDays(end, -27)].sort()[0] ?? end;
+  const x = (day: string) => daysBetween(origin, day);
+  const ticks: string[] = [];
+  for (let d = end; d >= origin; d = addDays(d, -7)) ticks.unshift(d);
+  const normal = { low: 18.5, high: 22.9 };
+  return (
+    <div className="mt-4">
+      <p className="t-foot font-semibold text-text-2">BMI theo cân nặng trung bình</p>
+      <LineChart
+        label="Biểu đồ BMI theo cân nặng trung bình"
+        tone="weight"
+        line={trend.map((t) => ({
+          x: x(t.day),
+          y: Math.round((t.kg / m2) * 10) / 10,
+          restart: t.restart,
+        }))}
+        band={[
+          { x: 0, ...normal },
+          { x: x(end), ...normal },
+        ]}
+        xDomain={[0, x(end)]}
+        yAxis={{ minSpan: 2, format: (v) => formatNumberVi(v) }}
+        xTicks={ticks.map((day) => ({ x: x(day), label: ddmm(day) }))}
+      />
+      <p className="mt-1 t-foot text-text-2">
+        Vùng mờ: BMI bình thường cho người Việt (18,5–22,9).
+      </p>
     </div>
   );
 }
@@ -650,61 +692,221 @@ function Cell({
   );
 }
 
+const WEEK_HEAD = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+const monthTitle = (month: string) => `Tháng ${Number(month.slice(5))}, ${month.slice(0, 4)}`;
+/** "2026-11" moved by `by` months. */
+const shiftMonth = (month: string, by: number) => {
+  const [y = 0, m = 1] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7);
+};
+
 /**
- * "Ăn uống từng ngày": what each of the last 14 days logged against that day's targets. A day
- * with nothing logged says so instead of showing 0; today is not judged while it is still going.
+ * A day's two small rings against that day's targets: calories outside, protein inside, full at
+ * the target and never past it; empty tracks on a day with nothing logged.
  */
-export function FoodDays({ days }: { days: FoodDay[] }) {
+function DayRings({ d }: { d: FoodDay }) {
+  const S = 30;
+  const W = 3.5;
+  const c = S / 2;
+  const arcs = [
+    { r: c - W / 2, share: d.kcal === null ? 0 : d.kcal / d.targetKcal, tone: "text-nutrition" },
+    {
+      r: c - W / 2 - W - 1,
+      share: d.proteinG === null ? 0 : d.proteinG / d.targetProteinG,
+      tone: "text-protein",
+    },
+  ];
+  return (
+    <svg aria-hidden="true" viewBox={`0 0 ${S} ${S}`} className="size-[30px]">
+      <g transform={`rotate(-90 ${c} ${c})`}>
+        {arcs.map(({ r, share, tone }) => (
+          <g key={r} className={tone}>
+            <circle
+              cx={c}
+              cy={c}
+              r={r}
+              fill="none"
+              stroke="currentColor"
+              strokeOpacity={0.2}
+              strokeWidth={W}
+            />
+            {share > 0 && (
+              <circle
+                cx={c}
+                cy={c}
+                r={r}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={W}
+                strokeLinecap="round"
+                pathLength={100}
+                strokeDasharray="100 100"
+                strokeDashoffset={Math.round((1 - Math.min(share, 1)) * 1000) / 10}
+              />
+            )}
+          </g>
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+/** A day in words for the calendar's button: what was eaten against the targets, and the marks. */
+function dayWords(d: FoodDay, today: string): string {
+  const head = dayLabel(d.day, today);
+  if (d.kcal === null || d.proteinG === null) return `${head}: chưa ghi`;
+  const judged = d.day !== today;
+  const kcal = `${numberVi(d.kcal)} / ${numberVi(d.targetKcal)} kcal${judged ? ` ${kcalMark(d.kcal, d.targetKcal).word}` : ""}`;
+  const protein = `${numberVi(Math.round(d.proteinG))} / ${numberVi(d.targetProteinG)} g đạm${judged ? ` ${proteinMark(d.proteinG, d.targetProteinG).word}` : ""}`;
+  return `${head}: ${kcal}, ${protein}`;
+}
+
+/**
+ * "Ăn uống từng ngày" as a month calendar, as Fitness keeps its history: each day a pair of small
+ * rings, today circled in the tint, the picked day's numbers under the grid (today and an unlogged
+ * day never judged), ‹ › to step through the months. It grows by months, never as a longer list.
+ * A month shows the part of Tiến độ's own last 14 days in it until its own days arrive (or offline).
+ */
+export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
   const today = localDate(new Date());
-  const done = days.filter((d) => d.day !== today && d.kcal !== null);
+  const thisMonth = today.slice(0, 7);
+  const [month, setMonth] = useState(thisMonth);
+  const [picked, setPicked] = useState<string | null>(null);
+  const { data } = useQuery({
+    queryKey: ["progress", "food-month", month],
+    queryFn: () => api<{ days: FoodDay[] }>(`/api/progress/food-month?month=${month}`),
+    retry: false,
+  });
+  // Until the month's own days arrive (or offline): the part of the last 14 days in that month.
+  const days = data?.days ?? fallback.filter((d) => d.day.startsWith(month));
+  const byDay = new Map(days.map((d) => [d.day, d]));
+  const [y = 0, m = 1] = month.split("-").map(Number);
+  const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const all = Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+  // Monday first, as the weekday row.
+  const lead = (new Date(`${month}-01T00:00:00Z`).getUTCDay() + 6) % 7;
+  const logged = days.filter((d) => d.day !== today && d.kcal !== null);
   const avg = (pick: (d: FoodDay) => number) =>
-    Math.round(done.reduce((sum, d) => sum + pick(d), 0) / done.length);
-  if (days.every((d) => d.kcal === null))
-    return <p className="t-sub">Ghi món ăn ở Hôm nay để thấy mỗi ngày bạn ăn bao nhiêu.</p>;
+    Math.round(logged.reduce((sum, d) => sum + pick(d), 0) / logged.length);
+  const shownDay =
+    (picked && byDay.get(picked)) ||
+    byDay.get(today) ||
+    [...days].sort((a, b) => (a.day < b.day ? 1 : -1))[0];
+  const go = (by: number) => {
+    setMonth(shiftMonth(month, by));
+    setPicked(null);
+  };
+
   return (
     <>
-      <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 t-foot text-text-2">
-        <span>Ngày</span>
-        <span className="text-right font-semibold text-nutrition-text">Calo (kcal)</span>
-        <span className="text-right font-semibold text-protein-text">Đạm</span>
+      <div className="mb-1 flex items-center justify-between">
+        <button
+          type="button"
+          aria-label="Tháng trước"
+          className="press-dim -ml-2 flex size-11 items-center justify-center text-ink"
+          onClick={() => go(-1)}
+        >
+          <ChevronLeftIcon className="size-5" />
+        </button>
+        <p className="t-head">{monthTitle(month)}</p>
+        <button
+          type="button"
+          aria-label="Tháng sau"
+          disabled={month >= thisMonth}
+          className="press-dim -mr-2 flex size-11 items-center justify-center text-ink disabled:text-text-3"
+          onClick={() => go(1)}
+        >
+          <ChevronRightIcon className="size-5" />
+        </button>
       </div>
-      <ul className="mt-1 divide-y divide-separator">
-        {days.map((d) => (
-          <li
-            key={d.day}
-            className="grid min-h-11 grid-cols-[1fr_auto_auto] items-center gap-x-4 py-2"
-          >
-            <span className="t-sub text-text">{dayLabel(d.day, today)}</span>
-            {d.kcal === null || d.proteinG === null ? (
-              <span className="col-span-2 text-right t-sub text-text-2">Chưa ghi</span>
-            ) : (
-              <>
-                <Cell
-                  value={d.kcal}
-                  target={d.targetKcal}
-                  unit=""
-                  tone="text-nutrition-text"
-                  mark={d.day === today ? null : kcalMark(d.kcal, d.targetKcal)}
-                />
-                <Cell
-                  value={Math.round(d.proteinG)}
-                  target={d.targetProteinG}
-                  unit=" g"
-                  tone="text-protein-text"
-                  mark={d.day === today ? null : proteinMark(d.proteinG, d.targetProteinG)}
-                />
-              </>
-            )}
-          </li>
+      <div className="grid grid-cols-7 gap-y-1 text-center">
+        {WEEK_HEAD.map((w) => (
+          <span key={w} aria-hidden="true" className="t-foot text-text-2">
+            {w}
+          </span>
         ))}
-      </ul>
-      {done.length > 0 && (
-        <p className="mt-3 t-sub">
-          {`Trung bình ${done.length} ngày đã ghi (không tính hôm nay): ${numberVi(avg((d) => d.kcal ?? 0))} kcal và ${numberVi(avg((d) => d.proteinG ?? 0))} g đạm mỗi ngày.`}
-        </p>
+        {Array.from({ length: lead }, (_, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: blank cells before the 1st never move.
+          <span key={`blank-${i}`} />
+        ))}
+        {all.map((day) => {
+          const d = byDay.get(day);
+          const on = d !== undefined && d.day === shownDay?.day;
+          const number = Number(day.slice(8));
+          return d ? (
+            <button
+              key={day}
+              type="button"
+              aria-pressed={on}
+              aria-label={dayWords(d, today)}
+              className={`press-dim flex min-h-14 flex-col items-center gap-0.5 rounded-xl py-1 ${on ? "bg-fill-3" : ""}`}
+              onClick={() => setPicked(day)}
+            >
+              <span
+                className={
+                  day === today
+                    ? "flex size-6 items-center justify-center rounded-full bg-tint t-foot font-semibold text-white num"
+                    : "flex size-6 items-center justify-center t-foot text-text num"
+                }
+              >
+                {number}
+              </span>
+              <DayRings d={d} />
+            </button>
+          ) : (
+            // A day with no target (before Forge, or still to come).
+            <span
+              key={day}
+              aria-hidden="true"
+              className="flex min-h-14 flex-col items-center gap-0.5 py-1"
+            >
+              <span className="flex size-6 items-center justify-center t-foot text-text-3 num">
+                {number}
+              </span>
+            </span>
+          );
+        })}
+      </div>
+      {shownDay && (
+        <div className="mt-3 rounded-2xl bg-fill-4 px-3 py-2.5">
+          <p className="t-sub font-semibold">{dayLabel(shownDay.day, today)}</p>
+          {shownDay.kcal === null || shownDay.proteinG === null ? (
+            <p className="t-sub text-text-2">Chưa ghi</p>
+          ) : (
+            <div className="mt-1 flex justify-between gap-3">
+              <Cell
+                value={shownDay.kcal}
+                target={shownDay.targetKcal}
+                unit=" kcal"
+                tone="text-nutrition-text"
+                mark={shownDay.day === today ? null : kcalMark(shownDay.kcal, shownDay.targetKcal)}
+              />
+              <Cell
+                value={Math.round(shownDay.proteinG)}
+                target={shownDay.targetProteinG}
+                unit=" g đạm"
+                tone="text-protein-text"
+                mark={
+                  shownDay.day === today
+                    ? null
+                    : proteinMark(shownDay.proteinG, shownDay.targetProteinG)
+                }
+              />
+            </div>
+          )}
+        </div>
+      )}
+      {days.every((d) => d.kcal === null) && month === thisMonth ? (
+        <p className="mt-3 t-sub">Ghi món ăn ở Hôm nay để thấy mỗi ngày bạn ăn bao nhiêu.</p>
+      ) : (
+        logged.length > 0 && (
+          <p className="mt-3 t-sub">
+            {`Trung bình ${logged.length} ngày đã ghi (không tính hôm nay): ${numberVi(avg((d) => d.kcal ?? 0))} kcal và ${numberVi(avg((d) => d.proteinG ?? 0))} g đạm mỗi ngày.`}
+          </p>
+        )
       )}
       <p className="mt-2 t-foot text-text-2">
-        {`Số sau dấu / là chỉ tiêu của ngày đó. Calo "đủ" khi lệch chỉ tiêu không quá ${INTAKE_BAND * 100}%; đạm "đủ" từ ${PROTEIN_OK * 100}% chỉ tiêu trở lên. Ngày "Chưa ghi" không tính là ăn 0 kcal.`}
+        {`Vòng ngoài là calo, vòng trong là đạm, so với chỉ tiêu của ngày đó. Calo "đủ" khi lệch chỉ tiêu không quá ${INTAKE_BAND * 100}%; đạm "đủ" từ ${PROTEIN_OK * 100}% chỉ tiêu trở lên. Ngày "Chưa ghi" không tính là ăn 0 kcal.`}
         {days.some((d) => d.approx) && " Có món là số ước lượng."}
       </p>
     </>

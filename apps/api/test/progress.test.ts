@@ -3,6 +3,7 @@ import { sessions, setLogs, waistLogs } from "@forge/db";
 import {
   addDays,
   bestOf,
+  type FoodDay,
   type PersonalBest,
   type PlannedSession,
   type ProgressView,
@@ -303,6 +304,49 @@ describe("GET /api/progress", () => {
       expect((await u.post("/api/sleep", bad)).status).toBe(422);
   });
 
+  it("gives one month of daily food for the calendar, oldest first, up to today", async () => {
+    const env = await setupApp(new Date("2026-11-02T12:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    await progress(u); // targets start on 2026-11-02
+    for (const day of ["2026-11-02", "2026-11-04"]) {
+      env.clock.now = new Date(`${day}T12:00:00Z`);
+      const op = {
+        op: "food.log",
+        id: crypto.randomUUID(),
+        loggedAt: env.clock.now.toISOString(),
+        day,
+        foodId: null,
+        name: "Cơm nhà",
+        size: null,
+        quantity: 1,
+        kcal: 1800,
+        proteinG: 150,
+      };
+      expect((await u.post("/api/sync", { ops: [op] })).status).toBe(200);
+    }
+    env.clock.now = new Date("2026-11-05T12:00:00Z");
+    const month = async (m: string) => {
+      const res = await u.get(`/api/progress/food-month?month=${m}`);
+      return { status: res.status, body: (await res.json()) as { days: FoodDay[] } };
+    };
+    const { status, body } = await month("2026-11");
+    expect(status).toBe(200);
+    // From the first day with a target to today, nothing after today.
+    expect(body.days.map((d) => d.day)).toEqual([
+      "2026-11-02",
+      "2026-11-03",
+      "2026-11-04",
+      "2026-11-05",
+    ]);
+    expect(body.days.map((d) => d.kcal)).toEqual([1800, null, 1800, null]);
+    // A month before any target and one after today are empty; a malformed month is refused.
+    expect((await month("2026-10")).body.days).toEqual([]);
+    expect((await month("2026-12")).body.days).toEqual([]);
+    expect((await month("2026-13")).status).toBe(422);
+    expect((await month("tháng 11")).status).toBe(422);
+  });
+
   it("checks the 7 days before today: food from 4 logged days, sessions, sleep from 3 nights", async () => {
     const env = await setupApp(new Date("2026-11-02T12:00:00Z"));
     const u = await authed(env.app, env.db, env.clock);
@@ -514,6 +558,7 @@ describe("GET /api/progress", () => {
     expect(v.body).toEqual({
       bmi: 26.1,
       bmiBand: "obese",
+      heightCm: 175,
       whtr: 0.5,
       waistCm: 88,
       waistDay: null,
