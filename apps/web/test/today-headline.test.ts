@@ -37,6 +37,10 @@ describe("the line over Việc hôm nay", () => {
     expect(line({ sleepMinutes: 390 })).toBe(
       "Đêm qua bạn ngủ 6 giờ 30. Hôm nay tập theo kế hoạch.",
     );
+    // Six hours exactly is no short night.
+    expect(line({ sleepMinutes: 360 })).toBe(
+      "Đêm qua bạn ngủ 6 giờ 00. Hôm nay tập theo kế hoạch.",
+    );
     expect(line({ sleepMinutes: 420 })).toBe(
       "Đêm qua bạn ngủ 7 giờ 00, đủ sức cho buổi tập hôm nay.",
     );
