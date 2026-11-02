@@ -127,8 +127,7 @@ const fillOf = fillShare;
 // Logging goes through the + menu in the top bar.
 async function openSheet() {
   fireEvent.click(await screen.findByRole("button", { name: "Ghi" }));
-  await screen.findByRole("button", { name: "Huỷ" });
-  const menu = document.querySelector("[data-log-menu]") as HTMLElement;
+  const menu = await screen.findByRole("dialog", { name: "Ghi" });
   fireEvent.click(within(menu).getByRole("button", { name: "Ghi bữa ăn" }));
   return screen.findByRole("dialog", { name: "Ghi bữa ăn" });
 }

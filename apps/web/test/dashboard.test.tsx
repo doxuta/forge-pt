@@ -356,8 +356,7 @@ it("hides every number of the nutrition card under Ẩn số, the bar's split to
 // The glass "+" in the top bar: Hôm nay's one way in for logging.
 async function openLogMenu() {
   fireEvent.click(await screen.findByRole("button", { name: "Ghi" }));
-  await screen.findByRole("button", { name: "Huỷ" });
-  return within(document.querySelector("[data-log-menu]") as HTMLElement);
+  return within(await screen.findByRole("dialog", { name: "Ghi" }));
 }
 
 it("opens every log sheet from the + menu in the top bar", async () => {

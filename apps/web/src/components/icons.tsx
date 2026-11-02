@@ -319,6 +319,19 @@ export const MicIcon = (p: IconProps) => (
     <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />
   </Svg>
 );
+export const MoonIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6Z" />
+  </Svg>
+);
+
+export const ShoeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3.5 16.5c0-3.4.8-6.6 1.8-8.8l3.2.9c.6 2 2.6 3.4 5.4 3.4h2.4a4 4 0 0 1 4 4v.5Z" />
+    <path d="M3.5 19.5h17" />
+  </Svg>
+);
+
 export const QuestionIcon = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="9" />
