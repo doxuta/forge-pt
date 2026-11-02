@@ -9,6 +9,7 @@ import {
   type FoodParse,
   formatNumberVi,
   JARGON,
+  JARGON_PATTERN,
   localDate,
   nutrientsFor,
   type RecentFood,
@@ -341,7 +342,9 @@ function checkAction(a: Raw, now: Date, session: AssistantSession | undefined): 
       const drops: string[] = [];
       for (const e of a.entries) {
         if (!isSite(e.site)) {
-          drops.push(`Forge không có số đo “${e.site}”.`);
+          drops.push(
+            `Forge chỉ đo các vòng: ${SITES.map((x) => SITE_SHORT_VI[x].toLowerCase()).join(", ")}.`,
+          );
           continue;
         }
         if (entries.some((x) => x.site === e.site)) continue;
@@ -439,12 +442,13 @@ function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, late]).finally(() => clearTimeout(timer));
 }
 
+/** The reply as JSON of the right shape whose text uses no word the owner cannot read; else null. */
 function parseReply(reply: string): z.infer<typeof replyShape> | null {
   try {
     // Gemini sometimes wraps the object in a code fence despite the instruction.
     const json: unknown = JSON.parse(reply.trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
     const parsed = replyShape.safeParse(json);
-    return parsed.success ? parsed.data : null;
+    return parsed.success && !JARGON_PATTERN.test(parsed.data.reply) ? parsed.data : null;
   } catch {
     return null;
   }
@@ -452,8 +456,7 @@ function parseReply(reply: string): z.infer<typeof replyShape> | null {
 
 const REPAIR: ChatMessage = {
   role: "user",
-  content:
-    'Câu trả lời trên chưa đọc được. Hãy trả lại đúng một object JSON {"reply": "...", "actions": [...]} theo schema, không thêm chữ nào khác.',
+  content: `Câu trả lời trên chưa dùng được. Hãy trả lại đúng một object JSON {"reply": "...", "actions": [...]} theo schema, không thêm chữ nào khác, và reply không dùng các từ: ${JARGON.join(", ")}.`,
 };
 
 /**
@@ -537,8 +540,12 @@ export async function askAssistant(
       return { type: "food", ...c.food, lines, guessed: parse.source === "search" };
     }),
   );
+  const kept = actions.filter((a): a is AssistantAction => a !== null);
+  // Proposed but none usable: the model's words ("Đã ghi.") would claim what nothing did.
+  if (answer.actions.length > 0 && kept.length === 0 && drops.length > 0)
+    return { reply: `Mình chưa ghi được: ${[...new Set(drops)].join(" ")}`, actions: [] };
   let reply = answer.reply.normalize("NFC").trim().slice(0, ASSISTANT.maxReplyChars);
-  if (!reply) reply = actions.some(Boolean) ? "Bấm Áp dụng để lưu." : NOT_UNDERSTOOD;
-  if (drops.length > 0) reply += `\n\nChưa đề xuất được: ${drops.join(" ")}`;
-  return { reply, actions: actions.filter((a): a is AssistantAction => a !== null) };
+  if (!reply) reply = kept.length > 0 ? "Bấm Áp dụng để lưu." : NOT_UNDERSTOOD;
+  if (drops.length > 0) reply += `\n\nChưa đề xuất được: ${[...new Set(drops)].join(" ")}`;
+  return { reply, actions: kept };
 }

@@ -210,8 +210,10 @@ describe("a day of chat with Forge", () => {
     });
     // The question was answered from the day's own food line.
     expect(replies[5]!.reply).toMatch(/^Bạn đã ăn: 07:00 Phở bò/);
-    expect(replies[6]!.reply).toContain("Cân nặng phải từ 30 đến 250 kg");
-    expect(replies[6]!.reply).toContain("“nose”");
+    // The model said "Đã ghi."; with nothing usable the reply says so instead.
+    expect(replies[6]!.reply).toMatch(/^Mình chưa ghi được: Cân nặng phải từ 30 đến 250 kg/);
+    expect(replies[6]!.reply).toContain("Forge chỉ đo các vòng:");
+    expect(replies[6]!.reply).not.toContain("Đã ghi");
 
     // The day as the screens read it.
     const targets = (await (await u.get("/api/targets/today")).json()) as TodayTargets;

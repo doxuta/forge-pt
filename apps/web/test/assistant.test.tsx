@@ -270,6 +270,16 @@ it("logs a set told mid-workout through the player's own path", async () => {
   expect(saved?.logs).toHaveLength(1);
 });
 
+it("closes the chat when it points to the session to start", async () => {
+  openToday({
+    "/api/assistant": [200, reply([{ type: "start_session" }], "Mở buổi tập rồi nói lại nhé.")],
+  });
+  const sheet = await openChat();
+  ask(sheet, "bench 40 ký 8 lần");
+  fireEvent.click(await within(sheet).findByRole("button", { name: "Mở buổi tập" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Hỏi Forge" })).toBeNull());
+});
+
 it("shows the chat button first on every root tab", async () => {
   openToday({});
   const bar = await screen.findByRole("button", { name: "Hỏi Forge" });

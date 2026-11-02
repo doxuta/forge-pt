@@ -480,6 +480,9 @@ export function SessionPlayer({
    * path as "Xong hiệp". Resolves with what went wrong, or null once saved.
    */
   async function chatSet(s: AssistantSetAction): Promise<string | null> {
+    // Still inside the Áp dụng tap (nothing awaited before here): arm audio and the screen lock.
+    void unlockAudio();
+    void requestWakeLock();
     const cur = latest.current;
     const item = cur.plan.exercises.find(
       (e) =>

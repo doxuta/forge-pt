@@ -119,8 +119,7 @@ describe("POST /api/assistant", () => {
         ],
       },
     ]);
-    expect(body.reply).toContain("“nose”");
-    expect(body.reply).toContain("“elbow”");
+    expect(body.reply.match(/Forge chỉ đo các vòng/g)).toHaveLength(1);
     expect(body.reply).toContain("Bắp chân");
   });
 
@@ -239,6 +238,15 @@ describe("POST /api/assistant", () => {
     chat.mockReset();
     chat.mockResolvedValue("Bạn cân 55 kg");
     expect((await ask("cân 55")).body).toEqual({ reply: AI_FAILED, actions: [] });
+    expect(chat).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks again for a reply that uses a word the owner cannot read", async () => {
+    const { chat, ask } = await setup();
+    chat
+      .mockResolvedValueOnce(JSON.stringify({ reply: "Hiệp này RIR 2.", actions: [] }))
+      .mockResolvedValueOnce(JSON.stringify({ reply: "Hiệp này còn dư 2 lần.", actions: [] }));
+    expect((await ask("hiệp vừa rồi sao")).body.reply).toBe("Hiệp này còn dư 2 lần.");
     expect(chat).toHaveBeenCalledTimes(2);
   });
 

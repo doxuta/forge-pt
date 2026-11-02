@@ -254,6 +254,7 @@ function ActionCard({
   onApply,
   onConfirm,
   onPick,
+  onClose,
 }: {
   card: Card;
   ui: CardUi;
@@ -261,6 +262,7 @@ function ActionCard({
   onApply: () => void;
   onConfirm: () => void;
   onPick: (n: number) => void;
+  onClose: () => void;
 }) {
   const navigate = useNavigate();
   const a = card.action;
@@ -270,14 +272,17 @@ function ActionCard({
         rounded
         tonal
         className="mt-2 min-h-11"
+        // The session in progress if there is one, else Hôm nay and its start button. The sheet
+        // closes either way: on Hôm nay it would cover that button.
         onClick={() =>
           void getActiveSession()
             .catch(() => undefined)
-            .then((s) =>
-              s
+            .then((s) => {
+              onClose();
+              return s
                 ? navigate({ to: "/tap/$sessionId", params: { sessionId: s.sessionId } })
-                : navigate({ to: "/" }),
-            )
+                : navigate({ to: "/" });
+            })
         }
       >
         Mở buổi tập
@@ -478,6 +483,7 @@ export function AssistantSheet({
                       if (q) void run(t, c, q.confirm);
                     }}
                     onPick={(n) => patchUi(keyOf(t, c), { pick: n })}
+                    onClose={onClose}
                   />
                 ))}
                 {(turn.cards?.filter((x) => !x.saved && x.action.type !== "start_session").length ??
