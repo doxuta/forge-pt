@@ -222,3 +222,46 @@ describe("POST /api/sync food.delete", () => {
     expect(await line(env, copy.id)).toMatchObject({ quantity: 1.5, deletedAt: null });
   });
 });
+
+describe("POST /api/sync food.log replacing a line (an edit)", () => {
+  it("drops the old line only with the new one in, once, even when replayed", async () => {
+    const env = await setupApp(NOW);
+    const u = await member(env);
+    const first = log();
+    await u.sync([first]);
+    const edit = log({ quantity: 2, kcal: 970, replaces: first.id });
+    expect(await u.sync([edit])).toEqual(applied);
+    expect((await line(env, first.id))?.deletedAt).not.toBeNull();
+    expect((await line(env, edit.id))?.deletedAt).toBeNull();
+    expect(await u.sync([edit])).toEqual(duplicate);
+    const today = (await (await u.get("/api/food/today")).json()) as { items: { id: string }[] };
+    expect(today.items.map((i) => i.id)).toEqual([edit.id]);
+  });
+
+  it("keeps the old line when the new one is refused", async () => {
+    const env = await setupApp(NOW);
+    const u = await member(env);
+    const first = log();
+    await u.sync([first]);
+    // Logged a fortnight ago: refused, so the meal it edits must stay.
+    const late = log({
+      loggedAt: "2026-10-19T04:30:00.000Z",
+      day: "2026-10-19",
+      replaces: first.id,
+    });
+    expect(await u.sync([late])).toEqual(rejected(late, "invalid"));
+    expect((await line(env, first.id))?.deletedAt).toBeNull();
+  });
+
+  it("refuses to replace another user's line, and leaves it alone", async () => {
+    const env = await setupApp(NOW);
+    const u = await member(env);
+    const other = await member(env, "Khác");
+    const theirs = log();
+    await other.sync([theirs]);
+    const edit = log({ replaces: theirs.id });
+    expect(await u.sync([edit])).toEqual(rejected(edit, "forbidden"));
+    expect((await line(env, theirs.id))?.deletedAt).toBeNull();
+    expect(await line(env, edit.id)).toBeUndefined();
+  });
+});

@@ -1012,10 +1012,12 @@ it("changes a logged store dish's servings and time, and Hoàn tác puts it back
 
     const note = await screen.findByRole("status");
     expect(note).toHaveTextContent("Đã sửa Phở bò.");
-    const [gone, log] = await queued();
-    expect(gone).toMatchObject({ op: "food.delete", id: pho.id });
+    // One op: the new line replaces the old one, so the server never drops it without its edit.
+    const [log, ...rest] = await queued();
+    expect(rest).toEqual([]);
     expect(log).toMatchObject({
       op: "food.log",
+      replaces: pho.id,
       foodId: "pho-bo",
       size: "M",
       quantity: 2,
@@ -1031,10 +1033,14 @@ it("changes a logged store dish's servings and time, and Hoàn tác puts it back
     fireEvent.click(within(note).getByRole("button", { name: "Hoàn tác" }));
     expect(await within(meals).findByText(/^07:30 · M × 1 · 485 kcal/)).toBeInTheDocument();
     const ops = await queued();
-    expect(ops.slice(-2)).toEqual([
-      expect.objectContaining({ op: "food.delete", id: log?.id }),
-      expect.objectContaining({ op: "food.log", quantity: 1, loggedAt: pho.loggedAt }),
-    ]);
+    expect(ops.at(-1)).toEqual(
+      expect.objectContaining({
+        op: "food.log",
+        replaces: log?.id,
+        quantity: 1,
+        loggedAt: pho.loggedAt,
+      }),
+    );
   }));
 
 it("changes the numbers of a dish the AI estimated, which stays an estimate", () =>

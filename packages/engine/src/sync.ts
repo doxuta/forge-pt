@@ -134,7 +134,11 @@ const foodLog = z
     // A custom line that is an AI estimate. Optional: ops queued before it existed have none. The
     // server ignores it for a store dish (the store says).
     estimate: z.boolean().optional(),
+    // An edit: this line takes the place of that one. The server removes the old line in the same
+    // transaction, and only once the new one is in, so an edit never loses the meal.
+    replaces: z.uuid().optional(),
   })
+  .refine((o) => o.replaces !== o.id, { message: "a line cannot replace itself" })
   .refine((o) => o.day === localDate(new Date(o.loggedAt)), {
     message: "day is not the Vietnam day of loggedAt",
   })

@@ -241,11 +241,31 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
           estimate: !food.verified,
         };
       }
+      if (op.replaces) {
+        const [old] = await tx
+          .select({ userId: foodLogItems.userId })
+          .from(foodLogItems)
+          .where(eq(foodLogItems.id, op.replaces));
+        if (old && old.userId !== userId) return "forbidden";
+      }
       const inserted = await tx
         .insert(foodLogItems)
         .values({ id: op.id, userId, day: op.day, loggedAt, quantity: op.quantity, ...line })
         .onConflictDoNothing({ target: foodLogItems.id })
         .returning({ id: foodLogItems.id });
+      // An edit: the old line goes in the same transaction, only now that the new one is in. A
+      // replay finds it already gone. An old line never synced (queued then edited) is just absent.
+      if (op.replaces)
+        await tx
+          .update(foodLogItems)
+          .set({ deletedAt: now })
+          .where(
+            and(
+              eq(foodLogItems.id, op.replaces),
+              eq(foodLogItems.userId, userId),
+              isNull(foodLogItems.deletedAt),
+            ),
+          );
       return inserted.length ? "applied" : "duplicate";
     }
     case "food.delete": {

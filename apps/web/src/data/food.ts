@@ -72,8 +72,10 @@ const lineOf = (op: FoodLogOp): FoodLogItem => ({
 export function withQueued(day: string, items: FoodLogItem[], ops: SyncOp[]): FoodLogItem[] {
   const lines = new Map(items.map((item) => [item.id, item]));
   for (const op of ops) {
-    if (op.op === "food.log" && op.day === day && !lines.has(op.id)) lines.set(op.id, lineOf(op));
-    else if (op.op === "food.delete") lines.delete(op.id);
+    if (op.op === "food.log") {
+      if (op.replaces) lines.delete(op.replaces);
+      if (op.day === day && !lines.has(op.id)) lines.set(op.id, lineOf(op));
+    } else if (op.op === "food.delete") lines.delete(op.id);
   }
   // Stable: lines logged at the same instant keep the server's order.
   return [...lines.values()].sort(byTime);
@@ -204,15 +206,12 @@ export function useFoodLog() {
       return items;
     },
     /**
-     * An edit: the line deleted and logged again, as changed, under a new id at `at`. The same two
-     * ops as Xóa then Hoàn tác, in one write, so the server checks the new line like any other.
-     * ponytail: no food.edit op. If the new line is refused (queued past a week), the old one is
-     * still deleted; the refused op stays in the dead letter table on this device.
+     * An edit: the line logged again, as changed, under a new id at `at`, replacing the old one.
+     * One op: the server drops the old line in the same transaction, only once the new one is in.
      */
     async replace(old: FoodLogItem, line: RecentFood, at: Date): Promise<FoodLogItem> {
       const item = { ...line, id: crypto.randomUUID(), loggedAt: at.toISOString() };
-      const gone = { op: "food.delete" as const, id: old.id, at: new Date().toISOString() };
-      await enqueue([gone, opOf(item)]);
+      await enqueue([{ ...opOf(item), replaces: old.id }]);
       await show((current) => [...current.filter((i) => i.id !== old.id), item].sort(byTime));
       return item;
     },
