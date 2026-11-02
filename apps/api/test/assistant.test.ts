@@ -1,3 +1,4 @@
+import { EQUIPMENT } from "@forge/content";
 import { foodById } from "@forge/content/foods";
 import { users } from "@forge/db";
 import { type AssistantReply, type AssistantSession, nutrientsFor } from "@forge/engine";
@@ -308,6 +309,9 @@ describe("POST /api/assistant", () => {
   it("gives the AI today's numbers to answer from", async () => {
     const { env, u, chat, fake, ask } = await setup();
     expect((await u.put("/api/profile", USER_A)).status).toBe(200);
+    // A full gym and a program, so there is a next session to describe.
+    await u.put("/api/equipment", { equipmentIds: EQUIPMENT.map((q) => q.id) });
+    expect((await u.post("/api/program", {})).status).toBeLessThan(300);
     const pho = foodById("pho-bo")!;
     const n = nutrientsFor(pho, "M", 1);
     const sync = await u.post("/api/sync", {
@@ -333,6 +337,17 @@ describe("POST /api/assistant", () => {
     expect(system).toContain(`07:00 ${pho.nameVi} (M × 1) ${n.kcal} kcal`);
     expect(system).toMatch(/Còn lại so với chỉ tiêu: \d+ kcal/);
     expect(system).toContain("Buổi đang tập: không có.");
+    // Who he is and where his body stands, so "bao nhiêu ký là đẹp?" has an answer.
+    expect(system).toContain(
+      "Hồ sơ: nam, 30 tuổi, cao 175 cm; mục tiêu giảm mỡ khoảng 0,5% cân nặng mỗi tuần; đã tập một thời gian; kế hoạch 4 buổi mỗi tuần, mỗi buổi 60 phút.",
+    );
+    expect(system).toMatch(/Chỉ số BMI hiện tại \d+,\d: /);
+    expect(system).toContain(
+      "Với chiều cao 175 cm, cân nặng trong mức bình thường là khoảng 56,7–70,1 kg.",
+    );
+    expect(system).toMatch(/Vòng eo chia chiều cao: 0,5 /);
+    // And what the next session holds, for "buổi tập hôm nay có gì?".
+    expect(system).toMatch(/Buổi tập tới: .+, khoảng \d+ phút: .+ \d hiệp × \d+–\d+ lần/);
     expect(env.clock.now.toISOString()).toBe("2026-10-28T00:00:00.000Z");
   });
 });

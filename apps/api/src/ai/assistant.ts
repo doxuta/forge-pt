@@ -1,10 +1,14 @@
-import { rangeText, SITE_SHORT_VI } from "@forge/content";
+import { exerciseById, rangeText, SITE_SHORT_VI } from "@forge/content";
 import { foodById } from "@forge/content/foods";
+import { profiles } from "@forge/db";
 import {
   type AssistantAction,
   type AssistantReply,
   type AssistantSession,
   type AssistantTurn,
+  type BmiBand,
+  bmiShown,
+  buildSession,
   ddmm,
   type FoodParse,
   formatNumberVi,
@@ -17,7 +21,9 @@ import {
   type Site,
   setLogShape,
   sportLogShape,
+  type VerdictKind,
 } from "@forge/engine";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDeps } from "../app.ts";
 import { loadTargets } from "../nutrition/targets.ts";
@@ -32,6 +38,7 @@ import {
   weighInBody,
 } from "../routes/nutrition.ts";
 import { progressView, statsView } from "../routes/progress.ts";
+import { loadEngineInputs } from "../training/assemble.ts";
 import { parseFood } from "./food-parse.ts";
 import { AiUnavailableError, type ChatMessage } from "./gateway.ts";
 
@@ -72,6 +79,40 @@ const n1 = (x: number) => formatNumberVi(Math.round(x * 10) / 10);
 const hoursVi = (minutes: number) => `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút`;
 
 const FLAG_VI = { sick: "ốm", travel: "đi xa", other: "nghỉ vì việc khác" };
+const SEX_VI: Record<string, string> = { male: "nam", female: "nữ" };
+const GOAL_VI: Record<string, string> = {
+  gain: "tăng cân, lên cơ",
+  lose: "giảm mỡ",
+  recomp: "giữ cân, bớt mỡ thêm cơ",
+};
+const LEVEL_VI: Record<string, string> = {
+  novice: "mới tập",
+  intermediate: "đã tập một thời gian",
+  advanced: "tập lâu năm",
+};
+const BMI_VI: Record<BmiBand, string> = {
+  under: "thiếu cân",
+  low: "bình thường, hơi gầy",
+  normal: "bình thường",
+  over: "thừa cân",
+  obese: "béo phì",
+};
+/** Vietnam MoH 2022's normal band, the same cut-offs as bmiBand. */
+const BMI_NORMAL = [18.5, 22.9] as const;
+const VERDICT_VI: Record<VerdictKind, string> = {
+  unclear: "chưa đủ 3 tuần cân để đọc",
+  lean_gain: "cân lên, vòng eo giữ, dấu hiệu cơ tăng: lên cơ là chính",
+  mixed_gain: "cân lên, vòng eo và dấu hiệu cơ cùng tăng: lên cả cơ lẫn mỡ",
+  fat_gain: "cân lên, vòng eo tăng, chưa thấy dấu hiệu cơ: lên mỡ là chính",
+  gain_unknown: "cân lên nhưng chưa có số đo để biết lên cơ hay mỡ",
+  not_gaining: "mục tiêu tăng cân nhưng cân chưa lên",
+  fat_loss: "cân giảm, sức nâng giữ được: giảm mỡ đúng hướng",
+  muscle_risk: "cân giảm nhưng có bài chính yếu đi: có thể đang mất cơ",
+  not_losing: "mục tiêu giảm mỡ nhưng cân chưa xuống",
+  recomp_on_track: "dấu hiệu cơ tăng, vòng eo không tăng: đúng hướng",
+  recomp_fat: "vòng eo tăng",
+  recomp_slow: "chưa thấy thay đổi",
+};
 
 // ---------------------------------------------------------------- context
 
@@ -88,15 +129,21 @@ export async function contextOf(
   const quiet = <T>(p: Promise<T>) => p.catch(() => null);
   // Targets first: it writes this week's check-in, which the progress view reads again.
   const targets = await quiet(loadTargets(db, userId, at));
-  const [food, stats, progress] = await Promise.all([
+  const [food, stats, progress, profile, engine] = await Promise.all([
     quiet(foodToday(db, userId, at)),
     quiet(statsView(db, userId, at)),
     quiet(progressView(db, userId, at)),
+    quiet(db.select().from(profiles).where(eq(profiles.userId, userId))).then((r) => r?.[0]),
+    session ? null : quiet(loadEngineInputs(db, userId, at)),
   ]);
   const day = localDate(at);
   const out = [
     `Bây giờ: ${VN_WEEKDAY.format(at)}, ngày ${ddmm(day)}/${day.slice(0, 4)} (${day}), lúc ${VN_TIME.format(at)} giờ Việt Nam.`,
   ];
+  if (profile)
+    out.push(
+      `Hồ sơ: ${SEX_VI[profile.sex] ?? profile.sex}, ${Number(day.slice(0, 4)) - profile.birthYear} tuổi, cao ${n1(profile.heightCm)} cm; mục tiêu ${GOAL_VI[profile.goal] ?? profile.goal}${profile.goal === "recomp" ? "" : ` khoảng ${n1(profile.ratePctPerWeek)}% cân nặng mỗi tuần`}; ${LEVEL_VI[profile.level] ?? profile.level}; kế hoạch ${profile.daysPerWeek} buổi mỗi tuần, mỗi buổi ${profile.minutesPerSession} phút.`,
+    );
   if (targets) {
     const m = targets.macros;
     const kcal = targets.targetKcal + targets.sportKcal;
@@ -152,14 +199,35 @@ export async function contextOf(
     ];
     out.push(`7 ngày qua: ${parts.filter(Boolean).join(", ")}.`);
     const b = progress.body;
+    out.push(
+      `Chỉ số BMI hiện tại ${n1(bmiShown(b.bmi))}: ${BMI_VI[b.bmiBand]} (mốc Bộ Y tế 2022 cho người Việt: dưới 18,5 thiếu cân, 18,5–22,9 bình thường, 23–24,9 thừa cân, từ 25 béo phì).`,
+    );
+    if (profile) {
+      const m2 = (profile.heightCm / 100) ** 2;
+      out.push(
+        `Với chiều cao ${n1(profile.heightCm)} cm, cân nặng trong mức bình thường là khoảng ${n1(BMI_NORMAL[0] * m2)}–${n1(BMI_NORMAL[1] * m2)} kg.`,
+      );
+    }
     if (b.waistCm !== null)
       out.push(
         `Vòng eo gần nhất: ${n1(b.waistCm)} cm${b.waistDay ? ` (ngày ${ddmm(b.waistDay)})` : ""}.`,
       );
+    if (b.whtr !== null)
+      out.push(
+        `Vòng eo chia chiều cao: ${formatNumberVi(Math.round(b.whtr * 100) / 100)} (dưới 0,5 là mỡ bụng ở mức ổn, từ 0,5 trở lên nên giảm vòng eo).`,
+      );
     const v = progress.verdict;
     if (v.weightChange !== null)
       out.push(
-        `4 tuần qua: cân nặng trung bình thay đổi ${n1(v.weightChange)} kg${v.waistChange === null ? "" : `, vòng eo thay đổi ${n1(v.waistChange)} cm`}.`,
+        `4 tuần qua: cân nặng trung bình thay đổi ${n1(v.weightChange)} kg${v.waistChange === null ? "" : `, vòng eo thay đổi ${n1(v.waistChange)} cm`}; Forge đọc là ${VERDICT_VI[v.kind]}.`,
+      );
+    const lifts = progress.lifts.flatMap((l) => {
+      const last = l.points.at(-1);
+      return last ? [`${l.nameVi} ${n1(last.e1rm)} kg (ngày ${ddmm(last.day)})`] : [];
+    });
+    if (lifts.length > 0)
+      out.push(
+        `Sức nâng tối đa (ước tính, mức tạ nâng được đúng 1 lần) gần nhất: ${lifts.slice(0, 5).join("; ")}.`,
       );
   }
   if (session) {
@@ -170,7 +238,27 @@ export async function contextOf(
         : "đã xong";
       out.push(`- ${e.exerciseId} | ${e.nameVi} | ${e.done}/${e.sets} hiệp | ${next}`);
     }
-  } else out.push("Buổi đang tập: không có.");
+  } else {
+    out.push("Buổi đang tập: không có.");
+    if (engine) {
+      const plan = buildSession(engine.input);
+      const items = plan.exercises.map((e) => {
+        const set = e.sets[0];
+        const load = set?.loadKg == null ? "" : ` với ${n1(set.loadKg)} kg`;
+        const reps = set ? ` × ${set.targetReps[0]}–${set.targetReps[1]} lần` : "";
+        return `${exerciseById(e.exerciseId)?.nameVi ?? e.exerciseId} ${e.sets.length} hiệp${reps}${load}`;
+      });
+      out.push(
+        `Buổi tập tới: ${plan.nameVi}, khoảng ${plan.estimatedMinutes} phút: ${items.join("; ")}.`,
+      );
+      if (engine.readiness)
+        out.push(
+          engine.readiness.reason === "sick"
+            ? "Hôm nay đánh dấu ốm, nên Forge cho chọn bản tập nhẹ hơn hoặc nghỉ."
+            : `Đêm qua ngủ ${hoursVi(engine.readiness.minutes)}, nên Forge cho chọn bản tập nhẹ hơn.`,
+        );
+    }
+  }
   return out.join("\n");
 }
 
@@ -180,14 +268,16 @@ const SITE_LIST = SITES.map((s) => `${s} (${SITE_SHORT_VI[s].toLowerCase()})`).j
 
 // The JSON keys stay English; the words the user reads never use the gym terms (copy-words test).
 const RULES = [
-  "Bạn là trợ lý trong app tập gym Forge, nói chuyện với chủ app bằng tiếng Việt: thân thiện, câu ngắn, tối đa 3 câu.",
+  "Bạn là trợ lý trong app tập gym Forge, nói chuyện với chủ app bằng tiếng Việt như một huấn luyện viên hiểu chuyện: thân thiện, câu ngắn, thường 2–4 câu, tối đa 6 câu khi cần giải thích.",
   "Người dùng gõ hoặc đọc một câu để ghi lại món ăn, cân nặng, giấc ngủ, bước chân, số đo, buổi thể thao, ngày ốm hoặc đi xa, hiệp đang tập; hoặc hỏi về ngày của họ.",
   "Bạn không lưu gì cả. Bạn trả về reply (câu trả lời) và actions (các việc đề xuất); người dùng bấm Áp dụng thì app mới lưu.",
   "Quy tắc:",
   "- Chỉ dùng con số người dùng đã nói. Không tự đặt ra số. Thiếu số cần thiết hoặc câu không rõ (ví dụ “40 ký” mà không nói là cân nặng hay tạ của bài nào) thì hỏi lại một câu ngắn trong reply và không tạo action đó.",
-  "- Câu hỏi về ngày của người dùng: chỉ trả lời từ phần Dữ liệu bên dưới, đọc đúng số trong đó. Không có trong dữ liệu thì nói là chưa có. Câu hỏi thì actions rỗng.",
+  "- Câu hỏi: trả lời thẳng vào điều được hỏi ngay câu đầu, rồi một lý do ngắn. Số về người dùng (hồ sơ, cân nặng, BMI, chỉ tiêu, đã ăn, buổi tập, sức nâng) chỉ lấy từ phần Dữ liệu bên dưới, đọc đúng số. Kiến thức chung về tập, ăn, ngủ, cân nặng thì nói theo khuyến nghị phổ biến (Bộ Y tế, WHO, các hiệp hội dinh dưỡng thể thao) và áp vào số của chính người dùng, theo mục tiêu trong Hồ sơ. Không bịa số. Câu hỏi thì actions rỗng.",
+  "- Hỏi cân nặng bao nhiêu là đẹp hay hợp lý: nêu khoảng cân nặng bình thường theo chiều cao có trong Dữ liệu, nói người dùng đang ở đâu so với khoảng đó, rồi gợi ý hướng đi theo mục tiêu (ví dụ tăng chậm, giữ vòng eo không tăng để phần lên là cơ).",
+  "- Thiếu một số liệu cần cho đúng câu hỏi đó thì nói rõ thiếu gì và cách thêm (đo vòng eo: nhắn “vòng eo 78” hoặc vào Tiến độ). Không nhắc ghi những thứ không liên quan đến câu hỏi, không tự mời ghi món ăn, giấc ngủ hay nhắc buổi tập khi người dùng không hỏi.",
   "- Có action thì reply chỉ nói sẽ ghi gì và nhắc bấm Áp dụng, ví dụ “Cân nặng 55,4 kg, bấm Áp dụng để lưu.”. Không bao giờ nói “đã ghi”, “đã ghi nhận” hay “đã lưu”: chưa có gì được lưu.",
-  "- Không khuyên về bệnh hay thuốc. Viết số kiểu Việt Nam (55,4 kg).",
+  "- Không khuyên về bệnh hay thuốc; dấu hiệu bất thường về sức khoẻ thì khuyên gặp bác sĩ. Viết số kiểu Việt Nam (55,4 kg).",
   `- Không dùng các từ khó hiểu sau: ${JARGON.join(", ")}. Nói “hiệp” và “còn dư mấy lần”.`,
   "- Khi tạo action, reply nói ngắn gọn các việc đó và nhắc bấm Áp dụng để lưu.",
   "Các loại action (trường type):",
