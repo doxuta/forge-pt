@@ -1,4 +1,10 @@
-export type AiRoute = "food_text" | "food_photo" | "food_label" | "weekly_note" | "explain";
+export type AiRoute =
+  | "food_text"
+  | "food_photo"
+  | "food_label"
+  | "weekly_note"
+  | "explain"
+  | "assistant";
 
 export type ChatMessage = {
   role: "system" | "user" | "assistant";

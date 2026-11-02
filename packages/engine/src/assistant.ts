@@ -1,0 +1,51 @@
+import type { DayFlagKind } from "./checkin.ts";
+import type { RecentFood } from "./food.ts";
+import type { Site } from "./girth.ts";
+import type { SyncOp } from "./sync.ts";
+
+// "Hỏi Forge" (POST /api/assistant): the AI reads a sentence and proposes actions from this closed
+// set; the server checks each against the bounds of the endpoint or op it maps to, and the user
+// applies each one with a tap. Nothing here is ever saved by the server.
+
+export type SportKind = Extract<SyncOp, { op: "sport.log" }>["kind"];
+
+export type AssistantAction =
+  /** Lines resolved by the food parse; `at` is "HH:MM" today (Vietnam), never in the future. */
+  | { type: "food"; text: string; at: string; lines: RecentFood[]; guessed: boolean }
+  | { type: "weigh_in"; kg: number }
+  | { type: "sleep"; bedTime: string; wakeTime: string }
+  | { type: "steps"; steps: number }
+  | { type: "measure"; entries: Array<{ site: Site; cm: number }> }
+  /** srpe null: he did not say how hard; the card asks before it can be applied. */
+  | {
+      type: "sport";
+      kind: SportKind;
+      durationMin: number;
+      srpe: number | null;
+      endedAt: string | null;
+    }
+  | { type: "day_flag"; kind: DayFlagKind | null; day: string }
+  /** One set of an exercise of the session in progress; rir null: the card asks when it needs one. */
+  | { type: "set"; exerciseId: string; loadKg: number | null; reps: number; rir: number | null }
+  /** No session in progress: a link to start (or resume) it. */
+  | { type: "start_session" };
+
+/** The session in progress, as the player sends it: what is done and what comes next. */
+export type AssistantSession = {
+  exercises: Array<{
+    exerciseId: string;
+    nameVi: string;
+    done: number;
+    sets: number;
+    next: { loadKg: number | null; reps: [number, number] } | null;
+  }>;
+};
+
+export type AssistantTurn = { role: "user" | "assistant"; text: string };
+
+export type AssistantRequest = {
+  messages: AssistantTurn[];
+  activeSession?: AssistantSession;
+};
+
+export type AssistantReply = { reply: string; actions: AssistantAction[] };
