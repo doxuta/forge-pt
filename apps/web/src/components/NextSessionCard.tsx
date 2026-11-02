@@ -113,14 +113,6 @@ export function ActiveReadError({ onRetry }: { onRetry: () => void }) {
 // Secondary actions under "Bắt đầu": plain tint words, no fill or border.
 const PLAIN = "mt-2 min-h-11";
 
-/** The kind of a session. ponytail: everything training is one hue now; kept for its callers. */
-export function slotTone(slotKey: string, short = false): Tone {
-  if (short) return "streak";
-  if (slotKey === "push") return "kcal";
-  if (slotKey.startsWith("lower") || slotKey === "legs") return "protein";
-  return "workout";
-}
-
 /**
  * The day's main action as a plain card under an outside section header ("Buổi tiếp theo"), the
  * session's name as the card's title: read as one heading ("Buổi tiếp theo: X").

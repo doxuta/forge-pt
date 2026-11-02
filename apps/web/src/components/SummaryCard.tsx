@@ -28,7 +28,7 @@ function leftLine(kind: Kind, done: number, target: number, hidden: boolean): st
 }
 
 // Literal class names, so Tailwind finds them: the bar's fill in the group's hue.
-const BAR = { kcal: "bg-nutrition", protein: "bg-nutrition", workout: "bg-training" } as const;
+const BAR = { kcal: "bg-nutrition", protein: "bg-protein", workout: "bg-training" } as const;
 const ICON = { kcal: FlameIcon, protein: MealIcon, workout: DumbbellIcon } as const;
 
 type Bar = {

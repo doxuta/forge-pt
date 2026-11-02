@@ -63,7 +63,7 @@ export const KIDNEY_PROTEIN_G_PER_KG = 0.8;
 // The macro bar's parts in three shades of the one nutrition hue; the legend names each part with
 // its grams, so colour never carries the meaning alone.
 const MACRO_BG = {
-  protein: "bg-nutrition",
+  protein: "bg-protein",
   fat: "bg-nutrition/60",
   carb: "bg-nutrition/30",
 } as const;

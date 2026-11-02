@@ -78,7 +78,7 @@ const TOPICS: Array<{
     key: "ky-thuat",
     label: "Kỹ thuật và an toàn",
     teaser: "Tập đúng tư thế, đổi bài khi đau.",
-    tone: "protein",
+    tone: "workout",
     Icon: TargetIcon,
     rules: ["pain", "swap", "equipment", "screening"],
     reading: ["technique", "safety"],

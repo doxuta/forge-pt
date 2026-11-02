@@ -38,10 +38,14 @@
   --color-tint: #c2410c;
   --color-ink: #c2410c;
 
-  /* Three data hues: glyphs, group names, progress bars and chart marks only, never big numbers
-     or surfaces. -text is the AA shade for words on a card. Red is for destructive actions only. */
+  /* Four data hues: glyphs, group names, progress bars and chart marks only, never big numbers
+     or surfaces. -text is the AA shade for words on a card. Red is for destructive actions only,
+     and never marks food. Protein has its own (iOS purple) so it never reads as the calories
+     beside it; the owner asked for that on 2026-11-03. */
   --color-nutrition: #34c759;
   --color-nutrition-text: #008932;
+  --color-protein: #cb30e0;
+  --color-protein-text: #b02ac7;
   --color-training: #0088ff;
   --color-training-text: #1e6ef4;
   --color-body: #6155f5;
@@ -80,6 +84,8 @@
   --color-ink: #ff9230;
   --color-nutrition: #30d158;
   --color-nutrition-text: #30d158;
+  --color-protein: #db34f2;
+  --color-protein-text: #db34f2;
   --color-training: #0091ff;
   --color-training-text: #0091ff;
   --color-body: #6d7cff;
@@ -96,6 +102,7 @@
     --color-text-2: rgb(235 235 245 / 0.7);
     --color-ink: #ffa056;
     --color-training-text: #5cb8ff;
+    --color-protein-text: #e57bff;
     --color-body-text: #a7aaff;
   }
 }

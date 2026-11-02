@@ -15,7 +15,7 @@ type Icon = ComponentType<{ className?: string }>;
 /** A tone's mark colour: glyphs, progress bars and chart marks (never big numbers or surfaces). */
 export const TONE_TEXT: Record<Tone, string> = {
   kcal: "text-nutrition",
-  protein: "text-nutrition",
+  protein: "text-protein",
   workout: "text-training",
   weight: "text-body",
   streak: "text-training",
@@ -23,7 +23,7 @@ export const TONE_TEXT: Record<Tone, string> = {
 /** A tone's AA shade for a group name in words, on a card. */
 const TONE_WORDS: Record<Tone, string> = {
   kcal: "text-nutrition-text",
-  protein: "text-nutrition-text",
+  protein: "text-protein-text",
   workout: "text-training-text",
   weight: "text-body-text",
   streak: "text-training-text",

@@ -271,9 +271,10 @@ it("shows today's energy split into protein, fat and carbs, with a legend", asyn
     "27.1%",
     "45.8%",
   ]);
-  // One hue: three shades of the nutrition colour, never the training blue.
+  // Protein in its own hue, as on Chỉ tiêu hôm nay; fat and carbs in two shades of the nutrition
+  // colour; never the training blue.
   expect([...bar.children].map((s) => s.className.match(/bg-\S+/)?.[0])).toEqual([
-    "bg-nutrition",
+    "bg-protein",
     "bg-nutrition/60",
     "bg-nutrition/30",
   ]);

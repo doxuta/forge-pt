@@ -19,10 +19,9 @@ const BANNED: Array<[why: string, pattern: RegExp]> = [
   ["the card entrance animation", /\bcard-in\b/],
   ["rings", /\bring-(arc|cap)\b/],
   ["rounded numerals", /font-rounded/],
-  [
-    "the old five activity colours",
-    /\b(text|bg|fill|stroke|border)-(kcal|protein|workout|weight|streak)\b/,
-  ],
+  // Protein has its own hue again (2026-11-03, the owner: calo and đạm looked alike); the
+  // other four stay purged.
+  ["the old activity colours", /\b(text|bg|fill|stroke|border)-(kcal|workout|weight|streak)\b/],
   ["Konsta's outlined button", /\boutline(?=[\s=}>/]|$)/],
   ["coloured side stripes", /\bborder-l-\d/],
   ["hand-sized text where a .t-* class exists", /text-\[(1[1-9]|2\d|3\d)px\]/],
