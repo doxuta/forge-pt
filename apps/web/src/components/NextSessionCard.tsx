@@ -120,8 +120,8 @@ const PLAIN = "mt-2 min-h-11";
  */
 /**
  * The session's card, as Fitness lays out a workout: the dumbbell in the training hue, a round ▶ to
- * start (its name says what it does), the session's name, then the details. A solid tint of the
- * training hue sets it apart from the plain cards around it.
+ * start (its name says what it does), the session's name, then the details. The same grey card as
+ * every other on the screen (the owner's call: one card colour reads calmer than a tinted one).
  */
 function HeroCard({
   overline,
@@ -144,7 +144,7 @@ function HeroCard({
         {overline}
         <span className="sr-only">{`: ${title}`}</span>
       </h2>
-      <div className="mx-[var(--margin)] rounded-3xl bg-training/12 p-4">
+      <div className="mx-[var(--margin)] rounded-3xl bg-card p-4">
         <div className="flex items-start justify-between gap-4">
           <DumbbellIcon className="size-11 text-training-text" />
           <button
