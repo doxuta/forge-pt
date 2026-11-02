@@ -1,0 +1,207 @@
+import { CUSTOM_MAX, FOOD_QTY, nutrientsFor } from "@forge/engine";
+import { useId } from "react";
+import { timeOf } from "../../data/food.ts";
+import { numberVi } from "../../lib/numbers.ts";
+
+// What the meal sheet and a logged dish's sheet share: typed numbers, a custom line's numbers for
+// its servings, the servings stepper and the time a dish was eaten.
+
+/** "650", "1200" or "1.200": a dot only ever groups thousands here. Null when not a number. */
+export function readKcal(text: string): number | null {
+  const t = text.trim();
+  return /^(?:\d{1,4}|\d{1,2}\.\d{3})$/.test(t) ? Number(t.replace(".", "")) : null;
+}
+
+/** Grams with an optional decimal comma ("30,5"); empty means "not known": 0 g. */
+export function readGrams(text: string): number | null {
+  const t = text.trim();
+  if (t === "") return 0;
+  return /^\d{1,3}(?:[.,]\d)?$/.test(t) ? Number(t.replace(",", ".")) : null;
+}
+
+/** "pizza hải sản" sits among "Phở bò" and "Mì Quảng gà": a dish name starts with a capital. */
+export function capitalized(name: string): string {
+  const [head = "", ...tail] = name.normalize("NFC").trim();
+  return head.toLocaleUpperCase("vi") + tail.join("");
+}
+
+/** A custom line's numbers for one serving; fat and carb are null when not known. */
+export type Serving = { kcal: number; proteinG: number; fatG: number | null; carbG: number | null };
+
+/** Every size counts the same: a custom serving is one portion as the user or the AI set it. */
+const ONE_SIZE = { S: 1, M: 1, L: 1 };
+
+/**
+ * The totals of `quantity` servings with kcal and protein of one serving as typed. Fat and carb
+ * follow only while kcal and protein are `base`'s: they no longer fit numbers the user changed.
+ * Null when the numbers cannot be read or the total would pass what a custom line may hold.
+ */
+export function servingsTotal(
+  base: Serving,
+  kcalText: string,
+  proteinText: string,
+  quantity: number,
+): Serving | null {
+  const kcal = readKcal(kcalText);
+  const proteinG = readGrams(proteinText);
+  if (kcal === null || proteinG === null) return null;
+  const kept = kcal === base.kcal && proteinG === base.proteinG;
+  const fat = kept ? base.fatG : null;
+  const carb = kept ? base.carbG : null;
+  const n = nutrientsFor(
+    { kcal, proteinG, fatG: fat ?? 0, carbG: carb ?? 0, sizes: ONE_SIZE },
+    "M",
+    quantity,
+  );
+  if (n.kcal > CUSTOM_MAX.kcal || [n.proteinG, n.fatG, n.carbG].some((x) => x > CUSTOM_MAX.grams))
+    return null;
+  return {
+    kcal: n.kcal,
+    proteinG: n.proteinG,
+    fatG: fat === null ? null : n.fatG,
+    carbG: carb === null ? null : n.carbG,
+  };
+}
+
+export const STEP =
+  "flex min-h-11 min-w-11 items-center justify-center rounded-full text-2xl leading-none text-ink active:bg-text/5 disabled:text-text/30";
+
+/** "−  1,5  +" in half servings; `more` false holds + back (the total would be too big). */
+export function Servings({
+  quantity,
+  more = true,
+  onChange,
+}: {
+  quantity: number;
+  more?: boolean;
+  onChange: (quantity: number) => void;
+}) {
+  return (
+    <fieldset>
+      <legend className="sr-only">Số phần</legend>
+      <div className="flex items-center">
+        <button
+          type="button"
+          aria-label="Bớt nửa phần"
+          className={STEP}
+          disabled={quantity <= FOOD_QTY.min}
+          onClick={() => onChange(quantity - FOOD_QTY.step)}
+        >
+          −
+        </button>
+        <span aria-live="polite" className="min-w-8 text-center t-head tabular-nums">
+          {numberVi(quantity)}
+        </span>
+        <button
+          type="button"
+          aria-label="Thêm nửa phần"
+          className={STEP}
+          disabled={quantity >= FOOD_QTY.max || !more}
+          onClick={() => onChange(quantity + FOOD_QTY.step)}
+        >
+          +
+        </button>
+      </div>
+    </fieldset>
+  );
+}
+
+const FIELD =
+  "mt-1 block min-h-11 w-full rounded-xl bg-fill-3 px-3 t-body text-text outline-none focus-visible:ring-2 focus-visible:ring-ink";
+
+/**
+ * Kcal and protein of one serving, as text, with what is wrong with them. Under Ẩn số the fields
+ * stay closed: they would show the numbers.
+ */
+export function ServingFields({
+  kcal,
+  protein,
+  valid,
+  hidden,
+  onChange,
+}: {
+  kcal: string;
+  protein: string;
+  valid: boolean;
+  hidden: boolean;
+  onChange: (change: { kcal?: string; protein?: string }) => void;
+}) {
+  const errorId = useId();
+  const invalid = valid ? {} : { "aria-invalid": true, "aria-describedby": errorId };
+  return (
+    <>
+      {!hidden && (
+        <div className="flex gap-3">
+          <label className="min-w-0 flex-1 t-foot text-text-2">
+            Calo mỗi phần (kcal)
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              value={kcal}
+              onChange={(e) => onChange({ kcal: e.target.value })}
+              className={FIELD}
+              {...invalid}
+            />
+          </label>
+          <label className="min-w-0 flex-1 t-foot text-text-2">
+            Đạm mỗi phần (g)
+            <input
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              value={protein}
+              onChange={(e) => onChange({ protein: e.target.value })}
+              className={FIELD}
+              {...invalid}
+            />
+          </label>
+        </div>
+      )}
+      {!valid && (
+        <p id={errorId} role="alert" className="t-foot">
+          {`Sửa lại số: calo là số nguyên, đạm tính bằng gam, cả phần không quá ${numberVi(CUSTOM_MAX.kcal)} kcal và ${CUSTOM_MAX.grams} g.`}
+        </p>
+      )}
+    </>
+  );
+}
+
+export const FUTURE_TIME = "Giờ này chưa tới. Chọn giờ bạn đã ăn.";
+
+/** "Giờ ăn": a native time picker, never later than now. */
+export function EatenAt({
+  value,
+  future,
+  onChange,
+}: {
+  value: string;
+  future: boolean;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const errorId = useId();
+  return (
+    <div className="px-4">
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <label htmlFor={id} className="t-body">
+          Giờ ăn
+        </label>
+        <input
+          id={id}
+          type="time"
+          value={value}
+          max={timeOf(new Date())}
+          onChange={(e) => onChange(e.target.value)}
+          className="min-h-11 rounded-xl bg-fill-3 px-3 t-body tabular-nums text-text outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          {...(future ? { "aria-invalid": true, "aria-describedby": errorId } : {})}
+        />
+      </div>
+      {future && (
+        <p id={errorId} role="alert" className="t-foot">
+          {FUTURE_TIME}
+        </p>
+      )}
+    </div>
+  );
+}

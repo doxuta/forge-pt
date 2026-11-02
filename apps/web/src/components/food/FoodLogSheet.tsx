@@ -8,6 +8,7 @@ import {
   type FoodParse,
   type FoodPick,
   type FoodSize,
+  localDate,
   normalizeVi,
   nutrientsFor,
   type RecentFood,
@@ -16,13 +17,22 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
 import { Block, Button, List, ListButton, ListInput } from "konsta/react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { foodRecentQueryOptions, useFoodLog } from "../../data/food.ts";
+import { atTime, foodRecentQueryOptions, timeOf, useFoodLog } from "../../data/food.ts";
 import { api } from "../../lib/api.ts";
 import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
 import { numberVi } from "../../lib/numbers.ts";
 import { isOnline, useOnline } from "../../lib/online.ts";
 import { CheckIcon, MicIcon } from "../icons.tsx";
 import { ModalSheet, SHEET_LIST, SheetTitle } from "../ModalSheet.tsx";
+import {
+  capitalized,
+  EatenAt,
+  readGrams,
+  readKcal,
+  ServingFields,
+  Servings,
+  servingsTotal,
+} from "./fields.tsx";
 import { addedText, type UndoNote } from "./UndoToast.tsx";
 
 type Store = typeof import("@forge/content/foods");
@@ -79,25 +89,6 @@ const ESTIMATE_NOTE =
   "Số calo của món là ước tính. Món chưa kiểm chứng có thể lệch khoảng ±35%, món đã kiểm chứng khoảng ±20%.";
 const GUESS_NOTE = "Món lạ do AI ước tính, có thể lệch nhiều. Sửa số nếu bạn biết rõ hơn.";
 
-/** "650", "1200" or "1.200": a dot only ever groups thousands here. Null when not a number. */
-function readKcal(text: string): number | null {
-  const t = text.trim();
-  return /^(?:\d{1,4}|\d{1,2}\.\d{3})$/.test(t) ? Number(t.replace(".", "")) : null;
-}
-
-/** Grams with an optional decimal comma ("30,5"); empty means "not known": 0 g. */
-function readGrams(text: string): number | null {
-  const t = text.trim();
-  if (t === "") return 0;
-  return /^\d{1,3}(?:[.,]\d)?$/.test(t) ? Number(t.replace(",", ".")) : null;
-}
-
-/** "pizza hải sản" sits among "Phở bò" and "Mì Quảng gà": a dish name starts with a capital. */
-function capitalized(name: string): string {
-  const [head = "", ...tail] = name.normalize("NFC").trim();
-  return head.toLocaleUpperCase("vi") + tail.join("");
-}
-
 const guessOf = (e: FoodEstimate): Guess => ({
   e,
   quantity: 1,
@@ -106,37 +97,22 @@ const guessOf = (e: FoodEstimate): Guess => ({
   protein: numberVi(e.proteinG),
 });
 
-/** Every size counts the same: an estimate's numbers are of the portion the AI assumed. */
-const ONE_SIZE = { S: 1, M: 1, L: 1 };
-
 /**
- * The line a guess logs: a custom entry (numbers are the line total) flagged as an estimate. The
- * AI's fat and carb stay only while kcal and protein are the AI's. Null when the numbers cannot be
- * read or the total would pass what a custom line may hold.
+ * The line a guess logs: a custom entry (numbers are the line total) flagged as an estimate. Null
+ * while its numbers cannot be logged.
  */
 function guessLine(g: Guess): RecentFood | null {
-  const kcal = readKcal(g.kcal);
-  const proteinG = readGrams(g.protein);
-  if (kcal === null || proteinG === null) return null;
-  const kept = kcal === g.e.kcal && proteinG === g.e.proteinG;
-  const n = nutrientsFor(
-    { kcal, proteinG, fatG: kept ? g.e.fatG : 0, carbG: kept ? g.e.carbG : 0, sizes: ONE_SIZE },
-    "M",
-    g.quantity,
+  const total = servingsTotal(g.e, g.kcal, g.protein, g.quantity);
+  return (
+    total && {
+      foodId: null,
+      name: capitalized(g.e.name),
+      size: null,
+      quantity: g.quantity,
+      ...total,
+      estimate: true,
+    }
   );
-  if (n.kcal > CUSTOM_MAX.kcal || [n.proteinG, n.fatG, n.carbG].some((x) => x > CUSTOM_MAX.grams))
-    return null;
-  return {
-    foodId: null,
-    name: capitalized(g.e.name),
-    size: null,
-    quantity: g.quantity,
-    kcal: n.kcal,
-    proteinG: n.proteinG,
-    fatG: kept ? n.fatG : null,
-    carbG: kept ? n.carbG : null,
-    estimate: true,
-  };
 }
 
 const toCandidates = (store: Store, picks: FoodPick[], checked: boolean): Candidate[] =>
@@ -191,8 +167,6 @@ function chipDetail(chip: RecentFood, hidden: boolean): string {
 
 const SEGMENT =
   "rounded-lg px-3 py-1.5 t-sub font-semibold peer-checked:bg-card peer-checked:shadow-sm dark:peer-checked:bg-fill peer-focus-visible:ring-2 peer-focus-visible:ring-ink";
-const STEP =
-  "flex min-h-11 min-w-11 items-center justify-center rounded-full text-2xl leading-none text-ink active:bg-text/5 disabled:text-text/30";
 
 /**
  * One dish on offer: a tick, and its numbers as set. Once ticked it opens S/M/L and the servings,
@@ -256,32 +230,7 @@ function CandidateRow({
                 ))}
               </div>
             </fieldset>
-            <fieldset>
-              <legend className="sr-only">Số phần</legend>
-              <div className="flex items-center">
-                <button
-                  type="button"
-                  aria-label="Bớt nửa phần"
-                  className={STEP}
-                  disabled={c.quantity <= FOOD_QTY.min}
-                  onClick={() => onChange({ quantity: c.quantity - FOOD_QTY.step })}
-                >
-                  −
-                </button>
-                <span aria-live="polite" className="min-w-8 text-center t-head tabular-nums">
-                  {numberVi(c.quantity)}
-                </span>
-                <button
-                  type="button"
-                  aria-label="Thêm nửa phần"
-                  className={STEP}
-                  disabled={c.quantity >= FOOD_QTY.max}
-                  onClick={() => onChange({ quantity: c.quantity + FOOD_QTY.step })}
-                >
-                  +
-                </button>
-              </div>
-            </fieldset>
+            <Servings quantity={c.quantity} onChange={(quantity) => onChange({ quantity })} />
           </div>
         )}
       </fieldset>
@@ -289,13 +238,9 @@ function CandidateRow({
   );
 }
 
-const GUESS_FIELD =
-  "mt-1 block min-h-11 w-full rounded-xl bg-fill-3 px-3 t-body text-text outline-none focus-visible:ring-2 focus-visible:ring-ink";
-
 /**
  * A dish the store lacks, as the AI estimated it: a tick, the portion the AI assumed, and once
- * ticked its kcal and protein of one portion (to change) and the servings. Under Ẩn số the fields
- * stay closed: they would show the numbers.
+ * ticked its kcal and protein of one portion (to change) and the servings.
  */
 function GuessRow({
   g,
@@ -307,12 +252,8 @@ function GuessRow({
   onChange: (change: Partial<Guess>) => void;
 }) {
   const nameId = useId();
-  const errorId = useId();
-  const valid = guessLine(g) !== null;
-  const more = guessLine({ ...g, quantity: g.quantity + FOOD_QTY.step }) !== null;
   const kcal = readKcal(g.kcal) ?? g.e.kcal;
   const protein = readGrams(g.protein) ?? g.e.proteinG;
-  const invalid = valid ? {} : { "aria-invalid": true, "aria-describedby": errorId };
   return (
     <li className="px-4 py-2 [&+&]:border-t [&+&]:border-separator">
       <fieldset aria-labelledby={nameId} className="min-w-0">
@@ -337,65 +278,20 @@ function GuessRow({
         </label>
         {g.checked && (
           <div className="mt-2 space-y-2">
-            {!hidden && (
-              <div className="flex gap-3">
-                <label className="min-w-0 flex-1 t-foot text-text-2">
-                  Calo mỗi phần (kcal)
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    value={g.kcal}
-                    onChange={(e) => onChange({ kcal: e.target.value })}
-                    className={GUESS_FIELD}
-                    {...invalid}
-                  />
-                </label>
-                <label className="min-w-0 flex-1 t-foot text-text-2">
-                  Đạm mỗi phần (g)
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={g.protein}
-                    onChange={(e) => onChange({ protein: e.target.value })}
-                    className={GUESS_FIELD}
-                    {...invalid}
-                  />
-                </label>
-              </div>
-            )}
-            {!valid && (
-              <p id={errorId} role="alert" className="t-foot">
-                {`Sửa lại số: calo là số nguyên, đạm tính bằng gam, cả phần không quá ${numberVi(CUSTOM_MAX.kcal)} kcal và ${CUSTOM_MAX.grams} g.`}
-              </p>
-            )}
-            <fieldset className="flex justify-end">
-              <legend className="sr-only">Số phần</legend>
-              <div className="flex items-center">
-                <button
-                  type="button"
-                  aria-label="Bớt nửa phần"
-                  className={STEP}
-                  disabled={g.quantity <= FOOD_QTY.min}
-                  onClick={() => onChange({ quantity: g.quantity - FOOD_QTY.step })}
-                >
-                  −
-                </button>
-                <span aria-live="polite" className="min-w-8 text-center t-head tabular-nums">
-                  {numberVi(g.quantity)}
-                </span>
-                <button
-                  type="button"
-                  aria-label="Thêm nửa phần"
-                  className={STEP}
-                  disabled={g.quantity >= FOOD_QTY.max || !more}
-                  onClick={() => onChange({ quantity: g.quantity + FOOD_QTY.step })}
-                >
-                  +
-                </button>
-              </div>
-            </fieldset>
+            <ServingFields
+              kcal={g.kcal}
+              protein={g.protein}
+              valid={guessLine(g) !== null}
+              hidden={hidden}
+              onChange={onChange}
+            />
+            <div className="flex justify-end">
+              <Servings
+                quantity={g.quantity}
+                more={guessLine({ ...g, quantity: g.quantity + FOOD_QTY.step }) !== null}
+                onChange={(quantity) => onChange({ quantity })}
+              />
+            </div>
           </div>
         )}
       </fieldset>
@@ -554,6 +450,10 @@ export function FoodLogSheet({
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // "Giờ ăn": null until the user picks one, which means now (at the moment of adding).
+  const [time, setTime] = useState<string | null>(null);
+  const eatenAt = () => (time ? atTime(localDate(new Date()), time) : new Date());
+  const future = eatenAt() > new Date();
   // Bumped by each edit of the text and each read: an AI answer for older text is dropped.
   const ticket = useRef(0);
 
@@ -612,11 +512,13 @@ export function FoodLogSheet({
   }
 
   async function log(lines: RecentFood[]) {
+    const at = eatenAt();
+    if (at > new Date()) return; // the field says so
     setBusy(true);
     setFailed(false);
     let items: FoodLogItem[];
     try {
-      items = await add(lines);
+      items = await add(lines, at);
     } catch {
       setBusy(false);
       setFailed(true);
@@ -658,6 +560,12 @@ export function FoodLogSheet({
       <div className="flex max-h-[85vh] flex-col">
         <div className="pb-2">
           <SheetTitle onClose={onClose}>Ghi bữa ăn</SheetTitle>
+          {/* For every way in: Món quen, the list and Tự nhập. */}
+          <EatenAt
+            value={time ?? timeOf(new Date())}
+            future={future}
+            onChange={(value) => setTime(value || null)}
+          />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto pb-4">
           {own ? (

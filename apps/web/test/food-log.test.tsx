@@ -942,3 +942,137 @@ it("words the undo note without numbers under Ẩn số, and lets it go after a 
     host.remove();
   }
 });
+
+/** Runs `body` with the clock at 12:00 today in Vietnam; only Date is faked. */
+async function atNoon(body: () => Promise<void>) {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(at("12:00")) });
+  try {
+    await body();
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+it("logs a dish at the time it was eaten, never a time still to come", () =>
+  atNoon(async () => {
+    openToday({ "/api/food/recent": [200, { items: [dish("pho-bo")] }] });
+    const sheet = await openSheet();
+    const time = within(sheet).getByLabelText("Giờ ăn");
+    expect(time).toHaveAttribute("type", "time");
+    expect(time).toHaveValue("12:00");
+
+    fireEvent.change(time, { target: { value: "12:30" } });
+    expect(within(sheet).getByRole("alert")).toHaveTextContent(
+      "Giờ này chưa tới. Chọn giờ bạn đã ăn.",
+    );
+    const chips = await within(sheet).findByRole("list", { name: "Món quen" });
+    fireEvent.click(within(chips).getByRole("button", { name: /^Phở bò/ }));
+    expect(await queued()).toEqual([]);
+
+    fireEvent.change(time, { target: { value: "07:15" } });
+    expect(within(sheet).queryByRole("alert")).toBeNull();
+    fireEvent.click(within(chips).getByRole("button", { name: /^Phở bò/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await queued()).toEqual([
+      expect.objectContaining({
+        op: "food.log",
+        foodId: "pho-bo",
+        loggedAt: at("07:15"),
+        day: TODAY,
+      }),
+    ]);
+    // Filed under breakfast, with its time.
+    const breakfast = await within(await mealsCard()).findByRole("region", { name: "Bữa sáng" });
+    expect(within(breakfast).getByRole("button", { name: /^Phở bò/ })).toHaveTextContent(
+      "07:15 · M × 1 · 485 kcal",
+    );
+  }));
+
+it("changes a logged store dish's servings and time, and Hoàn tác puts it back", () =>
+  atNoon(async () => {
+    const pho = eaten(dish("pho-bo"), "07:30");
+    openToday({ "/api/food/today": [200, todayOf([pho])] });
+    const meals = await mealsCard();
+    fireEvent.click(await within(meals).findByRole("button", { name: /^Phở bò/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Phở bò" });
+    const save = within(sheet).getByRole("button", { name: "Lưu" });
+    expect(save).toBeDisabled(); // nothing changed yet
+    // A store dish's numbers come from the store: no fields to type them.
+    expect(within(sheet).queryByLabelText("Calo mỗi phần (kcal)")).toBeNull();
+
+    fireEvent.change(within(sheet).getByLabelText("Giờ ăn"), { target: { value: "13:00" } });
+    expect(within(sheet).getByRole("alert")).toHaveTextContent("Giờ này chưa tới.");
+    expect(save).toBeDisabled();
+    fireEvent.change(within(sheet).getByLabelText("Giờ ăn"), { target: { value: "08:00" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Thêm nửa phần" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Thêm nửa phần" }));
+    expect(sheet).toHaveTextContent("M × 2 · 970 kcal");
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    const note = await screen.findByRole("status");
+    expect(note).toHaveTextContent("Đã sửa Phở bò.");
+    const [gone, log] = await queued();
+    expect(gone).toMatchObject({ op: "food.delete", id: pho.id });
+    expect(log).toMatchObject({
+      op: "food.log",
+      foodId: "pho-bo",
+      size: "M",
+      quantity: 2,
+      loggedAt: at("08:00"),
+      day: TODAY,
+    });
+    expect(log?.id).not.toBe(pho.id);
+    // Shown at once, counted once.
+    expect(await within(meals).findByText(/^08:00 · M × 2 · 970 kcal/)).toBeInTheDocument();
+    expect(within(meals).getAllByRole("button")).toHaveLength(1);
+    expect(await within(await ringsCard()).findByText("970")).toBeInTheDocument();
+
+    fireEvent.click(within(note).getByRole("button", { name: "Hoàn tác" }));
+    expect(await within(meals).findByText(/^07:30 · M × 1 · 485 kcal/)).toBeInTheDocument();
+    const ops = await queued();
+    expect(ops.slice(-2)).toEqual([
+      expect.objectContaining({ op: "food.delete", id: log?.id }),
+      expect.objectContaining({ op: "food.log", quantity: 1, loggedAt: pho.loggedAt }),
+    ]);
+  }));
+
+it("changes the numbers of a dish the AI estimated, which stays an estimate", () =>
+  atNoon(async () => {
+    const guess: RecentFood = {
+      foodId: null,
+      name: "Cơm cháy chà bông",
+      size: null,
+      quantity: 2,
+      kcal: 1200,
+      proteinG: 30,
+      fatG: 48,
+      carbG: 160,
+      estimate: true,
+    };
+    const line = eaten(guess, "10:45");
+    openToday({ "/api/food/today": [200, todayOf([line])] });
+    fireEvent.click(await within(await mealsCard()).findByRole("button", { name: /^Cơm cháy/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Cơm cháy chà bông" });
+    // One serving of the two logged.
+    const kcal = within(sheet).getByLabelText("Calo mỗi phần (kcal)");
+    expect(kcal).toHaveValue("600");
+    expect(within(sheet).getByLabelText("Đạm mỗi phần (g)")).toHaveValue("15");
+    fireEvent.change(kcal, { target: { value: "500" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Bớt nửa phần" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect((await queued()).at(-1)).toMatchObject({
+      op: "food.log",
+      foodId: null,
+      name: "Cơm cháy chà bông",
+      quantity: 1.5,
+      kcal: 750,
+      proteinG: 22.5,
+      fatG: null,
+      carbG: null,
+      estimate: true,
+      loggedAt: line.loggedAt,
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent("Đã sửa Cơm cháy chà bông.");
+  }));

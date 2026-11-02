@@ -1,14 +1,23 @@
-import { type FoodLogItem, foodTotals } from "@forge/engine";
+import { FOOD_QTY, type FoodLogItem, foodTotals, localDate, type RecentFood } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { Block, Button } from "konsta/react";
 import { useId, useState } from "react";
-import { asNew, foodTodayQueryOptions, type Meal, mealOf, useFoodLog } from "../../data/food.ts";
+import {
+  asNew,
+  atTime,
+  foodTodayQueryOptions,
+  type Meal,
+  mealOf,
+  timeOf,
+  useFoodLog,
+} from "../../data/food.ts";
 import { ApiError } from "../../lib/api.ts";
 import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
 import { numberVi } from "../../lib/numbers.ts";
 import { BowlIcon, ChevronRightIcon, CupIcon, MealIcon, RiceIcon } from "../icons.tsx";
 import { ModalSheet, SheetTitle } from "../ModalSheet.tsx";
 import { Section } from "../ui.tsx";
+import { EatenAt, type Serving, ServingFields, Servings, servingsTotal } from "./fields.tsx";
 import type { UndoNote } from "./UndoToast.tsx";
 
 const MEALS: [Meal, string][] = [
@@ -44,7 +53,24 @@ export function lineDetail(item: FoodLogItem, hidden: boolean): string {
   return parts.join(" · ");
 }
 
-/** One logged dish: what it was, and "Xóa khỏi hôm nay". Render only while open. */
+const round1 = (x: number) => Math.round(x * 10) / 10;
+
+/** A custom line's numbers for one of its servings (the line holds the total). */
+const perServing = (item: FoodLogItem): Serving => {
+  const per = (x: number | null) => (x === null ? null : round1(x / item.quantity));
+  return {
+    kcal: Math.round(item.kcal / item.quantity),
+    proteinG: round1(item.proteinG / item.quantity),
+    fatG: per(item.fatG),
+    carbG: per(item.carbG),
+  };
+};
+
+/**
+ * One logged dish: change its servings, the time it was eaten and, for a dish typed in or
+ * estimated by AI, its kcal and protein; or "Xóa khỏi hôm nay". A store dish's numbers follow its
+ * servings (the server recomputes them from the store). Render only while open.
+ */
 function FoodLineSheet({
   item,
   hidden,
@@ -56,9 +82,62 @@ function FoodLineSheet({
   onClose: () => void;
   onNote: (note: UndoNote) => void;
 }) {
-  const { add, remove } = useFoodLog();
+  const { add, remove, replace } = useFoodLog();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const custom = item.foodId === null;
+  const base = perServing(item);
+  const [quantity, setQuantity] = useState(item.quantity);
+  const [time, setTime] = useState(timeOf(new Date(item.loggedAt)));
+  const [kcal, setKcal] = useState(String(base.kcal));
+  const [protein, setProtein] = useState(numberVi(base.proteinG));
+
+  const at = atTime(localDate(new Date(item.loggedAt)), time || timeOf(new Date(item.loggedAt)));
+  const future = at > new Date();
+  const typed = kcal !== String(base.kcal) || protein !== numberVi(base.proteinG);
+  /** The numbers at `q` servings; null while typed numbers cannot be logged. */
+  const totalAt = (q: number): Serving | null => {
+    if (q === item.quantity && !typed) return item; // untouched: exactly as logged, no drift
+    // A custom line also keeps within what a custom line may hold.
+    if (custom) return servingsTotal(base, kcal, protein, q);
+    const scale = (x: number | null) => (x === null ? null : round1((x * q) / item.quantity));
+    return {
+      kcal: Math.round((item.kcal * q) / item.quantity),
+      proteinG: scale(item.proteinG) ?? 0,
+      fatG: scale(item.fatG),
+      carbG: scale(item.carbG),
+    };
+  };
+  const total = totalAt(quantity);
+  const changed = quantity !== item.quantity || at.getTime() !== Date.parse(item.loggedAt) || typed;
+
+  async function onSave() {
+    if (!total || future || !changed) return;
+    const { id: _id, loggedAt: _at, ...rest } = item;
+    const line: RecentFood = {
+      ...rest,
+      quantity,
+      kcal: total.kcal,
+      proteinG: total.proteinG,
+      fatG: total.fatG,
+      carbG: total.carbG,
+    };
+    setBusy(true);
+    let next: FoodLogItem;
+    try {
+      next = await replace(item, line, at);
+    } catch {
+      setBusy(false);
+      setFailed("Không lưu được. Thử lại.");
+      return;
+    }
+    // Hoàn tác puts the dish back as it was, at its old time.
+    onNote({
+      text: `Đã sửa ${item.name}.`,
+      undo: () => replace(next, asNew(item), new Date(item.loggedAt)),
+    });
+    onClose();
+  }
 
   async function onDelete() {
     setBusy(true);
@@ -66,7 +145,7 @@ function FoodLineSheet({
       await remove([item]);
     } catch {
       setBusy(false);
-      setFailed(true);
+      setFailed("Không xóa được món. Thử lại.");
       return;
     }
     // Hoàn tác logs a copy under a new id at the same time, so it lands in the same meal.
@@ -77,11 +156,47 @@ function FoodLineSheet({
     onClose();
   }
 
+  const shownLine = { ...item, quantity, ...(total ?? {}) };
   return (
     <ModalSheet label={item.name} onClose={onClose}>
       <SheetTitle onClose={onClose}>{item.name}</SheetTitle>
-      <p className="px-4 pt-1 t-sub text-text-2">{lineDetail(item, hidden)}</p>
+      <p className="px-4 pt-1 t-sub text-text-2">{lineDetail(shownLine, hidden)}</p>
+      <div className="space-y-2 pt-3">
+        <EatenAt value={time} future={future} onChange={setTime} />
+        {custom && (
+          <div className="space-y-2 px-4">
+            <ServingFields
+              kcal={kcal}
+              protein={protein}
+              valid={total !== null}
+              hidden={hidden}
+              onChange={(change) => {
+                if (change.kcal !== undefined) setKcal(change.kcal);
+                if (change.protein !== undefined) setProtein(change.protein);
+              }}
+            />
+          </div>
+        )}
+        <div className="flex min-h-11 items-center justify-between gap-3 px-4">
+          <span className="t-body">Số phần</span>
+          <Servings
+            quantity={quantity}
+            more={totalAt(quantity + FOOD_QTY.step) !== null}
+            onChange={setQuantity}
+          />
+        </div>
+      </div>
       <Block className="space-y-3">
+        <Button
+          large
+          rounded
+          type="button"
+          className="min-h-11"
+          disabled={busy || !changed || !total || future}
+          onClick={onSave}
+        >
+          Lưu
+        </Button>
         <Button
           large
           rounded
@@ -95,7 +210,7 @@ function FoodLineSheet({
         </Button>
         {failed && (
           <p role="alert" className="text-center">
-            Không xóa được món. Thử lại.
+            {failed}
           </p>
         )}
       </Block>
@@ -104,8 +219,9 @@ function FoodLineSheet({
 }
 
 /**
- * "Bữa hôm nay": today's dishes as an inset list grouped by meal, each meal's calories in its
- * header row; a tap on a dish opens it, to delete it. No log button: the + in the top bar is the
+ * "Bữa hôm nay": today's dishes as an inset list grouped by meal and in the order eaten, each with
+ * its time and each meal's calories in its header row; a tap on a dish opens it, to change or
+ * delete it. No log button: the + in the top bar is the
  * one way in.
  */
 export function MealsCard({ onNote }: { onNote: (note: UndoNote) => void }) {
@@ -148,7 +264,7 @@ export function MealsCard({ onNote }: { onNote: (note: UndoNote) => void }) {
                           <span className="min-w-0 flex-1">
                             <span className="block t-body">{item.name}</span>{" "}
                             <span className="block t-sub text-text-2">
-                              {lineDetail(item, hidden)}
+                              {`${timeOf(new Date(item.loggedAt))} · ${lineDetail(item, hidden)}`}
                             </span>
                           </span>
                           <ChevronRightIcon className="size-4 shrink-0 text-text-3" />

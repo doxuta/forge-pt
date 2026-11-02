@@ -32,9 +32,15 @@ const VN_HH_MM = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Ho_Chi_Minh",
 });
 
+/** "07:30": the time of an instant in Vietnam. */
+export const timeOf = (at: Date): string => VN_HH_MM.format(at);
+
+/** The instant of "07:30" on a Vietnam day. */
+export const atTime = (day: string, hhmm: string): Date => new Date(`${day}T${hhmm}:00+07:00`);
+
 /** The meal of a line, by its time in Vietnam: before 10:30, 14:30, 17:30, then the evening. */
 export function mealOf(loggedAt: string): Meal {
-  const hhmm = VN_HH_MM.format(new Date(loggedAt)); // "07:30": zero-padded, so strings compare
+  const hhmm = timeOf(new Date(loggedAt)); // "07:30": zero-padded, so strings compare
   if (hhmm < "10:30") return "sang";
   if (hhmm < "14:30") return "trua";
   if (hhmm < "17:30") return "chieu";
@@ -196,6 +202,19 @@ export function useFoodLog() {
       await enqueue(items.map(opOf));
       await show((current) => [...current, ...items].sort(byTime));
       return items;
+    },
+    /**
+     * An edit: the line deleted and logged again, as changed, under a new id at `at`. The same two
+     * ops as Xóa then Hoàn tác, in one write, so the server checks the new line like any other.
+     * ponytail: no food.edit op. If the new line is refused (queued past a week), the old one is
+     * still deleted; the refused op stays in the dead letter table on this device.
+     */
+    async replace(old: FoodLogItem, line: RecentFood, at: Date): Promise<FoodLogItem> {
+      const item = { ...line, id: crypto.randomUUID(), loggedAt: at.toISOString() };
+      const gone = { op: "food.delete" as const, id: old.id, at: new Date().toISOString() };
+      await enqueue([gone, opOf(item)]);
+      await show((current) => [...current.filter((i) => i.id !== old.id), item].sort(byTime));
+      return item;
     },
     async remove(items: FoodLogItem[]): Promise<void> {
       const at = new Date().toISOString();
