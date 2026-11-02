@@ -140,6 +140,78 @@ it("checks for a new service worker when shown again, skipping while installing 
   vi.restoreAllMocks();
 });
 
+const startupImages = () => {
+  const html = readFileSync(`${import.meta.dirname}/../index.html`, "utf8");
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  return { doc, links: [...doc.querySelectorAll('link[rel="apple-touch-startup-image"]')] };
+};
+
+it("declares a light and a dark launch screen for the iPhone 17 Pro Max and the iPhone X", () => {
+  const { doc, links } = startupImages();
+  const meta = (name: string) => doc.querySelector(`meta[name="${name}"]`)?.getAttribute("content");
+  expect(meta("apple-mobile-web-app-capable")).toBe("yes");
+  expect(meta("apple-mobile-web-app-title")).toBe("Forge");
+  for (const [w, h] of [
+    [440, 956],
+    [375, 812],
+  ]) {
+    for (const scheme of ["light", "dark"]) {
+      const match = links.filter((l) => {
+        const media = l.getAttribute("media") ?? "";
+        return (
+          media.includes(`(prefers-color-scheme: ${scheme})`) &&
+          media.includes(`(device-width: ${w}px)`) &&
+          media.includes(`(device-height: ${h}px)`) &&
+          media.includes("(-webkit-device-pixel-ratio: 3)") &&
+          media.includes("(orientation: portrait)")
+        );
+      });
+      expect(match, `${w}x${h}@3 ${scheme}`).toHaveLength(1);
+    }
+  }
+});
+
+it("points every launch screen at a PNG of the device's pixel size", () => {
+  const { links } = startupImages();
+  expect(links.length).toBeGreaterThan(0);
+  for (const link of links) {
+    const media = link.getAttribute("media") ?? "";
+    const [, w, h, dpr] =
+      media.match(/device-width: (\d+)px.*device-height: (\d+)px.*pixel-ratio: (\d+)/) ?? [];
+    const scheme = media.match(/prefers-color-scheme: (light|dark)/)?.[1];
+    expect(link.getAttribute("href"), media).toContain(`-${scheme}-`);
+    const file = `${import.meta.dirname}/../public${link.getAttribute("href")}`;
+    expect(existsSync(file), file).toBe(true);
+    // PNG header: width and height are big-endian at bytes 16 and 20.
+    const png = readFileSync(file);
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)], file).toEqual([
+      Number(w) * Number(dpr),
+      Number(h) * Number(dpr),
+    ]);
+  }
+});
+
+it("keeps the icon's gradient in small launch screens", () => {
+  for (const link of startupImages().links) {
+    const file = `${import.meta.dirname}/../public${link.getAttribute("href")}`;
+    const png = readFileSync(file);
+    expect(png.length, file).toBeLessThan(20_000);
+    // Colour type 3 is a palette PNG; quality 60 left it 7 or 8 colours and banded the flame.
+    if (png[25] !== 3) continue;
+    let colours = 0;
+    for (let i = 8; i < png.length; i += 12 + png.readUInt32BE(i)) {
+      if (png.toString("ascii", i + 4, i + 8) === "PLTE") colours = png.readUInt32BE(i) / 3;
+    }
+    expect(colours, file).toBeGreaterThan(64);
+  }
+});
+
+it("keeps the launch screens out of the service worker precache", () => {
+  const config = readFileSync(`${import.meta.dirname}/../vite.config.ts`, "utf8");
+  expect(config).toContain('globPatterns: ["**/*.{js,css,html}"]');
+  expect(config).not.toContain("splash");
+});
+
 it("imports the push fallback into the generated service worker", () => {
   // Read as text: importing the config would load the router, tailwind and PWA plugins under jsdom.
   // Paths resolve from this file, since `pnpm --filter` runs in apps/web and `pnpm test` at the root.
