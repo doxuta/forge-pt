@@ -22,7 +22,7 @@ export function EmergencyStop({ onStop }: { onStop: () => Promise<void> }) {
       {/* The one control that stays in reach on every level of the workout screen. */}
       <button
         type="button"
-        className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 t-sub font-semibold text-destructive"
+        className="press-dim flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 t-sub font-semibold text-destructive"
         onClick={() => setOpen(true)}
       >
         <FirstAidIcon className="size-5" />

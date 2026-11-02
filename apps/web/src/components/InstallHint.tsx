@@ -16,7 +16,7 @@ export function InstallHint() {
         type="button"
         aria-label="Đóng"
         onClick={() => setClosed(true)}
-        className="flex size-11 shrink-0 items-center justify-center text-text-2"
+        className="press-dim flex size-11 shrink-0 items-center justify-center text-text-2"
       >
         <XIcon className="size-5" />
       </button>

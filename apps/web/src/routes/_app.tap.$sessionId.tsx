@@ -63,11 +63,11 @@ function SessionScreen() {
           <Link
             to="/buoi/$sessionId"
             params={{ sessionId }}
-            className="block py-2 text-center text-ink"
+            className="press-dim block py-2 text-center text-ink"
           >
             Xem lại buổi này
           </Link>
-          <Link to="/" className="block py-2 text-center text-ink">
+          <Link to="/" className="press-dim block py-2 text-center text-ink">
             Về màn Hôm nay
           </Link>
         </Block>

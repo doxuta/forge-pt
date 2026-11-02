@@ -955,7 +955,7 @@ export function SessionPlayer({
                   <button
                     type="button"
                     aria-label="Kết thúc buổi"
-                    className="glass flex h-11 items-center rounded-full px-4 t-head text-ink"
+                    className="glass press-sink flex h-11 items-center rounded-full px-4 t-head text-ink"
                     onClick={() => setConfirmEnd(true)}
                   >
                     Kết thúc
@@ -1093,18 +1093,20 @@ function ExerciseRow({
           aria-pressed={done}
           aria-label={`Xong bài – ${name}`}
           onClick={onTick}
-          className="flex size-11 shrink-0 items-center justify-center pl-2"
+          className="press-dim flex size-11 shrink-0 items-center justify-center pl-2"
         >
           {ring}
         </button>
       ) : (
-        <span className="flex size-11 shrink-0 items-center justify-center pl-2">{ring}</span>
+        <span className="press-dim flex size-11 shrink-0 items-center justify-center pl-2">
+          {ring}
+        </span>
       )}
       <button
         type="button"
         aria-label={`Mở bài ${name}`}
         onClick={onOpen}
-        className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pr-4 pl-1 text-left"
+        className="press-dim flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pr-4 pl-1 text-left"
       >
         <ExerciseThumb exerciseId={view.exerciseId} />
         <span className="min-w-0 flex-1">

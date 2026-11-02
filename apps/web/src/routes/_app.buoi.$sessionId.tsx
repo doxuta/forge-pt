@@ -74,7 +74,7 @@ function SessionReview() {
         <Navbar title={<h1>Buổi tập</h1>} />
         <Block className="space-y-2">
           <p>{gone ? "Không tìm thấy buổi tập này." : "Cần mạng để xem buổi tập này."}</p>
-          <Link to="/" className="block py-2 text-center text-ink">
+          <Link to="/" className="press-dim block py-2 text-center text-ink">
             Về màn Hôm nay
           </Link>
         </Block>

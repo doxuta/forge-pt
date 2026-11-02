@@ -49,7 +49,7 @@ export function RecordCelebration({ text, onClose }: { text: string | null; onCl
           <button
             type="button"
             aria-label="Đóng"
-            className="pointer-events-auto flex size-11 shrink-0 items-center justify-center text-text-2"
+            className="press-dim pointer-events-auto flex size-11 shrink-0 items-center justify-center text-text-2"
             onClick={onClose}
           >
             <XIcon className="size-5" />

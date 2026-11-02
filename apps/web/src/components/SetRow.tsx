@@ -88,7 +88,7 @@ export function SetRow({
           type="button"
           aria-expanded={form !== undefined}
           onClick={onOpen}
-          className="flex min-h-11 w-full items-center gap-3 py-1.5 text-left"
+          className="press-dim flex min-h-11 w-full items-center gap-3 py-1.5 text-left"
         >
           {head}
         </button>
@@ -106,7 +106,7 @@ export function SetRow({
           <button
             type="button"
             aria-label={`Cách Forge chỉnh tạ – hiệp ${index + 1}`}
-            className="-my-2 px-2 py-3 text-ink"
+            className="press-dim -my-2 px-2 py-3 text-ink"
             onClick={() =>
               onWhy?.([
                 adjustReason ?? {

@@ -3,8 +3,8 @@ import { XIcon } from "./icons.tsx";
 
 const BOX =
   "glass pointer-events-auto flex min-h-12 items-center justify-between gap-3 rounded-full py-1 pr-2 pl-5 t-sub text-text";
-const ACTION = "min-h-11 shrink-0 px-3 t-sub font-semibold text-ink";
-const LATER = "min-h-11 px-2 t-sub text-text-2";
+const ACTION = "press-dim min-h-11 shrink-0 px-3 t-sub font-semibold text-ink";
+const LATER = "press-dim min-h-11 px-2 t-sub text-text-2";
 
 /** The offline-ready note sits over the page's last button, so it goes away on its own. */
 export const OFFLINE_READY_MS = 4000;
@@ -41,7 +41,7 @@ export function UpdatePrompt({
             type="button"
             aria-label="Đóng"
             onClick={onDismissOfflineReady}
-            className="flex size-11 shrink-0 items-center justify-center text-text-2"
+            className="press-dim flex size-11 shrink-0 items-center justify-center text-text-2"
           >
             <XIcon className="size-5" />
           </button>

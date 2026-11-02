@@ -261,7 +261,7 @@ export function MealsCard({ onNote }: { onNote: (note: UndoNote) => void }) {
                       <li key={item.id} className="pl-4">
                         <button
                           type="button"
-                          className="flex min-h-11 w-full items-center gap-3 py-2.5 pr-4 text-left"
+                          className="press-dim flex min-h-11 w-full items-center gap-3 py-2.5 pr-4 text-left"
                           onClick={() => setOpen(item)}
                         >
                           <span className="min-w-0 flex-1">

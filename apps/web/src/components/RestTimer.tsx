@@ -50,7 +50,7 @@ export function RestTimer({
       <button
         type="button"
         aria-label="Bỏ qua nghỉ"
-        className="min-h-11 px-1 t-body text-ink"
+        className="press-dim min-h-11 px-1 t-body text-ink"
         onClick={onSkip}
       >
         Bỏ qua

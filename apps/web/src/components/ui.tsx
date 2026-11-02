@@ -153,7 +153,7 @@ export function CardHeader({
 }
 
 const GLASS_BTN =
-  "flex size-11 shrink-0 items-center justify-center rounded-full text-text [&_svg]:size-5";
+  "press-sink flex size-11 shrink-0 items-center justify-center rounded-full text-text [&_svg]:size-5";
 
 /** A round 44pt glass control for a top bar. `aria-label` names it; the glyph is decorative. */
 export function GlassButton({

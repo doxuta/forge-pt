@@ -74,7 +74,7 @@ export function WeightCard() {
           type="button"
           aria-label={weighTitle(weighIn)}
           aria-describedby={`${titleId}-value`}
-          className="mt-2 flex min-h-11 w-full flex-1 flex-col items-start justify-end text-left"
+          className="press-dim mt-2 flex min-h-11 w-full flex-1 flex-col items-start justify-end text-left"
           onClick={() => setOpen(waiting && last?.day === today ? "confirm" : "weigh")}
         >
           <span id={`${titleId}-value`} className="block">

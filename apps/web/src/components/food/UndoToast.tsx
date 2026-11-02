@@ -11,7 +11,7 @@ export const UNDO_NOTE_MS = 8000;
 
 const BOX =
   "glass pointer-events-auto flex min-h-12 items-center justify-between gap-3 rounded-full py-1 pr-2 pl-5 t-sub text-text";
-const ACTION = "min-h-11 shrink-0 px-3 t-sub font-semibold text-ink";
+const ACTION = "press-dim min-h-11 shrink-0 px-3 t-sub font-semibold text-ink";
 
 /** "Đã thêm Phở bò, khoảng 485 kcal." or, for a batch, "Đã thêm 2 món, …"; no number under Ẩn số. */
 export function addedText(items: FoodLogItem[], hidden: boolean): string {

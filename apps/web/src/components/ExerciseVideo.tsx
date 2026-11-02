@@ -33,7 +33,7 @@ export function ExerciseVideo({ exerciseId }: { exerciseId: string }) {
             type="button"
             disabled={!online}
             onClick={() => setPlaying(true)}
-            className="flex min-h-11 items-center gap-2 font-semibold text-ink disabled:text-text-2"
+            className="press-dim flex min-h-11 items-center gap-2 font-semibold text-ink disabled:text-text-2"
           >
             <PlayIcon className="size-5" />
             {`Xem video mẫu${note}`}

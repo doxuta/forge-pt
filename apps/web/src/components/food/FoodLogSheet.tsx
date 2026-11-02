@@ -627,7 +627,7 @@ export function FoodLogSheet({
                       type="submit"
                       aria-label="Đọc món"
                       disabled={!canRead}
-                      className="glass flex size-8 shrink-0 items-center justify-center rounded-full text-text-2 disabled:opacity-40 [&_svg]:size-[18px]"
+                      className="glass press-sink flex size-8 shrink-0 items-center justify-center rounded-full text-text-2 disabled:opacity-40 [&_svg]:size-[18px]"
                     >
                       <MicIcon />
                     </button>

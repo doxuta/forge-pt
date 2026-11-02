@@ -210,7 +210,7 @@ function Week() {
                 <p className="text-text-2">Tạ và số hiệp giảm bớt để cơ thể hồi lại.</p>
                 <button
                   type="button"
-                  className="mt-1 min-h-11 text-left t-body text-ink"
+                  className="press-dim mt-1 min-h-11 text-left t-body text-ink"
                   onClick={() => setWhy(data.deload ? [data.deload] : [])}
                 >
                   Tìm hiểu thêm về tuần tập nhẹ

@@ -543,7 +543,7 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
         <h3 className="min-w-0 flex-1 t-head">{lift.nameVi}</h3>
         <button
           type="button"
-          className="-my-2 shrink-0 px-2 py-3 t-sub text-ink"
+          className="press-dim -my-2 shrink-0 px-2 py-3 t-sub text-ink"
           aria-label={`Cách Forge tính tạ bài ${lift.nameVi}`}
           onClick={onWhy}
         >

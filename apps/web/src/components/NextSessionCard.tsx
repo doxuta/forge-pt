@@ -419,7 +419,7 @@ function PlanCard({
           ))}
         <button
           type="button"
-          className="mt-1 block min-h-11 w-full py-2 text-center t-body text-ink"
+          className="press-dim mt-1 block min-h-11 w-full py-2 text-center t-body text-ink"
           onClick={() => setWhyOpen(true)}
         >
           Cách Forge chọn buổi tập này

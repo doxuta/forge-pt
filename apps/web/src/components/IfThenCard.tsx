@@ -65,7 +65,7 @@ export function IfThenCard() {
               <p className="font-semibold">{RETURN_LINE[missed.missState]}</p>
               <button
                 type="button"
-                className="block min-h-11 text-ink"
+                className="press-dim block min-h-11 text-ink"
                 onClick={() => setWhy(missed.reasons)}
               >
                 Tìm hiểu thêm về việc tập lại
@@ -82,7 +82,7 @@ export function IfThenCard() {
               )}
               <button
                 type="button"
-                className="mt-1 block min-h-11 text-ink"
+                className="press-dim mt-1 block min-h-11 text-ink"
                 onClick={() => setWhy(IF_THEN_WHY)}
               >
                 Tìm hiểu thêm về kế hoạch “nếu… thì…”
@@ -93,7 +93,7 @@ export function IfThenCard() {
             <Link
               to="/cai-dat"
               hash="ke-hoach"
-              className="flex min-h-11 items-center justify-between gap-2 text-ink"
+              className="press-dim flex min-h-11 items-center justify-between gap-2 text-ink"
             >
               <span>Đặt kế hoạch “nếu… thì…”</span>
               <ChevronRightIcon className="size-4 shrink-0" />

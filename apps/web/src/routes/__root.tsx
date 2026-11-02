@@ -36,7 +36,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 const HomeLink = () => (
-  <Link to="/" className="block py-2 text-center text-ink">
+  <Link to="/" className="press-dim block py-2 text-center text-ink">
     Về màn Hôm nay
   </Link>
 );
