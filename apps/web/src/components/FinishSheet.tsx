@@ -1,11 +1,17 @@
 import { Block, Segmented, SegmentedButton } from "konsta/react";
 import { useState } from "react";
-import type { SessionRecord } from "../data/db.ts";
-import { CheckIcon } from "./icons.tsx";
+import { useActiveSession } from "../data/activeSession.ts";
+import type { ActiveSession, SessionRecord } from "../data/db.ts";
+import { savedStats } from "../data/stats.ts";
+import { useCountUp } from "../lib/countUp.ts";
+import { numberVi } from "../lib/numbers.ts";
+import { readCopy, saveCopy } from "../lib/savedCopy.ts";
+import { doneCount, totals } from "../lib/sessionView.ts";
+import { CheckIcon, DumbbellFillIcon } from "./icons.tsx";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 import { Choice } from "./onboarding/Choice.tsx";
 import { recordLine } from "./RecordCelebration.tsx";
-import { GlassButton } from "./ui.tsx";
+import { GlassButton, Section } from "./ui.tsx";
 
 export type FinishAnswers = {
   srpe: number;
@@ -56,7 +62,150 @@ export const EffortPicker = (p: {
   onPick: (n: number) => void;
 }) => <ScalePicker {...p} />;
 
-/** End-of-session questions; `onSave` queues session.finish and leaves. Render only while open. */
+/**
+ * Sessions saved through this sheet on this device, newest last. One found here again was reopened,
+ * and Hôm nay's copy of the week may count it already.
+ */
+const FINISHED = "finished";
+const finishedIds = () => readCopy<string[]>(FINISHED) ?? [];
+
+/** A trophy, a new record's mark (icons.tsx has none). Decorative. */
+const TrophyIcon = ({ className }: { className?: string }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={1.8}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    focusable="false"
+    className={className}
+  >
+    <path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" />
+    <path d="M7 5.5H5a1 1 0 0 0-1 1V7a3.5 3.5 0 0 0 3.6 3.5" />
+    <path d="M17 5.5h2a1 1 0 0 1 1 1V7a3.5 3.5 0 0 1-3.6 3.5" />
+    <path d="M12 14v4" />
+    <rect x="8.5" y="18" width="7" height="2.75" rx="1" />
+  </svg>
+);
+
+/**
+ * One figure of the summary in training blue, counting up once as the sheet opens. VoiceOver
+ * reads the final figure only, never one on its way up.
+ */
+function Figure({ label, value, unit }: { label: string; value: number; unit: string }) {
+  const n = useCountUp(value);
+  return (
+    <div className="min-w-0">
+      <dt className="t-sub text-text">{label}</dt>
+      <dd className="text-training-text">
+        <span className="sr-only">{`${numberVi(value)} ${unit}`}</span>
+        <span aria-hidden="true">
+          <span className="t-metric-xl">{numberVi(n)}</span>
+          <span className="ml-1 t-title3 font-bold">{unit}</span>
+        </span>
+      </dd>
+    </div>
+  );
+}
+
+/** This week's sessions with this one, as a ring that sweeps in once (styles.css .ring-fill). */
+function WeekFigure({ done, goal }: { done: number; goal: number }) {
+  // The share drawn, to a tenth of a percent; the dash leaves the rest of the circle.
+  const pct = Math.round(Math.min(done / goal, 1) * 1000) / 10;
+  return (
+    <div className="min-w-0">
+      <dt className="t-sub text-text">Tuần này</dt>
+      <dd className="flex items-center gap-2 text-training-text">
+        <span className="sr-only">{`${done} trên ${goal} buổi`}</span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 32 32"
+          className="size-8 shrink-0 -rotate-90 text-training"
+        >
+          <circle
+            cx={16}
+            cy={16}
+            r={12.5}
+            fill="none"
+            stroke="currentColor"
+            strokeOpacity={0.2}
+            strokeWidth={5}
+          />
+          <circle
+            data-fill
+            className="ring-fill"
+            cx={16}
+            cy={16}
+            r={12.5}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={5}
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray="100 100"
+            style={{ strokeDashoffset: String(Math.round((100 - pct) * 10) / 10) }}
+          />
+        </svg>
+        <span aria-hidden="true">
+          <span className="t-metric-xl">{`${done}/${goal}`}</span>
+          <span className="ml-1 t-title3 font-bold">buổi</span>
+        </span>
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * The workout as Fitness sums one up: time, sets and kg lifted, counting up once as the sheet
+ * opens, and the week's sessions as a ring when today's Hôm nay copy is on this device (this
+ * session is not in it yet, hence the +1; a reopened one may be, so it gets no ring). Nothing loops
+ * and nothing waits for a tap.
+ */
+function Summary({ a }: { a: ActiveSession }) {
+  // Frozen as the sheet opens, so a tap on an answer never moves a figure (or restarts its count).
+  const [minutes] = useState(() =>
+    Math.max(0, Math.round((Date.now() - Date.parse(a.startedAt)) / 60_000)),
+  );
+  // ponytail: a reopened session leaves Hôm nay's copy as it was, so the copy may count it; unsure,
+  // the ring stays out. Ceiling: one saved on another device and reopened here is counted twice.
+  // Upgrade path: the reopen drops the copy (saveCopy("stats", null)).
+  const [week] = useState(() => {
+    const s = savedStats();
+    return s && !finishedIds().includes(a.sessionId)
+      ? { done: s.thisWeekDone + 1, goal: s.planned ?? s.weekTarget }
+      : null;
+  });
+  const { sets, volumeKg } = totals(a);
+  const kg = Math.round(volumeKg);
+  return (
+    <section
+      aria-label="Tóm tắt buổi tập"
+      className="mx-[var(--margin)] mt-6 rounded-3xl bg-sheet-card p-4 record-pop"
+    >
+      <div className="flex items-center gap-3">
+        <DumbbellFillIcon className="size-7 shrink-0 text-training" />
+        <div className="min-w-0">
+          <p className="t-head text-text">{a.plan.nameVi}</p>
+          <p className="t-foot text-text-2">{`${doneCount(a)}/${a.plan.exercises.length} bài xong`}</p>
+        </div>
+      </div>
+      <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4">
+        <Figure label="Thời gian" value={minutes} unit="phút" />
+        <Figure label="Số hiệp" value={sets} unit="hiệp" />
+        {kg > 0 && <Figure label="Đã nâng" value={kg} unit="kg" />}
+        {week && week.goal > 0 && <WeekFigure done={week.done} goal={week.goal} />}
+      </dl>
+    </section>
+  );
+}
+
+/**
+ * End-of-session summary and questions; `onSave` queues session.finish and leaves. Render only
+ * while open. The summary reads the session in progress from this device, so it shows only once
+ * that read answers (and not at all without one).
+ */
 export function FinishSheet({
   records = [],
   onSave,
@@ -71,12 +220,18 @@ export function FinishSheet({
   const [feeling, setFeeling] = useState<FinishAnswers["feeling"]>(null);
   const [jointPain, setJointPain] = useState<"yes" | "no" | null>(null);
   const [status, setStatus] = useState<"idle" | "busy" | "error">("idle");
+  const [active] = useActiveSession();
 
   async function save() {
     if (srpe === null) return;
     setStatus("busy");
     try {
       await onSave({ srpe, feeling, jointPain: jointPain === null ? null : jointPain === "yes" });
+      // Kept so this session, if reopened, gets no ring from a copy that may count it already.
+      if (active) {
+        const id = active.sessionId;
+        saveCopy(FINISHED, [...finishedIds().filter((x) => x !== id), id].slice(-10));
+      }
     } catch {
       setStatus("error");
     }
@@ -100,15 +255,18 @@ export function FinishSheet({
         >
           Kết thúc buổi
         </SheetTitle>
+        {active && <Summary a={active} />}
         {records.length > 0 && (
-          <section className="px-[calc(var(--margin)+16px)] pt-8">
-            <h3 className="t-head text-text-2">Kỷ lục buổi này</h3>
-            <ul className="mt-2 list-disc space-y-1 pl-5">
+          <Section id="finish-records-title" title="Kỷ lục buổi này" list>
+            <ul className="mx-[var(--margin)] space-y-3 rounded-3xl bg-sheet-card p-4">
               {records.map((r) => (
-                <li key={r.exerciseId}>{recordLine(r)}</li>
+                <li key={r.exerciseId} className="flex items-start gap-3 t-body">
+                  <TrophyIcon className="size-6 shrink-0 text-training" />
+                  {recordLine(r)}
+                </li>
               ))}
             </ul>
-          </section>
+          </Section>
         )}
         <EffortPicker legend="Buổi tập nặng cỡ nào? (1–10)" value={srpe} onPick={setSrpe} />
         <Choice
