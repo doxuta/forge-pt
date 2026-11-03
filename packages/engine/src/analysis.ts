@@ -3,6 +3,7 @@ import { ENERGY, FOCUS, GIRTH, VOLUME_BAND } from "./constants.ts";
 import type { Goal, Level, Muscle, Reason } from "./domain.ts";
 import type { Sex } from "./energy.ts";
 import {
+  boneCm,
   type Confidence,
   type LagSignal,
   lagSignals,
@@ -22,6 +23,8 @@ import {
   type FrameSize,
   frameSize,
   LAG,
+  type LagSite,
+  lagGaps,
 } from "./frame.ts";
 import type { GirthLog, Site } from "./girth.ts";
 import { clockOf, fatKgOf, INBODY, type InBodyScan, leanKgOf } from "./inbody.ts";
@@ -136,7 +139,8 @@ export interface BodyAnalysis {
     maxCm: number | [number, number]; // a range when the ankle is estimated
     pct: number | [number, number] | null;
     estimated: boolean; // the ankle was estimated
-    fatInflated: boolean; // the lean gate failed (§5.3)
+    /** The lean gate failed (§5.3): a recent scan above it ("high"), or no fat data ("unknown"). */
+    fatInflated: false | "high" | "unknown";
   }>;
   mass: {
     ffmi: number;
@@ -233,6 +237,8 @@ export const ANALYSIS = {
   energyDays: 56,
   longDays: 112, // "a long stretch, maybe several phases"
   rescanDays: 84,
+  rateActionMaxPct: 0.25, // §5.8: the 0.5 %/week button only from the default gain rate
+  eveningFromHour: 17, // a later scan is "in the evening" in the caveat's words [Claude]
   kcalPerKg: { fat: 9440, lean: 1816 }, // Hall 2008
   nearBalanceKcal: 100,
   shiftKg: 0.5, // lean down and fat up this much at near balance: not undereating
@@ -315,21 +321,18 @@ const ALL_FINE: Text = {
   vi: "Các chỉ số đều ổn: cứ tập và ăn như hiện tại.",
   en: "Everything looks fine: keep training and eating as you are.",
 };
+// Findings to watch, none with a few words for the headline.
+const TO_WATCH: Text = {
+  vi: "Vài chỉ số nên theo dõi thêm.",
+  en: "A few readings are worth keeping an eye on.",
+};
+// Nothing read yet: no wrist and no scan.
+const NO_DATA: Text = {
+  vi: "Chưa đủ số đo để phân tích: đo cổ tay hoặc thêm một lần InBody.",
+  en: "Not enough measurements to analyse yet: measure your wrist or add an InBody scan.",
+};
 
 // §5.2 Frame -------------------------------------------------------------------------------
-
-/** Wrist or ankle from every session: the median; a newest reading off the earlier median asks again. */
-function boneSite(logs: readonly GirthLog[] | undefined) {
-  const all = [...(logs ?? [])].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
-  const cm = median(all.map((l) => l.cm));
-  const newest = all.at(-1);
-  const earlier = median(all.slice(0, -1).map((l) => l.cm));
-  const off =
-    newest && earlier !== null && round(Math.abs(newest.cm - earlier), 2) > FRAME.remeasureCm
-      ? { newest, earlier }
-      : null;
-  return { cm, off };
-}
 
 function frameFindings(
   sex: Sex,
@@ -395,7 +398,7 @@ function frameFindings(
         f.agreed === "small" &&
           lit(
             "Khung nhỏ không cản việc tăng cơ: nó chỉ làm mức tối đa của bạn thấp hơn người khung to cùng chiều cao.",
-            "A small frame doesn't stop you building muscle: it only puts your ceiling below that of a bigger-boned man of the same height.",
+            "A small frame doesn't stop you building muscle: it only puts your ceiling below that of someone bigger-boned of the same height.",
           ),
       ),
     };
@@ -434,7 +437,7 @@ function frameFindings(
     finding = {
       ...base,
       id: "frame.unclear",
-      confidence: "low",
+      confidence: "medium", // sure the two methods disagree; it names no frame
       title: lit("Khung xương khó xếp", "Frame hard to classify"),
       body: join(
         lit(
@@ -483,31 +486,64 @@ function remeasureFinding(
 
 const POTENTIAL_SITES: PotentialSite[] = ["arm", "neck", "chest", "thigh", "calf"];
 
-function bandOf(pct: number): { title: Text; lead: Text } {
-  if (pct >= ANALYSIS.bands.lifetime)
-    return {
+type Band = "room" | "model" | "high";
+const bandOf = (pct: number): Band =>
+  pct >= ANALYSIS.bands.lifetime ? "high" : pct >= ANALYSIS.bands.model ? "model" : "room";
+
+/** A site's band words; "maybe" opens with "Có thể" for a low-confidence reading (§10). */
+const BAND: Record<Band, Record<"sure" | "maybe", { title: Text; lead: Text }>> = {
+  high: {
+    sure: {
       title: lit("{Site} đã ở mức rất cao", "Your {site} is already very high"),
       lead: lit(
         "So với mức tối đa theo khung xương, {site} đã ở mức rất cao.",
         "Against the ceiling for your frame, your {site} is already very high.",
       ),
-    };
-  if (pct >= ANALYSIS.bands.model)
-    return {
+    },
+    maybe: {
+      title: lit("Có thể {site} đã ở mức rất cao", "Your {site} may already be very high"),
+      lead: lit(
+        "Có thể {site} đã ở mức rất cao so với mức tối đa theo khung xương.",
+        "Against the ceiling for your frame, your {site} may already be very high.",
+      ),
+    },
+  },
+  model: {
+    sure: {
       title: lit("{Site} đã gần mức người mẫu thể hình", "Your {site} is near fitness-model level"),
       lead: lit(
         "So với mức tối đa theo khung xương, {site} đã gần mức người mẫu thể hình.",
         "Against the ceiling for your frame, your {site} is near fitness-model level.",
       ),
-    };
-  return {
-    title: lit("{Site} còn nhiều chỗ để lớn", "Plenty of room for your {site}"),
-    lead: lit(
-      "So với mức tối đa theo khung xương, {site} còn nhiều chỗ để lớn.",
-      "Against the ceiling for your frame, your {site} has plenty of room to grow.",
-    ),
-  };
-}
+    },
+    maybe: {
+      title: lit(
+        "Có thể {site} đã gần mức người mẫu thể hình",
+        "Your {site} may be near fitness-model level",
+      ),
+      lead: lit(
+        "Có thể {site} đã gần mức người mẫu thể hình so với mức tối đa theo khung xương.",
+        "Against the ceiling for your frame, your {site} may be near fitness-model level.",
+      ),
+    },
+  },
+  room: {
+    sure: {
+      title: lit("{Site} còn nhiều chỗ để lớn", "Plenty of room for your {site}"),
+      lead: lit(
+        "So với mức tối đa theo khung xương, {site} còn nhiều chỗ để lớn.",
+        "Against the ceiling for your frame, your {site} has plenty of room to grow.",
+      ),
+    },
+    maybe: {
+      title: lit("Có thể {site} còn nhiều chỗ để lớn", "Possibly plenty of room for your {site}"),
+      lead: lit(
+        "Có thể {site} còn nhiều chỗ để lớn so với mức tối đa theo khung xương.",
+        "Against the ceiling for your frame, your {site} may have plenty of room to grow.",
+      ),
+    },
+  },
+};
 
 const ESTIMATED: Text = {
   vi: "Mức tối đa này là ước tính vì chưa có số đo cổ chân: khoảng {pctLow}–{pctHigh}%.",
@@ -536,6 +572,7 @@ function potentialOf(x: {
     buttMaxGirths({ heightCm: x.heightCm, wristCm: x.wristCm, ankleCm });
   const measured = at(x.ankleCm);
   const [mid, low, high] = est ? [at(est.cm), at(est.low), at(est.high)] : [measured, null, null];
+  const fatInflated = x.lean ? false : x.fatHigh ? "high" : "unknown";
   const potential: BodyAnalysis["potential"] = [];
   const findings: BodyFinding[] = [];
   for (const site of POTENTIAL_SITES) {
@@ -557,11 +594,15 @@ function potentialOf(x: {
             ? [round((nowCm / range[1]) * 100), round((nowCm / range[0]) * 100)]
             : round((nowCm / center) * 100),
       estimated,
-      fatInflated: !x.lean,
+      fatInflated,
     });
     if (nowCm === null || !w) continue;
     const pct = (nowCm / center) * 100;
-    const band = bandOf(pct);
+    // The range is shown, so it only lowers confidence when its ends fall in different bands.
+    const straddles =
+      range !== null && bandOf((nowCm / range[1]) * 100) !== bandOf((nowCm / range[0]) * 100);
+    const sure = x.lean && !straddles;
+    const band = BAND[bandOf(pct)][sure ? "sure" : "maybe"];
     const p = {
       site: SITE_NAME[site],
       now: num(nowCm),
@@ -578,7 +619,7 @@ function potentialOf(x: {
       id: `potential.${site}`,
       area: "potential",
       tone: "good",
-      confidence: estimated || !x.lean ? "low" : "medium",
+      confidence: sure ? "medium" : "low",
       title: fill(band.title, p),
       body: fill(
         join(
@@ -589,15 +630,15 @@ function potentialOf(x: {
           ),
           pct < ANALYSIS.bands.model
             ? lit(
-                "Đích dài hạn 90% là khoảng {t90} cm.",
-                "A long-term goal of 90% is about {t90} cm.",
+                "Đích dài hạn 90% là khoảng {t90} cm, 95% là khoảng {t95} cm.",
+                "A long-term goal of 90% is about {t90} cm, and 95% about {t95} cm.",
               )
             : lit(
                 "Đích dài hạn 95% là khoảng {t95} cm.",
                 "A long-term goal of 95% is about {t95} cm.",
               ),
           estimated && ESTIMATED,
-          !x.lean && (x.fatHigh ? FAT_INFLATED : FAT_UNKNOWN),
+          fatInflated === "high" ? FAT_INFLATED : fatInflated === "unknown" && FAT_UNKNOWN,
         ),
         p,
       ),
@@ -613,6 +654,21 @@ const ffmiNormOf = (kg: number, heightCm: number) => {
   return kg / (m * m) + ANALYSIS.ffmiNorm.perM * (ANALYSIS.ffmiNorm.refM - m);
 };
 
+const LBM: Record<Band, Record<"sure" | "maybe", Text>> = {
+  high: {
+    sure: lit("Khối nạc đã ở mức rất cao", "Lean mass already very high"),
+    maybe: lit("Có thể khối nạc đã ở mức rất cao", "Lean mass may already be very high"),
+  },
+  model: {
+    sure: lit("Khối nạc đã gần mức tối đa", "Lean mass near your ceiling"),
+    maybe: lit("Có thể khối nạc đã gần mức tối đa", "Lean mass may be near your ceiling"),
+  },
+  room: {
+    sure: lit("Khối nạc còn xa mức tối đa", "Lean mass well below your ceiling"),
+    maybe: lit("Có thể khối nạc còn xa mức tối đa", "Lean mass may be well below your ceiling"),
+  },
+};
+
 function leanCeilingFindings(x: {
   scan: InBodyScan;
   heightCm: number;
@@ -620,20 +676,15 @@ function leanCeilingFindings(x: {
   ankleCm: number | null;
 }): BodyFinding[] {
   const est = x.ankleCm === null ? ankleEstimate(x.heightCm, x.wristCm) : null;
-  const max = (ankleCm: number, pbf = x.scan.pbf) =>
-    buttMaxLeanKg({ heightCm: x.heightCm, wristCm: x.wristCm, ankleCm, pbf });
-  const ankle = x.ankleCm ?? (est as { cm: number }).cm;
+  const max = (ankleCm: number) =>
+    buttMaxLeanKg({ heightCm: x.heightCm, wristCm: x.wristCm, ankleCm, pbf: x.scan.pbf });
   const ffm = leanKgOf(x.scan);
-  const center = max(ankle);
+  const center = max(x.ankleCm ?? (est as { cm: number }).cm);
   const pct = (ffm / center) * 100;
-  const title =
-    pct >= ANALYSIS.bands.lifetime
-      ? lit("Khối nạc đã ở mức rất cao", "Lean mass already very high")
-      : pct >= ANALYSIS.bands.model
-        ? lit("Khối nạc đã gần mức tối đa", "Lean mass near your ceiling")
-        : lit("Khối nạc còn xa mức tối đa", "Lean mass well below your ceiling");
-  const lead =
-    pct >= ANALYSIS.bands.model
+  const sure = !est || bandOf((ffm / max(est.high)) * 100) === bandOf((ffm / max(est.low)) * 100);
+  const near = pct >= ANALYSIS.bands.model;
+  const lead = sure
+    ? near
       ? lit(
           "Khối nạc, tức phần không phải mỡ, của bạn đã gần mức tối đa theo khung xương.",
           "Your lean mass, everything that isn't fat, is close to the ceiling for your frame.",
@@ -641,6 +692,15 @@ function leanCeilingFindings(x: {
       : lit(
           "Khối nạc, tức phần không phải mỡ, của bạn còn xa mức tối đa theo khung xương.",
           "Your lean mass, everything that isn't fat, is well below the ceiling for your frame.",
+        )
+    : near
+      ? lit(
+          "Có thể khối nạc, tức phần không phải mỡ, của bạn đã gần mức tối đa theo khung xương.",
+          "Your lean mass, everything that isn't fat, may be close to the ceiling for your frame.",
+        )
+      : lit(
+          "Có thể khối nạc, tức phần không phải mỡ, của bạn còn xa mức tối đa theo khung xương.",
+          "Your lean mass, everything that isn't fat, may be well below the ceiling for your frame.",
         );
   const p = {
     ffm: num(ffm),
@@ -651,13 +711,13 @@ function leanCeilingFindings(x: {
       pctHigh: num((ffm / max(est.low)) * 100, 0),
     }),
   };
-  const findings: BodyFinding[] = [
+  return [
     {
       id: "potential.lbm",
       area: "potential",
       tone: "good",
-      confidence: est ? "low" : "medium",
-      title,
+      confidence: sure ? "medium" : "low",
+      title: LBM[bandOf(pct)][sure ? "sure" : "maybe"],
       body: fill(
         join(
           lead,
@@ -673,23 +733,33 @@ function leanCeilingFindings(x: {
       reason: reason("body.potential"),
     },
   ];
-  if (ffmiNormOf(max(ankle, ANALYSIS.buttCheck.pbf), x.heightCm) > ANALYSIS.buttCheck.ffmiNorm)
-    findings.push({
-      id: "potential.check",
-      area: "potential",
-      tone: "watch",
-      confidence: "medium",
-      title: lit("Kiểm tra lại cổ tay và cổ chân", "Check your wrist and ankle"),
-      body: lit(
-        "Mức tối đa tính ra cao bất thường, thường do đo nhầm cổ tay hoặc cổ chân. Hãy đo lại hai vòng này theo hướng dẫn.",
-        "The ceiling came out unusually high, usually from a wrong wrist or ankle reading. Measure both again following the guide.",
-      ),
-      brief: lit("nên đo lại cổ tay và cổ chân", "measure your wrist and ankle again"),
-      evidence: [scanRef(x.scan)],
-      reason: reason("body.potential"),
-      action: { kind: "measure", sites: ["wrist", "ankle"] },
-    });
-  return findings;
+}
+
+/** §5.3's plausibility check: needs no scan, only the wrist and the ankle (or its estimate). */
+function buttCheckFinding(x: {
+  heightCm: number;
+  wristCm: number;
+  ankleCm: number | null;
+  evidence: EvidenceRef[];
+}): BodyFinding | null {
+  const ankleCm = x.ankleCm ?? ankleEstimate(x.heightCm, x.wristCm).cm;
+  const atTen = buttMaxLeanKg({ ...x, ankleCm, pbf: ANALYSIS.buttCheck.pbf });
+  if (ffmiNormOf(atTen, x.heightCm) <= ANALYSIS.buttCheck.ffmiNorm) return null;
+  return {
+    id: "potential.check",
+    area: "potential",
+    tone: "watch",
+    confidence: "medium",
+    title: lit("Kiểm tra lại cổ tay và cổ chân", "Check your wrist and ankle"),
+    body: lit(
+      "Mức tối đa tính ra cao bất thường, thường do đo nhầm cổ tay hoặc cổ chân. Hãy đo lại hai vòng này theo hướng dẫn.",
+      "The ceiling came out unusually high, usually from a wrong wrist or ankle reading. Measure both again following the guide.",
+    ),
+    brief: lit("nên đo lại cổ tay và cổ chân", "measure your wrist and ankle again"),
+    evidence: x.evidence,
+    reason: reason("body.potential"),
+    action: { kind: "measure", sites: ["wrist", "ankle"] },
+  };
 }
 
 // §5.4 Muscle and fat ------------------------------------------------------------------------
@@ -902,6 +972,32 @@ function massOf(
       reason: card,
     });
   }
+  // Outside the table's ages (10–39): the index itself, no percentile (§5.4).
+  else
+    findings.push({
+      id: "mass.ffmi",
+      area: "mass",
+      tone: "good",
+      confidence: "medium",
+      title: lit("Chỉ số khối nạc", "Lean-mass index"),
+      body: fill(
+        join(
+          lit(
+            "Forge chưa có bảng so lượng cơ cho tuổi của bạn, nên chỉ ghi chỉ số mà không xếp hạng.",
+            "Forge has no table of muscle for your age, so it shows the index without a rank.",
+          ),
+          lit("Chỉ số khối nạc (FFMI) {ffmi}.", "Lean-mass index (FFMI) {ffmi}."),
+          ffmiNorm !== null &&
+            lit(
+              "Quy về chiều cao 1,8 m là {norm}.",
+              "Adjusted to a height of 1.8 m, it is {norm}.",
+            ),
+        ),
+        { ffmi: num(ffmi), norm: num(ffmiNorm ?? 0) },
+      ),
+      evidence,
+      reason: card,
+    });
 
   // A normalised FFMI this high is rare without drugs and often a reading problem.
   if (ffmiNorm !== null && ffmiNorm >= ANALYSIS.ffmiHigh) {
@@ -998,9 +1094,20 @@ function massOf(
         id: "mass.smi",
         area: "mass",
         tone: "good",
-        confidence: n === null ? "medium" : "low",
+        // The two machines differ: the placement is shown as approximate, with its ± band.
+        confidence: "medium",
         title,
-        body: fill(body, r),
+        body: fill(
+          join(
+            body,
+            n !== null &&
+              lit(
+                "Vị trí so với bảng người Việt chỉ gần đúng, khoảng ± {band}, vì bảng đó đo bằng máy khác.",
+                "The place against the Vietnamese table is only approximate, about ± {band}, as that table used a different machine.",
+              ),
+          ),
+          { ...r, band: num(ANALYSIS.smiVnBand) },
+        ),
         evidence,
         reason: card,
       });
@@ -1165,10 +1272,25 @@ function balanceOf(scan: InBodyScan | null): {
   const card = reason("body.balance");
   const p = { arms: num(arms, 0), legs: num(legs, 0), gap: num(Math.abs(gap)) };
   const findings: BodyFinding[] = [];
-  const evening = lit(
-    "Lần đo vào buổi tối nên một phần có thể do nước dồn xuống chân. Lần sau đo buổi sáng trước 10 giờ để Forge xác nhận.",
-    "The scan was in the evening, so part of it may be body water settling in the legs. Scan before 10 in the morning next time so Forge can confirm.",
-  );
+  // Later in the day body water settles in the legs: they read higher, so an arm lag may be
+  // partly water while a leg lag may be bigger than it reads.
+  const when =
+    Number(clockOf(scan).slice(0, 2)) >= ANALYSIS.eveningFromHour
+      ? lit("vào buổi tối", "in the evening")
+      : lit("muộn hơn giờ đo chuẩn buổi sáng", "later than the standard morning time");
+  const later = (armsLag: boolean) =>
+    fill(
+      armsLag
+        ? lit(
+            "Lần đo {when} nên một phần có thể do nước dồn xuống chân. Lần sau đo buổi sáng trước 10 giờ để Forge xác nhận.",
+            "The scan was {when}, so part of it may be body water settling in the legs. Scan before 10 in the morning next time so Forge can confirm.",
+          )
+        : lit(
+            "Lần đo {when}: nước dồn xuống chân làm chân đọc cao hơn, nên chân có thể còn kém hơn số này. Lần sau đo buổi sáng trước 10 giờ để Forge xác nhận.",
+            "The scan was {when}: body water settling in the legs makes them read higher, so your legs may lag even more than this. Scan before 10 in the morning next time so Forge can confirm.",
+          ),
+      { when },
+    );
   if (Math.abs(gap) >= FOCUS.limbGapPct) {
     const armsLag = gap > 0;
     findings.push({
@@ -1194,7 +1316,7 @@ function balanceOf(scan: InBodyScan | null): {
                 "Trên máy InBody, cơ chân thấp hơn cơ tay khá rõ. Cơ chân khoảng {legs}%, tay {arms}% so với mức máy tính cho cân nặng của bạn, chênh {gap} điểm.",
                 "On the InBody scale, leg muscle reads clearly lower than arm muscle. Legs about {legs}%, arms {arms}% of what the device expects for your weight, a gap of {gap} points.",
               ),
-          !morning && evening,
+          !morning && later(armsLag),
         ),
         p,
       ),
@@ -1403,30 +1525,44 @@ function tapeFindings(x: {
     });
   }
 
-  // The chest only waits for the ankle: say which ankle would make it a clear lag.
-  const arm = pot("arm")?.nowCm ?? null;
-  const chest = pot("chest")?.nowCm ?? null;
+  // The chest only waits for the ankle. With arm and chest alone, the pair rule decides and one
+  // ankle marks the clear lag; with the neck or calf fresh too, a measured ankle brings in the
+  // gap rule, so the finding only says the chest looks low at the estimated ankle.
+  const fresh = TAPE_SITES.filter((s) => pot(s)?.nowCm != null) as LagSite[];
   if (
     x.pending.some((q) => q.needs.includes("ankle")) &&
     x.wristCm !== null &&
-    arm !== null &&
-    chest !== null
+    fresh.includes("chest")
   ) {
     const est = ankleEstimate(x.heightCm, x.wristCm);
     const max = buttMaxGirths({ heightCm: x.heightCm, wristCm: x.wristCm, ankleCm: est.cm });
-    const dAtEstimate = (arm / (max.arm as number) - chest / (max.chest as number)) * 100;
-    const ankle = chestClearAnkle({
-      heightCm: x.heightCm,
-      wristCm: x.wristCm,
-      armCm: arm,
-      chestCm: chest,
-    });
-    if (dAtEstimate > LAG.pairP95 && ankle !== null)
+    const atEstimate = lagGaps(
+      Object.fromEntries(
+        fresh.map((s) => [s, ((pot(s)?.nowCm as number) / (max[s] as number)) * 100]),
+      ),
+    );
+    const ankle =
+      atEstimate?.kind === "pair" && atEstimate.d > LAG.pairP95
+        ? chestClearAnkle({
+            heightCm: x.heightCm,
+            wristCm: x.wristCm,
+            armCm: pot("arm")?.nowCm as number,
+            chestCm: pot("chest")?.nowCm as number,
+          })
+        : null;
+    const sitesLow = atEstimate?.kind === "sites" && (atEstimate.gap.chest ?? 0) <= LAG.possible;
+    const base = {
+      id: "balance.tape.chest_pending",
+      area: "balance" as const,
+      tone: "watch" as const,
+      confidence: "low" as const,
+      evidence: fresh.flatMap((s) => ref(s)),
+      reason: card,
+      action: { kind: "measure", sites: ["ankle"] } satisfies BodyAction,
+    };
+    if (ankle !== null)
       findings.push({
-        id: "balance.tape.chest_pending",
-        area: "balance",
-        tone: "watch",
-        confidence: "low",
+        ...base,
         title: lit("Có thể ngực đang kém nhất", "Your chest may lag most"),
         body: fill(
           lit(
@@ -1435,9 +1571,15 @@ function tapeFindings(x: {
           ),
           { ankle: num(ankle) },
         ),
-        evidence: [...ref("arm"), ...ref("chest")],
-        reason: card,
-        action: { kind: "measure", sites: ["ankle"] },
+      });
+    else if (sitesLow)
+      findings.push({
+        ...base,
+        title: lit("Có thể ngực đang kém hơn các vòng khác", "Your chest may lag the other sites"),
+        body: lit(
+          "So với khung xương và các vòng khác, vòng ngực có vẻ thấp hơn mức thường gặp, nhưng Forge cần số đo cổ chân để chắc. Vòng ngực đo dưới nách gồm cả cơ ngực và cơ lưng hai bên.",
+          "Against your frame and your other sites, your chest seems lower than usual, but Forge needs your ankle measurement to be sure. A chest tape under the armpits takes in both the chest and the muscles of the upper back.",
+        ),
       });
   }
   return findings;
@@ -1558,7 +1700,7 @@ function changeFinding(c: ScanChange, scans: readonly InBodyScan[], sex: Sex): B
       id: "change.scans",
       area: "change",
       tone: "good",
-      confidence: "low",
+      confidence: "medium", // a fact about the dates, not a reading
       title: lit("Hai lần đo InBody còn quá gần nhau", "Your two scans are too close together"),
       body: fill(
         lit(
@@ -1740,11 +1882,19 @@ function changeFinding(c: ScanChange, scans: readonly InBodyScan[], sex: Sex): B
   };
 }
 
-/** The next comparison: ANALYSIS.rescanDays after the latest morning scan, else after the latest. */
-export function rescanFrom(scans: readonly InBodyScan[]): string | null {
+/**
+ * The next comparison: ANALYSIS.rescanDays after the latest morning scan, else (none, or that
+ * date already past) after the latest scan; today at the earliest.
+ */
+export function rescanFrom(scans: readonly InBodyScan[], today: string): string | null {
   const sorted = newestFirst(scans);
-  const base = sorted.find(morningScan) ?? sorted[0];
-  return base ? addDays(scanDay(base), ANALYSIS.rescanDays) : null;
+  const latest = sorted[0];
+  if (!latest) return null;
+  const after = (s: InBodyScan) => addDays(scanDay(s), ANALYSIS.rescanDays);
+  const morning = sorted.find(morningScan);
+  // A morning scan's date already gone by counts from the latest scan; never a day in the past.
+  const day = morning && after(morning) >= today ? after(morning) : after(latest);
+  return day > today ? day : today;
 }
 
 // §5.9 gates (§2.4): only counting here; reading the numbers is §5.7 (wave 3) -----------------
@@ -1824,8 +1974,8 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
   const scans = newestFirst(x.scans);
   const latest = scans[0] ?? null;
   const male = p.sex === "male";
-  const wrist = boneSite(x.girths.wrist);
-  const ankle = boneSite(x.girths.ankle);
+  const wrist = boneCm(x.girths.wrist);
+  const ankle = boneCm(x.girths.ankle);
   const lag = lagSignals({
     today,
     sex: p.sex,
@@ -1855,6 +2005,12 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
     potential = pot.potential;
     findings.push(...pot.findings);
     if (latest) findings.push(...leanCeilingFindings({ ...c, scan: latest }));
+    const bones = (["wrist", "ankle"] as const).flatMap((site): EvidenceRef[] => {
+      const l = lastLog(x.girths[site]);
+      return l ? [{ kind: "girth", site, day: l.day, cm: l.cm }] : [];
+    });
+    const check = buttCheckFinding({ ...c, evidence: bones });
+    if (check) findings.push(check);
   }
 
   const waist = siteWindow(x.girths.waist ?? [], today)?.now ?? null;
@@ -1888,7 +2044,7 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
       : weighed !== null && weighed / (p.heightCm / 100) ** 2 < ENERGY.leanBmi;
   const rateAction: BodyAction | null =
     p.goal === "gain" &&
-    p.ratePctPerWeek < ENERGY.gainRateMaxPct &&
+    p.ratePctPerWeek <= ANALYSIS.rateActionMaxPct &&
     p.level !== "advanced" &&
     leanNow &&
     long?.poor === true
@@ -1921,11 +2077,19 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
     need(
       "missing.wrist",
       { kind: "measure", sites: ["wrist"] },
-      lit(
-        "Đo cổ tay: Forge cần nó để biết khung xương và mức tối đa của từng vòng.",
-        "Measure your wrist: Forge needs it for your frame and every site's ceiling.",
-      ),
-      lit("khung xương, mọi mức tối đa", "your frame and every ceiling"),
+      // Ceilings are men only (§5.3).
+      male
+        ? lit(
+            "Đo cổ tay: Forge cần nó để biết khung xương và mức tối đa của từng vòng.",
+            "Measure your wrist: Forge needs it for your frame and every site's ceiling.",
+          )
+        : lit(
+            "Đo cổ tay: Forge cần nó để biết khung xương.",
+            "Measure your wrist: Forge needs it for your frame.",
+          ),
+      male
+        ? lit("khung xương, mọi mức tối đa", "your frame and every ceiling")
+        : lit("khung xương", "your frame"),
     );
   if (male && ankle.cm === null)
     need(
@@ -1976,16 +2140,24 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
       ),
       lit("xem đùi so với khung xương", "your thigh against your frame"),
     );
-  if (segment && !morningScan(segment) && lag.signals.some((s) => s.source === "inbody"))
+  const limbSignal = lag.signals.find((s) => s.source === "inbody");
+  if (segment && !morningScan(segment) && limbSignal) {
+    const armsLag = limbSignal.muscle === "biceps" || limbSignal.muscle === "triceps";
     need(
       "missing.scan_morning",
       { kind: "rescan", from: today },
-      lit(
-        "Đo lại InBody buổi sáng trước 10 giờ, chưa ăn, chưa tập, đã đi vệ sinh, trên cùng máy: để biết tay có kém chân thật không.",
-        "Scan again before 10 in the morning, before eating or training, after the toilet, on the same device: to see whether your arms really lag your legs.",
-      ),
+      armsLag
+        ? lit(
+            "Đo lại InBody buổi sáng trước 10 giờ, chưa ăn, chưa tập, đã đi vệ sinh, trên cùng máy: để biết tay có kém chân thật không.",
+            "Scan again before 10 in the morning, before eating or training, after the toilet, on the same device: to see whether your arms really lag your legs.",
+          )
+        : lit(
+            "Đo lại InBody buổi sáng trước 10 giờ, chưa ăn, chưa tập, đã đi vệ sinh, trên cùng máy: để biết chân kém tay đến đâu.",
+            "Scan again before 10 in the morning, before eating or training, after the toilet, on the same device: to see how far your legs really lag your arms.",
+          ),
       lit("xác nhận tay hay chân kém thật", "confirming which limbs really lag"),
     );
+  }
   if (!weighGate(x.weighIns, today))
     need(
       "missing.weigh",
@@ -2016,18 +2188,32 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
       ),
       lit("biết giấc ngủ có đủ không", "whether you sleep enough"),
     );
-  const rescan = rescanFrom(scans);
-  if (rescan)
+  const rescan = rescanFrom(scans, today);
+  if (rescan && latest)
     need(
       "missing.rescan",
       { kind: "rescan", from: rescan },
       fill(
-        lit(
-          "Lần so cơ, mỡ tiếp theo trên InBody: khoảng {date}.",
-          "Next InBody muscle and fat comparison: around {date}.",
+        join(
+          lit(
+            "Lần so cơ, mỡ tiếp theo trên InBody: khoảng {date}.",
+            "Next InBody muscle and fat comparison: around {date}.",
+          ),
+          // No standard scan yet (§5.6): say how to take one.
+          !morningScan(latest) &&
+            (latest.device
+              ? lit(
+                  "Đo buổi sáng trước 10 giờ, chưa ăn, chưa tập, đã đi vệ sinh, cùng máy {device}.",
+                  "Scan in the morning before 10, before eating or training, after the toilet, on the same {device}.",
+                )
+              : lit(
+                  "Đo buổi sáng trước 10 giờ, chưa ăn, chưa tập, đã đi vệ sinh, trên cùng một máy.",
+                  "Scan in the morning before 10, before eating or training, after the toilet, on the same device.",
+                )),
         ),
         {
           date: dateText(rescan, rescan.slice(0, 4) !== today.slice(0, 4)),
+          device: lit(latest.device ?? ""),
         },
       ),
       lit("ngày so cơ, mỡ lần tới", "the day to compare muscle and fat next"),
@@ -2043,12 +2229,16 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
     .flatMap((f) => (f.brief ? [f.brief] : []))
     .slice(0, 2);
   const headline: Text =
-    briefs.length === 0
-      ? ALL_FINE
-      : {
-          vi: `${cap(briefs.map((b) => b.vi).join("; "))}.`,
-          en: `${cap(briefs.map((b) => b.en).join("; "))}.`,
-        };
+    findings.length === 0
+      ? NO_DATA
+      : briefs.length > 0
+        ? {
+            vi: `${cap(briefs.map((b) => b.vi).join("; "))}.`,
+            en: `${cap(briefs.map((b) => b.en).join("; "))}.`,
+          }
+        : findings.some((f) => f.tone !== "good")
+          ? TO_WATCH
+          : ALL_FINE;
 
   return {
     asOf: today,

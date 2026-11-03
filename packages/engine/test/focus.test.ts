@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  boneCm,
   buttMaxGirths,
   FOCUS,
   focusCandidates,
+  type GirthLog,
   type InBodyScan,
   LAG,
   lagSignals,
@@ -203,6 +205,51 @@ describe("lagSignals (§6.1, §14.2)", () => {
     expect(tape(r)[0]?.muscle).toBe("upper_back");
     expect(LAG.pairP95).toBe(3.5);
     expect(buttMaxGirths({ heightCm: 172, wristCm: 15, ankleCm: null }).chest).toBeNull();
+  });
+
+  it("draws the InBody limb line at 10 points, not 8 or 9", () => {
+    const limbs = (gap: number) => ({
+      ...(NOV.lean as NonNullable<InBodyScan["lean"]>),
+      leftArm: { kg: 3, pct: 100 },
+      rightArm: { kg: 3, pct: 100 },
+      leftLeg: { kg: 8, pct: 100 + gap },
+      rightLeg: { kg: 8, pct: 100 + gap },
+    });
+    const inbody = (gap: number) =>
+      owner({ scans: [scanAt("2026-11-03T07:30:00+07:00", { lean: limbs(gap) })] })
+        .signals.filter((s) => s.source === "inbody")
+        .map((s) => s.muscle);
+    expect(inbody(9)).toEqual([]);
+    expect(inbody(10)).toEqual(["biceps", "triceps"]);
+  });
+
+  it("opens the tape at 15 % body fat and closes it at 16 %", () => {
+    const girths = { ...OWNER_GIRTHS, ankle: at(21), neck: at(34), calf: at(34) };
+    const fat = (pbf: number) =>
+      tape(owner({ girths, scans: [scanAt("2026-11-03T20:19:00+07:00", { pbf })] }));
+    expect(fat(15).map((s) => s.site)).toEqual(["chest"]);
+    expect(fat(16)).toEqual([]);
+  });
+
+  it("leaves out a newest wrist or ankle far off the earlier ones, as the analysis does", () => {
+    const base = { ...OWNER_GIRTHS, ankle: at(21) };
+    const wrist = [
+      { day: "2026-10-01", cm: 15 },
+      { day: DAY, cm: 16 },
+    ];
+    expect(boneCm(wrist)).toEqual({ cm: 15, off: { newest: { day: DAY, cm: 16 }, earlier: 15 } });
+    expect(owner({ girths: { ...base, wrist } }).signals).toEqual(owner({ girths: base }).signals);
+    const ankle = [
+      { day: "2026-10-01", cm: 21 },
+      { day: DAY, cm: 22 },
+    ];
+    expect(owner({ girths: { ...base, ankle } }).signals).toEqual(owner({ girths: base }).signals);
+    // Within 0.5 cm the newest counts: the median of all.
+    expect(boneCm([wrist[0] as GirthLog, { day: DAY, cm: 15.5 }])).toEqual({
+      cm: 15.25,
+      off: null,
+    });
+    expect(boneCm(undefined)).toEqual({ cm: null, off: null });
   });
 
   it("reads nothing without data", () => {

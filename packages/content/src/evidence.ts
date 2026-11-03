@@ -1617,7 +1617,6 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Khung nhỏ không cản việc tăng cơ: nó chỉ làm mức tối đa thấp hơn người khung to cùng chiều cao.",
     detailVi:
       "Công thức chưa được đăng trên tạp chí khoa học và kém chính xác nhất ở người có cổ tay rất nhỏ hay rất lớn so với chiều cao. " +
-      "Hai vòng chênh nhau dưới 5 điểm phần trăm coi như ngang nhau. " +
       "Cẳng tay không được so, vì Forge đo cẳng tay khi thả lỏng còn công thức đo khi nắm chặt tay. " +
       "Khi chưa có số đo cổ chân, Forge ước tính cổ chân từ cổ tay và chiều cao theo số đo của quân đội Mỹ và ghi rõ là ước tính. " +
       "Người tập tự nhiên giỏi nhất hiếm khi vượt chỉ số khối nạc khoảng 25 (đã quy về chiều cao 1,8 m), và công thức này cho mức gần như vậy.",
@@ -1630,7 +1629,6 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "A small frame doesn't stop you building muscle: it only puts your ceiling below that of a bigger-boned man of the same height.",
     detailEn:
       "The formula hasn't been published in a scientific journal and is least accurate for wrists very small or very large for one's height. " +
-      "Two sites less than 5 percentage points apart count as equal. " +
       "The forearm isn't compared, because Forge measures it relaxed while the formula measures it with a clenched fist. " +
       "Until you measure your ankle, Forge estimates it from your wrist and height using US Army measurements and marks it as an estimate. " +
       "The best drug-free lifters rarely go past a lean-mass index of about 25 (adjusted to 1.8 m), and this formula lands close to that.",
@@ -1657,14 +1655,14 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Lượng cơ so với người cùng tuổi",
     bodyVi:
       "Chỉ số khối nạc (FFMI) là phần không phải mỡ chia cho bình phương chiều cao, để so người cao thấp khác nhau. " +
-      "Của bạn là {ffmi}, cao hơn khoảng {pct}% nam cùng tuổi đo bằng máy InBody trong một nghiên cứu toàn quốc ở Hàn Quốc. " +
-      "Chỉ số cơ tay chân (SMI) của bạn là {smi} kg/m²; các bác sĩ châu Á dùng mức 7,0 ở nam để báo thiếu cơ ở người lớn tuổi, nên với người trẻ đây chỉ là mức sàn. " +
+      "Của bạn là {ffmi}, cao hơn khoảng {pct}% người cùng giới và tuổi đo bằng máy InBody trong một nghiên cứu toàn quốc ở Hàn Quốc. " +
+      "Chỉ số cơ tay chân (SMI) của bạn là {smi} kg/m²; các bác sĩ châu Á dùng mức 7,0 ở nam và 5,7 ở nữ để báo thiếu cơ ở người lớn tuổi, nên với người trẻ đây chỉ là mức sàn. " +
       "Bảng của người Việt đo bằng máy khác, nên Forge chỉ so gần đúng.",
     titleEn: "Muscle compared with people your age",
     bodyEn:
       "The lean-mass index (FFMI) is everything that isn't fat divided by height squared, so people of different heights can be compared. " +
-      "Yours is {ffmi}, above about {pct}% of men your age measured on InBody scales in a national Korean study. " +
-      "Your limb muscle index (SMI) is {smi} kg/m²; Asian doctors use 7.0 in men to flag low muscle in older adults, so for a young man it's only a floor. " +
+      "Yours is {ffmi}, above about {pct}% of people of your sex and age measured on InBody scales in a national Korean study. " +
+      "Your limb muscle index (SMI) is {smi} kg/m²; Asian doctors use 7.0 in men and 5.7 in women to flag low muscle in older adults, so for a young adult it's only a floor. " +
       "The Vietnamese table was measured on a different machine, so Forge compares only roughly.",
     sources: [KOURI_1995, KIM_2026, CHEN_2020, DO_2025],
   },
@@ -1672,15 +1670,15 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "So hai lần đo InBody",
     bodyVi:
       "Máy InBody đo bằng dòng điện qua nước trong cơ thể, nên một bữa ăn, một buổi tập hay giờ đo cũng làm số cơ và mỡ đổi. " +
-      "Forge chỉ coi một thay đổi là thật khi nó lớn hơn sai số của máy: cơ xương từ 1,4 kg, khối nạc và mỡ từ 2 kg, tỉ lệ mỡ từ 2,8 điểm. " +
-      "Nhỏ hơn mức đó nhưng từ khoảng hai phần ba trở lên thì là có thể. " +
+      "Forge chỉ coi một thay đổi là thật khi nó lớn hơn sai số của máy: cơ xương trên 1,4 kg, khối nạc và mỡ trên 2 kg, tỉ lệ mỡ trên 2,8 điểm. " +
+      "Không vượt mức đó nhưng hơn khoảng hai phần ba của nó thì là có thể. " +
       "Muốn so cho đúng, đo buổi sáng trước 10 giờ, chưa ăn, chưa tập, đã đi vệ sinh, trên cùng một máy, và cách nhau khoảng 12 tuần. " +
       "Kết quả InBody không bao giờ tự đổi calo hay số hiệp: Forge dùng cân, thước dây và sức nâng cho việc đó.",
     titleEn: "Comparing two InBody scans",
     bodyEn:
       "The InBody scale measures with a current through your body water, so a meal, a workout or the time of day moves the muscle and fat numbers. " +
-      "Forge only counts a change as real when it's bigger than the scale's error: skeletal muscle from 1.4 kg, lean mass and fat from 2 kg, body fat from 2.8 points. " +
-      "Smaller than that but at least about two thirds of it counts as possible. " +
+      "Forge only counts a change as real when it's bigger than the scale's error: skeletal muscle more than 1.4 kg, lean mass and fat more than 2 kg, body fat more than 2.8 points. " +
+      "Up to that but more than about two thirds of it counts as possible. " +
       "For a fair comparison, scan in the morning before 10, before eating or training, after using the toilet, on the same device, about 12 weeks apart. " +
       "An InBody result never changes calories or sets by itself: Forge uses your weight, tape and strength for that.",
     sources: [BOSHNJAKU_2021, MCLESTER_2020, TINSLEY_2017, INBODY_270],

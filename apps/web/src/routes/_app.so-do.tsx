@@ -12,7 +12,7 @@ import { GIRTH, needsThird, parseKg, SITES, type Site } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Button, List } from "konsta/react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { CheckIcon } from "../components/icons.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { FieldRow, GlassButton } from "../components/ui.tsx";
@@ -24,7 +24,12 @@ import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
 import { dayShort } from "../lib/today.ts";
 
-export const Route = createFileRoute("/_app/so-do")({ component: MeasurePage });
+export const Route = createFileRoute("/_app/so-do")({
+  // ?vong=ankle opens on that site (Phân tích cơ thể's "measure" rows).
+  validateSearch: (search: Record<string, unknown>): { vong?: Site } =>
+    SITES.includes(search.vong as Site) ? { vong: search.vong as Site } : {},
+  component: MeasurePage,
+});
 
 /** How the girth lines from @forge/content speak: this app's language and number format. */
 const SAY: Say = { t, num: numberVi, day: dayShort };
@@ -77,6 +82,12 @@ function MeasurePage() {
   const [outcome, setOutcome] = useState<Partial<Record<Site, Outcome>>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { vong } = Route.useSearch();
+  useEffect(() => {
+    if (!vong) return;
+    document.getElementById(`${vong}-title`)?.scrollIntoView?.({ block: "start" });
+    document.getElementById(`${vong}-0`)?.focus({ preventScroll: true });
+  }, [vong]);
 
   const read = (site: Site) =>
     outcome[site]?.kind === "saved" ? ({ state: "empty" } as const) : readSite(site, texts[site]);

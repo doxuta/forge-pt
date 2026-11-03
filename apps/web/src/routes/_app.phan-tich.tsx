@@ -283,7 +283,8 @@ function Ceiling({
       <p className="mt-1 t-foot text-text-2">
         {[
           p.estimated && t("ước tính: chưa đo cổ chân"),
-          p.fatInflated && t("đang tính cả mỡ"),
+          p.fatInflated === "high" && t("đang tính cả mỡ"),
+          p.fatInflated === "unknown" && t("có thể tính cả mỡ"),
           t("vạch: 90% và 95% mức tối đa"),
         ]
           .filter(Boolean)
@@ -425,12 +426,13 @@ function Missing({ items }: { items: BodyAnalysis["missing"] }) {
   const [sleeping, setSleeping] = useState(false);
   if (items.length === 0) return null;
   const run = (action: BodyAction) => {
-    if (action.kind === "measure") void navigate({ to: "/so-do" });
+    if (action.kind === "measure")
+      void navigate({ to: "/so-do", search: { vong: action.sites[0] } });
     else if (action.kind === "rescan") void navigate({ to: "/inbody", search: { them: 1 } });
     else if (action.kind === "weighIn") void navigate({ to: "/", search: { ghi: "can-nang" } });
     else if (action.kind === "logSleep") setSleeping(true);
     // The meal sheet belongs to Hôm nay.
-    else void navigate({ to: "/" });
+    else void navigate({ to: "/", search: { ghi: "an" } });
   };
   // The last logged night from Tiến độ's cached data, as LogMenu starts its picker.
   const last = queryClient.getQueryData<ProgressView>(["progress"])?.sleep[0] ?? null;

@@ -165,8 +165,13 @@ describe("frame and ceiling (§5.2, §5.3)", () => {
   });
 
   it("marks the percentages fat-inflated above 15 % and asks for a wrist far off its median", () => {
-    const fat = analyzeBody(input({ scans: [scanAt("2026-11-03T07:00:00+07:00", { pbf: 26 })] }));
-    expect(fat.potential.every((p) => p.fatInflated)).toBe(true);
+    const fat = analyzeBody(
+      input({
+        scans: [scanAt("2026-11-03T07:00:00+07:00", { pbf: 26 })],
+        girths: { ...OWNER_GIRTHS, ankle: [{ day: DAY3, cm: 21 }], neck: cm(34), calf: cm(34) },
+      }),
+    );
+    expect(fat.potential.every((p) => p.fatInflated === "high")).toBe(true);
     expect(fat.signals.filter((s) => s.source === "tape")).toEqual([]);
     const wrist: GirthLog[] = [
       { day: "2026-10-01", cm: 15 },
@@ -179,9 +184,50 @@ describe("frame and ceiling (§5.2, §5.3)", () => {
       action: { kind: "measure", sites: ["wrist"] },
     });
     expect(off.frame?.wristCm).toBe(15);
+    // Two readings: the newest is left out, not averaged in.
+    const two = analyzeBody(
+      input({
+        girths: {
+          ...OWNER_GIRTHS,
+          wrist: [
+            { day: "2026-10-01", cm: 15 },
+            { day: DAY3, cm: 16 },
+          ],
+        },
+      }),
+    );
+    expect(two.frame).toEqual(OWNER.frame);
+    expect(two.potential).toEqual(OWNER.potential);
+    expect(find(two, "frame.remeasure")?.body.vi).toContain(
+      "Lần mới 16 cm, các lần trước khoảng 15 cm",
+    );
+  });
+
+  it("reads a 165 cm man's frame from one method, with low confidence", () => {
+    const short = analyzeBody(input({ profile: { ...input().profile, heightCm: 165 } }));
+    expect(find(short, "frame.size")).toMatchObject({
+      confidence: "low",
+      title: { vi: "Có thể khung xương nhỏ" },
+    });
+  });
+
+  it("shows both long-term goals and asks about a wrist that makes the ceiling implausible", () => {
+    expect(find(OWNER, "potential.arm")?.body.vi).toContain(
+      "Đích dài hạn 90% là khoảng 35,4 cm, 95% là khoảng 37,3 cm.",
+    );
+    const tapeOnly = analyzeBody(input({ scans: [], girths: { wrist: cm(19.5), arm: cm(31) } }));
+    expect(find(tapeOnly, "potential.check")).toMatchObject({
+      tone: "watch",
+      action: { kind: "measure", sites: ["wrist", "ankle"] },
+      evidence: [{ kind: "girth", site: "wrist", day: DAY3, cm: 19.5 }],
+    });
+    expect(
+      find(analyzeBody(input({ scans: [], girths: { wrist: cm(15) } })), "potential.check"),
+    ).toBeUndefined();
   });
 });
 const DAY3 = "2026-11-03";
+const cm = (v: number): GirthLog[] => [{ day: DAY3, cm: v }];
 
 describe("balance (§5.5, §14.2)", () => {
   it("flags the owner's arms on an evening scan as possible, with balanced sides", () => {
@@ -215,6 +261,51 @@ describe("balance (§5.5, §14.2)", () => {
     expect(pending?.body.vi).toContain("từ khoảng 19,4 cm trở lên");
   });
 
+  it("gives no pair threshold once the neck is measured too", () => {
+    const neck = analyzeBody(input({ girths: { ...OWNER_GIRTHS, neck: cm(34) } }));
+    const pending = find(neck, "balance.tape.chest_pending");
+    expect(pending?.body.vi ?? "").not.toContain("19,4");
+    expect(pending?.body.vi ?? "").not.toMatch(/\d/);
+    // The pair's ankle would not make the chest clear under the gap rule.
+    const at = analyzeBody(
+      input({ girths: { ...OWNER_GIRTHS, neck: cm(34), ankle: [{ day: DAY3, cm: 19.4 }] } }),
+    );
+    expect(find(at, "balance.tape.chest")?.confidence).toBe("low");
+    // A chest well under the others still reads low at the estimated ankle.
+    const low = analyzeBody(input({ girths: { ...OWNER_GIRTHS, chest: cm(76), neck: cm(34) } }));
+    expect(find(low, "balance.tape.chest_pending")).toMatchObject({
+      confidence: "low",
+      title: { vi: "Có thể ngực đang kém hơn các vòng khác" },
+      action: { kind: "measure", sites: ["ankle"] },
+    });
+  });
+
+  it("puts the time-of-day caveat on the side it can explain", () => {
+    const limbs = (arms: number, legs: number) => ({
+      ...(NOV.lean as NonNullable<InBodyScan["lean"]>),
+      leftArm: { kg: 3, pct: arms },
+      rightArm: { kg: 3, pct: arms },
+      leftLeg: { kg: 8, pct: legs },
+      rightLeg: { kg: 8, pct: legs },
+    });
+    const late = analyzeBody(
+      input({ scans: [scanAt("2026-11-03T10:30:00+07:00", { lean: limbs(100, 112) })] }),
+    );
+    const body = find(late, "balance.limbs")?.body.vi ?? "";
+    expect(body).toContain("Lần đo muộn hơn giờ đo chuẩn buổi sáng nên một phần có thể do nước");
+    expect(body).not.toContain("buổi tối");
+    expect(find(OWNER, "balance.limbs")?.body.vi).toContain("Lần đo vào buổi tối nên");
+    const legs = analyzeBody(
+      input({ scans: [scanAt("2026-11-03T20:19:00+07:00", { lean: limbs(112, 100) })] }),
+    );
+    expect(find(legs, "balance.limbs")?.title.vi).toBe("Có thể chân đang kém tay");
+    expect(find(legs, "balance.limbs")?.body.vi).toContain("chân có thể còn kém hơn số này");
+    expect(find(legs, "balance.limbs")?.body.vi).not.toContain("một phần có thể do nước");
+    const ask = (a: BodyAnalysis) => a.missing.find((m) => m.id === "missing.scan_morning");
+    expect(ask(legs)?.text.vi).toMatch(/để biết chân kém tay đến đâu\.$/);
+    expect(ask(OWNER)?.text.vi).toMatch(/để biết tay có kém chân thật không\.$/);
+  });
+
   it("names a clear chest once the ankle is measured", () => {
     const a = analyzeBody(input({ girths: { ...OWNER_GIRTHS, ankle: [{ day: DAY3, cm: 21 }] } }));
     expect(find(a, "balance.tape.chest")).toMatchObject({
@@ -244,6 +335,23 @@ describe("the change between scans (§5.6, §14.2)", () => {
     expect(f?.body.vi).toContain("gần cân bằng (khoảng 50 kcal/ngày)");
     expect(f?.body.vi).toContain("Hai lần đo lúc 16:14 và 20:19.");
     expect(f?.body.vi).toContain("Mỡ vẫn thấp nên phần mỡ tăng không đáng lo.");
+  });
+
+  it("calls a change exactly at its MDC95 possible, past it beyond", () => {
+    const pair = (over: Partial<InBodyScan>) =>
+      compareScans({
+        scans: [scanAt("2026-08-01T07:00:00+07:00", over), scanAt("2026-11-01T07:00:00+07:00")],
+        girths: {},
+        lifts: [],
+      })?.metrics;
+    expect(pair({ fatFreeKg: 48.5, smmKg: 27.1 })?.slice(0, 2)).toEqual([
+      { key: "smm", delta: 1.4, level: "possible" },
+      { key: "ffm", delta: 2, level: "possible" },
+    ]);
+    expect(pair({ fatFreeKg: 48.4, smmKg: 27 })?.slice(0, 2)).toEqual([
+      { key: "smm", delta: 1.5, level: "beyond" },
+      { key: "ffm", delta: 2.1, level: "beyond" },
+    ]);
   });
 
   it("calls two scans seven days apart too soon", () => {
@@ -290,9 +398,27 @@ describe("the change between scans (§5.6, §14.2)", () => {
   });
 
   it("schedules the next comparison 84 days after the latest morning scan, else the latest", () => {
-    expect(rescanFrom([APR, NOV])).toBe("2027-01-26");
-    expect(rescanFrom([scanAt("2026-10-01T07:00:00+07:00"), NOV])).toBe("2026-12-24");
-    expect(rescanFrom([])).toBeNull();
+    expect(rescanFrom([APR, NOV], TODAY)).toBe("2027-01-26");
+    expect(rescanFrom([scanAt("2026-10-01T07:00:00+07:00"), NOV], TODAY)).toBe("2026-12-24");
+    expect(rescanFrom([], TODAY)).toBeNull();
+    // A morning scan whose date has gone by counts from the latest; an old latest gives today.
+    const feb = scanAt("2026-02-01T07:00:00+07:00");
+    expect(rescanFrom([feb, NOV], TODAY)).toBe("2027-01-26");
+    expect(rescanFrom([feb], TODAY)).toBe(TODAY);
+  });
+
+  it("says how to scan while no scan was taken the standard way", () => {
+    const rescan = (a: BodyAnalysis) => a.missing.find((m) => m.id === "missing.rescan");
+    expect(rescan(OWNER)?.text.vi).toBe(
+      "Lần so cơ, mỡ tiếp theo trên InBody: khoảng 26/01/2027. Đo buổi sáng trước 10 giờ, chưa ăn, chưa tập, đã đi vệ sinh, cùng máy InBody270.",
+    );
+    expect(rescan(OWNER)?.text.en).toContain("on the same InBody270.");
+    const morning = analyzeBody(input({ scans: [scanAt("2026-11-03T07:00:00+07:00")] }));
+    expect(rescan(morning)?.text.vi).toBe(
+      "Lần so cơ, mỡ tiếp theo trên InBody: khoảng 26/01/2027.",
+    );
+    const noDevice = analyzeBody(input({ scans: [{ ...NOV, device: null }] }));
+    expect(rescan(noDevice)?.text.vi).toContain("trên cùng một máy.");
   });
 });
 
@@ -424,6 +550,10 @@ describe("findings and words (§10, §14.2)", () => {
       "balance.tape.arm",
     ])
       expect(ids.has(id), id).toBe(true);
+    for (const a of all) {
+      expect(a.headline.vi + a.headline.en).not.toMatch(/\d/);
+      expect(a.headline.vi + a.headline.en).not.toMatch(JARGON_PATTERN);
+    }
     for (const a of all)
       for (const f of a.findings) {
         expect(f.title.vi + f.title.en, f.id).not.toMatch(/\d/);
@@ -450,11 +580,14 @@ describe("findings and words (§10, §14.2)", () => {
       }),
     );
     const arm = find(tapeOnly, "potential.arm");
-    expect(tapeOnly.potential[0]?.fatInflated).toBe(true);
+    expect(tapeOnly.potential[0]?.fatInflated).toBe("unknown");
+    expect(arm?.title.vi).toBe("Có thể bắp tay còn nhiều chỗ để lớn");
+    expect(arm?.confidence).toBe("low");
     expect(arm?.body.vi).toContain("Forge chưa có lần InBody gần đây");
     expect(arm?.body.vi).not.toContain("Mỡ đang cao hơn");
     const fat = analyzeBody(input({ scans: [scanAt("2026-11-03T07:00:00+07:00", { pbf: 26 })] }));
     expect(find(fat, "potential.arm")?.body.vi).toContain("Mỡ đang cao hơn khoảng 15%");
+    expect(fat.potential[0]?.fatInflated).toBe("high");
   });
 
   it("shows only what to measure when there is no body data", () => {
@@ -463,7 +596,10 @@ describe("findings and words (§10, §14.2)", () => {
     expect(empty.frame).toBeNull();
     expect(empty.mass).toBeNull();
     expect(empty.signals).toEqual([]);
-    expect(empty.headline.vi).toBe("Các chỉ số đều ổn: cứ tập và ăn như hiện tại.");
+    expect(empty.headline).toEqual({
+      vi: "Chưa đủ số đo để phân tích: đo cổ tay hoặc thêm một lần InBody.",
+      en: "Not enough measurements to analyse yet: measure your wrist or add an InBody scan.",
+    });
     expect(empty.missing.map((m) => m.id)).toEqual([
       "missing.wrist",
       "missing.ankle",
@@ -486,6 +622,90 @@ describe("findings and words (§10, §14.2)", () => {
     expect(woman.signals.filter((s) => s.source === "tape")).toEqual([]);
     expect(woman.mass?.ffmiNorm).toBeNull();
     expect(woman.missing.map((m) => m.id)).not.toContain("missing.ankle");
+  });
+
+  it("never says all is fine while something is to watch, and shows FFMI past 39", () => {
+    const older = analyzeBody(input({ profile: { ...input().profile, age: 45 } }));
+    const ffmi = find(older, "mass.ffmi");
+    expect(ffmi).toMatchObject({ tone: "good", title: { vi: "Chỉ số khối nạc" } });
+    expect(ffmi?.body.vi).toContain("Chỉ số khối nạc (FFMI) 17,1.");
+    expect(ffmi?.body.vi).toContain("Quy về chiều cao 1,8 m là 17,6.");
+    expect(ffmi?.body.vi).not.toMatch(/%|mức giữa|mức khá/);
+    expect(older.mass).toMatchObject({ ffmiPctile: null, toP50Kg: null });
+    expect(older.findings.some((f) => f.tone === "watch")).toBe(true);
+    expect(older.headline).toEqual({
+      vi: "Vài chỉ số nên theo dõi thêm.",
+      en: "A few readings are worth keeping an eye on.",
+    });
+  });
+
+  it("offers the faster rate only from the default 0.25 %/week", () => {
+    const rate = (ratePctPerWeek: number) =>
+      analyzeBody(input({ profile: { ...input().profile, ratePctPerWeek } })).targets.rateAction;
+    expect(rate(0.25)).toEqual({ kind: "setRate", ratePctPerWeek: 0.5 });
+    expect(rate(0.4)).toBeNull();
+  });
+
+  it("places the SMI against the Vietnamese table only roughly", () => {
+    const smi = find(OWNER, "mass.smi");
+    expect(smi?.confidence).toBe("medium");
+    expect(smi?.body.vi).toContain("chỉ gần đúng, khoảng ± 0,7");
+    expect(smi?.body.en).toContain("about ± 0.7");
+  });
+
+  it("opens every low-confidence title with 'Có thể', and the owner's ranges stay medium", () => {
+    expect(find(OWNER, "potential.chest")?.confidence).toBe("medium");
+    expect(find(OWNER, "potential.lbm")?.confidence).toBe("medium");
+    const near = analyzeBody(
+      input({ scans: [scanAt("2026-10-27T07:00:00+07:00"), scanAt("2026-11-03T07:00:00+07:00")] }),
+    );
+    expect(find(near, "change.scans")?.confidence).toBe("medium");
+    const cases = [
+      OWNER,
+      near,
+      analyzeBody(input({ scans: [], girths: { wrist: cm(15), arm: cm(31), chest: cm(82) } })),
+      analyzeBody(input({ profile: { ...input().profile, heightCm: 165 } })),
+      analyzeBody(input({ girths: { ...OWNER_GIRTHS, neck: cm(34), chest: cm(76) } })),
+      analyzeBody(input({ girths: { ...OWNER_GIRTHS, chest: cm(98) } })),
+    ];
+    // 98 cm against 106.9–112.8: 87–92 %, the range across the 90 % mark.
+    expect(find(cases[5] as BodyAnalysis, "potential.chest")).toMatchObject({
+      confidence: "low",
+      title: { vi: "Có thể ngực còn nhiều chỗ để lớn" },
+    });
+    const low = cases.flatMap((a) => a.findings).filter((f) => f.confidence === "low");
+    expect(low.length).toBeGreaterThan(4);
+    for (const f of low) {
+      expect(f.title.vi, f.id).toMatch(/^Có thể /);
+      expect(f.title.en, f.id).toMatch(/\bmay\b|^Possibly /);
+    }
+  });
+
+  it("speaks of a woman as a woman", () => {
+    const woman = analyzeBody(
+      input({
+        profile: { ...input().profile, sex: "female", heightCm: 160 },
+        girths: { arm: cm(28) },
+      }),
+    );
+    expect(woman.missing.find((m) => m.id === "missing.wrist")?.text.vi).toBe(
+      "Đo cổ tay: Forge cần nó để biết khung xương.",
+    );
+    const small = analyzeBody(
+      input({
+        profile: { ...input().profile, sex: "female", heightCm: 160 },
+        girths: { ...OWNER_GIRTHS, wrist: cm(14) },
+      }),
+    );
+    const texts = [woman, small].flatMap((a) => [
+      ...a.findings.flatMap((f) => [f.title, f.body, f.brief]),
+      ...a.missing.flatMap((m) => [m.text, m.unlocks]),
+    ]);
+    for (const t of texts) {
+      expect(t?.vi ?? "").not.toMatch(/\bnam\b|đàn ông/);
+      expect(t?.en ?? "").not.toMatch(/\b(men|man)\b/);
+    }
+    expect(find(small, "frame.size")?.body.en).toContain("someone bigger-boned");
   });
 
   it("keeps its constants where §2 puts them", () => {

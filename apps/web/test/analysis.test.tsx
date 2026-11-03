@@ -12,7 +12,7 @@ import type { BodyAnalysisView } from "../src/data/analysis.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY, withoutNumbers } from "../src/lib/hideNumbers.ts";
 import { setLangForTest } from "../src/lib/i18n.ts";
-import { mockFetch, renderAt } from "./utils.tsx";
+import { mockFetch, pathOf, renderAt } from "./utils.tsx";
 
 // The owner's case of addendum §15: his InBody270 sheet of 3 Nov 2026 20:19 with its April strip,
 // and five tape sites of the same day. The page gets what the server would send: the engine's own
@@ -143,7 +143,11 @@ afterEach(() => {
   localStorage.removeItem(HIDE_NUMBERS_KEY);
 });
 
-function open(path = "/phan-tich", view: BodyAnalysisView | [number, unknown] = VIEW) {
+function open(
+  path = "/phan-tich",
+  view: BodyAnalysisView | [number, unknown] = VIEW,
+  routes: Parameters<typeof mockFetch>[0] = {},
+) {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   localStorage.setItem("forge.hasProfile.u1", "1");
   const fetchMock = mockFetch({
@@ -155,6 +159,7 @@ function open(path = "/phan-tich", view: BodyAnalysisView | [number, unknown] = 
       200,
       { today: "2026-11-04", cadenceDays: 7, due: false, lastDay: DAY, series: {}, readings: [] },
     ],
+    ...routes,
   });
   return { ...renderAt(path), fetchMock };
 }
@@ -249,12 +254,42 @@ it("lists what to measure next in §15.9's order, each a way straight to it", as
   expect(rows[4]).toMatch(/^Cân ít nhất 4 buổi sáng/);
   expect(rows[5]).toMatch(/^Ghi ăn ít nhất 4 ngày/);
   expect(rows[6]).toMatch(/^Ghi giờ ngủ/);
-  expect(rows[7]).toBe("Lần so cơ, mỡ tiếp theo trên InBody: khoảng 26/01/2027.");
+  expect(rows[7]).toBe(
+    "Lần so cơ, mỡ tiếp theo trên InBody: khoảng 26/01/2027. Đo buổi sáng trước 10 giờ, chưa ăn, chưa tập, đã đi vệ sinh, cùng máy InBody270.",
+  );
 
   fireEvent.click(next.getByRole("button", { name: /^Ghi giờ ngủ/ }));
   expect(await screen.findByRole("dialog")).toBeInTheDocument();
   fireEvent.click(next.getByRole("button", { name: /^Đo cổ chân/ }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/so-do"));
+  // Số đo opens on the ankle, its first field ready.
+  await waitFor(() => expect(router.state.location.href).toBe("/so-do?vong=ankle"));
+  await waitFor(() => expect(document.activeElement?.id).toBe("ankle-0"));
+  router.history.back();
+  fireEvent.click((await section("Cần đo, ghi thêm")).getByRole("button", { name: /^Ghi ăn/ }));
+  await waitFor(() => expect(router.state.location.href).toBe("/?ghi=an"));
+});
+
+it("reads the analysis again after a night logged from its own sleep row", async () => {
+  const { fetchMock } = open("/phan-tich", VIEW, {
+    "/api/sleep": [
+      200,
+      { sleep: { day: "2026-11-04", bedTime: "23:00", wakeTime: "06:30", minutes: 450 } },
+    ],
+  });
+  const reads = () => fetchMock.mock.calls.filter(([u]) => pathOf(u) === "/api/body/analysis");
+  const next = await section("Cần đo, ghi thêm");
+  expect(reads()).toHaveLength(1);
+  fireEvent.click(next.getByRole("button", { name: /^Ghi giờ ngủ/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Lưu giấc ngủ" }));
+  await waitFor(() => expect(reads()).toHaveLength(2));
+});
+
+it("says the ceiling may include fat when Forge has no fat data, not that it does", async () => {
+  const input = { ...INPUT, scans: [], girths: { wrist: tape(15), arm: tape(31) } };
+  open("/phan-tich", { analysis: analyzeBody(input), focus: { candidates: [], pending: [] } });
+  const frame = await section("Khung xương và mức tối đa");
+  expect(frame.getByText("có thể tính cả mỡ · vạch: 90% và 95% mức tối đa")).toBeInTheDocument();
+  expect(frame.queryByText(/đang tính cả mỡ/)).toBeNull();
 });
 
 it("opens the InBody sheet and Hôm nay's weigh-in from their rows", async () => {

@@ -26,6 +26,7 @@ export default {
   "Đã ẩn số": "Numbers hidden",
   "ước tính: chưa đo cổ chân": "estimate: ankle not measured",
   "đang tính cả mỡ": "includes fat",
+  "có thể tính cả mỡ": "may include fat",
   "vạch: 90% và 95% mức tối đa": "marks: 90% and 95% of the ceiling",
 
   // Muscle and fat.

@@ -462,3 +462,17 @@ it("needs no English plural after a count that can be 1", () => {
   });
   expect(found).toEqual([]);
 });
+
+it("words the body cards as the analysis reads them: past the MDC, either sex", () => {
+  const change = explain({ ruleId: "body.scan_change" });
+  // compareScans counts a change as real only strictly past its MDC95 (§14.2, §15).
+  expect(change.bodyVi).toContain("cơ xương trên 1,4 kg, khối nạc và mỡ trên 2 kg");
+  expect(change.bodyVi).not.toMatch(/từ 1,4|từ 2 kg|từ 2,8/);
+  expect(change.bodyEn).toContain("skeletal muscle more than 1.4 kg");
+  const mass = explain({ ruleId: "body.muscle_mass", params: { ffmi: 14.5, pct: 40, smi: 6 } });
+  expect(mass.bodyVi).toContain("cao hơn khoảng 40% người cùng giới và tuổi");
+  expect(mass.bodyVi).not.toMatch(/\bnam cùng tuổi/);
+  expect(mass.bodyEn).not.toMatch(/\b(men your age|young man)\b/);
+  // The pair rule can call 79 % against 75 % a lag: the card no longer calls that equal.
+  expect(explain({ ruleId: "body.potential" }).detailVi).not.toContain("coi như ngang nhau");
+});

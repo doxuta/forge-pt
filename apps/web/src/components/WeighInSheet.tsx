@@ -41,6 +41,7 @@ export async function saveWeighIn(
   const saved = await postJson<Saved>("/api/weigh-ins", body);
   void queryClient.invalidateQueries({ queryKey: ["targets"] });
   void queryClient.invalidateQueries({ queryKey: ["progress"] });
+  void queryClient.invalidateQueries({ queryKey: ["analysis"] });
   return saved;
 }
 
@@ -54,6 +55,7 @@ async function deleteWeighIn(queryClient: QueryClient, day: string): Promise<voi
   // Fetched again too: that saves the offline copy, and drops a refresh sent before the delete.
   void queryClient.invalidateQueries({ queryKey: ["targets"] });
   void queryClient.invalidateQueries({ queryKey: ["progress"] });
+  void queryClient.invalidateQueries({ queryKey: ["analysis"] });
   // The week's check-in may have run again: the weekly note's facts with it.
   void queryClient.invalidateQueries({ queryKey: ["checkin"] });
 }

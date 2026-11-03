@@ -22,9 +22,10 @@ import { dayLabel } from "../lib/today.ts";
 
 // The `_app` layout guards this route (login, profile) and handles a background 401.
 export const Route = createFileRoute("/_app/")({
-  // ?ghi=can-nang opens the weigh-in sheet straight away (the morning weigh-in reminder's way in).
-  validateSearch: (search: Record<string, unknown>): { ghi?: "can-nang" } =>
-    search.ghi === "can-nang" ? { ghi: "can-nang" } : {},
+  // ?ghi=can-nang opens the weigh-in sheet straight away (the morning weigh-in reminder's way in),
+  // ?ghi=an the meal sheet (Phân tích cơ thể's "log food" row).
+  validateSearch: (search: Record<string, unknown>): { ghi?: "can-nang" | "an" } =>
+    search.ghi === "can-nang" || search.ghi === "an" ? { ghi: search.ghi } : {},
   component: Home,
 });
 
@@ -48,7 +49,7 @@ function Home() {
   const { ghi } = Route.useSearch();
   const navigate = useNavigate();
   const [detail, setDetail] = useState(false);
-  const [logging, setLogging] = useState(false);
+  const [logging, setLogging] = useState(ghi === "an");
   const [sheet, setSheet] = useState<LogSheet | null>(ghi === "can-nang" ? "weigh" : null);
   const [note, setNote] = useState<UndoNote | null>(null);
   const [hidden, toggleHidden] = useHiddenNumbers();
@@ -58,6 +59,10 @@ function Home() {
     setSheet(next);
     // Opened by the reminder's link: a reload or a step back must not open it again.
     if (next === null && ghi) void navigate({ to: "/", search: {}, replace: true });
+  };
+  const closeLog = () => {
+    setLogging(false);
+    if (ghi) void navigate({ to: "/", search: {}, replace: true });
   };
   return (
     <TabPage
@@ -88,7 +93,7 @@ function Home() {
       <MealsCard onNote={setNote} />
       <IfThenCard />
       <TargetCard open={detail} onClose={() => setDetail(false)} />
-      {logging && <FoodLogSheet onClose={() => setLogging(false)} onNote={setNote} />}
+      {logging && <FoodLogSheet onClose={closeLog} onNote={setNote} />}
       <UndoToast note={note} onDone={() => setNote(null)} />
     </TabPage>
   );

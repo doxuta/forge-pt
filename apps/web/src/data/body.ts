@@ -35,7 +35,7 @@ export async function saveMeasurements(
   const { results } = await postJson<{ results: MeasureResult[] }>("/api/measurements", {
     entries,
   });
-  for (const key of ["body", "progress", "stats", "targets"])
+  for (const key of ["body", "progress", "stats", "targets", "analysis"])
     void queryClient.invalidateQueries({ queryKey: [key] });
   return results;
 }

@@ -58,6 +58,7 @@ export const extractInBody = (image: string) =>
 export async function saveScan(queryClient: QueryClient, draft: InBodyDraft): Promise<InBodyScan> {
   const { scan } = await postJson<{ scan: InBodyScan }>("/api/inbody", draft);
   void queryClient.invalidateQueries({ queryKey: ["inbody"] });
+  void queryClient.invalidateQueries({ queryKey: ["analysis"] });
   return scan;
 }
 
@@ -68,6 +69,7 @@ export async function savePastScans(
 ): Promise<number> {
   const { added } = await postJson<{ added: number }>("/api/inbody/history", { entries });
   void queryClient.invalidateQueries({ queryKey: ["inbody"] });
+  void queryClient.invalidateQueries({ queryKey: ["analysis"] });
   return added;
 }
 
@@ -91,5 +93,6 @@ export async function deleteScan(queryClient: QueryClient, id: string): Promise<
   } catch (err) {
     if (!(err instanceof ApiError && err.status === 404)) throw err;
   }
+  void queryClient.invalidateQueries({ queryKey: ["analysis"] });
   await queryClient.invalidateQueries({ queryKey: ["inbody"] });
 }

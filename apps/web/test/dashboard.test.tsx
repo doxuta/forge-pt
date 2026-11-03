@@ -701,6 +701,13 @@ it("opens the weigh-in sheet when the morning reminder opens Hôm nay", async ()
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+it("opens the meal sheet when Phân tích cơ thể's food row opens Hôm nay", async () => {
+  const { router } = openToday({}, [], "/?ghi=an");
+  const sheet = await screen.findByRole("dialog", { name: "Ghi bữa ăn" });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+  await waitFor(() => expect(router.state.location.search).toEqual({}));
+});
+
 it("hides the checklist's figures with the Ẩn số button in the top bar", async () => {
   const today = localDate(new Date());
   openToday({ weighIn: { day: today, kg: 60.4, status: "ok" } }, [MEAL]);

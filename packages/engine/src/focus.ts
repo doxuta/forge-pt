@@ -1,7 +1,7 @@
 import { FOCUS } from "./constants.ts";
 import { MAJOR_MUSCLES, MINOR_MUSCLES, type Muscle } from "./domain.ts";
 import type { Sex } from "./energy.ts";
-import { buttMaxGirths, LAG, LAG_SITES, type LagSite, lagGaps } from "./frame.ts";
+import { buttMaxGirths, FRAME, LAG, LAG_SITES, type LagSite, lagGaps } from "./frame.ts";
 import type { GirthLog, Site } from "./girth.ts";
 import { clockOf, INBODY_SEGMENTS, type InBodyScan } from "./inbody.ts";
 import { addDays, daysBetween, localDate } from "./time.ts";
@@ -31,6 +31,24 @@ export function median(xs: readonly number[]): number | null {
   const mid = Math.floor(s.length / 2);
   if (s.length === 0) return null;
   return s.length % 2 ? (s[mid] as number) : ((s[mid - 1] as number) + (s[mid] as number)) / 2;
+}
+
+/**
+ * Wrist or ankle (§5.2): the median of every session; while the newest reading is more than
+ * FRAME.remeasureCm off the earlier median, that reading waits for a re-measure and the earlier
+ * median stands. Shared by the analysis and lagSignals so the two never read different bones.
+ */
+export function boneCm(logs: readonly GirthLog[] | undefined): {
+  cm: number | null;
+  off: { newest: GirthLog; earlier: number } | null;
+} {
+  const all = [...(logs ?? [])].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  const newest = all.at(-1);
+  const earlier = median(all.slice(0, -1).map((l) => l.cm));
+  const gap = newest && earlier !== null ? Math.abs(newest.cm - earlier) : 0;
+  if (newest && earlier !== null && Number(gap.toPrecision(12)) > FRAME.remeasureCm)
+    return { cm: earlier, off: { newest, earlier } };
+  return { cm: median(all.map((l) => l.cm)), off: null };
 }
 
 /** The local day and whether the scan was taken before FOCUS.morningBeforeHour. */
@@ -144,8 +162,8 @@ export function lagSignals(x: {
   }
 
   // Source 1, the tape: men only, lean enough, wrist measured; chest and calf need a real ankle.
-  const wrist = median((x.girths.wrist ?? []).map((l) => l.cm));
-  const ankle = median((x.girths.ankle ?? []).map((l) => l.cm));
+  const wrist = boneCm(x.girths.wrist).cm;
+  const ankle = boneCm(x.girths.ankle).cm;
   const windows = new Map(
     LAG_SITES.map((s) => [s, siteWindow(x.girths[s] ?? [], x.today)] as const),
   );

@@ -19,6 +19,7 @@ export async function saveSleep(
 ): Promise<void> {
   await postJson<{ sleep: SleepLog }>("/api/sleep", body);
   void queryClient.invalidateQueries({ queryKey: ["progress"] });
+  void queryClient.invalidateQueries({ queryKey: ["analysis"] });
   // Hôm nay's "Việc hôm nay" reads last night's sleep from today's targets.
   void queryClient.invalidateQueries({ queryKey: ["targets"] });
 }
