@@ -12,6 +12,7 @@ export * from "./fatigue.ts";
 export * from "./food.ts";
 export * from "./girth.ts";
 export * from "./habit.ts";
+export * from "./inbody.ts";
 export * from "./note.ts";
 export * from "./progress.ts";
 export * from "./progression.ts";
