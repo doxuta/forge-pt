@@ -44,6 +44,8 @@ describe("profile", () => {
     const saved = {
       ...profile,
       measureCadenceDays: 7, // not asked at onboarding: weekly
+      focusMuscles: null, // Forge picks the priority muscles
+      focusSince: null,
       userId: u.userId,
       updatedAt: clock.now.toISOString(),
     };

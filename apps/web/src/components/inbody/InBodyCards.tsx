@@ -6,16 +6,18 @@ import type {
   InBodyScan,
   InBodySegment,
 } from "@forge/engine";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Actions, ActionsButton, ActionsGroup, ActionsLabel } from "konsta/react";
 import { type ComponentType, useState } from "react";
+import { analysisQueryOptions } from "../../data/analysis.ts";
 import { deleteScan, type InBodyPast } from "../../data/inbody.ts";
 import { failureText } from "../../lib/api.ts";
 import { shown, withoutNumbers } from "../../lib/hideNumbers.ts";
 import { inLang, lang, locale, t } from "../../lib/i18n.ts";
 import { formatSigned } from "../../lib/numbers.ts";
 import { Sparkline } from "../charts.tsx";
-import { CheckIcon, EyeIcon, TargetIcon } from "../icons.tsx";
+import { CheckIcon, ChevronRightIcon, EyeIcon, TargetIcon } from "../icons.tsx";
 import { Section } from "../ui.tsx";
 
 /** A card of a section, as on Tiến độ: the card colour, 24px corners, 16px padding. */
@@ -150,8 +152,12 @@ export const TONES: Record<
 const ACCURACY =
   "InBody đo bằng dòng điện nhẹ qua cơ thể nên có sai số: tỉ lệ mỡ có thể lệch 3–5 điểm và đổi theo lượng nước trong người. Muốn so hai lần đo thì nên đo cùng máy, cùng giờ trong ngày, trước khi ăn và chưa tập.";
 
-/** "Đánh giá": the server's reading of the latest scan, then the muscles to train more. */
+/**
+ * "Đánh giá": the server's reading of the latest scan, then the priority muscles the analysis
+ * applies to the program (addendum §17.3 item 6), with the way to the full analysis.
+ */
 export function AdviceCard({ advice, hidden }: { advice: InBodyAdvice; hidden: boolean }) {
+  const { data } = useQuery(analysisQueryOptions);
   const say = (vi: string, en: string) => {
     const text = inLang(vi, en);
     return hidden ? withoutNumbers(text) : text;
@@ -160,7 +166,14 @@ export function AdviceCard({ advice, hidden }: { advice: InBodyAdvice; hidden: b
   const lines = advice.lines
     .map((l) => ({ tone: l.tone, title: say(l.titleVi, l.titleEn), body: say(l.bodyVi, l.bodyEn) }))
     .filter((l) => l.title || l.body);
-  const focus = advice.focus.map((m) => t(MUSCLE_VI[m])).join(", ");
+  // Not advice.focus: that list was never enforced; the analysis's priorities are.
+  const muscles = data?.focus.muscles.map((m) => t(MUSCLE_VI[m.muscle])).join(", ");
+  const focus =
+    muscles === undefined
+      ? null
+      : muscles
+        ? `${muscles.charAt(0).toLocaleUpperCase()}${muscles.slice(1)}`
+        : t(data?.focus.mode === "off" ? "đã tắt ưu tiên" : "chưa có nhóm ưu tiên");
   return (
     <Section id="inbody-advice" title={t("Đánh giá")} footer={t(ACCURACY)}>
       <div className={CARD}>
@@ -182,12 +195,21 @@ export function AdviceCard({ advice, hidden }: { advice: InBodyAdvice; hidden: b
             })}
           </ul>
         )}
-        {focus && (
-          <p className="mt-4 border-t border-separator pt-3 t-sub">
-            <span className="font-semibold">{t("Tập trung")}</span>
-            {`: ${focus.charAt(0).toUpperCase()}${focus.slice(1)}`}
-          </p>
-        )}
+        <div className="mt-4 border-t border-separator pt-3">
+          {focus && (
+            <p className="t-sub">
+              <span className="font-semibold">{t("Tập trung")}</span>
+              {`: ${focus}`}
+            </p>
+          )}
+          <Link
+            to="/phan-tich"
+            className="press-dim flex min-h-11 w-full items-center gap-2 py-2 t-body text-ink"
+          >
+            <span className="min-w-0 flex-1">{t("Xem phân tích đầy đủ")}</span>
+            <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
+          </Link>
+        </div>
       </div>
     </Section>
   );

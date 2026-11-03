@@ -1,18 +1,21 @@
+import { EXERCISES, FULL_GYM } from "@forge/content";
 import {
   analyzeBody,
   type BodyAnalysisInput,
-  focusCandidates,
+  type FocusView,
   type InBodyScan,
-  lagSignals,
+  type Muscle,
   type ProgressView,
 } from "@forge/engine";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+// The server's own focus, run on the same data: what GET /api/body/analysis would send.
+import { focusFor } from "../../api/src/training/focus.ts";
 import type { BodyAnalysisView } from "../src/data/analysis.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY, withoutNumbers } from "../src/lib/hideNumbers.ts";
 import { setLangForTest } from "../src/lib/i18n.ts";
-import { mockFetch, pathOf, renderAt } from "./utils.tsx";
+import { bodiesOf, mockFetch, pathOf, renderAt } from "./utils.tsx";
 
 // The owner's case of addendum §15: his InBody270 sheet of 3 Nov 2026 20:19 with its April strip,
 // and five tape sites of the same day. The page gets what the server would send: the engine's own
@@ -121,17 +124,50 @@ const INPUT: BodyAnalysisInput = {
   },
   training: { programStart: "2026-10-28", weeks: [], rir: [], basePlanned: BASE, lifts: [] },
 };
-const lag = lagSignals({
-  today: INPUT.today,
-  sex: "male",
-  heightCm: 172,
-  scans: INPUT.scans,
-  girths: INPUT.girths,
-  basePlanned: BASE,
-});
-const VIEW: BodyAnalysisView = {
-  analysis: analyzeBody(INPUT),
-  focus: { candidates: focusCandidates(lag, BASE), pending: lag.pending },
+/** The week's focus for `input`: Forge's choice (null) or the owner's muscles, on 4 Nov 2026. */
+const focusView = (
+  input: BodyAnalysisInput,
+  focusMuscles: Muscle[] | null = null,
+  since = "2026-11-04",
+): FocusView =>
+  focusFor({
+    today: input.today,
+    monday: "2026-11-02",
+    mondays: ["2026-11-02"],
+    profile: { sex: "male", heightCm: 172, focusMuscles, focusSince: focusMuscles && since },
+    scans: input.scans,
+    girths: input.girths,
+    // ulppl5 at 60 minutes with a full gym and no history (§14.3).
+    neutral: {
+      templateKey: "ulppl5",
+      slotKey: "upper",
+      level: "intermediate",
+      goal: "gain",
+      minutesAvailable: 60,
+      equipment: FULL_GYM,
+      catalog: EXERCISES,
+      lastPerformance: new Map(),
+      lastExerciseForItem: new Map(),
+      declaredLoads: new Map(),
+      painFlags: new Set(),
+      plyoSessionsThisWeek: 0,
+      hoursSinceLastSport: null,
+      deloadReason: null,
+      breakDays: null,
+      moderateOnly: false,
+      stallActions: new Map(),
+    },
+    basePlanned: BASE,
+    recent: [],
+    sickWithin7: false,
+    hardTwoOfThree: false,
+    sleepMean7: null,
+  });
+const VIEW: BodyAnalysisView = { analysis: analyzeBody(INPUT), focus: focusView(INPUT) };
+/** The owner's pick of §15.8, saved today: the first week, at 2 sets each. */
+const OWNED: BodyAnalysisView = {
+  ...VIEW,
+  focus: focusView(INPUT, ["chest", "triceps", "biceps"]),
 };
 
 beforeEach(() => {
@@ -286,7 +322,7 @@ it("reads the analysis again after a night logged from its own sleep row", async
 
 it("says the ceiling may include fat when Forge has no fat data, not that it does", async () => {
   const input = { ...INPUT, scans: [], girths: { wrist: tape(15), arm: tape(31) } };
-  open("/phan-tich", { analysis: analyzeBody(input), focus: { candidates: [], pending: [] } });
+  open("/phan-tich", { analysis: analyzeBody(input), focus: focusView(input) });
   const frame = await section("Khung xương và mức tối đa");
   expect(frame.getByText("có thể tính cả mỡ · vạch: 90% và 95% mức tối đa")).toBeInTheDocument();
   expect(frame.queryByText(/đang tính cả mỡ/)).toBeNull();
@@ -361,6 +397,16 @@ it("speaks English when English is on", async () => {
   expect(summary.getByText("Muscle is below average.")).toBeInTheDocument();
   expect(summary.getByText("No priority muscles yet")).toBeInTheDocument();
   expect(summary.getByText("Forge suggests: Triceps, biceps.")).toBeInTheDocument();
+  const priorities = await section("Priorities");
+  expect(priorities.getByText("No priority muscle picked yet")).toBeInTheDocument();
+  fireEvent.click(priorities.getByRole("button", { name: "Choose priority muscles" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Choose priority muscles" }));
+  expect(sheet.getByRole("button", { name: "Triceps (suggested)" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(sheet.getByRole("button", { name: "Let Forge choose" })).toBeInTheDocument();
+  fireEvent.click(sheet.getByRole("button", { name: "Close" }));
   const frame = await section("Frame and ceiling");
   expect(frame.getByText("Small frame")).toBeInTheDocument();
   expect(frame.getByRole("meter", { name: "Arm against its ceiling" })).toBeInTheDocument();
@@ -399,6 +445,158 @@ it("keeps the Tiến độ row without a headline when the analysis fails", asyn
   renderAt("/tien-do");
   const link = await screen.findByRole("button", { name: /^Phân tích cơ thể/ });
   expect(text(link)).toBe("Phân tích cơ thể");
+});
+
+it("says Forge has picked nothing yet, and opens the sheet with §15.8's three muscles", async () => {
+  const { fetchMock } = open("/phan-tich", VIEW, {
+    "/api/body/focus": (init) => [
+      200,
+      { focus: focusView(INPUT, JSON.parse(String(init?.body)).muscles) },
+    ],
+  });
+  const block = await section("Ưu tiên");
+  expect(block.getByText("Forge chưa tự chọn nhóm ưu tiên")).toBeInTheDocument();
+  expect(block.queryByRole("list")).toBeNull();
+
+  fireEvent.click(block.getByRole("button", { name: "Chọn nhóm ưu tiên" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Chọn nhóm ưu tiên" }));
+  const chips = within(sheet.getByRole("list", { name: "Nhóm cơ" })).getAllByRole("button", {
+    pressed: true,
+  });
+  // The suggestions in placement order, then the chest waiting for the ankle.
+  expect(chips.map(text)).toEqual([
+    "Ngực (chờ đo cổ chân)",
+    "Tay trước (gợi ý)",
+    "Tay sau (gợi ý)",
+  ]);
+  expect(sheet.getAllByRole("button", { pressed: false }).length).toBeGreaterThanOrEqual(9);
+  // Forge's choice is the mode now.
+  expect(sheet.getByRole("button", { name: "Để Forge tự chọn" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // Three is the most: the others wait until one is let go.
+  expect(sheet.getByRole("button", { name: "Bụng" })).toBeDisabled();
+  fireEvent.click(sheet.getByRole("button", { name: "Ngực (chờ đo cổ chân)" }));
+  expect(sheet.getByRole("button", { name: "Ngực (chờ đo cổ chân)" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  fireEvent.click(sheet.getByRole("button", { name: "Bụng" }));
+  expect(sheet.getByRole("button", { name: "Ngực (chờ đo cổ chân)" })).toBeDisabled();
+  fireEvent.click(sheet.getByRole("button", { name: "Bụng" }));
+  fireEvent.click(sheet.getByRole("button", { name: "Ngực (chờ đo cổ chân)" }));
+  fireEvent.click(sheet.getByRole("button", { name: "Lưu nhóm ưu tiên" }));
+  await waitFor(() =>
+    expect(bodiesOf(fetchMock, "PUT", "/api/body/focus")).toEqual([
+      { muscles: ["triceps", "biceps", "chest"] },
+    ]),
+  );
+  expect(await screen.findByText("Đã lưu. Áp dụng từ buổi tới.")).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  // The page shows what the server applied, placed by today's evidence.
+  const applied = await section("Ưu tiên");
+  expect(await applied.findByText("Đang ưu tiên")).toBeInTheDocument();
+  expect(
+    within((await section("Tóm tắt")).getByRole("list", { name: "Nhóm ưu tiên" }))
+      .getAllByRole("listitem")
+      .map(text),
+  ).toEqual(["Tay sau", "Tay trước", "Ngực"]);
+});
+
+it("shows each priority's source, sets, evidence and what the time left out", async () => {
+  open("/phan-tich", OWNED);
+  const block = await section("Ưu tiên");
+  const rows = block.getAllByRole("listitem");
+  expect(rows.map((r) => r.querySelector("span")?.textContent)).toEqual([
+    "Tay sau",
+    "Tay trước",
+    "Ngực",
+  ]);
+  const [triceps, , chest] = rows.map((r) => within(r));
+  expect(triceps?.getByText("Bạn chọn, từ 04/11")).toBeInTheDocument();
+  expect(triceps?.getByText("Hiệp mỗi tuần: 9,5, mục tiêu 14, tuần này 11,5.")).toBeInTheDocument();
+  expect(triceps?.getByText("Tuần này chỉ thêm khoảng 2 hiệp để cơ quen dần.")).toBeInTheDocument();
+  expect(triceps?.getByText("Bằng chứng: InBody: có thể.")).toBeInTheDocument();
+  expect(chest?.getByText("Hiệp mỗi tuần: 10, mục tiêu 14, tuần này 12.")).toBeInTheDocument();
+  expect(chest?.getByText("Chưa có số đo nào cho thấy nhóm này kém.")).toBeInTheDocument();
+  expect(chest?.getByText("Thiếu 1 hiệp vì không đủ thời gian.")).toBeInTheDocument();
+  // Picked today, nothing measured since: nothing to offer dropping.
+  expect(block.queryByText("Số đo mới không còn thấy nhóm này kém")).toBeNull();
+  // Set counts are not body numbers: Ẩn số leaves them.
+  fireEvent.click(screen.getByRole("button", { name: "Ẩn số" }));
+  expect(triceps?.getByText(/mục tiêu 14/)).toBeInTheDocument();
+
+  fireEvent.click(block.getByRole("button", { name: "Cách Forge chọn nhóm ưu tiên" }));
+  const why = within(await screen.findByRole("dialog"));
+  expect(why.getByText("Forge chọn nhóm ưu tiên thế nào")).toBeInTheDocument();
+  expect(why.getByText("Thêm hiệp cho nhóm ưu tiên")).toBeInTheDocument();
+  expect(why.getByText("Chưa đủ thời gian cho nhóm ưu tiên")).toBeInTheDocument();
+});
+
+it("hands the choice back to Forge, or turns priorities off, from the sheet", async () => {
+  const { fetchMock } = open("/phan-tich", OWNED, {
+    "/api/body/focus": (init) => [
+      200,
+      { focus: focusView(INPUT, JSON.parse(String(init?.body)).muscles) },
+    ],
+  });
+  const block = await section("Ưu tiên");
+  fireEvent.click(block.getByRole("button", { name: "Chọn nhóm ưu tiên" }));
+  let sheet = within(await screen.findByRole("dialog", { name: "Chọn nhóm ưu tiên" }));
+  // The muscles applied now, in their placement order.
+  expect(sheet.getAllByRole("button", { pressed: true }).map(text).slice(0, 3)).toEqual([
+    "Ngực (chờ đo cổ chân)",
+    "Tay trước",
+    "Tay sau",
+  ]);
+  fireEvent.click(sheet.getByRole("button", { name: "Tắt ưu tiên" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(await block.findByText("Đã tắt ưu tiên")).toBeInTheDocument();
+  fireEvent.click(block.getByRole("button", { name: "Chọn nhóm ưu tiên" }));
+  sheet = within(await screen.findByRole("dialog", { name: "Chọn nhóm ưu tiên" }));
+  fireEvent.click(sheet.getByRole("button", { name: "Để Forge tự chọn" }));
+  await waitFor(() =>
+    expect(bodiesOf(fetchMock, "PUT", "/api/body/focus")).toEqual([
+      { muscles: [] },
+      { muscles: null },
+    ]),
+  );
+  expect(await block.findByText("Forge chưa tự chọn nhóm ưu tiên")).toBeInTheDocument();
+});
+
+it("offers to drop the owner's pick once a new measurement shows it caught up", async () => {
+  // Picked a week before the tape of 3 Nov: the arms have their InBody point, the chest none.
+  const view = { ...VIEW, focus: focusView(INPUT, ["chest", "triceps"], "2026-10-27") };
+  const { fetchMock } = open("/phan-tich", view, {
+    "/api/body/focus": (init) => [
+      200,
+      { focus: focusView(INPUT, JSON.parse(String(init?.body)).muscles, "2026-10-27") },
+    ],
+  });
+  const block = await section("Ưu tiên");
+  expect(block.getByText("Số đo mới không còn thấy nhóm này kém")).toBeInTheDocument();
+  expect(
+    block.getByText(
+      "Bạn đã chọn ưu tiên ngực, nhưng số đo mới cho thấy nhóm này đã bắt kịp. Bạn có muốn bỏ khỏi ưu tiên không?",
+    ),
+  ).toBeInTheDocument();
+  fireEvent.click(block.getByRole("button", { name: "Bỏ ngực khỏi ưu tiên" }));
+  await waitFor(() =>
+    expect(bodiesOf(fetchMock, "PUT", "/api/body/focus")).toEqual([{ muscles: ["triceps"] }]),
+  );
+  expect(await block.findByText("Đã lưu. Áp dụng từ buổi tới.")).toBeInTheDocument();
+  expect(block.queryByText("Số đo mới không còn thấy nhóm này kém")).toBeNull();
+});
+
+it("keeps the sheet open and says why when the save fails", async () => {
+  open("/phan-tich", VIEW, {
+    "/api/body/focus": [422, { error: "invalid", message: "Chọn tối đa 3 nhóm ưu tiên" }],
+  });
+  fireEvent.click((await section("Ưu tiên")).getByRole("button", { name: "Chọn nhóm ưu tiên" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Chọn nhóm ưu tiên" }));
+  fireEvent.click(sheet.getByRole("button", { name: "Lưu nhóm ưu tiên" }));
+  expect(await sheet.findByRole("alert")).toHaveTextContent(/^Không lưu được\./);
 });
 
 it("drops whole sentences with a digit, keeping the rest", () => {

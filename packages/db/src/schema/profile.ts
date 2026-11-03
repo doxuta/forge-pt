@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   integer,
   jsonb,
   numeric,
@@ -20,6 +21,20 @@ export type JobActivity = "sedentary" | "light" | "moderate" | "heavy";
 export type Goal = "gain" | "lose" | "recomp";
 export type Level = "novice" | "intermediate" | "advanced";
 export type ScreeningStatus = "clear" | "see_doctor" | "blocked";
+/** Muscles a priority can name (the engine's FOCUSABLE). */
+export type FocusMuscle =
+  | "chest"
+  | "lats"
+  | "upper_back"
+  | "quads"
+  | "hamstrings"
+  | "glutes"
+  | "side_delts"
+  | "biceps"
+  | "triceps"
+  | "rear_delts"
+  | "calves"
+  | "abs";
 
 const userId = () =>
   uuid("user_id")
@@ -53,6 +68,10 @@ export const profiles = pgTable(
     gymHasAc: boolean("gym_has_ac"),
     /** How often the app asks for the tape measurements: every 7 or every 3 days. */
     measureCadenceDays: smallint("measure_cadence_days").$type<3 | 7>().notNull().default(7),
+    /** Priority muscles: null = Forge picks them, [] = none, else the owner's (at most 3). */
+    focusMuscles: text("focus_muscles").array().$type<FocusMuscle[]>(),
+    /** The day the owner's set last changed; null unless the owner picked. */
+    focusSince: date("focus_since", { mode: "string" }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -66,6 +85,10 @@ export const profiles = pgTable(
     check("profiles_days_per_week_check", sql`${t.daysPerWeek} in (4, 5)`),
     check("profiles_minutes_per_session_check", sql`${t.minutesPerSession} in (45, 60, 75, 90)`),
     check("profiles_measure_cadence_days_check", sql`${t.measureCadenceDays} in (3, 7)`),
+    check(
+      "profiles_focus_muscles_check",
+      sql`${t.focusMuscles} is null or (cardinality(${t.focusMuscles}) <= 3 and ${t.focusMuscles} <@ array['chest', 'lats', 'upper_back', 'quads', 'hamstrings', 'glutes', 'side_delts', 'biceps', 'triceps', 'rear_delts', 'calves', 'abs']::text[])`,
+    ),
   ],
 );
 

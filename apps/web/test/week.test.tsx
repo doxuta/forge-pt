@@ -143,6 +143,24 @@ it("leads each session with its first lift's photo, the tick on a done one", asy
   expect(bare.querySelector('span[aria-hidden="true"].bg-training\\/15')).not.toBeNull();
 });
 
+it("names a priority muscle's own weekly goal beside the band", async () => {
+  openWeek({
+    "/api/week": [
+      200,
+      {
+        ...WEEK,
+        volume: [
+          { muscle: "chest", done: 4.5, planned: 7.5, min: 10, max: 16, focus: { target: 14 } },
+        ],
+      },
+    ],
+  });
+  expect(await screen.findByText("Ngực")).toBeInTheDocument();
+  expect(
+    screen.getByText((_, el) => el?.textContent === "12 hiệp (đã tập 5) · nên 10–16 · ưu tiên 14"),
+  ).toBeInTheDocument();
+});
+
 it("shows fractional sets against the band", async () => {
   openWeek();
   expect(await screen.findByText("Ngực")).toBeInTheDocument();

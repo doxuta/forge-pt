@@ -4,24 +4,29 @@ import type {
   BodyAnalysis,
   BodyFinding,
   FindingArea,
+  FocusView,
+  LagSignal,
+  Muscle,
   ProgressView,
   Reason,
 } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { FocusSheet, muscleName } from "../components/FocusSheet.tsx";
 import { ChevronRightIcon, EyeIcon, EyeOffIcon } from "../components/icons.tsx";
 import { TONES } from "../components/inbody/InBodyCards.tsx";
 import { SleepSheet } from "../components/SleepSheet.tsx";
 import { TabPage } from "../components/TabPage.tsx";
-import { GlassButton, LinkRow, Panel, Section } from "../components/ui.tsx";
+import { ActionRow, GlassButton, LinkRow, Panel, Section } from "../components/ui.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
-import { analysisQueryOptions, type BodyAnalysisView } from "../data/analysis.ts";
+import { analysisQueryOptions, type BodyAnalysisView, saveFocus } from "../data/analysis.ts";
 import { ApiError, failureText } from "../lib/api.ts";
 import { shown, useHiddenNumbers, whyReasons, withoutNumbers } from "../lib/hideNumbers.ts";
 import { inLang, t } from "../lib/i18n.ts";
 import { formatSigned, numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
+import { dayShort } from "../lib/today.ts";
 
 export const Route = createFileRoute("/_app/phan-tich")({ component: AnalysisPage });
 
@@ -46,9 +51,9 @@ const reasonsOf = (findings: BodyFinding[]): Reason[] => [
 ];
 
 /**
- * Phân tích cơ thể (addendum §12): every body source read together. Wave 1 shows the summary, the
- * frame and ceilings, muscle and fat, balance, the change between scans and what to measure next;
- * priorities (block 2) and why muscle is not coming yet (block 7) arrive with the later waves.
+ * Phân tích cơ thể (addendum §12): every body source read together: the summary, the priority
+ * muscles, the frame and ceilings, muscle and fat, balance, the change between scans and what to
+ * measure next. Why muscle is not coming yet (block 7) arrives with wave 3.
  */
 function AnalysisPage() {
   const online = useOnline();
@@ -96,6 +101,7 @@ function Analysis({ view, hidden }: { view: BodyAnalysisView; hidden: boolean })
   return (
     <>
       <Summary a={a} focus={view.focus} />
+      <Priorities focus={view.focus} onWhy={setWhy} />
       {(frame.length > 0 || ceiling.length > 0) && (
         <Section id="phan-tich-khung" title={t("Khung xương và mức tối đa")}>
           <div className={`${CARD} space-y-4`}>
@@ -148,23 +154,32 @@ function Analysis({ view, hidden }: { view: BodyAnalysisView; hidden: boolean })
 }
 
 /** Block 1: the headline (never a digit), the priorities applied, and Forge's suggestions. */
-function Summary({ a, focus }: { a: BodyAnalysis; focus: BodyAnalysisView["focus"] }) {
-  const names = (ms: string[]) => ms.map((m) => t(MUSCLE_VI[m as keyof typeof MUSCLE_VI]));
-  const list = (ms: string[]) => {
-    const s = names(ms).join(", ");
+function Summary({ a, focus }: { a: BodyAnalysis; focus: FocusView }) {
+  const list = (ms: Muscle[]) => {
+    const s = ms.map((m) => t(MUSCLE_VI[m])).join(", ");
     return s.charAt(0).toLocaleUpperCase() + s.slice(1);
   };
+  const applied = focus.muscles.map((m) => m.muscle);
   const suggested = focus.candidates.map((c) => c.muscle);
-  const waiting = focus.pending.filter((p) => p.needs.includes("ankle")).map((p) => p.muscle);
+  const waiting = focus.pending
+    .filter((p) => p.needs.includes("ankle") && !applied.includes(p.muscle))
+    .map((p) => p.muscle);
   return (
     <Section id="phan-tich-tom-tat" title={t("Tóm tắt")}>
       <div className={CARD}>
         <p className="t-title3">{inLang(a.headline.vi, a.headline.en)}</p>
-        {/* Wave 1 applies no priority yet; block 2 and its sheet arrive with the enforcement. */}
         <ul className="mt-3 flex flex-wrap gap-2" aria-label={t("Nhóm ưu tiên")}>
-          <li className="rounded-full bg-fill-2 px-3 py-1 t-sub text-text-2">
-            {t("Chưa có nhóm ưu tiên")}
-          </li>
+          {applied.length > 0 ? (
+            applied.map((m) => (
+              <li key={m} className="rounded-full bg-fill-2 px-3 py-1 t-sub font-semibold">
+                {muscleName(m)}
+              </li>
+            ))
+          ) : (
+            <li className="rounded-full bg-fill-2 px-3 py-1 t-sub text-text-2">
+              {t("Chưa có nhóm ưu tiên")}
+            </li>
+          )}
         </ul>
         {suggested.length > 0 && (
           <p className="mt-3 t-sub text-text-2">
@@ -178,6 +193,154 @@ function Summary({ a, focus }: { a: BodyAnalysis; focus: BodyAnalysisView["focus
         )}
       </div>
     </Section>
+  );
+}
+
+const SOURCE_WORD: Record<LagSignal["source"], string> = { tape: "Thước dây", inbody: "InBody" };
+const LEVEL_WORD: Record<LagSignal["level"], string> = { clear: "rõ", possible: "có thể" };
+
+/**
+ * Block 2: the muscles that get extra sets this week, where they come from, their sets, the
+ * evidence for each and what the time left out; the sheet to choose them.
+ */
+function Priorities({ focus, onWhy }: { focus: FocusView; onWhy: (r: Reason[]) => void }) {
+  const queryClient = useQueryClient();
+  const [choosing, setChoosing] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const owned = focus.muscles.map((m) => m.muscle);
+  const drop = async (m: Muscle) => {
+    setError(null);
+    try {
+      await saveFocus(
+        queryClient,
+        owned.filter((x) => x !== m),
+      );
+      setSaved(true);
+    } catch (err) {
+      setError(failureText(err, t("Không lưu được.")));
+    }
+  };
+  const [title, body] =
+    focus.muscles.length > 0
+      ? [
+          "Đang ưu tiên",
+          "Các nhóm này được thêm hiệp vào phần thời gian còn trống của buổi; các nhóm khác giữ nguyên.",
+        ]
+      : focus.mode === "off"
+        ? [
+            "Đã tắt ưu tiên",
+            "Forge không thêm hiệp cho nhóm nào. Bạn có thể chọn lại bất cứ lúc nào.",
+          ]
+        : focus.mode === "auto"
+          ? [
+              "Forge chưa tự chọn nhóm ưu tiên",
+              "Chưa có nhóm cơ nào được hai nguồn số đo cùng cho thấy là kém, nên Forge chưa tự thêm hiệp. Gợi ý theo số đo hiện có ở bên dưới; bạn có thể tự chọn ngay.",
+            ]
+          : ["Chưa xếp được nhóm ưu tiên", "Nhóm ưu tiên được xếp khi bạn đã có giáo án."];
+  const reasons: Reason[] = [
+    { ruleId: "focus.choose" },
+    { ruleId: "focus.extra" },
+    ...(focus.muscles.some((m) => m.unmet > 0) ? [{ ruleId: "focus.no_time" } as Reason] : []),
+  ];
+  return (
+    <Section id="phan-tich-uu-tien" title={t("Ưu tiên")}>
+      <div className={`${CARD} space-y-4`}>
+        <div>
+          <p className="t-body font-semibold">{t(title)}</p>
+          <p className="mt-1 t-sub text-text-2">{t(body)}</p>
+        </div>
+        {focus.muscles.length > 0 && (
+          <ul className="space-y-4 border-t border-separator pt-3">
+            {focus.muscles.map((m) => (
+              <PriorityRow key={m.muscle} m={m} onDrop={() => void drop(m.muscle)} />
+            ))}
+          </ul>
+        )}
+      </div>
+      <ActionRow className="mt-3" onClick={() => setChoosing(true)}>
+        {t("Chọn nhóm ưu tiên")}
+      </ActionRow>
+      {saved && (
+        <p role="status" className="mt-2 px-[calc(var(--margin)+16px)] t-sub text-text-2">
+          {t("Đã lưu. Áp dụng từ buổi tới.")}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 px-[calc(var(--margin)+16px)] t-sub">
+          {error}
+        </p>
+      )}
+      <LinkRow className="mt-3" onClick={() => onWhy(reasons)}>
+        {t("Cách Forge chọn nhóm ưu tiên")}
+      </LinkRow>
+      {choosing && (
+        <FocusSheet
+          focus={focus}
+          onClose={() => setChoosing(false)}
+          onSaved={() => {
+            setChoosing(false);
+            setSaved(true);
+          }}
+        />
+      )}
+    </Section>
+  );
+}
+
+/** One priority: its source and date, its weekly sets, the evidence, what the time left out. */
+function PriorityRow({ m, onDrop }: { m: FocusView["muscles"][number]; onDrop: () => void }) {
+  const name = muscleName(m.muscle);
+  const evidence = m.signals
+    .map((s) => `${t(SOURCE_WORD[s.source])}: ${t(LEVEL_WORD[s.level])}`)
+    .join(" · ");
+  return (
+    <li>
+      <p className="flex items-baseline justify-between gap-3">
+        <span className="t-body font-semibold">{name}</span>
+        <span className="t-foot text-text-2">
+          {t(m.source === "owner" ? "Bạn chọn, từ {day}" : "Forge chọn, từ {day}", {
+            day: dayShort(m.since),
+          })}
+        </span>
+      </p>
+      <p className="num mt-1 t-sub">
+        {t("Hiệp mỗi tuần: {base}, mục tiêu {target}, tuần này {planned}.", {
+          base: numberVi(m.base),
+          target: numberVi(m.target),
+          planned: numberVi(m.planned),
+        })}
+      </p>
+      {m.dose === 2 && (
+        <p className="t-foot text-text-2">{t("Tuần này chỉ thêm khoảng 2 hiệp để cơ quen dần.")}</p>
+      )}
+      <p className="t-foot text-text-2">
+        {evidence
+          ? t("Bằng chứng: {evidence}.", { evidence })
+          : t("Chưa có số đo nào cho thấy nhóm này kém.")}
+      </p>
+      {m.unmet > 0 && (
+        <p className="t-sub">{t("Thiếu {n} hiệp vì không đủ thời gian.", { n: m.unmet })}</p>
+      )}
+      {m.caughtUp && (
+        <div className="mt-2 rounded-lg bg-fill-2 p-3">
+          <p className="t-sub font-semibold">{t("Số đo mới không còn thấy nhóm này kém")}</p>
+          <p className="mt-1 t-sub text-text-2">
+            {t(
+              "Bạn đã chọn ưu tiên {muscle}, nhưng số đo mới cho thấy nhóm này đã bắt kịp. Bạn có muốn bỏ khỏi ưu tiên không?",
+              { muscle: t(MUSCLE_VI[m.muscle]) },
+            )}
+          </p>
+          <button
+            type="button"
+            className="press-dim mt-1 min-h-11 t-sub font-semibold text-ink"
+            onClick={onDrop}
+          >
+            {t("Bỏ {muscle} khỏi ưu tiên", { muscle: t(MUSCLE_VI[m.muscle]) })}
+          </button>
+        </div>
+      )}
+    </li>
   );
 }
 

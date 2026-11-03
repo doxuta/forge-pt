@@ -418,6 +418,9 @@ export interface FocusView {
     planned: number; // this week, focus placed (dose applied)
     unmet: number; // whole sets short of target at full dose, 0 when met
     points: number; // Forge's evidence now
+    signals: LagSignal[]; // that evidence
+    /** The owner's pick at 0 points with a measurement after `since`: offer to drop it (§6.3). */
+    caughtUp: boolean;
   }>;
   candidates: Array<{ muscle: Muscle; points: number; signals: LagSignal[] }>; // ≥ 1 point, not applied
   pending: Array<{ muscle: Muscle; needs: Site[] }>;

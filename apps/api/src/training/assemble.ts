@@ -20,15 +20,19 @@ import {
   deloadDue,
   type Exercise,
   easyApplies,
+  type FocusView,
+  fractionalSetsFromPlans,
   hoursBetween,
   isPlannedSession,
   type LastPerformance,
   localDate,
   localMidnight,
   type Muscle,
+  neutralInput,
   nextSlotKey,
   type PlannedSession,
   painFlagsMuscles,
+  projectWeek,
   type Readiness,
   type Reason,
   readinessToday,
@@ -39,8 +43,11 @@ import {
   TEMPLATES,
   weekStartLocal,
 } from "@forge/engine";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import { seriesOf } from "../routes/body.ts";
+import { scansOf } from "../routes/inbody.ts";
+import { focusFor } from "./focus.ts";
 
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
@@ -131,8 +138,13 @@ export async function loadEngineInputs(
   lastExerciseForItem: ReadonlyMap<string, string>;
   /** Why a lighter session is offered today ("Tập nhẹ hơn"); null when nothing is offered. */
   readiness: Readiness | null;
+  /** The week's priority muscles; `input.focus` carries their placements to the builder. */
+  focus: FocusView;
+  /** Fractional sets per muscle of the template week built from the neutral input (§7.1). */
+  basePlanned: Partial<Record<Muscle, number>>;
 }> {
   const today = localDate(now);
+  const thisWeek = weekStartLocal(now);
   // ponytail: reads the user's whole history each call; one person trains ~250 sessions a year.
   // Upgrade path: bound the session/log queries to the last ~12 weeks plus the latest per slot.
   const [
@@ -146,6 +158,10 @@ export async function loadEngineInputs(
     sports,
     sickRows,
     [sleepToday],
+    scans,
+    girths,
+    sleepBefore,
+    sickBefore,
   ] = await Promise.all([
     db.select().from(profiles).where(eq(profiles.userId, userId)),
     db
@@ -180,6 +196,31 @@ export async function loadEngineInputs(
       .select({ minutes: sleepLogs.minutes })
       .from(sleepLogs)
       .where(and(eq(sleepLogs.userId, userId), eq(sleepLogs.day, today))),
+    // The focus (addendum §11.1): the body data, and the 7 days before Monday for the dose.
+    scansOf(db, userId),
+    seriesOf(db, userId),
+    db
+      .select({ minutes: sleepLogs.minutes })
+      .from(sleepLogs)
+      .where(
+        and(
+          eq(sleepLogs.userId, userId),
+          gte(sleepLogs.day, addDays(thisWeek, -7)),
+          lt(sleepLogs.day, thisWeek),
+        ),
+      ),
+    db
+      .select({ day: dayFlags.day })
+      .from(dayFlags)
+      .where(
+        and(
+          eq(dayFlags.userId, userId),
+          eq(dayFlags.kind, "sick"),
+          gte(dayFlags.day, addDays(thisWeek, -7)),
+          lt(dayFlags.day, thisWeek),
+        ),
+      )
+      .limit(1),
   ]);
   if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
   if (!program) throw new HTTPException(409, { message: "Chưa có giáo án" });
@@ -215,7 +256,6 @@ export async function loadEngineInputs(
   }));
   const done = all.filter((s) => s.status === "done");
   const newestFirst = [...done].reverse();
-  const thisWeek = weekStartLocal(now);
   const { templateKey } = program;
   const slots = TEMPLATES[templateKey].slots;
 
@@ -500,39 +540,91 @@ export async function loadEngineInputs(
       ? readinessToday({ sleepMinutes: sleepToday?.minutes ?? null, sickToday: lastSick === today })
       : null;
 
+  const input: BuildSessionInput = {
+    templateKey,
+    slotKey: next.slotKey,
+    level: profile.level,
+    goal: profile.goal,
+    minutesAvailable: minutes ?? profile.minutesPerSession,
+    // Bodyweight exercises need no equipment: available whether "Không cần dụng cụ" is ticked.
+    equipment: new Set([...equipmentRows.map((r) => r.equipmentId), "bodyweight"]),
+    catalog: EXERCISES,
+    lastPerformance,
+    lastExerciseForItem: keep,
+    declaredLoads: new Map(
+      declaredRows.map((r) => [r.exerciseId, { loadKg: r.loadKg, reps: r.reps }]),
+    ),
+    painFlags,
+    plyoSessionsThisWeek: all.filter(
+      (s) =>
+        s.status !== "abandoned" &&
+        weekStartLocal(s.startedAt) === thisWeek &&
+        s.plan.exercises.some((e) => e.role === "plyo"),
+    ).length,
+    hoursSinceLastSport: lastHeavySportEndedAt ? hoursBetween(lastHeavySportEndedAt, now) : null,
+    deloadReason,
+    breakDays,
+    afterIllness,
+    moderateOnly: limits?.moderateOnly ?? false,
+    stallActions,
+  };
+
+  // The week's focus (addendum §6–§7): Forge's replay or the owner's muscles, placed into the
+  // spare minutes of the week at the profile's minutes. Every session built from `input` (next,
+  // the week, Tiến độ's lifts) carries it; a session asked shorter than the profile adds none.
+  const neutral = neutralInput(input, profile.minutesPerSession);
+  const basePlanned = fractionalSetsFromPlans(
+    projectWeek(
+      neutral,
+      slots.map((s) => s.key),
+    ),
+    exerciseById,
+  );
+  const mondays: string[] = [];
+  for (let m = weekStartLocal(program.startedAt); m <= thisWeek; m = addDays(m, 7)) mondays.push(m);
+  const beforeMonday = newestFirst.filter((s) => localDate(s.startedAt) < thisWeek);
+  const nights = sleepBefore.map((r) => r.minutes);
+  const focus = focusFor({
+    today,
+    monday: thisWeek,
+    mondays,
+    profile: {
+      sex: profile.sex,
+      heightCm: profile.heightCm,
+      focusMuscles: profile.focusMuscles,
+      focusSince: profile.focusSince,
+    },
+    scans,
+    girths,
+    neutral,
+    basePlanned,
+    recent: beforeMonday.filter((s) => localDate(s.startedAt) >= addDays(thisWeek, -14)),
+    sickWithin7: sickBefore.length > 0,
+    // As deloadDue's fatigue, over the last 3 done sessions before Monday.
+    hardTwoOfThree:
+      beforeMonday.slice(0, 3).filter((s) => s.feeling === "hard" || (s.srpe ?? 0) >= 9).length >=
+      2,
+    sleepMean7: nights.length >= 3 ? nights.reduce((a, b) => a + b, 0) / nights.length : null,
+  });
+
   return {
     next,
     cycleSlotKey: cycleSession?.slotKey ?? null,
     sessions: all,
     readiness,
     lastExerciseForItem,
+    focus,
+    basePlanned,
     input: {
-      templateKey,
-      slotKey: next.slotKey,
-      level: profile.level,
-      goal: profile.goal,
-      minutesAvailable: minutes ?? profile.minutesPerSession,
-      // Bodyweight exercises need no equipment: available whether "Không cần dụng cụ" is ticked.
-      equipment: new Set([...equipmentRows.map((r) => r.equipmentId), "bodyweight"]),
-      catalog: EXERCISES,
-      lastPerformance,
-      lastExerciseForItem: keep,
-      declaredLoads: new Map(
-        declaredRows.map((r) => [r.exerciseId, { loadKg: r.loadKg, reps: r.reps }]),
-      ),
-      painFlags,
-      plyoSessionsThisWeek: all.filter(
-        (s) =>
-          s.status !== "abandoned" &&
-          weekStartLocal(s.startedAt) === thisWeek &&
-          s.plan.exercises.some((e) => e.role === "plyo"),
-      ).length,
-      hoursSinceLastSport: lastHeavySportEndedAt ? hoursBetween(lastHeavySportEndedAt, now) : null,
-      deloadReason,
-      breakDays,
-      afterIllness,
-      moderateOnly: limits?.moderateOnly ?? false,
-      stallActions,
+      ...input,
+      ...(focus.muscles.length > 0 && {
+        focus: {
+          muscles: focus.muscles.map((m) => m.muscle),
+          placements: focus.placements,
+          rows: focus.muscles,
+        },
+      }),
+      ...(minutes !== undefined && minutes < profile.minutesPerSession && { shortSession: true }),
     },
   };
 }

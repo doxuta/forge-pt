@@ -89,3 +89,26 @@ describe("profiles.measure_cadence_days", () => {
     ).rejects.toThrow();
   });
 });
+
+describe("profiles.focus_muscles", () => {
+  it("is Forge's choice (null) by default and takes none or up to three focusable muscles", async () => {
+    const { db, userId } = await seed();
+    const [p] = await db.insert(profiles).values(profileRow(userId)).returning();
+    expect(p).toMatchObject({ focusMuscles: null, focusSince: null });
+    const set = (focusMuscles: string[] | null) =>
+      db
+        .update(profiles)
+        .set({ focusMuscles: focusMuscles as never, focusSince: "2026-11-04" })
+        .where(eq(profiles.userId, userId));
+    await set([]);
+    await set(["chest", "triceps", "biceps"]);
+    const [q] = await db.select().from(profiles);
+    expect(q).toMatchObject({
+      focusMuscles: ["chest", "triceps", "biceps"],
+      focusSince: "2026-11-04",
+    });
+    await expect(set(["chest", "triceps", "biceps", "abs"])).rejects.toThrow();
+    await expect(set(["forearms"])).rejects.toThrow();
+    await set(null);
+  });
+});

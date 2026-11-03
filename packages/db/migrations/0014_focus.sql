@@ -1,0 +1,3 @@
+ALTER TABLE "profiles" ADD COLUMN "focus_muscles" text[];--> statement-breakpoint
+ALTER TABLE "profiles" ADD COLUMN "focus_since" date;--> statement-breakpoint
+ALTER TABLE "profiles" ADD CONSTRAINT "profiles_focus_muscles_check" CHECK ("profiles"."focus_muscles" is null or (cardinality("profiles"."focus_muscles") <= 3 and "profiles"."focus_muscles" <@ array['chest', 'lats', 'upper_back', 'quads', 'hamstrings', 'glutes', 'side_delts', 'biceps', 'triceps', 'rear_delts', 'calves', 'abs']::text[]));

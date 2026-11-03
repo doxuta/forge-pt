@@ -32,11 +32,8 @@ export function weekRoutes(deps: AppDeps) {
     requireNotBlocked(deps),
     async (c) => {
       const at = now();
-      const { next, input, cycleSlotKey, sessions, lastExerciseForItem } = await loadEngineInputs(
-        db,
-        c.var.user.id,
-        at,
-      );
+      const { next, input, cycleSlotKey, sessions, lastExerciseForItem, focus } =
+        await loadEngineInputs(db, c.var.user.id, at);
       const weekStart = weekStartLocal(at);
       const from = localMidnight(weekStart);
       const to = localMidnight(addDays(weekStart, 7));
@@ -90,6 +87,7 @@ export function weekRoutes(deps: AppDeps) {
           from,
           to,
           level: input.level,
+          focus: focus.muscles,
         }),
         deload: input.deloadReason ? { ruleId: input.deloadReason } : null,
         stalls: [...input.stallActions].flatMap(([itemKey, action]): WeekStall[] => {

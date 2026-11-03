@@ -80,7 +80,11 @@ export interface InBodyAdvice {
   headlineVi: string;
   headlineEn: string;
   lines: InBodyAdviceLine[];
-  /** Muscles to give extra weekly sets, most important first; empty when balanced. */
+  /**
+   * Muscles to give extra weekly sets, most important first; empty when balanced.
+   * @deprecated Never enforced: the body analysis's priorities (FocusView) replace it on the
+   * InBody page (addendum §17.3 item 6). Being phased out.
+   */
   focus: Muscle[];
 }
 

@@ -1,4 +1,6 @@
 import { EQUIPMENT } from "@forge/content";
+import { type Db, profiles, sessions, setLogs } from "@forge/db";
+import type { FocusView, PlannedSession, WeekOverview } from "@forge/engine";
 import { describe, expect, it } from "vitest";
 import type { BodyAnalysisView } from "../src/routes/analysis.ts";
 import { USER_A } from "./part2-fixtures.ts";
@@ -109,6 +111,8 @@ describe("GET /api/body/analysis", () => {
       ["biceps", 1],
     ]);
     expect(focus.pending).toEqual([{ muscle: "chest", needs: ["ankle"] }]);
+    // Forge's own choice replays from Mondays only: nothing before 2 Nov, so nothing applied.
+    expect(focus).toMatchObject({ mode: "auto", muscles: [], placements: [] });
   });
 
   it("still reads the body before a program, with suggestions in catalog order", async () => {
@@ -123,5 +127,199 @@ describe("GET /api/body/analysis", () => {
     const { app, u } = await owner({ program: false, profile: false });
     expect((await u.get("/api/body/analysis")).status).toBe(409);
     expect((await app.request("/api/body/analysis")).status).toBe(401);
+  });
+});
+
+const focusOf = async (u: Awaited<ReturnType<typeof owner>>["u"], muscles: unknown) => {
+  const res = await u.put("/api/body/focus", { muscles });
+  return { status: res.status, body: (await res.json()) as { focus: FocusView; message?: string } };
+};
+const stored = async (db: Db) =>
+  (await db.select({ m: profiles.focusMuscles, since: profiles.focusSince }).from(profiles))[0];
+const DAY_MS = 86_400_000;
+
+/** Stores the plan /api/sessions/next offers as done at `at`, with its working sets logged. */
+async function doNext(env: Awaited<ReturnType<typeof owner>>, at: Date) {
+  const { slotKey, plan } = (await (await env.u.get("/api/sessions/next")).json()) as {
+    slotKey: string;
+    plan: PlannedSession;
+  };
+  const [program] = await env.db.query.programs.findMany();
+  const id = crypto.randomUUID();
+  await env.db.insert(sessions).values({
+    id,
+    userId: program!.userId,
+    programId: program!.id,
+    templateKey: plan.templateKey,
+    slotKey,
+    status: "done",
+    plan,
+    startedAt: at,
+    finishedAt: new Date(at.getTime() + 3_600_000),
+  });
+  const logs = plan.exercises.flatMap((e) =>
+    e.sets.map((x) => ({ exerciseId: e.exerciseId, loadKg: x.loadKg ?? 10, reps: 8 })),
+  );
+  await env.db.insert(setLogs).values(
+    logs.map((l, i) => ({
+      id: crypto.randomUUID(),
+      userId: program!.userId,
+      sessionId: id,
+      setIndex: i,
+      rir: 2,
+      isWarmup: false,
+      completedAt: new Date(at.getTime() + (i + 1) * 60_000),
+      ...l,
+    })),
+  );
+  return { slotKey, plan };
+}
+
+describe("PUT /api/body/focus", () => {
+  it("refuses four muscles, a muscle twice and one Forge cannot focus", async () => {
+    const { u } = await owner();
+    for (const [muscles, message] of [
+      [["chest", "lats", "abs", "calves"], "Chọn tối đa 3 nhóm ưu tiên"],
+      [["chest", "chest"], "Mỗi nhóm chỉ chọn một lần"],
+      [["forearms"], "Nhóm cơ không có trong danh sách"],
+    ] as const) {
+      const res = await focusOf(u, muscles);
+      expect(res.status).toBe(422);
+      expect(res.body.message).toBe(message);
+    }
+    expect((await focusOf(u, null)).status).toBe(200);
+  });
+
+  it("stores the owner's muscles, places them by today's evidence, and dates the set", async () => {
+    const env = await owner();
+    const { u, db, clock } = env;
+    const { status, body } = await focusOf(u, ["chest", "triceps", "biceps"]);
+    expect(status).toBe(200);
+    const { focus } = body;
+    expect(focus.mode).toBe("owner");
+    // §14.3, first week (dose 2) of [triceps, biceps, chest]: the arms lead on the InBody point.
+    expect(
+      focus.muscles.map((m) => [m.muscle, m.source, m.since, m.dose, m.target, m.planned, m.unmet]),
+    ).toEqual([
+      ["triceps", "owner", "2026-11-04", 2, 14, 11.5, 0],
+      ["biceps", "owner", "2026-11-04", 2, 15, 13, 0],
+      ["chest", "owner", "2026-11-04", 2, 14, 12, 1],
+    ]);
+    expect(focus.muscles.map((m) => m.points)).toEqual([1, 1, 0]);
+    expect(focus.muscles[0]?.signals.map((s) => s.source)).toEqual(["inbody"]);
+    expect(focus.muscles.some((m) => m.caughtUp)).toBe(false);
+    expect(focus.placements).toEqual([
+      { slotKey: "pull", muscle: "triceps", sets: 2 },
+      { slotKey: "push", muscle: "biceps", sets: 2 },
+      { slotKey: "pull", muscle: "chest", sets: 2 },
+    ]);
+    expect(focus.candidates).toEqual([]);
+    expect(await stored(db)).toEqual({ m: ["chest", "triceps", "biceps"], since: "2026-11-04" });
+    expect((await view(u)).focus).toEqual(focus);
+
+    // The same set in another order keeps its date; another set starts a new one.
+    clock.now = new Date(clock.now.getTime() + DAY_MS);
+    await focusOf(u, ["biceps", "chest", "triceps"]);
+    expect(await stored(db)).toEqual({ m: ["biceps", "chest", "triceps"], since: "2026-11-04" });
+    await focusOf(u, ["chest", "triceps"]);
+    expect(await stored(db)).toEqual({ m: ["chest", "triceps"], since: "2026-11-05" });
+    // Off: nothing applied, nothing placed.
+    const off = await focusOf(u, []);
+    expect(off.body.focus).toMatchObject({ mode: "off", muscles: [], placements: [] });
+    expect(await stored(db)).toEqual({ m: [], since: null });
+    const auto = await focusOf(u, null);
+    expect(auto.body.focus.mode).toBe("auto");
+    expect(await stored(db)).toEqual({ m: null, since: null });
+  });
+
+  it("answers 409 without a profile, and keeps the mode before a program", async () => {
+    const none = await owner({ program: false, profile: false });
+    expect((await focusOf(none.u, ["chest"])).status).toBe(409);
+    const { u } = await owner({ program: false });
+    const { body } = await focusOf(u, ["chest"]);
+    expect(body.focus).toMatchObject({ mode: "owner", muscles: [], placements: [] });
+  });
+});
+
+describe("the planned sessions enforce the focus", () => {
+  it("puts the focus sets into the next session, the week and the dose of later weeks", async () => {
+    const env = await owner();
+    const { u, clock } = env;
+    await focusOf(u, ["chest", "triceps", "biceps"]);
+
+    // Tuần: the whole week's sets with the focus placed, each focus row with its target.
+    const week = (await (await u.get("/api/week")).json()) as WeekOverview;
+    const row = (m: string) => week.volume.find((r) => r.muscle === m);
+    expect(row("triceps")).toMatchObject({ planned: 11.5, focus: { target: 14 } });
+    expect(row("biceps")).toMatchObject({ planned: 13, focus: { target: 15 } });
+    expect(row("chest")).toMatchObject({ planned: 12, focus: { target: 14 } });
+    expect(row("lats")?.focus).toBeUndefined();
+
+    // Upper and lower carry no placement; push is next and carries the biceps' first sets.
+    const upper = await doNext(env, new Date("2026-11-04T04:00:00Z"));
+    expect(upper.slotKey).toBe("upper");
+    expect(upper.plan.exercises.some((e) => e.itemKey.includes(":focus:"))).toBe(false);
+    await doNext(env, new Date("2026-11-04T06:00:00Z"));
+    clock.now = new Date("2026-11-05T03:00:00Z");
+    const next = (await (await u.get("/api/sessions/next")).json()) as {
+      slotKey: string;
+      plan: PlannedSession;
+    };
+    expect(next.slotKey).toBe("push");
+    const extra = next.plan.exercises.filter((e) => e.itemKey.includes(":focus:"));
+    expect(extra.map((e) => [e.itemKey, e.exerciseId, e.role, e.sets.length])).toEqual([
+      ["push:focus:biceps", "incline-dumbbell-curl", "accessory", 2],
+    ]);
+    expect(extra[0]?.reasons[0]).toEqual({
+      ruleId: "focus.extra",
+      params: { muscle: "biceps", sets: 13, target: 15 },
+    });
+    // It stands before the first base accessory.
+    const at = next.plan.exercises.findIndex((e) => e.itemKey === "push:focus:biceps");
+    expect(next.plan.exercises.findIndex((e) => e.role === "accessory")).toBe(at);
+    // A session asked shorter than the profile adds none.
+    const short = (await (await u.get("/api/sessions/next?minutes=25")).json()) as {
+      plan: PlannedSession;
+    };
+    expect(short.plan.exercises.some((e) => e.itemKey.includes(":focus:"))).toBe(false);
+    expect(short.plan.reasons.filter((r) => r.ruleId.startsWith("focus."))).toEqual([]);
+
+    // Push done with its curls: from Monday the biceps get the full dose, the others still ramp.
+    await doNext(env, new Date("2026-11-05T04:00:00Z"));
+    clock.now = new Date("2026-11-09T03:00:00Z");
+    const { focus } = await view(u);
+    expect(focus.muscles.map((m) => [m.muscle, m.dose])).toEqual([
+      ["triceps", 2],
+      ["biceps", 4],
+      ["chest", 2],
+    ]);
+    expect(focus.placements.filter((p) => p.muscle === "biceps")).toEqual([
+      { slotKey: "push", muscle: "biceps", sets: 4 },
+    ]);
+  });
+
+  it("lets Forge choose from the Monday after the tape shows a lag", async () => {
+    const env = await owner();
+    const { u, clock } = env;
+    clock.now = SCAN_DAY;
+    const entries = [{ site: "ankle", readings: [21] }];
+    expect((await u.post("/api/measurements", { entries })).status).toBe(200);
+    clock.now = NEXT_DAY;
+    // Today the chest clearly lags (2 points), but this week's Monday saw no data.
+    let { focus } = await view(u);
+    expect(focus.muscles).toEqual([]);
+    expect(focus.candidates.map((c) => [c.muscle, c.points])).toEqual([
+      ["chest", 2],
+      ["triceps", 1],
+      ["biceps", 1],
+    ]);
+    clock.now = new Date("2026-11-10T03:00:00Z");
+    ({ focus } = await view(u));
+    expect(focus.mode).toBe("auto");
+    expect(focus.muscles.map((m) => [m.muscle, m.source, m.since, m.dose])).toEqual([
+      ["chest", "auto", "2026-11-09", 2],
+    ]);
+    expect(focus.placements).toEqual([{ slotKey: "pull", muscle: "chest", sets: 2 }]);
+    expect(focus.candidates.map((c) => c.muscle)).toEqual(["triceps", "biceps"]);
   });
 });

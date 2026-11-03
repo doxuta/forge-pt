@@ -548,9 +548,9 @@ it("shows the latest scan, the reading with its training focus, and each part", 
     expect(within(advice).getByText(line.titleVi)).toBeInTheDocument();
     expect(within(advice).getByText(line.bodyVi)).toBeInTheDocument();
   }
-  expect(within(advice).getByText("Tập trung").parentElement).toHaveTextContent(
-    "Tập trung: Tay trước, tay sau, vai giữa",
-  );
+  // The focus line is the analysis's priorities (inbody-advice.test.tsx), never the scan's list.
+  expect(within(advice).queryByText(/vai giữa/)).toBeNull();
+  expect(within(advice).getByRole("link", { name: "Xem phân tích đầy đủ" })).toBeInTheDocument();
   expect(advice).toHaveTextContent("tỉ lệ mỡ có thể lệch 3–5 điểm");
 
   const parts = screen.getByRole("region", { name: "Từng vùng" });
@@ -670,7 +670,7 @@ it("speaks English with no Vietnamese left on the screen or in the sheet", async
   expect(await screen.findByRole("region", { name: "Latest scan" })).toBeInTheDocument();
   expect(screen.getByRole("region", { name: "Assessment" })).toHaveTextContent(ADVICE.headlineEn);
   expect(screen.getByRole("region", { name: "Assessment" })).toHaveTextContent(
-    "Focus: Biceps, triceps, side delts",
+    "See the full analysis",
   );
   expect(screen.getByRole("region", { name: "By body part" })).toHaveTextContent("normal");
   const page = document.querySelector(".k-page") as HTMLElement;

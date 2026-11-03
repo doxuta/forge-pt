@@ -169,10 +169,14 @@ function VolumeRow({ v, scale }: { v: WeekOverview["volume"][number]; scale: num
     <span className="font-semibold text-training-text">{t("{n} hiệp", { n: sets(total) })}</span>
   );
   const done = sets(v.done);
-  const line =
+  const band =
     v.min !== null && v.max !== null
       ? t("{sets} (đã tập {done}) · nên {min}–{max}", { done, min: v.min, max: v.max })
       : t("{sets} (đã tập {done})", { done });
+  // A priority muscle (addendum §12) also says its own weekly goal.
+  const line = v.focus
+    ? `${band} · ${t("ưu tiên {target}", { target: sets(v.focus.target) })}`
+    : band;
   return (
     <li className="py-3">
       <p className="flex items-baseline justify-between gap-3 t-sub">

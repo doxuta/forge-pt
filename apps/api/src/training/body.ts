@@ -1,13 +1,13 @@
-import { exerciseById } from "@forge/content";
 import { type Db, profiles, sleepLogs, stepLogs, weighIns } from "@forge/db";
 import {
   ANALYSIS,
   addDays,
   type BodyAnalysisInput,
-  fractionalSetsFromPlans,
+  type FocusView,
+  focusCandidates,
+  lagSignals,
   type Muscle,
-  projectWeek,
-  TEMPLATES,
+  type Sex,
 } from "@forge/engine";
 import { and, asc, desc, eq, gte } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
@@ -21,33 +21,36 @@ import { loadEngineInputs } from "./assemble.ts";
 const LIFT_DAYS = 84;
 
 /**
- * Fractional sets per muscle of the whole template week at the profile's minutes, built from the
- * neutral input of addendum §7.1: no deload, break, illness, easy day, stall, pain, plyo count or
- * sport gap. The user's equipment and exercises stay, so the minutes are their real ones. {}
- * without a program.
+ * The week's priority muscles and the neutral week's sets per muscle (addendum §7.1, §11.1), both
+ * from loadEngineInputs. Without a program: no muscle applied, the mode still read, Forge's
+ * suggestions from the body alone.
  */
-async function basePlannedFor(db: Db, userId: string, at: Date) {
-  let loaded: Awaited<ReturnType<typeof loadEngineInputs>>;
+async function focusOf(
+  db: Db,
+  userId: string,
+  at: Date,
+  x: Pick<BodyAnalysisInput, "today" | "scans" | "girths"> & {
+    profile: { sex: Sex; heightCm: number; focusMuscles: Muscle[] | null };
+  },
+): Promise<{ focus: FocusView; basePlanned: Partial<Record<Muscle, number>> }> {
   try {
-    loaded = await loadEngineInputs(db, userId, at);
+    const { focus, basePlanned } = await loadEngineInputs(db, userId, at);
+    return { focus, basePlanned };
   } catch (e) {
-    if (e instanceof HTTPException && e.status === 409) return {};
-    throw e;
+    if (!(e instanceof HTTPException && e.status === 409)) throw e;
   }
-  const { input } = loaded;
-  const neutral = {
-    ...input,
-    deloadReason: null,
-    breakDays: null,
-    afterIllness: false,
-    easy: false,
-    stallActions: new Map(),
-    painFlags: new Set<Muscle>(),
-    plyoSessionsThisWeek: 0,
-    hoursSinceLastSport: null,
+  const { focusMuscles, ...body } = x.profile;
+  const lag = lagSignals({ ...x, ...body, basePlanned: {} });
+  return {
+    basePlanned: {},
+    focus: {
+      mode: focusMuscles === null ? "auto" : focusMuscles.length === 0 ? "off" : "owner",
+      muscles: [],
+      candidates: focusCandidates(lag, {}),
+      pending: lag.pending,
+      placements: [],
+    },
   };
-  const keys = TEMPLATES[input.templateKey].slots.map((s) => s.key);
-  return fractionalSetsFromPlans(projectWeek(neutral, keys), exerciseById);
 }
 
 /**
@@ -55,10 +58,14 @@ async function basePlannedFor(db: Db, userId: string, at: Date) {
  * first, and writes this week's check-in as Tiến độ does); without a program the training part is
  * empty and the analysis still reads the body.
  */
-export async function loadBodyInputs(db: Db, userId: string, at: Date): Promise<BodyAnalysisInput> {
+export async function loadBodyInputs(
+  db: Db,
+  userId: string,
+  at: Date,
+): Promise<{ input: BodyAnalysisInput; focus: FocusView }> {
   const targets = await loadTargets(db, userId, at);
   const today = targets.day;
-  const [[profile], scans, girths, weighs, sleep, steps, basePlanned] = await Promise.all([
+  const [[profile], scans, girths, weighs, sleep, steps] = await Promise.all([
     db.select().from(profiles).where(eq(profiles.userId, userId)),
     scansOf(db, userId),
     seriesOf(db, userId),
@@ -82,9 +89,9 @@ export async function loadBodyInputs(db: Db, userId: string, at: Date): Promise<
       .from(stepLogs)
       .where(and(eq(stepLogs.userId, userId), gte(stepLogs.day, addDays(today, -13))))
       .orderBy(desc(stepLogs.day)),
-    basePlannedFor(db, userId, at),
   ]);
   if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
+  const { focus, basePlanned } = await focusOf(db, userId, at, { today, scans, girths, profile });
   // A lift near the older scan can back a change between scans (compareScans).
   const oldestScan = scans.at(-1)?.measuredAt.slice(0, 10);
   const liftsFrom = [
@@ -104,7 +111,7 @@ export async function loadBodyInputs(db: Db, userId: string, at: Date): Promise<
   // Steps as Tiến độ's "Tuần qua" reads them: the newest log of each of the two weeks.
   const stepsIn = (from: string, to: string) =>
     steps.find((s) => s.day >= from && s.day <= to)?.steps ?? null;
-  return {
+  const input: BodyAnalysisInput = {
     today,
     profile: {
       sex: profile.sex,
@@ -130,4 +137,5 @@ export async function loadBodyInputs(db: Db, userId: string, at: Date): Promise<
     // which wave 3 adds; nothing in wave 1 reads them, so they stay empty until then.
     training: { programStart: today, weeks: [], rir: [], basePlanned, lifts },
   };
+  return { input, focus };
 }

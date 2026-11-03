@@ -50,6 +50,10 @@ export default {
   // Body measurements
   "Mỗi vòng chỉ nhập một lần": "Enter each measurement only once",
   ...RANGES,
+  // Priority muscles
+  "Nhóm cơ không có trong danh sách": "That muscle isn't on the list",
+  "Chọn tối đa 3 nhóm ưu tiên": "Choose at most 3 priority muscles",
+  "Mỗi nhóm chỉ chọn một lần": "Choose each muscle only once",
   // Profile, equipment, starting weights
   "Forge hiện chỉ có giáo án 4 hoặc 5 buổi mỗi tuần":
     "Forge only has programs for 4 or 5 days a week for now",

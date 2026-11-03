@@ -1,4 +1,4 @@
-/** English lines for Phân tích cơ thể and its row on Tiến độ, keyed by the Vietnamese they replace (see lib/i18n.ts). */
+/** English lines for Phân tích cơ thể, its row on Tiến độ and the priorities it shows elsewhere, keyed by the Vietnamese they replace (see lib/i18n.ts). */
 export default {
   // The page and its way in from Tiến độ.
   "Phân tích cơ thể": "Body analysis",
@@ -16,6 +16,52 @@ export default {
   "Chưa có nhóm ưu tiên": "No priority muscles yet",
   "Forge gợi ý: {muscles}.": "Forge suggests: {muscles}.",
   "Chờ đo cổ chân: {muscles}.": "Waiting for your ankle measurement: {muscles}.",
+
+  // Priorities (block 2), their sheet, and the lines elsewhere that name them.
+  "Ưu tiên": "Priorities",
+  "Đang ưu tiên": "Current priorities",
+  "Các nhóm này được thêm hiệp vào phần thời gian còn trống của buổi; các nhóm khác giữ nguyên.":
+    "These muscles get extra sets in the spare time of your workouts; every other muscle stays the same.",
+  "Đã tắt ưu tiên": "Priorities are off",
+  "Forge không thêm hiệp cho nhóm nào. Bạn có thể chọn lại bất cứ lúc nào.":
+    "Forge adds no extra sets for any muscle. You can choose again any time.",
+  "Forge chưa tự chọn nhóm ưu tiên": "No priority muscle picked yet",
+  "Chưa có nhóm cơ nào được hai nguồn số đo cùng cho thấy là kém, nên Forge chưa tự thêm hiệp. Gợi ý theo số đo hiện có ở bên dưới; bạn có thể tự chọn ngay.":
+    "No muscle has two sources of measurements showing it lags, so Forge hasn't added sets on its own. Suggestions from your current measurements are below; you can pick them yourself now.",
+  "Chưa xếp được nhóm ưu tiên": "Priorities aren't placed yet",
+  "Nhóm ưu tiên được xếp khi bạn đã có giáo án.":
+    "Priority muscles are placed once you have a program.",
+  "Chọn nhóm ưu tiên": "Choose priority muscles",
+  "Đã lưu. Áp dụng từ buổi tới.": "Saved. It applies from your next workout.",
+  "Cách Forge chọn nhóm ưu tiên": "How Forge picks priority muscles",
+  "Thước dây": "Tape",
+  rõ: "clear",
+  "Bạn chọn, từ {day}": "Your pick, since {day}",
+  "Forge chọn, từ {day}": "Forge's pick, since {day}",
+  "Hiệp mỗi tuần: {base}, mục tiêu {target}, tuần này {planned}.":
+    "Sets a week: {base}, goal {target}, this week {planned}.",
+  "Tuần này chỉ thêm khoảng 2 hiệp để cơ quen dần.":
+    "This week adds only about 2 sets, so the muscle gets used to it.",
+  "Bằng chứng: {evidence}.": "Evidence: {evidence}.",
+  "Chưa có số đo nào cho thấy nhóm này kém.": "No measurement shows this muscle lagging yet.",
+  "Thiếu {n} hiệp vì không đủ thời gian.": "{n} sets short: not enough time.",
+  "Số đo mới không còn thấy nhóm này kém": "New measurements no longer show this lag",
+  "Bạn đã chọn ưu tiên {muscle}, nhưng số đo mới cho thấy nhóm này đã bắt kịp. Bạn có muốn bỏ khỏi ưu tiên không?":
+    "You chose {muscle} as a priority, but new measurements show it has caught up. Do you want to remove it?",
+  "Bỏ {muscle} khỏi ưu tiên": "Remove {muscle} from priorities",
+  "Chọn tối đa 3 nhóm. Forge thêm hiệp vào phần thời gian còn trống của buổi; các nhóm khác giữ nguyên.":
+    "Choose up to 3 muscles. Forge adds sets in the spare time of your workouts; every other muscle stays the same.",
+  "Nhóm cơ": "Muscles",
+  "gợi ý": "suggested",
+  "chờ đo cổ chân": "waiting for your ankle",
+  "Lưu nhóm ưu tiên": "Save priorities",
+  "Để Forge tự chọn": "Let Forge choose",
+  "Tắt ưu tiên": "Turn priorities off",
+  // Đánh giá on the InBody page, and Tuần's sets per muscle.
+  "Xem phân tích đầy đủ": "See the full analysis",
+  "đã tắt ưu tiên": "priorities off",
+  "chưa có nhóm ưu tiên": "no priority muscles yet",
+  "ưu tiên {target}": "priority {target}",
 
   // Frame and ceilings.
   "Khung xương và mức tối đa": "Frame and ceiling",
