@@ -5,6 +5,8 @@ export default {
   "Ẩn số": "Hide numbers",
   "Đang tải…": "Loading…",
   "Thêm kết quả InBody": "Add an InBody result",
+  // Its way in from Tiến độ (the + menu reuses "Thêm kết quả InBody").
+  "Kết quả InBody": "InBody results",
   "InBody là máy đo lượng cơ, mỡ và nước trong cơ thể, cho từng tay, chân và thân.":
     "InBody is a machine that measures the muscle, fat and water in your body, for each arm, each leg and the trunk.",
   "Thêm kết quả đầu tiên": "Add your first result",

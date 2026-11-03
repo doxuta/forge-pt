@@ -14,6 +14,7 @@ import {
   RulerIcon,
   ScaleIcon,
   ShoeIcon,
+  UserIcon,
 } from "./icons.tsx";
 import { SleepSheet } from "./SleepSheet.tsx";
 import { SportLogSheet } from "./SportLogSheet.tsx";
@@ -89,6 +90,11 @@ export function LogMenu({
       { label: t("Ghi giấc ngủ"), Icon: MoonIcon, run: () => onOpen("sleep") },
       { label: t("Ghi thể thao"), Icon: BallIcon, run: () => onOpen("sport") },
       { label: t("Nhập số đo"), Icon: RulerIcon, run: () => void navigate({ to: "/so-do" }) },
+      {
+        label: t("Thêm kết quả InBody"),
+        Icon: UserIcon,
+        run: () => void navigate({ to: "/inbody", search: { them: 1 } }),
+      },
       { label: t("Ghi bước chân"), Icon: ShoeIcon, run: () => onOpen("steps") },
     ],
     [

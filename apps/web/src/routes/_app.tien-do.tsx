@@ -788,6 +788,9 @@ function Girths() {
       <ActionRow className="mt-3" onClick={() => void navigate({ to: "/so-do" })}>
         {t("Nhập số đo")}
       </ActionRow>
+      <LinkRow className="mt-3" onClick={() => void navigate({ to: "/inbody" })}>
+        {t("Kết quả InBody")}
+      </LinkRow>
       {open && data && (
         <GirthSheet reading={open} body={data} hidden={hidden} onClose={() => setOpen(null)} />
       )}

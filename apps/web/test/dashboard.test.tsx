@@ -398,6 +398,19 @@ it("takes the tape measurements to their own page from the + menu", async () => 
   await waitFor(() => expect(router.state.location.pathname).toBe("/so-do"));
 });
 
+it("opens the InBody add sheet straight from the + menu", async () => {
+  signIn();
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/inbody": [200, { scans: [], advice: null }],
+  });
+  const { router } = renderAt("/");
+  const menu = await openLogMenu();
+  fireEvent.click(menu.getByRole("button", { name: "Thêm kết quả InBody" }));
+  expect(await screen.findByRole("dialog", { name: "Thêm kết quả InBody" })).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/inbody");
+});
+
 it("shows a row to the measuring page on a measuring day", async () => {
   signIn();
   mockFetch({
