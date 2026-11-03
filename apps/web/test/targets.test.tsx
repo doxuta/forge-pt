@@ -278,8 +278,14 @@ it("asks to confirm a far-off weight and sends confirm on yes", async () => {
       "70,5 kg khác khá xa các lần cân gần đây (khoảng 80 kg). Nếu cân đúng là số này, Forge sẽ tính lại từ 70,5 kg. Nếu không chắc, hãy cân lại.",
     ),
   ).toBeInTheDocument();
-  expect(within(sheet).getByRole("button", { name: "Cân lại" })).toBeInTheDocument();
-  fireEvent.click(within(sheet).getByRole("button", { name: "Đúng, lưu 70,5 kg" }));
+  // The answers, top to bottom: weigh again (the only filled one), yes, leave it out.
+  const answers = within(sheet).getAllByRole("button").slice(-3);
+  expect(answers.map((b) => b.className.split(/\s+/).includes("bg-primary"))).toEqual([
+    true,
+    false,
+    false,
+  ]);
+  fireEvent.click(answers[1] as HTMLElement); // the yes: it sends confirm (below)
   await waitFor(() =>
     expect(screen.queryByRole("dialog", { name: "Nhập cân nặng hôm nay" })).not.toBeInTheDocument(),
   );
@@ -387,9 +393,10 @@ it("hides the user's own calorie and kg numbers, also inside Tìm hiểu thêm",
     },
   ]);
   await inDetails("Đạm 160 g");
-  fireEvent.click(screen.getByRole("button", { name: "Ẩn số" }));
+  // The card's own switch (Hôm nay's top bar may carry one too).
+  fireEvent.click(within(card()).getByRole("button", { name: "Ẩn số" }));
   expect(card().textContent).not.toMatch(/\d/);
-  expect(screen.getByRole("button", { name: "Hiện số" })).toBeInTheDocument();
+  expect(within(card()).getByRole("button", { name: "Hiện số" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Cách Forge tính chỉ tiêu hôm nay" }));
   const dialog = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(dialog.textContent).toContain("Lượng calo giữ cân");
@@ -402,9 +409,9 @@ it("hides the user's own calorie and kg numbers, also inside Tìm hiểu thêm",
   cleanup();
   openToday([200, TARGETS]);
   await openDetails();
-  await screen.findByRole("button", { name: "Hiện số" });
+  await within(card()).findByRole("button", { name: "Hiện số" });
   expect(card().textContent).not.toMatch(/\d/);
-  fireEvent.click(screen.getByRole("button", { name: "Hiện số" }));
+  fireEvent.click(within(card()).getByRole("button", { name: "Hiện số" }));
   expect(await inDetails("Đạm 160 g")).toBeInTheDocument();
   expect(localStorage.getItem(HIDE_NUMBERS_KEY)).not.toBe("1");
 });

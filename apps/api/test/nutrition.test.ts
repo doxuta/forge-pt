@@ -758,6 +758,7 @@ describe("route guards", () => {
     ["GET", TODAY, undefined],
     ["POST", "/api/targets/undo", {}],
     ["POST", "/api/weigh-ins", { kg: 80 }],
+    ["DELETE", "/api/weigh-ins/2026-11-02", undefined],
     ["PUT", "/api/intake", { answer: "less" }],
     ["POST", "/api/waist", { cm: 88 }],
   ];
@@ -776,6 +777,7 @@ describe("route guards", () => {
     const u = await authed(app, db, clock);
     expect((await u.get(TODAY)).status).toBe(409);
     expect((await u.post("/api/weigh-ins", { kg: 80 })).status).toBe(409);
+    expect((await u.del("/api/weigh-ins/2026-11-02", undefined)).status).toBe(409);
     const intake = await u.put("/api/intake", { answer: "less" });
     expect(intake.status).toBe(409);
     expect(await intake.json()).toMatchObject({ message: "Cần điền hồ sơ trước" });
@@ -789,7 +791,7 @@ describe("route guards", () => {
       const res =
         method === "GET"
           ? await u.get(path)
-          : await (method === "PUT" ? u.put : u.post)(path, body);
+          : await (method === "PUT" ? u.put : method === "DELETE" ? u.del : u.post)(path, body);
       expect(res.status, `${method} ${path}`).toBe(403);
       expect(await res.json()).toEqual({ error: "blocked" });
     }

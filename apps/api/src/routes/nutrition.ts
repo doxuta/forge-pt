@@ -1,6 +1,7 @@
 import {
   type DbOrTx,
   dayFlags,
+  energyTargets,
   profiles,
   sleepLogs,
   stepLogs,
@@ -8,6 +9,7 @@ import {
   weighIns,
 } from "@forge/db";
 import {
+  accepted,
   addDays,
   isOutlier,
   localDate,
@@ -19,7 +21,7 @@ import {
   type WeighIn,
   waistToConfirm,
 } from "@forge/engine";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -59,24 +61,26 @@ export const stepsBody = z.object({
     .min(0, stepsMessage)
     .max(100000, stepsMessage),
 });
+const dayString = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày không hợp lệ")
+  // A real calendar day: Date.parse rolls "2026-02-30" over to 03-02, and the database refuses it.
+  .refine((d) => {
+    const t = Date.parse(d);
+    return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+  }, "Ngày không hợp lệ");
 export const flagBody = z.object({
   kind: z
     .enum(["sick", "travel", "other"], { error: "Chọn ốm, đi xa hoặc nghỉ vì việc khác" })
     .nullable(),
   // Today or one of the 6 days before; checked against the clock in the route.
-  day: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày không hợp lệ")
-    // A real calendar day: Date.parse rolls "2026-02-30" over to 03-02, and the database refuses it.
-    .refine((d) => {
-      const t = Date.parse(d);
-      return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
-    }, "Ngày không hợp lệ")
-    .optional(),
+  day: dayString.optional(),
 });
 export const FLAG_DAY_MESSAGE = "Chỉ đánh dấu được hôm nay hoặc tối đa 6 ngày trước";
-/** A day mark goes on today or one of the 6 days before. */
+/** A day mark goes on today or one of the 6 days before; so does deleting a weigh-in. */
 export const flagDayOk = (day: string, today: string) => day <= today && day >= addDays(today, -6);
+const DELETE_DAY_MESSAGE = "Chỉ xoá được lần cân hôm nay hoặc tối đa 6 ngày trước";
+const NO_WEIGH_IN_MESSAGE = "Không có lần cân nào ngày này";
 const waistBody = z.object({
   cm: z.number({ error: cmMessage }).min(10, cmMessage).max(300, cmMessage),
   confirm: z.boolean().optional(),
@@ -132,6 +136,17 @@ export function nutritionRoutes(deps: AppDeps) {
               : "excluded"
             : "ok";
         const wasConfirmed = all.some((w) => w.day === day && w.status === "confirmed");
+        // Left out, yet close to the average from before the jump confirmed last (in the last 7
+        // days, nothing counted since): that jump may be the typo. Named so the sheet can offer
+        // to delete it.
+        const jump = accepted(all.filter((w) => w.day < day)).at(-1);
+        const suspect =
+          status === "excluded" &&
+          jump?.status === "confirmed" &&
+          flagDayOk(jump.day, day) &&
+          !isOutlier(kg, outlierRef(all, jump.day, profile.weightKg))
+            ? { day: jump.day, kg: jump.kg }
+            : null;
         // One transaction: a confirmed jump (or an edit of one) restarts the target from the new
         // weight like a body edit, and a weigh-in saved without it would never be noticed again.
         const weighIn = await db.transaction(async (tx) => {
@@ -143,7 +158,80 @@ export function nutritionRoutes(deps: AppDeps) {
           if (status === "confirmed" || wasConfirmed) await rebaseTargets(tx, userId, at);
           return row as WeighIn;
         });
-        return c.json({ weighIn, refKg: round1(refKg) });
+        return c.json({ weighIn, refKg: round1(refKg), ...(suspect ? { suspect } : {}) });
+      })
+      // A wrong weigh-in from today or the 6 days before. Each later one left out is judged again
+      // without it (ok and confirmed ones keep their status), and a confirmed jump takes its
+      // restarts of the target and the check-in with it.
+      .delete("/weigh-ins/:day", requireUser(deps), requireNotBlocked(deps), async (c) => {
+        const userId = c.var.user.id;
+        const at = now();
+        const day = c.req.param("day");
+        if (!dayString.safeParse(day).success || !flagDayOk(day, localDate(at)))
+          return c.json({ error: "invalid", message: DELETE_DAY_MESSAGE }, 422);
+        const [profile] = await db
+          .select({ weightKg: profiles.weightKg })
+          .from(profiles)
+          .where(eq(profiles.userId, userId));
+        if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
+        const gone = await db.transaction(async (tx) => {
+          const [row] = await tx
+            .delete(weighIns)
+            .where(and(eq(weighIns.userId, userId), eq(weighIns.day, day)))
+            .returning({ kg: weighIns.kg, status: weighIns.status });
+          if (!row) return null;
+          const rest: WeighIn[] = await tx
+            .select({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status })
+            .from(weighIns)
+            .where(eq(weighIns.userId, userId))
+            .orderBy(asc(weighIns.day));
+          for (const w of rest) {
+            if (w.day < day || w.status !== "excluded") continue;
+            if (isOutlier(w.kg, outlierRef(rest, w.day, profile.weightKg))) continue;
+            w.status = "ok"; // the next ones are judged with it counted
+            await tx
+              .update(weighIns)
+              .set({ status: "ok" })
+              .where(and(eq(weighIns.userId, userId), eq(weighIns.day, w.day)));
+          }
+          if (row.status !== "confirmed") return row;
+          // A confirmed jump also takes the target rows it caused, as if never typed: the goal
+          // change its confirm filed that day (the target restarted from its weight; there is none
+          // once a maintenance is learned) and each check-in since, held because the jump restarted
+          // its window. loadTargets below runs this week's again, on the calibration from before.
+          const rows = await tx
+            .select()
+            .from(energyTargets)
+            .where(eq(energyTargets.userId, userId))
+            .orderBy(asc(energyTargets.id));
+          const i = rows.findIndex((r) => r.kind === "goal_change" && r.effectiveFrom === day);
+          const rebase = rows[i];
+          const before = rows.slice(0, i).findLast((r) => r.undoneAt === null);
+          // That day's goal change is the confirm's when it carries the jump's weight and no new
+          // goal or rate (a body edit the same day goes with it).
+          const own =
+            !rebase ||
+            (Math.round(Number(rebase.inputs.weightKg) * 100) === Math.round(row.kg * 100) &&
+              rebase.goal === before?.goal &&
+              rebase.ratePctPerWeek === before.ratePctPerWeek);
+          if (own && !rows.some((r) => r.kind === "goal_change" && r.effectiveFrom > day)) {
+            const ids = rows
+              .filter(
+                (r) => r === rebase || (r.kind === "weekly" && r.weekStart > day && !r.undoneAt),
+              )
+              .map((r) => r.id);
+            if (ids.length > 0)
+              await tx.delete(energyTargets).where(inArray(energyTargets.id, ids));
+          } else {
+            // ponytail: a new goal that day, or a goal or body change since, stays as filed and
+            // the target restarts from the weight that is left (a later change would also stand
+            // in for this week's check-in if the held one went). Upgrade path: refile it from there.
+            await rebaseTargets(tx, userId, at);
+          }
+          return row;
+        });
+        if (!gone) return c.json({ error: "not_found", message: NO_WEIGH_IN_MESSAGE }, 404);
+        return c.json(await loadTargets(db, userId, at));
       })
       .put("/intake", requireUser(deps), requireNotBlocked(deps), async (c) => {
         const body = await readBody(c, intakeBody);
