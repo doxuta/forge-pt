@@ -54,6 +54,21 @@ export interface BuildSessionInput {
   moderateOnly: boolean;
   /** Keyed by itemKey; ignored in a deload week. */
   stallActions: ReadonlyMap<string, StallAction>;
+  /** The week's focus (addendum §7.3): placements of every slot, and the muscles; absent = none. */
+  focus?: {
+    muscles: readonly Muscle[];
+    placements: readonly FocusPlacement[];
+    rows: ReadonlyArray<{ muscle: Muscle; target: number; planned: number }>;
+  };
+  /** Asked for fewer minutes than the profile ("Buổi ngắn 25 phút"). */
+  shortSession?: boolean;
+}
+
+/** Extra sets of a focus muscle in one slot of the week (addendum §7.2). */
+export interface FocusPlacement {
+  slotKey: string;
+  muscle: Muscle;
+  sets: number;
 }
 
 /**
@@ -87,17 +102,41 @@ interface Draft {
 const byRank = (a: Exercise, b: Exercise) =>
   a.defaultRank - b.defaultRank || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-function restSecFor(ex: Exercise): number {
+export function restSecFor(ex: Exercise): number {
   if (ex.pattern === "plyometric") return REST_SEC.plyometric;
   return SINGLE_JOINT_PATTERNS.includes(ex.pattern) ? REST_SEC.isolation : REST_SEC.compound;
 }
 
-function estimateMinutes(exercises: readonly PlannedExercise[]): number {
+export function estimateMinutes(
+  exercises: ReadonlyArray<{ sets: { length: number }; restSec: number }>,
+): number {
   let min = SESSION_TIME.warmupMin;
   for (const e of exercises)
     min += SESSION_TIME.transitionMin + (e.sets.length * (SESSION_TIME.workSec + e.restSec)) / 60;
   return Math.ceil(min - 1e-9); // whole minutes, never under the raw estimate; 1e-9 absorbs float noise
 }
+
+/**
+ * Exercises that can carry a focus muscle's extra sets (addendum §7.3): one joint (abs: core; lats
+ * and upper back also their pulls) with the muscle as a primary, never risk class A. The equipment
+ * is checked where the exercise is picked.
+ */
+export const focusMatches =
+  (m: Muscle) =>
+  (e: Exercise): boolean =>
+    (m === "abs"
+      ? e.pattern === "core"
+      : e.pattern === "isolation" ||
+        (m === "lats" && e.pattern === "vertical_pull") ||
+        (m === "upper_back" && e.pattern === "horizontal_pull")) &&
+    e.primary.includes(m) &&
+    e.riskClass !== "A";
+
+/** Focus exercises: a long-length bias first, then the catalog's rank. */
+export const focusRank = (a: Exercise, b: Exercise): number =>
+  Number(b.longLengthBias) - Number(a.longLengthBias) || byRank(a, b);
+
+const FOCUS_MIN_SETS = 2;
 
 function pushUnique(reasons: Reason[], r: Reason): void {
   const key = JSON.stringify(r);
@@ -142,10 +181,14 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   const painedMuscle = (e: Exercise) => e.primary.find((m) => input.painFlags.has(m));
 
   // Step 1: last time's exercise for this item if still usable, else the best-ranked match.
-  const pick = (itemKey: string, matches: (e: Exercise) => boolean): Exercise | Reason => {
+  const pick = (
+    itemKey: string,
+    matches: (e: Exercise) => boolean,
+    order: (a: Exercise, b: Exercise) => number = byRank,
+  ): Exercise | Reason => {
     const last = byId.get(input.lastExerciseForItem.get(itemKey) ?? "");
     if (last && fits(last) && !painedMuscle(last) && !used.has(last.id)) return last;
-    const candidates = input.catalog.filter((e) => matches(e) && fits(e)).sort(byRank);
+    const candidates = input.catalog.filter((e) => matches(e) && fits(e)).sort(order);
     const best = candidates.find((e) => !painedMuscle(e) && !used.has(e.id));
     if (best) return best;
     const muscle = candidates.map(painedMuscle).find((m) => m !== undefined);
@@ -369,10 +412,19 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   // Short sessions (45 min) keep a minimum dose: every accessory goes down to 1 set before any is
   // dropped, and core work is never dropped. It is the week's only direct abs volume and sits last
   // in every lower slot, so it would otherwise be the first item to go.
+  // A short session the lifter asked for treats the focus muscles' own accessories the same way.
+  const shortFocus = (e: PlannedExercise) =>
+    input.shortSession === true &&
+    e.role === "accessory" &&
+    (byId.get(e.exerciseId)?.primary.some((m) => input.focus?.muscles.includes(m)) ?? false);
   const coreKeys = new Set(
-    exercises.filter((e) => byId.get(e.exerciseId)?.pattern === "core").map((e) => e.itemKey),
+    exercises
+      .filter((e) => byId.get(e.exerciseId)?.pattern === "core" || shortFocus(e))
+      .map((e) => e.itemKey),
   );
-  const dropFirst = slot.items.flatMap((item, i) => (item.dropFirst ? [`${slotKey}:${i}`] : []));
+  const dropFirst = slot.items
+    .flatMap((item, i) => (item.dropFirst ? [`${slotKey}:${i}`] : []))
+    .filter((k) => !coreKeys.has(k));
   const cuts: Array<(xs: PlannedExercise[]) => PlannedExercise[]> = [
     (xs) => {
       const firstPlyo = xs.find((e) => e.role === "plyo");
@@ -414,6 +466,55 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       if (n - (now[muscle as Muscle] ?? 0) >= 1)
         pushUnique(reasons, { ruleId: "volume.band", params: { muscle } });
   }
+
+  // Step 6a: the week's focus placements of this slot fill the minutes the time box left, after
+  // it, so no base exercise loses a set. Each goes before the first base accessory; over time it
+  // shrinks to 2 sets, then goes. A short session the lifter asked for adds none.
+  if (input.focus && !input.shortSession)
+    for (const p of input.focus.placements.filter((x) => x.slotKey === slotKey)) {
+      const itemKey = `${slotKey}:focus:${p.muscle}`;
+      const picked = pick(itemKey, focusMatches(p.muscle), focusRank);
+      if (!("id" in picked)) {
+        pushUnique(reasons, picked);
+        continue;
+      }
+      used.add(picked.id);
+      const row = input.focus.rows.find((r) => r.muscle === p.muscle);
+      const target = row?.target ?? p.sets;
+      const planned = row?.planned ?? p.sets;
+      const draft = plan({
+        itemKey,
+        role: "accessory",
+        ex: picked,
+        setCount: p.sets,
+        swapped: false,
+      });
+      let added: PlannedExercise = {
+        ...draft,
+        reasons: [
+          { ruleId: "focus.extra", params: { muscle: p.muscle, sets: planned, target } },
+          ...draft.reasons,
+        ],
+      };
+      const at = exercises.findIndex(
+        (e) => e.role === "accessory" && !e.itemKey.includes(":focus:"),
+      );
+      const xs = exercises;
+      const withIt = (x: PlannedExercise) =>
+        at < 0 ? [...xs, x] : [...xs.slice(0, at), x, ...xs.slice(at)];
+      while (
+        estimateMinutes(withIt(added)) > input.minutesAvailable &&
+        added.sets.length > FOCUS_MIN_SETS
+      )
+        added = trimTo(added.sets.length - 1)(added);
+      if (estimateMinutes(withIt(added)) > input.minutesAvailable) {
+        // Sets short of the target once this placement is gone.
+        const sets = Math.ceil(target - planned + p.sets - 1e-9);
+        pushUnique(reasons, { ruleId: "focus.no_time", params: { muscle: p.muscle, sets } });
+        continue;
+      }
+      exercises = withIt(added);
+    }
 
   // Step 6b: deload, then the return-from-break ramp (or "Tập nhẹ hơn"), then moderate-only, then
   // rir.target. The deload and the ramp cut sets from the session the time box kept, so a deload

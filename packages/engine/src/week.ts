@@ -86,6 +86,8 @@ export interface WeekVolumeRow {
   planned: number;
   min: number | null;
   max: number | null;
+  /** A focus muscle this week (addendum §11.3): its weekly target. */
+  focus?: { target: number };
 }
 
 export function weekVolume(x: {
@@ -95,6 +97,8 @@ export function weekVolume(x: {
   from: Date;
   to: Date;
   level: Level;
+  /** The week's focus muscles and their targets (FocusView.muscles). */
+  focus?: ReadonlyArray<{ muscle: Muscle; target: number }>;
 }): WeekVolumeRow[] {
   const done = fractionalSetsFromLogs(x.logs, x.byId, x.from, x.to);
   const planned = fractionalSetsFromPlans(x.plans, x.byId);
@@ -114,7 +118,12 @@ export function weekVolume(x: {
     min: null,
     max: null,
   }));
-  return [...banded(MAJOR_MUSCLES, "major"), ...banded(MINOR_MUSCLES, "minor"), ...others];
+  return [...banded(MAJOR_MUSCLES, "major"), ...banded(MINOR_MUSCLES, "minor"), ...others].map(
+    (row) => {
+      const f = x.focus?.find((m) => m.muscle === row.muscle);
+      return f ? { ...row, focus: { target: f.target } } : row;
+    },
+  );
 }
 
 export interface WeekSession {

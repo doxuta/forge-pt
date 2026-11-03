@@ -1,15 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
+  addDays,
   boneCm,
   buttMaxGirths,
+  chooseFocus,
   FOCUS,
+  type FocusState,
+  type FocusWeek,
   focusCandidates,
+  focusDose,
+  focusWeekAt,
   type GirthLog,
   type InBodyScan,
   LAG,
   lagSignals,
   type Muscle,
+  type PlannedSession,
   readGirths,
+  replayFocus,
+  type SetLog,
   siteWindow,
 } from "../src/index.ts";
 import { APR, at, BASE, DAY, NOV, OWNER_GIRTHS, stripScan } from "./fixtures.ts";
@@ -199,6 +208,14 @@ describe("lagSignals (§6.1, §14.2)", () => {
     expect(pts(owner({ girths }), "biceps")).toBe(3);
   });
 
+  it("calls the chest behind only above d = 3.5, not at it", () => {
+    // This wrist puts the owner's arm 31 and chest 82 (ankle 21) at d = 3.5 exactly.
+    const pair = (wrist: number) =>
+      tape(owner({ girths: { ...OWNER_GIRTHS, ankle: at(21), wrist: at(wrist) } }));
+    expect(pair(16.278078708985877)).toEqual([]);
+    expect(pair(16.27)).toMatchObject([{ muscle: "chest", level: "clear" }]);
+  });
+
   it("maps the chest tape to the least planned of chest, lats and upper back", () => {
     const girths = { ...OWNER_GIRTHS, ankle: at(21) };
     const r = owner({ girths, basePlanned: { ...BASE, upper_back: 8 } });
@@ -258,5 +275,215 @@ describe("lagSignals (§6.1, §14.2)", () => {
     expect(
       owner({ scans: [stripScan("s", "2026-11-01T07:00:00+07:00", 56, 28, 10)] }).signals,
     ).toEqual([]);
+  });
+});
+
+const MONDAYS = ["2026-10-26", "2026-11-02", "2026-11-09", "2026-11-16"];
+const replayOwner = (girths = OWNER_GIRTHS, scans: InBodyScan[] = [APR, NOV]) =>
+  replayFocus(
+    MONDAYS,
+    focusWeekAt({
+      sex: "male",
+      heightCm: 172,
+      scans,
+      girths,
+      basePlanned: BASE,
+      excluded: new Set(),
+    }),
+  );
+
+describe("replayFocus over the owner's data (§6.2, §14.2)", () => {
+  it("picks nothing now: InBody alone gives the arms one point each", () => {
+    expect(replayOwner()).toEqual({ muscles: [] });
+  });
+
+  it("brings the chest in on the Monday after the tape shows it behind", () => {
+    const girths = { ...OWNER_GIRTHS, ankle: at(21), neck: at(34), calf: at(34) };
+    // Measured on Tuesday 3 Nov: Monday 2 Nov must not see it.
+    expect(replayOwner(girths)).toEqual({ muscles: [{ muscle: "chest", since: "2026-11-09" }] });
+    expect(replayOwner({ ...OWNER_GIRTHS, ankle: at(21) })).toEqual({
+      muscles: [{ muscle: "chest", since: "2026-11-09" }],
+    });
+  });
+
+  it("leaves a possible chest out, InBody or not", () => {
+    const girths = { ...OWNER_GIRTHS, ankle: at(21), calf: at(34) };
+    expect(replayOwner(girths)).toEqual({ muscles: [] });
+    expect(replayOwner(girths, [])).toEqual({ muscles: [] });
+  });
+
+  it("knows a measurement since a day only from data before the Monday", () => {
+    const week = focusWeekAt({
+      sex: "male",
+      heightCm: 172,
+      scans: [APR, NOV],
+      girths: OWNER_GIRTHS,
+      basePlanned: BASE,
+      excluded: new Set(),
+    });
+    expect(week("2026-11-03").measuredSince("2026-10-26")).toBe(false);
+    expect(week("2026-11-04").measuredSince("2026-10-26")).toBe(true);
+    expect(week("2026-11-04").measuredSince("2026-11-04")).toBe(false);
+  });
+});
+
+/** Mondays from 9 Nov, one a week. */
+const M = (i: number) => addDays("2026-11-09", 7 * i);
+const week = (
+  i: number,
+  points: Partial<Record<Muscle, number>>,
+  over: Partial<FocusWeek> = {},
+): FocusWeek => ({
+  monday: M(i),
+  points: new Map(Object.entries(points) as Array<[Muscle, number]>),
+  basePlanned: BASE,
+  measuredSince: () => true,
+  excluded: new Set(),
+  ...over,
+});
+/** The focus list after each week of a run, from no focus. */
+const run = (weeks: FocusWeek[]): Muscle[][] => {
+  let state: FocusState = { muscles: [] };
+  return weeks.map((w) => {
+    state = chooseFocus(state, w);
+    return state.muscles.map((f) => f.muscle);
+  });
+};
+
+describe("chooseFocus (§6.2, §14.2)", () => {
+  it("lets a muscle go at 0 points once 4 weeks have passed since it came in, not sooner", () => {
+    const pts = [2, 1, 1, 0, 0];
+    expect(run(pts.map((chest, i) => week(i, { chest })))).toEqual([
+      ["chest"],
+      ["chest"],
+      ["chest"],
+      ["chest"], // 0 points, 21 days in
+      [], // 28 days in, measured since
+    ]);
+    expect(daysIn(M(0), M(4))).toBe(FOCUS.minBlockWeeks * 7);
+  });
+
+  it("keeps it without a new measurement since it came in", () => {
+    const pts = [2, 1, 1, 0, 0, 0];
+    expect(
+      run(pts.map((chest, i) => week(i, { chest }, { measuredSince: () => false }))).at(-1),
+    ).toEqual(["chest"]);
+  });
+
+  it("keeps it at 0 points in its second week, and at 1 point for good", () => {
+    expect(run([week(0, { chest: 2 }), week(1, {})]).at(-1)).toEqual(["chest"]);
+    expect(run([0, 1, 2, 3, 4, 5].map((i) => week(i, { chest: i === 0 ? 2 : 1 }))).at(-1)).toEqual([
+      "chest",
+    ]);
+  });
+
+  it("enters at most three, in placement order, and only at 2 points", () => {
+    const r = run([week(0, { calves: 2, chest: 3, triceps: 2, biceps: 2, abs: 1 })]);
+    // chest has more points; calves (6) and triceps (9.5) are planned less than biceps (11).
+    expect(r[0]).toEqual(["chest", "calves", "triceps"]);
+  });
+
+  it("swaps the weakest for a stronger one only after its 4-week block", () => {
+    const full = { chest: 2, triceps: 2, biceps: 2 };
+    const later = { chest: 2, triceps: 2, biceps: 1, calves: 2, abs: 2 };
+    const r = run([
+      week(0, full),
+      week(1, later),
+      week(2, later),
+      week(3, later),
+      week(4, later),
+      week(5, later),
+    ]);
+    expect(r[3]).toEqual(["triceps", "chest", "biceps"]); // 21 days: biceps stays
+    expect(r[4]).toEqual(["triceps", "chest", "calves"]); // one swap a week
+    expect(r[5]).toEqual(["triceps", "chest", "calves"]); // the rest are at 2: not weaker
+    // No swap at equal points, nor without a measurement since the weakest came in.
+    expect(run([week(0, full), week(4, { ...full, calves: 2 })]).at(-1)).toEqual([
+      "triceps",
+      "chest",
+      "biceps",
+    ]);
+    expect(run([week(0, full), week(4, later, { measuredSince: () => false })]).at(-1)).toEqual([
+      "triceps",
+      "chest",
+      "biceps",
+    ]);
+  });
+
+  it("drops a muscle with no exercise for the equipment at once, and never adds it", () => {
+    const r = run([
+      week(0, { chest: 2, calves: 2 }),
+      week(1, { chest: 2, calves: 2 }, { excluded: new Set<Muscle>(["calves"]) }),
+    ]);
+    expect(r).toEqual([["calves", "chest"], ["chest"]]);
+  });
+});
+
+const daysIn = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
+
+describe("focusDose (§6.4, §14.2)", () => {
+  const monday = "2026-11-16";
+  const plan = (itemKey: string): PlannedSession => ({
+    templateKey: "ulppl5",
+    slotKey: "pull",
+    nameVi: "Kéo",
+    exercises: [
+      {
+        itemKey,
+        exerciseId: "overhead-cable-triceps-extension",
+        role: "accessory",
+        sets: [],
+        restSec: 90,
+        substitutes: [],
+        reasons: [],
+      },
+    ],
+    estimatedMinutes: 53,
+    deload: false,
+    reasons: [],
+  });
+  const log = (completedAt: string, isWarmup = false): SetLog => ({
+    id: completedAt,
+    sessionId: "s",
+    exerciseId: "overhead-cable-triceps-extension",
+    setIndex: 0,
+    loadKg: 20,
+    reps: 12,
+    rir: 1,
+    pain: null,
+    isWarmup,
+    completedAt,
+  });
+  const dose = (over: Partial<Parameters<typeof focusDose>[0]> = {}) =>
+    focusDose({
+      muscle: "triceps",
+      monday,
+      recent: [{ plan: plan("pull:focus:triceps"), logs: [log("2026-11-11T10:00:00+07:00")] }],
+      sickWithin7: false,
+      hardTwoOfThree: false,
+      sleepMean7: 420,
+      ...over,
+    });
+
+  it("gives 4 once the focus exercise was trained in the last 14 days, 2 before", () => {
+    expect(dose()).toBe(FOCUS.bonus);
+    expect(dose({ recent: [] })).toBe(FOCUS.rampBonus);
+    expect(dose({ muscle: "biceps" })).toBe(2);
+    const trained = (itemKey: string, at: string, warmup = false) => ({
+      recent: [{ plan: plan(itemKey), logs: [log(at, warmup)] }],
+    });
+    expect(dose(trained("pull:3", "2026-11-11T10:00:00+07:00"))).toBe(2);
+    expect(dose(trained("pull:focus:triceps", "2026-11-11T10:00:00+07:00", true))).toBe(2);
+    // 15 days before Monday: back from a break, the ramp starts again.
+    expect(dose(trained("pull:focus:triceps", "2026-11-01T10:00:00+07:00"))).toBe(2);
+    expect(dose(trained("pull:focus:triceps", "2026-11-02T10:00:00+07:00"))).toBe(4);
+  });
+
+  it("gives 2 after a sick day, two hard sessions of three, or short sleep", () => {
+    expect(dose({ sickWithin7: true })).toBe(2);
+    expect(dose({ hardTwoOfThree: true })).toBe(2);
+    expect(dose({ sleepMean7: 340 })).toBe(2);
+    expect(dose({ sleepMean7: 360 })).toBe(4);
+    expect(dose({ sleepMean7: null })).toBe(4);
   });
 });

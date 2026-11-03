@@ -1,12 +1,36 @@
-import { FOCUS } from "./constants.ts";
-import { MAJOR_MUSCLES, MINOR_MUSCLES, type Muscle } from "./domain.ts";
+import {
+  type BuildSessionInput,
+  estimateMinutes,
+  type FocusPlacement,
+  focusMatches,
+  focusRank,
+  restSecFor,
+} from "./builder.ts";
+import {
+  FOCUS,
+  MAX_SETS_PER_MUSCLE_PER_SESSION,
+  VOLUME_BAND,
+  VOLUME_HARD_CAP,
+} from "./constants.ts";
+import {
+  type Exercise,
+  MAJOR_MUSCLES,
+  MINOR_MUSCLES,
+  type Muscle,
+  type PlannedSession,
+  type SetLog,
+} from "./domain.ts";
 import type { Sex } from "./energy.ts";
 import { buttMaxGirths, FRAME, LAG, LAG_SITES, type LagSite, lagGaps } from "./frame.ts";
 import type { GirthLog, Site } from "./girth.ts";
 import { clockOf, INBODY_SEGMENTS, type InBodyScan } from "./inbody.ts";
+import { TEMPLATES } from "./templates.ts";
 import { addDays, daysBetween, localDate } from "./time.ts";
+import { fractionalSetsFromPlans } from "./volume.ts";
+import { projectWeek } from "./week.ts";
 
-// Priority muscles (body-analysis addendum §6). Wave 1: the lag signals only (§6.1).
+// Priority muscles (body-analysis addendum §6–§7): the lag signals, Forge's choice, the dose and
+// where the extra sets go.
 
 export const FOCUSABLE = [...MAJOR_MUSCLES, ...MINOR_MUSCLES] as const;
 
@@ -232,19 +256,311 @@ export function focusCandidates(
   lag: Pick<ReturnType<typeof lagSignals>, "signals" | "points">,
   basePlanned: Partial<Record<Muscle, number>>,
 ): Array<{ muscle: Muscle; points: number; signals: LagSignal[] }> {
-  const order = FOCUSABLE as readonly Muscle[];
+  const order = placementOrder(lag.points, basePlanned);
   return [...lag.points]
     .filter(([, p]) => p >= 1)
-    .sort(
-      ([a, pa], [b, pb]) =>
-        pb - pa ||
-        (basePlanned[a] ?? 0) - (basePlanned[b] ?? 0) ||
-        (order.includes(a) ? order.indexOf(a) : order.length) -
-          (order.includes(b) ? order.indexOf(b) : order.length),
-    )
+    .sort(([a], [b]) => order(a, b))
     .map(([muscle, points]) => ({
       muscle,
       points,
       signals: lag.signals.filter((s) => s.muscle === muscle),
     }));
+}
+
+/** Placement order (§6.3): points down, then the fewest planned sets, then FOCUSABLE order. */
+export function placementOrder(
+  points: ReadonlyMap<Muscle, number>,
+  basePlanned: Partial<Record<Muscle, number>>,
+): (a: Muscle, b: Muscle) => number {
+  const order = FOCUSABLE as readonly Muscle[];
+  const at = (m: Muscle) => (order.includes(m) ? order.indexOf(m) : order.length);
+  return (a, b) =>
+    (points.get(b) ?? 0) - (points.get(a) ?? 0) ||
+    (basePlanned[a] ?? 0) - (basePlanned[b] ?? 0) ||
+    at(a) - at(b);
+}
+
+export interface FocusState {
+  muscles: Array<{ muscle: Muscle; since: string }>; // since: the Monday it entered
+}
+
+export interface FocusWeek {
+  monday: string;
+  points: ReadonlyMap<Muscle, number>;
+  basePlanned: Partial<Record<Muscle, number>>;
+  /** A scan or a comparable-site tape session dated on/after `day` and before `monday`. */
+  measuredSince: (day: string) => boolean;
+  /** No focus exercise exists for the user's equipment. */
+  excluded: ReadonlySet<Muscle>;
+}
+
+/**
+ * One Monday of the automatic mode (§6.2): a muscle leaves at 0 points after a block of at least
+ * FOCUS.minBlockWeeks with a measurement since it entered (1 point holds it), or at once when no
+ * exercise fits; muscles at 2+ points enter up to FOCUS.maxMuscles; with the list full, the best
+ * one waiting replaces the weakest (the last in placement order) when it has more points and the
+ * weakest has served its block. Pain is not an input: a sore muscle stays, it only has no exercise.
+ */
+export function chooseFocus(prev: FocusState, x: FocusWeek): FocusState {
+  const pts = (m: Muscle) => x.points.get(m) ?? 0;
+  const served = (f: { since: string }) =>
+    daysBetween(f.since, x.monday) >= FOCUS.minBlockWeeks * 7 && x.measuredSince(f.since);
+  const muscles = prev.muscles.filter(
+    (f) => !x.excluded.has(f.muscle) && !(pts(f.muscle) <= FOCUS.exitPoints && served(f)),
+  );
+  const order = placementOrder(x.points, x.basePlanned);
+  const waiting = (FOCUSABLE as readonly Muscle[])
+    .filter(
+      (m) =>
+        pts(m) >= FOCUS.enterPoints && !x.excluded.has(m) && !muscles.some((f) => f.muscle === m),
+    )
+    .sort(order);
+  while (muscles.length < FOCUS.maxMuscles && waiting.length > 0)
+    muscles.push({ muscle: waiting.shift() as Muscle, since: x.monday });
+  const best = waiting[0];
+  const weakest = [...muscles].sort((a, b) => order(a.muscle, b.muscle)).at(-1);
+  if (best && weakest && pts(best) > pts(weakest.muscle) && served(weakest))
+    muscles.splice(muscles.indexOf(weakest), 1, { muscle: best, since: x.monday });
+  return { muscles };
+}
+
+/** Every Monday from the program start to this week's, oldest first; data before each Monday only. */
+export function replayFocus(
+  mondays: readonly string[],
+  at: (monday: string) => FocusWeek,
+): FocusState {
+  return mondays.reduce<FocusState>((state, monday) => chooseFocus(state, at(monday)), {
+    muscles: [],
+  });
+}
+
+/** Focusable muscles without a single focus exercise for this equipment (pain plays no part). */
+export function focusExcluded(
+  catalog: readonly Exercise[],
+  equipment: ReadonlySet<string>,
+): Set<Muscle> {
+  return new Set(
+    FOCUSABLE.filter(
+      (m) => !catalog.some((e) => focusMatches(m)(e) && e.equipment.every((q) => equipment.has(q))),
+    ),
+  );
+}
+
+/**
+ * The week `replayFocus` reads at each Monday, from the user's whole history: only scans and tape
+ * sessions dated before that Monday count, so a later measurement never rewrites an earlier week.
+ */
+export function focusWeekAt(x: {
+  sex: Sex;
+  heightCm: number;
+  scans: readonly InBodyScan[];
+  girths: Partial<Record<Site, readonly GirthLog[]>>;
+  basePlanned: Partial<Record<Muscle, number>>;
+  excluded: ReadonlySet<Muscle>;
+}): (monday: string) => FocusWeek {
+  return (monday) => {
+    const scans = x.scans.filter((s) => scanDay(s) < monday);
+    const girths: Partial<Record<Site, readonly GirthLog[]>> = {};
+    for (const [site, logs] of Object.entries(x.girths) as Array<[Site, readonly GirthLog[]]>)
+      girths[site] = logs.filter((l) => l.day < monday);
+    const lag = lagSignals({ ...x, today: monday, scans, girths });
+    const days = [
+      ...scans.map(scanDay),
+      ...LAG_SITES.flatMap((site) => (girths[site] ?? []).map((l) => l.day)),
+    ];
+    return {
+      monday,
+      points: lag.points,
+      basePlanned: x.basePlanned,
+      measuredSince: (day) => days.some((d) => d >= day),
+      excluded: x.excluded,
+    };
+  };
+}
+
+/** 2 in the first week of a muscle's focus work or a week with a flag, else FOCUS.bonus. */
+export function focusDose(x: {
+  muscle: Muscle;
+  monday: string;
+  /** Done sessions of the FOCUS.rampLookbackDays before `monday`, with their plans and logs. */
+  recent: ReadonlyArray<{ plan: PlannedSession; logs: readonly SetLog[] }>;
+  sickWithin7: boolean; // a day marked ill in the 7 days before monday
+  hardTwoOfThree: boolean; // 2 of the last 3 done sessions felt "hard" or sRPE ≥ 9 (as deloadDue)
+  sleepMean7: number | null; // minutes, ≥ 3 nights logged, else null
+}): 2 | 4 {
+  const from = addDays(x.monday, -FOCUS.rampLookbackDays);
+  const worked = x.recent.some(({ plan, logs }) =>
+    plan.exercises.some(
+      (e) =>
+        e.itemKey.endsWith(`:focus:${x.muscle}`) &&
+        logs.some((l) => {
+          const day = localDate(new Date(l.completedAt));
+          return l.exerciseId === e.exerciseId && !l.isWarmup && day >= from && day < x.monday;
+        }),
+    ),
+  );
+  const flagged =
+    x.sickWithin7 ||
+    x.hardTwoOfThree ||
+    (x.sleepMean7 !== null && x.sleepMean7 < FOCUS.rampSleepMin);
+  return worked && !flagged ? FOCUS.bonus : FOCUS.rampBonus;
+}
+
+export interface FocusView {
+  mode: "auto" | "owner" | "off";
+  muscles: Array<{
+    muscle: Muscle;
+    source: "auto" | "owner";
+    since: string;
+    dose: 2 | 4;
+    base: number; // fractional sets/week of the plan without focus
+    target: number; // clamp(base + 4, band floor + 4, FOCUS.cap[level])
+    planned: number; // this week, focus placed (dose applied)
+    unmet: number; // whole sets short of target at full dose, 0 when met
+    points: number; // Forge's evidence now
+  }>;
+  candidates: Array<{ muscle: Muscle; points: number; signals: LagSignal[] }>; // ≥ 1 point, not applied
+  pending: Array<{ muscle: Muscle; needs: Site[] }>;
+  placements: FocusPlacement[]; // this week, every slot of the template
+}
+
+/**
+ * The input the week's base and the focus placements are built from (§7.1): the user's own
+ * equipment, exercises, catalog, level and moderate-only at the profile's minutes, with nothing
+ * of this week (deload, break, illness, easy day, stalls, pain, plyo count, sport gap, focus).
+ */
+export function neutralInput(input: BuildSessionInput, minutes: number): BuildSessionInput {
+  const { focus: _focus, shortSession: _short, ...rest } = input;
+  return {
+    ...rest,
+    minutesAvailable: minutes,
+    deloadReason: null,
+    breakDays: null,
+    afterIllness: false,
+    easy: false,
+    stallActions: new Map(),
+    plyoSessionsThisWeek: 0,
+    hoursSinceLastSport: null,
+    painFlags: new Set(),
+  };
+}
+
+const LEG_MUSCLES: readonly Muscle[] = ["quads", "hamstrings", "glutes"];
+const ANY_DAY_MUSCLES: readonly Muscle[] = ["biceps", "triceps", "calves", "abs"];
+
+/**
+ * Where the focus muscles' extra sets go this week (§7.2): into the spare minutes of the template
+ * week at the profile's minutes, the sessions with the fewest sets of the muscle first, then the
+ * most spare minutes, then template order. Each placement is the exercise buildSession picks, at
+ * 2–4 sets, within the minutes, 10 fractional sets per muscle and 22 working sets per session,
+ * and the weekly cap. A dose-2 muscle keeps its first placement at 2 sets.
+ */
+export function allocateFocus(x: {
+  input: BuildSessionInput; // neutral (§7.1)
+  focus: readonly Muscle[]; // ordered (§6.3), ≤ 3
+  dose: ReadonlyMap<Muscle, 2 | 4>;
+}): {
+  placements: FocusPlacement[];
+  rows: Array<{ muscle: Muscle; base: number; target: number; planned: number; unmet: number }>;
+} {
+  const { focus: _focus, shortSession: _short, ...input } = x.input;
+  const { level, minutesAvailable } = input;
+  const byId = new Map(input.catalog.map((e) => [e.id, e]));
+  const lookup = (id: string) => byId.get(id);
+  const slots = TEMPLATES[input.templateKey].slots;
+  const keys = slots.map((s) => s.key);
+  const week = projectWeek(input, keys);
+  // Exercises the time box dropped are still taken in buildSession, so they are never picked here.
+  const whole = projectWeek({ ...input, minutesAvailable: Number.POSITIVE_INFINITY }, keys);
+  const base = fractionalSetsFromPlans(week, lookup);
+  const volume = { ...base };
+  const sessions = week.map((plan, i) => ({
+    slot: slots[i] as (typeof slots)[number],
+    index: i,
+    items: plan.exercises.map((e) => ({ sets: e.sets, restSec: e.restSec })) as Array<{
+      sets: { length: number };
+      restSec: number;
+    }>,
+    ids: new Set([...plan.exercises, ...(whole[i]?.exercises ?? [])].map((e) => e.exerciseId)),
+    volume: fractionalSetsFromPlans([plan], lookup),
+    work: plan.exercises.filter((e) => e.role !== "plyo").reduce((n, e) => n + e.sets.length, 0),
+  }));
+  const fits = (e: Exercise) => e.equipment.every((q) => input.equipment.has(q));
+  // buildSession's pick for `${slot}:focus:${m}`: last time's exercise while usable, else the best.
+  const choose = (s: (typeof sessions)[number], m: Muscle) => {
+    const last = byId.get(input.lastExerciseForItem.get(`${s.slot.key}:focus:${m}`) ?? "");
+    if (last && fits(last) && !s.ids.has(last.id)) return last;
+    return input.catalog
+      .filter((e) => focusMatches(m)(e) && fits(e))
+      .sort(focusRank)
+      .find((e) => !s.ids.has(e.id));
+  };
+  const credits = (e: Exercise, k: number): Array<[Muscle, number]> => [
+    ...e.primary.map((m): [Muscle, number] => [m, k]),
+    ...e.secondary.map((m): [Muscle, number] => [m, k / 2]),
+  ];
+  const free = (s: (typeof sessions)[number]) => minutesAvailable - estimateMinutes(s.items);
+
+  const placed: Array<FocusPlacement & { ex: Exercise }> = [];
+  const targets = new Map<Muscle, { target: number; unmet: number }>();
+  for (const m of x.focus) {
+    const target = Math.min(
+      FOCUS.cap[level],
+      Math.max(VOLUME_BAND[level][0] + FOCUS.bonus, (base[m] ?? 0) + FOCUS.bonus),
+    );
+    let need = target - (volume[m] ?? 0);
+    const allowed = sessions.filter((s) =>
+      LEG_MUSCLES.includes(m) ? s.slot.lowerBody : ANY_DAY_MUSCLES.includes(m) || !s.slot.lowerBody,
+    );
+    const order = allowed.sort(
+      (a, b) => (a.volume[m] ?? 0) - (b.volume[m] ?? 0) || free(b) - free(a) || a.index - b.index,
+    );
+    for (const s of order) {
+      if (need < 1) break;
+      const ex = choose(s, m);
+      if (!ex) continue;
+      const ok = (k: number) =>
+        estimateMinutes([...s.items, { sets: { length: k }, restSec: restSecFor(ex) }]) <=
+          minutesAvailable &&
+        credits(ex, k).every(
+          ([mm, n]) =>
+            (s.volume[mm] ?? 0) + n <= MAX_SETS_PER_MUSCLE_PER_SESSION &&
+            (volume[mm] ?? 0) + n <= (x.focus.includes(mm) ? FOCUS.cap[level] : VOLUME_HARD_CAP),
+        ) &&
+        s.work + k <= FOCUS.sessionSets;
+      let k = Math.min(FOCUS.maxSets, Math.max(FOCUS.minSets, Math.ceil(need)));
+      while (k >= FOCUS.minSets && !ok(k)) k--;
+      if (k < FOCUS.minSets) continue;
+      s.items.push({ sets: { length: k }, restSec: restSecFor(ex) });
+      s.ids.add(ex.id);
+      s.work += k;
+      for (const [mm, n] of credits(ex, k)) {
+        s.volume[mm] = (s.volume[mm] ?? 0) + n;
+        volume[mm] = (volume[mm] ?? 0) + n;
+      }
+      placed.push({ slotKey: s.slot.key, muscle: m, sets: k, ex });
+      need -= k;
+    }
+    targets.set(m, { target, unmet: need >= 1 ? Math.ceil(need) : 0 });
+  }
+
+  // The dose (§7.1): a dose-2 muscle keeps its first placement only, at FOCUS.rampBonus sets.
+  const kept = placed.flatMap((p) => {
+    if (x.dose.get(p.muscle) !== FOCUS.rampBonus) return [p];
+    const first = placed.find((q) => q.muscle === p.muscle);
+    return first === p ? [{ ...p, sets: Math.min(p.sets, FOCUS.rampBonus) }] : [];
+  });
+  const planned = { ...base };
+  for (const p of kept)
+    for (const [mm, n] of credits(p.ex, p.sets)) planned[mm] = (planned[mm] ?? 0) + n;
+  return {
+    placements: kept.map(({ slotKey, muscle, sets }) => ({ slotKey, muscle, sets })),
+    rows: x.focus.map((muscle) => ({
+      muscle,
+      base: base[muscle] ?? 0,
+      target: targets.get(muscle)?.target ?? 0,
+      planned: planned[muscle] ?? 0,
+      unmet: targets.get(muscle)?.unmet ?? 0,
+    })),
+  };
 }

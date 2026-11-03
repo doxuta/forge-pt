@@ -493,6 +493,12 @@ export const ANSUR_FORGE = forge(
   "normal gaps between sites and the ankle estimate, Forge's own analysis of public US Army measurements (ANSUR II, 4,082 men)",
 );
 
+export const MAEO_2023: Source = {
+  citation: "Maeo S et al. 2023, Eur J Sport Sci",
+  pmid: "35819335",
+  strength: "moderate",
+};
+
 const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "calibration.first_set": {
     titleVi: "Thử tạ để tìm mức hợp",
@@ -1682,6 +1688,90 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "For a fair comparison, scan in the morning before 10, before eating or training, after using the toilet, on the same device, about 12 weeks apart. " +
       "An InBody result never changes calories or sets by itself: Forge uses your weight, tape and strength for that.",
     sources: [BOSHNJAKU_2021, MCLESTER_2020, TINSLEY_2017, INBODY_270],
+  },
+  "focus.extra": {
+    titleVi: "Thêm hiệp cho nhóm ưu tiên",
+    bodyVi:
+      "Bài này được thêm vì {muscle} đang là nhóm ưu tiên của bạn. " +
+      "Tuần này {muscle} có {sets} hiệp, mục tiêu là {target} hiệp mỗi tuần. " +
+      "Hiệp thêm chỉ nằm trong phần thời gian còn trống của buổi; các nhóm cơ khác giữ nguyên số hiệp. " +
+      "Tuần đầu chỉ thêm khoảng 2 hiệp, tuần sau mới thêm đủ, để cơ quen dần. " +
+      "Tập nhiều hiệp hơn thường giúp cơ to hơn, nhưng mỗi hiệp thêm giúp ít hơn hiệp trước.",
+    detailVi:
+      "Mục tiêu của nhóm ưu tiên là số hiệp đang có cộng 4, ít nhất 14 và nhiều nhất 20 hiệp mỗi tuần (người tập lâu năm: 16 đến 25). " +
+      "Một buổi không quá 10 hiệp cho một nhóm cơ và không quá 22 hiệp tất cả. " +
+      "Bài thêm là bài một khớp, ưu tiên bài kéo giãn cơ khi hạ tạ, như duỗi tay sau qua đầu. " +
+      "Khi bạn ốm trong 7 ngày qua, ngủ dưới 6 tiếng hoặc mấy buổi gần đây rất mệt, Forge chỉ thêm 2 hiệp. " +
+      "Buổi ngắn bạn tự chọn thì không thêm bài, nhưng bài có sẵn của nhóm ưu tiên vẫn được giữ ít nhất 1 hiệp.",
+    titleEn: "Extra sets for a priority muscle",
+    bodyEn:
+      "This exercise was added because your {muscle} is a priority right now. " +
+      "This week your {muscle} gets {sets} sets, against a goal of {target} sets a week. " +
+      "Extra sets only go into the spare time in a workout; every other muscle keeps its sets. " +
+      "The first week adds only about 2 sets and the next week adds the rest, so the muscle gets used to it. " +
+      "More sets usually mean more growth, but each extra set adds less than the one before.",
+    detailEn:
+      "A priority muscle's goal is its current sets plus 4, at least 14 and at most 20 sets a week (long-time lifters: 16 to 25). " +
+      "One workout gives a muscle no more than 10 sets and no more than 22 sets in all. " +
+      "The extra exercise works one joint and favors a stretch at the bottom, like an overhead triceps extension. " +
+      "If you were ill in the last 7 days, slept under 6 hours or recent workouts felt very hard, Forge adds only 2 sets. " +
+      "A short workout you choose adds no exercise, but the priority muscle's usual exercise keeps at least 1 set.",
+    sources: [
+      PELLAND,
+      CURRIER_2026,
+      MAEO_2023,
+      forge(
+        "nhóm ưu tiên: số hiệp đang có cộng 4, trong khoảng 14 đến 20 mỗi tuần (16 đến 25 với người tập lâu năm); tuần đầu cộng 2; tối đa 10 hiệp mỗi nhóm và 22 hiệp mỗi buổi",
+        "priority muscle: current sets plus 4, within 14 to 20 a week (16 to 25 for long-time lifters); plus 2 in the first week; at most 10 sets per muscle and 22 sets per workout",
+      ),
+    ],
+  },
+  "focus.no_time": {
+    titleVi: "Chưa đủ thời gian cho nhóm ưu tiên",
+    bodyVi:
+      "Các buổi tuần này đã kín thời gian, nên nhóm ưu tiên chưa được thêm đủ hiệp. " +
+      "{muscle} còn thiếu {sets} hiệp so với mục tiêu. " +
+      "Forge không bớt hiệp của nhóm cơ khác để lấy chỗ. " +
+      "Muốn đủ, chọn buổi dài hơn trong Cài đặt.",
+    titleEn: "Not enough time for a priority muscle",
+    bodyEn:
+      "This week's workouts are full, so the priority muscle didn't get all its extra sets. " +
+      "Your {muscle} is {sets} sets short of its goal. " +
+      "Forge doesn't take sets from other muscles to make room. " +
+      "To get the full amount, pick longer workouts in Settings.",
+    sources: [
+      forge(
+        "không bớt hiệp của nhóm khác để lấy chỗ cho nhóm ưu tiên",
+        "never take sets from other muscles to make room for a priority muscle",
+      ),
+    ],
+  },
+  "focus.choose": {
+    titleVi: "Forge chọn nhóm ưu tiên thế nào",
+    bodyVi:
+      "Nhóm ưu tiên là nhóm cơ đang kém hơn phần còn lại của cơ thể bạn, nên được thêm hiệp. " +
+      "Forge xét hai nguồn: số đo thước dây so với khung xương, và phần cơ tay, chân trên máy InBody. " +
+      "Máy InBody một mình không đủ để thêm hiệp, vì số của từng vùng lệch nhiều và đổi theo giờ đo. " +
+      "Một nhóm được ưu tiên khi thước dây cho thấy rõ nhóm đó kém, hoặc khi cả thước dây và InBody cùng cho thấy. " +
+      "Bạn cũng có thể tự chọn tối đa 3 nhóm; khi đó Forge làm theo lựa chọn của bạn. " +
+      "Nhóm Forge tự chọn được giữ ít nhất 4 tuần và chỉ thôi ưu tiên khi số đo mới cho thấy đã bắt kịp.",
+    titleEn: "How Forge picks priority muscles",
+    bodyEn:
+      "A priority muscle is one that lags the rest of your body, so it gets extra sets. " +
+      "Forge looks at two sources: your tape measurements against your frame, and arm and leg muscle on the InBody scale. " +
+      "The InBody scale alone isn't enough to add sets, because its per-part numbers vary a lot and change with the time of day. " +
+      "A muscle becomes a priority when the tape clearly shows it lagging, or when the tape and the InBody both point to it. " +
+      "You can also pick up to 3 muscles yourself; Forge then follows your choice. " +
+      "A muscle Forge picks stays a priority for at least 4 weeks and only stops when new measurements show it has caught up.",
+    sources: [
+      SCHOENFELD_2020_BIA,
+      LING_2011,
+      ANSUR_FORGE,
+      forge(
+        "cần 2 điểm để vào ưu tiên: thước dây rõ 2, thước dây có thể 1, InBody 1; tối đa 3 nhóm; giữ ít nhất 4 tuần",
+        "2 points to become a priority: clear tape 2, possible tape 1, InBody 1; at most 3 muscles; kept at least 4 weeks",
+      ),
+    ],
   },
 };
 

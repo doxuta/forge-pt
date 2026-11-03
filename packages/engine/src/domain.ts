@@ -96,6 +96,9 @@ export const ALL_RULE_IDS = [
   "body.balance",
   "body.muscle_mass",
   "body.scan_change",
+  "focus.extra",
+  "focus.no_time",
+  "focus.choose",
 ] as const;
 
 export type RuleId = (typeof ALL_RULE_IDS)[number];

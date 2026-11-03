@@ -164,6 +164,7 @@ export const FOCUS = {
   exitPoints: 0,
   minBlockWeeks: 4,
   rampLookbackDays: 14,
+  rampSleepMin: 360, // a 7-night sleep mean under 6 h keeps the first-week dose (training-16)
   scanMaxAgeDays: 120,
   tapeMaxAgeDays: 35,
   // The tape gate of §5.3, not ENERGY.leanWhtr (0.5, the fat-high line of the progress verdict).

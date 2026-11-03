@@ -114,5 +114,17 @@ describe("week", () => {
     expect(rows.slice(0, 12).map((r) => r.muscle)).toEqual([...MAJOR_MUSCLES, ...MINOR_MUSCLES]);
     expect(rows[12]).toMatchObject({ muscle: "front_delts", min: null, max: null });
     expect(rows).toHaveLength(13);
+    expect(row("chest")).not.toHaveProperty("focus");
+    const focused = weekVolume({
+      logs,
+      plans: [plan([bench.id, 2])],
+      byId,
+      from,
+      to,
+      level: "intermediate",
+      focus: [{ muscle: "chest", target: 14 }],
+    });
+    expect(focused.find((r) => r.muscle === "chest")?.focus).toEqual({ target: 14 });
+    expect(focused.find((r) => r.muscle === "triceps")).not.toHaveProperty("focus");
   });
 });
