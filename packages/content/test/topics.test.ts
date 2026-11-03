@@ -1,6 +1,15 @@
 import { ALL_RULE_IDS } from "@forge/engine";
 import { expect, it } from "vitest";
-import { CARDS, explainTopic, HABIT_TOPICS, READ_MORE, TOPIC_CARDS } from "../src/index.ts";
+import {
+  CARDS,
+  explainTopic,
+  HABIT_TOPICS,
+  NUTRITION_TOPICS,
+  READ_MORE,
+  TECHNIQUE_TOPICS,
+  TOPIC_CARDS,
+  TRAINING_TOPICS,
+} from "../src/index.ts";
 
 it("keeps every topic card well-formed and linked from real rules", () => {
   const ids = TOPIC_CARDS.map((t) => t.topicId);
@@ -39,9 +48,16 @@ it("ships the 12 habit, reminder and AI topics", () => {
   expect(HABIT_TOPICS).toHaveLength(12);
 });
 
-it("has 109 cards in the library, at least 100 of them with a literature source", () => {
+it("keeps the library under 150 cards, at least 100 of them with a literature source", () => {
+  // The rule cards and the four library files; each screen adds its own cards (topics/from-*.ts).
+  const core =
+    CARDS.length +
+    HABIT_TOPICS.length +
+    TECHNIQUE_TOPICS.length +
+    TRAINING_TOPICS.length +
+    NUTRITION_TOPICS.length;
+  expect(core).toBe(109); // + readiness.easy
   const n = CARDS.length + TOPIC_CARDS.length;
-  expect(n).toBe(109); // + readiness.easy
   expect(n).toBeLessThanOrEqual(150);
   // A Forge-policy card (forge(), strength "heuristic") does not count toward the 100 (spec §8.6).
   const sourced = [...CARDS.map((c) => c.sources), ...TOPIC_CARDS.map((t) => t.sources)].filter(

@@ -79,6 +79,20 @@ describe("body copy", () => {
     expect(jumpText("waist", { day: null, cm: 90 }, false)).toContain("số đo lúc bắt đầu");
   });
 
+  it("writes dates the way the screen's language does", () => {
+    // Vietnamese by default ("30/12"); a screen in English hands in its own day ("Dec 30").
+    expect(girthDetail(READINGS[3]!, false)).toContain("từ 30/12");
+    const say = {
+      t: (vi: string, vars?: Record<string, string | number>) =>
+        vi.replace(/\{(\w+)\}/g, (_, k: string) => String(vars?.[k])),
+      num: String,
+      day: () => "Dec 30",
+    };
+    expect(girthDetail(READINGS[3]!, false, say)).toContain("Dec 30");
+    expect(girthDetail(READINGS[4]!, false, say)).toContain("Dec 30");
+    expect(jumpText("arm", { day: "2026-12-01", cm: 33 }, true, say)).toContain("Dec 30");
+  });
+
   it("says what to type, when to measure again and how often", () => {
     expect(rangeText("arm")).toBe("Nhập Bắp tay (gồng) từ 15 đến 70 cm, ví dụ 33,5.");
     expect(repeatText("chest", [90, 91.2])).toBe(

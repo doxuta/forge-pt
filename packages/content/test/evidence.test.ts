@@ -405,3 +405,49 @@ it("PAIN: explains long-standing pain from Smith 2017 and marks the 24-hour rule
   expect(skip).toMatch(/đau mới/u);
   expect(skip).toMatch(/bác sĩ|vật lý trị liệu/u);
 });
+
+const sentencesOf = (t: string) => t.split(/(?<=[.!?])\s+/).filter(Boolean);
+const placeholders = (s: string) =>
+  [...s.matchAll(/\{(\w+)\}/g)]
+    .map((m) => m[1])
+    .sort()
+    .join(",");
+
+it("writes each English card sentence for sentence, with the same params in each", () => {
+  // explain drops a sentence whose param is missing: both languages must drop the same ones.
+  for (const c of CARDS)
+    for (const [vi, en] of [
+      [c.bodyVi, c.bodyEn ?? ""],
+      [c.detailVi ?? "", c.detailEn ?? ""],
+    ] as const)
+      expect(sentencesOf(en).map(placeholders), c.ruleId).toEqual(
+        sentencesOf(vi).map(placeholders),
+      );
+});
+
+/** Counts a producer never sends as 1: a new top of the rep range, a break (14 days or more), the
+ * activity multiplier (at least 1,4), a weekly adjustment's weigh-ins (at least 8), the 8-week band. */
+const NEVER_ONE: Record<string, Record<string, number>> = {
+  "progression.reps_first": { reps: 13 },
+  "break.return": { days: 14 },
+  "energy.maintenance": { pal: 1.4 },
+  "checkin.weekly_adjust": { points: 8 },
+  "progress.weight_band": { weeks: 8 },
+};
+
+it("needs no English plural after a count that can be 1", () => {
+  // fill() has no one|many forms: "1 reps", "1 times" and "1 hours" must not happen.
+  const found = CARDS.flatMap((c) => {
+    const params = {
+      ...Object.fromEntries(
+        [...`${c.bodyEn} ${c.detailEn ?? ""}`.matchAll(/\{(\w+)\}/g)].map((m) => [m[1], 1]),
+      ),
+      ...NEVER_ONE[c.ruleId],
+    };
+    const { bodyEn, detailEn } = explain({ ruleId: c.ruleId, params });
+    return sentencesOf(`${bodyEn} ${detailEn}`)
+      .filter((s) => /\b1 (?!was\b)[A-Za-z-]+s\b/.test(s))
+      .map((s) => `${c.ruleId}: ${s}`);
+  });
+  expect(found).toEqual([]);
+});

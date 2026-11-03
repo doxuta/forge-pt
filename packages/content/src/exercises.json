@@ -2,7 +2,7 @@
   {
     "id": "barbell-back-squat",
     "nameVi": "Squat thanh đòn sau lưng",
-    "nameEn": "Barbell Squat",
+    "nameEn": "Barbell Back Squat",
     "upstreamId": "Barbell_Squat",
     "pattern": "squat",
     "primary": ["quads", "glutes"],
@@ -80,7 +80,7 @@
   {
     "id": "front-squat",
     "nameVi": "Squat thanh đòn trước ngực",
-    "nameEn": "Front Barbell Squat",
+    "nameEn": "Barbell Front Squat",
     "upstreamId": "Front_Barbell_Squat",
     "pattern": "squat",
     "primary": ["quads", "glutes"],
@@ -130,7 +130,7 @@
   {
     "id": "goblet-squat",
     "nameVi": "Goblet squat tạ đơn",
-    "nameEn": "Goblet Squat",
+    "nameEn": "Dumbbell Goblet Squat",
     "upstreamId": "Goblet_Squat",
     "pattern": "squat",
     "primary": ["quads", "glutes"],
@@ -204,7 +204,7 @@
   {
     "id": "romanian-deadlift",
     "nameVi": "Deadlift Romania (RDL) thanh đòn",
-    "nameEn": "Romanian Deadlift",
+    "nameEn": "Barbell Romanian Deadlift",
     "upstreamId": "Romanian_Deadlift",
     "pattern": "hinge",
     "primary": ["hamstrings", "glutes"],
@@ -306,7 +306,7 @@
   {
     "id": "cable-pull-through",
     "nameVi": "Kéo cáp qua háng",
-    "nameEn": "Pull Through",
+    "nameEn": "Cable Pull-Through",
     "upstreamId": "Pull_Through",
     "pattern": "hinge",
     "primary": ["glutes"],
@@ -379,7 +379,7 @@
   {
     "id": "good-morning",
     "nameVi": "Good morning thanh đòn",
-    "nameEn": "Good Morning",
+    "nameEn": "Barbell Good Morning",
     "upstreamId": "Good_Morning",
     "pattern": "hinge",
     "primary": ["hamstrings"],
@@ -453,7 +453,7 @@
   {
     "id": "single-leg-glute-bridge",
     "nameVi": "Cầu mông một chân",
-    "nameEn": "Single Leg Glute Bridge",
+    "nameEn": "Single-Leg Glute Bridge",
     "upstreamId": "Single_Leg_Glute_Bridge",
     "pattern": "hinge",
     "primary": ["glutes"],
@@ -528,7 +528,7 @@
   {
     "id": "dumbbell-reverse-lunge",
     "nameVi": "Lunge lùi tạ đơn",
-    "nameEn": "Dumbbell Rear Lunge",
+    "nameEn": "Dumbbell Reverse Lunge",
     "upstreamId": "Dumbbell_Rear_Lunge",
     "pattern": "lunge",
     "primary": ["quads", "glutes"],
@@ -553,7 +553,7 @@
   {
     "id": "dumbbell-step-up",
     "nameVi": "Bước lên ghế tạ đơn",
-    "nameEn": "Dumbbell Step Ups",
+    "nameEn": "Dumbbell Step-Up",
     "upstreamId": "Dumbbell_Step_Ups",
     "pattern": "lunge",
     "primary": ["quads", "glutes"],
@@ -676,7 +676,7 @@
   {
     "id": "barbell-bench-press",
     "nameVi": "Đẩy ngực thanh đòn ghế phẳng",
-    "nameEn": "Barbell Bench Press - Medium Grip",
+    "nameEn": "Barbell Bench Press",
     "upstreamId": "Barbell_Bench_Press_-_Medium_Grip",
     "pattern": "horizontal_push",
     "primary": ["chest"],
@@ -728,7 +728,7 @@
   {
     "id": "chest-press-machine",
     "nameVi": "Đẩy ngực máy",
-    "nameEn": "Machine Bench Press",
+    "nameEn": "Machine Chest Press",
     "upstreamId": "Machine_Bench_Press",
     "pattern": "horizontal_push",
     "primary": ["chest"],
@@ -754,7 +754,7 @@
   {
     "id": "incline-barbell-bench-press",
     "nameVi": "Đẩy ngực thanh đòn ghế dốc",
-    "nameEn": "Barbell Incline Bench Press - Medium Grip",
+    "nameEn": "Incline Barbell Bench Press",
     "upstreamId": "Barbell_Incline_Bench_Press_-_Medium_Grip",
     "pattern": "horizontal_push",
     "primary": ["chest"],
@@ -830,7 +830,7 @@
   {
     "id": "smith-machine-incline-press",
     "nameVi": "Đẩy ngực máy Smith ghế dốc",
-    "nameEn": "Smith Machine Incline Bench Press",
+    "nameEn": "Smith Machine Incline Press",
     "upstreamId": "Smith_Machine_Incline_Bench_Press",
     "pattern": "horizontal_push",
     "primary": ["chest"],
@@ -855,7 +855,7 @@
   {
     "id": "cable-chest-press",
     "nameVi": "Đẩy ngực cáp đứng",
-    "nameEn": "Cable Chest Press",
+    "nameEn": "Standing Cable Chest Press",
     "upstreamId": "Cable_Chest_Press",
     "pattern": "horizontal_push",
     "primary": ["chest"],
@@ -880,7 +880,7 @@
   {
     "id": "chest-dip",
     "nameVi": "Dip ngực xà kép",
-    "nameEn": "Dips - Chest Version",
+    "nameEn": "Chest Dip",
     "upstreamId": "Dips_-_Chest_Version",
     "pattern": "horizontal_push",
     "primary": ["chest"],
@@ -905,7 +905,7 @@
   {
     "id": "push-up",
     "nameVi": "Hít đất",
-    "nameEn": "Pushups",
+    "nameEn": "Push-Up",
     "upstreamId": "Pushups",
     "pattern": "horizontal_push",
     "primary": ["chest"],
@@ -931,7 +931,7 @@
   {
     "id": "feet-elevated-push-up",
     "nameVi": "Hít đất kê chân cao",
-    "nameEn": "Push-Ups With Feet Elevated",
+    "nameEn": "Feet-Elevated Push-Up",
     "upstreamId": "Push-Ups_With_Feet_Elevated",
     "pattern": "horizontal_push",
     "primary": ["chest"],
@@ -956,7 +956,7 @@
   {
     "id": "overhead-press",
     "nameVi": "Đẩy vai thanh đòn đứng",
-    "nameEn": "Standing Military Press",
+    "nameEn": "Barbell Overhead Press",
     "upstreamId": "Standing_Military_Press",
     "pattern": "vertical_push",
     "primary": ["front_delts"],
@@ -982,7 +982,7 @@
   {
     "id": "seated-dumbbell-shoulder-press",
     "nameVi": "Đẩy vai tạ đơn ngồi",
-    "nameEn": "Seated Dumbbell Press",
+    "nameEn": "Seated Dumbbell Shoulder Press",
     "upstreamId": "Seated_Dumbbell_Press",
     "pattern": "vertical_push",
     "primary": ["front_delts"],
@@ -1007,7 +1007,7 @@
   {
     "id": "shoulder-press-machine",
     "nameVi": "Đẩy vai máy",
-    "nameEn": "Machine Shoulder (Military) Press",
+    "nameEn": "Machine Shoulder Press",
     "upstreamId": "Machine_Shoulder_Military_Press",
     "pattern": "vertical_push",
     "primary": ["front_delts"],
@@ -1032,7 +1032,7 @@
   {
     "id": "standing-dumbbell-shoulder-press",
     "nameVi": "Đẩy vai tạ đơn đứng",
-    "nameEn": "Standing Dumbbell Press",
+    "nameEn": "Standing Dumbbell Shoulder Press",
     "upstreamId": "Standing_Dumbbell_Press",
     "pattern": "vertical_push",
     "primary": ["front_delts"],
@@ -1057,7 +1057,7 @@
   {
     "id": "smith-machine-shoulder-press",
     "nameVi": "Đẩy vai máy Smith",
-    "nameEn": "Smith Machine Overhead Shoulder Press",
+    "nameEn": "Smith Machine Shoulder Press",
     "upstreamId": "Smith_Machine_Overhead_Shoulder_Press",
     "pattern": "vertical_push",
     "primary": ["front_delts"],
@@ -1082,7 +1082,7 @@
   {
     "id": "arnold-press",
     "nameVi": "Đẩy vai Arnold",
-    "nameEn": "Arnold Dumbbell Press",
+    "nameEn": "Arnold Press",
     "upstreamId": "Arnold_Dumbbell_Press",
     "pattern": "vertical_push",
     "primary": ["front_delts"],
@@ -1155,7 +1155,7 @@
   {
     "id": "barbell-row",
     "nameVi": "Kéo thanh đòn gập người",
-    "nameEn": "Bent Over Barbell Row",
+    "nameEn": "Barbell Bent-Over Row",
     "upstreamId": "Bent_Over_Barbell_Row",
     "pattern": "horizontal_pull",
     "primary": ["upper_back", "lats"],
@@ -1181,7 +1181,7 @@
   {
     "id": "seated-cable-row",
     "nameVi": "Kéo cáp ngồi",
-    "nameEn": "Seated Cable Rows",
+    "nameEn": "Seated Cable Row",
     "upstreamId": "Seated_Cable_Rows",
     "pattern": "horizontal_pull",
     "primary": ["upper_back", "lats"],
@@ -1231,7 +1231,7 @@
   {
     "id": "chest-supported-dumbbell-row",
     "nameVi": "Kéo tạ đơn nằm sấp ghế dốc",
-    "nameEn": "Dumbbell Incline Row",
+    "nameEn": "Chest-Supported Dumbbell Row",
     "upstreamId": "Dumbbell_Incline_Row",
     "pattern": "horizontal_pull",
     "primary": ["upper_back", "lats"],
@@ -1256,7 +1256,7 @@
   {
     "id": "single-arm-cable-row",
     "nameVi": "Kéo cáp một tay",
-    "nameEn": "Seated One-arm Cable Pulley Rows",
+    "nameEn": "Single-Arm Seated Cable Row",
     "upstreamId": "Seated_One-arm_Cable_Pulley_Rows",
     "pattern": "horizontal_pull",
     "primary": ["upper_back", "lats"],
@@ -1281,7 +1281,7 @@
   {
     "id": "bent-over-dumbbell-row",
     "nameVi": "Kéo hai tạ đơn gập người",
-    "nameEn": "Bent Over Two-Dumbbell Row",
+    "nameEn": "Bent-Over Dumbbell Row",
     "upstreamId": "Bent_Over_Two-Dumbbell_Row",
     "pattern": "horizontal_pull",
     "primary": ["upper_back", "lats"],
@@ -1306,7 +1306,7 @@
   {
     "id": "smith-machine-row",
     "nameVi": "Kéo máy Smith gập người",
-    "nameEn": "Smith Machine Bent Over Row",
+    "nameEn": "Smith Machine Bent-Over Row",
     "upstreamId": "Smith_Machine_Bent_Over_Row",
     "pattern": "horizontal_pull",
     "primary": ["upper_back", "lats"],
@@ -1381,7 +1381,7 @@
   {
     "id": "lat-pulldown",
     "nameVi": "Kéo xô máy",
-    "nameEn": "Wide-Grip Lat Pulldown",
+    "nameEn": "Lat Pulldown",
     "upstreamId": "Wide-Grip_Lat_Pulldown",
     "pattern": "vertical_pull",
     "primary": ["lats"],
@@ -1407,7 +1407,7 @@
   {
     "id": "close-grip-lat-pulldown",
     "nameVi": "Kéo xô tay hẹp",
-    "nameEn": "V-Bar Pulldown",
+    "nameEn": "Close-Grip Lat Pulldown",
     "upstreamId": "V-Bar_Pulldown",
     "pattern": "vertical_pull",
     "primary": ["lats"],
@@ -1432,7 +1432,7 @@
   {
     "id": "pull-up",
     "nameVi": "Hít xà đơn",
-    "nameEn": "Pullups",
+    "nameEn": "Pull-Up",
     "upstreamId": "Pullups",
     "pattern": "vertical_pull",
     "primary": ["lats"],
@@ -1479,7 +1479,7 @@
   {
     "id": "single-arm-lat-pulldown",
     "nameVi": "Kéo xô cáp một tay",
-    "nameEn": "One Arm Lat Pulldown",
+    "nameEn": "Single-Arm Lat Pulldown",
     "upstreamId": "One_Arm_Lat_Pulldown",
     "pattern": "vertical_pull",
     "primary": ["lats"],
@@ -1504,7 +1504,7 @@
   {
     "id": "underhand-lat-pulldown",
     "nameVi": "Kéo xô tay ngửa",
-    "nameEn": "Underhand Cable Pulldowns",
+    "nameEn": "Underhand Lat Pulldown",
     "upstreamId": "Underhand_Cable_Pulldowns",
     "pattern": "vertical_pull",
     "primary": ["lats"],
@@ -1529,7 +1529,7 @@
   {
     "id": "pec-deck",
     "nameVi": "Ép ngực máy",
-    "nameEn": "Butterfly",
+    "nameEn": "Pec Deck Fly",
     "upstreamId": "Butterfly",
     "pattern": "isolation",
     "primary": ["chest"],
@@ -1580,7 +1580,7 @@
   {
     "id": "dumbbell-fly",
     "nameVi": "Bay ngực tạ đơn ghế phẳng",
-    "nameEn": "Dumbbell Flyes",
+    "nameEn": "Dumbbell Fly",
     "upstreamId": "Dumbbell_Flyes",
     "pattern": "isolation",
     "primary": ["chest"],
@@ -1605,7 +1605,7 @@
   {
     "id": "incline-dumbbell-fly",
     "nameVi": "Bay ngực tạ đơn ghế dốc",
-    "nameEn": "Incline Dumbbell Flyes",
+    "nameEn": "Incline Dumbbell Fly",
     "upstreamId": "Incline_Dumbbell_Flyes",
     "pattern": "isolation",
     "primary": ["chest"],
@@ -1630,7 +1630,7 @@
   {
     "id": "dumbbell-lateral-raise",
     "nameVi": "Nâng tạ đơn sang ngang",
-    "nameEn": "Side Lateral Raise",
+    "nameEn": "Dumbbell Lateral Raise",
     "upstreamId": "Side_Lateral_Raise",
     "pattern": "isolation",
     "primary": ["side_delts"],
@@ -1680,7 +1680,7 @@
   {
     "id": "seated-dumbbell-lateral-raise",
     "nameVi": "Nâng tạ đơn sang ngang ngồi",
-    "nameEn": "Seated Side Lateral Raise",
+    "nameEn": "Seated Dumbbell Lateral Raise",
     "upstreamId": "Seated_Side_Lateral_Raise",
     "pattern": "isolation",
     "primary": ["side_delts"],
@@ -1705,7 +1705,7 @@
   {
     "id": "reverse-pec-deck",
     "nameVi": "Bay vai sau máy",
-    "nameEn": "Reverse Machine Flyes",
+    "nameEn": "Reverse Pec Deck",
     "upstreamId": "Reverse_Machine_Flyes",
     "pattern": "isolation",
     "primary": ["rear_delts"],
@@ -1755,7 +1755,7 @@
   {
     "id": "dumbbell-reverse-fly",
     "nameVi": "Bay vai sau tạ đơn gập người",
-    "nameEn": "Reverse Flyes",
+    "nameEn": "Bent-Over Dumbbell Reverse Fly",
     "upstreamId": "Reverse_Flyes",
     "pattern": "isolation",
     "primary": ["rear_delts"],
@@ -1805,7 +1805,7 @@
   {
     "id": "dumbbell-curl",
     "nameVi": "Cuốn tay trước tạ đơn",
-    "nameEn": "Dumbbell Bicep Curl",
+    "nameEn": "Dumbbell Curl",
     "upstreamId": "Dumbbell_Bicep_Curl",
     "pattern": "isolation",
     "primary": ["biceps"],
@@ -1880,7 +1880,7 @@
   {
     "id": "hammer-curl",
     "nameVi": "Cuốn tạ búa",
-    "nameEn": "Hammer Curls",
+    "nameEn": "Dumbbell Hammer Curl",
     "upstreamId": "Hammer_Curls",
     "pattern": "isolation",
     "primary": ["biceps"],
@@ -1954,7 +1954,7 @@
   {
     "id": "concentration-curl",
     "nameVi": "Cuốn tạ đơn tập trung",
-    "nameEn": "Concentration Curls",
+    "nameEn": "Concentration Curl",
     "upstreamId": "Concentration_Curls",
     "pattern": "isolation",
     "primary": ["biceps"],
@@ -1979,7 +1979,7 @@
   {
     "id": "cable-hammer-curl",
     "nameVi": "Cuốn búa với cáp dây thừng",
-    "nameEn": "Cable Hammer Curls - Rope Attachment",
+    "nameEn": "Cable Rope Hammer Curl",
     "upstreamId": "Cable_Hammer_Curls_-_Rope_Attachment",
     "pattern": "isolation",
     "primary": ["biceps"],
@@ -2004,7 +2004,7 @@
   {
     "id": "cable-triceps-pushdown",
     "nameVi": "Đè cáp tay sau (pushdown)",
-    "nameEn": "Triceps Pushdown",
+    "nameEn": "Cable Triceps Pushdown",
     "upstreamId": "Triceps_Pushdown",
     "pattern": "isolation",
     "primary": ["triceps"],
@@ -2029,7 +2029,7 @@
   {
     "id": "overhead-cable-triceps-extension",
     "nameVi": "Duỗi tay sau qua đầu với cáp",
-    "nameEn": "Cable Rope Overhead Triceps Extension",
+    "nameEn": "Overhead Cable Triceps Extension",
     "upstreamId": "Cable_Rope_Overhead_Triceps_Extension",
     "pattern": "isolation",
     "primary": ["triceps"],
@@ -2054,7 +2054,7 @@
   {
     "id": "dumbbell-overhead-triceps-extension",
     "nameVi": "Duỗi tay sau qua đầu với tạ đơn",
-    "nameEn": "Standing Dumbbell Triceps Extension",
+    "nameEn": "Dumbbell Overhead Triceps Extension",
     "upstreamId": "Standing_Dumbbell_Triceps_Extension",
     "pattern": "isolation",
     "primary": ["triceps"],
@@ -2079,7 +2079,7 @@
   {
     "id": "ez-bar-skull-crusher",
     "nameVi": "Nằm duỗi tay sau thanh EZ (skull crusher)",
-    "nameEn": "EZ-Bar Skullcrusher",
+    "nameEn": "EZ-Bar Skull Crusher",
     "upstreamId": "EZ-Bar_Skullcrusher",
     "pattern": "isolation",
     "primary": ["triceps"],
@@ -2104,7 +2104,7 @@
   {
     "id": "dumbbell-skull-crusher",
     "nameVi": "Nằm duỗi tay sau tạ đơn",
-    "nameEn": "Lying Dumbbell Tricep Extension",
+    "nameEn": "Dumbbell Skull Crusher",
     "upstreamId": "Lying_Dumbbell_Tricep_Extension",
     "pattern": "isolation",
     "primary": ["triceps"],
@@ -2129,7 +2129,7 @@
   {
     "id": "leg-extension",
     "nameVi": "Đá đùi máy",
-    "nameEn": "Leg Extensions",
+    "nameEn": "Leg Extension",
     "upstreamId": "Leg_Extensions",
     "pattern": "isolation",
     "primary": ["quads"],
@@ -2179,7 +2179,7 @@
   {
     "id": "lying-leg-curl",
     "nameVi": "Móc đùi sau máy nằm",
-    "nameEn": "Lying Leg Curls",
+    "nameEn": "Lying Leg Curl",
     "upstreamId": "Lying_Leg_Curls",
     "pattern": "isolation",
     "primary": ["hamstrings"],
@@ -2200,7 +2200,7 @@
   {
     "id": "cable-glute-kickback",
     "nameVi": "Đá chân sau với cáp",
-    "nameEn": "One-Legged Cable Kickback",
+    "nameEn": "Cable Glute Kickback",
     "upstreamId": "One-Legged_Cable_Kickback",
     "pattern": "isolation",
     "primary": ["glutes"],
@@ -2250,7 +2250,7 @@
   {
     "id": "standing-calf-raise",
     "nameVi": "Nhón bắp chân đứng máy",
-    "nameEn": "Standing Calf Raises",
+    "nameEn": "Standing Calf Raise",
     "upstreamId": "Standing_Calf_Raises",
     "pattern": "isolation",
     "primary": ["calves"],
@@ -2275,7 +2275,7 @@
   {
     "id": "leg-press-calf-raise",
     "nameVi": "Nhón bắp chân trên máy đạp đùi",
-    "nameEn": "Calf Press On The Leg Press Machine",
+    "nameEn": "Leg Press Calf Raise",
     "upstreamId": "Calf_Press_On_The_Leg_Press_Machine",
     "pattern": "isolation",
     "primary": ["calves"],
@@ -2374,7 +2374,7 @@
   {
     "id": "straight-arm-pulldown",
     "nameVi": "Kéo cáp tay thẳng",
-    "nameEn": "Straight-Arm Pulldown",
+    "nameEn": "Straight-Arm Cable Pulldown",
     "upstreamId": "Straight-Arm_Pulldown",
     "pattern": "isolation",
     "primary": ["lats"],
@@ -2399,7 +2399,7 @@
   {
     "id": "dumbbell-pullover",
     "nameVi": "Pullover tạ đơn",
-    "nameEn": "Straight-Arm Dumbbell Pullover",
+    "nameEn": "Dumbbell Pullover",
     "upstreamId": "Straight-Arm_Dumbbell_Pullover",
     "pattern": "isolation",
     "primary": ["lats"],
@@ -2474,7 +2474,7 @@
   {
     "id": "dumbbell-wrist-curl",
     "nameVi": "Cuốn cổ tay tạ đơn",
-    "nameEn": "Seated Dumbbell Palms-Up Wrist Curl",
+    "nameEn": "Dumbbell Wrist Curl",
     "upstreamId": "Seated_Dumbbell_Palms-Up_Wrist_Curl",
     "pattern": "isolation",
     "primary": ["forearms"],
@@ -2619,7 +2619,7 @@
   {
     "id": "crunch",
     "nameVi": "Gập bụng",
-    "nameEn": "Crunches",
+    "nameEn": "Crunch",
     "upstreamId": "Crunches",
     "pattern": "core",
     "primary": ["abs"],
@@ -2693,7 +2693,7 @@
   {
     "id": "box-jump",
     "nameVi": "Bật nhảy lên bục",
-    "nameEn": "Front Box Jump",
+    "nameEn": "Box Jump",
     "upstreamId": "Front_Box_Jump",
     "pattern": "plyometric",
     "primary": ["quads", "glutes"],
@@ -2720,7 +2720,7 @@
   {
     "id": "broad-jump",
     "nameVi": "Bật xa tại chỗ",
-    "nameEn": "Standing Long Jump",
+    "nameEn": "Broad Jump",
     "upstreamId": "Standing_Long_Jump",
     "pattern": "plyometric",
     "primary": ["glutes", "quads"],
@@ -2770,7 +2770,7 @@
   {
     "id": "squat-jump",
     "nameVi": "Squat bật nhảy",
-    "nameEn": "Freehand Jump Squat",
+    "nameEn": "Squat Jump",
     "upstreamId": "Freehand_Jump_Squat",
     "pattern": "plyometric",
     "primary": ["quads", "glutes"],
@@ -2819,7 +2819,7 @@
   {
     "id": "split-squat-jump",
     "nameVi": "Bật nhảy đổi chân",
-    "nameEn": "Split Jump",
+    "nameEn": "Split Squat Jump",
     "upstreamId": "Split_Jump",
     "pattern": "plyometric",
     "primary": ["quads", "glutes"],

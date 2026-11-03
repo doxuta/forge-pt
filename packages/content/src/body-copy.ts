@@ -68,69 +68,115 @@ export const SITE_EXAMPLE: Record<Site, number> = {
 export const MEASURE_LEAD =
   "Đo buổi sáng, sau khi đi vệ sinh, trước khi ăn và trước khi tập. Đứng trước gương, đo trên da, dùng thước dây không giãn. Mỗi vòng đo 2 lần; vòng nào chưa đo thì để trống.";
 
-const cm = (x: number) => `${formatNumberVi(Math.round(Math.abs(x) * 10) / 10)} cm`;
+/**
+ * How the app speaks, passed in by a screen that can show English: its `t()` (apps/web/src/lib/
+ * i18n.ts, the English lines live in apps/web/src/i18n/en/content.ts), its number format and its
+ * date format. A date is required: "03/11" reads as March 11 to an English reader, so a screen must
+ * hand in one that follows its language. Left out (the API, tests), the text is Vietnamese.
+ */
+export type Say = {
+  t: (vi: string, vars?: Record<string, string | number>) => string;
+  num: (n: number) => string;
+  day: (isoDay: string) => string;
+};
+
+const fillVi = (vi: string, vars?: Record<string, string | number>): string =>
+  vars ? vi.replace(/\{(\w+)\}/g, (all, k: string) => (k in vars ? String(vars[k]) : all)) : vi;
+const VI: Say = { t: fillVi, num: formatNumberVi, day: ddmm };
+
+/** A length in cm, one decimal, unsigned: the number only, the unit is in the line. */
+const cm = (x: number, say: Say) => say.num(Math.round(Math.abs(x) * 10) / 10);
+// ponytail: `day` is required, so tsc makes every screen pass one; the ddmm fallback only keeps a
+// screen built before that rule from crashing. Drop it once every caller passes `day`.
+const dayOf = (isoDay: string, say: Say) => (say.day ?? ddmm)(isoDay);
 
 /** The change over 4 weeks in a few words, for a row under the site's latest value. */
-export function girthChange(r: GirthReading, hidden: boolean): string {
+export function girthChange(r: GirthReading, hidden: boolean, say: Say = VI): string {
   switch (r.state) {
     case "up":
-    case "down": {
-      const verb = r.state === "up" ? "Tăng" : "Giảm";
       return hidden || r.d4w === null
-        ? `${verb} rõ so với 4 tuần trước`
-        : `${verb} ${cm(r.d4w)} so với 4 tuần trước`;
-    }
+        ? say.t("Tăng rõ so với 4 tuần trước")
+        : say.t("Tăng {cm} cm so với 4 tuần trước", { cm: cm(r.d4w, say) });
+    case "down":
+      return hidden || r.d4w === null
+        ? say.t("Giảm rõ so với 4 tuần trước")
+        : say.t("Giảm {cm} cm so với 4 tuần trước", { cm: cm(r.d4w, say) });
     case "same":
-      return "Gần như giữ nguyên so với 4 tuần trước";
+      return say.t("Gần như giữ nguyên so với 4 tuần trước");
     case "new":
-      return "Mới đo, cần thêm vài tuần để so";
+      return say.t("Mới đo, cần thêm vài tuần để so");
     case "skipped":
-      return "Lần trước bỏ qua, chưa có số mới để so";
+      return say.t("Lần trước bỏ qua, chưa có số mới để so");
     case "never":
-      return "Chưa đo";
+      return say.t("Chưa đo");
   }
 }
 
 /** The same in full, with why: a change counts only past the tape's error. */
-export function girthDetail(r: GirthReading, hidden: boolean): string {
-  const name = SITE_VI[r.site];
-  const error = cm(GIRTH[r.site].mdcCm);
-  const now = r.now === null ? "" : ` ${cm(r.now)}`;
+export function girthDetail(r: GirthReading, hidden: boolean, say: Say = VI): string {
+  const name = say.t(SITE_VI[r.site]);
+  const error = cm(GIRTH[r.site].mdcCm, say);
+  // The latest value after the name (" 78 cm"), or nothing.
+  const now = r.now === null ? "" : ` ${cm(r.now, say)} cm`;
   switch (r.state) {
     case "up":
-    case "down": {
-      const verb = r.state === "up" ? "tăng" : "giảm";
       return hidden || r.d4w === null
-        ? `${name} ${verb} rõ so với 4 tuần trước, nhiều hơn sai số của thước dây.`
-        : `${name}${now}, ${verb} ${cm(r.d4w)} so với 4 tuần trước. Mức này lớn hơn sai số của thước dây (${error}), nên nhiều khả năng là thay đổi thật.`;
-    }
+        ? say.t("{name} tăng rõ so với 4 tuần trước, nhiều hơn sai số của thước dây.", { name })
+        : say.t(
+            "{name}{now}, tăng {cm} cm so với 4 tuần trước. Mức này lớn hơn sai số của thước dây ({error} cm), nên nhiều khả năng là thay đổi thật.",
+            { name, now, cm: cm(r.d4w, say), error },
+          );
+    case "down":
+      return hidden || r.d4w === null
+        ? say.t("{name} giảm rõ so với 4 tuần trước, nhiều hơn sai số của thước dây.", { name })
+        : say.t(
+            "{name}{now}, giảm {cm} cm so với 4 tuần trước. Mức này lớn hơn sai số của thước dây ({error} cm), nên nhiều khả năng là thay đổi thật.",
+            { name, now, cm: cm(r.d4w, say), error },
+          );
     case "same":
       return hidden || r.d4w === null
-        ? `${name} gần như giữ nguyên so với 4 tuần trước.`
-        : `${name}${now}, gần như giữ nguyên: chênh ${cm(r.d4w)}, chưa vượt sai số của thước dây (${error}).`;
+        ? say.t("{name} gần như giữ nguyên so với 4 tuần trước.", { name })
+        : say.t(
+            "{name}{now}, gần như giữ nguyên: chênh {cm} cm, chưa vượt sai số của thước dây ({error} cm).",
+            { name, now, cm: cm(r.d4w, say), error },
+          );
     case "new":
       return hidden || !r.last
-        ? `${name}: mới đo gần đây, cần thêm vài tuần để so sánh.`
-        : `${name}: mới đo từ ${ddmm(r.last.day)}, cần thêm vài tuần để so sánh.`;
+        ? say.t("{name}: mới đo gần đây, cần thêm vài tuần để so sánh.", { name })
+        : say.t("{name}: mới đo từ {date}, cần thêm vài tuần để so sánh.", {
+            name,
+            date: dayOf(r.last.day, say),
+          });
     case "skipped":
       return hidden || !r.last
-        ? `${name}: chưa có số mới để so sánh.`
-        : `${name}: lần đo gần nhất ${ddmm(r.last.day)}, chưa có số mới để so sánh.`;
+        ? say.t("{name}: chưa có số mới để so sánh.", { name })
+        : say.t("{name}: lần đo gần nhất {date}, chưa có số mới để so sánh.", {
+            name,
+            date: dayOf(r.last.day, say),
+          });
     case "never":
-      return `${name}: chưa đo.`;
+      return say.t("{name}: chưa đo.", { name });
   }
 }
 
 /** The number typed is out of the site's range. */
-export function rangeText(site: Site): string {
+export function rangeText(site: Site, say: Say = VI): string {
   const { minCm, maxCm } = GIRTH[site];
-  return `Nhập ${SITE_VI[site]} từ ${minCm} đến ${maxCm} cm, ví dụ ${formatNumberVi(SITE_EXAMPLE[site])}.`;
+  return say.t("Nhập {site} từ {min} đến {max} cm, ví dụ {example}.", {
+    site: say.t(SITE_VI[site]),
+    min: minCm,
+    max: maxCm,
+    example: say.num(SITE_EXAMPLE[site]),
+  });
 }
 
 /** Two readings too far apart: a third one settles it. */
-export function repeatText(site: Site, readings: readonly number[]): string {
+export function repeatText(site: Site, readings: readonly number[], say: Say = VI): string {
   const [a = 0, b = 0] = readings;
-  return `Hai lần đo lệch ${cm(a - b)}, nhiều hơn ${cm(GIRTH[site].thirdCm)}. Đo thêm lần 3, Forge sẽ lấy số ở giữa.`;
+  return say.t(
+    "Hai lần đo lệch {gap} cm, nhiều hơn {limit} cm. Đo thêm lần 3, Forge sẽ lấy số ở giữa.",
+    { gap: cm(a - b, say), limit: cm(GIRTH[site].thirdCm, say) },
+  );
 }
 
 /** The number is far from the last one: measure again, or confirm it. */
@@ -138,12 +184,37 @@ export function jumpText(
   site: Site,
   previous: { day: string | null; cm: number },
   hidden: boolean,
+  say: Say = VI,
 ): string {
-  const when = previous.day === null ? "số đo lúc bắt đầu" : `lần đo ngày ${ddmm(previous.day)}`;
-  return `Số này lệch hơn ${cm(GIRTH[site].confirmCm)} so với ${when}${hidden ? "" : ` (${cm(previous.cm)})`}. Hãy đo lại theo hướng dẫn; nếu đúng là số trên thước, hãy xác nhận.`;
+  const vars = {
+    limit: cm(GIRTH[site].confirmCm, say),
+    prev: cm(previous.cm, say),
+    date: previous.day === null ? "" : dayOf(previous.day, say),
+  };
+  if (previous.day === null)
+    return hidden
+      ? say.t(
+          "Số này lệch hơn {limit} cm so với số đo lúc bắt đầu. Hãy đo lại theo hướng dẫn; nếu đúng là số trên thước, hãy xác nhận.",
+          vars,
+        )
+      : say.t(
+          "Số này lệch hơn {limit} cm so với số đo lúc bắt đầu ({prev} cm). Hãy đo lại theo hướng dẫn; nếu đúng là số trên thước, hãy xác nhận.",
+          vars,
+        );
+  return hidden
+    ? say.t(
+        "Số này lệch hơn {limit} cm so với lần đo ngày {date}. Hãy đo lại theo hướng dẫn; nếu đúng là số trên thước, hãy xác nhận.",
+        vars,
+      )
+    : say.t(
+        "Số này lệch hơn {limit} cm so với lần đo ngày {date} ({prev} cm). Hãy đo lại theo hướng dẫn; nếu đúng là số trên thước, hãy xác nhận.",
+        vars,
+      );
 }
 
 /** The measuring day has come. */
-export function dueText(cadenceDays: 3 | 7): string {
-  return `Đến lịch đo số đo (${cadenceDays === 7 ? "mỗi tuần" : "mỗi 3 ngày"}). Mất khoảng 5 phút.`;
+export function dueText(cadenceDays: 3 | 7, say: Say = VI): string {
+  return cadenceDays === 7
+    ? say.t("Đến lịch đo số đo (mỗi tuần). Mất khoảng 5 phút.")
+    : say.t("Đến lịch đo số đo (mỗi 3 ngày). Mất khoảng 5 phút.");
 }

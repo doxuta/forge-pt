@@ -78,6 +78,13 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
       "Tập một phần biên độ ở đoạn cơ bị kéo dài có thể cho cơ phát triển không kém, dù bằng chứng chưa chắc. " +
       "Một tổng hợp 12 nghiên cứu khác: tập ở chiều dài cơ dài hơn hay ngắn hơn cho mức tăng cơ từng vùng gần như nhau. " +
       "Khi đau hay vướng thì bớt phần cuối biên độ thay vì bỏ bài.",
+    titleEn: "Full range of motion",
+    bodyEn:
+      "Use the full range of motion you can control; partial reps aren't much worse. " +
+      "A review comparing full and partial range of motion: full range came out slightly ahead on most outcomes, but the differences were very small. " +
+      "Partial reps in the stretched position may build muscle just as well, though the evidence is uncertain. " +
+      "Another review of 12 studies: training at longer or shorter muscle lengths gave nearly the same regional growth. " +
+      "When something hurts or catches, cut the end of the range instead of dropping the lift.",
     sources: [WOLF_2023, VAROVIC_2025],
   },
   {
@@ -88,7 +95,14 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
       "Trong một nghiên cứu 12 tuần, chân tập cuộn đùi ngồi có cả nhóm đùi sau to thêm 14%, chân tập cuộn đùi nằm chỉ 9%. " +
       "Trong một nghiên cứu 12 tuần khác, tay tập duỗi tay sau với cáp qua đầu có cơ tay sau to thêm 19,9%, tay tập với cánh tay dọc thân 13,9%, dù mức tạ dùng nhẹ hơn. " +
       "Ở cả hai, tư thế để cơ được kéo dài hơn cho cơ to hơn. " +
-      "Đây là hai nghiên cứu nhỏ trên hai bài cụ thể, nên Forge chỉ cho các bài nhấn đoạn cơ dài thêm chút điểm khi xếp bài thay thế, không bắt buộc.",
+      "Đây là hai nghiên cứu nhỏ trên hai bài cụ thể, nên Forge chỉ cộng chút điểm cho bài nhấn đoạn cơ dài khi xếp bài thay thế, không bắt buộc bạn tập.",
+    titleEn: "Lifts that stretch the muscle",
+    bodyEn:
+      "Lifts that work the muscle in a stretched position may build a bit more muscle. " +
+      "In one 12-week study, the leg trained with seated leg curls grew the whole hamstring group by 14%, the leg trained with lying leg curls only 9%. " +
+      "In another 12-week study, the arm trained with overhead cable triceps extensions grew the triceps by 19.9%, the arm trained with the arm at the side 13.9%, even with lighter weights. " +
+      "In both, the position that stretched the muscle more built more muscle. " +
+      "These are two small studies on two specific lifts, so Forge only gives stretch-focused lifts a few extra points when ranking replacements; they're not required.",
     sources: [MAEO_2021, MAEO_2023],
   },
   {
@@ -100,6 +114,13 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
       "Đùi trước to thêm gần như nhau (4,9% và 4,6%), nhưng squat sâu làm cơ mông (6,7% so với 2,2%) và cơ khép đùi trong (6,2% so với 2,7%) to hơn. " +
       "Đùi sau không đổi ở cả hai nhóm. " +
       "Giữ lưng dưới thẳng là gợi ý của Forge, không phải kết quả của nghiên cứu.",
+    titleEn: "How deep to squat",
+    bodyEn:
+      "Squat as deep as you can while keeping good form, because deep squats grow the glutes and inner thighs more. " +
+      "In one study, 17 men squatted for 10 weeks, one group deep and one group half. " +
+      "The quads grew almost the same (4.9% and 4.6%), but deep squats grew the glutes (6.7% vs 2.2%) and the adductors (6.2% vs 2.7%) more. " +
+      "The hamstrings didn't change in either group. " +
+      "Keeping the lower back straight is Forge's advice, not a finding of the study.",
     sources: [KUBO_2019],
   },
   {
@@ -107,9 +128,15 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
     titleVi: "Tốc độ lên xuống",
     bodyVi:
       "Không cần đếm nhịp: lên xuống có kiểm soát và đúng kỹ thuật là đủ. " +
-      "Một tổng hợp 8 nghiên cứu: mỗi lần lặp dài từ 0,5 tới 8 giây cho mức tăng cơ tương tự. " +
-      "Lặp rất chậm, trên 10 giây mỗi lần, có vẻ kém hơn, dù còn ít nghiên cứu. " +
+      "Một tổng hợp 8 nghiên cứu: mỗi lần nâng hạ kéo dài từ 0,5 tới 8 giây đều cho mức tăng cơ tương tự. " +
+      "Nâng hạ rất chậm, trên 10 giây mỗi lần, có vẻ kém hơn, dù còn ít nghiên cứu. " +
       "Vì vậy Forge không bắt đếm nhịp.",
+    titleEn: "Lifting speed",
+    bodyEn:
+      "No need to count tempo: controlled reps with good form are enough. " +
+      "A review of 8 studies: reps lasting 0.5 to 8 seconds gave similar muscle growth. " +
+      "Very slow reps, over 10 seconds each, seem worse, though research is limited. " +
+      "So Forge doesn't make you count tempo.",
     sources: [SCHOENFELD_2015],
   },
   {
@@ -121,7 +148,20 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
       "Forge tính sẵn 5 phút khởi động vào thời gian mỗi buổi. " +
       "Trước bài chính, làm 1–3 hiệp làm nóng với mức tạ tăng dần; số hiệp này là ngưỡng Forge tự đặt. " +
       "Hiệp làm nóng không tính vào số hiệp của tuần và không dùng để ước tính sức nâng tối đa, nên hiệp thử tạ hãy làm sau khi đã làm nóng.",
-    sources: [FRADKIN_2010, forge("1–3 hiệp làm nóng nhẹ dần trước bài chính")],
+    titleEn: "Warm-up and warm-up sets",
+    bodyEn:
+      "A warm-up and a few warm-up sets before main lifts help you train better with almost no downside. " +
+      "A review of 32 studies on active warm-ups (not just stretching): warming up improved performance on 79% of the measures, with almost no harm seen. " +
+      "Forge builds 5 minutes of warm-up into every workout's time. " +
+      "Before main lifts, do 1–3 warm-up sets with increasing weight; that number is Forge's own choice. " +
+      "Warm-up sets don't count toward your weekly sets and aren't used to estimate your max, so do test sets after warming up.",
+    sources: [
+      FRADKIN_2010,
+      forge(
+        "1–3 hiệp làm nóng nhẹ dần trước bài chính",
+        "1–3 warm-up sets of rising weight before main lifts",
+      ),
+    ],
     readFrom: ["calibration.first_set"],
   },
   {
@@ -132,6 +172,12 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
       "Một tổng hợp 9 nghiên cứu: tập từng tay, từng chân và tập cả hai bên cùng lúc làm cơ to tương đương. " +
       "Sức mạnh thì theo đúng kiểu đã tập: tập hai bên khỏe hơn ở bài hai bên, tập một bên khỏe hơn ở bài một bên. " +
       "Vì vậy bài một bên trong giáo án là một lựa chọn ngang hàng, dùng khi hợp dụng cụ hay khi bạn thích, không phải vì giúp to cơ hơn.",
+    titleEn: "One side at a time",
+    bodyEn:
+      "Training one side at a time or both sides together builds muscle equally; choose by equipment and preference. " +
+      "A review of 9 studies: training one arm or leg at a time and both together grew muscle about the same. " +
+      "Strength follows what you trained: two-sided training makes you stronger on two-sided lifts, one-sided training on one-sided lifts. " +
+      "So single-side lifts in your plan are an equal option, used when they suit your equipment or you like them, not because they build more muscle.",
     sources: [KASSIANO_2025],
   },
   {
@@ -141,7 +187,13 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
       "Tập tạ ít chấn thương hơn các môn đồng đội phổ biến. " +
       "Một tổng hợp 20 nghiên cứu về chấn thương ở vận động viên các môn tạ cho thấy tỉ lệ chấn thương tương đối thấp so với các môn đồng đội phổ biến; thấp nhất là thể hình, khoảng 0,24–1 chấn thương mỗi 1.000 giờ, cao nhất là strongman (4,5–6,1) và Highland Games (7,5). " +
       "Chỗ hay bị nhất là vai, lưng dưới, gối, khuỷu tay và cổ tay, bàn tay; thường là căng cơ, viêm gân và bong gân. " +
-      "Số liệu này từ vận động viên thi đấu và phần lớn là hồi cứu, nên chỉ là ước lượng thô cho người tập phòng gym.",
+      "Số liệu này lấy từ vận động viên thi đấu, phần lớn là hỏi lại chấn thương đã qua, nên với người tập gym chỉ là ước lượng thô.",
+    titleEn: "Is lifting risky for injuries?",
+    bodyEn:
+      "Lifting causes fewer injuries than popular team sports. " +
+      "A review of 20 studies on injuries in weight-sport athletes found injury rates relatively low compared with popular team sports; lowest in bodybuilding, about 0.24–1 injuries per 1,000 hours, highest in strongman (4.5–6.1) and Highland Games (7.5). " +
+      "The most common spots are the shoulder, lower back, knee, elbow and wrist or hand; usually strains, tendinitis and sprains. " +
+      "These figures come from competitive athletes, mostly looking back at past injuries, so for regular gym-goers they're only a rough guide.",
     sources: [KEOGH_2017],
     readFrom: ["screening.see_doctor"],
   },
@@ -150,9 +202,15 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
     titleVi: "Hơi đau khi tập có phải dừng?",
     bodyVi:
       "Hơi đau khi tập chưa chắc phải dừng, nhưng đau mới, đau nhói hay đau tăng dần thì nên dừng. " +
-      "Một tổng hợp 7 thử nghiệm với 385 người đau cơ xương khớp mạn tính cho thấy bài tập cho phép hơi đau giảm đau ngắn hạn nhỉnh hơn bài tập không đau một chút (hệ số ảnh hưởng 0,27), còn về lâu dài thì không khác. " +
-      "Hơi đau khi tập vì vậy không nhất thiết là lý do phải dừng, và đó là lý do của đèn vàng ở Forge. " +
-      "Nghiên cứu này ở người đau mạn tính: đau mới xuất hiện, đau nhói hay đau tăng dần thì dừng bài đó và ghi mức đau.",
+      "Một tổng hợp 7 thử nghiệm với 385 người đau cơ xương khớp lâu ngày cho thấy: tập có cho phép hơi đau giảm đau ngắn hạn nhỉnh hơn một chút so với tập tránh hẳn đau, còn về lâu dài thì như nhau. " +
+      "Vì vậy hơi đau khi tập chưa chắc phải dừng; đó là lý do Forge có đèn vàng. " +
+      "Nghiên cứu này làm ở người đau lâu ngày; còn đau mới, đau nhói hay đau tăng dần thì dừng bài đó và ghi mức đau.",
+    titleEn: "Do I stop if it hurts a little?",
+    bodyEn:
+      "A little pain during training doesn't always mean you must stop, but new, sharp or rising pain does. " +
+      "A review of 7 trials with 385 people with long-term muscle and joint pain found that exercise allowing a little pain eased pain slightly more in the short term than exercise avoiding pain, with no difference in the long run. " +
+      "So a little pain during training isn't necessarily a reason to stop; that's why Forge has a yellow light. " +
+      "This research was in people with long-term pain; for new pain, sharp pain or rising pain, stop that lift and log the pain level.",
     sources: [SMITH_2017],
     readFrom: ["pain.light"],
   },
@@ -165,6 +223,13 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
       "Đang tập mà đau hay tức ngực, khó thở bất thường, chóng mặt hoặc thấy sắp ngất thì bấm Dừng khẩn cấp: dừng tập ngay, và gọi 115. " +
       "Đau ở cơ hay khớp mà không có các dấu hiệu trên thì ghi mức đau ở hiệp đó thay vì dừng khẩn cấp. " +
       "Forge hỗ trợ tập luyện, không thay thế cấp cứu hay tư vấn y tế.",
+    titleEn: "When to hit Emergency stop",
+    bodyEn:
+      "Chest pain, unusual shortness of breath, dizziness or feeling faint during training: hit Emergency stop and call 115. " +
+      "According to the American College of Sports Medicine, exercise is safe for most people, and heart events during exercise usually come with warning signs. " +
+      "If during training you feel chest pain or tightness, unusual shortness of breath, dizziness or like you might faint, hit Emergency stop: stop training right away, and call 115. " +
+      "For muscle or joint pain without those signs, log the pain level on that set instead of an emergency stop. " +
+      "Forge supports training; it doesn't replace emergency care or medical advice.",
     sources: [RIEBE],
   },
   {
@@ -176,6 +241,13 @@ export const TECHNIQUE_TOPICS: TopicCard[] = [
       "Một tổng hợp 43 nghiên cứu: tập sức bền cùng giai đoạn với tập tạ không làm giảm tăng cơ hay sức mạnh tối đa, chỉ làm giảm sức bật, rõ hơn khi tập chung một buổi. " +
       "Vì vậy chạy hay đá bóng vẫn nên giữ; calo đốt thêm sẽ hiện ra qua cân nặng trung bình, và mỗi thứ Hai Forge chỉnh chỉ tiêu theo đó. " +
       "Forge tránh buổi chân nặng và bài bật nhảy trong 24 giờ sau một buổi thể thao nặng.",
+    titleEn: "Should I run or play football while building muscle?",
+    bodyEn:
+      "Yes, keep running or playing football: endurance training doesn't reduce muscle or strength gains, it only affects explosiveness. " +
+      "The World Health Organization advises adults to do 150–300 minutes of moderate or 75–150 minutes of vigorous activity a week, along with regular muscle-strengthening. " +
+      "A review of 43 studies: endurance training alongside lifting didn't reduce muscle gain or max strength, only explosiveness, more so when done in the same session. " +
+      "So keep your running or football; the extra calories burned show up in your average weight, and Forge adjusts your target every Monday. " +
+      "Forge avoids heavy leg workouts and jumps for 24 hours after a hard sports session.",
     sources: [BULL_2020, SCHUMANN],
     readFrom: ["sport.no_heavy_lower"],
   },

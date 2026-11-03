@@ -7,7 +7,23 @@
       "Dùng tạ nặng như đẩy vai thường: giảm tạ để xoay mượt"
     ],
     "breathingVi": "Hít vào khi hạ, thở ra khi xoay và đẩy lên.",
-    "safetyVi": "Đau nhói vai khi xoay thì bấm Đổi bài sang đẩy vai thường."
+    "safetyVi": "Đau nhói vai khi xoay thì bấm Đổi bài sang đẩy vai thường.",
+    "setupEn": [
+      "Sit on a bench set almost upright, back against the pad",
+      "Kick the dumbbells up in front of your shoulders, elbows in front of your body"
+    ],
+    "mistakesEn": [
+      "Rotating first, then pressing: rotate and press together in one smooth motion",
+      "Arching off the bench: brace your abs",
+      "Going as heavy as a regular shoulder press: drop the weight so the rotation stays smooth"
+    ],
+    "breathingEn": "Breathe in as you lower, breathe out as you rotate and press.",
+    "safetyEn": "If your shoulder hurts sharply during the rotation, tap Swap exercise for a regular shoulder press.",
+    "cuesEn": [
+      "Start with the dumbbells in front of you, palms facing you",
+      "Rotate as you press so your palms end up facing forward",
+      "Reverse the motion on the way down"
+    ]
   },
   "barbell-back-squat": {
     "setupVi": [
@@ -20,7 +36,25 @@
       "Gót nhấc khỏi sàn ở đáy: dồn trọng tâm về giữa bàn chân, chỉ xuống sâu tới mức cổ chân cho phép"
     ],
     "breathingVi": "Hít sâu vào bụng và gồng chặt trước mỗi lần xuống, giữ hơi qua đoạn khó nhất rồi thở ra khi gần đứng thẳng; lấy hơi lại ở tư thế đứng.",
-    "safetyVi": "Đặt chốt an toàn ngay dưới điểm sâu nhất và kẹp khóa đĩa tạ; kẹt ở đáy thì hạ người thấp thêm để thanh đòn tựa lên chốt rồi chui ra."
+    "safetyVi": "Đặt chốt an toàn ngay dưới điểm sâu nhất và kẹp khóa đĩa tạ; kẹt ở đáy thì hạ người thấp thêm để thanh đòn tựa lên chốt rồi chui ra.",
+    "setupEn": [
+      "Set the rack hooks at mid-chest height so the bar is easy to unrack and rack",
+      "Take a few short steps back out of the rack, feet about shoulder width, toes turned out slightly"
+    ],
+    "mistakesEn": [
+      "Knees caving in on the way up: actively push your knees out over your toes",
+      "Hips shooting up before your chest, folding forward: keep your chest up and drive your upper back into the bar as you stand",
+      "Heels lifting at the bottom: keep your weight over mid-foot and only go as deep as your ankles allow"
+    ],
+    "breathingEn": "Breathe deep into your belly and brace hard before each rep, hold it through the hardest part, then breathe out near the top; reset your breath standing.",
+    "safetyEn": "Set the safety pins just below your lowest point and clip the plates; if you get stuck at the bottom, sink lower so the bar rests on the pins and slide out.",
+    "cuesEn": [
+      "Set the bar on your upper traps and lock your upper back tight",
+      "Take a big breath and brace before you go down",
+      "Knees track over your toes",
+      "Go as deep as you can while your lower back stays neutral",
+      "Drive your whole foot into the floor to stand up"
+    ]
   },
   "barbell-bench-press": {
     "setupVi": [
@@ -33,7 +67,25 @@
       "Khuỷu bè ngang vuông góc với thân: khép khuỷu chếch xuống dưới cho vai dễ chịu hơn"
     ],
     "breathingVi": "Hít sâu và giữ ngực căng khi hạ thanh, thở ra khi qua đoạn khó hoặc ở đỉnh; không thở hắt hết hơi ở đáy.",
-    "safetyVi": "Chỉ tập sát mức hỏng lần khi có người đỡ hoặc thanh chặn; đặt thanh chặn thấp hơn ngực một chút để không vướng khi thanh chạm ngực."
+    "safetyVi": "Chỉ tập sát mức hỏng lần khi có người đỡ hoặc thanh chặn; đặt thanh chặn thấp hơn ngực một chút để không vướng khi thanh chạm ngực.",
+    "setupEn": [
+      "Lie so your eyes are right under the bar while it's on the rack",
+      "Grip the bar a little wider than shoulder width, wrists straight, stacked over your elbows"
+    ],
+    "mistakesEn": [
+      "Butt lifting off the bench: keep it on the bench and drive your feet into the floor, not your hips up",
+      "Bouncing the bar off your chest: lower under control, touch lightly, then press",
+      "Elbows flared straight out to the sides: tuck them down at an angle so your shoulders are happier"
+    ],
+    "breathingEn": "Breathe in and keep your chest full as you lower the bar, breathe out past the sticking point or at the top; don't let all your air out at the bottom.",
+    "safetyEn": "Only take sets close to failure with a spotter or safety arms; set the arms a little below your chest so they don't get in the way when the bar touches.",
+    "cuesEn": [
+      "Pull your shoulder blades down and back, chest slightly up",
+      "Plant both feet firmly on the floor",
+      "Lower the bar to touch mid-chest lightly, elbows at 45–70 degrees",
+      "Press the bar up and slightly back toward your face",
+      "Go heavy only with a spotter or safety arms"
+    ]
   },
   "barbell-curl": {
     "setupVi": ["Đứng thẳng, chân rộng bằng hông, thanh buông trước đùi", "Siết nhẹ bụng và mông"],
@@ -43,7 +95,23 @@
       "Nảy thanh ở dưới bằng đùi: dừng ngắn ở dưới rồi mới cuốn"
     ],
     "breathingVi": "Thở ra khi cuốn lên, hít vào khi hạ.",
-    "safetyVi": "Thanh thẳng bắt cổ tay ngửa hết cỡ: đau cổ tay hay khuỷu thì bấm Đổi bài sang thanh EZ hoặc tạ đơn."
+    "safetyVi": "Thanh thẳng bắt cổ tay ngửa hết cỡ: đau cổ tay hay khuỷu thì bấm Đổi bài sang thanh EZ hoặc tạ đơn.",
+    "setupEn": [
+      "Stand tall, feet hip width, bar hanging in front of your thighs",
+      "Lightly brace your abs and glutes"
+    ],
+    "mistakesEn": [
+      "Elbows drifting forward at the top: keep them under your shoulders",
+      "Bending at the wrist: keep it straight",
+      "Bouncing the bar off your thighs: pause briefly at the bottom before you curl"
+    ],
+    "breathingEn": "Breathe out as you curl up, breathe in as you lower.",
+    "safetyEn": "A straight bar forces your wrists fully palm-up: if your wrists or elbows hurt, tap Swap exercise for an EZ bar or dumbbells.",
+    "cuesEn": [
+      "Underhand grip, shoulder width",
+      "Elbows by your sides, no swinging with your back",
+      "Lower slowly to full extension"
+    ]
   },
   "barbell-deadlift": {
     "setupVi": [
@@ -56,7 +124,24 @@
       "Hạ thanh bằng cách cúi lưng: đẩy hông ra sau trước, thanh qua gối rồi mới gập gối"
     ],
     "breathingVi": "Hít sâu và gồng bụng trước mỗi lần kéo, giữ hơi tới khi đứng thẳng rồi thở ra; lấy hơi lại trước lần sau.",
-    "safetyVi": "Dùng đĩa tạ cỡ chuẩn để thanh ở đúng độ cao và kẹp khóa đĩa; thấy lưng cong khi kéo thì dừng hiệp và giảm tạ."
+    "safetyVi": "Dùng đĩa tạ cỡ chuẩn để thanh ở đúng độ cao và kẹp khóa đĩa; thấy lưng cong khi kéo thì dừng hiệp và giảm tạ.",
+    "setupEn": [
+      "Stand with feet hip width, grip the bar just outside your shins",
+      "Drop your hips until your shins lightly touch the bar, chest up, back flat"
+    ],
+    "mistakesEn": [
+      "Yanking the bar off the floor: pull the slack out first, then push the floor away",
+      "Hips shooting up first, bar drifting away: keep the bar against your shins and thighs",
+      "Lowering by rounding your back: push your hips back first, bend your knees once the bar passes them"
+    ],
+    "breathingEn": "Take a big breath and brace before each pull, hold it until you're standing tall, then breathe out; reset your breath before the next rep.",
+    "safetyEn": "Use full-size plates so the bar sits at the right height, and clip them on; if your back rounds as you pull, end the set and drop the weight.",
+    "cuesEn": [
+      "Bar over mid-foot",
+      "Pull your shoulders down and tighten your back before you pull",
+      "Push the floor away with your legs, bar close to your body",
+      "Stand tall at the top, don't lean back"
+    ]
   },
   "barbell-glute-bridge": {
     "setupVi": [
@@ -69,7 +154,23 @@
       "Hạ đập hông xuống sàn: hạ có kiểm soát, chạm nhẹ"
     ],
     "breathingVi": "Hít vào ở dưới, thở ra khi nâng hông.",
-    "safetyVi": "Lót đệm dày cho thanh; dùng đĩa tạ cỡ lớn để lăn thanh vào và ra dễ."
+    "safetyVi": "Lót đệm dày cho thanh; dùng đĩa tạ cỡ lớn để lăn thanh vào và ra dễ.",
+    "setupEn": [
+      "Sit on the floor, roll the padded bar up to your hip crease, then lie back",
+      "Bend your knees, feet close to your butt, hip width apart"
+    ],
+    "mistakesEn": [
+      "Pushing through your toes: push through your heels",
+      "Hips rising unevenly: squeeze both glutes and lift straight up",
+      "Dropping your hips onto the floor: lower under control and touch lightly"
+    ],
+    "breathingEn": "Breathe in at the bottom, breathe out as you lift your hips.",
+    "safetyEn": "Use a thick pad on the bar; big plates make it easier to roll the bar on and off.",
+    "cuesEn": [
+      "Lie on your back on the floor, padded bar in your hip crease",
+      "Drive your heels into the floor to lift your hips",
+      "Squeeze your glutes for 1 second at the top, don't arch your back"
+    ]
   },
   "barbell-hip-thrust": {
     "setupVi": [
@@ -82,7 +183,24 @@
       "Chân đặt quá xa làm đùi sau làm thay mông: kéo chân lại gần"
     ],
     "breathingVi": "Hít vào ở dưới, thở ra khi đẩy hông lên; tạ nặng thì gồng bụng giữ hơi qua đoạn khó.",
-    "safetyVi": "Lót đệm dày cho thanh đòn; đặt ghế sát tường hoặc giá để ghế không trượt."
+    "safetyVi": "Lót đệm dày cho thanh đòn; đặt ghế sát tường hoặc giá để ghế không trượt.",
+    "setupEn": [
+      "Sit on the floor with your back against the bench, roll the bar up to your hip crease",
+      "Feet hip width, placed so your shins are vertical at the top"
+    ],
+    "mistakesEn": [
+      "Arching your lower back at the top instead of extending your hips: keep your ribs down and tilt your pelvis back slightly as you squeeze",
+      "Pushing through your toes: push through your heels and mid-foot",
+      "Feet too far out, so your hamstrings take over: bring your feet closer"
+    ],
+    "breathingEn": "Breathe in at the bottom, breathe out as you drive your hips up; when it's heavy, brace and hold your breath through the hard part.",
+    "safetyEn": "Use a thick pad on the bar; set the bench against a wall or rack so it can't slide.",
+    "cuesEn": [
+      "Bench edge just below your shoulder blades",
+      "Pad the bar in your hip crease",
+      "Chin slightly tucked, drive your hips up until your torso is level with the floor",
+      "Squeeze your glutes for 1 second at the top"
+    ]
   },
   "barbell-lunge": {
     "setupVi": [
@@ -95,7 +213,23 @@
       "Gối trước đổ vào trong khi đẩy về: đẩy gối theo hướng mũi chân"
     ],
     "breathingVi": "Hít sâu và gồng bụng trước mỗi bước, thở ra khi đẩy về tư thế đứng.",
-    "safetyVi": "Thanh đòn trên lưng khiến mất thăng bằng nguy hiểm hơn tạ đơn: mới tập thì dùng tạ nhẹ, tập gần khung để trả thanh nhanh."
+    "safetyVi": "Thanh đòn trên lưng khiến mất thăng bằng nguy hiểm hơn tạ đơn: mới tập thì dùng tạ nhẹ, tập gần khung để trả thanh nhanh.",
+    "setupEn": [
+      "Set the rack hooks at mid-chest height and step back with feet hip width",
+      "Brace your abs and tighten your upper back so the bar doesn't wobble as you step"
+    ],
+    "mistakesEn": [
+      "Stepping like on a tightrope, both feet on one line: keep your feet hip width apart",
+      "Torso tipping forward as you lower: keep your chest up",
+      "Front knee caving in as you push back: push the knee out over your toes"
+    ],
+    "breathingEn": "Take a breath and brace before each step, breathe out as you push back to standing.",
+    "safetyEn": "Losing balance with a bar on your back is riskier than with dumbbells: start light and train close to the rack so you can rack it quickly.",
+    "cuesEn": [
+      "Unrack the bar the same way as for a squat",
+      "Take a moderate step and find your balance before you lower",
+      "Lower your back knee close to the floor, then push back"
+    ]
   },
   "barbell-row": {
     "setupVi": [
@@ -108,7 +242,24 @@
       "Kéo bằng tay và nhún vai về tai: nghĩ tới việc đưa khuỷu ra sau về phía hông"
     ],
     "breathingVi": "Hít vào và gồng bụng trước khi kéo, thở ra khi hạ thanh; giữ gồng để lưng không bị kéo cong.",
-    "safetyVi": "Bài này giữ tải lâu ở lưng dưới: chọn mức tạ giữ được lưng thẳng cả hiệp, khó chịu ở lưng dưới thì bấm Đổi bài sang bài kéo có tì ngực."
+    "safetyVi": "Bài này giữ tải lâu ở lưng dưới: chọn mức tạ giữ được lưng thẳng cả hiệp, khó chịu ở lưng dưới thì bấm Đổi bài sang bài kéo có tì ngực.",
+    "setupEn": [
+      "Stand with feet hip width, bar against your shins, overhand grip a little wider than your shoulders",
+      "Lift the bar to standing, then push your hips back to the hinge you need"
+    ],
+    "mistakesEn": [
+      "Jerking your torso up to move the weight: drop the weight and keep your torso angle fixed for the whole set",
+      "Lower back rounding in the hinge: brace your abs and hinge from the hips, not by bending your back",
+      "Pulling with your arms and shrugging toward your ears: think of driving your elbows back toward your hips"
+    ],
+    "breathingEn": "Breathe in and brace before you pull, breathe out as you lower the bar; stay braced so your back doesn't get pulled round.",
+    "safetyEn": "This lift loads your lower back for a long time: pick a weight you can hold with a flat back for the whole set; if your lower back feels off, tap Swap exercise for a chest-supported row.",
+    "cuesEn": [
+      "Hinge at the hips so your torso is at about 45 degrees, back flat",
+      "Pull the bar toward your lower belly",
+      "Squeeze your shoulder blades at the top, no jerking",
+      "Lower under control"
+    ]
   },
   "barbell-shrug": {
     "setupVi": [
@@ -121,7 +272,23 @@
       "Đầu chúi ra trước: cổ thẳng"
     ],
     "breathingVi": "Thở ra khi nhún lên, hít vào khi hạ.",
-    "safetyVi": "Trả thanh về khung sau hiệp."
+    "safetyVi": "Trả thanh về khung sau hiệp.",
+    "setupEn": [
+      "Unrack the bar from thigh height so you don't have to lift it off the floor",
+      "Stand tall, feet hip width"
+    ],
+    "mistakesEn": [
+      "Bending your elbows to pull the bar: arms straight, only your shoulders move",
+      "Leaning back: stand tall and brace your abs",
+      "Head poking forward: keep your neck straight"
+    ],
+    "breathingEn": "Breathe out as you shrug up, breathe in as you lower.",
+    "safetyEn": "Put the bar back in the rack after each set.",
+    "cuesEn": [
+      "Hold the bar in front of your thighs, hands shoulder width",
+      "Shrug your shoulders straight up toward your ears",
+      "Pause for 1 second at the top, then lower slowly"
+    ]
   },
   "bent-over-dumbbell-row": {
     "setupVi": [
@@ -134,7 +301,23 @@
       "Lưng dưới cong: gồng bụng, không giữ được thì chuyển sang bài kéo có tì ngực"
     ],
     "breathingVi": "Hít vào và gồng bụng trước khi kéo, thở ra khi kéo tạ lên.",
-    "safetyVi": "Bài gập người giữ tải lâu ở lưng dưới; mỏi lưng dưới thì giảm tạ hoặc bấm Đổi bài."
+    "safetyVi": "Bài gập người giữ tải lâu ở lưng dưới; mỏi lưng dưới thì giảm tạ hoặc bấm Đổi bài.",
+    "setupEn": [
+      "Stand with feet hip width, a dumbbell in each hand, knees slightly bent",
+      "Push your hips back to the hinge you need, dumbbells hanging straight under your shoulders"
+    ],
+    "mistakesEn": [
+      "Standing up more as you tire: keep your torso angle fixed",
+      "Shrugging toward your ears: drive your elbows back toward your hips",
+      "Lower back rounding: brace your abs, and if you can't hold it, switch to a chest-supported row"
+    ],
+    "breathingEn": "Breathe in and brace before you pull, breathe out as you row the dumbbells up.",
+    "safetyEn": "Bent-over lifts load your lower back for a long time; if it gets tired, drop the weight or tap Swap exercise.",
+    "cuesEn": [
+      "Hinge at the hips, back flat, torso at about 45 degrees",
+      "Pull both dumbbells toward your hips",
+      "Squeeze your shoulder blades at the top"
+    ]
   },
   "bodyweight-bulgarian-split-squat": {
     "setupVi": [
@@ -147,7 +330,23 @@
       "Đẩy bằng chân sau: lực đến từ chân trước"
     ],
     "breathingVi": "Hít vào khi hạ người, thở ra khi đẩy lên.",
-    "safetyVi": "Mất thăng bằng thì vịn một tay vào tường hoặc khung."
+    "safetyVi": "Mất thăng bằng thì vịn một tay vào tường hoặc khung.",
+    "setupEn": [
+      "Use a bench at knee height or a little lower",
+      "Try a few reps to find where your front foot goes, so your front heel stays down"
+    ],
+    "mistakesEn": [
+      "Front foot too close to the bench, so your heel lifts: move your front foot further out",
+      "Front knee caving in: push the knee out over your second toe",
+      "Pushing with the back leg: the effort comes from the front leg"
+    ],
+    "breathingEn": "Breathe in as you lower, breathe out as you push back up.",
+    "safetyEn": "If you lose balance, hold a wall or the rack with one hand.",
+    "cuesEn": [
+      "Rest the top of your back foot on a bench",
+      "Lower over 2–3 seconds until your back knee nearly touches the floor",
+      "Once you can do more than 20 reps per leg, hold a weight"
+    ]
   },
   "bodyweight-squat": {
     "setupVi": [
@@ -160,7 +359,23 @@
       "Nảy ở đáy: dừng một nhịp rồi mới đứng lên"
     ],
     "breathingVi": "Hít vào khi xuống, thở ra khi đứng lên.",
-    "safetyVi": "Bài nhẹ, hợp để khởi động; khó chịu ở gối thì giảm độ sâu."
+    "safetyVi": "Bài nhẹ, hợp để khởi động; khó chịu ở gối thì giảm độ sâu.",
+    "setupEn": [
+      "Feet about shoulder width, toes turned out slightly",
+      "Stand in front of a chair if you want a depth target"
+    ],
+    "mistakesEn": [
+      "Knees caving in: push your knees out over your toes",
+      "Back rounding as you go deep: keep your chest up and only go as low as your back stays flat",
+      "Bouncing at the bottom: pause for a beat, then stand up"
+    ],
+    "breathingEn": "Breathe in on the way down, breathe out as you stand up.",
+    "safetyEn": "An easy lift, good as a warm-up; if your knees feel off, don't go as deep.",
+    "cuesEn": [
+      "Reach your arms forward for balance",
+      "Sit down as if onto a chair, heels on the floor",
+      "Lower over 2–3 seconds to make it harder"
+    ]
   },
   "bodyweight-walking-lunge": {
     "setupVi": [
@@ -173,7 +388,23 @@
       "Gót chân trước nhấc khỏi sàn: bước dài hơn, dồn lực vào giữa bàn chân"
     ],
     "breathingVi": "Hít vào khi bước và hạ người, thở ra khi đạp lên.",
-    "safetyVi": "Gối sau chỉ gần chạm sàn, không đập xuống."
+    "safetyVi": "Gối sau chỉ gần chạm sàn, không đập xuống.",
+    "setupEn": [
+      "Pick a straight, clear path on a floor that isn't slippery",
+      "Hands on hips or relaxed at your sides for balance"
+    ],
+    "mistakesEn": [
+      "Both feet on one line like a tightrope: step hip width apart",
+      "Front knee caving in: push the knee out over your toes",
+      "Front heel lifting off the floor: take a longer step and push through mid-foot"
+    ],
+    "breathingEn": "Breathe in as you step and lower, breathe out as you drive up.",
+    "safetyEn": "Your back knee only gets close to the floor; don't slam it down.",
+    "cuesEn": [
+      "Take a long step, back knee lowering close to the floor",
+      "Keep your torso upright, eyes forward",
+      "Walk slowly and control every step"
+    ]
   },
   "box-jump": {
     "setupVi": [
@@ -186,7 +417,25 @@
       "Nhảy liên tục không dừng: mỗi lần là một cú bật riêng, đứng vững rồi mới làm lần sau"
     ],
     "breathingVi": "Hít vào khi vung tay ra sau và hạ hông, thở ra mạnh khi bật lên; thở đều lại trong lúc bước xuống.",
-    "safetyVi": "Tập phần bật nhảy khi còn sung sức ở đầu buổi; trượt chân, tiếp đất lảo đảo hoặc đau gót, gối thì dừng bật nhảy hôm đó."
+    "safetyVi": "Tập phần bật nhảy khi còn sung sức ở đầu buổi; trượt chân, tiếp đất lảo đảo hoặc đau gót, gối thì dừng bật nhảy hôm đó.",
+    "setupEn": [
+      "Set the box on a flat, non-slip floor and check it doesn't wobble",
+      "Stand about half a step from the box, feet hip width"
+    ],
+    "mistakesEn": [
+      "Picking a box too high and tucking your knees to your chest to reach it: the box only needs to be as high as you can land in a half squat",
+      "Landing hard with knees caving in: sink your hips softly and push your knees out over your toes",
+      "Jumping nonstop: make each jump its own rep and get steady before the next"
+    ],
+    "breathingEn": "Breathe in as you swing your arms back and dip your hips, breathe out hard as you jump; settle your breathing as you step down.",
+    "safetyEn": "Do jumps while you're fresh at the start of the session; if you slip, land unsteadily or feel pain in your heels or knees, stop jumping for the day.",
+    "cuesEn": [
+      "Pick a box low enough that you can land softly",
+      "Swing your arms and jump off both feet",
+      "Land softly on your whole foot, knees over your toes",
+      "Step down off the box, don't jump backward off it",
+      "Rest enough to jump all out every time"
+    ]
   },
   "broad-jump": {
     "setupVi": [
@@ -199,7 +448,23 @@
       "Gối đổ vào trong khi tiếp đất: đẩy gối theo hướng mũi chân"
     ],
     "breathingVi": "Hít vào khi vung tay ra sau, thở ra mạnh khi bật; thở đều lại trước lần sau.",
-    "safetyVi": "Đi giày bám, sàn khô; tiếp đất không vững thì nhảy ngắn lại, đừng cố xa hơn."
+    "safetyVi": "Đi giày bám, sàn khô; tiếp đất không vững thì nhảy ngắn lại, đừng cố xa hơn.",
+    "setupEn": [
+      "Pick a clear, flat, non-slip stretch of floor in front of you",
+      "Stand with feet hip width, toes at the start line"
+    ],
+    "mistakesEn": [
+      "Landing hard with straight knees: bend your knees and sink your hips to absorb it",
+      "Falling forward on landing: only count jumps you stick",
+      "Knees caving in on landing: push your knees out over your toes"
+    ],
+    "breathingEn": "Breathe in as you swing your arms back, breathe out hard as you jump; settle your breathing before the next one.",
+    "safetyEn": "Wear grippy shoes on a dry floor; if your landings are shaky, jump shorter rather than reaching for distance.",
+    "cuesEn": [
+      "Dip your hips fast and swing your arms back",
+      "Jump forward as far as you can off both feet",
+      "Land softly, knees bent, and hold your balance for 1–2 seconds"
+    ]
   },
   "bulgarian-split-squat": {
     "setupVi": [
@@ -212,7 +477,24 @@
       "Đẩy bằng chân sau: chân sau chỉ giữ thăng bằng, lực đến từ chân trước"
     ],
     "breathingVi": "Hít vào khi hạ người, thở ra khi đẩy lên; giữ gồng bụng để thân không lắc.",
-    "safetyVi": "Mất thăng bằng thì đặt ghế cạnh khung để vịn một tay; đặt tạ xuống sàn trước khi rút chân khỏi ghế."
+    "safetyVi": "Mất thăng bằng thì đặt ghế cạnh khung để vịn một tay; đặt tạ xuống sàn trước khi rút chân khỏi ghế.",
+    "setupEn": [
+      "Use a bench at knee height or a little lower",
+      "Try one rep without weight to find where your front foot goes, then pick up the dumbbells"
+    ],
+    "mistakesEn": [
+      "Front foot too close to the bench, so your heel lifts: move your front foot further out",
+      "Front knee caving in: push the knee out over your second toe",
+      "Pushing with the back leg: the back leg only balances, the effort comes from the front leg"
+    ],
+    "breathingEn": "Breathe in as you lower, breathe out as you push up; stay braced so your torso doesn't sway.",
+    "safetyEn": "If you lose balance, set the bench next to a rack so you can hold it with one hand; put the dumbbells down before you take your foot off the bench.",
+    "cuesEn": [
+      "Rest the top of your back foot on a bench, front foot a long step away",
+      "Lower straight down until your back knee nearly touches the floor",
+      "Lean forward to load your glutes, stay more upright to load your quads",
+      "Push through your whole front foot"
+    ]
   },
   "cable-chest-press": {
     "setupVi": [
@@ -225,7 +507,23 @@
       "Khuỷu bè ngang vai: khép khuỷu chếch xuống"
     ],
     "breathingVi": "Thở ra khi đẩy, hít vào khi về.",
-    "safetyVi": "Trả tay cầm về máy có kiểm soát, không buông cho dây bật."
+    "safetyVi": "Trả tay cầm về máy có kiểm soát, không buông cho dây bật.",
+    "setupEn": [
+      "Set both pulleys at chest height, grab the handles and take a step out from the machine",
+      "Brace your abs so you stay steady as you press"
+    ],
+    "mistakesEn": [
+      "The cables pulling you backward: take a longer stance and lean forward",
+      "Shoulders creeping up toward your ears: keep them down",
+      "Elbows flared out at shoulder height: tuck them down at an angle"
+    ],
+    "breathingEn": "Breathe out as you press, breathe in as you return.",
+    "safetyEn": "Return the handles to the machine under control; don't let go and let the cables snap back.",
+    "cuesEn": [
+      "Stand in a split stance, leaning slightly forward",
+      "Press the handles straight out at chest height",
+      "Return slowly until your chest stretches"
+    ]
   },
   "cable-crunch": {
     "setupVi": [
@@ -238,7 +536,23 @@
       "Bật lên quá nhanh: về chậm tới khi bụng giãn hẳn"
     ],
     "breathingVi": "Thở ra hết khi cuộn người xuống, hít vào khi về.",
-    "safetyVi": "Bắt đầu với tạ nhẹ để cảm nhận bụng làm việc; mỏi cổ hay lưng dưới nhiều hơn bụng thì giảm tạ."
+    "safetyVi": "Bắt đầu với tạ nhẹ để cảm nhận bụng làm việc; mỏi cổ hay lưng dưới nhiều hơn bụng thì giảm tạ.",
+    "setupEn": [
+      "Attach a rope to a high pulley and kneel about half a step from the machine",
+      "Put a mat under your knees, hips stacked over your knees before you start"
+    ],
+    "mistakesEn": [
+      "Bending at the hips instead of curling your spine: keep your hips still and pull your ribs toward your pelvis",
+      "Pulling with your arms: your hands just hold the rope, the gap between hands and head stays the same",
+      "Popping back up too fast: return slowly until your abs fully stretch"
+    ],
+    "breathingEn": "Breathe all the way out as you curl down, breathe in as you return.",
+    "safetyEn": "Start light so you can feel your abs working; if your neck or lower back tires before your abs, drop the weight.",
+    "cuesEn": [
+      "Kneel under a high pulley, rope by the sides of your head",
+      "Curl your spine, pulling your elbows toward your thighs",
+      "Keep your hips still, don't sit back on your heels"
+    ]
   },
   "cable-curl": {
     "setupVi": [
@@ -251,7 +565,23 @@
       "Cổ tay gập vào trong: cổ tay thẳng"
     ],
     "breathingVi": "Thở ra khi cuốn lên, hít vào khi hạ.",
-    "safetyVi": "Trả tay cầm về máy có kiểm soát."
+    "safetyVi": "Trả tay cầm về máy có kiểm soát.",
+    "setupEn": [
+      "Attach a straight bar or a short EZ bar to the low pulley",
+      "Underhand grip at shoulder width, stand tall"
+    ],
+    "mistakesEn": [
+      "Leaning back to pull: keep your torso still",
+      "Elbows drifting forward at the top: keep them under your shoulders",
+      "Bending at the wrist: keep it straight"
+    ],
+    "breathingEn": "Breathe out as you curl up, breathe in as you lower.",
+    "safetyEn": "Return the handle to the machine under control.",
+    "cuesEn": [
+      "Low pulley, stand half a step from the machine",
+      "Elbows by your sides, curl the handle up",
+      "Lower slowly to full extension"
+    ]
   },
   "cable-fly": {
     "setupVi": [
@@ -264,7 +594,23 @@
       "Vai nhô lên tai: hạ vai, ngực mở"
     ],
     "breathingVi": "Thở ra khi khép tay vào, hít vào khi mở ra.",
-    "safetyVi": "Trả tay cầm về máy từng bên có kiểm soát, không buông cho dây bật."
+    "safetyVi": "Trả tay cầm về máy từng bên có kiểm soát, không buông cho dây bật.",
+    "setupEn": [
+      "Set both pulleys at shoulder height or higher and grab the handles",
+      "Stand in a split stance, leaning slightly forward"
+    ],
+    "mistakesEn": [
+      "Bending your elbows so it turns into a press: keep the elbow angle fixed",
+      "Opening too far behind your body: only open until your chest stretches",
+      "Shoulders creeping up to your ears: keep them down, chest open"
+    ],
+    "breathingEn": "Breathe out as you bring your hands together, breathe in as you open.",
+    "safetyEn": "Return the handles one side at a time under control; don't let the cables snap back.",
+    "cuesEn": [
+      "Stand between the two pulleys and take a step forward",
+      "Elbows slightly bent, bring your hands together as if hugging a barrel",
+      "Open your arms slowly until your chest stretches"
+    ]
   },
   "cable-glute-kickback": {
     "setupVi": [
@@ -276,7 +622,22 @@
       "Xoay hông mở ra ngoài: giữ hông vuông với máy"
     ],
     "breathingVi": "Thở ra khi đá chân ra sau, hít vào khi về.",
-    "safetyVi": "Vịn máy chắc vì đang đứng một chân."
+    "safetyVi": "Vịn máy chắc vì đang đứng một chân.",
+    "setupEn": [
+      "Set the pulley at its lowest and strap the cuff to your working ankle",
+      "Stand a step from the machine, hinge slightly, standing knee soft"
+    ],
+    "mistakesEn": [
+      "Kicking too high to chase range: stop once your hip is fully extended",
+      "Hip rotating open: keep your hips square to the machine"
+    ],
+    "breathingEn": "Breathe out as you kick back, breathe in as you return.",
+    "safetyEn": "Hold the machine firmly, since you're standing on one leg.",
+    "cuesEn": [
+      "Strap on the ankle cuff and hold the machine",
+      "Kick your leg back with your glutes, without arching your back",
+      "Return slowly"
+    ]
   },
   "cable-hammer-curl": {
     "setupVi": ["Đứng thẳng cách máy nửa bước", "Siết nhẹ bụng để thân không ngả"],
@@ -286,7 +647,23 @@
       "Xoay cổ tay khi kéo: giữ lòng bàn tay hướng vào nhau"
     ],
     "breathingVi": "Thở ra khi cuốn lên, hít vào khi hạ.",
-    "safetyVi": "Trả dây về máy có kiểm soát."
+    "safetyVi": "Trả dây về máy có kiểm soát.",
+    "setupEn": [
+      "Stand tall half a step from the machine",
+      "Lightly brace your abs so you don't lean back"
+    ],
+    "mistakesEn": [
+      "Leaning back to pull: keep your torso still",
+      "Elbows drifting forward at the top: keep them under your shoulders",
+      "Twisting your wrists as you pull: keep your palms facing each other"
+    ],
+    "breathingEn": "Breathe out as you curl up, breathe in as you lower.",
+    "safetyEn": "Return the rope to the machine under control.",
+    "cuesEn": [
+      "Low pulley, hold the rope with palms facing each other",
+      "Elbows by your sides, curl the rope up",
+      "Lower slowly to full extension"
+    ]
   },
   "cable-hip-adduction": {
     "setupVi": [
@@ -298,7 +675,22 @@
       "Dang chân quá rộng ở điểm về: chỉ dang tới khi đùi trong căng vừa phải"
     ],
     "breathingVi": "Thở ra khi kéo chân vào, hít vào khi về.",
-    "safetyVi": "Vịn máy chắc; đau ở háng thì giảm tầm dang chân."
+    "safetyVi": "Vịn máy chắc; đau ở háng thì giảm tầm dang chân.",
+    "setupEn": [
+      "Set the pulley at its lowest and stand side-on, working leg nearest the machine",
+      "Step far enough away that the cable stays tight when your leg is out"
+    ],
+    "mistakesEn": [
+      "Leaning your torso to pull: stand upright",
+      "Letting your leg go too wide on the way back: only go out until your inner thigh feels a moderate stretch"
+    ],
+    "breathingEn": "Breathe out as you pull your leg in, breathe in as you return.",
+    "safetyEn": "Hold the machine firmly; if your groin hurts, shorten how far your leg goes out.",
+    "cuesEn": [
+      "Strap the cuff to the ankle nearest the machine and hold on for balance",
+      "Pull your leg across in front of your standing leg",
+      "Return slowly"
+    ]
   },
   "cable-lateral-raise": {
     "setupVi": [
@@ -311,7 +703,23 @@
       "Cổ tay dẫn đường thay vì khuỷu: khuỷu đi trước"
     ],
     "breathingVi": "Thở ra khi nâng tay, hít vào khi hạ.",
-    "safetyVi": "Dùng tạ nhẹ và tăng từ từ; đau nhói phía trước vai thì nâng chếch ra trước một chút và giảm tầm."
+    "safetyVi": "Dùng tạ nhẹ và tăng từ từ; đau nhói phía trước vai thì nâng chếch ra trước một chút và giảm tầm.",
+    "setupEn": [
+      "Stand side-on to the machine, working arm on the far side, other hand holding the machine for balance",
+      "Keep a slight, fixed bend at the elbow"
+    ],
+    "mistakesEn": [
+      "Leaning away from the machine to pull: keep your body still, only your arm moves",
+      "Shrugging as you raise: keep your shoulder down and stop at shoulder height",
+      "Leading with your wrist instead of your elbow: let the elbow lead"
+    ],
+    "breathingEn": "Breathe out as you raise, breathe in as you lower.",
+    "safetyEn": "Go light and build up slowly; if the front of your shoulder hurts sharply, raise slightly forward of your body and shorten the range.",
+    "cuesEn": [
+      "Low pulley, cable running across the front of your body",
+      "Raise your arm out to the side up to shoulder height",
+      "Lower slowly, keeping tension at the bottom"
+    ]
   },
   "cable-pull-through": {
     "setupVi": [
@@ -324,7 +732,23 @@
       "Đứng quá gần máy nên dây chùng ở đỉnh: bước ra xa để dây luôn căng"
     ],
     "breathingVi": "Hít vào khi đẩy hông ra sau, thở ra khi đứng thẳng lên.",
-    "safetyVi": "Bài nhẹ cho lưng; đứng vững trước khi kéo và trả dây về máy có kiểm soát."
+    "safetyVi": "Bài nhẹ cho lưng; đứng vững trước khi kéo và trả dây về máy có kiểm soát.",
+    "setupEn": [
+      "Attach a rope to the low pulley, grab it and walk two or three steps away from the machine",
+      "Stand with feet a little wider than hip width, knees soft"
+    ],
+    "mistakesEn": [
+      "Bending your knees so it turns into a squat: knees only soft, the movement is at the hips",
+      "Pulling with your arms: your hands just hold the rope, hanging straight down between your legs",
+      "Standing so close the cable goes slack at the top: step further out so it stays tight"
+    ],
+    "breathingEn": "Breathe in as you push your hips back, breathe out as you stand up.",
+    "safetyEn": "Easy on the back; get steady before you pull, and return the rope to the machine under control.",
+    "cuesEn": [
+      "Face away from the machine, holding the rope between your legs",
+      "Push your hips back like an RDL, back flat",
+      "Squeeze your glutes to stand tall, don't lean back"
+    ]
   },
   "cable-rear-delt-fly": {
     "setupVi": [
@@ -337,7 +761,23 @@
       "Ngả người ra sau: thân đứng yên"
     ],
     "breathingVi": "Thở ra khi kéo tay ra sau, hít vào khi về.",
-    "safetyVi": "Dùng tạ nhẹ; đau nhói vai thì thu hẹp tầm."
+    "safetyVi": "Dùng tạ nhẹ; đau nhói vai thì thu hẹp tầm.",
+    "setupEn": [
+      "Stand in the middle of the machine and step back so the cables are tight with your arms out in front",
+      "Elbows slightly bent and fixed for the whole set"
+    ],
+    "mistakesEn": [
+      "Bending your elbows to pull with your arms: keep the elbow angle fixed",
+      "Shrugging toward your ears: keep your shoulders down",
+      "Leaning back: keep your torso still"
+    ],
+    "breathingEn": "Breathe out as you pull back, breathe in as you return.",
+    "safetyEn": "Go light; if your shoulder hurts sharply, shorten the range.",
+    "cuesEn": [
+      "Both pulleys at shoulder height, cables crossed",
+      "Pull your arms back and out in a level line",
+      "Return slowly under control"
+    ]
   },
   "cable-triceps-pushdown": {
     "setupVi": [
@@ -350,7 +790,23 @@
       "Cổ tay gập ra sau khi đè: giữ cổ tay thẳng hàng với cẳng tay"
     ],
     "breathingVi": "Thở ra khi đè xuống, hít vào khi về.",
-    "safetyVi": "Đau khuỷu thì đổi sang dây thừng và giảm tạ."
+    "safetyVi": "Đau khuỷu thì đổi sang dây thừng và giảm tạ.",
+    "setupEn": [
+      "High pulley, with a short bar or a rope",
+      "Stand close to the machine, leaning slightly forward, knees soft"
+    ],
+    "mistakesEn": [
+      "Elbows riding up and down with the weight: keep them still at your sides",
+      "Leaning over to push down with your bodyweight: drop the weight and keep your torso fixed",
+      "Wrists bending back as you push: keep them in line with your forearms"
+    ],
+    "breathingEn": "Breathe out as you push down, breathe in as you return.",
+    "safetyEn": "If your elbows hurt, switch to a rope and drop the weight.",
+    "cuesEn": [
+      "Elbows pinned to your sides",
+      "Push the handle down until your arms are fully straight",
+      "Return slowly until your forearms pass horizontal"
+    ]
   },
   "cable-woodchop": {
     "setupVi": [
@@ -363,7 +819,23 @@
       "Chân đứng cứng không xoay: xoay gót chân sau theo hông"
     ],
     "breathingVi": "Thở ra khi kéo chéo xuống, hít vào khi về.",
-    "safetyVi": "Dùng tạ nhẹ, chuyển động có kiểm soát; khó chịu ở lưng dưới thì giảm tầm xoay."
+    "safetyVi": "Dùng tạ nhẹ, chuyển động có kiểm soát; khó chịu ở lưng dưới thì giảm tầm xoay.",
+    "setupEn": [
+      "Hold the handle with both hands and step out so the cable is tight, feet wider than your shoulders",
+      "Knees soft, arms nearly straight"
+    ],
+    "mistakesEn": [
+      "Pulling with your arms: keep them nearly straight, the power comes from your torso and hips",
+      "Bending your back down to pull: rotate your torso, back straight",
+      "Feet stuck in place: pivot your back heel with your hips"
+    ],
+    "breathingEn": "Breathe out as you chop down, breathe in as you return.",
+    "safetyEn": "Go light and stay in control; if your lower back feels off, rotate less.",
+    "cuesEn": [
+      "High pulley, stand side-on to the machine",
+      "Pull the handle down across your body, turning through your torso and hips",
+      "Return slowly under control"
+    ]
   },
   "chest-dip": {
     "setupVi": [
@@ -376,7 +848,23 @@
       "Khuỷu bè quá rộng: khuỷu hướng ra sau, hơi chếch ra ngoài"
     ],
     "breathingVi": "Hít vào khi hạ người, thở ra khi đẩy lên.",
-    "safetyVi": "Bài này dồn tải nhiều lên khớp vai: đau nhói ở vai thì hạ nông hơn hoặc bấm Đổi bài."
+    "safetyVi": "Bài này dồn tải nhiều lên khớp vai: đau nhói ở vai thì hạ nông hơn hoặc bấm Đổi bài.",
+    "setupEn": [
+      "Grab both bars and press up until your arms are straight, shoulders pushed down away from your ears",
+      "Bend your legs back so your torso tips forward more easily"
+    ],
+    "mistakesEn": [
+      "Shoulders creeping up toward your ears at the bottom: keep them down and only go as deep as you can control",
+      "Dropping fast and bouncing up: lower slowly and pause briefly at the bottom",
+      "Elbows flaring too wide: point your elbows back, slightly out"
+    ],
+    "breathingEn": "Breathe in as you lower, breathe out as you push back up.",
+    "safetyEn": "This lift puts a lot of load on your shoulder joints: if your shoulder hurts sharply, go shallower or tap Swap exercise.",
+    "cuesEn": [
+      "Lean slightly forward to load your chest",
+      "Lower until your shoulders are level with your elbows; go shallower if your shoulders hurt",
+      "Press up without locking your elbows hard"
+    ]
   },
   "chest-press-machine": {
     "setupVi": [
@@ -389,7 +877,24 @@
       "Thả tạ đập về chồng tạ: về chậm có kiểm soát"
     ],
     "breathingVi": "Thở ra khi đẩy, hít vào khi về.",
-    "safetyVi": "Máy an toàn để tập gần mức hỏng lần; đau nhói phía trước vai thì rút ngắn tầm về."
+    "safetyVi": "Máy an toàn để tập gần mức hỏng lần; đau nhói phía trước vai thì rút ngắn tầm về.",
+    "setupEn": [
+      "Set the handles' start position so your chest has a moderate stretch",
+      "Plant both feet firmly on the floor or the machine's foot rest"
+    ],
+    "mistakesEn": [
+      "Shoulders rolling forward at full extension: keep your back on the pad",
+      "One arm pushing harder than the other: press evenly with both",
+      "Letting the stack slam down: return slowly under control"
+    ],
+    "breathingEn": "Breathe out as you press, breathe in as you return.",
+    "safetyEn": "A machine is a safe place to train close to failure; if the front of your shoulder hurts sharply, shorten how far back you let the handles come.",
+    "cuesEn": [
+      "Set the seat so the handles are at mid-chest",
+      "Pull your shoulder blades back into the pad",
+      "Press all the way out without locking your elbows hard",
+      "Return slowly until your chest stretches"
+    ]
   },
   "chest-supported-dumbbell-row": {
     "setupVi": [
@@ -402,7 +907,23 @@
       "Kéo ngắn tầm: hạ tạ hết để lưng giãn rồi mới kéo"
     ],
     "breathingVi": "Thở ra khi kéo tạ lên, hít vào khi hạ.",
-    "safetyVi": "Bài kéo này đỡ tải cho lưng dưới; đặt tạ xuống sàn trước khi đứng dậy khỏi ghế."
+    "safetyVi": "Bài kéo này đỡ tải cho lưng dưới; đặt tạ xuống sàn trước khi đứng dậy khỏi ghế.",
+    "setupEn": [
+      "Lie face down, chest on the top of the pad, toes on the floor",
+      "Let the weight hang straight down before you pull"
+    ],
+    "mistakesEn": [
+      "Craning your neck to look forward: look at the floor, neck in line with your back",
+      "Shrugging toward your ears: drive your elbows back, shoulders down",
+      "Cutting the range short: lower all the way so your back stretches, then pull"
+    ],
+    "breathingEn": "Breathe out as you row up, breathe in as you lower.",
+    "safetyEn": "This row takes load off your lower back; put the dumbbells on the floor before you get up off the bench.",
+    "cuesEn": [
+      "Lie face down on a bench set to about 30 degrees",
+      "Row the dumbbells up until your elbows are level with your torso",
+      "Keep your chest on the pad, don't lift off"
+    ]
   },
   "chin-up": {
     "setupVi": ["Bước lên bục để với xà", "Nắm xà tay ngửa, ngón cái vòng quanh xà"],
@@ -412,7 +933,23 @@
       "Thả rơi người ở cuối: hạ chậm có kiểm soát"
     ],
     "breathingVi": "Thở ra khi kéo lên, hít vào khi hạ xuống.",
-    "safetyVi": "Tay ngửa dồn tải lên khuỷu và cổ tay: đau khuỷu thì bấm Đổi bài."
+    "safetyVi": "Tay ngửa dồn tải lên khuỷu và cổ tay: đau khuỷu thì bấm Đổi bài.",
+    "setupEn": [
+      "Step up on a box to reach the bar",
+      "Grip the bar underhand, thumbs wrapped around it"
+    ],
+    "mistakesEn": [
+      "Kicking your legs for momentum: brace your abs",
+      "Reaching up with your chin instead of pulling your body: bring your chest up toward the bar",
+      "Dropping at the bottom: lower slowly under control"
+    ],
+    "breathingEn": "Breathe out as you pull up, breathe in as you lower.",
+    "safetyEn": "An underhand grip loads your elbows and wrists: if your elbows hurt, tap Swap exercise.",
+    "cuesEn": [
+      "Underhand grip, shoulder width",
+      "Pull your chin over the bar, chest toward the bar",
+      "Lower all the way down"
+    ]
   },
   "close-grip-lat-pulldown": {
     "setupVi": [
@@ -425,7 +962,23 @@
       "Gù vai khi kéo: ngực hướng lên đón tay cầm"
     ],
     "breathingVi": "Thở ra khi kéo xuống, hít vào khi để tay cầm lên.",
-    "safetyVi": "Kết thúc hiệp thì để tay cầm lên từ từ, không buông cho tạ rơi."
+    "safetyVi": "Kết thúc hiệp thì để tay cầm lên từ từ, không buông cho tạ rơi.",
+    "setupEn": [
+      "Attach a V-handle to the high pulley and set the thigh pad snug",
+      "Sit down once you have the handle, torso leaning back slightly"
+    ],
+    "mistakesEn": [
+      "Leaning back, then yanking: keep your torso angle fixed",
+      "Pulling the handle down to your belly with your arms: drive your elbows down and back and stop at your chest",
+      "Rounding your shoulders as you pull: lift your chest to meet the handle"
+    ],
+    "breathingEn": "Breathe out as you pull down, breathe in as you let the handle up.",
+    "safetyEn": "At the end of the set, let the handle up slowly; don't let go and drop the stack.",
+    "cuesEn": [
+      "Use a V-handle, palms facing each other",
+      "Pull toward your chest, elbows close to your body",
+      "Straighten your arms fully at the top"
+    ]
   },
   "concentration-curl": {
     "setupVi": [
@@ -438,7 +991,23 @@
       "Cuốn ngắn tầm: cuốn lên tới khi tay trước co hết"
     ],
     "breathingVi": "Thở ra khi cuốn lên, hít vào khi hạ.",
-    "safetyVi": "Bài nhẹ cho khớp; hạ có kiểm soát."
+    "safetyVi": "Bài nhẹ cho khớp; hạ có kiểm soát.",
+    "setupEn": [
+      "Sit on the edge of the bench, legs wide, leaning forward",
+      "Rest your free hand on your other thigh"
+    ],
+    "mistakesEn": [
+      "Using your body to lift: only your forearm moves",
+      "Bending at the wrist: keep it straight",
+      "Cutting the curl short: curl until your biceps is fully contracted"
+    ],
+    "breathingEn": "Breathe out as you curl up, breathe in as you lower.",
+    "safetyEn": "Easy on the joints; lower under control.",
+    "cuesEn": [
+      "Sit on a bench, back of your upper arm against your inner thigh",
+      "Curl the dumbbell up without lifting your elbow off your thigh",
+      "Lower slowly to full extension"
+    ]
   },
   "crunch": {
     "setupVi": [
@@ -450,7 +1019,22 @@
       "Bật lên bằng đà: cuộn chậm, dừng ngắn ở đỉnh"
     ],
     "breathingVi": "Thở ra khi cuộn lên, hít vào khi hạ.",
-    "safetyVi": "Mỏi cổ thì đặt tay chéo trước ngực và nhìn chéo lên trần."
+    "safetyVi": "Mỏi cổ thì đặt tay chéo trước ngực và nhìn chéo lên trần.",
+    "setupEn": [
+      "Lie on your back on a mat, feet on the floor",
+      "Keep about a fist's gap between chin and chest the whole set"
+    ],
+    "mistakesEn": [
+      "Sitting all the way up from the hips: only curl your upper back off the floor",
+      "Using momentum: curl slowly and pause briefly at the top"
+    ],
+    "breathingEn": "Breathe out as you curl up, breathe in as you lower.",
+    "safetyEn": "If your neck gets tired, cross your arms over your chest and look up at an angle toward the ceiling.",
+    "cuesEn": [
+      "Lie on your back, knees bent, hands lightly behind your head",
+      "Curl your shoulders off the floor with your abs, don't pull your neck",
+      "Lower slowly"
+    ]
   },
   "dead-bug": {
     "setupVi": [
@@ -462,7 +1046,22 @@
       "Duỗi chân quá thấp làm lưng võng: duỗi chân cao hơn"
     ],
     "breathingVi": "Thở ra hết khi duỗi tay chân ra xa, hít vào khi thu về.",
-    "safetyVi": "Bài an toàn, hợp để khởi động bụng."
+    "safetyVi": "Bài an toàn, hợp để khởi động bụng.",
+    "setupEn": [
+      "Lie on your back, arms straight up to the ceiling, hips and knees bent at right angles",
+      "Go slowly so you feel your abs holding your back down"
+    ],
+    "mistakesEn": [
+      "Reaching too fast: go slow, one side at a time",
+      "Reaching your leg too low so your back arches: keep the leg higher"
+    ],
+    "breathingEn": "Breathe all the way out as you reach your arm and leg away, breathe in as you bring them back.",
+    "safetyEn": "A safe lift, good for warming up your core.",
+    "cuesEn": [
+      "Lie on your back, lower back pressed into the floor",
+      "Reach the opposite arm and leg out without letting your back arch",
+      "Breathe out as you reach"
+    ]
   },
   "dumbbell-bench-press": {
     "setupVi": [
@@ -475,7 +1074,23 @@
       "Hai tạ đi lệch nhau: đẩy đều hai tay, lệch nhiều thì giảm tạ"
     ],
     "breathingVi": "Hít vào khi hạ tạ, thở ra khi đẩy lên.",
-    "safetyVi": "Kết thúc hiệp thì đưa tạ về ngực, co gối và ngồi dậy cùng tạ; không buông tạ sang hai bên khi tay đang duỗi."
+    "safetyVi": "Kết thúc hiệp thì đưa tạ về ngực, co gối và ngồi dậy cùng tạ; không buông tạ sang hai bên khi tay đang duỗi.",
+    "setupEn": [
+      "Sit on the end of the bench with the dumbbells on your thighs, lie back and use your knees to kick them up to your chest",
+      "Plant both feet firmly on the floor, upper back on the bench"
+    ],
+    "mistakesEn": [
+      "Lowering too little: go down until your chest stretches, dumbbells level with your chest",
+      "Elbows flared out to the sides: tuck them down at an angle",
+      "Dumbbells moving unevenly: press with both arms together, and drop the weight if they drift a lot"
+    ],
+    "breathingEn": "Breathe in as you lower, breathe out as you press up.",
+    "safetyEn": "At the end of the set, bring the dumbbells to your chest, tuck your knees and sit up with them; don't drop them out to the sides with straight arms.",
+    "cuesEn": [
+      "Press your shoulder blades into the bench",
+      "Lower the dumbbells until your chest stretches, elbows at about 45 degrees",
+      "Press both dumbbells up, bringing them slightly together"
+    ]
   },
   "dumbbell-curl": {
     "setupVi": [
@@ -488,7 +1103,23 @@
       "Cổ tay gập vào trong để kéo: giữ cổ tay thẳng"
     ],
     "breathingVi": "Thở ra khi cuốn tạ lên, hít vào khi hạ.",
-    "safetyVi": "Không thả rơi tạ ở cuối tầm vì giật mạnh vào khuỷu; hạ có kiểm soát."
+    "safetyVi": "Không thả rơi tạ ở cuối tầm vì giật mạnh vào khuỷu; hạ có kiểm soát.",
+    "setupEn": [
+      "Stand tall, feet hip width, dumbbells hanging by your thighs",
+      "Lightly brace your abs and glutes so your body doesn't sway"
+    ],
+    "mistakesEn": [
+      "Swinging your body to get the weight up: drop the weight or stand with your back against a wall",
+      "Elbows drifting forward at the top: keep them under your shoulders",
+      "Curling your wrists in to pull: keep your wrists straight"
+    ],
+    "breathingEn": "Breathe out as you curl up, breathe in as you lower.",
+    "safetyEn": "Don't let the dumbbells drop at the bottom, it jolts your elbows; lower under control.",
+    "cuesEn": [
+      "Keep your elbows by your sides, not drifting forward",
+      "Curl the dumbbells up, turning your palms up",
+      "Lower slowly to full extension"
+    ]
   },
   "dumbbell-fly": {
     "setupVi": [
@@ -501,7 +1132,23 @@
       "Đập hai tạ vào nhau ở đỉnh: dừng trước khi tạ chạm nhau"
     ],
     "breathingVi": "Hít vào khi mở tạ ra, thở ra khi khép lên.",
-    "safetyVi": "Đau nhói phía trước vai ở cuối tầm thì hạ nông hơn."
+    "safetyVi": "Đau nhói phía trước vai ở cuối tầm thì hạ nông hơn.",
+    "setupEn": [
+      "Lie on a flat bench, dumbbells over your chest, palms facing each other",
+      "Feet firm on the floor, shoulder blades pressed into the bench"
+    ],
+    "mistakesEn": [
+      "Bending and straightening your elbows so it turns into a press: keep the elbow angle fixed",
+      "Going heavy so your shoulders get overstretched: drop the weight",
+      "Clanging the dumbbells together at the top: stop before they touch"
+    ],
+    "breathingEn": "Breathe in as you open, breathe out as you bring them up.",
+    "safetyEn": "If the front of your shoulder hurts sharply at the bottom, don't go as low.",
+    "cuesEn": [
+      "Elbows slightly bent and fixed for the whole set",
+      "Lower the dumbbells out to the sides until your chest stretches, not below your shoulders",
+      "Bring them back up in an arc"
+    ]
   },
   "dumbbell-hip-thrust": {
     "setupVi": [
@@ -514,7 +1161,23 @@
       "Tạ lăn lệch khỏi hông: hai tay giữ tạ cân bằng suốt hiệp"
     ],
     "breathingVi": "Hít vào ở dưới, thở ra khi đẩy hông lên.",
-    "safetyVi": "Lót khăn hoặc đệm dưới tạ; đặt ghế sát tường để ghế không trượt."
+    "safetyVi": "Lót khăn hoặc đệm dưới tạ; đặt ghế sát tường để ghế không trượt.",
+    "setupEn": [
+      "Sit with your back against the side of the bench, lay a dumbbell across your hip crease and hold both ends",
+      "Feet hip width, placed so your shins are vertical at the top"
+    ],
+    "mistakesEn": [
+      "Arching your lower back at the top: keep your ribs down and tilt your pelvis back slightly as you squeeze",
+      "Tipping your chin up to the ceiling: look forward, chin slightly tucked",
+      "Dumbbell rolling off your hips: keep it balanced with both hands the whole set"
+    ],
+    "breathingEn": "Breathe in at the bottom, breathe out as you drive your hips up.",
+    "safetyEn": "Put a towel or pad under the dumbbell; set the bench against a wall so it can't slide.",
+    "cuesEn": [
+      "Bench edge just below your shoulder blades, dumbbell in your hip crease",
+      "Drive your hips up until your torso is level with the floor",
+      "Squeeze your glutes for 1 second at the top"
+    ]
   },
   "dumbbell-lateral-raise": {
     "setupVi": [
@@ -527,7 +1190,24 @@
       "Cổ tay dẫn đường, cao hơn khuỷu: khuỷu đi trước, cổ tay ngang hoặc thấp hơn khuỷu một chút"
     ],
     "breathingVi": "Thở ra khi nâng tạ, hít vào khi hạ; giữ nhịp thở đều.",
-    "safetyVi": "Bài cô lập không cần tạ nặng; đau nhói phía trước vai khi nâng thì nâng chếch ra trước một chút và hạ thấp tầm nâng."
+    "safetyVi": "Bài cô lập không cần tạ nặng; đau nhói phía trước vai khi nâng thì nâng chếch ra trước một chút và hạ thấp tầm nâng.",
+    "setupEn": [
+      "Pick lighter dumbbells than you think, holding them at your sides, palms facing in",
+      "Elbows slightly bent, keeping that angle the whole set"
+    ],
+    "mistakesEn": [
+      "Raising past shoulder height and shrugging: stop at shoulder height",
+      "Swinging with your back and legs: drop the weight, or train with your back against a wall or seated",
+      "Wrists leading, higher than your elbows: let your elbows lead, wrists level with or a little below them"
+    ],
+    "breathingEn": "Breathe out as you raise, breathe in as you lower; keep your breathing steady.",
+    "safetyEn": "An isolation lift doesn't need heavy weight; if the front of your shoulder hurts sharply, raise slightly forward and not as high.",
+    "cuesEn": [
+      "Stand tall, leaning slightly forward",
+      "Raise the dumbbells out to the sides to shoulder height, elbows leading",
+      "No shrugging or swinging",
+      "Lower over 2–3 seconds"
+    ]
   },
   "dumbbell-overhead-triceps-extension": {
     "setupVi": [
@@ -539,7 +1219,22 @@
       "Cổ tay gập để giữ tạ: cổ tay thẳng, tạ đỡ trong lòng bàn tay"
     ],
     "breathingVi": "Thở ra khi duỗi tay, hít vào khi hạ tạ.",
-    "safetyVi": "Cầm chắc tạ trên đầu; đặt tạ xuống bằng cách đưa về trước ngực, không thả ra sau lưng."
+    "safetyVi": "Cầm chắc tạ trên đầu; đặt tạ xuống bằng cách đưa về trước ngực, không thả ra sau lưng.",
+    "setupEn": [
+      "Sit on a bench with back support, or stand and brace your abs",
+      "Lift the dumbbell overhead with both hands, palms cupping the underside of the top plate"
+    ],
+    "mistakesEn": [
+      "Arching your back as you straighten your arms: brace your abs and keep your ribs down",
+      "Bending your wrists to hold the weight: keep your wrists straight with the dumbbell in your palms"
+    ],
+    "breathingEn": "Breathe out as you straighten your arms, breathe in as you lower.",
+    "safetyEn": "Hold the dumbbell securely overhead; put it down by bringing it in front of your chest, not dropping it behind you.",
+    "cuesEn": [
+      "Hold one dumbbell with both hands behind your head",
+      "Elbows point to the ceiling, not flared wide",
+      "Lower the dumbbell deep behind your head, then straighten your arms"
+    ]
   },
   "dumbbell-pullover": {
     "setupVi": [
@@ -551,7 +1246,22 @@
       "Hạ quá sâu làm vai căng nhói: dừng khi xô và ngực căng vừa"
     ],
     "breathingVi": "Hít vào khi hạ tạ ra sau đầu, thở ra khi kéo về.",
-    "safetyVi": "Tạ đi ngang qua mặt nên cầm thật chắc và dùng tạ vừa phải."
+    "safetyVi": "Tạ đi ngang qua mặt nên cầm thật chắc và dùng tạ vừa phải.",
+    "setupEn": [
+      "Lie along the bench, head at the end, both hands cupping one end of the dumbbell",
+      "Brace your abs and keep your ribs down so your lower back doesn't arch as the weight goes overhead"
+    ],
+    "mistakesEn": [
+      "Bending and straightening your elbows so it turns into a triceps lift: keep the elbow angle fixed",
+      "Going so deep your shoulders hurt: stop when your lats and chest feel a moderate stretch"
+    ],
+    "breathingEn": "Breathe in as you lower the dumbbell behind your head, breathe out as you pull it back.",
+    "safetyEn": "The dumbbell passes over your face, so grip it tightly and keep the weight moderate.",
+    "cuesEn": [
+      "Lie on a bench holding one dumbbell with both hands over your chest",
+      "Lower it behind your head with your elbows slightly bent",
+      "Pull it back over your chest"
+    ]
   },
   "dumbbell-reverse-fly": {
     "setupVi": [
@@ -564,7 +1274,23 @@
       "Nhún vai về tai: vai hạ"
     ],
     "breathingVi": "Thở ra khi mở tay, hít vào khi hạ.",
-    "safetyVi": "Đứng gập lâu mỏi lưng dưới thì chuyển sang ngồi hoặc nằm sấp ghế dốc để tập."
+    "safetyVi": "Đứng gập lâu mỏi lưng dưới thì chuyển sang ngồi hoặc nằm sấp ghế dốc để tập.",
+    "setupEn": [
+      "Sit on the end of a bench and lean forward until your chest nearly touches your thighs, or stand and hinge at the hips",
+      "Dumbbells hanging under your shoulders, palms facing each other"
+    ],
+    "mistakesEn": [
+      "Lifting your torso to swing the weight: keep your torso still",
+      "Bending your elbows to row the weight: keep the elbow angle fixed",
+      "Shrugging toward your ears: keep your shoulders down"
+    ],
+    "breathingEn": "Breathe out as you open your arms, breathe in as you lower.",
+    "safetyEn": "If standing bent over tires your lower back, do it seated or lying face down on an incline bench.",
+    "cuesEn": [
+      "Bend over until your torso is nearly level with the floor, back flat",
+      "Open your arms out to the sides, elbows slightly bent",
+      "Go light, no swinging"
+    ]
   },
   "dumbbell-reverse-lunge": {
     "setupVi": [
@@ -577,7 +1303,23 @@
       "Thân lắc sang bên: gồng bụng, bước có kiểm soát"
     ],
     "breathingVi": "Hít vào khi bước lùi và hạ người, thở ra khi đạp về.",
-    "safetyVi": "Mất thăng bằng thì tập không tạ hoặc vịn một tay vào giá; gối sau chỉ chạm nhẹ, không đập xuống sàn."
+    "safetyVi": "Mất thăng bằng thì tập không tạ hoặc vịn một tay vào giá; gối sau chỉ chạm nhẹ, không đập xuống sàn.",
+    "setupEn": [
+      "Stand with feet hip width, dumbbells at your sides",
+      "Leave room behind you for a long step"
+    ],
+    "mistakesEn": [
+      "Stepping back too short, so your front heel lifts: take a longer step",
+      "Both feet on one line like a tightrope: keep your feet hip width apart",
+      "Torso swaying sideways: brace your abs and step under control"
+    ],
+    "breathingEn": "Breathe in as you step back and lower, breathe out as you drive back up.",
+    "safetyEn": "If you lose balance, train without weight or hold a rack with one hand; your back knee only touches lightly, don't slam it into the floor.",
+    "cuesEn": [
+      "Step one leg back and lower your back knee close to the floor",
+      "Keep your weight on your front leg",
+      "Drive through your front foot to stand back up"
+    ]
   },
   "dumbbell-romanian-deadlift": {
     "setupVi": [
@@ -590,7 +1332,23 @@
       "Ngửa cổ nhìn lên: mắt nhìn sàn phía trước, cổ thẳng theo lưng"
     ],
     "breathingVi": "Hít vào và gồng bụng trước khi hạ, thở ra khi đứng thẳng lên.",
-    "safetyVi": "Lưng mỏi hơn đùi sau là dấu hiệu tạ nặng hoặc lưng bị cong; giảm tạ và hạ nông hơn."
+    "safetyVi": "Lưng mỏi hơn đùi sau là dấu hiệu tạ nặng hoặc lưng bị cong; giảm tạ và hạ nông hơn.",
+    "setupEn": [
+      "Stand with feet hip width, dumbbells in front of your thighs, palms facing you",
+      "Brace your abs and pull your shoulders down before you start to lower"
+    ],
+    "mistakesEn": [
+      "Bending from your back instead of pushing your hips back: think of touching a wall behind you with your butt",
+      "Bending your knees a lot so the dumbbells pass in front of them: knees soft and fixed",
+      "Craning your neck to look up: eyes on the floor ahead, neck in line with your back"
+    ],
+    "breathingEn": "Breathe in and brace before you lower, breathe out as you stand up.",
+    "safetyEn": "If your back tires before your hamstrings, the weight is too heavy or your back is rounding; drop the weight and don't go as low.",
+    "cuesEn": [
+      "Dumbbells slide close along your thighs and shins",
+      "Push your hips back, knees soft",
+      "Stop when your back starts wanting to round"
+    ]
   },
   "dumbbell-shrug": {
     "setupVi": [
@@ -603,7 +1361,23 @@
       "Nảy nhanh không dừng: hạ chậm hết tầm"
     ],
     "breathingVi": "Thở ra khi nhún lên, hít vào khi hạ.",
-    "safetyVi": "Đặt tạ xuống bằng cách gập gối, lưng thẳng."
+    "safetyVi": "Đặt tạ xuống bằng cách gập gối, lưng thẳng.",
+    "setupEn": [
+      "Stand tall, feet hip width",
+      "Grip the dumbbells firmly; use wrist straps when they're heavy"
+    ],
+    "mistakesEn": [
+      "Bending your elbows to pull: arms straight, only your shoulders move",
+      "Head poking forward: neck straight, eyes forward",
+      "Bouncing without a pause: lower slowly all the way"
+    ],
+    "breathingEn": "Breathe out as you shrug up, breathe in as you lower.",
+    "safetyEn": "Put the dumbbells down by bending your knees, back flat.",
+    "cuesEn": [
+      "Hold the dumbbells at your sides",
+      "Shrug your shoulders straight up toward your ears",
+      "Pause for 1 second at the top, don't roll your shoulders"
+    ]
   },
   "dumbbell-skull-crusher": {
     "setupVi": [
@@ -615,7 +1389,22 @@
       "Hạ nhanh không kiểm soát: hạ chậm, tạ đi sát hai bên đầu"
     ],
     "breathingVi": "Hít vào khi hạ tạ, thở ra khi duỗi lên.",
-    "safetyVi": "Mỏi thì đưa tạ về ngực rồi ngồi dậy, không cố thêm lần khi tạ đang ở cạnh đầu."
+    "safetyVi": "Mỏi thì đưa tạ về ngực rồi ngồi dậy, không cố thêm lần khi tạ đang ở cạnh đầu.",
+    "setupEn": [
+      "Sit on the end of the bench with the dumbbells on your thighs, lie back and bring them up over your shoulders",
+      "Palms facing each other"
+    ],
+    "mistakesEn": [
+      "Elbows flaring out: keep them pointing at the ceiling",
+      "Lowering fast without control: lower slowly, dumbbells close beside your head"
+    ],
+    "breathingEn": "Breathe in as you lower, breathe out as you straighten.",
+    "safetyEn": "When you're tired, bring the dumbbells to your chest and sit up; don't grind out another rep with the weight beside your head.",
+    "cuesEn": [
+      "Lie on a bench, two dumbbells straight over your shoulders",
+      "Bend only at the elbows, lowering the dumbbells beside your head",
+      "Straighten your arms, keeping your elbows fixed"
+    ]
   },
   "dumbbell-step-up": {
     "setupVi": [
@@ -628,7 +1417,23 @@
       "Chưa đứng thẳng hẳn trên bục đã hạ: duỗi hết hông và gối chân trên rồi mới hạ"
     ],
     "breathingVi": "Thở ra khi bước lên, hít vào khi hạ xuống.",
-    "safetyVi": "Bục càng cao càng dễ mất thăng bằng: chọn độ cao để đùi không lên quá ngang hông."
+    "safetyVi": "Bục càng cao càng dễ mất thăng bằng: chọn độ cao để đùi không lên quá ngang hông.",
+    "setupEn": [
+      "Check the bench or box is solid and won't tip",
+      "Stand close to the box, dumbbells at your sides"
+    ],
+    "mistakesEn": [
+      "Leaning too far forward: keep your chest up and drive your hips straight up",
+      "Top knee caving in: push the knee out over your toes",
+      "Stepping down before standing tall: fully straighten your top hip and knee, then lower"
+    ],
+    "breathingEn": "Breathe out as you step up, breathe in as you step down.",
+    "safetyEn": "The higher the box, the easier it is to lose balance: pick a height where your thigh doesn't go above hip level.",
+    "cuesEn": [
+      "Put your whole foot on a bench about knee height",
+      "Drive with the leg on the bench and don't push off the bottom leg",
+      "Step down slowly under control"
+    ]
   },
   "dumbbell-walking-lunge": {
     "setupVi": [
@@ -641,7 +1446,24 @@
       "Đạp bằng chân sau để bước: lực đến từ chân trước"
     ],
     "breathingVi": "Hít vào khi bước và hạ người, thở ra khi đạp lên.",
-    "safetyVi": "Cầm tạ nặng dễ mất thăng bằng: bước lảo đảo thì giảm tạ, đặt tạ xuống bằng cách gập gối."
+    "safetyVi": "Cầm tạ nặng dễ mất thăng bằng: bước lảo đảo thì giảm tạ, đặt tạ xuống bằng cách gập gối.",
+    "setupEn": [
+      "Pick a straight, clear path long enough for the whole set",
+      "Dumbbells at your sides, shoulders down, abs braced"
+    ],
+    "mistakesEn": [
+      "Both feet on one line like a tightrope: step hip width apart",
+      "Front knee caving in: push the knee out over your toes",
+      "Pushing off the back leg to step: the effort comes from the front leg"
+    ],
+    "breathingEn": "Breathe in as you step and lower, breathe out as you drive up.",
+    "safetyEn": "Heavy dumbbells make it easy to lose balance: if you stagger, drop the weight; put the dumbbells down by bending your knees.",
+    "cuesEn": [
+      "Step just far enough that your front knee makes about a 90 degree angle",
+      "Lower your back knee close to the floor",
+      "Push through your whole front foot to take the next step",
+      "Keep your torso upright, eyes forward"
+    ]
   },
   "dumbbell-wrist-curl": {
     "setupVi": ["Ngồi mép ghế, hai chân rộng bằng hông", "Cầm tạ nhẹ, các ngón tay ôm tạ"],
@@ -650,7 +1472,22 @@
       "Dùng tạ quá nặng nên cuốn ngắn: giảm tạ, cuốn hết tầm"
     ],
     "breathingVi": "Thở đều: thở ra khi cuốn lên, hít vào khi hạ.",
-    "safetyVi": "Cổ tay là khớp nhỏ: tăng tạ rất chậm."
+    "safetyVi": "Cổ tay là khớp nhỏ: tăng tạ rất chậm.",
+    "setupEn": [
+      "Sit on the end of a bench, feet hip width",
+      "Hold a light dumbbell, fingers wrapped around it"
+    ],
+    "mistakesEn": [
+      "Lifting your forearms off your thighs: keep them resting there",
+      "Going so heavy you cut the range: drop the weight and use the full range"
+    ],
+    "breathingEn": "Breathe steadily: out as you curl up, in as you lower.",
+    "safetyEn": "The wrist is a small joint: add weight very slowly.",
+    "cuesEn": [
+      "Forearms resting on your thighs, wrists past your knees",
+      "Palms up, curl your wrists up",
+      "Lower slowly all the way"
+    ]
   },
   "ez-bar-curl": {
     "setupVi": [
@@ -663,7 +1500,23 @@
       "Nảy thanh ở dưới bằng đùi: dừng ngắn ở dưới rồi mới cuốn"
     ],
     "breathingVi": "Thở ra khi cuốn lên, hít vào khi hạ.",
-    "safetyVi": "Thanh EZ đỡ cổ tay hơn thanh thẳng; đau khuỷu thì giảm tạ."
+    "safetyVi": "Thanh EZ đỡ cổ tay hơn thanh thẳng; đau khuỷu thì giảm tạ.",
+    "setupEn": [
+      "Stand tall, feet hip width, bar hanging in front of your thighs",
+      "Lightly brace your abs and glutes so your body doesn't sway"
+    ],
+    "mistakesEn": [
+      "Elbows drifting forward at the top: keep them under your shoulders",
+      "Wrists curling in: keep your wrists straight",
+      "Bouncing the bar off your thighs: pause briefly at the bottom before you curl"
+    ],
+    "breathingEn": "Breathe out as you curl up, breathe in as you lower.",
+    "safetyEn": "An EZ bar is kinder to your wrists than a straight bar; if your elbows hurt, drop the weight.",
+    "cuesEn": [
+      "Grip the EZ bar on the angled part, hands shoulder width",
+      "Elbows by your sides, no swinging with your back",
+      "Lower slowly to full extension"
+    ]
   },
   "ez-bar-skull-crusher": {
     "setupVi": [
@@ -675,7 +1528,22 @@
       "Hạ nhanh không kiểm soát: hạ chậm, nhất là đoạn gần đầu"
     ],
     "breathingVi": "Hít vào khi hạ thanh, thở ra khi duỗi lên.",
-    "safetyVi": "Thanh hạ sát đầu nên dùng tạ vừa phải; mỏi thì đưa thanh về ngực rồi ngồi dậy thay vì cố thêm lần."
+    "safetyVi": "Thanh hạ sát đầu nên dùng tạ vừa phải; mỏi thì đưa thanh về ngực rồi ngồi dậy thay vì cố thêm lần.",
+    "setupEn": [
+      "Sit on the end of the bench with the bar on your thighs, lie back and bring it up over your shoulders",
+      "Grip the angled part of the EZ bar, a little narrower than your shoulders"
+    ],
+    "mistakesEn": [
+      "Elbows flaring out: keep them pointing at the ceiling, tucked in",
+      "Lowering fast without control: lower slowly, especially near your head"
+    ],
+    "breathingEn": "Breathe in as you lower the bar, breathe out as you straighten.",
+    "safetyEn": "The bar comes close to your head, so keep the weight moderate; when you're tired, bring the bar to your chest and sit up rather than grinding out another rep.",
+    "cuesEn": [
+      "Lie on a bench, holding the EZ bar straight over your shoulders",
+      "Bend only at the elbows, lowering the bar toward your forehead or behind your head",
+      "Straighten your arms, keeping your elbows fixed"
+    ]
   },
   "face-pull": {
     "setupVi": [
@@ -688,7 +1556,23 @@
       "Nhún vai: vai hạ, kéo bằng vai sau"
     ],
     "breathingVi": "Thở ra khi kéo về, hít vào khi duỗi tay.",
-    "safetyVi": "Bài nhẹ cho vai; trả dây về máy có kiểm soát."
+    "safetyVi": "Bài nhẹ cho vai; trả dây về máy có kiểm soát.",
+    "setupEn": [
+      "Hold the rope with your thumbs pointing toward you and step back until it's tight",
+      "Stand in a split stance or with feet hip width, abs braced"
+    ],
+    "mistakesEn": [
+      "Leaning back to pull: use a lighter weight",
+      "Pulling to your chin with low elbows: keep your elbows high at shoulder level",
+      "Shrugging: shoulders down, pull with your rear delts"
+    ],
+    "breathingEn": "Breathe out as you pull in, breathe in on the way back.",
+    "safetyEn": "Easy on the shoulders; return the rope to the machine under control.",
+    "cuesEn": [
+      "High pulley at face height, with a rope",
+      "Pull the rope toward your forehead, pulling your hands apart",
+      "Elbows high at shoulder level, rotate your hands back at the end"
+    ]
   },
   "feet-elevated-push-up": {
     "setupVi": [
@@ -701,7 +1585,23 @@
       "Khuỷu bè ngang vai: khép khuỷu chếch xuống"
     ],
     "breathingVi": "Hít vào khi hạ, thở ra khi đẩy lên.",
-    "safetyVi": "Kê càng cao càng dồn tải lên vai: đau vai thì hạ độ cao chỗ kê chân."
+    "safetyVi": "Kê càng cao càng dồn tải lên vai: đau vai thì hạ độ cao chỗ kê chân.",
+    "setupEn": [
+      "Start with your toes on a low bench and go higher once you're used to it",
+      "Hands under your shoulders or slightly wider"
+    ],
+    "mistakesEn": [
+      "Lower back sagging: squeeze your glutes and abs",
+      "Head dropping ahead of your chest: lower your whole body, neck straight",
+      "Elbows flared out at shoulder height: tuck them down at an angle"
+    ],
+    "breathingEn": "Breathe in as you lower, breathe out as you push up.",
+    "safetyEn": "The higher your feet, the more load on your shoulders: if your shoulders hurt, lower the step.",
+    "cuesEn": [
+      "Put your toes on a bench or a step",
+      "Keep your body straight, hips not sagging",
+      "Lower your chest close to the floor, then push up"
+    ]
   },
   "front-squat": {
     "setupVi": [
@@ -714,7 +1614,23 @@
       "Dồn trọng tâm lên mũi chân: giữ cả bàn chân trên sàn"
     ],
     "breathingVi": "Hít sâu và gồng bụng trước khi xuống, giữ hơi qua đoạn khó, thở ra khi gần đứng thẳng.",
-    "safetyVi": "Đặt chốt an toàn ngay dưới điểm sâu nhất; kẹt ở đáy thì đẩy thanh ra trước cho rơi lên chốt và bước lùi ra."
+    "safetyVi": "Đặt chốt an toàn ngay dưới điểm sâu nhất; kẹt ở đáy thì đẩy thanh ra trước cho rơi lên chốt và bước lùi ra.",
+    "setupEn": [
+      "Set the bar in the rack hooks at shoulder height and step in so it sits on your front shoulders against your neck",
+      "Put your fingers under the bar a little wider than your shoulders, or cross your arms if your wrists are stiff"
+    ],
+    "mistakesEn": [
+      "Elbows dropping so the bar rolls forward: lift your elbows every time you stand up",
+      "Upper back rounding on the way down: keep your chest high and brace your abs",
+      "Weight shifting onto your toes: keep your whole foot on the floor"
+    ],
+    "breathingEn": "Take a big breath and brace before you go down, hold it through the hard part, and breathe out near the top.",
+    "safetyEn": "Set the safety pins just below your lowest point; if you get stuck at the bottom, push the bar forward onto the pins and step back out.",
+    "cuesEn": [
+      "Bar resting on the front of your shoulders, elbows high",
+      "Keep your torso more upright than in a back squat",
+      "Brace your abs, go deep, then stand up through your whole foot"
+    ]
   },
   "goblet-squat": {
     "setupVi": [
@@ -727,7 +1643,23 @@
       "Đứng lên bằng cách đẩy hông lên trước: ngực và hông đi lên cùng lúc"
     ],
     "breathingVi": "Hít vào khi xuống, thở ra khi đứng lên; giữ gồng bụng ở đáy.",
-    "safetyVi": "Nhấc tạ lên và đặt tạ xuống bằng cách gập gối, lưng thẳng, không cúi lưng nhấc tạ từ sàn."
+    "safetyVi": "Nhấc tạ lên và đặt tạ xuống bằng cách gập gối, lưng thẳng, không cúi lưng nhấc tạ từ sàn.",
+    "setupEn": [
+      "Stand the dumbbell on end and cup the top plate with both palms like holding a bowl",
+      "Feet a little wider than your shoulders, toes turned out"
+    ],
+    "mistakesEn": [
+      "The dumbbell drifting away from your chest so your back rounds: keep it against your breastbone the whole set",
+      "Heels lifting off the floor: take a wider stance and only go as deep as you can keep your heels down",
+      "Standing up by pushing your hips first: chest and hips rise together"
+    ],
+    "breathingEn": "Breathe in on the way down, breathe out as you stand up; stay braced at the bottom.",
+    "safetyEn": "Pick up and put down the dumbbell by bending your knees with a flat back, not by rounding over to lift it off the floor.",
+    "cuesEn": [
+      "Hug one end of a dumbbell against your chest",
+      "Elbows go inside your knees on the way down",
+      "Keep your chest open and your heels on the floor"
+    ]
   },
   "good-morning": {
     "setupVi": [
@@ -740,7 +1672,23 @@
       "Đứng lên bằng lưng: đẩy hông ra trước để đứng lên"
     ],
     "breathingVi": "Hít sâu và gồng bụng trước khi gập, giữ hơi khi xuống và lên, thở ra ở đỉnh.",
-    "safetyVi": "Tập trong khung có chốt an toàn; bài này tạo đòn bẩy lớn lên lưng dưới nên tăng tạ rất chậm."
+    "safetyVi": "Tập trong khung có chốt an toàn; bài này tạo đòn bẩy lớn lên lưng dưới nên tăng tạ rất chậm.",
+    "setupEn": [
+      "Unrack the bar like a squat and step back with feet hip width",
+      "Brace your abs and tighten your upper back so the bar sits firmly on your shoulders"
+    ],
+    "mistakesEn": [
+      "Folding lower than you can with a flat back: stop when your hamstrings stretch or your back starts wanting to round",
+      "Bending your knees so it turns into a squat: knees soft and fixed",
+      "Standing up with your back: drive your hips forward to stand"
+    ],
+    "breathingEn": "Take a big breath and brace before you fold, hold it down and up, and breathe out at the top.",
+    "safetyEn": "Train inside a rack with safety pins; this lift puts big leverage on your lower back, so add weight very slowly.",
+    "cuesEn": [
+      "Bar on your back like a squat, knees soft",
+      "Push your hips back and fold until your torso is nearly level with the floor",
+      "Back flat throughout; use much less weight than an RDL"
+    ]
   },
   "hack-squat": {
     "setupVi": [
@@ -753,7 +1701,23 @@
       "Khóa cứng gối ở đỉnh: dừng ngay trước khi gối thẳng hẳn"
     ],
     "breathingVi": "Hít sâu và gồng bụng trước khi hạ, thở ra khi đẩy gần lên hết.",
-    "safetyVi": "Biết rõ vị trí cần gạt an toàn trước khi bắt đầu; không tập tới mức hỏng lần khi chưa chắc cách cài lại chốt."
+    "safetyVi": "Biết rõ vị trí cần gạt an toàn trước khi bắt đầu; không tập tới mức hỏng lần khi chưa chắc cách cài lại chốt.",
+    "setupEn": [
+      "Feet in the middle of the platform, about shoulder width, toes turned out slightly",
+      "Release the safety handles once you're set, and lock them again as soon as the set ends"
+    ],
+    "mistakesEn": [
+      "Hips rolling off the pad at the bottom: only go as deep as your hips stay on the pad",
+      "Knees caving in: push your knees out over your toes",
+      "Locking your knees hard at the top: stop just before they're fully straight"
+    ],
+    "breathingEn": "Take a big breath and brace before you lower, breathe out as you near the top.",
+    "safetyEn": "Know where the safety handles are before you start; don't go to failure until you're sure how to lock them back.",
+    "cuesEn": [
+      "Back flat against the pad, shoulders set firmly under the shoulder pads",
+      "Go deep; your knees can go past your toes",
+      "Push through your whole foot, don't lift your heels"
+    ]
   },
   "hammer-curl": {
     "setupVi": ["Đứng thẳng, tạ buông hai bên đùi", "Siết nhẹ bụng để thân không đung đưa"],
@@ -763,7 +1727,23 @@
       "Cổ tay gập: cổ tay thẳng hàng cẳng tay"
     ],
     "breathingVi": "Thở ra khi cuốn lên, hít vào khi hạ.",
-    "safetyVi": "Hạ có kiểm soát, không thả rơi tạ ở cuối tầm."
+    "safetyVi": "Hạ có kiểm soát, không thả rơi tạ ở cuối tầm.",
+    "setupEn": [
+      "Stand tall, dumbbells hanging by your thighs",
+      "Lightly brace your abs so your body doesn't sway"
+    ],
+    "mistakesEn": [
+      "Swinging your body to get the weight up: drop the weight",
+      "Elbows drifting forward at the top: keep them under your shoulders",
+      "Bending your wrists: keep them in line with your forearms"
+    ],
+    "breathingEn": "Breathe out as you curl up, breathe in as you lower.",
+    "safetyEn": "Lower under control; don't let the dumbbells drop at the bottom.",
+    "cuesEn": [
+      "Palms facing each other the whole set",
+      "Elbows by your sides",
+      "Lower slowly to full extension"
+    ]
   },
   "hanging-knee-raise": {
     "setupVi": [
@@ -775,7 +1755,22 @@
       "Treo lỏng vai: giữ vai chắc, kéo xuống"
     ],
     "breathingVi": "Thở ra khi nâng gối, hít vào khi hạ.",
-    "safetyVi": "Tay mỏi không giữ được xà thì dùng dây quấn cổ tay; xuống khỏi xà bằng bục, không buông rơi."
+    "safetyVi": "Tay mỏi không giữ được xà thì dùng dây quấn cổ tay; xuống khỏi xà bằng bục, không buông rơi.",
+    "setupEn": [
+      "Step up on a box to reach the bar and grip it shoulder width",
+      "Hang still and pull your shoulders down away from your ears before you start"
+    ],
+    "mistakesEn": [
+      "Only lifting your thighs, hips not curling: pull your pelvis toward your ribs",
+      "Hanging with loose shoulders: keep them set and pulled down"
+    ],
+    "breathingEn": "Breathe out as you raise your knees, breathe in as you lower.",
+    "safetyEn": "If your grip gives out before your abs, use wrist straps; get down from the bar using the box, don't just drop.",
+    "cuesEn": [
+      "Hang from the bar without swinging",
+      "Curl your hips up, bringing your knees toward your chest",
+      "Lower your legs slowly under control"
+    ]
   },
   "hanging-leg-raise": {
     "setupVi": [
@@ -788,7 +1783,23 @@
       "Treo lỏng vai: giữ vai chắc"
     ],
     "breathingVi": "Thở ra khi nâng chân, hít vào khi hạ.",
-    "safetyVi": "Chưa nâng được chân thẳng có kiểm soát thì bấm Đổi bài sang treo xà co gối; xuống khỏi xà bằng bục."
+    "safetyVi": "Chưa nâng được chân thẳng có kiểm soát thì bấm Đổi bài sang treo xà co gối; xuống khỏi xà bằng bục.",
+    "setupEn": [
+      "Step up on a box to reach the bar and grip it shoulder width",
+      "Hang still, shoulders pulled down, legs together"
+    ],
+    "mistakesEn": [
+      "Lifting your legs from the hips without curling your back: curl your pelvis up at the end",
+      "Bending your knees as you tire: switch to knee raises rather than doing it wrong",
+      "Hanging with loose shoulders: keep them set"
+    ],
+    "breathingEn": "Breathe out as you raise your legs, breathe in as you lower.",
+    "safetyEn": "If you can't raise straight legs under control yet, tap Swap exercise for hanging knee raises; get down from the bar using the box.",
+    "cuesEn": [
+      "Hang from the bar without swinging",
+      "Curl your hips up, raising your straight legs high",
+      "Lower your legs slowly under control"
+    ]
   },
   "incline-barbell-bench-press": {
     "setupVi": [
@@ -801,7 +1812,24 @@
       "Khuỷu bè ngang vai: khép khuỷu chếch xuống"
     ],
     "breathingVi": "Hít sâu và giữ ngực căng khi hạ, thở ra khi qua đoạn khó.",
-    "safetyVi": "Không tập sát mức hỏng lần khi không có người đỡ hoặc thanh chặn; trên ghế dốc rất khó tự thoát nên càng cần thanh chặn."
+    "safetyVi": "Không tập sát mức hỏng lần khi không có người đỡ hoặc thanh chặn; trên ghế dốc rất khó tự thoát nên càng cần thanh chặn.",
+    "setupEn": [
+      "Lie so the racked bar is right above your eyes",
+      "Grip the bar a little wider than shoulder width, wrists straight"
+    ],
+    "mistakesEn": [
+      "Lowering the bar to mid-chest or your belly: bring it to your upper chest, just below the collarbones",
+      "Butt lifting off the bench: keep it on the bench",
+      "Elbows flared out at shoulder height: tuck them down at an angle"
+    ],
+    "breathingEn": "Take a deep breath and keep your chest full as you lower, breathe out past the sticking point.",
+    "safetyEn": "Don't train close to failure without a spotter or safety arms; on an incline it's very hard to get out from under the bar, so safety arms matter even more.",
+    "cuesEn": [
+      "Set the bench to about 30–45 degrees",
+      "Lower the bar to your upper chest",
+      "Squeeze your shoulder blades and keep your feet firm on the floor",
+      "Go heavy only with a spotter"
+    ]
   },
   "incline-dumbbell-curl": {
     "setupVi": [
@@ -813,7 +1841,22 @@
       "Cổ tay gập vào trong: giữ cổ tay thẳng"
     ],
     "breathingVi": "Thở ra khi cuốn lên, hít vào khi hạ.",
-    "safetyVi": "Tư thế này kéo giãn tay trước mạnh: dùng tạ nhẹ hơn cuốn đứng, đau nhói phía trước vai thì dựng ghế đứng hơn."
+    "safetyVi": "Tư thế này kéo giãn tay trước mạnh: dùng tạ nhẹ hơn cuốn đứng, đau nhói phía trước vai thì dựng ghế đứng hơn.",
+    "setupEn": [
+      "Sit with your back on the incline bench, dumbbells hanging straight down at your sides",
+      "Head and shoulders on the bench the whole set"
+    ],
+    "mistakesEn": [
+      "Lifting your shoulders off the bench to curl: keep your shoulders and back on it",
+      "Wrists curling in: keep your wrists straight"
+    ],
+    "breathingEn": "Breathe out as you curl up, breathe in as you lower.",
+    "safetyEn": "This position stretches your biceps hard: go lighter than a standing curl, and if the front of your shoulder hurts sharply, set the bench more upright.",
+    "cuesEn": [
+      "Bench at about 45–60 degrees, arms hanging straight behind your body",
+      "Curl up without bringing your elbows forward",
+      "Lower slowly so your biceps stretch"
+    ]
   },
   "incline-dumbbell-fly": {
     "setupVi": [
@@ -826,7 +1869,23 @@
       "Lưng rời khỏi ghế: lưng trên và mông luôn chạm ghế"
     ],
     "breathingVi": "Hít vào khi mở tạ ra, thở ra khi khép lên.",
-    "safetyVi": "Kết thúc hiệp thì khép tạ lên ngực rồi về đùi trước khi ngồi dậy."
+    "safetyVi": "Kết thúc hiệp thì khép tạ lên ngực rồi về đùi trước khi ngồi dậy.",
+    "setupEn": [
+      "Sit with your back on the incline bench and bring the dumbbells up over your chest",
+      "Shoulder blades pressed into the bench, feet firm on the floor"
+    ],
+    "mistakesEn": [
+      "Bending and straightening your elbows so it turns into a press: keep the elbow angle fixed",
+      "Lowering so deep your shoulders hurt: stop when your chest stretches",
+      "Back coming off the bench: keep your upper back and butt on it"
+    ],
+    "breathingEn": "Breathe in as you open, breathe out as you bring them up.",
+    "safetyEn": "At the end of the set, bring the dumbbells together over your chest, then down to your thighs before you sit up.",
+    "cuesEn": [
+      "Bench at about 30 degrees, elbows slightly bent",
+      "Lower the dumbbells out to the sides until your upper chest stretches",
+      "Bring them back up in an arc"
+    ]
   },
   "incline-dumbbell-press": {
     "setupVi": [
@@ -839,7 +1898,23 @@
       "Cong lưng khỏi ghế để đẩy: mông và lưng trên luôn chạm ghế"
     ],
     "breathingVi": "Hít vào khi hạ tạ, thở ra khi đẩy lên.",
-    "safetyVi": "Kết thúc hiệp thì đưa tạ về đùi rồi mới ngồi dậy; không buông tạ từ tư thế tay duỗi."
+    "safetyVi": "Kết thúc hiệp thì đưa tạ về đùi rồi mới ngồi dậy; không buông tạ từ tư thế tay duỗi.",
+    "setupEn": [
+      "Sit back on the bench with the dumbbells on your thighs, and kick them up to your shoulders with your knees as you lie back",
+      "Press your shoulder blades into the bench, feet firm on the floor"
+    ],
+    "mistakesEn": [
+      "Bench so upright it becomes a shoulder press: lower the incline if your front delts are doing all the work",
+      "Elbows flared out at shoulder height: tuck them down at an angle",
+      "Arching off the bench to press: keep your butt and upper back on it"
+    ],
+    "breathingEn": "Breathe in as you lower, breathe out as you press up.",
+    "safetyEn": "At the end of the set, bring the dumbbells down to your thighs before you sit up; don't let go of them with your arms straight.",
+    "cuesEn": [
+      "Set the bench to about 30–45 degrees",
+      "Lower the dumbbells deep, level with your upper chest",
+      "Press up, bringing them slightly together, without clanging them"
+    ]
   },
   "inverted-row": {
     "setupVi": [
@@ -852,7 +1927,23 @@
       "Kéo nửa tầm: hạ tới khi tay duỗi hẳn"
     ],
     "breathingVi": "Thở ra khi kéo người lên, hít vào khi hạ.",
-    "safetyVi": "Muốn dễ hơn thì đặt thanh cao lên hoặc co gối, đừng để hông võng để gượng thêm lần."
+    "safetyVi": "Muốn dễ hơn thì đặt thanh cao lên hoặc co gối, đừng để hông võng để gượng thêm lần.",
+    "setupEn": [
+      "Check the bar sits securely on both hooks",
+      "Grip the bar a little wider than your shoulders, heels on the floor"
+    ],
+    "mistakesEn": [
+      "Hips sagging: squeeze your glutes and abs",
+      "Tipping your chin up to reach the bar: pull your chest up, neck straight",
+      "Half reps: lower until your arms are fully straight"
+    ],
+    "breathingEn": "Breathe out as you pull up, breathe in as you lower.",
+    "safetyEn": "To make it easier, raise the bar or bend your knees; don't let your hips sag to squeeze out more reps.",
+    "cuesEn": [
+      "Set a bar in the rack at hip height and lie underneath it",
+      "Body straight from shoulders to heels",
+      "Pull your chest to the bar and squeeze your shoulder blades"
+    ]
   },
   "kettlebell-goblet-squat": {
     "setupVi": [
@@ -865,7 +1956,23 @@
       "Đứng lên bằng cách đẩy hông lên trước: ngực và hông đi lên cùng lúc"
     ],
     "breathingVi": "Hít vào khi xuống, thở ra khi đứng lên; giữ gồng bụng ở đáy.",
-    "safetyVi": "Nhấc tạ từ sàn lên ngực bằng chân, lưng thẳng; đặt tạ xuống cũng theo cách đó."
+    "safetyVi": "Nhấc tạ từ sàn lên ngực bằng chân, lưng thẳng; đặt tạ xuống cũng theo cách đó.",
+    "setupEn": [
+      "Lift the kettlebell to your chest with both hands, elbows pointing down",
+      "Feet a little wider than your shoulders, toes turned out"
+    ],
+    "mistakesEn": [
+      "Letting the kettlebell drift forward so your back rounds: pull it in to your chest",
+      "Knees caving in as you stand: use your elbows to nudge your knees out at the bottom",
+      "Standing up by pushing your hips first: chest and hips rise together"
+    ],
+    "breathingEn": "Breathe in on the way down, breathe out as you stand up; stay braced at the bottom.",
+    "safetyEn": "Lift the kettlebell from the floor to your chest with your legs, back flat; put it down the same way.",
+    "cuesEn": [
+      "Hold the kettlebell by both sides of the handle against your chest",
+      "Elbows go inside your knees on the way down",
+      "Keep your chest open and your heels on the floor"
+    ]
   },
   "kettlebell-overhead-press": {
     "setupVi": [
@@ -878,7 +1985,23 @@
       "Ưỡn lưng khi mỏi: siết mông và bụng, giảm tạ"
     ],
     "breathingVi": "Hít vào và gồng bụng trước khi đẩy, thở ra khi tạ lên tới đỉnh.",
-    "safetyVi": "Hạ tạ về ngực có kiểm soát, không để tạ ấm quật vào cẳng tay."
+    "safetyVi": "Hạ tạ về ngực có kiểm soát, không để tạ ấm quật vào cẳng tay.",
+    "setupEn": [
+      "Bring the kettlebell to your chest with both hands before moving it to one hand",
+      "Stand with feet hip width and make a tight fist with your free hand to brace harder"
+    ],
+    "mistakesEn": [
+      "Wrist bending back under the weight: set the handle deep in your palm",
+      "Pressing out in an arc: press straight up, biceps by your ear at the top",
+      "Arching your back as you tire: squeeze your glutes and abs, and drop the weight"
+    ],
+    "breathingEn": "Breathe in and brace before you press, breathe out as the kettlebell reaches the top.",
+    "safetyEn": "Lower the kettlebell to your chest under control; don't let it slam into your forearm.",
+    "cuesEn": [
+      "Kettlebell resting on the outside of your forearm, wrist straight",
+      "Squeeze your glutes and abs and press straight up",
+      "Don't lean to the side"
+    ]
   },
   "kettlebell-romanian-deadlift": {
     "setupVi": [
@@ -891,7 +2014,23 @@
       "Gối gập nhiều: gối hơi chùng và cố định"
     ],
     "breathingVi": "Hít vào và gồng bụng trước khi hạ, thở ra khi đứng thẳng.",
-    "safetyVi": "Lưng mỏi hơn đùi sau thì giảm độ sâu; đặt tạ xuống sàn bằng tư thế gập hông, lưng thẳng."
+    "safetyVi": "Lưng mỏi hơn đùi sau thì giảm độ sâu; đặt tạ xuống sàn bằng tư thế gập hông, lưng thẳng.",
+    "setupEn": [
+      "Set the kettlebell between your feet and hinge to lift it to standing",
+      "Feet hip width, arms straight, kettlebell hanging in front of your thighs"
+    ],
+    "mistakesEn": [
+      "Bending from your back: push your hips back, back flat",
+      "Swinging the kettlebell forward: lower and rise slowly, kettlebell close to your legs",
+      "Bending your knees a lot: knees soft and fixed"
+    ],
+    "breathingEn": "Breathe in and brace before you lower, breathe out as you stand up.",
+    "safetyEn": "If your back tires before your hamstrings, don't go as deep; put the kettlebell down by hinging with a flat back.",
+    "cuesEn": [
+      "Hold the kettlebell handle with both hands, close to your body",
+      "Push your hips back, knees soft",
+      "Stop when your back starts wanting to round"
+    ]
   },
   "kettlebell-row": {
     "setupVi": [
@@ -904,7 +2043,23 @@
       "Lưng gù khi với tạ: gập bằng hông, lưng thẳng"
     ],
     "breathingVi": "Thở ra khi kéo tạ lên, hít vào khi hạ.",
-    "safetyVi": "Đặt tạ xuống sàn bằng tư thế gập hông, không buông tạ rơi."
+    "safetyVi": "Đặt tạ xuống sàn bằng tư thế gập hông, không buông tạ rơi.",
+    "setupEn": [
+      "Stand in a split stance with your free hand on your front thigh",
+      "Set the kettlebell on the floor right under your working shoulder"
+    ],
+    "mistakesEn": [
+      "Twisting your torso to pull: keep your shoulders square to the floor",
+      "Pulling the kettlebell to your chest: drive your elbow toward your hip",
+      "Rounding your back as you reach: hinge at the hips, back flat"
+    ],
+    "breathingEn": "Breathe out as you row up, breathe in as you lower.",
+    "safetyEn": "Put the kettlebell down by hinging; don't drop it.",
+    "cuesEn": [
+      "One hand on your thigh or a bench, back flat",
+      "Pull the weight toward your hip",
+      "Lower all the way under control"
+    ]
   },
   "lat-pulldown": {
     "setupVi": [
@@ -917,7 +2072,24 @@
       "Thả thanh lên quá nhanh: về chậm, để vai được kéo lên hết tầm"
     ],
     "breathingVi": "Thở ra khi kéo thanh xuống, hít vào khi để thanh lên.",
-    "safetyVi": "Kết thúc hiệp thì để thanh lên từ từ rồi mới đứng dậy, không buông cho tạ rơi đập xuống."
+    "safetyVi": "Kết thúc hiệp thì để thanh lên từ từ rồi mới đứng dậy, không buông cho tạ rơi đập xuống.",
+    "setupEn": [
+      "Set the thigh pad snug so you don't get pulled up when it's heavy",
+      "Stand and grip the bar overhand, then sit down"
+    ],
+    "mistakesEn": [
+      "Leaning way back to pull: only lean slightly and hold it there",
+      "Pulling the bar behind your neck: always pull in front, toward your upper chest",
+      "Letting the bar fly up: return slowly so your shoulders get the full stretch"
+    ],
+    "breathingEn": "Breathe out as you pull the bar down, breathe in as you let it up.",
+    "safetyEn": "At the end of the set, let the bar up slowly before you stand; don't let go and let the stack crash.",
+    "cuesEn": [
+      "Thighs locked under the pad, hands wider than your shoulders",
+      "Pull the bar to your upper chest, elbows pointing at the floor",
+      "Don't lean back too much",
+      "Straighten your arms fully at the top so your lats stretch"
+    ]
   },
   "lateral-bound": {
     "setupVi": [
@@ -930,7 +2102,23 @@
       "Thân đổ nghiêng mạnh khi tiếp đất: giữ ngực mở, hông thấp"
     ],
     "breathingVi": "Hít vào khi hạ người lấy đà, thở ra khi bật sang ngang.",
-    "safetyVi": "Sàn khô, giày bám; đau gối hay cổ chân khi tiếp đất thì dừng bật nhảy hôm đó."
+    "safetyVi": "Sàn khô, giày bám; đau gối hay cổ chân khi tiếp đất thì dừng bật nhảy hôm đó.",
+    "setupEn": [
+      "Pick a stretch of floor that's clear on both sides",
+      "Stand on one leg, knee and hip slightly bent in a ready position"
+    ],
+    "mistakesEn": [
+      "Jumping too far and landing unsteadily: shorten the distance until you can hold the landing",
+      "Landing on your heel with a straight knee: land on your whole foot, knee bent",
+      "Torso tipping hard sideways on landing: keep your chest up and hips low"
+    ],
+    "breathingEn": "Breathe in as you dip to load, breathe out as you jump sideways.",
+    "safetyEn": "Dry floor, grippy shoes; if your knee or ankle hurts on landing, stop jumping for the day.",
+    "cuesEn": [
+      "Stand on one leg, jump sideways and land on the other",
+      "Land softly and hold your balance for 1–2 seconds",
+      "Don't let your knee cave in on landing"
+    ]
   },
   "leg-extension": {
     "setupVi": [
@@ -943,7 +2131,23 @@
       "Chỉ làm nửa tầm phía trên: hạ xuống hết mức máy cho phép"
     ],
     "breathingVi": "Thở ra khi duỗi gối, hít vào khi hạ.",
-    "safetyVi": "Bài này dồn tải trực tiếp vào gối: tăng tạ từ từ, đau nhói phía trước gối thì giảm tạ hoặc thu hẹp tầm."
+    "safetyVi": "Bài này dồn tải trực tiếp vào gối: tăng tạ từ từ, đau nhói phía trước gối thì giảm tạ hoặc thu hẹp tầm.",
+    "setupEn": [
+      "Set the backrest so the back of your knees touches the edge of the seat",
+      "Hold the handles at the sides of the seat so your hips stay down"
+    ],
+    "mistakesEn": [
+      "Kicking the weight up and letting it drop: straighten under control and lower slowly",
+      "Hips lifting off the seat as you extend: drop the weight and pull on the handles to hold your hips down",
+      "Only doing the top half: lower as far as the machine allows"
+    ],
+    "breathingEn": "Breathe out as you straighten your knees, breathe in as you lower.",
+    "safetyEn": "This lift loads your knees directly: add weight slowly, and if the front of your knee hurts sharply, drop the weight or shorten the range.",
+    "cuesEn": [
+      "Pad just above your ankles, knee lined up with the machine's pivot",
+      "Straighten your knees fully and squeeze your thighs for 1 second",
+      "Lower slowly"
+    ]
   },
   "leg-press": {
     "setupVi": [
@@ -956,7 +2160,24 @@
       "Hạ bàn đạp nhanh rồi bật lên: hạ có kiểm soát, đổi chiều êm"
     ],
     "breathingVi": "Hít vào khi hạ bàn đạp, thở ra khi đẩy lên; tạ nặng thì gồng bụng giữ hơi qua đoạn khó.",
-    "safetyVi": "Xong hiệp thì gạt chốt an toàn về vị trí khóa rồi mới rút chân khỏi bàn đạp."
+    "safetyVi": "Xong hiệp thì gạt chốt an toàn về vị trí khóa rồi mới rút chân khỏi bàn đạp.",
+    "setupEn": [
+      "Feet in the middle of the platform, about shoulder width; feet higher puts more on your glutes, lower puts more on your quads",
+      "Set the backrest so your knees don't press into your chest at the bottom"
+    ],
+    "mistakesEn": [
+      "Heels lifting off the platform at the bottom: move your feet up a little and push through your whole foot",
+      "Pushing on your knees with your hands: hold the handles at the sides of the seat",
+      "Dropping the platform fast and bouncing: lower under control and turn around smoothly"
+    ],
+    "breathingEn": "Breathe in as you lower the platform, breathe out as you press; when it's heavy, brace and hold your breath through the hard part.",
+    "safetyEn": "After the set, swing the safety catches back to locked before you take your feet off the platform.",
+    "cuesEn": [
+      "Back and hips pressed into the pad the whole set",
+      "Lower the platform deep, but don't let your hips roll off the seat",
+      "Knees track over your toes",
+      "Don't lock your knees hard at the top"
+    ]
   },
   "leg-press-calf-raise": {
     "setupVi": [
@@ -968,7 +2189,22 @@
       "Hai bàn chân lệch nhau trên bàn đạp: đặt chân cân đối, rộng bằng hông"
     ],
     "breathingVi": "Thở đều: thở ra khi đẩy, hít vào khi hạ gót.",
-    "safetyVi": "Mũi chân trượt khỏi bàn đạp là nguy hiểm: nếu máy có chốt chặn dưới thì cài ở vị trí cao, và dời chân về giữa bàn đạp trước khi khóa máy."
+    "safetyVi": "Mũi chân trượt khỏi bàn đạp là nguy hiểm: nếu máy có chốt chặn dưới thì cài ở vị trí cao, và dời chân về giữa bàn đạp trước khi khóa máy.",
+    "setupEn": [
+      "Sit in the machine and press the platform up with your feet placed as for a leg press, then move them down to the bottom edge",
+      "Use much less weight than you leg press"
+    ],
+    "mistakesEn": [
+      "Bending your knees to push: knees nearly straight, only your ankles move",
+      "Feet uneven on the platform: place them evenly, hip width apart"
+    ],
+    "breathingEn": "Breathe steadily: out as you press, in as you lower your heels.",
+    "safetyEn": "Your feet slipping off the platform is dangerous: if the machine has lower stops, set them high, and move your feet back to the middle of the platform before you lock it.",
+    "cuesEn": [
+      "Balls of your feet on the bottom edge of the platform, knees nearly straight",
+      "Set your feet firmly so they can't slip off the platform",
+      "Lower your heels deep, pause at the bottom, then press all the way up"
+    ]
   },
   "lying-leg-curl": {
     "setupVi": ["Chỉnh đệm chân ngay trên gót, sát cổ chân", "Nắm tay cầm phía trước để giữ người"],
@@ -978,7 +2214,23 @@
       "Duỗi căng mũi chân làm bắp chân chuột rút: thả lỏng cổ chân hoặc kéo nhẹ mũi chân về"
     ],
     "breathingVi": "Thở ra khi gập gối, hít vào khi hạ.",
-    "safetyVi": "Chuột rút đùi sau thì dừng hiệp và duỗi chân nhẹ nhàng."
+    "safetyVi": "Chuột rút đùi sau thì dừng hiệp và duỗi chân nhẹ nhàng.",
+    "setupEn": [
+      "Set the leg pad just above your heels, close to your ankles",
+      "Hold the handles in front to keep yourself in place"
+    ],
+    "mistakesEn": [
+      "Kicking the pad up with momentum: curl smoothly and lower slowly",
+      "Half reps: bring your heels as close to your butt as the machine allows",
+      "Pointing your toes hard so your calves cramp: relax your ankles or pull your toes up slightly"
+    ],
+    "breathingEn": "Breathe out as you curl, breathe in as you lower.",
+    "safetyEn": "If your hamstrings cramp, end the set and gently straighten your legs.",
+    "cuesEn": [
+      "Lie face down, knees just off the edge of the pad",
+      "Hips on the pad, don't lift them as you curl",
+      "Lower slowly"
+    ]
   },
   "one-arm-dumbbell-row": {
     "setupVi": [
@@ -991,7 +2243,23 @@
       "Giật tạ bằng đà: kéo đều, dừng ngắn ở đỉnh"
     ],
     "breathingVi": "Thở ra khi kéo tạ lên, hít vào khi hạ.",
-    "safetyVi": "Nhấc tạ từ sàn lên bằng chân, lưng thẳng."
+    "safetyVi": "Nhấc tạ từ sàn lên bằng chân, lưng thẳng.",
+    "setupEn": [
+      "Hand and knee on the same side on the bench, other foot firmly on the floor",
+      "Let the weight hang straight down before you pull"
+    ],
+    "mistakesEn": [
+      "Twisting your torso to pull: keep your hips and shoulders square to the floor",
+      "Rowing to your chest instead of your hip: drive your elbow toward your back pocket",
+      "Jerking the weight up: pull smoothly and pause briefly at the top"
+    ],
+    "breathingEn": "Breathe out as you row up, breathe in as you lower.",
+    "safetyEn": "Lift the dumbbell off the floor with your legs, back flat.",
+    "cuesEn": [
+      "One hand and one knee on a bench, back level with the floor",
+      "Pull the weight toward your hip",
+      "Lower all the way so your back stretches"
+    ]
   },
   "overhead-cable-triceps-extension": {
     "setupVi": [
@@ -1003,7 +2271,22 @@
       "Ưỡn lưng khi duỗi tay: gồng bụng, khép sườn"
     ],
     "breathingVi": "Thở ra khi duỗi tay, hít vào khi về.",
-    "safetyVi": "Đau khuỷu khi giãn sâu thì giảm tạ và giảm độ sâu."
+    "safetyVi": "Đau khuỷu khi giãn sâu thì giảm tạ và giảm độ sâu.",
+    "setupEn": [
+      "Attach a rope to a low or chest-height pulley, grab it, turn around and step out",
+      "Stand in a split stance, leaning slightly forward, abs braced"
+    ],
+    "mistakesEn": [
+      "Elbows flaring out to the sides: keep them in, pointing forward",
+      "Arching your back as you straighten your arms: brace your abs and keep your ribs down"
+    ],
+    "breathingEn": "Breathe out as you straighten your arms, breathe in as you return.",
+    "safetyEn": "If your elbows hurt in the deep stretch, drop the weight and don't go as deep.",
+    "cuesEn": [
+      "Face away from the machine, rope behind your head",
+      "Elbows point forward and stay fixed",
+      "Straighten your arms fully, then return slowly for a deep triceps stretch"
+    ]
   },
   "overhead-press": {
     "setupVi": [
@@ -1016,7 +2299,24 @@
       "Khuỷu lùi ra sau thanh ở điểm bắt đầu: để khuỷu hơi ở trước thanh"
     ],
     "breathingVi": "Hít sâu và gồng bụng trước mỗi lần đẩy, thở ra khi thanh qua đỉnh đầu; lấy hơi lại khi thanh về vai.",
-    "safetyVi": "Không đẩy nổi thì hạ thanh về vai rồi trả về khung; tập trong khung có chốt an toàn ngang ngực để cất thanh dễ."
+    "safetyVi": "Không đẩy nổi thì hạ thanh về vai rồi trả về khung; tập trong khung có chốt an toàn ngang ngực để cất thanh dễ.",
+    "setupEn": [
+      "Set the rack hooks at upper-chest height, unrack the bar and take one short step back",
+      "Feet hip width; seen from the front, your forearms are vertical"
+    ],
+    "mistakesEn": [
+      "Arching your back so it turns into a chest press: squeeze your glutes and abs and keep your ribs down",
+      "Pressing the bar out around your face: pull your chin back so the bar travels straight up",
+      "Elbows behind the bar at the start: keep them slightly in front of it"
+    ],
+    "breathingEn": "Take a big breath and brace before each press, breathe out as the bar passes your head; reset your breath when it's back on your shoulders.",
+    "safetyEn": "If you can't finish a rep, lower the bar to your shoulders and rack it; train in a rack with safety pins at chest height so racking is easy.",
+    "cuesEn": [
+      "Bar resting on your front shoulders, hands a little wider than your shoulders",
+      "Squeeze your glutes and abs, don't lean back",
+      "Press straight up and bring your head forward once the bar passes your face",
+      "Lock your arms out overhead"
+    ]
   },
   "pallof-press": {
     "setupVi": [
@@ -1028,7 +2328,22 @@
       "Thân xoay theo dây: dùng tạ nhẹ hơn, giữ hông và vai vuông"
     ],
     "breathingVi": "Thở đều trong lúc giữ, thở ra khi đẩy tay ra; không nín thở.",
-    "safetyVi": "Bài nhẹ cho lưng; trả tay cầm về máy có kiểm soát."
+    "safetyVi": "Bài nhẹ cho lưng; trả tay cầm về máy có kiểm soát.",
+    "setupEn": [
+      "Set the pulley at chest height, grab the handle with both hands and step out until the cable is tight",
+      "Stand with feet hip width, knees soft, abs braced and glutes squeezed"
+    ],
+    "mistakesEn": [
+      "Standing so close the cable goes slack: step further out so it stays tight",
+      "Torso twisting with the cable: go lighter and keep your hips and shoulders square"
+    ],
+    "breathingEn": "Breathe steadily during the hold and breathe out as you press out; don't hold your breath.",
+    "safetyEn": "Easy on the back; return the handle to the machine under control.",
+    "cuesEn": [
+      "Stand side-on to a cable machine, handle against your chest",
+      "Press your arms straight out without letting your torso rotate",
+      "Hold for 1–2 seconds, then bring your hands back in"
+    ]
   },
   "pec-deck": {
     "setupVi": [
@@ -1041,7 +2356,24 @@
       "Đẩy bằng tay thay vì ép bằng ngực: nghĩ tới việc đưa hai khuỷu lại gần nhau"
     ],
     "breathingVi": "Thở ra khi ép tay vào, hít vào khi mở ra.",
-    "safetyVi": "Đau nhói phía trước vai ở cuối tầm mở thì chỉnh điểm mở hẹp lại."
+    "safetyVi": "Đau nhói phía trước vai ở cuối tầm mở thì chỉnh điểm mở hẹp lại.",
+    "setupEn": [
+      "Set the arms' start position so your chest has a moderate stretch at the start of the set",
+      "Back and head on the pad, shoulder blades gently pressed down"
+    ],
+    "mistakesEn": [
+      "Opening too far behind your body: only open until your chest stretches, without your shoulders being pulled forward",
+      "Shoulders rolling forward as you squeeze: keep your chest open and back on the pad",
+      "Pushing with your hands instead of squeezing with your chest: think of bringing your elbows together"
+    ],
+    "breathingEn": "Breathe out as you squeeze in, breathe in as you open.",
+    "safetyEn": "If the front of your shoulder hurts sharply at the open end, set the start position narrower.",
+    "cuesEn": [
+      "Set the seat so the handles are at chest height",
+      "Elbows slightly bent, keeping that angle",
+      "Squeeze your arms together and hold the squeeze for 1 second",
+      "Open slowly until your chest stretches"
+    ]
   },
   "pike-push-up": {
     "setupVi": [
@@ -1054,7 +2386,23 @@
       "Hạ nhanh, đầu chạm sàn mạnh: hạ chậm có kiểm soát"
     ],
     "breathingVi": "Hít vào khi hạ, thở ra khi đẩy lên.",
-    "safetyVi": "Tư thế đầu thấp có thể làm choáng: đứng dậy từ từ sau hiệp."
+    "safetyVi": "Tư thế đầu thấp có thể làm choáng: đứng dậy từ từ sau hiệp.",
+    "setupEn": [
+      "Hands shoulder width, walk your feet toward your hands until your hips are high",
+      "Put a mat under your head if the floor is hard"
+    ],
+    "mistakesEn": [
+      "Hips dropping so it turns into a regular push-up: keep your hips high",
+      "Elbows flaring out: tuck them back",
+      "Lowering fast and bumping your head: lower slowly under control"
+    ],
+    "breathingEn": "Breathe in as you lower, breathe out as you push up.",
+    "safetyEn": "Being head-down can make you dizzy: stand up slowly after the set.",
+    "cuesEn": [
+      "Hips high so your body makes an upside-down V",
+      "Lower your head toward the floor in front of your hands",
+      "Press up until your arms are straight"
+    ]
   },
   "pogo-hops": {
     "setupVi": [
@@ -1066,7 +2414,22 @@
       "Nhảy quá cao làm chậm nhịp: bật thấp, nhanh, nhịp đều"
     ],
     "breathingVi": "Thở đều, nhẹ theo nhịp nảy; không nín thở.",
-    "safetyVi": "Bài dồn tải lên gân gót và bắp chân: bắt đầu nhẹ, đau gân gót thì dừng."
+    "safetyVi": "Bài dồn tải lên gân gót và bắp chân: bắt đầu nhẹ, đau gân gót thì dừng.",
+    "setupEn": [
+      "Pick a flat floor and wear shoes with moderate cushioning",
+      "Stand with feet hip width, arms relaxed or hands on hips"
+    ],
+    "mistakesEn": [
+      "Bending your knees a lot so it turns into squat jumps: keep your knees nearly straight",
+      "Jumping too high so the rhythm slows: hop low, fast and steady"
+    ],
+    "breathingEn": "Breathe lightly and steadily with the bounces; don't hold your breath.",
+    "safetyEn": "This loads your Achilles tendons and calves: start easy, and stop if your Achilles hurts.",
+    "cuesEn": [
+      "Knees nearly straight, bounce from your ankles",
+      "Touch down on the balls of your feet and spring straight back up",
+      "Keep each ground contact as short as you can"
+    ]
   },
   "pull-up": {
     "setupVi": [
@@ -1079,7 +2442,24 @@
       "Nhún vai về tai ở dưới: kéo vai xuống trước khi gập khuỷu"
     ],
     "breathingVi": "Thở ra khi kéo lên, hít vào khi hạ xuống.",
-    "safetyVi": "Xuống khỏi xà bằng cách đặt chân lên bục, không buông rơi; đau khuỷu thì bấm Đổi bài sang kéo xô máy."
+    "safetyVi": "Xuống khỏi xà bằng cách đặt chân lên bục, không buông rơi; đau khuỷu thì bấm Đổi bài sang kéo xô máy.",
+    "setupEn": [
+      "Step up on a box or bench to reach the bar; don't jump up to it",
+      "Grip the bar firmly, thumbs wrapped around it"
+    ],
+    "mistakesEn": [
+      "Kicking your legs for momentum: brace your abs and cross your legs if needed",
+      "Only doing the top half: lower until your arms are fully straight",
+      "Shrugging toward your ears at the bottom: pull your shoulders down before you bend your elbows"
+    ],
+    "breathingEn": "Breathe out as you pull up, breathe in as you lower.",
+    "safetyEn": "Get down from the bar by putting your feet on the box, don't just drop; if your elbows hurt, tap Swap exercise for lat pulldowns.",
+    "cuesEn": [
+      "Overhand grip wider than your shoulders, hang with arms straight",
+      "Pull your chest up toward the bar without swinging",
+      "Lower all the way under control",
+      "If you can't do 6 reps yet, train lat pulldowns first"
+    ]
   },
   "push-up": {
     "setupVi": [
@@ -1092,7 +2472,24 @@
       "Khuỷu bè ngang vai: khép khuỷu chếch xuống"
     ],
     "breathingVi": "Hít vào khi hạ, thở ra khi đẩy lên.",
-    "safetyVi": "Đau cổ tay thì chống lên nắm tay hoặc tay cầm hít đất để cổ tay thẳng."
+    "safetyVi": "Đau cổ tay thì chống lên nắm tay hoặc tay cầm hít đất để cổ tay thẳng.",
+    "setupEn": [
+      "Hands under your shoulders or slightly wider, fingers spread and pointing forward",
+      "Squeeze your glutes and abs before you lower"
+    ],
+    "mistakesEn": [
+      "Hips sagging or piking up: hold your body like a plank",
+      "Only dropping your head while your chest stays up: lower your whole body, neck straight",
+      "Elbows flared out at shoulder height: tuck them down at an angle"
+    ],
+    "breathingEn": "Breathe in as you lower, breathe out as you push up.",
+    "safetyEn": "If your wrists hurt, push up from your fists or push-up handles to keep your wrists straight.",
+    "cuesEn": [
+      "Body in a straight line from head to heels",
+      "Hands a little wider than your shoulders, elbows at about 45 degrees",
+      "Lower your chest close to the floor, then push up",
+      "Once you can do more than 20 reps, raise your feet or lower more slowly"
+    ]
   },
   "reverse-crunch": {
     "setupVi": [
@@ -1104,7 +2501,22 @@
       "Ấn tay xuống sàn để đẩy: tay chỉ giữ thăng bằng"
     ],
     "breathingVi": "Thở ra khi cuộn hông lên, hít vào khi hạ.",
-    "safetyVi": "Khó chịu ở lưng dưới thì giảm tầm cuộn."
+    "safetyVi": "Khó chịu ở lưng dưới thì giảm tầm cuộn.",
+    "setupEn": [
+      "Lie on your back on a mat, arms along your sides or holding something fixed behind your head",
+      "Lift your legs, knees bent, thighs nearly vertical"
+    ],
+    "mistakesEn": [
+      "Swinging your legs for momentum: curl your hips up slowly with your abs",
+      "Pushing your hands into the floor: your hands only help you balance"
+    ],
+    "breathingEn": "Breathe out as you curl your hips up, breathe in as you lower.",
+    "safetyEn": "If your lower back feels off, curl through a shorter range.",
+    "cuesEn": [
+      "Lie on your back, knees bent at 90 degrees",
+      "Curl your hips off the floor, pulling your knees toward your chest",
+      "Lower slowly"
+    ]
   },
   "reverse-pec-deck": {
     "setupVi": [
@@ -1117,7 +2529,23 @@
       "Giật tạ ra sau bằng đà: mở tay đều, về chậm"
     ],
     "breathingVi": "Thở ra khi mở tay ra sau, hít vào khi về.",
-    "safetyVi": "Dùng tạ vừa sức; đau nhói khớp vai thì thu hẹp tầm mở."
+    "safetyVi": "Dùng tạ vừa sức; đau nhói khớp vai thì thu hẹp tầm mở.",
+    "setupEn": [
+      "Set the machine's arms to the front position and the seat height so the handles are at shoulder level",
+      "Chest on the pad, hold the handles, elbows slightly bent"
+    ],
+    "mistakesEn": [
+      "Shrugging toward your ears: shoulders down, neck long",
+      "Bending your elbows to pull: arms nearly straight, elbow angle fixed",
+      "Yanking the weight back: open smoothly and return slowly"
+    ],
+    "breathingEn": "Breathe out as you open your arms back, breathe in as you return.",
+    "safetyEn": "Use a weight you can handle; if your shoulder joint hurts sharply, shorten how far you open.",
+    "cuesEn": [
+      "Sit facing the pad, handles at shoulder height",
+      "Open your arms back with your shoulders, without squeezing your shoulder blades too hard",
+      "Return slowly"
+    ]
   },
   "romanian-deadlift": {
     "setupVi": [
@@ -1130,7 +2558,24 @@
       "Thanh rời xa chân: dùng xô ép thanh sát đùi suốt hiệp"
     ],
     "breathingVi": "Hít sâu và gồng bụng ở tư thế đứng, giữ hơi khi hạ và đứng lên, thở ra ở đỉnh.",
-    "safetyVi": "Lưng dưới mỏi hơn đùi sau là dấu hiệu tạ quá nặng hoặc lưng bị cong; giảm tạ và quay video từ bên hông để kiểm tra."
+    "safetyVi": "Lưng dưới mỏi hơn đùi sau là dấu hiệu tạ quá nặng hoặc lưng bị cong; giảm tạ và quay video từ bên hông để kiểm tra.",
+    "setupEn": [
+      "Unrack the bar from thigh height, or deadlift it off the floor so you start standing",
+      "Feet hip width, grip the bar just outside your thighs"
+    ],
+    "mistakesEn": [
+      "Bending your knees a lot so it turns into a squat: knees only soft, hips go back",
+      "Rounding your back to go lower: depth depends on how flexible your hamstrings are, so stop when your back starts wanting to round",
+      "Bar drifting away from your legs: use your lats to keep it against your thighs the whole set"
+    ],
+    "breathingEn": "Take a big breath and brace while standing, hold it down and up, and breathe out at the top.",
+    "safetyEn": "If your lower back tires before your hamstrings, the weight is too heavy or your back is rounding; drop the weight and film yourself from the side to check.",
+    "cuesEn": [
+      "Knees slightly bent, holding the same angle the whole set",
+      "Push your hips back, bar sliding close along your thighs",
+      "Lower until your hamstrings stretch hard while your back stays flat",
+      "Squeeze your glutes and drive your hips forward to stand up"
+    ]
   },
   "seated-cable-row": {
     "setupVi": [
@@ -1143,7 +2588,23 @@
       "Gù lưng khi duỗi tay về: vai đưa ra trước nhưng lưng vẫn thẳng"
     ],
     "breathingVi": "Thở ra khi kéo về, hít vào khi duỗi tay ra.",
-    "safetyVi": "Xong hiệp thì co gối, nghiêng người về trước để trả tay cầm về máy, không buông dây."
+    "safetyVi": "Xong hiệp thì co gối, nghiêng người về trước để trả tay cầm về máy, không buông dây.",
+    "setupEn": [
+      "Plant your feet firmly on the foot plate, knees soft",
+      "Grab the handle and sit back so the cable is tight with your arms straight"
+    ],
+    "mistakesEn": [
+      "Leaning back to pull: your torso only moves a little",
+      "Shrugging toward your ears: drive your elbows back, shoulders down",
+      "Rounding your back as your arms go forward: let your shoulders come forward but keep your back straight"
+    ],
+    "breathingEn": "Breathe out as you pull in, breathe in as you straighten your arms.",
+    "safetyEn": "After the set, bend your knees and lean forward to return the handle to the machine; don't let go of it.",
+    "cuesEn": [
+      "Sit with your back straight, knees soft",
+      "Pull the handle to your belly, elbows close to your body",
+      "Squeeze your shoulder blades together, then straighten your arms slowly and let your shoulders come forward"
+    ]
   },
   "seated-calf-raise": {
     "setupVi": [
@@ -1155,7 +2616,22 @@
       "Mũi chân xoay ra hoặc vào quá mức: đặt chân thẳng, rộng bằng hông"
     ],
     "breathingVi": "Thở đều: thở ra khi nhón lên, hít vào khi hạ gót.",
-    "safetyVi": "Khóa chốt trước khi rút chân ra."
+    "safetyVi": "Khóa chốt trước khi rút chân ra.",
+    "setupEn": [
+      "Put the balls of your feet on the platform, heels hanging free",
+      "Rise up to release the safety catch, and lock it again after the set"
+    ],
+    "mistakesEn": [
+      "Pushing the pad with your hands: your hands only steady it, the effort comes from your calves",
+      "Toes turned too far out or in: point your feet straight, hip width apart"
+    ],
+    "breathingEn": "Breathe steadily: out as you rise, in as you lower.",
+    "safetyEn": "Lock the catch before you take your feet out.",
+    "cuesEn": [
+      "Pad set firmly on your thighs, near your knees",
+      "Lower your heels deep and pause for 1–2 seconds at the bottom",
+      "Rise up as high as you can"
+    ]
   },
   "seated-dumbbell-lateral-raise": {
     "setupVi": [
@@ -1167,7 +2643,22 @@
       "Ngả người ra sau để nâng: giữ thân thẳng"
     ],
     "breathingVi": "Thở ra khi nâng tạ, hít vào khi hạ.",
-    "safetyVi": "Đau nhói phía trước vai thì nâng chếch ra trước một chút và hạ thấp tầm nâng."
+    "safetyVi": "Đau nhói phía trước vai thì nâng chếch ra trước một chút và hạ thấp tầm nâng.",
+    "setupEn": [
+      "Sit on the end of a bench, feet firm on the floor, dumbbells hanging at your sides",
+      "Keep a slight, fixed bend at the elbow"
+    ],
+    "mistakesEn": [
+      "Shrugging as you raise: keep your shoulders down and stop at shoulder height",
+      "Leaning back to lift: keep your torso upright"
+    ],
+    "breathingEn": "Breathe out as you raise, breathe in as you lower.",
+    "safetyEn": "If the front of your shoulder hurts sharply, raise slightly forward and not as high.",
+    "cuesEn": [
+      "Sit tall on the end of a bench so you can't swing",
+      "Raise the dumbbells to shoulder height, elbows leading",
+      "Lower slowly"
+    ]
   },
   "seated-dumbbell-shoulder-press": {
     "setupVi": [
@@ -1180,7 +2671,23 @@
       "Một tay lên trước tay kia: đẩy đều hai tay"
     ],
     "breathingVi": "Hít vào khi hạ tạ, thở ra khi đẩy lên.",
-    "safetyVi": "Xong hiệp đưa tạ về vai rồi về đùi, không thả rơi tạ từ trên cao."
+    "safetyVi": "Xong hiệp đưa tạ về vai rồi về đùi, không thả rơi tạ từ trên cao.",
+    "setupEn": [
+      "Stand the dumbbells on your thighs and kick them up to your shoulders one at a time with your knees",
+      "Feet firm on the floor, upper back against the bench"
+    ],
+    "mistakesEn": [
+      "Arching off the bench: brace your abs and keep your back on it",
+      "Elbows behind your body: keep them slightly in front",
+      "One arm going up before the other: press evenly with both"
+    ],
+    "breathingEn": "Breathe in as you lower, breathe out as you press up.",
+    "safetyEn": "After the set, bring the dumbbells to your shoulders and then to your thighs; don't drop them from overhead.",
+    "cuesEn": [
+      "Set the bench almost upright, back flat against it",
+      "Lower the dumbbells to ear level or a little lower",
+      "Press straight up without clanging them together"
+    ]
   },
   "seated-leg-curl": {
     "setupVi": [
@@ -1193,7 +2700,23 @@
       "Chỉ làm nửa tầm: kéo xuống hết tầm máy cho phép"
     ],
     "breathingVi": "Thở ra khi gập gối, hít vào khi duỗi về.",
-    "safetyVi": "Bị chuột rút đùi sau thì dừng hiệp và duỗi chân nhẹ nhàng; tăng tạ từ từ."
+    "safetyVi": "Bị chuột rút đùi sau thì dừng hiệp và duỗi chân nhẹ nhàng; tăng tạ từ từ.",
+    "setupEn": [
+      "Set the backrest so your knees line up with the machine's pivot",
+      "Set the leg pad just above your heels, close to your ankles"
+    ],
+    "mistakesEn": [
+      "Lifting your butt off the seat to pull: lock the thigh pad tighter and drop the weight",
+      "Letting the pad spring back up: return slowly until your knees are nearly straight",
+      "Only doing half reps: pull down as far as the machine allows"
+    ],
+    "breathingEn": "Breathe out as you bend your knees, breathe in as you straighten.",
+    "safetyEn": "If your hamstrings cramp, end the set and gently straighten your legs; add weight slowly.",
+    "cuesEn": [
+      "Sit back against the seat, thigh pad locked down tight",
+      "Bend your knees to pull the pad all the way down",
+      "Return slowly until your knees are nearly straight"
+    ]
   },
   "shoulder-press-machine": {
     "setupVi": [
@@ -1206,7 +2729,23 @@
       "Thả tạ đập về: về có kiểm soát"
     ],
     "breathingVi": "Thở ra khi đẩy lên, hít vào khi hạ.",
-    "safetyVi": "Đau nhói vai ở điểm thấp thì chỉnh ghế cao hơn để rút ngắn tầm."
+    "safetyVi": "Đau nhói vai ở điểm thấp thì chỉnh ghế cao hơn để rút ngắn tầm.",
+    "setupEn": [
+      "Pick a grip that keeps your wrists straight and your elbows slightly in front of your body",
+      "Plant both feet firmly on the floor"
+    ],
+    "mistakesEn": [
+      "Arching off the pad: brace your abs",
+      "Shrugging toward your ears at the top: keep your shoulders down",
+      "Letting the stack slam down: return under control"
+    ],
+    "breathingEn": "Breathe out as you press up, breathe in as you lower.",
+    "safetyEn": "If your shoulder hurts sharply at the bottom, raise the seat to shorten the range.",
+    "cuesEn": [
+      "Set the seat so the handles are at shoulder height",
+      "Back flat against the pad",
+      "Press up without locking your elbows hard, then return slowly"
+    ]
   },
   "single-arm-cable-row": {
     "setupVi": [
@@ -1219,7 +2758,23 @@
       "Gù lưng khi duỗi tay: lưng thẳng, chỉ vai đưa ra trước"
     ],
     "breathingVi": "Thở ra khi kéo về, hít vào khi duỗi tay.",
-    "safetyVi": "Trả tay cầm về máy có kiểm soát."
+    "safetyVi": "Trả tay cầm về máy có kiểm soát.",
+    "setupEn": [
+      "Set the pulley at belly height, or use a seated cable row with a single handle",
+      "Rest your free hand on your thigh or hold the machine"
+    ],
+    "mistakesEn": [
+      "Pulling to your chest instead of your hip: drive your elbow back along your side toward your hip",
+      "Shrugging toward your ears: keep your shoulders down",
+      "Rounding your back as your arm straightens: back straight, only your shoulder comes forward"
+    ],
+    "breathingEn": "Breathe out as you pull in, breathe in on the way back.",
+    "safetyEn": "Return the handle to the machine under control.",
+    "cuesEn": [
+      "Pull the handle to your hip, elbow close to your body",
+      "Let your shoulder come forward a little as your arm straightens",
+      "Don't twist your torso to pull"
+    ]
   },
   "single-arm-lat-pulldown": {
     "setupVi": [
@@ -1232,7 +2787,23 @@
       "Gập cổ tay khi kéo: cổ tay thẳng"
     ],
     "breathingVi": "Thở ra khi kéo xuống, hít vào khi để tay lên.",
-    "safetyVi": "Trả tay cầm về có kiểm soát, không buông dây."
+    "safetyVi": "Trả tay cầm về có kiểm soát, không buông dây.",
+    "setupEn": [
+      "Attach a single handle to the high pulley and kneel or sit offset to your working side",
+      "Hold the machine or rest your free hand on your thigh"
+    ],
+    "mistakesEn": [
+      "Twisting your torso to pull: keep your torso still",
+      "Pulling to your chest with your arm: drive your elbow down toward your hip",
+      "Bending your wrist as you pull: keep your wrist straight"
+    ],
+    "breathingEn": "Breathe out as you pull down, breathe in as you let your arm up.",
+    "safetyEn": "Return the handle under control; don't let go of the cable.",
+    "cuesEn": [
+      "Kneel or sit under a high pulley",
+      "Pull your elbow down toward your hip",
+      "Let your shoulder rise fully as your arm straightens"
+    ]
   },
   "single-leg-dumbbell-calf-raise": {
     "setupVi": [
@@ -1244,7 +2815,22 @@
       "Dồn lực lệch ra mép ngoài bàn chân: đẩy qua ngón cái và ngón trỏ"
     ],
     "breathingVi": "Thở đều: thở ra khi nhón lên, hít vào khi hạ gót.",
-    "safetyVi": "Bậc phải khô và chắc; vịn chắc để không trượt khỏi bậc."
+    "safetyVi": "Bậc phải khô và chắc; vịn chắc để không trượt khỏi bậc.",
+    "setupEn": [
+      "Hold the dumbbell on the same side as your working leg and hold a wall or rack with the other hand",
+      "Put the ball of your foot on the step and hook your other foot behind"
+    ],
+    "mistakesEn": [
+      "Bending at the knee to bounce: stay nearly straight-legged",
+      "Rolling onto the outer edge of your foot: push through your big toe and second toe"
+    ],
+    "breathingEn": "Breathe steadily: out as you rise, in as you lower.",
+    "safetyEn": "The step must be dry and solid; hold on firmly so you don't slip off.",
+    "cuesEn": [
+      "Stand on one leg on a step, holding something with your other hand for balance",
+      "Sink into a deep stretch and pause at the bottom",
+      "Rise up as high as you can"
+    ]
   },
   "single-leg-glute-bridge": {
     "setupVi": ["Nằm ngửa trên thảm, tay để dọc thân áp sàn", "Đặt gót chân trụ gần mông"],
@@ -1254,7 +2840,23 @@
       "Đẩy bằng tay: tay chỉ giữ thăng bằng"
     ],
     "breathingVi": "Hít vào ở dưới, thở ra khi nâng hông.",
-    "safetyVi": "Chuột rút đùi sau thì kéo gót gần mông hơn và nghỉ một chút."
+    "safetyVi": "Chuột rút đùi sau thì kéo gót gần mông hơn và nghỉ một chút.",
+    "setupEn": [
+      "Lie on your back on a mat, arms along your sides on the floor",
+      "Put your planted heel close to your butt"
+    ],
+    "mistakesEn": [
+      "Hip dropping on the straight-leg side: keep both sides of your hips level",
+      "Arching your lower back at the top: keep your ribs down and lift only until your hip is extended",
+      "Pushing with your hands: your hands only help you balance"
+    ],
+    "breathingEn": "Breathe in at the bottom, breathe out as you lift your hips.",
+    "safetyEn": "If your hamstring cramps, bring your heel closer to your butt and rest for a moment.",
+    "cuesEn": [
+      "Lie on your back, one knee bent, the other leg straight",
+      "Drive your planted heel into the floor to lift your hips",
+      "Keep your hips level and squeeze your glutes for 1 second at the top"
+    ]
   },
   "single-leg-romanian-deadlift": {
     "setupVi": [
@@ -1267,7 +2869,23 @@
       "Vội vàng rồi mất thăng bằng: làm chậm, chạm nhẹ chân sau xuống sàn giữa các lần nếu cần"
     ],
     "breathingVi": "Hít vào khi hạ người, thở ra khi trở về đứng thẳng.",
-    "safetyVi": "Bắt đầu với tạ nhẹ, ưu tiên thăng bằng; thấy lảo đảo thì đặt chân sau xuống sàn ngay."
+    "safetyVi": "Bắt đầu với tạ nhẹ, ưu tiên thăng bằng; thấy lảo đảo thì đặt chân sau xuống sàn ngay.",
+    "setupEn": [
+      "Stand near a wall or a rack so you can touch it for balance",
+      "Put your weight on your standing leg, knee slightly bent"
+    ],
+    "mistakesEn": [
+      "Back-leg hip rotating open toward the ceiling: keep your back toes pointing at the floor",
+      "Bending from your back: your torso and back leg move as one piece",
+      "Rushing and losing balance: go slowly and tap your back foot down between reps if you need to"
+    ],
+    "breathingEn": "Breathe in as you lower, breathe out as you come back to standing.",
+    "safetyEn": "Start light and put balance first; if you wobble, put your back foot down right away.",
+    "cuesEn": [
+      "Hold the dumbbell in the hand opposite your standing leg",
+      "Your back leg stays straight in line with your torso, like a seesaw",
+      "Keep your hips square to the floor, don't let them rotate"
+    ]
   },
   "smith-machine-bench-press": {
     "setupVi": [
@@ -1280,7 +2898,23 @@
       "Quên xoay thanh khóa sau hiệp: xoay cổ tay khóa thanh vào móc rồi mới buông tay"
     ],
     "breathingVi": "Hít vào khi hạ thanh, thở ra khi đẩy lên.",
-    "safetyVi": "Không đẩy nổi thì xoay cổ tay khóa thanh vào móc gần nhất; không kịp thì hạ thanh nằm lên chốt an toàn."
+    "safetyVi": "Không đẩy nổi thì xoay cổ tay khóa thanh vào móc gần nhất; không kịp thì hạ thanh nằm lên chốt an toàn.",
+    "setupEn": [
+      "Lower the empty bar first to find where it touches your chest and the nearest hook",
+      "Grip the bar a little wider than your shoulders, shoulder blades pressed into the bench"
+    ],
+    "mistakesEn": [
+      "Elbows flared straight out to the sides: tuck them down at an angle",
+      "Butt lifting off the bench: keep it on the bench",
+      "Forgetting to rack the bar after the set: twist your wrists to hook the bar before you let go"
+    ],
+    "breathingEn": "Breathe in as you lower the bar, breathe out as you press up.",
+    "safetyEn": "If you can't finish a rep, twist your wrists to hook the bar on the nearest hook; if there's no time, lower it onto the safety stops.",
+    "cuesEn": [
+      "Set the bench so the bar comes down right on mid-chest",
+      "Set the safety stops just above your chest",
+      "Lower slowly, press up without locking your elbows hard"
+    ]
   },
   "smith-machine-calf-raise": {
     "setupVi": [
@@ -1292,7 +2926,22 @@
       "Bục trượt dưới chân: dùng bục chống trượt, kiểm tra trước khi lắp tạ"
     ],
     "breathingVi": "Thở đều: thở ra khi nhón lên, hít vào khi hạ gót.",
-    "safetyVi": "Đặt chốt an toàn ngay dưới thanh ở tư thế hạ gót thấp nhất, để thanh không rơi sâu nếu trượt chân."
+    "safetyVi": "Đặt chốt an toàn ngay dưới thanh ở tư thế hạ gót thấp nhất, để thanh không rơi sâu nếu trượt chân.",
+    "setupEn": [
+      "Set the bar at shoulder height and put a solid step or plate under it",
+      "Set the bar on your upper back like a squat, unhook it and stand tall"
+    ],
+    "mistakesEn": [
+      "Bending at the knee to bounce: stay nearly straight-legged",
+      "Step sliding under your feet: use a non-slip step and check it before loading the bar"
+    ],
+    "breathingEn": "Breathe steadily: out as you rise, in as you lower.",
+    "safetyEn": "Set the safety stops just under the bar at your lowest heel position, so the bar can't drop far if you slip.",
+    "cuesEn": [
+      "Balls of your feet on a step or a plate, heels hanging free",
+      "Sink into a deep stretch and pause at the bottom",
+      "Rise up as high as you can"
+    ]
   },
   "smith-machine-incline-press": {
     "setupVi": [
@@ -1305,7 +2954,23 @@
       "Quên xoay thanh khóa sau hiệp: xoay cổ tay khóa thanh vào móc rồi mới buông tay"
     ],
     "breathingVi": "Hít vào khi hạ thanh, thở ra khi đẩy lên.",
-    "safetyVi": "Không đẩy nổi thì xoay cổ tay khóa thanh vào móc gần nhất; không kịp thì hạ thanh nằm lên chốt an toàn."
+    "safetyVi": "Không đẩy nổi thì xoay cổ tay khóa thanh vào móc gần nhất; không kịp thì hạ thanh nằm lên chốt an toàn.",
+    "setupEn": [
+      "Lower the empty bar first and set the bench so the bar touches your upper chest",
+      "Shoulder blades pressed into the bench, feet firm on the floor"
+    ],
+    "mistakesEn": [
+      "Bench so steep it becomes a shoulder press: lower the incline if your front delts are doing all the work",
+      "Elbows flared out at shoulder height: tuck them down at an angle",
+      "Forgetting to rack the bar after the set: twist your wrists to hook the bar before you let go"
+    ],
+    "breathingEn": "Breathe in as you lower the bar, breathe out as you press up.",
+    "safetyEn": "If you can't finish a rep, twist your wrists to hook the bar on the nearest hook; if there's no time, lower it onto the safety stops.",
+    "cuesEn": [
+      "Bench at about 30–45 degrees, bar coming down to your upper chest",
+      "Set the safety stops just above your chest",
+      "Lower slowly, press up without locking your elbows hard"
+    ]
   },
   "smith-machine-row": {
     "setupVi": [
@@ -1318,7 +2983,23 @@
       "Nhún vai về tai: kéo khuỷu ra sau"
     ],
     "breathingVi": "Hít vào và gồng bụng trước khi kéo, thở ra khi kéo thanh lên.",
-    "safetyVi": "Mỏi lưng dưới thì giảm tạ hoặc bấm Đổi bài; xoay thanh khóa vào móc trước khi đứng thẳng dậy."
+    "safetyVi": "Mỏi lưng dưới thì giảm tạ hoặc bấm Đổi bài; xoay thanh khóa vào móc trước khi đứng thẳng dậy.",
+    "setupEn": [
+      "Set the bar on a low hook at knee height and step in close",
+      "Overhand grip a little wider than your shoulders; unhook the bar once you're hinged at the right angle"
+    ],
+    "mistakesEn": [
+      "Standing up more as you tire: hold your torso angle",
+      "Lower back rounding: brace your abs and hinge from the hips",
+      "Shrugging toward your ears: drive your elbows back"
+    ],
+    "breathingEn": "Breathe in and brace before you pull, breathe out as you row the bar up.",
+    "safetyEn": "If your lower back gets tired, drop the weight or tap Swap exercise; hook the bar before you stand up.",
+    "cuesEn": [
+      "Hinge at the hips, back flat, torso at about 45 degrees",
+      "Pull the bar toward your lower belly",
+      "Lower under control"
+    ]
   },
   "smith-machine-shoulder-press": {
     "setupVi": [
@@ -1331,7 +3012,23 @@
       "Quên xoay thanh khóa sau hiệp: xoay cổ tay khóa thanh vào móc rồi mới buông"
     ],
     "breathingVi": "Hít vào khi hạ thanh, thở ra khi đẩy lên.",
-    "safetyVi": "Đặt chốt an toàn ngang ngực trên để thanh không thể rơi xuống mặt."
+    "safetyVi": "Đặt chốt an toàn ngang ngực trên để thanh không thể rơi xuống mặt.",
+    "setupEn": [
+      "Lower the empty bar first to set the bench so the bar clears your nose",
+      "Grip the bar a little wider than shoulder width, wrists straight"
+    ],
+    "mistakesEn": [
+      "Bench placed so the bar ends up behind your head: the bar always travels in front of your face",
+      "Arching off the bench: brace your abs",
+      "Forgetting to rack the bar after the set: twist your wrists to hook the bar before you let go"
+    ],
+    "breathingEn": "Breathe in as you lower the bar, breathe out as you press up.",
+    "safetyEn": "Set the safety stops at upper-chest height so the bar can never come down on your face.",
+    "cuesEn": [
+      "Set the bench upright so the bar travels right in front of your face",
+      "Lower the bar to chin height",
+      "Press up without locking your elbows hard"
+    ]
   },
   "smith-machine-split-squat": {
     "setupVi": [
@@ -1344,7 +3041,23 @@
       "Đẩy bằng chân sau: chân sau chỉ giữ thăng bằng"
     ],
     "breathingVi": "Hít vào khi hạ người, thở ra khi đẩy lên.",
-    "safetyVi": "Xoay thanh khóa vào móc trước khi đổi chân."
+    "safetyVi": "Xoay thanh khóa vào móc trước khi đổi chân.",
+    "setupEn": [
+      "Set the bar at shoulder height and the safety stops below your lowest point",
+      "Put your front foot slightly ahead of the bar so your torso stays upright as you lower"
+    ],
+    "mistakesEn": [
+      "Feet too close together so your front heel lifts: take a longer stance",
+      "Front knee caving in: push the knee out over your toes",
+      "Pushing with the back leg: the back leg only balances"
+    ],
+    "breathingEn": "Breathe in as you lower, breathe out as you push back up.",
+    "safetyEn": "Hook the bar before you switch legs.",
+    "cuesEn": [
+      "Stand in a split stance, bar on your back",
+      "Lower straight down until your back knee nearly touches the floor",
+      "Push through your whole front foot"
+    ]
   },
   "smith-machine-squat": {
     "setupVi": [
@@ -1356,7 +3069,22 @@
       "Dựa hẳn vào thanh và ngả người ra sau: thân vẫn thẳng, gồng bụng như squat thường"
     ],
     "breathingVi": "Hít sâu và gồng bụng trước khi xuống, thở ra khi gần đứng thẳng.",
-    "safetyVi": "Mỏi hay mất kiểm soát thì xoay cổ tay khóa thanh vào móc gần nhất thay vì cố đẩy tiếp."
+    "safetyVi": "Mỏi hay mất kiểm soát thì xoay cổ tay khóa thanh vào móc gần nhất thay vì cố đẩy tiếp.",
+    "setupEn": [
+      "Set the bar at shoulder height and rest it on your upper traps like a barbell squat",
+      "Feet about shoulder width, toes turned out slightly"
+    ],
+    "mistakesEn": [
+      "Knees caving in as you stand: push your knees out over your toes",
+      "Leaning back into the bar: stay upright and brace like a normal squat"
+    ],
+    "breathingEn": "Take a big breath and brace before you go down, breathe out near the top.",
+    "safetyEn": "If you're tired or losing control, twist your wrists to hook the bar on the nearest hook rather than grinding on.",
+    "cuesEn": [
+      "Put your feet slightly in front of the bar to keep your torso upright",
+      "Set the safety stops just below your lowest point",
+      "Go deep under control, push up through your whole foot"
+    ]
   },
   "split-squat-jump": {
     "setupVi": [
@@ -1369,7 +3097,23 @@
       "Làm nhanh tới mất kiểm soát: dừng một nhịp sau mỗi lần tiếp đất"
     ],
     "breathingVi": "Hít vào khi hạ người, thở ra khi bật lên đổi chân.",
-    "safetyVi": "Tiếp đất không êm hoặc gối sau đập xuống sàn thì bật thấp lại hoặc bấm Đổi bài sang bài bật đơn giản hơn."
+    "safetyVi": "Tiếp đất không êm hoặc gối sau đập xuống sàn thì bật thấp lại hoặc bấm Đổi bài sang bài bật đơn giản hơn.",
+    "setupEn": [
+      "Pick a flat floor with room for a step forward and back",
+      "When you're new to it, dip shallow and jump low to get used to switching legs"
+    ],
+    "mistakesEn": [
+      "Front knee caving in on landing: push the knee out over your toes",
+      "Landing with your torso tipped forward: keep your chest up and drop your hips straight down",
+      "Going so fast you lose control: pause for a beat after each landing"
+    ],
+    "breathingEn": "Breathe in as you lower, breathe out as you jump and switch.",
+    "safetyEn": "If your landings aren't soft or your back knee hits the floor, jump lower or tap Swap exercise for a simpler jump.",
+    "cuesEn": [
+      "Stand in a split stance like a lunge",
+      "Jump up and switch legs in the air",
+      "Land softly, back knee not slamming into the floor"
+    ]
   },
   "squat-jump": {
     "setupVi": ["Chọn sàn phẳng, không trơn, phía trên đầu thoáng", "Đứng chân rộng bằng vai"],
@@ -1379,7 +3123,23 @@
       "Bật tiếp khi đã mỏi, độ cao giảm: dừng hiệp khi lần bật thấp hẳn"
     ],
     "breathingVi": "Hít vào khi hạ người, thở ra mạnh khi bật lên.",
-    "safetyVi": "Tập ở đầu buổi khi chân còn sung sức; đau gối hay gót khi tiếp đất thì dừng."
+    "safetyVi": "Tập ở đầu buổi khi chân còn sung sức; đau gối hay gót khi tiếp đất thì dừng.",
+    "setupEn": [
+      "Pick a flat, non-slip floor with clear space overhead",
+      "Stand with feet shoulder width"
+    ],
+    "mistakesEn": [
+      "Landing hard with straight knees: bend your knees to absorb it",
+      "Knees caving in on landing: push your knees out over your toes",
+      "Jumping on when you're tired and the height drops: end the set once a jump is clearly lower"
+    ],
+    "breathingEn": "Breathe in as you lower, breathe out hard as you jump.",
+    "safetyEn": "Do these early in the session while your legs are fresh; if your knees or heels hurt on landing, stop.",
+    "cuesEn": [
+      "Drop into a half squat fast",
+      "Jump straight up as high as you can, swinging your arms up",
+      "Land softly and get steady before the next rep"
+    ]
   },
   "standing-calf-raise": {
     "setupVi": [
@@ -1392,7 +3152,23 @@
       "Nhón nửa vời: lên tới khi đứng trên đầu ngón chân"
     ],
     "breathingVi": "Thở đều: thở ra khi nhón lên, hít vào khi hạ gót.",
-    "safetyVi": "Đặt chân chắc để không trượt khỏi mép bục; đau gân gót khi hạ sâu thì giảm tạ hoặc giảm độ sâu."
+    "safetyVi": "Đặt chân chắc để không trượt khỏi mép bục; đau gân gót khi hạ sâu thì giảm tạ hoặc giảm độ sâu.",
+    "setupEn": [
+      "Set the shoulder pads so you can stand tall and still drop your heels deep",
+      "Put the balls of your feet on the platform, feet hip width"
+    ],
+    "mistakesEn": [
+      "Bouncing at the bottom: come to a full stop at the lowest point before you rise",
+      "Bending your knees to push the weight: knees nearly straight, only your ankles move",
+      "Half reps: rise until you're on your toes"
+    ],
+    "breathingEn": "Breathe steadily: out as you rise, in as you lower.",
+    "safetyEn": "Set your feet firmly so they can't slip off the edge; if your Achilles hurts in the deep stretch, drop the weight or don't go as deep.",
+    "cuesEn": [
+      "Balls of your feet on the edge of the platform, heels hanging free",
+      "Lower your heels deep and pause for 1–2 seconds at the bottom",
+      "Rise up as high as you can"
+    ]
   },
   "standing-dumbbell-shoulder-press": {
     "setupVi": [
@@ -1405,7 +3181,23 @@
       "Hai tạ đi lệch nhau: đẩy đều hai tay"
     ],
     "breathingVi": "Hít sâu và gồng bụng trước mỗi lần đẩy, thở ra khi tạ qua đầu.",
-    "safetyVi": "Xong hiệp hạ tạ về vai rồi về đùi trước khi đặt xuống."
+    "safetyVi": "Xong hiệp hạ tạ về vai rồi về đùi trước khi đặt xuống.",
+    "setupEn": [
+      "Lift the dumbbells to your shoulders with your legs, back flat",
+      "Palms facing forward or facing each other, whichever feels better on your shoulders"
+    ],
+    "mistakesEn": [
+      "Leaning back into a chest press as you tire: end the set sooner or drop the weight",
+      "Dipping your knees for momentum: stand firm, only your arms press",
+      "Dumbbells moving unevenly: press with both arms together"
+    ],
+    "breathingEn": "Take a big breath and brace before each press, breathe out as the dumbbells pass your head.",
+    "safetyEn": "After the set, lower the dumbbells to your shoulders, then to your thighs before you put them down.",
+    "cuesEn": [
+      "Stand with feet hip width, glutes and abs squeezed",
+      "Dumbbells start at shoulder height",
+      "Press straight up without leaning back"
+    ]
   },
   "straight-arm-pulldown": {
     "setupVi": [
@@ -1418,7 +3210,23 @@
       "Nhún vai về tai: vai hạ"
     ],
     "breathingVi": "Thở ra khi kéo xuống, hít vào khi về.",
-    "safetyVi": "Trả thanh về máy có kiểm soát."
+    "safetyVi": "Trả thanh về máy có kiểm soát.",
+    "setupEn": [
+      "Attach a straight bar or rope to the high pulley and step back one step",
+      "Hinge slightly at the hips, back flat, abs braced"
+    ],
+    "mistakesEn": [
+      "Bending your elbows so it turns into a triceps pushdown: keep the elbow angle fixed",
+      "Bobbing your torso up and down to pull: keep your torso still",
+      "Shrugging toward your ears: keep your shoulders down"
+    ],
+    "breathingEn": "Breathe out as you pull down, breathe in as you return.",
+    "safetyEn": "Return the bar to the machine under control.",
+    "cuesEn": [
+      "Arms nearly straight, holding the bar on a high pulley",
+      "Pull the bar down to your thighs with your lats, without bending your elbows",
+      "Return slowly until your arms are at head height"
+    ]
   },
   "underhand-lat-pulldown": {
     "setupVi": ["Chỉnh đệm đùi vừa sát", "Đứng nắm thanh tay ngửa rồi mới ngồi xuống"],
@@ -1428,6 +3236,19 @@
       "Thả thanh lên nhanh: về chậm"
     ],
     "breathingVi": "Thở ra khi kéo xuống, hít vào khi để thanh lên.",
-    "safetyVi": "Tay ngửa dồn tải lên khuỷu và cổ tay: đau khuỷu thì giảm tạ hoặc bấm Đổi bài."
+    "safetyVi": "Tay ngửa dồn tải lên khuỷu và cổ tay: đau khuỷu thì giảm tạ hoặc bấm Đổi bài.",
+    "setupEn": ["Set the thigh pad snug", "Stand and grip the bar underhand, then sit down"],
+    "mistakesEn": [
+      "Leaning way back to pull: hold your torso angle",
+      "Pulling with your arms first: pull your shoulders down first, then bend your elbows",
+      "Letting the bar fly up: return slowly"
+    ],
+    "breathingEn": "Breathe out as you pull down, breathe in as you let the bar up.",
+    "safetyEn": "An underhand grip loads your elbows and wrists: if your elbows hurt, drop the weight or tap Swap exercise.",
+    "cuesEn": [
+      "Underhand grip, shoulder width",
+      "Pull the bar to your upper chest, elbows close to your body",
+      "Straighten your arms fully at the top"
+    ]
   }
 }

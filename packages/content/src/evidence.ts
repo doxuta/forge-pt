@@ -13,8 +13,17 @@ export interface EvidenceCard {
    * folded under "Xem chi tiết" so the body stays a plain answer plus the user's own numbers.
    */
   detailVi?: string;
+  /**
+   * English, shown when the app is in English: the same sentences one for one, with the same
+   * `{param}` in each, so `explain` drops the same ones.
+   */
+  titleEn?: string;
+  bodyEn?: string;
+  detailEn?: string;
   sources: Array<{
     citation: string;
+    /** The citation in English, where `citation` holds Vietnamese words. */
+    citationEn?: string;
     doi?: string;
     pmid?: string;
     strength: "strong" | "moderate" | "weak" | "heuristic";
@@ -71,6 +80,7 @@ export const REYNOLDS: Source = {
 };
 export const BELL: Source = {
   citation: "Bell L et al. 2023, Sports Med Open (đồng thuận Delphi)",
+  citationEn: "Bell L et al. 2023, Sports Med Open (Delphi consensus)",
   doi: "10.1186/s40798-023-00633-0",
   pmid: "37730925",
   strength: "weak",
@@ -89,6 +99,7 @@ export const HAUGEN: Source = {
 };
 export const RIEBE: Source = {
   citation: "Riebe D et al. 2015, Med Sci Sports Exerc (câu hỏi sức khỏe trước khi tập, ACSM)",
+  citationEn: "Riebe D et al. 2015, Med Sci Sports Exerc (pre-exercise health screening, ACSM)",
   doi: "10.1249/MSS.0000000000000664",
   pmid: "26473759",
   strength: "strong",
@@ -234,12 +245,14 @@ export const GARTHE_2011: Source = {
 };
 export const TRAN_2026: Source = {
   citation: "Tran et al. 2026, J ASEAN Fed Endocr Soc (QĐ 2892/QĐ-BYT)",
+  citationEn: "Tran et al. 2026, J ASEAN Fed Endocr Soc (Vietnam Ministry of Health Decision 2892)",
   doi: "10.15605/jafes.041.02.5583",
   pmid: "42802762",
   strength: "moderate",
 };
 export const SATTAR_2026: Source = {
   citation: "Sattar et al. 2026, J Endocrinol Invest (khung WHtR của NICE)",
+  citationEn: "Sattar et al. 2026, J Endocrinol Invest (NICE waist-to-height framework)",
   doi: "10.1007/s40618-026-02883-7",
   pmid: "42082865",
   strength: "moderate",
@@ -392,8 +405,12 @@ export const BROWNING_2010: Source = {
   doi: "10.1017/S0954422410000144",
   strength: "moderate",
 };
-export const forge = (what: string): Source => ({
+/** A rule Forge chose itself; `whatEn` says the same in English (a generic line when absent). */
+export const forge = (what: string, whatEn?: string): Source => ({
   citation: `Forge tự chọn mức này, chưa có nghiên cứu riêng: ${what}`,
+  citationEn: whatEn
+    ? `Forge's own rule, not yet tested in a study: ${whatEn}`
+    : "Forge's own rule, not yet tested in a study",
   strength: "heuristic",
 });
 
@@ -404,9 +421,17 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge cần biết bạn khỏe tới đâu ở bài này thì mới chọn được mức tạ vừa sức. " +
       "Forge dùng sức nâng tối đa (ước tính): mức tạ bạn có thể nâng đúng 1 lần (e1RM), tính từ mức tạ, số lần và số lần bạn còn dư. " +
       "Số liệu lấy từ mức tạ bạn khai lúc đầu, hoặc từ hiệp thử tạ: bạn tự chọn mức tạ và dừng khi còn dư vài lần. " +
-      "Cách tính này chỉ đúng với hiệp không quá 10–12 lần tính tới lúc hết sức. " +
+      "Cách tính này chỉ chuẩn khi số lần làm được cộng số lần còn dư không quá 10–12. " +
       "Lần gần nhất, sức nâng tối đa của bạn khoảng {e1rm} kg. " +
       "Ai cũng hay đoán lệch số lần còn dư khoảng 1 lần, nên Forge chỉnh tạ dần theo số bạn ghi.",
+    titleEn: "Test sets to find your weight",
+    bodyEn:
+      "Forge needs to know how strong you are on this lift before it can pick a weight that suits you. " +
+      "It uses your estimated one-rep max (e1RM): the most you could lift once, worked out from the weight, the reps and the reps you had left. " +
+      "The numbers come from the weights you entered at the start, or from a test set: you pick a weight and stop with a few reps left. " +
+      "This estimate only holds when the reps you did plus the reps you had left come to 10–12 or fewer. " +
+      "Last time, your estimated max was about {e1rm} kg. " +
+      "Most people misjudge their reps left by about 1, so Forge adjusts the weight gradually from what you log.",
     sources: [REYNOLDS, HALPERIN],
   },
   "progression.double": {
@@ -417,18 +442,39 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Mức tạ tăng từ {from} kg lên {to} kg, đúng một nấc nhỏ nhất mà dụng cụ cho phép. " +
       "Forge tăng số lần trước, làm tới số lần cao nhất rồi mới tăng tạ (gọi là tăng kép). " +
       "Tăng số lần hay tăng tạ đều giúp cơ khỏe lên.",
+    titleEn: "Adding weight",
+    bodyEn:
+      "The weight goes up one step this session, because you nailed every set last time. " +
+      "Every set reached the top of the rep range with the reps left you were aiming for. " +
+      "The weight goes from {from} kg to {to} kg, the smallest step your equipment allows. " +
+      "Forge adds reps first, then adds weight once you reach the top of the range (double progression). " +
+      "Adding reps and adding weight both make you stronger.",
     sources: [PLOTKIN],
   },
   "progression.reps_first": {
     titleVi: "Tăng số lần trước, tăng tạ sau",
     bodyVi:
-      "Buổi này giữ nguyên tạ và làm thêm lần, vì nấc tạ kế tiếp của bài này là một bước quá lớn. " +
+      "Buổi này giữ nguyên tạ và tập thêm lần, vì nấc tạ kế tiếp của bài này nặng lên quá nhiều. " +
       "Lần trước, hiệp nào bạn cũng làm tới số lần cao nhất của bài mà vẫn còn dư như mục tiêu. " +
       "Nhưng nấc tạ nhỏ nhất nặng hơn 10% mức tạ đang dùng, nên Forge cho tăng số lần trước. " +
       "Số lần cao nhất mới là {reps} lần. " +
       "Khi đã làm hơn số lần ban đầu 3 lần, Forge mới tăng tạ. " +
       "Một thử nghiệm 8 tuần cho thấy tăng số lần giúp cơ to lên ngang với tăng tạ.",
-    sources: [PLOTKIN, forge("tăng số lần trước khi nấc tạ nặng hơn 10%, thêm tối đa 3 lần")],
+    titleEn: "Reps first, then weight",
+    bodyEn:
+      "This session keeps the weight and adds reps, because the next weight step on this lift is too big a jump. " +
+      "Last time, every set reached the top of the rep range with the reps left you were aiming for. " +
+      "But the smallest step is more than 10% of your current weight, so Forge adds reps first. " +
+      "Your new top of the range is {reps} reps. " +
+      "Once you do 3 reps more than the original range, Forge adds weight. " +
+      "An 8-week trial found that adding reps built muscle as well as adding weight.",
+    sources: [
+      PLOTKIN,
+      forge(
+        "tăng số lần trước khi nấc tạ nặng hơn 10%, thêm tối đa 3 lần",
+        "add reps first when the next step is over 10% heavier, up to 3 more reps",
+      ),
+    ],
   },
   "progression.decrease": {
     titleVi: "Giảm tạ",
@@ -437,17 +483,41 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Hai buổi liền, phần lớn hiệp của bài này chưa làm đủ số lần thấp nhất, nên Forge giảm tạ khoảng 5%. " +
       "Mức tạ giảm từ {from} kg xuống {to} kg. " +
       "Khi làm lại được tới số lần cao nhất, Forge tăng tạ như bình thường.",
-    sources: [forge("giảm 5% sau 2 buổi liền không đủ số lần")],
+    titleEn: "Lowering the weight",
+    bodyEn:
+      "The weight drops a little this session so you can hit your reps again. " +
+      "Two sessions in a row, most sets of this lift fell short of the bottom of the rep range, so Forge lowers the weight by about 5%. " +
+      "The weight goes from {from} kg down to {to} kg. " +
+      "Once you reach the top of the range again, Forge adds weight as usual.",
+    sources: [
+      forge(
+        "giảm 5% sau 2 buổi liền không đủ số lần",
+        "lower by 5% after 2 sessions in a row short of reps",
+      ),
+    ],
   },
   "autoreg.adjust": {
     titleVi: "Chỉnh tạ trong buổi",
     bodyVi:
       "Hiệp sau được chỉnh tạ vì hiệp vừa rồi nặng hơn hoặc nhẹ hơn dự tính. " +
-      "Forge chỉnh khi số lần bạn còn dư khác mục tiêu từ 2 lần trở lên. " +
-      "Mỗi lần khác tương ứng khoảng 2,5% mức tạ, tính tối đa 4 lần. " +
+      "Forge chỉnh khi số lần còn dư lệch mục tiêu từ 2 lần trở lên. " +
+      "Mỗi lần lệch ứng với khoảng 2,5% mức tạ, tính tối đa 4 lần. " +
       "Forge chỉ chỉnh với hiệp không quá 12 lần, vì hiệp càng dài thì càng khó đoán đúng số lần còn dư. " +
       "Chỉnh tạ theo số lần còn dư cho kết quả không kém tập theo một mức tạ cố định.",
-    sources: [HELMS, forge("2,5% mức tạ cho mỗi lần còn dư khác mục tiêu")],
+    titleEn: "Adjusting weight mid-workout",
+    bodyEn:
+      "The next set's weight changed because the last set felt heavier or lighter than planned. " +
+      "Forge adjusts when your reps left differ from the target by 2 or more. " +
+      "Each rep of difference is worth about 2.5% of the weight, counting up to 4 reps. " +
+      "Forge only adjusts sets of 12 reps or fewer, because the longer the set, the harder it is to judge reps left. " +
+      "Adjusting by reps left works at least as well as training with a fixed weight.",
+    sources: [
+      HELMS,
+      forge(
+        "2,5% mức tạ cho mỗi lần còn dư khác mục tiêu",
+        "2.5% of the weight for each rep left off target",
+      ),
+    ],
   },
   "volume.band": {
     titleVi: "Số hiệp mỗi tuần",
@@ -458,6 +528,14 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Khoảng nên tập mỗi tuần cho một nhóm cơ: người mới và người đã tập đều 10–16 hiệp, người tập lâu năm 12–20. " +
       "Từ 10 hiệp mỗi tuần cơ to hơn, ở cả người mới lẫn người đã tập; người mới chỉ khác ở mức tạ: bắt đầu nhẹ bằng hiệp thử tạ rồi tăng dần. " +
       "Tập nhiều hiệp hơn thường giúp cơ to hơn, nhưng càng nhiều thì phần lợi thêm càng ít.",
+    titleEn: "Sets per week",
+    bodyEn:
+      "Forge counts weekly sets for each muscle group, so you do enough without overdoing it. " +
+      "This time your {muscle} lost at least 1 set, because the workout was trimmed to fit your time. " +
+      "A lift that works the muscle directly counts as 1 set; one that works it as a helper counts as half. " +
+      "Weekly range per muscle group: beginners and regular lifters 10–16 sets, long-time lifters 12–20. " +
+      "From 10 sets a week muscles grow, in beginners and trained lifters alike; beginners differ only in the weight: start light with test sets, then build up. " +
+      "More sets usually mean more growth, but each extra set adds less.",
     sources: [CURRIER_2026, PELLAND],
   },
   "time.boxed": {
@@ -466,7 +544,17 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Buổi tập được cắt ngắn cho vừa số phút bạn có. " +
       "Thứ tự cắt luôn như nhau: bớt bật nhảy, bớt hiệp ở bài bổ trợ rồi bài phụ, bỏ bài bổ trợ, rồi mới bớt hiệp bài chính, sau cùng bỏ hẳn bật nhảy. " +
       "Mỗi lần chỉ cắt một chỗ, và dừng ngay khi vừa thời gian.",
-    sources: [forge("thứ tự cắt buổi tập cho vừa thời gian")],
+    titleEn: "Fit to your time",
+    bodyEn:
+      "The workout was shortened to fit the minutes you have. " +
+      "It's always trimmed in the same order: fewer jump sets, fewer sets on accessory then secondary lifts, drop the accessory lifts, only then fewer sets on main lifts, and finally drop the jumps. " +
+      "Forge trims one thing at a time and stops as soon as it fits.",
+    sources: [
+      forge(
+        "thứ tự cắt buổi tập cho vừa thời gian",
+        "the order for trimming a workout to fit your time",
+      ),
+    ],
   },
   "plyo.block": {
     titleVi: "Bật nhảy đầu buổi",
@@ -474,7 +562,17 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Bài bật nhảy nằm ở đầu buổi thân dưới, lúc cơ còn khỏe nhất. " +
       "Lượng vừa phải: vài hiệp ngắn, mỗi hiệp 3–5 lần, và tối đa 2 buổi có bật nhảy mỗi tuần. " +
       "Hiệp bật nhảy không có mức tạ và không hỏi số lần còn dư.",
-    sources: [forge("lượng bật nhảy và tối đa 2 buổi mỗi tuần")],
+    titleEn: "Jumps first",
+    bodyEn:
+      "Jumps come at the start of lower-body workouts, while your muscles are freshest. " +
+      "The dose is moderate: a few short sets of 3–5 reps, and at most 2 workouts with jumps a week. " +
+      "Jump sets have no weight and don't ask for reps left.",
+    sources: [
+      forge(
+        "lượng bật nhảy và tối đa 2 buổi mỗi tuần",
+        "the jump dose, and at most 2 workouts with jumps a week",
+      ),
+    ],
   },
   "plyo.skipped": {
     titleVi: "Hôm nay không bật nhảy",
@@ -482,7 +580,18 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Buổi thân dưới hôm nay không có bài bật nhảy. " +
       "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở mức vừa theo câu hỏi sức khỏe lúc đầu, khi nhóm cơ liên quan đang đau, hoặc khi phòng tập không có dụng cụ cho bài bật nhảy. " +
       "Khi tập cùng lúc với thể thao sức bền như chạy hay đá bóng, sức bật là phần dễ bị ảnh hưởng nhất.",
-    sources: [SCHUMANN, forge("tối đa 2 buổi bật nhảy mỗi tuần, nghỉ 24 giờ sau thể thao")],
+    titleEn: "No jumps today",
+    bodyEn:
+      "Today's lower-body workout has no jumps. " +
+      "Forge drops jumps when you've already had 2 jump workouts this week, when it's been under 24 hours since a hard sports session, when your health answers put you on moderate training, when the muscle involved hurts, or when your gym has no gear for the jump. " +
+      "When you also do endurance sport like running or football, explosiveness is what suffers most.",
+    sources: [
+      SCHUMANN,
+      forge(
+        "tối đa 2 buổi bật nhảy mỗi tuần, nghỉ 24 giờ sau thể thao",
+        "at most 2 jump workouts a week, 24 hours of rest after sport",
+      ),
+    ],
   },
   "sport.no_heavy_lower": {
     titleVi: "Tránh buổi chân sau thể thao",
@@ -492,7 +601,20 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge tránh buổi chân nặng trong 24 giờ sau một trận bóng hay một lần chạy dài. " +
       "Buổi {skipped} vẫn giữ lượt và sẽ quay lại ở lần tập sau, khi đã qua 24 giờ. " +
       "Tập sức bền cùng giai đoạn với tập tạ hầu như không làm giảm sức mạnh hay độ to của cơ, nhưng làm giảm sức bật, rõ nhất khi hai buổi sát nhau.",
-    sources: [SCHUMANN, forge("tránh buổi chân nặng 24 giờ sau thể thao")],
+    titleEn: "No leg day right after sport",
+    bodyEn:
+      "Forge gives you a different workout today so your legs can recover from a hard sports session. " +
+      "Your last hard sports session was only about {hours} h ago. " +
+      "Forge avoids heavy leg workouts for 24 hours after a match or a long run. " +
+      "The {skipped} workout keeps its turn and comes back next time, once 24 hours have passed. " +
+      "Endurance training alongside lifting barely affects strength or muscle size, but it does reduce explosiveness, most of all when the two sessions are close together.",
+    sources: [
+      SCHUMANN,
+      forge(
+        "tránh buổi chân nặng 24 giờ sau thể thao",
+        "no heavy leg workout for 24 hours after sport",
+      ),
+    ],
   },
   "deload.scheduled": {
     titleVi: "Tuần tập nhẹ theo lịch",
@@ -500,7 +622,18 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Tuần này tập nhẹ hơn để cơ thể và đầu óc bớt mệt dồn lại, rồi các tuần sau tập tốt hơn. " +
       "Đây là tuần tập nhẹ (deload) theo lịch: người mới sau mỗi 8 tuần, người đã tập đều sau mỗi 6 tuần, người tập lâu năm sau mỗi 5 tuần. " +
       "Tuần này giữ nguyên bài, không tăng tạ, bớt khoảng 40% số hiệp, và dừng mỗi hiệp sớm hơn 2 lần (còn dư ít nhất 3 lần).",
-    sources: [BELL, forge("tuần tập nhẹ sau 8, 6 hoặc 5 tuần theo trình độ")],
+    titleEn: "Scheduled lighter week",
+    bodyEn:
+      "This week is lighter so the fatigue built up in body and mind can clear, and the weeks after go better. " +
+      "It's a scheduled lighter week (deload): every 8 weeks for beginners, every 6 for regular lifters, every 5 for long-time lifters. " +
+      "This week keeps the same lifts, adds no weight, cuts about 40% of sets, and ends each set 2 reps earlier (at least 3 reps left).",
+    sources: [
+      BELL,
+      forge(
+        "tuần tập nhẹ sau 8, 6 hoặc 5 tuần theo trình độ",
+        "a lighter week after 8, 6 or 5 weeks by level",
+      ),
+    ],
   },
   "deload.reactive": {
     titleVi: "Tập nhẹ sớm hơn lịch",
@@ -509,7 +642,19 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Ít nhất 2 bài chính của bạn đang chững lại, kèm đau khớp hoặc mệt nhiều. " +
       "Tuần này giữ nguyên bài, không tăng tạ, bớt khoảng 40% số hiệp, và dừng mỗi hiệp sớm hơn 2 lần (còn dư ít nhất 3 lần). " +
       "Tuần tập nhẹ có thể theo lịch, hoặc tới sớm hơn khi cơ thể cần.",
-    sources: [BELL, forge("tập nhẹ sớm khi 2 bài chính chững kèm đau hoặc mệt")],
+    titleEn: "Lighter week, earlier than planned",
+    bodyEn:
+      "Forge moved your lighter week up because your body is showing signs it needs a break. " +
+      "At least 2 of your main lifts have stalled, along with joint pain or heavy fatigue. " +
+      "This week keeps the same lifts, adds no weight, cuts about 40% of sets, and ends each set 2 reps earlier (at least 3 reps left). " +
+      "A lighter week can come on schedule, or earlier when your body needs it.",
+    sources: [
+      BELL,
+      forge(
+        "tập nhẹ sớm khi 2 bài chính chững kèm đau hoặc mệt",
+        "an early lighter week when 2 main lifts stall with pain or fatigue",
+      ),
+    ],
   },
   "stall.detected": {
     titleVi: "Bài này đang chững",
@@ -522,10 +667,21 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Đo lại sức nâng tối đa thường lệch khoảng 4%, nên mức giảm nhỏ hơn có thể chỉ là một ngày yếu. " +
       "Khi ít nhất 2 bài chính chững cùng lúc, kèm đau khớp hoặc mệt nhiều, Forge có thể cho tập nhẹ sớm hơn lịch. " +
       "Hãy để ý cả giấc ngủ và ăn uống, vì hồi phục kém cũng làm bài chững.",
+    titleEn: "This lift has stalled",
+    bodyEn:
+      "A stalled lift hasn't gotten stronger in recent sessions, so Forge changes the approach to get you moving again. " +
+      "Specifically: your estimated max hasn't risen 1% over at least your last 3 sessions, across 14 days or more, even though you did at least 80% of your workouts. " +
+      "First Forge drops the weight 10% and builds back up; if it still stalls, Forge swaps in a similar lift. " +
+      "While you're losing weight, holding your strength is a good result, so Forge doesn't lower the weight or swap lifts for that. " +
+      "While losing weight, Forge only lowers the weight 10% when all 3 recent sessions are at least 5% below your usual, and it doesn't swap the lift. " +
+      "Retesting a max usually varies by about 4%, so a smaller drop may just be an off day. " +
+      "When at least 2 main lifts stall at once, with joint pain or heavy fatigue, Forge may bring your lighter week forward. " +
+      "Keep an eye on sleep and food too, since poor recovery also stalls lifts.",
     sources: [
       GRGIC,
       forge(
         "chững khi sức nâng tối đa (ước tính) tăng dưới 1% qua 3 lần tập trong 14 ngày; khi giảm cân chỉ giảm tạ 10% khi 3 lần tập liền đều thấp hơn mức giữa của các lần trước từ 5%, không đổi bài",
+        "stalled when the estimated max rises under 1% over 3 sessions in 14 days; while losing weight, lower 10% only when 3 sessions in a row are 5% below the median of the earlier ones, no swap",
       ),
     ],
   },
@@ -539,7 +695,22 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Nghỉ từ 28 ngày: giảm tạ 20%, bớt 30% số hiệp và dừng sớm hơn 1 lần trong 2 tuần. " +
       "Nghỉ từ 90 ngày: bắt đầu lại như người mới, với hiệp thử tạ. " +
       "Các bài còn mức tạ cũ được tập ở khoảng {loadFactor} mức đó.",
-    sources: [BOSQUET, forge("mốc 14, 28, 90 ngày và mức giảm tạ, giảm hiệp")],
+    titleEn: "Coming back after a break",
+    bodyEn:
+      "You're back after time off, so the first workouts are lighter to help your body get back into it. " +
+      "It's been {days} days since your last workout. " +
+      "The longer the break, the more strength drops. " +
+      "Off 14 days or more: weight down 10%, and stop each set 1 rep earlier for 1 week. " +
+      "Off 28 days or more: weight down 20%, 30% fewer sets, and stop 1 rep earlier for 2 weeks. " +
+      "Off 90 days or more: start over like a beginner, with test sets. " +
+      "Lifts with a previous weight start at about {loadFactor} of it.",
+    sources: [
+      BOSQUET,
+      forge(
+        "mốc 14, 28, 90 ngày và mức giảm tạ, giảm hiệp",
+        "the 14, 28 and 90-day marks, and the weight and set cuts",
+      ),
+    ],
   },
   "illness.return": {
     titleVi: "Quay lại sau khi ốm",
@@ -548,7 +719,18 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Các bài chính tập ở khoảng 90% mức tạ cũ, mỗi hiệp dừng sớm hơn 1 lần. " +
       "Từ buổi sau, Forge tăng tạ lại như thường nếu bạn tập đủ số lần. " +
       "Nếu còn sốt, đau người hay mệt nhiều, hãy nghỉ thêm: tập khi đang sốt không giúp gì cho cơ.",
-    sources: [forge("buổi đầu sau ngày ốm: 90% mức tạ, dừng sớm hơn 1 lần, chỉ 1 buổi")],
+    titleEn: "Coming back after being sick",
+    bodyEn:
+      "You marked yourself sick after your last workout, so this one is a bit lighter to ease you back in. " +
+      "Main lifts use about 90% of your previous weight, and each set stops 1 rep earlier. " +
+      "From the next workout, Forge adds weight as usual if you hit your reps. " +
+      "If you still have a fever, body aches or heavy fatigue, rest longer: training with a fever does nothing for your muscles.",
+    sources: [
+      forge(
+        "buổi đầu sau ngày ốm: 90% mức tạ, dừng sớm hơn 1 lần, chỉ 1 buổi",
+        "the first workout after a sick day: 90% of the weight, stop 1 rep earlier, one workout only",
+      ),
+    ],
   },
   "readiness.easy": {
     titleVi: "Buổi nhẹ hơn hôm nay",
@@ -561,7 +743,23 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     detailVi:
       "Forge chỉ gợi ý khi đêm qua bạn ghi ngủ dưới 6 giờ, hoặc hôm nay bạn đánh dấu ốm. " +
       "Trong tuần tập nhẹ hoặc lúc đang tập lại sau một thời gian nghỉ, buổi tập đã nhẹ hơn mức này, nên Forge không gợi ý thêm.",
-    sources: [KNOWLES, forge("mốc ngủ dưới 6 giờ; 90% mức tạ, dừng sớm hơn 1 lần, bớt 1 hiệp")],
+    titleEn: "A lighter workout today",
+    bodyEn:
+      "You chose a lighter workout because you slept little last night or you're sick today. " +
+      "Main and secondary lifts use about 90% of the weight, each set stops 1 rep earlier, and any lift with 3 or more sets loses 1 set. " +
+      "If you marked yourself sick, the weight is already lower, so the lighter workout only takes off 1 more set. " +
+      "From the next workout, Forge goes back to your usual weight if you hit your reps. " +
+      "One short night usually saps strength on multi-joint lifts like the bench press and squat, so going a bit lighter keeps your rhythm without pushing too hard.",
+    detailEn:
+      "Forge only suggests it when you logged under 6 hours of sleep last night, or marked yourself sick today. " +
+      "During a lighter week, or while easing back in after a break, the workout is already lighter than this, so Forge doesn't suggest it.",
+    sources: [
+      KNOWLES,
+      forge(
+        "mốc ngủ dưới 6 giờ; 90% mức tạ, dừng sớm hơn 1 lần, bớt 1 hiệp",
+        "under 6 hours of sleep; 90% of the weight, stop 1 rep earlier, one set fewer",
+      ),
+    ],
   },
   "pain.light": {
     titleVi: "Đèn giao thông cho cơn đau",
@@ -572,25 +770,46 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Vàng, từ 3 tới 5: vẫn tập nếu sáng hôm sau hết đau, nhưng giữ tạ, không tăng. " +
       "Đỏ: đau trên 5, sáng hôm sau đau hơn, hoặc đau tăng dần qua các tuần. " +
       "Sau một buổi có mức đau từ 3 trở lên, buổi kế tiếp Forge giữ nguyên tạ bài đó thay vì tăng. " +
-      "Đau mới (mới chấn thương, sưng, đau tăng dần, tê hay yếu, đau nhói), hoặc đau trên 5 mà chưa chọn loại đau, đánh dấu nhóm cơ chính của bài trong 7 ngày, và các buổi sau chọn bài không dùng chính nhóm cơ đó. " +
+      "Với đau mới (mới chấn thương, sưng, đau tăng dần, tê hay yếu, đau nhói), hoặc đau trên 5 mà chưa chọn loại đau, Forge đánh dấu nhóm cơ chính của bài trong 7 ngày, và các buổi sau chọn bài không dùng chính nhóm cơ đó. " +
       "Đau đã lâu và không nặng thêm thì Forge giữ bài và chỉnh nhẹ đi, không bỏ bài. " +
       "Trong buổi tập, Forge không tự giảm tạ hay đổi bài: khi đỏ, bạn nên bấm Giảm 10% hoặc Đổi bài, và đi khám nếu vẫn đau. " +
       "Trong một thử nghiệm về đau gân Achilles, vẫn vận động nhưng theo dõi mức đau cho kết quả không kém nghỉ hẳn.",
+    titleEn: "Traffic lights for pain",
+    bodyEn:
+      "Forge reads pain like a traffic light, so you know when to keep going and when to stop. " +
+      "You logged pain at {pain}/10 on this lift. " +
+      "Green, 0 to 2: keep going. " +
+      "Yellow, 3 to 5: keep training if it's gone by the next morning, but hold the weight, don't add. " +
+      "Red: pain above 5, worse the next morning, or rising over the weeks. " +
+      "After a workout with pain of 3 or more, Forge holds that lift's weight next time instead of adding. " +
+      "With new pain (a fresh injury, swelling, rising pain, numbness or weakness, sharp pain), or pain above 5 with no type chosen, Forge flags the lift's main muscle for 7 days, and later workouts pick lifts that don't rely on it. " +
+      "Long-standing pain that isn't getting worse keeps the lift, just made lighter, not dropped. " +
+      "During a workout, Forge doesn't lower the weight or swap lifts on its own: on red, tap Lower by 10% or Swap exercise, and see a doctor if it still hurts. " +
+      "In a trial on Achilles tendon pain, staying active while tracking pain worked as well as full rest.",
     sources: [SILBERNAGEL],
   },
   "pain.skip_muscle": {
     titleVi: "Bỏ phần đang đau",
     bodyVi:
       "Forge bỏ phần đụng tới chỗ đang đau, các bài còn lại của buổi vẫn tập như thường. " +
-      "Nhóm cơ {muscle} đang được đánh dấu đau, và không còn bài thay nào không dùng tới nhóm này. " +
+      "Nhóm cơ {muscle} đang được đánh dấu đau, và bài thay nào cũng dùng tới nhóm này. " +
       "Nhóm cơ được đánh dấu trong 7 ngày kể từ lần bạn báo đau mới ở một hiệp (hoặc đau trên 5/10 mà chưa chọn loại đau). " +
       "Với đau mới, nên đi khám bác sĩ hoặc chuyên viên vật lý trị liệu trước khi tập lại phần đó. " +
       "Đây không phải lệnh nghỉ hẳn: hết 7 ngày kể từ lần báo đau, bài quay lại. " +
       "Trong một thử nghiệm về đau gân Achilles, vẫn vận động nhưng theo dõi mức đau cho kết quả không kém nghỉ hẳn.",
+    titleEn: "Skipping the painful part",
+    bodyEn:
+      "Forge skips the part that involves the painful area; the rest of the workout goes ahead as usual. " +
+      "Your {muscle} is flagged as painful, and there's no replacement lift that avoids it. " +
+      "A muscle stays flagged for 7 days from when you report new pain on a set (or pain above 5/10 with no type chosen). " +
+      "With new pain, see a doctor or physiotherapist before training that area again. " +
+      "This isn't an order to rest completely: 7 days after you report the pain, the lift comes back. " +
+      "In a trial on Achilles tendon pain, staying active while tracking pain worked as well as full rest.",
     sources: [
       SILBERNAGEL,
       forge(
         "nhóm cơ được đánh dấu 7 ngày khi báo đau mới ở bất kỳ mức nào, hoặc đau trên 5 mà chưa chọn loại đau; đau đã lâu không đánh dấu; không còn bài thay không đụng nhóm đó thì bỏ phần đó của buổi",
+        "a muscle is flagged for 7 days on new pain at any level, or pain above 5 with no type chosen; long-standing pain is not flagged; with no replacement that avoids it, that part of the workout is skipped",
       ),
     ],
   },
@@ -607,10 +826,24 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Cách tự kiểm tra: sau buổi tập, đau nên về mức thường ngày trong khoảng 24 giờ; nếu chưa về, lần sau giảm thêm. " +
       "Mốc 24 giờ này là kinh nghiệm thực hành, nghiên cứu trên không kiểm tra nó. " +
       "Nếu đau đổi khác (mới chấn thương, sưng, đau tăng dần, tê hay yếu, đau nhói), hãy chọn “Đau mới” khi báo đau và đi khám.",
+    titleEn: "Long-standing pain: adjust, don't drop",
+    bodyEn:
+      "For pain you've had a long time that isn't getting worse, Forge keeps the lift and makes it lighter instead of dropping it. " +
+      "Last time you logged pain at {pain}/10 on this lift and chose long-standing pain. " +
+      "Pain of 3 to 5: hold the weight next time. " +
+      "Above 5: lower the weight about 10% next time, then build back up in small steps as usual. " +
+      "From 8 up it's no longer steady, bearable pain: Forge treats it as new pain, avoids lifts using that muscle for 7 days and advises you to see a doctor. " +
+      "During the workout, you can shorten the range of motion or switch to a gentler variation for the sore spot, as long as the pain stays bearable. " +
+      "A review of 7 trials with 385 people with long-term muscle and joint pain found that training through a little pain eased pain slightly more in the short term than avoiding pain entirely; in the long run the two were the same.",
+    detailEn:
+      "How to check: after a workout, the pain should settle back to its usual level within about 24 hours; if it doesn't, go lighter next time. " +
+      "This 24-hour mark comes from practice; the research above didn't test it. " +
+      "If the pain changes (a fresh injury, swelling, rising pain, numbness or weakness, sharp pain), choose new pain when you report it, and see a doctor.",
     sources: [
       SMITH_2017,
       forge(
         "đau đã lâu: 3–5 giữ tạ, trên 5 giảm khoảng 10% rồi tăng lại dần, không đánh dấu nhóm cơ; từ 8 trở lên xem như đau mới; ngưỡng 8 và mốc về mức thường trong khoảng 24 giờ là quy tắc thực hành, không có nguồn",
+        "long-standing pain: 3–5 holds the weight, above 5 lowers it about 10% then builds back, no muscle flag; 8 or more counts as new pain; the 8 threshold and the 24-hour return are practical rules with no source",
       ),
     ],
   },
@@ -621,6 +854,12 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge xếp theo kiểu chuyển động, nhóm cơ chính và cơ phụ, rồi tới độ khó. " +
       "Forge chỉ gợi ý bài có dụng cụ ở phòng tập của bạn và không dùng chính nhóm cơ đang đau. " +
       "Tạ tự do và máy giúp cơ to lên như nhau, nhưng sức mạnh gắn với từng bài, nên khi đổi bài Forge tính lại mức tạ.",
+    titleEn: "Replacement lifts",
+    bodyEn:
+      "The lift at the top of the list is the closest match to the original. " +
+      "Forge ranks by movement pattern, main and helper muscles, then difficulty. " +
+      "Forge only suggests lifts your gym has the equipment for and that don't rely on a muscle that hurts. " +
+      "Free weights and machines build muscle equally, but strength is specific to each lift, so Forge works out the weight again when you swap.",
     sources: [HAUGEN],
   },
   "equipment.missing": {
@@ -630,6 +869,12 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Không còn bài nào hợp với dụng cụ bạn có ở chỗ này. " +
       "Nếu phòng tập có thêm dụng cụ, bạn cập nhật ở mục Phòng tập trong Cài đặt. " +
       "Tạ tự do và máy giúp cơ to lên như nhau, nên bài trên máy hay bài tạ tự do đều dùng được.",
+    titleEn: "Missing equipment",
+    bodyEn:
+      "Part of this workout is skipped because your gym doesn't have the equipment for it. " +
+      "No lift here fits the equipment you have. " +
+      "If your gym gets more equipment, update it under Gym in Settings. " +
+      "Free weights and machines build muscle equally, so machine and free-weight lifts both work.",
     sources: [HAUGEN],
   },
   "screening.see_doctor": {
@@ -641,6 +886,14 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Khi bác sĩ đã đồng ý, bạn xác nhận trong app để tập bình thường. " +
       "Forge hỗ trợ tập luyện & dinh dưỡng, không thay thế tư vấn y tế.",
     detailVi: "Các câu hỏi theo hướng dẫn của Hội Y học Thể thao Mỹ.",
+    titleEn: "Check with a doctor first",
+    bodyEn:
+      "Based on your answers to the health questions at the start, check with a doctor before training. " +
+      "You need a doctor's OK before training if you have symptoms like chest pain, unusual shortness of breath, dizziness or fainting, or heart, metabolic or kidney disease and don't train regularly yet. " +
+      "People with a known condition who train regularly and have no symptoms train at a moderate level until a doctor clears harder training. " +
+      "Once your doctor agrees, confirm it in the app to train normally. " +
+      "Forge supports training and nutrition; it doesn't replace medical advice.",
+    detailEn: "The questions follow the American College of Sports Medicine's guidance.",
     sources: [RIEBE],
   },
   "rir.target": {
@@ -652,6 +905,14 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge để dư nhiều hơn trong tuần tập nhẹ, khi bạn mới quay lại sau thời gian nghỉ, ở hiệp thử tạ, hoặc khi bạn đang tập ở mức vừa. " +
       "Tập càng gần lúc hết sức thì cơ thường to lên nhiều hơn, còn sức mạnh thì ít phụ thuộc vào số lần còn dư. " +
       "Với bài có tạ, Forge cần bạn chọn số lần còn lại ở mỗi hiệp, vì đó là số Forge dùng để chỉnh tạ cho hiệp sau và buổi sau.",
+    titleEn: "Reps in reserve (RIR)",
+    bodyEn:
+      "Reps in reserve means ending a set while you could still do a few more, before you hit failure. " +
+      "The target for this lift is RIR {rir}: stop each set when you could do about {rir} more. " +
+      "Usually multi-joint lifts aim for 2 reps left, single-joint lifts for 1, and heavy free-weight lifts always keep at least 2 for safety. " +
+      "Forge leaves more in reserve during a lighter week, when you've just come back from a break, on test sets, or when you're training at a moderate level. " +
+      "Training closer to failure usually builds a bit more muscle, while strength depends less on reps left. " +
+      "On weighted lifts, Forge needs you to pick your reps left on each set, because that's the number it uses to set the weight for the next set and the next workout.",
     sources: [ROBINSON],
   },
   "energy.maintenance": {
@@ -667,6 +928,18 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Ba công thức khác nhau cho khoảng {low}–{high} kcal. " +
       "Nhu cầu thật của từng người có thể lệch khoảng 480 kcal mỗi ngày so với công thức, nên Forge không dừng ở công thức. " +
       "Forge không cộng số calo vận động mà đồng hồ hay điện thoại đếm vào chỉ tiêu ăn.",
+    titleEn: "Maintenance calories",
+    bodyEn:
+      "Maintenance calories are what you can eat each day to keep your weight steady: eat this much and your weight neither rises nor falls. " +
+      "Forge is using {kcal} kcal. " +
+      "At rest you burn about {rmr} kcal, based on your age, height, weight and sex. " +
+      "Across a whole day, with walking, work and workouts, you burn about {pal} times that, so the starting estimate is {prior} kcal. " +
+      "This is only a starting point: each week Forge adjusts it from your average weight.",
+    detailEn:
+      "The more hours you train a week, the higher this multiplier gets. " +
+      "Three different formulas give {low}–{high} kcal. " +
+      "A person's real needs can differ from the formula by about 480 kcal a day, so Forge doesn't stop at the formula. " +
+      "Forge doesn't add the exercise calories your watch or phone counts to your food target.",
     sources: [MIFFLIN, NNR_2023],
   },
   "energy.rate": {
@@ -680,10 +953,21 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Mỗi kg cân tăng hay giảm được tính khoảng 7.700 kcal. " +
       "Giảm 0,5–1% cân nặng mỗi tuần giúp người tập tạ giữ được cơ. " +
       "Forge giảm tối đa 1% cân nặng mỗi tuần, hoặc 0,7% khi BMI dưới 23 và vòng eo dưới 0,5 lần chiều cao; tăng tối đa 0,5% mỗi tuần, hoặc 0,25% khi bạn đã tập trên 3 năm.",
+    titleEn: "Rate of weight change",
+    bodyEn:
+      "Your food target is set so your weight changes gradually, slowly enough to keep your muscle. " +
+      "Your goal is to move your weight {direction} about {ratePct}% a week, roughly {kgPerWeek} kg. " +
+      "To do that, you eat about {balance} kcal {eat} maintenance each day. " +
+      "With the Recomp goal, or when you choose to lose weight with a BMI under 20, the target equals maintenance.",
+    detailEn:
+      "Each kg gained or lost counts as about 7,700 kcal. " +
+      "Losing 0.5–1% of body weight a week helps lifters keep their muscle. " +
+      "Forge has you lose at most 1% of body weight a week, or 0.7% when your BMI is under 23 and your waist is under half your height; gain at most 0.5% a week, or 0.25% once you've trained for over 3 years.",
     sources: [
       HELMS_2014,
       forge(
         "giảm tối đa 1% cân nặng/tuần, 0,7% khi BMI dưới 23 và eo dưới 0,5 lần chiều cao; BMI dưới 20 thì không giảm; tăng tối đa 0,5%/tuần, 0,25% khi tập trên 3 năm; 7.700 kcal mỗi kg",
+        "lose at most 1% of body weight a week, 0.7% when BMI is under 23 and waist under half of height; no loss under BMI 20; gain at most 0.5% a week, 0.25% after 3 years of training; 7,700 kcal per kg",
       ),
     ],
   },
@@ -702,10 +986,26 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge nhắc bạn khi cân giảm nhanh hơn 1,5% mỗi tuần (1,0% khi BMI dưới 20) hai tuần liền, hoặc khi chỉ tiêu nằm ở mức sàn quá 2 tuần. " +
       "Với BMI dưới 20, Forge không cho ăn ít hơn mức giữ cân dù bạn chọn giảm cân, và nói rõ lý do. " +
       "Dưới 18,5 là thiếu cân theo Tổ chức Y tế Thế giới; từ 18,5 tới dưới 20 vẫn là bình thường, Forge chỉ gọi là BMI thấp và giữ cùng mức an toàn.",
+    titleEn: "Safety limits",
+    bodyEn:
+      "Forge has limits so your food target is never unsafely low or high. " +
+      "Your floor is {floor} kcal: the target never goes below it. " +
+      "After the safety limits, today's target is {gap} kcal away from maintenance. " +
+      "Each day, Forge has you eat at most 25% below maintenance and no more than 750 kcal below (at most 500 kcal when your BMI is under 23 and your waist is under half your height, or when you haven't set a weight-loss goal). " +
+      "The extra food when gaining comes only from the gain rate, at most 0.5% of body weight a week.",
+    detailEn:
+      "The floor uses the lowest level US heart and obesity guidelines give for overweight people losing weight: 1,200–1,500 kcal (women) and 1,500–1,800 kcal (men) a day. " +
+      "The floor beats every other limit. " +
+      "If your weigh-ins show you need fewer calories than the formula, the eat-less limit is still based on the formula, so eating to target never leaves you too short. " +
+      "If your weigh-ins show you need more than the formula, the target follows your weigh-ins (up to 115% of the formula until you've answered “About right”), with no separate cap on eating more. " +
+      "Forge warns you when your weight drops faster than 1.5% a week (1.0% with a BMI under 20) two weeks in a row, or when the target sits at the floor for over 2 weeks. " +
+      "With a BMI under 20, Forge won't set you below maintenance even if you choose to lose weight, and it tells you why. " +
+      "Under 18.5 is underweight by the World Health Organization's bands; 18.5 to under 20 is still normal, Forge just calls it low BMI and keeps the same safety level.",
     sources: [
       JENSEN_2014,
       forge(
         "ăn ít hơn mức giữ cân tối đa 25% và 750 kcal, tính trên số lớn hơn giữa lượng calo giữ cân đang dùng và ước tính theo công thức; 500 kcal khi BMI dưới 23 và eo dưới 0,5 lần chiều cao, hoặc không giảm cân; không có trần ăn thêm riêng, phần dư chỉ theo tốc độ tăng cân (tối đa 0,5%/tuần, 0,25% khi tập trên 3 năm); sàn 1.500 kcal (nam), 1.200 kcal (nữ); nhắc khi giảm nhanh hơn 1,5%/tuần (1,0%/tuần khi BMI dưới 20) hai tuần liền, hoặc ở mức sàn quá 2 tuần; BMI dưới 20 (dưới 18,5 thiếu cân, 18,5 tới dưới 20 BMI thấp) thì không cho ăn ít hơn mức giữ cân dù chọn giảm cân",
+        "eat at most 25% and 750 kcal below maintenance, based on the higher of the maintenance in use and the formula estimate; 500 kcal when BMI is under 23 and waist under half of height, or without a loss goal; no separate surplus cap, extra only from the gain rate (at most 0.5% a week, 0.25% after 3 years of training); floor 1,500 kcal (men), 1,200 kcal (women); warn when losing faster than 1.5% a week (1.0% under BMI 20) two weeks running, or at the floor over 2 weeks; under BMI 20 (under 18.5 underweight, 18.5 to under 20 low BMI) no deficit even with a loss goal",
       ),
     ],
   },
@@ -721,6 +1021,17 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Khi tập tạ, ăn thêm đạm có lợi cho cơ tới khoảng 1,6 g mỗi kg, sau đó gần như không thêm. " +
       "Khi ăn ít hơn mức giữ cân nhiều, 2,4 g mỗi kg giữ và tăng cơ tốt hơn 1,2 g mỗi kg. " +
       "Mức 2,4 g mỗi kg cao hơn mức tối đa 2 g mỗi kg mà Viện Dinh dưỡng khuyên cho lâu dài, nên Forge chỉ dùng nó trong trường hợp đó.",
+    titleEn: "Daily protein",
+    bodyEn:
+      "Protein helps keep and build muscle, so Forge sets your daily protein from your body weight. " +
+      "Today you need about {grams} g of protein ({gPerKg} g per kg of body weight). " +
+      "Spread it over at least 3–4 meals, about {perMeal} g each. " +
+      "With kidney disease, Forge's protein figure is a ceiling, not an amount you must reach.",
+    detailEn:
+      "Forge's levels: 1.6 g per kg when eating at maintenance or above; 2.0 g per kg when eating below maintenance; 2.4 g per kg when losing weight with a BMI under 23 and a waist under half your height. " +
+      "When lifting, extra protein helps muscle up to about 1.6 g per kg, then adds almost nothing. " +
+      "When eating well below maintenance, 2.4 g per kg keeps and builds muscle better than 1.2 g per kg. " +
+      "2.4 g per kg is above the 2 g per kg long-term maximum Vietnam's National Institute of Nutrition advises, so Forge only uses it in that case.",
     sources: [MORTON_2018, LONGLAND_2016],
   },
   "macros.split": {
@@ -734,10 +1045,21 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Chất xơ khoảng 14 g mỗi 1.000 kcal, ít nhất 21 g với nam và 18 g với nữ, hoặc 20 g và 17 g từ 50 tuổi. " +
       "Viện Dinh dưỡng khuyên tinh bột chiếm 50–65% năng lượng; khi ăn nhiều đạm để giảm cân thì phần này thường thấp hơn. " +
       "Mức béo 27% của Forge cao hơn mức 25% năng lượng mà Viện Dinh dưỡng khuyên.",
+    titleEn: "Fat, carbs and fiber",
+    bodyEn:
+      "After protein, the rest of your energy is split between fat and carbs; fiber has its own target. " +
+      "Today: fat {fat} g, carbs {carb} g, fiber at least {fiberMin} g, ideally {fiber} g. " +
+      "Carbs are the main fuel for your workouts, while fat follows general health advice.",
+    detailEn:
+      "Forge sets fat at about 27% of energy and at least 0.5 g per kg of body weight; carbs are the rest. " +
+      "Fiber is about 14 g per 1,000 kcal, at least 21 g for men and 18 g for women, or 20 g and 17 g from age 50. " +
+      "Vietnam's National Institute of Nutrition advises carbs at 50–65% of energy; when eating lots of protein to lose weight, this share is usually lower. " +
+      "Forge's 27% fat is above the 25% of energy the National Institute of Nutrition advises.",
     sources: [
       THOMAS_2016,
       forge(
         "béo 27% năng lượng, tối thiểu 0,5 g/kg; tinh bột là phần còn lại; chất xơ 14 g mỗi 1.000 kcal, tối thiểu 21 g (nam), 18 g (nữ), 20/17 g từ 50 tuổi",
+        "fat 27% of energy, at least 0.5 g/kg; carbs are the rest; fiber 14 g per 1,000 kcal, at least 21 g (men), 18 g (women), 20/17 g from age 50",
       ),
     ],
   },
@@ -753,10 +1075,22 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Hướng dẫn quốc tế về bệnh thận (2024) khuyên người lớn bệnh thận mạn giai đoạn 3–5 chưa lọc máu giữ khoảng 0,8 g đạm mỗi kg. " +
       "Xác nhận “Bác sĩ đã đồng ý” lúc đầu chỉ dành cho tập luyện, không gỡ giới hạn khi dùng insulin hoặc sulfonylurea. " +
       "Forge hỗ trợ tập luyện và dinh dưỡng, không thay tư vấn y tế.",
+    titleEn: "Health-based limits",
+    bodyEn:
+      "Because of some of your answers to the health questions at the start, Forge sets tighter limits on your food target. " +
+      "Pregnant or breastfeeding: Forge won't set you below maintenance. " +
+      "On insulin or a sulfonylurea: Forge has you lose at most 0.25% of body weight a week. " +
+      "Kidney disease: Forge keeps protein at most 0.8 g per kg of body weight; if you're on dialysis, follow the protein level your doctor gives you. " +
+      "The right level is your doctor's call.",
+    detailEn:
+      "International kidney guidelines (2024) advise adults with stage 3–5 chronic kidney disease not on dialysis to keep to about 0.8 g of protein per kg. " +
+      "Confirming “My doctor cleared me” at the start only covers training; it doesn't lift the limits for insulin or sulfonylureas. " +
+      "Forge supports training and nutrition; it doesn't replace medical advice.",
     sources: [
       KDIGO_2024,
       forge(
         "mang thai hoặc cho con bú: không ăn ít hơn mức giữ cân; insulin/sulfonylurea: giảm tối đa 0,25%/tuần; bệnh thận: đạm tối đa 0,8 g/kg",
+        "pregnant or breastfeeding: no deficit; insulin/sulfonylurea: lose at most 0.25% a week; kidney disease: protein at most 0.8 g/kg",
       ),
     ],
   },
@@ -774,10 +1108,24 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Cân nặng lên xuống khoảng 0,35% trong tuần: thường tăng cuối tuần và giảm vào ngày thường. " +
       "Vì vậy Forge nhìn trung bình và tốc độ của 14 ngày gần nhất, không nhìn từng lần cân. " +
       "Cách cân: buổi sáng, sau khi đi vệ sinh, trước khi ăn, ít nhất 4 ngày mỗi tuần.",
+    titleEn: "Average weight",
+    bodyEn:
+      "Your average weight blends many weigh-ins, so it shows whether you're really gaining or losing and usually doesn't jump around with each morning. " +
+      "Your average weight is now {trendKg} kg. " +
+      "Forge restarted the average from {restartKg} kg because you confirmed that number on {restartDay}; from here the average follows new weigh-ins slowly. " +
+      "Your latest weigh-in was {lastKg} kg, different from the average because the scale moves with water, salt and meals every day. " +
+      "The {excludedKg} kg weigh-in isn't in the average yet because it's far from your earlier ones; if it's right, confirm it so Forge restarts the average from it. " +
+      "Over the last two weeks, your average weight went {direction} about {rateKg} kg a week.",
+    detailEn:
+      "When you enter a number far from your average, Forge asks again; if you confirm it's real, Forge restarts the average from that number. " +
+      "Weight moves about 0.35% within a week: usually up at the weekend and down on weekdays. " +
+      "That's why Forge looks at the average and the rate over the last 14 days, not at single weigh-ins. " +
+      "How to weigh: in the morning, after the toilet, before eating, at least 4 days a week.",
     sources: [
       TURICCHI,
       forge(
         "mỗi lần cân mới chỉ kéo trung bình đi một chút (một phần mười khoảng chênh mỗi ngày), bắt đầu từ lần cân thứ 3; tốc độ theo 14 ngày; hỏi lại số lệch quá 2,5 kg hoặc 3%, lấy số lớn hơn; số đã xác nhận thì tính trung bình lại từ đó",
+        "each new weigh-in moves the average only a little (a tenth of the gap per day), starting from the 3rd weigh-in; rate over 14 days; asks again on a number off by more than 2.5 kg or 3%, whichever is larger; a confirmed number restarts the average",
       ),
     ],
   },
@@ -793,10 +1141,22 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Khi ăn uống ổn định, cân sau 2 tuần vẫn có thể lệch khoảng 1,2 kg, phần lớn là nước và cơ, nên Forge cần đủ số liệu mới chỉnh. " +
       "Sau khi chỉ tiêu đổi nhiều, Forge bỏ qua 7 ngày cân đầu; nếu bạn ngừng cân quá 7 ngày, Forge đếm lại từ đầu. " +
       "Khi bạn đổi mục tiêu, hoặc xác nhận một số cân khác xa thường lệ, Forge cũng làm quen lại từ đầu.",
+    titleEn: "Forge is getting to know your body",
+    bodyEn:
+      "Forge hasn't adjusted your target yet, because it doesn't have enough weigh-ins to know how many calories your body needs. " +
+      "Forge starts adjusting from Monday, {readyFrom} at the earliest. " +
+      "Weigh-ins in the last 7 days: {last7}; Forge needs at least 4. " +
+      "Weigh-ins Forge can use: {points}; it needs at least 8. " +
+      "Days those weigh-ins cover: {spanDays}; Forge needs at least 14.",
+    detailEn:
+      "Even with steady eating, your weight after 2 weeks can be off by about 1.2 kg, mostly water and muscle, so Forge needs enough data before adjusting. " +
+      "After a big target change, Forge skips the first 7 days of weigh-ins; if you stop weighing for over 7 days, Forge starts counting again. " +
+      "When you change your goal, or confirm a weigh-in far from usual, Forge also starts getting to know you again.",
     sources: [
       BHUTANI,
       forge(
         "chờ đủ 14 ngày cân, ít nhất 4 lần cân trong 7 ngày gần nhất và 8 lần trong các tuần Forge dùng để tính; bỏ 7 ngày sau khi chỉ tiêu đổi nhiều; nghỉ cân quá 7 ngày, hoặc xác nhận một số cân khác xa, thì bắt đầu lại",
+        "wait for 14 days of weigh-ins, at least 4 in the last 7 days and 8 across the weeks Forge uses; skip 7 days after a big target change; a gap of over 7 days, or a confirmed weigh-in far off, starts it over",
       ),
     ],
   },
@@ -810,10 +1170,20 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     detailVi:
       "Mỗi tuần chỉ tiêu đổi tối đa 150 kcal mỗi ngày, và Forge bỏ qua thay đổi dưới 50 kcal, trừ khi cân lệch cùng chiều hai tuần liền. " +
       "Phải cân hằng ngày hơn 28 ngày mới biết chắc bạn ăn dư hay thiếu bao nhiêu calo, nên Forge chỉnh từng bước nhỏ.",
+    titleEn: "Weekly calorie check",
+    bodyEn:
+      "Every Monday, Forge looks at how your weight changed to decide whether to adjust your calorie target. " +
+      "From Monday, your target changes from {from} kcal to {to} kcal. " +
+      "Recalculated, the target differs from the old one by under 50 kcal, so Forge keeps it at {kept} kcal. " +
+      "Over your last {points} weigh-ins, your weight went {direction} about {observedKg} kg a week, so Forge puts your maintenance at {maintenance} kcal.",
+    detailEn:
+      "Each week the target moves at most 150 kcal a day, and Forge ignores changes under 50 kcal unless your weight is off in the same direction two weeks running. " +
+      "It takes over 28 days of daily weigh-ins to know for sure how much you're over- or under-eating, so Forge adjusts in small steps.",
     sources: [
       HALL_CHOW,
       forge(
         "đường thẳng qua các lần cân 14–28 ngày, ít bị một số lạ kéo lệch; mỗi lần chỉnh 40% phần chênh; tối đa ±150 kcal/ngày mỗi tuần; bỏ qua thay đổi dưới 50 kcal, trừ khi lệch cùng chiều hai tuần liền",
+        "a straight line through 14–28 days of weigh-ins, little swayed by an odd number; each adjustment closes 40% of the gap; at most ±150 kcal a day per week; changes under 50 kcal are ignored unless off in the same direction two weeks running",
       ),
     ],
   },
@@ -830,10 +1200,23 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Nghiên cứu so cách ghi món với cách đo chuẩn (nước đánh dấu kép) thấy người ta thường ghi thiếu calo, nên Forge chỉ tự điền khi số ghi đã cao hơn chỉ tiêu quá 10%: khi đó bạn chắc chắn đã ăn nhiều hơn. " +
       "Số ghi bằng hoặc thấp hơn chỉ tiêu có thể do quên ghi món, nên Forge chỉ cho bạn xem, không tự dùng. " +
       "Vì vậy câu trả lời của bạn vẫn là nguồn chính.",
+    titleEn: "Eating vs your target",
+    bodyEn:
+      "Forge asks how you ate compared with your target, because your weight only tells the truth when Forge knows how you ate. " +
+      "Last week you said you ate {intake} your target, so that week's weigh-ins don't show your real maintenance; Forge keeps your target and doesn't use that week's weigh-ins to adjust it. " +
+      "If you don't answer, Forge assumes you ate about on target. " +
+      "Honest answers help Forge adjust better; there's no wrong answer.",
+    detailEn:
+      "When the number from your weigh-ins is above the formula estimate, Forge won't raise maintenance more than 15% above the estimate until you answer “About right”. " +
+      "When you haven't answered and have logged food on at least 4 of the last 7 days, Forge compares your average logged calories with the target. " +
+      "Studies comparing food logs with a gold-standard method (doubly labeled water) find people usually under-log calories, so Forge only fills in the answer when your logs are over 10% above target: then you definitely ate more. " +
+      "Logs at or below target may just mean forgotten meals, so Forge only shows them to you and doesn't use them. " +
+      "That's why your answer is still the main source.",
     sources: [
       BURROWS_2019,
       forge(
         "tự điền “Nhiều hơn” khi 4/7 ngày ghi món trung bình vượt chỉ tiêu quá 10%; hỏi một chạm mỗi tuần; ăn ít hơn hoặc nhiều hơn chỉ tiêu thì giữ chỉ tiêu và không dùng các lần cân của tuần đó cho các lần chỉnh sau; không trả lời thì coi là gần đúng, trừ giới hạn trên (115% ước tính): vượt mức đó cần câu trả lời “Gần đúng”",
+        "fill in “More” when the logged average on 4 of 7 days is over 10% above target; one tap a week; eating less or more than target keeps the target and leaves that week's weigh-ins out of later adjustments; no answer counts as about right, except for the upper limit (115% of the estimate): going past it needs “About right”",
       ),
     ],
   },
@@ -850,10 +1233,23 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Giới hạn trên thì khác: tuần nào bạn trả lời “Gần đúng”, Forge tin số cân của bạn và cho vượt giới hạn trên. " +
       "Nhu cầu của từng người có thể lệch khoảng 480 kcal mỗi ngày so với công thức, nhưng số tính từ cân chỉ đúng khi bạn ăn gần đúng chỉ tiêu và cân đều. " +
       "Lệch xa như vậy có thể do lượng ăn khác chỉ tiêu, do cân không đều, hoặc do cơ thể bạn khác công thức.",
+    titleEn: "Check how you eat and weigh",
+    bodyEn:
+      "The number Forge gets from your weigh-ins is far from the formula, so Forge stops at a limit and asks you to check how you eat and weigh. " +
+      "By the formula, your maintenance is about {prior} kcal, and Forge only uses numbers from your weigh-ins within {low}–{high} kcal. " +
+      "Your number has hit the {edge} limit of this range, so Forge stops there and won't lower your target further. " +
+      "Please check: are you eating close to your target, and weighing in the morning at least 4 days a week?",
+    detailEn:
+      "The allowed range is 85–115% of the formula estimate; the upper limit rises to a number you've confirmed with “About right” if that's higher. " +
+      "The lower limit always holds, so you never eat too little. " +
+      "The upper limit is different: in a week you answer “About right”, Forge trusts your weigh-ins and lets the number go past it. " +
+      "A person's needs can differ from the formula by about 480 kcal a day, but the number from weigh-ins is only right when you eat close to target and weigh in regularly. " +
+      "A gap this big may come from eating off target, irregular weigh-ins, or your body differing from the formula.",
     sources: [
       NNR_2023,
       forge(
         "số tính từ cân không dưới 85% ước tính theo công thức; không vượt 115% ước tính, hoặc số bạn đã xác nhận bằng “Gần đúng” nếu cao hơn, trừ tuần bạn trả lời “Gần đúng”; chạm giới hạn thì dừng ở đó, không hạ chỉ tiêu và nhờ bạn xem lại",
+        "the number from weigh-ins stays at least 85% of the formula estimate; at most 115% of it, or a number confirmed with “About right” if higher, except in a week answered “About right”; at a limit it stops there, doesn't lower the target and asks you to check",
       ),
     ],
   },
@@ -865,7 +1261,20 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Cân phản ứng chậm với thay đổi ăn uống: khoảng 1 năm mới đi được nửa đường tới mức ổn định mới. " +
       "Khoảng này rộng dần theo thời gian: thêm khoảng 1 kg cộng 0,16 kg mỗi tuần về mỗi phía, và Forge chỉ đoán tới 12 tuần. " +
       "Đây là khoảng để tham khảo, không phải lời hứa.",
-    sources: [HALL_2011, forge("khoảng ±(1 kg + 0,16 kg mỗi tuần), chỉ tới 12 tuần")],
+    titleEn: "The forecast is a range",
+    bodyEn:
+      "Forge can only forecast a range, not an exact number, because weight changes slowly and differently for everyone. " +
+      "If you stick to your current target, in {weeks} weeks your average weight may land around {low}–{high} kg. " +
+      "Weight reacts slowly to changes in eating: it takes about 1 year to get halfway to its new steady level. " +
+      "The range widens over time: about 1 kg plus 0.16 kg per week on each side, and Forge only forecasts up to 12 weeks. " +
+      "It's a range for reference, not a promise.",
+    sources: [
+      HALL_2011,
+      forge(
+        "khoảng ±(1 kg + 0,16 kg mỗi tuần), chỉ tới 12 tuần",
+        "a range of ±(1 kg + 0.16 kg per week), up to 12 weeks only",
+      ),
+    ],
   },
   "progress.strength_range": {
     titleVi: "Sức mạnh tăng nhanh cỡ nào?",
@@ -876,10 +1285,19 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Trong các nghiên cứu dài từ 4 tuần tới 2 năm, sức mạnh tăng khoảng 40% ở người chưa tập, 16–20% ở người đã tập, 10% ở người tập lâu và 2% ở vận động viên giỏi. " +
       "Ở các nghiên cứu 11–16 tuần, phần lớn mức tăng nằm trong 4–8 tuần đầu. " +
       "Mức tăng khác nhau nhiều giữa người với người.",
+    titleEn: "How fast does strength grow?",
+    bodyEn:
+      "Strength rises fast when you start, then slows, so Forge compares you with people at your level. " +
+      "At your level ({level}), strength usually rises about {range} every 4 weeks with steady training. " +
+      "Forge's ranges for estimated max every 4 weeks: beginners 2–8%, 1–3 years of steady training 1–4%, over 3 years 0–1.5%. " +
+      "In studies lasting 4 weeks to 2 years, strength rose about 40% in untrained people, 16–20% in trained people, 10% in long-time lifters and 2% in elite athletes. " +
+      "In 11–16 week studies, most of the gain came in the first 4–8 weeks. " +
+      "Gains vary a lot from person to person.",
     sources: [
       KRAEMER,
       forge(
         "sức nâng tối đa (ước tính) mỗi 4 tuần: mới tập 2–8%, đã tập đều 1–3 năm 1–4%, trên 3 năm 0–1,5%",
+        "estimated max every 4 weeks: beginners 2–8%, 1–3 years of steady training 1–4%, over 3 years 0–1.5%",
       ),
     ],
   },
@@ -891,6 +1309,13 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge tính từ mức tạ, số lần và số lần còn dư; bỏ trống số lần còn dư thì tính như không còn dư. " +
       "Đo lại sức nâng tối đa thường lệch khoảng 4%, còn vận động viên cử tạ sức mạnh chỉ tăng khoảng 1% mỗi tháng. " +
       "Vì vậy hãy nhìn sức nâng qua nhiều tuần, đừng nhìn một buổi.",
+    titleEn: "Estimated one-rep max",
+    bodyEn:
+      "Your estimated one-rep max (e1RM) is the most you could lift once; Forge works it out from the sets you log, so you never need to test a heavy single. " +
+      "Last time, your estimated max on {exercise} was about {e1rm} kg. " +
+      "Forge uses the weight, the reps and the reps left; leave reps left blank and it counts as none left. " +
+      "Retesting a max usually varies by about 4%, while powerlifters gain only about 1% a month. " +
+      "So look at your strength over several weeks, not one workout.",
     sources: [GRGIC, LATELLA],
   },
   "progress.lean_gain_range": {
@@ -901,6 +1326,13 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Ở người đã tập, ăn thêm nhiều hơn chủ yếu là thêm mỡ. " +
       "Tốc độ tăng cân mục tiêu của bạn là {rate}% cân nặng mỗi tuần. " +
       "Hãy theo dõi cả vòng eo và sức nâng tối đa.",
+    titleEn: "How fast can you build muscle?",
+    bodyEn:
+      "Forge can't measure muscle, so it only tells you how fast people usually gain it. " +
+      "Lifting programs averaging about 10 weeks added about 1.5 kg of muscle mass in men (1.3–1.8). " +
+      "In trained lifters, eating more mostly adds fat. " +
+      "Your target gain rate is {rate}% of body weight a week. " +
+      "Track both your waist and your estimated max.",
     sources: [BENITO, HELMS_2023],
   },
   "progress.cut_expectation": {
@@ -911,6 +1343,13 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Trong một nghiên cứu, nhóm giảm khoảng 0,7% cân mỗi tuần vẫn tăng khoảng 2% khối nạc, nhóm giảm khoảng 1% mỗi tuần thì không. " +
       "Tốc độ giảm mục tiêu của bạn là {rate}% cân nặng mỗi tuần. " +
       "Vì vậy khi bạn đang giảm cân, Forge không giảm tạ hay đổi bài chỉ vì sức nâng đi ngang.",
+    titleEn: "Losing weight, keeping strength",
+    bodyEn:
+      "While losing weight, holding your weights is already a good result. " +
+      "Eating about 500 kcal a day below maintenance cancels the extra muscle from lifting, but strength still rises about the same. " +
+      "In one study, the group losing about 0.7% of body weight a week still gained about 2% lean mass, while the group losing about 1% a week didn't. " +
+      "Your target loss rate is {rate}% of body weight a week. " +
+      "So while you're losing weight, Forge doesn't lower the weight or swap lifts just because your strength is flat.",
     sources: [MURPHY, GARTHE_2011],
   },
   "body.measures": {
@@ -922,6 +1361,14 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Ngưỡng BMI của Bộ Y tế 2022: dưới 18,5 thiếu cân, 18,5–22,9 bình thường, 23–24,9 thừa cân, từ 25 béo phì. " +
       "Trong khoảng bình thường, Forge tách riêng 18,5–19,9 là BMI thấp: khi bạn chọn giảm cân ở mức này, Forge giữ chỉ tiêu ở mức giữ cân. " +
       "Tỉ lệ eo/chiều cao nên dưới 0,5, theo hướng dẫn y tế của Anh.",
+    titleEn: "BMI and waist",
+    bodyEn:
+      "BMI and waist-to-height ratio help you track your body; they're not a score for your looks. " +
+      "Your BMI is {bmi}. " +
+      "Your waist-to-height ratio is {whtr}. " +
+      "BMI bands from Vietnam's Ministry of Health (2022): under 18.5 underweight, 18.5–22.9 normal, 23–24.9 overweight, 25 and up obese. " +
+      "Within normal, Forge treats 18.5–19.9 as low BMI: if you choose to lose weight there, Forge keeps your target at maintenance. " +
+      "Waist-to-height ratio should be under 0.5, per UK health guidance.",
     sources: [TRAN_2026, SATTAR_2026],
   },
   "body.waist": {
@@ -934,10 +1381,20 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Vòng eo đổi chậm, nên Forge nhắc đo theo lịch bạn chọn và chỉ so sánh qua nhiều tuần. " +
       "Số đo lệch nhiều so với lần đo gần đây thì Forge hỏi lại trước khi lưu. " +
       "Vòng eo dùng cho tỉ lệ eo/chiều cao, và cùng BMI quyết định Forge có giảm cân chậm hơn cho bạn hay không (khi BMI dưới 23 và vòng eo dưới 0,5 lần chiều cao).",
+    titleEn: "Measuring your waist",
+    bodyEn:
+      "Your waist shows how belly fat is changing, so measure the same way and in the same spot each time. " +
+      "Your latest waist measurement is {cm} cm. " +
+      "How: midway between your lowest rib and the top of your hip bone, in the morning, after a normal breath out; measure twice and take the average. " +
+      "Always measure in the same spot, because moving it skews the number. " +
+      "Your waist changes slowly, so Forge reminds you on the schedule you pick and only compares over several weeks. " +
+      "If a measurement is far off your recent ones, Forge asks again before saving. " +
+      "Your waist feeds the waist-to-height ratio, and together with BMI decides whether Forge slows your weight loss (when BMI is under 23 and your waist is under half your height).",
     sources: [
       BROWNING_2010,
       forge(
         "đo mỗi tuần (hoặc mỗi 3 ngày); so trung bình 14 ngày gần nhất với 14 ngày cách đó 4 tuần, chỉ báo thay đổi từ 2,5 cm trở lên; hỏi lại khi lệch quá 3 cm so với lần đo trong 35 ngày trước (chưa đo lần nào thì so với số đo lúc bắt đầu)",
+        "measure weekly (or every 3 days); compare the last 14 days' average with the 14 days 4 weeks earlier, reporting only changes of 2.5 cm or more; ask again when off by over 3 cm from a measurement in the previous 35 days (or from the starting one if there is none)",
       ),
     ],
   },
@@ -950,6 +1407,14 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Tin nhắn phản hồi tự động mỗi ngày không giúp giảm cân thêm so với chỉ tự theo dõi, nên Forge chỉ viết một nhận xét mỗi tuần. " +
       "Chưa có thử nghiệm nào cho thấy nhận xét do AI viết giúp tập hay ăn tốt hơn. " +
       "Nếu AI hỏng, thay đổi của tuần vẫn được áp dụng, chỉ thiếu phần nhận xét.",
+    titleEn: "AI weekly note",
+    bodyEn:
+      "The AI only puts things into words; every number in your weekly note is worked out by Forge. " +
+      "Forge calculates the calorie numbers with carefully tested rules; any AI sentence with an unexpected number is dropped. " +
+      "Self-tracking with goals and feedback helps more than self-tracking alone. " +
+      "Automated daily feedback messages didn't add weight loss beyond self-tracking alone, so Forge writes just one note a week. " +
+      "No trial has yet shown that AI-written notes help people train or eat better. " +
+      "If the AI fails, the week's changes still apply; only the note is missing.",
     sources: [MICHIE_2009, BURKE_2022],
   },
   "habit.if_then": {
@@ -960,6 +1425,13 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Với việc vận động, cách này giúp ở mức nhỏ đến vừa, theo hai tổng quan nghiên cứu. " +
       "Có thêm kế hoạch cho lúc gặp trở ngại thì giúp hơn, và kế hoạch được nhắc lại thì giúp hơn. " +
       "Vì vậy Forge hiện kế hoạch của bạn mỗi ngày trên Hôm nay.",
+    titleEn: "“If… then…” plans",
+    bodyEn:
+      "An “if… then…” plan helps you remember to train by tying it to a specific moment in your day. " +
+      "For example: “if I leave work, then I go straight to the gym”. " +
+      "For exercise, this helps a small to moderate amount, according to two research reviews. " +
+      "A plan for setbacks helps more, and so does being reminded of the plan. " +
+      "That's why Forge shows your plan every day on Today.",
     sources: [SILVA_2018, BELANGER_GRAVEL_2013],
   },
   "habit.missed_once": {
@@ -970,6 +1442,13 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Áp lực đạt mục tiêu và cảm giác tội lỗi từ app theo dõi ăn uống, tập luyện gắn với dấu hiệu rối loạn ăn uống. " +
       "Vì vậy Forge không phạt, không có ngày đỏ, và chuỗi tuần giữ nguyên. " +
       "Forge chỉ mời bạn tập lại ở ngày tập kế tiếp.",
+    titleEn: "Missed a workout: no problem",
+    bodyEn:
+      "Missing one workout is fine: just train again on your next training day. " +
+      "Missing once doesn't noticeably affect building a habit. " +
+      "Pressure to hit goals and guilt from food and fitness tracking apps are linked to signs of disordered eating. " +
+      "That's why Forge doesn't punish you, has no red days, and keeps your weekly streak. " +
+      "Forge just invites you back on your next training day.",
     sources: [LALLY_2010, ANDERBERG_2025],
   },
   "habit.never_miss_twice": {
@@ -979,10 +1458,17 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Trong một nghiên cứu với 61.293 hội viên phòng gym suốt 4 tuần, cách hiệu quả nhất là thưởng nhỏ để khuyến khích quay lại sau một buổi lỡ. " +
       "Quy tắc “không bỏ hai lần liền” là cách Forge tự chọn, chưa có thử nghiệm so sánh trực tiếp. " +
       "Không cần tập bù; tập lại là đủ.",
+    titleEn: "Don't miss twice in a row",
+    bodyEn:
+      "After a missed workout, what matters most is not missing the next one. " +
+      "In a study of 61,293 gym members over 4 weeks, the most effective approach was a small reward for coming back after a missed workout. " +
+      "The “never miss twice” rule is Forge's own choice; no trial has compared it directly. " +
+      "No need to make up the workout; coming back is enough.",
     sources: [
       MILKMAN_2021,
       forge(
         "ngày tập dự kiến: ngày mà nếu không tập thì tuần đó chậm hơn nhịp đều; tuần đã đủ số buổi trừ 1 thì không còn ngày lỡ; lỡ hai ngày dự kiến liền thì mời quay lại bằng buổi ngắn, không bù buổi, không phạt",
+        "a planned day: a day that, if skipped, puts the week behind a steady pace; once the week has all its workouts but 1, no day counts as missed; two planned days missed in a row bring an invite back with a short workout, no make-up, no penalty",
       ),
     ],
   },
@@ -993,9 +1479,18 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Tập tạ gọn thời gian vẫn tăng được sức mạnh và cơ, nếu ưu tiên bài nhiều khớp và mỗi nhóm cơ có ít nhất khoảng 4 hiệp mỗi tuần. " +
       "Buổi ngắn giúp bạn giữ được nhịp tập. " +
       "Forge rút gọn buổi theo thứ tự ưu tiên bài (xem thẻ “Gọn theo thời gian”).",
+    titleEn: "Short workouts still count",
+    bodyEn:
+      "On busy days, a short 25-minute workout still counts and beats skipping. " +
+      "Time-efficient lifting still builds strength and muscle, if you favor multi-joint lifts and give each muscle group at least about 4 sets a week. " +
+      "Short workouts help you keep your rhythm. " +
+      "Forge shortens workouts in order of lift priority (see the “Fit to your time” card).",
     sources: [
       IVERSEN_2021,
-      forge("buổi ngắn 25 phút tính như một buổi tập trong chuỗi tuần và nhịp tập"),
+      forge(
+        "buổi ngắn 25 phút tính như một buổi tập trong chuỗi tuần và nhịp tập",
+        "a short 25-minute workout counts as a workout for the weekly streak and training rhythm",
+      ),
     ],
   },
 };
