@@ -1,9 +1,13 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { TabbarLink } from "konsta/react";
+import { t } from "../lib/i18n.ts";
 import { AssistantButton } from "./AssistantSheet.tsx";
 import { BookFillIcon, CalendarFillIcon, HomeFillIcon, ProgressFillIcon } from "./icons.tsx";
 
-/** The four main screens, in tab order. Cài đặt is pushed from the gear on each of them. */
+/**
+ * The four main screens, in tab order. Cài đặt is pushed from the gear on each of them. Labels are
+ * Vietnamese keys, put through t() at render.
+ */
 const TABS = [
   { to: "/", label: "Hôm nay", Icon: HomeFillIcon },
   { to: "/tuan-nay", label: "Tuần", Icon: CalendarFillIcon },
@@ -11,7 +15,7 @@ const TABS = [
   { to: "/thu-vien", label: "Thư viện", Icon: BookFillIcon },
 ] as const;
 
-const TAB_PATHS: ReadonlySet<string> = new Set(TABS.map((t) => t.to));
+const TAB_PATHS: ReadonlySet<string> = new Set(TABS.map((tab) => tab.to));
 
 /** The current pathname without a trailing slash, and whether the tab bar shows on it. */
 export function useTabPath() {
@@ -36,7 +40,7 @@ export function TabBar() {
           the <a> would reload the whole page on iPhone. */}
       <nav
         data-tabbar
-        aria-label="Các màn chính"
+        aria-label={t("Các màn chính")}
         className="glass flex h-full min-w-0 flex-1 items-center rounded-full p-1"
       >
         {TABS.map(({ to, label, Icon }) => {
@@ -51,7 +55,7 @@ export function TabBar() {
               className={`h-full flex-1 rounded-full px-0 ${active ? "bg-fill-3 text-ink" : "text-text"}`}
               colors={{ textActiveIos: "text-ink", textIos: "text-text" }}
               icon={<Icon className="size-[26px]" />}
-              label={<span className="text-[10px] leading-3 font-medium">{label}</span>}
+              label={<span className="text-[10px] leading-3 font-medium">{t(label)}</span>}
             />
           );
         })}

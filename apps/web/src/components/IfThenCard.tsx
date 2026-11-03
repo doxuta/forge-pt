@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { savedStats, statsQueryOptions } from "../data/stats.ts";
 import { api } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
 import { useOnline } from "../lib/online.ts";
 import { readCopy, saveCopy } from "../lib/savedCopy.ts";
 import { ChevronRightIcon, SignpostIcon } from "./icons.tsx";
@@ -27,7 +28,10 @@ export const plansQueryOptions = queryOptions({
   },
 });
 
-const sentence = (p: IfThen) => `Nếu ${p.ifText} thì ${p.thenText}.`;
+// The owner's own words go in as typed; only the frame around them is translated.
+const sentence = (p: IfThen) => t("Nếu {cue} thì {action}.", { cue: p.ifText, action: p.thenText });
+const backup = (p: IfThen) =>
+  t("Dự phòng: Nếu {cue} thì {action}.", { cue: p.ifText, action: p.thenText });
 
 // A state, never a count: Hôm nay never says how many sessions were missed.
 const RETURN_LINE: Record<Exclude<MissState, "none">, string> = {
@@ -58,17 +62,17 @@ export function IfThenCard() {
   return (
     <>
       <Panel aria-labelledby={titleId}>
-        <CardHeader id={titleId} Icon={SignpostIcon} tone="streak" title="Giữ nhịp tập" />
+        <CardHeader id={titleId} Icon={SignpostIcon} tone="streak" title={t("Giữ nhịp tập")} />
         <div className="space-y-2 t-sub">
           {missed && missed.missState !== "none" && (
             <>
-              <p className="font-semibold">{RETURN_LINE[missed.missState]}</p>
+              <p className="font-semibold">{t(RETURN_LINE[missed.missState])}</p>
               <button
                 type="button"
                 className="press-dim block min-h-11 text-ink"
                 onClick={() => setWhy(missed.reasons)}
               >
-                Tìm hiểu thêm về việc tập lại
+                {t("Tìm hiểu thêm về việc tập lại")}
               </button>
             </>
           )}
@@ -76,16 +80,14 @@ export function IfThenCard() {
             <div className={missed ? "border-t border-separator pt-3" : ""}>
               {plans.action && <p className="font-semibold">{sentence(plans.action)}</p>}
               {plans.coping && (
-                <p className={plans.action ? "mt-1 text-text-2" : ""}>
-                  {`Dự phòng: ${sentence(plans.coping)}`}
-                </p>
+                <p className={plans.action ? "mt-1 text-text-2" : ""}>{backup(plans.coping)}</p>
               )}
               <button
                 type="button"
                 className="press-dim mt-1 block min-h-11 text-ink"
                 onClick={() => setWhy(IF_THEN_WHY)}
               >
-                Tìm hiểu thêm về kế hoạch “nếu… thì…”
+                {t("Tìm hiểu thêm về kế hoạch “nếu… thì…”")}
               </button>
             </div>
           )}
@@ -95,7 +97,7 @@ export function IfThenCard() {
               hash="ke-hoach"
               className="press-dim flex min-h-11 items-center justify-between gap-2 text-ink"
             >
-              <span>Đặt kế hoạch “nếu… thì…”</span>
+              <span>{t("Đặt kế hoạch “nếu… thì…”")}</span>
               <ChevronRightIcon className="size-4 shrink-0" />
             </Link>
           )}

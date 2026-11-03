@@ -1,3 +1,4 @@
+import { SITE_VI } from "@forge/content";
 import { readGirths, SITES } from "@forge/engine";
 import { onlineManager } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -5,6 +6,7 @@ import { expect, it } from "vitest";
 import type { BodyView, MeasureResult } from "../src/data/body.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
+import { setLangForTest, t as tr } from "../src/lib/i18n.ts";
 import { bodiesOf, mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -175,4 +177,69 @@ it("needs the network to save", async () => {
   expect(await screen.findByText("Cần mạng để lưu số đo.")).toBeInTheDocument();
   expect(save()).toBeDisabled();
   onlineManager.setOnline(true);
+});
+
+it("speaks English when the owner picks it", async () => {
+  setLangForTest("en");
+  try {
+    open();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Log measurements" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save measurements" })).toBeDisabled();
+    expect(screen.getAllByRole("textbox", { name: "Reading 1 (cm)" })).toHaveLength(10);
+    expect(screen.getAllByRole("textbox", { name: "Reading 2 (cm)" })).toHaveLength(10);
+    const reminder = await screen.findByText(
+      "Forge reminds you to measure every week; change it in Settings › Profile.",
+    );
+    expect(await screen.findByText("Last time 33 cm · Nov 20")).toBeInTheDocument();
+    // The site names and the how-to lines come from the content catalog; Forge's own words here are
+    // English.
+    expect(reminder.parentElement?.textContent).not.toMatch(
+      /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i,
+    );
+  } finally {
+    setLangForTest("vi");
+  }
+});
+
+it("says its checks in English too", async () => {
+  setLangForTest("en");
+  try {
+    open((entries) => ({
+      results: entries.map((e) =>
+        e.site === "arm" && !e.confirm
+          ? { site: "arm", saved: false, reason: "jump", previous: { day: "2026-11-20", cm: 33 } }
+          : { site: e.site as "arm", saved: true, cm: e.readings[0]! },
+      ),
+    }));
+    // The site names come from the content catalog; the checks around them are this screen's.
+    const chest = await site(tr(SITE_VI.chest));
+    type(chest.getByRole("textbox", { name: "Reading 1 (cm)" }), "90");
+    type(chest.getByRole("textbox", { name: "Reading 2 (cm)" }), "91,2");
+    expect(
+      chest.getByText(
+        "The two readings are 1,2 cm apart, more than 1 cm. Take a third and Forge will use the middle one.",
+      ),
+    ).toBeInTheDocument();
+    type(chest.getByRole("textbox", { name: "Reading 3 (cm)" }), "90,4");
+    const arm = await site(tr(SITE_VI.arm));
+    const field = arm.getByRole("textbox", { name: "Reading 1 (cm)" });
+    type(field, "8");
+    fireEvent.blur(field);
+    expect(arm.getByRole("alert")).toHaveTextContent(
+      `Enter ${tr(SITE_VI.arm)} between 15 and 70 cm, for example 33,5.`,
+    );
+    type(field, "35");
+    fireEvent.click(screen.getByRole("button", { name: "Save measurements" }));
+    expect(
+      await arm.findByText(
+        "This is more than 1,5 cm off your measurement on Nov 20 (33 cm). Measure again as shown; if the tape really says this, confirm it.",
+      ),
+    ).toBeInTheDocument();
+    expect(arm.getByRole("button", { name: /^Yes, save/ })).toBeInTheDocument();
+    expect(arm.getByRole("button", { name: "Measure again" })).toBeInTheDocument();
+  } finally {
+    setLangForTest("vi");
+  }
 });

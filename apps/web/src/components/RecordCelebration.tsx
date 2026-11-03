@@ -1,24 +1,32 @@
 import { exerciseById } from "@forge/content";
-import { formatNumberVi } from "@forge/engine";
 import { useEffect } from "react";
 import type { SessionRecord } from "../data/db.ts";
+import { exName, t } from "../lib/i18n.ts";
+import { numberVi } from "../lib/numbers.ts";
+import { kgText } from "../lib/sessionView.ts";
 import { XIcon } from "./icons.tsx";
 
 const SHOW_MS = 6000;
 
-// e1RM is an estimate (93.333…), shown to 0.1 kg; loads are what the user typed, shown as-is.
-const e1rmKg = (v: number) => formatNumberVi(Math.round(v * 10) / 10);
-
-/** "{name} — {new} (trước {old})" in the record's own unit. */
+/** "{name} — {new} (trước {old})" in the record's own unit; e1RM (93,333…) shows to 0,1 kg. */
 export function recordLine(r: SessionRecord): string {
-  const name = exerciseById(r.exerciseId)?.nameVi ?? r.exerciseId;
+  const name = exName(exerciseById(r.exerciseId), r.exerciseId);
   switch (r.kind) {
     case "e1rm":
-      return `${name} — sức mạnh ước tính ${e1rmKg(r.value)} kg (trước ${e1rmKg(r.previous)} kg)`;
+      return t("{name} — sức mạnh ước tính {kg} kg (trước {was} kg)", {
+        name,
+        kg: numberVi(r.value),
+        was: numberVi(r.previous),
+      });
     case "load":
-      return `${name} — ${formatNumberVi(r.value)} kg (trước ${formatNumberVi(r.previous)} kg)`;
+      // A real lifted load: every decimal as typed (31,25), not rounded like the estimate.
+      return t("{name} — {kg} kg (trước {was} kg)", {
+        name,
+        kg: kgText(r.value),
+        was: kgText(r.previous),
+      });
     case "reps":
-      return `${name} — ${r.value} lần (trước ${r.previous} lần)`;
+      return t("{name} — {n} lần (trước {was} lần)", { name, n: r.value, was: r.previous });
   }
 }
 
@@ -48,7 +56,7 @@ export function RecordCelebration({ text, onClose }: { text: string | null; onCl
           <p className="flex-1 t-sub font-semibold">{text}</p>
           <button
             type="button"
-            aria-label="Đóng"
+            aria-label={t("Đóng")}
             className="press-dim pointer-events-auto flex size-11 shrink-0 items-center justify-center text-text-2"
             onClick={onClose}
           >

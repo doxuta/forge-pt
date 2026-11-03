@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { type DayState, todayHeadline } from "../src/components/TodayChecklist.tsx";
+import { setLangForTest } from "../src/lib/i18n.ts";
+
+afterEach(() => setLangForTest("vi"));
 
 const DAY: DayState = {
   sick: false,
@@ -91,5 +94,41 @@ describe("the line over Việc hôm nay", () => {
       { expected: false },
     ] satisfies Partial<DayState>[])
       expect(line({ ...d, hidden: true })).not.toMatch(/\d/);
+  });
+});
+
+describe("the line over Việc hôm nay in English", () => {
+  it("has an English sentence for every shape, the numbers filled in", () => {
+    setLangForTest("en");
+    expect(line({ trained: true })).toBe("Workout done. 88 g of protein left to help you recover.");
+    expect(line({ trained: true, proteinLeft: null, kcalLeft: null, todo: 1 })).toBe(
+      "Workout done and well fed. 1 more thing to round off the day.",
+    );
+    expect(line({ trained: true, proteinLeft: null, kcalLeft: null, todo: 2 })).toBe(
+      "Workout done and well fed. 2 more things to round off the day.",
+    );
+    const shapes: Partial<DayState>[] = [
+      { sick: true },
+      { trained: true, proteinLeft: null, kcalLeft: null, todo: 0 },
+      { training: true },
+      { trained: true },
+      { trained: true, hidden: true },
+      { trained: true, proteinLeft: null },
+      { trained: true, proteinLeft: null, hidden: true },
+      { trained: true, proteinCeiling: true, proteinLeft: null },
+      { trained: true, proteinCeiling: true, proteinLeft: null, hidden: true },
+      { sleepMinutes: null },
+      { expected: false },
+      { expected: false, hidden: true },
+      { expected: false, proteinLeft: null },
+    ];
+    // Sleep lines carry the hours from SleepSheet, which is not this area's: their frame only.
+    for (const d of shapes)
+      expect(line(d), JSON.stringify(d)).not.toMatch(
+        /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i,
+      );
+    expect(line({ sleepMinutes: 420 })).toMatch(
+      /^You slept .+ last night, plenty for today's workout\.$/,
+    );
   });
 });

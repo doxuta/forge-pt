@@ -2,9 +2,10 @@ import { exerciseById } from "@forge/content";
 import type { SyncOp } from "@forge/engine";
 import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { setLangForTest } from "../src/lib/i18n.ts";
 import { type Draft, saveDraft } from "../src/lib/onboarding.ts";
 import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
 
@@ -43,8 +44,8 @@ const Q = {
     "Bạn có được bác sĩ chẩn đoán bệnh tim mạch, chuyển hóa (như tiểu đường) hoặc bệnh thận không?",
   symptoms:
     "Gần đây bạn có bị đau tức ngực, khó thở bất thường, chóng mặt hoặc ngất khi gắng sức không?",
-  pregnant: "Bạn đang mang thai hoặc cho con bú?",
-  insulin: "Bạn đang dùng insulin hoặc thuốc tiểu đường nhóm sulfonylurea?",
+  pregnant: "Bạn có đang mang thai hoặc cho con bú không?",
+  insulin: "Bạn có đang dùng insulin hoặc thuốc tiểu đường nhóm sulfonylurea không?",
   kidney: "Bạn có bệnh thận mạn hoặc được bác sĩ dặn hạn chế đạm không?",
 };
 
@@ -98,7 +99,7 @@ it("lets the user continue after tapping Bác sĩ đã đồng ý", async () => 
   await fillScreening("30", ["regular", "symptoms"]);
   expect(
     await screen.findByText(
-      "Bạn nên hỏi ý kiến bác sĩ trước khi bắt đầu tập. Khi bác sĩ đồng ý, bấm “Bác sĩ đã đồng ý” để tiếp tục.",
+      "Bạn nên hỏi bác sĩ trước khi bắt đầu tập. Khi bác sĩ đồng ý, bấm “Bác sĩ đã đồng ý” để đi tiếp.",
     ),
   ).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Xem phiếu PAR-Q+ tiếng Việt" })).toHaveAttribute(
@@ -148,7 +149,7 @@ it("warns, without blocking, that 45-minute sessions cannot reach every weekly s
   cacheOwner();
   mockFetch({ "/api/me": [200, { user: OWNER }] });
   renderAt("/bat-dau/lich");
-  const hint = /Buổi 45 phút không đủ thời gian/;
+  const hint = /Buổi 45 phút không đủ số hiệp/;
   await screen.findByRole("group", { name: "Thời lượng mỗi buổi" });
   expect(screen.queryByText(hint)).toBeNull();
   fireEvent.click(screen.getByRole("radio", { name: "45 phút" }));
@@ -199,7 +200,7 @@ it("accepts 62,5 kg for a declared load", async () => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   queryClient.setQueryData(["profile"], { profile: null });
   renderAt("/bat-dau/kinh-nghiem", queryClient);
-  fireEvent.click(await screen.findByRole("radio", { name: "Đã tập đều 1–3 năm" }));
+  fireEvent.click(await screen.findByRole("radio", { name: "Tập đều 1–3 năm" }));
   const squat = screen.getByRole("group", {
     name: exerciseById("barbell-back-squat")?.nameVi,
   });
@@ -316,7 +317,7 @@ it("shows the minor block when creating the program answers 403 blocked", async 
     "/api/program": [403, { error: "blocked" }],
   });
   renderAt("/bat-dau/kinh-nghiem");
-  fireEvent.click(await screen.findByRole("radio", { name: "Đã tập đều 1–3 năm" }));
+  fireEvent.click(await screen.findByRole("radio", { name: "Tập đều 1–3 năm" }));
   fireEvent.click(screen.getByRole("button", { name: "Hoàn tất" }));
   expect(await screen.findByText("Forge hiện chỉ dành cho người từ 18 tuổi.")).toBeInTheDocument();
   expect(screen.queryByText(/Kiểm tra kết nối mạng/)).not.toBeInTheDocument();
@@ -572,4 +573,104 @@ it("flags a height or weight the calorie targets cannot use, as the API does", a
   fireEvent.change(weight, { target: { value: "68,4" } });
   expect(screen.queryByText("Nhập số từ 100 đến 250")).not.toBeInTheDocument();
   expect(screen.queryByText(/Nhập số kg từ 30/)).not.toBeInTheDocument();
+});
+
+// Letters only Vietnamese writes: none may be left on a step with English on.
+const VI_MARK = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+
+afterEach(() => setLangForTest("vi"));
+
+/** The step's own text: its step label, h1 and form (the app frame belongs to other screens). */
+const stepText = (container: HTMLElement) =>
+  [
+    screen.getByText(/^Step \d of 6$/),
+    container.querySelector("h1"),
+    container.querySelector("form"),
+  ]
+    .map((el) => el?.textContent ?? "")
+    .join(" ");
+
+it("walks the onboarding steps in English with no Vietnamese left", async () => {
+  cacheOwner();
+  setLangForTest("en");
+  mockFetch({ "/api/me": [200, { user: OWNER }], "/api/profile": [200, { profile: null }] });
+
+  const safety = renderAt("/bat-dau/an-toan");
+  expect(await screen.findByRole("heading", { name: "Safety check" })).toBeInTheDocument();
+  expect(screen.getByText("Step 1 of 6")).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "How old are you?" })).toBeInTheDocument();
+  const pregnant = screen.getByRole("group", { name: "Are you pregnant or breastfeeding?" });
+  expect(within(pregnant).getByRole("radio", { name: "Yes" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "See result" })).toBeDisabled();
+  expect(stepText(safety.container)).not.toMatch(VI_MARK);
+  safety.unmount();
+
+  const body = renderAt("/bat-dau/ho-so");
+  expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", { name: "Height (cm)" }), {
+    target: { value: "90" },
+  });
+  expect(screen.getByText("Enter a number from 100 to 250")).toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: "Mostly sitting" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+  expect(stepText(body.container)).not.toMatch(VI_MARK);
+  body.unmount();
+
+  const schedule = renderAt("/bat-dau/lich");
+  expect(await screen.findByRole("group", { name: "Sessions per week" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("radio", { name: /^45 min/ }));
+  expect(await screen.findByText(/^A 45-minute session can't fit/)).toBeInTheDocument();
+  expect(stepText(schedule.container)).not.toMatch(VI_MARK);
+  schedule.unmount();
+
+  saveDraft(FULL_DRAFT);
+  const experience = renderAt("/bat-dau/kinh-nghiem");
+  expect(await screen.findByRole("radio", { name: "1–3 years, consistently" })).toBeInTheDocument();
+  // Lift names are the exercises' own English names.
+  const squat = exerciseById("barbell-back-squat")?.nameEn;
+  expect(screen.getByRole("group", { name: squat })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Finish" })).toBeInTheDocument();
+  expect(stepText(experience.container)).not.toMatch(VI_MARK);
+});
+
+it("keeps a known-disease regular exerciser at moderate effort until the doctor clears them", async () => {
+  cacheOwner();
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/screening": [200, { status: "clear", limits: { ...LIMITS, moderateOnly: true } }],
+  });
+  renderAt("/bat-dau/an-toan");
+  await fillScreening("40", ["regular", "disease"]);
+  expect(
+    await screen.findByText(
+      "Bạn có bệnh đã được bác sĩ chẩn đoán, nên Forge chỉ cho tập mức vừa tới khi bác sĩ đồng ý. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Bác sĩ đã đồng ý" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Tiếp tục" })).toBeInTheDocument();
+});
+
+it("links the English PAR-Q+ form with English on", async () => {
+  cacheOwner();
+  setLangForTest("en");
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/screening": [200, { status: "see_doctor", limits: LIMITS }],
+  });
+  const { container } = renderAt("/bat-dau/an-toan");
+  fireEvent.change(await screen.findByRole("textbox", { name: "How old are you?" }), {
+    target: { value: "30" },
+  });
+  for (const no of screen.getAllByRole("radio", { name: "No" })) fireEvent.click(no);
+  fireEvent.click(screen.getByRole("button", { name: "See result" }));
+  const form = await screen.findByRole("link", { name: "View the PAR-Q+ form" });
+  expect(form).toHaveAttribute(
+    "href",
+    "https://eparmedx.com/wp-content/uploads/2025/01/PARQPlus2025Fillable.pdf",
+  );
+  expect(screen.getByRole("button", { name: "My doctor cleared me" })).toBeInTheDocument();
+  expect(container.querySelector("h1")?.textContent).toBe("Safety check");
+  // The result block: the advice, the clearance button and the form link.
+  expect(form.parentElement?.textContent).toMatch(/^Talk to your doctor/);
+  expect(form.parentElement?.textContent).not.toMatch(VI_MARK);
 });

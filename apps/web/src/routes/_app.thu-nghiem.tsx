@@ -14,6 +14,7 @@ import {
   onAudioState,
   unlockAudio,
 } from "../lib/beep.ts";
+import { locale, t } from "../lib/i18n.ts";
 import { useOnline } from "../lib/online.ts";
 import { remainingSec } from "../lib/restTimer.ts";
 import { requestWakeLock, type WakeState } from "../lib/wakeLock.ts";
@@ -31,44 +32,51 @@ type AudioSessionLike = { type: string };
 const audioSession = () =>
   (navigator as Navigator & { audioSession?: AudioSessionLike }).audioSession;
 
-const clock = () => new Date().toLocaleTimeString("vi-VN");
+const clock = () => new Date().toLocaleTimeString(locale());
 
 const wakeText = (s: WakeState) =>
   s === "held"
-    ? "đang giữ sáng"
+    ? t("đang giữ sáng")
     : s === "released"
-      ? "đã nhả (hệ thống nhả hoặc ẩn trang)"
+      ? t("đã nhả (hệ thống nhả hoặc ẩn trang)")
       : s === "unsupported"
-        ? "không hỗ trợ"
-        : `bị từ chối: ${s.slice("refused:".length)}`;
+        ? t("không hỗ trợ")
+        : t("bị từ chối: {reason}", { reason: s.slice("refused:".length) });
 
-// Vietnamese first; the raw state stays in brackets, as docs/ops/gym-test.md names it.
+// Vietnamese first (keys for t()); the raw state stays in brackets, as docs/ops/gym-test.md names it.
 const AUDIO_STATE: Record<string, string> = {
   running: "đang chạy",
   suspended: "tạm dừng",
   interrupted: "bị ngắt",
   closed: "đã đóng",
 };
-const audioText = (s: AudioStatus) =>
-  s === "unsupported"
-    ? "không hỗ trợ"
-    : s.startsWith("error:")
-      ? `lỗi tạo: ${s.slice(6)}`
-      : `${AUDIO_STATE[s] ?? s} (${s})`;
+const audioText = (s: AudioStatus) => {
+  if (s === "unsupported") return t("không hỗ trợ");
+  if (s.startsWith("error:")) return t("lỗi tạo: {error}", { error: s.slice(6) });
+  const word = AUDIO_STATE[s];
+  return word ? `${t(word)} (${s})` : s;
+};
 
 const SESSION_TYPE: Record<string, string> = { auto: "tự động", playback: "phát nhạc" };
-const sessionText = (t: string) => (SESSION_TYPE[t] ? `${SESSION_TYPE[t]} (${t})` : t);
+const sessionText = (type: string) => {
+  const word = SESSION_TYPE[type];
+  return word ? `${t(word)} (${type})` : type;
+};
 
 const beepText = (r: BeepResult) =>
   r === "played"
-    ? "đã phát (AudioContext = running). Có nghe thấy không?"
+    ? t("đã phát (AudioContext = running). Có nghe thấy không?")
     : r === "played_after_resume"
-      ? "đã phát (resume ngoài chạm: OK). Có nghe thấy không?"
+      ? t("đã phát (resume ngoài chạm: OK). Có nghe thấy không?")
       : r === "no_context"
-        ? "KHÔNG phát, chưa có AudioContext"
+        ? t("KHÔNG phát, chưa có AudioContext")
         : r.startsWith("not_played:")
-          ? `KHÔNG phát, resume ngoài chạm thất bại, state = ${r.slice("not_played:".length)}`
-          : `KHÔNG phát, resume ngoài chạm lỗi ${r.slice("resume_error:".length)}`;
+          ? t("KHÔNG phát, resume ngoài chạm thất bại, state = {state}", {
+              state: r.slice("not_played:".length),
+            })
+          : t("KHÔNG phát, resume ngoài chạm lỗi {error}", {
+              error: r.slice("resume_error:".length),
+            });
 
 function GymTest() {
   const diagnostics = Route.useSearch()["chan-doan"] === 1;
@@ -77,16 +85,16 @@ function GymTest() {
   const [now, setNow] = useState(() => Date.now());
   const [shortRest, setShortRest] = useState(false);
   const [playback, setPlayback] = useState(false);
-  const [wake, setWake] = useState("chưa xin");
-  const [audioState, setAudioState] = useState("chưa tạo");
+  const [wake, setWake] = useState(() => t("chưa xin"));
+  const [audioState, setAudioState] = useState(() => t("chưa tạo"));
   const [sessionType, setSessionType] = useState(() => {
     const type = audioSession()?.type;
-    return type ? sessionText(type) : "không hỗ trợ";
+    return type ? sessionText(type) : t("không hỗ trợ");
   });
   const online = useOnline();
   const [visEvents, setVisEvents] = useState(0);
   const [visState, setVisState] = useState(() => document.visibilityState);
-  const [lastBeep, setLastBeep] = useState("chưa có");
+  const [lastBeep, setLastBeep] = useState(() => t("chưa có"));
 
   const releaseRef = useRef<Promise<() => void> | null>(null);
   const beepedRef = useRef(true);
@@ -96,11 +104,11 @@ function GymTest() {
   const resting = run !== null && left > 0;
 
   function startRest() {
-    const t = Date.now();
+    const at = Date.now();
     beepedRef.current = false;
-    setNow(t);
+    setNow(at);
     // Read the checkbox, not the render-scope restSec (frozen to the previous run once one exists).
-    setRun({ startedAt: t, restSec: shortRest ? 10 : 90 });
+    setRun({ startedAt: at, restSec: shortRest ? 10 : 90 });
     // Both start inside the tap and do not wait for each other (a resume() can hang while interrupted).
     void unlockAudio().then((s) => setAudioState(audioText(s)));
     // Any returned release frees the one shared lock, so keeping the latest is enough.
@@ -148,42 +156,41 @@ function GymTest() {
     }
   }
 
-  // [test id, label, value]
+  // [test id (fixed, in any language), label, value]
   const rows: [string, string, string][] = [
-    ["Giữ sáng màn hình", "Giữ sáng màn hình", wake],
-    ["AudioContext", "Âm thanh (AudioContext)", audioState],
-    ["audioSession.type", "Kiểu âm thanh (audioSession)", sessionType],
-    ["Mạng", "Mạng", online ? "đang có mạng" : "mất mạng"],
+    ["Giữ sáng màn hình", t("Giữ sáng màn hình"), wake],
+    ["AudioContext", t("Âm thanh (AudioContext)"), audioState],
+    ["audioSession.type", t("Kiểu âm thanh (audioSession)"), sessionType],
+    ["Mạng", t("Mạng"), online ? t("đang có mạng") : t("mất mạng")],
     [
       "Trang",
-      "Trang",
-      `${visState === "visible" ? "đang hiện" : "đang ẩn"}, ${visEvents} lần đổi hiển thị`,
+      t("Trang"),
+      t("{state}, {n} lần đổi hiển thị", {
+        state: visState === "visible" ? t("đang hiện") : t("đang ẩn"),
+        n: visEvents,
+      }),
     ],
-    ["Bíp gần nhất", "Bíp gần nhất", lastBeep],
+    ["Bíp gần nhất", t("Bíp gần nhất"), lastBeep],
   ];
 
   return (
-    <TabPage
-      title="Đồng hồ nghỉ"
-      back
-      subtitle="Bấm khi xong một hiệp. Hết giờ nghỉ sẽ có tiếng bíp."
-    >
+    <TabPage title={t("Đồng hồ nghỉ")} back subtitle={t("Xong hiệp thì bấm. Hết giờ nghỉ sẽ bíp.")}>
       <Panel className="text-center">
         <RestRing left={left} total={restSec} />
         <p className="mt-2 t-sub" aria-live="polite">
-          {run === null ? "Chưa bắt đầu" : resting ? "Đang nghỉ" : "Hết giờ nghỉ"}
+          {run === null ? t("Chưa bắt đầu") : resting ? t("Đang nghỉ") : t("Hết giờ nghỉ")}
         </p>
       </Panel>
       <Block>
         <Button large rounded onClick={startRest}>
-          {run === null ? "Bắt đầu" : "Xong hiệp"}
+          {run === null ? t("Bắt đầu") : t("Xong hiệp")}
         </Button>
       </Block>
       {/* Only with ?chan-doan=1, and closed even then: only the gym test reads these. */}
       {diagnostics && (
         <details className="group mx-safe-4 rounded-[20px] bg-card px-4">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-3 t-sub font-medium [&::-webkit-details-marker]:hidden">
-            Chẩn đoán (cho bài thử ở phòng gym)
+            {t("Chẩn đoán (cho bài thử ở phòng gym)")}
             <ChevronLeftIcon className="size-4 shrink-0 -rotate-90 text-text-2/60 transition-transform group-open:rotate-90" />
           </summary>
           <div className="space-y-3 border-t border-separator py-3 t-sub">
@@ -195,7 +202,7 @@ function GymTest() {
                 disabled={!audioSession()}
                 onChange={(e) => onPlayback(e.target.checked)}
               />
-              Đặt audioSession = playback (có thể làm nhạc đang phát bị dừng)
+              {t("Đặt audioSession = playback (có thể làm nhạc đang phát bị dừng)")}
             </label>
             <label className="flex min-h-11 items-center gap-3">
               <input
@@ -204,7 +211,7 @@ function GymTest() {
                 checked={shortRest}
                 onChange={(e) => setShortRest(e.target.checked)}
               />
-              Nghỉ ngắn 10 giây (chỉ để thử bíp nhanh, áp dụng từ lần nghỉ sau)
+              {t("Nghỉ ngắn 10 giây (chỉ để thử bíp nhanh, áp dụng từ lần nghỉ sau)")}
             </label>
             <dl className="space-y-2 t-sub">
               {rows.map(([id, label, value]) => (

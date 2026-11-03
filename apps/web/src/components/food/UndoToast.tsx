@@ -1,6 +1,7 @@
 import { type FoodLogItem, foodTotals } from "@forge/engine";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { t } from "../../lib/i18n.ts";
 import { numberVi } from "../../lib/numbers.ts";
 
 /** A note after a food change, with the step that takes it back. */
@@ -16,11 +17,19 @@ const ACTION = "press-dim min-h-11 shrink-0 px-3 t-sub font-semibold text-ink";
 /** "Đã thêm Phở bò, khoảng 485 kcal." or, for a batch, "Đã thêm 2 món, …"; no number under Ẩn số. */
 export function addedText(items: FoodLogItem[], hidden: boolean): string {
   const [first] = items;
-  const head =
-    items.length === 1 && first ? `Đã thêm ${first.name}` : `Đã thêm ${items.length} món`;
-  if (hidden) return `${head}.`;
+  const vars = { name: first?.name ?? "", n: items.length };
+  const one = items.length === 1;
+  if (hidden) return one ? t("Đã thêm {name}.", vars) : t("Đã thêm {n} món.", vars);
   const { kcal, approx } = foodTotals(items);
-  return `${head}, ${approx ? "khoảng " : ""}${numberVi(kcal)} kcal.`;
+  const withKcal = { ...vars, kcal: numberVi(kcal) };
+  // One whole line per case: English words them differently, never by gluing fragments.
+  if (one)
+    return approx
+      ? t("Đã thêm {name}, khoảng {kcal} kcal.", withKcal)
+      : t("Đã thêm {name}, {kcal} kcal.", withKcal);
+  return approx
+    ? t("Đã thêm {n} món, khoảng {kcal} kcal.", withKcal)
+    : t("Đã thêm {n} món, {kcal} kcal.", withKcal);
 }
 
 /**
@@ -51,7 +60,7 @@ export function UndoToast({ note, onDone }: { note: UndoNote | null; onDone: () 
           note.undo().catch(() => {});
         }}
       >
-        Hoàn tác
+        {t("Hoàn tác")}
       </button>
     </div>,
     host,

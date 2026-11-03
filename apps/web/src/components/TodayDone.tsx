@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { type ActiveSession, currentDb } from "../data/db.ts";
 import { flushOutbox } from "../data/outbox.ts";
 import { api } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
 import { ChevronRightIcon } from "./icons.tsx";
 import { Section } from "./ui.tsx";
 
@@ -61,26 +62,31 @@ export function TodayDone({ rows }: { rows: DoneRow[] }) {
   const titleId = useId();
   if (rows.length === 0) return null;
   return (
-    <Section id={titleId} title="Buổi hôm nay">
+    <Section id={titleId} title={t("Buổi hôm nay")}>
       <ul className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
-        {rows.map((s) => (
-          <li key={s.id} className="[&+&]:border-t [&+&]:border-separator">
-            <Link
-              to="/buoi/$sessionId"
-              params={{ sessionId: s.id }}
-              aria-label={`Xem lại buổi tập – ${s.nameVi}`}
-              className="flex min-h-14 items-center gap-3 px-4 py-2 active:bg-fill-4"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block t-body">{s.nameVi}</span>
-                <span className="block t-sub text-text-2">
-                  {s.abandoned ? "Đã dừng giữa chừng" : "Đã xong"} · Xem lại buổi tập
+        {rows.map((s) => {
+          const name = t(s.nameVi);
+          return (
+            <li key={s.id} className="[&+&]:border-t [&+&]:border-separator">
+              <Link
+                to="/buoi/$sessionId"
+                params={{ sessionId: s.id }}
+                aria-label={t("Xem lại buổi tập – {name}", { name })}
+                className="flex min-h-14 items-center gap-3 px-4 py-2 active:bg-fill-4"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block t-body">{name}</span>
+                  <span className="block t-sub text-text-2">
+                    {s.abandoned
+                      ? t("Dừng giữa chừng · Xem lại buổi tập")
+                      : t("Đã xong · Xem lại buổi tập")}
+                  </span>
                 </span>
-              </span>
-              <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
-            </Link>
-          </li>
-        ))}
+                <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </Section>
   );

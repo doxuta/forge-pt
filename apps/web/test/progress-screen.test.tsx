@@ -1,10 +1,11 @@
-import { explain } from "@forge/content";
+import { exerciseById, explain, explainTopic } from "@forge/content";
 import { addDays, ddmm, localDate, type ProgressView, type WeighIn } from "@forge/engine";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { chartPoints } from "../src/components/LineChart.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
+import { setLangForTest } from "../src/lib/i18n.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
 
 /** The average weight line, whose figure sits in its own coloured span. */
@@ -178,12 +179,12 @@ it("draws the weight trend with a projection band and no date promise", async ()
   expect(within(weight).getByText("đang giảm 0,47 kg mỗi tuần")).toBeInTheDocument();
   expect(
     within(weight).getByText(
-      "Số bên phải: kg · Chấm: từng lần cân · Đường: cân nặng trung bình · Vùng mờ: nơi cân nặng có thể tới sau 8 tuần",
+      "Chấm: từng lần cân · Đường: cân nặng trung bình · Vùng mờ: khoảng có thể tới sau 8 tuần",
     ),
   ).toBeInTheDocument();
   expect(
     within(weight).getByText(
-      "Nếu bám chỉ tiêu, sau 8 tuần cân nặng trung bình có thể ở khoảng 74,3–78,9 kg.",
+      "Bám chỉ tiêu thì sau 8 tuần, cân nặng trung bình có thể ở khoảng 74,3–78,9 kg.",
     ),
   ).toBeInTheDocument();
   expect(document.body.textContent).not.toMatch(/vào ngày/);
@@ -207,26 +208,22 @@ it("says the average is flat and why there is no 8-week guess, in plain words", 
   expect(await screen.findByText(averageLine("Cân nặng trung bình 78,7 kg"))).toBeInTheDocument();
   expect(screen.getByText("gần như không đổi")).toBeInTheDocument();
   expect(
-    screen.getByText(
-      "Chưa đoán được cân nặng 8 tuần tới. Forge cần bạn cân đều khoảng 3 tuần để biết mỗi ngày bạn đốt bao nhiêu calo.",
-    ),
+    screen.getByText("Cân đều khoảng 3 tuần để Forge đoán được cân nặng 8 tuần tới."),
   ).toBeInTheDocument();
   const chart = screen.getByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
   expect(chart.querySelector("polygon")).toBeNull();
-  expect(
-    screen.getByText("Số bên phải: kg · Chấm: từng lần cân · Đường: cân nặng trung bình"),
-  ).toBeInTheDocument();
+  expect(screen.getByText("Chấm: từng lần cân · Đường: cân nặng trung bình")).toBeInTheDocument();
 });
 
 it("names the hold when the health questions or a review keep the guess away", async () => {
   for (const [held, text] of [
     [
       "screening",
-      "Chưa đoán được cân nặng 8 tuần tới. Theo câu hỏi sức khỏe lúc đầu, chỉ tiêu đang giữ ở mức ăn đủ để giữ cân.",
+      "Chưa đoán được cân nặng 8 tuần tới: theo câu hỏi sức khỏe lúc đầu, chỉ tiêu đang ở mức giữ cân.",
     ],
     [
       "recheck",
-      "Chưa đoán được cân nặng 8 tuần tới. Forge đang chờ bạn xem lại cách ăn và cách cân ở tab Tuần.",
+      "Chưa đoán được cân nặng 8 tuần tới: Forge chờ bạn xem lại cách ăn và cách cân ở tab Tuần.",
     ],
   ] as const) {
     openProgress({ ...FULL, projection: null, projectionHeld: held });
@@ -547,11 +544,11 @@ it("lists a lift's strength in plain words, next target and the expected range",
   expect(within(strength).getByText("80")).toBeInTheDocument();
   expect(within(strength).getByText("Sức nâng tối đa (ước tính)")).toBeInTheDocument();
   expect(within(strength).getByText("Buổi tới: 62,5 kg × 6–10 lần")).toBeInTheDocument();
+  // One short line; the long explanation moved to the library.
   expect(
-    within(strength).getByText(
-      "Với trình độ của bạn, sức nâng thường tăng khoảng 1–4% mỗi 4 tuần nếu tập đều. Mỗi người một khác. Khi đang giảm cân, giữ được mức tạ đã là tốt.",
-    ),
+    within(strength).getByText("Đang giảm cân: giữ được mức tạ cũ đã là tốt."),
   ).toBeInTheDocument();
+  expect(strength.textContent).not.toMatch(/Mỗi người một khác|không cần thử tạ nặng/);
   const chart = within(strength).getByRole("img");
   expect(chart).toHaveAccessibleName("Sức nâng tối đa (ước tính) của Đẩy ngực ngang");
   expect(chart.innerHTML).not.toContain("NaN");
@@ -592,15 +589,18 @@ it("explains the strength range and says when the next load is still to find", a
   const strength = await screen.findByRole("region", { name: "Sức mạnh" });
   expect(within(strength).getByText("Buổi tới: thử tạ để tìm mức hợp")).toBeInTheDocument();
   expect(
-    within(strength).getByText(
-      "Với trình độ của bạn, sức nâng thường tăng khoảng 0–1,5% mỗi 4 tuần nếu tập đều. Mỗi người một khác.",
-    ),
+    within(strength).getByText("Ở trình độ của bạn, sức nâng thường tăng 0–1,5% mỗi 4 tuần."),
   ).toBeInTheDocument();
   fireEvent.click(within(strength).getByRole("button", { name: "Tìm hiểu thêm về sức mạnh" }));
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "progress.strength_range" }).titleVi,
     explain({ ruleId: "progress.cut_expectation" }).titleVi,
   ]);
+  // The explanation that left the screen is in the library, under "Đọc thêm".
+  const sheet = screen.getByRole("dialog", { name: "Tìm hiểu thêm" });
+  expect(
+    within(sheet).getByText(explainTopic("edu.training.reading_strength")!.titleVi),
+  ).toBeInTheDocument();
 });
 
 it("hides weight and body numbers, including chart labels", async () => {
@@ -656,7 +656,7 @@ it("shows a month of food as a calendar: rings per day, the picked day's numbers
       ],
     });
     const food = await screen.findByRole("region", { name: "Ăn uống từng ngày" });
-    expect(within(food).getByText("Tháng 11, 2026")).toBeInTheDocument();
+    expect(within(food).getByText("Tháng 11 năm 2026")).toBeInTheDocument();
     // Each day with a target is a button saying what was eaten; today is picked and never judged.
     const day = (name: string) => within(food).getByRole("button", { name });
     expect(day("Hôm nay: 485 / 2.580 kcal, 29 / 88 g đạm")).toHaveAttribute("aria-pressed", "true");
@@ -677,14 +677,17 @@ it("shows a month of food as a calendar: rings per day, the picked day's numbers
     // Averages leave out today and the unlogged day: (2600 + 2000 + 3000) / 3, (70 + 90 + 100) / 3.
     expect(
       within(food).getByText(
-        "Trung bình 3 ngày đã ghi (không tính hôm nay): 2.533 kcal và 87 g đạm mỗi ngày.",
+        "Trung bình 3 ngày đã ghi (trừ hôm nay): 2.533 kcal và 87 g đạm mỗi ngày.",
       ),
     ).toBeInTheDocument();
-    expect(within(food).getByText(/Có món là số ước lượng\./)).toBeInTheDocument();
+    // One short line under the calendar; what the rings and marks mean is in the library.
+    expect(
+      within(food).getByText("Vòng ngoài là calo, vòng trong là đạm. Có món chỉ là số ước lượng."),
+    ).toBeInTheDocument();
     // No month after this one; the one before is a tap away.
     expect(within(food).getByRole("button", { name: "Tháng sau" })).toBeDisabled();
     fireEvent.click(within(food).getByRole("button", { name: "Tháng trước" }));
-    expect(await within(food).findByText("Tháng 10, 2026")).toBeInTheDocument();
+    expect(await within(food).findByText("Tháng 10 năm 2026")).toBeInTheDocument();
   } finally {
     vi.useRealTimers();
   }
@@ -715,7 +718,7 @@ it("names last week's likely reasons from the logs, and asks for logs it lacks",
   openProgress({
     ...EMPTY,
     weekCheck: {
-      flaggedDays: 0,
+      flaggedDays: 2,
       steps: { avg: 4000, prevAvg: 9000, diffKcal: -100 },
       foodDaysLogged: 5,
       kcal: { mark: "low", avg: 2100, target: 2580 },
@@ -733,18 +736,21 @@ it("names last week's likely reasons from the logs, and asks for logs it lacks",
   ).toBeInTheDocument();
   expect(
     within(week).getByText(
-      "Nếu cân nặng hay sức nâng chưa đi đúng hướng, lý do có thể là: ăn thiếu calo (hoặc ghi thiếu món), ngủ dưới 7 tiếng, đi lại ít hơn tuần trước (khoảng 100 kcal mỗi ngày).",
+      "Nếu cân hay sức nâng chưa đi đúng hướng, có thể do: ăn thiếu calo (hoặc ghi thiếu món), ngủ dưới 7 tiếng và đi lại ít hơn tuần trước (khoảng 100 kcal mỗi ngày).",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    within(week).getByText(
+      "Có 2 ngày ốm hoặc đi xa: Forge không dùng số cân những ngày đó để chỉnh calo.",
     ),
   ).toBeInTheDocument();
   cleanup();
   openProgress(EMPTY);
   const empty = await screen.findByRole("region", { name: "Tuần qua" });
   expect(
-    within(empty).getByText("Mới ghi món 0/7 ngày. Cần ít nhất 4 ngày để biết."),
+    within(empty).getByText("Mới ghi món 0/7 ngày, cần ít nhất 4 ngày để biết."),
   ).toBeInTheDocument();
-  expect(
-    within(empty).getByText(/lý do có thể là: tập ít buổi hơn kế hoạch\./),
-  ).toBeInTheDocument();
+  expect(within(empty).getByText(/có thể do: tập ít buổi hơn kế hoạch\./)).toBeInTheDocument();
 });
 
 it("puts the week's direction, what it rests on and one thing to do at the top", async () => {
@@ -776,7 +782,7 @@ it("puts the week's direction, what it rests on and one thing to do at the top",
   expect(within(waist).getByText("+3 cm")).toHaveClass("text-body-text");
   for (const row of [weight, waist])
     expect(row.querySelector("span[aria-hidden]")).toHaveClass("text-body");
-  const action = within(week).getByText("Giảm tốc độ tăng cân xuống 0,25%/tuần để lên ít mỡ hơn.");
+  const action = within(week).getByText("Hạ tốc độ tăng cân xuống 0,25%/tuần để bớt lên mỡ.");
   expect(action.parentElement?.querySelector("span[aria-hidden]")).toHaveClass("text-body");
   expect(within(week).getByRole("button", { name: "Đổi mục tiêu" })).toBeInTheDocument();
 });
@@ -862,4 +868,135 @@ it("asks for steady weigh-ins before it can say where the body is going", async 
   const week = await screen.findByRole("region", { name: "Tuần của bạn" });
   expect(within(week).getByText("Cần thêm vài tuần cân để Forge đánh giá.")).toBeInTheDocument();
   expect(within(week).getByText(/^Cân mỗi sáng trước khi ăn\./)).toBeInTheDocument();
+});
+
+it("keeps the long explanations off the screen, one tap away in the library", async () => {
+  openProgress();
+  await screen.findByRole("region", { name: "Tuần qua" });
+  // The thresholds, the studies and the disclaimers left the cards.
+  expect(document.body.textContent).not.toMatch(
+    /Nedeltcheva|Hội Y học|không phải đo mỡ cơ thể|so với chỉ tiêu của ngày đó|Mỗi người một khác/,
+  );
+  const opens = async (region: string, row: string, topic: string) => {
+    fireEvent.click(
+      within(screen.getByRole("region", { name: region })).getByRole("button", { name: row }),
+    );
+    const sheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
+    // A lone topic opens unfolded: its title and its first sentence.
+    const card = explainTopic(topic)!;
+    expect(within(sheet).getByText(card.titleVi)).toBeInTheDocument();
+    expect(within(sheet).getByText(card.bodyVi.split(/(?<=[.!?])\s/)[0]!)).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  };
+  await opens("Tuần của bạn", "Cách Forge đoán lên cơ hay lên mỡ", "edu.body.verdict");
+  await opens("Tuần qua", "Cách Forge chấm tuần qua", "edu.habit.week_check");
+  await opens("Ăn uống từng ngày", "Tìm hiểu thêm về vòng calo và đạm", "edu.nutrition.food_rings");
+});
+
+/** A letter only Vietnamese spelling uses: none may be left in English. */
+const VI_MARKS = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+
+it("speaks English when the owner picks it", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-20T05:00:00Z") });
+  setLangForTest("en");
+  try {
+    const t = { targetKcal: 2580, targetProteinG: 88 };
+    openProgress({
+      ...FULL,
+      goal: "gain",
+      lifts: [
+        { ...FULL.lifts[0]!, exerciseId: "barbell-back-squat", nameVi: "Squat thanh đòn sau lưng" },
+      ],
+      verdict: {
+        kind: "lean_gain",
+        weightChange: 0.5,
+        expectedChange: 0.6,
+        waistChange: 0,
+        sitesUp: [],
+        liftsUp: ["Squat thanh đòn sau lưng"],
+        liftsDown: [],
+      },
+      weekCheck: {
+        flaggedDays: 1,
+        steps: { avg: 4000, prevAvg: 9000, diffKcal: -100 },
+        foodDaysLogged: 5,
+        kcal: { mark: "low", avg: 2100, target: 2580 },
+        protein: { mark: "ok", avg: 90, target: 88 },
+        sessions: { mark: "unknown", done: 2, planned: 4 },
+        sleep: { mark: "unknown", nights: 1, avgMinutes: null },
+      },
+      foodDays: [
+        { day: "2026-11-20", kcal: 485, proteinG: 29.4, approx: false, ...t },
+        { day: "2026-11-19", kcal: 2600, proteinG: 70, approx: true, ...t },
+      ],
+    });
+    expect(await screen.findByRole("heading", { level: 1, name: "Progress" })).toBeInTheDocument();
+    const week = await screen.findByRole("region", { name: "Your week" });
+    expect(within(week).getByText("Building muscle, on track.")).toBeInTheDocument();
+    // The lift's English name is the exercise's own (exercises.json), whatever it is called there.
+    const squat = exerciseById("barbell-back-squat")!.nameEn;
+    expect(within(week).getByText(whole("LI", `Lifts up ${squat}`))).toBeInTheDocument();
+    expect(
+      within(week).getByText(
+        "Eat enough: last week averaged 2.100 / 2.580 kcal a day (or some meals weren't logged).",
+      ),
+    ).toBeInTheDocument();
+    const past = region("Past week");
+    expect(
+      within(past).getByText(
+        "Trained on 2 of 4 planned days; 1 sick or away day isn't counted as missed.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(past).getByText(
+        "If your weight or strength isn't moving the right way, it may be: too few calories (or meals not logged) and walking less than the week before (about 100 kcal a day).",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(past).getByText(
+        "1 sick or away day: Forge leaves that day's weigh-in out when adjusting calories.",
+      ),
+    ).toBeInTheDocument();
+    const food = region("Food by day");
+    expect(within(food).getByText("November 2026")).toBeInTheDocument();
+    within(food).getByRole("button", { name: "Today: 485 / 2.580 kcal, 29 / 88 g protein" });
+    within(food).getByRole("button", {
+      name: "Thu Nov 19: 2.600 / 2.580 kcal on target, 70 / 88 g protein low",
+    });
+    expect(
+      within(food).getByText(
+        "Average over 1 logged day (not counting today): 2.600 kcal and 70 g protein a day.",
+      ),
+    ).toBeInTheDocument();
+    const body = region("Body stats");
+    expect(within(body).getByText("Waist/height")).toBeInTheDocument();
+    expect(within(body).getByText("Waist 86 cm (measured Oct 20)")).toBeInTheDocument();
+    expect(within(body).getByRole("img", { name: /^BMI 25,7, obese\. Down / })).toBeInTheDocument();
+    const strength = region("Strength");
+    expect(within(strength).getByRole("heading", { name: squat })).toBeInTheDocument();
+    expect(within(strength).getByText("Next session: 62,5 kg × 6–10 reps")).toBeInTheDocument();
+    const weight = region("Weight");
+    expect(within(weight).getByText(averageLine("Average weight 78,7 kg"))).toBeInTheDocument();
+    expect(
+      within(weight).getByRole("button", { name: "Learn about average weight" }),
+    ).toBeInTheDocument();
+    expect(
+      await within(region("Measurements")).findByText("Couldn't load measurements."),
+    ).toBeInTheDocument();
+    // Every word Forge writes on these cards is English. The weight card's average note and rate
+    // come from Hôm nay's WeightCard, translated there, so that card is left out.
+    for (const name of [
+      "Your week",
+      "Past week",
+      "Food by day",
+      "Body stats",
+      "Strength",
+      "Measurements",
+    ])
+      expect(region(name).textContent, name).not.toMatch(VI_MARKS);
+  } finally {
+    setLangForTest("vi");
+    vi.useRealTimers();
+  }
 });

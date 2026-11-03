@@ -1,15 +1,19 @@
 import { CUSTOM_MAX, FOOD_QTY, nutrientsFor } from "@forge/engine";
 import { useId } from "react";
 import { timeOf } from "../../data/food.ts";
+import { t } from "../../lib/i18n.ts";
 import { numberVi } from "../../lib/numbers.ts";
 
 // What the meal sheet and a logged dish's sheet share: typed numbers, a custom line's numbers for
 // its servings, the servings stepper and the time a dish was eaten.
 
-/** "650", "1200" or "1.200": a dot only ever groups thousands here. Null when not a number. */
+/**
+ * "650", "1200", "1.200" (Vietnamese) or "1,200" (English): kcal is a whole number, so a dot or a
+ * comma before exactly 3 digits only ever groups thousands. Null when not a number.
+ */
 export function readKcal(text: string): number | null {
   const t = text.trim();
-  return /^(?:\d{1,4}|\d{1,2}\.\d{3})$/.test(t) ? Number(t.replace(".", "")) : null;
+  return /^(?:\d{1,4}|\d{1,2}[.,]\d{3})$/.test(t) ? Number(t.replace(/[.,]/, "")) : null;
 }
 
 /** Grams with an optional decimal comma ("30,5"); empty means "not known": 0 g. */
@@ -78,11 +82,11 @@ export function Servings({
 }) {
   return (
     <fieldset>
-      <legend className="sr-only">Số phần</legend>
+      <legend className="sr-only">{t("Số phần")}</legend>
       <div className="flex items-center">
         <button
           type="button"
-          aria-label="Bớt nửa phần"
+          aria-label={t("Bớt nửa phần")}
           className={STEP}
           disabled={quantity <= FOOD_QTY.min}
           onClick={() => onChange(quantity - FOOD_QTY.step)}
@@ -94,7 +98,7 @@ export function Servings({
         </span>
         <button
           type="button"
-          aria-label="Thêm nửa phần"
+          aria-label={t("Thêm nửa phần")}
           className={STEP}
           disabled={quantity >= FOOD_QTY.max || !more}
           onClick={() => onChange(quantity + FOOD_QTY.step)}
@@ -133,7 +137,7 @@ export function ServingFields({
       {!hidden && (
         <div className="flex gap-3">
           <label className="min-w-0 flex-1 t-foot text-text-2">
-            Calo mỗi phần (kcal)
+            {t("Calo mỗi phần (kcal)")}
             <input
               type="text"
               inputMode="numeric"
@@ -145,7 +149,7 @@ export function ServingFields({
             />
           </label>
           <label className="min-w-0 flex-1 t-foot text-text-2">
-            Đạm mỗi phần (g)
+            {t("Đạm mỗi phần (g)")}
             <input
               type="text"
               inputMode="decimal"
@@ -160,13 +164,17 @@ export function ServingFields({
       )}
       {!valid && (
         <p id={errorId} role="alert" className="t-foot">
-          {`Sửa lại số: calo là số nguyên, đạm tính bằng gam, cả phần không quá ${numberVi(CUSTOM_MAX.kcal)} kcal và ${CUSTOM_MAX.grams} g.`}
+          {t(
+            "Xem lại số: calo là số nguyên, đạm tính bằng gam, tổng không quá {kcal} kcal và {grams} g.",
+            { kcal: numberVi(CUSTOM_MAX.kcal), grams: numberVi(CUSTOM_MAX.grams) },
+          )}
         </p>
       )}
     </>
   );
 }
 
+/** A Vietnamese key: shown through t(). */
 export const FUTURE_TIME = "Giờ này chưa tới. Chọn giờ bạn đã ăn.";
 
 /** "Giờ ăn": a native time picker, never later than now. */
@@ -185,7 +193,7 @@ export function EatenAt({
     <div className="px-4">
       <div className="flex min-h-11 items-center justify-between gap-3">
         <label htmlFor={id} className="t-body">
-          Giờ ăn
+          {t("Giờ ăn")}
         </label>
         <input
           id={id}
@@ -199,7 +207,7 @@ export function EatenAt({
       </div>
       {future && (
         <p id={errorId} role="alert" className="t-foot">
-          {FUTURE_TIME}
+          {t(FUTURE_TIME)}
         </p>
       )}
     </div>

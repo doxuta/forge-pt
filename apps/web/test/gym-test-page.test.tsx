@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { setLangForTest } from "../src/lib/i18n.ts";
 import { FakeAudioContext, fakeAudio, fakeWakeLock, renderAt, resetFakeAudio } from "./utils.tsx";
 
 // /thu-nghiem sits behind the login guard; a cached user renders it without waiting for /api/me.
@@ -256,5 +257,42 @@ it("draws the rest ring in the tint with the time in the text colour, not in the
   for (const cls of strokes) {
     expect(cls).toContain("stroke-tint");
     expect(cls).not.toContain("training");
+  }
+});
+
+it("words the rest timer and its diagnostics in English when English is on", async () => {
+  setLangForTest("en");
+  try {
+    const wake = fakeWakeLock();
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    vi.stubGlobal("navigator", {
+      onLine: true,
+      wakeLock: { request: wake.request },
+      audioSession: { type: "auto" },
+    });
+    localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+    renderAt("/thu-nghiem?chan-doan=1");
+    expect(await screen.findByRole("heading", { name: "Rest timer" })).toBeInTheDocument();
+    expect(screen.getByText("Not started")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(await screen.findByRole("button", { name: "Log set" })).toBeInTheDocument();
+    expect(await screen.findByText("keeping the screen on")).toBeInTheDocument();
+    expect(diag("AudioContext")).toBe("running (running)");
+    expect(diag("audioSession.type")).toBe("automatic (auto)");
+    expect(diag("Mạng")).toBe("online");
+    expect(diag("Trang")).toMatch(/^(visible|hidden), 0 visibility changes$/);
+    expect(screen.getByText("Diagnostics (for the gym test)")).toBeInTheDocument();
+    // RestRing's "Nghỉ" belongs to the workout screens, so the ring is left out of this check.
+    const page = document.querySelector(".k-page")?.cloneNode(true) as HTMLElement;
+    page.querySelector('[role="timer"]')?.remove();
+    const labels = [...page.querySelectorAll("[aria-label]")].map((el) =>
+      el.getAttribute("aria-label"),
+    );
+    expect(`${page.textContent} ${labels.join(" ")}`).not.toMatch(
+      /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i,
+    );
+  } finally {
+    setLangForTest("vi");
   }
 });

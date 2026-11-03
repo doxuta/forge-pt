@@ -9,6 +9,7 @@ import { useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 import { api } from "../lib/api.ts";
 import { shown, useHiddenNumbers, whyReasons } from "../lib/hideNumbers.ts";
+import { t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
@@ -44,8 +45,7 @@ const STATUS_TEXT: Partial<Record<CheckinStatus, string>> = {
   too_little_data: LEARNING,
   paused_screening:
     "Theo câu hỏi sức khỏe lúc đầu, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
-  intake_off:
-    "Chỉ tiêu giữ nguyên vì tuần qua bạn ăn lệch chỉ tiêu (theo món bạn ghi hoặc câu trả lời của bạn).",
+  intake_off: "Chỉ tiêu giữ nguyên vì tuần qua bạn ăn lệch chỉ tiêu.",
   recheck: "Forge nhờ bạn xem lại cách ăn và cách cân trước khi chỉnh tiếp.",
 };
 
@@ -91,31 +91,35 @@ export function TargetCard({ open, onClose }: { open: boolean; onClose: () => vo
   const n = (x: number) => shown(numberVi(x), hidden);
   const { macros, weekChange } = data;
   const kidney = macros.proteinGPerKg === KIDNEY_PROTEIN_G_PER_KG;
-  const protein = kidney ? `tối đa ${n(macros.proteinG)}` : n(macros.proteinG);
+
   const fiber =
     macros.fiberG > macros.fiberMinG
       ? `${n(macros.fiberMinG)}–${n(macros.fiberG)}`
       : n(macros.fiberMinG);
   const statusText = STATUS_TEXT[data.status];
+  // The Vietnamese stays the catalog key; the line is translated where it is shown.
+  const proteinText = kidney
+    ? t("Đạm tối đa {n} g", { n: n(macros.proteinG) })
+    : t("Đạm {n} g", { n: n(macros.proteinG) });
 
   // Shares of the energy (4 kcal/g protein and carbs, 9 fat), not of the grams. Targets only: what
   // was eaten and what is left show in "Tóm tắt".
   const parts: { key: keyof typeof MACRO_BG; text: string; kcal: number }[] = [
-    { key: "protein", text: `Đạm ${protein} g`, kcal: 4 * macros.proteinG },
-    { key: "fat", text: `Béo ${n(macros.fatG)} g`, kcal: 9 * macros.fatG },
-    { key: "carb", text: `Tinh bột ${n(macros.carbG)} g`, kcal: 4 * macros.carbG },
+    { key: "protein", text: proteinText, kcal: 4 * macros.proteinG },
+    { key: "fat", text: t("Béo {n} g", { n: n(macros.fatG) }), kcal: 9 * macros.fatG },
+    { key: "carb", text: t("Tinh bột {n} g", { n: n(macros.carbG) }), kcal: 4 * macros.carbG },
   ];
   const totalKcal = parts.reduce((sum, part) => sum + part.kcal, 0);
 
   return (
     <>
-      <ModalSheet label="Chi tiết chỉ tiêu" onClose={onClose}>
+      <ModalSheet label={t("Chi tiết chỉ tiêu")} onClose={onClose}>
         <div className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto pb-6">
           <SheetTitle
             onClose={onClose}
             action={
               <GlassButton
-                aria-label={hidden ? "Hiện số" : "Ẩn số"}
+                aria-label={hidden ? t("Hiện số") : t("Ẩn số")}
                 aria-pressed={hidden}
                 onClick={toggleHidden}
               >
@@ -123,15 +127,17 @@ export function TargetCard({ open, onClose }: { open: boolean; onClose: () => vo
               </GlassButton>
             }
           >
-            Chi tiết chỉ tiêu
+            {t("Chi tiết chỉ tiêu")}
           </SheetTitle>
           {stale && (
             <p className="px-4 pt-2 t-foot text-text-2">
-              Số đã lưu trên máy. Có mạng là Forge cập nhật.
+              {t("Số đã lưu trên máy. Có mạng là Forge cập nhật.")}
             </p>
           )}
           <section className="mx-[var(--margin)] mt-4 rounded-3xl bg-sheet-card p-4">
-            <p className="t-sub font-semibold">{`Chỉ tiêu ${n(data.targetKcal)} kcal, chia ra:`}</p>
+            <p className="t-sub font-semibold">
+              {t("Chỉ tiêu {kcal} kcal, chia ra:", { kcal: n(data.targetKcal) })}
+            </p>
             {/* The legend below carries every value; under Ẩn số the bar is an empty track, since
                 its widths would give the split away. */}
             <div
@@ -161,18 +167,23 @@ export function TargetCard({ open, onClose }: { open: boolean; onClose: () => vo
               ))}
             </ul>
             <div className="mt-3 space-y-2 t-sub">
-              <p className="text-text-2">{`Chất xơ ${fiber} g`}</p>
-              {statusText && <p>{statusText}</p>}
+              <p className="text-text-2">{t("Chất xơ {n} g", { n: fiber })}</p>
+              {statusText && <p>{t(statusText)}</p>}
               {weekChange && !weekChange.undone && (
-                <p>{`Chỉ tiêu mới từ thứ Hai: ${n(weekChange.toKcal)} kcal (trước ${n(weekChange.fromKcal)} kcal).`}</p>
+                <p>
+                  {t("Chỉ tiêu mới từ thứ Hai: {to} kcal (trước {from} kcal).", {
+                    to: n(weekChange.toKcal),
+                    from: n(weekChange.fromKcal),
+                  })}
+                </p>
               )}
               {data.warnings.map((w) => (
-                <p key={w}>{WARNING_TEXT[w]}</p>
+                <p key={w}>{t(WARNING_TEXT[w])}</p>
               ))}
             </div>
           </section>
           <LinkRow sheet className="mt-4" onClick={() => setWhyOpen(true)}>
-            Cách Forge tính chỉ tiêu hôm nay
+            {t("Cách Forge tính chỉ tiêu hôm nay")}
           </LinkRow>
         </div>
       </ModalSheet>

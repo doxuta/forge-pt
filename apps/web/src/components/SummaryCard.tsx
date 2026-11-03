@@ -1,13 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { foodTodayQueryOptions } from "../data/food.ts";
 import { savedStats, statsQueryOptions } from "../data/stats.ts";
 import { ApiError } from "../lib/api.ts";
 import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
+import { t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
 import { KIDNEY_PROTEIN_G_PER_KG, savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
 import { Section } from "./ui.tsx";
+import { WhySheet } from "./WhySheet.tsx";
+
+/** The library card on a day marked sick or away, the same one the "Ngày khác thường" sheet opens. */
+const FLAGGED_DAY_TOPIC = "edu.weigh.day_flag";
 
 type Kind = "kcal" | "protein" | "ceiling" | "sessions";
 
@@ -17,13 +22,15 @@ type Kind = "kcal" | "protein" | "ceiling" | "sessions";
  */
 function leftLine(kind: Kind, done: number, target: number, hidden: boolean): string {
   const left = target - done;
-  if (kind === "sessions") return left > 0 ? `Còn ${left} buổi theo kế hoạch` : "Đủ buổi tuần này";
-  if (hidden) return "Đang ẩn số";
+  if (kind === "sessions")
+    return left > 0 ? t("Còn {n} buổi theo kế hoạch", { n: left }) : t("Đủ buổi tuần này");
+  if (hidden) return t("Đang ẩn số");
   const n = numberVi(left);
   // Kidney disease: protein is a ceiling, so reaching it is no goal met and nothing asks for more.
-  if (kind === "ceiling") return left > 0 ? `Còn tối đa ${n} g` : "Đã tới mức tối đa hôm nay";
-  if (left <= 0) return "Đủ chỉ tiêu hôm nay";
-  return kind === "kcal" ? `Còn ${n} kcal` : `Còn ${n} g đạm`;
+  if (kind === "ceiling")
+    return left > 0 ? t("Còn tối đa {n} g", { n }) : t("Đã tới mức tối đa hôm nay");
+  if (left <= 0) return t("Đủ chỉ tiêu hôm nay");
+  return kind === "kcal" ? t("Còn {n} kcal", { n }) : t("Còn {n} g đạm", { n });
 }
 
 // Literal class names, so Tailwind finds them: a ring in its group's hue (grey for a ceiling), and
@@ -68,7 +75,7 @@ function Rings({ arcs }: { arcs: Array<{ tone: RingTone; bar: Bar }> }) {
     // biome-ignore lint/a11y/useSemanticElements: an SVG cannot be a fieldset; the group names the rings' progress bars, where a title would make WebKit read them as one image.
     <svg
       role="group"
-      aria-label="Vòng chỉ tiêu hôm nay"
+      aria-label={t("Vòng chỉ tiêu hôm nay")}
       viewBox={`0 0 ${SIZE} ${SIZE}`}
       className="size-[124px] shrink-0 min-[400px]:size-[150px]"
     >
@@ -193,6 +200,7 @@ export function SummaryCard({ onDetails }: { onDetails: () => void }) {
   const targets = targetsQuery.data ?? savedTargets();
   const statsQuery = useQuery(statsQueryOptions);
   const stats = statsQuery.data ?? savedStats();
+  const [flagWhy, setFlagWhy] = useState(false);
   // A definite refusal (403 for a minor): nothing to log here.
   if (food.error instanceof ApiError && food.error.status < 500) return null;
 
@@ -216,103 +224,134 @@ export function SummaryCard({ onDetails }: { onDetails: () => void }) {
     n === null ? "—" : secret ? "•••" : numberVi(n);
   const of = (n: number | null, unit: string, secret = hidden) =>
     `/ ${n === null ? "—" : shown(numberVi(n), secret)} ${unit}`;
+  // One key per sentence shape: "khoảng" (an estimate) and a missing target change the sentence.
   const words = (n: number | null, target: number | null, unit: string) => {
-    if (hidden) return "Đang ẩn số";
-    if (n === null) return "Đang tải";
-    const eaten = `${approx ? "khoảng " : ""}${numberVi(n)}`;
-    return target === null
-      ? `${eaten} ${unit}, chưa có chỉ tiêu`
-      : `${eaten} trên ${numberVi(target)} ${unit}`;
+    if (hidden) return t("Đang ẩn số");
+    if (n === null) return t("Đang tải");
+    const vars = { n: numberVi(n), unit };
+    if (target === null)
+      return approx
+        ? t("khoảng {n} {unit}, chưa có chỉ tiêu", vars)
+        : t("{n} {unit}, chưa có chỉ tiêu", vars);
+    const full = { ...vars, target: numberVi(target) };
+    return approx
+      ? t("khoảng {n} trên {target} {unit}", full)
+      : t("{n} trên {target} {unit}", full);
   };
   const left = (kind: Kind, n: number | null, target: number | null, secret = hidden) =>
     n === null || target === null ? null : leftLine(kind, n, target, secret);
   return (
-    <Section
-      id={titleId}
-      title="Chỉ tiêu hôm nay"
-      action={
-        targets && (
-          <button
-            type="button"
-            aria-label="Chi tiết chỉ tiêu"
-            className="press-dim -my-3 min-h-11 t-body text-ink"
-            onClick={onDetails}
-          >
-            Chi tiết
-          </button>
-        )
-      }
-      footer={
-        !targets && (!online || targetsQuery.isError)
-          ? "Chỉ tiêu sẽ hiện khi có mạng."
-          : targets?.dayFlag
-            ? "Hôm nay bạn đánh dấu ốm hoặc đi xa: Forge không dùng số cân hôm nay để chỉnh calo và không tính là bỏ buổi."
-            : sport > 0
-              ? `Số calo là ước lượng. Chỉ tiêu hôm nay gồm ${shown(numberVi(sport), hidden)} kcal thêm cho buổi thể thao bạn đã ghi.`
-              : "Số calo là ước lượng."
-      }
-    >
-      <div className="mx-[var(--margin)] flex items-center gap-4 rounded-3xl bg-card p-4">
-        <Rings
-          arcs={[
-            {
-              tone: "kcal",
-              bar: {
-                label: "Calo hôm nay",
-                value: kcal,
-                max: kcalTarget,
-                text: words(kcal, kcalTarget, "kcal"),
-                hidden,
+    <>
+      <Section
+        id={titleId}
+        title={t("Chỉ tiêu hôm nay")}
+        action={
+          targets && (
+            <button
+              type="button"
+              aria-label={t("Chi tiết chỉ tiêu")}
+              className="press-dim -my-3 min-h-11 t-body text-ink"
+              onClick={onDetails}
+            >
+              {t("Chi tiết")}
+            </button>
+          )
+        }
+        footer={
+          !targets && (!online || targetsQuery.isError) ? (
+            t("Chỉ tiêu sẽ hiện khi có mạng.")
+          ) : targets?.dayFlag ? (
+            // One short line; what a flagged day changes is in the library card.
+            <>
+              <p>{t("Hôm nay bạn đánh dấu ốm hoặc đi xa.")}</p>
+              <button
+                type="button"
+                className="press-dim block min-h-11 text-ink"
+                onClick={() => setFlagWhy(true)}
+              >
+                {t("Tìm hiểu thêm về ngày ốm, đi xa")}
+              </button>
+            </>
+          ) : sport > 0 ? (
+            t("Số calo là ước lượng, đã cộng {kcal} kcal cho buổi thể thao bạn ghi.", {
+              kcal: shown(numberVi(sport), hidden),
+            })
+          ) : (
+            t("Số calo là ước lượng.")
+          )
+        }
+      >
+        <div className="mx-[var(--margin)] flex items-center gap-4 rounded-3xl bg-card p-4">
+          <Rings
+            arcs={[
+              {
+                tone: "kcal",
+                bar: {
+                  label: t("Calo hôm nay"),
+                  value: kcal,
+                  max: kcalTarget,
+                  text: words(kcal, kcalTarget, "kcal"),
+                  hidden,
+                },
               },
-            },
-            {
-              tone: kidney ? "ceiling" : "protein",
-              bar: {
-                label: kidney ? "Đạm tối đa hôm nay" : "Đạm hôm nay",
-                value: protein,
-                max: proteinTarget,
-                text: words(protein, proteinTarget, "g"),
-                hidden,
+              {
+                tone: kidney ? "ceiling" : "protein",
+                bar: {
+                  label: kidney ? t("Đạm tối đa hôm nay") : t("Đạm hôm nay"),
+                  value: protein,
+                  max: proteinTarget,
+                  text: words(protein, proteinTarget, "g"),
+                  hidden,
+                },
               },
-            },
-            {
-              tone: "workout",
-              bar: {
-                label: "Buổi tập tuần này",
-                value: done,
-                max: goal,
-                text:
-                  done === null || goal === null
-                    ? "Đang tải"
-                    : `${done} trên ${goal} buổi, đủ ${keep} buổi là giữ chuỗi`,
+              {
+                tone: "workout",
+                bar: {
+                  label: t("Buổi tập tuần này"),
+                  value: done,
+                  max: goal,
+                  text:
+                    done === null || goal === null
+                      ? t("Đang tải")
+                      : t("{done} trên {goal} buổi, đủ {keep} buổi là giữ chuỗi", {
+                          done,
+                          goal,
+                          keep: keep ?? goal,
+                        }),
+                },
               },
-            },
-          ]}
-        />
-        <dl className="min-w-0 flex-1 space-y-1.5">
-          <Metric
-            tone="kcal"
-            label="Calo"
-            value={figure(kcal)}
-            of={of(kcalTarget, "kcal")}
-            left={left("kcal", kcal, kcalTarget)}
+            ]}
           />
-          <Metric
-            tone={kidney ? "ceiling" : "protein"}
-            label={kidney ? "Đạm (tối đa)" : "Đạm"}
-            value={figure(protein)}
-            of={of(proteinTarget, "g")}
-            left={left(kidney ? "ceiling" : "protein", protein, proteinTarget)}
-          />
-          <Metric
-            tone="workout"
-            label="Buổi tập"
-            value={done === null ? "—" : String(done)}
-            of={of(goal, "buổi", false)}
-            left={left("sessions", done, goal, false)}
-          />
-        </dl>
-      </div>
-    </Section>
+          <dl className="min-w-0 flex-1 space-y-1.5">
+            <Metric
+              tone="kcal"
+              label={t("Calo")}
+              value={figure(kcal)}
+              of={of(kcalTarget, "kcal")}
+              left={left("kcal", kcal, kcalTarget)}
+            />
+            <Metric
+              tone={kidney ? "ceiling" : "protein"}
+              label={kidney ? t("Đạm (tối đa)") : t("Đạm")}
+              value={figure(protein)}
+              of={of(proteinTarget, "g")}
+              left={left(kidney ? "ceiling" : "protein", protein, proteinTarget)}
+            />
+            <Metric
+              tone="workout"
+              // The week's count beside today's food: "tuần này" says so (and keeps clear of the
+              // bare "Buổi tập" key, which other screens read as one workout).
+              label={t("Buổi tập tuần này")}
+              value={done === null ? "—" : String(done)}
+              of={t("/ {n} buổi", { n: goal ?? "—" })}
+              left={left("sessions", done, goal, false)}
+            />
+          </dl>
+        </div>
+      </Section>
+      {flagWhy && (
+        <WhySheet reasons={[]} topics={[FLAGGED_DAY_TOPIC]} onClose={() => setFlagWhy(false)} />
+      )}
+    </>
   );
 }

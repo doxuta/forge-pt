@@ -1,23 +1,33 @@
-import { addDays, type DayFlagKind, ddmm, localDate, type TodayTargets } from "@forge/engine";
+import { addDays, type DayFlagKind, localDate, type TodayTargets } from "@forge/engine";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Block, Button } from "konsta/react";
 import { useState } from "react";
 import { failureText, putJson } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
+import { dayShort } from "../lib/today.ts";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
+import { LinkRow } from "./ui.tsx";
+import { WhySheet } from "./WhySheet.tsx";
 
+/** Vietnamese keys: show them through t(FLAG_WORD[kind]); the English is in i18n/en/sheets.ts. */
 export const FLAG_WORD: Record<DayFlagKind, string> = {
   sick: "Ốm",
   travel: "Đi xa",
   other: "Nghỉ vì việc khác",
 };
 
+export { dayShort };
+
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const dayWord = (day: string, today: string) =>
   day === today
-    ? "Hôm nay"
+    ? t("Hôm nay")
     : day === addDays(today, -1)
-      ? "Hôm qua"
-      : `${WEEKDAY[new Date(`${day}T00:00:00Z`).getUTCDay()]} ${ddmm(day)}`;
+      ? t("Hôm qua")
+      : t("{weekday} {date}", {
+          weekday: t(WEEKDAY[new Date(`${day}T00:00:00Z`).getUTCDay()] ?? ""),
+          date: dayShort(day),
+        });
 
 /** Marks (or clears, null) a day (the sheet and Hỏi Forge) and refreshes what reads it. */
 export async function saveDayFlag(
@@ -48,6 +58,7 @@ export function DayFlagSheet({
   const current = flags.find((f) => f.day === day)?.kind ?? null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [why, setWhy] = useState(false);
 
   async function pick(kind: DayFlagKind | null) {
     setBusy(true);
@@ -55,7 +66,7 @@ export function DayFlagSheet({
     try {
       await saveDayFlag(queryClient, kind, day);
     } catch (err) {
-      setError(failureText(err, "Không lưu được."));
+      setError(failureText(err, t("Không lưu được.")));
       setBusy(false);
       return;
     }
@@ -63,17 +74,19 @@ export function DayFlagSheet({
   }
 
   return (
-    <ModalSheet label="Ngày khác thường" onClose={onClose}>
+    <ModalSheet label={t("Ngày khác thường")} onClose={onClose}>
       <div className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto">
-        <SheetTitle onClose={onClose}>Ngày khác thường</SheetTitle>
+        <SheetTitle onClose={onClose}>{t("Ngày khác thường")}</SheetTitle>
+        {/* The full story (weigh-ins, missed workouts, the lighter return) is edu.weigh.day_flag. */}
         <p className="px-4 pt-2 t-sub text-text-2">
-          Ngày ốm hoặc đi xa, cân thường lệch vì nước và ăn uống khác ngày thường. Forge sẽ không
-          dùng số cân ngày đó để chỉnh calo, không tính ngày đó là bỏ buổi, và buổi đầu sau ngày ốm
-          sẽ nhẹ hơn một chút.
+          {t("Forge sẽ bỏ qua số cân của ngày này và không tính là bỏ buổi.")}
         </p>
+        <LinkRow sheet className="mt-3" onClick={() => setWhy(true)}>
+          {t("Tìm hiểu thêm về ngày ốm, đi xa")}
+        </LinkRow>
         <Block className="space-y-3">
           <label className="flex min-h-11 items-center justify-between gap-3 t-body">
-            <span>Ngày</span>
+            <span>{t("Ngày")}</span>
             <select
               className="rounded-xl bg-card px-3 py-2 t-body text-text"
               value={day}
@@ -81,7 +94,9 @@ export function DayFlagSheet({
             >
               {Array.from({ length: 7 }, (_, i) => addDays(today, -i)).map((d) => (
                 <option key={d} value={d}>
-                  {`${dayWord(d, today)}${flags.some((f) => f.day === d) ? " (đã đánh dấu)" : ""}`}
+                  {flags.some((f) => f.day === d)
+                    ? t("{day} (đã đánh dấu)", { day: dayWord(d, today) })
+                    : dayWord(d, today)}
                 </option>
               ))}
             </select>
@@ -98,7 +113,7 @@ export function DayFlagSheet({
               disabled={busy}
               onClick={() => void pick(kind)}
             >
-              {FLAG_WORD[kind]}
+              {t(FLAG_WORD[kind])}
             </Button>
           ))}
           {current && (
@@ -111,12 +126,15 @@ export function DayFlagSheet({
               disabled={busy}
               onClick={() => void pick(null)}
             >
-              Bỏ đánh dấu
+              {t("Bỏ đánh dấu")}
             </Button>
           )}
           {error && <p role="alert">{error}</p>}
         </Block>
       </div>
+      {why && (
+        <WhySheet reasons={[]} topics={["edu.weigh.day_flag"]} onClose={() => setWhy(false)} />
+      )}
     </ModalSheet>
   );
 }

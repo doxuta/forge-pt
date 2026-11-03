@@ -1,3 +1,5 @@
+import { t } from "./i18n.ts";
+
 export class ApiError extends Error {
   readonly status: number;
   readonly error: string | undefined;
@@ -28,7 +30,8 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       error?: string;
       message?: string;
     } | null;
-    throw new ApiError(res.status, body?.error, body?.message);
+    // The server words its messages in Vietnamese; t() gives the API catalog's English line.
+    throw new ApiError(res.status, body?.error, body?.message && t(body.message));
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -40,18 +43,25 @@ export const postJson = <T>(path: string, body: unknown) =>
 export const putJson = <T>(path: string, body: unknown) =>
   api<T>(path, { method: "PUT", body: JSON.stringify(body) });
 
-/** The screening result for a minor; the API also answers 403 `blocked` for one. */
+/**
+ * The screening result for a minor; the API also answers 403 `blocked` for one. A Vietnamese key:
+ * show it through t().
+ */
 export const BLOCKED_TEXT = "Forge hiện chỉ dành cho người từ 18 tuổi.";
 
 /**
- * Vietnamese copy for a failed request, opened by `failed` (e.g. "Không lưu được."). Only a
- * non-ApiError (TypeError when unreachable, TimeoutError after 5 s) blames the network.
+ * The copy for a failed request, opened by `failed` (e.g. "Không lưu được."). The caller passes it
+ * through t(); a second t() here leaves an English line as it is and still catches a caller that
+ * forgot. Only a non-ApiError (TypeError when unreachable, TimeoutError after 5 s) blames the
+ * network.
  */
-export function failureText(err: unknown, failed: string): string {
-  if (!(err instanceof ApiError)) return `${failed} Kiểm tra kết nối mạng rồi thử lại.`;
-  if (err.status === 403 && err.error === "blocked") return BLOCKED_TEXT;
+export function failureText(err: unknown, head: string): string {
+  const failed = t(head);
+  if (!(err instanceof ApiError))
+    return t("{failed} Kiểm tra kết nối mạng rồi thử lại.", { failed });
+  if (err.status === 403 && err.error === "blocked") return t(BLOCKED_TEXT);
   if (err.status === 400 || err.status === 422) {
-    return `${failed} Thông tin chưa hợp lệ, kiểm tra lại rồi thử lại.`;
+    return t("{failed} Thông tin chưa hợp lệ, kiểm tra lại rồi thử lại.", { failed });
   }
-  return `${failed} Máy chủ đang lỗi, thử lại sau.`;
+  return t("{failed} Máy chủ đang lỗi, thử lại sau.", { failed });
 }

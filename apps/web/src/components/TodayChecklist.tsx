@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { foodTodayQueryOptions } from "../data/food.ts";
 import { savedStats, statsQueryOptions } from "../data/stats.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
+import { t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import {
   BandaidsIcon,
@@ -64,37 +65,46 @@ export type DayState = {
  * Oura and WHOOP open their day. Never a score, never "over"; a sick day asks for nothing.
  */
 export function todayHeadline(d: DayState): string {
-  if (d.sick) return "Hôm nay nghỉ cho khoẻ. Chỉ cần ăn đủ và ngủ sớm.";
-  if (d.todo === 0) return "Xong hết việc hôm nay. Ngủ đủ 7 tiếng để mai cơ thể hồi phục.";
-  if (d.training) return "Buổi tập đang dở. Vào tiếp khi bạn sẵn sàng.";
+  if (d.sick) return t("Hôm nay nghỉ cho khoẻ. Chỉ cần ăn đủ và ngủ sớm.");
+  if (d.todo === 0) return t("Xong hết việc hôm nay. Ngủ đủ 7 tiếng để mai cơ thể hồi phục.");
+  if (d.training) return t("Buổi tập đang dở. Vào tiếp khi bạn sẵn sàng.");
   if (d.trained) {
     if (d.proteinLeft !== null)
       return d.hidden
-        ? "Đã tập xong. Ăn đủ đạm hôm nay để cơ phục hồi."
-        : `Đã tập xong. Còn ${numberVi(d.proteinLeft)} g đạm để cơ phục hồi.`;
+        ? t("Đã tập xong. Ăn đủ đạm hôm nay để cơ phục hồi.")
+        : t("Đã tập xong. Còn {n} g đạm để cơ phục hồi.", { n: numberVi(d.proteinLeft) });
     if (d.kcalLeft !== null) {
-      const done = d.proteinCeiling ? "Đã tập xong." : "Đã tập xong, đủ đạm.";
-      return d.hidden
-        ? `${done} Ăn đủ calo để có sức cho buổi sau.`
-        : `${done} Còn ${numberVi(d.kcalLeft)} kcal để có sức cho buổi sau.`;
+      // One key per sentence shape: under a ceiling there is no "đủ đạm" to report.
+      if (d.hidden)
+        return d.proteinCeiling
+          ? t("Đã tập xong. Ăn đủ calo để có sức cho buổi sau.")
+          : t("Đã tập xong, đủ đạm. Ăn đủ calo để có sức cho buổi sau.");
+      const n = numberVi(d.kcalLeft);
+      return d.proteinCeiling
+        ? t("Đã tập xong. Còn {n} kcal để có sức cho buổi sau.", { n })
+        : t("Đã tập xong, đủ đạm. Còn {n} kcal để có sức cho buổi sau.", { n });
     }
-    return `Đã tập xong và ăn đủ. Còn ${d.todo} việc nữa là trọn ngày.`;
+    return t("Đã tập xong và ăn đủ. Còn {n} việc nữa là trọn ngày.", { n: d.todo });
   }
   if (d.expected) {
     const m = d.sleepMinutes;
     if (m === null)
-      return "Hôm nay có buổi tập. Ghi giấc ngủ đêm qua để Forge biết bạn đủ sức chưa.";
+      return t("Hôm nay có buổi tập. Ghi giấc ngủ đêm qua để Forge biết bạn đủ sức chưa.");
+    const hours = hoursVi(m);
     // The same night that offers "Tập nhẹ hơn" on the session card below.
     if (m < SHORT_SLEEP_MINUTES)
-      return `Đêm qua bạn ngủ ${hoursVi(m)}. Buổi hôm nay có bản nhẹ hơn nếu thấy mệt.`;
-    if (m >= SLEEP_OK_MINUTES) return `Đêm qua bạn ngủ ${hoursVi(m)}, đủ sức cho buổi tập hôm nay.`;
-    return `Đêm qua bạn ngủ ${hoursVi(m)}. Hôm nay tập theo kế hoạch.`;
+      return t("Đêm qua bạn ngủ {hours}. Buổi hôm nay có bản nhẹ hơn nếu thấy mệt.", { hours });
+    if (m >= SLEEP_OK_MINUTES)
+      return t("Đêm qua bạn ngủ {hours}, đủ sức cho buổi tập hôm nay.", { hours });
+    return t("Đêm qua bạn ngủ {hours}. Hôm nay tập theo kế hoạch.", { hours });
   }
   if (d.proteinLeft !== null)
     return d.hidden
-      ? "Hôm nay nghỉ tập. Ăn đủ đạm để cơ phục hồi sau các buổi trước."
-      : `Hôm nay nghỉ tập. Còn ${numberVi(d.proteinLeft)} g đạm để cơ phục hồi sau các buổi trước.`;
-  return "Hôm nay nghỉ tập. Ngày nghỉ là lúc cơ phục hồi và lớn lên.";
+      ? t("Hôm nay nghỉ tập. Ăn đủ đạm để cơ phục hồi sau các buổi trước.")
+      : t("Hôm nay nghỉ tập. Còn {n} g đạm để cơ phục hồi sau các buổi trước.", {
+          n: numberVi(d.proteinLeft),
+        });
+  return t("Hôm nay nghỉ tập. Ngày nghỉ là lúc cơ phục hồi và lớn lên.");
 }
 
 /**
@@ -121,36 +131,54 @@ export function TodayChecklist() {
   const kcal = food?.totals.kcal ?? 0;
   const protein = Math.round(food?.totals.proteinG ?? 0);
   const proteinTarget = targets.macros.proteinG;
-  const left = (n: number, unit: string) => (hidden ? undefined : `còn ${numberVi(n)} ${unit}`);
+  const left = (n: number, unit: "g" | "kcal") =>
+    hidden
+      ? undefined
+      : unit === "g"
+        ? t("còn {n} g", { n: numberVi(n) })
+        : t("còn {n} kcal", { n: numberVi(n) });
 
   const items: Item[] = [
     {
       kind: "weigh",
-      label: "Cân buổi sáng",
+      label: t("Cân buổi sáng"),
       detail: targets.weighIn && !hidden ? `${numberVi(targets.weighIn.kg)} kg` : undefined,
       state: targets.weighIn ? "done" : "todo",
     },
     {
       kind: "sleep",
-      label: "Ghi giấc ngủ đêm qua",
-      detail: targets.sleepMinutes != null ? `ngủ ${hoursVi(targets.sleepMinutes)}` : undefined,
+      label: t("Ghi giấc ngủ đêm qua"),
+      detail:
+        targets.sleepMinutes != null
+          ? t("ngủ {hours}", { hours: hoursVi(targets.sleepMinutes) })
+          : undefined,
       state: targets.sleepMinutes != null ? "done" : "todo",
     },
     sick
-      ? { kind: "sick", label: "Nghỉ ngơi vì ốm", detail: "không cần tập", state: "rest" }
+      ? { kind: "sick", label: t("Nghỉ ngơi vì ốm"), detail: t("không cần tập"), state: "rest" }
       : trained
-        ? { kind: "train", label: "Tập", detail: "đã xong", state: "done" }
+        ? { kind: "train", label: t("Tập"), detail: t("đã xong"), state: "done" }
         : training
-          ? { kind: "train", label: "Tập", detail: "đang tập dở", state: "todo" }
+          ? { kind: "train", label: t("Tập"), detail: t("đang tập dở"), state: "todo" }
           : stats?.habit?.expectedToday
-            ? { kind: "train", label: "Tập hôm nay", detail: "để giữ nhịp tuần này", state: "todo" }
-            : { kind: "train", label: "Tập", detail: "hôm nay nghỉ cũng được", state: "rest" },
+            ? {
+                kind: "train",
+                label: t("Tập hôm nay"),
+                detail: t("để giữ nhịp tuần này"),
+                state: "todo",
+              }
+            : {
+                kind: "train",
+                label: t("Tập"),
+                detail: t("hôm nay nghỉ cũng được"),
+                state: "rest",
+              },
     ...(kidney
       ? []
       : [
           {
             kind: "protein",
-            label: "Ăn đủ đạm",
+            label: t("Ăn đủ đạm"),
             detail:
               protein >= proteinTarget * ENOUGH ? undefined : left(proteinTarget - protein, "g"),
             state: protein >= proteinTarget * ENOUGH ? "done" : "todo",
@@ -158,7 +186,7 @@ export function TodayChecklist() {
         ]),
     {
       kind: "kcal",
-      label: "Ăn đủ calo",
+      label: t("Ăn đủ calo"),
       detail: kcal >= kcalTarget * ENOUGH ? undefined : left(kcalTarget - kcal, "kcal"),
       state: kcal >= kcalTarget * ENOUGH ? "done" : "todo",
     },
@@ -181,8 +209,10 @@ export function TodayChecklist() {
   return (
     <Section
       id="viec-hom-nay"
-      title="Việc hôm nay"
-      action={<span className="t-sub text-text-2">{`${count}/${total} xong`}</span>}
+      title={t("Việc hôm nay")}
+      action={
+        <span className="t-sub text-text-2">{t("{count}/{total} xong", { count, total })}</span>
+      }
     >
       <div className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
         <p className="px-4 pt-3.5 pb-3 t-head">{headline}</p>
@@ -197,7 +227,7 @@ export function TodayChecklist() {
                 <Glyph className={`size-[22px] shrink-0 ${colour}`} />
                 <span className="min-w-0 flex-1 t-body text-text">
                   <span className="sr-only">
-                    {item.state === "done" ? "Xong: " : item.state === "rest" ? "" : "Chưa: "}
+                    {item.state === "done" ? t("Xong: ") : item.state === "rest" ? "" : t("Chưa: ")}
                   </span>
                   {item.label}
                 </span>

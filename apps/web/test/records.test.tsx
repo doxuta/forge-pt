@@ -9,10 +9,12 @@ import type {
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Dexie } from "dexie";
 import { afterEach, expect, it, vi } from "vitest";
-import { RecordCelebration } from "../src/components/RecordCelebration.tsx";
+import { RecordCelebration, recordLine } from "../src/components/RecordCelebration.tsx";
+import { doneText } from "../src/components/SetRow.tsx";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
 import { getRecord, refreshRecords } from "../src/data/records.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { setLangForTest } from "../src/lib/i18n.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -320,6 +322,36 @@ it("lets taps through to the workout, except on Đóng, and stays under the bar"
   expect([...status.querySelectorAll(".pointer-events-auto")]).toEqual([
     screen.getByRole("button", { name: "Đóng" }),
   ]);
+});
+
+it("keeps every decimal of a lifted load, while the estimate rounds to 0,1 kg", () => {
+  // A 31,25 kg load (KG_PATTERN takes two decimals) must not read 31,3 anywhere it is shown.
+  expect(recordLine({ exerciseId: PEC_DECK, kind: "load", value: 31.25, previous: 30 })).toBe(
+    `${nameOf(PEC_DECK)} — 31,25 kg (trước 30 kg)`,
+  );
+  expect(doneText({ loadKg: 31.25, reps: 8, rir: null })).toBe("31,25 kg × 8");
+  expect(recordLine({ exerciseId: BENCH, kind: "e1rm", value: 93.333, previous: 80 })).toBe(
+    `${nameOf(BENCH)} — sức mạnh ước tính 93,3 kg (trước 80 kg)`,
+  );
+});
+
+it("names records in English when English is on", () => {
+  setLangForTest("en");
+  try {
+    const bench = exerciseById(BENCH)?.nameEn;
+    const pushUp = exerciseById(PUSH_UP)?.nameEn;
+    // numberVi keeps the page's language from load (a switch reloads), so the decimal mark may vary.
+    expect(recordLine({ exerciseId: BENCH, kind: "e1rm", value: 93.333, previous: 80 })).toMatch(
+      new RegExp(`^${bench} — estimated max 93[.,]3 kg \\(was 80 kg\\)$`),
+    );
+    expect(recordLine({ exerciseId: PUSH_UP, kind: "reps", value: 12, previous: 10 })).toBe(
+      `${pushUp} — 12 reps (was 10)`,
+    );
+    render(<RecordCelebration text="New record: X" onClose={() => {}} />);
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+  } finally {
+    setLangForTest("vi");
+  }
 });
 
 it("refreshes the stored records from the server", async () => {

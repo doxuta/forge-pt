@@ -3,6 +3,7 @@ import { Button, Page } from "konsta/react";
 import { useState } from "react";
 import { DumbbellIcon } from "../components/icons.tsx";
 import { loginWithPasskey } from "../lib/auth.ts";
+import { t } from "../lib/i18n.ts";
 
 export const Route = createFileRoute("/dang-nhap")({ component: Login });
 
@@ -18,7 +19,7 @@ function Login() {
       await loginWithPasskey();
       await navigate({ to: "/" });
     } catch {
-      setError("Không đăng nhập được. Vui lòng thử lại.");
+      setError(t("Chưa đăng nhập được. Thử lại nhé."));
     } finally {
       setBusy(false);
     }
@@ -34,9 +35,9 @@ function Login() {
           >
             <DumbbellIcon className="size-9" />
           </span>
-          <h1 className="mt-6 t-title1">Đăng nhập Forge</h1>
+          <h1 className="mt-6 t-title1">{t("Đăng nhập Forge")}</h1>
           <p className="mt-2 t-body text-text-2">
-            Tập luyện và ăn uống theo kế hoạch của riêng bạn. Đăng nhập bằng passkey trên máy này.
+            {t("Tập và ăn theo kế hoạch của riêng bạn. Đăng nhập bằng passkey trên máy này.")}
           </p>
         </div>
         {error && (
@@ -46,10 +47,10 @@ function Login() {
         )}
         <div className="mt-auto pt-8 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <Button rounded large onClick={onLogin} disabled={busy}>
-            Đăng nhập bằng passkey
+            {t("Đăng nhập bằng passkey")}
           </Button>
           <p className="mt-4 text-center t-foot text-text-2">
-            Forge hỗ trợ tập luyện &amp; dinh dưỡng, không thay thế tư vấn y tế.
+            {t("Forge hỗ trợ tập luyện & dinh dưỡng, không thay thế tư vấn y tế.")}
           </p>
         </div>
       </main>

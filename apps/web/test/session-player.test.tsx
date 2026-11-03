@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SetRow } from "../src/components/SetRow.tsx";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { setLangForTest, t } from "../src/lib/i18n.ts";
 import {
   FakeAudioContext,
   fakeAudio,
@@ -156,9 +157,7 @@ it("logs 62,5 kg as 62.5", async () => {
 it("keeps Xong hiệp disabled until reps and kg are valid", async () => {
   await open(planOf([item(BENCH, sets(2, 2, null))]));
   expect(
-    screen.getByText(
-      "Chưa có mức tạ cho bài này. Chọn mức tạ mà bạn làm được 6–10 lần và còn khoảng 3 lần nữa là hết sức.",
-    ),
+    screen.getByText("Chưa có mức tạ. Chọn mức bạn làm được 6–10 lần mà vẫn còn dư khoảng 3 lần."),
   ).toBeInTheDocument();
   expect(doneButton()).toBeDisabled();
   type(kgInput(), "abc");
@@ -177,7 +176,7 @@ it("keeps Xong hiệp disabled until reps and kg are valid", async () => {
   expect(doneButton()).toBeEnabled();
 });
 
-const RIR_HINT = "Chọn “Còn làm thêm được mấy lần?” để lưu hiệp. Forge dùng số này để chỉnh tạ.";
+const RIR_HINT = "Chọn số lần còn làm thêm được để lưu hiệp.";
 
 it("keeps Xong hiệp disabled on a loaded set until RIR is picked, and says why", async () => {
   const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
@@ -242,7 +241,7 @@ it("resets the load and asks for calibration after a swap", async () => {
 
   expect(
     await screen.findByText(
-      "Chưa có mức tạ cho bài này. Chọn mức tạ mà bạn làm được 6–10 lần và còn khoảng 3 lần nữa là hết sức.",
+      "Chưa có mức tạ. Chọn mức bạn làm được 6–10 lần mà vẫn còn dư khoảng 3 lần.",
     ),
   ).toBeInTheDocument();
   expect(screen.getAllByText("6–10 lần · còn dư 3 lần")).toHaveLength(2); // both remaining sets
@@ -384,7 +383,7 @@ it("PAIN: long-standing pain at 8 or more is handled as new pain", async () => {
   fireEvent.click(within(sheet).getByRole("button", { name: "8" }));
   const group = await within(sheet).findByRole("group", { name: "Đau này mới hay đã lâu?" });
   fireEvent.click(within(group).getByRole("radio", { name: /Đau đã lâu/u }));
-  expect(await within(sheet).findByText(/xem như đau mới/u)).toBeInTheDocument();
+  expect(await within(sheet).findByText(/tính như đau mới/u)).toBeInTheDocument();
   expect(within(sheet).getByText(/bác sĩ hoặc chuyên viên/u)).toBeInTheDocument();
   expect(within(sheet).queryByRole("button", { name: "Giảm 10%" })).toBeNull();
   fireEvent.click(within(sheet).getByRole("button", { name: "Đổi bài" }));
@@ -433,7 +432,7 @@ it("PAIN: Bỏ bài này drops the exercise, logs the pain and marks the same-mu
     painMuscles: ["chest"],
   });
   // The other chest exercise is marked, the back one is not.
-  const marked = screen.getAllByText(/Cùng nhóm cơ với chỗ đau mới/u);
+  const marked = screen.getAllByText(/Dùng nhóm cơ đang đau/u);
   expect(marked).toHaveLength(1);
   expect(marked[0]?.closest("li")).toHaveTextContent(nameOf(DB_BENCH));
 });
@@ -523,9 +522,7 @@ it("never raises the load with Giảm 10%", async () => {
   fireEvent.click(within(sheet).getByRole("button", { name: "7" }));
   // At the lightest step there is nothing to take off: say so instead of a button that does nothing.
   expect(await within(sheet).findByRole("button", { name: "Giảm 10%" })).toBeDisabled();
-  expect(
-    within(sheet).getByText("Đã ở mức tạ nhẹ nhất của bài này, hãy bấm Đổi bài."),
-  ).toBeInTheDocument();
+  expect(within(sheet).getByText("Đã ở mức tạ nhẹ nhất, bấm Đổi bài nhé.")).toBeInTheDocument();
   expect(kgInput().value).toBe("2");
   expect(screen.queryByText(/Đã chỉnh/)).not.toBeInTheDocument();
   expect((await db.activeSession.get("current"))?.nextLoads["upper_a:0:0"]?.loadKg).toBe(2);
@@ -885,4 +882,93 @@ it("holds a wake lock while the session screen is open", async () => {
   renderAt(`/tap/${sessionId}`);
   expect(await screen.findByRole("heading", { name: "Thân trên A" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: `Mở bài ${nameOf(BENCH)}` })).toBeInTheDocument();
+});
+
+/** A Vietnamese letter with a mark: none may be left on the parts in English. */
+const VI_MARK = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+
+it("speaks English on the workout screens when English is on", async () => {
+  setLangForTest("en");
+  try {
+    const benchEn = exerciseById(BENCH)?.nameEn ?? BENCH;
+    const { sessionId } = await seed(planOf([item(BENCH, sets(2, 2, 60))]));
+    renderAt(`/tap/${sessionId}?bai=upper_a:0`);
+    await screen.findByRole("heading", { name: benchEn });
+
+    // The sets and the open set's editor.
+    const setsCard = screen.getByRole("region", { name: "Sets" });
+    expect(within(setsCard).getAllByText("60 kg · 6–10 reps · 2 reps left")).toHaveLength(2);
+    expect(within(setsCard).getByText("Set 1")).toBeInTheDocument();
+    expect(screen.getByLabelText("Weight (kg)")).toHaveValue("60");
+    expect(screen.getByLabelText("Reps")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "How many more reps could you do?" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Log set" })).toBeDisabled();
+    expect(setsCard.textContent).not.toMatch(VI_MARK);
+    expect(screen.getByRole("button", { name: `How Forge planned ${benchEn}` })).toHaveTextContent(
+      "How Forge planned this exercise",
+    );
+
+    // The pain sheet, with its library link.
+    fireEvent.click(screen.getByRole("button", { name: "Report pain" }));
+    const pain = screen.getByRole("dialog", { name: "How bad is the pain? (0–10)" });
+    fireEvent.click(within(pain).getByRole("button", { name: "7" }));
+    expect(await within(pain).findByText("Swap the exercise or lower the weight")).toBeVisible();
+    expect(within(pain).getByRole("button", { name: "Lower by 10%" })).toBeInTheDocument();
+    expect(pain.textContent).not.toMatch(VI_MARK);
+    fireEvent.click(within(pain).getByRole("button", { name: "Learn more about reporting pain" }));
+    // WhySheet (another screen's file) picks the card's language; either title proves the link.
+    const title = await screen.findByText(
+      /^(Reporting pain during a workout|Báo đau trong buổi tập)$/,
+    );
+    // A sibling of the pain sheet, never inside it: Konsta's sheet has no portal and its transform
+    // would clip a nested fixed sheet to the pain sheet's height.
+    expect(pain).not.toContainElement(title);
+    const why = title.closest('[role="dialog"]') as HTMLElement;
+    expect(why).not.toBeNull();
+    expect(why.parentElement).toBe(pain.parentElement);
+  } finally {
+    setLangForTest("vi");
+  }
+});
+
+it("speaks English on the overview and the end of a workout", async () => {
+  setLangForTest("en");
+  try {
+    const benchEn = exerciseById(BENCH)?.nameEn ?? BENCH;
+    const { sessionId } = await seed(planOf([item(BENCH, sets(2, 2, 60))]));
+    renderAt(`/tap/${sessionId}`);
+    // The plan's name is the content agent's line: whatever t() makes of it.
+    await screen.findByRole("heading", { name: t("Thân trên A") });
+
+    expect(screen.getByText(/^0\/1 exercises done · \d+ min$/)).toBeInTheDocument();
+    const list = screen.getByRole("region", { name: "Exercises" });
+    expect(within(list).getByText("2 sets · 6–10 reps · 60 kg")).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: `Open ${benchEn}` })).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: `Done – ${benchEn}` })).toBeInTheDocument();
+    expect(list.textContent).not.toMatch(VI_MARK);
+
+    fireEvent.click(screen.getByRole("button", { name: "End workout" }));
+    const ask = screen.getByRole("dialog", { name: "End this workout" });
+    expect(
+      within(ask).getByText(
+        `2 sets have no numbers yet: ${benchEn} (2). Log them so Forge picks the right weights next time.`,
+      ),
+    ).toBeInTheDocument();
+    expect(ask.textContent).not.toMatch(VI_MARK);
+    fireEvent.click(within(ask).getByRole("button", { name: "End and save" }));
+
+    const sheet = screen.getByRole("dialog", { name: "End workout" });
+    expect(within(sheet).getByRole("group", { name: "How hard was it? (1–10)" })).toBeVisible();
+    expect(within(sheet).getByRole("radio", { name: "Just right" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("group", { name: "Any joint pain?" })).toBeVisible();
+    expect(within(sheet).getByText("Rate it from 1 to 10 to save the workout.")).toBeVisible();
+    // Everything but the summary, whose plan name is the content agent's line.
+    const summary = await within(sheet).findByRole("region", { name: "Workout summary" });
+    expect(within(summary).getByText("0/1 exercises done")).toBeInTheDocument();
+    const rest = (sheet.textContent ?? "").replace(summary.textContent ?? "", "");
+    expect(rest).not.toMatch(VI_MARK);
+    expect(summary.textContent?.replace(t("Thân trên A"), "")).not.toMatch(VI_MARK);
+  } finally {
+    setLangForTest("vi");
+  }
 });

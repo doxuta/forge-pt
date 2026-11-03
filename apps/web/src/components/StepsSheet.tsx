@@ -2,6 +2,8 @@ import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Block, List } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { failureText, postJson } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
+import { numberVi } from "../lib/numbers.ts";
 import { CheckIcon } from "./icons.tsx";
 import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
 import { FieldRow, GlassButton } from "./ui.tsx";
@@ -36,7 +38,7 @@ export function StepsSheet({ onClose }: { onClose: () => void }) {
     try {
       await saveSteps(queryClient, steps);
     } catch (err) {
-      setError(failureText(err, "Không lưu được số bước."));
+      setError(failureText(err, t("Không lưu được số bước.")));
       setBusy(false);
       return;
     }
@@ -44,7 +46,7 @@ export function StepsSheet({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <ModalSheet label="Ghi bước chân" onClose={onClose} focusId="steps-avg">
+    <ModalSheet label={t("Ghi bước chân")} onClose={onClose} focusId="steps-avg">
       <form
         className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto"
         onSubmit={onSubmit}
@@ -56,24 +58,25 @@ export function StepsSheet({ onClose }: { onClose: () => void }) {
             <GlassButton
               prominent
               type="submit"
-              aria-label="Lưu bước chân"
+              aria-label={t("Lưu bước chân")}
               disabled={steps === null || busy}
             >
               <CheckIcon />
             </GlassButton>
           }
         >
-          Bước chân
+          {t("Bước chân")}
         </SheetTitle>
         <p className="px-4 pt-2 t-sub text-text-2">
-          Mở app Sức khỏe, chọn Bước, xem trung bình mỗi ngày của tuần qua rồi nhập số đó. Ghi mỗi
-          tuần một lần là đủ.
+          {t(
+            "Mỗi tuần ghi một lần: số bước trung bình mỗi ngày của tuần qua, xem trong app Sức khỏe.",
+          )}
         </p>
         <List strong inset colors={SHEET_LIST}>
           <FieldRow
             id="steps-avg"
-            label="Bước mỗi ngày"
-            placeholder="7.500"
+            label={t("Bước mỗi ngày")}
+            placeholder={numberVi(7500)}
             type="text"
             inputMode="numeric"
             autoComplete="off"
@@ -83,7 +86,12 @@ export function StepsSheet({ onClose }: { onClose: () => void }) {
         </List>
         <Block>
           {text.trim() !== "" && steps === null && (
-            <p role="alert">Nhập số bước từ 0 đến 100.000, ví dụ 7.500.</p>
+            <p role="alert">
+              {t("Nhập số bước từ 0 đến {max}, ví dụ {example}.", {
+                max: numberVi(100000),
+                example: numberVi(7500),
+              })}
+            </p>
           )}
           {error && <p role="alert">{error}</p>}
         </Block>

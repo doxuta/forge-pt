@@ -115,7 +115,8 @@ export function parseCm(text: string): number | null {
   return n !== null && n >= 10 && n <= 300 ? n : null;
 }
 
-// The body questions, shared by the onboarding step and Cài đặt › Hồ sơ.
+// The body questions, shared by the onboarding step and Cài đặt › Hồ sơ. Vietnamese, as the
+// t() keys: Choice translates the option labels, and the errors go through t() where shown.
 export const SEX_OPTIONS = [
   ["male", "Nam"],
   ["female", "Nữ"],

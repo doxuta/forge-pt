@@ -1,14 +1,16 @@
 import { explain, explainTopic, READ_MORE, type Source } from "@forge/content";
 import type { Reason } from "@forge/engine";
 import { Block } from "konsta/react";
+import { inLang, t } from "../lib/i18n.ts";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 
 type Strength = Exclude<Source["strength"], "heuristic">;
 
-const STRENGTH_VI: Record<Strength, string> = {
-  strong: "mạnh",
-  moderate: "vừa",
-  weak: "yếu",
+/** Whole lines, so each is one catalog entry; read through t() at render. */
+const STRENGTH_LINE: Record<Strength, string> = {
+  strong: "Bằng chứng: mạnh",
+  moderate: "Bằng chứng: vừa",
+  weak: "Bằng chứng: yếu",
 };
 
 const sourceUrl = (s: { doi?: string; pmid?: string }) =>
@@ -54,7 +56,10 @@ function unique(reasons: Reason[], labelled: LabelledReasons[]) {
   return byKey;
 }
 
-/** The evidence cards behind a plan or a load change, duplicates shown once. Render only while open. */
+/**
+ * The evidence cards behind a plan or a load change, duplicates shown once, in the app's language.
+ * Render only while open.
+ */
 export function WhySheet({
   reasons,
   labelled = [],
@@ -72,26 +77,29 @@ export function WhySheet({
     ...new Set([...topics, ...cards.flatMap(([, c]) => READ_MORE.get(c.reason.ruleId) ?? [])]),
   ].flatMap((id) => explainTopic(id) ?? []);
   return (
-    <ModalSheet label="Tìm hiểu thêm" onClose={onClose}>
+    <ModalSheet label={t("Tìm hiểu thêm")} onClose={onClose}>
       <div className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto">
-        <SheetTitle onClose={onClose}>Tìm hiểu thêm</SheetTitle>
+        <SheetTitle onClose={onClose}>{t("Tìm hiểu thêm")}</SheetTitle>
         <Block className="mt-3 space-y-5">
           {cards.length === 0 && readMore.length === 0 && (
-            <p>Không có điều chỉnh đặc biệt nào, mọi thứ theo kế hoạch thường lệ.</p>
+            <p>{t("Không có gì thay đổi, mọi thứ vẫn theo kế hoạch.")}</p>
           )}
           {cards.map(([key, { reason, labels }]) => {
             const card = explain(reason);
+            const detail = inLang(card.detailVi, card.detailEn);
             return (
               <section key={key} className="space-y-2">
-                <h3 className="font-semibold">{card.titleVi}</h3>
+                <h3 className="font-semibold">{inLang(card.titleVi, card.titleEn)}</h3>
                 {labels.length > 0 && (
-                  <p className="t-foot text-text-2">{`Bài: ${labels.join(", ")}`}</p>
+                  <p className="t-foot text-text-2">
+                    {t("Bài: {names}", { names: labels.join(", "), n: labels.length })}
+                  </p>
                 )}
-                <Body text={card.bodyVi} />
-                {card.detailVi && (
+                <Body text={inLang(card.bodyVi, card.bodyEn)} />
+                {detail && (
                   <details>
-                    <summary className="min-h-11 py-2 text-ink">Xem chi tiết</summary>
-                    <p>{card.detailVi}</p>
+                    <summary className="min-h-11 py-2 text-ink">{t("Xem chi tiết")}</summary>
+                    <p>{detail}</p>
                   </details>
                 )}
                 <Sources sources={card.sources} />
@@ -100,14 +108,16 @@ export function WhySheet({
           })}
           {readMore.length > 0 && (
             <section className="space-y-2">
-              <h2 className="t-title3">Đọc thêm</h2>
-              {readMore.map((t) => (
+              <h2 className="t-title3">{t("Đọc thêm")}</h2>
+              {readMore.map((topic) => (
                 // A lone topic (e.g. opened from the library) starts open.
-                <details key={t.topicId} open={cards.length === 0 && readMore.length === 1}>
-                  <summary className="min-h-11 py-2 font-semibold">{t.titleVi}</summary>
+                <details key={topic.topicId} open={cards.length === 0 && readMore.length === 1}>
+                  <summary className="min-h-11 py-2 font-semibold">
+                    {inLang(topic.titleVi, topic.titleEn)}
+                  </summary>
                   <div className="space-y-2">
-                    <Body text={t.bodyVi} />
-                    <Sources sources={t.sources} />
+                    <Body text={inLang(topic.bodyVi, topic.bodyEn)} />
+                    <Sources sources={topic.sources} />
                   </div>
                 </details>
               ))}
@@ -128,14 +138,14 @@ function Sources({ sources }: { sources: Source[] }) {
           <li key={s.citation}>
             {url ? (
               <a href={url} target="_blank" rel="noopener noreferrer" className="text-ink">
-                {s.citation}
+                {inLang(s.citation, s.citationEn)}
               </a>
             ) : (
-              <span>{s.citation}</span>
+              <span>{inLang(s.citation, s.citationEn)}</span>
             )}
             {/* A rule Forge chose itself says so in its citation; no "evidence" line under it. */}
             {s.strength !== "heuristic" && (
-              <span className="block text-text-2">{`Bằng chứng: ${STRENGTH_VI[s.strength]}`}</span>
+              <span className="block text-text-2">{t(STRENGTH_LINE[s.strength])}</span>
             )}
           </li>
         );

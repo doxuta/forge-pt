@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { t } from "../lib/i18n.ts";
 import { TONE_TEXT, type Tone } from "./ui.tsx";
 
 const round1 = (v: number) => Math.round(v * 10) / 10;
@@ -108,7 +109,7 @@ export function WeekBars({
   days: Array<{ day: string; value: number }>;
   today: string;
   tone: Tone;
-  /** "phút": spoken after each value in the label. */
+  /** "phút", already in the reader's language: spoken after each value in the label. */
   unit: string;
 }) {
   const W = 140;
@@ -118,7 +119,10 @@ export function WeekBars({
   const bar = 10;
   const colour = BAR[tone];
   const label = days
-    .map((d, i) => `${WEEKDAY_LONG[i]} ${d.value > 0 ? `${d.value} ${unit}` : "chưa có"}`)
+    .map((d, i) => {
+      const day = t(WEEKDAY_LONG[i] ?? "");
+      return d.value > 0 ? `${day} ${d.value} ${unit}` : t("{day} chưa có", { day });
+    })
     .join(", ");
   return (
     <div>
@@ -147,7 +151,7 @@ export function WeekBars({
             key={d.day}
             className={d.day === today ? "font-bold text-text" : "font-medium text-text-2"}
           >
-            {WEEKDAY_SHORT[i]}
+            {t(WEEKDAY_SHORT[i] ?? "")}
           </span>
         ))}
       </div>

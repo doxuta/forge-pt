@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ComponentType, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { t } from "../lib/i18n.ts";
 import { DayFlagSheet, FLAG_WORD } from "./DayFlagSheet.tsx";
 import {
   BallIcon,
@@ -67,21 +68,22 @@ export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
   };
   const close = () => setOpen(null);
   const groups: Item[][] = [
-    [{ label: "Ghi bữa ăn", Icon: MealIcon, run: onLogFood }],
+    [{ label: t("Ghi bữa ăn"), Icon: MealIcon, run: onLogFood }],
     [
       {
-        label: weighIn ? "Sửa cân nặng" : "Nhập cân nặng",
+        label: weighIn ? t("Sửa cân nặng") : t("Nhập cân nặng"),
         Icon: ScaleIcon,
         run: () => setOpen("weigh"),
       },
-      { label: "Ghi giấc ngủ", Icon: MoonIcon, run: () => setOpen("sleep") },
-      { label: "Ghi thể thao", Icon: BallIcon, run: () => setOpen("sport") },
-      { label: "Nhập số đo", Icon: RulerIcon, run: () => void navigate({ to: "/so-do" }) },
-      { label: "Ghi bước chân", Icon: ShoeIcon, run: () => setOpen("steps") },
+      { label: t("Ghi giấc ngủ"), Icon: MoonIcon, run: () => setOpen("sleep") },
+      { label: t("Ghi thể thao"), Icon: BallIcon, run: () => setOpen("sport") },
+      { label: t("Nhập số đo"), Icon: RulerIcon, run: () => void navigate({ to: "/so-do" }) },
+      { label: t("Ghi bước chân"), Icon: ShoeIcon, run: () => setOpen("steps") },
     ],
     [
       {
-        label: flag ? `Hôm nay: ${FLAG_WORD[flag]}` : "Ngày ốm hoặc đi xa",
+        // FLAG_WORD is DayFlagSheet's Vietnamese; its English is in that sheet's catalog.
+        label: flag ? t("Hôm nay: {flag}", { flag: t(FLAG_WORD[flag]) }) : t("Ngày ốm hoặc đi xa"),
         Icon: BandaidsIcon,
         run: () => setOpen("flag"),
       },
@@ -91,7 +93,7 @@ export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
     <>
       <GlassButton
         ref={trigger}
-        aria-label="Ghi"
+        aria-label={t("Ghi")}
         aria-haspopup="dialog"
         aria-expanded={menu}
         onClick={() => setMenu(true)}
@@ -106,7 +108,7 @@ export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
               {/* The rest of the screen: a tap there closes the menu, as on iOS. */}
               <button
                 type="button"
-                aria-label="Đóng menu"
+                aria-label={t("Đóng menu")}
                 tabIndex={-1}
                 className="fixed inset-0 z-40 cursor-default"
                 onClick={closeMenu}
@@ -114,7 +116,7 @@ export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
               <div
                 data-log-menu
                 role="dialog"
-                aria-label="Ghi"
+                aria-label={t("Ghi")}
                 className="menu-in menu-glass fixed top-[calc(max(16px,var(--k-safe-area-top))+52px)] right-[var(--margin)] z-40 w-[min(17.5rem,calc(100vw-2*var(--margin)))] overflow-hidden rounded-[26px]"
               >
                 {groups.map((group, g) => (

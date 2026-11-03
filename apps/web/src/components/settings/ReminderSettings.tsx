@@ -1,6 +1,7 @@
 import { Block, Button } from "konsta/react";
 import { useEffect, useState } from "react";
 import { ApiError, api, failureText } from "../../lib/api.ts";
+import { t } from "../../lib/i18n.ts";
 import { useOnline } from "../../lib/online.ts";
 import {
   canPush,
@@ -77,6 +78,7 @@ export function ReminderSettings() {
 
   if (state === "hidden") return null;
 
+  /** `failed` opens the message, already in the reader's language ("Không bật được."). */
   function run(ready: Ready, action: () => Promise<boolean>, failed: string) {
     setBusy(true);
     setMessage("");
@@ -88,8 +90,9 @@ export function ReminderSettings() {
       (err) => {
         setBusy(false);
         if (Notification.permission === "denied") setState("denied");
+        // Only enablePush throws SubscribeError.
         else if (err instanceof SubscribeError)
-          setMessage(`${failed} Máy chưa cho đăng ký thông báo, thử lại sau.`);
+          setMessage(t("Không bật được. Máy chưa cho nhận thông báo, thử lại sau."));
         else setMessage(failureText(err, failed));
       },
     );
@@ -107,25 +110,27 @@ export function ReminderSettings() {
       .then(
         ({ sent }) =>
           setMessage(
-            sent > 0 ? "Đã gửi thông báo thử." : "Chưa gửi được. Tắt rồi bật lại nhắc nhở.",
+            sent > 0 ? t("Đã gửi thông báo thử.") : t("Chưa gửi được. Tắt rồi bật lại nhắc nhở."),
           ),
-        (err) => setMessage(failureText(err, "Không gửi được.")),
+        (err) => setMessage(failureText(err, t("Không gửi được."))),
       )
       .finally(() => setBusy(false));
   }
 
   return (
-    <Section id="nhac-nho-title" title="Nhắc nhở" list>
+    <Section id="nhac-nho-title" title={t("Nhắc nhở")} list>
       <Block className="mt-0">
-        {state === "loading" && <p>Đang tải…</p>}
-        {state === "error" && <p>Không tải được nhắc nhở. Cần mạng để đổi nhắc nhở.</p>}
+        {state === "loading" && <p>{t("Đang tải…")}</p>}
+        {state === "error" && <p>{t("Không tải được nhắc nhở. Cần có mạng mới đổi được.")}</p>}
         {state === "unsupported" && (
           <p>
-            Thêm Forge vào Màn hình chính (iOS 16.4 trở lên) rồi mở từ biểu tượng để bật nhắc nhở.
+            {t(
+              "Để bật nhắc nhở, thêm Forge vào Màn hình chính (iOS 16.4 trở lên) rồi mở Forge từ biểu tượng đó.",
+            )}
           </p>
         )}
         {state === "denied" && (
-          <p>Bạn đã chặn thông báo. Bật lại trong Cài đặt iPhone › Forge › Thông báo.</p>
+          <p>{t("Bạn đã chặn thông báo. Bật lại trong Cài đặt iPhone › Forge › Thông báo.")}</p>
         )}
         {typeof state === "object" && !state.on && (
           <Button
@@ -134,18 +139,26 @@ export function ReminderSettings() {
             disabled={busy}
             // No await before enablePush: its first await is subscribe, inside the tap.
             onClick={() =>
-              run(state, () => enablePush(state.reg, state.key).then(() => true), "Không bật được.")
+              run(
+                state,
+                () => enablePush(state.reg, state.key).then(() => true),
+                t("Không bật được."),
+              )
             }
           >
-            Bật nhắc nhở
+            {t("Bật nhắc nhở")}
           </Button>
         )}
         {typeof state === "object" && state.on && (
           <>
-            <p>Đang bật: nhắc cân buổi sáng, nhắc ngày tập, nhắc xem calo tuần mới vào thứ Hai.</p>
+            <p>
+              {t(
+                "Đang bật: nhắc cân buổi sáng, nhắc ngày tập và nhắc xem calo tuần mới vào thứ Hai.",
+              )}
+            </p>
             <div className="mt-4 space-y-2">
               <Button large rounded clear disabled={busy} onClick={sendTest}>
-                Gửi thử
+                {t("Gửi thử")}
               </Button>
               <Button
                 large
@@ -153,10 +166,10 @@ export function ReminderSettings() {
                 clear
                 disabled={busy}
                 onClick={() =>
-                  run(state, () => disablePush(state.reg).then(() => false), "Không tắt được.")
+                  run(state, () => disablePush(state.reg).then(() => false), t("Không tắt được."))
                 }
               >
-                Tắt nhắc nhở
+                {t("Tắt nhắc nhở")}
               </Button>
             </div>
           </>
@@ -165,9 +178,9 @@ export function ReminderSettings() {
         <p role="status" className="mt-4 text-center">
           {message}
         </p>
-        <p className="mt-4 t-sub text-text-2">Nhắc tập đến trong 60 phút trước giờ hay tập.</p>
+        {/* When each reminder comes is in the cards behind the row below, not on this screen. */}
       </Block>
-      <LinkRow onClick={() => setWhyOpen(true)}>Tìm hiểu thêm về cách Forge nhắc</LinkRow>
+      <LinkRow onClick={() => setWhyOpen(true)}>{t("Tìm hiểu thêm về cách Forge nhắc")}</LinkRow>
       {whyOpen && <WhySheet reasons={[]} topics={TOPICS} onClose={() => setWhyOpen(false)} />}
     </Section>
   );

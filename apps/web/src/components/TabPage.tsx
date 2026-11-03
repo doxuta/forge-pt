@@ -1,5 +1,6 @@
 import { Navbar, Page } from "konsta/react";
 import type { ReactNode } from "react";
+import { t } from "../lib/i18n.ts";
 import { BackLink } from "./BackLink.tsx";
 import { SettingsIcon } from "./icons.tsx";
 import { useTabPath } from "./TabBar.tsx";
@@ -40,7 +41,7 @@ export function TabPage({
       <GlassGroup>
         {actions}
         {gear && (
-          <GlassLink to="/cai-dat" label="Cài đặt">
+          <GlassLink to="/cai-dat" label={t("Cài đặt")}>
             <SettingsIcon />
           </GlassLink>
         )}

@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { InstallHint } from "../src/components/InstallHint.tsx";
 import { OFFLINE_READY_MS, UpdatePrompt } from "../src/components/UpdatePrompt.tsx";
+import { setLangForTest } from "../src/lib/i18n.ts";
 import { isIosSafari, isStandalone, watchForUpdates } from "../src/lib/pwa.ts";
 
 const IPHONE_SAFARI =
@@ -110,9 +111,38 @@ it("shows the offline-ready message until dismissed", () => {
       onDismissOfflineReady={onDismiss}
     />,
   );
-  expect(screen.getByText("Đã sẵn sàng dùng offline")).toBeInTheDocument();
+  expect(screen.getByText("Forge đã dùng được khi không có mạng")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
   expect(onDismiss).toHaveBeenCalledOnce();
+});
+
+// Letters only Vietnamese spelling uses: none may be left on a screen in English.
+const VI_MARKS = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+
+it("words the update, offline and install notes in English when English is on", () => {
+  setLangForTest("en");
+  try {
+    vi.stubGlobal("navigator", { userAgent: IPHONE_SAFARI });
+    vi.stubGlobal("matchMedia", media(false));
+    const { container } = render(
+      <>
+        <UpdatePrompt needRefresh onUpdate={() => {}} offlineReady />
+        <InstallHint />
+      </>,
+    );
+    expect(screen.getByText("Update available")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Later" })).toBeInTheDocument();
+    expect(screen.getByText("Forge now works offline")).toBeInTheDocument();
+    expect(screen.getByText(/^Install Forge: tap/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Close" })).toHaveLength(2);
+    const labels = [...container.querySelectorAll("[aria-label]")].map((el) =>
+      el.getAttribute("aria-label"),
+    );
+    expect(`${container.textContent} ${labels.join(" ")}`).not.toMatch(VI_MARKS);
+  } finally {
+    setLangForTest("vi");
+  }
 });
 
 it("renders nothing when no update is waiting", () => {

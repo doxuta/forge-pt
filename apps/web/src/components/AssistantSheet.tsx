@@ -1,10 +1,9 @@
-import { jumpText, SITE_SHORT_VI } from "@forge/content";
+import { exerciseById, jumpText, SITE_SHORT_VI } from "@forge/content";
 import {
   type AssistantAction,
   type AssistantReply,
   type AssistantSession,
   addDays,
-  ddmm,
   localDate,
   type Site,
   sleepMinutes,
@@ -19,17 +18,19 @@ import { saveMeasurements } from "../data/body.ts";
 import { atTime, useFoodLog } from "../data/food.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
+import { exName, lang, t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
-import { FLAG_WORD, saveDayFlag } from "./DayFlagSheet.tsx";
+import { dayShort, FLAG_WORD, saveDayFlag } from "./DayFlagSheet.tsx";
 import { ScalePicker } from "./FinishSheet.tsx";
 import { ArrowUpIcon, ChatIcon, CheckIcon, DumbbellIcon, MicIcon, QuestionIcon } from "./icons.tsx";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 import { hoursVi, saveSleep } from "./SleepSheet.tsx";
 import { KINDS, logSport, outdoorByDefault } from "./SportLogSheet.tsx";
 import { saveSteps } from "./StepsSheet.tsx";
-import { GlassButton } from "./ui.tsx";
+import { GlassButton, LinkRow } from "./ui.tsx";
 import { farOffQuestion, saveWeighIn } from "./WeighInSheet.tsx";
+import { WhySheet } from "./WhySheet.tsx";
 
 // "Hỏi Forge": one sentence, typed or dictated with the keyboard's mic, anywhere in the app. The
 // server's AI answers and proposes actions; each shows here as a card with its values, and
@@ -44,9 +45,10 @@ export type ChatSession = {
   onSet: (s: AssistantSetAction) => Promise<string | null>;
 };
 
-export const AI_FAILED = "Không gửi được cho AI, thử lại hoặc ghi bằng nút +.";
-const AI_OFF = "AI đang tắt cho tài khoản này, nên chưa hỏi Forge được. Vẫn ghi được bằng nút +.";
-const OFFLINE = "Hỏi Forge cần mạng. Khi có mạng hãy thử lại, hoặc ghi bằng nút +.";
+// Vietnamese keys, shown through t().
+export const AI_FAILED = "Không gửi được cho AI. Thử lại, hoặc ghi bằng nút +.";
+const AI_OFF = "AI đang tắt cho tài khoản này. Bạn vẫn ghi được bằng nút +.";
+const OFFLINE = "Hỏi Forge cần mạng. Có mạng thì thử lại, hoặc ghi bằng nút +.";
 /** The server gives the whole turn 15 s, the food parse included. */
 const CHAT_TIMEOUT_MS = 20_000;
 /** Turns sent with each question; the server takes at most 10. */
@@ -91,11 +93,28 @@ function writeChat(userId: string, day: string, turns: Turn[]) {
 
 // ---------------------------------------------------------------- what a card says
 
-const kindWord = (kind: string) => KINDS.find(([k]) => k === kind)?.[1] ?? kind;
+const kindWord = (kind: string) => t(KINDS.find(([k]) => k === kind)?.[1] ?? kind);
+
+/** How jumpText speaks here: this screen's language, numbers and dates. */
+const SAY = { t, num: numberVi, day: dayShort };
 
 function dayWord(day: string) {
   const today = localDate(new Date());
-  return day === today ? "Hôm nay" : day === addDays(today, -1) ? "Hôm qua" : `Ngày ${ddmm(day)}`;
+  return day === today
+    ? t("Hôm nay")
+    : day === addDays(today, -1)
+      ? t("Hôm qua")
+      : t("Ngày {date}", { date: dayShort(day) });
+}
+
+/** A set's line, each case whole: "Đẩy ngực · 40 kg × 8 lần, còn dư 2". */
+function setLine(name: string, loadKg: number | null, reps: number, rir: number | null): string {
+  const vars = { name, kg: loadKg === null ? "" : numberVi(loadKg), n: reps, rir: rir ?? "" };
+  if (loadKg === null)
+    return rir === null ? t("{name} · {n} lần", vars) : t("{name} · {n} lần, còn dư {rir}", vars);
+  return rir === null
+    ? t("{name} · {kg} kg × {n} lần", vars)
+    : t("{name} · {kg} kg × {n} lần, còn dư {rir}", vars);
 }
 
 /** A sport's effort, a set's reps left: picked on the card when the sentence did not say. */
@@ -103,33 +122,37 @@ const needsPick = (a: AssistantAction) =>
   (a.type === "sport" && a.srpe === null) ||
   (a.type === "set" && a.rir === null && a.loadKg !== null);
 
-/** The card's lines, in plain Vietnamese. */
+/** The card's lines, in plain words. Dish names stay as logged. */
 function linesOf(a: AssistantAction, session: AssistantSession | null): string[] {
   switch (a.type) {
     case "weigh_in":
-      return [`Cân nặng ${numberVi(a.kg)} kg`];
+      return [t("Cân nặng {kg} kg", { kg: numberVi(a.kg) })];
     case "food":
       return a.lines.map((l) => {
         const amount = l.size
           ? `${l.size} × ${numberVi(l.quantity)}`
-          : `${numberVi(l.quantity)} phần (ước tính)`;
+          : t("{n} phần (ước tính)", { n: numberVi(l.quantity) });
         return `${l.name} · ${amount} · ${numberVi(l.kcal)} kcal · ${a.at}`;
       });
     case "sleep":
       return [
-        `Giấc ngủ ${a.bedTime} – ${a.wakeTime} · ${hoursVi(sleepMinutes(a.bedTime, a.wakeTime))}`,
+        t("Giấc ngủ {bed} – {wake} · {hours}", {
+          bed: a.bedTime,
+          wake: a.wakeTime,
+          hours: hoursVi(sleepMinutes(a.bedTime, a.wakeTime)),
+        }),
       ];
     case "steps":
-      return [`Bước chân ${numberVi(a.steps)} mỗi ngày`];
+      return [t("Bước chân {n} mỗi ngày", { n: numberVi(a.steps) })];
     case "measure":
-      return [a.entries.map((e) => `${SITE_SHORT_VI[e.site]} ${numberVi(e.cm)} cm`).join(" · ")];
+      return [a.entries.map((e) => `${t(SITE_SHORT_VI[e.site])} ${numberVi(e.cm)} cm`).join(" · ")];
     case "sport":
       return [
         [
           kindWord(a.kind),
-          `${a.durationMin} phút`,
-          a.endedAt ? `xong lúc ${a.endedAt}` : null,
-          a.srpe === null ? null : `nặng ${a.srpe}/10`,
+          t("{min} phút", { min: a.durationMin }),
+          a.endedAt ? t("xong lúc {time}", { time: a.endedAt }) : null,
+          a.srpe === null ? null : t("nặng {srpe}/10", { srpe: a.srpe }),
         ]
           .filter(Boolean)
           .join(" · "),
@@ -137,14 +160,13 @@ function linesOf(a: AssistantAction, session: AssistantSession | null): string[]
     case "day_flag":
       return [
         a.kind === null
-          ? `${dayWord(a.day)}: bỏ đánh dấu`
-          : `${dayWord(a.day)}: ${FLAG_WORD[a.kind]}`,
+          ? t("{day}: bỏ đánh dấu", { day: dayWord(a.day) })
+          : `${dayWord(a.day)}: ${t(FLAG_WORD[a.kind])}`,
       ];
     case "set": {
-      const name =
-        session?.exercises.find((e) => e.exerciseId === a.exerciseId)?.nameVi ?? a.exerciseId;
-      const work = a.loadKg === null ? `${a.reps} lần` : `${numberVi(a.loadKg)} kg × ${a.reps} lần`;
-      return [`${name} · ${work}${a.rir === null ? "" : `, còn dư ${a.rir}`}`];
+      const nameVi = session?.exercises.find((e) => e.exerciseId === a.exerciseId)?.nameVi;
+      const name = exName(exerciseById(a.exerciseId), nameVi ?? a.exerciseId);
+      return [setLine(name, a.loadKg, a.reps, a.rir)];
     }
     case "start_session":
       return [];
@@ -170,9 +192,9 @@ function useApply(session: ChatSession | undefined) {
       saved: false,
       question: {
         text: jumps
-          .map((j) => `${SITE_SHORT_VI[j.site]}: ${jumpText(j.site, j.previous, hidden)}`)
+          .map((j) => `${t(SITE_SHORT_VI[j.site])}: ${jumpText(j.site, j.previous, hidden, SAY)}`)
           .join(" "),
-        yes: "Đúng, lưu số này",
+        yes: t("Đúng, lưu số này"),
         confirm: () =>
           measure(
             jumps.flatMap((j) => {
@@ -218,7 +240,7 @@ function useApply(session: ChatSession | undefined) {
           return await measure(a.entries.map((e) => ({ site: e.site, readings: [e.cm] })));
         case "sport": {
           const srpe = a.srpe ?? pick;
-          if (srpe === undefined) return { saved: false, error: "Chọn mức nặng trước." };
+          if (srpe === undefined) return { saved: false, error: t("Chọn mức nặng trước.") };
           await logSport(queryClient, {
             kind: a.kind,
             durationMin: a.durationMin,
@@ -232,7 +254,7 @@ function useApply(session: ChatSession | undefined) {
           await saveDayFlag(queryClient, a.kind, a.day);
           return saved;
         case "set": {
-          if (!session) return { saved: false, error: "Mở buổi tập để ghi hiệp." };
+          if (!session) return { saved: false, error: t("Mở buổi tập để ghi hiệp.") };
           const error = await session.onSet({ ...a, rir: a.rir ?? pick ?? null });
           return error ? { saved: false, error } : saved;
         }
@@ -240,7 +262,7 @@ function useApply(session: ChatSession | undefined) {
           return saved;
       }
     } catch (err) {
-      return { saved: false, error: failureText(err, "Chưa lưu được.") };
+      return { saved: false, error: failureText(err, t("Chưa lưu được.")) };
     }
   };
 }
@@ -285,7 +307,7 @@ function ActionCard({
             })
         }
       >
-        Mở buổi tập
+        {t("Mở buổi tập")}
       </Button>
     );
   const waiting = needsPick(a) && ui.pick === undefined;
@@ -298,15 +320,15 @@ function ActionCard({
       </ul>
       {a.type === "food" && a.guessed && (
         <p className="mt-1 t-sub text-text-2">
-          AI chưa đọc được câu này, đây là các món tìm theo chữ. Kiểm tra lại trước khi lưu.
+          {t("AI chưa hiểu câu này, đây là các món tìm theo chữ. Xem lại trước khi lưu.")}
         </p>
       )}
       {!card.saved && a.type === "sport" && a.srpe === null && (
-        <ScalePicker legend="Nặng cỡ nào? (1–10)" value={ui.pick ?? null} onPick={onPick} />
+        <ScalePicker legend={t("Nặng cỡ nào? (1–10)")} value={ui.pick ?? null} onPick={onPick} />
       )}
       {!card.saved && a.type === "set" && a.rir === null && a.loadKg !== null && (
         <ScalePicker
-          legend="Còn làm thêm được mấy lần?"
+          legend={t("Còn làm thêm được mấy lần?")}
           from={0}
           to={5}
           value={ui.pick ?? null}
@@ -316,7 +338,7 @@ function ActionCard({
       {card.saved ? (
         <p role="status" className="mt-2 flex items-center gap-1 t-sub text-text-2">
           <CheckIcon className="size-5" />
-          Đã lưu
+          {t("Đã lưu")}
         </p>
       ) : ui.question ? (
         <div className="mt-2 space-y-2">
@@ -327,7 +349,7 @@ function ActionCard({
         </div>
       ) : (
         <Button rounded className="mt-2 min-h-11" disabled={ui.busy || waiting} onClick={onApply}>
-          Áp dụng
+          {t("Áp dụng")}
         </Button>
       )}
       {ui.error && (
@@ -342,7 +364,8 @@ function ActionCard({
 /**
  * What Hỏi Forge does, with lines to try under each: the guide and the suggestions in one. A
  * question goes out at once; any other line waits in the field for his own numbers or dish (one
- * ending in a space is only the start of a line).
+ * ending in a space is only the start of a line). Vietnamese keys: each line is translated before
+ * it is shown or sent, and its English keeps the trailing space or "?".
  */
 const GUIDE: Array<{ title: string; lines: string[] }> = [
   { title: "Ghi bữa ăn, Forge tự tra calo", lines: ["Trưa nay ăn cơm tấm sườn, trà đá"] },
@@ -369,7 +392,9 @@ const IN_SESSION = { title: "Ghi hiệp đang tập", lines: ["Đẩy ngực 40 
 function quickLines(now: Date): string[] {
   const h = now.getHours();
   const meal = h < 10 ? "Sáng nay ăn " : h < 15 ? "Trưa nay ăn " : "Tối nay ăn ";
-  return [meal, "Hôm nay còn thiếu bao nhiêu đạm?", "Sáng nay cân ", "Đêm qua ngủ từ "];
+  return [meal, "Hôm nay còn thiếu bao nhiêu đạm?", "Sáng nay cân ", "Đêm qua ngủ từ "].map(
+    (line) => t(line),
+  );
 }
 
 const lineText = (line: string) => (line.endsWith(" ") ? `${line}…` : line);
@@ -380,36 +405,44 @@ function Guide({
   inSession,
   disabled,
   onPick,
+  onLearn,
 }: {
   inSession: boolean;
   disabled: boolean;
   onPick: (line: string) => void;
+  onLearn: () => void;
 }) {
   return (
-    <section aria-label="Cách dùng Hỏi Forge" className="space-y-4">
+    <section aria-label={t("Cách dùng Hỏi Forge")} className="space-y-4">
       {(inSession ? [IN_SESSION, ...GUIDE] : GUIDE).map((group) => (
         <div key={group.title}>
-          <h3 className="t-foot font-semibold text-text-2">{group.title}</h3>
+          <h3 className="t-foot font-semibold text-text-2">{t(group.title)}</h3>
           <ul className="mt-1.5 flex flex-wrap gap-2">
-            {group.lines.map((line) => (
-              <li key={line}>
-                <button
-                  type="button"
-                  className={LINE_BUTTON}
-                  disabled={disabled}
-                  onClick={() => onPick(line)}
-                >
-                  {lineText(line)}
-                </button>
-              </li>
-            ))}
+            {group.lines
+              .map((line) => t(line))
+              .map((line) => (
+                <li key={line}>
+                  <button
+                    type="button"
+                    className={LINE_BUTTON}
+                    disabled={disabled}
+                    onClick={() => onPick(line)}
+                  >
+                    {lineText(line)}
+                  </button>
+                </li>
+              ))}
           </ul>
         </div>
       ))}
       <p className="flex items-start gap-2 t-foot text-text-2">
         <MicIcon className="mt-px size-4 shrink-0" />
-        Bấm mic trên bàn phím để nói thay vì gõ. Forge chỉ lưu khi bạn bấm Áp dụng trên thẻ nó gửi.
+        {t("Bấm mic trên bàn phím để nói thay vì gõ.")}
       </p>
+      {/* How cards and Áp dụng work, and what the AI is sent: library cards, not guide text. */}
+      <LinkRow sheet className="mx-0!" onClick={onLearn}>
+        {t("Tìm hiểu thêm về Hỏi Forge")}
+      </LinkRow>
     </section>
   );
 }
@@ -443,6 +476,7 @@ export function AssistantSheet({
   const input = useRef<HTMLInputElement>(null);
   // The guide over a chat under way (an empty chat always shows it).
   const [guide, setGuide] = useState(false);
+  const [why, setWhy] = useState(false);
   const [ui, setUi] = useState<Record<string, CardUi>>({});
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -530,12 +564,14 @@ export function AssistantSheet({
             .slice(-HISTORY)
             .map((m) => ({ role: m.role, text: m.text.slice(0, 1000) })),
           ...(session && { activeSession: session.summary() }),
+          // The server answers in this language.
+          lang: lang(),
         }),
         signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
       });
     } catch (err) {
       const off = err instanceof ApiError && err.error === "ai_off";
-      answer = { reply: off ? AI_OFF : AI_FAILED, actions: [] };
+      answer = { reply: t(off ? AI_OFF : AI_FAILED), actions: [] };
     }
     setTurns((prev) => [
       ...prev,
@@ -548,10 +584,10 @@ export function AssistantSheet({
     setBusy(false);
   }
 
-  const blocked = !user.aiEnabled ? AI_OFF : !online ? OFFLINE : null;
+  const blocked = !user.aiEnabled ? t(AI_OFF) : !online ? t(OFFLINE) : null;
   return (
     <ModalSheet
-      label="Hỏi Forge"
+      label={t("Hỏi Forge")}
       onClose={onClose}
       // An empty chat opens on its greeting and starters, keyboard down; a chat under way opens
       // ready to type.
@@ -563,7 +599,7 @@ export function AssistantSheet({
           action={
             turns.length > 0 && (
               <GlassButton
-                aria-label="Cách dùng"
+                aria-label={t("Cách dùng")}
                 aria-pressed={guide}
                 onClick={() => setGuide((on) => !on)}
               >
@@ -572,7 +608,7 @@ export function AssistantSheet({
             )
           }
         >
-          Hỏi Forge
+          {t("Hỏi Forge")}
         </SheetTitle>
         <div ref={list} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
           {turns.length === 0 && (
@@ -583,31 +619,35 @@ export function AssistantSheet({
               >
                 <DumbbellIcon className="size-8" />
               </span>
-              <p className="mt-3 t-title3">{`Chào ${user.displayName}!`}</p>
+              <p className="mt-3 t-title3">{t("Chào {name}!", { name: user.displayName })}</p>
               <p className="mt-1 t-sub text-text-2">
-                Nhắn cho Forge như nhắn tin bình thường. Đây là những việc Forge làm được, bấm một
-                dòng để thử.
+                {t("Cứ nhắn như nhắn tin bình thường, hoặc bấm một dòng bên dưới để thử.")}
               </p>
             </div>
           )}
           {(turns.length === 0 || guide) && (
-            <Guide inSession={session !== undefined} disabled={blocked !== null} onPick={pick} />
+            <Guide
+              inSession={session !== undefined}
+              disabled={blocked !== null}
+              onPick={pick}
+              onLearn={() => setWhy(true)}
+            />
           )}
           {!guide &&
-            turns.map((turn, t) =>
+            turns.map((turn, ti) =>
               turn.role === "user" ? (
                 <p
                   // biome-ignore lint/suspicious/noArrayIndexKey: turns are only ever appended.
-                  key={t}
-                  className={`ml-auto w-fit max-w-[85%] rounded-2xl bg-tint px-3 py-2 text-white ${t >= restored.current ? "bubble-in" : ""}`}
+                  key={ti}
+                  className={`ml-auto w-fit max-w-[85%] rounded-2xl bg-tint px-3 py-2 text-white ${ti >= restored.current ? "bubble-in" : ""}`}
                 >
                   {turn.text}
                 </p>
               ) : (
                 <div
                   // biome-ignore lint/suspicious/noArrayIndexKey: turns are only ever appended.
-                  key={t}
-                  className={`flex max-w-[92%] items-start gap-2 ${t >= restored.current ? "bubble-in" : ""}`}
+                  key={ti}
+                  className={`flex max-w-[92%] items-start gap-2 ${ti >= restored.current ? "bubble-in" : ""}`}
                 >
                   <ForgeAvatar />
                   <div className="min-w-0">
@@ -619,14 +659,14 @@ export function AssistantSheet({
                         // biome-ignore lint/suspicious/noArrayIndexKey: a turn's cards never change order.
                         key={c}
                         card={card}
-                        ui={ui[keyOf(t, c)] ?? {}}
+                        ui={ui[keyOf(ti, c)] ?? {}}
                         session={summary}
-                        onApply={() => void applyOne(t, c, card)}
+                        onApply={() => void applyOne(ti, c, card)}
                         onConfirm={() => {
-                          const q = ui[keyOf(t, c)]?.question;
-                          if (q) void run(t, c, q.confirm);
+                          const q = ui[keyOf(ti, c)]?.question;
+                          if (q) void run(ti, c, q.confirm);
                         }}
-                        onPick={(n) => patchUi(keyOf(t, c), { pick: n })}
+                        onPick={(n) => patchUi(keyOf(ti, c), { pick: n })}
                         onClose={onClose}
                       />
                     ))}
@@ -636,9 +676,9 @@ export function AssistantSheet({
                         rounded
                         clear
                         className="mt-2 min-h-11"
-                        onClick={() => void applyAll(t)}
+                        onClick={() => void applyAll(ti)}
                       >
-                        Áp dụng tất cả
+                        {t("Áp dụng tất cả")}
                       </Button>
                     )}
                   </div>
@@ -649,7 +689,7 @@ export function AssistantSheet({
             <div role="status" className="bubble-in flex items-center gap-2">
               <ForgeAvatar />
               <span className="flex h-9 items-center gap-1 rounded-2xl bg-sheet-card px-3">
-                <span className="sr-only">Forge đang đọc…</span>
+                <span className="sr-only">{t("Forge đang đọc…")}</span>
                 <span aria-hidden="true" className="typing-dot" />
                 <span aria-hidden="true" className="typing-dot [animation-delay:150ms]" />
                 <span aria-hidden="true" className="typing-dot [animation-delay:300ms]" />
@@ -664,7 +704,7 @@ export function AssistantSheet({
         )}
         {turns.length > 0 && !guide && !draft && !busy && blocked === null && (
           <ul
-            aria-label="Gợi ý nhanh"
+            aria-label={t("Gợi ý nhanh")}
             className="flex gap-2 overflow-x-auto px-4 pt-2 [scrollbar-width:none]"
           >
             {quickLines(new Date()).map((line) => (
@@ -686,7 +726,7 @@ export function AssistantSheet({
           className="flex items-center gap-2 px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]"
         >
           <label htmlFor="assistant-text" className="sr-only">
-            Hỏi hoặc nhờ Forge ghi
+            {t("Hỏi hoặc nhờ Forge ghi")}
           </label>
           <input
             ref={input}
@@ -695,7 +735,7 @@ export function AssistantSheet({
             autoComplete="off"
             enterKeyHint="send"
             maxLength={500}
-            placeholder="Hỏi hoặc nhờ Forge ghi"
+            placeholder={t("Hỏi hoặc nhờ Forge ghi")}
             className="h-11 min-w-0 flex-1 rounded-full bg-sheet-card px-4 t-body text-text"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -703,13 +743,20 @@ export function AssistantSheet({
           <GlassButton
             prominent
             type="submit"
-            aria-label="Gửi"
+            aria-label={t("Gửi")}
             disabled={!draft.trim() || busy || blocked !== null}
           >
             <ArrowUpIcon />
           </GlassButton>
         </form>
       </div>
+      {why && (
+        <WhySheet
+          reasons={[]}
+          topics={["edu.ai.assistant", "edu.ai.data_sent"]}
+          onClose={() => setWhy(false)}
+        />
+      )}
     </ModalSheet>
   );
 }
@@ -727,7 +774,7 @@ export function AssistantButton({
   dock?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const label = { "aria-label": "Hỏi Forge", "aria-haspopup": "dialog" } as const;
+  const label = { "aria-label": t("Hỏi Forge"), "aria-haspopup": "dialog" } as const;
   return (
     <>
       {dock ? (

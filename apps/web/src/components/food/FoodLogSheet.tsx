@@ -20,10 +20,13 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { atTime, foodRecentQueryOptions, timeOf, useFoodLog } from "../../data/food.ts";
 import { api } from "../../lib/api.ts";
 import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
+import { t } from "../../lib/i18n.ts";
 import { numberVi } from "../../lib/numbers.ts";
 import { isOnline, useOnline } from "../../lib/online.ts";
 import { CheckIcon, MicIcon } from "../icons.tsx";
 import { ModalSheet, SHEET_LIST, SheetTitle } from "../ModalSheet.tsx";
+import { LinkRow } from "../ui.tsx";
+import { WhySheet } from "../WhySheet.tsx";
 import {
   capitalized,
   EatenAt,
@@ -79,14 +82,15 @@ const parseMeal = (text: string) =>
     signal: AbortSignal.timeout(PARSE_TIMEOUT_MS),
   });
 
+// The notes are Vietnamese keys, translated where they show (t() reads the language when called).
 const FALLBACK_NOTE =
-  "AI chưa đọc được câu này. Đây là các món tìm theo chữ bạn gõ, kiểm tra lại trước khi thêm.";
+  "AI chưa hiểu câu này. Đây là các món tìm theo chữ bạn gõ, xem lại trước khi thêm.";
 // The request never reached the server (weak signal): the guesses are ticked, so say what they are.
 const NOT_SENT_NOTE =
-  "Không gửi được cho AI. Đây là các món tìm theo chữ bạn gõ, kiểm tra lại trước khi thêm.";
-const NOTHING_NOTE = "Không thấy món nào khớp. Thử gõ tên khác, hoặc bấm Tự nhập món.";
-const ESTIMATE_NOTE =
-  "Số calo của món là ước tính. Món chưa kiểm chứng có thể lệch khoảng ±35%, món đã kiểm chứng khoảng ±20%.";
+  "Không gửi được cho AI. Đây là các món tìm theo chữ bạn gõ, xem lại trước khi thêm.";
+const NOTHING_NOTE = "Không thấy món nào khớp. Thử tên khác, hoặc bấm Tự nhập món.";
+// The error ranges behind it live in the library card edu.nutrition.food_estimates.
+const ESTIMATE_NOTE = "Số calo của món là ước tính.";
 const GUESS_NOTE = "Món lạ do AI ước tính, có thể lệch nhiều. Sửa số nếu bạn biết rõ hơn.";
 
 const guessOf = (e: FoodEstimate): Guess => ({
@@ -153,8 +157,11 @@ const lineOf = (c: Candidate): RecentFood => ({
 /** "1 tô · 485 kcal · 29 g đạm": one serving of the chosen size, as one line. The estimate lives in the footer. */
 function numbersOf(c: Candidate, hidden: boolean): string {
   const line = lineOf(c);
-  const kcal = `${shown(numberVi(line.kcal), hidden)} kcal`;
-  return `${c.food.serving} · ${kcal} · ${shown(numberVi(Math.round(line.proteinG)), hidden)} g đạm`;
+  return t("{serving} · {kcal} kcal · {protein} g đạm", {
+    serving: t(c.food.serving),
+    kcal: shown(numberVi(line.kcal), hidden),
+    protein: shown(numberVi(Math.round(line.proteinG)), hidden),
+  });
 }
 
 /** A "Món quen" chip's second line: "M · 485 kcal", "M × 2 · …", or "650 kcal" typed in. */
@@ -210,7 +217,7 @@ function CandidateRow({
           <div className="mt-2 flex items-center justify-between gap-3">
             {/* Flex on an inner div: older Safari will not lay a fieldset out as flex. */}
             <fieldset>
-              <legend className="sr-only">Cỡ phần</legend>
+              <legend className="sr-only">{t("Cỡ phần")}</legend>
               <div className="flex rounded-xl bg-fill-3 p-0.5">
                 {FOOD_SIZES.map((size) => (
                   <label
@@ -269,9 +276,14 @@ function GuessRow({
             <span id={nameId} className="block t-body">
               {capitalized(g.e.name)}
             </span>
-            <span className="block t-sub text-text-2">{`AI ước tính · ${g.e.portion}`}</span>
             <span className="block t-sub text-text-2">
-              {`${shown(numberVi(kcal), hidden)} kcal · ${shown(numberVi(Math.round(protein)), hidden)} g đạm`}
+              {t("AI ước tính · {portion}", { portion: g.e.portion })}
+            </span>
+            <span className="block t-sub text-text-2">
+              {t("{kcal} kcal · {protein} g đạm", {
+                kcal: shown(numberVi(kcal), hidden),
+                protein: shown(numberVi(Math.round(protein)), hidden),
+              })}
             </span>
           </span>
           {g.checked && <CheckIcon className="mt-0.5 size-5 shrink-0 text-ink" />}
@@ -342,9 +354,12 @@ function OwnDish({
   }
 
   const errors: Record<string, string | null> = {
-    "own-food-name": tried && !nameOk ? "Nhập tên món, tối đa 60 ký tự." : null,
-    "own-food-kcal": tried && !kcalOk ? "Nhập calo là số nguyên từ 0 đến 3.000." : null,
-    "own-food-protein": tried && !proteinOk ? "Nhập đạm từ 0 đến 300 g, hoặc để trống." : null,
+    "own-food-name": tried && !nameOk ? t("Nhập tên món, tối đa 60 ký tự.") : null,
+    "own-food-kcal":
+      tried && !kcalOk
+        ? t("Nhập calo là số nguyên từ 0 đến {max}.", { max: numberVi(CUSTOM_MAX.kcal) })
+        : null,
+    "own-food-protein": tried && !proteinOk ? t("Nhập đạm từ 0 đến 300 g, hoặc để trống.") : null,
   };
   // Konsta's ListInput passes no aria props to its input: tie each error to its field here.
   useEffect(() => {
@@ -370,15 +385,13 @@ function OwnDish({
   const field = (e: { target: HTMLInputElement }) => e.target.value;
   return (
     <form noValidate onSubmit={onSubmit}>
-      <h3 className="px-4 pt-2 t-head">Tự nhập món</h3>
-      <p className="px-4 pt-1 t-sub text-text-2">
-        Số calo và đạm là của cả phần bạn ăn, ghi đúng như bạn gõ.
-      </p>
+      <h3 className="px-4 pt-2 t-head">{t("Tự nhập món")}</h3>
+      <p className="px-4 pt-1 t-sub text-text-2">{t("Ghi calo và đạm của cả phần bạn ăn.")}</p>
       {/* A white card on the grey sheet, as Health's Add Data. */}
       <List strong inset colors={SHEET_LIST}>
         <ListInput
           inputId="own-food-name"
-          label={<label htmlFor="own-food-name">Tên món</label>}
+          label={<label htmlFor="own-food-name">{t("Tên món")}</label>}
           type="text"
           autoComplete="off"
           maxLength={60}
@@ -388,7 +401,7 @@ function OwnDish({
         />
         <ListInput
           inputId="own-food-kcal"
-          label={<label htmlFor="own-food-kcal">Calo (kcal)</label>}
+          label={<label htmlFor="own-food-kcal">{t("Calo (kcal)")}</label>}
           type="text"
           inputMode="numeric"
           autoComplete="off"
@@ -398,11 +411,11 @@ function OwnDish({
         />
         <ListInput
           inputId="own-food-protein"
-          label={<label htmlFor="own-food-protein">Đạm (g)</label>}
+          label={<label htmlFor="own-food-protein">{t("Đạm (g)")}</label>}
           type="text"
           inputMode="decimal"
           autoComplete="off"
-          placeholder="Để trống nếu không biết"
+          placeholder={t("Để trống nếu không biết")}
           value={protein}
           error={errorOf("own-food-protein")}
           onChange={(e: { target: HTMLInputElement }) => setProtein(field(e))}
@@ -410,10 +423,10 @@ function OwnDish({
       </List>
       <Block className="space-y-3">
         <Button large rounded type="submit" className="min-h-11" disabled={busy}>
-          Thêm món
+          {t("Thêm món")}
         </Button>
         <Button clear rounded type="button" className="min-h-11" onClick={onBack}>
-          Về ô tìm món
+          {t("Quay lại tìm món")}
         </Button>
       </Block>
     </form>
@@ -450,6 +463,7 @@ export function FoodLogSheet({
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [why, setWhy] = useState(false);
   // "Giờ ăn": null until the user picks one, which means now (at the moment of adding).
   const [time, setTime] = useState<string | null>(null);
   const eatenAt = () => (time ? atTime(localDate(new Date()), time) : new Date());
@@ -556,10 +570,10 @@ export function FoodLogSheet({
   });
 
   return (
-    <ModalSheet label="Ghi bữa ăn" onClose={onClose}>
+    <ModalSheet label={t("Ghi bữa ăn")} onClose={onClose}>
       <div className="flex max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] flex-col">
         <div className="pb-2">
-          <SheetTitle onClose={onClose}>Ghi bữa ăn</SheetTitle>
+          <SheetTitle onClose={onClose}>{t("Ghi bữa ăn")}</SheetTitle>
           {/* For every way in: Món quen, the list and Tự nhập. */}
           <EatenAt
             value={time ?? timeOf(new Date())}
@@ -580,7 +594,7 @@ export function FoodLogSheet({
               {recent.length > 0 && (
                 <section className="pt-2">
                   <h3 id={recentId} className="px-4 t-foot font-semibold text-text-2">
-                    Món quen
+                    {t("Món quen")}
                   </h3>
                   <ul
                     aria-labelledby={recentId}
@@ -606,7 +620,7 @@ export function FoodLogSheet({
               )}
               <form className="px-4 pt-4" onSubmit={onSubmit}>
                 <label htmlFor={inputId} className="sr-only">
-                  Bạn đã ăn gì?
+                  {t("Bạn đã ăn gì?")}
                 </label>
                 {/* A capsule on the sheet, as Health's search field; "Đọc món" is the mic inside it. */}
                 <div className="flex min-h-11 items-center gap-2 rounded-full bg-fill-3 pr-1.5 pl-4">
@@ -616,7 +630,7 @@ export function FoodLogSheet({
                     autoComplete="off"
                     enterKeyHint={user.aiEnabled ? "go" : "done"}
                     maxLength={200}
-                    placeholder="Ví dụ: 1 tô phở bò thêm trứng"
+                    placeholder={t("Ví dụ: 1 tô phở bò thêm trứng")}
                     value={text}
                     onChange={(e) => onType(e.target.value)}
                     className="min-h-11 min-w-0 flex-1 bg-transparent t-body outline-none placeholder:text-text-3"
@@ -625,7 +639,7 @@ export function FoodLogSheet({
                   {user.aiEnabled && text.trim() !== "" && (
                     <button
                       type="submit"
-                      aria-label="Đọc món"
+                      aria-label={t("Đọc món")}
                       disabled={!canRead}
                       className="glass press-sink flex size-8 shrink-0 items-center justify-center rounded-full text-text-2 disabled:opacity-40 [&_svg]:size-[18px]"
                     >
@@ -634,18 +648,18 @@ export function FoodLogSheet({
                   )}
                 </div>
                 {user.aiEnabled && !online && (
-                  <p className="mt-1 t-foot text-text-2">Cần mạng để AI đọc câu</p>
+                  <p className="mt-1 t-foot text-text-2">{t("Cần mạng để AI đọc câu")}</p>
                 )}
               </form>
               <div className="px-4 pt-2 t-sub">
-                {reading && <p role="status">Đang đọc món…</p>}
-                {note && <p className="rounded-xl bg-card-2 px-3 py-2">{note}</p>}
+                {reading && <p role="status">{t("Đang đọc món…")}</p>}
+                {note && <p className="rounded-xl bg-card-2 px-3 py-2">{t(note)}</p>}
                 {store === "failed" && (
-                  <p role="alert">Không mở được danh sách món. Bạn vẫn có thể tự nhập.</p>
+                  <p role="alert">{t("Không mở được danh sách món. Bạn vẫn tự nhập được.")}</p>
                 )}
               </div>
               <ul
-                aria-label="Món tìm được"
+                aria-label={t("Món tìm được")}
                 className="mx-4 mt-2 overflow-hidden rounded-3xl bg-sheet-card"
               >
                 {guesses.map((g, i) => (
@@ -678,17 +692,22 @@ export function FoodLogSheet({
                   }
                 >
                   <List strong inset colors={SHEET_LIST} className="m-0! rounded-none!">
-                    <ListButton onClick={() => setOwn(true)}>Tự nhập món…</ListButton>
+                    <ListButton onClick={() => setOwn(true)}>{t("Tự nhập món…")}</ListButton>
                   </List>
                 </li>
               </ul>
-              {guesses.length > 0 && <p className="px-4 pt-2 t-foot text-text-2">{GUESS_NOTE}</p>}
-              <p className="px-4 pt-2 t-foot text-text-2">{ESTIMATE_NOTE}</p>
+              {guesses.length > 0 && (
+                <p className="px-4 pt-2 t-foot text-text-2">{t(GUESS_NOTE)}</p>
+              )}
+              <p className="px-4 pt-2 t-foot text-text-2">{t(ESTIMATE_NOTE)}</p>
+              <LinkRow sheet className="mt-3" onClick={() => setWhy(true)}>
+                {t("Tìm hiểu thêm về số calo của món")}
+              </LinkRow>
             </>
           )}
           {failed && (
             <p role="alert" className="px-4 pt-3 text-center">
-              Không ghi được món. Thử lại.
+              {t("Không ghi được món. Thử lại.")}
             </p>
           )}
         </div>
@@ -702,11 +721,21 @@ export function FoodLogSheet({
               disabled={busy || guessLines.length < tickedGuesses.length}
               onClick={() => void log(tickedLines)}
             >
-              {`Thêm ${tickedCount} món · ${shown(numberVi(total), hidden)} kcal`}
+              {t("Thêm {n} món · {kcal} kcal", {
+                n: tickedCount,
+                kcal: shown(numberVi(total), hidden),
+              })}
             </Button>
           </div>
         )}
       </div>
+      {why && (
+        <WhySheet
+          reasons={[]}
+          topics={["edu.nutrition.food_estimates"]}
+          onClose={() => setWhy(false)}
+        />
+      )}
     </ModalSheet>
   );
 }

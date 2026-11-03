@@ -5,9 +5,11 @@ import { DumbbellIcon } from "../components/icons.tsx";
 import { FieldRow } from "../components/ui.tsx";
 import { ApiError, api } from "../lib/api.ts";
 import { registerWithPasskey } from "../lib/auth.ts";
+import { t } from "../lib/i18n.ts";
 
 type InviteStatus = "valid" | "used" | "expired" | "missing";
 
+// A Vietnamese key, put through t() where it is shown.
 const INVALID = "Lời mời không hợp lệ hoặc đã hết hạn.";
 
 export const Route = createFileRoute("/moi/$code")({
@@ -34,7 +36,7 @@ function Invite() {
     } catch (err) {
       // 404/409/410: the invite went missing, was used, or expired since the page loaded.
       const gone = err instanceof ApiError && [404, 409, 410].includes(err.status);
-      setError(gone ? INVALID : "Không tạo được passkey. Vui lòng thử lại.");
+      setError(gone ? INVALID : "Chưa tạo được passkey. Thử lại nhé.");
     } finally {
       setBusy(false);
     }
@@ -50,9 +52,9 @@ function Invite() {
           >
             <DumbbellIcon className="size-9" />
           </span>
-          <h1 className="mt-6 t-title1">Bạn được mời dùng Forge</h1>
+          <h1 className="mt-6 t-title1">{t("Bạn được mời dùng Forge")}</h1>
           {status === "valid" && (
-            <p className="mt-2 t-body text-text-2">Đặt tên cho tài khoản rồi tạo passkey.</p>
+            <p className="mt-2 t-body text-text-2">{t("Đặt tên cho tài khoản rồi tạo passkey.")}</p>
           )}
         </div>
         {status === "valid" && (
@@ -60,9 +62,9 @@ function Invite() {
             <List strong inset>
               <FieldRow
                 id="display-name"
-                label="Tên hiển thị"
+                label={t("Tên hiển thị")}
                 type="text"
-                placeholder="Tài"
+                placeholder={t("Tài")}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 required
@@ -73,7 +75,7 @@ function Invite() {
         )}
         {error && (
           <p role="alert" className="mt-4 text-center text-ink">
-            {error}
+            {t(error)}
           </p>
         )}
         {status === "valid" && (
@@ -85,7 +87,7 @@ function Invite() {
               form="invite-form"
               disabled={busy || !displayName.trim()}
             >
-              Tạo passkey và bắt đầu
+              {t("Tạo passkey và bắt đầu")}
             </Button>
           </div>
         )}

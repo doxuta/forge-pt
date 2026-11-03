@@ -9,6 +9,7 @@ import { currentDb } from "../data/db.ts";
 import { enqueue, flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText, postJson } from "../lib/api.ts";
 import { unlockAudio } from "../lib/beep.ts";
+import { exName, locale, t } from "../lib/i18n.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
 import {
@@ -96,22 +97,24 @@ export const variantSessionQueryOptions = (v: { short: boolean; easy: boolean })
 
 const MINIMUM_SESSION: Reason = { ruleId: "habit.minimum_session" };
 
-const HH_MM = new Intl.DateTimeFormat("vi-VN", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
+/** "08:30" in Vietnam time, in the app's language. */
+const hhmm = (ms: number) =>
+  new Intl.DateTimeFormat(locale(), {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(ms);
 
 /** Shown when the local session store could not be read: retry, never assume there is none. */
 export function ActiveReadError({ onRetry }: { onRetry: () => void }) {
   return (
     <Panel>
       <p role="alert" className="mb-4">
-        Không đọc được buổi đang tập trên máy.
+        {t("Không đọc được buổi đang tập trên máy.")}
       </p>
       <Button large rounded onClick={onRetry}>
-        Thử lại
+        {t("Thử lại")}
       </Button>
     </Panel>
   );
@@ -248,7 +251,7 @@ function musclesOf(plan: PlannedSession): string[] {
   const seen = new Set<Muscle>();
   for (const e of plan.exercises)
     for (const m of exerciseById(e.exerciseId)?.primary ?? []) seen.add(m);
-  return [...seen].map((m) => capitalized(MUSCLE_VI[m]));
+  return [...seen].map((m) => capitalized(t(MUSCLE_VI[m])));
 }
 
 class ActiveSessionExists extends Error {
@@ -286,10 +289,10 @@ export function NextSessionCard() {
   if (active) {
     return (
       <HeroCard
-        overline="Buổi đang tập"
-        title={active.plan.nameVi}
+        overline={t("Buổi đang tập")}
+        title={t(active.plan.nameVi)}
         play={{
-          label: "Tiếp tục buổi đang tập",
+          label: t("Tiếp tục buổi đang tập"),
           onClick: () => {
             // Inside the tap: iOS only lets audio start from a gesture.
             void unlockAudio();
@@ -297,7 +300,7 @@ export function NextSessionCard() {
           },
         }}
       >
-        <p className="mt-1 t-sub text-text-2">Đang tập dở, bấm nút chạy để vào tiếp.</p>
+        <p className="mt-1 t-sub text-text-2">{t("Bạn đang tập dở. Bấm nút phát để tập tiếp.")}</p>
       </HeroCard>
     );
   }
@@ -322,13 +325,17 @@ export function NextSessionCard() {
           onEasy={onEasy}
         />
       );
-    const what = short ? "buổi ngắn" : "buổi nhẹ hơn";
     return (
       <Panel>
         {variant.error ? (
-          <p role="alert">{failureText(variant.error, `Không tải được ${what}.`)}</p>
+          <p role="alert">
+            {failureText(
+              variant.error,
+              short ? t("Không tải được buổi ngắn.") : t("Không tải được buổi nhẹ hơn."),
+            )}
+          </p>
         ) : (
-          <p>{`Đang tải ${what}…`}</p>
+          <p>{short ? t("Đang tải buổi ngắn…") : t("Đang tải buổi nhẹ hơn…")}</p>
         )}
         <NormalSessionButton onClick={toNormal} />
       </Panel>
@@ -348,13 +355,13 @@ export function NextSessionCard() {
     );
   }
   if (next.error) return <LoadError error={next.error} />;
-  return <Panel>Đang tải buổi tiếp theo…</Panel>;
+  return <Panel>{t("Đang tải buổi tiếp theo…")}</Panel>;
 }
 
 function NormalSessionButton({ onClick }: { onClick: () => void }) {
   return (
     <Button large rounded clear className={PLAIN} onClick={onClick}>
-      Buổi bình thường
+      {t("Buổi bình thường")}
     </Button>
   );
 }
@@ -362,8 +369,8 @@ function NormalSessionButton({ onClick }: { onClick: () => void }) {
 /** Today's offer in plain words: why a lighter session may suit today. */
 function readinessText(r: Readiness): string {
   return r.reason === "sick"
-    ? "Hôm nay bạn đánh dấu ốm. Tập nhẹ hơn hoặc nghỉ hẳn cũng được."
-    : `Đêm qua bạn ngủ ${hoursVi(r.minutes)}. Tập nhẹ hơn hôm nay?`;
+    ? t("Hôm nay bạn đánh dấu ốm. Tập nhẹ hơn hoặc nghỉ hẳn cũng được.")
+    : t("Đêm qua bạn ngủ {hours}. Tập nhẹ hơn hôm nay?", { hours: hoursVi(r.minutes) });
 }
 
 /**
@@ -428,7 +435,7 @@ function PlanCard({
         await navigate({ to: "/tap/$sessionId", params: { sessionId: err.sessionId } });
         return;
       }
-      setStatus({ error: "Không bắt đầu được buổi tập. Thử lại." });
+      setStatus({ error: t("Không bắt đầu được buổi tập. Thử lại nhé.") });
       return;
     }
     await navigate({ to: "/tap/$sessionId", params: { sessionId } });
@@ -438,45 +445,52 @@ function PlanCard({
   return (
     <>
       <HeroCard
-        overline="Buổi tiếp theo"
-        title={plan.nameVi}
-        play={{ label: "Bắt đầu", onClick: () => void onStart(), disabled: status === "busy" }}
+        overline={t("Buổi tiếp theo")}
+        title={t(plan.nameVi)}
+        play={{ label: t("Bắt đầu"), onClick: () => void onStart(), disabled: status === "busy" }}
         options={
           <>
             {onEasy && (
               <OptionTile
                 Icon={TrendDownIcon}
-                word={easy ? "Bình thường" : "Nhẹ hơn"}
-                label={easy ? "Tập như bình thường" : "Tập nhẹ hơn"}
+                word={easy ? t("Bình thường") : t("Nhẹ hơn")}
+                label={easy ? t("Tập như bình thường") : t("Tập nhẹ hơn")}
                 onClick={onEasy}
               />
             )}
             {onToggle && (
               <OptionTile
                 Icon={TimerIcon}
-                word={short ? "Bình thường" : "25 phút"}
-                label={short ? "Buổi bình thường" : "Bận? Buổi ngắn 25 phút"}
+                word={short ? t("Bình thường") : t("25 phút")}
+                label={short ? t("Buổi bình thường") : t("Bận? Buổi ngắn 25 phút")}
                 onClick={onToggle}
               />
             )}
             <OptionTile
               Icon={QuestionIcon}
-              word="Lý do"
-              label="Cách Forge chọn buổi tập này"
+              word={t("Lý do")}
+              label={t("Cách Forge chọn buổi tập này")}
               onClick={() => setWhyOpen(true)}
             />
           </>
         }
         footer={
           savedAt !== null && (
-            <p className="mt-3 text-center t-foot text-text-2">{`Kế hoạch đã lưu lúc ${HH_MM.format(savedAt)}`}</p>
+            <p className="mt-3 text-center t-foot text-text-2">
+              {t("Kế hoạch đã lưu lúc {time}", { time: hhmm(savedAt) })}
+            </p>
           )
         }
       >
-        <p className="mt-1 t-sub text-text-2">{`${plan.exercises.length} bài · khoảng ${plan.estimatedMinutes} phút`}</p>
+        <p className="mt-1 t-sub text-text-2">
+          {t("{n} bài · khoảng {minutes} phút", {
+            n: plan.exercises.length,
+            minutes: plan.estimatedMinutes,
+          })}
+        </p>
         {muscles.length > 0 && (
           <p className="t-sub text-text-2">
-            <span className="sr-only">Nhóm cơ chính: </span>
+            <span className="sr-only">{t("Nhóm cơ chính: ")}</span>
             {muscles.join(", ")}
           </p>
         )}
@@ -493,7 +507,7 @@ function PlanCard({
           // Each rule + params once across the session and its exercises, naming the exercises.
           reasons={short ? [...plan.reasons, MINIMUM_SESSION] : plan.reasons}
           labelled={plan.exercises.map((e) => ({
-            label: exerciseById(e.exerciseId)?.nameVi ?? e.exerciseId,
+            label: exName(exerciseById(e.exerciseId), e.exerciseId),
             reasons: e.reasons,
           }))}
           onClose={() => setWhyOpen(false)}
@@ -520,7 +534,7 @@ function LoadError({ error }: { error: Error }) {
         await navigate({ to: "/bat-dau/an-toan" });
         return;
       }
-      setStatus({ error: failureText(err, "Không tạo được giáo án.") });
+      setStatus({ error: failureText(err, t("Không tạo được giáo án.")) });
       return;
     }
     await queryClient.refetchQueries({ queryKey: nextSessionQueryOptions.queryKey });
@@ -529,9 +543,9 @@ function LoadError({ error }: { error: Error }) {
   if (error instanceof ApiError && error.status === 409) {
     return (
       <Panel>
-        <p className="mb-4">Chưa có giáo án.</p>
+        <p className="mb-4">{t("Chưa có giáo án.")}</p>
         <Button large rounded onClick={onCreateProgram} disabled={status === "busy"}>
-          Tạo giáo án
+          {t("Tạo giáo án")}
         </Button>
         {typeof status === "object" && (
           <p role="alert" className="mt-4 text-center">
@@ -542,7 +556,7 @@ function LoadError({ error }: { error: Error }) {
     );
   }
   if (!(error instanceof ApiError)) {
-    return <Panel>Chưa có kế hoạch buổi tiếp theo. Cần mạng để tải.</Panel>;
+    return <Panel>{t("Chưa có kế hoạch buổi tiếp theo. Cần mạng để tải.")}</Panel>;
   }
-  return <Panel>{failureText(error, "Không tải được buổi tiếp theo.")}</Panel>;
+  return <Panel>{failureText(error, t("Không tải được buổi tiếp theo."))}</Panel>;
 }

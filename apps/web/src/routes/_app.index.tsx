@@ -14,6 +14,7 @@ import { TargetCard } from "../components/TargetCard.tsx";
 import { TodayChecklist } from "../components/TodayChecklist.tsx";
 import { TodayDone, useTodayDone } from "../components/TodayDone.tsx";
 import { useActiveSession } from "../data/activeSession.ts";
+import { t } from "../lib/i18n.ts";
 import { dayLabel } from "../lib/today.ts";
 
 // The `_app` layout guards this route (login, profile) and handles a background 401.
@@ -40,7 +41,11 @@ function Home() {
   const [note, setNote] = useState<UndoNote | null>(null);
   const openLog = () => setLogging(true);
   return (
-    <TabPage title="Hôm nay" subtitle={dayLabel(now)} actions={<LogMenu onLogFood={openLog} />}>
+    <TabPage
+      title={t("Hôm nay")}
+      subtitle={dayLabel(now)}
+      actions={<LogMenu onLogFood={openLog} />}
+    >
       <TodayChecklist />
       <SummaryCard onDetails={() => setDetail(true)} />
       <SessionSlot />

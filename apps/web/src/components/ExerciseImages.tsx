@@ -1,5 +1,6 @@
 import { exerciseById, imagesFor, photoNoteFor } from "@forge/content";
 import { useState } from "react";
+import { exName, t } from "../lib/i18n.ts";
 import { DumbbellIcon } from "./icons.tsx";
 
 // Two lg photos plus the gap fit a 375pt phone inside the page's 1rem gutters. The photos are 3:2
@@ -29,7 +30,7 @@ export function ExerciseImages({
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const srcs = imagesFor(exerciseId).filter((src) => !failed.has(src));
   if (srcs.length === 0) return null;
-  const name = exerciseById(exerciseId)?.nameVi ?? exerciseId;
+  const name = exName(exerciseById(exerciseId), exerciseId);
   const { box, px } = SIZE[size];
   const decorative = size === "sm";
   const note = size === "loop" ? photoNoteFor(exerciseId) : null;
@@ -37,7 +38,11 @@ export function ExerciseImages({
     <img
       key={src}
       src={src}
-      alt={decorative ? "" : `${name} — tư thế ${src.endsWith("/0.jpg") ? "đầu" : "cuối"}`}
+      alt={
+        decorative
+          ? ""
+          : t(src.endsWith("/0.jpg") ? "{name} — tư thế đầu" : "{name} — tư thế cuối", { name })
+      }
       loading="lazy"
       // CORS (jsDelivr allows any origin): the service worker then caches a readable 200,
       // not an opaque response that Chrome pads in the storage quota.
@@ -58,7 +63,7 @@ export function ExerciseImages({
   return (
     <figure className={className}>
       <span className="pose-loop">{photos}</span>
-      {note && <figcaption className="mt-1 t-foot text-text-2">{note}</figcaption>}
+      {note && <figcaption className="mt-1 t-foot text-text-2">{t(note)}</figcaption>}
     </figure>
   );
 }

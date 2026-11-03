@@ -1,5 +1,6 @@
 import { Navbar, Page } from "konsta/react";
 import type { ReactNode } from "react";
+import { t } from "../../lib/i18n.ts";
 import { BackLink } from "../BackLink.tsx";
 
 export const ONBOARD_STEPS = 6;
@@ -16,7 +17,7 @@ export function OnboardPage({
 }: {
   step: number;
   title: string;
-  /** A line under the title. */
+  /** A line under the title. Title and intro come translated. */
   intro?: string;
   children: ReactNode;
 }) {
@@ -25,7 +26,11 @@ export function OnboardPage({
       <Navbar
         transparent
         left={step > 1 ? <BackLink /> : undefined}
-        title={<span className="t-foot text-text-2">{`Bước ${step}/${ONBOARD_STEPS}`}</span>}
+        title={
+          <span className="t-foot text-text-2">
+            {t("Bước {step}/{total}", { step, total: ONBOARD_STEPS })}
+          </span>
+        }
         colors={{ bgIos: "bg-bg" }}
       />
       <header className="px-[calc(var(--margin)+4px)] pt-3">

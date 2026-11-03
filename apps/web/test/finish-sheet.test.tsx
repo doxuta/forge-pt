@@ -14,6 +14,7 @@ import { FinishSheet } from "../src/components/FinishSheet.tsx";
 import { type ActiveSession, openUserDb, type SessionRecord } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { useCountUp } from "../src/lib/countUp.ts";
+import { setLangForTest, t } from "../src/lib/i18n.ts";
 import { saveCopy } from "../src/lib/savedCopy.ts";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -181,6 +182,32 @@ it("sums the session up at the top: time, sets, kg lifted and the week's ring", 
   const line = within(records).getByText(`${name} — 60 kg (trước 55 kg)`);
   expect(line.tagName).toBe("LI");
   expect(line.querySelector("svg")).not.toBeNull();
+});
+
+it("counts the week in workouts, one or many, when English is on", async () => {
+  setLangForTest("en");
+  try {
+    await seedSession();
+    // A weekly goal of 1: this session makes it 1 of 1, so the unit is singular.
+    saveCopy("stats", {
+      day: localDate(new Date()),
+      stats: { streakWeeks: 0, thisWeekDone: 0, weekTarget: 1, totalDone: 0, planned: 1, days: [] },
+    });
+    sheet();
+    const summary = await screen.findByRole("region", { name: "Workout summary" });
+    const s = within(summary);
+    expect(s.getByText("This week")).toBeInTheDocument();
+    expect(s.getByText("1 of 1 workout")).toBeInTheDocument();
+    expect(s.getByText("1/1")).toBeInTheDocument();
+    expect(s.getByText("workout")).toHaveClass("t-title3", "font-bold");
+    expect(s.getByText("1/1 exercises done")).toBeInTheDocument();
+    // The plan's name is the content agent's line; the rest of the summary is ours.
+    expect(summary.textContent?.replace(t("Thân trên A"), "")).not.toMatch(
+      /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i,
+    );
+  } finally {
+    setLangForTest("vi");
+  }
 });
 
 it("leaves the week out without today's copy, and kg out for a session with no load", async () => {

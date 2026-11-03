@@ -3,6 +3,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { type ComponentProps, useId, useState } from "react";
 import { api } from "../lib/api.ts";
 import { useHiddenNumbers, whyReasons } from "../lib/hideNumbers.ts";
+import { t } from "../lib/i18n.ts";
 import { ChevronRightIcon } from "./icons.tsx";
 import { Section } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
@@ -55,7 +56,8 @@ function NoteGlyph({ className }: { className: string }) {
 /**
  * This week's note under the calorie block. Shows nothing while loading or on an error, so the
  * check-in never waits for it. "Ẩn số" hides the AI note (it carries numbers); Forge's own
- * fallback has none and stays.
+ * fallback has none and stays. The AI writes its note in Vietnamese on the server, so it is shown
+ * as written in either language; Forge's fixed fallback goes through t().
  */
 export function WeeklyNote() {
   const { data, isError } = useQuery(noteQueryOptions);
@@ -69,15 +71,15 @@ export function WeeklyNote() {
   // note speaks about this week's calorie check-in.
   return (
     <>
-      <Section id={titleId} title="Nhận xét tuần">
+      <Section id={titleId} title={t("Nhận xét tuần")}>
         <div className="rows">
           <div className="flex gap-3 p-4">
             <NoteGlyph className="size-[22px] shrink-0 text-nutrition" />
             <p className="min-w-0 flex-1 t-body">
-              {hidden && data.by === "ai" ? NOTE_HIDDEN : data.text}
+              {data.by === "ai" ? (hidden ? t(NOTE_HIDDEN) : data.text) : t(data.text)}
             </p>
           </div>
-          <MoreRow onClick={() => setWhyOpen(true)}>Tìm hiểu thêm về nhận xét tuần</MoreRow>
+          <MoreRow onClick={() => setWhyOpen(true)}>{t("Tìm hiểu thêm về nhận xét tuần")}</MoreRow>
         </div>
       </Section>
       {whyOpen && (

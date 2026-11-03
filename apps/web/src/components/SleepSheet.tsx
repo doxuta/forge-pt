@@ -3,13 +3,14 @@ import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Block, List } from "konsta/react";
 import { type FormEvent, useState } from "react";
 import { failureText, postJson } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
 import { CheckIcon } from "./icons.tsx";
 import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
 import { FieldRow, GlassButton } from "./ui.tsx";
 
-/** "7 giờ 05" for 425 minutes. */
+/** "7 giờ 05" for 425 minutes ("7h 05m" in English). */
 export const hoursVi = (minutes: number) =>
-  `${Math.floor(minutes / 60)} giờ ${String(minutes % 60).padStart(2, "0")}`;
+  t("{h} giờ {mm}", { h: Math.floor(minutes / 60), mm: String(minutes % 60).padStart(2, "0") });
 
 /** Logs last night (the sheet and Hỏi Forge) and refreshes what shows it. */
 export async function saveSleep(
@@ -41,7 +42,7 @@ export function SleepSheet({ last, onClose }: { last: SleepLog | null; onClose: 
     try {
       await saveSleep(queryClient, { bedTime, wakeTime });
     } catch (err) {
-      setError(failureText(err, "Không lưu được giấc ngủ."));
+      setError(failureText(err, t("Không lưu được giấc ngủ.")));
       setBusy(false);
       return;
     }
@@ -49,7 +50,7 @@ export function SleepSheet({ last, onClose }: { last: SleepLog | null; onClose: 
   }
 
   return (
-    <ModalSheet label="Ghi giấc ngủ" onClose={onClose}>
+    <ModalSheet label={t("Ghi giấc ngủ")} onClose={onClose}>
       <form
         className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto"
         onSubmit={onSubmit}
@@ -61,38 +62,38 @@ export function SleepSheet({ last, onClose }: { last: SleepLog | null; onClose: 
             <GlassButton
               prominent
               type="submit"
-              aria-label="Lưu giấc ngủ"
+              aria-label={t("Lưu giấc ngủ")}
               disabled={!inRange || busy}
             >
               <CheckIcon />
             </GlassButton>
           }
         >
-          Giấc ngủ đêm qua
+          {t("Giấc ngủ đêm qua")}
         </SheetTitle>
-        <p className="px-4 pt-2 t-sub text-text-2">
-          Giờ bạn bắt đầu ngủ và giờ thức dậy sáng nay. Ghi lại lần nữa thì số mới thay số cũ.
-        </p>
+        <p className="px-4 pt-2 t-sub text-text-2">{t("Ghi lại lần nữa sẽ thay số cũ.")}</p>
         <List strong inset colors={SHEET_LIST}>
           <FieldRow
             id="sleep-bed"
-            label="Đi ngủ"
+            label={t("Đi ngủ")}
             type="time"
             value={bedTime}
             onChange={(e) => setBed(e.target.value)}
           />
           <FieldRow
             id="sleep-wake"
-            label="Thức dậy"
+            label={t("Thức dậy")}
             type="time"
             value={wakeTime}
             onChange={(e) => setWake(e.target.value)}
           />
         </List>
         <Block className="space-y-2">
-          {minutes !== null && inRange && <p role="status">{`Ngủ ${hoursVi(minutes)}.`}</p>}
+          {minutes !== null && inRange && (
+            <p role="status">{t("Ngủ {hours}.", { hours: hoursVi(minutes) })}</p>
+          )}
           {minutes !== null && !inRange && (
-            <p role="alert">Giấc ngủ phải dài từ 30 phút đến 18 tiếng.</p>
+            <p role="alert">{t("Giấc ngủ phải dài từ 30 phút đến 18 tiếng.")}</p>
           )}
           {error && <p role="alert">{error}</p>}
         </Block>

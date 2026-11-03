@@ -1,2 +1,76 @@
-/** English lines for the "api" screens, keyed by the Vietnamese they replace (see lib/i18n.ts). */
-export default {} satisfies Record<string, string>;
+import { rangeText, SITE_EXAMPLE } from "@forge/content";
+import { GIRTH, SITES, type Site } from "@forge/engine";
+
+/** A tape reading out of range (routes/body.ts sends rangeText): keyed by what it sends, so the
+ * keys follow any change to that wording. */
+const SITE_EN: Record<Site, string> = {
+  chest: "Chest",
+  waist: "Waist",
+  hip: "Hips",
+  arm: "Upper arm",
+  forearm: "Forearm",
+  wrist: "Wrist",
+  neck: "Neck",
+  thigh: "Thigh",
+  calf: "Calf",
+  ankle: "Ankle",
+};
+const RANGES = Object.fromEntries(
+  SITES.map((s) => [
+    rangeText(s),
+    `${SITE_EN[s]} must be ${GIRTH[s].minCm}–${GIRTH[s].maxCm} cm, e.g. ${SITE_EXAMPLE[s]}.`,
+  ]),
+);
+
+/**
+ * English lines for the API's messages (the `message` of a 4xx/5xx body), keyed by the exact
+ * Vietnamese the server sends (see lib/i18n.ts). Hỏi Forge's replies are not here: the request
+ * carries the app's language and the server answers in it.
+ */
+export default {
+  // Every route
+  "Không tìm thấy": "Not found",
+  "Lỗi máy chủ": "Server error",
+  "Thông tin chưa hợp lệ": "Some details aren't valid",
+  "Cần điền hồ sơ trước": "Fill in your profile first",
+  "Chưa có giáo án": "No program yet",
+  // Targets and the week
+  "Không có thay đổi nào để hoàn tác": "Nothing to undo",
+  "Chưa có tuần nào để hỏi": "No week to ask about yet",
+  // Weigh-in, waist, sleep, steps, day marks
+  "Cân nặng phải từ 30 đến 250 kg": "Weight must be 30–250 kg",
+  "Vòng eo phải từ 10 đến 300 cm": "Waist must be 10–300 cm",
+  "Nhập giờ dạng 23:30": "Enter a time like 23:30",
+  "Giấc ngủ phải dài từ 30 phút đến 18 tiếng": "Sleep must be between 30 minutes and 18 hours",
+  "Số bước phải từ 0 đến 100.000": "Steps must be 0–100,000",
+  // The day sheet's labels (sheets.ts).
+  "Chọn ốm, đi xa hoặc nghỉ vì việc khác": "Choose Sick, Away or Off for another reason",
+  "Ngày không hợp lệ": "That date isn't valid",
+  "Chỉ đánh dấu được hôm nay hoặc tối đa 6 ngày trước": "You can mark today or up to 6 days back",
+  // Body measurements
+  "Mỗi vòng chỉ nhập một lần": "Enter each measurement only once",
+  ...RANGES,
+  // Profile, equipment, starting weights
+  "Forge hiện chỉ có giáo án 4 hoặc 5 buổi mỗi tuần":
+    "Forge only has programs for 4 or 5 days a week for now",
+  "Có dụng cụ không nằm trong danh sách": "Some equipment isn't on the list",
+  "Bài tập không có trong danh sách": "That exercise isn't on the list",
+  "Mức tạ phải lớn hơn 0 kg": "Weight must be more than 0 kg",
+  "Mức tạ tối đa 500 kg": "Weight can be at most 500 kg",
+  "Số lần phải từ 1 đến 10": "Reps must be 1–10",
+  "Mỗi bài chỉ nhập một lần": "Enter each exercise only once",
+  // Workouts and progress
+  "Số phút phải từ 15 đến 240": "Minutes must be 15–240",
+  "easy chỉ nhận 1": "easy can only be 1",
+  "Tháng phải có dạng YYYY-MM": "Month must look like YYYY-MM",
+  // Food and Hỏi Forge
+  "Gõ món đã ăn, tối đa 200 ký tự": "Type what you ate, up to 200 characters",
+  "Gõ câu hỏi, tối đa 1.000 ký tự": "Type a question, up to 1,000 characters",
+  "Câu cuối phải là của bạn": "The last message must be yours",
+  "AI đang tắt cho tài khoản này.": "AI is off for this account.",
+  // Habits
+  "Mỗi ô dài 1–120 ký tự": "Each field must be 1–120 characters",
+  // Reminders
+  "Đăng ký thông báo không hợp lệ": "That notification subscription isn't valid",
+  "Thông báo đẩy chưa bật trên máy chủ": "Push notifications aren't set up on the server",
+} satisfies Record<string, string>;

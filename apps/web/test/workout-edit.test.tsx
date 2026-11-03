@@ -254,7 +254,7 @@ it("keeps a finished session on the device, shows it on Hôm nay and edits it af
   const today = await screen.findByRole("region", { name: "Buổi hôm nay" });
   fireEvent.click(within(today).getByRole("link", { name: /Thân trên A/ }));
   await screen.findByText(/^Đã kết thúc lúc/);
-  expect(screen.getByText("1 hiệp · tổng 640 kg đã nâng")).toBeInTheDocument();
+  expect(screen.getByText("1 hiệp · đã nâng tổng 640 kg")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Kết thúc buổi" })).not.toBeInTheDocument();
 
   // Fix the weight after finishing.
@@ -340,7 +340,7 @@ it("shows a session read from the server, read only once its day is over", async
   mockFetch({ [`/api/sessions/${id}`]: [200, detail] });
   renderAt(`/buoi/${id}`);
   expect(await screen.findByRole("heading", { name: "Kỷ lục buổi này" })).toBeInTheDocument();
-  expect(screen.getByText(/không sửa được/)).toBeInTheDocument();
+  expect(screen.getByText("Buổi đã qua ngày, chỉ xem được.")).toBeInTheDocument();
   await openEx(BENCH);
   expect(screen.getByText("Xong: 82,5 kg × 8 · còn dư 2 lần")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /^Hiệp 1/ })).not.toBeInTheDocument();

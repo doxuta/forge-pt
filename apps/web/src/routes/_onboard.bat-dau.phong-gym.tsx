@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { GymStep } from "../components/onboarding/GymStep.tsx";
 import { OnboardPage } from "../components/onboarding/OnboardPage.tsx";
 import { StepNav } from "../components/onboarding/StepNav.tsx";
+import { t } from "../lib/i18n.ts";
 import { type GymValue, readDraft, saveDraft } from "../lib/onboarding.ts";
 
 export const Route = createFileRoute("/_onboard/bat-dau/phong-gym")({ component: GymPage });
@@ -20,7 +21,7 @@ function GymPage() {
   }
 
   return (
-    <OnboardPage step={5} title="Phòng gym">
+    <OnboardPage step={5} title={t("Phòng tập")}>
       <form onSubmit={onSubmit}>
         <GymStep value={gym} onChange={setGym} />
         {/* No equipment at all would leave the planner nothing to choose from. */}

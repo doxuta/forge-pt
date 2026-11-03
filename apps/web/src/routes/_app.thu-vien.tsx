@@ -13,6 +13,7 @@ import {
 import { TabPage } from "../components/TabPage.tsx";
 import { ChevronCircle, Section } from "../components/ui.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
+import { inLang, t } from "../lib/i18n.ts";
 
 type Icon = ComponentType<{ className?: string }>;
 
@@ -30,7 +31,8 @@ const HUE = {
 /**
  * The library's five topics (spec addendum B.4), each with its hue and glyph: the rule cards
  * Forge uses by the first part of their id (a whole id where one part is split), and the reading
- * cards by the middle part of theirs.
+ * cards by the middle part of theirs. Label and teaser are Vietnamese catalog keys, read through
+ * t() at render (a module constant is built before the language is known in tests).
  */
 const TOPICS: Array<{
   key: string;
@@ -154,8 +156,8 @@ function Library() {
   const [why, setWhy] = useState<Why | null>(null);
   return (
     <TabPage
-      title={topic ? topic.label : "Thư viện kiến thức"}
-      subtitle={topic ? undefined : "Vì sao Forge chọn bài, chỉnh tạ và đặt chỉ tiêu ăn như vậy"}
+      title={topic ? t(topic.label) : t("Thư viện kiến thức")}
+      subtitle={topic ? undefined : t("Cách Forge chọn bài, chỉnh tạ và đặt chỉ tiêu ăn")}
       back={Boolean(topic)}
     >
       {topic ? (
@@ -163,21 +165,23 @@ function Library() {
       ) : (
         <>
           <Featured onOpen={setWhy} />
-          <Section id="thu-vien-chu-de" title="Chủ đề">
-            <ul aria-label="Chủ đề" className="rows">
-              {TOPICS.map((t) => {
+          <Section id="thu-vien-chu-de" title={t("Chủ đề")}>
+            <ul aria-label={t("Chủ đề")} className="rows">
+              {TOPICS.map((topic) => {
                 const count =
-                  RULE_CARDS.filter((c) => topicOfRule(c.ruleId) === t).length +
-                  TOPIC_CARDS.filter((c) => topicOfReading(c.topicId) === t).length;
+                  RULE_CARDS.filter((c) => topicOfRule(c.ruleId) === topic).length +
+                  TOPIC_CARDS.filter((c) => topicOfReading(c.topicId) === topic).length;
                 return (
-                  <li key={t.key}>
-                    <Link to="/thu-vien" search={{ chuDe: t.key }} className={GLYPH_ROW}>
-                      <Glyph topic={t} />
+                  <li key={topic.key}>
+                    <Link to="/thu-vien" search={{ chuDe: topic.key }} className={GLYPH_ROW}>
+                      <Glyph topic={topic} />
                       <span className="min-w-0 flex-1">
-                        <span className="block">{t.label}</span>
-                        <span className="block t-sub text-text-2">{t.teaser}</span>
+                        <span className="block">{t(topic.label)}</span>
+                        <span className="block t-sub text-text-2">{t(topic.teaser)}</span>
                       </span>
-                      <span className="shrink-0 t-body text-text-2 num">{`${count} thẻ`}</span>
+                      <span className="shrink-0 t-body text-text-2 num">
+                        {t("{n} thẻ", { n: count })}
+                      </span>
                       {CHEVRON}
                     </Link>
                   </li>
@@ -200,16 +204,17 @@ function Library() {
 function Featured({ onOpen }: { onOpen: (why: Why) => void }) {
   const card = cardOfTheDay();
   if (!card) return null;
-  const t = topicOfReading(card.topicId) ?? TOPICS[0];
-  if (!t) return null;
+  const topic = topicOfReading(card.topicId) ?? TOPICS[0];
+  if (!topic) return null;
+  const body = inLang(card.bodyVi, card.bodyEn);
   // The first sentence; the whole text when it has only one. Clamped to two lines below.
-  const lead = card.bodyVi.slice(0, card.bodyVi.indexOf(". ") + 1) || card.bodyVi;
+  const lead = body.slice(0, body.indexOf(". ") + 1) || body;
   return (
-    <Section id="thu-vien-hom-nay" title="Bài đọc hôm nay">
+    <Section id="thu-vien-hom-nay" title={t("Bài đọc hôm nay")}>
       <div className="mx-[var(--margin)]">
         <button
           type="button"
-          aria-label="Đọc tiếp"
+          aria-label={t("Đọc tiếp")}
           aria-describedby="thu-vien-bai-doc"
           className="press-dim block w-full rounded-3xl bg-card p-4 text-left"
           onClick={() => onOpen({ reasons: [], topics: [card.topicId] })}
@@ -217,15 +222,15 @@ function Featured({ onOpen }: { onOpen: (why: Why) => void }) {
           <span className="flex items-center gap-3">
             <span
               aria-hidden="true"
-              className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${t.hue.tile} ${t.hue.glyph}`}
+              className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${topic.hue.tile} ${topic.hue.glyph}`}
             >
-              <t.Icon className="size-7" />
+              <topic.Icon className="size-7" />
             </span>
-            <span className="min-w-0 flex-1 t-sub text-text-2">{t.label}</span>
+            <span className="min-w-0 flex-1 t-sub text-text-2">{t(topic.label)}</span>
             <ChevronCircle />
           </span>
           <span id="thu-vien-bai-doc" className="mt-3 block t-title3 text-text">
-            {card.titleVi}
+            {inLang(card.titleVi, card.titleEn)}
           </span>
           <span className="mt-1 line-clamp-2 t-sub text-text-2">{lead}</span>
         </button>
@@ -268,20 +273,20 @@ function TopicCards({
     <>
       {list(
         "thu-vien-quy-tac",
-        "Forge làm thế nào",
+        t("Cách Forge làm"),
         rules.map((c) => ({
           key: c.ruleId,
-          title: c.titleVi,
+          title: inLang(c.titleVi, c.titleEn),
           why: { reasons: [{ ruleId: c.ruleId }] },
         })),
       )}
       {list(
         "thu-vien-doc-them",
-        "Đọc thêm",
-        reading.map((t) => ({
-          key: t.topicId,
-          title: t.titleVi,
-          why: { reasons: [], topics: [t.topicId] },
+        t("Đọc thêm"),
+        reading.map((c) => ({
+          key: c.topicId,
+          title: inLang(c.titleVi, c.titleEn),
+          why: { reasons: [], topics: [c.topicId] },
         })),
       )}
     </>

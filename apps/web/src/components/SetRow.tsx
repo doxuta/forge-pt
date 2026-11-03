@@ -1,5 +1,7 @@
-import { formatNumberVi as formatKg, type PlannedSet, type Reason } from "@forge/engine";
+import type { PlannedSet, Reason } from "@forge/engine";
 import { Button, List, Segmented, SegmentedButton } from "konsta/react";
+import { t } from "../lib/i18n.ts";
+import { kgText } from "../lib/sessionView.ts";
 import { CheckCircleFillIcon, CircleIcon } from "./icons.tsx";
 import { FieldRow } from "./ui.tsx";
 
@@ -36,8 +38,9 @@ type Props = {
 };
 
 export function doneText(d: NonNullable<Props["done"]>) {
-  const work = d.loadKg === null ? `${d.reps} lần` : `${formatKg(d.loadKg)} kg × ${d.reps}`;
-  return d.rir === null ? work : `${work} · còn dư ${d.rir} lần`;
+  const work =
+    d.loadKg === null ? t("{n} lần", { n: d.reps }) : `${kgText(d.loadKg)} kg × ${d.reps}`;
+  return d.rir === null ? work : t("{work} · còn dư {n} lần", { work, n: d.rir });
 }
 
 /**
@@ -57,14 +60,15 @@ export function SetRow({
   onWhy,
 }: Props) {
   const [lo, hi] = planned.targetReps;
+  const reps = t("{lo}–{hi} lần", { lo, hi });
   const target =
     planned.targetRir === null
-      ? `${lo}–${hi} lần`
-      : `${lo}–${hi} lần · còn dư ${planned.targetRir} lần`;
+      ? reps
+      : t("{work} · còn dư {n} lần", { work: reps, n: planned.targetRir });
   const summary = done
     ? doneText(done)
     : kind === "external" && loadKg !== null
-      ? `${formatKg(loadKg)} kg · ${target}`
+      ? `${kgText(loadKg)} kg · ${target}`
       : target;
   const head = (
     <>
@@ -74,9 +78,9 @@ export function SetRow({
         <CircleIcon className="size-[22px] shrink-0 text-text-3" />
       )}
       <span className="min-w-0 flex-1">
-        <span className="block t-body">{`Hiệp ${index + 1}`}</span>
+        <span className="block t-body">{t("Hiệp {n}", { n: index + 1 })}</span>
         <span className={`block t-sub num ${done ? "text-text-2" : "text-text-3"}`}>
-          {done ? `Xong: ${summary}` : summary}
+          {done ? t("Xong: {summary}", { summary }) : summary}
         </span>
       </span>
     </>
@@ -97,15 +101,20 @@ export function SetRow({
       )}
       {form && !done && kind === "external" && loadKg === null && (
         <p className="t-sub text-text-2">
-          {`Chưa có mức tạ cho bài này. Chọn mức tạ mà bạn làm được ${lo}–${hi} lần và còn khoảng 3 lần nữa là hết sức.`}
+          {t("Chưa có mức tạ. Chọn mức bạn làm được {lo}–{hi} lần mà vẫn còn dư khoảng 3 lần.", {
+            lo,
+            hi,
+          })}
         </p>
       )}
       {!done && adjustedFrom !== null && loadKg !== null && (
         <p className="t-sub text-text-2">
-          <span>{`Đã chỉnh ${formatKg(adjustedFrom)} → ${formatKg(loadKg)} kg`}</span>{" "}
+          <span>
+            {t("Đã chỉnh {from} → {to} kg", { from: kgText(adjustedFrom), to: kgText(loadKg) })}
+          </span>{" "}
           <button
             type="button"
-            aria-label={`Cách Forge chỉnh tạ – hiệp ${index + 1}`}
+            aria-label={t("Cách Forge chỉnh tạ – hiệp {n}", { n: index + 1 })}
             className="press-dim -my-2 px-2 py-3 text-ink"
             onClick={() =>
               onWhy?.([
@@ -116,7 +125,7 @@ export function SetRow({
               ])
             }
           >
-            Cách Forge chỉnh tạ
+            {t("Cách Forge chỉnh tạ")}
           </button>
         </p>
       )}
@@ -144,7 +153,7 @@ function SetInputs({
         {kind === "external" && (
           <FieldRow
             id={`kg-${index}`}
-            label="Tạ (kg)"
+            label={t("Tạ (kg)")}
             // Never type="number": Safari empties "62,5". parseKg reads both "," and ".".
             type="text"
             inputMode="decimal"
@@ -156,7 +165,7 @@ function SetInputs({
         )}
         <FieldRow
           id={`reps-${index}`}
-          label="Số lần"
+          label={t("Số lần")}
           type="text"
           inputMode="numeric"
           autoComplete="off"
@@ -167,7 +176,7 @@ function SetInputs({
       </List>
       {kind !== "plyo" && (
         <fieldset className="my-3">
-          <legend className="mb-1 t-sub font-semibold">Còn làm thêm được mấy lần?</legend>
+          <legend className="mb-1 t-sub font-semibold">{t("Còn làm thêm được mấy lần?")}</legend>
           <Segmented strong>
             {RIR_CHOICES.map((n) => (
               <SegmentedButton
@@ -186,7 +195,7 @@ function SetInputs({
       )}
       {needsRir && (
         <p id={hintId} className="mt-1 t-sub text-text-2">
-          Chọn “Còn làm thêm được mấy lần?” để lưu hiệp. Forge dùng số này để chỉnh tạ.
+          {t("Chọn số lần còn làm thêm được để lưu hiệp.")}
         </p>
       )}
       <Button
@@ -196,11 +205,11 @@ function SetInputs({
         onClick={onSave}
         aria-describedby={needsRir ? hintId : undefined}
       >
-        {logged ? "Lưu thay đổi" : "Xong hiệp"}
+        {logged ? t("Lưu thay đổi") : t("Xong hiệp")}
       </Button>
       {onDelete && (
         <Button rounded clear className="mt-2 text-destructive" onClick={onDelete}>
-          {`Xoá hiệp ${index + 1}`}
+          {t("Xoá hiệp {n}", { n: index + 1 })}
         </Button>
       )}
     </div>

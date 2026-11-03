@@ -1,6 +1,7 @@
 import { formatNumberVi, isPlausibleWeight, parseKg } from "@forge/engine";
 import { List, ListInput } from "konsta/react";
 import { useState } from "react";
+import { lang, t } from "../../lib/i18n.ts";
 import {
   birthYearRange,
   HEIGHT_ERROR,
@@ -12,6 +13,8 @@ import {
   WEIGHT_ERROR,
 } from "../../lib/onboarding.ts";
 import { Choice } from "../onboarding/Choice.tsx";
+import { LinkRow } from "../ui.tsx";
+import { WhySheet } from "../WhySheet.tsx";
 
 /**
  * Cài đặt › Hồ sơ as typed. The weight here is the one typed at the start; the weigh-ins are
@@ -26,11 +29,17 @@ export type BodyText = {
 };
 export type Body = Pick<Profile, "sex" | "birthYear" | "heightCm" | "weightKg" | "jobActivity">;
 
+/**
+ * A number put back in a field to edit, every decimal kept ("62,25", or "62.25" in English): a
+ * rounded one would save a different number on an untouched Lưu. Both spellings parse back.
+ */
+export const typedNumber = (n: number): string => (lang() === "en" ? String(n) : formatNumberVi(n));
+
 export const bodyText = (p: Profile): BodyText => ({
   sex: p.sex,
   birthYear: p.birthYear == null ? "" : String(p.birthYear),
-  height: p.heightCm == null ? "" : formatNumberVi(p.heightCm),
-  weight: p.weightKg == null ? "" : formatNumberVi(p.weightKg),
+  height: p.heightCm == null ? "" : typedNumber(p.heightCm),
+  weight: p.weightKg == null ? "" : typedNumber(p.weightKg),
   jobActivity: p.jobActivity,
 });
 
@@ -40,7 +49,10 @@ export function parseStartKg(text: string): number | null {
   return kg !== null && isPlausibleWeight(kg) ? kg : null;
 }
 
-/** The body PUT /api/profile takes, or null with the labels of the fields in the way. */
+/**
+ * The body PUT /api/profile takes, or null with the labels of the fields in the way (the Vietnamese
+ * labels, as keys: shown through t()).
+ */
 export function readBody(t: BodyText): { body: Body | null; bad: string[] } {
   const { sex, jobActivity } = t;
   const birthYear = parseBirthYear(t.birthYear);
@@ -64,6 +76,9 @@ export const BIRTH_YEAR_ID = "profile-birth-year";
 export const HEIGHT_ID = "profile-height";
 export const WEIGHT_ID = "profile-weight";
 
+/** The library card behind the one line under the weight. */
+export const PROFILE_WEIGHT_TOPIC = "edu.weigh.profile_weight";
+
 /**
  * Sex, birth year, height, start weight and job, with the options and limits of the onboarding
  * body step. A field is flagged once the user leaves it with a bad value (never mid-typing: the
@@ -80,6 +95,7 @@ export function ProfileFields({
 }) {
   const { min, max } = birthYearRange();
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const [why, setWhy] = useState(false);
   const bad = (field: string, text: string, ok: boolean) =>
     !ok && (flagEmpty || (left.has(field) && text.trim() !== ""));
   const input = (
@@ -118,9 +134,9 @@ export function ProfileFields({
   return (
     <>
       <Choice
-        legend="Giới tính"
+        legend={t("Giới tính")}
         name="sex"
-        options={SEX_OPTIONS}
+        options={SEX_OPTIONS.map(([v, label]) => [v, t(label)] as const)}
         value={value.sex}
         onChange={(sex) => onChange({ ...value, sex })}
       />
@@ -128,32 +144,39 @@ export function ProfileFields({
         {input(
           BIRTH_YEAR_ID,
           "birthYear",
-          "Năm sinh",
+          t("Năm sinh"),
           parseBirthYear(value.birthYear) !== null,
-          `Nhập năm sinh từ ${min} đến ${max}`,
+          t("Nhập năm sinh từ {min} đến {max}", { min, max }),
           { inputMode: "numeric", autoComplete: "bday-year" },
         )}
         {input(
           HEIGHT_ID,
           "height",
-          "Chiều cao (cm)",
+          t("Chiều cao (cm)"),
           parseHeightCm(value.height) !== null,
-          HEIGHT_ERROR,
+          t(HEIGHT_ERROR),
           { inputMode: "decimal", autoComplete: "off" },
         )}
         {input(
           WEIGHT_ID,
           "weight",
-          "Cân nặng hiện tại (kg)",
+          t("Cân nặng hiện tại (kg)"),
           parseStartKg(value.weight) !== null,
-          WEIGHT_ERROR,
-          { inputMode: "decimal", autoComplete: "off", info: START_WEIGHT_NOTE },
+          t(WEIGHT_ERROR),
+          { inputMode: "decimal", autoComplete: "off", info: t(START_WEIGHT_NOTE) },
         )}
       </List>
+      {/* A button, never a submit: it sits inside Hồ sơ's form. */}
+      <LinkRow className="mt-4" onClick={() => setWhy(true)}>
+        {t("Tìm hiểu thêm về cân nặng hiện tại")}
+      </LinkRow>
+      {why && (
+        <WhySheet reasons={[]} topics={[PROFILE_WEIGHT_TOPIC]} onClose={() => setWhy(false)} />
+      )}
       <Choice
-        legend="Công việc hằng ngày"
+        legend={t("Công việc hằng ngày")}
         name="job"
-        options={JOB_OPTIONS}
+        options={JOB_OPTIONS.map(([v, label]) => [v, t(label)] as const)}
         value={value.jobActivity}
         onChange={(jobActivity) => onChange({ ...value, jobActivity })}
       />
@@ -161,6 +184,5 @@ export function ProfileFields({
   );
 }
 
-/** What saving a new number here does, in one line under the field. */
-export const START_WEIGHT_NOTE =
-  "Số cân mới nhất của bạn. Đổi số này rồi lưu thì Forge tính lại từ số mới: cân nặng trung bình, BMI và calo mỗi ngày.";
+/** What saving a new number here does, in one line under the field; the rest is in the library. */
+export const START_WEIGHT_NOTE = "Lưu số mới thì Forge tính lại calo từ số này.";

@@ -8,6 +8,7 @@ import { Choice } from "../components/onboarding/Choice.tsx";
 import { OnboardPage } from "../components/onboarding/OnboardPage.tsx";
 import { StepNav } from "../components/onboarding/StepNav.tsx";
 import { failureText, postJson, putJson } from "../lib/api.ts";
+import { exName, t } from "../lib/i18n.ts";
 import {
   birthYearFromAge,
   clearDraft,
@@ -19,9 +20,10 @@ import {
 
 export const Route = createFileRoute("/_onboard/bat-dau/kinh-nghiem")({ component: Experience });
 
+// Labels in Vietnamese; Choice translates them.
 const LEVELS = [
   ["novice", "Mới tập (dưới 1 năm)"],
-  ["intermediate", "Đã tập đều 1–3 năm"],
+  ["intermediate", "Tập đều 1–3 năm"],
   ["advanced", "Tập trên 3 năm"],
 ] as const;
 
@@ -39,8 +41,8 @@ const EMPTY_ROW: Row = { kg: "", reps: "" };
 
 // The API takes 1–10 reps: a declared load is a heavy set, not an endurance test.
 const parseReps = (text: string) => {
-  const t = text.trim();
-  return /^\d{1,2}$/.test(t) && Number(t) >= 1 && Number(t) <= 10 ? Number(t) : null;
+  const s = text.trim();
+  return /^\d{1,2}$/.test(s) && Number(s) >= 1 && Number(s) <= 10 ? Number(s) : null;
 };
 const touched = (row: Row) => row.kg.trim() !== "" || row.reps.trim() !== "";
 
@@ -73,11 +75,11 @@ function Experience() {
   // sessionStorage dies with the app, so a resumed wizard can arrive here with gaps.
   if (!answers || !body || !goal || !schedule || !gym) {
     return (
-      <OnboardPage step={6} title="Kinh nghiệm">
-        <Block>Thiếu câu trả lời của các bước trước.</Block>
+      <OnboardPage step={6} title={t("Kinh nghiệm")}>
+        <Block>{t("Còn thiếu câu trả lời ở các bước trước.")}</Block>
         <Block>
           <Link to="/bat-dau/an-toan" className="press-dim block py-2 text-center text-ink">
-            Làm lại từ đầu
+            {t("Làm lại từ đầu")}
           </Link>
         </Block>
       </OnboardPage>
@@ -111,7 +113,7 @@ function Experience() {
       clearDraft();
       await navigate({ to: "/" });
     } catch (err) {
-      setError(failureText(err, "Không lưu được."));
+      setError(failureText(err, t("Không lưu được.")));
       setBusy(false);
     }
   }
@@ -120,7 +122,7 @@ function Experience() {
     setTyped({ ...typed, [id]: { ...EMPTY_ROW, ...typed[id], [field]: value } });
 
   return (
-    <OnboardPage step={6} title="Kinh nghiệm">
+    <OnboardPage step={6} title={t("Kinh nghiệm")}>
       <form onSubmit={onSubmit}>
         <Choice
           legend="Bạn tập tạ bao lâu rồi?"
@@ -129,9 +131,11 @@ function Experience() {
           value={level}
           onChange={setLevel}
         />
-        <BlockTitle>Mức tạ hiện tại (không bắt buộc)</BlockTitle>
+        <BlockTitle>{t("Mức tạ hiện tại (không bắt buộc)")}</BlockTitle>
         <Block>
-          Điền mức tạ và số lần bạn làm được gần đây. Bỏ trống thì buổi đầu Forge cho bạn thử tạ.
+          {t(
+            "Điền mức tạ và số lần gần đây bạn làm được. Bỏ trống thì Forge cho thử tạ ở buổi đầu.",
+          )}
         </Block>
         {LIFTS.map((id) => {
           const row = typed[id] ?? EMPTY_ROW;
@@ -140,26 +144,28 @@ function Experience() {
           const repsBad = touched(row) && parseReps(row.reps) === null;
           return (
             <fieldset key={id}>
-              <legend className="px-4 pt-4 pb-1 font-semibold">{exerciseById(id)?.nameVi}</legend>
+              <legend className="px-4 pt-4 pb-1 font-semibold">
+                {exName(exerciseById(id), id)}
+              </legend>
               <List strong inset className="mt-2">
                 <ListInput
                   inputId={`load-${id}`}
-                  label={<label htmlFor={`load-${id}`}>Mức tạ (kg)</label>}
+                  label={<label htmlFor={`load-${id}`}>{t("Mức tạ (kg)")}</label>}
                   type="text"
                   inputMode="decimal"
                   autoComplete="off"
                   value={row.kg}
-                  error={kgBad ? "Nhập số kg, ví dụ 62,5" : undefined}
+                  error={kgBad ? t("Nhập số kg, ví dụ 62,5") : undefined}
                   onChange={(e: { target: HTMLInputElement }) => set(id, "kg", e.target.value)}
                 />
                 <ListInput
                   inputId={`reps-${id}`}
-                  label={<label htmlFor={`reps-${id}`}>Số lần</label>}
+                  label={<label htmlFor={`reps-${id}`}>{t("Số lần")}</label>}
                   type="text"
                   inputMode="numeric"
                   autoComplete="off"
                   value={row.reps}
-                  error={repsBad ? "Chỉ từ 1 đến 10 lần" : undefined}
+                  error={repsBad ? t("Chỉ từ 1 đến 10 lần") : undefined}
                   onChange={(e: { target: HTMLInputElement }) => set(id, "reps", e.target.value)}
                 />
               </List>
@@ -173,7 +179,7 @@ function Experience() {
             </p>
           </Block>
         )}
-        <StepNav label="Hoàn tất" disabled={!level || !items || busy} />
+        <StepNav label={t("Hoàn tất")} disabled={!level || !items || busy} />
       </form>
     </OnboardPage>
   );

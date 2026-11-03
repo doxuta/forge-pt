@@ -5,6 +5,7 @@ import { ActiveReadError } from "../components/NextSessionCard.tsx";
 import { BAR_SPACE, SessionPlayer } from "../components/SessionPlayer.tsx";
 import { useActiveSession } from "../data/activeSession.ts";
 import { closeAudio, installAudioRearm } from "../lib/beep.ts";
+import { t } from "../lib/i18n.ts";
 import { requestWakeLock } from "../lib/wakeLock.ts";
 
 export const Route = createFileRoute("/_app/tap/$sessionId")({
@@ -50,7 +51,7 @@ function SessionScreen() {
   if (retryRead)
     return (
       <Page>
-        <Navbar title={<h1>Buổi đang tập</h1>} />
+        <Navbar title={<h1>{t("Buổi đang tập")}</h1>} />
         <ActiveReadError onRetry={retryRead} />
       </Page>
     );
@@ -58,17 +59,17 @@ function SessionScreen() {
   if (active?.sessionId !== sessionId) {
     return (
       <Page>
-        <Navbar title={<h1>Không có buổi đang tập</h1>} />
+        <Navbar title={<h1>{t("Không có buổi đang tập")}</h1>} />
         <Block className="space-y-2">
           <Link
             to="/buoi/$sessionId"
             params={{ sessionId }}
             className="press-dim block py-2 text-center text-ink"
           >
-            Xem lại buổi này
+            {t("Xem lại buổi này")}
           </Link>
           <Link to="/" className="press-dim block py-2 text-center text-ink">
-            Về màn Hôm nay
+            {t("Về màn Hôm nay")}
           </Link>
         </Block>
       </Page>

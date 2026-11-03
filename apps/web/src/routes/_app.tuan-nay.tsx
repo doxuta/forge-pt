@@ -1,7 +1,6 @@
-import { MUSCLE_VI } from "@forge/content";
+import { exerciseById, MUSCLE_VI } from "@forge/content";
 import {
   daysBetween,
-  formatNumberVi,
   type Reason,
   type StallAction,
   type WeekOverview,
@@ -9,7 +8,7 @@ import {
 } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { CheckinBlock } from "../components/CheckinBlock.tsx";
 import { ExerciseCover } from "../components/ExerciseImages.tsx";
 import {
@@ -24,6 +23,8 @@ import { WhySheet } from "../components/WhySheet.tsx";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
+import { exName, t } from "../lib/i18n.ts";
+import { numberVi } from "../lib/numbers.ts";
 import { profileQueryOptions } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
 
@@ -39,27 +40,43 @@ export const weekQueryOptions = queryOptions({
 
 export const Route = createFileRoute("/_app/tuan-nay")({ component: Week });
 
+// Lower case: the day sits mid-sentence ("Đã tập thứ Hai"). Each goes through t() where shown.
 const WEEKDAY_VI = ["thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật"];
-const _WEEKDAY_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const VOLUME_WHY: Reason[] = [{ ruleId: "volume.band" }];
+// Whole sentences with the lift's name as a placeholder, so each reads right in either language.
 const STALL_VI: Record<StallAction, string> = {
-  reduce: "đang chững, buổi tới giảm tạ 10% rồi tập lên lại",
-  swap: "vẫn chững sau khi giảm tạ, buổi tới đổi sang bài tương tự",
-  keep: "đi ngang khi đang giảm cân, Forge giữ mức tạ",
+  reduce: "{name}: đang chững, buổi tới giảm 10% tạ rồi tăng lại từ từ.",
+  swap: "{name}: vẫn chững sau khi giảm tạ, buổi tới đổi sang bài tương tự.",
+  keep: "{name}: đi ngang khi đang giảm cân, Forge giữ nguyên mức tạ.",
 };
-const NEED_NETWORK = "Cần mạng để xem kế hoạch tuần.";
+const NEED_NETWORK = "Cần có mạng để xem kế hoạch tuần.";
 /** Only a failed fetch is a network problem; a 409 is "no program yet" (the check-in still shows). */
 function weekError(err: unknown): string {
-  if (!(err instanceof ApiError)) return NEED_NETWORK;
+  if (!(err instanceof ApiError)) return t(NEED_NETWORK);
   if (err.status === 409)
-    return "Chưa có giáo án nên chưa có kế hoạch tuần. Về màn Hôm nay để tạo giáo án.";
-  return failureText(err, "Không tải được kế hoạch tuần.");
+    return t("Chưa có giáo án nên chưa có kế hoạch tuần. Vào Hôm nay để tạo giáo án.");
+  return failureText(err, t("Không tải được kế hoạch tuần."));
 }
 
 // Fractional sets (0.5 per secondary muscle) are summed as floats.
 // Whole sets: a set that also works a second muscle counts half there, but "1,5 hiệp" reads as a
 // set cut in two.
-const sets = (x: number) => formatNumberVi(Math.round(x));
+const sets = (x: number) => numberVi(Math.round(x));
+
+/**
+ * A translated line with one {key} filled by a styled node (a figure in its hue), so the sentence
+ * stays whole in either language instead of being glued from fragments.
+ */
+function withNode(line: string, key: string, node: ReactNode) {
+  const [before = "", after = ""] = line.split(`{${key}}`);
+  return (
+    <>
+      {before}
+      {node}
+      {after}
+    </>
+  );
+}
 
 /**
  * The hairline above a session row starts at its text (16 + 72px photo + 12px gap), as iOS insets
@@ -74,23 +91,18 @@ const PHOTO_ROW = "row bg-size-[calc(100%-100px)_1px]!";
  * stays plain.
  */
 function SessionRow({ s, weekStart }: { s: WeekSession; weekStart: string }) {
-  const day = s.day ? WEEKDAY_VI[daysBetween(weekStart, s.day)] : "";
+  const weekday = s.day ? WEEKDAY_VI[daysBetween(weekStart, s.day)] : undefined;
+  const day = weekday ? t(weekday) : "";
   // The minutes in the training hue, as every training figure (the colour standard in styles.css).
-  const minutes = <span className="font-semibold text-training-text">{`${s.minutes} phút`}</span>;
+  const minutes = (
+    <span className="font-semibold text-training-text">{t("{n} phút", { n: s.minutes })}</span>
+  );
   const status =
-    s.status === "done" ? (
-      <>
-        {`Đã tập ${day} · `}
-        {minutes}
-      </>
-    ) : s.status === "abandoned" ? (
-      `Đã dừng ${day}`
-    ) : (
-      <>
-        {"Sắp tới · khoảng "}
-        {minutes}
-      </>
-    );
+    s.status === "done"
+      ? withNode(t("Đã tập {day} · {minutes}", { day }), "minutes", minutes)
+      : s.status === "abandoned"
+        ? t("Đã dừng {day}", { day })
+        : withNode(t("Sắp tới · khoảng {minutes}"), "minutes", minutes);
   const body = (
     <>
       <span className="relative shrink-0">
@@ -103,7 +115,7 @@ function SessionRow({ s, weekStart }: { s: WeekSession; weekStart: string }) {
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block">{s.nameVi}</span>
+        <span className="block">{t(s.nameVi)}</span>
         <span className="block t-sub text-text-2">{status}</span>
       </span>
       {s.id && <ChevronRightIcon className="size-4 shrink-0 text-text-3" />}
@@ -127,15 +139,20 @@ function SessionRow({ s, weekStart }: { s: WeekSession; weekStart: string }) {
 function VolumeRow({ v, scale }: { v: WeekOverview["volume"][number]; scale: number }) {
   const total = v.done + v.planned;
   const pct = (x: number) => `${Math.min(100, Math.round((x / scale) * 1000) / 10)}%`;
+  const muscle = t(MUSCLE_VI[v.muscle]);
+  const figure = (
+    <span className="font-semibold text-training-text">{t("{n} hiệp", { n: sets(total) })}</span>
+  );
+  const done = sets(v.done);
+  const line =
+    v.min !== null && v.max !== null
+      ? t("{sets} (đã tập {done}) · nên {min}–{max}", { done, min: v.min, max: v.max })
+      : t("{sets} (đã tập {done})", { done });
   return (
     <li className="py-3">
       <p className="flex items-baseline justify-between gap-3 t-sub">
-        <span>{`${MUSCLE_VI[v.muscle].charAt(0).toUpperCase()}${MUSCLE_VI[v.muscle].slice(1)}`}</span>
-        <span className="text-text-2 num">
-          <span className="font-semibold text-training-text">{`${sets(total)} hiệp`}</span>
-          {` (đã tập ${sets(v.done)})`}
-          {v.min !== null && v.max !== null && ` · nên ${v.min}–${v.max}`}
-        </span>
+        <span>{`${muscle.charAt(0).toUpperCase()}${muscle.slice(1)}`}</span>
+        <span className="text-text-2 num">{withNode(line, "sets", figure)}</span>
       </p>
       <div aria-hidden="true" className="relative mt-2 h-1.5 rounded-full bg-fill">
         {v.min !== null && v.max !== null && (
@@ -159,37 +176,27 @@ function VolumeRow({ v, scale }: { v: WeekOverview["volume"][number]; scale: num
 
 /**
  * Audit EVIDENCE-2: the WHO 2020 aerobic baseline (Bull et al., BJSM, PMID 33239350) for every goal,
- * static, no tracking. Exercise calories are never added to the target: the Monday check-in sees
- * them in the weight trend.
+ * static, no tracking, in one line. What it means for the goal lives in the library: a cut gets the
+ * walking card (exercise calories are never added to the target: the Monday check-in sees them in
+ * the weight trend), a gain or recomp the card on cardio while building muscle.
  */
 function Cardio() {
   const goal = useQuery(profileQueryOptions).data?.profile?.goal;
   const [open, setOpen] = useState(false);
   return (
-    <Section id="van-dong-them" title="Vận động thêm">
-      <div className="mx-[var(--margin)] space-y-2 rounded-3xl bg-card p-4 t-sub">
-        <p>
-          Ngoài các buổi tạ, Tổ chức Y tế Thế giới khuyên 150–300 phút vận động vừa (đi bộ nhanh
-          cũng tính) hoặc 75–150 phút vận động mạnh mỗi tuần.
-        </p>
-        {goal === "lose" && (
-          <p>
-            Muốn giảm mỡ nhanh hơn thì thêm đi bộ hoặc cardio ở mức vừa đủ; cùng ngày thì tập tạ
-            trước. Forge không cộng calo vận động vào chỉ tiêu: cân nặng trung bình sẽ cho thấy.
-          </p>
-        )}
-        {(goal === "gain" || goal === "recomp") && (
-          <p>
-            Cardio không cản tăng cơ hay sức mạnh, chỉ làm giảm sức bật một chút; calo đốt thêm hiện
-            ra qua cân và Forge chỉnh chỉ tiêu mỗi thứ Hai.
-          </p>
-        )}
-      </div>
+    <Section id="van-dong-them" title={t("Vận động thêm")}>
+      <p className="mx-[var(--margin)] rounded-3xl bg-card p-4 t-sub">
+        {t("Ngoài buổi tạ, mỗi tuần nên có thêm 150–300 phút vận động vừa, đi bộ nhanh cũng tính.")}
+      </p>
       <LinkRow className="mt-3" onClick={() => setOpen(true)}>
-        Tìm hiểu thêm về vận động thêm
+        {t("Tìm hiểu thêm về vận động thêm")}
       </LinkRow>
       {open && (
-        <WhySheet reasons={[]} topics={["edu.training.cardio"]} onClose={() => setOpen(false)} />
+        <WhySheet
+          reasons={[]}
+          topics={[goal === "lose" ? "edu.energy.cardio_cut" : "edu.training.cardio"]}
+          onClose={() => setOpen(false)}
+        />
       )}
     </Section>
   );
@@ -198,7 +205,7 @@ function Cardio() {
 function Week() {
   const online = useOnline();
   const { data, isError, error } = useQuery(weekQueryOptions);
-  const [why, setWhy] = useState<Reason[] | null>(null);
+  const [why, setWhy] = useState<{ reasons: Reason[]; topics?: string[] } | null>(null);
   const [hidden, toggleHidden] = useHiddenNumbers();
   const scale = data
     ? Math.max(...data.volume.map((v) => Math.max(v.done + v.planned, v.max ?? 0)), 1)
@@ -206,15 +213,15 @@ function Week() {
 
   return (
     <TabPage
-      title="Tuần này"
+      title={t("Tuần này")}
       actions={
-        <GlassButton aria-label={hidden ? "Hiện số" : "Ẩn số"} onClick={toggleHidden}>
+        <GlassButton aria-label={hidden ? t("Hiện số") : t("Ẩn số")} onClick={toggleHidden}>
           {hidden ? <EyeIcon /> : <EyeOffIcon />}
         </GlassButton>
       }
     >
       {!online ? (
-        <Panel>{NEED_NETWORK}</Panel>
+        <Panel>{t(NEED_NETWORK)}</Panel>
       ) : isError ? (
         <>
           <Panel>{weekError(error)}</Panel>
@@ -224,23 +231,26 @@ function Week() {
         <>
           <Section
             id="tuan-buoi-tap"
-            title="Buổi tập"
-            footer={`Giáo án có ${data.templateSlots} buổi mỗi tuần. Tập đủ ${data.weekTarget} buổi là tuần đó được tính vào chuỗi.`}
+            title={t("Buổi tập")}
+            footer={t("Tập đủ {target} trong {slots} buổi là giữ được chuỗi tuần.", {
+              target: data.weekTarget,
+              slots: data.templateSlots,
+            })}
           >
             {data.deload && (
               <div className="mx-[var(--margin)] mb-3 rounded-3xl bg-card p-4 t-sub">
-                <p className="t-head">Tuần tập nhẹ</p>
-                <p className="text-text-2">Tạ và số hiệp giảm bớt để cơ thể hồi lại.</p>
+                <p className="t-head">{t("Tuần tập nhẹ")}</p>
+                <p className="text-text-2">{t("Bớt tạ, bớt hiệp để cơ thể hồi lại.")}</p>
                 <button
                   type="button"
                   className="press-dim mt-1 min-h-11 text-left t-body text-ink"
-                  onClick={() => setWhy(data.deload ? [data.deload] : [])}
+                  onClick={() => setWhy({ reasons: data.deload ? [data.deload] : [] })}
                 >
-                  Tìm hiểu thêm về tuần tập nhẹ
+                  {t("Tìm hiểu thêm về tuần tập nhẹ")}
                 </button>
               </div>
             )}
-            <ul aria-label="Buổi tập" className="rows">
+            <ul aria-label={t("Buổi tập")} className="rows">
               {data.sessions.map((s, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: a slot may repeat; the list never reorders.
                 <SessionRow key={i} s={s} weekStart={data.weekStart} />
@@ -249,53 +259,57 @@ function Week() {
           </Section>
           <CheckinBlock />
           {data.stalls.length > 0 && (
-            <Section id="bai-chung" title="Bài chính đang chững">
+            <Section id="bai-chung" title={t("Bài chính đang chững")}>
               <ul className="mx-[var(--margin)] divide-y divide-separator overflow-hidden rounded-3xl bg-card">
                 {data.stalls.map((s) => (
-                  <li
-                    key={s.itemKey}
-                    className="px-4 py-3 t-sub"
-                  >{`${s.nameVi}: ${STALL_VI[s.action]}.`}</li>
+                  <li key={s.itemKey} className="px-4 py-3 t-sub">
+                    {t(STALL_VI[s.action], { name: exName(exerciseById(s.exerciseId), s.nameVi) })}
+                  </li>
                 ))}
               </ul>
               <LinkRow
                 className="mt-3"
                 onClick={() =>
                   // one card per rule and step, however many lifts share it
-                  setWhy([
-                    ...new Map(
-                      data.stalls.map((s) => [JSON.stringify(s.reason), s.reason]),
-                    ).values(),
-                  ])
+                  setWhy({
+                    reasons: [
+                      ...new Map(
+                        data.stalls.map((s) => [JSON.stringify(s.reason), s.reason]),
+                      ).values(),
+                    ],
+                  })
                 }
               >
-                Tìm hiểu thêm về bài bị chững
+                {t("Tìm hiểu thêm về bài đang chững")}
               </LinkRow>
             </Section>
           )}
           <Section
             id="so-hiep"
-            title="Số hiệp mỗi nhóm cơ"
-            footer="Thanh đậm là số đã tập, thanh nhạt là phần còn trong kế hoạch, nền mờ là khoảng nên tập."
+            title={t("Số hiệp mỗi nhóm cơ")}
+            footer={t("Đậm: đã tập · Nhạt: còn lại · Nền mờ: khoảng nên tập.")}
           >
             <ul className="mx-[var(--margin)] divide-y divide-separator rounded-3xl bg-card px-4">
               {data.volume.map((v) => (
                 <VolumeRow key={v.muscle} v={v} scale={scale} />
               ))}
             </ul>
-            <LinkRow className="mt-3" onClick={() => setWhy(VOLUME_WHY)}>
-              Cách Forge chia số hiệp
+            <LinkRow
+              className="mt-3"
+              onClick={() => setWhy({ reasons: VOLUME_WHY, topics: ["edu.volume.week_bars"] })}
+            >
+              {t("Cách Forge đếm số hiệp")}
             </LinkRow>
           </Section>
           <Cardio />
         </>
       ) : (
         <>
-          <Panel role="status">Đang tải…</Panel>
+          <Panel role="status">{t("Đang tải…")}</Panel>
           <CheckinBlock />
         </>
       )}
-      {why && <WhySheet reasons={why} onClose={() => setWhy(null)} />}
+      {why && <WhySheet reasons={why.reasons} topics={why.topics} onClose={() => setWhy(null)} />}
     </TabPage>
   );
 }

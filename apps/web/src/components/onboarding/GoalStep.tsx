@@ -1,15 +1,19 @@
-import { ENERGY, formatNumberVi, type Goal } from "@forge/engine";
+import { ENERGY, type Goal } from "@forge/engine";
+import { t } from "../../lib/i18n.ts";
+import { numberVi } from "../../lib/numbers.ts";
 import type { GoalValue } from "../../lib/onboarding.ts";
 import { Choice } from "./Choice.tsx";
 
+// Labels in Vietnamese; Choice translates them.
 const GOALS = [
   ["gain", "Tăng cân (lên cơ)"],
   ["lose", "Giảm cân (giảm mỡ)"],
   // Trains exactly like gain; only the food differs (maintenance, 1.6 g/kg protein).
-  ["recomp", "Thể trạng đẹp (tập như tăng cơ, ăn đủ giữ cân)"],
+  ["recomp", "Thể trạng đẹp (tập như lên cơ, ăn đủ giữ cân)"],
 ] as const;
 
-// % of body weight per week. Recomp has no rate to pick and stores 0.
+// % of body weight per week. Recomp has no rate to pick and stores 0. Each label is its own
+// catalog line: numberVi rounds to one decimal and would show 0,25 as 0,3.
 const RATES: Record<Exclude<Goal, "recomp">, [number, string][]> = {
   lose: [
     [0.25, "0,25%/tuần"],
@@ -50,13 +54,16 @@ export function GoalStep({
       />
       {heldAtMaintenance ? (
         <p className="px-[calc(var(--margin)+16px)] pt-4 t-sub text-text-2">
-          {`BMI của bạn là ${formatNumberVi(Math.floor(bmi * 10) / 10)}, dưới 20. Forge sẽ không cắt calo: ăn đủ giữ cân và tập để giữ cơ. Muốn bớt mỡ mà vẫn lên cơ, chọn "Thể trạng đẹp".`}
+          {t(
+            "BMI của bạn là {bmi}, dưới 20, nên Forge không cắt calo. Muốn bớt mỡ mà vẫn lên cơ, chọn “Thể trạng đẹp”.",
+            { bmi: numberVi(Math.floor(bmi * 10) / 10) },
+          )}
         </p>
       ) : (
         value &&
         value.goal !== "recomp" && (
           <Choice
-            legend="Tốc độ thay đổi"
+            legend={value.goal === "lose" ? "Tốc độ giảm cân" : "Tốc độ tăng cân"}
             name="rate"
             options={RATES[value.goal]}
             value={value.ratePctPerWeek}

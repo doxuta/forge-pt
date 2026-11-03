@@ -1,5 +1,6 @@
 import { Block, List, ListButton } from "konsta/react";
 import { useState } from "react";
+import { t } from "../lib/i18n.ts";
 import { FirstAidIcon } from "./icons.tsx";
 import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
 
@@ -26,32 +27,32 @@ export function EmergencyStop({ onStop }: { onStop: () => Promise<void> }) {
         onClick={() => setOpen(true)}
       >
         <FirstAidIcon className="size-5" />
-        Dừng khẩn cấp
+        {t("Dừng khẩn cấp")}
       </button>
       {open && (
-        <ModalSheet label="Dừng khẩn cấp" onClose={() => setOpen(false)}>
-          <SheetTitle onClose={() => setOpen(false)}>Dừng khẩn cấp</SheetTitle>
+        <ModalSheet label={t("Dừng khẩn cấp")} onClose={() => setOpen(false)}>
+          <SheetTitle onClose={() => setOpen(false)}>{t("Dừng khẩn cấp")}</SheetTitle>
           <Block className="space-y-3">
             <p className="t-title3">
-              Dừng tập ngay. Nếu đau ngực, khó thở hoặc chóng mặt, gọi 115.
+              {t("Dừng tập ngay. Nếu đau ngực, khó thở hoặc chóng mặt, gọi 115.")}
             </p>
             <a
               href="tel:115"
               className="flex h-[50px] items-center justify-center rounded-full bg-destructive t-head text-white"
             >
-              Gọi 115
+              {t("Gọi 115")}
             </a>
             <List strong inset colors={SHEET_LIST} className="mx-0!">
               <ListButton
                 colors={{ textIos: "text-destructive" }}
                 onClick={() => status !== "busy" && void stop()}
               >
-                Dừng buổi tập
+                {t("Dừng buổi tập")}
               </ListButton>
             </List>
             {status === "error" && (
               <p role="alert" className="text-center">
-                Không dừng được buổi tập. Thử lại.
+                {t("Không dừng được buổi tập. Thử lại.")}
               </p>
             )}
           </Block>

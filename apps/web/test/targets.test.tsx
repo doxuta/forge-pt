@@ -173,9 +173,7 @@ it("hides the card while offline", async () => {
 it("says why the target is held", async () => {
   openToday([200, { ...TARGETS, status: "intake_off" }]);
   expect(
-    await inDetails(
-      "Chỉ tiêu giữ nguyên vì tuần qua bạn ăn lệch chỉ tiêu (theo món bạn ghi hoặc câu trả lời của bạn).",
-    ),
+    await inDetails("Chỉ tiêu giữ nguyên vì tuần qua bạn ăn lệch chỉ tiêu."),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Tuần qua bạn ăn/)).not.toBeInTheDocument();
 });

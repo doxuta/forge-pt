@@ -1,9 +1,11 @@
-import { addDays, type ProgressView, readGirths, SITES } from "@forge/engine";
+import { SITE_HOW_VI, SITE_VI } from "@forge/content";
+import { addDays, type ProgressView, readGirths, SITES, type Site } from "@forge/engine";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { BodyView } from "../src/data/body.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
+import { setLangForTest, t as tr } from "../src/lib/i18n.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -152,4 +154,50 @@ it("keeps the newest waist by the waist-to-height gauge", async () => {
   const region = await screen.findByRole("region", { name: "Chỉ số cơ thể" });
   expect(within(region).getByText("Vòng eo 86,5 cm (đo ngày 20/11)")).toBeInTheDocument();
   expect(within(region).queryByText(/Đã đến lúc đo lại/)).toBeNull();
+});
+
+/** A letter only Vietnamese spelling uses: none may be left in English. */
+const VI_MARKS = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+/**
+ * Text with the site names and how-to lines taken out: the content agent's catalog translates
+ * those, everything else on the card and sheet is this screen's. Longest first, so "Cổ" never eats
+ * the start of "Cổ chân".
+ */
+const ownWords = (text: string | null | undefined, sites: readonly Site[] = SITES) =>
+  sites
+    .flatMap((s) => [tr(SITE_VI[s]), tr(SITE_HOW_VI[s])])
+    .sort((a, b) => b.length - a.length)
+    .reduce((rest, words) => rest.replaceAll(words, ""), text ?? "");
+
+it("speaks English on the measurements card and its sheet", async () => {
+  setLangForTest("en");
+  try {
+    open();
+    const region = (await screen.findByRole("region", { name: "Measurements" })) as HTMLElement;
+    const s = within(region);
+    expect(s.getByRole("button", { name: "Log measurements" })).toBeInTheDocument();
+    expect(
+      await s.findByText("Time to take your measurements (weekly). It takes about 5 minutes."),
+    ).toBeInTheDocument();
+    const waist = tr(SITE_VI.waist);
+    const row = (await s.findByText(waist)).closest(".row") as HTMLElement;
+    expect(row.textContent).toBe(`${waist}Down 2,6 cm from 4 weeks ago85,6 cm`);
+    const ankle = tr(SITE_VI.ankle);
+    expect((await s.findByText(ankle)).closest(".row")?.textContent).toBe(`${ankle}Not measured`);
+    expect(ownWords(region.textContent)).not.toMatch(VI_MARKS);
+    // The site's name comes from the content catalog; the sheet's own words are English.
+    fireEvent.click(await s.findByRole("button", { name: /85,6 cm$/ }));
+    const sheet = await screen.findByRole("dialog");
+    expect(
+      within(sheet).getByText(
+        `${waist} 86 cm, down 2,6 cm from 4 weeks ago. That's more than the tape's margin of error (2,5 cm), so it's most likely a real change.`,
+        { exact: false },
+      ),
+    ).toBeInTheDocument();
+    expect(within(sheet).getByText("5 measurements")).toBeInTheDocument();
+    expect(within(sheet).getByRole("img", { name: / chart$/ })).toBeInTheDocument();
+    expect(ownWords(sheet.textContent, ["waist"])).not.toMatch(VI_MARKS);
+  } finally {
+    setLangForTest("vi");
+  }
 });

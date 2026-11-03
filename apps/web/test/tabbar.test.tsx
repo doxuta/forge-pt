@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { setLangForTest } from "../src/lib/i18n.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -97,5 +98,26 @@ it("keeps the last content clear of the tab bar on every main screen", async () 
     const page = container.querySelector(".k-page");
     expect(page?.lastElementChild?.className).toContain("--tabbar-space");
     unmount();
+  }
+});
+
+it("names the tabs, the gear and the bar in English when English is on", async () => {
+  setLangForTest("en");
+  try {
+    signIn();
+    renderAt("/tien-do");
+    const nav = await screen.findByRole("navigation", { name: "Main screens" });
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((a) => a.textContent),
+    ).toEqual(["Today", "Week", "Progress", "Library"]);
+    expect(within(nav).getByRole("link", { name: "Progress" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/cai-dat");
+  } finally {
+    setLangForTest("vi");
   }
 });

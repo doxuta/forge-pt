@@ -8,6 +8,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
+import { setLangForTest } from "../src/lib/i18n.ts";
 import { dayLabel } from "../src/lib/today.ts";
 import { bodiesOf, calledPaths, fillShare, mockFetch, pathOf, renderAt } from "./utils.tsx";
 
@@ -295,7 +296,7 @@ it("shows the number last typed with one footnote, and the whole tile opens the 
     expect(within(card).getByText("kg")).toBeInTheDocument();
     expect(within(card).getByText(note)).toBeInTheDocument();
     // The explanation lives on Tiến độ and in the sheet, not in the tile.
-    expect(within(card).queryByText(/^Trung bình của nhiều ngày/)).toBeNull();
+    expect(within(card).queryByText(/^Trung bình nhiều ngày/)).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Sửa cân nặng hôm nay" }));
     const sheet = await screen.findByRole("dialog", { name: "Sửa cân nặng hôm nay" });
     expect(
@@ -462,11 +463,14 @@ it("marks today ill from the + menu and says so under the targets", async () => 
   fireEvent.click(menu.getByRole("button", { name: "Ngày ốm hoặc đi xa" }));
   const sheet = await screen.findByRole("dialog", { name: "Ngày khác thường" });
   fireEvent.click(within(sheet).getByRole("button", { name: "Ốm" }));
-  expect(
-    await screen.findByText(
-      "Hôm nay bạn đánh dấu ốm hoặc đi xa: Forge không dùng số cân hôm nay để chỉnh calo và không tính là bỏ buổi.",
-    ),
-  ).toBeInTheDocument();
+  // One short line on the screen; what the flag changes is a library card behind a learn-more row.
+  expect(await screen.findByText("Hôm nay bạn đánh dấu ốm hoặc đi xa.")).toBeInTheDocument();
+  expect(screen.queryByText(/không dùng số cân hôm nay/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về ngày ốm, đi xa" }));
+  const why = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
+  expect(within(why).getByText("Ngày ốm, ngày đi xa")).toBeInTheDocument();
+  expect(why.textContent).toMatch(/không dùng số cân của ngày được đánh dấu/);
+  fireEvent.click(within(why).getByRole("button", { name: "Đóng" }));
   expect(bodiesOf(fetchMock, "PUT", "/api/day-flag")).toEqual([
     { kind: "sick", day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
   ]);
@@ -596,4 +600,84 @@ it("says training is unfinished, not done, when today's session is only started"
   expect(
     within(list).getByText("Buổi tập đang dở. Vào tiếp khi bạn sẵn sàng."),
   ).toBeInTheDocument();
+});
+
+// Letters only Vietnamese spelling uses: none may be left in what Hôm nay's own cards say.
+const VI_MARK = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+
+it("speaks English on Hôm nay when English is on", async () => {
+  setLangForTest("en");
+  try {
+    signIn();
+    const today = localDate(new Date());
+    mockFetch({
+      "/api/me": [200, { user: OWNER }],
+      "/api/profile": [200, { profile: { sex: "male" } }],
+      "/api/targets/today": [
+        200,
+        {
+          ...TARGETS,
+          day: today,
+          weighIn: { day: today, kg: 60.4, status: "ok" },
+          lastWeighIn: { day: today, kg: 60.4, status: "ok" },
+        },
+      ],
+      "/api/stats": [
+        200,
+        statsOf({
+          streakWeeks: 2,
+          habit: { expectedToday: true, trainedToday: false, missState: "none", reasons: [] },
+        }),
+      ],
+      "/api/food/today": [
+        200,
+        {
+          day: today,
+          items: [],
+          totals: { kcal: 0, proteinG: 0, fatG: 0, carbG: 0, approx: false },
+        },
+      ],
+      "/api/sessions/today": [200, []],
+      "/api/sessions/next": [200, { slotKey: "upper_a", plan: planOf(["barbell-bench-press"]) }],
+    });
+    renderAt("/");
+    expect(await screen.findByRole("heading", { level: 1, name: "Today" })).toBeInTheDocument();
+
+    const list = await screen.findByRole("region", { name: "To do today" });
+    await within(list).findByText("Work out today");
+    expect(
+      within(list).getByText(
+        "Workout day. Log last night's sleep so Forge knows if you're up for it.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(list).getByText("Morning weigh-in")).toBeInTheDocument();
+    expect(within(list).getByText("1/5 done")).toBeInTheDocument();
+
+    const rings = screen.getByRole("region", { name: "Today's targets" });
+    expect(within(rings).getByText("Calories are estimates.")).toBeInTheDocument();
+    expect(within(rings).getByRole("progressbar", { name: "Calories today" })).toBeInTheDocument();
+    expect(await within(rings).findByText("3 more workouts planned")).toBeInTheDocument();
+    expect(within(rings).getByText("Workouts this week", { selector: "dt" })).toBeInTheDocument();
+
+    const streak = await screen.findByRole("region", { name: "Weekly streak" });
+    expect(within(streak).getByText("weeks")).toBeInTheDocument();
+    expect(within(streak).getByText("3 workouts a week")).toBeInTheDocument();
+    const weight = await screen.findByRole("region", { name: "Weight" });
+    expect(within(weight).getByText(/^Average 60[.,]2 kg$/)).toBeInTheDocument();
+
+    expect(await screen.findByRole("button", { name: "Start" })).toBeInTheDocument();
+    expect(screen.getByText("1 exercise · about 58 min")).toBeInTheDocument();
+
+    for (const region of [list, rings, streak, weight])
+      expect(region.textContent, region.textContent ?? "").not.toMatch(VI_MARK);
+
+    fireEvent.click(within(rings).getByRole("button", { name: "Target details" }));
+    const details = await screen.findByRole("dialog", { name: "Target details" });
+    expect(within(details).getByText(/^2[.,]360 kcal target, split into:$/)).toBeInTheDocument();
+    expect(within(details).getByText("Protein 160 g")).toBeInTheDocument();
+    expect(within(details).getByText("How Forge sets today's targets")).toBeInTheDocument();
+    expect(details.textContent).not.toMatch(VI_MARK);
+  } finally {
+    setLangForTest("vi");
+  }
 });

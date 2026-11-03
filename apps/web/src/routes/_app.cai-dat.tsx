@@ -1,5 +1,5 @@
 import { EQUIPMENT } from "@forge/content";
-import { bmi, formatNumberVi, type WeighIn } from "@forge/engine";
+import { bmi, type WeighIn } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, List } from "konsta/react";
@@ -28,6 +28,7 @@ import {
   HEIGHT_ID,
   ProfileFields,
   readBody,
+  typedNumber,
   WEIGHT_ID,
 } from "../components/settings/ProfileFields.tsx";
 import { ReminderSettings } from "../components/settings/ReminderSettings.tsx";
@@ -37,7 +38,7 @@ import { GlassButton, IconTile, Section, type TileColour } from "../components/u
 import { deadLetterCount } from "../data/outbox.ts";
 import { failureText, postJson, putJson } from "../lib/api.ts";
 import { logout } from "../lib/auth.ts";
-import { type Lang, lang, setLang } from "../lib/i18n.ts";
+import { type Lang, lang, locale, setLang, t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import {
   equipmentQueryOptions,
@@ -53,7 +54,7 @@ export const Route = createFileRoute("/_app/cai-dat")({ component: Settings });
 type Icon = ComponentType<{ className?: string }>;
 
 // Each row of Cài đặt opens its own page at /cai-dat#…, as in iOS Settings: one short form and
-// its own Lưu. Hôm nay's "Nếu… thì…" links straight to #ke-hoach.
+// its own Lưu. Hôm nay's "Nếu… thì…" links straight to #ke-hoach. Titles are t() keys.
 const PAGES = {
   "ho-so": { title: "Hồ sơ", Icon: UserIcon, tile: "gray" },
   "muc-tieu": { title: "Mục tiêu", Icon: TargetIcon, tile: "green" },
@@ -64,7 +65,7 @@ const PAGES = {
 type PageId = keyof typeof PAGES;
 export type FormPart = Exclude<PageId, "ke-hoach">;
 
-/** How often Hôm nay and Tiến độ ask for the tape measurements. */
+/** How often Hôm nay and Tiến độ ask for the tape measurements; labels are t() keys. */
 const CADENCE_OPTIONS = [
   [7, "Mỗi tuần"],
   [3, "Mỗi 3 ngày"],
@@ -115,7 +116,7 @@ function Settings() {
   if (page === "ke-hoach") return <IfThenForm titled={false} />;
   if (page) return <FormPage part={page} />;
   return (
-    <TabPage title="Cài đặt" back>
+    <TabPage title={t("Cài đặt")} back>
       <UnsyncedNotice />
       <MainRows />
       <ReminderSettings />
@@ -132,20 +133,32 @@ function MainRows() {
   const plans = useQuery(plansQueryOptions).data;
   const values: Record<PageId, string | undefined> = {
     "ho-so": profile
-      ? `${profile.sex === "female" ? "Nữ" : "Nam"} · ${numberVi(profile.heightCm)} cm`
+      ? `${t(profile.sex === "female" ? "Nữ" : "Nam")} · ${numberVi(profile.heightCm)} cm`
       : undefined,
-    "muc-tieu": profile ? GOAL_SHORT[profile.goal] : undefined,
+    "muc-tieu": profile ? t(GOAL_SHORT[profile.goal]) : undefined,
     "lich-tap": profile
-      ? `${profile.daysPerWeek} buổi · ${profile.minutesPerSession} phút`
+      ? t("{n} buổi · {min} phút", {
+          n: profile.daysPerWeek,
+          min: profile.minutesPerSession,
+        })
       : undefined,
-    "phong-tap": equipmentIds ? `${equipmentIds.length}/${EQUIPMENT.length} dụng cụ` : undefined,
-    "ke-hoach": plans ? (plans.action || plans.coping ? "Đã đặt" : "Chưa đặt") : undefined,
+    "phong-tap": equipmentIds
+      ? t("{n}/{total} dụng cụ", { n: equipmentIds.length, total: EQUIPMENT.length })
+      : undefined,
+    "ke-hoach": plans ? t(plans.action || plans.coping ? "Đã đặt" : "Chưa đặt") : undefined,
   };
   return (
-    <section aria-label="Cài đặt chính">
+    <section aria-label={t("Cài đặt chính")}>
       <List strong inset>
         {(Object.keys(PAGES) as PageId[]).map((id) => (
-          <Row key={id} to="/cai-dat" hash={id} value={values[id]} {...PAGES[id]} />
+          <Row
+            key={id}
+            to="/cai-dat"
+            hash={id}
+            value={values[id]}
+            {...PAGES[id]}
+            title={t(PAGES[id].title)}
+          />
         ))}
       </List>
     </section>
@@ -171,12 +184,12 @@ function FormPage({ part }: { part: FormPart }) {
       />
     );
   return (
-    <TabPage title={PAGES[part].title} back>
+    <TabPage title={t(PAGES[part].title)} back>
       <UnsyncedNotice />
       {profile.isError || equipment.isError ? (
-        <Block>Không tải được cài đặt. Cần mạng để đổi cài đặt.</Block>
+        <Block>{t("Không tải được cài đặt. Cần có mạng mới đổi được.")}</Block>
       ) : (
-        <Block role="status">Đang tải…</Block>
+        <Block role="status">{t("Đang tải…")}</Block>
       )}
     </TabPage>
   );
@@ -215,9 +228,9 @@ function LanguageSection() {
 /** Screens with no tab of their own. */
 function OtherScreens() {
   return (
-    <Section id="khac-title" title="Khác" list>
+    <Section id="khac-title" title={t("Khác")} list>
       <List strong inset className="my-0!">
-        <Row to="/thu-nghiem" title="Đồng hồ nghỉ" Icon={TimerIcon} tile="gray" />
+        <Row to="/thu-nghiem" title={t("Đồng hồ nghỉ")} Icon={TimerIcon} tile="gray" />
       </List>
     </Section>
   );
@@ -242,9 +255,9 @@ function AccountSection() {
   return (
     <Section
       id="tai-khoan-title"
-      title="Tài khoản"
+      title={t("Tài khoản")}
       list
-      footer={user.displayName && `Đang đăng nhập: ${user.displayName}`}
+      footer={user.displayName && t("Đang đăng nhập: {name}", { name: user.displayName })}
     >
       <div className="rows">
         <div>
@@ -254,7 +267,7 @@ function AccountSection() {
             onClick={() => setAsking(true)}
             disabled={busy}
           >
-            Đăng xuất
+            {t("Đăng xuất")}
           </button>
         </div>
       </div>
@@ -265,17 +278,17 @@ function AccountSection() {
           onBackdropClick={() => setAsking(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="Đăng xuất"
+          aria-label={t("Đăng xuất")}
         >
           <ActionsGroup>
-            <ActionsLabel>Đăng xuất khỏi Forge trên máy này?</ActionsLabel>
+            <ActionsLabel>{t("Đăng xuất khỏi Forge trên máy này?")}</ActionsLabel>
             <ActionsButton colors={{ textIos: "text-destructive" }} onClick={onLogout}>
-              Đăng xuất
+              {t("Đăng xuất")}
             </ActionsButton>
           </ActionsGroup>
           <ActionsGroup>
             <ActionsButton bold onClick={() => setAsking(false)}>
-              Huỷ
+              {t("Huỷ")}
             </ActionsButton>
           </ActionsGroup>
         </Actions>
@@ -300,7 +313,11 @@ function UnsyncedNotice() {
   if (count === 0) return null;
   return (
     <Block>
-      <p role="alert">{`${count} thao tác không đồng bộ được với máy chủ. Dữ liệu vẫn được giữ trên máy này.`}</p>
+      <p role="alert">
+        {t("{n} thao tác không đồng bộ được với máy chủ. Dữ liệu vẫn được giữ trên máy này.", {
+          n: count,
+        })}
+      </p>
     </Block>
   );
 }
@@ -322,7 +339,7 @@ function SettingsForm({
   const queryClient = useQueryClient();
   const [body, setBody] = useState<BodyText>(() => ({
     ...bodyText(profile),
-    ...(lastWeighIn ? { weight: formatNumberVi(lastWeighIn.kg) } : {}),
+    ...(lastWeighIn ? { weight: typedNumber(lastWeighIn.kg) } : {}),
   }));
   const [goal, setGoal] = useState<GoalValue>({
     goal: profile.goal,
@@ -351,7 +368,11 @@ function SettingsForm({
     e.preventDefault();
     if (!parsed) {
       setRefused(true);
-      setStatus({ error: `Chưa lưu. Kiểm tra lại ${bad.join(" và ")} ở mục Hồ sơ.` });
+      // `bad` holds the Vietnamese labels (keys); each is shown in the reader's language.
+      const fields = new Intl.ListFormat(locale(), { type: "conjunction" }).format(
+        bad.map((label) => t(label).toLocaleLowerCase(locale())),
+      );
+      setStatus({ error: t("Chưa lưu. Xem lại {fields} ở Hồ sơ.", { fields }) });
       // Lưu sits far below Hồ sơ: take the user to the first field in the way.
       const field = (
         [
@@ -400,21 +421,21 @@ function SettingsForm({
       void queryClient.invalidateQueries({ queryKey: ["progress"] });
       setStatus("saved");
     } catch (err) {
-      setStatus({ error: failureText(err, "Không lưu được.") });
+      setStatus({ error: failureText(err, t("Không lưu được.")) });
     }
   }
 
   const noEquipment = part === "phong-tap" && gym.equipmentIds.length === 0;
   return (
     <TabPage
-      title={PAGES[part].title}
+      title={t(PAGES[part].title)}
       back
       save={
         <GlassButton
           prominent
           type="submit"
           form="settings-form"
-          aria-label="Lưu"
+          aria-label={t("Lưu")}
           disabled={status === "busy" || noEquipment}
         >
           <CheckIcon />
@@ -427,21 +448,21 @@ function SettingsForm({
             "Đã lưu." or a refusal was never seen. */}
         <div className="px-[var(--margin)] pt-1">
           <p role="status" className="t-foot text-text-2 empty:hidden">
-            {status === "saved" && "Đã lưu."}
+            {status === "saved" && t("Đã lưu.")}
             {typeof status === "object" && status.error}
-            {status !== "saved" && noEquipment && "Chọn ít nhất một dụng cụ ở Phòng tập để lưu."}
+            {status !== "saved" && noEquipment && t("Chọn ít nhất một dụng cụ để lưu.")}
           </p>
         </div>
         {/* The page title names the part; the region keeps that name for screen readers. */}
-        <section aria-label={PAGES[part].title}>
+        <section aria-label={t(PAGES[part].title)}>
           {part === "ho-so" && (
             <>
               <ProfileFields value={body} onChange={edit(setBody)} flagEmpty={refused} />
               <MeasureRow />
               <Choice
-                legend="Nhắc đo số đo"
+                legend={t("Bao lâu đo một lần")}
                 name="measure-cadence"
-                options={CADENCE_OPTIONS}
+                options={CADENCE_OPTIONS.map(([v, label]) => [v, t(label)] as const)}
                 value={cadence}
                 onChange={edit(setCadence)}
               />

@@ -2,6 +2,7 @@ import { explainTopic } from "@forge/content";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { setLangForTest } from "../src/lib/i18n.ts";
 import {
   enablePush,
   keyBytes,
@@ -43,7 +44,13 @@ const TOPICS = [
   "edu.reminder.budget",
   "edu.reminder.ios_install",
 ];
-const ON_TEXT = "Đang bật: nhắc cân buổi sáng, nhắc ngày tập, nhắc xem calo tuần mới vào thứ Hai.";
+const ON_TEXT =
+  "Đang bật: nhắc cân buổi sáng, nhắc ngày tập và nhắc xem calo tuần mới vào thứ Hai.";
+const INSTALL_TEXT =
+  "Để bật nhắc nhở, thêm Forge vào Màn hình chính (iOS 16.4 trở lên) rồi mở Forge từ biểu tượng đó.";
+
+/** A letter only Vietnamese spelling uses: none may be left on a screen in English. */
+const VI_MARKS = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
 
 afterEach(() => {
   delete (navigator as { serviceWorker?: unknown }).serviceWorker;
@@ -141,7 +148,10 @@ it("subscribes from the tap with subscribe as the first await", async () => {
   renderAt("/cai-dat");
   const section = await reminders();
   const enable = await section.findByRole("button", { name: "Bật nhắc nhở" });
-  expect(section.getByText("Nhắc tập đến trong 60 phút trước giờ hay tập.")).toBeInTheDocument();
+  // When the training reminder comes is in its library card (behind "Tìm hiểu thêm…"), not a
+  // footnote on the screen.
+  expect(section.queryByText(/60 phút/)).toBeNull();
+  expect(explainTopic("edu.reminder.training_day")?.bodyVi).toContain("trong 60 phút trước giờ");
 
   const fetchesBefore = fetchMock.mock.calls.length;
   fireEvent.click(enable);
@@ -193,7 +203,7 @@ it("does not blame the network when the device refuses to subscribe", async () =
   const section = await reminders();
   fireEvent.click(await section.findByRole("button", { name: "Bật nhắc nhở" }));
   expect(
-    await section.findByText("Không bật được. Máy chưa cho đăng ký thông báo, thử lại sau."),
+    await section.findByText("Không bật được. Máy chưa cho nhận thông báo, thử lại sau."),
   ).toBeInTheDocument();
 });
 
@@ -236,7 +246,7 @@ it("loads reminders again when the network comes back", async () => {
   renderAt("/cai-dat");
   const section = await reminders();
   expect(
-    await section.findByText("Không tải được nhắc nhở. Cần mạng để đổi nhắc nhở."),
+    await section.findByText("Không tải được nhắc nhở. Cần có mạng mới đổi được."),
   ).toBeInTheDocument();
   act(() => window.dispatchEvent(new Event("offline")));
   act(() => window.dispatchEvent(new Event("online")));
@@ -271,11 +281,7 @@ it("explains how to enable reminders where push is unavailable", async () => {
   mockSettings();
   renderAt("/cai-dat");
   let section = await reminders();
-  expect(
-    await section.findByText(
-      "Thêm Forge vào Màn hình chính (iOS 16.4 trở lên) rồi mở từ biểu tượng để bật nhắc nhở.",
-    ),
-  ).toBeInTheDocument();
+  expect(await section.findByText(INSTALL_TEXT)).toBeInTheDocument();
   expect(section.queryByRole("button", { name: "Bật nhắc nhở" })).toBeNull();
   cleanup();
 
@@ -283,11 +289,7 @@ it("explains how to enable reminders where push is unavailable", async () => {
   mockSettings({ "/api/push/key": [500, { error: "internal" }] });
   renderAt("/cai-dat");
   section = await reminders();
-  expect(
-    await section.findByText(
-      "Thêm Forge vào Màn hình chính (iOS 16.4 trở lên) rồi mở từ biểu tượng để bật nhắc nhở.",
-    ),
-  ).toBeInTheDocument();
+  expect(await section.findByText(INSTALL_TEXT)).toBeInTheDocument();
   cleanup();
 
   // PushManager without standalone display mode (desktop Chrome): the button shows.
@@ -407,5 +409,31 @@ it("gives up on a push service that never answers instead of hanging", async () 
     expect(await enableErr).toBeInstanceOf(SubscribeError);
   } finally {
     vi.useRealTimers();
+  }
+});
+
+it("speaks English in Nhắc nhở once English is picked", async () => {
+  setLangForTest("en");
+  try {
+    signIn();
+    mockSettings({ "/api/push/test": [200, { sent: 0 }] });
+    fakePush("granted", makeSub(KEY_BYTES));
+    renderAt("/cai-dat");
+    const region = (await screen.findByRole("region", { name: "Reminders" })) as HTMLElement;
+    const section = within(region);
+    expect(
+      await section.findByText(
+        "On: morning weigh-in, training day, and Monday calorie check-in reminders.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(section.getByRole("button", { name: "Send test" }));
+    expect(
+      await section.findByText("Couldn't send. Turn reminders off and on again."),
+    ).toBeInTheDocument();
+    expect(section.getByRole("button", { name: "Turn off reminders" })).toBeInTheDocument();
+    expect(section.getByRole("button", { name: "Learn more about reminders" })).toBeInTheDocument();
+    expect(region.textContent).not.toMatch(VI_MARKS);
+  } finally {
+    setLangForTest("vi");
   }
 });

@@ -6,6 +6,7 @@ import { Choice } from "../components/onboarding/Choice.tsx";
 import { OnboardPage } from "../components/onboarding/OnboardPage.tsx";
 import { FieldRow } from "../components/ui.tsx";
 import { BLOCKED_TEXT, failureText, postJson } from "../lib/api.ts";
+import { lang, t } from "../lib/i18n.ts";
 import { saveDraft } from "../lib/onboarding.ts";
 
 export const Route = createFileRoute("/_onboard/bat-dau/an-toan")({ component: Screening });
@@ -14,7 +15,7 @@ type YesNoKey = Exclude<keyof ScreeningAnswers, "age">;
 
 // Forge's own questions on the ACSM 2015 logic (not PAR-Q+, whose licence forbids embedding it).
 // Question 3 still names kidney disease: ACSM counts it as known disease. Question 7 only feeds
-// the protein limit.
+// the protein limit. Every line here is Vietnamese and goes through t() where it is shown.
 const QUESTIONS: [YesNoKey, string][] = [
   [
     "exercisesRegularly",
@@ -28,8 +29,11 @@ const QUESTIONS: [YesNoKey, string][] = [
     "symptoms",
     "Gần đây bạn có bị đau tức ngực, khó thở bất thường, chóng mặt hoặc ngất khi gắng sức không?",
   ],
-  ["pregnantOrBreastfeeding", "Bạn đang mang thai hoặc cho con bú?"],
-  ["insulinOrSulfonylurea", "Bạn đang dùng insulin hoặc thuốc tiểu đường nhóm sulfonylurea?"],
+  ["pregnantOrBreastfeeding", "Bạn có đang mang thai hoặc cho con bú không?"],
+  [
+    "insulinOrSulfonylurea",
+    "Bạn có đang dùng insulin hoặc thuốc tiểu đường nhóm sulfonylurea không?",
+  ],
   ["kidneyDisease", "Bạn có bệnh thận mạn hoặc được bác sĩ dặn hạn chế đạm không?"],
 ];
 
@@ -39,18 +43,19 @@ const YES_NO = [
 ] as const;
 
 const SEE_DOCTOR =
-  "Bạn nên hỏi ý kiến bác sĩ trước khi bắt đầu tập. Khi bác sĩ đồng ý, bấm “Bác sĩ đã đồng ý” để tiếp tục.";
+  "Bạn nên hỏi bác sĩ trước khi bắt đầu tập. Khi bác sĩ đồng ý, bấm “Bác sĩ đã đồng ý” để đi tiếp.";
 const MODERATE_ONLY =
-  "Vì bạn có bệnh đã được chẩn đoán, Forge giữ cường độ ở mức vừa (còn ít nhất 3 lần nữa mới hết sức, không có bài bật nhảy) cho tới khi bác sĩ đồng ý.";
+  "Bạn có bệnh đã được bác sĩ chẩn đoán, nên Forge chỉ cho tập mức vừa tới khi bác sĩ đồng ý. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy.";
 
-// docs/research/06-an-toan-phap-ly-va-rui-ro.md, reference [39].
+// docs/research/06-an-toan-phap-ly-va-rui-ro.md, references [39] (Vietnamese) and [38] (English).
 const PARQ_VI =
   "https://eparmedx.com/wp-content/uploads/2026/01/VIETNAMESE-PARQPLUS-2026-WORD-VERSION.pdf";
+const PARQ_EN = "https://eparmedx.com/wp-content/uploads/2025/01/PARQPlus2025Fillable.pdf";
 
 // The API takes 0–130; a minor is still sent, since the server must record the block.
 const parseAge = (text: string) => {
-  const t = text.trim();
-  return /^\d{1,3}$/.test(t) && Number(t) <= 130 ? Number(t) : null;
+  const s = text.trim();
+  return /^\d{1,3}$/.test(s) && Number(s) <= 130 ? Number(s) : null;
 };
 
 function Screening() {
@@ -85,7 +90,7 @@ function Screening() {
       if (result.status === "clear" && !result.limits.moderateOnly) return void (await next());
       setSent({ answers: a, result });
     } catch (err) {
-      setError(failureText(err, "Không gửi được câu trả lời."));
+      setError(failureText(err, t("Không gửi được câu trả lời.")));
     } finally {
       setBusy(false);
     }
@@ -98,19 +103,19 @@ function Screening() {
 
   const attest = sent && (
     <Button rounded large className="mb-4" disabled={busy} onClick={() => send(sent.answers, true)}>
-      Bác sĩ đã đồng ý
+      {t("Bác sĩ đã đồng ý")}
     </Button>
   );
 
   return (
-    <OnboardPage step={1} title="An toàn trước khi tập">
+    <OnboardPage step={1} title={t("An toàn trước khi tập")}>
       {sent === null ? (
         <form onSubmit={onSubmit}>
-          <Block>Vài câu hỏi để Forge biết bạn tập ở mức nào là an toàn.</Block>
+          <Block>{t("Vài câu hỏi để Forge biết bạn tập mức nào thì an toàn.")}</Block>
           <List strong inset>
             <FieldRow
               id="age"
-              label="Bạn bao nhiêu tuổi?"
+              label={t("Bạn bao nhiêu tuổi?")}
               type="text"
               inputMode="numeric"
               autoComplete="off"
@@ -122,7 +127,7 @@ function Screening() {
           </List>
           {ageText.trim() !== "" && age === null && (
             <p role="alert" className="px-[calc(var(--margin)+16px)] pt-2 t-foot text-destructive">
-              Nhập tuổi bằng số, từ 0 đến 130
+              {t("Nhập tuổi bằng số, từ 0 đến 130")}
             </p>
           )}
           {QUESTIONS.map(([key, question]) => (
@@ -137,34 +142,34 @@ function Screening() {
           ))}
           <Block>
             <Button rounded large type="submit" disabled={!answers || busy}>
-              Xem kết quả
+              {t("Xem kết quả")}
             </Button>
           </Block>
         </form>
       ) : sent.result.status === "blocked" ? (
         <Block>
-          <p role="alert">{BLOCKED_TEXT}</p>
+          <p role="alert">{t(BLOCKED_TEXT)}</p>
         </Block>
       ) : sent.result.status === "see_doctor" ? (
         <Block>
-          <p className="mb-4">{SEE_DOCTOR}</p>
+          <p className="mb-4">{t(SEE_DOCTOR)}</p>
           {attest}
           <a
-            href={PARQ_VI}
+            href={lang() === "en" ? PARQ_EN : PARQ_VI}
             target="_blank"
             rel="noreferrer"
             className="block py-2 text-center text-ink"
           >
-            Xem phiếu PAR-Q+ tiếng Việt
+            {t("Xem phiếu PAR-Q+ tiếng Việt")}
           </a>
         </Block>
       ) : (
         // status "clear" with moderateOnly: known disease, regular exerciser, no clearance yet.
         <Block>
-          <p className="mb-4">{MODERATE_ONLY}</p>
+          <p className="mb-4">{t(MODERATE_ONLY)}</p>
           {attest}
           <Button rounded large clear disabled={busy} onClick={() => void next()}>
-            Tiếp tục
+            {t("Tiếp tục")}
           </Button>
         </Block>
       )}

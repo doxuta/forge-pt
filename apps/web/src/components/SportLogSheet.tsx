@@ -3,6 +3,7 @@ import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Block, List, ListItem, Toggle } from "konsta/react";
 import { useState } from "react";
 import { enqueue, flushOutbox } from "../data/outbox.ts";
+import { t } from "../lib/i18n.ts";
 import { EffortPicker } from "./FinishSheet.tsx";
 import { CheckIcon } from "./icons.tsx";
 import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
@@ -46,6 +47,7 @@ export async function logSport(
   void queryClient.invalidateQueries({ queryKey: ["progress"] });
 }
 
+/** Vietnamese keys: shown through t() (Choice translates its labels itself). */
 export const KINDS: [Kind, string][] = [
   ["football", "Đá bóng"],
   ["badminton", "Cầu lông"],
@@ -103,14 +105,14 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <ModalSheet label="Ghi buổi thể thao" onClose={onClose}>
+    <ModalSheet label={t("Ghi buổi thể thao")} onClose={onClose}>
       <div className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto">
         <SheetTitle
           onClose={onClose}
           action={
             <GlassButton
               prominent
-              aria-label="Lưu buổi thể thao"
+              aria-label={t("Lưu buổi thể thao")}
               disabled={!canSave}
               onClick={save}
             >
@@ -118,13 +120,13 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
             </GlassButton>
           }
         >
-          Ghi buổi thể thao
+          {t("Ghi buổi thể thao")}
         </SheetTitle>
         <Choice legend="Loại" name="sport-kind" options={KINDS} value={kind} onChange={pickKind} />
         <List strong inset colors={SHEET_LIST}>
           <FieldRow
             id="sport-minutes"
-            label="Thời lượng (phút)"
+            label={t("Thời lượng (phút)")}
             placeholder="60"
             type="text"
             inputMode="numeric"
@@ -134,7 +136,7 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
           />
           <FieldRow
             id="sport-ended"
-            label="Kết thúc lúc"
+            label={t("Kết thúc lúc")}
             className="w-auto"
             type="datetime-local"
             value={endText ?? toLocalInput(new Date())}
@@ -144,14 +146,14 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
         </List>
         {!endOk && (
           <p role="alert" className="px-4 t-sub">
-            Giờ kết thúc không được ở tương lai.
+            {t("Giờ kết thúc không được ở tương lai.")}
           </p>
         )}
-        <EffortPicker legend="Nặng cỡ nào? (1–10)" value={srpe} onPick={setSrpe} />
+        <EffortPicker legend={t("Nặng cỡ nào? (1–10)")} value={srpe} onPick={setSrpe} />
         <List strong inset colors={SHEET_LIST}>
           <ListItem
             label
-            title="Ngoài trời"
+            title={t("Ngoài trời")}
             after={
               <Toggle component="div" checked={outdoor} onChange={() => setOutdoor(!outdoor)} />
             }
@@ -160,7 +162,7 @@ export function SportLogSheet({ onClose }: { onClose: () => void }) {
         <Block className="space-y-3">
           {status === "error" && (
             <p role="alert" className="text-center">
-              Không lưu được buổi thể thao. Thử lại.
+              {t("Không lưu được buổi thể thao. Thử lại.")}
             </p>
           )}
         </Block>

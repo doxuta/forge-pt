@@ -1,7 +1,10 @@
 import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, failureText } from "../src/lib/api.ts";
 import { LOGOUT_PENDING_KEY, ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { setLangForTest } from "../src/lib/i18n.ts";
+import { dayLabel } from "../src/lib/today.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
 
 // The passkey ceremony needs a real authenticator; the HTTP calls around it stay real.
@@ -297,4 +300,76 @@ it("asks before logging out, and Huỷ keeps the user signed in", async () => {
   expect(screen.queryByRole("dialog", { name: "Đăng xuất" })).toBeNull();
   expect(localStorage.getItem(ME_STORAGE_KEY)).not.toBeNull();
   expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/auth/logout")).toBe(false);
+});
+
+// Letters only Vietnamese spelling uses: none may be left on a screen in English.
+const VI_MARKS = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+
+/** Every word on the page, the accessible names and placeholders included. */
+const pageWords = () =>
+  [
+    document.body.textContent,
+    ...[...document.querySelectorAll("[aria-label], [placeholder]")].flatMap((el) => [
+      el.getAttribute("aria-label") ?? "",
+      el.getAttribute("placeholder") ?? "",
+    ]),
+  ].join(" ");
+
+describe("in English", () => {
+  beforeEach(() => setLangForTest("en"));
+  afterEach(() => setLangForTest("vi"));
+
+  it("words the login screen in English", async () => {
+    mockFetch({ "/api/me": [401, {}] });
+    renderAt("/dang-nhap");
+    expect(await screen.findByRole("heading", { name: "Sign in to Forge" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in with passkey" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Forge supports training and nutrition. It doesn't replace medical advice."),
+    ).toBeInTheDocument();
+    expect(pageWords()).not.toMatch(VI_MARKS);
+  });
+
+  it("words the invite screen and its error in English", async () => {
+    mockFetch({ "/api/invites/abc": [200, { status: "valid" }] });
+    renderAt("/moi/abc");
+    expect(
+      await screen.findByRole("heading", { name: "You're invited to Forge" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Display name" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create passkey and start" })).toBeInTheDocument();
+    expect(pageWords()).not.toMatch(VI_MARKS);
+    cleanup();
+
+    mockFetch({ "/api/invites/abc": [200, { status: "expired" }] });
+    renderAt("/moi/abc");
+    expect(await screen.findByText("This invite isn't valid or has expired.")).toBeInTheDocument();
+    expect(pageWords()).not.toMatch(VI_MARKS);
+  });
+
+  it("words the not-found page in English", async () => {
+    mockFetch({});
+    renderAt("/khong-co");
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to Today" })).toHaveAttribute("href", "/");
+    expect(pageWords()).not.toMatch(VI_MARKS);
+  });
+
+  it("words a failed request and the date line in English", () => {
+    const failed = "Couldn't save.";
+    expect(failureText(new TypeError("offline"), failed)).toBe(
+      "Couldn't save. Check your connection and try again.",
+    );
+    expect(failureText(new ApiError(422, "invalid"), failed)).toBe(
+      "Couldn't save. Something doesn't look right. Check it and try again.",
+    );
+    expect(failureText(new ApiError(500, "internal"), failed)).toBe(
+      "Couldn't save. The server is having trouble. Try again later.",
+    );
+    expect(failureText(new ApiError(403, "blocked"), failed)).toBe(
+      "Forge is for people 18 and over.",
+    );
+    // Vietnam time: 17:30 UTC on 1 November is already Monday 2 November there.
+    expect(dayLabel(new Date("2026-11-01T17:30:00Z"))).toBe("Monday, November 2");
+  });
 });

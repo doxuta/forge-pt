@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 import { Choice } from "../components/onboarding/Choice.tsx";
 import { OnboardPage } from "../components/onboarding/OnboardPage.tsx";
 import { StepNav } from "../components/onboarding/StepNav.tsx";
+import { t } from "../lib/i18n.ts";
 import {
   type BodyValue,
   HEIGHT_ERROR,
@@ -56,21 +57,22 @@ function BodyStep() {
     void navigate({ to: "/bat-dau/muc-tieu" });
   }
 
+  // Label and error in Vietnamese, translated here; Choice does the same for its own.
   const input = (field: keyof typeof text, label: string, ok: boolean, error: string) => (
     <ListInput
       inputId={`body-${field}`}
-      label={<label htmlFor={`body-${field}`}>{label}</label>}
+      label={<label htmlFor={`body-${field}`}>{t(label)}</label>}
       type="text"
       inputMode="decimal"
       autoComplete="off"
       value={text[field]}
-      error={bad(field, ok) ? error : undefined}
+      error={bad(field, ok) ? t(error) : undefined}
       onChange={(e: { target: HTMLInputElement }) => setText({ ...text, [field]: e.target.value })}
     />
   );
 
   return (
-    <OnboardPage step={2} title="Hồ sơ">
+    <OnboardPage step={2} title={t("Hồ sơ")}>
       <form onSubmit={onSubmit}>
         <Choice legend="Giới tính" name="sex" options={SEX_OPTIONS} value={sex} onChange={setSex} />
         <List strong inset>

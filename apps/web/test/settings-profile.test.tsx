@@ -1,11 +1,16 @@
+import { explainTopic } from "@forge/content";
 import { readGirths, SITES } from "@forge/engine";
 import { onlineManager } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { START_WEIGHT_NOTE } from "../src/components/settings/ProfileFields.tsx";
+import {
+  PROFILE_WEIGHT_TOPIC,
+  START_WEIGHT_NOTE,
+} from "../src/components/settings/ProfileFields.tsx";
 import type { BodyView } from "../src/data/body.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
+import { setLangForTest } from "../src/lib/i18n.ts";
 import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -85,6 +90,9 @@ function mockSettings(targets: [number, unknown] = [200, TARGETS], profile = PRO
 // 1 s default of a find. Waits on its renders get more room; nothing here waits on a real timer.
 const SLOW = { timeout: 3000 };
 
+/** A letter only Vietnamese spelling uses: none may be left on a screen in English. */
+const VI_MARKS = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+
 async function profileSection() {
   return within((await screen.findByRole("region", { name: "Hồ sơ" }, SLOW)) as HTMLElement);
 }
@@ -144,7 +152,7 @@ it("refuses a birth year or height the targets cannot use, in Vietnamese, and se
 
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
   expect(
-    await screen.findByText("Chưa lưu. Kiểm tra lại Năm sinh và Chiều cao ở mục Hồ sơ.", {}, SLOW),
+    await screen.findByText("Chưa lưu. Xem lại năm sinh và chiều cao ở Hồ sơ.", {}, SLOW),
   ).toBeInTheDocument();
   expect(year).toHaveFocus();
   expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toHaveLength(0);
@@ -192,7 +200,7 @@ it("edits the weight with a decimal comma before any weigh-in: the start weight 
   expect(hoSo.getByText(START_WEIGHT_NOTE)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
   expect(
-    await screen.findByText("Chưa lưu. Kiểm tra lại Cân nặng hiện tại ở mục Hồ sơ.", {}, SLOW),
+    await screen.findByText("Chưa lưu. Xem lại cân nặng hiện tại ở Hồ sơ.", {}, SLOW),
   ).toBeInTheDocument();
   expect(weight).toHaveFocus();
 
@@ -332,9 +340,7 @@ it("keeps Lưu in the page, and says why it is off", async () => {
   const gym = within(screen.getByRole("region", { name: "Phòng tập" }));
   fireEvent.click(gym.getByRole("checkbox", { name: /Thanh đòn/ }));
   expect(save).toBeDisabled();
-  expect(screen.getByRole("status")).toHaveTextContent(
-    "Chọn ít nhất một dụng cụ ở Phòng tập để lưu.",
-  );
+  expect(screen.getByRole("status")).toHaveTextContent("Chọn ít nhất một dụng cụ để lưu.");
 });
 
 it("shows the last tape measurements under the weigh-ins and goes to the measuring page", async () => {
@@ -369,7 +375,7 @@ it("asks for the tape every 3 days once chosen, with the rest of Hồ sơ", asyn
   const fetchMock = mockSettings();
   renderAt("/cai-dat#ho-so");
   const hoSo = await profileSection();
-  const cadence = within(hoSo.getByRole("group", { name: "Nhắc đo số đo" }));
+  const cadence = within(hoSo.getByRole("group", { name: "Bao lâu đo một lần" }));
   expect(cadence.getByRole("radio", { name: "Mỗi tuần" })).toBeChecked();
   fireEvent.click(cadence.getByRole("radio", { name: "Mỗi 3 ngày" }));
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
@@ -377,4 +383,106 @@ it("asks for the tape every 3 days once chosen, with the rest of Hồ sơ", asyn
   expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toEqual([
     { ...PROFILE, measureCadenceDays: 3 },
   ]);
+});
+
+it("keeps one line under the weight and the rest in the library", async () => {
+  signIn();
+  const fetchMock = mockSettings();
+  renderAt("/cai-dat#ho-so");
+  const hoSo = await profileSection();
+  expect(hoSo.getByText(START_WEIGHT_NOTE)).toBeInTheDocument();
+  fireEvent.click(hoSo.getByRole("button", { name: "Tìm hiểu thêm về cân nặng hiện tại" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" }));
+  expect(sheet.getByText(explainTopic(PROFILE_WEIGHT_TOPIC)!.titleVi)).toBeInTheDocument();
+  // The row and the sheet sit inside Hồ sơ's form: neither opening nor closing submits it.
+  fireEvent.click(sheet.getByRole("button", { name: "Đóng" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Tìm hiểu thêm" })).toBeNull());
+  expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toHaveLength(0);
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+});
+
+it("speaks English on Cài đặt once English is picked", async () => {
+  setLangForTest("en");
+  try {
+    signIn();
+    mockSettings();
+    renderAt("/cai-dat");
+    const main = await screen.findByRole("region", { name: "Main settings" }, SLOW);
+    expect(
+      await within(main).findByRole("link", { name: /^Profile, Male · 172[,.]5 cm$/ }),
+    ).toHaveAttribute("href", "/cai-dat#ho-so");
+    expect(within(main).getByRole("link", { name: "Goal, Gain weight" })).toBeInTheDocument();
+    expect(
+      within(main).getByRole("link", { name: "Schedule, 4 sessions · 60 min" }),
+    ).toBeInTheDocument();
+    expect(within(main).getByRole("link", { name: /^Gym, 1\/\d+ items$/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+    const other = screen.getByRole("region", { name: "Other" });
+    expect(within(other).getByRole("link", { name: "Rest timer" })).toBeInTheDocument();
+    const account = screen.getByRole("region", { name: "Account" });
+    expect(within(account).getByText("Signed in as Tài")).toBeInTheDocument();
+    expect(within(account).getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    const reminders = await screen.findByRole("region", { name: "Reminders" });
+    expect(await within(reminders).findByText(/^To turn on reminders, add Forge/)).toBeVisible();
+    for (const region of [main, other, reminders]) expect(region.textContent).not.toMatch(VI_MARKS);
+    // The name is the user's own.
+    expect(account.textContent?.replace("Tài", "")).not.toMatch(VI_MARKS);
+    // The language section stays bilingual, each choice in its own language.
+    const language = within(screen.getByRole("region", { name: "Ngôn ngữ · Language" }));
+    expect(language.getByRole("button", { name: "Tiếng Việt" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(language.getByRole("button", { name: "English" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  } finally {
+    setLangForTest("vi");
+  }
+});
+
+it("speaks English on Hồ sơ once English is picked", async () => {
+  setLangForTest("en");
+  try {
+    signIn();
+    const fetchMock = mockSettings();
+    renderAt("/cai-dat#ho-so");
+    const region = await screen.findByRole("region", { name: "Profile" }, SLOW);
+    const hoSo = within(region);
+    // The loaded page keeps its English heading (TabPage prints the title as given).
+    expect(screen.getByRole("heading", { level: 1, name: "Profile" })).toBeInTheDocument();
+    expect(hoSo.getByRole("radio", { name: "Male" })).toBeChecked();
+    expect(hoSo.getByRole("radio", { name: "Mostly sitting" })).toBeChecked();
+    expect(hoSo.getByRole("textbox", { name: "Birth year" })).toHaveValue("1996");
+    // A number to edit keeps every decimal, written the English way.
+    expect(hoSo.getByRole("textbox", { name: "Height (cm)" })).toHaveValue("172.5");
+    expect(hoSo.getByRole("textbox", { name: "Current weight (kg)" })).toHaveValue("70.2");
+    expect(
+      hoSo.getByText("Save a new weight and Forge recalculates your calories from it."),
+    ).toBeInTheDocument();
+    expect(hoSo.getByRole("group", { name: "How often to measure" })).toBeInTheDocument();
+    expect(hoSo.getByRole("radio", { name: "Every week" })).toBeChecked();
+
+    type(hoSo.getByRole("textbox", { name: "Height (cm)" }), "90");
+    expect(hoSo.getByText("Enter a number from 100 to 250")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText("Not saved. Check height in Profile.", {}, SLOW),
+    ).toBeInTheDocument();
+    expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toHaveLength(0);
+
+    // The tape: its heading and rows are English; the site names come from the content catalog.
+    const measures = within(
+      (await screen.findByRole("region", { name: "Body measurements" }, SLOW)) as HTMLElement,
+    );
+    expect(await measures.findByText("Last measured")).toBeInTheDocument();
+    expect(measures.getByRole("button", { name: "Log measurements" })).toBeInTheDocument();
+    const own = [...region.children].filter(
+      (el) => el.getAttribute("aria-labelledby") !== "measures",
+    );
+    expect(own.map((el) => el.textContent).join(" ")).not.toMatch(VI_MARKS);
+  } finally {
+    setLangForTest("vi");
+  }
 });

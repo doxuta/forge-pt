@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { setLangForTest } from "../src/lib/i18n.ts";
 import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -14,6 +15,8 @@ const PROFILE = {
   gymHasAc: false,
 };
 const NO_PLANS = { action: null, coping: null };
+/** A letter only Vietnamese spelling uses: none may be left on a screen in English. */
+const VI_MARKS = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
 
 function signIn() {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
@@ -64,14 +67,14 @@ it("saves the if-then plan", async () => {
   // Only "Nếu" filled: nothing is sent.
   fireEvent.change(action.getByLabelText("Nếu"), { target: { value: "6:30 gửi xe xong" } });
   fireEvent.click(screen.getByRole("button", { name: "Lưu kế hoạch" }));
-  expect(await screen.findByText("Điền cả hai vế")).toBeInTheDocument();
+  expect(await screen.findByText("Điền đủ cả hai ô.")).toBeInTheDocument();
   expect(bodiesOf(fetchMock, "PUT", "/api/plans")).toHaveLength(0);
 
   // Both sides of the action, nothing in the fallback pair: coping goes as null.
   fireEvent.change(action.getByLabelText("thì"), { target: { value: "vào tập ngay" } });
   fireEvent.click(screen.getByRole("button", { name: "Lưu kế hoạch" }));
   expect(await screen.findByText("Đã lưu kế hoạch.")).toBeInTheDocument();
-  expect(screen.queryByText("Điền cả hai vế")).toBeNull();
+  expect(screen.queryByText("Điền đủ cả hai ô.")).toBeNull();
   expect(bodiesOf(fetchMock, "PUT", "/api/plans")).toEqual([
     { action: { ifText: "6:30 gửi xe xong", thenText: "vào tập ngay" }, coping: null },
   ]);
@@ -173,8 +176,44 @@ it("tells the user when the plan cannot be loaded", async () => {
   });
   renderAt("/cai-dat#ke-hoach");
   expect(
-    await screen.findByText("Không tải được kế hoạch. Cần mạng để đổi kế hoạch."),
+    await screen.findByText("Không tải được kế hoạch. Cần có mạng mới đổi được."),
   ).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Lưu kế hoạch" })).toBeNull();
   // The plan page holds the plan only: no other form to save here.
+});
+
+it("speaks English on the plan page once English is picked", async () => {
+  setLangForTest("en");
+  try {
+    signIn();
+    const fetchMock = mockSettings();
+    renderAt("/cai-dat#ke-hoach");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "If-then plan" }),
+    ).toBeInTheDocument();
+    const section = (await screen.findByRole("region", { name: "If-then plan" })) as HTMLElement;
+    const action = within(await within(section).findByRole("group", { name: "Main plan" }));
+    const coping = within(within(section).getByRole("group", { name: "Backup plan" }));
+    expect(action.getByLabelText("If")).toHaveAttribute("placeholder", "I've parked at 6:30");
+    expect(action.getByLabelText("then")).toHaveAttribute(
+      "placeholder",
+      "I start training right away",
+    );
+    expect(coping.getByLabelText("If")).toHaveAttribute(
+      "placeholder",
+      "I have to work late that night",
+    );
+
+    fireEvent.change(action.getByLabelText("If"), { target: { value: "6:30" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Save plan" }));
+    expect(await within(section).findByText("Fill in both fields.")).toBeInTheDocument();
+    expect(bodiesOf(fetchMock, "PUT", "/api/plans")).toHaveLength(0);
+    expect(
+      within(section).getByRole("button", { name: "Learn more about if-then plans" }),
+    ).toBeInTheDocument();
+    const placeholders = [...section.querySelectorAll("input")].map((i) => i.placeholder);
+    expect([section.textContent, ...placeholders].join(" ")).not.toMatch(VI_MARKS);
+  } finally {
+    setLangForTest("vi");
+  }
 });

@@ -21,6 +21,7 @@ import { foodTodayQueryOptions, mealOf } from "../src/data/food.ts";
 import { enqueue, flushOutbox } from "../src/data/outbox.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
+import { setLangForTest } from "../src/lib/i18n.ts";
 import { bodiesOf, fillShare, mockFetch, pathOf, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: true };
@@ -565,10 +566,10 @@ it("says the guesses are a text search when the fetch never left the phone", asy
   // Ticked guesses always say where they came from (review RR-4), without blaming the AI.
   expect(
     within(sheet).getByText(
-      "Không gửi được cho AI. Đây là các món tìm theo chữ bạn gõ, kiểm tra lại trước khi thêm.",
+      "Không gửi được cho AI. Đây là các món tìm theo chữ bạn gõ, xem lại trước khi thêm.",
     ),
   ).toBeInTheDocument();
-  expect(within(sheet).queryByText(/^AI chưa đọc được/)).toBeNull();
+  expect(within(sheet).queryByText(/^AI chưa hiểu/)).toBeNull();
 });
 
 it("falls back to the on-device search when AI cannot read the meal", async () => {
@@ -582,7 +583,7 @@ it("falls back to the on-device search when AI cannot read the meal", async () =
     fireEvent.click(within(sheet).getByRole("button", { name: "Đọc món" }));
     expect(
       await within(sheet).findByText(
-        "AI chưa đọc được câu này. Đây là các món tìm theo chữ bạn gõ, kiểm tra lại trước khi thêm.",
+        "AI chưa hiểu câu này. Đây là các món tìm theo chữ bạn gõ, xem lại trước khi thêm.",
       ),
     ).toBeInTheDocument();
     expect(within(await candidate(sheet, "Phở bò")).getByRole("checkbox")).toBeChecked();
@@ -688,6 +689,19 @@ it("reads calories typed the Vietnamese way, with a dot between the thousands", 
   fireEvent.click(within(sheet).getByRole("button", { name: "Tự nhập món…" }));
   fireEvent.change(within(sheet).getByLabelText("Tên món"), { target: { value: "Lẩu nhà" } });
   fireEvent.change(within(sheet).getByLabelText("Calo (kcal)"), { target: { value: "1.200" } });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm món" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(await queued()).toEqual([
+    expect.objectContaining({ op: "food.log", name: "Lẩu nhà", kcal: 1200, proteinG: 0 }),
+  ]);
+});
+
+it("reads calories typed the English way too, with a comma between the thousands", async () => {
+  openToday();
+  const sheet = await openSheet();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Tự nhập món…" }));
+  fireEvent.change(within(sheet).getByLabelText("Tên món"), { target: { value: "Lẩu nhà" } });
+  fireEvent.change(within(sheet).getByLabelText("Calo (kcal)"), { target: { value: "1,200" } });
   fireEvent.click(within(sheet).getByRole("button", { name: "Thêm món" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(await queued()).toEqual([
@@ -894,16 +908,97 @@ it("offers the saved Món quen offline", async () => {
   expect(within(chips).getByRole("button", { name: /^Phở bò/ })).toBeInTheDocument();
 });
 
-it("explains that dish numbers are estimates", async () => {
+it("says dish numbers are estimates in one line, the ranges in the library card", async () => {
   openToday();
   const sheet = await openSheet();
-  expect(
-    within(sheet).getByText(
-      "Số calo của món là ước tính. Món chưa kiểm chứng có thể lệch khoảng ±35%, món đã kiểm chứng khoảng ±20%.",
-    ),
-  ).toBeInTheDocument();
+  expect(within(sheet).getByText("Số calo của món là ước tính.")).toBeInTheDocument();
+  expect(within(sheet).queryByText(/±35%/)).toBeNull();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Tìm hiểu thêm về số calo của món" }));
+  const why = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
+  expect(within(why).getByText("Số calo của món ăn là ước tính")).toBeInTheDocument();
+  expect(within(why).getByText(/món chưa kiểm chứng có thể lệch khoảng ±35%/i)).toBeInTheDocument();
+  fireEvent.click(within(why).getByRole("button", { name: "Đóng" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Tìm hiểu thêm" })).toBeNull());
   fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+// Letters only Vietnamese spelling uses: none may be left on a screen in English.
+const VI_MARKS = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+
+it("speaks English on the meals list, a logged dish's sheet and the undo note", async () => {
+  setLangForTest("en");
+  try {
+    // A dish typed in English: the name is the user's own words, shown as typed.
+    const rice = eaten(own("Rice", 600, 25), "12:15");
+    openToday({ "/api/food/today": [200, todayOf([rice])] });
+    const meals = await screen.findByRole("region", { name: "Today's meals" });
+    expect(await within(meals).findByRole("heading", { level: 3 })).toHaveTextContent("Lunch");
+    const row = within(meals).getByRole("button", { name: /^Rice/ });
+    expect(row).toHaveTextContent("12:15 · 600 kcal · 25 g protein");
+    expect(meals.textContent).not.toMatch(VI_MARKS);
+
+    fireEvent.click(row);
+    const sheet = await screen.findByRole("dialog", { name: "Rice" });
+    expect(within(sheet).getByLabelText("Eaten at")).toBeInTheDocument();
+    expect(within(sheet).getByLabelText("Calories per serving (kcal)")).toBeInTheDocument();
+    expect(within(sheet).getByLabelText("Protein per serving (g)")).toBeInTheDocument();
+    // The row's label and the stepper's legend.
+    expect(within(sheet).getAllByText("Servings")).toHaveLength(2);
+    expect(within(sheet).getByRole("button", { name: "Add half a serving" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(sheet.textContent).not.toMatch(VI_MARKS);
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "Remove from today" }));
+    const note = await screen.findByRole("status");
+    expect(note).toHaveTextContent("Removed Rice.");
+    expect(within(note).getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    expect(note.textContent).not.toMatch(VI_MARKS);
+    expect(addedText([rice], false)).toBe("Added Rice, 600 kcal.");
+    expect(addedText([rice, rice], true)).toBe("Added 2 dishes.");
+  } finally {
+    setLangForTest("vi");
+  }
+});
+
+it("speaks English on the meal sheet: servings, numbers, notes and Tự nhập", async () => {
+  setLangForTest("en");
+  try {
+    openToday();
+    fireEvent.click(await screen.findByRole("button", { name: "Log" }));
+    const menu = await screen.findByRole("dialog", { name: "Log" });
+    fireEvent.click(within(menu).getByRole("button", { name: "Log meal" }));
+    const sheet = await screen.findByRole("dialog", { name: "Log meal" });
+    fireEvent.change(within(sheet).getByLabelText("What did you eat?"), {
+      target: { value: "pho bo" },
+    });
+    const pho = await candidate(sheet, "Phở bò");
+    expect(within(pho).getByText("1 bowl · 485 kcal · 29 g protein")).toBeInTheDocument();
+    fireEvent.click(within(pho).getByRole("checkbox", { name: "Phở bò" }));
+    expect(within(pho).getByRole("group", { name: "Portion size" })).toBeInTheDocument();
+    expect(within(pho).getByRole("button", { name: "Add half a serving" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: "Add 1 dish · 485 kcal" })).toBeEnabled();
+    expect(within(sheet).getByText("Dish calories are estimates.")).toBeInTheDocument();
+    // Dish names are Vietnamese dishes, kept as stored: every other word must be English.
+    const names = within(sheet)
+      .getAllByRole("group")
+      .flatMap((g) => document.getElementById(g.getAttribute("aria-labelledby") ?? "") ?? [])
+      .map((name) => name.textContent ?? "")
+      .sort((a, b) => b.length - a.length); // "Phở bò viên" before "Phở bò"
+    const rest = names.reduce((text, name) => text.replaceAll(name, ""), sheet.textContent ?? "");
+    expect(rest).not.toMatch(VI_MARKS);
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "Add your own dish…" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Add dish" }));
+    expect(within(sheet).getByLabelText("Dish name")).toBeInTheDocument();
+    // numberVi picks its format once per page load (a switch reloads): here it stays "3.000".
+    expect(
+      within(sheet).getByText(/^Enter calories as a whole number from 0 to 3[.,]000\.$/),
+    ).toBeInTheDocument();
+    expect(sheet.textContent).not.toMatch(VI_MARKS);
+  } finally {
+    setLangForTest("vi");
+  }
 });
 
 it("words the undo note without numbers under Ẩn số, and lets it go after a while", () => {

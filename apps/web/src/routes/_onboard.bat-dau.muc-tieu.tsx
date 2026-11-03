@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { GoalStep } from "../components/onboarding/GoalStep.tsx";
 import { OnboardPage } from "../components/onboarding/OnboardPage.tsx";
 import { StepNav } from "../components/onboarding/StepNav.tsx";
+import { t } from "../lib/i18n.ts";
 import { readDraft, saveDraft } from "../lib/onboarding.ts";
 
 export const Route = createFileRoute("/_onboard/bat-dau/muc-tieu")({ component: GoalPage });
@@ -21,7 +22,7 @@ function GoalPage() {
   }
 
   return (
-    <OnboardPage step={3} title="Mục tiêu">
+    <OnboardPage step={3} title={t("Mục tiêu")}>
       <form onSubmit={onSubmit}>
         <GoalStep
           value={goal}

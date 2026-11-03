@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { t } from "../lib/i18n.ts";
 import { XIcon } from "./icons.tsx";
 
 const BOX =
@@ -36,10 +37,10 @@ export function UpdatePrompt({
     <>
       {offlineReady && (
         <div role="status" className={BOX}>
-          <span>Đã sẵn sàng dùng offline</span>
+          <span>{t("Forge đã dùng được khi không có mạng")}</span>
           <button
             type="button"
-            aria-label="Đóng"
+            aria-label={t("Đóng")}
             onClick={onDismissOfflineReady}
             className="press-dim flex size-11 shrink-0 items-center justify-center text-text-2"
           >
@@ -49,13 +50,13 @@ export function UpdatePrompt({
       )}
       {needRefresh && !later && (
         <div role="status" className={BOX}>
-          <span>Có bản mới</span>
+          <span>{t("Có bản mới")}</span>
           <span className="flex items-center gap-2">
             <button type="button" onClick={() => setLater(true)} className={LATER}>
-              Để sau
+              {t("Để sau")}
             </button>
             <button type="button" onClick={onUpdate} className={ACTION}>
-              Cập nhật
+              {t("Cập nhật")}
             </button>
           </span>
         </div>

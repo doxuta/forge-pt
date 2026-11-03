@@ -2,6 +2,7 @@ import { foodById } from "@forge/content/foods";
 import {
   type AssistantAction,
   type AssistantReply,
+  addDays,
   type FoodToday,
   localDate,
   nutrientsFor,
@@ -14,6 +15,7 @@ import { expect, it } from "vitest";
 import { AI_FAILED } from "../src/components/AssistantSheet.tsx";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { setLangForTest } from "../src/lib/i18n.ts";
 import { bodiesOf, mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: true };
@@ -76,7 +78,7 @@ it("opens from Hôm nay, shows the card and saves a weigh-in only on Áp dụng"
   expect(await within(sheet).findByText("Cân nặng sáng nay 55,2 kg.")).toBeInTheDocument();
   expect(within(sheet).getByText("Cân nặng 55,2 kg")).toBeInTheDocument();
   expect(bodiesOf(fetchMock, "POST", "/api/assistant")).toEqual([
-    { messages: [{ role: "user", text: "sáng nay cân 55,2" }] },
+    { messages: [{ role: "user", text: "sáng nay cân 55,2" }], lang: "vi" },
   ]);
   // Nothing saved before the tap.
   expect(bodiesOf(fetchMock, "POST", "/api/weigh-ins")).toEqual([]);
@@ -312,4 +314,72 @@ it("opens an empty chat on a guide to what Forge does: a question goes out, a li
   expect(within(sheet).queryByText("Còn 88 g đạm.")).toBeNull();
   fireEvent.click(within(sheet).getByRole("button", { name: "Cách dùng" }));
   expect(within(sheet).getByText("Còn 88 g đạm.")).toBeInTheDocument();
+});
+
+// Letters only Vietnamese spelling uses: none may be left in the chat in English.
+const VI_MARKS = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+
+it("speaks English when the app is in English, and asks the server to answer in it", async () => {
+  setLangForTest("en");
+  try {
+    const { fetchMock } = openToday(
+      {
+        "/api/assistant": [
+          200,
+          reply(
+            [
+              { type: "sleep", bedTime: "23:00", wakeTime: "06:30" },
+              { type: "sport", kind: "football", durationMin: 90, srpe: null, endedAt: null },
+              { type: "day_flag", kind: "sick", day: addDays(TODAY, -3) },
+            ],
+            "Tap Apply to save.",
+          ),
+        ],
+      },
+      { ...OWNER, displayName: "Tai" },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Ask Forge" }));
+    const sheet = await screen.findByRole("dialog", { name: "Ask Forge" });
+    expect(within(sheet).getByText("Hi Tai!")).toBeInTheDocument();
+    const guide = within(sheet).getByRole("region", { name: "How to use Ask Forge" });
+    expect(within(guide).getByText("Log a meal, Forge looks up the calories")).toBeInTheDocument();
+    expect(
+      within(guide).getByRole("button", { name: "Learn more about Ask Forge" }),
+    ).toBeInTheDocument();
+    expect(sheet.textContent).not.toMatch(VI_MARKS);
+
+    // A started line waits in the field with its trailing space; a question goes out at once.
+    const field = within(sheet).getByLabelText("Ask, or have Forge log something");
+    fireEvent.click(within(guide).getByRole("button", { name: "This morning I weighed …" }));
+    expect(field).toHaveValue("This morning I weighed ");
+    fireEvent.change(field, { target: { value: "" } });
+    fireEvent.click(
+      within(guide).getByRole("button", { name: "How much protein do I still need today?" }),
+    );
+    expect(await within(sheet).findByText("Tap Apply to save.")).toBeInTheDocument();
+    expect(bodiesOf(fetchMock, "POST", "/api/assistant")).toEqual([
+      {
+        messages: [{ role: "user", text: "How much protein do I still need today?" }],
+        lang: "en",
+      },
+    ]);
+    expect(within(sheet).getByText(/^Sleep 23:00 – 06:30 · 7h 30m$/)).toBeInTheDocument();
+    expect(within(sheet).getByText("Football · 90 min")).toBeInTheDocument();
+    expect(
+      within(sheet).getByRole("group", { name: "How hard was it? (1–10)" }),
+    ).toBeInTheDocument();
+    // A date the en-US way round ("Oct 31"), as the weight card writes it.
+    const day = new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(`${addDays(TODAY, -3)}T00:00:00Z`));
+    expect(within(sheet).getByText(`${day}: Sick`)).toBeInTheDocument();
+    expect(within(sheet).getAllByRole("button", { name: "Apply" })).toHaveLength(3);
+    expect(within(sheet).getByRole("button", { name: "Apply all" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("list", { name: "Quick suggestions" })).toBeInTheDocument();
+    expect(sheet.textContent).not.toMatch(VI_MARKS);
+  } finally {
+    setLangForTest("vi");
+  }
 });

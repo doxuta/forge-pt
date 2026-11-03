@@ -3,11 +3,12 @@ import {
   MEASURE_LEAD,
   rangeText,
   repeatText,
+  type Say,
   SITE_EXAMPLE,
   SITE_HOW_VI,
   SITE_VI,
 } from "@forge/content";
-import { ddmm, formatNumberVi, GIRTH, needsThird, parseKg, SITES, type Site } from "@forge/engine";
+import { GIRTH, needsThird, parseKg, SITES, type Site } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Button, List } from "konsta/react";
@@ -18,9 +19,15 @@ import { FieldRow, GlassButton } from "../components/ui.tsx";
 import { bodyQueryOptions, type MeasureResult, saveMeasurements } from "../data/body.ts";
 import { failureText } from "../lib/api.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
+import { t } from "../lib/i18n.ts";
+import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
+import { dayShort } from "../lib/today.ts";
 
 export const Route = createFileRoute("/_app/so-do")({ component: MeasurePage });
+
+/** How the girth lines from @forge/content speak: this app's language and number format. */
+const SAY: Say = { t, num: numberVi, day: dayShort };
 
 type Texts = [string, string, string];
 type Outcome =
@@ -89,7 +96,7 @@ function MeasurePage() {
     try {
       results = await saveMeasurements(queryClient, entries);
     } catch (err) {
-      setError(failureText(err, "Chưa lưu được số đo."));
+      setError(failureText(err, t("Chưa lưu được số đo.")));
       setBusy(false);
       return;
     }
@@ -123,21 +130,21 @@ function MeasurePage() {
 
   return (
     <TabPage
-      title="Nhập số đo"
+      title={t("Nhập số đo")}
       back
       save={
         <GlassButton
           prominent
           type="submit"
           form="measure-form"
-          aria-label="Lưu số đo"
+          aria-label={t("Lưu số đo")}
           disabled={!canSave}
         >
           <CheckIcon />
         </GlassButton>
       }
     >
-      <p className="px-[calc(var(--margin)+16px)] pt-2 t-sub text-text-2">{MEASURE_LEAD}</p>
+      <p className="px-[calc(var(--margin)+16px)] pt-2 t-sub text-text-2">{t(MEASURE_LEAD)}</p>
       <form id="measure-form" onSubmit={onSubmit} noValidate>
         {states.map((s) => {
           const { site } = s;
@@ -148,13 +155,13 @@ function MeasurePage() {
           return (
             <section key={site} aria-labelledby={titleId}>
               <h2 id={titleId} className="px-[calc(var(--margin)+16px)] pt-8 t-head text-text-2">
-                {SITE_VI[site]}
+                {t(SITE_VI[site])}
               </h2>
               <p className="mt-1 px-[calc(var(--margin)+16px)] t-foot text-text-2">
-                {SITE_HOW_VI[site]}
+                {t(SITE_HOW_VI[site])}
               </p>
               {done?.kind === "saved" ? (
-                <p className="mt-2 px-[calc(var(--margin)+16px)] t-sub">Đã lưu.</p>
+                <p className="mt-2 px-[calc(var(--margin)+16px)] t-sub">{t("Đã lưu.")}</p>
               ) : (
                 <>
                   <List strong inset className="mt-2 mb-0!">
@@ -162,8 +169,8 @@ function MeasurePage() {
                       <FieldRow
                         key={i}
                         id={`${site}-${i}`}
-                        label={`Lần ${i + 1} (cm)`}
-                        placeholder={formatNumberVi(SITE_EXAMPLE[site])}
+                        label={t("Lần {n} (cm)", { n: i + 1 })}
+                        placeholder={numberVi(SITE_EXAMPLE[site])}
                         type="text"
                         inputMode="decimal"
                         autoComplete="off"
@@ -199,10 +206,14 @@ function MeasurePage() {
           );
         })}
         <div className="mt-6 space-y-2 px-[calc(var(--margin)+16px)] t-foot text-text-2">
-          {!online && <p>Cần mạng để lưu số đo.</p>}
+          {!online && <p>{t("Cần mạng để lưu số đo.")}</p>}
           {error && <p role="alert">{error}</p>}
           {body && (
-            <p>{`Forge nhắc đo ${body.cadenceDays === 7 ? "mỗi tuần" : "mỗi 3 ngày"}; đổi ở Cài đặt › Hồ sơ.`}</p>
+            <p>
+              {body.cadenceDays === 7
+                ? t("Forge nhắc đo mỗi tuần; đổi ở Cài đặt › Hồ sơ.")
+                : t("Forge nhắc đo mỗi 3 ngày; đổi ở Cài đặt › Hồ sơ.")}
+            </p>
           )}
         </div>
       </form>
@@ -240,16 +251,16 @@ function SiteNote({
     <div className="mt-2 space-y-2 px-[calc(var(--margin)+16px)] t-foot text-text-2">
       {badRange && (
         <p role="alert" className="text-text">
-          {rangeText(site)}
+          {rangeText(site, SAY)}
         </p>
       )}
-      {third && <p className="text-text">{repeatText(site, third)}</p>}
+      {third && <p className="text-text">{repeatText(site, third, SAY)}</p>}
       {outcome?.kind === "repeat" && readings && (
-        <p className="text-text">{repeatText(site, readings)}</p>
+        <p className="text-text">{repeatText(site, readings, SAY)}</p>
       )}
       {outcome?.kind === "jump" && readings && (
         <div className="space-y-2">
-          <p className="t-sub text-text">{jumpText(site, outcome.previous, hidden)}</p>
+          <p className="t-sub text-text">{jumpText(site, outcome.previous, hidden, SAY)}</p>
           <div className="flex gap-3">
             <Button
               rounded
@@ -258,10 +269,10 @@ function SiteNote({
               disabled={busy}
               onClick={() => onConfirm(readings)}
             >
-              Đúng, lưu số này
+              {t("Đúng, lưu số này")}
             </Button>
             <Button rounded clear type="button" className="min-h-11" onClick={onAgain}>
-              Đo lại
+              {t("Đo lại")}
             </Button>
           </div>
         </div>
@@ -269,8 +280,8 @@ function SiteNote({
       {last && (
         <p>
           {hidden
-            ? `Lần trước ${ddmm(last.day)}`
-            : `Lần trước ${formatNumberVi(last.cm)} cm · ${ddmm(last.day)}`}
+            ? t("Lần trước {day}", { day: dayShort(last.day) })
+            : t("Lần trước {cm} cm · {day}", { cm: numberVi(last.cm), day: dayShort(last.day) })}
         </p>
       )}
     </div>

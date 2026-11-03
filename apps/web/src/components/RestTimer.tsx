@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { beep } from "../lib/beep.ts";
+import { t } from "../lib/i18n.ts";
 import { mmss, remainingSec } from "../lib/restTimer.ts";
 
 /**
@@ -45,15 +46,15 @@ export function RestTimer({
   return (
     <div ref={boxRef} tabIndex={-1} className="flex min-w-0 items-center gap-3 outline-none">
       <p role="timer" className="t-head num">
-        {`Nghỉ ${mmss(left)}`}
+        {t("Nghỉ {time}", { time: mmss(left) })}
       </p>
       <button
         type="button"
-        aria-label="Bỏ qua nghỉ"
+        aria-label={t("Bỏ qua nghỉ")}
         className="press-dim min-h-11 px-1 t-body text-ink"
         onClick={onSkip}
       >
-        Bỏ qua
+        {t("Bỏ qua")}
       </button>
     </div>
   );

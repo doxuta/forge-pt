@@ -10,6 +10,7 @@ import { enqueue, flushOutbox } from "../data/outbox.ts";
 import { refreshRecords } from "../data/records.ts";
 import { statsQueryOptions } from "../data/stats.ts";
 import { ApiError, api } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
 import { fromDetail } from "../lib/sessionView.ts";
 
 export const Route = createFileRoute("/_app/buoi/$sessionId")({
@@ -71,11 +72,11 @@ function SessionReview() {
     const gone = detail.error instanceof ApiError && detail.error.status === 404;
     return (
       <Page>
-        <Navbar title={<h1>Buổi tập</h1>} />
+        <Navbar title={<h1>{t("Chi tiết buổi tập")}</h1>} />
         <Block className="space-y-2">
-          <p>{gone ? "Không tìm thấy buổi tập này." : "Cần mạng để xem buổi tập này."}</p>
+          <p>{gone ? t("Không tìm thấy buổi tập này.") : t("Cần mạng để xem buổi tập này.")}</p>
           <Link to="/" className="press-dim block py-2 text-center text-ink">
-            Về màn Hôm nay
+            {t("Về màn Hôm nay")}
           </Link>
         </Block>
       </Page>

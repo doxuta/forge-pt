@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import { openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
+import { setLangForTest } from "../src/lib/i18n.ts";
 import { bodiesOf, calledPaths, mockFetch, pathOf, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -84,8 +85,9 @@ function openWeek(routes: Record<string, Route> = {}) {
 }
 
 const checkin = () => screen.getByRole("region", { name: "Calo tuần này" });
-const QUESTION = "Tuần qua bạn ăn so với chỉ tiêu thế nào?";
+const QUESTION = "Tuần qua bạn ăn thế nào so với chỉ tiêu?";
 const INVITE = 'hãy chọn "Gần đúng"';
+const BENCH_VI = "Đẩy ngực thanh đòn ghế phẳng";
 
 it("lists done and planned sessions with minutes", async () => {
   openWeek();
@@ -147,24 +149,36 @@ it("shows fractional sets against the band", async () => {
   expect(
     screen.getByText((_, el) => el?.textContent === "11 hiệp (đã tập 5) · nên 10–16"),
   ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Cách Forge chia số hiệp" }));
-  expect(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" })).toBeInTheDocument();
+  // The legend stays one line; how to read the bars is a library card in the same sheet.
+  expect(
+    screen.getByText("Đậm: đã tập · Nhạt: còn lại · Nền mờ: khoảng nên tập."),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Cách Forge đếm số hiệp" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" }));
+  expect(sheet.getByText(explain({ ruleId: "volume.band" }).titleVi)).toBeInTheDocument();
+  expect(sheet.getByText("Đọc thanh số hiệp mỗi nhóm cơ")).toBeInTheDocument();
 });
 
 it.each([
-  ["lose", /Muốn giảm mỡ nhanh hơn/],
-  ["gain", /không cản tăng cơ/],
-  ["recomp", /không cản tăng cơ/],
+  ["lose", "Đi bộ, cardio khi đang giảm mỡ"],
+  ["gain", "Có nên chạy, đá bóng khi đang tăng cơ?"],
+  ["recomp", "Có nên chạy, đá bóng khi đang tăng cơ?"],
 ] as const)(
-  "EVIDENCE-2: gives goal %s the WHO aerobic baseline, its own line and the cardio card",
-  async (goal, line) => {
-    openWeek({ "/api/profile": [200, { profile: { sex: "male", goal } }] });
+  "EVIDENCE-2: gives goal %s the WHO aerobic baseline in one line and its own library card",
+  async (goal, card) => {
+    const fetchMock = openWeek({ "/api/profile": [200, { profile: { sex: "male", goal } }] });
     const box = await screen.findByRole("region", { name: "Vận động thêm" });
-    expect(within(box).getByText(/150–300 phút vận động vừa/)).toBeInTheDocument();
-    expect(await within(box).findByText(line)).toBeInTheDocument();
+    expect(
+      within(box).getByText(
+        "Ngoài buổi tạ, mỗi tuần nên có thêm 150–300 phút vận động vừa, đi bộ nhanh cũng tính.",
+      ),
+    ).toBeInTheDocument();
+    // The long goal paragraphs moved into the library.
+    expect(within(box).queryByText(/Muốn giảm mỡ nhanh hơn|không cản tăng cơ/)).toBeNull();
+    await waitFor(() => expect(calledPaths(fetchMock)).toContain("/api/profile"));
     fireEvent.click(within(box).getByRole("button", { name: "Tìm hiểu thêm về vận động thêm" }));
     const sheet = within(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" }));
-    expect(sheet.getByText("Có nên chạy, đá bóng khi đang tăng cơ?")).toBeInTheDocument();
+    expect(await sheet.findByText(card)).toBeInTheDocument();
   },
 );
 
@@ -191,9 +205,7 @@ it("puts the sessions first, then the calories, the note and the sets", async ()
 it("explains the streak target next to the template count", async () => {
   openWeek();
   expect(
-    await screen.findByText(
-      "Giáo án có 4 buổi mỗi tuần. Tập đủ 3 buổi là tuần đó được tính vào chuỗi.",
-    ),
+    await screen.findByText("Tập đủ 3 trong 4 buổi là giữ được chuỗi tuần."),
   ).toBeInTheDocument();
 });
 
@@ -342,6 +354,7 @@ it("thanks a 'less' answer and keeps the target", async () => {
         weekChange: null,
         undoable: false,
         intake: { week: "2026-11-16", answer: "less", fromLogs: null },
+        reasons: [{ ruleId: "checkin.intake", params: { intake: "ít hơn" } }],
       },
     ],
   });
@@ -350,6 +363,11 @@ it("thanks a 'less' answer and keeps the target", async () => {
       "Cảm ơn bạn đã cho biết. Forge giữ chỉ tiêu 2.360 kcal tuần này. Ăn đủ chỉ tiêu giúp giữ cơ và sức tập.",
     ),
   ).toBeInTheDocument();
+  // The checkin.intake card explains the question here: the library card would say it twice.
+  fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về calo tuần này" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" }));
+  expect(sheet.getByText("Ăn so với chỉ tiêu")).toBeInTheDocument();
+  expect(sheet.queryByText("Câu hỏi tuần qua ăn thế nào")).toBeNull();
   // UX-4: a gainer is told it helps him build muscle, not keep it
   cleanup();
   openWeek({
@@ -408,7 +426,7 @@ it("asks to look again at eating and weighing at the band edge, with no question
   expect(await screen.findByText("Xem lại cách ăn và cách cân")).toBeInTheDocument();
   expect(
     screen.getByText(
-      "Lượng calo giữ cân mà Forge tính từ số cân của bạn đã chạm giới hạn Forge cho phép, nên Forge dừng ở đó. Chỉ tiêu hiện là 2.110 kcal. Hãy xem lại: tuần qua bạn có ăn gần đúng chỉ tiêu không, và có cân buổi sáng đều không?",
+      "Mức calo giữ cân Forge ước từ số cân của bạn đã chạm giới hạn, nên chỉ tiêu dừng ở 2.110 kcal. Tuần qua bạn có ăn gần đúng chỉ tiêu và cân buổi sáng đều không?",
     ),
   ).toBeInTheDocument();
   expect(screen.queryByRole("group", { name: QUESTION })).not.toBeInTheDocument();
@@ -448,7 +466,7 @@ it("invites a 'Gần đúng' answer only at the upper edge", async () => {
   openWeek({ "/api/targets/today": () => [200, targets] });
   await screen.findByText("Xem lại cách ăn và cách cân");
   expect(checkin().textContent).toContain(
-    'Số cân cho thấy bạn có thể cần nhiều calo hơn Forge ước tính. Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng": chỉ khi đó Forge mới vượt giới hạn trên.',
+    'Có thể bạn cần nhiều calo hơn. Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng": chỉ khi đó Forge mới tăng chỉ tiêu quá giới hạn.',
   );
 
   for (const [edge, answer] of [
@@ -472,7 +490,7 @@ it("says when Forge is still learning the body or held by the health questions",
   });
   expect(
     await screen.findByText(
-      "Forge đang làm quen với cơ thể bạn: cân thêm vài sáng nữa rồi Forge mới chỉnh calo.",
+      "Forge đang làm quen với cơ thể bạn. Cân thêm vài buổi sáng nữa rồi Forge mới chỉnh calo.",
     ),
   ).toBeInTheDocument();
   cleanup();
@@ -505,7 +523,7 @@ it("says the target was kept when the check-in is on track", async () => {
     ],
   });
   expect(
-    await screen.findByText("Chỉ tiêu tính lại gần như không đổi nên Forge giữ 2.360 kcal."),
+    await screen.findByText("Chỉ tiêu tính lại gần như không đổi, nên Forge giữ 2.360 kcal."),
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về calo tuần này" }));
   expect(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" })).toBeInTheDocument();
@@ -534,7 +552,7 @@ it("asks for the network only when the week cannot be fetched at all", async () 
       throw new TypeError("Failed to fetch");
     },
   });
-  expect(await screen.findByText("Cần mạng để xem kế hoạch tuần.")).toBeInTheDocument();
+  expect(await screen.findByText("Cần có mạng để xem kế hoạch tuần.")).toBeInTheDocument();
   cleanup();
   openWeek({ "/api/week": [500, { error: "http_error" }] });
   expect(
@@ -552,12 +570,12 @@ it("keeps the check-in when there is no program yet (409) and says what to do (A
   });
   expect(
     await screen.findByText(
-      "Chưa có giáo án nên chưa có kế hoạch tuần. Về màn Hôm nay để tạo giáo án.",
+      "Chưa có giáo án nên chưa có kế hoạch tuần. Vào Hôm nay để tạo giáo án.",
     ),
   ).toBeInTheDocument();
   expect(await screen.findByRole("group", { name: QUESTION })).toBeInTheDocument();
   expect(within(checkin()).getByRole("button", { name: "Hoàn tác" })).toBeInTheDocument();
-  expect(screen.queryByText("Cần mạng để xem kế hoạch tuần.")).not.toBeInTheDocument();
+  expect(screen.queryByText("Cần có mạng để xem kế hoạch tuần.")).not.toBeInTheDocument();
 });
 
 it("opens the check-in's Tìm hiểu thêm sheet above the rest of the page (RB-2)", async () => {
@@ -595,7 +613,7 @@ it("says an answer given after Hoàn tác is only stored (RB-3)", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Nhiều hơn" }));
   expect(
     await screen.findByText(
-      "Đã lưu câu trả lời. Tuần này giữ chỉ tiêu cũ; Forge dùng câu trả lời khi chỉnh tuần sau.",
+      "Đã lưu câu trả lời. Tuần này vẫn giữ chỉ tiêu cũ, tuần sau Forge mới dùng tới.",
     ),
   ).toBeInTheDocument();
   expect(bodiesOf(fetchMock, "PUT", "/api/intake")).toEqual([{ answer: "more" }]);
@@ -611,7 +629,7 @@ it("lists stalled main lifts with what the next session does", async () => {
           {
             itemKey: "upper_a:0",
             exerciseId: "barbell-bench-press",
-            nameVi: "Đẩy ngực ngang",
+            nameVi: BENCH_VI,
             action: "reduce",
             reason: { ruleId: "stall.detected", params: { step: "reduce" } },
           },
@@ -628,12 +646,12 @@ it("lists stalled main lifts with what the next session does", async () => {
   });
   const section = await screen.findByRole("region", { name: "Bài chính đang chững" });
   expect(
-    within(section).getByText("Đẩy ngực ngang: đang chững, buổi tới giảm tạ 10% rồi tập lên lại."),
+    within(section).getByText(`${BENCH_VI}: đang chững, buổi tới giảm 10% tạ rồi tăng lại từ từ.`),
   ).toBeInTheDocument();
   expect(
-    within(section).getByText("Squat: đi ngang khi đang giảm cân, Forge giữ mức tạ."),
+    within(section).getByText("Squat: đi ngang khi đang giảm cân, Forge giữ nguyên mức tạ."),
   ).toBeInTheDocument();
-  fireEvent.click(within(section).getByRole("button", { name: "Tìm hiểu thêm về bài bị chững" }));
+  fireEvent.click(within(section).getByRole("button", { name: "Tìm hiểu thêm về bài đang chững" }));
   const dialog = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(within(dialog).getAllByRole("heading", { level: 3 })).toHaveLength(2);
 });
@@ -641,7 +659,7 @@ it("lists stalled main lifts with what the next session does", async () => {
 it("shows the learned maintenance once Forge has an estimate", async () => {
   openWeek();
   expect(
-    await screen.findByText("Lượng calo giữ cân (Forge tính từ số cân của bạn): 2.700 kcal."),
+    await screen.findByText("Calo giữ cân (Forge ước từ số cân của bạn): 2.700 kcal."),
   ).toBeInTheDocument();
 });
 
@@ -810,7 +828,7 @@ it("pre-fills only a logged 'more', and shows a low log without applying it", as
   openWeek({ "/api/targets/today": [200, logs("more", 2800)] });
   let group = await screen.findByRole("group", { name: QUESTION });
   expect(within(group).getByRole("button", { name: "Nhiều hơn" }).className).toMatch(/active|bg-/);
-  expect(screen.getByText(/Forge điền sẵn “Nhiều hơn”\./)).toBeInTheDocument();
+  expect(screen.getByText(/Forge đã điền sẵn “Nhiều hơn”/)).toBeInTheDocument();
   expect(
     screen.getByText(/trung bình 2\.800 kcal mỗi ngày, chỉ tiêu 2\.360 kcal/),
   ).toBeInTheDocument();
@@ -821,8 +839,107 @@ it("pre-fills only a logged 'more', and shows a low log without applying it", as
   const look = (name: string) => within(group).getByRole("button", { name }).className;
   expect(look("Ít hơn")).toBe(look("Gần đúng"));
   expect(look("Nhiều hơn")).toBe(look("Gần đúng"));
-  expect(screen.getByText(/Người ghi món thường ghi thiếu/)).toBeInTheDocument();
+  expect(
+    screen.getByText(/Món bạn ghi thường thiếu so với thực tế, nên Forge không tự điền/),
+  ).toBeInTheDocument();
   expect(
     screen.getByText("Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu."),
   ).toBeInTheDocument();
+  // Why logs undercount moved into the library: the check-in's sheet carries the card.
+  fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về calo tuần này" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" }));
+  expect(sheet.getByText("Câu hỏi tuần qua ăn thế nào")).toBeInTheDocument();
+});
+
+/** Letters only Vietnamese spelling uses: none may be left on the week screen in English. */
+const VI_MARKS = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+
+it("speaks English on the week screen when English is on", async () => {
+  setLangForTest("en");
+  try {
+    openWeek({
+      "/api/week": [
+        200,
+        {
+          ...WEEK,
+          deload: { ruleId: "deload.scheduled" },
+          stalls: [
+            {
+              itemKey: "upper_a:0",
+              exerciseId: "barbell-bench-press",
+              nameVi: BENCH_VI,
+              action: "reduce",
+              reason: { ruleId: "stall.detected", params: { step: "reduce" } },
+            },
+          ],
+        },
+      ],
+      "/api/targets/today": [
+        200,
+        {
+          ...TARGETS,
+          intake: {
+            week: "2026-11-16",
+            answer: null,
+            fromLogs: { answer: "less", days: 5, avgKcal: 1900, avgTargetKcal: 2360 },
+          },
+        },
+      ],
+      "/api/checkin/note": [200, { by: "forge", text: NOTE_FALLBACK, reasons: [] }],
+    });
+    const kcal = await screen.findByRole("region", { name: "This week's calories" });
+    expect(within(kcal).getByText("kcal a day")).toBeInTheDocument();
+    // Either grouping mark: numbers.ts builds its formatter when it loads, before the switch.
+    expect(
+      within(kcal).getByText(/^This week's calorie target: 2[.,]240 kcal \(was 2[.,]360 kcal\)\.$/),
+    ).toBeInTheDocument();
+    expect(
+      within(kcal).getByRole("group", {
+        name: "How did you eat last week compared with your target?",
+      }),
+    ).toBeInTheDocument();
+    expect(within(kcal).getByRole("button", { name: "About right" })).toBeInTheDocument();
+    expect(
+      within(kcal).getByRole("button", { name: "Learn more about this week's calories" }),
+    ).toBeInTheDocument();
+    const note = await screen.findByRole("region", { name: "Weekly note" });
+    expect(within(note).getByText(/^No note for this week yet\./)).toBeInTheDocument();
+    const stalls = await screen.findByRole("region", { name: "Stalled main lifts" });
+    // The exercise's English name is catalog data (another area): only its start is pinned.
+    expect(
+      within(stalls).getByText(
+        /^Barbell Bench Press[^:]*: stalled; next session drops the weight 10%, then builds back up\.$/,
+      ),
+    ).toBeInTheDocument();
+    const volume = screen.getByRole("region", { name: "Sets per muscle" });
+    expect(
+      within(volume).getByText((_, el) => el?.textContent === "11 sets (5 done) · aim for 10–16"),
+    ).toBeInTheDocument();
+    expect(within(volume).getByRole("button", { name: "How Forge counts sets" })).toBeVisible();
+    const cardio = screen.getByRole("region", { name: "Extra activity" });
+    // By id until session.ts carries "Buổi tập": "Workout|Workouts" too (it is spread last and
+    // still says "Workout"); then find it as getByRole("region", { name: "Workouts" }).
+    const sessions = document.getElementById("tuan-buoi-tap")?.closest("section") as HTMLElement;
+    const status = within(sessions)
+      .getAllByRole("listitem")
+      .map((li) => li.querySelector(".t-sub")?.textContent);
+    expect(status).toEqual([
+      "Done Monday · 58 minutes",
+      "Stopped Sunday",
+      "Up next · about 62 minutes",
+    ]);
+    expect(
+      within(sessions).getByText("Do 3 of 4 sessions to keep your weekly streak."),
+    ).toBeVisible();
+
+    // Slot and muscle names are in the content catalog, so nothing is left out.
+    const regions = [kcal, note, stalls, volume, cardio, sessions];
+    for (const region of regions) expect(region.textContent).not.toMatch(VI_MARKS);
+    const labels = regions.flatMap((r) => [...r.querySelectorAll("[aria-label]")]);
+    expect(labels.length).toBeGreaterThan(0);
+    for (const el of labels) expect(el.getAttribute("aria-label")).not.toMatch(VI_MARKS);
+    expect(screen.queryByRole("button", { name: "Ẩn số" })).toBeNull();
+  } finally {
+    setLangForTest("vi");
+  }
 });

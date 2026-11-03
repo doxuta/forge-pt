@@ -4,6 +4,7 @@ import { useActiveSession } from "../data/activeSession.ts";
 import type { ActiveSession, SessionRecord } from "../data/db.ts";
 import { savedStats } from "../data/stats.ts";
 import { useCountUp } from "../lib/countUp.ts";
+import { t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { readCopy, saveCopy } from "../lib/savedCopy.ts";
 import { doneCount, totals } from "../lib/sessionView.ts";
@@ -92,15 +93,25 @@ const TrophyIcon = ({ className }: { className?: string }) => (
 
 /**
  * One figure of the summary in training blue, counting up once as the sheet opens. VoiceOver
- * reads the final figure only, never one on its way up.
+ * reads the final figure only (`spoken`, "45 phút"), never one on its way up.
  */
-function Figure({ label, value, unit }: { label: string; value: number; unit: string }) {
+function Figure({
+  label,
+  value,
+  unit,
+  spoken,
+}: {
+  label: string;
+  value: number;
+  unit: string;
+  spoken: string;
+}) {
   const n = useCountUp(value);
   return (
     <div className="min-w-0">
       <dt className="t-sub text-text">{label}</dt>
       <dd className="text-training-text">
-        <span className="sr-only">{`${numberVi(value)} ${unit}`}</span>
+        <span className="sr-only">{spoken}</span>
         <span aria-hidden="true">
           <span className="t-metric-xl">{numberVi(n)}</span>
           <span className="ml-1 t-title3 font-bold">{unit}</span>
@@ -116,9 +127,9 @@ function WeekFigure({ done, goal }: { done: number; goal: number }) {
   const pct = Math.round(Math.min(done / goal, 1) * 1000) / 10;
   return (
     <div className="min-w-0">
-      <dt className="t-sub text-text">Tuần này</dt>
+      <dt className="t-sub text-text">{t("Tuần này")}</dt>
       <dd className="flex items-center gap-2 text-training-text">
-        <span className="sr-only">{`${done} trên ${goal} buổi`}</span>
+        <span className="sr-only">{t("{done} trên {n} buổi", { done, n: goal })}</span>
         <svg
           aria-hidden="true"
           viewBox="0 0 32 32"
@@ -150,7 +161,7 @@ function WeekFigure({ done, goal }: { done: number; goal: number }) {
         </svg>
         <span aria-hidden="true">
           <span className="t-metric-xl">{`${done}/${goal}`}</span>
-          <span className="ml-1 t-title3 font-bold">buổi</span>
+          <span className="ml-1 t-title3 font-bold">{t("buổi", { n: goal })}</span>
         </span>
       </dd>
     </div>
@@ -181,20 +192,34 @@ function Summary({ a }: { a: ActiveSession }) {
   const kg = Math.round(volumeKg);
   return (
     <section
-      aria-label="Tóm tắt buổi tập"
+      aria-label={t("Tóm tắt buổi tập")}
       className="mx-[var(--margin)] mt-6 rounded-3xl bg-sheet-card p-4 record-pop"
     >
       <div className="flex items-center gap-3">
         <DumbbellFillIcon className="size-7 shrink-0 text-training" />
         <div className="min-w-0">
-          <p className="t-head text-text">{a.plan.nameVi}</p>
-          <p className="t-foot text-text-2">{`${doneCount(a)}/${a.plan.exercises.length} bài xong`}</p>
+          <p className="t-head text-text">{t(a.plan.nameVi)}</p>
+          <p className="t-foot text-text-2">
+            {t("{done}/{total} bài xong", { done: doneCount(a), total: a.plan.exercises.length })}
+          </p>
         </div>
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4">
-        <Figure label="Thời gian" value={minutes} unit="phút" />
-        <Figure label="Số hiệp" value={sets} unit="hiệp" />
-        {kg > 0 && <Figure label="Đã nâng" value={kg} unit="kg" />}
+        <Figure
+          label={t("Thời gian")}
+          value={minutes}
+          unit={t("phút")}
+          spoken={t("{n} phút", { n: numberVi(minutes) })}
+        />
+        <Figure
+          label={t("Số hiệp")}
+          value={sets}
+          unit={t("hiệp", { n: sets })}
+          spoken={t("{n} hiệp", { n: numberVi(sets) })}
+        />
+        {kg > 0 && (
+          <Figure label={t("Đã nâng")} value={kg} unit="kg" spoken={`${numberVi(kg)} kg`} />
+        )}
         {week && week.goal > 0 && <WeekFigure done={week.done} goal={week.goal} />}
       </dl>
     </section>
@@ -238,14 +263,14 @@ export function FinishSheet({
   }
 
   return (
-    <ModalSheet label="Kết thúc buổi" onClose={onClose}>
+    <ModalSheet label={t("Kết thúc buổi")} onClose={onClose}>
       <div className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto">
         <SheetTitle
           onClose={onClose}
           action={
             <GlassButton
               prominent
-              aria-label="Lưu buổi tập"
+              aria-label={t("Lưu buổi tập")}
               disabled={srpe === null || status === "busy"}
               onClick={save}
             >
@@ -253,11 +278,11 @@ export function FinishSheet({
             </GlassButton>
           }
         >
-          Kết thúc buổi
+          {t("Kết thúc buổi")}
         </SheetTitle>
         {active && <Summary a={active} />}
         {records.length > 0 && (
-          <Section id="finish-records-title" title="Kỷ lục buổi này" list>
+          <Section id="finish-records-title" title={t("Kỷ lục buổi này")} list>
             <ul className="mx-[var(--margin)] space-y-3 rounded-3xl bg-sheet-card p-4">
               {records.map((r) => (
                 <li key={r.exerciseId} className="flex items-start gap-3 t-body">
@@ -268,35 +293,35 @@ export function FinishSheet({
             </ul>
           </Section>
         )}
-        <EffortPicker legend="Buổi tập nặng cỡ nào? (1–10)" value={srpe} onPick={setSrpe} />
+        <EffortPicker legend={t("Buổi tập nặng cỡ nào? (1–10)")} value={srpe} onPick={setSrpe} />
         <Choice
-          legend="Cảm giác"
+          legend={t("Cảm thấy thế nào?")}
           name="finish-feeling"
           options={[
-            ["light", "Nhẹ"],
-            ["ok", "Vừa"],
-            ["hard", "Nặng"],
+            ["light", t("Nhẹ")],
+            ["ok", t("Vừa")],
+            ["hard", t("Nặng")],
           ]}
           value={feeling}
           onChange={setFeeling}
         />
         <Choice
-          legend="Có đau khớp không?"
+          legend={t("Có đau khớp không?")}
           name="finish-joint-pain"
           options={[
-            ["yes", "Có"],
-            ["no", "Không"],
+            ["yes", t("Có")],
+            ["no", t("Không")],
           ]}
           value={jointPain}
           onChange={setJointPain}
         />
         <Block className="space-y-3">
           {srpe === null && (
-            <p className="t-foot text-text-2">Chọn mức nặng từ 1 đến 10 để lưu buổi tập.</p>
+            <p className="t-foot text-text-2">{t("Chọn mức nặng từ 1 đến 10 để lưu buổi tập.")}</p>
           )}
           {status === "error" && (
             <p role="alert" className="text-center">
-              Không lưu được buổi tập. Thử lại.
+              {t("Không lưu được buổi tập. Thử lại.")}
             </p>
           )}
         </Block>

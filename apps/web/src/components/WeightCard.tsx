@@ -1,25 +1,31 @@
-import { ddmm, formatNumberVi, freshRestart, type WeighIn } from "@forge/engine";
+import { freshRestart, type WeighIn } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
+import { locale, t } from "../lib/i18n.ts";
+import { dayShort } from "../lib/today.ts";
+import { numberVi } from "../lib/numbers.ts";
 import { ScaleIcon } from "./icons.tsx";
 import { savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
 import { CardHeader, ChevronCircle, TILE, TONE_FIGURE } from "./ui.tsx";
 import { WeighInSheet, weighTitle } from "./WeighInSheet.tsx";
 
-const kgText = (kg: number) => formatNumberVi(Math.round(kg * 10) / 10);
+const kgText = (kg: number) => numberVi(Math.round(kg * 10) / 10);
 
 /** "đang giảm 0,3 kg mỗi tuần", or "gần như không đổi"; null until the 14-day rate is known. */
 export function rateWords(rate: number | null, hidden: boolean): string | null {
   if (rate === null) return null;
-  if (Math.abs(rate) < 0.01) return "gần như không đổi";
-  const kg = shown(formatNumberVi(Math.abs(rate)), hidden);
-  return `đang ${rate < 0 ? "giảm" : "tăng"} ${kg} kg mỗi tuần`;
+  if (Math.abs(rate) < 0.01) return t("gần như không đổi");
+  // Two decimals, as the server rounds the rate: 0,47 kg is not 0,5.
+  const n = new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 }).format(Math.abs(rate));
+  const kg = shown(n, hidden);
+  return rate < 0
+    ? t("đang giảm {kg} kg mỗi tuần", { kg })
+    : t("đang tăng {kg} kg mỗi tuần", { kg });
 }
 
-/** Why the average moves slowly, said once wherever it is shown. */
-export const AVERAGE_NOTE =
-  "Trung bình của nhiều ngày, nên nó đi chậm hơn số trên cân và không nhảy theo nước hay bữa ăn.";
+/** One short line under the average; why it moves slowly is in the weight.trend card. */
+export const AVERAGE_NOTE = "Trung bình nhiều ngày, không nhảy theo nước hay bữa ăn.";
 
 /**
  * The line under the average: AVERAGE_NOTE, or, while the average's current stretch began at a
@@ -28,9 +34,11 @@ export const AVERAGE_NOTE =
  */
 export function averageNote(weighIns: WeighIn[], today: string, hidden: boolean): string {
   const jump = freshRestart(weighIns);
-  if (!jump) return AVERAGE_NOTE;
-  const when = jump.day === today ? "hôm nay" : `ngày ${ddmm(jump.day)}`;
-  return `Tính lại từ ${shown(kgText(jump.kg), hidden)} kg vì bạn đã xác nhận số này ${when}. Từ giờ trung bình sẽ đi chậm theo các lần cân mới.`;
+  if (!jump) return t(AVERAGE_NOTE);
+  const kg = shown(kgText(jump.kg), hidden);
+  return jump.day === today
+    ? t("Tính lại từ {kg} kg, số bạn xác nhận hôm nay.", { kg })
+    : t("Tính lại từ {kg} kg, số bạn xác nhận ngày {day}.", { kg, day: dayShort(jump.day) });
 }
 
 /**
@@ -55,10 +63,10 @@ export function WeightCard() {
   const kg = (x: number) => shown(kgText(x), hidden);
   const waiting = last?.status === "excluded";
   const note = waiting
-    ? "Chưa tính vào trung bình"
+    ? t("Chưa tính vào trung bình")
     : trendKg !== null
-      ? `Trung bình ${kg(trendKg)} kg`
-      : "Cân thêm 2 lần để có số trung bình";
+      ? t("Trung bình {kg} kg", { kg: kg(trendKg) })
+      : t("Cân thêm 2 lần để có số trung bình");
 
   return (
     <>
@@ -67,7 +75,7 @@ export function WeightCard() {
           id={titleId}
           Icon={ScaleIcon}
           tone="weight"
-          title="Cân nặng"
+          title={t("Cân nặng")}
           action={<ChevronCircle />}
         />
         <button
@@ -84,10 +92,10 @@ export function WeightCard() {
                 <span className={`ml-1 t-sub font-semibold ${TONE_FIGURE.weight}`}>kg</span>
               </span>
             ) : (
-              <span className="block t-sub text-text-2">Chưa có lần cân nào</span>
+              <span className="block t-sub text-text-2">{t("Chưa có lần cân nào")}</span>
             )}
             <span className="block t-foot text-text-2">
-              {last && last.day !== today ? `${ddmm(last.day)} · ${note}` : note}
+              {last && last.day !== today ? `${dayShort(last.day)} · ${note}` : note}
             </span>
           </span>
         </button>

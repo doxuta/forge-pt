@@ -1,16 +1,22 @@
-import { dueText, girthChange, girthDetail, imagesFor, SITE_HOW_VI, SITE_VI } from "@forge/content";
+import {
+  dueText,
+  exerciseById,
+  girthChange,
+  girthDetail,
+  imagesFor,
+  type Say,
+  SITE_HOW_VI,
+  SITE_VI,
+} from "@forge/content";
 import {
   addDays,
   type BmiBand,
   bmi,
   type CheckMark,
   daysBetween,
-  ddmm,
   E1RM_GAIN_PCT_4W,
   type FoodDay,
-  formatNumberVi,
   type GirthReading,
-  INTAKE_BAND,
   INTAKE_MIN_DAYS,
   intakeMark,
   localDate,
@@ -19,7 +25,6 @@ import {
   type ProgressView,
   type Reason,
   SLEEP_MIN_NIGHTS,
-  SLEEP_OK_MINUTES,
   STEPS_DROP,
   type WeekCheck,
 } from "@forge/engine";
@@ -39,8 +44,10 @@ import { type BodyView, bodyQueryOptions } from "../data/body.ts";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
 import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
+import { exName, locale, t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
+import { dayShort } from "../lib/today.ts";
 
 export const progressQueryOptions = queryOptions({
   queryKey: ["progress"],
@@ -53,6 +60,9 @@ export const progressQueryOptions = queryOptions({
 });
 
 export const Route = createFileRoute("/_app/tien-do")({ component: Progress });
+
+/** How the girth lines from @forge/content speak: this app's language and number format. */
+const SAY: Say = { t, num: numberVi, day: dayShort };
 
 const BMI_BAND_VI: Record<BmiBand, string> = {
   under: "thiếu cân",
@@ -81,36 +91,46 @@ const STRENGTH_WHY = [
   "progress.lean_gain_range",
   "progress.cut_expectation",
 ];
-const NO_PROJECTION =
-  "Chưa đoán được cân nặng 8 tuần tới. Forge cần bạn cân đều khoảng 3 tuần để biết mỗi ngày bạn đốt bao nhiêu calo.";
+const NO_PROJECTION = "Cân đều khoảng 3 tuần để Forge đoán được cân nặng 8 tuần tới.";
 const HELD: Record<NonNullable<ProgressView["projectionHeld"]>, string> = {
   screening:
-    "Chưa đoán được cân nặng 8 tuần tới. Theo câu hỏi sức khỏe lúc đầu, chỉ tiêu đang giữ ở mức ăn đủ để giữ cân.",
+    "Chưa đoán được cân nặng 8 tuần tới: theo câu hỏi sức khỏe lúc đầu, chỉ tiêu đang ở mức giữ cân.",
   recheck:
-    "Chưa đoán được cân nặng 8 tuần tới. Forge đang chờ bạn xem lại cách ăn và cách cân ở tab Tuần.",
+    "Chưa đoán được cân nặng 8 tuần tới: Forge chờ bạn xem lại cách ăn và cách cân ở tab Tuần.",
 };
-const kg = (x: number) => formatNumberVi(Math.round(x * 10) / 10);
+/** kg to one decimal, in the reader's style ("78,7" / "78.7"). */
+const kg = numberVi;
+/** Up to two decimals, for the waist-to-height ratio ("0,49") next to BMI on the same gauge. */
+const decimal = (n: number) =>
+  new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 }).format(n);
 const pick = (reasons: Reason[], ids: string[]) => reasons.filter((r) => ids.includes(r.ruleId));
+/** An exercise's name in the current language; the server's Vietnamese name when it is not in the catalog. */
+const liftName = (lift: ProgressLift) => {
+  const ex = exerciseById(lift.exerciseId);
+  return exName(ex && { nameVi: lift.nameVi, nameEn: ex.nameEn }, lift.nameVi);
+};
+/** What a learn-more row opens: rule cards with the owner's numbers, and library topics. */
+type Why = { reasons: Reason[]; topics?: string[] };
 
 function Progress() {
   const online = useOnline();
   const { data, isError, error } = useQuery(progressQueryOptions);
   const [hidden, toggleHidden] = useHiddenNumbers();
-  const [why, setWhy] = useState<Reason[] | null>(null);
+  const [why, setWhy] = useState<Why | null>(null);
 
   return (
     <TabPage
-      title="Tiến độ"
+      title={t("Tiến độ")}
       actions={
-        <GlassButton aria-label={hidden ? "Hiện số" : "Ẩn số"} onClick={toggleHidden}>
+        <GlassButton aria-label={hidden ? t("Hiện số") : t("Ẩn số")} onClick={toggleHidden}>
           {hidden ? <EyeIcon /> : <EyeOffIcon />}
         </GlassButton>
       }
     >
       {!online || (isError && !(error instanceof ApiError)) ? (
-        <Panel>Cần mạng để xem tiến độ.</Panel>
+        <Panel>{t("Cần mạng để xem tiến độ.")}</Panel>
       ) : isError ? (
-        <Panel>{failureText(error, "Không tải được tiến độ.")}</Panel>
+        <Panel>{failureText(error, t("Không tải được tiến độ."))}</Panel>
       ) : data ? (
         <>
           <WeekSummary
@@ -119,35 +139,50 @@ function Progress() {
             rate={data.ratePctPerWeek}
             hidden={hidden}
           />
-          <Section id="tien-do-can-nang" title="Cân nặng">
+          <Section id="tien-do-can-nang" title={t("Cân nặng")}>
             <div className={CARD}>
               {hidden ? (
-                <p className="t-sub text-text-2">Đã ẩn số cân nặng.</p>
+                <p className="t-sub text-text-2">{t("Đã ẩn số cân nặng.")}</p>
               ) : (
                 <WeightBody data={data} />
               )}
             </div>
             {!hidden && (
-              <LinkRow className="mt-3" onClick={() => setWhy(pick(data.reasons, WEIGHT_WHY))}>
-                Tìm hiểu thêm về cân nặng trung bình
+              <LinkRow
+                className="mt-3"
+                onClick={() => setWhy({ reasons: pick(data.reasons, WEIGHT_WHY) })}
+              >
+                {t("Tìm hiểu thêm về cân nặng trung bình")}
               </LinkRow>
             )}
           </Section>
-          <Section id="tien-do-tuan-qua" title="Tuần qua">
+          <Section id="tien-do-tuan-qua" title={t("Tuần qua")}>
             <div className={CARD}>
               <WeekCheckBody check={data.weekCheck} />
             </div>
+            <LinkRow
+              className="mt-3"
+              onClick={() => setWhy({ reasons: [], topics: ["edu.habit.week_check"] })}
+            >
+              {t("Cách Forge chấm tuần qua")}
+            </LinkRow>
           </Section>
           {/* What was eaten is not a body number, so "Ẩn số" leaves it shown. */}
-          <Section id="tien-do-an-uong" title="Ăn uống từng ngày">
+          <Section id="tien-do-an-uong" title={t("Ăn uống từng ngày")}>
             <div className={CARD}>
               <FoodCalendar fallback={data.foodDays} />
             </div>
+            <LinkRow
+              className="mt-3"
+              onClick={() => setWhy({ reasons: [], topics: ["edu.nutrition.food_rings"] })}
+            >
+              {t("Tìm hiểu thêm về vòng calo và đạm")}
+            </LinkRow>
           </Section>
-          <Section id="tien-do-co-the" title="Chỉ số cơ thể">
+          <Section id="tien-do-co-the" title={t("Chỉ số cơ thể")}>
             <div className={CARD}>
               {hidden ? (
-                <p className="t-sub text-text-2">Đã ẩn chỉ số cơ thể.</p>
+                <p className="t-sub text-text-2">{t("Đã ẩn chỉ số cơ thể.")}</p>
               ) : (
                 <>
                   <BodyGauges data={data} />
@@ -157,21 +192,21 @@ function Progress() {
               )}
             </div>
             {!hidden && (
-              <LinkRow className="mt-3" onClick={() => setWhy(pick(data.reasons, BODY_WHY))}>
-                Tìm hiểu thêm về BMI và vòng eo
+              <LinkRow
+                className="mt-3"
+                onClick={() => setWhy({ reasons: pick(data.reasons, BODY_WHY) })}
+              >
+                {t("Tìm hiểu thêm về BMI và vòng eo")}
               </LinkRow>
             )}
           </Section>
           <Girths />
           {/* Strength numbers are not body numbers, so "Ẩn số" leaves them shown. */}
-          <Section id="tien-do-suc-manh" title="Sức mạnh">
+          <Section id="tien-do-suc-manh" title={t("Sức mạnh")}>
             <div className={CARD}>
-              {data.lifts.length === 0 ? (
-                <p className="t-sub">Tập vài buổi có bài chính để thấy sức mạnh tăng thế nào.</p>
-              ) : (
-                <p className="t-foot text-text-2">
-                  Sức nâng tối đa (ước tính) là mức tạ bạn có thể nâng đúng 1 lần. Forge tính từ các
-                  hiệp bạn ghi, không cần thử tạ nặng.
+              {data.lifts.length === 0 && (
+                <p className="t-sub">
+                  {t("Tập vài buổi có bài chính để thấy sức mạnh tăng thế nào.")}
                 </p>
               )}
               <div className="divide-y divide-separator">
@@ -179,24 +214,38 @@ function Progress() {
                   <Lift
                     key={lift.exerciseId}
                     lift={lift}
-                    onWhy={() => setWhy([...(lift.next?.reasons ?? []), lift.reason])}
+                    onWhy={() => setWhy({ reasons: [...(lift.next?.reasons ?? []), lift.reason] })}
                   />
                 ))}
               </div>
-              <p className="mt-3 t-sub">
-                {`Với trình độ của bạn, sức nâng thường tăng khoảng ${E1RM_GAIN_PCT_4W[data.level].map(formatNumberVi).join("–")}% mỗi 4 tuần nếu tập đều. Mỗi người một khác.`}
-                {data.goal === "lose" && " Khi đang giảm cân, giữ được mức tạ đã là tốt."}
+              {/* One line; the why (estimated max, ranges by level, a cut) is in the library. */}
+              <p className="mt-3 t-foot text-text-2">
+                {data.goal === "lose"
+                  ? t("Đang giảm cân: giữ được mức tạ cũ đã là tốt.")
+                  : t("Ở trình độ của bạn, sức nâng thường tăng {range}% mỗi 4 tuần.", {
+                      range: E1RM_GAIN_PCT_4W[data.level].map(numberVi).join("–"),
+                    })}
               </p>
             </div>
-            <LinkRow className="mt-3" onClick={() => setWhy(pick(data.reasons, STRENGTH_WHY))}>
-              Tìm hiểu thêm về sức mạnh
+            <LinkRow
+              className="mt-3"
+              onClick={() =>
+                setWhy({
+                  reasons: pick(data.reasons, STRENGTH_WHY),
+                  topics: ["edu.training.reading_strength"],
+                })
+              }
+            >
+              {t("Tìm hiểu thêm về sức mạnh")}
             </LinkRow>
           </Section>
         </>
       ) : (
-        <Panel role="status">Đang tải…</Panel>
+        <Panel role="status">{t("Đang tải…")}</Panel>
       )}
-      {why && <WhySheet reasons={why} onClose={() => setWhy(null)} />}
+      {why && (
+        <WhySheet reasons={why.reasons} topics={why.topics ?? []} onClose={() => setWhy(null)} />
+      )}
     </TabPage>
   );
 }
@@ -217,14 +266,16 @@ function WeightBody({ data }: { data: ProgressView }) {
   const head = lastWeighIn && (
     <div>
       <p className="t-foot font-semibold text-text-2">
-        {lastWeighIn.day === today ? "Hôm nay" : `Lần cân gần nhất · ${ddmm(lastWeighIn.day)}`}
+        {lastWeighIn.day === today
+          ? t("Hôm nay")
+          : t("Lần cân gần nhất · {day}", { day: dayShort(lastWeighIn.day) })}
       </p>
       <p>
         <span className="t-metric-xl text-body-text">{kg(lastWeighIn.kg)}</span>
         <span className="ml-1 t-head text-body-text">kg</span>
       </p>
       {lastWeighIn.status === "excluded" && (
-        <p className="t-sub text-text-2">Chưa tính vào trung bình.</p>
+        <p className="t-sub text-text-2">{t("Chưa tính vào trung bình.")}</p>
       )}
     </div>
   );
@@ -232,7 +283,7 @@ function WeightBody({ data }: { data: ProgressView }) {
     return (
       <>
         {head}
-        <p className="mt-2 t-sub">Cần 3 lần cân để có cân nặng trung bình.</p>
+        <p className="mt-2 t-sub">{t("Cần 3 lần cân để có cân nặng trung bình.")}</p>
       </>
     );
   // x = days since the first point on the chart (weigh-ins start before the average does).
@@ -261,7 +312,7 @@ function WeightBody({ data }: { data: ProgressView }) {
       {head}
       <p className="mt-2 t-sub">
         <span className="font-semibold">
-          {"Cân nặng trung bình "}
+          {`${t("Cân nặng trung bình")} `}
           <span className="text-body-text">{`${kg(last.kg)} kg`}</span>
         </span>
         {rate && (
@@ -276,28 +327,31 @@ function WeightBody({ data }: { data: ProgressView }) {
       <p className="mt-1 t-foot text-text-2">{averageNote(weighIns, today, false)}</p>
       <div className="mt-3">
         <LineChart
-          label="Biểu đồ cân nặng 12 tuần"
+          label={t("Biểu đồ cân nặng 12 tuần")}
           tone="weight"
           line={trend.map((t) => ({ x: x(t.day), y: t.kg, restart: t.restart }))}
-          restartLabel={restart && `Tính lại từ ${kg(restart.kg)} kg`}
+          restartLabel={restart && t("Tính lại từ {kg} kg", { kg: kg(restart.kg) })}
           dots={weighIns.map((w) => ({ x: x(w.day), y: w.kg, muted: w.status === "excluded" }))}
           band={band}
           xDomain={[0, Math.max(x(end), band.at(-1)?.x ?? 0)]}
           yAxis={{ minSpan: 2, format: (v) => kg(v) }}
-          xTicks={ticks.map((day) => ({ x: x(day), label: ddmm(day) }))}
+          xTicks={ticks.map((day) => ({ x: x(day), label: dayShort(day) }))}
         />
       </div>
       <p className="mt-1 t-foot text-text-2">
         {band.length > 0
-          ? "Số bên phải: kg · Chấm: từng lần cân · Đường: cân nặng trung bình · Vùng mờ: nơi cân nặng có thể tới sau 8 tuần"
-          : "Số bên phải: kg · Chấm: từng lần cân · Đường: cân nặng trung bình"}
+          ? t(
+              "Chấm: từng lần cân · Đường: cân nặng trung bình · Vùng mờ: khoảng có thể tới sau 8 tuần",
+            )
+          : t("Chấm: từng lần cân · Đường: cân nặng trung bình")}
       </p>
       <p className="mt-2 t-sub">
         {eight
-          ? `Nếu bám chỉ tiêu, sau 8 tuần cân nặng trung bình có thể ở khoảng ${kg(eight.low)}–${kg(eight.high)} kg.`
-          : projectionHeld
-            ? HELD[projectionHeld]
-            : NO_PROJECTION}
+          ? t("Bám chỉ tiêu thì sau 8 tuần, cân nặng trung bình có thể ở khoảng {low}–{high} kg.", {
+              low: kg(eight.low),
+              high: kg(eight.high),
+            })
+          : t(projectionHeld ? HELD[projectionHeld] : NO_PROJECTION)}
       </p>
     </>
   );
@@ -333,7 +387,7 @@ function Gauge({
   return (
     <div>
       <p className="t-foot font-semibold text-text-2">{label}</p>
-      <p className="t-metric text-body-text">{formatNumberVi(value)}</p>
+      <p className="t-metric text-body-text">{decimal(value)}</p>
       <p className="flex items-center gap-1.5 t-sub">
         <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${zone}`} />
         {level}
@@ -365,7 +419,7 @@ function Gauge({
               : "-translate-x-1/2";
           return (
             <span key={edge} className={`absolute ${shift}`} style={{ left: at(edge) }}>
-              {formatNumberVi(edge)}
+              {decimal(edge)}
             </span>
           );
         })}
@@ -405,10 +459,16 @@ function bmiChange(
   shown: number,
 ): string {
   const days = daysBetween(first.day, last.day);
-  const span = days < 14 ? `${days} ngày` : `${Math.round(days / 7)} tuần`;
+  const inDays = days < 14;
+  const vars = { n: inDays ? days : Math.round(days / 7), v: numberVi(shown) };
   const delta = Math.round((last.bmi - first.bmi) * 10) / 10;
-  if (Math.abs(delta) <= 0.1) return `Giữ quanh ${formatNumberVi(shown)} trong ${span}`;
-  return `${delta > 0 ? "Tăng" : "Giảm"} ${formatNumberVi(Math.abs(delta))} trong ${span}`;
+  const d = { ...vars, v: numberVi(Math.abs(delta)) };
+  if (Math.abs(delta) <= 0.1)
+    return inDays
+      ? t("Giữ quanh {v} trong {n} ngày", vars)
+      : t("Giữ quanh {v} trong {n} tuần", vars);
+  if (delta > 0) return inDays ? t("Tăng {v} trong {n} ngày", d) : t("Tăng {v} trong {n} tuần", d);
+  return inDays ? t("Giảm {v} trong {n} ngày", d) : t("Giảm {v} trong {n} tuần", d);
 }
 
 /**
@@ -430,13 +490,13 @@ function BmiChart({ data }: { data: ProgressView }) {
   if (!first || !last || stretch.length < 2)
     return (
       <p className="mt-4 border-t border-separator pt-4 t-sub text-text-2">
-        Cân thêm vài ngày để thấy BMI thay đổi ra sao.
+        {t("Cân thêm vài ngày để thấy BMI thay đổi ra sao.")}
       </p>
     );
-  const reading = `BMI ${formatNumberVi(body.bmi)}`;
-  const level = `mức ${BMI_BAND_VI[body.bmiBand]}`;
+  const reading = `BMI ${numberVi(body.bmi)}`;
+  const level = t("mức {band}", { band: t(BMI_BAND_VI[body.bmiBand]) });
   // The last point is the reading the gauge shows: body.bmi, from the unrounded kg.
-  const value = formatNumberVi(body.bmi);
+  const value = numberVi(body.bmi);
   const change = bmiChange(first, last, body.bmi);
   // The weight chart's time axis: at least the last four weeks up to today.
   const today = localDate(new Date());
@@ -505,7 +565,7 @@ function BmiChart({ data }: { data: ProgressView }) {
                   paintOrder="stroke"
                   className="fill-text-2 stroke-card"
                 >
-                  {BMI_BAND_VI[z.band]}
+                  {t(BMI_BAND_VI[z.band])}
                 </text>
               )}
             </g>
@@ -528,7 +588,7 @@ function BmiChart({ data }: { data: ProgressView }) {
               textAnchor="end"
               className="fill-text-2"
             >
-              {formatNumberVi(c)}
+              {numberVi(c)}
             </text>
           </g>
         ))}
@@ -574,7 +634,7 @@ function BmiChart({ data }: { data: ProgressView }) {
               textAnchor={tx - x0 < 16 ? "start" : "middle"}
               className="fill-text-2"
             >
-              {ddmm(d)}
+              {dayShort(d)}
             </text>
           );
         })}
@@ -590,21 +650,25 @@ function BodyGauges({ data }: { data: ProgressView }) {
       <Gauge
         label="BMI"
         value={bmi}
-        level={BMI_BAND_VI[bmiBand]}
+        level={t(BMI_BAND_VI[bmiBand])}
         min={15}
         max={30}
         stops={BMI_ZONES.map((z): [number, string] => [Math.min(z.top, 30), z.bg])}
       />
       {whtr === null ? (
         <div className="t-sub">
-          <p className="t-foot font-semibold text-text-2">Eo/chiều cao</p>
-          <p className="mt-1">Đo vòng eo để xem tỉ lệ eo/chiều cao.</p>
+          <p className="t-foot font-semibold text-text-2">{t("Eo/chiều cao")}</p>
+          <p className="mt-1">{t("Đo vòng eo để xem tỉ lệ eo/chiều cao.")}</p>
         </div>
       ) : (
         <Gauge
-          label="Eo/chiều cao"
+          label={t("Eo/chiều cao")}
           value={whtr}
-          level={whtr < 0.5 ? "dưới 0,5: tốt" : "nên dưới 0,5"}
+          level={
+            whtr < 0.5
+              ? t("dưới {cut}: tốt", { cut: decimal(0.5) })
+              : t("nên dưới {cut}", { cut: decimal(0.5) })
+          }
           min={0.35}
           max={0.7}
           stops={[
@@ -623,7 +687,9 @@ function WaistBody({ data }: { data: ProgressView }) {
   if (waistCm === null) return null;
   return (
     <p className="mt-3 t-sub">
-      {`Vòng eo ${formatNumberVi(waistCm)} cm (${waistDay === null ? "lúc bắt đầu" : `đo ngày ${ddmm(waistDay)}`})`}
+      {waistDay === null
+        ? t("Vòng eo {cm} cm (lúc bắt đầu)", { cm: numberVi(waistCm) })
+        : t("Vòng eo {cm} cm (đo ngày {day})", { cm: numberVi(waistCm), day: dayShort(waistDay) })}
     </p>
   );
 }
@@ -638,9 +704,9 @@ function Girths() {
   const navigate = useNavigate();
   const [open, setOpen] = useState<GirthReading | null>(null);
   return (
-    <Section id="tien-do-so-do" title="Số đo">
+    <Section id="tien-do-so-do" title={t("Số đo")}>
       {data?.due && (
-        <p className="mb-2 px-[calc(var(--margin)+16px)] t-sub">{dueText(data.cadenceDays)}</p>
+        <p className="mb-2 px-[calc(var(--margin)+16px)] t-sub">{dueText(data.cadenceDays, SAY)}</p>
       )}
       {data ? (
         <div className="rows">
@@ -648,11 +714,11 @@ function Girths() {
             const inner = (
               <>
                 <span className="min-w-0 flex-1">
-                  <span className="block">{SITE_VI[r.site]}</span>
-                  <span className="block t-foot text-text-2">{girthChange(r, hidden)}</span>
+                  <span className="block">{t(SITE_VI[r.site])}</span>
+                  <span className="block t-foot text-text-2">{girthChange(r, hidden, SAY)}</span>
                 </span>
                 {r.last && (
-                  <span className="shrink-0 font-semibold text-body-text">{`${shown(formatNumberVi(r.last.cm), hidden)} cm`}</span>
+                  <span className="shrink-0 font-semibold text-body-text">{`${shown(numberVi(r.last.cm), hidden)} cm`}</span>
                 )}
               </>
             );
@@ -672,11 +738,11 @@ function Girths() {
         </div>
       ) : (
         <p className="px-[calc(var(--margin)+16px)] t-sub text-text-2" role="status">
-          {isError ? "Không tải được số đo." : "Đang tải…"}
+          {isError ? t("Không tải được số đo.") : t("Đang tải…")}
         </p>
       )}
       <ActionRow className="mt-3" onClick={() => void navigate({ to: "/so-do" })}>
-        Nhập số đo
+        {t("Nhập số đo")}
       </ActionRow>
       {open && data && (
         <GirthSheet reading={open} body={data} hidden={hidden} onClose={() => setOpen(null)} />
@@ -697,7 +763,7 @@ function GirthSheet({
   hidden: boolean;
   onClose: () => void;
 }) {
-  const name = SITE_VI[reading.site];
+  const name = t(SITE_VI[reading.site]);
   const logs = body.series[reading.site];
   const first = logs[0];
   const lastLog = logs.at(-1);
@@ -708,27 +774,24 @@ function GirthSheet({
     <ModalSheet label={name} onClose={onClose}>
       <div className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
         <SheetTitle onClose={onClose}>{name}</SheetTitle>
-        <p className="px-4 pt-4 t-body">{girthDetail(reading, hidden)}</p>
+        <p className="px-4 pt-4 t-body">{girthDetail(reading, hidden, SAY)}</p>
         {!hidden && first && lastLog && logs.length >= 2 && (
           <div className="mx-4 mt-4 rounded-3xl bg-sheet-card p-4">
             <LineChart
-              label={`Biểu đồ ${name}`}
+              label={t("Biểu đồ {name}", { name })}
               tone="weight"
               line={points}
               dots={points}
-              yLabels={[
-                `${formatNumberVi(Math.min(...cms))} cm`,
-                `${formatNumberVi(Math.max(...cms))} cm`,
-              ]}
+              yLabels={[`${numberVi(Math.min(...cms))} cm`, `${numberVi(Math.max(...cms))} cm`]}
               xTicks={[...new Set([first.day, lastLog.day])].map((day) => ({
                 x: x(day),
-                label: ddmm(day),
+                label: dayShort(day),
               }))}
             />
-            <p className="mt-1 t-foot text-text-2">{`${logs.length} lần đo`}</p>
+            <p className="mt-1 t-foot text-text-2">{t("{n} lần đo", { n: logs.length })}</p>
           </div>
         )}
-        <p className="px-4 pt-4 t-foot text-text-2">{SITE_HOW_VI[reading.site]}</p>
+        <p className="px-4 pt-4 t-foot text-text-2">{t(SITE_HOW_VI[reading.site])}</p>
       </div>
     </ModalSheet>
   );
@@ -744,6 +807,7 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
   const [photoFailed, setPhotoFailed] = useState(false);
   const photo = imagesFor(lift.exerciseId)[0];
   const missing = CHART_SESSIONS - lift.points.length;
+  const name = liftName(lift);
   return (
     <div className="py-3">
       <div className="flex items-start justify-between gap-3">
@@ -759,14 +823,14 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
             onError={() => setPhotoFailed(true)}
           />
         )}
-        <h3 className="min-w-0 flex-1 t-head">{lift.nameVi}</h3>
+        <h3 className="min-w-0 flex-1 t-head">{name}</h3>
         <button
           type="button"
           className="press-dim -my-2 shrink-0 px-2 py-3 t-sub text-ink"
-          aria-label={`Cách Forge tính tạ bài ${lift.nameVi}`}
+          aria-label={t("Cách Forge tính tạ bài {name}", { name })}
           onClick={onWhy}
         >
-          Cách Forge tính tạ
+          {t("Cách Forge tính tạ")}
         </button>
       </div>
       {first && last && (
@@ -775,10 +839,10 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
             <span className="t-metric text-training-text">{kg(last.e1rm)}</span>
             <span className="ml-1 t-sub font-semibold text-training-text">kg</span>
           </p>
-          <p className="t-foot text-text-2">Sức nâng tối đa (ước tính)</p>
+          <p className="t-foot text-text-2">{t("Sức nâng tối đa (ước tính)")}</p>
           {lift.points.length >= 2 ? (
             <LineChart
-              label={`Sức nâng tối đa (ước tính) của ${lift.nameVi}`}
+              label={t("Sức nâng tối đa (ước tính) của {name}", { name })}
               tone="workout"
               line={lift.points.map((p) => ({ x: daysBetween(first.day, p.day), y: p.e1rm }))}
               dots={lift.points.map((p) => ({ x: daysBetween(first.day, p.day), y: p.e1rm }))}
@@ -792,7 +856,10 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
             <div className="mt-2 flex items-center gap-3">
               <span
                 role="img"
-                aria-label={`Đã có ${lift.points.length} buổi, cần ${CHART_SESSIONS} buổi để vẽ biểu đồ`}
+                aria-label={t("Đã có {n} buổi, cần {total} buổi để vẽ biểu đồ", {
+                  n: lift.points.length,
+                  total: CHART_SESSIONS,
+                })}
                 className="flex gap-1.5"
               >
                 {Array.from({ length: CHART_SESSIONS }, (_, i) => (
@@ -803,7 +870,9 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
                   />
                 ))}
               </span>
-              <span className="t-foot text-text-2">{`Cần thêm ${missing} buổi để vẽ biểu đồ`}</span>
+              <span className="t-foot text-text-2">
+                {t("Cần thêm {n} buổi để vẽ biểu đồ", { n: missing })}
+              </span>
             </div>
           )}
         </>
@@ -811,8 +880,12 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
       {next && (
         <p className="mt-1 t-sub">
           {next.loadKg === null
-            ? "Buổi tới: thử tạ để tìm mức hợp"
-            : `Buổi tới: ${kg(next.loadKg)} kg × ${next.reps[0]}–${next.reps[1]} lần`}
+            ? t("Buổi tới: thử tạ để tìm mức hợp")
+            : t("Buổi tới: {kg} kg × {low}–{high} lần", {
+                kg: kg(next.loadKg),
+                low: next.reps[0],
+                high: next.reps[1],
+              })}
         </p>
       )}
     </div>
@@ -833,7 +906,9 @@ export const proteinMark = (g: number, target: number): Mark =>
 
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const dayLabel = (day: string, today: string) =>
-  day === today ? "Hôm nay" : `${WEEKDAY[new Date(`${day}T00:00:00Z`).getUTCDay()]} ${ddmm(day)}`;
+  day === today
+    ? t("Hôm nay")
+    : `${t(WEEKDAY[new Date(`${day}T00:00:00Z`).getUTCDay()] ?? "")} ${dayShort(day)}`;
 
 /** One figure of a row: "2.390 / 2.580", with the mark after a finished day. */
 function Cell({
@@ -854,12 +929,12 @@ function Cell({
     <span className="flex flex-col items-end">
       <span className="t-sub text-text tabular-nums">
         <span className={`font-semibold ${tone}`}>{numberVi(value)}</span>
-        <span className="text-text-2">{` / ${numberVi(target)}${unit}`}</span>
+        <span className="text-text-2">{` / ${numberVi(target)} ${unit}`}</span>
       </span>
       {mark && (
         <span className="flex items-center gap-1.5 t-foot text-text-2">
           <span aria-hidden className={`size-2 rounded-full ${mark.dot}`} />
-          {mark.word}
+          {t(mark.word)}
         </span>
       )}
     </span>
@@ -867,7 +942,15 @@ function Cell({
 }
 
 const WEEK_HEAD = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-const monthTitle = (month: string) => `Tháng ${Number(month.slice(5))}, ${month.slice(0, 4)}`;
+/** "Tháng 11 năm 2026" / "November 2026". */
+const monthTitle = (month: string) => {
+  const name = new Intl.DateTimeFormat(locale(), {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${month}-01T00:00:00Z`));
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
 /** "2026-11" moved by `by` months. */
 const shiftMonth = (month: string, by: number) => {
   const [y = 0, m = 1] = month.split("-").map(Number);
@@ -927,12 +1010,26 @@ function DayRings({ d }: { d: FoodDay }) {
 
 /** A day in words for the calendar's button: what was eaten against the targets, and the marks. */
 function dayWords(d: FoodDay, today: string): string {
-  const head = dayLabel(d.day, today);
-  if (d.kcal === null || d.proteinG === null) return `${head}: chưa ghi`;
-  const judged = d.day !== today;
-  const kcal = `${numberVi(d.kcal)} / ${numberVi(d.targetKcal)} kcal${judged ? ` ${kcalMark(d.kcal, d.targetKcal).word}` : ""}`;
-  const protein = `${numberVi(Math.round(d.proteinG))} / ${numberVi(d.targetProteinG)} g đạm${judged ? ` ${proteinMark(d.proteinG, d.targetProteinG).word}` : ""}`;
-  return `${head}: ${kcal}, ${protein}`;
+  const day = dayLabel(d.day, today);
+  if (d.kcal === null || d.proteinG === null) return t("{day}: chưa ghi", { day });
+  const vars = {
+    day,
+    kcal: numberVi(d.kcal),
+    kcalTarget: numberVi(d.targetKcal),
+    protein: numberVi(Math.round(d.proteinG)),
+    proteinTarget: numberVi(d.targetProteinG),
+  };
+  // Today is not over, so it is never judged.
+  if (d.day === today)
+    return t("{day}: {kcal} / {kcalTarget} kcal, {protein} / {proteinTarget} g đạm", vars);
+  return t(
+    "{day}: {kcal} / {kcalTarget} kcal {kcalMark}, {protein} / {proteinTarget} g đạm {proteinMark}",
+    {
+      ...vars,
+      kcalMark: t(kcalMark(d.kcal, d.targetKcal).word),
+      proteinMark: t(proteinMark(d.proteinG, d.targetProteinG).word),
+    },
+  );
 }
 
 /**
@@ -976,7 +1073,7 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
       <div className="mb-1 flex items-center justify-between">
         <button
           type="button"
-          aria-label="Tháng trước"
+          aria-label={t("Tháng trước")}
           className="press-dim -ml-2 flex size-11 items-center justify-center text-ink"
           onClick={() => go(-1)}
         >
@@ -985,7 +1082,7 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
         <p className="t-head">{monthTitle(month)}</p>
         <button
           type="button"
-          aria-label="Tháng sau"
+          aria-label={t("Tháng sau")}
           disabled={month >= thisMonth}
           className="press-dim -mr-2 flex size-11 items-center justify-center text-ink disabled:text-text-3"
           onClick={() => go(1)}
@@ -996,7 +1093,7 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
       <div className="grid grid-cols-7 gap-y-1 text-center">
         {WEEK_HEAD.map((w) => (
           <span key={w} aria-hidden="true" className="t-foot text-text-2">
-            {w}
+            {t(w)}
           </span>
         ))}
         {Array.from({ length: lead }, (_, i) => (
@@ -1045,20 +1142,20 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
         <div className="mt-3 rounded-2xl bg-fill-4 px-3 py-2.5">
           <p className="t-sub font-semibold">{dayLabel(shownDay.day, today)}</p>
           {shownDay.kcal === null || shownDay.proteinG === null ? (
-            <p className="t-sub text-text-2">Chưa ghi</p>
+            <p className="t-sub text-text-2">{t("Chưa ghi")}</p>
           ) : (
             <div className="mt-1 flex justify-between gap-3">
               <Cell
                 value={shownDay.kcal}
                 target={shownDay.targetKcal}
-                unit=" kcal"
+                unit="kcal"
                 tone="text-nutrition-text"
                 mark={shownDay.day === today ? null : kcalMark(shownDay.kcal, shownDay.targetKcal)}
               />
               <Cell
                 value={Math.round(shownDay.proteinG)}
                 target={shownDay.targetProteinG}
-                unit=" g đạm"
+                unit={t("g đạm")}
                 tone="text-protein-text"
                 mark={
                   shownDay.day === today
@@ -1071,17 +1168,26 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
         </div>
       )}
       {days.every((d) => d.kcal === null) && month === thisMonth ? (
-        <p className="mt-3 t-sub">Ghi món ăn ở Hôm nay để thấy mỗi ngày bạn ăn bao nhiêu.</p>
+        <p className="mt-3 t-sub">{t("Ghi món ăn ở Hôm nay để thấy mỗi ngày bạn ăn bao nhiêu.")}</p>
       ) : (
         logged.length > 0 && (
           <p className="mt-3 t-sub">
-            {`Trung bình ${logged.length} ngày đã ghi (không tính hôm nay): ${numberVi(avg((d) => d.kcal ?? 0))} kcal và ${numberVi(avg((d) => d.proteinG ?? 0))} g đạm mỗi ngày.`}
+            {t(
+              "Trung bình {n} ngày đã ghi (trừ hôm nay): {kcal} kcal và {protein} g đạm mỗi ngày.",
+              {
+                n: logged.length,
+                kcal: numberVi(avg((d) => d.kcal ?? 0)),
+                protein: numberVi(avg((d) => d.proteinG ?? 0)),
+              },
+            )}
           </p>
         )
       )}
+      {/* One line; what the rings and the marks mean is in the library (edu.nutrition.food_rings). */}
       <p className="mt-2 t-foot text-text-2">
-        {`Vòng ngoài là calo, vòng trong là đạm, so với chỉ tiêu của ngày đó. Calo "đủ" khi lệch chỉ tiêu không quá ${INTAKE_BAND * 100}%; đạm "đủ" từ ${PROTEIN_OK * 100}% chỉ tiêu trở lên. Ngày "Chưa ghi" không tính là ăn 0 kcal.`}
-        {days.some((d) => d.approx) && " Có món là số ước lượng."}
+        {days.some((d) => d.approx)
+          ? t("Vòng ngoài là calo, vòng trong là đạm. Có món chỉ là số ước lượng.")
+          : t("Vòng ngoài là calo, vòng trong là đạm.")}
       </p>
     </>
   );
@@ -1133,84 +1239,139 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
   const { kcal, protein, sessions, sleep, steps } = check;
   const stepsDrop =
     steps.avg !== null && steps.prevAvg !== null && steps.prevAvg - steps.avg >= STEPS_DROP;
+  const word = (m: CheckMark) => t(m === "ok" ? "đủ" : m === "low" ? "thiếu" : "dư");
+  const list = (items: Array<string | false>) =>
+    new Intl.ListFormat(locale()).format(items.filter((x): x is string => x !== false));
   const reasons = [
-    kcal.mark === "low" && "ăn thiếu calo (hoặc ghi thiếu món)",
-    kcal.mark === "high" && "ăn dư calo",
-    protein.mark === "low" && "thiếu đạm",
-    sessions.mark === "low" && "tập ít buổi hơn kế hoạch",
-    sleep.mark === "low" && "ngủ dưới 7 tiếng",
+    kcal.mark === "low" && t("ăn thiếu calo (hoặc ghi thiếu món)"),
+    kcal.mark === "high" && t("ăn dư calo"),
+    protein.mark === "low" && t("thiếu đạm"),
+    sessions.mark === "low" && t("tập ít buổi hơn kế hoạch"),
+    sleep.mark === "low" && t("ngủ dưới 7 tiếng"),
     stepsDrop &&
-      `đi lại ít hơn tuần trước (khoảng ${numberVi(Math.abs(steps.diffKcal ?? 0))} kcal mỗi ngày)`,
-  ].filter((x): x is string => x !== false);
+      t("đi lại ít hơn tuần trước (khoảng {kcal} kcal mỗi ngày)", {
+        kcal: numberVi(Math.abs(steps.diffKcal ?? 0)),
+      }),
+  ];
   const unknown = [
-    kcal.mark === "unknown" && "món ăn",
-    sleep.mark === "unknown" && "giấc ngủ",
-  ].filter((x): x is string => x !== false);
+    kcal.mark === "unknown" && t("món ăn"),
+    sleep.mark === "unknown" && t("giấc ngủ"),
+  ];
+  const stepsVars = { steps: numberVi(steps.avg ?? 0), prev: numberVi(steps.prevAvg ?? 0) };
+  const stepsKcal = numberVi(Math.abs(steps.diffKcal ?? 0));
   return (
     <>
-      <p className="t-foot text-text-2">7 ngày trước hôm nay.</p>
+      <p className="t-foot text-text-2">{t("7 ngày qua, không tính hôm nay.")}</p>
       <ul className="mt-1 divide-y divide-separator">
         <CheckRow
-          label="Calo"
+          label={t("Calo")}
           tone="kcal"
           mark={kcal.mark}
           text={
             kcal.avg === null || kcal.target === null
-              ? `Mới ghi món ${check.foodDaysLogged}/7 ngày. Cần ít nhất ${INTAKE_MIN_DAYS} ngày để biết.`
-              : `Trung bình ${numberVi(kcal.avg)} / ${numberVi(kcal.target)} kcal mỗi ngày (${check.foodDaysLogged}/7 ngày có ghi): ${kcal.mark === "ok" ? "đủ" : kcal.mark === "low" ? "thiếu" : "dư"}.`
+              ? t("Mới ghi món {n}/7 ngày, cần ít nhất {min} ngày để biết.", {
+                  n: check.foodDaysLogged,
+                  min: INTAKE_MIN_DAYS,
+                })
+              : t("Trung bình {avg} / {target} kcal mỗi ngày ({n}/7 ngày có ghi): {mark}.", {
+                  avg: numberVi(kcal.avg),
+                  target: numberVi(kcal.target),
+                  n: check.foodDaysLogged,
+                  mark: word(kcal.mark),
+                })
           }
         />
         <CheckRow
-          label="Đạm"
+          label={t("Đạm")}
           tone="protein"
           mark={protein.mark}
           text={
             protein.avg === null || protein.target === null
-              ? "Chưa đủ ngày ghi món để biết."
-              : `Trung bình ${numberVi(protein.avg)} / ${numberVi(protein.target)} g mỗi ngày: ${protein.mark === "ok" ? "đủ" : "thiếu"}.`
+              ? t("Chưa đủ ngày ghi món để biết.")
+              : t("Trung bình {avg} / {target} g mỗi ngày: {mark}.", {
+                  avg: numberVi(protein.avg),
+                  target: numberVi(protein.target),
+                  mark: word(protein.mark === "ok" ? "ok" : "low"),
+                })
           }
         />
         <CheckRow
-          label="Buổi tập"
+          label={t("Buổi tập")}
           tone="training"
           mark={sessions.mark}
-          text={`Đã tập ${sessions.done} ngày, kế hoạch ${sessions.planned} buổi mỗi tuần (2 buổi trong 1 ngày tính 1): ${sessions.mark === "ok" ? "đủ" : sessions.mark === "low" ? "thiếu" : `có ${check.flaggedDays} ngày ốm hoặc đi xa nên Forge không tính là thiếu`}.`}
+          text={
+            sessions.mark === "ok" || sessions.mark === "low"
+              ? t("Đã tập {done} ngày, kế hoạch {planned} buổi: {mark}.", {
+                  done: sessions.done,
+                  planned: sessions.planned,
+                  mark: word(sessions.mark),
+                })
+              : t(
+                  "Đã tập {done} ngày, kế hoạch {planned} buổi. Có {n} ngày ốm hoặc đi xa nên không tính là thiếu.",
+                  { done: sessions.done, planned: sessions.planned, n: check.flaggedDays },
+                )
+          }
         />
         <CheckRow
-          label="Giấc ngủ"
+          label={t("Giấc ngủ")}
           tone="sleep"
           mark={sleep.mark}
           text={
             sleep.avgMinutes === null
-              ? `Mới ghi ${sleep.nights}/7 đêm. Cần ít nhất ${SLEEP_MIN_NIGHTS} đêm để biết.`
-              : `Trung bình ${hoursVi(sleep.avgMinutes)} mỗi đêm (${sleep.nights}/7 đêm có ghi): ${sleep.mark === "ok" ? "đủ" : "thiếu"}.`
+              ? t("Mới ghi {n}/7 đêm, cần ít nhất {min} đêm để biết.", {
+                  n: sleep.nights,
+                  min: SLEEP_MIN_NIGHTS,
+                })
+              : t("Trung bình {hours} mỗi đêm ({n}/7 đêm có ghi): {mark}.", {
+                  hours: hoursVi(sleep.avgMinutes),
+                  n: sleep.nights,
+                  mark: word(sleep.mark === "ok" ? "ok" : "low"),
+                })
           }
         />
         <CheckRow
-          label="Bước chân"
+          label={t("Bước chân")}
           tone="training"
           mark={steps.avg === null ? "unknown" : stepsDrop ? "low" : "ok"}
           text={
             steps.avg === null
-              ? "Chưa ghi tuần này. Lấy số trung bình mỗi ngày trong app Sức khỏe, ghi ở nút + của Hôm nay."
+              ? t(
+                  "Chưa ghi tuần này. Xem số bước trung bình trong app Sức khỏe rồi ghi ở nút + trên Hôm nay.",
+                )
               : steps.prevAvg === null
-                ? `Trung bình ${numberVi(steps.avg)} bước mỗi ngày.`
-                : `Trung bình ${numberVi(steps.avg)} bước mỗi ngày, tuần trước ${numberVi(steps.prevAvg)}${steps.diffKcal ? ` (${steps.diffKcal > 0 ? "đốt thêm" : "đốt ít hơn"} khoảng ${numberVi(Math.abs(steps.diffKcal))} kcal mỗi ngày)` : ""}.`
+                ? t("Trung bình {steps} bước mỗi ngày.", stepsVars)
+                : !steps.diffKcal
+                  ? t("Trung bình {steps} bước mỗi ngày, tuần trước {prev}.", stepsVars)
+                  : steps.diffKcal > 0
+                    ? t(
+                        "Trung bình {steps} bước mỗi ngày, tuần trước {prev} (đốt thêm khoảng {kcal} kcal mỗi ngày).",
+                        { ...stepsVars, kcal: stepsKcal },
+                      )
+                    : t(
+                        "Trung bình {steps} bước mỗi ngày, tuần trước {prev} (đốt ít hơn khoảng {kcal} kcal mỗi ngày).",
+                        { ...stepsVars, kcal: stepsKcal },
+                      )
           }
         />
       </ul>
       {check.flaggedDays > 0 && (
-        <p className="mt-2 t-sub text-text-2">{`Có ${check.flaggedDays} ngày bạn đánh dấu ốm hoặc đi xa: Forge không dùng số cân các ngày đó để chỉnh calo.`}</p>
+        <p className="mt-2 t-sub text-text-2">
+          {t("Có {n} ngày ốm hoặc đi xa: Forge không dùng số cân những ngày đó để chỉnh calo.", {
+            n: check.flaggedDays,
+          })}
+        </p>
       )}
+      {/* The marks' thresholds and sources are in the library (edu.habit.week_check). */}
       <p className="mt-3 t-sub">
-        {reasons.length > 0
-          ? `Nếu cân nặng hay sức nâng chưa đi đúng hướng, lý do có thể là: ${reasons.join(", ")}.`
-          : unknown.length > 0
-            ? `Ghi thêm ${unknown.join(" và ")} để Forge chỉ ra được lý do khi chưa tiến bộ.`
-            : "Tuần qua bạn làm đủ cả. Nếu cân vẫn đứng, Forge tự chỉnh calo ở lần kiểm tra mỗi tuần."}
-      </p>
-      <p className="mt-2 t-foot text-text-2">
-        {`Calo "đủ" khi lệch chỉ tiêu không quá ${INTAKE_BAND * 100}%, đạm từ ${PROTEIN_OK * 100}% chỉ tiêu, buổi tập khi thiếu không quá 1 buổi so với kế hoạch, giấc ngủ từ ${SLEEP_OK_MINUTES / 60} tiếng mỗi đêm (khuyến nghị của Hội Y học Giấc ngủ Mỹ). Bước chân: đi bộ đốt thêm khoảng 0,5 kcal mỗi kg cho mỗi km (ACSM); Forge nêu khi số bước giảm từ 2.000 bước mỗi ngày. Người ghi món thường ghi thiếu calo, nên "thiếu" có thể là quên ghi; cân nặng mới là số Forge dùng để chỉnh calo. Ngủ ít khi đang ăn ít hơn mức giữ cân làm giảm ít mỡ hơn và mất cơ nhiều hơn (Nedeltcheva 2010).`}
+        {reasons.some(Boolean)
+          ? t("Nếu cân hay sức nâng chưa đi đúng hướng, có thể do: {reasons}.", {
+              reasons: list(reasons),
+            })
+          : unknown.some(Boolean)
+            ? t("Ghi thêm {items} để Forge tìm ra lý do khi chưa tiến bộ.", {
+                items: list(unknown),
+              })
+            : t("Tuần qua bạn làm đủ cả. Nếu cân vẫn đứng yên, thứ Hai tới Forge sẽ xem lại calo.")}
       </p>
     </>
   );

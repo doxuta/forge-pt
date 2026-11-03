@@ -1,6 +1,7 @@
 import { exerciseById } from "@forge/content";
 import {
   type Exercise,
+  formatNumberVi,
   isNewPain,
   type Muscle,
   type PlannedExercise,
@@ -10,6 +11,14 @@ import {
 } from "@forge/engine";
 import type { LoadKind } from "../components/SetRow.tsx";
 import type { ActiveSession } from "../data/db.ts";
+import { lang } from "./i18n.ts";
+
+/**
+ * A load as the lifter typed it, every decimal kept (31,25 must not become 31,3 as numberVi would
+ * round it): a comma in Vietnamese, a point in English. parseKg reads both, so the kg field uses it
+ * too. Volume and the e1RM estimate stay on numberVi (grouping, one decimal on purpose).
+ */
+export const kgText = (kg: number) => (lang() === "en" ? String(kg) : formatNumberVi(kg));
 
 // A swapped-in exercise restarts at RIR 3 with calibration; plyo keeps the builder's 3–5 jumps.
 export const SWAP_TARGET_RIR = 3;

@@ -1,5 +1,6 @@
 import { Sheet } from "konsta/react";
 import { createContext, type ReactNode, useContext, useEffect, useRef } from "react";
+import { t } from "../lib/i18n.ts";
 import { XIcon } from "./icons.tsx";
 import { GlassButton } from "./ui.tsx";
 
@@ -83,7 +84,7 @@ export function SheetTitle({
   if (!onClose) return <h2 className="px-4 pt-4 t-title2">{children}</h2>;
   return (
     <div className="grid grid-cols-[44px_1fr_44px] items-center gap-2 px-4 pt-4">
-      <GlassButton aria-label="Đóng" onClick={onClose}>
+      <GlassButton aria-label={t("Đóng")} onClick={onClose}>
         <XIcon />
       </GlassButton>
       <h2 className="text-center t-head">{children}</h2>

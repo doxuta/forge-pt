@@ -13,6 +13,7 @@ import {
 } from "../../data/food.ts";
 import { ApiError } from "../../lib/api.ts";
 import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
+import { t } from "../../lib/i18n.ts";
 import { numberVi } from "../../lib/numbers.ts";
 import { BowlIcon, ChevronRightIcon, CupIcon, MealIcon, RiceIcon } from "../icons.tsx";
 import { ModalSheet, SheetTitle } from "../ModalSheet.tsx";
@@ -20,13 +21,13 @@ import { Section } from "../ui.tsx";
 import { EatenAt, type Serving, ServingFields, Servings, servingsTotal } from "./fields.tsx";
 import type { UndoNote } from "./UndoToast.tsx";
 
+// Vietnamese keys, translated where they show.
 const MEALS: [Meal, string][] = [
   ["sang", "Bữa sáng"],
   ["trua", "Bữa trưa"],
   ["chieu", "Bữa chiều"],
   ["toi", "Bữa tối"],
 ];
-const _SHORT: Record<Meal, string> = { sang: "Sáng", trua: "Trưa", chieu: "Chiều", toi: "Tối" };
 /**
  * A dish's icon from its name: a bowl, a cup or a plate of rice. ponytail: words, not the store's
  * category, so Hôm nay never loads foods.json (spec B.5); a dish no word matches gets the fork.
@@ -49,7 +50,7 @@ export const MEALS_LIST_ID = "bua-hom-nay";
 export function lineDetail(item: FoodLogItem, hidden: boolean): string {
   const parts = item.size ? [`${item.size} × ${numberVi(item.quantity)}`] : [];
   parts.push(`${shown(numberVi(item.kcal), hidden)} kcal`);
-  parts.push(`${shown(numberVi(Math.round(item.proteinG)), hidden)} g đạm`);
+  parts.push(t("{protein} g đạm", { protein: shown(numberVi(Math.round(item.proteinG)), hidden) }));
   return parts.join(" · ");
 }
 
@@ -131,12 +132,12 @@ function FoodLineSheet({
       next = await replace(item, line, at);
     } catch {
       setBusy(false);
-      setFailed("Không lưu được. Thử lại.");
+      setFailed(t("Không lưu được. Thử lại."));
       return;
     }
     // Hoàn tác puts the dish back as it was, at its old time.
     onNote({
-      text: `Đã sửa ${item.name}.`,
+      text: t("Đã sửa {name}.", { name: item.name }),
       undo: () => replace(next, asNew(item), new Date(item.loggedAt)),
     });
     onClose();
@@ -148,12 +149,12 @@ function FoodLineSheet({
       await remove([item]);
     } catch {
       setBusy(false);
-      setFailed("Không xóa được món. Thử lại.");
+      setFailed(t("Không xóa được món. Thử lại."));
       return;
     }
     // Hoàn tác logs a copy under a new id at the same time, so it lands in the same meal.
     onNote({
-      text: `Đã xóa ${item.name}.`,
+      text: t("Đã xóa {name}.", { name: item.name }),
       undo: () => add([asNew(item)], new Date(item.loggedAt)),
     });
     onClose();
@@ -181,7 +182,7 @@ function FoodLineSheet({
           </div>
         )}
         <div className="flex min-h-11 items-center justify-between gap-3 px-4">
-          <span className="t-body">Số phần</span>
+          <span className="t-body">{t("Số phần")}</span>
           <Servings
             quantity={quantity}
             more={totalAt(quantity + FOOD_QTY.step) !== null}
@@ -198,7 +199,7 @@ function FoodLineSheet({
           disabled={busy || !changed || !total || future}
           onClick={onSave}
         >
-          Lưu
+          {t("Lưu")}
         </Button>
         <Button
           large
@@ -209,7 +210,7 @@ function FoodLineSheet({
           disabled={busy}
           onClick={onDelete}
         >
-          Xóa khỏi hôm nay
+          {t("Xóa khỏi hôm nay")}
         </Button>
         {failed && (
           <p role="alert" className="text-center">
@@ -239,19 +240,19 @@ export function MealsCard({ onNote }: { onNote: (note: UndoNote) => void }) {
   // The sheet sits outside the card, so no card ever traps it under a later one.
   return (
     <>
-      <Section id={titleId} title="Bữa hôm nay">
+      <Section id={titleId} title={t("Bữa hôm nay")}>
         <div id={MEALS_LIST_ID} className="rows scroll-mt-4">
           {empty ? (
-            <p className="px-4 py-3 t-sub text-text-2">Chưa ghi món nào hôm nay.</p>
+            <p className="px-4 py-3 t-sub text-text-2">{t("Chưa ghi món nào hôm nay.")}</p>
           ) : (
             MEALS.map(([meal, label]) => {
               const items = data.items.filter((item) => mealOf(item.loggedAt) === meal);
               if (items.length === 0) return null;
               const { kcal } = foodTotals(items);
               return (
-                <section key={meal} aria-label={label}>
+                <section key={meal} aria-label={t(label)}>
                   <div className="flex items-baseline justify-between gap-2 px-4 pt-3 pb-1">
-                    <h3 className="t-head text-text-2">{label}</h3>
+                    <h3 className="t-head text-text-2">{t(label)}</h3>
                     {!hidden && (
                       <span className="t-foot text-text-2 num">{`${numberVi(kcal)} kcal`}</span>
                     )}

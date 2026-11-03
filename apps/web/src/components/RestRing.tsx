@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { mmss } from "../lib/restTimer.ts";
 
 /**
@@ -63,7 +64,7 @@ export function RestRing({ left, total }: { left: number; total: number }) {
           className="font-semibold"
           style={{ fontSize: RING.labelPx, lineHeight: `${RING.labelLine}px` }}
         >
-          Nghỉ
+          {t("Nghỉ")}
         </span>{" "}
         <span style={{ fontSize: RING.timePx, lineHeight: `${RING.timeLine}px` }}>
           {mmss(left)}

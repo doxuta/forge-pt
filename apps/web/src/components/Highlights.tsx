@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { savedStats, statsQueryOptions } from "../data/stats.ts";
+import { t } from "../lib/i18n.ts";
 import { CheckIcon } from "./icons.tsx";
 import { CardHeader, TILE, TONE_FIGURE } from "./ui.tsx";
 import { WeightCard } from "./WeightCard.tsx";
@@ -23,13 +24,13 @@ export function Highlights() {
       <WeightCard />
       {stats && (
         <section aria-labelledby={streakId} className={TILE}>
-          <CardHeader id={streakId} Icon={CheckIcon} tone="workout" title="Chuỗi tuần" />
+          <CardHeader id={streakId} Icon={CheckIcon} tone="workout" title={t("Chuỗi tuần")} />
           <p className="mt-auto pt-2">
             <span className={`t-metric ${TONE_FIGURE.workout}`}>{stats.streakWeeks}</span>
-            <span className={UNIT}>tuần</span>
+            <span className={UNIT}>{t("tuần", { n: stats.streakWeeks })}</span>
           </p>
           <p className="t-foot text-text-2">
-            {met ? "Tuần này đã đủ buổi" : `đủ ${stats.weekTarget} buổi/tuần`}
+            {met ? t("Tuần này đã đủ buổi") : t("đủ {n} buổi/tuần", { n: stats.weekTarget })}
           </p>
         </section>
       )}

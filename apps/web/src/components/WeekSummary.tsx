@@ -1,6 +1,9 @@
+import { EXERCISES } from "@forge/content";
 import type { BodyVerdict, VerdictKind, WeekCheck } from "@forge/engine";
 import { useNavigate } from "@tanstack/react-router";
-import { formatSigned } from "../lib/numbers.ts";
+import { useState } from "react";
+import { exName, locale, t } from "../lib/i18n.ts";
+import { formatSigned, numberVi } from "../lib/numbers.ts";
 import {
   CheckIcon,
   DumbbellIcon,
@@ -11,7 +14,8 @@ import {
   ScaleIcon,
 } from "./icons.tsx";
 import { hoursVi } from "./SleepSheet.tsx";
-import { ActionRow, Section } from "./ui.tsx";
+import { ActionRow, LinkRow, Section } from "./ui.tsx";
+import { WhySheet } from "./WhySheet.tsx";
 
 const HEADLINE: Record<VerdictKind, string> = {
   unclear: "Cần thêm vài tuần cân để Forge đánh giá.",
@@ -21,9 +25,9 @@ const HEADLINE: Record<VerdictKind, string> = {
   gain_unknown: "Đang lên cân, chưa rõ là cơ hay mỡ.",
   not_gaining: "Cân chưa lên.",
   fat_loss: "Đang giảm mỡ mà vẫn giữ được sức.",
-  muscle_risk: "Đang giảm cân nhưng sức nâng giảm: có thể đang mất cơ.",
+  muscle_risk: "Đang giảm cân nhưng sức nâng cũng giảm: có thể đang mất cơ.",
   not_losing: "Cân chưa giảm.",
-  recomp_on_track: "Cơ đang lên, eo không tăng: đúng hướng.",
+  recomp_on_track: "Cơ đang lên, eo không to ra: đúng hướng.",
   recomp_fat: "Vòng eo đang tăng.",
   recomp_slow: "Chưa thấy thay đổi rõ.",
 };
@@ -64,71 +68,95 @@ function Glyph({ metric }: { metric: Metric }) {
  * then the habit furthest off, then what is missing to judge. Never more than one.
  */
 export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
-  const goals = { to: "goal" as const, label: "Đổi mục tiêu" };
+  const goals = { to: "goal" as const, label: t("Đổi mục tiêu") };
   if (v.kind === "fat_gain")
     return rate > 0.25
       ? {
-          text: "Giảm tốc độ tăng cân xuống 0,25%/tuần để lên ít mỡ hơn.",
+          text: t("Hạ tốc độ tăng cân xuống 0,25%/tuần để bớt lên mỡ."),
           metric: "weight",
           ...goals,
         }
       : {
-          text: 'Cân đang lên chậm nhất rồi mà vẫn tăng mỡ: cân nhắc chọn "Thể trạng đẹp" (ăn ở mức giữ cân, tập như tăng cân).',
+          text: t(
+            "Đã tăng cân ở mức chậm nhất mà vẫn lên mỡ: thử chọn “{goal}” (ăn mức giữ cân, tập như khi tăng cân).",
+            { goal: t("Thể trạng đẹp") },
+          ),
           metric: "weight",
           ...goals,
         };
   if (v.kind === "muscle_risk")
     return {
-      text: "Ăn đủ đạm mỗi ngày và giảm cân chậm lại để giữ cơ.",
+      text: t("Ăn đủ đạm mỗi ngày và giảm cân chậm lại để giữ cơ."),
       metric: "protein",
       ...goals,
     };
   if (c.sessions.mark === "low")
     return {
-      text: `Tập đủ buổi: tuần qua mới tập ${c.sessions.done}/${c.sessions.planned} ngày.`,
+      text: t("Tập đủ buổi: tuần qua mới tập {done}/{planned} ngày.", {
+        done: c.sessions.done,
+        planned: c.sessions.planned,
+      }),
       metric: "training",
     };
   if (c.kcal.mark === "low" && c.kcal.avg !== null && c.kcal.target !== null)
     return {
-      text: `Ăn đủ calo: tuần qua trung bình ${c.kcal.avg} / ${c.kcal.target} kcal mỗi ngày (hoặc bạn ghi thiếu món).`,
+      text: t(
+        "Ăn đủ calo: tuần qua trung bình {avg} / {target} kcal mỗi ngày (hoặc bạn ghi thiếu món).",
+        { avg: numberVi(c.kcal.avg), target: numberVi(c.kcal.target) },
+      ),
       metric: "kcal",
     };
   if (c.kcal.mark === "high" && c.kcal.avg !== null && c.kcal.target !== null)
     return {
-      text: `Bớt ăn dư: tuần qua trung bình ${c.kcal.avg} / ${c.kcal.target} kcal mỗi ngày.`,
+      text: t("Bớt ăn dư: tuần qua trung bình {avg} / {target} kcal mỗi ngày.", {
+        avg: numberVi(c.kcal.avg),
+        target: numberVi(c.kcal.target),
+      }),
       metric: "kcal",
     };
   if (c.protein.mark === "low" && c.protein.avg !== null && c.protein.target !== null)
     return {
-      text: `Ăn thêm đạm: tuần qua trung bình ${c.protein.avg} / ${c.protein.target} g mỗi ngày.`,
+      text: t("Ăn thêm đạm: tuần qua trung bình {avg} / {target} g mỗi ngày.", {
+        avg: numberVi(c.protein.avg),
+        target: numberVi(c.protein.target),
+      }),
       metric: "protein",
     };
   if (c.sleep.mark === "low" && c.sleep.avgMinutes !== null)
     return {
-      text: `Ngủ đủ 7 tiếng: tuần qua trung bình ${hoursVi(c.sleep.avgMinutes)} mỗi đêm. Ngủ ít làm lên cơ chậm hơn.`,
+      text: t("Ngủ đủ 7 tiếng: tuần qua trung bình {hours} mỗi đêm. Ngủ ít làm lên cơ chậm hơn.", {
+        hours: hoursVi(c.sleep.avgMinutes),
+      }),
       metric: "sleep",
     };
   if (v.kind === "gain_unknown" || (v.waistChange === null && v.kind !== "unclear"))
     return {
-      text: "Đo vòng eo và bắp tay mỗi tuần để Forge biết bạn lên cơ hay lên mỡ.",
+      text: t("Đo vòng eo và bắp tay mỗi tuần để Forge biết bạn lên cơ hay lên mỡ."),
       metric: "waist",
       to: "/so-do",
-      label: "Nhập số đo",
+      label: t("Nhập số đo"),
     };
   if (v.kind === "unclear")
     return {
-      text: "Cân mỗi sáng trước khi ăn. Sau khoảng 3 tuần cân đều, Forge sẽ nói được bạn đang lên cơ hay lên mỡ.",
+      text: t(
+        "Cân mỗi sáng trước khi ăn. Cân đều khoảng 3 tuần là Forge biết bạn đang lên cơ hay lên mỡ.",
+      ),
       metric: "weight",
     };
   if (v.kind === "not_gaining" || v.kind === "not_losing")
     return {
-      text: "Cứ ăn đúng chỉ tiêu và cân đều mỗi sáng: Forge tự chỉnh calo ở lần kiểm tra tới.",
+      text: t("Cứ ăn đúng chỉ tiêu và cân đều mỗi sáng, thứ Hai tới Forge sẽ xem lại calo."),
       metric: "weight",
     };
-  return { text: "Giữ nguyên như tuần này.", metric: "keep" };
+  return { text: t("Giữ nguyên như tuần này."), metric: "keep" };
 }
 
 const kg = (x: number) => `${formatSigned(x)} kg`;
+/** A lift's name as the verdict lists it (Vietnamese), in the current language when the catalog has it. */
+const liftName = (vi: string) => {
+  const ex = EXERCISES.find((e) => e.nameVi === vi);
+  return exName(ex && { nameVi: vi, nameEn: ex.nameEn }, vi);
+};
 
 type Row = { metric: keyof typeof FIGURE; label: string; figure: string; note?: string };
 
@@ -149,35 +177,43 @@ export function WeekSummary({
   hidden: boolean;
 }) {
   const navigate = useNavigate();
+  const [why, setWhy] = useState(false);
   const action = nextAction(v, check, rate);
+  const names = (list: string[]) => new Intl.ListFormat(locale()).format(list.map(liftName));
   const rows = [
     v.weightChange !== null &&
       !hidden && {
         metric: "weight",
-        label: "Cân nặng trung bình",
+        label: t("Cân nặng trung bình"),
         figure: kg(v.weightChange),
-        ...(v.expectedChange !== 0 && { note: `(mục tiêu khoảng ${kg(v.expectedChange)})` }),
+        ...(v.expectedChange !== 0 && {
+          note: t("(mục tiêu khoảng {kg})", { kg: kg(v.expectedChange) }),
+        }),
       },
     v.waistChange !== null &&
-      !hidden && { metric: "waist", label: "Vòng eo", figure: `${formatSigned(v.waistChange)} cm` },
+      !hidden && {
+        metric: "waist",
+        label: t("Vòng eo"),
+        figure: `${formatSigned(v.waistChange)} cm`,
+      },
     v.liftsUp.length > 0 && {
       metric: "training",
-      label: "Sức nâng tăng",
-      figure: v.liftsUp.join(", "),
+      label: t("Sức nâng tăng"),
+      figure: names(v.liftsUp),
     },
     v.liftsDown.length > 0 && {
       metric: "training",
-      label: "Sức nâng giảm",
-      figure: v.liftsDown.join(", "),
+      label: t("Sức nâng giảm"),
+      figure: names(v.liftsDown),
     },
   ].filter((x): x is Row => typeof x === "object");
   return (
-    <Section id="tien-do-tuan-cua-ban" title="Tuần của bạn">
+    <Section id="tien-do-tuan-cua-ban" title={t("Tuần của bạn")}>
       <div className="mx-[var(--margin)] rounded-3xl bg-card p-4">
-        <p className="t-title3 text-text">{HEADLINE[v.kind]}</p>
+        <p className="t-title3 text-text">{t(HEADLINE[v.kind])}</p>
         {rows.length > 0 && (
           <>
-            <p className="mt-3 t-foot text-text-2">4 tuần qua</p>
+            <p className="mt-3 t-foot text-text-2">{t("4 tuần qua")}</p>
             <ul className="divide-y divide-separator">
               {rows.map((r) => (
                 <li key={r.label} className="flex items-start gap-3 py-2.5">
@@ -205,15 +241,12 @@ export function WeekSummary({
           </>
         )}
         <div className="mt-3 border-t border-separator pt-3">
-          <p className="t-foot text-text-2">Việc nên làm tuần tới</p>
+          <p className="t-foot text-text-2">{t("Việc nên làm tuần tới")}</p>
           <p className="mt-1.5 flex items-start gap-3 t-body text-text">
             <Glyph metric={action.metric} />
             <span className="min-w-0 flex-1">{action.text}</span>
           </p>
         </div>
-        <p className="mt-3 t-foot text-text-2">
-          Đây là ước đoán từ cân, thước dây và sức nâng, không phải đo mỡ cơ thể.
-        </p>
       </div>
       {action.to && (
         <ActionRow
@@ -227,6 +260,10 @@ export function WeekSummary({
           {action.label}
         </ActionRow>
       )}
+      <LinkRow className="mt-3" onClick={() => setWhy(true)}>
+        {t("Cách Forge đoán lên cơ hay lên mỡ")}
+      </LinkRow>
+      {why && <WhySheet reasons={[]} topics={["edu.body.verdict"]} onClose={() => setWhy(false)} />}
     </Section>
   );
 }

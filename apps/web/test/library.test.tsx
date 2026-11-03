@@ -1,8 +1,9 @@
-import { explainTopic, TOPIC_CARDS } from "@forge/content";
+import { CARDS, explainTopic, TOPIC_CARDS } from "@forge/content";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { WhySheet } from "../src/components/WhySheet.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { setLangForTest } from "../src/lib/i18n.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -65,13 +66,13 @@ it("sorts every card into five topics, and opens one from each list", async () =
   expect(within(sheet).getByText(today.titleVi)).toBeInTheDocument();
   fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  // Every card is in exactly one topic: the counts add up to all 109.
+  // Every card is in exactly one topic: the counts add up to all of them.
   const counts = tiles.map((a) => Number(a.textContent?.match(/(\d+) thẻ$/)?.[1]));
-  expect(counts.reduce((a, b) => a + b, 0)).toBe(109);
+  expect(counts.reduce((a, b) => a + b, 0)).toBe(CARDS.length + TOPIC_CARDS.length);
 
   fireEvent.click(within(grid).getByRole("link", { name: /^Dinh dưỡng/ }));
   expect(await screen.findByRole("heading", { level: 1, name: "Dinh dưỡng" })).toBeInTheDocument();
-  const rules = screen.getByRole("region", { name: "Forge làm thế nào" });
+  const rules = screen.getByRole("region", { name: "Cách Forge làm" });
   for (const b of within(rules).getAllByRole("button")) {
     expect(b.className).toContain("min-h-11");
     // Each rule row is led by the topic's glyph, in the topic's hue.
@@ -140,12 +141,12 @@ it("shows read-more topics under a rule card", () => {
   expect(within(sheet).getByText("Forge chỉ nhắc khi cần").closest("details")).toHaveAttribute(
     "open",
   );
-  expect(within(sheet).queryByText(/Không có điều chỉnh đặc biệt nào/)).not.toBeInTheDocument();
+  expect(within(sheet).queryByText(/Không có gì thay đổi/)).not.toBeInTheDocument();
   second.unmount();
 
   render(<WhySheet reasons={[]} onClose={() => {}} />);
   sheet = screen.getByRole("dialog", { name: "Tìm hiểu thêm" });
-  expect(within(sheet).getByText(/Không có điều chỉnh đặc biệt nào/)).toBeInTheDocument();
+  expect(within(sheet).getByText(/Không có gì thay đổi/)).toBeInTheDocument();
   expect(within(sheet).queryByRole("heading", { name: "Đọc thêm" })).not.toBeInTheDocument();
 });
 
@@ -186,4 +187,114 @@ it("keeps the settings gear off a pushed topic page, and on the root tab", async
   renderAt("/thu-vien");
   expect(await screen.findByRole("link", { name: "Cài đặt" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Quay lại" })).toBeNull();
+});
+
+const MARKS = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+/** MARKS without à á è é ì í ò ó ù ú, which author names carry too (Morán-Navarro, Bélanger-Gravel). */
+const VI_ONLY = /[ăâđêôơưạảãầấậẩẫằắặẳẵẹẻẽềếệểễịỉĩọỏõồốộổỗờớợởỡụủũừứựửữỳýỵỷỹ]/i;
+
+/**
+ * No Vietnamese left in an open sheet: none at all in its own words, and none but an author's
+ * accented name in its source lists (citation and evidence lines).
+ */
+function expectEnglishSheet(sheet: HTMLElement) {
+  const block = sheet.querySelector(".k-block")?.cloneNode(true) as HTMLElement;
+  const lists = [...block.querySelectorAll("ul")].map((ul) => {
+    ul.remove();
+    return ul.textContent ?? "";
+  });
+  expect(block.textContent).not.toMatch(MARKS);
+  for (const list of lists) expect(list).not.toMatch(VI_ONLY);
+}
+
+it("speaks English in the library and the explanation sheet", async () => {
+  setLangForTest("en");
+  try {
+    signIn();
+    mockFetch({ "/api/me": [200, { user: OWNER }] });
+    renderAt("/thu-vien");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Knowledge library" }),
+    ).toBeInTheDocument();
+    const grid = screen.getByRole("list", { name: "Topics" });
+    expect(within(grid).getByRole("link", { name: /^Nutrition/ })).toHaveTextContent(
+      "Calories, protein and daily targets.",
+    );
+    expect(grid.textContent).toMatch(/\d+ cards/);
+    const featured = screen.getByRole("region", { name: "Today's read" });
+    const today = TOPIC_CARDS[Math.floor(Date.now() / 86_400_000) % TOPIC_CARDS.length]!;
+    expect(within(featured).getByText(today.titleEn ?? "")).toBeInTheDocument();
+    // The topic list, the featured card and the sheet are the library's own; the tab bar is not.
+    for (const el of [grid, featured]) expect(el.textContent).not.toMatch(MARKS);
+    fireEvent.click(within(featured).getByRole("button", { name: "Read on" }));
+    let sheet = await screen.findByRole("dialog", { name: "Learn more" });
+    expectEnglishSheet(sheet);
+    fireEvent.click(within(sheet).getAllByRole("button")[0] as HTMLElement);
+    cleanup();
+
+    renderAt("/thu-vien?chuDe=thoi-quen");
+    expect(await screen.findByRole("heading", { level: 1, name: "Habits" })).toBeInTheDocument();
+    const reading = await screen.findByRole("region", { name: "Read more" });
+    fireEvent.click(within(reading).getByRole("button", { name: "How long a habit takes" }));
+    sheet = await screen.findByRole("dialog", { name: "Learn more" });
+    expect(within(sheet).getByText("How long a habit takes")).toBeInTheDocument();
+    expectEnglishSheet(sheet);
+    cleanup();
+
+    // A rule card fills its English sentences with English params, its citations and evidence too.
+    render(
+      <WhySheet
+        reasons={[{ ruleId: "checkin.calibrating", params: { readyFrom: "2026-11-23" } }]}
+        onClose={() => {}}
+      />,
+    );
+    sheet = screen.getByRole("dialog", { name: "Learn more" });
+    expect(within(sheet).getByText("See details").tagName).toBe("SUMMARY");
+    expect(sheet.querySelector(".k-block")?.textContent).toMatch(/Nov 23/);
+    expectEnglishSheet(sheet);
+    cleanup();
+
+    // A rule for one lift names it in the singular, for two in the plural.
+    const bench = { ruleId: "rir.target", params: { rir: 2 } } as const;
+    render(
+      <WhySheet
+        reasons={[]}
+        labelled={[{ label: "Barbell Bench Press", reasons: [bench] }]}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByText("Exercise: Barbell Bench Press")).toBeInTheDocument();
+    cleanup();
+    render(
+      <WhySheet
+        reasons={[]}
+        labelled={[
+          { label: "Barbell Bench Press", reasons: [bench] },
+          { label: "Pull-Up", reasons: [bench] },
+        ]}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByText("Exercises: Barbell Bench Press, Pull-Up")).toBeInTheDocument();
+  } finally {
+    setLangForTest("vi");
+  }
+});
+
+it("gives every card and every citation with Vietnamese words an English line", () => {
+  for (const c of CARDS) {
+    for (const line of [c.titleEn, c.bodyEn]) expect(line, c.ruleId).toBeTruthy();
+    if (c.detailVi) expect(c.detailEn, c.ruleId).toBeTruthy();
+  }
+  for (const c of TOPIC_CARDS) {
+    expect(c.titleEn, c.topicId).toBeTruthy();
+    expect(c.bodyEn, c.topicId).toBeTruthy();
+    expect(`${c.titleEn} ${c.bodyEn}`, c.topicId).not.toMatch(MARKS);
+  }
+  // A citation with Vietnamese words needs its English; an author's accented name alone does not.
+  for (const s of [...CARDS, ...TOPIC_CARDS].flatMap((c) => c.sources))
+    if (VI_ONLY.test(s.citation)) {
+      expect(s.citationEn, s.citation).toBeTruthy();
+      expect(s.citationEn, s.citation).not.toMatch(VI_ONLY);
+    }
 });

@@ -5,7 +5,6 @@ import {
   bestOf,
   bestsFrom,
   type Exercise,
-  formatNumberVi as formatKg,
   isNewRecord,
   type Muscle,
   parseKg,
@@ -32,11 +31,14 @@ import { enqueue } from "../data/outbox.ts";
 import { getRecord, refreshRecords, storeRecords } from "../data/records.ts";
 import { statsQueryOptions } from "../data/stats.ts";
 import { unlockAudio } from "../lib/beep.ts";
+import { exName, locale, t } from "../lib/i18n.ts";
+import { numberVi } from "../lib/numbers.ts";
 import {
   doneCount,
   firstOpen,
   type ItemView,
   itemDone,
+  kgText,
   loadsAny,
   logOf,
   painAvoid,
@@ -74,13 +76,16 @@ import { WhySheet } from "./WhySheet.tsx";
 
 const PAIN_LOAD_FACTOR = 0.9; // "Giảm 10%"
 
+/** The library card with the whole story: new vs long-standing pain, and what Forge does. */
+const PAIN_TOPIC = "edu.safety.pain_report";
+
 /**
  * Room for the fixed 56pt bar: its height, the gap under it (the safe area, at least 8pt) and 16pt
  * of air. The page spacer under the content has this height; the root toasts sit above it.
  */
 export const BAR_SPACE = "calc(72px + max(8px, env(safe-area-inset-bottom)))";
 
-const HH_MM = new Intl.DateTimeFormat("vi-VN", {
+const HH_MM = new Intl.DateTimeFormat(locale(), {
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
@@ -88,8 +93,8 @@ const HH_MM = new Intl.DateTimeFormat("vi-VN", {
 });
 
 const parseReps = (text: string) => {
-  const t = text.trim();
-  return /^\d{1,3}$/.test(t) && Number(t) <= 100 ? Number(t) : null;
+  const v = text.trim();
+  return /^\d{1,3}$/.test(v) && Number(v) <= 100 ? Number(v) : null;
 };
 
 type Log = ActiveSession["logs"][number];
@@ -273,6 +278,8 @@ export function SessionPlayer({
   const [sheet, setSheet] = useState<"swap" | "pain" | "finish" | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [why, setWhy] = useState<Reason[] | null>(null);
+  // The pain sheet's library card, open over it.
+  const [learnPain, setLearnPain] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [celebration, setCelebration] = useState<string | null>(null);
@@ -313,11 +320,11 @@ export function SessionPlayer({
   const fresh = openLog
     ? {
         key: formKey,
-        kg: openLog.loadKg === null ? "" : formatKg(openLog.loadKg),
+        kg: openLog.loadKg === null ? "" : kgText(openLog.loadKg),
         reps: String(openLog.reps),
         rir: openLog.rir,
       }
-    : { key: formKey, kg: suggested === null ? "" : formatKg(suggested), reps: "", rir: null };
+    : { key: formKey, kg: suggested === null ? "" : kgText(suggested), reps: "", rir: null };
   const [form, setForm] = useState<SetForm & { key: string | null }>(fresh);
   const f = form.key === formKey ? form : fresh;
   if (form.key !== formKey) setForm(f);
@@ -340,7 +347,7 @@ export function SessionPlayer({
   function update(
     change: (cur: ActiveSession) => ActiveSession | null | Promise<ActiveSession | null>,
     write: (next: ActiveSession) => Promise<void>,
-    failText = "Không lưu được. Thử lại.",
+    failText = t("Không lưu được. Thử lại."),
   ): Promise<boolean> {
     let saved = false;
     queue.current = queue.current.then(async () => {
@@ -455,10 +462,11 @@ export function SessionPlayer({
         };
       },
       (next) => (op ? queued(op)(next) : Promise.resolve()),
-      "Không lưu được hiệp. Thử lại.",
+      t("Không lưu được hiệp. Thử lại."),
     );
     // Only for a set that was saved.
-    if (saved && celebrate) setCelebration(`Kỷ lục mới: ${recordLine(celebrate)}`);
+    if (saved && celebrate)
+      setCelebration(t("Kỷ lục mới: {line}", { line: recordLine(celebrate) }));
     return saved;
   }
 
@@ -490,17 +498,17 @@ export function SessionPlayer({
         viewOf(cur, e).exerciseId === s.exerciseId &&
         e.sets.some((_, i) => !logOf(cur, e.itemKey, i)),
     );
-    if (!item) return "Bài này đã ghi đủ hiệp.";
+    if (!item) return t("Bài này đã ghi đủ hiệp.");
     const kind = viewOf(cur, item).kind;
-    if (kind === "external" && s.loadKg === null) return "Bài này cần số ký của tạ.";
-    if (kind === "external" && s.rir === null) return "Chọn còn làm thêm được mấy lần.";
+    if (kind === "external" && s.loadKg === null) return t("Bài này cần số ký của tạ.");
+    if (kind === "external" && s.rir === null) return t("Chọn số lần còn làm thêm được.");
     const index = item.sets.findIndex((_, i) => !logOf(cur, item.itemKey, i));
     const saved = await logSet(
       { itemKey: item.itemKey, index },
       { kg: s.loadKg, reps: s.reps, rir: s.rir },
       null,
     );
-    return saved ? null : "Không lưu được hiệp. Thử lại.";
+    return saved ? null : t("Không lưu được hiệp. Thử lại.");
   }
 
   /** What Hỏi Forge reads of the session: per exercise, the sets done and the next one. */
@@ -565,7 +573,7 @@ export function SessionPlayer({
         };
       },
       (next) => (op ? queued(op)(next) : Promise.resolve()),
-      "Không lưu được thay đổi. Thử lại.",
+      t("Không lưu được thay đổi. Thử lại."),
     );
     setBusy(false);
     if (saved) afterSave();
@@ -574,7 +582,7 @@ export function SessionPlayer({
   async function onDelete() {
     if (!openLog || !openView) return;
     const removed = openLog;
-    const name = openView.ex?.nameVi ?? openView.exerciseId;
+    const name = exName(openView.ex, openView.exerciseId);
     const saved = await update(
       async (cur) => {
         const logs = cur.logs.filter((l) => l.id !== removed.id);
@@ -586,13 +594,13 @@ export function SessionPlayer({
         setId: removed.id,
         at: new Date().toISOString(),
       }),
-      "Không xoá được hiệp. Thử lại.",
+      t("Không xoá được hiệp. Thử lại."),
     );
     if (!saved) return;
     afterSave();
     const { itemKey: _, ...sent } = removed;
     setNote({
-      text: `Đã xoá hiệp ${removed.setIndex + 1} – ${name}.`,
+      text: t("Đã xoá hiệp {n} – {name}.", { n: removed.setIndex + 1, name }),
       // The same set.log again (same id and time): the server inserts it back.
       undo: () =>
         update(
@@ -701,7 +709,7 @@ export function SessionPlayer({
     if (!key || reduceTo === null || reduceFrom === null || !canReduce) return;
     const to = reduceTo;
     setSheet(null);
-    setForm({ ...f, kg: formatKg(to) });
+    setForm({ ...f, kg: kgText(to) });
     await update(
       (cur) => ({
         ...cur,
@@ -784,10 +792,10 @@ export function SessionPlayer({
   const reduceNote = canReduce
     ? null
     : openView?.kind !== "external"
-      ? "Bài này không mang tạ, hãy bấm Đổi bài."
+      ? t("Bài này không có tạ để giảm, bấm Đổi bài nhé.")
       : reduceFrom === null
-        ? "Chưa có mức tạ để giảm. Nhập mức tạ hoặc bấm Đổi bài."
-        : "Đã ở mức tạ nhẹ nhất của bài này, hãy bấm Đổi bài.";
+        ? t("Chưa có mức tạ để giảm. Nhập số ký hoặc bấm Đổi bài.")
+        : t("Đã ở mức tạ nhẹ nhất, bấm Đổi bài nhé.");
   const left = unloggedCount(a);
   const sum = totals(a);
   const shownRecords = records ?? a.newRecords ?? [];
@@ -826,8 +834,13 @@ export function SessionPlayer({
           onSwap={() => setSheet("swap")}
           onSkip={onSkip}
           onReduce={onReduce}
+          onLearn={() => setLearnPain(true)}
           onClose={() => setSheet(null)}
         />
+      )}
+      {/* A sibling of the pain sheet, not inside it, so it sits against the viewport, above it. */}
+      {sheet === "pain" && learnPain && (
+        <WhySheet reasons={[]} topics={[PAIN_TOPIC]} onClose={() => setLearnPain(false)} />
       )}
       {confirmEnd && (
         // Asked before the finish questions, so a stray tap never ends the session.
@@ -836,20 +849,26 @@ export function SessionPlayer({
           onBackdropClick={() => setConfirmEnd(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="Kết thúc buổi tập"
+          aria-label={t("Kết thúc buổi tập")}
         >
           <ActionsGroup>
             <ActionsLabel>
               {left === 0
-                ? "Lưu buổi tập hôm nay?"
+                ? t("Lưu buổi tập hôm nay?")
                 : // Named, so a ticked exercise still missing its numbers is plain: "7/7 bài xong"
                   // counts ticks, this counts the numbers Forge needs for the next loads.
-                  `Còn ${left} hiệp chưa ghi số: ${unloggedByItem(a)
-                    .map(
-                      ({ item, count }) =>
-                        `${exerciseById(item.exerciseId)?.nameVi ?? item.exerciseId} (${count})`,
-                    )
-                    .join(", ")}. Ghi số để Forge chọn tạ buổi sau cho đúng.`}
+                  t(
+                    "Còn {n} hiệp chưa ghi số: {list}. Ghi đủ để Forge chọn tạ buổi sau cho đúng.",
+                    {
+                      n: left,
+                      list: unloggedByItem(a)
+                        .map(
+                          ({ item, count }) =>
+                            `${exName(exerciseById(item.exerciseId), item.exerciseId)} (${count})`,
+                        )
+                        .join(", "),
+                    },
+                  )}
             </ActionsLabel>
             <ActionsButton
               bold
@@ -858,11 +877,11 @@ export function SessionPlayer({
                 setSheet("finish");
               }}
             >
-              Kết thúc và lưu
+              {t("Kết thúc và lưu")}
             </ActionsButton>
           </ActionsGroup>
           <ActionsGroup>
-            <ActionsButton onClick={() => setConfirmEnd(false)}>Tập tiếp</ActionsButton>
+            <ActionsButton onClick={() => setConfirmEnd(false)}>{t("Tập tiếp")}</ActionsButton>
           </ActionsGroup>
         </Actions>
       )}
@@ -880,7 +899,7 @@ export function SessionPlayer({
           {error}
         </p>
       )}
-      {live && left === 0 && <p className="text-center">Đã xong mọi hiệp.</p>}
+      {live && left === 0 && <p className="text-center">{t("Xong hết các hiệp rồi.")}</p>}
     </Block>
   );
   // Room for the fixed bar, so nothing on the page ends up under it.
@@ -894,7 +913,7 @@ export function SessionPlayer({
             transparent
             title={
               <span aria-hidden="true" className="block max-w-[46vw] truncate">
-                {viewView.ex?.nameVi ?? viewView.exerciseId}
+                {exName(viewView.ex, viewView.exerciseId)}
               </span>
             }
             left={<BackLink fallback={() => onBai(undefined, true)} />}
@@ -902,10 +921,10 @@ export function SessionPlayer({
               live && (
                 <GlassGroup>
                   {chat}
-                  <GlassButton aria-label="Đổi bài" onClick={() => setSheet("swap")}>
+                  <GlassButton aria-label={t("Đổi bài")} onClick={() => setSheet("swap")}>
                     <SwapIcon />
                   </GlassButton>
-                  <GlassButton aria-label="Báo đau" onClick={() => setSheet("pain")}>
+                  <GlassButton aria-label={t("Báo đau")} onClick={() => setSheet("pain")}>
                     <BandaidsIcon />
                   </GlassButton>
                 </GlassGroup>
@@ -944,7 +963,7 @@ export function SessionPlayer({
           {/* Transparent, as TabPage's bar: its inline title fades in under the scroll edge. */}
           <Navbar
             transparent
-            title={<span aria-hidden="true">{a.plan.nameVi}</span>}
+            title={<span aria-hidden="true">{t(a.plan.nameVi)}</span>}
             left={<BackLink />}
             right={
               live && (
@@ -954,11 +973,11 @@ export function SessionPlayer({
                       asks first, so a stray tap never ends the session. */}
                   <button
                     type="button"
-                    aria-label="Kết thúc buổi"
+                    aria-label={t("Kết thúc buổi")}
                     className="glass press-sink flex h-11 items-center rounded-full px-4 t-head text-ink"
                     onClick={() => setConfirmEnd(true)}
                   >
-                    Kết thúc
+                    {t("Kết thúc")}
                   </button>
                 </div>
               )
@@ -967,19 +986,34 @@ export function SessionPlayer({
           />
           <SessionHero plan={a.plan} />
           <div className="px-[calc(var(--margin)+4px)] pt-3 t-sub text-text-2">
-            <h1 className="t-large text-text">{a.plan.nameVi}</h1>
-            <p className="mt-1">{`${doneCount(a)}/${a.plan.exercises.length} bài xong · ${minutes} phút`}</p>
+            <h1 className="t-large text-text">{t(a.plan.nameVi)}</h1>
+            <p className="mt-1">
+              {t("{done}/{total} bài xong · {min} phút", {
+                done: doneCount(a),
+                total: a.plan.exercises.length,
+                min: minutes,
+              })}
+            </p>
             {a.finishedAt && (
-              <p>{`${a.status === "abandoned" ? "Đã dừng" : "Đã kết thúc"} lúc ${HH_MM.format(Date.parse(a.finishedAt))}`}</p>
+              <p>
+                {t(a.status === "abandoned" ? "Đã dừng lúc {time}" : "Đã kết thúc lúc {time}", {
+                  time: HH_MM.format(Date.parse(a.finishedAt)),
+                })}
+              </p>
             )}
             {!live && (
-              <p>{`${sum.sets} hiệp · tổng ${formatKg(Math.round(sum.volumeKg))} kg đã nâng`}</p>
+              <p>
+                {t("{n} hiệp · đã nâng tổng {kg} kg", {
+                  n: sum.sets,
+                  kg: numberVi(Math.round(sum.volumeKg)),
+                })}
+              </p>
             )}
-            {!live && !editable && <p>Buổi đã qua ngày nên chỉ xem được, không sửa được.</p>}
+            {!live && !editable && <p>{t("Buổi đã qua ngày, chỉ xem được.")}</p>}
           </div>
           {!live && shownRecords.length > 0 && (
             <section className="px-[calc(var(--margin)+16px)] pt-4">
-              <h2 className="t-head">Kỷ lục buổi này</h2>
+              <h2 className="t-head">{t("Kỷ lục buổi này")}</h2>
               <ul className="mt-1 list-disc space-y-1 pl-5">
                 {shownRecords.map((r) => (
                   <li key={r.exerciseId}>{recordLine(r)}</li>
@@ -989,8 +1023,8 @@ export function SessionPlayer({
           )}
           <Section
             id="bai-tap-title"
-            title="Bài tập"
-            footer="Bấm vào một bài để xem cách làm và ghi hiệp."
+            title={t("Bài tập")}
+            footer={t("Bấm vào một bài để xem cách làm và ghi hiệp.")}
           >
             <ul className="mx-[var(--margin)] space-y-3">
               {a.plan.exercises.map((item) => (
@@ -1054,9 +1088,12 @@ function useNow(on: boolean) {
 function plannedLine(a: ActiveSession, view: ItemView): string {
   const { item } = view;
   const [lo, hi] = view.setAt(0).targetReps;
-  const parts = [`${item.sets.length} hiệp`, `${lo === hi ? lo : `${lo}–${hi}`} lần`];
+  const parts = [
+    t("{n} hiệp", { n: item.sets.length }),
+    lo === hi ? t("{n} lần", { n: lo }) : t("{lo}–{hi} lần", { lo, hi }),
+  ];
   const kg = a.nextLoads[setKey(item.itemKey, 0)]?.loadKg ?? view.setAt(0).loadKg;
-  if (view.kind === "external" && kg !== null) parts.push(`${formatKg(kg)} kg`);
+  if (view.kind === "external" && kg !== null) parts.push(`${kgText(kg)} kg`);
   return parts.join(" · ");
 }
 
@@ -1078,7 +1115,7 @@ function ExerciseRow({
   onTick: () => void;
 }) {
   const view = viewOf(a, item);
-  const name = view.ex?.nameVi ?? view.exerciseId;
+  const name = exName(view.ex, view.exerciseId);
   const done = itemDone(a, item);
   const logged = item.sets.filter((_, i) => logOf(a, item.itemKey, i)).length;
   // The tick sits on the photo's corner, as Fitness+ sets its badges: a disc that reads on any photo.
@@ -1095,7 +1132,7 @@ function ExerciseRow({
     <li className="relative">
       <button
         type="button"
-        aria-label={`Mở bài ${name}`}
+        aria-label={t("Mở bài {name}", { name })}
         onClick={onOpen}
         className="press-dim flex w-full items-center gap-3 text-left"
       >
@@ -1103,7 +1140,7 @@ function ExerciseRow({
           <ExerciseCover exerciseId={view.exerciseId} className="block w-full rounded-2xl" />
           {!done && logged > 0 && (
             <span className="absolute right-2 bottom-2 rounded-full bg-black/60 px-2 py-0.5 t-foot font-semibold text-white num">
-              {`${logged}/${item.sets.length} hiệp`}
+              {t("{done}/{total} hiệp", { done: logged, total: item.sets.length })}
             </span>
           )}
         </span>
@@ -1112,7 +1149,7 @@ function ExerciseRow({
           <span className="mt-0.5 block t-sub text-text-2 num">{plannedLine(a, view)}</span>
           {!done && loadsAny(view.ex, avoid) && (
             <span className="mt-0.5 block t-sub text-text-2">
-              Cùng nhóm cơ với chỗ đau mới, nên bỏ qua
+              {t("Dùng nhóm cơ đang đau, nên bỏ qua")}
             </span>
           )}
         </span>
@@ -1122,7 +1159,7 @@ function ExerciseRow({
         <button
           type="button"
           aria-pressed={done}
-          aria-label={`Xong bài – ${name}`}
+          aria-label={t("Xong bài – {name}", { name })}
           onClick={onTick}
           className="press-sink absolute top-0 left-0 flex size-11 items-center justify-center"
         >
@@ -1161,7 +1198,7 @@ function TextRows({ lines, numbered = false }: { lines: string[]; numbered?: boo
       {lines.map((line, i) => (
         <li key={line} className="flex gap-3 px-4 py-3 [&+&]:border-t [&+&]:border-separator">
           {numbered && <span className="w-4 shrink-0 t-sub text-text-2 num">{i + 1}</span>}
-          <span className="min-w-0 flex-1 t-body">{line}</span>
+          <span className="min-w-0 flex-1 t-body">{t(line)}</span>
         </li>
       ))}
     </ul>
@@ -1199,12 +1236,12 @@ function ExercisePage({
   onPick: (ref: SetRef | null) => void;
   onWhy: (reasons: Reason[]) => void;
 }) {
-  const name = view.ex?.nameVi ?? view.exerciseId;
+  const name = exName(view.ex, view.exerciseId);
   const guide = guideFor(view.exerciseId);
   const key = open ? setKey(open.itemKey, open.index) : null;
   const section = (id: string, title: string, lines: string[], numbered = false) =>
     lines.length > 0 && (
-      <Section id={id} title={title} list>
+      <Section id={id} title={t(title)} list>
         <TextRows lines={lines} numbered={numbered} />
       </Section>
     );
@@ -1226,7 +1263,7 @@ function ExercisePage({
         <ExerciseVideo exerciseId={view.exerciseId} />
       </div>
       {section("cach-lam-title", "Cách làm", view.ex?.cuesVi ?? [], true)}
-      <Section id="hiep-title" title="Hiệp" list>
+      <Section id="hiep-title" title={t("Hiệp")} list>
         <ul className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
           {item.sets.map((_, i) => {
             const k = setKey(item.itemKey, i);
@@ -1268,10 +1305,10 @@ function ExercisePage({
       </Section>
       <LinkRow
         className="mt-6"
-        aria-label={`Cách Forge xếp bài ${name}`}
+        aria-label={t("Cách Forge xếp bài {name}", { name })}
         onClick={() => onWhy(view.swappedFrom === null ? item.reasons : swapReasons(view))}
       >
-        Cách Forge xếp bài này
+        {t("Cách Forge xếp bài này")}
       </LinkRow>
       {guide && (
         <>
@@ -1281,7 +1318,7 @@ function ExercisePage({
           {section("an-toan-title", "An toàn", [guide.safetyVi])}
         </>
       )}
-      <p className="px-[calc(var(--margin)+16px)] pt-6 t-foot text-text-2">{GUIDE_FOOTER_VI}</p>
+      <p className="px-[calc(var(--margin)+16px)] pt-6 t-foot text-text-2">{t(GUIDE_FOOTER_VI)}</p>
     </>
   );
 }
@@ -1304,11 +1341,11 @@ function ReopenButton({ onReopen }: { onReopen: () => Promise<void> }) {
           }
         }}
       >
-        Mở lại buổi
+        {t("Mở lại buổi")}
       </Button>
       {status === "error" && (
         <p role="alert" className="text-center">
-          Không mở lại được. Có thể đang có một buổi khác chưa kết thúc.
+          {t("Không mở lại được. Có thể bạn đang có buổi khác chưa kết thúc.")}
         </p>
       )}
     </>

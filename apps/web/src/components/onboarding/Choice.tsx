@@ -1,4 +1,5 @@
 import { List, ListItem } from "konsta/react";
+import { t } from "../../lib/i18n.ts";
 import { CheckIcon } from "../icons.tsx";
 import { SHEET_LIST, useInSheet } from "../ModalSheet.tsx";
 
@@ -13,7 +14,9 @@ type Props<T extends string | number> = {
 /**
  * A radio group named by its legend, so every question keeps its own "Có"/"Không" apart. As an
  * iOS selection list: the whole row is the label, the radio itself is visually hidden, and the
- * picked row carries a tint checkmark on the right.
+ * picked row carries a tint checkmark on the right. The legend and labels are written in
+ * Vietnamese and go through t() here, so every caller's options follow the language; a line the
+ * caller already translated passes through unchanged.
  */
 export function Choice<T extends string | number>({
   legend,
@@ -25,7 +28,7 @@ export function Choice<T extends string | number>({
   const inSheet = useInSheet();
   return (
     <fieldset>
-      <legend className="px-[calc(var(--margin)+16px)] pt-8 t-head text-text-2">{legend}</legend>
+      <legend className="px-[calc(var(--margin)+16px)] pt-8 t-head text-text-2">{t(legend)}</legend>
       <List strong inset dividers className="mt-2 mb-0!" colors={inSheet ? SHEET_LIST : undefined}>
         {options.map(([v, label]) => (
           <ListItem
@@ -35,7 +38,7 @@ export function Choice<T extends string | number>({
             // margin even for an sr-only input, pushing the labels in past other lists' text.
             title={
               <>
-                {label}
+                {t(label)}
                 <input
                   type="radio"
                   className="sr-only"

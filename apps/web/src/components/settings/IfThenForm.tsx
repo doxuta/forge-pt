@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Block, List } from "konsta/react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { failureText, putJson } from "../../lib/api.ts";
+import { t } from "../../lib/i18n.ts";
 import { type IfThen, type IfThenPlans, plansQueryOptions } from "../IfThenCard.tsx";
 import { CheckIcon } from "../icons.tsx";
 import { TabPage } from "../TabPage.tsx";
@@ -13,6 +14,8 @@ type Status = "idle" | "busy" | "saved" | { error: string };
 
 const EMPTY: Pair = { ifText: "", thenText: "" };
 const toPair = (p: IfThen | null): Pair => p ?? EMPTY;
+
+const TITLE = "Kế hoạch “nếu… thì…”";
 
 /** A blank pair clears the plan (null), a half-filled one is refused (undefined), else trimmed text. */
 function toPlan(p: Pair): IfThen | null | undefined {
@@ -33,20 +36,20 @@ export function IfThenForm({ titled = true }: { titled?: boolean }) {
   const body = data ? (
     <PlanFields saved={data} onSave={titled ? undefined : setSave} />
   ) : isError ? (
-    <Block>Không tải được kế hoạch. Cần mạng để đổi kế hoạch.</Block>
+    <Block>{t("Không tải được kế hoạch. Cần có mạng mới đổi được.")}</Block>
   ) : (
-    <Block role="status">Đang tải…</Block>
+    <Block role="status">{t("Đang tải…")}</Block>
   );
   if (!titled)
     return (
-      <TabPage title="Kế hoạch “nếu… thì…”" back save={save ?? undefined}>
-        <section id="ke-hoach" aria-label="Kế hoạch “nếu… thì…”">
+      <TabPage title={t(TITLE)} back save={save ?? undefined}>
+        <section id="ke-hoach" aria-label={t(TITLE)}>
           {body}
         </section>
       </TabPage>
     );
   return (
-    <Section id="ke-hoach-title" title="Kế hoạch “nếu… thì…”" list>
+    <Section id="ke-hoach-title" title={t(TITLE)} list>
       {body}
     </Section>
   );
@@ -87,7 +90,7 @@ function PlanFields({
         prominent
         type="submit"
         form="ke-hoach-form"
-        aria-label="Lưu kế hoạch"
+        aria-label={t("Lưu kế hoạch")}
         disabled={status === "busy"}
       >
         <CheckIcon />
@@ -99,7 +102,7 @@ function PlanFields({
     e.preventDefault();
     const body = { action: toPlan(action), coping: toPlan(coping) };
     if (body.action === undefined || body.coping === undefined) {
-      setStatus({ error: "Điền cả hai vế" });
+      setStatus({ error: t("Điền đủ cả hai ô.") });
       return;
     }
     setStatus("busy");
@@ -113,33 +116,35 @@ function PlanFields({
       void queryClient.invalidateQueries({ queryKey: ["plans"] });
       setStatus("saved");
     } catch (err) {
-      setStatus({ error: failureText(err, "Không lưu được.") });
+      setStatus({ error: failureText(err, t("Không lưu được.")) });
     }
   }
 
   return (
     <form id="ke-hoach-form" onSubmit={onSubmit}>
       <Pairs
-        legend="Kế hoạch chính"
+        legend={t("Kế hoạch chính")}
         id="action"
         value={action}
         onChange={edit(setAction)}
-        placeholders={["6:30 gửi xe xong", "vào tập ngay"]}
+        placeholders={[t("6:30 gửi xe xong"), t("vào tập ngay")]}
       />
       <Pairs
-        legend="Dự phòng"
+        legend={t("Dự phòng")}
         id="coping"
         value={coping}
         onChange={edit(setCoping)}
-        placeholders={["tối đó phải làm muộn", "sáng hôm sau tập buổi ngắn 25 phút"]}
+        placeholders={[t("tối đó phải làm muộn"), t("sáng hôm sau tập buổi ngắn 25 phút")]}
       />
       <Block className="mt-4">
         <p role="status" className="text-center">
-          {status === "saved" && "Đã lưu kế hoạch."}
+          {status === "saved" && t("Đã lưu kế hoạch.")}
           {typeof status === "object" && status.error}
         </p>
       </Block>
-      <LinkRow onClick={() => setWhyOpen(true)}>Tìm hiểu thêm về kế hoạch “nếu… thì…”</LinkRow>
+      <LinkRow onClick={() => setWhyOpen(true)}>
+        {t("Tìm hiểu thêm về kế hoạch “nếu… thì…”")}
+      </LinkRow>
       {whyOpen && (
         <WhySheet reasons={[{ ruleId: "habit.if_then" }]} onClose={() => setWhyOpen(false)} />
       )}
@@ -168,7 +173,7 @@ function Pairs({
       <List strong inset className="mt-2">
         <FieldRow
           id={`${id}-if`}
-          label="Nếu"
+          label={t("Nếu")}
           type="text"
           autoComplete="off"
           placeholder={placeholders[0]}
@@ -178,7 +183,7 @@ function Pairs({
         />
         <FieldRow
           id={`${id}-then`}
-          label="thì"
+          label={t("thì")}
           type="text"
           autoComplete="off"
           placeholder={placeholders[1]}
