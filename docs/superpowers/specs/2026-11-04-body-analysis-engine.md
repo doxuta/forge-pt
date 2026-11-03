@@ -702,8 +702,9 @@ export const FOCUS = {
   rampLookbackDays: 14,
   scanMaxAgeDays: 120,
   tapeMaxAgeDays: 35,
-  leanPbf: 15,
-  leanWhtr: 0.45,
+  // The tape gate of §5.3, not ENERGY.leanWhtr (0.5, the fat-high line of the progress verdict).
+  tapeGatePbf: 15,
+  tapeGateWhtr: 0.45,
   limbGapPct: 10,
   morningBeforeHour: 10,
 } as const;
@@ -1822,3 +1823,17 @@ Trước khi làm đợt nào: dùng worktree riêng (`using-git-worktrees`), v�
 3. **Nhịp tăng cân 0,5 %/tuần cho chủ dự án** (khoảng 0,28 kg/tuần; nghiên cứu gợi ý 0,35–0,5 % cho người mới, mỡ thấp). Nhịp 0,25 % đúng bằng chứng nhưng chậm tới mức khoảng 6 tuần mới phân biệt được với nhiễu. *Đề xuất: hiện nút, chủ dự án tự bấm.*
 4. **Ưu tiên ngay bây giờ: [ngực, tay sau, tay trước] theo lựa chọn của chủ dự án**, hay chờ đo cổ chân để Forge tự chọn. *Đề xuất: chọn ngay*. Chi phí chỉ là phút trống của buổi Đẩy và Kéo; không nhóm nào mất hiệp.
 5. **Bảng % mỡ khỏe mạnh cho người châu Á** trên thẻ InBody (§17.3 mục 7). *Đề xuất: giữ như hiện tại cho tới khi có bảng InBody cho người Việt.*
+6. **Vòng vai.** Chưa thêm vòng thứ 11. Có bốn lý do:
+   - Không tự đo được: thước phải vòng qua lưng, ngang chỗ nhô nhất của hai bắp vai, tay buông. Cả 10 vòng hiện có đều tự đo được, và `GIRTH.mdcCm` giả định hai lần tự đo.
+   - Không có mức tối đa của Butt cho vai, cũng không có ngưỡng sức khỏe nào.
+   - §6.1 không có tín hiệu nào dẫn tới `side_delts` hay `rear_delts`, nên con số chỉ để xem.
+   - Bản 3D lấy bề ngang vai từ chiều cao, ngực, bắp tay và nạc InBody, không đo trực tiếp.
+
+   Sẽ thêm khi chủ dự án có người đo giúp đều đặn, hoặc khi vai của bản 3D lệch rõ so với gương. Lúc đó cần:
+   - migration cho check của `body_measurements.site`;
+   - `GIRTH.shoulder`;
+   - lời, cách đo và tiếng Anh;
+   - một vòng mới cho bộ giải thước dây của 3D;
+   - một luật vai cho §6.1.
+
+**Đã chốt 2026-11-04.** Chủ dự án giao: "tự quyết hết đi". Mục 1–3 và 5 theo đề xuất. Mục 4 là Forge tự chọn, vì cổ chân đã đo (20 cm). Mục 6 như trên. Chủ dự án có quyền bác từng mục.
