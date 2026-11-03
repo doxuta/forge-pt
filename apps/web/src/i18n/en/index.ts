@@ -1,3 +1,4 @@
+import analysis from "./analysis.ts";
 import api from "./api.ts";
 import body3d from "./body3d.ts";
 import checkin from "./checkin.ts";
@@ -34,6 +35,7 @@ export const EN: Readonly<Record<string, string>> = {
   ...content,
   ...exercises,
   ...inbody,
+  ...analysis,
   ...body3d,
   // Fix catalogs: one file per change, so work done in parallel never clashes.
   ...foodDays,

@@ -65,7 +65,7 @@ const FOOD_DAYS = 14;
  * Each of `days` (by default the last FOOD_DAYS, newest first) that had a target, in that order;
  * today reads Hôm nay's own numbers.
  */
-async function foodDaysFor(
+export async function foodDaysFor(
   db: AppDeps["db"],
   userId: string,
   at: Date,
@@ -137,7 +137,12 @@ const round2 = (x: number) => Math.round(x * 100) / 100;
 type Db = AppDeps["db"];
 
 /** e1RM points of each main lift over the window, with the next session's first set; [] without a program. */
-async function liftsFor(db: Db, userId: string, now: Date, from: string): Promise<ProgressLift[]> {
+export async function liftsFor(
+  db: Db,
+  userId: string,
+  now: Date,
+  from: string,
+): Promise<ProgressLift[]> {
   let loaded: Awaited<ReturnType<typeof loadEngineInputs>>;
   try {
     loaded = await loadEngineInputs(db, userId, now);

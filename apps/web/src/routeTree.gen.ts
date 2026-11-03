@@ -15,6 +15,7 @@ import { Route as DangNhapRouteImport } from './routes/dang-nhap'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppCaiDatRouteImport } from './routes/_app.cai-dat'
 import { Route as AppInbodyRouteImport } from './routes/_app.inbody'
+import { Route as AppPhanTichRouteImport } from './routes/_app.phan-tich'
 import { Route as AppSoDoRouteImport } from './routes/_app.so-do'
 import { Route as AppThuNghiemRouteImport } from './routes/_app.thu-nghiem'
 import { Route as AppThuVienRouteImport } from './routes/_app.thu-vien'
@@ -56,6 +57,11 @@ const AppCaiDatRoute = AppCaiDatRouteImport.update({
 const AppInbodyRoute = AppInbodyRouteImport.update({
   id: '/inbody',
   path: '/inbody',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPhanTichRoute = AppPhanTichRouteImport.update({
+  id: '/phan-tich',
+  path: '/phan-tich',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSoDoRoute = AppSoDoRouteImport.update({
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/dang-nhap': typeof DangNhapRoute
   '/cai-dat': typeof AppCaiDatRoute
   '/inbody': typeof AppInbodyRoute
+  '/phan-tich': typeof AppPhanTichRoute
   '/so-do': typeof AppSoDoRoute
   '/thu-nghiem': typeof AppThuNghiemRoute
   '/thu-vien': typeof AppThuVienRoute
@@ -154,6 +161,7 @@ export interface FileRoutesByTo {
   '/dang-nhap': typeof DangNhapRoute
   '/cai-dat': typeof AppCaiDatRoute
   '/inbody': typeof AppInbodyRoute
+  '/phan-tich': typeof AppPhanTichRoute
   '/so-do': typeof AppSoDoRoute
   '/thu-nghiem': typeof AppThuNghiemRoute
   '/thu-vien': typeof AppThuVienRoute
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/dang-nhap': typeof DangNhapRoute
   '/_app/cai-dat': typeof AppCaiDatRoute
   '/_app/inbody': typeof AppInbodyRoute
+  '/_app/phan-tich': typeof AppPhanTichRoute
   '/_app/so-do': typeof AppSoDoRoute
   '/_app/thu-nghiem': typeof AppThuNghiemRoute
   '/_app/thu-vien': typeof AppThuVienRoute
@@ -199,6 +208,7 @@ export interface FileRouteTypes {
     | '/dang-nhap'
     | '/cai-dat'
     | '/inbody'
+    | '/phan-tich'
     | '/so-do'
     | '/thu-nghiem'
     | '/thu-vien'
@@ -219,6 +229,7 @@ export interface FileRouteTypes {
     | '/dang-nhap'
     | '/cai-dat'
     | '/inbody'
+    | '/phan-tich'
     | '/so-do'
     | '/thu-nghiem'
     | '/thu-vien'
@@ -240,6 +251,7 @@ export interface FileRouteTypes {
     | '/dang-nhap'
     | '/_app/cai-dat'
     | '/_app/inbody'
+    | '/_app/phan-tich'
     | '/_app/so-do'
     | '/_app/thu-nghiem'
     | '/_app/thu-vien'
@@ -306,6 +318,13 @@ declare module '@tanstack/react-router' {
       path: '/inbody'
       fullPath: '/inbody'
       preLoaderRoute: typeof AppInbodyRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/phan-tich': {
+      id: '/_app/phan-tich'
+      path: '/phan-tich'
+      fullPath: '/phan-tich'
+      preLoaderRoute: typeof AppPhanTichRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/so-do': {
@@ -412,6 +431,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppCaiDatRoute: typeof AppCaiDatRoute
   AppInbodyRoute: typeof AppInbodyRoute
+  AppPhanTichRoute: typeof AppPhanTichRoute
   AppSoDoRoute: typeof AppSoDoRoute
   AppThuNghiemRoute: typeof AppThuNghiemRoute
   AppThuVienRoute: typeof AppThuVienRoute
@@ -425,6 +445,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppCaiDatRoute: AppCaiDatRoute,
   AppInbodyRoute: AppInbodyRoute,
+  AppPhanTichRoute: AppPhanTichRoute,
   AppSoDoRoute: AppSoDoRoute,
   AppThuNghiemRoute: AppThuNghiemRoute,
   AppThuVienRoute: AppThuVienRoute,

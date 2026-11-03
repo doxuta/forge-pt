@@ -43,6 +43,14 @@ export function useHiddenNumbers(): [hidden: boolean, toggle: () => void] {
 /** A number as shown on screen, or "•••" while numbers are hidden. */
 export const shown = (text: string, hidden: boolean): string => (hidden ? "•••" : text);
 
+/** Under Ẩn số, the sentences of a server text that quote the owner's figures go; the rest stays. */
+export const withoutNumbers = (text: string) =>
+  text
+    .replace(/([.!?])\s+/g, "$1\n")
+    .split("\n")
+    .filter((s) => !/\d/.test(s))
+    .join(" ");
+
 /**
  * Reasons for WhySheet. Hidden: params are dropped, so `explain` leaves out every sentence that
  * carries the user's own numbers; fixed card text and citations stay.

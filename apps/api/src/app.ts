@@ -6,6 +6,7 @@ import type { AiGateway } from "./ai/gateway.ts";
 import type { WebAuthnVerifier } from "./auth/webauthn.ts";
 import type { Env } from "./env.ts";
 import type { PushSender } from "./push/send.ts";
+import { analysisRoutes } from "./routes/analysis.ts";
 import { assistantRoutes } from "./routes/assistant.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { bodyRoutes } from "./routes/body.ts";
@@ -70,6 +71,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route("/api", progressRoutes(deps));
   app.route("/api", nutritionRoutes(deps));
   app.route("/api", bodyRoutes(deps));
+  app.route("/api", analysisRoutes(deps));
   app.route("/api", foodRoutes(deps));
   app.route("/api", weekRoutes(deps));
   app.route("/api", habitRoutes(deps));

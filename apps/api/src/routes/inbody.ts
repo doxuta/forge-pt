@@ -88,7 +88,7 @@ const asScan = ({ measuredAt, ...row }: Row): InBodyScan => ({
 });
 
 /** Every scan of the user, newest first. */
-async function scansOf(db: Db, userId: string): Promise<InBodyScan[]> {
+export async function scansOf(db: Db, userId: string): Promise<InBodyScan[]> {
   const rows = await db
     .select(scan)
     .from(inbodyScans)

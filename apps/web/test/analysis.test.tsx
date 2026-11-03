@@ -1,0 +1,406 @@
+import {
+  analyzeBody,
+  type BodyAnalysisInput,
+  focusCandidates,
+  type InBodyScan,
+  lagSignals,
+  type ProgressView,
+} from "@forge/engine";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { BodyAnalysisView } from "../src/data/analysis.ts";
+import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { HIDE_NUMBERS_KEY, withoutNumbers } from "../src/lib/hideNumbers.ts";
+import { setLangForTest } from "../src/lib/i18n.ts";
+import { mockFetch, renderAt } from "./utils.tsx";
+
+// The owner's case of addendum §15: his InBody270 sheet of 3 Nov 2026 20:19 with its April strip,
+// and five tape sites of the same day. The page gets what the server would send: the engine's own
+// analysis of that data, never hand-copied numbers.
+const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
+const NOV: InBodyScan = {
+  id: "nov",
+  measuredAt: "2026-11-03T20:19:00+07:00",
+  device: "InBody270",
+  weightKg: 56.1,
+  smmKg: 28.5,
+  pbf: 9.9,
+  bodyFatKg: 5.6,
+  totalBodyWaterL: 37.1,
+  proteinKg: 10.1,
+  mineralKg: 3.3,
+  fatFreeKg: 50.5,
+  bmrKcal: 1462,
+  visceralLevel: 1,
+  waistHip: 0.8,
+  score: 71,
+  smi: 7.4,
+  lean: {
+    rightArm: { kg: 2.63, pct: 98.4 },
+    leftArm: { kg: 2.71, pct: 101.5 },
+    trunk: { kg: 22.6, pct: 106.3 },
+    rightLeg: { kg: 8.32, pct: 112.1 },
+    leftLeg: { kg: 8.21, pct: 110.7 },
+  },
+  fat: {
+    rightArm: { kg: 0.2, pct: 41.9 },
+    leftArm: { kg: 0.2, pct: 35.7 },
+    trunk: { kg: 1.9, pct: 46.5 },
+    rightLeg: { kg: 1.1, pct: 67 },
+    leftLeg: { kg: 1.1, pct: 66 },
+  },
+};
+const APR: InBodyScan = {
+  id: "apr",
+  measuredAt: "2026-04-22T16:14:00+07:00",
+  device: null,
+  weightKg: 57,
+  smmKg: 29.9,
+  pbf: 7.2,
+  bodyFatKg: null,
+  totalBodyWaterL: null,
+  proteinKg: null,
+  mineralKg: null,
+  fatFreeKg: null,
+  bmrKcal: null,
+  visceralLevel: null,
+  waistHip: null,
+  score: null,
+  smi: null,
+  lean: null,
+  fat: null,
+};
+const DAY = "2026-11-03";
+const tape = (cm: number) => [{ day: DAY, cm }];
+// ulppl5 at 60 minutes with a full gym (§14.3).
+const BASE = {
+  chest: 10,
+  triceps: 9.5,
+  biceps: 11,
+  lats: 12,
+  upper_back: 11.5,
+  side_delts: 10.5,
+  rear_delts: 7.5,
+  quads: 11,
+  glutes: 12,
+  hamstrings: 11,
+  calves: 6,
+  abs: 6,
+};
+const INPUT: BodyAnalysisInput = {
+  today: "2026-11-04",
+  profile: {
+    sex: "male",
+    age: 23,
+    heightCm: 172,
+    goal: "gain",
+    level: "intermediate",
+    ratePctPerWeek: 0.25,
+    daysPerWeek: 5,
+    minutesPerSession: 60,
+  },
+  scans: [NOV, APR],
+  girths: { chest: tape(82), waist: tape(73), hip: tape(89), arm: tape(31), wrist: tape(15) },
+  weighIns: [],
+  foodDays: [],
+  sleep: [],
+  steps: { avg: null, prevAvg: null },
+  targets: {
+    targetKcal: 2500,
+    status: "calibrating",
+    weekChange: null,
+    macros: {
+      proteinG: 90,
+      proteinGPerKg: 1.6,
+      proteinPerMealG: 22,
+      fatG: 75,
+      carbG: 380,
+      fiberG: 35,
+      fiberMinG: 21,
+    },
+  },
+  training: { programStart: "2026-10-28", weeks: [], rir: [], basePlanned: BASE, lifts: [] },
+};
+const lag = lagSignals({
+  today: INPUT.today,
+  sex: "male",
+  heightCm: 172,
+  scans: INPUT.scans,
+  girths: INPUT.girths,
+  basePlanned: BASE,
+});
+const VIEW: BodyAnalysisView = {
+  analysis: analyzeBody(INPUT),
+  focus: { candidates: focusCandidates(lag, BASE), pending: lag.pending },
+};
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-04T03:00:00Z") });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  setLangForTest("vi");
+  localStorage.removeItem(HIDE_NUMBERS_KEY);
+});
+
+function open(path = "/phan-tich", view: BodyAnalysisView | [number, unknown] = VIEW) {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  localStorage.setItem("forge.hasProfile.u1", "1");
+  const fetchMock = mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: { sex: "male" } }],
+    "/api/body/analysis": Array.isArray(view) ? (view as [number, unknown]) : [200, view],
+    "/api/progress": [200, PROGRESS],
+    "/api/body": [
+      200,
+      { today: "2026-11-04", cadenceDays: 7, due: false, lastDay: DAY, series: {}, readings: [] },
+    ],
+  });
+  return { ...renderAt(path), fetchMock };
+}
+const section = async (name: string) =>
+  within((await screen.findByRole("region", { name })) as HTMLElement);
+const text = (el: HTMLElement) => el.textContent ?? "";
+
+it("reads the owner's body as §15 says: frame, ceilings, muscle and fat, balance, the change", async () => {
+  open();
+  expect(await screen.findByRole("heading", { level: 1, name: "Phân tích cơ thể" })).toBeVisible();
+
+  // 1. The summary: a headline with no digit, no priority applied, Forge's suggestions.
+  const summary = await section("Tóm tắt");
+  expect(summary.getByText("Lượng cơ dưới trung bình.")).toBeInTheDocument();
+  expect(summary.getByText("Chưa có nhóm ưu tiên")).toBeInTheDocument();
+  expect(summary.getByText("Forge gợi ý: Tay sau, tay trước.")).toBeInTheDocument();
+  expect(summary.getByText("Chờ đo cổ chân: Ngực.")).toBeInTheDocument();
+
+  // §15.1 a small frame, both tables agreeing; §15.2 the ceilings.
+  const frame = await section("Khung xương và mức tối đa");
+  expect(frame.getByText("Khung xương nhỏ")).toBeInTheDocument();
+  expect(text(frame.getByText(/^Cổ tay nhỏ so với chiều cao/))).toContain(
+    "172 cm chia cổ tay 15 cm được 11,47",
+  );
+  const arm = frame.getByRole("meter", { name: "Bắp tay so với mức tối đa" });
+  expect(arm).toHaveAttribute("aria-valuenow", "79");
+  expect(arm).toHaveAttribute("aria-valuetext", "78,9%");
+  expect(arm.querySelector("[data-fill]")).toHaveStyle({ width: "78.9%" });
+  expect([...arm.querySelectorAll("[data-tick]")].map((x) => x.getAttribute("data-tick"))).toEqual([
+    "90",
+    "95",
+  ]);
+  expect(frame.getByText(/bằng khoảng 79% mức tối đa 39,3 cm/)).toBeInTheDocument();
+  expect(frame.getByText(/Đích dài hạn 90% là khoảng 35,4 cm/)).toBeInTheDocument();
+  // The chest ceiling is a range while the ankle is estimated, the range drawn faded.
+  const chest = frame.getByRole("meter", { name: "Ngực so với mức tối đa" });
+  expect(chest).toHaveAttribute("aria-valuetext", "72,7–76,7%");
+  expect(chest.querySelector("[data-range]")).not.toBeNull();
+  expect(frame.getAllByText(/ước tính: chưa đo cổ chân/).length).toBeGreaterThan(0);
+  expect(frame.getByText(/khoảng 73–77%/)).toBeInTheDocument();
+  expect(frame.getByText("Cổ: chưa đo")).toBeInTheDocument();
+  expect(frame.getByText("Khối nạc còn xa mức tối đa")).toBeInTheDocument();
+  expect(frame.getByText(/khoảng 68–73%/)).toBeInTheDocument();
+
+  // §15.3 muscle and fat.
+  const mass = await section("Lượng cơ và mỡ");
+  expect(
+    mass.getByRole("meter", { name: "Chỉ số khối nạc so với người cùng tuổi" }),
+  ).toHaveAttribute("aria-valuenow", "21");
+  expect(mass.getByText("Lượng cơ dưới trung bình")).toBeInTheDocument();
+  expect(mass.getByText(/FFMI\) 17,1, cao hơn khoảng 21% nam 20–29 tuổi/)).toBeInTheDocument();
+  expect(
+    mass.getByText(/cần thêm khoảng 4,5 kg nạc, lên mức khá cần thêm khoảng 8,7 kg/),
+  ).toBeInTheDocument();
+  expect(mass.getByText(/\(SMI\) 7,4 kg\/m²/)).toBeInTheDocument();
+  expect(mass.getByText(/Mỡ 9,9%, thấp hơn mức thường gặp \(khoảng 13,5%\)/)).toBeInTheDocument();
+  expect(mass.getByText(/Mỡ nội tạng mức 1\./)).toBeInTheDocument();
+
+  // §15.4 balance: arms against legs from an evening scan, left and right, the chest waiting.
+  const balance = await section("Cân đối");
+  expect(balance.getByText("Có thể tay đang kém chân")).toBeInTheDocument();
+  expect(balance.getByText(/Cơ tay khoảng 100%, chân 111%.*chênh 11,5 điểm/)).toBeInTheDocument();
+  expect(balance.getByText(/buổi tối/)).toBeInTheDocument();
+  expect(balance.getByText("Hai bên trái phải cân đối")).toBeInTheDocument();
+  expect(balance.getByText("Có thể ngực đang kém nhất")).toBeInTheDocument();
+  expect(balance.getByText(/cổ chân của bạn từ khoảng 19,4 cm trở lên/)).toBeInTheDocument();
+
+  // §15.5 the 28 weeks between scans: possibly a little muscle lost, energy near balance.
+  const change = await section("Thay đổi giữa hai lần InBody");
+  expect(change.getByText("Có thể đã giảm một ít cơ, chưa chắc")).toBeInTheDocument();
+  const row = (name: string) =>
+    text(change.getByRole("rowheader", { name }).closest("tr") as HTMLElement);
+  expect(row("Cơ xương")).toBe("Cơ xương-1,4 kgcó thể");
+  expect(row("Khối nạc")).toBe("Khối nạc-2,4 kgvượt sai số máy");
+  expect(row("Mỡ cơ thể")).toBe("Mỡ cơ thể+1,5 kgcó thể");
+  expect(row("Tỉ lệ mỡ")).toBe("Tỉ lệ mỡ+2,7 điểmcó thể");
+  expect(row("Cân nặng")).toBe("Cân nặng-0,9 kg");
+  expect(change.getByText("Năng lượng tích trữ: khoảng +50 kcal/ngày.")).toBeInTheDocument();
+  expect(change.getByText(/không phải do ăn thiếu/)).toBeInTheDocument();
+  expect(change.getByText(/Mỡ vẫn thấp nên phần mỡ tăng không đáng lo/)).toBeInTheDocument();
+});
+
+it("lists what to measure next in §15.9's order, each a way straight to it", async () => {
+  const { router } = open();
+  const next = await section("Cần đo, ghi thêm");
+  const rows = next.getAllByRole("button").map(text);
+  expect(rows).toHaveLength(8);
+  expect(rows[0]).toMatch(/^Đo cổ chân/);
+  expect(rows[1]).toMatch(/^Đo cổ và bắp chân/);
+  expect(rows[2]).toMatch(/^Đo đùi/);
+  expect(rows[3]).toMatch(/^Đo lại InBody buổi sáng trước 10 giờ/);
+  expect(rows[4]).toMatch(/^Cân ít nhất 4 buổi sáng/);
+  expect(rows[5]).toMatch(/^Ghi ăn ít nhất 4 ngày/);
+  expect(rows[6]).toMatch(/^Ghi giờ ngủ/);
+  expect(rows[7]).toBe("Lần so cơ, mỡ tiếp theo trên InBody: khoảng 26/01/2027.");
+
+  fireEvent.click(next.getByRole("button", { name: /^Ghi giờ ngủ/ }));
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  fireEvent.click(next.getByRole("button", { name: /^Đo cổ chân/ }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/so-do"));
+});
+
+it("opens the InBody sheet and Hôm nay's weigh-in from their rows", async () => {
+  const { router } = open();
+  const next = await section("Cần đo, ghi thêm");
+  fireEvent.click(next.getByRole("button", { name: /^Lần so cơ, mỡ tiếp theo/ }));
+  await waitFor(() => expect(router.state.location.href).toBe("/inbody?them=1"));
+  router.history.back();
+  fireEvent.click(
+    (await section("Cần đo, ghi thêm")).getByRole("button", { name: /^Cân ít nhất/ }),
+  );
+  await waitFor(() => expect(router.state.location.href).toBe("/?ghi=can-nang"));
+});
+
+it("opens the cards behind a section", async () => {
+  open();
+  const frame = await section("Khung xương và mức tối đa");
+  fireEvent.click(
+    frame.getByRole("button", { name: "Tìm hiểu thêm về khung xương và mức tối đa" }),
+  );
+  const sheet = within(await screen.findByRole("dialog"));
+  expect(sheet.getByText("Khung xương")).toBeInTheDocument();
+  expect(sheet.getByText("Mức tối đa theo khung xương")).toBeInTheDocument();
+  // The owner's ratio fills the frame card's sentence.
+  expect(sheet.getByText(/Chiều cao của bạn chia cho cổ tay được 11,47/)).toBeInTheDocument();
+});
+
+it("keeps titles and drops the owner's numbers under Ẩn số", async () => {
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  open();
+  const frame = await section("Khung xương và mức tối đa");
+  expect(frame.getByText("Khung xương nhỏ")).toBeInTheDocument();
+  expect(frame.getByText("Bắp tay còn nhiều chỗ để lớn")).toBeInTheDocument();
+  expect(frame.queryByText(/11,47/)).toBeNull();
+  expect(frame.queryByText(/39,3/)).toBeNull();
+  // The bar keeps its 90 and 95 marks, loses its fill and its value.
+  const arm = frame.getByRole("meter", { name: "Bắp tay so với mức tối đa" });
+  expect(arm).not.toHaveAttribute("aria-valuenow");
+  expect(arm).toHaveAttribute("aria-valuetext", "Đã ẩn số");
+  expect(arm.querySelector("[data-fill]")).toBeNull();
+  expect(arm.querySelectorAll("[data-tick]")).toHaveLength(2);
+  // The first sentence of each finding stands alone.
+  expect(
+    frame.getByText(
+      "Cổ tay nhỏ so với chiều cao nên khung xương của bạn thuộc loại nhỏ. Khung nhỏ không cản việc tăng cơ: nó chỉ làm mức tối đa của bạn thấp hơn người khung to cùng chiều cao.",
+    ),
+  ).toBeInTheDocument();
+
+  const mass = await section("Lượng cơ và mỡ");
+  expect(mass.getByText("Lượng cơ dưới trung bình")).toBeInTheDocument();
+  expect(mass.queryByText(/17,1|9,9|7,4/)).toBeNull();
+  expect(mass.getByRole("meter")).not.toHaveAttribute("aria-valuenow");
+
+  const change = await section("Thay đổi giữa hai lần InBody");
+  expect(
+    text(change.getByRole("rowheader", { name: "Cơ xương" }).closest("tr") as HTMLElement),
+  ).toBe("Cơ xương••• kgcó thể");
+  expect(change.getByText("Năng lượng tích trữ: khoảng ••• kcal/ngày.")).toBeInTheDocument();
+  // Not body numbers: the next comparison's date stays.
+  expect((await section("Cần đo, ghi thêm")).getByText(/26\/01\/2027/)).toBeInTheDocument();
+  for (const f of VIEW.analysis.findings) expect(f.title.vi).not.toMatch(/\d/);
+});
+
+it("speaks English when English is on", async () => {
+  setLangForTest("en");
+  open();
+  expect(await screen.findByRole("heading", { level: 1, name: "Body analysis" })).toBeVisible();
+  const summary = await section("Summary");
+  expect(summary.getByText("Muscle is below average.")).toBeInTheDocument();
+  expect(summary.getByText("No priority muscles yet")).toBeInTheDocument();
+  expect(summary.getByText("Forge suggests: Triceps, biceps.")).toBeInTheDocument();
+  const frame = await section("Frame and ceiling");
+  expect(frame.getByText("Small frame")).toBeInTheDocument();
+  expect(frame.getByRole("meter", { name: "Arm against its ceiling" })).toBeInTheDocument();
+  expect(await section("Change between two InBody scans")).toBeTruthy();
+  expect(
+    (await section("To measure or log next")).getByText(/^Measure your ankle/),
+  ).toBeInTheDocument();
+});
+
+it("says what failed when the server answers with an error", async () => {
+  open("/phan-tich", [500, { error: "internal" }]);
+  expect(await screen.findByText(/^Không tải được phân tích cơ thể\./)).toBeInTheDocument();
+});
+
+it("leads from Tiến độ under its body verdict, with the headline", async () => {
+  const { router } = open("/tien-do");
+  const link = await screen.findByRole("button", { name: /^Phân tích cơ thể/ });
+  await waitFor(() => expect(text(link)).toBe("Phân tích cơ thể" + "Lượng cơ dưới trung bình."));
+  // Right after "Lên cơ hay lên mỡ" (the Tuần của bạn card and its learn-more row).
+  const verdict = screen.getByRole("button", { name: "Cách Forge đoán lên cơ hay lên mỡ" });
+  expect(verdict.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const weight = screen.getByRole("region", { name: "Cân nặng" });
+  expect(link.compareDocumentPosition(weight) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(link);
+  await waitFor(() => expect(router.state.location.pathname).toBe("/phan-tich"));
+});
+
+it("keeps the Tiến độ row without a headline when the analysis fails", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  localStorage.setItem("forge.hasProfile.u1", "1");
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: { sex: "male" } }],
+    "/api/progress": [200, PROGRESS],
+  });
+  renderAt("/tien-do");
+  const link = await screen.findByRole("button", { name: /^Phân tích cơ thể/ });
+  expect(text(link)).toBe("Phân tích cơ thể");
+});
+
+it("drops whole sentences with a digit, keeping the rest", () => {
+  expect(withoutNumbers("Khung nhỏ. Cổ tay 15 cm. Không sao!")).toBe("Khung nhỏ. Không sao!");
+});
+
+const PROGRESS: ProgressView = {
+  weighIns: [],
+  trend: [],
+  rateKgPerWeek: null,
+  projection: null,
+  projectionHeld: null,
+  body: { bmi: 19, bmiBand: "low", heightCm: 172, whtr: 0.42, waistCm: 73, waistDay: DAY },
+  waist: [{ day: DAY, cm: 73 }],
+  lifts: [],
+  foodDays: [],
+  sleep: [],
+  weekCheck: {
+    flaggedDays: 0,
+    steps: { avg: null, prevAvg: null, diffKcal: null },
+    foodDaysLogged: 0,
+    kcal: { mark: "unknown", avg: null, target: null },
+    protein: { mark: "unknown", avg: null, target: null },
+    sessions: { mark: "unknown", done: 0, planned: 5 },
+    sleep: { mark: "unknown", nights: 0, avgMinutes: null },
+  },
+  verdict: {
+    kind: "unclear",
+    weightChange: null,
+    expectedChange: 0.6,
+    waistChange: null,
+    sitesUp: [],
+    liftsUp: [],
+    liftsDown: [],
+  },
+  level: "intermediate",
+  goal: "gain",
+  ratePctPerWeek: 0.25,
+  reasons: [],
+};

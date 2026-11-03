@@ -41,11 +41,12 @@ import { ActionRow, GlassButton, LinkRow, Panel, Section } from "../components/u
 import { WeekSummary } from "../components/WeekSummary.tsx";
 import { averageNote, rateWords } from "../components/WeightCard.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
+import { analysisQueryOptions } from "../data/analysis.ts";
 import { type BodyView, bodyQueryOptions } from "../data/body.ts";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
 import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
-import { exName, locale, t } from "../lib/i18n.ts";
+import { exName, inLang, locale, t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
 import { readCopy, saveCopy } from "../lib/savedCopy.ts";
@@ -165,6 +166,7 @@ function Progress() {
             rate={data.ratePctPerWeek}
             hidden={hidden}
           />
+          <AnalysisRow />
           <Section id="tien-do-can-nang" title={t("Cân nặng")}>
             <div className={CARD}>
               {hidden ? (
@@ -278,6 +280,24 @@ function Progress() {
 
 /** A card of a section: the card colour, 24px corners, 16px padding. */
 const CARD = "mx-[var(--margin)] rounded-3xl bg-card p-4";
+
+/**
+ * The way into Phân tích cơ thể, under "Lên cơ hay lên mỡ", with its headline (never a digit, so
+ * Ẩn số leaves it). Its own request: Tiến độ never waits on it, and without it the row stays bare.
+ */
+function AnalysisRow() {
+  const navigate = useNavigate();
+  const { data } = useQuery(analysisQueryOptions);
+  const headline = data?.analysis.headline;
+  return (
+    <LinkRow className="mt-3" onClick={() => void navigate({ to: "/phan-tich" })}>
+      <span className="block">{t("Phân tích cơ thể")}</span>
+      {headline && (
+        <span className="block t-foot text-text-2">{inLang(headline.vi, headline.en)}</span>
+      )}
+    </LinkRow>
+  );
+}
 
 function WeightBody({ data }: { data: ProgressView }) {
   const { rateKgPerWeek, projection, projectionHeld } = data;

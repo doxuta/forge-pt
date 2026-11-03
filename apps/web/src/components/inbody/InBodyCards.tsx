@@ -11,7 +11,7 @@ import { Actions, ActionsButton, ActionsGroup, ActionsLabel } from "konsta/react
 import { type ComponentType, useState } from "react";
 import { deleteScan, type InBodyPast } from "../../data/inbody.ts";
 import { failureText } from "../../lib/api.ts";
-import { shown } from "../../lib/hideNumbers.ts";
+import { shown, withoutNumbers } from "../../lib/hideNumbers.ts";
 import { inLang, lang, locale, t } from "../../lib/i18n.ts";
 import { formatSigned } from "../../lib/numbers.ts";
 import { Sparkline } from "../charts.tsx";
@@ -138,7 +138,7 @@ export function LatestCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean
 }
 
 /** Shape, not colour, tells the lines apart; the word is for screen readers. */
-const TONES: Record<
+export const TONES: Record<
   InBodyAdviceLine["tone"],
   { Icon: ComponentType<{ className?: string }>; word: string }
 > = {
@@ -146,14 +146,6 @@ const TONES: Record<
   watch: { Icon: EyeIcon, word: "Nên để ý" },
   act: { Icon: TargetIcon, word: "Nên làm" },
 };
-
-/** Under Ẩn số, the server's sentences that quote the owner's figures go; the rest stays. */
-const withoutNumbers = (text: string) =>
-  text
-    .replace(/([.!?])\s+/g, "$1\n")
-    .split("\n")
-    .filter((s) => !/\d/.test(s))
-    .join(" ");
 
 const ACCURACY =
   "InBody đo bằng dòng điện nhẹ qua cơ thể nên có sai số: tỉ lệ mỡ có thể lệch 3–5 điểm và đổi theo lượng nước trong người. Muốn so hai lần đo thì nên đo cùng máy, cùng giờ trong ngày, trước khi ăn và chưa tập.";
