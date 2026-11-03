@@ -178,9 +178,7 @@ describe("evaluateInBody, the owner's two scans", () => {
       "target:good",
     ]);
     expect(advice.headlineVi).toBe("Tay đang kém chân; cơ giảm so với lần đo trước.");
-    expect(advice.headlineEn).toBe(
-      "Arms lag the legs; muscle went down since the last scan.",
-    );
+    expect(advice.headlineEn).toBe("Arms lag the legs; muscle went down since the last scan.");
   });
 
   it("reproduces the sheet's Weight Control box: 65.1 kg, +4.8 kg lean, +4.2 kg fat", () => {
