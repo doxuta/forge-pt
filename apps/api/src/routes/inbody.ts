@@ -1,0 +1,209 @@
+import { type Db, inbodyScans, profiles } from "@forge/db";
+import {
+  evaluateInBody,
+  type InBodyAdvice,
+  type InBodyScan,
+  inbodyDraftSchema,
+  localDate,
+} from "@forge/engine";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { z } from "zod";
+import { INBODY_READ, readInBody } from "../ai/inbody-read.ts";
+import type { AppDeps } from "../app.ts";
+import { type AuthVars, requireUser } from "../auth/middleware.ts";
+import { requireNotBlocked } from "../auth/screening-guard.ts";
+import { readBody } from "../http/body.ts";
+
+// InBody scans: a photo of the sheet read by AI into a draft (never stored), the draft saved once
+// the owner has checked it, the older scans of the sheet's history strip, and the reading.
+// These routes sit before app.ts's 64 KB cap, so each one that takes a body sets its own.
+
+/** GET /api/inbody. */
+export type InBodyView = { scans: InBodyScan[]; advice: InBodyAdvice | null };
+
+export const INBODY_MESSAGES = {
+  image: "Chọn ảnh phiếu InBody dạng JPEG, PNG hoặc WebP",
+  unreadable:
+    "Không đọc được phiếu InBody trong ảnh này. Chụp lại cả tờ phiếu cho rõ, hoặc nhập tay.",
+  aiDown: "AI chưa đọc được ảnh lúc này. Thử lại sau, hoặc nhập tay.",
+  aiOff: "AI đang tắt cho tài khoản này.",
+  duplicate: "Lần đo này đã có trong Forge",
+  future: "Ngày đo không được sau hôm nay",
+  notFound: "Không tìm thấy",
+} as const;
+
+/** A photo as the client sends it: a downscaled JPEG (or PNG, WebP) data URL. */
+const extractBody = z.object({
+  image: z
+    .string({ error: INBODY_MESSAGES.image })
+    .max(INBODY_READ.maxBodyBytes, INBODY_MESSAGES.image)
+    .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/, INBODY_MESSAGES.image),
+});
+const historyBody = z.object({
+  entries: z
+    .array(inbodyDraftSchema.pick({ measuredAt: true, weightKg: true, smmKg: true, pbf: true }))
+    .min(1)
+    .max(20),
+});
+
+const capped = (maxSize: number) =>
+  bodyLimit({ maxSize, onError: (c) => c.json({ error: "payload_too_large" }, 413) });
+/** The cap app.ts puts on every other route. */
+const JSON_CAP = 64 * 1024;
+
+const scan = {
+  id: inbodyScans.id,
+  measuredAt: inbodyScans.measuredAt,
+  device: inbodyScans.device,
+  weightKg: inbodyScans.weightKg,
+  smmKg: inbodyScans.smmKg,
+  pbf: inbodyScans.pbf,
+  bodyFatKg: inbodyScans.bodyFatKg,
+  totalBodyWaterL: inbodyScans.totalBodyWaterL,
+  proteinKg: inbodyScans.proteinKg,
+  mineralKg: inbodyScans.mineralKg,
+  fatFreeKg: inbodyScans.fatFreeKg,
+  bmrKcal: inbodyScans.bmrKcal,
+  visceralLevel: inbodyScans.visceralLevel,
+  waistHip: inbodyScans.waistHip,
+  score: inbodyScans.score,
+  smi: inbodyScans.smi,
+  lean: inbodyScans.lean,
+  fat: inbodyScans.fat,
+};
+/** A row saved from a sheet's history strip: weight, muscle and fat % and nothing else. */
+const REQUIRED = new Set(["id", "measuredAt", "weightKg", "smmKg", "pbf"]);
+const stripOnly = sql.join(
+  Object.entries(scan)
+    .filter(([key]) => !REQUIRED.has(key))
+    .map(([, column]) => sql`${column} is null`),
+  sql` and `,
+);
+type Row = Omit<InBodyScan, "measuredAt"> & { measuredAt: Date };
+const asScan = ({ measuredAt, ...row }: Row): InBodyScan => ({
+  ...row,
+  measuredAt: measuredAt.toISOString(),
+});
+
+/** Every scan of the user, newest first. */
+async function scansOf(db: Db, userId: string): Promise<InBodyScan[]> {
+  const rows = await db
+    .select(scan)
+    .from(inbodyScans)
+    .where(eq(inbodyScans.userId, userId))
+    .orderBy(desc(inbodyScans.measuredAt));
+  return rows.map(asScan);
+}
+
+/** The reading for the profile's sex, height and goal, the age at the newest scan; null without. */
+async function adviceOf(db: Db, userId: string, scans: InBodyScan[]): Promise<InBodyAdvice | null> {
+  const newest = scans[0];
+  if (!newest) return null;
+  const [profile] = await db
+    .select({
+      sex: profiles.sex,
+      birthYear: profiles.birthYear,
+      heightCm: profiles.heightCm,
+      goal: profiles.goal,
+    })
+    .from(profiles)
+    .where(eq(profiles.userId, userId));
+  if (!profile) return null;
+  const age = Number(localDate(new Date(newest.measuredAt)).slice(0, 4)) - profile.birthYear;
+  return evaluateInBody(scans, { ...profile, age });
+}
+
+/** A scan dated after tomorrow is a misread date (a day of slack for the sheet's clock). */
+const inFuture = (measuredAt: string, now: Date) =>
+  Date.parse(measuredAt) > now.getTime() + 86_400_000;
+
+export function inbodyRoutes(deps: AppDeps) {
+  const { db, now } = deps;
+  return new Hono<AuthVars>()
+    .get("/inbody", requireUser(deps), requireNotBlocked(deps), async (c) => {
+      const scans = await scansOf(db, c.var.user.id);
+      return c.json({
+        scans,
+        advice: await adviceOf(db, c.var.user.id, scans),
+      } satisfies InBodyView);
+    })
+    .post(
+      "/inbody/extract",
+      requireUser(deps),
+      requireNotBlocked(deps),
+      capped(INBODY_READ.maxBodyBytes),
+      async (c) => {
+        // The contract answers 503 for AI off as for AI down: the app offers typing it in.
+        if (!c.var.user.aiEnabled)
+          return c.json({ error: "ai_unavailable", message: INBODY_MESSAGES.aiOff }, 503);
+        const body = await readBody(c, extractBody);
+        if (!body.ok) return body.response;
+        const read = await readInBody(deps, body.data.image);
+        if (read.kind === "unavailable")
+          return c.json({ error: "ai_unavailable", message: INBODY_MESSAGES.aiDown }, 503);
+        if (read.kind === "invalid")
+          return c.json({ error: "invalid", message: INBODY_MESSAGES.unreadable }, 422);
+        return c.json(read.extract);
+      },
+    )
+    .post("/inbody", requireUser(deps), requireNotBlocked(deps), capped(JSON_CAP), async (c) => {
+      const body = await readBody(c, inbodyDraftSchema);
+      if (!body.ok) return body.response;
+      const { measuredAt, ...draft } = body.data;
+      if (inFuture(measuredAt, now()))
+        return c.json({ error: "invalid", message: INBODY_MESSAGES.future }, 422);
+      // The same test saved twice is a duplicate, unless only its history-strip figures were
+      // saved (from a later sheet): its own sheet then fills them in. A full scan is never replaced.
+      const [row] = await db
+        .insert(inbodyScans)
+        .values({ ...draft, userId: c.var.user.id, measuredAt: new Date(measuredAt) })
+        .onConflictDoUpdate({
+          target: [inbodyScans.userId, inbodyScans.measuredAt],
+          set: draft,
+          setWhere: stripOnly,
+        })
+        .returning(scan);
+      if (!row) return c.json({ error: "duplicate", message: INBODY_MESSAGES.duplicate }, 409);
+      return c.json({ scan: asScan(row) }, 201);
+    })
+    .post(
+      "/inbody/history",
+      requireUser(deps),
+      requireNotBlocked(deps),
+      capped(JSON_CAP),
+      async (c) => {
+        const body = await readBody(c, historyBody);
+        if (!body.ok) return body.response;
+        const { entries } = body.data;
+        if (entries.some((e) => inFuture(e.measuredAt, now())))
+          return c.json({ error: "invalid", message: INBODY_MESSAGES.future }, 422);
+        // One row per instant: the same scan twice in the request, or already saved, is skipped.
+        const unique = new Map(entries.map((e) => [Date.parse(e.measuredAt), e]));
+        const added = await db
+          .insert(inbodyScans)
+          .values(
+            [...unique.values()].map((e) => ({
+              ...e,
+              userId: c.var.user.id,
+              measuredAt: new Date(e.measuredAt),
+            })),
+          )
+          .onConflictDoNothing({ target: [inbodyScans.userId, inbodyScans.measuredAt] })
+          .returning({ id: inbodyScans.id });
+        return c.json({ added: added.length }, 201);
+      },
+    )
+    .delete("/inbody/:id", requireUser(deps), requireNotBlocked(deps), async (c) => {
+      const id = z.uuid().safeParse(c.req.param("id"));
+      const [gone] = id.success
+        ? await db
+            .delete(inbodyScans)
+            .where(and(eq(inbodyScans.id, id.data), eq(inbodyScans.userId, c.var.user.id)))
+            .returning({ id: inbodyScans.id })
+        : [];
+      if (!gone) return c.json({ error: "not_found", message: INBODY_MESSAGES.notFound }, 404);
+      return c.body(null, 204);
+    });
+}

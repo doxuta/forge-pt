@@ -4,7 +4,8 @@ export type AiRoute =
   | "food_label"
   | "weekly_note"
   | "explain"
-  | "assistant";
+  | "assistant"
+  | "inbody";
 
 export type ChatMessage = {
   role: "system" | "user" | "assistant";

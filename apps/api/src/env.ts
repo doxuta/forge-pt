@@ -8,6 +8,7 @@ const ROUTE_OVERRIDES: Record<AiRoute, string> = {
   weekly_note: "AI_MODEL_WEEKLY_NOTE",
   explain: "AI_MODEL_EXPLAIN",
   assistant: "AI_MODEL_ASSISTANT",
+  inbody: "AI_MODEL_INBODY",
 };
 
 const optional = z.string().min(1).optional();
@@ -33,6 +34,7 @@ const schema = z
     AI_MODEL_WEEKLY_NOTE: optional,
     AI_MODEL_EXPLAIN: optional,
     AI_MODEL_ASSISTANT: optional,
+    AI_MODEL_INBODY: optional,
     WEB_DIST: optional,
     // Web Push. Both or neither: without them push is off.
     VAPID_PUBLIC_KEY: optional,

@@ -73,4 +73,13 @@ export default {
   // Reminders
   "Đăng ký thông báo không hợp lệ": "That notification subscription isn't valid",
   "Thông báo đẩy chưa bật trên máy chủ": "Push notifications aren't set up on the server",
+  // InBody photo reading.
+  "Chọn ảnh phiếu InBody dạng JPEG, PNG hoặc WebP":
+    "Choose a JPEG, PNG or WebP photo of the InBody sheet",
+  "Không đọc được phiếu InBody trong ảnh này. Chụp lại cả tờ phiếu cho rõ, hoặc nhập tay.":
+    "Couldn't read an InBody sheet in this photo. Take a clear photo of the whole sheet, or type it in.",
+  "AI chưa đọc được ảnh lúc này. Thử lại sau, hoặc nhập tay.":
+    "AI can't read the photo right now. Try again later, or type it in.",
+  "Lần đo này đã có trong Forge": "This scan is already in Forge",
+  "Ngày đo không được sau hôm nay": "The scan date can't be after today",
 } satisfies Record<string, string>;

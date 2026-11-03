@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 // The web's English catalog for API messages: the app translates only exact strings.
 import EN from "../../web/src/i18n/en/api.ts";
+import { INBODY_MESSAGES } from "../src/routes/inbody.ts";
 import { USER_A } from "./part2-fixtures.ts";
 import { authed, setupApp } from "./utils.ts";
 
@@ -78,4 +79,9 @@ it("sends only messages the app has an English line for", async () => {
   for (const m of messages) expect(EN[m as keyof typeof EN], m).not.toMatch(VIETNAMESE);
   // Most of the catalog is reached; a line no route sends any more is dead.
   expect(messages.size).toBeGreaterThanOrEqual(25);
+});
+
+it("has an English line for every InBody message", () => {
+  const en: Record<string, string> = EN;
+  for (const m of Object.values(INBODY_MESSAGES)) expect(en[m], m).toBeTruthy();
 });

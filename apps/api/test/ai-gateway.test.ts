@@ -8,6 +8,7 @@ const models = {
   weekly_note: "m-week",
   explain: "m-explain",
   assistant: "m-assistant",
+  inbody: "m-inbody",
 };
 type Fetch = typeof fetch;
 const ok = (body: unknown) =>

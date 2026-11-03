@@ -15,6 +15,7 @@ import { equipmentRoutes } from "./routes/equipment.ts";
 import { foodRoutes } from "./routes/food.ts";
 import { habitRoutes } from "./routes/habits.ts";
 import { healthRoutes } from "./routes/health.ts";
+import { inbodyRoutes } from "./routes/inbody.ts";
 import { inviteRoutes } from "./routes/invites.ts";
 import { nutritionRoutes } from "./routes/nutrition.ts";
 import { profileRoutes } from "./routes/profile.ts";
@@ -41,6 +42,9 @@ export type AppDeps = {
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
 
+  // Before the 64 KB cap, which never runs for a route that has answered: the InBody photo is the
+  // one large body, and routes/inbody.ts caps each of its routes itself.
+  app.route("/api", inbodyRoutes(deps));
   // Public via Funnel: cap buffering before any handler calls c.req.json(). WebAuthn payloads are
   // a few KB.
   // ponytail: no rate limiter. Behind Tailscale serve every peer is the tailscale container, so

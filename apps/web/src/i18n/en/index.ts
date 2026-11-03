@@ -1,6 +1,8 @@
 import api from "./api.ts";
+import body3d from "./body3d.ts";
 import content from "./content.ts";
 import exercises from "./exercises.ts";
+import inbody from "./inbody.ts";
 import library from "./library.ts";
 import onboarding from "./onboarding.ts";
 import progress from "./progress.ts";
@@ -25,4 +27,6 @@ export const EN: Readonly<Record<string, string>> = {
   ...api,
   ...content,
   ...exercises,
+  ...inbody,
+  ...body3d,
 };
