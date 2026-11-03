@@ -1,17 +1,24 @@
 import { exerciseById, imagesFor, MUSCLE_VI } from "@forge/content";
-import type { Muscle, PlannedSession, Readiness, Reason } from "@forge/engine";
+import {
+  localDate,
+  type Muscle,
+  type PlannedSession,
+  type Readiness,
+  type Reason,
+} from "@forge/engine";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Button } from "konsta/react";
 import { type ComponentType, type ReactNode, useId, useState } from "react";
 import { useActiveSession } from "../data/activeSession.ts";
-import { currentDb } from "../data/db.ts";
+import { type CachedPlan, currentDb } from "../data/db.ts";
 import { enqueue, flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText, postJson } from "../lib/api.ts";
 import { unlockAudio } from "../lib/beep.ts";
 import { exName, locale, t } from "../lib/i18n.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
+import { dayShort } from "../lib/today.ts";
 import {
   DumbbellFillIcon,
   PlayFillIcon,
@@ -26,14 +33,19 @@ import { WhySheet } from "./WhySheet.tsx";
 /**
  * `savedAt` is the cached plan's fetch time (ms) when the server could not be reached, else null.
  * `readiness` is why a lighter session is offered today; never from the cache (offline: no offer).
+ * `short` is the 25-minute plan fetched and saved with this one, which the "25 phút" tile shows.
  */
 export type NextSession = {
   slotKey: string;
   plan: PlannedSession;
   readiness: Readiness | null;
   savedAt: number | null;
+  short?: PlannedSession;
 };
 type NextResponse = { slotKey: string; plan: PlannedSession; readiness?: Readiness | null };
+
+/** The 25-minute plan saved with `c`, only when it is for the same slot. */
+const shortOf = (c: CachedPlan) => (c.short?.slotKey === c.slotKey ? c.short.plan : undefined);
 
 /**
  * Offline-safe GET /api/sessions/next, like fetchMe: a definite 4xx (409 = no program) is
@@ -44,9 +56,14 @@ async function fetchNextSession(): Promise<NextSession> {
   // Push the queued finish/sport ops first, so the server plans from what was just logged.
   await flushOutbox().catch(() => {});
   const db = currentDb();
+  const normal = api<NextResponse>("/api/sessions/next");
+  // The 25-minute plan too, asked right after (side by side) and saved in the same record, so
+  // whatever drops the plan drops it; it backs the "25 phút" tile, which then needs no signal.
+  // Missing it, the tile asks the server when tapped.
+  const short = api<NextResponse>("/api/sessions/next?minutes=25").catch(() => null);
   let fresh: NextResponse;
   try {
-    fresh = await api<NextResponse>("/api/sessions/next");
+    fresh = await normal;
   } catch (err) {
     if (err instanceof ApiError && err.status < 500) throw err;
     const cached = await db.cachedPlan.get("next");
@@ -56,12 +73,27 @@ async function fetchNextSession(): Promise<NextSession> {
         plan: cached.plan,
         readiness: null,
         savedAt: cached.fetchedAt,
+        short: shortOf(cached),
       };
     throw err;
   }
   const { slotKey, plan } = fresh;
-  await db.cachedPlan.put({ slotKey, plan, fetchedAt: Date.now() }, "next");
-  return { slotKey, plan, readiness: fresh.readiness ?? null, savedAt: null };
+  const quick = await short;
+  // One write with the plan: a later one could bring back a record a finished session dropped.
+  const saved: CachedPlan = {
+    slotKey,
+    plan,
+    fetchedAt: Date.now(),
+    ...(quick && { short: { slotKey: quick.slotKey, plan: quick.plan } }),
+  };
+  await db.cachedPlan.put(saved, "next");
+  return {
+    slotKey,
+    plan,
+    readiness: fresh.readiness ?? null,
+    savedAt: null,
+    short: shortOf(saved),
+  };
 }
 
 // networkMode "always": the default pauses while the browser reports offline, so the cached
@@ -76,8 +108,8 @@ export const nextSessionQueryOptions = queryOptions({
   refetchOnReconnect: true,
 });
 
-// ponytail: the 25-minute and the lighter plan are never cached, so they are offered online only.
-// Upgrade path: save them in Dexie beside `cachedPlan` "next".
+// ponytail: the lighter plan is never cached, so it is offered online only (the 25-minute one is
+// saved with the normal plan by fetchNextSession). Upgrade path: save it beside `short`.
 export const variantSessionQueryOptions = (v: { short: boolean; easy: boolean }) =>
   queryOptions({
     queryKey: ["sessions", "next", v],
@@ -105,6 +137,13 @@ const hhmm = (ms: number) =>
     hourCycle: "h23",
     timeZone: "Asia/Ho_Chi_Minh",
   }).format(ms);
+
+/** Under the title of a screen showing its copy saved on this device at `ms` (Tiến độ, Tuần này). */
+export const savedLine = (ms: number) =>
+  t("Đang xem bản lưu lúc {time} ngày {day}. Có mạng là Forge cập nhật.", {
+    time: hhmm(ms),
+    day: dayShort(localDate(new Date(ms))),
+  });
 
 /** Shown when the local session store could not be read: retry, never assume there is none. */
 export function ActiveReadError({ onRetry }: { onRetry: () => void }) {
@@ -271,15 +310,19 @@ export function NextSessionCard() {
   const waitForProfile =
     readProfileFlag(user.id) === null && (profile.isPending || profile.data?.profile === null);
   const next = useQuery({ ...nextSessionQueryOptions, enabled: !waitForProfile });
+  const online = useOnline();
+  // The 25-minute plan fetched (and saved) with the normal one: the tile needs no request of its
+  // own, so it works offline and on a weak signal. Only without one does it ask the server.
+  const savedShort = next.data?.short;
   // The normal query stays mounted while the short or lighter one is shown, so going back needs
   // no refetch.
   const [short, setShort] = useState(false);
   const [easy, setEasy] = useState(false);
+  const fromSaved = short && !easy && savedShort !== undefined;
   const variant = useQuery({
     ...variantSessionQueryOptions({ short, easy }),
-    enabled: short || easy,
+    enabled: (short || easy) && !fromSaved,
   });
-  const online = useOnline();
   const navigate = useNavigate();
 
   if (retryRead) return <ActiveReadError onRetry={retryRead} />;
@@ -313,11 +356,12 @@ export function NextSessionCard() {
       setShort(false);
       setEasy(false);
     };
-    if (variant.data)
+    const shown = fromSaved && next.data ? { ...next.data, plan: savedShort } : variant.data;
+    if (shown)
       return (
         <PlanCard
           key={`${short}-${easy}`}
-          next={variant.data}
+          next={shown}
           short={short}
           onToggle={short ? () => setShort(false) : online ? () => setShort(true) : undefined}
           readiness={readiness}
@@ -347,7 +391,7 @@ export function NextSessionCard() {
         key="normal"
         next={next.data}
         short={false}
-        onToggle={online ? () => setShort(true) : undefined}
+        onToggle={online || savedShort ? () => setShort(true) : undefined}
         readiness={readiness}
         easy={false}
         onEasy={onEasy}

@@ -24,16 +24,27 @@ import { WeighInSheet } from "./WeighInSheet.tsx";
 
 type Item = { label: string; Icon: ComponentType<{ className?: string }>; run: () => void };
 
+/** The sheets the menu opens. */
+export type LogSheet = "weigh" | "sleep" | "steps" | "flag" | "sport";
+
 /**
  * Hôm nay's one way in for logging: a glass "+" in the top bar opening an iOS menu under it, a
  * glyph and a word on each row, in three groups (the meal; the body and the day's numbers; a sick
  * or away day). A tap outside or Escape closes it and gives the focus back to the "+". The meal
  * sheet belongs to Hôm nay (one sheet and one undo note for the whole screen), so it only asks for
- * it; the weigh-in and sport sheets live here, and the tape measurements have their own page.
+ * it. The other sheets live here, but Hôm nay holds which one is open (`open`), so its checklist
+ * rows open the same sheets as the "+"; the tape measurements have their own page.
  */
-export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
+export function LogMenu({
+  onLogFood,
+  open,
+  onOpen,
+}: {
+  onLogFood: () => void;
+  open: LogSheet | null;
+  onOpen: (sheet: LogSheet | null) => void;
+}) {
   const [menu, setMenu] = useState(false);
-  const [open, setOpen] = useState<"weigh" | "sleep" | "steps" | "flag" | "sport" | null>(null);
   const navigate = useNavigate();
   // Today's weigh-in from TargetCard's query (or today's saved copy offline), never fetched from
   // here: TargetCard waits for the profile check before asking a brand-new user's targets.
@@ -66,26 +77,26 @@ export function LogMenu({ onLogFood }: { onLogFood: () => void }) {
     setMenu(false);
     run();
   };
-  const close = () => setOpen(null);
+  const close = () => onOpen(null);
   const groups: Item[][] = [
     [{ label: t("Ghi bữa ăn"), Icon: MealIcon, run: onLogFood }],
     [
       {
         label: weighIn ? t("Sửa cân nặng") : t("Nhập cân nặng"),
         Icon: ScaleIcon,
-        run: () => setOpen("weigh"),
+        run: () => onOpen("weigh"),
       },
-      { label: t("Ghi giấc ngủ"), Icon: MoonIcon, run: () => setOpen("sleep") },
-      { label: t("Ghi thể thao"), Icon: BallIcon, run: () => setOpen("sport") },
+      { label: t("Ghi giấc ngủ"), Icon: MoonIcon, run: () => onOpen("sleep") },
+      { label: t("Ghi thể thao"), Icon: BallIcon, run: () => onOpen("sport") },
       { label: t("Nhập số đo"), Icon: RulerIcon, run: () => void navigate({ to: "/so-do" }) },
-      { label: t("Ghi bước chân"), Icon: ShoeIcon, run: () => setOpen("steps") },
+      { label: t("Ghi bước chân"), Icon: ShoeIcon, run: () => onOpen("steps") },
     ],
     [
       {
         // FLAG_WORD is DayFlagSheet's Vietnamese; its English is in that sheet's catalog.
         label: flag ? t("Hôm nay: {flag}", { flag: t(FLAG_WORD[flag]) }) : t("Ngày ốm hoặc đi xa"),
         Icon: BandaidsIcon,
-        run: () => setOpen("flag"),
+        run: () => onOpen("flag"),
       },
     ],
   ];

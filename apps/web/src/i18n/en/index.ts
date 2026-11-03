@@ -1,17 +1,23 @@
 import api from "./api.ts";
 import body3d from "./body3d.ts";
+import checkin from "./checkin.ts";
 import content from "./content.ts";
 import exercises from "./exercises.ts";
+import foodDays from "./food-days.ts";
 import inbody from "./inbody.ts";
 import library from "./library.ts";
 import onboarding from "./onboarding.ts";
 import progress from "./progress.ts";
+import progressChecks from "./progress-checks.ts";
 import session from "./session.ts";
+import sessionEdit from "./session-edit.ts";
 import settings from "./settings.ts";
 import sheets from "./sheets.ts";
 import shell from "./shell.ts";
 import today from "./today.ts";
+import todayOffline from "./today-offline.ts";
 import week from "./week.ts";
+import weighIns from "./weigh-ins.ts";
 
 /** Every English line, keyed by the Vietnamese it replaces. One file per area, so areas never clash. */
 export const EN: Readonly<Record<string, string>> = {
@@ -29,4 +35,11 @@ export const EN: Readonly<Record<string, string>> = {
   ...exercises,
   ...inbody,
   ...body3d,
+  // Fix catalogs: one file per change, so work done in parallel never clashes.
+  ...foodDays,
+  ...weighIns,
+  ...sessionEdit,
+  ...progressChecks,
+  ...checkin,
+  ...todayOffline,
 };

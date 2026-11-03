@@ -422,14 +422,20 @@ it("loads a 25-minute session on request", async () => {
   );
   renderAt("/");
   expect(await screen.findByText("2 bài · khoảng 55 phút")).toBeInTheDocument();
+  const shortAsks = () =>
+    fetchMock.mock.calls.filter(([i]) => String(i) === "/api/sessions/next?minutes=25").length;
+  const asked = shortAsks();
   fireEvent.click(screen.getByRole("button", { name: "Bận? Buổi ngắn 25 phút" }));
   expect(await screen.findByText("2 bài · khoảng 25 phút")).toBeInTheDocument();
-  expect(fetchMock.mock.calls.some(([i]) => String(i) === "/api/sessions/next?minutes=25")).toBe(
-    true,
-  );
-  // The short plan is never saved as the offline plan.
+  // Asked with the normal plan (saved with it below): the tile shows that answer, with no request
+  // of its own.
+  expect(shortAsks()).toBe(asked);
+  // The short plan rides with the offline plan (for the gym without signal), never in its place.
   const db = openUserDb("u1");
-  expect((await db.cachedPlan.get("next"))?.plan.nameVi).toBe("Thân trên A");
+  expect(await db.cachedPlan.get("next")).toMatchObject({
+    plan: { nameVi: "Thân trên A" },
+    short: { slotKey: "upper_a", plan: SHORT },
+  });
 
   fireEvent.click(screen.getByRole("button", { name: "Cách Forge chọn buổi tập này" }));
   const sheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
@@ -470,10 +476,80 @@ it("shows why a short session failed to load and goes back to the normal one", a
   expect(await screen.findByText("2 bài · khoảng 55 phút")).toBeInTheDocument();
 });
 
-it("offers no short session offline but still starts the saved plan", async () => {
+/** The next session online: the normal plan, and SHORT for `?minutes=25`. */
+function mockNextWithShort() {
+  const fetchMock = mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }] });
+  const base = fetchMock.getMockImplementation();
+  if (!base) throw new Error("no fetch mock");
+  fetchMock.mockImplementation(async (input, init) =>
+    String(input).includes("minutes=25")
+      ? new Response(JSON.stringify({ slotKey: "upper_a", plan: SHORT }), { status: 200 })
+      : base(input, init),
+  );
+}
+
+it("offers the 25-minute session offline, as in a gym basement, once Hôm nay opened online", async () => {
+  cacheOwner();
+  mockNextWithShort();
+  const first = renderAt("/");
+  expect(await screen.findByText("2 bài · khoảng 55 phút")).toBeInTheDocument();
+  first.unmount();
+
+  // No signal at all: the plan and its 25-minute version come from this device.
+  onlineManager.setOnline(false);
+  mockFetch({});
+  const { router } = renderAt("/");
+  expect(await screen.findByText(/^Kế hoạch đã lưu lúc \d\d:\d\d$/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Bận? Buổi ngắn 25 phút" }));
+  expect(await screen.findByText("2 bài · khoảng 25 phút")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Bắt đầu" }));
+  expect(await screen.findByRole("heading", { name: "Thân trên A (ngắn)" })).toBeInTheDocument();
+  const db = openUserDb("u1");
+  const rows = await db.outbox.toArray();
+  expect(rows).toHaveLength(1);
+  const op = rows[0]?.op;
+  expect(op).toMatchObject({ op: "session.start", slotKey: "upper_a", plan: SHORT });
+  expect(router.state.location.pathname).toBe(`/tap/${op?.id}`);
+});
+
+it("shows the 25-minute session on a weak signal, where the browser still says online", async () => {
+  cacheOwner();
+  mockNextWithShort();
+  renderAt("/");
+  expect(await screen.findByText("2 bài · khoảng 55 phút")).toBeInTheDocument();
+  // No "offline" event: the flag stays true while every request fails.
+  const fetchMock = mockFetch({});
+  fireEvent.click(screen.getByRole("button", { name: "Bận? Buổi ngắn 25 phút" }));
+  expect(await screen.findByText("2 bài · khoảng 25 phút")).toBeInTheDocument();
+  expect(screen.queryByText(/Không tải được buổi ngắn/)).toBeNull();
+  expect(fetchMock.mock.calls.filter(([i]) => String(i).includes("minutes=25"))).toHaveLength(0);
+});
+
+it("keeps the 25-minute session when the signal drops with Hôm nay open", async () => {
+  cacheOwner();
+  mockNextWithShort();
+  renderAt("/");
+  expect(await screen.findByText("2 bài · khoảng 55 phút")).toBeInTheDocument();
+  mockFetch({});
+  onlineManager.setOnline(false);
+  fireEvent.click(await screen.findByRole("button", { name: "Bận? Buổi ngắn 25 phút" }));
+  expect(await screen.findByText("2 bài · khoảng 25 phút")).toBeInTheDocument();
+  expect(screen.queryByText(/Không tải được buổi ngắn/)).toBeNull();
+});
+
+it("offers no short session offline without one saved for that slot, but starts the saved plan", async () => {
   cacheOwner();
   const db = openUserDb("u1");
-  await db.cachedPlan.put({ slotKey: "upper_a", plan: PLAN, fetchedAt: SAVED_AT }, "next");
+  // A 25-minute plan for another slot never stands in for this one.
+  await db.cachedPlan.put(
+    {
+      slotKey: "upper_a",
+      plan: PLAN,
+      fetchedAt: SAVED_AT,
+      short: { slotKey: "lower_a", plan: SHORT },
+    },
+    "next",
+  );
   onlineManager.setOnline(false);
   mockFetch({});
   const { router } = renderAt("/");

@@ -5,6 +5,7 @@ import {
   type StallAction,
   type WeekOverview,
   type WeekSession,
+  weekStartLocal,
 } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -17,25 +18,54 @@ import {
   EyeIcon,
   EyeOffIcon,
 } from "../components/icons.tsx";
+import { savedLine } from "../components/NextSessionCard.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { GlassButton, LinkRow, Panel, Section } from "../components/ui.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
+import { currentDb } from "../data/db.ts";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { exName, t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { profileQueryOptions } from "../lib/onboarding.ts";
-import { useOnline } from "../lib/online.ts";
+import { readCopy, saveCopy } from "../lib/savedCopy.ts";
 
+/** Tuần này as shown: `savedAt` (ms) is set on the copy saved on this device, never on a fresh one. */
+type SavedWeek = WeekOverview & { savedAt?: number };
+const SAVED = "week";
+
+/**
+ * GET /api/week, kept on this device as Tiến độ's: offline, on a timeout or a 5xx this week's last
+ * good answer stands in (with its savedAt); a 4xx (409: no program yet) is final.
+ */
 export const weekQueryOptions = queryOptions({
   queryKey: ["week"],
-  queryFn: async () => {
+  queryFn: async (): Promise<SavedWeek> => {
     // Push a just-finished session first, so it counts as done instead of planned.
     await flushOutbox().catch(() => {});
-    return api<WeekOverview>("/api/week");
+    try {
+      const week = await api<WeekOverview>("/api/week");
+      saveCopy(SAVED, { ...week, savedAt: Date.now() });
+      return week;
+    } catch (err) {
+      const saved = err instanceof ApiError && err.status < 500 ? null : readCopy<SavedWeek>(SAVED);
+      // This week's copy only: last week's sessions are not this week's.
+      if (saved?.weekStart !== weekStartLocal(new Date())) throw err;
+      // Nor one saved before a session ended on this device (still queued, or sent but this GET
+      // failed): it would list that session as still to come.
+      const last = await currentDb()
+        .activeSession.get("last")
+        .catch(() => {
+          throw err;
+        });
+      if (last?.finishedAt && Date.parse(last.finishedAt) > (saved.savedAt ?? 0)) throw err;
+      return saved;
+    }
   },
+  networkMode: "always",
   retry: false,
+  refetchOnReconnect: true,
 });
 
 export const Route = createFileRoute("/_app/tuan-nay")({ component: Week });
@@ -198,7 +228,6 @@ function Cardio() {
 }
 
 function Week() {
-  const online = useOnline();
   const { data, isError, error } = useQuery(weekQueryOptions);
   const [why, setWhy] = useState<{ reasons: Reason[]; topics?: string[] } | null>(null);
   const [hidden, toggleHidden] = useHiddenNumbers();
@@ -209,15 +238,15 @@ function Week() {
   return (
     <TabPage
       title={t("Tuần này")}
+      subtitle={data?.savedAt !== undefined && savedLine(data.savedAt)}
       actions={
         <GlassButton aria-label={hidden ? t("Hiện số") : t("Ẩn số")} onClick={toggleHidden}>
           {hidden ? <EyeIcon /> : <EyeOffIcon />}
         </GlassButton>
       }
     >
-      {!online ? (
-        <Panel>{t(NEED_NETWORK)}</Panel>
-      ) : isError ? (
+      {/* Unreachable with no copy of this week saved: weekError asks for the network. */}
+      {isError ? (
         <>
           <Panel>{weekError(error)}</Panel>
           <CheckinBlock />

@@ -34,6 +34,7 @@ import { useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, EyeIcon, EyeOffIcon } from "../components/icons.tsx";
 import { LineChart } from "../components/LineChart.tsx";
 import { ModalSheet, SheetTitle } from "../components/ModalSheet.tsx";
+import { savedLine } from "../components/NextSessionCard.tsx";
 import { hoursVi } from "../components/SleepSheet.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { ActionRow, GlassButton, LinkRow, Panel, Section } from "../components/ui.tsx";
@@ -47,16 +48,36 @@ import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { exName, locale, t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
+import { readCopy, saveCopy } from "../lib/savedCopy.ts";
 import { dayShort } from "../lib/today.ts";
 
+/** Tiến độ as shown: `savedAt` (ms) is set on the copy saved on this device, never on a fresh one. */
+type SavedView = ProgressView & { savedAt?: number };
+const SAVED = "progress";
+
+/**
+ * GET /api/progress, kept on this device: offline, on a timeout or a 5xx the last good answer
+ * stands in (with its savedAt); a 4xx is final. networkMode, retry and refetchOnReconnect as in
+ * foodTodayQueryOptions, so the copy shows while the browser reports offline.
+ */
 export const progressQueryOptions = queryOptions({
   queryKey: ["progress"],
-  queryFn: async () => {
+  queryFn: async (): Promise<SavedView> => {
     // Push a just-finished session first, so its strength estimate and the next target count it.
     await flushOutbox().catch(() => {});
-    return api<ProgressView>("/api/progress");
+    try {
+      const view = await api<ProgressView>("/api/progress");
+      saveCopy(SAVED, { ...view, savedAt: Date.now() });
+      return view;
+    } catch (err) {
+      const saved = err instanceof ApiError && err.status < 500 ? null : readCopy<SavedView>(SAVED);
+      if (saved) return saved;
+      throw err;
+    }
   },
+  networkMode: "always",
   retry: false,
+  refetchOnReconnect: true,
 });
 
 export const Route = createFileRoute("/_app/tien-do")({ component: Progress });
@@ -113,21 +134,26 @@ const liftName = (lift: ProgressLift) => {
 type Why = { reasons: Reason[]; topics?: string[] };
 
 function Progress() {
-  const online = useOnline();
   const { data, isError, error } = useQuery(progressQueryOptions);
   const [hidden, toggleHidden] = useHiddenNumbers();
   const [why, setWhy] = useState<Why | null>(null);
+  // A copy saved on an earlier day ends on a day that was still being logged. FoodCalendar judges
+  // every day but today, so that day is left out of it.
+  const savedDay = data?.savedAt === undefined ? null : localDate(new Date(data.savedAt));
+  const unfinished = savedDay !== null && savedDay < localDate(new Date()) ? savedDay : null;
 
   return (
     <TabPage
       title={t("Tiến độ")}
+      subtitle={data?.savedAt !== undefined && savedLine(data.savedAt)}
       actions={
         <GlassButton aria-label={hidden ? t("Hiện số") : t("Ẩn số")} onClick={toggleHidden}>
           {hidden ? <EyeIcon /> : <EyeOffIcon />}
         </GlassButton>
       }
     >
-      {!online || (isError && !(error instanceof ApiError)) ? (
+      {/* Unreachable with no copy saved; with one, the queryFn answers with it (savedAt). */}
+      {isError && !(error instanceof ApiError) ? (
         <Panel>{t("Cần mạng để xem tiến độ.")}</Panel>
       ) : isError ? (
         <Panel>{failureText(error, t("Không tải được tiến độ."))}</Panel>
@@ -170,7 +196,7 @@ function Progress() {
           {/* What was eaten is not a body number, so "Ẩn số" leaves it shown. */}
           <Section id="tien-do-an-uong" title={t("Ăn uống từng ngày")}>
             <div className={CARD}>
-              <FoodCalendar fallback={data.foodDays} />
+              <FoodCalendar fallback={data.foodDays.filter((d) => d.day !== unfinished)} />
             </div>
             <LinkRow
               className="mt-3"
@@ -699,6 +725,7 @@ function WaistBody({ data }: { data: ProgressView }) {
  * Sites never measured stay listed, so the list says what is left to measure.
  */
 function Girths() {
+  const online = useOnline();
   const { data, isError } = useQuery(bodyQueryOptions);
   const [hidden] = useHiddenNumbers();
   const navigate = useNavigate();
@@ -738,7 +765,8 @@ function Girths() {
         </div>
       ) : (
         <p className="px-[calc(var(--margin)+16px)] t-sub text-text-2" role="status">
-          {isError ? t("Không tải được số đo.") : t("Đang tải…")}
+          {/* Offline the request waits for the network: say so instead of loading forever. */}
+          {isError || !online ? t("Không tải được số đo.") : t("Đang tải…")}
         </p>
       )}
       <ActionRow className="mt-3" onClick={() => void navigate({ to: "/so-do" })}>

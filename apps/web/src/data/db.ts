@@ -14,7 +14,13 @@ import { isStandalone } from "../lib/pwa.ts";
 // Only `dexie` and lib/pwa.ts at runtime: test/setup.ts loads this file before any test's
 // vi.mock runs, so pulling in lib/auth.ts or lib/api.ts here would defeat those mocks.
 
-export type CachedPlan = { slotKey: string; plan: PlannedSession; fetchedAt: number /* ms */ };
+export type CachedPlan = {
+  slotKey: string;
+  plan: PlannedSession;
+  fetchedAt: number /* ms */;
+  /** The 25-minute plan fetched with it, for the short session offline; missing on older copies. */
+  short?: { slotKey: string; plan: PlannedSession };
+};
 
 export type ActiveSession = {
   sessionId: string;

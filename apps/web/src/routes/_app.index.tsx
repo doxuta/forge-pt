@@ -1,11 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useRef, useState } from "react";
 import { FoodLogSheet } from "../components/food/FoodLogSheet.tsx";
 import { MealsCard } from "../components/food/MealsCard.tsx";
 import { type UndoNote, UndoToast } from "../components/food/UndoToast.tsx";
 import { Highlights } from "../components/Highlights.tsx";
 import { IfThenCard } from "../components/IfThenCard.tsx";
-import { LogMenu } from "../components/LogMenu.tsx";
+import { EyeIcon, EyeOffIcon } from "../components/icons.tsx";
+import { LogMenu, type LogSheet } from "../components/LogMenu.tsx";
 import { MeasureDue } from "../components/MeasureDue.tsx";
 import { NextSessionCard } from "../components/NextSessionCard.tsx";
 import { SummaryCard } from "../components/SummaryCard.tsx";
@@ -13,12 +14,19 @@ import { TabPage } from "../components/TabPage.tsx";
 import { TargetCard } from "../components/TargetCard.tsx";
 import { TodayChecklist } from "../components/TodayChecklist.tsx";
 import { TodayDone, useTodayDone } from "../components/TodayDone.tsx";
+import { GlassButton } from "../components/ui.tsx";
 import { useActiveSession } from "../data/activeSession.ts";
+import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { t } from "../lib/i18n.ts";
 import { dayLabel } from "../lib/today.ts";
 
 // The `_app` layout guards this route (login, profile) and handles a background 401.
-export const Route = createFileRoute("/_app/")({ component: Home });
+export const Route = createFileRoute("/_app/")({
+  // ?ghi=can-nang opens the weigh-in sheet straight away (the morning weigh-in reminder's way in).
+  validateSearch: (search: Record<string, unknown>): { ghi?: "can-nang" } =>
+    search.ghi === "can-nang" ? { ghi: "can-nang" } : {},
+  component: Home,
+});
 
 /** Today's session slot: the next session, or (once done today) a look back at it. */
 function SessionSlot() {
@@ -31,23 +39,49 @@ function SessionSlot() {
 
 /**
  * The dashboard: today's targets, the next session, the weight and streak tiles, a row on a
- * measuring day, today's meals, the habit card, the targets in detail. Logging goes through the "+" in the top bar only. One
- * meal sheet and one undo note serve the whole screen.
+ * measuring day, today's meals, the habit card, the targets in detail. Logging goes through the "+"
+ * in the top bar and the checklist's rows still to do, which open the same sheets. One meal sheet
+ * and one undo note serve the whole screen.
  */
 function Home() {
   const now = new Date();
+  const { ghi } = Route.useSearch();
+  const navigate = useNavigate();
   const [detail, setDetail] = useState(false);
   const [logging, setLogging] = useState(false);
+  const [sheet, setSheet] = useState<LogSheet | null>(ghi === "can-nang" ? "weigh" : null);
   const [note, setNote] = useState<UndoNote | null>(null);
+  const [hidden, toggleHidden] = useHiddenNumbers();
+  const slot = useRef<HTMLDivElement>(null);
   const openLog = () => setLogging(true);
+  const openSheet = (next: LogSheet | null) => {
+    setSheet(next);
+    // Opened by the reminder's link: a reload or a step back must not open it again.
+    if (next === null && ghi) void navigate({ to: "/", search: {}, replace: true });
+  };
   return (
     <TabPage
       title={t("Hôm nay")}
       subtitle={dayLabel(now)}
-      actions={<LogMenu onLogFood={openLog} />}
+      actions={
+        <>
+          <GlassButton aria-label={hidden ? t("Hiện số") : t("Ẩn số")} onClick={toggleHidden}>
+            {hidden ? <EyeIcon /> : <EyeOffIcon />}
+          </GlassButton>
+          <LogMenu onLogFood={openLog} open={sheet} onOpen={openSheet} />
+        </>
+      }
     >
-      <TodayChecklist />
+      <TodayChecklist
+        onOpen={(kind) => {
+          if (kind === "weigh" || kind === "sleep") setSheet(kind);
+          else if (kind === "train") slot.current?.scrollIntoView?.({ block: "start" });
+          else openLog();
+        }}
+      />
       <SummaryCard onDetails={() => setDetail(true)} />
+      {/* Where the checklist's session row scrolls to; empty, so the cards keep their spacing. */}
+      <div ref={slot} />
       <SessionSlot />
       <Highlights />
       <MeasureDue />

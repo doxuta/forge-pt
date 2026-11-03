@@ -1,11 +1,12 @@
 import {
+  type FoodLogItem,
   localDate,
   type PlannedExercise,
   type PlannedSession,
   type TodayTargets,
 } from "@forge/engine";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { setLangForTest } from "../src/lib/i18n.ts";
@@ -505,21 +506,37 @@ it("keeps the field focused when a sheet's ✓ is pressed, so one tap saves on i
   );
 });
 
-it("lists the day's few things at the top, ticked from what was logged", async () => {
+/** A meal logged today: 500 kcal and 30 g of protein. */
+const MEAL: FoodLogItem = {
+  id: "f1",
+  loggedAt: new Date().toISOString(),
+  foodId: null,
+  name: "Cơm gà",
+  size: null,
+  quantity: 1,
+  kcal: 500,
+  proteinG: 30,
+  fatG: null,
+  carbG: null,
+  estimate: false,
+};
+
+/**
+ * Hôm nay at `path` on a day the plan asks for a session: today's targets as given (no weigh-in,
+ * no sleep by default), today's food lines, and the next session; `routes` answer in their place.
+ */
+function openToday(
+  over: Partial<TodayTargets> = {},
+  items: FoodLogItem[] = [],
+  path = "/",
+  routes: Parameters<typeof mockFetch>[0] = {},
+) {
   signIn();
   const today = localDate(new Date());
   mockFetch({
     "/api/me": [200, { user: OWNER }],
     "/api/profile": [200, { profile: { sex: "male" } }],
-    "/api/targets/today": [
-      200,
-      {
-        ...TARGETS,
-        day: today,
-        weighIn: { day: today, kg: 60.4, status: "ok" },
-        sleepMinutes: 330,
-      },
-    ],
+    "/api/targets/today": [200, { ...TARGETS, day: today, weighIn: null, ...over }],
     "/api/stats": [
       200,
       statsOf({
@@ -528,26 +545,163 @@ it("lists the day's few things at the top, ticked from what was logged", async (
     ],
     "/api/food/today": [
       200,
-      { day: today, items: [], totals: { kcal: 0, proteinG: 0, fatG: 0, carbG: 0, approx: false } },
+      { day: today, items, totals: { kcal: 0, proteinG: 0, fatG: 0, carbG: 0, approx: false } },
     ],
+    "/api/sessions/next": [200, { slotKey: "upper_a", plan: planOf(["barbell-bench-press"]) }],
+    ...routes,
   });
-  renderAt("/");
+  return renderAt(path);
+}
+
+/** GET /api/stats with today's habit state: a session planned today, and one started today. */
+const habitOf = (expectedToday: boolean, trainedToday: boolean) => ({
+  "/api/stats": [
+    200,
+    statsOf({ habit: { expectedToday, trainedToday, missState: "none", reasons: [] } }),
+  ] as [number, unknown],
+});
+
+it("lists the day's few things at the top, ticked from what was logged", async () => {
+  const today = localDate(new Date());
+  const first = openToday({ weighIn: { day: today, kg: 60.4, status: "ok" }, sleepMinutes: 330 });
   const list = await screen.findByRole("region", { name: "Việc hôm nay" });
   // The habit state comes with the week's stats, after the targets.
   await within(list).findByText("Tập hôm nay");
   const rows = within(list).getAllByRole("listitem");
+  // Nothing logged yet is not "nothing eaten": the food rows say so, with no figure.
   expect(rows.map((r) => r.textContent)).toEqual([
     "Xong: Cân buổi sáng60,4 kg",
     "Xong: Ghi giấc ngủ đêm quangủ 5 giờ 30",
     "Chưa: Tập hôm nayđể giữ nhịp tuần này",
-    expect.stringMatching(/^Chưa: Ăn đủ đạmcòn \d+ g$/),
-    expect.stringMatching(/^Chưa: Ăn đủ calocòn [\d.]+ kcal$/),
+    "Chưa: Ăn đủ đạmchưa ghi",
+    "Chưa: Ăn đủ calochưa ghi",
   ]);
   expect(within(list).getByText("2/5 xong")).toBeInTheDocument();
   // The line over the list joins last night's short sleep to today's session.
   expect(
     within(list).getByText("Đêm qua bạn ngủ 5 giờ 30. Buổi hôm nay có bản nhẹ hơn nếu thấy mệt."),
   ).toBeInTheDocument();
+  first.unmount();
+
+  // One meal logged: what is left of each.
+  openToday({ weighIn: { day: today, kg: 60.4, status: "ok" }, sleepMinutes: 330 }, [MEAL]);
+  const after = await screen.findByRole("region", { name: "Việc hôm nay" });
+  expect(await within(after).findByText("còn 130 g")).toBeInTheDocument();
+  expect(within(after).getByText("còn 1.860 kcal")).toBeInTheDocument();
+  expect(after.textContent).not.toContain("chưa ghi");
+});
+
+it("speaks of the protein left over the list only once a meal is logged, on a rest day", async () => {
+  const first = openToday({ sleepMinutes: 450 }, [], "/", habitOf(false, false));
+  const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+  await within(list).findByText("hôm nay nghỉ cũng được");
+  // Nothing logged is not "nothing eaten": no grams left to eat.
+  expect(
+    within(list).getByText("Hôm nay nghỉ tập. Ngày nghỉ là lúc cơ phục hồi và lớn lên."),
+  ).toBeInTheDocument();
+  first.unmount();
+
+  openToday({ sleepMinutes: 450 }, [MEAL], "/", habitOf(false, false));
+  const after = await screen.findByRole("region", { name: "Việc hôm nay" });
+  expect(await within(after).findByText("còn 130 g")).toBeInTheDocument();
+  expect(
+    within(after).getByText("Hôm nay nghỉ tập. Còn 130 g đạm để cơ phục hồi sau các buổi trước."),
+  ).toBeInTheDocument();
+});
+
+it("says a session is done without calling an unlogged day fed, then the protein left", async () => {
+  const now = new Date().toISOString();
+  const trained = {
+    ...habitOf(true, true),
+    "/api/sessions/today": [
+      200,
+      [{ id: "s1", status: "done", startedAt: now, finishedAt: now, nameVi: "Thân trên A" }],
+    ] as [number, unknown],
+  };
+  const first = openToday({}, [], "/", trained);
+  const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+  // Today's sessions come after the stats: until then the session reads as only started.
+  await within(list).findByText("đã xong");
+  expect(
+    within(list).getByText("Đã tập xong. Đêm nay ngủ sớm để cơ phục hồi."),
+  ).toBeInTheDocument();
+  first.unmount();
+
+  openToday({}, [MEAL], "/", trained);
+  const after = await screen.findByRole("region", { name: "Việc hôm nay" });
+  await within(after).findByText("đã xong");
+  expect(await within(after).findByText("còn 130 g")).toBeInTheDocument();
+  expect(within(after).getByText("Đã tập xong. Còn 130 g đạm để cơ phục hồi.")).toBeInTheDocument();
+});
+
+it("opens what a row still to do asks for, and leaves done rows plain", async () => {
+  const scroll = vi.fn();
+  const before = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = scroll;
+  try {
+    openToday({ sleepMinutes: 450 });
+    const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+    await within(list).findByText("Tập hôm nay");
+    // Last night's sleep is in: a plain row, nothing to open.
+    expect(within(list).getByText("Ghi giấc ngủ đêm qua").closest("button")).toBeNull();
+    expect(within(list).getAllByRole("button")).toHaveLength(4);
+
+    fireEvent.click(within(list).getByRole("button", { name: /Cân buổi sáng/ }));
+    let sheet = await screen.findByRole("dialog", { name: "Nhập cân nặng hôm nay" });
+    expect(within(sheet).getByLabelText("Cân nặng (kg)")).toHaveFocus();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    for (const row of [/Ăn đủ đạm/, /Ăn đủ calo/]) {
+      fireEvent.click(within(list).getByRole("button", { name: row }));
+      sheet = await screen.findByRole("dialog", { name: "Ghi bữa ăn" });
+      fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    }
+
+    // The session row brings the session card up, just under the top bar.
+    const card = await screen.findByRole("region", { name: "Buổi tiếp theo: Thân trên A" });
+    fireEvent.click(within(list).getByRole("button", { name: /Tập hôm nay/ }));
+    expect(scroll).toHaveBeenCalledWith({ block: "start" });
+    expect((scroll.mock.contexts[0] as Element).nextElementSibling).toBe(card);
+  } finally {
+    Element.prototype.scrollIntoView = before;
+  }
+});
+
+it("opens the sleep sheet from its row, the same sheet as the + menu's", async () => {
+  openToday();
+  const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+  fireEvent.click(await within(list).findByRole("button", { name: /Ghi giấc ngủ đêm qua/ }));
+  const sheet = await screen.findByRole("dialog", { name: "Ghi giấc ngủ" });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("opens the weigh-in sheet when the morning reminder opens Hôm nay", async () => {
+  const { router } = openToday({}, [], "/?ghi=can-nang");
+  const sheet = await screen.findByRole("dialog", { name: "Nhập cân nặng hôm nay" });
+  expect(within(sheet).getByLabelText("Cân nặng (kg)")).toBeInTheDocument();
+  // Closed, the link is spent: a reload or a step back does not open it again.
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+  await waitFor(() => expect(router.state.location.search).toEqual({}));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("hides the checklist's figures with the Ẩn số button in the top bar", async () => {
+  const today = localDate(new Date());
+  openToday({ weighIn: { day: today, kg: 60.4, status: "ok" } }, [MEAL]);
+  const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+  expect(await within(list).findByText("còn 130 g")).toBeInTheDocument();
+  expect(within(list).getByText("60,4 kg")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Ẩn số" }));
+  expect(localStorage.getItem(HIDE_NUMBERS_KEY)).toBe("1");
+  await waitFor(() => expect(list.textContent).not.toMatch(/60,4|còn \d|\d+ g\b|kcal/));
+  // Back on: the same button, now "Hiện số".
+  fireEvent.click(screen.getByRole("button", { name: "Hiện số" }));
+  expect(await within(list).findByText("còn 130 g")).toBeInTheDocument();
+  expect(localStorage.getItem(HIDE_NUMBERS_KEY)).toBeNull();
 });
 
 it("asks for no more protein when it is a ceiling (kidney disease)", async () => {

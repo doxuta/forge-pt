@@ -49,9 +49,11 @@ export type DayState = {
   sleepMinutes: number | null;
   /** Kidney disease: protein is a ceiling, not a goal, so nothing asks for more. */
   proteinCeiling: boolean;
-  /** Grams of protein still to eat; null once enough, and always under a ceiling. */
+  /** A food line logged today. Without one nothing is known of what was eaten (not "ate nothing"). */
+  foodLogged: boolean;
+  /** Grams of protein still to eat; null once enough, with nothing logged, and under a ceiling. */
   proteinLeft: number | null;
-  /** Kcal still to eat; null once enough. */
+  /** Kcal still to eat; null once enough or with nothing logged. */
   kcalLeft: number | null;
   /** Things not ticked yet, rest rows aside. */
   todo: number;
@@ -69,6 +71,8 @@ export function todayHeadline(d: DayState): string {
   if (d.todo === 0) return t("Xong hết việc hôm nay. Ngủ đủ 7 tiếng để mai cơ thể hồi phục.");
   if (d.training) return t("Buổi tập đang dở. Vào tiếp khi bạn sẵn sàng.");
   if (d.trained) {
+    // Nothing logged says nothing of food: neither "còn … g" nor "ăn đủ".
+    if (!d.foodLogged) return t("Đã tập xong. Đêm nay ngủ sớm để cơ phục hồi.");
     if (d.proteinLeft !== null)
       return d.hidden
         ? t("Đã tập xong. Ăn đủ đạm hôm nay để cơ phục hồi.")
@@ -107,12 +111,16 @@ export function todayHeadline(d: DayState): string {
   return t("Hôm nay nghỉ tập. Ngày nghỉ là lúc cơ phục hồi và lớn lên.");
 }
 
+/** A row of the list as layout: a glyph, the words, the detail and the tick. */
+const ROW = "flex min-h-11 items-center gap-3 px-4 py-2";
+
 /**
  * "Việc hôm nay": the day's few things in one list, each ticked as it is done — the morning
  * weigh-in, last night's sleep, the session (or rest, or a sick day), protein and calories against
- * today's targets. It reads the queries Hôm nay already holds and never fetches the targets itself.
+ * today's targets. A thing still to do is a button that opens what it asks for (`onOpen`); done and
+ * rest rows stay plain. It reads the queries Hôm nay already holds and never fetches the targets.
  */
-export function TodayChecklist() {
+export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
   const [hidden] = useHiddenNumbers();
   const targets = useQuery({ ...targetsQueryOptions, enabled: false }).data ?? savedTargets();
   const stats = useQuery(statsQueryOptions).data ?? savedStats();
@@ -131,6 +139,9 @@ export function TodayChecklist() {
   const kcal = food?.totals.kcal ?? 0;
   const protein = Math.round(food?.totals.proteinG ?? 0);
   const proteinTarget = targets.macros.proteinG;
+  // No food line today is "not logged", never "ate nothing" (as FoodDay on Tiến độ): the two food
+  // rows give no figure and the line over the list speaks of training and sleep only.
+  const foodLogged = (food?.items.length ?? 0) > 0;
   const left = (n: number, unit: "g" | "kcal") =>
     hidden
       ? undefined
@@ -179,16 +190,23 @@ export function TodayChecklist() {
           {
             kind: "protein",
             label: t("Ăn đủ đạm"),
-            detail:
-              protein >= proteinTarget * ENOUGH ? undefined : left(proteinTarget - protein, "g"),
-            state: protein >= proteinTarget * ENOUGH ? "done" : "todo",
+            detail: !foodLogged
+              ? t("chưa ghi")
+              : protein >= proteinTarget * ENOUGH
+                ? undefined
+                : left(proteinTarget - protein, "g"),
+            state: foodLogged && protein >= proteinTarget * ENOUGH ? "done" : "todo",
           } satisfies Item,
         ]),
     {
       kind: "kcal",
       label: t("Ăn đủ calo"),
-      detail: kcal >= kcalTarget * ENOUGH ? undefined : left(kcalTarget - kcal, "kcal"),
-      state: kcal >= kcalTarget * ENOUGH ? "done" : "todo",
+      detail: !foodLogged
+        ? t("chưa ghi")
+        : kcal >= kcalTarget * ENOUGH
+          ? undefined
+          : left(kcalTarget - kcal, "kcal"),
+      state: foodLogged && kcal >= kcalTarget * ENOUGH ? "done" : "todo",
     },
   ];
   const count = items.filter((i) => i.state === "done").length;
@@ -200,8 +218,10 @@ export function TodayChecklist() {
     expected: stats?.habit?.expectedToday === true,
     sleepMinutes: targets.sleepMinutes,
     proteinCeiling: kidney,
-    proteinLeft: kidney || protein >= proteinTarget * ENOUGH ? null : proteinTarget - protein,
-    kcalLeft: kcal >= kcalTarget * ENOUGH ? null : kcalTarget - kcal,
+    foodLogged,
+    proteinLeft:
+      !foodLogged || kidney || protein >= proteinTarget * ENOUGH ? null : proteinTarget - protein,
+    kcalLeft: !foodLogged || kcal >= kcalTarget * ENOUGH ? null : kcalTarget - kcal,
     todo: total - count,
     hidden,
   });
@@ -219,11 +239,9 @@ export function TodayChecklist() {
         <ul className="border-t border-separator">
           {items.map((item) => {
             const [Glyph, colour] = GLYPH[item.kind];
-            return (
-              <li
-                key={item.label}
-                className="flex min-h-11 items-center gap-3 px-4 py-2 [&+&]:border-t [&+&]:border-separator"
-              >
+            const todo = item.state === "todo";
+            const row = (
+              <>
                 <Glyph className={`size-[22px] shrink-0 ${colour}`} />
                 <span className="min-w-0 flex-1 t-body text-text">
                   <span className="sr-only">
@@ -234,10 +252,28 @@ export function TodayChecklist() {
                 {item.detail && <span className="t-sub text-text-2">{item.detail}</span>}
                 {item.state === "done" ? (
                   <CheckCircleFillIcon aria-hidden className="size-5 shrink-0 text-tint" />
-                ) : item.state === "todo" ? (
+                ) : todo ? (
                   <CircleIcon aria-hidden className="size-5 shrink-0 text-text-3" />
                 ) : (
                   <span aria-hidden="true" className="size-5 shrink-0" />
+                )}
+              </>
+            );
+            return (
+              <li
+                key={item.label}
+                className={`[&+&]:border-t [&+&]:border-separator ${todo ? "" : ROW}`}
+              >
+                {todo ? (
+                  <button
+                    type="button"
+                    className={`${ROW} w-full text-left active:bg-fill-4`}
+                    onClick={() => onOpen(item.kind)}
+                  >
+                    {row}
+                  </button>
+                ) : (
+                  row
                 )}
               </li>
             );

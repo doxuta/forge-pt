@@ -11,6 +11,7 @@ const DAY: DayState = {
   expected: true,
   sleepMinutes: 450,
   proteinCeiling: false,
+  foodLogged: true,
   proteinLeft: 88,
   kcalLeft: 2580,
   todo: 4,
@@ -87,6 +88,26 @@ describe("the line over Việc hôm nay", () => {
       expect(line({ ...kidney, ...d })).not.toMatch(/đạm/);
   });
 
+  it("says nothing of food before the first meal is logged: no log is not 'ate nothing'", () => {
+    // What TodayChecklist passes on a day with no food line yet.
+    const unlogged = { foodLogged: false, proteinLeft: null, kcalLeft: null };
+    expect(line({ ...unlogged, trained: true })).toBe(
+      "Đã tập xong. Đêm nay ngủ sớm để cơ phục hồi.",
+    );
+    for (const d of [
+      { trained: true },
+      { trained: true, hidden: true },
+      { trained: true, proteinCeiling: true },
+      { training: true },
+      { expected: false },
+      { sleepMinutes: 330 },
+      { sleepMinutes: null },
+    ] satisfies Partial<DayState>[])
+      expect(line({ ...unlogged, ...d }), JSON.stringify(d)).not.toMatch(
+        /\d+ (g|kcal)\b|ăn đủ|đạm/i,
+      );
+  });
+
   it("says no food figure under Ẩn số", () => {
     for (const d of [
       { trained: true },
@@ -121,6 +142,7 @@ describe("the line over Việc hôm nay in English", () => {
       { expected: false },
       { expected: false, hidden: true },
       { expected: false, proteinLeft: null },
+      { trained: true, foodLogged: false, proteinLeft: null, kcalLeft: null },
     ];
     // Sleep lines carry the hours from SleepSheet, which is not this area's: their frame only.
     for (const d of shapes)

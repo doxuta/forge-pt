@@ -41,8 +41,6 @@ const planOf = (
 const UPPER_A = planOf("upper_a", "Thân trên A");
 const LOWER_A = planOf("lower_a", "Thân dưới A", [exercise("lower_a:0", "barbell-back-squat")]);
 
-const pathOf = (input: unknown) => new URL(String(input), "http://localhost").pathname;
-
 async function outboxOps<K extends SyncOp["op"]>(op: K) {
   const rows = await openUserDb("u1").outbox.toArray();
   return rows.map((r) => r.op).filter((o): o is Extract<SyncOp, { op: K }> => o.op === op);
@@ -194,8 +192,9 @@ it("refreshes the next session after logging football", async () => {
     screen.queryByRole("heading", { name: "Buổi tiếp theo: Thân dưới A" }),
   ).not.toBeInTheDocument();
   expect(await db.cachedPlan.get("next")).toBeUndefined();
+  // The normal plan only: each load also asks for the 25-minute one (?minutes=25).
   expect(
-    fetchMock.mock.calls.filter(([input]) => pathOf(input) === "/api/sessions/next"),
+    fetchMock.mock.calls.filter(([input]) => String(input) === "/api/sessions/next"),
   ).toHaveLength(2);
 });
 
