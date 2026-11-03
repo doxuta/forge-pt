@@ -1,4 +1,10 @@
-import type { CheckinStatus, IntakeAnswer, TodayTargets } from "@forge/engine";
+import {
+  CHECKIN,
+  type CheckinStatus,
+  type IntakeAnswer,
+  type Reason,
+  type TodayTargets,
+} from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Segmented, SegmentedButton } from "konsta/react";
 import { useState } from "react";
@@ -9,13 +15,15 @@ import { t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { profileQueryOptions } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
+import { dayShort } from "../lib/today.ts";
 import { FlameIcon } from "./icons.tsx";
 import { targetsQueryOptions } from "./TargetCard.tsx";
 import { Section } from "./ui.tsx";
 import { MoreRow, noteQueryOptions, WeeklyNote } from "./WeeklyNote.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
-// Each line below goes through t() where it is shown.
+// Each line below goes through t() where it is shown. LEARNING is the fallback for a hold whose
+// numbers did not come (see holdLine).
 const LEARNING =
   "Forge đang làm quen với cơ thể bạn. Cân thêm vài buổi sáng nữa rồi Forge mới chỉnh calo.";
 const HELD_TEXT: Partial<Record<CheckinStatus, string>> = {
@@ -34,6 +42,40 @@ const ANSWERS: [IntakeAnswer, string][] = [
 const WHY_RULES = ["weight.trend", "safety.limits"];
 /** The library card on the intake question: why it is asked and when the food log fills it in. */
 const INTAKE_TOPIC = "edu.nutrition.intake_question";
+
+/**
+ * A check-in held for weigh-ins, with its own numbers (the checkin.calibrating params): the Monday
+ * it can start, last week's weigh-ins against the 4 it needs, or what is still missing. Never "weigh
+ * more" while only the calendar holds it. Null without those numbers: LEARNING says it in general.
+ */
+function holdLine(status: CheckinStatus, p: Reason["params"] = {}): string | null {
+  if (status === "calibrating" && typeof p.readyFrom === "string")
+    return t("Forge đang làm quen với cơ thể bạn và sẽ chỉnh calo sớm nhất từ thứ Hai {day}.", {
+      day: dayShort(p.readyFrom),
+    });
+  // last7 counts the weigh-ins the check-in could use: none from a day marked ill or away, nor a
+  // far-off number left out, so it may be fewer than the user typed.
+  if (status === "few_weighins" && typeof p.last7 === "number")
+    return [
+      t("Tuần qua Forge dùng được {n} lần cân của bạn (không tính ngày ốm hoặc đi xa).", {
+        n: p.last7,
+      }),
+      t("Cân ít nhất {min} buổi sáng mỗi tuần thì Forge mới chỉnh calo.", {
+        min: CHECKIN.minLast7,
+      }),
+    ].join(" ");
+  // The engine names only the rule not met yet: too few weigh-ins, too few days, or both.
+  const points = typeof p.points === "number" ? CHECKIN.minPoints - p.points : 0;
+  const days = typeof p.spanDays === "number" ? CHECKIN.minSpanDays - p.spanDays : 0;
+  if (status !== "too_little_data" || (points <= 0 && days <= 0)) return null;
+  return [
+    t("Forge chưa đủ số cân để chỉnh calo."),
+    points > 0 ? t("Còn thiếu {n} lần cân.", { n: points }) : "",
+    days > 0 ? t("Các lần cân cần kéo dài thêm {n} ngày.", { n: days }) : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 
 const isConflict = (err: unknown) => err instanceof ApiError && err.status === 409;
 
@@ -98,8 +140,18 @@ export function CheckinBlock() {
   const logged = intake?.fromLogs?.answer === "more" ? "more" : null;
   const answer = intake ? (intake.answer ?? logged) : null;
   const edge = data.reasons.find((r) => r.ruleId === "checkin.recheck")?.params?.edge;
+  const held =
+    holdLine(status, data.reasons.find((r) => r.ruleId === "checkin.calibrating")?.params) ??
+    (HELD_TEXT[status] && t(HELD_TEXT[status]));
+  // Kept by the safety limits rather than for a small change: the number Forge wanted.
+  const wanted = data.reasons.find((r) => r.ruleId === "checkin.weekly_adjust")?.params?.wanted;
+  const capped = status === "on_track" && typeof wanted === "number" ? wanted : null;
   const why = data.reasons.filter(
-    (r) => r.ruleId.startsWith("checkin.") || WHY_RULES.includes(r.ruleId),
+    (r) =>
+      r.ruleId.startsWith("checkin.") ||
+      WHY_RULES.includes(r.ruleId) ||
+      // The line names the safety limits: their card explains them.
+      (capped !== null && r.ruleId === "energy.caps"),
   );
   // Whole sentences, each translated on its own: thanks (only for a typed answer), the kept
   // target, then what follows from the answer.
@@ -146,12 +198,17 @@ export function CheckinBlock() {
             )}
             {status === "on_track" && (
               <p>
-                {t("Chỉ tiêu tính lại gần như không đổi, nên Forge giữ {kcal}.", {
-                  kcal: kcal(targetKcal),
-                })}
+                {capped !== null
+                  ? t(
+                      "Forge muốn hạ chỉ tiêu xuống {wanted}, nhưng giới hạn an toàn giữ ở {kcal}.",
+                      { wanted: kcal(capped), kcal: kcal(targetKcal) },
+                    )
+                  : t("Chỉ tiêu tính lại gần như không đổi, nên Forge giữ {kcal}.", {
+                      kcal: kcal(targetKcal),
+                    })}
               </p>
             )}
-            {HELD_TEXT[status] && <p>{t(HELD_TEXT[status])}</p>}
+            {held && <p>{held}</p>}
             {status === "intake_off" && answer === "less" && (
               <p>
                 {[

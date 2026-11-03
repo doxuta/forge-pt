@@ -217,6 +217,95 @@ it("W5: a maintenance 600 kcal under the formula walks to the anchored deficit c
     estimateKcal: 2189,
   });
 });
+it("keeps the number Forge wanted when the deficit cap held the target (82,4 kg, E 2.578, prev 2.130)", () => {
+  const cut: EnergyContext = { ...A, weightKg: 82.4, waistCm: 94, ratePctPerWeek: 0.7 };
+  const m = "2026-11-09";
+  const held: TargetRecord = {
+    ...startRecord(cut, addDays(m, -35)),
+    targetKcal: 2130,
+    maintenanceKcal: 2578,
+  };
+  // Losing 448 kcal a day below the 2130 target: the trend alone puts maintenance at 2578 again.
+  const weighIns = Array.from(
+    { length: 28 },
+    (_, i): WeighIn => ({
+      day: addDays(m, i - 28),
+      kg: r3(82.4 + ((2130 - 2578) / 7700) * (i - 27)),
+      status: "ok",
+    }),
+  );
+  const row = evaluateWeek({ monday: m, records: [held], weighIns, ctx: cut });
+  // 2578 − 634 for 0.7 %/week steps to 1980; the deficit cap (25 % of the formula's 2839) lifts it
+  // back to 2129, so the target stays at 2130 although Forge wanted 150 kcal less.
+  expect(row).toMatchObject({
+    status: "on_track",
+    targetKcal: 2130,
+    inputs: { bound: "step,deficit", wantedKcal: 1980 },
+  });
+  expect(Math.abs(row.maintenanceKcal - 2578)).toBeLessThanOrEqual(2);
+  const adjust = (records: TargetRecord[], ctx: EnergyContext, today: string) =>
+    targetsView({ records, ctx, today }).reasons.find((r) => r.ruleId === "checkin.weekly_adjust")
+      ?.params;
+  // The sheet names the wanted number instead of "under 50 kcal, so Forge keeps it".
+  expect(adjust([held, row], cut, m)).toMatchObject({ wanted: 1980 });
+  expect(adjust([held, row], cut, m)).not.toHaveProperty("kept");
+  // An ordinary on_track week (W1–W4b's 01-04: Tc rounds back to 2080) wanted nothing else.
+  const rs = simulate(2500, M.slice(0, 9));
+  expect(rs[9]).toMatchObject({ status: "on_track", targetKcal: 2080 });
+  expect(rs[9]!.inputs).not.toHaveProperty("wantedKcal");
+  expect(adjust(rs, A, "2027-01-04")).toMatchObject({ kept: 2080 });
+  expect(adjust(rs, A, "2027-01-04")).not.toHaveProperty("wanted");
+});
+it("keeps the number Forge wanted when the floor alone held the target, but not a step under 50 kcal", () => {
+  // A 65-year-old woman, 150 cm and 46 kg, cutting 0,5 %/week (−253 kcal a day) at the 1200 floor.
+  const small: EnergyContext = {
+    ...A,
+    sex: "female",
+    age: 65,
+    heightCm: 150,
+    weightKg: 46,
+    waistCm: 70,
+    daysPerWeek: 3,
+    minutesPerSession: 45,
+  };
+  const m = "2026-11-09";
+  const week = (maintenanceKcal: number) => {
+    const held: TargetRecord = {
+      ...startRecord(small, addDays(m, -35)),
+      targetKcal: 1200,
+      maintenanceKcal,
+    };
+    // Eating 1200 at that maintenance: the trend alone gives it back.
+    const weighIns = Array.from(
+      { length: 28 },
+      (_, i): WeighIn => ({
+        day: addDays(m, i - 28),
+        kg: r3(46 + ((1200 - maintenanceKcal) / 7700) * (i - 27)),
+        status: "ok",
+      }),
+    );
+    const row = evaluateWeek({ monday: m, records: [held], weighIns, ctx: small });
+    const view = targetsView({ records: [held, row], ctx: small, today: m });
+    return { row, adjust: view.reasons.find((r) => r.ruleId === "checkin.weekly_adjust")?.params };
+  };
+  // 1371 − 253 = 1118 sits above the deficit cap (1070): the floor alone lifts it to 1200.
+  const floor = week(1371);
+  expect(floor.row).toMatchObject({
+    status: "on_track",
+    targetKcal: 1200,
+    inputs: { bound: "floor", wantedKcal: 1120 },
+  });
+  expect(floor.adjust).toMatchObject({ wanted: 1120 });
+  // 1430 − 253 = 1177: the floor holds this one too, but under 50 kcal away it barely changed.
+  const near = week(1430);
+  expect(near.row).toMatchObject({
+    status: "on_track",
+    targetKcal: 1200,
+    inputs: { bound: "floor" },
+  });
+  expect(near.row.inputs).not.toHaveProperty("wantedKcal");
+  expect(near.adjust).toMatchObject({ kept: 1200 });
+});
 it("D1: eating 2700 kcal at a 2500 maintenance without answering stops at the band edge, not at the floor", () => {
   const rs = simulate(2500, M, { eat: () => 2700 });
   expect(rows(rs)).toEqual([

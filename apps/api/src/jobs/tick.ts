@@ -1,5 +1,14 @@
-import { energyTargets, profiles, pushLog, pushSubscriptions, users, weighIns } from "@forge/db";
 import {
+  dayFlags,
+  energyTargets,
+  profiles,
+  pushLog,
+  pushSubscriptions,
+  users,
+  weighIns,
+} from "@forge/db";
+import {
+  DATA_HOLDS,
   dueReminders,
   type HabitStatus,
   inWindow,
@@ -103,10 +112,12 @@ async function remind(deps: TickDeps, u: Candidate, now: Date, today: string, m:
   // Monday 07:00–11:00: compute this week's check-in row, like opening the app (Decision 5).
   // Runs without push too, so the weekly note has its row.
   let weeklyReady = false;
+  let weeklyHeld = false;
   if (m === today && inWindow(now, REMINDERS.weekly)) {
     try {
       const view = await loadTargets(db, u.id, now);
       weeklyReady = view.intake !== null && view.intake.answer === null;
+      weeklyHeld = DATA_HOLDS.includes(view.status);
     } catch (e) {
       // The weigh-in reminder still goes out.
       console.error("forge tick", e);
@@ -114,12 +125,18 @@ async function remind(deps: TickDeps, u: Candidate, now: Date, today: string, m:
   }
   if (!push || !u.hasPush) return;
 
-  const [habit, weighed, sent] = await Promise.all([
+  const [habit, weighed, flagged, sent] = await Promise.all([
     loadHabit(db, u.id, now),
     db
       .select({ day: weighIns.day })
       .from(weighIns)
       .where(and(eq(weighIns.userId, u.id), eq(weighIns.day, today)))
+      .limit(1),
+    // Any mark (ill, away, another break): the check-in leaves that day's weigh-in out.
+    db
+      .select({ day: dayFlags.day })
+      .from(dayFlags)
+      .where(and(eq(dayFlags.userId, u.id), eq(dayFlags.day, today)))
       .limit(1),
     db
       .select({ kind: pushLog.kind })
@@ -130,8 +147,10 @@ async function remind(deps: TickDeps, u: Candidate, now: Date, today: string, m:
     now,
     preferredTime: u.preferredTime,
     weighedToday: weighed.length > 0,
+    excusedToday: flagged.length > 0,
     habit: habit ?? NO_HABIT,
     weeklyReady,
+    weeklyHeld,
     sentToday: sent.map((s) => s.kind),
   });
   for (const r of due) {

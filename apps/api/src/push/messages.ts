@@ -2,16 +2,30 @@ import type { MissState, ReminderKind, ReminderVariant } from "@forge/engine";
 
 type Message = { body: string; path: string };
 // Every pair dueReminders can return; a missing text fails tsc, not a tick.
-type MessageKey = "weigh_in" | "weekly/plain" | "weekly/weigh_first" | `training/${MissState}`;
+type MessageKey =
+  | "weigh_in"
+  | "weekly/plain"
+  | "weekly/weigh_first"
+  | "weekly/hold"
+  | `training/${MissState}`;
 
 // weigh_in has one text; the others depend on the variant dueReminders picked.
 const MESSAGES: Record<MessageKey, Message> = {
-  weigh_in: { body: "Cân sáng nay nhé: sau khi đi vệ sinh, trước khi ăn.", path: "/" },
+  // Hôm nay opens Nhập cân nặng on ?ghi=can-nang.
+  weigh_in: { body: "Cân sáng nay nhé: sau khi đi vệ sinh, trước khi ăn.", path: "/?ghi=can-nang" },
   "weekly/plain": {
     body: "Đã có calo tuần mới. Mở tab Tuần để xem và trả lời một câu hỏi.",
     path: "/tuan-nay",
   },
-  "weekly/weigh_first": { body: "Cân sáng nay rồi xem calo tuần mới nhé.", path: "/" },
+  // Monday's weigh-in ask: it opens Nhập cân nặng too.
+  "weekly/weigh_first": { body: "Cân sáng nay rồi xem calo tuần mới nhé.", path: "/?ghi=can-nang" },
+  // A week held for weigh-ins has no new calories to announce; the question still waits (§7.9).
+  // No "weigh more": a calibrating week waits for a date no weigh-in brings forward. Tuần names
+  // that date, or the weigh-ins still missing.
+  "weekly/hold": {
+    body: "Calo tuần này giữ như cũ. Mở tab Tuần để xem vì sao và trả lời một câu hỏi.",
+    path: "/tuan-nay",
+  },
   "training/none": { body: "Hôm nay là ngày tập. Buổi tập đã sẵn sàng.", path: "/" },
   "training/once": {
     body: "Hôm nay là ngày tập. Quay lại nhịp thôi, buổi ngắn 25 phút cũng được tính.",

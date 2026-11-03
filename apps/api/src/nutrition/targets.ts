@@ -92,6 +92,19 @@ const readRows = (db: DbOrTx, userId: string) =>
     .where(eq(energyTargets.userId, userId))
     .orderBy(asc(energyTargets.id));
 
+/**
+ * The targets Hôm nay showed on `day`: the rows that had taken effect by then, read with today's
+ * body but with that day's goal and rate, which the deficit cap and protein depend on (a goal
+ * change never rewrites past days). Null before the first live row.
+ */
+function viewOn(records: readonly TargetRecord[], ctx: EnergyContext, day: string) {
+  const upTo = records.filter((r) => r.effectiveFrom <= day);
+  const row = upTo.findLast((r) => !r.undone);
+  if (!row) return null;
+  const { goal, ratePctPerWeek } = row;
+  return targetsView({ records: upTo, ctx: { ...ctx, goal, ratePctPerWeek }, today: day });
+}
+
 /** Everything the targets rules read for one user at `now`; 409 without a profile. */
 async function readState(db: DbOrTx, userId: string, now: Date) {
   const [[profile], [screening], weighs, waists, answers, rows] = await Promise.all([
@@ -193,15 +206,13 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
   const records = rows.map(toRecord);
   const fromLogs = intakeFromLogs(
     Array.from({ length: 7 }, (_, i) => addDays(lastWeek, i)).flatMap((day) => {
-      const upTo = records.filter((r) => r.effectiveFrom <= day);
-      if (!upTo.some((r) => !r.undone)) return [];
+      const shown = viewOn(records, ctxNow, day);
+      if (!shown) return [];
       const items = food.filter((f) => f.day === day);
       return [
         {
           kcal: items.length > 0 ? items.reduce((sum, f) => sum + f.kcal, 0) : null,
-          targetKcal:
-            targetsView({ records: upTo, ctx: ctxNow, today: day }).targetKcal +
-            (sportByDay.get(day) ?? 0),
+          targetKcal: shown.targetKcal + (sportByDay.get(day) ?? 0),
         },
       ];
     }),
@@ -290,6 +301,18 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
   const trendKg = trend ? round1(trend.kg) : null;
   const rate = trendRate(series);
   const rateKgPerWeek = rate ? round2(rate.kgPerWeek) : null;
+  // The weekly change reads its direction from a straight line through the raw weigh-ins, the
+  // average from the smoothed series; over the same weeks they can disagree. "Cách Forge tính"
+  // never names both ways: without an average going the same way, the weekly line names none.
+  // Display only: the check-in rule is unchanged.
+  const adjust = view.reasons.find((r) => r.ruleId === "checkin.weekly_adjust");
+  if (
+    adjust?.params?.direction !== undefined &&
+    Math.sign(rate?.kgPerWeek ?? 0) !== (adjust.params.direction === "giảm" ? -1 : 1)
+  ) {
+    const { direction: _direction, observedKg: _observedKg, ...rest } = adjust.params;
+    adjust.params = rest;
+  }
   const asked =
     view.status !== "paused_screening" &&
     records.some((r) => r.kind === "weekly" && r.weekStart === s.m);
@@ -337,9 +360,9 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
 }
 
 /**
- * The kcal and protein targets in force on each of `days`, as Hôm nay showed them on that day:
- * the rows that had taken effect by then, read with today's body. Days before the first row are
- * left out. Read-only: call loadTargets first so this week's row exists.
+ * The kcal and protein targets in force on each of `days`, as Hôm nay showed them on that day
+ * (see viewOn). Days before the first row are left out. Read-only: call loadTargets first so this
+ * week's row exists.
  */
 export async function targetsOn(
   db: DbOrTx,
@@ -351,9 +374,8 @@ export async function targetsOn(
   const records = s.rows.map(toRecord);
   const out = new Map<string, { kcal: number; proteinG: number }>();
   for (const day of days) {
-    const upTo = records.filter((r) => r.effectiveFrom <= day);
-    if (!upTo.some((r) => !r.undone)) continue;
-    const v = targetsView({ records: upTo, ctx: s.ctxNow, today: day });
+    const v = viewOn(records, s.ctxNow, day);
+    if (!v) continue;
     out.set(day, {
       kcal: v.targetKcal + (s.sportByDay.get(day) ?? 0),
       proteinG: v.macros.proteinG,

@@ -27,6 +27,8 @@ vi.mock("../src/nutrition/targets.ts", async (orig) => {
 const ORIGIN = "http://localhost:5173";
 const WEIGH_IN = "Cân sáng nay nhé: sau khi đi vệ sinh, trước khi ăn.";
 const WEEKLY_WEIGH_FIRST = "Cân sáng nay rồi xem calo tuần mới nhé.";
+const WEEKLY_PLAIN = "Đã có calo tuần mới. Mở tab Tuần để xem và trả lời một câu hỏi.";
+const WEEKLY_HOLD = "Calo tuần này giữ như cũ. Mở tab Tuần để xem vì sao và trả lời một câu hỏi.";
 const TRAINING_ONCE = "Hôm nay là ngày tập. Quay lại nhịp thôi, buổi ngắn 25 phút cũng được tính.";
 const GOOD = "Chỉ tiêu đổi từ 2360 thành 2240 kcal.";
 
@@ -113,7 +115,7 @@ describe("runTick reminders", () => {
     expect(env.fake.calls).toHaveLength(1);
     expect(env.fake.calls[0]).toMatchObject({
       body: WEIGH_IN,
-      navigate: `${ORIGIN}/`,
+      navigate: `${ORIGIN}/?ghi=can-nang`,
       ttl: 10800,
       topic: "weigh_in",
     });
@@ -166,7 +168,7 @@ describe("runTick reminders", () => {
     expect(env.fake.calls).toHaveLength(1);
     expect(env.fake.calls[0]).toMatchObject({
       body: WEEKLY_WEIGH_FIRST,
-      navigate: `${ORIGIN}/`,
+      navigate: `${ORIGIN}/?ghi=can-nang`, // it asks for the weigh-in first: Nhập cân nặng opens
       ttl: 14100,
       topic: "weekly",
     });
@@ -183,6 +185,79 @@ describe("runTick reminders", () => {
     await runTick(answered.deps);
     expect(answered.fake.calls).toHaveLength(1);
     expect(answered.fake.calls[0]).toMatchObject({ body: WEIGH_IN, ttl: 10500, topic: "weigh_in" });
+  });
+
+  it("announces no new calories on a Monday held for weigh-ins", async () => {
+    const monday = async (weighInDays: string[]) => {
+      const env = await adjustedOn1123(); // daily weigh-ins to 11-22, the 11-23 row adjusted
+      for (const day of weighInDays) await seedDays(env.db, env.u.userId, day, 1);
+      await subscribe(env, env.u.userId);
+      const fake = fakePush();
+      env.deps.push = fake.send;
+      return { ...env, fake };
+    };
+
+    // Three weigh-ins in the week of 11-23 (spec §8.1 wants 4) and one this morning: the 11-30
+    // check-in holds the target for few_weighins, and the question is not answered yet.
+    const held = await monday(["2026-11-23", "2026-11-25", "2026-11-27", "2026-11-30"]);
+    at(held, "2026-11-30T00:30:00Z"); // Monday 07:30 +07
+    await runTick(held.deps);
+    const [row] = await held.db
+      .select({ status: energyTargets.status })
+      .from(energyTargets)
+      .where(
+        and(eq(energyTargets.userId, held.u.userId), eq(energyTargets.weekStart, "2026-11-30")),
+      );
+    expect(row?.status).toBe("few_weighins");
+    expect(held.fake.calls).toHaveLength(1);
+    expect(held.fake.calls[0]).toMatchObject({
+      body: WEEKLY_HOLD,
+      navigate: `${ORIGIN}/tuan-nay`,
+      ttl: 12600,
+      topic: "weekly",
+    });
+
+    // The adjusted week of 11-23, weighed this morning: new calories, said as before.
+    const adjusted = await monday(["2026-11-23"]);
+    at(adjusted, "2026-11-23T00:30:00Z");
+    await runTick(adjusted.deps);
+    expect(adjusted.fake.calls).toHaveLength(1);
+    expect(adjusted.fake.calls[0]).toMatchObject({
+      body: WEEKLY_PLAIN,
+      navigate: `${ORIGIN}/tuan-nay`,
+      topic: "weekly",
+    });
+
+    // Started the Monday before: the first check-in waits for its date (calibrating), which no
+    // weigh-in brings forward, so the same push asks for none.
+    const fresh = await memberEnv();
+    expect((await fresh.u.get("/api/targets/today")).status).toBe(200); // the start row, 10-26
+    at(fresh, "2026-11-02T00:30:00Z"); // Monday 07:30 +07
+    await runTick(fresh.deps);
+    const [first] = await fresh.db
+      .select({ status: energyTargets.status })
+      .from(energyTargets)
+      .where(
+        and(eq(energyTargets.userId, fresh.u.userId), eq(energyTargets.weekStart, "2026-11-02")),
+      );
+    expect(first?.status).toBe("calibrating");
+    expect(fresh.fake.calls).toEqual([
+      expect.objectContaining({
+        body: WEEKLY_HOLD,
+        navigate: `${ORIGIN}/tuan-nay`,
+        topic: "weekly",
+      }),
+    ]);
+  });
+
+  it("asks for no weigh-in on a day marked ill or away", async () => {
+    const env = await memberEnv();
+    at(env, "2026-11-02T23:50:00Z"); // Tuesday 06:50 +07
+    expect((await env.u.put("/api/day-flag", { kind: "sick" })).status).toBe(200);
+    at(env, "2026-11-03T00:00:00Z");
+    await runTick(env.deps);
+    expect(env.fake.calls).toHaveLength(0);
+    expect(await logRows(env)).toHaveLength(0);
   });
 
   it("drops a gone subscription and keeps the claim", async () => {

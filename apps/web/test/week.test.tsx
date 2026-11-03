@@ -482,6 +482,7 @@ it("invites a 'Gần đúng' answer only at the upper edge", async () => {
 });
 
 it("says when Forge is still learning the body or held by the health questions", async () => {
+  // Without the hold's numbers (no checkin.calibrating reason), the general line.
   openWeek({
     "/api/targets/today": [
       200,
@@ -505,6 +506,120 @@ it("says when Forge is still learning the body or held by the health questions",
       "Theo câu hỏi sức khỏe lúc đầu, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
     ),
   ).toBeInTheDocument();
+});
+
+/** Numbers of each paragraph in the check-in that has any: "2.130", "23/11", "3". */
+const numbersByLine = () =>
+  [...checkin().querySelectorAll("p")]
+    .map((p) => p.textContent?.match(/\d+(?:[.,/]\d+)*/g) ?? [])
+    .filter((nums) => nums.length > 0);
+const held = (status: string, params: Record<string, number | string>) => ({
+  ...TARGETS,
+  status,
+  weekChange: null,
+  undoable: false,
+  hasEstimate: false,
+  reasons: [{ ruleId: "checkin.calibrating", params }],
+});
+
+it("says how many weigh-ins a held check-in is missing, or the Monday it can start", async () => {
+  for (const [status, params, numbers] of [
+    // Last week's weigh-ins out of the 4 the check-in needs.
+    ["few_weighins", { last7: 3 }, ["3", "4"]],
+    // A date, not "weigh more": a daily weigher cannot bring it forward.
+    ["calibrating", { readyFrom: "2026-11-30" }, ["30/11"]],
+    // What is still missing: 8 weigh-ins, 14 days.
+    ["too_little_data", { points: 6 }, ["2"]],
+    ["too_little_data", { spanDays: 10 }, ["4"]],
+    ["too_little_data", { points: 5, spanDays: 10 }, ["3", "4"]],
+  ] as const) {
+    cleanup();
+    openWeek({ "/api/targets/today": [200, held(status, params)] });
+    await screen.findByText("kcal mỗi ngày");
+    expect(numbersByLine(), status).toEqual([["2.240"], numbers]);
+  }
+});
+
+it("says the safety limits held the target when Forge wanted less", async () => {
+  const onTrack = (params: Record<string, number>) => ({
+    ...TARGETS,
+    status: "on_track",
+    targetKcal: 2130,
+    weekChange: null,
+    undoable: false,
+    reasons: [
+      { ruleId: "energy.caps", params: { floor: 1500, gap: 450 } },
+      { ruleId: "checkin.weekly_adjust", params: { ...params, points: 28, maintenance: 2578 } },
+    ],
+  });
+  openWeek({ "/api/targets/today": [200, onTrack({ wanted: 1980 })] });
+  await screen.findByText("kcal mỗi ngày");
+  // The figure, the number Forge wanted beside the one it kept, the maintenance.
+  expect(numbersByLine()).toEqual([["2.130"], ["1.980", "2.130"], ["2.700"]]);
+  // The sheet explains the safety limits the line names.
+  fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về calo tuần này" }));
+  let sheet = within(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" }));
+  expect(sheet.getByText(explain({ ruleId: "energy.caps" }).titleVi)).toBeInTheDocument();
+  // The weekly card names the number Forge wanted too, in place of "under 50 kcal".
+  expect(sheet.getByText(/muốn hạ chỉ tiêu xuống 1\.980 kcal/)).toBeInTheDocument();
+  expect(sheet.queryByText(/chưa tới 50 kcal/)).toBeNull();
+
+  // An ordinary on-track week: only the kept target, and no safety card.
+  cleanup();
+  openWeek({ "/api/targets/today": [200, onTrack({ kept: 2130 })] });
+  await screen.findByText("kcal mỗi ngày");
+  expect(numbersByLine()).toEqual([["2.130"], ["2.130"], ["2.700"]]);
+  fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về calo tuần này" }));
+  sheet = within(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" }));
+  expect(sheet.queryByText(explain({ ruleId: "energy.caps" }).titleVi)).toBeNull();
+
+  // Ẩn số hides both calorie numbers.
+  cleanup();
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  openWeek({ "/api/targets/today": [200, onTrack({ wanted: 1980 })] });
+  await screen.findByRole("button", { name: "Tìm hiểu thêm về calo tuần này" });
+  expect(checkin().textContent).not.toMatch(/\d/);
+  // And the sheet's weekly card leaves the wanted number out with its sentence.
+  fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về calo tuần này" }));
+  const hiddenSheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
+  expect(hiddenSheet.textContent).not.toMatch(/1\.980|2\.130|muốn hạ chỉ tiêu/);
+});
+
+it("says the held and capped lines in English", async () => {
+  setLangForTest("en");
+  try {
+    for (const [targets, numbers] of [
+      [held("few_weighins", { last7: 1 }), ["1", "4"]],
+      [held("calibrating", { readyFrom: "2026-11-30" }), ["30"]], // "Nov 30"
+      [held("too_little_data", { points: 5, spanDays: 10 }), ["3", "4"]],
+      // Grouping marks dropped: numbers.ts builds its formatter before the switch.
+      [
+        {
+          ...TARGETS,
+          status: "on_track",
+          targetKcal: 2130,
+          weekChange: null,
+          undoable: false,
+          hasEstimate: false,
+          reasons: [{ ruleId: "checkin.weekly_adjust", params: { wanted: 1980 } }],
+        },
+        ["1980", "2130"],
+      ],
+    ] as const) {
+      cleanup();
+      openWeek({ "/api/targets/today": [200, targets] });
+      const kcal = await screen.findByRole("region", { name: "This week's calories" });
+      await within(kcal).findByText("kcal a day");
+      // The line under the figure, the only other one with a number.
+      const [, line = ""] = [...kcal.querySelectorAll("p")]
+        .map((p) => p.textContent ?? "")
+        .filter((text) => /\d/.test(text));
+      expect(line.replace(/(\d)[.,](\d)/g, "$1$2").match(/\d+/g)).toEqual(numbers);
+      expect(line, line).not.toMatch(VI_MARKS);
+    }
+  } finally {
+    setLangForTest("vi");
+  }
 });
 
 it("says the target was kept when the check-in is on track", async () => {

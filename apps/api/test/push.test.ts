@@ -297,14 +297,25 @@ describe("push routes", () => {
 describe("push messages", () => {
   it("builds small declarative payloads", () => {
     const table: [ReminderKind, ReminderVariant, string, string][] = [
-      ["weigh_in", "plain", "Cân sáng nay nhé: sau khi đi vệ sinh, trước khi ăn.", "/"],
+      [
+        "weigh_in",
+        "plain",
+        "Cân sáng nay nhé: sau khi đi vệ sinh, trước khi ăn.",
+        "/?ghi=can-nang",
+      ],
       [
         "weekly",
         "plain",
         "Đã có calo tuần mới. Mở tab Tuần để xem và trả lời một câu hỏi.",
         "/tuan-nay",
       ],
-      ["weekly", "weigh_first", "Cân sáng nay rồi xem calo tuần mới nhé.", "/"],
+      ["weekly", "weigh_first", "Cân sáng nay rồi xem calo tuần mới nhé.", "/?ghi=can-nang"],
+      [
+        "weekly",
+        "hold",
+        "Calo tuần này giữ như cũ. Mở tab Tuần để xem vì sao và trả lời một câu hỏi.",
+        "/tuan-nay",
+      ],
       ["training", "none", "Hôm nay là ngày tập. Buổi tập đã sẵn sàng.", "/"],
       [
         "training",
@@ -334,6 +345,9 @@ describe("push messages", () => {
       expect(payload).not.toContain("mutable");
       expect(Buffer.byteLength(payload)).toBeLessThan(1024);
     }
+    // The morning weigh-in reminder opens Nhập cân nặng on Hôm nay, not just Hôm nay.
+    const weighIn = JSON.parse(reminderPayload("weigh_in", "plain", ORIGIN, "2026-11-03"));
+    expect(weighIn.notification.navigate).toMatch(/\/\?ghi=can-nang$/);
     expect(JSON.parse(testPayload(ORIGIN))).toEqual({
       web_push: 8030,
       notification: {

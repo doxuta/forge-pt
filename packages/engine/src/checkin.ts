@@ -43,7 +43,8 @@ export interface TargetRecord {
   ratePctPerWeek: number; // snapshot for goal-change detection
   /**
    * Numbers the rule used, for "Vì sao?"; always has weightKg. intake "about" on a weekly row evaluated
-   * after a "Gần đúng" answer (ruling P4); side "up" | "down" on a weekly row that computed Tc.
+   * after a "Gần đúng" answer (ruling P4); side "up" | "down" on a weekly row that computed Tc;
+   * wantedKcal on a weekly row whose ±150 step the deficit cap or the floor held back.
    */
   inputs: Record<string, number | string>;
   undone: boolean;
@@ -372,6 +373,12 @@ export function evaluateWeek(x: {
   });
   const prevT = prev.targetKcal;
   const side = tc.kcal > prevT ? "up" : tc.kcal < prevT ? "down" : null;
+  // The target after the ±150 step alone (clampTarget's first link), before the deficit cap and
+  // the floor: when those safety caps, not the data, held the target, "Calo tuần này" says so.
+  const stepped = Math.min(prevT + CHECKIN.stepKcal, Math.max(prevT - CHECKIN.stepKcal, ec + b));
+  const capHeld =
+    (tc.bound.includes("deficit") || tc.bound.includes("floor")) &&
+    Math.abs(stepped - prevT) >= CHECKIN.deadBandKcal;
   // Two evaluations running on the same side of the target skip the dead band.
   const persistent = side !== null && prev.kind === "weekly" && prev.inputs.side === side;
   let status: CheckinStatus;
@@ -402,6 +409,7 @@ export function evaluateWeek(x: {
       meanTargetKcal: round1(tBar),
       estimateKcal: Math.round(eHat),
       bound: tc.bound.join(","),
+      ...(capHeld ? { wantedKcal: round10(stepped) } : {}),
       ...(side ? { side } : {}),
       ...(status === "recheck" ? { priorKcal: prior, bandLow, bandHigh } : {}),
       ...(confirmed ? { intake: "about" } : {}),
@@ -437,7 +445,12 @@ export function targetWarnings(
   return out;
 }
 
-const DATA_HOLDS: readonly CheckinStatus[] = ["calibrating", "few_weighins", "too_little_data"];
+/** Check-ins held for want of weigh-ins: the target stays, and no new calories are announced. */
+export const DATA_HOLDS: readonly CheckinStatus[] = [
+  "calibrating",
+  "few_weighins",
+  "too_little_data",
+];
 
 /** Today's targets, with the safety caps re-applied on read and the reasons in display order. */
 export function targetsView(x: {
@@ -604,9 +617,12 @@ export function targetsView(x: {
     reasons.push({
       ruleId: "checkin.weekly_adjust",
       params: {
-        ...(adjustRow === keptRow
-          ? { kept: targetKcal }
-          : { from: adjustRow.prevTargetKcal ?? adjustRow.targetKcal, to: adjustRow.targetKcal }),
+        // A target the safety caps held carries the number Forge wanted, never "under 50 kcal".
+        ...(adjustRow !== keptRow
+          ? { from: adjustRow.prevTargetKcal ?? adjustRow.targetKcal, to: adjustRow.targetKcal }
+          : adjustRow.inputs.wantedKcal === undefined
+            ? { kept: targetKcal }
+            : { wanted: Number(adjustRow.inputs.wantedKcal) }),
         ...(observedKg === 0 ? {} : { direction: direction(slope), observedKg }),
         points: Number(adjustRow.inputs.points),
         maintenance: adjustRow.maintenanceKcal,

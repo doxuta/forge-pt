@@ -13,7 +13,8 @@ export const REMINDERS = {
   maxPerDay: 2, // [Spec] §7.9
 } as const;
 
-export type ReminderVariant = "plain" | "weigh_first" | MissState;
+// "hold": Monday's check-in held the target for want of weigh-ins, so no new calories to show.
+export type ReminderVariant = "plain" | "weigh_first" | "hold" | MissState;
 
 export interface DueReminder {
   kind: ReminderKind;
@@ -70,8 +71,12 @@ export function dueReminders(x: {
   now: Date;
   preferredTime: string | null;
   weighedToday: boolean;
+  /** Today is marked ill or away: its weigh-in would be left out, so none is asked for. */
+  excusedToday: boolean;
   habit: HabitStatus;
   weeklyReady: boolean;
+  /** This week's check-in is calibrating, few_weighins or too_little_data. */
+  weeklyHeld: boolean;
   sentToday: readonly ReminderKind[];
 }): DueReminder[] {
   const { now, sentToday } = x;
@@ -86,7 +91,7 @@ export function dueReminders(x: {
   if (room() && isMonday && x.weeklyReady && fresh("weekly") && inWindow(now, REMINDERS.weekly)) {
     picked.push({
       kind: "weekly",
-      variant: x.weighedToday ? "plain" : "weigh_first",
+      variant: x.weeklyHeld ? "hold" : x.weighedToday || x.excusedToday ? "plain" : "weigh_first",
       ttlSeconds: ttlSeconds(now, REMINDERS.weekly),
     });
   }
@@ -96,6 +101,7 @@ export function dueReminders(x: {
     room() &&
     !weeklyCovers &&
     !x.weighedToday &&
+    !x.excusedToday &&
     fresh("weigh_in") &&
     inWindow(now, REMINDERS.weighIn)
   ) {

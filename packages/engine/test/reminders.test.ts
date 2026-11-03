@@ -20,8 +20,10 @@ const due = (x: Partial<Parameters<typeof dueReminders>[0]> & { now: Date }) =>
   dueReminders({
     preferredTime: null,
     weighedToday: false,
+    excusedToday: false,
     habit: NOT_EXPECTED,
     weeklyReady: false,
+    weeklyHeld: false,
     sentToday: [],
     ...x,
   });
@@ -68,6 +70,30 @@ it("merges Monday's weigh-in into the check-in reminder", () => {
   // The check-in is only ever a Monday reminder.
   expect(due({ now: at("2026-11-03T07:05:00"), weeklyReady: true })).toEqual([
     { kind: "weigh_in", variant: "plain", ttlSeconds: 10500 },
+  ]);
+});
+
+it("asks for no weigh-in on a day marked ill or away", () => {
+  // Those weigh-ins are left out of the check-in, so the morning reminder would ask for nothing.
+  expect(due({ now: at("2026-11-03T07:30:00"), excusedToday: true })).toEqual([]);
+  // Monday's check-in reminder still goes out, without asking to weigh first.
+  expect(due({ now: at("2026-11-02T07:30:00"), weeklyReady: true, excusedToday: true })).toEqual([
+    { kind: "weekly", variant: "plain", ttlSeconds: 12600 },
+  ]);
+  // The training reminder is not the weigh-in's business.
+  expect(due({ now: at("2026-11-03T17:30:00"), excusedToday: true, habit: EXPECTED })).toEqual([
+    { kind: "training", variant: "none", ttlSeconds: 1800 },
+  ]);
+});
+
+it("announces no new calories on a week held for weigh-ins", () => {
+  for (const weighedToday of [false, true])
+    expect(
+      due({ now: at("2026-11-02T07:30:00"), weeklyReady: true, weeklyHeld: true, weighedToday }),
+    ).toEqual([{ kind: "weekly", variant: "hold", ttlSeconds: 12600 }]);
+  // The question is answered: no check-in reminder, the weigh-in one comes back.
+  expect(due({ now: at("2026-11-02T07:30:00"), weeklyHeld: true })).toEqual([
+    { kind: "weigh_in", variant: "plain", ttlSeconds: 9000 },
   ]);
 });
 
