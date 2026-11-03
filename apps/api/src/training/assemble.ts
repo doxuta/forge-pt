@@ -34,13 +34,14 @@ import {
   type Reason,
   readinessToday,
   type SetLog,
+  SHORT_SLEEP_MINUTES,
   type StallAction,
   sessionE1rm,
   stallAction,
   TEMPLATES,
   weekStartLocal,
 } from "@forge/engine";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, lt } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 
 const DAY_MS = 86_400_000;
@@ -147,6 +148,7 @@ export async function loadEngineInputs(
     sports,
     sickRows,
     [sleepToday],
+    shortNightRows,
   ] = await Promise.all([
     db.select().from(profiles).where(eq(profiles.userId, userId)),
     db
@@ -181,6 +183,10 @@ export async function loadEngineInputs(
       .select({ minutes: sleepLogs.minutes })
       .from(sleepLogs)
       .where(and(eq(sleepLogs.userId, userId), eq(sleepLogs.day, today))),
+    db
+      .select({ day: sleepLogs.day })
+      .from(sleepLogs)
+      .where(and(eq(sleepLogs.userId, userId), lt(sleepLogs.minutes, SHORT_SLEEP_MINUTES))),
   ]);
   if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
   if (!program) throw new HTTPException(409, { message: "Chưa có giáo án" });
@@ -215,6 +221,8 @@ export async function loadEngineInputs(
     logs: logsBySession.get(s.id) ?? [],
   }));
   const done = all.filter((s) => s.status === "done");
+  // Mornings after a night shorter than the "Tập nhẹ hơn" offer's bar (local dates).
+  const shortNights = new Set(shortNightRows.map((r) => r.day));
   const newestFirst = [...done].reverse();
   const thisWeek = weekStartLocal(now);
   const { templateKey } = program;
@@ -429,7 +437,15 @@ export async function loadEngineInputs(
       )
         continue;
       const inWindow = done.filter((s) => s.startedAt >= from && s.startedAt <= now);
+      // A session after a short night (the "Tập nhẹ hơn" offer, taken or not) says how the night
+      // went, not whether the lift stalled: spec §197 checks recovery before any cut. It still
+      // counts as a session the lifter showed up for (adherence).
       const points = inWindow.flatMap((s) => {
+        if (
+          shortNights.has(localDate(s.startedAt)) ||
+          s.plan.reasons.some((r) => r.ruleId === "readiness.easy")
+        )
+          return [];
         const p = plannedFor(s, ex);
         const e1rm = sessionE1rm(p.logs);
         return e1rm === null

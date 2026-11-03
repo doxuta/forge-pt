@@ -1,9 +1,10 @@
 import { EQUIPMENT, exerciseById } from "@forge/content";
-import { programs, sessions, setLogs } from "@forge/db";
+import { programs, sessions, setLogs, sleepLogs } from "@forge/db";
 import {
   addDays,
   buildSession,
   fractionalSetsFromPlans,
+  localDate,
   type PlannedExercise,
   type PlannedSession,
   projectWeek,
@@ -157,7 +158,7 @@ describe("stall window", () => {
   const UB = plan("upper_b", [bench("upper_b:1", 80)]);
   /**
    * Two and a half ul4 cycles in 17 days, upper days on 0, 2, 8, 10 and 16; the stall actions
-   * after. A calibration set logs `calibrationKg`.
+   * after. A calibration set logs `calibrationKg`; `sleep16` is the night before day 16 (minutes).
    */
   const stallsAfter = async (
     ua0: PlannedSession,
@@ -165,8 +166,18 @@ describe("stall window", () => {
     ua8 = ua(80),
     ua16 = ua(80),
     calibrationKg = 80,
+    sleep16?: number,
   ) => {
     const r = await ready();
+    const start = r.clock.now.getTime() - 17.5 * DAY;
+    if (sleep16 !== undefined)
+      await r.db.insert(sleepLogs).values({
+        userId: r.u.userId,
+        day: localDate(new Date(start + 16 * DAY)),
+        bedTime: "23:00",
+        wakeTime: "07:00",
+        minutes: sleep16,
+      });
     const rows: Array<[number, PlannedSession]> = [
       [0, ua0],
       [1, plan("lower_a")],
@@ -179,7 +190,7 @@ describe("stall window", () => {
       [16, ua16],
       [17, plan("lower_a")],
     ];
-    await history(r, r.clock.now.getTime() - 17.5 * DAY, rows, calibrationKg);
+    await history(r, start, rows, calibrationKg);
     return (await r.inputs()).input.stallActions;
   };
 
@@ -190,6 +201,18 @@ describe("stall window", () => {
 
   it("reads the same three sessions as a stall when the first one had a planned load", async () => {
     expect((await stallsAfter(ua(80), plan("upper_b"))).get("upper_a:0")).toBe("reduce");
+  });
+
+  it("leaves out a session after a short night, eased or not: two rested ones judge nothing yet", async () => {
+    // The newest of the three flat sessions came after a 5-hour night: it says how the night went,
+    // not that the lift stalled (spec §197 checks recovery before a cut). A full night still cuts.
+    const flat = [ua(80), plan("upper_b"), ua(80), ua(80), 80] as const;
+    expect((await stallsAfter(...flat, 300)).get("upper_a:0")).toBeUndefined();
+    expect((await stallsAfter(...flat, 450)).get("upper_a:0")).toBe("reduce");
+    const easy = { ...ua(80), reasons: [{ ruleId: "readiness.easy" } as Reason] };
+    expect(
+      (await stallsAfter(ua(80), plan("upper_b"), ua(80), easy)).get("upper_a:0"),
+    ).toBeUndefined();
   });
 
   it("still cuts three flat sessions after the calibration, over 14 days", async () => {
