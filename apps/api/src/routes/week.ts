@@ -32,7 +32,11 @@ export function weekRoutes(deps: AppDeps) {
     requireNotBlocked(deps),
     async (c) => {
       const at = now();
-      const { next, input, cycleSlotKey, sessions } = await loadEngineInputs(db, c.var.user.id, at);
+      const { next, input, cycleSlotKey, sessions, lastExerciseForItem } = await loadEngineInputs(
+        db,
+        c.var.user.id,
+        at,
+      );
       const weekStart = weekStartLocal(at);
       const from = localMidnight(weekStart);
       const to = localMidnight(addDays(weekStart, 7));
@@ -89,7 +93,8 @@ export function weekRoutes(deps: AppDeps) {
         }),
         deload: input.deloadReason ? { ruleId: input.deloadReason } : null,
         stalls: [...input.stallActions].flatMap(([itemKey, action]): WeekStall[] => {
-          const ex = exerciseById(input.lastExerciseForItem.get(itemKey) ?? "");
+          // The lift the action is about (the builder's own map leaves out a cut's "keep").
+          const ex = exerciseById(lastExerciseForItem.get(itemKey) ?? "");
           if (!ex) return [];
           const reason: Reason =
             action === "keep"

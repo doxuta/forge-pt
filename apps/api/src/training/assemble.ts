@@ -49,6 +49,8 @@ const STALL_WINDOW_MS = 6 * WEEK_MS;
 // A sick mark older than this no longer eases the next session.
 const ILLNESS_EASE_DAYS = 14;
 const DEFAULT_TARGET_RIR = 3;
+// Reps a reps-first step may add above the catalog range (progression.ts keeps its own copy private).
+const REPS_FIRST_EXTRA = 3;
 
 type Log = SetLog & { swappedFrom: string | null };
 type Session = Omit<typeof sessions.$inferSelect, "plan"> & { plan: PlannedSession; logs: Log[] };
@@ -122,6 +124,11 @@ export async function loadEngineInputs(
   cycleSlotKey: string | null;
   /** Every session of the user, oldest first. */
   sessions: AssembledSession[];
+  /**
+   * Exercise last done per item, in template order. The builder's `input.lastExerciseForItem`
+   * holds only the items it keeps; this names what each item is now (Tuần, Tiến độ).
+   */
+  lastExerciseForItem: ReadonlyMap<string, string>;
   /** Why a lighter session is offered today ("Tập nhẹ hơn"); null when nothing is offered. */
   readiness: Readiness | null;
 }> {
@@ -197,7 +204,8 @@ export async function loadEngineInputs(
   }
   // Only logs of this user's own sessions are used (set_logs.user_id is not tied to the session's).
   // A stored plan this build cannot read (a row from before the plan was validated, or schema
-  // drift) is read as empty: its logs still count, and one bad row never breaks the next session.
+  // drift) is read as empty: its logs still count, as calibration (no planned load), and one bad
+  // row never breaks the next session.
   const all: Session[] = sessionRows.map((s) => ({
     ...s,
     plan: isPlannedSession(s.plan)
@@ -248,6 +256,7 @@ export async function loadEngineInputs(
   });
 
   // Exercise actually done per item in the latest done session of each slot (swaps come from logs).
+  // The stall window and the callers read it; the builder gets only part of it (see `keep` below).
   const lastExerciseForItem = new Map<string, string>();
   for (const slot of slots) {
     const s = newestFirst.find((x) => x.slotKey === slot.key);
@@ -256,6 +265,20 @@ export async function loadEngineInputs(
       lastExerciseForItem.set(pe.itemKey, swap?.exerciseId ?? pe.exerciseId);
     }
   }
+  // The exercise a swap put on an item (the SwapSheet, or a stall swap) and the one it took off,
+  // for as long as the item keeps it. Walked over the whole history: the sessions after a swap plan
+  // the swapped-in exercise with no swap of their own.
+  const chosen = new Map<string, { id: string; from: string | undefined }>();
+  const held = new Map<string, string>();
+  for (const s of done)
+    for (const pe of s.plan.exercises) {
+      const swap = s.logs.findLast((l) => l.swappedFrom === pe.exerciseId);
+      if (swap) chosen.set(pe.itemKey, { id: swap.exerciseId, from: pe.exerciseId });
+      else if (pe.reasons.some((r) => r.ruleId === "stall.detected" && r.params?.step === "swap"))
+        chosen.set(pe.itemKey, { id: pe.exerciseId, from: held.get(pe.itemKey) });
+      else if (chosen.get(pe.itemKey)?.id !== pe.exerciseId) chosen.delete(pe.itemKey);
+      held.set(pe.itemKey, swap?.exerciseId ?? pe.exerciseId);
+    }
 
   // The load an exercise was eased from in a session after a sick day or in a "Tập nhẹ hơn"
   // session (illness.return or readiness.easy carries it).
@@ -360,19 +383,45 @@ export async function loadEngineInputs(
         lastSick === null ? null : localMidnight(addDays(lastSick, 1)),
         new Date(now.getTime() - STALL_WINDOW_MS),
       ]);
+      // A reps-first step is no stall (spec §8.2): it holds the load while the reps climb, so the
+      // lift is not judged while its newest plan, in any slot (progression is per lift), is in one:
+      // the step itself, or a hold on the range it raised, short of the cap (where the load steps,
+      // or the lift holds and is judged again).
+      const newest = newestFirst
+        .flatMap((s) => s.plan.exercises)
+        .find((e) => e.exerciseId === ex.id);
+      const top = newest?.sets[0]?.targetReps[1] ?? 0;
+      if (
+        newest?.reasons.some((r) => r.ruleId === "progression.reps_first") ||
+        (top > ex.repRange[1] && top < ex.repRange[1] + REPS_FIRST_EXTRA)
+      )
+        continue;
       const inWindow = done.filter((s) => s.startedAt >= from && s.startedAt <= now);
       const points = inWindow.flatMap((s) => {
-        const e1rm = sessionE1rm(s.logs.filter((l) => l.exerciseId === ex.id));
-        return e1rm === null ? [] : [{ date: s.startedAt.toISOString(), e1rm }];
+        const p = plannedFor(s, ex);
+        const e1rm = sessionE1rm(p.logs);
+        return e1rm === null
+          ? []
+          : [{ date: s.startedAt.toISOString(), e1rm, calibration: p.calibration }];
       });
       const weeks = Math.max(1, (now.getTime() - from.getTime()) / WEEK_MS);
-      const adherence = inWindow.length / (profile.daysPerWeek * weeks);
-      const action = stallAction({
-        goal: profile.goal,
-        points,
-        adherence,
-        lastStep: history?.step ?? null,
-      });
+      // Against the week target Tuần shows: one slot of slack, as weekStreak and habit count it.
+      const adherence = inWindow.length / (Math.max(1, slots.length - 1) * weeks);
+      const judge = (pts: typeof points) =>
+        stallAction({
+          goal: profile.goal,
+          points: pts,
+          adherence,
+          lastStep: history?.step ?? null,
+        });
+      // A calibration session (no planned load, or swapped in) lifts a load the lifter picked, not a
+      // step of the progression, so the trend is also read without it. Only what both readings call
+      // a stall is acted on, with the milder action ("keep" over a cut's reduce; off a cut both give
+      // the same step): leaving it out can only take an action away, never add one. A light pick is
+      // often the lowest point, and the flat run after it alone would read as a stall.
+      const all = judge(points);
+      const trend = judge(points.filter((p) => !p.calibration));
+      const action = all && trend && (all === "keep" ? all : trend);
       if (action !== null) stalls.set(itemKey, action);
     }
 
@@ -401,6 +450,39 @@ export async function loadEngineInputs(
       fatigue: lastThree.filter((s) => s.feeling === "hard" || (s.srpe ?? 0) >= 9).length >= 2,
     }).reason;
   }
+  const stallActions = deloadReason === null ? stalls : new Map<string, StallAction>();
+
+  // What the builder keeps from last time (pick() reuses it while it fits): a swap's choice, and
+  // the lift a stall reduce or swap is about (the action is that lift's; a cut's "keep" changes no
+  // plan). Any other item is ranked again under today's equipment and pain flags, so a pick forced
+  // by missing equipment or by pain goes back to the ranked choice once that is over. Except an
+  // item that could rank into a lift a swap took out of its slot (or is about to): it keeps last
+  // time's exercise, so that lift does not come back in another item and a stall swap does not
+  // trade places with it (audit CODE-4). The same holds in the slot's plyo block.
+  // ponytail: while that swap holds, such an item also keeps a pick forced by missing equipment.
+  // Upgrade path: the builder takes the lifts to avoid, and every unchosen item ranks again.
+  const keep = new Map([...chosen].map(([k, c]): [string, string] => [k, c.id]));
+  for (const [k, a] of stallActions)
+    if (a !== "keep") keep.set(k, lastExerciseForItem.get(k) as string);
+  for (const slot of slots) {
+    const plyo = [...lastExerciseForItem.keys()].filter((k) => k.startsWith(`${slot.key}:plyo:`));
+    if (plyo.some((k) => chosen.has(k)))
+      for (const k of plyo) if (!keep.has(k)) keep.set(k, lastExerciseForItem.get(k) as string);
+    const keys = slot.items.map((_, i) => `${slot.key}:${i}`);
+    const away = keys
+      .flatMap((k) => [
+        chosen.get(k)?.from,
+        stallActions.get(k) === "swap" ? lastExerciseForItem.get(k) : undefined,
+      ])
+      .flatMap((id) => exerciseById(id ?? "") ?? []);
+    for (const [i, item] of slot.items.entries()) {
+      const id = lastExerciseForItem.get(keys[i]);
+      const rival = (e: Exercise) =>
+        e.pattern === item.pattern &&
+        (item.muscle === undefined || e.primary.includes(item.muscle));
+      if (id && !keep.has(keys[i]) && away.some(rival)) keep.set(keys[i], id);
+    }
+  }
 
   const painFlags = new Set<Muscle>();
   for (const s of all)
@@ -423,16 +505,18 @@ export async function loadEngineInputs(
     cycleSlotKey: cycleSession?.slotKey ?? null,
     sessions: all,
     readiness,
+    lastExerciseForItem,
     input: {
       templateKey,
       slotKey: next.slotKey,
       level: profile.level,
       goal: profile.goal,
       minutesAvailable: minutes ?? profile.minutesPerSession,
-      equipment: new Set(equipmentRows.map((r) => r.equipmentId)),
+      // Bodyweight exercises need no equipment: available whether "Không cần dụng cụ" is ticked.
+      equipment: new Set([...equipmentRows.map((r) => r.equipmentId), "bodyweight"]),
       catalog: EXERCISES,
       lastPerformance,
-      lastExerciseForItem,
+      lastExerciseForItem: keep,
       declaredLoads: new Map(
         declaredRows.map((r) => [r.exerciseId, { loadKg: r.loadKg, reps: r.reps }]),
       ),
@@ -448,7 +532,7 @@ export async function loadEngineInputs(
       breakDays,
       afterIllness,
       moderateOnly: limits?.moderateOnly ?? false,
-      stallActions: deloadReason === null ? stalls : new Map(),
+      stallActions,
     },
   };
 }
