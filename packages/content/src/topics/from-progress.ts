@@ -99,7 +99,8 @@ export const FROM_PROGRESS_TOPICS: TopicCard[] = [
       "Từng số riêng lẻ đều nhiễu: cân lên xuống theo nước, thước dây có sai số, sức nâng có ngày tốt ngày xấu. " +
       "Đọc chung với nhau, chúng cho biết cơ thể đang đi về hướng nào. " +
       "Cân được tính là đã lên hoặc xuống khi đi được ít nhất nửa mức mục tiêu của 4 tuần, và ít nhất 0,2 kg. " +
-      "Vòng eo tăng là dấu hiệu lên mỡ, vì vòng eo phản ánh mỡ bụng. " +
+      "Vòng eo phản ánh mỡ bụng, nhưng chỉ được tính là lên mỡ khi mỡ bụng đã trên mức khỏe (vòng eo chia chiều cao từ 0,5) mà vòng eo còn tăng. " +
+      "Dưới mức đó, eo nhích lên một chút khi tăng cân là bình thường, Forge không xem là vấn đề. " +
       "Ngực, bắp tay, cẳng tay, đùi hay bắp chân to ra, hoặc sức nâng tăng từ 2,5% (khoảng thêm 1 lần ở cùng mức tạ), là dấu hiệu lên cơ. " +
       "Sức nâng giảm từ 5% khi đang giảm cân là dấu hiệu có thể mất cơ. " +
       "Nhận định này không tự đổi gì trong kế hoạch: bạn quyết định có đổi mục tiêu hay không.",
@@ -109,15 +110,16 @@ export const FROM_PROGRESS_TOPICS: TopicCard[] = [
       "Each number on its own is noisy: weight moves with water, the tape has an error margin, and lifts have good and bad days. " +
       "Read together, they show which way your body is heading. " +
       "Weight counts as up or down once it has moved at least half of the goal's 4-week change, and at least 0.2 kg. " +
-      "A growing waist is a sign of fat gain, because the waist reflects belly fat. " +
+      "The waist reflects belly fat, but it counts as fat gain only when belly fat is already above the healthy level (a waist-to-height ratio of 0.5 or more) and the waist is still growing. " +
+      "Below that, a waist that creeps up a little while gaining is normal, and Forge doesn't treat it as a problem. " +
       "A bigger chest, arm, forearm, thigh or calf, or an estimated max up by 2.5% or more (about one more rep at the same weight), is a sign of muscle gain. " +
       "An estimated max down by 5% or more while losing weight is a sign you may be losing muscle. " +
       "This reading changes nothing in your plan on its own: you decide whether to change your goal.",
     sources: [
       BROWNING_2010,
       forge(
-        "cân tính là đổi khi đạt ít nhất nửa mức mục tiêu 4 tuần và ít nhất 0,2 kg; sức nâng tăng từ 2,5%, giảm từ 5%; số đo tay chân chỉ tính khi vượt sai số của thước dây",
-        "weight counts as moved at half the goal's 4-week change and at least 0.2 kg; lifts up from 2.5%, down from 5%; limb girths count only past the tape's error",
+        "cân tính là đổi khi đạt ít nhất nửa mức mục tiêu 4 tuần và ít nhất 0,2 kg; sức nâng tăng từ 2,5%, giảm từ 5%; số đo tay chân chỉ tính khi vượt sai số của thước dây; vòng eo chỉ tính là lên mỡ khi eo/chiều cao từ 0,5 và còn tăng (chủ dự án 04/11/2026)",
+        "weight counts as moved at half the goal's 4-week change and at least 0.2 kg; lifts up from 2.5%, down from 5%; limb girths count only past the tape's error; the waist counts as fat only at a waist-to-height ratio of 0.5 or more and still growing (owner, 2026-11-04)",
       ),
     ],
   },
