@@ -201,7 +201,8 @@ const CLOCK = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 const dayOf = (scan: InBodyDraft) => localDate(new Date(scan.measuredAt));
-const clockOf = (scan: InBodyDraft) => CLOCK.format(new Date(scan.measuredAt));
+/** The scan's clock time in Vietnam, "20:19". */
+export const clockOf = (scan: InBodyDraft) => CLOCK.format(new Date(scan.measuredAt));
 const minutesOf = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 
 /** "22/04" and "22 Apr", with the year when asked. */
@@ -212,8 +213,8 @@ function dateText(day: string, withYear: boolean): Text {
 }
 
 /** Fat mass: printed, else from weight and % (a scan from the history strip has no fat kg). */
-const fatKgOf = (s: InBodyDraft) => s.bodyFatKg ?? (s.weightKg * s.pbf) / 100;
-const leanKgOf = (s: InBodyDraft) => s.fatFreeKg ?? s.weightKg - fatKgOf(s);
+export const fatKgOf = (s: InBodyDraft) => s.bodyFatKg ?? (s.weightKg * s.pbf) / 100;
+export const leanKgOf = (s: InBodyDraft) => s.fatFreeKg ?? s.weightKg - fatKgOf(s);
 
 /**
  * The sheet's "Weight Control" box: the weight at the standard fat % (15 for men, 23 for women)

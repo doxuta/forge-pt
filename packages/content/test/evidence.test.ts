@@ -24,7 +24,8 @@ it("has exactly one sourced card per rule id and fills params", () => {
       expect(Boolean(s.doi || s.pmid) || s.strength === "heuristic").toBe(true);
   for (const c of CARDS) {
     expect(c.sources.length).toBeGreaterThanOrEqual(1);
-    expect(c.sources.length).toBeLessThanOrEqual(2);
+    // The body-analysis cards cite each table they use (addendum §9 overrides the 1–2 rule).
+    expect(c.sources.length).toBeLessThanOrEqual(c.ruleId.startsWith("body.") ? 4 : 2);
   }
   expect(
     explain({ ruleId: "progression.double", params: { from: 80, to: 82.5 } }).bodyVi,
@@ -364,7 +365,7 @@ it("has param-free cards for the Part 4 habit rules", () => {
 
 it("drops the Part 3 readiness rule and splits the skipped-muscle card", () => {
   expect(ALL_RULE_IDS).not.toContain("readiness.adjusted");
-  expect(ALL_RULE_IDS).toHaveLength(46); // + illness.return, readiness.easy
+  expect(ALL_RULE_IDS).toHaveLength(51); // + the five body-analysis cards
   // A card stored in an old session or in Dexie still opens, under the generic title.
   expect(explain({ ruleId: "readiness.adjusted" as RuleId }).titleVi).toBe("Quy tắc của Forge");
   const skip = explain({ ruleId: "pain.skip_muscle", params: { muscle: "chest" } });

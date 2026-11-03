@@ -414,6 +414,85 @@ export const forge = (what: string, whatEn?: string): Source => ({
   strength: "heuristic",
 });
 
+// Body-analysis addendum §9 (2026-11-04); each PMID checked on PubMed (esummary) the same day.
+export const GRANT_1980: Source = {
+  citation:
+    "Grant JP, Handbook of Total Parenteral Nutrition, 1980 (bảng in lại trong bài của Vaziri Y và cộng sự, Iran J Public Health, 2015)",
+  citationEn:
+    "Grant JP, Handbook of Total Parenteral Nutrition, 1980 (table reprinted in Vaziri Y and colleagues, Iran J Public Health, 2015)",
+  strength: "heuristic",
+};
+export const MEDLINEPLUS_FRAME: Source = {
+  citation: "MedlinePlus, Calculating body frame size (US National Library of Medicine, 2024)",
+  strength: "heuristic",
+};
+export const PETERS_ESTON_1993: Source = {
+  citation: "Peters DM, Eston R 1993, J Sports Sci",
+  pmid: "8450591",
+  strength: "weak",
+};
+export const BUTT: Source = {
+  citation:
+    "Butt C, Your Maximum Muscular Bodyweight and Measurements (weightrainer.net, chưa bình duyệt)",
+  citationEn:
+    "Butt C, Your Maximum Muscular Bodyweight and Measurements (weightrainer.net, not peer reviewed)",
+  strength: "heuristic",
+};
+export const KOURI_1995: Source = {
+  citation: "Kouri EM et al. 1995, Clin J Sport Med",
+  pmid: "7496846",
+  strength: "moderate",
+};
+export const KIM_2026: Source = {
+  citation: "Kim H et al. 2026, Nutrients (KNHANES, InBody 970)",
+  pmid: "42074983",
+  strength: "moderate",
+};
+export const CHEN_2020: Source = {
+  citation: "Chen LK et al. 2020, J Am Med Dir Assoc (AWGS 2019)",
+  pmid: "32033882",
+  strength: "strong",
+};
+export const DO_2025: Source = {
+  citation: "Do KT et al. 2025, J Cachexia Sarcopenia Muscle (Vietnam Osteoporosis Study)",
+  pmid: "39790036",
+  strength: "moderate",
+};
+export const LING_2011: Source = {
+  citation: "Ling CH et al. 2011, Clin Nutr",
+  pmid: "21555168",
+  strength: "moderate",
+};
+export const SCHOENFELD_2020_BIA: Source = {
+  citation: "Schoenfeld BJ et al. 2020, J Strength Cond Res",
+  pmid: "29927888",
+  strength: "moderate",
+};
+export const MCLESTER_2020: Source = {
+  citation: "McLester CN et al. 2020, J Clin Densitom",
+  pmid: "30472111",
+  strength: "moderate",
+};
+export const BOSHNJAKU_2021: Source = {
+  citation: "Boshnjaku A et al. 2021, Data Brief",
+  pmid: "33889693",
+  strength: "moderate",
+};
+export const TINSLEY_2017: Source = {
+  citation: "Tinsley GM et al. 2017, Med Sci Sports Exerc",
+  pmid: "27875499",
+  strength: "moderate",
+};
+export const INBODY_270: Source = {
+  citation: "InBody270 User's Manual và trang giải thích kết quả InBody 270 (tài liệu của hãng)",
+  citationEn: "InBody270 User's Manual and InBody 270 result-sheet page (manufacturer documents)",
+  strength: "heuristic",
+};
+export const ANSUR_FORGE = forge(
+  "chênh lệch bình thường giữa các vòng và cổ chân ước tính, Forge tự tính trên số đo công khai của quân đội Mỹ (ANSUR II, 4.082 nam)",
+  "normal gaps between sites and the ankle estimate, Forge's own analysis of public US Army measurements (ANSUR II, 4,082 men)",
+);
+
 const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "calibration.first_set": {
     titleVi: "Thử tạ để tìm mức hợp",
@@ -1502,6 +1581,109 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
         "a short 25-minute workout counts as a workout for the weekly streak and training rhythm",
       ),
     ],
+  },
+  "body.frame": {
+    titleVi: "Khung xương",
+    bodyVi:
+      "Forge ước tính khung xương từ cổ tay so với chiều cao: cổ tay nhỏ so với chiều cao là khung nhỏ. " +
+      "Chiều cao của bạn chia cho cổ tay được {ratio}. " +
+      "Với nam, trên 10,4 là khung nhỏ, từ 9,6 đến 10,4 là vừa, dưới 9,6 là lớn; với nữ là trên 11 và dưới 10,1. " +
+      "Forge chỉ gọi tên khung khi bảng cổ tay của Thư viện Y khoa Mỹ cũng xếp như vậy. " +
+      "Khung xương chỉ để mô tả: Forge không dùng nó để đổi calo, đạm hay cân nặng nên có.",
+    detailVi:
+      "Cách tính này dựa trên kinh nghiệm lâm sàng, chưa được kiểm chứng bằng kết quả sức khỏe. " +
+      "Trong các nghiên cứu, nó xếp nhiều người vào khung nhỏ hơn cách đo bề ngang khuỷu tay. " +
+      "Cách đo cổ tay: thước sát dưới cục xương nhô ở cổ tay, phía bàn tay.",
+    titleEn: "Body frame",
+    bodyEn:
+      "Forge estimates your frame from your wrist against your height: a small wrist for your height means a small frame. " +
+      "Your height divided by your wrist is {ratio}. " +
+      "For men, above 10.4 is a small frame, 9.6 to 10.4 medium and under 9.6 large; for women the marks are 11 and 10.1. " +
+      "Forge only names your frame when the US National Library of Medicine wrist chart agrees. " +
+      "Frame size only describes you: Forge never uses it to change calories, protein or a weight you should be.",
+    detailEn:
+      "This method comes from clinical practice and hasn't been checked against health outcomes. " +
+      "In studies it rates more people as small-framed than measuring elbow width does. " +
+      "How to measure your wrist: tape just below the bony bump on the hand side.",
+    sources: [GRANT_1980, MEDLINEPLUS_FRAME, PETERS_ESTON_1993],
+  },
+  "body.potential": {
+    titleVi: "Mức tối đa theo khung xương",
+    bodyVi:
+      "Forge ước tính vòng bắp tay, ngực, cổ, đùi và bắp chân lớn nhất mà người tập tự nhiên có khung xương như bạn thường đạt khi đã rất săn chắc. " +
+      "Công thức lấy từ số đo của khoảng 300 người tập thể hình không dùng chất cấm, dựa trên chiều cao, cổ tay và cổ chân. " +
+      "Đây là mức của những người giỏi nhất, không phải mức ai cũng đạt: đạt 90% đã đẹp như người mẫu thể hình, 95% là mục tiêu cả đời. " +
+      "Con số chỉ đúng khi mỡ thấp, dưới khoảng 15%; mỡ cao hơn làm phần trăm cao lên. " +
+      "Khung nhỏ không cản việc tăng cơ: nó chỉ làm mức tối đa thấp hơn người khung to cùng chiều cao.",
+    detailVi:
+      "Công thức chưa được đăng trên tạp chí khoa học và kém chính xác nhất ở người có cổ tay rất nhỏ hay rất lớn so với chiều cao. " +
+      "Hai vòng chênh nhau dưới 5 điểm phần trăm coi như ngang nhau. " +
+      "Cẳng tay không được so, vì Forge đo cẳng tay khi thả lỏng còn công thức đo khi nắm chặt tay. " +
+      "Khi chưa có số đo cổ chân, Forge ước tính cổ chân từ cổ tay và chiều cao theo số đo của quân đội Mỹ và ghi rõ là ước tính. " +
+      "Người tập tự nhiên giỏi nhất hiếm khi vượt chỉ số khối nạc khoảng 25 (đã quy về chiều cao 1,8 m), và công thức này cho mức gần như vậy.",
+    titleEn: "Your ceiling for your frame",
+    bodyEn:
+      "Forge estimates the largest arm, chest, neck, thigh and calf that a drug-free lifter with your frame usually reaches when very lean. " +
+      "The formula comes from about 300 drug-free bodybuilders and uses your height, wrist and ankle. " +
+      "It's the level of the very best, not what everyone reaches: 90% already looks like a fitness model and 95% is a lifetime goal. " +
+      "The numbers only hold when body fat is low, under about 15%; more fat pushes the percentages up. " +
+      "A small frame doesn't stop you building muscle: it only puts your ceiling below that of a bigger-boned man of the same height.",
+    detailEn:
+      "The formula hasn't been published in a scientific journal and is least accurate for wrists very small or very large for one's height. " +
+      "Two sites less than 5 percentage points apart count as equal. " +
+      "The forearm isn't compared, because Forge measures it relaxed while the formula measures it with a clenched fist. " +
+      "Until you measure your ankle, Forge estimates it from your wrist and height using US Army measurements and marks it as an estimate. " +
+      "The best drug-free lifters rarely go past a lean-mass index of about 25 (adjusted to 1.8 m), and this formula lands close to that.",
+    sources: [BUTT, KOURI_1995, ANSUR_FORGE],
+  },
+  "body.balance": {
+    titleVi: "Nhóm cơ nào đang kém",
+    bodyVi:
+      "Forge so từng vòng với mức tối đa theo khung xương của chính bạn, rồi trừ đi chênh lệch mà hầu hết đàn ông đều có, ví dụ bắp tay thường thấp hơn cổ. " +
+      "Vòng nào thấp hơn trung bình các vòng khác từ 6 điểm trở lên là đang kém rõ, từ 3 đến 6 điểm là có thể đang kém. " +
+      "Cần đo ít nhất 3 trong 4 vòng: bắp tay, cổ, ngực, bắp chân; nếu mới có bắp tay và ngực thì Forge so riêng hai vòng này. " +
+      "Trên máy InBody, cơ tay thấp hơn cơ chân từ 10 điểm trở lên cũng là dấu hiệu tay kém, nhưng chỉ dùng để xác nhận. " +
+      "Số từng vùng của InBody so với cân nặng hiện tại chứ không so với mức tốt nhất, và đo buổi tối thì nước dồn xuống chân nên chân đọc cao hơn.",
+    titleEn: "Which muscles lag",
+    bodyEn:
+      "Forge compares each site with the ceiling for your own frame, then removes the gaps almost every man has, such as arms usually reading lower than the neck. " +
+      "A site 6 or more points below the average of the others clearly lags; 3 to 6 points means it may lag. " +
+      "It needs at least 3 of 4 sites: arm, neck, chest, calf; with only arm and chest, Forge compares those two directly. " +
+      "On the InBody scale, arm muscle 10 or more points below leg muscle is also a sign that the arms lag, but it only confirms. " +
+      "InBody's per-part numbers compare with your current weight, not with a best level, and in the evening body water settles in the legs, so they read higher.",
+    sources: [ANSUR_FORGE, INBODY_270, LING_2011, SCHOENFELD_2020_BIA],
+  },
+  "body.muscle_mass": {
+    titleVi: "Lượng cơ so với người cùng tuổi",
+    bodyVi:
+      "Chỉ số khối nạc (FFMI) là phần không phải mỡ chia cho bình phương chiều cao, để so người cao thấp khác nhau. " +
+      "Của bạn là {ffmi}, cao hơn khoảng {pct}% nam cùng tuổi đo bằng máy InBody trong một nghiên cứu toàn quốc ở Hàn Quốc. " +
+      "Chỉ số cơ tay chân (SMI) của bạn là {smi} kg/m²; các bác sĩ châu Á dùng mức 7,0 ở nam để báo thiếu cơ ở người lớn tuổi, nên với người trẻ đây chỉ là mức sàn. " +
+      "Bảng của người Việt đo bằng máy khác, nên Forge chỉ so gần đúng.",
+    titleEn: "Muscle compared with people your age",
+    bodyEn:
+      "The lean-mass index (FFMI) is everything that isn't fat divided by height squared, so people of different heights can be compared. " +
+      "Yours is {ffmi}, above about {pct}% of men your age measured on InBody scales in a national Korean study. " +
+      "Your limb muscle index (SMI) is {smi} kg/m²; Asian doctors use 7.0 in men to flag low muscle in older adults, so for a young man it's only a floor. " +
+      "The Vietnamese table was measured on a different machine, so Forge compares only roughly.",
+    sources: [KOURI_1995, KIM_2026, CHEN_2020, DO_2025],
+  },
+  "body.scan_change": {
+    titleVi: "So hai lần đo InBody",
+    bodyVi:
+      "Máy InBody đo bằng dòng điện qua nước trong cơ thể, nên một bữa ăn, một buổi tập hay giờ đo cũng làm số cơ và mỡ đổi. " +
+      "Forge chỉ coi một thay đổi là thật khi nó lớn hơn sai số của máy: cơ xương từ 1,4 kg, khối nạc và mỡ từ 2 kg, tỉ lệ mỡ từ 2,8 điểm. " +
+      "Nhỏ hơn mức đó nhưng từ khoảng hai phần ba trở lên thì là có thể. " +
+      "Muốn so cho đúng, đo buổi sáng trước 10 giờ, chưa ăn, chưa tập, đã đi vệ sinh, trên cùng một máy, và cách nhau khoảng 12 tuần. " +
+      "Kết quả InBody không bao giờ tự đổi calo hay số hiệp: Forge dùng cân, thước dây và sức nâng cho việc đó.",
+    titleEn: "Comparing two InBody scans",
+    bodyEn:
+      "The InBody scale measures with a current through your body water, so a meal, a workout or the time of day moves the muscle and fat numbers. " +
+      "Forge only counts a change as real when it's bigger than the scale's error: skeletal muscle from 1.4 kg, lean mass and fat from 2 kg, body fat from 2.8 points. " +
+      "Smaller than that but at least about two thirds of it counts as possible. " +
+      "For a fair comparison, scan in the morning before 10, before eating or training, after using the toilet, on the same device, about 12 weeks apart. " +
+      "An InBody result never changes calories or sets by itself: Forge uses your weight, tape and strength for that.",
+    sources: [BOSHNJAKU_2021, MCLESTER_2020, TINSLEY_2017, INBODY_270],
   },
 };
 

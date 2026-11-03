@@ -91,6 +91,11 @@ export const ALL_RULE_IDS = [
   "habit.minimum_session",
   "pain.skip_muscle",
   "pain.chronic",
+  "body.frame",
+  "body.potential",
+  "body.balance",
+  "body.muscle_mass",
+  "body.scan_change",
 ] as const;
 
 export type RuleId = (typeof ALL_RULE_IDS)[number];

@@ -151,3 +151,24 @@ export const E1RM_GAIN_PCT_4W = {
   intermediate: [1, 4],
   advanced: [0, 1.5],
 } as const;
+/** Priority muscles (body-analysis addendum §6). Wave 1 reads the scan, tape and lean-gate parts. */
+export const FOCUS = {
+  maxMuscles: 3,
+  bonus: PRIORITY_MUSCLE_BONUS, // 4
+  rampBonus: 2,
+  cap: { novice: 20, intermediate: 20, advanced: 25 }, // ≤ VOLUME_SOFT_CAP
+  minSets: 2, // per focus exercise
+  maxSets: 4,
+  sessionSets: 22, // working sets per session, plyo not counted
+  enterPoints: 2,
+  exitPoints: 0,
+  minBlockWeeks: 4,
+  rampLookbackDays: 14,
+  scanMaxAgeDays: 120,
+  tapeMaxAgeDays: 35,
+  // The tape gate of §5.3, not ENERGY.leanWhtr (0.5, the fat-high line of the progress verdict).
+  tapeGatePbf: 15,
+  tapeGateWhtr: 0.45,
+  limbGapPct: 10,
+  morningBeforeHour: 10,
+} as const;

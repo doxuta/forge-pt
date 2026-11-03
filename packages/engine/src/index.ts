@@ -1,5 +1,6 @@
 export const ENGINE_VERSION = "0.1.0";
 
+export * from "./analysis.ts";
 export * from "./assistant.ts";
 export * from "./autoreg.ts";
 export * from "./builder.ts";
@@ -9,7 +10,9 @@ export * from "./domain.ts";
 export * from "./e1rm.ts";
 export * from "./energy.ts";
 export * from "./fatigue.ts";
+export * from "./focus.ts";
 export * from "./food.ts";
+export * from "./frame.ts";
 export * from "./girth.ts";
 export * from "./habit.ts";
 export * from "./inbody.ts";

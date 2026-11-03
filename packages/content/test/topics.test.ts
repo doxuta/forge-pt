@@ -56,7 +56,7 @@ it("keeps the library under 150 cards, at least 100 of them with a literature so
     TECHNIQUE_TOPICS.length +
     TRAINING_TOPICS.length +
     NUTRITION_TOPICS.length;
-  expect(core).toBe(109); // + readiness.easy
+  expect(core).toBe(114); // + the five body-analysis cards
   const n = CARDS.length + TOPIC_CARDS.length;
   expect(n).toBeLessThanOrEqual(150);
   // A Forge-policy card (forge(), strength "heuristic") does not count toward the 100 (spec §8.6).

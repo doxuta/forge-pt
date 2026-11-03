@@ -10,66 +10,8 @@ import {
   inbodyStandard,
   JARGON_PATTERN,
 } from "../src/index.ts";
+import { APR, NOV, stripScan } from "./fixtures.ts";
 
-/** The owner's sheet: InBody270, 3 Nov 2026 20:19 (printed 11.03.2026), 172 cm, 23, male. */
-const NOV: InBodyScan = {
-  id: "nov",
-  measuredAt: "2026-11-03T20:19:00+07:00",
-  device: "InBody270",
-  weightKg: 56.1,
-  smmKg: 28.5,
-  pbf: 9.9,
-  bodyFatKg: 5.6,
-  totalBodyWaterL: 37.1,
-  proteinKg: 10.1,
-  mineralKg: 3.3,
-  fatFreeKg: 50.5,
-  bmrKcal: 1462,
-  visceralLevel: 1,
-  waistHip: 0.8,
-  score: 71,
-  smi: 7.4,
-  lean: {
-    rightArm: { kg: 2.63, pct: 98.4 },
-    leftArm: { kg: 2.71, pct: 101.5 },
-    trunk: { kg: 22.6, pct: 106.3 },
-    rightLeg: { kg: 8.32, pct: 112.1 },
-    leftLeg: { kg: 8.21, pct: 110.7 },
-  },
-  fat: {
-    rightArm: { kg: 0.2, pct: 41.9 },
-    leftArm: { kg: 0.2, pct: 35.7 },
-    trunk: { kg: 1.9, pct: 46.5 },
-    rightLeg: { kg: 1.1, pct: 67 },
-    leftLeg: { kg: 1.1, pct: 66 },
-  },
-};
-
-/** A scan read from a sheet's history strip: weight, muscle and fat % only. */
-const stripScan = (id: string, measuredAt: string, weightKg: number, smmKg: number, pbf: number) =>
-  ({
-    id,
-    measuredAt,
-    device: null,
-    weightKg,
-    smmKg,
-    pbf,
-    bodyFatKg: null,
-    totalBodyWaterL: null,
-    proteinKg: null,
-    mineralKg: null,
-    fatFreeKg: null,
-    bmrKcal: null,
-    visceralLevel: null,
-    waistHip: null,
-    score: null,
-    smi: null,
-    lean: null,
-    fat: null,
-  }) satisfies InBodyScan;
-
-/** The older column of the same sheet's history strip (22 Apr 2026 16:14). */
-const APR = stripScan("apr", "2026-04-22T16:14:00+07:00", 57, 29.9, 7.2);
 const OWNER: InBodyContext = { sex: "male", age: 23, heightCm: 172, goal: "gain" };
 const UPPER = ["chest", "lats", "upper_back", "side_delts", "triceps", "biceps", "front_delts"];
 
