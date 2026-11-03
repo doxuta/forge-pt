@@ -145,11 +145,12 @@ async function liftsFor(db: Db, userId: string, now: Date, from: string): Promis
     if (e instanceof HTTPException && e.status === 409) return [];
     throw e;
   }
-  const { input, sessions: all } = loaded;
+  // The full map: the builder's input.lastExerciseForItem keeps only the items it must not change.
+  const { input, sessions: all, lastExerciseForItem } = loaded;
   const ids = new Set<string>();
   for (const slot of TEMPLATES[input.templateKey].slots)
     for (const [i, item] of slot.items.entries()) {
-      const id = item.role === "main" && input.lastExerciseForItem.get(`${slot.key}:${i}`);
+      const id = item.role === "main" && lastExerciseForItem.get(`${slot.key}:${i}`);
       if (id) ids.add(id);
     }
   const inWindow = all.filter((s) => s.status === "done" && localDate(s.startedAt) >= from);

@@ -112,7 +112,8 @@ async function train(
       jointPain: false,
     });
   if (end === "abandoned")
-    ops.push({ op: "session.abandon", id: S, at: startedAt, reason: "user" });
+    // "user" now cancels a mistaken session outright; an emergency stop is what stays abandoned.
+    ops.push({ op: "session.abandon", id: S, at: startedAt, reason: "emergency" });
   const res = await u.post("/api/sync", { ops });
   expect(res.status).toBe(200);
 }
@@ -870,6 +871,74 @@ describe("GET /api/progress", () => {
       ruleId: "progress.strength_range",
       params: { level: "intermediate", range: "1–4%" },
     });
+  });
+
+  it("lists the main lifts in the template's order, whatever order they were done in", async () => {
+    const env = await setupApp(new Date("2026-11-01T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    await u.put("/api/equipment", { equipmentIds: EQUIPMENT.map((q) => q.id) });
+    const { programId } = (await (await u.post("/api/program", {})).json()) as {
+      programId: string;
+    };
+    // Each slot's first item is its main lift; insertion order is the template's.
+    const MAIN: Record<string, string> = {
+      upper_a: "barbell-bench-press",
+      lower_a: "barbell-back-squat",
+      upper_b: "barbell-row",
+      lower_b: "romanian-deadlift",
+    };
+    for (const [i, slotKey] of ["lower_a", "upper_b", "lower_b", "upper_a"].entries()) {
+      const id = crypto.randomUUID();
+      const exerciseId = MAIN[slotKey] as string;
+      const startedAt = new Date(`2026-11-0${i + 2}T03:00:00Z`);
+      await env.db.insert(sessions).values({
+        id,
+        userId: u.userId,
+        programId,
+        templateKey: "ul4",
+        slotKey,
+        status: "done",
+        plan: {
+          templateKey: "ul4",
+          slotKey,
+          nameVi: slotKey,
+          exercises: [
+            {
+              itemKey: `${slotKey}:0`,
+              exerciseId,
+              role: "main",
+              sets: [{ targetReps: [6, 10], targetRir: 2, loadKg: 60 }],
+              restSec: 180,
+              substitutes: [],
+              reasons: [],
+            },
+          ],
+          estimatedMinutes: 60,
+          deload: false,
+          reasons: [],
+        },
+        startedAt,
+        finishedAt: new Date(startedAt.getTime() + 3_600_000),
+      });
+      await env.db.insert(setLogs).values({
+        id: crypto.randomUUID(),
+        userId: u.userId,
+        sessionId: id,
+        exerciseId,
+        setIndex: 0,
+        loadKg: 60,
+        reps: 8,
+        rir: 2,
+        pain: null,
+        isWarmup: false,
+        completedAt: new Date(startedAt.getTime() + 60_000),
+        swappedFrom: null,
+      });
+    }
+    env.clock.now = new Date("2026-11-06T01:00:00Z");
+    const v = await progress(u);
+    expect(v.lifts.map((l) => l.exerciseId)).toEqual(Object.values(MAIN));
   });
 
   it("keeps a main lift's logged points after a mid-session swap (RB-5)", async () => {
