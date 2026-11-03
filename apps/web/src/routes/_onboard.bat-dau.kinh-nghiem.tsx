@@ -134,7 +134,7 @@ function Experience() {
         <BlockTitle>{t("Mức tạ hiện tại (không bắt buộc)")}</BlockTitle>
         <Block>
           {t(
-            "Điền mức tạ và số lần gần đây bạn làm được. Bỏ trống thì Forge cho thử tạ ở buổi đầu.",
+            "Điền mức tạ và số lần gần đây bạn làm được mà vẫn còn dư khoảng 2 lần. Bỏ trống thì Forge cho thử tạ ở buổi đầu.",
           )}
         </Block>
         {LIFTS.map((id) => {

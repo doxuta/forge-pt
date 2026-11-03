@@ -92,8 +92,8 @@ export default {
   "Tập đều 1–3 năm": "1–3 years, consistently",
   "Tập trên 3 năm": "More than 3 years",
   "Mức tạ hiện tại (không bắt buộc)": "Current weights (optional)",
-  "Điền mức tạ và số lần gần đây bạn làm được. Bỏ trống thì Forge cho thử tạ ở buổi đầu.":
-    "Enter a weight and reps you've done lately. Leave it blank and Forge will test your weights in the first session.",
+  "Điền mức tạ và số lần gần đây bạn làm được mà vẫn còn dư khoảng 2 lần. Bỏ trống thì Forge cho thử tạ ở buổi đầu.":
+    "Enter a weight and reps you've done lately with about 2 reps still in the tank. Leave it blank and Forge will test your weights in the first session.",
   "Mức tạ (kg)": "Weight (kg)",
   "Số lần": "Reps",
   "Nhập số kg, ví dụ 62,5": "Enter kg, e.g. 62.5",

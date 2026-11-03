@@ -26,6 +26,7 @@ import {
   localDate,
   localMidnight,
   type Muscle,
+  nextPrescription,
   nextSlotKey,
   type PlannedSession,
   painFlagsMuscles,
@@ -363,6 +364,25 @@ export async function loadEngineInputs(
           found = s.startedAt;
     return found;
   };
+  // The newest carried-out session that lifted this lift heavier than any planned session before
+  // it: a double-progression step, or a load the lifter chose. Any slot, as progression is per
+  // lift. A step is progress (spec §8.2), and right after it the e1RM reads low (the first set at
+  // the new load is near the r* 12 cap, the later ones tired), so the window starts at it: a stall
+  // is a lift stuck at one load, not one that just stepped up. Coming back to a load lifted before
+  // (after an eased day or a cut) is no step, and a calibration pick sets no bar.
+  const stepRestart = (ex: Exercise) => {
+    let found: Date | null = null;
+    let heaviest = 0;
+    for (const s of done) {
+      const p = plannedFor(s, ex);
+      const loads = p.working.flatMap((l) => (l.loadKg === null ? [] : [l.loadKg]));
+      if (loads.length === 0 || p.calibration) continue;
+      const top = Math.max(...loads);
+      if (heaviest > 0 && top > heaviest) found = s.startedAt;
+      heaviest = Math.max(heaviest, top);
+    }
+    return found;
+  };
   // Every stalled main lift counts for the reactive deload, "keep" included.
   const stalls = new Map<string, StallAction>();
   for (const slot of slots)
@@ -379,6 +399,7 @@ export async function loadEngineInputs(
         // The session that acted on the last stall is not part of the next window.
         history && new Date(history.at.getTime() + 1),
         painRestart(itemKey), // the eased session itself is the first point of the new window
+        stepRestart(ex), // so is the first session at a stepped-up load
         // Sets lifted while ill say little about a stall: the window starts after the last sick day.
         lastSick === null ? null : localMidnight(addDays(lastSick, 1)),
         new Date(now.getTime() - STALL_WINDOW_MS),
@@ -394,6 +415,17 @@ export async function loadEngineInputs(
       if (
         newest?.reasons.some((r) => r.ruleId === "progression.reps_first") ||
         (top > ex.repRange[1] && top < ex.repRange[1] + REPS_FIRST_EXTRA)
+      )
+        continue;
+      // Nor while its last session earned the double-progression step (spec §8.2): every set at the
+      // top of the range at the asked RIR is progress, and the step, not a cut or a swap, comes next.
+      // At the top the e1RM can no longer rise at that load, so the window alone reads it as flat.
+      // (Going back to the load from before an eased day is no step: that one is still judged.)
+      const last = lastPerformance.get(ex.id);
+      if (
+        last &&
+        last.easedFrom == null &&
+        nextPrescription(last, ex, null).reason?.ruleId === "progression.double"
       )
         continue;
       const inWindow = done.filter((s) => s.startedAt >= from && s.startedAt <= now);
