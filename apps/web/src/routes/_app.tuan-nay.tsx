@@ -79,16 +79,10 @@ function withNode(line: string, key: string, node: ReactNode) {
 }
 
 /**
- * The hairline above a session row starts at its text (16 + 72px photo + 12px gap), as iOS insets
- * it beside a picture; important, since that hairline is unlayered CSS (styles.css .rows).
- */
-const PHOTO_ROW = "row bg-size-[calc(100%-100px)_1px]!";
-
-/**
- * One session as an inset-list row, as Fitness lists workouts: the photo of its first lift (the
- * dumbbell tile when there is none), its name, when and how long, and a chevron when it opens what
- * was done in it. A done session wears the training tick on the photo's corner; a planned one
- * stays plain.
+ * One session as Fitness+ lists its sessions: a big photo of its first lift on the left (the
+ * dumbbell tile when there is none), its name and when and how long beside it, and a chevron when
+ * it opens what was done in it. No card: the rows sit on the page. A done session wears the
+ * training tick on the photo's corner; a planned one stays plain.
  */
 function SessionRow({ s, weekStart }: { s: WeekSession; weekStart: string }) {
   const weekday = s.day ? WEEKDAY_VI[daysBetween(weekStart, s.day)] : undefined;
@@ -105,31 +99,32 @@ function SessionRow({ s, weekStart }: { s: WeekSession; weekStart: string }) {
         : withNode(t("Sắp tới · khoảng {minutes}"), "minutes", minutes);
   const body = (
     <>
-      <span className="relative shrink-0">
-        <ExerciseCover exerciseId={s.firstExerciseId ?? ""} className="w-[72px] rounded-xl" />
+      <span className="relative w-[44%] shrink-0">
+        <ExerciseCover exerciseId={s.firstExerciseId ?? ""} className="w-full rounded-2xl" />
         {s.status === "done" && (
-          // A ring of the card colour parts the tick from the photo under it.
-          <span className="absolute -right-1.5 -bottom-1.5 rounded-full bg-card">
-            <CheckCircleFillIcon className="size-[22px] text-training" />
+          // A ring of the page colour parts the tick from the photo under it.
+          <span className="absolute -right-1.5 -bottom-1.5 rounded-full bg-bg">
+            <CheckCircleFillIcon className="size-6 text-training" />
           </span>
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block">{t(s.nameVi)}</span>
-        <span className="block t-sub text-text-2">{status}</span>
+        <span className="line-clamp-2 t-head">{t(s.nameVi)}</span>
+        <span className="mt-1 block t-sub text-text-2">{status}</span>
       </span>
       {s.id && <ChevronRightIcon className="size-4 shrink-0 text-text-3" />}
     </>
   );
+  const row = "flex items-center gap-3 py-2 text-left";
   return (
     <li>
       {/* A done or stopped session opens what was done in it. */}
       {s.id ? (
-        <Link to="/buoi/$sessionId" params={{ sessionId: s.id }} className={PHOTO_ROW}>
+        <Link to="/buoi/$sessionId" params={{ sessionId: s.id }} className={`press-dim ${row}`}>
           {body}
         </Link>
       ) : (
-        <div className={PHOTO_ROW}>{body}</div>
+        <div className={row}>{body}</div>
       )}
     </li>
   );
@@ -250,7 +245,7 @@ function Week() {
                 </button>
               </div>
             )}
-            <ul aria-label={t("Buổi tập")} className="rows">
+            <ul aria-label={t("Buổi tập")} className="mx-[var(--margin)] space-y-2">
               {data.sessions.map((s, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: a slot may repeat; the list never reorders.
                 <SessionRow key={i} s={s} weekStart={data.weekStart} />
