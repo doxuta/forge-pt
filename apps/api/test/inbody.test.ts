@@ -372,8 +372,8 @@ describe("InBody scans", () => {
       ["2026-04-22T09:14:00.000Z", 29.9, true],
     ]);
     expect(advice?.focus).toEqual(UPPER);
-    expect(advice?.lines.find((l) => l.area === "trend")?.titleVi).toBe("Cơ giảm, mỡ tăng");
-    expect(advice?.headlineVi).toBe("Tay đang kém chân; cơ giảm, mỡ tăng so với lần đo trước.");
+    expect(advice?.lines.find((l) => l.area === "trend")?.titleVi).toBe("Cơ giảm");
+    expect(advice?.headlineVi).toBe("Tay đang kém chân; cơ giảm so với lần đo trước.");
   });
 
   it("fills in a scan saved from a history strip when its own sheet comes", async () => {

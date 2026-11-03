@@ -127,14 +127,16 @@ describe("evaluateInBody, the owner's two scans", () => {
     }
   });
 
-  it("reads muscle down and fat up since April, likely food or sets, hedged for water", () => {
+  it("reads muscle down since April as the finding; fat that rose within range is only context", () => {
     const trend = only(advice, "trend");
-    expect(trend).toMatchObject({ tone: "watch", titleVi: "Cơ giảm, mỡ tăng" });
+    // 9,9 % is inside the healthy range: the title and the headline name the muscle only.
+    expect(trend).toMatchObject({ tone: "watch", titleVi: "Cơ giảm" });
+    expect(advice.headlineVi).not.toContain("mỡ tăng");
     // The April column has no fat kg: 57.0 × 7.2 % = 4.1 kg.
     expect(trend.bodyVi).toContain(
-      "Từ 22/04 đến 03/11: cơ từ 29,9 xuống 28,5 kg, mỡ từ 4,1 lên 5,6 kg",
+      "Từ 22/04 đến 03/11: cơ từ 29,9 xuống 28,5 kg, mỡ từ 4,1 lên 5,6 kg (vẫn trong khoảng khỏe mạnh)",
     );
-    expect(trend.bodyVi).toContain("ăn chưa đủ, nhất là đạm, hoặc tập chưa đủ số hiệp");
+    expect(trend.bodyVi).toContain("ăn chưa đủ đạm hoặc tập chưa đủ số hiệp");
     expect(trend.bodyVi).toContain("lượng nước trong người");
     expect(trend.bodyVi).toContain("1,6 g đạm mỗi kg");
     expect(trend.bodyEn).toContain("From 22 Apr to 3 Nov: muscle went from 29.9 to 28.5 kg");
@@ -175,9 +177,9 @@ describe("evaluateInBody, the owner's two scans", () => {
       "visceral:good",
       "target:good",
     ]);
-    expect(advice.headlineVi).toBe("Tay đang kém chân; cơ giảm, mỡ tăng so với lần đo trước.");
+    expect(advice.headlineVi).toBe("Tay đang kém chân; cơ giảm so với lần đo trước.");
     expect(advice.headlineEn).toBe(
-      "Arms lag the legs; muscle went down and fat up since the last scan.",
+      "Arms lag the legs; muscle went down since the last scan.",
     );
   });
 

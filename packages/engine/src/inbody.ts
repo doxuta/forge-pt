@@ -538,19 +538,24 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
     en: "Keep training and eating as you are.",
   };
 
+  // The muscle is the finding; the fat joins it only once it is above the healthy range.
   if (muscleDown && fatUp)
     return finding(
       "trend",
       "watch",
-      { vi: "Cơ giảm, mỡ tăng", en: "Muscle down, fat up" },
+      fatOver
+        ? { vi: "Cơ giảm, mỡ tăng", en: "Muscle down, fat up" }
+        : { vi: "Cơ giảm", en: "Muscle down" },
       {
-        vi: `${from.vi}${muscle.vi}, ${fat.vi}. Nhiều khả năng do ăn chưa đủ, nhất là đạm, hoặc tập chưa đủ số hiệp; ${water.vi}. ${protein.vi}`,
-        en: `${from.en}${muscle.en} and fat from ${fat.en}. Most likely too little food, protein above all, or too few hard sets; ${water.en}. ${protein.en}`,
+        vi: `${from.vi}${muscle.vi}, ${fat.vi}${fatOver ? "" : " (vẫn trong khoảng khỏe mạnh)"}. Nhiều khả năng do ăn chưa đủ đạm hoặc tập chưa đủ số hiệp; ${water.vi}. ${protein.vi}`,
+        en: `${from.en}${muscle.en} and fat from ${fat.en}${fatOver ? "" : " (still in the healthy range)"}. Most likely too little protein or too few hard sets; ${water.en}. ${protein.en}`,
       },
-      {
-        vi: "cơ giảm, mỡ tăng so với lần đo trước",
-        en: "muscle went down and fat up since the last scan",
-      },
+      fatOver
+        ? {
+            vi: "cơ giảm, mỡ tăng so với lần đo trước",
+            en: "muscle went down and fat up since the last scan",
+          }
+        : lessMuscle,
     );
   if (muscleDown && goal === "lose")
     return finding(
