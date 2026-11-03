@@ -1,7 +1,7 @@
 import { targetRirFor } from "./autoreg.ts";
 import type { Exercise, Reason, SetLog } from "./domain.ts";
 import { declaredToE1rm, loadForTarget, sessionE1rm } from "./e1rm.ts";
-import { roundToIncrement } from "./units.ts";
+import { cutLoad, minLoadKg } from "./units.ts";
 
 /** Last session's performance on one exercise (assembled from the DB in Task 13). */
 export interface LastPerformance {
@@ -27,11 +27,13 @@ export interface Prescription {
 
 const PAIN_HOLD = 3;
 const PAIN_RED_ABOVE = 5;
-const CHRONIC_PAIN_FACTOR = 0.9;
+const CHRONIC_PAIN_CUT = 0.1;
 const MAX_STEP_RATIO = 0.1;
 const REPS_FIRST_EXTRA = 3;
-const DECREASE_FACTOR = 0.95;
+const DECREASE_CUT = 0.05;
 const DECREASE_AFTER_MISSES = 2;
+/** The most RIR a set can log: the app's top choice reads "5+". */
+const RIR_SCALE_TOP = 5;
 /** Epley at r* = 12, used when a calibration set was too light to estimate from. */
 const LIGHT_CALIBRATION_FACTOR = 1 + 12 / 30;
 
@@ -56,9 +58,25 @@ function calibrated(e1rm: number, ex: Exercise, targetRir: number, floorKg = 0):
 }
 
 /**
+ * Whether Epley, without the 12-rep cap, from the weakest working set predicts at least the bottom
+ * of the range (reps to failure) at `kg`. Sets beyond 12 reps say nothing to sessionE1rm, but they
+ * still tell a step that is too big (a 4 → 6 kg dumbbell) from one the reps support. Reps to
+ * failure, not at the target RIR: logged RIR stops at 5 ("5+"), so 28 reps at 4 kg could never
+ * reach 6 kg otherwise; a step that comes up a rep short is held by the decrease, never undone.
+ */
+function reaches(sets: SetLog[], kg: number, ex: Exercise): boolean {
+  const e1rms = sets.flatMap((s) =>
+    s.isWarmup || s.loadKg === null || s.rir === null
+      ? []
+      : [s.loadKg * (1 + (s.reps + s.rir) / 30)],
+  );
+  return e1rms.length > 0 && Math.min(...e1rms) >= kg * (1 + ex.repRange[0] / 30) - 1e-9;
+}
+
+/**
  * Load and rep range for the next session of an exercise.
- * Priority: pain (long-standing: hold or ~10 % lighter; otherwise hold) > calibration > progression
- * > decrease > hold.
+ * Priority: pain (long-standing: hold, ~10 % lighter or a rep lower; otherwise hold) > calibration
+ * > progression > decrease > hold.
  * `targetRir` is the RIR the session will actually ask for (the builder raises it for deload,
  * a return from a break and moderate-only); a calibrated load is chosen for that RIR.
  */
@@ -73,7 +91,8 @@ export function nextPrescription(
     if (e1rm === null) {
       return { loadKg: null, repRange: ex.repRange, reason: { ruleId: "calibration.first_set" } };
     }
-    return calibrated(e1rm, ex, targetRir);
+    // A barbell lift declared on the empty bar or above starts on it, never under it.
+    return calibrated(e1rm, ex, targetRir, minLoadKg(ex, declared?.loadKg ?? null));
   }
 
   const { loadKg, repRange } = last;
@@ -89,8 +108,16 @@ export function nextPrescription(
     // and double progression then brings the load back one small step at a time.
     const reason: Reason = { ruleId: "pain.chronic", params: { pain } };
     if (pain <= PAIN_RED_ABOVE || loadKg === null) return hold(reason);
-    const lighter = roundToIncrement(loadKg * CHRONIC_PAIN_FACTOR, ex.incrementKg, "down");
-    return { loadKg: lighter > 0 ? lighter : loadKg, repRange, reason };
+    const lighter = cutLoad(loadKg, CHRONIC_PAIN_CUT, ex);
+    if (lighter < loadKg) return { loadKg: lighter, repRange, reason };
+    // The smallest step takes off far more than 10 % (or the bar is empty): nothing else eases
+    // this session, so as the decrease does, the load holds and the bottom of the range drops a rep.
+    const reps = Math.max(1, repRange[0] - 1);
+    return {
+      loadKg,
+      repRange: [reps, repRange[1]],
+      reason: { ruleId: "pain.chronic", params: { pain, reps } },
+    };
   }
   if (pain >= PAIN_HOLD) return hold({ ruleId: "pain.light", params: { pain } });
 
@@ -108,6 +135,8 @@ export function nextPrescription(
   }
 
   if (last.calibration) {
+    // A barbell lift calibrated on the empty bar or above never comes back under it.
+    const bar = minLoadKg(ex, loadKg);
     // Loaded sets logged before RIR became required (Part 2) may lack it.
     // A missing RIR is read as RIR 0, the lowest e1RM those reps allow, and the next load is
     // capped at the logged one: it must never make the next session heavier.
@@ -115,14 +144,18 @@ export function nextPrescription(
     if (unrated) {
       const e1rm = sessionE1rm(last.sets.map((s) => (s.rir === null ? { ...s, rir: 0 } : s)));
       if (e1rm === null || loadKg === null) return hold();
-      const p = calibrated(e1rm, ex, targetRir);
+      const p = calibrated(e1rm, ex, targetRir, bar);
       return { ...p, loadKg: Math.min(p.loadKg as number, loadKg) };
     }
     const e1rm = sessionE1rm(last.sets);
-    if (e1rm !== null) return calibrated(e1rm, ex, targetRir);
-    // Every set had r* > 12: the calibration load was light, so never prescribe below it.
-    if (loadKg !== null)
-      return calibrated(loadKg * LIGHT_CALIBRATION_FACTOR, ex, targetRir, loadKg);
+    if (e1rm !== null) return calibrated(e1rm, ex, targetRir, bar);
+    // Every set had r* > 12: the calibration load was light, so never prescribe below it, and go
+    // one step up when the reps say the bottom of the range still fits there.
+    if (loadKg !== null) {
+      const up = round2(loadKg + ex.incrementKg);
+      const floor = reaches(last.sets, up, ex) ? up : loadKg;
+      return calibrated(loadKg * LIGHT_CALIBRATION_FACTOR, ex, targetRir, floor);
+    }
     return hold();
   }
 
@@ -135,16 +168,23 @@ export function nextPrescription(
   if (topHit) {
     const repsCap = ex.repRange[1] + REPS_FIRST_EXTRA;
     const atCap = repRange[1] >= repsCap;
-    const smallStep = loadKg !== null && ex.incrementKg / loadKg <= MAX_STEP_RATIO;
-    if (loadKg !== null && (smallStep || atCap)) {
+    if (loadKg !== null) {
       const to = round2(loadKg + ex.incrementKg);
-      return {
-        loadKg: to,
-        repRange: ex.repRange,
-        reason: { ruleId: "progression.double", params: { from: loadKg, to } },
-      };
+      const smallStep = ex.incrementKg / loadKg <= MAX_STEP_RATIO;
+      // At the cap a big step is taken only when the reps say the bottom of the range fits there,
+      // or when every set was logged "5+": at a light load (2 kg at 28 reps) no log can say more,
+      // and holding would keep the lift there for good. A step that comes up short holds the new
+      // load with a lower bottom (the decrease), never falls back.
+      const offScale = working.every((s) => s.rir !== null && s.rir >= RIR_SCALE_TOP);
+      if (smallStep || (atCap && (offScale || reaches(working, to, ex))))
+        return {
+          loadKg: to,
+          repRange: ex.repRange,
+          reason: { ruleId: "progression.double", params: { from: loadKg, to } },
+        };
     }
-    // ponytail: a load-less (bodyweight) entry at the cap just holds; builder skips bodyweight anyway.
+    // ponytail: at the cap with a step the reps do not support, or a load-less (bodyweight) entry,
+    // the lift just holds; a lifter who logs more reps, "5+" or a heavier set moves it on.
     if (atCap) return hold();
     const top = Math.min(repRange[1] + 1, repsCap);
     return {
@@ -156,11 +196,20 @@ export function nextPrescription(
 
   const missed = working.filter((s) => s.reps < repRange[0]).length > working.length / 2;
   if (missed && last.missStreak >= DECREASE_AFTER_MISSES && loadKg !== null) {
-    const to = roundToIncrement(loadKg * DECREASE_FACTOR, ex.incrementKg, "down");
+    const to = cutLoad(loadKg, DECREASE_CUT, ex);
+    if (to < loadKg)
+      return {
+        loadKg: to,
+        repRange,
+        reason: { ruleId: "progression.decrease", params: { from: loadKg, to } },
+      };
+    // The smallest step takes off far more than 5 % (or the bar is empty): the load holds and the
+    // bottom of the range comes down one rep, again each session the lift still falls short.
+    const reps = Math.max(1, repRange[0] - 1);
     return {
-      loadKg: to,
-      repRange,
-      reason: { ruleId: "progression.decrease", params: { from: loadKg, to } },
+      loadKg,
+      repRange: [reps, repRange[1]],
+      reason: { ruleId: "progression.decrease", params: { from: loadKg, reps } },
     };
   }
 

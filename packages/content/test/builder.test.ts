@@ -9,13 +9,14 @@ import {
   MINOR_MUSCLES,
   MINOR_VOLUME_BAND,
   type PlannedSession,
+  projectWeek,
   roundToIncrement,
   TEMPLATES,
   templateForDays,
   VOLUME_BAND,
 } from "@forge/engine";
 import { expect, it } from "vitest";
-import { EXERCISES, exerciseById, FULL_GYM } from "../src/index.ts";
+import { EXERCISES, exerciseById, explain, FULL_GYM } from "../src/index.ts";
 
 const base = (over: Partial<BuildSessionInput> = {}): BuildSessionInput => ({
   templateKey: "ul4",
@@ -363,6 +364,30 @@ it("PAIN: a deload week keeps the long-standing-pain cut its card promises", () 
     expect(bench.sets[0].loadKg, String(deloadReason)).toBe(70); // 80 x 0.9 = 72, down to 70
     expect(bench.reasons).toContainEqual({ ruleId: "pain.chronic", params: { pain: 7 } });
   }
+  // On the empty bar nothing lighter exists: the plan holds 20 kg a rep lower, deload or not, as
+  // the card says.
+  const bar: LastPerformance = {
+    ...chronic,
+    loadKg: 20,
+    sets: chronic.sets.map((x) => ({ ...x, loadKg: 20 })),
+  };
+  for (const deloadReason of [null, "deload.reactive"] as const) {
+    const bench = buildSession({
+      ...input,
+      lastPerformance: new Map([["barbell-bench-press", bar]]),
+      deloadReason,
+    }).exercises.find((e) => e.exerciseId === "barbell-bench-press")!;
+    expect(bench.sets[0], String(deloadReason)).toMatchObject({ loadKg: 20, targetReps: [5, 10] });
+    const reason = bench.reasons.find((r) => r.ruleId === "pain.chronic");
+    expect(reason).toEqual({ ruleId: "pain.chronic", params: { pain: 7, reps: 5 } });
+    const card = explain(reason as NonNullable<typeof reason>);
+    expect(card.bodyVi).toContain("giữ tạ và hạ số lần thấp nhất còn 5.");
+    expect(card.bodyEn).toContain("lowers the bottom of the range to 5.");
+  }
+  // A real cut does not say it held.
+  expect(explain({ ruleId: "pain.chronic", params: { pain: 7 } }).bodyVi).not.toContain(
+    "giữ tạ và",
+  );
 });
 
 it("eases a return after 30 days off", () => {
@@ -447,7 +472,10 @@ it.each([
   expect(week.some((s) => s.reasons.some((r) => r.ruleId === "volume.band"))).toBe(true);
 });
 
-it("only builds plans the sync contract accepts, so a session can always start", () => {
+// 7,000 builds: over the 5 s default on a busy machine.
+it("only builds plans the sync contract accepts, so a session can always start", {
+  timeout: 60_000,
+}, () => {
   const declaredLoads = new Map(EXERCISES.map((e) => [e.id, { loadKg: 2, reps: 9 }]));
   const histories = [
     new Map(),
@@ -722,4 +750,322 @@ it("keeps a flat main lift on a cut and says why", () => {
   expect(bench.sets[0].loadKg).toBe(100);
   expect(bench.reasons).toContainEqual({ ruleId: "progress.cut_expectation" });
   expect(bench.reasons.map((r) => r.ruleId)).not.toContain("stall.detected");
+});
+
+/** A whole week of `templateKey` from its first slot, plyo counted across the week. */
+const weekOf = (over: Partial<BuildSessionInput>) => {
+  const t = over.templateKey ?? "ul4";
+  const slots = TEMPLATES[t].slots.map((s) => s.key);
+  return projectWeek(base({ ...over, slotKey: slots[0] }), slots);
+};
+const liftingSets = (week: PlannedSession[]) =>
+  week
+    .flatMap((s) => s.exercises)
+    .filter((e) => e.role !== "plyo")
+    .reduce((n, e) => n + e.sets.length, 0);
+/** The same exercises and plyo items as the normal week, never one the time box dropped. */
+const expectNoNewItems = (normal: PlannedSession[], eased: PlannedSession[], at: string) => {
+  for (const [i, s] of eased.entries())
+    for (const e of s.exercises) {
+      const same = normal[i].exercises.find(
+        (x) => x.itemKey === e.itemKey && x.exerciseId === e.exerciseId,
+      );
+      expect(same, `${at} ${e.itemKey} ${e.exerciseId}`).toBeDefined();
+      expect(e.sets.length, `${at} ${e.itemKey}`).toBeLessThanOrEqual(same?.sets.length ?? 0);
+    }
+};
+
+it.each([
+  ["ul4", 45],
+  ["ul4", 60],
+  ["ul4", 75],
+  ["ulppl5", 45],
+  ["ulppl5", 60],
+  ["ulppl5", 75],
+] as const)(
+  "DELOAD: a deload week of %s at %i minutes is the normal week with fewer sets, no new items",
+  (templateKey, minutesAvailable) => {
+    for (const level of ["novice", "intermediate"] as const) {
+      const at = `${templateKey}/${minutesAvailable}/${level}`;
+      const normal = weekOf({ templateKey, level, minutesAvailable });
+      const deload = weekOf({
+        templateKey,
+        level,
+        minutesAvailable,
+        deloadReason: "deload.scheduled",
+      });
+      // Spec §8.2: 30–50 % fewer sets; at 45 minutes the old order kept 94 %.
+      expect(liftingSets(deload) / liftingSets(normal), at).toBeLessThanOrEqual(0.65);
+      const was = fractionalSetsFromPlans(normal, exerciseById);
+      for (const [muscle, n] of Object.entries(fractionalSetsFromPlans(deload, exerciseById)))
+        expect(n, `${at} ${muscle}`).toBeLessThanOrEqual(was[muscle as keyof typeof was] ?? 0);
+      expectNoNewItems(normal, deload, at);
+    }
+  },
+);
+
+it.each([
+  ["ul4", 45],
+  ["ul4", 60],
+  ["ulppl5", 45],
+  ["ulppl5", 60],
+] as const)(
+  "RAMP: the week back after 30 days off at %s/%i minutes cuts sets from the time-boxed week",
+  (templateKey, minutesAvailable) => {
+    for (const level of ["novice", "intermediate"] as const) {
+      const at = `${templateKey}/${minutesAvailable}/${level}`;
+      const normal = weekOf({ templateKey, level, minutesAvailable });
+      const back = weekOf({ templateKey, level, minutesAvailable, breakDays: 30 });
+      // 70 % of the sets (28+ days off); cut before the time box, ul4 novice at 45 kept 96 %.
+      expect(liftingSets(back) / liftingSets(normal), at).toBeLessThanOrEqual(0.7);
+      expectNoNewItems(normal, back, at);
+    }
+  },
+);
+
+it("BAR: eases and cuts never take a 20 kg barbell lift under the empty bar", () => {
+  const input = base({
+    level: "novice",
+    goal: "lose",
+    minutesAvailable: 60,
+    lastPerformance: new Map([["barbell-bench-press", holdBench(20)]]),
+    lastExerciseForItem: new Map([["upper_a:0", "barbell-bench-press"]]),
+  });
+  const benchLoad = (over: Partial<BuildSessionInput>) =>
+    buildSession({ ...input, ...over }).exercises.find(
+      (e) => e.exerciseId === "barbell-bench-press",
+    )?.sets[0].loadKg;
+  // 20 x 0.9 used to round down to 17.5 kg, and 20 x 0.8 to 15 kg.
+  for (const over of [
+    { afterIllness: true },
+    { easy: true },
+    { breakDays: 20 },
+    { breakDays: 30 },
+    { stallActions: new Map([["upper_a:0", "reduce" as const]]) },
+  ])
+    expect(benchLoad(over), JSON.stringify(over)).toBe(20);
+  // A bench at 35 kg on an easy day: 31.5 rounds down to 30 (-14.3 %), within 1.5 x the 10 % (the
+  // spec's example says 32.5: see CUT_OVERSHOOT).
+  const at35 = { lastPerformance: new Map([["barbell-bench-press", holdBench(35)]]) };
+  expect(benchLoad(at35)).toBe(35);
+  expect(benchLoad({ ...at35, easy: true })).toBe(30);
+});
+
+it("EQUIPMENT: a gym without leg extension, leg curl or pulldown fills those items with the closest lift", () => {
+  const equipment = new Set(["dumbbells", "bench", "bodyweight"]);
+  for (const level of ["novice", "intermediate"] as const) {
+    const week = weekOf({ level, minutesAvailable: 60, equipment });
+    const v = fractionalSetsFromPlans(week, exerciseById);
+    // It was 6 each: quads, hamstrings and lats lost their machine items every week.
+    for (const m of ["quads", "hamstrings", "lats"] as const)
+      expect(v[m], `${level} ${m}`).toBeGreaterThanOrEqual(9);
+    const items = new Map(week.flatMap((s) => s.exercises.map((e) => [e.itemKey, e] as const)));
+    for (const key of [
+      "upper_a:2",
+      "lower_a:2",
+      "lower_a:3",
+      "upper_b:3",
+      "lower_b:2",
+      "lower_b:3",
+    ])
+      expect(items.get(key)?.sets.length, key).toBeGreaterThanOrEqual(2);
+    expect(week.flatMap((s) => s.reasons.map((r) => r.ruleId))).not.toContain("equipment.missing");
+    for (const e of items.values())
+      expect(exerciseById(e.exerciseId)?.equipment.every((q) => equipment.has(q))).toBe(true);
+    // A stand-in is never a lift the session already has.
+    for (const s of week) {
+      const ids = s.exercises.map((e) => e.exerciseId);
+      expect(new Set(ids).size, `${level} ${s.slotKey}`).toBe(ids.length);
+    }
+    // The quads item keeps its role and sets, on the substitute's own rep range.
+    const quads = items.get("lower_a:2");
+    expect(quads?.role).toBe("accessory");
+    expect(exerciseById(quads?.exerciseId ?? "")?.primary).toContain("quads");
+    expect(quads?.sets[0].targetReps).toEqual(exerciseById(quads?.exerciseId ?? "")?.repRange);
+    // The pullover that stands in for the pulldown trains lats but not its helpers: they say so.
+    const upper = week[0];
+    expect(upper.reasons).toContainEqual({
+      ruleId: "volume.band",
+      params: { muscle: "upper_back" },
+    });
+    expect(upper.reasons).not.toContainEqual({ ruleId: "volume.band", params: { muscle: "lats" } });
+  }
+});
+
+it("EQUIPMENT: an item with no lift left at all is still skipped, and its muscles say so", () => {
+  // Dumbbells only: no chest lift fits (every press and fly needs a bench or a machine).
+  const s = buildSession(base({ equipment: new Set(["dumbbells"]) }));
+  expect(s.exercises.some((e) => e.itemKey === "upper_a:0")).toBe(false);
+  expect(s.reasons).toContainEqual({ ruleId: "equipment.missing" });
+  expect(s.reasons).toContainEqual({ ruleId: "volume.band", params: { muscle: "chest" } });
+});
+
+it("EQUIPMENT: a full gym gets the same week as before the machine stand-ins", () => {
+  // Pinned from the engine before the stand-ins, which all 1,848 full-gym weeks checked against it
+  // matched (3 levels, 25–120 min, each pain flag, declared loads, moderate-only): each item's lift
+  // by slot and index, plyo by index.
+  const LIFTS: Record<string, string[]> = {
+    upper_a: [
+      "barbell-bench-press",
+      "barbell-row",
+      "lat-pulldown",
+      "dumbbell-bench-press",
+      "overhead-press",
+      "dumbbell-lateral-raise",
+      "reverse-pec-deck",
+      "cable-triceps-pushdown",
+    ],
+    upper_b: [
+      "barbell-row",
+      "barbell-bench-press",
+      "overhead-press",
+      "lat-pulldown",
+      "pec-deck",
+      "dumbbell-lateral-raise",
+      "reverse-pec-deck",
+      "dumbbell-curl",
+    ],
+    upper: [
+      "barbell-bench-press",
+      "barbell-row",
+      "lat-pulldown",
+      "dumbbell-bench-press",
+      "overhead-press",
+      "dumbbell-lateral-raise",
+      "dumbbell-curl",
+    ],
+    push: [
+      "overhead-press",
+      "barbell-bench-press",
+      "pec-deck",
+      "dumbbell-lateral-raise",
+      "cable-triceps-pushdown",
+    ],
+    pull: ["lat-pulldown", "barbell-row", "reverse-pec-deck", "dumbbell-curl"],
+    plyo: ["box-jump", "broad-jump"],
+  };
+  const lower = (first: string, second: string) => [
+    first,
+    second,
+    "leg-extension",
+    "seated-leg-curl",
+    "standing-calf-raise",
+    "cable-crunch",
+  ];
+  LIFTS.lower_a = LIFTS.lower = lower("barbell-back-squat", "romanian-deadlift");
+  LIFTS.lower_b = LIFTS.legs = lower("romanian-deadlift", "bulgarian-split-squat");
+  // Sets per exercise of each session, in order.
+  const SETS: Record<string, string> = {
+    "ul4/novice/45": "upper_a 322221 | lower_a 322222 | upper_b 3222211 | lower_b 322222",
+    "ul4/novice/60": "upper_a 3332242 | lower_a 2333333 | upper_b 3323242 | lower_b 2333333",
+    "ul4/novice/90": "upper_a 33322422 | lower_a 33333333 | upper_b 33232422 | lower_b 33333333",
+    "ul4/advanced/45": "upper_a 42222 | lower_a 422222 | upper_b 422211 | lower_b 422222",
+    "ul4/advanced/60": "upper_a 4422222 | lower_a 2433322 | upper_b 4432222 | lower_b 2433322",
+    "ul4/advanced/90": "upper_a 4433253 | lower_a 33433343 | upper_b 4433253 | lower_b 33433343",
+    "ulppl5/novice/45": "upper 322221 | lower 322222 | push 33242 | pull 3443 | legs 322222",
+    "ulppl5/novice/60": "upper 3322242 | lower 2332233 | push 33243 | pull 3443 | legs 2333333",
+    "ulppl5/novice/90": "upper 3322242 | lower 33332233 | push 33243 | pull 3443 | legs 33333333",
+    "ulppl5/advanced/45": "upper 42222 | lower 422222 | push 44222 | pull 4442 | legs 422222",
+    "ulppl5/advanced/60": "upper 4422222 | lower 2433322 | push 44353 | pull 4443 | legs 2433322",
+    "ulppl5/advanced/90": "upper 4433343 | lower 33433343 | push 44353 | pull 4443 | legs 33433343",
+  };
+  for (const templateKey of ["ul4", "ulppl5"] as const)
+    for (const level of ["novice", "intermediate", "advanced"] as const)
+      for (const minutesAvailable of [45, 60, 90]) {
+        const at = `${templateKey}/${level}/${minutesAvailable}`;
+        const week = weekOf({ templateKey, level, minutesAvailable });
+        expect(week.flatMap((s) => s.reasons.map((r) => r.ruleId))).not.toContain(
+          "equipment.missing",
+        );
+        for (const s of week)
+          for (const e of s.exercises) {
+            const [, plyoOrIndex, i] = e.itemKey.split(":");
+            const lift =
+              plyoOrIndex === "plyo"
+                ? LIFTS.plyo[Number(i)]
+                : LIFTS[s.slotKey][Number(plyoOrIndex)];
+            expect(e.exerciseId, `${at} ${e.itemKey}`).toBe(lift);
+          }
+        // Novices and intermediates share one dose.
+        const sets = SETS[at.replace("intermediate", "novice")];
+        expect(
+          week
+            .map((s) => `${s.slotKey} ${s.exercises.map((e) => e.sets.length).join("")}`)
+            .join(" | "),
+          at,
+        ).toBe(sets);
+      }
+});
+
+it("EQUIPMENT: a stand-in never takes the lift a later item picks for itself", () => {
+  // A hotel week with dumbbells only: pull:0's pulldown has no stand-in once pull:1 has its row,
+  // instead of taking the row and leaving pull:1 a shrug (lats 7 → 6 a week).
+  const equipment = new Set(["dumbbells", "bodyweight"]);
+  for (const [minutesAvailable, lats] of [
+    [45, 6],
+    [60, 7],
+    [75, 7],
+  ] as const) {
+    const week = weekOf({ templateKey: "ulppl5", minutesAvailable, equipment });
+    const pull = week.find((s) => s.slotKey === "pull") as PlannedSession;
+    const ids = new Map(pull.exercises.map((e) => [e.itemKey, e.exerciseId]));
+    expect(ids.get("pull:1"), String(minutesAvailable)).toBe("bent-over-dumbbell-row");
+    expect([...ids.values()]).not.toContain("dumbbell-shrug");
+    expect(pull.reasons).toContainEqual({ ruleId: "equipment.missing" });
+    expect(fractionalSetsFromPlans(week, exerciseById).lats).toBeGreaterThanOrEqual(lats);
+  }
+});
+
+it("STALL: a reduce the dumbbell step cannot make keeps the load, and its card says so", () => {
+  const dumbbellBench = perfOf("dumbbell-bench-press", 8);
+  const s = buildSession(
+    base({
+      lastExerciseForItem: new Map([["upper_a:0", "dumbbell-bench-press"]]),
+      lastPerformance: new Map([["dumbbell-bench-press", dumbbellBench]]),
+      stallActions: new Map([["upper_a:0", "reduce"]]),
+    }),
+  );
+  const main = exOf(s, "dumbbell-bench-press");
+  expect(main.itemKey).toBe("upper_a:0");
+  expect(main.sets[0].loadKg).toBe(8); // 7.2 kg: 6 kg would take off 25 %
+  const reason = main.reasons.find((r) => r.ruleId === "stall.detected");
+  // The step stays "reduce", so the next stall moves on to a swap.
+  expect(reason).toEqual({ ruleId: "stall.detected", params: { step: "reduce", held: 8 } });
+  const card = explain(reason as NonNullable<typeof reason>);
+  expect(card.bodyVi).toContain("Lần này bài không giảm được 10% tạ, nên Forge giữ 8 kg.");
+  expect(card.bodyEn).toContain(
+    "This time the lift can't go 10% lighter, so Forge keeps it at 8 kg.",
+  );
+  // A real 10 % cut does not carry that sentence.
+  expect(explain({ ruleId: "stall.detected", params: { step: "reduce" } }).bodyVi).not.toContain(
+    "Forge giữ",
+  );
+});
+
+it("DECREASE: a lat pulldown short of its reps at 30 kg holds 30 kg, and its card says so", () => {
+  const missed: LastPerformance = {
+    ...perfOf("lat-pulldown", 30),
+    sets: perfOf("lat-pulldown", 30).sets.map((x) => ({ ...x, reps: 5 })),
+    missStreak: 2,
+  };
+  const pulldown = exOf(
+    buildSession(base({ lastPerformance: new Map([["lat-pulldown", missed]]) })),
+    "lat-pulldown",
+  );
+  // 30 x 0.95 = 28.5: the 5 kg stack would take off 17 %, so the load holds and the bottom drops.
+  expect(pulldown.sets[0]).toMatchObject({ loadKg: 30, targetReps: [5, 10] });
+  const reason = pulldown.reasons.find((r) => r.ruleId === "progression.decrease");
+  expect(reason).toEqual({ ruleId: "progression.decrease", params: { from: 30, reps: 5 } });
+  const card = explain(reason as NonNullable<typeof reason>);
+  expect(card.bodyVi).toContain("Buổi này giữ 30 kg, số lần thấp nhất còn 5.");
+  expect(card.bodyVi).not.toMatch(/xuống|\{/u);
+  expect(card.bodyEn).toContain("This session stays at 30 kg, with the bottom of the range at 5.");
+  // A real cut still reads as one, without the hold sentence.
+  const cut = explain({ ruleId: "progression.decrease", params: { from: 80, to: 75 } });
+  expect(cut.bodyVi).toContain("Mức tạ giảm từ 80 kg xuống 75 kg.");
+  expect(cut.bodyVi).not.toContain("Buổi này giữ");
+  // volume.band no longer blames the time box alone: a missing machine loses sets too.
+  expect(explain({ ruleId: "volume.band", params: { muscle: "lats" } }).bodyVi).toContain(
+    "thiếu dụng cụ",
+  );
 });

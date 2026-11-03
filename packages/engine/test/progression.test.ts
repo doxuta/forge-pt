@@ -1,7 +1,30 @@
 import { describe, expect, it } from "vitest";
-import type { LastPerformance, SetLog } from "../src/index.ts";
+import type { Exercise, LastPerformance, SetLog } from "../src/index.ts";
 import { nextPrescription } from "../src/index.ts";
 import { bench, lateralRaise } from "./fixtures.ts";
+
+// Catalog values of two machine lifts with a 5 kg stack step.
+const latPulldown: Exercise = {
+  ...bench,
+  id: "lat-pulldown",
+  pattern: "vertical_pull",
+  primary: ["lats"],
+  secondary: ["biceps", "upper_back"],
+  equipment: ["lat_pulldown"],
+  riskClass: "C",
+  incrementKg: 5,
+};
+const legExtension: Exercise = {
+  ...bench,
+  id: "leg-extension",
+  pattern: "isolation",
+  primary: ["quads"],
+  secondary: [],
+  equipment: ["leg_extension"],
+  riskClass: "C",
+  repRange: [10, 20],
+  incrementKg: 5,
+};
 
 /** Builds a LastPerformance from working sets at one load and RIR. */
 function last(
@@ -162,9 +185,13 @@ describe("nextPrescription", () => {
       repRange: [6, 10],
       reason: { ruleId: "pain.chronic", params: { pain: 7 } },
     });
-    // At the lightest step there is nothing to take off: it holds.
+    // At the lightest step there is nothing to take off: the load holds, a rep lower at the bottom.
     const light = { ...chronic(7), loadKg: 2.5 };
-    expect(nextPrescription(light, bench, null).loadKg).toBe(2.5);
+    expect(nextPrescription(light, bench, null)).toEqual({
+      loadKg: 2.5,
+      repRange: [5, 10],
+      reason: { ruleId: "pain.chronic", params: { pain: 7, reps: 5 } },
+    });
     // Acute or unanswered pain keeps the traffic-light hold.
     expect(nextPrescription(withKind(4, "acute"), bench, null).reason).toEqual({
       ruleId: "pain.light",
@@ -220,5 +247,140 @@ describe("the session after a sick day's eased one", () => {
       null,
     );
     expect(p).toMatchObject({ loadKg: 72.5, reason: { ruleId: "pain.light" } });
+  });
+});
+
+describe("light loads", () => {
+  it("BAR: a barbell lift used at 20 kg is never prescribed under the empty bar", () => {
+    // A weak calibration on the bar: 20 x 5, 5, 4 at RIR 1 used to give 17.5 kg.
+    const weak = last(20, [5, 5, 4], 1, [6, 10], null, { calibration: true, targetRir: 3 });
+    expect(nextPrescription(weak, bench, null)).toMatchObject({
+      loadKg: 20,
+      reason: { ruleId: "calibration.first_set" },
+    });
+    // Two missed sessions on the bar: the load holds and the bottom of the range comes down.
+    expect(
+      nextPrescription(last(20, [5, 4, 4], 2, [6, 10], null, { missStreak: 2 }), bench, null),
+    ).toEqual({
+      loadKg: 20,
+      repRange: [5, 10],
+      reason: { ruleId: "progression.decrease", params: { from: 20, reps: 5 } },
+    });
+    // Long-standing red pain on the bar: nothing lighter to give, so it holds a rep lower.
+    const sore = last(20, [8, 8, 8], 2);
+    const chronic = {
+      ...sore,
+      sets: sore.sets.map((s) => ({ ...s, pain: 7, painKind: "chronic" as const })),
+    };
+    expect(nextPrescription(chronic, bench, null)).toEqual({
+      loadKg: 20,
+      repRange: [5, 10],
+      reason: { ruleId: "pain.chronic", params: { pain: 7, reps: 5 } },
+    });
+    // A lifter who declares 20 x 5 (Epley 23.3 kg) used to start at 17.5 kg.
+    expect(nextPrescription(null, bench, { loadKg: 20, reps: 5 }).loadKg).toBe(20);
+    expect(nextPrescription(null, bench, { loadKg: 20, reps: 3 }).loadKg).toBe(20);
+  });
+
+  it("PAIN: long-standing red pain on a coarse step still eases the session, a rep lower", () => {
+    const sore = (load: number, range: [number, number]): LastPerformance => {
+      const l = last(load, [range[0], range[0], range[0]], 2, range, 7);
+      return { ...l, sets: l.sets.map((s) => ({ ...s, painKind: "chronic" as const })) };
+    };
+    // 4 → 2 kg and 25 → 20 kg would take off 50 % and 20 %: the load holds, the bottom drops a rep.
+    expect(nextPrescription(sore(4, [12, 25]), lateralRaise, null)).toEqual({
+      loadKg: 4,
+      repRange: [11, 25],
+      reason: { ruleId: "pain.chronic", params: { pain: 7, reps: 11 } },
+    });
+    expect(nextPrescription(sore(25, [10, 20]), legExtension, null)).toEqual({
+      loadKg: 25,
+      repRange: [9, 20],
+      reason: { ruleId: "pain.chronic", params: { pain: 7, reps: 9 } },
+    });
+    // A step small enough for 10 % still lightens it, same range: 50 x 0.9 = 45 on the stack.
+    expect(nextPrescription(sore(50, [10, 20]), legExtension, null)).toEqual({
+      loadKg: 45,
+      repRange: [10, 20],
+      reason: { ruleId: "pain.chronic", params: { pain: 7 } },
+    });
+  });
+
+  it("DECREASE: a 5 kg stack at 30 kg holds 30 kg with a lower rep bottom instead of -17 %", () => {
+    const missed = last(30, [5, 5, 4], 2, [6, 10], null, { missStreak: 2 });
+    expect(nextPrescription(missed, latPulldown, null)).toEqual({
+      loadKg: 30,
+      repRange: [5, 10],
+      reason: { ruleId: "progression.decrease", params: { from: 30, reps: 5 } },
+    });
+    // Still short of the new bottom: one rep lower again, never under 1.
+    expect(
+      nextPrescription(last(30, [3, 3, 3], 2, [5, 10], null, { missStreak: 3 }), latPulldown, null)
+        .repRange,
+    ).toEqual([4, 10]);
+    expect(
+      nextPrescription(last(30, [0, 0, 0], 2, [1, 10], null, { missStreak: 9 }), latPulldown, null)
+        .repRange,
+    ).toEqual([1, 10]);
+    // A step small enough for the cut still lowers the load: 60 x 0.95 = 57 → 55.
+    expect(
+      nextPrescription(last(60, [5, 5, 4], 2, [6, 10], null, { missStreak: 2 }), latPulldown, null),
+    ).toMatchObject({ loadKg: 55, repRange: [6, 10] });
+  });
+
+  it("DECREASE: a 4 kg lateral raise never drops to 2 kg", () => {
+    const missed = last(4, [9, 8, 8], 1, [12, 25], null, { missStreak: 2 });
+    expect(nextPrescription(missed, lateralRaise, null)).toMatchObject({
+      loadKg: 4,
+      repRange: [11, 25],
+    });
+  });
+
+  it("CALIBRATION: a too-light first load moves up at least one step", () => {
+    // 20 x 10 at RIR 5 (15 from failure): Epley 30 kg, 10 reps at 22.5 kg (6 needed).
+    const bar = last(20, [10, 10, 10], 5, [6, 10], null, { calibration: true });
+    expect(nextPrescription(bar, bench, null).loadKg).toBeGreaterThanOrEqual(22.5);
+    expect(nextPrescription(bar, bench, null).loadKg).toBe(22.5);
+    // 30 x 20 at RIR 5 (25 from failure): Epley 55 kg, about 17 reps at 35 kg (10 needed).
+    const ext = last(30, [20, 20, 20], 5, [10, 20], null, { calibration: true });
+    expect(nextPrescription(ext, legExtension, null).loadKg).toBeGreaterThanOrEqual(35);
+    // A light set the next step would not fit: 4 x 15 at RIR 2 gives 6 kg about 1 rep.
+    const raise = last(4, [15, 15, 15], 2, [12, 25], null, { calibration: true });
+    expect(nextPrescription(raise, lateralRaise, null).loadKg).toBe(4);
+  });
+
+  it("REPS-FIRST: a 4 kg lateral raise at the cap moves to 6 kg only when 12 reps fit there", () => {
+    // The plan's top is 28 and the most RIR a set can log is 5 ("5+").
+    const atCap = (rir: number) =>
+      nextPrescription(last(4, [28, 28, 28], rir, [12, 28]), lateralRaise, null);
+    // 28 x 4 kg at RIR 1: Epley 7.9 kg, about 9 reps at 6 kg: hold at 4 kg.
+    expect(atCap(1)).toEqual({ loadKg: 4, repRange: [12, 28], reason: null });
+    // At RIR 4: about 11 reps at 6 kg, still short of 12.
+    expect(atCap(4).loadKg).toBe(4);
+    // At RIR 5+: Epley 8.4 kg, 12 reps at 6 kg: the step is taken and the range resets.
+    expect(atCap(5)).toEqual({
+      loadKg: 6,
+      repRange: [12, 25],
+      reason: { ruleId: "progression.double", params: { from: 4, to: 6 } },
+    });
+  });
+
+  it("REPS-FIRST: a 2 kg raise logged 5+ at the cap moves on, though no log can prove 4 kg", () => {
+    // 2 x 28 at 5+ gives Epley 4.2 kg, under the 5.6 kg 12 reps at 4 kg need, and no RIR above 5
+    // can be logged: holding would keep the lift at 2 kg for good.
+    const at2 = (reps: number, rir: number) =>
+      nextPrescription(last(2, [reps, reps, reps], rir, [12, 28]), lateralRaise, null);
+    for (const reps of [28, 40])
+      expect(at2(reps, 5), String(reps)).toEqual({
+        loadKg: 4,
+        repRange: [12, 25],
+        reason: { ruleId: "progression.double", params: { from: 2, to: 4 } },
+      });
+    // ponytail: a lifter who logs RIR 4 there still holds; the reps say the step is too big.
+    expect(at2(28, 4).loadKg).toBe(2);
+    // One set under 5+ is enough to hold.
+    const mixed = last(2, [28, 28, 28], 5, [12, 28]);
+    mixed.sets[2] = { ...mixed.sets[2], rir: 3 };
+    expect(nextPrescription(mixed, lateralRaise, null).loadKg).toBe(2);
   });
 });

@@ -24,8 +24,8 @@ import {
 } from "./fatigue.ts";
 import { type LastPerformance, nextPrescription } from "./progression.ts";
 import { rankSubstitutes, type SubstitutionContext } from "./substitution.ts";
-import { TEMPLATES } from "./templates.ts";
-import { roundToIncrement } from "./units.ts";
+import { type SlotItem, TEMPLATES } from "./templates.ts";
+import { cutLoad } from "./units.ts";
 import { fractionalSetsFromPlans } from "./volume.ts";
 
 export interface BuildSessionInput {
@@ -66,7 +66,7 @@ export const easyApplies = (x: Pick<BuildSessionInput, "deloadReason" | "breakDa
 const PLYO = { exercises: 2, sets: 3, reps: [3, 5] as [number, number] };
 const CALIBRATION_RIR = 3;
 const MODERATE_MIN_RIR = 3;
-const STALL_REDUCE_FACTOR = 0.9;
+const STALL_REDUCE_CUT = 0.1;
 const TIME_BOX = {
   plyoSets: 2,
   accessorySets: 2,
@@ -156,22 +156,11 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
 
   // Steps 1–2: one exercise per template item, sets by level (novice while restarting after 90+ days).
   const setLevel: Level = b?.restartNovice ? "novice" : level;
-  const drafts: Draft[] = [];
-  for (const [i, item] of slot.items.entries()) {
-    // 0 sets = item not used at this level. Skip before pick (no `used`, no drop reason).
-    if (item.sets[setLevel] === 0) continue;
+  // By item index, so an item filled after the others still sits in template order.
+  const byItem: Array<Draft | undefined> = [];
+  const place = (i: number, picked: Exercise) => {
+    const item = slot.items[i];
     const itemKey = `${slotKey}:${i}`;
-    const picked = pick(
-      itemKey,
-      (e) =>
-        e.pattern !== "plyometric" &&
-        (item.pattern === undefined || e.pattern === item.pattern) &&
-        (item.muscle === undefined || e.primary.includes(item.muscle)),
-    );
-    if (!("id" in picked)) {
-      pushUnique(reasons, picked);
-      continue;
-    }
     let ex = picked;
     let swapped = false;
     if (deloadReason === null && input.stallActions.get(itemKey) === "swap") {
@@ -191,8 +180,45 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       }
     }
     used.add(ex.id);
-    drafts.push({ itemKey, role: item.role, ex, setCount: item.sets[setLevel], swapped });
+    byItem[i] = { itemKey, role: item.role, ex, setCount: item.sets[setLevel], swapped };
+  };
+  const matching = (item: SlotItem) => (e: Exercise) =>
+    e.pattern !== "plyometric" &&
+    (item.pattern === undefined || e.pattern === item.pattern) &&
+    (item.muscle === undefined || e.primary.includes(item.muscle));
+  const missing: number[] = [];
+  for (const [i, item] of slot.items.entries()) {
+    // 0 sets = item not used at this level. Skip before pick (no `used`, no drop reason).
+    if (item.sets[setLevel] === 0) continue;
+    const picked = pick(`${slotKey}:${i}`, matching(item));
+    if ("id" in picked) place(i, picked);
+    else if (picked.ruleId === "equipment.missing") missing.push(i);
+    else pushUnique(reasons, picked);
   }
+  // A missing machine (leg extension, leg curl, lat pulldown): once every other item has its own
+  // lift, the closest one left to the item's first choice takes its place, role and sets, on its
+  // own rep range (loads and progression are kept per lift). Filled last, it never takes the lift
+  // a later item would pick, which would only move the gap there. Muscles that still lose a set
+  // say so.
+  for (const i of missing) {
+    const item = slot.items[i];
+    const first = input.catalog.filter(matching(item)).sort(byRank)[0];
+    const sub =
+      first &&
+      rankSubstitutes(first, input.catalog, ctx, input.catalog.length)
+        .map((s) => byId.get(s.exerciseId))
+        .find((s): s is Exercise => s !== undefined && !used.has(s.id));
+    // Fractional sets of `m` the item's sets give through `e` (primary 1, secondary 0.5).
+    const n = item.sets[setLevel];
+    const credit = (e: Exercise | undefined, m: Muscle) =>
+      e?.primary.includes(m) ? n : e?.secondary.includes(m) ? n / 2 : 0;
+    for (const muscle of first ? [...first.primary, ...first.secondary] : [])
+      if (credit(first, muscle) - credit(sub, muscle) >= 1)
+        pushUnique(reasons, { ruleId: "volume.band", params: { muscle } });
+    if (sub) place(i, sub);
+    else pushUnique(reasons, { ruleId: "equipment.missing" });
+  }
+  const drafts = byItem.filter((d): d is Draft => d !== undefined);
 
   // Step 3: plyometric block at the start of a lower-body day.
   if (slot.lowerBody) {
@@ -247,7 +273,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       };
 
     const last = input.lastPerformance.get(ex.id) ?? null;
-    // The RIR step 4b ends up asking for (break ramp, then moderate-only), so a load calibrated
+    // The RIR step 6b ends up asking for (break ramp, then moderate-only), so a load calibrated
     // from an e1RM is one the lifter can move for the bottom of the range at that RIR. A deload
     // keeps the same loads on purpose and is left out.
     const sessionRir = Math.max(
@@ -260,24 +286,31 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     let override: Reason[] | null = null;
     const notBackYet = last !== null && !last.afterBreak;
     const stall = deloadReason === null ? input.stallActions.get(itemKey) : undefined;
+    // What a long-standing pain asked for (a lighter load, or a rep lower) stands through a deload
+    // and a stall reduce, as its card says.
+    const chronic = p.reason?.ruleId === "pain.chronic";
     if (d.swapped || (b?.restartNovice && notBackYet)) {
       loadKg = null;
       repRange = ex.repRange;
       override = [{ ruleId: "calibration.first_set" }, ...swapReasons];
     } else if (deloadReason !== null && last) {
-      // A deload keeps last time's load, except the cut a long-standing pain asked for.
-      loadKg = p.reason?.ruleId === "pain.chronic" ? p.loadKg : last.loadKg;
-      repRange = last.repRange;
+      // A deload keeps last time's load and range, except what a long-standing pain asked for.
+      loadKg = chronic ? p.loadKg : last.loadKg;
+      repRange = chronic ? p.repRange : last.repRange;
       override = [{ ruleId: deloadReason }];
     } else if (stall === "reduce" && last && last.loadKg !== null) {
-      loadKg = roundToIncrement(last.loadKg * STALL_REDUCE_FACTOR, ex.incrementKg, "down");
-      repRange = last.repRange;
-      override = [{ ruleId: "stall.detected", params: { step: "reduce" } }];
+      loadKg = cutLoad(last.loadKg, STALL_REDUCE_CUT, ex);
+      repRange = chronic ? p.repRange : last.repRange;
+      // A step too coarse for 10 % keeps the load (`held`), and the card says so.
+      const params: Reason["params"] =
+        loadKg === last.loadKg ? { step: "reduce", held: loadKg } : { step: "reduce" };
+      override = [{ ruleId: "stall.detected", params }];
     }
     // "Tập nhẹ hơn" leaves accessories alone: 10 % of a small weight is a whole step or more.
     const easesLoad = easeReason.ruleId !== "readiness.easy" || d.role !== "accessory";
     if (b && loadKg !== null && notBackYet && easesLoad) {
-      const eased = roundToIncrement(loadKg * b.loadFactor, ex.incrementKg, "down");
+      // A step too coarse for the cut keeps the load: the session's raised RIR still eases it.
+      const eased = cutLoad(loadKg, 1 - b.loadFactor, ex);
       if (eased !== loadKg) {
         const from = loadKg;
         loadKg = eased;
@@ -308,8 +341,6 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   };
   let exercises = drafts.map(plan);
 
-  // Step 4b: deload, then the return-from-break ramp (or "Tập nhẹ hơn"), then moderate-only, then
-  // rir.target.
   const shellSession = (xs: PlannedExercise[]): PlannedSession => ({
     templateKey: input.templateKey,
     slotKey,
@@ -319,33 +350,10 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     deload: deloadReason !== null,
     reasons,
   });
-  if (deloadReason !== null) {
-    exercises = applyDeload(shellSession(exercises)).exercises;
-    pushUnique(reasons, { ruleId: deloadReason });
-  }
-  if (b) {
-    exercises = exercises.map((e) => ({
-      ...e,
-      sets: e.sets
-        .slice(0, Math.max(1, Math.round(e.sets.length * b.volumeFactor)))
-        .map((s) => ({ ...s, targetRir: s.targetRir === null ? null : s.targetRir + b.rirDelta })),
-    }));
-    pushUnique(reasons, easeReason);
-  }
-  if (input.moderateOnly)
-    exercises = exercises.map((e) => ({
-      ...e,
-      sets: e.sets.map((s) => ({
-        ...s,
-        targetRir: s.targetRir === null ? null : Math.max(s.targetRir, MODERATE_MIN_RIR),
-      })),
-    }));
-  exercises = exercises.map((e) => {
-    const rir = e.sets[0]?.targetRir ?? null;
-    return rir === null
-      ? e
-      : { ...e, reasons: [...e.reasons, { ruleId: "rir.target", params: { rir } }] };
-  });
+  // The deload and the return-from-break ramp (or "Tập nhẹ hơn") ease the session after the time
+  // box (Step 6b); their reasons lead the session's.
+  if (deloadReason !== null) pushUnique(reasons, { ruleId: deloadReason });
+  if (b) pushUnique(reasons, easeReason);
 
   // Step 6: trim to the available minutes, one change at a time, in the template's cut order.
   const keysOf = (role: PlannedExercise["role"]) =>
@@ -407,7 +415,34 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         pushUnique(reasons, { ruleId: "volume.band", params: { muscle } });
   }
 
-  // Step 6b: "Tập nhẹ hơn" takes a set off after the time box, so the lighter plan is the same
+  // Step 6b: deload, then the return-from-break ramp (or "Tập nhẹ hơn"), then moderate-only, then
+  // rir.target. The deload and the ramp cut sets from the session the time box kept, so a deload
+  // week is the normal week's exercises with fewer sets (spec §8.2): the minutes they free never
+  // bring back plyo or an item the box dropped.
+  if (deloadReason !== null) exercises = applyDeload(shellSession(exercises)).exercises;
+  if (b)
+    exercises = exercises.map((e) => ({
+      ...e,
+      sets: e.sets
+        .slice(0, Math.max(1, Math.round(e.sets.length * b.volumeFactor)))
+        .map((s) => ({ ...s, targetRir: s.targetRir === null ? null : s.targetRir + b.rirDelta })),
+    }));
+  if (input.moderateOnly)
+    exercises = exercises.map((e) => ({
+      ...e,
+      sets: e.sets.map((s) => ({
+        ...s,
+        targetRir: s.targetRir === null ? null : Math.max(s.targetRir, MODERATE_MIN_RIR),
+      })),
+    }));
+  exercises = exercises.map((e) => {
+    const rir = e.sets[0]?.targetRir ?? null;
+    return rir === null
+      ? e
+      : { ...e, reasons: [...e.reasons, { ruleId: "rir.target", params: { rir } }] };
+  });
+
+  // Step 6c: "Tập nhẹ hơn" takes a set off after the time box, so the lighter plan is the same
   // exercises with fewer sets; before it, the freed minutes would keep an item the box drops.
   if (easy) {
     const { setsLess, minSetsToCut } = READINESS_EASY;

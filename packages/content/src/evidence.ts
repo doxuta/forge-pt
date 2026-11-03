@@ -477,22 +477,24 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     ],
   },
   "progression.decrease": {
-    titleVi: "Giảm tạ",
+    titleVi: "Giảm tạ hoặc số lần",
     bodyVi:
-      "Buổi này tạ nhẹ đi một chút để bạn làm lại được đủ số lần. " +
-      "Hai buổi liền, phần lớn hiệp của bài này chưa làm đủ số lần thấp nhất, nên Forge giảm tạ khoảng 5%. " +
+      "Buổi này nhẹ đi một chút để bạn làm lại được đủ số lần. " +
+      "Hai buổi liền, phần lớn hiệp của bài này chưa làm đủ số lần thấp nhất, nên Forge giảm tạ khoảng 5%, hoặc giữ tạ và hạ số lần thấp nhất khi nấc tạ nhỏ nhất của bài bớt quá nhiều. " +
       "Mức tạ giảm từ {from} kg xuống {to} kg. " +
+      "Buổi này giữ {from} kg, số lần thấp nhất còn {reps}. " +
       "Khi làm lại được tới số lần cao nhất, Forge tăng tạ như bình thường.",
-    titleEn: "Lowering the weight",
+    titleEn: "Lowering the weight or reps",
     bodyEn:
-      "The weight drops a little this session so you can hit your reps again. " +
-      "Two sessions in a row, most sets of this lift fell short of the bottom of the rep range, so Forge lowers the weight by about 5%. " +
+      "This session is a little easier so you can hit your reps again. " +
+      "Two sessions in a row, most sets of this lift fell short of the bottom of the rep range, so Forge lowers the weight by about 5%, or keeps it and lowers the bottom of the range when the lift's smallest weight step would take off too much. " +
       "The weight goes from {from} kg down to {to} kg. " +
+      "This session stays at {from} kg, with the bottom of the range at {reps}. " +
       "Once you reach the top of the range again, Forge adds weight as usual.",
     sources: [
       forge(
-        "giảm 5% sau 2 buổi liền không đủ số lần",
-        "lower by 5% after 2 sessions in a row short of reps",
+        "giảm 5% sau 2 buổi liền không đủ số lần; khi nấc tạ nhỏ nhất bớt quá 1,5 lần mức đó thì giữ tạ và hạ số lần thấp nhất đi 1",
+        "lower by 5% after 2 sessions in a row short of reps; when the smallest step would take off over 1.5 times that, keep the weight and lower the bottom of the range by 1",
       ),
     ],
   },
@@ -523,7 +525,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Số hiệp mỗi tuần",
     bodyVi:
       "Forge đếm số hiệp mỗi tuần của từng nhóm cơ, để bạn tập đủ mà không quá sức. " +
-      "Lần này nhóm cơ {muscle} bị bớt ít nhất 1 hiệp, vì buổi tập được cắt cho vừa thời gian. " +
+      "Lần này nhóm cơ {muscle} bị bớt ít nhất 1 hiệp, vì buổi tập được cắt cho vừa thời gian hoặc phòng tập thiếu dụng cụ. " +
       "Bài dùng chính nhóm cơ đó tính 1 hiệp, bài dùng phụ tính nửa hiệp. " +
       "Khoảng nên tập mỗi tuần cho một nhóm cơ: người mới và người đã tập đều 10–16 hiệp, người tập lâu năm 12–20. " +
       "Từ 10 hiệp mỗi tuần cơ to hơn, ở cả người mới lẫn người đã tập; người mới chỉ khác ở mức tạ: bắt đầu nhẹ bằng hiệp thử tạ rồi tăng dần. " +
@@ -531,7 +533,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleEn: "Sets per week",
     bodyEn:
       "Forge counts weekly sets for each muscle group, so you do enough without overdoing it. " +
-      "This time your {muscle} lost at least 1 set, because the workout was trimmed to fit your time. " +
+      "This time your {muscle} lost at least 1 set, because the workout was trimmed to fit your time or your gym lacks the equipment. " +
       "A lift that works the muscle directly counts as 1 set; one that works it as a helper counts as half. " +
       "Weekly range per muscle group: beginners and regular lifters 10–16 sets, long-time lifters 12–20. " +
       "From 10 sets a week muscles grow, in beginners and trained lifters alike; beginners differ only in the weight: start light with test sets, then build up. " +
@@ -662,6 +664,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Bài bị chững là bài mấy lần gần đây không mạnh lên, nên Forge đổi cách tập để bạn tiến lên lại. " +
       "Cụ thể: sức nâng tối đa (ước tính) không tăng được 1% qua ít nhất 3 lần tập gần nhất, trong 14 ngày trở lên, dù bạn tập đủ ít nhất 80% số buổi. " +
       "Trước tiên Forge giảm tạ 10% rồi tập lên lại; nếu vẫn chững, Forge đổi sang một bài tương tự. " +
+      "Lần này bài không giảm được 10% tạ, nên Forge giữ {held} kg. " +
       "Khi bạn đang giảm cân, sức nâng đi ngang là giữ sức tốt, nên Forge không giảm tạ hay đổi bài vì chuyện đó. " +
       "Lúc giảm cân, Forge chỉ giảm tạ 10% khi cả 3 lần tập gần nhất đều thấp hơn mức bạn thường đạt ít nhất 5%, và không đổi bài. " +
       "Đo lại sức nâng tối đa thường lệch khoảng 4%, nên mức giảm nhỏ hơn có thể chỉ là một ngày yếu. " +
@@ -672,6 +675,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "A stalled lift hasn't gotten stronger in recent sessions, so Forge changes the approach to get you moving again. " +
       "Specifically: your estimated max hasn't risen 1% over at least your last 3 sessions, across 14 days or more, even though you did at least 80% of your workouts. " +
       "First Forge drops the weight 10% and builds back up; if it still stalls, Forge swaps in a similar lift. " +
+      "This time the lift can't go 10% lighter, so Forge keeps it at {held} kg. " +
       "While you're losing weight, holding your strength is a good result, so Forge doesn't lower the weight or swap lifts for that. " +
       "While losing weight, Forge only lowers the weight 10% when all 3 recent sessions are at least 5% below your usual, and it doesn't swap the lift. " +
       "Retesting a max usually varies by about 4%, so a smaller drop may just be an off day. " +
@@ -819,6 +823,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Với cơn đau đã có từ lâu và không nặng thêm, Forge giữ bài và chỉnh cho nhẹ đi thay vì bỏ hẳn. " +
       "Lần trước bạn ghi đau {pain}/10 ở bài này và chọn “Đau đã lâu”. " +
       "Đau từ 3 tới 5: buổi sau giữ nguyên tạ. Trên 5: buổi sau giảm tạ khoảng 10%, rồi tăng lại dần từng bước nhỏ như thường lệ. " +
+      "Bài này không giảm được khoảng 10% tạ, nên buổi này giữ tạ và hạ số lần thấp nhất còn {reps}. " +
       "Từ 8 trở lên thì không còn là đau ổn định chịu được: Forge xem như đau mới, tránh bài dùng nhóm cơ đó 7 ngày và khuyên bạn đi khám. " +
       "Trong buổi, bạn có thể làm biên độ ngắn hơn hoặc đổi sang kiểu bài nhẹ cho chỗ đau, miễn đau ở mức chịu được. " +
       "Một tổng hợp 7 thử nghiệm với 385 người đau cơ xương lâu ngày thấy: tập có cho phép đau một chút giảm đau ngắn hạn nhỉnh hơn tập tránh hẳn đau; về lâu dài hai cách như nhau.",
@@ -832,6 +837,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Last time you logged pain at {pain}/10 on this lift and chose long-standing pain. " +
       "Pain of 3 to 5: hold the weight next time. " +
       "Above 5: lower the weight about 10% next time, then build back up in small steps as usual. " +
+      "This lift can't go about 10% lighter, so this session keeps the weight and lowers the bottom of the range to {reps}. " +
       "From 8 up it's no longer steady, bearable pain: Forge treats it as new pain, avoids lifts using that muscle for 7 days and advises you to see a doctor. " +
       "During the workout, you can shorten the range of motion or switch to a gentler variation for the sore spot, as long as the pain stays bearable. " +
       "A review of 7 trials with 385 people with long-term muscle and joint pain found that training through a little pain eased pain slightly more in the short term than avoiding pain entirely; in the long run the two were the same.",
@@ -842,8 +848,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     sources: [
       SMITH_2017,
       forge(
-        "đau đã lâu: 3–5 giữ tạ, trên 5 giảm khoảng 10% rồi tăng lại dần, không đánh dấu nhóm cơ; từ 8 trở lên xem như đau mới; ngưỡng 8 và mốc về mức thường trong khoảng 24 giờ là quy tắc thực hành, không có nguồn",
-        "long-standing pain: 3–5 holds the weight, above 5 lowers it about 10% then builds back, no muscle flag; 8 or more counts as new pain; the 8 threshold and the 24-hour return are practical rules with no source",
+        "đau đã lâu: 3–5 giữ tạ, trên 5 giảm khoảng 10% rồi tăng lại dần (không giảm được chừng đó thì giữ tạ, hạ số lần thấp nhất đi 1), không đánh dấu nhóm cơ; từ 8 trở lên xem như đau mới; ngưỡng 8 và mốc về mức thường trong khoảng 24 giờ là quy tắc thực hành, không có nguồn",
+        "long-standing pain: 3–5 holds the weight, above 5 lowers it about 10% then builds back (where it can't, it holds and lowers the bottom of the range by 1), no muscle flag; 8 or more counts as new pain; the 8 threshold and the 24-hour return are practical rules with no source",
       ),
     ],
   },
@@ -1166,7 +1172,9 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Mỗi thứ Hai, Forge xem cân nặng của bạn đổi thế nào để quyết định có chỉnh chỉ tiêu calo hay không. " +
       "Từ thứ Hai, chỉ tiêu đổi từ {from} kcal thành {to} kcal. " +
       "Tính lại thì chỉ tiêu chỉ khác số cũ chưa tới 50 kcal, nên Forge giữ nguyên {kept} kcal. " +
-      "Qua {points} lần cân gần nhất, cân của bạn {direction} khoảng {observedKg} kg mỗi tuần, nên Forge tính lượng calo giữ cân của bạn là {maintenance} kcal.",
+      "Tính lại thì Forge muốn hạ chỉ tiêu xuống {wanted} kcal, nhưng giới hạn an toàn giữ chỉ tiêu cũ. " +
+      "Cân của bạn {direction} khoảng {observedKg} kg mỗi tuần. " +
+      "Qua {points} lần cân gần nhất, Forge tính lượng calo giữ cân của bạn là {maintenance} kcal.",
     detailVi:
       "Mỗi tuần chỉ tiêu đổi tối đa 150 kcal mỗi ngày, và Forge bỏ qua thay đổi dưới 50 kcal, trừ khi cân lệch cùng chiều hai tuần liền. " +
       "Phải cân hằng ngày hơn 28 ngày mới biết chắc bạn ăn dư hay thiếu bao nhiêu calo, nên Forge chỉnh từng bước nhỏ.",
@@ -1175,7 +1183,9 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Every Monday, Forge looks at how your weight changed to decide whether to adjust your calorie target. " +
       "From Monday, your target changes from {from} kcal to {to} kcal. " +
       "Recalculated, the target differs from the old one by under 50 kcal, so Forge keeps it at {kept} kcal. " +
-      "Over your last {points} weigh-ins, your weight went {direction} about {observedKg} kg a week, so Forge puts your maintenance at {maintenance} kcal.",
+      "Recalculated, Forge wanted to lower your target to {wanted} kcal, but the safety limits keep the old one. " +
+      "Your weight went {direction} about {observedKg} kg a week. " +
+      "From your last {points} weigh-ins, Forge puts your maintenance at {maintenance} kcal.",
     detailEn:
       "Each week the target moves at most 150 kcal a day, and Forge ignores changes under 50 kcal unless your weight is off in the same direction two weeks running. " +
       "It takes over 28 days of daily weigh-ins to know for sure how much you're over- or under-eating, so Forge adjusts in small steps.",

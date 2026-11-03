@@ -158,6 +158,15 @@ it("renders the Part 2 params in Vietnamese", () => {
   expect(explain({ ruleId: "checkin.weekly_adjust", params: { kept: 2170 } }).bodyVi).not.toContain(
     "thành",
   );
+  // Held by the safety limits: the number Forge wanted, not "under 50 kcal".
+  const capped = explain({ ruleId: "checkin.weekly_adjust", params: { wanted: 1980 } }).bodyVi;
+  expect(capped).toContain("Forge muốn hạ chỉ tiêu xuống 1.980 kcal");
+  expect(capped).not.toContain("50 kcal");
+  // Without a direction (the API drops one the average contradicts), the weigh-ins and the
+  // maintenance they gave still show.
+  expect(
+    explain({ ruleId: "checkin.weekly_adjust", params: { points: 14, maintenance: 2378 } }).bodyVi,
+  ).toContain("Qua 14 lần cân gần nhất, Forge tính lượng calo giữ cân của bạn là 2.378 kcal.");
   expect(explain({ ruleId: "weight.trend", params: { trendKg: 79.8 } }).bodyVi).toContain(
     "79,8 kg",
   );
@@ -307,6 +316,7 @@ const PART2_PARAMS: Record<string, string[]> = {
     "from",
     "to",
     "kept",
+    "wanted",
     "direction",
     "observedKg",
     "points",
