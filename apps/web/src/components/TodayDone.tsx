@@ -1,4 +1,4 @@
-import { localDate, type TodaySession } from "@forge/engine";
+import { showsToday, type TodaySession } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
@@ -23,7 +23,8 @@ export type DoneRow = { id: string; nameVi: string; abandoned: boolean };
 
 /**
  * Today's finished sessions: the copy kept on this device (it shows offline) plus any the server
- * lists. Empty while there is none.
+ * lists, by the same rule (showsToday: one that ran past midnight stays for a few hours). Empty
+ * while there is none.
  */
 export function useTodayDone(): DoneRow[] {
   const [last, setLast] = useState<ActiveSession | null>(null);
@@ -41,11 +42,14 @@ export function useTodayDone(): DoneRow[] {
     };
   }, []);
 
-  const today = localDate(new Date());
   const rows = new Map<string, DoneRow>();
   for (const s of server.data ?? [])
     rows.set(s.id, { id: s.id, nameVi: s.nameVi, abandoned: s.status === "abandoned" });
-  if (last?.status && localDate(new Date(last.startedAt)) === today)
+  const times = last && {
+    startedAt: new Date(last.startedAt),
+    finishedAt: last.finishedAt ? new Date(last.finishedAt) : null,
+  };
+  if (last?.status && times && showsToday(times, new Date()))
     rows.set(last.sessionId, {
       id: last.sessionId,
       nameVi: last.plan.nameVi,
@@ -56,7 +60,8 @@ export function useTodayDone(): DoneRow[] {
 
 /**
  * "Buổi hôm nay": once today's session is done it takes the slot of the next one, with a row to
- * look back at what was done (and fix it). Hôm nay shows no "Bắt đầu" for the rest of that day.
+ * look back at what was done (and fix it). Hôm nay shows no "Bắt đầu" for the rest of that day, or
+ * for 6 hours after a session that ran past midnight.
  */
 export function TodayDone({ rows }: { rows: DoneRow[] }) {
   const titleId = useId();

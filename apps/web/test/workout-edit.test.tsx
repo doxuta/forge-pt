@@ -7,9 +7,11 @@ import type {
   SyncOp,
   WeekOverview,
 } from "@forge/engine";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { SetRow } from "../src/components/SetRow.tsx";
+import { useTodayDone } from "../src/components/TodayDone.tsx";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
@@ -318,7 +320,114 @@ it("reopens a session finished by mistake, back to the workout screen", async ()
   expect(await screen.findByRole("button", { name: "Kết thúc buổi" })).toBeInTheDocument();
 });
 
-it("shows a session read from the server, read only once its day is over", async () => {
+it("fixes a logged set of a 2-day-old session, but adds no set and offers no Mở lại buổi", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  const db = openUserDb("u1");
+  const id = crypto.randomUUID();
+  const day = 86_400_000;
+  // Finished two days ago and kept on this device.
+  await db.activeSession.put(
+    {
+      // 8 kg typed for 80.
+      ...sessionOf(id, [logged(id, "upper_a:0", BENCH, 0, 8)]),
+      startedAt: new Date(Date.now() - 2 * day - 3_600_000).toISOString(),
+      status: "done",
+      finishedAt: new Date(Date.now() - 2 * day).toISOString(),
+    },
+    "last",
+  );
+  mockFetch({}); // offline: the device's copy is the one shown
+  renderAt(`/buoi/${id}`);
+  expect(
+    await screen.findByText(
+      "Buổi đã qua ngày. Bạn vẫn sửa hoặc xoá được hiệp đã ghi trong 7 ngày.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("Buổi đã qua ngày, chỉ xem được.")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Mở lại buổi" })).not.toBeInTheDocument();
+  // No ticking either: that is adding to the session.
+  expect(
+    screen.queryByRole("button", { name: `Xong bài – ${nameOf(ROW)}` }),
+  ).not.toBeInTheDocument();
+
+  await openEx(BENCH);
+  // Set 2 was never logged: it stays as planned.
+  expect(screen.queryByRole("button", { name: /^Hiệp 2/ })).not.toBeInTheDocument();
+  fireEvent.click(setButton(1));
+  expect(screen.getByRole("button", { name: "Xoá hiệp 1" })).toBeInTheDocument();
+  type("Tạ (kg)", "80");
+  fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+  await waitFor(async () => expect(await opsOf(db, "set.edit")).toHaveLength(1));
+  expect((await opsOf(db, "set.edit"))[0]).toMatchObject({ loadKg: 80, reps: 8 });
+  expect((await db.activeSession.get("last"))?.logs[0]?.loadKg).toBe(80);
+  expect(await screen.findByText("Xong: 80 kg × 8 · còn dư 2 lần")).toBeInTheDocument();
+});
+
+it("follows the server's setsEditable for a session this device does not have", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  openUserDb("u1");
+  const id = crypto.randomUUID();
+  const detail: SessionDetail = {
+    id,
+    slotKey: "upper_a",
+    templateKey: "ul4",
+    status: "done",
+    startedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+    finishedAt: new Date(Date.now() - 3 * 86_400_000 + 3_600_000).toISOString(),
+    plan: PLAN,
+    logs: [{ ...logged(id, "x", BENCH, 0, 80), itemKey: undefined } as unknown as Log],
+    records: [],
+    editable: false,
+    setsEditable: true,
+  };
+  mockFetch({ [`/api/sessions/${id}`]: [200, detail] });
+  renderAt(`/buoi/${id}`);
+  await screen.findByText("Buổi đã qua ngày. Bạn vẫn sửa hoặc xoá được hiệp đã ghi trong 7 ngày.");
+  expect(screen.queryByRole("button", { name: "Mở lại buổi" })).not.toBeInTheDocument();
+  await openEx(BENCH);
+  fireEvent.click(setButton(1));
+  expect(screen.getByRole("button", { name: "Lưu thay đổi" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Hiệp 2/ })).not.toBeInTheDocument();
+});
+
+it("keeps the device's last session on Hôm nay for 6 hours after it ran past midnight", async () => {
+  // 00:50 on the 29th; the session ran from 23:30 on the 28th to 00:45.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-29T00:50:00+07:00") });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  const db = openUserDb("u1");
+  const id = crypto.randomUUID();
+  await db.activeSession.put(
+    {
+      ...sessionOf(id),
+      startedAt: "2026-10-28T16:30:00.000Z",
+      status: "done",
+      finishedAt: "2026-10-28T17:45:00.000Z",
+    },
+    "last",
+  );
+  mockFetch({ "/api/sessions/today": [200, []] });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { result, rerender } = renderHook(() => useTodayDone(), {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  await waitFor(() =>
+    expect(result.current).toEqual([{ id, nameVi: "Thân trên A", abandoned: false }]),
+  );
+  vi.setSystemTime(new Date("2026-10-29T06:45:00+07:00"));
+  rerender();
+  expect(result.current).toHaveLength(1);
+  // 07:00: the day's own session is offered again.
+  vi.setSystemTime(new Date("2026-10-29T07:00:00+07:00"));
+  rerender();
+  expect(result.current).toEqual([]);
+});
+
+it("shows a session read from the server, read only once its week is over", async () => {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   openUserDb("u1");
   const id = crypto.randomUUID();
@@ -336,6 +445,7 @@ it("shows a session read from the server, read only once its day is over", async
     ],
     records: [{ exerciseId: BENCH, kind: "e1rm", value: 110, previous: 106.7 }],
     editable: false,
+    setsEditable: false,
   };
   mockFetch({ [`/api/sessions/${id}`]: [200, detail] });
   renderAt(`/buoi/${id}`);

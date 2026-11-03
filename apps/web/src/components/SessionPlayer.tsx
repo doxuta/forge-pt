@@ -6,6 +6,7 @@ import {
   bestsFrom,
   type Exercise,
   isNewRecord,
+  localDate,
   type Muscle,
   parseKg,
   type Reason,
@@ -243,11 +244,13 @@ type Props = {
   store: SessionStore;
   /**
    * "live": the session being done (rest timer, emergency stop, Kết thúc). "review": a finished
-   * one, its sets still editable on its own day.
+   * one, its sets still editable for a while.
    */
   mode: "live" | "review";
-  /** Review: false once the session's day is over (everything read only). */
+  /** Review: false once the session's day is over (no set added or ticked, no reopening). */
   editable?: boolean;
+  /** Review: false once its week is over (logged sets read only too). */
+  setsEditable?: boolean;
   /** Review: the records it set, from the server when it answered. */
   records?: SessionRecord[];
   /** Review: runs after each saved change (refresh what the change moves). */
@@ -266,6 +269,7 @@ export function SessionPlayer({
   store,
   mode,
   editable = true,
+  setsEditable = editable,
   records,
   onSaved,
   onReopen,
@@ -277,6 +281,8 @@ export function SessionPlayer({
   const queryClient = useQueryClient();
   const [sheet, setSheet] = useState<"swap" | "pain" | "finish" | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  // A typed load far off the reference, asked about before it is saved.
+  const [askKg, setAskKg] = useState<{ kg: number; ref: number } | null>(null);
   const [why, setWhy] = useState<Reason[] | null>(null);
   // The pain sheet's library card, open over it.
   const [learnPain, setLearnPain] = useState(false);
@@ -298,14 +304,15 @@ export function SessionPlayer({
   const firstOfItem: SetRef | null =
     viewItem && nextIndex !== -1 ? { itemKey: viewItem.itemKey, index: nextIndex } : null;
   const dflt = live ? firstOfItem : null;
-  const open: SetRef | null =
-    !editable || !viewItem
-      ? null
-      : picked === undefined
-        ? dflt
-        : picked && picked.itemKey === viewItem.itemKey
-          ? picked
-          : dflt;
+  const want: SetRef | null = !viewItem
+    ? null
+    : picked === undefined
+      ? dflt
+      : picked && picked.itemKey === viewItem.itemKey
+        ? picked
+        : dflt;
+  // A logged set opens while it can still be fixed, a set to do while sets can still be added.
+  const open = want && (logOf(a, want.itemKey, want.index) ? setsEditable : editable) ? want : null;
   const openItem = open ? viewItem : undefined;
   const openView = open ? viewView : null;
   const openLog = open ? logOf(a, open.itemKey, open.index) : undefined;
@@ -314,9 +321,21 @@ export function SessionPlayer({
     open && openView && !openLog
       ? (a.nextLoads[key as string]?.loadKg ?? openView.setAt(open.index).loadKg)
       : null;
+  // The other logs of the open set's exercise in this item, newest last.
+  const earlier =
+    open && openView
+      ? a.logs.filter(
+          (l) =>
+            l.itemKey === open.itemKey &&
+            l.exerciseId === openView.exerciseId &&
+            l.id !== openLog?.id,
+        )
+      : [];
 
-  // Inputs of the open set; they start over when the set, its exercise or its log changes.
+  // Inputs of the open set; they start over when the set, its exercise or its log changes. A set to
+  // do starts with the reps of the last one logged; RIR is still tapped on every set.
   const formKey = open && openView ? `${key}:${openView.exerciseId}:${openLog?.id ?? "new"}` : null;
+  const lastReps = earlier.at(-1)?.reps;
   const fresh = openLog
     ? {
         key: formKey,
@@ -324,7 +343,12 @@ export function SessionPlayer({
         reps: String(openLog.reps),
         rir: openLog.rir,
       }
-    : { key: formKey, kg: suggested === null ? "" : kgText(suggested), reps: "", rir: null };
+    : {
+        key: formKey,
+        kg: suggested === null ? "" : kgText(suggested),
+        reps: lastReps === undefined ? "" : String(lastReps),
+        rir: null,
+      };
   const [form, setForm] = useState<SetForm & { key: string | null }>(fresh);
   const f = form.key === formKey ? form : fresh;
   if (form.key !== formKey) setForm(f);
@@ -336,6 +360,17 @@ export function SessionPlayer({
   // and plyo sets have none.
   const canSave =
     !busy && reps !== null && (kind !== "external" || (kg !== null && f.rir !== null));
+  // What a typed load is checked against: the set's planned load, else the last one logged on this
+  // exercise here. Never nextLoads, where a load typed for this set is kept.
+  const refKg = (open && openView?.setAt(open.index).loadKg) || earlier.at(-1)?.loadKg || null;
+  // A missed comma ("200" for 20,0) would become the next load and a record: asked about first. A
+  // logged load kept as it was (only reps or RIR edited) was settled already.
+  const farOff =
+    kind === "external" &&
+    kg !== null &&
+    kg !== openLog?.loadKg &&
+    refKg !== null &&
+    (kg >= 2 * refKg || kg <= refKg / 2);
 
   // Every change starts from the newest saved state, not this render's snapshot (a tap can
   // land before the previous save re-renders), and writes run one at a time in tap order.
@@ -579,6 +614,12 @@ export function SessionPlayer({
     if (saved) afterSave();
   }
 
+  /** The editor's button ("Xong hiệp", "Lưu thay đổi"): a far-off load is asked about first. */
+  function onSave() {
+    if (farOff && kg !== null && refKg !== null) setAskKg({ kg, ref: refKg });
+    else void (openLog ? onEdit() : onDone());
+  }
+
   async function onDelete() {
     if (!openLog || !openView) return;
     const removed = openLog;
@@ -786,6 +827,27 @@ export function SessionPlayer({
     );
   };
 
+  /**
+   * "Huỷ buổi": a session started by mistake, nothing logged or ticked. The server drops it (no Hôm
+   * nay, Tuần, stats or slot), so no copy is kept under "last", and the cached plan stays: it is
+   * still the next session. Back to Hôm nay, to start afresh.
+   */
+  async function onCancel() {
+    await queue.current.catch(() => {});
+    try {
+      await enqueue(
+        { op: "session.abandon", id: a.sessionId, at: new Date().toISOString(), reason: "user" },
+        (db) => db.activeSession.delete("current"),
+      );
+    } catch {
+      setError(t("Không huỷ được buổi tập. Thử lại."));
+      return;
+    }
+    void queryClient.invalidateQueries({ queryKey: nextSessionQueryOptions.queryKey });
+    void queryClient.invalidateQueries({ queryKey: statsQueryOptions.queryKey });
+    await navigate({ to: "/" });
+  }
+
   const lastLog = a.logs.at(-1);
   const restSec = a.plan.exercises.find((e) => e.itemKey === lastLog?.itemKey)?.restSec;
   const swapOptions = viewView ? swapChoices(a, viewView) : [];
@@ -807,6 +869,24 @@ export function SessionPlayer({
       ((a.finishedAt ? Date.parse(a.finishedAt) : now) - Date.parse(a.startedAt)) / 60_000,
     ),
   );
+  // Nothing logged, ticked or waiting to be logged (a pain picked), and no pain sent: Đổi bài and
+  // Bỏ bài này queue a picked pain as its own set.log, and for that row the server keeps the
+  // session. A swap or a new pain's muscles mark one, so a plain swap hides "Huỷ buổi" too.
+  // ponytail: a pain that is not new, then a swap back to the planned lift, leaves no mark; a flag
+  // on ActiveSession (db.ts) would catch it.
+  const cancellable =
+    live &&
+    a.logs.length === 0 &&
+    a.pendingPain === null &&
+    !Object.values(a.ticks ?? {}).some(Boolean) &&
+    Object.keys(a.swaps).length === 0 &&
+    !a.painMuscles?.length;
+  // Such a session resumed on a later day (opened at home by mistake) is offered to cancel; one
+  // still going past midnight is not, for its first 6 hours.
+  const stale =
+    cancellable &&
+    localDate(new Date(a.startedAt)) < localDate(new Date(now)) &&
+    now - Date.parse(a.startedAt) >= 6 * 3_600_000;
 
   const sheets = (
     <>
@@ -879,9 +959,58 @@ export function SessionPlayer({
             >
               {t("Kết thúc và lưu")}
             </ActionsButton>
+            {cancellable && (
+              <ActionsButton
+                colors={{ textIos: "text-destructive" }}
+                onClick={() => {
+                  setConfirmEnd(false);
+                  void onCancel();
+                }}
+              >
+                {t("Huỷ buổi")}
+              </ActionsButton>
+            )}
           </ActionsGroup>
           <ActionsGroup>
             <ActionsButton onClick={() => setConfirmEnd(false)}>{t("Tập tiếp")}</ActionsButton>
+          </ActionsGroup>
+        </Actions>
+      )}
+      {askKg && (
+        <Actions
+          opened
+          onBackdropClick={() => setAskKg(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("Kiểm tra số ký")}
+        >
+          <ActionsGroup>
+            <ActionsLabel>
+              {t("Bạn nhập {kg} kg, khác xa mức {ref} kg. Lưu đúng số này?", {
+                kg: kgText(askKg.kg),
+                ref: kgText(askKg.ref),
+              })}
+            </ActionsLabel>
+            <ActionsButton
+              onClick={() => {
+                setAskKg(null);
+                void (openLog ? onEdit() : onDone());
+              }}
+            >
+              {t("Lưu {kg} kg", { kg: kgText(askKg.kg) })}
+            </ActionsButton>
+          </ActionsGroup>
+          <ActionsGroup>
+            <ActionsButton
+              bold
+              onClick={() => {
+                setAskKg(null);
+                // Back in the editor's kg field (SetRow's id), to type it again.
+                if (open) document.getElementById(`kg-${open.index}`)?.focus();
+              }}
+            >
+              {t("Sửa lại")}
+            </ActionsButton>
           </ActionsGroup>
         </Actions>
       )}
@@ -938,10 +1067,11 @@ export function SessionPlayer({
             view={viewView}
             open={open}
             editable={editable}
+            setsEditable={setsEditable}
             f={f}
             canSave={canSave}
             onForm={onForm}
-            onSave={openLog ? onEdit : onDone}
+            onSave={onSave}
             onDelete={onDelete}
             onPick={(ref) => {
               setPicked(ref);
@@ -1009,8 +1139,23 @@ export function SessionPlayer({
                 })}
               </p>
             )}
-            {!live && !editable && <p>{t("Buổi đã qua ngày, chỉ xem được.")}</p>}
+            {!live && !setsEditable && <p>{t("Buổi đã qua ngày, chỉ xem được.")}</p>}
+            {!live && !editable && setsEditable && (
+              <p>{t("Buổi đã qua ngày. Bạn vẫn sửa hoặc xoá được hiệp đã ghi trong 7 ngày.")}</p>
+            )}
           </div>
+          {stale && (
+            <Block className="space-y-3">
+              <p>
+                {t(
+                  "Buổi này mở từ hôm trước và chưa ghi hiệp nào. Huỷ nó rồi bắt đầu buổi mới ở Hôm nay.",
+                )}
+              </p>
+              <Button rounded large tonal onClick={() => void onCancel()}>
+                {t("Huỷ buổi")}
+              </Button>
+            </Block>
+          )}
           {!live && shownRecords.length > 0 && (
             <section className="px-[calc(var(--margin)+16px)] pt-4">
               <h2 className="t-head">{t("Kỷ lục buổi này")}</h2>
@@ -1215,6 +1360,7 @@ function ExercisePage({
   view,
   open,
   editable,
+  setsEditable,
   f,
   canSave,
   onForm,
@@ -1228,6 +1374,7 @@ function ExercisePage({
   view: ItemView;
   open: SetRef | null;
   editable: boolean;
+  setsEditable: boolean;
   f: SetForm;
   canSave: boolean;
   onForm: (next: SetForm) => void;
@@ -1282,7 +1429,7 @@ function ExercisePage({
                 adjustReason={next?.reason}
                 done={log}
                 onOpen={
-                  editable
+                  (log ? setsEditable : editable)
                     ? () => onPick(formOpen ? null : { itemKey: item.itemKey, index: i })
                     : undefined
                 }

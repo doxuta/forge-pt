@@ -2,15 +2,51 @@ import { z } from "zod";
 import type { PlannedSession, SetLog, TemplateKey } from "./domain.ts";
 import { FOOD_QTY, FOOD_SIZES } from "./food.ts";
 import type { PersonalBest } from "./records.ts";
-import { localDate } from "./time.ts";
+import { addDays, daysBetween, localDate } from "./time.ts";
+
+type SessionTimes = { startedAt: Date; finishedAt?: Date | null };
 
 /**
- * A logged session may be changed (sets edited, added or deleted, or reopened) on the Vietnam day it
- * started or finished on only (a session past midnight keeps both). `at` is when the change was
- * made, not when it reached the server, so an edit queued offline at 23:50 still counts.
+ * A logged session may be changed (sets added, or reopened) on the Vietnam day it started or
+ * finished on only (a session past midnight keeps both). `at` is when the change was made, not
+ * when it reached the server, so an edit queued offline at 23:50 still counts.
  */
-export const editableOn = (s: { startedAt: Date; finishedAt?: Date | null }, at: Date): boolean =>
+export const editableOn = (s: SessionTimes, at: Date): boolean =>
   [s.startedAt, s.finishedAt].some((d) => d && localDate(d) === localDate(at));
+
+/**
+ * Its logged sets may be edited or deleted for a week: from the Vietnam day it started or finished
+ * on to 6 days after, so a typo noticed the next morning (or at the next session) never becomes the
+ * next load and a record. `at` as in editableOn.
+ */
+export const setsEditableOn = (s: SessionTimes, at: Date): boolean =>
+  [s.startedAt, s.finishedAt].some((d) => {
+    if (!d) return false;
+    const days = daysBetween(localDate(d), localDate(at));
+    return days >= 0 && days <= 6;
+  });
+
+/** Six hours: the longest one sitting, and how long one past midnight stays on Hôm nay after. */
+const LATE_FINISH_MS = 6 * 3_600_000;
+
+/**
+ * Whether a done or abandoned session shows on Hôm nay at `now`: one started today, and one started
+ * yesterday that ran past midnight in one sitting, until 6 hours after it ended (the 23:30–00:45 one
+ * at 00:50, not at 07:00). One left open overnight and ended today is yesterday's: today's session
+ * is offered at once.
+ */
+export function showsToday(s: SessionTimes, now: Date): boolean {
+  const today = localDate(now);
+  const end = s.finishedAt;
+  return (
+    localDate(s.startedAt) === today ||
+    (localDate(s.startedAt) === addDays(today, -1) &&
+      !!end &&
+      localDate(end) === today &&
+      end.getTime() - s.startedAt.getTime() <= LATE_FINISH_MS &&
+      now.getTime() - end.getTime() <= LATE_FINISH_MS)
+  );
+}
 
 // Offline outbox ops shared by the web client and POST /api/sync. Unknown keys (e.g. itemKey on a
 // set log) are stripped. Bounds match the set_logs / sessions / sport_sessions / food_log_items
@@ -93,6 +129,7 @@ const sessionFinish = z.object({
   jointPain: z.boolean().nullable(),
 });
 
+// "user" is "Huỷ buổi": with nothing logged the server drops the session (it never happened).
 const sessionAbandon = z.object({
   op: z.literal("session.abandon"),
   id: z.uuid(),
@@ -163,7 +200,7 @@ const setEdit = z.object({
   loadKg: setLogShape.shape.loadKg,
   reps: setLogShape.shape.reps,
   rir: setLogShape.shape.rir,
-  // When the change was made: the server bounds it to the session's local day.
+  // When the change was made: the server bounds it to the week after the session (setsEditableOn).
   at: z.iso.datetime(),
 });
 
@@ -224,11 +261,13 @@ export type SessionDetail = {
   logs: Array<SetLog & { swappedFrom: string | null }>;
   /** Bests this session set, each with the best before it (a first time is not a record). */
   records: Array<PersonalBest & { previous: number }>;
-  /** True while editableOn(session, server now). */
+  /** True while editableOn(session, server now): sets can be added and it can be reopened. */
   editable: boolean;
+  /** True while setsEditableOn(session, server now): its logged sets can be edited or deleted. */
+  setsEditable: boolean;
 };
 
-/** GET /api/sessions/today: today's done and abandoned sessions, oldest first. */
+/** GET /api/sessions/today: the done and abandoned sessions showsToday keeps, oldest first. */
 export type TodaySession = Pick<SessionDetail, "id" | "status" | "startedAt" | "finishedAt"> & {
   nameVi: string;
 };

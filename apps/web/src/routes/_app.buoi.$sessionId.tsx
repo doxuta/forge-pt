@@ -1,4 +1,4 @@
-import { editableOn, type SessionDetail } from "@forge/engine";
+import { editableOn, type SessionDetail, setsEditableOn } from "@forge/engine";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Block, Navbar, Page } from "konsta/react";
@@ -33,9 +33,9 @@ export const sessionQueryOptions = (id: string) =>
 class ActiveSessionExists extends Error {}
 
 /**
- * A finished session: what was done, the records it set, and (on its own day) every set editable,
- * unlogged ones included, plus "Mở lại buổi". The copy kept on this device ("last") wins, so this
- * works offline right after finishing; otherwise the server's copy is shown.
+ * A finished session: what was done, the records it set, its logged sets editable for a week, and on
+ * its own day the unlogged ones too, plus "Mở lại buổi". The copy kept on this device ("last") wins,
+ * so this works offline right after finishing; otherwise the server's copy is shown.
  */
 function SessionReview() {
   const { sessionId } = Route.useParams();
@@ -83,15 +83,14 @@ function SessionReview() {
     );
   }
 
-  const editable = local
-    ? editableOn(
-        {
-          startedAt: new Date(local.startedAt),
-          finishedAt: local.finishedAt ? new Date(local.finishedAt) : null,
-        },
-        new Date(),
-      )
-    : (detail.data?.editable ?? false);
+  const times = local && {
+    startedAt: new Date(local.startedAt),
+    finishedAt: local.finishedAt ? new Date(local.finishedAt) : null,
+  };
+  const editable = times ? editableOn(times, new Date()) : (detail.data?.editable ?? false);
+  const setsEditable = times
+    ? setsEditableOn(times, new Date())
+    : (detail.data?.setsEditable ?? false);
 
   // Everything an edit moves: the next plan, the week, the streak, progress and the records.
   async function refresh() {
@@ -134,6 +133,7 @@ function SessionReview() {
       store={local ? "last" : null}
       mode="review"
       editable={editable}
+      setsEditable={setsEditable}
       // The server's records follow every edit; offline, the ones kept with the session.
       records={detail.data?.records}
       onSaved={() => void refresh()}

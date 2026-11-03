@@ -52,7 +52,9 @@ async function train(u: Member, startedAt: string, end: "done" | "abandoned" | "
       feeling: "ok",
       jointPain: false,
     });
-  if (end === "abandoned") ops.push({ op: "session.abandon", id, at: startedAt, reason: "user" });
+  // An emergency stop: a cancel ("user") with nothing logged leaves no session to look at.
+  if (end === "abandoned")
+    ops.push({ op: "session.abandon", id, at: startedAt, reason: "emergency" });
   expect((await u.post("/api/sync", { ops })).status).toBe(200);
 }
 

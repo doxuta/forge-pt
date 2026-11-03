@@ -1,8 +1,9 @@
 import { EQUIPMENT } from "@forge/content";
 import { type Db, sessions, setLogs } from "@forge/db";
-import type { PlannedSession, Reason, SyncResult } from "@forge/engine";
+import type { PlannedSession, Reason, SyncResult, TodaySession, WeekOverview } from "@forge/engine";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import type { Stats } from "../src/routes/progress.ts";
 import { authed, setupApp } from "./utils.ts";
 
 const T0 = "2026-10-28T10:00:00.000Z";
@@ -209,12 +210,13 @@ describe("POST /api/sync", () => {
     });
   });
 
-  it("abandons a session once and counts the repeat as a duplicate", async () => {
+  it("abandons a session with a set logged once and counts the repeat as a duplicate", async () => {
     const env = await setupApp();
     const u = await member(env);
     const S = crypto.randomUUID();
-    expect(await u.sync([start(S), abandon(S)])).toEqual({
-      applied: 2,
+    // With a set logged, a cancel keeps the session as abandoned: only an empty one is dropped.
+    expect(await u.sync([start(S), setLog(S, 0), abandon(S)])).toEqual({
+      applied: 3,
       duplicates: 0,
       rejected: [],
     });
@@ -228,6 +230,40 @@ describe("POST /api/sync", () => {
       rejected: [],
     });
     expect((await session(env.db, S))?.status).toBe("abandoned");
+    expect(await countLogs(env.db)).toBe(1);
+
+    // An emergency stop is kept even with nothing logged.
+    const E = crypto.randomUUID();
+    await u.sync([start(E), { ...abandon(E), reason: "emergency" }]);
+    expect((await session(env.db, E))?.status).toBe("abandoned");
+  });
+
+  it("drops a session cancelled with nothing logged: Hôm nay, Tuần, stats and the next slot never see it", async () => {
+    // The friend who opened a session at home by mistake (sim friend-ix/empty.ts).
+    const env = await setupApp(new Date("2026-10-28T11:00:00.000Z"));
+    const u = await member(env);
+    const json = async <T>(path: string) => {
+      const res = await u.get(path);
+      expect(res.status, path).toBe(200);
+      return (await res.json()) as T;
+    };
+    const next = await json<{ slotKey: string; plan: PlannedSession }>("/api/sessions/next");
+    expect(next.slotKey).toBe("upper_a");
+    const before = (await json<Stats>("/api/stats")).thisWeekDone;
+    const S = crypto.randomUUID();
+    expect(await u.sync([start(S, next.plan), abandon(S)])).toEqual({
+      applied: 2,
+      duplicates: 0,
+      rejected: [],
+    });
+    expect(await session(env.db, S)).toBeUndefined();
+    expect(await json<TodaySession[]>("/api/sessions/today")).toEqual([]);
+    const week = await json<WeekOverview>("/api/week");
+    expect(week.sessions.filter((s) => s.status !== "planned")).toEqual([]);
+    expect((await json<Stats>("/api/stats")).thisWeekDone).toBe(before);
+    expect((await json<{ slotKey: string }>("/api/sessions/next")).slotKey).toBe("upper_a");
+    // A retried cancel finds nothing left to do.
+    expect(await u.sync([abandon(S)])).toEqual({ applied: 0, duplicates: 1, rejected: [] });
   });
 
   it("counts a finish or abandon of a done session as a duplicate", async () => {
@@ -247,7 +283,7 @@ describe("POST /api/sync", () => {
     const env = await setupApp();
     const u = await member(env);
     const S = crypto.randomUUID();
-    expect(await u.sync([finish(S), abandon(S)])).toEqual({
+    expect(await u.sync([finish(S), { ...abandon(S), reason: "emergency" }])).toEqual({
       applied: 0,
       duplicates: 0,
       rejected: [
@@ -255,6 +291,8 @@ describe("POST /api/sync", () => {
         { id: S, op: "session.abandon", error: "unknown_session" },
       ],
     });
+    // Except a cancel: the empty session it dropped is gone, so its retry is a duplicate.
+    expect(await u.sync([abandon(S)])).toEqual({ applied: 0, duplicates: 1, rejected: [] });
   });
 
   it("marks deload only for scheduled or reactive deload reasons", async () => {

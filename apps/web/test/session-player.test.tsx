@@ -53,7 +53,7 @@ const planOf = (exercises: PlannedExercise[]): PlannedSession => ({
   reasons: [],
 });
 
-async function seed(plan: PlannedSession) {
+async function seed(plan: PlannedSession, startedAt = "2026-10-28T01:00:00.000Z") {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   const sessionId = crypto.randomUUID();
   const active: ActiveSession = {
@@ -61,7 +61,7 @@ async function seed(plan: PlannedSession) {
     slotKey: plan.slotKey,
     templateKey: plan.templateKey,
     plan,
-    startedAt: "2026-10-28T01:00:00.000Z",
+    startedAt,
     logs: [],
     swaps: {},
     nextLoads: {},
@@ -76,8 +76,12 @@ async function seed(plan: PlannedSession) {
 }
 
 /** Opens the workout screen on one exercise's page (the first by default). */
-async function open(plan: PlannedSession, bai: string | null = plan.exercises[0]?.itemKey ?? null) {
-  const seeded = await seed(plan);
+async function open(
+  plan: PlannedSession,
+  bai: string | null = plan.exercises[0]?.itemKey ?? null,
+  startedAt?: string,
+) {
+  const seeded = await seed(plan, startedAt);
   const rendered = renderAt(
     `/tap/${seeded.sessionId}${bai ? `?bai=${encodeURIComponent(bai)}` : ""}`,
   );
@@ -853,6 +857,257 @@ it("keeps saving and still stops the session after a change throws", async () =>
   await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   const [abandon] = await outboxOps(db, "session.abandon");
   expect(abandon).toMatchObject({ id: sessionId, reason: "emergency" });
+});
+
+const askKg = () => screen.queryByRole("dialog", { name: "Kiểm tra số ký" });
+
+it("asks before saving a load far off the plan, and 22,5 on a 20 kg set saves without a question", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 2, 20))]));
+  await logSet({ kg: "200", reps: "8", rir: "2" });
+  const ask = askKg() as HTMLElement;
+  expect(
+    within(ask).getByText("Bạn nhập 200 kg, khác xa mức 20 kg. Lưu đúng số này?"),
+  ).toBeInTheDocument();
+  // Sửa lại: back in the editor's kg field, the numbers kept, nothing queued.
+  fireEvent.click(within(ask).getByRole("button", { name: "Sửa lại" }));
+  expect(askKg()).not.toBeInTheDocument();
+  expect(kgInput()).toHaveValue("200");
+  expect(kgInput()).toHaveFocus();
+  expect(repsInput()).toHaveValue("8");
+  expect(await outboxOps(db, "set.log")).toEqual([]);
+
+  type(kgInput(), "22,5");
+  fireEvent.click(doneButton());
+  expect(askKg()).not.toBeInTheDocument();
+  const [first] = await waitForSetLogs(db, 1);
+  expect(first).toMatchObject({ setIndex: 0, loadKg: 22.5, reps: 8, rir: 2 });
+
+  // Set 2 typed at 200, kept as that set's own load before the tap: still checked against the
+  // plan, and saved only once the load is confirmed.
+  await screen.findByText("Xong: 22,5 kg × 8 · còn dư 2 lần");
+  type(kgInput(), "200");
+  await waitFor(async () =>
+    expect((await db.activeSession.get("current"))?.nextLoads["upper_a:0:1"]?.loadKg).toBe(200),
+  );
+  pickRir("2");
+  fireEvent.click(doneButton());
+  expect(askKg()).toBeInTheDocument();
+  expect(await outboxOps(db, "set.log")).toHaveLength(1);
+  fireEvent.click(within(askKg() as HTMLElement).getByRole("button", { name: "Lưu 200 kg" }));
+  const logs = await waitForSetLogs(db, 2);
+  expect(logs[1]).toMatchObject({ setIndex: 1, loadKg: 200 });
+  expect(askKg()).not.toBeInTheDocument();
+});
+
+it("checks an edit of a logged set against the plan: a typo asks, its fix does not", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 2, 40))]));
+  await logSet({ kg: "40", reps: "8", rir: "2" });
+  await waitForSetLogs(db, 1);
+  const editSet1 = (kg: string) => {
+    fireEvent.click(screen.getByRole("button", { name: /^Hiệp 1/ }));
+    type(kgInput(), kg);
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+  };
+  editSet1("400");
+  fireEvent.click(within(askKg() as HTMLElement).getByRole("button", { name: "Lưu 400 kg" }));
+  await waitFor(async () => expect(await outboxOps(db, "set.edit")).toHaveLength(1));
+  await screen.findByText("Xong: 400 kg × 8 · còn dư 2 lần");
+  // Only the reps changed: the load was settled already, no second question.
+  fireEvent.click(screen.getByRole("button", { name: /^Hiệp 1/ }));
+  type(repsInput(), "7");
+  fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+  expect(askKg()).not.toBeInTheDocument();
+  await screen.findByText("Xong: 400 kg × 7 · còn dư 2 lần");
+  editSet1("40");
+  expect(askKg()).not.toBeInTheDocument();
+  await waitFor(async () => expect(await outboxOps(db, "set.edit")).toHaveLength(3));
+  expect(await outboxOps(db, "set.edit")).toMatchObject([
+    { loadKg: 400, reps: 8 },
+    { loadKg: 400, reps: 7 },
+    { loadKg: 40, reps: 7 },
+  ]);
+});
+
+it("checks a set with no planned load against the last one logged, never against itself", async () => {
+  const { db } = await open(
+    planOf([
+      item(BENCH, sets(2, 2, null)),
+      item(PUSH_UP, sets(1, 2, null), { itemKey: "upper_a:1" }),
+    ]),
+  );
+  // A first (calibration) set has nothing to compare with.
+  await logSet({ kg: "40", reps: "8", rir: "2" });
+  await waitForSetLogs(db, 1);
+  expect(askKg()).not.toBeInTheDocument();
+  await screen.findByText("Xong: 40 kg × 8 · còn dư 2 lần");
+  type(kgInput(), "400");
+  pickRir("2");
+  fireEvent.click(doneButton());
+  expect(
+    within(askKg() as HTMLElement).getByText(
+      "Bạn nhập 400 kg, khác xa mức 40 kg. Lưu đúng số này?",
+    ),
+  ).toBeInTheDocument();
+  fireEvent.click(within(askKg() as HTMLElement).getByRole("button", { name: "Sửa lại" }));
+  // Set 1 edited: there is no other set to compare it with.
+  fireEvent.click(screen.getByRole("button", { name: /^Hiệp 1/ }));
+  type(kgInput(), "4");
+  fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+  expect(askKg()).not.toBeInTheDocument();
+  await waitFor(async () => expect(await outboxOps(db, "set.edit")).toHaveLength(1));
+
+  // Bodyweight: no kg, no question.
+  fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
+  fireEvent.click(await screen.findByRole("button", { name: `Mở bài ${nameOf(PUSH_UP)}` }));
+  await screen.findByRole("heading", { name: nameOf(PUSH_UP) });
+  type(repsInput(), "30");
+  fireEvent.click(doneButton());
+  await waitForSetLogs(db, 2);
+  expect(askKg()).not.toBeInTheDocument();
+});
+
+it("starts the next set with the reps just logged, RIR still to tap", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(3, 2, 80))]));
+  expect(repsInput()).toHaveValue("");
+  await logSet({ reps: "8", rir: "2" });
+  await waitForSetLogs(db, 1);
+  await screen.findByText("Xong: 80 kg × 8 · còn dư 2 lần");
+  expect(screen.getByRole("button", { name: /^Hiệp 2/ })).toHaveAttribute("aria-expanded", "true");
+  expect(repsInput()).toHaveValue("8");
+  const rir = within(screen.getByRole("group", { name: "Còn làm thêm được mấy lần?" }));
+  for (const b of rir.getAllByRole("button")) expect(b).toHaveAttribute("aria-pressed", "false");
+  expect(doneButton()).toBeDisabled();
+  // One tap, then Xong hiệp.
+  pickRir("1");
+  fireEvent.click(doneButton());
+  const logs = await waitForSetLogs(db, 2);
+  expect(logs[1]).toMatchObject({ setIndex: 1, reps: 8, rir: 1 });
+});
+
+/** Opens "Kết thúc buổi" on the overview and returns its dialog. */
+function endMenu() {
+  fireEvent.click(screen.getByRole("button", { name: "Kết thúc buổi" }));
+  return screen.getByRole("dialog", { name: "Kết thúc buổi tập" });
+}
+
+it("hides Huỷ buổi while an exercise is ticked, offers it once none is, and drops the session", async () => {
+  // The session's own day (seed starts it at 08:00): no later-day offer on the overview.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-28T19:00:00+07:00") });
+  const plan = planOf([item(BENCH, sets(1, 2, 80))]);
+  const { db, sessionId, router } = await open(plan, null);
+  const tick = screen.getByRole("button", { name: `Xong bài – ${nameOf(BENCH)}` });
+  fireEvent.click(tick);
+  await waitFor(() => expect(tick).toHaveAttribute("aria-pressed", "true"));
+  let menu = endMenu();
+  expect(within(menu).queryByRole("button", { name: "Huỷ buổi" })).not.toBeInTheDocument();
+  fireEvent.click(within(menu).getByRole("button", { name: "Tập tiếp" }));
+  fireEvent.click(tick);
+  await waitFor(() => expect(tick).toHaveAttribute("aria-pressed", "false"));
+
+  menu = endMenu();
+  expect(screen.queryByText(/mở từ hôm trước/)).not.toBeInTheDocument();
+  fireEvent.click(within(menu).getByRole("button", { name: "Huỷ buổi" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  const ops = (await db.outbox.toArray()).map((r) => r.op);
+  expect(ops.filter((o) => o.op !== "session.start")).toEqual([
+    { op: "session.abandon", id: sessionId, at: expect.any(String), reason: "user" },
+  ]);
+  // Gone from this device too: not kept for review, and the plan is still the next one.
+  expect(await db.activeSession.get("current")).toBeUndefined();
+  expect(await db.activeSession.get("last")).toBeUndefined();
+  expect((await db.cachedPlan.get("next"))?.slotKey).toBe("upper_a");
+  expect(await screen.findByRole("button", { name: "Bắt đầu" })).toBeInTheDocument();
+});
+
+it("keeps Huỷ buổi out of the end menu once a set is logged", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  await logSet({ reps: "8", rir: "2" });
+  await waitForSetLogs(db, 1);
+  fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
+  await screen.findByRole("heading", { name: "Thân trên A" });
+  const menu = endMenu();
+  expect(within(menu).getByRole("button", { name: "Kết thúc và lưu" })).toBeInTheDocument();
+  expect(within(menu).queryByRole("button", { name: "Huỷ buổi" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/mở từ hôm trước/)).not.toBeInTheDocument();
+});
+
+it("keeps Huỷ buổi and the later-day offer away once a pain went out with a swap", async () => {
+  // Resumed the next evening: the offer shows while nothing was sent.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-29T19:00:00+07:00") });
+  const { db } = await open(
+    planOf([item(BENCH, sets(2, 2, 80), { substitutes: [DB_BENCH] })]),
+    null,
+  );
+  expect(screen.getByText(/mở từ hôm trước/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: `Mở bài ${nameOf(BENCH)}` }));
+  await screen.findByRole("heading", { name: nameOf(BENCH) });
+  // Pain 7, new or not left unanswered: no muscles marked, the swap is what is left of it.
+  fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
+  const pain = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
+  fireEvent.click(within(pain).getByRole("button", { name: "7" }));
+  fireEvent.click(await within(pain).findByRole("button", { name: "Đổi bài" }));
+  fireEvent.click(
+    within(await screen.findByRole("dialog", { name: "Đổi bài" })).getByRole("button", {
+      name: nameOf(DB_BENCH),
+    }),
+  );
+  await screen.findByRole("heading", { name: nameOf(DB_BENCH) });
+  // The pain is on its way to the server: there the session now has a row to keep.
+  const [report] = await waitForSetLogs(db, 1);
+  expect(report).toMatchObject({ exerciseId: BENCH, pain: 7, isWarmup: true, reps: 0 });
+  expect((await db.activeSession.get("current"))?.logs).toEqual([]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
+  await screen.findByRole("heading", { name: "Thân trên A" });
+  expect(screen.queryByText(/mở từ hôm trước/)).not.toBeInTheDocument();
+  const menu = endMenu();
+  expect(within(menu).getByRole("button", { name: "Kết thúc và lưu" })).toBeInTheDocument();
+  expect(within(menu).queryByRole("button", { name: "Huỷ buổi" })).not.toBeInTheDocument();
+});
+
+it("keeps Huỷ buổi away after Bỏ bài này, even once the exercise is unticked", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  const sheet = await reportPain("7", /Đau mới/u);
+  fireEvent.click(within(sheet).getByRole("button", { name: "Bỏ bài này" }));
+  await screen.findByRole("heading", { name: "Thân trên A" });
+  await waitForSetLogs(db, 1);
+  // Unticked: only the new pain's muscles still tell of the report.
+  const tick = screen.getByRole("button", { name: `Xong bài – ${nameOf(BENCH)}` });
+  fireEvent.click(tick);
+  await waitFor(() => expect(tick).toHaveAttribute("aria-pressed", "false"));
+  const menu = endMenu();
+  expect(within(menu).queryByRole("button", { name: "Huỷ buổi" })).not.toBeInTheDocument();
+});
+
+it("never offers the later-day cancel to a session still going past midnight", async () => {
+  // Started at 23:55, nothing logged yet at 00:05: still warming up.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-29T00:05:00+07:00") });
+  await open(
+    planOf([item(BENCH, sets(2, 2, 80))]),
+    null,
+    new Date("2026-10-28T23:55:00+07:00").toISOString(),
+  );
+  expect(screen.queryByText(/mở từ hôm trước/)).not.toBeInTheDocument();
+  // Its own Huỷ buổi stays in the end menu.
+  expect(within(endMenu()).getByRole("button", { name: "Huỷ buổi" })).toBeInTheDocument();
+});
+
+it("offers to cancel an empty session resumed on a later day, then Hôm nay starts afresh", async () => {
+  // Opened at home at 08:00 on the 28th by mistake, resumed at the gym the next evening.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-29T19:00:00+07:00") });
+  const { db, sessionId, router } = await open(planOf([item(BENCH, sets(2, 2, 80))]), null);
+  expect(
+    screen.getByText(
+      "Buổi này mở từ hôm trước và chưa ghi hiệp nào. Huỷ nó rồi bắt đầu buổi mới ở Hôm nay.",
+    ),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Huỷ buổi" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  expect(await outboxOps(db, "session.abandon")).toEqual([
+    { op: "session.abandon", id: sessionId, at: expect.any(String), reason: "user" },
+  ]);
+  expect(await db.activeSession.get("current")).toBeUndefined();
+  expect(await screen.findByRole("button", { name: "Bắt đầu" })).toBeInTheDocument();
 });
 
 it("holds a wake lock while the session screen is open", async () => {

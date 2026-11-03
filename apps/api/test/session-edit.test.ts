@@ -20,6 +20,8 @@ const T0 = "2026-10-28T11:00:00.000Z";
 const minute = (n: number) => new Date(Date.parse(T0) + n * 60_000).toISOString();
 // 00:30 on Thursday the 29th in Vietnam.
 const NEXT_DAY = "2026-10-28T17:30:00.000Z";
+/** `day` at `hhmm` in Vietnam, as the ISO string an op carries. */
+const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`).toISOString();
 
 const profile = {
   sex: "male",
@@ -40,8 +42,8 @@ const profile = {
 
 type Set3 = Array<[loadKg: number, reps: number, rir: number]>;
 
-/** A member who did today's planned session through /api/sync, with `sets` on its first main lift. */
-async function trained(sets: Set3) {
+/** A member with a profile, a full gym and a program, on a fresh app at NOW. */
+async function member() {
   const env = await setupApp(NOW);
   const u = await authed(env.app, env.db, env.clock);
   await u.put("/api/profile", profile);
@@ -57,6 +59,13 @@ async function trained(sets: Set3) {
     expect(res.status, path).toBe(200);
     return (await res.json()) as T;
   };
+  return { ...env, u, sync, json };
+}
+
+/** A member who did today's planned session through /api/sync, with `sets` on its first main lift. */
+async function trained(sets: Set3) {
+  const env = await member();
+  const { u, sync, json } = env;
   const { plan } = await json<{ plan: PlannedSession }>("/api/sessions/next");
   const main = plan.exercises.find((e) => e.role === "main");
   if (!main) throw new Error("no main lift");
@@ -114,6 +123,82 @@ const edit = (setId: string, loadKg: number, reps: number, rir: number, at = min
   rir,
   at,
 });
+
+const CALF = "standing-calf-raise";
+
+/**
+ * The office sim's week (sim/office/timeline.ts): Lower A on Wednesday with the calf raise logged
+ * 20 kg, then `last` kg (200 when the comma of "20,0" is missed), and Upper B on Thursday. The
+ * rotation offers Lower B next, with the calf raise again.
+ */
+async function officeWeek(last: number) {
+  const m = await member();
+  const { input } = await loadEngineInputs(m.db, m.u.userId, m.clock.now);
+  const plan = buildSession({ ...input, slotKey: "lower_a" });
+  expect(plan.exercises.map((e) => e.exerciseId)).toContain(CALF);
+  const S = crypto.randomUUID();
+  const setIds = [crypto.randomUUID(), crypto.randomUUID()];
+  const lowerA = await m.sync([
+    { op: "session.start", id: S, slotKey: "lower_a", templateKey: "ul4", plan, startedAt: T0 },
+    ...[20, last].map((loadKg, i) => ({
+      op: "set.log",
+      id: setIds[i],
+      sessionId: S,
+      exerciseId: CALF,
+      setIndex: i,
+      loadKg,
+      reps: 12,
+      rir: 2,
+      pain: null,
+      isWarmup: false,
+      completedAt: minute(i + 1),
+      swappedFrom: null,
+    })),
+    {
+      op: "session.finish",
+      id: S,
+      finishedAt: minute(50),
+      srpe: 7,
+      feeling: "ok",
+      jointPain: null,
+    },
+  ]);
+  expect(lowerA.rejected).toEqual([]);
+  m.clock.now = new Date(at("2026-10-29", "19:00"));
+  const upper = await m.json<{ slotKey: string; plan: PlannedSession }>("/api/sessions/next");
+  expect(upper.slotKey).toBe("upper_b");
+  const S2 = crypto.randomUUID();
+  const upperB = await m.sync([
+    {
+      op: "session.start",
+      id: S2,
+      slotKey: upper.slotKey,
+      templateKey: "ul4",
+      plan: upper.plan,
+      startedAt: at("2026-10-29", "18:00"),
+    },
+    {
+      op: "session.finish",
+      id: S2,
+      finishedAt: at("2026-10-29", "18:50"),
+      srpe: 7,
+      feeling: "ok",
+      jointPain: null,
+    },
+  ]);
+  expect(upperB.rejected).toEqual([]);
+  /** The calf raise's first load in the session /api/sessions/next offers now. */
+  const nextCalf = async () => {
+    const next = await m.json<{ slotKey: string; plan: PlannedSession }>("/api/sessions/next");
+    expect(next.slotKey).toBe("lower_b");
+    return next.plan.exercises.find((e) => e.exerciseId === CALF)?.sets[0]?.loadKg;
+  };
+  const record = async () =>
+    (
+      await m.json<{ records: Array<{ exerciseId: string; value: number }> }>("/api/records")
+    ).records.find((r) => r.exerciseId === CALF);
+  return { ...m, setIds, nextCalf, record };
+}
 
 describe("editing a finished session", () => {
   it("recomputes the next load and the record exactly as if the edited set had been logged", async () => {
@@ -191,8 +276,9 @@ describe("editing a finished session", () => {
     expect((await t.json<SessionDetail>(`/api/sessions/${t.S}`)).finishedAt).toBe(minute(70));
   });
 
-  it("refuses changes made on a later day, but takes a same-day change that syncs after midnight", async () => {
+  it("refuses changes dated ahead of the server clock, but takes a same-day change that syncs after midnight", async () => {
     const t = await trained([[60, 8, 2]]);
+    // 00:30 tomorrow, while the server's clock says 19:00 today.
     const late = await t.sync([
       edit(t.setIds[0] as string, 55, 8, 2, NEXT_DAY),
       { op: "set.delete", id: crypto.randomUUID(), setId: t.setIds[0], at: NEXT_DAY },
@@ -333,6 +419,156 @@ describe("editing a finished session", () => {
   });
 });
 
+describe("fixing a logged set for a week after the session", () => {
+  it("takes a typo fixed two days later: the record and the next load follow it (office sim: calf raise 200 → 20)", async () => {
+    const typo = await officeWeek(200);
+    const direct = await officeWeek(20);
+    // Friday morning, two days after Lower A.
+    const friday = at("2026-10-30", "07:50");
+    for (const w of [typo, direct]) w.clock.now = new Date(friday);
+    expect(await typo.nextCalf()).not.toBe(await direct.nextCalf());
+    expect((await typo.record())?.value).toBe(200);
+
+    const fix = edit(typo.setIds[1] as string, 20, 12, 2, friday);
+    expect(await typo.sync([fix])).toEqual({ applied: 1, duplicates: 0, rejected: [] });
+    expect(await typo.nextCalf()).toBe(await direct.nextCalf());
+    expect(await typo.record()).toEqual(await direct.record());
+    expect((await typo.record())?.value).toBe(20);
+  });
+
+  it("refuses an edit or a delete from the 7th day after, and a reopen or a new set from the next day", async () => {
+    const t = await trained([
+      [60, 8, 2],
+      [60, 8, 2],
+    ]);
+    const thursday = at("2026-10-29", "07:00");
+    t.clock.now = new Date(thursday);
+    const late = await t.sync([
+      { op: "session.reopen", id: t.S, at: thursday },
+      {
+        op: "set.log",
+        id: crypto.randomUUID(),
+        sessionId: t.S,
+        exerciseId: t.main.exerciseId,
+        setIndex: 2,
+        loadKg: 60,
+        reps: 8,
+        rir: 2,
+        pain: null,
+        isWarmup: false,
+        completedAt: thursday,
+        swappedFrom: null,
+      },
+    ]);
+    expect(late.rejected.map((x) => [x.op, x.error])).toEqual([
+      ["session.reopen", "invalid"],
+      ["set.log", "invalid"],
+    ]);
+    expect((await t.json<SessionDetail>(`/api/sessions/${t.S}`)).status).toBe("done");
+
+    // The last minute of the 6th day after: a set is still fixed, or deleted and put back.
+    const lastDay = at("2026-11-03", "23:59");
+    t.clock.now = new Date(lastDay);
+    expect(await t.sync([edit(t.setIds[0] as string, 57.5, 8, 2, lastDay)])).toMatchObject({
+      applied: 1,
+    });
+    const del = { op: "set.delete", id: crypto.randomUUID(), setId: t.setIds[1], at: lastDay };
+    expect(await t.sync([del])).toMatchObject({ applied: 1 });
+    // The undo is the same set.log again, dated on the session's own day.
+    const undo = {
+      op: "set.log",
+      id: t.setIds[1],
+      sessionId: t.S,
+      exerciseId: t.main.exerciseId,
+      setIndex: 1,
+      loadKg: 60,
+      reps: 8,
+      rir: 2,
+      pain: null,
+      isWarmup: false,
+      completedAt: minute(2),
+      swappedFrom: null,
+    };
+    expect(await t.sync([undo])).toMatchObject({ applied: 1 });
+
+    const seventh = at("2026-11-04", "00:00");
+    t.clock.now = new Date(seventh);
+    const stale = await t.sync([
+      edit(t.setIds[0] as string, 60, 8, 2, seventh),
+      { op: "set.delete", id: crypto.randomUUID(), setId: t.setIds[1], at: seventh },
+    ]);
+    expect(stale.rejected.map((x) => [x.op, x.error])).toEqual([
+      ["set.edit", "invalid"],
+      ["set.delete", "invalid"],
+    ]);
+    const rows = await t.db.select().from(setLogs).where(eq(setLogs.sessionId, t.S));
+    expect(rows.map((r) => r.loadKg).sort()).toEqual([57.5, 60]);
+  });
+
+  it("puts a deleted set back on the week's last day, though past midnight its day began over a week before", async () => {
+    const m = await member();
+    const { plan } = await m.json<{ plan: PlannedSession }>("/api/sessions/next");
+    const main = plan.exercises.find((e) => e.role === "main");
+    if (!main) throw new Error("no main lift");
+    const S = crypto.randomUUID();
+    const set = {
+      op: "set.log",
+      id: crypto.randomUUID(),
+      sessionId: S,
+      exerciseId: main.exerciseId,
+      setIndex: 0,
+      loadKg: 60,
+      reps: 8,
+      rir: 2,
+      pain: null,
+      isWarmup: false,
+      completedAt: at("2026-10-28", "23:40"),
+      swappedFrom: null,
+    };
+    m.clock.now = new Date(at("2026-10-29", "00:46"));
+    const r = await m.sync([
+      {
+        op: "session.start",
+        id: S,
+        slotKey: plan.slotKey,
+        templateKey: "ul4",
+        plan,
+        startedAt: at("2026-10-28", "23:30"),
+      },
+      set,
+      {
+        op: "session.finish",
+        id: S,
+        finishedAt: at("2026-10-29", "00:45"),
+        srpe: 7,
+        feeling: "ok",
+        jointPain: false,
+      },
+    ]);
+    expect(r.rejected).toEqual([]);
+    // Never a set dated ahead of the clock, even on the session's own day.
+    const ahead = {
+      ...set,
+      id: crypto.randomUUID(),
+      setIndex: 1,
+      completedAt: at("2026-10-29", "06:00"),
+    };
+    expect((await m.sync([ahead])).rejected).toEqual([
+      { id: ahead.id, op: "set.log", error: "invalid" },
+    ]);
+
+    // 23:50 on the 6th day after it finished, over 7 days after the set was done.
+    const lastDay = at("2026-11-04", "23:50");
+    m.clock.now = new Date(lastDay);
+    const del = { op: "set.delete", id: crypto.randomUUID(), setId: set.id, at: lastDay };
+    expect(await m.sync([del])).toEqual({ applied: 1, duplicates: 0, rejected: [] });
+    // Undo: the same set.log again.
+    expect(await m.sync([set])).toEqual({ applied: 1, duplicates: 0, rejected: [] });
+    const rows = await m.db.select().from(setLogs).where(eq(setLogs.sessionId, S));
+    expect(rows.map((x) => [x.id, x.loadKg])).toEqual([[set.id, 60]]);
+  });
+});
+
 describe("GET /api/sessions/:id", () => {
   it("returns the plan, the working sets, the records it set and whether it can still change", async () => {
     const t = await trained([
@@ -346,6 +582,7 @@ describe("GET /api/sessions/:id", () => {
       startedAt: T0,
       finishedAt: minute(50),
       editable: true,
+      setsEditable: true,
       plan: { slotKey: t.plan.slotKey },
     });
     expect(d.logs.map((l) => [l.id, l.loadKg, l.reps])).toEqual([
@@ -355,7 +592,13 @@ describe("GET /api/sessions/:id", () => {
     // The very first session has nothing to beat.
     expect(d.records).toEqual([]);
     t.clock.now = new Date(NEXT_DAY);
-    expect((await t.json<SessionDetail>(`/api/sessions/${t.S}`)).editable).toBe(false);
+    // The next day: no more sets or reopening, but the logged ones can still be fixed.
+    expect(await t.json<SessionDetail>(`/api/sessions/${t.S}`)).toMatchObject({
+      editable: false,
+      setsEditable: true,
+    });
+    t.clock.now = new Date(at("2026-11-04", "00:00"));
+    expect((await t.json<SessionDetail>(`/api/sessions/${t.S}`)).setsEditable).toBe(false);
   });
 
   it("lists a best beaten by a later session as its record, and drops it once edited below", async () => {
@@ -426,6 +669,48 @@ describe("GET /api/sessions/:id", () => {
     expect((await t.json<TodaySession[]>("/api/sessions/today")).map((s) => s.id)).toEqual([t.S]);
     t.clock.now = new Date(NEXT_DAY);
     expect(await t.json<TodaySession[]>("/api/sessions/today")).toEqual([]);
+  });
+});
+
+describe("GET /api/sessions/today", () => {
+  it("keeps a session that ran past midnight for 6 hours after it ended", async () => {
+    const m = await member();
+    const { plan } = await m.json<{ plan: PlannedSession }>("/api/sessions/next");
+    const S = crypto.randomUUID();
+    m.clock.now = new Date(at("2026-10-29", "00:46"));
+    const r = await m.sync([
+      {
+        op: "session.start",
+        id: S,
+        slotKey: plan.slotKey,
+        templateKey: "ul4",
+        plan,
+        startedAt: at("2026-10-28", "23:30"),
+      },
+      {
+        op: "session.finish",
+        id: S,
+        finishedAt: at("2026-10-29", "00:45"),
+        srpe: 7,
+        feeling: "ok",
+        jointPain: false,
+      },
+    ]);
+    expect(r.rejected).toEqual([]);
+    // 00:50: the session just finished is Hôm nay's, not the next one.
+    m.clock.now = new Date(at("2026-10-29", "00:50"));
+    expect(await m.json<TodaySession[]>("/api/sessions/today")).toEqual([
+      {
+        id: S,
+        nameVi: plan.nameVi,
+        status: "done",
+        startedAt: at("2026-10-28", "23:30"),
+        finishedAt: at("2026-10-29", "00:45"),
+      },
+    ]);
+    // 07:00: the day's own session is offered again.
+    m.clock.now = new Date(at("2026-10-29", "07:00"));
+    expect(await m.json<TodaySession[]>("/api/sessions/today")).toEqual([]);
   });
 });
 

@@ -10,9 +10,11 @@ import {
   localMidnight,
   type SessionDetail,
   type SetLog,
+  setsEditableOn,
+  showsToday,
   type TodaySession,
 } from "@forge/engine";
-import { and, asc, eq, gte, inArray, lt, ne } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, ne, or } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps } from "../app.ts";
@@ -65,9 +67,11 @@ export function sessionRoutes(deps: AppDeps) {
           readiness,
         });
       })
-      // Today's finished sessions, for "Hôm nay đã tập" on a phone that has no local copy.
+      // Today's finished sessions, for "Hôm nay đã tập" on a phone that has no local copy: started
+      // today, or (past midnight) finished today, as showsToday decides.
       .get("/sessions/today", requireUser(deps), async (c) => {
-        const day = localDate(now());
+        const at = now();
+        const midnight = localMidnight(localDate(at));
         const rows = await db
           .select()
           .from(sessions)
@@ -75,21 +79,22 @@ export function sessionRoutes(deps: AppDeps) {
             and(
               eq(sessions.userId, c.var.user.id),
               ne(sessions.status, "in_progress"),
-              gte(sessions.startedAt, localMidnight(day)),
-              lt(sessions.startedAt, new Date(localMidnight(day).getTime() + 86_400_000)),
+              or(gte(sessions.startedAt, midnight), gte(sessions.finishedAt, midnight)),
             ),
           )
           .orderBy(asc(sessions.startedAt));
         return c.json(
-          rows.map(
-            (s): TodaySession => ({
-              id: s.id,
-              nameVi: isPlannedSession(s.plan) ? s.plan.nameVi : "",
-              status: s.status,
-              startedAt: s.startedAt.toISOString(),
-              finishedAt: s.finishedAt?.toISOString() ?? null,
-            }),
-          ),
+          rows
+            .filter((s) => showsToday(s, at))
+            .map(
+              (s): TodaySession => ({
+                id: s.id,
+                nameVi: isPlannedSession(s.plan) ? s.plan.nameVi : "",
+                status: s.status,
+                startedAt: s.startedAt.toISOString(),
+                finishedAt: s.finishedAt?.toISOString() ?? null,
+              }),
+            ),
         );
       })
       .get("/sessions/:id", requireUser(deps), async (c) => {
@@ -155,6 +160,7 @@ export function sessionRoutes(deps: AppDeps) {
           logs,
           records,
           editable: s.status === "in_progress" || editableOn(s, now()),
+          setsEditable: s.status === "in_progress" || setsEditableOn(s, now()),
         };
         return c.json(detail);
       })

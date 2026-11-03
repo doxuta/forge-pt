@@ -5,6 +5,7 @@ import {
   nutrientsFor,
   type SyncOp,
   type SyncResult,
+  setsEditableOn,
   syncOpSchema,
 } from "@forge/engine";
 import { and, desc, eq, isNull } from "drizzle-orm";
@@ -66,11 +67,12 @@ type SessionRow = Exclude<Awaited<ReturnType<typeof sessionAccess>>, string>;
 
 /**
  * Whether a change made at `at` may touch the session: always while it is in progress (a queued
- * set may land days later), otherwise only on its own local day and at a time the outbox could
- * really have queued. Edits, deletes and late sets of a finished session share this rule.
+ * set may land days later), otherwise only on the days `rule` allows and at a time the outbox could
+ * really have queued. Late sets and a reopen keep to the session's own local day; edits and deletes
+ * of its logged sets have the week after it (setAccess).
  */
-const mayChange = (s: SessionRow, at: Date, now: Date) =>
-  s.status === "in_progress" || (plausible(at, now) && editableOn(s, at));
+const mayChange = (s: SessionRow, at: Date, now: Date, rule = editableOn) =>
+  s.status === "in_progress" || (plausible(at, now) && rule(s, at));
 
 /** The set row behind set.edit / set.delete, with its session, checked for owner and day. */
 async function setAccess(tx: DbOrTx, setId: string, userId: string, at: Date, now: Date) {
@@ -81,7 +83,7 @@ async function setAccess(tx: DbOrTx, setId: string, userId: string, at: Date, no
   if (!row) return null;
   const s = await sessionAccess(tx, row.sessionId, userId);
   if (typeof s === "string") return s === "forbidden" ? s : "invalid";
-  return mayChange(s, at, now) ? "ok" : "invalid";
+  return mayChange(s, at, now, setsEditableOn) ? "ok" : "invalid";
 }
 
 async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise<Outcome> {
@@ -118,9 +120,18 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
     case "set.log": {
       const access = await sessionAccess(tx, op.sessionId, userId);
       if (typeof access === "string") return access;
-      // A set added to a finished session: same day rule as an edit. A retry of a set it already
-      // has stays a duplicate, however late it comes.
-      if (!mayChange(access, new Date(op.completedAt), now)) {
+      const done = new Date(op.completedAt);
+      // A set added to a finished session: same day rule as a reopen (editableOn); edits and
+      // deletes have the week (setAccess). The undo of a delete is the deleted set again, so a set
+      // of the session's own day also comes back while a delete could still go (setsEditableOn),
+      // though past midnight that day began over a week ago. Never one dated ahead of the clock.
+      // A retry of a set it already has stays a duplicate, however late it comes.
+      const ok =
+        mayChange(access, done, now) ||
+        (editableOn(access, done) &&
+          done.getTime() <= now.getTime() + FOOD_MAX_AHEAD_MS &&
+          setsEditableOn(access, now));
+      if (!ok) {
         const [had] = await tx
           .select({ id: setLogs.id })
           .from(setLogs)
@@ -175,8 +186,25 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
     }
     case "session.finish":
     case "session.abandon": {
+      // "Huỷ buổi": a session started by mistake.
+      const cancel = op.op === "session.abandon" && op.reason === "user";
       const access = await sessionAccess(tx, op.id, userId);
+      // A cancel with nothing logged deletes the session (below), so its retry finds none.
+      if (cancel && access === "unknown_session") return "duplicate";
       if (typeof access === "string") return access;
+      if (cancel && access.status === "in_progress") {
+        // Not a single row logged, not even a pain report: it never happened, so it leaves no trace
+        // on Hôm nay, Tuần, the stats or the rotation. With any row it stays, as abandoned.
+        const [logged] = await tx
+          .select({ id: setLogs.id })
+          .from(setLogs)
+          .where(eq(setLogs.sessionId, op.id))
+          .limit(1);
+        if (!logged) {
+          await tx.delete(sessions).where(eq(sessions.id, op.id));
+          return "applied";
+        }
+      }
       const set =
         op.op === "session.finish"
           ? {
