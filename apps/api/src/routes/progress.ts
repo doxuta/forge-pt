@@ -1,6 +1,7 @@
 import { exerciseById } from "@forge/content";
 import {
   dayFlags,
+  energyTargets,
   foodLogItems,
   profiles,
   programs,
@@ -118,7 +119,10 @@ async function foodDaysFor(
 
 /** GET /api/stats. `habit` is null without an active program. */
 export type Stats = WeekStreak & {
-  /** Sessions the plan has each week; weekTarget (one fewer) is what keeps the streak. */
+  /**
+   * Sessions the plan has each week; weekTarget (one fewer) is what keeps the streak in a week with
+   * no day marked ill or away.
+   */
   planned: number;
   /** Done gym sessions in each of the last 6 weeks (Monday first), oldest first, this week last. */
   lastWeeks: Array<{ week: string; done: number }>;
@@ -179,9 +183,10 @@ async function liftsFor(db: Db, userId: string, now: Date, from: string): Promis
 
 /** GET /api/progress; also the assistant's context. 409 without a profile. */
 export async function progressView(db: Db, userId: string, at: Date): Promise<ProgressView> {
-  // Runs first: 409 without a profile, and writes this week's check-in like Today does.
+  // Runs first: 409 without a profile, and writes this week's check-in like Today does (and a
+  // goal change, which the goal switch below reads).
   const targets = await loadTargets(db, userId, at);
-  const [[profile], weighs, waist] = await Promise.all([
+  const [[profile], weighs, waist, goals] = await Promise.all([
     db.select().from(profiles).where(eq(profiles.userId, userId)),
     db
       .select({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status })
@@ -193,9 +198,18 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
       .from(waistLogs)
       .where(eq(waistLogs.userId, userId))
       .orderBy(asc(waistLogs.day)),
+    db
+      .select({ goal: energyTargets.goal, effectiveFrom: energyTargets.effectiveFrom })
+      .from(energyTargets)
+      .where(and(eq(energyTargets.userId, userId), isNull(energyTargets.undoneAt)))
+      .orderBy(asc(energyTargets.id)),
   ]);
   if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
   const from = addDays(localDate(at), -(WINDOW_DAYS - 1));
+  // The last real goal switch: a body edit or a confirmed jump is filed as a goal change too, but
+  // keeps the goal. The verdict reads only what came after it, so a cut is never judged as a bulk.
+  const switchedOn =
+    goals.findLast((g, i) => i > 0 && g.goal !== goals[i - 1]?.goal)?.effectiveFrom ?? null;
 
   // The trend runs over every weigh-in so the window's first point is already settled.
   const series = weightTrend(weighs);
@@ -240,15 +254,17 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
       .from(sleepLogs)
       .where(and(eq(sleepLogs.userId, userId), gte(sleepLogs.day, addDays(targets.day, -13))))
       .orderBy(desc(sleepLogs.day)),
+    // By the day a session started, as the streak and the week count it: one past midnight is
+    // still the evening's.
     db
-      .select({ finishedAt: sessions.finishedAt })
+      .select({ startedAt: sessions.startedAt })
       .from(sessions)
       .where(
         and(
           eq(sessions.userId, userId),
           eq(sessions.status, "done"),
-          gte(sessions.finishedAt, localMidnight(weekFrom)),
-          lt(sessions.finishedAt, localMidnight(targets.day)),
+          gte(sessions.startedAt, localMidnight(weekFrom)),
+          lt(sessions.startedAt, localMidnight(targets.day)),
         ),
       ),
     db
@@ -270,7 +286,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
     days: foodDays.filter((d) => inWeek(d.day)),
     nights: sleep.filter((n) => inWeek(n.day)),
     // Training days, not sessions: two sessions on one day are one day, as habit pacing counts.
-    sessionsDone: new Set(done.map((d) => localDate(d.finishedAt ?? at))).size,
+    sessionsDone: new Set(done.map((d) => localDate(d.startedAt))).size,
     flaggedDays: flags.filter((f) => inWeek(f.day)).length,
     steps: {
       avg: stepsIn(addDays(targets.day, -6), targets.day),
@@ -278,6 +294,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
     },
     weightKg,
     daysPerWeek: profile.daysPerWeek,
+    checkinStatus: targets.status,
   });
 
   const reasons: Reason[] = [];
@@ -340,10 +357,12 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
       goal: profile.goal,
       ratePctPerWeek: profile.ratePctPerWeek,
       weightKg,
+      heightCm: profile.heightCm,
       today: targets.day,
       trend: series,
       girths: readGirths(await seriesOf(db, userId)),
       lifts,
+      since: switchedOn,
     }),
     level: profile.level,
     goal: profile.goal,
@@ -358,7 +377,7 @@ export async function statsView(db: Db, userId: string, at: Date): Promise<Stats
   const monday = weekStartLocal(at);
   const weekFrom = localMidnight(monday);
   const weekTo = localMidnight(addDays(monday, 7));
-  const [[profile], [program], done, habit, sports, lastMeasured] = await Promise.all([
+  const [[profile], [program], done, habit, sports, lastMeasured, flags] = await Promise.all([
     db
       .select({
         daysPerWeek: profiles.daysPerWeek,
@@ -389,6 +408,8 @@ export async function statsView(db: Db, userId: string, at: Date): Promise<Stats
         ),
       ),
     lastMeasureDay(db, userId),
+    // Days marked ill or away: the streak does not count them as missed sessions.
+    db.select({ day: dayFlags.day }).from(dayFlags).where(eq(dayFlags.userId, userId)),
   ]);
   if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
   // A program has no days column: its template has one slot per training day.
@@ -410,6 +431,7 @@ export async function statsView(db: Db, userId: string, at: Date): Promise<Stats
       done.map((s) => s.startedAt),
       daysPerWeek,
       at,
+      flags.map((f) => f.day),
     ),
     planned: daysPerWeek,
     lastWeeks: Array.from({ length: 6 }, (_, i) => {

@@ -1,3 +1,4 @@
+import type { CheckinStatus } from "./checkin.ts";
 import { ENERGY, PROJECTION } from "./constants.ts";
 import type { Exercise, Goal, Level, Reason, SetLog } from "./domain.ts";
 import type { BmiBand } from "./energy.ts";
@@ -173,6 +174,8 @@ export interface WeekCheck {
   protein: { mark: CheckMark; avg: number | null; target: number | null };
   sessions: { mark: CheckMark; done: number; planned: number };
   sleep: { mark: CheckMark; nights: number; avgMinutes: number | null };
+  /** This week's calorie check-in, as Tuần shows it: whether next Monday can adjust the target. */
+  checkinStatus?: CheckinStatus;
 }
 
 /**
@@ -188,6 +191,7 @@ export function weekCheck(x: {
   flaggedDays?: number;
   steps?: { avg: number | null; prevAvg: number | null };
   weightKg?: number;
+  checkinStatus?: CheckinStatus;
 }): WeekCheck {
   const flaggedDays = x.flaggedDays ?? 0;
   const avg = x.steps?.avg ?? null;
@@ -235,5 +239,6 @@ export function weekCheck(x: {
       nights: x.nights.length,
       avgMinutes: sleepAvg,
     },
+    ...(x.checkinStatus && { checkinStatus: x.checkinStatus }),
   };
 }

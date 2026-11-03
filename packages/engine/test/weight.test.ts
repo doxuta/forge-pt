@@ -198,3 +198,47 @@ describe("freshRestart", () => {
     expect(freshRestart([...before, jump, ...later])).toBeNull();
   });
 });
+
+// Twenty mornings, then 32 days without the scale, then one weigh-in.
+describe("a gap of more than a week between weigh-ins", () => {
+  const before = Array.from({ length: 20 }, (_, i) =>
+    w(addDays("2026-10-01", i), Math.round((80 - 0.05 * i) * 100) / 100),
+  );
+  const back = w("2026-11-21", 81.5);
+  const all = [...before, back];
+
+  it("gives no day inside the gap and marks the weigh-in after it", () => {
+    const t = weightTrend(all);
+    expect(t.some((p) => p.day > "2026-10-20" && p.day < "2026-11-21")).toBe(false);
+    expect(t.at(-2)?.day).toBe("2026-10-20");
+    expect(t.at(-1)).toEqual({ day: "2026-11-21", kg: expect.closeTo(80.8478, 4), gap: true });
+    expect(trendRate(t)).toBeNull();
+  });
+
+  it("keeps the numbers the weigh-in check and the targets read", () => {
+    // As before the gap was cut from the line: the average still steps across it.
+    expect(currentWeight(all, 80)).toBe(80.84775873800672);
+    expect(outlierRef(all, "2026-11-22", 80)).toBe(80.84775873800672);
+    expect(outlierRef(all, "2026-11-21", 80)).toBe(79.43329127320132);
+    expect(currentWeight([...all, w("2026-11-22", 81.3)], 80)).toBe(80.89298286420605);
+  });
+
+  it("gives a rate again 14 days after it, and fills a gap of exactly 7 days", () => {
+    const after = Array.from({ length: 14 }, (_, i) => w(addDays("2026-11-22", i), 81.5));
+    expect(trendRate(weightTrend([...all, ...after.slice(0, -1)]))).toBeNull();
+    expect(trendRate(weightTrend([...all, ...after]))).not.toBeNull();
+    const week = weightTrend([...before, w("2026-10-27", 79)]);
+    expect(week.slice(-7).map((p) => p.day)).toEqual(
+      Array.from({ length: 7 }, (_, i) => addDays("2026-10-21", i)),
+    );
+    expect(week.some((p) => p.gap)).toBe(false);
+  });
+
+  it("reads no rate across a gap of 8 days, though the day 14 back was weighed", () => {
+    const daily = (from: string, n: number) =>
+      Array.from({ length: n }, (_, i) => w(addDays(from, i), 79));
+    // 10-28 after 10-20: on 11-03, 14 days back is 10-20, the last day before the gap.
+    expect(trendRate(weightTrend([...before, ...daily("2026-10-28", 7)]))).toBeNull();
+    expect(trendRate(weightTrend([...before, ...daily("2026-10-28", 15)]))).not.toBeNull();
+  });
+});

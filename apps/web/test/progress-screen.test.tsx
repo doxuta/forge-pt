@@ -1,8 +1,17 @@
 import { exerciseById, explain, explainTopic } from "@forge/content";
-import { addDays, ddmm, localDate, type ProgressView, type WeighIn } from "@forge/engine";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  addDays,
+  type CheckinStatus,
+  ddmm,
+  localDate,
+  type ProgressView,
+  type WeekCheck,
+  type WeighIn,
+} from "@forge/engine";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { chartPoints } from "../src/components/LineChart.tsx";
+import { chartPoints, LineChart } from "../src/components/LineChart.tsx";
+import { nextAction } from "../src/components/WeekSummary.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { setLangForTest } from "../src/lib/i18n.ts";
@@ -248,6 +257,29 @@ it("starts the chart where a confirmed jump restarts the average", async () => {
   // The new stretch shows even as a single point: a ringed marker, labelled.
   expect(chart.querySelectorAll("[data-restart]")).toHaveLength(1);
   expect(within(chart).getByText("Tính lại từ 56 kg")).toBeInTheDocument();
+});
+
+it("cuts the weight line at a gap in weigh-ins, with no restart marker", () => {
+  // Three days, then a month without the scale: the first point after it says gap.
+  const draw = (line: Array<{ x: number; y: number; gap?: boolean }>) =>
+    within(
+      render(<LineChart label="Cân nặng" line={line} restartLabel="Tính lại từ 80,8 kg" />)
+        .container,
+    ).getByRole("img", { name: "Cân nặng" });
+  const before = [
+    { x: 0, y: 80 },
+    { x: 1, y: 79.9 },
+    { x: 2, y: 79.9 },
+  ];
+  const chart = draw([...before, { x: 35, y: 80.8, gap: true }, { x: 36, y: 80.9 }]);
+  expect(chart.querySelectorAll("polyline")).toHaveLength(2);
+  expect(chart.querySelector("circle")).toBeNull();
+  expect(chart.textContent).not.toContain("Tính lại");
+  // Back for one weigh-in only: its average is a plain dot, not a line of one point.
+  const lone = draw([...before, { x: 35, y: 80.8, gap: true }]);
+  expect(lone.querySelectorAll("polyline")).toHaveLength(1);
+  expect(lone.querySelectorAll("circle")).toHaveLength(1);
+  expect(lone.querySelector("[data-restart]")).toBeNull();
 });
 
 it("draws a lone restart point as a marker, with dates under the chart", async () => {
@@ -782,7 +814,9 @@ it("puts the week's direction, what it rests on and one thing to do at the top",
   expect(within(waist).getByText("+3 cm")).toHaveClass("text-body-text");
   for (const row of [weight, waist])
     expect(row.querySelector("span[aria-hidden]")).toHaveClass("text-body");
-  const action = within(week).getByText("Hạ tốc độ tăng cân xuống 0,25%/tuần để bớt lên mỡ.");
+  const action = within(week).getByText(
+    "Mỡ bụng đã trên mức khỏe (eo/chiều cao từ 0,5): hạ tốc độ tăng cân xuống 0,25%/tuần.",
+  );
   expect(action.parentElement?.querySelector("span[aria-hidden]")).toHaveClass("text-body");
   expect(within(week).getByRole("button", { name: "Đổi mục tiêu" })).toBeInTheDocument();
 });
@@ -860,6 +894,52 @@ it("asks for the tape when weight goes up and nothing says what", async () => {
   expect(within(week).getByRole("button", { name: "Nhập số đo" })).toBeInTheDocument();
 });
 
+it("raises no fat on a gain with a measured waist at a healthy level", async () => {
+  openProgress({
+    ...EMPTY,
+    goal: "gain",
+    body: { ...EMPTY.body, whtr: 0.44, waistCm: 77, waistDay: "2026-10-20" },
+    verdict: {
+      kind: "gain_unknown",
+      weightChange: 0.6,
+      expectedChange: 0.6,
+      waistChange: 1,
+      sitesUp: [],
+      liftsUp: [],
+      liftsDown: [],
+    },
+    weekCheck: { ...EMPTY.weekCheck, sessions: { mark: "ok", done: 4, planned: 4 } },
+  });
+  const week = await screen.findByRole("region", { name: "Tuần của bạn" });
+  const headline = within(week).getByText("Đang lên cân, chưa thấy sức nâng hay số đo cơ tăng.");
+  expect(within(week).getByText(whole("LI", "Vòng eo +1 cm"))).toBeInTheDocument();
+  // The card (headline, rows, the thing to do), not the link to how Forge reads muscle and fat.
+  const card = headline.parentElement as HTMLElement;
+  expect(card.textContent).not.toMatch(/mỡ/);
+  expect(within(week).queryByRole("button", { name: "Nhập số đo" })).toBeNull();
+});
+
+it("says a waist not measured again was not, never that it held", async () => {
+  openProgress({
+    ...EMPTY,
+    goal: "recomp",
+    verdict: {
+      kind: "recomp_on_track",
+      weightChange: 0,
+      expectedChange: 0,
+      waistChange: null,
+      sitesUp: [],
+      liftsUp: ["Squat"],
+      liftsDown: [],
+    },
+    weekCheck: { ...EMPTY.weekCheck, sessions: { mark: "ok", done: 4, planned: 4 } },
+  });
+  const week = await screen.findByRole("region", { name: "Tuần của bạn" });
+  const headline = within(week).getByText("Cơ đang lên: đúng hướng.");
+  expect(within(week).getByText(whole("LI", "Vòng eo chưa đo lại"))).toBeInTheDocument();
+  expect(headline.parentElement?.textContent).not.toMatch(/eo không|eo giữ/);
+});
+
 it("asks for steady weigh-ins before it can say where the body is going", async () => {
   openProgress({
     ...EMPTY,
@@ -868,6 +948,69 @@ it("asks for steady weigh-ins before it can say where the body is going", async 
   const week = await screen.findByRole("region", { name: "Tuần của bạn" });
   expect(within(week).getByText("Cần thêm vài tuần cân để Forge đánh giá.")).toBeInTheDocument();
   expect(within(week).getByText(/^Cân mỗi sáng trước khi ăn\./)).toBeInTheDocument();
+});
+
+// The one thing to do, by its metric: the wording may change, what it is about may not.
+const trained: WeekCheck = { ...EMPTY.weekCheck, sessions: { mark: "ok", done: 4, planned: 4 } };
+const ateMore: WeekCheck = {
+  ...trained,
+  foodDaysLogged: 6,
+  kcal: { mark: "high", avg: 3100, target: 2700 },
+};
+const notGaining = {
+  ...EMPTY.verdict,
+  kind: "not_gaining" as const,
+  weightChange: 0.1,
+  expectedChange: 0.6,
+};
+const notLosing = { ...EMPTY.verdict, kind: "not_losing" as const, weightChange: 0.1 };
+
+it("never tells a gainer short of the plan to eat less", () => {
+  expect(nextAction(notGaining, ateMore, 0.25).metric).not.toBe("kcal");
+  // Gaining as planned, or on a cut, eating over is still the thing to fix.
+  const gained = { ...notGaining, kind: "gain_unknown" as const, weightChange: 0.8 };
+  expect(nextAction(gained, ateMore, 0.25).metric).toBe("kcal");
+  expect(nextAction(notLosing, ateMore, 0.5).metric).toBe("kcal");
+});
+
+it("asks for weigh-ins before the tape while the check-in waits for them", () => {
+  for (const held of ["few_weighins", "too_little_data"] as const)
+    expect(nextAction(notLosing, { ...trained, checkinStatus: held }, 0.5).metric).toBe("weight");
+  expect(nextAction(notLosing, { ...trained, checkinStatus: "on_track" }, 0.5).metric).toBe(
+    "waist",
+  );
+});
+
+it("slows a gain whose fat is above healthy, with muscle signs or without", () => {
+  const above = { ...EMPTY.verdict, weightChange: 1.2, expectedChange: 1.1, waistChange: 1.5 };
+  for (const kind of ["fat_gain", "mixed_gain"] as const)
+    for (const rate of [0.5, 0.25])
+      expect(nextAction({ ...above, kind }, trained, rate), `${kind} ${rate}`).toMatchObject({
+        metric: "weight",
+        to: "goal",
+      });
+});
+
+it("promises next Monday's calorie review only while the check-in runs", () => {
+  const measured = { ...notLosing, waistChange: -0.5 };
+  const action = (checkinStatus?: CheckinStatus) =>
+    nextAction(measured, { ...trained, ...(checkinStatus && { checkinStatus }) }, 0.5);
+  const monday = action("adjusted");
+  expect(monday.metric).toBe("weight");
+  expect(action("on_track").text).toBe(monday.text);
+  for (const held of [
+    "calibrating",
+    "intake_off",
+    "recheck",
+    "paused_screening",
+    undefined,
+  ] as const) {
+    expect(action(held).metric).toBe("weight");
+    expect(action(held).text, held).not.toBe(monday.text);
+  }
+  // At the band's edge the target only goes up: next Monday can still help a gainer short of plan.
+  const recheck = { ...trained, checkinStatus: "recheck" as const };
+  expect(nextAction({ ...notGaining, waistChange: 0.4 }, recheck, 0.25).text).toBe(monday.text);
 });
 
 it("keeps the long explanations off the screen, one tap away in the library", async () => {

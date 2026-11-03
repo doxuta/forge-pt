@@ -1,4 +1,4 @@
-import { WAIST, WEIGHT } from "./constants.ts";
+import { CHECKIN, WAIST, WEIGHT } from "./constants.ts";
 import { toConfirm } from "./girth.ts";
 import { addDays, daysBetween } from "./time.ts";
 
@@ -45,11 +45,15 @@ export function accepted(weighIns: readonly WeighIn[]): WeighIn[] {
   return [...byDay.values()].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 }
 
-/** One day of the average weight. `restart` marks the first day of a stretch a confirmed jump opened. */
+/**
+ * One day of the average weight. `restart` marks the first day of a stretch a confirmed jump opened,
+ * `gap` the first weigh-in after more than CHECKIN.gapDays without one.
+ */
 export interface TrendPoint {
   day: string;
   kg: number;
   restart?: true;
+  gap?: true;
 }
 
 /** Accepted weigh-ins split into stretches: a confirmed one (a jump the user said is real) opens a new one. */
@@ -68,6 +72,8 @@ function stretches(xs: readonly WeighIn[]): WeighIn[][] {
  * at its third weigh-in, at the mean of the first three. A stretch opened by a confirmed weigh-in
  * starts that day at exactly that weight: the user vouched for it, so the average never lags weeks
  * behind a real change. No day is filled in across a jump: a stretch ends at its last weigh-in.
+ * Nor across a gap of more than CHECKIN.gapDays: the average steps over it as before (the number
+ * after it is the same), but nobody weighed on those days, so only the day after it is given.
  * Nothing is stored: editing that day back to a normal weight (status ok) joins the stretches again.
  */
 export function weightTrend(weighIns: readonly WeighIn[]): TrendPoint[] {
@@ -88,10 +94,12 @@ export function weightTrend(weighIns: readonly WeighIn[]): TrendPoint[] {
     let p = run[i] as WeighIn;
     for (const q of run.slice(i + 1)) {
       const n = daysBetween(p.day, q.day);
+      const gap = n > CHECKIN.gapDays;
       for (let j = 1; j <= n; j++) {
         trend += WEIGHT.alpha * (p.kg + ((q.kg - p.kg) * j) / n - trend);
-        out.push({ day: addDays(p.day, j), kg: trend });
+        if (!gap) out.push({ day: addDays(p.day, j), kg: trend });
       }
+      if (gap) out.push({ day: q.day, kg: trend, gap: true });
       p = q;
     }
   }
@@ -132,7 +140,7 @@ export function isOutlier(kg: number, refKg: number): boolean {
 
 /**
  * Trend change over the last 14 days; null until the current stretch is 14 days old, so a confirmed
- * jump is never read as weeks of loss or gain.
+ * jump is never read as weeks of loss or gain, nor the days of a gap nobody weighed.
  */
 export function trendRate(
   series: readonly TrendPoint[],
@@ -141,7 +149,7 @@ export function trendRate(
   if (!d) return null;
   const from = Math.max(
     0,
-    series.findLastIndex((x) => x.restart),
+    series.findLastIndex((x) => x.restart || x.gap),
   );
   const p = series.slice(from).find((x) => x.day === addDays(d.day, -WEIGHT.rateDays));
   if (!p) return null;

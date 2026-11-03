@@ -1,5 +1,13 @@
 import { EQUIPMENT, exerciseById } from "@forge/content";
-import { sessions, setLogs, waistLogs } from "@forge/db";
+import {
+  dayFlags,
+  energyTargets,
+  programs,
+  sessions,
+  setLogs,
+  waistLogs,
+  weighIns,
+} from "@forge/db";
 import {
   addDays,
   bestOf,
@@ -10,6 +18,7 @@ import {
   type Reason,
   type WeekStreak,
 } from "@forge/engine";
+import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import type { Stats } from "../src/routes/progress.ts";
 import { adjustedOn1123, seedDays, USER_A } from "./part2-fixtures.ts";
@@ -106,6 +115,25 @@ async function train(
     ops.push({ op: "session.abandon", id: S, at: startedAt, reason: "user" });
   const res = await u.post("/api/sync", { ops });
   expect(res.status).toBe(200);
+}
+
+/** A done session written straight into the table, from `startedAt` to `finishedAt`. */
+async function doneSession(env: Env, u: Member, startedAt: Date, finishedAt = startedAt) {
+  const [program] = await env.db
+    .select({ id: programs.id })
+    .from(programs)
+    .where(eq(programs.userId, u.userId));
+  await env.db.insert(sessions).values({
+    id: crypto.randomUUID(),
+    userId: u.userId,
+    programId: program!.id,
+    templateKey: plan.templateKey,
+    slotKey: plan.slotKey,
+    status: "done",
+    plan,
+    startedAt,
+    finishedAt,
+  });
 }
 
 const records = async (u: Member) =>
@@ -273,6 +301,24 @@ describe("GET /api/stats", () => {
     const u = await member(env, "Mới", false);
     expect((await u.get("/api/stats")).status).toBe(409);
   });
+
+  it("keeps the streak through a week marked away, which no longer counts as missed", async () => {
+    const env = await setupApp(NOW);
+    const u = await member(env);
+    // 3 sessions the week of 12/10, then 1 in a week away (19–25/10) on a 4-day plan.
+    for (const d of ["10-12", "10-14", "10-16", "10-20"])
+      await doneSession(env, u, new Date(day(d)));
+    const streak = async () => ((await (await u.get("/api/stats")).json()) as Stats).streakWeeks;
+    expect(await streak()).toBe(0);
+    await env.db.insert(dayFlags).values(
+      Array.from({ length: 7 }, (_, i) => ({
+        userId: u.userId,
+        day: addDays("2026-10-19", i),
+        kind: "travel" as const,
+      })),
+    );
+    expect(await streak()).toBe(1);
+  });
 });
 
 const progress = async (u: Pick<Member, "get">) => {
@@ -385,6 +431,7 @@ describe("GET /api/progress", () => {
       protein: { mark: "ok", avg: 150, target: v.foodDays[0].targetProteinG },
       sessions: { mark: "low", done: 0, planned: 4 },
       sleep: { mark: "low", nights: 4, avgMinutes: 330 },
+      checkinStatus: "calibrating",
     });
   });
 
@@ -539,6 +586,73 @@ describe("GET /api/progress", () => {
         targetProteinG: target.proteinG,
       },
     ]);
+  });
+
+  it("counts a session past midnight on the day it started, in Tuần qua and the week", async () => {
+    // Monday 2026-11-09 08:00 +07: the session ran Sunday 23:30 to Monday 00:40.
+    const env = await setupApp(new Date("2026-11-09T01:00:00Z"));
+    const u = await member(env);
+    await doneSession(
+      env,
+      u,
+      new Date("2026-11-08T23:30:00+07:00"),
+      new Date("2026-11-09T00:40:00+07:00"),
+    );
+    expect((await progress(u)).weekCheck.sessions.done).toBe(1);
+    const stats = (await (await u.get("/api/stats")).json()) as Stats;
+    expect(stats.lastWeeks.at(-2)).toEqual({ week: "2026-11-02", done: 1 });
+    expect(stats.thisWeekDone).toBe(0);
+  });
+
+  it("judges a new goal only from the switch on: unclear for its first 21 days", {
+    timeout: 120_000,
+  }, async () => {
+    // scratchpad sim/goalflip.ts: 40 mornings of a cut, then a switch to gain on day N.
+    const env = await setupApp(new Date("2026-11-02T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A); // lose 0.5 %/week
+    await progress(u); // the start row, 2026-11-02
+    const weigh = (day: string, kg: number) =>
+      env.db.insert(weighIns).values({ userId: u.userId, day, kg, status: "ok" });
+    for (let i = 0; i < 40; i++) {
+      const today = addDays("2026-11-02", i);
+      await weigh(today, Math.round((80 - 0.08 * i) * 100) / 100);
+      // Opened every Monday: the weekly rows keep the lose goal, and the login stays alive.
+      env.clock.now = new Date(`${today}T01:00:00Z`);
+      if (i % 7 === 0) await progress(u);
+      // A body edit while the check-in still calibrates is filed as a goal change too, with the
+      // same goal: not a switch.
+      if (i === 10) {
+        expect((await u.put("/api/profile", { ...USER_A, jobActivity: "light" })).status).toBe(200);
+        const rebased = await env.db
+          .select({ goal: energyTargets.goal })
+          .from(energyTargets)
+          .where(and(eq(energyTargets.userId, u.userId), eq(energyTargets.kind, "goal_change")));
+        expect(rebased).toEqual([{ goal: "lose" }]);
+      }
+      // Under 21 days after that edit, the cut is still read across it.
+      if (i === 25)
+        expect((await progress(u)).verdict).toMatchObject({
+          kind: "fat_loss",
+          weightChange: expect.any(Number),
+        });
+    }
+    const N = addDays("2026-11-02", 40);
+    env.clock.now = new Date(`${addDays(N, -1)}T01:00:00Z`);
+    expect((await progress(u)).verdict.kind).toBe("fat_loss");
+    env.clock.now = new Date(`${N}T01:00:00Z`);
+    const bulk = { ...USER_A, goal: "gain", ratePctPerWeek: 0.25 };
+    expect((await u.put("/api/profile", bulk)).status).toBe(200);
+    // Read by the gain goal, those four cut weeks would say "not gaining" from day N on.
+    for (let k = 0; k <= 21; k++) {
+      const today = addDays(N, k);
+      env.clock.now = new Date(`${today}T01:00:00Z`);
+      await weigh(today, Math.round((76.8 + 0.03 * k) * 100) / 100);
+      const { verdict } = await progress(u);
+      if (k <= 20) expect(verdict.kind, today).toBe("unclear");
+      // Three weeks since the switch: the window opens on time.
+      else expect(verdict.weightChange, today).not.toBeNull();
+    }
   });
 
   it("answers 401 without a session", async () => {

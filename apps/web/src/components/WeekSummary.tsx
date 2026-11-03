@@ -1,5 +1,5 @@
 import { EXERCISES } from "@forge/content";
-import type { BodyVerdict, VerdictKind, WeekCheck } from "@forge/engine";
+import { type BodyVerdict, CHECKIN, type VerdictKind, type WeekCheck } from "@forge/engine";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { exName, locale, t } from "../lib/i18n.ts";
@@ -22,12 +22,13 @@ const HEADLINE: Record<VerdictKind, string> = {
   lean_gain: "Đang lên cơ đúng hướng.",
   mixed_gain: "Đang lên cả cơ lẫn mỡ.",
   fat_gain: "Đang lên cân nhưng phần lớn là mỡ.",
-  gain_unknown: "Đang lên cân, chưa rõ là cơ hay mỡ.",
+  gain_unknown: "Đang lên cân, chưa thấy sức nâng hay số đo cơ tăng.",
   not_gaining: "Cân chưa lên.",
   fat_loss: "Đang giảm mỡ mà vẫn giữ được sức.",
   muscle_risk: "Đang giảm cân nhưng sức nâng cũng giảm: có thể đang mất cơ.",
   not_losing: "Cân chưa giảm.",
-  recomp_on_track: "Cơ đang lên, eo không to ra: đúng hướng.",
+  // Says nothing of the waist: it may not be measured again, or may rise at a healthy level.
+  recomp_on_track: "Cơ đang lên: đúng hướng.",
   recomp_fat: "Vòng eo đang tăng.",
   recomp_slow: "Chưa thấy thay đổi rõ.",
 };
@@ -69,16 +70,19 @@ function Glyph({ metric }: { metric: Metric }) {
  */
 export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
   const goals = { to: "goal" as const, label: t("Đổi mục tiêu") };
-  if (v.kind === "fat_gain")
+  // Both only once the fat is above its healthy level (bodyVerdict): the reason to slow down.
+  if (v.kind === "fat_gain" || v.kind === "mixed_gain")
     return rate > 0.25
       ? {
-          text: t("Hạ tốc độ tăng cân xuống 0,25%/tuần để bớt lên mỡ."),
+          text: t(
+            "Mỡ bụng đã trên mức khỏe (eo/chiều cao từ 0,5): hạ tốc độ tăng cân xuống 0,25%/tuần.",
+          ),
           metric: "weight",
           ...goals,
         }
       : {
           text: t(
-            "Đã tăng cân ở mức chậm nhất mà vẫn lên mỡ: thử chọn “{goal}” (ăn mức giữ cân, tập như khi tăng cân).",
+            "Mỡ bụng đã trên mức khỏe (eo/chiều cao từ 0,5) dù đã tăng cân ở mức chậm nhất: thử chọn “{goal}” (ăn mức giữ cân, tập như khi tăng cân).",
             { goal: t("Thể trạng đẹp") },
           ),
           metric: "weight",
@@ -106,7 +110,11 @@ export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
       ),
       metric: "kcal",
     };
-  if (c.kcal.mark === "high" && c.kcal.avg !== null && c.kcal.target !== null)
+  // A gainer (expectedChange > 0: only the gain goal has one) still short of the expected gain is
+  // never told to eat less: the logs likely miss food, or the body needs more than planned.
+  const gainBehind =
+    v.expectedChange > 0 && (v.weightChange === null || v.weightChange < v.expectedChange);
+  if (c.kcal.mark === "high" && !gainBehind && c.kcal.avg !== null && c.kcal.target !== null)
     return {
       text: t("Bớt ăn dư: tuần qua trung bình {avg} / {target} kcal mỗi ngày.", {
         avg: numberVi(c.kcal.avg),
@@ -129,7 +137,16 @@ export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
       }),
       metric: "sleep",
     };
-  if (v.kind === "gain_unknown" || (v.waistChange === null && v.kind !== "unclear"))
+  // The calorie check-in is waiting for weigh-ins: that comes before the tape.
+  if (c.checkinStatus === "few_weighins" || c.checkinStatus === "too_little_data")
+    return {
+      text: t("Cân ít nhất {n} buổi sáng mỗi tuần để Forge chỉnh được calo.", {
+        n: CHECKIN.minLast7,
+      }),
+      metric: "weight",
+    };
+  // A waist measured again needs no tape here, whatever the verdict.
+  if (v.waistChange === null && v.kind !== "unclear")
     return {
       text: t("Đo vòng eo và bắp tay mỗi tuần để Forge biết bạn lên cơ hay lên mỡ."),
       metric: "waist",
@@ -145,7 +162,15 @@ export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
     };
   if (v.kind === "not_gaining" || v.kind === "not_losing")
     return {
-      text: t("Cứ ăn đúng chỉ tiêu và cân đều mỗi sáng, thứ Hai tới Forge sẽ xem lại calo."),
+      // Monday is promised only when next Monday's check-in can move the target the goal's way:
+      // a hold or the health questions keep it where it is, and at the band's edge (recheck) it
+      // can only go up, which a gainer short of the plan needs and a cutter does not.
+      text:
+        c.checkinStatus === "adjusted" ||
+        c.checkinStatus === "on_track" ||
+        (c.checkinStatus === "recheck" && v.kind === "not_gaining")
+          ? t("Cứ ăn đúng chỉ tiêu và cân đều mỗi sáng, thứ Hai tới Forge sẽ xem lại calo.")
+          : t("Cứ ăn đúng chỉ tiêu và cân đều mỗi sáng."),
       metric: "weight",
     };
   return { text: t("Giữ nguyên như tuần này."), metric: "keep" };
@@ -158,7 +183,14 @@ const liftName = (vi: string) => {
   return exName(ex && { nameVi: vi, nameEn: ex.nameEn }, vi);
 };
 
-type Row = { metric: keyof typeof FIGURE; label: string; figure: string; note?: string };
+/** `words`: the figure is a phrase, not a number, at reading size in the secondary colour. */
+type Row = {
+  metric: keyof typeof FIGURE;
+  label: string;
+  figure: string;
+  note?: string;
+  words?: boolean;
+};
 
 /**
  * "Tuần của bạn" at the top of Tiến độ, as Fitness's summary card: the verdict first, then what it
@@ -196,6 +228,14 @@ export function WeekSummary({
         label: t("Vòng eo"),
         figure: `${formatSigned(v.waistChange)} cm`,
       },
+    // A waist not measured again is said so, never left to read as steady.
+    v.waistChange === null &&
+      v.kind !== "unclear" && {
+        metric: "waist",
+        label: t("Vòng eo"),
+        figure: t("chưa đo lại"),
+        words: true,
+      },
     v.liftsUp.length > 0 && {
       metric: "training",
       label: t("Sức nâng tăng"),
@@ -221,9 +261,13 @@ export function WeekSummary({
                   <span className="min-w-0 flex-1">
                     <span className="block t-sub text-text">{r.label}</span>{" "}
                     <span className="flex flex-wrap items-baseline gap-x-2">
-                      {/* Lift names are words, not a figure: they stay at reading size. */}
+                      {/* Lift names and words are not a figure: they stay at reading size. */}
                       <span
-                        className={`${FIGURE[r.metric]} ${r.metric === "training" ? "t-sub font-semibold" : "t-title3 num font-rounded"}`}
+                        className={
+                          r.words
+                            ? "t-sub text-text-2"
+                            : `${FIGURE[r.metric]} ${r.metric === "training" ? "t-sub font-semibold" : "t-title3 num font-rounded"}`
+                        }
                       >
                         {r.figure}
                       </span>

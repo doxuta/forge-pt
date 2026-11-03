@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   addDays,
   bodyVerdict,
+  type GirthLog,
   type GirthReading,
+  readGirths,
   type Site,
   type TrendPoint,
+  weightTrend,
 } from "../src/index.ts";
 
 const TODAY = "2026-11-30";
@@ -18,11 +21,12 @@ const girth = (
   site: Site,
   state: GirthReading["state"],
   d4w: number | null = null,
+  cm = 30,
 ): GirthReading => ({
   site,
   state,
-  last: { day: TODAY, cm: 30 },
-  now: 30,
+  last: { day: TODAY, cm },
+  now: cm,
   d4w,
 });
 /** A lift whose estimated max went from `before` to `now` over four weeks. */
@@ -35,7 +39,15 @@ const lift = (nameVi: string, before: number, now: number) => ({
     { day: addDays(TODAY, -2), e1rm: now },
   ],
 });
-const gain = { goal: "gain" as const, ratePctPerWeek: 0.25, weightKg: 55, today: TODAY };
+const gain = {
+  goal: "gain" as const,
+  ratePctPerWeek: 0.25,
+  weightKg: 55,
+  heightCm: 170,
+  today: TODAY,
+};
+/** A waist past half of gain's 170 cm: fat above its healthy level. */
+const HIGH_WAIST_CM = 90;
 
 describe("bodyVerdict", () => {
   it("says nothing before three weeks of weigh-ins", () => {
@@ -59,21 +71,21 @@ describe("bodyVerdict", () => {
     });
   });
 
-  it("reads a gain with a growing waist and nothing stronger as mostly fat", () => {
+  it("reads a gain with a growing waist above healthy and nothing stronger as mostly fat", () => {
     const v = bodyVerdict({
       ...gain,
       trend: trend(0.4),
-      girths: [girth("waist", "up", 3)],
+      girths: [girth("waist", "up", 3, HIGH_WAIST_CM)],
       lifts: [lift("Đẩy ngực", 60, 60.5)],
     });
     expect(v.kind).toBe("fat_gain");
   });
 
-  it("calls a gain with both a growing waist and a stronger lift mixed", () => {
+  it("calls a gain with both a growing waist above healthy and a stronger lift mixed", () => {
     const v = bodyVerdict({
       ...gain,
       trend: trend(0.3),
-      girths: [girth("waist", "up", 2.6)],
+      girths: [girth("waist", "up", 2.6, HIGH_WAIST_CM)],
       lifts: [lift("Squat", 80, 84)],
     });
     expect(v.kind).toBe("mixed_gain");
@@ -91,7 +103,7 @@ describe("bodyVerdict", () => {
   });
 
   it("warns of lost muscle when weight falls with a main lift down 5 %", () => {
-    const lose = { goal: "lose" as const, ratePctPerWeek: 0.5, weightKg: 70, today: TODAY };
+    const lose = { ...gain, goal: "lose" as const, ratePctPerWeek: 0.5, weightKg: 70 };
     expect(
       bodyVerdict({ ...lose, trend: trend(-0.4), girths: [], lifts: [lift("Squat", 100, 94)] })
         .kind,
@@ -106,13 +118,17 @@ describe("bodyVerdict", () => {
   });
 
   it("reads a recomp by the waist and muscle signs, not by the weight", () => {
-    const recomp = { goal: "recomp" as const, ratePctPerWeek: 0, weightKg: 70, today: TODAY };
+    const recomp = { ...gain, goal: "recomp" as const, ratePctPerWeek: 0, weightKg: 70 };
     expect(
       bodyVerdict({ ...recomp, trend: trend(0), girths: [girth("arm", "up", 1)], lifts: [] }).kind,
     ).toBe("recomp_on_track");
     expect(
-      bodyVerdict({ ...recomp, trend: trend(0), girths: [girth("waist", "up", 3)], lifts: [] })
-        .kind,
+      bodyVerdict({
+        ...recomp,
+        trend: trend(0),
+        girths: [girth("waist", "up", 3, HIGH_WAIST_CM)],
+        lifts: [],
+      }).kind,
     ).toBe("recomp_fat");
     expect(bodyVerdict({ ...recomp, trend: trend(0), girths: [], lifts: [] }).kind).toBe(
       "recomp_slow",
@@ -138,4 +154,130 @@ it("compares a first month's lifts with its first weeks", () => {
   };
   const v = bodyVerdict({ ...gain, trend: trend(0.15), girths: [], lifts: [firstMonth] });
   expect(v.liftsUp).toEqual(["Kéo xô"]);
+});
+
+// Owner ruling 2026-11-04 (scratchpad sim/s3.ts): four weeks up 1,2 kg (twice the plan) on 170 cm,
+// the bench 40 → 45 kg. Fat is raised only when the waist rises with its level above healthy
+// (waist / height from 0,5), never for a rise alone.
+describe("a rising waist is fat only above its healthy level", () => {
+  const weighIns = Array.from({ length: 29 }, (_, i) => ({
+    day: addDays("2026-11-02", i),
+    kg: 55.5 + (1.2 * i) / 28,
+    status: "ok" as const,
+  }));
+  const bench = {
+    nameVi: "Đẩy ngực tạ đòn",
+    points: [
+      { day: "2026-11-04", e1rm: 40 },
+      { day: "2026-11-25", e1rm: 45 },
+    ],
+  };
+  const read = (
+    series: Partial<Record<Site, GirthLog[]>>,
+    over: Partial<Parameters<typeof bodyVerdict>[0]> = {},
+  ) =>
+    bodyVerdict({
+      ...gain,
+      weightKg: 56.7,
+      trend: weightTrend(weighIns),
+      girths: readGirths(series),
+      lifts: [bench],
+      ...over,
+    });
+  /** The waist on 01/11 and on 29/11, four weeks apart. */
+  const waist = (before: number, now: number) => ({
+    waist: [
+      { day: "2026-11-01", cm: before },
+      { day: "2026-11-29", cm: now },
+    ],
+  });
+  const healthy = waist(73.3, 74.8); // +1,5 cm (under the tape's error), 74,8 / 170 = 0,44
+  const high = waist(86.9, 88.4); // +1,5 cm at 0,52
+  const healthyUp3 = waist(71.8, 74.8); // +3 cm, past the tape's error, still 0,44
+  const noLift = { lifts: [] };
+  const recomp = { goal: "recomp" as const, ratePctPerWeek: 0 };
+
+  it("calls a gain with a stronger bench lean, or mixed once the waist rises above 0,5", () => {
+    expect(read(healthy)).toMatchObject({ kind: "lean_gain", waistChange: 1.5 });
+    expect(read(healthyUp3)).toMatchObject({ kind: "lean_gain", waistChange: 3 });
+    expect(read(high)).toMatchObject({ kind: "mixed_gain", waistChange: 1.5 });
+    // Exactly half the height is already above healthy.
+    expect(read(waist(83.5, 85)).kind).toBe("mixed_gain");
+  });
+
+  it("calls a gain with no muscle sign fat only when the waist rises above 0,5", () => {
+    expect(read(healthy, noLift).kind).toBe("gain_unknown");
+    expect(read(healthyUp3, noLift).kind).toBe("gain_unknown");
+    expect(read(high, noLift).kind).toBe("fat_gain");
+    // Above healthy but going down: no fat raised.
+    expect(read(waist(88.4, 86.9), noLift).kind).toBe("gain_unknown");
+  });
+
+  it("calls a gain with a stronger bench lean when the waist says nothing", () => {
+    expect(read({})).toMatchObject({
+      kind: "lean_gain",
+      waistChange: null,
+      liftsUp: ["Đẩy ngực tạ đòn"],
+    });
+    // One reading this week ("new"), above healthy: no rise to read.
+    expect(read({ waist: [{ day: "2026-11-29", cm: HIGH_WAIST_CM }] }).kind).toBe("lean_gain");
+    // Left out of the latest measuring ("skipped").
+    expect(
+      read({
+        waist: [{ day: "2026-10-20", cm: HIGH_WAIST_CM }],
+        arm: [{ day: "2026-11-29", cm: 30 }],
+      }).kind,
+    ).toBe("lean_gain");
+    // No height: the level is not known, so it is not high.
+    expect(read(high, { heightCm: null }).kind).toBe("lean_gain");
+  });
+
+  it("does not read a recomp's waist rise as fat at a healthy level", () => {
+    expect(read(healthy, recomp).kind).toBe("recomp_on_track");
+    expect(read(healthyUp3, recomp).kind).toBe("recomp_on_track");
+    expect(read(healthyUp3, { ...recomp, ...noLift }).kind).toBe("recomp_slow");
+    expect(read(high, recomp).kind).toBe("recomp_fat");
+  });
+});
+
+describe("after a goal switch", () => {
+  it("reads no weeks before it: unclear until three weeks after", () => {
+    // Five weeks of losing, now read by a gain goal.
+    const cut = trend(-0.4);
+    expect(bodyVerdict({ ...gain, trend: cut, girths: [], lifts: [] }).kind).toBe("not_gaining");
+    const since = (days: number) =>
+      bodyVerdict({ ...gain, trend: cut, girths: [], lifts: [], since: addDays(TODAY, -days) });
+    expect(since(20)).toMatchObject({ kind: "unclear", weightChange: null });
+    // Day 21: the change since the switch only.
+    expect(since(21).weightChange).toBe(-1.2);
+  });
+
+  it("compares lifts only from it on", () => {
+    const squat = lift("Squat", 80, 84);
+    const v = (since?: string) =>
+      bodyVerdict({ ...gain, trend: trend(0.15), girths: [], lifts: [squat], since });
+    expect(v().liftsUp).toEqual(["Squat"]);
+    expect(v(addDays(TODAY, -10)).liftsUp).toEqual([]);
+  });
+});
+
+it("reads no four-week change across a month without weigh-ins (scratchpad sim/gap.ts)", () => {
+  const before = Array.from({ length: 60 }, (_, i) => ({
+    day: addDays("2026-05-04", i),
+    kg: Math.round((80 - (0.5 / 7) * i) * 10) / 10,
+    status: "ok" as const,
+  }));
+  const back = { day: addDays("2026-05-04", 59 + 32), kg: 78, status: "ok" as const };
+  const t = weightTrend([...before, back]);
+  const lose = {
+    ...gain,
+    goal: "lose" as const,
+    ratePctPerWeek: 0.5,
+    weightKg: 77,
+    today: back.day,
+  };
+  expect(bodyVerdict({ ...lose, trend: t, girths: [], lifts: [] })).toMatchObject({
+    kind: "unclear",
+    weightChange: null,
+  });
 });

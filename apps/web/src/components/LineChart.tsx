@@ -60,12 +60,15 @@ export function niceTicks(lo: number, hi: number, minSpan: number): number[] {
   return out;
 }
 
-/** The line cut where a point says `restart` (a confirmed jump): each piece is drawn on its own. */
-function segments<T extends ChartPoint & { restart?: boolean }>(line: T[]): T[][] {
+/**
+ * The line cut where a point says `restart` (a confirmed jump) or `gap` (the first weigh-in after
+ * more than a week without one): each piece is drawn on its own.
+ */
+function segments<T extends ChartPoint & { restart?: boolean; gap?: boolean }>(line: T[]): T[][] {
   const out: T[][] = [];
   for (const p of line) {
     const last = out.at(-1);
-    if (!last || p.restart) out.push([p]);
+    if (!last || p.restart || p.gap) out.push([p]);
     else last.push(p);
   }
   return out;
@@ -73,10 +76,11 @@ function segments<T extends ChartPoint & { restart?: boolean }>(line: T[]): T[][
 
 /**
  * A small line chart in one activity colour: `line` as polylines (a new one at each `restart`,
- * whose first point is a ringed marker, the last one labelled `restartLabel`), `band` as one
+ * whose first point is a ringed marker, the last one labelled `restartLabel`, and at each `gap`,
+ * unmarked: nothing was measured between the two; a gap's lone point is a dot), `band` as one
  * shaded polygon, `dots` as circles (`muted` = a weigh-in left out). `yLabels` are [bottom, top]
- * in a gutter of their own, `xTicks` dates under the plot, both in the secondary text colour.
- * Null when there is nothing to draw.
+ * in a gutter of their own, `xTicks` dates under the plot, both in the secondary text colour. Null
+ * when there is nothing to draw.
  */
 export function LineChart({
   label,
@@ -91,7 +95,7 @@ export function LineChart({
   tone = "weight",
 }: {
   label: string;
-  line: Array<ChartPoint & { restart?: boolean }>;
+  line: Array<ChartPoint & { restart?: boolean; gap?: boolean }>;
   restartLabel?: string | false | undefined;
   dots?: Array<ChartPoint & { muted?: boolean }>;
   band?: Array<{ x: number; low: number; high: number }>;
@@ -174,17 +178,25 @@ export function LineChart({
       {band.length > 0 && (
         <polygon points={at(bandPoints)} fill="currentColor" fillOpacity={0.15} stroke="none" />
       )}
-      {segments(line).map((piece) => (
-        <polyline
-          key={piece[0]?.x}
-          points={at(piece)}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      ))}
+      {segments(line).map((piece) => {
+        const [first] = piece;
+        // A lone point after a gap is no line at all: a dot keeps it on the chart.
+        if (first?.gap && piece.length === 1) {
+          const [cx, cy] = xy(first);
+          return <circle key={first.x} cx={cx} cy={cy} r={2.5} fill="currentColor" />;
+        }
+        return (
+          <polyline
+            key={first?.x}
+            points={at(piece)}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        );
+      })}
       {dots.map((d) => {
         const [cx, cy] = at([d]).split(",");
         return (
