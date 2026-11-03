@@ -32,7 +32,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, EyeIcon, EyeOffIcon } from "../components/icons.tsx";
-import { LineChart } from "../components/LineChart.tsx";
+import { LineChart, segments } from "../components/LineChart.tsx";
 import { ModalSheet, SheetTitle } from "../components/ModalSheet.tsx";
 import { savedLine } from "../components/NextSessionCard.tsx";
 import { hoursVi } from "../components/SleepSheet.tsx";
@@ -355,7 +355,7 @@ function WeightBody({ data }: { data: ProgressView }) {
         <LineChart
           label={t("Biểu đồ cân nặng 12 tuần")}
           tone="weight"
-          line={trend.map((t) => ({ x: x(t.day), y: t.kg, restart: t.restart }))}
+          line={trend.map((t) => ({ x: x(t.day), y: t.kg, restart: t.restart, gap: t.gap }))}
           restartLabel={restart && t("Tính lại từ {kg} kg", { kg: kg(restart.kg) })}
           dots={weighIns.map((w) => ({ x: x(w.day), y: w.kg, muted: w.status === "excluded" }))}
           band={band}
@@ -510,6 +510,7 @@ function BmiChart({ data }: { data: ProgressView }) {
   const stretch = (from ? trend.filter((t) => t.day >= from) : trend).map((t) => ({
     day: t.day,
     bmi: bmi(t.kg, body.heightCm),
+    gap: t.gap,
   }));
   const first = stretch[0];
   const last = stretch.at(-1);
@@ -618,14 +619,29 @@ function BmiChart({ data }: { data: ProgressView }) {
             </text>
           </g>
         ))}
-        <polyline
-          points={stretch.map((p) => `${r1(sx(p.day))},${r1(sy(p.bmi))}`).join(" ")}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        {/* As the weight chart: cut at a gap, where nothing was weighed; a lone point is a dot. */}
+        {segments(stretch.map((p) => ({ x: r1(sx(p.day)), y: r1(sy(p.bmi)), gap: p.gap }))).map(
+          (piece) =>
+            piece.length === 1 ? (
+              <circle
+                key={piece[0]?.x}
+                cx={piece[0]?.x}
+                cy={piece[0]?.y}
+                r={2.5}
+                fill="currentColor"
+              />
+            ) : (
+              <polyline
+                key={piece[0]?.x}
+                points={piece.map((p) => `${p.x},${p.y}`).join(" ")}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            ),
+        )}
         <circle
           cx={cx}
           cy={cy}

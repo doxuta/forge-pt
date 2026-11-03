@@ -64,7 +64,9 @@ export function niceTicks(lo: number, hi: number, minSpan: number): number[] {
  * The line cut where a point says `restart` (a confirmed jump) or `gap` (the first weigh-in after
  * more than a week without one): each piece is drawn on its own.
  */
-function segments<T extends ChartPoint & { restart?: boolean; gap?: boolean }>(line: T[]): T[][] {
+export function segments<T extends ChartPoint & { restart?: boolean; gap?: boolean }>(
+  line: T[],
+): T[][] {
   const out: T[][] = [];
   for (const p of line) {
     const last = out.at(-1);

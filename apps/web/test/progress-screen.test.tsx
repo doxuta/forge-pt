@@ -259,6 +259,24 @@ it("starts the chart where a confirmed jump restarts the average", async () => {
   expect(within(chart).getByText("Tính lại từ 56 kg")).toBeInTheDocument();
 });
 
+it("cuts the weight and the BMI line at a gap in weigh-ins, with no restart marker", async () => {
+  // Three mornings, then three weeks without the scale: the first point after it says gap.
+  const trend = [
+    { day: "2026-10-03", kg: 70 },
+    { day: "2026-10-04", kg: 69.9 },
+    { day: "2026-10-05", kg: 69.8 },
+    { day: "2026-10-27", kg: 69.5, gap: true as const },
+    { day: "2026-10-28", kg: 69.4 },
+  ];
+  openProgress({ ...FULL, trend, projection: null });
+  const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
+  // Lines, not circles: the weigh-in dots are circles too.
+  expect(chart.querySelectorAll("polyline")).toHaveLength(2);
+  expect(chart.querySelector("[data-restart]")).toBeNull();
+  const body = screen.getByRole("region", { name: "Chỉ số cơ thể" });
+  expect(body.querySelectorAll("polyline")).toHaveLength(2);
+});
+
 it("cuts the weight line at a gap in weigh-ins, with no restart marker", () => {
   // Three days, then a month without the scale: the first point after it says gap.
   const draw = (line: Array<{ x: number; y: number; gap?: boolean }>) =>
