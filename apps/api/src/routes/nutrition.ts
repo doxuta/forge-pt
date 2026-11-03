@@ -74,7 +74,7 @@ export const flagBody = z.object({
     }, "Ngày không hợp lệ")
     .optional(),
 });
-export const FLAG_DAY_MESSAGE = "Chỉ đánh dấu được hôm nay hoặc 6 ngày trước";
+export const FLAG_DAY_MESSAGE = "Chỉ đánh dấu được hôm nay hoặc tối đa 6 ngày trước";
 /** A day mark goes on today or one of the 6 days before. */
 export const flagDayOk = (day: string, today: string) => day <= today && day >= addDays(today, -6);
 const waistBody = z.object({

@@ -8,11 +8,11 @@ type MessageKey = "weigh_in" | "weekly/plain" | "weekly/weigh_first" | `training
 const MESSAGES: Record<MessageKey, Message> = {
   weigh_in: { body: "Cân sáng nay nhé: sau khi đi vệ sinh, trước khi ăn.", path: "/" },
   "weekly/plain": {
-    body: "Calo tuần mới đã có: mở tab Tuần để xem và trả lời một câu hỏi.",
+    body: "Đã có calo tuần mới. Mở tab Tuần để xem và trả lời một câu hỏi.",
     path: "/tuan-nay",
   },
   "weekly/weigh_first": { body: "Cân sáng nay rồi xem calo tuần mới nhé.", path: "/" },
-  "training/none": { body: "Hôm nay là ngày tập. Buổi tiếp theo đã sẵn sàng.", path: "/" },
+  "training/none": { body: "Hôm nay là ngày tập. Buổi tập đã sẵn sàng.", path: "/" },
   "training/once": {
     body: "Hôm nay là ngày tập. Quay lại nhịp thôi, buổi ngắn 25 phút cũng được tính.",
     path: "/",

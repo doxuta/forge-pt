@@ -22,7 +22,7 @@ export async function readBody<T extends z.ZodType>(
   if (!raw) return { ok: false, response: c.json({ error: "invalid_body" }, 400) };
   const parsed = schema.safeParse(raw.value, { error: vi });
   if (!parsed.success) {
-    const message = parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ";
+    const message = parsed.error.issues[0]?.message ?? "Thông tin chưa hợp lệ";
     return { ok: false, response: c.json({ error: "invalid", message }, 422) };
   }
   return { ok: true, data: parsed.data };

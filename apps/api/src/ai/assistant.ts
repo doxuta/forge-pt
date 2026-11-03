@@ -1,8 +1,9 @@
-import { exerciseById, rangeText, SITE_SHORT_VI } from "@forge/content";
+import { exerciseById, rangeText, SITE_EXAMPLE, SITE_SHORT_VI } from "@forge/content";
 import { foodById } from "@forge/content/foods";
 import { profiles } from "@forge/db";
 import {
   type AssistantAction,
+  type AssistantLang,
   type AssistantReply,
   type AssistantSession,
   type AssistantTurn,
@@ -12,6 +13,7 @@ import {
   ddmm,
   type FoodParse,
   formatNumberVi,
+  GIRTH,
   JARGON,
   JARGON_PATTERN,
   localDate,
@@ -58,7 +60,78 @@ export const ASSISTANT = {
 } as const;
 
 export const AI_FAILED = "Không gửi được cho AI, thử lại hoặc ghi bằng nút +.";
-const NOT_UNDERSTOOD = "Mình chưa hiểu ý bạn. Bạn nói lại rõ hơn giúp mình nhé.";
+const NOT_UNDERSTOOD = "Mình chưa hiểu ý bạn, nói rõ hơn giúp mình nhé.";
+const WITHOUT_AI = "AI đang bận nên Forge tự đọc câu của bạn. Kiểm tra lại trước khi bấm Áp dụng.";
+
+type Vars = Record<string, string | number>;
+
+/**
+ * Forge's own lines in the chat in English, keyed by the Vietnamese as the web's t() does: the
+ * fixed replies and every reason an action is left out, the endpoints' messages included. A line
+ * missing here stays Vietnamese (the English test catches one).
+ */
+const EN: Record<string, string> = {
+  [AI_FAILED]: "Couldn't reach the AI. Try again, or log it with the + button.",
+  [NOT_UNDERSTOOD]: "I didn't quite get that. Could you say it another way?",
+  [WITHOUT_AI]: "The AI is busy, so Forge read your message itself. Check it before you tap Apply.",
+  "Bấm Áp dụng để lưu.": "Tap Apply to save.",
+  "Mình chưa ghi được: {why}": "Couldn't log that: {why}",
+  "Phần chưa ghi được: {why}": "Not logged: {why}",
+  "Một bữa ăn không có tên món.": "A meal has no dish name.",
+  "Giờ ăn {at} chưa tới hoặc sai dạng giờ.":
+    "Meal time {at} is in the future or isn't a valid time.",
+  "Forge chỉ đo các vòng: {sites}.": "Forge only measures: {sites}.",
+  "Buổi thể thao cần có môn và số phút từ 1 đến 600.":
+    "A sport session needs a sport and 1–600 minutes.",
+  "Mức nặng của buổi thể thao phải từ 1 đến 10.": "Effort must be 1–10.",
+  "Giờ kết thúc buổi thể thao không được ở tương lai.": "A sport session can't end in the future.",
+  "Chưa có buổi đang tập nên chưa ghi được hiệp.":
+    "There's no workout in progress, so sets can't be logged.",
+  "Bài này không có trong buổi đang tập.": "That exercise isn't in this workout.",
+  "Số ký hoặc số lần của hiệp chưa đúng.": "The set's weight or reps don't look right.",
+  "Không tìm thấy món nào trong “{text}”, ghi bằng nút + nhé.":
+    "Couldn't find a dish in “{text}”. Log it with the + button.",
+  "Có một đề xuất mình không đọc được.": "One suggestion couldn't be read.",
+  // The endpoints' messages (routes/nutrition.ts), when an action breaks their bounds.
+  "Cân nặng phải từ 30 đến 250 kg": "Weight must be 30–250 kg",
+  "Nhập giờ dạng 23:30": "Enter a time like 23:30",
+  "Giấc ngủ phải dài từ 30 phút đến 18 tiếng": "Sleep must be between 30 minutes and 18 hours",
+  "Số bước phải từ 0 đến 100.000": "Steps must be 0–100,000",
+  // The day sheet's labels (web i18n/en/sheets.ts).
+  "Chọn ốm, đi xa hoặc nghỉ vì việc khác": "Choose Sick, Away or Off for another reason",
+  "Ngày không hợp lệ": "That date isn't valid",
+  [FLAG_DAY_MESSAGE]: "You can mark today or up to 6 days back",
+};
+
+/** One of Forge's own lines in the chat's language, {placeholders} filled. */
+function say(lang: AssistantLang, vi: string, vars: Vars = {}): string {
+  const line = lang === "en" ? (EN[vi] ?? vi) : vi;
+  return line.replace(/\{(\w+)\}/g, (all, k: string) => (k in vars ? String(vars[k]) : all));
+}
+
+/** Tape sites in English, for the measure lines (the web names them from its own catalog). */
+const SITE_EN: Record<Site, string> = {
+  chest: "chest",
+  waist: "waist",
+  hip: "hips",
+  arm: "upper arm",
+  forearm: "forearm",
+  wrist: "wrist",
+  neck: "neck",
+  thigh: "thigh",
+  calf: "calf",
+  ankle: "ankle",
+};
+const siteName = (lang: AssistantLang, s: Site) =>
+  lang === "en" ? SITE_EN[s] : SITE_SHORT_VI[s].toLowerCase();
+/** The measure screen's range line (rangeText), or its English. */
+function rangeLine(lang: AssistantLang, s: Site): string {
+  if (lang !== "en") return rangeText(s);
+  const { minCm, maxCm } = GIRTH[s];
+  const name = SITE_EN[s].charAt(0).toUpperCase() + SITE_EN[s].slice(1);
+  return `${name} must be ${minCm}–${maxCm} cm, e.g. ${SITE_EXAMPLE[s]}.`;
+}
+
 /** A minute of clock slack: "ăn lúc 12:00" said at 11:59:30 is not the future. */
 const FUTURE_SLACK_MS = 60_000;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -287,9 +360,18 @@ const RULES = [
   "- steps: số bước trung bình mỗi ngày của tuần qua, số nguyên.",
   `- measure: số đo vòng bằng thước dây, entries là danh sách {site, cm}; site là một trong: ${SITE_LIST}.`,
   "- sport: buổi thể thao. kind là football (đá bóng, đá banh), badminton (cầu lông), run (chạy bộ) hoặc other; durationMin là số phút; effort là mức nặng 1–10 nếu người dùng nói, không nói thì null; endedAt là giờ kết thúc hôm nay dạng HH:MM nếu người dùng nói, không thì null.",
-  "- day_flag: đánh dấu ngày. kind là sick (ốm), travel (đi xa), other (nghỉ vì việc khác) hoặc null để bỏ đánh dấu; day dạng YYYY-MM-DD, hôm nay hoặc 6 ngày trước.",
+  "- day_flag: đánh dấu ngày. kind là sick (ốm), travel (đi xa), other (nghỉ vì việc khác) hoặc null để bỏ đánh dấu; day dạng YYYY-MM-DD, hôm nay hoặc tối đa 6 ngày trước.",
   "- set: một hiệp của buổi đang tập. Chỉ khi có Buổi đang tập; exerciseId lấy đúng id trong danh sách đó. loadKg là số ký của tạ (null nếu bài không mang tạ), reps là số lần, repsLeft là số lần còn làm thêm được nếu người dùng nói (“còn 2”), không nói thì null.",
   "- start_session: khi người dùng muốn ghi hiệp mà không có buổi đang tập; reply bảo họ mở buổi tập. Không có trường nào khác.",
+].join("\n");
+
+/** The app in English: the same rules and data, the reply in English. */
+const IN_ENGLISH = [
+  "LANGUAGE: the user has Forge set to English. Write `reply` in English only, even though the rules above and the data below are in Vietnamese: plain, friendly, short sentences, as a coach would talk.",
+  "Translate what you quote from the data; a dish or exercise with no common English name keeps its Vietnamese name. Write numbers the English way (55.4 kg, 7,500 steps).",
+  "The save button is called Apply: with actions, say what will be logged and to tap Apply to save; never say anything is saved or logged.",
+  `Never use the words ${JARGON.filter((w) => /^[A-Za-z0-9]+$/.test(w)).join(", ")}; say “set” and “reps left”.`,
+  "The `text` of a food action stays in the user's own words.",
 ].join("\n");
 
 const str = { type: "string" };
@@ -401,32 +483,36 @@ const firstIssue = (r: { error?: z.ZodError }) => r.error?.issues[0]?.message ??
 const isSite = (s: string): s is Site => (SITES as readonly string[]).includes(s);
 
 /** One action against the bounds of the endpoint or op it maps to; a reason when it fails. */
-function checkAction(a: Raw, now: Date, session: AssistantSession | undefined): Checked {
+function checkAction(
+  a: Raw,
+  now: Date,
+  session: AssistantSession | undefined,
+  lang: AssistantLang,
+): Checked {
   const today = localDate(now);
   const future = (hhmm: string) => atTime(today, hhmm).getTime() > now.getTime() + FUTURE_SLACK_MS;
+  const drop = (vi: string, vars?: Vars) => ({ drop: say(lang, vi, vars) });
+  /** The endpoint's own message, as its 422 would say it. */
+  const issue = (r: { error?: z.ZodError }) => ({ drop: `${say(lang, firstIssue(r))}.` });
   switch (a.type) {
     case "food": {
       const text = foodParseBody.shape.text.safeParse(a.text);
-      if (!text.success) return { drop: "Một bữa ăn không có tên món." };
+      if (!text.success) return drop("Một bữa ăn không có tên món.");
       if (!HHMM.test(a.at) || future(a.at))
-        return { drop: `Giờ ăn ${a.at} chưa tới hoặc không đúng dạng giờ.` };
+        return drop("Giờ ăn {at} chưa tới hoặc sai dạng giờ.", { at: a.at });
       return { food: { text: text.data, at: a.at } };
     }
     case "weigh_in": {
       const r = weighInBody.safeParse({ kg: a.kg });
-      return r.success
-        ? { ok: { type: "weigh_in", kg: r.data.kg } }
-        : { drop: `${firstIssue(r)}.` };
+      return r.success ? { ok: { type: "weigh_in", kg: r.data.kg } } : issue(r);
     }
     case "sleep": {
       const r = sleepBody.safeParse({ bedTime: a.bedTime, wakeTime: a.wakeTime });
-      return r.success ? { ok: { type: "sleep", ...r.data } } : { drop: `${firstIssue(r)}.` };
+      return r.success ? { ok: { type: "sleep", ...r.data } } : issue(r);
     }
     case "steps": {
       const r = stepsBody.safeParse({ steps: a.steps });
-      return r.success
-        ? { ok: { type: "steps", steps: r.data.steps } }
-        : { drop: `${firstIssue(r)}.` };
+      return r.success ? { ok: { type: "steps", steps: r.data.steps } } : issue(r);
     }
     case "measure": {
       const entries: Array<{ site: Site; cm: number }> = [];
@@ -434,14 +520,16 @@ function checkAction(a: Raw, now: Date, session: AssistantSession | undefined): 
       for (const e of a.entries) {
         if (!isSite(e.site)) {
           drops.push(
-            `Forge chỉ đo các vòng: ${SITES.map((x) => SITE_SHORT_VI[x].toLowerCase()).join(", ")}.`,
+            say(lang, "Forge chỉ đo các vòng: {sites}.", {
+              sites: SITES.map((x) => siteName(lang, x)).join(", "),
+            }),
           );
           continue;
         }
         if (entries.some((x) => x.site === e.site)) continue;
         const r = measureEntry.safeParse({ site: e.site, readings: [e.cm] });
         if (r.success) entries.push({ site: e.site, cm: e.cm });
-        else drops.push(rangeText(e.site));
+        else drops.push(rangeLine(lang, e.site));
       }
       // ponytail: a measure card with some sites kept says nothing of the dropped ones but the
       // reply's line; one action per card keeps the cards simple.
@@ -451,31 +539,31 @@ function checkAction(a: Raw, now: Date, session: AssistantSession | undefined): 
     }
     case "sport": {
       const r = sportLogShape.pick({ kind: true, durationMin: true }).safeParse(a);
-      if (!r.success) return { drop: "Buổi thể thao cần loại và số phút từ 1 đến 600." };
+      if (!r.success) return drop("Buổi thể thao cần có môn và số phút từ 1 đến 600.");
       const effort = a.effort ?? null;
       if (effort !== null && !sportLogShape.shape.srpe.safeParse(effort).success)
-        return { drop: "Mức nặng của buổi thể thao là từ 1 đến 10." };
+        return drop("Mức nặng của buổi thể thao phải từ 1 đến 10.");
       const endedAt = a.endedAt ?? null;
       if (endedAt !== null && (!HHMM.test(endedAt) || future(endedAt)))
-        return { drop: "Giờ kết thúc buổi thể thao không được ở tương lai." };
+        return drop("Giờ kết thúc buổi thể thao không được ở tương lai.");
       return { ok: { type: "sport", ...r.data, srpe: effort, endedAt } };
     }
     case "day_flag": {
       const r = flagBody.safeParse({ kind: a.kind, day: a.day ?? today });
-      if (!r.success) return { drop: `${firstIssue(r)}.` };
+      if (!r.success) return issue(r);
       const day = r.data.day ?? today;
-      if (!flagDayOk(day, today)) return { drop: `${FLAG_DAY_MESSAGE}.` };
+      if (!flagDayOk(day, today)) return { drop: `${say(lang, FLAG_DAY_MESSAGE)}.` };
       return { ok: { type: "day_flag", kind: r.data.kind, day } };
     }
     case "set": {
-      if (!session) return { drop: "Chưa có buổi đang tập nên chưa ghi được hiệp." };
+      if (!session) return drop("Chưa có buổi đang tập nên chưa ghi được hiệp.");
       if (!session.exercises.some((e) => e.exerciseId === a.exerciseId))
-        return { drop: "Bài này không có trong buổi đang tập." };
+        return drop("Bài này không có trong buổi đang tập.");
       const load = setLogShape.shape.loadKg.safeParse(a.loadKg);
       const reps = setLogShape.shape.reps.min(1).safeParse(a.reps);
       const rir = setLogShape.shape.rir.safeParse(a.repsLeft ?? null);
       if (!load.success || !reps.success || !rir.success)
-        return { drop: "Số ký hoặc số lần của hiệp không hợp lệ." };
+        return drop("Số ký hoặc số lần của hiệp chưa đúng.");
       return {
         ok: {
           type: "set",
@@ -545,14 +633,29 @@ function parseReply(reply: string): z.infer<typeof replyShape> | null {
   }
 }
 
-const REPAIR: ChatMessage = {
+const REPAIR = `Câu trả lời trên chưa dùng được. Hãy trả lại đúng một object JSON {"reply": "...", "actions": [...]} theo schema, không thêm chữ nào khác, và reply không dùng các từ: ${JARGON.join(", ")}.`;
+/** The repair turn; in English it repeats the language, or the retry may drift back to Vietnamese. */
+const repair = (lang: AssistantLang): ChatMessage => ({
   role: "user",
-  content: `Câu trả lời trên chưa dùng được. Hãy trả lại đúng một object JSON {"reply": "...", "actions": [...]} theo schema, không thêm chữ nào khác, và reply không dùng các từ: ${JARGON.join(", ")}.`,
-};
+  content: lang === "en" ? `${REPAIR} Write \`reply\` in English.` : REPAIR,
+});
 
-/** "cân 55,4", "cân nặng 55.4 kg": the weight in a sentence, or null. */
-const WEIGHT =
-  /c[aâ]n(?:\s*n[aặ]ng)?\s*(?:l[aà]\s*)?(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:kg|k[ýy]|k[íi]|$|\s)/i;
+/** The number, unless a food unit follows ("cân 200g thịt" weighs out meat), then kg or a break. */
+const KG = String.raw`(\d{2,3}(?:[.,]\d{1,2})?)(?!\s*(?:g|gr|gam|grams?|kcal|cal|calo|ml)(?![\p{L}\d]))\s*(?:kg|k[ýy]|k[íi]|$|\s)`;
+/**
+ * The weight in a sentence: "cân 55,4", "can nang 55.4 kg", "weighed 55.4 kg". Unaccented "can"
+ * is Vietnamese typing, so only the Vietnamese chat reads it; in English it is the verb.
+ */
+const WEIGHT: Record<AssistantLang, RegExp> = {
+  vi: new RegExp(
+    String.raw`\b(?:c[aâ]n(?:\s*n[aặ]ng)?|weigh(?:t|ed)?)\s*(?:(?:l[aà]|is)\s*)?${KG}`,
+    "iu",
+  ),
+  en: new RegExp(
+    String.raw`\b(?:weigh(?:t|s|ed)?|cân(?:\s*nặng)?)\b\s*(?:(?:is|was)\s*)?${KG}`,
+    "iu",
+  ),
+};
 
 /**
  * Without AI (the router down, out of quota, out of time): the plainest reading of the last
@@ -565,25 +668,25 @@ async function withoutAi(
   text: string,
   now: Date,
   session: AssistantSession | undefined,
+  lang: AssistantLang,
 ): Promise<AssistantReply> {
-  const note = "AI đang bận nên Forge tự đọc câu của bạn. Kiểm tra lại trước khi bấm Áp dụng.";
-  const kg = WEIGHT.exec(text)?.[1];
+  const note = say(lang, WITHOUT_AI);
+  const kg = WEIGHT[lang].exec(text)?.[1];
   if (kg) {
     const c = checkAction(
       { type: "weigh_in", kg: Number(kg.replace(",", ".")) } as Raw,
       now,
       session,
+      lang,
     );
     if ("ok" in c) return { reply: note, actions: [c.ok] };
     // A weight out of range is still a weight: never read it as a dish ("cân" ~ "canh").
-    return {
-      reply: `Mình chưa ghi được: ${"drop" in c && c.drop ? c.drop : AI_FAILED}`,
-      actions: [],
-    };
+    const why = "drop" in c && c.drop ? c.drop : say(lang, AI_FAILED);
+    return { reply: say(lang, "Mình chưa ghi được: {why}", { why }), actions: [] };
   }
   const parse = await parseFood(deps, userId, text.slice(0, 200), { budgetMs: 0 });
   const lines = linesOf(parse);
-  if (lines.length === 0) return { reply: AI_FAILED, actions: [] };
+  if (lines.length === 0) return { reply: say(lang, AI_FAILED), actions: [] };
   const at = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Ho_Chi_Minh",
     hour: "2-digit",
@@ -603,8 +706,9 @@ export async function askAssistant(
   userId: string,
   turns: AssistantTurn[],
   session: AssistantSession | undefined,
-  opts: { budgetMs?: number } = {},
+  opts: { budgetMs?: number; lang?: AssistantLang } = {},
 ): Promise<AssistantReply> {
+  const lang = opts.lang ?? "vi";
   const started = Date.now();
   const budget = opts.budgetMs ?? ASSISTANT.budgetMs;
   const deadline = started + budget;
@@ -612,7 +716,10 @@ export async function askAssistant(
   const now = deps.now();
   const context = await contextOf(deps.db, userId, now, session);
   let messages: ChatMessage[] = [
-    { role: "system", content: `${RULES}\n\nDữ liệu:\n${context}` },
+    {
+      role: "system",
+      content: `${RULES}${lang === "en" ? `\n\n${IN_ENGLISH}` : ""}\n\nDữ liệu:\n${context}`,
+    },
     ...turns.map((t): ChatMessage => ({ role: t.role, content: t.text })),
   ];
   let answer: z.infer<typeof replyShape> | null = null;
@@ -632,20 +739,20 @@ export async function askAssistant(
     } catch (err) {
       // AI resting (Mac asleep, router down, out of time) is expected; anything else is a bug.
       if (!(err instanceof AiUnavailableError)) console.error("assistant failed", err);
-      return withoutAi(deps, userId, turns.at(-1)?.text ?? "", now, session);
+      return withoutAi(deps, userId, turns.at(-1)?.text ?? "", now, session, lang);
     }
     answer = parseReply(reply);
-    if (!answer) messages = [...messages, { role: "assistant", content: reply }, REPAIR];
+    if (!answer) messages = [...messages, { role: "assistant", content: reply }, repair(lang)];
   }
-  if (!answer) return withoutAi(deps, userId, turns.at(-1)?.text ?? "", now, session);
+  if (!answer) return withoutAi(deps, userId, turns.at(-1)?.text ?? "", now, session, lang);
 
   const drops: string[] = [];
   const checked: Checked[] = [];
   for (const item of answer.actions.slice(0, ASSISTANT.maxActions)) {
     const a = raw.safeParse(item);
     const c: Checked = a.success
-      ? checkAction(a.data, now, session)
-      : { drop: "Một đề xuất không đọc được." };
+      ? checkAction(a.data, now, session, lang)
+      : { drop: say(lang, "Có một đề xuất mình không đọc được.") };
     checked.push(c);
     if ("drop" in c && c.drop) drops.push(c.drop);
     if ("ok" in c && c.also) drops.push(...c.also);
@@ -668,7 +775,11 @@ export async function askAssistant(
       });
       const lines = linesOf(parse);
       if (lines.length === 0) {
-        drops.push(`Không tìm thấy món nào trong “${c.food.text}”, hãy ghi bằng nút +.`);
+        drops.push(
+          say(lang, "Không tìm thấy món nào trong “{text}”, ghi bằng nút + nhé.", {
+            text: c.food.text,
+          }),
+        );
         return null;
       }
       return { type: "food", ...c.food, lines, guessed: parse.source === "search" };
@@ -676,10 +787,11 @@ export async function askAssistant(
   );
   const kept = actions.filter((a): a is AssistantAction => a !== null);
   // Proposed but none usable: the model's words ("Đã ghi.") would claim what nothing did.
+  const why = [...new Set(drops)].join(" ");
   if (answer.actions.length > 0 && kept.length === 0 && drops.length > 0)
-    return { reply: `Mình chưa ghi được: ${[...new Set(drops)].join(" ")}`, actions: [] };
+    return { reply: say(lang, "Mình chưa ghi được: {why}", { why }), actions: [] };
   let reply = answer.reply.normalize("NFC").trim().slice(0, ASSISTANT.maxReplyChars);
-  if (!reply) reply = kept.length > 0 ? "Bấm Áp dụng để lưu." : NOT_UNDERSTOOD;
-  if (drops.length > 0) reply += `\n\nChưa đề xuất được: ${[...new Set(drops)].join(" ")}`;
+  if (!reply) reply = say(lang, kept.length > 0 ? "Bấm Áp dụng để lưu." : NOT_UNDERSTOOD);
+  if (drops.length > 0) reply += `\n\n${say(lang, "Phần chưa ghi được: {why}", { why })}`;
   return { reply, actions: kept };
 }

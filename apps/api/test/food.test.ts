@@ -320,7 +320,7 @@ describe("POST /api/food/parse", () => {
       const res = await u.post("/api/food/parse", body);
       expect(res.status).toBe(422);
       expect(((await res.json()) as { message: string }).message).toBe(
-        "Hãy gõ món đã ăn, tối đa 200 ký tự",
+        "Gõ món đã ăn, tối đa 200 ký tự",
       );
     }
     expect(chat).not.toHaveBeenCalled();

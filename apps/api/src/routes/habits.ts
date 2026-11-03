@@ -10,7 +10,7 @@ import { readBody } from "../http/body.ts";
 export type IfThen = { ifText: string; thenText: string };
 type Plans = { action: IfThen | null; coping: IfThen | null };
 
-const LENGTH = "Mỗi vế dài 1–120 ký tự";
+const LENGTH = "Mỗi ô dài 1–120 ký tự";
 
 /**
  * Trims, drops a leading "nếu"/"thì" (the UI already prints them) and trailing full stops. NFC

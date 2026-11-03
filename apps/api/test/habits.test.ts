@@ -140,7 +140,7 @@ describe("/api/plans", () => {
     });
     expect(stripped.json.action).toEqual({ ifText: "tan làm muộn", thenText: "tập 25 phút" });
 
-    const invalid = { error: "invalid", message: "Mỗi vế dài 1–120 ký tự" };
+    const invalid = { error: "invalid", message: "Mỗi ô dài 1–120 ký tự" };
     for (const thenText of ["", "thì .", "x".repeat(121)]) {
       const bad = await put({ action: { ifText: "tan làm", thenText }, coping: null });
       expect(bad.status).toBe(422);

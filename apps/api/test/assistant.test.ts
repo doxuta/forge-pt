@@ -37,10 +37,11 @@ async function setup() {
       const r = script(messages);
       return typeof r === "string" ? r : JSON.stringify(r);
     });
-  const ask = async (text: string, activeSession?: AssistantSession) => {
+  const ask = async (text: string, activeSession?: AssistantSession, lang?: string) => {
     const res = await u.post("/api/assistant", {
       messages: [{ role: "user", text }],
       ...(activeSession && { activeSession }),
+      ...(lang && { lang }),
     });
     return { status: res.status, body: (await res.json()) as AssistantReply };
   };
@@ -91,7 +92,7 @@ describe("POST /api/assistant", () => {
     ]);
     expect(body.reply).toContain("Giấc ngủ phải dài từ 30 phút đến 18 tiếng");
     expect(body.reply).toContain("Số bước phải từ 0 đến 100.000");
-    expect(body.reply).toContain("Chỉ đánh dấu được hôm nay hoặc 6 ngày trước");
+    expect(body.reply).toContain("Chỉ đánh dấu được hôm nay hoặc tối đa 6 ngày trước");
   });
 
   it("keeps the measured sites in range and names the rest", async () => {
@@ -246,6 +247,10 @@ describe("POST /api/assistant", () => {
     const far = (await ask("cân 900")).body;
     expect(far.actions).toEqual([]);
     expect(far.reply).toMatch(/^Mình chưa ghi được: /);
+    // A number of grams is a portion being weighed out, not the owner's weight.
+    expect((await ask("cân 200g thịt bò")).body.actions).not.toContainEqual(
+      expect.objectContaining({ type: "weigh_in" }),
+    );
   });
 
   it("repairs a broken reply once, then gives up", async () => {
@@ -257,6 +262,7 @@ describe("POST /api/assistant", () => {
       );
     expect((await ask("8000 bước")).body.actions).toEqual([{ type: "steps", steps: 8000 }]);
     expect(chat).toHaveBeenCalledTimes(2);
+    expect((chat.mock.calls[1]![1] as ChatMessage[]).at(-1)!.content).not.toContain("English");
 
     chat.mockReset();
     chat.mockResolvedValue("Bạn cân 55 kg");
@@ -349,5 +355,165 @@ describe("POST /api/assistant", () => {
     // And what the next session holds, for "buổi tập hôm nay có gì?".
     expect(system).toMatch(/Buổi tập tới: .+, khoảng \d+ phút: .+ \d hiệp × \d+–\d+ lần/);
     expect(env.clock.now.toISOString()).toBe("2026-10-28T00:00:00.000Z");
+  });
+});
+
+describe("POST /api/assistant in English", () => {
+  /** Any Vietnamese letter with a mark: none may be left in Forge's own words. */
+  const VIETNAMESE = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+  const systemOf = (chat: Awaited<ReturnType<typeof setup>>["chat"]) =>
+    (chat.mock.calls[0]![1] as ChatMessage[])[0]!.content as string;
+
+  it("tells the model to reply in English, and only when asked", async () => {
+    const { chat, fake, ask } = await setup();
+    fake(answer([], "You have had nothing yet today."));
+    const { status, body } = await ask("what did I eat today?", undefined, "en");
+    expect(status).toBe(200);
+    expect(body).toEqual({ reply: "You have had nothing yet today.", actions: [] });
+    expect(systemOf(chat)).toContain("Write `reply` in English only");
+    chat.mockClear();
+    await ask("hôm nay tôi ăn gì rồi?", undefined, "vi");
+    expect(systemOf(chat)).not.toContain("English");
+  });
+
+  it("gives every reason an action is left out in English", async () => {
+    const { fake, ask } = await setup();
+    // Two turns of at most 8 proposals each, none usable.
+    const batches = [
+      [
+        { type: "weigh_in", kg: 900 },
+        { type: "sleep", bedTime: "23:45", wakeTime: "23:50" },
+        { type: "sleep", bedTime: "11pm", wakeTime: "06:30" },
+        { type: "steps", steps: 7500.5 },
+        { type: "day_flag", kind: "party", day: TODAY },
+        { type: "day_flag", kind: "travel", day: "2026-10-01" },
+        { type: "day_flag", kind: "sick", day: "2026-10-32" },
+        { type: "measure", entries: [{ site: "nose", cm: 5 }] },
+      ],
+      [
+        { type: "measure", entries: [{ site: "calf", cm: 300 }] },
+        { type: "sport", kind: "run", durationMin: 0, effort: 6, endedAt: null },
+        { type: "sport", kind: "run", durationMin: 30, effort: 11, endedAt: null },
+      ],
+    ];
+    let replies = "";
+    for (const batch of batches) {
+      fake(answer(batch, "Saved!"));
+      const { body } = await ask("…", undefined, "en");
+      expect(body.actions).toEqual([]);
+      // Nothing usable: Forge's line replaces the model's "Saved!".
+      expect(body.reply).toMatch(/^Couldn't log that: /);
+      replies += `${body.reply}\n`;
+    }
+    for (const line of [
+      "Weight must be 30–250 kg.",
+      "Sleep must be between 30 minutes and 18 hours.",
+      "Enter a time like 23:30.",
+      "Steps must be 0–100,000.",
+      "Choose Sick, Away or Off for another reason.",
+      "You can mark today or up to 6 days back.",
+      "That date isn't valid.",
+      "Forge only measures: chest, waist, hips,",
+      "Calf must be 20–80 cm, e.g. 37.",
+      "A sport session needs a sport and 1–600 minutes.",
+      "Effort must be 1–10.",
+    ])
+      expect(replies).toContain(line);
+    expect(replies).not.toMatch(VIETNAMESE);
+
+    fake(
+      answer(
+        [
+          { type: "steps", steps: 8000 },
+          { type: "sport", kind: "run", durationMin: 30, effort: 6, endedAt: "18:00" },
+          { type: "set", exerciseId: "squat", loadKg: 60, reps: 5, repsLeft: null },
+          { type: "set", exerciseId: "bench-press", loadKg: 40, reps: 0, repsLeft: null },
+          { type: "food", text: "pizza", at: "12:00" },
+          { type: "food", text: "pizza", at: "06:30" },
+          { type: "food", text: "", at: "06:30" },
+          { type: "nap", minutes: 20 },
+        ],
+        "",
+      ),
+    );
+    const some = (await ask("…", SESSION, "en")).body;
+    expect(some.actions).toEqual([{ type: "steps", steps: 8000 }]);
+    // No words from the model: Forge's own, then what was left out.
+    expect(some.reply).toMatch(/^Tap Apply to save\.\n\nNot logged: /);
+    for (const line of [
+      "A sport session can't end in the future.",
+      "That exercise isn't in this workout.",
+      "The set's weight or reps don't look right.",
+      "Meal time 12:00 is in the future or isn't a valid time.",
+      "Couldn't find a dish in “pizza”. Log it with the + button.",
+      "A meal has no dish name.",
+      "One suggestion couldn't be read.",
+    ])
+      expect(some.reply).toContain(line);
+    expect(some.reply).not.toMatch(VIETNAMESE);
+
+    fake(answer([{ type: "set", exerciseId: "squat", loadKg: 60, reps: 5, repsLeft: null }], ""));
+    const noSession = (await ask("squat 60 kg 5 reps", undefined, "en")).body;
+    expect(noSession.actions).toEqual([{ type: "start_session" }]);
+    expect(noSession.reply).toContain("There's no workout in progress, so sets can't be logged.");
+
+    fake(answer([], ""));
+    expect((await ask("hmm", undefined, "en")).body.reply).toBe(
+      "I didn't quite get that. Could you say it another way?",
+    );
+  });
+
+  it("answers in English without the AI too", async () => {
+    const { chat, ask } = await setup();
+    chat.mockRejectedValue(new AiUnavailableError("9router answered 429"));
+    expect((await ask("how much protein is left today", undefined, "en")).body).toEqual({
+      reply: "Couldn't reach the AI. Try again, or log it with the + button.",
+      actions: [],
+    });
+    const weight = (await ask("weighed 55.4 kg this morning", undefined, "en")).body;
+    expect(weight).toEqual({
+      reply: "The AI is busy, so Forge read your message itself. Check it before you tap Apply.",
+      actions: [{ type: "weigh_in", kg: 55.4 }],
+    });
+    expect((await ask("cân 900", undefined, "en")).body.reply).toBe(
+      "Couldn't log that: Weight must be 30–250 kg.",
+    );
+    // "Can" is the English verb and "100 g" a portion: neither is a weigh-in.
+    expect((await ask("Can 100 g rice fit today?", undefined, "en")).body).toEqual({
+      reply: "Couldn't reach the AI. Try again, or log it with the + button.",
+      actions: [],
+    });
+    for (const text of [
+      "How many calories can 100 g rice have",
+      "weighed 150 g chicken",
+      "scan 60 kg",
+    ])
+      expect((await ask(text, undefined, "en")).body.actions).not.toContainEqual(
+        expect.objectContaining({ type: "weigh_in" }),
+      );
+  });
+
+  it("asks for English again when it repairs a reply", async () => {
+    const { chat, ask } = await setup();
+    chat
+      .mockResolvedValueOnce("Sure, 8,000 steps.")
+      .mockResolvedValueOnce(
+        JSON.stringify({ reply: "Tap Apply to save.", actions: [{ type: "steps", steps: 8000 }] }),
+      );
+    const { body } = await ask("8000 steps today", undefined, "en");
+    expect(body).toEqual({
+      reply: "Tap Apply to save.",
+      actions: [{ type: "steps", steps: 8000 }],
+    });
+    expect(chat).toHaveBeenCalledTimes(2);
+    const turn = (chat.mock.calls[1]![1] as ChatMessage[]).at(-1)!;
+    expect(turn.role).toBe("user");
+    expect(turn.content).toContain("Write `reply` in English.");
+  });
+
+  it("refuses a language it does not speak", async () => {
+    const { chat, ask } = await setup();
+    expect((await ask("bonjour", undefined, "fr")).status).toBe(422);
+    expect(chat).not.toHaveBeenCalled();
   });
 });

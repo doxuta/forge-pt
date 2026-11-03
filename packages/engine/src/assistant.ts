@@ -43,9 +43,14 @@ export type AssistantSession = {
 
 export type AssistantTurn = { role: "user" | "assistant"; text: string };
 
+/** The language the app is in on the phone; the reply and the server's own lines follow it. */
+export type AssistantLang = "vi" | "en";
+
 export type AssistantRequest = {
   messages: AssistantTurn[];
   activeSession?: AssistantSession;
+  /** Vietnamese when left out. */
+  lang?: AssistantLang;
 };
 
 export type AssistantReply = { reply: string; actions: AssistantAction[] };

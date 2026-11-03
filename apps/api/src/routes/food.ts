@@ -21,7 +21,7 @@ import { readBody } from "../http/body.ts";
 // Logging and deleting go through POST /api/sync (food.log, food.delete); searching the store runs
 // on the device. These routes only read, plus the AI parse.
 
-const TEXT = "Hãy gõ món đã ăn, tối đa 200 ký tự";
+const TEXT = "Gõ món đã ăn, tối đa 200 ký tự";
 export const parseBody = z.object({
   text: z.string({ error: TEXT }).normalize("NFC").trim().min(1, TEXT).max(200, TEXT),
 });

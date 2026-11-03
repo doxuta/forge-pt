@@ -6,7 +6,7 @@ import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { readBody } from "../http/body.ts";
 
-const TEXT = "Hãy gõ câu hỏi, tối đa 1.000 ký tự";
+const TEXT = "Gõ câu hỏi, tối đa 1.000 ký tự";
 const turn = z.object({
   role: z.enum(["user", "assistant"]),
   text: z.string({ error: TEXT }).normalize("NFC").trim().min(1, TEXT).max(1000, TEXT),
@@ -40,6 +40,8 @@ const assistantBody = z.object({
         .max(30),
     })
     .optional(),
+  // The app's language on the phone: the reply and Forge's own lines follow it.
+  lang: z.enum(["vi", "en"]).optional(),
   // No clock from the phone: the server's decides what "today" and "not yet" are.
 });
 
@@ -53,8 +55,8 @@ export function assistantRoutes(deps: AppDeps) {
         return c.json({ error: "ai_off", message: "AI đang tắt cho tài khoản này." }, 403);
       const body = await readBody(c, assistantBody);
       if (!body.ok) return body.response;
-      const { messages, activeSession } = body.data;
-      return c.json(await askAssistant(deps, c.var.user.id, messages, activeSession));
+      const { messages, activeSession, lang } = body.data;
+      return c.json(await askAssistant(deps, c.var.user.id, messages, activeSession, { lang }));
     },
   );
 }

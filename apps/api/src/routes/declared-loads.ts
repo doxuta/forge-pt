@@ -12,16 +12,16 @@ const declaredLoadsBody = z.object({
     .array(
       z.object({
         exerciseId: z.string().refine((id) => exerciseById(id) !== undefined, {
-          error: "Bài tập không có trong danh mục",
+          error: "Bài tập không có trong danh sách",
         }),
         loadKg: z.number().gt(0, { error: "Mức tạ phải lớn hơn 0 kg" }).max(500, {
           error: "Mức tạ tối đa 500 kg",
         }),
-        reps: z.number().int().min(1).max(10, { error: "Số lần chỉ từ 1 đến 10" }),
+        reps: z.number().int().min(1).max(10, { error: "Số lần phải từ 1 đến 10" }),
       }),
     )
     .refine((items) => new Set(items.map((i) => i.exerciseId)).size === items.length, {
-      error: "Mỗi bài chỉ khai một lần",
+      error: "Mỗi bài chỉ nhập một lần",
     }),
 });
 
