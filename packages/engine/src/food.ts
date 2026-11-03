@@ -105,16 +105,25 @@ const UNITS = new Set([
   "con",
 ]);
 const LEADING_AMOUNT = /^(\d+(?:[.,]\d+)?|nua|mot)(?: (.*))?$/;
+// A weight anywhere in the text, millilitres for a drink: "200 g ức gà", "ức gà 200g". Not a clock
+// time: "12g30", nor an hour glued to its g ("sáng 7g ăn phở" is 7 giờ). ponytail: so a glued
+// weight of 24 g or less ("20g whey") stays one serving, as it always was; "20 g whey" reads.
+const GRAMS = /(?:^| )(?!(?:[01]?\d|2[0-4])g(?= |$))(\d+(?:[.,]\d+)?) ?(?:g|gr|gam|gram|ml)(?= |$)/;
 
 /**
  * Splits the leading amount off a typed dish: "2 trứng" → 2 + "trung", "1,5 tô phở" → 1.5 + "pho",
  * "nửa ổ bánh mì" → 0.5 + "banh mi". `rest` is normalized. The amount is 1 when there is none or
- * it is not usable (0 servings), else snapped like toQuantity.
+ * it is not usable (0 servings), else snapped like toQuantity. A weight typed with the dish comes
+ * out of `rest`, and as `grams` when no amount leads ("200 g ức gà" → 200 g of "uc ga"): the store
+ * turns it into servings. A typed count wins: "2 lon bia 330ml" is two cans.
  */
-export function splitQuantity(text: string): { quantity: number; rest: string } {
-  const norm = normalizeVi(text);
+export function splitQuantity(text: string): { quantity: number; rest: string; grams?: number } {
+  const all = normalizeVi(text);
+  const g = GRAMS.exec(all);
+  const grams = g?.[1] ? Number(g[1].replace(",", ".")) : 0;
+  const norm = g ? all.replace(GRAMS, " ").replace(/ +/g, " ").trim() : all;
   const m = LEADING_AMOUNT.exec(norm);
-  if (!m?.[1]) return { quantity: 1, rest: norm };
+  if (!m?.[1]) return { quantity: 1, rest: norm, ...(grams > 0 && { grams }) };
   const amount = m[1] === "nua" ? 0.5 : m[1] === "mot" ? 1 : Number(m[1].replace(",", "."));
   const words = (m[2] ?? "").split(" ").filter(Boolean);
   if (words.length > 1 && UNITS.has(words[0] ?? "")) words.shift();

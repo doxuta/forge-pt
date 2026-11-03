@@ -165,10 +165,21 @@ describe("a week of meals, edited and late", () => {
     t = await today();
     if (t.totals.kcal !== 500) problems.push(`after retry ${t.totals.kcal}`);
 
+    // Wednesday 08:00: Tuesday's dinner, forgotten last night, logged for Tuesday 19:30 with Ghi
+    // bữa ăn's day choice: it counts on Tuesday, Bữa hôm nay's Tuesday lists it, today stays empty.
+    env.clock.now = at("2026-11-04", "08:00");
+    await sync([custom("2026-11-03", "19:30", "Bún chả", 600, 28)]);
+    t = await today();
+    if (t.day !== "2026-11-04" || t.items.length !== 0)
+      problems.push(`Wednesday morning shows ${t.items.length} lines`);
+    const tuesday = (await (await u.get("/api/food/day?day=2026-11-03")).json()) as FoodToday;
+    if (tuesday.items.map((i) => i.name).join() !== "Phở,Bún chả" || tuesday.totals.kcal !== 1100)
+      problems.push(`Tuesday's list ${JSON.stringify(tuesday.totals)}`);
+
     // Wednesday: nothing; Monday and Tuesday still right, Wednesday "not logged".
     env.clock.now = at("2026-11-04", "21:00");
     await expectDay("wed", "2026-11-02", 550 + 1400 + 420 + 350);
-    await expectDay("wed", "2026-11-03", 500);
+    await expectDay("wed", "2026-11-03", 500 + 600);
     await expectDay("wed", "2026-11-04", null);
     // Món quen counts the edited lunch once, not four times.
     const recent = (await (await u.get("/api/food/recent")).json()) as {

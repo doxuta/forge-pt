@@ -1,10 +1,18 @@
-import { FOOD_QTY, type FoodLogItem, foodTotals, localDate, type RecentFood } from "@forge/engine";
+import {
+  addDays,
+  FOOD_QTY,
+  type FoodLogItem,
+  foodTotals,
+  localDate,
+  type RecentFood,
+} from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { Block, Button } from "konsta/react";
 import { useId, useState } from "react";
 import {
   asNew,
   atTime,
+  foodDayQueryOptions,
   foodTodayQueryOptions,
   type Meal,
   mealOf,
@@ -18,7 +26,14 @@ import { numberVi } from "../../lib/numbers.ts";
 import { BowlIcon, ChevronRightIcon, CupIcon, MealIcon, RiceIcon } from "../icons.tsx";
 import { ModalSheet, SheetTitle } from "../ModalSheet.tsx";
 import { Section } from "../ui.tsx";
-import { EatenAt, type Serving, ServingFields, Servings, servingsTotal } from "./fields.tsx";
+import {
+  DayChoice,
+  EatenAt,
+  type Serving,
+  ServingFields,
+  Servings,
+  servingsTotal,
+} from "./fields.tsx";
 import type { UndoNote } from "./UndoToast.tsx";
 
 // Vietnamese keys, translated where they show.
@@ -68,9 +83,10 @@ const perServing = (item: FoodLogItem): Serving => {
 };
 
 /**
- * One logged dish: change its servings, the time it was eaten and, for a dish typed in or
- * estimated by AI, its kcal and protein; or "Xóa khỏi hôm nay". A store dish's numbers follow its
- * servings (the server recomputes them from the store). Render only while open.
+ * One logged dish, of today or a past day: change its servings, the time it was eaten (on its own
+ * day) and, for a dish typed in or estimated by AI, its kcal and protein; or delete it. A store
+ * dish's numbers follow its servings (the server recomputes them from the store). Render only
+ * while open.
  */
 function FoodLineSheet({
   item,
@@ -90,13 +106,14 @@ function FoodLineSheet({
   const base = perServing(item);
   const [quantity, setQuantity] = useState(item.quantity);
   const eaten = new Date(item.loggedAt);
+  const day = localDate(eaten);
   const [time, setTime] = useState(timeOf(eaten));
   const [kcal, setKcal] = useState(String(base.kcal));
   const [protein, setProtein] = useState(numberVi(base.proteinG));
 
   // The field shows minutes only: an untouched time keeps the line's exact instant.
   const timeChanged = time !== "" && time !== timeOf(eaten);
-  const at = timeChanged ? atTime(localDate(eaten), time) : eaten;
+  const at = timeChanged ? atTime(day, time) : eaten;
   const future = at > new Date();
   const typed = kcal !== String(base.kcal) || protein !== numberVi(base.proteinG);
   /** The numbers at `q` servings; null while typed numbers cannot be logged. */
@@ -166,7 +183,7 @@ function FoodLineSheet({
       <SheetTitle onClose={onClose}>{item.name}</SheetTitle>
       <p className="px-4 pt-1 t-sub text-text-2">{lineDetail(shownLine, hidden)}</p>
       <div className="space-y-2 pt-3">
-        <EatenAt value={time} future={future} onChange={setTime} />
+        <EatenAt value={time} day={day} future={future} onChange={setTime} />
         {custom && (
           <div className="space-y-2 px-4">
             <ServingFields
@@ -210,7 +227,7 @@ function FoodLineSheet({
           disabled={busy}
           onClick={onDelete}
         >
-          {t("Xóa khỏi hôm nay")}
+          {day === localDate(new Date()) ? t("Xóa khỏi hôm nay") : t("Xóa món này")}
         </Button>
         {failed && (
           <p role="alert" className="text-center">
@@ -225,25 +242,51 @@ function FoodLineSheet({
 /**
  * "Bữa hôm nay": today's dishes as an inset list grouped by meal and in the order eaten, each with
  * its time and each meal's calories in its header row; a tap on a dish opens it, to change or
- * delete it. No log button: the + in the top bar is the
- * one way in.
+ * delete it. The day switch in the header lists one of the 6 days before instead, to fix what was
+ * logged there (online only: a past day has no copy on the device). No log button: the + in the
+ * top bar is the one way in.
  */
 export function MealsCard({ onNote }: { onNote: (note: UndoNote) => void }) {
   const titleId = useId();
-  const { data, error } = useQuery(foodTodayQueryOptions);
+  const today = localDate(new Date());
+  // null: today, whichever day that is (Hôm nay left open overnight moves on with it); so is a
+  // picked day that midnight has pushed out of the week the switch lists.
+  const [picked, setPicked] = useState<string | null>(null);
+  const day = picked && picked >= addDays(today, -6) ? picked : today;
+  const past = day !== today;
+  const todays = useQuery(foodTodayQueryOptions);
+  const pastDay = useQuery({ ...foodDayQueryOptions(day), enabled: past });
   const [hidden] = useHiddenNumbers();
   const [open, setOpen] = useState<FoodLogItem | null>(null);
-  if (error instanceof ApiError && error.status < 500) return null;
-  if (!data) return null;
-  const empty = data.items.length === 0;
+  if (todays.error instanceof ApiError && todays.error.status < 500) return null;
+  if (!todays.data) return null;
+  const data = past ? pastDay.data : todays.data;
 
   // The sheet sits outside the card, so no card ever traps it under a later one.
   return (
     <>
-      <Section id={titleId} title={t("Bữa hôm nay")}>
+      <Section
+        id={titleId}
+        title={past ? t("Bữa ăn") : t("Bữa hôm nay")}
+        action={
+          <DayChoice
+            value={day}
+            className="press-dim -my-3 min-h-11 t-body text-ink"
+            onChange={(d) => setPicked(d === today ? null : d)}
+          />
+        }
+      >
         <div id={MEALS_LIST_ID} className="rows scroll-mt-4">
-          {empty ? (
-            <p className="px-4 py-3 t-sub text-text-2">{t("Chưa ghi món nào hôm nay.")}</p>
+          {!data ? (
+            pastDay.isError && (
+              <p className="px-4 py-3 t-sub text-text-2">
+                {t("Cần mạng để xem các món của ngày này.")}
+              </p>
+            )
+          ) : data.items.length === 0 ? (
+            <p className="px-4 py-3 t-sub text-text-2">
+              {past ? t("Chưa ghi món nào ngày này.") : t("Chưa ghi món nào hôm nay.")}
+            </p>
           ) : (
             MEALS.map(([meal, label]) => {
               const items = data.items.filter((item) => mealOf(item.loggedAt) === meal);

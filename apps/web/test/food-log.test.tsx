@@ -1,5 +1,6 @@
 import { foodById } from "@forge/content/foods";
 import {
+  addDays,
   type FoodLogItem,
   type FoodSize,
   type FoodToday,
@@ -11,7 +12,7 @@ import {
   type TodayTargets,
 } from "@forge/engine";
 import { onlineManager } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { dishIcon } from "../src/components/food/MealsCard.tsx";
 import { addedText, UNDO_NOTE_MS, UndoToast } from "../src/components/food/UndoToast.tsx";
@@ -359,6 +360,22 @@ it("finds a dish as it is typed, with its size and servings, and adds it", async
       proteinG: 81.2,
     }),
   ]);
+});
+
+it("gives a typed weight to each dish found in its own servings", async () => {
+  openToday();
+  const sheet = await openSheet();
+  typeMeal(sheet, "200g cơm");
+  // 200 g is 1,5 bowls of plain rice (150 g) but half a plate of cơm tấm sườn (400 g).
+  fireEvent.click(within(await candidate(sheet, "Cơm trắng")).getByRole("checkbox"));
+  fireEvent.click(within(await candidate(sheet, "Cơm tấm sườn")).getByRole("checkbox"));
+  fireEvent.click(within(sheet).getByRole("button", { name: /^Thêm 2 món · / }));
+  await waitFor(async () =>
+    expect((await queued()).map((op) => op.op === "food.log" && [op.foodId, op.quantity])).toEqual([
+      ["com-trang", 1.5],
+      ["com-tam-suon", 0.5],
+    ]),
+  );
 });
 
 it("keeps the ticked dishes while the next one is typed", async () => {
@@ -1189,4 +1206,173 @@ it("keeps a dish's exact time when only its servings change", () =>
     fireEvent.click(save);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect((await queued()).at(-1)).toMatchObject({ op: "food.log", loggedAt: pho.loggedAt });
+  }));
+
+it("logs a meal on yesterday at the time picked, and today's numbers never count it", () =>
+  atNoon(async () => {
+    // Today's list is answered once; a later fetch waits, so what shows is what the log wrote.
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let todays = 0;
+    const { fetchMock } = openToday({ "/api/food/recent": [200, { items: [dish("pho-bo")] }] });
+    const plain = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (pathOf(input) === "/api/food/today" && todays++ > 0) await gate;
+      return plain(input, init);
+    });
+    const card = await ringsCard();
+    expect(await within(card).findByText("Còn 2.360 kcal")).toBeInTheDocument();
+
+    const sheet = await openSheet();
+    const day = within(sheet).getByLabelText("Ngày");
+    expect(day).toHaveDisplayValue("Hôm nay");
+    // Today and the 6 days before: what the server still takes.
+    expect(within(day).getAllByRole("option")).toHaveLength(7);
+    fireEvent.change(day, { target: { value: YESTERDAY } });
+    expect(day).toHaveDisplayValue("Hôm qua");
+    const time = within(sheet).getByLabelText("Giờ ăn");
+    // Any time of yesterday has come: no latest time, no "not yet".
+    expect(time).not.toHaveAttribute("max");
+    fireEvent.change(time, { target: { value: "20:00" } });
+    expect(within(sheet).queryByRole("alert")).toBeNull();
+    const chips = await within(sheet).findByRole("list", { name: "Món quen" });
+    fireEvent.click(within(chips).getByRole("button", { name: /^Phở bò/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    expect(await queued()).toEqual([
+      expect.objectContaining({
+        op: "food.log",
+        foodId: "pho-bo",
+        day: YESTERDAY,
+        loggedAt: at("20:00", YESTERDAY),
+      }),
+    ]);
+    // Today's rings and list are as they were, not even for a moment.
+    expect(within(card).getByText("Còn 2.360 kcal")).toBeInTheDocument();
+    expect(within(await mealsCard()).getByText("Chưa ghi món nào hôm nay.")).toBeInTheDocument();
+    release();
+  }));
+
+it("logs on a past day at the time shown when no time is picked", () =>
+  atNoon(async () => {
+    openToday({ "/api/food/recent": [200, { items: [dish("pho-bo")] }] });
+    const sheet = await openSheet();
+    fireEvent.change(within(sheet).getByLabelText("Ngày"), { target: { value: YESTERDAY } });
+    const chips = await within(sheet).findByRole("list", { name: "Món quen" });
+    fireEvent.click(within(chips).getByRole("button", { name: /^Phở bò/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await queued()).toEqual([
+      expect.objectContaining({ day: YESTERDAY, loggedAt: at("12:00", YESTERDAY) }),
+    ]);
+  }));
+
+it("lists yesterday's dishes from the day switch, to change or delete them there", () =>
+  atNoon(async () => {
+    const dinner = { ...eaten(dish("bun-cha"), "20:00"), loggedAt: at("20:00", YESTERDAY) };
+    const { fetchMock } = openToday({
+      "/api/food/day": [200, { day: YESTERDAY, items: [dinner], totals: foodTotals([dinner]) }],
+    });
+    const meals = await mealsCard();
+    expect(await within(meals).findByText("Chưa ghi món nào hôm nay.")).toBeInTheDocument();
+    const day = within(meals).getByLabelText("Ngày");
+    expect(day).toHaveDisplayValue("Hôm nay");
+    fireEvent.change(day, { target: { value: YESTERDAY } });
+    const row = await within(meals).findByRole("button", { name: /^Bún chả/ });
+    expect(row).toHaveTextContent("20:00 · M × 1 · 585 kcal");
+    expect(within(meals).getByRole("heading", { level: 2 })).toHaveTextContent("Bữa ăn");
+    expect(fetchMock.mock.calls.map(([input]) => String(input))).toContain(
+      `/api/food/day?day=${YESTERDAY}`,
+    );
+
+    // An edit stays on its own day; 20:00 is no later than now there.
+    fireEvent.click(row);
+    let sheet = await screen.findByRole("dialog", { name: "Bún chả" });
+    expect(within(sheet).getByLabelText("Giờ ăn")).not.toHaveAttribute("max");
+    fireEvent.change(within(sheet).getByLabelText("Giờ ăn"), { target: { value: "21:00" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Thêm nửa phần" }));
+    expect(within(sheet).queryByRole("alert")).toBeNull();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const [edit] = await queued();
+    expect(edit).toMatchObject({
+      op: "food.log",
+      replaces: dinner.id,
+      quantity: 1.5,
+      day: YESTERDAY,
+      loggedAt: at("21:00", YESTERDAY),
+    });
+    const changed = await within(meals).findByRole("button", { name: /^Bún chả/ });
+    expect(changed).toHaveTextContent("21:00 · M × 1,5");
+
+    // Deleted there: gone from that day's list, and today's never moved.
+    fireEvent.click(changed);
+    sheet = await screen.findByRole("dialog", { name: "Bún chả" });
+    expect(within(sheet).queryByRole("button", { name: "Xóa khỏi hôm nay" })).toBeNull();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Xóa món này" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect((await queued()).at(-1)).toMatchObject({ op: "food.delete", id: edit?.id });
+    expect(await within(meals).findByText("Chưa ghi món nào ngày này.")).toBeInTheDocument();
+    expect(within(meals).queryByText("Bún chả")).toBeNull();
+    expect(within(await ringsCard()).getByText("Còn 2.360 kcal")).toBeInTheDocument();
+
+    // Back on Hôm nay.
+    fireEvent.change(day, { target: { value: TODAY } });
+    expect(await within(meals).findByText("Chưa ghi món nào hôm nay.")).toBeInTheDocument();
+    expect(within(meals).getByRole("heading", { level: 2 })).toHaveTextContent("Bữa hôm nay");
+  }));
+
+it("says a past day needs the network when it cannot be read", async () => {
+  openToday(); // no /api/food/day: it fails like a lost connection
+  const meals = await mealsCard();
+  expect(await within(meals).findByText("Chưa ghi món nào hôm nay.")).toBeInTheDocument();
+  fireEvent.change(within(meals).getByLabelText("Ngày"), { target: { value: YESTERDAY } });
+  expect(
+    await within(meals).findByText("Cần mạng để xem các món của ngày này."),
+  ).toBeInTheDocument();
+  expect(within(meals).queryByText("Chưa ghi món nào ngày này.")).toBeNull();
+});
+
+it("goes back to Hôm nay once midnight takes the picked day out of the week", () =>
+  atNoon(async () => {
+    const sixBack = addDays(TODAY, -6);
+    const { queryClient } = openToday({
+      "/api/food/day": [200, { day: sixBack, items: [], totals: foodTotals([]) }],
+    });
+    const meals = await mealsCard();
+    fireEvent.change(within(meals).getByLabelText("Ngày"), { target: { value: sixBack } });
+    expect(await within(meals).findByText("Chưa ghi món nào ngày này.")).toBeInTheDocument();
+    // Past midnight that day is a week old, which the switch no longer lists; the next answer
+    // for today's list shows today.
+    vi.setSystemTime(new Date(at("00:01", addDays(TODAY, 1))));
+    act(() =>
+      queryClient.setQueryData(
+        foodTodayQueryOptions.queryKey,
+        todayOf([eaten(dish("pho-bo"), "00:00")]),
+      ),
+    );
+    expect(await within(meals).findByRole("button", { name: /^Phở bò/ })).toBeInTheDocument();
+    expect(within(meals).getByRole("heading", { level: 2 })).toHaveTextContent("Bữa hôm nay");
+    expect(within(meals).getByLabelText("Ngày")).toHaveDisplayValue("Hôm nay");
+  }));
+
+it("logs on today, as the day choice then says, a meal sheet left open past midnight", () =>
+  atNoon(async () => {
+    openToday({ "/api/food/recent": [200, { items: [dish("pho-bo")] }] });
+    const sheet = await openSheet();
+    fireEvent.change(within(sheet).getByLabelText("Ngày"), {
+      target: { value: addDays(TODAY, -6) },
+    });
+    fireEvent.change(within(sheet).getByLabelText("Giờ ăn"), { target: { value: "20:00" } });
+    vi.setSystemTime(new Date(at("00:01", addDays(TODAY, 1))));
+    typeMeal(sheet, "phở");
+    expect(within(sheet).getByLabelText("Ngày")).toHaveDisplayValue("Hôm nay");
+    // 20:00 of the new day has not come: the field says so and nothing is logged.
+    expect(within(sheet).getByRole("alert")).toHaveTextContent(
+      "Giờ này chưa tới. Chọn giờ bạn đã ăn.",
+    );
+    const chips = await within(sheet).findByRole("list", { name: "Món quen" });
+    fireEvent.click(within(chips).getByRole("button", { name: /^Phở bò/ }));
+    expect(await queued()).toEqual([]);
   }));

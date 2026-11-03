@@ -7,6 +7,7 @@ import {
   type AssistantReply,
   type AssistantSession,
   type AssistantTurn,
+  addDays,
   type BmiBand,
   bmiShown,
   buildSession,
@@ -17,6 +18,7 @@ import {
   JARGON,
   JARGON_PATTERN,
   localDate,
+  normalizeVi,
   nutrientsFor,
   type RecentFood,
   SITES,
@@ -62,6 +64,8 @@ export const ASSISTANT = {
 export const AI_FAILED = "Không gửi được cho AI, thử lại hoặc ghi bằng nút +.";
 const NOT_UNDERSTOOD = "Mình chưa hiểu ý bạn, nói rõ hơn giúp mình nhé.";
 const WITHOUT_AI = "AI đang bận nên Forge tự đọc câu của bạn. Kiểm tra lại trước khi bấm Áp dụng.";
+/** A meal or a match on a day the outbox would refuse. */
+const DAYS_BACK = "Chỉ ghi được hôm nay hoặc tối đa 6 ngày trước.";
 
 type Vars = Record<string, string | number>;
 
@@ -80,6 +84,7 @@ const EN: Record<string, string> = {
   "Một bữa ăn không có tên món.": "A meal has no dish name.",
   "Giờ ăn {at} chưa tới hoặc sai dạng giờ.":
     "Meal time {at} is in the future or isn't a valid time.",
+  [DAYS_BACK]: "You can only log today or up to 6 days back.",
   "Forge chỉ đo các vòng: {sites}.": "Forge only measures: {sites}.",
   "Buổi thể thao cần có môn và số phút từ 1 đến 600.":
     "A sport session needs a sport and 1–600 minutes.",
@@ -148,6 +153,14 @@ const VN_WEEKDAY = new Intl.DateTimeFormat("vi-VN", {
 });
 /** The instant of "07:30" on a Vietnam day. */
 const atTime = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`);
+/** A meal said by its time of day, as RULES tell the AI (normalized words). */
+const MEAL_HOURS = [
+  ["sang", "07:00"],
+  ["trua", "12:00"],
+  ["chieu", "16:00"],
+  ["toi", "19:00"],
+  ["dem", "19:00"],
+] as const;
 const n1 = (x: number) => formatNumberVi(Math.round(x * 10) / 10);
 const hoursVi = (minutes: number) => `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút`;
 
@@ -354,12 +367,12 @@ const RULES = [
   `- Không dùng các từ khó hiểu sau: ${JARGON.join(", ")}. Nói “hiệp” và “còn dư mấy lần”.`,
   "- Khi tạo action, reply nói ngắn gọn các việc đó và nhắc bấm Áp dụng để lưu.",
   "Các loại action (trường type):",
-  "- food: món ăn. text là phần câu nói về một bữa, giữ nguyên chữ người dùng; mỗi bữa một action. at là giờ ăn hôm nay dạng HH:MM (7h là 07:00). Không nói giờ thì dùng giờ hiện tại; chỉ nói buổi thì sáng 07:00, trưa 12:00, chiều 16:00, tối 19:00. Không bao giờ là giờ chưa tới.",
+  "- food: món ăn. text là phần câu nói về một bữa, giữ nguyên chữ người dùng; mỗi bữa một action. day là ngày ăn dạng YYYY-MM-DD khi người dùng nói một ngày trước hôm nay (tối qua, hôm qua là ngày hôm qua), tối đa 6 ngày trước; không nói ngày thì null (hôm nay). at là giờ ăn của ngày đó dạng HH:MM (7h là 07:00, 8h tối là 20:00). Không nói giờ thì dùng giờ hiện tại; chỉ nói buổi thì sáng 07:00, trưa 12:00, chiều 16:00, tối 19:00. Không bao giờ là giờ chưa tới.",
   "- weigh_in: cân nặng sáng nay, kg.",
   "- sleep: giấc ngủ đêm qua, bedTime và wakeTime dạng HH:MM 24 giờ (11h45 tối là 23:45).",
   "- steps: số bước trung bình mỗi ngày của tuần qua, số nguyên.",
   `- measure: số đo vòng bằng thước dây, entries là danh sách {site, cm}; site là một trong: ${SITE_LIST}.`,
-  "- sport: buổi thể thao. kind là football (đá bóng, đá banh), badminton (cầu lông), run (chạy bộ) hoặc other; durationMin là số phút; effort là mức nặng 1–10 nếu người dùng nói, không nói thì null; endedAt là giờ kết thúc hôm nay dạng HH:MM nếu người dùng nói, không thì null.",
+  "- sport: buổi thể thao. kind là football (đá bóng, đá banh), badminton (cầu lông), run (chạy bộ) hoặc other; durationMin là số phút; effort là mức nặng 1–10 nếu người dùng nói, không nói thì null; day như ở food; endedAt là giờ kết thúc của ngày đó dạng HH:MM nếu người dùng nói; ngày trước hôm nay mà chỉ nói buổi thì sáng 07:00, trưa 12:00, chiều 16:00, tối 19:00; còn lại null.",
   "- day_flag: đánh dấu ngày. kind là sick (ốm), travel (đi xa), other (nghỉ vì việc khác) hoặc null để bỏ đánh dấu; day dạng YYYY-MM-DD, hôm nay hoặc tối đa 6 ngày trước.",
   "- set: một hiệp của buổi đang tập. Chỉ khi có Buổi đang tập; exerciseId lấy đúng id trong danh sách đó. loadKg là số ký của tạ (null nếu bài không mang tạ), reps là số lần, repsLeft là số lần còn làm thêm được nếu người dùng nói (“còn 2”), không nói thì null.",
   "- start_session: khi người dùng muốn ghi hiệp mà không có buổi đang tập; reply bảo họ mở buổi tập. Không có trường nào khác.",
@@ -395,7 +408,7 @@ const JSON_SCHEMA = {
       maxItems: ASSISTANT.maxActions,
       items: {
         anyOf: [
-          variant("food", { text: str, at: str }),
+          variant("food", { text: str, day: nullable("string"), at: str }),
           variant("weigh_in", { kg: num }),
           variant("sleep", { bedTime: str, wakeTime: str }),
           variant("steps", { steps: int }),
@@ -414,6 +427,7 @@ const JSON_SCHEMA = {
             kind: { type: "string", enum: ["football", "badminton", "run", "other"] },
             durationMin: int,
             effort: nullable("integer"),
+            day: nullable("string"),
             endedAt: nullable("string"),
           }),
           variant("day_flag", {
@@ -442,7 +456,12 @@ const replyShape = z.object({ reply: z.string(), actions: z.array(z.unknown()).d
 
 // What the AI sends per type, before the bounds of the endpoint it maps to.
 const raw = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("food"), text: z.string(), at: z.string() }),
+  z.object({
+    type: z.literal("food"),
+    text: z.string(),
+    day: z.string().nullish(),
+    at: z.string(),
+  }),
   z.object({ type: z.literal("weigh_in"), kg: z.number() }),
   z.object({ type: z.literal("sleep"), bedTime: z.string(), wakeTime: z.string() }),
   z.object({ type: z.literal("steps"), steps: z.number() }),
@@ -455,6 +474,7 @@ const raw = z.discriminatedUnion("type", [
     kind: z.string(),
     durationMin: z.number(),
     effort: z.number().nullish(),
+    day: z.string().nullish(),
     endedAt: z.string().nullish(),
   }),
   z.object({
@@ -476,7 +496,7 @@ type Raw = z.infer<typeof raw>;
 type Checked =
   /** also: sites of a measure left out, for the reply. */
   | { ok: Exclude<AssistantAction, { type: "food" }>; also?: string[] }
-  | { food: { text: string; at: string } }
+  | { food: { text: string; day: string; at: string } }
   | { drop: string };
 
 const firstIssue = (r: { error?: z.ZodError }) => r.error?.issues[0]?.message ?? "";
@@ -490,7 +510,15 @@ function checkAction(
   lang: AssistantLang,
 ): Checked {
   const today = localDate(now);
-  const future = (hhmm: string) => atTime(today, hhmm).getTime() > now.getTime() + FUTURE_SLACK_MS;
+  const future = (day: string, hhmm: string) =>
+    atTime(day, hhmm).getTime() > now.getTime() + FUTURE_SLACK_MS;
+  /** A meal's or a match's day: today unless one was named, at most 6 days back as a day mark. */
+  const dayOf = (day: string | null | undefined) =>
+    day == null
+      ? today
+      : flagBody.shape.day.safeParse(day).success && flagDayOk(day, today)
+        ? day
+        : null;
   const drop = (vi: string, vars?: Vars) => ({ drop: say(lang, vi, vars) });
   /** The endpoint's own message, as its 422 would say it. */
   const issue = (r: { error?: z.ZodError }) => ({ drop: `${say(lang, firstIssue(r))}.` });
@@ -498,9 +526,11 @@ function checkAction(
     case "food": {
       const text = foodParseBody.shape.text.safeParse(a.text);
       if (!text.success) return drop("Một bữa ăn không có tên món.");
-      if (!HHMM.test(a.at) || future(a.at))
+      const day = dayOf(a.day);
+      if (day === null) return drop(DAYS_BACK);
+      if (!HHMM.test(a.at) || future(day, a.at))
         return drop("Giờ ăn {at} chưa tới hoặc sai dạng giờ.", { at: a.at });
-      return { food: { text: text.data, at: a.at } };
+      return { food: { text: text.data, day, at: a.at } };
     }
     case "weigh_in": {
       const r = weighInBody.safeParse({ kg: a.kg });
@@ -543,10 +573,15 @@ function checkAction(
       const effort = a.effort ?? null;
       if (effort !== null && !sportLogShape.shape.srpe.safeParse(effort).success)
         return drop("Mức nặng của buổi thể thao phải từ 1 đến 10.");
-      const endedAt = a.endedAt ?? null;
-      if (endedAt !== null && (!HHMM.test(endedAt) || future(endedAt)))
+      const day = dayOf(a.day);
+      if (day === null) return drop(DAYS_BACK);
+      // "Just ended" only means now on today: a past day's match with no time ends that evening,
+      // at 19:00 as "tối" does, and the card shows it. 600 minutes at most, so it starts that day
+      // too (a match is dated by its start; this hour, after midnight, would date it a day early).
+      const endedAt = a.endedAt ?? (day === today ? null : "19:00");
+      if (endedAt !== null && (!HHMM.test(endedAt) || future(day, endedAt)))
         return drop("Giờ kết thúc buổi thể thao không được ở tương lai.");
-      return { ok: { type: "sport", ...r.data, srpe: effort, endedAt } };
+      return { ok: { type: "sport", ...r.data, srpe: effort, day, endedAt } };
     }
     case "day_flag": {
       const r = flagBody.safeParse({ kind: a.kind, day: a.day ?? today });
@@ -687,13 +722,25 @@ async function withoutAi(
   const parse = await parseFood(deps, userId, text.slice(0, 200), { budgetMs: 0 });
   const lines = linesOf(parse);
   if (lines.length === 0) return { reply: say(lang, AI_FAILED), actions: [] };
-  const at = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(now);
-  return { reply: note, actions: [{ type: "food", text, at, lines, guessed: true }] };
+  // Now, or yesterday when it is named ("tối qua"), at its meal's hour as the AI is told. ponytail:
+  // a time said ("lúc 20h") or an older day is not read; the card shows the day and time used.
+  const said = normalizeVi(text);
+  const today = localDate(now);
+  const yesterday = /\b(?:hom|sang|trua|chieu|toi|dem) qua\b/.test(said);
+  const meal = MEAL_HOURS.find(([word]) => new RegExp(`\\b${word}\\b`).test(said))?.[1];
+  return {
+    reply: note,
+    actions: [
+      {
+        type: "food",
+        text,
+        day: yesterday ? addDays(today, -1) : today,
+        at: (yesterday && meal) || VN_TIME.format(now),
+        lines,
+        guessed: true,
+      },
+    ],
+  };
 }
 
 /**

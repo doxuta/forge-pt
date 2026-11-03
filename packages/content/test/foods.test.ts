@@ -1,6 +1,13 @@
 import { FOOD_ESTIMATE_SOURCE, normalizeVi, nutrientsFor, syncOpSchema } from "@forge/engine";
 import { describe, expect, it } from "vitest";
-import { FOOD_CATEGORIES, foodById, foods, guessFoods, searchFoods } from "../src/foods.ts";
+import {
+  FOOD_CATEGORIES,
+  foodById,
+  foods,
+  guessFoods,
+  searchFoods,
+  servingsIn,
+} from "../src/foods.ts";
 
 const TARGETS = {
   "bun-pho-mi": 60,
@@ -161,8 +168,42 @@ describe("searchFoods", () => {
     expect(searchFoods("2").foods).toEqual([]);
   });
 
-  it("ignores grams typed in the query", () => {
-    expect(top("200g ức gà")?.id).toBe("uc-ga-luoc");
+  it("counts grams typed with the dish in servings of the dish found, never as x10", () => {
+    // Ức gà luộc is a 150 g serving: 200 g is 1,33, so 1,5.
+    for (const q of ["200 g ức gà", "200g ức gà", "ức gà 200g"]) {
+      const { quantity, foods: hits } = searchFoods(q);
+      expect([hits[0]?.nameVi, quantity], q).toEqual(["Ức gà luộc", 1.5]);
+    }
+    expect(searchFoods("300 g ức gà").quantity).toBe(2);
+    // A drink's serving is in millilitres (trà đá: 300); at least half a serving, at most 10.
+    const tea = searchFoods("trà đá 600ml");
+    expect([tea.foods[0]?.id, tea.quantity]).toEqual(["tra-da", 2]);
+    expect(searchFoods("10 g ức gà").quantity).toBe(0.5);
+    expect(searchFoods("5000 g ức gà").quantity).toBe(10);
+    // Counts without a weight are as before.
+    expect(searchFoods("2 trứng").quantity).toBe(2);
+    const pho = searchFoods("1 tô phở bò");
+    expect([pho.foods[0]?.id, pho.quantity]).toEqual(["pho-bo", 1]);
+  });
+
+  it("keeps a typed count when a weight comes with it", () => {
+    for (const [q, id, n] of [
+      ["2 lon bia 330ml", "bia-lon", 2],
+      ["2 hộp sữa chua 100g", "sua-chua-co-duong", 2],
+      ["3 quả trứng 50g", "trung-chien", 3],
+    ] as const) {
+      const { quantity, foods: hits } = searchFoods(q);
+      expect([hits[0]?.id, quantity], q).toEqual([id, n]);
+    }
+  });
+
+  it("gives the weight for every dish found, each in its own servings", () => {
+    // 200 g is 1,5 bowls of plain rice (150 g) but half a plate of cơm tấm sườn (400 g).
+    const { foods: hits, quantity, grams } = searchFoods("200g cơm");
+    expect([hits[0]?.id, quantity, grams]).toEqual(["com-trang", 1.5, 200]);
+    const suon = hits.find((f) => f.id === "com-tam-suon")!;
+    expect(servingsIn(suon, grams!)).toBe(0.5);
+    expect(searchFoods("2 trứng").grams).toBeUndefined();
   });
 
   it("puts plain rice first for cơm", () => {
@@ -200,6 +241,33 @@ describe("guessFoods", () => {
       { foodId: "canh-chua-ca", size: "M", quantity: 1 },
     ]);
     expect(guessFoods("phở bò, phở bò")).toEqual([{ foodId: "pho-bo", size: "M", quantity: 2 }]);
+  });
+
+  it("reads grams in a sentence too, and a clock time as no weight", () => {
+    expect(guessFoods("trưa ăn 200g ức gà, 1 chén cơm")).toEqual([
+      { foodId: "uc-ga-luoc", size: "M", quantity: 1.5 },
+      { foodId: "com-trang", size: "M", quantity: 1 },
+    ]);
+    // "7g" is 7 giờ wherever it stands.
+    for (const [text, foodId] of [
+      ["lúc 12g30 ăn phở bò", "pho-bo"],
+      ["lúc 8g ăn phở bò", "pho-bo"],
+      ["8g sáng ăn phở bò", "pho-bo"],
+      ["sáng 7g ăn phở bò", "pho-bo"],
+      ["7g ăn phở bò", "pho-bo"],
+      ["ăn phở bò 7g", "pho-bo"],
+      ["trưa nay 12g ăn cơm tấm", "com-tam-suon"],
+      ["tối qua 20g ăn bún bò", "bun-bo-hue"],
+    ])
+      expect(guessFoods(text), text).toEqual([{ foodId, size: "M", quantity: 1 }]);
+    // A count stays a count; an add-on's weight is in the add-on's servings (thêm thịt bò: 50 g).
+    expect(guessFoods("tối qua ăn 2 lon bia 330ml")).toEqual([
+      { foodId: "bia-lon", size: "M", quantity: 2 },
+    ]);
+    expect(guessFoods("phở bò thêm 50g thịt bò")).toEqual([
+      { foodId: "pho-bo", size: "M", quantity: 1 },
+      { foodId: "them-thit-bo", size: "M", quantity: 1 },
+    ]);
   });
 
   it("skips parts it cannot match", () => {

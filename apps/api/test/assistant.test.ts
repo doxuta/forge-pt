@@ -138,10 +138,84 @@ describe("POST /api/assistant", () => {
     );
     const { body } = await ask("…");
     expect(body.actions).toEqual([
-      { type: "sport", kind: "football", durationMin: 90, srpe: null, endedAt: null },
-      { type: "sport", kind: "run", durationMin: 30, srpe: 6, endedAt: "06:30" },
+      { type: "sport", kind: "football", durationMin: 90, srpe: null, day: TODAY, endedAt: null },
+      { type: "sport", kind: "run", durationMin: 30, srpe: 6, day: TODAY, endedAt: "06:30" },
     ]);
     expect(body.reply).toContain("không được ở tương lai");
+  });
+
+  it("puts a meal or a match on the day said, at most 6 days back, its time judged on that day", async () => {
+    const { env, chat, fake, ask } = await setup();
+    env.clock.now = new Date(`${TODAY}T08:00:00+07:00`);
+    const yesterday = "2026-10-27";
+    fake(
+      answer([
+        { type: "food", text: "bún bò", day: yesterday, at: "20:00" },
+        // No day said: today, where 20:00 has not come yet.
+        { type: "food", text: "bún bò", day: null, at: "20:00" },
+        // Older than the 6 days the outbox and Bữa hôm nay go back, or no such day.
+        { type: "food", text: "bún bò", day: "2026-10-21", at: "20:00" },
+        { type: "food", text: "bún bò", day: "2026-02-30", at: "20:00" },
+        {
+          type: "sport",
+          kind: "football",
+          durationMin: 90,
+          effort: 7,
+          day: yesterday,
+          endedAt: "21:00",
+        },
+        // A past day's match with no time ends that evening, never "now".
+        { type: "sport", kind: "run", durationMin: 30, effort: 6, day: yesterday, endedAt: null },
+        {
+          type: "sport",
+          kind: "run",
+          durationMin: 30,
+          effort: 6,
+          day: "2026-11-02",
+          endedAt: null,
+        },
+      ]),
+      { items: [{ foodId: "bun-bo-hue", size: "M", quantity: 1 }], unknown: [] },
+    );
+    const { body } = await ask("tối qua ăn bún bò lúc 20h");
+    const bun = foodById("bun-bo-hue")!;
+    expect(body.actions).toEqual([
+      {
+        type: "food",
+        text: "bún bò",
+        day: yesterday,
+        at: "20:00",
+        guessed: false,
+        lines: [
+          {
+            foodId: "bun-bo-hue",
+            name: bun.nameVi,
+            size: "M",
+            quantity: 1,
+            ...nutrientsFor(bun, "M", 1),
+            estimate: !bun.verified,
+          },
+        ],
+      },
+      {
+        type: "sport",
+        kind: "football",
+        durationMin: 90,
+        srpe: 7,
+        day: yesterday,
+        endedAt: "21:00",
+      },
+      { type: "sport", kind: "run", durationMin: 30, srpe: 6, day: yesterday, endedAt: "19:00" },
+    ]);
+    expect(body.reply).toContain("Giờ ăn 20:00 chưa tới");
+    expect(body.reply.match(/Chỉ ghi được hôm nay hoặc tối đa 6 ngày trước\./g)).toHaveLength(1);
+    // The model is told a meal or a match may name its day, and what yesterday is.
+    const system = (chat.mock.calls[0]![1] as ChatMessage[])[0]!.content as string;
+    expect(system).toContain("day là ngày ăn dạng YYYY-MM-DD");
+    expect(system).toContain("tối qua");
+    expect(system).toContain(`(${TODAY}), lúc 08:00`);
+    const schema = JSON.stringify(chat.mock.calls[0]![2]?.jsonSchema);
+    expect(schema).toContain('"required":["type","text","day","at"]');
   });
 
   it("refuses a set without a session in progress and offers to start one", async () => {
@@ -187,6 +261,7 @@ describe("POST /api/assistant", () => {
       {
         type: "food",
         text: "phở bò",
+        day: TODAY,
         at: "07:00",
         guessed: false,
         lines: [
@@ -241,8 +316,21 @@ describe("POST /api/assistant", () => {
     expect(food.actions[0]).toMatchObject({
       type: "food",
       guessed: true,
+      day: TODAY,
+      at: "07:00",
       lines: [expect.objectContaining({ foodId: "pho-bo" })],
     });
+    // Yesterday named is yesterday, at its meal's hour: never last night's dinner on today.
+    const last = (await ask("tối qua ăn bún bò lúc 20h")).body;
+    expect(last.actions).toEqual([
+      expect.objectContaining({
+        type: "food",
+        guessed: true,
+        day: "2026-10-27",
+        at: "19:00",
+        lines: [expect.objectContaining({ foodId: "bun-bo-hue" })],
+      }),
+    ]);
     // Out of range stays out, as with the AI, and is never read as a dish.
     const far = (await ask("cân 900")).body;
     expect(far.actions).toEqual([]);
@@ -394,6 +482,7 @@ describe("POST /api/assistant in English", () => {
         { type: "measure", entries: [{ site: "calf", cm: 300 }] },
         { type: "sport", kind: "run", durationMin: 0, effort: 6, endedAt: null },
         { type: "sport", kind: "run", durationMin: 30, effort: 11, endedAt: null },
+        { type: "food", text: "pizza", day: "2026-10-01", at: "06:30" },
       ],
     ];
     let replies = "";
@@ -417,6 +506,7 @@ describe("POST /api/assistant in English", () => {
       "Calf must be 20–80 cm, e.g. 37.",
       "A sport session needs a sport and 1–600 minutes.",
       "Effort must be 1–10.",
+      "You can only log today or up to 6 days back.",
     ])
       expect(replies).toContain(line);
     expect(replies).not.toMatch(VIETNAMESE);

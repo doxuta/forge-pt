@@ -10,18 +10,26 @@ import type { SyncOp } from "./sync.ts";
 export type SportKind = Extract<SyncOp, { op: "sport.log" }>["kind"];
 
 export type AssistantAction =
-  /** Lines resolved by the food parse; `at` is "HH:MM" today (Vietnam), never in the future. */
-  | { type: "food"; text: string; at: string; lines: RecentFood[]; guessed: boolean }
+  /**
+   * Lines resolved by the food parse; `at` is "HH:MM" (Vietnam) on `day`, today or one of the 6
+   * days before, never in the future. The day is fixed when the reply is made, so a card applied
+   * after midnight still logs the meal on the day it was eaten.
+   */
+  | { type: "food"; text: string; day: string; at: string; lines: RecentFood[]; guessed: boolean }
   | { type: "weigh_in"; kg: number }
   | { type: "sleep"; bedTime: string; wakeTime: string }
   | { type: "steps"; steps: number }
   | { type: "measure"; entries: Array<{ site: Site; cm: number }> }
-  /** srpe null: he did not say how hard; the card asks before it can be applied. */
+  /**
+   * srpe null: he did not say how hard; the card asks before it can be applied. endedAt is "HH:MM"
+   * on `day` (as food); null on today only: it just ended.
+   */
   | {
       type: "sport";
       kind: SportKind;
       durationMin: number;
       srpe: number | null;
+      day: string;
       endedAt: string | null;
     }
   | { type: "day_flag"; kind: DayFlagKind | null; day: string }

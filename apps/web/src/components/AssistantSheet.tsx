@@ -51,6 +51,12 @@ const AI_OFF = "AI đang tắt cho tài khoản này. Bạn vẫn ghi được b
 const OFFLINE = "Hỏi Forge cần mạng. Có mạng thì thử lại, hoặc ghi bằng nút +.";
 /** The server gives the whole turn 15 s, the food parse included. */
 const CHAT_TIMEOUT_MS = 20_000;
+/** How far ahead of its clock POST /api/sync takes a meal or a match, and how far back. */
+const AHEAD_MS = 5 * 60_000;
+const WEEK_MS = 7 * 86_400_000;
+/** Vietnamese keys: shown through t(). A card has no time field, so neither asks to pick one. */
+const MEAL_NOT_YET = "Giờ ăn này chưa tới.";
+const TOO_OLD = "Đã quá một tuần nên không ghi được nữa.";
 /** Turns sent with each question; the server takes at most 10. */
 const HISTORY = 10;
 
@@ -79,7 +85,16 @@ function readChat(userId: string, day: string): Turn[] {
       day: string;
       turns: Turn[];
     } | null;
-    return saved?.day === day ? saved.turns : [];
+    if (saved?.day !== day) return [];
+    // A meal or a match saved before cards carried their day (the last version, same tab) is of
+    // the chat's day, which is today.
+    const dated = (a: AssistantAction): AssistantAction =>
+      (a.type === "food" || a.type === "sport") && !a.day ? { ...a, day } : a;
+    return saved.turns.map((turn) =>
+      turn.cards
+        ? { ...turn, cards: turn.cards.map((c) => ({ ...c, action: dated(c.action) })) }
+        : turn,
+    );
   } catch {
     return [];
   }
@@ -107,6 +122,9 @@ function dayWord(day: string) {
       : t("Ngày {date}", { date: dayShort(day) });
 }
 
+/** A meal's or a match's day on its card: none for today, which every card means by default. */
+const pastDay = (day: string) => (day === localDate(new Date()) ? null : dayWord(day));
+
 /** A set's line, each case whole: "Đẩy ngực · 40 kg × 8 lần, còn dư 2". */
 function setLine(name: string, loadKg: number | null, reps: number, rir: number | null): string {
   const vars = { name, kg: loadKg === null ? "" : numberVi(loadKg), n: reps, rir: rir ?? "" };
@@ -127,13 +145,15 @@ function linesOf(a: AssistantAction, session: AssistantSession | null): string[]
   switch (a.type) {
     case "weigh_in":
       return [t("Cân nặng {kg} kg", { kg: numberVi(a.kg) })];
-    case "food":
+    case "food": {
+      const day = pastDay(a.day);
       return a.lines.map((l) => {
         const amount = l.size
           ? `${l.size} × ${numberVi(l.quantity)}`
           : t("{n} phần (ước tính)", { n: numberVi(l.quantity) });
-        return `${l.name} · ${amount} · ${numberVi(l.kcal)} kcal · ${a.at}`;
+        return `${l.name} · ${amount} · ${numberVi(l.kcal)} kcal · ${day ? `${day} ` : ""}${a.at}`;
       });
+    }
     case "sleep":
       return [
         t("Giấc ngủ {bed} – {wake} · {hours}", {
@@ -151,6 +171,7 @@ function linesOf(a: AssistantAction, session: AssistantSession | null): string[]
         [
           kindWord(a.kind),
           t("{min} phút", { min: a.durationMin }),
+          pastDay(a.day),
           a.endedAt ? t("xong lúc {time}", { time: a.endedAt }) : null,
           a.srpe === null ? null : t("nặng {srpe}/10", { srpe: a.srpe }),
         ]
@@ -206,8 +227,13 @@ function useApply(session: ChatSession | undefined) {
     };
   };
 
+  // A card's day was fixed when Forge answered, so one applied after midnight still lands on the
+  // day it meant. What the server would refuse after the card said Đã lưu is stopped here: a time
+  // still to come (a phone clock behind the server's), or a week gone (a card left open for days).
+  const notYet = (at: number) => at > Date.now() + AHEAD_MS;
+  const tooOld = (at: number) => at < Date.now() - WEEK_MS;
+
   return async (a: AssistantAction, pick: number | undefined): Promise<Outcome> => {
-    const today = localDate(new Date());
     try {
       switch (a.type) {
         case "weigh_in": {
@@ -227,9 +253,13 @@ function useApply(session: ChatSession | undefined) {
             },
           };
         }
-        case "food":
-          await add(a.lines, atTime(today, a.at));
+        case "food": {
+          const at = atTime(a.day, a.at);
+          if (notYet(at.getTime())) return { saved: false, error: t(MEAL_NOT_YET) };
+          if (tooOld(at.getTime())) return { saved: false, error: t(TOO_OLD) };
+          await add(a.lines, at);
           return saved;
+        }
         case "sleep":
           await saveSleep(queryClient, { bedTime: a.bedTime, wakeTime: a.wakeTime });
           return saved;
@@ -241,12 +271,18 @@ function useApply(session: ChatSession | undefined) {
         case "sport": {
           const srpe = a.srpe ?? pick;
           if (srpe === undefined) return { saved: false, error: t("Chọn mức nặng trước.") };
+          const endedAt = a.endedAt ? atTime(a.day, a.endedAt).getTime() : null;
+          if (endedAt !== null && notYet(endedAt))
+            return { saved: false, error: t("Giờ kết thúc không được ở tương lai.") };
+          // The server dates a match by its start.
+          if (endedAt !== null && tooOld(endedAt - a.durationMin * 60_000))
+            return { saved: false, error: t(TOO_OLD) };
           await logSport(queryClient, {
             kind: a.kind,
             durationMin: a.durationMin,
             srpe,
             outdoor: outdoorByDefault(a.kind),
-            endedAt: a.endedAt ? atTime(today, a.endedAt).getTime() : null,
+            endedAt,
           });
           return saved;
         }

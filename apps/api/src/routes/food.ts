@@ -17,6 +17,7 @@ import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { readBody } from "../http/body.ts";
+import { flagBody, flagDayOk } from "./nutrition.ts";
 
 // Logging and deleting go through POST /api/sync (food.log, food.delete); searching the store runs
 // on the device. These routes only read, plus the AI parse.
@@ -62,8 +63,10 @@ const live = (userId: string) =>
   and(eq(foodLogItems.userId, userId), isNull(foodLogItems.deletedAt));
 
 /** GET /api/food/today; also the assistant's context. */
-export async function foodToday(db: Db, userId: string, at: Date): Promise<FoodToday> {
-  const day = localDate(at);
+export const foodToday = (db: Db, userId: string, at: Date) => foodDay(db, userId, localDate(at));
+
+/** One Vietnam day's live lines in eating order, and their totals. */
+export async function foodDay(db: Db, userId: string, day: string): Promise<FoodToday> {
   const rows = await db
     .select(line)
     .from(foodLogItems)
@@ -79,6 +82,14 @@ export function foodRoutes(deps: AppDeps) {
     .get("/food/today", requireUser(deps), requireNotBlocked(deps), async (c) =>
       c.json(await foodToday(db, c.var.user.id, now())),
     )
+    .get("/food/day", requireUser(deps), requireNotBlocked(deps), async (c) => {
+      // A day whose meals can still be logged and fixed: today or one of the 6 days before, the
+      // days a day mark may go on (the outbox takes a line up to a week old).
+      const day = c.req.query("day") ?? "";
+      if (!flagBody.shape.day.safeParse(day).success || !flagDayOk(day, localDate(now())))
+        return c.json({ error: "invalid", message: "Ngày không hợp lệ" }, 422);
+      return c.json(await foodDay(db, c.var.user.id, day));
+    })
     .get("/food/recent", requireUser(deps), requireNotBlocked(deps), async (c) => {
       const since = addDays(localDate(now()), -(RECENT.days - 1));
       const rows = await db

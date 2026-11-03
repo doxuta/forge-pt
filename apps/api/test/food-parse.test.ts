@@ -262,6 +262,27 @@ describe("parseFood", () => {
     });
   });
 
+  it("gives each serving's weight, so grams typed become servings, AI or not", async () => {
+    const { chat, parse } = await setup();
+    chat.mockRejectedValueOnce(new AiUnavailableError("9router answered 502"));
+    // The search reads grams itself: 200 g of a 150 g serving is 1,5, never 10.
+    expect(await parse("200 g ức gà")).toEqual({
+      source: "search",
+      items: [{ foodId: "uc-ga-luoc", size: "M", quantity: 1.5 }],
+    });
+    const [system] = chat.mock.calls[0]![1] as ChatMessage[];
+    expect(system!.content).toContain("uc-ga-luoc | Ức gà luộc | 1 phần ~150 g");
+    // A drink's serving is in millilitres.
+    expect(system!.content).toContain("tra-da | Trà đá | 1 ly ~300 ml");
+    expect(system!.content).toContain("200 g ức gà luộc (khẩu phần ~150 g) là 1.5");
+    // A count said with a weight stays the count, as on the device.
+    expect(system!.content).toContain("Đã nói số lượng thì quantity là số lượng đó: 2 lon bia");
+    expect(await parse("2 lon bia 330ml", 0)).toEqual({
+      source: "search",
+      items: [{ foodId: "bia-lon", size: "M", quantity: 2 }],
+    });
+  });
+
   it("logs a bug in the AI path but still answers", async () => {
     const { chat, parse } = await setup();
     const error = vi.spyOn(console, "error").mockImplementation(() => {});

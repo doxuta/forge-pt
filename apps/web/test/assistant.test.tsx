@@ -11,7 +11,7 @@ import {
   type SyncOp,
 } from "@forge/engine";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { AI_FAILED } from "../src/components/AssistantSheet.tsx";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -126,7 +126,7 @@ it("queues one food.log per line at the meal's time, and never twice after reope
   openToday({
     "/api/assistant": [
       200,
-      reply([{ type: "food", text: "phở bò", at, lines: [line], guessed: false }]),
+      reply([{ type: "food", text: "phở bò", day: TODAY, at, lines: [line], guessed: false }]),
     ],
   });
   let sheet = await openChat();
@@ -156,12 +156,223 @@ it("queues one food.log per line at the meal's time, and never twice after reope
   expect(within(sheet).queryByRole("button", { name: "Áp dụng" })).toBeNull();
 });
 
+it("reopens today's chat saved before cards carried a day, its meal and match on today", async () => {
+  const pho = foodById("pho-bo")!;
+  const line: RecentFood = {
+    foodId: "pho-bo",
+    name: pho.nameVi,
+    size: "M",
+    quantity: 1,
+    ...nutrientsFor(pho, "M", 1),
+    estimate: !pho.verified,
+  };
+  // As the last version saved it in this tab: no `day` on the meal or the match.
+  sessionStorage.setItem(
+    "forge.chat.u1",
+    JSON.stringify({
+      day: TODAY,
+      turns: [
+        { role: "user", text: "ăn phở bò lúc 0h, chạy bộ 30 phút nặng 6" },
+        {
+          role: "assistant",
+          text: "Bấm Áp dụng để lưu.",
+          cards: [
+            {
+              action: { type: "food", text: "phở bò", at: "00:00", lines: [line], guessed: false },
+              saved: false,
+            },
+            {
+              action: { type: "sport", kind: "run", durationMin: 30, srpe: 6, endedAt: null },
+              saved: false,
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  openToday({});
+  const sheet = await openChat();
+  expect(
+    within(sheet).getByText(`${pho.nameVi} · M × 1 · ${line.kcal} kcal · 00:00`),
+  ).toBeInTheDocument();
+  expect(within(sheet).getByText("Chạy bộ · 30 phút · nặng 6/10")).toBeInTheDocument();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Áp dụng tất cả" }));
+  await waitFor(() => expect(within(sheet).getAllByText("Đã lưu")).toHaveLength(2));
+  expect(await queued()).toEqual([
+    expect.objectContaining({
+      op: "food.log",
+      day: TODAY,
+      loggedAt: new Date(`${TODAY}T00:00:00+07:00`).toISOString(),
+    }),
+    expect.objectContaining({ op: "sport.log", kind: "run", durationMin: 30, srpe: 6 }),
+  ]);
+});
+
+/** Runs `body` with only Date faked, from `now`: the chat's own timers stay real. */
+async function withClock(now: string, body: () => Promise<void>) {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+  try {
+    await body();
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+const bunBo = (): RecentFood => {
+  const bun = foodById("bun-bo-hue")!;
+  return {
+    foodId: bun.id,
+    name: bun.nameVi,
+    size: "M",
+    quantity: 1,
+    ...nutrientsFor(bun, "M", 1),
+    estimate: !bun.verified,
+  };
+};
+
+it("logs a meal and a match answered before midnight on that evening, applied after it", () =>
+  withClock("2026-11-03T23:58:00+07:00", async () => {
+    const line = bunBo();
+    openToday({
+      "/api/assistant": [
+        200,
+        reply([
+          {
+            type: "food",
+            text: "bún bò",
+            day: "2026-11-03",
+            at: "23:30",
+            lines: [line],
+            guessed: false,
+          },
+          {
+            type: "sport",
+            kind: "football",
+            durationMin: 90,
+            srpe: 7,
+            day: "2026-11-03",
+            endedAt: "23:00",
+          },
+        ]),
+      ],
+    });
+    const sheet = await openChat();
+    ask(sheet, "ăn bún bò lúc 23h30, đá bóng 90 phút xong lúc 23h");
+    expect(
+      await within(sheet).findByText(`${line.name} · M × 1 · ${line.kcal} kcal · 23:30`),
+    ).toBeInTheDocument();
+
+    // Tapped at 00:02: the card still means last evening, never 23:30 of the new day.
+    vi.setSystemTime(new Date("2026-11-04T00:02:00+07:00"));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Áp dụng tất cả" }));
+    await waitFor(() => expect(within(sheet).getAllByText("Đã lưu")).toHaveLength(2));
+    expect(await queued()).toEqual([
+      expect.objectContaining({
+        op: "food.log",
+        day: "2026-11-03",
+        loggedAt: new Date("2026-11-03T23:30:00+07:00").toISOString(),
+      }),
+      expect.objectContaining({
+        op: "sport.log",
+        kind: "football",
+        startedAt: new Date("2026-11-03T21:30:00+07:00").toISOString(),
+      }),
+    ]);
+    // Now it is the day before, and the cards say so.
+    expect(
+      within(sheet).getByText(`${line.name} · M × 1 · ${line.kcal} kcal · Hôm qua 23:30`),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).getByText("Đá bóng · 90 phút · Hôm qua · xong lúc 23:00 · nặng 7/10"),
+    ).toBeInTheDocument();
+  }));
+
+it("never says Đã lưu for a meal or a match whose time has not come", () =>
+  withClock("2026-11-03T10:00:00+07:00", async () => {
+    // A phone clock an hour behind the server's: the server judged 11:00 as past.
+    openToday({
+      "/api/assistant": [
+        200,
+        reply([
+          {
+            type: "food",
+            text: "bún bò",
+            day: "2026-11-03",
+            at: "11:00",
+            lines: [bunBo()],
+            guessed: false,
+          },
+          {
+            type: "sport",
+            kind: "run",
+            durationMin: 30,
+            srpe: 6,
+            day: "2026-11-03",
+            endedAt: "11:00",
+          },
+        ]),
+      ],
+    });
+    const sheet = await openChat();
+    ask(sheet, "ăn bún bò lúc 11h, chạy bộ 30 phút xong lúc 11h");
+    const [food, sport] = await within(sheet).findAllByRole("button", { name: "Áp dụng" });
+    fireEvent.click(food!);
+    // The card has no time field: the line says what is wrong, not to pick a time.
+    expect(await within(sheet).findByText("Giờ ăn này chưa tới.")).toBeInTheDocument();
+    fireEvent.click(sport!);
+    expect(
+      await within(sheet).findByText("Giờ kết thúc không được ở tương lai."),
+    ).toBeInTheDocument();
+    expect(within(sheet).queryByText("Đã lưu")).toBeNull();
+    expect(within(sheet).getAllByRole("button", { name: "Áp dụng" })).toHaveLength(2);
+    expect(await queued()).toEqual([]);
+  }));
+
+it("nor for one more than a week old, a card left open past midnight", () =>
+  withClock("2026-11-03T23:58:00+07:00", async () => {
+    // Six days back when Forge answered; past the week the server keeps once it is tapped.
+    openToday({
+      "/api/assistant": [
+        200,
+        reply([
+          {
+            type: "food",
+            text: "bún bò",
+            day: "2026-10-28",
+            at: "07:00",
+            lines: [bunBo()],
+            guessed: false,
+          },
+          {
+            type: "sport",
+            kind: "run",
+            durationMin: 30,
+            srpe: 6,
+            day: "2026-10-28",
+            endedAt: "07:30",
+          },
+        ]),
+      ],
+    });
+    const sheet = await openChat();
+    ask(sheet, "thứ tư tuần trước ăn bún bò lúc 7h, chạy bộ 30 phút xong lúc 7h30");
+    const [food, sport] = await within(sheet).findAllByRole("button", { name: "Áp dụng" });
+    vi.setSystemTime(new Date("2026-11-04T08:00:00+07:00"));
+    fireEvent.click(food!);
+    fireEvent.click(sport!);
+    await waitFor(() =>
+      expect(within(sheet).getAllByText("Đã quá một tuần nên không ghi được nữa.")).toHaveLength(2),
+    );
+    expect(within(sheet).queryByText("Đã lưu")).toBeNull();
+    expect(await queued()).toEqual([]);
+  }));
+
 it("asks for the effort of a sport the sentence did not grade before applying it", async () => {
   openToday({
     "/api/assistant": [
       200,
       reply([
-        { type: "sport", kind: "football", durationMin: 90, srpe: null, endedAt: null },
+        { type: "sport", kind: "football", durationMin: 90, srpe: null, day: TODAY, endedAt: null },
         { type: "steps", steps: 7500 },
       ]),
     ],
@@ -333,7 +544,14 @@ it("speaks English when the app is in English, and asks the server to answer in 
           reply(
             [
               { type: "sleep", bedTime: "23:00", wakeTime: "06:30" },
-              { type: "sport", kind: "football", durationMin: 90, srpe: null, endedAt: null },
+              {
+                type: "sport",
+                kind: "football",
+                durationMin: 90,
+                srpe: null,
+                day: TODAY,
+                endedAt: null,
+              },
               { type: "day_flag", kind: "sick", day: addDays(TODAY, -3) },
             ],
             "Tap Apply to save.",

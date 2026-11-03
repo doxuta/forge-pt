@@ -1,11 +1,10 @@
 import { bodyMeasurements, weighIns } from "@forge/db";
-import {
-  type AssistantAction,
-  type AssistantReply,
-  type FoodToday,
-  localDate,
-  type SyncResult,
-  type TodayTargets,
+import type {
+  AssistantAction,
+  AssistantReply,
+  FoodToday,
+  SyncResult,
+  TodayTargets,
 } from "@forge/engine";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -81,6 +80,16 @@ const TURNS: Turn[] = [
     },
   },
   {
+    // Last night's dinner, told the next morning: it goes on last night.
+    time: "08:00",
+    text: "tối qua ăn bún bò lúc 20h",
+    ai: {
+      reply: "Bún bò Huế tối qua lúc 20:00.",
+      actions: [{ type: "food", text: "bún bò", day: "2026-11-01", at: "20:00" }],
+    },
+    food: { items: [{ foodId: "bun-bo-hue", size: "M", quantity: 1 }], unknown: [] },
+  },
+  {
     time: "17:40",
     text: "chiều đá banh 90 phút",
     ai: {
@@ -118,7 +127,10 @@ afterEach(() => {
 });
 
 describe("a day of chat with Forge", () => {
-  it("logs what was said through the real endpoints, and nothing invalid", async () => {
+  // Eight turns through PGlite: a busy Mac needs more than the 20 s default, as food-sim does.
+  it("logs what was said through the real endpoints, and nothing invalid", {
+    timeout: 60_000,
+  }, async () => {
     const env = await setupApp(at("06:50"));
     const u = await authed(env.app, env.db, env.clock);
     expect((await u.put("/api/profile", { ...USER_A, weightKg: 55.5, waistCm: 79 })).status).toBe(
@@ -147,19 +159,20 @@ describe("a day of chat with Forge", () => {
         case "day_flag":
           return ok(await u.put("/api/day-flag", { kind: a.kind, day: a.day }));
         case "food": {
-          const loggedAt = new Date(`${localDate(now)}T${a.at}:00+07:00`).toISOString();
+          // On the card's day, as the web does: never the day it is tapped.
+          const loggedAt = new Date(`${a.day}T${a.at}:00+07:00`).toISOString();
           const ops = a.lines.map((l) => ({
             op: "food.log",
             id: crypto.randomUUID(),
             loggedAt,
-            day: localDate(now),
+            day: a.day,
             ...l,
           }));
           const res = (await (await u.post("/api/sync", { ops })).json()) as SyncResult;
           return expect(res.rejected).toEqual([]);
         }
         case "sport": {
-          const end = a.endedAt ? new Date(`${DAY}T${a.endedAt}:00+07:00`) : now;
+          const end = a.endedAt ? new Date(`${a.day}T${a.endedAt}:00+07:00`) : now;
           const op = {
             op: "sport.log",
             id: crypto.randomUUID(),
@@ -196,24 +209,27 @@ describe("a day of chat with Forge", () => {
       ["food"],
       ["sleep"],
       ["measure"],
+      ["food"],
       ["sport"],
       [],
       [],
     ]);
-    const sport = replies[4]!.actions[0];
+    expect(replies[4]!.actions[0]).toMatchObject({ day: "2026-11-01", at: "20:00" });
+    const sport = replies[5]!.actions[0];
     expect(sport).toEqual({
       type: "sport",
       kind: "football",
       durationMin: 90,
       srpe: null,
+      day: DAY,
       endedAt: "17:30",
     });
-    // The question was answered from the day's own food line.
-    expect(replies[5]!.reply).toMatch(/^Bạn đã ăn: 07:00 Phở bò/);
+    // The question was answered from the day's own food line: last night's is not today's.
+    expect(replies[6]!.reply).toMatch(/^Bạn đã ăn: 07:00 Phở bò[^;]*\.$/);
     // The model said "Đã ghi."; with nothing usable the reply says so instead.
-    expect(replies[6]!.reply).toMatch(/^Mình chưa ghi được: Cân nặng phải từ 30 đến 250 kg/);
-    expect(replies[6]!.reply).toContain("Forge chỉ đo các vòng:");
-    expect(replies[6]!.reply).not.toContain("Đã ghi");
+    expect(replies[7]!.reply).toMatch(/^Mình chưa ghi được: Cân nặng phải từ 30 đến 250 kg/);
+    expect(replies[7]!.reply).toContain("Forge chỉ đo các vòng:");
+    expect(replies[7]!.reply).not.toContain("Đã ghi");
 
     // The day as the screens read it.
     const targets = (await (await u.get("/api/targets/today")).json()) as TodayTargets;
@@ -223,6 +239,10 @@ describe("a day of chat with Forge", () => {
     const food = (await (await u.get("/api/food/today")).json()) as FoodToday;
     expect(food.items.map((i) => [i.foodId, i.size, i.quantity, i.loggedAt])).toEqual([
       ["pho-bo", "M", 1, at("07:00").toISOString()],
+    ]);
+    const lastNight = (await (await u.get("/api/food/day?day=2026-11-01")).json()) as FoodToday;
+    expect(lastNight.items.map((i) => [i.foodId, i.loggedAt])).toEqual([
+      ["bun-bo-hue", new Date("2026-11-01T20:00:00+07:00").toISOString()],
     ]);
     const body = (await (await u.get("/api/body")).json()) as BodyView;
     expect(body.series.waist.at(-1)).toEqual({ day: DAY, cm: 78 });

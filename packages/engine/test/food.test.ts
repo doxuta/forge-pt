@@ -46,8 +46,43 @@ describe("splitQuantity", () => {
     expect(splitQuantity("phở bò")).toEqual({ quantity: 1, rest: "pho bo" });
     // cải (greens) and cái (a unit) both normalize to "cai"
     expect(splitQuantity("cải xào tỏi")).toEqual({ quantity: 1, rest: "cai xao toi" });
-    // grams are not servings
-    expect(splitQuantity("100g ức gà")).toEqual({ quantity: 1, rest: "100g uc ga" });
+  });
+
+  it("reads a weight typed before or after the dish as grams, never as servings", () => {
+    const chicken = { quantity: 1, rest: "uc ga", grams: 200 };
+    // "200 g" was 200 servings (capped at 10), "200g" one serving.
+    expect(splitQuantity("200 g ức gà")).toEqual(chicken);
+    expect(splitQuantity("200g ức gà")).toEqual(chicken);
+    expect(splitQuantity("ức gà 200g")).toEqual(chicken);
+    expect(splitQuantity("ức gà 200 g")).toEqual(chicken);
+    expect(splitQuantity("200 gr ức gà")).toEqual(chicken);
+    expect(splitQuantity("200 gam ức gà")).toEqual(chicken);
+    expect(splitQuantity("200 Gram ức gà")).toEqual(chicken);
+    expect(splitQuantity("1,5 g muối")).toEqual({ quantity: 1, rest: "muoi", grams: 1.5 });
+    expect(splitQuantity("sữa tươi 300ml")).toEqual({ quantity: 1, rest: "sua tuoi", grams: 300 });
+    // A typed count wins: two cans or boxes, whatever each one weighs.
+    expect(splitQuantity("2 hộp sữa chua 100g")).toEqual({ quantity: 2, rest: "sua chua" });
+    expect(splitQuantity("2 lon bia 330ml")).toEqual({ quantity: 2, rest: "bia" });
+    // Kilos are not grams.
+    expect(splitQuantity("1 kg thịt")).toEqual({ quantity: 1, rest: "kg thit" });
+    // Unchanged without a weight.
+    expect(splitQuantity("2 trứng")).toEqual({ quantity: 2, rest: "trung" });
+    expect(splitQuantity("1 tô phở bò")).toEqual({ quantity: 1, rest: "pho bo" });
+  });
+
+  it("reads a clock time as no weight: 12g30, or an hour glued to its g (7g is 7 giờ)", () => {
+    expect(splitQuantity("lúc 12g30 ăn phở")).toEqual({ quantity: 1, rest: "luc 12g30 an pho" });
+    expect(splitQuantity("sáng 7g ăn phở bò")).toEqual({ quantity: 1, rest: "sang 7g an pho bo" });
+    expect(splitQuantity("ăn phở bò 7g")).toEqual({ quantity: 1, rest: "an pho bo 7g" });
+    expect(splitQuantity("trưa nay 12g ăn 200g cơm")).toEqual({
+      quantity: 1,
+      rest: "trua nay 12g an com",
+      grams: 200,
+    });
+    // So a glued weight up to 24 g is one serving, as it always was; spaced or heavier, it reads.
+    expect(splitQuantity("20g whey")).toEqual({ quantity: 1, rest: "20g whey" });
+    expect(splitQuantity("20 g whey")).toEqual({ quantity: 1, rest: "whey", grams: 20 });
+    expect(splitQuantity("25g whey")).toEqual({ quantity: 1, rest: "whey", grams: 25 });
   });
 
   it("keeps the amount usable: snapped to 0.5, at most 10, 1 when nothing was eaten", () => {

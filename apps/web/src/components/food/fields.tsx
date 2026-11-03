@@ -1,11 +1,12 @@
-import { CUSTOM_MAX, FOOD_QTY, nutrientsFor } from "@forge/engine";
+import { addDays, CUSTOM_MAX, FOOD_QTY, localDate, nutrientsFor } from "@forge/engine";
 import { useId } from "react";
 import { timeOf } from "../../data/food.ts";
 import { t } from "../../lib/i18n.ts";
 import { numberVi } from "../../lib/numbers.ts";
+import { dayWord } from "../DayFlagSheet.tsx";
 
-// What the meal sheet and a logged dish's sheet share: typed numbers, a custom line's numbers for
-// its servings, the servings stepper and the time a dish was eaten.
+// What the meal sheet, a logged dish's sheet and the meals card share: typed numbers, a custom
+// line's numbers for its servings, the servings stepper, and the day and time a dish was eaten.
 
 /**
  * "650", "1200", "1.200" (Vietnamese) or "1,200" (English): kcal is a whole number, so a dot or a
@@ -177,15 +178,55 @@ export function ServingFields({
 /** A Vietnamese key: shown through t(). */
 export const FUTURE_TIME = "Giờ này chưa tới. Chọn giờ bạn đã ăn.";
 
-/** "Giờ ăn": a native time picker, never later than now. */
-export function EatenAt({
+/**
+ * Today or one of the 6 days before it, a native picker: the days a meal can still be logged or
+ * fixed on (the server takes a line up to a week old).
+ */
+export function DayChoice({
   value,
-  future,
+  className,
   onChange,
 }: {
   value: string;
+  className: string;
+  onChange: (day: string) => void;
+}) {
+  const today = localDate(new Date());
+  return (
+    <select
+      aria-label={t("Ngày")}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={className}
+    >
+      {Array.from({ length: 7 }, (_, i) => addDays(today, -i)).map((d) => (
+        <option key={d} value={d}>
+          {dayWord(d, today)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+const PICKER =
+  "min-h-11 rounded-xl bg-fill-3 px-3 t-body text-text outline-none focus-visible:ring-2 focus-visible:ring-ink";
+
+/**
+ * "Giờ ăn": a native time picker, never later than now on today. `onDay` puts the day choice in
+ * front of it (the meal sheet); a logged dish keeps its day.
+ */
+export function EatenAt({
+  value,
+  day,
+  future,
+  onChange,
+  onDay,
+}: {
+  value: string;
+  day: string;
   future: boolean;
   onChange: (value: string) => void;
+  onDay?: (day: string) => void;
 }) {
   const id = useId();
   const errorId = useId();
@@ -195,15 +236,19 @@ export function EatenAt({
         <label htmlFor={id} className="t-body">
           {t("Giờ ăn")}
         </label>
-        <input
-          id={id}
-          type="time"
-          value={value}
-          max={timeOf(new Date())}
-          onChange={(e) => onChange(e.target.value)}
-          className="min-h-11 rounded-xl bg-fill-3 px-3 t-body tabular-nums text-text outline-none focus-visible:ring-2 focus-visible:ring-ink"
-          {...(future ? { "aria-invalid": true, "aria-describedby": errorId } : {})}
-        />
+        <div className="flex gap-2">
+          {onDay && <DayChoice value={day} className={PICKER} onChange={onDay} />}
+          <input
+            id={id}
+            type="time"
+            value={value}
+            // Any time of a past day has come.
+            max={day === localDate(new Date()) ? timeOf(new Date()) : undefined}
+            onChange={(e) => onChange(e.target.value)}
+            className={`${PICKER} tabular-nums`}
+            {...(future ? { "aria-invalid": true, "aria-describedby": errorId } : {})}
+          />
+        </div>
       </div>
       {future && (
         <p id={errorId} role="alert" className="t-foot">

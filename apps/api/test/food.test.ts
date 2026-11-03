@@ -329,7 +329,7 @@ describe("POST /api/food/parse", () => {
 
   it("needs a signed-in user who is not blocked by screening", async () => {
     const env = await setupApp(NOW);
-    for (const path of ["/api/food/today", "/api/food/recent"]) {
+    for (const path of ["/api/food/today", "/api/food/day?day=2026-11-01", "/api/food/recent"]) {
       expect((await env.app.request(path)).status).toBe(401);
     }
     const anon = await env.app.request("/api/food/parse", {
@@ -352,6 +352,7 @@ describe("POST /api/food/parse", () => {
       attestedClearance: false,
     });
     expect((await u.get("/api/food/today")).status).toBe(403);
+    expect((await u.get("/api/food/day?day=2026-11-01")).status).toBe(403);
     expect((await u.get("/api/food/recent")).status).toBe(403);
     expect((await u.post("/api/food/parse", { text: "phở" })).status).toBe(403);
   });

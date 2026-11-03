@@ -19,7 +19,8 @@ export const FLAG_WORD: Record<DayFlagKind, string> = {
 export { dayShort };
 
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-const dayWord = (day: string, today: string) =>
+/** "Hôm nay", "Hôm qua", "T2 2/11": a day of the last week, as a day choice lists it. */
+export const dayWord = (day: string, today: string) =>
   day === today
     ? t("Hôm nay")
     : day === addDays(today, -1)

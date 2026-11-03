@@ -1,4 +1,11 @@
-import { type FoodPick, mergePicks, normalizeVi, splitQuantity } from "@forge/engine";
+import {
+  FOOD_QTY,
+  type FoodPick,
+  mergePicks,
+  normalizeVi,
+  splitQuantity,
+  toQuantity,
+} from "@forge/engine";
 import { z } from "zod";
 import data from "./foods.json" with { type: "json" };
 
@@ -70,15 +77,24 @@ const INDEX = foods.map((food) => ({
   }),
 }));
 
+/** A typed weight in servings of `food`, at least half a one: 200 g of a 150 g serving is 1,5. */
+export const servingsIn = (food: Food, grams: number): number =>
+  toQuantity(grams / food.grams) ?? FOOD_QTY.min;
+
 /**
  * Searches the store as the user types: "pho bo" finds "Phở bò", "2 trung" finds an egg with
- * quantity 2. A leading amount and the unit after it are read off first; every other word must
- * start a word of the name or of one alias. Ranks: exact name > name starts with the query >
- * every word in the name > alias; ties keep store order (most eaten first).
+ * quantity 2, "200 g ức gà" the chicken with quantity 1,5 (a 150 g serving). A leading amount and
+ * the unit after it, or a weight, are read off first; every other word must start a word of the
+ * name or of one alias. Ranks: exact name > name starts with the query > every word in the name >
+ * alias; ties keep store order (most eaten first). `quantity` is the best match's; with `grams`,
+ * another dish's is servingsIn(it, grams).
  */
-export function searchFoods(q: string, limit = 8): { quantity: number; foods: Food[] } {
-  const { quantity, rest } = splitQuantity(q);
-  // Grams ("200g") are not part of a dish name.
+export function searchFoods(
+  q: string,
+  limit = 8,
+): { quantity: number; foods: Food[]; grams?: number } {
+  const { quantity, rest, grams } = splitQuantity(q);
+  // Other numbers ("ức gà 2", "7g" for 7 giờ) are not part of a dish name.
   const terms = words(rest).filter((t) => !/^\d/.test(t));
   if (terms.length === 0) return { quantity, foods: [] };
   const query = terms.join(" ");
@@ -94,7 +110,11 @@ export function searchFoods(q: string, limit = 8): { quantity: number; foods: Fo
   }
   // Array.prototype.sort is stable, so equal ranks keep store order.
   hits.sort((a, b) => a.rank - b.rank);
-  return { quantity, foods: hits.slice(0, limit).map((h) => h.food) };
+  const found = hits.slice(0, limit).map((h) => h.food);
+  const top = found[0];
+  return grams && top
+    ? { quantity: servingsIn(top, grams), foods: found, grams }
+    : { quantity, foods: found };
 }
 
 // Words around a meal that name no dish: when ("trưa nay", "lúc 12h30"), who, "ăn"/"uống".
@@ -116,9 +136,14 @@ export function guessFoods(text: string): FoodPick[] {
   const pieces = normalizeVi(text).split(PARTS);
   for (let i = 0; i < pieces.length; i += 2) {
     const part = (pieces[i] ?? "").replace(FILLER, " ").replace(/\s+/g, " ").trim();
-    const { quantity, foods: hits } = searchFoods(part);
+    const { quantity, foods: hits, grams } = searchFoods(part);
     const food = (pieces[i - 1] === " them " && hits.find((f) => f.category === "them")) || hits[0];
-    if (food) picks.push({ foodId: food.id, size: "M", quantity });
+    if (food)
+      picks.push({
+        foodId: food.id,
+        size: "M",
+        quantity: grams ? servingsIn(food, grams) : quantity,
+      });
   }
   return mergePicks(picks);
 }

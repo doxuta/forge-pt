@@ -7,15 +7,15 @@ import {
   type RecentFood,
   type SyncOp,
 } from "@forge/engine";
-import { queryOptions, useQueryClient } from "@tanstack/react-query";
+import { type Query, queryOptions, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "../lib/api.ts";
 import { readCopy, saveCopy } from "../lib/savedCopy.ts";
 import { currentDb } from "./db.ts";
 import { enqueue, flushOutbox, onSent } from "./outbox.ts";
 
 // Food lines are logged and deleted through the outbox (food.log / food.delete), so a meal is
-// counted at once, signal or not. What the screen shows is the server's list for today (or the
-// copy saved on this device) with the ops still queued here applied on top.
+// counted at once, signal or not. What the screen shows is the server's list for a day (today's,
+// or the copy of it saved on this device) with the ops still queued here applied on top.
 
 type FoodLogOp = Extract<SyncOp, { op: "food.log" }>;
 type SavedDay = Pick<FoodToday, "day" | "items">;
@@ -103,10 +103,11 @@ const dayOf = (day: string, items: FoodLogItem[]): FoodToday => ({
 });
 
 /**
- * GET /api/food/today with this device's queued food ops applied. Offline, on a timeout or a 5xx it
- * starts from today's saved copy, or from nothing; a 4xx (403 blocked) is final.
+ * GET /api/food/today (`day` null) or /api/food/day with this device's queued food ops applied.
+ * Today, offline, on a timeout or a 5xx, starts from its saved copy, or from nothing; a 4xx (403
+ * blocked) is final.
  */
-async function fetchFoodToday(): Promise<FoodToday> {
+async function fetchFoodDay(day: string | null): Promise<FoodToday> {
   const db = currentDb();
   // Read before the flush: an op it sends must still show if the GET then fails. An op the server
   // refuses is in the dead letter table once the flush is over, and is left out below.
@@ -114,15 +115,17 @@ async function fetchFoodToday(): Promise<FoodToday> {
   await flushOutbox().catch(() => {});
   let base: SavedDay;
   try {
-    const fresh = await api<FoodToday>("/api/food/today");
+    const fresh = await api<FoodToday>(day ? `/api/food/day?day=${day}` : "/api/food/today");
     base = { day: fresh.day, items: fresh.items };
     // The server's own answer only: a saved queued line could outlive its refusal.
-    saveCopy(SAVED_TODAY, base);
+    if (!day) saveCopy(SAVED_TODAY, base);
   } catch (err) {
-    if (err instanceof ApiError && err.status < 500) throw err;
-    const day = localDate(new Date());
+    // ponytail: only today is saved on the device; a past day waits for the network, as its
+    // queued lines alone would pass for the whole day.
+    if (day || (err instanceof ApiError && err.status < 500)) throw err;
+    const today = localDate(new Date());
     const saved = readCopy<SavedDay>(SAVED_TODAY);
-    base = saved?.day === day ? saved : { day, items: [] };
+    base = saved?.day === today ? saved : { day: today, items: [] };
   }
   const refused = new Set(
     (await db.deadLetter.toArray()).map((row) => `${row.op.op} ${row.op.id}`),
@@ -136,11 +139,21 @@ async function fetchFoodToday(): Promise<FoodToday> {
 // refetchOnReconnect: TanStack turns it off for "always" (as nextSessionQueryOptions).
 export const foodTodayQueryOptions = queryOptions({
   queryKey: ["food", "today"],
-  queryFn: fetchFoodToday,
+  queryFn: () => fetchFoodDay(null),
   networkMode: "always",
   retry: false,
   refetchOnReconnect: true,
 });
+
+/** One of the 6 days before today, for Bữa ăn's day switch; offline it fails, it has no copy. */
+export const foodDayQueryOptions = (day: string) =>
+  queryOptions({
+    queryKey: ["food", "day", day],
+    queryFn: () => fetchFoodDay(day),
+    networkMode: "always",
+    retry: false,
+    refetchOnReconnect: true,
+  });
 
 /** "Món quen": offline, on a timeout or a 5xx the last saved list (of any day). */
 export const foodRecentQueryOptions = queryOptions({
@@ -181,19 +194,26 @@ const opOf = (item: FoodLogItem): FoodLogOp => ({
 /** A logged line as what a new log of it needs (Hoàn tác of a delete logs a copy). */
 export const asNew = ({ id: _id, loggedAt: _at, ...line }: FoodLogItem): RecentFood => line;
 
-/** Logs and deletes food lines through the outbox; Hôm nay shows the change at once. */
+/** Every day's list on this device: today's and a past day's. */
+const DAY_LISTS = {
+  queryKey: ["food"],
+  predicate: (query: Query) => query.queryKey[1] === "today" || query.queryKey[1] === "day",
+};
+
+/** Logs and deletes food lines through the outbox; the day they are on shows the change at once. */
 export function useFoodLog() {
   const queryClient = useQueryClient();
-  const show = async (change: (items: FoodLogItem[]) => FoodLogItem[]) => {
-    const { queryKey } = foodTodayQueryOptions;
+  const show = async (ops: SyncOp[]) => {
     // A fetch already under way read the outbox before this change. Left running, it would land
     // without the change, and an invalidation would only join it while there is no data yet.
-    await queryClient.cancelQueries({ queryKey });
-    queryClient.setQueryData<FoodToday>(
-      queryKey,
-      (prev) => prev && dayOf(prev.day, change(prev.items)),
+    await queryClient.cancelQueries(DAY_LISTS);
+    // As a fetch applies queued ops: each line lands on its own day only, so one eaten yesterday
+    // never reaches today's rings.
+    queryClient.setQueriesData<FoodToday>(
+      DAY_LISTS,
+      (prev) => prev && dayOf(prev.day, withQueued(prev.day, prev.items, ops)),
     );
-    // Then the real list: the server's (or the saved copy) with whatever is still queued.
+    // Then the real lists: the server's (or the saved copy) with whatever is still queued.
     void queryClient.invalidateQueries({ queryKey: ["food"] });
   };
   return {
@@ -201,8 +221,9 @@ export function useFoodLog() {
     async add(lines: RecentFood[], at = new Date()): Promise<FoodLogItem[]> {
       const loggedAt = at.toISOString();
       const items = lines.map((line) => ({ ...line, id: crypto.randomUUID(), loggedAt }));
-      await enqueue(items.map(opOf));
-      await show((current) => [...current, ...items].sort(byTime));
+      const ops = items.map(opOf);
+      await enqueue(ops);
+      await show(ops);
       return items;
     },
     /**
@@ -211,15 +232,16 @@ export function useFoodLog() {
      */
     async replace(old: FoodLogItem, line: RecentFood, at: Date): Promise<FoodLogItem> {
       const item = { ...line, id: crypto.randomUUID(), loggedAt: at.toISOString() };
-      await enqueue([{ ...opOf(item), replaces: old.id }]);
-      await show((current) => [...current.filter((i) => i.id !== old.id), item].sort(byTime));
+      const op = { ...opOf(item), replaces: old.id };
+      await enqueue([op]);
+      await show([op]);
       return item;
     },
     async remove(items: FoodLogItem[]): Promise<void> {
       const at = new Date().toISOString();
-      await enqueue(items.map((item) => ({ op: "food.delete" as const, id: item.id, at })));
-      const gone = new Set(items.map((item) => item.id));
-      await show((current) => current.filter((item) => !gone.has(item.id)));
+      const ops = items.map((item) => ({ op: "food.delete" as const, id: item.id, at }));
+      await enqueue(ops);
+      await show(ops);
     },
   };
 }

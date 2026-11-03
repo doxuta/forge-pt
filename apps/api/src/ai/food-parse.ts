@@ -37,14 +37,18 @@ const SYSTEM = [
   "- Chỉ dùng id có trong danh sách. Không thêm món người dùng không nhắc tới.",
   "- size: S khi phần nhỏ, L khi phần lớn hoặc đặc biệt, còn lại M.",
   "- quantity: số phần, tính theo khẩu phần ghi trong danh sách, bước 0.5 (nửa tô là 0.5). Không nói số lượng thì 1.",
+  "- Người dùng nói số gam hoặc ml thì quantity là số đó chia cho số gam (ml) của khẩu phần, làm tròn bước 0.5: 200 g ức gà luộc (khẩu phần ~150 g) là 1.5. Đã nói số lượng thì quantity là số lượng đó: 2 lon bia 330ml là 2.",
   "- Món ăn kèm như trứng, quẩy, chả, thêm thịt là một món riêng.",
   `- Tối đa ${FOOD_PARSE.maxItems} món. Không có món nào khớp thì trả items rỗng.`,
   "- Món người dùng nhắc tới mà danh sách không có: đưa vào unknown, không đưa vào items. Món có trong danh sách luôn ở items.",
   '- Mỗi món trong unknown: name là tên món như người dùng gõ; portion là phần bạn giả định, ví dụ "1 đĩa ~350 g"; kcal, proteinG, fatG, carbG là ước tính của cả phần đó (kcal là số nguyên, gam lấy 1 chữ số thập phân). Đạm × 4 + tinh bột × 4 + béo × 9 phải gần bằng kcal.',
   `- Tối đa ${FOOD_PARSE.maxEstimates} món trong unknown. Không có món lạ thì trả unknown rỗng.`,
   "",
-  "Danh sách món (id | tên | khẩu phần):",
-  ...foods.map((f) => `${f.id} | ${f.nameVi} | ${f.serving}`),
+  "Danh sách món (id | tên | khẩu phần ~ số gam, đồ uống ~ số ml):",
+  ...foods.map(
+    (f) =>
+      `${f.id} | ${f.nameVi} | ${f.serving} ~${f.grams} ${f.category === "do-uong" ? "ml" : "g"}`,
+  ),
 ].join("\n");
 
 const JSON_SCHEMA = {

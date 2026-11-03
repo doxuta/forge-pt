@@ -1,5 +1,6 @@
 import type { Food } from "@forge/content/foods";
 import {
+  addDays,
   CUSTOM_MAX,
   FOOD_QTY,
   FOOD_SIZES,
@@ -133,14 +134,21 @@ function joined(first: Candidate[], rest: Candidate[]): Candidate[] {
 
 /**
  * The typed text searched on the device: every dish that matches it whole ("pho" gives the phở),
- * or else the best dish of each part ("1 tô phở bò thêm trứng" gives phở bò and an egg). Ticked
- * dishes stay on top.
+ * or else the best dish of each part ("1 tô phở bò thêm trứng" gives phở bò and an egg). A typed
+ * weight is each dish's own servings. Ticked dishes stay on top.
  */
 function searched(store: Store, text: string, ticked: Candidate[]): Candidate[] {
-  const { quantity, foods } = store.searchFoods(text);
+  const { quantity, foods, grams } = store.searchFoods(text);
   const found =
     foods.length > 0
-      ? foods.map((food): Candidate => ({ food, size: "M", quantity, checked: false }))
+      ? foods.map(
+          (food): Candidate => ({
+            food,
+            size: "M",
+            quantity: grams ? store.servingsIn(food, grams) : quantity,
+            checked: false,
+          }),
+        )
       : toCandidates(store, store.guessFoods(text), false);
   return joined(ticked, found);
 }
@@ -435,8 +443,9 @@ function OwnDish({
 
 /**
  * "Ghi bữa ăn": a Món quen chip logs in one tap; or type the meal, tick the dishes, set S/M/L and
- * servings, and add them. "Đọc món" asks AI to split the sentence (online, AI on); offline the
- * search, Món quen and Tự nhập still log, through the outbox. Render only while open.
+ * servings, and add them, on today or one of the 6 days before. "Đọc món" asks AI to split the
+ * sentence (online, AI on); offline the search, Món quen and Tự nhập still log, through the
+ * outbox. Render only while open.
  */
 export function FoodLogSheet({
   onClose,
@@ -464,9 +473,14 @@ export function FoodLogSheet({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [why, setWhy] = useState(false);
-  // "Giờ ăn": null until the user picks one, which means now (at the moment of adding).
+  // The day and "Giờ ăn": null until the user picks one, which means today and now (at the moment
+  // of adding). A past day without a time takes the time shown; one that midnight has pushed off
+  // the day choice's week is today again, which is what the choice then shows.
+  const [picked, setDay] = useState<string | null>(null);
+  const day = picked && picked >= addDays(localDate(new Date()), -6) ? picked : null;
   const [time, setTime] = useState<string | null>(null);
-  const eatenAt = () => (time ? atTime(localDate(new Date()), time) : new Date());
+  const eatenAt = () =>
+    day || time ? atTime(day ?? localDate(new Date()), time ?? timeOf(new Date())) : new Date();
   const future = eatenAt() > new Date();
   // Bumped by each edit of the text and each read: an AI answer for older text is dropped.
   const ticket = useRef(0);
@@ -577,8 +591,10 @@ export function FoodLogSheet({
           {/* For every way in: Món quen, the list and Tự nhập. */}
           <EatenAt
             value={time ?? timeOf(new Date())}
+            day={day ?? localDate(new Date())}
             future={future}
             onChange={(value) => setTime(value || null)}
+            onDay={(d) => setDay(d === localDate(new Date()) ? null : d)}
           />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto pb-4">
