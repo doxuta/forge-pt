@@ -1,6 +1,8 @@
 import {
+  CHECKIN,
   type CheckinStatus,
   localDate,
+  type Reason,
   type TargetWarning,
   type TodayTargets,
 } from "@forge/engine";
@@ -14,6 +16,7 @@ import { numberVi } from "../lib/numbers.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
 import { readCopy, saveCopy } from "../lib/savedCopy.ts";
+import { dayShort } from "../lib/today.ts";
 import { EyeIcon, EyeOffIcon } from "./icons.tsx";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 import { GlassButton, LinkRow } from "./ui.tsx";
@@ -48,6 +51,40 @@ const STATUS_TEXT: Partial<Record<CheckinStatus, string>> = {
   intake_off: "Chỉ tiêu giữ nguyên vì tuần qua bạn ăn lệch chỉ tiêu.",
   recheck: "Forge nhờ bạn xem lại cách ăn và cách cân trước khi chỉnh tiếp.",
 };
+
+/**
+ * A check-in held for weigh-ins, with its own numbers (the checkin.calibrating params): the Monday
+ * it can start, last week's weigh-ins against the 4 it needs, or what is still missing. Never "weigh
+ * more" while only the calendar holds it. Null without those numbers: LEARNING says it in general.
+ */
+export function holdLine(status: CheckinStatus, p: Reason["params"] = {}): string | null {
+  if (status === "calibrating" && typeof p.readyFrom === "string")
+    return t("Forge đang làm quen với cơ thể bạn và sẽ chỉnh calo sớm nhất từ thứ Hai {day}.", {
+      day: dayShort(p.readyFrom),
+    });
+  // last7 counts the weigh-ins the check-in could use: none from a day marked ill or away, nor a
+  // far-off number left out, so it may be fewer than the user typed.
+  if (status === "few_weighins" && typeof p.last7 === "number")
+    return [
+      t("Tuần qua Forge dùng được {n} lần cân của bạn (không tính ngày ốm hoặc đi xa).", {
+        n: p.last7,
+      }),
+      t("Cân ít nhất {min} buổi sáng mỗi tuần thì Forge mới chỉnh calo.", {
+        min: CHECKIN.minLast7,
+      }),
+    ].join(" ");
+  // The engine names only the rule not met yet: too few weigh-ins, too few days, or both.
+  const points = typeof p.points === "number" ? CHECKIN.minPoints - p.points : 0;
+  const days = typeof p.spanDays === "number" ? CHECKIN.minSpanDays - p.spanDays : 0;
+  if (status !== "too_little_data" || (points <= 0 && days <= 0)) return null;
+  return [
+    t("Forge chưa đủ số cân để chỉnh calo."),
+    points > 0 ? t("Còn thiếu {n} lần cân.", { n: points }) : "",
+    days > 0 ? t("Các lần cân cần kéo dài thêm {n} ngày.", { n: days }) : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 
 const WARNING_TEXT: Record<TargetWarning, string> = {
   fast_loss: "Bạn đang giảm cân nhanh hơn mức nên có. Giảm chậm lại giúp giữ cơ và sức tập.",
@@ -96,7 +133,12 @@ export function TargetCard({ open, onClose }: { open: boolean; onClose: () => vo
     macros.fiberG > macros.fiberMinG
       ? `${n(macros.fiberMinG)}–${n(macros.fiberG)}`
       : n(macros.fiberMinG);
-  const statusText = STATUS_TEXT[data.status];
+  // As on Tuần này: a hold with its numbers says what it waits for, never "weigh more" while only
+  // the calendar holds it.
+  const general = STATUS_TEXT[data.status];
+  const statusText =
+    holdLine(data.status, data.reasons.find((r) => r.ruleId === "checkin.calibrating")?.params) ??
+    (general && t(general));
   // The Vietnamese stays the catalog key; the line is translated where it is shown.
   const proteinText = kidney
     ? t("Đạm tối đa {n} g", { n: n(macros.proteinG) })
@@ -168,7 +210,7 @@ export function TargetCard({ open, onClose }: { open: boolean; onClose: () => vo
             </ul>
             <div className="mt-3 space-y-2 t-sub">
               <p className="text-text-2">{t("Chất xơ {n} g", { n: fiber })}</p>
-              {statusText && <p>{t(statusText)}</p>}
+              {statusText && <p>{statusText}</p>}
               {weekChange && !weekChange.undone && (
                 <p>
                   {t("Chỉ tiêu mới từ thứ Hai: {to} kcal (trước {from} kcal).", {

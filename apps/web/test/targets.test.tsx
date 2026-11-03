@@ -178,6 +178,25 @@ it("says why the target is held", async () => {
   expect(screen.queryByText(/Tuần qua bạn ăn/)).not.toBeInTheDocument();
 });
 
+it("names the Monday a calendar-held target waits for, never asking to weigh more", async () => {
+  openToday([
+    200,
+    {
+      ...TARGETS,
+      reasons: [
+        ...TARGETS.reasons,
+        { ruleId: "checkin.calibrating", params: { readyFrom: "2026-11-30" } },
+      ],
+    },
+  ]);
+  expect(
+    await inDetails(
+      "Forge đang làm quen với cơ thể bạn và sẽ chỉnh calo sớm nhất từ thứ Hai 30/11.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/cân thêm vài sáng/)).not.toBeInTheDocument();
+});
+
 it("asks to recheck at the band edge", async () => {
   openToday([200, { ...TARGETS, status: "recheck" }]);
   expect(
