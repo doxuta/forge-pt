@@ -762,9 +762,9 @@ export function AssistantSheet({
 }
 
 /**
- * The chat button: a glass control in a top bar (the workout screen), or, `dock`, the round glass
- * button beside the tab bar on the root tabs, as iOS 26 sets search beside its tabs, in the
- * thumb's reach. The sheet opens on the body (a bar would clip it).
+ * The chat button: a glass control in a top bar (the workout screen), or, `dock`, the tint circle
+ * in the middle of the tab bar on the root tabs, in the thumb's reach. The sheet opens on the body
+ * (a bar would clip it).
  */
 export function AssistantButton({
   session,
@@ -778,14 +778,16 @@ export function AssistantButton({
   return (
     <>
       {dock ? (
-        <button
-          type="button"
-          {...label}
-          className="glass press-sink flex size-[62px] shrink-0 items-center justify-center rounded-full text-ink"
-          onClick={() => setOpen(true)}
-        >
-          <ChatIcon className="size-[26px]" />
-        </button>
+        <span className="flex h-full flex-1 items-center justify-center">
+          <button
+            type="button"
+            {...label}
+            className="press-sink flex size-[50px] items-center justify-center rounded-full bg-tint text-white"
+            onClick={() => setOpen(true)}
+          >
+            <ChatIcon className="size-[26px]" />
+          </button>
+        </span>
       ) : (
         <GlassButton {...label} onClick={() => setOpen(true)}>
           <ChatIcon />

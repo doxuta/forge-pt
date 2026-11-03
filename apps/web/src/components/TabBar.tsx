@@ -24,43 +24,42 @@ export function useTabPath() {
 }
 
 /**
- * The floating glass tab bar, on the four main screens only, with Hỏi Forge in its own glass circle
- * beside it (as iOS 26 sets search beside its tabs). Rendered directly rather than through Konsta's
- * <Tabbar>, which paints a tall blur band under it. One pathname rule drives both the highlight and
- * the router's aria-current, so they never disagree.
+ * The floating glass tab bar, on the four main screens only: one bar, two tabs either side of Hỏi
+ * Forge in the middle. Rendered directly rather than through Konsta's <Tabbar>, which paints a tall
+ * blur band under it. One pathname rule drives both the highlight and the router's aria-current, so
+ * they never disagree.
  */
 export function TabBar() {
   const { pathname, tabBar } = useTabPath();
   if (!tabBar) return null;
+  const tab = ({ to, label, Icon }: (typeof TABS)[number]) => {
+    const active = pathname === to;
+    return (
+      <TabbarLink
+        key={to}
+        component={Link}
+        linkProps={{ to, replace: active, activeOptions: { exact: true } }}
+        active={active}
+        // Not colour alone: the current tab sits on a neutral pill.
+        className={`h-full flex-1 rounded-full px-0 ${active ? "bg-fill-3 text-ink" : "text-text"}`}
+        colors={{ textActiveIos: "text-ink", textIos: "text-text" }}
+        icon={<Icon className="size-[26px]" />}
+        label={<span className="text-[10px] leading-3 font-medium">{t(label)}</span>}
+      />
+    );
+  };
   return (
-    // z-30: under notes and sheets.
-    <div className="fixed inset-x-[var(--margin)] bottom-[max(8px,calc(env(safe-area-inset-bottom)-13px))] z-30 flex h-[62px] gap-2">
-      {/* data-tabbar: styles.css lifts the root notes above the bar. Konsta's ToolbarPane is left
-          out on purpose: its touch handler clicks the link itself and swallows the real click, so
-          the <a> would reload the whole page on iPhone. */}
-      <nav
-        data-tabbar
-        aria-label={t("Các màn chính")}
-        className="glass flex h-full min-w-0 flex-1 items-center rounded-full p-1"
-      >
-        {TABS.map(({ to, label, Icon }) => {
-          const active = pathname === to;
-          return (
-            <TabbarLink
-              key={to}
-              component={Link}
-              linkProps={{ to, replace: active, activeOptions: { exact: true } }}
-              active={active}
-              // Not colour alone: the current tab sits on a neutral pill.
-              className={`h-full flex-1 rounded-full px-0 ${active ? "bg-fill-3 text-ink" : "text-text"}`}
-              colors={{ textActiveIos: "text-ink", textIos: "text-text" }}
-              icon={<Icon className="size-[26px]" />}
-              label={<span className="text-[10px] leading-3 font-medium">{t(label)}</span>}
-            />
-          );
-        })}
-      </nav>
+    // z-30: under notes and sheets. data-tabbar: styles.css lifts the root notes above the bar.
+    // Konsta's ToolbarPane is left out on purpose: its touch handler clicks the link itself and
+    // swallows the real click, so the <a> would reload the whole page on iPhone.
+    <nav
+      data-tabbar
+      aria-label={t("Các màn chính")}
+      className="glass fixed inset-x-[var(--margin)] bottom-[max(8px,calc(env(safe-area-inset-bottom)-13px))] z-30 flex h-[62px] items-center rounded-full p-1"
+    >
+      {TABS.slice(0, 2).map(tab)}
       <AssistantButton dock />
-    </div>
+      {TABS.slice(2).map(tab)}
+    </nav>
   );
 }

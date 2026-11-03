@@ -282,11 +282,15 @@ it("closes the chat when it points to the session to start", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Hỏi Forge" })).toBeNull());
 });
 
-it("sets the chat button beside the tab bar on the root tabs, not in the top bar", async () => {
+it("sets the chat button in the middle of the tab bar on the root tabs, not in the top bar", async () => {
   openToday({});
   const chat = await screen.findByRole("button", { name: "Hỏi Forge" });
   const tabs = screen.getByRole("navigation", { name: "Các màn chính" });
-  expect(chat.previousElementSibling).toBe(tabs);
+  // One bar: Hôm nay, Tuần, then the chat, then Tiến độ, Thư viện.
+  const order = [...tabs.querySelectorAll("a, button")].map(
+    (el) => el.getAttribute("aria-label") ?? el.textContent,
+  );
+  expect(order).toEqual(["Hôm nay", "Tuần", "Hỏi Forge", "Tiến độ", "Thư viện"]);
   const log = screen.getByRole("button", { name: "Ghi" });
   expect(log.parentElement?.contains(chat)).toBe(false);
 });
