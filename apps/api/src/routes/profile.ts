@@ -1,3 +1,4 @@
+import { rangeText } from "@forge/content";
 import { type DbOrTx, profiles, programs, weighIns } from "@forge/db";
 import {
   bodyEditRecord,
@@ -26,14 +27,27 @@ const BODY = ["sex", "birthYear", "heightCm", "jobActivity"] as const;
 // Height, weight (the weigh-in range) and age (18-130: the screening blocks anyone under 18, and Cài đặt
 // can edit the birth year after it) also keep the energy formulas positive and the outlier reference
 // plausible, so a typo cannot break the calorie targets downstream.
-// The waist and neck take the tape ranges of Nhập số đo, inside the table's 10–300 cm CHECK.
-const cm = (site: "waist" | "neck") => z.number().min(GIRTH[site].minCm).max(GIRTH[site].maxCm);
+// The waist and neck take the tape ranges of Nhập số đo, inside the table's 10–300 cm CHECK. A value
+// as stored is not judged again: rows saved under the wider ranges keep saving, and Hồ sơ cannot
+// edit these two (they follow the waist log).
+const cm = (site: "waist" | "neck", stored: number | null | undefined) =>
+  z
+    .number()
+    .refine(
+      (v) => v === stored || (v >= GIRTH[site].minCm && v <= GIRTH[site].maxCm),
+      rangeText(site),
+    );
 const MIN_AGE = 18; // adults only, as the screening and the spec
 const MAX_AGE = 130; // the screening accepts ages up to 130
 
 const IMPOSSIBLE_BODY = "Chiều cao và cân nặng này không thể cùng đúng. Xem lại hai số này.";
 
-const profileBody = (year: number) =>
+type StoredBody = Pick<
+  typeof profiles.$inferSelect,
+  "heightCm" | "weightKg" | "waistCm" | "neckCm"
+>;
+
+const profileBody = (year: number, stored: StoredBody | undefined) =>
   z
     .object({
       sex: z.enum(["male", "female"]),
@@ -44,8 +58,8 @@ const profileBody = (year: number) =>
         .max(year - MIN_AGE),
       heightCm: z.number().min(100).max(250),
       weightKg: z.number().min(WEIGHT.minKg).max(WEIGHT.maxKg),
-      waistCm: cm("waist").nullish(),
-      neckCm: cm("neck").nullish(),
+      waistCm: cm("waist", stored?.waistCm).nullish(),
+      neckCm: cm("neck", stored?.neckCm).nullish(),
       jobActivity: z.enum(["sedentary", "light", "moderate", "heavy"]),
       goal: z.enum(["gain", "lose", "recomp"]),
       ratePctPerWeek: z.number().min(0).max(1),
@@ -60,10 +74,16 @@ const profileBody = (year: number) =>
       // Left out (onboarding's body step, an older client), the stored cadence stays.
       measureCadenceDays: z.literal([3, 7]).optional(),
     })
-    // Each field fits its own range, but a slip can pair them into a body no one has.
-    .refine((p) => bodyPlausibility(p.weightKg, p.heightCm) !== "impossible", {
-      message: IMPOSSIBLE_BODY,
-    });
+    // Each field fits its own range, but a slip can pair them into a body no one has. A pair saved
+    // before this rule is left alone until the weight itself changes: once a weigh-in exists, Hồ sơ
+    // does not show the start weight, so its owner could never put it right.
+    .refine(
+      (p) =>
+        bodyPlausibility(p.weightKg, p.heightCm) !== "impossible" ||
+        (stored?.weightKg === p.weightKg &&
+          bodyPlausibility(stored.weightKg, stored.heightCm) === "impossible"),
+      { message: IMPOSSIBLE_BODY },
+    );
 
 /**
  * Whether an edited start weight moves the formula's weight. Once a weigh-in counts, the formula
@@ -88,9 +108,18 @@ export function profileRoutes(deps: AppDeps) {
       return c.json({ profile: profile ?? null });
     })
     .put("/profile", requireUser(deps), async (c) => {
-      const body = await readBody(c, profileBody(Number(localDate(now()).slice(0, 4))));
-      if (!body.ok) return body.response;
       const userId = c.var.user.id;
+      const [stored] = await db
+        .select({
+          heightCm: profiles.heightCm,
+          weightKg: profiles.weightKg,
+          waistCm: profiles.waistCm,
+          neckCm: profiles.neckCm,
+        })
+        .from(profiles)
+        .where(eq(profiles.userId, userId));
+      const body = await readBody(c, profileBody(Number(localDate(now()).slice(0, 4)), stored));
+      if (!body.ok) return body.response;
       const values = {
         ...body.data,
         waistCm: body.data.waistCm ?? null,

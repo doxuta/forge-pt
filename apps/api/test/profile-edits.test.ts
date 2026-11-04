@@ -1,5 +1,5 @@
 import { EQUIPMENT } from "@forge/content";
-import { programs } from "@forge/db";
+import { profiles, programs } from "@forge/db";
 import {
   addDays,
   type PlannedSession,
@@ -372,5 +372,67 @@ describe("Tiến độ reads the plan the user is really on", () => {
     expect(p.ratePctPerWeek).toBe(0.25);
     const ctx = await contextOf(env.db, u.userId, env.clock.now, undefined);
     expect(ctx).toContain("khoảng 0,25% cân nặng mỗi tuần");
+  });
+});
+
+describe("a stored row outside today's ranges", () => {
+  /** Onboarded under BASE, then the row set as an older rule let it be saved. */
+  const withStored = async (old: Partial<typeof profiles.$inferInsert>) => {
+    const env = await setupApp(at(START));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", BASE);
+    await env.db.update(profiles).set(old).where(eq(profiles.userId, u.userId));
+    const { profile } = (await (await u.get("/api/profile")).json()) as {
+      profile: Record<string, unknown>;
+    };
+    return { u, profile };
+  };
+  const saved = async (r: Response) => {
+    expect(r.status, await r.clone().text()).toBe(200);
+    return ((await r.json()) as { profile: Record<string, unknown> }).profile;
+  };
+
+  it("keeps saving other fields over a neck, a waist or a body pair the new rules refuse", async () => {
+    for (const old of [
+      { neckCm: 75 },
+      { waistCm: 30 },
+      { heightCm: 150, weightKg: 240 },
+      { neckCm: 15, waistCm: 250, heightCm: 100, weightKg: 150 },
+    ]) {
+      const { u, profile } = await withStored(old);
+      const after = await saved(
+        await u.put("/api/profile", { ...profile, goal: "gain", ratePctPerWeek: 0.25 }),
+      );
+      expect(after).toMatchObject({ ...old, goal: "gain" });
+    }
+  });
+
+  it("lets the height change while a start weight Hồ sơ no longer shows stays impossible", async () => {
+    const { u, profile } = await withStored({ heightCm: 150, weightKg: 240 });
+    const after = await saved(await u.put("/api/profile", { ...profile, heightCm: 152 }));
+    expect(after).toMatchObject({ heightCm: 152, weightKg: 240 });
+  });
+
+  it("still judges what is being changed", async () => {
+    const neck = await withStored({ neckCm: 75 });
+    expect((await neck.u.put("/api/profile", { ...neck.profile, neckCm: 74 })).status).toBe(422);
+    // Cleared is a change the rules allow.
+    expect(
+      (await saved(await neck.u.put("/api/profile", { ...neck.profile, neckCm: null }))).neckCm,
+    ).toBe(null);
+
+    const pair = await withStored({ heightCm: 150, weightKg: 240 });
+    expect((await pair.u.put("/api/profile", { ...pair.profile, weightKg: 241 })).status).toBe(422);
+
+    // A fine row cannot be edited into a body no one has, by either number.
+    const fine = await withStored({ goal: "lose" });
+    expect(
+      (await fine.u.put("/api/profile", { ...fine.profile, heightCm: 100, weightKg: 150 })).status,
+    ).toBe(422);
+    expect(
+      (await fine.u.put("/api/profile", { ...fine.profile, weightKg: 240, heightCm: 150 })).status,
+    ).toBe(422);
+    const tall = await withStored({ heightCm: 150, weightKg: 200 });
+    expect((await tall.u.put("/api/profile", { ...tall.profile, heightCm: 130 })).status).toBe(422);
   });
 });
