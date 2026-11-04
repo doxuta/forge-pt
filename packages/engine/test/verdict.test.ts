@@ -462,7 +462,7 @@ it("reads a weight the calorie check-in reads as rising as rising, despite one h
 
 // cutter-woman: on pace at 0.45 kg/week, a line through 28 days read "Cân mới giảm một chút." one
 // week in three or four, and its figure moved 1.7 kg in a week. Same-phase weeks cancel the wave.
-it("never reads a steady cut through a 28-day water wave as behind plan, at any cycle phase", () => {
+it("from 5 weeks on, never reads a steady cut through a water wave as behind plan, at any phase", () => {
   const water = (cycleDay: number) =>
     cycleDay >= 21 ? 0.15 * (cycleDay - 20) : ([0.8, 0.5, 0.2][cycleDay] ?? 0);
   const lose = { ...gain, goal: "lose" as const, ratePctPerWeek: 1, weightKg: 60 };
