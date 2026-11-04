@@ -232,12 +232,9 @@ const STANDARD: Record<
 };
 const STANDARD_BMI = 22;
 const SHOULDER_PER_CHEST = 1.186;
-// ponytail: off. Reaching chest × 1.186 by moving the girdle alone takes 4.5 cm a side on the owner:
-// acromions at 0.166 of stature, the pec's outer fold crumpled, the arm 1 cm into the chest wall. The
-// sculpt's depth and deltoid bulk hold the rest of the band, and GIRDLE_IN_MAX stops well short of it.
-// Ceiling: a lean body without a shoulder tape reads wide. Upgrade path: a thinner sculpt, then this
-// flag on and FIT_DIGEST re-pinned.
-export const SHOULDER_ESTIMATE = false;
+// ponytail: GIRDLE_IN_MAX stops this short on a lean body: 2.5 cm a side reads 103.5 of the owner's
+// 97.3 cm. Going further crumples the pec's outer fold and puts the arm into the chest wall.
+// Ceiling: a lean body reads about 6 cm wide. Upgrade path: a thinner sculpt, then a higher cap.
 /** ANSUR II men's shoulder circumference over stature: lean P10 0.59, all men's range 0.52–0.79. */
 const SHOULDER_PER_STATURE = { min: 0.56, max: 0.8 };
 /** Used when the profile has no usable height. */
@@ -357,7 +354,7 @@ export function shoulderTarget(
   const { minCm, maxCm } = GIRTH.shoulder;
   if (typeof cm === "number" && Number.isFinite(cm) && cm >= minCm && cm <= maxCm)
     return { skinCm: cm, source: "tape" };
-  if (!SHOULDER_ESTIMATE || targets.chest.source !== "tape") return null;
+  if (targets.chest.source !== "tape") return null;
   const h = heightOf(n);
   const est = Math.min(
     SHOULDER_PER_STATURE.max * h,
