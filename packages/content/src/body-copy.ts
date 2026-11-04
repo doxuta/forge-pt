@@ -10,6 +10,7 @@ export const SITE_VI: Record<Site, string> = {
   chest: "Vòng 1 – ngực",
   waist: "Vòng 2 – eo",
   hip: "Vòng 3 – mông",
+  shoulder: "Vòng vai",
   arm: "Bắp tay (gồng)",
   forearm: "Cẳng tay",
   wrist: "Cổ tay",
@@ -24,6 +25,7 @@ export const SITE_SHORT_VI: Record<Site, string> = {
   chest: "Ngực",
   waist: "Eo",
   hip: "Mông",
+  shoulder: "Vai",
   arm: "Bắp tay",
   forearm: "Cẳng tay",
   wrist: "Cổ tay",
@@ -40,6 +42,8 @@ export const SITE_HOW_VI: Record<Site, string> = {
   waist:
     "Quấn thước ở giữa xương sườn dưới cùng và xương hông (thường ngay trên rốn). Bụng thả lỏng, thở ra bình thường rồi đọc số.",
   hip: "Đứng khép chân, quấn thước ngang chỗ mông nhô ra nhiều nhất (nhìn nghiêng trong gương). Thước nằm ngang, sát nhưng không lún.",
+  shoulder:
+    "Đứng thẳng, buông lỏng hai tay. Quấn thước nằm ngang qua chỗ nhô nhất của hai bắp vai, thở ra bình thường rồi đọc số. Dễ nhất là nhờ người đo giúp; đo một mình thì nhìn gương để giữ thước ngang ở sau lưng.",
   arm: "Giơ tay phải ra trước ngang vai, gập khuỷu vuông góc, gồng hết sức. Quấn thước quanh chỗ to nhất.",
   forearm:
     "Thả tay phải dọc thân, bàn tay mở, không nắm. Quấn thước ở chỗ to nhất của cẳng tay, gần khuỷu.",
@@ -55,6 +59,7 @@ export const SITE_EXAMPLE: Record<Site, number> = {
   chest: 92,
   waist: 82.5,
   hip: 95,
+  shoulder: 110,
   arm: 33.5,
   forearm: 28,
   wrist: 16.5,

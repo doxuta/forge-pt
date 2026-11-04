@@ -18,6 +18,7 @@ import { users } from "./auth.ts";
 export type GirthSite =
   | "chest"
   | "hip"
+  | "shoulder"
   | "arm"
   | "forearm"
   | "wrist"
@@ -42,7 +43,7 @@ export const bodyMeasurements = pgTable(
     primaryKey({ columns: [t.userId, t.day, t.site] }),
     check(
       "body_measurements_site_check",
-      sql`${t.site} in ('chest', 'hip', 'arm', 'forearm', 'wrist', 'neck', 'thigh', 'calf', 'ankle')`,
+      sql`${t.site} in ('chest', 'hip', 'shoulder', 'arm', 'forearm', 'wrist', 'neck', 'thigh', 'calf', 'ankle')`,
     ),
     check("body_measurements_cm_check", sql`${t.cm} between 10 and 300`),
   ],

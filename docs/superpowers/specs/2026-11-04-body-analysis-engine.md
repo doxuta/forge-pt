@@ -28,7 +28,7 @@
 Hiểu là:
 1. Phân tích cơ thể phải dùng chung mọi nguồn đang có:
    - phiếu InBody;
-   - 10 vòng đo bằng thước dây (`girth.ts`, `routes/body.ts`);
+   - 11 vòng đo bằng thước dây (`girth.ts`, `routes/body.ts`);
    - cân nặng, nhật ký ăn, giờ ngủ, số bước;
    - nhật ký tập.
 2. Phân tích phải đủ và đúng. Ví dụ "cổ tay nhỏ nên khung xương nhỏ; so với khung đó, ngực và bắp tay còn nhỏ", kèm mức chắc chắn của từng câu.
@@ -61,7 +61,7 @@ Không câu chữ nào trên màn hình hứa số kg cơ.
   - Mức tối đa của vòng đo và khối nạc theo Casey Butt.
   - Ước tính cổ chân từ số liệu ANSUR II.
   - Độ lệch chuẩn hóa giữa các vòng.
-- **`packages/engine/src/analysis.ts` (mới):** hàm `analyzeBody`. Nó gộp InBody, 10 vòng, cân, ăn, ngủ, bước và nhật ký tập, rồi trả về:
+- **`packages/engine/src/analysis.ts` (mới):** hàm `analyzeBody`. Nó gộp InBody, 11 vòng, cân, ăn, ngủ, bước và nhật ký tập, rồi trả về:
   - các "phát hiện" có lời Việt/Anh, mức chắc chắn và dữ liệu gốc;
   - lý do chưa lên cơ, xếp theo tầm quan trọng;
   - danh sách việc cần đo thêm.
@@ -117,6 +117,7 @@ Mỗi hằng số dưới đây phải xuất hiện đúng một lần trong m�
 | Chênh "bình thường" giữa các vòng (điểm %) | bắp tay −6,6; cổ +5,3; ngực −1,3; bắp chân +2,3 | Butt áp lên ANSUR II nam, phân tích của Forge | heuristic | ✔ (tính toán) |
 | Đọc độ lệch | kém rõ: gap ≤ −6; có thể kém: −6 < gap ≤ −3; vượt: gap ≥ +6; cần ≥ 3 vòng trong {bắp tay, cổ, ngực, bắp chân} | Forge (≈ 2 và 1 SD dân số, SD ≈ 3) | heuristic | ✔ (5a) |
 | So riêng hai vòng bắp tay – ngực | `d = %tay − %ngực`; trung vị −5,2, SD 5,2; p95 +3,5; p5 −13,4 | ANSUR II, phân tích của Forge | heuristic | ✔ (5b) |
+| So vai với ngực, chỉ nam (`LAG.shoulderMedian`, `LAG.shoulderP10`, `LAG.shoulderP5`) | `vai ÷ ngực`; trung vị 1,186; ≤ 1,138 (P10) → `possible`; ≤ 1,124 (P5) → `clear` | ANSUR II nam, nhóm săn chắc eo/chiều cao < 0,45 (n = 336), phân tích của Forge. P5 lấy theo hạng gần nhất (1,1244); nội suy tuyến tính cho 1,1253. 15/336 người ≤ 1,124; 33/336 người ≤ 1,138. **Lưu ý:** ANSUR đo ngực ở pha thở khác Forge, nên trên thước của Forge tỉ số đọc hơi cao và luật nghiêng về phía không báo | heuristic | ✔ (tính toán) |
 | Ngân sách sai số; mức chắc chắn cao/vừa/thấp | §5.5 | Forge | heuristic | ⚠ (5c) |
 | FFMI, FFMI chuẩn hóa (chỉ nam) | `FFM/h²`; `+ 6,3 × (1,80 − h)` | Kouri 1995 (PMID 7496846) | vừa | ✔ |
 | Kiểm tra công thức Butt: FFMI chuẩn hóa ngầm định > 26 thì hỏi đo lại cổ tay, cổ chân | 26 | Forge | heuristic | ✔ (đã ghi là lựa chọn thiết kế) |
@@ -149,7 +150,7 @@ Mỗi hằng số dưới đây phải xuất hiện đúng một lần trong m�
 
 | Hằng số | Giá trị | Nguồn | Mức | ✔/⚠ |
 |---|---|---|---|---|
-| Ngưỡng đổi của từng vòng (giữ nguyên `GIRTH.mdcCm`, không hạ) | ngực 3; eo 2,5; mông 2,5; bắp tay 1; cẳng tay 1; cổ tay 0,5; cổ 1; đùi 2; bắp chân 1,5; cổ chân 0,5 | TEM của ANSUR II × 2–3,5 cho tự đo; Barrios 2016 (PMC4855335) | heuristic dựa trên số đo | ✔ (4a, 4b) |
+| Ngưỡng đổi của từng vòng (giữ nguyên `GIRTH.mdcCm`, không hạ) | ngực 3; vai 3; eo 2,5; mông 2,5; bắp tay 1; cẳng tay 1; cổ tay 0,5; cổ 1; đùi 2; bắp chân 1,5; cổ chân 0,5 | TEM của ANSUR II × 2–3,5 cho tự đo; Barrios 2016 (PMC4855335) | heuristic dựa trên số đo | ✔ (4a, 4b) |
 | Bắp tay gồng và thả lỏng là hai vòng khác nhau | — | Ferrari 2022 (PMID 32187154) | vừa | ✔ |
 | Không tính tăng vòng trong 3–4 tuần đầu một giáo án/bước liều mới; đo cách buổi tập nhóm đó ≥ 48 giờ | 3 tuần; 48 giờ | Damas 2016 (PMID 26280652) cho phần phù cơ; 48 giờ là heuristic | vừa / heuristic | ⚠ (4d) |
 | Cổ tay, cổ chân dùng trung vị mọi lần đo; lần mới lệch > 0,5 cm thì hỏi đo lại | 0,5 cm | Forge | heuristic | ⚠ (4e) |
@@ -196,7 +197,7 @@ Mỗi hằng số dưới đây phải xuất hiện đúng một lần trong m�
 
 - **Tỉ lệ Steve Reeves:** bắp tay = 2,52 × cổ tay; bắp chân = 1,92 × cổ chân; ngực:eo 1,72. Đây là thẩm mỹ, không có kiểm chứng kết quả, và dễ bị đọc như phán xét ngoại hình.
 - **Công thức "Grecian ideal" của McCallum:** hệ số chưa kiểm được.
-- **Khung theo bề ngang khuỷu tay:** cần thước kẹp và không nằm trong 10 vòng.
+- **Khung theo bề ngang khuỷu tay:** cần thước kẹp và không nằm trong 11 vòng.
 - **% tối đa cho cẳng tay:** khác cách đo (§2.1).
 - **% tối đa và tín hiệu thước dây cho nữ:** công thức Butt chỉ có nam.
 - **Đổi số InBody sang số DXA:** hai nghiên cứu cho chiều lệch ngược nhau.
@@ -218,7 +219,7 @@ Mỗi hằng số dưới đây phải xuất hiện đúng một lần trong m�
 |---|---|---|---|
 | Hồ sơ | `profiles`: giới, năm sinh, chiều cao, mục tiêu, `ratePctPerWeek`, `level`, `daysPerWeek`, `minutesPerSession`, `focus_muscles`, `focus_since` | — | — |
 | InBody | `scansOf` (`routes/inbody.ts`, xin export, §17.3) | mọi lần đo | Tín hiệu từng vùng: lần đo ≤ 120 ngày, đủ 5 vùng. Kết luận thay đổi: §5.6 |
-| 10 vòng | `seriesOf` (`routes/body.ts`), rồi `siteWindow` (§5.3) cho giá trị hiện tại của từng vòng; `readGirths` chỉ để đọc tăng/giảm | 14 ngày tính lùi từ lần đo gần nhất **của chính vòng đó**; vòng dùng được khi lần đo đó ≥ hôm nay − 35 | Cổ tay, cổ chân lấy trung vị mọi lần; ngực và bắp chân cần cổ chân **đã đo** |
+| 11 vòng | `seriesOf` (`routes/body.ts`), rồi `siteWindow` (§5.3) cho giá trị hiện tại của từng vòng; `readGirths` chỉ để đọc tăng/giảm | 14 ngày tính lùi từ lần đo gần nhất **của chính vòng đó**; vòng dùng được khi lần đo đó ≥ hôm nay − 35 | Cổ tay, cổ chân lấy trung vị mọi lần; ngực và bắp chân cần cổ chân **đã đo** |
 | Cân | `weighIns`, `accepted`, `weightTrend` | 28 ngày | §2.4 (16 lần / 28 ngày) |
 | Ăn | `FoodDay[]` (`foodDaysFor`, `routes/progress.ts`, xin export) | 14 ngày | ≥ 4 ngày đủ trong mỗi tuần |
 | Ngủ | `sleepLogs` | 14 đêm | ≥ 8 đêm, ≥ 4 mỗi tuần |
@@ -738,6 +739,11 @@ export function lagSignals(x: {
   - bắp chân → `calves`;
   - cổ → không nhóm nào.
 - **Chờ đo (`pending`):** ngực chỉ bị chặn vì thiếu cổ chân; hoặc chỉ có 1 vòng xét được.
+- **Vai so với ngực → `side_delts`.** Chỉ nam, chỉ khi qua cổng săn chắc (§5.3). Không cần cổ tay hay cổ chân, vì tỉ số không dùng khung xương. Cần vai và ngực đều có `siteWindow(...) !== null`, mỗi vòng theo cửa sổ của chính nó.
+  - `ratio = vai / ngực`: `ratio ≤ 1,124` → `clear` (độ chắc vừa); `ratio ≤ 1,138` → `possible` (độ chắc thấp); còn lại không có tín hiệu. Điểm như các tín hiệu thước dây khác (2 và 1).
+  - Vai không vào `LAG_SITES` nên không đổi gap của vòng nào. `side_delts` vào `read` khi đủ hai vòng, dù có báo hay không.
+  - Vai không bao giờ vào `pending`: để trống thì không hỏi gì, và tấm chọn ưu tiên chọn sẵn những nhóm đang chờ đo.
+  - Một lần đo vai tính là một lần đo cho `lastMeasured` và `measuredSince`; nếu không, nhóm đã vào vì luật này không thể ra.
 
 **Nguồn 2, InBody.**
 - Lần đo mới nhất có đủ 5 vùng, ≤ 120 ngày.
@@ -1160,6 +1166,7 @@ export const ANSUR_FORGE = forge(
     "Forge so từng vòng với mức tối đa theo khung xương của chính bạn, rồi trừ đi chênh lệch mà hầu hết đàn ông đều có, ví dụ bắp tay thường thấp hơn cổ. " +
     "Vòng nào thấp hơn trung bình các vòng khác từ 6 điểm trở lên là đang kém rõ, từ 3 đến 6 điểm là có thể đang kém. " +
     "Cần đo ít nhất 3 trong 4 vòng: bắp tay, cổ, ngực, bắp chân; nếu mới có bắp tay và ngực thì Forge so riêng hai vòng này. " +
+    "Nếu bạn đo cả vòng vai (không bắt buộc), Forge chia vai cho ngực rồi so với 336 đàn ông săn chắc trong số đo của quân đội Mỹ: đây là phép so với số đông, không phải một chuẩn đẹp. " +
     "Trên máy InBody, cơ tay thấp hơn cơ chân từ 10 điểm trở lên cũng là dấu hiệu tay kém, nhưng chỉ dùng để xác nhận. " +
     "Số từng vùng của InBody so với cân nặng hiện tại chứ không so với mức tốt nhất, và đo buổi tối thì nước dồn xuống chân nên chân đọc cao hơn.",
   titleEn: "Which muscles lag",
@@ -1167,6 +1174,7 @@ export const ANSUR_FORGE = forge(
     "Forge compares each site with the ceiling for your own frame, then removes the gaps almost every man has, such as arms usually reading lower than the neck. " +
     "A site 6 or more points below the average of the others clearly lags; 3 to 6 points means it may lag. " +
     "It needs at least 3 of 4 sites: arm, neck, chest, calf; with only arm and chest, Forge compares those two directly. " +
+    "If you also measure your shoulders (optional), Forge divides them by your chest and compares that with 336 lean men in US Army measurements: a comparison with other men, not a beauty target. " +
     "On the InBody scale, arm muscle 10 or more points below leg muscle is also a sign that the arms lag, but it only confirms. " +
     "InBody's per-part numbers compare with your current weight, not with a best level, and in the evening body water settles in the legs, so they read higher.",
   sources: [ANSUR_FORGE, INBODY_270, LING_2011, SCHOENFELD_2020_BIA],
@@ -1318,6 +1326,13 @@ const COPY_2 = {
     body: {
       vi: "So với khung xương, vòng ngực có vẻ thấp hơn bắp tay nhiều hơn mức thường gặp, nhưng Forge cần số đo cổ chân để chắc. Nếu cổ chân của bạn từ khoảng {ankle} cm trở lên, ngực thấp hơn bắp tay nhiều hơn 95 trên 100 đàn ông, tức ngực và lưng là phần kém nhất. Vòng ngực đo dưới nách gồm cả cơ ngực và cơ lưng hai bên.",
       en: "Against your frame, your chest seems to trail your arms more than usual, but Forge needs your ankle measurement to be sure. If your ankle is about {ankle} cm or more, your chest trails your arms more than in 95 of 100 men, which makes chest and back your weakest area. A chest tape under the armpits takes in both the chest and the muscles of the upper back.",
+    },
+  },
+  "balance.tape.shoulder": {
+    title: { vi: "Vai đang kém hơn ngực", en: "Your shoulders lag your chest" }, // possible: "Có thể vai đang kém hơn ngực"
+    body: {
+      vi: "So với vòng ngực, vòng vai của bạn thấp hơn mức thường gặp ở đàn ông săn chắc. Vai bằng khoảng {ratio} lần ngực; trong nhóm săn chắc ở số đo của quân đội Mỹ, thường gặp là khoảng {median} lần, và cứ 100 người có chưa tới 5 người thấp như vậy. Đây là phép so với số đông, không phải một chuẩn đẹp.", // possible: "chưa tới 10 người"
+      en: "Against your chest, your shoulder girth is lower than usual for lean men. Your shoulders are about {ratio} times your chest; among lean men in US Army measurements about {median} times is typical, and fewer than 5 in 100 are this low. This compares you with other men; it isn't a beauty target.",
     },
   },
   "balance.tape.behind": {
@@ -1578,6 +1593,12 @@ Giá trị mong đợi tính từ hằng số trong test, không chép tay. Số
 - **Ca neo cửa sổ:** bắp tay 31 và ngực 82 đo ngày 03/11, cổ chân 21 đo **ngày 18/11** (15 ngày sau), hôm nay 19/11 → `siteWindow` vẫn trả bắp tay và ngực, `d` 5,07, ngực `clear`. Cùng dữ liệu đó, `readGirths` cho bắp tay và ngực `skipped`; test này bắt lỗi dùng nhầm `readGirths().now`.
 - Cổ chân 21 và bắp chân 34, không có cổ → ngực −3,89 → 1 điểm → không vào. Thêm InBody → vẫn 1, vì InBody không xét thân.
 
+**Vai so với ngực (ngực 82 của chủ dự án):**
+- Vai 92,0 → 1,122, `clear`, 2 điểm. Vai 93,0 → 1,134, `possible`, 1 điểm. Vai 94,0 → 1,146, không có tín hiệu.
+- Biên với ngực 100: vai 112,4 `clear`; 112,5 và 113,8 `possible`; 113,9 không có.
+- Không có số đo vai → kết quả `lagSignals` đúng như trước, cả `pending` và `read`.
+- Nữ, PBF 26, thiếu ngực, ngực hoặc vai quá 35 ngày → không có tín hiệu.
+
 **`chooseFocus`:**
 - Điểm theo tuần 2 → 1 → 1 → 0, có số đo mới: ra ở tuần thứ 4 kể từ khi vào, không ra sớm hơn.
 - Như trên nhưng không có số đo mới: không ra.
@@ -1823,17 +1844,12 @@ Trước khi làm đợt nào: dùng worktree riêng (`using-git-worktrees`), v�
 3. **Nhịp tăng cân 0,5 %/tuần cho chủ dự án** (khoảng 0,28 kg/tuần; nghiên cứu gợi ý 0,35–0,5 % cho người mới, mỡ thấp). Nhịp 0,25 % đúng bằng chứng nhưng chậm tới mức khoảng 6 tuần mới phân biệt được với nhiễu. *Đề xuất: hiện nút, chủ dự án tự bấm.*
 4. **Ưu tiên ngay bây giờ: [ngực, tay sau, tay trước] theo lựa chọn của chủ dự án**, hay chờ đo cổ chân để Forge tự chọn. *Đề xuất: chọn ngay*. Chi phí chỉ là phút trống của buổi Đẩy và Kéo; không nhóm nào mất hiệp.
 5. **Bảng % mỡ khỏe mạnh cho người châu Á** trên thẻ InBody (§17.3 mục 7). *Đề xuất: giữ như hiện tại cho tới khi có bảng InBody cho người Việt.*
-6. **Vòng vai.** Chưa thêm vòng thứ 11. Có bốn lý do:
-   - Không tự đo được: thước phải vòng qua lưng, ngang chỗ nhô nhất của hai bắp vai, tay buông. Cả 10 vòng hiện có đều tự đo được, và `GIRTH.mdcCm` giả định hai lần tự đo.
-   - Không có mức tối đa của Butt cho vai, cũng không có ngưỡng sức khỏe nào.
-   - §6.1 không có tín hiệu nào dẫn tới `side_delts` hay `rear_delts`, nên con số chỉ để xem.
-   - Bản 3D lấy bề ngang vai từ chiều cao, ngực, bắp tay và nạc InBody, không đo trực tiếp.
+6. **Vòng vai.** Chủ dự án quyết định 2026-11-04: "vẫn phải nên đo thêm vai... cơ vai cũng cần tập trung", rồi nói rõ: vai chỉ thành nhóm ưu tiên "nếu thấy cần, hoặc engine cho phép". Vì vậy có thêm vòng thứ 11, `shoulder`, và đây là dữ liệu cho engine, không phải một ưu tiên ép sẵn:
+   - Vòng vai không bắt buộc. Để trống thì không có gì đổi với bất kỳ ai: không có tín hiệu, không có mục `pending`, không có mục `missing`.
+   - Luật §6.1 (vai ÷ ngực) là đường duy nhất dẫn tới `side_delts`. `chooseFocus` giữ nguyên logic điểm và giữ chỗ: mức `clear` được 2 điểm nên vào được, mức `possible` được 1 điểm nên không tự vào.
+   - Không có gì khác ép vai vào ưu tiên. Không mã cứng ưu tiên nào cho chủ dự án. Số của chủ dự án hiện là ngực 82, vai chưa đo.
+   - Đo vai nên có người giúp; đo một mình thì nhìn gương để giữ thước ngang ở sau lưng. `GIRTH.shoulder` cùng lớp với ngực.
+   - Vai vẫn không có mức tối đa của Butt, nên không nằm trong `LAG_SITES` và không vào phép tính gap.
+   - Chưa làm: vòng mới cho bộ giải thước dây của 3D (bước sau); `focusSite("side_delts")` ở §8 vẫn `null`, vì đổi sang vai sẽ làm người chọn tay nhóm này mà chưa đo vai nhận `inputs_missing`.
 
-   Sẽ thêm khi chủ dự án có người đo giúp đều đặn, hoặc khi vai của bản 3D lệch rõ so với gương. Lúc đó cần:
-   - migration cho check của `body_measurements.site`;
-   - `GIRTH.shoulder`;
-   - lời, cách đo và tiếng Anh;
-   - một vòng mới cho bộ giải thước dây của 3D;
-   - một luật vai cho §6.1.
-
-**Đã chốt 2026-11-04.** Chủ dự án giao: "tự quyết hết đi". Mục 1–3 và 5 theo đề xuất. Mục 4 là Forge tự chọn, vì cổ chân đã đo (20 cm). Mục 6 như trên. Chủ dự án có quyền bác từng mục.
+**Đã chốt 2026-11-04.** Chủ dự án giao: "tự quyết hết đi". Mục 1–3 và 5 theo đề xuất. Mục 4 là Forge tự chọn, vì cổ chân đã đo (20 cm). Mục 6 theo quyết định của chủ dự án ở trên. Chủ dự án có quyền bác từng mục.

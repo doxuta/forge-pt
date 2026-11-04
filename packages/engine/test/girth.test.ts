@@ -29,11 +29,12 @@ const one = (
 };
 
 describe("girth sites", () => {
-  it("lists the ten sites in the owner's order, each with its limits", () => {
+  it("lists the eleven sites in the owner's order, each with its limits", () => {
     expect(SITES).toEqual([
       "chest",
       "waist",
       "hip",
+      "shoulder",
       "arm",
       "forearm",
       "wrist",
@@ -46,6 +47,7 @@ describe("girth sites", () => {
     expect(GIRTH.waist).toMatchObject({ minCm: WAIST.minCm, maxCm: WAIST.maxCm, mdcCm: 2.5 });
     expect(GIRTH.wrist).toMatchObject({ minCm: 10, maxCm: 30, mdcCm: 0.5 });
     expect(GIRTH.ankle).toMatchObject({ minCm: 15, maxCm: 40, mdcCm: 0.5 });
+    expect(GIRTH.shoulder).toEqual({ minCm: 60, maxCm: 200, mdcCm: 3, confirmCm: 4, thirdCm: 1 });
   });
 });
 

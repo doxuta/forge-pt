@@ -1,0 +1,2 @@
+ALTER TABLE "body_measurements" DROP CONSTRAINT "body_measurements_site_check";--> statement-breakpoint
+ALTER TABLE "body_measurements" ADD CONSTRAINT "body_measurements_site_check" CHECK ("body_measurements"."site" in ('chest', 'hip', 'shoulder', 'arm', 'forearm', 'wrist', 'neck', 'thigh', 'calf', 'ankle'));

@@ -308,6 +308,109 @@ const replayOwner = (girths = OWNER_GIRTHS, scans: InBodyScan[] = [APR, NOV]) =>
     }),
   );
 
+describe("the shoulder against the chest (§6.1)", () => {
+  const withShoulder = (shoulder: number, chest = 82, over = {}) =>
+    owner({ girths: { ...OWNER_GIRTHS, chest: at(chest), shoulder: at(shoulder) }, ...over });
+  const delts = (r: ReturnType<typeof lagSignals>) =>
+    r.signals.filter((s) => s.muscle === "side_delts");
+
+  it("reads both sides of each threshold at the owner's chest of 82", () => {
+    expect(delts(withShoulder(92))).toEqual([
+      {
+        muscle: "side_delts",
+        source: "tape",
+        level: "clear",
+        confidence: "medium",
+        site: "shoulder",
+        value: 1.122,
+        asOf: DAY,
+      },
+    ]);
+    expect(pts(withShoulder(92), "side_delts")).toBe(2);
+    expect(delts(withShoulder(93))).toMatchObject([
+      { level: "possible", confidence: "low", value: 1.134 },
+    ]);
+    expect(pts(withShoulder(93), "side_delts")).toBe(1);
+    expect(delts(withShoulder(94))).toEqual([]);
+    expect(pts(withShoulder(94), "side_delts")).toBe(0);
+  });
+
+  it("holds the thresholds exactly", () => {
+    expect([LAG.shoulderP5, LAG.shoulderP10]).toEqual([1.124, 1.138]);
+    const level = (shoulder: number) => delts(withShoulder(shoulder, 100))[0]?.level;
+    expect(level(112.4)).toBe("clear");
+    expect(level(112.5)).toBe("possible");
+    expect(level(113.8)).toBe("possible");
+    expect(level(113.9)).toBeUndefined();
+  });
+
+  it("changes nothing for a user with no shoulder reading", () => {
+    const fixtures = [
+      OWNER_GIRTHS,
+      { ...OWNER_GIRTHS, ankle: at(21) },
+      { ...OWNER_GIRTHS, ankle: at(21), neck: at(34), calf: at(34) },
+      { arm: at(31), waist: at(73), wrist: at(15) },
+      {},
+    ];
+    for (const girths of fixtures)
+      for (const over of [{}, { scans: [] }, { sex: "female" as const }]) {
+        const r = owner({ girths: { ...girths, shoulder: [] }, ...over });
+        expect(r).toEqual(owner({ girths, ...over }));
+        expect(r.read.has("side_delts")).toBe(false);
+        expect(r.pending.some((p) => p.muscle === "side_delts")).toBe(false);
+      }
+  });
+
+  it("reads the delts past the gate even when they do not lag, and never asks for the tape", () => {
+    expect(withShoulder(94).read.has("side_delts")).toBe(true);
+    expect(withShoulder(92).pending).toEqual(owner().pending);
+    expect(owner({ girths: { shoulder: at(92), waist: at(73) } }).pending).toEqual([]);
+  });
+
+  it("stays silent for women, above the lean gate, and without a comparable pair", () => {
+    const fat = scanAt("2026-11-01T08:00:00+07:00", { pbf: 26 });
+    for (const r of [
+      withShoulder(92, 82, { sex: "female" }),
+      withShoulder(92, 82, { scans: [fat] }),
+      owner({ girths: { shoulder: at(92), waist: at(73), wrist: at(15) } }), // no chest
+      owner({ girths: { ...OWNER_GIRTHS, chest: at(82, "2026-09-01"), shoulder: at(92) } }),
+      owner({ girths: { ...OWNER_GIRTHS, shoulder: at(92, "2026-09-01") } }),
+    ]) {
+      expect(delts(r)).toEqual([]);
+      expect(r.read.has("side_delts")).toBe(false);
+    }
+  });
+
+  it("needs no wrist or ankle: the ratio uses no frame, and each site keeps its own window", () => {
+    const girths = { chest: at(82, "2026-10-20"), waist: at(73), shoulder: at(92) };
+    expect(delts(owner({ girths }))).toMatchObject([{ level: "clear", asOf: DAY }]);
+  });
+
+  it("averages each site's own window before dividing", () => {
+    const shoulder = [
+      { day: "2026-10-30", cm: 91 },
+      { day: DAY, cm: 93 },
+    ];
+    expect(delts(owner({ girths: { ...OWNER_GIRTHS, shoulder } }))).toMatchObject([
+      { level: "clear", value: 1.122 },
+    ]);
+  });
+
+  it("leaves the other sites' signals as they were", () => {
+    const girths = { ...OWNER_GIRTHS, ankle: at(21), neck: at(34), calf: at(34) };
+    const with92 = owner({ girths: { ...girths, shoulder: at(92) } });
+    const without = owner({ girths });
+    expect(with92.signals.filter((s) => s.muscle !== "side_delts")).toEqual(without.signals);
+    expect(pts(with92, "chest")).toBe(pts(without, "chest"));
+  });
+
+  it("counts a shoulder session as a measurement", () => {
+    expect(owner({ girths: { shoulder: at(92, "2026-11-04") }, scans: [] }).lastMeasured).toBe(
+      "2026-11-04",
+    );
+  });
+});
+
 describe("replayFocus over the owner's data (§6.2, §14.2)", () => {
   it("picks nothing now: InBody alone gives the arms one point each", () => {
     expect(replayOwner()).toEqual({ muscles: [] });
@@ -326,6 +429,28 @@ describe("replayFocus over the owner's data (§6.2, §14.2)", () => {
     const girths = { ...OWNER_GIRTHS, ankle: at(21), calf: at(34) };
     expect(replayOwner(girths)).toEqual({ muscles: [] });
     expect(replayOwner(girths, [])).toEqual({ muscles: [] });
+  });
+
+  it("takes the delts in only at 2 points: a clear ratio enters, a possible one does not", () => {
+    expect(replayOwner({ ...OWNER_GIRTHS, shoulder: at(92) })).toEqual({
+      muscles: [{ muscle: "side_delts", since: "2026-11-09" }],
+    });
+    expect(replayOwner({ ...OWNER_GIRTHS, shoulder: at(93) })).toEqual({ muscles: [] });
+    expect(replayOwner({ ...OWNER_GIRTHS, shoulder: at(94) })).toEqual({ muscles: [] });
+    expect(replayOwner()).toEqual({ muscles: [] });
+  });
+
+  it("lets a shoulder session serve the delts' block, or a focus could never leave", () => {
+    const week = focusWeekAt({
+      sex: "male",
+      heightCm: 172,
+      scans: [],
+      girths: { shoulder: at(92, "2026-12-01") },
+      basePlanned: BASE,
+      excluded: new Set(),
+    });
+    expect(week("2026-12-07").measuredSince("2026-11-09")).toBe(true);
+    expect(week("2026-11-30").measuredSince("2026-11-09")).toBe(false);
   });
 
   it("knows a measurement since a day only from data before the Monday", () => {

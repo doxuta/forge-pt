@@ -31,7 +31,7 @@ export type Vec3 = [x: number, y: number, z: number];
 type Limb = Exclude<InBodySegment, "trunk">;
 /** The rig's tape sites; the shoulder is a ring of its own (see shoulderTarget). */
 export type TapeSite = Exclude<Site, "shoulder">;
-export const TAPE_SITES = SITES.filter((s): s is TapeSite => (s as string) !== "shoulder");
+export const TAPE_SITES = SITES.filter((s): s is TapeSite => s !== "shoulder");
 /** A centre line the fit scales about: the trunk (with neck and head), each arm, each leg. */
 export type Chain = "trunk" | Limb;
 /** The order of the four _limb weight channels (the trunk's weight is what they leave). */
@@ -352,7 +352,8 @@ export function shoulderTarget(
 ): ShoulderTarget | null {
   const cm = n.girths.shoulder;
   const muscleCm = (skinCm: number) => skinCm - 2 * Math.PI * targets.chest.fatCm;
-  if (typeof cm === "number" && Number.isFinite(cm) && cm >= 60 && cm <= 200)
+  const { minCm, maxCm } = GIRTH.shoulder;
+  if (typeof cm === "number" && Number.isFinite(cm) && cm >= minCm && cm <= maxCm)
     return { skinCm: cm, muscleCm: muscleCm(cm), source: "tape" };
   if (!SHOULDER_ESTIMATE || targets.chest.source !== "tape") return null;
   const h = heightOf(n);

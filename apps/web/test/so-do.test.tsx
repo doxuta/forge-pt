@@ -45,13 +45,14 @@ const site = async (name: string) =>
 const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
 const save = () => screen.getByRole("button", { name: "Lưu số đo" });
 
-it("lists all ten sites, each with how to measure and a decimal keypad", async () => {
+it("lists all eleven sites, each with how to measure and a decimal keypad", async () => {
   open();
   expect(await screen.findByRole("heading", { level: 1, name: "Nhập số đo" })).toBeInTheDocument();
   const names = [
     "Vòng 1 – ngực",
     "Vòng 2 – eo",
     "Vòng 3 – mông",
+    "Vòng vai",
     "Bắp tay (gồng)",
     "Cẳng tay",
     "Cổ tay",
@@ -90,6 +91,44 @@ it("saves the sites typed, skips the rest, and goes to Tiến độ", async () =
         { site: "ankle", readings: [22.1] },
       ],
     },
+  ]);
+});
+
+it("shows the shoulder row, sends nothing for it when empty, and saves it when typed", async () => {
+  const { fetchMock, router } = open();
+  const shoulder = await site("Vòng vai");
+  expect(shoulder.getByText(/chỗ nhô nhất của hai bắp vai/)).toBeInTheDocument();
+  expect(shoulder.getByRole("textbox", { name: "Lần 1 (cm)" })).toHaveValue("");
+  // A number out of range blocks the page; cleared again, the row is simply left out.
+  const first = shoulder.getByRole("textbox", { name: "Lần 1 (cm)" });
+  type(first, "59");
+  fireEvent.blur(first);
+  expect(await shoulder.findByText("Nhập Vòng vai từ 60 đến 200 cm, ví dụ 110.")).toBeVisible();
+  expect(save()).toBeDisabled();
+  type(first, "");
+  const chest = await site("Vòng 1 – ngực");
+  type(chest.getByRole("textbox", { name: "Lần 1 (cm)" }), "82");
+  expect(save()).toBeEnabled();
+  type(first, "110,5");
+  fireEvent.click(save());
+  await waitFor(() => expect(router.state.location.pathname).toBe("/tien-do"));
+  expect(bodiesOf(fetchMock, "POST", "/api/measurements")).toEqual([
+    {
+      entries: [
+        { site: "chest", readings: [82] },
+        { site: "shoulder", readings: [110.5] },
+      ],
+    },
+  ]);
+});
+
+it("saves the other sites with the shoulder left empty", async () => {
+  const { fetchMock, router } = open();
+  type((await site("Vòng 1 – ngực")).getByRole("textbox", { name: "Lần 1 (cm)" }), "82");
+  fireEvent.click(save());
+  await waitFor(() => expect(router.state.location.pathname).toBe("/tien-do"));
+  expect(bodiesOf(fetchMock, "POST", "/api/measurements")).toEqual([
+    { entries: [{ site: "chest", readings: [82] }] },
   ]);
 });
 
@@ -251,8 +290,8 @@ it("speaks English when the owner picks it", async () => {
       await screen.findByRole("heading", { level: 1, name: "Log measurements" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save measurements" })).toBeDisabled();
-    expect(screen.getAllByRole("textbox", { name: "Reading 1 (cm)" })).toHaveLength(10);
-    expect(screen.getAllByRole("textbox", { name: "Reading 2 (cm)" })).toHaveLength(10);
+    expect(screen.getAllByRole("textbox", { name: "Reading 1 (cm)" })).toHaveLength(11);
+    expect(screen.getAllByRole("textbox", { name: "Reading 2 (cm)" })).toHaveLength(11);
     const reminder = await screen.findByText(
       "Forge reminds you to measure every week; change it in Settings › Profile.",
     );

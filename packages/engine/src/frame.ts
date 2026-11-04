@@ -99,6 +99,12 @@ export const LAG = {
   minSites: 3,
   pairP95: 3.5, // arm% − chest% above this: chest behind
   pairP5: -13.4, // below this: arm behind
+  // Shoulder ÷ chest, ANSUR II men with waist/height < 0.45 (n = 336), Forge analysis. ANSUR takes
+  // the chest at another breath phase than Forge's tape, so here the ratio reads a little high and
+  // the rule errs toward not firing.
+  shoulderMedian: 1.186,
+  shoulderP10: 1.138, // at or below: side delts possibly behind
+  shoulderP5: 1.124, // at or below: side delts clearly behind
   equalPts: 5,
 } as const;
 export type LagSite = keyof typeof LAG.offsets; // "arm" | "neck" | "chest" | "calf"

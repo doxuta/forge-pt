@@ -1,11 +1,12 @@
 import { GIRTH, GIRTH_WINDOW } from "./constants.ts";
 import { addDays, daysBetween } from "./time.ts";
 
-/** Display order, as the owner listed them: vòng 1, 2, 3, then the arm down, the neck, the leg down. */
+/** Display order, as the owner listed them: vòng 1, 2, 3, then the shoulder and arm down, the neck, the leg down. */
 export const SITES = [
   "chest",
   "waist",
   "hip",
+  "shoulder",
   "arm",
   "forearm",
   "wrist",

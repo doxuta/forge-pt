@@ -45,7 +45,7 @@ export interface LagSignal {
   level: "clear" | "possible";
   confidence: Confidence;
   site?: Site; // tape only
-  value: number; // tape: gap or pairwise d; inbody: legs − arms (or arms − legs), points
+  value: number; // tape: gap, pairwise d or shoulder ÷ chest; inbody: legs − arms (or arms − legs), points
   asOf: string; // newest day of the data used
 }
 
@@ -251,6 +251,27 @@ export function lagSignals(x: {
     }
   }
 
+  // The shoulder against the chest: men, lean enough, no frame involved so no wrist. Never in
+  // `pending`: an empty shoulder asks for nothing, and the focus sheet preselects what is pending.
+  const shoulder = siteWindow(x.girths.shoulder ?? [], x.today);
+  if (shoulder) days.push(shoulder.last);
+  const chest = windows.get("chest");
+  if (x.sex === "male" && shoulder && chest && leanForTape(x)) {
+    read.add("side_delts");
+    const ratio = Number((shoulder.now / chest.now).toPrecision(12));
+    const level = ratio <= LAG.shoulderP5 ? "clear" : ratio <= LAG.shoulderP10 ? "possible" : null;
+    if (level)
+      signals.push({
+        muscle: "side_delts",
+        source: "tape",
+        level,
+        confidence: level === "clear" ? "medium" : "low",
+        site: "shoulder",
+        value: Math.round(ratio * 1000) / 1000,
+        asOf: [shoulder.last, chest.last].sort().at(-1) as string,
+      });
+  }
+
   const points = new Map<Muscle, number>();
   for (const s of signals) {
     const p = s.source === "inbody" ? INBODY_POINTS : TAPE_POINTS[s.level];
@@ -378,7 +399,9 @@ export function focusWeekAt(x: {
     const lag = lagSignals({ ...x, today: monday, scans, girths });
     const days = [
       ...scans.map(scanDay),
-      ...LAG_SITES.flatMap((site) => (girths[site] ?? []).map((l) => l.day)),
+      ...[...LAG_SITES, "shoulder" as const].flatMap((site) =>
+        (girths[site] ?? []).map((l) => l.day),
+      ),
     ];
     return {
       monday,

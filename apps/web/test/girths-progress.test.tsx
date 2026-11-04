@@ -194,6 +194,9 @@ it("speaks English on the measurements card and its sheet", async () => {
     expect(row.textContent).toBe(`${waist}Down 2,6 cm from 4 weeks ago85,6 cm`);
     const ankle = tr(SITE_VI.ankle);
     expect((await s.findByText(ankle)).closest(".row")?.textContent).toBe(`${ankle}Not measured`);
+    expect((await s.findByText("Shoulders")).closest(".row")?.textContent).toBe(
+      "ShouldersNot measured",
+    );
     expect(ownWords(region.textContent)).not.toMatch(VI_MARKS);
     // The site's name comes from the content catalog; the sheet's own words are English.
     fireEvent.click(await s.findByRole("button", { name: /85,6 cm$/ }));
