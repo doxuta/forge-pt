@@ -1,6 +1,7 @@
 import { SINGLE_JOINT_PATTERNS, targetRirFor } from "./autoreg.ts";
 import {
   AFTER_SPORT_NO_HEAVY_LOWER_HOURS,
+  JUNK_SET_RIR,
   PLYO_MAX_PER_WEEK,
   REST_SEC,
   SESSION_TIME,
@@ -264,15 +265,23 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         substitutes: [],
         reasons: [{ ruleId: "plyo.block" }],
       };
-    if (ex.loadType === "bodyweight")
+    const last = input.lastPerformance.get(ex.id) ?? null;
+    if (ex.loadType === "bodyweight") {
+      // No load to calibrate or ease: only the rep range moves, its bottom a rep lower each session
+      // the lift keeps falling short and back once the reps reach it. A deload keeps last time's
+      // range; a swapped-in lift starts on its own.
+      const fresh = d.swapped || last === null;
+      const p = fresh || deloadReason !== null ? null : nextPrescription(last, ex, null);
+      const repRange = fresh ? ex.repRange : (p?.repRange ?? last.repRange);
+      const decrease = p?.reason?.ruleId === "progression.decrease" ? [p.reason] : [];
       return {
         ...shell,
-        sets: repeat(ex.repRange, targetRirFor(ex), null),
+        sets: repeat(repRange, targetRirFor(ex), null),
         substitutes: [],
-        reasons: swapReasons,
+        reasons: [...decrease, ...swapReasons],
       };
+    }
 
-    const last = input.lastPerformance.get(ex.id) ?? null;
     // The RIR step 6b ends up asking for (break ramp, then moderate-only), so a load calibrated
     // from an e1RM is one the lifter can move for the bottom of the range at that RIR. A deload
     // keeps the same loads on purpose and is left out.
@@ -316,10 +325,8 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         loadKg = eased;
         override = [
           ...(override ?? []),
-          // The load it eased from, so the next session can go straight back to it.
-          easeReason.ruleId === "break.return"
-            ? easeReason
-            : { ruleId: easeReason.ruleId, params: { from } },
+          // The load it eased from, so a later session can go straight back to it.
+          { ruleId: easeReason.ruleId, params: { ...easeReason.params, from } },
         ];
       }
     }
@@ -435,6 +442,15 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         targetRir: s.targetRir === null ? null : Math.max(s.targetRir, MODERATE_MIN_RIR),
       })),
     }));
+  // The eases stack (a deload on a sick day's session, or on a calibration set), but never up to a
+  // set the volume count would then throw away as junk.
+  exercises = exercises.map((e) => ({
+    ...e,
+    sets: e.sets.map((s) => ({
+      ...s,
+      targetRir: s.targetRir === null ? null : Math.min(s.targetRir, JUNK_SET_RIR - 1),
+    })),
+  }));
   exercises = exercises.map((e) => {
     const rir = e.sets[0]?.targetRir ?? null;
     return rir === null

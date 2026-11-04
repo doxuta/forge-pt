@@ -22,7 +22,9 @@ import {
   bodyVerdict,
   buildSession,
   currentWeight,
+  daysBetween,
   E1RM_GAIN_PCT_4W,
+  EASED_RULES,
   e1rmPoints,
   type FoodDay,
   foodTotals,
@@ -157,8 +159,27 @@ async function liftsFor(db: Db, userId: string, now: Date, from: string): Promis
   // A main lift swapped away mid-session (or by a stall) keeps the points it logged in the window.
   for (const s of inWindow)
     for (const pe of s.plan.exercises) if (pe.role === "main") ids.add(pe.exerciseId);
-  const done = inWindow.map((s) => ({ day: localDate(s.startedAt), sets: s.logs }));
+  // Each session's exercises it lightened on purpose: their points do not judge strength.
+  const isEased = (r: Reason) => EASED_RULES.has(r.ruleId);
+  const done = inWindow.map((s) => ({
+    day: localDate(s.startedAt),
+    sets: s.logs,
+    // A lift swapped in is picked and loaded by the lifter, not eased: only the planned id counts.
+    // A break's whole ramp is eased, though only its first session cuts the load: the session's own
+    // reason says so for every exercise in it.
+    eased: new Set(
+      s.plan.exercises
+        .filter((e) => s.plan.reasons.some(isEased) || e.reasons.some(isEased))
+        .map((e) => e.exerciseId),
+    ),
+  }));
   const plan = buildSession(input);
+  // What Tuần calls stalled and acts on: a cut's "keep" says no such thing.
+  const stalled = new Set(
+    [...input.stallActions]
+      .filter(([, action]) => action !== "keep")
+      .map(([itemKey]) => lastExerciseForItem.get(itemKey)),
+  );
   return [...ids].flatMap((id): ProgressLift[] => {
     const ex = exerciseById(id);
     if (!ex?.e1rmEligible) return [];
@@ -172,6 +193,7 @@ async function liftsFor(db: Db, userId: string, now: Date, from: string): Promis
         exerciseId: id,
         nameVi: ex.nameVi,
         points,
+        ...(stalled.has(id) && { stalled: true as const }),
         next:
           pe && first
             ? { loadKg: first.loadKg, reps: first.targetReps, reasons: pe.reasons }
@@ -244,7 +266,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
   });
   // "Tuần qua": the 7 days before today.
   const weekFrom = addDays(targets.day, -7);
-  const [sleep, done, steps, flags] = await Promise.all([
+  const [sleep, done, steps, flags, [firstProgram]] = await Promise.all([
     db
       .select({
         day: sleepLogs.day,
@@ -277,6 +299,13 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
       .select({ day: dayFlags.day })
       .from(dayFlags)
       .where(and(eq(dayFlags.userId, userId), gte(dayFlags.day, weekFrom))),
+    // The user's first program, active or not: a new one (days per week changed) keeps the habit.
+    db
+      .select({ startedAt: programs.startedAt })
+      .from(programs)
+      .where(eq(programs.userId, userId))
+      .orderBy(asc(programs.startedAt))
+      .limit(1),
   ]);
   // Steps: the newest log of the last 7 days (today included: it describes the days before),
   // and the newest of the 7 before that.
@@ -295,7 +324,15 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
     },
     weightKg,
     daysPerWeek: profile.daysPerWeek,
+    // Days before the plan started are never missed sessions; without a program, the whole week.
+    ...(firstProgram && {
+      daysInPlan: daysBetween(localDate(firstProgram.startedAt), targets.day),
+    }),
     checkinStatus: targets.status,
+    ...(targets.weekChange &&
+      !targets.weekChange.undone && {
+        targetChange: { fromKcal: targets.weekChange.fromKcal, toKcal: targets.weekChange.toKcal },
+      }),
   });
 
   const reasons: Reason[] = [];
@@ -340,7 +377,10 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
         ? "screening"
         : targets.status === "recheck"
           ? "recheck"
-          : null,
+          : targets.status === "intake_off" ||
+              targets.reasons.some((r) => r.ruleId === "checkin.calibrating" && r.params?.offWeek)
+            ? "intake"
+            : null,
     body: {
       bmi: bmiValue,
       bmiBand: bmiBand(rawBmi),
@@ -360,7 +400,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
       weightKg,
       heightCm: profile.heightCm,
       today: targets.day,
-      trend: series,
+      weighIns: weighs,
       girths: readGirths(await seriesOf(db, userId)),
       lifts,
       since: switchedOn,

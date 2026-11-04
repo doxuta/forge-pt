@@ -33,6 +33,17 @@ const HEADLINE: Record<VerdictKind, string> = {
   recomp_slow: "Chưa thấy thay đổi rõ.",
 };
 
+/**
+ * The verdict's headline. Short of the goal's threshold but already moving its way, "not yet"
+ * would contradict the figure right under it (and Cân nặng's weekly rate): say it moves a little.
+ */
+export function headline(v: BodyVerdict): string {
+  const dw = v.weightChange ?? 0;
+  if (v.kind === "not_gaining" && dw > 0) return "Cân mới lên một chút.";
+  if (v.kind === "not_losing" && dw < 0) return "Cân mới giảm một chút.";
+  return HEADLINE[v.kind];
+}
+
 /** What a row is about, which picks its glyph and colour. */
 type Metric = "weight" | "waist" | "training" | "kcal" | "protein" | "sleep" | "keep";
 type Action = { text: string; metric: Metric; to?: "goal" | "/so-do"; label?: string };
@@ -63,6 +74,9 @@ function Glyph({ metric }: { metric: Metric }) {
     </span>
   );
 }
+
+/** The weight's four-week change a body can show from water alone, kg. A Forge choice. */
+const WATER_KG = 0.3;
 
 /**
  * The one thing to do next week: the body's direction first (it says whether the plan works),
@@ -102,7 +116,21 @@ export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
       }),
       metric: "training",
     };
-  if (c.kcal.mark === "low" && c.kcal.avg !== null && c.kcal.target !== null)
+  // Logs run low, so a low log says "eat more" only when the scale agrees (body-analysis spec
+  // 5.7): the weight is read and short of the goal's plan by more than water. Unknown weight, a
+  // rising waist, or a week Forge just cut the target never say it.
+  const scaleSaysShort =
+    v.weightChange !== null &&
+    v.weightChange < v.expectedChange - WATER_KG &&
+    v.kind !== "recomp_fat";
+  const justCut = c.targetChange && c.targetChange.toKcal < c.targetChange.fromKcal;
+  if (
+    c.kcal.mark === "low" &&
+    scaleSaysShort &&
+    !justCut &&
+    c.kcal.avg !== null &&
+    c.kcal.target !== null
+  )
     return {
       text: t(
         "Ăn đủ calo: tuần qua trung bình {avg} / {target} kcal mỗi ngày (hoặc bạn ghi thiếu món).",
@@ -156,9 +184,26 @@ export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
   if (v.kind === "unclear")
     return {
       text: t(
-        "Cân mỗi sáng trước khi ăn. Cân đều khoảng 3 tuần là Forge biết bạn đang lên cơ hay lên mỡ.",
+        "Cân mỗi sáng trước khi ăn. Cân đều vài tuần là Forge biết bạn đang lên cơ hay lên mỡ.",
       ),
       metric: "weight",
+    };
+  // This Monday moved the target against the goal (a gainer's down, a cutter's up): the recent
+  // weigh-ins run ahead of the chosen pace while the 4-week average still trails it. Forge keeps
+  // the pace from here and never makes up lost weeks, so promising another review would mislead.
+  const moved = c.targetChange;
+  if (
+    moved &&
+    c.checkinStatus === "adjusted" &&
+    ((v.kind === "not_gaining" && moved.toKcal < moved.fromKcal) ||
+      (v.kind === "not_losing" && moved.toKcal > moved.fromKcal))
+  )
+    return {
+      text: t(
+        "Forge vừa chỉnh calo về {kcal} kcal theo các lần cân gần đây, để giữ đúng tốc độ đã chọn. Cứ ăn đúng chỉ tiêu mới và cân đều mỗi sáng.",
+        { kcal: numberVi(moved.toKcal) },
+      ),
+      metric: "kcal",
     };
   if (v.kind === "not_gaining" || v.kind === "not_losing")
     return {
@@ -216,7 +261,7 @@ export function WeekSummary({
     v.weightChange !== null &&
       !hidden && {
         metric: "weight",
-        label: t("Cân nặng trung bình"),
+        label: t("Cân nặng so với 4 tuần trước"),
         figure: kg(v.weightChange),
         ...(v.expectedChange !== 0 && {
           note: t("(mục tiêu khoảng {kg})", { kg: kg(v.expectedChange) }),
@@ -250,7 +295,7 @@ export function WeekSummary({
   return (
     <Section id="tien-do-tuan-cua-ban" title={t("Tuần của bạn")}>
       <div className="mx-[var(--margin)] rounded-3xl bg-card p-4">
-        <p className="t-title3 text-text">{t(HEADLINE[v.kind])}</p>
+        <p className="t-title3 text-text">{t(headline(v))}</p>
         {rows.length > 0 && (
           <>
             <p className="mt-3 t-foot text-text-2">{t("4 tuần qua")}</p>

@@ -26,20 +26,24 @@ import {
   localDate,
   localMidnight,
   type Muscle,
+  moderateLimitLifted,
+  nextPrescription,
   nextSlotKey,
   type PlannedSession,
   painFlagsMuscles,
   type Readiness,
   type Reason,
+  type RuleId,
   readinessToday,
   type SetLog,
+  SHORT_SLEEP_MINUTES,
   type StallAction,
   sessionE1rm,
   stallAction,
   TEMPLATES,
   weekStartLocal,
 } from "@forge/engine";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, lt } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 
 const DAY_MS = 86_400_000;
@@ -146,6 +150,7 @@ export async function loadEngineInputs(
     sports,
     sickRows,
     [sleepToday],
+    shortNightRows,
   ] = await Promise.all([
     db.select().from(profiles).where(eq(profiles.userId, userId)),
     db
@@ -155,7 +160,11 @@ export async function loadEngineInputs(
       .orderBy(desc(programs.startedAt))
       .limit(1),
     db
-      .select({ limits: screenings.limits })
+      .select({
+        limits: screenings.limits,
+        answers: screenings.answers,
+        attestedAt: screenings.attestedAt,
+      })
       .from(screenings)
       .where(eq(screenings.userId, userId))
       .orderBy(desc(screenings.createdAt))
@@ -180,6 +189,10 @@ export async function loadEngineInputs(
       .select({ minutes: sleepLogs.minutes })
       .from(sleepLogs)
       .where(and(eq(sleepLogs.userId, userId), eq(sleepLogs.day, today))),
+    db
+      .select({ day: sleepLogs.day })
+      .from(sleepLogs)
+      .where(and(eq(sleepLogs.userId, userId), lt(sleepLogs.minutes, SHORT_SLEEP_MINUTES))),
   ]);
   if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
   if (!program) throw new HTTPException(409, { message: "Chưa có giáo án" });
@@ -214,6 +227,8 @@ export async function loadEngineInputs(
     logs: logsBySession.get(s.id) ?? [],
   }));
   const done = all.filter((s) => s.status === "done");
+  // Mornings after a night shorter than the "Tập nhẹ hơn" offer's bar (local dates).
+  const shortNights = new Set(shortNightRows.map((r) => r.day));
   const newestFirst = [...done].reverse();
   const thisWeek = weekStartLocal(now);
   const { templateKey } = program;
@@ -221,10 +236,8 @@ export async function loadEngineInputs(
 
   // Return from a break: active while now < return date + ramp weeks.
   const gap = lastBreak(done, now);
-  const activeBreak =
-    gap && now.getTime() < gap.returnAt.getTime() + breakAdjustment(gap.days).weeks * WEEK_MS
-      ? gap
-      : null;
+  const rampEnd = gap && gap.returnAt.getTime() + breakAdjustment(gap.days).weeks * WEEK_MS;
+  const activeBreak = gap && rampEnd !== null && now.getTime() < rampEnd ? gap : null;
 
   // The first session after a day marked ill is eased (a longer break's ramp wins over it).
   const lastSick = sickRows[0]?.day ?? null;
@@ -280,50 +293,65 @@ export async function loadEngineInputs(
       held.set(pe.itemKey, swap?.exerciseId ?? pe.exerciseId);
     }
 
-  // The load an exercise was eased from in a session after a sick day or in a "Tập nhẹ hơn"
-  // session (illness.return or readiness.easy carries it).
-  const easedFromIn = (s: Session, exerciseId: string): number | null => {
+  // The load an exercise was eased from in a session, as the given reasons carry it.
+  const easedFromIn = (s: Session, exerciseId: string, rules: RuleId[]): number | null => {
     const from = s.plan.exercises
       .find((e) => e.exerciseId === exerciseId)
-      ?.reasons.find((r) => r.ruleId === "illness.return" || r.ruleId === "readiness.easy")
-      ?.params?.from;
+      ?.reasons.find((r) => rules.includes(r.ruleId))?.params?.from;
     return typeof from === "number" ? from : null;
   };
+  const inRamp = (s: Session) =>
+    gap !== null && rampEnd !== null && s.startedAt >= gap.returnAt && +s.startedAt < rampEnd;
   // Last performance per exercise, from the latest done non-deload session that logged it.
   const lastPerformance = new Map<string, LastPerformance>();
-  const sessionsByExercise = new Map<string, Session[]>(); // newest first
-  for (const s of newestFirst.filter((x) => !isDeload(x)))
+  const sessionsByExercise = new Map<string, Session[]>(); // newest first, deload sessions included
+  for (const s of newestFirst)
     for (const id of new Set(s.logs.map((l) => l.exerciseId)))
       sessionsByExercise.set(id, [...(sessionsByExercise.get(id) ?? []), s]);
   for (const [id, list] of sessionsByExercise) {
     const ex = exerciseById(id);
     if (!ex) continue;
-    // The newest session with a loaded working set: a session that only holds a pain report
-    // (a warm-up entry with no load, logged when the lifter swapped away or stopped) must not
-    // hide the last real performance, but its pain still counts for the hold.
-    const at = list.findIndex((s) => plannedFor(s, ex).working.some((l) => l.loadKg !== null));
+    // The newest non-deload session with a loaded working set (any working set for a bodyweight
+    // lift): a deload's light loads must not drive progression, and a session that only holds a
+    // pain report (a warm-up entry with no load, logged when the lifter swapped away or stopped)
+    // must not hide the last real performance. The pain both of them report still counts for the
+    // hold.
+    const bodyweight = ex.loadType === "bodyweight";
+    const at = list.findIndex(
+      (s) => !isDeload(s) && plannedFor(s, ex).working.some((l) => bodyweight || l.loadKg !== null),
+    );
     const src = list[at];
     if (!src) continue;
     const p = plannedFor(src, ex);
     const laterPain = list
       .slice(0, at)
       .flatMap((s) => plannedFor(s, ex).logs.filter((l) => l.pain !== null));
-    const loaded = p.working.findLast((l) => l.loadKg !== null) as Log;
+    const loaded = p.working.findLast((l) => l.loadKg !== null);
     let missStreak = 0;
-    for (const s of list.slice(at)) {
+    for (const s of list.slice(at).filter((x) => !isDeload(x))) {
       const q = plannedFor(s, ex);
       if (q.working.filter((l) => l.reps < q.repRange[0]).length * 2 <= q.working.length) break;
       missStreak++;
     }
     lastPerformance.set(id, {
-      loadKg: loaded.loadKg,
+      loadKg: bodyweight ? null : (loaded?.loadKg ?? null),
       repRange: p.repRange,
       targetRir: p.targetRir,
       sets: [...p.logs, ...laterPain],
       calibration: p.calibration,
       missStreak,
       afterBreak: activeBreak !== null && src.startedAt >= activeBreak.returnAt,
-      easedFrom: easedFromIn(src, id),
+      // A sick day or "Tập nhẹ hơn" eases one session. A break eases its whole ramp, so its load
+      // comes back on the first session after the ramp, the one whose latest lift is still a ramp
+      // one (later on, a load under it is a stall or pain cut, which must stand).
+      easedFrom:
+        easedFromIn(src, id, ["illness.return", "readiness.easy"]) ??
+        (activeBreak === null && inRamp(src)
+          ? (list
+              .filter(inRamp)
+              .map((s) => easedFromIn(s, id, ["break.return"]))
+              .find((from) => from !== null) ?? null)
+          : null),
     });
   }
 
@@ -363,6 +391,25 @@ export async function loadEngineInputs(
           found = s.startedAt;
     return found;
   };
+  // The newest carried-out session that lifted this lift heavier than any planned session before
+  // it: a double-progression step, or a load the lifter chose. Any slot, as progression is per
+  // lift. A step is progress (spec §8.2), and right after it the e1RM reads low (the first set at
+  // the new load is near the r* 12 cap, the later ones tired), so the window starts at it: a stall
+  // is a lift stuck at one load, not one that just stepped up. Coming back to a load lifted before
+  // (after an eased day or a cut) is no step, and a calibration pick sets no bar.
+  const stepRestart = (ex: Exercise) => {
+    let found: Date | null = null;
+    let heaviest = 0;
+    for (const s of done) {
+      const p = plannedFor(s, ex);
+      const loads = p.working.flatMap((l) => (l.loadKg === null ? [] : [l.loadKg]));
+      if (loads.length === 0 || p.calibration) continue;
+      const top = Math.max(...loads);
+      if (heaviest > 0 && top > heaviest) found = s.startedAt;
+      heaviest = Math.max(heaviest, top);
+    }
+    return found;
+  };
   // Every stalled main lift counts for the reactive deload, "keep" included.
   const stalls = new Map<string, StallAction>();
   for (const slot of slots)
@@ -379,6 +426,7 @@ export async function loadEngineInputs(
         // The session that acted on the last stall is not part of the next window.
         history && new Date(history.at.getTime() + 1),
         painRestart(itemKey), // the eased session itself is the first point of the new window
+        stepRestart(ex), // so is the first session at a stepped-up load
         // Sets lifted while ill say little about a stall: the window starts after the last sick day.
         lastSick === null ? null : localMidnight(addDays(lastSick, 1)),
         new Date(now.getTime() - STALL_WINDOW_MS),
@@ -396,8 +444,27 @@ export async function loadEngineInputs(
         (top > ex.repRange[1] && top < ex.repRange[1] + REPS_FIRST_EXTRA)
       )
         continue;
+      // Nor while its last session earned the double-progression step (spec §8.2): every set at the
+      // top of the range at the asked RIR is progress, and the step, not a cut or a swap, comes next.
+      // At the top the e1RM can no longer rise at that load, so the window alone reads it as flat.
+      // (Going back to the load from before an eased day is no step: that one is still judged.)
+      const last = lastPerformance.get(ex.id);
+      if (
+        last &&
+        last.easedFrom == null &&
+        nextPrescription(last, ex, null).reason?.ruleId === "progression.double"
+      )
+        continue;
       const inWindow = done.filter((s) => s.startedAt >= from && s.startedAt <= now);
+      // A session after a short night (the "Tập nhẹ hơn" offer, taken or not) says how the night
+      // went, not whether the lift stalled: spec §197 checks recovery before any cut. It still
+      // counts as a session the lifter showed up for (adherence).
       const points = inWindow.flatMap((s) => {
+        if (
+          shortNights.has(localDate(s.startedAt)) ||
+          s.plan.reasons.some((r) => r.ruleId === "readiness.easy")
+        )
+          return [];
         const p = plannedFor(s, ex);
         const e1rm = sessionE1rm(p.logs);
         return e1rm === null
@@ -491,6 +558,25 @@ export async function loadEngineInputs(
         for (const m of exerciseById(l.exerciseId)?.primary ?? []) painFlags.add(m);
 
   const limits = screening?.limits as { moderateOnly?: boolean } | undefined;
+  // Only the cleared non-exerciser's limit ends with the log; a regular exerciser with a known
+  // disease keeps theirs until the doctor clears them.
+  const answers = screening?.answers as { exercisesRegularly?: boolean } | undefined;
+  const liftable =
+    limits?.moderateOnly === true &&
+    !!screening?.attestedAt &&
+    answers?.exercisesRegularly === false;
+  const liftedAt = (at: Date) =>
+    liftable &&
+    moderateLimitLifted({
+      at,
+      sessionDays: done.map((s) => localDate(s.startedAt)),
+      painDays: all.flatMap((s) =>
+        s.logs.filter(painFlagsMuscles).map((l) => localDate(new Date(l.completedAt))),
+      ),
+    });
+  const lifted = liftedAt(now);
+  // Said once: on the first plan after the last finished session, which it was not true for.
+  const liftNews = lifted && !(lastDone && liftedAt(lastDone.startedAt));
 
   // Offered only when "Tập nhẹ hơn" would change the plan (not in a deload week or a break ramp)
   // and for today's training: once a session is done today the next one is another day's.
@@ -501,7 +587,9 @@ export async function loadEngineInputs(
       : null;
 
   return {
-    next,
+    next: liftNews
+      ? { ...next, reasons: [...next.reasons, { ruleId: "screening.moderate_lifted" }] }
+      : next,
     cycleSlotKey: cycleSession?.slotKey ?? null,
     sessions: all,
     readiness,
@@ -531,7 +619,7 @@ export async function loadEngineInputs(
       deloadReason,
       breakDays,
       afterIllness,
-      moderateOnly: limits?.moderateOnly ?? false,
+      moderateOnly: (limits?.moderateOnly ?? false) && !lifted,
       stallActions,
     },
   };

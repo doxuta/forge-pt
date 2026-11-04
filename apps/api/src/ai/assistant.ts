@@ -9,6 +9,7 @@ import {
   type AssistantTurn,
   addDays,
   type BmiBand,
+  type BodyVerdict,
   bmiShown,
   buildSession,
   ddmm,
@@ -186,7 +187,7 @@ const BMI_VI: Record<BmiBand, string> = {
 /** Vietnam MoH 2022's normal band, the same cut-offs as bmiBand. */
 const BMI_NORMAL = [18.5, 22.9] as const;
 const VERDICT_VI: Record<VerdictKind, string> = {
-  unclear: "chưa đủ 3 tuần cân để đọc",
+  unclear: "chưa đủ vài tuần cân gần đây để đọc",
   // Fat counts only above its healthy level (owner ruling 2026-11-04): a waist that grows while
   // waist/height stays under 0,5 is not fat gain.
   lean_gain: "cân lên, có dấu hiệu cơ tăng: lên cơ là chính",
@@ -203,6 +204,19 @@ const VERDICT_VI: Record<VerdictKind, string> = {
   recomp_fat: "vòng eo tăng khi mỡ bụng đã trên mức khỏe (eo/chiều cao từ 0,5)",
   recomp_slow: "chưa thấy thay đổi",
 };
+
+/**
+ * The verdict for the AI, true to the figure beside it: short of half the expected change but
+ * already moving the goal's way, the weight did move (the same split as Tiến độ's headline).
+ */
+export function verdictVi(v: BodyVerdict): string {
+  const dw = v.weightChange ?? 0;
+  if (v.kind === "not_losing" && dw < 0)
+    return "mục tiêu giảm mỡ, cân có giảm nhưng còn ít so với tốc độ đã chọn";
+  if (v.kind === "not_gaining" && dw > 0)
+    return "mục tiêu tăng cân, cân có lên nhưng còn ít so với tốc độ đã chọn";
+  return VERDICT_VI[v.kind];
+}
 
 // ---------------------------------------------------------------- context
 
@@ -295,7 +309,9 @@ export async function contextOf(
         ? "ăn: ghi chưa đủ ngày"
         : `ăn trung bình ${c.kcal.avg} kcal mỗi ngày (chỉ tiêu ${c.kcal.target})`,
       c.protein.avg === null ? null : `đạm ${c.protein.avg} g (chỉ tiêu ${c.protein.target})`,
-      `tập ${c.sessions.done}/${c.sessions.planned} buổi`,
+      c.sessions.daysInPlan === undefined
+        ? `tập ${c.sessions.done}/${c.sessions.planned} buổi`
+        : `tập ${c.sessions.done} buổi trong ${c.sessions.daysInPlan} ngày đầu của kế hoạch (cần ${c.sessions.planned})`,
       c.sleep.avgMinutes === null ? null : `ngủ trung bình ${hoursVi(c.sleep.avgMinutes)}`,
       c.steps.avg === null ? null : `bước chân ${c.steps.avg} mỗi ngày`,
     ];
@@ -321,7 +337,7 @@ export async function contextOf(
     const v = progress.verdict;
     if (v.weightChange !== null)
       out.push(
-        `4 tuần qua: cân nặng trung bình thay đổi ${n1(v.weightChange)} kg${v.waistChange === null ? "" : `, vòng eo thay đổi ${n1(v.waistChange)} cm`}; Forge đọc là ${VERDICT_VI[v.kind]}.`,
+        `Cân nặng so với 4 tuần trước: thay đổi ${n1(v.weightChange)} kg${v.waistChange === null ? "" : `, vòng eo thay đổi ${n1(v.waistChange)} cm`}; Forge đọc là ${verdictVi(v)}.`,
       );
     const lifts = progress.lifts.flatMap((l) => {
       const last = l.points.at(-1);

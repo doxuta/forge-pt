@@ -119,6 +119,8 @@ const HELD: Record<NonNullable<ProgressView["projectionHeld"]>, string> = {
     "Chưa đoán được cân nặng 8 tuần tới: theo câu hỏi sức khỏe lúc đầu, chỉ tiêu đang ở mức giữ cân.",
   recheck:
     "Chưa đoán được cân nặng 8 tuần tới: Forge chờ bạn xem lại cách ăn và cách cân ở tab Tuần.",
+  intake:
+    "Chưa đoán được cân nặng 8 tuần tới: những tuần bạn báo ăn lệch chỉ tiêu không được dùng để tính.",
 };
 /** kg to one decimal, in the reader's style ("78,7" / "78.7"). */
 const kg = numberVi;
@@ -1332,16 +1334,31 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
           tone="training"
           mark={sessions.mark}
           text={
-            sessions.mark === "ok" || sessions.mark === "low"
-              ? t("Đã tập {done} ngày, kế hoạch {planned} buổi: {mark}.", {
-                  done: sessions.done,
-                  planned: sessions.planned,
-                  mark: word(sessions.mark),
+            sessions.daysInPlan !== undefined && sessions.planned === 0
+              ? t("Đã tập {n} ngày. Kế hoạch mới bắt đầu, chưa đủ ngày để biết.", {
+                  n: sessions.done,
                 })
-              : t(
-                  "Đã tập {done} ngày, kế hoạch {planned} buổi. Có {n} ngày ốm hoặc đi xa nên không tính là thiếu.",
-                  { done: sessions.done, planned: sessions.planned, n: check.flaggedDays },
-                )
+              : sessions.daysInPlan !== undefined &&
+                  (sessions.mark === "ok" || sessions.mark === "low")
+                ? t(
+                    "Kế hoạch mới bắt đầu {days} ngày: đã tập {done} ngày, cần {planned} buổi: {mark}.",
+                    {
+                      days: sessions.daysInPlan,
+                      done: sessions.done,
+                      planned: sessions.planned,
+                      mark: word(sessions.mark),
+                    },
+                  )
+                : sessions.mark === "ok" || sessions.mark === "low"
+                  ? t("Đã tập {done} ngày, kế hoạch {planned} buổi: {mark}.", {
+                      done: sessions.done,
+                      planned: sessions.planned,
+                      mark: word(sessions.mark),
+                    })
+                  : t(
+                      "Đã tập {done} ngày, kế hoạch {planned} buổi. Có {n} ngày ốm hoặc đi xa nên không tính là thiếu.",
+                      { done: sessions.done, planned: sessions.planned, n: check.flaggedDays },
+                    )
           }
         />
         <CheckRow

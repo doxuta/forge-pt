@@ -15,7 +15,7 @@ export interface LastPerformance {
   missStreak: number;
   /** Used by the session builder only; ignored here. */
   afterBreak: boolean;
-  /** The load before the first session after a sick day eased it; null when not eased. */
+  /** The load before an eased session (a sick day, "Tập nhẹ hơn", a break's ramp); null when not eased. */
   easedFrom?: number | null;
 }
 
@@ -30,6 +30,8 @@ const PAIN_RED_ABOVE = 5;
 const CHRONIC_PAIN_CUT = 0.1;
 const MAX_STEP_RATIO = 0.1;
 const REPS_FIRST_EXTRA = 3;
+/** RIR over target, on every set, that takes a big step before the reps-first cap. */
+const EARLY_STEP_RIR_GAP = 2;
 const DECREASE_CUT = 0.05;
 const DECREASE_AFTER_MISSES = 2;
 /** The most RIR a set can log: the app's top choice reads "5+". */
@@ -121,8 +123,9 @@ export function nextPrescription(
   }
   if (pain >= PAIN_HOLD) return hold({ ruleId: "pain.light", params: { pain } });
 
-  // The session after a sick day was eased on purpose: done within the range, the next one goes
-  // straight back to the load from before, instead of rebuilding a step at a time.
+  // The session after a sick day, a "Tập nhẹ hơn" one or a break's ramp was eased on purpose: done
+  // within the range, the next one goes straight back to the load from before, instead of rebuilding
+  // a step at a time. That is a return to a known load, not an earned step, so it has its own reason.
   if (last.easedFrom != null && loadKg !== null && last.easedFrom > loadKg) {
     const working = last.sets.filter((s) => !s.isWarmup);
     const short = working.filter((s) => s.reps < repRange[0]).length * 2 > working.length;
@@ -130,11 +133,12 @@ export function nextPrescription(
       return {
         loadKg: last.easedFrom,
         repRange,
-        reason: { ruleId: "progression.double", params: { from: loadKg, to: last.easedFrom } },
+        reason: { ruleId: "progression.restore", params: { from: loadKg, to: last.easedFrom } },
       };
   }
 
-  if (last.calibration) {
+  // A bodyweight lift has no load to calibrate: its plan carries none, which reads as calibration.
+  if (last.calibration && ex.loadType !== "bodyweight") {
     // A barbell lift calibrated on the empty bar or above never comes back under it.
     const bar = minLoadKg(ex, loadKg);
     // Loaded sets logged before RIR became required (Part 2) may lack it.
@@ -176,16 +180,25 @@ export function nextPrescription(
       // and holding would keep the lift there for good. A step that comes up short holds the new
       // load with a lower bottom (the decrease), never falls back.
       const offScale = working.every((s) => s.rir !== null && s.rir >= RIR_SCALE_TOP);
-      if (smallStep || (atCap && (offScale || reaches(working, to, ex))))
+      // Short of the cap, a big step is still taken when every set was far easier than asked (RIR
+      // at least 2 over target, the gap the spec's in-session adjustment acts on) and the reps say
+      // the bottom of the range fits there: a light machine stack (30 kg, 5 kg plates) would
+      // otherwise sit at RIR 5+ for three more sessions, too light to count as hard sets.
+      const farEasier = working.every(
+        (s) => s.rir !== null && s.rir >= last.targetRir + EARLY_STEP_RIR_GAP,
+      );
+      const supported = reaches(working, to, ex);
+      if (smallStep || (atCap ? offScale || supported : farEasier && supported))
         return {
           loadKg: to,
           repRange: ex.repRange,
           reason: { ruleId: "progression.double", params: { from: loadKg, to } },
         };
     }
-    // ponytail: at the cap with a step the reps do not support, or a load-less (bodyweight) entry,
-    // the lift just holds; a lifter who logs more reps, "5+" or a heavier set moves it on.
-    if (atCap) return hold();
+    // ponytail: at the cap with a step the reps do not support the lift just holds; a lifter who
+    // logs more reps, "5+" or a heavier set moves it on. A bodyweight lift has no weight step for
+    // reps-first to wait on, so at the top of its range it holds too.
+    if (atCap || loadKg === null) return hold();
     const top = Math.min(repRange[1] + 1, repsCap);
     return {
       loadKg,
@@ -194,22 +207,34 @@ export function nextPrescription(
     };
   }
 
+  // A bodyweight lift whose bottom came down gets its own range back once every set reaches it.
+  if (
+    loadKg === null &&
+    repRange[0] < ex.repRange[0] &&
+    working.every((s) => s.reps >= ex.repRange[0])
+  )
+    return { loadKg, repRange: [ex.repRange[0], repRange[1]], reason: null };
+
   const missed = working.filter((s) => s.reps < repRange[0]).length > working.length / 2;
-  if (missed && last.missStreak >= DECREASE_AFTER_MISSES && loadKg !== null) {
-    const to = cutLoad(loadKg, DECREASE_CUT, ex);
-    if (to < loadKg)
+  if (missed && last.missStreak >= DECREASE_AFTER_MISSES) {
+    const to = loadKg === null ? null : cutLoad(loadKg, DECREASE_CUT, ex);
+    if (loadKg !== null && to !== null && to < loadKg)
       return {
         loadKg: to,
         repRange,
         reason: { ruleId: "progression.decrease", params: { from: loadKg, to } },
       };
-    // The smallest step takes off far more than 5 % (or the bar is empty): the load holds and the
-    // bottom of the range comes down one rep, again each session the lift still falls short.
+    // The smallest step takes off far more than 5 % (or the bar is empty), or there is no load to
+    // take off (bodyweight): the load holds and the bottom of the range comes down one rep, again
+    // each session the lift still falls short.
     const reps = Math.max(1, repRange[0] - 1);
     return {
       loadKg,
       repRange: [reps, repRange[1]],
-      reason: { ruleId: "progression.decrease", params: { from: loadKg, reps } },
+      reason: {
+        ruleId: "progression.decrease",
+        params: loadKg === null ? { bottom: reps } : { from: loadKg, reps },
+      },
     };
   }
 

@@ -11,7 +11,7 @@ import {
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { axisTicks, chartPoints, dayTicks, LineChart } from "../src/components/LineChart.tsx";
-import { nextAction } from "../src/components/WeekSummary.tsx";
+import { headline, nextAction } from "../src/components/WeekSummary.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { setLangForTest } from "../src/lib/i18n.ts";
@@ -274,6 +274,10 @@ it("names the hold when the health questions or a review keep the guess away", a
     [
       "recheck",
       "Chưa đoán được cân nặng 8 tuần tới: Forge chờ bạn xem lại cách ăn và cách cân ở tab Tuần.",
+    ],
+    [
+      "intake",
+      "Chưa đoán được cân nặng 8 tuần tới: những tuần bạn báo ăn lệch chỉ tiêu không được dùng để tính.",
     ],
   ] as const) {
     openProgress({ ...FULL, projection: null, projectionHeld: held });
@@ -947,6 +951,23 @@ it("names last week's likely reasons from the logs, and asks for logs it lacks",
   expect(within(empty).getByText(/có thể do: tập ít buổi hơn kế hoạch\./)).toBeInTheDocument();
 });
 
+it("judges a new plan's first days by its own pace, never the days before it", async () => {
+  const first = (sessions: WeekCheck["sessions"]) =>
+    openProgress({ ...EMPTY, weekCheck: { ...EMPTY.weekCheck, sessions } });
+  first({ mark: "unknown", done: 0, planned: 0, daysInPlan: 0 });
+  const day1 = await screen.findByRole("region", { name: "Tuần qua" });
+  expect(
+    within(day1).getByText("Đã tập 0 ngày. Kế hoạch mới bắt đầu, chưa đủ ngày để biết."),
+  ).toBeInTheDocument();
+  expect(within(day1).queryByText(/tập ít buổi hơn kế hoạch/)).toBeNull();
+  cleanup();
+  first({ mark: "ok", done: 2, planned: 2, daysInPlan: 5 });
+  const day6 = await screen.findByRole("region", { name: "Tuần qua" });
+  expect(
+    within(day6).getByText("Kế hoạch mới bắt đầu 5 ngày: đã tập 2 ngày, cần 2 buổi: đủ."),
+  ).toBeInTheDocument();
+});
+
 it("puts the week's direction, what it rests on and one thing to do at the top", async () => {
   const fatGain: ProgressView = {
     ...EMPTY,
@@ -969,7 +990,7 @@ it("puts the week's direction, what it rests on and one thing to do at the top",
   expect(week.querySelector("p")).toBe(headline);
   // One row each, its glyph and figure in the body's teal.
   const weight = within(week).getByText(
-    whole("LI", "Cân nặng trung bình +1,2 kg (mục tiêu khoảng +1,1 kg)"),
+    whole("LI", "Cân nặng so với 4 tuần trước +1,2 kg (mục tiêu khoảng +1,1 kg)"),
   );
   const waist = within(week).getByText(whole("LI", "Vòng eo +3 cm"));
   expect(within(weight).getByText("+1,2 kg")).toHaveClass("text-body-text");
@@ -1004,7 +1025,9 @@ it("leads each row of the week with its metric's glyph and colour", async () => 
   });
   const week = await screen.findByRole("region", { name: "Tuần của bạn" });
   // No target given, no note: the change alone.
-  expect(within(week).getByText(whole("LI", "Cân nặng trung bình +0,5 kg"))).toBeInTheDocument();
+  expect(
+    within(week).getByText(whole("LI", "Cân nặng so với 4 tuần trước +0,5 kg")),
+  ).toBeInTheDocument();
   // Strength in training blue, up or down: never red.
   for (const [row, names] of [
     ["Sức nâng tăng Squat", "Squat"],
@@ -1135,6 +1158,54 @@ it("never tells a gainer short of the plan to eat less", () => {
   expect(nextAction(notLosing, ateMore, 0.5).metric).toBe("kcal");
 });
 
+// Logs run low: "eat more" needs the scale to agree. Whatever else, the row is about something else.
+const ateLess: WeekCheck = {
+  ...trained,
+  foodDaysLogged: 5,
+  kcal: { mark: "low", avg: 1664, target: 2150 },
+  protein: { mark: "low", avg: 80, target: 120 },
+};
+const recomp = { ...EMPTY.verdict, kind: "recomp_on_track" as const, expectedChange: 0 };
+const cut = { ...notLosing, expectedChange: -0.8 };
+
+it("says eat more only when the weight agrees, never from low logs alone", () => {
+  // Recomp, flat or rising: the logs are short, so the next gap (protein) gets the slot.
+  for (const weightChange of [0, -0.3, 0.1, 0.6])
+    expect(nextAction({ ...recomp, weightChange }, ateLess, 0).metric).toBe("protein");
+  // A cutter behind plan, on plan, or with no weight read yet.
+  for (const weightChange of [0.1, -0.5, -0.8, null])
+    expect(nextAction({ ...cut, weightChange }, ateLess, 0.5).metric).toBe("protein");
+  // A waist rising past healthy, whatever the weight does.
+  const fat = { ...recomp, kind: "recomp_fat" as const };
+  for (const weightChange of [0.7, -0.6])
+    expect(nextAction({ ...fat, weightChange }, ateLess, 0).metric).toBe("protein");
+  // A gain at, above or just under pace, or not yet read.
+  for (const weightChange of [0.8, 0.4, null])
+    expect(nextAction({ ...notGaining, weightChange }, ateLess, 0.25).metric).toBe("protein");
+  // The weight confirms it: falling past plan, or a gainer well behind plan.
+  const ateEnough = { metric: "kcal", text: expect.stringContaining("1.664 / 2.150") };
+  expect(nextAction({ ...cut, weightChange: -1.2 }, ateLess, 0.5)).toMatchObject(ateEnough);
+  expect(nextAction({ ...recomp, weightChange: -0.6 }, ateLess, 0)).toMatchObject(ateEnough);
+  expect(nextAction(notGaining, ateLess, 0.25)).toMatchObject(ateEnough);
+});
+
+it("never says eat more on the week Forge lowered the target", () => {
+  const lowered = { ...ateLess, targetChange: { fromKcal: 2000, toKcal: 1910 } };
+  expect(nextAction({ ...recomp, weightChange: -0.6 }, lowered, 0).metric).toBe("protein");
+  expect(nextAction(notGaining, lowered, 0.25).metric).toBe("protein");
+  // A raise says nothing against it.
+  const raised = { ...ateLess, targetChange: { fromKcal: 1910, toKcal: 2000 } };
+  expect(nextAction({ ...recomp, weightChange: -0.6 }, raised, 0).metric).toBe("kcal");
+});
+
+it("keeps the calibration message when nothing is weighed yet and the logs run low", () => {
+  const unclear = { ...EMPTY.verdict, kind: "unclear" as const, weightChange: null };
+  const logs = { ...trained, kcal: ateLess.kcal };
+  expect(nextAction(unclear, logs, 0.5).metric).toBe("weight");
+  for (const expectedChange of [0, 0.6])
+    expect(nextAction({ ...unclear, expectedChange }, logs, 0.25).metric).toBe("weight");
+});
+
 it("asks for weigh-ins before the tape while the check-in waits for them", () => {
   for (const held of ["few_weighins", "too_little_data"] as const)
     expect(nextAction(notLosing, { ...trained, checkinStatus: held }, 0.5).metric).toBe("weight");
@@ -1173,6 +1244,33 @@ it("promises next Monday's calorie review only while the check-in runs", () => {
   // At the band's edge the target only goes up: next Monday can still help a gainer short of plan.
   const recheck = { ...trained, checkinStatus: "recheck" as const };
   expect(nextAction({ ...notGaining, waistChange: 0.4 }, recheck, 0.25).text).toBe(monday.text);
+});
+
+// A gainer behind the 4-week plan whose recent weigh-ins ran ahead of it: Monday lowered the target.
+// Tuần của bạn names that change, never another review, and never "not up yet" over a rise.
+it("names a target moved against the goal instead of promising next Monday", () => {
+  const measured = { ...notGaining, waistChange: 0.4 };
+  const adjusted = { ...trained, checkinStatus: "adjusted" as const };
+  const lowered = { ...adjusted, targetChange: { fromKcal: 2840, toKcal: 2770 } };
+  const monday = nextAction(measured, adjusted, 0.25);
+  const cut = nextAction(measured, lowered, 0.25);
+  expect(cut.text).toContain("2.770 kcal");
+  expect(cut.text).not.toBe(monday.text);
+  expect(cut.text).not.toMatch(/thứ Hai tới/);
+  // A cutter whose target went up is the same case; a move the goal's way keeps the promise.
+  const raised = { ...adjusted, targetChange: { fromKcal: 1900, toKcal: 1980 } };
+  expect(nextAction({ ...notLosing, waistChange: -0.5 }, raised, 0.5).text).toContain("1.980 kcal");
+  expect(nextAction(measured, raised, 0.25).text).toBe(monday.text);
+  expect(headline(notGaining)).toBe("Cân mới lên một chút.");
+  expect(headline({ ...notGaining, weightChange: 0 })).toBe("Cân chưa lên.");
+  expect(headline({ ...notLosing, weightChange: -0.1 })).toBe("Cân mới giảm một chút.");
+  expect(headline(notLosing)).toBe("Cân chưa giảm.");
+  // Down 1 kg in four weeks against 2,3 expected is a slow cut, never "not yet" (cutter-woman W8).
+  const slowCut = { ...notLosing, weightChange: -1.0, expectedChange: -2.3 };
+  expect(headline(slowCut)).not.toMatch(/chưa giảm/);
+  expect(headline({ ...notGaining, weightChange: 1.0, expectedChange: 2.3 })).not.toMatch(
+    /chưa lên/,
+  );
 });
 
 it("keeps the long explanations off the screen, one tap away in the library", async () => {
@@ -1215,8 +1313,8 @@ it("speaks English when the owner picks it", async () => {
       ],
       verdict: {
         kind: "lean_gain",
-        weightChange: 0.5,
-        expectedChange: 0.6,
+        weightChange: 0.6,
+        expectedChange: 1.1,
         waistChange: 0,
         sitesUp: [],
         liftsUp: ["Squat thanh đòn sau lưng"],

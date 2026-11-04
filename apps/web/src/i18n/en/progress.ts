@@ -27,6 +27,7 @@ export default {
   "Chưa tính vào trung bình.": "Not counted in the average yet.",
   "Cần 3 lần cân để có cân nặng trung bình.": "It takes 3 weigh-ins to get an average weight.",
   "Cân nặng trung bình": "Average weight",
+  "Cân nặng so với 4 tuần trước": "Weight vs 4 weeks ago",
   "Biểu đồ cân nặng 12 tuần": "12-week weight chart",
   "Tính lại từ {kg} kg": "Restarted at {kg} kg",
   "Chấm: từng lần cân · Đường: cân nặng trung bình · Vùng mờ: khoảng có thể tới sau 8 tuần":
@@ -42,6 +43,8 @@ export default {
     "No 8-week estimate yet: from your health answers at the start, your target stays at maintenance.",
   "Chưa đoán được cân nặng 8 tuần tới: Forge chờ bạn xem lại cách ăn và cách cân ở tab Tuần.":
     "No 8-week estimate yet: Forge is waiting for you to review your eating and weigh-ins on the Week tab.",
+  "Chưa đoán được cân nặng 8 tuần tới: những tuần bạn báo ăn lệch chỉ tiêu không được dùng để tính.":
+    "No 8-week estimate yet: the weeks you said you ate off target aren't used for it.",
 
   // Body stats and the BMI chart.
   "thiếu cân": "underweight",
@@ -146,6 +149,10 @@ export default {
   "Trung bình {avg} / {target} g mỗi ngày: {mark}.": "Average {avg} / {target} g a day: {mark}.",
   "Đã tập {done} ngày, kế hoạch {planned} buổi: {mark}.":
     "Trained on {done} of {planned} planned days: {mark}.",
+  "Đã tập {n} ngày. Kế hoạch mới bắt đầu, chưa đủ ngày để biết.":
+    "Trained on {n} day. The plan has only just started: too early to tell.|Trained on {n} days. The plan has only just started: too early to tell.",
+  "Kế hoạch mới bắt đầu {days} ngày: đã tập {done} ngày, cần {planned} buổi: {mark}.":
+    "Plan started {days} days ago: trained on {done} of the {planned} days needed so far: {mark}.",
   "Đã tập {done} ngày, kế hoạch {planned} buổi. Có {n} ngày ốm hoặc đi xa nên không tính là thiếu.":
     "Trained on {done} of {planned} planned days; {n} sick or away day isn't counted as missed.|Trained on {done} of {planned} planned days; {n} sick or away days aren't counted as missed.",
   "Mới ghi {n}/7 đêm, cần ít nhất {min} đêm để biết.":
@@ -199,6 +206,10 @@ export default {
   "Đang giảm cân nhưng sức nâng cũng giảm: có thể đang mất cơ.":
     "Losing weight, but your lifts are dropping too: you may be losing muscle.",
   "Cân chưa giảm.": "Your weight isn't coming down yet.",
+  "Cân mới lên một chút.": "Your weight is only creeping up so far.",
+  "Cân mới giảm một chút.": "Your weight is only edging down so far.",
+  "Forge vừa chỉnh calo về {kcal} kcal theo các lần cân gần đây, để giữ đúng tốc độ đã chọn. Cứ ăn đúng chỉ tiêu mới và cân đều mỗi sáng.":
+    "Forge just set your calories to {kcal} kcal from your recent weigh-ins, to keep the pace you chose. Eat to the new target and weigh in every morning.",
   "Cơ đang lên, eo không to ra: đúng hướng.": "Muscle up, waist steady: on track.",
   "Vòng eo đang tăng.": "Your waist is growing.",
   "Chưa thấy thay đổi rõ.": "No clear change yet.",
@@ -222,8 +233,8 @@ export default {
     "Sleep 7 hours: last week averaged {hours} a night. Short sleep slows muscle gain.",
   "Đo vòng eo và bắp tay mỗi tuần để Forge biết bạn lên cơ hay lên mỡ.":
     "Measure your waist and arms every week so Forge can tell muscle from fat.",
-  "Cân mỗi sáng trước khi ăn. Cân đều khoảng 3 tuần là Forge biết bạn đang lên cơ hay lên mỡ.":
-    "Weigh in every morning before eating. After about 3 weeks of steady weigh-ins, Forge can tell muscle from fat.",
+  "Cân mỗi sáng trước khi ăn. Cân đều vài tuần là Forge biết bạn đang lên cơ hay lên mỡ.":
+    "Weigh in every morning before eating. After a few weeks of steady weigh-ins, Forge can tell muscle from fat.",
   "Cứ ăn đúng chỉ tiêu và cân đều mỗi sáng, thứ Hai tới Forge sẽ xem lại calo.":
     "Keep eating to your targets and weighing in every morning; Forge reviews your calories next Monday.",
   "Giữ nguyên như tuần này.": "Keep doing what you did this week.",

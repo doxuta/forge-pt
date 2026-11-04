@@ -954,6 +954,32 @@
     "reviewed": false
   },
   {
+    "id": "incline-push-up",
+    "nameVi": "Hít đất chống tay lên ghế",
+    "nameEn": "Incline Push-Up",
+    "upstreamId": "Incline_Push-Up",
+    "pattern": "horizontal_push",
+    "primary": ["chest"],
+    "secondary": ["triceps", "front_delts"],
+    "equipment": ["bodyweight"],
+    "riskClass": "B",
+    "repRange": [8, 20],
+    "incrementKg": 2.5,
+    "loadType": "bodyweight",
+    "e1rmEligible": false,
+    "unilateral": false,
+    "longLengthBias": false,
+    "skill": 1,
+    "defaultRank": 12,
+    "cuesVi": [
+      "Chống tay lên ghế, giường hoặc bàn chắc chắn, không trượt",
+      "Thân thẳng một đường từ đầu tới gót",
+      "Hạ ngực tới gần chỗ chống tay rồi đẩy lên",
+      "Chỗ chống càng thấp càng khó; hít đất trên sàn được 8 lần thì chuyển sang hít đất thường"
+    ],
+    "reviewed": false
+  },
+  {
     "id": "overhead-press",
     "nameVi": "Đẩy vai thanh đòn đứng",
     "nameEn": "Barbell Overhead Press",

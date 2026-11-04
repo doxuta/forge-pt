@@ -203,5 +203,7 @@ it("builds facts from today's targets and keeps the fallbacks free of digits", (
   expect(Object.keys(none)).toEqual(KEYS);
 
   expect(NOTE_FALLBACK).not.toMatch(/\d/); // N7
+  // Shown in held weeks too (weekChange null), so it must not claim a new or changed target.
+  expect(NOTE_FALLBACK).not.toMatch(/mới|thay đổi|đổi/iu);
   expect(NOTE_HIDDEN).not.toMatch(/\d/);
 });

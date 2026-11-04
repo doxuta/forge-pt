@@ -145,9 +145,48 @@ export function huberSlope(points: Array<{ t: number; y: number }>): number {
   return b;
 }
 
+/**
+ * The weigh-ins a weight slope reads: the accepted ones from `from` to before `to`, from the last
+ * gap over CHECKIN.gapDays or confirmed jump on, so the slope never reads either as weeks of loss
+ * or gain. The check-in and the verdict both read through it, so they count the same weigh-ins.
+ */
+export function slopePoints(weighIns: readonly WeighIn[], from: string, to: string): WeighIn[] {
+  const pts = accepted(weighIns).filter((p) => p.day >= from && p.day < to);
+  let start = from;
+  let p: WeighIn | undefined;
+  for (const q of pts) {
+    if ((p && daysBetween(p.day, q.day) > CHECKIN.gapDays) || q.status === "confirmed")
+      start = q.day;
+    p = q;
+  }
+  return pts.filter((x) => x.day >= start);
+}
+
+/** Huber slope of slopePoints, kg/day. */
+const slopeKgPerDay = (pts: readonly WeighIn[]): number =>
+  huberSlope(pts.map((p) => ({ t: daysBetween(pts[0]?.day ?? p.day, p.day), y: p.kg })));
+
 /** Target of the newest live row in force on `day`. */
 export function targetAt(records: readonly TargetRecord[], day: string): number | null {
   return live(records).findLast((r) => r.effectiveFrom <= day)?.targetKcal ?? null;
+}
+
+/**
+ * The target Hôm nay shows for `row`: the stored number with the safety caps re-applied on this
+ * body. The formula estimate uses the row's own weight, so a moving trend never shifts it. The
+ * check-in starts from this number too, so a change is always measured from what the user saw.
+ */
+function shownTarget(row: TargetRecord, ctx: EnergyContext): number {
+  const prior = maintenancePrior({ ...ctx, weightKg: Number(row.inputs.weightKg) }).kcal;
+  return round10(
+    clampTarget(row.targetKcal, {
+      maintenanceKcal: row.maintenanceKcal,
+      prevKcal: null,
+      exemptStep: true,
+      ctx,
+      priorKcal: prior,
+    }).kcal,
+  );
 }
 
 /**
@@ -278,6 +317,7 @@ export function evaluateWeek(x: {
   const intake = x.intake ?? {};
   const prev = lastLive(records);
   if (!prev) throw new Error("evaluateWeek needs a start row");
+  const prevT = shownTarget(prev, ctx);
   const lcd = prev.largeChangeDay;
   const row = (
     status: CheckinStatus,
@@ -291,7 +331,7 @@ export function evaluateWeek(x: {
     effectiveFrom: m,
     targetKcal,
     maintenanceKcal,
-    prevTargetKcal: prev.targetKcal,
+    prevTargetKcal: prevT,
     status,
     largeChangeDay,
     goal: ctx.goal,
@@ -300,7 +340,7 @@ export function evaluateWeek(x: {
     undone: false,
   });
   const hold = (status: CheckinStatus, inputs: Record<string, number | string>) =>
-    row(status, prev.targetKcal, prev.maintenanceKcal, inputs);
+    row(status, prevT, prev.maintenanceKcal, inputs);
 
   if (ctx.limits.noCalorieDeficit) {
     // Freeze (research A9); leaving it recalibrates, since pregnancy weigh-ins say nothing about E.
@@ -312,29 +352,35 @@ export function evaluateWeek(x: {
   if (offTarget(lastAnswer)) return hold("intake_off", { intake: lastAnswer });
 
   // Window: the last 28 days, minus the days after a large change and every off-target week.
-  let start = [addDays(m, -CHECKIN.windowDays), addDays(lcd, CHECKIN.transitionDays)]
-    .concat(
-      Object.entries(intake)
-        .filter(([w, a]) => offTarget(a) && addDays(w, 7) <= m)
-        .map(([w]) => addDays(w, 7)),
-    )
+  const base = [addDays(m, -CHECKIN.windowDays), addDays(lcd, CHECKIN.transitionDays)]
     .sort()
     .at(-1) as string; // ISO days sort as strings
+  const offWeek = Object.entries(intake)
+    .filter(([w, a]) => offTarget(a) && addDays(w, 7) <= m)
+    .map(([w]) => w)
+    .sort()
+    .at(-1);
+  // An off-target week leaves water, salt and glycogen that drain over the next days (cutter-steady:
+  // a trip week's +1.2 kg read as fat loss raised the target), so the window also skips the
+  // settling days after it. The user's own answer, not the calendar, set the start: the hold line
+  // says so.
+  const offEnd = offWeek && addDays(offWeek, 7 + CHECKIN.settleDays);
+  const offStart = offEnd && offEnd > base ? offEnd : undefined;
+  const bound = offStart ?? base;
   const all = accepted(x.weighIns);
-  let pts = all.filter((p) => p.day >= start && p.day < m);
-  let p: WeighIn | undefined;
-  for (const q of pts) {
-    // A gap restarts the window, and so does a jump the user confirmed: the slope never reads it
-    // as weeks of loss or gain.
-    if ((p && daysBetween(p.day, q.day) > CHECKIN.gapDays) || q.status === "confirmed")
-      start = q.day;
-    p = q;
-  }
-  pts = pts.filter((p) => p.day >= start);
+  const pts = slopePoints(all, bound, m);
+  // The window starts at its first weigh-in that counts: a morning missed at the boundary (a trip,
+  // Tết) moves the earliest Monday the 14-day span can be reached, and the hold says that Monday.
+  const start = pts[0]?.day ?? bound;
+  const restarted = all.some((p) => p.day >= bound && p.day < start);
 
   if (start > addDays(m, -CHECKIN.minSpanDays))
     return hold("calibrating", {
-      readyFrom: mondayOnOrAfter(addDays(start, CHECKIN.minSpanDays)),
+      // No weigh-in yet: the first can come today at the earliest.
+      readyFrom: mondayOnOrAfter(
+        addDays(pts[0]?.day ?? ([bound, m].sort().at(-1) as string), CHECKIN.minSpanDays),
+      ),
+      ...(offWeek && bound === offStart && !restarted ? { offWeek } : {}),
     });
   const last7 = all.filter((p) => p.day >= lastWeek && p.day < m).length;
   if (last7 < CHECKIN.minLast7) return hold("few_weighins", { last7 });
@@ -344,11 +390,14 @@ export function evaluateWeek(x: {
   if (!first || !lastPt || pts.length < CHECKIN.minPoints || spanDays < CHECKIN.minSpanDays)
     return hold("too_little_data", { points: pts.length, spanDays });
 
-  const s = huberSlope(pts.map((p) => ({ t: daysBetween(start, p.day), y: p.kg }))); // kg/day
+  const s = slopeKgPerDay(pts);
   // Intake on day d moves the weight from d to d + 1.
+  // ponytail: reads the stored rows, which equal the screen from the first Monday after a safety
+  // cap moved it. Up to 6 days before that Monday read low, at most 6/28 of the jump in tBar; exact
+  // needs the body of each past day, which this rule does not get.
   let sum = 0;
   const days = daysBetween(first.day, lastPt.day);
-  for (let i = 0; i < days; i++) sum += targetAt(records, addDays(first.day, i)) ?? prev.targetKcal;
+  for (let i = 0; i < days; i++) sum += targetAt(records, addDays(first.day, i)) ?? prevT;
   const tBar = sum / days;
   const eHat = tBar - ENERGY.rho * s;
   const e = Math.round(prev.maintenanceKcal + CHECKIN.gain * (eHat - prev.maintenanceKcal));
@@ -367,11 +416,10 @@ export function evaluateWeek(x: {
   const b = balanceKcal(effectiveRate(ctx), ctx.weightKg);
   const tc = clampTarget(ec + b, {
     maintenanceKcal: ec,
-    prevKcal: prev.targetKcal,
+    prevKcal: prevT,
     exemptStep: false,
     ctx,
   });
-  const prevT = prev.targetKcal;
   const side = tc.kcal > prevT ? "up" : tc.kcal < prevT ? "down" : null;
   // The target after the ±150 step alone (clampTarget's first link), before the deficit cap and
   // the floor: when those safety caps, not the data, held the target, "Calo tuần này" says so.
@@ -466,15 +514,7 @@ export function targetsView(x: {
   const rowCtx: EnergyContext = { ...ctx, weightKg: Number(latest.inputs.weightKg) };
   const priorFull = maintenancePrior(rowCtx);
   const prior = priorFull.kcal;
-  const targetKcal = round10(
-    clampTarget(latest.targetKcal, {
-      maintenanceKcal: e,
-      prevKcal: null,
-      exemptStep: true,
-      ctx,
-      priorKcal: prior,
-    }).kcal,
-  );
+  const targetKcal = shownTarget(latest, ctx);
   const reclamped = targetKcal !== latest.targetKcal;
   const thisWeek = weekOf(today);
   const tail = records.at(-1);
@@ -579,7 +619,10 @@ export function targetsView(x: {
   const inp = latest.inputs;
   if (DATA_HOLDS.includes(status)) {
     const params: Record<string, string | number> = {};
-    if (status === "calibrating") params.readyFrom = String(inp.readyFrom);
+    if (status === "calibrating") {
+      params.readyFrom = String(inp.readyFrom);
+      if (typeof inp.offWeek === "string") params.offWeek = inp.offWeek;
+    }
     if (status === "few_weighins") params.last7 = Number(inp.last7);
     if (status === "too_little_data") {
       if (Number(inp.points) < CHECKIN.minPoints) params.points = Number(inp.points);
@@ -614,15 +657,24 @@ export function targetsView(x: {
   if (adjustRow) {
     const slope = Number(adjustRow.inputs.slopeKgPerWeek);
     const observedKg = round2(Math.abs(slope));
+    const from = adjustRow.prevTargetKcal ?? adjustRow.targetKcal;
+    // A target the safety caps held carries the number Forge wanted, never "under 50 kcal", and
+    // so does a week the cap itself drifted the target: one situation, one explanation. A recheck
+    // has its own line, and a cap that lifted a raise wanted nothing lower.
+    const wantedKcal = adjustRow.inputs.wantedKcal;
+    const wanted =
+      adjustRow.status !== "recheck" && typeof wantedKcal === "number" && wantedKcal < from
+        ? wantedKcal
+        : null;
     reasons.push({
       ruleId: "checkin.weekly_adjust",
       params: {
-        // A target the safety caps held carries the number Forge wanted, never "under 50 kcal".
         ...(adjustRow !== keptRow
-          ? { from: adjustRow.prevTargetKcal ?? adjustRow.targetKcal, to: adjustRow.targetKcal }
-          : adjustRow.inputs.wantedKcal === undefined
+          ? { from, to: adjustRow.targetKcal }
+          : wanted === null
             ? { kept: targetKcal }
-            : { wanted: Number(adjustRow.inputs.wantedKcal) }),
+            : {}),
+        ...(wanted === null ? {} : { wanted }),
         ...(observedKg === 0 ? {} : { direction: direction(slope), observedKg }),
         points: Number(adjustRow.inputs.points),
         maintenance: adjustRow.maintenanceKcal,

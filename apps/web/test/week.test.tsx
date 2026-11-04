@@ -528,6 +528,8 @@ it("says how many weigh-ins a held check-in is missing, or the Monday it can sta
     ["few_weighins", { last7: 3 }, ["3", "4"]],
     // A date, not "weigh more": a daily weigher cannot bring it forward.
     ["calibrating", { readyFrom: "2026-11-30" }, ["30/11"]],
+    // Held by an off-target answer: that week, then the Monday (gainer-undereats).
+    ["calibrating", { readyFrom: "2026-11-30", offWeek: "2026-11-09" }, ["09/11", "30/11"]],
     // What is still missing: 8 weigh-ins, 14 days.
     ["too_little_data", { points: 6 }, ["2"]],
     ["too_little_data", { spanDays: 10 }, ["4"]],
@@ -585,12 +587,45 @@ it("says the safety limits held the target when Forge wanted less", async () => 
   expect(hiddenSheet.textContent).not.toMatch(/1\.980|2\.130|muốn hạ chỉ tiêu/);
 });
 
+it("says the safety limits hold the target on a week the cap itself moved it", async () => {
+  openWeek({
+    "/api/targets/today": [
+      200,
+      {
+        ...TARGETS,
+        status: "adjusted",
+        targetKcal: 1540,
+        weekChange: { fromKcal: 1550, toKcal: 1540, undone: false },
+        undoable: true,
+        reasons: [
+          { ruleId: "energy.caps", params: { floor: 1200, gap: 510 } },
+          {
+            ruleId: "checkin.weekly_adjust",
+            params: { from: 1550, to: 1540, wanted: 1400, points: 28, maintenance: 2050 },
+          },
+        ],
+      },
+    ],
+  });
+  await screen.findByText("kcal mỗi ngày");
+  // The same sentence the kept weeks read, under the change line, and the change can be undone.
+  expect(checkin().textContent).toContain("Chỉ tiêu calo tuần này: 1.540 kcal (trước 1.550 kcal).");
+  expect(checkin().textContent).toContain(
+    "Forge muốn hạ chỉ tiêu xuống 1.400 kcal, nhưng giới hạn an toàn giữ ở 1.540 kcal.",
+  );
+  expect(screen.getByRole("button", { name: "Hoàn tác" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về calo tuần này" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" }));
+  expect(sheet.getByText(explain({ ruleId: "energy.caps" }).titleVi)).toBeInTheDocument();
+});
+
 it("says the held and capped lines in English", async () => {
   setLangForTest("en");
   try {
     for (const [targets, numbers] of [
       [held("few_weighins", { last7: 1 }), ["1", "4"]],
       [held("calibrating", { readyFrom: "2026-11-30" }), ["30"]], // "Nov 30"
+      [held("calibrating", { readyFrom: "2026-11-30", offWeek: "2026-11-09" }), ["9", "30"]],
       [held("too_little_data", { points: 5, spanDays: 10 }), ["3", "4"]],
       // Grouping marks dropped: numbers.ts builds its formatter before the switch.
       [
@@ -734,41 +769,51 @@ it("says an answer given after Hoàn tác is only stored (RB-3)", async () => {
   expect(bodiesOf(fetchMock, "PUT", "/api/intake")).toEqual([{ answer: "more" }]);
 });
 
-it("lists stalled main lifts with what the next session does", async () => {
-  openWeek({
-    "/api/week": [
-      200,
-      {
-        ...WEEK,
-        stalls: [
-          {
-            itemKey: "upper_a:0",
-            exerciseId: "barbell-bench-press",
-            nameVi: BENCH_VI,
-            action: "reduce",
-            reason: { ruleId: "stall.detected", params: { step: "reduce" } },
-          },
-          {
-            itemKey: "lower_a:0",
-            exerciseId: "back-squat",
-            nameVi: "Squat",
-            action: "keep",
-            reason: { ruleId: "progress.cut_expectation" },
-          },
-        ],
-      },
-    ],
-  });
+const STALL_REDUCE = {
+  itemKey: "upper_a:0",
+  exerciseId: "barbell-bench-press",
+  nameVi: BENCH_VI,
+  action: "reduce",
+  reason: { ruleId: "stall.detected", params: { step: "reduce" } },
+};
+const STALL_KEEP = {
+  itemKey: "lower_a:0",
+  exerciseId: "back-squat",
+  nameVi: "Squat",
+  action: "keep",
+  reason: { ruleId: "progress.cut_expectation" },
+};
+const KEEP_LINE = "Squat: khi đang giảm cân, Forge không giảm tạ hay đổi bài vì sức nâng đi ngang.";
+
+it("lists stalled main lifts with what Forge does if they stay stalled", async () => {
+  openWeek({ "/api/week": [200, { ...WEEK, stalls: [STALL_REDUCE, STALL_KEEP] }] });
   const section = await screen.findByRole("region", { name: "Bài chính đang chững" });
   expect(
-    within(section).getByText(`${BENCH_VI}: đang chững, buổi tới giảm 10% tạ rồi tăng lại từ từ.`),
+    within(section).getByText(
+      `${BENCH_VI}: đang chững. Nếu đến buổi chính của bài này vẫn vậy, Forge giảm 10% tạ rồi tăng lại từ từ.`,
+    ),
   ).toBeInTheDocument();
-  expect(
-    within(section).getByText("Squat: đi ngang khi đang giảm cân, Forge giữ nguyên mức tạ."),
-  ).toBeInTheDocument();
+  expect(within(section).queryByText(KEEP_LINE)).not.toBeInTheDocument();
   fireEvent.click(within(section).getByRole("button", { name: "Tìm hiểu thêm về bài đang chững" }));
   const dialog = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
-  expect(within(dialog).getAllByRole("heading", { level: 3 })).toHaveLength(2);
+  // Its own card only: the cut's card belongs to the other section.
+  expect(within(dialog).getAllByRole("heading", { level: 3 })).toHaveLength(1);
+});
+
+// Spec §14: on a cut, holding strength is no stall; and the load still steps up when the reps allow
+// (older-pain: RDL went 47.5 -> 50 kg while listed here), so the line must not say it is held.
+it("keeps a flat lift on a cut out of the stalled heading", async () => {
+  openWeek({ "/api/week": [200, { ...WEEK, stalls: [STALL_KEEP] }] });
+  const section = await screen.findByRole("region", { name: "Giảm cân mà vẫn giữ sức" });
+  expect(within(section).getByText(KEEP_LINE)).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Bài chính đang chững" })).not.toBeInTheDocument();
+  fireEvent.click(
+    within(section).getByRole("button", { name: "Tìm hiểu thêm về giữ sức khi giảm cân" }),
+  );
+  const dialog = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
+  expect(within(dialog).getByRole("heading", { level: 3 })).toHaveTextContent(
+    "Giảm cân mà vẫn giữ sức",
+  );
 });
 
 it("shows the learned maintenance once Forge has an estimate", async () => {
@@ -1023,7 +1068,7 @@ it("speaks English on the week screen when English is on", async () => {
     // The exercise's English name is catalog data (another area): only its start is pinned.
     expect(
       within(stalls).getByText(
-        /^Barbell Bench Press[^:]*: stalled; next session drops the weight 10%, then builds back up\.$/,
+        /^Barbell Bench Press[^:]*: stalled\. If it still is by its main session, Forge drops the weight 10%, then builds back up\.$/,
       ),
     ).toBeInTheDocument();
     const volume = screen.getByRole("region", { name: "Sets per muscle" });

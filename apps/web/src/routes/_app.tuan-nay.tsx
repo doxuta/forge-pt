@@ -74,10 +74,15 @@ export const Route = createFileRoute("/_app/tuan-nay")({ component: Week });
 const WEEKDAY_VI = ["thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật"];
 const VOLUME_WHY: Reason[] = [{ ruleId: "volume.band" }];
 // Whole sentences with the lift's name as a placeholder, so each reads right in either language.
+// reduce and swap stay conditional: a session of the lift in another slot before its main one is
+// new evidence and can lift the stall, so neither names the next session as the one that changes.
 const STALL_VI: Record<StallAction, string> = {
-  reduce: "{name}: đang chững, buổi tới giảm 10% tạ rồi tăng lại từ từ.",
-  swap: "{name}: vẫn chững sau khi giảm tạ, buổi tới đổi sang bài tương tự.",
-  keep: "{name}: đi ngang khi đang giảm cân, Forge giữ nguyên mức tạ.",
+  reduce:
+    "{name}: đang chững. Nếu đến buổi chính của bài này vẫn vậy, Forge giảm 10% tạ rồi tăng lại từ từ.",
+  swap: "{name}: vẫn chững sau khi giảm tạ. Nếu đến buổi chính của bài này vẫn vậy, Forge đổi sang bài tương tự.",
+  // A policy, not a reading: the load still steps up when the reps allow, and Tiến độ can read the
+  // same lift as rising over the month, so this line says neither "flat now" nor "load held".
+  keep: "{name}: khi đang giảm cân, Forge không giảm tạ hay đổi bài vì sức nâng đi ngang.",
 };
 const NEED_NETWORK = "Cần có mạng để xem kế hoạch tuần.";
 /** Only a failed fetch is a network problem; a 409 is "no program yet" (the check-in still shows). */
@@ -282,31 +287,50 @@ function Week() {
             </ul>
           </Section>
           <CheckinBlock />
-          {data.stalls.length > 0 && (
-            <Section id="bai-chung" title={t("Bài chính đang chững")}>
-              <ul className="mx-[var(--margin)] divide-y divide-separator overflow-hidden rounded-3xl bg-card">
-                {data.stalls.map((s) => (
-                  <li key={s.itemKey} className="px-4 py-3 t-sub">
-                    {t(STALL_VI[s.action], { name: exName(exerciseById(s.exerciseId), s.nameVi) })}
-                  </li>
-                ))}
-              </ul>
-              <LinkRow
-                className="mt-3"
-                onClick={() =>
-                  // one card per rule and step, however many lifts share it
-                  setWhy({
-                    reasons: [
-                      ...new Map(
-                        data.stalls.map((s) => [JSON.stringify(s.reason), s.reason]),
-                      ).values(),
-                    ],
-                  })
-                }
-              >
-                {t("Tìm hiểu thêm về bài đang chững")}
-              </LinkRow>
-            </Section>
+          {/* A flat lift on a cut is no stall (spec §14), so "keep" has its own heading. */}
+          {[
+            {
+              id: "bai-chung",
+              title: t("Bài chính đang chững"),
+              more: t("Tìm hiểu thêm về bài đang chững"),
+              rows: data.stalls.filter((s) => s.action !== "keep"),
+            },
+            {
+              id: "giu-suc",
+              title: t("Giảm cân mà vẫn giữ sức"),
+              more: t("Tìm hiểu thêm về giữ sức khi giảm cân"),
+              rows: data.stalls.filter((s) => s.action === "keep"),
+            },
+          ].map(
+            ({ id, title, more, rows }) =>
+              rows.length > 0 && (
+                <Section key={id} id={id} title={title}>
+                  <ul className="mx-[var(--margin)] divide-y divide-separator overflow-hidden rounded-3xl bg-card">
+                    {rows.map((s) => (
+                      <li key={s.itemKey} className="px-4 py-3 t-sub">
+                        {t(STALL_VI[s.action], {
+                          name: exName(exerciseById(s.exerciseId), s.nameVi),
+                        })}
+                      </li>
+                    ))}
+                  </ul>
+                  <LinkRow
+                    className="mt-3"
+                    onClick={() =>
+                      // one card per rule and step, however many lifts share it
+                      setWhy({
+                        reasons: [
+                          ...new Map(
+                            rows.map((s) => [JSON.stringify(s.reason), s.reason]),
+                          ).values(),
+                        ],
+                      })
+                    }
+                  >
+                    {more}
+                  </LinkRow>
+                </Section>
+              ),
           )}
           <Section
             id="so-hiep"

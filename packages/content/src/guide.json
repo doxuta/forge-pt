@@ -1603,6 +1603,36 @@
       "Lower your chest close to the floor, then push up"
     ]
   },
+  "incline-push-up": {
+    "setupVi": [
+      "Chọn ghế, giường hoặc bàn chắc chắn, kê sát tường cho khỏi trượt",
+      "Tay chống rộng hơn vai một chút, lùi chân ra tới khi thân thẳng"
+    ],
+    "mistakesVi": [
+      "Võng hông hoặc chổng mông: giữ thân như tấm ván",
+      "Chỉ cúi đầu, ngực không xuống: hạ cả thân, cổ thẳng",
+      "Khuỷu bè ngang vai: khép khuỷu chếch xuống"
+    ],
+    "breathingVi": "Hít vào khi hạ, thở ra khi đẩy lên.",
+    "safetyVi": "Đau cổ tay thì nắm lấy cạnh ghế hoặc bàn để cổ tay thẳng.",
+    "setupEn": [
+      "Pick a sturdy chair, bed or table, pushed against a wall so it can't slide",
+      "Hands a little wider than your shoulders, step your feet back until your body is straight"
+    ],
+    "mistakesEn": [
+      "Hips sagging or piking up: hold your body like a plank",
+      "Only dropping your head while your chest stays up: lower your whole body, neck straight",
+      "Elbows flared out at shoulder height: tuck them down at an angle"
+    ],
+    "breathingEn": "Breathe in as you lower, breathe out as you push up.",
+    "safetyEn": "If your wrists hurt, grip the edge of the chair or table to keep your wrists straight.",
+    "cuesEn": [
+      "Hands on a sturdy chair, bed or table that won't slide",
+      "Body in a straight line from head to heels",
+      "Lower your chest close to where your hands are, then push up",
+      "The lower the support, the harder it gets; once you can do 8 floor push-ups, switch to regular push-ups"
+    ]
+  },
   "front-squat": {
     "setupVi": [
       "Đặt thanh ở móc khung ngang vai, bước vào để thanh nằm sát cổ trên vai trước",

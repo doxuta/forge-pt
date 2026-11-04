@@ -1,3 +1,6 @@
+import { MODERATE_LIFT } from "./constants.ts";
+import { addDays, daysBetween, localDate, weekStartLocal } from "./time.ts";
+
 /** Onboarding safety answers (ACSM 2015 pre-participation logic, asked in Forge's own words). */
 export interface ScreeningAnswers {
   age: number;
@@ -18,7 +21,10 @@ export interface ScreeningResult {
     noCalorieDeficit: boolean;
     deficitCapMild: boolean;
     noHighProtein: boolean;
-    /** Known disease, regular exerciser, no clearance yet: moderate intensity only (RIR >= 3, no plyo). */
+    /**
+     * Moderate intensity only (RIR >= 3, no plyo): known disease, regular exerciser, no clearance
+     * yet; or not a regular exerciser who needed the doctor, cleared or not.
+     */
     moderateOnly: boolean;
     startNovice: boolean;
   };
@@ -26,8 +32,10 @@ export interface ScreeningResult {
 
 /**
  * ACSM 2015 screening (Riebe 2015): symptoms, or known disease without regular exercise, need a
- * doctor's clearance first; a regular exerciser with known disease and no symptoms stays at moderate
- * intensity until cleared. `attestedClearance` is the user's own "my doctor agreed".
+ * doctor's clearance first, and without regular exercise the clearance opens light to moderate
+ * intensity, not all of it; a regular exerciser with known disease and no symptoms stays at moderate
+ * intensity until cleared. `attestedClearance` is the user's own "my doctor agreed". The cleared
+ * non-exerciser's limit ends by moderateLimitLifted, read from the log; the rest stays as answered.
  */
 export function screen(a: ScreeningAnswers, attestedClearance: boolean): ScreeningResult {
   const needsDoctor = a.symptoms || (a.knownDisease && !a.exercisesRegularly);
@@ -35,10 +43,38 @@ export function screen(a: ScreeningAnswers, attestedClearance: boolean): Screeni
     noCalorieDeficit: a.pregnantOrBreastfeeding,
     deficitCapMild: a.insulinOrSulfonylurea && !attestedClearance,
     noHighProtein: a.kidneyDisease,
-    moderateOnly: a.knownDisease && a.exercisesRegularly && !a.symptoms && !attestedClearance,
+    moderateOnly: a.exercisesRegularly
+      ? a.knownDisease && !a.symptoms && !attestedClearance
+      : a.knownDisease || a.symptoms,
     startNovice: !a.exercisesRegularly,
   };
   // `!(age >= 18)` also blocks NaN; adults only, clearance never lifts it.
   if (!(a.age >= 18)) return { status: "blocked", limits };
   return { status: needsDoctor && !attestedClearance ? "see_doctor" : "clear", limits };
+}
+
+/**
+ * ACSM's "gradually progress as tolerated" for a cleared non-exerciser, computed so nothing is
+ * stored: enough of the last whole weeks with enough finished sessions, and no new pain lately. It
+ * only moves on a Monday or with a pain report, never mid-week by a session's date.
+ */
+export function moderateLimitLifted(x: {
+  sessionDays: readonly string[];
+  painDays: readonly string[];
+  at: Date;
+}): boolean {
+  const today = localDate(x.at);
+  const monday = weekStartLocal(x.at);
+  const from = addDays(monday, -7 * MODERATE_LIFT.weeks);
+  const perWeek = new Map<number, number>();
+  for (const d of x.sessionDays) {
+    if (d < from || d >= monday) continue;
+    const week = Math.floor(daysBetween(from, d) / 7);
+    perWeek.set(week, (perWeek.get(week) ?? 0) + 1);
+  }
+  const regular = [...perWeek.values()].filter((n) => n >= MODERATE_LIFT.sessionsPerWeek).length;
+  const pain = x.painDays.some(
+    (d) => d <= today && daysBetween(d, today) < MODERATE_LIFT.painFreeDays,
+  );
+  return regular >= MODERATE_LIFT.regularWeeks && !pain;
 }

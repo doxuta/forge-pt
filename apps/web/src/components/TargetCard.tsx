@@ -58,6 +58,13 @@ const STATUS_TEXT: Partial<Record<CheckinStatus, string>> = {
  * more" while only the calendar holds it. Null without those numbers: LEARNING says it in general.
  */
 export function holdLine(status: CheckinStatus, p: Reason["params"] = {}): string | null {
+  // Held by the user's own off-target answer, not by learning: name that week, and that the date
+  // still needs the weeks until it eaten close to target.
+  if (status === "calibrating" && typeof p.readyFrom === "string" && typeof p.offWeek === "string")
+    return t(
+      "Tuần từ thứ Hai {off} bạn báo ăn lệch chỉ tiêu, nên Forge không tính. Forge sẽ chỉnh calo sớm nhất từ thứ Hai {day}, nếu các tuần tới đó bạn ăn gần đúng chỉ tiêu.",
+      { off: dayShort(p.offWeek), day: dayShort(p.readyFrom) },
+    );
   if (status === "calibrating" && typeof p.readyFrom === "string")
     return t("Forge đang làm quen với cơ thể bạn và sẽ chỉnh calo sớm nhất từ thứ Hai {day}.", {
       day: dayShort(p.readyFrom),

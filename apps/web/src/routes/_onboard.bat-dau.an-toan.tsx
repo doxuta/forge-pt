@@ -46,6 +46,8 @@ const SEE_DOCTOR =
   "Bạn nên hỏi bác sĩ trước khi bắt đầu tập. Khi bác sĩ đồng ý, bấm “Bác sĩ đã đồng ý” để đi tiếp.";
 const MODERATE_ONLY =
   "Bạn có bệnh đã được bác sĩ chẩn đoán, nên Forge chỉ cho tập mức vừa tới khi bác sĩ đồng ý. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy.";
+const CLEARED_MODERATE =
+  "Bác sĩ đã đồng ý, nhưng 3 tháng qua bạn chưa tập đều, nên Forge cho bạn tập ở mức vừa. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy. Giới hạn này tự hết khi ít nhất 8 trong 12 tuần gần nhất bạn tập từ 2 buổi trở lên và 14 ngày gần nhất không báo đau mới.";
 
 // docs/research/06-an-toan-phap-ly-va-rui-ro.md, references [39] (Vietnamese) and [38] (English).
 const PARQ_VI =
@@ -63,9 +65,11 @@ function Screening() {
   const [ageText, setAgeText] = useState("");
   // No answer is preselected: each one must be a deliberate tap.
   const [yes, setYes] = useState<Partial<Record<YesNoKey, boolean>>>({});
-  const [sent, setSent] = useState<{ answers: ScreeningAnswers; result: ScreeningResult } | null>(
-    null,
-  );
+  const [sent, setSent] = useState<{
+    answers: ScreeningAnswers;
+    result: ScreeningResult;
+    attested: boolean;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -88,7 +92,7 @@ function Screening() {
       });
       saveDraft({ answers: a, startNovice: result.limits.startNovice });
       if (result.status === "clear" && !result.limits.moderateOnly) return void (await next());
-      setSent({ answers: a, result });
+      setSent({ answers: a, result, attested: attestedClearance });
     } catch (err) {
       setError(failureText(err, t("Không gửi được câu trả lời.")));
     } finally {
@@ -164,10 +168,11 @@ function Screening() {
           </a>
         </Block>
       ) : (
-        // status "clear" with moderateOnly: known disease, regular exerciser, no clearance yet.
+        // status "clear" with moderateOnly: known disease, regular exerciser, no clearance yet; or
+        // a non-exerciser just cleared, for whom another tap on the doctor's button changes nothing.
         <Block>
-          <p className="mb-4">{t(MODERATE_ONLY)}</p>
-          {attest}
+          <p className="mb-4">{t(sent.attested ? CLEARED_MODERATE : MODERATE_ONLY)}</p>
+          {!sent.attested && attest}
           <Button rounded large clear disabled={busy} onClick={() => void next()}>
             {t("Tiếp tục")}
           </Button>
