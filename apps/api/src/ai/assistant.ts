@@ -283,7 +283,9 @@ export async function contextOf(
         ? "ăn: ghi chưa đủ ngày"
         : `ăn trung bình ${c.kcal.avg} kcal mỗi ngày (chỉ tiêu ${c.kcal.target})`,
       c.protein.avg === null ? null : `đạm ${c.protein.avg} g (chỉ tiêu ${c.protein.target})`,
-      `tập ${c.sessions.done}/${c.sessions.planned} buổi`,
+      c.sessions.daysInPlan === undefined
+        ? `tập ${c.sessions.done}/${c.sessions.planned} buổi`
+        : `tập ${c.sessions.done} buổi trong ${c.sessions.daysInPlan} ngày đầu của kế hoạch (cần ${c.sessions.planned})`,
       c.sleep.avgMinutes === null ? null : `ngủ trung bình ${hoursVi(c.sleep.avgMinutes)}`,
       c.steps.avg === null ? null : `bước chân ${c.steps.avg} mỗi ngày`,
     ];

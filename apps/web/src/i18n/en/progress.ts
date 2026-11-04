@@ -144,6 +144,10 @@ export default {
   "Trung bình {avg} / {target} g mỗi ngày: {mark}.": "Average {avg} / {target} g a day: {mark}.",
   "Đã tập {done} ngày, kế hoạch {planned} buổi: {mark}.":
     "Trained on {done} of {planned} planned days: {mark}.",
+  "Đã tập {n} ngày. Kế hoạch mới bắt đầu, chưa đủ ngày để biết.":
+    "Trained on {n} day. The plan has only just started: too early to tell.|Trained on {n} days. The plan has only just started: too early to tell.",
+  "Kế hoạch mới bắt đầu {days} ngày: đã tập {done} ngày, cần {planned} buổi: {mark}.":
+    "Plan started {days} days ago: trained on {done} of the {planned} days needed so far: {mark}.",
   "Đã tập {done} ngày, kế hoạch {planned} buổi. Có {n} ngày ốm hoặc đi xa nên không tính là thiếu.":
     "Trained on {done} of {planned} planned days; {n} sick or away day isn't counted as missed.|Trained on {done} of {planned} planned days; {n} sick or away days aren't counted as missed.",
   "Mới ghi {n}/7 đêm, cần ít nhất {min} đêm để biết.":

@@ -22,7 +22,9 @@ import {
   bodyVerdict,
   buildSession,
   currentWeight,
+  daysBetween,
   E1RM_GAIN_PCT_4W,
+  EASED_RULES,
   e1rmPoints,
   type FoodDay,
   foodTotals,
@@ -157,7 +159,17 @@ async function liftsFor(db: Db, userId: string, now: Date, from: string): Promis
   // A main lift swapped away mid-session (or by a stall) keeps the points it logged in the window.
   for (const s of inWindow)
     for (const pe of s.plan.exercises) if (pe.role === "main") ids.add(pe.exerciseId);
-  const done = inWindow.map((s) => ({ day: localDate(s.startedAt), sets: s.logs }));
+  // Each session's exercises it lightened on purpose: their points do not judge strength.
+  const done = inWindow.map((s) => ({
+    day: localDate(s.startedAt),
+    sets: s.logs,
+    // A lift swapped in is picked and loaded by the lifter, not eased: only the planned id counts.
+    eased: new Set(
+      s.plan.exercises
+        .filter((e) => e.reasons.some((r) => EASED_RULES.has(r.ruleId)))
+        .map((e) => e.exerciseId),
+    ),
+  }));
   const plan = buildSession(input);
   return [...ids].flatMap((id): ProgressLift[] => {
     const ex = exerciseById(id);
@@ -244,7 +256,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
   });
   // "Tuần qua": the 7 days before today.
   const weekFrom = addDays(targets.day, -7);
-  const [sleep, done, steps, flags] = await Promise.all([
+  const [sleep, done, steps, flags, [firstProgram]] = await Promise.all([
     db
       .select({
         day: sleepLogs.day,
@@ -277,6 +289,13 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
       .select({ day: dayFlags.day })
       .from(dayFlags)
       .where(and(eq(dayFlags.userId, userId), gte(dayFlags.day, weekFrom))),
+    // The user's first program, active or not: a new one (days per week changed) keeps the habit.
+    db
+      .select({ startedAt: programs.startedAt })
+      .from(programs)
+      .where(eq(programs.userId, userId))
+      .orderBy(asc(programs.startedAt))
+      .limit(1),
   ]);
   // Steps: the newest log of the last 7 days (today included: it describes the days before),
   // and the newest of the 7 before that.
@@ -295,6 +314,10 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
     },
     weightKg,
     daysPerWeek: profile.daysPerWeek,
+    // Days before the plan started are never missed sessions; without a program, the whole week.
+    ...(firstProgram && {
+      daysInPlan: daysBetween(localDate(firstProgram.startedAt), targets.day),
+    }),
     checkinStatus: targets.status,
     ...(targets.weekChange &&
       !targets.weekChange.undone && {

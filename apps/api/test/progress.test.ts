@@ -1020,6 +1020,116 @@ describe("GET /api/progress", () => {
     expect(v.lifts.map((l) => l.exerciseId)).not.toContain("chest-dip");
   });
 
+  it("marks the point of a lift Forge lightened on purpose, and the verdict skips it", async () => {
+    const env = await setupApp(new Date("2026-11-01T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    await u.put("/api/equipment", { equipmentIds: EQUIPMENT.map((q) => q.id) });
+    const { programId } = (await (await u.post("/api/program", {})).json()) as {
+      programId: string;
+    };
+    const SQUAT = "barbell-back-squat";
+    // Two sessions as planned, then the comeback after a break at 0.9 of the load.
+    const done = [
+      ["2026-11-02", 45, []],
+      ["2026-11-04", 45, []],
+      ["2026-11-06", 40, [{ ruleId: "break.return", params: { days: 16, loadFactor: 0.9 } }]],
+    ] as const;
+    for (const [d, loadKg, reasons] of done) {
+      const id = crypto.randomUUID();
+      const startedAt = new Date(`${d}T11:00:00Z`);
+      await env.db.insert(sessions).values({
+        id,
+        userId: u.userId,
+        programId,
+        templateKey: "ul4",
+        slotKey: "lower_a",
+        status: "done",
+        plan: {
+          templateKey: "ul4",
+          slotKey: "lower_a",
+          nameVi: "lower_a",
+          exercises: [
+            {
+              itemKey: "lower_a:0",
+              exerciseId: SQUAT,
+              role: "main",
+              sets: [{ targetReps: [6, 10], targetRir: 2, loadKg }],
+              restSec: 180,
+              substitutes: [],
+              reasons: [...reasons],
+            },
+          ],
+          estimatedMinutes: 60,
+          deload: false,
+          reasons: [],
+        },
+        startedAt,
+        finishedAt: new Date(startedAt.getTime() + 3_600_000),
+      });
+      await env.db.insert(setLogs).values({
+        id: crypto.randomUUID(),
+        userId: u.userId,
+        sessionId: id,
+        exerciseId: SQUAT,
+        setIndex: 0,
+        loadKg,
+        reps: 8,
+        rir: 2,
+        pain: null,
+        isWarmup: false,
+        completedAt: new Date(startedAt.getTime() + 60_000),
+        swappedFrom: null,
+      });
+    }
+    env.clock.now = new Date("2026-11-07T01:00:00Z");
+    const points = (await progress(u)).lifts.find((l) => l.exerciseId === SQUAT)?.points;
+    expect(points?.map((p) => [p.day, p.eased ?? false])).toEqual([
+      ["2026-11-02", false],
+      ["2026-11-04", false],
+      ["2026-11-06", true],
+    ]);
+  });
+
+  it("never judges the days before the first program as missed sessions", async () => {
+    // Onboarded Monday 2026-11-02 08:00 +07, trained Mon, Tue, Thu and Fri at 18:00.
+    const env = await setupApp(new Date("2026-11-02T01:00:00Z"));
+    const u = await member(env);
+    const marks: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      const d = addDays("2026-11-02", i);
+      env.clock.now = new Date(`${d}T01:00:00Z`);
+      marks.push((await progress(u)).weekCheck.sessions.mark);
+      if ([0, 1, 3, 4].includes(i)) await doneSession(env, u, new Date(`${d}T11:00:00Z`));
+    }
+    // Day 1 and 2: too early to tell; then on pace every morning of the first week.
+    expect(marks).toEqual(["unknown", "unknown", "ok", "ok", "ok", "ok", "ok"]);
+    // A new program (days per week changed) on Sunday does not restart the count.
+    await u.post("/api/program", {});
+    env.clock.now = new Date("2026-11-09T01:00:00Z");
+    expect((await progress(u)).weekCheck.sessions).toEqual({ mark: "ok", done: 4, planned: 4 });
+  });
+
+  it("paces a program started Wednesday night from its own days", async () => {
+    const env = await setupApp(new Date("2026-11-04T13:00:00Z")); // Wed 20:00 +07
+    const u = await member(env);
+    expect((await progress(u)).weekCheck.sessions).toEqual({
+      mark: "unknown",
+      done: 0,
+      planned: 0,
+      daysInPlan: 0,
+    });
+    for (const d of ["2026-11-05", "2026-11-07"])
+      await doneSession(env, u, new Date(`${d}T11:00:00Z`));
+    env.clock.now = new Date("2026-11-09T01:00:00Z"); // Monday: Wed to Sun are plan days
+    expect((await progress(u)).weekCheck.sessions).toEqual({
+      mark: "ok",
+      done: 2,
+      planned: 2,
+      daysInPlan: 5,
+    });
+  });
+
   it("explains lean gain only for a gain goal", async () => {
     const env = await setupApp(new Date("2026-11-02T01:00:00Z"));
     const u = await authed(env.app, env.db, env.clock);

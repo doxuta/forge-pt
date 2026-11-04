@@ -77,17 +77,22 @@ function weightChange(trend: readonly TrendPoint[], today: string, since: string
 
 /**
  * Mean estimated max of the last 2 weeks against the points 3 to 6 weeks back (none before
- * `since`): a lifter in their first month still has a start to compare with.
+ * `since`): a lifter in their first month still has a start to compare with. An eased session
+ * (lighter on purpose) is no test of strength in either span, as it restarts the stall window.
  */
 function liftChange(
-  points: ReadonlyArray<{ day: string; e1rm: number }>,
+  points: ReadonlyArray<{ day: string; e1rm: number; eased?: boolean }>,
   today: string,
   since: string,
 ) {
   const within = (from: number, to: number) =>
     points
       .filter(
-        (p) => p.day >= since && p.day >= addDays(today, -to) && p.day <= addDays(today, -from),
+        (p) =>
+          !p.eased &&
+          p.day >= since &&
+          p.day >= addDays(today, -to) &&
+          p.day <= addDays(today, -from),
       )
       .map((p) => p.e1rm);
   const now = within(0, 13);
@@ -105,7 +110,10 @@ export function bodyVerdict(x: {
   today: string;
   trend: readonly TrendPoint[];
   girths: readonly GirthReading[];
-  lifts: ReadonlyArray<{ nameVi: string; points: ReadonlyArray<{ day: string; e1rm: number }> }>;
+  lifts: ReadonlyArray<{
+    nameVi: string;
+    points: ReadonlyArray<{ day: string; e1rm: number; eased?: boolean }>;
+  }>;
   /** The day the goal last switched: weeks before it are never judged by the new goal. */
   since?: string | null;
 }): BodyVerdict {

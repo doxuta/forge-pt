@@ -117,6 +117,46 @@ describe("bodyVerdict", () => {
     );
   });
 
+  it("never reads a session lightened on purpose as lost strength", () => {
+    const lose = { ...gain, goal: "lose" as const, ratePctPerWeek: 0.5, weightKg: 70 };
+    // Back after a break at 0.9 of the load and RIR 3: the only squat of the last two weeks.
+    const points = [
+      { day: addDays(TODAY, -35), e1rm: 58.5 },
+      { day: addDays(TODAY, -28), e1rm: 61.5 },
+      { day: addDays(TODAY, -5), e1rm: 54.7, eased: true },
+    ];
+    const v = bodyVerdict({
+      ...lose,
+      trend: trend(-0.4),
+      girths: [],
+      lifts: [{ nameVi: "Squat", points }],
+    });
+    expect(v).toMatchObject({ kind: "fat_loss", liftsDown: [], liftsUp: [] });
+    // The same point lifted as planned is a real drop.
+    const real = points.map(({ day, e1rm }) => ({ day, e1rm }));
+    expect(
+      bodyVerdict({
+        ...lose,
+        trend: trend(-0.4),
+        girths: [],
+        lifts: [{ nameVi: "Squat", points: real }],
+      }),
+    ).toMatchObject({ kind: "muscle_risk", liftsDown: ["Squat"] });
+    // An eased point in the earlier span is no baseline either: no rise read off it.
+    const easedBefore = [
+      { day: addDays(TODAY, -30), e1rm: 50, eased: true },
+      { day: addDays(TODAY, -6), e1rm: 60 },
+    ];
+    expect(
+      bodyVerdict({
+        ...gain,
+        trend: trend(0.2),
+        girths: [],
+        lifts: [{ nameVi: "Squat", points: easedBefore }],
+      }).liftsUp,
+    ).toEqual([]);
+  });
+
   it("reads a recomp by the waist and muscle signs, not by the weight", () => {
     const recomp = { ...gain, goal: "recomp" as const, ratePctPerWeek: 0, weightKg: 70 };
     expect(

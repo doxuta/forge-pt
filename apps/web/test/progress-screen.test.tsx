@@ -803,6 +803,23 @@ it("names last week's likely reasons from the logs, and asks for logs it lacks",
   expect(within(empty).getByText(/có thể do: tập ít buổi hơn kế hoạch\./)).toBeInTheDocument();
 });
 
+it("judges a new plan's first days by its own pace, never the days before it", async () => {
+  const first = (sessions: WeekCheck["sessions"]) =>
+    openProgress({ ...EMPTY, weekCheck: { ...EMPTY.weekCheck, sessions } });
+  first({ mark: "unknown", done: 0, planned: 0, daysInPlan: 0 });
+  const day1 = await screen.findByRole("region", { name: "Tuần qua" });
+  expect(
+    within(day1).getByText("Đã tập 0 ngày. Kế hoạch mới bắt đầu, chưa đủ ngày để biết."),
+  ).toBeInTheDocument();
+  expect(within(day1).queryByText(/tập ít buổi hơn kế hoạch/)).toBeNull();
+  cleanup();
+  first({ mark: "ok", done: 2, planned: 2, daysInPlan: 5 });
+  const day6 = await screen.findByRole("region", { name: "Tuần qua" });
+  expect(
+    within(day6).getByText("Kế hoạch mới bắt đầu 5 ngày: đã tập 2 ngày, cần 2 buổi: đủ."),
+  ).toBeInTheDocument();
+});
+
 it("puts the week's direction, what it rests on and one thing to do at the top", async () => {
   const fatGain: ProgressView = {
     ...EMPTY,
