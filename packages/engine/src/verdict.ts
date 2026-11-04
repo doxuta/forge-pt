@@ -17,10 +17,10 @@ export type VerdictKind =
   | "mixed_gain" // weight up, muscle signs up, waist rising with fat above its healthy level
   | "fat_gain" // weight up, waist rising with fat above its healthy level, no muscle sign
   | "gain_unknown" // weight up, no muscle sign, fat not rising above its healthy level
-  | "not_gaining" // gain goal, weight flat or down
+  | "not_gaining" // gain goal, weight flat, down, or up by under half the expected change
   | "fat_loss" // lose goal, weight down, strength held
   | "muscle_risk" // lose goal, weight down, a main lift down
-  | "not_losing" // lose goal, weight flat or up
+  | "not_losing" // lose goal, weight flat, up, or down by under half the expected change
   | "recomp_on_track" // recomp, muscle up, fat not rising above its healthy level
   | "recomp_fat" // recomp, waist rising with fat above its healthy level
   | "recomp_slow"; // recomp, no change seen yet

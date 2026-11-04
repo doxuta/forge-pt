@@ -1071,6 +1071,12 @@ it("names a target moved against the goal instead of promising next Monday", () 
   expect(headline({ ...notGaining, weightChange: 0 })).toBe("Cân chưa lên.");
   expect(headline({ ...notLosing, weightChange: -0.1 })).toBe("Cân mới giảm một chút.");
   expect(headline(notLosing)).toBe("Cân chưa giảm.");
+  // Down 1 kg in four weeks against 2,3 expected is a slow cut, never "not yet" (cutter-woman W8).
+  const slowCut = { ...notLosing, weightChange: -1.0, expectedChange: -2.3 };
+  expect(headline(slowCut)).not.toMatch(/chưa giảm/);
+  expect(headline({ ...notGaining, weightChange: 1.0, expectedChange: 2.3 })).not.toMatch(
+    /chưa lên/,
+  );
 });
 
 it("keeps the long explanations off the screen, one tap away in the library", async () => {

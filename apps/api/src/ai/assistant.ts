@@ -9,6 +9,7 @@ import {
   type AssistantTurn,
   addDays,
   type BmiBand,
+  type BodyVerdict,
   bmiShown,
   buildSession,
   ddmm,
@@ -204,6 +205,19 @@ const VERDICT_VI: Record<VerdictKind, string> = {
   recomp_slow: "chưa thấy thay đổi",
 };
 
+/**
+ * The verdict for the AI, true to the figure beside it: short of half the expected change but
+ * already moving the goal's way, the weight did move (the same split as Tiến độ's headline).
+ */
+export function verdictVi(v: BodyVerdict): string {
+  const dw = v.weightChange ?? 0;
+  if (v.kind === "not_losing" && dw < 0)
+    return "mục tiêu giảm mỡ, cân có giảm nhưng còn ít so với tốc độ đã chọn";
+  if (v.kind === "not_gaining" && dw > 0)
+    return "mục tiêu tăng cân, cân có lên nhưng còn ít so với tốc độ đã chọn";
+  return VERDICT_VI[v.kind];
+}
+
 // ---------------------------------------------------------------- context
 
 /**
@@ -311,7 +325,7 @@ export async function contextOf(
     const v = progress.verdict;
     if (v.weightChange !== null)
       out.push(
-        `4 tuần qua: cân nặng trung bình thay đổi ${n1(v.weightChange)} kg${v.waistChange === null ? "" : `, vòng eo thay đổi ${n1(v.waistChange)} cm`}; Forge đọc là ${VERDICT_VI[v.kind]}.`,
+        `4 tuần qua: cân nặng trung bình thay đổi ${n1(v.weightChange)} kg${v.waistChange === null ? "" : `, vòng eo thay đổi ${n1(v.waistChange)} cm`}; Forge đọc là ${verdictVi(v)}.`,
       );
     const lifts = progress.lifts.flatMap((l) => {
       const last = l.points.at(-1);

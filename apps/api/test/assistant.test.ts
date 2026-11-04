@@ -4,7 +4,7 @@ import { users } from "@forge/db";
 import { type AssistantReply, type AssistantSession, nutrientsFor } from "@forge/engine";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AI_FAILED } from "../src/ai/assistant.ts";
+import { AI_FAILED, verdictVi } from "../src/ai/assistant.ts";
 import { AiUnavailableError, type ChatMessage } from "../src/ai/gateway.ts";
 import { USER_A } from "./part2-fixtures.ts";
 import { authed, setupApp } from "./utils.ts";
@@ -605,5 +605,27 @@ describe("POST /api/assistant in English", () => {
     const { chat, ask } = await setup();
     expect((await ask("bonjour", undefined, "fr")).status).toBe(422);
     expect(chat).not.toHaveBeenCalled();
+  });
+});
+
+describe("verdictVi", () => {
+  const v = {
+    kind: "not_losing" as const,
+    weightChange: -1.0,
+    expectedChange: -2.3,
+    waistChange: null,
+    sitesUp: [],
+    liftsUp: [],
+    liftsDown: [],
+  };
+
+  it("never tells the AI a slow cut or a slow gain has not moved", () => {
+    // Down 1 kg against 2,3 expected (cutter-woman W8): the weight did go down.
+    expect(verdictVi(v)).not.toMatch(/chưa xuống/);
+    expect(verdictVi(v)).toContain("cân có giảm");
+    expect(verdictVi({ ...v, weightChange: 0.1 })).toMatch(/chưa xuống/);
+    const gain = { ...v, kind: "not_gaining" as const, expectedChange: 2.3 };
+    expect(verdictVi({ ...gain, weightChange: 1.0 })).not.toMatch(/chưa lên/);
+    expect(verdictVi({ ...gain, weightChange: -0.2 })).toMatch(/chưa lên/);
   });
 });
