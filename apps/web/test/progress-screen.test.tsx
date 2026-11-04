@@ -139,6 +139,37 @@ function openProgress(view: ProgressView | [number, unknown] = FULL) {
 }
 
 const region = (name: string) => screen.getByRole("region", { name });
+
+it("shows the newest InBody weight beside the scale's unless it is that weigh-in", async () => {
+  const scan = { measuredAt: "2026-11-03T13:19:00.000Z", weightKg: 56.1 };
+  const open = (kg: number) => {
+    localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+    localStorage.setItem("forge.hasProfile.u1", "1");
+    const fetchMock = mockFetch({
+      "/api/me": [200, { user: OWNER }],
+      "/api/profile": [200, { profile: { sex: "male" } }],
+      "/api/progress": [200, { ...EMPTY, weighIns: [{ day: "2026-11-03", kg, status: "ok" }] }],
+      "/api/inbody": [200, { scans: [scan], advice: null }],
+    });
+    renderAt("/tien-do");
+    return fetchMock;
+  };
+  open(56.3);
+  expect(
+    await screen.findByText(
+      "InBody 03/11 lúc 20:19: 56,1 kg, máy và giờ đo khác nên không tính vào trung bình.",
+    ),
+  ).toBeInTheDocument();
+  cleanup();
+  // The scan of that day became its weigh-in: nothing to add.
+  const fetchMock = open(56.1);
+  await screen.findByText("Cần 3 lần cân để có cân nặng trung bình.");
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/api/inbody"))).toBe(true),
+  );
+  await new Promise((r) => setTimeout(r, 100));
+  expect(screen.queryByText(/^InBody 03\/11/)).not.toBeInTheDocument();
+});
 const sheetTitles = async () => {
   const sheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   return within(sheet)

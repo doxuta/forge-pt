@@ -42,6 +42,7 @@ import { WeekSummary } from "../components/WeekSummary.tsx";
 import { averageNote, rateWords } from "../components/WeightCard.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { type BodyView, bodyQueryOptions } from "../data/body.ts";
+import { inbodyQueryOptions } from "../data/inbody.ts";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
 import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
@@ -279,6 +280,31 @@ function Progress() {
 /** A card of a section: the card colour, 24px corners, 16px padding. */
 const CARD = "mx-[var(--margin)] rounded-3xl bg-card p-4";
 
+/**
+ * The newest InBody weight beside the scale's, when it is not that weigh-in already: another
+ * scale and another time of day, so it is shown, never averaged in (a scan from today becomes
+ * the day's weigh-in on the server when nothing was weighed yet).
+ */
+function InBodyWeight({ last }: { last: { day: string; kg: number } }) {
+  const { data } = useQuery(inbodyQueryOptions);
+  const scan = data?.scans[0];
+  if (!scan) return null;
+  const day = localDate(new Date(scan.measuredAt));
+  if (day < last.day || (day === last.day && scan.weightKg === last.kg)) return null;
+  const time = new Intl.DateTimeFormat(locale(), {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(new Date(scan.measuredAt));
+  return (
+    <p className="mt-1 t-sub text-text-2">
+      {t(LINE, { day: dayShort(day), time, kg: kg(scan.weightKg) })}
+    </p>
+  );
+}
+const LINE = "InBody {day} lúc {time}: {kg} kg, máy và giờ đo khác nên không tính vào trung bình.";
+
 function WeightBody({ data }: { data: ProgressView }) {
   const { rateKgPerWeek, projection, projectionHeld } = data;
   // A confirmed jump restarts the average; what came before it (an old scale, a typo) is another
@@ -303,6 +329,7 @@ function WeightBody({ data }: { data: ProgressView }) {
       {lastWeighIn.status === "excluded" && (
         <p className="t-sub text-text-2">{t("Chưa tính vào trung bình.")}</p>
       )}
+      <InBodyWeight last={lastWeighIn} />
     </div>
   );
   if (!last)

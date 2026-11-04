@@ -1,4 +1,4 @@
-import type { InBodyAdvice, InBodyDraft, InBodyExtract, InBodyScan } from "@forge/engine";
+import type { InBodyAdvice, InBodyDraft, InBodyExtract, InBodyScan, WeighIn } from "@forge/engine";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { ApiError, api, postJson } from "../lib/api.ts";
 
@@ -56,8 +56,15 @@ export const extractInBody = (image: string) =>
 
 /** POST /api/inbody: one checked scan. A 409 `duplicate` means one with the same time is stored. */
 export async function saveScan(queryClient: QueryClient, draft: InBodyDraft): Promise<InBodyScan> {
-  const { scan } = await postJson<{ scan: InBodyScan }>("/api/inbody", draft);
+  const { scan, weighIn } = await postJson<{ scan: InBodyScan; weighIn?: WeighIn }>(
+    "/api/inbody",
+    draft,
+  );
   void queryClient.invalidateQueries({ queryKey: ["inbody"] });
+  // Today's scan was also today's first weight: refresh what a weigh-in refreshes.
+  if (weighIn)
+    for (const key of ["targets", "progress", "checkin"])
+      void queryClient.invalidateQueries({ queryKey: [key] });
   return scan;
 }
 

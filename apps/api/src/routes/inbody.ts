@@ -1,10 +1,11 @@
-import { type Db, inbodyScans, profiles } from "@forge/db";
+import { type Db, inbodyScans, profiles, weighIns } from "@forge/db";
 import {
   evaluateInBody,
   type InBodyAdvice,
   type InBodyScan,
   inbodyDraftSchema,
   localDate,
+  WEIGHT,
 } from "@forge/engine";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -15,6 +16,7 @@ import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { readBody } from "../http/body.ts";
+import { recordWeighIn } from "./nutrition.ts";
 
 // InBody scans: a photo of the sheet read by AI into a draft (never stored), the draft saved once
 // the owner has checked it, the older scans of the sheet's history strip, and the reading.
@@ -119,6 +121,29 @@ async function adviceOf(db: Db, userId: string, scans: InBodyScan[]): Promise<In
 const inFuture = (measuredAt: string, now: Date) =>
   Date.parse(measuredAt) > now.getTime() + 86_400_000;
 
+/**
+ * A scan from today brings today's weight when nothing was weighed yet today: Hôm nay and Tiến độ
+ * then show it, judged like any weigh-in. A day already weighed keeps its own scale, and an older
+ * scan never rewrites the weigh-ins the check-ins were built on.
+ */
+async function firstWeightOfToday(
+  db: Db,
+  userId: string,
+  measuredAt: string,
+  kg: number,
+  at: Date,
+) {
+  const day = localDate(at);
+  if (localDate(new Date(measuredAt)) !== day || kg < WEIGHT.minKg || kg > WEIGHT.maxKg)
+    return null;
+  const [weighed] = await db
+    .select({ day: weighIns.day })
+    .from(weighIns)
+    .where(and(eq(weighIns.userId, userId), eq(weighIns.day, day)));
+  if (weighed) return null;
+  return (await recordWeighIn(db, userId, at, { kg }))?.weighIn ?? null;
+}
+
 export function inbodyRoutes(deps: AppDeps) {
   const { db, now } = deps;
   return new Hono<AuthVars>()
@@ -166,7 +191,14 @@ export function inbodyRoutes(deps: AppDeps) {
         })
         .returning(scan);
       if (!row) return c.json({ error: "duplicate", message: INBODY_MESSAGES.duplicate }, 409);
-      return c.json({ scan: asScan(row) }, 201);
+      const weighIn = await firstWeightOfToday(
+        db,
+        c.var.user.id,
+        measuredAt,
+        draft.weightKg,
+        now(),
+      );
+      return c.json({ scan: asScan(row), ...(weighIn ? { weighIn } : {}) }, 201);
     })
     .post(
       "/inbody/history",

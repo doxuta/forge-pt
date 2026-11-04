@@ -1,4 +1,5 @@
 import {
+  type Db,
   type DbOrTx,
   dayFlags,
   energyTargets,
@@ -99,6 +100,61 @@ export async function saveWaist(db: DbOrTx, userId: string, day: string, cm: num
   return waist as WaistLog;
 }
 
+/**
+ * Today's weigh-in, as POST /weigh-ins saves it: judged against the average (left out when far
+ * off unless confirmed), a confirmed jump restarting the targets. Null without a profile. Also
+ * used when an InBody scan of today brings the first weight of the day.
+ */
+export async function recordWeighIn(
+  db: Db,
+  userId: string,
+  at: Date,
+  input: { kg: number; confirm?: boolean; restart?: boolean },
+): Promise<{ weighIn: WeighIn; refKg: number; suspect?: { day: string; kg: number } } | null> {
+  const [[profile], all] = await Promise.all([
+    db.select({ weightKg: profiles.weightKg }).from(profiles).where(eq(profiles.userId, userId)),
+    db
+      .select({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status })
+      .from(weighIns)
+      .where(eq(weighIns.userId, userId)),
+  ]);
+  if (!profile) return null;
+  const day = localDate(at);
+  const refKg = outlierRef(all, day, profile.weightKg);
+  const { kg, confirm, restart } = input;
+  const status = restart
+    ? "confirmed"
+    : isOutlier(kg, refKg)
+      ? confirm
+        ? "confirmed"
+        : "excluded"
+      : "ok";
+  const wasConfirmed = all.some((w) => w.day === day && w.status === "confirmed");
+  // Left out, yet close to the average from before the jump confirmed last (in the last 7
+  // days, nothing counted since): that jump may be the typo. Named so the sheet can offer
+  // to delete it.
+  const jump = accepted(all.filter((w) => w.day < day)).at(-1);
+  const suspect =
+    status === "excluded" &&
+    jump?.status === "confirmed" &&
+    flagDayOk(jump.day, day) &&
+    !isOutlier(kg, outlierRef(all, jump.day, profile.weightKg))
+      ? { day: jump.day, kg: jump.kg }
+      : null;
+  // One transaction: a confirmed jump (or an edit of one) restarts the target from the new
+  // weight like a body edit, and a weigh-in saved without it would never be noticed again.
+  const weighIn = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(weighIns)
+      .values({ userId, day, kg, status })
+      .onConflictDoUpdate({ target: [weighIns.userId, weighIns.day], set: { kg, status } })
+      .returning({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status });
+    if (status === "confirmed" || wasConfirmed) await rebaseTargets(tx, userId, at);
+    return row as WeighIn;
+  });
+  return { weighIn, refKg: round1(refKg), ...(suspect ? { suspect } : {}) };
+}
+
 export function nutritionRoutes(deps: AppDeps) {
   const { db, now } = deps;
   return (
@@ -112,53 +168,9 @@ export function nutritionRoutes(deps: AppDeps) {
       .post("/weigh-ins", requireUser(deps), requireNotBlocked(deps), async (c) => {
         const body = await readBody(c, weighInBody);
         if (!body.ok) return body.response;
-        const userId = c.var.user.id;
-        const [[profile], all] = await Promise.all([
-          db
-            .select({ weightKg: profiles.weightKg })
-            .from(profiles)
-            .where(eq(profiles.userId, userId)),
-          db
-            .select({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status })
-            .from(weighIns)
-            .where(eq(weighIns.userId, userId)),
-        ]);
-        if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
-        const at = now();
-        const day = localDate(at);
-        const refKg = outlierRef(all, day, profile.weightKg);
-        const { kg, confirm, restart } = body.data;
-        const status = restart
-          ? "confirmed"
-          : isOutlier(kg, refKg)
-            ? confirm
-              ? "confirmed"
-              : "excluded"
-            : "ok";
-        const wasConfirmed = all.some((w) => w.day === day && w.status === "confirmed");
-        // Left out, yet close to the average from before the jump confirmed last (in the last 7
-        // days, nothing counted since): that jump may be the typo. Named so the sheet can offer
-        // to delete it.
-        const jump = accepted(all.filter((w) => w.day < day)).at(-1);
-        const suspect =
-          status === "excluded" &&
-          jump?.status === "confirmed" &&
-          flagDayOk(jump.day, day) &&
-          !isOutlier(kg, outlierRef(all, jump.day, profile.weightKg))
-            ? { day: jump.day, kg: jump.kg }
-            : null;
-        // One transaction: a confirmed jump (or an edit of one) restarts the target from the new
-        // weight like a body edit, and a weigh-in saved without it would never be noticed again.
-        const weighIn = await db.transaction(async (tx) => {
-          const [row] = await tx
-            .insert(weighIns)
-            .values({ userId, day, kg, status })
-            .onConflictDoUpdate({ target: [weighIns.userId, weighIns.day], set: { kg, status } })
-            .returning({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status });
-          if (status === "confirmed" || wasConfirmed) await rebaseTargets(tx, userId, at);
-          return row as WeighIn;
-        });
-        return c.json({ weighIn, refKg: round1(refKg), ...(suspect ? { suspect } : {}) });
+        const saved = await recordWeighIn(db, c.var.user.id, now(), body.data);
+        if (!saved) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
+        return c.json(saved);
       })
       // A wrong weigh-in from today or the 6 days before. Each later one left out is judged again
       // without it (ok and confirmed ones keep their status), and a confirmed jump takes its

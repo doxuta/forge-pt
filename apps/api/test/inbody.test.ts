@@ -341,6 +341,44 @@ describe("POST /api/inbody/extract", () => {
   });
 });
 
+describe("InBody and the weigh-ins", () => {
+  const TODAY = { ...DRAFT, measuredAt: "2026-11-04T08:30:00+07:00", weightKg: 56.4 };
+  const weighInsOf = async (u: Awaited<ReturnType<typeof setup>>["u"]) =>
+    ((await (await u.get("/api/progress")).json()) as { weighIns: unknown[] }).weighIns;
+
+  it("makes a scan from today today's weigh-in when nothing was weighed yet", async () => {
+    const { u } = await setup();
+    const res = await u.post("/api/inbody", TODAY);
+    expect(res.status).toBe(201);
+    const weighIn = { day: "2026-11-04", kg: 56.4, status: "ok" };
+    expect(((await res.json()) as { weighIn?: unknown }).weighIn).toEqual(weighIn);
+    expect(await weighInsOf(u)).toEqual([weighIn]);
+  });
+
+  it("keeps a weigh-in already typed today, and never writes one for an older scan", async () => {
+    const { u } = await setup();
+    expect((await u.post("/api/weigh-ins", { kg: 56.8 })).status).toBe(200);
+    const res = await u.post("/api/inbody", TODAY);
+    expect((await res.json()) as object).not.toHaveProperty("weighIn");
+    expect(await weighInsOf(u)).toEqual([{ day: "2026-11-04", kg: 56.8, status: "ok" }]);
+
+    const other = await setup();
+    const old = await other.u.post("/api/inbody", DRAFT);
+    expect((await old.json()) as object).not.toHaveProperty("weighIn");
+    expect(await weighInsOf(other.u)).toEqual([]);
+  });
+
+  it("judges a far-off scan weight like any weigh-in: left out of the average", async () => {
+    const { u } = await setup();
+    const res = await u.post("/api/inbody", { ...TODAY, weightKg: 70 });
+    expect(((await res.json()) as { weighIn?: unknown }).weighIn).toEqual({
+      day: "2026-11-04",
+      kg: 70,
+      status: "excluded",
+    });
+  });
+});
+
 describe("InBody scans", () => {
   it("saves a checked draft once, adds the history strip, and reads them with advice", async () => {
     const { u, view } = await setup();
