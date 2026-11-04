@@ -23,6 +23,15 @@ function previousWeekStart(weekStart: string): string {
 }
 
 /**
+ * Sessions that keep the streak in a week with `flaggedInWeek` days marked ill or away: each takes
+ * daysPerWeek / 7 of a session off `max(1, daysPerWeek - 1)`, rounded once per week. 0 or less: the
+ * week asks for nothing. Shared by weekStreak and the habit's expected days (habit.ts expectedOn).
+ */
+export function weekTargetFor(daysPerWeek: number, flaggedInWeek = 0): number {
+  return Math.max(1, daysPerWeek - 1) - Math.round((flaggedInWeek * daysPerWeek) / 7);
+}
+
+/**
  * A week (Mon-Sun, +07) passes with at least `max(1, daysPerWeek - 1)` done gym sessions.
  * An unfinished current week never breaks the streak. Days marked ill, away or another break
  * (`flaggedDays`, YYYY-MM-DD) are not missed sessions: each takes daysPerWeek / 7 of a session off
@@ -35,7 +44,7 @@ export function weekStreak(
   now: Date,
   flaggedDays: readonly string[] = [],
 ): WeekStreak {
-  const weekTarget = Math.max(1, daysPerWeek - 1);
+  const weekTarget = weekTargetFor(daysPerWeek);
   const perWeek = new Map<string, number>();
   for (const at of doneSessionStarts) {
     const key = weekStartLocal(at);
@@ -46,8 +55,7 @@ export function weekStreak(
     const key = weekStartLocal(localMidnight(day));
     flagged.set(key, (flagged.get(key) ?? 0) + 1);
   }
-  const targetOf = (week: string) =>
-    weekTarget - Math.round(((flagged.get(week) ?? 0) * daysPerWeek) / 7);
+  const targetOf = (week: string) => weekTargetFor(daysPerWeek, flagged.get(week));
   const thisWeek = weekStartLocal(now);
   const thisWeekDone = perWeek.get(thisWeek) ?? 0;
   const thisTarget = targetOf(thisWeek);
