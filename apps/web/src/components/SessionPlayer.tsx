@@ -263,6 +263,9 @@ type Props = {
   onBai: (itemKey: string | undefined, replace?: boolean) => void;
 };
 
+/** How long after "Bắt đầu" the bar offers "Huỷ buổi" instead of "Kết thúc". */
+const STRAY_START_MS = 10 * 60_000;
+
 export function SessionPlayer({
   active: a,
   onChange,
@@ -861,6 +864,10 @@ export function SessionPlayer({
     ),
   );
   const cancellable = live && canCancel(a);
+  // A stray "Bắt đầu" is noticed at once: for its first minutes the bar's button undoes it. Later
+  // an untouched session may be one trained without logging, so the bar ends it as usual (the end
+  // menu and Hôm nay still offer "Huỷ buổi").
+  const strayStart = cancellable && now - Date.parse(a.startedAt) < STRAY_START_MS;
   // Such a session resumed on a later day (opened at home by mistake) is offered to cancel; one
   // still going past midnight is not, for its first 6 hours.
   const stale =
@@ -1083,7 +1090,7 @@ export function SessionPlayer({
                       asks first, so a stray tap never ends the session. Before anything is logged
                       there is nothing to end: the same place undoes a stray "Bắt đầu" (nothing
                       is lost, the plan stays the next session). */}
-                  {cancellable ? (
+                  {strayStart ? (
                     <button
                       type="button"
                       className="glass press-sink flex h-11 items-center rounded-full px-4 t-head text-destructive"

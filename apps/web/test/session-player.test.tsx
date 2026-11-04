@@ -998,16 +998,15 @@ it("hides Huỷ buổi while an exercise is ticked, offers it once none is, and 
   const tick = screen.getByRole("button", { name: `Xong bài – ${nameOf(BENCH)}` });
   fireEvent.click(tick);
   await waitFor(() => expect(tick).toHaveAttribute("aria-pressed", "true"));
-  const menu = endMenu();
+  let menu = endMenu();
   expect(within(menu).queryByRole("button", { name: "Huỷ buổi" })).not.toBeInTheDocument();
   fireEvent.click(within(menu).getByRole("button", { name: "Tập tiếp" }));
   fireEvent.click(tick);
   await waitFor(() => expect(tick).toHaveAttribute("aria-pressed", "false"));
 
-  // Nothing left to end: the bar's own button undoes the stray start, no menu in between.
-  expect(screen.queryByRole("button", { name: "Kết thúc buổi" })).not.toBeInTheDocument();
+  menu = endMenu();
   expect(screen.queryByText(/mở từ hôm trước/)).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Huỷ buổi" }));
+  fireEvent.click(within(menu).getByRole("button", { name: "Huỷ buổi" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   const ops = (await db.outbox.toArray()).map((r) => r.op);
   expect(ops.filter((o) => o.op !== "session.start")).toEqual([
@@ -1018,6 +1017,28 @@ it("hides Huỷ buổi while an exercise is ticked, offers it once none is, and 
   expect(await db.activeSession.get("last")).toBeUndefined();
   expect((await db.cachedPlan.get("next"))?.slotKey).toBe("upper_a");
   expect(await screen.findByRole("button", { name: "Bắt đầu" })).toBeInTheDocument();
+});
+
+it("undoes a stray Bắt đầu from the bar in its first minutes, then ends as usual", async () => {
+  // Started at 08:00 (the seed), looked at 3 minutes later: the bar offers to undo it.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-28T08:03:00+07:00") });
+  const { db, sessionId, router } = await open(planOf([item(BENCH, sets(1, 2, 80))]), null);
+  expect(screen.queryByRole("button", { name: "Kết thúc buổi" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Huỷ buổi" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  expect(await outboxOps(db, "session.abandon")).toEqual([
+    { op: "session.abandon", id: sessionId, at: expect.any(String), reason: "user" },
+  ]);
+  expect(await db.activeSession.get("current")).toBeUndefined();
+});
+
+it("ends an untouched session from the bar after its first minutes", async () => {
+  // Trained without logging: after 10 minutes the bar ends it, Huỷ buổi waits in the menu.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-28T08:10:00+07:00") });
+  await open(planOf([item(BENCH, sets(1, 2, 80))]), null);
+  const menu = endMenu();
+  expect(within(menu).getByRole("button", { name: "Kết thúc và lưu" })).toBeInTheDocument();
+  expect(within(menu).getByRole("button", { name: "Huỷ buổi" })).toBeInTheDocument();
 });
 
 it("keeps Huỷ buổi out of the end menu once a set is logged", async () => {
@@ -1089,8 +1110,8 @@ it("never offers the later-day cancel to a session still going past midnight", a
     new Date("2026-10-28T23:55:00+07:00").toISOString(),
   );
   expect(screen.queryByText(/mở từ hôm trước/)).not.toBeInTheDocument();
-  // Its own Huỷ buổi stays in the bar.
-  expect(screen.getAllByRole("button", { name: "Huỷ buổi" })).toHaveLength(1);
+  // Its own Huỷ buổi stays in the end menu.
+  expect(within(endMenu()).getByRole("button", { name: "Huỷ buổi" })).toBeInTheDocument();
 });
 
 it("offers to cancel an empty session resumed on a later day, then Hôm nay starts afresh", async () => {
@@ -1102,10 +1123,7 @@ it("offers to cancel an empty session resumed on a later day, then Hôm nay star
       "Buổi này mở từ hôm trước và chưa ghi hiệp nào. Huỷ nó rồi bắt đầu buổi mới ở Hôm nay.",
     ),
   ).toBeInTheDocument();
-  // The bar's and the explained one: either undoes it.
-  const cancels = screen.getAllByRole("button", { name: "Huỷ buổi" });
-  expect(cancels).toHaveLength(2);
-  fireEvent.click(cancels[1] as HTMLElement);
+  fireEvent.click(screen.getByRole("button", { name: "Huỷ buổi" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   expect(await outboxOps(db, "session.abandon")).toEqual([
     { op: "session.abandon", id: sessionId, at: expect.any(String), reason: "user" },
