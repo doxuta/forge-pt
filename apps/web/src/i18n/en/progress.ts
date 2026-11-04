@@ -40,6 +40,8 @@ export default {
     "No 8-week estimate yet: from your health answers at the start, your target stays at maintenance.",
   "Chưa đoán được cân nặng 8 tuần tới: Forge chờ bạn xem lại cách ăn và cách cân ở tab Tuần.":
     "No 8-week estimate yet: Forge is waiting for you to review your eating and weigh-ins on the Week tab.",
+  "Chưa đoán được cân nặng 8 tuần tới: những tuần bạn báo ăn lệch chỉ tiêu không được dùng để tính.":
+    "No 8-week estimate yet: the weeks you said you ate off target aren't used for it.",
 
   // Body stats and the BMI chart.
   "thiếu cân": "underweight",

@@ -118,6 +118,8 @@ const HELD: Record<NonNullable<ProgressView["projectionHeld"]>, string> = {
     "Chưa đoán được cân nặng 8 tuần tới: theo câu hỏi sức khỏe lúc đầu, chỉ tiêu đang ở mức giữ cân.",
   recheck:
     "Chưa đoán được cân nặng 8 tuần tới: Forge chờ bạn xem lại cách ăn và cách cân ở tab Tuần.",
+  intake:
+    "Chưa đoán được cân nặng 8 tuần tới: những tuần bạn báo ăn lệch chỉ tiêu không được dùng để tính.",
 };
 /** kg to one decimal, in the reader's style ("78,7" / "78.7"). */
 const kg = numberVi;

@@ -136,6 +136,19 @@ const PART2_RULE_IDS = [
   "body.waist",
 ] as const;
 
+// gainer-undereats: a hold set by an "Ít hơn"/"Nhiều hơn" answer names that week as a date.
+it("names the off-target week of a calibrating hold as a date, and drops it without one", () => {
+  const off = explain({
+    ruleId: "checkin.calibrating",
+    params: { readyFrom: "2026-12-07", offWeek: "2026-11-16" },
+  });
+  expect(off.bodyVi).toContain("Bạn báo tuần từ thứ Hai 16/11 ăn lệch chỉ tiêu");
+  expect(off.bodyEn).toContain("week from Monday, Nov 16");
+  expect(
+    explain({ ruleId: "checkin.calibrating", params: { readyFrom: "2026-12-07" } }).bodyVi,
+  ).not.toContain("lệch chỉ tiêu");
+});
+
 it("renders the Part 2 params in Vietnamese", () => {
   expect(
     explain({ ruleId: "checkin.calibrating", params: { readyFrom: "2026-11-23" } }).bodyVi,
@@ -320,7 +333,7 @@ const PART2_PARAMS: Record<string, string[]> = {
     "direction",
     "rateKg",
   ],
-  "checkin.calibrating": ["readyFrom", "last7", "points", "spanDays"],
+  "checkin.calibrating": ["offWeek", "readyFrom", "last7", "points", "spanDays"],
   "checkin.weekly_adjust": [
     "from",
     "to",

@@ -234,6 +234,10 @@ it("names the hold when the health questions or a review keep the guess away", a
       "recheck",
       "Chưa đoán được cân nặng 8 tuần tới: Forge chờ bạn xem lại cách ăn và cách cân ở tab Tuần.",
     ],
+    [
+      "intake",
+      "Chưa đoán được cân nặng 8 tuần tới: những tuần bạn báo ăn lệch chỉ tiêu không được dùng để tính.",
+    ],
   ] as const) {
     openProgress({ ...FULL, projection: null, projectionHeld: held });
     expect(await screen.findByText(text)).toBeInTheDocument();

@@ -638,15 +638,23 @@ describe("PUT /api/intake", () => {
 
   it("leaves the off-target week out of the next window", async () => {
     const { db, clock, u } = await adjustedOn1123();
-    await targets(await u.put("/api/intake", { answer: "more" }));
+    const off = await targets(await u.put("/api/intake", { answer: "more" }));
+    expect(off.status).toBe("intake_off");
+    // gainer-undereats: Tiến độ named "weigh more" while the answer, not the weigh-ins, held it.
+    const held = async () =>
+      ((await (await u.get("/api/progress")).json()) as { projectionHeld: string | null })
+        .projectionHeld;
+    expect(await held()).toBe("intake");
     await seedDays(db, u.userId, "2026-11-23", 7);
     clock.now = new Date("2026-11-30T01:00:00Z");
     const t = await targets(await u.get(TODAY));
     expect(t).toMatchObject({ targetKcal: 2360, status: "calibrating" });
+    // The hold names the off-target week, not "getting to know your body".
     expect(t.reasons).toContainEqual({
       ruleId: "checkin.calibrating",
-      params: { readyFrom: "2026-12-07" },
+      params: { readyFrom: "2026-12-07", offWeek: "2026-11-16" },
     });
+    expect(await held()).toBe("intake");
   });
 
   it("asks only once this week has a weekly row, and never redoes an undone change", async () => {

@@ -312,14 +312,17 @@ export function evaluateWeek(x: {
   if (offTarget(lastAnswer)) return hold("intake_off", { intake: lastAnswer });
 
   // Window: the last 28 days, minus the days after a large change and every off-target week.
-  let start = [addDays(m, -CHECKIN.windowDays), addDays(lcd, CHECKIN.transitionDays)]
-    .concat(
-      Object.entries(intake)
-        .filter(([w, a]) => offTarget(a) && addDays(w, 7) <= m)
-        .map(([w]) => addDays(w, 7)),
-    )
+  const base = [addDays(m, -CHECKIN.windowDays), addDays(lcd, CHECKIN.transitionDays)]
     .sort()
     .at(-1) as string; // ISO days sort as strings
+  const offWeek = Object.entries(intake)
+    .filter(([w, a]) => offTarget(a) && addDays(w, 7) <= m)
+    .map(([w]) => w)
+    .sort()
+    .at(-1);
+  // The user's own off-target answer, not the calendar, set the start: the hold line says so.
+  const offStart = offWeek && addDays(offWeek, 7) > base ? addDays(offWeek, 7) : undefined;
+  let start = offStart ?? base;
   const all = accepted(x.weighIns);
   let pts = all.filter((p) => p.day >= start && p.day < m);
   let p: WeighIn | undefined;
@@ -335,6 +338,7 @@ export function evaluateWeek(x: {
   if (start > addDays(m, -CHECKIN.minSpanDays))
     return hold("calibrating", {
       readyFrom: mondayOnOrAfter(addDays(start, CHECKIN.minSpanDays)),
+      ...(offWeek && start === offStart ? { offWeek } : {}),
     });
   const last7 = all.filter((p) => p.day >= lastWeek && p.day < m).length;
   if (last7 < CHECKIN.minLast7) return hold("few_weighins", { last7 });
@@ -579,7 +583,10 @@ export function targetsView(x: {
   const inp = latest.inputs;
   if (DATA_HOLDS.includes(status)) {
     const params: Record<string, string | number> = {};
-    if (status === "calibrating") params.readyFrom = String(inp.readyFrom);
+    if (status === "calibrating") {
+      params.readyFrom = String(inp.readyFrom);
+      if (typeof inp.offWeek === "string") params.offWeek = inp.offWeek;
+    }
     if (status === "few_weighins") params.last7 = Number(inp.last7);
     if (status === "too_little_data") {
       if (Number(inp.points) < CHECKIN.minPoints) params.points = Number(inp.points);

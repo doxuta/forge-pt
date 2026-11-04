@@ -91,9 +91,10 @@ export interface ProgressView {
   projection: Array<{ weeks: number; low: number; mid: number; high: number }> | null;
   /**
    * Why there is no projection when it is not only the weigh-ins: the target is held by the health
-   * questions ("screening") or waits for the user to review eating and weighing ("recheck").
+   * questions ("screening"), waits for the user to review eating and weighing ("recheck"), or
+   * leaves out the weeks the user said they ate off target ("intake").
    */
-  projectionHeld: "screening" | "recheck" | null;
+  projectionHeld: "screening" | "recheck" | "intake" | null;
   body: {
     bmi: number;
     bmiBand: BmiBand;

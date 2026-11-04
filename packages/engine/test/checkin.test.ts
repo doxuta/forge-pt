@@ -373,6 +373,30 @@ it("D3: one off-target week holds its Monday and restarts the window after it", 
   expect(rs[4]!.inputs).toMatchObject({ readyFrom: "2026-12-07" });
   expect(rs[5]!.inputs).toMatchObject({ windowStart: "2026-11-23" });
 });
+// gainer-undereats: an honest "Ít hơn" every week held each Monday (before the tap) as "getting to
+// know your body", with a new date every week. The hold names the off-target week instead.
+it("D3b: a calibrating hold set by an off-target answer names that week; one set by a gap does not", () => {
+  const rs = simulate(2500, M, { intake: { "2026-11-16": "more" } });
+  expect(rs[4]!.inputs).toEqual({
+    readyFrom: "2026-12-07",
+    offWeek: "2026-11-16",
+    weightKg: rs[4]!.inputs.weightKg,
+  });
+  const v = targetsView({ records: rs.slice(0, 5), ctx: A, today: "2026-12-01" });
+  expect(v.reasons.find((r) => r.ruleId === "checkin.calibrating")!.params).toEqual({
+    readyFrom: "2026-12-07",
+    offWeek: "2026-11-16",
+  });
+  // A 10-day gap after the off-target week moves the start later: the gap, not the answer, holds it.
+  const gap = simulate(2500, M.slice(0, 5), {
+    intake: { "2026-11-09": "less" },
+    skip: Array.from({ length: 9 }, (_, i) => addDays("2026-11-24", i)),
+  });
+  expect(gap[5]).toMatchObject({ status: "calibrating", inputs: { readyFrom: "2026-12-21" } });
+  expect(gap[5]!.inputs.offWeek).toBeUndefined();
+  // Calibration from the start row alone keeps the plain line.
+  expect(simulate(2500, M.slice(0, 1))[1]!.inputs.offWeek).toBeUndefined();
+});
 it("D4: with seeded daily weigh-in noise (one pinned series) an adherent user ends near 2500 − 440 without a recheck", () => {
   // Gaussian σ 0.5 kg (research 02 §1.3), seed 1 of a mulberry32 generator, rounded to 0.1 kg: generated once, pinned here
   const NOISE = [

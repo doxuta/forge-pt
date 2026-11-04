@@ -528,6 +528,8 @@ it("says how many weigh-ins a held check-in is missing, or the Monday it can sta
     ["few_weighins", { last7: 3 }, ["3", "4"]],
     // A date, not "weigh more": a daily weigher cannot bring it forward.
     ["calibrating", { readyFrom: "2026-11-30" }, ["30/11"]],
+    // Held by an off-target answer: that week, then the Monday (gainer-undereats).
+    ["calibrating", { readyFrom: "2026-11-30", offWeek: "2026-11-09" }, ["09/11", "30/11"]],
     // What is still missing: 8 weigh-ins, 14 days.
     ["too_little_data", { points: 6 }, ["2"]],
     ["too_little_data", { spanDays: 10 }, ["4"]],
@@ -591,6 +593,7 @@ it("says the held and capped lines in English", async () => {
     for (const [targets, numbers] of [
       [held("few_weighins", { last7: 1 }), ["1", "4"]],
       [held("calibrating", { readyFrom: "2026-11-30" }), ["30"]], // "Nov 30"
+      [held("calibrating", { readyFrom: "2026-11-30", offWeek: "2026-11-09" }), ["9", "30"]],
       [held("too_little_data", { points: 5, spanDays: 10 }), ["3", "4"]],
       // Grouping marks dropped: numbers.ts builds its formatter before the switch.
       [

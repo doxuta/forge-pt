@@ -367,7 +367,10 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
         ? "screening"
         : targets.status === "recheck"
           ? "recheck"
-          : null,
+          : targets.status === "intake_off" ||
+              targets.reasons.some((r) => r.ruleId === "checkin.calibrating" && r.params?.offWeek)
+            ? "intake"
+            : null,
     body: {
       bmi: bmiValue,
       bmiBand: bmiBand(rawBmi),
