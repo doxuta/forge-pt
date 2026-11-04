@@ -1119,8 +1119,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Chia ít nhất 3–4 bữa, mỗi bữa khoảng {perMeal} g. " +
       "Khi có bệnh thận, mức đạm Forge đưa ra là mức tối đa, không phải mức phải ăn đủ.",
     detailVi:
-      "Mức của Forge: 1,6 g mỗi kg khi ăn ở mức giữ cân; 2,0 g mỗi kg khi ăn thêm để tăng cân, để bù phần nhật ký ăn thường ghi thiếu; 2,0 g mỗi kg khi ăn ít hơn mức giữ cân; 2,4 g mỗi kg khi đang giảm cân với BMI dưới 23 và vòng eo dưới 0,5 lần chiều cao. " +
-      "Khi tập tạ, ăn thêm đạm có lợi cho cơ tới khoảng 1,6 g mỗi kg, sau đó gần như không thêm. " +
+      "Mức của Forge: 1,6 g mỗi kg khi ăn ở mức giữ cân; 2,0 g mỗi kg khi đang tăng cân, để bù những bữa nhật ký ăn ghi thiếu; 2,0 g mỗi kg khi ăn ít hơn mức giữ cân; 2,4 g mỗi kg khi đang giảm cân với BMI dưới 23 và vòng eo dưới 0,5 lần chiều cao. " +
+      "Khi tập tạ, ăn thêm đạm có lợi cho cơ tới khoảng 1,6 g mỗi kg, sau đó lợi thêm rất nhỏ; mức 2,0 g khi tăng cân là để bù phần ghi thiếu, không phải vì ăn nhiều đạm hơn thì lên cơ nhiều hơn. " +
       "Khi ăn ít hơn mức giữ cân nhiều, 2,4 g mỗi kg giữ và tăng cơ tốt hơn 1,2 g mỗi kg. " +
       "Mức 2,4 g mỗi kg cao hơn mức tối đa 2 g mỗi kg mà Viện Dinh dưỡng khuyên cho lâu dài, nên Forge chỉ dùng nó trong trường hợp đó.",
     titleEn: "Daily protein",
@@ -1130,8 +1130,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Spread it over at least 3–4 meals, about {perMeal} g each. " +
       "With kidney disease, Forge's protein figure is a ceiling, not an amount you must reach.",
     detailEn:
-      "Forge's levels: 1.6 g per kg when eating at maintenance; 2.0 g per kg when eating more to gain weight, to make up for food logs that usually miss things; 2.0 g per kg when eating below maintenance; 2.4 g per kg when losing weight with a BMI under 23 and a waist under half your height. " +
-      "When lifting, extra protein helps muscle up to about 1.6 g per kg, then adds almost nothing. " +
+      "Forge's levels: 1.6 g per kg when eating at maintenance; 2.0 g per kg while gaining, to cover meals your food log misses; 2.0 g per kg when eating below maintenance; 2.4 g per kg when losing weight with a BMI under 23 and a waist under half your height. " +
+      "When lifting, extra protein helps muscle up to about 1.6 g per kg, and past that the added benefit is small; the 2.0 g on a gain covers what the log misses, not because more protein builds more muscle. " +
       "When eating well below maintenance, 2.4 g per kg keeps and builds muscle better than 1.2 g per kg. " +
       "2.4 g per kg is above the 2 g per kg long-term maximum Vietnam's National Institute of Nutrition advises, so Forge only uses it in that case.",
     sources: [MORTON_2018, LONGLAND_2016],
@@ -1269,10 +1269,12 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Từ thứ Hai, chỉ tiêu đổi từ {from} kcal thành {to} kcal. " +
       "Tính lại thì chỉ tiêu chỉ khác số cũ chưa tới 50 kcal, nên Forge giữ nguyên {kept} kcal. " +
       "Tính lại thì Forge muốn hạ chỉ tiêu xuống {wanted} kcal, nhưng giới hạn an toàn giữ chỉ tiêu cũ. " +
+      "Cân chưa tăng theo mục tiêu, nên Forge không hạ calo và giữ {gainHeld} kcal. " +
       "Cân của bạn {direction} khoảng {observedKg} kg mỗi tuần. " +
       "Qua {points} lần cân gần nhất, Forge tính lượng calo giữ cân của bạn là {maintenance} kcal.",
     detailVi:
       "Mỗi tuần chỉ tiêu đổi tối đa 150 kcal mỗi ngày, và Forge bỏ qua thay đổi dưới 50 kcal, trừ khi cân lệch cùng chiều hai tuần liền. " +
+      "Khi mục tiêu là tăng cân mà cân đứng yên, giảm hoặc tăng chưa tới nửa mức mục tiêu mỗi tuần, Forge không hạ calo. " +
       "Phải cân hằng ngày hơn 28 ngày mới biết chắc bạn ăn dư hay thiếu bao nhiêu calo, nên Forge chỉnh từng bước nhỏ.",
     titleEn: "Weekly calorie check",
     bodyEn:
@@ -1280,16 +1282,18 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "From Monday, your target changes from {from} kcal to {to} kcal. " +
       "Recalculated, the target differs from the old one by under 50 kcal, so Forge keeps it at {kept} kcal. " +
       "Recalculated, Forge wanted to lower your target to {wanted} kcal, but the safety limits keep the old one. " +
+      "Your weight isn't rising as your goal needs, so Forge won't lower your calories and keeps {gainHeld} kcal. " +
       "Your weight went {direction} about {observedKg} kg a week. " +
       "From your last {points} weigh-ins, Forge puts your maintenance at {maintenance} kcal.",
     detailEn:
       "Each week the target moves at most 150 kcal a day, and Forge ignores changes under 50 kcal unless your weight is off in the same direction two weeks running. " +
+      "On a gain goal, while your weight is flat, falling or rising at under half your weekly goal, Forge doesn't lower your calories. " +
       "It takes over 28 days of daily weigh-ins to know for sure how much you're over- or under-eating, so Forge adjusts in small steps.",
     sources: [
       HALL_CHOW,
       forge(
-        "đường thẳng qua các lần cân 14–28 ngày, ít bị một số lạ kéo lệch; mỗi lần chỉnh 40% phần chênh; tối đa ±150 kcal/ngày mỗi tuần; bỏ qua thay đổi dưới 50 kcal, trừ khi lệch cùng chiều hai tuần liền",
-        "a straight line through 14–28 days of weigh-ins, little swayed by an odd number; each adjustment closes 40% of the gap; at most ±150 kcal a day per week; changes under 50 kcal are ignored unless off in the same direction two weeks running",
+        "đường thẳng qua các lần cân 14–28 ngày, ít bị một số lạ kéo lệch; mỗi lần chỉnh 40% phần chênh; tối đa ±150 kcal/ngày mỗi tuần; bỏ qua thay đổi dưới 50 kcal, trừ khi lệch cùng chiều hai tuần liền; mục tiêu tăng cân: không hạ calo khi cân tăng không quá nửa mức mục tiêu mỗi tuần",
+        "a straight line through 14–28 days of weigh-ins, little swayed by an odd number; each adjustment closes 40% of the gap; at most ±150 kcal a day per week; changes under 50 kcal are ignored unless off in the same direction two weeks running; on a gain goal, no cut while weight rises at no more than half the weekly goal",
       ),
     ],
   },

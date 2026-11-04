@@ -103,8 +103,11 @@ export function CheckinBlock() {
     holdLine(status, data.reasons.find((r) => r.ruleId === "checkin.calibrating")?.params) ??
     (HELD_TEXT[status] && t(HELD_TEXT[status]));
   // Kept by the safety limits rather than for a small change: the number Forge wanted.
-  const wanted = data.reasons.find((r) => r.ruleId === "checkin.weekly_adjust")?.params?.wanted;
+  const adjust = data.reasons.find((r) => r.ruleId === "checkin.weekly_adjust")?.params;
+  const wanted = adjust?.wanted;
   const capped = status === "on_track" && typeof wanted === "number" ? wanted : null;
+  // Kept because a gain goal's weight is not rising: Forge never cuts then.
+  const gainHeld = status === "on_track" && adjust?.gainHeld !== undefined;
   const why = data.reasons.filter(
     (r) =>
       r.ruleId.startsWith("checkin.") ||
@@ -157,14 +160,18 @@ export function CheckinBlock() {
             )}
             {status === "on_track" && (
               <p>
-                {capped !== null
-                  ? t(
-                      "Forge muốn hạ chỉ tiêu xuống {wanted}, nhưng giới hạn an toàn giữ ở {kcal}.",
-                      { wanted: kcal(capped), kcal: kcal(targetKcal) },
-                    )
-                  : t("Chỉ tiêu tính lại gần như không đổi, nên Forge giữ {kcal}.", {
+                {gainHeld
+                  ? t("Cân chưa tăng theo mục tiêu, nên Forge không hạ calo và giữ {kcal}.", {
                       kcal: kcal(targetKcal),
-                    })}
+                    })
+                  : capped !== null
+                    ? t(
+                        "Forge muốn hạ chỉ tiêu xuống {wanted}, nhưng giới hạn an toàn giữ ở {kcal}.",
+                        { wanted: kcal(capped), kcal: kcal(targetKcal) },
+                      )
+                    : t("Chỉ tiêu tính lại gần như không đổi, nên Forge giữ {kcal}.", {
+                        kcal: kcal(targetKcal),
+                      })}
               </p>
             )}
             {held && <p>{held}</p>}

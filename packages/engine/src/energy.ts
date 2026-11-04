@@ -231,7 +231,7 @@ export function macroTargets(kcal: number, ctx: EnergyContext): Macros {
       ? isLean(ctx)
         ? g.leanDeficit
         : g.deficit
-      : r > 0
+      : ctx.goal === "gain"
         ? g.gain
         : g.base;
   const proteinG = Math.round(perKg * refKg);

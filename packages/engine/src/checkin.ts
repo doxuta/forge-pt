@@ -44,7 +44,8 @@ export interface TargetRecord {
   /**
    * Numbers the rule used, for "Vì sao?"; always has weightKg. intake "about" on a weekly row evaluated
    * after a "Gần đúng" answer (ruling P4); side "up" | "down" on a weekly row that computed Tc;
-   * wantedKcal on a weekly row whose ±150 step the deficit cap or the floor held back.
+   * wantedKcal on a weekly row whose ±150 step the deficit cap or the floor held back;
+   * gainHeldKcal on a weekly row that kept a stalled gainer's target above the Tc it computed.
    */
   inputs: Record<string, number | string>;
   undone: boolean;
@@ -381,6 +382,9 @@ export function evaluateWeek(x: {
     Math.abs(stepped - prevT) >= CHECKIN.deadBandKcal;
   // Two evaluations running on the same side of the target skip the dead band.
   const persistent = side !== null && prev.kind === "weekly" && prev.inputs.side === side;
+  // A gain goal never loses calories while the trend stores at most half the planned surplus.
+  const gainStalled = ctx.goal === "gain" && ENERGY.rho * s <= CHECKIN.gainStallShare * b;
+  let gainHeld = false;
   let status: CheckinStatus;
   let t: number;
   if (ec !== e) {
@@ -390,6 +394,10 @@ export function evaluateWeek(x: {
     round10(tc.kcal) === prevT ||
     (!persistent && Math.abs(tc.kcal - prevT) < CHECKIN.deadBandKcal && tc.lo <= prevT)
   ) {
+    status = "on_track";
+    t = prevT;
+  } else if (gainStalled && side === "down") {
+    gainHeld = true;
     status = "on_track";
     t = prevT;
   } else {
@@ -410,6 +418,7 @@ export function evaluateWeek(x: {
       estimateKcal: Math.round(eHat),
       bound: tc.bound.join(","),
       ...(capHeld ? { wantedKcal: round10(stepped) } : {}),
+      ...(gainHeld ? { gainHeldKcal: round10(tc.kcal) } : {}),
       ...(side ? { side } : {}),
       ...(status === "recheck" ? { priorKcal: prior, bandLow, bandHigh } : {}),
       ...(confirmed ? { intake: "about" } : {}),
@@ -620,9 +629,11 @@ export function targetsView(x: {
         // A target the safety caps held carries the number Forge wanted, never "under 50 kcal".
         ...(adjustRow !== keptRow
           ? { from: adjustRow.prevTargetKcal ?? adjustRow.targetKcal, to: adjustRow.targetKcal }
-          : adjustRow.inputs.wantedKcal === undefined
-            ? { kept: targetKcal }
-            : { wanted: Number(adjustRow.inputs.wantedKcal) }),
+          : adjustRow.inputs.gainHeldKcal !== undefined
+            ? { gainHeld: targetKcal }
+            : adjustRow.inputs.wantedKcal === undefined
+              ? { kept: targetKcal }
+              : { wanted: Number(adjustRow.inputs.wantedKcal) }),
         ...(observedKg === 0 ? {} : { direction: direction(slope), observedKg }),
         points: Number(adjustRow.inputs.points),
         maintenance: adjustRow.maintenanceKcal,

@@ -560,6 +560,81 @@ it("NUM-1/NUM-2: a gainer eating the target is never moved down, and gains whate
     ).toBe(t);
   }
 });
+// Owner 2026-11-04: while a gain stalls, the check-in may hold or raise, never cut. Level "advanced" halves the
+// surplus (b 385 → 192) without a goal change, so a flat gainer's E + b falls under the target he is on.
+it("a flat or falling gainer whose recalculation goes down keeps his target, and says why", () => {
+  const advanced = { ...G, level: "advanced" as const };
+  for (const eat of [3000, 2900]) {
+    const rs = simulate(3000, M.slice(0, 6), {
+      base: G,
+      eat: () => eat,
+      ctx: (m) => (m >= "2026-11-30" ? advanced : G),
+    });
+    for (const r of rs.slice(1)) expect(r.targetKcal).toBeGreaterThanOrEqual(r.prevTargetKcal!);
+  }
+  const rs = simulate(3000, M.slice(0, 4), {
+    base: G,
+    eat: () => 3000,
+    ctx: (m) => (m >= "2026-11-30" ? advanced : G),
+  });
+  const held = rs[4]!;
+  expect(held).toMatchObject({
+    weekStart: "2026-11-30",
+    status: "on_track",
+    prevTargetKcal: 3220,
+    targetKcal: 3220,
+    inputs: { gainHeldKcal: 3140, side: "down" },
+  });
+  const v = targetsView({ records: rs, ctx: advanced, today: "2026-12-01" });
+  expect(v).toMatchObject({ status: "on_track", targetKcal: 3220, weekChange: null });
+  expect(v.reasons.find((x) => x.ruleId === "checkin.weekly_adjust")?.params).toEqual({
+    gainHeld: 3220,
+    points: 21,
+    maintenance: held.maintenanceKcal,
+  });
+});
+it.each([
+  ["falling fast, at the band edge", -0.3, 3600, "recheck", 3600, null],
+  ["falling", -0.05, 3600, "on_track", 3600, 3460],
+  ["flat", 0, 3600, "on_track", 3600, 3450],
+  ["rising, just under half the planned 0.35 kg/week", 0.17, 3400, "on_track", 3400, 3280],
+  ["rising, just over half", 0.18, 3400, "adjusted", 3270, null],
+] as const)(
+  "the gain guard: a trend %s, on a target over E + b",
+  (_, kgPerWeek, prevT, status, t, held) => {
+    const weighIns = Array.from(
+      { length: 28 },
+      (_, i): WeighIn => ({ day: addDays(DAY0, i), kg: 70 + (kgPerWeek * i) / 7, status: "ok" }),
+    );
+    const start = { ...startRecord(G, DAY0), targetKcal: prevT };
+    const r = evaluateWeek({ monday: "2026-11-30", records: [start], weighIns, ctx: G });
+    expect(r).toMatchObject({ status, targetKcal: t, inputs: { side: "down" } });
+    expect(r.inputs.gainHeldKcal ?? null).toBe(held);
+  },
+);
+it.each([
+  ["lose", 0.5, 3250],
+  ["recomp", 0, 3250],
+] as const)(
+  "the gain guard is the gain goal's: flat on %s still comes down",
+  (goal, ratePctPerWeek, t) => {
+    const weighIns = Array.from(
+      { length: 28 },
+      (_, i): WeighIn => ({ day: addDays(DAY0, i), kg: 70, status: "ok" }),
+    );
+    const ctx: EnergyContext = { ...G, goal, ratePctPerWeek };
+    const start = { ...startRecord(ctx, DAY0), targetKcal: 3400 };
+    const r = evaluateWeek({ monday: "2026-11-30", records: [start], weighIns, ctx });
+    expect(r).toMatchObject({ status: "adjusted", targetKcal: t });
+    expect(r.inputs).not.toHaveProperty("gainHeldKcal");
+  },
+);
+it("a gainer gaining well over his rate is still brought down", () => {
+  const rs = simulate(2400, M.slice(0, 5), { base: G });
+  expect(rs.slice(3).map((r) => r.status)).toContain("adjusted");
+  expect(rs.some((r) => r.prevTargetKcal !== null && r.targetKcal < r.prevTargetKcal)).toBe(true);
+  expect(rs.every((r) => r.inputs.gainHeldKcal === undefined)).toBe(true);
+});
 it("D8: a gainer who eats less than the target and answers 'Ít hơn' is held, never pushed up", () => {
   const less = Object.fromEntries([DAY0, ...M.slice(0, -1)].map((w) => [w, "less" as const]));
   const rs = simulate(2900, M, { base: H, eat: () => 2700, intake: less });

@@ -264,6 +264,13 @@ describe("energy targets", () => {
     expect([effectiveRate(noWaist), initialTarget(noWaist).kcal]).toEqual([-0.7, 2060]);
     expect(macroTargets(initialTarget(noWaist).kcal, noWaist).proteinGPerKg).toBe(2.4);
   });
+  it("protein follows the goal: 2.0 g/kg on any gain goal, 1.6 at maintenance, the kidney cap first", () => {
+    const perKg = (c: EnergyContext) => macroTargets(2500, c).proteinGPerKg;
+    expect(perKg({ ...G, ratePctPerWeek: 0.25 })).toBe(2);
+    expect(perKg({ ...G, ratePctPerWeek: 0 })).toBe(2);
+    expect(perKg({ ...G, goal: "recomp", ratePctPerWeek: 0 })).toBe(1.6);
+    expect(perKg({ ...G, limits: { ...G.limits, noHighProtein: true } })).toBe(0.8);
+  });
   it("owner case: 172 cm, 56 kg (BMI 18.9) choosing to lose gets maintenance, no deficit", () => {
     const owner: EnergyContext = { ...A, age: 23, heightCm: 172, weightKg: 56, ratePctPerWeek: 1 };
     expect(bmiBand(56 / 1.72 ** 2)).toBe("low"); // not "under": 18.9 is not underweight

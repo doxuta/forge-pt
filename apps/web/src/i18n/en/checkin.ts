@@ -15,4 +15,7 @@ export default {
   // A target the safety limits held
   "Forge muốn hạ chỉ tiêu xuống {wanted}, nhưng giới hạn an toàn giữ ở {kcal}.":
     "Forge wanted to lower your target to {wanted}, but its safety limits keep it at {kcal}.",
+  // A gain goal whose weight is not rising: never a cut
+  "Cân chưa tăng theo mục tiêu, nên Forge không hạ calo và giữ {kcal}.":
+    "Your weight isn't rising as your goal needs, so Forge won't lower your calories and keeps {kcal}.",
 } satisfies Record<string, string>;

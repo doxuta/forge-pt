@@ -105,6 +105,7 @@ export const CHECKIN = {
   transitionDays: 7,
   largeChangeKcal: 300,
   maintenanceBand: 0.15, // learned maintenance stays within ±15 % of the formula estimate [Claude]; above it only in a week answered "Gần đúng" (ruling P4)
+  gainStallShare: 0.5, // gain goal: a trend at or under this share of the planned gain reads as flat, the line of bodyVerdict's not_gaining [Claude]; no cut then [Chủ dự án 2026-11-04]
 } as const;
 export const WAIST = {
   minCm: 10,

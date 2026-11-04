@@ -165,6 +165,12 @@ it("renders the Part 2 params in Vietnamese", () => {
   const capped = explain({ ruleId: "checkin.weekly_adjust", params: { wanted: 1980 } }).bodyVi;
   expect(capped).toContain("Forge muốn hạ chỉ tiêu xuống 1.980 kcal");
   expect(capped).not.toContain("50 kcal");
+  // Held because a gain stalled: its own sentence, never the safety limits or "under 50 kcal".
+  const gainHeld = explain({ ruleId: "checkin.weekly_adjust", params: { gainHeld: 3220 } });
+  expect(gainHeld.bodyVi).toContain("không hạ calo và giữ 3.220 kcal");
+  expect(gainHeld.bodyEn).toContain("won't lower your calories and keeps 3,220 kcal");
+  expect(gainHeld.bodyVi).not.toContain("giới hạn an toàn");
+  expect(gainHeld.bodyVi).not.toContain("chưa tới 50 kcal");
   // Without a direction (the API drops one the average contradicts), the weigh-ins and the
   // maintenance they gave still show.
   expect(
@@ -249,7 +255,10 @@ it("keeps the priority sheets short, with the policy edge cases folded into the 
     "checkin.recheck",
   ] as const) {
     const card = CARDS.find((c) => c.ruleId === ruleId)!;
-    expect(sentences(card.bodyVi), ruleId).toBeLessThanOrEqual(6);
+    // The weekly card's change, kept, wanted and gainHeld lines are alternatives: one shows.
+    expect(sentences(card.bodyVi), ruleId).toBeLessThanOrEqual(
+      ruleId === "checkin.weekly_adjust" ? 7 : 6,
+    );
     expect(card.detailVi, ruleId).toBeTruthy();
   }
   // A typical calo-tuần-này sheet: lead + 4 lines at most once its params are filled.
@@ -320,6 +329,7 @@ const PART2_PARAMS: Record<string, string[]> = {
     "to",
     "kept",
     "wanted",
+    "gainHeld",
     "direction",
     "observedKg",
     "points",

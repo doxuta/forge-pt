@@ -603,6 +603,41 @@ it("says the safety limits held the target when Forge wanted less", async () => 
   expect(hiddenSheet.textContent).not.toMatch(/1\.980|2\.130|muốn hạ chỉ tiêu/);
 });
 
+it("says a stalled gain kept the target, not the safety limits or a small change", async () => {
+  const stalled = {
+    ...TARGETS,
+    status: "on_track",
+    targetKcal: 3220,
+    weekChange: null,
+    undoable: false,
+    reasons: [
+      { ruleId: "energy.caps", params: { floor: 1500, gap: 100 } },
+      {
+        ruleId: "checkin.weekly_adjust",
+        params: { gainHeld: 3220, points: 21, maintenance: 2948 },
+      },
+    ],
+  };
+  openWeek({ "/api/targets/today": [200, stalled] });
+  expect(
+    await screen.findByText(
+      "Cân chưa tăng theo mục tiêu, nên Forge không hạ calo và giữ 3.220 kcal.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/giới hạn an toàn|gần như không đổi/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về calo tuần này" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" }));
+  expect(sheet.getByText(/không hạ calo và giữ 3\.220 kcal/)).toBeInTheDocument();
+  expect(sheet.queryByText(explain({ ruleId: "energy.caps" }).titleVi)).toBeNull();
+  expect(sheet.queryByText(/chưa tới 50 kcal/)).toBeNull();
+
+  cleanup();
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  openWeek({ "/api/targets/today": [200, stalled] });
+  await screen.findByRole("button", { name: "Tìm hiểu thêm về calo tuần này" });
+  expect(checkin().textContent).not.toMatch(/\d/);
+});
+
 it("says the held and capped lines in English", async () => {
   setLangForTest("en");
   try {
@@ -622,6 +657,18 @@ it("says the held and capped lines in English", async () => {
           reasons: [{ ruleId: "checkin.weekly_adjust", params: { wanted: 1980 } }],
         },
         ["1980", "2130"],
+      ],
+      [
+        {
+          ...TARGETS,
+          status: "on_track",
+          targetKcal: 3220,
+          weekChange: null,
+          undoable: false,
+          hasEstimate: false,
+          reasons: [{ ruleId: "checkin.weekly_adjust", params: { gainHeld: 3220 } }],
+        },
+        ["3220"],
       ],
     ] as const) {
       cleanup();
