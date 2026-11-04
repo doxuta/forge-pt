@@ -26,6 +26,8 @@ export default {
   Huỷ: "Cancel",
   "{n} thao tác không đồng bộ được với máy chủ. Dữ liệu vẫn được giữ trên máy này.":
     "{n} change couldn't sync with the server. It's still kept on this device.|{n} changes couldn't sync with the server. They're still kept on this device.",
+  "{n} thao tác chưa gửi được lên máy chủ. Forge vẫn tự thử lại, dữ liệu vẫn ở trên máy này.":
+    "{n} change hasn't reached the server yet. Forge keeps retrying, and it's still on this device.|{n} changes haven't reached the server yet. Forge keeps retrying, and they're still on this device.",
 
   // Each part's own page.
   "Đang tải…": "Loading…",

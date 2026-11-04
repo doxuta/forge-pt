@@ -2,7 +2,13 @@ import type { PlannedSession, SyncOp, SyncResult } from "@forge/engine";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getActiveSession, saveActiveSession } from "../src/data/activeSession.ts";
 import { type ActiveSession, openUserDb, requestPersistentStorage } from "../src/data/db.ts";
-import { configureOutbox, enqueue, flushOutbox, startSyncTriggers } from "../src/data/outbox.ts";
+import {
+  configureOutbox,
+  enqueue,
+  flushOutbox,
+  stalledCount,
+  startSyncTriggers,
+} from "../src/data/outbox.ts";
 import { ApiError } from "../src/lib/api.ts";
 
 const sport = (): SyncOp => ({
@@ -136,6 +142,21 @@ it("keeps ops and stops on a 5xx", async () => {
   await flushOutbox();
   expect(send).toHaveBeenCalledTimes(1);
   expect(await db.outbox.count()).toBe(60);
+});
+
+it("tells of ops a failing server has held up for over an hour, and only those", async () => {
+  await db.outbox.add({ op: a, createdAt: Date.now() - 2 * 3_600_000 });
+  await seed(b);
+  send.mockRejectedValue(new ApiError(500, "internal"));
+  expect(await stalledCount()).toBe(1);
+  expect(await db.outbox.count()).toBe(2);
+  // Offline is no stall: queued for days is what an outbox is for.
+  send.mockImplementation(offline);
+  expect(await stalledCount()).toBe(0);
+  // The server back: everything leaves.
+  send.mockImplementation(accept);
+  expect(await stalledCount()).toBe(0);
+  expect(await db.outbox.count()).toBe(0);
 });
 
 it("splits a batch on 413 and dead-letters a single op that is still too large", async () => {

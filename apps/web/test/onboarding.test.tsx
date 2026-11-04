@@ -489,6 +489,29 @@ it("says on Cài đặt how many ops the server refused", async () => {
   ).toBeInTheDocument();
 });
 
+it("says so on Cài đặt when a failing server has held up a queued op for over an hour", async () => {
+  cacheOwner();
+  localStorage.setItem(FLAG, "1");
+  const op = {
+    op: "sport.delete",
+    id: crypto.randomUUID(),
+  } as SyncOp;
+  await openUserDb("u1").outbox.add({ op, createdAt: Date.now() - 2 * 3_600_000 });
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: PROFILE }],
+    "/api/equipment": [200, { equipmentIds: ["barbell"] }],
+    "/api/sync": [500, { error: "internal", message: "Lỗi máy chủ" }],
+  });
+  renderAt("/cai-dat");
+  expect(
+    await screen.findByText(
+      "1 thao tác chưa gửi được lên máy chủ. Forge vẫn tự thử lại, dữ liệu vẫn ở trên máy này.",
+    ),
+  ).toBeInTheDocument();
+  await openUserDb("u1").outbox.clear();
+});
+
 it("selects every machine without saving Cài đặt or leaving the gym step", async () => {
   cacheOwner();
   localStorage.setItem(FLAG, "1");

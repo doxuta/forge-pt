@@ -37,7 +37,7 @@ import { ReminderSettings } from "../components/settings/ReminderSettings.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { targetsQueryOptions } from "../components/TargetCard.tsx";
 import { GlassButton, IconTile, Section, type TileColour } from "../components/ui.tsx";
-import { deadLetterCount } from "../data/outbox.ts";
+import { deadLetterCount, stalledCount } from "../data/outbox.ts";
 import { failureText, postJson, putJson } from "../lib/api.ts";
 import { logout } from "../lib/auth.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
@@ -317,24 +317,41 @@ function AccountSection() {
 /** Ops the server refused stay on this device; say how many, so a lost set is never silent. */
 function UnsyncedNotice() {
   const [count, setCount] = useState(0);
+  const [stalled, setStalled] = useState(0);
   useEffect(() => {
     let live = true;
     deadLetterCount().then(
       (n) => live && setCount(n),
       () => {},
     );
+    stalledCount().then(
+      (n) => live && setStalled(n),
+      () => {},
+    );
     return () => {
       live = false;
     };
   }, []);
-  if (count === 0) return null;
+  if (count === 0 && stalled === 0) return null;
   return (
     <Block>
-      <p role="alert">
-        {t("{n} thao tác không đồng bộ được với máy chủ. Dữ liệu vẫn được giữ trên máy này.", {
-          n: count,
-        })}
-      </p>
+      {count > 0 && (
+        <p role="alert">
+          {t("{n} thao tác không đồng bộ được với máy chủ. Dữ liệu vẫn được giữ trên máy này.", {
+            n: count,
+          })}
+        </p>
+      )}
+      {stalled > 0 && (
+        <p role="alert">
+          {t(
+            "{n} thao tác chưa gửi được lên máy chủ. Forge vẫn tự thử lại, dữ liệu vẫn ở trên máy này.",
+            {
+              n: stalled,
+            },
+          )}
+        </p>
+      )}
     </Block>
   );
 }

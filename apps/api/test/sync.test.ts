@@ -2,7 +2,7 @@ import { EQUIPMENT } from "@forge/content";
 import { type Db, sessions, setLogs } from "@forge/db";
 import type { PlannedSession, Reason, SyncResult, TodaySession, WeekOverview } from "@forge/engine";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Stats } from "../src/routes/progress.ts";
 import { authed, setupApp } from "./utils.ts";
 
@@ -97,6 +97,60 @@ async function member(app: Awaited<ReturnType<typeof setupApp>>, name = "Tài") 
 const countLogs = async (db: Db) => (await db.select().from(setLogs)).length;
 const session = async (db: Db, id: string) =>
   (await db.select().from(sessions).where(eq(sessions.id, id)))[0];
+
+describe("POST /api/sync with an op that always throws", () => {
+  const sport = (minutesAgo: number) => ({
+    op: "sport.log",
+    id: crypto.randomUUID(),
+    kind: "run",
+    startedAt: new Date(SENT.getTime() - minutesAgo * 60_000).toISOString(),
+    durationMin: 5,
+    srpe: 5,
+    outdoor: false,
+  });
+  /** Fails the n-th transaction with `err`, as a bug in apply() or a dropped connection would. */
+  const poison = (db: Db, n: number, err: unknown) => {
+    const real = db.transaction.bind(db);
+    let calls = 0;
+    db.transaction = ((run: never) =>
+      ++calls === n ? Promise.reject(err) : real(run)) as typeof db.transaction;
+    return () => {
+      db.transaction = real;
+    };
+  };
+
+  it("runs the ops behind it, answers 5xx so the outbox keeps them, and lands on the retry", async () => {
+    const { app, db } = await setupApp(SENT);
+    const u = await authed(app, db, { now: SENT });
+    const ops = [sport(300), sport(200), sport(100)];
+    const heal = poison(db, 1, new TypeError("a bug"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const first = await u.post("/api/sync", { ops });
+    expect(first.status).toBe(500);
+    expect(logged).toHaveBeenCalledWith(`sync: sport.log ${ops[0]?.id} threw`);
+    logged.mockRestore();
+    heal();
+    const sports = (await (await u.get("/api/sports")).json()) as { sports: { id: string }[] };
+    expect(sports.sports.map((s) => s.id).sort()).toEqual([ops[1]?.id, ops[2]?.id].sort());
+
+    const retry = (await (await u.post("/api/sync", { ops })).json()) as SyncResult;
+    expect(retry).toEqual({ applied: 1, duplicates: 2, rejected: [] });
+  });
+
+  it("stops at once when the database itself is gone", async () => {
+    const { app, db } = await setupApp(SENT);
+    const u = await authed(app, db, { now: SENT });
+    const lost = Object.assign(new Error("gone"), { code: "CONNECTION_CLOSED" });
+    poison(db, 1, lost);
+    db.execute = (() => Promise.reject(lost)) as unknown as typeof db.execute;
+    const transaction = vi.spyOn(db, "transaction");
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await u.post("/api/sync", { ops: [sport(300), sport(200)] });
+    logged.mockRestore();
+    expect(res.status).toBe(500);
+    expect(transaction).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe("POST /api/sync", () => {
   it("applies a full offline session exactly once even if sent twice", async () => {

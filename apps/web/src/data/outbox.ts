@@ -6,6 +6,8 @@ type Send = (ops: SyncOp[]) => Promise<SyncResult>;
 
 const BATCH = 50;
 const INTERVAL_MS = 30_000;
+// A deploy or a restart answers 5xx for seconds: only this long is a stall worth telling the user.
+const STALL_MS = 3_600_000;
 
 let send: Send = (ops) => postJson<SyncResult>("/api/sync", { ops });
 
@@ -38,6 +40,23 @@ export async function enqueue(ops: SyncOp | SyncOp[], alsoWrite?: (db: UserDb) =
 /** Ops the server refused for good (kept on this device so nothing is lost silently). */
 export const deadLetterCount = (): Promise<number> => currentDb().deadLetter.count();
 
+let serverFailing = false;
+
+/**
+ * Ops held up over STALL_MS by a server still answering 5xx (one op that always throws, say: the
+ * server runs the ops behind it and answers 5xx, so the batch stays here and is retried).
+ * ponytail: ops past the first BATCH behind such an op wait for its fix. Upgrade path: a 5xx body
+ * naming the op, so the rest can leave the outbox around it.
+ */
+export async function stalledCount(): Promise<number> {
+  await flushOutbox().catch(() => {});
+  if (!serverFailing) return 0;
+  const before = Date.now() - STALL_MS;
+  return currentDb()
+    .outbox.filter((row) => row.createdAt < before)
+    .count();
+}
+
 const sentListeners = new Set<(ops: SyncOp[]) => void>();
 
 /** Calls `fn` with the ops the server took (applied or duplicate) after each batch settles. */
@@ -68,7 +87,9 @@ async function deliver(db: UserDb, rows: OutboxRow[]): Promise<number | null> {
   let result: SyncResult;
   try {
     result = await send(rows.map((row) => row.op));
+    serverFailing = false;
   } catch (err) {
+    serverFailing = err instanceof ApiError && err.status >= 500;
     // 413 is the only failure an op can be blamed for: split until the culprit is alone.
     if (!(err instanceof ApiError) || err.status !== 413) return null; // offline, 401, 4xx, 5xx
     const [row] = rows;

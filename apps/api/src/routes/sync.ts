@@ -453,6 +453,7 @@ export function syncRoutes(deps: AppDeps) {
       const userId = c.var.user.id;
       const at = deps.now();
       const result: SyncResult = { applied: 0, duplicates: 0, rejected: [] };
+      let failure: unknown;
       // In the order sent, one transaction per op, so a set can follow its session.start.
       for (const raw of body.data.ops) {
         const parsed = syncOpSchema.safeParse(raw);
@@ -461,15 +462,27 @@ export function syncRoutes(deps: AppDeps) {
           try {
             outcome = await db.transaction((tx) => apply(tx, userId, parsed.data, at));
           } catch (err) {
-            // Only bad data rejects the op. Anything else (lost connection, timeout) becomes a 5xx,
-            // so the outbox keeps the op and retries it.
-            if (!/^2[23]/.test(sqlState(err) ?? "")) throw err;
+            // Only bad data rejects the op. Anything else (lost connection, timeout, a bug) ends in
+            // a 5xx, so the outbox keeps the whole batch and retries it; what already landed comes
+            // back a duplicate. A database that answers runs the rest first: one op that always
+            // throws must not hold back the meals and sets behind it.
+            if (!/^2[23]/.test(sqlState(err) ?? "")) {
+              console.error(`sync: ${parsed.data.op} ${parsed.data.id} threw`);
+              failure ??= err;
+              const up = await db.execute(sql`select 1`).then(
+                () => true,
+                () => false,
+              );
+              if (!up) throw err;
+              continue;
+            }
           }
         }
         if (outcome === "applied") result.applied++;
         else if (outcome === "duplicate") result.duplicates++;
         else result.rejected.push({ id: rawKey(raw, "id"), op: rawKey(raw, "op"), error: outcome });
       }
+      if (failure) throw failure;
       return c.json(result);
     },
   );
