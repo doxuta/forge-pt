@@ -1029,13 +1029,16 @@ describe("GET /api/progress", () => {
       programId: string;
     };
     const SQUAT = "barbell-back-squat";
-    // Two sessions as planned, then the comeback after a break at 0.9 of the load.
+    // Two sessions as planned, then the comeback after a break at 0.9 of the load, then the ramp's
+    // next session: same eased load, the break named only on the session.
+    const ramp = { ruleId: "break.return", params: { days: 16, loadFactor: 0.9 } } as const;
     const done = [
-      ["2026-11-02", 45, []],
-      ["2026-11-04", 45, []],
-      ["2026-11-06", 40, [{ ruleId: "break.return", params: { days: 16, loadFactor: 0.9 } }]],
+      ["2026-11-02", 45, [], []],
+      ["2026-11-04", 45, [], []],
+      ["2026-11-06", 40, [ramp], [ramp]],
+      ["2026-11-07", 40, [], [ramp]],
     ] as const;
-    for (const [d, loadKg, reasons] of done) {
+    for (const [d, loadKg, reasons, planReasons] of done) {
       const id = crypto.randomUUID();
       const startedAt = new Date(`${d}T11:00:00Z`);
       await env.db.insert(sessions).values({
@@ -1062,7 +1065,7 @@ describe("GET /api/progress", () => {
           ],
           estimatedMinutes: 60,
           deload: false,
-          reasons: [],
+          reasons: [...planReasons],
         },
         startedAt,
         finishedAt: new Date(startedAt.getTime() + 3_600_000),
@@ -1082,12 +1085,13 @@ describe("GET /api/progress", () => {
         swappedFrom: null,
       });
     }
-    env.clock.now = new Date("2026-11-07T01:00:00Z");
+    env.clock.now = new Date("2026-11-08T01:00:00Z");
     const points = (await progress(u)).lifts.find((l) => l.exerciseId === SQUAT)?.points;
     expect(points?.map((p) => [p.day, p.eased ?? false])).toEqual([
       ["2026-11-02", false],
       ["2026-11-04", false],
       ["2026-11-06", true],
+      ["2026-11-07", true],
     ]);
   });
 

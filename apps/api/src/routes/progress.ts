@@ -160,13 +160,16 @@ async function liftsFor(db: Db, userId: string, now: Date, from: string): Promis
   for (const s of inWindow)
     for (const pe of s.plan.exercises) if (pe.role === "main") ids.add(pe.exerciseId);
   // Each session's exercises it lightened on purpose: their points do not judge strength.
+  const isEased = (r: Reason) => EASED_RULES.has(r.ruleId);
   const done = inWindow.map((s) => ({
     day: localDate(s.startedAt),
     sets: s.logs,
     // A lift swapped in is picked and loaded by the lifter, not eased: only the planned id counts.
+    // A break's whole ramp is eased, though only its first session cuts the load: the session's own
+    // reason says so for every exercise in it.
     eased: new Set(
       s.plan.exercises
-        .filter((e) => e.reasons.some((r) => EASED_RULES.has(r.ruleId)))
+        .filter((e) => s.plan.reasons.some(isEased) || e.reasons.some(isEased))
         .map((e) => e.exerciseId),
     ),
   }));
