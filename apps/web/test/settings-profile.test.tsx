@@ -316,6 +316,28 @@ it("opens each part on its own page with its own Lưu, sending the rest as saved
   expect(gym.getByRole("button", { name: "Chọn tất cả (phòng gym đủ máy)" })).toBeInTheDocument();
 });
 
+it("judges a cut under BMI 20 on Mục tiêu by the server's BMI, never the start weight or a left-out typo", async () => {
+  const held = /dưới 20, nên Forge không cắt calo/;
+  // A: opened straight on Mục tiêu; start weight 70 kg (BMI 23,5), the average now BMI 19,7.
+  signIn();
+  mockSettings([200, { ...TARGETS, bmi: 19.74 }]);
+  renderAt("/cai-dat#muc-tieu");
+  let muc = within(await screen.findByRole("region", { name: "Mục tiêu" }, SLOW));
+  fireEvent.click(muc.getByRole("radio", { name: /^Giảm cân/ }));
+  expect(muc.getByText(held)).toHaveTextContent("BMI của bạn là 19,7");
+  expect(muc.queryByRole("group", { name: "Tốc độ giảm cân" })).toBeNull();
+  cleanup();
+  // B: the last number typed is a far-off 52 kg left out (BMI 17,5); the server's BMI is 23,1.
+  signIn();
+  const excluded = { day: "2026-10-29", kg: 52, status: "excluded" };
+  mockSettings([200, { ...TARGETS, lastWeighIn: excluded, bmi: 23.1 }]);
+  renderAt("/cai-dat#muc-tieu");
+  muc = within(await screen.findByRole("region", { name: "Mục tiêu" }, SLOW));
+  fireEvent.click(muc.getByRole("radio", { name: /^Giảm cân/ }));
+  expect(muc.queryByText(held)).toBeNull();
+  expect(muc.getByRole("group", { name: "Tốc độ giảm cân" })).toBeInTheDocument();
+});
+
 it("opens the plan page from #ke-hoach, the link on Hôm nay", async () => {
   signIn();
   mockSettings();
@@ -459,7 +481,9 @@ it("speaks English on Hồ sơ once English is picked", async () => {
     expect(hoSo.getByRole("textbox", { name: "Height (cm)" })).toHaveValue("172.5");
     expect(hoSo.getByRole("textbox", { name: "Current weight (kg)" })).toHaveValue("70.2");
     expect(
-      hoSo.getByText("Save a new weight and Forge recalculates your calories from it."),
+      hoSo.getByText(
+        "Save a new weight and Forge recalculates from it; once it knows your body, calories change at the Monday check-in.",
+      ),
     ).toBeInTheDocument();
     expect(hoSo.getByRole("group", { name: "How often to measure" })).toBeInTheDocument();
     expect(hoSo.getByRole("radio", { name: "Every week" })).toBeChecked();

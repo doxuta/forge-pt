@@ -137,12 +137,16 @@ export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
       }),
       metric: "sleep",
     };
-  // The calorie check-in is waiting for weigh-ins: that comes before the tape.
+  // The calorie check-in is waiting for weigh-ins: that comes before the tape. Count-free: the user
+  // may have weighed every day and had the days marked sick or away, or the numbers left out.
   if (c.checkinStatus === "few_weighins" || c.checkinStatus === "too_little_data")
     return {
-      text: t("Cân ít nhất {n} buổi sáng mỗi tuần để Forge chỉnh được calo.", {
-        n: CHECKIN.minLast7,
-      }),
+      text: t(
+        "Forge cần ít nhất {n} lần cân dùng được mỗi tuần để chỉnh calo (không tính ngày ốm, đi xa hay số khác xa chưa xác nhận).",
+        {
+          n: CHECKIN.minLast7,
+        },
+      ),
       metric: "weight",
     };
   // A waist measured again needs no tape here, whatever the verdict.

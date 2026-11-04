@@ -16,7 +16,7 @@ import {
   round10,
 } from "./energy.ts";
 import { addDays, daysBetween, localMidnight, mondayOnOrAfter, weekStartLocal } from "./time.ts";
-import { accepted, type WeighIn } from "./weight.ts";
+import { accepted, isJump, type WeighIn } from "./weight.ts";
 
 export type TargetKind = "start" | "goal_change" | "weekly";
 export type CheckinStatus =
@@ -79,6 +79,12 @@ export interface TodayTargets extends TargetsView {
   recentWeighIns: WeighIn[];
   trendKg: number | null;
   rateKgPerWeek: number | null;
+  /**
+   * BMI at the weight these targets used (the average, else the last counted weigh-in, else the
+   * start weight): the one that holds a cut at maintenance under 20. Optional: an older saved copy
+   * lacks it.
+   */
+  bmi?: number;
   /** Last week's self-report (week = its Monday); null while the question is not asked (Task 8). */
   /**
    * Last week's intake question: the typed answer, and what the food logs say (null with fewer
@@ -196,9 +202,36 @@ export function startRecord(ctx: EnergyContext, today: string): TargetRecord {
   };
 }
 
+/**
+ * A new goal, or a new rate that changes the rate after the safety caps: two picks the cap turns
+ * into the same rate (gain 0.25 and 0.5 for an advanced lifter) change nothing to recalibrate for.
+ */
 export function needsGoalChange(records: readonly TargetRecord[], ctx: EnergyContext): boolean {
   const last = lastLive(records);
-  return !!last && (last.goal !== ctx.goal || last.ratePctPerWeek !== ctx.ratePctPerWeek);
+  return (
+    !!last &&
+    (last.goal !== ctx.goal ||
+      (last.ratePctPerWeek !== ctx.ratePctPerWeek &&
+        effectiveRate({ ...ctx, ratePctPerWeek: last.ratePctPerWeek }) !== effectiveRate(ctx)))
+  );
+}
+
+/**
+ * The target Hôm nay shows from `row` for the body in `ctx`: the stored one with the safety caps
+ * re-applied on read (a cut under BMI 20 is held at maintenance the day the weight crosses it). The
+ * formula estimate uses the weight stored on the row, so a moving trend never shifts it.
+ */
+export function shownTarget(row: TargetRecord, ctx: EnergyContext): number {
+  const prior = maintenancePrior({ ...ctx, weightKg: Number(row.inputs.weightKg) }).kcal;
+  return round10(
+    clampTarget(row.targetKcal, {
+      maintenanceKcal: row.maintenanceKcal,
+      prevKcal: null,
+      exemptStep: true,
+      ctx,
+      priorKcal: prior,
+    }).kcal,
+  );
 }
 
 /** The row in force before today's changes: two changes on one day merge into one row. */
@@ -279,6 +312,14 @@ export function evaluateWeek(x: {
   const prev = lastLive(records);
   if (!prev) throw new Error("evaluateWeek needs a start row");
   const lcd = prev.largeChangeDay;
+  // "From" is the target Hôm nay showed last week (re-clamped on read, with that row's goal and
+  // rate), so Monday never announces a change from a number the user did not see. The step and the
+  // large-change rule still read the stored target.
+  const shownPrev = shownTarget(prev, {
+    ...ctx,
+    goal: prev.goal,
+    ratePctPerWeek: prev.ratePctPerWeek,
+  });
   const row = (
     status: CheckinStatus,
     targetKcal: number,
@@ -291,7 +332,7 @@ export function evaluateWeek(x: {
     effectiveFrom: m,
     targetKcal,
     maintenanceKcal,
-    prevTargetKcal: prev.targetKcal,
+    prevTargetKcal: shownPrev,
     status,
     largeChangeDay,
     goal: ctx.goal,
@@ -325,8 +366,11 @@ export function evaluateWeek(x: {
   let p: WeighIn | undefined;
   for (const q of pts) {
     // A gap restarts the window, and so does a jump the user confirmed: the slope never reads it
-    // as weeks of loss or gain.
-    if ((p && daysBetween(p.day, q.day) > CHECKIN.gapDays) || q.status === "confirmed")
+    // as weeks of loss or gain. A small confirmed edit (Hồ sơ) restarts only the average.
+    if (
+      (p && daysBetween(p.day, q.day) > CHECKIN.gapDays) ||
+      (q.status === "confirmed" && isJump(all, q))
+    )
       start = q.day;
     p = q;
   }
@@ -466,15 +510,7 @@ export function targetsView(x: {
   const rowCtx: EnergyContext = { ...ctx, weightKg: Number(latest.inputs.weightKg) };
   const priorFull = maintenancePrior(rowCtx);
   const prior = priorFull.kcal;
-  const targetKcal = round10(
-    clampTarget(latest.targetKcal, {
-      maintenanceKcal: e,
-      prevKcal: null,
-      exemptStep: true,
-      ctx,
-      priorKcal: prior,
-    }).kcal,
-  );
+  const targetKcal = shownTarget(latest, ctx);
   const reclamped = targetKcal !== latest.targetKcal;
   const thisWeek = weekOf(today);
   const tail = records.at(-1);
@@ -497,8 +533,9 @@ export function targetsView(x: {
     tail?.kind === "weekly" &&
     tail.weekStart === thisWeek &&
     tail.prevTargetKcal !== null &&
-    (tail.status === "adjusted" ||
-      (tail.status === "recheck" && tail.targetKcal !== tail.prevTargetKcal))
+    // A change the user already saw (a re-clamp during the week) is no change on Monday.
+    tail.targetKcal !== tail.prevTargetKcal &&
+    (tail.status === "adjusted" || tail.status === "recheck")
       ? tail
       : null;
   const weekChange = changeRow

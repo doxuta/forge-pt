@@ -185,4 +185,7 @@ export function ProfileFields({
 }
 
 /** What saving a new number here does, in one line under the field; the rest is in the library. */
-export const START_WEIGHT_NOTE = "Lưu số mới thì Forge tính lại calo từ số này.";
+// A learned maintenance is kept: a new number restarts the average and BMI, the calories move at
+// the next check-in (rebaseTargets).
+export const START_WEIGHT_NOTE =
+  "Lưu số mới thì Forge tính lại từ số này; khi đã quen cơ thể bạn, Forge đổi calo vào sáng thứ Hai.";

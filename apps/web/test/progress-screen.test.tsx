@@ -1028,7 +1028,12 @@ it("never tells a gainer short of the plan to eat less", () => {
 
 it("asks for weigh-ins before the tape while the check-in waits for them", () => {
   for (const held of ["few_weighins", "too_little_data"] as const)
-    expect(nextAction(notLosing, { ...trained, checkinStatus: held }, 0.5).metric).toBe("weight");
+    expect(nextAction(notLosing, { ...trained, checkinStatus: held }, 0.5)).toMatchObject({
+      metric: "weight",
+      // Count-free: a user who weighed daily with the days marked or the numbers left out is
+      // never told to weigh more.
+      text: "Forge cần ít nhất 4 lần cân dùng được mỗi tuần để chỉnh calo (không tính ngày ốm, đi xa hay số khác xa chưa xác nhận).",
+    });
   expect(nextAction(notLosing, { ...trained, checkinStatus: "on_track" }, 0.5).metric).toBe(
     "waist",
   );

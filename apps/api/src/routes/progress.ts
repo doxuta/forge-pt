@@ -217,7 +217,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
 
   // The trend runs over every weigh-in so the window's first point is already settled.
   const series = weightTrend(weighs);
-  const rate = trendRate(series);
+  const rate = trendRate(series, targets.day);
   const lastTrend = series.at(-1);
   // A maintenance clamped at its edge (recheck) is not trusted for a forecast.
   const projection =

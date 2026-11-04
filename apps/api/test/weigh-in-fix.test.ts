@@ -287,3 +287,37 @@ describe("POST /api/weigh-ins after a confirmed jump", () => {
     expect(late).not.toHaveProperty("suspect");
   });
 });
+
+describe("a small Hồ sơ edit after a learned maintenance (restart, not a jump)", () => {
+  it("holds no check-in, and deleting it keeps the check-ins that ran since", async () => {
+    // The friend weighs a slow loss every morning and the 11-30 check-in learns a maintenance. On
+    // Wednesday 12-02 they retype the weight 0,1 kg lower in Hồ sơ (the web posts restart).
+    const env = await setupApp(at(START, "21:00"));
+    const u = await authed(env.app, env.db, env.clock, "Bạn");
+    expect((await u.put("/api/profile", FRIEND)).status).toBe(200);
+    await u.get("/api/targets/today");
+    const noise = [0.2, -0.1, 0.1, -0.2, 0];
+    const status: Record<string, string> = {};
+    for (let i = 0; i < 36; i++) {
+      const day = addDays("2026-11-10", i);
+      env.clock.now = at(day);
+      const kg = Math.round((80 - 0.06 * i + (noise[i % 5] ?? 0)) * 10) / 10;
+      const res = await u.post(
+        "/api/weigh-ins",
+        day === "2026-12-02" ? { kg: kg - 0.1, restart: true } : { kg },
+      );
+      expect(((await res.json()) as Posted).weighIn.status).toBe(
+        day === "2026-12-02" ? "confirmed" : "ok",
+      );
+      status[day] = ((await (await u.get("/api/targets/today")).json()) as TodayTargets).status;
+      if (day === "2026-12-08") {
+        // Deleted 6 days on: the 12-07 check-in ran on real weigh-ins and stays as it is.
+        const before = await rowsOf(env.db, u.userId);
+        expect((await u.del("/api/weigh-ins/2026-12-02", undefined)).status).toBe(200);
+        expect(await rowsOf(env.db, u.userId)).toEqual(before);
+      }
+    }
+    for (const monday of ["2026-11-30", "2026-12-07", "2026-12-14"])
+      expect(["on_track", "adjusted", "recheck"]).toContain(status[monday]);
+  });
+});

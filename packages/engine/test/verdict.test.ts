@@ -281,3 +281,27 @@ it("reads no four-week change across a month without weigh-ins (scratchpad sim/g
     weightChange: null,
   });
 });
+
+it("reads no four-week change once the weigh-ins stopped: never a 6-day span called four weeks", () => {
+  // Daily from 09-28 to 10-25, 0.1 kg a day down, then nothing; opened on later Mondays.
+  const t = weightTrend(
+    Array.from({ length: 28 }, (_, i) => ({
+      day: addDays("2026-09-28", i),
+      kg: Math.round((75 - 0.1 * i) * 10) / 10,
+      status: "ok" as const,
+    })),
+  );
+  const lose = { ...gain, goal: "lose" as const, ratePctPerWeek: 0.5, weightKg: 72 };
+  const at = (today: string) => bodyVerdict({ ...lose, today, trend: t, girths: [], lifts: [] });
+  expect(at("2026-10-26").kind).toBe("fat_loss"); // the day after: still now
+  for (const today of ["2026-11-02", "2026-11-09", "2026-11-16"])
+    expect(at(today)).toMatchObject({ kind: "unclear", weightChange: null });
+});
+it("reads no four-week change from under three weeks of weigh-ins, though the first is 21 days back", () => {
+  const t = trend(-0.5).slice(14, 33); // TODAY − 21 … TODAY − 3: an 18-day span
+  const lose = { ...gain, goal: "lose" as const, ratePctPerWeek: 0.5, weightKg: 54 };
+  expect(bodyVerdict({ ...lose, trend: t, girths: [], lifts: [] })).toMatchObject({
+    kind: "unclear",
+    weightChange: null,
+  });
+});

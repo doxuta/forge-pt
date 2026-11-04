@@ -3,8 +3,8 @@ export default {
   // Calo tuần này (CheckinBlock): a check-in held for weigh-ins, with its numbers
   "Forge đang làm quen với cơ thể bạn và sẽ chỉnh calo sớm nhất từ thứ Hai {day}.":
     "Forge is still getting to know your body and will adjust calories from Monday, {day} at the earliest.",
-  "Tuần qua Forge dùng được {n} lần cân của bạn (không tính ngày ốm hoặc đi xa).":
-    "Forge could use {n} of your weigh-ins from last week (sick days and days away don't count).",
+  "Tuần qua Forge dùng được {n} lần cân của bạn (không tính ngày ốm, đi xa hay số khác xa chưa xác nhận).":
+    "Forge could use {n} of your weigh-ins from last week (sick days, days away and unconfirmed far-off numbers don't count).",
   "Cân ít nhất {min} buổi sáng mỗi tuần thì Forge mới chỉnh calo.":
     "Weigh in at least {min} mornings a week so Forge can adjust calories.",
   "Forge chưa đủ số cân để chỉnh calo.":

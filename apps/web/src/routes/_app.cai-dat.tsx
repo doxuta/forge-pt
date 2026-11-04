@@ -172,8 +172,10 @@ function FormPage({ part }: { part: FormPart }) {
   const saved = profile.data?.profile;
   const equipmentIds = equipment.data?.equipmentIds;
   // Hồ sơ shows the weight now: the last weigh-in once there is one, the start weight before.
-  const targets = useQuery({ ...targetsQueryOptions, enabled: part === "ho-so" && saved != null });
-  const waiting = part === "ho-so" && targets.isLoading;
+  // Mục tiêu says a cut is held under BMI 20 from the server's own BMI (the weight its targets use).
+  const needsTargets = part === "ho-so" || part === "muc-tieu";
+  const targets = useQuery({ ...targetsQueryOptions, enabled: needsTargets && saved != null });
+  const waiting = needsTargets && targets.isLoading;
   if (saved && equipmentIds && !waiting)
     return (
       <SettingsForm
@@ -181,6 +183,7 @@ function FormPage({ part }: { part: FormPart }) {
         profile={saved}
         equipmentIds={equipmentIds}
         lastWeighIn={targets.data?.lastWeighIn ?? null}
+        bmiNow={targets.data?.bmi ?? null}
       />
     );
   return (
@@ -329,12 +332,15 @@ function SettingsForm({
   profile,
   equipmentIds,
   lastWeighIn,
+  bmiNow,
 }: {
   part: FormPart;
   profile: Profile;
   equipmentIds: string[];
   /** The last weigh-in, which Hồ sơ's weight field shows and restarts from when changed. */
   lastWeighIn: WeighIn | null;
+  /** The server's BMI (its targets' weight: never an excluded typo); null before it loads. */
+  bmiNow: number | null;
 }) {
   const queryClient = useQueryClient();
   const [body, setBody] = useState<BodyText>(() => ({
@@ -474,7 +480,7 @@ function SettingsForm({
               <GoalStep
                 value={goal}
                 onChange={edit(setGoal)}
-                bmi={bmi(lastWeighIn?.kg ?? profile.weightKg, profile.heightCm)}
+                bmi={bmiNow ?? bmi(profile.weightKg, profile.heightCm)}
               />
             </div>
           )}

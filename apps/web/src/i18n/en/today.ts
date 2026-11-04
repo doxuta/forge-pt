@@ -155,7 +155,8 @@ export default {
     "Restarted from {kg} kg, the weight you confirmed on {day}.",
   "Chưa tính vào trung bình": "Not in the average yet",
   "Trung bình {kg} kg": "Average {kg} kg",
-  "Cân thêm 2 lần để có số trung bình": "Weigh in 2 more times to get an average",
+  "Cân thêm {n} lần để có số trung bình":
+    "Weigh in {n} more time to get an average|Weigh in {n} more times to get an average",
   "Cân nặng": "Weight",
   "Chưa có lần cân nào": "No weigh-ins yet",
 

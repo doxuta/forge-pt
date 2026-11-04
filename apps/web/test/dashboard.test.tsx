@@ -308,6 +308,27 @@ it("shows the number last typed with one footnote, and the whole tile opens the 
   }
 });
 
+it("counts the weigh-ins still needed for an average: the 3rd counted one starts it", async () => {
+  const day = (d: number) => ({ day: `2026-10-${d}`, kg: 60.4, status: "ok" as const });
+  const cases: [TodayTargets["recentWeighIns"], string][] = [
+    [[], "Cân thêm 3 lần để có số trung bình"],
+    [[day(29)], "Cân thêm 2 lần để có số trung bình"],
+    [[day(28), day(29)], "Cân thêm 1 lần để có số trung bình"],
+  ];
+  for (const [recentWeighIns, note] of cases) {
+    const last = recentWeighIns.at(-1) ?? null;
+    const { unmount } = await openWithTargets({
+      ...TARGETS,
+      weighIn: last,
+      lastWeighIn: last,
+      recentWeighIns,
+      trendKg: null,
+    });
+    expect((await weightCard()).textContent).toContain(note);
+    unmount();
+  }
+});
+
 it("shows an older weigh-in with its date, and one left out as waiting for a yes", async () => {
   const left = { day: "2026-10-27", kg: 56, status: "excluded" } as const;
   await openWithTargets({ ...TARGETS, weighIn: null, lastWeighIn: left, trendKg: 68.6 });

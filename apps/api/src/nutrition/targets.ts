@@ -16,6 +16,7 @@ import {
   accepted,
   addDays,
   ageFrom,
+  bmi,
   bodyChangeRecord,
   currentWeight,
   type EnergyContext,
@@ -93,9 +94,10 @@ const readRows = (db: DbOrTx, userId: string) =>
     .orderBy(asc(energyTargets.id));
 
 /**
- * The targets Hôm nay showed on `day`: the rows that had taken effect by then, read with today's
- * body but with that day's goal and rate, which the deficit cap and protein depend on (a goal
- * change never rewrites past days). Null before the first live row.
+ * The targets Hôm nay showed on `day`: the rows that had taken effect by then, read with that day's
+ * body (`ctx`, from readState's ctxOn) and that day's goal and rate, which the deficit cap and
+ * protein depend on: a goal change, or today's weight crossing BMI 20, never rewrites past days.
+ * Null before the first live row.
  */
 function viewOn(records: readonly TargetRecord[], ctx: EnergyContext, day: string) {
   const upTo = records.filter((r) => r.effectiveFrom <= day);
@@ -183,6 +185,21 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
     level: profile.level,
     limits: nutritionLimits(screening),
   };
+  // The body as of `day`: the average and waist from what was logged by then (today: ctxNow).
+  const ctxOn = (day: string): EnergyContext =>
+    day >= today
+      ? ctxNow
+      : {
+          ...ctxNow,
+          weightKg: currentWeight(
+            weighInList.filter((w) => w.day <= day),
+            profile.weightKg,
+          ),
+          waistCm: latestWaist(
+            waists.filter((w) => w.day <= day),
+            profile.waistCm,
+          ),
+        };
   // The weekly rule weighs the user as of the last weigh-in before this Monday.
   const weekCtx: EnergyContext = {
     ...ctxNow,
@@ -206,7 +223,7 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
   const records = rows.map(toRecord);
   const fromLogs = intakeFromLogs(
     Array.from({ length: 7 }, (_, i) => addDays(lastWeek, i)).flatMap((day) => {
-      const shown = viewOn(records, ctxNow, day);
+      const shown = viewOn(records, ctxOn(day), day);
       if (!shown) return [];
       const items = food.filter((f) => f.day === day);
       return [
@@ -235,6 +252,7 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
     m,
     weighIns: weighInList,
     ctxNow,
+    ctxOn,
     weekCtx,
     intake,
     answered,
@@ -321,7 +339,7 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
   const series = weightTrend(s.weighIns);
   const trend = series.at(-1);
   const trendKg = trend ? round1(trend.kg) : null;
-  const rate = trendRate(series);
+  const rate = trendRate(series, s.today);
   const rateKgPerWeek = rate ? round2(rate.kgPerWeek) : null;
   // The weekly change reads its direction from a straight line through the raw weigh-ins, the
   // average from the smoothed series; over the same weeks they can disagree. "Cách Forge tính"
@@ -377,6 +395,7 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
     recentWeighIns: accepted(s.weighIns).filter((w) => w.day >= monthAgo),
     trendKg,
     rateKgPerWeek,
+    bmi: bmi(s.ctxNow.weightKg, s.ctxNow.heightCm),
     intake: asked ? { week, answer: s.answered[week] ?? null, fromLogs: s.fromLogs } : null,
   };
 }
@@ -396,7 +415,7 @@ export async function targetsOn(
   const records = s.rows.map(toRecord);
   const out = new Map<string, { kcal: number; proteinG: number }>();
   for (const day of days) {
-    const v = viewOn(records, s.ctxNow, day);
+    const v = viewOn(records, s.ctxOn(day), day);
     if (!v) continue;
     out.set(day, {
       kcal: v.targetKcal + (s.sportByDay.get(day) ?? 0),

@@ -1,4 +1,4 @@
-import { ENERGY } from "./constants.ts";
+import { CHECKIN, ENERGY } from "./constants.ts";
 import type { Goal } from "./domain.ts";
 import type { GirthReading, Site } from "./girth.ts";
 import { addDays, daysBetween } from "./time.ts";
@@ -56,7 +56,8 @@ const round1 = (x: number) => Math.round(x * 10) / 10;
 
 /**
  * Trend kg now minus the trend nearest four weeks back (3–5 weeks, after any restart, gap or goal
- * switch), with the days between them; null when the weigh-ins do not reach three weeks back.
+ * switch), with the days between them; null when the weigh-ins do not span three weeks, or have
+ * stopped for more than CHECKIN.gapDays (the last one then is no longer "now").
  */
 function weightChange(trend: readonly TrendPoint[], today: string, since: string) {
   const last = trend.at(-1);
@@ -71,7 +72,13 @@ function weightChange(trend: readonly TrendPoint[], today: string, since: string
     if (!start || Math.abs(daysBetween(p.day, target)) < Math.abs(daysBetween(start.day, target)))
       start = p;
   }
-  if (!start) return null;
+  // Both ends must be real: three weeks between them, and the last no older than a gap.
+  if (
+    !start ||
+    daysBetween(start.day, last.day) < MIN_DAYS ||
+    daysBetween(last.day, today) > CHECKIN.gapDays
+  )
+    return null;
   return { kg: round1(last.kg - start.kg), days: daysBetween(start.day, last.day) };
 }
 

@@ -11,6 +11,7 @@ import {
 import {
   accepted,
   addDays,
+  isJump,
   isOutlier,
   localDate,
   outlierRef,
@@ -214,10 +215,14 @@ export function nutritionRoutes(deps: AppDeps) {
             (Math.round(Number(rebase.inputs.weightKg) * 100) === Math.round(row.kg * 100) &&
               rebase.goal === before?.goal &&
               rebase.ratePctPerWeek === before.ratePctPerWeek);
+          // Check-ins since were held by the rebase or by the jump. A small Hồ sơ edit after a
+          // learned maintenance made neither: its check-ins ran on real data and stay.
+          const held = !!rebase || isJump(rest, { day, ...row });
           if (own && !rows.some((r) => r.kind === "goal_change" && r.effectiveFrom > day)) {
             const ids = rows
               .filter(
-                (r) => r === rebase || (r.kind === "weekly" && r.weekStart > day && !r.undoneAt),
+                (r) =>
+                  r === rebase || (held && r.kind === "weekly" && r.weekStart > day && !r.undoneAt),
               )
               .map((r) => r.id);
             if (ids.length > 0)
