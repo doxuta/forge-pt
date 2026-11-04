@@ -172,6 +172,24 @@ export function targetAt(records: readonly TargetRecord[], day: string): number 
 }
 
 /**
+ * The target Hôm nay shows for `row`: the stored number with the safety caps re-applied on this
+ * body. The formula estimate uses the row's own weight, so a moving trend never shifts it. The
+ * check-in starts from this number too, so a change is always measured from what the user saw.
+ */
+function shownTarget(row: TargetRecord, ctx: EnergyContext): number {
+  const prior = maintenancePrior({ ...ctx, weightKg: Number(row.inputs.weightKg) }).kcal;
+  return round10(
+    clampTarget(row.targetKcal, {
+      maintenanceKcal: row.maintenanceKcal,
+      prevKcal: null,
+      exemptStep: true,
+      ctx,
+      priorKcal: prior,
+    }).kcal,
+  );
+}
+
+/**
  * Maintenance the user vouched for: E of the newest live weekly row answered "Gần đúng", else 0.
  * ponytail: never expires, even across a goal change; upgrade path: expire it on a goal change or
  * after N weeks without an "about" answer.
@@ -299,6 +317,7 @@ export function evaluateWeek(x: {
   const intake = x.intake ?? {};
   const prev = lastLive(records);
   if (!prev) throw new Error("evaluateWeek needs a start row");
+  const prevT = shownTarget(prev, ctx);
   const lcd = prev.largeChangeDay;
   const row = (
     status: CheckinStatus,
@@ -312,7 +331,7 @@ export function evaluateWeek(x: {
     effectiveFrom: m,
     targetKcal,
     maintenanceKcal,
-    prevTargetKcal: prev.targetKcal,
+    prevTargetKcal: prevT,
     status,
     largeChangeDay,
     goal: ctx.goal,
@@ -321,7 +340,7 @@ export function evaluateWeek(x: {
     undone: false,
   });
   const hold = (status: CheckinStatus, inputs: Record<string, number | string>) =>
-    row(status, prev.targetKcal, prev.maintenanceKcal, inputs);
+    row(status, prevT, prev.maintenanceKcal, inputs);
 
   if (ctx.limits.noCalorieDeficit) {
     // Freeze (research A9); leaving it recalibrates, since pregnancy weigh-ins say nothing about E.
@@ -373,9 +392,12 @@ export function evaluateWeek(x: {
 
   const s = slopeKgPerDay(pts);
   // Intake on day d moves the weight from d to d + 1.
+  // ponytail: reads the stored rows, which equal the screen from the first Monday after a safety
+  // cap moved it. Up to 6 days before that Monday read low, at most 6/28 of the jump in tBar; exact
+  // needs the body of each past day, which this rule does not get.
   let sum = 0;
   const days = daysBetween(first.day, lastPt.day);
-  for (let i = 0; i < days; i++) sum += targetAt(records, addDays(first.day, i)) ?? prev.targetKcal;
+  for (let i = 0; i < days; i++) sum += targetAt(records, addDays(first.day, i)) ?? prevT;
   const tBar = sum / days;
   const eHat = tBar - ENERGY.rho * s;
   const e = Math.round(prev.maintenanceKcal + CHECKIN.gain * (eHat - prev.maintenanceKcal));
@@ -394,11 +416,10 @@ export function evaluateWeek(x: {
   const b = balanceKcal(effectiveRate(ctx), ctx.weightKg);
   const tc = clampTarget(ec + b, {
     maintenanceKcal: ec,
-    prevKcal: prev.targetKcal,
+    prevKcal: prevT,
     exemptStep: false,
     ctx,
   });
-  const prevT = prev.targetKcal;
   const side = tc.kcal > prevT ? "up" : tc.kcal < prevT ? "down" : null;
   // The target after the ±150 step alone (clampTarget's first link), before the deficit cap and
   // the floor: when those safety caps, not the data, held the target, "Calo tuần này" says so.
@@ -493,15 +514,7 @@ export function targetsView(x: {
   const rowCtx: EnergyContext = { ...ctx, weightKg: Number(latest.inputs.weightKg) };
   const priorFull = maintenancePrior(rowCtx);
   const prior = priorFull.kcal;
-  const targetKcal = round10(
-    clampTarget(latest.targetKcal, {
-      maintenanceKcal: e,
-      prevKcal: null,
-      exemptStep: true,
-      ctx,
-      priorKcal: prior,
-    }).kcal,
-  );
+  const targetKcal = shownTarget(latest, ctx);
   const reclamped = targetKcal !== latest.targetKcal;
   const thisWeek = weekOf(today);
   const tail = records.at(-1);

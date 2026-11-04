@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   addDays,
   bodyChangeRecord,
@@ -1113,4 +1113,79 @@ it("CODE-2: a gainer whose maintenance is 12 % over the formula still gains with
   const last = rs.at(-1)!;
   expect(last.targetKcal).toBeGreaterThan(last.maintenanceKcal);
   expect(Number(last.inputs.weightKg)).toBeGreaterThan(OWNER.weightKg);
+});
+// cutter-woman: holds went on storing 1580 while Hôm nay showed 1610 under the lean rule's smaller
+// deficit cap, so the next check-in said "kept 1580" and the target fell with no change notice.
+describe("a target the safety caps moved on read", () => {
+  const leanWoman: EnergyContext = {
+    ...A,
+    sex: "female",
+    age: 29,
+    heightCm: 158,
+    weightKg: 56.3,
+    waistCm: 75,
+    goal: "lose",
+    ratePctPerWeek: 1,
+    level: "novice",
+  };
+  const week = (weekStart: string, p: Partial<TargetRecord>): TargetRecord => ({
+    kind: "weekly",
+    weekStart,
+    effectiveFrom: weekStart,
+    targetKcal: 1580,
+    maintenanceKcal: 2111,
+    prevTargetKcal: 1580,
+    status: "few_weighins",
+    largeChangeDay: DAY0,
+    goal: "lose",
+    ratePctPerWeek: 1,
+    inputs: { weightKg: 57 },
+    ...p,
+    undone: false,
+  });
+  const records = [
+    week("2027-02-01", { status: "adjusted", inputs: { weightKg: 57.6, side: "up" } }),
+    week("2027-02-08", { inputs: { weightKg: 57.3, last7: 3 } }),
+    week("2027-02-15", { status: "calibrating", inputs: { weightKg: 56.9 } }),
+    week("2027-02-22", { status: "too_little_data", inputs: { weightKg: 56.5 } }),
+  ];
+  const monday = "2027-03-01";
+  const weighIns: WeighIn[] = Array.from({ length: 28 }, (_, i) => ({
+    day: addDays("2027-02-01", i),
+    kg: 57.6 - 0.05 * i,
+    status: "ok",
+  }));
+  const check = (rs: readonly TargetRecord[], ws = weighIns) => {
+    const row = evaluateWeek({ monday, records: rs, weighIns: ws, ctx: leanWoman });
+    return { row, view: targetsView({ records: [...rs, row], ctx: leanWoman, today: monday }) };
+  };
+
+  it("shows 1610 from the stored 1580 before the check-in", () => {
+    expect(targetsView({ records, ctx: leanWoman, today: "2027-02-28" }).targetKcal).toBe(1610);
+  });
+  it("a hold stores the number on screen", () => {
+    const { row, view } = check(
+      records,
+      weighIns.filter((w) => w.day < "2027-02-22" || w.day > "2027-02-25"),
+    );
+    expect(row).toMatchObject({ status: "few_weighins", targetKcal: 1610, prevTargetKcal: 1610 });
+    expect(view).toMatchObject({ targetKcal: 1610, weekChange: null });
+  });
+  it("a check-in inside the dead band keeps the number on screen, not the stored one", () => {
+    const { row, view } = check(records);
+    expect(row).toMatchObject({ status: "on_track", targetKcal: 1610, prevTargetKcal: 1610 });
+    expect(view).toMatchObject({ targetKcal: 1610, weekChange: null });
+    expect(view.reasons.find((r) => r.ruleId === "checkin.weekly_adjust")?.params).toMatchObject({
+      kept: 1610,
+    });
+  });
+  it("a real change is announced from the number on screen", () => {
+    const rs = [
+      ...records.slice(0, -1),
+      { ...records[3]!, inputs: { weightKg: 56.5, side: "up" } },
+    ];
+    const { row, view } = check(rs);
+    expect(row).toMatchObject({ status: "adjusted", targetKcal: 1620, prevTargetKcal: 1610 });
+    expect(view.weekChange).toEqual({ fromKcal: 1610, toKcal: 1620, undone: false });
+  });
 });
