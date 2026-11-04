@@ -20,6 +20,7 @@ import {
   bodyChangeRecord,
   currentWeight,
   type EnergyContext,
+  effectiveRate,
   evaluateWeek,
   freshRestart,
   goalChangeRecord,
@@ -29,6 +30,7 @@ import {
   learnedMaintenance,
   localDate,
   localMidnight,
+  type NutritionLimits,
   needsGoalChange,
   nutritionLimits,
   sportKcalByDay,
@@ -266,14 +268,14 @@ type State = Awaited<ReturnType<typeof readState>>;
 
 /** One goal_change row per day: a second change that day (goal or body) rewrites it in place. */
 const upsertGoalChange = (db: DbOrTx, userId: string, rec: TargetRecord) => {
-  const { targetKcal, maintenanceKcal, status, goal, ratePctPerWeek, inputs } = rec;
+  const { targetKcal, maintenanceKcal, status, largeChangeDay, goal, ratePctPerWeek, inputs } = rec;
   return db
     .insert(energyTargets)
     .values(insertValues(userId, rec))
     .onConflictDoUpdate({
       target: [energyTargets.userId, energyTargets.effectiveFrom],
       targetWhere: sql`kind = 'goal_change'`,
-      set: { targetKcal, maintenanceKcal, status, goal, ratePctPerWeek, inputs },
+      set: { targetKcal, maintenanceKcal, status, largeChangeDay, goal, ratePctPerWeek, inputs },
     });
 };
 
@@ -432,13 +434,42 @@ export async function targetsOn(
  * weigh-ins have taught Forge a maintenance, today's target restarts from the new body, as a goal
  * change does; a learned one is kept (the caps and the ±15 % band read the new body on every
  * request anyway, and the check-in window restarts at the jump). No rows yet: nothing to do, the
- * first request starts from the saved body.
+ * first request starts from the saved body. A Hồ sơ edit passes bodyEditRecord: a small one keeps
+ * the calibration so far.
  */
-export async function rebaseTargets(db: DbOrTx, userId: string, now: Date): Promise<void> {
+export async function rebaseTargets(
+  db: DbOrTx,
+  userId: string,
+  now: Date,
+  record = bodyChangeRecord,
+): Promise<void> {
   const s = await readState(db, userId, now);
   const records = s.rows.map(toRecord);
   if (records.length === 0 || learnedMaintenance(records)) return;
-  await upsertGoalChange(db, userId, bodyChangeRecord(records, s.ctxNow, s.today));
+  await upsertGoalChange(db, userId, record(records, s.ctxNow, s.today));
+}
+
+/**
+ * Called by POST /api/screening after a new answer. A limit that moves the target, or lifts the
+ * pregnancy freeze, starts it again from today as a goal change does; the rest (the protein cap)
+ * is read on every request. No rows yet (onboarding): the first request reads the new answers.
+ */
+export async function rescreenTargets(
+  db: DbOrTx,
+  userId: string,
+  now: Date,
+  before: NutritionLimits,
+  limits: NutritionLimits,
+): Promise<void> {
+  if ((await readRows(db, userId)).length === 0) return;
+  const s = await readState(db, userId, now);
+  const ctx = { ...s.ctxNow, limits };
+  if (
+    before.noCalorieDeficit === limits.noCalorieDeficit &&
+    effectiveRate({ ...ctx, limits: before }) === effectiveRate(ctx)
+  )
+    return;
+  await upsertGoalChange(db, userId, goalChangeRecord(s.rows.map(toRecord), ctx, s.today));
 }
 
 const nothingToUndo = () =>

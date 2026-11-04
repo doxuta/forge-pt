@@ -22,6 +22,7 @@ import {
   nutrientsFor,
   type RecentFood,
   RIR_SCALE_TOP,
+  ratePctInForce,
   SITES,
   type Site,
   setLogShape,
@@ -163,6 +164,11 @@ const MEAL_HOURS = [
   ["dem", "19:00"],
 ] as const;
 const n1 = (x: number) => formatNumberVi(Math.round(x * 10) / 10);
+// The rate the targets use after the safety caps, never the one picked. 0,25 is kept whole.
+const rateNote = (rate: number) =>
+  rate === 0
+    ? ", đang giữ ở mức ăn đủ giữ cân"
+    : ` khoảng ${formatNumberVi(rate)}% cân nặng mỗi tuần`;
 const hoursVi = (minutes: number) => `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút`;
 
 const FLAG_VI = { sick: "ốm", travel: "đi xa", other: "nghỉ vì việc khác" };
@@ -196,6 +202,7 @@ const VERDICT_VI: Record<VerdictKind, string> = {
   fat_gain:
     "cân lên, vòng eo tăng khi mỡ bụng đã trên mức khỏe (eo/chiều cao từ 0,5), chưa thấy dấu hiệu cơ: lên mỡ là chính",
   gain_unknown: "cân lên, chưa thấy sức nâng hay số đo cơ tăng",
+  held: "chỉ tiêu đang giữ ở mức ăn đủ giữ cân, chưa xét hướng cân",
   not_gaining: "mục tiêu tăng cân nhưng cân chưa lên",
   fat_loss: "cân giảm, sức nâng giữ được: giảm mỡ đúng hướng",
   muscle_risk: "cân giảm nhưng có bài chính yếu đi: có thể đang mất cơ",
@@ -233,7 +240,7 @@ export async function contextOf(
   ];
   if (profile)
     out.push(
-      `Hồ sơ: ${SEX_VI[profile.sex] ?? profile.sex}, ${Number(day.slice(0, 4)) - profile.birthYear} tuổi, cao ${n1(profile.heightCm)} cm; mục tiêu ${GOAL_VI[profile.goal] ?? profile.goal}${profile.goal === "recomp" ? "" : ` khoảng ${n1(profile.ratePctPerWeek)}% cân nặng mỗi tuần`}; ${LEVEL_VI[profile.level] ?? profile.level}; kế hoạch ${profile.daysPerWeek} buổi mỗi tuần, mỗi buổi ${profile.minutesPerSession} phút.`,
+      `Hồ sơ: ${SEX_VI[profile.sex] ?? profile.sex}, ${Number(day.slice(0, 4)) - profile.birthYear} tuổi, cao ${n1(profile.heightCm)} cm; mục tiêu ${GOAL_VI[profile.goal] ?? profile.goal}${profile.goal === "recomp" ? "" : rateNote(targets ? ratePctInForce(targets.reasons) : profile.ratePctPerWeek)}; ${LEVEL_VI[profile.level] ?? profile.level}; kế hoạch ${profile.daysPerWeek} buổi mỗi tuần, mỗi buổi ${profile.minutesPerSession} phút.`,
     );
   if (targets) {
     const m = targets.macros;

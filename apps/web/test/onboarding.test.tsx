@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { setLangForTest } from "../src/lib/i18n.ts";
-import { type Draft, saveDraft } from "../src/lib/onboarding.ts";
+import { type Draft, readDraft, saveDraft } from "../src/lib/onboarding.ts";
 import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -400,14 +400,13 @@ it("flushes the outbox when the app comes back online", async () => {
   expect(bodiesOf(online, "POST", "/api/sync")).toEqual([{ ops: [op] }]);
 });
 
-it("saves Cài đặt and re-creates the program only when the training days change", async () => {
+it("saves Cài đặt; the server switches the program with the days, so the client never posts one", async () => {
   cacheOwner();
   localStorage.setItem(FLAG, "1");
   const fetchMock = mockFetch({
     "/api/me": [200, { user: OWNER }],
     "/api/profile": [200, { profile: PROFILE }],
     "/api/equipment": [200, { equipmentIds: ["barbell"] }],
-    "/api/program": [200, { programId: "p2", templateKey: "ulppl5" }],
   });
   renderAt("/");
   fireEvent.click(await screen.findByRole("link", { name: "Cài đặt" }));
@@ -429,8 +428,9 @@ it("saves Cài đặt and re-creates the program only when the training days cha
     }),
   );
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
-  await vi.waitFor(() => expect(bodiesOf(fetchMock, "POST", "/api/program")).toHaveLength(1));
+  await vi.waitFor(() => expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toHaveLength(2));
   expect(bodiesOf(fetchMock, "PUT", "/api/profile")[1]).toMatchObject({ daysPerWeek: 5 });
+  expect(bodiesOf(fetchMock, "POST", "/api/program")).toHaveLength(0);
 });
 
 it("loads Cài đặt again when the network comes back", async () => {
@@ -673,4 +673,28 @@ it("links the English PAR-Q+ form with English on", async () => {
   // The result block: the advice, the clearance button and the form link.
   expect(form.parentElement?.textContent).toMatch(/^Talk to your doctor/);
   expect(form.parentElement?.textContent).not.toMatch(VI_MARK);
+});
+
+it("reads height and weight together in the body step: refuses no one's body, asks once about a rare one", async () => {
+  cacheOwner();
+  mockFetch({ "/api/me": [200, { user: OWNER }], "/api/profile": [200, { profile: null }] });
+  renderAt("/bat-dau/ho-so");
+  const field = async (name: string) => screen.findByRole("textbox", { name });
+  fireEvent.click(await screen.findByRole("radio", { name: "Nam" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Ngồi nhiều" }));
+  fireEvent.change(await field("Vòng eo (cm)"), { target: { value: "82" } });
+  fireEvent.change(await field("Cân nặng (kg)"), { target: { value: "30" } });
+  fireEvent.change(await field("Chiều cao (cm)"), { target: { value: "250" } });
+  expect(await screen.findByRole("alert")).toHaveTextContent("không thể cùng đúng");
+  const next = screen.getByRole("button", { name: "Tiếp tục" });
+  expect(next).toBeDisabled();
+
+  fireEvent.change(await field("Cân nặng (kg)"), { target: { value: "70" } });
+  fireEvent.change(await field("Chiều cao (cm)"), { target: { value: "100" } });
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.click(next);
+  expect(await screen.findByRole("alert")).toHaveTextContent("rất hiếm gặp");
+  expect(readDraft().body).toBeUndefined();
+  fireEvent.click(next);
+  await vi.waitFor(() => expect(readDraft().body).toMatchObject({ heightCm: 100, weightKg: 70 }));
 });

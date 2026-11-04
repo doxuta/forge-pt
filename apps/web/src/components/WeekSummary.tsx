@@ -23,6 +23,7 @@ const HEADLINE: Record<VerdictKind, string> = {
   mixed_gain: "Đang lên cả cơ lẫn mỡ.",
   fat_gain: "Đang lên cân nhưng phần lớn là mỡ.",
   gain_unknown: "Đang lên cân, chưa thấy sức nâng hay số đo cơ tăng.",
+  held: "Chỉ tiêu đang ở mức ăn đủ giữ cân, nên Forge chưa xét cân lên hay xuống.",
   not_gaining: "Cân chưa lên.",
   fat_loss: "Đang giảm mỡ mà vẫn giữ được sức.",
   muscle_risk: "Đang giảm cân nhưng sức nâng cũng giảm: có thể đang mất cơ.",

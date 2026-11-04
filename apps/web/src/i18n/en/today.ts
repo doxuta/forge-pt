@@ -181,7 +181,7 @@ export default {
   // Chi tiết chỉ tiêu (TargetCard)
   "Forge đang làm quen với cơ thể bạn: cân thêm vài sáng nữa để chỉ tiêu sát hơn.":
     "Forge is still getting to know your body: weigh in a few more mornings to sharpen your targets.",
-  "Theo câu hỏi sức khỏe lúc đầu, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.":
+  "Theo câu trả lời sức khỏe của bạn, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.":
     "Based on your health answers at the start, Forge keeps your target at maintenance for now, with no cut.",
   "Chỉ tiêu giữ nguyên vì tuần qua bạn ăn lệch chỉ tiêu.":
     "Your target stays the same because last week's eating was off target.",

@@ -305,3 +305,31 @@ it("reads no four-week change from under three weeks of weigh-ins, though the fi
     weightChange: null,
   });
 });
+
+describe("a goal held at maintenance", () => {
+  it("is not judged by a direction the target does not aim for", () => {
+    for (const goal of ["lose", "gain"] as const) {
+      const v = bodyVerdict({
+        ...gain,
+        goal,
+        ratePctPerWeek: 0,
+        trend: trend(0),
+        girths: [],
+        lifts: [],
+      });
+      expect(v.kind).toBe("held");
+      expect(v.expectedChange).toBeCloseTo(0);
+    }
+  });
+  it("still says when there are too few weeks to read", () => {
+    const v = bodyVerdict({
+      ...gain,
+      goal: "lose",
+      ratePctPerWeek: 0,
+      trend: trend(0).slice(-5),
+      girths: [],
+      lifts: [],
+    });
+    expect(v.kind).toBe("unclear");
+  });
+});

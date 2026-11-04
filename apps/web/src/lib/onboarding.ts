@@ -86,6 +86,11 @@ export function writeProfileFlag(userId: string, hasProfile: boolean): void {
 // networkMode "always" + retry false: an offline answer must fail fast and leave the user alone.
 // refetchOnReconnect: TanStack turns it off for networkMode "always", so Cài đặt would keep its
 // "Cần mạng" error after the network returns.
+/** Height and weight read together (bodyPlausibility); PUT /api/profile refuses the first with these words. */
+export const IMPOSSIBLE_BODY = "Chiều cao và cân nặng này không thể cùng đúng. Xem lại hai số này.";
+export const UNUSUAL_BODY =
+  "Chiều cao và cân nặng này rất hiếm gặp, có thể bạn gõ nhầm. Nếu đúng, bấm lại lần nữa.";
+
 export const profileQueryOptions = queryOptions({
   queryKey: ["profile"],
   queryFn: () => api<{ profile: Profile | null }>("/api/profile"),

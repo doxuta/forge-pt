@@ -47,7 +47,7 @@ const STATUS_TEXT: Partial<Record<CheckinStatus, string>> = {
   few_weighins: LEARNING,
   too_little_data: LEARNING,
   paused_screening:
-    "Theo câu hỏi sức khỏe lúc đầu, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
+    "Theo câu trả lời sức khỏe của bạn, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
   intake_off: "Chỉ tiêu giữ nguyên vì tuần qua bạn ăn lệch chỉ tiêu.",
   recheck: "Forge nhờ bạn xem lại cách ăn và cách cân trước khi chỉnh tiếp.",
 };

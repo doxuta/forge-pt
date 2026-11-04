@@ -115,7 +115,7 @@ const STRENGTH_WHY = [
 const NO_PROJECTION = "Cân đều khoảng 3 tuần để Forge đoán được cân nặng 8 tuần tới.";
 const HELD: Record<NonNullable<ProgressView["projectionHeld"]>, string> = {
   screening:
-    "Chưa đoán được cân nặng 8 tuần tới: theo câu hỏi sức khỏe lúc đầu, chỉ tiêu đang ở mức giữ cân.",
+    "Chưa đoán được cân nặng 8 tuần tới: theo câu trả lời sức khỏe của bạn, chỉ tiêu đang ở mức giữ cân.",
   recheck:
     "Chưa đoán được cân nặng 8 tuần tới: Forge chờ bạn xem lại cách ăn và cách cân ở tab Tuần.",
 };

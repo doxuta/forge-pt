@@ -36,7 +36,7 @@ export default {
     "Stick to your targets and in 8 weeks your average weight may be around {low}–{high} kg.",
   "Cân đều khoảng 3 tuần để Forge đoán được cân nặng 8 tuần tới.":
     "Weigh in steadily for about 3 weeks so Forge can estimate your weight 8 weeks out.",
-  "Chưa đoán được cân nặng 8 tuần tới: theo câu hỏi sức khỏe lúc đầu, chỉ tiêu đang ở mức giữ cân.":
+  "Chưa đoán được cân nặng 8 tuần tới: theo câu trả lời sức khỏe của bạn, chỉ tiêu đang ở mức giữ cân.":
     "No 8-week estimate yet: from your health answers at the start, your target stays at maintenance.",
   "Chưa đoán được cân nặng 8 tuần tới: Forge chờ bạn xem lại cách ăn và cách cân ở tab Tuần.":
     "No 8-week estimate yet: Forge is waiting for you to review your eating and weigh-ins on the Week tab.",

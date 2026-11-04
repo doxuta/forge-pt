@@ -1,12 +1,21 @@
-import { type DbOrTx, profiles, weighIns } from "@forge/db";
-import { currentWeight, GIRTH, localDate, WEIGHT } from "@forge/engine";
-import { asc, eq } from "drizzle-orm";
+import { type DbOrTx, profiles, programs, weighIns } from "@forge/db";
+import {
+  bodyEditRecord,
+  bodyPlausibility,
+  currentWeight,
+  GIRTH,
+  localDate,
+  templateForDays,
+  WEIGHT,
+} from "@forge/engine";
+import { and, asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { readBody } from "../http/body.ts";
 import { rebaseTargets } from "../nutrition/targets.ts";
+import { replaceProgram } from "./program.ts";
 
 // The formula's maintenance inputs a goal-change check cannot see: the target rows snapshot only
 // goal and rate. Days and minutes stay out (Part 2 plan, decision 1). The start weight is compared
@@ -22,32 +31,39 @@ const cm = (site: "waist" | "neck") => z.number().min(GIRTH[site].minCm).max(GIR
 const MIN_AGE = 18; // adults only, as the screening and the spec
 const MAX_AGE = 130; // the screening accepts ages up to 130
 
+const IMPOSSIBLE_BODY = "Chiều cao và cân nặng này không thể cùng đúng. Xem lại hai số này.";
+
 const profileBody = (year: number) =>
-  z.object({
-    sex: z.enum(["male", "female"]),
-    birthYear: z
-      .number()
-      .int()
-      .min(year - MAX_AGE)
-      .max(year - MIN_AGE),
-    heightCm: z.number().min(100).max(250),
-    weightKg: z.number().min(WEIGHT.minKg).max(WEIGHT.maxKg),
-    waistCm: cm("waist").nullish(),
-    neckCm: cm("neck").nullish(),
-    jobActivity: z.enum(["sedentary", "light", "moderate", "heavy"]),
-    goal: z.enum(["gain", "lose", "recomp"]),
-    ratePctPerWeek: z.number().min(0).max(1),
-    level: z.enum(["novice", "intermediate", "advanced"]),
-    daysPerWeek: z.literal([4, 5], { error: "Forge hiện chỉ có giáo án 4 hoặc 5 buổi mỗi tuần" }),
-    minutesPerSession: z.literal([45, 60, 75, 90]),
-    preferredTime: z
-      .string()
-      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
-      .nullish(),
-    gymHasAc: z.boolean().nullish(),
-    // Left out (onboarding's body step, an older client), the stored cadence stays.
-    measureCadenceDays: z.literal([3, 7]).optional(),
-  });
+  z
+    .object({
+      sex: z.enum(["male", "female"]),
+      birthYear: z
+        .number()
+        .int()
+        .min(year - MAX_AGE)
+        .max(year - MIN_AGE),
+      heightCm: z.number().min(100).max(250),
+      weightKg: z.number().min(WEIGHT.minKg).max(WEIGHT.maxKg),
+      waistCm: cm("waist").nullish(),
+      neckCm: cm("neck").nullish(),
+      jobActivity: z.enum(["sedentary", "light", "moderate", "heavy"]),
+      goal: z.enum(["gain", "lose", "recomp"]),
+      ratePctPerWeek: z.number().min(0).max(1),
+      level: z.enum(["novice", "intermediate", "advanced"]),
+      daysPerWeek: z.literal([4, 5], { error: "Forge hiện chỉ có giáo án 4 hoặc 5 buổi mỗi tuần" }),
+      minutesPerSession: z.literal([45, 60, 75, 90]),
+      preferredTime: z
+        .string()
+        .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+        .nullish(),
+      gymHasAc: z.boolean().nullish(),
+      // Left out (onboarding's body step, an older client), the stored cadence stays.
+      measureCadenceDays: z.literal([3, 7]).optional(),
+    })
+    // Each field fits its own range, but a slip can pair them into a body no one has.
+    .refine((p) => bodyPlausibility(p.weightKg, p.heightCm) !== "impossible", {
+      message: IMPOSSIBLE_BODY,
+    });
 
 /**
  * Whether an edited start weight moves the formula's weight. Once a weigh-in counts, the formula
@@ -92,6 +108,16 @@ export function profileRoutes(deps: AppDeps) {
           .values({ ...values, userId })
           .onConflictDoUpdate({ target: profiles.userId, set: values })
           .returning();
+        // With the profile, so the two never disagree: the template follows the training days.
+        // Against the active program, not the old days: a user already out of step is repaired.
+        // No active program: onboarding saves the profile first and starts one after.
+        const [active] = await tx
+          .select({ templateKey: programs.templateKey })
+          .from(programs)
+          .where(and(eq(programs.userId, userId), eq(programs.active, true)));
+        const template = templateForDays(body.data.daysPerWeek);
+        if (active && active.templateKey !== template)
+          await replaceProgram(tx, userId, template, now());
         // Stored values on both sides, so a height rounded by the column is not a change.
         if (!before || !saved) return saved;
         const bodyChanged = BODY.some((k) => before[k] !== saved[k]);
@@ -99,7 +125,7 @@ export function profileRoutes(deps: AppDeps) {
           bodyChanged ||
           (await formulaWeightChanged(tx, userId, before.weightKg, saved.weightKg))
         )
-          await rebaseTargets(tx, userId, now());
+          await rebaseTargets(tx, userId, now(), bodyEditRecord);
         return saved;
       });
       return c.json({ profile });

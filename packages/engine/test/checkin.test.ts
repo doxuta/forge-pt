@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   addDays,
   bodyChangeRecord,
+  bodyEditRecord,
   currentWeight,
   daysBetween,
   type EnergyContext,
@@ -12,6 +13,7 @@ import {
   learnedMaintenance,
   maintenancePrior,
   needsGoalChange,
+  ratePctInForce,
   startRecord,
   type TargetRecord,
   targetAt,
@@ -1052,4 +1054,75 @@ it("a rate the safety cap turns into the same rate is no goal change", () => {
   expect(needsGoalChange(rs, { ...advanced, ratePctPerWeek: 0.5 })).toBe(false); // both 0.25
   const mid: EnergyContext = { ...advanced, level: "intermediate" };
   expect(needsGoalChange([startRecord(mid, DAY0)], { ...mid, ratePctPerWeek: 0.5 })).toBe(true);
+});
+
+it("holds a pregnant user with a gain goal at maintenance: the reason, a goal change and the rate agree", () => {
+  const frozen = { ...NONE, noCalorieDeficit: true };
+  const ctx: EnergyContext = {
+    ...A,
+    sex: "female",
+    heightCm: 160,
+    weightKg: 62,
+    goal: "gain",
+    limits: frozen,
+  };
+  const start = startRecord(ctx, DAY0);
+  const view = targetsView({ records: [start], ctx, today: DAY0 });
+  expect(view.status).toBe("paused_screening");
+  expect(view.targetKcal).toBe(Math.round(start.maintenanceKcal / 10) * 10);
+  // No numbers in the reason: nothing above maintenance is promised.
+  expect(view.reasons.find((r) => r.ruleId === "energy.rate")).toEqual({ ruleId: "energy.rate" });
+  expect(ratePctInForce(view.reasons)).toBe(0);
+  // A goal change mid-week never hands out the surplus the frozen weekly row would take back.
+  const recomp = goalChangeRecord(
+    [start],
+    { ...ctx, goal: "recomp", ratePctPerWeek: 0 },
+    "2026-11-04",
+  );
+  const back = goalChangeRecord([start, recomp], { ...ctx, ratePctPerWeek: 0.5 }, "2026-11-05");
+  expect(back.targetKcal).toBe(start.targetKcal);
+});
+
+it("names the capped rate in force, never the one picked", () => {
+  const view = targetsView({
+    records: [startRecord({ ...A, ratePctPerWeek: 1 }, DAY0)],
+    ctx: { ...A, ratePctPerWeek: 1, limits: { ...NONE, deficitCapMild: true } },
+    today: DAY0,
+  });
+  expect(ratePctInForce(view.reasons)).toBe(0.25);
+});
+
+it("keeps the weigh-ins so far through a small Hồ sơ correction, and restarts on a real one", () => {
+  const day = "2026-11-19";
+  const start = startRecord(A, DAY0);
+  const fix = bodyEditRecord([start], { ...A, heightCm: 176 }, day);
+  expect(fix).toMatchObject({
+    kind: "goal_change",
+    effectiveFrom: day,
+    prevTargetKcal: start.targetKcal,
+    status: "calibrating",
+    largeChangeDay: DAY0,
+    inputs: { readyFrom: start.inputs.readyFrom, weightKg: A.weightKg },
+  });
+  expect(fix.targetKcal).toBe(startRecord({ ...A, heightCm: 176 }, day).targetKcal);
+
+  // A hold row has no readyFrom of its own to promise: its status and numbers carry over as they are.
+  const hold: TargetRecord = {
+    ...start,
+    kind: "weekly",
+    status: "few_weighins",
+    inputs: { last7: 2, weightKg: A.weightKg },
+  };
+  expect(bodyEditRecord([start, hold], { ...A, heightCm: 176 }, day)).toMatchObject({
+    status: "few_weighins",
+    inputs: { last7: 2 },
+  });
+
+  // Moves the target past the large-change line: a new calibration.
+  const heavy = { ...A, jobActivity: "heavy" as const };
+  expect(bodyEditRecord([start], heavy, day)).toEqual(bodyChangeRecord([start], heavy, day));
+  // A new goal the same day recalibrates however small the edit.
+  const recomp = { ...A, goal: "recomp" as const, ratePctPerWeek: 0 };
+  const goal = goalChangeRecord([start], recomp, day);
+  expect(bodyEditRecord([start, goal], { ...recomp, heightCm: 176 }, day).largeChangeDay).toBe(day);
 });

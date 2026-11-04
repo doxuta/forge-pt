@@ -299,6 +299,39 @@ export function bodyChangeRecord(
   };
 }
 
+/**
+ * A body edit in Hồ sơ. A correction that barely moves the target (spec §8.1's large change is over
+ * 300 kcal) keeps the weigh-ins already collected: the calibration and its status carry on. A new
+ * goal or rate the same day always recalibrates.
+ */
+export function bodyEditRecord(
+  records: readonly TargetRecord[],
+  ctx: EnergyContext,
+  today: string,
+): TargetRecord {
+  const full = bodyChangeRecord(records, ctx, today);
+  const before = beforeToday(records, today);
+  if (
+    !before ||
+    needsGoalChange([before], ctx) ||
+    Math.abs(full.targetKcal - before.targetKcal) > CHECKIN.largeChangeKcal
+  )
+    return full;
+  return {
+    ...full,
+    status: before.status,
+    largeChangeDay: before.largeChangeDay,
+    inputs: { ...before.inputs, weightKg: ctx.weightKg },
+  };
+}
+
+/**
+ * The rate the targets in force use, as "Cách Forge tính" names it: 0 when the target is held at
+ * maintenance (the energy.rate reason then carries no numbers).
+ */
+export const ratePctInForce = (reasons: readonly Reason[]): number =>
+  Number(reasons.find((r) => r.ruleId === "energy.rate")?.params?.ratePct ?? 0);
+
 /** The weekly check-in for Monday `monday`, driven by the weight trend only (see the plan's pseudocode). */
 export function evaluateWeek(x: {
   monday: string;

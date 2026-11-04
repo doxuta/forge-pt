@@ -580,7 +580,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Hôm nay không bật nhảy",
     bodyVi:
       "Buổi thân dưới hôm nay không có bài bật nhảy. " +
-      "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở mức vừa theo câu hỏi sức khỏe lúc đầu, khi nhóm cơ liên quan đang đau, hoặc khi phòng tập không có dụng cụ cho bài bật nhảy. " +
+      "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở mức vừa theo câu hỏi sức khỏe, khi nhóm cơ liên quan đang đau, hoặc khi phòng tập không có dụng cụ cho bài bật nhảy. " +
       "Khi tập cùng lúc với thể thao sức bền như chạy hay đá bóng, sức bật là phần dễ bị ảnh hưởng nhất.",
     titleEn: "No jumps today",
     bodyEn:
@@ -886,7 +886,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "screening.see_doctor": {
     titleVi: "Nên hỏi ý kiến bác sĩ",
     bodyVi:
-      "Theo câu trả lời của bạn ở phần câu hỏi sức khỏe lúc đầu, bạn nên hỏi ý kiến bác sĩ trước khi tập. " +
+      "Theo câu trả lời của bạn ở phần câu hỏi sức khỏe, bạn nên hỏi ý kiến bác sĩ trước khi tập. " +
       "Cần bác sĩ đồng ý trước khi tập khi bạn có triệu chứng như đau ngực, khó thở bất thường, chóng mặt hoặc ngất, hoặc có bệnh tim mạch, chuyển hóa, thận mà chưa tập đều. " +
       "Người có bệnh đã biết, tập đều và không có triệu chứng thì tập ở mức vừa cho tới khi bác sĩ đồng ý cho tập nặng hơn. " +
       "Khi bác sĩ đã đồng ý, bạn xác nhận trong app để tập bình thường. " +
@@ -894,7 +894,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     detailVi: "Các câu hỏi theo hướng dẫn của Hội Y học Thể thao Mỹ.",
     titleEn: "Check with a doctor first",
     bodyEn:
-      "Based on your answers to the health questions at the start, check with a doctor before training. " +
+      "Based on your answers to the health questions, check with a doctor before training. " +
       "You need a doctor's OK before training if you have symptoms like chest pain, unusual shortness of breath, dizziness or fainting, or heart, metabolic or kidney disease and don't train regularly yet. " +
       "People with a known condition who train regularly and have no symptoms train at a moderate level until a doctor clears harder training. " +
       "Once your doctor agrees, confirm it in the app to train normally. " +
@@ -954,7 +954,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Chỉ tiêu ăn được đặt để cân thay đổi từ từ, đủ chậm để bạn giữ được cơ. " +
       "Mục tiêu của bạn là {direction} khoảng {ratePct}% cân nặng mỗi tuần, tức khoảng {kgPerWeek} kg. " +
       "Muốn vậy, mỗi ngày bạn ăn {eat} lượng calo giữ cân khoảng {balance} kcal. " +
-      "Với mục tiêu Thể trạng đẹp, hoặc khi chọn giảm cân mà BMI dưới 20, chỉ tiêu bằng lượng calo giữ cân.",
+      "Với mục tiêu Thể trạng đẹp, khi chọn giảm cân mà BMI dưới 20, hoặc khi đang mang thai hay cho con bú, chỉ tiêu bằng lượng calo giữ cân.",
     detailVi:
       "Mỗi kg cân tăng hay giảm được tính khoảng 7.700 kcal. " +
       "Giảm 0,5–1% cân nặng mỗi tuần giúp người tập tạ giữ được cơ. " +
@@ -964,7 +964,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Your food target is set so your weight changes gradually, slowly enough to keep your muscle. " +
       "Your goal is to move your weight {direction} about {ratePct}% a week, roughly {kgPerWeek} kg. " +
       "To do that, you eat about {balance} kcal {eat} maintenance each day. " +
-      "With the Recomp goal, or when you choose to lose weight with a BMI under 20, the target equals maintenance.",
+      "With the Recomp goal, when you choose to lose weight with a BMI under 20, or while pregnant or breastfeeding, the target equals maintenance.",
     detailEn:
       "Each kg gained or lost counts as about 7,700 kcal. " +
       "Losing 0.5–1% of body weight a week helps lifters keep their muscle. " +
@@ -1072,25 +1072,25 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "safety.limits": {
     titleVi: "Giới hạn theo sức khỏe",
     bodyVi:
-      "Vì một số câu trả lời ở phần câu hỏi sức khỏe lúc đầu, Forge đặt giới hạn chặt hơn cho chỉ tiêu ăn. " +
+      "Vì một số câu trả lời ở phần câu hỏi sức khỏe, Forge đặt giới hạn chặt hơn cho chỉ tiêu ăn. Khi có gì thay đổi, trả lời lại ở Cài đặt › Sức khỏe. " +
       "Đang mang thai hoặc cho con bú: Forge không cho ăn ít hơn mức giữ cân. " +
       "Đang dùng insulin hoặc thuốc nhóm sulfonylurea: Forge giảm cân tối đa 0,25% cân nặng mỗi tuần. " +
       "Có bệnh thận: Forge giữ đạm tối đa 0,8 g mỗi kg cân nặng; nếu đang lọc máu, hãy theo mức đạm bác sĩ dặn. " +
       "Mức phù hợp do bác sĩ quyết định.",
     detailVi:
       "Hướng dẫn quốc tế về bệnh thận (2024) khuyên người lớn bệnh thận mạn giai đoạn 3–5 chưa lọc máu giữ khoảng 0,8 g đạm mỗi kg. " +
-      "Xác nhận “Bác sĩ đã đồng ý” lúc đầu chỉ dành cho tập luyện, không gỡ giới hạn khi dùng insulin hoặc sulfonylurea. " +
+      "Xác nhận “Bác sĩ đã đồng ý” chỉ dành cho tập luyện, không gỡ giới hạn khi dùng insulin hoặc sulfonylurea. " +
       "Forge hỗ trợ tập luyện và dinh dưỡng, không thay tư vấn y tế.",
     titleEn: "Health-based limits",
     bodyEn:
-      "Because of some of your answers to the health questions at the start, Forge sets tighter limits on your food target. " +
+      "Because of some of your answers to the health questions, Forge sets tighter limits on your food target. If something changes, answer them again in Settings › Health. " +
       "Pregnant or breastfeeding: Forge won't set you below maintenance. " +
       "On insulin or a sulfonylurea: Forge has you lose at most 0.25% of body weight a week. " +
       "Kidney disease: Forge keeps protein at most 0.8 g per kg of body weight; if you're on dialysis, follow the protein level your doctor gives you. " +
       "The right level is your doctor's call.",
     detailEn:
       "International kidney guidelines (2024) advise adults with stage 3–5 chronic kidney disease not on dialysis to keep to about 0.8 g of protein per kg. " +
-      "Confirming “My doctor cleared me” at the start only covers training; it doesn't lift the limits for insulin or sulfonylureas. " +
+      "Confirming “My doctor cleared me” only covers training; it doesn't lift the limits for insulin or sulfonylureas. " +
       "Forge supports training and nutrition; it doesn't replace medical advice.",
     sources: [
       KDIGO_2024,

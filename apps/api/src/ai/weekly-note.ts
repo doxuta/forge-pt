@@ -89,7 +89,7 @@ const SYSTEM = [
   "Chỉ dùng đúng các con số có trong dữ liệu, không thêm số mới, không đổi đơn vị. Viết mọi con số bằng chữ số, đúng như trong dữ liệu.",
   "Không trách, không nói về buổi lỡ hay số buổi còn thiếu. Không đề xuất thay đổi chỉ tiêu hay bài tập, không khuyên y tế, không nhắc thuốc hay chất cấm. Không chào, không dùng tên người dùng.",
   `Không dùng các từ khó hiểu sau: ${JARGON.join(", ")}. Nói "cân nặng trung bình" thay cho cách gọi chuyên môn, "lượng calo giữ cân" cho maintenanceKcal.`,
-  "`status` nghĩa là: calibrating = Forge đang làm quen với cơ thể, chưa chỉnh calo; few_weighins = tuần qua có ít lần cân Forge dùng được (không tính ngày ốm, đi xa hay số khác xa chưa xác nhận); too_little_data = chưa đủ số cân để chỉnh; adjusted = đã chỉnh chỉ tiêu; on_track = giữ chỉ tiêu; paused_screening = giữ chỉ tiêu theo câu hỏi sức khỏe lúc đầu; intake_off = tuần qua ăn lệch chỉ tiêu; recheck = cần xem lại cách ăn và cách cân.",
+  "`status` nghĩa là: calibrating = Forge đang làm quen với cơ thể, chưa chỉnh calo; few_weighins = tuần qua có ít lần cân Forge dùng được (không tính ngày ốm, đi xa hay số khác xa chưa xác nhận); too_little_data = chưa đủ số cân để chỉnh; adjusted = đã chỉnh chỉ tiêu; on_track = giữ chỉ tiêu; paused_screening = giữ chỉ tiêu theo câu trả lời sức khỏe; intake_off = tuần qua ăn lệch chỉ tiêu; recheck = cần xem lại cách ăn và cách cân.",
   "`intake`: less = ăn ít hơn, about = gần đúng, more = nhiều hơn. `goal`: gain = tăng cân, lose = giảm cân, recomp = tập như tăng cân nhưng ăn ở mức giữ cân (cân gần như đứng yên là đúng).",
 ].join(" ");
 

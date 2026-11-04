@@ -36,6 +36,7 @@ import {
   type ProgressView,
   projectionBand,
   type Reason,
+  ratePctInForce,
   readGirths,
   type SetLog,
   sessionMinutes,
@@ -324,9 +325,9 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
     ruleId: "progress.strength_range",
     params: { level: profile.level, range: `${formatNumberVi(lo)}–${formatNumberVi(hi)}%` },
   });
-  // The effective rate after the caps, the same number Today shows.
-  const ratePct = targets.reasons.find((r) => r.ruleId === "energy.rate")?.params?.ratePct;
-  if (ratePct !== undefined) {
+  // The effective rate after the caps, the same number Today shows: the plan the user is really on.
+  const ratePct = ratePctInForce(targets.reasons);
+  if (ratePct !== 0) {
     if (profile.goal === "gain")
       reasons.push({ ruleId: "progress.lean_gain_range", params: { rate: ratePct } });
     if (profile.goal === "lose")
@@ -361,7 +362,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
     weekCheck: check,
     verdict: bodyVerdict({
       goal: profile.goal,
-      ratePctPerWeek: profile.ratePctPerWeek,
+      ratePctPerWeek: ratePct,
       weightKg,
       heightCm: profile.heightCm,
       today: targets.day,
@@ -372,7 +373,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
     }),
     level: profile.level,
     goal: profile.goal,
-    ratePctPerWeek: profile.ratePctPerWeek,
+    ratePctPerWeek: ratePct,
     reasons,
   };
   return view;

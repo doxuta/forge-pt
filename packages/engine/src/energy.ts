@@ -115,6 +115,20 @@ export function bmi(weightKg: number, heightCm: number): number {
 }
 
 /**
+ * Whether a height and weight can be one person. Each field alone has its own range, but a slip
+ * pairs them badly: 100 cm for 170 reads as BMI 70 and halves the protein. "impossible" lies outside
+ * what a living adult reaches (refused); "unusual" is rare but real, so the forms ask once.
+ */
+export function bodyPlausibility(
+  weightKg: number,
+  heightCm: number,
+): "ok" | "unusual" | "impossible" {
+  const value = bmi(weightKg, heightCm);
+  if (value < 10 || value > 100) return "impossible";
+  return value < 15 || value > 50 ? "unusual" : "ok";
+}
+
+/**
  * BMI as shown: cut to 1 decimal, never rounded up, so every cut-off (all multiples of 0.1) gives
  * the same answer on the shown number as on the raw one: 19.99 shows 19.9, not "20.0" with a cut held.
  */
@@ -155,11 +169,13 @@ export function isLean(ctx: EnergyContext): boolean {
 
 /** Signed %BW per week after the safety caps. */
 export function effectiveRate(ctx: EnergyContext): number {
+  // Pregnancy or breastfeeding freezes the controller at maintenance, whatever the goal (Part 2 §2.4).
+  if (ctx.limits.noCalorieDeficit) return 0;
   if (ctx.goal === "gain") {
     const cap = ctx.level === "advanced" ? ENERGY.gainRateAdvancedPct : ENERGY.gainRateMaxPct;
     return Math.min(ctx.ratePctPerWeek, cap);
   }
-  if (ctx.goal !== "lose" || ctx.limits.noCalorieDeficit || loseAtLowBmi(ctx)) return 0;
+  if (ctx.goal !== "lose" || loseAtLowBmi(ctx)) return 0;
   const cap = Math.min(
     isLean(ctx) ? ENERGY.loseRateLeanPct : ENERGY.loseRateMaxPct,
     ctx.limits.deficitCapMild ? ENERGY.mildRatePct : Number.POSITIVE_INFINITY,

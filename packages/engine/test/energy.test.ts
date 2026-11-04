@@ -5,6 +5,7 @@ import {
   bmi,
   bmiBand,
   bmiShown,
+  bodyPlausibility,
   clampTarget,
   type EnergyContext,
   effectiveRate,
@@ -352,4 +353,23 @@ describe("stepsKcal", () => {
     expect(stepsKcal(6000, 55)).toBe(130);
     expect(stepsKcal(-5000, 55)).toBe(-100);
   });
+});
+
+it("holds every goal at maintenance while pregnant or breastfeeding", () => {
+  const limits = { ...NONE, noCalorieDeficit: true };
+  expect(effectiveRate({ ...A, goal: "gain", ratePctPerWeek: 0.5, limits })).toBe(0);
+  expect(effectiveRate({ ...A, goal: "lose", ratePctPerWeek: 0.5, limits })).toBe(0);
+});
+
+it("reads a height and weight together: refuses what no adult is, asks once about what is rare", () => {
+  expect(bodyPlausibility(70, 172)).toBe("ok");
+  // Refused: 250 cm/30 kg (BMI 4.8), 100 cm/250 kg (BMI 250), a 50 kg woman typing 250 for 150 cm.
+  expect(bodyPlausibility(30, 250)).toBe("impossible");
+  expect(bodyPlausibility(250, 100)).toBe("impossible");
+  expect(bodyPlausibility(50, 250)).toBe("impossible");
+  // Real class III obesity (BMI 77) and a very thin adult are asked about, never refused.
+  expect(bodyPlausibility(250, 180)).toBe("unusual");
+  expect(bodyPlausibility(40, 165)).toBe("unusual");
+  // The slip nothing else catches: 100 cm for 170.
+  expect(bodyPlausibility(70, 100)).toBe("unusual");
 });

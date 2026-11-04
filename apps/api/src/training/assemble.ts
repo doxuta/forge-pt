@@ -41,7 +41,7 @@ import {
   weekStartLocal,
   withoutTypos,
 } from "@forge/engine";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, min } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 
 const DAY_MS = 86_400_000;
@@ -489,9 +489,14 @@ export async function loadEngineInputs(
   } else {
     // Count from the week after the deload, as the stall window does: the deload week is not a
     // hard week, so every cycle gets DELOAD_EVERY_WEEKS hard weeks (audit CODE-7).
+    // The first program's start, not the active one's: new training days keep the fatigue so far.
+    const [firstProgram] = await db
+      .select({ startedAt: min(programs.startedAt) })
+      .from(programs)
+      .where(eq(programs.userId, userId));
     const since = latest([
       deloadOver,
-      program.startedAt,
+      firstProgram?.startedAt ?? program.startedAt,
       gap?.returnAt, // a long break counts as a deload
     ]);
     const weekAgo = now.getTime() - WEEK_MS;

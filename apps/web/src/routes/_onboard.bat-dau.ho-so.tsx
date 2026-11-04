@@ -1,4 +1,4 @@
-import { isPlausibleWeight, parseKg } from "@forge/engine";
+import { bodyPlausibility, isPlausibleWeight, parseKg } from "@forge/engine";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { List, ListInput } from "konsta/react";
 import { type FormEvent, useState } from "react";
@@ -9,6 +9,7 @@ import { t } from "../lib/i18n.ts";
 import {
   type BodyValue,
   HEIGHT_ERROR,
+  IMPOSSIBLE_BODY,
   JOB_OPTIONS,
   NECK_ERROR,
   parseCm,
@@ -16,6 +17,7 @@ import {
   readDraft,
   SEX_OPTIONS,
   saveDraft,
+  UNUSUAL_BODY,
   WAIST_ERROR,
   WEIGHT_ERROR,
 } from "../lib/onboarding.ts";
@@ -43,8 +45,18 @@ function BodyStep() {
   const waistCm = parseCm(text.waist, "waist");
   const neckCm = parseCm(text.neck, "neck");
   const neckOk = !text.neck.trim() || neckCm !== null; // optional
+  // The pair the user was last asked about: tapping on with the same numbers means they are right.
+  const [askedPair, setAskedPair] = useState<string | null>(null);
+  const pair = `${heightCm}/${weightKg}`;
+  const fit = heightCm !== null && weightKg !== null ? bodyPlausibility(weightKg, heightCm) : "ok";
   const body: BodyValue | null =
-    sex && job && heightCm !== null && weightKg !== null && waistCm !== null && neckOk
+    sex &&
+    job &&
+    heightCm !== null &&
+    weightKg !== null &&
+    waistCm !== null &&
+    neckOk &&
+    fit !== "impossible"
       ? { sex, heightCm, weightKg, waistCm, neckCm, jobActivity: job }
       : null;
 
@@ -54,6 +66,7 @@ function BodyStep() {
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (!body) return;
+    if (fit === "unusual" && askedPair !== pair) return setAskedPair(pair);
     saveDraft({ body });
     void navigate({ to: "/bat-dau/muc-tieu" });
   }
@@ -82,6 +95,11 @@ function BodyStep() {
           {input("waist", "Vòng eo (cm)", waistCm !== null, WAIST_ERROR)}
           {input("neck", "Vòng cổ (cm, không bắt buộc)", neckOk, NECK_ERROR)}
         </List>
+        {(fit === "impossible" || (fit === "unusual" && askedPair === pair)) && (
+          <p role="alert" className="px-[calc(var(--margin)+16px)] pt-2 t-foot text-destructive">
+            {t(fit === "impossible" ? IMPOSSIBLE_BODY : UNUSUAL_BODY)}
+          </p>
+        )}
         <Choice
           legend="Công việc hằng ngày"
           name="job"
