@@ -652,7 +652,8 @@ describe("PUT /api/intake", () => {
     // The hold names the off-target week, not "getting to know your body".
     expect(t.reasons).toContainEqual({
       ruleId: "checkin.calibrating",
-      params: { readyFrom: "2026-12-07", offWeek: "2026-11-16" },
+      // Its 3 settling days are left out too, while its water drains (cutter-steady).
+      params: { readyFrom: "2026-12-14", offWeek: "2026-11-16" },
     });
     expect(await held()).toBe("intake");
   });

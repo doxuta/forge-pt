@@ -356,35 +356,53 @@ it("D2: answering 'Nhiều hơn' every week holds the target and the learned mai
   );
   expect(rs[3]!.inputs).toMatchObject({ intake: "more" });
 });
-it("D3: one off-target week holds its Monday and restarts the window after it", () => {
+it("D3: one off-target week holds its Monday and restarts the window 3 settling days after it", () => {
   const rs = simulate(2500, M, { intake: { "2026-11-16": "more" } });
   expect(rows(rs)).toEqual([
     ["2026-11-09", "calibrating", 2360, 2801],
     ["2026-11-16", "calibrating", 2360, 2801],
     ["2026-11-23", "intake_off", 2360, 2801],
     ["2026-11-30", "calibrating", 2360, 2801],
-    ["2026-12-07", "adjusted", 2240, 2681],
-    ["2026-12-14", "adjusted", 2170, 2605],
-    ["2026-12-21", "adjusted", 2120, 2560],
-    ["2026-12-28", "adjusted", 2100, 2538],
-    ["2027-01-04", "adjusted", 2090, 2524],
-    ["2027-01-11", "on_track", 2090, 2516],
+    ["2026-12-07", "calibrating", 2360, 2801],
+    ["2026-12-14", "adjusted", 2240, 2681],
+    ["2026-12-21", "adjusted", 2170, 2605],
+    ["2026-12-28", "adjusted", 2130, 2560],
+    ["2027-01-04", "adjusted", 2100, 2538],
+    ["2027-01-11", "adjusted", 2090, 2524],
   ]);
-  expect(rs[4]!.inputs).toMatchObject({ readyFrom: "2026-12-07" });
-  expect(rs[5]!.inputs).toMatchObject({ windowStart: "2026-11-23" });
+  expect(rs[4]!.inputs).toMatchObject({ readyFrom: "2026-12-14" });
+  expect(rs[6]!.inputs).toMatchObject({ windowStart: "2026-11-26" });
+});
+// cutter-steady: a trip week answered "Nhiều hơn" left ~1.2 kg of water that drained over the next
+// days; a window starting the Monday after it read the drain as fat loss and raised the target.
+it("D3c: the water an off-target week leaves is not read as loss on the first check-in after it", () => {
+  const off = "2026-11-16";
+  // True maintenance equals the target in force, so the true weight is flat; +1.2 kg of bloat on
+  // the first day after the week drains 0.25 kg a day.
+  const bloat = (i: number) => {
+    const d = daysBetween(addDays(off, 7), addDays(DAY0, i));
+    return d >= 0 ? Math.max(0, 1.2 - 0.25 * d) : 0;
+  };
+  const noise = Array.from({ length: 80 }, (_, i) => bloat(i));
+  // E starts at the truth (A's formula, 2801): an unbiased slope holds, only water could raise it.
+  const rs = simulate(2801, M, { intake: { [off]: "more" }, noise });
+  const first = rs.slice(1).find((r) => !["calibrating", "intake_off"].includes(r.status))!;
+  expect(first.weekStart).toBe("2026-12-14");
+  expect(first.targetKcal).toBeLessThanOrEqual(first.prevTargetKcal!);
+  expect(first.inputs.windowStart).toBe("2026-11-26");
 });
 // gainer-undereats: an honest "Ít hơn" every week held each Monday (before the tap) as "getting to
 // know your body", with a new date every week. The hold names the off-target week instead.
 it("D3b: a calibrating hold set by an off-target answer names that week; one set by a gap does not", () => {
   const rs = simulate(2500, M, { intake: { "2026-11-16": "more" } });
   expect(rs[4]!.inputs).toEqual({
-    readyFrom: "2026-12-07",
+    readyFrom: "2026-12-14",
     offWeek: "2026-11-16",
     weightKg: rs[4]!.inputs.weightKg,
   });
   const v = targetsView({ records: rs.slice(0, 5), ctx: A, today: "2026-12-01" });
   expect(v.reasons.find((r) => r.ruleId === "checkin.calibrating")!.params).toEqual({
-    readyFrom: "2026-12-07",
+    readyFrom: "2026-12-14",
     offWeek: "2026-11-16",
   });
   // A 10-day gap after the off-target week moves the start later: the gap, not the answer, holds it.
@@ -610,13 +628,41 @@ it("W6: holds a week with only 3 weigh-ins, then adjusts", () => {
   expect(rs[4]).toMatchObject({ status: "few_weighins", targetKcal: 2240, inputs: { last7: 3 } });
   expect(rs[5]).toMatchObject({ status: "adjusted", targetKcal: 2170, maintenanceKcal: 2609 });
 });
-it("W7: 13 days of data is not enough", () => {
-  const rs = simulate(2500, M.slice(0, 3), { skip: ["2026-11-09"] });
+// cutter-steady: the window's first morning missed, 11-16 promised 11-23 and 11-23 then said too
+// little data. The hold counts from the first weigh-in that counts, and keeps its date.
+it("W7: 13 days of data is not enough, and the hold names the Monday the check-in runs", () => {
+  const rs = simulate(2500, M.slice(0, 4), { skip: ["2026-11-09"] });
+  expect(rs[2]).toMatchObject({ status: "calibrating", inputs: { readyFrom: "2026-11-30" } });
   expect(rs[3]).toMatchObject({
-    status: "too_little_data",
+    status: "calibrating",
     targetKcal: 2360,
-    inputs: { points: 13, spanDays: 13 },
+    inputs: { readyFrom: "2026-11-30" },
   });
+  expect(rs[4]).toMatchObject({
+    status: "adjusted",
+    inputs: { windowStart: "2026-11-10", spanDays: 20 },
+  });
+  // Weigh-ins that stop early still fall short on the span itself.
+  const stop = simulate(2500, M.slice(0, 3), {
+    skip: Array.from({ length: 3 }, (_, i) => addDays("2026-11-20", i)),
+  });
+  expect(stop[3]).toMatchObject({ status: "too_little_data", inputs: { spanDays: 11 } });
+});
+// cutter-woman, older-pain: back from Tết days after the window's start, 15/02 promised 22/02.
+it("W7b: after an off-target week, a first weigh-in five days late moves the promised Monday", () => {
+  const off = "2026-11-16";
+  const late = Array.from({ length: 5 }, (_, i) => addDays(off, 10 + i)); // 11-26 … 11-30
+  const rs = simulate(2500, M, { intake: { [off]: "more" }, skip: late });
+  // Holds made once the first weigh-in was in (12-01): before it, today was still possible.
+  const holds = rs
+    .slice(1)
+    .filter(
+      (r) => r.status === "calibrating" && r.inputs.offWeek === off && r.weekStart > late.at(-1)!,
+    );
+  const ran = rs.slice(1).find((r) => r.weekStart > "2026-11-23" && r.status !== "calibrating")!;
+  expect(holds.length).toBeGreaterThan(0);
+  for (const h of holds) expect(h.inputs.readyFrom).toBe(ran.weekStart);
+  expect(ran).toMatchObject({ weekStart: "2026-12-21", status: "adjusted" });
 });
 it("W8: a 10-day gap restarts the window", () => {
   const rs = simulate(2500, M.slice(0, 7), {

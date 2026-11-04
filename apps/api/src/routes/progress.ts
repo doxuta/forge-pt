@@ -390,7 +390,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
       weightKg,
       heightCm: profile.heightCm,
       today: targets.day,
-      trend: series,
+      weighIns: weighs,
       girths: readGirths(await seriesOf(db, userId)),
       lifts,
       since: switchedOn,

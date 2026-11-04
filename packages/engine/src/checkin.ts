@@ -145,6 +145,27 @@ export function huberSlope(points: Array<{ t: number; y: number }>): number {
   return b;
 }
 
+/**
+ * The weigh-ins a weight slope reads: the accepted ones from `from` to before `to`, from the last
+ * gap over CHECKIN.gapDays or confirmed jump on, so the slope never reads either as weeks of loss
+ * or gain. The check-in and the verdict both read through it, so they never disagree on the weight.
+ */
+export function slopePoints(weighIns: readonly WeighIn[], from: string, to: string): WeighIn[] {
+  const pts = accepted(weighIns).filter((p) => p.day >= from && p.day < to);
+  let start = from;
+  let p: WeighIn | undefined;
+  for (const q of pts) {
+    if ((p && daysBetween(p.day, q.day) > CHECKIN.gapDays) || q.status === "confirmed")
+      start = q.day;
+    p = q;
+  }
+  return pts.filter((x) => x.day >= start);
+}
+
+/** Huber slope of slopePoints, kg/day. */
+export const slopeKgPerDay = (pts: readonly WeighIn[]): number =>
+  huberSlope(pts.map((p) => ({ t: daysBetween(pts[0]?.day ?? p.day, p.day), y: p.kg })));
+
 /** Target of the newest live row in force on `day`. */
 export function targetAt(records: readonly TargetRecord[], day: string): number | null {
   return live(records).findLast((r) => r.effectiveFrom <= day)?.targetKcal ?? null;
@@ -320,25 +341,27 @@ export function evaluateWeek(x: {
     .map(([w]) => w)
     .sort()
     .at(-1);
-  // The user's own off-target answer, not the calendar, set the start: the hold line says so.
-  const offStart = offWeek && addDays(offWeek, 7) > base ? addDays(offWeek, 7) : undefined;
-  let start = offStart ?? base;
+  // An off-target week leaves water, salt and glycogen that drain over the next days (cutter-steady:
+  // a trip week's +1.2 kg read as fat loss raised the target), so the window also skips the
+  // settling days after it. The user's own answer, not the calendar, set the start: the hold line
+  // says so.
+  const offEnd = offWeek && addDays(offWeek, 7 + CHECKIN.settleDays);
+  const offStart = offEnd && offEnd > base ? offEnd : undefined;
+  const bound = offStart ?? base;
   const all = accepted(x.weighIns);
-  let pts = all.filter((p) => p.day >= start && p.day < m);
-  let p: WeighIn | undefined;
-  for (const q of pts) {
-    // A gap restarts the window, and so does a jump the user confirmed: the slope never reads it
-    // as weeks of loss or gain.
-    if ((p && daysBetween(p.day, q.day) > CHECKIN.gapDays) || q.status === "confirmed")
-      start = q.day;
-    p = q;
-  }
-  pts = pts.filter((p) => p.day >= start);
+  const pts = slopePoints(all, bound, m);
+  // The window starts at its first weigh-in that counts: a morning missed at the boundary (a trip,
+  // Tết) moves the earliest Monday the 14-day span can be reached, and the hold says that Monday.
+  const start = pts[0]?.day ?? bound;
+  const restarted = all.some((p) => p.day >= bound && p.day < start);
 
   if (start > addDays(m, -CHECKIN.minSpanDays))
     return hold("calibrating", {
-      readyFrom: mondayOnOrAfter(addDays(start, CHECKIN.minSpanDays)),
-      ...(offWeek && start === offStart ? { offWeek } : {}),
+      // No weigh-in yet: the first can come today at the earliest.
+      readyFrom: mondayOnOrAfter(
+        addDays(pts[0]?.day ?? ([bound, m].sort().at(-1) as string), CHECKIN.minSpanDays),
+      ),
+      ...(offWeek && bound === offStart && !restarted ? { offWeek } : {}),
     });
   const last7 = all.filter((p) => p.day >= lastWeek && p.day < m).length;
   if (last7 < CHECKIN.minLast7) return hold("few_weighins", { last7 });
@@ -348,7 +371,7 @@ export function evaluateWeek(x: {
   if (!first || !lastPt || pts.length < CHECKIN.minPoints || spanDays < CHECKIN.minSpanDays)
     return hold("too_little_data", { points: pts.length, spanDays });
 
-  const s = huberSlope(pts.map((p) => ({ t: daysBetween(start, p.day), y: p.kg }))); // kg/day
+  const s = slopeKgPerDay(pts);
   // Intake on day d moves the weight from d to d + 1.
   let sum = 0;
   const days = daysBetween(first.day, lastPt.day);

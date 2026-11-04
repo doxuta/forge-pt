@@ -1,8 +1,9 @@
+import { slopeKgPerDay, slopePoints } from "./checkin.ts";
 import { ENERGY } from "./constants.ts";
 import type { Goal } from "./domain.ts";
 import type { GirthReading, Site } from "./girth.ts";
 import { addDays, daysBetween } from "./time.ts";
-import type { TrendPoint } from "./weight.ts";
+import type { WeighIn } from "./weight.ts";
 
 /**
  * "Lên cơ hay lên mỡ": the last four weeks of weight, waist, limb girths and strength read
@@ -27,8 +28,9 @@ export type VerdictKind =
 export interface BodyVerdict {
   kind: VerdictKind;
   /**
-   * Average weight now minus four weeks ago, kg; null under 3 weeks of weigh-ins since the last
-   * confirmed jump, gap or goal switch.
+   * The weight's change over the last four weeks, kg: the check-in's slope through the weigh-ins
+   * times the days they cover; null under 3 weeks of weigh-ins since the last confirmed jump, gap
+   * or goal switch.
    */
   weightChange: number | null;
   /** The change the goal's rate expects over the same span, kg (0 for recomp). */
@@ -55,24 +57,20 @@ const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
 /**
- * Trend kg now minus the trend nearest four weeks back (3–5 weeks, after any restart, gap or goal
- * switch), with the days between them; null when the weigh-ins do not reach three weeks back.
+ * The calorie check-in's estimator over the four weeks up to today (its 28-day window plus today; after any restart, gap or
+ * goal switch): its Huber slope through the weigh-ins times the days they cover. One estimator, so
+ * Tiến độ never says "not gaining" of a weight the check-in reads as rising (gainer-undereats: the
+ * smoothed average, still carrying older high readings, gave +0.2 kg where the slope read +0.7).
+ * Null when the weigh-ins do not reach three weeks back.
  */
-function weightChange(trend: readonly TrendPoint[], today: string, since: string) {
-  const last = trend.at(-1);
-  if (!last) return null;
-  const restart = trend.findLast((p) => p.restart || p.gap)?.day ?? "";
-  const from = restart > since ? restart : since;
-  const target = addDays(today, -SPAN_DAYS);
-  let start: TrendPoint | null = null;
-  for (const p of trend) {
-    if (p.day < from || p.day > addDays(today, -MIN_DAYS) || p.day < addDays(today, -SPAN_DAYS - 7))
-      continue;
-    if (!start || Math.abs(daysBetween(p.day, target)) < Math.abs(daysBetween(start.day, target)))
-      start = p;
-  }
-  if (!start) return null;
-  return { kg: round1(last.kg - start.kg), days: daysBetween(start.day, last.day) };
+function weightChange(weighIns: readonly WeighIn[], today: string, since: string) {
+  const back = addDays(today, -SPAN_DAYS);
+  const pts = slopePoints(weighIns, since > back ? since : back, addDays(today, 1));
+  const first = pts[0];
+  const last = pts.at(-1);
+  if (!first || !last || pts.length < 3 || first.day > addDays(today, -MIN_DAYS)) return null;
+  const days = daysBetween(first.day, last.day);
+  return { kg: round1(slopeKgPerDay(pts) * days), days };
 }
 
 /**
@@ -108,7 +106,8 @@ export function bodyVerdict(x: {
   /** With the newest waist, the fat level: waist / height from ENERGY.leanWhtr is above healthy. */
   heightCm: number | null;
   today: string;
-  trend: readonly TrendPoint[];
+  /** Every weigh-in, any status: the verdict reads the accepted ones, as the check-in does. */
+  weighIns: readonly WeighIn[];
   girths: readonly GirthReading[];
   lifts: ReadonlyArray<{
     nameVi: string;
@@ -118,7 +117,7 @@ export function bodyVerdict(x: {
   since?: string | null;
 }): BodyVerdict {
   const since = x.since ?? "";
-  const w = weightChange(x.trend, x.today, since);
+  const w = weightChange(x.weighIns, x.today, since);
   const dw = w?.kg ?? null;
   const weeks = (w?.days ?? SPAN_DAYS) / 7;
   const sign = x.goal === "lose" ? -1 : x.goal === "gain" ? 1 : 0;

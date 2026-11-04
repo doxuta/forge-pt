@@ -1159,7 +1159,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Forge đang làm quen với cơ thể bạn",
     bodyVi:
       "Forge chưa chỉnh chỉ tiêu, vì chưa đủ số cân để biết cơ thể bạn cần bao nhiêu calo. " +
-      "Bạn báo tuần từ thứ Hai {offWeek} ăn lệch chỉ tiêu, nên Forge chỉ tính các lần cân từ sau tuần đó. " +
+      "Bạn báo tuần từ thứ Hai {offWeek} ăn lệch chỉ tiêu, nên Forge không tính các lần cân của tuần đó và 3 ngày sau đó, khi cơ thể còn đang xả phần nước giữ lại. " +
       "Forge bắt đầu chỉnh sớm nhất từ thứ Hai {readyFrom}. " +
       "7 ngày qua bạn cân {last7} lần; Forge cần ít nhất 4. " +
       "Forge đang có {points} lần cân để tính; cần ít nhất 8. " +
@@ -1171,7 +1171,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleEn: "Forge is getting to know your body",
     bodyEn:
       "Forge hasn't adjusted your target yet, because it doesn't have enough weigh-ins to know how many calories your body needs. " +
-      "You said you ate off target in the week from Monday, {offWeek}, so Forge only counts weigh-ins from after that week. " +
+      "You said you ate off target in the week from Monday, {offWeek}, so Forge leaves out that week's weigh-ins and the 3 days after it, while your body sheds the extra water. " +
       "Forge starts adjusting from Monday, {readyFrom} at the earliest. " +
       "Weigh-ins in the last 7 days: {last7}; Forge needs at least 4. " +
       "Weigh-ins Forge can use: {points}; it needs at least 8. " +
