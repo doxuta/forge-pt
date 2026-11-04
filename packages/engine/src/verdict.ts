@@ -1,4 +1,4 @@
-import { slopeKgPerDay, slopePoints } from "./checkin.ts";
+import { slopePoints } from "./checkin.ts";
 import { CHECKIN, ENERGY } from "./constants.ts";
 import type { Goal } from "./domain.ts";
 import type { GirthReading, Site } from "./girth.ts";
@@ -28,9 +28,9 @@ export type VerdictKind =
 export interface BodyVerdict {
   kind: VerdictKind;
   /**
-   * The weight's change over the last four weeks, kg: the check-in's slope through the weigh-ins
-   * times the days they cover; null under 3 weeks of weigh-ins since the last confirmed jump, gap
-   * or goal switch's settling week, which also means the newest is at most a week old.
+   * The weight now against four weeks ago, kg: the median weigh-in of the latest weeks minus that of
+   * the same weeks four weeks back; null under 3 weeks of weigh-ins since the last confirmed jump,
+   * gap or goal switch's settling week, or with the newest over a week old.
    */
   weightChange: number | null;
   /** The change the goal's rate expects over the same span, kg (0 for recomp). */
@@ -52,30 +52,41 @@ export const LIFT_UP = 0.025;
 export const LIFT_DOWN = 0.05;
 const SPAN_DAYS = 28;
 const MIN_DAYS = 21;
+const MIN_BUCKET_DAYS = 7;
+const MAX_BUCKET_DAYS = 21;
 
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const round1 = (x: number) => Math.round(x * 10) / 10;
+const median = (pts: readonly WeighIn[]) => {
+  const kg = pts.map((p) => p.kg).sort((a, b) => a - b);
+  return mean(kg.slice((kg.length - 1) >> 1, (kg.length >> 1) + 1));
+};
 
 /**
- * The calorie check-in's estimator over the four weeks up to today (its 28-day window plus today; after any restart, gap or
- * goal switch): its Huber slope through the weigh-ins times the days they cover. One estimator, so
- * Tiến độ never says "not gaining" of a weight the check-in reads as rising (gainer-undereats: the
- * smoothed average, still carrying older high readings, gave +0.2 kg where the slope read +0.7).
- * A switch's first days are water and glycogen, so it starts after them, as the check-in does
- * (goal-switch: a refill read as twice the plan on the morning the check-in raised the target).
- * Null when the weigh-ins cover under three weeks. In a 28-day window that also rules out a newest
- * weigh-in over CHECKIN.gapDays old (inconsistent: "losing fat" read off 12 days, 11 days stale).
+ * The median weigh-in of the last 3 weeks minus that of the same 3 weeks 28 days earlier, with the
+ * days between them; with under 7 weeks of weigh-ins (after a restart, gap or goal switch) the
+ * weeks shrink, 1 at the least, and under 5 they only sit as far apart as the weigh-ins reach.
+ * Same-phase weeks, so a 28-day water wave cancels: a line through 21-28 days moved 1.7 kg in a week
+ * with the cycle's phase (cutter-woman). Three weeks and a median, so one high week at either end
+ * stays water: the smoothed average gave +0.2 kg where the weight rose 0.7 (gainer-undereats).
+ * A switch's first days are water and glycogen, so it starts after them, as the check-in does. Null
+ * unless the weigh-ins cover three weeks and the newest is at most a week old (inconsistent: "losing
+ * fat" read off 12 days, 11 days stale).
  */
 function weightChange(weighIns: readonly WeighIn[], today: string, since: string) {
-  const back = addDays(today, -SPAN_DAYS);
+  const back = addDays(today, -SPAN_DAYS - MAX_BUCKET_DAYS);
   const settled = since && addDays(since, CHECKIN.transitionDays);
   const pts = slopePoints(weighIns, settled > back ? settled : back, addDays(today, 1));
   const first = pts[0];
   const last = pts.at(-1);
-  if (!first || !last || pts.length < 3) return null;
-  const days = daysBetween(first.day, last.day);
-  if (days < MIN_DAYS) return null;
-  return { kg: round1(slopeKgPerDay(pts) * days), days };
+  if (!first || !last || pts.length < 3 || last.day < addDays(today, -CHECKIN.gapDays)) return null;
+  const covered = daysBetween(first.day, last.day);
+  if (covered < MIN_DAYS) return null;
+  const bucket = Math.max(MIN_BUCKET_DAYS, Math.min(MAX_BUCKET_DAYS, covered - SPAN_DAYS + 1));
+  const old = pts.filter((p) => p.day < addDays(first.day, bucket));
+  const now = pts.filter((p) => p.day > addDays(last.day, -bucket));
+  const dayOf = (xs: WeighIn[]) => mean(xs.map((p) => daysBetween(first.day, p.day)));
+  return { kg: round1(median(now) - median(old)), days: dayOf(now) - dayOf(old) };
 }
 
 /**

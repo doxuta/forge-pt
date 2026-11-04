@@ -148,7 +148,7 @@ export function huberSlope(points: Array<{ t: number; y: number }>): number {
 /**
  * The weigh-ins a weight slope reads: the accepted ones from `from` to before `to`, from the last
  * gap over CHECKIN.gapDays or confirmed jump on, so the slope never reads either as weeks of loss
- * or gain. The check-in and the verdict both read through it, so they never disagree on the weight.
+ * or gain. The check-in and the verdict both read through it, so they count the same weigh-ins.
  */
 export function slopePoints(weighIns: readonly WeighIn[], from: string, to: string): WeighIn[] {
   const pts = accepted(weighIns).filter((p) => p.day >= from && p.day < to);
@@ -163,7 +163,7 @@ export function slopePoints(weighIns: readonly WeighIn[], from: string, to: stri
 }
 
 /** Huber slope of slopePoints, kg/day. */
-export const slopeKgPerDay = (pts: readonly WeighIn[]): number =>
+const slopeKgPerDay = (pts: readonly WeighIn[]): number =>
   huberSlope(pts.map((p) => ({ t: daysBetween(pts[0]?.day ?? p.day, p.day), y: p.kg })));
 
 /** Target of the newest live row in force on `day`. */

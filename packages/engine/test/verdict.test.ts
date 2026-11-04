@@ -297,8 +297,8 @@ describe("after a goal switch", () => {
     const since = (days: number) =>
       bodyVerdict({ ...gain, weighIns: cut, girths: [], lifts: [], since: addDays(TODAY, -days) });
     expect(since(27)).toMatchObject({ kind: "unclear", weightChange: null });
-    // Day 28: the change since the settling week only.
-    expect(since(28).weightChange).toBe(-1.2);
+    // Day 28: the change since the settling week only, first week against last.
+    expect(since(28).weightChange).toBe(-0.9);
   });
 
   // goal-switch W10: tissue +0.4 kg, water +1.1 kg. The verdict said +1.3 kg against +0.7 the same
@@ -315,7 +315,7 @@ describe("after a goal switch", () => {
       lifts: [],
       since: addDays(TODAY, -28),
     });
-    expect(v.weightChange).toBe(0.3);
+    expect(v.weightChange).toBe(0.2);
     expect(v.kind).toBe("gain_unknown");
   });
 
@@ -398,7 +398,7 @@ describe("reads no change from old or short weigh-ins", () => {
   it("reads three weeks of weigh-ins until the newest is over a week old", () => {
     const steady = trend(-0.4);
     const stopped = steady.filter((w) => w.day <= addDays(TODAY, -7));
-    expect(read(stopped, TODAY).weightChange).toBe(-1.2);
+    expect(read(stopped, TODAY).weightChange).toBe(-1.3);
     const longer = steady.filter((w) => w.day <= addDays(TODAY, -8));
     expect(read(longer, TODAY)).toMatchObject({ kind: "unclear", weightChange: null });
   });
@@ -412,7 +412,7 @@ describe("reads no change from old or short weigh-ins", () => {
 
 // gainer-undereats W10: Calo tuần này read the weight rising 0.18 kg/week while Tiến độ, from the
 // smoothed average still carrying a week of high readings before the window, said "Cân chưa lên".
-it("reads the same slope through the same weigh-ins as the calorie check-in", () => {
+it("reads a weight the calorie check-in reads as rising as rising, despite one high week", () => {
   const m = "2027-01-04";
   const ctx: EnergyContext = {
     sex: "female",
@@ -448,6 +448,38 @@ it("reads the same slope through the same weigh-ins as the calorie check-in", ()
   const weekly = Number(row.inputs.slopeKgPerWeek);
   const v = bodyVerdict({ ...gain, ...ctx, today: m, weighIns, girths: [], lifts: [] });
   expect(weekly).toBeGreaterThan(0);
-  expect(v.weightChange).toBeCloseTo((weekly * (Number(row.inputs.spanDays) - 1)) / 7, 1);
+  expect(v.weightChange).toBe(0.4);
   expect(v.kind).not.toBe("not_gaining");
+});
+
+// cutter-woman: on pace at 0.45 kg/week, a line through 28 days read "Cân mới giảm một chút." one
+// week in three or four, and its figure moved 1.7 kg in a week. Same-phase weeks cancel the wave.
+it("never reads a steady cut through a 28-day water wave as behind plan, at any cycle phase", () => {
+  const water = (cycleDay: number) =>
+    cycleDay >= 21 ? 0.15 * (cycleDay - 20) : ([0.8, 0.5, 0.2][cycleDay] ?? 0);
+  const lose = { ...gain, goal: "lose" as const, ratePctPerWeek: 1, weightKg: 60 };
+  for (let phase = 0; phase < 28; phase++) {
+    const all = Array.from(
+      { length: 140 },
+      (_, i): WeighIn => ({
+        day: addDays("2026-11-02", i),
+        kg: 63 - (0.45 * i) / 7 + water((i + phase) % 28),
+        status: "ok",
+      }),
+    );
+    let prev: number | null = null;
+    // From 5 weeks on: 34 days hold two same-phase weeks.
+    for (let i = 34; i < all.length; i += 7) {
+      const v = bodyVerdict({
+        ...lose,
+        today: all[i]!.day,
+        weighIns: all.slice(0, i + 1),
+        girths: [],
+        lifts: [],
+      });
+      expect(v.kind, `phase ${phase} day ${i}`).toBe("fat_loss");
+      if (prev !== null) expect(Math.abs(v.weightChange! - prev)).toBeLessThan(0.5);
+      prev = v.weightChange;
+    }
+  }
 });
