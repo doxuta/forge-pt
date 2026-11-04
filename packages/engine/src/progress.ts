@@ -216,7 +216,8 @@ export interface WeekCheck {
   steps: { avg: number | null; prevAvg: number | null; diffKcal: number | null };
   foodDaysLogged: number;
   kcal: { mark: CheckMark; avg: number | null; target: number | null };
-  protein: { mark: CheckMark; avg: number | null; target: number | null };
+  /** ceiling: the target is a health limit not to pass (kidney disease), never one to reach. */
+  protein: { mark: CheckMark; avg: number | null; target: number | null; ceiling?: true };
   /**
    * planned: the plan's sessions in the 7 days. daysInPlan: only in the plan's first week, the
    * days of the 7 since it started; planned is then the paced share (expectedOn), not the week's.
@@ -255,6 +256,7 @@ export function weekCheck(x: {
   daysInPlan?: number;
   flaggedDays?: number;
   beforeProgram?: number;
+  proteinCeiling?: boolean;
   steps?: { avg: number | null; prevAvg: number | null };
   weightKg?: number;
   checkinStatus?: CheckinStatus;
@@ -301,11 +303,16 @@ export function weekCheck(x: {
       mark:
         protein === null || proteinTarget === null
           ? "unknown"
-          : protein < proteinTarget * PROTEIN_OK
-            ? "low"
-            : "ok",
+          : x.proteinCeiling
+            ? protein > proteinTarget
+              ? "high"
+              : "ok"
+            : protein < proteinTarget * PROTEIN_OK
+              ? "low"
+              : "ok",
       avg: protein,
       target: proteinTarget,
+      ...(x.proteinCeiling && { ceiling: true as const }),
     },
     sessions: {
       mark: young

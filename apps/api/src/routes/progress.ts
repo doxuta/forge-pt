@@ -34,6 +34,7 @@ import {
   latestWaist,
   localDate,
   localMidnight,
+  MACROS,
   measureDue,
   type ProgramSpan,
   type ProgressLift,
@@ -328,6 +329,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
     sessionsDone: done.length,
     flaggedDays: flagged.size,
     beforeProgram: firstDay === undefined ? 7 - flagged.size : 0,
+    proteinCeiling: targets.macros.proteinGPerKg === MACROS.proteinGPerKg.kidney,
     steps: {
       avg: stepsIn(addDays(targets.day, -6), targets.day),
       prevAvg: stepsIn(addDays(targets.day, -13), addDays(targets.day, -7)),

@@ -152,6 +152,10 @@ export default {
     "Average {avg} / {target} kcal a day ({n}/7 days logged): {mark}.",
   "Chưa đủ ngày ghi món để biết.": "Not enough days logged to tell.",
   "Trung bình {avg} / {target} g mỗi ngày: {mark}.": "Average {avg} / {target} g a day: {mark}.",
+  "Trung bình {avg} g mỗi ngày, tối đa {target} g: trong mức.":
+    "Average {avg} g a day, limit {target} g: within it.",
+  "Trung bình {avg} g mỗi ngày, tối đa {target} g: vượt mức.":
+    "Average {avg} g a day, limit {target} g: over it.",
   "Đã tập {done} buổi, kế hoạch {planned} buổi: {mark}.":
     "Workouts: {done} done, {planned} planned: {mark}.",
   "Đã tập {done} buổi, kế hoạch {planned} buổi. Có {n} ngày khác thường nên không tính là thiếu.":
@@ -228,6 +232,8 @@ export default {
     "Slow your gain to 0.25% a week to add less fat.",
   "Đã tăng cân ở mức chậm nhất mà vẫn lên mỡ: thử chọn “{goal}” (ăn mức giữ cân, tập như khi tăng cân).":
     "Already gaining at the slowest rate and still adding fat: try “{goal}” (eat at maintenance, train as if gaining).",
+  "Tiếp tục tập đều và giảm cân chậm lại để giữ cơ.":
+    "Keep training regularly and lose weight more slowly to keep your muscle.",
   "Ăn đủ đạm mỗi ngày và giảm cân chậm lại để giữ cơ.":
     "Get enough protein every day and lose weight more slowly to keep your muscle.",
   "Tập đủ buổi: tuần qua mới tập {done}/{planned} buổi.":

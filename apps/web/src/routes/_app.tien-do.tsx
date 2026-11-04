@@ -1333,11 +1333,21 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
           text={
             protein.avg === null || protein.target === null
               ? t("Chưa đủ ngày ghi món để biết.")
-              : t("Trung bình {avg} / {target} g mỗi ngày: {mark}.", {
-                  avg: shown(numberVi(protein.avg), hidden),
-                  target: shown(numberVi(protein.target), hidden),
-                  mark: word(protein.mark === "ok" ? "ok" : "low"),
-                })
+              : protein.ceiling
+                ? t(
+                    protein.mark === "high"
+                      ? "Trung bình {avg} g mỗi ngày, tối đa {target} g: vượt mức."
+                      : "Trung bình {avg} g mỗi ngày, tối đa {target} g: trong mức.",
+                    {
+                      avg: shown(numberVi(protein.avg), hidden),
+                      target: shown(numberVi(protein.target), hidden),
+                    },
+                  )
+                : t("Trung bình {avg} / {target} g mỗi ngày: {mark}.", {
+                    avg: shown(numberVi(protein.avg), hidden),
+                    target: shown(numberVi(protein.target), hidden),
+                    mark: word(protein.mark === "ok" ? "ok" : "low"),
+                  })
           }
         />
         <CheckRow

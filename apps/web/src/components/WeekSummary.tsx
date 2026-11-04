@@ -105,8 +105,12 @@ export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
         };
   if (v.kind === "muscle_risk")
     return {
-      text: t("Ăn đủ đạm mỗi ngày và giảm cân chậm lại để giữ cơ."),
-      metric: "protein",
+      ...(c.protein.ceiling
+        ? { text: t("Tiếp tục tập đều và giảm cân chậm lại để giữ cơ."), metric: "weight" as const }
+        : {
+            text: t("Ăn đủ đạm mỗi ngày và giảm cân chậm lại để giữ cơ."),
+            metric: "protein" as const,
+          }),
       ...goals,
     };
   if (c.sessions.mark === "low")

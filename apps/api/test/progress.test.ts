@@ -481,6 +481,48 @@ describe("GET /api/progress", () => {
     });
   });
 
+  it("reads the kidney limit into the week's protein: a ceiling, never low", async () => {
+    const env = await setupApp(new Date("2026-11-02T12:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    const answers = {
+      age: 30,
+      exercisesRegularly: true,
+      knownDisease: false,
+      symptoms: false,
+      pregnantOrBreastfeeding: false,
+      insulinOrSulfonylurea: false,
+      kidneyDisease: true,
+    };
+    const screened = await u.post("/api/screening", { answers, attestedClearance: false });
+    expect(screened.status).toBeLessThan(300);
+    await u.put("/api/profile", USER_A);
+    await progress(u);
+    for (let i = 0; i < 4; i++) {
+      env.clock.now = new Date(`${addDays("2026-11-02", i)}T12:00:00Z`);
+      const ops = [
+        {
+          op: "food.log",
+          id: crypto.randomUUID(),
+          loggedAt: env.clock.now.toISOString(),
+          day: addDays("2026-11-02", i),
+          foodId: null,
+          name: "Cơm nhà",
+          size: null,
+          quantity: 1,
+          kcal: 1800,
+          proteinG: 20,
+        },
+      ];
+      expect((await u.post("/api/sync", { ops })).status).toBe(200);
+    }
+    env.clock.now = new Date("2026-11-06T12:00:00Z");
+    expect((await progress(u)).weekCheck.protein).toMatchObject({
+      mark: "ok",
+      avg: 20,
+      ceiling: true,
+    });
+  });
+
   it("adds a logged sport's kcal to its own day's target only", async () => {
     const env = await setupApp(new Date("2026-11-03T14:00:00Z")); // Tue 21:00 +07
     const u = await authed(env.app, env.db, env.clock);

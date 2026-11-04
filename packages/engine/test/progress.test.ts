@@ -125,6 +125,41 @@ describe("projectionBand", () => {
   });
 });
 
+describe("weekCheck protein", () => {
+  const days = (proteinG: number) =>
+    Array.from({ length: 4 }, (_, i) => ({
+      day: `2026-11-0${i + 1}`,
+      kcal: 2000,
+      proteinG,
+      targetKcal: 2000,
+      targetProteinG: 50,
+      approx: false,
+    }));
+  const protein = (g: number, proteinCeiling?: boolean) =>
+    weekCheck({ days: days(g), nights: [], sessionsDone: 3, daysPerWeek: 4, proteinCeiling })
+      .protein;
+
+  it("reads a target to reach as low under 90 %", () => {
+    expect(protein(30)).toEqual({ mark: "low", avg: 30, target: 50 });
+    expect(protein(60).mark).toBe("ok");
+  });
+
+  it("never reads under a ceiling as low: a kidney limit is no goal to reach", () => {
+    expect(protein(30, true)).toEqual({ mark: "ok", avg: 30, target: 50, ceiling: true });
+    expect(protein(50, true).mark).toBe("ok");
+    expect(protein(60, true).mark).toBe("high");
+    expect(
+      weekCheck({ days: [], nights: [], sessionsDone: 0, daysPerWeek: 4, proteinCeiling: true })
+        .protein,
+    ).toEqual({
+      mark: "unknown",
+      avg: null,
+      target: null,
+      ceiling: true,
+    });
+  });
+});
+
 describe("weekCheck sessions", () => {
   const sessions = (sessionsDone: number, daysInPlan?: number, flaggedDays = 0) =>
     weekCheck({ days: [], nights: [], sessionsDone, daysPerWeek: 4, daysInPlan, flaggedDays })

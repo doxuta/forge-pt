@@ -1,6 +1,7 @@
 import { exerciseById, explain, explainTopic } from "@forge/content";
 import {
   addDays,
+  type BodyVerdict,
   type CheckinStatus,
   ddmm,
   localDate,
@@ -1000,6 +1001,41 @@ it("judges a new plan's first days by its own pace, never the days before it", a
   const day6 = await screen.findByRole("region", { name: "Tuần qua" });
   expect(
     within(day6).getByText("Kế hoạch mới bắt đầu 5 ngày: đã tập 2 buổi, cần 2 buổi: đủ."),
+  ).toBeInTheDocument();
+});
+
+it("never tells a user under a protein ceiling to eat more of it", async () => {
+  const cut: BodyVerdict = {
+    kind: "fat_loss",
+    weightChange: -1.2,
+    expectedChange: -1.6,
+    waistChange: -1,
+    sitesUp: [],
+    liftsUp: [],
+    liftsDown: [],
+  };
+  const check = (protein: WeekCheck["protein"]): WeekCheck => ({ ...EMPTY.weekCheck, protein });
+  const under = check({ mark: "ok", avg: 30, target: 50, ceiling: true });
+  expect(nextAction(cut, under, 0.5).text).not.toMatch(/đạm/);
+  const risk: BodyVerdict = { ...cut, kind: "muscle_risk", liftsDown: ["Đẩy ngực"] };
+  expect(nextAction(risk, check({ mark: "low", avg: 30, target: 50 }), 0.5).text).toMatch(/đạm/);
+  const held = nextAction(risk, under, 0.5);
+  expect(held.text).not.toMatch(/đạm/);
+  expect(held.text).toContain("giảm cân chậm lại");
+
+  const row = async (protein: WeekCheck["protein"]) => {
+    openProgress({ ...EMPTY, weekCheck: check(protein) });
+    return screen.findByRole("region", { name: "Tuần qua" });
+  };
+  const week = await row({ mark: "ok", avg: 30, target: 50, ceiling: true });
+  expect(
+    within(week).getByText("Trung bình 30 g mỗi ngày, tối đa 50 g: trong mức."),
+  ).toBeInTheDocument();
+  expect(within(week).queryByText(/thiếu đạm/)).toBeNull();
+  cleanup();
+  const over = await row({ mark: "high", avg: 60, target: 50, ceiling: true });
+  expect(
+    within(over).getByText("Trung bình 60 g mỗi ngày, tối đa 50 g: vượt mức."),
   ).toBeInTheDocument();
 });
 
