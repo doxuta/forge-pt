@@ -8,6 +8,7 @@ import {
   type Readiness,
   type Reason,
   roundToIncrement,
+  type WeekOverview,
   weekStartLocal,
 } from "@forge/engine";
 import { eq } from "drizzle-orm";
@@ -88,7 +89,7 @@ type Log = {
   swappedFrom?: string;
   pain?: number;
   painKind?: "acute" | "chronic";
-  painSite?: "shoulder" | "unknown";
+  painSite?: "shoulder" | "elbow" | "unknown";
   isWarmup?: boolean;
 };
 
@@ -225,6 +226,64 @@ describe("next session", () => {
       ruleId: "pain.skip_muscle",
       params: { muscle: "chest" },
     });
+  });
+
+  it("PAIN: a slot pain leaves empty gives way to the next with work, on /week too", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    const report = (painSite: "shoulder" | "elbow"): Log => ({
+      exerciseId: "barbell-bench-press",
+      loadKg: null,
+      reps: 0,
+      rir: null,
+      pain: 7,
+      painKind: "acute",
+      painSite,
+      isWarmup: true,
+    });
+    await seed(db, u.userId, programId, ago(clock, 1), plan("lower_b"), [
+      report("shoulder"),
+      report("elbow"),
+    ]);
+    const body = await next();
+    expect(body.slotKey).toBe("lower_a");
+    expect(body.plan.slotKey).toBe("lower_a");
+    expect(body.plan.exercises.length).toBeGreaterThan(0);
+    expect(body.plan.reasons).toContainEqual({
+      ruleId: "pain.skip_joint",
+      params: { joint: "shoulder" },
+    });
+    const week = (await (await u.get("/api/week")).json()) as WeekOverview;
+    expect(week.sessions.find((x) => x.status === "planned")?.slotKey).toBe("lower_a");
+    // The week over, the slot that was passed over comes back.
+    clock.now = new Date(clock.now.getTime() + 8 * DAY);
+    expect((await next()).slotKey).toBe("upper_a");
+  });
+
+  it("PAIN: a lift back from a joint's week holds its load the first time, not after", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    const press = "overhead-press";
+    const held = plan("upper_a", [ex("upper_a:4", press, 40, [6, 10], 2, "secondary")]);
+    await seed(db, u.userId, programId, ago(clock, 12), held, sets(press, 40, 10, 2));
+    await seed(db, u.userId, programId, ago(clock, 9), plan("lower_b"), [
+      {
+        exerciseId: "barbell-bench-press",
+        loadKg: null,
+        reps: 0,
+        rir: null,
+        pain: 7,
+        painKind: "acute",
+        painSite: "shoulder",
+        isWarmup: true,
+      },
+    ]);
+    const back = (await next()).plan.exercises.find((e) => e.exerciseId === press);
+    expect(back?.sets[0]?.loadKg).toBe(40);
+    expect(back?.reasons).toContainEqual({ ruleId: "pain.return", params: { joint: "shoulder" } });
+
+    await seed(db, u.userId, programId, ago(clock, 1), held, sets(press, 40, 10, 2));
+    await seed(db, u.userId, programId, ago(clock, 0.5), plan("lower_b"));
+    const after = (await next()).plan.exercises.find((e) => e.exerciseId === press);
+    expect(after?.sets[0]?.loadKg).toBeGreaterThan(40);
   });
 
   it("moves to lower_a after a finished upper_a", async () => {

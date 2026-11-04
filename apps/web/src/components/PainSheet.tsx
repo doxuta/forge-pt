@@ -2,14 +2,15 @@ import {
   isNewPain,
   JOINT_VI,
   JOINTS,
+  PAIN_SITE_MIN,
   type PainKind,
   type PainSite,
+  painFlagsMuscles,
   painLight,
 } from "@forge/engine";
 import { Block, Button } from "konsta/react";
 import { CHOICE } from "../lib/classes.ts";
 import { t } from "../lib/i18n.ts";
-import { PAIN_SITE_MIN } from "../lib/sessionView.ts";
 import { ScalePicker } from "./FinishSheet.tsx";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 import { Choice } from "./onboarding/Choice.tsx";
@@ -133,6 +134,16 @@ export function PainSheet({
               onChange={onKind}
             />
             {value >= PAIN_SITE_MIN && <SitePicker value={site} onPick={onSite} />}
+            {site !== null &&
+              site !== "unknown" &&
+              value >= PAIN_SITE_MIN &&
+              painFlagsMuscles({ pain: value, painKind: kind, painSite: site }) && (
+                <p className="mt-2 px-[calc(var(--margin)+16px)] t-sub text-text-2">
+                  {t("Trong 7 ngày, Forge tránh mọi bài đè lên {joint}.", {
+                    joint: t(JOINT_VI[site]),
+                  })}
+                </p>
+              )}
             <Block>
               <p className="t-sub text-text-2">
                 {t("Đau mới: mới chấn thương, sưng, đau tăng dần, tê, yếu hoặc đau nhói.")}
@@ -171,7 +182,11 @@ export function PainSheet({
               {kind === null && red && (
                 <div className="mt-4 space-y-2">
                   <p className="font-semibold">{t("Nên đổi bài hoặc giảm tạ")}</p>
-                  {swap}
+                  {canSwap ? (
+                    swap
+                  ) : (
+                    <p className="t-sub">{t("Không còn bài thay nào tránh được chỗ đau này.")}</p>
+                  )}
                   {reduce}
                 </div>
               )}

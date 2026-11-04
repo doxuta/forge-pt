@@ -18,7 +18,15 @@ export type TemplateKey = "ul4" | "ulppl5";
 export type SessionStatus = "in_progress" | "done" | "abandoned";
 export type Feeling = "light" | "ok" | "hard";
 export type PainKind = "acute" | "chronic";
-export type PainSite = "shoulder" | "elbow" | "wrist" | "lower_back" | "knee" | "hip" | "unknown";
+export type PainSite =
+  | "shoulder"
+  | "elbow"
+  | "wrist"
+  | "lower_back"
+  | "knee"
+  | "hip"
+  | "ankle"
+  | "unknown";
 export type SportKind = "football" | "badminton" | "run" | "other";
 
 const userId = () =>
@@ -92,7 +100,7 @@ export const setLogs = pgTable(
     check("set_logs_pain_kind_check", sql`${t.painKind} in ('acute', 'chronic')`),
     check(
       "set_logs_pain_site_check",
-      sql`${t.painSite} in ('shoulder', 'elbow', 'wrist', 'lower_back', 'knee', 'hip', 'unknown')`,
+      sql`${t.painSite} in ('shoulder', 'elbow', 'wrist', 'lower_back', 'knee', 'hip', 'ankle', 'unknown')`,
     ),
     index("set_logs_session_id_idx").on(t.sessionId),
   ],

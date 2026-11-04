@@ -46,8 +46,9 @@ export const JOINT_LOAD: Record<MovementPattern, JointRow> = {
   },
   squat: {
     primary: ["knee", "hip"],
-    secondary: ["lower_back"],
-    source: "[Claude] both bend under load; the spine holds it or braces against it",
+    secondary: ["lower_back", "ankle"],
+    source:
+      "[Claude] both bend under load; the spine holds it or braces against it, the ankle folds under it",
   },
   hinge: {
     primary: ["hip", "lower_back"],
@@ -56,11 +57,11 @@ export const JOINT_LOAD: Record<MovementPattern, JointRow> = {
   },
   lunge: {
     primary: ["knee", "hip"],
-    secondary: [],
-    source: "[Claude] as squat, on one leg and with a more upright back",
+    secondary: ["lower_back", "ankle"],
+    source: "[Claude] as squat, on one leg; the spine still holds the load",
   },
   plyometric: {
-    primary: ["knee", "hip"],
+    primary: ["knee", "hip", "ankle"],
     secondary: ["lower_back"],
     source: "[Claude] landing takes the load through the leg and the spine",
   },
@@ -118,69 +119,133 @@ export const ISOLATION_JOINT_LOAD: Record<Muscle, JointRow> = {
   },
   glutes: { primary: ["hip"], secondary: [], source: "[Claude] the joint they turn" },
   adductors: { primary: ["hip"], secondary: [], source: "[Claude] the joint they turn" },
-  calves: {
-    primary: [],
-    secondary: [],
-    source: "[Claude] they turn the ankle, which the question does not name",
-  },
+  calves: { primary: ["ankle"], secondary: [], source: "[Claude] the joint they turn" },
   abs: { primary: [], secondary: ["lower_back"], source: "[Claude] as core" },
   lower_back: { primary: ["lower_back"], secondary: [], source: "[Claude] the joint they hold" },
 };
 
 /** What a lift's position adds to its pattern. Each row is [Claude]. */
 const JOINT_EXTRA: Readonly<Record<string, readonly Joint[]>> = {
-  // Arm held overhead.
+  // Arm held overhead, or drawn behind the body.
   "overhead-cable-triceps-extension": ["shoulder"],
   "dumbbell-overhead-triceps-extension": ["shoulder"],
-  // Hanging from the bar.
-  "hanging-knee-raise": ["shoulder", "wrist"],
-  "hanging-leg-raise": ["shoulder", "wrist"],
+  "incline-dumbbell-curl": ["shoulder"],
+  // Hanging from the bar, and the hip flexors lift the legs.
+  "hanging-knee-raise": ["shoulder", "wrist", "hip"],
+  "hanging-leg-raise": ["shoulder", "wrist", "hip"],
+  "reverse-crunch": ["hip"],
+  "dead-bug": ["hip"],
   // The bar on the back holds the shoulder turned out; in the front rack it bends the wrist back.
   "barbell-back-squat": ["shoulder"],
+  "smith-machine-squat": ["shoulder"],
   "barbell-lunge": ["shoulder"],
+  "smith-machine-split-squat": ["shoulder"],
   "good-morning": ["shoulder"],
   "front-squat": ["shoulder", "wrist"],
+  // The pads or the bar press down through the shoulders and the spine.
+  "standing-calf-raise": ["shoulder", "lower_back"],
+  "smith-machine-calf-raise": ["shoulder", "lower_back"],
   // Pulled from the floor, the only hinge that bends the knee under load.
-  "barbell-deadlift": ["knee"],
+  "barbell-deadlift": ["knee", "wrist"],
+  // Held in the hands, off the rule below (a bar or a cable handle, not a dumbbell).
+  "romanian-deadlift": ["wrist"],
+  "cable-pull-through": ["wrist"],
+  "cable-fly": ["wrist"],
+  "cable-lateral-raise": ["wrist"],
+  "cable-rear-delt-fly": ["wrist"],
+  "straight-arm-pulldown": ["wrist"],
+  // Pulled to the face, the elbow bends under load as in a row.
+  "face-pull": ["elbow", "wrist"],
 };
+
+/** A dumbbell or kettlebell hangs from the hand, unless it rests on the lifter. */
+const handHeld = (e: Pick<Exercise, "id" | "equipment">) =>
+  e.id !== "dumbbell-hip-thrust" &&
+  e.equipment.some((q) => q === "dumbbells" || q === "kettlebell");
 
 /** Every joint a lift loads, as primary or secondary. */
 export function jointsLoaded(
-  e: Pick<Exercise, "id" | "pattern" | "primary" | "secondary">,
+  e: Pick<Exercise, "id" | "pattern" | "primary" | "secondary" | "equipment">,
 ): Joint[] {
   const rows = e.pattern === "isolation" ? e.primary.map((m) => ISOLATION_JOINT_LOAD[m]) : [];
   const all = [JOINT_LOAD[e.pattern], ...rows].flatMap((r) => [...r.primary, ...r.secondary]);
   // A lift listing the low back among its muscles loads it, whatever its pattern (a bent-over row).
   if ([...e.primary, ...e.secondary].includes("lower_back")) all.push("lower_back");
+  if (handHeld(e)) all.push("wrist");
   return [...new Set([...all, ...(JOINT_EXTRA[e.id] ?? [])])];
+}
+
+/**
+ * What one pain report keeps away from, the one rule of both the next plans (painBlocks) and the
+ * session it was felt in. Nothing for pain that does not count (painFlagsMuscles). A named joint
+ * is that joint; when the lift that hurt does not load it by the table, the lifter knows better:
+ * the lift's muscles go too, so a lift of the same kind does not stand in. No joint named: the
+ * lift's primary and secondary muscles.
+ */
+export function painAreas(
+  l: Pick<SetLog, "pain" | "painKind" | "painSite">,
+  ex: Exercise | undefined,
+): { joint: Joint | null; muscles: Muscle[] } {
+  if (!painFlagsMuscles(l)) return { joint: null, muscles: [] };
+  const joint = l.painSite && l.painSite !== "unknown" ? l.painSite : null;
+  const own = ex && joint !== null && jointsLoaded(ex).includes(joint);
+  return { joint, muscles: ex && !own ? [...ex.primary, ...ex.secondary] : [] };
 }
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-/**
- * What logged pain rules out for 7 days. A joint it was located at rules out every lift loading
- * that joint, and those lifts' reason names it; "Không rõ" or no answer flags the primary and
- * secondary muscles of the lift it was felt on. Long-standing pain flags neither (painFlagsMuscles).
- */
-export function painBlocks(
-  logs: Iterable<Pick<SetLog, "exerciseId" | "pain" | "painKind" | "painSite" | "completedAt">>,
-  now: Date,
-): { painFlags: Set<Muscle>; painJoints: Map<string, Joint> } {
-  const painFlags = new Set<Muscle>();
-  const joints = new Set<Joint>();
-  for (const l of logs) {
-    if (!painFlagsMuscles(l) || Date.parse(l.completedAt) < now.getTime() - WEEK_MS) continue;
-    if (l.painSite && l.painSite !== "unknown") joints.add(l.painSite);
-    else {
-      const ex = exerciseById(l.exerciseId);
-      for (const m of ex ? [...ex.primary, ...ex.secondary] : []) painFlags.add(m);
-    }
-  }
-  const painJoints = new Map<string, Joint>();
+type JointReport = { joint: Joint; exerciseId: string; at: number };
+
+/** Each lift a report rules out, with the report; the first joint in JOINTS order names it. */
+function liftsBlocked(reports: readonly JointReport[]): Map<string, JointReport> {
+  const byJoint = [...reports].sort(
+    (a, b) => JOINTS.indexOf(a.joint) - JOINTS.indexOf(b.joint) || b.at - a.at,
+  );
+  const out = new Map<string, JointReport>();
   for (const e of EXERCISES) {
     const loaded = jointsLoaded(e);
-    const joint = JOINTS.find((j) => joints.has(j) && loaded.includes(j));
-    if (joint) painJoints.set(e.id, joint);
+    const r = byJoint.find((x) => loaded.includes(x.joint) || x.exerciseId === e.id);
+    if (r) out.set(e.id, r);
   }
-  return { painFlags, painJoints };
+  return out;
+}
+
+/**
+ * What logged pain rules out for 7 days. A joint it was located at rules out every lift loading
+ * that joint and the lift it was felt on, and those lifts' reason names it; "Không rõ" or no answer
+ * flags the primary and secondary muscles of that lift (painAreas). In the 7 days after a joint's
+ * week, a lift it ruled out holds its load the first time it is back (`painReturn`, once only).
+ */
+export function painBlocks(
+  logs: Iterable<
+    Pick<SetLog, "exerciseId" | "pain" | "painKind" | "painSite" | "completedAt" | "isWarmup">
+  >,
+  now: Date,
+): {
+  painFlags: Set<Muscle>;
+  painJoints: Map<string, Joint>;
+  painReturn: Map<string, Joint>;
+} {
+  const painFlags = new Set<Muscle>();
+  const current: JointReport[] = [];
+  const ended: JointReport[] = [];
+  const list = [...logs];
+  for (const l of list) {
+    const at = Date.parse(l.completedAt);
+    if (at < now.getTime() - 2 * WEEK_MS) continue;
+    const { joint, muscles } = painAreas(l, exerciseById(l.exerciseId));
+    const inWeek = at >= now.getTime() - WEEK_MS;
+    if (inWeek) for (const m of muscles) painFlags.add(m);
+    if (joint) (inWeek ? current : ended).push({ joint, exerciseId: l.exerciseId, at });
+  }
+  const painJoints = new Map<string, Joint>();
+  for (const [id, r] of liftsBlocked(current)) painJoints.set(id, r.joint);
+  const painReturn = new Map<string, Joint>();
+  for (const [id, r] of liftsBlocked(ended)) {
+    const back = list.some(
+      (l) => l.exerciseId === id && !l.isWarmup && Date.parse(l.completedAt) > r.at + WEEK_MS,
+    );
+    if (!painJoints.has(id) && !back) painReturn.set(id, r.joint);
+  }
+  return { painFlags, painJoints, painReturn };
 }

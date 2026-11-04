@@ -31,6 +31,7 @@ import {
   type Muscle,
   neutralInput,
   nextSlotKey,
+  offeredSlot,
   type PlannedSession,
   projectWeek,
   type Readiness,
@@ -526,7 +527,7 @@ export async function loadEngineInputs(
     }
   }
 
-  const { painFlags, painJoints } = painBlocks(
+  const { painFlags, painJoints, painReturn } = painBlocks(
     all.flatMap((s) => s.logs),
     now,
   );
@@ -559,6 +560,7 @@ export async function loadEngineInputs(
     ),
     painFlags,
     painJoints,
+    painReturn,
     plyoSessionsThisWeek: all.filter(
       (s) =>
         s.status !== "abandoned" &&
@@ -638,24 +640,26 @@ export async function loadEngineInputs(
     if (m.follow?.exerciseId)
       for (const k of focusItems(templateKey, m.muscle)) keep.set(k, m.follow.exerciseId);
 
+  const built: BuildSessionInput = {
+    ...input,
+    ...(focus.muscles.length > 0 && {
+      focus: {
+        muscles: focus.muscles.map((m) => m.muscle),
+        placements: focus.placements,
+        rows: focus.muscles,
+      },
+    }),
+    ...(minutes !== undefined && minutes < profile.minutesPerSession && { shortSession: true }),
+  };
+  const offered = offeredSlot(next, built);
   return {
-    next,
+    next: offered,
     cycleSlotKey: cycleSession?.slotKey ?? null,
     sessions: all,
     readiness,
     lastExerciseForItem,
     focus,
     basePlanned,
-    input: {
-      ...input,
-      ...(focus.muscles.length > 0 && {
-        focus: {
-          muscles: focus.muscles.map((m) => m.muscle),
-          placements: focus.placements,
-          rows: focus.muscles,
-        },
-      }),
-      ...(minutes !== undefined && minutes < profile.minutesPerSession && { shortSession: true }),
-    },
+    input: { ...built, slotKey: offered.slotKey },
   };
 }

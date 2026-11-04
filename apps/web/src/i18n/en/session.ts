@@ -122,6 +122,8 @@ export default {
   "Mức đau": "Pain level",
   "Đau này mới hay đã lâu?": "Is this pain new or long-standing?",
   "Đau ở đâu?": "Where does it hurt?",
+  "Trong 7 ngày, Forge tránh mọi bài đè lên {joint}.":
+    "For 7 days, Forge avoids every lift that loads your {joint}.",
   "Không rõ": "Not sure",
   "Đau mới: mới chấn thương, sưng, đau tăng dần, tê, yếu hoặc đau nhói.":
     "New pain: a fresh injury, swelling, rising pain, numbness, weakness or sharp pain.",

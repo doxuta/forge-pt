@@ -1,4 +1,4 @@
-import type { PlannedExercise, PlannedSession } from "@forge/engine";
+import type { PlannedExercise, PlannedSession, Reason, SyncOp } from "@forge/engine";
 import { onlineManager } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
@@ -649,4 +649,73 @@ it("offers no lighter session offline, where the plan comes from the cache", asy
   renderAt("/");
   expect(await screen.findByText("Kế hoạch đã lưu lúc 08:30")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Tập nhẹ hơn" })).toBeNull();
+});
+
+const SHOULDER: Reason = { ruleId: "pain.skip_joint", params: { joint: "shoulder" } };
+
+it("offers no start on an empty plan, says rest when pain emptied it, and keeps the reason", async () => {
+  cacheOwner();
+  mockFetch({
+    "/api/sessions/next": [
+      200,
+      {
+        slotKey: "upper_a",
+        plan: { ...PLAN, exercises: [], estimatedMinutes: 0, reasons: [SHOULDER] },
+      },
+    ],
+  });
+  renderAt("/");
+  await screen.findByText("Hôm nay không còn bài nào tránh được chỗ đau. Nghỉ một buổi nhé.");
+  expect(screen.queryByRole("button", { name: "Bắt đầu" })).toBeNull();
+  expect(screen.queryByText(/0 bài/u)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Cách Forge chọn buổi tập này" }));
+  await screen.findByText("Tránh khớp đang đau");
+});
+
+it("says the equipment, not pain, when nothing fits and no pain is why", async () => {
+  cacheOwner();
+  mockFetch({
+    "/api/sessions/next": [
+      200,
+      {
+        slotKey: "upper_a",
+        plan: {
+          ...PLAN,
+          exercises: [],
+          estimatedMinutes: 0,
+          reasons: [{ ruleId: "equipment.missing" }],
+        },
+      },
+    ],
+  });
+  renderAt("/");
+  await screen.findByText(/Dụng cụ của bạn chưa đủ/u);
+  expect(screen.queryByRole("button", { name: "Bắt đầu" })).toBeNull();
+});
+
+it("lifts a joint's block from the card, after asking, and plans again", async () => {
+  cacheOwner();
+  let plan: PlannedSession = { ...PLAN, reasons: [SHOULDER] };
+  const ops: SyncOp[] = [];
+  mockFetch({
+    "/api/sessions/next": () => [200, { slotKey: "upper_a", plan }],
+    "/api/sync": (init?: RequestInit) => {
+      const sent = JSON.parse(String(init?.body)).ops as SyncOp[];
+      ops.push(...sent);
+      plan = PLAN;
+      return [200, { applied: sent.length, duplicates: 0, rejected: [] }];
+    },
+  });
+  renderAt("/");
+  fireEvent.click(await screen.findByRole("button", { name: "Hết đau vai hoặc bấm nhầm?" }));
+  const sheet = await screen.findByRole("dialog", { name: "Thôi tránh vai?" });
+  // Nothing goes until it is confirmed.
+  expect(ops).toEqual([]);
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thôi tránh" }));
+  await waitFor(() =>
+    expect(ops).toEqual([expect.objectContaining({ op: "pain.clear", site: "shoulder" })]),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Hết đau vai hoặc bấm nhầm?" })).toBeNull(),
+  );
 });

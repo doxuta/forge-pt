@@ -9,6 +9,7 @@ import {
   fractionalSetsFromPlans,
   isPlannedSession,
   JARGON_PATTERN,
+  type Joint,
   type Level,
   type Muscle,
   neutralInput,
@@ -20,7 +21,15 @@ import {
   VOLUME_HARD_CAP,
 } from "@forge/engine";
 import { describe, expect, it } from "vitest";
-import { CARDS, EXERCISES, exerciseById, explain, FULL_GYM, MUSCLE_VI } from "../src/index.ts";
+import {
+  CARDS,
+  EXERCISES,
+  exerciseById,
+  explain,
+  FULL_GYM,
+  MUSCLE_VI,
+  painBlocks,
+} from "../src/index.ts";
 
 // Addendum §14.3: the real catalog, a full gym, no history, the owner's ulppl5 week.
 const base = (over: Partial<BuildSessionInput> = {}): BuildSessionInput => ({
@@ -275,6 +284,15 @@ describe("75, 90 and 45 minutes (§14.3)", () => {
   });
 });
 
+const sessionReasons = (rs: Reason[]) =>
+  rs.filter(
+    (x) =>
+      !x.ruleId.startsWith("focus.") &&
+      x.ruleId !== "pain.skip_muscle" &&
+      x.ruleId !== "pain.skip_joint" &&
+      x.ruleId !== "equipment.missing",
+  );
+
 /** §7.4 for one week: the focus week against the plain one, slot by slot. */
 function checkInvariants(input: BuildSessionInput, plain: PlannedSession[], muscles: Muscle[]) {
   const keys = keysOf(input.templateKey);
@@ -292,13 +310,6 @@ function checkInvariants(input: BuildSessionInput, plain: PlannedSession[], musc
         restSec,
         reasons,
       }));
-  const sessionReasons = (rs: Reason[]) =>
-    rs.filter(
-      (x) =>
-        !x.ruleId.startsWith("focus.") &&
-        x.ruleId !== "pain.skip_muscle" &&
-        x.ruleId !== "equipment.missing",
-    );
   const cap = FOCUS.cap[input.level];
   week.forEach((s, i) => {
     const p = plain[i] as PlannedSession;
@@ -367,6 +378,73 @@ describe("the §7.4 invariants on every template, level and length", () => {
             checkInvariants(input, plain, muscles);
         }
       }, 120_000);
+});
+
+describe("a joint's week is not part of the neutral week (§7.1)", () => {
+  const NOW = new Date("2026-11-04T12:00:00.000Z");
+  const pain = (painSite: Joint) =>
+    painBlocks(
+      [
+        {
+          exerciseId: "barbell-bench-press",
+          pain: 7,
+          painKind: "acute" as const,
+          painSite,
+          isWarmup: true,
+          completedAt: NOW.toISOString(),
+        },
+      ],
+      NOW,
+    );
+
+  for (const templateKey of ["ul4", "ulppl5"] as const)
+    it.each(["shoulder", "knee", "elbow"] as const)(`${templateKey}, %s`, (joint) => {
+      const clean = neutralInput(base({ templateKey }), 75);
+      const neutral = neutralInput(base({ templateKey, ...pain(joint) }), 75);
+      expect(neutral.painJoints?.size).toBe(0);
+      expect(neutral.painFlags.size).toBe(0);
+      expect(neutral.painReturn).toBeUndefined();
+      const keys = keysOf(templateKey);
+      expect(volume(projectWeek(neutral, keys))).toEqual(volume(projectWeek(clean, keys)));
+      for (const muscles of [["chest"], ["triceps"], ["calves"]] as Muscle[][]) {
+        const a = focusFor(neutral, muscles);
+        const b = focusFor(clean, muscles);
+        expect(a.placements).toEqual(b.placements);
+        expect(a.rows).toEqual(b.rows);
+      }
+    });
+
+  it("§7.4 holds while a joint blocks the real week: its own cards stay out of the comparison", () => {
+    const neutral = neutralInput(base(), 60);
+    const real = { ...neutral, ...pain("ankle") };
+    const plain = projectWeek(real, KEYS);
+    const r = focusFor(neutral, ["calves"]);
+    expect(r.placements.some((x) => x.slotKey === "pull")).toBe(true);
+    const week = projectWeek({ ...real, focus: r.focus }, KEYS);
+    const fields = (x: PlannedSession) =>
+      x.exercises
+        .filter((e) => !isFocus(e))
+        .map(({ itemKey, exerciseId, role, sets, restSec }) => ({
+          itemKey,
+          exerciseId,
+          role,
+          sets,
+          restSec,
+        }));
+    let placementCard = false;
+    week.forEach((s, i) => {
+      const p = plain[i] as PlannedSession;
+      expect(fields(s)).toEqual(fields(p));
+      expect(sessionReasons(s.reasons)).toEqual(sessionReasons(p.reasons));
+      placementCard ||=
+        s.reasons.some((x) => x.ruleId === "pain.skip_joint") &&
+        !p.reasons.some((x) => x.ruleId === "pain.skip_joint");
+      for (const e of s.exercises.filter(isFocus))
+        expect(exerciseById(e.exerciseId)?.primary).not.toContain("calves");
+    });
+    // The filter is what lets this pass: a placement on a slot the joint left alone adds the card.
+    expect(placementCard).toBe(true);
+  });
 });
 
 describe("special cases (§14.3)", () => {

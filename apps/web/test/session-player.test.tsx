@@ -304,7 +304,11 @@ it("attaches reported pain to the set and offers Giảm 10% from 6 up", async ()
   expect(within(sheet).queryByText("Nên đổi bài hoặc giảm tạ")).not.toBeInTheDocument();
   fireEvent.click(within(sheet).getByRole("button", { name: "7" }));
   expect(await within(sheet).findByText("Nên đổi bài hoặc giảm tạ")).toBeInTheDocument();
-  expect(within(sheet).getByRole("button", { name: "Đổi bài" })).toBeInTheDocument();
+  // This plan has no substitute: the sheet says so rather than open an empty list.
+  expect(within(sheet).queryByRole("button", { name: "Đổi bài" })).toBeNull();
+  expect(
+    within(sheet).getByText("Không còn bài thay nào tránh được chỗ đau này."),
+  ).toBeInTheDocument();
   await waitFor(async () => expect((await db.activeSession.get("current"))?.pendingPain).toBe(7));
 
   fireEvent.click(within(sheet).getByRole("button", { name: "Giảm 10%" }));
@@ -441,7 +445,16 @@ it("PAIN: Bỏ bài này drops the exercise, logs the pain and marks the same-mu
   expect(marked[0]?.closest("li")).toHaveTextContent(nameOf(DB_BENCH));
 });
 
-const SITE_LABELS = ["Vai", "Khuỷu tay", "Cổ tay", "Lưng dưới", "Gối", "Hông", "Không rõ"];
+const SITE_LABELS = [
+  "Vai",
+  "Khuỷu tay",
+  "Cổ tay",
+  "Lưng dưới",
+  "Gối",
+  "Hông",
+  "Cổ chân",
+  "Không rõ",
+];
 
 it("PAIN: asks where it hurts from 3 up and logs the answer on the set", async () => {
   const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
@@ -540,6 +553,72 @@ it("PAIN: new pain at the shoulder takes the swaps and later lifts that load it"
   expect(marked[0]?.closest("li")).toHaveTextContent(nameOf("overhead-press"));
 });
 
+it("PAIN: pain 7, kind unanswered, at the shoulder: the same rule as the next plans", async () => {
+  const plan = planOf([
+    item(BENCH, sets(2, 2, 80), { substitutes: ["arnold-press", "seated-cable-row"] }),
+    item("overhead-press", sets(2, 2, 40), { itemKey: "upper_a:1" }),
+  ]);
+  await open(plan);
+  fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
+  const sheet = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
+  fireEvent.click(within(sheet).getByRole("button", { name: "7" }));
+  const where = await within(sheet).findByRole("group", { name: "Đau ở đâu?" });
+  fireEvent.click(within(where).getByRole("button", { name: "Vai" }));
+  await within(sheet).findByText("Trong 7 ngày, Forge tránh mọi bài đè lên vai.");
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đổi bài" }));
+  const swap = await screen.findByRole("dialog", { name: "Đổi bài" });
+  expect(within(swap).queryByRole("button", { name: nameOf("arnold-press") })).toBeNull();
+  expect(
+    within(swap).getByRole("button", { name: nameOf("seated-cable-row") }),
+  ).toBeInTheDocument();
+});
+
+it("PAIN: a joint named at 3 with the kind unanswered is spared; long-standing is not", async () => {
+  const plan = planOf([
+    item(BENCH, sets(2, 2, 80)),
+    item("overhead-press", sets(2, 2, 40), { itemKey: "upper_a:1" }),
+  ]);
+  const { db } = await open(plan);
+  fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
+  const sheet = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
+  fireEvent.click(within(sheet).getByRole("button", { name: "3" }));
+  const where = await within(sheet).findByRole("group", { name: "Đau ở đâu?" });
+  fireEvent.click(within(where).getByRole("button", { name: "Vai" }));
+  await within(sheet).findByText("Trong 7 ngày, Forge tránh mọi bài đè lên vai.");
+  const kinds = within(sheet).getByRole("group", { name: "Đau này mới hay đã lâu?" });
+  fireEvent.click(within(kinds).getByRole("radio", { name: /Đau đã lâu/u }));
+  await waitFor(() => expect(within(sheet).queryByText(/Forge tránh mọi bài/u)).toBeNull());
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+  await logSet({ reps: "8", rir: "2" });
+  const [log] = await waitForSetLogs(db, 1);
+  expect(log).toMatchObject({ pain: 3, painKind: "chronic", painSite: "shoulder" });
+  expect((await db.activeSession.get("current"))?.painJoints).toBeUndefined();
+});
+
+it("PAIN: Vai on a row, which the table spares: the row's muscles go, and its twin is marked", async () => {
+  const plan = planOf([
+    item("barbell-row", sets(2, 2, 60), { substitutes: ["one-arm-dumbbell-row", "cable-curl"] }),
+    item("seated-cable-row", sets(2, 2, 60), { itemKey: "upper_a:1" }),
+    item("leg-press", sets(2, 2, 100), { itemKey: "upper_a:2" }),
+  ]);
+  const { db } = await open(plan);
+  const sheet = await reportPain("5", /Đau mới/u);
+  const where = await within(sheet).findByRole("group", { name: "Đau ở đâu?" });
+  fireEvent.click(within(where).getByRole("button", { name: "Vai" }));
+  await waitFor(async () =>
+    expect((await db.activeSession.get("current"))?.pendingPainSite).toBe("shoulder"),
+  );
+  fireEvent.click(within(sheet).getByRole("button", { name: "Bỏ bài này" }));
+  await screen.findByRole("heading", { name: "Thân trên A" });
+  await waitForSetLogs(db, 1);
+  const active = await db.activeSession.get("current");
+  expect(active?.painJoints).toEqual(["shoulder"]);
+  expect(active?.painMuscles).toEqual(["upper_back", "lats", "biceps", "rear_delts", "lower_back"]);
+  const marked = screen.getAllByText(/Đụng chỗ đang đau/u);
+  expect(marked).toHaveLength(1);
+  expect(marked[0]?.closest("li")).toHaveTextContent(nameOf("seated-cable-row"));
+});
+
 it("PAIN: a swap later in the session also skips the muscles hurt earlier", async () => {
   const plan = planOf([
     item(BENCH, sets(2, 2, 80), { substitutes: [LAT_PULLDOWN] }),
@@ -633,15 +712,17 @@ it("never raises the load with Giảm 10%", async () => {
 
 it("logs pain on the exercise it was felt on when the pain sheet's Đổi bài is used", async () => {
   const { db } = await open(
-    planOf([item(BENCH, sets(2, 2, 80), { substitutes: [DB_BENCH, MACHINE] })]),
+    planOf([item(BENCH, sets(2, 2, 80), { substitutes: [DB_BENCH, LAT_PULLDOWN] })]),
   );
   fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
   const pain = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
   fireEvent.click(within(pain).getByRole("button", { name: "7" }));
   fireEvent.click(await within(pain).findByRole("button", { name: "Đổi bài" }));
   const swap = await screen.findByRole("dialog", { name: "Đổi bài" });
-  fireEvent.click(within(swap).getByRole("button", { name: nameOf(DB_BENCH) }));
-  await screen.findByRole("heading", { name: nameOf(DB_BENCH) });
+  // Red with the kind unanswered: the next plans flag the chest, so no chest lift is offered.
+  expect(within(swap).queryByRole("button", { name: nameOf(DB_BENCH) })).toBeNull();
+  fireEvent.click(within(swap).getByRole("button", { name: nameOf(LAT_PULLDOWN) }));
+  await screen.findByRole("heading", { name: nameOf(LAT_PULLDOWN) });
 
   await logSet({ kg: "20", reps: "8", rir: "3" });
   const logs = await waitForSetLogs(db, 2);
@@ -653,7 +734,7 @@ it("logs pain on the exercise it was felt on when the pain sheet's Đổi bài i
     loadKg: null,
     swappedFrom: null,
   });
-  expect(logs[1]).toMatchObject({ exerciseId: DB_BENCH, pain: null, swappedFrom: BENCH });
+  expect(logs[1]).toMatchObject({ exerciseId: LAT_PULLDOWN, pain: null, swappedFrom: BENCH });
   // The report is only queued: it never marks a set done on screen.
   expect((await db.activeSession.get("current"))?.logs).toHaveLength(1);
 });
@@ -1134,23 +1215,23 @@ it("keeps Huỷ buổi and the later-day offer away once a pain went out with a 
   // Resumed the next evening: the offer shows while nothing was sent.
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-29T19:00:00+07:00") });
   const { db } = await open(
-    planOf([item(BENCH, sets(2, 2, 80), { substitutes: [DB_BENCH] })]),
+    planOf([item(BENCH, sets(2, 2, 80), { substitutes: [LAT_PULLDOWN] })]),
     null,
   );
   expect(screen.getByText(/mở từ hôm trước/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: `Mở bài ${nameOf(BENCH)}` }));
   await screen.findByRole("heading", { name: nameOf(BENCH) });
-  // Pain 7, new or not left unanswered: no muscles marked, the swap is what is left of it.
+  // Pain 7, new or not left unanswered, then a swap.
   fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
   const pain = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
   fireEvent.click(within(pain).getByRole("button", { name: "7" }));
   fireEvent.click(await within(pain).findByRole("button", { name: "Đổi bài" }));
   fireEvent.click(
     within(await screen.findByRole("dialog", { name: "Đổi bài" })).getByRole("button", {
-      name: nameOf(DB_BENCH),
+      name: nameOf(LAT_PULLDOWN),
     }),
   );
-  await screen.findByRole("heading", { name: nameOf(DB_BENCH) });
+  await screen.findByRole("heading", { name: nameOf(LAT_PULLDOWN) });
   // The pain is on its way to the server: there the session now has a row to keep.
   const [report] = await waitForSetLogs(db, 1);
   expect(report).toMatchObject({ exerciseId: BENCH, pain: 7, isWarmup: true, reps: 0 });

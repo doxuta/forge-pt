@@ -459,7 +459,7 @@ export interface FocusView {
  * of this week (deload, break, illness, easy day, stalls, pain, plyo count, sport gap, focus).
  */
 export function neutralInput(input: BuildSessionInput, minutes: number): BuildSessionInput {
-  const { focus: _focus, shortSession: _short, ...rest } = input;
+  const { focus: _focus, shortSession: _short, painReturn: _return, ...rest } = input;
   return {
     ...rest,
     minutesAvailable: minutes,
@@ -471,6 +471,7 @@ export function neutralInput(input: BuildSessionInput, minutes: number): BuildSe
     plyoSessionsThisWeek: 0,
     hoursSinceLastSport: null,
     painFlags: new Set(),
+    painJoints: new Map(),
   };
 }
 

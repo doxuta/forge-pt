@@ -153,6 +153,82 @@ describe("POST /api/sync", () => {
     );
   });
 
+  it("PAIN: a clock far ahead cannot stamp a set past tomorrow, so a block always ends", async () => {
+    const env = await setupApp();
+    const u = await member(env);
+    const S = crypto.randomUUID();
+    const log = setLog(S, 0, {
+      exerciseId: "barbell-bench-press",
+      pain: 6,
+      painKind: "acute",
+      painSite: "shoulder",
+      completedAt: "2036-01-01T00:00:00.000Z",
+    });
+    expect((await u.sync([start(S), log])).applied).toBe(2);
+    const [row] = await env.db.select().from(setLogs);
+    expect(row?.completedAt.getTime()).toBe(env.clock.now.getTime() + 86_400_000);
+    env.clock.now = new Date(env.clock.now.getTime() + 8 * 86_400_000 + 60_000);
+    await u.sync([{ ...abandon(S), at: env.clock.now.toISOString() }]);
+    const res = await u.get("/api/sessions/next");
+    const { plan: next } = (await res.json()) as { plan: PlannedSession };
+    expect(next.reasons.map((r) => r.ruleId)).not.toContain("pain.skip_joint");
+  });
+
+  it("PAIN: pain.clear lifts the block at once, for that joint and that user only", async () => {
+    const env = await setupApp();
+    const u = await member(env);
+    const other = await member(env, "Khác");
+    const ruleIds = async (who: typeof u) => {
+      const res = await who.get("/api/sessions/next");
+      const { plan: p } = (await res.json()) as { plan: PlannedSession };
+      return p.reasons.flatMap((r) => (r.ruleId === "pain.skip_joint" ? [r.params?.joint] : []));
+    };
+    const at = env.clock.now.toISOString();
+    const hurt = (S: string, setIndex: number, painSite: string) =>
+      setLog(S, setIndex, { pain: 7, painKind: "acute", painSite, completedAt: at });
+    const S = crypto.randomUUID();
+    const T = crypto.randomUUID();
+    await u.sync([
+      { ...start(S), startedAt: at },
+      hurt(S, 0, "shoulder"),
+      hurt(S, 1, "knee"),
+      { ...abandon(S), at },
+    ]);
+    await other.sync([
+      { ...start(T), startedAt: at },
+      hurt(T, 0, "shoulder"),
+      { ...abandon(T), at },
+    ]);
+    expect(await ruleIds(u)).toContain("shoulder");
+
+    const clear = { op: "pain.clear", id: crypto.randomUUID(), site: "shoulder", at };
+    expect(await u.sync([clear])).toEqual({ applied: 1, duplicates: 0, rejected: [] });
+    expect(await ruleIds(u)).not.toContain("shoulder");
+    const rows = await env.db.select().from(setLogs).where(eq(setLogs.sessionId, S));
+    expect(rows.find((r) => r.setIndex === 0)).toMatchObject({
+      pain: null,
+      painKind: null,
+      painSite: null,
+    });
+    expect(rows.find((r) => r.setIndex === 1)).toMatchObject({ pain: 7, painSite: "knee" });
+    expect(await ruleIds(other)).toContain("shoulder");
+
+    // A retry finds nothing, and a late one leaves pain reported since alone.
+    expect(await u.sync([clear])).toEqual({ applied: 0, duplicates: 1, rejected: [] });
+    env.clock.now = new Date(env.clock.now.getTime() + 60_000);
+    const later = env.clock.now.toISOString();
+    const V = crypto.randomUUID();
+    await u.sync([
+      { ...start(V), startedAt: later },
+      setLog(V, 0, { pain: 7, painKind: "acute", painSite: "shoulder", completedAt: later }),
+      { ...abandon(V), at: later },
+    ]);
+    expect(await u.sync([clear])).toEqual({ applied: 0, duplicates: 1, rejected: [] });
+    expect(await ruleIds(u)).toContain("shoulder");
+    expect(syncOpSchema.safeParse({ ...clear, site: "neck" }).success).toBe(false);
+    expect(syncOpSchema.safeParse({ ...clear, site: "unknown" }).success).toBe(false);
+  });
+
   it("PAIN: a pain site outside the list is refused, and an old client's op without one syncs", async () => {
     const env = await setupApp();
     const u = await member(env);

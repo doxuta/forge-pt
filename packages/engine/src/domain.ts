@@ -45,7 +45,7 @@ export const MAJOR_MUSCLES = [
 export const MINOR_MUSCLES = ["biceps", "triceps", "rear_delts", "calves", "abs"] as const;
 
 /** The joints the pain question names ("Đau ở đâu?"). */
-export const JOINTS = ["shoulder", "elbow", "wrist", "lower_back", "knee", "hip"] as const;
+export const JOINTS = ["shoulder", "elbow", "wrist", "lower_back", "knee", "hip", "ankle"] as const;
 export type Joint = (typeof JOINTS)[number];
 
 /** The answer to "Đau ở đâu?": a joint, or "Không rõ". */
@@ -60,6 +60,7 @@ export const JOINT_VI: Record<Joint, string> = {
   lower_back: "lưng dưới",
   knee: "gối",
   hip: "hông",
+  ankle: "cổ chân",
 };
 
 export const JOINT_EN: Record<Joint, string> = {
@@ -69,6 +70,7 @@ export const JOINT_EN: Record<Joint, string> = {
   lower_back: "lower back",
   knee: "knee",
   hip: "hip",
+  ankle: "ankle",
 };
 
 /** Muscle names as Vietnamese lifters say them, lowercase. */
@@ -158,6 +160,7 @@ export const ALL_RULE_IDS = [
   "habit.minimum_session",
   "pain.skip_muscle",
   "pain.skip_joint",
+  "pain.return",
   "pain.chronic",
   "body.frame",
   "body.potential",

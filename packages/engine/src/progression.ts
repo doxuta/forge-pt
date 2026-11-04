@@ -1,5 +1,5 @@
 import { targetRirFor } from "./autoreg.ts";
-import type { Exercise, Reason, SetLog } from "./domain.ts";
+import type { Exercise, Joint, Reason, SetLog } from "./domain.ts";
 import { declaredToE1rm, loadForTarget, sessionE1rm } from "./e1rm.ts";
 import { cutLoad, minLoadKg } from "./units.ts";
 
@@ -79,12 +79,14 @@ function reaches(sets: SetLog[], kg: number, ex: Exercise): boolean {
  * > progression > decrease > hold.
  * `targetRir` is the RIR the session will actually ask for (the builder raises it for deload,
  * a return from a break and moderate-only); a calibrated load is chosen for that RIR.
+ * `returning` is the joint this lift has just been spared for: its first session back never adds.
  */
 export function nextPrescription(
   last: LastPerformance | null,
   ex: Exercise,
   declared: { loadKg: number; reps: number } | null,
   targetRir = targetRirFor(ex),
+  returning?: Joint,
 ): Prescription {
   if (last === null) {
     const e1rm = declared ? declaredToE1rm(declared.loadKg, declared.reps) : null;
@@ -120,6 +122,7 @@ export function nextPrescription(
     };
   }
   if (pain >= PAIN_HOLD) return hold({ ruleId: "pain.light", params: { pain } });
+  if (returning) return hold({ ruleId: "pain.return", params: { joint: returning } });
 
   // The session after a sick day was eased on purpose: done within the range, the next one goes
   // straight back to the load from before, instead of rebuilding a step at a time.

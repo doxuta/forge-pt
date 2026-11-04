@@ -8,7 +8,7 @@ import {
   setsEditableOn,
   syncOpSchema,
 } from "@forge/engine";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, lte } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps } from "../app.ts";
@@ -26,6 +26,7 @@ const syncBody = z.object({ ops: z.array(z.unknown()).min(1).max(100) });
 // minutes ahead of the server clock.
 const FOOD_MAX_AGE_MS = 7 * 86_400_000;
 const FOOD_MAX_AHEAD_MS = 5 * 60_000;
+const SET_MAX_AHEAD_MS = 86_400_000;
 
 /** A client time the outbox could really have queued: at most a week old, a few minutes ahead. */
 const plausible = (at: Date, now: Date) =>
@@ -139,9 +140,12 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
         return had ? "duplicate" : "invalid";
       }
       const { op: _, sessionId, completedAt, ...log } = op;
+      // A session in progress takes any client time (mayChange); a clock far ahead must not stamp a
+      // set in the future, where a pain report would never age out of its 7 days.
+      const stamped = new Date(Math.min(done.getTime(), now.getTime() + SET_MAX_AHEAD_MS));
       const inserted = await tx
         .insert(setLogs)
-        .values({ ...log, userId, sessionId, completedAt: new Date(completedAt) })
+        .values({ ...log, userId, sessionId, completedAt: stamped })
         .onConflictDoNothing({ target: setLogs.id })
         .returning({ id: setLogs.id });
       return inserted.length ? "applied" : "duplicate";
@@ -164,6 +168,21 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
       if (access !== "ok") return access;
       await tx.delete(setLogs).where(eq(setLogs.id, op.setId));
       return "applied";
+    }
+    case "pain.clear": {
+      // Only reports made before the tap, so a late retry never wipes pain reported since.
+      const cleared = await tx
+        .update(setLogs)
+        .set({ pain: null, painKind: null, painSite: null })
+        .where(
+          and(
+            eq(setLogs.userId, userId),
+            eq(setLogs.painSite, op.site),
+            lte(setLogs.completedAt, new Date(op.at)),
+          ),
+        )
+        .returning({ id: setLogs.id });
+      return cleared.length ? "applied" : "duplicate";
     }
     case "session.reopen": {
       const access = await sessionAccess(tx, op.id, userId);

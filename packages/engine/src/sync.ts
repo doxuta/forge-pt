@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { PAIN_SITES, type PlannedSession, type SetLog, type TemplateKey } from "./domain.ts";
+import {
+  JOINTS,
+  PAIN_SITES,
+  type PlannedSession,
+  type SetLog,
+  type TemplateKey,
+} from "./domain.ts";
 import { FOOD_QTY, FOOD_SIZES } from "./food.ts";
 import type { PersonalBest } from "./records.ts";
 import { addDays, daysBetween, localDate } from "./time.ts";
@@ -213,6 +219,14 @@ const setDelete = z.object({
   at: z.iso.datetime(),
 });
 
+// "Đã hết đau" or a mistaken tap: the pain reports of this joint up to `at` stop counting.
+const painClear = z.object({
+  op: z.literal("pain.clear"),
+  id: z.uuid(),
+  site: z.enum(JOINTS),
+  at: z.iso.datetime(),
+});
+
 // A finished session back in progress, on its own local day only (an "end" tapped by mistake).
 const sessionReopen = z.object({
   op: z.literal("session.reopen"),
@@ -238,6 +252,7 @@ export const syncOpSchema = z.discriminatedUnion("op", [
   setEdit,
   setDelete,
   sessionReopen,
+  painClear,
 ]);
 
 export type SyncOp = z.infer<typeof syncOpSchema>;

@@ -209,6 +209,13 @@ describe("fatigue rules", () => {
     expect(CHRONIC_PAIN_CEILING).toBe(8);
     // Unanswered (or logged before the question): the old rule, red pain above 5.
     expect([flags(5, null), flags(6, null), flags(6)]).toEqual([false, true, true]);
+    // A joint named, kind unanswered: from the level the question is asked. "Không rõ" names none.
+    const at = (pain: number, painSite: "knee" | "unknown") =>
+      painFlagsMuscles({ pain, painKind: null, painSite });
+    expect([at(2, "knee"), at(3, "knee"), at(5, "knee")]).toEqual([false, true, true]);
+    expect([at(5, "unknown"), at(6, "unknown")]).toEqual([false, true]);
+    // An answered kind decides, joint or not.
+    expect(painFlagsMuscles({ pain: 5, painKind: "chronic", painSite: "knee" })).toBe(false);
   });
 
   it("PAIN: isNewPain is new pain at any level, or long-standing from the ceiling", () => {

@@ -109,6 +109,15 @@ export default {
   "Đêm qua bạn ngủ {hours}. Tập nhẹ hơn hôm nay?":
     "You slept {hours} last night. Go lighter today?",
   "Không bắt đầu được buổi tập. Thử lại nhé.": "Couldn't start the workout. Please try again.",
+  "Hôm nay không còn bài nào tránh được chỗ đau. Nghỉ một buổi nhé.":
+    "Nothing left today that spares the sore spot. Take a rest day.",
+  "Dụng cụ của bạn chưa đủ cho buổi nào. Xem lại phần dụng cụ trong Cài đặt nhé.":
+    "Your equipment doesn't cover any workout yet. Check it in Settings.",
+  "Hết đau {joint} hoặc bấm nhầm?": "Is the {joint} better, or was it a mistaken tap?",
+  "Thôi tránh {joint}?": "Stop sparing your {joint}?",
+  "Forge xoá các lần báo đau ở {joint} và xếp lại bài đè lên chỗ đó. Còn đau thì báo lại trong buổi tập.":
+    "Forge deletes your pain reports for the {joint} and plans lifts that load it again. If it still hurts, report it during the workout.",
+  "Thôi tránh": "Stop sparing it",
   "Buổi tiếp theo": "Next workout",
   "Bắt đầu": "Start",
   "Bình thường": "Regular",

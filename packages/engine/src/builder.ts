@@ -46,6 +46,8 @@ export interface BuildSessionInput {
   painFlags: ReadonlySet<Muscle>;
   /** Keyed by exerciseId: lifts ruled out by a painful joint (painBlocks); absent = none. */
   painJoints?: ReadonlyMap<string, Joint>;
+  /** Keyed by exerciseId: lifts just back from a joint's week off, first session holds its load. */
+  painReturn?: ReadonlyMap<string, Joint>;
   plyoSessionsThisWeek: number;
   hoursSinceLastSport: number | null;
   deloadReason: "deload.scheduled" | "deload.reactive" | null;
@@ -209,7 +211,14 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     if (last && fits(last) && !painReason(last) && !used.has(last.id)) return last;
     const candidates = input.catalog.filter((e) => matches(e) && fits(e)).sort(order);
     const best = candidates.find((e) => !painReason(e) && !used.has(e.id));
-    if (best) return best;
+    if (best) {
+      // The lift it would have been left for pain: the change says why.
+      const passed =
+        (last && fits(last) ? painReason(last) : undefined) ??
+        painReason(candidates[0] as Exercise);
+      if (passed) pushUnique(reasons, passed);
+      return best;
+    }
     return (
       candidates.map(painReason).find((r) => r !== undefined) ?? { ruleId: "equipment.missing" }
     );
@@ -292,7 +301,10 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     for (let i = 0; allowed && i < PLYO.exercises; i++) {
       const itemKey = `${slotKey}:plyo:${i}`;
       const picked = pick(itemKey, (e) => e.pattern === "plyometric");
-      if (!("id" in picked)) break;
+      if (!("id" in picked)) {
+        if (picked.ruleId !== "equipment.missing") pushUnique(reasons, picked);
+        break;
+      }
       used.add(picked.id);
       plyos.push({ itemKey, role: "plyo", ex: picked, setCount: PLYO.sets, swapped: false });
     }
@@ -341,7 +353,13 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       targetRirFor(ex) + (b?.rirDelta ?? 0),
       input.moderateOnly ? MODERATE_MIN_RIR : 0,
     );
-    const p = nextPrescription(last, ex, input.declaredLoads.get(ex.id) ?? null, sessionRir);
+    const p = nextPrescription(
+      last,
+      ex,
+      input.declaredLoads.get(ex.id) ?? null,
+      sessionRir,
+      input.painReturn?.get(ex.id),
+    );
     let { loadKg, repRange } = p;
     // Reasons of the branch that overrode the prescription; null keeps the prescription's reason.
     let override: Reason[] | null = null;
@@ -384,8 +402,11 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         ];
       }
     }
-    const painReason = p.reason?.ruleId === "pain.light" || p.reason?.ruleId === "pain.chronic";
-    const kept = p.reason && (override === null || painReason) ? [p.reason] : [];
+    const painKept =
+      p.reason?.ruleId === "pain.light" ||
+      p.reason?.ruleId === "pain.chronic" ||
+      p.reason?.ruleId === "pain.return";
+    const kept = p.reason && (override === null || painKept) ? [p.reason] : [];
     // An external lift without a load is a calibration set: start at RIR 3 (spec §8.2).
     const rir = loadKg === null ? Math.max(targetRirFor(ex), CALIBRATION_RIR) : targetRirFor(ex);
     return {
@@ -597,4 +618,37 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   });
 
   return shellSession(exercises);
+}
+
+/**
+ * The session to offer: `next`, or when nothing is left of it (pain on every lift, no machine for
+ * any) the first slot after it with work to do, so an empty one never holds the rotation, carrying
+ * why it was passed over. A lower-body slot stays out while the post-sport guard holds. With no
+ * slot left, `next` stands and the card says to rest.
+ */
+export function offeredSlot<T extends { slotKey: string; reasons: Reason[] }>(
+  next: T,
+  input: BuildSessionInput,
+): T {
+  const planOf = (slotKey: string) => buildSession({ ...input, slotKey });
+  const first = planOf(next.slotKey);
+  if (first.exercises.length > 0) return next;
+  const { slots } = TEMPLATES[input.templateKey];
+  const at = slots.findIndex((s) => s.key === next.slotKey);
+  const afterSport =
+    input.hoursSinceLastSport !== null &&
+    input.hoursSinceLastSport < AFTER_SPORT_NO_HEAVY_LOWER_HOURS;
+  const reasons = [...next.reasons];
+  const carry = (plan: PlannedSession) => {
+    for (const r of plan.reasons) if (r.ruleId.startsWith("pain.skip")) pushUnique(reasons, r);
+  };
+  carry(first);
+  for (let step = 1; step < slots.length; step++) {
+    const slot = slots[(at + step) % slots.length];
+    if (!slot || (slot.lowerBody && afterSport)) continue;
+    const plan = planOf(slot.key);
+    if (plan.exercises.length > 0) return { ...next, slotKey: slot.key, reasons };
+    carry(plan);
+  }
+  return next;
 }

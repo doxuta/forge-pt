@@ -167,6 +167,27 @@ describe("nextPrescription", () => {
     });
   });
 
+  it("the first session back after a joint's week holds the load, even after a clean last time", () => {
+    const clean = last(80, [10, 10, 10], 2, [6, 10]);
+    expect(nextPrescription(clean, bench, null)).not.toMatchObject({ loadKg: 80 });
+    expect(nextPrescription(clean, bench, null, 2, "shoulder")).toEqual({
+      loadKg: 80,
+      repRange: [6, 10],
+      reason: { ruleId: "pain.return", params: { joint: "shoulder" } },
+    });
+    // What the lift's own pain asks for comes first, and a first time has nothing to hold.
+    expect(
+      nextPrescription(last(80, [10, 10, 10], 2, [6, 10], 4), bench, null, 2, "shoulder"),
+    ).toEqual({
+      loadKg: 80,
+      repRange: [6, 10],
+      reason: { ruleId: "pain.light", params: { pain: 4 } },
+    });
+    expect(nextPrescription(null, bench, null, 2, "shoulder").reason?.ruleId).toBe(
+      "calibration.first_set",
+    );
+  });
+
   it("PAIN: long-standing pain modifies the lift instead of removing it (Smith 2017)", () => {
     const withKind = (pain: number, painKind: "acute" | "chronic"): LastPerformance => {
       const l = last(80, [10, 10, 10], 2, [6, 10], pain);

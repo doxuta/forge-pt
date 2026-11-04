@@ -1,5 +1,8 @@
 import { exerciseById, imagesFor, MUSCLE_VI } from "@forge/content";
 import {
+  JOINT_VI,
+  JOINTS,
+  type Joint,
   localDate,
   type Muscle,
   type PlannedSession,
@@ -8,7 +11,7 @@ import {
 } from "@forge/engine";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
-import { Button } from "konsta/react";
+import { Block, Button } from "konsta/react";
 import { type ComponentType, type ReactNode, useId, useState } from "react";
 import { useActiveSession } from "../data/activeSession.ts";
 import { type CachedPlan, currentDb } from "../data/db.ts";
@@ -26,6 +29,7 @@ import {
   TimerIcon,
   TrendDownIcon,
 } from "./icons.tsx";
+import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 import { hoursVi } from "./SleepSheet.tsx";
 import { Panel, type Tone } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
@@ -183,7 +187,8 @@ function HeroCard({
   overline: string;
   title: string;
   tone?: Tone;
-  play: { label: string; onClick: () => void; disabled?: boolean };
+  /** Absent when there is nothing to start. */
+  play?: { label: string; onClick: () => void; disabled?: boolean };
   /** OptionTiles, side by side under the details. */
   options?: ReactNode;
   footer?: ReactNode;
@@ -200,15 +205,17 @@ function HeroCard({
       <div className="mx-[var(--margin)] rounded-3xl bg-card p-4">
         <div className="flex items-center justify-between">
           <DumbbellFillIcon className="size-[60px] text-tint" />
-          <button
-            type="button"
-            aria-label={play.label}
-            disabled={play.disabled}
-            onClick={play.onClick}
-            className="press-sink flex size-[60px] shrink-0 items-center justify-center rounded-full bg-tint text-white disabled:opacity-40"
-          >
-            <PlayFillIcon className="size-7 translate-x-px" />
-          </button>
+          {play && (
+            <button
+              type="button"
+              aria-label={play.label}
+              disabled={play.disabled}
+              onClick={play.onClick}
+              className="press-sink flex size-[60px] shrink-0 items-center justify-center rounded-full bg-tint text-white disabled:opacity-40"
+            >
+              <PlayFillIcon className="size-7 translate-x-px" />
+            </button>
+          )}
         </div>
         <p aria-hidden="true" className="mt-3 t-title1">
           {title}
@@ -402,6 +409,58 @@ export function NextSessionCard() {
   return <Panel>{t("Đang tải buổi tiếp theo…")}</Panel>;
 }
 
+/** The joints this plan spares, each with a way out: pain gone early, or a mistaken tap. */
+function SparedJoints({ plan }: { plan: PlannedSession }) {
+  const queryClient = useQueryClient();
+  const [asking, setAsking] = useState<Joint | null>(null);
+  const spared = JOINTS.filter((j) =>
+    plan.reasons.some((r) => r.ruleId === "pain.skip_joint" && r.params?.joint === j),
+  );
+  async function clear(site: Joint) {
+    setAsking(null);
+    await enqueue({
+      op: "pain.clear",
+      id: crypto.randomUUID(),
+      site,
+      at: new Date().toISOString(),
+    });
+    // fetchNextSession flushes the outbox first, so the plan comes back without the block.
+    await queryClient.invalidateQueries({ queryKey: nextSessionQueryOptions.queryKey });
+  }
+  return (
+    <>
+      {spared.map((j) => (
+        <Button key={j} large rounded clear className={PLAIN} onClick={() => setAsking(j)}>
+          {t("Hết đau {joint} hoặc bấm nhầm?", { joint: t(JOINT_VI[j]) })}
+        </Button>
+      ))}
+      {asking && (
+        <ModalSheet
+          label={t("Thôi tránh {joint}?", { joint: t(JOINT_VI[asking]) })}
+          onClose={() => setAsking(null)}
+        >
+          <SheetTitle onClose={() => setAsking(null)}>
+            {t("Thôi tránh {joint}?", { joint: t(JOINT_VI[asking]) })}
+          </SheetTitle>
+          <Block>
+            <p className="mb-4 t-sub text-text-2">
+              {t(
+                "Forge xoá các lần báo đau ở {joint} và xếp lại bài đè lên chỗ đó. Còn đau thì báo lại trong buổi tập.",
+                {
+                  joint: t(JOINT_VI[asking]),
+                },
+              )}
+            </p>
+            <Button large rounded onClick={() => void clear(asking)}>
+              {t("Thôi tránh")}
+            </Button>
+          </Block>
+        </ModalSheet>
+      )}
+    </>
+  );
+}
+
 function NormalSessionButton({ onClick }: { onClick: () => void }) {
   return (
     <Button large rounded clear className={PLAIN} onClick={onClick}>
@@ -486,12 +545,16 @@ function PlanCard({
   }
 
   const muscles = musclesOf(plan);
+  const empty = plan.exercises.length === 0;
+  const fromPain = plan.reasons.some((r) => r.ruleId.startsWith("pain.skip"));
   return (
     <>
       <HeroCard
         overline={t("Buổi tiếp theo")}
         title={t(plan.nameVi)}
-        play={{ label: t("Bắt đầu"), onClick: () => void onStart(), disabled: status === "busy" }}
+        {...(!empty && {
+          play: { label: t("Bắt đầu"), onClick: () => void onStart(), disabled: status === "busy" },
+        })}
         options={
           <>
             {onEasy && (
@@ -526,12 +589,20 @@ function PlanCard({
           )
         }
       >
-        <p className="mt-1 t-sub text-text-2">
-          {t("{n} bài · khoảng {minutes} phút", {
-            n: plan.exercises.length,
-            minutes: plan.estimatedMinutes,
-          })}
-        </p>
+        {empty ? (
+          <p className="mt-1 t-body">
+            {fromPain
+              ? t("Hôm nay không còn bài nào tránh được chỗ đau. Nghỉ một buổi nhé.")
+              : t("Dụng cụ của bạn chưa đủ cho buổi nào. Xem lại phần dụng cụ trong Cài đặt nhé.")}
+          </p>
+        ) : (
+          <p className="mt-1 t-sub text-text-2">
+            {t("{n} bài · khoảng {minutes} phút", {
+              n: plan.exercises.length,
+              minutes: plan.estimatedMinutes,
+            })}
+          </p>
+        )}
         {muscles.length > 0 && (
           <p className="t-sub text-text-2">
             <span className="sr-only">{t("Nhóm cơ chính: ")}</span>
@@ -545,6 +616,7 @@ function PlanCard({
             {status.error}
           </p>
         )}
+        <SparedJoints plan={plan} />
       </HeroCard>
       {whyOpen && (
         <WhySheet

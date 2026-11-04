@@ -165,16 +165,22 @@ export function isNewPain(pain: number | null, kind: PainKind | null | undefined
   return level > 0 && (kind === "acute" || (kind === "chronic" && level >= CHRONIC_PAIN_CEILING));
 }
 
+/** From this level the session asks "Đau ở đâu?": the yellow light, where the lifter can tell. */
+export const PAIN_SITE_MIN = 3;
+
 /**
  * Whether a logged pain flags the area for 7 days, so the builder avoids it: the joint it was
- * located at, or else the exercise's primary and secondary muscles (painBlocks in @forge/content).
+ * located at, or else the exercise's primary and secondary muscles (painAreas in @forge/content).
  * New pain (new injury, swelling, rising, numbness or weakness, sharp; or long-standing at 8 or
  * more) does at any level; long-standing stable pain below the ceiling never does: progression
- * lightens the lift instead (Smith 2017, BJSM). Unanswered keeps the old red rule.
+ * lightens the lift instead (Smith 2017, BJSM). With the kind unanswered, a named joint counts
+ * from the level the question is asked (the lifter said where, and was told it is spared);
+ * otherwise the old red rule holds.
  */
-export function painFlagsMuscles(log: Pick<SetLog, "pain" | "painKind">): boolean {
-  if (!log.painKind) return (log.pain ?? 0) >= PAIN_FLAG_MIN;
-  return isNewPain(log.pain, log.painKind);
+export function painFlagsMuscles(log: Pick<SetLog, "pain" | "painKind" | "painSite">): boolean {
+  if (log.painKind) return isNewPain(log.pain, log.painKind);
+  const named = log.painSite && log.painSite !== "unknown";
+  return (log.pain ?? 0) >= (named ? PAIN_SITE_MIN : PAIN_FLAG_MIN);
 }
 
 /** Pain traffic light on a 0–10 scale; pain worse the next morning or rising week over week is red. */
