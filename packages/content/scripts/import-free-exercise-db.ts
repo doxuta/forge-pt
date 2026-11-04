@@ -1212,6 +1212,7 @@ const CATALOG: Record<string, Entry> = {
     skill: 1,
     defaultRank: 10,
     cuesVi: [
+      "Chỉ dùng xà bắt vít chắc; xà gác khung cửa có thể bật ra khi kéo chếch",
       "Vắt khăn dày qua xà, nắm hai đầu khăn",
       "Ngả người ra sau, thân thẳng từ vai tới gót",
       "Kéo ngực về phía tay, siết bả vai",
