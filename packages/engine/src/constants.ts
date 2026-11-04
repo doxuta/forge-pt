@@ -92,6 +92,12 @@ export const WEIGHT = {
   outlierShare: 0.03,
   rateDays: 14,
 } as const;
+/**
+ * When a cleared non-exerciser's moderate limit ends: ACSM says "progress as tolerated"; the marks
+ * read "tolerated" off the log [owner 2026-11-04].
+ */
+export const MODERATE_LIFT = { weeks: 12, regularWeeks: 8, sessionsPerWeek: 2, painFreeDays: 14 };
+
 export const CHECKIN = {
   gain: 0.4,
   stepKcal: 150,

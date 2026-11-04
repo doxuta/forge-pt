@@ -913,7 +913,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Theo câu trả lời của bạn ở phần câu hỏi sức khỏe lúc đầu, bạn nên hỏi ý kiến bác sĩ trước khi tập. " +
       "Cần bác sĩ đồng ý trước khi tập khi bạn có triệu chứng như đau ngực, khó thở bất thường, chóng mặt hoặc ngất, hoặc có bệnh tim mạch, chuyển hóa, thận mà chưa tập đều. " +
       "Người có bệnh đã biết, tập đều và không có triệu chứng thì tập ở mức vừa cho tới khi bác sĩ đồng ý cho tập nặng hơn. " +
-      "Khi bác sĩ đã đồng ý, bạn xác nhận trong app để tập bình thường; nếu chưa tập đều, bạn tập ở mức vừa. " +
+      "Khi bác sĩ đã đồng ý, bạn xác nhận trong app để tập bình thường; nếu chưa tập đều, bạn tập ở mức vừa cho tới khi đã tập đều (ít nhất 8 trong 12 tuần gần nhất có từ 2 buổi trở lên) và 14 ngày gần nhất không báo đau mới. " +
       "Forge hỗ trợ tập luyện & dinh dưỡng, không thay thế tư vấn y tế.",
     detailVi: "Các câu hỏi theo hướng dẫn của Hội Y học Thể thao Mỹ.",
     titleEn: "Check with a doctor first",
@@ -921,10 +921,31 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Based on your answers to the health questions at the start, check with a doctor before training. " +
       "You need a doctor's OK before training if you have symptoms like chest pain, unusual shortness of breath, dizziness or fainting, or heart, metabolic or kidney disease and don't train regularly yet. " +
       "People with a known condition who train regularly and have no symptoms train at a moderate level until a doctor clears harder training. " +
-      "Once your doctor agrees, confirm it in the app to train normally; if you don't train regularly yet, you train at a moderate level. " +
+      "Once your doctor agrees, confirm it in the app to train normally; if you don't train regularly yet, you train at a moderate level until you do (at least 8 of the last 12 weeks with 2 or more workouts) and have reported no new pain for 14 days. " +
       "Forge supports training and nutrition; it doesn't replace medical advice.",
     detailEn: "The questions follow the American College of Sports Medicine's guidance.",
     sources: [RIEBE],
+  },
+  "screening.moderate_lifted": {
+    titleVi: "Hết giới hạn tập mức vừa",
+    bodyVi:
+      "Bác sĩ đã đồng ý cho bạn tập, và bạn đã tập đều: ít nhất 8 trong 12 tuần gần nhất có từ 2 buổi trở lên, và 14 ngày gần nhất không báo đau mới. " +
+      "Vì vậy từ buổi này Forge bỏ giới hạn mức vừa: mỗi hiệp không còn phải dừng khi còn làm thêm được 3 lần, và giáo án có thể có bài bật nhảy. " +
+      "Nếu bạn báo đau mới hoặc không còn tập đều, Forge quay lại mức vừa cho tới khi đủ điều kiện trở lại. " +
+      "Nếu đau ngực, khó thở bất thường, chóng mặt hay ngất, hãy dừng tập và hỏi bác sĩ.",
+    titleEn: "Your moderate-effort limit has ended",
+    bodyEn:
+      "Your doctor agreed to you training, and you've trained regularly: at least 8 of the last 12 weeks with 2 or more workouts, and no new pain reported for 14 days. " +
+      "So from this workout Forge drops the moderate limit: sets no longer have to stop with 3 reps left, and your plan can include jumping exercises. " +
+      "If you report new pain or stop training regularly, Forge goes back to moderate until you qualify again. " +
+      "If you get chest pain, unusual shortness of breath, dizziness or fainting, stop and check with your doctor.",
+    sources: [
+      RIEBE,
+      forge(
+        "mốc 8 trong 12 tuần, 2 buổi một tuần và 14 ngày không đau mới (chủ dự án 04/11/2026)",
+        "the marks of 8 of 12 weeks, 2 workouts a week and 14 days without new pain (owner, 2026-11-04)",
+      ),
+    ],
   },
   "rir.target": {
     titleVi: "Còn dư mấy lần (RIR)",

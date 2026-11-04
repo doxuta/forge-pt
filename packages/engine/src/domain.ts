@@ -66,6 +66,7 @@ export const ALL_RULE_IDS = [
   "swap.ranked",
   "equipment.missing",
   "screening.see_doctor",
+  "screening.moderate_lifted",
   "rir.target",
   "energy.maintenance",
   "energy.rate",

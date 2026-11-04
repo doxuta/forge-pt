@@ -47,7 +47,7 @@ const SEE_DOCTOR =
 const MODERATE_ONLY =
   "Bạn có bệnh đã được bác sĩ chẩn đoán, nên Forge chỉ cho tập mức vừa tới khi bác sĩ đồng ý. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy.";
 const CLEARED_MODERATE =
-  "Bác sĩ đã đồng ý, nhưng 3 tháng qua bạn chưa tập đều, nên Forge cho bạn tập ở mức vừa. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy.";
+  "Bác sĩ đã đồng ý, nhưng 3 tháng qua bạn chưa tập đều, nên Forge cho bạn tập ở mức vừa. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy. Giới hạn này tự hết khi ít nhất 8 trong 12 tuần gần nhất bạn tập từ 2 buổi trở lên và 14 ngày gần nhất không báo đau mới.";
 
 // docs/research/06-an-toan-phap-ly-va-rui-ro.md, references [39] (Vietnamese) and [38] (English).
 const PARQ_VI =

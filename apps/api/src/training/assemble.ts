@@ -26,6 +26,7 @@ import {
   localDate,
   localMidnight,
   type Muscle,
+  moderateLimitLifted,
   nextPrescription,
   nextSlotKey,
   type PlannedSession,
@@ -159,7 +160,11 @@ export async function loadEngineInputs(
       .orderBy(desc(programs.startedAt))
       .limit(1),
     db
-      .select({ limits: screenings.limits })
+      .select({
+        limits: screenings.limits,
+        answers: screenings.answers,
+        attestedAt: screenings.attestedAt,
+      })
       .from(screenings)
       .where(eq(screenings.userId, userId))
       .orderBy(desc(screenings.createdAt))
@@ -553,6 +558,25 @@ export async function loadEngineInputs(
         for (const m of exerciseById(l.exerciseId)?.primary ?? []) painFlags.add(m);
 
   const limits = screening?.limits as { moderateOnly?: boolean } | undefined;
+  // Only the cleared non-exerciser's limit ends with the log; a regular exerciser with a known
+  // disease keeps theirs until the doctor clears them.
+  const answers = screening?.answers as { exercisesRegularly?: boolean } | undefined;
+  const liftable =
+    limits?.moderateOnly === true &&
+    !!screening?.attestedAt &&
+    answers?.exercisesRegularly === false;
+  const liftedAt = (at: Date) =>
+    liftable &&
+    moderateLimitLifted({
+      at,
+      sessionDays: done.map((s) => localDate(s.startedAt)),
+      painDays: all.flatMap((s) =>
+        s.logs.filter(painFlagsMuscles).map((l) => localDate(new Date(l.completedAt))),
+      ),
+    });
+  const lifted = liftedAt(now);
+  // Said once: on the first plan after the last finished session, which it was not true for.
+  const liftNews = lifted && !(lastDone && liftedAt(lastDone.startedAt));
 
   // Offered only when "Tập nhẹ hơn" would change the plan (not in a deload week or a break ramp)
   // and for today's training: once a session is done today the next one is another day's.
@@ -563,7 +587,9 @@ export async function loadEngineInputs(
       : null;
 
   return {
-    next,
+    next: liftNews
+      ? { ...next, reasons: [...next.reasons, { ruleId: "screening.moderate_lifted" }] }
+      : next,
     cycleSlotKey: cycleSession?.slotKey ?? null,
     sessions: all,
     readiness,
@@ -593,7 +619,7 @@ export async function loadEngineInputs(
       deloadReason,
       breakDays,
       afterIllness,
-      moderateOnly: limits?.moderateOnly ?? false,
+      moderateOnly: (limits?.moderateOnly ?? false) && !lifted,
       stallActions,
     },
   };

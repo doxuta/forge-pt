@@ -1,5 +1,5 @@
-import { expect, it } from "vitest";
-import { type ScreeningAnswers, screen } from "../src/index.ts";
+import { describe, expect, it } from "vitest";
+import { addDays, moderateLimitLifted, type ScreeningAnswers, screen } from "../src/index.ts";
 
 const ok: ScreeningAnswers = {
   age: 23,
@@ -69,4 +69,37 @@ it("starts a cleared non-exerciser who needed the doctor at moderate, as ACSM sa
   expect(screen({ ...ok, knownDisease: true, symptoms: true }, true).limits.moderateOnly).toBe(
     false,
   );
+});
+
+describe("moderateLimitLifted", () => {
+  const MONDAY = "2027-02-01";
+  const at = (day: string) => new Date(`${day}T12:00:00+07:00`);
+  /** `perWeek` sessions in each of the `weeks` whole weeks before MONDAY. */
+  const log = (weeks: number, perWeek: number) =>
+    Array.from({ length: weeks }, (_, w) =>
+      Array.from({ length: perWeek }, (_, i) => addDays(MONDAY, -7 * (w + 1) + i * 2)),
+    ).flat();
+  const lifted = (sessionDays: string[], painDays: string[] = [], day = MONDAY) =>
+    moderateLimitLifted({ sessionDays, painDays, at: at(day) });
+
+  it("needs 8 of the last 12 whole weeks with 2 or more sessions", () => {
+    expect(lifted(log(7, 2))).toBe(false);
+    expect(lifted(log(8, 2))).toBe(true);
+    expect(lifted(log(12, 1))).toBe(false);
+  });
+  it("does not count this week, nor weeks before the last 12", () => {
+    const thisWeek = [MONDAY, addDays(MONDAY, 1)];
+    expect(lifted([...log(7, 2), ...thisWeek], [], addDays(MONDAY, 2))).toBe(false);
+    const old = log(20, 2).filter((d) => d < addDays(MONDAY, -7 * 12));
+    expect(old.length).toBeGreaterThan(0);
+    expect(lifted(old)).toBe(false);
+  });
+  it("holds it through 14 days after a new pain report, and not a day longer", () => {
+    const pain = [addDays(MONDAY, -13)];
+    expect(lifted(log(8, 2), pain)).toBe(false);
+    expect(lifted(log(8, 2), [addDays(MONDAY, -14)])).toBe(true);
+  });
+  it("reads no pain from after the moment it is asked about", () => {
+    expect(lifted(log(8, 2), [addDays(MONDAY, 1)])).toBe(true);
+  });
 });

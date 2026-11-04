@@ -32,8 +32,8 @@ export default {
   "Xem phiếu PAR-Q+ tiếng Việt": "View the PAR-Q+ form",
   "Bạn có bệnh đã được bác sĩ chẩn đoán, nên Forge chỉ cho tập mức vừa tới khi bác sĩ đồng ý. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy.":
     "Since a doctor has diagnosed you with a condition, Forge keeps you at moderate effort until your doctor clears you. Stop each set with at least 3 reps left, and skip jumping exercises.",
-  "Bác sĩ đã đồng ý, nhưng 3 tháng qua bạn chưa tập đều, nên Forge cho bạn tập ở mức vừa. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy.":
-    "Your doctor cleared you, but you haven't trained regularly these past 3 months, so Forge keeps you at moderate effort. Stop each set with at least 3 reps left, and there are no jumping exercises.",
+  "Bác sĩ đã đồng ý, nhưng 3 tháng qua bạn chưa tập đều, nên Forge cho bạn tập ở mức vừa. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy. Giới hạn này tự hết khi ít nhất 8 trong 12 tuần gần nhất bạn tập từ 2 buổi trở lên và 14 ngày gần nhất không báo đau mới.":
+    "Your doctor cleared you, but you haven't trained regularly these past 3 months, so Forge keeps you at moderate effort. Stop each set with at least 3 reps left, and there are no jumping exercises. The limit ends by itself once at least 8 of the last 12 weeks have 2 or more workouts and you've reported no new pain for 14 days.",
 
   // Step 2: profile (the options and errors are shared with Cài đặt › Hồ sơ)
   "Hồ sơ": "Profile",

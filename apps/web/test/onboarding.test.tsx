@@ -670,7 +670,7 @@ it("lets a cleared non-exerciser continue at moderate effort, without asking for
   fireEvent.click(await screen.findByRole("button", { name: "Bác sĩ đã đồng ý" }));
   expect(
     await screen.findByText(
-      "Bác sĩ đã đồng ý, nhưng 3 tháng qua bạn chưa tập đều, nên Forge cho bạn tập ở mức vừa. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy.",
+      "Bác sĩ đã đồng ý, nhưng 3 tháng qua bạn chưa tập đều, nên Forge cho bạn tập ở mức vừa. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy. Giới hạn này tự hết khi ít nhất 8 trong 12 tuần gần nhất bạn tập từ 2 buổi trở lên và 14 ngày gần nhất không báo đau mới.",
     ),
   ).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Bác sĩ đã đồng ý" })).not.toBeInTheDocument();
