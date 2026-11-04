@@ -769,43 +769,51 @@ it("says an answer given after Hoàn tác is only stored (RB-3)", async () => {
   expect(bodiesOf(fetchMock, "PUT", "/api/intake")).toEqual([{ answer: "more" }]);
 });
 
+const STALL_REDUCE = {
+  itemKey: "upper_a:0",
+  exerciseId: "barbell-bench-press",
+  nameVi: BENCH_VI,
+  action: "reduce",
+  reason: { ruleId: "stall.detected", params: { step: "reduce" } },
+};
+const STALL_KEEP = {
+  itemKey: "lower_a:0",
+  exerciseId: "back-squat",
+  nameVi: "Squat",
+  action: "keep",
+  reason: { ruleId: "progress.cut_expectation" },
+};
+const KEEP_LINE = "Squat: khi đang giảm cân, Forge không giảm tạ hay đổi bài vì sức nâng đi ngang.";
+
 it("lists stalled main lifts with what Forge does if they stay stalled", async () => {
-  openWeek({
-    "/api/week": [
-      200,
-      {
-        ...WEEK,
-        stalls: [
-          {
-            itemKey: "upper_a:0",
-            exerciseId: "barbell-bench-press",
-            nameVi: BENCH_VI,
-            action: "reduce",
-            reason: { ruleId: "stall.detected", params: { step: "reduce" } },
-          },
-          {
-            itemKey: "lower_a:0",
-            exerciseId: "back-squat",
-            nameVi: "Squat",
-            action: "keep",
-            reason: { ruleId: "progress.cut_expectation" },
-          },
-        ],
-      },
-    ],
-  });
+  openWeek({ "/api/week": [200, { ...WEEK, stalls: [STALL_REDUCE, STALL_KEEP] }] });
   const section = await screen.findByRole("region", { name: "Bài chính đang chững" });
   expect(
     within(section).getByText(
       `${BENCH_VI}: đang chững. Nếu đến buổi chính của bài này vẫn vậy, Forge giảm 10% tạ rồi tăng lại từ từ.`,
     ),
   ).toBeInTheDocument();
-  expect(
-    within(section).getByText("Squat: đi ngang khi đang giảm cân, Forge giữ nguyên mức tạ."),
-  ).toBeInTheDocument();
+  expect(within(section).queryByText(KEEP_LINE)).not.toBeInTheDocument();
   fireEvent.click(within(section).getByRole("button", { name: "Tìm hiểu thêm về bài đang chững" }));
   const dialog = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
-  expect(within(dialog).getAllByRole("heading", { level: 3 })).toHaveLength(2);
+  // Its own card only: the cut's card belongs to the other section.
+  expect(within(dialog).getAllByRole("heading", { level: 3 })).toHaveLength(1);
+});
+
+// Spec §14: on a cut, holding strength is no stall; and the load still steps up when the reps allow
+// (older-pain: RDL went 47.5 -> 50 kg while listed here), so the line must not say it is held.
+it("keeps a flat lift on a cut out of the stalled heading", async () => {
+  openWeek({ "/api/week": [200, { ...WEEK, stalls: [STALL_KEEP] }] });
+  const section = await screen.findByRole("region", { name: "Giảm cân mà vẫn giữ sức" });
+  expect(within(section).getByText(KEEP_LINE)).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Bài chính đang chững" })).not.toBeInTheDocument();
+  fireEvent.click(
+    within(section).getByRole("button", { name: "Tìm hiểu thêm về giữ sức khi giảm cân" }),
+  );
+  const dialog = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
+  expect(within(dialog).getByRole("heading", { level: 3 })).toHaveTextContent(
+    "Giảm cân mà vẫn giữ sức",
+  );
 });
 
 it("shows the learned maintenance once Forge has an estimate", async () => {
