@@ -12,7 +12,7 @@ import {
   setsEditableOn,
   syncOpSchema,
 } from "@forge/engine";
-import { and, desc, eq, gt, isNull, lt, max, ne, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, max, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps } from "../app.ts";
@@ -332,10 +332,8 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
             eq(sportSessions.userId, userId),
             ne(sportSessions.id, sport.id),
             lt(sportSessions.startedAt, end),
-            gt(
-              sql`${sportSessions.startedAt} + ${sportSessions.durationMin} * interval '1 minute'`,
-              startedAt,
-            ),
+            // Text, not a Date: beside raw sql no column encodes it, and postgres-js throws on one.
+            sql`${sportSessions.startedAt} + ${sportSessions.durationMin} * interval '1 minute' > ${startedAt.toISOString()}::timestamptz`,
           ),
         )
         .limit(1);
