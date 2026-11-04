@@ -1,8 +1,10 @@
 import {
   type BuildSessionInput,
   buildSession,
+  fractionalSetsFromLogs,
   fractionalSetsFromPlans,
   isPlannedSession,
+  JUNK_SET_RIR,
   type LastPerformance,
   type Level,
   MAJOR_MUSCLES,
@@ -712,6 +714,40 @@ it("READINESS: easy adds nothing to a deload week or a break ramp, which already
     expect(buildSession({ ...input, ...over, easy: true }), JSON.stringify(over)).toEqual(
       buildSession({ ...input, ...over }),
     );
+});
+
+it("DELOAD: stacked eases never plan a set the volume count throws away as junk", () => {
+  const { input } = easyInput();
+  for (const over of [
+    { afterIllness: true },
+    { breakDays: 20 },
+    { breakDays: 40 },
+    { lastPerformance: new Map() }, // every lift a calibration set (RIR 3 + the deload's 2)
+  ] as const) {
+    const s = buildSession({ ...input, ...over, deloadReason: "deload.scheduled" });
+    const logs = s.exercises.flatMap((e) =>
+      e.sets.flatMap((set, setIndex) =>
+        set.targetRir === null
+          ? []
+          : [
+              {
+                exerciseId: e.exerciseId,
+                setIndex,
+                loadKg: set.loadKg,
+                reps: set.targetReps[0],
+                rir: set.targetRir,
+                isWarmup: false,
+                completedAt: "2026-11-02T18:00:00.000Z",
+              },
+            ],
+      ),
+    );
+    expect(logs.length, JSON.stringify(over)).toBeGreaterThan(0);
+    for (const l of logs) expect(l.rir, l.exerciseId).toBeLessThan(JUNK_SET_RIR);
+    const at = new Date("2026-11-02T18:00:00.000Z");
+    const counted = fractionalSetsFromLogs(logs, exerciseById, at, new Date(at.getTime() + 1));
+    expect(Object.keys(counted).length, JSON.stringify(over)).toBeGreaterThan(0);
+  }
 });
 
 it("READINESS: after a sick day easy only takes a set off, never a second 10 % cut", () => {

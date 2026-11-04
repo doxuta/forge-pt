@@ -1,6 +1,7 @@
 import { SINGLE_JOINT_PATTERNS, targetRirFor } from "./autoreg.ts";
 import {
   AFTER_SPORT_NO_HEAVY_LOWER_HOURS,
+  JUNK_SET_RIR,
   PLYO_MAX_PER_WEEK,
   REST_SEC,
   SESSION_TIME,
@@ -443,6 +444,15 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         targetRir: s.targetRir === null ? null : Math.max(s.targetRir, MODERATE_MIN_RIR),
       })),
     }));
+  // The eases stack (a deload on a sick day's session, or on a calibration set), but never up to a
+  // set the volume count would then throw away as junk.
+  exercises = exercises.map((e) => ({
+    ...e,
+    sets: e.sets.map((s) => ({
+      ...s,
+      targetRir: s.targetRir === null ? null : Math.min(s.targetRir, JUNK_SET_RIR - 1),
+    })),
+  }));
   exercises = exercises.map((e) => {
     const rir = e.sets[0]?.targetRir ?? null;
     return rir === null
