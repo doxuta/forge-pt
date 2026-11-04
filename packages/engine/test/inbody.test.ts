@@ -6,7 +6,9 @@ import {
   type InBodyAdviceLine,
   type InBodyContext,
   type InBodyScan,
+  inbodyConflicts,
   inbodyDraftSchema,
+  inbodyLatestMs,
   inbodyStandard,
   JARGON_PATTERN,
 } from "../src/index.ts";
@@ -145,7 +147,7 @@ describe("evaluateInBody, the owner's two scans", () => {
   it("finds fat, visceral fat and the standard weight fine, limb muscle near the low mark", () => {
     expect(only(advice, "fat")).toMatchObject({ tone: "good" });
     expect(only(advice, "fat").bodyVi).toContain("Mỡ 9,9%, trong khoảng khỏe mạnh của nam dưới 40");
-    expect(only(advice, "fat").bodyVi).toContain("(8–20%; máy InBody dùng 10–20%)");
+    expect(only(advice, "fat").bodyVi).toContain("(8 đến dưới 20%; máy InBody dùng 10–20%)");
     expect(only(advice, "fat").bodyVi).toContain("lệch 3–5 điểm");
     expect(only(advice, "visceral")).toMatchObject({ tone: "good", titleVi: "Mỡ nội tạng thấp" });
     const muscle = only(advice, "muscle");
@@ -202,6 +204,38 @@ describe("evaluateInBody, the owner's two scans", () => {
   it("holds scans that pass the shared schema", () => {
     expect(inbodyDraftSchema.safeParse(NOV).success).toBe(true);
     expect(inbodyDraftSchema.safeParse(APR).success).toBe(true);
+    // The owner's real sheet adds up; its strip column too.
+    expect(inbodyConflicts(NOV)).toEqual([]);
+    expect(inbodyConflicts(APR)).toEqual([]);
+  });
+
+  it("names the figures that cannot be one body", () => {
+    expect(inbodyConflicts({ ...NOV, smmKg: 56.1 })).toEqual(["smmKg"]);
+    // 70 % fat of 70 kg leaves 21 kg fat-free: 31 kg of muscle cannot fit.
+    expect(inbodyConflicts({ ...APR, weightKg: 70, smmKg: 31, pbf: 70 })).toEqual(["smmKg"]);
+    expect(inbodyConflicts({ ...NOV, bodyFatKg: 9 })).toEqual(
+      expect.arrayContaining(["bodyFatKg", "pbf", "fatFreeKg", "totalBodyWaterL"]),
+    );
+    expect(inbodyConflicts({ ...NOV, totalBodyWaterL: 150 })).toEqual([
+      "totalBodyWaterL",
+      "proteinKg",
+      "mineralKg",
+      "bodyFatKg",
+    ]);
+    // Rounding on a real sheet stays inside: fat 0,3 kg off weight × fat % is still one body.
+    expect(inbodyConflicts({ ...NOV, bodyFatKg: 5.85, fatFreeKg: 50.25 })).toEqual([]);
+    expect(inbodyDraftSchema.safeParse({ ...NOV, smmKg: 0 }).success).toBe(false);
+    expect(inbodyDraftSchema.safeParse({ ...NOV, smi: 0 }).success).toBe(false);
+  });
+
+  it("dates a scan from 2000 to the end of today, with a few hours for the device's clock", () => {
+    for (const measuredAt of ["1900-01-01T08:00:00+07:00", "0026-11-03T08:00:00+07:00"])
+      expect(inbodyDraftSchema.safeParse({ ...NOV, measuredAt }).success).toBe(false);
+    expect(
+      inbodyDraftSchema.safeParse({ ...NOV, measuredAt: "2000-01-01T00:00:00+07:00" }).success,
+    ).toBe(true);
+    const now = new Date("2026-11-04T05:21:00+07:00");
+    expect(inbodyLatestMs(now)).toBe(Date.parse("2026-11-05T03:00:00+07:00"));
   });
 });
 
@@ -255,7 +289,7 @@ describe("evaluateInBody, other bodies", () => {
     const advice = read([scan], woman);
     expect(only(advice, "fat").tone).toBe("good");
     expect(only(advice, "fat").bodyVi).toContain(
-      "của nữ dưới 40 tuổi (21–33%; máy InBody dùng 18–28%)",
+      "của nữ dưới 40 tuổi (21 đến dưới 33%; máy InBody dùng 18–28%)",
     );
     expect(only(advice, "muscle")).toMatchObject({ tone: "watch" });
     expect(only(advice, "muscle").bodyVi).toContain("mức thấp 5,7 của nữ");
@@ -350,11 +384,49 @@ describe("evaluateInBody, other bodies", () => {
     });
   });
 
+  it("does not let a muscle gain excuse fat that rose against a loss goal", () => {
+    const before = stripScan("b", "2026-08-01T07:00:00+07:00", 55, 27.9, 9.5);
+    const both = { ...NOV, smmKg: 28.9, weightKg: 59, pbf: 14, bodyFatKg: 8.3 };
+    expect(only(read([before, both]), "trend")).toMatchObject({ tone: "good", titleVi: "Cơ tăng" });
+    const lose = read([before, both], { ...OWNER, goal: "lose" });
+    expect(only(lose, "trend")).toMatchObject({ tone: "watch", titleVi: "Cơ tăng, mỡ cũng tăng" });
+    expect(only(lose, "trend").bodyVi).toContain("đi ngược mục tiêu giảm cân");
+    expect(lose?.headlineVi).not.toBe("Các chỉ số đều ổn: cứ tập và ăn như hiện tại.");
+  });
+
+  it("shows % body fat cut, never rounded up, and says the range up to under its edge", () => {
+    const at = (pbf: number, sex: "male" | "female" = "male") =>
+      only(read([{ ...NOV, pbf }], { ...OWNER, sex }), "fat");
+    // 19,96 is inside 8 to under 20: shown 19,9 %, never "20 %, in the range".
+    expect(at(19.96)).toMatchObject({ tone: "good" });
+    expect(at(19.96).bodyVi).toContain("Mỡ 19,9%, trong khoảng khỏe mạnh");
+    // 20 itself is the first value over, and the range says so.
+    expect(at(20)).toMatchObject({ tone: "watch", titleVi: "Mỡ hơi cao" });
+    expect(at(20).bodyVi).toContain(
+      "Mỡ 20%, trên khoảng khỏe mạnh của nam dưới 40 tuổi (8 đến dưới 20%;",
+    );
+    expect(at(20).bodyEn).toContain("(8 to under 20%;");
+    // The obese edge and a woman's edges read the same way.
+    expect(at(24.96)).toMatchObject({ tone: "watch" });
+    expect(at(24.96).bodyVi).toContain("Mỡ 24,9%");
+    expect(at(25)).toMatchObject({ tone: "act", titleVi: "Mỡ cao" });
+    expect(at(33, "female")).toMatchObject({ tone: "watch" });
+    expect(at(32.96, "female")).toMatchObject({ tone: "good" });
+  });
+
   it("says muscle often goes with the weight on a loss, with more protein", () => {
     const before = stripScan("b", "2026-08-01T07:00:00+07:00", 60, 30, 12);
     const advice = read([before, NOV], { ...OWNER, goal: "lose" });
     expect(only(advice, "trend")).toMatchObject({ tone: "watch", titleVi: "Cơ giảm theo cân" });
     expect(only(advice, "trend").bodyVi).toContain("2 g đạm mỗi kg");
+  });
+
+  it("leaves out the clock of a history row read with no time (dated 00:00)", () => {
+    const noTime = stripScan("old", "2026-10-01T00:00:00+07:00", 57, 29.9, 7.2);
+    expect(read([noTime, NOV]).lines.map((l) => l.area)).not.toContain("water");
+    // A strip row with its time printed is still compared.
+    const timed = stripScan("old", "2026-10-01T16:14:00+07:00", 57, 29.9, 7.2);
+    expect(only(read([timed, NOV]), "water").bodyVi).toContain("Hai lần đo lúc 16:14 và 20:19.");
   });
 
   it("names a different device as a reason the two scans are hard to compare", () => {
@@ -399,7 +471,7 @@ describe("evaluateInBody, other bodies", () => {
     const advice = read([scan], ctx);
     expect(only(advice, "muscle")).toMatchObject({ tone: "act", titleVi: "Cơ tay chân còn ít" });
     expect(only(advice, "fat")).toMatchObject({ tone: "act", titleVi: "Mỡ cao" });
-    expect(only(advice, "fat").bodyVi).toContain("nam 40–59 tuổi (11–22%");
+    expect(only(advice, "fat").bodyVi).toContain("nam 40–59 tuổi (11 đến dưới 22%");
     const visceral = only(advice, "visceral");
     expect(visceral).toMatchObject({ tone: "act", titleVi: "Mỡ nội tạng cao" });
     expect(visceral.bodyVi).toContain("Tỉ lệ eo/hông 0,97, từ 0,90 trở lên là mỡ bụng nhiều.");

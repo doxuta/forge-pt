@@ -8,7 +8,7 @@ import {
   SITE_HOW_VI,
   SITE_VI,
 } from "@forge/content";
-import { GIRTH, needsThird, parseKg, SITES, type Site } from "@forge/engine";
+import { addDays, GIRTH, needsThird, parseKg, SITES, type Site } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Button, List } from "konsta/react";
@@ -16,7 +16,12 @@ import { type FormEvent, useState } from "react";
 import { CheckIcon } from "../components/icons.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { FieldRow, GlassButton } from "../components/ui.tsx";
-import { bodyQueryOptions, type MeasureResult, saveMeasurements } from "../data/body.ts";
+import {
+  bodyQueryOptions,
+  deleteMeasurement,
+  type MeasureResult,
+  saveMeasurements,
+} from "../data/body.ts";
 import { failureText } from "../lib/api.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { t } from "../lib/i18n.ts";
@@ -47,18 +52,24 @@ const parseGirth = (site: Site, text: string) => {
 
 /**
  * What a site's fields hold: nothing, a number out of range, two readings waiting for a third,
- * or readings ready to send.
+ * or readings ready to send. Whether Lần 3 shows is decided by the pair alone, so a half-typed
+ * third ("9" on the way to "91") keeps the field and waits; and Lần 3 counts only while it
+ * shows, so a number left in it after the pair agrees is neither sent nor blocking.
  */
 function readSite(site: Site, texts: Texts) {
-  const typed = texts.filter((t) => t.trim() !== "");
+  const pair = [texts[0], texts[1]].map((t) => parseGirth(site, t));
+  const third = pair[0] != null && pair[1] != null && needsThird(site, pair as number[]);
+  if (third) {
+    const c = parseGirth(site, texts[2]);
+    if (c === null) return { state: "third", pair: pair as number[] } as const;
+    const readings: number[] = [...(pair as number[]), c];
+    return { state: "ready", readings, third } as const;
+  }
+  const typed = [texts[0], texts[1]].filter((t) => t.trim() !== "");
   const readings = typed.map((t) => parseGirth(site, t));
   if (readings.length === 0) return { state: "empty" } as const;
   if (readings.some((r) => r === null)) return { state: "bad" } as const;
-  const ok = readings as number[];
-  const pair = [texts[0], texts[1]].map((t) => parseGirth(site, t));
-  const third = pair[0] != null && pair[1] != null && needsThird(site, pair as number[]);
-  if (third && texts[2].trim() === "") return { state: "third", pair: pair as number[] } as const;
-  return { state: "ready", readings: ok, third } as const;
+  return { state: "ready", readings: readings as number[], third } as const;
 }
 
 /**
@@ -89,6 +100,21 @@ function MeasurePage() {
   const blocked = states.some((s) => s.state === "bad" || s.state === "third");
   const canSave = online && !busy && ready.length > 0 && !blocked;
 
+  /** Takes back the site's last reading (a confirmed typo), which the next one is compared with. */
+  async function remove(site: Site, day: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteMeasurement(queryClient, day, site);
+      // Its jump question was about the reading just deleted.
+      setOutcome((o) => ({ ...o, [site]: undefined }));
+    } catch (err) {
+      setError(failureText(err, t("Chưa xoá được số đo.")));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function send(entries: Entry[]) {
     setBusy(true);
     setError(null);
@@ -111,7 +137,7 @@ function MeasurePage() {
     setOutcome(next);
     // Done once every site typed is saved.
     const pending = SITES.some(
-      (s) => next[s]?.kind !== "saved" && texts[s].some((t) => t.trim() !== ""),
+      (s) => next[s]?.kind !== "saved" && readSite(s, texts[s]).state !== "empty",
     );
     if (!pending) void navigate({ to: "/tien-do", replace: true });
   }
@@ -182,7 +208,7 @@ function MeasurePage() {
                   </List>
                   <SiteNote
                     site={site}
-                    badRange={[0, 1, 2].some(
+                    badRange={(showThird ? [0, 1, 2] : [0, 1]).some(
                       (i) =>
                         left.has(`${site}-${i}`) &&
                         texts[site][i].trim() !== "" &&
@@ -192,6 +218,12 @@ function MeasurePage() {
                     outcome={done}
                     hidden={hidden}
                     last={last}
+                    // Today and the 6 days before, as the server allows.
+                    onDelete={
+                      body && last && last.day >= addDays(body.today, -6)
+                        ? () => void remove(site, last.day)
+                        : null
+                    }
                     busy={busy}
                     readings={s.state === "ready" ? s.readings : null}
                     onConfirm={(readings) => void send([{ site, readings, confirm: true }])}
@@ -229,6 +261,7 @@ function SiteNote({
   outcome,
   hidden,
   last,
+  onDelete,
   busy,
   readings,
   onConfirm,
@@ -242,11 +275,15 @@ function SiteNote({
   outcome: Outcome | undefined;
   hidden: boolean;
   last: { day: string; cm: number } | undefined;
+  /** Deletes `last`; null when it is too old to delete. */
+  onDelete: (() => void) | null;
   busy: boolean;
   readings: number[] | null;
   onConfirm: (readings: number[]) => void;
   onAgain: () => void;
 }) {
+  // The last reading whose "Xoá" was tapped: deleted only after the question.
+  const [asking, setAsking] = useState(false);
   return (
     <div className="mt-2 space-y-2 px-[calc(var(--margin)+16px)] t-foot text-text-2">
       {badRange && (
@@ -278,11 +315,56 @@ function SiteNote({
         </div>
       )}
       {last && (
-        <p>
-          {hidden
-            ? t("Lần trước {day}", { day: dayShort(last.day) })
-            : t("Lần trước {cm} cm · {day}", { cm: numberVi(last.cm), day: dayShort(last.day) })}
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="min-w-0 flex-1">
+            {hidden
+              ? t("Lần trước {day}", { day: dayShort(last.day) })
+              : t("Lần trước {cm} cm · {day}", { cm: numberVi(last.cm), day: dayShort(last.day) })}
+          </p>
+          {onDelete && !asking && (
+            <button
+              type="button"
+              className="press-dim -my-2.5 min-h-11 shrink-0 px-1 text-destructive disabled:text-text-3"
+              aria-label={t("Xoá số đo ngày {day}", { day: dayShort(last.day) })}
+              disabled={busy}
+              onClick={() => setAsking(true)}
+            >
+              {t("Xoá")}
+            </button>
+          )}
+        </div>
+      )}
+      {last && onDelete && asking && (
+        <div className="space-y-2">
+          <p className="t-sub text-text">
+            {t("Xoá số đo ngày {day}? Lần đo sau sẽ so với số trước nó.", {
+              day: dayShort(last.day),
+            })}
+          </p>
+          <div className="flex gap-3">
+            <Button
+              rounded
+              type="button"
+              className="min-h-11"
+              disabled={busy}
+              onClick={() => {
+                setAsking(false);
+                onDelete();
+              }}
+            >
+              {t("Xoá số đo")}
+            </Button>
+            <Button
+              rounded
+              clear
+              type="button"
+              className="min-h-11"
+              onClick={() => setAsking(false)}
+            >
+              {t("Huỷ")}
+            </Button>
+          </div>
+        </div>
       )}
     </div>
   );

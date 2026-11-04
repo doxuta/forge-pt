@@ -2,8 +2,8 @@ import { z } from "zod";
 import { MACROS } from "./constants.ts";
 import type { Goal, Muscle } from "./domain.ts";
 import type { Sex } from "./energy.ts";
-import { daysBetween, ddmm, localDate } from "./time.ts";
-import { formatNumberVi } from "./units.ts";
+import { addDays, daysBetween, ddmm, localDate, localMidnight } from "./time.ts";
+import { floorTo, formatNumberVi } from "./units.ts";
 
 /**
  * InBody (bioimpedance) scans: the figures printed on an InBody result sheet, read from a photo
@@ -28,14 +28,23 @@ const segments = z.object({
   leftLeg: segmentReading,
 });
 
+/** A scan dated before 2000 is a typo (no InBody sheet is older); the photo reader holds the same. */
+export const INBODY_YEAR_MESSAGE = "Ngày đo phải từ năm 2000 trở đi";
+
 export const inbodyDraftSchema = z.object({
-  /** When the scan was taken (the sheet's test date and time), ISO 8601. */
-  measuredAt: z.string().datetime({ offset: true }),
+  /**
+   * When the scan was taken (the sheet's test date and time), ISO 8601. The year as written is
+   * the local year: a year like 0026 would also be stored as a date no client can read back.
+   */
+  measuredAt: z
+    .string()
+    .datetime({ offset: true })
+    .refine((s) => s.slice(0, 4) >= "2000", INBODY_YEAR_MESSAGE),
   /** The device model printed on the sheet ("InBody270"), when known. */
   device: z.string().max(40).nullable(),
   weightKg: z.number().min(20).max(400),
-  /** Skeletal muscle mass. */
-  smmKg: kg,
+  /** Skeletal muscle mass: never 0 on a sheet. */
+  smmKg: kg.positive(),
   /** Percent body fat. */
   pbf: z.number().min(1).max(80),
   bodyFatKg: kg.nullable(),
@@ -49,11 +58,66 @@ export const inbodyDraftSchema = z.object({
   /** The InBody score out of 100 (can exceed 100 for very muscular people). */
   score: z.number().min(0).max(150).nullable(),
   /** Skeletal muscle index, kg/m². */
-  smi: z.number().min(0).max(30).nullable(),
+  smi: z.number().positive().max(30).nullable(),
   lean: segments.nullable(),
   fat: segments.nullable(),
 });
 export type InBodyDraft = z.infer<typeof inbodyDraftSchema>;
+
+/** The sheet's own sums, kg: what a real sheet keeps to, and a misread or typo breaks. */
+export const INBODY_SUMS = {
+  /** Water + protein + mineral + fat is printed as the weight ("Sum of the above"). */
+  sumKg: 1,
+  /** Fat kg against weight × fat %, fat-free mass against weight − fat. */
+  partKg: 0.3,
+} as const;
+
+// The epsilon keeps a gap of exactly the tolerance inside it (0.3 is 0.30000000000000004 apart).
+const near = (a: number, b: number, tolerance: number) => Math.abs(a - b) <= tolerance + 1e-9;
+
+/**
+ * The fields whose figures contradict each other, by path; empty when the sheet adds up. Muscle
+ * is part of the fat-free mass, so it is always under weight × (1 − fat %); the rest are the
+ * sheet's own sums, checked when their figures are there. The typed sheet is refused on these
+ * (POST /api/inbody) and the photo's are flagged to check (ai/inbody-read.ts): one rule.
+ */
+export function inbodyConflicts(
+  s: Pick<InBodyDraft, "weightKg" | "smmKg" | "pbf"> &
+    Partial<
+      Pick<InBodyDraft, "bodyFatKg" | "totalBodyWaterL" | "proteinKg" | "mineralKg" | "fatFreeKg">
+    >,
+): string[] {
+  const out = new Set<string>();
+  if (s.smmKg >= s.weightKg * (1 - s.pbf / 100)) out.add("smmKg");
+  const [fat, water, protein, mineral, fatFree] = [
+    s.bodyFatKg,
+    s.totalBodyWaterL,
+    s.proteinKg,
+    s.mineralKg,
+    s.fatFreeKg,
+  ].map((x) => x ?? null);
+  if (
+    water !== null &&
+    protein !== null &&
+    mineral !== null &&
+    fat !== null &&
+    !near(water + protein + mineral + fat, s.weightKg, INBODY_SUMS.sumKg)
+  )
+    for (const k of ["totalBodyWaterL", "proteinKg", "mineralKg", "bodyFatKg"]) out.add(k);
+  if (fat !== null && !near(fat, (s.weightKg * s.pbf) / 100, INBODY_SUMS.partKg))
+    out.add("bodyFatKg").add("pbf");
+  if (fatFree !== null && fat !== null && !near(fatFree, s.weightKg - fat, INBODY_SUMS.partKg))
+    out.add("fatFreeKg");
+  return [...out];
+}
+
+/**
+ * The latest instant a scan may be dated: the end of today in Vietnam, plus a few hours for a
+ * device clock a few minutes fast or on Korean time (+09:00). "Not after today" as the API says.
+ */
+export function inbodyLatestMs(now: Date): number {
+  return localMidnight(addDays(localDate(now), 1)).getTime() + 3 * 3_600_000;
+}
 export type InBodyScan = InBodyDraft & { id: string };
 
 /** What POST /api/inbody/extract returns: the sheet read into a draft, for the owner to check. */
@@ -186,6 +250,15 @@ const num = (x: number, digits = 1): Text => {
   const r = round(x, digits);
   return { vi: formatNumberVi(r), en: String(r) };
 };
+/** Where % body fat sits in its band: healthy from `low` up to under `high`. */
+type FatLevel = "low" | "healthy" | "over" | "obese";
+const fatLevel = (pbf: number, band: PbfBand): FatLevel =>
+  pbf < band.low ? "low" : pbf >= band.obese ? "obese" : pbf >= band.high ? "over" : "healthy";
+const fatAbove = (pbf: number, ctx: InBodyContext) => {
+  const level = fatLevel(pbf, pbfBand(ctx));
+  return level === "over" || level === "obese";
+};
+
 /** A cut-off with its one decimal kept: "7,0". */
 const mark = (x: number, digits = 1): Text => ({
   vi: x.toFixed(digits).replace(".", ","),
@@ -374,18 +447,22 @@ function muscleOf(scan: InBodyDraft, ctx: InBodyContext): Finding | null {
 /** % body fat against the healthy range for sex and age, the device's own band beside it. */
 function fatOf(scan: InBodyDraft, ctx: InBodyContext): Finding {
   const band = pbfBand(ctx);
+  const level = fatLevel(scan.pbf, band);
   const [dLow, dHigh] = INBODY.devicePbf[ctx.sex];
-  const p = num(scan.pbf);
+  // Cut, never rounded up, so 19.96 shows 19,9 % inside "8 đến dưới 20%", like its level.
+  const shownPbf = floorTo(scan.pbf, 1);
+  const p = { vi: formatNumberVi(shownPbf), en: String(shownPbf) };
   const who = { vi: `${SEX[ctx.sex].vi} ${band.age.vi}`, en: `${SEX[ctx.sex].en} ${band.age.en}` };
+  // `high` is the first value over (Gallagher), so the range is said as "up to under" it.
   const range = {
-    vi: `${who.vi} (${band.low}–${band.high}%; máy InBody dùng ${dLow}–${dHigh}%)`,
-    en: `${who.en} (${band.low}–${band.high}%; InBody uses ${dLow}–${dHigh}%)`,
+    vi: `${who.vi} (${band.low} đến dưới ${band.high}%; máy InBody dùng ${dLow}–${dHigh}%)`,
+    en: `${who.en} (${band.low} to under ${band.high}%; InBody uses ${dLow}–${dHigh}%)`,
   };
   const wobble = {
     vi: "Máy đo kiểu này có thể lệch 3–5 điểm, nên xem số đổi ra sao qua nhiều lần đo.",
     en: "This kind of scale can be off by 3–5 points, so go by how the number moves across scans.",
   };
-  if (scan.pbf < band.low)
+  if (level === "low")
     return finding(
       "fat",
       "watch",
@@ -396,7 +473,7 @@ function fatOf(scan: InBodyDraft, ctx: InBodyContext): Finding {
       },
       { vi: "mỡ thấp", en: "body fat is low" },
     );
-  if (scan.pbf >= band.obese)
+  if (level === "obese")
     return finding(
       "fat",
       "act",
@@ -407,7 +484,7 @@ function fatOf(scan: InBodyDraft, ctx: InBodyContext): Finding {
       },
       { vi: "mỡ cao", en: "body fat is high" },
     );
-  if (scan.pbf >= band.high)
+  if (level === "over")
     return finding(
       "fat",
       "watch",
@@ -499,7 +576,7 @@ function visceralOf(scan: InBodyDraft, ctx: InBodyContext): Finding | null {
  */
 function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): Finding {
   const { goal } = ctx;
-  const fatOver = latest.pbf >= pbfBand(ctx).high;
+  const fatOver = fatAbove(latest.pbf, ctx);
   const [day0, day1] = [dayOf(before), dayOf(latest)];
   const withYear = day0.slice(0, 4) !== day1.slice(0, 4);
   const [t0, t1] = [dateText(day0, withYear), dateText(day1, withYear)];
@@ -590,6 +667,18 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
       },
       { vi: "mỡ tăng nhanh hơn cơ", en: "fat is rising faster than muscle" },
     );
+  // Gaining muscle does not excuse fat that rises against a loss goal.
+  if (muscleUp && fatUp && goal === "lose")
+    return finding(
+      "trend",
+      "watch",
+      { vi: "Cơ tăng, mỡ cũng tăng", en: "Muscle up, fat up too" },
+      {
+        vi: `${from.vi}${muscle.vi} nhưng ${fat.vi}. Cơ tăng là tốt, nhưng mỡ tăng đi ngược mục tiêu giảm cân: nên xem lại lượng ăn và giữ đủ buổi tập.`,
+        en: `${from.en}${muscle.en} but fat from ${fat.en}. More muscle is good, but rising fat runs against your loss goal: look again at how much you eat and keep all your sessions.`,
+      },
+      { vi: "mỡ tăng so với lần đo trước", en: "fat went up since the last scan" },
+    );
   if (muscleUp && fatUp)
     return finding(
       "trend",
@@ -656,11 +745,37 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
   );
 }
 
+/**
+ * A row from a history strip whose column had no time: the reader dates it 00:00. ponytail: told
+ * by its shape (weight, muscle and fat % only, at exactly 00:00), so a real midnight strip scan
+ * loses its clock line too; upgrade path: store "time unknown" on the row.
+ */
+const STRIP_EXTRAS = [
+  "device",
+  "bodyFatKg",
+  "totalBodyWaterL",
+  "proteinKg",
+  "mineralKg",
+  "fatFreeKg",
+  "bmrKcal",
+  "visceralLevel",
+  "waistHip",
+  "score",
+  "smi",
+  "lean",
+  "fat",
+] as const satisfies ReadonlyArray<keyof InBodyDraft>;
+const noClock = (s: InBodyDraft) =>
+  clockOf(s) === "00:00" && STRIP_EXTRAS.every((k) => s[k] === null);
+
 /** The two scans compared were taken at different times of day, or on different devices. */
 function conditionsOf(before: InBodyDraft, latest: InBodyDraft): Finding | null {
   const [c0, c1] = [clockOf(before), clockOf(latest)];
   const apart = Math.abs(minutesOf(c0) - minutesOf(c1));
-  const clockApart = Math.min(apart, 24 * 60 - apart) >= INBODY.clockHours * 60;
+  const clockApart =
+    !noClock(before) &&
+    !noClock(latest) &&
+    Math.min(apart, 24 * 60 - apart) >= INBODY.clockHours * 60;
   // "[InBody270]", "InBody 270" and "InBody270" are one model.
   const model = (d: string | null) => d?.toLowerCase().replace(/[^a-z0-9]/g, "") || null;
   const devices =
@@ -708,8 +823,8 @@ function targetOf(scan: InBodyDraft, ctx: InBodyContext): Finding | null {
     en: `The way InBody works it out (${pbf}% fat, lean mass no lower than the standard for ${h.en} cm), your mark is about ${w.en} kg: ${lean.en} and ${fat.en}. It's a general yardstick, not a goal you must hit.`,
   };
   const title = { vi: "Mốc cân nặng chuẩn", en: "Standard weight" };
-  const band = pbfBand(ctx);
-  if (ctx.goal === "lose" && std.addLeanKg >= 0.5 && scan.pbf < band.high)
+  const over = fatAbove(scan.pbf, ctx);
+  if (ctx.goal === "lose" && std.addLeanKg >= 0.5 && !over)
     return finding(
       "target",
       "watch",
@@ -720,7 +835,7 @@ function targetOf(scan: InBodyDraft, ctx: InBodyContext): Finding | null {
       },
       { vi: "mục tiêu giảm cân có thể chưa hợp", en: "a weight-loss goal may not fit" },
     );
-  if (ctx.goal === "gain" && scan.pbf >= band.high)
+  if (ctx.goal === "gain" && over)
     return finding(
       "target",
       "watch",

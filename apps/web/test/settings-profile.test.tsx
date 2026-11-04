@@ -65,7 +65,7 @@ const BODY: BodyView = {
   due: false,
   lastDay: "2026-11-27",
   series: girths,
-  readings: readGirths(girths),
+  readings: readGirths(girths, "2026-11-29"),
 };
 
 /** PUT /api/profile echoes its body, as the API does. */

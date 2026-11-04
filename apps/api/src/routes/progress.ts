@@ -46,6 +46,7 @@ import {
   weekStartLocal,
   weekStreak,
   weightTrend,
+  whtrShown,
 } from "@forge/engine";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte } from "drizzle-orm";
 import { Hono } from "hono";
@@ -239,7 +240,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
   const rawBmi = bmi(weightKg, profile.heightCm);
   const bmiValue = bmiShown(rawBmi);
   const waistCm = latestWaist(waist, profile.waistCm);
-  const whtr = waistCm !== null ? round2(waistCm / profile.heightCm) : null;
+  const whtr = waistCm !== null ? whtrShown(waistCm, profile.heightCm) : null;
   const lifts = await liftsFor(db, userId, at, from);
   const foodDays = await foodDaysFor(db, userId, at, {
     day: targets.day,
@@ -365,7 +366,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
       heightCm: profile.heightCm,
       today: targets.day,
       trend: series,
-      girths: readGirths(await seriesOf(db, userId)),
+      girths: readGirths(await seriesOf(db, userId), targets.day),
       lifts,
       since: switchedOn,
     }),

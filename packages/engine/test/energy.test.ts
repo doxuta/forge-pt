@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ageFrom,
   balanceKcal,
+  bmi,
   bmiBand,
   bmiShown,
   clampTarget,
@@ -19,6 +20,7 @@ import {
   sportKcal,
   sportKcalByDay,
   stepsKcal,
+  whtrShown,
 } from "../src/index.ts";
 
 const NONE: EnergyContext["limits"] = {
@@ -255,6 +257,25 @@ describe("energy targets", () => {
       isLean({ ...B, waistCm: null }),
       isLean({ ...A, waistCm: null }),
     ]).toEqual([true, false, true, true, false]); // an unknown waist under BMI 23 fails closed: lean
+  });
+  it("reads a BMI that is exactly a cut-off by hand as that cut-off, not just under it", () => {
+    // 64 / 1.6² is 24.999999999999996 in floating point.
+    expect([bmi(64, 160), bmi(51.2, 160), bmi(76.8, 160), bmi(64.8, 180)]).toEqual([
+      25, 20, 30, 20,
+    ]);
+    expect(bmiBand(bmi(64, 160))).toBe("obese");
+    expect(bmiShown(bmi(51.2, 160))).toBe(20);
+    expect(bmiBand(bmi(51.2, 160))).toBe("normal");
+    // BMI 20.0 is out of the low band, so a lose goal gets its deficit.
+    const at20: EnergyContext = { ...A, sex: "female", heightCm: 160, weightKg: 51.2, waistCm: 70 };
+    expect(initialTarget(at20).kcal).toBeLessThan(maintenancePrior(at20).kcal);
+  });
+  it("cuts the shown waist-to-height ratio like BMI, so it agrees with the lean cut-off", () => {
+    expect(whtrShown(78.9, 158)).toBe(0.49);
+    expect(isLean({ ...A, heightCm: 158, weightKg: 52, waistCm: 78.9 })).toBe(true);
+    expect(whtrShown(79, 158)).toBe(0.5);
+    expect(isLean({ ...A, heightCm: 158, weightKg: 52, waistCm: 79 })).toBe(false);
+    expect(whtrShown(57, 100)).toBe(0.57);
   });
   it("COMPUTED-1: a lean-BMI cut with no waist gets the lean caps, not the non-lean ones", () => {
     // male 23 y, 172 cm, 62 kg (BMI 21.0, above the low band), sedentary 4 x 60, lose 1.0 %/week

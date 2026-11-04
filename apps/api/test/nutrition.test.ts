@@ -773,15 +773,24 @@ describe("POST /api/waist", () => {
     expect(logs.map((l) => l.cm)).toEqual([88]);
   });
 
-  it("rejects a waist outside 10–300 cm", async () => {
+  it("rejects a waist outside 40–200 cm, a tape no adult reads", async () => {
     const { u } = await member();
-    for (const cm of [9.9, 300.5]) {
+    for (const cm of [10, 39.9, 200.5, 300]) {
       const res = await u.post("/api/waist", { cm });
       expect(res.status).toBe(422);
       expect(await res.json()).toEqual({
         error: "invalid",
-        message: "Vòng eo phải từ 10 đến 300 cm",
+        message: "Vòng eo phải từ 40 đến 200 cm",
       });
+    }
+    // Nhập số đo and Hồ sơ hold the same range, the neck its own.
+    const measured = await u.post("/api/measurements", {
+      entries: [{ site: "waist", readings: [10], confirm: true }],
+    });
+    expect(measured.status).toBe(422);
+    for (const over of [{ waistCm: 10 }, { neckCm: 10 }, { neckCm: 300 }]) {
+      const res = await u.put("/api/profile", { ...USER_A, ...over });
+      expect(res.status, JSON.stringify(over)).toBe(422);
     }
   });
 

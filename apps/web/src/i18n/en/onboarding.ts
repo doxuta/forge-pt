@@ -47,7 +47,8 @@ export default {
   "Đi lại nhẹ": "Lightly active",
   "Vận động vừa": "Moderately active",
   "Lao động nặng": "Heavy physical work",
-  "Nhập số từ 10 đến 300": "Enter a number from 10 to 300",
+  "Nhập số từ 40 đến 200": "Enter a number from 40 to 200",
+  "Nhập số từ 20 đến 70": "Enter a number from 20 to 70",
   "Nhập số từ 100 đến 250": "Enter a number from 100 to 250",
   "Nhập số kg từ 30 đến 250, ví dụ 62,5": "Enter a weight from 30 to 250 kg, e.g. 62.5",
 

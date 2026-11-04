@@ -3,7 +3,9 @@ import {
   evaluateInBody,
   type InBodyAdvice,
   type InBodyScan,
+  inbodyConflicts,
   inbodyDraftSchema,
+  inbodyLatestMs,
   localDate,
 } from "@forge/engine";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -31,6 +33,7 @@ export const INBODY_MESSAGES = {
   aiOff: "AI đang tắt cho tài khoản này.",
   duplicate: "Lần đo này đã có trong Forge",
   future: "Ngày đo không được sau hôm nay",
+  mismatch: "Các số của lần đo không khớp nhau, kiểm tra lại",
   notFound: "Không tìm thấy",
 } as const;
 
@@ -115,9 +118,8 @@ async function adviceOf(db: Db, userId: string, scans: InBodyScan[]): Promise<In
   return evaluateInBody(scans, { ...profile, age });
 }
 
-/** A scan dated after tomorrow is a misread date (a day of slack for the sheet's clock). */
-const inFuture = (measuredAt: string, now: Date) =>
-  Date.parse(measuredAt) > now.getTime() + 86_400_000;
+/** A scan dated after today is a misread date (a few hours of slack for the sheet's clock). */
+const inFuture = (measuredAt: string, now: Date) => Date.parse(measuredAt) > inbodyLatestMs(now);
 
 export function inbodyRoutes(deps: AppDeps) {
   const { db, now } = deps;
@@ -154,15 +156,25 @@ export function inbodyRoutes(deps: AppDeps) {
       const { measuredAt, ...draft } = body.data;
       if (inFuture(measuredAt, now()))
         return c.json({ error: "invalid", message: INBODY_MESSAGES.future }, 422);
+      // Figures that cannot be one body (muscle over the fat-free mass, sums off) are a typo.
+      const fields = inbodyConflicts(body.data);
+      if (fields.length > 0)
+        return c.json({ error: "invalid", message: INBODY_MESSAGES.mismatch, fields }, 422);
       // The same test saved twice is a duplicate, unless only its history-strip figures were
-      // saved (from a later sheet): its own sheet then fills them in. A full scan is never replaced.
+      // saved (from a later sheet): its own sheet then fills them in, holding the same three
+      // numbers. A full scan, or a bare one with other numbers, is never replaced.
       const [row] = await db
         .insert(inbodyScans)
         .values({ ...draft, userId: c.var.user.id, measuredAt: new Date(measuredAt) })
         .onConflictDoUpdate({
           target: [inbodyScans.userId, inbodyScans.measuredAt],
           set: draft,
-          setWhere: stripOnly,
+          setWhere: and(
+            stripOnly,
+            sql`${inbodyScans.weightKg} = excluded.weight_kg`,
+            sql`${inbodyScans.smmKg} = excluded.smm_kg`,
+            sql`${inbodyScans.pbf} = excluded.pbf`,
+          ),
         })
         .returning(scan);
       if (!row) return c.json({ error: "duplicate", message: INBODY_MESSAGES.duplicate }, 409);
@@ -179,6 +191,8 @@ export function inbodyRoutes(deps: AppDeps) {
         const { entries } = body.data;
         if (entries.some((e) => inFuture(e.measuredAt, now())))
           return c.json({ error: "invalid", message: INBODY_MESSAGES.future }, 422);
+        if (entries.some((e) => inbodyConflicts(e).length > 0))
+          return c.json({ error: "invalid", message: INBODY_MESSAGES.mismatch }, 422);
         // One row per instant: the same scan twice in the request, or already saved, is skipped.
         const unique = new Map(entries.map((e) => [Date.parse(e.measuredAt), e]));
         const added = await db

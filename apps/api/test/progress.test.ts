@@ -743,6 +743,16 @@ describe("GET /api/progress", () => {
     });
   });
 
+  it("cuts the waist-to-height ratio like BMI: 0,4994 shows 0,49, as lean as the engine reads it", async () => {
+    const env = await setupApp(new Date("2026-11-02T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", { ...USER_A, heightCm: 158, weightKg: 52, waistCm: 78.9 });
+    expect((await progress(u)).body).toMatchObject({ whtr: 0.49 });
+    // BMI exactly 25 by hand (64 / 1,6²) is 25,0 and obese, not 24,9.
+    await u.put("/api/profile", { ...USER_A, heightCm: 160, weightKg: 64, waistCm: 80 });
+    expect((await progress(u)).body).toMatchObject({ bmi: 25, bmiBand: "obese", whtr: 0.5 });
+  });
+
   it("reads the newest waist log and lists every log", async () => {
     const env = await setupApp(new Date("2026-11-23T01:00:00Z"));
     const u = await authed(env.app, env.db, env.clock);

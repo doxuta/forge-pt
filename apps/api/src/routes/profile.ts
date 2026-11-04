@@ -1,5 +1,5 @@
 import { type DbOrTx, profiles, weighIns } from "@forge/db";
-import { currentWeight, localDate, WEIGHT } from "@forge/engine";
+import { currentWeight, GIRTH, localDate, WEIGHT } from "@forge/engine";
 import { asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -17,7 +17,8 @@ const BODY = ["sex", "birthYear", "heightCm", "jobActivity"] as const;
 // Height, weight (the weigh-in range) and age (18-130: the screening blocks anyone under 18, and Cài đặt
 // can edit the birth year after it) also keep the energy formulas positive and the outlier reference
 // plausible, so a typo cannot break the calorie targets downstream.
-const cm = z.number().min(10).max(300);
+// The waist and neck take the tape ranges of Nhập số đo, inside the table's 10–300 cm CHECK.
+const cm = (site: "waist" | "neck") => z.number().min(GIRTH[site].minCm).max(GIRTH[site].maxCm);
 const MIN_AGE = 18; // adults only, as the screening and the spec
 const MAX_AGE = 130; // the screening accepts ages up to 130
 
@@ -31,8 +32,8 @@ const profileBody = (year: number) =>
       .max(year - MIN_AGE),
     heightCm: z.number().min(100).max(250),
     weightKg: z.number().min(WEIGHT.minKg).max(WEIGHT.maxKg),
-    waistCm: cm.nullish(),
-    neckCm: cm.nullish(),
+    waistCm: cm("waist").nullish(),
+    neckCm: cm("neck").nullish(),
     jobActivity: z.enum(["sedentary", "light", "moderate", "heavy"]),
     goal: z.enum(["gain", "lose", "recomp"]),
     ratePctPerWeek: z.number().min(0).max(1),

@@ -180,7 +180,7 @@ describe("a rising waist is fat only above its healthy level", () => {
       ...gain,
       weightKg: 56.7,
       trend: weightTrend(weighIns),
-      girths: readGirths(series),
+      girths: readGirths(series, gain.today),
       lifts: [bench],
       ...over,
     });

@@ -10,17 +10,18 @@ import {
   type BodyValue,
   HEIGHT_ERROR,
   JOB_OPTIONS,
+  NECK_ERROR,
   parseCm,
   parseHeightCm,
   readDraft,
   SEX_OPTIONS,
   saveDraft,
+  WAIST_ERROR,
   WEIGHT_ERROR,
 } from "../lib/onboarding.ts";
 
 export const Route = createFileRoute("/_onboard/bat-dau/ho-so")({ component: BodyStep });
 
-const CM_ERROR = "Nhập số từ 10 đến 300";
 const show = (n: number | null | undefined) => (n == null ? "" : String(n));
 
 function BodyStep() {
@@ -39,8 +40,8 @@ function BodyStep() {
   const heightCm = parseHeightCm(text.height);
   const kg = parseKg(text.weight);
   const weightKg = kg !== null && isPlausibleWeight(kg) ? kg : null;
-  const waistCm = parseCm(text.waist);
-  const neckCm = parseCm(text.neck);
+  const waistCm = parseCm(text.waist, "waist");
+  const neckCm = parseCm(text.neck, "neck");
   const neckOk = !text.neck.trim() || neckCm !== null; // optional
   const body: BodyValue | null =
     sex && job && heightCm !== null && weightKg !== null && waistCm !== null && neckOk
@@ -78,8 +79,8 @@ function BodyStep() {
         <List strong inset>
           {input("height", "Chiều cao (cm)", heightCm !== null, HEIGHT_ERROR)}
           {input("weight", "Cân nặng (kg)", weightKg !== null, WEIGHT_ERROR)}
-          {input("waist", "Vòng eo (cm)", waistCm !== null, CM_ERROR)}
-          {input("neck", "Vòng cổ (cm, không bắt buộc)", neckOk, CM_ERROR)}
+          {input("waist", "Vòng eo (cm)", waistCm !== null, WAIST_ERROR)}
+          {input("neck", "Vòng cổ (cm, không bắt buộc)", neckOk, NECK_ERROR)}
         </List>
         <Choice
           legend="Công việc hằng ngày"

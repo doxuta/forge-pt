@@ -17,6 +17,7 @@ import {
   outlierRef,
   type SleepLog,
   sleepMinutes,
+  WAIST,
   type WaistLog,
   type WaistResult,
   type WeighIn,
@@ -33,7 +34,7 @@ import { readBody } from "../http/body.ts";
 import { answerIntake, loadTargets, rebaseTargets, undoThisWeek } from "../nutrition/targets.ts";
 
 const kgMessage = "Cân nặng phải từ 30 đến 250 kg";
-const cmMessage = "Vòng eo phải từ 10 đến 300 cm";
+const cmMessage = `Vòng eo phải từ ${WAIST.minCm} đến ${WAIST.maxCm} cm`;
 
 export const weighInBody = z.object({
   kg: z.number({ error: kgMessage }).min(30, kgMessage).max(250, kgMessage),
@@ -62,7 +63,7 @@ export const stepsBody = z.object({
     .min(0, stepsMessage)
     .max(100000, stepsMessage),
 });
-const dayString = z
+export const dayString = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày không hợp lệ")
   // A real calendar day: Date.parse rolls "2026-02-30" over to 03-02, and the database refuses it.
@@ -83,7 +84,7 @@ export const flagDayOk = (day: string, today: string) => day <= today && day >= 
 const DELETE_DAY_MESSAGE = "Chỉ xoá được lần cân hôm nay hoặc tối đa 6 ngày trước";
 const NO_WEIGH_IN_MESSAGE = "Không có lần cân nào ngày này";
 const waistBody = z.object({
-  cm: z.number({ error: cmMessage }).min(10, cmMessage).max(300, cmMessage),
+  cm: z.number({ error: cmMessage }).min(WAIST.minCm, cmMessage).max(WAIST.maxCm, cmMessage),
   confirm: z.boolean().optional(),
 });
 const intakeBody = z.object({ answer: z.enum(["less", "about", "more"]) });

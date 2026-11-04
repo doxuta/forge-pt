@@ -81,6 +81,11 @@ export default {
   "Đo lại": "Measure again",
   "Lần trước {day}": "Last time {day}",
   "Lần trước {cm} cm · {day}": "Last time {cm} cm · {day}",
+  "Xoá số đo ngày {day}": "Delete the measurement from {day}",
+  "Xoá số đo ngày {day}? Lần đo sau sẽ so với số trước nó.":
+    "Delete the measurement from {day}? The next one will be compared with the one before it.",
+  "Xoá số đo": "Delete measurement",
+  "Chưa xoá được số đo.": "Couldn't delete the measurement.",
 
   // Strength.
   "Tập vài buổi có bài chính để thấy sức mạnh tăng thế nào.":

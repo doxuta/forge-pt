@@ -1,4 +1,4 @@
-import { type Goal, type Level, parseKg, type ScreeningAnswers } from "@forge/engine";
+import { GIRTH, type Goal, type Level, parseKg, type ScreeningAnswers } from "@forge/engine";
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "./api.ts";
 
@@ -108,12 +108,14 @@ const VN_YEAR = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh",
 export const birthYearFromAge = (age: number, now = new Date()) =>
   Number(VN_YEAR.format(now)) - age;
 
-/** Parses a typed length in cm ("82,5" or "82.5"); null outside the API's 10–300 cm. */
-export function parseCm(text: string): number | null {
+/** Parses a typed waist or neck in cm ("82,5" or "82.5"); null outside the API's tape range. */
+export function parseCm(text: string, site: "waist" | "neck"): number | null {
   // ponytail: cm follow the same decimal rules as kg, so reuse parseKg and narrow the range.
   const n = parseKg(text);
-  return n !== null && n >= 10 && n <= 300 ? n : null;
+  return n !== null && n >= GIRTH[site].minCm && n <= GIRTH[site].maxCm ? n : null;
 }
+export const WAIST_ERROR = "Nhập số từ 40 đến 200";
+export const NECK_ERROR = "Nhập số từ 20 đến 70";
 
 // The body questions, shared by the onboarding step and Cài đặt › Hồ sơ. Vietnamese, as the
 // t() keys: Choice translates the option labels, and the errors go through t() where shown.
@@ -133,7 +135,7 @@ export const WEIGHT_ERROR = "Nhập số kg từ 30 đến 250, ví dụ 62,5";
 
 /** A typed height; null outside PUT /api/profile's 100–250 cm, where the energy formulas stay sane. */
 export function parseHeightCm(text: string): number | null {
-  const cm = parseCm(text);
+  const cm = parseKg(text);
   return cm !== null && cm >= 100 && cm <= 250 ? cm : null;
 }
 

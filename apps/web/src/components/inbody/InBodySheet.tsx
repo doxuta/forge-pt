@@ -3,7 +3,9 @@ import {
   type InBodyDraft,
   type InBodyScan,
   type InBodySegment,
+  inbodyConflicts,
   inbodyDraftSchema,
+  inbodyLatestMs,
 } from "@forge/engine";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
@@ -81,11 +83,6 @@ function inputValue(iso: string): string {
 }
 // ponytail: Vietnam keeps +07:00 all year, so the sheet's own clock maps to one offset.
 const fromInput = (value: string) => `${value}:00+07:00`;
-/**
- * A scan dated after tomorrow is a misread date (a day of slack for the sheet's clock): the API's
- * own window, so a gym device a few minutes fast, or on Korean time, still saves.
- */
-const LATEST_MS = 86_400_000;
 
 /** A number as typed in a field: both decimals kept, no thousands dot ("1462", "2,71"). */
 const fieldText = (n: number | null | undefined) =>
@@ -144,7 +141,8 @@ function readForm(form: Form) {
     form.date === inputValue(form.measuredAt) ? form.measuredAt : fromInput(form.date);
   if (
     !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(form.date) ||
-    Date.parse(measuredAt) > Date.now() + LATEST_MS
+    // The API's own window: today, plus a few hours for a device clock fast or on Korean time.
+    Date.parse(measuredAt) > inbodyLatestMs(new Date())
   )
     bad.add("measuredAt");
   const parsed = inbodyDraftSchema.safeParse({
@@ -155,6 +153,8 @@ function readForm(form: Form) {
     fat: block("fat"),
   });
   if (!parsed.success) for (const issue of parsed.error.issues) bad.add(issue.path.join("."));
+  // Figures that cannot be one body, as the API refuses them: noted on each field to check.
+  else for (const path of inbodyConflicts(parsed.data)) bad.add(path);
   return { draft: parsed.success && bad.size === 0 ? parsed.data : null, bad, partial };
 }
 
