@@ -740,11 +740,14 @@ it("DELOAD: stacked eases never plan a set the volume count throws away as junk"
           ? []
           : [
               {
+                id: `${e.exerciseId}:${setIndex}`,
+                sessionId: "s",
                 exerciseId: e.exerciseId,
                 setIndex,
                 loadKg: set.loadKg,
                 reps: set.targetReps[0],
                 rir: set.targetRir,
+                pain: null,
                 isWarmup: false,
                 completedAt: "2026-11-02T18:00:00.000Z",
               },
