@@ -159,6 +159,37 @@ describe("a session left open a day never reads as a day of training", () => {
   });
 });
 
+describe("a reopened session the next start closes", () => {
+  it("keeps its minutes when the reopen logged nothing", async () => {
+    const s = await user(new Date("2026-11-03T01:00:00Z"));
+    const id = crypto.randomUUID();
+    await s.sync(await s.start(id, s.clock.now), setOp(id, s.clock.now));
+    s.clock.now = new Date("2026-11-03T02:00:00Z");
+    await s.sync(setOp(id, s.clock.now), finishOp(id, s.clock.now));
+    s.clock.now = new Date("2026-11-03T12:00:00Z");
+    await s.sync({ op: "session.reopen", id, at: iso(s.clock.now) });
+    s.clock.now = new Date("2026-11-04T01:00:00Z");
+    await s.sync(await s.start(crypto.randomUUID(), s.clock.now));
+    expect(await s.minutes(id)).toBe(60);
+  });
+
+  it("still takes the sitting off when sets came after the reopen", async () => {
+    const s = await user(new Date("2026-11-03T01:00:00Z"));
+    const id = crypto.randomUUID();
+    await s.sync(await s.start(id, s.clock.now), setOp(id, s.clock.now));
+    s.clock.now = new Date("2026-11-03T02:00:00Z");
+    await s.sync(setOp(id, s.clock.now), finishOp(id, s.clock.now));
+    s.clock.now = new Date("2026-11-03T03:00:00Z");
+    await s.sync({ op: "session.reopen", id, at: iso(s.clock.now) });
+    s.clock.now = new Date("2026-11-03T03:30:00Z");
+    await s.sync(setOp(id, s.clock.now));
+    s.clock.now = new Date("2026-11-04T01:00:00Z");
+    await s.sync(await s.start(crypto.randomUUID(), s.clock.now));
+    // 01:00 to 03:30, less the hour it sat finished.
+    expect(await s.minutes(id)).toBe(90);
+  });
+});
+
 describe("a clock at year 1", () => {
   const now = at("2026-11-04", "18:00");
 

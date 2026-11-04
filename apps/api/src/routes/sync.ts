@@ -136,7 +136,13 @@ async function closeStale(tx: DbOrTx, userId: string, id: string, startedAt: Dat
     else
       await tx
         .update(sessions)
-        .set({ status: s.pausedMs > 0 ? "done" : "abandoned", finishedAt: last })
+        .set({
+          status: s.pausedMs > 0 ? "done" : "abandoned",
+          finishedAt: last,
+          // Ended at its last set, the time it sat finished may all lie after that: the reopen
+          // logged nothing, so none of it comes off the session's minutes.
+          pausedMs: last.getTime() - s.startedAt.getTime() > s.pausedMs ? s.pausedMs : 0,
+        })
         .where(eq(sessions.id, s.id));
   }
 }
