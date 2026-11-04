@@ -332,15 +332,9 @@ function WeightBody({ data }: { data: ProgressView }) {
       <InBodyWeight last={lastWeighIn} />
     </div>
   );
-  if (!last)
-    return (
-      <>
-        {head}
-        <p className="mt-2 t-sub">{t("Cần 3 lần cân để có cân nặng trung bình.")}</p>
-      </>
-    );
+  if (!lastWeighIn) return <p className="t-sub">{t("Cần 3 lần cân để có cân nặng trung bình.")}</p>;
   // x = days since the first point on the chart (weigh-ins start before the average does).
-  const days = [trend[0]?.day ?? last.day, ...weighIns.map((w) => w.day)].sort();
+  const days = [...trend.slice(0, 1).map((t) => t.day), ...weighIns.map((w) => w.day)].sort();
   // At least the last four weeks up to today, as Health draws a month: a lone weigh-in sits at
   // its date inside a real time axis instead of floating alone in an empty box.
   const end = [today, days.at(-1) ?? today].sort().at(-1) ?? today;
@@ -349,6 +343,28 @@ function WeightBody({ data }: { data: ProgressView }) {
   // A date every week back from the end, oldest first.
   const ticks: string[] = [];
   for (let d = end; d >= origin; d = addDays(d, -7)) ticks.unshift(d);
+  // Each weigh-in is drawn from the first one on; the average joins once there are enough.
+  const dots = weighIns.map((w) => ({ x: x(w.day), y: w.kg, muted: w.status === "excluded" }));
+  const xTicks = ticks.map((day) => ({ x: x(day), label: dayShort(day) }));
+  if (!last)
+    return (
+      <>
+        {head}
+        <p className="mt-2 t-sub">{t("Cần 3 lần cân để có cân nặng trung bình.")}</p>
+        <div className="mt-3">
+          <LineChart
+            label={t("Biểu đồ cân nặng 12 tuần")}
+            tone="weight"
+            line={[]}
+            dots={dots}
+            xDomain={[0, x(end)]}
+            yAxis={{ minSpan: 2, format: (v) => kg(v) }}
+            xTicks={xTicks}
+          />
+        </div>
+        <p className="mt-1 t-foot text-text-2">{t("Chấm: từng lần cân")}</p>
+      </>
+    );
   // The band opens at the last point of the average so it continues the line instead of floating
   // a week out.
   const band = projection?.length
@@ -384,11 +400,11 @@ function WeightBody({ data }: { data: ProgressView }) {
           tone="weight"
           line={trend.map((t) => ({ x: x(t.day), y: t.kg, restart: t.restart, gap: t.gap }))}
           restartLabel={restart && t("Tính lại từ {kg} kg", { kg: kg(restart.kg) })}
-          dots={weighIns.map((w) => ({ x: x(w.day), y: w.kg, muted: w.status === "excluded" }))}
+          dots={dots}
           band={band}
           xDomain={[0, Math.max(x(end), band.at(-1)?.x ?? 0)]}
           yAxis={{ minSpan: 2, format: (v) => kg(v) }}
-          xTicks={ticks.map((day) => ({ x: x(day), label: dayShort(day) }))}
+          xTicks={xTicks}
         />
       </div>
       <p className="mt-1 t-foot text-text-2">

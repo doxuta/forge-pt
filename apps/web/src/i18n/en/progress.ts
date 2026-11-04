@@ -31,6 +31,7 @@ export default {
   "Tính lại từ {kg} kg": "Restarted at {kg} kg",
   "Chấm: từng lần cân · Đường: cân nặng trung bình · Vùng mờ: khoảng có thể tới sau 8 tuần":
     "Dots: each weigh-in · Line: average weight · Shaded: where it may be in 8 weeks",
+  "Chấm: từng lần cân": "Dots: each weigh-in",
   "Chấm: từng lần cân · Đường: cân nặng trung bình": "Dots: each weigh-in · Line: average weight",
   "Bám chỉ tiêu thì sau 8 tuần, cân nặng trung bình có thể ở khoảng {low}–{high} kg.":
     "Stick to your targets and in 8 weeks your average weight may be around {low}–{high} kg.",

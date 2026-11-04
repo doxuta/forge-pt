@@ -369,7 +369,11 @@ it("asks for three weigh-ins before showing a trend", async () => {
   expect(await screen.findByText("Cần 3 lần cân để có cân nặng trung bình.")).toBeInTheDocument();
   // The number typed still leads.
   expect(screen.getByText("79,9")).toBeInTheDocument();
-  expect(screen.queryByRole("img", { name: "Biểu đồ cân nặng 12 tuần" })).not.toBeInTheDocument();
+  // The weigh-ins already show as dots; the average's line waits for the third.
+  const chart = screen.getByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
+  expect(chart.querySelectorAll("polyline")).toHaveLength(0);
+  expect(chart.querySelectorAll("circle")).toHaveLength(2);
+  expect(screen.getByText("Chấm: từng lần cân")).toBeInTheDocument();
 });
 
 it("renders an empty progress without crashing", async () => {
