@@ -16,8 +16,8 @@ export default {
   "Cơ thể 3D": "3D body",
   Cơ: "Muscle",
   Mỡ: "Fat",
-  "Mô hình vẽ từ số đo của lần gần nhất, không phải ảnh chụp. Chỗ chưa đo là ước tính; vai chưa đo thì ước từ vòng ngực.":
-    "A model drawn from your latest scan, not a photo. Anything not measured is estimated; unmeasured shoulders are estimated from your chest.",
+  "Mô hình vẽ từ số đo của lần gần nhất, không phải ảnh chụp. Chỗ chưa đo là ước tính.":
+    "A model drawn from your latest scan, not a photo. Anything not measured is estimated.",
 
   // The scan's numbers, as the sheet names them.
   "Lần đo mới nhất": "Latest scan",

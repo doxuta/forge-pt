@@ -232,6 +232,9 @@ const STANDARD: Record<
 };
 const STANDARD_BMI = 22;
 const SHOULDER_PER_CHEST = 1.186;
+// ponytail: off. Squeezing the shoulder band from 111 to 97 cm boxed the shoulders and the owner
+// found the body warped. On again when narrowing moves the arms in instead of crushing the deltoids.
+export const SHOULDER_ESTIMATE = false;
 /** ANSUR II men's shoulder circumference over stature: lean P10 0.59, all men's range 0.52–0.79. */
 const SHOULDER_PER_STATURE = { min: 0.56, max: 0.8 };
 /** Used when the profile has no usable height. */
@@ -351,7 +354,7 @@ export function shoulderTarget(
   const muscleCm = (skinCm: number) => skinCm - 2 * Math.PI * targets.chest.fatCm;
   if (typeof cm === "number" && Number.isFinite(cm) && cm >= 60 && cm <= 200)
     return { skinCm: cm, muscleCm: muscleCm(cm), source: "tape" };
-  if (targets.chest.source !== "tape") return null;
+  if (!SHOULDER_ESTIMATE || targets.chest.source !== "tape") return null;
   const h = heightOf(n);
   const est = Math.min(
     SHOULDER_PER_STATURE.max * h,

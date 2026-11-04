@@ -16,6 +16,7 @@ import {
   LIMBS,
   latestGirths,
   type SegmentReadings,
+  SHOULDER_ESTIMATE,
   SITE_KEYS,
   type SiteKey,
   shoulderLevels,
@@ -948,13 +949,17 @@ describe("the shoulder ring", () => {
     return { step, kink };
   };
 
-  it("reads the chest × 1.186 estimate on the owner, the other tapes as they were", () => {
-    const fit = fitOf("owner");
-    expect(fit.shoulder?.source).toBe("estimate");
-    expect(fit.shoulder?.skinCm).toBeCloseTo(82 * 1.186, 6);
-    ringHolds(fit, 82 * 1.186);
-    sitesHold(fit);
-  }, 120_000);
+  it.skipIf(!SHOULDER_ESTIMATE)(
+    "reads the chest × 1.186 estimate on the owner, the other tapes as they were",
+    () => {
+      const fit = fitOf("owner");
+      expect(fit.shoulder?.source).toBe("estimate");
+      expect(fit.shoulder?.skinCm).toBeCloseTo(82 * 1.186, 6);
+      ringHolds(fit, 82 * 1.186);
+      sitesHold(fit);
+    },
+    120_000,
+  );
 
   it("reads a measured 95 cm on the owner, smooth, the deltoids inside the skin", () => {
     const fit = fitBody(rig, fitters, withGirths(OWNER, { shoulder: 95 }));
@@ -973,38 +978,42 @@ describe("the shoulder ring", () => {
     }
   }, 120_000);
 
-  it("puts the ring at the deltoids' widest: no dent, no level over the target there", () => {
-    const { muscle: m, skin: s, shoulder } = fitOf("owner");
-    if (!s || !shoulder) throw new Error("no ring");
-    const y0 = rig.joints.rightArm.y_root - 0.11;
-    const rows: string[] = [];
-    let peak = { y: 0, x: 0 };
-    const profile: number[] = [];
-    for (let y = y0; y <= rig.joints.rightArm.y_root + 0.03; y += 0.01) {
-      let x = 0;
-      m.meshes.forEach((mesh, mi) => {
-        codes[mi].forEach((c, v) => {
-          if (c === "DE" && Math.abs(muscle[mi].position[3 * v + 1] - y) < 0.005)
-            x = Math.max(x, Math.abs(mesh.position[3 * v]));
+  it.skipIf(!SHOULDER_ESTIMATE)(
+    "puts the ring at the deltoids' widest: no dent, no level over the target there",
+    () => {
+      const { muscle: m, skin: s, shoulder } = fitOf("owner");
+      if (!s || !shoulder) throw new Error("no ring");
+      const y0 = rig.joints.rightArm.y_root - 0.11;
+      const rows: string[] = [];
+      let peak = { y: 0, x: 0 };
+      const profile: number[] = [];
+      for (let y = y0; y <= rig.joints.rightArm.y_root + 0.03; y += 0.01) {
+        let x = 0;
+        m.meshes.forEach((mesh, mi) => {
+          codes[mi].forEach((c, v) => {
+            if (c === "DE" && Math.abs(muscle[mi].position[3 * v + 1] - y) < 0.005)
+              x = Math.max(x, Math.abs(mesh.position[3 * v]));
+          });
         });
-      });
-      profile.push(x);
-      if (x > peak.x) peak = { y, x };
-      const hull = hullAt(skin, s, y);
-      rows.push(`${y.toFixed(2)} ${(x * 100).toFixed(1)} ${hull.toFixed(1)}`);
-      // From the arm tape's end to the acromions, every level a tape could take.
-      expect(hull).toBeLessThan(shoulder.skinCm + (y < y0 + 0.04 ? 7 : 0.5));
-    }
-    console.info(`[body3d fit] the owner's level, deltoid half-width, hull: ${rows.join(", ")}`);
-    // From the ring up the deltoid never narrows and widens again (a waist at the pinned plane).
-    const from = Math.round((shoulderLevels(rig)[0] - y0) / 0.01);
-    // Nor bulges again under it: the arm's own band carries the narrowing down past the deltoid.
-    expect(Math.max(...profile.slice(0, from))).toBeLessThan(profile[from] + 0.002);
-    const top = profile.indexOf(peak.x);
-    for (let i = from + 1; i <= top; i++)
-      expect(profile[i]).toBeGreaterThan(profile[i - 1] - 0.001);
-    expect(Math.abs(hullAt(skin, s, peak.y) - shoulder.skinCm)).toBeLessThan(2.5);
-  }, 120_000);
+        profile.push(x);
+        if (x > peak.x) peak = { y, x };
+        const hull = hullAt(skin, s, y);
+        rows.push(`${y.toFixed(2)} ${(x * 100).toFixed(1)} ${hull.toFixed(1)}`);
+        // From the arm tape's end to the acromions, every level a tape could take.
+        expect(hull).toBeLessThan(shoulder.skinCm + (y < y0 + 0.04 ? 7 : 0.5));
+      }
+      console.info(`[body3d fit] the owner's level, deltoid half-width, hull: ${rows.join(", ")}`);
+      // From the ring up the deltoid never narrows and widens again (a waist at the pinned plane).
+      const from = Math.round((shoulderLevels(rig)[0] - y0) / 0.01);
+      // Nor bulges again under it: the arm's own band carries the narrowing down past the deltoid.
+      expect(Math.max(...profile.slice(0, from))).toBeLessThan(profile[from] + 0.002);
+      const top = profile.indexOf(peak.x);
+      for (let i = from + 1; i <= top; i++)
+        expect(profile[i]).toBeGreaterThan(profile[i - 1] - 0.001);
+      expect(Math.abs(hullAt(skin, s, peak.y) - shoulder.skinCm)).toBeLessThan(2.5);
+    },
+    120_000,
+  );
 
   it("turns the normals with the warp", () => {
     const { skin: s } = fitOf("owner");
@@ -1040,45 +1049,57 @@ describe("the shoulder ring", () => {
     expect(far / count).toBeLessThan(0.15);
   }, 120_000);
 
-  it("widens toward the estimate too, when the chest asks for more", () => {
-    const fit = fitBody(rig, fitters, withGirths(OWNER, { chest: 110 }));
-    if (!fit.skin) throw new Error("no skin fit");
-    const free = fitters.skin.fit(
-      172,
-      Object.fromEntries(SITE_KEYS.map((k) => [k, fit.targets[k].skinCm])) as Record<
-        SiteKey,
-        number
-      >,
-      fit.muscle.skeleton,
-    );
-    expect(ringAt(skin, free)).toBeLessThan(110 * 1.186);
-    ringHolds(fit, 110 * 1.186);
-  }, 120_000);
-
-  it("keeps an unusual chest from dragging the shoulders: the estimate stays in the stature's range", () => {
-    const low = fitBody(rig, fitters, withGirths(OWNER, { chest: 60 }));
-    const high = fitBody(rig, fitters, withGirths(OWNER, { chest: 150 }));
-    expect(low.shoulder?.skinCm).toBeCloseTo(0.56 * 172, 6);
-    expect(high.shoulder?.skinCm).toBeCloseTo(0.8 * 172, 6);
-    for (const fit of [low, high]) {
+  it.skipIf(!SHOULDER_ESTIMATE)(
+    "widens toward the estimate too, when the chest asks for more",
+    () => {
+      const fit = fitBody(rig, fitters, withGirths(OWNER, { chest: 110 }));
       if (!fit.skin) throw new Error("no skin fit");
-      sitesHold(fit);
-      // A 60 cm chest on 172 cm already pokes a few deltoid points out unpinned (39 of 1183).
-      expect(deltoidOutside(fit.muscle, fit.skin).outside).toBeLessThan(25);
-      expect(squeezedEdges(muscle, fit.muscle, 1.35, 1.5).worst).toBeGreaterThan(0.45);
-    }
-  }, 240_000);
+      const free = fitters.skin.fit(
+        172,
+        Object.fromEntries(SITE_KEYS.map((k) => [k, fit.targets[k].skinCm])) as Record<
+          SiteKey,
+          number
+        >,
+        fit.muscle.skeleton,
+      );
+      expect(ringAt(skin, free)).toBeLessThan(110 * 1.186);
+      ringHolds(fit, 110 * 1.186);
+    },
+    120_000,
+  );
 
-  it("takes the slim and big bodies' estimates without breaking them", () => {
-    const slim = fitOf("slim");
-    expect(slim.shoulder?.skinCm).toBeCloseTo(0.56 * 163, 6); // 76 × 1.186 is under the floor
-    ringHolds(slim, 0.56 * 163);
-    const big = fitOf("big");
-    expect(big.shoulder?.skinCm).toBeCloseTo(114 * 1.186, 6);
-    ringHolds(big, 114 * 1.186);
-  }, 120_000);
+  it.skipIf(!SHOULDER_ESTIMATE)(
+    "keeps an unusual chest from dragging the shoulders: the estimate stays in the stature's range",
+    () => {
+      const low = fitBody(rig, fitters, withGirths(OWNER, { chest: 60 }));
+      const high = fitBody(rig, fitters, withGirths(OWNER, { chest: 150 }));
+      expect(low.shoulder?.skinCm).toBeCloseTo(0.56 * 172, 6);
+      expect(high.shoulder?.skinCm).toBeCloseTo(0.8 * 172, 6);
+      for (const fit of [low, high]) {
+        if (!fit.skin) throw new Error("no skin fit");
+        sitesHold(fit);
+        // A 60 cm chest on 172 cm already pokes a few deltoid points out unpinned (39 of 1183).
+        expect(deltoidOutside(fit.muscle, fit.skin).outside).toBeLessThan(25);
+        expect(squeezedEdges(muscle, fit.muscle, 1.35, 1.5).worst).toBeGreaterThan(0.45);
+      }
+    },
+    240_000,
+  );
 
-  it("ignores a shoulder out of range: back to the estimate", () => {
+  it.skipIf(!SHOULDER_ESTIMATE)(
+    "takes the slim and big bodies' estimates without breaking them",
+    () => {
+      const slim = fitOf("slim");
+      expect(slim.shoulder?.skinCm).toBeCloseTo(0.56 * 163, 6); // 76 × 1.186 is under the floor
+      ringHolds(slim, 0.56 * 163);
+      const big = fitOf("big");
+      expect(big.shoulder?.skinCm).toBeCloseTo(114 * 1.186, 6);
+      ringHolds(big, 114 * 1.186);
+    },
+    120_000,
+  );
+
+  it.skipIf(!SHOULDER_ESTIMATE)("ignores a shoulder out of range: back to the estimate", () => {
     const t = bodyTargets(rig, OWNER);
     expect(shoulderTarget(withGirths(OWNER, { shoulder: 500 }), t)?.source).toBe("estimate");
     expect(shoulderTarget(withGirths(OWNER, { shoulder: 95 }), t)?.skinCm).toBe(95);

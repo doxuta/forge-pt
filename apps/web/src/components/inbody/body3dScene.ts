@@ -148,7 +148,9 @@ export interface Body3DScene {
 }
 
 const BASE = `${import.meta.env.BASE_URL}body3d/`;
-const FOV = 30; // degrees, vertical
+// Degrees, vertical. A long lens from far away: close up, a wide one bends the body (big head, curved
+// trunk), which the owner saw.
+const FOV = 14;
 const TURN_MS = 7000; // the one slow turn when first seen
 const RAD_PER_PX = 0.012; // a drag across a phone's card turns it about half way round
 const GLIDE_MS = 320; // how fast a flick's spin dies down
@@ -557,7 +559,7 @@ export function mountBody({
   renderer.setClearColor(0x000000, 0); // the card shows through
   renderer.toneMapping = NeutralToneMapping;
 
-  const camera = new PerspectiveCamera(FOV, 1, 0.05, 20);
+  const camera = new PerspectiveCamera(FOV, 1, 1, 30);
   const scene = new Scene();
   // The light the sculpt was made under, more or less: a soft room, a warm key from the front
   // high and right, a cool rim from behind for the silhouette.
@@ -624,10 +626,12 @@ export function mountBody({
   function place() {
     const { y, height: h } = view();
     // The fitted body stands on the floor at its own height; the camera keeps the flat figure's
-    // framing, scaled, and moves in along its axis to zoom.
-    const distance = h / 2 / Math.tan(MathUtils.degToRad(FOV / 2)) / zoom;
+    // framing, scaled. It zooms with the lens, never by moving in, so the proportions hold.
+    const distance = h / 2 / Math.tan(MathUtils.degToRad(FOV / 2));
     camera.position.set(target.x, y + target.y, distance);
     camera.lookAt(target.x, y + target.y, 0);
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
   }
 
   /** Keeps the view on the body: at zoom 1 centred, closer in free to move as far as the edges. */
