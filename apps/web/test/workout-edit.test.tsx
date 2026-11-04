@@ -219,7 +219,8 @@ it("asks before ending: Tập tiếp keeps going, Kết thúc và lưu opens the
   const { db } = await openLive((id) => [logged(id, "upper_a:0", BENCH, 0, 80)]);
   fireEvent.click(screen.getByRole("button", { name: "Kết thúc buổi" }));
   const ask = screen.getByRole("dialog", { name: "Kết thúc buổi tập" });
-  expect(within(ask).getByText(/^Còn 3 hiệp chưa ghi số: /)).toBeInTheDocument();
+  // Only the choices: no list of unlogged sets above them (the owner found it cut off).
+  expect(within(ask).queryByText(/hiệp chưa ghi số/)).not.toBeInTheDocument();
   expect(screen.queryByRole("dialog", { name: "Kết thúc buổi" })).not.toBeInTheDocument();
   fireEvent.click(within(ask).getByRole("button", { name: "Tập tiếp" }));
   expect(screen.queryByRole("dialog", { name: "Kết thúc buổi tập" })).not.toBeInTheDocument();
@@ -499,7 +500,5 @@ it("names a ticked exercise that still lacks its numbers when ending", async () 
   expect(await screen.findByText(/^2\/2 bài xong/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Kết thúc buổi" }));
   const ask = screen.getByRole("dialog", { name: "Kết thúc buổi tập" });
-  expect(
-    within(ask).getByText(new RegExp(`^Còn \\d+ hiệp chưa ghi số: ${nameOf(BENCH)} \\(2\\)`)),
-  ).toBeInTheDocument();
+  expect(within(ask).getByRole("button", { name: "Kết thúc và lưu" })).toBeInTheDocument();
 });

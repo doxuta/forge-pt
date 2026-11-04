@@ -1230,11 +1230,6 @@ it("speaks English on the overview and the end of a workout", async () => {
     await waitFor(() => expect(done).toHaveAttribute("aria-pressed", "true"));
     fireEvent.click(screen.getByRole("button", { name: "End workout" }));
     const ask = screen.getByRole("dialog", { name: "End this workout" });
-    expect(
-      within(ask).getByText(
-        `2 sets have no numbers yet: ${benchEn} (2). Log them so Forge picks the right weights next time.`,
-      ),
-    ).toBeInTheDocument();
     expect(ask.textContent).not.toMatch(VI_MARK);
     fireEvent.click(within(ask).getByRole("button", { name: "End and save" }));
 

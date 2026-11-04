@@ -94,12 +94,6 @@ export const doneCount = (a: ActiveSession) =>
 export const unloggedCount = (a: ActiveSession) =>
   a.plan.exercises.reduce((n, e) => n + e.sets.filter((_, i) => !logOf(a, e.itemKey, i)).length, 0);
 
-/** Each exercise with sets left unlogged, and how many, in plan order. */
-export const unloggedByItem = (a: ActiveSession) =>
-  a.plan.exercises
-    .map((e) => ({ item: e, count: e.sets.filter((_, i) => !logOf(a, e.itemKey, i)).length }))
-    .filter((x) => x.count > 0);
-
 /** A set of the plan, by item and index. */
 export type SetRef = { itemKey: string; index: number };
 
