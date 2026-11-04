@@ -1012,6 +1012,54 @@ it("never tells a gainer short of the plan to eat less", () => {
   expect(nextAction(notLosing, ateMore, 0.5).metric).toBe("kcal");
 });
 
+// Logs run low: "eat more" needs the scale to agree. Whatever else, the row is about something else.
+const ateLess: WeekCheck = {
+  ...trained,
+  foodDaysLogged: 5,
+  kcal: { mark: "low", avg: 1664, target: 2150 },
+  protein: { mark: "low", avg: 80, target: 120 },
+};
+const recomp = { ...EMPTY.verdict, kind: "recomp_on_track" as const, expectedChange: 0 };
+const cut = { ...notLosing, expectedChange: -0.8 };
+
+it("says eat more only when the weight agrees, never from low logs alone", () => {
+  // Recomp, flat or rising: the logs are short, so the next gap (protein) gets the slot.
+  for (const weightChange of [0, -0.3, 0.1, 0.6])
+    expect(nextAction({ ...recomp, weightChange }, ateLess, 0).metric).toBe("protein");
+  // A cutter behind plan, on plan, or with no weight read yet.
+  for (const weightChange of [0.1, -0.5, -0.8, null])
+    expect(nextAction({ ...cut, weightChange }, ateLess, 0.5).metric).toBe("protein");
+  // A waist rising past healthy, whatever the weight does.
+  const fat = { ...recomp, kind: "recomp_fat" as const };
+  for (const weightChange of [0.7, -0.6])
+    expect(nextAction({ ...fat, weightChange }, ateLess, 0).metric).toBe("protein");
+  // A gain at, above or just under pace, or not yet read.
+  for (const weightChange of [0.8, 0.4, null])
+    expect(nextAction({ ...notGaining, weightChange }, ateLess, 0.25).metric).toBe("protein");
+  // The weight confirms it: falling past plan, or a gainer well behind plan.
+  const ateEnough = { metric: "kcal", text: expect.stringContaining("1.664 / 2.150") };
+  expect(nextAction({ ...cut, weightChange: -1.2 }, ateLess, 0.5)).toMatchObject(ateEnough);
+  expect(nextAction({ ...recomp, weightChange: -0.6 }, ateLess, 0)).toMatchObject(ateEnough);
+  expect(nextAction(notGaining, ateLess, 0.25)).toMatchObject(ateEnough);
+});
+
+it("never says eat more on the week Forge lowered the target", () => {
+  const lowered = { ...ateLess, targetChange: { fromKcal: 2000, toKcal: 1910 } };
+  expect(nextAction({ ...recomp, weightChange: -0.6 }, lowered, 0).metric).toBe("protein");
+  expect(nextAction(notGaining, lowered, 0.25).metric).toBe("protein");
+  // A raise says nothing against it.
+  const raised = { ...ateLess, targetChange: { fromKcal: 1910, toKcal: 2000 } };
+  expect(nextAction({ ...recomp, weightChange: -0.6 }, raised, 0).metric).toBe("kcal");
+});
+
+it("keeps the calibration message when nothing is weighed yet and the logs run low", () => {
+  const unclear = { ...EMPTY.verdict, kind: "unclear" as const, weightChange: null };
+  const logs = { ...trained, kcal: ateLess.kcal };
+  expect(nextAction(unclear, logs, 0.5).metric).toBe("weight");
+  for (const expectedChange of [0, 0.6])
+    expect(nextAction({ ...unclear, expectedChange }, logs, 0.25).metric).toBe("weight");
+});
+
 it("asks for weigh-ins before the tape while the check-in waits for them", () => {
   for (const held of ["few_weighins", "too_little_data"] as const)
     expect(nextAction(notLosing, { ...trained, checkinStatus: held }, 0.5).metric).toBe("weight");
@@ -1119,8 +1167,8 @@ it("speaks English when the owner picks it", async () => {
       ],
       verdict: {
         kind: "lean_gain",
-        weightChange: 0.5,
-        expectedChange: 0.6,
+        weightChange: 0.6,
+        expectedChange: 1.1,
         waistChange: 0,
         sitesUp: [],
         liftsUp: ["Squat thanh đòn sau lưng"],

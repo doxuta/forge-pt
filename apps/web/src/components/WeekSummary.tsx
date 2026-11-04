@@ -75,6 +75,9 @@ function Glyph({ metric }: { metric: Metric }) {
   );
 }
 
+/** The weight's four-week change a body can show from water alone, kg. A Forge choice. */
+const WATER_KG = 0.3;
+
 /**
  * The one thing to do next week: the body's direction first (it says whether the plan works),
  * then the habit furthest off, then what is missing to judge. Never more than one.
@@ -113,7 +116,21 @@ export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
       }),
       metric: "training",
     };
-  if (c.kcal.mark === "low" && c.kcal.avg !== null && c.kcal.target !== null)
+  // Logs run low, so a low log says "eat more" only when the scale agrees (body-analysis spec
+  // 5.7): the weight is read and short of the goal's plan by more than water. Unknown weight, a
+  // rising waist, or a week Forge just cut the target never say it.
+  const scaleSaysShort =
+    v.weightChange !== null &&
+    v.weightChange < v.expectedChange - WATER_KG &&
+    v.kind !== "recomp_fat";
+  const justCut = c.targetChange && c.targetChange.toKcal < c.targetChange.fromKcal;
+  if (
+    c.kcal.mark === "low" &&
+    scaleSaysShort &&
+    !justCut &&
+    c.kcal.avg !== null &&
+    c.kcal.target !== null
+  )
     return {
       text: t(
         "Ăn đủ calo: tuần qua trung bình {avg} / {target} kcal mỗi ngày (hoặc bạn ghi thiếu món).",
