@@ -433,12 +433,111 @@ it("PAIN: Bỏ bài này drops the exercise, logs the pain and marks the same-mu
     ticks: { "upper_a:0": true },
     pendingPain: null,
     pendingPainKind: null,
-    painMuscles: ["chest"],
+    painMuscles: ["chest", "triceps", "front_delts"],
   });
   // The other chest exercise is marked, the back one is not.
-  const marked = screen.getAllByText(/Dùng nhóm cơ đang đau/u);
+  const marked = screen.getAllByText(/Đụng chỗ đang đau/u);
   expect(marked).toHaveLength(1);
   expect(marked[0]?.closest("li")).toHaveTextContent(nameOf(DB_BENCH));
+});
+
+const SITE_LABELS = ["Vai", "Khuỷu tay", "Cổ tay", "Lưng dưới", "Gối", "Hông", "Không rõ"];
+
+it("PAIN: asks where it hurts from 3 up and logs the answer on the set", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
+  const sheet = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
+  fireEvent.click(within(sheet).getByRole("button", { name: "2" }));
+  await within(sheet).findByRole("group", { name: "Đau này mới hay đã lâu?" });
+  expect(within(sheet).queryByRole("group", { name: "Đau ở đâu?" })).toBeNull();
+
+  fireEvent.click(within(sheet).getByRole("button", { name: "3" }));
+  const where = await within(sheet).findByRole("group", { name: "Đau ở đâu?" });
+  expect(
+    within(where)
+      .getAllByRole("button")
+      .map((b) => b.textContent),
+  ).toEqual(SITE_LABELS);
+  fireEvent.click(within(where).getByRole("button", { name: "Vai" }));
+  await waitFor(() =>
+    expect(within(where).getByRole("button", { name: "Vai" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    ),
+  );
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+  await logSet({ reps: "8", rir: "2" });
+  const [log] = await waitForSetLogs(db, 1);
+  expect(log).toMatchObject({ pain: 3, painSite: "shoulder" });
+  expect(await db.activeSession.get("current")).toMatchObject({ pendingPainSite: null });
+});
+
+it("PAIN: an answer picked at 3 is dropped when the level comes back under 3", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  fireEvent.click(screen.getByRole("button", { name: "Báo đau" }));
+  const sheet = screen.getByRole("dialog", { name: "Đau ở mức nào? (0–10)" });
+  fireEvent.click(within(sheet).getByRole("button", { name: "4" }));
+  const where = await within(sheet).findByRole("group", { name: "Đau ở đâu?" });
+  fireEvent.click(within(where).getByRole("button", { name: "Gối" }));
+  await waitFor(async () =>
+    expect((await db.activeSession.get("current"))?.pendingPainSite).toBe("knee"),
+  );
+  fireEvent.click(within(sheet).getByRole("button", { name: "2" }));
+  await waitFor(() =>
+    expect(within(sheet).queryByRole("group", { name: "Đau ở đâu?" })).toBeNull(),
+  );
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+  await logSet({ reps: "8", rir: "2" });
+  const [log] = await waitForSetLogs(db, 1);
+  expect(log).toMatchObject({ pain: 2, painSite: null });
+});
+
+it("PAIN: Không rõ is stored as unknown and steers by muscle, not by joint", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
+  const sheet = await reportPain("5", /Đau mới/u);
+  const where = await within(sheet).findByRole("group", { name: "Đau ở đâu?" });
+  fireEvent.click(within(where).getByRole("button", { name: "Không rõ" }));
+  await waitFor(async () =>
+    expect((await db.activeSession.get("current"))?.pendingPainSite).toBe("unknown"),
+  );
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+  await logSet({ reps: "8", rir: "2" });
+  const [log] = await waitForSetLogs(db, 1);
+  expect(log).toMatchObject({ pain: 5, painKind: "acute", painSite: "unknown" });
+  const active = await db.activeSession.get("current");
+  expect(active?.painMuscles).toEqual(["chest", "triceps", "front_delts"]);
+  expect(active?.painJoints).toBeUndefined();
+});
+
+it("PAIN: new pain at the shoulder takes the swaps and later lifts that load it", async () => {
+  const plan = planOf([
+    item(BENCH, sets(2, 2, 80), { substitutes: [LAT_PULLDOWN] }),
+    item("overhead-press", sets(2, 2, 40), { itemKey: "upper_a:1" }),
+    item("seated-cable-row", sets(2, 2, 60), { itemKey: "upper_a:2" }),
+  ]);
+  const { db } = await open(plan);
+  const sheet = await reportPain("6", /Đau mới/u);
+  // The pulldown spares the chest, so it is a fine swap until the pain is placed at the shoulder.
+  expect(await within(sheet).findByRole("button", { name: "Đổi bài" })).toBeInTheDocument();
+  const where = await within(sheet).findByRole("group", { name: "Đau ở đâu?" });
+  fireEvent.click(within(where).getByRole("button", { name: "Vai" }));
+  await waitFor(() => expect(within(sheet).queryByRole("button", { name: "Đổi bài" })).toBeNull());
+  fireEvent.click(within(sheet).getByRole("button", { name: "Bỏ bài này" }));
+
+  await screen.findByRole("heading", { name: "Thân trên A" });
+  const [report] = await waitForSetLogs(db, 1);
+  expect(report).toMatchObject({
+    exerciseId: BENCH,
+    pain: 6,
+    painSite: "shoulder",
+    isWarmup: true,
+  });
+  const active = await db.activeSession.get("current");
+  expect(active?.painJoints).toEqual(["shoulder"]);
+  expect(active?.painMuscles).toBeUndefined();
+  const marked = screen.getAllByText(/Đụng chỗ đang đau/u);
+  expect(marked).toHaveLength(1);
+  expect(marked[0]?.closest("li")).toHaveTextContent(nameOf("overhead-press"));
 });
 
 it("PAIN: a swap later in the session also skips the muscles hurt earlier", async () => {

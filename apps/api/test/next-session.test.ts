@@ -88,6 +88,7 @@ type Log = {
   swappedFrom?: string;
   pain?: number;
   painKind?: "acute" | "chronic";
+  painSite?: "shoulder" | "unknown";
   isWarmup?: boolean;
 };
 
@@ -127,6 +128,7 @@ async function seed(
         rir: l.rir,
         pain: l.pain ?? null,
         painKind: l.painKind ?? null,
+        painSite: l.painSite ?? null,
         isWarmup: l.isWarmup ?? false,
         completedAt: new Date(at.getTime() + (i + 1) * 60_000),
         swappedFrom: l.swappedFrom ?? null,

@@ -1,6 +1,8 @@
 import type {
+  Joint,
   Muscle,
   PainKind,
+  PainSite,
   PersonalBest,
   PlannedSession,
   Reason,
@@ -48,11 +50,16 @@ export type ActiveSession = {
   pendingPain: number | null;
   /** "Đau này mới hay đã lâu?" for pendingPain; missing on sessions started before the question. */
   pendingPainKind?: PainKind | null;
+  /** "Đau ở đâu?" for pendingPain from 3 up (painSiteOf); missing on older sessions. */
+  pendingPainSite?: PainSite | null;
   /**
-   * Muscles of exercises where new pain was reported this session: their swaps and the rest of the
-   * session's exercises that load them are steered away. On this device only.
+   * Muscles of exercises where new pain with no located joint was reported this session: their
+   * swaps and the rest of the session's exercises that load them are steered away. On this device
+   * only.
    */
   painMuscles?: Muscle[];
+  /** The same for new pain located at a joint: the exercises loading it are steered away. */
+  painJoints?: Joint[];
   restStartedAt: number | null;
   /** Records beaten this session, one per exercise. Missing on sessions started before v2. */
   newRecords?: SessionRecord[];

@@ -1,9 +1,11 @@
-import { exerciseById } from "@forge/content";
+import { exerciseById, jointsLoaded } from "@forge/content";
 import {
   type Exercise,
   formatNumberVi,
   isNewPain,
+  type Joint,
   type Muscle,
+  type PainSite,
   type PlannedExercise,
   type PlannedSet,
   type SessionDetail,
@@ -65,18 +67,50 @@ export function viewOf(a: ActiveSession, item: PlannedExercise): ItemView {
   };
 }
 
+/** From this level the sheet asks "Đau ở đâu?": the yellow light, where the lifter can tell. */
+export const PAIN_SITE_MIN = 3;
+
+/** The answer to "Đau ở đâu?" to send with the pending pain (picked at 3, then lowered: no answer). */
+export const painSiteOf = (a: ActiveSession): PainSite | null =>
+  (a.pendingPain ?? 0) >= PAIN_SITE_MIN ? (a.pendingPainSite ?? null) : null;
+
+export type PainAvoid = { muscles: Muscle[]; joints: Joint[] };
+
 /**
- * Muscles to keep away from: those of earlier new pain this session, plus the exercise being
- * reported now when the pending pain counts as new (see isNewPain).
+ * What to keep away from: earlier new pain this session, plus the pain being reported now when it
+ * counts as new (see isNewPain): the joint it was located at, or else the primary and secondary
+ * muscles of the exercise, the same rule as the next plans' (painBlocks).
  */
-export function painAvoid(a: ActiveSession, view: ItemView | null): Muscle[] {
-  const now = isNewPain(a.pendingPain, a.pendingPainKind) ? (view?.ex?.primary ?? []) : [];
-  return [...new Set([...(a.painMuscles ?? []), ...now])];
+export function painAvoid(a: ActiveSession, view: ItemView | null): PainAvoid {
+  const fresh = isNewPain(a.pendingPain, a.pendingPainKind);
+  const site = fresh ? painSiteOf(a) : null;
+  const joint = site !== null && site !== "unknown" ? site : null;
+  const ex = fresh && joint === null ? view?.ex : undefined;
+  return {
+    muscles: [
+      ...new Set([...(a.painMuscles ?? []), ...(ex?.primary ?? []), ...(ex?.secondary ?? [])]),
+    ],
+    joints: [...new Set([...(a.painJoints ?? []), ...(joint ? [joint] : [])])],
+  };
 }
 
-/** True when the exercise loads any of `muscles` as a primary mover. */
-export const loadsAny = (ex: Exercise | undefined, muscles: Muscle[]) =>
-  muscles.length > 0 && !!ex?.primary.some((m) => muscles.includes(m));
+/** The pending pain is on a log now: clear it, and keep what it steers away from. */
+export function settlePain(a: ActiveSession, view: ItemView | null) {
+  const { muscles, joints } = painAvoid(a, view);
+  return {
+    pendingPain: null,
+    pendingPainKind: null,
+    pendingPainSite: null,
+    ...(muscles.length > 0 && { painMuscles: muscles }),
+    ...(joints.length > 0 && { painJoints: joints }),
+  };
+}
+
+/** True when the exercise loads an avoided joint, or an avoided muscle as a primary mover. */
+export const loadsAny = (ex: Exercise | undefined, avoid: PainAvoid) =>
+  !!ex &&
+  (ex.primary.some((m) => avoid.muscles.includes(m)) ||
+    jointsLoaded(ex).some((j) => avoid.joints.includes(j)));
 
 export const setKey = (itemKey: string, i: number) => `${itemKey}:${i}`;
 

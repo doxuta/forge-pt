@@ -1,6 +1,13 @@
-import { EQUIPMENT } from "@forge/content";
+import { EQUIPMENT, exerciseById } from "@forge/content";
 import { type Db, sessions, setLogs } from "@forge/db";
-import type { PlannedSession, Reason, SyncResult, TodaySession, WeekOverview } from "@forge/engine";
+import {
+  type PlannedSession,
+  type Reason,
+  type SyncResult,
+  syncOpSchema,
+  type TodaySession,
+  type WeekOverview,
+} from "@forge/engine";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import type { Stats } from "../src/routes/progress.ts";
@@ -96,6 +103,69 @@ const session = async (db: Db, id: string) =>
   (await db.select().from(sessions).where(eq(sessions.id, id)))[0];
 
 describe("POST /api/sync", () => {
+  it("PAIN: a located pain sent through sync spares that joint for 7 days", async () => {
+    const env = await setupApp();
+    const u = await member(env);
+    const nextPlan = async () => {
+      const res = await u.get("/api/sessions/next");
+      expect(res.status).toBe(200);
+      return (await res.json()) as { slotKey: string; plan: PlannedSession };
+    };
+    const first = await nextPlan();
+    expect(first.slotKey).toBe("upper_a");
+    const patterns = (p: PlannedSession) =>
+      p.exercises.map((e) => exerciseById(e.exerciseId)?.pattern);
+    expect(patterns(first.plan)).toEqual(
+      expect.arrayContaining(["horizontal_push", "vertical_push"]),
+    );
+
+    // Pain on the bench press, reported at the shoulder; the session is left, so upper_a comes again.
+    const S = crypto.randomUUID();
+    const hurt = setLog(S, 0, {
+      exerciseId: "barbell-bench-press",
+      pain: 6,
+      painKind: "acute",
+      painSite: "shoulder",
+      completedAt: env.clock.now.toISOString(),
+    });
+    const startNow = { ...start(S, first.plan), startedAt: env.clock.now.toISOString() };
+    const done = await u.sync([startNow, hurt]);
+    expect(done).toEqual({ applied: 2, duplicates: 0, rejected: [] });
+    const [row] = await env.db.select().from(setLogs);
+    expect(row).toMatchObject({ pain: 6, painKind: "acute", painSite: "shoulder" });
+    // The stored session gives the answer back, so undoing a deleted set keeps it.
+    const stored = await u.get(`/api/sessions/${S}`);
+    expect(await stored.json()).toMatchObject({ logs: [{ painSite: "shoulder" }] });
+    await u.sync([{ ...abandon(S), at: env.clock.now.toISOString() }]);
+
+    const sore = await nextPlan();
+    expect(patterns(sore.plan)).not.toContain("horizontal_push");
+    expect(patterns(sore.plan)).not.toContain("vertical_push");
+    expect(sore.plan.reasons).toContainEqual({
+      ruleId: "pain.skip_joint",
+      params: { joint: "shoulder" },
+    });
+
+    env.clock.now = new Date(env.clock.now.getTime() + 7 * 24 * 60 * 60 * 1000 + 60_000);
+    const healed = await nextPlan();
+    expect(patterns(healed.plan)).toEqual(
+      expect.arrayContaining(["horizontal_push", "vertical_push"]),
+    );
+  });
+
+  it("PAIN: a pain site outside the list is refused, and an old client's op without one syncs", async () => {
+    const env = await setupApp();
+    const u = await member(env);
+    const S = crypto.randomUUID();
+    const neck = setLog(S, 0, { pain: 5, painKind: "acute", painSite: "neck" });
+    expect(syncOpSchema.safeParse(neck).success).toBe(false);
+    const res = await u.sync([start(S), neck, setLog(S, 1, { pain: 5, painKind: "acute" })]);
+    expect(res.applied).toBe(2);
+    expect(res.rejected).toHaveLength(1);
+    const [row] = await env.db.select().from(setLogs);
+    expect(row?.painSite).toBeNull();
+  });
+
   it("applies a full offline session exactly once even if sent twice", async () => {
     const env = await setupApp();
     const u = await member(env);

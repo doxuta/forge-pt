@@ -166,7 +166,8 @@ export function isNewPain(pain: number | null, kind: PainKind | null | undefined
 }
 
 /**
- * Whether a logged pain flags the exercise's primary muscles for 7 days, so the builder avoids them.
+ * Whether a logged pain flags the area for 7 days, so the builder avoids it: the joint it was
+ * located at, or else the exercise's primary and secondary muscles (painBlocks in @forge/content).
  * New pain (new injury, swelling, rising, numbness or weakness, sharp; or long-standing at 8 or
  * more) does at any level; long-standing stable pain below the ceiling never does: progression
  * lightens the lift instead (Smith 2017, BJSM). Unanswered keeps the old red rule.

@@ -39,6 +39,7 @@ const toLog = (r: LogRow): SetLog & { swappedFrom: string | null } => ({
   rir: r.rir,
   pain: r.pain,
   painKind: r.painKind,
+  painSite: r.painSite,
   isWarmup: r.isWarmup,
   completedAt: r.completedAt.toISOString(),
   swappedFrom: r.swappedFrom,

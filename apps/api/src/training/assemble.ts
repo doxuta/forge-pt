@@ -1,4 +1,4 @@
-import { EXERCISES, exerciseById } from "@forge/content";
+import { EXERCISES, exerciseById, painBlocks } from "@forge/content";
 import {
   type Db,
   dayFlags,
@@ -32,7 +32,6 @@ import {
   neutralInput,
   nextSlotKey,
   type PlannedSession,
-  painFlagsMuscles,
   projectWeek,
   type Readiness,
   type Reason,
@@ -239,6 +238,7 @@ export async function loadEngineInputs(
       rir: r.rir,
       pain: r.pain,
       painKind: r.painKind,
+      painSite: r.painSite,
       isWarmup: r.isWarmup,
       completedAt: r.completedAt.toISOString(),
       swappedFrom: r.swappedFrom,
@@ -526,11 +526,10 @@ export async function loadEngineInputs(
     }
   }
 
-  const painFlags = new Set<Muscle>();
-  for (const s of all)
-    for (const l of s.logs)
-      if (painFlagsMuscles(l) && Date.parse(l.completedAt) >= now.getTime() - WEEK_MS)
-        for (const m of exerciseById(l.exerciseId)?.primary ?? []) painFlags.add(m);
+  const { painFlags, painJoints } = painBlocks(
+    all.flatMap((s) => s.logs),
+    now,
+  );
 
   const limits = screening?.limits as
     | { moderateOnly?: boolean; noHighProtein?: boolean }
@@ -559,6 +558,7 @@ export async function loadEngineInputs(
       declaredRows.map((r) => [r.exerciseId, { loadKg: r.loadKg, reps: r.reps }]),
     ),
     painFlags,
+    painJoints,
     plyoSessionsThisWeek: all.filter(
       (s) =>
         s.status !== "abandoned" &&

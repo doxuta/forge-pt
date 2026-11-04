@@ -1,8 +1,10 @@
-import type { Exercise, Goal, MovementPattern, Muscle } from "./domain.ts";
+import type { Exercise, Goal, Joint, MovementPattern, Muscle } from "./domain.ts";
 
 export interface SubstitutionContext {
   equipment: ReadonlySet<string>;
   painFlags: ReadonlySet<Muscle>;
+  /** Keyed by exerciseId: lifts ruled out by a painful joint; absent = none. */
+  painJoints?: ReadonlyMap<string, Joint>;
   // Part of the contract for later goal-aware ranking; the current score does not use it.
   goal: Goal;
 }
@@ -35,7 +37,7 @@ export function rankSubstitutes(
   for (const c of catalog) {
     if (c.id === target.id) continue;
     if (!c.equipment.every((q) => ctx.equipment.has(q))) continue;
-    if (c.primary.some((m) => ctx.painFlags.has(m))) continue;
+    if (c.primary.some((m) => ctx.painFlags.has(m)) || ctx.painJoints?.has(c.id)) continue;
     // Plyometrics only swap with plyometrics, never with loaded lifts.
     if ((c.pattern === "plyometric") !== (target.pattern === "plyometric")) continue;
     const samePattern = c.pattern === target.pattern;

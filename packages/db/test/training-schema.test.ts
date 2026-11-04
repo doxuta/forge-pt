@@ -182,6 +182,9 @@ describe("training schema", () => {
     await expect(set({ painKind: "sharp" as "acute" })).rejects.toThrow();
     await set({ pain: 7, painKind: "chronic" });
     await set({ pain: 3, painKind: "acute" });
+    await expect(set({ painSite: "neck" as "knee" })).rejects.toThrow();
+    for (const painSite of ["shoulder", "elbow", "wrist", "lower_back", "knee", "hip", "unknown"])
+      await set({ pain: 4, painKind: "acute", painSite: painSite as "knee" });
     await db.delete(setLogs);
     await set({ reps: 0, rir: null, pain: 10, loadKg: null, swappedFrom: "dumbbell-press" });
     const [row] = await db.select().from(setLogs);

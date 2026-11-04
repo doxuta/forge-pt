@@ -676,7 +676,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Hôm nay không bật nhảy",
     bodyVi:
       "Buổi thân dưới hôm nay không có bài bật nhảy. " +
-      "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở mức vừa theo câu hỏi sức khỏe lúc đầu, khi nhóm cơ liên quan đang đau, hoặc khi phòng tập không có dụng cụ cho bài bật nhảy. " +
+      "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở mức vừa theo câu hỏi sức khỏe lúc đầu, khi chỗ liên quan đang đau, hoặc khi phòng tập không có dụng cụ cho bài bật nhảy. " +
       "Khi tập cùng lúc với thể thao sức bền như chạy hay đá bóng, sức bật là phần dễ bị ảnh hưởng nhất.",
     titleEn: "No jumps today",
     bodyEn:
@@ -870,7 +870,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Vàng, từ 3 tới 5: vẫn tập nếu sáng hôm sau hết đau, nhưng giữ tạ, không tăng. " +
       "Đỏ: đau trên 5, sáng hôm sau đau hơn, hoặc đau tăng dần qua các tuần. " +
       "Sau một buổi có mức đau từ 3 trở lên, buổi kế tiếp Forge giữ nguyên tạ bài đó thay vì tăng. " +
-      "Với đau mới (mới chấn thương, sưng, đau tăng dần, tê hay yếu, đau nhói), hoặc đau trên 5 mà chưa chọn loại đau, Forge đánh dấu nhóm cơ chính của bài trong 7 ngày, và các buổi sau chọn bài không dùng chính nhóm cơ đó. " +
+      "Với đau mới (mới chấn thương, sưng, đau tăng dần, tê hay yếu, đau nhói), hoặc đau trên 5 mà chưa chọn loại đau, Forge tránh chỗ đó trong 7 ngày: các buổi sau không xếp bài đè lên khớp bạn chỉ, hoặc bài dùng nhóm cơ chính và phụ của bài này khi chưa rõ chỗ đau. " +
       "Đau đã lâu và không nặng thêm thì Forge giữ bài và chỉnh nhẹ đi, không bỏ bài. " +
       "Trong buổi tập, Forge không tự giảm tạ hay đổi bài: khi đỏ, bạn nên bấm Giảm 10% hoặc Đổi bài, và đi khám nếu vẫn đau. " +
       "Trong một thử nghiệm về đau gân Achilles, vẫn vận động nhưng theo dõi mức đau cho kết quả không kém nghỉ hẳn.",
@@ -882,7 +882,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Yellow, 3 to 5: keep training if it's gone by the next morning, but hold the weight, don't add. " +
       "Red: pain above 5, worse the next morning, or rising over the weeks. " +
       "After a workout with pain of 3 or more, Forge holds that lift's weight next time instead of adding. " +
-      "With new pain (a fresh injury, swelling, rising pain, numbness or weakness, sharp pain), or pain above 5 with no type chosen, Forge flags the lift's main muscle for 7 days, and later workouts pick lifts that don't rely on it. " +
+      "With new pain (a fresh injury, swelling, rising pain, numbness or weakness, sharp pain), or pain above 5 with no type chosen, Forge keeps away from it for 7 days: later workouts pick no lift that loads the joint you named, or, if the spot isn't clear, no lift that relies on this lift's main and supporting muscles. " +
       "Long-standing pain that isn't getting worse keeps the lift, just made lighter, not dropped. " +
       "During a workout, Forge doesn't lower the weight or swap lifts on its own: on red, tap Lower by 10% or Swap exercise, and see a doctor if it still hurts. " +
       "In a trial on Achilles tendon pain, staying active while tracking pain worked as well as full rest.",
@@ -893,7 +893,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Forge bỏ phần đụng tới chỗ đang đau, các bài còn lại của buổi vẫn tập như thường. " +
       "Nhóm cơ {muscle} đang được đánh dấu đau, và bài thay nào cũng dùng tới nhóm này. " +
-      "Nhóm cơ được đánh dấu trong 7 ngày kể từ lần bạn báo đau mới ở một hiệp (hoặc đau trên 5/10 mà chưa chọn loại đau). " +
+      "Khi chưa rõ chỗ đau, Forge đánh dấu nhóm cơ chính và phụ của bài đó trong 7 ngày kể từ lần bạn báo đau mới ở một hiệp (hoặc đau trên 5/10 mà chưa chọn loại đau). " +
       "Với đau mới, nên đi khám bác sĩ hoặc chuyên viên vật lý trị liệu trước khi tập lại phần đó. " +
       "Đây không phải lệnh nghỉ hẳn: hết 7 ngày kể từ lần báo đau, bài quay lại. " +
       "Trong một thử nghiệm về đau gân Achilles, vẫn vận động nhưng theo dõi mức đau cho kết quả không kém nghỉ hẳn.",
@@ -901,15 +901,40 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyEn:
       "Forge skips the part that involves the painful area; the rest of the workout goes ahead as usual. " +
       "Your {muscle} is flagged as painful, and there's no replacement lift that avoids it. " +
-      "A muscle stays flagged for 7 days from when you report new pain on a set (or pain above 5/10 with no type chosen). " +
+      "When the spot isn't clear, Forge flags that lift's main and supporting muscles for 7 days from when you report new pain on a set (or pain above 5/10 with no type chosen). " +
       "With new pain, see a doctor or physiotherapist before training that area again. " +
       "This isn't an order to rest completely: 7 days after you report the pain, the lift comes back. " +
       "In a trial on Achilles tendon pain, staying active while tracking pain worked as well as full rest.",
     sources: [
       SILBERNAGEL,
       forge(
-        "nhóm cơ được đánh dấu 7 ngày khi báo đau mới ở bất kỳ mức nào, hoặc đau trên 5 mà chưa chọn loại đau; đau đã lâu không đánh dấu; không còn bài thay không đụng nhóm đó thì bỏ phần đó của buổi",
-        "a muscle is flagged for 7 days on new pain at any level, or pain above 5 with no type chosen; long-standing pain is not flagged; with no replacement that avoids it, that part of the workout is skipped",
+        "chưa rõ chỗ đau: nhóm cơ chính và phụ của bài được đánh dấu 7 ngày khi báo đau mới ở bất kỳ mức nào, hoặc đau trên 5 mà chưa chọn loại đau; đau đã lâu không đánh dấu; không còn bài thay không đụng nhóm đó thì bỏ phần đó của buổi",
+        "spot not clear: a lift's main and supporting muscles are flagged for 7 days on new pain at any level, or pain above 5 with no type chosen; long-standing pain is not flagged; with no replacement that avoids them, that part of the workout is skipped",
+      ),
+    ],
+  },
+  "pain.skip_joint": {
+    titleVi: "Tránh khớp đang đau",
+    bodyVi:
+      "Forge bỏ phần đè lên chỗ đang đau, các bài còn lại của buổi vẫn tập như thường. " +
+      "Bạn báo đau ở {joint}, nên trong 7 ngày kể từ lần báo đó, Forge không xếp bài nào đè lên {joint}, dù bài đó tập nhóm cơ nào. " +
+      "Ví dụ đau vai khi đẩy ngực thì đẩy vai cũng nghỉ, vì hai bài cùng đè lên vai. " +
+      "Với đau mới, nên đi khám bác sĩ hoặc chuyên viên vật lý trị liệu trước khi tập lại phần đó. " +
+      "Đây không phải lệnh nghỉ hẳn: hết 7 ngày kể từ lần báo đau, bài quay lại. " +
+      "Trong một thử nghiệm về đau gân Achilles, vẫn vận động nhưng theo dõi mức đau cho kết quả không kém nghỉ hẳn.",
+    titleEn: "Sparing the sore joint",
+    bodyEn:
+      "Forge skips the part that loads the painful area; the rest of the workout goes ahead as usual. " +
+      "You reported pain in your {joint}, so for 7 days from that report, Forge plans no lift that loads your {joint}, whichever muscle the lift trains. " +
+      "For example, shoulder pain on the bench press also rests the overhead press, because both load the shoulder. " +
+      "With new pain, see a doctor or physiotherapist before training that area again. " +
+      "This isn't an order to rest completely: 7 days after you report the pain, the lift comes back. " +
+      "In a trial on Achilles tendon pain, staying active while tracking pain worked as well as full rest.",
+    sources: [
+      SILBERNAGEL,
+      forge(
+        "bảng kiểu chuyển động nào đè lên khớp nào là phán đoán của Forge, nghiêng về phía an toàn, không có nguồn; 7 ngày là quy tắc thực hành; đau đã lâu dưới 8 không đánh dấu",
+        "which movement pattern loads which joint is Forge's judgment, leaning to the safe side, with no source; the 7 days are a practical rule; long-standing pain under 8 is not flagged",
       ),
     ],
   },
@@ -920,7 +945,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Lần trước bạn ghi đau {pain}/10 ở bài này và chọn “Đau đã lâu”. " +
       "Đau từ 3 tới 5: buổi sau giữ nguyên tạ. Trên 5: buổi sau giảm tạ khoảng 10%, rồi tăng lại dần từng bước nhỏ như thường lệ. " +
       "Bài này không giảm được khoảng 10% tạ, nên buổi này giữ tạ và hạ số lần thấp nhất còn {reps}. " +
-      "Từ 8 trở lên thì không còn là đau ổn định chịu được: Forge xem như đau mới, tránh bài dùng nhóm cơ đó 7 ngày và khuyên bạn đi khám. " +
+      "Từ 8 trở lên thì không còn là đau ổn định chịu được: Forge xem như đau mới, tránh chỗ đau đó 7 ngày và khuyên bạn đi khám. " +
       "Trong buổi, bạn có thể làm biên độ ngắn hơn hoặc đổi sang kiểu bài nhẹ cho chỗ đau, miễn đau ở mức chịu được. " +
       "Một tổng hợp 7 thử nghiệm với 385 người đau cơ xương lâu ngày thấy: tập có cho phép đau một chút giảm đau ngắn hạn nhỉnh hơn tập tránh hẳn đau; về lâu dài hai cách như nhau.",
     detailVi:
@@ -934,7 +959,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Pain of 3 to 5: hold the weight next time. " +
       "Above 5: lower the weight about 10% next time, then build back up in small steps as usual. " +
       "This lift can't go about 10% lighter, so this session keeps the weight and lowers the bottom of the range to {reps}. " +
-      "From 8 up it's no longer steady, bearable pain: Forge treats it as new pain, avoids lifts using that muscle for 7 days and advises you to see a doctor. " +
+      "From 8 up it's no longer steady, bearable pain: Forge treats it as new pain, keeps away from the sore spot for 7 days and advises you to see a doctor. " +
       "During the workout, you can shorten the range of motion or switch to a gentler variation for the sore spot, as long as the pain stays bearable. " +
       "A review of 7 trials with 385 people with long-term muscle and joint pain found that training through a little pain eased pain slightly more in the short term than avoiding pain entirely; in the long run the two were the same.",
     detailEn:
@@ -954,13 +979,13 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Bài đứng đầu danh sách là bài giống bài gốc nhất. " +
       "Forge xếp theo kiểu chuyển động, nhóm cơ chính và cơ phụ, rồi tới độ khó. " +
-      "Forge chỉ gợi ý bài có dụng cụ ở phòng tập của bạn và không dùng chính nhóm cơ đang đau. " +
+      "Forge chỉ gợi ý bài có dụng cụ ở phòng tập của bạn và không đụng chỗ đang đau. " +
       "Tạ tự do và máy giúp cơ to lên như nhau, nhưng sức mạnh gắn với từng bài, nên khi đổi bài Forge tính lại mức tạ.",
     titleEn: "Replacement lifts",
     bodyEn:
       "The lift at the top of the list is the closest match to the original. " +
       "Forge ranks by movement pattern, main and helper muscles, then difficulty. " +
-      "Forge only suggests lifts your gym has the equipment for and that don't rely on a muscle that hurts. " +
+      "Forge only suggests lifts your gym has the equipment for and that spare the sore spot. " +
       "Free weights and machines build muscle equally, but strength is specific to each lift, so Forge works out the weight again when you swap.",
     sources: [HAUGEN],
   },

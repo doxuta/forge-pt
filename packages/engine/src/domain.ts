@@ -44,6 +44,33 @@ export const MAJOR_MUSCLES = [
 ] as const;
 export const MINOR_MUSCLES = ["biceps", "triceps", "rear_delts", "calves", "abs"] as const;
 
+/** The joints the pain question names ("Đau ở đâu?"). */
+export const JOINTS = ["shoulder", "elbow", "wrist", "lower_back", "knee", "hip"] as const;
+export type Joint = (typeof JOINTS)[number];
+
+/** The answer to "Đau ở đâu?": a joint, or "Không rõ". */
+export const PAIN_SITES = [...JOINTS, "unknown"] as const;
+export type PainSite = (typeof PAIN_SITES)[number];
+
+/** Joint names as Vietnamese lifters say them, lowercase. */
+export const JOINT_VI: Record<Joint, string> = {
+  shoulder: "vai",
+  elbow: "khuỷu tay",
+  wrist: "cổ tay",
+  lower_back: "lưng dưới",
+  knee: "gối",
+  hip: "hông",
+};
+
+export const JOINT_EN: Record<Joint, string> = {
+  shoulder: "shoulder",
+  elbow: "elbow",
+  wrist: "wrist",
+  lower_back: "lower back",
+  knee: "knee",
+  hip: "hip",
+};
+
 /** Muscle names as Vietnamese lifters say them, lowercase. */
 export const MUSCLE_VI: Record<Muscle, string> = {
   chest: "ngực",
@@ -130,6 +157,7 @@ export const ALL_RULE_IDS = [
   "habit.never_miss_twice",
   "habit.minimum_session",
   "pain.skip_muscle",
+  "pain.skip_joint",
   "pain.chronic",
   "body.frame",
   "body.potential",
@@ -181,6 +209,8 @@ export interface SetLog {
   pain: number | null;
   /** "Đau mới hay đã lâu?" Missing or null: not answered, read as acute (the safe side). */
   painKind?: PainKind | null;
+  /** "Đau ở đâu?" Missing or null: not asked (pain under 3) or not answered, read as "unknown". */
+  painSite?: PainSite | null;
   isWarmup: boolean;
   completedAt: string;
 }

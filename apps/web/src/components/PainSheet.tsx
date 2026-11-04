@@ -1,20 +1,69 @@
-import { isNewPain, type PainKind, painLight } from "@forge/engine";
+import {
+  isNewPain,
+  JOINT_VI,
+  JOINTS,
+  type PainKind,
+  type PainSite,
+  painLight,
+} from "@forge/engine";
 import { Block, Button } from "konsta/react";
+import { CHOICE } from "../lib/classes.ts";
 import { t } from "../lib/i18n.ts";
+import { PAIN_SITE_MIN } from "../lib/sessionView.ts";
 import { ScalePicker } from "./FinishSheet.tsx";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 import { Choice } from "./onboarding/Choice.tsx";
 import { LinkRow } from "./ui.tsx";
 
+const capitalized = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
+
+/** Chips, not a list: seven rows would push "Dừng bài này" and its buttons off the sheet. */
+function SitePicker({
+  value,
+  onPick,
+}: {
+  value: PainSite | null;
+  onPick: (site: PainSite) => void;
+}) {
+  const sites: readonly (readonly [PainSite, string])[] = [
+    ...JOINTS.map((j) => [j, capitalized(t(JOINT_VI[j]))] as const),
+    ["unknown", t("Không rõ")],
+  ];
+  return (
+    <fieldset className="px-[calc(var(--margin)+16px)]">
+      <legend className="pt-8 pb-2 t-head text-text-2">{t("Đau ở đâu?")}</legend>
+      <ul className="flex flex-wrap gap-2">
+        {sites.map(([s, label]) => (
+          <li key={s}>
+            <Button
+              rounded
+              tonal={value !== s}
+              colors={value === s ? undefined : CHOICE}
+              type="button"
+              className="min-h-11 px-4"
+              aria-pressed={value === s}
+              onClick={() => onPick(s)}
+            >
+              {label}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </fieldset>
+  );
+}
+
 /** Pain for the set being done (kept as pendingPain until "Xong hiệp"). Render only while open. */
 export function PainSheet({
   value,
   kind,
+  site,
   canReduce,
   reduceNote = null,
   canSwap,
   onPick,
   onKind,
+  onSite,
   onSwap,
   onSkip,
   onReduce,
@@ -24,6 +73,8 @@ export function PainSheet({
   value: number | null;
   /** The answer to "Đau này mới hay đã lâu?"; null until answered. */
   kind: PainKind | null;
+  /** The answer to "Đau ở đâu?"; null until answered. */
+  site: PainSite | null;
   canReduce: boolean;
   /** Why "Giảm 10%" is off (e.g. already the lightest step), shown under it. */
   reduceNote?: string | null;
@@ -31,6 +82,7 @@ export function PainSheet({
   canSwap: boolean;
   onPick: (level: number) => void;
   onKind: (kind: PainKind) => void;
+  onSite: (site: PainSite) => void;
   onSwap: () => void;
   /** Drops the exercise: its open sets stay unlogged. */
   onSkip: () => void;
@@ -80,6 +132,7 @@ export function PainSheet({
               value={kind}
               onChange={onKind}
             />
+            {value >= PAIN_SITE_MIN && <SitePicker value={site} onPick={onSite} />}
             <Block>
               <p className="t-sub text-text-2">
                 {t("Đau mới: mới chấn thương, sưng, đau tăng dần, tê, yếu hoặc đau nhói.")}

@@ -41,7 +41,7 @@ export default {
   "{lo}–{hi} lần": "{lo}–{hi} reps",
   "Mở bài {name}": "Open {name}",
   "{done}/{total} hiệp": "{done}/{total} sets",
-  "Dùng nhóm cơ đang đau, nên bỏ qua": "Works a sore muscle, best skipped",
+  "Đụng chỗ đang đau, nên bỏ qua": "Loads the sore spot, best skipped",
   "Xong bài – {name}": "Done – {name}",
   "Cách làm": "How to do it",
   Hiệp: "Sets",
@@ -121,6 +121,8 @@ export default {
   "0 là không đau, 10 là đau nhất.": "0 is no pain, 10 is the worst.",
   "Mức đau": "Pain level",
   "Đau này mới hay đã lâu?": "Is this pain new or long-standing?",
+  "Đau ở đâu?": "Where does it hurt?",
+  "Không rõ": "Not sure",
   "Đau mới: mới chấn thương, sưng, đau tăng dần, tê, yếu hoặc đau nhói.":
     "New pain: a fresh injury, swelling, rising pain, numbness, weakness or sharp pain.",
   "Mức này Forge tính như đau mới.": "At this level, Forge treats it as new pain.",

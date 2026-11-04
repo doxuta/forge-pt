@@ -18,6 +18,7 @@ export type TemplateKey = "ul4" | "ulppl5";
 export type SessionStatus = "in_progress" | "done" | "abandoned";
 export type Feeling = "light" | "ok" | "hard";
 export type PainKind = "acute" | "chronic";
+export type PainSite = "shoulder" | "elbow" | "wrist" | "lower_back" | "knee" | "hip" | "unknown";
 export type SportKind = "football" | "badminton" | "run" | "other";
 
 const userId = () =>
@@ -78,6 +79,8 @@ export const setLogs = pgTable(
     pain: integer("pain"),
     /** Answer to "Đau mới hay đã lâu?"; null = not asked or not answered (read as acute). */
     painKind: text("pain_kind").$type<PainKind>(),
+    /** Answer to "Đau ở đâu?"; null = not asked (pain under 3) or not answered. */
+    painSite: text("pain_site").$type<PainSite>(),
     isWarmup: boolean("is_warmup").notNull().default(false),
     completedAt: timestamp("completed_at", { withTimezone: true }).notNull(),
     swappedFrom: text("swapped_from"),
@@ -87,6 +90,10 @@ export const setLogs = pgTable(
     check("set_logs_rir_check", sql`${t.rir} between 0 and 10`),
     check("set_logs_pain_check", sql`${t.pain} between 0 and 10`),
     check("set_logs_pain_kind_check", sql`${t.painKind} in ('acute', 'chronic')`),
+    check(
+      "set_logs_pain_site_check",
+      sql`${t.painSite} in ('shoulder', 'elbow', 'wrist', 'lower_back', 'knee', 'hip', 'unknown')`,
+    ),
     index("set_logs_session_id_idx").on(t.sessionId),
   ],
 );

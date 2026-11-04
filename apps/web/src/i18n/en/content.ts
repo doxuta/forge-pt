@@ -11,7 +11,7 @@ import {
   SITE_VI,
   TOPIC_CARDS,
 } from "@forge/content";
-import { type Muscle, SITES, type Site } from "@forge/engine";
+import { JOINT_EN, JOINT_VI, JOINTS, type Muscle, SITES, type Site } from "@forge/engine";
 
 /**
  * English lines for the library, the explanation sheet and every fixed Vietnamese string that
@@ -199,6 +199,7 @@ export default {
   ...Object.fromEntries(
     (Object.keys(MUSCLE_VI) as Muscle[]).map((m) => [MUSCLE_VI[m], MUSCLE_EN[m]]),
   ),
+  ...Object.fromEntries(JOINTS.map((j) => [JOINT_VI[j], JOINT_EN[j]])),
   ...Object.fromEntries(
     EQUIPMENT.flatMap((q) => (EQUIPMENT_EN[q.id] ? [[q.nameVi, EQUIPMENT_EN[q.id]]] : [])),
   ),

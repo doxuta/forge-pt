@@ -8,6 +8,7 @@ import {
 import type {
   Exercise,
   Goal,
+  Joint,
   Level,
   Muscle,
   PlannedExercise,
@@ -43,6 +44,8 @@ export interface BuildSessionInput {
   /** Keyed by exerciseId. */
   declaredLoads: ReadonlyMap<string, { loadKg: number; reps: number }>;
   painFlags: ReadonlySet<Muscle>;
+  /** Keyed by exerciseId: lifts ruled out by a painful joint (painBlocks); absent = none. */
+  painJoints?: ReadonlyMap<string, Joint>;
   plyoSessionsThisWeek: number;
   hoursSinceLastSport: number | null;
   deloadReason: "deload.scheduled" | "deload.reactive" | null;
@@ -165,6 +168,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   const ctx: SubstitutionContext = {
     equipment: input.equipment,
     painFlags: input.painFlags,
+    ...(input.painJoints && { painJoints: input.painJoints }),
     goal: input.goal,
   };
   // After a sick day the loads and RIR are already eased, so "Tập nhẹ hơn" only takes the set off.
@@ -187,7 +191,13 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   const used = new Set<string>();
 
   const fits = (e: Exercise) => e.equipment.every((q) => input.equipment.has(q));
-  const painedMuscle = (e: Exercise) => e.primary.find((m) => input.painFlags.has(m));
+  // Why pain rules this lift out; the joint first, since it is what the lifter said hurts.
+  const painReason = (e: Exercise): Reason | undefined => {
+    const joint = input.painJoints?.get(e.id);
+    if (joint) return { ruleId: "pain.skip_joint", params: { joint } };
+    const muscle = e.primary.find((m) => input.painFlags.has(m));
+    return muscle ? { ruleId: "pain.skip_muscle", params: { muscle } } : undefined;
+  };
 
   // Step 1: last time's exercise for this item if still usable, else the best-ranked match.
   const pick = (
@@ -196,14 +206,13 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     order: (a: Exercise, b: Exercise) => number = byRank,
   ): Exercise | Reason => {
     const last = byId.get(input.lastExerciseForItem.get(itemKey) ?? "");
-    if (last && fits(last) && !painedMuscle(last) && !used.has(last.id)) return last;
+    if (last && fits(last) && !painReason(last) && !used.has(last.id)) return last;
     const candidates = input.catalog.filter((e) => matches(e) && fits(e)).sort(order);
-    const best = candidates.find((e) => !painedMuscle(e) && !used.has(e.id));
+    const best = candidates.find((e) => !painReason(e) && !used.has(e.id));
     if (best) return best;
-    const muscle = candidates.map(painedMuscle).find((m) => m !== undefined);
-    return muscle
-      ? { ruleId: "pain.skip_muscle", params: { muscle } }
-      : { ruleId: "equipment.missing" };
+    return (
+      candidates.map(painReason).find((r) => r !== undefined) ?? { ruleId: "equipment.missing" }
+    );
   };
 
   // Steps 1–2: one exercise per template item, sets by level (novice while restarting after 90+ days).

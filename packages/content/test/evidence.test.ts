@@ -384,7 +384,7 @@ it("has param-free cards for the Part 4 habit rules", () => {
 
 it("drops the Part 3 readiness rule and splits the skipped-muscle card", () => {
   expect(ALL_RULE_IDS).not.toContain("readiness.adjusted");
-  expect(ALL_RULE_IDS).toHaveLength(55); // + the six body-analysis and three focus cards
+  expect(ALL_RULE_IDS).toHaveLength(56); // + the six body-analysis, three focus and pain.skip_joint cards
   // A card stored in an old session or in Dexie still opens, under the generic title.
   expect(explain({ ruleId: "readiness.adjusted" as RuleId }).titleVi).toBe("Quy tắc của Forge");
   const skip = explain({ ruleId: "pain.skip_muscle", params: { muscle: "chest" } });
@@ -434,6 +434,13 @@ it("PAIN: explains long-standing pain from Smith 2017 and marks the 24-hour rule
   const skip = explain({ ruleId: "pain.skip_muscle", params: { muscle: "chest" } }).bodyVi;
   expect(skip).toMatch(/đau mới/u);
   expect(skip).toMatch(/bác sĩ|vật lý trị liệu/u);
+  const joint = explain({ ruleId: "pain.skip_joint", params: { joint: "shoulder" } });
+  expect(joint.bodyVi).toMatch(/đau mới/iu);
+  expect(joint.bodyVi).toMatch(/bác sĩ|vật lý trị liệu/u);
+  expect(joint.bodyVi).toContain("báo đau ở vai");
+  // A stored reason this build cannot name drops the sentence, never a raw id or placeholder.
+  const odd = explain({ ruleId: "pain.skip_joint", params: { joint: "neck" } });
+  expect(`${odd.bodyVi} ${odd.bodyEn}`).not.toMatch(/neck|\{\w+\}/);
 });
 
 const sentencesOf = (t: string) => t.split(/(?<=[.!?])\s+/).filter(Boolean);

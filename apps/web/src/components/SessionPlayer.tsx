@@ -7,7 +7,6 @@ import {
   type Exercise,
   isNewRecord,
   localDate,
-  type Muscle,
   parseKg,
   type Reason,
   roundToIncrement,
@@ -42,10 +41,13 @@ import {
   kgText,
   loadsAny,
   logOf,
+  type PainAvoid,
   painAvoid,
+  painSiteOf,
   type SetRef,
   SWAP_TARGET_RIR,
   setKey,
+  settlePain,
   totals,
   unloggedByItem,
   unloggedCount,
@@ -133,6 +135,7 @@ function painReport(cur: ActiveSession, at: SetRef | null): SyncOp | null {
     rir: null,
     pain: cur.pendingPain,
     painKind: cur.pendingPainKind ?? null,
+    painSite: painSiteOf(cur),
     isWarmup: true,
     completedAt: new Date().toISOString(),
   };
@@ -158,7 +161,7 @@ function swapChoices(a: ActiveSession, view: ItemView): Exercise[] {
     view.swappedFrom === null
       ? view.item.substitutes
       : [view.swappedFrom, ...view.item.substitutes];
-  // New pain: nothing that loads the same muscles is offered (a swap onto them is no swap).
+  // New pain: nothing that loads the same joint or muscles is offered (a swap onto them is no swap).
   const avoid = painAvoid(a, view);
   return ids
     .filter((id) => id !== view.exerciseId && !inUse.has(id))
@@ -463,6 +466,7 @@ export function SessionPlayer({
           rir: view.kind === "plyo" ? null : v.rir,
           pain: cur.pendingPain,
           painKind: cur.pendingPain === null ? null : (cur.pendingPainKind ?? null),
+          painSite: painSiteOf(cur),
           isWarmup: false,
           completedAt: new Date().toISOString(),
           swappedFrom: view.swappedFrom,
@@ -471,7 +475,6 @@ export function SessionPlayer({
         const { itemKey: _, ...sent } = log;
         op = { op: "set.log", ...sent };
         const logs = [...cur.logs, log];
-        const painMuscles = painAvoid(cur, view);
         // Autoregulate the next set from the planned target RIR (it already holds deload,
         // return from a break and swap calibration), unless the user set that load by hand.
         const nextLoads = adjustAfter(cur, view, target.index, log);
@@ -489,9 +492,7 @@ export function SessionPlayer({
           ...cur,
           logs,
           nextLoads,
-          pendingPain: null,
-          pendingPainKind: null,
-          ...(painMuscles.length > 0 && { painMuscles }),
+          ...settlePain(cur, view),
           restStartedAt: live ? Date.now() : cur.restStartedAt,
           ...(newRecords && { newRecords }),
         };
@@ -687,16 +688,13 @@ export function SessionPlayer({
       (cur) => {
         // Pain felt on the exercise being replaced is logged on it now, never on the new one.
         report = painReport(cur, target);
-        const painMuscles = painAvoid(cur, viewOf(cur, viewView.item));
         const swaps = { ...cur.swaps, [itemKey]: exerciseId };
         // Back to the planned exercise: no swap at all, so its planned loads return.
         if (exerciseId === plannedId) delete swaps[itemKey];
         return {
           ...cur,
           swaps,
-          pendingPain: null,
-          pendingPainKind: null,
-          ...(painMuscles.length > 0 && { painMuscles }),
+          ...settlePain(cur, viewOf(cur, viewView.item)),
           // The old exercise's adjusted loads must not carry over to the new one.
           nextLoads: Object.fromEntries(
             Object.entries(cur.nextLoads).filter(([k]) => !k.startsWith(`${itemKey}:`)),
@@ -720,13 +718,10 @@ export function SessionPlayer({
     const saved = await update(
       (cur) => {
         report = painReport(cur, target);
-        const painMuscles = painAvoid(cur, viewOf(cur, viewView.item));
         return {
           ...cur,
           ticks: { ...cur.ticks, [itemKey]: true },
-          pendingPain: null,
-          pendingPainKind: null,
-          ...(painMuscles.length > 0 && { painMuscles }),
+          ...settlePain(cur, viewOf(cur, viewView.item)),
         };
       },
       (next) => (report ? queued(report)(next) : keep(next)),
@@ -788,6 +783,7 @@ export function SessionPlayer({
           finishedAt,
           pendingPain: null,
           pendingPainKind: null,
+          pendingPainSite: null,
           restStartedAt: null,
         },
         "last",
@@ -880,7 +876,8 @@ export function SessionPlayer({
     a.pendingPain === null &&
     !Object.values(a.ticks ?? {}).some(Boolean) &&
     Object.keys(a.swaps).length === 0 &&
-    !a.painMuscles?.length;
+    !a.painMuscles?.length &&
+    !a.painJoints?.length;
   // Such a session resumed on a later day (opened at home by mistake) is offered to cancel; one
   // still going past midnight is not, for its first 6 hours.
   const stale =
@@ -907,6 +904,8 @@ export function SessionPlayer({
           value={a.pendingPain}
           kind={a.pendingPainKind ?? null}
           onKind={(kind) => void update((cur) => ({ ...cur, pendingPainKind: kind }), keep)}
+          site={a.pendingPainSite ?? null}
+          onSite={(site) => void update((cur) => ({ ...cur, pendingPainSite: site }), keep)}
           canReduce={canReduce}
           reduceNote={reduceNote}
           onPick={(level) => void update((cur) => ({ ...cur, pendingPain: level }), keep)}
@@ -1254,8 +1253,8 @@ function ExerciseRow({
   a: ActiveSession;
   item: ActiveSession["plan"]["exercises"][number];
   editable: boolean;
-  /** Muscles with new pain this session; a not-done exercise loading them is marked. */
-  avoid: Muscle[];
+  /** Joints and muscles with new pain this session; a not-done exercise loading them is marked. */
+  avoid: PainAvoid;
   onOpen: () => void;
   onTick: () => void;
 }) {
@@ -1294,7 +1293,7 @@ function ExerciseRow({
           <span className="mt-0.5 block t-sub text-text-2 num">{plannedLine(a, view)}</span>
           {!done && loadsAny(view.ex, avoid) && (
             <span className="mt-0.5 block t-sub text-text-2">
-              {t("Dùng nhóm cơ đang đau, nên bỏ qua")}
+              {t("Đụng chỗ đang đau, nên bỏ qua")}
             </span>
           )}
         </span>

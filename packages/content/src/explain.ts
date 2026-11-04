@@ -1,5 +1,8 @@
 import {
   formatNumberVi,
+  JOINT_EN,
+  JOINT_VI,
+  type Joint,
   type Level,
   MUSCLE_EN,
   MUSCLE_VI,
@@ -62,6 +65,8 @@ function show(key: string, value: string | number, lang: Lang): string | undefin
     return Object.hasOwn(MUSCLE_VI, value)
       ? (en ? MUSCLE_EN : MUSCLE_VI)[value as Muscle]
       : undefined;
+  if (key === "joint")
+    return Object.hasOwn(JOINT_VI, value) ? (en ? JOINT_EN : JOINT_VI)[value as Joint] : undefined;
   if (key === "skipped") {
     const vi = SLOT_VI.get(String(value));
     return en && vi ? (SLOT_EN[value] ?? vi) : vi;

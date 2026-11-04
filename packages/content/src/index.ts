@@ -5,6 +5,7 @@ export * from "./exercises.ts";
 export * from "./explain.ts";
 export * from "./guide.ts";
 export * from "./images.ts";
+export * from "./joints.ts";
 export * from "./schema.ts";
 export * from "./topics/index.ts";
 export * from "./videos.ts";

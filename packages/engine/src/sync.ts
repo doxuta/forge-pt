@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PlannedSession, SetLog, TemplateKey } from "./domain.ts";
+import { PAIN_SITES, type PlannedSession, type SetLog, type TemplateKey } from "./domain.ts";
 import { FOOD_QTY, FOOD_SIZES } from "./food.ts";
 import type { PersonalBest } from "./records.ts";
 import { addDays, daysBetween, localDate } from "./time.ts";
@@ -115,6 +115,7 @@ export const setLogShape = z.object({
   pain: z.int().min(0).max(10).nullable(),
   // Optional: ops an older client queued before the question existed still sync.
   painKind: z.enum(["acute", "chronic"]).nullish(),
+  painSite: z.enum(PAIN_SITES).nullish(),
   isWarmup: z.boolean(),
   completedAt: z.iso.datetime(),
   swappedFrom: z.string().nullable(),
