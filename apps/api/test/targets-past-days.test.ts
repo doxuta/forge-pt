@@ -10,7 +10,7 @@ const TODAY = "/api/targets/today";
 /** Vietnam local time `hh:mm` on `day`. */
 const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`);
 // 0.75 %/week: 2801 − 660 = 2140 kcal and 2 g/kg protein on a cut. Read with a gain goal, the
-// same row would be lifted to 2300 kcal by the gentler deficit cap and drop to 1.6 g/kg.
+// same row would be lifted to 2300 kcal by the gentler deficit cap (a gain goal is 2 g/kg too).
 const CUT = { ...USER_A, ratePctPerWeek: 0.75 };
 const BULK = { ...USER_A, goal: "gain", ratePctPerWeek: 0.25 };
 
@@ -57,7 +57,10 @@ it("keeps a past day's targets when the goal changes a month later", async () =>
     targetProteinG: 160,
   });
   expect((await u.put("/api/profile", BULK)).status).toBe(200);
-  expect((await targets(await u.get(TODAY))).macros.proteinG).toBe(128); // today is a bulk day
+  // Today is a bulk day: a surplus, at 2 g/kg on a gain goal (addendum §17.4 item 2).
+  const bulk = await targets(await u.get(TODAY));
+  expect(bulk.targetKcal).toBeGreaterThan(2801);
+  expect(bulk.macros).toMatchObject({ proteinG: 160, proteinGPerKg: 2 });
   // October was a cut: every day keeps the kcal and protein it had, its eaten mark too.
   expect(await october()).toEqual(before);
 });

@@ -15,6 +15,7 @@ import {
 } from "./constants.ts";
 import {
   type Exercise,
+  type Level,
   MAJOR_MUSCLES,
   MINOR_MUSCLES,
   type Muscle,
@@ -22,6 +23,7 @@ import {
   type SetLog,
 } from "./domain.ts";
 import type { Sex } from "./energy.ts";
+import type { FollowUp } from "./followup.ts";
 import { buttMaxGirths, FRAME, LAG, LAG_SITES, type LagSite, lagGaps } from "./frame.ts";
 import type { GirthLog, Site } from "./girth.ts";
 import { clockOf, INBODY_SEGMENTS, type InBodyScan } from "./inbody.ts";
@@ -440,6 +442,9 @@ export interface FocusView {
     /** The owner's pick Forge once saw lag (a point at `since` or a Monday after) and now reads at 0
      * after a measurement since then: offer to drop it (§6.3). */
     caughtUp: boolean;
+    /** §8 on a gain goal from 8 weeks on: the latest boundary's judgment, the ladder, and the
+     * focus exercise a swap moved to. */
+    follow?: (FollowUp & { exerciseId: string | null }) | null;
   }>;
   candidates: Array<{ muscle: Muscle; points: number; signals: LagSignal[] }>; // ≥ 1 point, not applied
   pending: Array<{ muscle: Muscle; needs: Site[] }>;
@@ -467,6 +472,14 @@ export function neutralInput(input: BuildSessionInput, minutes: number): BuildSe
     hoursSinceLastSport: null,
     painFlags: new Set(),
   };
+}
+
+/** A focus muscle's weekly sets before the ladder (§2.5): clamp(B + 4, band floor + 4, cap). */
+export function focusTarget(level: Level, base: number | undefined): number {
+  return Math.min(
+    FOCUS.cap[level],
+    Math.max(VOLUME_BAND[level][0] + FOCUS.bonus, (base ?? 0) + FOCUS.bonus),
+  );
 }
 
 /**
@@ -527,11 +540,7 @@ export function allocateFocus(x: {
   const placed: Array<FocusPlacement & { ex: Exercise }> = [];
   const targets = new Map<Muscle, { target: number; unmet: number }>();
   for (const m of x.focus) {
-    const target = Math.min(
-      FOCUS.cap[level],
-      Math.max(VOLUME_BAND[level][0] + FOCUS.bonus, (base[m] ?? 0) + FOCUS.bonus) +
-        (x.extra?.get(m) ?? 0),
-    );
+    const target = Math.min(FOCUS.cap[level], focusTarget(level, base[m]) + (x.extra?.get(m) ?? 0));
     let need = target - (volume[m] ?? 0);
     const allowed = sessions.filter((s) => focusSlotAllows(m, s.slot));
     const order = allowed.sort(

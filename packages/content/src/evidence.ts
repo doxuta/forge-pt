@@ -1119,7 +1119,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Chia ít nhất 3–4 bữa, mỗi bữa khoảng {perMeal} g. " +
       "Khi có bệnh thận, mức đạm Forge đưa ra là mức tối đa, không phải mức phải ăn đủ.",
     detailVi:
-      "Mức của Forge: 1,6 g mỗi kg khi ăn đủ hoặc ăn thêm; 2,0 g mỗi kg khi ăn ít hơn mức giữ cân; 2,4 g mỗi kg khi đang giảm cân với BMI dưới 23 và vòng eo dưới 0,5 lần chiều cao. " +
+      "Mức của Forge: 1,6 g mỗi kg khi ăn ở mức giữ cân; 2,0 g mỗi kg khi ăn thêm để tăng cân, để bù phần nhật ký ăn thường ghi thiếu; 2,0 g mỗi kg khi ăn ít hơn mức giữ cân; 2,4 g mỗi kg khi đang giảm cân với BMI dưới 23 và vòng eo dưới 0,5 lần chiều cao. " +
       "Khi tập tạ, ăn thêm đạm có lợi cho cơ tới khoảng 1,6 g mỗi kg, sau đó gần như không thêm. " +
       "Khi ăn ít hơn mức giữ cân nhiều, 2,4 g mỗi kg giữ và tăng cơ tốt hơn 1,2 g mỗi kg. " +
       "Mức 2,4 g mỗi kg cao hơn mức tối đa 2 g mỗi kg mà Viện Dinh dưỡng khuyên cho lâu dài, nên Forge chỉ dùng nó trong trường hợp đó.",
@@ -1130,7 +1130,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Spread it over at least 3–4 meals, about {perMeal} g each. " +
       "With kidney disease, Forge's protein figure is a ceiling, not an amount you must reach.",
     detailEn:
-      "Forge's levels: 1.6 g per kg when eating at maintenance or above; 2.0 g per kg when eating below maintenance; 2.4 g per kg when losing weight with a BMI under 23 and a waist under half your height. " +
+      "Forge's levels: 1.6 g per kg when eating at maintenance; 2.0 g per kg when eating more to gain weight, to make up for food logs that usually miss things; 2.0 g per kg when eating below maintenance; 2.4 g per kg when losing weight with a BMI under 23 and a waist under half your height. " +
       "When lifting, extra protein helps muscle up to about 1.6 g per kg, then adds almost nothing. " +
       "When eating well below maintenance, 2.4 g per kg keeps and builds muscle better than 1.2 g per kg. " +
       "2.4 g per kg is above the 2 g per kg long-term maximum Vietnam's National Institute of Nutrition advises, so Forge only uses it in that case.",

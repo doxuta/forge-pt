@@ -76,7 +76,8 @@ export const ENERGY = {
   lowBmi: 20, // Forge's "BMI thấp" band 18.5-20: a lose goal gets no deficit [Chủ dự án 2026-10-30]
 } as const;
 export const MACROS = {
-  proteinGPerKg: { base: 1.6, deficit: 2.0, leanDeficit: 2.4, kidney: 0.8 },
+  // gain: 2.0 makes up for logs that miss food [Chủ dự án 2026-11-04, addendum §17.4 item 2]
+  proteinGPerKg: { base: 1.6, gain: 2.0, deficit: 2.0, leanDeficit: 2.4, kidney: 0.8 },
   proteinPerMealGPerKg: 0.4,
   refBmi: 25, // BMI >= 30: protein from the weight at BMI 25
   fatShare: 0.27,

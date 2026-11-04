@@ -5,6 +5,7 @@ import {
   type BodyAnalysisInput,
   type FocusView,
   focusCandidates,
+  followFinding,
   lagSignals,
   localDate,
   type Muscle,
@@ -40,10 +41,12 @@ async function focusOf(
   focus: FocusView;
   basePlanned: Partial<Record<Muscle, number>>;
   sessions: AssembledSession[];
+  loaded?: Awaited<ReturnType<typeof loadEngineInputs>>;
 }> {
   try {
-    const { focus, basePlanned, sessions } = await loadEngineInputs(db, userId, at);
-    return { focus, basePlanned, sessions };
+    const loaded = await loadEngineInputs(db, userId, at);
+    const { focus, basePlanned, sessions } = loaded;
+    return { focus, basePlanned, sessions, loaded };
   } catch (e) {
     if (!(e instanceof HTTPException && e.status === 409)) throw e;
   }
@@ -114,7 +117,7 @@ export async function loadBodyInputs(
       .where(and(eq(dayFlags.userId, userId), gte(dayFlags.day, weeksFrom))),
   ]);
   if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
-  const { focus, basePlanned, sessions } = await focusOf(db, userId, at, {
+  const { focus, basePlanned, sessions, loaded } = await focusOf(db, userId, at, {
     today,
     scans,
     girths,
@@ -129,7 +132,7 @@ export async function loadBodyInputs(
     .filter((d): d is string => !!d)
     .sort()[0] as string;
   const [lifts, foodDays] = await Promise.all([
-    liftsFor(db, userId, at, liftsFrom),
+    liftsFor(db, userId, at, liftsFrom, loaded),
     foodDaysFor(
       db,
       userId,
@@ -139,7 +142,8 @@ export async function loadBodyInputs(
         kcal: targets.targetKcal + targets.sportKcal,
         proteinG: targets.macros.proteinG,
       },
-      Array.from({ length: ANALYSIS.logCheck.days }, (_, i) => addDays(today, -i)),
+      // The days before today: today is usually logged only in part (§5.7).
+      Array.from({ length: ANALYSIS.logCheck.days }, (_, i) => addDays(today, -i - 1)),
     ),
   ]);
   const done = sessions.filter((s) => s.status === "done");
@@ -182,12 +186,24 @@ export async function loadBodyInputs(
           flaggedDays: flags.filter((f) => inWeek(f.day)).length,
         };
       }),
+      // Sets the plan itself left 4+ reps short of (deload, calibration) say nothing of effort.
       rir: done
-        .flatMap((s) => s.logs)
+        .filter((s) => !s.plan.deload)
+        .flatMap((s) =>
+          s.logs.filter((l) => {
+            const planned = s.plan.exercises.find((e) => e.exerciseId === l.exerciseId)?.sets;
+            const rir = (planned?.[l.setIndex] ?? planned?.[0])?.targetRir ?? null;
+            return rir === null || rir < ANALYSIS.effort.rir;
+          }),
+        )
         .filter((l) => !l.isWarmup && localDate(new Date(l.completedAt)) >= monthFrom)
         .map((l) => l.rir),
       basePlanned,
       lifts,
+      follow: focus.muscles.flatMap((m) => {
+        const f = m.follow && followFinding({ muscle: m.muscle, ...m.follow });
+        return f ? [f] : [];
+      }),
     },
   };
   return { input, focus };

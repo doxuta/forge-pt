@@ -231,7 +231,9 @@ export function macroTargets(kcal: number, ctx: EnergyContext): Macros {
       ? isLean(ctx)
         ? g.leanDeficit
         : g.deficit
-      : g.base;
+      : r > 0
+        ? g.gain
+        : g.base;
   const proteinG = Math.round(perKg * refKg);
   const fatG = Math.round(Math.max((MACROS.fatShare * kcal) / 9, MACROS.fatMinGPerKg * w));
   const from50 = ctx.age >= 50;

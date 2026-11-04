@@ -85,6 +85,8 @@ export interface BodyAnalysisInput {
     /** The template week at the profile's minutes, without focus (projectWeek, neutral input). */
     basePlanned: Partial<Record<Muscle, number>>;
     lifts: readonly ProgressLift[];
+    /** §8's follow-up findings of the priority muscles (followup.ts followFinding), if any. */
+    follow?: readonly BodyFinding[];
   };
 }
 
@@ -1956,10 +1958,13 @@ export function weighGate(weighIns: readonly WeighIn[], today: string): boolean 
   return true;
 }
 
-/** Logged days of the last `days` with at least half the median kcal of the fortnight's logged days. */
+/**
+ * Logged days of the `days` before today with at least half the median kcal of the fortnight's
+ * logged days. Today is left out: it is usually logged only in part.
+ */
 function fullFoodDays(foodDays: readonly FoodDay[], today: string, days = 14): FoodDay[] {
   const logged = (n: number) =>
-    foodDays.filter((d) => d.kcal !== null && inDays(d.day, today, 0, n - 1));
+    foodDays.filter((d) => d.kcal !== null && inDays(d.day, today, 1, n));
   const mid = median(logged(14).map((d) => d.kcal as number));
   if (mid === null) return [];
   return logged(days).filter((d) => (d.kcal as number) >= ANALYSIS.foodGate.medianShare * mid);
@@ -1969,7 +1974,8 @@ function fullFoodDays(foodDays: readonly FoodDay[], today: string, days = 14): F
 export function foodGate(foodDays: readonly FoodDay[], today: string): boolean {
   const full = fullFoodDays(foodDays, today);
   return [0, 7].every(
-    (b) => full.filter((d) => inDays(d.day, today, b, b + 6)).length >= ANALYSIS.foodGate.perWeek,
+    (b) =>
+      full.filter((d) => inDays(d.day, today, b + 1, b + 7)).length >= ANALYSIS.foodGate.perWeek,
   );
 }
 
@@ -2080,12 +2086,12 @@ export function trendState(x: {
   return { state, slope };
 }
 
-/** §5.7: the fortnight's full log days against their own targets; insufficient off the food gate. */
+/** §5.7: the fortnight's full log days (before today) against their own targets; insufficient off the food gate. */
 export function logState(
   foodDays: readonly FoodDay[],
   today: string,
 ): { state: LogState; full: number; logged: number; avgKcal: number; targetKcal: number } {
-  const logged = foodDays.filter((d) => d.kcal !== null && inDays(d.day, today, 0, 13)).length;
+  const logged = foodDays.filter((d) => d.kcal !== null && inDays(d.day, today, 1, 14)).length;
   const full = fullFoodDays(foodDays, today);
   if (!foodGate(foodDays, today))
     return { state: "insufficient", full: full.length, logged, avgKcal: 0, targetKcal: 0 };
@@ -2106,8 +2112,8 @@ const LOSING_MIDDLE = lit(
 const ENERGY_TEXT: Record<"losing" | "below", Record<LogState, Text>> = {
   losing: {
     low: lit(
-      "Đang ăn thiếu nên khó tăng cơ. Cân đang giảm khoảng {abs} kg/tuần dù mục tiêu là tăng cơ, và nhật ký chỉ ghi trung bình {avg}/{target} kcal. Việc quan trọng nhất lúc này là ăn đủ {target} kcal mỗi ngày.",
-      "You're eating too little to build muscle. Your weight is dropping about {abs} kg a week though your goal is to gain, and your logs average only {avg}/{target} kcal. The most important thing now is to eat your {target} kcal every day.",
+      "Đang ăn thiếu nên khó tăng cơ. Cân đang giảm khoảng {abs} kg/tuần dù mục tiêu là tăng cơ, và nhật ký chỉ ghi trung bình {avg}/{target} kcal. Việc quan trọng nhất lúc này là ăn đủ {now} kcal mỗi ngày.",
+      "You're eating too little to build muscle. Your weight is dropping about {abs} kg a week though your goal is to gain, and your logs average only {avg}/{target} kcal. The most important thing now is to eat your {now} kcal every day.",
     ),
     middle: LOSING_MIDDLE,
     ok: lit(
@@ -2257,15 +2263,21 @@ const nameList = (ms: readonly Muscle[]): Text => ({
 });
 
 /**
- * §5.7: the weight against the goal's pace, the causes in order (energy, sessions or a short plan,
- * protein, sleep, effort or lifts, steps; act before watch, at most 2), each only once its data
- * passed its gate, and the checklist. Causes are written for a gain goal only; the other findings
- * returned are the "not enough weigh-ins" line, the logs-against-weight check and "all in place".
+ * What §5.7's checklist and §8's weekly input check read as of `today`: the weight against the
+ * goal's pace, the fortnight's food and protein, sleep and the sessions of the complete weeks.
  */
-export function gainOf(
-  x: BodyAnalysisInput,
-  change: ScanChange | null,
-): { gain: GainReading; findings: BodyFinding[] } {
+export function gainBasis(x: {
+  today: string;
+  profile: Pick<BodyAnalysisInput["profile"], "goal" | "ratePctPerWeek">;
+  scans: readonly InBodyScan[];
+  weighIns: readonly WeighIn[];
+  foodDays: readonly FoodDay[];
+  sleep: readonly SleepLog[];
+  targets: Pick<TargetsView, "weekChange"> & {
+    macros: Pick<TargetsView["macros"], "proteinGPerKg">;
+  };
+  training: Pick<BodyAnalysisInput["training"], "programStart" | "weeks">;
+}) {
   const { profile: p, today, targets: tg } = x;
   const scans = newestFirst(x.scans);
   const isGain = p.goal === "gain";
@@ -2294,6 +2306,79 @@ export function gainOf(
   const sum = (f: (w: (typeof weeks)[number]) => number) => weeks.reduce((a, w) => a + f(w), 0);
   const sessionShare =
     trained && weeks.length > 0 ? sum((w) => w.done) / sum((w) => Math.max(1, w.target - 1)) : null;
+  const checklist: GainReading["checklist"] = {
+    weight: !isGain
+      ? "unknown"
+      : state === "on_target" || state === "too_fast"
+        ? "ok"
+        : state === "below" || state === "losing" || (state === "unknown" && long?.poor)
+          ? "no"
+          : "unknown",
+    protein: gkg === null ? "unknown" : gkg >= PROTEIN_OK * tg.macros.proteinGPerKg ? "ok" : "no",
+    sleep: sleepMean === null ? "unknown" : sleepMean >= SLEEP_OK_MINUTES ? "ok" : "no",
+    sessions:
+      sessionShare === null ? "unknown" : sessionShare >= ANALYSIS.sessionsShare ? "ok" : "no",
+  };
+  const status: GainReading["status"] =
+    state === "on_target" || state === "too_fast"
+      ? "gaining"
+      : state === "below"
+        ? "not_gaining"
+        : state === "losing"
+          ? "losing"
+          : "unclear";
+  return {
+    state,
+    slope,
+    long,
+    kg,
+    logs,
+    proteinLogs,
+    proteinG,
+    gkg,
+    nights,
+    sleepMean,
+    trained,
+    weeks,
+    sum,
+    sessionShare,
+    checklist,
+    status,
+  };
+}
+
+/**
+ * §5.7: the weight against the goal's pace, the causes in order (energy, sessions or a short plan,
+ * protein, sleep, effort or lifts, steps; act before watch, at most 2), each only once its data
+ * passed its gate, and the checklist. Causes are written for a gain goal only; the other findings
+ * returned are the "not enough weigh-ins" line, the logs-against-weight check and "all in place".
+ * The weight, protein and steps causes need a weight; the training and sleep causes do not.
+ */
+export function gainOf(
+  x: BodyAnalysisInput,
+  change: ScanChange | null,
+): { gain: GainReading; findings: BodyFinding[] } {
+  const { profile: p, today, targets: tg } = x;
+  const scans = newestFirst(x.scans);
+  const isGain = p.goal === "gain";
+  const {
+    state,
+    slope,
+    long,
+    kg,
+    logs,
+    proteinLogs,
+    proteinG,
+    gkg,
+    nights,
+    sleepMean,
+    trained,
+    weeks,
+    sum,
+    sessionShare,
+    checklist,
+    status,
+  } = gainBasis(x);
 
   const weighRef: EvidenceRef[] = slope
     ? [
@@ -2306,7 +2391,7 @@ export function gainOf(
       ]
     : [];
   const foodRef: EvidenceRef[] = [
-    { kind: "food", from: addDays(today, -13), to: today, days: logs.full },
+    { kind: "food", from: addDays(today, -14), to: addDays(today, -1), days: logs.full },
   ];
   const card = reason("body.gain_cause");
   const finding = (
@@ -2339,6 +2424,7 @@ export function gainOf(
       dir: s >= 0 ? DIR.up : DIR.down,
       avg: num(logs.avgKcal, 0),
       target: num(logs.targetKcal, 0),
+      now: num(tg.targetKcal, 0), // this week's target, after any move the line ends with
       gap: num(logs.targetKcal - logs.avgKcal, 0),
       n: num(logs.state === "insufficient" ? logs.logged : logs.full, 0),
       w: num(Math.round((slope?.days ?? 0) / 7), 0),
@@ -2450,7 +2536,9 @@ export function gainOf(
           ),
         );
     }
+  }
 
+  if (isGain) {
     if (sessionShare !== null && sessionShare < ANALYSIS.sessionsShare)
       ranked.push({
         rank: 2,
@@ -2472,10 +2560,12 @@ export function gainOf(
           weeks.map((w) => ({ kind: "week", weekStart: w.weekStart })),
         ),
       });
-    const short = MAJOR_MUSCLES.filter(
-      (m) =>
-        m in x.training.basePlanned && (x.training.basePlanned[m] ?? 0) < VOLUME_BAND[p.level][0],
-    );
+    // A major muscle the template gives no set at all is the worst case; no program, no reading.
+    const planned = x.training.basePlanned;
+    const short =
+      Object.keys(planned).length === 0
+        ? []
+        : MAJOR_MUSCLES.filter((m) => (planned[m] ?? 0) < VOLUME_BAND[p.level][0]);
     if (short.length > 0)
       ranked.push({
         rank: 2,
@@ -2492,7 +2582,7 @@ export function gainOf(
         ),
       });
     const proteinOk = PROTEIN_OK * tg.macros.proteinGPerKg;
-    if (gkg !== null && proteinG !== null && gkg < proteinOk) {
+    if (kg !== null && gkg !== null && proteinG !== null && gkg < proteinOk) {
       const low = gkg < ANALYSIS.proteinLowGPerKg;
       const aim = ANALYSIS.proteinAimGPerKg * kg;
       const c = low ? CAUSE.protein : CAUSE.protein_watch;
@@ -2558,7 +2648,7 @@ export function gainOf(
         ),
       });
     const { avg, prevAvg } = x.steps;
-    if (state === "below" && avg !== null && prevAvg !== null) {
+    if (kg !== null && state === "below" && avg !== null && prevAvg !== null) {
       const burnt = stepsKcal(avg - prevAvg, kg);
       const surplus = balanceKcal(p.ratePctPerWeek, kg);
       if (burnt >= ANALYSIS.stepsShare * surplus)
@@ -2593,32 +2683,29 @@ export function gainOf(
             "gain.logs",
             "watch",
             { title: lit("Nhật ký ăn chưa khớp với cân", "Food logs and weight disagree") },
-            lit(
-              "Nhật ký ăn và cân chưa khớp nhau: có thể còn món chưa ghi.",
-              "Your food logs and your weight don't agree: some food may be missing from the logs.",
-            ),
+            eLogs < tg.maintenanceKcal
+              ? lit(
+                  "Nhật ký ăn và cân chưa khớp nhau: có thể còn món chưa ghi.",
+                  "Your food logs and your weight don't agree: some food may be missing from the logs.",
+                )
+              : lit(
+                  "Nhật ký ăn và cân chưa khớp nhau: nhật ký ghi nhiều hơn mức cân cho thấy, có thể vài khẩu phần được ghi lớn hơn thực tế.",
+                  "Your food logs and your weight don't agree: the logs show more than your weight suggests, so some portions may be logged larger than they were.",
+                ),
             [
               ...weighRef,
-              { kind: "food", from: addDays(today, -27), to: today, days: month.length },
+              {
+                kind: "food",
+                from: addDays(today, -28),
+                to: addDays(today, -1),
+                days: month.length,
+              },
             ],
           ),
         );
     }
   }
 
-  const checklist: GainReading["checklist"] = {
-    weight: !isGain
-      ? "unknown"
-      : state === "on_target" || state === "too_fast"
-        ? "ok"
-        : state === "below" || state === "losing" || long?.poor
-          ? "no"
-          : "unknown",
-    protein: gkg === null ? "unknown" : gkg >= PROTEIN_OK * tg.macros.proteinGPerKg ? "ok" : "no",
-    sleep: sleepMean === null ? "unknown" : sleepMean >= SLEEP_OK_MINUTES ? "ok" : "no",
-    sessions:
-      sessionShare === null ? "unknown" : sessionShare >= ANALYSIS.sessionsShare ? "ok" : "no",
-  };
   if (isGain && Object.values(checklist).every((c) => c === "ok"))
     other.push(
       finding(
@@ -2637,20 +2724,16 @@ export function gainOf(
     .sort((a, b) => TONES.indexOf(a.f.tone) - TONES.indexOf(b.f.tone) || a.rank - b.rank)
     .slice(0, 2)
     .map((c) => c.f);
-  const status: GainReading["status"] =
-    state === "on_target" || state === "too_fast"
-      ? "gaining"
-      : state === "below"
-        ? "not_gaining"
-        : state === "losing"
-          ? "losing"
-          : "unclear";
   return {
     gain: {
       status,
       trend: state,
       slope,
-      longWindow: long && { days: long.days, weightKg: long.weightKg, expectedKg: long.expectedKg },
+      // The long stretch answers only while the weigh-ins cannot (§5.7 "khi unknown").
+      longWindow:
+        state === "unknown" && long
+          ? { days: long.days, weightKg: long.weightKg, expectedKg: long.expectedKg }
+          : null,
       causes,
       checklist,
     },
@@ -2732,7 +2815,7 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
   const change = compareScans({ scans, girths: x.girths, lifts: x.training.lifts });
   if (change) findings.push(changeFinding(change, scans, p.sex));
   const gainPart = gainOf(x, change);
-  findings.push(...gainPart.findings);
+  findings.push(...gainPart.findings, ...(x.training.follow ?? []));
 
   // §5.8: what to aim for, read from the check-in and the profile.
   const weighed = accepted(x.weighIns).at(-1)?.kg ?? latest?.weightKg ?? null;
@@ -2747,7 +2830,10 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
     p.ratePctPerWeek <= ANALYSIS.rateActionMaxPct &&
     p.level !== "advanced" &&
     leanNow &&
-    (long?.poor === true || gainPart.gain.trend === "below" || gainPart.gain.trend === "losing")
+    // The long stretch speaks only while the weigh-ins cannot (§5.7 longWindow, §5.8).
+    ((gainPart.gain.trend === "unknown" && long?.poor === true) ||
+      gainPart.gain.trend === "below" ||
+      gainPart.gain.trend === "losing")
       ? { kind: "setRate", ratePctPerWeek: ENERGY.gainRateMaxPct }
       : null;
   const targets: BodyAnalysis["targets"] = {

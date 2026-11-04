@@ -144,10 +144,12 @@ export async function liftsFor(
   userId: string,
   now: Date,
   from: string,
+  /** The caller's loadEngineInputs of the same `now`, to read the history once. */
+  preloaded?: Awaited<ReturnType<typeof loadEngineInputs>>,
 ): Promise<ProgressLift[]> {
   let loaded: Awaited<ReturnType<typeof loadEngineInputs>>;
   try {
-    loaded = await loadEngineInputs(db, userId, now);
+    loaded = preloaded ?? (await loadEngineInputs(db, userId, now));
   } catch (e) {
     if (e instanceof HTTPException && e.status === 409) return [];
     throw e;
@@ -194,6 +196,25 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
   // Runs first: 409 without a profile, and writes this week's check-in like Today does (and a
   // goal change, which the goal switch below reads).
   const targets = await loadTargets(db, userId, at);
+  // Phân tích cơ thể in brief for Hỏi Forge (addendum §11.3), read alongside the rest. Its failure
+  // never takes Tiến độ down.
+  const analysis = loadBodyInputs(db, userId, at)
+    .then(({ input, focus }) => {
+      const { headline } = analyzeBody(input);
+      return {
+        headlineVi: headline.vi,
+        headlineEn: headline.en,
+        focus: focus.muscles.map((m) => ({
+          muscle: m.muscle,
+          source: m.source,
+          points: m.points,
+          signals: m.signals.map(({ source, level }) => ({ source, level })),
+          verdict: m.follow?.judged.verdict ?? null,
+          extraSets: m.follow?.ladder.extra ?? 0,
+        })),
+      };
+    })
+    .catch(() => null);
   const [[profile], weighs, waist, goals] = await Promise.all([
     db.select().from(profiles).where(eq(profiles.userId, userId)),
     db
@@ -335,18 +356,6 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
       reasons.push({ ruleId: "progress.cut_expectation", params: { rate: ratePct } });
   }
 
-  // Phân tích cơ thể in brief for Hỏi Forge (addendum §11.3). Its failure never takes Tiến độ down.
-  const analysis = await loadBodyInputs(db, userId, at)
-    .then(({ input, focus }) => {
-      const { headline } = analyzeBody(input);
-      return {
-        headlineVi: headline.vi,
-        headlineEn: headline.en,
-        focus: focus.muscles.map((m) => m.muscle),
-      };
-    })
-    .catch(() => null);
-
   const view: ProgressView = {
     weighIns: weighs.filter((w) => w.day >= from),
     // `restart` rides along: the chart starts a new line at a confirmed jump.
@@ -384,7 +393,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
       lifts,
       since: switchedOn,
     }),
-    analysis,
+    analysis: await analysis,
     level: profile.level,
     goal: profile.goal,
     ratePctPerWeek: profile.ratePctPerWeek,

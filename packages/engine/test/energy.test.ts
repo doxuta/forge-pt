@@ -118,8 +118,8 @@ describe("energy targets", () => {
       [140, 80, 350, 38, 21],
     ],
     ["T4 lean 1.0→0.7", B, 1957, 1560, [], [125, 47, 159, 22, 18]],
-    ["T5 gain novice", G, 2553, 2880, [], [96, 86, 431, 40, 21]], // +330 kcal (12.9 %): no surplus cap, the 0.5 %/week rate cap bounds it
-    ["T5b gain advanced", { ...G, level: "advanced" }, 2553, 2720, [], [96, 82, 400, 38, 21]],
+    ["T5 gain novice", G, 2553, 2880, [], [120, 86, 407, 40, 21]], // 2.0 g/kg on a gain goal (§17.4); +330 kcal (12.9 %): no surplus cap, the 0.5 %/week rate cap bounds it
+    ["T5b gain advanced", { ...G, level: "advanced" }, 2553, 2720, [], [120, 82, 376, 38, 21]],
     [
       "T6 recomp",
       { ...A, goal: "recomp", ratePctPerWeek: 0 },

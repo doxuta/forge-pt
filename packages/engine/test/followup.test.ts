@@ -8,10 +8,12 @@ import {
   FOLLOW,
   type FocusInput,
   type FocusVerdict,
+  type FollowHistory,
   type FoodDay,
   focusInputs,
   focusLadder,
   followFinding,
+  followFocus,
   type GainReading,
   type GirthLog,
   JARGON_PATTERN,
@@ -44,14 +46,18 @@ const lift = (perWeek: number, weeks = 10, from = 0) => ({
     e1rm: 100 * (1 + perWeek * w),
   })),
 });
-const judge = (over: Partial<Parameters<typeof judgeFocus>[0]> = {}) =>
+/** Eight weeks of inputs met, this week's `last`. */
+const weeks8 = (last: Record<FocusInput, Check> = MET) => [...Array(7).fill(MET), last];
+const judge = (
+  over: Partial<Parameters<typeof judgeFocus>[0]> & { inputs?: Record<FocusInput, Check> } = {},
+) =>
   judgeFocus({
     today: day(70),
     since: SINCE,
     steps: [day(7)],
     level: "intermediate",
     muscle: "triceps",
-    inputs: MET,
+    weekly: weeks8(over.inputs),
     // Before = the window 28–41 days before the latest session, after the swelling weeks.
     girths: { arm: [log(35, 30), log(42, 30), log(63, 30.2), log(70, 30.2)] },
     lifts: [lift(0)],
@@ -63,15 +69,15 @@ describe("the weekly input check (§8)", () => {
     Array.from({ length: met + short }, (_, i) => ({
       day: day(i),
       kcal: 2500,
-      proteinG: i < met ? 90 : 60,
+      proteinG: i < met ? 101 : 60, // enough: PROTEIN_OK × 112
       approx: false,
       targetKcal: 2500,
-      targetProteinG: 90,
+      targetProteinG: 112,
     }));
   const inputs = (focusRir: Array<number | null>, week: FoodDay[]) =>
     focusInputs({ checklist: CHECKS, focusRir, week });
 
-  it("reads effort from the focus sets and protein from the days at the floor", () => {
+  it("reads effort from the focus sets and protein from the days with enough", () => {
     expect(inputs([3, 2, 1, 3, 4, null], food(5, 0))).toEqual(MET); // 4 of 5 at ≤ 3 left
     expect(inputs([3, 2, 1, 4, 4], food(5, 0)).effort).toBe("no");
     expect(inputs([], food(5, 0)).effort).toBe("unknown");
@@ -107,25 +113,51 @@ describe("the judgment after 8 weeks (§8)", () => {
 
   it("calls a flat site with stalled lifts not working, and mixed evidence too early", () => {
     expect(judge()).toEqual({ verdict: "not_working", missing: [] });
-    // Up 0.19 % a week: not a stall over the span, not the low end over 4 weeks.
-    expect(judge({ lifts: [lift(0.0019)] }).verdict).toBe("too_early");
+    // Rose 5 % a week early, flat over the last 4 weeks: stalled now (the old rise is not read).
+    const early = {
+      points: lift(0.05, 10).points.map((p, w) => ({
+        ...p,
+        e1rm: 100 * (1 + 0.05 * Math.min(w, 5)),
+      })),
+    };
+    expect(judge({ lifts: [early] }).verdict).toBe("not_working");
     expect(judge({ lifts: [] }).verdict).toBe("too_early");
+    // A site going down is not "same" (§8): no sets are added to chase it.
+    const down = { arm: [log(35, 32), log(42, 32), log(63, 30.2), log(70, 30.2)] };
+    expect(judge({ girths: down }).verdict).toBe("too_early");
+    // Inputs met this week but not in each of the 8: not yet.
+    expect(
+      judge({ weekly: [...weeks8().slice(1, 4), { ...MET, sessions: "no" }, ...weeks8().slice(4)] })
+        .verdict,
+    ).toBe("too_early");
     // A muscle the tape cannot see is judged by its lifts alone.
     expect(judge({ muscle: "side_delts", girths: {} }).verdict).toBe("not_working");
   });
 
   it("never reads an old tape session as the muscle now", () => {
     // The newest arm session 36 days back: a flat tape then is no reason to add sets now.
-    expect(judge({ today: day(106) })).toEqual({ verdict: "inputs_missing", missing: ["tape"] });
-    expect(judge({ today: day(105) }).verdict).toBe("not_working");
+    const lifts = [lift(0, 16)];
+    expect(judge({ today: day(106), lifts })).toEqual({
+      verdict: "inputs_missing",
+      missing: ["tape"],
+    });
+    expect(judge({ today: day(105), lifts }).verdict).toBe("not_working");
   });
 
-  it("skips the tape's first 3 weeks of a dose step", () => {
-    // A step on day 28 moves the start to day 49: the earlier window empties, the tape can't tell.
+  it("skips the tape's first 3 weeks of a dose step, and keeps the readings before it", () => {
+    // A step on day 28: days 28–48 are swollen; nothing from before the step is left to compare.
     expect(judge({ steps: [day(7), day(28)] })).toEqual({
       verdict: "inputs_missing",
       missing: ["tape"],
     });
+    // Measured before the step too: the reading before it is the one to compare with.
+    const weekly = {
+      arm: [log(21, 30.2), ...[0, 1, 2, 3, 4, 5, 6, 7].map((w) => log(7 * w + 21, 30.2))],
+    };
+    expect(
+      judge({ steps: [day(7), day(42)], today: day(84), girths: weekly, lifts: [lift(0, 13)] })
+        .verdict,
+    ).toBe("not_working");
     // Swollen early readings would otherwise make a flat arm look like it shrank.
     const swollen = { arm: [log(28, 32), log(35, 32), log(63, 30.2), log(70, 30.2)] };
     expect(judge({ girths: swollen, steps: [day(21)] }).missing).toEqual(["tape"]);
@@ -137,7 +169,20 @@ describe("the escalation ladder (§8)", () => {
     monday: string,
     at: (b: string) => { verdict: FocusVerdict; status: GainReading["status"] },
     target = 14,
-  ) => focusLadder({ since: SINCE, monday, level: "intermediate", target, at });
+  ) => {
+    const {
+      steps: _steps,
+      swapped: _swapped,
+      ...r
+    } = focusLadder({
+      since: SINCE,
+      monday,
+      level: "intermediate",
+      target,
+      at,
+    });
+    return r;
+  };
   const stuck = () => ({ verdict: "not_working" as const, status: "gaining" as const });
 
   it("adds 2 sets every 4 weeks from week 8, up to the cap, then swaps the exercise", () => {
@@ -157,11 +202,127 @@ describe("the escalation ladder (§8)", () => {
     expect(ladder(day(56), stuck, 19).extra).toBe(1);
   });
 
+  it("steps at weeks 8, 12 and 16 on a flat tape measured weekly, with the real judgment", () => {
+    const arm = Array.from({ length: 24 }, (_, w) => log(7 * w, 30.2));
+    const flat = lift(0, 24);
+    const r = focusLadder({
+      since: SINCE,
+      monday: day(140),
+      level: "intermediate",
+      target: 14,
+      at: (b, steps) => ({
+        verdict: judgeFocus({
+          today: b,
+          since: SINCE,
+          steps,
+          level: "intermediate",
+          muscle: "triceps",
+          weekly: weeks8(),
+          girths: { arm },
+          lifts: [{ points: flat.points.filter((p) => p.day < b) }],
+        }).verdict,
+        status: "gaining",
+      }),
+    });
+    // 14 → 16 → 18 → 20 (the cap), then the exercise is swapped.
+    expect(r).toMatchObject({ steps: [day(56), day(84), day(112), day(140)], extra: 6, swaps: 1 });
+  });
+
   it("never adds a set while the weight is below pace or losing, nor while it works", () => {
     for (const status of ["not_gaining", "losing"] as const)
       expect(ladder(day(84), () => ({ verdict: "not_working", status })).extra).toBe(0);
     expect(ladder(day(84), () => ({ verdict: "working", status: "gaining" })).extra).toBe(0);
     expect(ladder(day(84), () => ({ verdict: "inputs_missing", status: "gaining" })).extra).toBe(0);
+  });
+});
+
+describe("followFocus: the ladder replayed from stored history (§8)", () => {
+  // Everything met from 4 weeks before the block: weight +0.14 kg a week (0.25 % of 56 kg), food
+  // and protein every day, 7.5 h of sleep, 5 sessions a week, the arm flat at 30.2 every Monday,
+  // two focus sets each Monday and Thursday at the same load, 2 reps left.
+  const span = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i);
+  const history = (over: Partial<FollowHistory> = {}): FollowHistory => ({
+    profile: { goal: "gain", level: "intermediate", ratePctPerWeek: 0.25, daysPerWeek: 5 },
+    programStart: day(-35),
+    proteinGPerKg: 2,
+    scans: [],
+    weighIns: span(-35, 200).map((i) => ({ day: day(i), kg: 56 + (0.14 / 7) * i, status: "ok" })),
+    foodDays: span(-35, 200).map((i) => ({
+      day: day(i),
+      kcal: 2500,
+      proteinG: 120,
+      approx: false,
+      targetKcal: 2500,
+      targetProteinG: 112,
+    })),
+    sleep: span(-35, 200).map((i) => ({
+      day: day(i),
+      bedTime: "23:00",
+      wakeTime: "07:00",
+      minutes: 450,
+    })),
+    girths: { arm: span(-1, 29).map((w) => log(7 * w, 30.2)) },
+    trainedDays: span(-35, 200)
+      .filter((i) => ((i % 7) + 7) % 7 < 5)
+      .map(day),
+    flaggedDays: [],
+    focusSets: {
+      triceps: span(0, 200)
+        .filter((i) => i % 7 === 0 || i % 7 === 3)
+        .flatMap((i) =>
+          [1, 2].map(() => ({
+            day: day(i),
+            exerciseId: "overhead",
+            loadKg: 20,
+            reps: 10,
+            rir: 2,
+            // Week 6 is a light week: half the load, 4 reps left, by plan.
+            ...(i >= 35 && i < 42
+              ? { loadKg: 10, reps: 6, rir: 4, deload: true }
+              : { deload: false }),
+          })),
+        ),
+    },
+    ...over,
+  });
+  const follow = (monday: number, h = history()) =>
+    followFocus(h, {
+      monday: day(monday),
+      muscles: [{ muscle: "triceps", since: SINCE, target: 14 }],
+    }).get("triceps");
+
+  it("adds 2 sets at week 8 and again at week 12, holding the verdict between", () => {
+    // The light week in week 6 neither breaks the lift line nor counts as easy sets.
+    expect(follow(49)).toMatchObject({ judged: { verdict: "too_early" }, ladder: { extra: 0 } });
+    expect(follow(56)).toMatchObject({
+      judged: { verdict: "not_working" },
+      ladder: { extra: 2, steps: [day(56)] },
+    });
+    expect(follow(77)?.ladder.extra).toBe(2);
+    expect(follow(77)?.judged.verdict).toBe("not_working");
+    expect(follow(84)?.ladder).toMatchObject({ extra: 4, steps: [day(56), day(84)] });
+  });
+
+  it("changes nothing while an input is missing or the weight is below pace", () => {
+    // Two weeks of missed sessions inside the block: met again by week 8, but not for 8 weeks.
+    const missed = history({
+      trainedDays: history().trainedDays.filter((d) => d < day(21) || d >= day(35)),
+    });
+    expect(follow(56, missed)).toMatchObject({
+      judged: { verdict: "too_early" },
+      ladder: { extra: 0 },
+    });
+    // No sleep logged in the last fortnight: the input is unknown, so it is named.
+    const noSleep = history({ sleep: history().sleep.filter((n) => n.day < day(42)) });
+    expect(follow(56, noSleep)).toMatchObject({
+      judged: { verdict: "inputs_missing", missing: ["sleep"] },
+      ladder: { extra: 0 },
+    });
+    // Weight flat: below pace, never a set.
+    const flat = history({
+      weighIns: history().weighIns.map((w) => ({ ...w, kg: 56 })),
+    });
+    expect(follow(84, flat)?.ladder.extra).toBe(0);
   });
 });
 
@@ -181,16 +342,20 @@ describe("the next focus exercise (§8 step 6)", () => {
     expect(nextFocusExercise(catalog, gym, "triceps", "pushdown")).toBe("kickback");
     expect(nextFocusExercise(catalog, gym, "triceps", "kickback")).toBe("overhead");
     expect(nextFocusExercise(catalog, new Set(), "triceps", null)).toBeNull();
+    // Never one the week's plan already has: a focus item would not take it.
+    expect(nextFocusExercise(catalog, gym, "triceps", "overhead", new Set(["pushdown"]))).toBe(
+      "kickback",
+    );
   });
 });
 
 describe("the follow-up finding (§8, §10)", () => {
-  const none = { extra: 0, swaps: 0, stepAt: null, swapNow: false };
+  const none = { extra: 0, swaps: 0, steps: [], stepAt: null, swapped: false, swapNow: false };
   it("says what is missing, what was added, and nothing while too early", () => {
     const all = [
       followFinding({ muscle: "triceps", judged: judge(), ladder: { ...none, extra: 2 } }),
       followFinding({ muscle: "triceps", judged: judge(), ladder: none }),
-      followFinding({ muscle: "triceps", judged: judge(), ladder: { ...none, swapNow: true } }),
+      followFinding({ muscle: "triceps", judged: judge(), ladder: { ...none, swapped: true } }),
       followFinding({
         muscle: "chest",
         judged: { verdict: "inputs_missing", missing: ["proteinDays", "effort", "tape"] },

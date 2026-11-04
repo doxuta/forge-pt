@@ -525,7 +525,9 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
     vi: `mỡ từ ${f0.vi} ${fatUp ? "lên" : "xuống"} ${f1.vi} kg`,
     en: `${f0.en} to ${f1.en} kg`,
   };
-  const g = num(goal === "lose" ? MACROS.proteinGPerKg.deficit : MACROS.proteinGPerKg.base);
+  const g = num(
+    MACROS.proteinGPerKg[goal === "lose" ? "deficit" : goal === "gain" ? "gain" : "base"],
+  );
   const protein = {
     vi: `Nên ăn khoảng ${g.vi} g đạm mỗi kg cân nặng mỗi ngày và giữ đủ buổi tập.`,
     en: `Eat about ${g.en} g of protein per kg of body weight a day and keep all your sessions.`,

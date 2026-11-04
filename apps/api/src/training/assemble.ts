@@ -20,6 +20,7 @@ import {
   deloadDue,
   type Exercise,
   easyApplies,
+  FOLLOW,
   type FocusView,
   fractionalSetsFromPlans,
   hoursBetween,
@@ -47,7 +48,8 @@ import { and, asc, desc, eq, gte, lt } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { seriesOf } from "../routes/body.ts";
 import { scansOf } from "../routes/inbody.ts";
-import { focusFor } from "./focus.ts";
+import { focusFor, focusItems } from "./focus.ts";
+import { loadFollowHistory } from "./follow.ts";
 
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
@@ -530,7 +532,9 @@ export async function loadEngineInputs(
       if (painFlagsMuscles(l) && Date.parse(l.completedAt) >= now.getTime() - WEEK_MS)
         for (const m of exerciseById(l.exerciseId)?.primary ?? []) painFlags.add(m);
 
-  const limits = screening?.limits as { moderateOnly?: boolean } | undefined;
+  const limits = screening?.limits as
+    | { moderateOnly?: boolean; noHighProtein?: boolean }
+    | undefined;
 
   // Offered only when "Tập nhẹ hơn" would change the plan (not in a deload week or a break ramp)
   // and for today's training: once a session is done today the next one is another day's.
@@ -584,6 +588,28 @@ export async function loadEngineInputs(
   for (let m = weekStartLocal(program.startedAt); m <= thisWeek; m = addDays(m, 7)) mondays.push(m);
   const beforeMonday = newestFirst.filter((s) => localDate(s.startedAt) < thisWeek);
   const nights = sleepBefore.map((r) => r.minutes);
+  // §8 on a gain goal, once a block can be 8 weeks old: the history its replay reads, from 5 weeks
+  // before the block's earliest start (the weigh-in window of its first Monday).
+  const blockFrom =
+    profile.focusMuscles === null
+      ? weekStartLocal(program.startedAt)
+      : profile.focusSince && weekStartLocal(localMidnight(profile.focusSince));
+  const follow =
+    profile.goal === "gain" &&
+    profile.focusMuscles?.length !== 0 &&
+    blockFrom &&
+    daysBetween(blockFrom, thisWeek) >= FOLLOW.judgeDays
+      ? await loadFollowHistory(db, userId, now, {
+          from: addDays(blockFrom, -35),
+          today,
+          profile,
+          programStart: localDate(program.startedAt),
+          noHighProtein: limits?.noHighProtein === true,
+          scans,
+          girths,
+          sessions: all,
+        })
+      : undefined;
   const focus = focusFor({
     today,
     monday: thisWeek,
@@ -605,7 +631,12 @@ export async function loadEngineInputs(
       beforeMonday.slice(0, 3).filter((s) => s.feeling === "hard" || (s.srpe ?? 0) >= 9).length >=
       2,
     sleepMean7: nights.length >= 3 ? nights.reduce((a, b) => a + b, 0) / nights.length : null,
+    follow,
   });
+  // §8 step 6: a swapped focus exercise holds in every slot of the template.
+  for (const m of focus.muscles)
+    if (m.follow?.exerciseId)
+      for (const k of focusItems(templateKey, m.muscle)) keep.set(k, m.follow.exerciseId);
 
   return {
     next,

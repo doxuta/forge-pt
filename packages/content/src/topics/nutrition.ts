@@ -273,7 +273,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Bài cũng lưu ý rằng cách đo thành phần cơ thể có sai số, nên cần đọc từng kết quả thận trọng. " +
       "Vì vậy phần tập của “Thể trạng đẹp” giống hệt mục tiêu tăng cân, không phải một mức nằm giữa tăng và giảm: mỗi nhóm cơ từ 10 hiệp mỗi tuần, tạ tăng dần, dừng khi còn dư 1–3 lần. " +
       "Một tổng hợp lớn của hội y học thể thao Mỹ thấy cơ to hơn khi mỗi nhóm cơ có từ 10 hiệp mỗi tuần và tạ tăng dần, ở cả người mới lẫn người đã tập. " +
-      "Chỉ cách ăn là khác, và khác ở số calo: giữ cân thay vì ăn dư. Đạm thì giống mục tiêu tăng cân, vì tập tạ cần đủ đạm ở cả hai: Forge đặt 1,6 g đạm mỗi kg cân nặng (xem thẻ “Đạm mỗi ngày”). " +
+      "Chỉ cách ăn là khác, và khác ở số calo: giữ cân thay vì ăn dư. Đạm gần giống mục tiêu tăng cân, vì tập tạ cần đủ đạm ở cả hai: Forge đặt 1,6 g đạm mỗi kg cân nặng; mục tiêu tăng cân đặt 2,0 g để bù phần nhật ký ăn thường ghi thiếu (xem thẻ “Đạm mỗi ngày”). " +
       "Ăn ít hơn mức giữ cân khoảng 500 kcal mỗi ngày đã làm mất phần cơ tăng thêm (xem thẻ “Giảm cân mà vẫn giữ sức”). Bằng chứng cho phép ăn ít hơn mức giữ cân một chút, nhưng Forge không đặt mức ăn ít hơn cho mục tiêu này. " +
       "Vì ăn ở mức giữ cân nên cân gần như đứng yên: hãy theo dõi vòng eo và sức nâng tối đa thay vì cân. " +
       "Nếu ưu tiên của bạn là lên cơ nhanh hơn, mục tiêu tăng cân hợp hơn: tập y như vậy, chỉ ăn dư một chút.",
@@ -286,7 +286,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "So the training for “Recomp” is exactly the same as for the gain goal, not something halfway between gaining and losing: 10 or more sets per muscle group a week, gradually heavier weights, stopping with 1–3 reps left. " +
       "A large review by the American College of Sports Medicine found muscles grow more with 10 or more sets per muscle group a week and gradually heavier weights, in beginners and trained lifters alike. " +
       "Only the eating differs, and only in calories: maintenance instead of a surplus. " +
-      "Protein is the same as for the gain goal, since lifting needs enough protein in both: Forge sets 1.6 g of protein per kg of body weight (see the “Daily protein” card). " +
+      "Protein is close to the gain goal's, since lifting needs enough protein in both: Forge sets 1.6 g of protein per kg of body weight; the gain goal sets 2.0 g to make up for food logs that usually miss things (see the “Daily protein” card). " +
       "Eating about 500 kcal a day below maintenance already cancels the extra muscle (see the “Losing weight, keeping strength” card). " +
       "The evidence allows eating slightly below maintenance, but Forge doesn't set a deficit for this goal. " +
       "Because you eat at maintenance, your weight stays nearly flat: track your waist and estimated max instead of the scale. " +

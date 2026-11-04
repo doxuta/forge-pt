@@ -21,6 +21,7 @@ import {
   MUSCLE_VI,
   normalizeVi,
   nutrientsFor,
+  type ProgressView,
   type RecentFood,
   SITES,
   type Site,
@@ -211,6 +212,30 @@ const VERDICT_VI: Record<VerdictKind, string> = {
  * What the AI may answer from: today's numbers in plain Vietnamese, a few hundred tokens. Each
  * part is left out when it cannot be read (no profile yet: 409), never failing the chat.
  */
+const SIGNAL_VI = {
+  tape: { clear: "thước dây cho thấy kém rõ", possible: "thước dây cho thấy có thể kém" },
+  inbody: { clear: "InBody cho thấy kém rõ", possible: "InBody cho thấy có thể kém" },
+} as const;
+const VERDICT_FOCUS_VI = {
+  working: "sau 8 tuần ưu tiên nhóm này đang lớn hoặc mạnh lên",
+  inputs_missing:
+    "sau 8 tuần Forge chưa đánh giá được vì còn thiếu điều kiện (ăn, đạm, ngủ, đi tập hoặc đo lại)",
+  not_working: "sau 8 tuần đủ điều kiện mà nhóm này chưa lên",
+  too_early: "chưa đánh giá: cần đủ 8 tuần liền đủ điều kiện",
+} as const;
+
+/** One priority muscle in brief: who chose it, on what evidence, and §8's verdict (§11.3). */
+function focusWhy(m: NonNullable<ProgressView["analysis"]>["focus"][number]): string {
+  const seen = m.signals.map((g) => SIGNAL_VI[g.source][g.level]).join(", ");
+  const who =
+    m.source === "owner"
+      ? `người dùng tự chọn${seen ? `; Forge cũng thấy ${seen}` : ""}`
+      : `Forge chọn vì ${seen || "số đo trước đó cho thấy nhóm này kém"}`;
+  const step =
+    m.extraSets > 0 ? `; Forge đã thêm ${m.extraSets} hiệp mỗi tuần theo thang leo thang` : "";
+  return `${who}${m.verdict ? `; ${VERDICT_FOCUS_VI[m.verdict]}` : ""}${step}.`;
+}
+
 export async function contextOf(
   db: AppDeps["db"],
   userId: string,
@@ -317,8 +342,9 @@ export async function contextOf(
       out.push(
         `Phân tích cơ thể của Forge: ${a.headlineVi}`,
         a.focus.length > 0
-          ? `Nhóm cơ ưu tiên tuần này: ${a.focus.map((m) => MUSCLE_VI[m]).join(", ")}. Forge thêm hiệp cho các nhóm này vào phần thời gian còn trống của buổi, các nhóm khác giữ nguyên số hiệp. Người dùng tự đổi nhóm ưu tiên ở trang Phân tích cơ thể; trợ lý không đổi được.`
+          ? `Nhóm cơ ưu tiên tuần này: ${a.focus.map((m) => MUSCLE_VI[m.muscle]).join(", ")}. Forge thêm hiệp cho các nhóm này vào phần thời gian còn trống của buổi, các nhóm khác giữ nguyên số hiệp. Người dùng tự đổi nhóm ưu tiên ở trang Phân tích cơ thể; trợ lý không đổi được.`
           : "Tuần này chưa có nhóm cơ ưu tiên: Forge không thêm hiệp cho nhóm nào.",
+        ...a.focus.map((m) => `Vì sao ${MUSCLE_VI[m.muscle]}: ${focusWhy(m)}`),
       );
     const lifts = progress.lifts.flatMap((l) => {
       const last = l.points.at(-1);

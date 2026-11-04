@@ -103,7 +103,19 @@ export interface ProgressView {
    * Phân tích cơ thể in brief (addendum §11.3), for Hỏi Forge: the headline and this week's
    * priority muscles. Null when the analysis cannot be read.
    */
-  analysis: { headlineVi: string; headlineEn: string; focus: Muscle[] } | null;
+  analysis: {
+    headlineVi: string;
+    headlineEn: string;
+    /** Each priority muscle: who chose it, the evidence behind it, and §8's verdict so far. */
+    focus: Array<{
+      muscle: Muscle;
+      source: "auto" | "owner";
+      points: number;
+      signals: Array<{ source: "tape" | "inbody"; level: "clear" | "possible" }>;
+      verdict: "working" | "inputs_missing" | "not_working" | "too_early" | null;
+      extraSets: number;
+    }>;
+  } | null;
   level: Level;
   goal: Goal;
   ratePctPerWeek: number;

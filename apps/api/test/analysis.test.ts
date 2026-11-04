@@ -140,11 +140,27 @@ const stored = async (db: Db) =>
 const DAY_MS = 86_400_000;
 
 /** Stores the plan /api/sessions/next offers as done at `at`, with its working sets logged. */
-async function doNext(env: Awaited<ReturnType<typeof owner>>, at: Date, rir = 2) {
-  const { slotKey, plan } = (await (await env.u.get("/api/sessions/next")).json()) as {
+async function doNext(
+  env: Awaited<ReturnType<typeof owner>>,
+  at: Date,
+  rir = 2,
+  light = false, // stored as a light week's session: every set planned 4 reps short
+) {
+  const next = (await (await env.u.get("/api/sessions/next")).json()) as {
     slotKey: string;
     plan: PlannedSession;
   };
+  const { slotKey } = next;
+  const plan: PlannedSession = light
+    ? {
+        ...next.plan,
+        deload: true,
+        exercises: next.plan.exercises.map((e) => ({
+          ...e,
+          sets: e.sets.map((x) => ({ ...x, targetRir: 4 })),
+        })),
+      }
+    : next.plan;
   const [program] = await env.db.query.programs.findMany();
   const id = crypto.randomUUID();
   await env.db.insert(sessions).values({
@@ -346,6 +362,18 @@ describe("why muscle is not coming yet, from the training logs (§5.7)", () => {
     env.clock.now = new Date("2026-11-16T03:00:00Z");
     expect((await view(env.u)).analysis.gain.checklist.sessions).toBe("unknown");
   });
+
+  it("never calls the sets of a light week too easy: the plan left those reps", async () => {
+    const env = await owner();
+    for (const day of ["2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12"]) {
+      env.clock.now = new Date(`${day}T10:00:00+07:00`);
+      await doNext(env, new Date(`${day}T11:00:00+07:00`), 4, true);
+    }
+    env.clock.now = new Date("2026-11-17T03:00:00Z");
+    const { gain } = (await view(env.u)).analysis;
+    expect(gain.checklist.sessions).toBe("ok");
+    expect(gain.causes.map((c) => c.id)).toEqual(["gain.energy"]);
+  });
 });
 
 describe("Tiến độ and Hỏi Forge read the analysis in brief (§11.3)", () => {
@@ -365,7 +393,9 @@ describe("Tiến độ and Hỏi Forge read the analysis in brief (§11.3)", () 
       focus: [],
     });
     await focusOf(u, ["chest", "triceps", "biceps"]);
-    expect((await progress())?.focus).toEqual(["triceps", "biceps", "chest"]);
+    const brief = (await progress())?.focus;
+    expect(brief?.map((m) => m.muscle)).toEqual(["triceps", "biceps", "chest"]);
+    expect(brief?.every((m) => m.source === "owner" && m.verdict === null)).toBe(true);
 
     const chat = vi
       .spyOn(deps.ai, "chat")
@@ -379,5 +409,9 @@ describe("Tiến độ and Hỏi Forge read the analysis in brief (§11.3)", () 
     expect(system).toContain(
       "Nhóm cơ ưu tiên tuần này: tay sau, tay trước, ngực. Forge thêm hiệp cho các nhóm này vào phần thời gian còn trống của buổi, các nhóm khác giữ nguyên số hiệp.",
     );
+    // Why each one: who chose it and what Forge saw (§11.3 "vì sao tuần này tập thêm tay sau").
+    for (const line of system.split("\n").filter((l) => l.startsWith("Vì sao ")))
+      expect(line).toMatch(/^Vì sao (tay sau|tay trước|ngực): người dùng tự chọn/);
+    expect(system.split("\n").filter((l) => l.startsWith("Vì sao "))).toHaveLength(3);
   });
 });

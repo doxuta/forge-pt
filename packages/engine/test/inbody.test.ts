@@ -80,7 +80,7 @@ describe("evaluateInBody, the owner's two scans", () => {
     );
     expect(trend.bodyVi).toContain("ăn chưa đủ đạm hoặc tập chưa đủ số hiệp");
     expect(trend.bodyVi).toContain("lượng nước trong người");
-    expect(trend.bodyVi).toContain("1,6 g đạm mỗi kg");
+    expect(trend.bodyVi).toContain("2 g đạm mỗi kg");
     expect(trend.bodyEn).toContain("From 22 Apr to 3 Nov: muscle went from 29.9 to 28.5 kg");
   });
 

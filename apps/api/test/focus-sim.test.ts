@@ -168,6 +168,7 @@ describe("eight weeks with priority muscles", () => {
     const causes = new Map<string, string[]>();
     const extras = new Map<string, string[]>(); // day → the gain lines that are not causes
     const sessionsLine = new Map<string, string>(); // day → the sessions cause, as written
+    const logsLine = new Map<string, string>(); // day → the logs-against-weight line, as written
     const gated = new Map<string, boolean>(); // day → the weigh-in gate, from Tiến độ's weigh-ins
 
     for (let i = 0; i < DAYS; i++) {
@@ -209,6 +210,8 @@ describe("eight weeks with priority muscles", () => {
       );
       const line = view.analysis.gain.causes.find((c) => c.id === "gain.sessions");
       if (line) sessionsLine.set(day, line.body.vi);
+      const logs = view.analysis.findings.find((f) => f.id === "gain.logs");
+      if (logs) logsLine.set(day, logs.body.vi);
       const progress = await get<ProgressView>("/api/progress");
       gated.set(day, weighGate(progress.weighIns, day));
       if (wd === 1 || i === 0) {
@@ -228,7 +231,7 @@ describe("eight weeks with priority muscles", () => {
         const brief = progress.analysis;
         if (
           brief?.headlineVi !== view.analysis.headline.vi ||
-          brief.focus.join() !== view.focus.muscles.map((m) => m.muscle).join()
+          brief.focus.map((m) => m.muscle).join() !== view.focus.muscles.map((m) => m.muscle).join()
         )
           note(day, `progress.analysis ${JSON.stringify(brief)}`);
       }
@@ -439,6 +442,192 @@ describe("eight weeks with priority muscles", () => {
       days.filter((d) => extras.get(d)?.includes("gain.logs")).every((d) => d > OVERLOG_FROM),
     ).toBe(true);
     expect(extras.get("2026-12-29")).toContain("gain.logs");
+    // Logs above what the weight says he ate: never "food missing from the logs".
+    expect(logsLine.get("2026-12-29")).toContain("ghi lớn hơn thực tế");
     expect(causes.get("2026-12-29")).toEqual(["gain.sessions"]);
+  });
+  /**
+   * §8 end to end, past week 8 (addendum §14.4, §16 row 3): a program from 10 Aug, the owner's pick
+   * of lats and triceps on Monday 14 Sep, then 16 weeks with every input met, the chest and arm
+   * flat on the tape every Monday and the priority exercises at the same load. The triceps sets
+   * stop with 5 reps left, so their effort is never met.
+   */
+  it("judges the block at week 8, climbs the ladder every 4 weeks, then swaps at the cap", {
+    timeout: 600_000,
+  }, async () => {
+    const P = "2026-08-10"; // Monday: profile, program, first weigh-in
+    const S = addDays(P, 35); // Monday: the pick
+    const END = addDays(S, 112);
+    const env = await setupApp(at(P, "06:00"));
+    const { clock } = env;
+    const u = await authed(env.app, env.db, clock);
+    const problems: string[] = [];
+    const get = async <T>(path: string): Promise<T> => {
+      const res = await u.get(path);
+      expect(res.status, path).toBe(200);
+      return (await res.json()) as T;
+    };
+    const sync = async (day: string, ops: unknown[]) => {
+      const res = await u.post("/api/sync", { ops });
+      const body = (await res.json()) as { rejected: unknown[] };
+      if (res.status !== 200 || body.rejected.length)
+        problems.push(`${day}: sync ${JSON.stringify(body)}`);
+    };
+    expect((await u.put("/api/profile", OWNER)).status).toBe(200);
+    await u.put("/api/equipment", { equipmentIds: EQUIPMENT.map((q) => q.id) });
+    expect((await u.post("/api/program", {})).status).toBe(200);
+
+    const seen = new Map<string, string[]>(); // muscle → its priority exercises, in order
+    const checks = new Map<string, { view: BodyAnalysisView; week: WeekOverview }>();
+    let swapPlan: PlannedSession | null = null;
+    // Five days past week 16, for the first session with the swapped exercise.
+    for (let day = P, i = 0; day <= addDays(END, 5); day = addDays(day, 1), i++) {
+      const wd = weekday(day);
+      clock.now = at(day, "06:30");
+      const kg = Math.round((56.1 + (0.0025 * 56.1 * i) / 7 + 0.1 * noise(i)) * 10) / 10;
+      await u.post("/api/weigh-ins", { kg });
+      await u.post("/api/sleep", { bedTime: "23:15", wakeTime: "06:45" });
+      if (wd === 1 && day >= addDays(S, -21)) {
+        clock.now = at(day, "06:40");
+        const entries = Object.entries({ chest: 82, arm: 31 }).map(([site, cm]) => ({
+          site,
+          readings: [cm],
+        }));
+        expect((await u.post("/api/measurements", { entries })).status).toBe(200);
+      }
+      if (day === S) {
+        clock.now = at(day, "06:50");
+        const res = await u.put("/api/body/focus", { muscles: ["lats", "triceps"] });
+        expect(res.status).toBe(200);
+      }
+      if (wd === 1 && day >= addDays(S, 49)) {
+        clock.now = at(day, "10:00");
+        checks.set(day, {
+          view: await get<BodyAnalysisView>("/api/body/analysis"),
+          week: await get<WeekOverview>("/api/week"),
+        });
+      }
+      if (TRAIN_WEEKDAYS.has(wd)) {
+        clock.now = at(day, "18:00");
+        const { slotKey, plan } = await get<{ slotKey: string; plan: PlannedSession }>(
+          "/api/sessions/next",
+        );
+        if (
+          day >= END &&
+          !swapPlan &&
+          plan.exercises.some((e) => e.itemKey.endsWith(":focus:lats"))
+        )
+          swapPlan = plan;
+        const id = crypto.randomUUID();
+        const ops: unknown[] = [
+          {
+            op: "session.start",
+            id,
+            slotKey,
+            templateKey: plan.templateKey,
+            plan,
+            startedAt: iso(at(day, "18:00")),
+          },
+        ];
+        let minute = 1;
+        for (const ex of plan.exercises) {
+          const m = /:focus:(\w+)$/.exec(ex.itemKey)?.[1];
+          if (m && !seen.get(m)?.includes(ex.exerciseId))
+            seen.set(m, [...(seen.get(m) ?? []), ex.exerciseId]);
+          for (const [k, s] of ex.sets.entries())
+            ops.push({
+              op: "set.log",
+              id: crypto.randomUUID(),
+              sessionId: id,
+              exerciseId: ex.exerciseId,
+              setIndex: k,
+              // The priority exercises stay at one load and rep count: their lifts are flat.
+              loadKg: m ? 20 : (s.loadKg ?? 10),
+              reps: m ? 10 : s.targetReps[1],
+              rir: m === "triceps" ? 5 : m ? 2 : (s.targetRir ?? 2),
+              pain: null,
+              isWarmup: false,
+              completedAt: iso(new Date(at(day, "18:00").getTime() + minute++ * 120_000)),
+              swappedFrom: null,
+            });
+        }
+        ops.push({
+          op: "session.finish",
+          id,
+          finishedAt: iso(at(day, "19:10")),
+          srpe: 7,
+          feeling: "ok",
+          jointPain: false,
+        });
+        clock.now = at(day, "19:15");
+        await sync(day, ops);
+      }
+      clock.now = at(day, "20:30");
+      const t = await get<{ targetKcal: number; sportKcal: number }>("/api/targets/today");
+      await sync(
+        day,
+        [0.3, 0.35, 0.35].map((share, m) => ({
+          op: "food.log",
+          id: crypto.randomUUID(),
+          loggedAt: iso(at(day, ["07:30", "12:00", "19:30"][m] as string)),
+          day,
+          foodId: null,
+          name: ["Sáng", "Trưa", "Tối"][m],
+          size: null,
+          quantity: 1,
+          kcal: Math.round((t.targetKcal + t.sportKcal) * share),
+          proteinG: Math.round(125 * share * 10) / 10,
+        })),
+      );
+    }
+    expect(problems).toEqual([]);
+
+    const muscle = (d: string, m: string) =>
+      checks.get(d)?.view.focus.muscles.find((x) => x.muscle === m);
+    const finding = (d: string, m: string) =>
+      checks.get(d)?.view.analysis.findings.find((f) => f.id === `gain.focus.${m}`);
+    const weekTarget = (d: string, m: string) =>
+      checks.get(d)?.week.volume.find((r) => r.muscle === m)?.focus?.target;
+    // clamp(B + 4, 14, 20): lats 12 + 4, triceps 9.5 + 4 → 14.
+    // Week 7: too early, nothing said, nothing added.
+    const w7 = addDays(S, 49);
+    expect(muscle(w7, "lats")?.follow).toBeNull();
+    expect(finding(w7, "lats")).toBeUndefined();
+    expect(muscle(w7, "lats")?.target).toBe(16);
+    // Week 8: every input met for 8 weeks, chest flat, lifts flat: +2 sets for the lats.
+    const w8 = addDays(S, 56);
+    expect(muscle(w8, "lats")?.follow).toMatchObject({
+      judged: { verdict: "not_working" },
+      ladder: { extra: 2, steps: [w8] },
+      exerciseId: null,
+    });
+    expect([muscle(w8, "lats")?.target, weekTarget(w8, "lats")]).toEqual([18, 18]);
+    expect(finding(w8, "lats")?.body.vi).toContain("Forge thêm cho xô 2 hiệp mỗi tuần");
+    // The triceps sets were too easy: named, and its plan is left as it was.
+    expect(muscle(w8, "triceps")?.follow).toMatchObject({
+      judged: { verdict: "inputs_missing", missing: ["effort"] },
+      ladder: { extra: 0 },
+    });
+    expect([muscle(w8, "triceps")?.target, weekTarget(w8, "triceps")]).toEqual([14, 14]);
+    expect(finding(w8, "triceps")?.body.vi).toContain(
+      "Còn thiếu: hiệp ưu tiên dừng khi còn dư 1 đến 3 lần.",
+    );
+    // The verdict holds between boundaries; week 12 adds 2 more, up to the cap of 20.
+    expect(muscle(addDays(S, 77), "lats")?.follow?.ladder.extra).toBe(2);
+    const w12 = addDays(S, 84);
+    expect(muscle(w12, "lats")?.follow?.ladder).toMatchObject({ extra: 4, steps: [w8, w12] });
+    expect(weekTarget(w12, "lats")).toBe(20);
+    // Week 16, at the cap: the next priority exercise, starting from a set to find the weight.
+    const swap = muscle(END, "lats")?.follow;
+    expect(swap?.ladder).toMatchObject({ extra: 4, swaps: 1, swapNow: true });
+    expect(seen.get("lats")).toHaveLength(2); // the first priority exercise, then the swap
+    expect(swap?.exerciseId).toBe(seen.get("lats")?.[1]);
+    expect(swapPlan).not.toBeNull();
+    expect(finding(END, "lats")?.body.vi).toContain("Forge đã đổi bài ưu tiên sang bài khác");
+    const swapped = (swapPlan as PlannedSession | null)?.exercises.find(
+      (e) => e.itemKey.endsWith(":focus:lats") && e.exerciseId === swap?.exerciseId,
+    );
+    expect(swapped?.sets[0]?.loadKg).toBeNull();
+    expect(muscle(END, "triceps")?.follow?.ladder.extra).toBe(0);
   });
 });
