@@ -12,6 +12,7 @@ import {
   type Reason,
   roundToIncrement,
   type SyncOp,
+  sessionMinutes,
 } from "@forge/engine";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -36,13 +37,16 @@ import { exName, locale, t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import {
   doneCount,
+  finishOf,
   firstOpen,
   type ItemView,
+  isFarOff,
   itemDone,
   kgText,
   loadsAny,
   logOf,
   painAvoid,
+  refKgOf,
   type SetRef,
   SWAP_TARGET_RIR,
   setKey,
@@ -52,7 +56,7 @@ import {
   viewOf,
 } from "../lib/sessionView.ts";
 import { requestWakeLock } from "../lib/wakeLock.ts";
-import { AssistantButton, type AssistantSetAction } from "./AssistantSheet.tsx";
+import { AssistantButton, type AssistantSetAction, type SetQuestion } from "./AssistantSheet.tsx";
 import { BackLink } from "./BackLink.tsx";
 import { EmergencyStop } from "./EmergencyStop.tsx";
 import { ExerciseCover, ExerciseImages } from "./ExerciseImages.tsx";
@@ -360,17 +364,14 @@ export function SessionPlayer({
   // and plyo sets have none.
   const canSave =
     !busy && reps !== null && (kind !== "external" || (kg !== null && f.rir !== null));
-  // What a typed load is checked against: the set's planned load, else the last one logged on this
-  // exercise here. Never nextLoads, where a load typed for this set is kept.
-  const refKg = (open && openView?.setAt(open.index).loadKg) || earlier.at(-1)?.loadKg || null;
-  // A missed comma ("200" for 20,0) would become the next load and a record: asked about first. A
-  // logged load kept as it was (only reps or RIR edited) was settled already.
+  const refKg = open && openView ? refKgOf(openView, open.index, earlier) : null;
+  // A logged load kept as it was (only reps or RIR edited) was settled already.
   const farOff =
     kind === "external" &&
     kg !== null &&
     kg !== openLog?.loadKg &&
     refKg !== null &&
-    (kg >= 2 * refKg || kg <= refKg / 2);
+    isFarOff(kg, refKg);
 
   // Every change starts from the newest saved state, not this render's snapshot (a tap can
   // land before the previous save re-renders), and writes run one at a time in tap order.
@@ -521,9 +522,13 @@ export function SessionPlayer({
 
   /**
    * A set told to Hỏi Forge: the first set still to do of the exercise named, through the same
-   * path as "Xong hiệp". Resolves with what went wrong, or null once saved.
+   * path as "Xong hiệp", far-off load question included (asked on the card; `confirmed` once
+   * answered). Resolves with what went wrong, the question, or null once saved.
    */
-  async function chatSet(s: AssistantSetAction): Promise<string | null> {
+  async function chatSet(
+    s: AssistantSetAction,
+    confirmed = false,
+  ): Promise<string | SetQuestion | null> {
     // Still inside the Áp dụng tap (nothing awaited before here): arm audio and the screen lock.
     void unlockAudio();
     void requestWakeLock();
@@ -538,6 +543,21 @@ export function SessionPlayer({
     if (kind === "external" && s.loadKg === null) return t("Bài này cần số ký của tạ.");
     if (kind === "external" && s.rir === null) return t("Chọn số lần còn làm thêm được.");
     const index = item.sets.findIndex((_, i) => !logOf(cur, item.itemKey, i));
+    const ref = refKgOf(viewOf(cur, item), index, cur.logs);
+    if (
+      !confirmed &&
+      kind === "external" &&
+      s.loadKg !== null &&
+      ref !== null &&
+      isFarOff(s.loadKg, ref)
+    )
+      return {
+        text: t("Bạn nhập {kg} kg, khác xa mức {ref} kg. Lưu đúng số này?", {
+          kg: kgText(s.loadKg),
+          ref: kgText(ref),
+        }),
+        yes: t("Lưu {kg} kg", { kg: kgText(s.loadKg) }),
+      };
     const saved = await logSet(
       { itemKey: item.itemKey, index },
       { kg: s.loadKg, reps: s.reps, rir: s.rir },
@@ -819,7 +839,7 @@ export function SessionPlayer({
   };
 
   const onFinish = (answers: FinishAnswers) => {
-    const finishedAt = new Date().toISOString();
+    const finishedAt = finishOf(latest.current, new Date()).end.toISOString();
     return endSession(
       { op: "session.finish", id: a.sessionId, finishedAt, ...answers },
       "done",
@@ -863,11 +883,9 @@ export function SessionPlayer({
   const shownRecords = records ?? a.newRecords ?? [];
   const now = useNow(live);
   // Minutes of the session: so far while it runs, start to finish once it ended.
-  const minutes = Math.max(
-    0,
-    Math.round(
-      ((a.finishedAt ? Date.parse(a.finishedAt) : now) - Date.parse(a.startedAt)) / 60_000,
-    ),
+  const minutes = sessionMinutes(
+    { startedAt: new Date(a.startedAt), pausedMs: a.pausedMs },
+    new Date(a.finishedAt ?? now),
   );
   // Nothing logged, ticked or waiting to be logged (a pain picked), and no pain sent: Đổi bài and
   // Bỏ bài này queue a picked pain as its own set.log, and for that row the server keeps the

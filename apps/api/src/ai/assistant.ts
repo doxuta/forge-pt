@@ -21,6 +21,7 @@ import {
   normalizeVi,
   nutrientsFor,
   type RecentFood,
+  RIR_SCALE_TOP,
   SITES,
   type Site,
   setLogShape,
@@ -600,7 +601,9 @@ function checkAction(
         return drop("Bài này không có trong buổi đang tập.");
       const load = setLogShape.shape.loadKg.safeParse(a.loadKg);
       const reps = setLogShape.shape.reps.min(1).safeParse(a.reps);
-      const rir = setLogShape.shape.rir.safeParse(a.repsLeft ?? null);
+      // "Còn 10" is the app's "5+": the set form and the card's own picker stop there.
+      const left = a.repsLeft == null ? null : Math.min(a.repsLeft, RIR_SCALE_TOP);
+      const rir = setLogShape.shape.rir.safeParse(left);
       if (!load.success || !reps.success || !rir.success)
         return drop("Số ký hoặc số lần của hiệp chưa đúng.");
       return {

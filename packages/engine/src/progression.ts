@@ -1,7 +1,7 @@
 import { targetRirFor } from "./autoreg.ts";
 import type { Exercise, Reason, SetLog } from "./domain.ts";
 import { declaredToE1rm, loadForTarget, sessionE1rm } from "./e1rm.ts";
-import { cutLoad, minLoadKg } from "./units.ts";
+import { cutLoad, MAX_KG, minLoadKg, roundToIncrement } from "./units.ts";
 
 /** Last session's performance on one exercise (assembled from the DB in Task 13). */
 export interface LastPerformance {
@@ -33,7 +33,7 @@ const REPS_FIRST_EXTRA = 3;
 const DECREASE_CUT = 0.05;
 const DECREASE_AFTER_MISSES = 2;
 /** The most RIR a set can log: the app's top choice reads "5+". */
-const RIR_SCALE_TOP = 5;
+export const RIR_SCALE_TOP = 5;
 /** Epley at r* = 12, used when a calibration set was too light to estimate from. */
 const LIGHT_CALIBRATION_FACTOR = 1 + 12 / 30;
 
@@ -74,17 +74,33 @@ function reaches(sets: SetLog[], kg: number, ex: Exercise): boolean {
 }
 
 /**
- * Load and rep range for the next session of an exercise.
- * Priority: pain (long-standing: hold, ~10 % lighter or a rep lower; otherwise hold) > calibration
- * > progression > decrease > hold.
- * `targetRir` is the RIR the session will actually ask for (the builder raises it for deload,
- * a return from a break and moderate-only); a calibrated load is chosen for that RIR.
+ * Load and rep range for the next session of an exercise, never above what a set can log (a
+ * 500 kg × 10 bench declared would plan 552,5 kg, which no set could then record).
  */
 export function nextPrescription(
   last: LastPerformance | null,
   ex: Exercise,
   declared: { loadKg: number; reps: number } | null,
   targetRir = targetRirFor(ex),
+): Prescription {
+  const p = prescribe(last, ex, declared, targetRir);
+  return p.loadKg !== null && p.loadKg > MAX_KG
+    ? { ...p, loadKg: roundToIncrement(MAX_KG, ex.incrementKg, "down") }
+    : p;
+}
+
+/**
+ * Load and rep range for the next session of an exercise, uncapped.
+ * Priority: pain (long-standing: hold, ~10 % lighter or a rep lower; otherwise hold) > calibration
+ * > progression > decrease > hold.
+ * `targetRir` is the RIR the session will actually ask for (the builder raises it for deload,
+ * a return from a break and moderate-only); a calibrated load is chosen for that RIR.
+ */
+function prescribe(
+  last: LastPerformance | null,
+  ex: Exercise,
+  declared: { loadKg: number; reps: number } | null,
+  targetRir: number,
 ): Prescription {
   if (last === null) {
     const e1rm = declared ? declaredToE1rm(declared.loadKg, declared.reps) : null;

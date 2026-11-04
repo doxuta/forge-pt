@@ -483,6 +483,65 @@ it("logs a set told mid-workout through the player's own path", async () => {
   expect(saved?.logs).toHaveLength(1);
 });
 
+it("asks about a set told to Hỏi Forge far from the planned load before it logs it, as the form does", async () => {
+  const BENCH = "barbell-bench-press";
+  const plan: PlannedSession = {
+    templateKey: "ul4",
+    slotKey: "upper_a",
+    nameVi: "Thân trên A",
+    exercises: [
+      {
+        itemKey: "upper_a:0",
+        exerciseId: BENCH,
+        role: "main",
+        sets: [0, 1, 2].map(() => ({ targetReps: [6, 10], targetRir: 2, loadKg: 20 })),
+        restSec: 120,
+        substitutes: [],
+        reasons: [],
+      },
+    ],
+    estimatedMinutes: 55,
+    deload: false,
+    reasons: [],
+  };
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  const sessionId = crypto.randomUUID();
+  await openUserDb("u1").activeSession.put(
+    {
+      sessionId,
+      slotKey: plan.slotKey,
+      templateKey: plan.templateKey,
+      plan,
+      startedAt: new Date().toISOString(),
+      logs: [],
+      swaps: {},
+      nextLoads: {},
+      pendingPain: null,
+      restStartedAt: null,
+    },
+    "current",
+  );
+  mockFetch({
+    "/api/assistant": [
+      200,
+      reply([{ type: "set", exerciseId: BENCH, loadKg: 200, reps: 8, rir: 2 }]),
+    ],
+  });
+  renderAt(`/tap/${sessionId}?bai=upper_a%3A0`);
+  const sheet = await openChat();
+  ask(sheet, "bench 200 ký 8 lần còn 2");
+  fireEvent.click(await within(sheet).findByRole("button", { name: "Áp dụng" }));
+  expect(
+    await within(sheet).findByText("Bạn nhập 200 kg, khác xa mức 20 kg. Lưu đúng số này?"),
+  ).toBeInTheDocument();
+  expect((await queued()).filter((op) => op.op === "set.log")).toEqual([]);
+  fireEvent.click(within(sheet).getByRole("button", { name: "Lưu 200 kg" }));
+  expect(await within(sheet).findByText("Đã lưu")).toBeInTheDocument();
+  expect((await queued()).filter((op) => op.op === "set.log")).toEqual([
+    expect.objectContaining({ exerciseId: BENCH, loadKg: 200, reps: 8, rir: 2 }),
+  ]);
+});
+
 it("closes the chat when it points to the session to start", async () => {
   openToday({
     "/api/assistant": [200, reply([{ type: "start_session" }], "Mở buổi tập rồi nói lại nhé.")],

@@ -7,6 +7,9 @@ import type { Stats } from "../src/routes/progress.ts";
 import { authed, setupApp } from "./utils.ts";
 
 const T0 = "2026-10-28T10:00:00.000Z";
+// The server clock once the outbox sends: never before the times the ops carry (a time ahead of it
+// is a phone clock set wrong).
+const SENT = new Date("2026-10-28T11:00:00.000Z");
 
 const profile = {
   sex: "male",
@@ -97,7 +100,7 @@ const session = async (db: Db, id: string) =>
 
 describe("POST /api/sync", () => {
   it("applies a full offline session exactly once even if sent twice", async () => {
-    const env = await setupApp();
+    const env = await setupApp(SENT);
     const u = await member(env);
     const S = crypto.randomUUID();
     const ops = [start(S), setLog(S, 0), setLog(S, 1), finish(S)];
@@ -118,7 +121,7 @@ describe("POST /api/sync", () => {
   });
 
   it("handles a set that arrives in the same batch right after its session start", async () => {
-    const env = await setupApp();
+    const env = await setupApp(SENT);
     const u = await member(env);
     const S = crypto.randomUUID();
     const log = setLog(S, 0, { swappedFrom: "dumbbell_bench_press", loadKg: 22.5 });
@@ -142,7 +145,7 @@ describe("POST /api/sync", () => {
   });
 
   it("refuses to log sets into another user's session", async () => {
-    const env = await setupApp();
+    const env = await setupApp(SENT);
     const owner = await member(env, "Chủ");
     const other = await member(env, "Khác");
     const S = crypto.randomUUID();
@@ -164,7 +167,7 @@ describe("POST /api/sync", () => {
   });
 
   it("rejects malformed ops without blocking the rest", async () => {
-    const env = await setupApp();
+    const env = await setupApp(SENT);
     const u = await member(env);
     const S = crypto.randomUUID();
     const res = await u.sync([{ op: "session.explode", id: "x-1" }, null, { op: 5 }, start(S)]);
@@ -181,7 +184,7 @@ describe("POST /api/sync", () => {
   });
 
   it("rejects one op with reps 500 as invalid and still applies the valid op after it", async () => {
-    const env = await setupApp();
+    const env = await setupApp(SENT);
     const u = await member(env);
     const S = crypto.randomUUID();
     await u.sync([start(S)]);
@@ -196,7 +199,7 @@ describe("POST /api/sync", () => {
   });
 
   it("turns a value Postgres refuses into a per-op invalid, not a 500", async () => {
-    const env = await setupApp();
+    const env = await setupApp(SENT);
     const u = await member(env);
     const S = crypto.randomUUID();
     await u.sync([start(S)]);
@@ -211,7 +214,7 @@ describe("POST /api/sync", () => {
   });
 
   it("abandons a session with a set logged once and counts the repeat as a duplicate", async () => {
-    const env = await setupApp();
+    const env = await setupApp(SENT);
     const u = await member(env);
     const S = crypto.randomUUID();
     // With a set logged, a cancel keeps the session as abandoned: only an empty one is dropped.
@@ -267,7 +270,7 @@ describe("POST /api/sync", () => {
   });
 
   it("counts a finish or abandon of a done session as a duplicate", async () => {
-    const env = await setupApp();
+    const env = await setupApp(SENT);
     const u = await member(env);
     const S = crypto.randomUUID();
     await u.sync([start(S), finish(S)]);
@@ -280,7 +283,7 @@ describe("POST /api/sync", () => {
   });
 
   it("reports ops on a session the server does not have as unknown_session", async () => {
-    const env = await setupApp();
+    const env = await setupApp(SENT);
     const u = await member(env);
     const S = crypto.randomUUID();
     expect(await u.sync([finish(S), { ...abandon(S), reason: "emergency" }])).toEqual({
@@ -296,7 +299,7 @@ describe("POST /api/sync", () => {
   });
 
   it("marks deload only for scheduled or reactive deload reasons", async () => {
-    const env = await setupApp();
+    const env = await setupApp(SENT);
     const u = await member(env);
     const [a, b, c] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
     const flagged = { ...plan([{ ruleId: "time.boxed" }]), deload: true };
@@ -311,7 +314,7 @@ describe("POST /api/sync", () => {
   });
 
   it("rejects a malformed plan as invalid and keeps the next session working", async () => {
-    const env = await setupApp();
+    const env = await setupApp(SENT);
     const u = await member(env);
     const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
     const noReasons = {
@@ -338,7 +341,7 @@ describe("POST /api/sync", () => {
   });
 
   it("still plans the next session when a stored plan cannot be read", async () => {
-    const env = await setupApp();
+    const env = await setupApp(SENT);
     const u = await member(env);
     const id = crypto.randomUUID();
     await u.sync([start(id), finish(id)]);
@@ -355,7 +358,7 @@ describe("POST /api/sync", () => {
   });
 
   it("rejects a session start when the user has no active program", async () => {
-    const env = await setupApp();
+    const env = await setupApp(SENT);
     const u = await authed(env.app, env.db, env.clock);
     const S = crypto.randomUUID();
     const res = await u.post("/api/sync", { ops: [start(S)] });
@@ -384,7 +387,7 @@ describe("POST /api/sync", () => {
   });
 
   it("accepts a start with a real plan plus 50 set logs under 64 KB", async () => {
-    const env = await setupApp();
+    const env = await setupApp(SENT);
     const u = await member(env);
     const { plan: real } = (await (await u.get("/api/sessions/next")).json()) as {
       plan: PlannedSession;
@@ -398,7 +401,7 @@ describe("POST /api/sync", () => {
   });
 
   it("needs a signed-in user who is not blocked by screening", async () => {
-    const env = await setupApp();
+    const env = await setupApp(SENT);
     const anon = await env.app.request("/api/sync", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -425,7 +428,7 @@ describe("POST /api/sync", () => {
   });
 
   it("rejects a batch over 100 ops and a non-JSON body", async () => {
-    const env = await setupApp();
+    const env = await setupApp(SENT);
     const u = await member(env);
     const S = crypto.randomUUID();
     const tooMany = Array.from({ length: 101 }, (_, i) => setLog(S, i));

@@ -60,6 +60,16 @@ function last(
   };
 }
 
+describe("the 500 kg a set can log", () => {
+  it("caps every planned load, a declared 500 kg × 10 bench included (was 552,5 kg)", () => {
+    const declared = nextPrescription(null, bench, { loadKg: 500, reps: 10 });
+    expect(declared.loadKg).toBe(500);
+    expect(declared.reason?.ruleId).toBe("calibration.first_set");
+    const step = nextPrescription(last(500, [10, 10, 10], 2), bench, null);
+    expect(step.loadKg).toBe(500);
+  });
+});
+
 describe("nextPrescription", () => {
   it("adds the smallest step when every set hits the top of the range", () => {
     const r = nextPrescription(last(80, [10, 10, 10], 2), bench, null);

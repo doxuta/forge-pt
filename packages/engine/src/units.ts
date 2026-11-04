@@ -1,7 +1,8 @@
 import type { Exercise } from "./domain.ts";
 
 const KG_PATTERN = /^\d{1,3}([.,]\d{1,2})?$/;
-const MAX_KG = 500;
+/** The heaviest load a set can log (parseKg, set.log): no plan may ask for more. */
+export const MAX_KG = 500;
 
 /** A number as Vietnamese users read it, with a decimal comma: 62.5 → "62,5". Used for every number shown. */
 export const formatNumberVi = (n: number): string => String(n).replace(".", ",");

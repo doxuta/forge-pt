@@ -246,6 +246,15 @@ describe("POST /api/assistant", () => {
     expect(system).toContain("bench-press | Đẩy ngực | 1/3 hiệp | 40 kg × 8–10 lần");
   });
 
+  it("reads reps left beyond the app's 5+ as 5+, never RIR 10", async () => {
+    const { fake, ask } = await setup();
+    fake(answer([{ type: "set", exerciseId: "bench-press", loadKg: 40, reps: 8, repsLeft: 10 }]));
+    const { body } = await ask("bench 40 ký 8 lần còn 10", SESSION);
+    expect(body.actions).toEqual([
+      { type: "set", exerciseId: "bench-press", loadKg: 40, reps: 8, rir: 5 },
+    ]);
+  });
+
   it("resolves food through the food parse, with the store's numbers, and drops a future meal", async () => {
     const { chat, fake, ask } = await setup();
     fake(

@@ -1,11 +1,10 @@
 import { exerciseById } from "@forge/content";
 import {
-  addDays,
   localDate,
-  localMidnight,
   projectSlots,
   projectWeek,
   type Reason,
+  sessionMinutes,
   slotsLeft,
   TEMPLATES,
   type WeekOverview,
@@ -38,8 +37,6 @@ export function weekRoutes(deps: AppDeps) {
         at,
       );
       const weekStart = weekStartLocal(at);
-      const from = localMidnight(weekStart);
-      const to = localMidnight(addDays(weekStart, 7));
       // An in-progress session is not final yet; abandoned ones are listed but do not count.
       const thisWeek = sessions.filter(
         (s) => weekStartLocal(s.startedAt) === weekStart && s.status !== "in_progress",
@@ -53,7 +50,8 @@ export function weekRoutes(deps: AppDeps) {
         count: slotsLeft({ slots: slots.length, done, now: at }),
         now: at,
       });
-      const plans = projectWeek(input, keys);
+      // A plan pain left empty is no session to plan ("0 bài · 5 phút"); Hôm nay says rest.
+      const plans = projectWeek(input, keys).filter((p) => p.exercises.length > 0);
       const slotName = (key: string) => slots.find((s) => s.key === key)?.nameVi ?? key;
 
       const overview: WeekOverview = {
@@ -66,9 +64,7 @@ export function weekRoutes(deps: AppDeps) {
               nameVi: s.plan.nameVi || slotName(s.slotKey),
               status: s.status as "done" | "abandoned",
               day: localDate(s.startedAt),
-              minutes: s.finishedAt
-                ? Math.round((s.finishedAt.getTime() - s.startedAt.getTime()) / 60_000)
-                : s.plan.estimatedMinutes,
+              minutes: s.finishedAt ? sessionMinutes(s, s.finishedAt) : s.plan.estimatedMinutes,
               ...first(s.plan.exercises),
             }),
           ),
@@ -87,8 +83,6 @@ export function weekRoutes(deps: AppDeps) {
           logs: thisWeek.flatMap((s) => s.logs),
           plans,
           byId: exerciseById,
-          from,
-          to,
           level: input.level,
         }),
         deload: input.deloadReason ? { ruleId: input.deloadReason } : null,

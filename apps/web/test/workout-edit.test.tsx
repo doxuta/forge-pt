@@ -310,10 +310,13 @@ it("reopens a session finished by mistake, back to the workout screen", async ()
   fireEvent.click(await screen.findByRole("button", { name: "Mở lại buổi" }));
   await waitFor(async () => expect(await opsOf(db, "session.reopen")).toHaveLength(1));
   const current = await db.activeSession.get("current");
-  // The clock picks up at the hour trained, not the three hours since the start.
-  const ran = (Date.now() - Date.parse(current?.startedAt ?? "")) / 60_000;
+  // The clock picks up at the hour trained, not the three hours since the start: the two hours it
+  // sat finished are kept apart (as the server keeps them), the start and its day stay.
+  const ran =
+    (Date.now() - Date.parse(current?.startedAt ?? "") - (current?.pausedMs ?? 0)) / 60_000;
   expect(ran).toBeGreaterThan(59);
   expect(ran).toBeLessThan(62);
+  expect(Date.now() - Date.parse(current?.startedAt ?? "")).toBe(3 * hour);
   expect(current).toMatchObject({ sessionId, logs: [expect.objectContaining({ loadKg: 80 })] });
   expect(current?.status).toBeUndefined();
   expect(await db.activeSession.get("last")).toBeUndefined();

@@ -183,7 +183,8 @@ function HeroCard({
   overline: string;
   title: string;
   tone?: Tone;
-  play: { label: string; onClick: () => void; disabled?: boolean };
+  /** Absent: nothing to start (a plan pain left empty). */
+  play?: { label: string; onClick: () => void; disabled?: boolean };
   /** OptionTiles, side by side under the details. */
   options?: ReactNode;
   footer?: ReactNode;
@@ -200,15 +201,17 @@ function HeroCard({
       <div className="mx-[var(--margin)] rounded-3xl bg-card p-4">
         <div className="flex items-center justify-between">
           <DumbbellFillIcon className="size-[60px] text-tint" />
-          <button
-            type="button"
-            aria-label={play.label}
-            disabled={play.disabled}
-            onClick={play.onClick}
-            className="press-sink flex size-[60px] shrink-0 items-center justify-center rounded-full bg-tint text-white disabled:opacity-40"
-          >
-            <PlayFillIcon className="size-7 translate-x-px" />
-          </button>
+          {play && (
+            <button
+              type="button"
+              aria-label={play.label}
+              disabled={play.disabled}
+              onClick={play.onClick}
+              className="press-sink flex size-[60px] shrink-0 items-center justify-center rounded-full bg-tint text-white disabled:opacity-40"
+            >
+              <PlayFillIcon className="size-7 translate-x-px" />
+            </button>
+          )}
         </div>
         <p aria-hidden="true" className="mt-3 t-title1">
           {title}
@@ -486,15 +489,21 @@ function PlanCard({
   }
 
   const muscles = musclesOf(plan);
+  // Every slot's lifts load a muscle flagged for pain (the server tried each in turn): a rest day.
+  const empty = plan.exercises.length === 0;
   return (
     <>
       <HeroCard
         overline={t("Buổi tiếp theo")}
         title={t(plan.nameVi)}
-        play={{ label: t("Bắt đầu"), onClick: () => void onStart(), disabled: status === "busy" }}
+        play={
+          empty
+            ? undefined
+            : { label: t("Bắt đầu"), onClick: () => void onStart(), disabled: status === "busy" }
+        }
         options={
           <>
-            {onEasy && (
+            {onEasy && !empty && (
               <OptionTile
                 Icon={TrendDownIcon}
                 word={easy ? t("Bình thường") : t("Nhẹ hơn")}
@@ -502,7 +511,7 @@ function PlanCard({
                 onClick={onEasy}
               />
             )}
-            {onToggle && (
+            {onToggle && !empty && (
               <OptionTile
                 Icon={TimerIcon}
                 word={short ? t("Bình thường") : t("25 phút")}
@@ -526,12 +535,20 @@ function PlanCard({
           )
         }
       >
-        <p className="mt-1 t-sub text-text-2">
-          {t("{n} bài · khoảng {minutes} phút", {
-            n: plan.exercises.length,
-            minutes: plan.estimatedMinutes,
-          })}
-        </p>
+        {empty ? (
+          <p className="mt-1 t-body">
+            {t(
+              "Bài nào cũng dùng tới chỗ đang đau, nên hôm nay nghỉ. Đau mới thì nên đi khám trước khi tập lại.",
+            )}
+          </p>
+        ) : (
+          <p className="mt-1 t-sub text-text-2">
+            {t("{n} bài · khoảng {minutes} phút", {
+              n: plan.exercises.length,
+              minutes: plan.estimatedMinutes,
+            })}
+          </p>
+        )}
         {muscles.length > 0 && (
           <p className="t-sub text-text-2">
             <span className="sr-only">{t("Nhóm cơ chính: ")}</span>

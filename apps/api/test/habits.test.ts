@@ -99,7 +99,8 @@ describe("GET /api/stats habit", () => {
   it("never expects a day in a week the streak already counts as met", async () => {
     const env = await setupApp(new Date("2026-10-26T03:00:00Z"));
     const u = await member(env, "A");
-    // Two done sessions on Monday 11-02 and one on Tuesday: 3 of 3 for weekStreak.
+    // Two done sessions on Monday 11-02 and one on Tuesday: 3 of 3 for weekStreak. Synced after.
+    env.clock.now = new Date("2026-11-03T12:00:00Z");
     for (const at of [
       "2026-11-02T00:00:00.000Z",
       "2026-11-02T11:00:00.000Z",

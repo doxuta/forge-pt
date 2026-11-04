@@ -22,9 +22,6 @@ const log = (
   completedAt,
 });
 
-const from = new Date("2026-10-26T00:00:00Z");
-const to = new Date("2026-11-02T00:00:00Z");
-
 const plan = (...items: [string, number][]): PlannedSession => ({
   templateKey: "ul4",
   slotKey: "upper_a",
@@ -44,30 +41,30 @@ const plan = (...items: [string, number][]): PlannedSession => ({
 });
 
 describe("fractionalSetsFromLogs", () => {
-  it("counts primary as 1 and secondary as 0.5, skipping warm-ups, junk and out-of-window sets", () => {
+  it("counts primary as 1 and secondary as 0.5, skipping warm-ups and junk sets", () => {
     const sets = [
       log("barbell-bench-press", 2),
       log("barbell-bench-press", 2),
       log("barbell-bench-press", 2),
       log("barbell-bench-press", 2, true),
       log("barbell-bench-press", 5),
-      log("barbell-bench-press", 2, false, "2026-10-01T00:00:00Z"),
     ];
-    const v = fractionalSetsFromLogs(sets, byId, from, to);
+    const v = fractionalSetsFromLogs(sets, byId);
     expect(v.chest).toBe(3);
     expect(v.triceps).toBe(1.5);
   });
 
-  it("treats the window as [from, to) and counts sets with unknown RIR", () => {
+  it("counts sets with unknown RIR, and every set given whenever it was done", () => {
+    // A Sunday 23:30 session's set past midnight still counts: the caller picks by session week.
     const sets = [
       log("barbell-bench-press", null, false, "2026-10-26T00:00:00Z"),
-      log("barbell-bench-press", 4, false, "2026-11-02T00:00:00Z"),
+      log("barbell-bench-press", 2, false, "2026-11-02T00:03:00+07:00"),
     ];
-    expect(fractionalSetsFromLogs(sets, byId, from, to).chest).toBe(1);
+    expect(fractionalSetsFromLogs(sets, byId).chest).toBe(2);
   });
 
   it("ignores sets of exercises missing from the catalog", () => {
-    expect(fractionalSetsFromLogs([log("nope", 2)], byId, from, to)).toEqual({});
+    expect(fractionalSetsFromLogs([log("nope", 2)], byId)).toEqual({});
   });
 });
 

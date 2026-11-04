@@ -2,15 +2,17 @@ import { foodById } from "@forge/content/foods";
 import { type DbOrTx, foodLogItems, programs, sessions, setLogs, sportSessions } from "@forge/db";
 import {
   editableOn,
+  finishTime,
   foodDayOk,
   localDate,
+  localMidnight,
   nutrientsFor,
   type SyncOp,
   type SyncResult,
   setsEditableOn,
   syncOpSchema,
 } from "@forge/engine";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, max, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps } from "../app.ts";
@@ -38,6 +40,12 @@ const plausible = (at: Date, now: Date) =>
 // ahead, a meal or a sport is taken at the server's now (and so on the server's day), never refused
 // after the screen said "Đã thêm". Further ahead it is a time that has not come.
 const CLAMP_AHEAD_MS = 60 * 60_000;
+
+/** A workout time: up to an hour ahead it is the server's now (CLAMP_AHEAD_MS); null further ahead. */
+function notAhead(at: Date, now: Date): Date | null {
+  if (at.getTime() > now.getTime() + CLAMP_AHEAD_MS) return null;
+  return at > now ? now : at;
+}
 
 /**
  * When a food line or a sport counts: `at`, or the server's now for a time up to an hour ahead;
@@ -74,6 +82,7 @@ async function sessionAccess(tx: DbOrTx, id: string, userId: string) {
       status: sessions.status,
       startedAt: sessions.startedAt,
       finishedAt: sessions.finishedAt,
+      pausedMs: sessions.pausedMs,
     })
     .from(sessions)
     .where(eq(sessions.id, id));
@@ -84,13 +93,61 @@ async function sessionAccess(tx: DbOrTx, id: string, userId: string) {
 type SessionRow = Exclude<Awaited<ReturnType<typeof sessionAccess>>, string>;
 
 /**
- * Whether a change made at `at` may touch the session: always while it is in progress (a queued
- * set may land days later), otherwise only on the days `rule` allows and at a time the outbox could
- * really have queued. Late sets and a reopen keep to the session's own local day; edits and deletes
- * of its logged sets have the week after it (setAccess).
+ * Whether a change made at `at` may touch the session: while it is in progress at any time that has
+ * come (a queued set may land days later; a phone clock set a year ahead may not), otherwise only on
+ * the days `rule` allows and at a time the outbox could really have queued. Late sets and a reopen
+ * keep to the session's own local day; edits and deletes of its logged sets have the week after it
+ * (setAccess).
  */
 const mayChange = (s: SessionRow, at: Date, now: Date, rule = editableOn) =>
-  s.status === "in_progress" || (plausible(at, now) && rule(s, at));
+  (s.status === "in_progress" && notAhead(at, now) !== null) || (plausible(at, now) && rule(s, at));
+
+/**
+ * When the session's newest working set was logged (the web's `logs`, so both decide finishTime
+ * alike: a pain report sent with "Kết thúc" carries the tap's time), or its newest row of any kind
+ * with `anyRow`; null with none.
+ */
+async function lastSetAt(tx: DbOrTx, sessionId: string, anyRow = false): Promise<Date | null> {
+  const [row] = await tx
+    .select({ at: max(setLogs.completedAt) })
+    .from(setLogs)
+    .where(
+      anyRow
+        ? eq(setLogs.sessionId, sessionId)
+        : and(eq(setLogs.sessionId, sessionId), eq(setLogs.isWarmup, false)),
+    );
+  return row?.at ?? null;
+}
+
+/**
+ * Sessions of this user still in progress from a day before `startedAt`: their phone copy is gone
+ * (another device, the app's storage wiped), or a new one could not start. They end where their
+ * last set did: one with nothing logged never happened (as "Huỷ buổi"), a reopened one is done
+ * again, any other is abandoned. Its sets then count for the records and the next loads.
+ * ponytail: one left open on the same day stays until its own phone ends it.
+ */
+async function closeStale(tx: DbOrTx, userId: string, id: string, startedAt: Date) {
+  const stale = await tx
+    .select({ id: sessions.id, startedAt: sessions.startedAt, pausedMs: sessions.pausedMs })
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.userId, userId),
+        eq(sessions.status, "in_progress"),
+        ne(sessions.id, id),
+        lt(sessions.startedAt, localMidnight(localDate(startedAt))),
+      ),
+    );
+  for (const s of stale) {
+    const last = await lastSetAt(tx, s.id, true);
+    if (!last) await tx.delete(sessions).where(eq(sessions.id, s.id));
+    else
+      await tx
+        .update(sessions)
+        .set({ status: s.pausedMs > 0 ? "done" : "abandoned", finishedAt: last })
+        .where(eq(sessions.id, s.id));
+  }
+}
 
 /** The set row behind set.edit / set.delete, with its session, checked for owner and day. */
 async function setAccess(tx: DbOrTx, setId: string, userId: string, at: Date, now: Date) {
@@ -114,6 +171,8 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
         .orderBy(desc(programs.startedAt))
         .limit(1);
       if (!program) return "invalid";
+      const startedAt = notAhead(new Date(op.startedAt), now);
+      if (!startedAt) return "invalid";
       // plan.deload comes from the client; only a plan carrying a deload reason counts as a deload here.
       const deload = op.plan.reasons.some(
         (r) => r.ruleId === "deload.scheduled" || r.ruleId === "deload.reactive",
@@ -128,12 +187,14 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
           slotKey: op.slotKey,
           status: "in_progress",
           plan: op.plan,
-          startedAt: new Date(op.startedAt),
+          startedAt,
           deload,
         })
         .onConflictDoNothing({ target: sessions.id })
         .returning({ id: sessions.id });
-      return inserted.length ? "applied" : "duplicate";
+      if (!inserted.length) return "duplicate";
+      await closeStale(tx, userId, op.id, startedAt);
+      return "applied";
     }
     case "set.log": {
       const access = await sessionAccess(tx, op.sessionId, userId);
@@ -156,10 +217,12 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
           .where(eq(setLogs.id, op.id));
         return had ? "duplicate" : "invalid";
       }
-      const { op: _, sessionId, completedAt, ...log } = op;
+      const { op: _, sessionId, completedAt: __, ...log } = op;
+      // A few minutes ahead (a fast phone) is now: a set never counts, or flags pain, from the future.
+      const completedAt = done > now ? now : done;
       const inserted = await tx
         .insert(setLogs)
-        .values({ ...log, userId, sessionId, completedAt: new Date(completedAt) })
+        .values({ ...log, userId, sessionId, completedAt })
         .onConflictDoNothing({ target: setLogs.id })
         .returning({ id: setLogs.id });
       return inserted.length ? "applied" : "duplicate";
@@ -187,14 +250,18 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
       const access = await sessionAccess(tx, op.id, userId);
       if (typeof access === "string") return access;
       if (access.status === "in_progress") return "duplicate";
-      if (access.status !== "done" || !mayChange(access, new Date(op.at), now)) return "invalid";
+      const at = new Date(op.at);
+      if (access.status !== "done" || !mayChange(access, at, now)) return "invalid";
       // Back to in progress: the week, the streak and the plan stop counting it until it is
-      // finished again (with fresh answers).
+      // finished again (with fresh answers). The time it sat finished is not session time.
+      const end = access.finishedAt?.getTime() ?? now.getTime();
+      const paused = Math.max(0, Math.min(at.getTime(), now.getTime()) - end);
       await tx
         .update(sessions)
         .set({
           status: "in_progress",
           finishedAt: null,
+          pausedMs: access.pausedMs + paused,
           srpe: null,
           feeling: null,
           jointPain: null,
@@ -223,16 +290,27 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
           return "applied";
         }
       }
+      // Never refused: it is the only op that ends the session. A phone clock ahead is now, one
+      // behind the start is the start, and one left open overnight ends with its last set.
       const set =
         op.op === "session.finish"
           ? {
               status: "done" as const,
-              finishedAt: new Date(op.finishedAt),
+              finishedAt: finishTime(
+                access,
+                await lastSetAt(tx, op.id),
+                new Date(Math.min(Date.parse(op.finishedAt), now.getTime())),
+              ),
               srpe: op.srpe,
               feeling: op.feeling,
               jointPain: op.jointPain,
             }
-          : { status: "abandoned" as const, finishedAt: new Date(op.at) };
+          : {
+              status: "abandoned" as const,
+              finishedAt: new Date(
+                Math.max(Math.min(Date.parse(op.at), now.getTime()), access.startedAt.getTime()),
+              ),
+            };
       // A done or abandoned session is final: repeating either op is a duplicate.
       const updated = await tx
         .update(sessions)

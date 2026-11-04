@@ -38,6 +38,7 @@ import {
   type Reason,
   readGirths,
   type SetLog,
+  sessionMinutes,
   TEMPLATES,
   trendRate,
   type WeekStreak,
@@ -396,7 +397,11 @@ export async function statsView(db: Db, userId: string, at: Date): Promise<Stats
       .orderBy(desc(programs.startedAt))
       .limit(1),
     db
-      .select({ startedAt: sessions.startedAt, finishedAt: sessions.finishedAt })
+      .select({
+        startedAt: sessions.startedAt,
+        finishedAt: sessions.finishedAt,
+        pausedMs: sessions.pausedMs,
+      })
       .from(sessions)
       .where(and(eq(sessions.userId, userId), eq(sessions.status, "done"))),
     // Reads programs.startedAt and today's in-progress session; the streak counts done ones only.
@@ -425,9 +430,7 @@ export async function statsView(db: Db, userId: string, at: Date): Promise<Stats
     const day = localDate(startedAt);
     minutes.set(day, (minutes.get(day) ?? 0) + n);
   };
-  for (const s of done)
-    if (s.finishedAt)
-      add(s.startedAt, Math.round((s.finishedAt.getTime() - s.startedAt.getTime()) / 60_000));
+  for (const s of done) if (s.finishedAt) add(s.startedAt, sessionMinutes(s, s.finishedAt));
   for (const s of sports) add(s.startedAt, s.minutes);
   const doneDays = done.map((s) => localDate(s.startedAt));
   const stats: Stats = {

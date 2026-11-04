@@ -156,6 +156,7 @@ export function sessionRoutes(deps: AppDeps) {
           status: s.status,
           startedAt: s.startedAt.toISOString(),
           finishedAt: s.finishedAt?.toISOString() ?? null,
+          pausedMs: s.pausedMs,
           plan: s.plan,
           logs,
           records,

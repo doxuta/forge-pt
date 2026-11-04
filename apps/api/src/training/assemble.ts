@@ -16,6 +16,7 @@ import {
   addDays,
   type BuildSessionInput,
   breakAdjustment,
+  buildSession,
   daysBetween,
   deloadDue,
   type Exercise,
@@ -38,6 +39,7 @@ import {
   stallAction,
   TEMPLATES,
   weekStartLocal,
+  withoutTypos,
 } from "@forge/engine";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
@@ -90,6 +92,35 @@ function plannedFor(s: Session, ex: Exercise) {
     targetRir: first?.targetRir ?? DEFAULT_TARGET_RIR,
     calibration: first === undefined || first.loadKg === null,
   };
+}
+
+/**
+ * The load the session's working sets were mostly done at (ties: the heavier), not the last one
+ * logged: a lighter last set the lifter chose (a back-off, a tired last set) or a set logged out of
+ * order never sets the next session's load. An autoregulated drop done for most sets carries on.
+ */
+function workingLoad(working: Log[]): number | null {
+  const count = new Map<number, number>();
+  for (const l of working)
+    if (l.loadKg !== null) count.set(l.loadKg, (count.get(l.loadKg) ?? 0) + 1);
+  let best: number | null = null;
+  for (const [kg, n] of count)
+    if (best === null || n > (count.get(best) as number) || (n === count.get(best) && kg > best))
+      best = kg;
+  return best;
+}
+
+/**
+ * The exercise a swap put in place of `planned` in a session, decided by the item's last set: a
+ * swap undone later in the session (back to the planned lift in SwapSheet) is no swap. Working sets
+ * first: a pain report is logged as the lifter swaps away.
+ */
+function swapOf(s: Session, planned: string): string | null {
+  const ofItem = s.logs.filter(
+    (l) => l.swappedFrom === planned || (l.exerciseId === planned && l.swappedFrom === null),
+  );
+  const last = ofItem.findLast((l) => !l.isWarmup) ?? ofItem.at(-1);
+  return last?.swappedFrom === planned ? last.exerciseId : null;
 }
 
 /** Most recent gap of 14+ days between done sessions (or the last one and now). */
@@ -245,10 +276,11 @@ export async function loadEngineInputs(
     )
     .map((s) => s.startedAt.getTime() + s.durationMin * 60_000);
   const lastHeavySportEndedAt = heavyEnds.length ? new Date(Math.max(...heavyEnds)) : null;
+  // A row dated ahead (stored before sync bounded the clock) never stays "the newest" for good.
   const cycleSession = newestFirst.find(
-    (s) => !s.plan.reasons.some((r) => r.ruleId === "sport.no_heavy_lower"),
+    (s) => s.startedAt <= now && !s.plan.reasons.some((r) => r.ruleId === "sport.no_heavy_lower"),
   );
-  const next = nextSlotKey({
+  let next = nextSlotKey({
     templateKey,
     cycleSlotKey: cycleSession?.slotKey ?? null,
     lastHeavySportEndedAt,
@@ -260,10 +292,8 @@ export async function loadEngineInputs(
   const lastExerciseForItem = new Map<string, string>();
   for (const slot of slots) {
     const s = newestFirst.find((x) => x.slotKey === slot.key);
-    for (const pe of s?.plan.exercises ?? []) {
-      const swap = s?.logs.findLast((l) => l.swappedFrom === pe.exerciseId);
-      lastExerciseForItem.set(pe.itemKey, swap?.exerciseId ?? pe.exerciseId);
-    }
+    for (const pe of s?.plan.exercises ?? [])
+      lastExerciseForItem.set(pe.itemKey, swapOf(s as Session, pe.exerciseId) ?? pe.exerciseId);
   }
   // The exercise a swap put on an item (the SwapSheet, or a stall swap) and the one it took off,
   // for as long as the item keeps it. Walked over the whole history: the sessions after a swap plan
@@ -272,12 +302,12 @@ export async function loadEngineInputs(
   const held = new Map<string, string>();
   for (const s of done)
     for (const pe of s.plan.exercises) {
-      const swap = s.logs.findLast((l) => l.swappedFrom === pe.exerciseId);
-      if (swap) chosen.set(pe.itemKey, { id: swap.exerciseId, from: pe.exerciseId });
+      const swap = swapOf(s, pe.exerciseId);
+      if (swap) chosen.set(pe.itemKey, { id: swap, from: pe.exerciseId });
       else if (pe.reasons.some((r) => r.ruleId === "stall.detected" && r.params?.step === "swap"))
         chosen.set(pe.itemKey, { id: pe.exerciseId, from: held.get(pe.itemKey) });
       else if (chosen.get(pe.itemKey)?.id !== pe.exerciseId) chosen.delete(pe.itemKey);
-      held.set(pe.itemKey, swap?.exerciseId ?? pe.exerciseId);
+      held.set(pe.itemKey, swap ?? pe.exerciseId);
     }
 
   // The load an exercise was eased from in a session after a sick day or in a "Tập nhẹ hơn"
@@ -308,7 +338,7 @@ export async function loadEngineInputs(
     const laterPain = list
       .slice(0, at)
       .flatMap((s) => plannedFor(s, ex).logs.filter((l) => l.pain !== null));
-    const loaded = p.working.findLast((l) => l.loadKg !== null) as Log;
+    const loaded = workingLoad(withoutTypos(p.working));
     let missStreak = 0;
     for (const s of list.slice(at)) {
       const q = plannedFor(s, ex);
@@ -316,7 +346,7 @@ export async function loadEngineInputs(
       missStreak++;
     }
     lastPerformance.set(id, {
-      loadKg: loaded.loadKg,
+      loadKg: loaded,
       repRange: p.repRange,
       targetRir: p.targetRir,
       sets: [...p.logs, ...laterPain],
@@ -327,8 +357,35 @@ export async function loadEngineInputs(
     });
   }
 
+  // The latest deload: its first session (a run of deload sessions, no other session between),
+  // when it ends and the Monday it is over by, from which the cadence and the stall windows count
+  // again. A scheduled one is its local week. A reactive one is decided again each time, so it may
+  // first fire on a Friday: it lasts its week, and 7 days from its first day at least, never just
+  // that Friday's session.
+  let deloadFirst: Session | undefined;
+  for (const s of all.filter((x) => x.status !== "abandoned").reverse()) {
+    if (isDeload(s)) deloadFirst = s;
+    else if (deloadFirst) break;
+  }
+  const deloadRule = deloadFirst?.plan.reasons.find(isDeloadReason)?.ruleId ?? "deload.scheduled";
+  const deloadWeekEnd = deloadFirst && weekStartAt(deloadFirst.startedAt).getTime() + WEEK_MS;
+  const deloadEnd =
+    deloadFirst &&
+    new Date(
+      deloadRule === "deload.reactive"
+        ? Math.max(
+            localMidnight(localDate(deloadFirst.startedAt)).getTime() + WEEK_MS,
+            deloadWeekEnd as number,
+          )
+        : (deloadWeekEnd as number),
+    );
+  const deloadOver =
+    deloadEnd &&
+    (deloadEnd.getTime() === weekStartAt(deloadEnd).getTime()
+      ? deloadEnd
+      : new Date(weekStartAt(deloadEnd).getTime() + WEEK_MS));
+
   // Stall window per main item: e1RM points of the item's current exercise.
-  const lastDeload = all.filter(isDeload).at(-1);
   // Only a step the lifter carried out counts: a planned reduce in a session abandoned before any
   // working set of that exercise never happened (audit CODE-8).
   const stallHistory = (itemKey: string) => {
@@ -373,7 +430,7 @@ export async function loadEngineInputs(
       if (!ex) continue;
       const history = stallHistory(itemKey);
       const from = latest([
-        lastDeload && new Date(weekStartAt(lastDeload.startedAt).getTime() + WEEK_MS),
+        deloadOver,
         gap?.returnAt,
         program.startedAt,
         // The session that acted on the last stall is not part of the next window.
@@ -425,16 +482,15 @@ export async function loadEngineInputs(
       if (action !== null) stalls.set(itemKey, action);
     }
 
-  // Deload: the whole local week once a deload session is in it.
-  const deloadThisWeek = all.find((s) => isDeload(s) && weekStartLocal(s.startedAt) === thisWeek);
+  // Deload: until the latest one is over (its whole local week, a reactive one 7 days at least).
   let deloadReason: DeloadReason | null;
-  if (deloadThisWeek) {
-    deloadReason = deloadThisWeek.plan.reasons.find(isDeloadReason)?.ruleId ?? "deload.scheduled";
+  if (deloadEnd && now < deloadEnd) {
+    deloadReason = deloadRule;
   } else {
-    // Count from the week after the deload week, as the stall window does: the deload week is not
-    // a hard week, so every cycle gets DELOAD_EVERY_WEEKS hard weeks (audit CODE-7).
+    // Count from the week after the deload, as the stall window does: the deload week is not a
+    // hard week, so every cycle gets DELOAD_EVERY_WEEKS hard weeks (audit CODE-7).
     const since = latest([
-      lastDeload && new Date(weekStartAt(lastDeload.startedAt).getTime() + WEEK_MS),
+      deloadOver,
       program.startedAt,
       gap?.returnAt, // a long break counts as a deload
     ]);
@@ -487,7 +543,11 @@ export async function loadEngineInputs(
   const painFlags = new Set<Muscle>();
   for (const s of all)
     for (const l of s.logs)
-      if (painFlagsMuscles(l) && Date.parse(l.completedAt) >= now.getTime() - WEEK_MS)
+      if (
+        painFlagsMuscles(l) &&
+        Date.parse(l.completedAt) >= now.getTime() - WEEK_MS &&
+        Date.parse(l.completedAt) <= now.getTime()
+      )
         for (const m of exerciseById(l.exerciseId)?.primary ?? []) painFlags.add(m);
 
   const limits = screening?.limits as { moderateOnly?: boolean } | undefined;
@@ -500,39 +560,61 @@ export async function loadEngineInputs(
       ? readinessToday({ sleepMinutes: sleepToday?.minutes ?? null, sickToday: lastSick === today })
       : null;
 
+  const input: BuildSessionInput = {
+    templateKey,
+    slotKey: next.slotKey,
+    level: profile.level,
+    goal: profile.goal,
+    minutesAvailable: minutes ?? profile.minutesPerSession,
+    // Bodyweight exercises need no equipment: available whether "Không cần dụng cụ" is ticked.
+    equipment: new Set([...equipmentRows.map((r) => r.equipmentId), "bodyweight"]),
+    catalog: EXERCISES,
+    lastPerformance,
+    lastExerciseForItem: keep,
+    declaredLoads: new Map(
+      declaredRows.map((r) => [r.exerciseId, { loadKg: r.loadKg, reps: r.reps }]),
+    ),
+    painFlags,
+    plyoSessionsThisWeek: all.filter(
+      (s) =>
+        s.status !== "abandoned" &&
+        weekStartLocal(s.startedAt) === thisWeek &&
+        s.plan.exercises.some((e) => e.role === "plyo"),
+    ).length,
+    hoursSinceLastSport: lastHeavySportEndedAt ? hoursBetween(lastHeavySportEndedAt, now) : null,
+    deloadReason,
+    breakDays,
+    afterIllness,
+    moderateOnly: limits?.moderateOnly ?? false,
+    stallActions,
+  };
+
+  // A slot pain leaves with no exercise (every lift and every substitute loads a flagged muscle) is
+  // never offered as "0 bài": the next slot in turn that still has one is (an upper day while the
+  // legs heal), and its done session moves the rotation on. Only when none has one does the empty
+  // plan stay, and Hôm nay shows a rest day. Not a lower day within 24 h of a heavy sport.
+  const sportSkip = next.reasons.some((r) => r.ruleId === "sport.no_heavy_lower");
+  const at = slots.findIndex((s) => s.key === next.slotKey);
+  if (painFlags.size > 0 && buildSession(input).exercises.length === 0)
+    for (let step = 1; step < slots.length; step++) {
+      const slot = slots[(at + step) % slots.length] as (typeof slots)[number];
+      if (sportSkip && slot.lowerBody) continue;
+      if (buildSession({ ...input, slotKey: slot.key }).exercises.length === 0) continue;
+      const muscle = [...painFlags][0] as Muscle;
+      next = {
+        slotKey: slot.key,
+        reasons: [...next.reasons, { ruleId: "pain.skip_muscle", params: { muscle } }],
+      };
+      input.slotKey = slot.key;
+      break;
+    }
+
   return {
     next,
     cycleSlotKey: cycleSession?.slotKey ?? null,
     sessions: all,
     readiness,
     lastExerciseForItem,
-    input: {
-      templateKey,
-      slotKey: next.slotKey,
-      level: profile.level,
-      goal: profile.goal,
-      minutesAvailable: minutes ?? profile.minutesPerSession,
-      // Bodyweight exercises need no equipment: available whether "Không cần dụng cụ" is ticked.
-      equipment: new Set([...equipmentRows.map((r) => r.equipmentId), "bodyweight"]),
-      catalog: EXERCISES,
-      lastPerformance,
-      lastExerciseForItem: keep,
-      declaredLoads: new Map(
-        declaredRows.map((r) => [r.exerciseId, { loadKg: r.loadKg, reps: r.reps }]),
-      ),
-      painFlags,
-      plyoSessionsThisWeek: all.filter(
-        (s) =>
-          s.status !== "abandoned" &&
-          weekStartLocal(s.startedAt) === thisWeek &&
-          s.plan.exercises.some((e) => e.role === "plyo"),
-      ).length,
-      hoursSinceLastSport: lastHeavySportEndedAt ? hoursBetween(lastHeavySportEndedAt, now) : null,
-      deloadReason,
-      breakDays,
-      afterIllness,
-      moderateOnly: limits?.moderateOnly ?? false,
-      stallActions,
-    },
+    input,
   };
 }

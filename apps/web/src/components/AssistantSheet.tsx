@@ -38,11 +38,17 @@ import { WhySheet } from "./WhySheet.tsx";
 
 export type AssistantSetAction = Extract<AssistantAction, { type: "set" }>;
 
+/** A load far from the planned or last one, asked about before the set is logged (as the form does). */
+export type SetQuestion = { text: string; yes: string };
+
 /** The session player's side: what the AI may read of the session, and how a set is logged. */
 export type ChatSession = {
   summary: () => AssistantSession;
-  /** Logs the set; resolves with what went wrong, or null once saved. */
-  onSet: (s: AssistantSetAction) => Promise<string | null>;
+  /**
+   * Logs the set; resolves with what went wrong, the question to ask first, or null once saved.
+   * `confirmed`: the question was answered yes.
+   */
+  onSet: (s: AssistantSetAction, confirmed?: boolean) => Promise<string | SetQuestion | null>;
 };
 
 // Vietnamese keys, shown through t().
@@ -291,8 +297,14 @@ function useApply(session: ChatSession | undefined) {
           return saved;
         case "set": {
           if (!session) return { saved: false, error: t("Mở buổi tập để ghi hiệp.") };
-          const error = await session.onSet({ ...a, rir: a.rir ?? pick ?? null });
-          return error ? { saved: false, error } : saved;
+          const set = { ...a, rir: a.rir ?? pick ?? null };
+          const result = (r: string | SetQuestion | null): Outcome =>
+            r === null ? saved : typeof r === "string" ? { saved: false, error: r } : ask(r);
+          const ask = (q: SetQuestion): Outcome => ({
+            saved: false,
+            question: { ...q, confirm: async () => result(await session.onSet(set, true)) },
+          });
+          return result(await session.onSet(set));
         }
         case "start_session":
           return saved;
