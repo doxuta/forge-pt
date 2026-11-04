@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { describe, expect, it } from "vitest";
@@ -36,6 +36,30 @@ describe("migrations", () => {
       { t: "auth_sessions", conname: "auth_sessions_pkey" },
       { t: "sessions", conname: "sessions_pkey" },
     ]);
+  });
+
+  it("keeps the journal in the order production can apply", () => {
+    // Drizzle skips any entry at or below the newest applied `when`, and says nothing.
+    const dir = new URL("../migrations/", import.meta.url);
+    const read = (file: string) => JSON.parse(readFileSync(new URL(`meta/${file}`, dir), "utf8"));
+    const { entries } = read("_journal.json") as {
+      entries: Array<{ idx: number; when: number; tag: string }>;
+    };
+    expect(entries.map((e) => e.idx)).toEqual(entries.map((_, i) => i));
+    for (const [i, e] of entries.entries()) {
+      expect(e.tag.startsWith(String(i).padStart(4, "0")), e.tag).toBe(true);
+      expect(existsSync(new URL(`${e.tag}.sql`, dir)), e.tag).toBe(true);
+      if (i > 0) expect(e.when, e.tag).toBeGreaterThan((entries[i - 1] as { when: number }).when);
+    }
+    // Production has applied through this one: it stays as it is.
+    expect(entries.find((e) => e.tag === "0014_session_paused_ms")?.when).toBe(1793753719246);
+    // Each snapshot follows the one before it, so generate sees no drift.
+    let prev: string | undefined;
+    for (const [i] of entries.entries()) {
+      const snap = read(`${String(i).padStart(4, "0")}_snapshot.json`);
+      if (prev) expect(snap.prevId, String(i)).toBe(prev);
+      prev = snap.id;
+    }
   });
 
   it("keeps the measurements when the shoulder joins the site check", async () => {
