@@ -23,8 +23,9 @@ import { GIRTH, type InBodySegment, type Muscle, type Sex, SITES, type Site } fr
  * every site to its target well inside ±0.3 cm.
  *
  * The shoulders have no rig site. Left alone they follow the arm and chest scales and read far over
- * a lean man's tape, so a ring of their own (shoulderTarget) pins them: a level warp of the whole
- * section, mostly in width, between the chest tape and the acromions, so it touches no other tape.
+ * a lean man's tape, so a ring of their own (shoulderTarget) sets how far the shoulder girdle moves:
+ * the arm, deltoid, scapula and clavicle slide level toward the midline together, keeping their
+ * shape, and only the soft tissue between them and the spine and sternum takes up the move.
  */
 
 export type Vec3 = [x: number, y: number, z: number];
@@ -144,10 +145,9 @@ export interface BodyNumbers {
 }
 /** Where a site's girth came from: the tape, the InBody segment against a standard body, or neither. */
 export type GirthSource = "tape" | "inbody" | "neutral";
-/** The shoulder ring's girths: skin and muscle, like a site's. */
+/** The shoulder ring's girth on the skin, which the girdle's move is solved to read. */
 export interface ShoulderTarget {
   skinCm: number;
-  muscleCm: number;
   source: "tape" | "estimate";
 }
 export interface SiteTarget {
@@ -232,8 +232,11 @@ const STANDARD: Record<
 };
 const STANDARD_BMI = 22;
 const SHOULDER_PER_CHEST = 1.186;
-// ponytail: off. Squeezing the shoulder band from 111 to 97 cm boxed the shoulders and the owner
-// found the body warped. On again when narrowing moves the arms in instead of crushing the deltoids.
+// ponytail: off. Reaching chest × 1.186 by moving the girdle alone takes 4.5 cm a side on the owner:
+// acromions at 0.166 of stature, the pec's outer fold crumpled, the arm 1 cm into the chest wall. The
+// sculpt's depth and deltoid bulk hold the rest of the band, and GIRDLE_IN_MAX stops well short of it.
+// Ceiling: a lean body without a shoulder tape reads wide. Upgrade path: a thinner sculpt, then this
+// flag on and FIT_DIGEST re-pinned.
 export const SHOULDER_ESTIMATE = false;
 /** ANSUR II men's shoulder circumference over stature: lean P10 0.59, all men's range 0.52–0.79. */
 const SHOULDER_PER_STATURE = { min: 0.56, max: 0.8 };
@@ -351,17 +354,16 @@ export function shoulderTarget(
   targets: Record<SiteKey, SiteTarget>,
 ): ShoulderTarget | null {
   const cm = n.girths.shoulder;
-  const muscleCm = (skinCm: number) => skinCm - 2 * Math.PI * targets.chest.fatCm;
   const { minCm, maxCm } = GIRTH.shoulder;
   if (typeof cm === "number" && Number.isFinite(cm) && cm >= minCm && cm <= maxCm)
-    return { skinCm: cm, muscleCm: muscleCm(cm), source: "tape" };
+    return { skinCm: cm, source: "tape" };
   if (!SHOULDER_ESTIMATE || targets.chest.source !== "tape") return null;
   const h = heightOf(n);
   const est = Math.min(
     SHOULDER_PER_STATURE.max * h,
     Math.max(SHOULDER_PER_STATURE.min * h, targets.chest.skinCm * SHOULDER_PER_CHEST),
   );
-  return { skinCm: est, muscleCm: muscleCm(est), source: "estimate" };
+  return { skinCm: est, source: "estimate" };
 }
 
 const jointLevel = (rig: Body3DRig) => (rig.joints.leftArm.y_root + rig.joints.rightArm.y_root) / 2;
@@ -435,6 +437,8 @@ export interface Skeleton {
   moves: Record<Limb, LimbMove>;
   /** How far in front of the trunk's centre line the chest scales front to back, rest metres. */
   pivot: number;
+  /** How far the shoulder girdle moved as one toward the midline, rest metres (negative: outward). */
+  girdle: number;
 }
 export interface Fitter {
   /** Each site's girth on the rest meshes, cm at the rest height. */
@@ -444,9 +448,9 @@ export interface Fitter {
   /** Reads the tapes of the last fit again, on its meshes as they are now. */
   reread(result: FitResult): void;
   /**
-   * Fit to a height and a girth per site (cm, every SiteKey). `skeleton`: the limbs' moves and
-   * chest pivot to use instead of this layer's own (the skin takes the muscles'). `shoulderCm`:
-   * pin the shoulder ring to this girth.
+   * Fit to a height and a girth per site (cm, every SiteKey). `skeleton`: the limbs' moves, chest
+   * pivot and girdle to use instead of this layer's own (the layers share one skeleton).
+   * `shoulderCm`: solve the girdle's move so the shoulder ring reads this girth.
    */
   fit(
     heightCm: number,
@@ -485,30 +489,36 @@ const PROBE_LIFT = 1.01;
  */
 const RING_BELOW_JOINT = [0.065, 0.05, 0.035, 0.02, 0.005];
 const RING_KEY = "shoulderRing";
-/** The ring's full move reaches this far under the joints; it fades out over them to BAND_ABOVE_JOINT. */
-const BAND_FULL_BELOW_JOINT = 0.07;
-const BAND_ABOVE_JOINT = 0.03;
+/** On the trunk the girdle is whole from this far under the joints to over the acromions. */
+const GIRDLE_FULL_BELOW_JOINT = 0.07;
+const GIRDLE_CAP_ABOVE_JOINT = 0.05;
+/** Gone by here, for the neck and head. */
+const GIRDLE_TOP_ABOVE_JOINT = 0.1;
 /**
- * How the move spreads across a level: none near the midline, all of it past the deltoids, a
- * near-even squeeze between (rest metres), so no strip of muscle takes it alone.
+ * The girdle moves as one past GIRDLE_FROM + GIRDLE_SPAN off the midline (rest metres): the deltoids,
+ * the acromions and the arms. Nearer in, the pecs, traps and rhomboids take up the move, nothing at
+ * the sternum and the spine.
  */
-const LATERAL_FROM = 0.05;
-const LATERAL_TO = 0.25;
+const GIRDLE_FROM = 0.02;
+const GIRDLE_SPAN = 0.14;
 /**
- * Depth lost per metre of the move, more toward the deltoids (the hull's corners). Depth runs on
- * over the acromions, which it leaves as wide, up to this far under the neck tape.
+ * The share of the move the elbow and all below it take. The humerus runs straight from the moved
+ * shoulder down to there, so the arm hangs from the narrower shoulder keeping its shape, tilted to
+ * keep off the chest wall, which its tape holds where it is.
  */
-const DEPTH_PER_MOVE = 3;
-const CORNER_PER_MOVE = 5;
-const DEPTH_ABOVE_JOINT = 0.07;
-/** The most the deltoids' far side moves, in and out, rest metres (a typo must not fold the body). */
-const RING_NARROW_MAX = 0.05;
-const RING_WIDEN_MAX = 0.03;
+const GIRDLE_ELBOW_SHARE = 0.4;
+/**
+ * The farthest it goes, in and out, rest metres. Inward, the farthest that still looks like a body: a
+ * tape under that reads over (the owner stops near 103.5 cm). At 4 cm the pec's outer fold crumples,
+ * the skin folds and the acromions are at 0.17 of stature.
+ */
+const GIRDLE_IN_MAX = 0.025;
+const GIRDLE_OUT_MAX = 0.03;
 /** Perimeter per metre of the move, the first guess: both sides, front and back. */
 const RING_SLOPE = 4;
 const RING_TOLERANCE_CM = 0.05;
-/** What the skin's clearance pass adds to the ring where the narrowed deltoids press on the shell. */
-const CLEAR_RING_CM = 0.1;
+/** The clearing pass may add this much to the ring before the skin is fitted again for it. */
+const CLEAR_RING_CM = 0.2;
 
 /** Monotone cubic (Fritsch–Carlson) through (x ascending, y), flat beyond the ends; value and slope. */
 function pchip(xs: number[], ys: number[]): (x: number) => [number, number] {
@@ -725,10 +735,8 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
   const ringKeys = [...ringSites.keys()];
   const tapeOf = (key: string): RigSite =>
     ringSites.get(key) ?? probes.find((p) => p.key === key)?.st ?? rig.sites[key as SiteKey];
-  // The band the ring's width move acts in: nothing at the chest's plane on the trunk or the arm
-  // tape's on an arm (the _limb weights blend the two), about nothing at the acromions (near-linear
-  // above the joints' band: its steepest slope for how soon it is gone).
-  const yJoint = jointLevel(rig);
+  // How much of the trunk at each height moves with the girdle: from just above the chest tape, so
+  // it stays as fitted, gone again before the neck tape. The arms' share is in their fields' moves.
   const sampled = (xs: number[], ys: number[]) => {
     const prof = pchip(xs, ys);
     const b = new Float64Array(nGrid);
@@ -736,42 +744,23 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
     for (let g = 0; g < nGrid; g++) [b[g], db[g]] = prof(g * GRID);
     return { b, db };
   };
-  const yFull = yJoint - BAND_FULL_BELOW_JOINT;
-  const yFade = yJoint - 0.046;
-  const top = yJoint + BAND_ABOVE_JOINT;
+  const yJoint = jointLevel(rig);
   const bandOf = (low: number) =>
-    sampled([low, yFull, yFade, yFade + 0.01, top - 0.01, top], [0, 1, 1, 0.88, 0.1, 0]);
-  const yChestTop = rig.sites.chest.origin[1] + 0.005;
-  const band = bandOf(yChestTop);
-  const armBand = bandOf(rig.sites.arm.origin[1] + 0.025);
-  const depthBand = sampled(
-    [yChestTop, yFull, yJoint + 0.005, yJoint + DEPTH_ABOVE_JOINT],
-    [0, 1, 1, 0],
-  );
-  /** The band at a vertex's height, by how much of it is arm; its slope lands in bandSlope. */
-  let bandSlope = 0;
-  const bandAt = (mi: number, v: number) => {
-    const { cellOf, frac, w } = prep[mi];
-    const g = cellOf[v];
-    const f = frac[v];
-    const arm = w[4 * v] + w[4 * v + 1];
-    const b = band.b[g] + f * (band.b[g + 1] - band.b[g]);
-    const a = armBand.b[g] + f * (armBand.b[g + 1] - armBand.b[g]);
-    const db = band.db[g] + f * (band.db[g + 1] - band.db[g]);
-    const da = armBand.db[g] + f * (armBand.db[g + 1] - armBand.db[g]);
-    bandSlope = db + arm * (da - db);
-    return b + arm * (a - b);
-  };
-  /** The share of the ring's move at x, and its slope along x. */
+    sampled(
+      [
+        low,
+        yJoint - GIRDLE_FULL_BELOW_JOINT,
+        yJoint + GIRDLE_CAP_ABOVE_JOINT,
+        yJoint + GIRDLE_TOP_ABOVE_JOINT,
+      ],
+      [0, 1, 1, 0],
+    );
+  const band = bandOf(rig.sites.chest.origin[1] + 0.005);
+  /** The share of the girdle's move at x, and its slope along x. */
   let shareDx = 0;
   const lateral = (x: number) => {
-    const u = Math.abs(x);
-    shareDx = 0;
-    if (u <= LATERAL_FROM) return 0;
-    if (u >= LATERAL_TO) return 1;
-    const l = LATERAL_TO - LATERAL_FROM;
-    const t = (u - LATERAL_FROM) / l;
-    shareDx = (6 * t * (1 - t)) / l;
+    const t = Math.min(Math.max((Math.abs(x) - GIRDLE_FROM) / GIRDLE_SPAN, 0), 1);
+    shareDx = (6 * t * (1 - t)) / GIRDLE_SPAN;
     return t * t * (3 - 2 * t);
   };
 
@@ -830,23 +819,16 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
   // The displacement of one vertex, written to dX and dZ (y never moves).
   let dX = 0;
   let dZ = 0;
-  /** The shoulder ring's move now, rest metres at the far end (0: none). */
-  let ringMove = 0;
+  /** The girdle's move now, rest metres toward the midline. */
+  let girdle = 0;
   function displace(fields: Record<Chain, Field>, mi: number, v: number) {
     fieldMove(fields, mi, v);
-    if (!ringMove) return;
-    const b = bandAt(mi, v);
-    const g = prep[mi].cellOf[v];
-    const f = prep[mi].frac[v];
-    const bz = depthBand.b[g] + f * (depthBand.b[g + 1] - depthBand.b[g]);
-    if (!b && !bz) return;
-    const p = meshes[mi].position;
-    const x = p[3 * v] + dX;
-    const cz =
-      centre.trunk.cz[g] + prep[mi].frac[v] * (centre.trunk.cz[g + 1] - centre.trunk.cz[g]);
-    const share = lateral(x);
-    dX -= Math.sign(x) * ringMove * b * share;
-    dZ -= (DEPTH_PER_MOVE + CORNER_PER_MOVE * share) * ringMove * bz * (p[3 * v + 2] + dZ - cz);
+    if (!girdle) return;
+    const { cellOf, frac, w } = prep[mi];
+    const g = cellOf[v];
+    const x = meshes[mi].position[3 * v] + dX;
+    const b = band.b[g] + frac[v] * (band.b[g + 1] - band.b[g]);
+    dX -= Math.sign(x) * girdle * (1 - w[4 * v] - w[4 * v + 1]) * b * lateral(x);
   }
   function fieldMove(fields: Record<Chain, Field>, mi: number, v: number) {
     const p = meshes[mi].position;
@@ -985,16 +967,22 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
         ...carry(j.y_root),
         ...(isArm ? carry(yLow) : carry(j.y_root)),
       ];
+      const toMid = isArm ? -Math.sign(j.root[0]) * girdle : 0;
+      const yElbow = isArm ? (j as Joint & { y_elbow: number }).y_elbow : 0;
       const lean = (y: number): [number, number, number, number] => {
-        if (!isArm || y >= j.y_root) return [move[0], move[1], 0, 0];
-        if (y <= yLow) return [move[2], move[3], 0, 0];
-        const t = (y - yLow) / (j.y_root - yLow);
-        const w = t * t * (3 - 2 * t);
-        const dw = (6 * t * (1 - t)) / (j.y_root - yLow);
+        // The girdle's share at this height, and its slope, on top of the arm's own lean.
+        const t = Math.min(Math.max((y - yElbow) / (j.y_root - yElbow), 0), 1);
+        const whole = toMid * (GIRDLE_ELBOW_SHARE + (1 - GIRDLE_ELBOW_SHARE) * t);
+        const tilt = t > 0 && t < 1 ? (toMid * (1 - GIRDLE_ELBOW_SHARE)) / (j.y_root - yElbow) : 0;
+        if (!isArm || y >= j.y_root) return [move[0] + whole, move[1], 0, 0];
+        if (y <= yLow) return [move[2] + whole, move[3], tilt, 0];
+        const u = (y - yLow) / (j.y_root - yLow);
+        const w = u * u * (3 - 2 * u);
+        const dw = (6 * u * (1 - u)) / (j.y_root - yLow);
         return [
-          move[2] + w * (move[0] - move[2]),
+          move[2] + whole + w * (move[0] - move[2]),
           move[3] + w * (move[1] - move[3]),
-          dw * (move[0] - move[2]),
+          dw * (move[0] - move[2]) + tilt,
           dw * (move[1] - move[3]),
         ];
       };
@@ -1213,45 +1201,31 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
           ax += wl * (axF - ax0);
           az += wl * (azF - az0);
         }
-        // The shoulder ring's move on top, with its Jacobian K = [[kxx, kxy, 0], [0, 1, 0], [kzx, kzy, kzz]].
+        // The girdle's move on top: x only, its Jacobian K = [[kxx, kxy, 0], [0, 1, 0], [0, 0, 1]].
         let kxx = 1;
         let kxy = 0;
-        let kzx = 0;
-        let kzy = 0;
-        let kzz = 1;
         let mvx = 0;
-        let mvz = 0;
-        const b = ringMove ? bandAt(mi, v) : 0;
-        const bz = ringMove ? depthBand.b[g] + f * (depthBand.b[g + 1] - depthBand.b[g]) : 0;
-        if (b || bz) {
+        const b = girdle ? band.b[g] + f * (band.b[g + 1] - band.b[g]) : 0;
+        if (b) {
           const X = x + dx;
           const share = lateral(X);
-          const db = bandSlope;
           const sign = Math.sign(X);
-          const cz = centre.trunk.cz[g] + f * (centre.trunk.cz[g + 1] - centre.trunk.cz[g]);
-          const dcz = centre.trunk.dcz[g] + f * (centre.trunk.dcz[g + 1] - centre.trunk.dcz[g]);
-          const c = (DEPTH_PER_MOVE + CORNER_PER_MOVE * share) * ringMove;
-          const rz = z + dz - cz;
-          mvx = -sign * ringMove * b * share;
-          mvz = -c * bz * rz;
-          kxx = 1 - ringMove * b * shareDx;
-          kxy = -sign * ringMove * db * share;
-          const dbz = depthBand.db[g] + f * (depthBand.db[g + 1] - depthBand.db[g]);
-          kzx = -sign * CORNER_PER_MOVE * ringMove * bz * shareDx * rz;
-          kzy = -c * dbz * rz + c * bz * dcz;
-          kzz = 1 - c * bz;
+          const t = girdle * (1 - w[4 * v] - w[4 * v + 1]);
+          mvx = -sign * t * b * share;
+          kxx = 1 - t * b * shareDx;
+          kxy = -sign * t * (band.db[g] + f * (band.db[g + 1] - band.db[g])) * share;
         }
         position[3 * v] = k * (x + dx + mvx);
         position[3 * v + 1] = k * p[3 * v + 1];
-        position[3 * v + 2] = k * (z + dz + mvz);
+        position[3 * v + 2] = k * (z + dz);
         if (normal && m.normal) {
           // Normals transform by J^-T, then K^-T.
           const nx = m.normal[3 * v];
           const ny = m.normal[3 * v + 1];
           const nz = m.normal[3 * v + 2];
-          const qz = nz / s / kzz;
-          const qx = (nx / s - kzx * qz) / kxx;
-          const qy = ny - (ax * nx + az * nz) / s - kxy * qx - kzy * qz;
+          const qz = nz / s;
+          const qx = nx / s / kxx;
+          const qy = ny - (ax * nx + az * nz) / s - kxy * qx;
           const l = Math.sqrt(qx * qx + qy * qy + qz * qz) || 1;
           normal[3 * v] = qx / l;
           normal[3 * v + 1] = qy / l;
@@ -1262,9 +1236,8 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
           const ty = m.tangent[4 * v + 1];
           const tz = m.tangent[4 * v + 2];
           const jx = s * tx + ax * ty;
-          const jz = az * ty + s * tz;
           const qx = kxx * jx + kxy * ty;
-          const qz = kzx * jx + kzy * ty + kzz * jz;
+          const qz = az * ty + s * tz;
           const l = Math.sqrt(qx * qx + ty * ty + qz * qz) || 1;
           tangent[4 * v] = qx / l;
           tangent[4 * v + 1] = ty / l;
@@ -1306,14 +1279,14 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
     ];
     const ringNow = (m: Record<string, { m: number }>) =>
       Math.max(...ringKeys.map((key) => m[key].m));
-    ringMove = 0;
+    girdle = skeleton?.girdle ?? 0;
     let slope = RING_SLOPE;
     let lastRing: [move: number, m: number] | null = null;
     const ringOff = () => {
       if (ringGoal === null) return false;
       const off = ringNow(got) - ringGoal;
       if (Math.abs(off) * k * 100 <= RING_TOLERANCE_CM) return false;
-      return off > 0 ? ringMove < RING_NARROW_MAX : ringMove > -RING_WIDEN_MAX;
+      return off > 0 ? girdle < GIRDLE_IN_MAX : girdle > -GIRDLE_OUT_MAX;
     };
     const thin = (p: (typeof probes)[number]) => {
       const m = got[p.key]?.m ?? 0;
@@ -1329,12 +1302,12 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
     ) {
       if (ringGoal !== null) {
         const m = ringNow(got);
-        if (lastRing && Math.abs(ringMove - lastRing[0]) > 1e-4)
-          slope = Math.min(8, Math.max(2, (lastRing[1] - m) / (ringMove - lastRing[0])));
-        lastRing = [ringMove, m];
-        ringMove = Math.max(
-          -RING_WIDEN_MAX,
-          Math.min(RING_NARROW_MAX, ringMove + (m - ringGoal) / slope),
+        if (lastRing && Math.abs(girdle - lastRing[0]) > 1e-4)
+          slope = Math.min(8, Math.max(2, (lastRing[1] - m) / (girdle - lastRing[0])));
+        lastRing = [girdle, m];
+        girdle = Math.max(
+          -GIRDLE_OUT_MAX,
+          Math.min(GIRDLE_IN_MAX, girdle + (m - ringGoal) / slope),
         );
       }
       for (const key of SITE_KEYS)
@@ -1388,6 +1361,7 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
       skeleton: {
         moves: Object.fromEntries(LIMBS.map((l) => [l, moveOf[l]])) as Record<Limb, LimbMove>,
         pivot: skeleton?.pivot ?? ownPivot,
+        girdle,
       },
       iterations: passes,
       maxErrorCm: Math.max(...SITE_KEYS.map((key) => Math.abs(sites[key].cm - targetCm[key]))),
@@ -1418,7 +1392,8 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
 /**
  * The whole body: targets from the numbers, the muscles to theirs, then the skin shell to the tape
  * round the same skeleton (the limbs where the muscles put them), so the shell stays round the
- * muscles.
+ * muscles. The shoulder ring is a tape on the skin, so the skin solves the girdle's move; the muscles
+ * then take it, one skeleton for both.
  */
 export function fitBody(
   rig: Body3DRig,
@@ -1435,24 +1410,32 @@ export function fitBody(
   const heightCm = heightOf(numbers);
   const pick = (f: (t: SiteTarget) => number) =>
     Object.fromEntries(SITE_KEYS.map((k) => [k, f(targets[k])])) as Record<SiteKey, number>;
-  const muscle = fitters.muscle.fit(
-    heightCm,
-    pick((t) => t.muscleCm),
-    undefined,
-    shoulder?.muscleCm,
-  );
-  const skin = fitters.skin?.fit(
-    heightCm,
-    pick((t) => t.skinCm),
-    muscle.skeleton,
-    shoulder && shoulder.skinCm - CLEAR_RING_CM,
-  );
-  if (skin && fitters.skin) {
-    clear(skin, fitters.skin.meshes, muscle, fitters.muscle.meshes);
-    fitters.skin.reread(skin);
-    if (skin.shoulder && shoulder) skin.shoulder.targetCm = shoulder.skinCm;
-  }
-  return { targets, shoulder, muscle, skin: skin ?? null };
+  const fitMuscle = (skeleton?: Skeleton) =>
+    fitters.muscle.fit(
+      heightCm,
+      pick((t) => t.muscleCm),
+      skeleton,
+    );
+  const own = fitMuscle();
+  const fitSkin = (shoulderCm?: number) => {
+    const fit = fitters.skin?.fit(
+      heightCm,
+      pick((t) => t.skinCm),
+      own.skeleton,
+      shoulderCm,
+    );
+    if (!fit || !fitters.skin) return { muscle: own, skin: null };
+    const muscle = fit.shoulder ? fitMuscle(fit.skeleton) : own;
+    clear(fit, fitters.skin.meshes, muscle, fitters.muscle.meshes);
+    fitters.skin.reread(fit);
+    return { muscle, skin: fit };
+  };
+  let fit = fitSkin(shoulder?.skinCm);
+  // The clearing pass adds to the ring where a deltoid presses on the shell: once more, aiming under.
+  const off = shoulder && fit.skin?.shoulder ? fit.skin.shoulder.cm - shoulder.skinCm : 0;
+  if (shoulder && off > CLEAR_RING_CM) fit = fitSkin(shoulder.skinCm - off);
+  if (shoulder && fit.skin?.shoulder) fit.skin.shoulder.targetCm = shoulder.skinCm;
+  return { targets, shoulder, ...fit };
 }
 
 const CLEAR_M = 0.002; // the muscles lie at least this far inside the shell, with room for the smoothing

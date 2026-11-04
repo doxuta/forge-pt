@@ -938,12 +938,13 @@ describe("the shoulder ring", () => {
     const onSkin = ringAt(skin, fit.skin);
     const onMuscle = ringAt(muscle, fit.muscle);
     console.info(
-      `[body3d fit] ring: target ${skinCm.toFixed(2)}, skin ${onSkin.toFixed(2)}, muscle ${onMuscle.toFixed(2)} (target ${fit.shoulder.muscleCm.toFixed(2)})`,
+      `[body3d fit] ring: target ${skinCm.toFixed(2)}, skin ${onSkin.toFixed(2)}, muscle ${onMuscle.toFixed(2)}, girdle ${(fit.muscle.skeleton.girdle * 100).toFixed(2)} cm`,
     );
     expect(Math.abs(onSkin - skinCm)).toBeLessThan(0.5);
     expect(Math.abs((fit.skin.shoulder?.cm ?? 0) - skinCm)).toBeLessThan(0.5);
-    expect(Math.abs(onMuscle - fit.shoulder.muscleCm)).toBeLessThan(0.5);
     expect(onMuscle).toBeLessThan(onSkin);
+    // One skeleton for both layers.
+    expect(fit.skin.skeleton.girdle).toBe(fit.muscle.skeleton.girdle);
   };
   /** The hull at each centimetre around the ring, fitted over rest, as the smoothness test reads it. */
   const smooth = (fit: FitResult, rest: FitMesh[]) => {
@@ -975,11 +976,11 @@ describe("the shoulder ring", () => {
     120_000,
   );
 
-  it("reads a measured 95 cm on the owner, smooth, the deltoids inside the skin", () => {
-    const fit = fitBody(rig, fitters, withGirths(OWNER, { shoulder: 95 }));
+  it("reads a measured 104 cm on the owner, smooth, the deltoids inside the skin", () => {
+    const fit = fitBody(rig, fitters, withGirths(OWNER, { shoulder: 104 }));
     if (!fit.skin) throw new Error("no skin fit");
     expect(fit.shoulder?.source).toBe("tape");
-    ringHolds(fit, 95);
+    ringHolds(fit, 104);
     sitesHold(fit);
     expect(deltoidOutside(fit.muscle, fit.skin).outside).toBe(0);
     for (const [rest, layer] of [
@@ -1029,8 +1030,98 @@ describe("the shoulder ring", () => {
     120_000,
   );
 
-  it("turns the normals with the warp", () => {
-    const { skin: s } = fitOf("owner");
+  it("stops the girdle where it still looks like a body: a smaller tape reads over, nothing folds", () => {
+    const fit = fitBody(rig, fitters, withGirths(OWNER, { shoulder: 95 }));
+    if (!fit.skin) throw new Error("no skin fit");
+    const onSkin = ringAt(skin, fit.skin);
+    console.info(
+      `[body3d fit] a 95 cm tape reads ${onSkin.toFixed(2)}, girdle ${(fit.muscle.skeleton.girdle * 100).toFixed(2)} cm`,
+    );
+    expect(fit.muscle.skeleton.girdle).toBeCloseTo(0.025, 6);
+    expect(onSkin).toBeGreaterThan(95);
+    expect(onSkin).toBeLessThan(104.5);
+    sitesHold(fit);
+    expect(deltoidOutside(fit.muscle, fit.skin).outside).toBe(0);
+    for (const [rest, layer] of [
+      [skin, fit.skin],
+      [muscle, fit.muscle],
+    ] as const) {
+      let worst = 0;
+      rest.forEach((mesh, mi) => {
+        const p = mesh.position;
+        const q = layer.meshes[mi].position;
+        for (let t = 0; t < mesh.index.length; t += 3)
+          for (let e = 0; e < 3; e++) {
+            const a = mesh.index[t + e];
+            const b = mesh.index[t + ((e + 1) % 3)];
+            let l0 = 0;
+            let dd = 0;
+            for (let c = 0; c < 3; c++) {
+              l0 += (p[3 * a + c] - p[3 * b + c]) ** 2;
+              dd +=
+                (q[3 * a + c] / layer.scale -
+                  p[3 * a + c] -
+                  (q[3 * b + c] / layer.scale - p[3 * b + c])) **
+                2;
+            }
+            if (l0 > 4e-8) worst = Math.max(worst, Math.sqrt(dd / l0));
+          }
+      });
+      expect(worst).toBeLessThan(1);
+    }
+  }, 120_000);
+
+  it("moves the girdle as one: the deltoid keeps its shape", () => {
+    const moved = fitBody(rig, fitters, withGirths(OWNER, { shoulder: 95 }));
+    const free = fitters.muscle.fit(
+      172,
+      Object.fromEntries(SITE_KEYS.map((k) => [k, moved.targets[k].muscleCm])) as Record<
+        SiteKey,
+        number
+      >,
+    );
+    expect(free.skeleton.girdle).toBe(0);
+    // Each side's deltoid against its unmoved self: as wide and as deep, the whole of it moved in.
+    for (const sign of [1, -1]) {
+      // From the belly out: what lies inward of it, on the clavicle and the scapular spine, is on the ramp.
+      const spread = (fit: FitResult, axis: 0 | 2, from = 0.17) => {
+        let lo = Infinity;
+        let hi = -Infinity;
+        let sum = 0;
+        let n = 0;
+        fit.meshes.forEach((mesh, mi) => {
+          codes[mi].forEach((c, v) => {
+            if (c !== "DE" || muscle[mi].position[3 * v] * sign < from) return;
+            const x = mesh.position[3 * v + axis] / fit.scale;
+            lo = Math.min(lo, x);
+            hi = Math.max(hi, x);
+            sum += x;
+            n++;
+          });
+        });
+        return { width: hi - lo, mean: sum / n };
+      };
+      const [a, b] = [spread(moved.muscle, 0), spread(free, 0)];
+      console.info(
+        `[body3d fit] deltoid ${sign} width ${(a.width * 100).toFixed(2)} against ${(b.width * 100).toFixed(2)} cm, moved ${((b.mean - a.mean) * sign * 100).toFixed(2)} cm`,
+      );
+      expect(a.width / b.width).toBeGreaterThan(0.95);
+      expect((b.mean - a.mean) * sign).toBeGreaterThan(0.6 * moved.muscle.skeleton.girdle);
+      expect(spread(moved.muscle, 2).width).toBeCloseTo(spread(free, 2).width, 2);
+    }
+    // Edges of the deltoid squeezed past a fifth, beyond what the arm's own tape does to them: those
+    // on the ramp, at its origin on the clavicle and the scapular spine.
+    const squeezed = squeezedEdges(muscle, moved.muscle, 1.2, 1.5, ["DE"]);
+    const own = squeezedEdges(muscle, free, 1.2, 1.5, ["DE"]);
+    console.info(
+      `[body3d fit] deltoid edges >20 % shorter ${(squeezed.share * 100).toFixed(2)} % against ${(own.share * 100).toFixed(2)} %, worst ${squeezed.worst.toFixed(3)} against ${own.worst.toFixed(3)}`,
+    );
+    expect(squeezed.share - own.share).toBeLessThan(0.06);
+    expect(squeezed.worst).toBeGreaterThan(own.worst - 0.1);
+  }, 120_000);
+
+  it("turns the normals with the girdle's move", () => {
+    const { skin: s } = fitBody(rig, fitters, withGirths(OWNER, { shoulder: 95 }));
     if (!s) throw new Error("no skin fit");
     const y = shoulderLevels(rig)[1] * s.scale;
     const q = s.meshes[0].position;
@@ -1074,7 +1165,7 @@ describe("the shoulder ring", () => {
           SiteKey,
           number
         >,
-        fit.muscle.skeleton,
+        { ...fit.muscle.skeleton, girdle: 0 },
       );
       expect(ringAt(skin, free)).toBeLessThan(110 * 1.186);
       ringHolds(fit, 110 * 1.186);
@@ -1162,7 +1253,7 @@ describe("the shoulder ring", () => {
           fitters.skin.fit(
             h,
             pick((t) => t.skinCm),
-            m.skeleton,
+            { ...m.skeleton, girdle: 0 },
           ),
         ],
       ] as const;
@@ -1461,6 +1552,63 @@ describe("the poses", () => {
     });
     return through;
   };
+
+  it("keeps the arm's bones through the girdle's move, and a measured body's poses hold", () => {
+    const numbers = { ...OWNER, girths: { ...OWNER.girths, shoulder: 95 } };
+    const fit = fitBody(rig, fitters, numbers);
+    const free = fitBody(rig, fitters, OWNER);
+    const k = fit.muscle.scale;
+    const [a, b] = [poseJoints(pose, fit.muscle), poseJoints(pose, free.muscle)];
+    const rest = (u: number, v: number) =>
+      len(pose.anchors[u].rest as V3, pose.anchors[v].rest as V3) * k;
+    for (const side of [0, 1]) {
+      // The forearm and hand move whole; the humerus tilts, closer to its true length than unmoved.
+      expect(len(a[ELBOW(side)] as V3, a[WRIST(side)] as V3)).toBeCloseTo(
+        len(b[ELBOW(side)] as V3, b[WRIST(side)] as V3),
+        3,
+      );
+      const upper = len(a[GH(side)] as V3, a[ELBOW(side)] as V3);
+      const unmoved = len(b[GH(side)] as V3, b[ELBOW(side)] as V3);
+      const whole = rest(GH(side), ELBOW(side));
+      console.info(
+        `[body3d fit] humerus ${(upper * 100).toFixed(2)} cm, unmoved ${(unmoved * 100).toFixed(2)}, rest × height ${(whole * 100).toFixed(2)}`,
+      );
+      expect(Math.abs(upper - whole)).toBeLessThan(Math.abs(unmoved - whole));
+    }
+    for (const which of ["biceps", "lats"] as const) {
+      const joints = poseJoints(pose, fit.muscle);
+      const target = poseTarget(which, joints, poseBody(fit.skin as FitResult));
+      const p = { fit, joints, target, bones: poseBones(pose, joints, target) };
+      expect(pointsThrough({ ...p, place: () => [0, 0, 0] as V3 })).toBe(0);
+      let worst = 0;
+      muscle.forEach((m, mi) => {
+        const before = fit.muscle.meshes[mi].position;
+        const after = poseLayer(before, pose.muscle[mi], p.bones, target.flex, segments[mi]);
+        const { index } = m;
+        for (let t = 0; t < index.length; t += 3)
+          for (let e = 0; e < 3; e++) {
+            const i = 3 * (index[t + e] as number);
+            const j = 3 * (index[t + ((e + 1) % 3)] as number);
+            const long = Math.hypot(
+              after[i] - after[j],
+              after[i + 1] - after[j + 1],
+              after[i + 2] - after[j + 2],
+            );
+            if (long < 0.012) continue;
+            worst = Math.max(
+              worst,
+              long /
+                Math.hypot(
+                  before[i] - before[j],
+                  before[i + 1] - before[j + 1],
+                  before[i + 2] - before[j + 2],
+                ),
+            );
+          }
+      });
+      expect(worst).toBeLessThan(4);
+    }
+  }, 120_000);
 
   it("never puts a forearm or a hand through the trunk or the head", () => {
     for (const name of NAMES)
