@@ -458,7 +458,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Lần trước, hiệp nào bạn cũng làm tới số lần cao nhất của bài mà vẫn còn dư như mục tiêu. " +
       "Nhưng nấc tạ nhỏ nhất nặng hơn 10% mức tạ đang dùng, nên Forge cho tăng số lần trước. " +
       "Số lần cao nhất mới là {reps} lần. " +
-      "Khi đã làm hơn số lần ban đầu 3 lần, Forge mới tăng tạ. " +
+      "Khi đã làm hơn số lần ban đầu 3 lần, Forge mới tăng tạ, hoặc sớm hơn nếu hiệp nào cũng còn dư hơn mục tiêu từ 2 lần trở lên và số lần cho thấy mức tạ mới vẫn vừa sức. " +
       "Một thử nghiệm 8 tuần cho thấy tăng số lần giúp cơ to lên ngang với tăng tạ.",
     titleEn: "Reps first, then weight",
     bodyEn:
@@ -466,13 +466,33 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Last time, every set reached the top of the rep range with the reps left you were aiming for. " +
       "But the smallest step is more than 10% of your current weight, so Forge adds reps first. " +
       "Your new top of the range is {reps} reps. " +
-      "Once you do 3 reps more than the original range, Forge adds weight. " +
+      "Once you do 3 reps more than the original range, Forge adds weight, or sooner if every set left at least 2 more reps than the target and your reps show the new weight still fits. " +
       "An 8-week trial found that adding reps built muscle as well as adding weight.",
     sources: [
       PLOTKIN,
       forge(
         "tăng số lần trước khi nấc tạ nặng hơn 10%, thêm tối đa 3 lần",
         "add reps first when the next step is over 10% heavier, up to 3 more reps",
+      ),
+    ],
+  },
+  "progression.restore": {
+    titleVi: "Quay lại mức tạ cũ",
+    bodyVi:
+      "Buổi này quay lại mức tạ bạn đã tập trước buổi nhẹ. " +
+      "Buổi trước nhẹ hơn có chủ đích (sau ngày ốm hoặc khi bạn chọn tập nhẹ hơn), và ít nhất một nửa số hiệp bạn vẫn làm đủ số lần thấp nhất. " +
+      "Mức tạ trở lại từ {from} kg lên {to} kg như trước buổi nhẹ. " +
+      "Đây là mức bạn đã quen, chưa phải tăng tạ mới; Forge tăng tạ tiếp khi bạn làm tới số lần cao nhất.",
+    titleEn: "Back to your usual weight",
+    bodyEn:
+      "This session goes back to the weight you used before the lighter one. " +
+      "The last session was lighter on purpose (after a sick day or when you chose a lighter workout), and at least half the sets still reached the bottom of the rep range. " +
+      "The weight goes from {from} kg back to {to} kg, as before the lighter session. " +
+      "This is a weight you already know, not a new step; Forge adds weight again once you reach the top of the range.",
+    sources: [
+      forge(
+        "sau buổi nhẹ có chủ đích, ít nhất một nửa số hiệp đủ số lần thấp nhất thì quay thẳng lại mức tạ cũ",
+        "after a lighter session on purpose, go straight back to the previous weight when at least half the sets reached the bottom of the range",
       ),
     ],
   },
@@ -721,13 +741,13 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Bạn đã đánh dấu ốm sau buổi tập trước, nên buổi này nhẹ hơn một chút để cơ thể bắt nhịp lại. " +
       "Các bài chính tập ở khoảng 90% mức tạ cũ, mỗi hiệp dừng sớm hơn 1 lần. " +
-      "Từ buổi sau, Forge tăng tạ lại như thường nếu bạn tập đủ số lần. " +
+      "Từ buổi sau, Forge quay lại mức tạ cũ nếu bạn tập đủ số lần. " +
       "Nếu còn sốt, đau người hay mệt nhiều, hãy nghỉ thêm: tập khi đang sốt không giúp gì cho cơ.",
     titleEn: "Coming back after being sick",
     bodyEn:
       "You marked yourself sick after your last workout, so this one is a bit lighter to ease you back in. " +
       "Main lifts use about 90% of your previous weight, and each set stops 1 rep earlier. " +
-      "From the next workout, Forge adds weight as usual if you hit your reps. " +
+      "From the next workout, Forge goes back to your usual weight if you hit your reps. " +
       "If you still have a fever, body aches or heavy fatigue, rest longer: training with a fever does nothing for your muscles.",
     sources: [
       forge(

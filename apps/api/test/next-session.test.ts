@@ -594,7 +594,7 @@ describe("next session", () => {
     const eased = ex("upper_b:1", bench, 72.5, [6, 10], 3);
     eased.reasons = [{ ruleId: "readiness.easy", params: { from: 80 } }];
     const back = ex("upper_a:0", bench, 80, [6, 10], 2, "main");
-    back.reasons = [{ ruleId: "progression.double", params: { from: 72.5, to: 80 } }];
+    back.reasons = [{ ruleId: "progression.restore", params: { from: 72.5, to: 80 } }];
     // 80 kg flat, an easy day at 72.5 kg (too far from failure to read), then back to 80 kg
     // (planned as a step back up): the return is no new load, so the window is not restarted and
     // the flat lift reads as a stall.

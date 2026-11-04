@@ -49,6 +49,7 @@ export const ALL_RULE_IDS = [
   "progression.double",
   "progression.reps_first",
   "progression.decrease",
+  "progression.restore",
   "autoreg.adjust",
   "volume.band",
   "time.boxed",

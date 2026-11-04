@@ -364,7 +364,7 @@ it("has param-free cards for the Part 4 habit rules", () => {
 
 it("drops the Part 3 readiness rule and splits the skipped-muscle card", () => {
   expect(ALL_RULE_IDS).not.toContain("readiness.adjusted");
-  expect(ALL_RULE_IDS).toHaveLength(46); // + illness.return, readiness.easy
+  expect(ALL_RULE_IDS).toHaveLength(47); // + illness.return, readiness.easy, progression.restore
   // A card stored in an old session or in Dexie still opens, under the generic title.
   expect(explain({ ruleId: "readiness.adjusted" as RuleId }).titleVi).toBe("Quy tắc của Forge");
   const skip = explain({ ruleId: "pain.skip_muscle", params: { muscle: "chest" } });
@@ -460,4 +460,18 @@ it("needs no English plural after a count that can be 1", () => {
       .map((s) => `${c.ruleId}: ${s}`);
   });
   expect(found).toEqual([]);
+});
+
+it("tells a return to the pre-ease load apart from an earned step", () => {
+  // Bench 65 -> 72.5 kg after a sick day's eased session at 9/9/8 reps: three plates back, no top.
+  const restore = explain({ ruleId: "progression.restore", params: { from: 65, to: 72.5 } });
+  expect(restore.titleVi).toBe("Quay lại mức tạ cũ");
+  expect(restore.bodyVi).toContain("từ 65 kg lên 72,5 kg");
+  expect(restore.bodyVi).not.toMatch(
+    /nấc nhỏ nhất|làm tới số lần cao nhất của bài|làm tốt mọi hiệp/,
+  );
+  expect(restore.bodyEn).not.toMatch(/smallest step|nailed/);
+  // Both eased-session cards promise the old load back, not a fresh increase.
+  for (const ruleId of ["illness.return", "readiness.easy"] as const)
+    expect(explain({ ruleId }).bodyVi).toContain("quay lại mức tạ cũ");
 });

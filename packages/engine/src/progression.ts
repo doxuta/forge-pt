@@ -15,7 +15,7 @@ export interface LastPerformance {
   missStreak: number;
   /** Used by the session builder only; ignored here. */
   afterBreak: boolean;
-  /** The load before the first session after a sick day eased it; null when not eased. */
+  /** The load before an eased session (after a sick day, or "Tập nhẹ hơn"); null when not eased. */
   easedFrom?: number | null;
 }
 
@@ -30,6 +30,8 @@ const PAIN_RED_ABOVE = 5;
 const CHRONIC_PAIN_CUT = 0.1;
 const MAX_STEP_RATIO = 0.1;
 const REPS_FIRST_EXTRA = 3;
+/** RIR over target, on every set, that takes a big step before the reps-first cap. */
+const EARLY_STEP_RIR_GAP = 2;
 const DECREASE_CUT = 0.05;
 const DECREASE_AFTER_MISSES = 2;
 /** The most RIR a set can log: the app's top choice reads "5+". */
@@ -121,8 +123,9 @@ export function nextPrescription(
   }
   if (pain >= PAIN_HOLD) return hold({ ruleId: "pain.light", params: { pain } });
 
-  // The session after a sick day was eased on purpose: done within the range, the next one goes
-  // straight back to the load from before, instead of rebuilding a step at a time.
+  // The session after a sick day or a "Tập nhẹ hơn" one was eased on purpose: done within the
+  // range, the next one goes straight back to the load from before, instead of rebuilding a step
+  // at a time. That is a return to a known load, not an earned step, so it has its own reason.
   if (last.easedFrom != null && loadKg !== null && last.easedFrom > loadKg) {
     const working = last.sets.filter((s) => !s.isWarmup);
     const short = working.filter((s) => s.reps < repRange[0]).length * 2 > working.length;
@@ -130,7 +133,7 @@ export function nextPrescription(
       return {
         loadKg: last.easedFrom,
         repRange,
-        reason: { ruleId: "progression.double", params: { from: loadKg, to: last.easedFrom } },
+        reason: { ruleId: "progression.restore", params: { from: loadKg, to: last.easedFrom } },
       };
   }
 
@@ -176,7 +179,15 @@ export function nextPrescription(
       // and holding would keep the lift there for good. A step that comes up short holds the new
       // load with a lower bottom (the decrease), never falls back.
       const offScale = working.every((s) => s.rir !== null && s.rir >= RIR_SCALE_TOP);
-      if (smallStep || (atCap && (offScale || reaches(working, to, ex))))
+      // Short of the cap, a big step is still taken when every set was far easier than asked (RIR
+      // at least 2 over target, the gap the spec's in-session adjustment acts on) and the reps say
+      // the bottom of the range fits there: a light machine stack (30 kg, 5 kg plates) would
+      // otherwise sit at RIR 5+ for three more sessions, too light to count as hard sets.
+      const farEasier = working.every(
+        (s) => s.rir !== null && s.rir >= last.targetRir + EARLY_STEP_RIR_GAP,
+      );
+      const supported = reaches(working, to, ex);
+      if (smallStep || (atCap ? offScale || supported : farEasier && supported))
         return {
           loadKg: to,
           repRange: ex.repRange,

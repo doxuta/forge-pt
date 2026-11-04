@@ -91,6 +91,31 @@ describe("nextPrescription", () => {
     });
   });
 
+  it("takes a big machine step before the cap when every set was far easier than asked", () => {
+    // gainer-steady: lat pulldown 30 x 10 at RIR 5/4/4 (target 2). Weakest set: 30 x (1 + 14/30)
+    // = 44 kg, over the 42 kg that 6 reps at 35 kg need, so the plan stops sitting at 30 kg.
+    const easy = last(30, [10, 10, 10], 4);
+    easy.sets[0] = { ...easy.sets[0], rir: 5 };
+    expect(nextPrescription(easy, latPulldown, null)).toEqual({
+      loadKg: 35,
+      repRange: [6, 10],
+      reason: { ruleId: "progression.double", params: { from: 30, to: 35 } },
+    });
+    // One set only 1 over target: reps first, as before.
+    const near = last(30, [10, 10, 10], 4);
+    near.sets[2] = { ...near.sets[2], rir: 3 };
+    expect(nextPrescription(near, latPulldown, null)).toMatchObject({
+      loadKg: 30,
+      repRange: [6, 11],
+      reason: { ruleId: "progression.reps_first" },
+    });
+    // Far easier, but 20 x 10 at RIR 4 (29.3 kg) says 6 reps at 25 kg (30 kg) would not fit.
+    expect(nextPrescription(last(20, [10, 10, 10], 4), latPulldown, null)).toMatchObject({
+      loadKg: 20,
+      reason: { ruleId: "progression.reps_first" },
+    });
+  });
+
   it("adds the step and resets the range once reps-first reaches its +3 cap", () => {
     const r = nextPrescription(last(8, [28, 28, 28], 1, [12, 28]), lateralRaise, null);
     expect(r).toMatchObject({
@@ -227,8 +252,10 @@ describe("the session after a sick day's eased one", () => {
     expect(p).toEqual({
       loadKg: 80,
       repRange: [6, 10],
-      reason: { ruleId: "progression.double", params: { from: 72.5, to: 80 } },
+      reason: { ruleId: "progression.restore", params: { from: 72.5, to: 80 } },
     });
+    // A return to a known load is no earned step, however many plates it puts back.
+    expect(p.reason?.ruleId).not.toBe("progression.double");
   });
 
   it("keeps the eased load when most sets fell short of the range", () => {
