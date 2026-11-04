@@ -329,3 +329,17 @@ describe("guessFoods", () => {
     expect(guessFoods("không biết")).toEqual([]);
   });
 });
+
+describe("dish words read as counts", () => {
+  it("takes no amount or another dish from them, in the search box and without AI", () => {
+    expect(guessFoods("bia 333 lon")).toEqual([
+      expect.objectContaining({ foodId: "bia-lon", quantity: 1 }),
+    ]);
+    expect(searchFoods("bia 333 lon")).toMatchObject({ quantity: 1 });
+    expect(searchFoods("bia 333 lon").foods[0]?.id).toBe("bia-lon");
+    for (const text of ["nấm cuộn thịt", "nấm xiên nướng", "nấm hộp", "muối chai"]) {
+      expect(guessFoods(text), text).toEqual([]);
+      expect(searchFoods(text).foods, text).toEqual([]);
+    }
+  });
+});

@@ -126,6 +126,18 @@ describe("splitQuantity, as people really type", () => {
     expect(splitQuantity("hai tô phở")).toEqual({ quantity: 2, rest: "pho", unit: "to" });
     expect(splitQuantity("một tô rưỡi phở")).toEqual({ quantity: 1.5, rest: "pho", unit: "to" });
     expect(splitQuantity("1 tô rưỡi phở").quantity).toBe(1.5);
+    // Before a unit that is also a dish word, nấm and muối stay dishes, tones or no tones.
+    for (const text of ["nấm cuộn thịt", "nam cuon thit", "nấm xiên nướng", "nam xien nuong"])
+      expect(splitQuantity(text).quantity, text).toBe(1);
+    expect(splitQuantity("nấm hộp")).toEqual({ quantity: 1, rest: "nam hop" });
+    expect(splitQuantity("muoi chai")).toEqual({ quantity: 1, rest: "muoi chai" });
+    expect(splitQuantity("nấm hộp xào")).toEqual({ quantity: 1, rest: "nam hop xao" });
+    // A count with its tones, or with a dish behind a plain unit, still counts.
+    expect(splitQuantity("năm cuộn gỏi")).toMatchObject({ quantity: 5, rest: "goi" });
+    expect(splitQuantity("mười chai")).toMatchObject({ quantity: 10, rest: "" });
+    expect(splitQuantity("nam to pho")).toEqual({ quantity: 5, rest: "pho", unit: "to" });
+    expect(splitQuantity("muoi lon bia")).toEqual({ quantity: 10, rest: "bia", unit: "lon" });
+    expect(splitQuantity("hai cuốn gỏi")).toMatchObject({ quantity: 2, rest: "goi" });
     // Without a unit a number word may be the dish: nấm, ba chỉ, muối.
     expect(splitQuantity("nấm xào")).toEqual({ quantity: 1, rest: "nam xao" });
     expect(splitQuantity("ba chỉ nướng")).toEqual({ quantity: 1, rest: "ba chi nuong" });
@@ -135,6 +147,11 @@ describe("splitQuantity, as people really type", () => {
     expect(splitQuantity("bún bò huế x2")).toEqual({ quantity: 2, rest: "bun bo hue" });
     expect(splitQuantity("phở bò ×2")).toEqual({ quantity: 2, rest: "pho bo" });
     expect(splitQuantity("phở bò 2 tô")).toEqual({ quantity: 2, rest: "pho bo" });
+    // Over the cap "N unit" after the dish is its name, not a count.
+    expect(splitQuantity("bia 333 lon")).toEqual({ quantity: 1, rest: "bia 333 lon" });
+    expect(splitQuantity("phở bò 10 tô")).toEqual({ quantity: 10, rest: "pho bo" });
+    expect(splitQuantity("phở bò 11 tô")).toEqual({ quantity: 1, rest: "pho bo 11 to" });
+    expect(splitQuantity("phở bò x20")).toMatchObject({ quantity: 10, rest: "pho bo", asked: 20 });
     // A bare number or a clock time after the dish is not a count.
     expect(splitQuantity("ức gà 2")).toEqual({ quantity: 1, rest: "uc ga 2" });
     expect(splitQuantity("ăn phở bò 7g")).toEqual({ quantity: 1, rest: "an pho bo 7g" });

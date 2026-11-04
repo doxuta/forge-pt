@@ -138,6 +138,18 @@ const NUMBER_WORDS = new Map([
   ["chin", 9],
   ["muoi", 10],
 ]);
+/**
+ * Whether a spelled count really is one. "nam" and "muoi" lost their tones: as typed, "nấm" and
+ * "muối" are dishes. Typed without tones, they count only with a dish behind a unit that is not one
+ * itself ("nam to pho", not "nam hop" nor "nam cuon thit").
+ */
+function spelledCount(first: string, unit: string, dish: string, typed: string): boolean {
+  if (first !== "nam" && first !== "muoi") return true;
+  const nfc = typed.normalize("NFC");
+  if (/(?:^|\s)(?:nấm|muối)(?:\s|$)/iu.test(nfc)) return false;
+  if (/(?:^|\s)(?:năm|mười)(?:\s|$)/iu.test(nfc)) return true;
+  return dish !== "" && unit !== "cuon" && unit !== "xien";
+}
 const NUMBER = /^\d+(?:[.,]\d+)?$/;
 // A count after the dish: "bún bò x2", "phở bò ×2" (or "phở bò 2 tô", with its unit).
 const TRAILING = /^[x×](\d+(?:[.,]\d+)?)$/;
@@ -173,13 +185,14 @@ export function splitQuantity(text: string): {
   const g = GRAMS.exec(all);
   const grams = g?.[1] ? numberOf(g[1]) : 0;
   const words = (g ? all.replace(GRAMS, " ") : all).split(" ").filter(Boolean);
-  const [first = "", second = ""] = words;
+  const [first = "", second = "", third = ""] = words;
   let amount: number | undefined;
   let unit: string | undefined;
   if (NUMBER.test(first)) amount = numberOf(first);
   else if (first === "nua") amount = 0.5;
   else if (first === "mot") amount = 1;
-  else if (NUMBER_WORDS.has(first) && UNITS.has(second)) amount = NUMBER_WORDS.get(first);
+  else if (NUMBER_WORDS.has(first) && UNITS.has(second) && spelledCount(first, second, third, text))
+    amount = NUMBER_WORDS.get(first);
   if (amount !== undefined) {
     words.shift();
     if (UNITS.has(words[0] ?? "")) unit = words.shift();
@@ -193,7 +206,9 @@ export function splitQuantity(text: string): {
     // "phở bò 2 tô", "bún bò x2"
     const last = words.length >= 3 && UNITS.has(words.at(-1) ?? "") ? 2 : 1;
     const n = words.at(-last) ?? "";
-    const tail = TRAILING.exec(n)?.[1] ?? (last === 2 && NUMBER.test(n) ? n : undefined);
+    // Over the cap, "N unit" is a name, not a count: "bia 333 lon". An "x20" is meant as a count.
+    const counted = last === 2 && NUMBER.test(n) && numberOf(n) <= FOOD_QTY.max;
+    const tail = TRAILING.exec(n)?.[1] ?? (counted ? n : undefined);
     if (tail && words.length > last) {
       amount = numberOf(tail);
       words.splice(-last);
