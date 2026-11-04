@@ -81,7 +81,7 @@ const STALL_VI: Record<StallAction, string> = {
     "{name}: đang chững. Nếu đến buổi chính của bài này vẫn vậy, Forge giảm 10% tạ rồi tăng lại từ từ.",
   swap: "{name}: vẫn chững sau khi giảm tạ. Nếu đến buổi chính của bài này vẫn vậy, Forge đổi sang bài tương tự.",
   // A policy, not a reading: the load still steps up when the reps allow, and Tiến độ can read the
-  // same lift as rising on its best set, so this line says neither "flat now" nor "load held".
+  // same lift as rising over the month, so this line says neither "flat now" nor "load held".
   keep: "{name}: khi đang giảm cân, Forge không giảm tạ hay đổi bài vì sức nâng đi ngang.",
 };
 const NEED_NETWORK = "Cần có mạng để xem kế hoạch tuần.";

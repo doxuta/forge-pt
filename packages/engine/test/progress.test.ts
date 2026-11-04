@@ -23,7 +23,7 @@ const set = (
 });
 
 describe("e1rmPoints", () => {
-  it("takes one e1RM point per session from the best working set of that exercise", () => {
+  it("takes one e1RM point per session of that exercise, the number the stall window reads", () => {
     const sessions = [
       {
         day: "2026-11-02",
@@ -37,13 +37,13 @@ describe("e1rmPoints", () => {
       },
       { day: "2026-11-04", sets: [set("barbell-bench-press", 40, 10, 3, true)] },
     ];
-    expect(e1rmPoints(bench, sessions)).toEqual([{ day: "2026-11-02", e1rm: 80 }]);
+    expect(e1rmPoints(bench, sessions)).toEqual([{ day: "2026-11-02", e1rm: 78 }]);
     // A session that lightened the bench on purpose marks its point; another lift's ease does not.
     expect(
       e1rmPoints(bench, [{ ...sessions[0], eased: new Set(["barbell-bench-press"]) }]),
-    ).toEqual([{ day: "2026-11-02", e1rm: 80, eased: true }]);
+    ).toEqual([{ day: "2026-11-02", e1rm: 78, eased: true }]);
     expect(e1rmPoints(bench, [{ ...sessions[0], eased: new Set(["barbell-back-squat"]) }])).toEqual(
-      [{ day: "2026-11-02", e1rm: 80 }],
+      [{ day: "2026-11-02", e1rm: 78 }],
     );
     expect(
       e1rmPoints(lateralRaise, [

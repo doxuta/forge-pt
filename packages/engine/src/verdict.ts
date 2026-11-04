@@ -128,6 +128,8 @@ export function bodyVerdict(x: {
   lifts: ReadonlyArray<{
     nameVi: string;
     points: ReadonlyArray<{ day: string; e1rm: number; eased?: boolean }>;
+    /** Tuần calls it stalled right now: flat since its last step, so no sign of muscle now. */
+    stalled?: boolean;
   }>;
   /**
    * The day the goal last switched: weeks before it are never judged by the new goal, and the
@@ -151,7 +153,7 @@ export function bodyVerdict(x: {
   for (const l of x.lifts) {
     const c = liftChange(l.points, x.today, since);
     if (c === null) continue;
-    if (c >= LIFT_UP) liftsUp.push(l.nameVi);
+    if (c >= LIFT_UP && !l.stalled) liftsUp.push(l.nameVi);
     else if (c <= -LIFT_DOWN) liftsDown.push(l.nameVi);
   }
   const base = { weightChange: dw, expectedChange, waistChange, sitesUp, liftsUp, liftsDown };

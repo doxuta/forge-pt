@@ -1,8 +1,8 @@
 import type { CheckinStatus } from "./checkin.ts";
 import { ENERGY, PROJECTION } from "./constants.ts";
 import type { Exercise, Goal, Level, Reason, RuleId, SetLog } from "./domain.ts";
+import { sessionE1rm } from "./e1rm.ts";
 import type { BmiBand } from "./energy.ts";
-import { bestOf } from "./records.ts";
 import type { BodyVerdict } from "./verdict.ts";
 import type { TrendPoint, WaistLog, WeighIn } from "./weight.ts";
 
@@ -20,18 +20,24 @@ export const EASED_RULES: ReadonlySet<RuleId> = new Set<RuleId>([
   "pain.chronic",
 ]);
 
-/** One e1RM point per session: the best working set of `ex` (null RIR counts as 0), rounded to 0.1 kg. */
+/**
+ * One e1RM point per session of `ex`, rounded to 0.1 kg: sessionE1rm, the number the stall window
+ * reads, so Tiến độ and Tuần never disagree on a lift by computing it differently. A missing RIR
+ * reads as 0, as in progression. Records keep the best set (bestOf).
+ */
 export function e1rmPoints(
   ex: Exercise,
   sessions: Array<{ day: string; sets: SetLog[]; eased?: ReadonlySet<string> }>,
 ): Array<{ day: string; e1rm: number; eased?: true }> {
+  if (!ex.e1rmEligible) return [];
   return sessions.flatMap(({ day, sets, eased }) => {
-    const best = bestOf(
-      ex,
-      sets.filter((s) => s.exerciseId === ex.id),
+    const e1rm = sessionE1rm(
+      sets
+        .filter((s) => s.exerciseId === ex.id && s.reps >= 1)
+        .map((s) => (s.rir === null ? { ...s, rir: 0 } : s)),
     );
-    if (best?.kind !== "e1rm") return [];
-    return [{ day, e1rm: round1(best.value), ...(eased?.has(ex.id) && { eased: true as const }) }];
+    if (e1rm === null) return [];
+    return [{ day, e1rm: round1(e1rm), ...(eased?.has(ex.id) && { eased: true as const }) }];
   });
 }
 
@@ -66,6 +72,8 @@ export interface ProgressLift {
   nameVi: string;
   /** eased: a session that lightened this lift on purpose (EASED_RULES); the verdict skips it. */
   points: Array<{ day: string; e1rm: number; eased?: true }>;
+  /** Tuần calls it stalled right now (reduce or swap); the verdict does not count it as stronger. */
+  stalled?: true;
   next: { loadKg: number | null; reps: [number, number]; reasons: Reason[] } | null;
   reason: Reason;
 }

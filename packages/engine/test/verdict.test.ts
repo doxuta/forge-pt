@@ -289,6 +289,14 @@ describe("a rising waist is fat only above its healthy level", () => {
   });
 });
 
+// gainer-steady: "chững, giảm tạ" on Tuần beside "Sức nâng tăng" on Tiến độ: up over the month, flat
+// since its last step.
+it("does not count a lift Tuần calls stalled as stronger", () => {
+  const squat = { ...lift("Squat", 60, 63), stalled: true };
+  const v = bodyVerdict({ ...gain, weighIns: trend(0.15), girths: [], lifts: [squat] });
+  expect(v.liftsUp).toEqual([]);
+});
+
 describe("after a goal switch", () => {
   it("reads no weeks before it: unclear until three weeks past its settling week", () => {
     // Five weeks of losing, now read by a gain goal.

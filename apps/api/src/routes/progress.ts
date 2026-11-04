@@ -174,6 +174,12 @@ async function liftsFor(db: Db, userId: string, now: Date, from: string): Promis
     ),
   }));
   const plan = buildSession(input);
+  // What Tuần calls stalled and acts on: a cut's "keep" says no such thing.
+  const stalled = new Set(
+    [...input.stallActions]
+      .filter(([, action]) => action !== "keep")
+      .map(([itemKey]) => lastExerciseForItem.get(itemKey)),
+  );
   return [...ids].flatMap((id): ProgressLift[] => {
     const ex = exerciseById(id);
     if (!ex?.e1rmEligible) return [];
@@ -187,6 +193,7 @@ async function liftsFor(db: Db, userId: string, now: Date, from: string): Promis
         exerciseId: id,
         nameVi: ex.nameVi,
         points,
+        ...(stalled.has(id) && { stalled: true as const }),
         next:
           pe && first
             ? { loadKg: first.loadKg, reps: first.targetReps, reasons: pe.reasons }
