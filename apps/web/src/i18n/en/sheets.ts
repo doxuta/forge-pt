@@ -138,6 +138,8 @@ export default {
   "Lưu giấc ngủ": "Save sleep",
   "Giấc ngủ đêm qua": "Last night's sleep",
   "Ghi lại lần nữa sẽ thay số cũ.": "Logging again replaces the old times.",
+  "Giờ dậy chưa tới nên Forge sẽ ghi cho đêm trước.":
+    "That wake-up time hasn't come yet, so Forge files it under the night before.",
   "Đi ngủ": "Bedtime",
   "Thức dậy": "Wake-up",
   "Ngủ {hours}.": "Slept {hours}.",
@@ -166,12 +168,21 @@ export default {
   "Nặng cỡ nào? (1–10)": "How hard was it? (1–10)",
   "Ngoài trời": "Outdoors",
   "Không lưu được buổi thể thao. Thử lại.": "Couldn't save the session. Try again.",
+  "Trùng giờ với buổi đã ghi. Xoá buổi đó hoặc đổi giờ kết thúc.":
+    "This overlaps a session you already logged. Delete that one or change the end time.",
+  "Buổi đã ghi": "Logged sessions",
+  "Nhập nhầm? Xoá buổi đó, Forge sẽ tính lại chỉ tiêu calo.":
+    "Typed it wrong? Delete it and Forge recalculates your calorie target.",
+  "{sport}, {n} phút": "{sport}, {n} min",
+  "Xoá {sport}": "Delete {sport}",
+  "Xoá {sport}?": "Delete {sport}?",
+  "Xoá buổi này": "Delete this session",
 
   // Ngày khác thường (DayFlagSheet)
   "Ngày khác thường": "Off day",
-  "Forge sẽ bỏ qua số cân của ngày này và không tính là bỏ buổi.":
-    "Forge skips this day's weigh-in and won't count it as a missed workout.",
-  "Tìm hiểu thêm về ngày ốm, đi xa": "Learn more about sick days and days away",
+  "Forge không dùng số cân của ngày này để chỉnh calo và không tính là bỏ buổi.":
+    "Forge leaves this day's weigh-in out when adjusting calories and won't count it as a missed workout.",
+  "Tìm hiểu thêm về ngày khác thường": "Learn more about off days",
   Ngày: "Day",
   "Hôm nay": "Today",
   "Hôm qua": "Yesterday",

@@ -9,7 +9,7 @@ import {
   type WeighIn,
 } from "@forge/engine";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { chartPoints, LineChart } from "../src/components/LineChart.tsx";
 import { nextAction } from "../src/components/WeekSummary.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -826,7 +826,7 @@ it("names last week's likely reasons from the logs, and asks for logs it lacks",
   ).toBeInTheDocument();
   expect(
     within(week).getByText(
-      "Có 2 ngày ốm hoặc đi xa: Forge không dùng số cân những ngày đó để chỉnh calo.",
+      "Có 2 ngày khác thường: Forge không dùng số cân những ngày đó để chỉnh calo.",
     ),
   ).toBeInTheDocument();
   cleanup();
@@ -1032,7 +1032,7 @@ it("asks for weigh-ins before the tape while the check-in waits for them", () =>
       metric: "weight",
       // Count-free: a user who weighed daily with the days marked or the numbers left out is
       // never told to weigh more.
-      text: "Forge cần ít nhất 4 lần cân dùng được mỗi tuần để chỉnh calo (không tính ngày ốm, đi xa hay số khác xa chưa xác nhận).",
+      text: "Forge cần ít nhất 4 lần cân dùng được mỗi tuần để chỉnh calo (không tính ngày khác thường hay số khác xa chưa xác nhận).",
     });
   expect(nextAction(notLosing, { ...trained, checkinStatus: "on_track" }, 0.5).metric).toBe(
     "waist",
@@ -1145,9 +1145,7 @@ it("speaks English when the owner picks it", async () => {
     ).toBeInTheDocument();
     const past = region("Past week");
     expect(
-      within(past).getByText(
-        "Trained on 2 of 4 planned days; 1 sick or away day isn't counted as missed.",
-      ),
+      within(past).getByText("Workouts: 2 done, 4 planned; 1 off day isn't counted as missed."),
     ).toBeInTheDocument();
     expect(
       within(past).getByText(
@@ -1156,7 +1154,7 @@ it("speaks English when the owner picks it", async () => {
     ).toBeInTheDocument();
     expect(
       within(past).getByText(
-        "1 sick or away day: Forge leaves that day's weigh-in out when adjusting calories.",
+        "1 off day: Forge leaves that day's weigh-in out when adjusting calories.",
       ),
     ).toBeInTheDocument();
     const food = region("Food by day");
@@ -1200,4 +1198,50 @@ it("speaks English when the owner picks it", async () => {
     setLangForTest("vi");
     vi.useRealTimers();
   }
+});
+
+describe("Tuần qua's sessions row says why", () => {
+  const row = async (sessions: WeekCheck["sessions"], flaggedDays = 0) => {
+    openProgress({ ...EMPTY, weekCheck: { ...EMPTY.weekCheck, sessions, flaggedDays } });
+    return screen.findByRole("region", { name: "Tuần qua" });
+  };
+
+  it("does not judge the days before a new program, nor call that week done", async () => {
+    const week = await row({ mark: "unknown", done: 0, planned: 4, newProgram: true });
+    expect(
+      within(week).getByText("Đã tập 0 buổi. Giáo án mới bắt đầu nên chưa đủ ngày để chấm."),
+    ).toBeInTheDocument();
+    expect(within(week).queryByText(/tập ít buổi hơn/)).toBeNull();
+    expect(within(week).queryByText(/Tuần qua bạn làm đủ cả/)).toBeNull();
+  });
+
+  it("reads a sick day's lowered target and a short week apart", async () => {
+    let week = await row({ mark: "ok", done: 2, planned: 4 }, 1);
+    expect(
+      within(week).getByText(
+        "Đã tập 2 buổi, kế hoạch 4 buổi. Có 1 ngày khác thường nên không tính là thiếu.",
+      ),
+    ).toBeInTheDocument();
+    cleanup();
+    week = await row({ mark: "low", done: 0, planned: 4 }, 1);
+    expect(within(week).getByText("Đã tập 0 buổi, kế hoạch 4 buổi: thiếu.")).toBeInTheDocument();
+    expect(within(week).getByText(/tập ít buổi hơn kế hoạch/)).toBeInTheDocument();
+    cleanup();
+    week = await row({ mark: "unknown", done: 0, planned: 4 }, 7);
+    expect(within(week).queryByText(/Tuần qua bạn làm đủ cả/)).toBeNull();
+  });
+
+  it("counts more sessions than planned in plain words, in English too", async () => {
+    let week = await row({ mark: "ok", done: 5, planned: 4 });
+    expect(within(week).getByText("Đã tập 5 buổi, kế hoạch 4 buổi: đủ.")).toBeInTheDocument();
+    cleanup();
+    setLangForTest("en");
+    openProgress({
+      ...EMPTY,
+      weekCheck: { ...EMPTY.weekCheck, sessions: { mark: "ok", done: 5, planned: 4 } },
+    });
+    week = await screen.findByRole("region", { name: "Past week" });
+    expect(within(week).getByText("Workouts: 5 done, 4 planned: on target.")).toBeInTheDocument();
+    setLangForTest("vi");
+  });
 });

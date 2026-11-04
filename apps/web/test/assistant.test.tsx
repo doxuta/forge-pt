@@ -664,3 +664,33 @@ it("speaks English when the app is in English, and asks the server to answer in 
     setLangForTest("vi");
   }
 });
+
+it("does not call a sport saved over the hours of one already logged", async () => {
+  openToday({
+    "/api/assistant": [
+      200,
+      reply([{ type: "sport", kind: "run", durationMin: 30, srpe: 6, day: TODAY, endedAt: null }]),
+    ],
+    "/api/sports": [
+      200,
+      {
+        sports: [
+          {
+            id: crypto.randomUUID(),
+            kind: "football",
+            startedAt: new Date(Date.now() - 3_600_000).toISOString(),
+            durationMin: 120,
+          },
+        ],
+      },
+    ],
+  });
+  const sheet = await openChat();
+  ask(sheet, "chạy bộ 30 phút");
+  fireEvent.click(await within(sheet).findByRole("button", { name: "Áp dụng" }));
+  expect(
+    await within(sheet).findByText("Trùng giờ với buổi đã ghi. Xoá buổi đó hoặc đổi giờ kết thúc."),
+  ).toBeInTheDocument();
+  expect(within(sheet).queryByText("Đã lưu")).toBeNull();
+  expect(await queued()).toEqual([]);
+});

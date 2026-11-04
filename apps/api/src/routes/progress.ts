@@ -24,6 +24,7 @@ import {
   currentWeight,
   E1RM_GAIN_PCT_4W,
   e1rmPoints,
+  FOOD_DAYS_BACK,
   type FoodDay,
   foodTotals,
   formatNumberVi,
@@ -32,13 +33,16 @@ import {
   localDate,
   localMidnight,
   measureDue,
+  type ProgramSpan,
   type ProgressLift,
   type ProgressView,
+  plannedDays,
   projectionBand,
   type Reason,
   ratePctInForce,
   readGirths,
   type SetLog,
+  type SportEntry,
   sessionMinutes,
   TEMPLATES,
   trendRate,
@@ -250,7 +254,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
   });
   // "Tuần qua": the 7 days before today.
   const weekFrom = addDays(targets.day, -7);
-  const [sleep, done, steps, flags] = await Promise.all([
+  const [sleep, done, steps, flags, spans] = await Promise.all([
     db
       .select({
         day: sleepLogs.day,
@@ -283,24 +287,33 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
       .select({ day: dayFlags.day })
       .from(dayFlags)
       .where(and(eq(dayFlags.userId, userId), gte(dayFlags.day, weekFrom))),
+    programSpans(db, userId),
   ]);
   // Steps: the newest log of the last 7 days (today included: it describes the days before),
   // and the newest of the 7 before that.
   const stepsIn = (from: string, to: string) =>
     steps.find((s) => s.day >= from && s.day <= to)?.steps ?? null;
   const inWeek = (day: string) => day >= weekFrom && day < targets.day;
+  const flagged = new Set(flags.map((f) => f.day).filter(inWeek));
+  // The day the first program starts is never a miss, as habit.ts, and a change of program later on
+  // starts nothing over. No program: nothing is planned at all.
+  const firstDay = spans[0]?.from ?? targets.day;
+  const beforeProgram = Array.from({ length: 7 }, (_, i) => addDays(weekFrom, i)).filter(
+    (d) => d <= firstDay && !flagged.has(d),
+  ).length;
   const check = weekCheck({
     days: foodDays.filter((d) => inWeek(d.day)),
     nights: sleep.filter((n) => inWeek(n.day)),
-    // Training days, not sessions: two sessions on one day are one day, as habit pacing counts.
-    sessionsDone: new Set(done.map((d) => localDate(d.startedAt))).size,
-    flaggedDays: flags.filter((f) => inWeek(f.day)).length,
+    // Done sessions, as the streak counts them, so a week it calls met never reads short here.
+    sessionsDone: done.length,
+    flaggedDays: flagged.size,
+    beforeProgram,
     steps: {
       avg: stepsIn(addDays(targets.day, -6), targets.day),
       prevAvg: stepsIn(addDays(targets.day, -13), addDays(targets.day, -7)),
     },
     weightKg,
-    daysPerWeek: profile.daysPerWeek,
+    daysPerWeek: plannedDays(spans, weekFrom, targets.day) ?? profile.daysPerWeek,
     checkinStatus: targets.status,
   });
 
@@ -379,49 +392,66 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
   return view;
 }
 
+/** Every program of the user, oldest first: each was in force until the next one started. */
+async function programSpans(db: Db, userId: string): Promise<ProgramSpan[]> {
+  const rows = await db
+    .select({ templateKey: programs.templateKey, startedAt: programs.startedAt })
+    .from(programs)
+    .where(eq(programs.userId, userId))
+    .orderBy(asc(programs.startedAt));
+  return rows.map((p) => ({
+    from: localDate(p.startedAt),
+    // A program has no days column: its template has one slot per training day.
+    daysPerWeek: TEMPLATES[p.templateKey].slots.length,
+  }));
+}
+
 /** GET /api/stats; also the assistant's context. 409 without a profile. */
 export async function statsView(db: Db, userId: string, at: Date): Promise<Stats> {
   const monday = weekStartLocal(at);
   const weekFrom = localMidnight(monday);
   const weekTo = localMidnight(addDays(monday, 7));
-  const [[profile], [program], done, habit, sports, lastMeasured, flags] = await Promise.all([
-    db
-      .select({
-        daysPerWeek: profiles.daysPerWeek,
-        cadenceDays: profiles.measureCadenceDays,
-      })
-      .from(profiles)
-      .where(eq(profiles.userId, userId)),
-    db
-      .select({ templateKey: programs.templateKey })
-      .from(programs)
-      .where(and(eq(programs.userId, userId), eq(programs.active, true)))
-      .orderBy(desc(programs.startedAt))
-      .limit(1),
-    db
-      .select({
-        startedAt: sessions.startedAt,
-        finishedAt: sessions.finishedAt,
-        pausedMs: sessions.pausedMs,
-      })
-      .from(sessions)
-      .where(and(eq(sessions.userId, userId), eq(sessions.status, "done"))),
-    // Reads programs.startedAt and today's in-progress session; the streak counts done ones only.
-    loadHabit(db, userId, at),
-    db
-      .select({ startedAt: sportSessions.startedAt, minutes: sportSessions.durationMin })
-      .from(sportSessions)
-      .where(
-        and(
-          eq(sportSessions.userId, userId),
-          gte(sportSessions.startedAt, weekFrom),
-          lt(sportSessions.startedAt, weekTo),
+  const [[profile], [program], spans, done, habit, sports, lastMeasured, flags] = await Promise.all(
+    [
+      db
+        .select({
+          daysPerWeek: profiles.daysPerWeek,
+          cadenceDays: profiles.measureCadenceDays,
+        })
+        .from(profiles)
+        .where(eq(profiles.userId, userId)),
+      db
+        .select({ templateKey: programs.templateKey })
+        .from(programs)
+        .where(and(eq(programs.userId, userId), eq(programs.active, true)))
+        .orderBy(desc(programs.startedAt))
+        .limit(1),
+      programSpans(db, userId),
+      db
+        .select({
+          startedAt: sessions.startedAt,
+          finishedAt: sessions.finishedAt,
+          pausedMs: sessions.pausedMs,
+        })
+        .from(sessions)
+        .where(and(eq(sessions.userId, userId), eq(sessions.status, "done"))),
+      // Reads programs.startedAt and today's in-progress session; the streak counts done ones only.
+      loadHabit(db, userId, at),
+      db
+        .select({ startedAt: sportSessions.startedAt, minutes: sportSessions.durationMin })
+        .from(sportSessions)
+        .where(
+          and(
+            eq(sportSessions.userId, userId),
+            gte(sportSessions.startedAt, weekFrom),
+            lt(sportSessions.startedAt, weekTo),
+          ),
         ),
-      ),
-    lastMeasureDay(db, userId),
-    // Days marked ill or away: the streak does not count them as missed sessions.
-    db.select({ day: dayFlags.day }).from(dayFlags).where(eq(dayFlags.userId, userId)),
-  ]);
+      lastMeasureDay(db, userId),
+      // Days marked ill or away: the streak does not count them as missed sessions.
+      db.select({ day: dayFlags.day }).from(dayFlags).where(eq(dayFlags.userId, userId)),
+    ],
+  );
   if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
   // A program has no days column: its template has one slot per training day.
   const daysPerWeek = program ? TEMPLATES[program.templateKey].slots.length : profile.daysPerWeek;
@@ -441,6 +471,7 @@ export async function statsView(db: Db, userId: string, at: Date): Promise<Stats
       daysPerWeek,
       at,
       flags.map((f) => f.day),
+      (week) => plannedDays(spans, week, addDays(week, 7)) ?? daysPerWeek,
     ),
     planned: daysPerWeek,
     lastWeeks: Array.from({ length: 6 }, (_, i) => {
@@ -489,6 +520,32 @@ export function progressRoutes(deps: AppDeps) {
           days,
         );
         return c.json({ days: foodDays });
+      })
+      // The sports the log sheet lists, newest first: as far back as one can still be logged.
+      .get("/sports", requireUser(deps), async (c) => {
+        const rows = await db
+          .select({
+            id: sportSessions.id,
+            kind: sportSessions.kind,
+            startedAt: sportSessions.startedAt,
+            durationMin: sportSessions.durationMin,
+          })
+          .from(sportSessions)
+          .where(
+            and(
+              eq(sportSessions.userId, c.var.user.id),
+              gte(
+                sportSessions.startedAt,
+                localMidnight(addDays(localDate(now()), -FOOD_DAYS_BACK)),
+              ),
+            ),
+          )
+          .orderBy(desc(sportSessions.startedAt));
+        const sports: SportEntry[] = rows.map((s) => ({
+          ...s,
+          startedAt: s.startedAt.toISOString(),
+        }));
+        return c.json({ sports });
       })
       .get("/records", requireUser(deps), async (c) => {
         const userId = c.var.user.id;

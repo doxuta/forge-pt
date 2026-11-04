@@ -318,7 +318,8 @@ describe("GET /api/stats", () => {
         kind: "travel" as const,
       })),
     );
-    expect(await streak()).toBe(1);
+    // The week of 12/10, and the one away: its one session is all a week marked through needs.
+    expect(await streak()).toBe(2);
   });
 });
 
@@ -473,7 +474,8 @@ describe("GET /api/progress", () => {
       foodDaysLogged: 4,
       kcal: { mark: "low", avg: 1800, target },
       protein: { mark: "ok", avg: 150, target: v.foodDays[0].targetProteinG },
-      sessions: { mark: "low", done: 0, planned: 4 },
+      // No program yet: nothing is planned, so nothing is short.
+      sessions: { mark: "unknown", done: 0, planned: 4, newProgram: true },
       sleep: { mark: "low", nights: 4, avgMinutes: 330 },
       checkinStatus: "calibrating",
     });

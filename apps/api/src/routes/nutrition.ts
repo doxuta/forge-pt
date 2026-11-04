@@ -16,6 +16,7 @@ import {
   localDate,
   outlierRef,
   type SleepLog,
+  sleepDay,
   sleepMinutes,
   WAIST,
   type WaistLog,
@@ -244,7 +245,7 @@ export function nutritionRoutes(deps: AppDeps) {
         if (!body.ok) return body.response;
         return c.json(await answerIntake(db, c.var.user.id, now(), body.data.answer));
       })
-      // Last night, the one that ended this morning; logging again rewrites it.
+      // Last night, the one that ended this morning (sleepDay); logging again rewrites it.
       .post("/sleep", requireUser(deps), requireNotBlocked(deps), async (c) => {
         const body = await readBody(c, sleepBody);
         if (!body.ok) return body.response;
@@ -252,7 +253,7 @@ export function nutritionRoutes(deps: AppDeps) {
         const values = { bedTime, wakeTime, minutes: sleepMinutes(bedTime, wakeTime) };
         const [sleep] = await db
           .insert(sleepLogs)
-          .values({ userId: c.var.user.id, day: localDate(now()), ...values })
+          .values({ userId: c.var.user.id, day: sleepDay(wakeTime, now()), ...values })
           .onConflictDoUpdate({ target: [sleepLogs.userId, sleepLogs.day], set: values })
           .returning({
             day: sleepLogs.day,

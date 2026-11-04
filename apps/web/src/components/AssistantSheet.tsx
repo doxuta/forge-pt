@@ -26,7 +26,7 @@ import { ScalePicker } from "./FinishSheet.tsx";
 import { ArrowUpIcon, ChatIcon, CheckIcon, DumbbellIcon, MicIcon, QuestionIcon } from "./icons.tsx";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 import { hoursVi, saveSleep } from "./SleepSheet.tsx";
-import { KINDS, logSport, outdoorByDefault } from "./SportLogSheet.tsx";
+import { KINDS, logSport, outdoorByDefault, sportClashes, sportTooOld } from "./SportLogSheet.tsx";
 import { saveSteps } from "./StepsSheet.tsx";
 import { GlassButton, LinkRow } from "./ui.tsx";
 import { farOffQuestion, saveWeighIn } from "./WeighInSheet.tsx";
@@ -281,8 +281,13 @@ function useApply(session: ChatSession | undefined) {
           if (endedAt !== null && notYet(endedAt))
             return { saved: false, error: t("Giờ kết thúc không được ở tương lai.") };
           // The server dates a match by its start.
-          if (endedAt !== null && tooOld(endedAt - a.durationMin * 60_000))
-            return { saved: false, error: t(TOO_OLD) };
+          const startedAt = (endedAt ?? Date.now()) - a.durationMin * 60_000;
+          if (sportTooOld(startedAt)) return { saved: false, error: t(TOO_OLD) };
+          if (await sportClashes(queryClient, startedAt, a.durationMin))
+            return {
+              saved: false,
+              error: t("Trùng giờ với buổi đã ghi. Xoá buổi đó hoặc đổi giờ kết thúc."),
+            };
           await logSport(queryClient, {
             kind: a.kind,
             durationMin: a.durationMin,

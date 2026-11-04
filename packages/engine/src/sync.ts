@@ -177,6 +177,9 @@ export const sportLogShape = z.object({
   outdoor: z.boolean(),
 });
 
+// Hard delete, as set.delete: the outbox sends in order, so a retried log comes before its delete.
+const sportDelete = z.object({ op: z.literal("sport.delete"), id: z.uuid() });
+
 // Grams fit food_log_items' numeric(5,1); kcal fits its check (1,400 kcal × L 1.4 × 10 = 19,600).
 const grams = z.number().min(0).max(9999);
 /** Bounds of a custom line's totals (typed in, or an AI estimate × servings). */
@@ -262,6 +265,7 @@ export const syncOpSchema = z.discriminatedUnion("op", [
   sessionFinish,
   sessionAbandon,
   sportLogShape,
+  sportDelete,
   foodLog,
   foodDelete,
   setEdit,
@@ -277,6 +281,25 @@ export type SyncResult = {
   duplicates: number;
   rejected: Array<{ id: string; op: string; error: "invalid" | "forbidden" | "unknown_session" }>;
 };
+
+/** GET /api/sports: one logged sport, for the list that can take it back. */
+export type SportEntry = {
+  id: string;
+  kind: Extract<SyncOp, { op: "sport.log" }>["kind"];
+  startedAt: string;
+  durationMin: number;
+};
+
+/** Whether a sport of `durationMin` from `startedAt` (ms) shares any time with a logged one. */
+export const sportOverlaps = (
+  logged: readonly Pick<SportEntry, "startedAt" | "durationMin">[],
+  startedAt: number,
+  durationMin: number,
+): boolean =>
+  logged.some((s) => {
+    const from = Date.parse(s.startedAt);
+    return from < startedAt + durationMin * 60_000 && startedAt < from + s.durationMin * 60_000;
+  });
 
 /** GET /api/sessions/:id: one stored session as it is now, edits included. */
 export type SessionDetail = {

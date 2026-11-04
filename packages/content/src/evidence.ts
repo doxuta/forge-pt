@@ -1140,29 +1140,29 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Forge chưa chỉnh chỉ tiêu, vì chưa đủ số cân để biết cơ thể bạn cần bao nhiêu calo. " +
       "Forge bắt đầu chỉnh sớm nhất từ thứ Hai {readyFrom}. " +
-      "7 ngày qua Forge dùng được {last7} lần cân của bạn (không tính số khác xa trung bình mà bạn chưa xác nhận, hay ngày ốm hoặc đi xa); Forge cần ít nhất 4. " +
+      "7 ngày qua Forge dùng được {last7} lần cân của bạn (không tính số khác xa trung bình mà bạn chưa xác nhận, hay ngày khác thường); Forge cần ít nhất 4. " +
       "Forge đang có {points} lần cân để tính; cần ít nhất 8. " +
       "Các lần cân đó mới kéo dài {spanDays} ngày; Forge cần ít nhất 14 ngày.",
     detailVi:
       "Khi ăn uống ổn định, cân sau 2 tuần vẫn có thể lệch khoảng 1,2 kg, phần lớn là nước và cơ, nên Forge cần đủ số liệu mới chỉnh. " +
-      "Sau khi chỉ tiêu đổi nhiều, Forge bỏ qua 7 ngày cân đầu; nếu bạn ngừng cân, hoặc đánh dấu ốm hay đi xa, quá 7 ngày liền, Forge đếm lại từ đầu. " +
+      "Sau khi chỉ tiêu đổi nhiều, Forge bỏ qua 7 ngày cân đầu; nếu bạn ngừng cân, hoặc đánh dấu ngày khác thường, quá 7 ngày liền, Forge đếm lại từ đầu. " +
       "Khi bạn đổi mục tiêu, hoặc xác nhận một số cân khác xa thường lệ, Forge cũng làm quen lại từ đầu.",
     titleEn: "Forge is getting to know your body",
     bodyEn:
       "Forge hasn't adjusted your target yet, because it doesn't have enough weigh-ins to know how many calories your body needs. " +
       "Forge starts adjusting from Monday, {readyFrom} at the earliest. " +
-      "Weigh-ins Forge could use in the last 7 days: {last7} (not counting a far-off number you haven't confirmed, or days marked sick or away); Forge needs at least 4. " +
+      "Weigh-ins Forge could use in the last 7 days: {last7} (not counting a far-off number you haven't confirmed, or off days); Forge needs at least 4. " +
       "Weigh-ins Forge can use: {points}; it needs at least 8. " +
       "Days those weigh-ins cover: {spanDays}; Forge needs at least 14.",
     detailEn:
       "Even with steady eating, your weight after 2 weeks can be off by about 1.2 kg, mostly water and muscle, so Forge needs enough data before adjusting. " +
-      "After a big target change, Forge skips the first 7 days of weigh-ins; if you stop weighing, or mark days sick or away, for over 7 days in a row, Forge starts counting again. " +
+      "After a big target change, Forge skips the first 7 days of weigh-ins; if you stop weighing, or mark off days, for over 7 days in a row, Forge starts counting again. " +
       "When you change your goal, or confirm a weigh-in far from usual, Forge also starts getting to know you again.",
     sources: [
       BHUTANI,
       forge(
-        "chờ đủ 14 ngày cân, ít nhất 4 lần cân trong 7 ngày gần nhất và 8 lần trong các tuần Forge dùng để tính; bỏ 7 ngày sau khi chỉ tiêu đổi nhiều; nghỉ cân (hoặc đánh dấu ốm, đi xa) quá 7 ngày liền, hoặc xác nhận một số cân khác xa, thì bắt đầu lại; số khác xa chưa xác nhận và ngày ốm, đi xa không được tính",
-        "wait for 14 days of weigh-ins, at least 4 in the last 7 days and 8 across the weeks Forge uses; skip 7 days after a big target change; a gap of over 7 days in a row (or days marked sick or away), or a confirmed weigh-in far off, starts it over; an unconfirmed far-off number and days marked sick or away do not count",
+        "chờ đủ 14 ngày cân, ít nhất 4 lần cân trong 7 ngày gần nhất và 8 lần trong các tuần Forge dùng để tính; bỏ 7 ngày sau khi chỉ tiêu đổi nhiều; nghỉ cân (hoặc đánh dấu ngày khác thường) quá 7 ngày liền, hoặc xác nhận một số cân khác xa, thì bắt đầu lại; số khác xa chưa xác nhận và ngày khác thường không được tính",
+        "wait for 14 days of weigh-ins, at least 4 in the last 7 days and 8 across the weeks Forge uses; skip 7 days after a big target change; a gap of over 7 days in a row (or off days marked), or a confirmed weigh-in far off, starts it over; an unconfirmed far-off number and off days do not count",
       ),
     ],
   },

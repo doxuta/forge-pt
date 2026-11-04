@@ -15,6 +15,7 @@ import {
   MoonIcon,
   ScaleIcon,
 } from "./icons.tsx";
+import { nextSessionQueryOptions } from "./NextSessionCard.tsx";
 import { hoursVi } from "./SleepSheet.tsx";
 import { KIDNEY_PROTEIN_G_PER_KG, savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
 import { todaySessionsQueryOptions } from "./TodayDone.tsx";
@@ -47,6 +48,8 @@ export type DayState = {
   /** The plan asks for a session today. */
   expected: boolean;
   sleepMinutes: number | null;
+  /** The session card offers "Tập nhẹ hơn" today (not in a break ramp, a deload or offline). */
+  easyOffered: boolean;
   /** Kidney disease: protein is a ceiling, not a goal, so nothing asks for more. */
   proteinCeiling: boolean;
   /** A food line logged today. Without one nothing is known of what was eaten (not "ate nothing"). */
@@ -67,7 +70,10 @@ export type DayState = {
  * Oura and WHOOP open their day. Never a score, never "over"; a sick day asks for nothing.
  */
 export function todayHeadline(d: DayState): string {
-  if (d.sick) return t("Hôm nay nghỉ cho khoẻ. Chỉ cần ăn đủ và ngủ sớm.");
+  if (d.sick)
+    return d.trained
+      ? t("Đã tập xong. Giờ nghỉ cho khoẻ, ăn đủ và ngủ sớm.")
+      : t("Hôm nay nghỉ cho khoẻ. Chỉ cần ăn đủ và ngủ sớm.");
   if (d.todo === 0) return t("Xong hết việc hôm nay. Ngủ đủ 7 tiếng để mai cơ thể hồi phục.");
   if (d.training) return t("Buổi tập đang dở. Vào tiếp khi bạn sẵn sàng.");
   if (d.trained) {
@@ -95,8 +101,8 @@ export function todayHeadline(d: DayState): string {
     if (m === null)
       return t("Hôm nay có buổi tập. Ghi giấc ngủ đêm qua để Forge biết bạn đủ sức chưa.");
     const hours = hoursVi(m);
-    // The same night that offers "Tập nhẹ hơn" on the session card below.
-    if (m < SHORT_SLEEP_MINUTES)
+    // Only while the session card below really offers "Tập nhẹ hơn".
+    if (m < SHORT_SLEEP_MINUTES && d.easyOffered)
       return t("Đêm qua bạn ngủ {hours}. Buổi hôm nay có bản nhẹ hơn nếu thấy mệt.", { hours });
     if (m >= SLEEP_OK_MINUTES)
       return t("Đêm qua bạn ngủ {hours}, đủ sức cho buổi tập hôm nay.", { hours });
@@ -126,6 +132,7 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
   const stats = useQuery(statsQueryOptions).data ?? savedStats();
   const food = useQuery(foodTodayQueryOptions).data;
   const sessions = useQuery(todaySessionsQueryOptions).data ?? [];
+  const easyOffered = !!useQuery({ ...nextSessionQueryOptions, enabled: false }).data?.readiness;
   if (!targets || targets.day !== localDate(new Date())) return null;
 
   const sick = targets.dayFlag === "sick";
@@ -154,7 +161,12 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
       kind: "weigh",
       label: t("Cân buổi sáng"),
       detail: targets.weighIn && !hidden ? `${numberVi(targets.weighIn.kg)} kg` : undefined,
-      state: targets.weighIn ? "done" : "todo",
+      // A marked day's weigh-in is left out, and no reminder asks for it: a number is still welcome.
+      ...(targets.weighIn
+        ? { state: "done" as const }
+        : targets.dayFlag
+          ? { state: "rest" as const, detail: t("hôm nay không cần") }
+          : { state: "todo" as const }),
     },
     {
       kind: "sleep",
@@ -165,10 +177,11 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
           : undefined,
       state: targets.sleepMinutes != null ? "done" : "todo",
     },
-    sick
-      ? { kind: "sick", label: t("Nghỉ ngơi vì ốm"), detail: t("không cần tập"), state: "rest" }
-      : trained
-        ? { kind: "train", label: t("Tập"), detail: t("đã xong"), state: "done" }
+    // A session finished before the day was marked stays done: the sick day asks for nothing more.
+    trained
+      ? { kind: "train", label: t("Tập"), detail: t("đã xong"), state: "done" }
+      : sick
+        ? { kind: "sick", label: t("Nghỉ ngơi vì ốm"), detail: t("không cần tập"), state: "rest" }
         : training
           ? { kind: "train", label: t("Tập"), detail: t("đang tập dở"), state: "todo" }
           : stats?.habit?.expectedToday
@@ -217,6 +230,7 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
     training,
     expected: stats?.habit?.expectedToday === true,
     sleepMinutes: targets.sleepMinutes,
+    easyOffered,
     proteinCeiling: kidney,
     foodLogged,
     proteinLeft:

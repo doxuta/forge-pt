@@ -147,10 +147,14 @@ export default {
     "Average {avg} / {target} kcal a day ({n}/7 days logged): {mark}.",
   "Chưa đủ ngày ghi món để biết.": "Not enough days logged to tell.",
   "Trung bình {avg} / {target} g mỗi ngày: {mark}.": "Average {avg} / {target} g a day: {mark}.",
-  "Đã tập {done} ngày, kế hoạch {planned} buổi: {mark}.":
-    "Trained on {done} of {planned} planned days: {mark}.",
-  "Đã tập {done} ngày, kế hoạch {planned} buổi. Có {n} ngày ốm hoặc đi xa nên không tính là thiếu.":
-    "Trained on {done} of {planned} planned days; {n} sick or away day isn't counted as missed.|Trained on {done} of {planned} planned days; {n} sick or away days aren't counted as missed.",
+  "Đã tập {done} buổi, kế hoạch {planned} buổi: {mark}.":
+    "Workouts: {done} done, {planned} planned: {mark}.",
+  "Đã tập {done} buổi, kế hoạch {planned} buổi. Có {n} ngày khác thường nên không tính là thiếu.":
+    "Workouts: {done} done, {planned} planned; {n} off day isn't counted as missed.|Workouts: {done} done, {planned} planned; {n} off days aren't counted as missed.",
+  "Đã tập {done} buổi. Giáo án mới bắt đầu nên chưa đủ ngày để chấm.":
+    "Workouts done: {done}. Your plan has only just started, so there aren't enough days to judge.",
+  "Chưa đủ ngày để chấm buổi tập. Nếu cân vẫn đứng yên, thứ Hai tới Forge sẽ xem lại calo.":
+    "Not enough days to judge your workouts. If your weight still doesn't move, Forge reviews your calories next Monday.",
   "Mới ghi {n}/7 đêm, cần ít nhất {min} đêm để biết.":
     "Sleep logged for {n}/7 nights; Forge needs at least {min} to tell.",
   "Trung bình {hours} mỗi đêm ({n}/7 đêm có ghi): {mark}.":
@@ -164,8 +168,8 @@ export default {
     "Average {steps} steps a day, {prev} the week before (about {kcal} kcal more burned a day).",
   "Trung bình {steps} bước mỗi ngày, tuần trước {prev} (đốt ít hơn khoảng {kcal} kcal mỗi ngày).":
     "Average {steps} steps a day, {prev} the week before (about {kcal} kcal less burned a day).",
-  "Có {n} ngày ốm hoặc đi xa: Forge không dùng số cân những ngày đó để chỉnh calo.":
-    "{n} sick or away day: Forge leaves that day's weigh-in out when adjusting calories.|{n} sick or away days: Forge leaves those days' weigh-ins out when adjusting calories.",
+  "Có {n} ngày khác thường: Forge không dùng số cân những ngày đó để chỉnh calo.":
+    "{n} off day: Forge leaves that day's weigh-in out when adjusting calories.|{n} off days: Forge leaves those days' weigh-ins out when adjusting calories.",
   "ăn thiếu calo (hoặc ghi thiếu món)": "too few calories (or meals not logged)",
   "ăn dư calo": "too many calories",
   "thiếu đạm": "too little protein",
@@ -213,8 +217,8 @@ export default {
     "Already gaining at the slowest rate and still adding fat: try “{goal}” (eat at maintenance, train as if gaining).",
   "Ăn đủ đạm mỗi ngày và giảm cân chậm lại để giữ cơ.":
     "Get enough protein every day and lose weight more slowly to keep your muscle.",
-  "Tập đủ buổi: tuần qua mới tập {done}/{planned} ngày.":
-    "Get all your workouts in: only {done}/{planned} days last week.",
+  "Tập đủ buổi: tuần qua mới tập {done}/{planned} buổi.":
+    "Get all your workouts in: only {done}/{planned} last week.",
   "Ăn đủ calo: tuần qua trung bình {avg} / {target} kcal mỗi ngày (hoặc bạn ghi thiếu món).":
     "Eat enough: last week averaged {avg} / {target} kcal a day (or some meals weren't logged).",
   "Bớt ăn dư: tuần qua trung bình {avg} / {target} kcal mỗi ngày.":

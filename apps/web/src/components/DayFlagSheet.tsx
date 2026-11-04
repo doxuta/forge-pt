@@ -80,10 +80,10 @@ export function DayFlagSheet({
         <SheetTitle onClose={onClose}>{t("Ngày khác thường")}</SheetTitle>
         {/* The full story (weigh-ins, missed workouts, the lighter return) is edu.weigh.day_flag. */}
         <p className="px-4 pt-2 t-sub text-text-2">
-          {t("Forge sẽ bỏ qua số cân của ngày này và không tính là bỏ buổi.")}
+          {t("Forge không dùng số cân của ngày này để chỉnh calo và không tính là bỏ buổi.")}
         </p>
         <LinkRow sheet className="mt-3" onClick={() => setWhy(true)}>
-          {t("Tìm hiểu thêm về ngày ốm, đi xa")}
+          {t("Tìm hiểu thêm về ngày khác thường")}
         </LinkRow>
         <Block className="space-y-3">
           <label className="flex min-h-11 items-center justify-between gap-3 t-body">

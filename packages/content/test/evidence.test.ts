@@ -267,11 +267,11 @@ it("counts the weigh-ins Forge could use, never 'you weighed 0 times' after a we
   const c = explain({ ruleId: "checkin.calibrating", params: { last7: 0 } });
   expect(c.bodyVi).not.toMatch(/bạn cân 0 lần/);
   expect(c.bodyVi).toContain("Forge dùng được 0 lần cân của bạn");
-  expect(c.bodyVi).toMatch(/chưa xác nhận.*ốm hoặc đi xa/);
+  expect(c.bodyVi).toMatch(/chưa xác nhận.*ngày khác thường/);
   expect(c.bodyEn).toContain("Weigh-ins Forge could use in the last 7 days: 0");
   // Eight days marked in a row restart the count, as a gap does.
-  expect(c.detailVi).toContain("đánh dấu ốm hay đi xa, quá 7 ngày liền");
-  expect(c.detailEn).toContain("mark days sick or away, for over 7 days in a row");
+  expect(c.detailVi).toContain("đánh dấu ngày khác thường, quá 7 ngày liền");
+  expect(c.detailEn).toContain("mark off days, for over 7 days in a row");
 });
 
 it("cites a resolvable DOI or a Forge heuristic on every Part 2 card and never says 'Tuần này'", () => {

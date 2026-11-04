@@ -97,7 +97,7 @@ export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
     };
   if (c.sessions.mark === "low")
     return {
-      text: t("Tập đủ buổi: tuần qua mới tập {done}/{planned} ngày.", {
+      text: t("Tập đủ buổi: tuần qua mới tập {done}/{planned} buổi.", {
         done: c.sessions.done,
         planned: c.sessions.planned,
       }),
@@ -143,7 +143,7 @@ export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
   if (c.checkinStatus === "few_weighins" || c.checkinStatus === "too_little_data")
     return {
       text: t(
-        "Forge cần ít nhất {n} lần cân dùng được mỗi tuần để chỉnh calo (không tính ngày ốm, đi xa hay số khác xa chưa xác nhận).",
+        "Forge cần ít nhất {n} lần cân dùng được mỗi tuần để chỉnh calo (không tính ngày khác thường hay số khác xa chưa xác nhận).",
         {
           n: CHECKIN.minLast7,
         },

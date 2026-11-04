@@ -67,7 +67,7 @@ export function holdLine(status: CheckinStatus, p: Reason["params"] = {}): strin
   if (status === "few_weighins" && typeof p.last7 === "number")
     return [
       t(
-        "Tuần qua Forge dùng được {n} lần cân của bạn (không tính ngày ốm, đi xa hay số khác xa chưa xác nhận).",
+        "Tuần qua Forge dùng được {n} lần cân của bạn (không tính ngày khác thường hay số khác xa chưa xác nhận).",
         {
           n: p.last7,
         },

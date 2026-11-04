@@ -1,4 +1,5 @@
 import type { Reason } from "./domain.ts";
+import { weekSessionTarget } from "./streak.ts";
 import { addDays, daysBetween, localMidnight, weekStartLocal } from "./time.ts";
 
 /** A state, never a count: the app must not say how many sessions were missed. */
@@ -15,11 +16,14 @@ const LOOKBACK_DAYS = 14;
 
 /**
  * A day is expected when skipping it would leave the week behind an even pace,
- * capped at the forgiving weekly target `max(1, d − 1)` (the `weekStreak` target).
+ * capped at the forgiving weekly target (the `weekStreak` target, weekSessionTarget).
  * d = 4 → thresholds 0,1,1,2,2,3,3; d = 5 → 0,1,2,2,3,4,4 (Monday is never expected).
  * The pace counts training days (two sessions on one day are one day); the cap counts done
  * sessions, as `weekStreak` does, so a week the app calls met never has an expected day.
  * A program that starts mid-week is paced from its first day, not from Monday.
+ * Days marked ill or away (`excusedDays`) ask for nothing: they lower that week's cap as they lower
+ * the streak's target, and the pace does not move on them, so the sessions of a sick stretch are
+ * never owed afterwards.
  * Whether `day` itself was trained does not matter here.
  */
 export function expectedOn(
@@ -27,13 +31,17 @@ export function expectedOn(
   trainedDays: readonly string[],
   daysPerWeek: number,
   programStart = "",
+  excusedDays: readonly string[] = [],
 ): boolean {
   const weekStart = weekStartLocal(localMidnight(day));
   const paceFrom = programStart > weekStart ? programStart : weekStart;
-  const weekday = daysBetween(paceFrom, day) + 1; // Monday (or the program's first day) = 1
+  const nextWeek = addDays(weekStart, 7);
+  const excused = [...new Set(excusedDays)].filter((e) => e >= weekStart && e < nextWeek);
+  const paused = excused.filter((e) => e >= paceFrom && e <= day).length;
+  const weekday = daysBetween(paceFrom, day) + 1 - paused; // Monday (or the program's first day) = 1
   const before = trainedDays.filter((t) => t >= weekStart && t < day);
   return (
-    before.length < Math.max(1, daysPerWeek - 1) &&
+    before.length < weekSessionTarget(daysPerWeek, excused.length) &&
     new Set(before).size < Math.floor((daysPerWeek * weekday) / 7)
   );
 }
@@ -53,7 +61,8 @@ export function habitStatus(x: {
   const trained = new Set(x.trainedDays);
   const excused = new Set(x.excusedDays ?? []);
   const start = addDays(x.since, -1);
-  const expected = (day: string) => expectedOn(day, x.trainedDays, x.daysPerWeek, start);
+  const expected = (day: string) =>
+    expectedOn(day, x.trainedDays, x.daysPerWeek, start, x.excusedDays);
   const oldest = addDays(x.today, -LOOKBACK_DAYS);
   let misses = 0;
   for (

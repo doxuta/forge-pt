@@ -12,7 +12,7 @@ import {
   setsEditableOn,
   syncOpSchema,
 } from "@forge/engine";
-import { and, desc, eq, isNull, lt, max, ne } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, max, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps } from "../app.ts";
@@ -324,12 +324,42 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
       // A sport adds kcal to its day's target: never a day ahead, nor older than an outbox keeps it.
       const startedAt = clientTime(new Date(sent), now);
       if (!startedAt) return "invalid";
+      // One body, one sport at a time: a second log of the same match would add its kcal again.
+      // ponytail: no cap on a day's minutes; without overlaps a day holds 24 h plus the last match.
+      const end = new Date(startedAt.getTime() + sport.durationMin * 60_000);
+      const [clash] = await tx
+        .select({ id: sportSessions.id })
+        .from(sportSessions)
+        .where(
+          and(
+            eq(sportSessions.userId, userId),
+            ne(sportSessions.id, sport.id),
+            lt(sportSessions.startedAt, end),
+            gt(
+              sql`${sportSessions.startedAt} + ${sportSessions.durationMin} * interval '1 minute'`,
+              startedAt,
+            ),
+          ),
+        )
+        .limit(1);
+      if (clash) return "invalid";
       const inserted = await tx
         .insert(sportSessions)
         .values({ ...sport, userId, startedAt })
         .onConflictDoNothing({ target: sportSessions.id })
         .returning({ id: sportSessions.id });
       return inserted.length ? "applied" : "duplicate";
+    }
+    case "sport.delete": {
+      const [row] = await tx
+        .select({ userId: sportSessions.userId })
+        .from(sportSessions)
+        .where(eq(sportSessions.id, op.id));
+      // Gone already: a retried delete.
+      if (!row) return "duplicate";
+      if (row.userId !== userId) return "forbidden";
+      await tx.delete(sportSessions).where(eq(sportSessions.id, op.id));
+      return "applied";
     }
     case "food.log": {
       // The schema already tied `day` to loggedAt; the server clock bounds how old a queued line

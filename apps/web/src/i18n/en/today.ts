@@ -4,6 +4,9 @@ export default {
   "Hôm nay": "Today",
 
   // Việc hôm nay (TodayChecklist): the line over the list, one key per sentence shape.
+  "Đã tập xong. Giờ nghỉ cho khoẻ, ăn đủ và ngủ sớm.":
+    "Workout done. Now rest up, eat enough and get to bed early.",
+  "hôm nay không cần": "not needed today",
   "Hôm nay nghỉ cho khoẻ. Chỉ cần ăn đủ và ngủ sớm.":
     "Rest up today. Just eat enough and get to bed early.",
   "Xong hết việc hôm nay. Ngủ đủ 7 tiếng để mai cơ thể hồi phục.":
@@ -63,7 +66,7 @@ export default {
   "Chi tiết chỉ tiêu": "Target details",
   "Chi tiết": "Details",
   "Chỉ tiêu sẽ hiện khi có mạng.": "Your targets will show once you're online.",
-  "Hôm nay bạn đánh dấu ốm hoặc đi xa.": "You marked today as a sick or away day.",
+  "Hôm nay bạn đánh dấu: {flag}.": "You marked today: {flag}.",
   "Số calo là ước lượng, đã cộng {kcal} kcal cho buổi thể thao bạn ghi.":
     "Calories are estimates. {kcal} kcal added for the sport you logged.",
   "Số calo là ước lượng.": "Calories are estimates.",

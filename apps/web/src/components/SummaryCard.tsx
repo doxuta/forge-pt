@@ -8,6 +8,7 @@ import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
+import { FLAG_WORD } from "./DayFlagSheet.tsx";
 import { KIDNEY_PROTEIN_G_PER_KG, savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
 import { Section } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
@@ -269,13 +270,13 @@ export function SummaryCard({ onDetails }: { onDetails: () => void }) {
           ) : targets?.dayFlag ? (
             // One short line; what a flagged day changes is in the library card.
             <>
-              <p>{t("Hôm nay bạn đánh dấu ốm hoặc đi xa.")}</p>
+              <p>{t("Hôm nay bạn đánh dấu: {flag}.", { flag: t(FLAG_WORD[targets.dayFlag]) })}</p>
               <button
                 type="button"
                 className="press-dim block min-h-11 text-ink"
                 onClick={() => setFlagWhy(true)}
               >
-                {t("Tìm hiểu thêm về ngày ốm, đi xa")}
+                {t("Tìm hiểu thêm về ngày khác thường")}
               </button>
             </>
           ) : sport > 0 ? (

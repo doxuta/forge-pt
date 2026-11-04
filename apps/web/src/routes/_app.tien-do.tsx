@@ -1358,16 +1358,22 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
           tone="training"
           mark={sessions.mark}
           text={
-            sessions.mark === "ok" || sessions.mark === "low"
-              ? t("Đã tập {done} ngày, kế hoạch {planned} buổi: {mark}.", {
+            sessions.mark === "unknown" && sessions.newProgram
+              ? t("Đã tập {done} buổi. Giáo án mới bắt đầu nên chưa đủ ngày để chấm.", {
                   done: sessions.done,
-                  planned: sessions.planned,
-                  mark: word(sessions.mark),
                 })
-              : t(
-                  "Đã tập {done} ngày, kế hoạch {planned} buổi. Có {n} ngày ốm hoặc đi xa nên không tính là thiếu.",
-                  { done: sessions.done, planned: sessions.planned, n: check.flaggedDays },
-                )
+              : sessions.mark === "low" ||
+                  (sessions.mark === "ok" &&
+                    (check.flaggedDays === 0 || sessions.done >= Math.max(1, sessions.planned - 1)))
+                ? t("Đã tập {done} buổi, kế hoạch {planned} buổi: {mark}.", {
+                    done: sessions.done,
+                    planned: sessions.planned,
+                    mark: word(sessions.mark),
+                  })
+                : t(
+                    "Đã tập {done} buổi, kế hoạch {planned} buổi. Có {n} ngày khác thường nên không tính là thiếu.",
+                    { done: sessions.done, planned: sessions.planned, n: check.flaggedDays },
+                  )
           }
         />
         <CheckRow
@@ -1414,7 +1420,7 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
       </ul>
       {check.flaggedDays > 0 && (
         <p className="mt-2 t-sub text-text-2">
-          {t("Có {n} ngày ốm hoặc đi xa: Forge không dùng số cân những ngày đó để chỉnh calo.", {
+          {t("Có {n} ngày khác thường: Forge không dùng số cân những ngày đó để chỉnh calo.", {
             n: check.flaggedDays,
           })}
         </p>
@@ -1429,7 +1435,13 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
             ? t("Ghi thêm {items} để Forge tìm ra lý do khi chưa tiến bộ.", {
                 items: list(unknown),
               })
-            : t("Tuần qua bạn làm đủ cả. Nếu cân vẫn đứng yên, thứ Hai tới Forge sẽ xem lại calo.")}
+            : sessions.mark === "unknown"
+              ? t(
+                  "Chưa đủ ngày để chấm buổi tập. Nếu cân vẫn đứng yên, thứ Hai tới Forge sẽ xem lại calo.",
+                )
+              : t(
+                  "Tuần qua bạn làm đủ cả. Nếu cân vẫn đứng yên, thứ Hai tới Forge sẽ xem lại calo.",
+                )}
       </p>
     </>
   );

@@ -1,7 +1,7 @@
 import type { PlannedExercise, PlannedSession, SyncOp } from "@forge/engine";
 import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { WhySheet } from "../src/components/WhySheet.tsx";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -354,4 +354,77 @@ it("puts every list in a sheet on the sheet's own card colour", async () => {
   sheet.unmount();
   const page = render(<App theme="ios">{choice}</App>);
   expect(listClass(page.baseElement)).not.toContain("bg-sheet-card");
+});
+
+describe("the sport sheet stops what the server would refuse, and takes a log back", () => {
+  const local = (d: Date) => {
+    const two = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+  };
+  const LOGGED = {
+    id: "11111111-1111-4111-8111-111111111111",
+    kind: "football",
+    // Started two hours ago, 600 minutes long (a typo for 60): it reaches eight hours ahead.
+    startedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+    durationMin: 600,
+  };
+  async function open(sports: unknown[] = []) {
+    cacheOwner();
+    const fetchMock = mockFetch({
+      "/api/sessions/next": [200, { slotKey: "upper_a", plan: UPPER_A }],
+      "/api/sports": [200, { sports }],
+    });
+    renderAt("/");
+    await openSportLog();
+    const sheet = screen.getByRole("dialog", { name: "Ghi buổi thể thao" });
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Đá bóng" }));
+    fireEvent.change(within(sheet).getByLabelText("Thời lượng (phút)"), {
+      target: { value: "60" },
+    });
+    fireEvent.click(effortGroup(sheet, "Nặng cỡ nào? (1–10)").getByRole("button", { name: "7" }));
+    return {
+      sheet,
+      fetchMock,
+      save: within(sheet).getByRole("button", { name: "Lưu buổi thể thao" }),
+    };
+  }
+
+  it("refuses a match that started over a week ago before saving, by its start", async () => {
+    const { sheet, save } = await open();
+    const ended = within(sheet).getByLabelText("Kết thúc lúc");
+    // Ended 6 days and 23.5 hours ago, one hour long: it started over a week ago.
+    fireEvent.change(ended, {
+      target: { value: local(new Date(Date.now() - (7 * 24 - 0.5) * 3_600_000)) },
+    });
+    expect(within(sheet).getByRole("alert")).toHaveTextContent(
+      "Đã quá một tuần nên không ghi được nữa.",
+    );
+    expect(save).toBeDisabled();
+    fireEvent.change(ended, { target: { value: local(new Date(Date.now() - 6 * 86_400_000)) } });
+    expect(within(sheet).queryByRole("alert")).toBeNull();
+    expect(save).toBeEnabled();
+    expect(await outboxOps("sport.log")).toEqual([]);
+  });
+
+  it("refuses the same hours twice, and clears once the first is deleted", async () => {
+    const { sheet, save } = await open([LOGGED]);
+    expect(await within(sheet).findByText("Đá bóng, 600 phút")).toBeInTheDocument();
+    expect(within(sheet).getByRole("alert")).toHaveTextContent("Trùng giờ với buổi đã ghi");
+    expect(save).toBeDisabled();
+
+    // Deleting asks once, and can be called off.
+    fireEvent.click(within(sheet).getByRole("button", { name: "Xoá Đá bóng, 600 phút" }));
+    expect(within(sheet).getByText("Xoá Đá bóng, 600 phút?")).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Huỷ" }));
+    expect(await outboxOps("sport.delete")).toEqual([]);
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "Xoá Đá bóng, 600 phút" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Xoá buổi này" }));
+    await waitFor(async () =>
+      expect(await outboxOps("sport.delete")).toEqual([{ op: "sport.delete", id: LOGGED.id }]),
+    );
+    expect(within(sheet).queryByText("Đá bóng, 600 phút")).toBeNull();
+    expect(within(sheet).queryByRole("alert")).toBeNull();
+    expect(save).toBeEnabled();
+  });
 });
