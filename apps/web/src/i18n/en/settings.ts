@@ -55,8 +55,8 @@ export default {
   "Nhập năm sinh từ {min} đến {max}": "Enter a birth year from {min} to {max}",
   "Nhập số từ 100 đến 250": "Enter a number from 100 to 250",
   "Nhập số kg từ 30 đến 250, ví dụ 62,5": "Enter a weight from 30 to 250 kg, e.g. 62.5",
-  "Lưu số mới thì Forge tính lại từ số này; khi đã quen cơ thể bạn, Forge đổi calo vào sáng thứ Hai.":
-    "Save a new weight and Forge recalculates from it; once it knows your body, calories change at the Monday check-in.",
+  "Lưu số mới thì Forge tính lại từ số này; khi đã quen cơ thể bạn, Forge xem lại calo vào sáng thứ Hai.":
+    "Save a new weight and Forge recalculates from it; once it knows your body, calories are reviewed at the Monday check-in.",
   "Tìm hiểu thêm về cân nặng hiện tại": "Learn more about current weight",
 
   // Số đo cơ thể, under Hồ sơ.

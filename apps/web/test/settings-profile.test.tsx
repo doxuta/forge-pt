@@ -482,7 +482,7 @@ it("speaks English on Hồ sơ once English is picked", async () => {
     expect(hoSo.getByRole("textbox", { name: "Current weight (kg)" })).toHaveValue("70.2");
     expect(
       hoSo.getByText(
-        "Save a new weight and Forge recalculates from it; once it knows your body, calories change at the Monday check-in.",
+        "Save a new weight and Forge recalculates from it; once it knows your body, calories are reviewed at the Monday check-in.",
       ),
     ).toBeInTheDocument();
     expect(hoSo.getByRole("group", { name: "How often to measure" })).toBeInTheDocument();
