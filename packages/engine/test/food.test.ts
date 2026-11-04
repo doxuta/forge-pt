@@ -5,6 +5,7 @@ import {
   mergePicks,
   normalizeVi,
   nutrientsFor,
+  overCap,
   splitQuantity,
   toQuantity,
 } from "../src/index.ts";
@@ -176,6 +177,25 @@ describe("foodTotals", () => {
   });
 });
 
+describe("overCap", () => {
+  it("gives the amount only when snapped over the cap", () => {
+    expect([9.8, 10, 10.2, 10.3, 40].map(overCap)).toEqual([
+      {},
+      {},
+      {},
+      { asked: 10.5 },
+      { asked: 40 },
+    ]);
+    expect(splitQuantity("40 tô phở")).toEqual({
+      quantity: 10,
+      rest: "pho",
+      unit: "to",
+      asked: 40,
+    });
+    expect(splitQuantity("10 tô phở")).toEqual({ quantity: 10, rest: "pho", unit: "to" });
+  });
+});
+
 describe("mergePicks", () => {
   const p = (foodId: string, size: FoodPick["size"], quantity: number): FoodPick => ({
     foodId,
@@ -189,6 +209,12 @@ describe("mergePicks", () => {
       p("b", "M", 1),
       p("a", "L", 1),
     ]);
-    expect(mergePicks([p("a", "M", 6), p("a", "M", 6)])).toEqual([p("a", "M", 10)]);
+    expect(mergePicks([p("a", "M", 6), p("a", "M", 6)])).toEqual([
+      { ...p("a", "M", 10), asked: 12 },
+    ]);
+    expect(mergePicks([p("a", "M", 6), p("a", "M", 4)])).toEqual([p("a", "M", 10)]);
+    expect(mergePicks([{ ...p("a", "M", 10), asked: 40 }, p("a", "M", 2)])).toEqual([
+      { ...p("a", "M", 10), asked: 42 },
+    ]);
   });
 });

@@ -11,10 +11,11 @@ import {
   type SyncOp,
 } from "@forge/engine";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AI_FAILED } from "../src/components/AssistantSheet.tsx";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { setLangForTest } from "../src/lib/i18n.ts";
 import { bodiesOf, mockFetch, renderAt } from "./utils.tsx";
 
@@ -76,7 +77,7 @@ it("opens from Hôm nay, shows the card and saves a weigh-in only on Áp dụng"
   ask(sheet, "sáng nay cân 55,2");
 
   expect(await within(sheet).findByText("Cân nặng sáng nay 55,2 kg.")).toBeInTheDocument();
-  expect(within(sheet).getByText("Cân nặng 55,2 kg")).toBeInTheDocument();
+  expect(within(sheet).getByText("Cân nặng hôm nay 55,2 kg")).toBeInTheDocument();
   expect(bodiesOf(fetchMock, "POST", "/api/assistant")).toEqual([
     { messages: [{ role: "user", text: "sáng nay cân 55,2" }], lang: "vi" },
   ]);
@@ -693,4 +694,97 @@ it("does not call a sport saved over the hours of one already logged", async () 
   ).toBeInTheDocument();
   expect(within(sheet).queryByText("Đã lưu")).toBeNull();
   expect(await queued()).toEqual([]);
+});
+
+it("marks a weigh-in Forge read itself, the AI being out, and not one the AI read", async () => {
+  openToday({
+    "/api/assistant": [
+      200,
+      reply([
+        { type: "weigh_in", kg: 55.2, guessed: true },
+        { type: "weigh_in", kg: 55.3 },
+      ]),
+    ],
+  });
+  const sheet = await openChat();
+  ask(sheet, "cân 55,2");
+  await within(sheet).findByText("Cân nặng hôm nay 55,2 kg");
+  expect(
+    within(sheet).getAllByText(
+      "AI chưa đọc câu này, đây là số Forge tự đọc. Xem lại trước khi lưu.",
+    ),
+  ).toHaveLength(1);
+});
+
+it("offers lines that mean what they log: a week's average of steps, a match already played", async () => {
+  openToday({});
+  const sheet = await openChat();
+  const guide = within(sheet).getByRole("region", { name: "Cách dùng Hỏi Forge" });
+  within(guide).getByRole("button", { name: "Tuần qua trung bình 8000 bước mỗi ngày" });
+  within(guide).getByRole("button", { name: "Vừa đá bóng 90 phút" });
+  expect(within(guide).queryByText("Hôm nay đi 8000 bước")).toBeNull();
+  expect(within(guide).queryByText("Chiều nay đá bóng 90 phút")).toBeNull();
+});
+
+describe("under Ẩn số", () => {
+  const pho = foodById("pho-bo")!;
+  const n = nutrientsFor(pho, "M", 1);
+  const food: AssistantAction = {
+    type: "food",
+    text: "phở bò",
+    day: TODAY,
+    at: "07:30",
+    guessed: false,
+    lines: [
+      { foodId: pho.id, name: pho.nameVi, size: "M", quantity: 1, ...n, estimate: !pho.verified },
+    ],
+  };
+  const cards: AssistantAction[] = [
+    { type: "weigh_in", kg: 60.8 },
+    food,
+    { type: "steps", steps: 8000 },
+    { type: "measure", entries: [{ site: "waist", cm: 78 }] },
+  ];
+
+  it("shows no figure of his on a card or in a reply, and asks the server for words", async () => {
+    localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+    const { fetchMock } = openToday({
+      "/api/assistant": [
+        200,
+        reply(cards, "Cân sáng nay 60,8 kg, BMI 24,6. Bạn đang ở mức ổn. Bấm Áp dụng để lưu."),
+      ],
+    });
+    const sheet = await openChat();
+    ask(sheet, "sáng nay ăn phở");
+    expect(
+      await within(sheet).findByText("Bạn đang ở mức ổn. Bấm Áp dụng để lưu."),
+    ).toBeInTheDocument();
+    within(sheet).getByText("Cân nặng hôm nay ••• kg");
+    within(sheet).getByText(`${pho.nameVi} · M × 1 · ••• kcal · 07:30`);
+    within(sheet).getByText("Bước chân ••• mỗi ngày");
+    within(sheet).getByText(/Vòng eo ••• cm|Eo ••• cm/);
+    expect(sheet.textContent).not.toMatch(/60,8|24,6|8\.000/);
+    expect(sheet.textContent).not.toContain(`${n.kcal}`);
+    expect(bodiesOf(fetchMock, "POST", "/api/assistant")).toEqual([
+      { messages: [{ role: "user", text: "sáng nay ăn phở" }], lang: "vi", hidden: true },
+    ]);
+  });
+
+  it("says so when the whole reply was figures", async () => {
+    localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+    openToday({ "/api/assistant": [200, reply([], "BMI 24,6.")] });
+    const sheet = await openChat();
+    ask(sheet, "BMI tôi bao nhiêu?");
+    expect(
+      await within(sheet).findByText("Câu trả lời có số nên đang ẩn. Tắt Ẩn số để xem."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows them all again with Ẩn số off", async () => {
+    openToday({ "/api/assistant": [200, reply([cards[0]!], "Cân sáng nay 60,8 kg.")] });
+    const sheet = await openChat();
+    ask(sheet, "cân 60,8");
+    expect(await within(sheet).findByText("Cân sáng nay 60,8 kg.")).toBeInTheDocument();
+    within(sheet).getByText("Cân nặng hôm nay 60,8 kg");
+  });
 });

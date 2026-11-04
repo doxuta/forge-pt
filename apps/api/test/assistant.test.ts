@@ -4,7 +4,7 @@ import { users } from "@forge/db";
 import { type AssistantReply, type AssistantSession, nutrientsFor } from "@forge/engine";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AI_FAILED } from "../src/ai/assistant.ts";
+import { AI_FAILED, ASSISTANT } from "../src/ai/assistant.ts";
 import { AiUnavailableError, type ChatMessage } from "../src/ai/gateway.ts";
 import { USER_A } from "./part2-fixtures.ts";
 import { authed, setupApp } from "./utils.ts";
@@ -318,7 +318,7 @@ describe("POST /api/assistant", () => {
     const { chat, ask } = await setup();
     chat.mockRejectedValue(new AiUnavailableError("9router answered 429"));
     const weight = (await ask("sáng nay cân 55,4 kg")).body;
-    expect(weight.actions).toEqual([{ type: "weigh_in", kg: 55.4 }]);
+    expect(weight.actions).toEqual([{ type: "weigh_in", kg: 55.4, guessed: true }]);
     expect(weight.reply).toMatch(/Kiểm tra lại/);
     const food = (await ask("trưa ăn phở bò với 1 đĩa cơm cháy chà bông")).body;
     expect(food.actions).toHaveLength(1);
@@ -572,7 +572,7 @@ describe("POST /api/assistant in English", () => {
     const weight = (await ask("weighed 55.4 kg this morning", undefined, "en")).body;
     expect(weight).toEqual({
       reply: "The AI is busy, so Forge read your message itself. Check it before you tap Apply.",
-      actions: [{ type: "weigh_in", kg: 55.4 }],
+      actions: [{ type: "weigh_in", kg: 55.4, guessed: true }],
     });
     expect((await ask("cân 900", undefined, "en")).body.reply).toBe(
       "Couldn't log that: Weight must be 30–250 kg.",
@@ -599,7 +599,7 @@ describe("POST /api/assistant in English", () => {
       .mockResolvedValueOnce(
         JSON.stringify({ reply: "Tap Apply to save.", actions: [{ type: "steps", steps: 8000 }] }),
       );
-    const { body } = await ask("8000 steps today", undefined, "en");
+    const { body } = await ask("averaged 8000 steps a day last week", undefined, "en");
     expect(body).toEqual({
       reply: "Tap Apply to save.",
       actions: [{ type: "steps", steps: 8000 }],
@@ -614,5 +614,381 @@ describe("POST /api/assistant in English", () => {
     const { chat, ask } = await setup();
     expect((await ask("bonjour", undefined, "fr")).status).toBe(422);
     expect(chat).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/assistant, sentences that must not log what they seem to", () => {
+  const down = async () => {
+    const s = await setup();
+    s.chat.mockRejectedValue(new AiUnavailableError("9router answered 429"));
+    return s;
+  };
+
+  it("without AI, keeps a weight said of another day off today's weigh-in", async () => {
+    const { ask } = await down();
+    for (const text of [
+      "hôm qua tôi cân 63",
+      "hôm qua cân 63 kg",
+      "ghi cân 56 cho ngày mai",
+      "tuần trước cân 64",
+      "sáng qua cân nặng 63,2",
+      "hom qua can 63",
+    ])
+      expect((await ask(text)).body, text).toEqual({
+        reply: "Forge chỉ ghi cân nặng của hôm nay, nên số này mình chưa ghi.",
+        actions: [],
+      });
+    expect((await ask("weighed 63 kg yesterday", undefined, "en")).body).toEqual({
+      reply: "Forge only logs today's weight, so this number wasn't logged.",
+      actions: [],
+    });
+    // Today's words are today's.
+    for (const text of ["sáng nay cân 62,4", "hôm nay cân 62,4", "cân 62,4"])
+      expect((await ask(text)).body.actions, text).toEqual([
+        { type: "weigh_in", kg: 62.4, guessed: true },
+      ]);
+    // Food reads the same words as a day it can log.
+    expect((await ask("tối qua ăn 1 bát phở bò")).body.actions[0]).toMatchObject({
+      type: "food",
+      day: "2026-10-27",
+      at: "19:00",
+    });
+  });
+
+  it("without AI, reads no weigh-in from another person's weight, a price or pounds", async () => {
+    const { ask } = await down();
+    for (const text of [
+      "con tôi cân 35 kg",
+      "anh tôi cân 63",
+      "vợ tôi cân nặng 48",
+      "vợ cân 48",
+      "bé nhà mình cân 30",
+      "mua cái cân 200 nghìn",
+      "mua cái cân 200",
+      "cái cân này 200",
+      "cân 200 nghìn",
+      "cân 200k",
+      "cân 150 đồng",
+      "mai cân 56",
+    ])
+      expect((await ask(text)).body.actions, text).not.toContainEqual(
+        expect.objectContaining({ type: "weigh_in" }),
+      );
+    for (const text of [
+      "I weigh 134 lbs this morning",
+      "my weight is 134 pounds",
+      "weighed 134 lb this morning",
+      "my son weighs 35 kg",
+      "she weighs 50 kg",
+    ])
+      expect((await ask(text, undefined, "en")).body.actions, text).toEqual([]);
+    // Words like those that are his own weight still read: "mà", "còn", and "em"/"anh" for "I".
+    for (const [text, kg] of [
+      ["sao mà tôi cân 63", 63],
+      ["còn mình cân 55", 55],
+      ["em cân 52", 52],
+      ["anh cân 70", 70],
+      ["cân 63 kg", 63],
+      ["cân 63 ký", 63],
+    ] as const)
+      expect((await ask(text)).body.actions, text).toEqual([
+        { type: "weigh_in", kg, guessed: true },
+      ]);
+  });
+
+  it("says when a dish is logged at the cap, whichever way it was read", async () => {
+    const { chat, fake, ask } = await setup();
+    const reply = "Tôi sẽ ghi 40 tô phở cho hôm nay. Bấm Áp dụng để lưu.";
+    fake(answer([{ type: "food", text: "40 tô phở", day: null, at: "07:00" }], reply), {
+      items: [{ foodId: "pho-bo", size: "M", quantity: 40 }],
+      unknown: [],
+    });
+    const ai = (await ask("sáng ăn 40 tô phở")).body;
+    expect(ai.actions[0]).toMatchObject({ lines: [{ foodId: "pho-bo", quantity: 10 }] });
+    expect(ai.reply).toContain(
+      "Phần chưa ghi được: Mỗi món tối đa 10 phần: Phở bò ghi 10 thay vì 40, phần còn lại ghi thêm bằng nút +.",
+    );
+
+    // The same dish twice, each under the cap.
+    fake(answer([{ type: "food", text: "trứng", day: null, at: "07:00" }]), {
+      items: [
+        { foodId: "pho-bo", size: "M", quantity: 8 },
+        { foodId: "pho-bo", size: "M", quantity: 7.5 },
+      ],
+      unknown: [],
+    });
+    expect((await ask("8 tô phở, thêm 7,5 tô phở")).body.reply).toContain("thay vì 15,5");
+
+    // Nothing to say at the cap or under it.
+    fake(answer([{ type: "food", text: "phở", day: null, at: "07:00" }], "Bấm Áp dụng."), {
+      items: [{ foodId: "pho-bo", size: "M", quantity: 10 }],
+      unknown: [],
+    });
+    expect((await ask("10 tô phở")).body.reply).toBe("Bấm Áp dụng.");
+
+    // Without AI, and in English.
+    chat.mockReset();
+    chat.mockRejectedValue(new AiUnavailableError("down"));
+    const search = (await ask("40 tô phở bò")).body;
+    expect(search.actions[0]).toMatchObject({ lines: [{ foodId: "pho-bo", quantity: 10 }] });
+    expect(search.reply).toContain("Phở bò ghi 10 thay vì 40");
+    expect((await ask("40 tô phở bò", undefined, "en")).body.reply).toContain(
+      "Each dish is capped at 10 servings: Phở bò is logged as 10, not 40.",
+    );
+  });
+
+  it("gives the chat room for the model's real latency, and no repair it cannot finish", async () => {
+    const { env, u, chat, ask } = await setup();
+    chat.mockResolvedValue(JSON.stringify({ reply: "Ok", actions: [] }));
+    await ask("hôm nay thế nào");
+    // Measured: half the calls on this prompt take over 9 s, many over 10.
+    expect(chat.mock.calls[0]![2]?.timeoutMs).toBeGreaterThan(15_000);
+
+    // A broken first answer with too little left: straight to the fallback, not a doomed call.
+    chat.mockReset();
+    chat.mockResolvedValue("Bạn cân 55 kg");
+    const { askAssistant } = await import("../src/ai/assistant.ts");
+    const short = await askAssistant(
+      env.deps,
+      u.userId,
+      [{ role: "user", text: "hôm nay thế nào" }],
+      undefined,
+      { budgetMs: ASSISTANT.minRepairMs - 1_000 },
+    );
+    expect(short).toEqual({ reply: AI_FAILED, actions: [] });
+    expect(chat).toHaveBeenCalledTimes(1);
+  });
+
+  it("dates a match that ran past midnight by the evening it was named by", async () => {
+    const { env, fake, ask } = await setup();
+    env.clock.now = new Date("2026-11-04T09:00:00+07:00");
+    const sport = (day: string | null, endedAt: string, durationMin: number) => ({
+      type: "sport",
+      kind: "football",
+      durationMin,
+      effort: 7,
+      day,
+      endedAt,
+    });
+    const ok = (day: string, endedAt: string, durationMin: number) => ({
+      type: "sport",
+      kind: "football",
+      durationMin,
+      srpe: 7,
+      day,
+      endedAt,
+    });
+    fake(
+      answer([
+        // "tối qua ... xong lúc 0h30": over at 00:30 today, so it started yesterday at 23:00.
+        sport("2026-11-03", "00:30", 90),
+        // Two nights ago, the same.
+        sport("2026-11-02", "00:30", 90),
+        // Ended and started on the day named: an early run, not a late match.
+        sport("2026-11-03", "03:30", 30),
+        // Today's, already over.
+        sport(null, "00:30", 90),
+      ]),
+    );
+    expect((await ask("tối qua đá bóng 90 phút, xong lúc 0h30")).body.actions).toEqual([
+      ok("2026-11-04", "00:30", 90),
+      ok("2026-11-03", "00:30", 90),
+      ok("2026-11-03", "03:30", 30),
+      ok("2026-11-04", "00:30", 90),
+    ]);
+    // Said at 00:10, that end has not come yet.
+    env.clock.now = new Date("2026-11-04T00:10:00+07:00");
+    fake(answer([sport("2026-11-03", "00:30", 90)], "Ok"));
+    expect((await ask("tối qua đá bóng")).body.actions).toEqual([]);
+  });
+
+  it("reads an hour said with no day as just past, or the part of the day already begun", async () => {
+    const { env, fake, ask } = await setup();
+    const at = (hhmm: string) => {
+      env.clock.now = new Date(`2026-11-04T${hhmm}:00+07:00`);
+    };
+    const pho = { items: [{ foodId: "pho-bo", size: "M", quantity: 1 }], unknown: [] };
+    const food = (day: string | null, hour: string) => ({
+      type: "food",
+      text: "phở bò",
+      day,
+      at: hour,
+    });
+    const logged = async (day: string | null, hour: string) => {
+      fake(answer([food(day, hour)], "Ok"), pho);
+      return (await ask("…")).body;
+    };
+    // 00:30: last night's 23:30, not one still to come.
+    at("00:30");
+    expect((await logged(null, "23:30")).actions[0]).toMatchObject({
+      day: "2026-11-03",
+      at: "23:30",
+    });
+    // Breakfast before the 07:00 the rules give "sáng": now.
+    at("06:30");
+    expect((await logged(null, "07:00")).actions[0]).toMatchObject({
+      day: "2026-11-04",
+      at: "06:30",
+    });
+    at("14:30");
+    expect((await logged(null, "16:00")).actions[0]).toMatchObject({ at: "14:30" });
+    // A dinner still ahead is a plan, whatever the hour: never logged as eaten now.
+    at("14:00");
+    const plan = await logged(null, "19:00");
+    expect(plan.actions).toEqual([]);
+    expect(plan.reply).toContain("Giờ ăn 19:00 chưa tới");
+    // A clock hour he said himself is meant: a plan, even with its part of the day begun.
+    at("17:30");
+    fake(answer([food(null, "19:00")], "Ok"), pho);
+    expect((await ask("tối nay 7h ăn phở")).body.actions).toEqual([]);
+    fake(answer([food(null, "19:00")], "Ok"), pho);
+    expect((await ask("tối nay ăn phở lúc 19:00")).body.actions).toEqual([]);
+    fake(answer([food(null, "19:00")], "Ok"), pho);
+    expect((await ask("tối nay ăn 2 hộp phở")).body.actions[0]).toMatchObject({ at: "17:30" });
+    // An hour that is no meal word's, and a day named, stay refused.
+    at("08:00");
+    expect((await logged(null, "20:00")).actions).toEqual([]);
+    at("06:30");
+    expect((await logged("2026-11-04", "07:00")).actions).toEqual([]);
+    expect((await logged(null, "10:30")).actions).toEqual([]);
+
+    // A match: only the hour just past. It is not logged as over before it is.
+    at("00:30");
+    const sport = { type: "sport", kind: "football", durationMin: 60, effort: 6, day: null };
+    fake(answer([{ ...sport, endedAt: "23:00" }], "Ok"));
+    expect((await ask("…")).body.actions[0]).toMatchObject({ day: "2026-11-03", endedAt: "23:00" });
+    at("14:30");
+    fake(answer([{ ...sport, endedAt: "16:00" }], "Ok"));
+    const later = (await ask("chiều nay đá bóng 60 phút")).body;
+    expect(later.actions).toEqual([]);
+    expect(later.reply).toContain("không được ở tương lai");
+  });
+
+  it("tells the model a part of the day is an hour for a match today too, and a day's steps are no average", async () => {
+    const { chat, fake, ask } = await setup();
+    fake(answer([], "Ok"));
+    await ask("chiều nay đá bóng 90 phút");
+    const system = (chat.mock.calls[0]![1] as ChatMessage[])[0]!.content as string;
+    const sport = system.split("\n").find((l) => l.startsWith("- sport:"))!;
+    expect(sport).toContain("chỉ nói buổi thì sáng 07:00, trưa 12:00, chiều 16:00, tối 19:00");
+    expect(sport).not.toContain("ngày trước hôm nay");
+    expect(system.split("\n").find((l) => l.startsWith("- steps:"))).toContain(
+      "hỏi lại trung bình 7 ngày qua",
+    );
+  });
+});
+
+describe("POST /api/assistant, what the model is told about him", () => {
+  const CLEAR = {
+    age: 30,
+    exercisesRegularly: true,
+    knownDisease: false,
+    symptoms: false,
+    pregnantOrBreastfeeding: false,
+    insulinOrSulfonylurea: false,
+    kidneyDisease: false,
+  };
+  const systemFor = async (answers: Partial<typeof CLEAR>) => {
+    const { u, chat, fake, ask } = await setup();
+    const screening = { answers: { ...CLEAR, ...answers }, attestedClearance: false };
+    expect((await u.post("/api/screening", screening)).status).toBeLessThan(300);
+    const profile = { ...USER_A, sex: "female", weightKg: 62, heightCm: 158, waistCm: 80 };
+    expect((await u.put("/api/profile", profile)).status).toBe(200);
+    fake(answer([], "Ok"));
+    await ask("Hôm nay còn thiếu bao nhiêu đạm?");
+    return (chat.mock.calls[0]![1] as ChatMessage[])[0]!.content as string;
+  };
+
+  it("gives a protein limit from the health answers as a ceiling, never a goal to reach", async () => {
+    const system = await systemFor({ kidneyDisease: true });
+    expect(system).toMatch(/Chỉ tiêu ăn hôm nay: \d+ kcal, đạm tối đa 50 g/);
+    expect(system).toMatch(
+      /Còn lại so với chỉ tiêu: \d+ kcal, còn tối đa 50 g đạm, không cần ăn cho đủ/,
+    );
+    // Nothing of the condition itself goes to the provider.
+    expect(system).not.toMatch(/thận/);
+    const plain = await systemFor({});
+    expect(plain).not.toMatch(/đạm tối đa \d|còn tối đa/);
+  });
+
+  it("gives a held target as held, with no rate of loss", async () => {
+    const system = await systemFor({ pregnantOrBreastfeeding: true });
+    expect(system).toContain("Forge giữ calo ở mức giữ cân, chưa cắt calo.");
+    expect(system).toContain("mục tiêu giảm mỡ, đang giữ ở mức ăn đủ giữ cân;");
+    expect(system).not.toMatch(/cân nặng mỗi tuần/);
+    expect(system).not.toMatch(/mang thai|cho con bú/);
+    const plain = await systemFor({});
+    expect(plain).toMatch(/mục tiêu giảm mỡ khoảng [\d,]+% cân nặng mỗi tuần/);
+    expect(plain).not.toContain("chưa cắt calo");
+  });
+
+  it("says today's session is done, and the next one is not today's", async () => {
+    const { env, u, chat, fake, ask } = await setup();
+    await u.put("/api/profile", USER_A);
+    await u.put("/api/equipment", { equipmentIds: EQUIPMENT.map((q) => q.id) });
+    expect((await u.post("/api/program", {})).status).toBeLessThan(300);
+    const system = async () => {
+      chat.mockClear();
+      fake(answer([], "Ok"));
+      await ask("Buổi tập hôm nay có gì?");
+      return (chat.mock.calls[0]![1] as ChatMessage[])[0]!.content as string;
+    };
+    expect(await system()).toMatch(/Buổi tập tới: /);
+    expect(await system()).not.toContain("Buổi đã tập hôm nay");
+
+    type Next = {
+      slotKey: string;
+      plan: { templateKey: string; nameVi: string };
+    };
+    const next = (await (await u.get("/api/sessions/next")).json()) as Next;
+    const id = crypto.randomUUID();
+    env.clock.now = new Date("2026-10-28T02:00:00.000Z");
+    const sync = await u.post("/api/sync", {
+      ops: [
+        {
+          op: "session.start",
+          id,
+          slotKey: next.slotKey,
+          templateKey: next.plan.templateKey,
+          plan: next.plan,
+          startedAt: "2026-10-28T00:00:00.000Z",
+        },
+        {
+          op: "session.finish",
+          id,
+          finishedAt: "2026-10-28T00:50:00.000Z",
+          srpe: 7,
+          feeling: "ok",
+          jointPain: false,
+        },
+      ],
+    });
+    expect(((await sync.json()) as { rejected: unknown[] }).rejected).toEqual([]);
+    const after = await system();
+    expect(after).toContain(
+      `Buổi đã tập hôm nay: ${next.plan.nameVi} (đã xong lúc 07:50). Hôm nay nghỉ, không mời tập thêm buổi nữa.`,
+    );
+    expect(after).toMatch(/Buổi tập sau, không phải hôm nay: /);
+    expect(after).not.toMatch(/Buổi tập tới: /);
+
+    // The next day it is the next session again.
+    env.clock.now = new Date("2026-10-29T02:00:00.000Z");
+    const tomorrow = await system();
+    expect(tomorrow).toMatch(/Buổi tập tới: /);
+    expect(tomorrow).not.toContain("Buổi đã tập hôm nay");
+  });
+
+  it("asks for an answer in words only while Ẩn số is on", async () => {
+    const { u, chat, fake } = await setup();
+    fake(answer([], "Ok"));
+    const send = async (extra: object) => {
+      chat.mockClear();
+      const body = { messages: [{ role: "user", text: "BMI tôi bao nhiêu?" }], ...extra };
+      expect((await u.post("/api/assistant", body)).status).toBe(200);
+      return (chat.mock.calls[0]![1] as ChatMessage[])[0]!.content as string;
+    };
+    expect(await send({ hidden: true })).toContain("ẨN SỐ:");
+    expect(await send({})).not.toContain("ẨN SỐ:");
+    expect((await u.post("/api/assistant", { messages: [], hidden: "x" })).status).toBe(422);
   });
 });

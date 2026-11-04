@@ -27,8 +27,11 @@ export type FoodNutrients = { kcal: number; proteinG: number; fatG: number; carb
 /** What nutrientsFor needs from a dish: the numbers of size M, quantity 1, and the size factors. */
 export type FoodBase = FoodNutrients & { sizes: Record<FoodSize, number> };
 
-/** One dish the AI or the search picked, before the user confirms it. */
-export type FoodPick = { foodId: string; size: FoodSize; quantity: number };
+/**
+ * One dish the AI or the search picked, before the user confirms it. `asked`: the amount he said,
+ * only when it is over FOOD_QTY.max and `quantity` holds the cap, so the cap can be told to him.
+ */
+export type FoodPick = { foodId: string; size: FoodSize; quantity: number; asked?: number };
 
 /**
  * One logged line. For a store dish the server recomputes name and numbers from the store. For a
@@ -87,6 +90,12 @@ export function toQuantity(n: number): number | null {
   if (!Number.isFinite(n)) return null;
   const q = Math.round(n / FOOD_QTY.step) * FOOD_QTY.step;
   return q < FOOD_QTY.min ? null : Math.min(q, FOOD_QTY.max);
+}
+
+/** The `asked` of a pick: the amount snapped as toQuantity does, when that is over the cap. */
+export function overCap(n: number): { asked?: number } {
+  const q = Math.round(n / FOOD_QTY.step) * FOOD_QTY.step;
+  return q > FOOD_QTY.max ? { asked: q } : {};
 }
 
 // Normalized unit words. Dropped only right after an amount: "cái" (unit) and "cải" (greens) are
@@ -158,6 +167,7 @@ export function splitQuantity(text: string): {
   rest: string;
   grams?: number;
   unit?: string;
+  asked?: number;
 } {
   const all = normalizeVi(text);
   const g = GRAMS.exec(all);
@@ -191,7 +201,7 @@ export function splitQuantity(text: string): {
   }
   const rest = words.join(" ");
   if (amount === undefined) return { quantity: 1, rest, ...(grams > 0 && { grams }) };
-  return { quantity: toQuantity(amount) ?? 1, rest, ...(unit && { unit }) };
+  return { quantity: toQuantity(amount) ?? 1, rest, ...(unit && { unit }), ...overCap(amount) };
 }
 
 // The 1e-9 absorbs float noise: 0.7 × 0.5 × 450 is 157.4999… and must still round to 158.
@@ -224,14 +234,14 @@ export function foodTotals(
   };
 }
 
-/** Adds up picks of the same dish and size (first-seen order), at most FOOD_QTY.max each. */
+/** Adds up picks of the same dish and size (first-seen order), at most FOOD_QTY.max each; `asked` keeps the sum. */
 export function mergePicks(picks: readonly FoodPick[]): FoodPick[] {
   const merged = new Map<string, FoodPick>();
   for (const p of picks) {
     const key = `${p.foodId}|${p.size}`;
     const prev = merged.get(key);
-    const quantity = Math.min((prev?.quantity ?? 0) + p.quantity, FOOD_QTY.max);
-    merged.set(key, { ...p, quantity });
+    const sum = (prev?.asked ?? prev?.quantity ?? 0) + (p.asked ?? p.quantity);
+    merged.set(key, { ...p, quantity: Math.min(sum, FOOD_QTY.max), ...overCap(sum) });
   }
   return [...merged.values()];
 }

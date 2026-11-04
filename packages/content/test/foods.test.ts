@@ -212,6 +212,17 @@ describe("searchFoods", () => {
 });
 
 describe("guessFoods", () => {
+  it("keeps the amount said when a dish is over the cap, typed or weighed", () => {
+    expect(guessFoods("40 tô phở bò")).toEqual([
+      { foodId: "pho-bo", size: "M", quantity: 10, asked: 40 },
+    ]);
+    expect(guessFoods("10 tô phở bò")).toEqual([{ foodId: "pho-bo", size: "M", quantity: 10 }]);
+    const pho = foodById("pho-bo")!;
+    expect(guessFoods(`${pho.grams * 12} g phở bò`)).toEqual([
+      { foodId: "pho-bo", size: "M", quantity: 10, asked: 12 },
+    ]);
+  });
+
   it("splits on với and kèm, and skips a part the store does not have", () => {
     expect(guessFoods("phở bò với 1 đĩa cơm cháy chà bông").map((p) => p.foodId)).toEqual([
       "pho-bo",

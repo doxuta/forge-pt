@@ -9,6 +9,7 @@ import {
   type FoodSize,
   mergePicks,
   normalizeVi,
+  overCap,
   toQuantity,
 } from "@forge/engine";
 import { eq } from "drizzle-orm";
@@ -166,7 +167,8 @@ function check(reply: string): Checked {
   const picks: FoodPick[] = [];
   for (const { foodId, size, quantity } of parsed.data.items) {
     const q = toQuantity(quantity);
-    if (foodById(foodId) && isSize(size) && q !== null) picks.push({ foodId, size, quantity: q });
+    if (foodById(foodId) && isSize(size) && q !== null)
+      picks.push({ foodId, size, quantity: q, ...overCap(quantity) });
   }
   if (picks.length === 0) {
     return { kind: "wrong", why: "không món nào dùng được (id lạ, cỡ sai hoặc số lượng 0)" };

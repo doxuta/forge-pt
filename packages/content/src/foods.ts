@@ -3,6 +3,7 @@ import {
   type FoodPick,
   mergePicks,
   normalizeVi,
+  overCap,
   splitQuantity,
   toQuantity,
 } from "@forge/engine";
@@ -120,11 +121,11 @@ export function searchFoods(q: string, limit = 8): Found {
   return search(q, limit);
 }
 
-type Found = { quantity: number; foods: Food[]; grams?: number };
+type Found = { quantity: number; foods: Food[]; grams?: number; asked?: number };
 
 /** searchFoods, with `whole` words that must be whole words of a label (see matches). */
 function search(q: string, limit = 8, whole: ReadonlySet<string> = new Set()): Found {
-  const { quantity, rest, grams, unit } = splitQuantity(q);
+  const { quantity, rest, grams, unit, asked } = splitQuantity(q);
   // "1 cuốn bánh cuốn": the unit already in the name is not put back twice.
   const kept =
     unit && !rest.split(" ").includes(unit)
@@ -134,7 +135,7 @@ function search(q: string, limit = 8, whole: ReadonlySet<string> = new Set()): F
   const top = found[0];
   return grams && top
     ? { quantity: servingsIn(top, grams), foods: found, grams }
-    : { quantity, foods: found };
+    : { quantity, foods: found, ...(asked !== undefined && { asked }) };
 }
 
 // Words around a meal that name no dish: when ("trưa nay", "lúc 12h30", "8g sáng"), who,
@@ -186,13 +187,14 @@ export function guessFoods(text: string): FoodPick[] {
   const picks: FoodPick[] = [];
   const pieces = normalizeVi(text).split(PARTS);
   for (let i = 0; i < pieces.length; i += 2) {
-    const { quantity, foods: hits, grams } = toneless(stripped(pieces[i] ?? "", FILLER));
+    const { quantity, foods: hits, grams, asked } = toneless(stripped(pieces[i] ?? "", FILLER));
     const food = (pieces[i - 1] === " them " && hits.find((f) => f.category === "them")) || hits[0];
     if (food)
       picks.push({
         foodId: food.id,
         size: "M",
         quantity: grams ? servingsIn(food, grams) : quantity,
+        ...(grams ? overCap(grams / food.grams) : asked !== undefined && { asked }),
       });
   }
   return mergePicks(picks);

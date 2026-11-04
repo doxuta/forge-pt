@@ -17,7 +17,7 @@ import { getActiveSession } from "../data/activeSession.ts";
 import { saveMeasurements } from "../data/body.ts";
 import { atTime, useFoodLog } from "../data/food.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
-import { useHiddenNumbers } from "../lib/hideNumbers.ts";
+import { shown, useHiddenNumbers, withoutNumbers } from "../lib/hideNumbers.ts";
 import { exName, lang, t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
@@ -55,8 +55,8 @@ export type ChatSession = {
 export const AI_FAILED = "Không gửi được cho AI. Thử lại, hoặc ghi bằng nút +.";
 const AI_OFF = "AI đang tắt cho tài khoản này. Bạn vẫn ghi được bằng nút +.";
 const OFFLINE = "Hỏi Forge cần mạng. Có mạng thì thử lại, hoặc ghi bằng nút +.";
-/** The server gives the whole turn 15 s, the food parse included. */
-const CHAT_TIMEOUT_MS = 20_000;
+/** The server gives the whole turn 30 s, the food parse included. */
+const CHAT_TIMEOUT_MS = 35_000;
 /** How far ahead of its clock POST /api/sync takes a meal or a match, and how far back. */
 const AHEAD_MS = 5 * 60_000;
 const WEEK_MS = 7 * 86_400_000;
@@ -132,8 +132,15 @@ function dayWord(day: string) {
 const pastDay = (day: string) => (day === localDate(new Date()) ? null : dayWord(day));
 
 /** A set's line, each case whole: "Đẩy ngực · 40 kg × 8 lần, còn dư 2". */
-function setLine(name: string, loadKg: number | null, reps: number, rir: number | null): string {
-  const vars = { name, kg: loadKg === null ? "" : numberVi(loadKg), n: reps, rir: rir ?? "" };
+function setLine(
+  name: string,
+  loadKg: number | null,
+  reps: number,
+  rir: number | null,
+  hidden: boolean,
+): string {
+  const kg = loadKg === null ? "" : shown(numberVi(loadKg), hidden);
+  const vars = { name, kg, n: reps, rir: rir ?? "" };
   if (loadKg === null)
     return rir === null ? t("{name} · {n} lần", vars) : t("{name} · {n} lần, còn dư {rir}", vars);
   return rir === null
@@ -146,18 +153,19 @@ const needsPick = (a: AssistantAction) =>
   (a.type === "sport" && a.srpe === null) ||
   (a.type === "set" && a.rir === null && a.loadKg !== null);
 
-/** The card's lines, in plain words. Dish names stay as logged. */
-function linesOf(a: AssistantAction, session: AssistantSession | null): string[] {
+/** The card's lines, in plain words. Dish names stay as logged; under Ẩn số the figures go. */
+function linesOf(a: AssistantAction, session: AssistantSession | null, hidden: boolean): string[] {
+  const n = (x: number) => shown(numberVi(x), hidden);
   switch (a.type) {
     case "weigh_in":
-      return [t("Cân nặng {kg} kg", { kg: numberVi(a.kg) })];
+      return [t("Cân nặng hôm nay {kg} kg", { kg: n(a.kg) })];
     case "food": {
       const day = pastDay(a.day);
       return a.lines.map((l) => {
         const amount = l.size
           ? `${l.size} × ${numberVi(l.quantity)}`
           : t("{n} phần (ước tính)", { n: numberVi(l.quantity) });
-        return `${l.name} · ${amount} · ${numberVi(l.kcal)} kcal · ${day ? `${day} ` : ""}${a.at}`;
+        return `${l.name} · ${amount} · ${n(l.kcal)} kcal · ${day ? `${day} ` : ""}${a.at}`;
       });
     }
     case "sleep":
@@ -169,9 +177,9 @@ function linesOf(a: AssistantAction, session: AssistantSession | null): string[]
         }),
       ];
     case "steps":
-      return [t("Bước chân {n} mỗi ngày", { n: numberVi(a.steps) })];
+      return [t("Bước chân {n} mỗi ngày", { n: n(a.steps) })];
     case "measure":
-      return [a.entries.map((e) => `${t(SITE_SHORT_VI[e.site])} ${numberVi(e.cm)} cm`).join(" · ")];
+      return [a.entries.map((e) => `${t(SITE_SHORT_VI[e.site])} ${n(e.cm)} cm`).join(" · ")];
     case "sport":
       return [
         [
@@ -193,7 +201,7 @@ function linesOf(a: AssistantAction, session: AssistantSession | null): string[]
     case "set": {
       const nameVi = session?.exercises.find((e) => e.exerciseId === a.exerciseId)?.nameVi;
       const name = exName(exerciseById(a.exerciseId), nameVi ?? a.exerciseId);
-      return [setLine(name, a.loadKg, a.reps, a.rir)];
+      return [setLine(name, a.loadKg, a.reps, a.rir, hidden)];
     }
     case "start_session":
       return [];
@@ -340,6 +348,7 @@ function ActionCard({
   onClose: () => void;
 }) {
   const navigate = useNavigate();
+  const [hidden] = useHiddenNumbers();
   const a = card.action;
   if (a.type === "start_session")
     return (
@@ -367,13 +376,18 @@ function ActionCard({
   return (
     <div className="mt-2 rounded-2xl bg-sheet-card p-3">
       <ul className="space-y-1 t-body">
-        {linesOf(a, session).map((line) => (
+        {linesOf(a, session, hidden).map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
       {a.type === "food" && a.guessed && (
         <p className="mt-1 t-sub text-text-2">
           {t("AI chưa hiểu câu này, đây là các món tìm theo chữ. Xem lại trước khi lưu.")}
+        </p>
+      )}
+      {a.type === "weigh_in" && a.guessed && (
+        <p className="mt-1 t-sub text-text-2">
+          {t("AI chưa đọc câu này, đây là số Forge tự đọc. Xem lại trước khi lưu.")}
         </p>
       )}
       {!card.saved && a.type === "sport" && a.srpe === null && (
@@ -425,9 +439,9 @@ const GUIDE: Array<{ title: string; lines: string[] }> = [
   { title: "Ghi cân nặng và số đo", lines: ["Sáng nay cân ", "Vòng eo 78, vòng ngực 92"] },
   {
     title: "Ghi giấc ngủ và bước chân",
-    lines: ["Đêm qua ngủ từ 23h đến 6h30", "Hôm nay đi 8000 bước"],
+    lines: ["Đêm qua ngủ từ 23h đến 6h30", "Tuần qua trung bình 8000 bước mỗi ngày"],
   },
-  { title: "Ghi vận động khác", lines: ["Chiều nay đá bóng 90 phút"] },
+  { title: "Ghi vận động khác", lines: ["Vừa đá bóng 90 phút"] },
   { title: "Báo ốm hay đi vắng", lines: ["Hôm nay bị sốt, nghỉ tập"] },
   {
     title: "Hỏi về hôm nay và tuần này",
@@ -444,7 +458,8 @@ const IN_SESSION = { title: "Ghi hiệp đang tập", lines: ["Đẩy ngực 40 
 /** The few lines most days need, above the field once a chat is under way; the meal by the hour. */
 function quickLines(now: Date): string[] {
   const h = now.getHours();
-  const meal = h < 10 ? "Sáng nay ăn " : h < 15 ? "Trưa nay ăn " : "Tối nay ăn ";
+  const meal =
+    h < 10 ? "Sáng nay ăn " : h < 15 ? "Trưa nay ăn " : h < 17 ? "Chiều nay ăn " : "Tối nay ăn ";
   return [meal, "Hôm nay còn thiếu bao nhiêu đạm?", "Sáng nay cân ", "Đêm qua ngủ từ "].map(
     (line) => t(line),
   );
@@ -522,6 +537,7 @@ export function AssistantSheet({
 }) {
   const { user } = useRouteContext({ from: "/_app" });
   const online = useOnline();
+  const [hidden] = useHiddenNumbers();
   const [day] = useState(() => localDate(new Date()));
   const [turns, setTurns] = useState<Turn[]>(() => readChat(user.id, day));
   // Today's earlier turns come back still; only the ones said in this sitting rise in.
@@ -619,6 +635,7 @@ export function AssistantSheet({
           ...(session && { activeSession: session.summary() }),
           // The server answers in this language.
           lang: lang(),
+          ...(hidden && { hidden: true }),
         }),
         signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
       });
@@ -705,7 +722,10 @@ export function AssistantSheet({
                   <ForgeAvatar />
                   <div className="min-w-0">
                     <p className="w-fit whitespace-pre-line rounded-2xl bg-sheet-card px-3 py-2">
-                      {turn.text}
+                      {hidden
+                        ? withoutNumbers(turn.text) ||
+                          t("Câu trả lời có số nên đang ẩn. Tắt Ẩn số để xem.")
+                        : turn.text}
                     </p>
                     {turn.cards?.map((card, c) => (
                       <ActionCard
