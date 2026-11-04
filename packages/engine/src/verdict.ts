@@ -43,7 +43,7 @@ export interface BodyVerdict {
 }
 
 /** Sites that grow with muscle (the waist and neck read fat, the wrist and ankle neither). */
-const MUSCLE_SITES: readonly Site[] = ["chest", "arm", "forearm", "thigh", "calf"];
+const MUSCLE_SITES: readonly Site[] = ["chest", "shoulder", "arm", "forearm", "thigh", "calf"];
 /** A rise of the estimated max that counts: about one rep at the same load. A Forge choice. */
 export const LIFT_UP = 0.025;
 /** A fall that counts as losing strength: the stall rules' cut drop. */

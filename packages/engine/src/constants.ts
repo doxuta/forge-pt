@@ -118,7 +118,8 @@ export const WAIST = {
  * self-taken readings), the jump from a reading of the last GIRTH_WINDOW.confirmDays that is asked
  * again before saving, and the gap between two readings that asks for a third. All [Claude] from
  * the measure research §3.3; wrist and ankle (the owner asked for them) follow the limbs, scaled to
- * their size. The waist keeps WAIST's range and jump.
+ * their size. The shoulder is the chest's class (ANSUR TEM 5.9 mm for trained measurers). The waist
+ * keeps WAIST's range and jump.
  */
 export const GIRTH = {
   chest: { minCm: 50, maxCm: 200, mdcCm: 3, confirmCm: 4, thirdCm: 1 },
@@ -130,6 +131,7 @@ export const GIRTH = {
     thirdCm: 1,
   },
   hip: { minCm: 50, maxCm: 200, mdcCm: 2.5, confirmCm: 3, thirdCm: 1 },
+  shoulder: { minCm: 60, maxCm: 200, mdcCm: 3, confirmCm: 4, thirdCm: 1 },
   arm: { minCm: 15, maxCm: 70, mdcCm: 1, confirmCm: 1.5, thirdCm: 0.5 },
   forearm: { minCm: 15, maxCm: 60, mdcCm: 1, confirmCm: 1.5, thirdCm: 0.5 },
   wrist: { minCm: 10, maxCm: 30, mdcCm: 0.5, confirmCm: 1, thirdCm: 0.5 },

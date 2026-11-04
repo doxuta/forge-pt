@@ -317,6 +317,51 @@ describe("balance (§5.5, §14.2)", () => {
     expect(ask(OWNER)?.text.vi).toMatch(/để biết tay có kém chân thật không\.$/);
   });
 
+  it("reads the shoulder against the chest in its own words, never as the arm and chest pair", () => {
+    const shoulder = (cm: number, more = {}) =>
+      analyzeBody(input({ girths: { ...OWNER_GIRTHS, shoulder: [{ day: DAY3, cm }], ...more } }));
+    const clear = find(shoulder(92), "balance.tape.shoulder");
+    expect(clear).toMatchObject({
+      tone: "watch",
+      confidence: "medium",
+      title: { vi: "Vai đang kém hơn ngực", en: "Your shoulders lag your chest" },
+      brief: { vi: "vai đang kém hơn ngực", en: "your shoulders lag your chest" },
+      evidence: [
+        { kind: "girth", site: "shoulder", cm: 92 },
+        { kind: "girth", site: "chest", cm: 82 },
+      ],
+      reason: { ruleId: "body.balance" },
+    });
+    expect(clear?.body.vi).toContain("khoảng 1,12 lần ngực");
+    expect(clear?.body.vi).toContain("khoảng 1,19 lần");
+    expect(clear?.body.vi).toContain("chưa tới 5 người");
+    expect(clear?.body.en).toContain("about 1.12 times your chest");
+    expect(clear?.body.vi).toContain("không phải một chuẩn đẹp");
+    const possible = find(shoulder(93), "balance.tape.shoulder");
+    expect(possible).toMatchObject({
+      confidence: "low",
+      title: { vi: "Có thể vai đang kém hơn ngực" },
+    });
+    expect(possible?.brief).toBeUndefined();
+    expect(possible?.body.vi).toContain("chưa tới 10 người");
+    expect(find(shoulder(94), "balance.tape.shoulder")).toBeUndefined();
+    // With the arm and chest pair live, the delts must not read as "the arms lag the chest".
+    const pair = shoulder(92, { ankle: [{ day: DAY3, cm: 21 }] });
+    expect(find(pair, "balance.tape.arm")).toBeUndefined();
+    expect(find(pair, "balance.tape.shoulder")?.title.vi).toBe("Vai đang kém hơn ngực");
+    for (const f of [clear, possible]) {
+      expect(f?.title.vi).not.toMatch(/\d/);
+      expect(JARGON_PATTERN.test(`${f?.title.vi} ${f?.body.vi} ${f?.body.en}`)).toBe(false);
+    }
+  });
+
+  it("asks for nothing and says the same with the shoulder left empty", () => {
+    const empty = analyzeBody(input({ girths: { ...OWNER_GIRTHS, shoulder: [] } }));
+    expect(empty).toEqual(OWNER);
+    expect(empty.missing.map((m) => m.id).join()).not.toMatch(/shoulder/);
+    expect(empty.findings.map((f) => f.id).join()).not.toMatch(/shoulder/);
+  });
+
   it("names a clear chest once the ankle is measured", () => {
     const a = analyzeBody(input({ girths: { ...OWNER_GIRTHS, ankle: [{ day: DAY3, cm: 21 }] } }));
     expect(find(a, "balance.tape.chest")).toMatchObject({

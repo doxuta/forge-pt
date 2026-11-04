@@ -7,6 +7,7 @@ const SITE_EN: Record<Site, string> = {
   chest: "Chest",
   waist: "Waist",
   hip: "Hips",
+  shoulder: "Shoulders",
   arm: "Upper arm",
   forearm: "Forearm",
   wrist: "Wrist",

@@ -8,6 +8,7 @@ import {
   MEASURE_LEAD,
   rangeText,
   repeatText,
+  SITE_EXAMPLE,
   SITE_HOW_VI,
   SITE_SHORT_VI,
   SITE_VI,
@@ -43,7 +44,7 @@ const READINGS: GirthReading[] = [
 const NUMBERS = /\d+[,.]\d|\b(?:78|34|93|37|38)\b/;
 
 describe("body copy", () => {
-  it("names and explains all ten sites, the right side for limbs", () => {
+  it("names and explains all eleven sites, the right side for limbs", () => {
     for (const site of SITES) {
       expect(SITE_VI[site], site).toBeTruthy();
       expect(SITE_SHORT_VI[site], site).toBeTruthy();
@@ -52,6 +53,8 @@ describe("body copy", () => {
     expect(SITE_VI.chest).toBe("Vòng 1 – ngực");
     expect(SITE_VI.waist).toBe("Vòng 2 – eo");
     expect(SITE_VI.hip).toBe("Vòng 3 – mông");
+    expect([SITE_VI.shoulder, SITE_SHORT_VI.shoulder]).toEqual(["Vòng vai", "Vai"]);
+    expect(SITE_EXAMPLE.shoulder).toBe(110);
     for (const site of ["arm", "forearm", "wrist", "thigh", "calf", "ankle"] as const)
       expect(SITE_HOW_VI[site], site).toMatch(/phải/);
   });

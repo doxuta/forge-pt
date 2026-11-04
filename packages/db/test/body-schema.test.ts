@@ -40,11 +40,12 @@ describe("body_measurements", () => {
     ]);
   });
 
-  it("takes the nine sites besides the waist, and centimetres in 10–300", async () => {
+  it("takes the ten sites besides the waist, and centimetres in 10–300", async () => {
     const { db, userId } = await seed();
     const sites: GirthSite[] = [
       "chest",
       "hip",
+      "shoulder",
       "arm",
       "forearm",
       "wrist",

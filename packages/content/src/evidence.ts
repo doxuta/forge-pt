@@ -489,8 +489,8 @@ export const INBODY_270: Source = {
   strength: "heuristic",
 };
 export const ANSUR_FORGE = forge(
-  "chênh lệch bình thường giữa các vòng và cổ chân ước tính, Forge tự tính trên số đo công khai của quân đội Mỹ (ANSUR II, 4.082 nam)",
-  "normal gaps between sites and the ankle estimate, Forge's own analysis of public US Army measurements (ANSUR II, 4,082 men)",
+  "chênh lệch bình thường giữa các vòng, vai so với ngực và cổ chân ước tính, Forge tự tính trên số đo công khai của quân đội Mỹ (ANSUR II, 4.082 nam)",
+  "normal gaps between sites, shoulders against chest and the ankle estimate, Forge's own analysis of public US Army measurements (ANSUR II, 4,082 men)",
 );
 
 export const MAEO_2023: Source = {
@@ -1657,6 +1657,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge so từng vòng với mức tối đa theo khung xương của chính bạn, rồi trừ đi chênh lệch mà hầu hết đàn ông đều có, ví dụ bắp tay thường thấp hơn cổ. " +
       "Vòng nào thấp hơn trung bình các vòng khác từ 6 điểm trở lên là đang kém rõ, từ 3 đến 6 điểm là có thể đang kém. " +
       "Cần đo ít nhất 3 trong 4 vòng: bắp tay, cổ, ngực, bắp chân; nếu mới có bắp tay và ngực thì Forge so riêng hai vòng này. " +
+      "Nếu bạn đo cả vòng vai (không bắt buộc), Forge chia vai cho ngực rồi so với 336 đàn ông săn chắc trong số đo của quân đội Mỹ: đây là phép so với số đông, không phải một chuẩn đẹp. " +
       "Trên máy InBody, cơ tay thấp hơn cơ chân từ 10 điểm trở lên cũng là dấu hiệu tay kém, nhưng chỉ dùng để xác nhận. " +
       "Số từng vùng của InBody so với cân nặng hiện tại chứ không so với mức tốt nhất, và đo buổi tối thì nước dồn xuống chân nên chân đọc cao hơn.",
     titleEn: "Which muscles lag",
@@ -1664,6 +1665,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge compares each site with the ceiling for your own frame, then removes the gaps almost every man has, such as arms usually reading lower than the neck. " +
       "A site 6 or more points below the average of the others clearly lags; 3 to 6 points means it may lag. " +
       "It needs at least 3 of 4 sites: arm, neck, chest, calf; with only arm and chest, Forge compares those two directly. " +
+      "If you also measure your shoulders (optional), Forge divides them by your chest and compares that with 336 lean men in US Army measurements: a comparison with other men, not a beauty target. " +
       "On the InBody scale, arm muscle 10 or more points below leg muscle is also a sign that the arms lag, but it only confirms. " +
       "InBody's per-part numbers compare with your current weight, not with a best level, and in the evening body water settles in the legs, so they read higher.",
     sources: [ANSUR_FORGE, INBODY_270, LING_2011, SCHOENFELD_2020_BIA],

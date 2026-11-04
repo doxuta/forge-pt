@@ -67,7 +67,7 @@ function readSite(site: Site, texts: Texts) {
 }
 
 /**
- * Cài đặt › Hồ sơ › Nhập số đo: all ten sites on one page, each with how to measure it and two
+ * Cài đặt › Hồ sơ › Nhập số đo: all eleven sites on one page, each with how to measure it and two
  * readings (a third when they disagree). Any of them can be left empty; ✓ saves the rest.
  */
 function MeasurePage() {

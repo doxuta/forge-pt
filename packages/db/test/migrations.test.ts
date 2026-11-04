@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { describe, expect, it } from "vitest";
@@ -35,6 +36,39 @@ describe("migrations", () => {
       { t: "auth_sessions", conname: "auth_sessions_pkey" },
       { t: "sessions", conname: "sessions_pkey" },
     ]);
+  });
+
+  it("keeps the measurements when the shoulder joins the site check", async () => {
+    const dir = new URL("../migrations/", import.meta.url);
+    const files = readdirSync(dir)
+      .filter((f) => f.endsWith(".sql"))
+      .sort();
+    const at = files.findIndex((f) => f.endsWith("_shoulder_girth.sql"));
+    const pg = new PGlite();
+    const run = (f: string) => pg.exec(readFileSync(new URL(f, dir), "utf8"));
+    for (const f of files.slice(0, at)) await run(f);
+    await pg.exec(
+      `insert into users (id, display_name) values ('00000000-0000-0000-0000-000000000001', 'x');
+       insert into body_measurements (user_id, day, site, cm) values
+         ('00000000-0000-0000-0000-000000000001', '2026-11-03', 'chest', 82),
+         ('00000000-0000-0000-0000-000000000001', '2026-11-03', 'ankle', 20);`,
+    );
+    const shoulder =
+      "insert into body_measurements (user_id, day, site, cm) values ('00000000-0000-0000-0000-000000000001', '2026-11-03', 'shoulder', 110)";
+    await expect(pg.exec(shoulder)).rejects.toThrow();
+    await run(files[at] as string);
+    await pg.exec(shoulder);
+    const rows = await pg.query(
+      "select site, cm::float as cm from body_measurements order by site",
+    );
+    expect(rows.rows).toEqual([
+      { site: "ankle", cm: 20 },
+      { site: "chest", cm: 82 },
+      { site: "shoulder", cm: 110 },
+    ]);
+    await expect(
+      pg.exec(shoulder.replace("'shoulder'", "'belly'").replace("2026-11-03", "2026-11-04")),
+    ).rejects.toThrow();
   });
 
   it("enforces the role and challenge kind checks", async () => {

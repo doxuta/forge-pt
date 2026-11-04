@@ -1476,6 +1476,53 @@ export function chestClearAnkle(x: {
 
 const TAPE_SITES: PotentialSite[] = ["arm", "neck", "chest", "calf"];
 
+/** The shoulder against the chest (§6.1): a comparison with other men, never a beauty target. */
+function shoulderFinding(s: LagSignal, evidence: EvidenceRef[], card: Reason): BodyFinding {
+  const clear = s.level === "clear";
+  const title = clear
+    ? lit("Vai đang kém hơn ngực", "Your shoulders lag your chest")
+    : lit("Có thể vai đang kém hơn ngực", "Your shoulders may lag your chest");
+  return {
+    id: "balance.tape.shoulder",
+    area: "balance",
+    tone: "watch",
+    confidence: s.confidence,
+    title,
+    body: fill(
+      join(
+        clear
+          ? lit(
+              "So với vòng ngực, vòng vai của bạn thấp hơn mức thường gặp ở đàn ông săn chắc.",
+              "Against your chest, your shoulder girth is lower than usual for lean men.",
+            )
+          : lit(
+              "So với vòng ngực, vòng vai của bạn có thể thấp hơn mức thường gặp ở đàn ông săn chắc.",
+              "Against your chest, your shoulder girth may be lower than usual for lean men.",
+            ),
+        clear
+          ? lit(
+              "Vai bằng khoảng {ratio} lần ngực; trong nhóm săn chắc ở số đo của quân đội Mỹ, thường gặp là khoảng {median} lần, và cứ 100 người có chưa tới 5 người thấp như vậy.",
+              "Your shoulders are about {ratio} times your chest; among lean men in US Army measurements about {median} times is typical, and fewer than 5 in 100 are this low.",
+            )
+          : lit(
+              "Vai bằng khoảng {ratio} lần ngực; trong nhóm săn chắc ở số đo của quân đội Mỹ, thường gặp là khoảng {median} lần, và cứ 100 người có chưa tới 10 người thấp như vậy.",
+              "Your shoulders are about {ratio} times your chest; among lean men in US Army measurements about {median} times is typical, and fewer than 10 in 100 are this low.",
+            ),
+        lit(
+          "Đây là phép so với số đông, không phải một chuẩn đẹp.",
+          "This compares you with other men; it isn't a beauty target.",
+        ),
+      ),
+      { ratio: num(s.value, 2), median: num(LAG.shoulderMedian, 2) },
+    ),
+    ...(clear && {
+      brief: { vi: title.vi.toLowerCase(), en: title.en.replace(/^Your /, "your ") },
+    }),
+    evidence,
+    reason: card,
+  };
+}
+
 /** One finding per tape site with a signal, and the chest that waits for an ankle (§5.5). */
 function tapeFindings(x: {
   signals: LagSignal[];
@@ -1502,6 +1549,10 @@ function tapeFindings(x: {
   for (const s of x.signals) {
     if (s.source !== "tape" || !s.site || seen.has(s.site)) continue;
     seen.add(s.site);
+    if (s.site === "shoulder") {
+      findings.push(shoulderFinding(s, [...ref("shoulder"), ...ref("chest")], card));
+      continue;
+    }
     const name = SITE_NAME[s.site as PotentialSite];
     const clear = s.level === "clear";
     let title: Text;

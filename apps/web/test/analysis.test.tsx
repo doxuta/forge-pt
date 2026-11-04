@@ -714,6 +714,29 @@ it("says Forge takes a lagging muscle in from next Monday when its data is this 
   expect(block.queryByText(/^Chưa có nhóm cơ nào/)).toBeNull();
 });
 
+it("reads a shoulder signal as the delts against the chest, and says nothing without one", async () => {
+  const measured = { ...INPUT, girths: { ...INPUT.girths, shoulder: tape(92) } };
+  open("/phan-tich", { analysis: analyzeBody(measured), focus: focusView(measured) });
+  expect(await screen.findByText("Vai đang kém hơn ngực")).toBeInTheDocument();
+  expect(screen.getByText(/khoảng 1,12 lần ngực/)).toBeInTheDocument();
+  const block = await section("Ưu tiên");
+  expect(block.getByText("Forge sắp thêm nhóm ưu tiên")).toBeInTheDocument();
+  expect(
+    block.getByText(
+      "Số đo mới cho thấy vai giữa đang kém. Forge ưu tiên từ thứ Hai 09/11; bạn cũng có thể tự chọn ngay.",
+    ),
+  ).toBeInTheDocument();
+});
+
+it("never preselects or mentions the delts for an owner with no shoulder reading", async () => {
+  open();
+  await screen.findByRole("heading", { level: 1, name: "Phân tích cơ thể" });
+  expect(screen.queryByText(/vòng vai|Vai đang|vai giữa/i)).toBeNull();
+  fireEvent.click((await section("Ưu tiên")).getByRole("button", { name: "Chọn nhóm ưu tiên" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Chọn nhóm ưu tiên" }));
+  expect(sheet.getByRole("button", { name: "Vai giữa" })).toHaveAttribute("aria-pressed", "false");
+});
+
 it("marks in the sheet what each waiting muscle needs, and muscles without an exercise", async () => {
   // Only the arm on the tape: the arms wait for more sites, not for the ankle.
   const arm = { ...INPUT, scans: [], girths: { arm: tape(31), waist: tape(73), wrist: tape(15) } };

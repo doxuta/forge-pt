@@ -55,6 +55,31 @@ describe("POST /api/measurements", () => {
     expect(progress.body.waistCm).toBe(87);
   });
 
+  it("saves and reads the shoulders, within 60–200 cm", async () => {
+    const { db, u, measure, body } = await member();
+    const before = await body();
+    expect(before.series.shoulder).toEqual([]);
+    expect(before.readings.find((r) => r.site === "shoulder")?.last).toBeNull();
+    for (const cm of [59, 201]) {
+      const res = await u.post("/api/measurements", {
+        entries: [{ site: "shoulder", readings: [cm] }],
+      });
+      expect(res.status).toBe(422);
+      expect(((await res.json()) as { message: string }).message).toBe(
+        "Nhập Vòng vai từ 60 đến 200 cm, ví dụ 110.",
+      );
+    }
+    expect(await db.select().from(bodyMeasurements)).toHaveLength(0);
+    expect(await measure([{ site: "shoulder", readings: [110, 110.6] }])).toEqual([
+      { site: "shoulder", saved: true, cm: 110.3 },
+    ]);
+    expect((await body()).series.shoulder).toEqual([{ day: "2026-11-02", cm: 110.3 }]);
+    for (const cm of [60, 200])
+      expect(await measure([{ site: "shoulder", readings: [cm], confirm: true }])).toEqual([
+        { site: "shoulder", saved: true, cm },
+      ]);
+  });
+
   it("asks for a third reading when two are too far apart, then takes the median", async () => {
     const { db, measure } = await member();
     expect(await measure([{ site: "chest", readings: [90, 91.2] }])).toEqual([

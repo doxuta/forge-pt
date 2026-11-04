@@ -53,6 +53,7 @@ const SITE_EN: Record<Site, string> = {
   chest: "Chest",
   waist: "Waist",
   hip: "Hips",
+  shoulder: "Shoulders",
   arm: "Upper arm (flexed)",
   forearm: "Forearm",
   wrist: "Wrist",
@@ -70,6 +71,8 @@ const SITE_HOW_EN: Record<Site, string> = {
   waist:
     "Wrap the tape midway between your lowest rib and your hip bone (usually just above the navel). Relax your belly, breathe out normally, then read it.",
   hip: "Stand with your feet together and wrap the tape around the widest part of your buttocks (check side-on in a mirror). Keep it level, snug but not digging in.",
+  shoulder:
+    "Stand straight, arms relaxed at your sides. Keep the tape level around the widest point of both deltoids and read it on a normal breath out. It's easiest with someone helping; alone, use a mirror to keep the tape level at the back.",
   arm: "Raise your right arm in front to shoulder height, bend the elbow to a right angle and flex hard. Wrap the tape around the widest part.",
   forearm:
     "Let your right arm hang by your side, hand open, not clenched. Wrap the tape around the widest part of the forearm, near the elbow.",
