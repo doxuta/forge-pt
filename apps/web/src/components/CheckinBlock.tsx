@@ -25,7 +25,7 @@ const HELD_TEXT: Partial<Record<CheckinStatus, string>> = {
   too_little_data: LEARNING,
   // Same words as TargetCard on Hôm nay: one state, one sentence (its English is in today.ts).
   paused_screening:
-    "Theo câu hỏi sức khỏe lúc đầu, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
+    "Theo câu trả lời sức khỏe của bạn, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
 };
 const ANSWERS: [IntakeAnswer, string][] = [
   ["less", "Ít hơn"],

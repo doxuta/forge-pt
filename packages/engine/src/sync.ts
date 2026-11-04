@@ -4,7 +4,7 @@ import { FOOD_QTY, FOOD_SIZES } from "./food.ts";
 import type { PersonalBest } from "./records.ts";
 import { addDays, daysBetween, localDate } from "./time.ts";
 
-type SessionTimes = { startedAt: Date; finishedAt?: Date | null };
+type SessionTimes = { startedAt: Date; finishedAt?: Date | null; pausedMs?: number | null };
 
 /**
  * A logged session may be changed (sets added, or reopened) on the Vietnam day it started or
@@ -28,6 +28,43 @@ export const setsEditableOn = (s: SessionTimes, at: Date): boolean =>
 
 /** Six hours: the longest one sitting, and how long one past midnight stays on Hôm nay after. */
 const LATE_FINISH_MS = 6 * 3_600_000;
+/** "Kết thúc" tapped this long after the last set: the session was left open, not trained on. */
+const IDLE_FINISH_MS = 2 * 3_600_000;
+/** Taken as the end of a session left open: its last set, plus a few minutes to wrap up. */
+const AFTER_LAST_SET_MS = 5 * 60_000;
+
+type Timed = { startedAt: Date; pausedMs?: number | null };
+
+/**
+ * When a session ended, for "Kết thúc" tapped at `at`: never before it started; over 2 hours after
+ * the last set (left open overnight, finished next morning), 5 minutes after that set; with nothing
+ * logged, at most LATE_FINISH_MS after the start. The web and the server both decide it, so the
+ * phone's copy and the stored session agree.
+ * ponytail: a reopened session (pausedMs > 0) keeps `at` (its last set may predate the reopen).
+ */
+export function finishTime(s: Timed, lastSetAt: Date | null, at: Date): Date {
+  let end = at.getTime();
+  if (!s.pausedMs) {
+    if (lastSetAt && end - lastSetAt.getTime() > IDLE_FINISH_MS)
+      end = lastSetAt.getTime() + AFTER_LAST_SET_MS;
+    else if (!lastSetAt) end = Math.min(end, s.startedAt.getTime() + LATE_FINISH_MS);
+  }
+  return new Date(Math.max(end, s.startedAt.getTime()));
+}
+
+/**
+ * Minutes a session took, start to `end`, less the time it sat finished before a reopen (a
+ * morning session reopened at night is not "736 phút"). Never negative, never over one sitting
+ * (LATE_FINISH_MS): `end` alone cannot tell a set logged into yesterday's session, or a reopen left
+ * open overnight, from training (they read "1560 phút"), and every screen's minutes come from here.
+ */
+export const sessionMinutes = (s: Timed, end: Date): number =>
+  Math.round(
+    Math.max(
+      0,
+      Math.min(end.getTime() - s.startedAt.getTime() - (s.pausedMs ?? 0), LATE_FINISH_MS),
+    ) / 60_000,
+  );
 
 /**
  * Whether a done or abandoned session shows on Hôm nay at `now`: one started today, and one started
@@ -43,7 +80,7 @@ export function showsToday(s: SessionTimes, now: Date): boolean {
     (localDate(s.startedAt) === addDays(today, -1) &&
       !!end &&
       localDate(end) === today &&
-      end.getTime() - s.startedAt.getTime() <= LATE_FINISH_MS &&
+      end.getTime() - s.startedAt.getTime() - (s.pausedMs ?? 0) <= LATE_FINISH_MS &&
       now.getTime() - end.getTime() <= LATE_FINISH_MS)
   );
 }
@@ -109,7 +146,8 @@ export const setLogShape = z.object({
   sessionId: z.uuid(),
   exerciseId: z.string().min(1),
   setIndex: z.int().min(0),
-  loadKg: z.number().gt(0).max(500).nullable(),
+  // min 0.01, not gt(0): set_logs.load_kg keeps 2 decimals, so 0.001 would be stored as 0 kg.
+  loadKg: z.number().min(0.01).max(500).nullable(),
   reps: z.int().min(0).max(100),
   rir: z.int().min(0).max(10).nullable(),
   pain: z.int().min(0).max(10).nullable(),
@@ -146,6 +184,9 @@ export const sportLogShape = z.object({
   srpe: z.int().min(1).max(10),
   outdoor: z.boolean(),
 });
+
+// Hard delete, as set.delete: the outbox sends in order, so a retried log comes before its delete.
+const sportDelete = z.object({ op: z.literal("sport.delete"), id: z.uuid() });
 
 // Grams fit food_log_items' numeric(5,1); kcal fits its check (1,400 kcal × L 1.4 × 10 = 19,600).
 const grams = z.number().min(0).max(9999);
@@ -232,6 +273,7 @@ export const syncOpSchema = z.discriminatedUnion("op", [
   sessionFinish,
   sessionAbandon,
   sportLogShape,
+  sportDelete,
   foodLog,
   foodDelete,
   setEdit,
@@ -248,6 +290,25 @@ export type SyncResult = {
   rejected: Array<{ id: string; op: string; error: "invalid" | "forbidden" | "unknown_session" }>;
 };
 
+/** GET /api/sports: one logged sport, for the list that can take it back. */
+export type SportEntry = {
+  id: string;
+  kind: Extract<SyncOp, { op: "sport.log" }>["kind"];
+  startedAt: string;
+  durationMin: number;
+};
+
+/** Whether a sport of `durationMin` from `startedAt` (ms) shares any time with a logged one. */
+export const sportOverlaps = (
+  logged: readonly Pick<SportEntry, "startedAt" | "durationMin">[],
+  startedAt: number,
+  durationMin: number,
+): boolean =>
+  logged.some((s) => {
+    const from = Date.parse(s.startedAt);
+    return from < startedAt + durationMin * 60_000 && startedAt < from + s.durationMin * 60_000;
+  });
+
 /** GET /api/sessions/:id: one stored session as it is now, edits included. */
 export type SessionDetail = {
   id: string;
@@ -256,6 +317,8 @@ export type SessionDetail = {
   status: "in_progress" | "done" | "abandoned";
   startedAt: string;
   finishedAt: string | null;
+  /** Time it sat finished before a reopen, left out of its minutes (sessionMinutes). */
+  pausedMs?: number;
   plan: PlannedSession;
   /** Working sets in the order they were done; pain-only reports are left out. */
   logs: Array<SetLog & { swappedFrom: string | null }>;

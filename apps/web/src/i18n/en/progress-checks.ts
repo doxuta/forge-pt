@@ -1,7 +1,7 @@
 /** English lines for Tiến độ's verdicts, trend gaps and Tuần của bạn, keyed by the Vietnamese they replace (see lib/i18n.ts). */
 export default {
-  "Cân ít nhất {n} buổi sáng mỗi tuần để Forge chỉnh được calo.":
-    "Weigh in at least {n} mornings a week so Forge can adjust your calories.",
+  "Forge cần ít nhất {n} lần cân dùng được mỗi tuần để chỉnh calo (không tính ngày khác thường hay số khác xa chưa xác nhận).":
+    "Forge needs at least {n} usable weigh-ins a week to adjust your calories (off days and unconfirmed far-off numbers don't count).",
   "Cứ ăn đúng chỉ tiêu và cân đều mỗi sáng.":
     "Keep eating to your targets and weighing in every morning.",
   "Đang lên cân, chưa thấy sức nâng hay số đo cơ tăng.":

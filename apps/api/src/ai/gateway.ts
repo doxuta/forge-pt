@@ -41,6 +41,8 @@ export class AiTruncatedError extends AiUnavailableError {
 
 const PING_TIMEOUT_MS = 3000;
 const CHAT_TIMEOUT_MS = 60000;
+/** How long a failed chat keeps ping at "down": /models answers from 9router alone, so it stays up when the model cannot answer. */
+const CHAT_DOWN_MS = 2 * 60_000;
 
 export function createAiGateway(opts: {
   baseUrl: string;
@@ -52,6 +54,7 @@ export function createAiGateway(opts: {
   const doFetch = opts.fetch ?? fetch;
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (opts.apiKey) headers.authorization = `Bearer ${opts.apiKey}`;
+  let chatDownAt: number | null = null;
 
   return {
     async ping() {
@@ -60,7 +63,9 @@ export function createAiGateway(opts: {
           headers,
           signal: AbortSignal.timeout(opts.timeoutMs ?? PING_TIMEOUT_MS),
         });
-        return res.ok ? "up" : "down";
+        if (!res.ok) return "down";
+        // A spare chat call per /health would spend model quota; the last real one says enough.
+        return chatDownAt !== null && Date.now() - chatDownAt < CHAT_DOWN_MS ? "down" : "up";
       } catch {
         return "down";
       }
@@ -103,9 +108,15 @@ export function createAiGateway(opts: {
           signal: AbortSignal.timeout(chatOpts?.timeoutMs ?? opts.timeoutMs ?? CHAT_TIMEOUT_MS),
         });
       } catch (cause) {
+        // Out of time is our own deadline on a slow model, not an AI that is down.
+        if (!(cause instanceof Error && cause.name === "TimeoutError")) chatDownAt = Date.now();
         throw new AiUnavailableError("9router unreachable", { cause });
       }
-      if (!res.ok) throw new AiUnavailableError(`9router answered ${res.status}`);
+      if (!res.ok) {
+        chatDownAt = Date.now();
+        throw new AiUnavailableError(`9router answered ${res.status}`);
+      }
+      chatDownAt = null;
 
       // Router output is untrusted: anything but a string reply counts as unavailable.
       const data: unknown = await res.json().catch(() => undefined);
@@ -121,7 +132,10 @@ export function createAiGateway(opts: {
         );
       }
       const content = choice?.message?.content;
-      if (typeof content !== "string") throw new AiUnavailableError("9router returned no content");
+      if (typeof content !== "string") {
+        chatDownAt = Date.now();
+        throw new AiUnavailableError("9router returned no content");
+      }
       return content;
     },
   };

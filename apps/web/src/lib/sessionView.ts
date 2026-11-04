@@ -1,12 +1,14 @@
 import { exerciseById } from "@forge/content";
 import {
   type Exercise,
+  finishTime,
   formatNumberVi,
   isNewPain,
   type Muscle,
   type PlannedExercise,
   type PlannedSet,
   type SessionDetail,
+  sessionMinutes,
   type TemplateKey,
 } from "@forge/engine";
 import type { LoadKind } from "../components/SetRow.tsx";
@@ -66,6 +68,20 @@ export function viewOf(a: ActiveSession, item: PlannedExercise): ItemView {
 }
 
 /**
+ * What a typed load is checked against: the set's planned load, else the last one logged on this
+ * exercise in this item (`logs` without the set being edited). Never nextLoads, where a load typed
+ * for this set is kept.
+ */
+export const refKgOf = (view: ItemView, index: number, logs: ActiveSession["logs"]) =>
+  view.setAt(index).loadKg ||
+  logs.filter((l) => l.itemKey === view.item.itemKey && l.exerciseId === view.exerciseId).at(-1)
+    ?.loadKg ||
+  null;
+
+/** A load to ask about first: a missed comma ("200" for 20,0) would become the next load and a record. */
+export const isFarOff = (kg: number, ref: number) => kg >= 2 * ref || kg <= ref / 2;
+
+/**
  * Muscles to keep away from: those of earlier new pain this session, plus the exercise being
  * reported now when the pending pain counts as new (see isNewPain).
  */
@@ -116,6 +132,17 @@ export function totals(a: ActiveSession) {
 }
 
 /**
+ * When the session ends if "Kết thúc" is tapped at `at`, as the server decides it (finishTime: one
+ * left open overnight ends with its last set), and its minutes then.
+ */
+export function finishOf(a: ActiveSession, at: Date) {
+  const s = { startedAt: new Date(a.startedAt), pausedMs: a.pausedMs };
+  const last = Math.max(...a.logs.map((l) => Date.parse(l.completedAt)));
+  const end = finishTime(s, Number.isFinite(last) ? new Date(last) : null, at);
+  return { end, minutes: sessionMinutes(s, end) };
+}
+
+/**
  * A stored session as the screen's session shape. The server keeps no itemKey: each log goes to
  * the item that planned its exercise, or that it was swapped from; a log that fits none is
  * dropped from the view (it still counts on the server).
@@ -126,7 +153,9 @@ export function fromDetail(d: SessionDetail): ActiveSession {
   for (const l of d.logs) {
     const item = d.plan.exercises.find((e) => e.exerciseId === (l.swappedFrom ?? l.exerciseId));
     if (!item) continue;
+    // The item's last set decides, as on the server: back on the planned lift is no swap.
     if (l.swappedFrom !== null) swaps[item.itemKey] = l.exerciseId;
+    else delete swaps[item.itemKey];
     logs.push({ ...l, itemKey: item.itemKey });
   }
   return {
@@ -135,6 +164,7 @@ export function fromDetail(d: SessionDetail): ActiveSession {
     templateKey: d.templateKey as TemplateKey,
     plan: d.plan,
     startedAt: d.startedAt,
+    ...(d.pausedMs && { pausedMs: d.pausedMs }),
     logs,
     swaps,
     nextLoads: {},

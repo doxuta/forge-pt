@@ -15,13 +15,15 @@ export default {
   "Tự nhập món": "Add your own dish",
   "Không ghi được món. Thử lại.": "Couldn't log the food. Try again.",
   "Thêm {n} món · {kcal} kcal": "Add {n} dish · {kcal} kcal|Add {n} dishes · {kcal} kcal",
-  "AI chưa hiểu câu này. Đây là các món tìm theo chữ bạn gõ, xem lại trước khi thêm.":
+  "AI chưa đọc được câu này. Đây là các món tìm theo chữ bạn gõ, xem lại trước khi thêm.":
     "AI couldn't read this. These dishes match the words you typed; check them before adding.",
   "Không gửi được cho AI. Đây là các món tìm theo chữ bạn gõ, xem lại trước khi thêm.":
     "Couldn't reach the AI. These dishes match the words you typed; check them before adding.",
   "Không thấy món nào khớp. Thử tên khác, hoặc bấm Tự nhập món.":
     "No matching dishes. Try another name, or tap Add your own dish.",
   "Số calo của món là ước tính.": "Dish calories are estimates.",
+  "Mỗi dòng tối đa {n} phần. Ăn nhiều hơn thì thêm dòng này, rồi ghi phần còn lại thêm một lần nữa.":
+    "A line holds at most {n} servings. If you ate more, add this line, then log the rest as another one.",
   "Món lạ do AI ước tính, có thể lệch nhiều. Sửa số nếu bạn biết rõ hơn.":
     "Unfamiliar dishes are estimated by AI and can be well off. Change the numbers if you know better.",
   "Tìm hiểu thêm về số calo của món": "Learn more about food calories",
@@ -78,6 +80,8 @@ export default {
   "Xem lại số: calo là số nguyên, đạm tính bằng gam, tổng không quá {kcal} kcal và {grams} g.":
     "Check the numbers: calories as a whole number, protein in grams, at most {kcal} kcal and {grams} g in total.",
   "Giờ ăn": "Eaten at",
+  "Đạm {protein} g đã là {kcal} kcal. Kiểm tra lại calo rồi bấm lần nữa.":
+    "{protein} g of protein is already {kcal} kcal. Check the calories, then tap again.",
   "Giờ này chưa tới. Chọn giờ bạn đã ăn.": "That time hasn't come yet. Pick when you ate.",
   "Bữa hôm nay": "Today's meals",
   "Chưa ghi món nào hôm nay.": "Nothing logged today.",
@@ -134,6 +138,8 @@ export default {
   "Lưu giấc ngủ": "Save sleep",
   "Giấc ngủ đêm qua": "Last night's sleep",
   "Ghi lại lần nữa sẽ thay số cũ.": "Logging again replaces the old times.",
+  "Giờ dậy chưa tới nên Forge sẽ ghi cho đêm trước.":
+    "That wake-up time hasn't come yet, so Forge files it under the night before.",
   "Đi ngủ": "Bedtime",
   "Thức dậy": "Wake-up",
   "Ngủ {hours}.": "Slept {hours}.",
@@ -162,12 +168,21 @@ export default {
   "Nặng cỡ nào? (1–10)": "How hard was it? (1–10)",
   "Ngoài trời": "Outdoors",
   "Không lưu được buổi thể thao. Thử lại.": "Couldn't save the session. Try again.",
+  "Trùng giờ với buổi đã ghi. Xoá buổi đó hoặc đổi giờ kết thúc.":
+    "This overlaps a session you already logged. Delete that one or change the end time.",
+  "Buổi đã ghi": "Logged sessions",
+  "Nhập nhầm? Xoá buổi đó, Forge sẽ tính lại chỉ tiêu calo.":
+    "Typed it wrong? Delete it and Forge recalculates your calorie target.",
+  "{sport}, {n} phút": "{sport}, {n} min",
+  "Xoá {sport}": "Delete {sport}",
+  "Xoá {sport}?": "Delete {sport}?",
+  "Xoá buổi này": "Delete this session",
 
   // Ngày khác thường (DayFlagSheet)
   "Ngày khác thường": "Off day",
-  "Forge sẽ bỏ qua số cân của ngày này và không tính là bỏ buổi.":
-    "Forge skips this day's weigh-in and won't count it as a missed workout.",
-  "Tìm hiểu thêm về ngày ốm, đi xa": "Learn more about sick days and days away",
+  "Forge không dùng số cân của ngày này để chỉnh calo và không tính là bỏ buổi.":
+    "Forge leaves this day's weigh-in out when adjusting calories and won't count it as a missed workout.",
+  "Tìm hiểu thêm về ngày khác thường": "Learn more about off days",
   Ngày: "Day",
   "Hôm nay": "Today",
   "Hôm qua": "Yesterday",
@@ -213,9 +228,9 @@ export default {
   "Vòng eo 78, vòng ngực 92": "Waist 78, chest 92",
   "Ghi giấc ngủ và bước chân": "Log sleep and steps",
   "Đêm qua ngủ từ 23h đến 6h30": "Slept from 11 pm to 6:30 am last night",
-  "Hôm nay đi 8000 bước": "Walked 8000 steps today",
+  "Tuần qua trung bình 8000 bước mỗi ngày": "Averaged 8000 steps a day last week",
   "Ghi vận động khác": "Log other activity",
-  "Chiều nay đá bóng 90 phút": "Played football for 90 minutes this afternoon",
+  "Vừa đá bóng 90 phút": "Just played football for 90 minutes",
   "Báo ốm hay đi vắng": "Say you're sick or away",
   "Hôm nay bị sốt, nghỉ tập": "I have a fever today, skipping training",
   "Hỏi về hôm nay và tuần này": "Ask about today and this week",
@@ -226,9 +241,14 @@ export default {
   "Đẩy ngực 40 ký 8 lần": "Bench press 40 kg for 8 reps",
   "Sáng nay ăn ": "For breakfast I had ",
   "Trưa nay ăn ": "For lunch I had ",
+  "Chiều nay ăn ": "This afternoon I had ",
   "Tối nay ăn ": "For dinner I had ",
   "Đêm qua ngủ từ ": "Last night I slept from ",
-  "Cân nặng {kg} kg": "Weight {kg} kg",
+  "Cân nặng hôm nay {kg} kg": "Today's weight {kg} kg",
+  "AI chưa đọc câu này, đây là số Forge tự đọc. Xem lại trước khi lưu.":
+    "The AI didn't read this, so Forge picked out the number itself. Check it before saving.",
+  "Câu trả lời có số nên đang ẩn. Tắt Ẩn số để xem.":
+    "This answer has numbers in it, so it's hidden. Turn off Hide numbers to see it.",
   "{n} phần (ước tính)": "{n} serving (estimate)|{n} servings (estimate)",
   "Giấc ngủ {bed} – {wake} · {hours}": "Sleep {bed} – {wake} · {hours}",
   "Bước chân {n} mỗi ngày": "{n} step a day|{n} steps a day",

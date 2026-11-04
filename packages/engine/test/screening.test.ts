@@ -47,6 +47,22 @@ it("keeps minors blocked, clears a healthy regular exerciser and caps the defici
   expect(screen({ ...ok, insulinOrSulfonylurea: true }, true).limits.deficitCapMild).toBe(false);
 });
 
+it("reads insulin or a sulfonylurea as the diagnosed diabetes it means, whatever question 3 got", () => {
+  const onInsulin = { ...ok, age: 60, insulinOrSulfonylurea: true };
+  expect(screen({ ...onInsulin, exercisesRegularly: false }, false).status).toBe("see_doctor");
+  expect(screen({ ...onInsulin, exercisesRegularly: false }, true).status).toBe("clear");
+  expect(screen(onInsulin, false)).toMatchObject({
+    status: "clear",
+    limits: { moderateOnly: true, deficitCapMild: true },
+  });
+  expect(screen(onInsulin, true).limits.moderateOnly).toBe(false);
+  // Question 7 also covers "the doctor said less protein": it stays a protein limit only.
+  expect(screen({ ...ok, exercisesRegularly: false, kidneyDisease: true }, false)).toMatchObject({
+    status: "clear",
+    limits: { moderateOnly: false, noHighProtein: true },
+  });
+});
+
 it("starts a cleared non-exerciser who needed the doctor at moderate, as ACSM says", () => {
   const notRegular = { ...ok, exercisesRegularly: false };
   for (const answers of [

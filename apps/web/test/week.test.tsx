@@ -503,7 +503,7 @@ it("says when Forge is still learning the body or held by the health questions",
   });
   expect(
     await screen.findByText(
-      "Theo câu hỏi sức khỏe lúc đầu, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
+      "Theo câu trả lời sức khỏe của bạn, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
     ),
   ).toBeInTheDocument();
 });

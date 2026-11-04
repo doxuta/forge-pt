@@ -13,15 +13,19 @@ import {
   bmiShown,
   buildSession,
   ddmm,
+  FOOD_QTY,
   type FoodParse,
   formatNumberVi,
   GIRTH,
   JARGON,
   JARGON_PATTERN,
   localDate,
+  MACROS,
   normalizeVi,
   nutrientsFor,
   type RecentFood,
+  RIR_SCALE_TOP,
+  ratePctInForce,
   SITES,
   type Site,
   setLogShape,
@@ -43,6 +47,7 @@ import {
   weighInBody,
 } from "../routes/nutrition.ts";
 import { progressView, statsView } from "../routes/progress.ts";
+import { todaySessions } from "../routes/sessions.ts";
 import { loadEngineInputs } from "../training/assemble.ts";
 import { parseFood } from "./food-parse.ts";
 import { AiUnavailableError, type ChatMessage } from "./gateway.ts";
@@ -53,9 +58,14 @@ import { AiUnavailableError, type ChatMessage } from "./gateway.ts";
 // module never writes.
 export const ASSISTANT = {
   /** The whole turn, the food parse included: someone is waiting on the chat. */
-  budgetMs: 15_000,
-  /** The chat call and its one repair; the rest of the budget is the food parse's. */
-  chatMs: 10_000,
+  budgetMs: 30_000,
+  /**
+   * The chat call and its one repair; the rest of the budget is the food parse's. Sized to the
+   * model on this prompt (9router log 2026-11-04: median 9,4 s, 12 of 13 calls under 20 s).
+   */
+  chatMs: 20_000,
+  /** A repair starts only with this much left: with less it is a call sure to run out of time. */
+  minRepairMs: 6_000,
   maxRepairs: 1,
   maxTokens: 2048,
   maxActions: 8,
@@ -65,6 +75,9 @@ export const ASSISTANT = {
 export const AI_FAILED = "Không gửi được cho AI, thử lại hoặc ghi bằng nút +.";
 const NOT_UNDERSTOOD = "Mình chưa hiểu ý bạn, nói rõ hơn giúp mình nhé.";
 const WITHOUT_AI = "AI đang bận nên Forge tự đọc câu của bạn. Kiểm tra lại trước khi bấm Áp dụng.";
+const TODAY_ONLY = "Forge chỉ ghi cân nặng của hôm nay, nên số này mình chưa ghi.";
+const CAPPED =
+  "Mỗi món tối đa {max} phần: {name} ghi {max} thay vì {n}, phần còn lại ghi thêm bằng nút +.";
 /** A meal or a match on a day the outbox would refuse. */
 const DAYS_BACK = "Chỉ ghi được hôm nay hoặc tối đa 6 ngày trước.";
 
@@ -79,6 +92,9 @@ const EN: Record<string, string> = {
   [AI_FAILED]: "Couldn't reach the AI. Try again, or log it with the + button.",
   [NOT_UNDERSTOOD]: "I didn't quite get that. Could you say it another way?",
   [WITHOUT_AI]: "The AI is busy, so Forge read your message itself. Check it before you tap Apply.",
+  [TODAY_ONLY]: "Forge only logs today's weight, so this number wasn't logged.",
+  [CAPPED]:
+    "Each dish is capped at {max} servings: {name} is logged as {max}, not {n}. Add the rest with the + button.",
   "Bấm Áp dụng để lưu.": "Tap Apply to save.",
   "Mình chưa ghi được: {why}": "Couldn't log that: {why}",
   "Phần chưa ghi được: {why}": "Not logged: {why}",
@@ -162,7 +178,29 @@ const MEAL_HOURS = [
   ["toi", "19:00"],
   ["dem", "19:00"],
 ] as const;
+/**
+ * When the part of the day each of those hours stands for begins: "sáng nay ăn bánh mì" said at
+ * 06:30 is a breakfast just eaten, "tối nay ăn phở" said at 14:00 is a plan.
+ */
+const MEAL_PART_FROM: Record<string, string> = {
+  "07:00": "04:00",
+  "12:00": "10:00",
+  "16:00": "13:00",
+  "19:00": "17:00",
+};
+/**
+ * A clock hour in his sentence ("7h", "19:00", "7 giờ", "7g"), so a time still to come is what he
+ * meant. A "g" reads as splitQuantity reads it: glued to an hour, not "50g" nor "50 g" of oats.
+ */
+const SAID_HOUR = /(?<!\d)(?:\d{1,2}\s*(?:h|giờ|gio|:)|(?:[01]?\d|2[0-4])g)(?!\p{L})/iu;
+/** An hour said with no day that is still to come today means last night, this soon after it. */
+const LAST_NIGHT_MS = 6 * 3_600_000;
 const n1 = (x: number) => formatNumberVi(Math.round(x * 10) / 10);
+// The rate the targets use after the safety caps, never the one picked. 0,25 is kept whole.
+const rateNote = (rate: number) =>
+  rate === 0
+    ? ", đang giữ ở mức ăn đủ giữ cân"
+    : ` khoảng ${formatNumberVi(rate)}% cân nặng mỗi tuần`;
 const hoursVi = (minutes: number) => `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút`;
 
 const FLAG_VI = { sick: "ốm", travel: "đi xa", other: "nghỉ vì việc khác" };
@@ -196,6 +234,7 @@ const VERDICT_VI: Record<VerdictKind, string> = {
   fat_gain:
     "cân lên, vòng eo tăng khi mỡ bụng đã trên mức khỏe (eo/chiều cao từ 0,5), chưa thấy dấu hiệu cơ: lên mỡ là chính",
   gain_unknown: "cân lên, chưa thấy sức nâng hay số đo cơ tăng",
+  held: "chỉ tiêu đang giữ ở mức ăn đủ giữ cân, chưa xét hướng cân",
   not_gaining: "mục tiêu tăng cân nhưng cân chưa lên",
   fat_loss: "cân giảm, sức nâng giữ được: giảm mỡ đúng hướng",
   muscle_risk: "cân giảm nhưng có bài chính yếu đi: có thể đang mất cơ",
@@ -233,27 +272,33 @@ export async function contextOf(
   const quiet = <T>(p: Promise<T>) => p.catch(() => null);
   // Targets first: it writes this week's check-in, which the progress view reads again.
   const targets = await quiet(loadTargets(db, userId, at));
-  const [food, stats, progress, profile, engine] = await Promise.all([
+  const [food, stats, progress, profile, engine, doneToday] = await Promise.all([
     quiet(foodToday(db, userId, at)),
     quiet(statsView(db, userId, at)),
     quiet(progressView(db, userId, at)),
     quiet(db.select().from(profiles).where(eq(profiles.userId, userId))).then((r) => r?.[0]),
     session ? null : quiet(loadEngineInputs(db, userId, at)),
+    session ? null : quiet(todaySessions(db, userId, at)),
   ]);
+  // Screening limits, as Hôm nay shows them: a ceiling on protein, and no calorie cut.
+  const proteinCap = targets?.macros.proteinGPerKg === MACROS.proteinGPerKg.kidney;
+  const held = targets?.status === "paused_screening";
   const day = localDate(at);
   const out = [
     `Bây giờ: ${VN_WEEKDAY.format(at)}, ngày ${ddmm(day)}/${day.slice(0, 4)} (${day}), lúc ${VN_TIME.format(at)} giờ Việt Nam.`,
   ];
   if (profile)
     out.push(
-      `Hồ sơ: ${SEX_VI[profile.sex] ?? profile.sex}, ${Number(day.slice(0, 4)) - profile.birthYear} tuổi, cao ${n1(profile.heightCm)} cm; mục tiêu ${GOAL_VI[profile.goal] ?? profile.goal}${profile.goal === "recomp" ? "" : ` khoảng ${n1(profile.ratePctPerWeek)}% cân nặng mỗi tuần`}; ${LEVEL_VI[profile.level] ?? profile.level}; kế hoạch ${profile.daysPerWeek} buổi mỗi tuần, mỗi buổi ${profile.minutesPerSession} phút.`,
+      `Hồ sơ: ${SEX_VI[profile.sex] ?? profile.sex}, ${Number(day.slice(0, 4)) - profile.birthYear} tuổi, cao ${n1(profile.heightCm)} cm; mục tiêu ${GOAL_VI[profile.goal] ?? profile.goal}${profile.goal === "recomp" ? "" : rateNote(targets ? ratePctInForce(targets.reasons) : profile.ratePctPerWeek)}; ${LEVEL_VI[profile.level] ?? profile.level}; kế hoạch ${profile.daysPerWeek} buổi mỗi tuần, mỗi buổi ${profile.minutesPerSession} phút.`,
     );
   if (targets) {
     const m = targets.macros;
     const kcal = targets.targetKcal + targets.sportKcal;
     out.push(
-      `Chỉ tiêu ăn hôm nay: ${kcal} kcal${targets.sportKcal > 0 ? ` (đã cộng ${targets.sportKcal} kcal thể thao)` : ""}, đạm ${m.proteinG} g, béo ${m.fatG} g, tinh bột ${m.carbG} g.`,
+      `Chỉ tiêu ăn hôm nay: ${kcal} kcal${targets.sportKcal > 0 ? ` (đã cộng ${targets.sportKcal} kcal thể thao)` : ""}, đạm ${proteinCap ? "tối đa " : ""}${m.proteinG} g, béo ${m.fatG} g, tinh bột ${m.carbG} g.`,
     );
+    if (held)
+      out.push("Theo câu trả lời sức khỏe lúc đầu, Forge giữ calo ở mức giữ cân, chưa cắt calo.");
     const w = targets.weighIn;
     out.push(
       w
@@ -282,7 +327,7 @@ export async function contextOf(
               )
               .join("; ")}.`,
         `Tổng đã ăn: ${t.kcal} kcal, ${n1(t.proteinG)} g đạm, ${n1(t.fatG)} g béo, ${n1(t.carbG)} g tinh bột.`,
-        `Còn lại so với chỉ tiêu: ${kcal - t.kcal} kcal, ${n1(m.proteinG - t.proteinG)} g đạm (số âm là đã vượt).`,
+        `Còn lại so với chỉ tiêu: ${kcal - t.kcal} kcal, ${proteinCap ? `còn tối đa ${n1(m.proteinG - t.proteinG)} g đạm, không cần ăn cho đủ` : `${n1(m.proteinG - t.proteinG)} g đạm`} (số âm là đã vượt).`,
       );
     }
   }
@@ -308,7 +353,9 @@ export async function contextOf(
       c.kcal.avg === null
         ? "ăn: ghi chưa đủ ngày"
         : `ăn trung bình ${c.kcal.avg} kcal mỗi ngày (chỉ tiêu ${c.kcal.target})`,
-      c.protein.avg === null ? null : `đạm ${c.protein.avg} g (chỉ tiêu ${c.protein.target})`,
+      c.protein.avg === null
+        ? null
+        : `đạm ${c.protein.avg} g (${proteinCap ? "tối đa" : "chỉ tiêu"} ${c.protein.target})`,
       c.sessions.daysInPlan === undefined
         ? `tập ${c.sessions.done}/${c.sessions.planned} buổi`
         : `tập ${c.sessions.done} buổi trong ${c.sessions.daysInPlan} ngày đầu của kế hoạch (cần ${c.sessions.planned})`,
@@ -358,6 +405,17 @@ export async function contextOf(
     }
   } else {
     out.push("Buổi đang tập: không có.");
+    // As Hôm nay: once one is done or stopped today, it shows no "Bắt đầu" for the rest of the day.
+    const done = doneToday ?? [];
+    if (done.length > 0)
+      out.push(
+        `Buổi đã tập hôm nay: ${done
+          .map((s) => {
+            const when = s.finishedAt ? ` lúc ${VN_TIME.format(new Date(s.finishedAt))}` : "";
+            return `${s.nameVi} (${s.status === "abandoned" ? "dừng giữa chừng" : "đã xong"}${when})`;
+          })
+          .join("; ")}. Hôm nay nghỉ, không mời tập thêm buổi nữa.`,
+      );
     if (engine) {
       const plan = buildSession(engine.input);
       const items = plan.exercises.map((e) => {
@@ -367,7 +425,7 @@ export async function contextOf(
         return `${exerciseById(e.exerciseId)?.nameVi ?? e.exerciseId} ${e.sets.length} hiệp${reps}${load}`;
       });
       out.push(
-        `Buổi tập tới: ${plan.nameVi}, khoảng ${plan.estimatedMinutes} phút: ${items.join("; ")}.`,
+        `${done.length > 0 ? "Buổi tập sau, không phải hôm nay" : "Buổi tập tới"}: ${plan.nameVi}, khoảng ${plan.estimatedMinutes} phút: ${items.join("; ")}.`,
       );
       if (engine.readiness)
         out.push(
@@ -392,6 +450,7 @@ const RULES = [
   "Quy tắc:",
   "- Chỉ dùng con số người dùng đã nói. Không tự đặt ra số. Thiếu số cần thiết hoặc câu không rõ (ví dụ “40 ký” mà không nói là cân nặng hay tạ của bài nào) thì hỏi lại một câu ngắn trong reply và không tạo action đó.",
   "- Câu hỏi: trả lời thẳng vào điều được hỏi ngay câu đầu, rồi một lý do ngắn. Số về người dùng (hồ sơ, cân nặng, BMI, chỉ tiêu, đã ăn, buổi tập, sức nâng) chỉ lấy từ phần Dữ liệu bên dưới, đọc đúng số. Kiến thức chung về tập, ăn, ngủ, cân nặng thì nói theo khuyến nghị phổ biến (Bộ Y tế, WHO, các hiệp hội dinh dưỡng thể thao) và áp vào số của chính người dùng, theo mục tiêu trong Hồ sơ. Không bịa số. Câu hỏi thì actions rỗng.",
+  "- Dữ liệu ghi “đạm tối đa” hoặc “giữ calo” là giới hạn theo câu trả lời sức khỏe của người dùng: đạm tối đa là mức không nên vượt, không phải chỉ tiêu cần ăn đủ, nên không khuyên ăn thêm đạm; đang giữ calo thì không khuyên ăn ít đi để giảm cân.",
   "- Hỏi cân nặng bao nhiêu là đẹp hay hợp lý: nêu khoảng cân nặng bình thường theo chiều cao có trong Dữ liệu, nói người dùng đang ở đâu so với khoảng đó, rồi gợi ý hướng đi theo mục tiêu (ví dụ tăng chậm và tập đủ để phần lên chủ yếu là cơ). Mỗi chỉ số so với khoảng khỏe của chính nó: số còn trong khoảng thì không gọi là vấn đề, kể cả khi nó tăng.",
   "- Hỏi hôm nay có nên tập hay được nghỉ: trả lời đúng theo dòng “Hôm nay:” trong Dữ liệu, như màn Hôm nay. Không tự suy ra từ số buổi còn thiếu; nếu nghỉ cũng được thì có thể nói thêm buổi tới là gì.",
   "- Thiếu một số liệu cần cho đúng câu hỏi đó thì nói rõ thiếu gì và cách thêm (đo vòng eo: nhắn “vòng eo 78” hoặc vào Tiến độ). Không nhắc ghi những thứ không liên quan đến câu hỏi, không tự mời ghi món ăn, giấc ngủ hay nhắc buổi tập khi người dùng không hỏi.",
@@ -400,12 +459,12 @@ const RULES = [
   `- Không dùng các từ khó hiểu sau: ${JARGON.join(", ")}. Nói “hiệp” và “còn dư mấy lần”.`,
   "- Khi tạo action, reply nói ngắn gọn các việc đó và nhắc bấm Áp dụng để lưu.",
   "Các loại action (trường type):",
-  "- food: món ăn. text là phần câu nói về một bữa, giữ nguyên chữ người dùng; mỗi bữa một action. day là ngày ăn dạng YYYY-MM-DD khi người dùng nói một ngày trước hôm nay (tối qua, hôm qua là ngày hôm qua), tối đa 6 ngày trước; không nói ngày thì null (hôm nay). at là giờ ăn của ngày đó dạng HH:MM (7h là 07:00, 8h tối là 20:00). Không nói giờ thì dùng giờ hiện tại; chỉ nói buổi thì sáng 07:00, trưa 12:00, chiều 16:00, tối 19:00. Không bao giờ là giờ chưa tới.",
-  "- weigh_in: cân nặng sáng nay, kg.",
+  "- food: món ăn. text là phần câu nói về một bữa, giữ nguyên chữ người dùng; mỗi bữa một action. day là ngày ăn dạng YYYY-MM-DD khi người dùng nói một ngày trước hôm nay (tối qua, hôm qua là ngày hôm qua), tối đa 6 ngày trước; không nói ngày thì null (hôm nay). at là giờ ăn của ngày đó dạng HH:MM (7h là 07:00, 8h tối là 20:00). Không nói giờ thì dùng giờ hiện tại; chỉ nói buổi thì sáng 07:00, trưa 12:00, chiều 16:00, tối 19:00. Không bao giờ là giờ chưa tới: buổi đã bắt đầu mà giờ đó chưa tới (“sáng nay” nói lúc 06:30) thì dùng giờ hiện tại; buổi chưa bắt đầu (“tối nay” nói lúc 14:00) là chưa ăn nên không tạo action; giờ muộn hơn bây giờ nói ngay sau nửa đêm (23h30 nói lúc 00:30) thì là hôm qua.",
+  "- weigh_in: cân nặng sáng nay của chính người dùng, kg. Số của ngày khác hay của người khác thì không tạo action: Forge chỉ ghi cân nặng của họ hôm nay.",
   "- sleep: giấc ngủ đêm qua, bedTime và wakeTime dạng HH:MM 24 giờ (11h45 tối là 23:45).",
-  "- steps: số bước trung bình mỗi ngày của tuần qua, số nguyên.",
+  "- steps: số bước trung bình mỗi ngày của tuần qua, số nguyên. Chỉ nói số bước của một ngày (“hôm nay đi 8000 bước”) thì hỏi lại trung bình 7 ngày qua và không tạo action.",
   `- measure: số đo vòng bằng thước dây, entries là danh sách {site, cm}; site là một trong: ${SITE_LIST}.`,
-  "- sport: buổi thể thao. kind là football (đá bóng, đá banh), badminton (cầu lông), run (chạy bộ) hoặc other; durationMin là số phút; effort là mức nặng 1–10 nếu người dùng nói, không nói thì null; day như ở food; endedAt là giờ kết thúc của ngày đó dạng HH:MM nếu người dùng nói; ngày trước hôm nay mà chỉ nói buổi thì sáng 07:00, trưa 12:00, chiều 16:00, tối 19:00; còn lại null.",
+  "- sport: buổi thể thao. kind là football (đá bóng, đá banh), badminton (cầu lông), run (chạy bộ) hoặc other; durationMin là số phút; effort là mức nặng 1–10 nếu người dùng nói, không nói thì null; day như ở food; endedAt là giờ kết thúc của ngày đó dạng HH:MM nếu người dùng nói; chỉ nói buổi thì sáng 07:00, trưa 12:00, chiều 16:00, tối 19:00; còn lại null.",
   "- day_flag: đánh dấu ngày. kind là sick (ốm), travel (đi xa), other (nghỉ vì việc khác) hoặc null để bỏ đánh dấu; day dạng YYYY-MM-DD, hôm nay hoặc tối đa 6 ngày trước.",
   "- set: một hiệp của buổi đang tập. Chỉ khi có Buổi đang tập; exerciseId lấy đúng id trong danh sách đó. loadKg là số ký của tạ (null nếu bài không mang tạ), reps là số lần, repsLeft là số lần còn làm thêm được nếu người dùng nói (“còn 2”), không nói thì null.",
   "- start_session: khi người dùng muốn ghi hiệp mà không có buổi đang tập; reply bảo họ mở buổi tập. Không có trường nào khác.",
@@ -419,6 +478,10 @@ const IN_ENGLISH = [
   `Never use the words ${JARGON.filter((w) => /^[A-Za-z0-9]+$/.test(w)).join(", ")}; say “set” and “reps left”.`,
   "The `text` of a food action stays in the user's own words.",
 ].join("\n");
+
+/** Ẩn số is on: the chat must not read his figures out. */
+const HIDDEN_NUMBERS =
+  "ẨN SỐ: người dùng đang bật Ẩn số. Trong `reply` không đọc ra số liệu của họ (cân nặng, BMI, calo, đạm, số đo, sức nâng, số bước), kể cả khi họ hỏi đúng số đó: trả lời bằng lời, như “trong mức bình thường” hay “còn khá nhiều”, và nếu cần số thì nhắc họ tắt Ẩn số. `actions` vẫn giữ số như bình thường.";
 
 const str = { type: "string" };
 const num = { type: "number" };
@@ -541,10 +604,15 @@ function checkAction(
   now: Date,
   session: AssistantSession | undefined,
   lang: AssistantLang,
+  saidHour = false,
 ): Checked {
   const today = localDate(now);
   const future = (day: string, hhmm: string) =>
     atTime(day, hhmm).getTime() > now.getTime() + FUTURE_SLACK_MS;
+  /** An hour still to come today that was said with no day: last night's, this soon after it. */
+  const lastNight = (hhmm: string) =>
+    future(today, hhmm) &&
+    now.getTime() - atTime(addDays(today, -1), hhmm).getTime() <= LAST_NIGHT_MS;
   /** A meal's or a match's day: today unless one was named, at most 6 days back as a day mark. */
   const dayOf = (day: string | null | undefined) =>
     day == null
@@ -561,9 +629,16 @@ function checkAction(
       if (!text.success) return drop("Một bữa ăn không có tên món.");
       const day = dayOf(a.day);
       if (day === null) return drop(DAYS_BACK);
-      if (!HHMM.test(a.at) || future(day, a.at))
-        return drop("Giờ ăn {at} chưa tới hoặc sai dạng giờ.", { at: a.at });
-      return { food: { text: text.data, day, at: a.at } };
+      const notYet = () => drop("Giờ ăn {at} chưa tới hoặc sai dạng giờ.", { at: a.at });
+      if (!HHMM.test(a.at)) return notYet();
+      if (!future(day, a.at)) return { food: { text: text.data, day, at: a.at } };
+      if (a.day != null) return notYet();
+      if (lastNight(a.at)) return { food: { text: text.data, day: addDays(today, -1), at: a.at } };
+      const clock = VN_TIME.format(now);
+      const from = MEAL_PART_FROM[a.at];
+      return from && clock >= from && !saidHour
+        ? { food: { text: text.data, day, at: clock } }
+        : notYet();
     }
     case "weigh_in": {
       const r = weighInBody.safeParse({ kg: a.kg });
@@ -612,9 +687,22 @@ function checkAction(
       // at 19:00 as "tối" does, and the card shows it. 600 minutes at most, so it starts that day
       // too (a match is dated by its start; this hour, after midnight, would date it a day early).
       const endedAt = a.endedAt ?? (day === today ? null : "19:00");
-      if (endedAt !== null && (!HHMM.test(endedAt) || future(day, endedAt)))
-        return drop("Giờ kết thúc buổi thể thao không được ở tương lai.");
-      return { ok: { type: "sport", ...r.data, srpe: effort, day, endedAt } };
+      const late = () => drop("Giờ kết thúc buổi thể thao không được ở tương lai.");
+      if (endedAt === null) return { ok: { type: "sport", ...r.data, srpe: effort, day, endedAt } };
+      if (!HHMM.test(endedAt)) return late();
+      // The day it ended is the card's: a match named by its evening that ran past midnight ("tối
+      // qua ... xong lúc 0h30") ends the next day, or it would start, and be dated, a day early.
+      const startsBefore =
+        atTime(day, endedAt).getTime() - r.data.durationMin * 60_000 <
+        atTime(day, "00:00").getTime();
+      const endDay =
+        day < today && startsBefore
+          ? addDays(day, 1)
+          : a.day == null && lastNight(endedAt)
+            ? addDays(today, -1)
+            : day;
+      if (future(endDay, endedAt)) return late();
+      return { ok: { type: "sport", ...r.data, srpe: effort, day: endDay, endedAt } };
     }
     case "day_flag": {
       const r = flagBody.safeParse({ kind: a.kind, day: a.day ?? today });
@@ -629,7 +717,9 @@ function checkAction(
         return drop("Bài này không có trong buổi đang tập.");
       const load = setLogShape.shape.loadKg.safeParse(a.loadKg);
       const reps = setLogShape.shape.reps.min(1).safeParse(a.reps);
-      const rir = setLogShape.shape.rir.safeParse(a.repsLeft ?? null);
+      // "Còn 10" is the app's "5+": the set form and the card's own picker stop there.
+      const left = a.repsLeft == null ? null : Math.min(a.repsLeft, RIR_SCALE_TOP);
+      const rir = setLogShape.shape.rir.safeParse(left);
       if (!load.success || !reps.success || !rir.success)
         return drop("Số ký hoặc số lần của hiệp chưa đúng.");
       return {
@@ -680,6 +770,15 @@ function linesOf(parse: FoodParse): RecentFood[] {
   return [...store, ...guesses];
 }
 
+/** One line per dish over the cap: the card logs the cap, so the chat must say so. */
+const cappedLines = (parse: FoodParse, lang: AssistantLang): string[] =>
+  parse.items.flatMap((p) => {
+    const food = foodById(p.foodId);
+    if (!food || p.asked === undefined) return [];
+    const n = lang === "en" ? p.asked : formatNumberVi(p.asked);
+    return [say(lang, CAPPED, { max: FOOD_QTY.max, name: food.nameVi, n })];
+  });
+
 /** Rejects with AiUnavailableError after `ms`, even if the gateway ignores its own timeout. */
 function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -708,8 +807,11 @@ const repair = (lang: AssistantLang): ChatMessage => ({
   content: lang === "en" ? `${REPAIR} Write \`reply\` in English.` : REPAIR,
 });
 
-/** The number, unless a food unit follows ("cân 200g thịt" weighs out meat), then kg or a break. */
-const KG = String.raw`(\d{2,3}(?:[.,]\d{1,2})?)(?!\s*(?:g|gr|gam|grams?|kcal|cal|calo|ml)(?![\p{L}\d]))\s*(?:kg|k[ýy]|k[íi]|$|\s)`;
+/**
+ * The number, then kg or a break, unless a unit that is no body's kilograms follows: food ("cân 200g
+ * thịt" weighs out meat), money ("cân 200 nghìn" is a price), pounds (Forge is kg only).
+ */
+const KG = String.raw`(\d{2,3}(?:[.,]\d{1,2})?)(?!\s*(?:g|gr|gam|grams?|kcal|cal|calo|ml|k|ngh[iì]n|ng[aà]n|tri[eệ]u|tr|đ|đồng|dong|vn[dđ]|lbs?|pounds?)(?![\p{L}\d]))\s*(?:kg|k[ýy]|k[íi]|$|\s)`;
 /**
  * The weight in a sentence: "cân 55,4", "can nang 55.4 kg", "weighed 55.4 kg". Unaccented "can"
  * is Vietnamese typing, so only the Vietnamese chat reads it; in English it is the verb.
@@ -724,6 +826,35 @@ const WEIGHT: Record<AssistantLang, RegExp> = {
     "iu",
   ),
 };
+
+/** A word on its own: JavaScript's \b only knows unaccented letters. */
+const W0 = String.raw`(?<![\p{L}\d])`;
+const W1 = String.raw`(?![\p{L}\d])`;
+const KIN = String.raw`con(?:\s+(?:g[aá]i|trai))?|v[oợ]|ch[oồ]ng|anh|ch[iị]|em|b[eé]|m[eẹ]|b[oố]|b[aà]|m[aá]|[oô]ng|b[aá]c|ch[uú]|c[oô]|d[iì]|c[aậ]u|ch[aá]u|b[aạ]n(?:\s+(?:g[aá]i|trai))?|ng[uư][oờ]i\s+y[eê]u`;
+/**
+ * A weight in the sentence that is not his: someone close to him ("con tôi cân 35", "my son weighs
+ * 35"), a scale for sale ("mua cái cân 200"), "mai" (tomorrow, or Mai). On the typed text, marks kept
+ * or dropped by hand: "mà tôi cân 63" and "còn mình cân 55" are his own, as a bare "em cân 52" is how
+ * he says "I". ponytail: the words typed most; the AI reads the rest.
+ */
+const NOT_HIS = new RegExp(
+  [
+    String.raw`${W0}(?:${KIN})\s+(?:nh[aà]\s+)?(?:t[oô]i|m[iì]nh|tao|tui)${W1}`,
+    String.raw`${W0}(?:v[oợ]|ch[oồ]ng|con\s+(?:g[aá]i|trai))\s+c[aâ]n${W1}`,
+    String.raw`${W0}c[aá]i\s+c[aâ]n${W1}`,
+    String.raw`${W0}mua${W1}.*c[aâ]n${W1}`,
+    String.raw`${W0}mai${W1}`,
+    String.raw`${W0}my\s+(?:son|daughter|kid|child|wife|husband|mom|mum|mother|dad|father|brother|sister|friend|partner|boyfriend|girlfriend|dog|cat)${W1}`,
+    String.raw`${W0}(?:he|she)\s+weighs${W1}`,
+  ].join("|"),
+  "iu",
+);
+/**
+ * A day that is not today, on normalized words: a weigh-in has no day and saves as today's, over
+ * this morning's. ponytail: the words typed most; the AI reads the rest.
+ */
+const OTHER_DAY =
+  /\b(?:(?:hom|sang|trua|chieu|toi|dem) (?:qua|kia|truoc)|(?:ngay|sang|trua|chieu|toi) mai|ngay (?:kia|truoc)|(?:tuan|thang) (?:truoc|qua|roi)|nam (?:ngoai|truoc)|cach day|yesterday|tomorrow|last (?:night|week|month|year)|ago)\b/;
 
 /**
  * Without AI (the router down, out of quota, out of time): the plainest reading of the last
@@ -741,13 +872,16 @@ async function withoutAi(
   const note = say(lang, WITHOUT_AI);
   const kg = WEIGHT[lang].exec(text)?.[1];
   if (kg) {
+    if (OTHER_DAY.test(normalizeVi(text))) return { reply: say(lang, TODAY_ONLY), actions: [] };
+    if (NOT_HIS.test(text)) return { reply: say(lang, AI_FAILED), actions: [] };
     const c = checkAction(
       { type: "weigh_in", kg: Number(kg.replace(",", ".")) } as Raw,
       now,
       session,
       lang,
     );
-    if ("ok" in c) return { reply: note, actions: [c.ok] };
+    if ("ok" in c && c.ok.type === "weigh_in")
+      return { reply: note, actions: [{ ...c.ok, guessed: true }] };
     // A weight out of range is still a weight: never read it as a dish ("cân" ~ "canh").
     const why = "drop" in c && c.drop ? c.drop : say(lang, AI_FAILED);
     return { reply: say(lang, "Mình chưa ghi được: {why}", { why }), actions: [] };
@@ -761,8 +895,12 @@ async function withoutAi(
   const today = localDate(now);
   const yesterday = /\b(?:hom|sang|trua|chieu|toi|dem) qua\b/.test(said);
   const meal = MEAL_HOURS.find(([word]) => new RegExp(`\\b${word}\\b`).test(said))?.[1];
+  const over = cappedLines(parse, lang);
   return {
-    reply: note,
+    reply:
+      over.length > 0
+        ? `${note}\n\n${say(lang, "Phần chưa ghi được: {why}", { why: over.join(" ") })}`
+        : note,
     actions: [
       {
         type: "food",
@@ -786,7 +924,7 @@ export async function askAssistant(
   userId: string,
   turns: AssistantTurn[],
   session: AssistantSession | undefined,
-  opts: { budgetMs?: number; lang?: AssistantLang } = {},
+  opts: { budgetMs?: number; lang?: AssistantLang; hidden?: boolean } = {},
 ): Promise<AssistantReply> {
   const lang = opts.lang ?? "vi";
   const started = Date.now();
@@ -798,14 +936,14 @@ export async function askAssistant(
   let messages: ChatMessage[] = [
     {
       role: "system",
-      content: `${RULES}${lang === "en" ? `\n\n${IN_ENGLISH}` : ""}\n\nDữ liệu:\n${context}`,
+      content: `${RULES}${lang === "en" ? `\n\n${IN_ENGLISH}` : ""}${opts.hidden ? `\n\n${HIDDEN_NUMBERS}` : ""}\n\nDữ liệu:\n${context}`,
     },
     ...turns.map((t): ChatMessage => ({ role: t.role, content: t.text })),
   ];
   let answer: z.infer<typeof replyShape> | null = null;
   for (let round = 0; round <= ASSISTANT.maxRepairs && !answer; round++) {
     const left = chatDeadline - Date.now();
-    if (left <= 0) break;
+    if (left <= 0 || (round > 0 && left < ASSISTANT.minRepairMs)) break;
     let reply: string;
     try {
       reply = await withDeadline(
@@ -828,10 +966,11 @@ export async function askAssistant(
 
   const drops: string[] = [];
   const checked: Checked[] = [];
+  const saidHour = SAID_HOUR.test(turns.at(-1)?.text ?? "");
   for (const item of answer.actions.slice(0, ASSISTANT.maxActions)) {
     const a = raw.safeParse(item);
     const c: Checked = a.success
-      ? checkAction(a.data, now, session, lang)
+      ? checkAction(a.data, now, session, lang, saidHour)
       : { drop: say(lang, "Có một đề xuất mình không đọc được.") };
     checked.push(c);
     if ("drop" in c && c.drop) drops.push(c.drop);
@@ -854,6 +993,7 @@ export async function askAssistant(
         budgetMs: Math.max(0, deadline - Date.now()),
       });
       const lines = linesOf(parse);
+      drops.push(...cappedLines(parse, lang));
       if (lines.length === 0) {
         drops.push(
           say(lang, "Không tìm thấy món nào trong “{text}”, ghi bằng nút + nhé.", {

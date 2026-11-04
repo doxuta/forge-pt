@@ -14,7 +14,14 @@ describe("set.edit / set.delete / session.reopen ops", () => {
 
   it("bounds an edit like a set log", () => {
     const op = { op: "set.edit", id: ID, setId: SET, loadKg: 60, reps: 8, rir: 2, at: AT };
-    for (const bad of [{ loadKg: 0 }, { loadKg: 501 }, { reps: 101 }, { rir: 11 }, { setId: "x" }])
+    for (const bad of [
+      { loadKg: 0 },
+      { loadKg: 0.004 },
+      { loadKg: 501 },
+      { reps: 101 },
+      { rir: 11 },
+      { setId: "x" },
+    ])
       expect(syncOpSchema.safeParse({ ...op, ...bad }).success, JSON.stringify(bad)).toBe(false);
   });
 

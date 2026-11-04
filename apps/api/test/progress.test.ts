@@ -318,7 +318,8 @@ describe("GET /api/stats", () => {
         kind: "travel" as const,
       })),
     );
-    expect(await streak()).toBe(1);
+    // The week of 12/10, and the one away: its one session is all a week marked through needs.
+    expect(await streak()).toBe(2);
   });
 });
 
@@ -394,6 +395,49 @@ describe("GET /api/progress", () => {
     expect((await month("tháng 11")).status).toBe(422);
   });
 
+  it("counts meals logged for the days before onboarding, which Bữa ăn lists, against the first target", async () => {
+    const env = await setupApp(new Date("2026-11-04T05:00:00Z")); // Wed 12:00, first day in Forge
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    const first = await progress(u);
+    const meal = (day: string) => ({
+      op: "food.log",
+      id: crypto.randomUUID(),
+      loggedAt: new Date(`${day}T12:00:00+07:00`).toISOString(),
+      day,
+      foodId: null,
+      name: "Cơm nhà",
+      size: null,
+      quantity: 1,
+      kcal: 2000,
+      proteinG: 120,
+    });
+    const back = ["2026-11-03", "2026-11-02", "2026-11-01", "2026-10-31"];
+    const res = await u.post("/api/sync", { ops: back.map(meal) });
+    expect(await res.json()).toMatchObject({ applied: 4, rejected: [] });
+    expect((await u.get("/api/food/day?day=2026-11-01")).status).toBe(200);
+
+    const v = await progress(u);
+    expect(v.weekCheck.foodDaysLogged).toBe(4);
+    expect(v.foodDays.map((d) => d.day)).toEqual(["2026-11-04", ...back]);
+    expect(v.foodDays[1]).toMatchObject({
+      kcal: 2000,
+      targetKcal: first.foodDays[0].targetKcal,
+      targetProteinG: first.foodDays[0].targetProteinG,
+    });
+    const month = async (m: string) =>
+      ((await (await u.get(`/api/progress/food-month?month=${m}`)).json()) as { days: FoodDay[] })
+        .days;
+    expect((await month("2026-11")).map((d) => [d.day, d.kcal])).toEqual([
+      ["2026-11-01", 2000],
+      ["2026-11-02", 2000],
+      ["2026-11-03", 2000],
+      ["2026-11-04", null],
+    ]);
+    // A day with no meal before the first target stays out.
+    expect((await month("2026-10")).map((d) => d.day)).toEqual(["2026-10-31"]);
+  });
+
   it("checks the 7 days before today: food from 4 logged days, sessions, sleep from 3 nights", async () => {
     const env = await setupApp(new Date("2026-11-02T12:00:00Z"));
     const u = await authed(env.app, env.db, env.clock);
@@ -430,7 +474,8 @@ describe("GET /api/progress", () => {
       foodDaysLogged: 4,
       kcal: { mark: "low", avg: 1800, target },
       protein: { mark: "ok", avg: 150, target: v.foodDays[0].targetProteinG },
-      sessions: { mark: "low", done: 0, planned: 4 },
+      // No program yet: nothing is planned, so nothing is short.
+      sessions: { mark: "unknown", done: 0, planned: 4, newProgram: true },
       sleep: { mark: "low", nights: 4, avgMinutes: 330 },
       checkinStatus: "calibrating",
     });
@@ -698,6 +743,16 @@ describe("GET /api/progress", () => {
       ruleId: "body.measures",
       params: { bmi: 19.9, whtr: 0.44 },
     });
+  });
+
+  it("cuts the waist-to-height ratio like BMI: 0,4994 shows 0,49, as lean as the engine reads it", async () => {
+    const env = await setupApp(new Date("2026-11-02T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", { ...USER_A, heightCm: 158, weightKg: 52, waistCm: 78.9 });
+    expect((await progress(u)).body).toMatchObject({ whtr: 0.49 });
+    // BMI exactly 25 by hand (64 / 1,6²) is 25,0 and obese, not 24,9.
+    await u.put("/api/profile", { ...USER_A, heightCm: 160, weightKg: 64, waistCm: 80 });
+    expect((await progress(u)).body).toMatchObject({ bmi: 25, bmiBand: "obese", whtr: 0.5 });
   });
 
   it("reads the newest waist log and lists every log", async () => {

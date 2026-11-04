@@ -2,8 +2,9 @@ import { z } from "zod";
 import { MACROS } from "./constants.ts";
 import type { Goal, Muscle } from "./domain.ts";
 import type { Sex } from "./energy.ts";
-import { daysBetween, ddmm, localDate } from "./time.ts";
-import { formatNumberVi } from "./units.ts";
+import { type FoodDay, INTAKE_MIN_DAYS, PROTEIN_OK } from "./progress.ts";
+import { addDays, daysBetween, ddmm, localDate, localMidnight } from "./time.ts";
+import { floorTo, formatNumberVi } from "./units.ts";
 
 /**
  * InBody (bioimpedance) scans: the figures printed on an InBody result sheet, read from a photo
@@ -28,14 +29,23 @@ const segments = z.object({
   leftLeg: segmentReading,
 });
 
+/** A scan dated before 2000 is a typo (no InBody sheet is older); the photo reader holds the same. */
+export const INBODY_YEAR_MESSAGE = "Ngày đo phải từ năm 2000 trở đi";
+
 export const inbodyDraftSchema = z.object({
-  /** When the scan was taken (the sheet's test date and time), ISO 8601. */
-  measuredAt: z.string().datetime({ offset: true }),
+  /**
+   * When the scan was taken (the sheet's test date and time), ISO 8601. The year as written is
+   * the local year: a year like 0026 would also be stored as a date no client can read back.
+   */
+  measuredAt: z
+    .string()
+    .datetime({ offset: true })
+    .refine((s) => s.slice(0, 4) >= "2000", INBODY_YEAR_MESSAGE),
   /** The device model printed on the sheet ("InBody270"), when known. */
   device: z.string().max(40).nullable(),
   weightKg: z.number().min(20).max(400),
-  /** Skeletal muscle mass. */
-  smmKg: kg,
+  /** Skeletal muscle mass: never 0 on a sheet. */
+  smmKg: kg.positive(),
   /** Percent body fat. */
   pbf: z.number().min(1).max(80),
   bodyFatKg: kg.nullable(),
@@ -49,11 +59,66 @@ export const inbodyDraftSchema = z.object({
   /** The InBody score out of 100 (can exceed 100 for very muscular people). */
   score: z.number().min(0).max(150).nullable(),
   /** Skeletal muscle index, kg/m². */
-  smi: z.number().min(0).max(30).nullable(),
+  smi: z.number().positive().max(30).nullable(),
   lean: segments.nullable(),
   fat: segments.nullable(),
 });
 export type InBodyDraft = z.infer<typeof inbodyDraftSchema>;
+
+/** The sheet's own sums, kg: what a real sheet keeps to, and a misread or typo breaks. */
+export const INBODY_SUMS = {
+  /** Water + protein + mineral + fat is printed as the weight ("Sum of the above"). */
+  sumKg: 1,
+  /** Fat kg against weight × fat %, fat-free mass against weight − fat. */
+  partKg: 0.3,
+} as const;
+
+// The epsilon keeps a gap of exactly the tolerance inside it (0.3 is 0.30000000000000004 apart).
+const near = (a: number, b: number, tolerance: number) => Math.abs(a - b) <= tolerance + 1e-9;
+
+/**
+ * The fields whose figures contradict each other, by path; empty when the sheet adds up. Muscle
+ * is part of the fat-free mass, so it is always under weight × (1 − fat %); the rest are the
+ * sheet's own sums, checked when their figures are there. The typed sheet is refused on these
+ * (POST /api/inbody) and the photo's are flagged to check (ai/inbody-read.ts): one rule.
+ */
+export function inbodyConflicts(
+  s: Pick<InBodyDraft, "weightKg" | "smmKg" | "pbf"> &
+    Partial<
+      Pick<InBodyDraft, "bodyFatKg" | "totalBodyWaterL" | "proteinKg" | "mineralKg" | "fatFreeKg">
+    >,
+): string[] {
+  const out = new Set<string>();
+  if (s.smmKg >= s.weightKg * (1 - s.pbf / 100)) out.add("smmKg");
+  const [fat, water, protein, mineral, fatFree] = [
+    s.bodyFatKg,
+    s.totalBodyWaterL,
+    s.proteinKg,
+    s.mineralKg,
+    s.fatFreeKg,
+  ].map((x) => x ?? null);
+  if (
+    water !== null &&
+    protein !== null &&
+    mineral !== null &&
+    fat !== null &&
+    !near(water + protein + mineral + fat, s.weightKg, INBODY_SUMS.sumKg)
+  )
+    for (const k of ["totalBodyWaterL", "proteinKg", "mineralKg", "bodyFatKg"]) out.add(k);
+  if (fat !== null && !near(fat, (s.weightKg * s.pbf) / 100, INBODY_SUMS.partKg))
+    out.add("bodyFatKg").add("pbf");
+  if (fatFree !== null && fat !== null && !near(fatFree, s.weightKg - fat, INBODY_SUMS.partKg))
+    out.add("fatFreeKg");
+  return [...out];
+}
+
+/**
+ * The latest instant a scan may be dated: the end of today in Vietnam, plus a few hours for a
+ * device clock a few minutes fast or on Korean time (+09:00). "Not after today" as the API says.
+ */
+export function inbodyLatestMs(now: Date): number {
+  return localMidnight(addDays(localDate(now), 1)).getTime() + 3 * 3_600_000;
+}
 export type InBodyScan = InBodyDraft & { id: string };
 
 /** What POST /api/inbody/extract returns: the sheet read into a draft, for the owner to check. */
@@ -94,6 +159,17 @@ export interface InBodyContext {
   age: number;
   heightCm: number;
   goal: Goal;
+  /** The meal log between the two compared scans (scanProteinLog); without it, not consulted. */
+  proteinLog?: ScanProteinLog;
+  /** A kidney limit from the screening: protein has a ceiling, so it is never advised or blamed. */
+  noHighProtein?: boolean;
+}
+
+/** What the meal log says about protein between two scans. */
+export interface ScanProteinLog {
+  mark: "ok" | "low" | "unlogged";
+  /** Set when the log starts too late to cover the span: the mark is about this day on only. */
+  loggedFrom: string | null;
 }
 
 export const INBODY = {
@@ -186,6 +262,15 @@ const num = (x: number, digits = 1): Text => {
   const r = round(x, digits);
   return { vi: formatNumberVi(r), en: String(r) };
 };
+/** Where % body fat sits in its band: healthy from `low` up to under `high`. */
+type FatLevel = "low" | "healthy" | "over" | "obese";
+const fatLevel = (pbf: number, band: PbfBand): FatLevel =>
+  pbf < band.low ? "low" : pbf >= band.obese ? "obese" : pbf >= band.high ? "over" : "healthy";
+const fatAbove = (pbf: number, ctx: InBodyContext) => {
+  const level = fatLevel(pbf, pbfBand(ctx));
+  return level === "over" || level === "obese";
+};
+
 /** A cut-off with its one decimal kept: "7,0". */
 const mark = (x: number, digits = 1): Text => ({
   vi: x.toFixed(digits).replace(".", ","),
@@ -344,8 +429,8 @@ function muscleOf(scan: InBodyDraft, ctx: InBodyContext): Finding | null {
       "act",
       { vi: "Cơ tay chân còn ít", en: "Low limb muscle" },
       {
-        vi: `${index.vi}, dưới mức ${cut.vi} thường dùng để báo cơ thấp ở ${who.vi}. Tập tạ đều, mỗi nhóm cơ 2 buổi một tuần, và ăn đủ đạm sẽ nâng được chỉ số này.`,
-        en: `${index.en}, under the ${cut.en} commonly used to flag low muscle in ${who.en}. Lifting regularly, each muscle twice a week, and eating enough protein will raise it.`,
+        vi: `${index.vi}, dưới mức ${cut.vi} thường dùng để báo cơ thấp ở ${who.vi}. Tập tạ đều, mỗi nhóm cơ 2 buổi một tuần${ctx.noHighProtein ? "" : ", và ăn đủ đạm"} sẽ nâng được chỉ số này.`,
+        en: `${index.en}, under the ${cut.en} commonly used to flag low muscle in ${who.en}. Lifting regularly, each muscle twice a week${ctx.noHighProtein ? "" : ", and eating enough protein"} will raise it.`,
       },
       { vi: "cơ tay chân còn ít", en: "limb muscle is low" },
     );
@@ -374,18 +459,22 @@ function muscleOf(scan: InBodyDraft, ctx: InBodyContext): Finding | null {
 /** % body fat against the healthy range for sex and age, the device's own band beside it. */
 function fatOf(scan: InBodyDraft, ctx: InBodyContext): Finding {
   const band = pbfBand(ctx);
+  const level = fatLevel(scan.pbf, band);
   const [dLow, dHigh] = INBODY.devicePbf[ctx.sex];
-  const p = num(scan.pbf);
+  // Cut, never rounded up, so 19.96 shows 19,9 % inside "8 đến dưới 20%", like its level.
+  const shownPbf = floorTo(scan.pbf, 1);
+  const p = { vi: formatNumberVi(shownPbf), en: String(shownPbf) };
   const who = { vi: `${SEX[ctx.sex].vi} ${band.age.vi}`, en: `${SEX[ctx.sex].en} ${band.age.en}` };
+  // `high` is the first value over (Gallagher), so the range is said as "up to under" it.
   const range = {
-    vi: `${who.vi} (${band.low}–${band.high}%; máy InBody dùng ${dLow}–${dHigh}%)`,
-    en: `${who.en} (${band.low}–${band.high}%; InBody uses ${dLow}–${dHigh}%)`,
+    vi: `${who.vi} (${band.low} đến dưới ${band.high}%; máy InBody dùng ${dLow}–${dHigh}%)`,
+    en: `${who.en} (${band.low} to under ${band.high}%; InBody uses ${dLow}–${dHigh}%)`,
   };
   const wobble = {
     vi: "Máy đo kiểu này có thể lệch 3–5 điểm, nên xem số đổi ra sao qua nhiều lần đo.",
     en: "This kind of scale can be off by 3–5 points, so go by how the number moves across scans.",
   };
-  if (scan.pbf < band.low)
+  if (level === "low")
     return finding(
       "fat",
       "watch",
@@ -396,7 +485,7 @@ function fatOf(scan: InBodyDraft, ctx: InBodyContext): Finding {
       },
       { vi: "mỡ thấp", en: "body fat is low" },
     );
-  if (scan.pbf >= band.obese)
+  if (level === "obese")
     return finding(
       "fat",
       "act",
@@ -407,7 +496,7 @@ function fatOf(scan: InBodyDraft, ctx: InBodyContext): Finding {
       },
       { vi: "mỡ cao", en: "body fat is high" },
     );
-  if (scan.pbf >= band.high)
+  if (level === "over")
     return finding(
       "fat",
       "watch",
@@ -499,7 +588,7 @@ function visceralOf(scan: InBodyDraft, ctx: InBodyContext): Finding | null {
  */
 function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): Finding {
   const { goal } = ctx;
-  const fatOver = latest.pbf >= pbfBand(ctx).high;
+  const fatOver = fatAbove(latest.pbf, ctx);
   const [day0, day1] = [dayOf(before), dayOf(latest)];
   const withYear = day0.slice(0, 4) !== day1.slice(0, 4);
   const [t0, t1] = [dateText(day0, withYear), dateText(day1, withYear)];
@@ -529,6 +618,39 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
     vi: "một phần có thể do lượng nước trong người lúc đo",
     en: "part of it may be the water in your body on the day",
   };
+  // Why muscle fell, held against the meal log: protein the log shows was eaten is not blamed, and
+  // a stretch with no log is not guessed at. `cause` names protein, `other` what is left without it.
+  const whyMuscleFell = (cause: Text, other: Text): Text => {
+    if (ctx.noHighProtein)
+      return {
+        vi: `Có thể do ${other.vi}; ${water.vi}. Đạm của bạn có mức tối đa theo câu trả lời sức khỏe, nên Forge không khuyên ăn thêm đạm. Cứ giữ đủ buổi tập.`,
+        en: `It may be ${other.en}; ${water.en}. Your protein has a ceiling from your health answers, so Forge does not advise eating more of it. Keep all your sessions.`,
+      };
+    const log = ctx.proteinLog;
+    if (log?.mark === "unlogged")
+      return {
+        vi: `Forge chưa có đủ nhật ký ăn của khoảng này nên chưa rõ vì sao: có thể do ${cause.vi}; ${water.vi}. ${protein.vi}`,
+        en: `Forge has too few meal logs for this stretch to say why. It may be ${cause.en}; ${water.en}. ${protein.en}`,
+      };
+    if (log?.mark !== "ok")
+      return {
+        vi: `Nhiều khả năng do ${cause.vi}; ${water.vi}. ${protein.vi}`,
+        en: `Most likely ${cause.en}; ${water.en}. ${protein.en}`,
+      };
+    const since = log.loggedFrom && dateText(log.loggedFrom, withYear);
+    return {
+      vi: `${
+        since
+          ? `Nhật ký ăn của Forge bắt đầu từ ${since.vi}, sau lần đo ${t0.vi}, nên đoạn trước đó chưa rõ; từ ${since.vi} bạn ăn đủ đạm.`
+          : "Nhật ký ăn cho thấy bạn ăn đủ đạm trong khoảng này."
+      } Có thể do ${other.vi}; ${water.vi}. Cứ giữ mức đạm này và giữ đủ buổi tập.`,
+      en: `${
+        since
+          ? `Forge's meal logs start on ${since.en}, after the ${t0.en} scan, so the stretch before it is unknown; since ${since.en} you have eaten enough protein.`
+          : "Your meal logs show enough protein over this stretch."
+      } It may be ${other.en}; ${water.en}. Keep your protein where it is and keep all your sessions.`,
+    };
+  };
   const lessMuscle = {
     vi: "cơ giảm so với lần đo trước",
     en: "muscle went down since the last scan",
@@ -539,7 +661,14 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
   };
 
   // The muscle is the finding; the fat joins it only once it is above the healthy range.
-  if (muscleDown && fatUp)
+  if (muscleDown && fatUp) {
+    const why = whyMuscleFell(
+      {
+        vi: "ăn chưa đủ đạm hoặc tập chưa đủ số hiệp",
+        en: "too little protein or too few hard sets",
+      },
+      { vi: "tập chưa đủ số hiệp", en: "too few hard sets" },
+    );
     return finding(
       "trend",
       "watch",
@@ -547,8 +676,8 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
         ? { vi: "Cơ giảm, mỡ tăng", en: "Muscle down, fat up" }
         : { vi: "Cơ giảm", en: "Muscle down" },
       {
-        vi: `${from.vi}${muscle.vi}, ${fat.vi}${fatOver ? "" : " (vẫn trong khoảng khỏe mạnh)"}. Nhiều khả năng do ăn chưa đủ đạm hoặc tập chưa đủ số hiệp; ${water.vi}. ${protein.vi}`,
-        en: `${from.en}${muscle.en} and fat from ${fat.en}${fatOver ? "" : " (still in the healthy range)"}. Most likely too little protein or too few hard sets; ${water.en}. ${protein.en}`,
+        vi: `${from.vi}${muscle.vi}, ${fat.vi}${fatOver ? "" : " (vẫn trong khoảng khỏe mạnh)"}. ${why.vi}`,
+        en: `${from.en}${muscle.en} and fat from ${fat.en}${fatOver ? "" : " (still in the healthy range)"}. ${why.en}`,
       },
       fatOver
         ? {
@@ -557,28 +686,44 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
           }
         : lessMuscle,
     );
-  if (muscleDown && goal === "lose")
+  }
+  if (muscleDown && goal === "lose") {
+    // The prescription only where it can help: not over protein the log shows, nor over a ceiling.
+    const held = ctx.noHighProtein || ctx.proteinLog?.mark === "ok";
+    const loss = {
+      vi: "giảm cân, vốn hay kéo theo một ít cơ",
+      en: "the weight loss, which often costs some muscle",
+    };
+    const why = whyMuscleFell(loss, loss);
     return finding(
       "trend",
       "watch",
       { vi: "Cơ giảm theo cân", en: "Muscle down with the weight" },
-      {
-        vi: `${from.vi}${muscle.vi}. Giảm cân hay kéo theo một ít cơ: ăn khoảng ${g.vi} g đạm mỗi kg cân nặng mỗi ngày và giữ tập tạ để giữ lại.`,
-        en: `${from.en}${muscle.en}. Losing weight often costs some muscle: eat about ${g.en} g of protein per kg of body weight a day and keep lifting to hold on to it.`,
-      },
+      held
+        ? { vi: `${from.vi}${muscle.vi}. ${why.vi}`, en: `${from.en}${muscle.en}. ${why.en}` }
+        : {
+            vi: `${from.vi}${muscle.vi}. Giảm cân hay kéo theo một ít cơ: ăn khoảng ${g.vi} g đạm mỗi kg cân nặng mỗi ngày và giữ tập tạ để giữ lại.`,
+            en: `${from.en}${muscle.en}. Losing weight often costs some muscle: eat about ${g.en} g of protein per kg of body weight a day and keep lifting to hold on to it.`,
+          },
       lessMuscle,
     );
-  if (muscleDown)
+  }
+  if (muscleDown) {
+    const why = whyMuscleFell(
+      {
+        vi: "ăn chưa đủ, nhất là đạm, hoặc tập ít đi",
+        en: "too little food, protein above all, or less training",
+      },
+      { vi: "ăn chưa đủ calo hoặc tập ít đi", en: "too little food or less training" },
+    );
     return finding(
       "trend",
       "watch",
       { vi: "Cơ giảm", en: "Muscle down" },
-      {
-        vi: `${from.vi}${muscle.vi}. Nhiều khả năng do ăn chưa đủ, nhất là đạm, hoặc tập ít đi; ${water.vi}. ${protein.vi}`,
-        en: `${from.en}${muscle.en}. Most likely too little food, protein above all, or less training; ${water.en}. ${protein.en}`,
-      },
+      { vi: `${from.vi}${muscle.vi}. ${why.vi}`, en: `${from.en}${muscle.en}. ${why.en}` },
       lessMuscle,
     );
+  }
   if (muscleUp && fatUp && dFat > 2 * dMuscle && fatOver)
     return finding(
       "trend",
@@ -589,6 +734,18 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
         en: `${from.en}${muscle.en} but fat from ${fat.en}, and body fat is now above the healthy range. Gain a little more slowly so more of what you add is muscle.`,
       },
       { vi: "mỡ tăng nhanh hơn cơ", en: "fat is rising faster than muscle" },
+    );
+  // Gaining muscle does not excuse fat that rises against a loss goal.
+  if (muscleUp && fatUp && goal === "lose")
+    return finding(
+      "trend",
+      "watch",
+      { vi: "Cơ tăng, mỡ cũng tăng", en: "Muscle up, fat up too" },
+      {
+        vi: `${from.vi}${muscle.vi} nhưng ${fat.vi}. Cơ tăng là tốt, nhưng mỡ tăng đi ngược mục tiêu giảm cân: nên xem lại lượng ăn và giữ đủ buổi tập.`,
+        en: `${from.en}${muscle.en} but fat from ${fat.en}. More muscle is good, but rising fat runs against your loss goal: look again at how much you eat and keep all your sessions.`,
+      },
+      { vi: "mỡ tăng so với lần đo trước", en: "fat went up since the last scan" },
     );
   if (muscleUp && fatUp)
     return finding(
@@ -656,11 +813,37 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
   );
 }
 
+/**
+ * A row from a history strip whose column had no time: the reader dates it 00:00. ponytail: told
+ * by its shape (weight, muscle and fat % only, at exactly 00:00), so a real midnight strip scan
+ * loses its clock line too; upgrade path: store "time unknown" on the row.
+ */
+const STRIP_EXTRAS = [
+  "device",
+  "bodyFatKg",
+  "totalBodyWaterL",
+  "proteinKg",
+  "mineralKg",
+  "fatFreeKg",
+  "bmrKcal",
+  "visceralLevel",
+  "waistHip",
+  "score",
+  "smi",
+  "lean",
+  "fat",
+] as const satisfies ReadonlyArray<keyof InBodyDraft>;
+const noClock = (s: InBodyDraft) =>
+  clockOf(s) === "00:00" && STRIP_EXTRAS.every((k) => s[k] === null);
+
 /** The two scans compared were taken at different times of day, or on different devices. */
 function conditionsOf(before: InBodyDraft, latest: InBodyDraft): Finding | null {
   const [c0, c1] = [clockOf(before), clockOf(latest)];
   const apart = Math.abs(minutesOf(c0) - minutesOf(c1));
-  const clockApart = Math.min(apart, 24 * 60 - apart) >= INBODY.clockHours * 60;
+  const clockApart =
+    !noClock(before) &&
+    !noClock(latest) &&
+    Math.min(apart, 24 * 60 - apart) >= INBODY.clockHours * 60;
   // "[InBody270]", "InBody 270" and "InBody270" are one model.
   const model = (d: string | null) => d?.toLowerCase().replace(/[^a-z0-9]/g, "") || null;
   const devices =
@@ -708,8 +891,8 @@ function targetOf(scan: InBodyDraft, ctx: InBodyContext): Finding | null {
     en: `The way InBody works it out (${pbf}% fat, lean mass no lower than the standard for ${h.en} cm), your mark is about ${w.en} kg: ${lean.en} and ${fat.en}. It's a general yardstick, not a goal you must hit.`,
   };
   const title = { vi: "Mốc cân nặng chuẩn", en: "Standard weight" };
-  const band = pbfBand(ctx);
-  if (ctx.goal === "lose" && std.addLeanKg >= 0.5 && scan.pbf < band.high)
+  const over = fatAbove(scan.pbf, ctx);
+  if (ctx.goal === "lose" && std.addLeanKg >= 0.5 && !over)
     return finding(
       "target",
       "watch",
@@ -720,7 +903,7 @@ function targetOf(scan: InBodyDraft, ctx: InBodyContext): Finding | null {
       },
       { vi: "mục tiêu giảm cân có thể chưa hợp", en: "a weight-loss goal may not fit" },
     );
-  if (ctx.goal === "gain" && scan.pbf >= band.high)
+  if (ctx.goal === "gain" && over)
     return finding(
       "target",
       "watch",
@@ -734,6 +917,35 @@ function targetOf(scan: InBodyDraft, ctx: InBodyContext): Finding | null {
   return finding("target", "good", title, base);
 }
 
+/** The newest scan and the one its change is read against: the latest INBODY.compareDays older. */
+export function comparedScans<S extends InBodyDraft>(scans: readonly S[]) {
+  const sorted = [...scans].sort((a, b) => Date.parse(b.measuredAt) - Date.parse(a.measuredAt));
+  const latest = sorted[0];
+  const day = latest && dayOf(latest);
+  const before = sorted.find((s) => day && daysBetween(dayOf(s), day) >= INBODY.compareDays);
+  return { latest, before };
+}
+
+/**
+ * The meal log of `days` against the span `from` to `to` (both scans' days), by weekCheck's bars:
+ * logged on INTAKE_MIN_DAYS of 7, protein at PROTEIN_OK of the target. Under INTAKE_MIN_DAYS logged
+ * days, or too thin from its own first day on, it says nothing; one fine from there but starting
+ * late speaks only for that stretch.
+ */
+export function scanProteinLog(days: readonly FoodDay[], from: string, to: string): ScanProteinLog {
+  const logged = days.filter((d) => d.proteinG !== null);
+  const first = logged.map((d) => d.day).sort()[0];
+  const covers = (since: string) => logged.length >= (INTAKE_MIN_DAYS / 7) * daysBetween(since, to);
+  // Too few days say nothing, however short the log's own span: one good day clears no month.
+  if (first === undefined || logged.length < INTAKE_MIN_DAYS || !covers(first))
+    return { mark: "unlogged", loggedFrom: null };
+  const sum = (pick: (d: FoodDay) => number) => logged.reduce((a, d) => a + pick(d), 0);
+  return {
+    mark: sum((d) => d.proteinG ?? 0) < sum((d) => d.targetProteinG) * PROTEIN_OK ? "low" : "ok",
+    loggedFrom: covers(from) ? null : first,
+  };
+}
+
 /**
  * The reading of the newest scan, and of the change since the latest scan at least
  * INBODY.compareDays older: balance, muscle, fat, visceral fat, the change, the conditions of
@@ -741,11 +953,8 @@ function targetOf(scan: InBodyDraft, ctx: InBodyContext): Finding | null {
  * no figures, so they can stay on screen while the numbers are hidden. Null without a scan.
  */
 export function evaluateInBody(scans: InBodyScan[], ctx: InBodyContext): InBodyAdvice | null {
-  const sorted = [...scans].sort((a, b) => Date.parse(b.measuredAt) - Date.parse(a.measuredAt));
-  const latest = sorted[0];
+  const { latest, before } = comparedScans(scans);
   if (!latest) return null;
-  const day = dayOf(latest);
-  const before = sorted.find((s) => daysBetween(dayOf(s), day) >= INBODY.compareDays);
   const balance = balanceOf(latest);
   const findings = [
     ...(before ? [trendOf(before, latest, ctx), conditionsOf(before, latest)] : []),

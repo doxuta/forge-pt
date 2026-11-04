@@ -139,14 +139,25 @@ export function isOutlier(kg: number, refKg: number): boolean {
 }
 
 /**
+ * A confirmed weigh-in that is a real jump: far from the average before its day, or the first one
+ * counted. A small Hồ sơ edit is confirmed too (it restarts the average), but is no jump.
+ */
+export function isJump(weighIns: readonly WeighIn[], w: WeighIn): boolean {
+  if (!accepted(weighIns).some((x) => x.day < w.day)) return true;
+  return isOutlier(w.kg, outlierRef(weighIns, w.day, w.kg));
+}
+
+/**
  * Trend change over the last 14 days; null until the current stretch is 14 days old, so a confirmed
- * jump is never read as weeks of loss or gain, nor the days of a gap nobody weighed.
+ * jump is never read as weeks of loss or gain, nor the days of a gap nobody weighed. Null too once
+ * the last weigh-in is more than CHECKIN.gapDays before `today`: the gap a weigh-in would open.
  */
 export function trendRate(
   series: readonly TrendPoint[],
+  today: string,
 ): { kgPerWeek: number; pctPerWeek: number } | null {
   const d = series.at(-1);
-  if (!d) return null;
+  if (!d || daysBetween(d.day, today) > CHECKIN.gapDays) return null;
   const from = Math.max(
     0,
     series.findLastIndex((x) => x.restart || x.gap),

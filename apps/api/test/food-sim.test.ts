@@ -149,18 +149,22 @@ describe("a week of meals, edited and late", () => {
       problems.push(`Tuesday shows ${t.items.length} lines`);
     await expectDay("snack", "2026-11-02", 550 + 1400 + 420 + 350);
 
-    // Tuesday: a meal logged then deleted; an edit that replaces a deleted line does not revive it.
+    // Tuesday: a meal logged then deleted; an edit of the deleted line (a stale copy on another
+    // device) revives neither it nor itself: the delete wins.
     env.clock.now = at("2026-11-03", "12:30");
     const pho = custom("2026-11-03", "12:00", "Phở", 450, 25);
     await sync([pho, { op: "food.delete", id: pho.id, at: iso(env.clock.now) }]);
     const late = { ...pho, id: crypto.randomUUID(), kcal: 500, replaces: pho.id };
-    await sync([late]);
+    const stale = await sync([late]);
+    if (stale.duplicates !== 1) problems.push(`stale edit ${JSON.stringify(stale)}`);
     t = await today();
-    if (t.items.length !== 1 || t.totals.kcal !== 500)
-      problems.push(`Tuesday after delete+edit ${t.totals.kcal}`);
+    if (t.items.length !== 0) problems.push(`Tuesday after delete+edit ${t.totals.kcal}`);
 
     // An edit sent twice (a retried flush) changes nothing the second time.
-    const again = await sync([late]);
+    const kept = custom("2026-11-03", "12:05", "Phở", 450, 25);
+    const fixed = { ...kept, id: crypto.randomUUID(), kcal: 500, replaces: kept.id };
+    await sync([kept, fixed]);
+    const again = await sync([fixed]);
     if (again.duplicates !== 1) problems.push(`retried edit ${JSON.stringify(again)}`);
     t = await today();
     if (t.totals.kcal !== 500) problems.push(`after retry ${t.totals.kcal}`);

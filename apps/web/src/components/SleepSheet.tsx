@@ -1,4 +1,4 @@
-import { type SleepLog, sleepMinutes } from "@forge/engine";
+import { localDate, type SleepLog, sleepDay, sleepMinutes } from "@forge/engine";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Block, List } from "konsta/react";
 import { type FormEvent, useState } from "react";
@@ -72,6 +72,11 @@ export function SleepSheet({ last, onClose }: { last: SleepLog | null; onClose: 
           {t("Giấc ngủ đêm qua")}
         </SheetTitle>
         <p className="px-4 pt-2 t-sub text-text-2">{t("Ghi lại lần nữa sẽ thay số cũ.")}</p>
+        {valid && sleepDay(wakeTime, new Date()) !== localDate(new Date()) && (
+          <p className="px-4 pt-2 t-sub text-text-2">
+            {t("Giờ dậy chưa tới nên Forge sẽ ghi cho đêm trước.")}
+          </p>
+        )}
         <List strong inset colors={SHEET_LIST}>
           <FieldRow
             id="sleep-bed"

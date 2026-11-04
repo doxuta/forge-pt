@@ -9,19 +9,16 @@ function credit(volume: Volume, exercise: Exercise, sets: number): void {
   for (const m of exercise.secondary) volume[m] = (volume[m] ?? 0) + sets * 0.5;
 }
 
-// Counts logged working sets completed in [from, to). Warm-ups, sets at RIR >= JUNK_SET_RIR,
-// plyometrics and unknown exercises do not count; a null RIR counts.
+// Counts the logged working sets given. Warm-ups, sets at RIR >= JUNK_SET_RIR, plyometrics and
+// unknown exercises do not count; a null RIR counts. The caller picks the sets by the week their
+// session started in, as the streak counts it: a Sunday session's sets past midnight are its week's.
 export function fractionalSetsFromLogs(
   sets: SetLog[],
   byId: (id: string) => Exercise | undefined,
-  from: Date,
-  to: Date,
 ): Volume {
   const volume: Volume = {};
   for (const s of sets) {
     if (s.isWarmup || (s.rir !== null && s.rir >= JUNK_SET_RIR)) continue;
-    const at = new Date(s.completedAt).getTime();
-    if (!(at >= from.getTime() && at < to.getTime())) continue;
     const exercise = byId(s.exerciseId);
     if (!exercise || exercise.pattern === "plyometric") continue;
     credit(volume, exercise, 1);

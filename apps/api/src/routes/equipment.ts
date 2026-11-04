@@ -1,6 +1,6 @@
 import { FULL_GYM } from "@forge/content";
 import { userEquipment } from "@forge/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps } from "../app.ts";
@@ -32,8 +32,10 @@ export function equipmentRoutes(deps: AppDeps) {
       if (!body.ok) return body.response;
       const userId = c.var.user.id;
       const ids = [...new Set(body.data.equipmentIds)];
-      // PUT replaces the whole set.
+      // PUT replaces the whole set. One at a time per user: an overlapping DELETE cannot see what
+      // the other PUT just inserted, so its INSERT would hit the primary key and answer 500.
       await db.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`);
         await tx.delete(userEquipment).where(eq(userEquipment.userId, userId));
         if (ids.length) {
           await tx

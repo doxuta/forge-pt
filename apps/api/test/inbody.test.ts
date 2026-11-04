@@ -1,5 +1,5 @@
 import { inbodyScans, users } from "@forge/db";
-import type { InBodyDraft, InBodyExtract } from "@forge/engine";
+import { addDays, type InBodyDraft, type InBodyExtract } from "@forge/engine";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AiUnavailableError, type ChatMessage } from "../src/ai/gateway.ts";
@@ -370,7 +370,18 @@ describe("InBody and the weigh-ins", () => {
 
   it("judges a far-off scan weight like any weigh-in: left out of the average", async () => {
     const { u } = await setup();
-    const res = await u.post("/api/inbody", { ...TODAY, weightKg: 70 });
+    // A sheet that adds up: 70 kg with 56 kg of parts is refused as impossible.
+    const res = await u.post("/api/inbody", {
+      ...TODAY,
+      weightKg: 70,
+      smmKg: 35,
+      pbf: 10,
+      bodyFatKg: 7,
+      totalBodyWaterL: 46.3,
+      proteinKg: 12.6,
+      mineralKg: 4.1,
+      fatFreeKg: 63,
+    });
     expect(((await res.json()) as { weighIn?: unknown }).weighIn).toEqual({
       day: "2026-11-04",
       kg: 70,
@@ -418,7 +429,8 @@ describe("InBody scans", () => {
     const { u, view } = await setup();
     const strip = await u.post("/api/inbody/history", { entries: [APRIL] });
     expect(await strip.json()).toEqual({ added: 1 });
-    // Only the strip's figures: whatever is saved at that instant takes their place, typed too.
+    // Only the strip's figures: the same three numbers saved again at that instant are the same
+    // scan (typed too), other numbers are another scan typed at a taken minute.
     const thin = {
       ...APRIL,
       device: null,
@@ -435,15 +447,25 @@ describe("InBody scans", () => {
       lean: null,
       fat: null,
     } satisfies InBodyDraft;
-    const typed = await u.post("/api/inbody", { ...thin, smmKg: 30 });
+    const other = await u.post("/api/inbody", { ...thin, smmKg: 30 });
+    expect(other.status).toBe(409);
+    const typed = await u.post("/api/inbody", thin);
     expect(typed.status).toBe(201);
     expect(((await typed.json()) as { scan: object }).scan).toMatchObject({
-      smmKg: 30,
+      smmKg: 29.9,
       lean: null,
     });
 
-    // April's own sheet, photographed later: every figure, still one scan.
-    const sheet = { ...DRAFT, ...APRIL };
+    // April's own sheet, photographed later: every figure (adding up to its 57 kg), one scan.
+    const sheet = {
+      ...DRAFT,
+      ...APRIL,
+      bodyFatKg: 4.1,
+      fatFreeKg: 52.9,
+      totalBodyWaterL: 38.8,
+      proteinKg: 10.6,
+      mineralKg: 3.5,
+    };
     const res = await u.post("/api/inbody", sheet);
     expect(res.status).toBe(201);
     const { scan } = (await res.json()) as { scan: InBodyView["scans"][number] };
@@ -467,11 +489,23 @@ describe("InBody scans", () => {
     const status = async (path: string, body: object) => (await u.post(path, body)).status;
     expect(await status("/api/inbody", { ...DRAFT, weightKg: 5 })).toBe(422);
     expect(await status("/api/inbody", { ...DRAFT, lean: { trunk: { kg: 1, pct: 1 } } })).toBe(422);
-    const future = await u.post("/api/inbody", {
-      ...DRAFT,
-      measuredAt: "2026-11-06T08:00:00+07:00",
-    });
-    expect(await future.json()).toEqual({ error: "invalid", message: INBODY_MESSAGES.future });
+    // "Not after today": 05:00 tomorrow too, while a device on Korean time late tonight saves.
+    for (const measuredAt of ["2026-11-06T08:00:00+07:00", "2026-11-05T05:00:00+07:00"]) {
+      const future = await u.post("/api/inbody", { ...DRAFT, measuredAt });
+      expect(await future.json()).toEqual({ error: "invalid", message: INBODY_MESSAGES.future });
+    }
+    expect(await status("/api/inbody", { ...DRAFT, measuredAt: "2026-11-05T01:30:00+07:00" })).toBe(
+      201,
+    );
+    // A year before any InBody sheet: 1900, or 0026 that no client could read back.
+    for (const measuredAt of ["1900-01-01T08:00:00+07:00", "0026-11-03T08:00:00+07:00"]) {
+      const old = await u.post("/api/inbody", { ...DRAFT, measuredAt });
+      expect(await old.json()).toEqual({
+        error: "invalid",
+        message: "Ngày đo phải từ năm 2000 trở đi",
+      });
+    }
+    expect((await u.get("/api/inbody")).status).toBe(200);
     expect(await status("/api/inbody/history", { entries: [] })).toBe(422);
     expect(await status("/api/inbody/history", { entries: Array(21).fill(APRIL) })).toBe(422);
     expect(
@@ -480,6 +514,59 @@ describe("InBody scans", () => {
       }),
     ).toBe(422);
     expect(await status("/api/inbody/history", { entries: [{ ...APRIL, pbf: 0 }] })).toBe(422);
+  });
+
+  it("refuses figures that cannot be one body, and keeps a bare scan typed at a taken minute", async () => {
+    const { u, view } = await setup();
+    const refused = async (body: object) => {
+      const res = await u.post("/api/inbody", body);
+      expect(res.status).toBe(422);
+      return (await res.json()) as { message: string; fields?: string[] };
+    };
+    // Muscle 69 of 70 kg at 20 % fat, fat 40 kg, 150 L of water: nothing adds up.
+    const absurd = await refused({
+      ...DRAFT,
+      weightKg: 70,
+      smmKg: 69,
+      pbf: 20,
+      bodyFatKg: 40,
+      totalBodyWaterL: 150,
+      proteinKg: 11,
+      mineralKg: 4,
+      fatFreeKg: 10,
+    });
+    expect(absurd.message).toBe(INBODY_MESSAGES.mismatch);
+    expect(absurd.fields).toEqual(
+      expect.arrayContaining(["smmKg", "bodyFatKg", "pbf", "totalBodyWaterL", "fatFreeKg"]),
+    );
+    // Muscle over the fat-free mass with only the three numbers; none at all; an SMI of 0.
+    expect(
+      (await refused({ ...DRAFT, weightKg: 70, smmKg: 31, pbf: 70, bodyFatKg: null })).fields,
+    ).toEqual(["smmKg"]);
+    await refused({ ...DRAFT, smmKg: 0 });
+    await refused({ ...DRAFT, smi: 0 });
+    expect(
+      (await u.post("/api/inbody/history", { entries: [{ ...APRIL, smmKg: 57 }] })).status,
+    ).toBe(422);
+    expect((await view()).scans).toEqual([]);
+
+    // Two bare sheets typed at the same minute: the second is another scan, never a silent swap.
+    const bare = {
+      ...DRAFT,
+      measuredAt: "2026-11-04T08:00:00+07:00",
+      ...Object.fromEntries(
+        Object.keys(DRAFT)
+          .filter((k) => !["measuredAt", "weightKg", "smmKg", "pbf"].includes(k))
+          .map((k) => [k, null]),
+      ),
+      weightKg: 70,
+      smmKg: 31,
+      pbf: 20,
+    };
+    expect((await u.post("/api/inbody", bare)).status).toBe(201);
+    const again = await u.post("/api/inbody", { ...bare, weightKg: 74 });
+    expect(await again.json()).toEqual({ error: "duplicate", message: INBODY_MESSAGES.duplicate });
+    expect((await view()).scans.map((x) => x.weightKg)).toEqual([70]);
   });
 
   it("gives no advice without a scan or without a profile", async () => {
@@ -529,5 +616,105 @@ describe("InBody scans", () => {
       });
       expect(res.status, `${method} ${path}`).toBe(401);
     }
+  });
+});
+
+describe("the InBody reading of a user limited by kidney disease", () => {
+  const scan = (measuredAt: string, smmKg: number) => ({
+    measuredAt,
+    weightKg: 70,
+    smmKg,
+    pbf: 18,
+  });
+  const reading = async (kidneyDisease: boolean, goal: string) => {
+    const env = await setupApp(NOW);
+    const u = await authed(env.app, env.db, env.clock);
+    const answers = {
+      age: 30,
+      exercisesRegularly: true,
+      knownDisease: false,
+      symptoms: false,
+      pregnantOrBreastfeeding: false,
+      insulinOrSulfonylurea: false,
+      kidneyDisease,
+    };
+    expect((await u.post("/api/screening", { answers, attestedClearance: false })).status).toBe(
+      200,
+    );
+    expect((await u.put("/api/profile", { ...OWNER, weightKg: 70, goal })).status).toBe(200);
+    const entries = [scan("2026-10-01T07:00:00+07:00", 33), scan("2026-11-01T07:00:00+07:00", 31)];
+    expect((await u.post("/api/inbody/history", { entries })).status).toBe(201);
+    const view = (await (await u.get("/api/inbody")).json()) as InBodyView;
+    return view.advice?.lines.find((l) => l.area === "trend")?.bodyVi;
+  };
+
+  it("takes the limit from the screening", { timeout: 60_000 }, async () => {
+    expect(await reading(false, "gain")).toContain("1,6 g đạm mỗi kg");
+    expect(await reading(false, "lose")).toContain("2 g đạm mỗi kg");
+    for (const goal of ["gain", "lose", "recomp"]) {
+      const body = await reading(true, goal);
+      expect(body).toContain("Forge không khuyên ăn thêm đạm");
+      expect(body).not.toContain("g đạm mỗi kg");
+    }
+  });
+});
+
+describe("the InBody muscle line against the meal log", () => {
+  const FIRST = "2026-10-01";
+  const at = (day: string, hhmm = "08:00") => new Date(`${day}T${hhmm}:00+07:00`);
+  /** Muscle down and fat up from `older` to the owner's scan; meals of `proteinG` on `mealDays`. */
+  const trend = async (older: string, mealDays: string[], proteinG: number) => {
+    const env = await setupApp(at(mealDays[0] ?? "2026-11-03"));
+    const u = await authed(env.app, env.db, env.clock);
+    expect((await u.put("/api/profile", OWNER)).status).toBe(200);
+    await u.get("/api/targets/today");
+    for (const day of mealDays) {
+      env.clock.now = at(day, "21:00");
+      const op = {
+        op: "food.log",
+        id: crypto.randomUUID(),
+        loggedAt: at(day, "19:00").toISOString(),
+        day,
+        foodId: null,
+        name: "Cơm gà",
+        size: null,
+        quantity: 1,
+        kcal: 2500,
+        proteinG,
+      };
+      const res = await u.post("/api/sync", { ops: [op] });
+      expect(((await res.json()) as { rejected: unknown[] }).rejected).toEqual([]);
+    }
+    env.clock.now = at("2026-11-03", "21:00");
+    const entries = [{ ...APRIL, measuredAt: `${older}T07:00:00+07:00` }];
+    expect((await u.post("/api/inbody/history", { entries })).status).toBe(201);
+    expect((await u.post("/api/inbody", DRAFT)).status).toBe(201);
+    const view = (await (await u.get("/api/inbody")).json()) as InBodyView;
+    return view.advice?.lines.find((l) => l.area === "trend")?.bodyVi;
+  };
+  const daysFrom = (start: string, n: number) =>
+    Array.from({ length: n }, (_, i) => addDays(start, i));
+
+  it("drops the protein blame when the log shows enough", { timeout: 60_000 }, async () => {
+    const body = await trend(FIRST, daysFrom(FIRST, 34), 115);
+    expect(body).toContain("Nhật ký ăn cho thấy bạn ăn đủ đạm trong khoảng này.");
+    expect(body).not.toContain("g đạm mỗi kg");
+  });
+
+  it("keeps it when the log shows too little", { timeout: 60_000 }, async () => {
+    expect(await trend(FIRST, daysFrom(FIRST, 34), 40)).toContain(
+      "Nhiều khả năng do ăn chưa đủ đạm",
+    );
+  });
+
+  it("says when the older scan predates the log", { timeout: 60_000 }, async () => {
+    const body = await trend("2026-04-22", daysFrom("2026-08-12", 84), 115);
+    expect(body).toContain("Nhật ký ăn của Forge bắt đầu từ 12/08, sau lần đo 22/04");
+  });
+
+  it("does not guess with no meals logged", { timeout: 60_000 }, async () => {
+    const body = await trend(FIRST, [], 0);
+    expect(body).toContain("Forge chưa có đủ nhật ký ăn của khoảng này");
+    expect(body).not.toContain("Nhiều khả năng");
   });
 });

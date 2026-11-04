@@ -1,5 +1,5 @@
 import { EQUIPMENT } from "@forge/content";
-import { bmi, type WeighIn } from "@forge/engine";
+import { bmi, bodyPlausibility } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, List } from "konsta/react";
@@ -11,6 +11,7 @@ import {
   CheckIcon,
   ChevronRightIcon,
   DumbbellIcon,
+  FirstAidIcon,
   SignpostIcon,
   TargetIcon,
   TimerIcon,
@@ -20,6 +21,7 @@ import { Choice } from "../components/onboarding/Choice.tsx";
 import { GoalStep } from "../components/onboarding/GoalStep.tsx";
 import { GymStep } from "../components/onboarding/GymStep.tsx";
 import { ScheduleStep } from "../components/onboarding/ScheduleStep.tsx";
+import { HealthForm } from "../components/settings/HealthForm.tsx";
 import { IfThenForm } from "../components/settings/IfThenForm.tsx";
 import { MeasureRow } from "../components/settings/MeasureRow.tsx";
 import {
@@ -36,18 +38,21 @@ import { ReminderSettings } from "../components/settings/ReminderSettings.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { targetsQueryOptions } from "../components/TargetCard.tsx";
 import { GlassButton, IconTile, Section, type TileColour } from "../components/ui.tsx";
-import { deadLetterCount } from "../data/outbox.ts";
+import { deadLetterCount, stalledCount } from "../data/outbox.ts";
 import { failureText, postJson, putJson } from "../lib/api.ts";
 import { logout } from "../lib/auth.ts";
+import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { type Lang, lang, locale, setLang, t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import {
   equipmentQueryOptions,
   type GoalValue,
   type GymValue,
+  IMPOSSIBLE_BODY,
   type Profile,
   profileQueryOptions,
   type ScheduleValue,
+  UNUSUAL_BODY,
 } from "../lib/onboarding.ts";
 
 export const Route = createFileRoute("/_app/cai-dat")({ component: Settings });
@@ -62,9 +67,10 @@ const PAGES = {
   "lich-tap": { title: "Lịch tập", Icon: CalendarIcon, tile: "blue" },
   "phong-tap": { title: "Phòng tập", Icon: DumbbellIcon, tile: "indigo" },
   "ke-hoach": { title: "Kế hoạch “nếu… thì…”", Icon: SignpostIcon, tile: "teal" },
+  "suc-khoe": { title: "Sức khỏe", Icon: FirstAidIcon, tile: "red" },
 } as const satisfies Record<string, { title: string; Icon: Icon; tile: TileColour }>;
 type PageId = keyof typeof PAGES;
-export type FormPart = Exclude<PageId, "ke-hoach">;
+export type FormPart = Exclude<PageId, "ke-hoach" | "suc-khoe">;
 
 /** How often Hôm nay and Tiến độ ask for the tape measurements; labels are t() keys. */
 const CADENCE_OPTIONS = [
@@ -115,6 +121,7 @@ function Settings() {
   const hash = useLocation({ select: (l) => l.hash });
   const page = Object.hasOwn(PAGES, hash) ? (hash as PageId) : null;
   if (page === "ke-hoach") return <IfThenForm titled={false} />;
+  if (page === "suc-khoe") return <HealthForm />;
   if (page) return <FormPage part={page} />;
   return (
     <TabPage title={t("Cài đặt")} back>
@@ -147,6 +154,7 @@ function MainRows() {
       ? t("{n}/{total} dụng cụ", { n: equipmentIds.length, total: EQUIPMENT.length })
       : undefined,
     "ke-hoach": plans ? t(plans.action || plans.coping ? "Đã đặt" : "Chưa đặt") : undefined,
+    "suc-khoe": undefined,
   };
   return (
     <section aria-label={t("Cài đặt chính")}>
@@ -172,16 +180,25 @@ function FormPage({ part }: { part: FormPart }) {
   const equipment = useQuery(equipmentQueryOptions);
   const saved = profile.data?.profile;
   const equipmentIds = equipment.data?.equipmentIds;
-  // Hồ sơ shows the weight now: the last weigh-in once there is one, the start weight before.
-  const targets = useQuery({ ...targetsQueryOptions, enabled: part === "ho-so" && saved != null });
-  const waiting = part === "ho-so" && targets.isLoading;
+  // Hồ sơ shows the weight now: the last weigh-in that counts once there is one, the start weight
+  // before. A left-out typo counts nowhere else, so it is not "the weight now" here either.
+  // Mục tiêu says a cut is held under BMI 20 from the server's own BMI (the weight its targets use).
+  const needsTargets = part === "ho-so" || part === "muc-tieu";
+  const targets = useQuery({ ...targetsQueryOptions, enabled: needsTargets && saved != null });
+  const waiting = needsTargets && targets.isLoading;
+  const last = targets.data?.lastWeighIn;
+  const lastKg =
+    last?.status === "excluded"
+      ? (targets.data?.recentWeighIns?.at(-1)?.kg ?? targets.data?.trendKg ?? null)
+      : (last?.kg ?? null);
   if (saved && equipmentIds && !waiting)
     return (
       <SettingsForm
         part={part}
         profile={saved}
         equipmentIds={equipmentIds}
-        lastWeighIn={targets.data?.lastWeighIn ?? null}
+        lastKg={lastKg}
+        bmiNow={targets.data?.bmi ?? null}
       />
     );
   return (
@@ -302,24 +319,41 @@ function AccountSection() {
 /** Ops the server refused stay on this device; say how many, so a lost set is never silent. */
 function UnsyncedNotice() {
   const [count, setCount] = useState(0);
+  const [stalled, setStalled] = useState(0);
   useEffect(() => {
     let live = true;
     deadLetterCount().then(
       (n) => live && setCount(n),
       () => {},
     );
+    stalledCount().then(
+      (n) => live && setStalled(n),
+      () => {},
+    );
     return () => {
       live = false;
     };
   }, []);
-  if (count === 0) return null;
+  if (count === 0 && stalled === 0) return null;
   return (
     <Block>
-      <p role="alert">
-        {t("{n} thao tác không đồng bộ được với máy chủ. Dữ liệu vẫn được giữ trên máy này.", {
-          n: count,
-        })}
-      </p>
+      {count > 0 && (
+        <p role="alert">
+          {t("{n} thao tác không đồng bộ được với máy chủ. Dữ liệu vẫn được giữ trên máy này.", {
+            n: count,
+          })}
+        </p>
+      )}
+      {stalled > 0 && (
+        <p role="alert">
+          {t(
+            "{n} thao tác chưa gửi được lên máy chủ. Forge vẫn tự thử lại, dữ liệu vẫn ở trên máy này.",
+            {
+              n: stalled,
+            },
+          )}
+        </p>
+      )}
     </Block>
   );
 }
@@ -330,18 +364,24 @@ function SettingsForm({
   part,
   profile,
   equipmentIds,
-  lastWeighIn,
+  lastKg,
+  bmiNow,
 }: {
   part: FormPart;
   profile: Profile;
   equipmentIds: string[];
-  /** The last weigh-in, which Hồ sơ's weight field shows and restarts from when changed. */
-  lastWeighIn: WeighIn | null;
+  /** The last weigh-in that counts, which Hồ sơ's weight field shows and restarts from when changed. */
+  lastKg: number | null;
+  /** The server's BMI (its targets' weight: never an excluded typo); null before it loads. */
+  bmiNow: number | null;
 }) {
   const queryClient = useQueryClient();
+  const [hidden] = useHiddenNumbers();
+  const currentKg = lastKg ?? profile.weightKg;
+  // Under Ẩn số the weight is not put in the field: left blank, it stays as it is.
   const [body, setBody] = useState<BodyText>(() => ({
     ...bodyText(profile),
-    ...(lastWeighIn ? { weight: typedNumber(lastWeighIn.kg) } : {}),
+    weight: hidden ? "" : typedNumber(currentKg),
   }));
   const [goal, setGoal] = useState<GoalValue>({
     goal: profile.goal,
@@ -356,7 +396,12 @@ function SettingsForm({
   const [gym, setGym] = useState<GymValue>({ equipmentIds, gymHasAc: profile.gymHasAc ?? false });
   const [status, setStatus] = useState<Status>("idle");
   const [refused, setRefused] = useState(false);
-  const { body: parsed, bad } = readBody(body);
+  const weightKept = hidden && body.weight.trim() === "";
+  const { body: parsed, bad } = readBody(
+    weightKept ? { ...body, weight: typedNumber(currentKg) } : body,
+  );
+  // The pair the user was last asked about: a second Lưu on the same numbers means they are right.
+  const [askedPair, setAskedPair] = useState<string | null>(null);
 
   /** Every edit makes "Đã lưu." stale. */
   const edit =
@@ -368,7 +413,28 @@ function SettingsForm({
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!parsed) {
+    // PUT /api/profile replaces the whole row; the server strips userId/updatedAt. Each page sends
+    // its own fields only, over the profile as it is now: another device's change to the rest
+    // stands. Waist and neck stay as they were: they follow the waist log. The start weight is
+    // Hồ sơ's; the weigh-ins are never touched.
+    // One weight, as the user sees it. Before any weigh-in it is the profile's start weight (the
+    // server restarts the target from it). After, the start weight stays history and a new number
+    // becomes today's weigh-in that the average, BMI and target restart from.
+    // ponytail: an open page's own fields win over another device's change to them; ceiling: two
+    // devices on one person. Upgrade path: an updatedAt check that answers 409 on the PUT.
+    const own =
+      part === "ho-so"
+        ? parsed && {
+            ...parsed,
+            ...(lastKg !== null ? { weightKg: profile.weightKg } : {}),
+            measureCadenceDays: cadence,
+          }
+        : part === "muc-tieu"
+          ? goal
+          : part === "lich-tap"
+            ? schedule
+            : { gymHasAc: gym.gymHasAc };
+    if (!own) {
       setRefused(true);
       // `bad` holds the Vietnamese labels (keys); each is shown in the reader's language.
       const fields = new Intl.ListFormat(locale(), { type: "conjunction" }).format(
@@ -386,24 +452,22 @@ function SettingsForm({
       if (field) document.getElementById(field[1])?.focus();
       return;
     }
+    if (part === "ho-so" && parsed) {
+      const pair = `${parsed.heightCm}/${parsed.weightKg}`;
+      const fit = bodyPlausibility(parsed.weightKg, parsed.heightCm);
+      if (fit === "impossible" || (fit === "unusual" && askedPair !== pair)) {
+        setAskedPair(pair);
+        setStatus({ error: t(fit === "impossible" ? IMPOSSIBLE_BODY : UNUSUAL_BODY) });
+        return;
+      }
+    }
     setStatus("busy");
     try {
-      // PUT /api/profile replaces the whole row; the server strips userId/updatedAt. Each page
-      // edits its own fields only; the rest go back as saved. Waist and neck stay as they were:
-      // they follow the waist log. The start weight is Hồ sơ's; the weigh-ins are never touched.
-      // One weight, as the user sees it. Before any weigh-in it is the profile's start weight
-      // (the server restarts the target from it). After, the start weight stays history and a
-      // new number becomes today's weigh-in that the average, BMI and target restart from.
-      const restartKg = lastWeighIn && parsed.weightKg !== lastWeighIn.kg ? parsed.weightKg : null;
-      const saved = await putJson<{ profile: Profile }>("/api/profile", {
-        ...profile,
-        ...parsed,
-        ...(lastWeighIn ? { weightKg: profile.weightKg } : {}),
-        ...goal,
-        ...schedule,
-        gymHasAc: gym.gymHasAc,
-        measureCadenceDays: cadence,
-      });
+      const restartKg =
+        part === "ho-so" && parsed && lastKg !== null && parsed.weightKg !== lastKg
+          ? parsed.weightKg
+          : null;
+      const saved = await putJson<{ profile: Profile }>("/api/profile", { ...profile, ...own });
       if (restartKg !== null) await postJson("/api/weigh-ins", { kg: restartKg, restart: true });
       const savedGym =
         part === "phong-tap"
@@ -411,11 +475,9 @@ function SettingsForm({
               equipmentIds: gym.equipmentIds,
             })
           : { equipmentIds };
-      // The template follows the training days (ul4 / ulppl5): a new count needs a new program.
-      if (schedule.daysPerWeek !== profile.daysPerWeek) await postJson("/api/program", {});
       queryClient.setQueryData(profileQueryOptions.queryKey, saved);
       queryClient.setQueryData(equipmentQueryOptions.queryKey, savedGym);
-      // Minutes, equipment and template all shape the next session.
+      // Minutes, equipment and template (the server switches it with the days) shape the next session.
       void queryClient.invalidateQueries({ queryKey: ["sessions", "next"] });
       // A new goal, rate or body (the server restarts a formula-only target) changes the target
       // and the projection.
@@ -459,7 +521,12 @@ function SettingsForm({
         <section aria-label={t(PAGES[part].title)}>
           {part === "ho-so" && (
             <>
-              <ProfileFields value={body} onChange={edit(setBody)} flagEmpty={refused} />
+              <ProfileFields
+                value={body}
+                onChange={edit(setBody)}
+                flagEmpty={refused}
+                weightOptional={hidden}
+              />
               <MeasureRow />
               <Choice
                 legend={t("Bao lâu đo một lần")}
@@ -476,7 +543,7 @@ function SettingsForm({
               <GoalStep
                 value={goal}
                 onChange={edit(setGoal)}
-                bmi={bmi(lastWeighIn?.kg ?? profile.weightKg, profile.heightCm)}
+                bmi={bmiNow ?? bmi(profile.weightKg, profile.heightCm)}
               />
             </div>
           )}

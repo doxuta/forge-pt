@@ -7,7 +7,7 @@ import { useCountUp } from "../lib/countUp.ts";
 import { t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { readCopy, saveCopy } from "../lib/savedCopy.ts";
-import { doneCount, totals } from "../lib/sessionView.ts";
+import { doneCount, finishOf, totals } from "../lib/sessionView.ts";
 import { CheckIcon, DumbbellFillIcon } from "./icons.tsx";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 import { Choice } from "./onboarding/Choice.tsx";
@@ -176,9 +176,7 @@ function WeekFigure({ done, goal }: { done: number; goal: number }) {
  */
 function Summary({ a }: { a: ActiveSession }) {
   // Frozen as the sheet opens, so a tap on an answer never moves a figure (or restarts its count).
-  const [minutes] = useState(() =>
-    Math.max(0, Math.round((Date.now() - Date.parse(a.startedAt)) / 60_000)),
-  );
+  const [minutes] = useState(() => finishOf(a, new Date()).minutes);
   // ponytail: a reopened session leaves Hôm nay's copy as it was, so the copy may count it; unsure,
   // the ring stays out. Ceiling: one saved on another device and reopened here is counted twice.
   // Upgrade path: the reopen drops the copy (saveCopy("stats", null)).

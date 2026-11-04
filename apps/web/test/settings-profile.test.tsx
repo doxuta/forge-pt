@@ -1,7 +1,7 @@
 import { explainTopic } from "@forge/content";
 import { readGirths, SITES } from "@forge/engine";
-import { onlineManager } from "@tanstack/react-query";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { focusManager, onlineManager } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import {
   PROFILE_WEIGHT_TOPIC,
@@ -65,7 +65,7 @@ const BODY: BodyView = {
   due: false,
   lastDay: "2026-11-27",
   series: girths,
-  readings: readGirths(girths),
+  readings: readGirths(girths, "2026-11-29"),
 };
 
 /** PUT /api/profile echoes its body, as the API does. */
@@ -319,6 +319,28 @@ it("opens each part on its own page with its own Lưu, sending the rest as saved
   expect(gym.getByRole("button", { name: "Chọn tất cả (phòng gym đủ máy)" })).toBeInTheDocument();
 });
 
+it("judges a cut under BMI 20 on Mục tiêu by the server's BMI, never the start weight or a left-out typo", async () => {
+  const held = /dưới 20, nên Forge không cắt calo/;
+  // A: opened straight on Mục tiêu; start weight 70 kg (BMI 23,5), the average now BMI 19,7.
+  signIn();
+  mockSettings([200, { ...TARGETS, bmi: 19.74 }]);
+  renderAt("/cai-dat#muc-tieu");
+  let muc = within(await screen.findByRole("region", { name: "Mục tiêu" }, SLOW));
+  fireEvent.click(muc.getByRole("radio", { name: /^Giảm cân/ }));
+  expect(muc.getByText(held)).toHaveTextContent("BMI của bạn là 19,7");
+  expect(muc.queryByRole("group", { name: "Tốc độ giảm cân" })).toBeNull();
+  cleanup();
+  // B: the last number typed is a far-off 52 kg left out (BMI 17,5); the server's BMI is 23,1.
+  signIn();
+  const excluded = { day: "2026-10-29", kg: 52, status: "excluded" };
+  mockSettings([200, { ...TARGETS, lastWeighIn: excluded, bmi: 23.1 }]);
+  renderAt("/cai-dat#muc-tieu");
+  muc = within(await screen.findByRole("region", { name: "Mục tiêu" }, SLOW));
+  fireEvent.click(muc.getByRole("radio", { name: /^Giảm cân/ }));
+  expect(muc.queryByText(held)).toBeNull();
+  expect(muc.getByRole("group", { name: "Tốc độ giảm cân" })).toBeInTheDocument();
+});
+
 it("opens the plan page from #ke-hoach, the link on Hôm nay", async () => {
   signIn();
   mockSettings();
@@ -462,7 +484,9 @@ it("speaks English on Hồ sơ once English is picked", async () => {
     expect(hoSo.getByRole("textbox", { name: "Height (cm)" })).toHaveValue("172.5");
     expect(hoSo.getByRole("textbox", { name: "Current weight (kg)" })).toHaveValue("70.2");
     expect(
-      hoSo.getByText("Save a new weight and Forge recalculates your calories from it."),
+      hoSo.getByText(
+        "Save a new weight and Forge recalculates from it; once it knows your body, calories are reviewed at the Monday check-in.",
+      ),
     ).toBeInTheDocument();
     expect(hoSo.getByRole("group", { name: "How often to measure" })).toBeInTheDocument();
     expect(hoSo.getByRole("radio", { name: "Every week" })).toBeChecked();
@@ -488,4 +512,133 @@ it("speaks English on Hồ sơ once English is picked", async () => {
   } finally {
     setLangForTest("vi");
   }
+});
+
+it("shows the weight that counts in Hồ sơ, never a left-out typo, and never restarts from it", async () => {
+  signIn();
+  const excluded = { day: "2026-10-29", kg: 58, status: "excluded" };
+  const fetchMock = mockSettings([
+    200,
+    {
+      ...TARGETS,
+      lastWeighIn: excluded,
+      recentWeighIns: [{ day: "2026-10-28", kg: 70.2, status: "ok" }],
+    },
+  ]);
+  renderAt("/cai-dat#ho-so");
+  const hoSo = await profileSection();
+  expect(hoSo.getByRole("textbox", { name: "Cân nặng hiện tại (kg)" })).toHaveValue("70,2");
+  fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+  expect(await screen.findByText("Đã lưu.", {}, SLOW)).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "POST", "/api/weigh-ins")).toEqual([]);
+});
+
+it("falls back to the average when the weigh-ins that count are over a month old", async () => {
+  signIn();
+  mockSettings([
+    200,
+    {
+      ...TARGETS,
+      trendKg: 69.5,
+      recentWeighIns: [],
+      lastWeighIn: { day: "2026-10-29", kg: 58, status: "excluded" },
+    },
+  ]);
+  renderAt("/cai-dat#ho-so");
+  const hoSo = await profileSection();
+  expect(hoSo.getByRole("textbox", { name: "Cân nặng hiện tại (kg)" })).toHaveValue("69,5");
+});
+
+it("saves only the open page's fields over a profile another device changed", async () => {
+  signIn();
+  let server: Record<string, unknown> = { ...PROFILE };
+  const fetchMock = mockFetch({
+    "/api/body": [200, BODY],
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": (init) => {
+      if (init?.method === "PUT") server = JSON.parse(String(init.body));
+      return [200, { profile: server }];
+    },
+    "/api/equipment": [200, { equipmentIds: ["barbell"] }],
+    "/api/targets/today": [200, TARGETS],
+  });
+  const { queryClient } = renderAt("/cai-dat#ho-so");
+  const hoSo = await profileSection();
+  // The phone sleeps, the iPad changes the goal and days, the phone comes back: the query refetches.
+  act(() => focusManager.setFocused(false));
+  server = { ...server, goal: "lose", ratePctPerWeek: 0.5, daysPerWeek: 5 };
+  act(() => focusManager.setFocused(true));
+  await waitFor(() =>
+    expect(
+      queryClient.getQueryData<{ profile: typeof PROFILE }>(["profile"])?.profile.daysPerWeek,
+    ).toBe(5),
+  );
+  act(() => focusManager.setFocused(undefined as unknown as boolean));
+  type(hoSo.getByRole("textbox", { name: "Chiều cao (cm)" }), "173");
+  fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+  expect(await screen.findByText("Đã lưu.", {}, SLOW)).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toEqual([
+    expect.objectContaining({ heightCm: 173, goal: "lose", ratePctPerWeek: 0.5, daysPerWeek: 5 }),
+  ]);
+  expect(bodiesOf(fetchMock, "POST", "/api/program")).toEqual([]);
+});
+
+it("Ẩn số: no weight in Hồ sơ, blank saves it unchanged, a typed one still restarts", async () => {
+  signIn();
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  const fetchMock = mockSettings();
+  renderAt("/cai-dat#ho-so");
+  const hoSo = await profileSection();
+  const weight = hoSo.getByRole("textbox", { name: "Cân nặng hiện tại (kg)" });
+  expect(weight).toHaveValue("");
+  expect(document.body.textContent).not.toContain("70,2");
+  type(weight, "");
+  type(hoSo.getByRole("textbox", { name: "Chiều cao (cm)" }), "173");
+  fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+  expect(await screen.findByText("Đã lưu.", {}, SLOW)).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toEqual([
+    expect.objectContaining({ heightCm: 173, weightKg: 70 }),
+  ]);
+  expect(bodiesOf(fetchMock, "POST", "/api/weigh-ins")).toEqual([]);
+
+  type(weight, "68");
+  fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+  await waitFor(() => expect(bodiesOf(fetchMock, "POST", "/api/weigh-ins")).toHaveLength(1));
+  expect(bodiesOf(fetchMock, "POST", "/api/weigh-ins")[0]).toEqual({ kg: 68, restart: true });
+  localStorage.removeItem(HIDE_NUMBERS_KEY);
+});
+
+it("Ẩn số: Mục tiêu says a cut is held under BMI 20 without the number", async () => {
+  signIn();
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  mockSettings([200, { ...TARGETS, bmi: 19.1 }], { ...PROFILE, goal: "lose", ratePctPerWeek: 0.5 });
+  renderAt("/cai-dat#muc-tieu");
+  expect(await screen.findByText(/^BMI của bạn dưới 20/, {}, SLOW)).toBeInTheDocument();
+  expect(screen.queryByText(/19,1/)).toBeNull();
+  localStorage.removeItem(HIDE_NUMBERS_KEY);
+});
+
+it("reads the height and weight together: asks once about a rare pair, refuses an impossible one", async () => {
+  signIn();
+  const fetchMock = mockSettings();
+  renderAt("/cai-dat#ho-so");
+  const hoSo = await profileSection();
+  const height = hoSo.getByRole("textbox", { name: "Chiều cao (cm)" });
+  // 100 for 172: BMI 70, rare but real.
+  type(height, "100");
+  fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+  expect(await screen.findByText(/rất hiếm gặp/, {}, SLOW)).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+  expect(await screen.findByText("Đã lưu.", {}, SLOW)).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toHaveLength(1);
+
+  // 250 cm at 70,2 kg is fine; at 30 kg it is no one, and a second tap does not pass it.
+  type(height, "250");
+  type(hoSo.getByRole("textbox", { name: "Cân nặng hiện tại (kg)" }), "30");
+  for (let i = 0; i < 2; i++) {
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText(/không thể cùng đúng/, {}, SLOW)).toBeInTheDocument();
+  }
+  expect(bodiesOf(fetchMock, "PUT", "/api/profile")).toHaveLength(1);
 });

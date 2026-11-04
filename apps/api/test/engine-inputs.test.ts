@@ -95,13 +95,14 @@ const plan = (slotKey: string, exercises: PlannedExercise[] = []): PlannedSessio
 
 /**
  * Done sessions `day` days after `start` (the program starts an hour before). Every planned
- * exercise logs 3 x 8 @ RIR 2 at its planned load, `calibrationKg` for a calibration set.
+ * exercise logs 3 x `repsOn(day)` @ RIR 2 at its planned load, `calibrationKg` for a calibration set.
  */
 async function history(
   r: Ready,
   start: number,
   rows: Array<[number, PlannedSession]>,
   calibrationKg = 80,
+  repsOn: (day: number) => number = () => 8,
 ) {
   await r.db
     .update(programs)
@@ -134,7 +135,7 @@ async function history(
           loadKg:
             pe.sets[0]?.loadKg ??
             (exerciseById(pe.exerciseId)?.loadType === "external" ? calibrationKg : null),
-          reps: 8,
+          reps: repsOn(day),
           rir: 2,
           pain: null,
           painKind: null,
@@ -254,6 +255,49 @@ describe("stall window", () => {
   it("nor while it holds the range a reps-first step raised", async () => {
     const step = ua(80, [repsFirst(11)], [6, 11]);
     expect((await stallsAfter(ua(null), UB, step, ua(80, [], [6, 11]))).size).toBe(0);
+  });
+
+  /**
+   * A bench day a week (`[day, kg, reps]`) with the other sessions of the week around it, judged
+   * half a day after the last bench.
+   */
+  const steps = async (benches: Array<[number, number, number]>) => {
+    const r = await ready();
+    const fill = benches.flatMap(
+      ([day]): Array<[number, PlannedSession]> => [
+        [day + 1, plan("lower_a")],
+        [day + 2, plan("upper_b")],
+        [day + 3, plan("lower_b")],
+      ],
+    );
+    const rows = benches.map(([day, kg]): [number, PlannedSession] => [day, ua(kg)]);
+    const repsOn = (day: number) => benches.find(([d]) => d === day)?.[2] ?? 8;
+    const last = benches.at(-1)?.[0] ?? 0;
+    const start = r.clock.now.getTime() - (last + 0.5) * DAY;
+    const done = [...rows, ...fill].filter(([day]) => day <= last);
+    await history(r, start, done, 80, repsOn);
+    return (await r.inputs()).input.stallActions;
+  };
+
+  it("reads no stall right after a load step, in a window of just 3 points", async () => {
+    // 65 x 10, then 67.5 x 7 and x 8: e1RM 91, 87.75, 90, a fit under 1 %.
+    expect(
+      await steps([
+        [0, 65, 10],
+        [7, 67.5, 7],
+        [14, 67.5, 8],
+      ]),
+    ).toEqual(new Map());
+  });
+
+  it("still cuts a lift flat for 3 sessions at the new load", async () => {
+    const stalls = await steps([
+      [0, 65, 10],
+      [7, 67.5, 7],
+      [14, 67.5, 7],
+      [21, 67.5, 7],
+    ]);
+    expect(stalls.get("upper_a:0")).toBe("reduce");
   });
 
   it("judges it again once it holds at the cap, where no rep is added", async () => {

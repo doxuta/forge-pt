@@ -61,7 +61,8 @@ describe("parseFood", () => {
     expect(await parse()).toEqual({
       source: "ai",
       items: [
-        { foodId: "trung-chan", size: "M", quantity: 10 },
+        // The cap is told to whoever asked: `asked` keeps what was said.
+        { foodId: "trung-chan", size: "M", quantity: 10, asked: 99 },
         { foodId: "com-trang", size: "M", quantity: 2.5 },
       ],
     });

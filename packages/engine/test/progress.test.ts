@@ -134,7 +134,7 @@ describe("weekCheck sessions", () => {
     expect(sessions(3)).toEqual({ mark: "ok", done: 3, planned: 4 });
     expect(sessions(2)).toEqual({ mark: "low", done: 2, planned: 4 });
     expect(sessions(2, 7)).toEqual({ mark: "low", done: 2, planned: 4 });
-    expect(sessions(2, undefined, 1).mark).toBe("unknown");
+    expect(sessions(2, undefined, 1).mark).toBe("ok"); // a marked day takes its share off: 3 - 1
   });
 
   it("never counts days before the plan as missed sessions", () => {
@@ -152,5 +152,9 @@ describe("weekCheck sessions", () => {
     // The paced share never asks more than the full week does.
     expect(sessions(3, 6)).toEqual({ mark: "ok", done: 3, planned: 3, daysInPlan: 6 });
     expect(sessions(0, 3, 1).mark).toBe("unknown");
+    // Nothing done yet: a plan this young is not short until the week's share asks for a session.
+    expect(sessions(0, 2).mark).toBe("unknown");
+    expect(sessions(0, 3).mark).toBe("unknown");
+    expect(sessions(0, 4).mark).toBe("low");
   });
 });

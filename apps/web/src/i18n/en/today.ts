@@ -4,6 +4,9 @@ export default {
   "Hôm nay": "Today",
 
   // Việc hôm nay (TodayChecklist): the line over the list, one key per sentence shape.
+  "Đã tập xong. Giờ nghỉ cho khoẻ, ăn đủ và ngủ sớm.":
+    "Workout done. Now rest up, eat enough and get to bed early.",
+  "hôm nay không cần": "not needed today",
   "Hôm nay nghỉ cho khoẻ. Chỉ cần ăn đủ và ngủ sớm.":
     "Rest up today. Just eat enough and get to bed early.",
   "Xong hết việc hôm nay. Ngủ đủ 7 tiếng để mai cơ thể hồi phục.":
@@ -63,7 +66,7 @@ export default {
   "Chi tiết chỉ tiêu": "Target details",
   "Chi tiết": "Details",
   "Chỉ tiêu sẽ hiện khi có mạng.": "Your targets will show once you're online.",
-  "Hôm nay bạn đánh dấu ốm hoặc đi xa.": "You marked today as a sick or away day.",
+  "Hôm nay bạn đánh dấu: {flag}.": "You marked today: {flag}.",
   "Số calo là ước lượng, đã cộng {kcal} kcal cho buổi thể thao bạn ghi.":
     "Calories are estimates. {kcal} kcal added for the sport you logged.",
   "Số calo là ước lượng.": "Calories are estimates.",
@@ -91,6 +94,8 @@ export default {
   "Đủ chỉ tiêu hôm nay": "Today's target met",
   "Còn {n} kcal": "{n} kcal left",
   "Còn {n} g đạm": "{n} g protein left",
+  "Đã đủ, còn {n} kcal tới chỉ tiêu": "Enough, {n} kcal short of the target",
+  "Đã đủ, còn {n} g đạm tới chỉ tiêu": "Enough, {n} g protein short of the target",
 
   // Buổi tiếp theo (NextSessionCard)
   "Không đọc được buổi đang tập trên máy.": "Couldn't read your current workout on this device.",
@@ -120,6 +125,8 @@ export default {
   "Lý do": "Why",
   "Cách Forge chọn buổi tập này": "How Forge picked this workout",
   "Kế hoạch đã lưu lúc {time}": "Plan saved at {time}",
+  "Bài nào cũng dùng tới chỗ đang đau, nên hôm nay nghỉ. Đau mới thì nên đi khám trước khi tập lại.":
+    "Every lift uses the painful area, so today is a rest day. With new pain, see a doctor before training it again.",
   "{n} bài · khoảng {minutes} phút":
     "{n} exercise · about {minutes} min|{n} exercises · about {minutes} min",
   "Nhóm cơ chính: ": "Main muscles: ",
@@ -153,7 +160,8 @@ export default {
     "Restarted from {kg} kg, the weight you confirmed on {day}.",
   "Chưa tính vào trung bình": "Not in the average yet",
   "Trung bình {kg} kg": "Average {kg} kg",
-  "Cân thêm 2 lần để có số trung bình": "Weigh in 2 more times to get an average",
+  "Cân thêm {n} lần để có số trung bình":
+    "Weigh in {n} more time to get an average|Weigh in {n} more times to get an average",
   "Cân nặng": "Weight",
   "Chưa có lần cân nào": "No weigh-ins yet",
 
@@ -176,7 +184,7 @@ export default {
   // Chi tiết chỉ tiêu (TargetCard)
   "Forge đang làm quen với cơ thể bạn: cân thêm vài sáng nữa để chỉ tiêu sát hơn.":
     "Forge is still getting to know your body: weigh in a few more mornings to sharpen your targets.",
-  "Theo câu hỏi sức khỏe lúc đầu, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.":
+  "Theo câu trả lời sức khỏe của bạn, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.":
     "Based on your health answers at the start, Forge keeps your target at maintenance for now, with no cut.",
   "Chỉ tiêu giữ nguyên vì tuần qua bạn ăn lệch chỉ tiêu.":
     "Your target stays the same because last week's eating was off target.",

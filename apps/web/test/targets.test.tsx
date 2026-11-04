@@ -212,7 +212,7 @@ it("explains a screening pause and the warnings", async () => {
   ]);
   expect(
     await inDetails(
-      "Theo câu hỏi sức khỏe lúc đầu, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
+      "Theo câu trả lời sức khỏe của bạn, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
     ),
   ).toBeInTheDocument();
   expect(

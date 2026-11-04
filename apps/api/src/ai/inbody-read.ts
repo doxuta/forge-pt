@@ -2,6 +2,7 @@ import {
   INBODY_SEGMENTS,
   type InBodyDraft,
   type InBodyExtract,
+  inbodyConflicts,
   inbodyDraftSchema,
   localDate,
 } from "@forge/engine";
@@ -19,10 +20,6 @@ export const INBODY_READ = {
   maxTokens: 4096,
   /** Body cap of POST /api/inbody/extract: a ≤ 1600 px JPEG as a data URL stays under 2 MB. */
   maxBodyBytes: 4 * 1024 * 1024,
-  /** Water + protein + mineral + fat is printed as the weight ("Sum of the above"), kg. */
-  sumKg: 1,
-  /** Fat kg against weight × fat %, fat-free mass against weight − fat, kg. */
-  partKg: 0.3,
   /** Left and right lean kg per % share one ideal: further apart than this share is a misread. */
   sideShare: 0.04,
 } as const;
@@ -361,6 +358,11 @@ function historyOf(
       continue;
     }
     const entry = { measuredAt, weightKg: weightKg.data, smmKg: smmKg.data, pbf: pbf.data };
+    // A column whose three numbers cannot be one body is misread: the API would refuse it.
+    if (inbodyConflicts(entry).length > 0) {
+      unsure.add("history");
+      continue;
+    }
     const at = Date.parse(measuredAt);
     const sameDay = localDate(new Date(measuredAt)) === day;
     // This test's own column: the same minute when both dates carry a time, else the same day.
@@ -385,8 +387,6 @@ type Checked =
   | { kind: "ok"; extract: InBodyExtract }
   | { kind: "not_sheet" }
   | { kind: "wrong"; why: "json" | "missing"; detail: string };
-
-const near = (a: number, b: number, tolerance: number) => Math.abs(a - b) <= tolerance + 1e-9;
 
 /** Reads a reply into a draft: broken JSON or missing weight, muscle or fat % is worth a repair. */
 function check(reply: string, now: Date): Checked {
@@ -442,20 +442,8 @@ function check(reply: string, now: Date): Checked {
     fat: segmentsOf("fat", r.fat, unsure),
   };
 
-  // The sheet's own sums.
-  const { totalBodyWaterL: water, proteinKg: protein, mineralKg: mineral, bodyFatKg: fat } = draft;
-  if (
-    water !== null &&
-    protein !== null &&
-    mineral !== null &&
-    fat !== null &&
-    !near(water + protein + mineral + fat, draft.weightKg, INBODY_READ.sumKg)
-  )
-    for (const k of ["totalBodyWaterL", "proteinKg", "mineralKg", "bodyFatKg"]) unsure.add(k);
-  if (fat !== null && !near(fat, (draft.weightKg * draft.pbf) / 100, INBODY_READ.partKg))
-    unsure.add("bodyFatKg").add("pbf");
-  if (draft.fatFreeKg !== null && fat !== null)
-    if (!near(draft.fatFreeKg, draft.weightKg - fat, INBODY_READ.partKg)) unsure.add("fatFreeKg");
+  // The sheet's own sums, by the rule a typed sheet is refused on.
+  for (const k of inbodyConflicts(draft)) unsure.add(k);
   // One ideal for both sides: kg per % apart means a misread or swapped number.
   const { lean } = draft;
   const sides = [

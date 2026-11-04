@@ -62,11 +62,15 @@ export function WeightCard() {
   const { weighIn, trendKg } = targets;
   const kg = (x: number) => shown(kgText(x), hidden);
   const waiting = last?.status === "excluded";
+  // The average starts at the 3rd counted weigh-in (engine weightTrend), so with none yet: 3 more.
+  // ponytail: counts the last 30 days only (recentWeighIns); an older counted one makes this 1 too
+  // high. Upgrade path: the server sends the count left.
+  const more = Math.min(3, Math.max(1, 3 - (targets.recentWeighIns?.length ?? 0)));
   const note = waiting
     ? t("Chưa tính vào trung bình")
     : trendKg !== null
       ? t("Trung bình {kg} kg", { kg: kg(trendKg) })
-      : t("Cân thêm 2 lần để có số trung bình");
+      : t("Cân thêm {n} lần để có số trung bình", { n: more });
 
   return (
     <>

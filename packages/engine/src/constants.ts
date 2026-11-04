@@ -112,9 +112,13 @@ export const CHECKIN = {
   largeChangeKcal: 300,
   maintenanceBand: 0.15, // learned maintenance stays within ±15 % of the formula estimate [Claude]; above it only in a week answered "Gần đúng" (ruling P4)
 } as const;
+/**
+ * The waist taken: 40–200 cm, the size of the chest and hip ranges [Claude]. The table's CHECK
+ * (10–300) is only the integrity bound behind it.
+ */
 export const WAIST = {
-  minCm: 10,
-  maxCm: 300,
+  minCm: 40,
+  maxCm: 200,
   confirmCm: 3,
   confirmDays: 35,
   remindDays: 14,

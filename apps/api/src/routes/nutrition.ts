@@ -12,11 +12,14 @@ import {
 import {
   accepted,
   addDays,
+  isJump,
   isOutlier,
   localDate,
   outlierRef,
   type SleepLog,
+  sleepDay,
   sleepMinutes,
+  WAIST,
   type WaistLog,
   type WaistResult,
   type WeighIn,
@@ -33,7 +36,7 @@ import { readBody } from "../http/body.ts";
 import { answerIntake, loadTargets, rebaseTargets, undoThisWeek } from "../nutrition/targets.ts";
 
 const kgMessage = "Cân nặng phải từ 30 đến 250 kg";
-const cmMessage = "Vòng eo phải từ 10 đến 300 cm";
+const cmMessage = `Vòng eo phải từ ${WAIST.minCm} đến ${WAIST.maxCm} cm`;
 
 export const weighInBody = z.object({
   kg: z.number({ error: kgMessage }).min(30, kgMessage).max(250, kgMessage),
@@ -45,6 +48,7 @@ export const weighInBody = z.object({
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const timeMessage = "Nhập giờ dạng 23:30";
 const sleepMessage = "Giấc ngủ phải dài từ 30 phút đến 18 tiếng";
+const WAKE_NOT_YET_MESSAGE = "Giờ dậy chưa tới. Kiểm tra lại giờ dậy.";
 export const sleepBody = z
   .object({
     bedTime: z.string({ error: timeMessage }).regex(TIME, timeMessage),
@@ -62,7 +66,7 @@ export const stepsBody = z.object({
     .min(0, stepsMessage)
     .max(100000, stepsMessage),
 });
-const dayString = z
+export const dayString = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày không hợp lệ")
   // A real calendar day: Date.parse rolls "2026-02-30" over to 03-02, and the database refuses it.
@@ -83,7 +87,7 @@ export const flagDayOk = (day: string, today: string) => day <= today && day >= 
 const DELETE_DAY_MESSAGE = "Chỉ xoá được lần cân hôm nay hoặc tối đa 6 ngày trước";
 const NO_WEIGH_IN_MESSAGE = "Không có lần cân nào ngày này";
 const waistBody = z.object({
-  cm: z.number({ error: cmMessage }).min(10, cmMessage).max(300, cmMessage),
+  cm: z.number({ error: cmMessage }).min(WAIST.minCm, cmMessage).max(WAIST.maxCm, cmMessage),
   confirm: z.boolean().optional(),
 });
 const intakeBody = z.object({ answer: z.enum(["less", "about", "more"]) });
@@ -226,10 +230,14 @@ export function nutritionRoutes(deps: AppDeps) {
             (Math.round(Number(rebase.inputs.weightKg) * 100) === Math.round(row.kg * 100) &&
               rebase.goal === before?.goal &&
               rebase.ratePctPerWeek === before.ratePctPerWeek);
+          // Check-ins since were held by the rebase or by the jump. A small Hồ sơ edit after a
+          // learned maintenance made neither: its check-ins ran on real data and stay.
+          const held = !!rebase || isJump(rest, { day, ...row });
           if (own && !rows.some((r) => r.kind === "goal_change" && r.effectiveFrom > day)) {
             const ids = rows
               .filter(
-                (r) => r === rebase || (r.kind === "weekly" && r.weekStart > day && !r.undoneAt),
+                (r) =>
+                  r === rebase || (held && r.kind === "weekly" && r.weekStart > day && !r.undoneAt),
               )
               .map((r) => r.id);
             if (ids.length > 0)
@@ -250,22 +258,30 @@ export function nutritionRoutes(deps: AppDeps) {
         if (!body.ok) return body.response;
         return c.json(await answerIntake(db, c.var.user.id, now(), body.data.answer));
       })
-      // Last night, the one that ended this morning; logging again rewrites it.
+      // Last night, the one that ended this morning (sleepDay); logging again rewrites it.
       .post("/sleep", requireUser(deps), requireNotBlocked(deps), async (c) => {
         const body = await readBody(c, sleepBody);
         if (!body.ok) return body.response;
         const { bedTime, wakeTime } = body.data;
+        const at = now();
+        const day = sleepDay(wakeTime, at);
         const values = { bedTime, wakeTime, minutes: sleepMinutes(bedTime, wakeTime) };
-        const [sleep] = await db
-          .insert(sleepLogs)
-          .values({ userId: c.var.user.id, day: localDate(now()), ...values })
-          .onConflictDoUpdate({ target: [sleepLogs.userId, sleepLogs.day], set: values })
-          .returning({
-            day: sleepLogs.day,
-            bedTime: sleepLogs.bedTime,
-            wakeTime: sleepLogs.wakeTime,
-            minutes: sleepLogs.minutes,
-          });
+        const insert = db.insert(sleepLogs).values({ userId: c.var.user.id, day, ...values });
+        const shown = {
+          day: sleepLogs.day,
+          bedTime: sleepLogs.bedTime,
+          wakeTime: sleepLogs.wakeTime,
+          minutes: sleepLogs.minutes,
+        };
+        // Only this morning's is rewritten. The night before takes a wake time still to come only
+        // if it has none yet: more likely a typo, and it must not replace a night already logged.
+        const [sleep] =
+          day === localDate(at)
+            ? await insert
+                .onConflictDoUpdate({ target: [sleepLogs.userId, sleepLogs.day], set: values })
+                .returning(shown)
+            : await insert.onConflictDoNothing().returning(shown);
+        if (!sleep) return c.json({ error: "invalid", message: WAKE_NOT_YET_MESSAGE }, 422);
         return c.json({ sleep: sleep as SleepLog });
       })
       // The daily average over the last 7 days, from the Health app; logging again today rewrites it.

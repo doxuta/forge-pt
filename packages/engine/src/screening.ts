@@ -38,14 +38,16 @@ export interface ScreeningResult {
  * non-exerciser's limit ends by moderateLimitLifted, read from the log; the rest stays as answered.
  */
 export function screen(a: ScreeningAnswers, attestedClearance: boolean): ScreeningResult {
-  const needsDoctor = a.symptoms || (a.knownDisease && !a.exercisesRegularly);
+  // Insulin or a sulfonylurea means diagnosed diabetes, whatever the question on known disease got.
+  const disease = a.knownDisease || a.insulinOrSulfonylurea;
+  const needsDoctor = a.symptoms || (disease && !a.exercisesRegularly);
   const limits = {
     noCalorieDeficit: a.pregnantOrBreastfeeding,
     deficitCapMild: a.insulinOrSulfonylurea && !attestedClearance,
     noHighProtein: a.kidneyDisease,
     moderateOnly: a.exercisesRegularly
-      ? a.knownDisease && !a.symptoms && !attestedClearance
-      : a.knownDisease || a.symptoms,
+      ? disease && !a.symptoms && !attestedClearance
+      : disease || a.symptoms,
     startNovice: !a.exercisesRegularly,
   };
   // `!(age >= 18)` also blocks NaN; adults only, clearance never lifts it.

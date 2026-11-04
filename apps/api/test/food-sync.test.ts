@@ -147,25 +147,40 @@ describe("POST /api/sync food.log", () => {
     );
   });
 
-  it("takes lines from the last 7 days and up to 5 minutes ahead of the server clock", async () => {
+  it("takes lines from today and the 7 days before, and a phone's fast 'now' as the server's", async () => {
     const env = await setupApp(NOW);
     const u = await member(env);
-    const at = (ms: number) => {
-      const loggedAt = new Date(NOW.getTime() + ms);
+    const at = (loggedAt: Date) => {
       const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(
         loggedAt,
       );
       return log({ loggedAt: loggedAt.toISOString(), day });
     };
     const min = 60_000;
-    const week = 7 * 24 * 60 * min;
-    const ok = [at(-week + min), at(4 * min)];
-    const late = [at(-week - min), at(6 * min)];
+    const ahead = (ms: number) => at(new Date(NOW.getTime() + ms));
+    // 00:00 on 26 Oct, the 7th day back, which Tuần qua counts and Bữa ăn opens; 4 and 59 minutes
+    // ahead is a phone clock set by hand.
+    const ok = [at(new Date("2026-10-25T17:00:00.000Z")), ahead(4 * min), ahead(59 * min)];
+    const late = [at(new Date("2026-10-25T16:59:00.000Z")), ahead(61 * min)];
     const res = await u.sync([...ok, ...late]);
-    expect(res.applied).toBe(2);
+    expect(res.applied).toBe(3);
     expect(res.rejected).toEqual(
       late.map((op) => ({ id: op.id, op: "food.log", error: "invalid" })),
     );
+    // The fast phone's line is stored at the server's now.
+    expect((await line(env, ok[2]!.id))?.loggedAt).toEqual(NOW);
+  });
+
+  it("puts a line from a phone 4 minutes fast at 23:57 on the server's day, which Hôm nay lists", async () => {
+    const now = new Date("2026-11-02T16:57:00.000Z"); // 23:57 on 2 Nov
+    const env = await setupApp(now);
+    const u = await member(env);
+    // The phone says 00:01 on 3 Nov.
+    const op = log({ loggedAt: "2026-11-02T17:01:00.000Z", day: "2026-11-03" });
+    expect(await u.sync([op])).toEqual(applied);
+    expect(await line(env, op.id)).toMatchObject({ day: "2026-11-02", loggedAt: now });
+    const today = (await (await u.get("/api/food/today")).json()) as { items: { id: string }[] };
+    expect(today.items.map((i) => i.id)).toEqual([op.id]);
   });
 
   it("files a line replayed after a night offline under the day it was eaten", async () => {
@@ -251,6 +266,33 @@ describe("POST /api/sync food.log replacing a line (an edit)", () => {
     });
     expect(await u.sync([late])).toEqual(rejected(late, "invalid"));
     expect((await line(env, first.id))?.deletedAt).toBeNull();
+  });
+
+  it("keeps one edit when two devices edit the same line, and lets a delete win over a stale edit", async () => {
+    const env = await setupApp(NOW);
+    const u = await member(env);
+    const first = log();
+    await u.sync([first]);
+    // Device A doubles it, device B (an older copy) makes it 1,5: B's edit comes second, finds the
+    // line already replaced and is dropped, not counted on top.
+    const a = log({ quantity: 2, replaces: first.id });
+    const b = log({ quantity: 1.5, replaces: first.id });
+    expect(await u.sync([a])).toEqual(applied);
+    expect(await u.sync([b])).toEqual(duplicate);
+    expect(await line(env, b.id)).toBeUndefined();
+    const today = async () =>
+      (await (await u.get("/api/food/today")).json()) as {
+        items: { id: string }[];
+        totals: { kcal: number };
+      };
+    expect((await today()).items.map((i) => i.id)).toEqual([a.id]);
+    expect((await today()).totals.kcal).toBe(nutrientsFor(foodById("pho-bo")!, "M", 2).kcal);
+
+    // Deleted on one device, edited from a stale copy on the other: the meal stays deleted.
+    expect(await u.sync([del(a.id)])).toEqual(applied);
+    const stale = log({ quantity: 3, replaces: a.id });
+    expect(await u.sync([stale])).toEqual(duplicate);
+    expect((await today()).items).toEqual([]);
   });
 
   it("refuses to replace another user's line, and leaves it alone", async () => {

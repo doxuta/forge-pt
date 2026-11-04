@@ -465,8 +465,13 @@ it("offers typing the numbers in when the AI is off, and checks them before savi
   expect(bodiesOf(fetchMock, "POST", "/api/inbody")).toEqual([]);
 
   type(field("Cơ: Tay trái (kg)"), "");
-  type(field("Cơ xương (kg)"), "28.5");
+  // Muscle of the whole weight cannot be one body, as the API refuses it: noted, not sent.
+  type(field("Cơ xương (kg)"), "56");
   type(field("Tỉ lệ mỡ (%)"), "9,9");
+  fireEvent.click(within(sheet).getByRole("button", { name: "Lưu" }));
+  expect(field("Cơ xương (kg)")).toHaveAttribute("aria-invalid", "true");
+  expect(bodiesOf(fetchMock, "POST", "/api/inbody")).toEqual([]);
+  type(field("Cơ xương (kg)"), "28.5");
   fireEvent.click(within(sheet).getByRole("button", { name: "Lưu" }));
   await waitFor(() => expect(bodiesOf(fetchMock, "POST", "/api/inbody")).toHaveLength(1));
   const [sent] = bodiesOf(fetchMock, "POST", "/api/inbody");

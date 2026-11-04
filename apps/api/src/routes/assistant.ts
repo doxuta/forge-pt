@@ -42,6 +42,8 @@ const assistantBody = z.object({
     .optional(),
   // The app's language on the phone: the reply and Forge's own lines follow it.
   lang: z.enum(["vi", "en"]).optional(),
+  // Ẩn số is on: the reply speaks in words, not his figures.
+  hidden: z.boolean().optional(),
   // No clock from the phone: the server's decides what "today" and "not yet" are.
 });
 
@@ -55,8 +57,10 @@ export function assistantRoutes(deps: AppDeps) {
         return c.json({ error: "ai_off", message: "AI đang tắt cho tài khoản này." }, 403);
       const body = await readBody(c, assistantBody);
       if (!body.ok) return body.response;
-      const { messages, activeSession, lang } = body.data;
-      return c.json(await askAssistant(deps, c.var.user.id, messages, activeSession, { lang }));
+      const { messages, activeSession, lang, hidden } = body.data;
+      return c.json(
+        await askAssistant(deps, c.var.user.id, messages, activeSession, { lang, hidden }),
+      );
     },
   );
 }

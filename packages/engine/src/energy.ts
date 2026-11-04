@@ -1,6 +1,7 @@
 import { CHECKIN, ENERGY, MACROS } from "./constants.ts";
 import type { Goal, Level } from "./domain.ts";
 import { localDate } from "./time.ts";
+import { floorTo } from "./units.ts";
 
 export type Sex = "male" | "female";
 export type JobActivity = "sedentary" | "light" | "moderate" | "heavy";
@@ -105,8 +106,26 @@ export function maintenancePrior(ctx: EnergyContext): { kcal: number; low: numbe
   };
 }
 
+/**
+ * Snapped to 12 significant digits: 64 / 1.6² is 24.999999999999996 in floating point, which every
+ * cut-off (shown band, the lose hold under 20, lean under 23) must read as the 25 it is by hand.
+ */
 export function bmi(weightKg: number, heightCm: number): number {
-  return weightKg / (heightCm / 100) ** 2;
+  return Number((weightKg / (heightCm / 100) ** 2).toPrecision(12));
+}
+
+/**
+ * Whether a height and weight can be one person. Each field alone has its own range, but a slip
+ * pairs them badly: 100 cm for 170 reads as BMI 70 and halves the protein. "impossible" lies outside
+ * what a living adult reaches (refused); "unusual" is rare but real, so the forms ask once.
+ */
+export function bodyPlausibility(
+  weightKg: number,
+  heightCm: number,
+): "ok" | "unusual" | "impossible" {
+  const value = bmi(weightKg, heightCm);
+  if (value < 10 || value > 100) return "impossible";
+  return value < 15 || value > 50 ? "unusual" : "ok";
 }
 
 /**
@@ -114,8 +133,12 @@ export function bmi(weightKg: number, heightCm: number): number {
  * the same answer on the shown number as on the raw one: 19.99 shows 19.9, not "20.0" with a cut held.
  */
 export function bmiShown(value: number): number {
-  return Math.floor(value * 10) / 10;
+  return floorTo(value, 1);
 }
+
+/** Waist-to-height ratio as shown: cut to 2 decimals like BMI, so 0.4994 shows 0.49, still lean. */
+export const whtrShown = (waistCm: number, heightCm: number): number =>
+  floorTo(waistCm / heightCm, 2);
 
 /**
  * Vietnam MoH 2022 cut-offs (WHO's 18.5 for underweight), plus Forge's "low" band 18.5-20 inside
@@ -146,11 +169,13 @@ export function isLean(ctx: EnergyContext): boolean {
 
 /** Signed %BW per week after the safety caps. */
 export function effectiveRate(ctx: EnergyContext): number {
+  // Pregnancy or breastfeeding freezes the controller at maintenance, whatever the goal (Part 2 §2.4).
+  if (ctx.limits.noCalorieDeficit) return 0;
   if (ctx.goal === "gain") {
     const cap = ctx.level === "advanced" ? ENERGY.gainRateAdvancedPct : ENERGY.gainRateMaxPct;
     return Math.min(ctx.ratePctPerWeek, cap);
   }
-  if (ctx.goal !== "lose" || ctx.limits.noCalorieDeficit || loseAtLowBmi(ctx)) return 0;
+  if (ctx.goal !== "lose" || loseAtLowBmi(ctx)) return 0;
   const cap = Math.min(
     isLean(ctx) ? ENERGY.loseRateLeanPct : ENERGY.loseRateMaxPct,
     ctx.limits.deficitCapMild ? ENERGY.mildRatePct : Number.POSITIVE_INFINITY,

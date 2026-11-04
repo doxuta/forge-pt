@@ -76,7 +76,8 @@ export function measureDue(lastDay: string | null, today: string, cadenceDays: 3
 
 /**
  * - never: no measurement at all;
- * - skipped: none in the latest window (left out of the last sessions);
+ * - skipped: none in the latest window (left out of the last sessions), or nothing taped at all
+ *   within the window before today, so no "now" to speak of;
  * - new: measured lately, nothing four weeks before to compare with;
  * - up / down / same: the latest window against four weeks before, against the site's error.
  */
@@ -96,11 +97,16 @@ export interface GirthReading {
  * Each site against itself, in SITES order. The windows run back from the latest day any site
  * was measured (A): the latest is [A-13, A], the earlier one [A-41, A-28]. Means of windows, not
  * single readings, so a cadence of 3 days and one of 7 reach the same verdict; a change counts
- * from exactly the site's error (GIRTH.mdcCm) up.
+ * from exactly the site's error (GIRTH.mdcCm) up. With A itself older than that window before
+ * `today`, every measured site is skipped: a change from months ago is not "4 weeks" any more.
  */
-export function readGirths(series: Partial<Record<Site, readonly GirthLog[]>>): GirthReading[] {
+export function readGirths(
+  series: Partial<Record<Site, readonly GirthLog[]>>,
+  today: string,
+): GirthReading[] {
   const days = Object.values(series).flatMap((logs) => logs.map((l) => l.day));
   const latest = days.reduce<string | null>((m, d) => (m === null || d > m ? d : m), null);
+  const stale = latest !== null && latest < addDays(today, -(GIRTH_WINDOW.nowDays - 1));
   return SITES.map((site): GirthReading => {
     const logs = series[site] ?? [];
     let last: GirthLog | null = null;
@@ -113,7 +119,7 @@ export function readGirths(series: Partial<Record<Site, readonly GirthLog[]>>): 
     const { nowDays, gapDays } = GIRTH_WINDOW;
     const recent = within(0, nowDays - 1);
     const before = within(gapDays, gapDays + nowDays - 1);
-    if (recent.length === 0) return { site, state: "skipped", last, now: null, d4w: null };
+    if (stale || recent.length === 0) return { site, state: "skipped", last, now: null, d4w: null };
     const now = round1(mean(recent));
     if (before.length === 0) return { site, state: "new", last, now, d4w: null };
     const d4w = round1(mean(recent) - mean(before));

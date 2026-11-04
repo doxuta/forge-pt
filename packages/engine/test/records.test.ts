@@ -97,6 +97,21 @@ describe("bestOf", () => {
   });
 });
 
+describe("a typo beside the session's other sets", () => {
+  it("is no record: 400 × 8 next to 40 × 8 gives the 40 kg set's e1RM", () => {
+    const sets = [set(bench.id, 400, 8, 2), set(bench.id, 40, 8, 2)];
+    expect(bestOf(bench, sets)?.value).toBeCloseTo(40 * (1 + 10 / 30), 6);
+    // A ramp from the empty bar is real: 100 × 5 RIR 1 is the record.
+    expect(bestOf(bench, [set(bench.id, 20, 12, 5), set(bench.id, 100, 5, 1)])?.value).toBe(120);
+    // Across sessions nothing is judged: a real jump from one session to the next still counts.
+    const later = { ...set(bench.id, 100, 8, 2), sessionId: "later" };
+    expect(bestOf(bench, [set(bench.id, 40, 8, 2), later])?.value).toBeCloseTo(
+      100 * (1 + 10 / 30),
+      6,
+    );
+  });
+});
+
 describe("bestsFrom", () => {
   it("returns one best per exercise and skips unknown or recordless ones", () => {
     const sets = [

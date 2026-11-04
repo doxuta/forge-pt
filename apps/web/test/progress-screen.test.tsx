@@ -9,7 +9,7 @@ import {
   type WeighIn,
 } from "@forge/engine";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { axisTicks, chartPoints, dayTicks, LineChart } from "../src/components/LineChart.tsx";
 import { headline, nextAction } from "../src/components/WeekSummary.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -269,7 +269,7 @@ it("names the hold when the health questions or a review keep the guess away", a
   for (const [held, text] of [
     [
       "screening",
-      "Chưa đoán được cân nặng 8 tuần tới: theo câu hỏi sức khỏe lúc đầu, chỉ tiêu đang ở mức giữ cân.",
+      "Chưa đoán được cân nặng 8 tuần tới: theo câu trả lời sức khỏe của bạn, chỉ tiêu đang ở mức giữ cân.",
     ],
     [
       "recheck",
@@ -891,6 +891,41 @@ it("shows a month of food as a calendar: rings per day, the picked day's numbers
   }
 });
 
+it("hides what was eaten in Tuần qua and the food calendar under Ẩn số, as on Hôm nay", async () => {
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-20T05:00:00Z") });
+  try {
+    const t = { targetKcal: 2360, targetProteinG: 160 };
+    openProgress({
+      ...EMPTY,
+      foodDays: [
+        { day: "2026-11-20", kcal: 1850, proteinG: 98, approx: false, ...t },
+        { day: "2026-11-19", kcal: 3150, proteinG: 98, approx: false, ...t },
+      ],
+      weekCheck: {
+        ...EMPTY.weekCheck,
+        foodDaysLogged: 4,
+        kcal: { mark: "high", avg: 3150, target: 2360 },
+        protein: { mark: "low", avg: 98, target: 160 },
+      },
+    });
+    const week = await screen.findByRole("region", { name: "Tuần qua" });
+    expect(
+      within(week).getByText("Trung bình ••• / ••• kcal mỗi ngày (4/7 ngày có ghi): dư."),
+    ).toBeInTheDocument();
+    expect(within(week).getByText("Trung bình ••• / ••• g mỗi ngày: thiếu.")).toBeInTheDocument();
+    const food = region("Ăn uống từng ngày");
+    expect(food.textContent).not.toMatch(/1\.850|3\.150|2\.360/);
+    expect(
+      within(food).getByRole("button", { name: "Hôm nay: ••• / ••• kcal, ••• / ••• g đạm" }),
+    ).toBeInTheDocument();
+    // Only the rings' empty tracks.
+    expect(food.querySelector("circle[stroke-dasharray]")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("asks for food logs when no day has any", async () => {
   const today = localDate(new Date());
   openProgress({
@@ -939,7 +974,7 @@ it("names last week's likely reasons from the logs, and asks for logs it lacks",
   ).toBeInTheDocument();
   expect(
     within(week).getByText(
-      "Có 2 ngày ốm hoặc đi xa: Forge không dùng số cân những ngày đó để chỉnh calo.",
+      "Có 2 ngày khác thường: Forge không dùng số cân những ngày đó để chỉnh calo.",
     ),
   ).toBeInTheDocument();
   cleanup();
@@ -957,14 +992,14 @@ it("judges a new plan's first days by its own pace, never the days before it", a
   first({ mark: "unknown", done: 0, planned: 0, daysInPlan: 0 });
   const day1 = await screen.findByRole("region", { name: "Tuần qua" });
   expect(
-    within(day1).getByText("Đã tập 0 ngày. Kế hoạch mới bắt đầu, chưa đủ ngày để biết."),
+    within(day1).getByText("Đã tập 0 buổi. Giáo án mới bắt đầu nên chưa đủ ngày để chấm."),
   ).toBeInTheDocument();
   expect(within(day1).queryByText(/tập ít buổi hơn kế hoạch/)).toBeNull();
   cleanup();
   first({ mark: "ok", done: 2, planned: 2, daysInPlan: 5 });
   const day6 = await screen.findByRole("region", { name: "Tuần qua" });
   expect(
-    within(day6).getByText("Kế hoạch mới bắt đầu 5 ngày: đã tập 2 ngày, cần 2 buổi: đủ."),
+    within(day6).getByText("Kế hoạch mới bắt đầu 5 ngày: đã tập 2 buổi, cần 2 buổi: đủ."),
   ).toBeInTheDocument();
 });
 
@@ -1208,7 +1243,12 @@ it("keeps the calibration message when nothing is weighed yet and the logs run l
 
 it("asks for weigh-ins before the tape while the check-in waits for them", () => {
   for (const held of ["few_weighins", "too_little_data"] as const)
-    expect(nextAction(notLosing, { ...trained, checkinStatus: held }, 0.5).metric).toBe("weight");
+    expect(nextAction(notLosing, { ...trained, checkinStatus: held }, 0.5)).toMatchObject({
+      metric: "weight",
+      // Count-free: a user who weighed daily with the days marked or the numbers left out is
+      // never told to weigh more.
+      text: "Forge cần ít nhất 4 lần cân dùng được mỗi tuần để chỉnh calo (không tính ngày khác thường hay số khác xa chưa xác nhận).",
+    });
   expect(nextAction(notLosing, { ...trained, checkinStatus: "on_track" }, 0.5).metric).toBe(
     "waist",
   );
@@ -1347,9 +1387,7 @@ it("speaks English when the owner picks it", async () => {
     ).toBeInTheDocument();
     const past = region("Past week");
     expect(
-      within(past).getByText(
-        "Trained on 2 of 4 planned days; 1 sick or away day isn't counted as missed.",
-      ),
+      within(past).getByText("Workouts: 2 done, 4 planned; 1 off day isn't counted as missed."),
     ).toBeInTheDocument();
     expect(
       within(past).getByText(
@@ -1358,7 +1396,7 @@ it("speaks English when the owner picks it", async () => {
     ).toBeInTheDocument();
     expect(
       within(past).getByText(
-        "1 sick or away day: Forge leaves that day's weigh-in out when adjusting calories.",
+        "1 off day: Forge leaves that day's weigh-in out when adjusting calories.",
       ),
     ).toBeInTheDocument();
     const food = region("Food by day");
@@ -1402,4 +1440,56 @@ it("speaks English when the owner picks it", async () => {
     setLangForTest("vi");
     vi.useRealTimers();
   }
+});
+
+describe("Tuần qua's sessions row says why", () => {
+  const row = async (sessions: WeekCheck["sessions"], flaggedDays = 0) => {
+    openProgress({ ...EMPTY, weekCheck: { ...EMPTY.weekCheck, sessions, flaggedDays } });
+    return screen.findByRole("region", { name: "Tuần qua" });
+  };
+
+  it("does not judge the days before a new program, nor call that week done", async () => {
+    const week = await row({ mark: "unknown", done: 0, planned: 4, newProgram: true });
+    expect(
+      within(week).getByText("Đã tập 0 buổi. Giáo án mới bắt đầu nên chưa đủ ngày để chấm."),
+    ).toBeInTheDocument();
+    expect(within(week).queryByText(/tập ít buổi hơn/)).toBeNull();
+    expect(within(week).queryByText(/Tuần qua bạn làm đủ cả/)).toBeNull();
+    cleanup();
+    // A first session in a new program's first days: enough, and it says for what.
+    const early = await row({ mark: "ok", done: 1, planned: 4, newProgram: true });
+    expect(
+      within(early).getByText("Đã tập 1 buổi, kế hoạch 4 buổi: đủ cho những ngày giáo án đã chạy."),
+    ).toBeInTheDocument();
+  });
+
+  it("reads a sick day's lowered target and a short week apart", async () => {
+    let week = await row({ mark: "ok", done: 2, planned: 4 }, 1);
+    expect(
+      within(week).getByText(
+        "Đã tập 2 buổi, kế hoạch 4 buổi. Có 1 ngày khác thường nên không tính là thiếu.",
+      ),
+    ).toBeInTheDocument();
+    cleanup();
+    week = await row({ mark: "low", done: 0, planned: 4 }, 1);
+    expect(within(week).getByText("Đã tập 0 buổi, kế hoạch 4 buổi: thiếu.")).toBeInTheDocument();
+    expect(within(week).getByText(/tập ít buổi hơn kế hoạch/)).toBeInTheDocument();
+    cleanup();
+    week = await row({ mark: "unknown", done: 0, planned: 4 }, 7);
+    expect(within(week).queryByText(/Tuần qua bạn làm đủ cả/)).toBeNull();
+  });
+
+  it("counts more sessions than planned in plain words, in English too", async () => {
+    let week = await row({ mark: "ok", done: 5, planned: 4 });
+    expect(within(week).getByText("Đã tập 5 buổi, kế hoạch 4 buổi: đủ.")).toBeInTheDocument();
+    cleanup();
+    setLangForTest("en");
+    openProgress({
+      ...EMPTY,
+      weekCheck: { ...EMPTY.weekCheck, sessions: { mark: "ok", done: 5, planned: 4 } },
+    });
+    week = await screen.findByRole("region", { name: "Past week" });
+    expect(within(week).getByText("Workouts: 5 done, 4 planned: on target.")).toBeInTheDocument();
+    setLangForTest("vi");
+  });
 });

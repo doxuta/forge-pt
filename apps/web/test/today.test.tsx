@@ -87,6 +87,35 @@ it("offers to resume an active session", async () => {
   expect(router.state.location.pathname).toBe(`/tap/${sessionId}`);
 });
 
+it("shows a rest day, never Bắt đầu, when pain leaves no lift in any slot", async () => {
+  cacheOwner();
+  mockFetch({
+    "/api/sessions/next": [
+      200,
+      {
+        slotKey: "lower_b",
+        plan: {
+          ...PLAN,
+          slotKey: "lower_b",
+          nameVi: "Thân dưới B",
+          exercises: [],
+          estimatedMinutes: 5,
+        },
+      },
+    ],
+  });
+  renderAt("/");
+  expect(
+    await screen.findByRole("heading", { name: "Buổi tiếp theo: Thân dưới B" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/Bài nào cũng dùng tới chỗ đang đau, nên hôm nay nghỉ/),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/0 bài/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Bắt đầu" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Cách Forge chọn buổi tập này" })).toBeInTheDocument();
+});
+
 it("enqueues session.start with a client UUID when starting", async () => {
   cacheOwner();
   mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }] });

@@ -17,6 +17,7 @@ export type VerdictKind =
   | "mixed_gain" // weight up, muscle signs up, waist rising with fat above its healthy level
   | "fat_gain" // weight up, waist rising with fat above its healthy level, no muscle sign
   | "gain_unknown" // weight up, no muscle sign, fat not rising above its healthy level
+  | "held" // gain or lose goal held at maintenance: no direction to judge (health answers, BMI < 20)
   | "not_gaining" // gain goal, weight flat, down, or up by under half the expected change
   | "fat_loss" // lose goal, weight down, strength held
   | "muscle_risk" // lose goal, weight down, a main lift down
@@ -117,6 +118,7 @@ function liftChange(
 
 export function bodyVerdict(x: {
   goal: Goal;
+  /** The rate the targets use after the safety caps, never the one picked: 0 when held at maintenance. */
   ratePctPerWeek: number;
   weightKg: number;
   /** With the newest waist, the fat level: waist / height from ENERGY.leanWhtr is above healthy. */
@@ -169,7 +171,9 @@ export function bodyVerdict(x: {
   // Moving the goal's way: at least half the expected change (water hides the rest).
   const half = Math.abs(expectedChange) / 2;
   let kind: VerdictKind;
-  if (x.goal === "gain") {
+  if (sign !== 0 && x.ratePctPerWeek === 0) {
+    kind = "held";
+  } else if (x.goal === "gain") {
     if (dw >= Math.max(0.2, half))
       kind = muscleUp ? (fatUp ? "mixed_gain" : "lean_gain") : fatUp ? "fat_gain" : "gain_unknown";
     else kind = "not_gaining";

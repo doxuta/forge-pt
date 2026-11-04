@@ -47,7 +47,7 @@ const STATUS_TEXT: Partial<Record<CheckinStatus, string>> = {
   few_weighins: LEARNING,
   too_little_data: LEARNING,
   paused_screening:
-    "Theo câu hỏi sức khỏe lúc đầu, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
+    "Theo câu trả lời sức khỏe của bạn, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
   intake_off: "Chỉ tiêu giữ nguyên vì tuần qua bạn ăn lệch chỉ tiêu.",
   recheck: "Forge nhờ bạn xem lại cách ăn và cách cân trước khi chỉnh tiếp.",
 };
@@ -73,9 +73,12 @@ export function holdLine(status: CheckinStatus, p: Reason["params"] = {}): strin
   // far-off number left out, so it may be fewer than the user typed.
   if (status === "few_weighins" && typeof p.last7 === "number")
     return [
-      t("Tuần qua Forge dùng được {n} lần cân của bạn (không tính ngày ốm hoặc đi xa).", {
-        n: p.last7,
-      }),
+      t(
+        "Tuần qua Forge dùng được {n} lần cân của bạn (không tính ngày khác thường hay số khác xa chưa xác nhận).",
+        {
+          n: p.last7,
+        },
+      ),
       t("Cân ít nhất {min} buổi sáng mỗi tuần thì Forge mới chỉnh calo.", {
         min: CHECKIN.minLast7,
       }),

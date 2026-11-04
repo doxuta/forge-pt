@@ -229,7 +229,7 @@ describe("a rising waist is fat only above its healthy level", () => {
       ...gain,
       weightKg: 56.7,
       weighIns,
-      girths: readGirths(series),
+      girths: readGirths(series, gain.today),
       lifts: [bench],
       ...over,
     });
@@ -490,4 +490,54 @@ it("from 5 weeks on, never reads a steady cut through a water wave as behind pla
       prev = v.weightChange;
     }
   }
+});
+
+it("reads no four-week change once the weigh-ins stopped: never a 6-day span called four weeks", () => {
+  // Daily from 09-28 to 10-25, 0.1 kg a day down, then nothing; opened on later Mondays.
+  const weighIns: WeighIn[] = Array.from({ length: 28 }, (_, i) => ({
+    day: addDays("2026-09-28", i),
+    kg: Math.round((75 - 0.1 * i) * 10) / 10,
+    status: "ok",
+  }));
+  const lose = { ...gain, goal: "lose" as const, ratePctPerWeek: 0.5, weightKg: 72 };
+  const at = (today: string) => bodyVerdict({ ...lose, today, weighIns, girths: [], lifts: [] });
+  expect(at("2026-10-26").kind).toBe("fat_loss"); // the day after: still now
+  for (const today of ["2026-11-02", "2026-11-09", "2026-11-16"])
+    expect(at(today)).toMatchObject({ kind: "unclear", weightChange: null });
+});
+it("reads no four-week change from under three weeks of weigh-ins, though the first is 21 days back", () => {
+  const weighIns = trend(-0.5).slice(14, 33); // TODAY − 21 … TODAY − 3: an 18-day span
+  const lose = { ...gain, goal: "lose" as const, ratePctPerWeek: 0.5, weightKg: 54 };
+  expect(bodyVerdict({ ...lose, weighIns, girths: [], lifts: [] })).toMatchObject({
+    kind: "unclear",
+    weightChange: null,
+  });
+});
+
+describe("a goal held at maintenance", () => {
+  it("is not judged by a direction the target does not aim for", () => {
+    for (const goal of ["lose", "gain"] as const) {
+      const v = bodyVerdict({
+        ...gain,
+        goal,
+        ratePctPerWeek: 0,
+        weighIns: trend(0),
+        girths: [],
+        lifts: [],
+      });
+      expect(v.kind).toBe("held");
+      expect(v.expectedChange).toBeCloseTo(0);
+    }
+  });
+  it("still says when there are too few weeks to read", () => {
+    const v = bodyVerdict({
+      ...gain,
+      goal: "lose",
+      ratePctPerWeek: 0,
+      weighIns: trend(0).slice(-5),
+      girths: [],
+      lifts: [],
+    });
+    expect(v.kind).toBe("unclear");
+  });
 });

@@ -1,10 +1,12 @@
-import { screenings } from "@forge/db";
-import { screen } from "@forge/engine";
+import { type DbOrTx, screenings } from "@forge/db";
+import { nutritionLimits, screen } from "@forge/engine";
+import { desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { readBody } from "../http/body.ts";
+import { rescreenTargets } from "../nutrition/targets.ts";
 
 const screeningBody = z.object({
   answers: z.object({
@@ -20,22 +22,56 @@ const screeningBody = z.object({
   attestedClearance: z.boolean(),
 });
 
+const latestRow = (db: DbOrTx, userId: string) =>
+  db
+    .select()
+    .from(screenings)
+    .where(eq(screenings.userId, userId))
+    .orderBy(desc(screenings.createdAt))
+    .limit(1);
+
 export function screeningRoutes(deps: AppDeps) {
   const { db, now } = deps;
-  return new Hono<AuthVars>().post("/screening", requireUser(deps), async (c) => {
-    const body = await readBody(c, screeningBody);
-    if (!body.ok) return body.response;
-    const { answers, attestedClearance } = body.data;
-    const { status, limits } = screen(answers, attestedClearance);
-    const t = now();
-    await db.insert(screenings).values({
-      userId: c.var.user.id,
-      answers,
-      status,
-      limits,
-      attestedAt: attestedClearance ? t : null,
-      createdAt: t,
+  return new Hono<AuthVars>()
+    .get("/screening/latest", requireUser(deps), async (c) => {
+      const [row] = await latestRow(db, c.var.user.id);
+      return c.json({
+        screening: row
+          ? {
+              answers: row.answers,
+              status: row.status,
+              limits: row.limits,
+              attested: row.attestedAt !== null,
+            }
+          : null,
+      });
+    })
+    .post("/screening", requireUser(deps), async (c) => {
+      const body = await readBody(c, screeningBody);
+      if (!body.ok) return body.response;
+      const { answers, attestedClearance } = body.data;
+      const { status, limits } = screen(answers, attestedClearance);
+      const userId = c.var.user.id;
+      const t = now();
+      await db.transaction(async (tx) => {
+        const [before] = await latestRow(tx, userId);
+        await tx.insert(screenings).values({
+          userId,
+          answers,
+          status,
+          limits,
+          attestedAt: attestedClearance ? t : null,
+          createdAt: t,
+        });
+        if (before)
+          await rescreenTargets(
+            tx,
+            userId,
+            t,
+            nutritionLimits(before),
+            nutritionLimits({ limits, answers }),
+          );
+      });
+      return c.json({ status, limits });
     });
-    return c.json({ status, limits });
-  });
 }

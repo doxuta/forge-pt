@@ -411,7 +411,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Cuối nghiên cứu, mức lọc của thận ở nhóm nhiều đạm nhỉnh hơn một chút, nhưng mức thay đổi thì như nhau ở hai nhóm. " +
       "Kết luận: ở người lớn khỏe mạnh, ăn nhiều đạm không làm hại chức năng thận. " +
       "Điều này không áp dụng cho người đã có bệnh thận. " +
-      "Khi bạn khai có bệnh thận ở phần câu hỏi sức khỏe lúc đầu, Forge giữ đạm tối đa 0,8 g/kg, và mức phù hợp do bác sĩ quyết định.",
+      "Khi bạn khai có bệnh thận ở phần câu hỏi sức khỏe, Forge giữ đạm tối đa 0,8 g/kg, và mức phù hợp do bác sĩ quyết định.",
     titleEn: "Is lots of protein bad for your kidneys?",
     bodyEn:
       "In healthy people, eating lots of protein doesn't harm the kidneys; with existing kidney disease it's different. " +
@@ -419,7 +419,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "After the studies, kidney filtration in the high-protein groups was slightly higher, but the change didn't differ between groups. " +
       "Conclusion: in healthy adults, eating lots of protein doesn't harm kidney function. " +
       "This doesn't apply to people who already have kidney disease. " +
-      "When you report kidney disease in the health questions at the start, Forge keeps protein at most 0.8 g/kg, and the right level is your doctor's call.",
+      "When you report kidney disease in the health questions, Forge keeps protein at most 0.8 g/kg, and the right level is your doctor's call.",
     sources: [DEVRIES_2018],
     readFrom: ["protein.target"],
   },

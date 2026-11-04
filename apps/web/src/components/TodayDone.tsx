@@ -48,6 +48,7 @@ export function useTodayDone(): DoneRow[] {
   const times = last && {
     startedAt: new Date(last.startedAt),
     finishedAt: last.finishedAt ? new Date(last.finishedAt) : null,
+    pausedMs: last.pausedMs,
   };
   if (last?.status && times && showsToday(times, new Date()))
     rows.set(last.sessionId, {

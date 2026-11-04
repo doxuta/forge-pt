@@ -17,8 +17,13 @@ import {
 
 const A = "2026-12-31";
 const at = (n: number, cm: number): GirthLog => ({ day: addDays(A, -n), cm });
-const one = (site: Site, logs: GirthLog[], extra: Partial<Record<Site, GirthLog[]>> = {}) => {
-  const r = readGirths({ [site]: logs, ...extra }).find((s) => s.site === site);
+const one = (
+  site: Site,
+  logs: GirthLog[],
+  extra: Partial<Record<Site, GirthLog[]>> = {},
+  today = A,
+) => {
+  const r = readGirths({ [site]: logs, ...extra }, today).find((s) => s.site === site);
   if (!r) throw new Error(site);
   return r;
 };
@@ -108,7 +113,7 @@ describe("measureDue", () => {
 
 describe("readGirths", () => {
   it("reads every site, in order, as never measured when there is nothing", () => {
-    const all = readGirths({});
+    const all = readGirths({}, A);
     expect(all.map((s) => s.site)).toEqual(SITES);
     expect(all.every((s) => s.state === "never" && s.last === null && s.now === null)).toBe(true);
   });
@@ -141,6 +146,19 @@ describe("readGirths", () => {
     const r = one("arm", [at(30, 33), at(20, 33.5)], { chest: [at(0, 95)] });
     expect(r).toMatchObject({ state: "skipped", now: null, d4w: null });
     expect(r.last).toEqual(at(20, 33.5));
+  });
+
+  it("lets a change go stale once nothing was taped in the 14 days before today", () => {
+    const waist = [at(28, 84), at(0, 80)];
+    expect(one("waist", waist, {}, addDays(A, 13))).toMatchObject({ state: "down", d4w: -4 });
+    // 2.5 months on, the old 4 cm is no "4 weeks" change: skipped, with the last tape kept.
+    const old = one("waist", waist, {}, addDays(A, 77));
+    expect(old).toMatchObject({ state: "skipped", now: null, d4w: null });
+    expect(old.last).toEqual(at(0, 80));
+    // Another site taped lately: the waist, not taped with it, is skipped the same way.
+    expect(one("waist", waist, { arm: [at(-72, 33)] }, addDays(A, 77))).toMatchObject({
+      state: "skipped",
+    });
   });
 
   it("has a new site with a latest value and no earlier one", () => {

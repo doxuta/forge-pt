@@ -602,7 +602,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Hôm nay không bật nhảy",
     bodyVi:
       "Buổi thân dưới hôm nay không có bài bật nhảy. " +
-      "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở mức vừa theo câu hỏi sức khỏe lúc đầu, khi nhóm cơ liên quan đang đau, hoặc khi phòng tập không có dụng cụ cho bài bật nhảy. " +
+      "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở mức vừa theo câu hỏi sức khỏe, khi nhóm cơ liên quan đang đau, hoặc khi phòng tập không có dụng cụ cho bài bật nhảy. " +
       "Khi tập cùng lúc với thể thao sức bền như chạy hay đá bóng, sức bật là phần dễ bị ảnh hưởng nhất.",
     titleEn: "No jumps today",
     bodyEn:
@@ -910,7 +910,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "screening.see_doctor": {
     titleVi: "Nên hỏi ý kiến bác sĩ",
     bodyVi:
-      "Theo câu trả lời của bạn ở phần câu hỏi sức khỏe lúc đầu, bạn nên hỏi ý kiến bác sĩ trước khi tập. " +
+      "Theo câu trả lời của bạn ở phần câu hỏi sức khỏe, bạn nên hỏi ý kiến bác sĩ trước khi tập. " +
       "Cần bác sĩ đồng ý trước khi tập khi bạn có triệu chứng như đau ngực, khó thở bất thường, chóng mặt hoặc ngất, hoặc có bệnh tim mạch, chuyển hóa, thận mà chưa tập đều. " +
       "Người có bệnh đã biết, tập đều và không có triệu chứng thì tập ở mức vừa cho tới khi bác sĩ đồng ý cho tập nặng hơn. " +
       "Khi bác sĩ đã đồng ý, bạn xác nhận trong app để tập bình thường; nếu chưa tập đều, bạn tập ở mức vừa cho tới khi đã tập đều (ít nhất 8 trong 12 tuần gần nhất có từ 2 buổi trở lên) và 14 ngày gần nhất không báo đau mới. " +
@@ -918,7 +918,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     detailVi: "Các câu hỏi theo hướng dẫn của Hội Y học Thể thao Mỹ.",
     titleEn: "Check with a doctor first",
     bodyEn:
-      "Based on your answers to the health questions at the start, check with a doctor before training. " +
+      "Based on your answers to the health questions, check with a doctor before training. " +
       "You need a doctor's OK before training if you have symptoms like chest pain, unusual shortness of breath, dizziness or fainting, or heart, metabolic or kidney disease and don't train regularly yet. " +
       "People with a known condition who train regularly and have no symptoms train at a moderate level until a doctor clears harder training. " +
       "Once your doctor agrees, confirm it in the app to train normally; if you don't train regularly yet, you train at a moderate level until you do (at least 8 of the last 12 weeks with 2 or more workouts) and have reported no new pain for 14 days. " +
@@ -999,7 +999,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Chỉ tiêu ăn được đặt để cân thay đổi từ từ, đủ chậm để bạn giữ được cơ. " +
       "Mục tiêu của bạn là {direction} khoảng {ratePct}% cân nặng mỗi tuần, tức khoảng {kgPerWeek} kg. " +
       "Muốn vậy, mỗi ngày bạn ăn {eat} lượng calo giữ cân khoảng {balance} kcal. " +
-      "Với mục tiêu Thể trạng đẹp, hoặc khi chọn giảm cân mà BMI dưới 20, chỉ tiêu bằng lượng calo giữ cân.",
+      "Với mục tiêu Thể trạng đẹp, khi chọn giảm cân mà BMI dưới 20, hoặc khi đang mang thai hay cho con bú, chỉ tiêu bằng lượng calo giữ cân.",
     detailVi:
       "Mỗi kg cân tăng hay giảm được tính khoảng 7.700 kcal. " +
       "Giảm 0,5–1% cân nặng mỗi tuần giúp người tập tạ giữ được cơ. " +
@@ -1009,7 +1009,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Your food target is set so your weight changes gradually, slowly enough to keep your muscle. " +
       "Your goal is to move your weight {direction} about {ratePct}% a week, roughly {kgPerWeek} kg. " +
       "To do that, you eat about {balance} kcal {eat} maintenance each day. " +
-      "With the Recomp goal, or when you choose to lose weight with a BMI under 20, the target equals maintenance.",
+      "With the Recomp goal, when you choose to lose weight with a BMI under 20, or while pregnant or breastfeeding, the target equals maintenance.",
     detailEn:
       "Each kg gained or lost counts as about 7,700 kcal. " +
       "Losing 0.5–1% of body weight a week helps lifters keep their muscle. " +
@@ -1117,25 +1117,25 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "safety.limits": {
     titleVi: "Giới hạn theo sức khỏe",
     bodyVi:
-      "Vì một số câu trả lời ở phần câu hỏi sức khỏe lúc đầu, Forge đặt giới hạn chặt hơn cho chỉ tiêu ăn. " +
+      "Vì một số câu trả lời ở phần câu hỏi sức khỏe, Forge đặt giới hạn chặt hơn cho chỉ tiêu ăn. Khi có gì thay đổi, trả lời lại ở Cài đặt › Sức khỏe. " +
       "Đang mang thai hoặc cho con bú: Forge không cho ăn ít hơn mức giữ cân. " +
       "Đang dùng insulin hoặc thuốc nhóm sulfonylurea: Forge giảm cân tối đa 0,25% cân nặng mỗi tuần. " +
       "Có bệnh thận: Forge giữ đạm tối đa 0,8 g mỗi kg cân nặng; nếu đang lọc máu, hãy theo mức đạm bác sĩ dặn. " +
       "Mức phù hợp do bác sĩ quyết định.",
     detailVi:
       "Hướng dẫn quốc tế về bệnh thận (2024) khuyên người lớn bệnh thận mạn giai đoạn 3–5 chưa lọc máu giữ khoảng 0,8 g đạm mỗi kg. " +
-      "Xác nhận “Bác sĩ đã đồng ý” lúc đầu chỉ dành cho tập luyện, không gỡ giới hạn khi dùng insulin hoặc sulfonylurea. " +
+      "Xác nhận “Bác sĩ đã đồng ý” chỉ dành cho tập luyện, không gỡ giới hạn khi dùng insulin hoặc sulfonylurea. " +
       "Forge hỗ trợ tập luyện và dinh dưỡng, không thay tư vấn y tế.",
     titleEn: "Health-based limits",
     bodyEn:
-      "Because of some of your answers to the health questions at the start, Forge sets tighter limits on your food target. " +
+      "Because of some of your answers to the health questions, Forge sets tighter limits on your food target. If something changes, answer them again in Settings › Health. " +
       "Pregnant or breastfeeding: Forge won't set you below maintenance. " +
       "On insulin or a sulfonylurea: Forge has you lose at most 0.25% of body weight a week. " +
       "Kidney disease: Forge keeps protein at most 0.8 g per kg of body weight; if you're on dialysis, follow the protein level your doctor gives you. " +
       "The right level is your doctor's call.",
     detailEn:
       "International kidney guidelines (2024) advise adults with stage 3–5 chronic kidney disease not on dialysis to keep to about 0.8 g of protein per kg. " +
-      "Confirming “My doctor cleared me” at the start only covers training; it doesn't lift the limits for insulin or sulfonylureas. " +
+      "Confirming “My doctor cleared me” only covers training; it doesn't lift the limits for insulin or sulfonylureas. " +
       "Forge supports training and nutrition; it doesn't replace medical advice.",
     sources: [
       KDIGO_2024,
@@ -1186,30 +1186,30 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge chưa chỉnh chỉ tiêu, vì chưa đủ số cân để biết cơ thể bạn cần bao nhiêu calo. " +
       "Bạn báo tuần từ thứ Hai {offWeek} ăn lệch chỉ tiêu, nên Forge không tính các lần cân của tuần đó và 3 ngày sau đó, khi cơ thể còn đang xả phần nước giữ lại. " +
       "Forge bắt đầu chỉnh sớm nhất từ thứ Hai {readyFrom}. " +
-      "7 ngày qua bạn cân {last7} lần; Forge cần ít nhất 4. " +
+      "7 ngày qua Forge dùng được {last7} lần cân của bạn (không tính số khác xa trung bình mà bạn chưa xác nhận, hay ngày khác thường); Forge cần ít nhất 4. " +
       "Forge đang có {points} lần cân để tính; cần ít nhất 8. " +
       "Các lần cân đó mới kéo dài {spanDays} ngày; Forge cần ít nhất 14 ngày.",
     detailVi:
       "Khi ăn uống ổn định, cân sau 2 tuần vẫn có thể lệch khoảng 1,2 kg, phần lớn là nước và cơ, nên Forge cần đủ số liệu mới chỉnh. " +
-      "Sau khi chỉ tiêu đổi nhiều, Forge bỏ qua 7 ngày cân đầu; nếu bạn ngừng cân quá 7 ngày, Forge đếm lại từ đầu. " +
+      "Sau khi chỉ tiêu đổi nhiều, Forge bỏ qua 7 ngày cân đầu; nếu bạn ngừng cân, hoặc đánh dấu ngày khác thường, quá 7 ngày liền, Forge đếm lại từ đầu. " +
       "Khi bạn đổi mục tiêu, hoặc xác nhận một số cân khác xa thường lệ, Forge cũng làm quen lại từ đầu.",
     titleEn: "Forge is getting to know your body",
     bodyEn:
       "Forge hasn't adjusted your target yet, because it doesn't have enough weigh-ins to know how many calories your body needs. " +
       "You said you ate off target in the week from Monday, {offWeek}, so Forge leaves out that week's weigh-ins and the 3 days after it, while your body sheds the extra water. " +
       "Forge starts adjusting from Monday, {readyFrom} at the earliest. " +
-      "Weigh-ins in the last 7 days: {last7}; Forge needs at least 4. " +
+      "Weigh-ins Forge could use in the last 7 days: {last7} (not counting a far-off number you haven't confirmed, or off days); Forge needs at least 4. " +
       "Weigh-ins Forge can use: {points}; it needs at least 8. " +
       "Days those weigh-ins cover: {spanDays}; Forge needs at least 14.",
     detailEn:
       "Even with steady eating, your weight after 2 weeks can be off by about 1.2 kg, mostly water and muscle, so Forge needs enough data before adjusting. " +
-      "After a big target change, Forge skips the first 7 days of weigh-ins; if you stop weighing for over 7 days, Forge starts counting again. " +
+      "After a big target change, Forge skips the first 7 days of weigh-ins; if you stop weighing, or mark off days, for over 7 days in a row, Forge starts counting again. " +
       "When you change your goal, or confirm a weigh-in far from usual, Forge also starts getting to know you again.",
     sources: [
       BHUTANI,
       forge(
-        "chờ đủ 14 ngày cân, ít nhất 4 lần cân trong 7 ngày gần nhất và 8 lần trong các tuần Forge dùng để tính; bỏ 7 ngày sau khi chỉ tiêu đổi nhiều; nghỉ cân quá 7 ngày, hoặc xác nhận một số cân khác xa, thì bắt đầu lại",
-        "wait for 14 days of weigh-ins, at least 4 in the last 7 days and 8 across the weeks Forge uses; skip 7 days after a big target change; a gap of over 7 days, or a confirmed weigh-in far off, starts it over",
+        "chờ đủ 14 ngày cân, ít nhất 4 lần cân trong 7 ngày gần nhất và 8 lần trong các tuần Forge dùng để tính; bỏ 7 ngày sau khi chỉ tiêu đổi nhiều; nghỉ cân (hoặc đánh dấu ngày khác thường) quá 7 ngày liền, hoặc xác nhận một số cân khác xa, thì bắt đầu lại; số khác xa chưa xác nhận và ngày khác thường không được tính",
+        "wait for 14 days of weigh-ins, at least 4 in the last 7 days and 8 across the weeks Forge uses; skip 7 days after a big target change; a gap of over 7 days in a row (or off days marked), or a confirmed weigh-in far off, starts it over; an unconfirmed far-off number and off days do not count",
       ),
     ],
   },

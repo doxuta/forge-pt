@@ -756,8 +756,7 @@ it("DELOAD: stacked eases never plan a set the volume count throws away as junk"
     );
     expect(logs.length, JSON.stringify(over)).toBeGreaterThan(0);
     for (const l of logs) expect(l.rir, l.exerciseId).toBeLessThan(JUNK_SET_RIR);
-    const at = new Date("2026-11-02T18:00:00.000Z");
-    const counted = fractionalSetsFromLogs(logs, exerciseById, at, new Date(at.getTime() + 1));
+    const counted = fractionalSetsFromLogs(logs, exerciseById);
     expect(Object.keys(counted).length, JSON.stringify(over)).toBeGreaterThan(0);
   }
 });

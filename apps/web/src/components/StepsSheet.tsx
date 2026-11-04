@@ -8,11 +8,14 @@ import { CheckIcon } from "./icons.tsx";
 import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
 import { FieldRow, GlassButton } from "./ui.tsx";
 
-/** "8.000", "8,000" or "8000" as 8000; null outside 0–100,000 or not a whole number. */
+/**
+ * "8.000", "8,000", "8 000" or "8000" as 8000; null outside 0–100,000 or not a whole number. A
+ * separator only ever groups thousands: "7.5" or "8.000,5" is not 75 or 80,005.
+ */
 export function parseSteps(text: string): number | null {
-  const t = text.replace(/[.,\s]/g, "");
-  if (!/^\d+$/.test(t)) return null;
-  const n = Number(t);
+  const typed = text.trim();
+  if (!/^\d+$|^\d{1,3}(?:[.,\s]\d{3})+$/.test(typed)) return null;
+  const n = Number(typed.replace(/[.,\s]/g, ""));
   return n <= 100000 ? n : null;
 }
 

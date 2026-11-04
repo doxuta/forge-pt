@@ -47,7 +47,7 @@ async function json<T>(u: User, path: string): Promise<T> {
 }
 
 describe("GET /api/food/day", () => {
-  it("lists a line logged for yesterday, today or 6 days back only", async () => {
+  it("lists a line logged for yesterday, today or 7 days back only", async () => {
     // 09:00 on 2 Nov in Vietnam: last night's dinner is logged this morning.
     const env = await setupApp(at("2026-11-02", "09:00"));
     const u = await authed(env.app, env.db, env.clock);
@@ -70,10 +70,11 @@ describe("GET /api/food/day", () => {
     const today = await json<FoodToday>(u, "/api/food/today");
     expect(today.items).toEqual([]);
     expect(await json<FoodToday>(u, "/api/food/day?day=2026-11-02")).toEqual(today);
-    expect((await json<FoodToday>(u, "/api/food/day?day=2026-10-27")).items).toEqual([]);
+    // The 7th day back, the oldest one Tuần qua counts, still opens to be fixed.
+    expect((await json<FoodToday>(u, "/api/food/day?day=2026-10-26")).items).toEqual([]);
 
-    // A week back, tomorrow, no such day, or no day at all: 422.
-    for (const day of ["2026-10-26", "2026-11-03", "2026-02-30", "1-11-2026", ""]) {
+    // 8 days back, tomorrow, no such day, or no day at all: 422.
+    for (const day of ["2026-10-25", "2026-11-03", "2026-02-30", "1-11-2026", ""]) {
       const res = await u.get(`/api/food/day?day=${day}`);
       expect(res.status, day).toBe(422);
       expect(await res.json()).toEqual({ error: "invalid", message: "Ngày không hợp lệ" });

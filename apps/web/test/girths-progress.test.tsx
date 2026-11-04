@@ -69,7 +69,7 @@ const body = (over: Partial<BodyView> = {}): BodyView => ({
   due: true,
   lastDay: day(4),
   series,
-  readings: readGirths(series),
+  readings: readGirths(series, "2026-12-10"),
   ...over,
 });
 
@@ -199,7 +199,7 @@ it("speaks English on the measurements card and its sheet", async () => {
     const sheet = await screen.findByRole("dialog");
     expect(
       within(sheet).getByText(
-        `${waist} 86 cm, down 2,6 cm from 4 weeks ago. That's more than the tape's margin of error (2,5 cm), so it's most likely a real change.`,
+        `${waist} 85,6 cm, down 2,6 cm from 4 weeks ago. That's more than the tape's margin of error (2,5 cm), so it's most likely a real change.`,
         { exact: false },
       ),
     ).toBeInTheDocument();
