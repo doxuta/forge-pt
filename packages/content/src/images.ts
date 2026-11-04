@@ -7,7 +7,7 @@ const BASE = `https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@${COMMIT}/exe
 
 /**
  * Photos borrowed for exercises without their own upstream entry, checked by eye on 2026-10-29
- * (library/data/images-proposal.json). "exact" shows the same exercise under another upstream name;
+ * (library/data/images-proposal.json; the last two on 2026-11-04). "exact" shows the same exercise under another upstream name;
  * "close" a near variant, captioned as such. Kept apart from exercises.json: the import script
  * rewrites nameEn from upstreamId.
  */
@@ -25,6 +25,8 @@ const NEAR_PHOTOS: Readonly<Record<string, { upstreamId: string; fit: "exact" | 
     upstreamId: "One-Arm_Kettlebell_Military_Press_To_The_Side",
     fit: "close",
   },
+  "dumbbell-sumo-squat": { upstreamId: "Plie_Dumbbell_Squat", fit: "exact" },
+  "close-grip-push-up": { upstreamId: "Close-Grip_Push-Up_off_of_a_Dumbbell", fit: "close" },
 };
 
 // Start and end position photos; [] for exercises without a photo (or an unknown id).

@@ -152,10 +152,15 @@ const JOINT_EXTRA: Readonly<Record<string, readonly Joint[]>> = {
   "cable-pull-through": ["wrist"],
   "cable-fly": ["wrist"],
   "cable-lateral-raise": ["wrist"],
+  "lean-away-cable-lateral-raise": ["wrist"],
   "cable-rear-delt-fly": ["wrist"],
   "straight-arm-pulldown": ["wrist"],
   // Pulled to the face, the elbow bends under load as in a row.
   "face-pull": ["elbow", "wrist"],
+  // Off a high bar the hands stay above the shoulder, unlike the other rows.
+  "towel-row": ["shoulder"],
+  // Pressed from the forearms, the shoulder bears the body as in a push-up.
+  "sphinx-push-up": ["shoulder"],
 };
 
 /** A dumbbell or kettlebell hangs from the hand, unless it rests on the lifter. */

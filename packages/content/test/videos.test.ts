@@ -97,13 +97,21 @@ describe("imagesFor", () => {
   it("returns nothing for exercises without an upstream id or a near photo", () => {
     const without = EXERCISES.filter((e) => !e.upstreamId && imagesFor(e.id).length === 0);
     expect(without.map((e) => e.id).sort()).toEqual([
+      "bodyweight-lateral-raise",
+      "bodyweight-rear-delt-fly",
       "cable-lateral-raise",
       "dumbbell-hip-thrust",
       "hanging-knee-raise",
       "kettlebell-romanian-deadlift",
+      "lean-away-cable-lateral-raise",
       "pike-push-up",
       "pogo-hops",
+      "single-leg-calf-raise",
       "single-leg-dumbbell-calf-raise",
+      "sliding-leg-curl",
+      "sphinx-push-up",
+      "towel-biceps-curl",
+      "towel-row",
     ]);
   });
 });

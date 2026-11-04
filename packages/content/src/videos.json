@@ -71,6 +71,18 @@
     "channel": "ScottHermanFitness",
     "lang": "en"
   },
+  "bodyweight-lateral-raise": {
+    "youtubeId": "sk8RsQ6u1sI",
+    "title": "How to do Bodyweight lateral raises",
+    "channel": "Jerry Teixeira",
+    "lang": "en"
+  },
+  "bodyweight-rear-delt-fly": {
+    "youtubeId": "9LSiWKPY90A",
+    "title": "Bodyweight Rear Delt Fly",
+    "channel": "Kelly Family Fitness",
+    "lang": "en"
+  },
   "bodyweight-squat": {
     "youtubeId": "ax3eO8xBZVU",
     "title": "Bodyweight Squats For Beginners [How To Do Squats Without Weights]",
@@ -203,6 +215,12 @@
     "channel": "Testosterone Nation",
     "lang": "en"
   },
+  "close-grip-push-up": {
+    "youtubeId": "F1Lq9LnyvVc",
+    "title": "How to do Close Grip Push ups | A Tricep Killer!",
+    "channel": "Brian Moyle Fitness",
+    "lang": "en"
+  },
   "concentration-curl": {
     "youtubeId": "Jvj2wV0vOYU",
     "title": "How To: Dumbbell Concentration Curl",
@@ -263,6 +281,12 @@
     "channel": "ScottHermanFitness",
     "lang": "en"
   },
+  "dumbbell-reverse-curl": {
+    "youtubeId": "rV2asdIdXF0",
+    "title": "How to Do Reverse Curls With Dumbbells - Great Exercise for Building Bigger Forearms",
+    "channel": "Fit Father Project - Fitness For Busy Fathers",
+    "lang": "en"
+  },
   "dumbbell-reverse-fly": {
     "youtubeId": "ttvfGg9d76c",
     "title": "How To: Dumbbell Bent-Over Raise",
@@ -297,6 +321,12 @@
     "youtubeId": "hgkk12L_Umk",
     "title": "HOW TO DO A DUMBBELL STEP-UP | Coach Kelly Cues",
     "channel": "Kelly Matthews",
+    "lang": "en"
+  },
+  "dumbbell-sumo-squat": {
+    "youtubeId": "MwNY25e4QEA",
+    "title": "How To: Dumbbell Sumo Squat",
+    "channel": "Live Lean TV Daily Exercises",
     "lang": "en"
   },
   "dumbbell-walking-lunge": {
@@ -443,6 +473,12 @@
     "channel": "Simple Speed Coach",
     "lang": "en"
   },
+  "lean-away-cable-lateral-raise": {
+    "youtubeId": "MhipcBxVm-w",
+    "title": "Lean Away Low Cable Lateral Raise: How To",
+    "channel": "Hammer Fitness",
+    "lang": "en"
+  },
   "leg-extension": {
     "youtubeId": "YyvSfVjQeL0",
     "title": "How To: Leg Extension (Cybex)",
@@ -539,6 +575,12 @@
     "channel": "Jeff Nippard",
     "lang": "en"
   },
+  "scapular-pull-up": {
+    "youtubeId": "-ZIpSoTRsuE",
+    "title": "Scapular Pull Ups (Beginner to Advanced Progressions)",
+    "channel": "Zack Henderson",
+    "lang": "en"
+  },
   "seated-cable-row": {
     "youtubeId": "7o2oolbmzeI",
     "title": "How To: Seated Cable Low-Row || PERFECT FORM",
@@ -587,6 +629,12 @@
     "channel": "Ben Yanes",
     "lang": "en"
   },
+  "single-leg-calf-raise": {
+    "youtubeId": "qPd73snQfUs",
+    "title": "Single-Leg Calf Raise (HSS)",
+    "channel": "Hospital for Special Surgery",
+    "lang": "en"
+  },
   "single-leg-dumbbell-calf-raise": {
     "youtubeId": "RodSTSylf94",
     "title": "How To: Standing Single Dumbbell Single Leg Calf Raise",
@@ -603,6 +651,12 @@
     "youtubeId": "4I6txKzGkzk",
     "title": "Single-Leg Romanian Deadlift Exercise (Dumbbells)",
     "channel": "Fit Father Project - Fitness For Busy Fathers",
+    "lang": "en"
+  },
+  "sliding-leg-curl": {
+    "youtubeId": "b0XgPTE-J8w",
+    "title": "The Hamstring Slider",
+    "channel": "Testosterone Nation",
     "lang": "en"
   },
   "smith-machine-bench-press": {
@@ -647,6 +701,12 @@
     "channel": "ScottHermanFitness",
     "lang": "en"
   },
+  "sphinx-push-up": {
+    "youtubeId": "Xn4g0G2rS44",
+    "title": "SPHINX PUSHUP TUTORIAL with PROGRESSIONS | Calisthenics",
+    "channel": "WILLPOWER",
+    "lang": "en"
+  },
   "split-squat-jump": {
     "youtubeId": "rQVUltB7aUc",
     "title": "How to Do the Split Squat Jump",
@@ -675,6 +735,18 @@
     "youtubeId": "soX7zhZ7yfQ",
     "title": "Build your LATS with Straight Arm Pulldowns | Exercise Tutorial",
     "channel": "Buff Dudes Workouts",
+    "lang": "en"
+  },
+  "towel-biceps-curl": {
+    "youtubeId": "p8z4fhUWhP4",
+    "title": "How to Train the Biceps Without Weights - Towel Bicep Curls",
+    "channel": "Mike | J2FIT Strength & Conditioning",
+    "lang": "en"
+  },
+  "towel-row": {
+    "youtubeId": "u-8HEeDIuFU",
+    "title": "Pull-up Bar Towel Row",
+    "channel": "QikMood",
     "lang": "en"
   },
   "underhand-lat-pulldown": {

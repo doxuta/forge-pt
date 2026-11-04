@@ -202,6 +202,31 @@
     "reviewed": false
   },
   {
+    "id": "dumbbell-sumo-squat",
+    "nameVi": "Sumo squat tạ đơn",
+    "nameEn": "Dumbbell Sumo Squat",
+    "pattern": "squat",
+    "primary": ["quads", "adductors"],
+    "secondary": ["glutes"],
+    "equipment": ["dumbbells"],
+    "riskClass": "B",
+    "repRange": [6, 10],
+    "incrementKg": 2,
+    "loadType": "external",
+    "e1rmEligible": true,
+    "unilateral": false,
+    "longLengthBias": false,
+    "skill": 1,
+    "defaultRank": 9,
+    "cuesVi": [
+      "Chân rộng hơn vai, mũi chân chếch ra ngoài",
+      "Hai tay giữ một tạ đơn thả giữa hai chân",
+      "Hạ thẳng xuống, gối đi theo hướng mũi chân",
+      "Đẩy cả bàn chân xuống sàn, siết đùi trong khi đứng lên"
+    ],
+    "reviewed": false
+  },
+  {
     "id": "romanian-deadlift",
     "nameVi": "Deadlift Romania (RDL) thanh đòn",
     "nameEn": "Barbell Romanian Deadlift",
@@ -980,6 +1005,31 @@
     "reviewed": false
   },
   {
+    "id": "close-grip-push-up",
+    "nameVi": "Hít đất tay hẹp",
+    "nameEn": "Close-Grip Push-Up",
+    "pattern": "horizontal_push",
+    "primary": ["triceps", "chest"],
+    "secondary": ["front_delts"],
+    "equipment": ["bodyweight"],
+    "riskClass": "B",
+    "repRange": [8, 20],
+    "incrementKg": 2.5,
+    "loadType": "bodyweight",
+    "e1rmEligible": false,
+    "unilateral": false,
+    "longLengthBias": false,
+    "skill": 1,
+    "defaultRank": 13,
+    "cuesVi": [
+      "Tay rộng bằng vai hoặc hẹp hơn một chút",
+      "Khuỷu ép sát thân khi hạ",
+      "Hạ ngực gần chạm sàn rồi đẩy lên",
+      "Khó quá thì chống gối hoặc đặt tay lên bậc cao"
+    ],
+    "reviewed": false
+  },
+  {
     "id": "overhead-press",
     "nameVi": "Đẩy vai thanh đòn đứng",
     "nameEn": "Barbell Overhead Press",
@@ -1405,6 +1455,31 @@
     "reviewed": false
   },
   {
+    "id": "towel-row",
+    "nameVi": "Kéo khăn trên xà đơn (towel row)",
+    "nameEn": "Pull-Up Bar Towel Row",
+    "pattern": "horizontal_pull",
+    "primary": ["upper_back", "lats"],
+    "secondary": ["biceps", "rear_delts"],
+    "equipment": ["pullup_bar"],
+    "riskClass": "B",
+    "repRange": [8, 20],
+    "incrementKg": 2.5,
+    "loadType": "bodyweight",
+    "e1rmEligible": false,
+    "unilateral": false,
+    "longLengthBias": false,
+    "skill": 1,
+    "defaultRank": 10,
+    "cuesVi": [
+      "Vắt khăn dày qua xà, nắm hai đầu khăn",
+      "Ngả người ra sau, thân thẳng từ vai tới gót",
+      "Kéo ngực về phía tay, siết bả vai",
+      "Bước chân lên trước để khó hơn, lùi lại để dễ hơn"
+    ],
+    "reviewed": false
+  },
+  {
     "id": "lat-pulldown",
     "nameVi": "Kéo xô máy",
     "nameEn": "Lat Pulldown",
@@ -1704,6 +1779,30 @@
     "reviewed": false
   },
   {
+    "id": "lean-away-cable-lateral-raise",
+    "nameVi": "Nâng cáp sang ngang ngả người",
+    "nameEn": "Lean-Away Cable Lateral Raise",
+    "pattern": "isolation",
+    "primary": ["side_delts"],
+    "secondary": [],
+    "equipment": ["cable"],
+    "riskClass": "C",
+    "repRange": [12, 25],
+    "incrementKg": 2.5,
+    "loadType": "external",
+    "e1rmEligible": false,
+    "unilateral": true,
+    "longLengthBias": true,
+    "skill": 1,
+    "defaultRank": 24,
+    "cuesVi": [
+      "Ròng rọc đặt thấp, tay gần máy nắm cột, ngả người ra xa",
+      "Tay xa máy nâng sang ngang tới ngang vai, khuỷu dẫn đường",
+      "Hạ chậm, để cơ căng hết ở cuối tầm"
+    ],
+    "reviewed": false
+  },
+  {
     "id": "seated-dumbbell-lateral-raise",
     "nameVi": "Nâng tạ đơn sang ngang ngồi",
     "nameEn": "Seated Dumbbell Lateral Raise",
@@ -1725,6 +1824,31 @@
       "Ngồi thẳng ở mép ghế để không đánh đà",
       "Nâng tạ tới ngang vai, khuỷu dẫn đường",
       "Hạ chậm"
+    ],
+    "reviewed": false
+  },
+  {
+    "id": "bodyweight-lateral-raise",
+    "nameVi": "Nâng vai ngang không tạ (tựa khung cửa)",
+    "nameEn": "Bodyweight Lateral Raise",
+    "pattern": "isolation",
+    "primary": ["side_delts"],
+    "secondary": [],
+    "equipment": ["bodyweight"],
+    "riskClass": "C",
+    "repRange": [12, 25],
+    "incrementKg": 2.5,
+    "loadType": "bodyweight",
+    "e1rmEligible": false,
+    "unilateral": true,
+    "longLengthBias": false,
+    "skill": 1,
+    "defaultRank": 25,
+    "cuesVi": [
+      "Đứng nghiêng cạnh khung cửa, cánh tay ngang vai áp vào khung",
+      "Ngả người về phía khung, thân thẳng, chân đứng yên",
+      "Dùng vai đẩy thân về thẳng rồi ngả lại thật chậm",
+      "Đứng xa khung hơn thì khó hơn"
     ],
     "reviewed": false
   },
@@ -1825,6 +1949,31 @@
       "Hai ròng rọc cao ngang vai, bắt chéo dây",
       "Kéo tay ra sau theo đường ngang",
       "Về chậm có kiểm soát"
+    ],
+    "reviewed": false
+  },
+  {
+    "id": "bodyweight-rear-delt-fly",
+    "nameVi": "Ép tay nâng thân vai sau (nằm ngửa)",
+    "nameEn": "Bodyweight Rear Delt Fly",
+    "pattern": "isolation",
+    "primary": ["rear_delts"],
+    "secondary": ["upper_back"],
+    "equipment": ["bodyweight"],
+    "riskClass": "C",
+    "repRange": [10, 20],
+    "incrementKg": 2.5,
+    "loadType": "bodyweight",
+    "e1rmEligible": false,
+    "unilateral": false,
+    "longLengthBias": false,
+    "skill": 1,
+    "defaultRank": 35,
+    "cuesVi": [
+      "Nằm ngửa, dang tay ngang vai, nắm tay dựng ngón cái",
+      "Giữ thẳng tay, ép nắm tay xuống sàn để nâng thân trên",
+      "Siết hai bả vai ở đỉnh, không gập bụng",
+      "Hạ chậm về sàn"
     ],
     "reviewed": false
   },
@@ -2028,6 +2177,31 @@
     "reviewed": false
   },
   {
+    "id": "towel-biceps-curl",
+    "nameVi": "Cuốn tay với khăn",
+    "nameEn": "Towel Biceps Curl",
+    "pattern": "isolation",
+    "primary": ["biceps"],
+    "secondary": [],
+    "equipment": ["bodyweight"],
+    "riskClass": "C",
+    "repRange": [10, 20],
+    "incrementKg": 2.5,
+    "loadType": "bodyweight",
+    "e1rmEligible": false,
+    "unilateral": true,
+    "longLengthBias": false,
+    "skill": 1,
+    "defaultRank": 49,
+    "cuesVi": [
+      "Hai tay nắm khăn trước bụng, tay kia ghì xuống tạo lực cản",
+      "Cuốn tay tập lên, khuỷu sát thân",
+      "Hạ chậm, tay kia vẫn ghì",
+      "Làm đủ số lần rồi đổi tay"
+    ],
+    "reviewed": false
+  },
+  {
     "id": "cable-triceps-pushdown",
     "nameVi": "Đè cáp tay sau (pushdown)",
     "nameEn": "Cable Triceps Pushdown",
@@ -2153,6 +2327,31 @@
     "reviewed": false
   },
   {
+    "id": "sphinx-push-up",
+    "nameVi": "Hít đất nhân sư (sphinx)",
+    "nameEn": "Sphinx Push-Up",
+    "pattern": "isolation",
+    "primary": ["triceps"],
+    "secondary": ["front_delts"],
+    "equipment": ["bodyweight"],
+    "riskClass": "C",
+    "repRange": [6, 12],
+    "incrementKg": 2.5,
+    "loadType": "bodyweight",
+    "e1rmEligible": false,
+    "unilateral": false,
+    "longLengthBias": false,
+    "skill": 2,
+    "defaultRank": 56,
+    "cuesVi": [
+      "Plank trên cẳng tay, khuỷu ngay dưới vai",
+      "Duỗi khuỷu đẩy người lên tới khi thẳng tay",
+      "Thân thẳng, không đẩy bằng hông",
+      "Hạ chậm về cẳng tay; khó quá thì chống gối"
+    ],
+    "reviewed": false
+  },
+  {
     "id": "leg-extension",
     "nameVi": "Đá đùi máy",
     "nameEn": "Leg Extension",
@@ -2221,6 +2420,31 @@
     "skill": 1,
     "defaultRank": 72,
     "cuesVi": ["Nằm sấp, gối ngay mép đệm", "Hông áp đệm, không nhấc hông khi kéo", "Hạ chậm"],
+    "reviewed": false
+  },
+  {
+    "id": "sliding-leg-curl",
+    "nameVi": "Móc đùi trượt gót",
+    "nameEn": "Sliding Leg Curl",
+    "pattern": "isolation",
+    "primary": ["hamstrings"],
+    "secondary": ["glutes"],
+    "equipment": ["bodyweight"],
+    "riskClass": "C",
+    "repRange": [10, 20],
+    "incrementKg": 2.5,
+    "loadType": "bodyweight",
+    "e1rmEligible": false,
+    "unilateral": false,
+    "longLengthBias": false,
+    "skill": 2,
+    "defaultRank": 73,
+    "cuesVi": [
+      "Nằm ngửa, gót đặt lên khăn trên sàn trơn",
+      "Nâng hông, thân thẳng từ vai tới gối",
+      "Đẩy gót ra chậm, hông không rơi",
+      "Co gối kéo gót về; khó quá thì chỉ làm phần đẩy ra"
+    ],
     "reviewed": false
   },
   {
@@ -2398,6 +2622,31 @@
     "reviewed": false
   },
   {
+    "id": "single-leg-calf-raise",
+    "nameVi": "Nhón gót một chân",
+    "nameEn": "Single-Leg Calf Raise",
+    "pattern": "isolation",
+    "primary": ["calves"],
+    "secondary": [],
+    "equipment": ["bodyweight"],
+    "riskClass": "C",
+    "repRange": [12, 25],
+    "incrementKg": 2.5,
+    "loadType": "bodyweight",
+    "e1rmEligible": false,
+    "unilateral": true,
+    "longLengthBias": false,
+    "skill": 1,
+    "defaultRank": 96,
+    "cuesVi": [
+      "Đứng một chân, tay vịn nhẹ tường",
+      "Nhón cao hết cỡ trên nửa trước bàn chân",
+      "Hạ chậm tới khi gót gần chạm sàn",
+      "Đứng trên bậc thềm để xuống sâu hơn khi đã quen"
+    ],
+    "reviewed": false
+  },
+  {
     "id": "straight-arm-pulldown",
     "nameVi": "Kéo cáp tay thẳng",
     "nameEn": "Straight-Arm Cable Pulldown",
@@ -2498,6 +2747,31 @@
     "reviewed": false
   },
   {
+    "id": "scapular-pull-up",
+    "nameVi": "Treo xà nhấc bả vai (scapular pull-up)",
+    "nameEn": "Scapular Pull-Up",
+    "upstreamId": "Scapular_Pull-Up",
+    "pattern": "isolation",
+    "primary": ["upper_back"],
+    "secondary": ["lats"],
+    "equipment": ["pullup_bar"],
+    "riskClass": "C",
+    "repRange": [10, 20],
+    "incrementKg": 2.5,
+    "loadType": "bodyweight",
+    "e1rmEligible": false,
+    "unilateral": false,
+    "longLengthBias": false,
+    "skill": 1,
+    "defaultRank": 113,
+    "cuesVi": [
+      "Treo duỗi thẳng tay trên xà, tay sấp rộng bằng vai",
+      "Giữ thẳng khuỷu, kéo bả vai xuống và ra sau để người nhích lên",
+      "Thả chậm về tư thế treo, vai giãn ra"
+    ],
+    "reviewed": false
+  },
+  {
     "id": "dumbbell-wrist-curl",
     "nameVi": "Cuốn cổ tay tạ đơn",
     "nameEn": "Dumbbell Wrist Curl",
@@ -2519,6 +2793,31 @@
       "Cẳng tay tựa trên đùi, cổ tay thò ra ngoài gối",
       "Lòng bàn tay ngửa, cuốn cổ tay lên",
       "Hạ chậm hết tầm"
+    ],
+    "reviewed": false
+  },
+  {
+    "id": "dumbbell-reverse-curl",
+    "nameVi": "Cuốn tạ đơn tay sấp (reverse curl)",
+    "nameEn": "Standing Dumbbell Reverse Curl",
+    "upstreamId": "Standing_Dumbbell_Reverse_Curl",
+    "pattern": "isolation",
+    "primary": ["forearms", "biceps"],
+    "secondary": [],
+    "equipment": ["dumbbells"],
+    "riskClass": "C",
+    "repRange": [10, 20],
+    "incrementKg": 2,
+    "loadType": "external",
+    "e1rmEligible": false,
+    "unilateral": false,
+    "longLengthBias": false,
+    "skill": 1,
+    "defaultRank": 122,
+    "cuesVi": [
+      "Lòng bàn tay úp xuống suốt hiệp",
+      "Khuỷu sát thân, cuốn tạ lên tới gần ngang vai",
+      "Cổ tay thẳng, hạ chậm tới khi tay duỗi"
     ],
     "reviewed": false
   },
