@@ -290,15 +290,51 @@ describe("a rising waist is fat only above its healthy level", () => {
 });
 
 describe("after a goal switch", () => {
-  it("reads no weeks before it: unclear until three weeks after", () => {
+  it("reads no weeks before it: unclear until three weeks past its settling week", () => {
     // Five weeks of losing, now read by a gain goal.
     const cut = trend(-0.4);
     expect(bodyVerdict({ ...gain, weighIns: cut, girths: [], lifts: [] }).kind).toBe("not_gaining");
     const since = (days: number) =>
       bodyVerdict({ ...gain, weighIns: cut, girths: [], lifts: [], since: addDays(TODAY, -days) });
-    expect(since(20)).toMatchObject({ kind: "unclear", weightChange: null });
-    // Day 21: the change since the switch only.
-    expect(since(21).weightChange).toBe(-1.2);
+    expect(since(27)).toMatchObject({ kind: "unclear", weightChange: null });
+    // Day 28: the change since the settling week only.
+    expect(since(28).weightChange).toBe(-1.2);
+  });
+
+  // goal-switch W10: tissue +0.4 kg, water +1.1 kg. The verdict said +1.3 kg against +0.7 the same
+  // morning the check-in, which skips this week, raised the target for a weight barely rising.
+  it("leaves the settling week's water out of the weight, as the check-in does", () => {
+    const refill = trend(0.1).map((w, i) => {
+      const day = i - 35; // days from today
+      return { ...w, kg: w.kg + (day < -28 ? 0 : day < -21 ? (1 * (day + 28)) / 7 : 1) };
+    });
+    const v = bodyVerdict({
+      ...gain,
+      weighIns: refill,
+      girths: [],
+      lifts: [],
+      since: addDays(TODAY, -28),
+    });
+    expect(v.weightChange).toBe(0.3);
+    expect(v.kind).toBe("gain_unknown");
+  });
+
+  it("still compares lifts from the switch day itself: strength has no water week", () => {
+    const squat = {
+      nameVi: "Squat",
+      points: [
+        { day: addDays(TODAY, -25), e1rm: 80 },
+        { day: addDays(TODAY, -4), e1rm: 84 },
+      ],
+    };
+    const v = bodyVerdict({
+      ...gain,
+      weighIns: trend(0.15),
+      girths: [],
+      lifts: [squat],
+      since: addDays(TODAY, -26),
+    });
+    expect(v).toMatchObject({ kind: "unclear", liftsUp: ["Squat"] });
   });
 
   it("compares lifts only from it on", () => {
@@ -328,6 +364,49 @@ it("reads no four-week change across a month without weigh-ins (scratchpad sim/g
   expect(bodyVerdict({ ...lose, weighIns: t, girths: [], lifts: [] })).toMatchObject({
     kind: "unclear",
     weightChange: null,
+  });
+});
+
+// inconsistent 30/11: a skipped week after 12 days of data read "losing fat, on track" from
+// weigh-ins 11 days old, and moved with no new weigh-in, while Tuần said none came that week.
+describe("reads no change from old or short weigh-ins", () => {
+  const lose = { ...gain, goal: "lose" as const, ratePctPerWeek: 0.5, weightKg: 69.8 };
+  const series = (entries: ReadonlyArray<[string, number]>): WeighIn[] =>
+    entries.map(([day, kg]) => ({ day, kg, status: "ok" }));
+  const read = (weighIns: WeighIn[], today: string) =>
+    bodyVerdict({ ...lose, today, weighIns, girths: [], lifts: [] });
+  const stale = series([
+    ["2026-11-02", 70.4],
+    ["2026-11-04", 70.1],
+    ["2026-11-07", 70.4],
+    ["2026-11-10", 69],
+    ["2026-11-13", 69.6],
+    ["2026-11-16", 70.3],
+    ["2026-11-19", 69.2],
+  ]);
+
+  it("says nothing while the newest weigh-in sits over a week old", () => {
+    for (const today of ["2026-11-27", "2026-11-30", "2026-12-06", "2026-12-12"])
+      expect(read(stale, today), today).toMatchObject({ kind: "unclear", weightChange: null });
+  });
+
+  it("says nothing of 12 days of weigh-ins, however recent", () => {
+    const recent = stale.map((w) => ({ ...w, day: addDays(w.day, 11) }));
+    expect(read(recent, "2026-11-30")).toMatchObject({ kind: "unclear", weightChange: null });
+  });
+
+  it("reads three weeks of weigh-ins until the newest is over a week old", () => {
+    const steady = trend(-0.4);
+    const stopped = steady.filter((w) => w.day <= addDays(TODAY, -7));
+    expect(read(stopped, TODAY).weightChange).toBe(-1.2);
+    const longer = steady.filter((w) => w.day <= addDays(TODAY, -8));
+    expect(read(longer, TODAY)).toMatchObject({ kind: "unclear", weightChange: null });
+  });
+
+  it("keeps reading someone who weighs in once a week, on any day of it", () => {
+    const weekly = trend(-0.4).filter((_, i) => i % 7 === 0);
+    for (let d = 0; d < 7; d++)
+      expect(read(weekly, addDays(TODAY, d)).weightChange, `+${d}`).not.toBeNull();
   });
 });
 

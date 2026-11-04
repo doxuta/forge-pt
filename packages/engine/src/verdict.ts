@@ -1,5 +1,5 @@
 import { slopeKgPerDay, slopePoints } from "./checkin.ts";
-import { ENERGY } from "./constants.ts";
+import { CHECKIN, ENERGY } from "./constants.ts";
 import type { Goal } from "./domain.ts";
 import type { GirthReading, Site } from "./girth.ts";
 import { addDays, daysBetween } from "./time.ts";
@@ -12,7 +12,7 @@ import type { WeighIn } from "./weight.ts";
  * with what it rests on, and changes nothing by itself — the owner decides (e.g. a slower rate).
  */
 export type VerdictKind =
-  | "unclear" // under 3 weeks of weigh-ins (since any jump, gap or goal switch)
+  | "unclear" // under 3 weeks of weigh-ins (since any jump, gap or a goal switch's settling week)
   | "lean_gain" // weight up, muscle signs up, fat not rising above its healthy level
   | "mixed_gain" // weight up, muscle signs up, waist rising with fat above its healthy level
   | "fat_gain" // weight up, waist rising with fat above its healthy level, no muscle sign
@@ -30,7 +30,7 @@ export interface BodyVerdict {
   /**
    * The weight's change over the last four weeks, kg: the check-in's slope through the weigh-ins
    * times the days they cover; null under 3 weeks of weigh-ins since the last confirmed jump, gap
-   * or goal switch.
+   * or goal switch's settling week, which also means the newest is at most a week old.
    */
   weightChange: number | null;
   /** The change the goal's rate expects over the same span, kg (0 for recomp). */
@@ -61,15 +61,20 @@ const round1 = (x: number) => Math.round(x * 10) / 10;
  * goal switch): its Huber slope through the weigh-ins times the days they cover. One estimator, so
  * Tiến độ never says "not gaining" of a weight the check-in reads as rising (gainer-undereats: the
  * smoothed average, still carrying older high readings, gave +0.2 kg where the slope read +0.7).
- * Null when the weigh-ins do not reach three weeks back.
+ * A switch's first days are water and glycogen, so it starts after them, as the check-in does
+ * (goal-switch: a refill read as twice the plan on the morning the check-in raised the target).
+ * Null when the weigh-ins cover under three weeks. In a 28-day window that also rules out a newest
+ * weigh-in over CHECKIN.gapDays old (inconsistent: "losing fat" read off 12 days, 11 days stale).
  */
 function weightChange(weighIns: readonly WeighIn[], today: string, since: string) {
   const back = addDays(today, -SPAN_DAYS);
-  const pts = slopePoints(weighIns, since > back ? since : back, addDays(today, 1));
+  const settled = since && addDays(since, CHECKIN.transitionDays);
+  const pts = slopePoints(weighIns, settled > back ? settled : back, addDays(today, 1));
   const first = pts[0];
   const last = pts.at(-1);
-  if (!first || !last || pts.length < 3 || first.day > addDays(today, -MIN_DAYS)) return null;
+  if (!first || !last || pts.length < 3) return null;
   const days = daysBetween(first.day, last.day);
+  if (days < MIN_DAYS) return null;
   return { kg: round1(slopeKgPerDay(pts) * days), days };
 }
 
@@ -113,7 +118,10 @@ export function bodyVerdict(x: {
     nameVi: string;
     points: ReadonlyArray<{ day: string; e1rm: number; eased?: boolean }>;
   }>;
-  /** The day the goal last switched: weeks before it are never judged by the new goal. */
+  /**
+   * The day the goal last switched: weeks before it are never judged by the new goal, and the
+   * weight only from CHECKIN.transitionDays after it.
+   */
   since?: string | null;
 }): BodyVerdict {
   const since = x.since ?? "";

@@ -605,7 +605,7 @@ describe("GET /api/progress", () => {
     expect(stats.thisWeekDone).toBe(0);
   });
 
-  it("judges a new goal only from the switch on: unclear for its first 21 days", {
+  it("judges a new goal only from the switch on: unclear for its first 28 days", {
     timeout: 120_000,
   }, async () => {
     // scratchpad sim/goalflip.ts: 40 mornings of a cut, then a switch to gain on day N.
@@ -645,13 +645,13 @@ describe("GET /api/progress", () => {
     const bulk = { ...USER_A, goal: "gain", ratePctPerWeek: 0.25 };
     expect((await u.put("/api/profile", bulk)).status).toBe(200);
     // Read by the gain goal, those four cut weeks would say "not gaining" from day N on.
-    for (let k = 0; k <= 21; k++) {
+    for (let k = 0; k <= 28; k++) {
       const today = addDays(N, k);
       env.clock.now = new Date(`${today}T01:00:00Z`);
       await weigh(today, Math.round((76.8 + 0.03 * k) * 100) / 100);
       const { verdict } = await progress(u);
-      if (k <= 20) expect(verdict.kind, today).toBe("unclear");
-      // Three weeks since the switch: the window opens on time.
+      if (k <= 27) expect(verdict.kind, today).toBe("unclear");
+      // Three weeks past the settling week the check-in skips too: the window opens on time.
       else expect(verdict.weightChange, today).not.toBeNull();
     }
   });

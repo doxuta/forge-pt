@@ -230,8 +230,8 @@ export default {
     "Sleep 7 hours: last week averaged {hours} a night. Short sleep slows muscle gain.",
   "Đo vòng eo và bắp tay mỗi tuần để Forge biết bạn lên cơ hay lên mỡ.":
     "Measure your waist and arms every week so Forge can tell muscle from fat.",
-  "Cân mỗi sáng trước khi ăn. Cân đều khoảng 3 tuần là Forge biết bạn đang lên cơ hay lên mỡ.":
-    "Weigh in every morning before eating. After about 3 weeks of steady weigh-ins, Forge can tell muscle from fat.",
+  "Cân mỗi sáng trước khi ăn. Cân đều vài tuần là Forge biết bạn đang lên cơ hay lên mỡ.":
+    "Weigh in every morning before eating. After a few weeks of steady weigh-ins, Forge can tell muscle from fat.",
   "Cứ ăn đúng chỉ tiêu và cân đều mỗi sáng, thứ Hai tới Forge sẽ xem lại calo.":
     "Keep eating to your targets and weighing in every morning; Forge reviews your calories next Monday.",
   "Giữ nguyên như tuần này.": "Keep doing what you did this week.",

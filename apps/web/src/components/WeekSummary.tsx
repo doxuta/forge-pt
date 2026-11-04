@@ -184,7 +184,7 @@ export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
   if (v.kind === "unclear")
     return {
       text: t(
-        "Cân mỗi sáng trước khi ăn. Cân đều khoảng 3 tuần là Forge biết bạn đang lên cơ hay lên mỡ.",
+        "Cân mỗi sáng trước khi ăn. Cân đều vài tuần là Forge biết bạn đang lên cơ hay lên mỡ.",
       ),
       metric: "weight",
     };

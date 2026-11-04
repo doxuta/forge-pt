@@ -187,7 +187,7 @@ const BMI_VI: Record<BmiBand, string> = {
 /** Vietnam MoH 2022's normal band, the same cut-offs as bmiBand. */
 const BMI_NORMAL = [18.5, 22.9] as const;
 const VERDICT_VI: Record<VerdictKind, string> = {
-  unclear: "chưa đủ 3 tuần cân để đọc",
+  unclear: "chưa đủ vài tuần cân gần đây để đọc",
   // Fat counts only above its healthy level (owner ruling 2026-11-04): a waist that grows while
   // waist/height stays under 0,5 is not fat gain.
   lean_gain: "cân lên, có dấu hiệu cơ tăng: lên cơ là chính",
