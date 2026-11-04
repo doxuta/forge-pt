@@ -32,7 +32,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, EyeIcon, EyeOffIcon } from "../components/icons.tsx";
-import { LineChart, segments } from "../components/LineChart.tsx";
+import { axisTicks, dayTicks, LineChart, PLOT_WIDTH } from "../components/LineChart.tsx";
 import { ModalSheet, SheetTitle } from "../components/ModalSheet.tsx";
 import { savedLine } from "../components/NextSessionCard.tsx";
 import { hoursVi } from "../components/SleepSheet.tsx";
@@ -346,14 +346,12 @@ function WeightBody({ data }: { data: ProgressView }) {
   const end = short ? addDays(latest, pad) : ([today, latest].sort().at(-1) ?? today);
   const origin = short ? addDays(first, -pad) : ([first, addDays(end, -6)].sort()[0] ?? end);
   const x = (day: string) => daysBetween(origin, day);
-  // A date every 2 days on a short axis, every week up to a month, then every 2 weeks; oldest first.
-  const span = daysBetween(origin, end);
-  const step = span <= 10 ? 2 : span <= 31 ? 7 : 14;
-  const ticks: string[] = [];
-  for (let d = end; d >= origin; d = addDays(d, -step)) ticks.unshift(d);
+  // The band's dates are on the axis too: it runs that far, and the step fits the whole width.
+  const lastWeeks = last && projection?.at(-1)?.weeks;
+  const bandEnd = last && lastWeeks ? addDays(last.day, 7 * lastWeeks) : undefined;
+  const xTicks = axisTicks({ origin, end, today, bandEnd });
   // Each weigh-in is drawn from the first one on; the average joins once there are enough.
   const dots = weighIns.map((w) => ({ x: x(w.day), y: w.kg, muted: w.status === "excluded" }));
-  const xTicks = ticks.map((day) => ({ x: x(day), label: dayShort(day) }));
   // Touch a day for its number, as in Health.
   const readouts = weighIns.map((w) => ({
     x: x(w.day),
@@ -514,7 +512,8 @@ function Gauge({
 }
 
 /** The BMI chart's box: the plot, a gutter on its left for the cut-offs, one on its right for the names. */
-const BMI_BOX = { width: 320, plot: 148, left: 30, names: 74, dates: 18 };
+// The plot's width kept clear of the zone names, in chart units, so they never sit on the line.
+const BMI_NAMES = 66;
 
 /**
  * The BMI range the chart shows: the data and 1 point either side, widened to the nearest cut-off
@@ -581,34 +580,16 @@ function BmiChart({ data }: { data: ProgressView }) {
     );
   const reading = `BMI ${numberVi(body.bmi)}`;
   const level = t("mức {band}", { band: t(BMI_BAND_VI[body.bmiBand]) });
-  // The last point is the reading the gauge shows: body.bmi, from the unrounded kg.
-  const value = numberVi(body.bmi);
   const change = bmiChange(first, last, body.bmi);
   // The weight chart's time axis: at least the last four weeks up to today.
   const today = localDate(new Date());
   const end = [today, last.day].sort().at(-1) ?? today;
   const origin = [first.day, addDays(end, -27)].sort()[0] ?? end;
-  const { width: W, plot: H, left: L, names: R } = BMI_BOX;
-  // The line keeps clear of both gutters: the zone names never sit on it.
-  const x0 = L + 6;
-  const x1 = W - R;
   const span = daysBetween(origin, end);
-  const sx = (day: string) => x0 + (daysBetween(origin, day) / span) * (x1 - x0);
-  // A date every week back from today; every few weeks when a week is narrower than a date
-  // (36 units, "27/10" and a gap), as over the 12 weeks the screen can hold.
-  const step = 7 * Math.ceil(36 / (((x1 - x0) * 7) / span));
-  const ticks: string[] = [];
-  for (let d = end; d >= origin; d = addDays(d, -step)) ticks.unshift(d);
+  // Days past today's end hold the zone names: plain room, with no date under it.
+  const plotDays = (span * PLOT_WIDTH) / (PLOT_WIDTH - BMI_NAMES);
   const [lo, hi] = bmiRange(stretch.map((p) => p.bmi));
-  const sy = (v: number) => ((hi - v) / (hi - lo)) * H;
-  const r1 = (v: number) => Math.round(v * 10) / 10;
-  const [cx, cy] = [r1(sx(last.day)), r1(sy(last.bmi))];
-  // The value sits left of the dot, on the side the last week's line does not come from, and
-  // flips when that side would leave the box (a BMI far above the 25 cut-off sits at the top).
-  const weekAgo = stretch.findLast((p) => daysBetween(p.day, last.day) >= 7) ?? first;
-  let labelY = last.bmi < weekAgo.bmi ? cy + 17 : cy - 9;
-  if (labelY - 9 < 0) labelY = cy + 17;
-  else if (labelY > H) labelY = cy - 9;
+  const points = stretch.map((p) => ({ x: daysBetween(origin, p.day), y: p.bmi, gap: p.gap }));
   return (
     <div className="mt-4 border-t border-separator pt-4">
       <p className="t-head text-text">
@@ -616,130 +597,62 @@ function BmiChart({ data }: { data: ProgressView }) {
         {` · ${level}`}
       </p>
       <p className="t-sub text-text-2">{change}</p>
-      <svg
-        role="img"
-        aria-label={`${reading}, ${level}. ${change}.`}
-        viewBox={`0 0 ${W} ${H + BMI_BOX.dates}`}
-        className="mt-3 h-auto w-full text-body"
-      >
-        {BMI_ZONES.map((z, i) => {
-          const top = Math.min(z.top, hi);
-          const bottom = Math.max(BMI_ZONES[i - 1]?.top ?? lo, lo);
-          if (top <= bottom) return null;
-          const y = sy(top);
-          const h = sy(bottom) - y;
-          return (
-            <g key={z.band}>
-              {/* Fainter in the dark, where the zone colours at 18% turn muddy on the grey card. */}
-              <rect
-                x={L}
-                y={r1(y)}
-                width={W - L}
-                height={r1(h)}
-                className={`${z.fill} opacity-18 dark:opacity-12`}
-              />
-              {/* A zone cut thinner than its name keeps only its colour. */}
-              {h >= 13 && (
-                // A halo in the card colour keeps the name readable on the stripe in light mode.
-                <text
-                  x={W - 6}
-                  y={r1(y + h / 2 + 4)}
-                  fontSize={11}
-                  textAnchor="end"
-                  strokeWidth={3}
-                  strokeLinejoin="round"
-                  paintOrder="stroke"
-                  className="fill-text-2 stroke-card"
-                >
-                  {t(BMI_BAND_VI[z.band])}
-                </text>
-              )}
-            </g>
-          );
-        })}
-        {BMI_CUTS.filter((c) => c > lo && c < hi).map((c) => (
-          <g key={c}>
-            <line
-              x1={L}
-              x2={W}
-              y1={r1(sy(c))}
-              y2={r1(sy(c))}
-              strokeDasharray="2 3"
-              className="stroke-separator"
-            />
-            <text
-              x={L - 4}
-              y={r1(sy(c) + 4)}
-              fontSize={11}
-              textAnchor="end"
-              className="fill-text-2"
-            >
-              {numberVi(c)}
-            </text>
-          </g>
-        ))}
-        {/* As the weight chart: cut at a gap, where nothing was weighed; a lone point is a dot. */}
-        {segments(stretch.map((p) => ({ x: r1(sx(p.day)), y: r1(sy(p.bmi)), gap: p.gap }))).map(
-          (piece) =>
-            piece.length === 1 ? (
-              <circle
-                key={piece[0]?.x}
-                cx={piece[0]?.x}
-                cy={piece[0]?.y}
-                r={2.5}
-                fill="currentColor"
-              />
-            ) : (
-              <polyline
-                key={piece[0]?.x}
-                points={piece.map((p) => `${p.x},${p.y}`).join(" ")}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2.5}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            ),
-        )}
-        <circle
-          cx={cx}
-          cy={cy}
-          r={4.5}
-          fill="currentColor"
-          strokeWidth={2}
-          className="stroke-card"
+      <div className="mt-3">
+        <LineChart
+          label={`${reading}, ${level}. ${change}.`}
+          tone="weight"
+          line={points}
+          dots={points.slice(-1).map((p) => ({ ...p, solid: true }))}
+          xDomain={[0, plotDays]}
+          yAxis={{
+            minSpan: 0,
+            format: numberVi,
+            lines: BMI_CUTS.filter((c) => c > lo && c < hi),
+            range: [lo, hi],
+          }}
+          xTicks={axisTicks({ origin, end, today, plotDays })}
+          readouts={stretch.map((p, i) => ({
+            ...(points[i] as { x: number; y: number }),
+            // The last point is the reading the gauge shows.
+            text: `${dayShort(p.day)} · BMI ${numberVi(p === last ? body.bmi : p.bmi)}`,
+          }))}
+          behind={({ y, left, right }) =>
+            BMI_ZONES.map((z, i) => {
+              const top = y(Math.min(z.top, hi));
+              const height = y(Math.max(BMI_ZONES[i - 1]?.top ?? lo, lo)) - top;
+              if (height <= 0) return null;
+              return (
+                <g key={z.band}>
+                  {/* Fainter in the dark, where the zone colours at 18% turn muddy on the grey card. */}
+                  <rect
+                    x={left}
+                    y={top}
+                    width={right - left}
+                    height={height}
+                    className={`${z.fill} opacity-18 dark:opacity-12`}
+                  />
+                  {/* A zone cut thinner than its name keeps only its colour. */}
+                  {height >= 13 && (
+                    // A halo in the card colour keeps the name readable on the stripe in light mode.
+                    <text
+                      x={right - 4}
+                      y={top + height / 2 + 4}
+                      fontSize={11}
+                      textAnchor="end"
+                      strokeWidth={3}
+                      strokeLinejoin="round"
+                      paintOrder="stroke"
+                      className="fill-text-2 stroke-card"
+                    >
+                      {t(BMI_BAND_VI[z.band])}
+                    </text>
+                  )}
+                </g>
+              );
+            })
+          }
         />
-        {/* The same halo: the line and the stripes stop short of the figure. */}
-        <text
-          x={cx - 9}
-          y={r1(labelY)}
-          fontSize={12}
-          fontWeight={600}
-          textAnchor="end"
-          strokeWidth={3}
-          strokeLinejoin="round"
-          paintOrder="stroke"
-          className="fill-body-text stroke-card"
-        >
-          {value}
-        </text>
-        {/* Each date centred on its day; the names' gutter leaves room for the last one. */}
-        {ticks.map((d) => {
-          const tx = r1(sx(d));
-          return (
-            <text
-              key={d}
-              x={tx}
-              y={H + BMI_BOX.dates - 3}
-              fontSize={12}
-              textAnchor={tx - x0 < 16 ? "start" : "middle"}
-              className="fill-text-2"
-            >
-              {dayShort(d)}
-            </text>
-          );
-        })}
-      </svg>
+      </div>
     </div>
   );
 }
@@ -872,7 +785,6 @@ function GirthSheet({
   const lastLog = logs.at(-1);
   const x = (day: string) => (first ? daysBetween(first.day, day) : 0);
   const points = logs.map((l) => ({ x: x(l.day), y: l.cm }));
-  const cms = logs.map((l) => l.cm);
   return (
     <ModalSheet label={name} onClose={onClose}>
       <div className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
@@ -884,11 +796,17 @@ function GirthSheet({
               label={t("Biểu đồ {name}", { name })}
               tone="weight"
               line={points}
-              dots={points}
-              yLabels={[`${numberVi(Math.min(...cms))} cm`, `${numberVi(Math.max(...cms))} cm`]}
-              xTicks={[...new Set([first.day, lastLog.day])].map((day) => ({
-                x: x(day),
-                label: dayShort(day),
+              dots={points.map((p) => ({ ...p, solid: true }))}
+              yAxis={{ minSpan: 2, format: numberVi }}
+              xTicks={dayTicks(
+                logs.map((l) => l.day),
+                first.day,
+                localDate(new Date()),
+              )}
+              readouts={logs.map((l) => ({
+                x: x(l.day),
+                y: l.cm,
+                text: `${dayShort(l.day)} · ${numberVi(l.cm)} cm`,
               }))}
             />
             <p className="mt-1 t-foot text-text-2">{t("{n} lần đo", { n: logs.length })}</p>
@@ -948,11 +866,22 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
               label={t("Sức nâng tối đa (ước tính) của {name}", { name })}
               tone="workout"
               line={lift.points.map((p) => ({ x: daysBetween(first.day, p.day), y: p.e1rm }))}
-              dots={lift.points.map((p) => ({ x: daysBetween(first.day, p.day), y: p.e1rm }))}
-              yLabels={[
-                `${kg(Math.min(...lift.points.map((p) => p.e1rm)))} kg`,
-                `${kg(Math.max(...lift.points.map((p) => p.e1rm)))} kg`,
-              ]}
+              dots={lift.points.map((p) => ({
+                x: daysBetween(first.day, p.day),
+                y: p.e1rm,
+                solid: true,
+              }))}
+              yAxis={{ minSpan: 5, format: kg }}
+              xTicks={dayTicks(
+                lift.points.map((p) => p.day),
+                first.day,
+                localDate(new Date()),
+              )}
+              readouts={lift.points.map((p) => ({
+                x: daysBetween(first.day, p.day),
+                y: p.e1rm,
+                text: `${dayShort(p.day)} · ${kg(p.e1rm)} kg`,
+              }))}
             />
           ) : (
             // Before the chart: the sessions so far as dots, and how many more it needs.
