@@ -114,6 +114,17 @@ forearm does just above the styloids: 0.22 cm for the owner, 0.24 cm for the big
 trunk's scale and move at their root; _LIMB blends the fields over the shoulders and hips (a Gaussian of
 the plain weights on a 1 cm grid, sigma 3 cm, within 12-24 cm of the joint; on the skin also smoothed over
 the surface). Four to seven passes of measure-and-correct bring every site within 0.005 cm (about 1 s for both layers on an M-series Mac, in the worker).
+The shoulder ring (body3dFit.ts shoulderTarget, fit-only, no rig site, the model files do not change): ANSUR's
+shoulder circumference, level, the convex hull of trunk and both upper arms, the largest reading of five levels 0.5
+to 6.5 cm under the shoulder joints. Left alone it read 111.4 cm on the owner (chest 82, ratio 1.36; ANSUR II lean
+men: median 1.186, max 1.276). A shoulder tape pins it; else a chest tape estimates it as chest x 1.186 (a population
+figure, kept within 0.56-0.80 of stature); with neither nothing changes, to the byte. The pin is a level warp over all
+classes: the far side of the deltoids moves in by a solved amount, spread nearly evenly across the width, between the
+chest tape (on the trunk) or the arm tape (on an arm) and the acromions; depth goes with it at 3 per metre of the move,
+5 more at the deltoids (rounding the hull's corners), running on over the acromions up to the neck. Costs: the owner's
+deltoid is narrowest at the ring's lower levels and about 1 cm wider per side at the acromions (the bone stays above
+0.21 of stature, so the top cannot come in further), and about 12 % of shoulder cap edges are over 20 % shorter than
+the sculpt's: a 97 cm ring asks about a fifth off a sculpt this broad.
 The skin shell is sized to the tape; the muscles to the tape minus 2 pi x (skin 0.15 cm + the segment's
 InBody subcutaneous fat over its skin area, weighted per site). The skin is fitted after the muscles and
 takes their limb moves (one skeleton), so the shell stays round the muscles. Then a clearance pass

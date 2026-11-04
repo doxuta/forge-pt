@@ -1,5 +1,5 @@
 import { MUSCLE_VI, SITE_VI } from "@forge/content";
-import { INBODY_SEGMENTS, type InBodySegment, SITES, type Site } from "@forge/engine";
+import { INBODY_SEGMENTS, type InBodySegment } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import {
   type CSSProperties,
@@ -17,7 +17,13 @@ import { numberVi } from "../../lib/numbers.ts";
 import { profileQueryOptions } from "../../lib/onboarding.ts";
 // The fit's helpers are plain TypeScript; the scene is types only: a value import would pull
 // three.js into the InBody screen's bundle.
-import { type BodyNumbers, latestGirths, type PartKind } from "./body3dFit.ts";
+import {
+  type BodyNumbers,
+  latestGirths,
+  type PartKind,
+  TAPE_SITES,
+  type TapeSite,
+} from "./body3dFit.ts";
 import type { Body3DScene, Pick, SceneColours } from "./body3dScene.ts";
 
 /**
@@ -830,7 +836,7 @@ export function Body3D({
             aria-label={t("Vòng đo")}
             className="mt-2 flex min-w-0 flex-wrap justify-center gap-1.5 border-0 p-0"
           >
-            {SITES.map((site: Site) => (
+            {TAPE_SITES.map((site: TapeSite) => (
               <button
                 key={site}
                 type="button"

@@ -1,5 +1,4 @@
 import { existsSync, readFileSync } from "node:fs";
-import { SITES, type Site } from "@forge/engine";
 import type { Mesh, Object3D } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -19,7 +18,11 @@ import {
   type SegmentReadings,
   SITE_KEYS,
   type SiteKey,
+  shoulderLevels,
+  shoulderTarget,
   siteSegment,
+  TAPE_SITES,
+  type TapeSite,
 } from "../src/components/inbody/body3dFit.ts";
 
 /**
@@ -410,7 +413,7 @@ describe.each(Object.keys(SETS) as Array<keyof typeof SETS>)("the %s body", (nam
     if (!s) throw new Error("no skin fit");
     expect(Math.abs(stature(s) * 100 - numbers.heightCm)).toBeLessThan(0.5);
     const rows: string[] = [];
-    for (const site of SITES) {
+    for (const site of TAPE_SITES) {
       const tape = tapeAt(skin, s, site);
       rows.push(`${site} ${numbers.girths[site]} → ${tape.toFixed(2)}`);
       expect(targets[site].source).toBe("tape");
@@ -474,7 +477,8 @@ describe.each(Object.keys(SETS) as Array<keyof typeof SETS>)("the %s body", (nam
       grads.sort((x, y) => x - y);
       const at = (f: number) => grads[Math.floor(f * (grads.length - 1))];
       expect(at(1)).toBeLessThan(1);
-      expect(at(0.999)).toBeLessThan(0.6);
+      // The pinned shoulder ring is where the steepest shear now is (under 0.6 unpinned, below).
+      expect(at(0.999)).toBeLessThan(0.68);
       console.info(
         `[body3d fit] ${name} edge gradient p99.9 ${at(0.999).toFixed(3)} max ${at(1).toFixed(3)}`,
       );
@@ -646,6 +650,50 @@ beforeAll(async () => {
   });
 }, 120_000);
 
+/** Ray parity on the fitted shell, three rays per sampled deltoid point: two odd counts means inside. */
+function deltoidOutside(m: FitResult, s: FitResult) {
+  const tris: number[] = [];
+  s.meshes.forEach((mesh, mi) => {
+    const q = mesh.position;
+    for (const i of skin[mi].index) tris.push(q[3 * i], q[3 * i + 1], q[3 * i + 2]);
+  });
+  // Crossings of the ray from o along axis a (0 x, 2 z) and sign d: odd means inside.
+  const crossings = (o: V3, a: 0 | 2, d: 1 | -1) => {
+    const b = a === 0 ? 2 : 0; // the other horizontal axis
+    let n = 0;
+    for (let t = 0; t < tris.length; t += 9) {
+      const P = [0, 3, 6].map((i) => [tris[t + i], tris[t + i + 1], tris[t + i + 2]]);
+      // The triangle's (y, b) projection must hold (o.y, o.b); then where it lies along a.
+      const [p0, p1, p2] = P;
+      const e = (u: number[], v: number[]) =>
+        (v[1] - u[1]) * (o[b] - u[b]) - (v[b] - u[b]) * (o[1] - u[1]);
+      const w0 = e(p1, p2);
+      const w1 = e(p2, p0);
+      const w2 = e(p0, p1);
+      if (!((w0 >= 0 && w1 >= 0 && w2 >= 0) || (w0 <= 0 && w1 <= 0 && w2 <= 0))) continue;
+      const sum = w0 + w1 + w2;
+      if (sum === 0) continue;
+      const at = (w0 * p0[a] + w1 * p1[a] + w2 * p2[a]) / sum;
+      if ((at - o[a]) * d > 0) n++;
+    }
+    return n;
+  };
+  let outside = 0;
+  let sampled = 0;
+  m.meshes.forEach((mesh, mi) => {
+    codes[mi].forEach((c, v) => {
+      if (c !== "DE" || v % 10) return;
+      const o: V3 = [mesh.position[3 * v], mesh.position[3 * v + 1], mesh.position[3 * v + 2]];
+      sampled++;
+      const odd = [crossings(o, 0, 1), crossings(o, 0, -1), crossings(o, 2, -1)].filter(
+        (n) => n % 2 === 1,
+      ).length;
+      if (odd < 2) outside++;
+    });
+  });
+  return { outside, sampled };
+}
+
 /** The rest muscle points of a part code (and side: the person's left is +x), model frame. */
 const pointsOf = (code: string, side?: "L" | "R") => {
   const out: V3[] = [];
@@ -709,45 +757,7 @@ describe.each(["owner", "slim", "big"] as const)("the %s body's proportions", (n
   it("keeps every deltoid point inside the shell (ray parity, three rays each)", () => {
     const { muscle: m, skin: s } = fitOf(name);
     if (!s) throw new Error("no skin fit");
-    const tris: number[] = [];
-    s.meshes.forEach((mesh, mi) => {
-      const q = mesh.position;
-      for (const i of skin[mi].index) tris.push(q[3 * i], q[3 * i + 1], q[3 * i + 2]);
-    });
-    // Crossings of the ray from o along axis a (0 x, 2 z) and sign d: odd means inside.
-    const crossings = (o: V3, a: 0 | 2, d: 1 | -1) => {
-      const b = a === 0 ? 2 : 0; // the other horizontal axis
-      let n = 0;
-      for (let t = 0; t < tris.length; t += 9) {
-        const P = [0, 3, 6].map((i) => [tris[t + i], tris[t + i + 1], tris[t + i + 2]]);
-        // The triangle's (y, b) projection must hold (o.y, o.b); then where it lies along a.
-        const [p0, p1, p2] = P;
-        const e = (u: number[], v: number[]) =>
-          (v[1] - u[1]) * (o[b] - u[b]) - (v[b] - u[b]) * (o[1] - u[1]);
-        const w0 = e(p1, p2);
-        const w1 = e(p2, p0);
-        const w2 = e(p0, p1);
-        if (!((w0 >= 0 && w1 >= 0 && w2 >= 0) || (w0 <= 0 && w1 <= 0 && w2 <= 0))) continue;
-        const sum = w0 + w1 + w2;
-        if (sum === 0) continue;
-        const at = (w0 * p0[a] + w1 * p1[a] + w2 * p2[a]) / sum;
-        if ((at - o[a]) * d > 0) n++;
-      }
-      return n;
-    };
-    let outside = 0;
-    let sampled = 0;
-    m.meshes.forEach((mesh, mi) => {
-      codes[mi].forEach((c, v) => {
-        if (c !== "DE" || v % 10) return;
-        const o: V3 = [mesh.position[3 * v], mesh.position[3 * v + 1], mesh.position[3 * v + 2]];
-        sampled++;
-        const odd = [crossings(o, 0, 1), crossings(o, 0, -1), crossings(o, 2, -1)].filter(
-          (n) => n % 2 === 1,
-        ).length;
-        if (odd < 2) outside++;
-      });
-    });
+    const { outside, sampled } = deltoidOutside(m, s);
     console.info(`[body3d fit] ${name} deltoid points outside the shell: ${outside} of ${sampled}`);
     expect(sampled).toBeGreaterThan(500);
     expect(outside).toBe(0);
@@ -819,41 +829,8 @@ describe.each(["owner", "slim", "big"] as const)("the %s body's proportions", (n
   it("squeezes no shoulder or hand edge more than the tape asks", () => {
     const { muscle: m, skin: s, targets } = fitOf(name);
     if (!s) throw new Error("no skin fit");
-    /** The share of edges in [y0, y1] (rest) shortened past `limit` against the height scale. */
-    const squeezed = (rest: FitMesh[], fit: FitResult, y0: number, y1: number, only?: string[]) => {
-      let n = 0;
-      let bad = 0;
-      let worse = 0;
-      let worst = 1;
-      rest.forEach((mesh, mi) => {
-        const p = mesh.position;
-        const q = fit.meshes[mi].position;
-        for (let t = 0; t < mesh.index.length; t += 3)
-          for (let e = 0; e < 3; e++) {
-            const a = mesh.index[t + e];
-            const b = mesh.index[t + ((e + 1) % 3)];
-            if (a > b || p[3 * a + 1] < y0 || p[3 * a + 1] > y1) continue;
-            if (only && !only.includes(codes[mi][a])) continue;
-            const l0 = Math.hypot(
-              p[3 * a] - p[3 * b],
-              p[3 * a + 1] - p[3 * b + 1],
-              p[3 * a + 2] - p[3 * b + 2],
-            );
-            if (l0 < 1e-3) continue;
-            const l1 =
-              Math.hypot(
-                q[3 * a] - q[3 * b],
-                q[3 * a + 1] - q[3 * b + 1],
-                q[3 * a + 2] - q[3 * b + 2],
-              ) / fit.scale;
-            n++;
-            worst = Math.min(worst, l1 / l0);
-            if (l1 / l0 < 0.8) bad++;
-            if (l1 / l0 < 0.7) worse++;
-          }
-      });
-      return { share: bad / Math.max(n, 1), past30: worse, worst };
-    };
+    const squeezed = (rest: FitMesh[], fit: FitResult, y0: number, y1: number, only?: string[]) =>
+      squeezedEdges(rest, fit, y0, y1, only);
     const cap = [squeezed(muscle, m, 1.35, 1.5), squeezed(skin, s, 1.35, 1.5)];
     // The hand bones: the wrist's own scale is the tape's demand (a 15 cm wrist on a sculpt of 20).
     const wristScale = targets.wrist.muscleCm / (fitters.muscle.restCm.wrist * m.scale);
@@ -861,16 +838,331 @@ describe.each(["owner", "slim", "big"] as const)("the %s body's proportions", (n
     console.info(
       `[body3d fit] ${name} shoulder cap edges >20 % shorter: muscle ${(cap[0].share * 100).toFixed(2)} %, skin ${(cap[1].share * 100).toFixed(2)} %, >30 %: ${cap[0].past30} and ${cap[1].past30}; hand bones worst ${hand.worst.toFixed(3)} against the wrist's scale ${wristScale.toFixed(3)}`,
     );
-    // The arm's own tape shortens the deltoid's lower fibres (a slim arm on a sculpt of 38 cm):
-    // a few edges past 20 %, none past 30 % (the old fit, holding the chest's scale up to the
-    // shoulders: over a thousand).
+    // The ring asks the shoulders for about a fifth off a sculpt this broad, so a lean body has
+    // that many edges past 20 %; what must not happen is a strip squeezed far past its neighbours
+    // (the old fit, holding the chest's scale up to the shoulders, on a body with no ring asked:
+    // over a thousand past 30 %, see the unpinned test).
     for (const c of cap) {
-      expect(c.share).toBeLessThan(0.005);
-      expect(c.past30).toBe(0);
+      expect(c.share).toBeLessThan(0.14);
+      expect(c.past30 / c.n).toBeLessThan(0.03);
+      expect(c.worst).toBeGreaterThan(0.55);
     }
     // The hand bones go as thin as the wrist's tape demands and only a little thinner.
     expect(hand.worst).toBeGreaterThan(Math.min(wristScale, 1) - 0.06);
   }, 120_000);
+});
+
+/** The edges in [y0, y1] (rest) against the height scale: how many are how much shorter. */
+function squeezedEdges(rest: FitMesh[], fit: FitResult, y0: number, y1: number, only?: string[]) {
+  let n = 0;
+  let bad = 0;
+  let worse = 0;
+  let worst = 1;
+  rest.forEach((mesh, mi) => {
+    const p = mesh.position;
+    const q = fit.meshes[mi].position;
+    for (let t = 0; t < mesh.index.length; t += 3)
+      for (let e = 0; e < 3; e++) {
+        const a = mesh.index[t + e];
+        const b = mesh.index[t + ((e + 1) % 3)];
+        if (a > b || p[3 * a + 1] < y0 || p[3 * a + 1] > y1) continue;
+        if (only && !only.includes(codes[mi][a])) continue;
+        const l0 = Math.hypot(
+          p[3 * a] - p[3 * b],
+          p[3 * a + 1] - p[3 * b + 1],
+          p[3 * a + 2] - p[3 * b + 2],
+        );
+        if (l0 < 1e-3) continue;
+        const l1 =
+          Math.hypot(
+            q[3 * a] - q[3 * b],
+            q[3 * a + 1] - q[3 * b + 1],
+            q[3 * a + 2] - q[3 * b + 2],
+          ) / fit.scale;
+        n++;
+        worst = Math.min(worst, l1 / l0);
+        if (l1 / l0 < 0.8) bad++;
+        if (l1 / l0 < 0.7) worse++;
+      }
+  });
+  return { n, share: bad / Math.max(n, 1), past30: worse, worst };
+}
+
+describe("the shoulder ring", () => {
+  /** This file's tape round a level: the whole section, trunk and both upper arms. */
+  const hullAt = (rest: FitMesh[], fit: FitResult, y: number) =>
+    tapeOn(
+      rest,
+      fit.meshes.map((m) => m.position),
+      fit.scale,
+      [0, y, 0],
+      [0, 1, 0],
+      [0, 1, 2],
+      null,
+    ).cm;
+  /** The ring: the largest hull over the deltoid's height, as the fit reads it. */
+  const ringAt = (rest: FitMesh[], fit: FitResult) =>
+    Math.max(...shoulderLevels(rig).map((y) => hullAt(rest, fit, y)));
+  const withGirths = (n: BodyNumbers, g: BodyNumbers["girths"]): BodyNumbers => ({
+    ...n,
+    girths: { ...n.girths, ...g },
+  });
+  /** The sites hold their ±0.3 cm on this file's tape, both layers. */
+  const sitesHold = (fit: ReturnType<typeof fitBody>) => {
+    if (!fit.skin) throw new Error("no skin fit");
+    for (const key of SITE_KEYS) {
+      expect(Math.abs(tapeAt(skin, fit.skin, key) - fit.targets[key].skinCm)).toBeLessThan(0.3);
+      expect(Math.abs(tapeAt(muscle, fit.muscle, key) - fit.targets[key].muscleCm)).toBeLessThan(
+        0.3,
+      );
+    }
+  };
+  /** The muscle and skin read their ring within ±0.5 cm, one inside the other. */
+  const ringHolds = (fit: ReturnType<typeof fitBody>, skinCm: number) => {
+    if (!fit.skin || !fit.shoulder) throw new Error("no ring");
+    const onSkin = ringAt(skin, fit.skin);
+    const onMuscle = ringAt(muscle, fit.muscle);
+    console.info(
+      `[body3d fit] ring: target ${skinCm.toFixed(2)}, skin ${onSkin.toFixed(2)}, muscle ${onMuscle.toFixed(2)} (target ${fit.shoulder.muscleCm.toFixed(2)})`,
+    );
+    expect(Math.abs(onSkin - skinCm)).toBeLessThan(0.5);
+    expect(Math.abs((fit.skin.shoulder?.cm ?? 0) - skinCm)).toBeLessThan(0.5);
+    expect(Math.abs(onMuscle - fit.shoulder.muscleCm)).toBeLessThan(0.5);
+    expect(onMuscle).toBeLessThan(onSkin);
+  };
+  /** The hull at each centimetre around the ring, fitted over rest, as the smoothness test reads it. */
+  const smooth = (fit: FitResult, rest: FitMesh[]) => {
+    const y0 = rig.sites.chest.origin[1] + 0.01;
+    const ratios: number[] = [];
+    const rests = rest.map((m) => ({ position: m.position }));
+    for (let y = y0; y <= rig.joints.rightArm.y_root + 0.04; y += 0.01) {
+      const restCm = hullAt(rest, { ...fit, meshes: rests as never, scale: 1 }, y);
+      ratios.push(hullAt(rest, fit, y) / (restCm * fit.scale));
+    }
+    let step = 0;
+    let kink = 0;
+    for (let i = 1; i < ratios.length; i++) {
+      step = Math.max(step, Math.abs(ratios[i] - ratios[i - 1]));
+      if (i > 1) kink = Math.max(kink, Math.abs(ratios[i] - 2 * ratios[i - 1] + ratios[i - 2]));
+    }
+    return { step, kink };
+  };
+
+  it("reads the chest × 1.186 estimate on the owner, the other tapes as they were", () => {
+    const fit = fitOf("owner");
+    expect(fit.shoulder?.source).toBe("estimate");
+    expect(fit.shoulder?.skinCm).toBeCloseTo(82 * 1.186, 6);
+    ringHolds(fit, 82 * 1.186);
+    sitesHold(fit);
+  }, 120_000);
+
+  it("reads a measured 95 cm on the owner, smooth, the deltoids inside the skin", () => {
+    const fit = fitBody(rig, fitters, withGirths(OWNER, { shoulder: 95 }));
+    if (!fit.skin) throw new Error("no skin fit");
+    expect(fit.shoulder?.source).toBe("tape");
+    ringHolds(fit, 95);
+    sitesHold(fit);
+    expect(deltoidOutside(fit.muscle, fit.skin).outside).toBe(0);
+    for (const [rest, layer] of [
+      [skin, fit.skin],
+      [muscle, fit.muscle],
+    ] as const) {
+      const { step, kink } = smooth(layer, rest);
+      expect(step).toBeLessThan(0.08);
+      expect(kink).toBeLessThan(0.04);
+    }
+  }, 120_000);
+
+  it("puts the ring at the deltoids' widest: no dent, no level over the target there", () => {
+    const { muscle: m, skin: s, shoulder } = fitOf("owner");
+    if (!s || !shoulder) throw new Error("no ring");
+    const y0 = rig.joints.rightArm.y_root - 0.11;
+    const rows: string[] = [];
+    let peak = { y: 0, x: 0 };
+    const profile: number[] = [];
+    for (let y = y0; y <= rig.joints.rightArm.y_root + 0.03; y += 0.01) {
+      let x = 0;
+      m.meshes.forEach((mesh, mi) => {
+        codes[mi].forEach((c, v) => {
+          if (c === "DE" && Math.abs(muscle[mi].position[3 * v + 1] - y) < 0.005)
+            x = Math.max(x, Math.abs(mesh.position[3 * v]));
+        });
+      });
+      profile.push(x);
+      if (x > peak.x) peak = { y, x };
+      const hull = hullAt(skin, s, y);
+      rows.push(`${y.toFixed(2)} ${(x * 100).toFixed(1)} ${hull.toFixed(1)}`);
+      // From the arm tape's end to the acromions, every level a tape could take.
+      expect(hull).toBeLessThan(shoulder.skinCm + (y < y0 + 0.04 ? 7 : 0.5));
+    }
+    console.info(`[body3d fit] the owner's level, deltoid half-width, hull: ${rows.join(", ")}`);
+    // From the ring up the deltoid never narrows and widens again (a waist at the pinned plane).
+    const from = Math.round((shoulderLevels(rig)[0] - y0) / 0.01);
+    // Nor bulges again under it: the arm's own band carries the narrowing down past the deltoid.
+    expect(Math.max(...profile.slice(0, from))).toBeLessThan(profile[from] + 0.002);
+    const top = profile.indexOf(peak.x);
+    for (let i = from + 1; i <= top; i++)
+      expect(profile[i]).toBeGreaterThan(profile[i - 1] - 0.001);
+    expect(Math.abs(hullAt(skin, s, peak.y) - shoulder.skinCm)).toBeLessThan(2.5);
+  }, 120_000);
+
+  it("turns the normals with the warp", () => {
+    const { skin: s } = fitOf("owner");
+    if (!s) throw new Error("no skin fit");
+    const y = shoulderLevels(rig)[1] * s.scale;
+    const q = s.meshes[0].position;
+    const n = s.meshes[0].normal;
+    if (!n) throw new Error("no normals");
+    const idx = skin[0].index;
+    let wrong = 0;
+    let count = 0;
+    let far = 0;
+    for (let t = 0; t < idx.length; t += 3) {
+      const [a, b, c] = [idx[t], idx[t + 1], idx[t + 2]];
+      if (Math.abs(q[3 * a + 1] - y) > 0.04) continue;
+      const e1 = [0, 1, 2].map((k) => q[3 * b + k] - q[3 * a + k]);
+      const e2 = [0, 1, 2].map((k) => q[3 * c + k] - q[3 * a + k]);
+      const f = [
+        e1[1] * e2[2] - e1[2] * e2[1],
+        e1[2] * e2[0] - e1[0] * e2[2],
+        e1[0] * e2[1] - e1[1] * e2[0],
+      ];
+      const l = Math.hypot(f[0], f[1], f[2]);
+      if (!l) continue;
+      const d = (f[0] * n[3 * a] + f[1] * n[3 * a + 1] + f[2] * n[3 * a + 2]) / l;
+      count++;
+      if (d < 0) wrong++;
+      if (d < 0.9) far++;
+    }
+    expect(count).toBeGreaterThan(500);
+    // No worse than the shell's creases give an unpinned fit (0.38 % and 12.9 % on this asset).
+    expect(wrong / count).toBeLessThan(0.005);
+    expect(far / count).toBeLessThan(0.15);
+  }, 120_000);
+
+  it("widens toward the estimate too, when the chest asks for more", () => {
+    const fit = fitBody(rig, fitters, withGirths(OWNER, { chest: 110 }));
+    if (!fit.skin) throw new Error("no skin fit");
+    const free = fitters.skin.fit(
+      172,
+      Object.fromEntries(SITE_KEYS.map((k) => [k, fit.targets[k].skinCm])) as Record<
+        SiteKey,
+        number
+      >,
+      fit.muscle.skeleton,
+    );
+    expect(ringAt(skin, free)).toBeLessThan(110 * 1.186);
+    ringHolds(fit, 110 * 1.186);
+  }, 120_000);
+
+  it("keeps an unusual chest from dragging the shoulders: the estimate stays in the stature's range", () => {
+    const low = fitBody(rig, fitters, withGirths(OWNER, { chest: 60 }));
+    const high = fitBody(rig, fitters, withGirths(OWNER, { chest: 150 }));
+    expect(low.shoulder?.skinCm).toBeCloseTo(0.56 * 172, 6);
+    expect(high.shoulder?.skinCm).toBeCloseTo(0.8 * 172, 6);
+    for (const fit of [low, high]) {
+      if (!fit.skin) throw new Error("no skin fit");
+      sitesHold(fit);
+      // A 60 cm chest on 172 cm already pokes a few deltoid points out unpinned (39 of 1183).
+      expect(deltoidOutside(fit.muscle, fit.skin).outside).toBeLessThan(25);
+      expect(squeezedEdges(muscle, fit.muscle, 1.35, 1.5).worst).toBeGreaterThan(0.45);
+    }
+  }, 240_000);
+
+  it("takes the slim and big bodies' estimates without breaking them", () => {
+    const slim = fitOf("slim");
+    expect(slim.shoulder?.skinCm).toBeCloseTo(0.56 * 163, 6); // 76 × 1.186 is under the floor
+    ringHolds(slim, 0.56 * 163);
+    const big = fitOf("big");
+    expect(big.shoulder?.skinCm).toBeCloseTo(114 * 1.186, 6);
+    ringHolds(big, 114 * 1.186);
+  }, 120_000);
+
+  it("ignores a shoulder out of range: back to the estimate", () => {
+    const t = bodyTargets(rig, OWNER);
+    expect(shoulderTarget(withGirths(OWNER, { shoulder: 500 }), t)?.source).toBe("estimate");
+    expect(shoulderTarget(withGirths(OWNER, { shoulder: 95 }), t)?.skinCm).toBe(95);
+  });
+
+  it("changes nothing with neither chest nor shoulder", () => {
+    const girths: BodyNumbers["girths"] = { ...OWNER.girths };
+    delete girths.chest;
+    const numbers = { ...OWNER, girths };
+    const fit = fitBody(rig, fitters, numbers);
+    expect(fit.shoulder).toBeNull();
+    expect(fit.muscle.shoulder).toBeNull();
+    expect(fit.skin?.shoulder).toBeNull();
+    // A chest from the InBody or the standard body is no tape: no estimate from it.
+    expect(fit.targets.chest.source).toBe("inbody");
+    expect(fitBody(rig, fitters, { heightCm: 172, sex: "male", girths: {} }).shoulder).toBeNull();
+    const plain = fitters.muscle.fit(
+      172,
+      Object.fromEntries(SITE_KEYS.map((k) => [k, fit.targets[k].muscleCm])) as Record<
+        SiteKey,
+        number
+      >,
+    );
+    fit.muscle.meshes.forEach((m, i) => {
+      expect(m.position).toEqual(plain.meshes[i].position);
+    });
+  }, 120_000);
+
+  it.each(Object.keys(SETS) as Array<keyof typeof SETS>)(
+    "holds the %s body's unpinned fit to the old limits: no shear past 0.6, no squeezed cap",
+    (name) => {
+      const { targets, muscle: m } = fitOf(name);
+      const pick = (f: (t: (typeof targets)[SiteKey]) => number) =>
+        Object.fromEntries(SITE_KEYS.map((k) => [k, f(targets[k])])) as Record<SiteKey, number>;
+      const h = SETS[name].heightCm;
+      const layers = [
+        [
+          muscle,
+          fitters.muscle.fit(
+            h,
+            pick((t) => t.muscleCm),
+          ),
+        ],
+        [
+          skin,
+          fitters.skin.fit(
+            h,
+            pick((t) => t.skinCm),
+            m.skeleton,
+          ),
+        ],
+      ] as const;
+      for (const [rest, fit] of layers) {
+        const cap = squeezedEdges(rest, fit, 1.35, 1.5);
+        expect(cap.share).toBeLessThan(0.005);
+        expect(cap.past30).toBe(0);
+        const grads: number[] = [];
+        rest.forEach((mesh, mi) => {
+          const p = mesh.position;
+          const q = fit.meshes[mi].position;
+          for (let t = 0; t < mesh.index.length; t += 3)
+            for (let e = 0; e < 3; e++) {
+              const a = mesh.index[t + e];
+              const b = mesh.index[t + ((e + 1) % 3)];
+              if (a > b) continue;
+              let l0 = 0;
+              let dd = 0;
+              for (let c = 0; c < 3; c++) {
+                l0 += (p[3 * a + c] - p[3 * b + c]) ** 2;
+                dd +=
+                  (q[3 * a + c] / fit.scale -
+                    p[3 * a + c] -
+                    (q[3 * b + c] / fit.scale - p[3 * b + c])) **
+                  2;
+              }
+              if (l0 > 4e-8) grads.push(Math.sqrt(dd / l0));
+            }
+        });
+        grads.sort((x, y) => x - y);
+        expect(grads[Math.floor(0.999 * (grads.length - 1))]).toBeLessThan(0.6);
+      }
+    },
+    120_000,
+  );
 });
 
 describe("missing numbers", () => {
@@ -881,7 +1173,7 @@ describe("missing numbers", () => {
     );
 
   it("takes a missing girth from the InBody segment's % of the standard body, and fits it", () => {
-    const girths: Partial<Record<Site, number>> = { ...OWNER.girths };
+    const girths: Partial<Record<TapeSite, number>> = { ...OWNER.girths };
     delete girths.arm;
     delete girths.thigh;
     delete girths.chest;
@@ -926,6 +1218,8 @@ describe("missing numbers", () => {
         arm: [{ day: "2026-11-02", cm: 31 }],
       }),
     ).toEqual({ waist: 73, arm: 31 });
+    // A shoulder log, if the data ever carries one, is read the same way.
+    expect(latestGirths({ shoulder: [{ day: "2026-11-02", cm: 95 }] })).toEqual({ shoulder: 95 });
   });
 
   it("weights only the four limb channels, in the attribute's order", () => {

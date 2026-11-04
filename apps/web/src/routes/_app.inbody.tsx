@@ -127,7 +127,9 @@ function BodyCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean }) {
         <Body3D lean={scan.lean} fat={scan.fat} mode={mode} hidden={hidden} />
       </div>
       <p className="mt-2 t-foot text-text-2">
-        {t("Mô hình vẽ từ số đo của lần gần nhất, không phải ảnh chụp.")}
+        {t(
+          "Mô hình vẽ từ số đo của lần gần nhất, không phải ảnh chụp. Chỗ chưa đo là ước tính; vai chưa đo thì ước từ vòng ngực.",
+        )}
       </p>
     </Panel>
   );

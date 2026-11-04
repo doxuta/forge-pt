@@ -592,7 +592,9 @@ it("opens the 3D body on the block a scan has, and the missing one cannot be pic
   expect(within(full).getByTestId("body-3d")).toHaveAttribute("data-mode", "fat");
   expect(within(full).getByRole("button", { name: "Mỡ" })).toHaveAttribute("aria-pressed", "true");
   expect(
-    within(full).getByText("Mô hình vẽ từ số đo của lần gần nhất, không phải ảnh chụp."),
+    within(full).getByText(
+      "Mô hình vẽ từ số đo của lần gần nhất, không phải ảnh chụp. Chỗ chưa đo là ước tính; vai chưa đo thì ước từ vòng ngực.",
+    ),
   ).toBeVisible();
   cleanup();
 

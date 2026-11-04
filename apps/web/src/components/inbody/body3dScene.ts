@@ -1,4 +1,4 @@
-import { INBODY_SEGMENTS, type InBodySegment, SITES, type Site } from "@forge/engine";
+import { INBODY_SEGMENTS, type InBodySegment } from "@forge/engine";
 import {
   AlwaysStencilFunc,
   BackSide,
@@ -39,6 +39,8 @@ import {
   fitBody,
   heightOf,
   type SiteTarget,
+  TAPE_SITES,
+  type TapeSite,
 } from "./body3dFit.ts";
 
 /**
@@ -83,7 +85,7 @@ export type Pick = { x: number; y: number; body?: BodyRows } & (
   | { kind: "part"; part: Body3DPart }
   | {
       kind: "site";
-      site: Site;
+      site: TapeSite;
       /** What the site was sized to: the girth, and whether it came from the tape. */
       target: SiteTarget;
       /** The model's own tape reading there, cm. */
@@ -141,7 +143,7 @@ export interface Body3DScene {
    * Picks a tape site as a tap on its ring would (its callout through onPick, at the ring's
    * nearest point to the viewer), or lets the pick go (null): the site buttons under the figure.
    */
-  selectSite(site: Site | null): void;
+  selectSite(site: TapeSite | null): void;
   dispose(): void;
 }
 
@@ -613,7 +615,7 @@ export function mountBody({
   let targets: Record<string, SiteTarget> | null = null;
   let wanted: BodyNumbers | null = null;
   let lastFit = "";
-  let picked: { site: Site | null } = { site: null };
+  let picked: { site: TapeSite | null } = { site: null };
   const at = new Vector3();
   const ray = new Raycaster();
 
@@ -838,8 +840,8 @@ export function mountBody({
     if (!model || !fitted || !ringSet || !targets) return;
     body.updateMatrixWorld();
     camera.updateMatrixWorld();
-    let best: { site: Site; d: number } | null = null;
-    for (const site of SITES) {
+    let best: { site: TapeSite; d: number } | null = null;
+    for (const site of TAPE_SITES) {
       const ring = ringSet.sites[site].ring;
       for (let i = 0; i < ring.length; i += 3) {
         at.set(ring[i] ?? 0, ring[i + 1] ?? 0, ring[i + 2] ?? 0)
@@ -915,7 +917,7 @@ export function mountBody({
   }
 
   /** A ring's points furthest left and right on the screen. */
-  function ringEnds(site: Site): NonNullable<Extract<Pick, { kind: "site" }>["ends"]> {
+  function ringEnds(site: TapeSite): NonNullable<Extract<Pick, { kind: "site" }>["ends"]> {
     const ring = ringSet?.sites[site].ring ?? new Float32Array();
     let left: [number, number] = [Number.POSITIVE_INFINITY, 0];
     let right: [number, number] = [Number.NEGATIVE_INFINITY, 0];
@@ -938,7 +940,7 @@ export function mountBody({
   }
 
   /** A site's callout at its ring's point nearest the viewer, as a tap there would show it. */
-  function pickSite(site: Site | null) {
+  function pickSite(site: TapeSite | null) {
     if (!site) {
       unpick();
       return;
@@ -974,7 +976,7 @@ export function mountBody({
   }
 
   /** Marks the tapped part, or the tapped ring. */
-  function select(part: number, site: Site | null) {
+  function select(part: number, site: TapeSite | null) {
     SHARED.uSel.value = part;
     picked = { site };
     for (const r of rings.children)
@@ -1094,7 +1096,7 @@ export function mountBody({
     ringSet = layer;
     for (const old of rings.children) if (old instanceof Mesh) old.geometry.dispose();
     rings.clear();
-    for (const site of SITES) {
+    for (const site of TAPE_SITES) {
       const points = smoothRing(layer.sites[site].ring);
       if (points.length < 3) continue;
       const tube = new Mesh(

@@ -21,10 +21,17 @@ import { GIRTH, type InBodySegment, type Muscle, type Sex, SITES, type Site } fr
  * and move with the trunk's change there, and the build's _limb weights blend the trunk and limb
  * fields over the shoulders and hips, so no shell tears. A few passes of measure-and-correct bring
  * every site to its target well inside ±0.3 cm.
+ *
+ * The shoulders have no rig site. Left alone they follow the arm and chest scales and read far over
+ * a lean man's tape, so a ring of their own (shoulderTarget) pins them: a level warp of the whole
+ * section, mostly in width, between the chest tape and the acromions, so it touches no other tape.
  */
 
 export type Vec3 = [x: number, y: number, z: number];
 type Limb = Exclude<InBodySegment, "trunk">;
+/** The rig's tape sites; the shoulder is a ring of its own (see shoulderTarget). */
+export type TapeSite = Exclude<Site, "shoulder">;
+export const TAPE_SITES = SITES.filter((s): s is TapeSite => (s as string) !== "shoulder");
 /** A centre line the fit scales about: the trunk (with neck and head), each arm, each leg. */
 export type Chain = "trunk" | Limb;
 /** The order of the four _limb weight channels (the trunk's weight is what they leave). */
@@ -42,8 +49,11 @@ const LIMB_SITES = [
  * Forge's ten sites (limbs on the right, as Forge measures them) and the left twins of the six limb
  * sites, which follow the right tape scaled by the InBody left/right difference.
  */
-export type SiteKey = Site | `${LimbSite}L`;
-export const SITE_KEYS: readonly SiteKey[] = [...SITES, ...LIMB_SITES.map((s) => `${s}L` as const)];
+export type SiteKey = TapeSite | `${LimbSite}L`;
+export const SITE_KEYS: readonly SiteKey[] = [
+  ...TAPE_SITES,
+  ...LIMB_SITES.map((s) => `${s}L` as const),
+];
 
 /** A tape site of the rig, rest model metres (y up, soles at 0, z toward the viewer, left at +x). */
 export interface RigSite {
@@ -126,7 +136,7 @@ export interface BodyNumbers {
   heightCm: number;
   sex: Sex;
   /** Latest tape girths on the skin, cm; any subset (see latestGirths). */
-  girths: Partial<Record<Site, number>>;
+  girths: Partial<Record<TapeSite | "shoulder", number>>;
   /** InBody segmental lean mass (the latest scan's `lean`). */
   lean?: SegmentReadings | null;
   /** InBody segmental fat mass (the latest scan's `fat`). */
@@ -134,6 +144,12 @@ export interface BodyNumbers {
 }
 /** Where a site's girth came from: the tape, the InBody segment against a standard body, or neither. */
 export type GirthSource = "tape" | "inbody" | "neutral";
+/** The shoulder ring's girths: skin and muscle, like a site's. */
+export interface ShoulderTarget {
+  skinCm: number;
+  muscleCm: number;
+  source: "tape" | "estimate";
+}
 export interface SiteTarget {
   /** The tape girth the skin shell is sized to. */
   skinCm: number;
@@ -152,7 +168,7 @@ const LEAN_KG_PER_L = 1.1;
 /** Share of a segment's fat that lies under its skin (the rest is visceral or between muscles). [Claude] */
 const SUBCUTANEOUS = { trunk: 0.7, limb: 1 } as const;
 /** A site's fat thickness against its segment's mean, from typical skinfold ratios. [Claude] */
-const SITE_FAT: Record<Site, number> = {
+const SITE_FAT: Record<TapeSite, number> = {
   chest: 0.6,
   waist: 1.3,
   hip: 1.1,
@@ -176,7 +192,7 @@ const STANDARD: Record<
     pbf: number;
     lean: Record<"arm" | "trunk" | "leg", number>;
     fat: Record<"arm" | "trunk" | "leg", number>;
-    girth: Record<Site, number>;
+    girth: Record<TapeSite, number>;
   }
 > = {
   male: {
@@ -215,6 +231,9 @@ const STANDARD: Record<
   },
 };
 const STANDARD_BMI = 22;
+const SHOULDER_PER_CHEST = 1.186;
+/** ANSUR II men's shoulder circumference over stature: lean P10 0.59, all men's range 0.52–0.79. */
+const SHOULDER_PER_STATURE = { min: 0.56, max: 0.8 };
 /** Used when the profile has no usable height. */
 const DEFAULT_HEIGHT_CM: Record<Sex, number> = { male: 170, female: 158 };
 
@@ -229,7 +248,8 @@ export function siteSegment(key: SiteKey): InBodySegment {
   if (base === "thigh" || base === "calf" || base === "ankle") return `${side}Leg`;
   return "trunk";
 }
-const baseSite = (key: SiteKey): Site => (key.endsWith("L") ? key.slice(0, -1) : key) as Site;
+const baseSite = (key: SiteKey): TapeSite =>
+  (key.endsWith("L") ? key.slice(0, -1) : key) as TapeSite;
 
 const usable = (r: SegmentReading | undefined): r is SegmentReading =>
   !!r && Number.isFinite(r.kg) && r.kg >= 0 && Number.isFinite(r.pct) && r.pct > 0;
@@ -274,17 +294,17 @@ export function bodyTargets(rig: Body3DRig, n: BodyNumbers): Record<SiteKey, Sit
       std: leanStd / LEAN_KG_PER_L + fatStd / FAT_KG_PER_L,
     };
   };
-  const tape = (site: Site) => {
+  const tape = (site: TapeSite) => {
     const cm = n.girths[site];
     const { minCm, maxCm } = GIRTH[site];
     return typeof cm === "number" && Number.isFinite(cm) && cm >= minCm && cm <= maxCm ? cm : null;
   };
-  const fallback = (site: Site, s: InBodySegment): [number, GirthSource] => {
+  const fallback = (site: TapeSite, s: InBodySegment): [number, GirthSource] => {
     const base = std.girth[site] * heightCm;
     const v = volume(s);
     return v ? [base * Math.sqrt(v.now / v.std), "inbody"] : [base, "neutral"];
   };
-  const fatCm = (site: Site, s: InBodySegment) => {
+  const fatCm = (site: TapeSite, s: InBodySegment) => {
     const kg = reading(n.fat, s)?.kg ?? stdFat(s);
     const share = s === "trunk" ? SUBCUTANEOUS.trunk : SUBCUTANEOUS.limb;
     const litres = (kg * share) / FAT_KG_PER_L;
@@ -316,12 +336,40 @@ export function bodyTargets(rig: Body3DRig, n: BodyNumbers): Record<SiteKey, Sit
   return out;
 }
 
+/**
+ * The shoulder ring's target, or null: the shoulders stay as the other sites leave them.
+ * With a shoulder tape, the tape. With only a chest tape, a population estimate, not a measurement:
+ * ANSUR II lean men (waist/height < 0.45, n = 336) have shoulder / chest median 1.186. It narrows or
+ * widens toward chest × 1.186, kept within SHOULDER_PER_STATURE so an unusual chest cannot drag the
+ * shoulders with it.
+ */
+export function shoulderTarget(
+  n: BodyNumbers,
+  targets: Record<SiteKey, SiteTarget>,
+): ShoulderTarget | null {
+  const cm = n.girths.shoulder;
+  const muscleCm = (skinCm: number) => skinCm - 2 * Math.PI * targets.chest.fatCm;
+  if (typeof cm === "number" && Number.isFinite(cm) && cm >= 60 && cm <= 200)
+    return { skinCm: cm, muscleCm: muscleCm(cm), source: "tape" };
+  if (targets.chest.source !== "tape") return null;
+  const h = heightOf(n);
+  const est = Math.min(
+    SHOULDER_PER_STATURE.max * h,
+    Math.max(SHOULDER_PER_STATURE.min * h, targets.chest.skinCm * SHOULDER_PER_CHEST),
+  );
+  return { skinCm: est, muscleCm: muscleCm(est), source: "estimate" };
+}
+
+const jointLevel = (rig: Body3DRig) => (rig.joints.leftArm.y_root + rig.joints.rightArm.y_root) / 2;
+/** The heights the shoulder ring is read at, rest model. */
+export const shoulderLevels = (rig: Body3DRig) => RING_BELOW_JOINT.map((d) => jointLevel(rig) - d);
+
 /** The latest reading of each site from GET /api/body's `series` (each site's logs, any order). */
 export function latestGirths(
-  series: Partial<Record<Site, ReadonlyArray<{ day: string; cm: number }>>>,
-): Partial<Record<Site, number>> {
-  const out: Partial<Record<Site, number>> = {};
-  for (const site of SITES) {
+  series: Partial<Record<TapeSite | "shoulder", ReadonlyArray<{ day: string; cm: number }>>>,
+): Partial<Record<TapeSite | "shoulder", number>> {
+  const out: Partial<Record<TapeSite | "shoulder", number>> = {};
+  for (const site of [...TAPE_SITES, "shoulder"] as const) {
     let best: { day: string; cm: number } | null = null;
     for (const log of series[site] ?? []) if (!best || log.day > best.day) best = log;
     if (best) out[site] = best.cm;
@@ -375,6 +423,8 @@ export interface FitResult {
   iterations: number;
   /** The worst site, |tape − target|, cm. */
   maxErrorCm: number;
+  /** The shoulder ring on this mesh, when it was pinned. */
+  shoulder: { cm: number; targetCm: number } | null;
 }
 /** What the skin layer takes from the muscle layer's fit. */
 export interface Skeleton {
@@ -391,9 +441,15 @@ export interface Fitter {
   reread(result: FitResult): void;
   /**
    * Fit to a height and a girth per site (cm, every SiteKey). `skeleton`: the limbs' moves and
-   * chest pivot to use instead of this layer's own (the skin takes the muscles').
+   * chest pivot to use instead of this layer's own (the skin takes the muscles'). `shoulderCm`:
+   * pin the shoulder ring to this girth.
    */
-  fit(heightCm: number, targetCm: Record<SiteKey, number>, skeleton?: Skeleton): FitResult;
+  fit(
+    heightCm: number,
+    targetCm: Record<SiteKey, number>,
+    skeleton?: Skeleton,
+    shoulderCm?: number | null,
+  ): FitResult;
 }
 
 const GRID = 0.001; // m: the y step the scale profiles are sampled at
@@ -417,6 +473,38 @@ const PIVOT_TO_FRONT = 0.75;
 const ARMPIT_BELOW_CHEST = 0.03;
 /** A forearm probe thinner than the wrist's tape lifts the span to read this share of it. */
 const PROBE_LIFT = 1.01;
+/**
+ * The shoulder ring (ANSUR shoulder circumference): level, round the trunk and both upper arms, at
+ * the deltoids' widest. The widest level moves with the fit, so tapes at these heights under the
+ * shoulder joints stand in for it (the unpinned hull peaks at 0.05 to 0.08) and the fit pins the
+ * largest reading.
+ */
+const RING_BELOW_JOINT = [0.065, 0.05, 0.035, 0.02, 0.005];
+const RING_KEY = "shoulderRing";
+/** The ring's full move reaches this far under the joints; it fades out over them to BAND_ABOVE_JOINT. */
+const BAND_FULL_BELOW_JOINT = 0.07;
+const BAND_ABOVE_JOINT = 0.03;
+/**
+ * How the move spreads across a level: none near the midline, all of it past the deltoids, a
+ * near-even squeeze between (rest metres), so no strip of muscle takes it alone.
+ */
+const LATERAL_FROM = 0.05;
+const LATERAL_TO = 0.25;
+/**
+ * Depth lost per metre of the move, more toward the deltoids (the hull's corners). Depth runs on
+ * over the acromions, which it leaves as wide, up to this far under the neck tape.
+ */
+const DEPTH_PER_MOVE = 3;
+const CORNER_PER_MOVE = 5;
+const DEPTH_ABOVE_JOINT = 0.07;
+/** The most the deltoids' far side moves, in and out, rest metres (a typo must not fold the body). */
+const RING_NARROW_MAX = 0.05;
+const RING_WIDEN_MAX = 0.03;
+/** Perimeter per metre of the move, the first guess: both sides, front and back. */
+const RING_SLOPE = 4;
+const RING_TOLERANCE_CM = 0.05;
+/** What the skin's clearance pass adds to the ring where the narrowed deltoids press on the shell. */
+const CLEAR_RING_CM = 0.1;
 
 /** Monotone cubic (Fritsch–Carlson) through (x ascending, y), flat beyond the ends; value and slope. */
 function pchip(xs: number[], ys: number[]): (x: number) => [number, number] {
@@ -617,14 +705,77 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
       p.y < rig.sites[f].origin[1] - span(f) - 0.005
     );
   };
+  const ringSites = new Map<string, RigSite>(
+    shoulderLevels(rig).map((y, i) => {
+      const g = Math.round(y / GRID);
+      const site: RigSite = {
+        ...rig.sites.chest,
+        origin: [centre.trunk.cx[g], y, centre.trunk.cz[g]],
+        normal: [0, 1, 0],
+        classes: [0, 1, 2],
+        radius: null,
+      };
+      return [`${RING_KEY}${i}`, site];
+    }),
+  );
+  const ringKeys = [...ringSites.keys()];
   const tapeOf = (key: string): RigSite =>
-    probes.find((p) => p.key === key)?.st ?? rig.sites[key as SiteKey];
+    ringSites.get(key) ?? probes.find((p) => p.key === key)?.st ?? rig.sites[key as SiteKey];
+  // The band the ring's width move acts in: nothing at the chest's plane on the trunk or the arm
+  // tape's on an arm (the _limb weights blend the two), about nothing at the acromions (near-linear
+  // above the joints' band: its steepest slope for how soon it is gone).
+  const yJoint = jointLevel(rig);
+  const sampled = (xs: number[], ys: number[]) => {
+    const prof = pchip(xs, ys);
+    const b = new Float64Array(nGrid);
+    const db = new Float64Array(nGrid);
+    for (let g = 0; g < nGrid; g++) [b[g], db[g]] = prof(g * GRID);
+    return { b, db };
+  };
+  const yFull = yJoint - BAND_FULL_BELOW_JOINT;
+  const yFade = yJoint - 0.046;
+  const top = yJoint + BAND_ABOVE_JOINT;
+  const bandOf = (low: number) =>
+    sampled([low, yFull, yFade, yFade + 0.01, top - 0.01, top], [0, 1, 1, 0.88, 0.1, 0]);
+  const yChestTop = rig.sites.chest.origin[1] + 0.005;
+  const band = bandOf(yChestTop);
+  const armBand = bandOf(rig.sites.arm.origin[1] + 0.025);
+  const depthBand = sampled(
+    [yChestTop, yFull, yJoint + 0.005, yJoint + DEPTH_ABOVE_JOINT],
+    [0, 1, 1, 0],
+  );
+  /** The band at a vertex's height, by how much of it is arm; its slope lands in bandSlope. */
+  let bandSlope = 0;
+  const bandAt = (mi: number, v: number) => {
+    const { cellOf, frac, w } = prep[mi];
+    const g = cellOf[v];
+    const f = frac[v];
+    const arm = w[4 * v] + w[4 * v + 1];
+    const b = band.b[g] + f * (band.b[g + 1] - band.b[g]);
+    const a = armBand.b[g] + f * (armBand.b[g + 1] - armBand.b[g]);
+    const db = band.db[g] + f * (band.db[g + 1] - band.db[g]);
+    const da = armBand.db[g] + f * (armBand.db[g + 1] - armBand.db[g]);
+    bandSlope = db + arm * (da - db);
+    return b + arm * (a - b);
+  };
+  /** The share of the ring's move at x, and its slope along x. */
+  let shareDx = 0;
+  const lateral = (x: number) => {
+    const u = Math.abs(x);
+    shareDx = 0;
+    if (u <= LATERAL_FROM) return 0;
+    if (u >= LATERAL_TO) return 1;
+    const l = LATERAL_TO - LATERAL_FROM;
+    const t = (u - LATERAL_FROM) / l;
+    shareDx = (6 * t * (1 - t)) / l;
+    return t * t * (3 - 2 * t);
+  };
 
   // The triangles near each site's plane that its tape is measured on, and the vertices they use.
   type Cand = { tri: number[]; mesh: number[] };
   const cands = {} as Record<string, Cand>;
   const usedMask = meshes.map((m) => new Uint8Array(m.position.length / 3));
-  for (const key of [...SITE_KEYS, ...probes.map((p) => p.key)]) {
+  for (const key of [...SITE_KEYS, ...probes.map((p) => p.key), ...ringKeys]) {
     const st = tapeOf(key);
     const [ox, oy, oz] = st.origin;
     const [nx, ny, nz] = st.normal;
@@ -675,7 +826,25 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
   // The displacement of one vertex, written to dX and dZ (y never moves).
   let dX = 0;
   let dZ = 0;
+  /** The shoulder ring's move now, rest metres at the far end (0: none). */
+  let ringMove = 0;
   function displace(fields: Record<Chain, Field>, mi: number, v: number) {
+    fieldMove(fields, mi, v);
+    if (!ringMove) return;
+    const b = bandAt(mi, v);
+    const g = prep[mi].cellOf[v];
+    const f = prep[mi].frac[v];
+    const bz = depthBand.b[g] + f * (depthBand.b[g + 1] - depthBand.b[g]);
+    if (!b && !bz) return;
+    const p = meshes[mi].position;
+    const x = p[3 * v] + dX;
+    const cz =
+      centre.trunk.cz[g] + prep[mi].frac[v] * (centre.trunk.cz[g + 1] - centre.trunk.cz[g]);
+    const share = lateral(x);
+    dX -= Math.sign(x) * ringMove * b * share;
+    dZ -= (DEPTH_PER_MOVE + CORNER_PER_MOVE * share) * ringMove * bz * (p[3 * v + 2] + dZ - cz);
+  }
+  function fieldMove(fields: Record<Chain, Field>, mi: number, v: number) {
     const p = meshes[mi].position;
     const { cellOf, frac, w, any } = prep[mi];
     const g = cellOf[v];
@@ -1040,17 +1209,45 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
           ax += wl * (axF - ax0);
           az += wl * (azF - az0);
         }
-        position[3 * v] = k * (x + dx);
+        // The shoulder ring's move on top, with its Jacobian K = [[kxx, kxy, 0], [0, 1, 0], [kzx, kzy, kzz]].
+        let kxx = 1;
+        let kxy = 0;
+        let kzx = 0;
+        let kzy = 0;
+        let kzz = 1;
+        let mvx = 0;
+        let mvz = 0;
+        const b = ringMove ? bandAt(mi, v) : 0;
+        const bz = ringMove ? depthBand.b[g] + f * (depthBand.b[g + 1] - depthBand.b[g]) : 0;
+        if (b || bz) {
+          const X = x + dx;
+          const share = lateral(X);
+          const db = bandSlope;
+          const sign = Math.sign(X);
+          const cz = centre.trunk.cz[g] + f * (centre.trunk.cz[g + 1] - centre.trunk.cz[g]);
+          const dcz = centre.trunk.dcz[g] + f * (centre.trunk.dcz[g + 1] - centre.trunk.dcz[g]);
+          const c = (DEPTH_PER_MOVE + CORNER_PER_MOVE * share) * ringMove;
+          const rz = z + dz - cz;
+          mvx = -sign * ringMove * b * share;
+          mvz = -c * bz * rz;
+          kxx = 1 - ringMove * b * shareDx;
+          kxy = -sign * ringMove * db * share;
+          const dbz = depthBand.db[g] + f * (depthBand.db[g + 1] - depthBand.db[g]);
+          kzx = -sign * CORNER_PER_MOVE * ringMove * bz * shareDx * rz;
+          kzy = -c * dbz * rz + c * bz * dcz;
+          kzz = 1 - c * bz;
+        }
+        position[3 * v] = k * (x + dx + mvx);
         position[3 * v + 1] = k * p[3 * v + 1];
-        position[3 * v + 2] = k * (z + dz);
+        position[3 * v + 2] = k * (z + dz + mvz);
         if (normal && m.normal) {
-          // Normals transform by J^-T.
+          // Normals transform by J^-T, then K^-T.
           const nx = m.normal[3 * v];
           const ny = m.normal[3 * v + 1];
           const nz = m.normal[3 * v + 2];
-          const qx = nx / s;
-          const qy = ny - (ax * nx + az * nz) / s;
-          const qz = nz / s;
+          const qz = nz / s / kzz;
+          const qx = (nx / s - kzx * qz) / kxx;
+          const qy = ny - (ax * nx + az * nz) / s - kxy * qx - kzy * qz;
           const l = Math.sqrt(qx * qx + qy * qy + qz * qz) || 1;
           normal[3 * v] = qx / l;
           normal[3 * v + 1] = qy / l;
@@ -1060,8 +1257,10 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
           const tx = m.tangent[4 * v];
           const ty = m.tangent[4 * v + 1];
           const tz = m.tangent[4 * v + 2];
-          const qx = s * tx + ax * ty;
-          const qz = az * ty + s * tz;
+          const jx = s * tx + ax * ty;
+          const jz = az * ty + s * tz;
+          const qx = kxx * jx + kxy * ty;
+          const qz = kzx * jx + kzy * ty + kzz * jz;
           const l = Math.sqrt(qx * qx + ty * ty + qz * qz) || 1;
           tangent[4 * v] = qx / l;
           tangent[4 * v + 1] = ty / l;
@@ -1077,6 +1276,7 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
     heightCm: number,
     targetCm: Record<SiteKey, number>,
     skeleton?: Skeleton,
+    shoulderCm?: number | null,
   ): FitResult {
     const k = heightCm / 100 / H;
     const goal = (key: SiteKey) => targetCm[key] / 100 / k; // rest-scale metres
@@ -1094,7 +1294,23 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
     // does just above the styloids.
     const active = probes.filter(probeOn);
     const boost = Object.fromEntries(active.map((p) => [p.key, 1]));
-    const keys = [...SITE_KEYS, ...active.map((p) => p.key)];
+    const ringGoal = shoulderCm ? shoulderCm / 100 / k : null; // rest-scale metres
+    const keys = [
+      ...SITE_KEYS,
+      ...active.map((p) => p.key),
+      ...(ringGoal === null ? [] : ringKeys),
+    ];
+    const ringNow = (m: Record<string, { m: number }>) =>
+      Math.max(...ringKeys.map((key) => m[key].m));
+    ringMove = 0;
+    let slope = RING_SLOPE;
+    let lastRing: [move: number, m: number] | null = null;
+    const ringOff = () => {
+      if (ringGoal === null) return false;
+      const off = ringNow(got) - ringGoal;
+      if (Math.abs(off) * k * 100 <= RING_TOLERANCE_CM) return false;
+      return off > 0 ? ringMove < RING_NARROW_MAX : ringMove > -RING_WIDEN_MAX;
+    };
     const thin = (p: (typeof probes)[number]) => {
       const m = got[p.key]?.m ?? 0;
       return m > 0 && m < goal(`wrist${p.arm}`) ? m : 0;
@@ -1103,7 +1319,20 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
     let got = measure(fields, s, false, keys);
     let passes = 1;
     const worst = () => Math.max(...SITE_KEYS.map((key) => Math.abs(got[key].m - goal(key)))) * k;
-    while ((worst() * 100 > TOLERANCE_CM || active.some(thin)) && passes < MAX_PASSES) {
+    while (
+      (worst() * 100 > TOLERANCE_CM || active.some(thin) || ringOff()) &&
+      passes < MAX_PASSES
+    ) {
+      if (ringGoal !== null) {
+        const m = ringNow(got);
+        if (lastRing && Math.abs(ringMove - lastRing[0]) > 1e-4)
+          slope = Math.min(8, Math.max(2, (lastRing[1] - m) / (ringMove - lastRing[0])));
+        lastRing = [ringMove, m];
+        ringMove = Math.max(
+          -RING_WIDEN_MAX,
+          Math.min(RING_NARROW_MAX, ringMove + (m - ringGoal) / slope),
+        );
+      }
       for (const key of SITE_KEYS)
         if (got[key].m > 0) s[key] = clamp(s[key] * (goal(key) / got[key].m));
       for (const arm of ["", "L"] as const) {
@@ -1119,8 +1348,13 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
       got = measure(fields, s, false, keys);
       passes++;
     }
-    last = { fields, s };
-    const final = measure(fields, s, true);
+    last = { fields, s, pinned: ringGoal !== null };
+    const final = measure(
+      fields,
+      s,
+      true,
+      ringGoal === null ? SITE_KEYS : [...SITE_KEYS, ...ringKeys],
+    );
     const sites = Object.fromEntries(
       SITE_KEYS.map((key) => {
         const st = rig.sites[key];
@@ -1153,14 +1387,18 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
       },
       iterations: passes,
       maxErrorCm: Math.max(...SITE_KEYS.map((key) => Math.abs(sites[key].cm - targetCm[key]))),
+      shoulder: shoulderCm ? { cm: ringNow(final) * k * 100, targetCm: shoulderCm } : null,
     };
   }
 
-  let last: { fields: Record<Chain, Field>; s: Record<SiteKey, number> } | null = null;
+  let last: { fields: Record<Chain, Field>; s: Record<SiteKey, number>; pinned: boolean } | null =
+    null;
   /** The last fit's tapes read again on its meshes, after something else moved them (clear()). */
   function reread(r: FitResult) {
     if (!last) return;
-    const now = measure(last.fields, last.s, true, SITE_KEYS, { layers: r.meshes, k: r.scale });
+    const keys = last.pinned ? [...SITE_KEYS, ...ringKeys] : SITE_KEYS;
+    const now = measure(last.fields, last.s, true, keys, { layers: r.meshes, k: r.scale });
+    if (r.shoulder) r.shoulder.cm = Math.max(...ringKeys.map((key) => now[key].m)) * r.scale * 100;
     for (const key of SITE_KEYS) {
       r.sites[key].cm = now[key].m * r.scale * 100;
       r.sites[key].ring = Float32Array.from(now[key].ring, (x) => x * r.scale);
@@ -1182,25 +1420,35 @@ export function fitBody(
   rig: Body3DRig,
   fitters: { muscle: Fitter; skin?: Fitter | null },
   numbers: BodyNumbers,
-): { targets: Record<SiteKey, SiteTarget>; muscle: FitResult; skin: FitResult | null } {
+): {
+  targets: Record<SiteKey, SiteTarget>;
+  shoulder: ShoulderTarget | null;
+  muscle: FitResult;
+  skin: FitResult | null;
+} {
   const targets = bodyTargets(rig, numbers);
+  const shoulder = shoulderTarget(numbers, targets);
   const heightCm = heightOf(numbers);
   const pick = (f: (t: SiteTarget) => number) =>
     Object.fromEntries(SITE_KEYS.map((k) => [k, f(targets[k])])) as Record<SiteKey, number>;
   const muscle = fitters.muscle.fit(
     heightCm,
     pick((t) => t.muscleCm),
+    undefined,
+    shoulder?.muscleCm,
   );
   const skin = fitters.skin?.fit(
     heightCm,
     pick((t) => t.skinCm),
     muscle.skeleton,
+    shoulder && shoulder.skinCm - CLEAR_RING_CM,
   );
   if (skin && fitters.skin) {
     clear(skin, fitters.skin.meshes, muscle, fitters.muscle.meshes);
     fitters.skin.reread(skin);
+    if (skin.shoulder && shoulder) skin.shoulder.targetCm = shoulder.skinCm;
   }
-  return { targets, muscle, skin: skin ?? null };
+  return { targets, shoulder, muscle, skin: skin ?? null };
 }
 
 const CLEAR_M = 0.002; // the muscles lie at least this far inside the shell, with room for the smoothing
