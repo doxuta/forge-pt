@@ -1,5 +1,8 @@
-import { type Db, inbodyScans, profiles } from "@forge/db";
+import { type Db, foodLogItems, inbodyScans, profiles } from "@forge/db";
 import {
+  addDays,
+  comparedScans,
+  daysBetween,
   evaluateInBody,
   type InBodyAdvice,
   type InBodyScan,
@@ -7,8 +10,10 @@ import {
   inbodyDraftSchema,
   inbodyLatestMs,
   localDate,
+  type ScanProteinLog,
+  scanProteinLog,
 } from "@forge/engine";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lte, min, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -17,6 +22,8 @@ import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { readBody } from "../http/body.ts";
+import { loadTargets } from "../nutrition/targets.ts";
+import { foodDaysFor } from "./progress.ts";
 
 // InBody scans: a photo of the sheet read by AI into a draft (never stored), the draft saved once
 // the owner has checked it, the older scans of the sheet's history strip, and the reading.
@@ -100,9 +107,51 @@ async function scansOf(db: Db, userId: string): Promise<InBodyScan[]> {
   return rows.map(asScan);
 }
 
+/** What the meal log says about protein between two scans' days. */
+async function proteinLogOf(
+  db: Db,
+  userId: string,
+  at: Date,
+  from: string,
+  to: string,
+): Promise<ScanProteinLog> {
+  // From the first logged day on: a scan dated years back costs no more than the log is long.
+  const [first] = await db
+    .select({ day: min(foodLogItems.day) })
+    .from(foodLogItems)
+    .where(
+      and(
+        eq(foodLogItems.userId, userId),
+        isNull(foodLogItems.deletedAt),
+        gte(foodLogItems.day, from),
+        lte(foodLogItems.day, to),
+      ),
+    );
+  if (!first?.day) return { mark: "unlogged", loggedFrom: null };
+  const start = first.day;
+  const targets = await loadTargets(db, userId, at);
+  const foodDays = await foodDaysFor(
+    db,
+    userId,
+    at,
+    {
+      day: targets.day,
+      kcal: targets.targetKcal + targets.sportKcal,
+      proteinG: targets.macros.proteinG,
+    },
+    Array.from({ length: daysBetween(start, to) + 1 }, (_, i) => addDays(start, i)),
+  );
+  return scanProteinLog(foodDays, from, to);
+}
+
 /** The reading for the profile's sex, height and goal, the age at the newest scan; null without. */
-async function adviceOf(db: Db, userId: string, scans: InBodyScan[]): Promise<InBodyAdvice | null> {
-  const newest = scans[0];
+async function adviceOf(
+  db: Db,
+  userId: string,
+  at: Date,
+  scans: InBodyScan[],
+): Promise<InBodyAdvice | null> {
+  const { latest: newest, before } = comparedScans(scans);
   if (!newest) return null;
   const [profile] = await db
     .select({
@@ -114,8 +163,12 @@ async function adviceOf(db: Db, userId: string, scans: InBodyScan[]): Promise<In
     .from(profiles)
     .where(eq(profiles.userId, userId));
   if (!profile) return null;
-  const age = Number(localDate(new Date(newest.measuredAt)).slice(0, 4)) - profile.birthYear;
-  return evaluateInBody(scans, { ...profile, age });
+  const newestDay = localDate(new Date(newest.measuredAt));
+  const age = Number(newestDay.slice(0, 4)) - profile.birthYear;
+  const proteinLog =
+    before &&
+    (await proteinLogOf(db, userId, at, localDate(new Date(before.measuredAt)), newestDay));
+  return evaluateInBody(scans, { ...profile, age, proteinLog });
 }
 
 /** A scan dated after today is a misread date (a few hours of slack for the sheet's clock). */
@@ -128,7 +181,7 @@ export function inbodyRoutes(deps: AppDeps) {
       const scans = await scansOf(db, c.var.user.id);
       return c.json({
         scans,
-        advice: await adviceOf(db, c.var.user.id, scans),
+        advice: await adviceOf(db, c.var.user.id, now(), scans),
       } satisfies InBodyView);
     })
     .post(

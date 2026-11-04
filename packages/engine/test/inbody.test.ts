@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  addDays,
   evaluateInBody,
+  type FoodDay,
   INBODY,
   type InBodyAdvice,
   type InBodyAdviceLine,
@@ -11,6 +13,8 @@ import {
   inbodyLatestMs,
   inbodyStandard,
   JARGON_PATTERN,
+  type ScanProteinLog,
+  scanProteinLog,
 } from "../src/index.ts";
 
 /** The owner's sheet: InBody270, 3 Nov 2026 20:19 (printed 11.03.2026), 172 cm, 23, male. */
@@ -421,6 +425,64 @@ describe("evaluateInBody, other bodies", () => {
     expect(only(advice, "trend").bodyVi).toContain("2 g đạm mỗi kg");
   });
 
+  describe("holds the muscle line against the meal log", () => {
+    const logged = (proteinLog: ScanProteinLog, goal: InBodyContext["goal"] = "gain") =>
+      only(read([APR, NOV], { ...OWNER, goal, proteinLog }), "trend");
+    const dropped = stripScan("b", "2026-08-01T07:00:00+07:00", 57, 30, 9.9);
+
+    it("does not blame protein the log shows was eaten", () => {
+      const line = logged({ mark: "ok", loggedFrom: null });
+      expect(line).toMatchObject({ tone: "watch", titleVi: "Cơ giảm" });
+      expect(line.bodyVi).toContain("Nhật ký ăn cho thấy bạn ăn đủ đạm trong khoảng này.");
+      expect(line.bodyVi).toContain("Có thể do tập chưa đủ số hiệp");
+      expect(line.bodyVi).not.toContain("chưa đủ đạm");
+      expect(line.bodyVi).not.toContain("g đạm mỗi kg");
+      expect(line.bodyEn).toContain("Your meal logs show enough protein");
+      expect(line.bodyEn).not.toContain("too little protein");
+      expect(line.bodyEn).not.toContain("g of protein per kg");
+    });
+
+    it("says what the log cannot speak for when it starts after the older scan", () => {
+      const line = logged({ mark: "ok", loggedFrom: "2026-08-12" });
+      expect(line.bodyVi).toContain(
+        "Nhật ký ăn của Forge bắt đầu từ 12/08, sau lần đo 22/04, nên đoạn trước đó chưa rõ; từ 12/08 bạn ăn đủ đạm.",
+      );
+      expect(line.bodyEn).toContain("Forge's meal logs start on 12 Aug, after the 22 Apr scan");
+      expect(line.bodyVi).not.toContain("g đạm mỗi kg");
+    });
+
+    it("does not guess with no log, and keeps the protein line", () => {
+      const line = logged({ mark: "unlogged", loggedFrom: null });
+      expect(line.bodyVi).toContain("Forge chưa có đủ nhật ký ăn của khoảng này");
+      expect(line.bodyVi).toContain("có thể do ăn chưa đủ đạm");
+      expect(line.bodyVi).not.toContain("Nhiều khả năng");
+      expect(line.bodyVi).toContain("1,6 g đạm mỗi kg");
+      expect(line.bodyEn).toContain("Forge has too few meal logs");
+    });
+
+    it("keeps naming protein when the log shows it low", () => {
+      const line = logged({ mark: "low", loggedFrom: null });
+      expect(line.bodyVi).toContain("Nhiều khả năng do ăn chưa đủ đạm");
+      expect(line.bodyVi).toContain("1,6 g đạm mỗi kg");
+    });
+
+    it("reads the fat-steady line the same way, leaving food as a cause", () => {
+      const proteinLog: ScanProteinLog = { mark: "ok", loggedFrom: null };
+      const line = only(read([dropped, NOV], { ...OWNER, proteinLog }), "trend");
+      expect(line.bodyVi).toContain("Có thể do ăn chưa đủ calo hoặc tập ít đi");
+      expect(line.bodyVi).not.toContain("nhất là đạm");
+      expect(line.bodyEn).toContain("It may be too little food or less training");
+    });
+
+    it("leaves the loss line alone: it advises protein, it does not blame it", () => {
+      const before = stripScan("b", "2026-08-01T07:00:00+07:00", 60, 30, 12);
+      const proteinLog: ScanProteinLog = { mark: "ok", loggedFrom: null };
+      const line = only(read([before, NOV], { ...OWNER, goal: "lose", proteinLog }), "trend");
+      expect(line.titleVi).toBe("Cơ giảm theo cân");
+      expect(line.bodyVi).toContain("2 g đạm mỗi kg");
+    });
+  });
+
   it("leaves out the clock of a history row read with no time (dated 00:00)", () => {
     const noTime = stripScan("old", "2026-10-01T00:00:00+07:00", 57, 29.9, 7.2);
     expect(read([noTime, NOV]).lines.map((l) => l.area)).not.toContain("water");
@@ -510,5 +572,46 @@ describe("evaluateInBody, other bodies", () => {
       for (const text of [a.headlineVi, ...a.lines.flatMap((l) => [l.titleVi, l.bodyVi])])
         expect(text).not.toMatch(JARGON_PATTERN);
     }
+  });
+});
+
+describe("scanProteinLog", () => {
+  const FROM = "2026-10-01";
+  const TO = "2026-10-29"; // 28 days apart
+  const day = (i: number, proteinG: number | null, base = FROM): FoodDay => ({
+    day: addDays(base, i),
+    kcal: proteinG === null ? null : 2500,
+    proteinG,
+    approx: false,
+    targetKcal: 2500,
+    targetProteinG: 100,
+  });
+  const run = (n: number, proteinG: number | null, base = FROM) =>
+    Array.from({ length: n }, (_, i) => day(i, proteinG, base));
+
+  it("says nothing without a log, or with one too thin from its own first day on", () => {
+    expect(scanProteinLog([], FROM, TO)).toEqual({ mark: "unlogged", loggedFrom: null });
+    expect(scanProteinLog(run(28, null), FROM, TO).mark).toBe("unlogged");
+    // Every third day: under 4 days in 7.
+    const sparse = run(28, 120).filter((_, i) => i % 3 === 0);
+    expect(scanProteinLog(sparse, FROM, TO).mark).toBe("unlogged");
+  });
+
+  it("holds protein to the week check's bar of the target", () => {
+    expect(scanProteinLog(run(28, 90), FROM, TO)).toEqual({ mark: "ok", loggedFrom: null });
+    expect(scanProteinLog(run(28, 89), FROM, TO)).toEqual({ mark: "low", loggedFrom: null });
+    // Logged on 4 days in 7 covers the span.
+    expect(scanProteinLog(run(16, 100), FROM, TO)).toEqual({ mark: "ok", loggedFrom: null });
+  });
+
+  it("names the day the log starts when it does not cover the span", () => {
+    expect(scanProteinLog(run(10, 100, "2026-10-19"), FROM, TO)).toEqual({
+      mark: "ok",
+      loggedFrom: "2026-10-19",
+    });
+    expect(scanProteinLog(run(10, 50, "2026-10-19"), FROM, TO)).toEqual({
+      mark: "low",
+      loggedFrom: "2026-10-19",
+    });
   });
 });

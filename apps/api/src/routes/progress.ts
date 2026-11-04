@@ -72,7 +72,7 @@ const FOOD_DAYS = 14;
  * Each of `days` (by default the last FOOD_DAYS, newest first) that had a target or has meals, in
  * that order; today reads Hôm nay's own numbers.
  */
-async function foodDaysFor(
+export async function foodDaysFor(
   db: AppDeps["db"],
   userId: string,
   at: Date,

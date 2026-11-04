@@ -459,7 +459,14 @@ export async function loadEngineInputs(
         const e1rm = sessionE1rm(p.logs);
         return e1rm === null
           ? []
-          : [{ date: s.startedAt.toISOString(), e1rm, calibration: p.calibration }];
+          : [
+              {
+                date: s.startedAt.toISOString(),
+                e1rm,
+                loadKg: workingLoad(p.working),
+                calibration: p.calibration,
+              },
+            ];
       });
       const weeks = Math.max(1, (now.getTime() - from.getTime()) / WEEK_MS);
       // Against the week target Tuần shows: one slot of slack, as weekStreak and habit count it.

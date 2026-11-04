@@ -1,5 +1,5 @@
 import { inbodyScans, users } from "@forge/db";
-import type { InBodyDraft, InBodyExtract } from "@forge/engine";
+import { addDays, type InBodyDraft, type InBodyExtract } from "@forge/engine";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AiUnavailableError, type ChatMessage } from "../src/ai/gateway.ts";
@@ -567,5 +567,65 @@ describe("InBody scans", () => {
       });
       expect(res.status, `${method} ${path}`).toBe(401);
     }
+  });
+});
+
+describe("the InBody muscle line against the meal log", () => {
+  const FIRST = "2026-10-01";
+  const at = (day: string, hhmm = "08:00") => new Date(`${day}T${hhmm}:00+07:00`);
+  /** Muscle down and fat up from `older` to the owner's scan; meals of `proteinG` on `mealDays`. */
+  const trend = async (older: string, mealDays: string[], proteinG: number) => {
+    const env = await setupApp(at(mealDays[0] ?? "2026-11-03"));
+    const u = await authed(env.app, env.db, env.clock);
+    expect((await u.put("/api/profile", OWNER)).status).toBe(200);
+    await u.get("/api/targets/today");
+    for (const day of mealDays) {
+      env.clock.now = at(day, "21:00");
+      const op = {
+        op: "food.log",
+        id: crypto.randomUUID(),
+        loggedAt: at(day, "19:00").toISOString(),
+        day,
+        foodId: null,
+        name: "Cơm gà",
+        size: null,
+        quantity: 1,
+        kcal: 2500,
+        proteinG,
+      };
+      const res = await u.post("/api/sync", { ops: [op] });
+      expect(((await res.json()) as { rejected: unknown[] }).rejected).toEqual([]);
+    }
+    env.clock.now = at("2026-11-03", "21:00");
+    const entries = [{ ...APRIL, measuredAt: `${older}T07:00:00+07:00` }];
+    expect((await u.post("/api/inbody/history", { entries })).status).toBe(201);
+    expect((await u.post("/api/inbody", DRAFT)).status).toBe(201);
+    const view = (await (await u.get("/api/inbody")).json()) as InBodyView;
+    return view.advice?.lines.find((l) => l.area === "trend")?.bodyVi;
+  };
+  const daysFrom = (start: string, n: number) =>
+    Array.from({ length: n }, (_, i) => addDays(start, i));
+
+  it("drops the protein blame when the log shows enough", { timeout: 60_000 }, async () => {
+    const body = await trend(FIRST, daysFrom(FIRST, 34), 115);
+    expect(body).toContain("Nhật ký ăn cho thấy bạn ăn đủ đạm trong khoảng này.");
+    expect(body).not.toContain("g đạm mỗi kg");
+  });
+
+  it("keeps it when the log shows too little", { timeout: 60_000 }, async () => {
+    expect(await trend(FIRST, daysFrom(FIRST, 34), 40)).toContain(
+      "Nhiều khả năng do ăn chưa đủ đạm",
+    );
+  });
+
+  it("says when the older scan predates the log", { timeout: 60_000 }, async () => {
+    const body = await trend("2026-04-22", daysFrom("2026-08-12", 84), 115);
+    expect(body).toContain("Nhật ký ăn của Forge bắt đầu từ 12/08, sau lần đo 22/04");
+  });
+
+  it("does not guess with no meals logged", { timeout: 60_000 }, async () => {
+    const body = await trend(FIRST, [], 0);
+    expect(body).toContain("Forge chưa có đủ nhật ký ăn của khoảng này");
+    expect(body).not.toContain("Nhiều khả năng");
   });
 });
