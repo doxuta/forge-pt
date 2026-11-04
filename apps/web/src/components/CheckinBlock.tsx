@@ -104,7 +104,7 @@ export function CheckinBlock() {
     (HELD_TEXT[status] && t(HELD_TEXT[status]));
   // Kept by the safety limits rather than for a small change: the number Forge wanted.
   const wanted = data.reasons.find((r) => r.ruleId === "checkin.weekly_adjust")?.params?.wanted;
-  const capped = status === "on_track" && typeof wanted === "number" ? wanted : null;
+  const capped = typeof wanted === "number" ? wanted : null;
   const why = data.reasons.filter(
     (r) =>
       r.ruleId.startsWith("checkin.") ||
@@ -155,17 +155,21 @@ export function CheckinBlock() {
                 {t("Hoàn tác")}
               </button>
             )}
-            {status === "on_track" && (
+            {capped !== null ? (
               <p>
-                {capped !== null
-                  ? t(
-                      "Forge muốn hạ chỉ tiêu xuống {wanted}, nhưng giới hạn an toàn giữ ở {kcal}.",
-                      { wanted: kcal(capped), kcal: kcal(targetKcal) },
-                    )
-                  : t("Chỉ tiêu tính lại gần như không đổi, nên Forge giữ {kcal}.", {
-                      kcal: kcal(targetKcal),
-                    })}
+                {t("Forge muốn hạ chỉ tiêu xuống {wanted}, nhưng giới hạn an toàn giữ ở {kcal}.", {
+                  wanted: kcal(capped),
+                  kcal: kcal(targetKcal),
+                })}
               </p>
+            ) : (
+              status === "on_track" && (
+                <p>
+                  {t("Chỉ tiêu tính lại gần như không đổi, nên Forge giữ {kcal}.", {
+                    kcal: kcal(targetKcal),
+                  })}
+                </p>
+              )
             )}
             {held && <p>{held}</p>}
             {status === "intake_off" && answer === "less" && (

@@ -256,6 +256,52 @@ it("keeps the number Forge wanted when the deficit cap held the target (82,4 kg,
   expect(adjust(rs, A, "2027-01-04")).toMatchObject({ kept: 2080 });
   expect(adjust(rs, A, "2027-01-04")).not.toHaveProperty("wanted");
 });
+it("names the number Forge wanted on a week the deficit cap itself moved the target", () => {
+  const cut: EnergyContext = { ...A, weightKg: 82.4, waistCm: 94, ratePctPerWeek: 0.7 };
+  const m = "2026-11-09";
+  const start = startRecord(cut, addDays(m, -35));
+  // Last week already on the "down" side, at 2150: the persistent rule skips the dead band.
+  const held: TargetRecord = {
+    ...start,
+    kind: "weekly",
+    weekStart: addDays(m, -7),
+    effectiveFrom: addDays(m, -7),
+    targetKcal: 2150,
+    prevTargetKcal: 2150,
+    maintenanceKcal: 2578,
+    status: "on_track",
+    inputs: { ...start.inputs, side: "down" },
+  };
+  const weighIns = Array.from(
+    { length: 28 },
+    (_, i): WeighIn => ({
+      day: addDays(m, i - 28),
+      kg: r3(82.4 + ((2150 - 2578) / 7700) * (i - 27)),
+      status: "ok",
+    }),
+  );
+  const row = evaluateWeek({ monday: m, records: [held], weighIns, ctx: cut });
+  // The data steps down to 2000, the deficit cap stops it at 2129: 20 kcal of the cap's own.
+  expect(row).toMatchObject({
+    status: "adjusted",
+    targetKcal: 2130,
+    inputs: { bound: "step,deficit", wantedKcal: 2000 },
+  });
+  const view = targetsView({ records: [held, row], ctx: cut, today: m });
+  const adjust = (rows: TargetRecord[]) =>
+    targetsView({ records: rows, ctx: cut, today: m }).reasons.find(
+      (r) => r.ruleId === "checkin.weekly_adjust",
+    )?.params;
+  expect(adjust([held, row])).toMatchObject({ from: 2150, to: 2130, wanted: 2000 });
+  expect(adjust([held, row])).not.toHaveProperty("kept");
+  expect(view.undoable).toBe(true);
+  // A cap that lifted a raise wanted nothing lower, and a recheck has its own line.
+  const raised = { ...row, targetKcal: 2300, inputs: { ...row.inputs, wantedKcal: 2200 } };
+  expect(adjust([held, raised])).not.toHaveProperty("wanted");
+  const recheck: TargetRecord = { ...row, status: "recheck", targetKcal: 2160 };
+  expect(adjust([held, recheck])).toMatchObject({ from: 2150, to: 2160 });
+  expect(adjust([held, recheck])).not.toHaveProperty("wanted");
+});
 it("keeps the number Forge wanted when the floor alone held the target, but not a step under 50 kcal", () => {
   // A 65-year-old woman, 150 cm and 46 kg, cutting 0,5 %/week (−253 kcal a day) at the 1200 floor.
   const small: EnergyContext = {

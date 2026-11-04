@@ -587,6 +587,38 @@ it("says the safety limits held the target when Forge wanted less", async () => 
   expect(hiddenSheet.textContent).not.toMatch(/1\.980|2\.130|muốn hạ chỉ tiêu/);
 });
 
+it("says the safety limits hold the target on a week the cap itself moved it", async () => {
+  openWeek({
+    "/api/targets/today": [
+      200,
+      {
+        ...TARGETS,
+        status: "adjusted",
+        targetKcal: 1540,
+        weekChange: { fromKcal: 1550, toKcal: 1540, undone: false },
+        undoable: true,
+        reasons: [
+          { ruleId: "energy.caps", params: { floor: 1200, gap: 510 } },
+          {
+            ruleId: "checkin.weekly_adjust",
+            params: { from: 1550, to: 1540, wanted: 1400, points: 28, maintenance: 2050 },
+          },
+        ],
+      },
+    ],
+  });
+  await screen.findByText("kcal mỗi ngày");
+  // The same sentence the kept weeks read, under the change line, and the change can be undone.
+  expect(checkin().textContent).toContain("Chỉ tiêu calo tuần này: 1.540 kcal (trước 1.550 kcal).");
+  expect(checkin().textContent).toContain(
+    "Forge muốn hạ chỉ tiêu xuống 1.400 kcal, nhưng giới hạn an toàn giữ ở 1.540 kcal.",
+  );
+  expect(screen.getByRole("button", { name: "Hoàn tác" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về calo tuần này" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" }));
+  expect(sheet.getByText(explain({ ruleId: "energy.caps" }).titleVi)).toBeInTheDocument();
+});
+
 it("says the held and capped lines in English", async () => {
   setLangForTest("en");
   try {

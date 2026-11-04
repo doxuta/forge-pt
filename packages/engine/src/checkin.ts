@@ -644,15 +644,24 @@ export function targetsView(x: {
   if (adjustRow) {
     const slope = Number(adjustRow.inputs.slopeKgPerWeek);
     const observedKg = round2(Math.abs(slope));
+    const from = adjustRow.prevTargetKcal ?? adjustRow.targetKcal;
+    // A target the safety caps held carries the number Forge wanted, never "under 50 kcal", and
+    // so does a week the cap itself drifted the target: one situation, one explanation. A recheck
+    // has its own line, and a cap that lifted a raise wanted nothing lower.
+    const wantedKcal = adjustRow.inputs.wantedKcal;
+    const wanted =
+      adjustRow.status !== "recheck" && typeof wantedKcal === "number" && wantedKcal < from
+        ? wantedKcal
+        : null;
     reasons.push({
       ruleId: "checkin.weekly_adjust",
       params: {
-        // A target the safety caps held carries the number Forge wanted, never "under 50 kcal".
         ...(adjustRow !== keptRow
-          ? { from: adjustRow.prevTargetKcal ?? adjustRow.targetKcal, to: adjustRow.targetKcal }
-          : adjustRow.inputs.wantedKcal === undefined
+          ? { from, to: adjustRow.targetKcal }
+          : wanted === null
             ? { kept: targetKcal }
-            : { wanted: Number(adjustRow.inputs.wantedKcal) }),
+            : {}),
+        ...(wanted === null ? {} : { wanted }),
         ...(observedKg === 0 ? {} : { direction: direction(slope), observedKg }),
         points: Number(adjustRow.inputs.points),
         maintenance: adjustRow.maintenanceKcal,

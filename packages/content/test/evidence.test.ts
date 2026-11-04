@@ -175,6 +175,14 @@ it("renders the Part 2 params in Vietnamese", () => {
   const capped = explain({ ruleId: "checkin.weekly_adjust", params: { wanted: 1980 } }).bodyVi;
   expect(capped).toContain("Forge muốn hạ chỉ tiêu xuống 1.980 kcal");
   expect(capped).not.toContain("50 kcal");
+  // A week the cap itself moved the target says both, and never that the old target stays.
+  const drifted = explain({
+    ruleId: "checkin.weekly_adjust",
+    params: { from: 1550, to: 1540, wanted: 1400 },
+  }).bodyVi;
+  expect(drifted).toContain("từ 1.550 kcal thành 1.540 kcal");
+  expect(drifted).toContain("Forge muốn hạ chỉ tiêu xuống 1.400 kcal");
+  expect(drifted).not.toContain("chỉ tiêu cũ");
   // Without a direction (the API drops one the average contradicts), the weigh-ins and the
   // maintenance they gave still show.
   expect(
