@@ -343,6 +343,53 @@ it("opens the InBody sheet and Hôm nay's weigh-in from their rows", async () =>
   await waitFor(() => expect(router.state.location.href).toBe("/?ghi=can-nang"));
 });
 
+it("says why muscle is not coming yet, with the data behind it and the four conditions", async () => {
+  const { router } = open();
+  const why = await section("Vì sao chưa lên cơ");
+  // §15.6: energy first, from the long window between the two scans.
+  expect(why.getByText("Chưa có phần ăn dư để xây cơ")).toBeInTheDocument();
+  expect(why.getByText(/^Cân gần như đứng yên nên không có phần ăn dư/)).toBeInTheDocument();
+  const chips = within(why.getByRole("list", { name: "Điều kiện để tăng cơ" }));
+  expect(chips.getAllByRole("listitem").map(text)).toEqual([
+    "Cân tăng đúng nhịp: chưa đạt",
+    "Đạm đủ: chưa đủ số liệu",
+    "Ngủ từ 7 giờ: chưa đủ số liệu",
+    "Tập đủ buổi: chưa đủ số liệu",
+  ]);
+  // The card behind it.
+  fireEvent.click(why.getByRole("button", { name: "Cách Forge tìm lý do chưa lên cơ" }));
+  const sheet = within(await screen.findByRole("dialog"));
+  expect(sheet.getByText(/^Để tăng cơ cần đủ bốn thứ/)).toBeInTheDocument();
+  fireEvent.click(sheet.getByRole("button", { name: "Đóng" }));
+  // The 0.5 %/week rate is offered, never applied: Cài đặt changes it.
+  fireEvent.click(
+    why.getByRole("button", { name: "Đổi nhịp tăng cân sang 0,5%/tuần trong Cài đặt" }),
+  );
+  await waitFor(() => expect(router.state.location.href).toBe("/cai-dat"));
+  router.history.back();
+  // The two scans behind the energy line.
+  fireEvent.click(
+    (await section("Vì sao chưa lên cơ")).getByRole("button", { name: "Xem phiếu InBody" }),
+  );
+  await waitFor(() => expect(router.state.location.href).toBe("/inbody"));
+});
+
+it("keeps the conditions whole under Ẩn số, and leaves out weight for another goal", async () => {
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  open("/phan-tich", VIEW, { "/api/profile": [200, { profile: { sex: "male", goal: "lose" } }] });
+  const why = await section("Vì sao chưa lên cơ");
+  expect(why.getByText("Chưa có phần ăn dư để xây cơ")).toBeInTheDocument();
+  expect(why.queryByText(/195|3,9|0,25/)).toBeNull();
+  const chips = within(why.getByRole("list", { name: "Điều kiện để tăng cơ" }));
+  await waitFor(() =>
+    expect(chips.getAllByRole("listitem").map(text)).toEqual([
+      "Đạm đủ: chưa đủ số liệu",
+      "Ngủ từ 7 giờ: chưa đủ số liệu",
+      "Tập đủ buổi: chưa đủ số liệu",
+    ]),
+  );
+});
+
 it("opens the cards behind a section", async () => {
   open();
   const frame = await section("Khung xương và mức tối đa");
@@ -416,6 +463,10 @@ it("speaks English when English is on", async () => {
   expect(frame.getByText("Small frame")).toBeInTheDocument();
   expect(frame.getByRole("meter", { name: "Arm against its ceiling" })).toBeInTheDocument();
   expect(await section("Change between two InBody scans")).toBeTruthy();
+  const why = await section("Why muscle isn't coming yet");
+  expect(why.getByText("No surplus to build muscle yet")).toBeInTheDocument();
+  const chips = within(why.getByRole("list", { name: "What muscle gain needs" }));
+  expect(text(chips.getAllByRole("listitem")[0] as HTMLElement)).toBe("Weight on pace: not met");
   expect(
     (await section("To measure or log next")).getByText(/^Measure your ankle/),
   ).toBeInTheDocument();
@@ -727,6 +778,7 @@ const PROGRESS: ProgressView = {
     liftsUp: [],
     liftsDown: [],
   },
+  analysis: null,
   level: "intermediate",
   goal: "gain",
   ratePctPerWeek: 0.25,

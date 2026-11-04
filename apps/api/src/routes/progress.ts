@@ -15,6 +15,7 @@ import {
 } from "@forge/db";
 import {
   addDays,
+  analyzeBody,
   bestsFrom,
   bmi,
   bmiBand,
@@ -54,6 +55,7 @@ import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { loadTargets, targetsOn } from "../nutrition/targets.ts";
 import { loadEngineInputs } from "../training/assemble.ts";
+import { loadBodyInputs } from "../training/body.ts";
 import { loadHabit } from "../training/habit.ts";
 import { lastMeasureDay, seriesOf } from "./body.ts";
 
@@ -333,6 +335,18 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
       reasons.push({ ruleId: "progress.cut_expectation", params: { rate: ratePct } });
   }
 
+  // Phân tích cơ thể in brief for Hỏi Forge (addendum §11.3). Its failure never takes Tiến độ down.
+  const analysis = await loadBodyInputs(db, userId, at)
+    .then(({ input, focus }) => {
+      const { headline } = analyzeBody(input);
+      return {
+        headlineVi: headline.vi,
+        headlineEn: headline.en,
+        focus: focus.muscles.map((m) => m.muscle),
+      };
+    })
+    .catch(() => null);
+
   const view: ProgressView = {
     weighIns: weighs.filter((w) => w.day >= from),
     // `restart` rides along: the chart starts a new line at a confirmed jump.
@@ -370,6 +384,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
       lifts,
       since: switchedOn,
     }),
+    analysis,
     level: profile.level,
     goal: profile.goal,
     ratePctPerWeek: profile.ratePctPerWeek,

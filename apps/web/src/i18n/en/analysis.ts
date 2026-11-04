@@ -111,6 +111,28 @@ export default {
   "trong sai số máy": "within the scale's error",
   "Năng lượng tích trữ: khoảng {kcal} kcal/ngày.": "Energy stored: about {kcal} kcal a day.",
 
+  // Why muscle is not coming yet (block 7).
+  "Vì sao chưa lên cơ": "Why muscle isn't coming yet",
+  "Cách Forge tìm lý do chưa lên cơ": "How Forge finds why muscle isn't coming",
+  "Điều kiện để tăng cơ": "What muscle gain needs",
+  "Cân tăng đúng nhịp": "Weight on pace",
+  "Đạm đủ": "Enough protein",
+  "Ngủ từ 7 giờ": "7+ hours of sleep",
+  "Tập đủ buổi": "Every workout",
+  đạt: "met",
+  "chưa đạt": "not met",
+  "chưa đủ số liệu": "not enough data yet",
+  "Xem phiếu InBody": "See the InBody sheet",
+  "Xem số đo": "See your measurements",
+  "Xem cân nặng ở Tiến độ": "See your weight in Progress",
+  "Xem nhật ký ăn ở Tiến độ": "See your food log in Progress",
+  "Xem giấc ngủ ở Tiến độ": "See your sleep in Progress",
+  "Xem bước chân ở Tiến độ": "See your steps in Progress",
+  "Xem số buổi tập ở Tiến độ": "See your workouts in Progress",
+  "Xem sức nâng ở Tiến độ": "See your strength in Progress",
+  "Đổi nhịp tăng cân sang {rate}%/tuần trong Cài đặt":
+    "Change your gain rate to {rate}% a week in Settings",
+
   // What to measure or log next.
   "Cần đo, ghi thêm": "To measure or log next",
 } as const;

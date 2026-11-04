@@ -1,6 +1,6 @@
 import type { CheckinStatus } from "./checkin.ts";
 import { ENERGY, PROJECTION } from "./constants.ts";
-import type { Exercise, Goal, Level, Reason, SetLog } from "./domain.ts";
+import type { Exercise, Goal, Level, Muscle, Reason, SetLog } from "./domain.ts";
 import type { BmiBand } from "./energy.ts";
 import { bestOf } from "./records.ts";
 import type { BodyVerdict } from "./verdict.ts";
@@ -99,6 +99,11 @@ export interface ProgressView {
   weekCheck: WeekCheck;
   /** "Lên cơ hay lên mỡ": weight, waist, limb girths and strength over the last four weeks. */
   verdict: BodyVerdict;
+  /**
+   * Phân tích cơ thể in brief (addendum §11.3), for Hỏi Forge: the headline and this week's
+   * priority muscles. Null when the analysis cannot be read.
+   */
+  analysis: { headlineVi: string; headlineEn: string; focus: Muscle[] } | null;
   level: Level;
   goal: Goal;
   ratePctPerWeek: number;

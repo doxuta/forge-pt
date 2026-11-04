@@ -3,8 +3,10 @@ import type {
   BodyAction,
   BodyAnalysis,
   BodyFinding,
+  EvidenceRef,
   FindingArea,
   FocusView,
+  GainReading,
   LagSignal,
   Muscle,
   ProgressView,
@@ -13,9 +15,16 @@ import type {
 import { addDays, FOCUS, weekStartLocal } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { FocusSheet, muscleName } from "../components/FocusSheet.tsx";
-import { ChevronRightIcon, EyeIcon, EyeOffIcon } from "../components/icons.tsx";
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  EyeIcon,
+  EyeOffIcon,
+  QuestionIcon,
+  XIcon,
+} from "../components/icons.tsx";
 import { TONES } from "../components/inbody/InBodyCards.tsx";
 import { SleepSheet } from "../components/SleepSheet.tsx";
 import { TabPage } from "../components/TabPage.tsx";
@@ -26,6 +35,7 @@ import { ApiError, failureText } from "../lib/api.ts";
 import { shown, useHiddenNumbers, whyReasons, withoutNumbers } from "../lib/hideNumbers.ts";
 import { inLang, t } from "../lib/i18n.ts";
 import { formatSigned, numberVi } from "../lib/numbers.ts";
+import { profileQueryOptions } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
 import { dayShort } from "../lib/today.ts";
 
@@ -53,8 +63,8 @@ const reasonsOf = (findings: BodyFinding[]): Reason[] => [
 
 /**
  * Phân tích cơ thể (addendum §12): every body source read together: the summary, the priority
- * muscles, the frame and ceilings, muscle and fat, balance, the change between scans and what to
- * measure next. Why muscle is not coming yet (block 7) arrives with wave 3.
+ * muscles, the frame and ceilings, muscle and fat, balance, the change between scans, why muscle is
+ * not coming yet and what to measure next.
  */
 function AnalysisPage() {
   const online = useOnline();
@@ -93,6 +103,7 @@ function Analysis({ view, hidden }: { view: BodyAnalysisView; hidden: boolean })
   const mass = of("mass");
   const balance = of("balance");
   const change = of("change");
+  const gain = of("gain");
   const learn = (findings: BodyFinding[], label: string) =>
     findings.length > 0 && (
       <LinkRow className="mt-3" onClick={() => setWhy(reasonsOf(findings))}>
@@ -146,6 +157,7 @@ function Analysis({ view, hidden }: { view: BodyAnalysisView; hidden: boolean })
           {learn(change, "Cách Forge so hai lần đo InBody")}
         </Section>
       )}
+      <Gain a={a} findings={gain} hidden={hidden} onWhy={setWhy} />
       <Missing items={a.missing} />
       {why && (
         <WhySheet reasons={whyReasons(why, hidden)} topics={[]} onClose={() => setWhy(null)} />
@@ -426,7 +438,15 @@ function Findings({ findings, hidden }: { findings: BodyFinding[]; hidden: boole
   );
 }
 
-function FindingRow({ f, hidden }: { f: BodyFinding; hidden: boolean }) {
+function FindingRow({
+  f,
+  hidden,
+  children,
+}: {
+  f: BodyFinding;
+  hidden: boolean;
+  children?: ReactNode;
+}) {
   const { Icon, word } = TONES[f.tone];
   const body = say(f.body, hidden);
   return (
@@ -437,6 +457,7 @@ function FindingRow({ f, hidden }: { f: BodyFinding; hidden: boolean }) {
         <p className="t-body font-semibold">{inLang(f.title.vi, f.title.en)}</p>
         <p className="t-foot text-text-2">{t(CONFIDENCE[f.confidence])}</p>
         {body && <p className="mt-1 t-sub text-text-2">{body}</p>}
+        {children}
       </div>
     </li>
   );
@@ -649,6 +670,117 @@ function ChangeTable({
         </p>
       )}
     </div>
+  );
+}
+
+const CHECKS: Array<[keyof GainReading["checklist"], string]> = [
+  ["weight", "Cân tăng đúng nhịp"],
+  ["protein", "Đạm đủ"],
+  ["sleep", "Ngủ từ 7 giờ"],
+  ["sessions", "Tập đủ buổi"],
+];
+const CHECK_STATE = {
+  ok: { Icon: CheckIcon, word: "đạt" },
+  no: { Icon: XIcon, word: "chưa đạt" },
+  unknown: { Icon: QuestionIcon, word: "chưa đủ số liệu" },
+} as const;
+
+/** Where the data behind a finding is kept, and the words of the way there (§12 block 7). */
+const SOURCE: Record<EvidenceRef["kind"], { to: string; label: string }> = {
+  scan: { to: "/inbody", label: "Xem phiếu InBody" },
+  girth: { to: "/so-do", label: "Xem số đo" },
+  weighIns: { to: "/tien-do", label: "Xem cân nặng ở Tiến độ" },
+  food: { to: "/tien-do", label: "Xem nhật ký ăn ở Tiến độ" },
+  sleep: { to: "/tien-do", label: "Xem giấc ngủ ở Tiến độ" },
+  steps: { to: "/tien-do", label: "Xem bước chân ở Tiến độ" },
+  week: { to: "/tien-do", label: "Xem số buổi tập ở Tiến độ" },
+  lift: { to: "/tien-do", label: "Xem sức nâng ở Tiến độ" },
+};
+
+/**
+ * Block 7: why muscle is not coming yet. The causes (at most 2) and the other gain lines, each
+ * with a way to the data behind it, then the four conditions as chips. The chips never go through
+ * withoutNumbers: "Ngủ từ 7 giờ" would vanish under Ẩn số. A goal other than gain has no weight
+ * condition. The 0.5 %/week rate is only offered: the user changes it in Cài đặt.
+ */
+function Gain({
+  a,
+  findings,
+  hidden,
+  onWhy,
+}: {
+  a: BodyAnalysis;
+  findings: BodyFinding[];
+  hidden: boolean;
+  onWhy: (r: Reason[]) => void;
+}) {
+  const navigate = useNavigate();
+  const goal = useQuery(profileQueryOptions).data?.profile?.goal;
+  const checks = CHECKS.filter(([k]) => k !== "weight" || goal === undefined || goal === "gain");
+  const rate = a.targets.rateAction;
+  const go = (e: EvidenceRef) =>
+    e.kind === "girth"
+      ? void navigate({ to: "/so-do", search: { vong: e.site } })
+      : void navigate({ to: SOURCE[e.kind].to });
+  return (
+    <Section id="phan-tich-vi-sao" title={t("Vì sao chưa lên cơ")}>
+      <div className={`${CARD} space-y-4`}>
+        {findings.length > 0 && (
+          <ul className="space-y-3">
+            {findings.map((f) => {
+              // One way per place, in the order the finding cites them.
+              const ways = [...new Map(f.evidence.map((e) => [SOURCE[e.kind].label, e])).entries()];
+              return (
+                <FindingRow key={f.id} f={f} hidden={hidden}>
+                  {ways.length > 0 && (
+                    <div className="flex flex-wrap gap-x-4">
+                      {ways.map(([label, e]) => (
+                        <button
+                          key={label}
+                          type="button"
+                          className="press-dim min-h-11 t-sub text-ink"
+                          onClick={() => go(e)}
+                        >
+                          {t(label)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </FindingRow>
+              );
+            })}
+          </ul>
+        )}
+        <div>
+          <p className="t-sub font-semibold">{t("Điều kiện để tăng cơ")}</p>
+          <ul className="mt-2 flex flex-wrap gap-2" aria-label={t("Điều kiện để tăng cơ")}>
+            {checks.map(([k, label]) => {
+              const { Icon, word } = CHECK_STATE[a.gain.checklist[k]];
+              return (
+                <li
+                  key={k}
+                  className="flex items-center gap-1.5 rounded-full bg-fill-2 px-3 py-1 t-sub"
+                >
+                  <Icon className="size-4 shrink-0 text-text-2" />
+                  <span>{t(label)}</span>
+                  <span className="sr-only">{`: ${t(word)}`}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </div>
+      {rate?.kind === "setRate" && (
+        <LinkRow className="mt-3" onClick={() => void navigate({ to: "/cai-dat" })}>
+          {t("Đổi nhịp tăng cân sang {rate}%/tuần trong Cài đặt", {
+            rate: numberVi(rate.ratePctPerWeek),
+          })}
+        </LinkRow>
+      )}
+      <LinkRow className="mt-3" onClick={() => onWhy([{ ruleId: "body.gain_cause" }])}>
+        {t("Cách Forge tìm lý do chưa lên cơ")}
+      </LinkRow>
+    </Section>
   );
 }
 

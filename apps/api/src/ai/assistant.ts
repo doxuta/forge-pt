@@ -18,6 +18,7 @@ import {
   JARGON,
   JARGON_PATTERN,
   localDate,
+  MUSCLE_VI,
   normalizeVi,
   nutrientsFor,
   type RecentFood,
@@ -310,6 +311,14 @@ export async function contextOf(
     if (v.weightChange !== null)
       out.push(
         `4 tuần qua: cân nặng trung bình thay đổi ${n1(v.weightChange)} kg${v.waistChange === null ? "" : `, vòng eo thay đổi ${n1(v.waistChange)} cm`}; Forge đọc là ${VERDICT_VI[v.kind]}.`,
+      );
+    const a = progress.analysis;
+    if (a)
+      out.push(
+        `Phân tích cơ thể của Forge: ${a.headlineVi}`,
+        a.focus.length > 0
+          ? `Nhóm cơ ưu tiên tuần này: ${a.focus.map((m) => MUSCLE_VI[m]).join(", ")}. Forge thêm hiệp cho các nhóm này vào phần thời gian còn trống của buổi, các nhóm khác giữ nguyên số hiệp. Người dùng tự đổi nhóm ưu tiên ở trang Phân tích cơ thể; trợ lý không đổi được.`
+          : "Tuần này chưa có nhóm cơ ưu tiên: Forge không thêm hiệp cho nhóm nào.",
       );
     const lifts = progress.lifts.flatMap((l) => {
       const last = l.points.at(-1);

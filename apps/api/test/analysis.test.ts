@@ -1,7 +1,8 @@
 import { EQUIPMENT } from "@forge/content";
 import { type Db, profiles, sessions, setLogs } from "@forge/db";
-import type { FocusView, PlannedSession, WeekOverview } from "@forge/engine";
-import { describe, expect, it } from "vitest";
+import type { FocusView, PlannedSession, ProgressView, WeekOverview } from "@forge/engine";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ChatMessage } from "../src/ai/gateway.ts";
 import type { BodyAnalysisView } from "../src/routes/analysis.ts";
 import { USER_A } from "./part2-fixtures.ts";
 import { authed, setupApp } from "./utils.ts";
@@ -139,7 +140,7 @@ const stored = async (db: Db) =>
 const DAY_MS = 86_400_000;
 
 /** Stores the plan /api/sessions/next offers as done at `at`, with its working sets logged. */
-async function doNext(env: Awaited<ReturnType<typeof owner>>, at: Date) {
+async function doNext(env: Awaited<ReturnType<typeof owner>>, at: Date, rir = 2) {
   const { slotKey, plan } = (await (await env.u.get("/api/sessions/next")).json()) as {
     slotKey: string;
     plan: PlannedSession;
@@ -166,7 +167,7 @@ async function doNext(env: Awaited<ReturnType<typeof owner>>, at: Date) {
       userId: program!.userId,
       sessionId: id,
       setIndex: i,
-      rir: 2,
+      rir,
       isWarmup: false,
       completedAt: new Date(at.getTime() + (i + 1) * 60_000),
       ...l,
@@ -321,5 +322,62 @@ describe("the planned sessions enforce the focus", () => {
     ]);
     expect(focus.placements).toEqual([{ slotKey: "pull", muscle: "chest", sets: 2 }]);
     expect(focus.candidates.map((c) => c.muscle)).toEqual(["triceps", "biceps"]);
+  });
+});
+
+describe("why muscle is not coming yet, from the training logs (§5.7)", () => {
+  it("counts training days by week and reads effort from the reps left", async () => {
+    const env = await owner();
+    // Week 2 of the program: four days, every set stopped with 5 reps left.
+    for (const day of ["2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12"]) {
+      env.clock.now = new Date(`${day}T10:00:00+07:00`);
+      await doNext(env, new Date(`${day}T11:00:00+07:00`), 5);
+    }
+    // Two weeks into the program (started 3 Nov): training is read.
+    env.clock.now = new Date("2026-11-17T03:00:00Z");
+    const { gain } = (await view(env.u)).analysis;
+    expect(gain.checklist.sessions).toBe("ok");
+    expect(gain.causes.map((c) => [c.id, c.tone])).toEqual([
+      ["gain.energy", "act"],
+      ["gain.effort", "watch"],
+    ]);
+    expect(gain.causes[1]?.body.vi).toContain("100% số hiệp còn dư từ 4 lần trở lên");
+    // The day before, training is not read yet.
+    env.clock.now = new Date("2026-11-16T03:00:00Z");
+    expect((await view(env.u)).analysis.gain.checklist.sessions).toBe("unknown");
+  });
+});
+
+describe("Tiến độ and Hỏi Forge read the analysis in brief (§11.3)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("carries the headline and the week's priorities into the progress view and the chat", async () => {
+    const env = await owner();
+    const { u, deps } = env;
+    const progress = async () =>
+      ((await (await u.get("/api/progress")).json()) as ProgressView).analysis;
+    const { analysis } = await view(u);
+    expect(await progress()).toEqual({
+      headlineVi: analysis.headline.vi,
+      headlineEn: analysis.headline.en,
+      focus: [],
+    });
+    await focusOf(u, ["chest", "triceps", "biceps"]);
+    expect((await progress())?.focus).toEqual(["triceps", "biceps", "chest"]);
+
+    const chat = vi
+      .spyOn(deps.ai, "chat")
+      .mockResolvedValue(JSON.stringify({ reply: "Vì tay sau đang được ưu tiên.", actions: [] }));
+    const res = await u.post("/api/assistant", {
+      messages: [{ role: "user", text: "sao tuần này tập thêm tay sau?" }],
+    });
+    expect(res.status).toBe(200);
+    const system = (chat.mock.calls[0]![1] as ChatMessage[])[0]!.content as string;
+    expect(system).toContain(`Phân tích cơ thể của Forge: ${analysis.headline.vi}`);
+    expect(system).toContain(
+      "Nhóm cơ ưu tiên tuần này: tay sau, tay trước, ngực. Forge thêm hiệp cho các nhóm này vào phần thời gian còn trống của buổi, các nhóm khác giữ nguyên số hiệp.",
+    );
   });
 });

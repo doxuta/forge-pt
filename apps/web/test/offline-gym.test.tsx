@@ -78,6 +78,7 @@ const VIEW: ProgressView = {
     liftsUp: [],
     liftsDown: [],
   },
+  analysis: null,
   level: "intermediate",
   goal: "lose",
   ratePctPerWeek: 0.5,
