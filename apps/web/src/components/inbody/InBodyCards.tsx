@@ -1,10 +1,11 @@
 import { MUSCLE_VI } from "@forge/content";
-import type {
-  InBodyAdvice,
-  InBodyAdviceLine,
-  InBodyDraft,
-  InBodyScan,
-  InBodySegment,
+import {
+  INBODY,
+  type InBodyAdvice,
+  type InBodyAdviceLine,
+  type InBodyDraft,
+  type InBodyScan,
+  type InBodySegment,
 } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -79,11 +80,13 @@ export const PARTS = [
 ] as const satisfies ReadonlyArray<readonly [InBodySegment, string]>;
 
 /**
- * A part's lean mass against InBody's expected amount for the current weight, 90–110 % normal as
- * on the sheet, in the 3D body's words, so the table and the figure above it agree.
+ * A part's lean mass against InBody's expected amount for the current weight, in the 3D body's
+ * words. Arms read by their own wider band (§2.2).
  */
-const leanWord = (pct: number) =>
-  pct < 90 ? t("dưới chuẩn") : pct > 110 ? t("trên chuẩn") : t("chuẩn");
+const leanWord = (part: InBodySegment, pct: number) => {
+  const [low, high] = part.endsWith("Arm") ? INBODY.leanNormal.arm : INBODY.leanNormal.other;
+  return pct < low ? t("dưới chuẩn") : pct > high ? t("trên chuẩn") : t("chuẩn");
+};
 
 /** The three numbers every scan has: "57 kg · cơ 29,9 kg · mỡ 7,2 %". */
 export const threeNumbers = (s: InBodyPast, hidden: boolean): string =>
@@ -216,7 +219,7 @@ export function AdviceCard({ advice, hidden }: { advice: InBodyAdvice; hidden: b
 }
 
 const PARTS_NOTE =
-  "Cơ: phần trăm so với mức chuẩn của máy, 90–110 % là chuẩn. Mỡ: phần trăm của lượng mỡ bình thường; máy chỉ ước tính mỡ từng vùng.";
+  "Cơ: phần trăm so với mức chuẩn của máy; tay 85–115 %, thân và chân 90–110 % là chuẩn. Mỡ: phần trăm của lượng mỡ bình thường; máy chỉ ước tính mỡ từng vùng.";
 
 /** "Từng vùng": each part's muscle (with the sheet's word for it) and fat, kg and %. */
 export function PartsCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean }) {
@@ -253,7 +256,7 @@ export function PartsCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean 
                 {lean && (
                   <td className="num py-2 text-right align-top">
                     <span className="block t-sub font-semibold text-body-text">{`${n(lean[part].kg)} kg`}</span>
-                    <span className="block t-foot text-text-2">{`${n(lean[part].pct)} % · ${leanWord(lean[part].pct)}`}</span>
+                    <span className="block t-foot text-text-2">{`${n(lean[part].pct)} % · ${leanWord(part, lean[part].pct)}`}</span>
                   </td>
                 )}
                 {fat && (

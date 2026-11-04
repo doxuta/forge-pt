@@ -53,8 +53,8 @@ export default {
   "dưới chuẩn": "below normal",
   chuẩn: "normal",
   "trên chuẩn": "above normal",
-  "Cơ: phần trăm so với mức chuẩn của máy, 90–110 % là chuẩn. Mỡ: phần trăm của lượng mỡ bình thường; máy chỉ ước tính mỡ từng vùng.":
-    "Muscle: percent of the device's standard, 90–110 % is normal. Fat: percent of the usual fat; the device only estimates fat per part.",
+  "Cơ: phần trăm so với mức chuẩn của máy; tay 85–115 %, thân và chân 90–110 % là chuẩn. Mỡ: phần trăm của lượng mỡ bình thường; máy chỉ ước tính mỡ từng vùng.":
+    "Muscle: percent of the device's standard; arms 85–115 %, trunk and legs 90–110 % is normal. Fat: percent of the usual fat; the device only estimates fat per part.",
 
   // Lịch sử.
   "Lịch sử": "History",

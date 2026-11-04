@@ -1,4 +1,10 @@
-import { evaluateInBody, type FocusView, type InBodyAdvice, type InBodyScan } from "@forge/engine";
+import {
+  compareScans,
+  evaluateInBody,
+  type FocusView,
+  type InBodyAdvice,
+  type InBodyScan,
+} from "@forge/engine";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -158,7 +164,7 @@ const OWNER_SCAN: InBodyScan = {
   smi: 7.4,
   lean: {
     rightArm: limb(2.63, 98.4),
-    leftArm: limb(3.2, 101.5),
+    leftArm: limb(2.71, 101.5),
     trunk: limb(22.6, 106.3),
     rightLeg: limb(8.32, 112.1),
     leftLeg: limb(8.21, 110.7),
@@ -179,21 +185,38 @@ const APRIL_SCAN: InBodyScan = {
   smi: null,
   lean: null,
 };
-const OWNER_READING = evaluateInBody([APRIL_SCAN, OWNER_SCAN], {
-  sex: "male",
-  age: 23,
-  heightCm: 172,
-  goal: "gain",
-  proteinGPerKg: 2,
-}) as InBodyAdvice;
+const reading = (scans: InBodyScan[]) =>
+  evaluateInBody(
+    scans,
+    { sex: "male", age: 23, heightCm: 172, goal: "gain", proteinGPerKg: 2 },
+    compareScans({ scans, girths: {}, lifts: [] }),
+  ) as InBodyAdvice;
+const OWNER_READING = reading([APRIL_SCAN, OWNER_SCAN]);
+// Not the owner, whose arms are 3 % apart: a built case, 3.2 against 2.63 kg.
+const UNEVEN_READING = reading([
+  {
+    ...OWNER_SCAN,
+    lean: { ...(OWNER_SCAN.lean as NonNullable<InBodyScan["lean"]>), leftArm: limb(3.2, 101.5) },
+  },
+]);
 
-it("shows a change within the device's error as a maybe, and the arm gap as a share", async () => {
+it("shows the owner's change and arm gap as maybes, the sides as even", async () => {
   show([200, { analysis: {}, focus: focus() }], { advice: OWNER_READING });
   const c = await card();
+  expect(c.getByText("Vài chỉ số nên theo dõi thêm.")).toBeInTheDocument();
   expect(c.getByText("Có thể đã giảm một ít cơ, chưa chắc")).toBeInTheDocument();
   expect(c.getByText(/Hai lần đo khác giờ, nên chưa chắc là thật\./)).toBeInTheDocument();
+  expect(c.getByText("Có thể tay đang kém chân")).toBeInTheDocument();
+  expect(c.getByText(/xem phần ưu tiên ở Phân tích cơ thể/)).toBeInTheDocument();
   expect(c.getByText("Cơ tay chân ở mức trung bình")).toBeInTheDocument();
   expect(c.queryByText(/sát mức thấp/)).toBeNull();
+  // §15 item 4: arms 2.95 % apart, legs 1 %: no line.
+  expect(c.queryByText(/Hai bên trái phải/)).toBeNull();
+});
+
+it("shows a marked left-right gap as a share", async () => {
+  show([200, { analysis: {}, focus: focus() }], { advice: UNEVEN_READING });
+  const c = await card();
   // 3.2 against 2.63 kg is 17.8 % apart, past the 10 that marks it.
   expect(c.getByText("Hai bên trái phải lệch nhiều")).toBeInTheDocument();
   expect(c.getByText(/tay phải 2,63 kg, lệch khoảng 18%/)).toBeInTheDocument();
@@ -205,6 +228,13 @@ it("keeps the doubt and drops the figures while numbers are hidden", async () =>
   expect(c.getByText("Có thể đã giảm một ít cơ, chưa chắc")).toBeInTheDocument();
   expect(c.getByText(/Hai lần đo khác giờ, nên chưa chắc là thật\./)).toBeInTheDocument();
   expect(c.queryByText(/29,9/)).toBeNull();
-  expect(c.queryByText(/18%/)).toBeNull();
+  expect(c.queryByText(/2,4 kg/)).toBeNull();
   expect(c.queryByText(/± 0,7/)).toBeNull();
+});
+
+it("keeps the figures out of a marked gap while numbers are hidden", async () => {
+  show([200, { analysis: {}, focus: focus() }], { advice: UNEVEN_READING, hidden: true });
+  const c = await card();
+  expect(c.getByText("Hai bên trái phải lệch nhiều")).toBeInTheDocument();
+  expect(c.queryByText(/18%/)).toBeNull();
 });

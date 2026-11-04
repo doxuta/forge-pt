@@ -26,7 +26,7 @@ import type { Sex } from "./energy.ts";
 import type { FollowUp } from "./followup.ts";
 import { buttMaxGirths, FRAME, LAG, LAG_SITES, type LagSite, lagGaps } from "./frame.ts";
 import type { GirthLog, Site } from "./girth.ts";
-import { INBODY_SEGMENTS, type InBodyScan, morningScan } from "./inbody.ts";
+import { INBODY_SEGMENTS, type InBodyScan, limbGap, morningScan } from "./inbody.ts";
 import { TEMPLATES } from "./templates.ts";
 import { addDays, daysBetween, localDate } from "./time.ts";
 import { fractionalSetsFromPlans } from "./volume.ts";
@@ -170,8 +170,7 @@ export function lagSignals(x: {
   // Source 2, InBody: arms against legs on the newest full scan; the trunk never signals.
   const scan = segmentScan(x.scans, x.today);
   if (scan?.lean) {
-    const l = scan.lean;
-    const gap = (l.leftLeg.pct + l.rightLeg.pct) / 2 - (l.leftArm.pct + l.rightArm.pct) / 2;
+    const { gap } = limbGap(scan.lean);
     const muscles: Muscle[] =
       gap >= FOCUS.limbGapPct
         ? ["biceps", "triceps"]
@@ -186,7 +185,7 @@ export function lagSignals(x: {
         source: "inbody",
         level: morning ? "clear" : "possible",
         confidence: morning ? "medium" : "low",
-        value: Math.round(Number((Math.abs(gap) * 100).toPrecision(12))) / 100,
+        value: Math.abs(gap),
         asOf: scanDay(scan),
       });
   }

@@ -44,6 +44,7 @@ import {
 } from "./frame.ts";
 import type { GirthLog, Site } from "./girth.ts";
 import {
+  ALL_FINE,
   changeLevel,
   clockOf,
   clocksApart,
@@ -51,12 +52,19 @@ import {
   INBODY,
   type InBodyScan,
   leanKgOf,
+  limbGap,
+  limbLateNote,
   morningScan,
+  nearBalanceShift,
   type Pctile,
+  partOf,
   pctileOf,
+  round,
   rowFor,
   sideGap,
   standardisedPair,
+  TO_WATCH,
+  tooSoonText,
 } from "./inbody.ts";
 import {
   type FoodDay,
@@ -284,10 +292,8 @@ export const ANALYSIS = {
   longDays: 112, // "a long stretch, maybe several phases"
   rescanDays: 84,
   rateActionMaxPct: 0.25, // §5.8: the 0.5 %/week button only from the default gain rate
-  eveningFromHour: 17, // a later scan is "in the evening" in the caveat's words [Claude]
   kcalPerKg: { fat: 9440, lean: 1816 }, // Hall 2008
-  nearBalanceKcal: 100,
-  shiftKg: 0.5, // lean down and fat up this much at near balance: not undereating
+  shiftKg: INBODY.shiftKg, // weight moving less than this "held still" beside lean and fat
   liftConfirmPct: 5,
   nearDays: 14, // a tape session or lift this close to a scan stands for it
   bedHours: 8, // in bed for about 7 hours asleep (Lauderdale 2008)
@@ -308,9 +314,6 @@ export const ANALYSIS = {
   stepsShare: 0.5, // of the surplus
 } as const;
 
-// toPrecision first, as in girth.ts: 4.165 must round to 4.2 as by hand.
-const round = (x: number, digits = 1) =>
-  Math.round(Number((x * 10 ** digits).toPrecision(12))) / 10 ** digits;
 const ceil1 = (x: number) => Math.ceil(Number((x * 10).toPrecision(12))) / 10;
 const num = (x: number, digits = 1): Text => {
   const r = round(x, digits);
@@ -372,15 +375,6 @@ const newestFirst = (scans: readonly InBodyScan[]) =>
 const lastLog = (logs: readonly GirthLog[] | undefined): GirthLog | null =>
   (logs ?? []).reduce<GirthLog | null>((m, l) => (m === null || l.day > m.day ? l : m), null);
 
-const ALL_FINE: Text = {
-  vi: "Các chỉ số đều ổn: cứ tập và ăn như hiện tại.",
-  en: "Everything looks fine: keep training and eating as you are.",
-};
-// Findings to watch, none with a few words for the headline.
-const TO_WATCH: Text = {
-  vi: "Vài chỉ số nên theo dõi thêm.",
-  en: "A few readings are worth keeping an eye on.",
-};
 // Nothing read yet: no wrist and no scan.
 const NO_DATA: Text = {
   vi: "Chưa đủ số đo để phân tích: đo cổ tay hoặc thêm một lần InBody.",
@@ -1287,15 +1281,13 @@ function balanceOf(scan: InBodyScan | null): {
 } {
   const l = scan?.lean;
   if (!scan || !l) return { balance: null, findings: [] };
-  const arms = (l.leftArm.pct + l.rightArm.pct) / 2;
-  const legs = (l.leftLeg.pct + l.rightLeg.pct) / 2;
-  const gap = legs - arms;
+  const { arms, legs, gap } = limbGap(l);
   const armSides = sideGap(l.leftArm, l.rightArm);
   const legSides = sideGap(l.leftLeg, l.rightLeg);
   const balance = {
     arms: round(arms, 2),
     legs: round(legs, 2),
-    gap: round(gap, 2),
+    gap,
     armSides: round(armSides, 2),
     legSides: round(legSides, 2),
   };
@@ -1304,25 +1296,6 @@ function balanceOf(scan: InBodyScan | null): {
   const card = reason("body.balance");
   const p = { arms: num(arms, 0), legs: num(legs, 0), gap: num(Math.abs(gap)) };
   const findings: BodyFinding[] = [];
-  // Later in the day body water settles in the legs: they read higher, so an arm lag may be
-  // partly water while a leg lag may be bigger than it reads.
-  const when =
-    Number(clockOf(scan).slice(0, 2)) >= ANALYSIS.eveningFromHour
-      ? lit("vào buổi tối", "in the evening")
-      : lit("muộn hơn giờ đo chuẩn buổi sáng", "later than the standard morning time");
-  const later = (armsLag: boolean) =>
-    fill(
-      armsLag
-        ? lit(
-            "Lần đo {when} nên một phần có thể do nước dồn xuống chân. Lần sau đo buổi sáng trước 10 giờ để Forge xác nhận.",
-            "The scan was {when}, so part of it may be body water settling in the legs. Scan before 10 in the morning next time so Forge can confirm.",
-          )
-        : lit(
-            "Lần đo {when}: nước dồn xuống chân làm chân đọc cao hơn, nên chân có thể còn kém hơn số này. Lần sau đo buổi sáng trước 10 giờ để Forge xác nhận.",
-            "The scan was {when}: body water settling in the legs makes them read higher, so your legs may lag even more than this. Scan before 10 in the morning next time so Forge can confirm.",
-          ),
-      { when },
-    );
   if (Math.abs(gap) >= FOCUS.limbGapPct) {
     const armsLag = gap > 0;
     findings.push({
@@ -1348,7 +1321,7 @@ function balanceOf(scan: InBodyScan | null): {
                 "Trên máy InBody, cơ chân thấp hơn cơ tay khá rõ. Cơ chân khoảng {legs}%, tay {arms}% so với mức máy tính cho cân nặng của bạn, chênh {gap} điểm.",
                 "On the InBody scale, leg muscle reads clearly lower than arm muscle. Legs about {legs}%, arms {arms}% of what the device expects for your weight, a gap of {gap} points.",
               ),
-          !morning && later(armsLag),
+          !morning && limbLateNote(scan, armsLag),
         ),
         p,
       ),
@@ -1660,9 +1633,11 @@ export function compareScans(x: {
 
   const standardised = standardisedPair(from, to);
 
+  const lean = partOf(metrics, "ffm", "smm");
+  const fat = partOf(metrics, "fm", "pbf");
   // Independent support in the same direction as lean: two muscle tapes past their error, or a
   // main lift's estimated max moving by ANALYSIS.liftConfirmPct.
-  const dir = Math.sign(raw.ffm);
+  const dir = lean.dir || Math.sign(raw.ffm);
   const [d0, d1] = [scanDay(from), scanDay(to)];
   const tapes = (["arm", "chest", "thigh", "calf"] as const).filter((site) => {
     const [v0, v1] = [nearMean(x.girths[site] ?? [], d0), nearMean(x.girths[site] ?? [], d1)];
@@ -1678,11 +1653,10 @@ export function compareScans(x: {
     );
   });
   const confirmed = dir !== 0 && (tapes.length >= 2 || lift);
-  const anyBeyond = metrics.some((m) => m.level === "beyond");
   const verdict: ScanChange["verdict"] =
     days < ANALYSIS.compareDays
       ? "too_soon"
-      : anyBeyond && standardised && confirmed
+      : (lean.beyond || fat.beyond) && standardised && confirmed
         ? "confirmed"
         : metrics.some((m) => m.level !== "none")
           ? "suspected"
@@ -1717,23 +1691,13 @@ function changeFinding(c: ScanChange, scans: readonly InBodyScan[], sex: Sex): B
       area: "change",
       tone: "good",
       confidence: "medium", // a fact about the dates, not a reading
-      title: lit("Hai lần đo InBody còn quá gần nhau", "Your two scans are too close together"),
-      body: fill(
-        lit(
-          "Hai lần đo còn quá gần nhau, nên Forge chưa so cơ và mỡ. Hai lần đo cách nhau {days} ngày; Forge chỉ so khi cách nhau từ {min} ngày trở lên.",
-          "Your two scans are too close together, so Forge doesn't compare muscle and fat yet. They're {days} days apart; Forge compares from {min} days apart.",
-        ),
-        { days: num(c.days, 0), min: num(ANALYSIS.compareDays, 0) },
-      ),
+      ...tooSoonText(c.days),
       evidence,
       reason: card,
     };
 
-  const moved = (k: "smm" | "ffm" | "fm" | "pbf") => delta(k).level !== "none";
-  const leanDir =
-    moved("ffm") || moved("smm") ? Math.sign(delta(moved("ffm") ? "ffm" : "smm").delta) : 0;
-  const fatDir =
-    moved("fm") || moved("pbf") ? Math.sign(delta(moved("fm") ? "fm" : "pbf").delta) : 0;
+  const leanDir = partOf(c.metrics, "ffm", "smm").dir;
+  const fatDir = partOf(c.metrics, "fm", "pbf").dir;
   const leanWord =
     leanDir < 0
       ? lit("cơ và nạc giảm", "muscle and lean mass went down")
@@ -1746,7 +1710,7 @@ function changeFinding(c: ScanChange, scans: readonly InBodyScan[], sex: Sex): B
         ? leanWord
         : fatWord;
   const clockApart = clocksApart(from, to);
-  const anyBeyond = c.metrics.some((m) => m.level === "beyond");
+  const anyBeyond = partOf(c.metrics, "ffm", "smm").beyond || partOf(c.metrics, "fm", "pbf").beyond;
 
   let title: Text;
   let lead: Text;
@@ -1850,9 +1814,7 @@ function changeFinding(c: ScanChange, scans: readonly InBodyScan[], sex: Sex): B
         },
       ),
     e !== null &&
-      Math.abs(e) < ANALYSIS.nearBalanceKcal &&
-      df >= ANALYSIS.shiftKg &&
-      dl <= -ANALYSIS.shiftKg &&
+      nearBalanceShift(e, dl, df) &&
       fill(
         lit(
           "Năng lượng tính ra gần cân bằng (khoảng {kcal} kcal/ngày), nên phần nạc giảm, mỡ tăng không phải do ăn thiếu; có thể do tập chưa đủ nặng hoặc chưa đều, ít đạm, hoặc do nước lúc đo.",
@@ -2472,10 +2434,7 @@ export function gainOf(
       const nearBalance =
         change !== null &&
         change.days === long.days &&
-        e !== null &&
-        Math.abs(e) < ANALYSIS.nearBalanceKcal &&
-        delta("ffm") <= -ANALYSIS.shiftKg &&
-        delta("fm") >= ANALYSIS.shiftKg;
+        nearBalanceShift(e, delta("ffm"), delta("fm"));
       ranked.push({
         rank: 1,
         f: finding(

@@ -372,6 +372,23 @@ describe("the change between scans (§5.6, §14.2)", () => {
     expect(compareScans({ scans: [NOV], girths: {}, lifts: [] })).toBeNull();
   });
 
+  it("does not count a figure past its error against the direction lean is read in", () => {
+    // Lean −1.5 decides "down"; the only figure past MDC95 is muscle going up, and a tape backs it.
+    const from = scanAt("2026-08-01T07:00:00+07:00", { fatFreeKg: 50, smmKg: 27 });
+    const to = scanAt("2026-11-01T07:30:00+07:00", { fatFreeKg: 48.5, smmKg: 28.5 });
+    const fall = [
+      { day: "2026-08-01", cm: 90 },
+      { day: "2026-11-01", cm: 80 },
+    ];
+    const girths = { arm: fall, chest: fall };
+    const scans = [from, to];
+    expect(compareScans({ scans, girths, lifts: [] })?.verdict).toBe("suspected");
+    const said = find(analyzeBody(input({ scans, girths })), "change.scans");
+    expect(said?.title.vi).toBe("Có thể đã giảm một ít cơ, chưa chắc");
+    expect(said?.body.vi).toContain("mỗi thay đổi đều sát sai số của máy");
+    expect(said?.body.vi).not.toContain("chưa có số đo thước dây");
+  });
+
   it("confirms only a standardised change backed by the tape", () => {
     const from = scanAt("2026-08-01T07:00:00+07:00", { fatFreeKg: 47.5, smmKg: 26.5 });
     const to = scanAt("2026-11-01T07:30:00+07:00");

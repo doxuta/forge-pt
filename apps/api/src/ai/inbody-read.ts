@@ -23,7 +23,10 @@ export const INBODY_READ = {
   sumKg: 1,
   /** Fat kg against weight × fat %, fat-free mass against weight − fat, kg. */
   partKg: 0.3,
-  /** Left and right lean kg per % share one ideal: further apart than this share is a misread. */
+  /**
+   * Left and right lean kg per % share one expected amount for the current weight: further apart
+   * than this share is a misread.
+   */
   sideShare: 0.04,
 } as const;
 
@@ -456,7 +459,8 @@ function check(reply: string, now: Date): Checked {
     unsure.add("bodyFatKg").add("pbf");
   if (draft.fatFreeKg !== null && fat !== null)
     if (!near(draft.fatFreeKg, draft.weightKg - fat, INBODY_READ.partKg)) unsure.add("fatFreeKg");
-  // One ideal for both sides: kg per % apart means a misread or swapped number.
+  // One expected amount for the current weight on both sides: kg per % apart means a misread or
+  // swapped number.
   const { lean } = draft;
   const sides = [
     ["leftArm", "rightArm"],

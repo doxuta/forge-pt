@@ -1,5 +1,8 @@
 import { type Db, inbodyScans, profiles } from "@forge/db";
 import {
+  ANALYSIS,
+  addDays,
+  compareScans,
   evaluateInBody,
   type InBodyAdvice,
   type InBodyScan,
@@ -16,6 +19,8 @@ import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { readBody } from "../http/body.ts";
 import { loadTargets } from "../nutrition/targets.ts";
+import { seriesOf } from "./body.ts";
+import { liftsFor } from "./progress.ts";
 
 // InBody scans: a photo of the sheet read by AI into a draft (never stored), the draft saved once
 // the owner has checked it, the older scans of the sheet's history strip, and the reading.
@@ -119,7 +124,25 @@ async function adviceOf(
   if (!profile) return null;
   const age = Number(localDate(new Date(newest.measuredAt)).slice(0, 4)) - profile.birthYear;
   const { macros } = await loadTargets(db, userId, now);
-  return evaluateInBody(scans, { ...profile, age, proteinGPerKg: macros.proteinGPerKg });
+  // The tape and the lifts near the scans, read as the analysis reads them: both say one verdict.
+  const oldest = scans.at(-1) as InBodyScan;
+  const [girths, lifts] =
+    scans.length < 2
+      ? [{}, []]
+      : await Promise.all([
+          seriesOf(db, userId),
+          liftsFor(
+            db,
+            userId,
+            now,
+            addDays(localDate(new Date(oldest.measuredAt)), -ANALYSIS.nearDays),
+          ),
+        ]);
+  return evaluateInBody(
+    scans,
+    { ...profile, age, proteinGPerKg: macros.proteinGPerKg },
+    compareScans({ scans, girths, lifts }),
+  );
 }
 
 /** A scan dated after tomorrow is a misread date (a day of slack for the sheet's clock). */

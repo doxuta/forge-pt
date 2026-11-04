@@ -1,4 +1,4 @@
-import { inbodyScans, users } from "@forge/db";
+import { bodyMeasurements, inbodyScans, users } from "@forge/db";
 import type { InBodyDraft, InBodyExtract } from "@forge/engine";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -381,7 +381,52 @@ describe("InBody scans", () => {
       tone: "good",
       titleVi: "Cơ tay chân ở mức trung bình",
     });
-    expect(advice?.headlineVi).toBe("Tay đang kém chân.");
+    // The scan was at 20:19: the arm gap is a maybe too, and a maybe stays out of the headline.
+    expect(advice?.lines.find((l) => l.area === "balance")).toMatchObject({
+      tone: "watch",
+      titleVi: "Có thể tay đang kém chân",
+    });
+    expect(advice?.headlineVi).toBe("Vài chỉ số nên theo dõi thêm.");
+  });
+
+  it("is sure of a change on two standard scans only with the tape behind it, as the analysis", async () => {
+    const { db, u, view } = await setup();
+    const day0 = { ...DRAFT, measuredAt: "2026-08-01T07:00:00+07:00", smmKg: 30 };
+    const day1 = { ...DRAFT, measuredAt: "2026-11-03T07:30:00+07:00" };
+    for (const draft of [day0, day1]) expect((await u.post("/api/inbody", draft)).status).toBe(201);
+    const verdict = async () => {
+      const analysis = await u.get("/api/body/analysis");
+      const { analysis: read } = (await analysis.json()) as {
+        analysis: { change: { verdict: string } };
+      };
+      const { advice } = await view();
+      return [read.change.verdict, advice?.lines.find((l) => l.area === "trend")?.titleVi];
+    };
+    expect(await verdict()).toEqual(["suspected", "Có thể đã giảm một ít cơ, chưa chắc"]);
+    const [{ id: userId }] = await db.select({ id: users.id }).from(users);
+    await db.insert(bodyMeasurements).values(
+      [
+        ["arm", "2026-08-01", 32],
+        ["chest", "2026-08-01", 86],
+        ["arm", "2026-11-03", 30],
+        ["chest", "2026-11-03", 82],
+      ].map(([site, day, cm]) => ({ userId, site, day, cm })) as never,
+    );
+    expect(await verdict()).toEqual(["confirmed", "Cơ giảm"]);
+    expect((await view()).advice?.headlineVi).toMatch(/cơ giảm so với lần đo trước/i);
+  });
+
+  it("reads scans 21 days apart as too close, on both screens", async () => {
+    const { u, view } = await setup();
+    const day0 = { ...DRAFT, measuredAt: "2026-10-13T20:19:00+07:00", smmKg: 30 };
+    for (const draft of [day0, DRAFT])
+      expect((await u.post("/api/inbody", draft)).status).toBe(201);
+    const { advice } = await view();
+    expect(advice?.lines.find((l) => l.area === "trend")).toMatchObject({
+      tone: "good",
+      titleVi: "Hai lần đo InBody còn quá gần nhau",
+    });
+    expect(advice?.lines.some((l) => l.area === "water")).toBe(false);
   });
 
   it("fills in a scan saved from a history strip when its own sheet comes", async () => {

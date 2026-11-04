@@ -586,22 +586,24 @@ it.skip("opens the 3D body on the block a scan has, and the missing one cannot b
   //   with HIDE_NUMBERS_KEY set → body-3d data-hidden "true".
 });
 
-it("reads a part's muscle from 90 to 110 % as normal, as the sheet does", async () => {
+it("reads a part's muscle by its own band: arms 85 to 115 %, trunk and legs 90 to 110 %", async () => {
   const lean = {
     ...DRAFT.lean!,
-    leftArm: { kg: 2.6, pct: 90 },
-    rightArm: { kg: 2.5, pct: 89.9 },
+    leftArm: { kg: 2.6, pct: 85 },
+    rightArm: { kg: 2.5, pct: 84.9 },
     trunk: { kg: 23, pct: 110 },
     leftLeg: { kg: 8.3, pct: 110.1 },
+    rightLeg: { kg: 8.2, pct: 89.9 },
   };
   open({ view: { scans: [{ ...SCAN, lean }], advice: null } });
   const parts = await screen.findByRole("region", { name: "Từng vùng" });
   const word = (name: string) =>
     within(parts).getByRole("rowheader", { name }).closest("tr")?.textContent ?? "";
-  expect(word("Tay trái")).toContain("90 % · chuẩn");
-  expect(word("Tay phải")).toContain("89,9 % · dưới chuẩn");
+  expect(word("Tay trái")).toContain("85 % · chuẩn");
+  expect(word("Tay phải")).toContain("84,9 % · dưới chuẩn");
   expect(word("Thân")).toContain("110 % · chuẩn");
   expect(word("Chân trái")).toContain("110,1 % · trên chuẩn");
+  expect(word("Chân phải")).toContain("89,9 % · dưới chuẩn");
 });
 
 it("hides every body figure under Ẩn số", async () => {
