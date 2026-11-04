@@ -74,7 +74,11 @@ vi.mock("../src/components/inbody/body3dScene.ts", () => {
 // The scene's own tests (at the end) load the real module through vi.importActual, on real
 // three.js but for the renderer: jsdom has no WebGL. The stand-in draws nothing and keeps the
 // figure's turn at each frame it is asked to draw.
-const gpu = vi.hoisted(() => ({ angles: [] as number[], distances: [] as number[] }));
+const gpu = vi.hoisted(() => ({
+  angles: [] as number[],
+  distances: [] as number[],
+  cameraZ: [] as number[],
+}));
 vi.mock("three", async (importOriginal) => {
   const three = await importOriginal<typeof import("three")>();
   class WebGLRenderer {
@@ -83,7 +87,9 @@ vi.mock("three", async (importOriginal) => {
     setSize() {}
     render(drawn: import("three").Scene, camera: import("three").Camera) {
       gpu.angles.push(drawn.getObjectByProperty("type", "Group")?.rotation.y ?? Number.NaN);
-      gpu.distances.push(camera.position.z);
+      // How close the view looks; the camera itself stays put (cameraZ), the lens zooms.
+      gpu.distances.push(camera.position.z / (camera as import("three").PerspectiveCamera).zoom);
+      gpu.cameraZ.push(camera.position.z);
     }
     dispose() {}
     forceContextLoss() {}
@@ -106,6 +112,7 @@ beforeEach(() => {
   scene.mount.mockReset();
   gpu.angles.length = 0;
   gpu.distances.length = 0;
+  gpu.cameraZ.length = 0;
 });
 
 const classesOf = (segment: string) =>
@@ -923,6 +930,8 @@ it("zooms with two fingers about their midpoint, fading the labels, and back out
     page.finger("pointermove", 235, 40, { id: 2 });
     page.run(32);
     expect(gpu.distances.at(-1)).toBeCloseTo(whole / 4);
+    // With the lens, not by moving in: moving in bends the body's proportions.
+    expect(gpu.cameraZ.at(-1)).toBeCloseTo(whole);
     // A pinch is no turn, and closer in the labels give way.
     expect(turned()).toBe(0);
     expect(page.labels.trunk.style.opacity).toBe("0");
@@ -1174,7 +1183,8 @@ it("fits the shipped model to the owner, shows it only then, and names its rings
     const y190 = /translate\([-\d.]+px, ([-\d.]+)px/.exec(page.labels.leftLeg.style.transform)?.[1];
     // Same framing, scaled: an anchor at the same share of the height stays put on the screen, so
     // what moves is the world under it; the shipped figure's anchors scale with the body.
-    expect(y190).toBe(y172);
+    // Same share of the height; only the last float digit may differ with the longer lens.
+    expect(Number(y190)).toBeCloseTo(Number(y172), 6);
     page.live.fit(OWNER);
     await vi.waitFor(() => expect(Math.abs(span()[1] - 1.72)).toBeLessThan(0.005), {
       timeout: 30_000,
