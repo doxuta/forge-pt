@@ -4,6 +4,7 @@ import type { FocusView, PlannedSession, ProgressView, WeekOverview } from "@for
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "../src/ai/gateway.ts";
 import type { BodyAnalysisView } from "../src/routes/analysis.ts";
+import { loadFollowHistory } from "../src/training/follow.ts";
 import { USER_A } from "./part2-fixtures.ts";
 import { authed, setupApp } from "./utils.ts";
 
@@ -114,6 +115,33 @@ describe("GET /api/body/analysis", () => {
     expect(focus.pending).toEqual([{ muscle: "chest", needs: ["ankle"] }]);
     // Forge's own choice replays from Mondays only: nothing before 2 Nov, so nothing applied.
     expect(focus).toMatchObject({ mode: "auto", muscles: [], placements: [] });
+  });
+
+  it("reads no failed gain from before the goal began", async () => {
+    const { u, clock, db } = await owner();
+    const before = await view(u);
+    expect(before.analysis.gain.causes.map((c) => c.id)).toContain("gain.energy");
+    await u.put("/api/profile", { ...OWNER, goal: "lose", ratePctPerWeek: 0.5 });
+    await view(u);
+    clock.now = new Date("2026-11-06T03:00:00Z");
+    await u.put("/api/profile", OWNER);
+    const { analysis: a } = await view(u);
+    expect(a.gain).toMatchObject({ trend: "unknown", longWindow: null });
+    expect(a.gain.checklist.weight).toBe("unknown");
+    expect(a.gain.causes.map((c) => c.id)).not.toContain("gain.energy");
+    expect(a.targets.rateAction).toBeNull();
+    // §8's replay reads the same day, so the ladder never counts those weeks either.
+    const history = await loadFollowHistory(db, u.userId, clock.now, {
+      from: "2026-11-01",
+      today: "2026-11-06",
+      profile: { goal: "gain", level: "novice", ratePctPerWeek: 0.25, daysPerWeek: 5 },
+      programStart: "2026-11-03",
+      noHighProtein: false,
+      scans: [],
+      girths: {},
+      sessions: [],
+    });
+    expect(history.goalSwitch).toBe("2026-11-06");
   });
 
   it("still reads the body before a program, with suggestions in catalog order", async () => {

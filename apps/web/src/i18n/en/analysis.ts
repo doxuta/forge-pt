@@ -2,6 +2,7 @@
 export default {
   // The page and its way in from Tiến độ.
   "Phân tích cơ thể": "Body analysis",
+  "Phân tích cơ thể vừa đổi": "Your body analysis just changed",
   "Cần mạng để xem phân tích cơ thể.": "Connect to the internet to see your body analysis.",
   "Không tải được phân tích cơ thể.": "Couldn't load your body analysis.",
 

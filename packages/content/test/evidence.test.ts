@@ -26,13 +26,16 @@ it("has exactly one sourced card per rule id and fills params", () => {
     expect(c.sources.length).toBeGreaterThanOrEqual(1);
     // The body-analysis and focus cards cite each table they use (addendum §9 overrides the 1–2 rule).
     // body.gain_cause cites one source per input it checks (six in §9).
+    // focus.ladder cites the four of §2.5's gate, the two of its 8-week verdict and Forge's own steps.
     // protein.target's three levels each have their own source, plus the owner's call on 2.0.
     const most =
-      c.ruleId === "body.gain_cause"
-        ? 6
-        : /^(body|focus)\./.test(c.ruleId) || c.ruleId === "protein.target"
-          ? 4
-          : 2;
+      c.ruleId === "focus.ladder"
+        ? 7
+        : c.ruleId === "body.gain_cause"
+          ? 6
+          : /^(body|focus)\./.test(c.ruleId) || c.ruleId === "protein.target"
+            ? 4
+            : 2;
     expect(c.sources.length).toBeLessThanOrEqual(most);
   }
   expect(
@@ -384,7 +387,7 @@ it("has param-free cards for the Part 4 habit rules", () => {
 
 it("drops the Part 3 readiness rule and splits the skipped-muscle card", () => {
   expect(ALL_RULE_IDS).not.toContain("readiness.adjusted");
-  expect(ALL_RULE_IDS).toHaveLength(57); // + the six body-analysis, three focus, pain.skip_joint and pain.return cards
+  expect(ALL_RULE_IDS).toHaveLength(58); // + the six body-analysis, four focus, pain.skip_joint and pain.return cards
   // A card stored in an old session or in Dexie still opens, under the generic title.
   expect(explain({ ruleId: "readiness.adjusted" as RuleId }).titleVi).toBe("Quy tắc của Forge");
   const skip = explain({ ruleId: "pain.skip_muscle", params: { muscle: "chest" } });
@@ -501,4 +504,28 @@ it("words the body cards as the analysis reads them: past the MDC, either sex", 
   expect(mass.bodyEn).not.toMatch(/\b(men your age|young man)\b/);
   // The pair rule can call 79 % against 75 % a lag: the card no longer calls that equal.
   expect(explain({ ruleId: "body.potential" }).detailVi).not.toContain("coi như ngang nhau");
+});
+
+it("waits on each reason's own data, and never says one input holds them all (§9)", () => {
+  const gain = explain({ ruleId: "body.gain_cause" });
+  expect(gain.bodyVi).not.toContain("Trước khi nêu lý do");
+  expect(gain.bodyVi).toContain("hai lần đo InBody có thể thay cho các lần cân");
+  expect(gain.bodyEn).toContain("two InBody scans can stand in for the weigh-ins");
+});
+
+it("explains the ladder on its own card, with §2.5's sources", () => {
+  const card = CARDS.find((c) => c.ruleId === "focus.ladder");
+  const cited = (card?.sources ?? []).flatMap((s) => ((s.pmid ?? s.doi) ? [s.pmid ?? s.doi] : []));
+  expect(cited).toEqual([
+    "32108724", // Scarpelli 2022
+    "37796222", // Enes 2024
+    "39665246", // Barsuhn 2025
+    "10.1007/s42978-026-00387-7", // Räntilä 2026
+    "26280652", // Damas 2016
+    "15947721", // Hubal 2005
+  ]);
+  const { bodyVi, detailVi } = explain({ ruleId: "focus.ladder" });
+  for (const word of ["8 tuần", "2 hiệp", "đổi sang bài khác"]) expect(bodyVi).toContain(word);
+  expect(detailVi).toContain("30%");
+  expect(explain({ ruleId: "focus.extra" }).detailVi).toContain("mục tiêu có thể tăng thêm 2 hiệp");
 });

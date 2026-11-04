@@ -332,7 +332,8 @@ describe("PUT /api/profile, body edits (Cài đặt › Hồ sơ)", () => {
 
   it("merges a body edit and a goal change on one day, in either order", async () => {
     const edited = { ...gainer, heightCm: 185, goal: "recomp", ratePctPerWeek: 0 };
-    const oracle = await freshStart(edited);
+    // The same targets as a fresh start, and the goal's own first day: it did change.
+    const oracle = { ...(await freshStart(edited)), goalSwitch: "2026-11-02" };
 
     const bodyFirst = await member(START, gainer);
     await targets(await bodyFirst.u.get(TODAY));

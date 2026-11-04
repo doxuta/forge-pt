@@ -58,6 +58,7 @@ import {
   nearBalanceShift,
   type Pctile,
   partOf,
+  pbfBand,
   pctileOf,
   round,
   rowFor,
@@ -106,7 +107,13 @@ export interface BodyAnalysisInput {
   steps: { avg: number | null; prevAvg: number | null };
   targets: Pick<
     TargetsView,
-    "targetKcal" | "maintenanceKcal" | "status" | "weekChange" | "rateSwitch" | "macros"
+    | "targetKcal"
+    | "maintenanceKcal"
+    | "status"
+    | "weekChange"
+    | "rateSwitch"
+    | "goalSwitch"
+    | "macros"
   >;
   training: {
     programStart: string; // local day
@@ -1146,45 +1153,69 @@ function massOf(
     }
   }
 
-  // Fat against the device's own normal range; the Asian usual for the BMI only describes.
+  // Fat against the healthy range the InBody card reads (§17.4 item 5); the device's own range and
+  // the Asian usual for the BMI only describe.
+  const band = pbfBand(p);
   const [dLow, dHigh] = INBODY.devicePbf[p.sex];
-  const side = scan.pbf < dLow ? "low" : scan.pbf > dHigh ? "high" : "in";
+  const side =
+    scan.pbf < band.low
+      ? "low"
+      : scan.pbf >= band.obese
+        ? "far"
+        : scan.pbf >= band.high
+          ? "high"
+          : "in";
   const versus =
     Math.abs(scan.pbf - pbfExpected) < 0.5
       ? lit("gần", "close to")
       : scan.pbf < pbfExpected
         ? lit("thấp hơn", "below")
         : lit("cao hơn", "above");
+  const FAT = {
+    low: {
+      title: lit("Mỡ thấp", "Low body fat"),
+      lead: lit(
+        "Mỡ của bạn dưới khoảng khỏe mạnh: nên ăn đủ để mỡ không xuống thêm.",
+        "Your body fat is under the healthy range: eat enough that it doesn't drop further.",
+      ),
+      brief: lit("mỡ thấp", "body fat is low"),
+    },
+    in: {
+      title: lit("Mỡ trong khoảng khỏe mạnh", "Body fat in the healthy range"),
+      lead:
+        scan.pbf < dLow
+          ? lit(
+              "Mỡ của bạn trong khoảng khỏe mạnh và khá săn chắc, nên tăng thêm một ít mỡ khi tăng cân là bình thường.",
+              "Your body fat is in the healthy range and quite lean, so gaining a little fat as your weight rises is normal.",
+            )
+          : lit("Mỡ của bạn trong khoảng khỏe mạnh.", "Your body fat is in the healthy range."),
+    },
+    high: {
+      title: lit("Mỡ hơi cao", "Body fat a bit high"),
+      lead: lit("Mỡ của bạn trên khoảng khỏe mạnh.", "Your body fat is above the healthy range."),
+      brief: lit("mỡ hơi cao", "body fat is a bit high"),
+    },
+    far: {
+      title: lit("Mỡ cao", "High body fat"),
+      lead: lit(
+        "Mỡ của bạn cao hơn nhiều so với khoảng khỏe mạnh.",
+        "Your body fat is well above the healthy range.",
+      ),
+      brief: lit("mỡ cao", "body fat is high"),
+    },
+  }[side];
   findings.push({
     id: "mass.fat",
     area: "mass",
-    tone: side === "high" ? "watch" : "good",
+    tone: side === "in" ? "good" : side === "far" ? "act" : "watch",
     confidence: "medium",
-    title:
-      side === "low"
-        ? lit("Mỡ thấp", "Low body fat")
-        : side === "in"
-          ? lit("Mỡ trong khoảng bình thường", "Body fat in the normal range")
-          : lit("Mỡ trên khoảng bình thường", "Body fat above the normal range"),
+    title: FAT.title,
     body: fill(
       join(
-        side === "low"
-          ? lit(
-              "Bạn đang khá săn chắc, nên tăng thêm một ít mỡ khi tăng cân là bình thường.",
-              "You're quite lean, so gaining a little fat as your weight rises is normal.",
-            )
-          : side === "in"
-            ? lit(
-                "Mỡ của bạn trong khoảng máy InBody coi là bình thường.",
-                "Your body fat is in the range InBody calls normal.",
-              )
-            : lit(
-                "Mỡ của bạn cao hơn khoảng máy InBody coi là bình thường.",
-                "Your body fat is above the range InBody calls normal.",
-              ),
+        FAT.lead,
         lit(
-          `Mỡ {pbf}%, ${versus.vi} mức thường gặp (khoảng {expected}%) ở {who} châu Á có cùng chỉ số BMI; máy InBody coi {low}–{high}% là bình thường.`,
-          `Body fat {pbf}%, ${versus.en} the usual (about {expected}%) for Asian {who} of your BMI; InBody calls {low}–{high}% normal.`,
+          `Mỡ {pbf}%, ${versus.vi} mức thường gặp (khoảng {expected}%) ở {who} châu Á có cùng chỉ số BMI; khoảng khỏe mạnh của {who} {age} là {bandLow}–{bandHigh}%, máy InBody dùng {low}–{high}%.`,
+          `Body fat {pbf}%, ${versus.en} the usual (about {expected}%) for Asian {who} of your BMI; the healthy range for {who} {age} is {bandLow}–{bandHigh}%, InBody uses {low}–{high}%.`,
         ),
         scan.visceralLevel !== null && lit("Mỡ nội tạng mức {vfl}.", "Visceral fat level {vfl}."),
       ),
@@ -1192,14 +1223,15 @@ function massOf(
         pbf: num(scan.pbf),
         expected: num(pbfExpected),
         who,
+        age: band.age,
+        bandLow: num(band.low),
+        bandHigh: num(band.high),
         low: num(dLow),
         high: num(dHigh),
         vfl: num(scan.visceralLevel ?? 0),
       },
     ),
-    ...(side === "high" && {
-      brief: lit("mỡ trên khoảng bình thường", "body fat is above the normal range"),
-    }),
+    ...("brief" in FAT && { brief: FAT.brief }),
     evidence,
     reason: card,
   });
@@ -1676,7 +1708,12 @@ export function compareScans(x: {
   };
 }
 
-function changeFinding(c: ScanChange, scans: readonly InBodyScan[], sex: Sex): BodyFinding {
+function changeFinding(
+  c: ScanChange,
+  scans: readonly InBodyScan[],
+  p: Pick<BodyAnalysisInput["profile"], "sex" | "age">,
+  today: string,
+): BodyFinding {
   const from = scans.find((s) => s.id === c.from.id) as InBodyScan;
   const to = scans.find((s) => s.id === c.to.id) as InBodyScan;
   const evidence = [scanRef(from), scanRef(to)];
@@ -1799,8 +1836,7 @@ function changeFinding(c: ScanChange, scans: readonly InBodyScan[], sex: Sex): B
       dwDir: updown(dw),
     },
   );
-  const [, dHigh] = INBODY.devicePbf[sex];
-  const [dLow] = INBODY.devicePbf[sex];
+  const band = pbfBand(p);
   const e = c.energyKcalPerDay;
   const body = join(
     lead,
@@ -1834,15 +1870,15 @@ function changeFinding(c: ScanChange, scans: readonly InBodyScan[], sex: Sex): B
         "The stretch between the scans is long and may hold several phases.",
       ),
     df > 0 &&
-      to.pbf <= dHigh &&
-      (to.pbf < dLow
+      to.pbf < band.high &&
+      (to.pbf < band.low
         ? lit(
             "Mỡ vẫn thấp nên phần mỡ tăng không đáng lo.",
             "Body fat is still low, so the fat gain is nothing to worry about.",
           )
         : lit(
-            "Mỡ vẫn trong khoảng bình thường nên phần mỡ tăng không đáng lo.",
-            "Body fat is still in the normal range, so the fat gain is nothing to worry about.",
+            "Mỡ vẫn trong khoảng khỏe mạnh nên phần mỡ tăng không đáng lo.",
+            "Body fat is still in the healthy range, so the fat gain is nothing to worry about.",
           )),
   );
   const leanDown = leanDir < 0 && c.verdict !== "none";
@@ -1853,7 +1889,11 @@ function changeFinding(c: ScanChange, scans: readonly InBodyScan[], sex: Sex): B
     confidence: c.verdict === "confirmed" ? "high" : c.verdict === "none" ? "medium" : "low",
     title,
     body,
-    ...(leanDown && c.verdict === "confirmed" && { brief: lit("cơ đã giảm", "muscle went down") }),
+    ...(leanDown &&
+      c.verdict === "confirmed" &&
+      daysBetween(day1, today) <= FOCUS.scanMaxAgeDays && {
+        brief: lit("cơ đã giảm", "muscle went down"),
+      }),
     evidence,
     reason: card,
   };
@@ -1924,10 +1964,6 @@ export function sleepGate(sleep: readonly SleepLog[], today: string): boolean {
   );
 }
 
-/**
- * Weight on two scans at least ANALYSIS.energyDays apart against `rate` %/week of the latest
- * weight (§5.7 longWindow); poor when the change is under half of what was expected.
- */
 /** The rate the check-in applies: a gain goal stops at its level's cap (effectiveRate). */
 const appliedRate = (p: Pick<BodyAnalysisInput["profile"], "goal" | "level" | "ratePctPerWeek">) =>
   p.goal === "gain" ? Math.min(p.ratePctPerWeek, gainRateCap(p.level)) : p.ratePctPerWeek;
@@ -1936,16 +1972,34 @@ const appliedRate = (p: Pick<BodyAnalysisInput["profile"], "goal" | "level" | "r
 const judgedRate = (rate: number, sw: TargetsView["rateSwitch"], from: string) =>
   sw && sw.day > from ? Math.min(rate, sw.fromRatePct) : rate;
 
+/** Weigh-ins on the current goal: a cut before a gain is never read as a failed gain. */
+const onGoal = (weighIns: readonly WeighIn[], goalSwitch: string | null | undefined) =>
+  goalSwitch ? weighIns.filter((w) => w.day >= goalSwitch) : weighIns;
+
+/**
+ * Weight on two scans at least ANALYSIS.energyDays apart against `rate` %/week of the latest
+ * weight (§5.7 longWindow); poor when the change is under half of what was expected. Null when the
+ * newer scan is older than FOCUS.scanMaxAgeDays, or the older one is from before the goal began.
+ */
 export function scanLongWindow(
   scans: readonly InBodyScan[],
   ratePctPerWeek: number,
-  rateSwitch: TargetsView["rateSwitch"] = null,
+  x: {
+    today: string;
+    rateSwitch?: TargetsView["rateSwitch"];
+    goalSwitch?: TargetsView["goalSwitch"];
+  },
 ): { days: number; weightKg: number; expectedKg: number; poor: boolean } | null {
   const [to, ...older] = newestFirst(scans);
-  const from = older.find((s) => to && daysBetween(scanDay(s), scanDay(to)) >= ANALYSIS.energyDays);
-  if (!to || !from) return null;
+  if (!to || daysBetween(scanDay(to), x.today) > FOCUS.scanMaxAgeDays) return null;
+  const from = older.find(
+    (s) =>
+      daysBetween(scanDay(s), scanDay(to)) >= ANALYSIS.energyDays &&
+      (!x.goalSwitch || scanDay(s) >= x.goalSwitch),
+  );
+  if (!from) return null;
   const days = daysBetween(scanDay(from), scanDay(to));
-  const rate = judgedRate(ratePctPerWeek, rateSwitch, scanDay(from));
+  const rate = judgedRate(ratePctPerWeek, x.rateSwitch, scanDay(from));
   const expected = (rate / 100) * to.weightKg * (days / 7);
   const change = to.weightKg - from.weightKg;
   return {
@@ -2221,7 +2275,7 @@ export function gainBasis(x: {
   weighIns: readonly WeighIn[];
   foodDays: readonly FoodDay[];
   sleep: readonly SleepLog[];
-  targets: Pick<TargetsView, "weekChange" | "rateSwitch"> & {
+  targets: Pick<TargetsView, "weekChange" | "rateSwitch" | "goalSwitch"> & {
     macros: Pick<TargetsView["macros"], "proteinGPerKg">;
   };
   training: Pick<BodyAnalysisInput["training"], "programStart" | "weeks">;
@@ -2232,12 +2286,12 @@ export function gainBasis(x: {
   const rate = appliedRate(p);
   const paceRate = judgedRate(rate, tg.rateSwitch, addDays(today, 1 - ANALYSIS.weighGate.days));
   const { state, slope } = trendState({
-    weighIns: x.weighIns,
+    weighIns: onGoal(x.weighIns, tg.goalSwitch),
     today,
     ratePctPerWeek: paceRate,
     weekChange: tg.weekChange,
   });
-  const long = scanLongWindow(scans, rate, tg.rateSwitch);
+  const long = scanLongWindow(scans, rate, { today, ...tg });
   const kg = accepted(x.weighIns).at(-1)?.kg ?? scans[0]?.weightKg ?? null;
   const logs = logState(x.foodDays, today);
   const proteinDays = fullFoodDays(x.foodDays, today).filter((d) => d.proteinG !== null);
@@ -2435,6 +2489,8 @@ export function gainOf(
         change !== null &&
         change.days === long.days &&
         nearBalanceShift(e, delta("ffm"), delta("fm"));
+      // "Held still" only within half the expected gain: −0.9 kg against +3.9 held, −6 kg fell.
+      const fell = long.weightKg <= -long.expectedKg / 2;
       ranked.push({
         rank: 1,
         f: finding(
@@ -2444,8 +2500,8 @@ export function gainOf(
           join(
             fill(
               lit(
-                "Cân gần như đứng yên nên không có phần ăn dư để xây cơ: đây là lý do chắc nhất cơ chưa tăng. Từ {from} đến {to} cân {dir} {abs} kg, trong khi tăng {rate}% mỗi tuần thì phải lên khoảng {expected} kg.",
-                "Your weight has barely moved, so there's no surplus to build muscle with: this is the most likely reason muscle hasn't come. From {from} to {to} your weight went {dir} {abs} kg, while gaining {rate}% a week would have added about {expected} kg.",
+                `${fell ? "Cân đã giảm" : "Cân gần như đứng yên"} nên không có phần ăn dư để xây cơ: đây là lý do chắc nhất cơ chưa tăng. Từ {from} đến {to} cân {dir} {abs} kg, trong khi tăng {rate}% mỗi tuần thì phải lên khoảng {expected} kg.`,
+                `${fell ? "Your weight has dropped" : "Your weight has barely moved"}, so there's no surplus to build muscle with: this is the most likely reason muscle hasn't come. From {from} to {to} your weight went {dir} {abs} kg, while gaining {rate}% a week would have added about {expected} kg.`,
               ),
               {
                 from: dateText(from, withYear),
@@ -2476,7 +2532,7 @@ export function gainOf(
         ),
       });
     } else if (state === "unknown") {
-      const inWindow = accepted(x.weighIns).filter((w) =>
+      const inWindow = accepted(onGoal(x.weighIns, tg.goalSwitch)).filter((w) =>
         inDays(w.day, today, 0, ANALYSIS.weighGate.days - 1),
       );
       const firstDay = inWindow[0]?.day;
@@ -2547,14 +2603,14 @@ export function gainOf(
         ),
       });
     if (!ceiling && gkg !== null && proteinG !== null && proteinG < PROTEIN_OK * targetG) {
-      const low = gkg < ANALYSIS.proteinLowGPerKg;
+      // Under the 1.6 g/kg floor is never "nearly there", however close to the 2.0 target's band.
       const aim = tg.macros.proteinG;
-      const c = low ? CAUSE.protein : CAUSE.protein_watch;
+      const c = gkg < MACROS.proteinGPerKg.base ? CAUSE.protein : CAUSE.protein_watch;
       ranked.push({
         rank: 3,
         f: finding(
           "gain.protein",
-          low ? "act" : "watch",
+          gkg < ANALYSIS.proteinLowGPerKg ? "act" : "watch",
           c,
           fill(c.body, {
             n: num(proteinLogs.length, 0),
@@ -2731,6 +2787,18 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
   });
   const lean = leanForTape({ today, heightCm: p.heightCm, scans, girths: x.girths });
   const findings: BodyFinding[] = [];
+  // A scan past FOCUS.scanMaxAgeDays says what it read then, with its date, and leaves the headline.
+  const scanNowOrDated = (fs: BodyFinding[]): BodyFinding[] => {
+    if (!latest || daysBetween(scanDay(latest), today) <= FOCUS.scanMaxAgeDays) return fs;
+    const day = scanDay(latest);
+    const dated = join(
+      lit("Đây là số của một phiếu InBody đã cũ.", "These figures come from an old InBody scan."),
+      fill(lit("Theo lần đo ngày {date}.", "As of the scan on {date}."), {
+        date: dateText(day, day.slice(0, 4) !== today.slice(0, 4)),
+      }),
+    );
+    return fs.map(({ brief: _, ...f }) => ({ ...f, body: join(dated, f.body) }));
+  };
 
   let frame: BodyAnalysis["frame"] = null;
   if (wrist.cm !== null) {
@@ -2749,7 +2817,7 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
     const pot = potentialOf({ ...c, lean, fatHigh, girths: x.girths, today });
     potential = pot.potential;
     findings.push(...pot.findings);
-    if (latest) findings.push(...leanCeilingFindings({ ...c, scan: latest }));
+    if (latest) findings.push(...scanNowOrDated(leanCeilingFindings({ ...c, scan: latest })));
     const bones = (["wrist", "ankle"] as const).flatMap((site): EvidenceRef[] => {
       const l = lastLog(x.girths[site]);
       return l ? [{ kind: "girth", site, day: l.day, cm: l.cm }] : [];
@@ -2760,7 +2828,15 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
 
   const waist = siteWindow(x.girths.waist ?? [], today)?.now ?? null;
   const massPart = latest ? massOf(latest, p, waist) : null;
-  if (massPart) findings.push(...massPart.findings);
+  if (massPart)
+    findings.push(
+      ...massPart.findings.flatMap((f) =>
+        // A large waist is today's tape, not the old scan.
+        f.id === "mass.visceral" && waist !== null && waist >= ANALYSIS.waistHighCm[p.sex]
+          ? [f]
+          : scanNowOrDated([f]),
+      ),
+    );
 
   const segment = segmentScan(scans, today);
   const bal = balanceOf(segment);
@@ -2777,7 +2853,7 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
   );
 
   const change = compareScans({ scans, girths: x.girths, lifts: x.training.lifts });
-  if (change) findings.push(changeFinding(change, scans, p.sex));
+  if (change) findings.push(changeFinding(change, scans, p, today));
   const gainPart = gainOf(x, change);
   findings.push(...gainPart.findings, ...(x.training.follow ?? []));
 
@@ -2785,7 +2861,7 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
   const weighed = accepted(x.weighIns).at(-1)?.kg ?? latest?.weightKg ?? null;
   const rate = appliedRate(p);
   const kgPerWeek = weighed === null ? null : (rate / 100) * weighed;
-  const long = scanLongWindow(scans, rate, x.targets.rateSwitch);
+  const long = scanLongWindow(scans, rate, { today, ...x.targets });
   // §5.8's 15 % is a man's line, and an old scan says nothing about now: else the BMI of §5.8.
   const scanNow =
     male && latest !== null && daysBetween(scanDay(latest), today) <= FOCUS.scanMaxAgeDays
@@ -2920,7 +2996,7 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
       lit("xác nhận tay hay chân kém thật", "confirming which limbs really lag"),
     );
   }
-  if (!weighGate(x.weighIns, today))
+  if (!weighGate(onGoal(x.weighIns, x.targets.goalSwitch), today))
     need(
       "missing.weigh",
       { kind: "weighIn" },

@@ -603,6 +603,7 @@ describe("the focus cards (§9, §14.2)", () => {
     expect(cards.map((c) => c.ruleId).sort()).toEqual([
       "focus.choose",
       "focus.extra",
+      "focus.ladder",
       "focus.no_time",
     ]);
     for (const c of cards) {

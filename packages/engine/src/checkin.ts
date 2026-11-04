@@ -58,6 +58,8 @@ export interface TargetsView {
   weekChange: { fromKcal: number; toKcal: number; undone: boolean } | null;
   /** The newest change of rate on the same goal: a goal_change row, so never in weekChange. */
   rateSwitch?: { day: string; fromRatePct: number; fromKcal: number; toKcal: number } | null;
+  /** The day the current goal began: weeks before it were never meant to reach it. */
+  goalSwitch?: string | null;
   undoable: boolean;
   hasEstimate: boolean;
   warnings: TargetWarning[];
@@ -538,6 +540,11 @@ export function targetsView(x: {
         toKcal: switchRow.targetKcal,
       }
     : null;
+  const goalSwitch =
+    rows.findLast((row, i) => {
+      const before = rows[i - 1];
+      return !!before && before.goal !== row.goal;
+    })?.effectiveFrom ?? null;
 
   const epoch = live(records).findLastIndex((r) => r.kind !== "weekly");
   const hasEstimate = live(records)
@@ -667,6 +674,7 @@ export function targetsView(x: {
     macros,
     weekChange,
     rateSwitch,
+    goalSwitch,
     undoable,
     hasEstimate,
     warnings,

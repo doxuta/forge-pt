@@ -12,14 +12,15 @@ import { GIRTH, needsThird, parseKg, SITES, type Site } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Button, List } from "konsta/react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { CheckIcon } from "../components/icons.tsx";
 import { TabPage } from "../components/TabPage.tsx";
-import { FieldRow, GlassButton } from "../components/ui.tsx";
+import { FieldRow, GlassButton, LinkRow } from "../components/ui.tsx";
+import { analysisQueryOptions, type BodyAnalysisView } from "../data/analysis.ts";
 import { bodyQueryOptions, type MeasureResult, saveMeasurements } from "../data/body.ts";
 import { failureText } from "../lib/api.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
-import { t } from "../lib/i18n.ts";
+import { inLang, t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
 import { dayShort } from "../lib/today.ts";
@@ -66,6 +67,13 @@ function readSite(site: Site, texts: Texts) {
   return { state: "ready", readings: ok, third } as const;
 }
 
+/** What a new measurement can change that the user would want to know: the headline and the picks. */
+const analysisSign = ({ analysis, focus }: BodyAnalysisView) =>
+  JSON.stringify([
+    analysis.headline.vi,
+    [...focus.muscles, ...focus.candidates, ...focus.pending].map((m) => m.muscle),
+  ]);
+
 /**
  * Cài đặt › Hồ sơ › Nhập số đo: all ten sites on one page, each with how to measure it and two
  * readings (a third when they disagree). Any of them can be left empty; ✓ saves the rest.
@@ -82,6 +90,13 @@ function MeasurePage() {
   const [outcome, setOutcome] = useState<Partial<Record<Site, Outcome>>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The analysis before this page's first save, and the new one when the saves changed it (§12).
+  useQuery(analysisQueryOptions);
+  const analysisBefore = useRef<BodyAnalysisView | undefined>(undefined);
+  const [changed, setChanged] = useState<BodyAnalysisView | null>(null);
+  useEffect(() => {
+    if (changed) document.getElementById("analysis-changed")?.scrollIntoView?.({ block: "center" });
+  }, [changed]);
   const { vong } = Route.useSearch();
   useEffect(() => {
     if (!vong) return;
@@ -103,6 +118,7 @@ function MeasurePage() {
   async function send(entries: Entry[]) {
     setBusy(true);
     setError(null);
+    analysisBefore.current ??= queryClient.getQueryData<BodyAnalysisView>(["analysis"]);
     let results: MeasureResult[];
     try {
       results = await saveMeasurements(queryClient, entries);
@@ -124,7 +140,13 @@ function MeasurePage() {
     const pending = SITES.some(
       (s) => next[s]?.kind !== "saved" && texts[s].some((t) => t.trim() !== ""),
     );
-    if (!pending) void navigate({ to: "/tien-do", replace: true });
+    if (pending) return;
+    const before = analysisBefore.current;
+    const after =
+      before &&
+      (await queryClient.fetchQuery({ ...analysisQueryOptions, staleTime: 0 }).catch(() => null));
+    if (before && after && analysisSign(after) !== analysisSign(before)) setChanged(after);
+    else void navigate({ to: "/tien-do", replace: true });
   }
 
   function onSubmit(e: FormEvent) {
@@ -156,6 +178,16 @@ function MeasurePage() {
       }
     >
       <p className="px-[calc(var(--margin)+16px)] pt-2 t-sub text-text-2">{t(MEASURE_LEAD)}</p>
+      {changed && (
+        <div id="analysis-changed" role="status">
+          <LinkRow className="mt-3" onClick={() => void navigate({ to: "/phan-tich" })}>
+            <span className="block">{t("Phân tích cơ thể vừa đổi")}</span>
+            <span className="block t-foot text-text-2">
+              {inLang(changed.analysis.headline.vi, changed.analysis.headline.en)}
+            </span>
+          </LinkRow>
+        </div>
+      )}
       <form id="measure-form" onSubmit={onSubmit} noValidate>
         {states.map((s) => {
           const { site } = s;

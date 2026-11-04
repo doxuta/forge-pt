@@ -170,6 +170,7 @@ export const ALL_RULE_IDS = [
   "focus.extra",
   "focus.no_time",
   "focus.choose",
+  "focus.ladder",
   "body.gain_cause",
 ] as const;
 

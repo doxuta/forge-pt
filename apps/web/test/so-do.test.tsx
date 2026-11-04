@@ -1,13 +1,13 @@
 import { SITE_VI } from "@forge/content";
 import { readGirths, SITES } from "@forge/engine";
 import { onlineManager } from "@tanstack/react-query";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import type { BodyView, MeasureResult } from "../src/data/body.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { setLangForTest, t as tr } from "../src/lib/i18n.ts";
-import { bodiesOf, mockFetch, renderAt } from "./utils.tsx";
+import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
 const series = Object.fromEntries(SITES.map((s) => [s, []])) as unknown as BodyView["series"];
@@ -28,13 +28,14 @@ const allSaved: Post = (entries) => ({
   results: entries.map((e) => ({ site: e.site as "arm", saved: true, cm: e.readings[0]! })),
 });
 
-function open(post: Post = allSaved) {
+function open(post: Post = allSaved, analysis?: () => unknown) {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   localStorage.setItem("forge.hasProfile.u1", "1");
   const fetchMock = mockFetch({
     "/api/me": [200, { user: OWNER }],
     "/api/body": [200, BODY],
     "/api/measurements": (init) => [200, post(JSON.parse(String(init?.body)).entries)],
+    ...(analysis && { "/api/body/analysis": () => [200, analysis()] as [number, unknown] }),
   });
   return { fetchMock, ...renderAt("/so-do") };
 }
@@ -242,4 +243,73 @@ it("says its checks in English too", async () => {
   } finally {
     setLangForTest("vi");
   }
+});
+
+describe("the link to Phân tích cơ thể after a save (addendum §12)", () => {
+  const view = (vi: string, candidates: string[], pending: string[]) => ({
+    analysis: { headline: { vi, en: `${vi} (en)` } },
+    focus: {
+      muscles: [],
+      candidates: candidates.map((muscle) => ({ muscle })),
+      pending: pending.map((muscle) => ({ muscle })),
+    },
+  });
+  const waiting = view("Lượng cơ dưới trung bình.", ["triceps"], ["chest"]);
+  async function saveAnkle() {
+    const { fetchMock, router } = open(allSaved, () =>
+      bodiesOf(fetchMock, "POST", "/api/measurements").length > 0 ? now : waiting,
+    );
+    await waitFor(() => expect(calledPaths(fetchMock)).toContain("/api/body/analysis"));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    type((await site("Cổ chân")).getByRole("textbox", { name: "Lần 1 (cm)" }), "22");
+    fireEvent.click(save());
+    return router;
+  }
+  let now = waiting;
+
+  it("offers the page when the candidates moved, instead of leaving", async () => {
+    now = view("Lượng cơ dưới trung bình.", ["chest", "triceps"], []);
+    const router = await saveAnkle();
+    const link = await screen.findByRole("button", { name: /Phân tích cơ thể vừa đổi/ });
+    expect(link).toHaveTextContent("Lượng cơ dưới trung bình.");
+    expect(router.state.location.pathname).toBe("/so-do");
+    fireEvent.click(link);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/phan-tich"));
+  });
+
+  it("offers it when the headline moved", async () => {
+    now = view("Ngực đang kém.", ["triceps"], ["chest"]);
+    await saveAnkle();
+    expect(await screen.findByRole("button", { name: /Ngực đang kém/ })).toBeInTheDocument();
+  });
+
+  it("goes to Tiến độ as before when nothing changed", async () => {
+    now = waiting;
+    const router = await saveAnkle();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/tien-do"));
+    expect(screen.queryByRole("button", { name: /vừa đổi/ })).toBeNull();
+  });
+
+  it("goes to Tiến độ as before when the new analysis cannot be read", async () => {
+    let saved = false;
+    const { fetchMock, router } = open(
+      (entries) => {
+        saved = true;
+        return allSaved(entries);
+      },
+      () => {
+        if (saved) throw new TypeError("Failed to fetch");
+        return waiting;
+      },
+    );
+    await waitFor(() => expect(calledPaths(fetchMock)).toContain("/api/body/analysis"));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    type((await site("Cổ chân")).getByRole("textbox", { name: "Lần 1 (cm)" }), "22");
+    fireEvent.click(save());
+    await waitFor(() => expect(router.state.location.pathname).toBe("/tien-do"));
+  });
 });

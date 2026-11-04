@@ -186,6 +186,7 @@ export interface FollowHistory {
   programStart: string;
   proteinGPerKg: number; // this week's target per kg (MACROS)
   rateSwitch?: TargetsView["rateSwitch"];
+  goalSwitch?: TargetsView["goalSwitch"];
   scans: readonly InBodyScan[];
   weighIns: readonly WeighIn[];
   foodDays: readonly FoodDay[];
@@ -252,6 +253,7 @@ export function followFocus(
       targets: {
         weekChange: null,
         rateSwitch: h.rateSwitch,
+        goalSwitch: h.goalSwitch,
         macros: { proteinGPerKg: h.proteinGPerKg },
       },
       training: { programStart: h.programStart, weeks },
@@ -372,7 +374,7 @@ export function followFinding(x: {
     area: "gain" as const,
     confidence: "medium" as const,
     evidence: [],
-    reason: { ruleId: "body.gain_cause" as const },
+    reason: { ruleId: "focus.ladder" as const },
   };
   const { verdict, missing } = x.judged;
   if (verdict === "working")

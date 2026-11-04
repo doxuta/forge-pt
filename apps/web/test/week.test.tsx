@@ -159,6 +159,9 @@ it("names a priority muscle's own weekly goal beside the band", async () => {
   expect(
     screen.getByText((_, el) => el?.textContent === "12 hiệp (đã tập 5) · nên 10–16 · ưu tiên 14"),
   ).toBeInTheDocument();
+  // The priority has a way to the page that explains it (addendum §12).
+  fireEvent.click(screen.getByRole("button", { name: "Xem phân tích đầy đủ" }));
+  expect(await screen.findByRole("heading", { name: "Phân tích cơ thể" })).toBeInTheDocument();
 });
 
 it("shows fractional sets against the band", async () => {
@@ -167,6 +170,7 @@ it("shows fractional sets against the band", async () => {
   expect(
     screen.getByText((_, el) => el?.textContent === "11 hiệp (đã tập 5) · nên 10–16"),
   ).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Xem phân tích đầy đủ" })).toBeNull();
   // The legend stays one line; how to read the bars is a library card in the same sheet.
   expect(
     screen.getByText("Đậm: đã tập · Nhạt: còn lại · Nền mờ: khoảng nên tập."),

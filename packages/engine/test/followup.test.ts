@@ -322,6 +322,15 @@ describe("followFocus: the ladder replayed from stored history (§8)", () => {
     expect(follow(84)?.ladder).toMatchObject({ extra: 4, steps: [day(56), day(84)] });
   });
 
+  it("adds no sets on weeks from before the goal began", () => {
+    // On pace all along, but the gain goal began 2 weeks ago: 28 days on it are still to come.
+    expect(follow(56, history({ goalSwitch: day(42) }))).toMatchObject({
+      judged: { verdict: "inputs_missing", missing: expect.arrayContaining(["weight"]) },
+      ladder: { extra: 0 },
+    });
+    expect(follow(56, history({ goalSwitch: day(-35) }))?.ladder.extra).toBe(2);
+  });
+
   it("asks the ladder for 1.6 g/kg, the floor, not the target's extra (§8 step 2)", () => {
     const eating = (proteinG: number) =>
       history({ foodDays: history().foodDays.map((d) => ({ ...d, proteinG })) });
@@ -413,6 +422,7 @@ describe("the follow-up finding (§8, §10)", () => {
       }),
     ];
     expect(all.map((f) => f?.tone)).toEqual(["watch", "watch", "watch", "watch", "good"]);
+    for (const f of all) expect(f?.reason).toEqual({ ruleId: "focus.ladder" });
     expect(all[0]?.body.vi).toContain("Forge thêm cho tay sau 2 hiệp mỗi tuần");
     expect(all[3]?.body.vi).toBe(
       "Forge chưa đổi giáo án cho ngực vì còn thiếu điều kiện. Còn thiếu: đạm đủ ít nhất 5 ngày mỗi tuần, hiệp ưu tiên dừng khi còn dư 1 đến 3 lần, đo lại vòng của nhóm này.",

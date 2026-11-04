@@ -1,4 +1,11 @@
-import { BULL_2020, CURRIER_2026, HALPERIN, type Source } from "../evidence.ts";
+import {
+  BULL_2020,
+  CURRIER_2026,
+  HALPERIN,
+  RANTILA_2026,
+  SCARPELLI_2022,
+  type Source,
+} from "../evidence.ts";
 import type { TopicCard } from "./types.ts";
 
 // Each DOI below was checked on Crossref (first author, journal, title) and each PMID on PubMed
@@ -120,21 +127,10 @@ const BAZ_VALLE_2022: Source = {
   pmid: "35291645",
   strength: "moderate",
 };
-const RANTILA_2026: Source = {
-  citation: "Räntilä A et al. 2026, J Sci Sport Exerc",
-  doi: "10.1007/s42978-026-00387-7",
-  strength: "weak",
-};
 const SCHOENFELD_2019_VOLUME: Source = {
   citation: "Schoenfeld BJ et al. 2019, Med Sci Sports Exerc",
   doi: "10.1249/MSS.0000000000001764",
   pmid: "30153194",
-  strength: "weak",
-};
-const SCARPELLI_2022: Source = {
-  citation: "Scarpelli MC et al. 2022, J Strength Cond Res",
-  doi: "10.1519/JSC.0000000000003558",
-  pmid: "32108724",
   strength: "weak",
 };
 const COLEMAN_2024: Source = {

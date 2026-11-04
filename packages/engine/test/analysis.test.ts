@@ -10,6 +10,8 @@ import {
   compareScans,
   E1RM_GAIN_PCT_4W,
   ENERGY,
+  evaluateInBody,
+  FOCUS,
   type FoodDay,
   foodGate,
   type GirthLog,
@@ -19,6 +21,7 @@ import {
   logState,
   PROTEIN_OK,
   rescanFrom,
+  type Sex,
   scanLongWindow,
   sheetChecks,
   sleepGate,
@@ -75,6 +78,7 @@ const scanAt = (measuredAt: string, over: Partial<InBodyScan> = {}): InBodyScan 
   measuredAt,
   ...over,
 });
+type Tone = BodyAnalysis["findings"][number]["tone"];
 const sentences = (t: string) => t.split(/(?<=[.!?])\s+/).filter(Boolean);
 
 describe("muscle and fat (§5.4, §14.2)", () => {
@@ -104,13 +108,20 @@ describe("muscle and fat (§5.4, §14.2)", () => {
     });
   });
 
-  it("never alarms on an SMI above the floor, and calls 9.9 % fat low but fine", () => {
+  it("never alarms on an SMI above the floor, and reads 9.9 % fat by the healthy range", () => {
     expect(find(OWNER, "mass.smi")).toMatchObject({
       tone: "good",
       title: { vi: "Cơ tay chân ở mức trung bình" },
     });
-    expect(find(OWNER, "mass.fat")).toMatchObject({ tone: "good", title: { vi: "Mỡ thấp" } });
+    expect(find(OWNER, "mass.fat")).toMatchObject({
+      tone: "good",
+      title: { vi: "Mỡ trong khoảng khỏe mạnh" },
+    });
+    expect(find(OWNER, "mass.fat")?.brief).toBeUndefined();
     expect(find(OWNER, "mass.fat")?.body.vi).toContain("thấp hơn mức thường gặp (khoảng 13,5%)");
+    expect(find(OWNER, "mass.fat")?.body.vi).toContain(
+      "khoảng khỏe mạnh của nam dưới 40 tuổi là 8–20%, máy InBody dùng 10–20%",
+    );
     expect(find(OWNER, "mass.visceral")).toBeUndefined();
     const under = analyzeBody(
       input({ scans: [scanAt("2026-11-03T07:00:00+07:00", { smi: 6.8 })] }),
@@ -346,7 +357,7 @@ describe("the change between scans (§5.6, §14.2)", () => {
     expect(f?.body.vi).toContain("Khoảng giữa hai lần đo dài");
     expect(f?.body.vi).toContain("gần cân bằng (khoảng 50 kcal/ngày)");
     expect(f?.body.vi).toContain("Hai lần đo lúc 16:14 và 20:19.");
-    expect(f?.body.vi).toContain("Mỡ vẫn thấp nên phần mỡ tăng không đáng lo.");
+    expect(f?.body.vi).toContain("Mỡ vẫn trong khoảng khỏe mạnh nên phần mỡ tăng không đáng lo.");
   });
 
   it("calls a change exactly at its MDC95 possible, past it beyond", () => {
@@ -466,7 +477,7 @@ describe("targets and what to measure next (§5.8, §5.9)", () => {
       smmPerKgGain: 0.37,
       rateAction: { kind: "setRate", ratePctPerWeek: 0.5, kgPerWeek: 0.28 },
     });
-    expect(scanLongWindow([APR, NOV], 0.25)).toEqual({
+    expect(scanLongWindow([APR, NOV], 0.25, { today: TODAY })).toEqual({
       days: 195,
       weightKg: -0.9,
       expectedKg: 3.9,
@@ -655,11 +666,20 @@ describe("findings and words (§10, §14.2)", () => {
 
   it("never says all is fine while something is to watch, and shows FFMI past 39", () => {
     // Recomp: no gain causes, so the headline falls back to the watch line.
-    const older = analyzeBody(input({ profile: { ...input().profile, age: 45, goal: "recomp" } }));
+    const profile = { ...input().profile, age: 45, goal: "recomp" as const };
+    const inBand = {
+      ...NOV,
+      pbf: 12,
+      bodyFatKg: 6.7,
+      fatFreeKg: 49.4,
+      totalBodyWaterL: 36,
+      bmrKcal: 1437,
+    };
+    const older = analyzeBody(input({ profile, scans: [APR, inBand] }));
     const ffmi = find(older, "mass.ffmi");
     expect(ffmi).toMatchObject({ tone: "good", title: { vi: "Chỉ số khối nạc" } });
-    expect(ffmi?.body.vi).toContain("Chỉ số khối nạc (FFMI) 17,1.");
-    expect(ffmi?.body.vi).toContain("Quy về chiều cao 1,8 m là 17,6.");
+    expect(ffmi?.body.vi).toContain("Chỉ số khối nạc (FFMI) 16,7.");
+    expect(ffmi?.body.vi).toContain("Quy về chiều cao 1,8 m là 17,2.");
     expect(ffmi?.body.vi).not.toMatch(/%|mức giữa|mức khá/);
     expect(older.mass).toMatchObject({ ffmiPctile: null, toP50Kg: null });
     expect(older.findings.some((f) => f.tone === "watch")).toBe(true);
@@ -904,7 +924,8 @@ describe("why muscle is not coming yet (§5.7, §10.3, §14.2)", () => {
       "From 22 Apr to 3 Nov your weight went down 0.9 kg, while gaining 0.25% a week would have added about 3.9 kg.",
     );
     // Half the expected gain is the line: +1.9 of 3.9 kg is poor, +2.0 is not.
-    const at = (kg: number) => scanLongWindow([APR, { ...NOV, weightKg: APR.weightKg + kg }], 0.25);
+    const at = (kg: number) =>
+      scanLongWindow([APR, { ...NOV, weightKg: APR.weightKg + kg }], 0.25, { today: TODAY });
     expect(at(1.9)?.poor).toBe(true);
     expect(at(2.2)?.poor).toBe(false);
   });
@@ -1220,8 +1241,8 @@ describe("why muscle is not coming yet (§5.7, §10.3, §14.2)", () => {
     );
     // The long stretch between two scans likewise.
     const sw = { day: "2026-11-03", fromRatePct: 0.25, fromKcal: 2800, toKcal: 2950 };
-    expect(scanLongWindow([APR, NOV], 0.5, sw)?.expectedKg).toBe(3.9);
-    expect(scanLongWindow([APR, NOV], 0.5)?.expectedKg).toBe(7.8);
+    expect(scanLongWindow([APR, NOV], 0.5, { today: TODAY, rateSwitch: sw })?.expectedKg).toBe(3.9);
+    expect(scanLongWindow([APR, NOV], 0.5, { today: TODAY })?.expectedKg).toBe(7.8);
   });
 
   it("offers the faster rate on a man's fresh scan, else on the BMI (§5.8)", () => {
@@ -1294,5 +1315,204 @@ describe("why muscle is not coming yet (§5.7, §10.3, §14.2)", () => {
           }
       }
     }
+  });
+});
+
+describe("what the final review caught", () => {
+  // A cut, then a gain: 66 kg on 1 Aug, 60 kg on 1 Nov.
+  const CUT = [
+    scanAt("2026-08-01T07:00:00+07:00", { weightKg: 66, fatFreeKg: 56, smmKg: 31, pbf: 15 }),
+    scanAt("2026-11-01T07:00:00+07:00", { weightKg: 60, fatFreeKg: 54, smmKg: 30, pbf: 10 }),
+  ];
+  const onGain = (goalSwitch: string | null, over: Partial<BodyAnalysisInput> = {}) =>
+    analyzeBody(input({ scans: CUT, targets: { ...input().targets, goalSwitch }, ...over }));
+
+  it("never judges a cut as a failed gain, by scans or by weigh-ins", () => {
+    const after = onGain("2026-10-20");
+    expect(find(after, "gain.energy")).toBeUndefined();
+    expect(after.gain).toMatchObject({ trend: "unknown", longWindow: null });
+    expect(after.gain.checklist.weight).toBe("unknown");
+    expect(after.targets.rateAction).toBeNull();
+    expect(after.headline.vi).not.toContain("phần ăn dư");
+    // The same two scans on a gain goal throughout do speak.
+    const throughout = onGain(null);
+    expect(find(throughout, "gain.energy")?.tone).toBe("act");
+    expect(throughout.gain.checklist.weight).toBe("no");
+    expect(throughout.targets.rateAction).not.toBeNull();
+    expect(onGain("2026-08-01").gain.longWindow).not.toBeNull();
+
+    // 28 days falling, the goal switched 10 days ago: not "losing" for the weigh-ins of the cut.
+    const falling = { weighIns: line(28, -0.5), scans: [] };
+    expect(onGain(null, falling).gain.trend).toBe("losing");
+    const fresh = onGain(addDays(TODAY, -9), falling);
+    expect(fresh.gain).toMatchObject({ trend: "unknown", status: "unclear" });
+    expect(find(fresh, "gain.energy")).toBeUndefined();
+    // It counts only the weigh-ins on this goal, and still asks for them.
+    expect(find(fresh, "gain.weigh")?.body.vi).toContain("10 lần cân trong 10 ngày");
+    expect(fresh.missing.map((m) => m.id)).toContain("missing.weigh");
+    // A full window on the new goal is read as usual.
+    expect(onGain(addDays(TODAY, -27), falling).gain.trend).toBe("losing");
+  });
+
+  it("says the weight fell when it did, and held still only when it did (§10.3)", () => {
+    const opening = (a: BodyAnalysis, lang: "vi" | "en") =>
+      sentences(find(a, "gain.energy")?.body[lang] ?? "")[0];
+    expect(opening(onGain(null), "vi")).toBe(
+      "Cân đã giảm nên không có phần ăn dư để xây cơ: đây là lý do chắc nhất cơ chưa tăng.",
+    );
+    expect(opening(onGain(null), "en")).toBe(
+      "Your weight has dropped, so there's no surplus to build muscle with: this is the most likely reason muscle hasn't come.",
+    );
+    expect(find(onGain(null), "gain.energy")?.body.vi).toContain("cân giảm 6 kg");
+    // Half the expected gain is the line either way: 60 kg over 13 weeks expects about 2 kg.
+    const moved = (kg: number) =>
+      opening(
+        onGain(null, {
+          scans: [CUT[0] as InBodyScan, { ...(CUT[1] as InBodyScan), weightKg: 66 + kg }],
+        }),
+        "vi",
+      );
+    expect(moved(-0.9)).toMatch(/^Cân gần như đứng yên/);
+    expect(moved(-1.1)).toMatch(/^Cân đã giảm/);
+    expect(moved(0.9)).toMatch(/^Cân gần như đứng yên/);
+  });
+
+  it("reads no long stretch and no headline from a scan past FOCUS.scanMaxAgeDays", () => {
+    const pair = (newer: string) => [
+      scanAt(addDays(newer, -90).concat("T07:00:00+07:00"), { weightKg: 57 }),
+      scanAt(newer.concat("T07:00:00+07:00"), { weightKg: 56 }),
+    ];
+    const oldScans = analyzeBody(input({ scans: pair("2025-04-10") }));
+    expect(scanLongWindow(pair("2025-04-10"), 0.25, { today: TODAY })).toBeNull();
+    expect(oldScans.gain.longWindow).toBeNull();
+    expect(oldScans.gain.checklist.weight).toBe("unknown");
+    expect(find(oldScans, "gain.energy")).toBeUndefined();
+    expect(oldScans.targets.rateAction).toBeNull();
+    // 120 days still counts, 121 no longer.
+    const window = (age: number) =>
+      scanLongWindow(pair(addDays(TODAY, -age)), 0.25, { today: TODAY });
+    expect(window(FOCUS.scanMaxAgeDays)).not.toBeNull();
+    expect(window(FOCUS.scanMaxAgeDays + 1)).toBeNull();
+
+    // The findings keep their reading, say its date, and leave the headline.
+    const ffmi = find(oldScans, "mass.ffmi");
+    expect(ffmi?.title.vi).toBe("Lượng cơ dưới trung bình");
+    expect(ffmi?.brief).toBeUndefined();
+    expect(sentences(ffmi?.body.vi ?? "").slice(0, 2)).toEqual([
+      "Đây là số của một phiếu InBody đã cũ.",
+      "Theo lần đo ngày 10/04/2025.",
+    ]);
+    expect(ffmi?.body.en).toContain("As of the scan on 10 Apr 2025.");
+    expect(find(oldScans, "potential.lbm")?.body.vi).toContain("Theo lần đo ngày 10/04/2025.");
+    expect(find(oldScans, "mass.fat")?.body.vi).toContain("Theo lần đo ngày 10/04/2025.");
+    expect(oldScans.headline.vi).not.toContain("Lượng cơ");
+    expect(oldScans.headline.vi + oldScans.headline.en).not.toMatch(/\d/);
+    // A confirmed loss between two old scans is history, not today's headline.
+    const lost = (d0: string, d1: string) => {
+      const scans = [
+        scanAt(`${d0}T07:00:00+07:00`, { fatFreeKg: 53, smmKg: 31 }),
+        scanAt(`${d1}T07:00:00+07:00`),
+      ];
+      const arm = [
+        { day: d0, cm: 32 },
+        { day: d1, cm: 30 },
+      ];
+      const chest = [
+        { day: d0, cm: 84 },
+        { day: d1, cm: 80 },
+      ];
+      return find(analyzeBody(input({ scans, girths: { arm, chest } })), "change.scans");
+    };
+    expect(lost("2026-08-01", "2026-11-01")?.brief?.vi).toBe("cơ đã giảm");
+    expect(lost("2025-01-10", "2025-04-10")).toMatchObject({
+      tone: "watch",
+      title: { vi: "Cơ đã giảm" },
+    });
+    expect(lost("2025-01-10", "2025-04-10")?.brief).toBeUndefined();
+    // A fresh scan reads as today.
+    expect(find(OWNER, "mass.ffmi")?.body.vi).not.toContain("Theo lần đo");
+    expect(find(OWNER, "mass.ffmi")?.brief?.vi).toBe("lượng cơ dưới trung bình");
+    // A large waist on today's tape stays today's, beside an old scan.
+    const waisted = analyzeBody(
+      input({
+        scans: pair("2025-04-10"),
+        girths: { ...OWNER_GIRTHS, waist: [{ day: TODAY, cm: 90 }] },
+      }),
+    );
+    expect(find(waisted, "mass.visceral")?.brief?.vi).toBe("mỡ bụng cần theo dõi");
+  });
+
+  it("reads fat from one table: same title and tone as the InBody card", () => {
+    const cases: Array<[Sex, number, number, Tone, string]> = [
+      ["female", 30, 30, "good", "Mỡ trong khoảng khỏe mạnh"],
+      ["female", 30, 19, "watch", "Mỡ thấp"],
+      ["female", 30, 34, "watch", "Mỡ hơi cao"],
+      ["female", 30, 40, "act", "Mỡ cao"],
+      ["male", 23, 9.9, "good", "Mỡ trong khoảng khỏe mạnh"],
+      ["male", 23, 7, "watch", "Mỡ thấp"],
+      ["male", 23, 19.9, "good", "Mỡ trong khoảng khỏe mạnh"],
+      ["male", 23, 20, "watch", "Mỡ hơi cao"],
+      ["male", 23, 25, "act", "Mỡ cao"],
+      ["male", 45, 10, "watch", "Mỡ thấp"], // the 40–59 band starts at 11
+    ];
+    for (const [sex, age, pbf, tone, title] of cases) {
+      const scan = scanAt("2026-11-03T07:00:00+07:00", { pbf });
+      const a = analyzeBody(input({ scans: [scan], profile: { ...input().profile, sex, age } }));
+      const fat = find(a, "mass.fat");
+      expect(fat, `${sex} ${age} ${pbf}`).toMatchObject({ tone, title: { vi: title } });
+      expect(Boolean(fat?.brief)).toBe(tone !== "good");
+      const card = evaluateInBody(
+        [scan],
+        { sex, age, heightCm: 172, goal: "gain", proteinGPerKg: 2 },
+        null,
+      )?.lines.find((l) => l.area === "fat");
+      expect(card, `${sex} ${age} ${pbf}`).toMatchObject({ tone, titleVi: title });
+    }
+    const woman = find(
+      analyzeBody(
+        input({
+          scans: [scanAt("2026-11-03T07:00:00+07:00", { pbf: 30 })],
+          profile: { ...input().profile, sex: "female", age: 30 },
+        }),
+      ),
+      "mass.fat",
+    );
+    expect(woman?.body.vi).toContain(
+      "khoảng khỏe mạnh của nữ dưới 40 tuổi là 21–33%, máy InBody dùng 18–28%",
+    );
+    expect(woman?.body.en).toContain(
+      "the healthy range for women under 40 is 21–33%, InBody uses 18–28%",
+    );
+  });
+
+  it("calms a fat gain only inside the same table", () => {
+    const line = (sex: Sex, pbf: number) => {
+      const scans = [
+        scanAt("2026-06-01T07:00:00+07:00", { pbf: pbf - 3, bodyFatKg: 5 }),
+        scanAt("2026-11-01T07:00:00+07:00", { pbf, bodyFatKg: 8 }),
+      ];
+      const profile = { ...input().profile, sex, age: 30 };
+      return find(analyzeBody(input({ scans, profile, girths: {} })), "change.scans")?.body.vi;
+    };
+    expect(line("female", 30)).toContain("Mỡ vẫn trong khoảng khỏe mạnh nên phần mỡ tăng");
+    expect(line("female", 19)).toContain("Mỡ vẫn thấp nên phần mỡ tăng");
+    expect(line("female", 34)).not.toContain("không đáng lo");
+    expect(line("male", 19)).toContain("Mỡ vẫn trong khoảng khỏe mạnh nên phần mỡ tăng");
+    expect(line("male", 20)).not.toContain("không đáng lo");
+  });
+
+  it("never calls protein under the 1.6 g/kg floor nearly enough", () => {
+    const protein = (gkg: number) => find(met({ foodDays: food(2450, gkg * 56) }), "gain.protein");
+    expect(protein(1.29)).toMatchObject({ tone: "act", title: { vi: "Đạm còn thấp" } });
+    expect(protein(1.35)).toMatchObject({
+      tone: "watch",
+      title: { vi: "Đạm còn thấp" },
+      brief: { vi: "đạm còn thấp" },
+    });
+    expect(protein(1.35)?.body.vi).toContain("dưới mức 1,6 g/kg (90 g)");
+    expect(protein(1.59)?.title.vi).toBe("Đạm còn thấp");
+    expect(protein(1.61)).toMatchObject({ tone: "watch", title: { vi: "Đạm đã gần đủ" } });
+    expect(protein(1.79)?.title.vi).toBe("Đạm đã gần đủ");
+    expect(protein(1.81)).toBeUndefined();
   });
 });

@@ -175,7 +175,7 @@ const PBF_BANDS: Record<Sex, [PbfBand, PbfBand, PbfBand]> = {
     { toAge: 200, low: 24, high: 36, obese: 42, age: { vi: "từ 60 tuổi", en: "60 and over" } },
   ],
 };
-const pbfBand = ({ sex, age }: InBodyContext): PbfBand =>
+export const pbfBand = ({ sex, age }: Pick<InBodyContext, "sex" | "age">): PbfBand =>
   PBF_BANDS[sex].find((b) => age <= b.toAge) ?? PBF_BANDS[sex][2];
 
 const SEX: Record<Sex, Text> = {

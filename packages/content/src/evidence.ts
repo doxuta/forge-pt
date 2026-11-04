@@ -509,6 +509,35 @@ export const HUBAL_2005: Source = {
   pmid: "15947721",
   strength: "moderate",
 };
+// Addendum §2.5, the ladder's sources, each checked on Crossref and PubMed on 2026-11-04.
+export const SCARPELLI_2022: Source = {
+  citation: "Scarpelli MC et al. 2022, J Strength Cond Res",
+  doi: "10.1519/JSC.0000000000003558",
+  pmid: "32108724",
+  strength: "weak",
+};
+export const ENES_2024: Source = {
+  citation: "Enes A et al. 2024, Med Sci Sports Exerc",
+  doi: "10.1249/MSS.0000000000003317",
+  pmid: "37796222",
+  strength: "moderate",
+};
+export const BARSUHN_2025: Source = {
+  citation: "Barsuhn A et al. 2025, J Appl Physiol",
+  doi: "10.1152/japplphysiol.00476.2024",
+  pmid: "39665246",
+  strength: "moderate",
+};
+export const RANTILA_2026: Source = {
+  citation: "Räntilä A et al. 2026, J Sci Sport Exerc",
+  doi: "10.1007/s42978-026-00387-7",
+  strength: "weak",
+};
+export const DAMAS_2016: Source = {
+  citation: "Damas F et al. 2016, Eur J Appl Physiol",
+  pmid: "26280652",
+  strength: "moderate",
+};
 
 const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "calibration.first_set": {
@@ -1768,7 +1797,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Tuần đầu chỉ thêm khoảng 2 hiệp, tuần sau mới thêm đủ, để cơ quen dần. " +
       "Tập nhiều hiệp hơn thường giúp cơ to hơn, nhưng mỗi hiệp thêm giúp ít hơn hiệp trước.",
     detailVi:
-      "Mục tiêu của nhóm ưu tiên là số hiệp đang có cộng 4, ít nhất 14 và nhiều nhất 20 hiệp mỗi tuần (người tập lâu năm: 16 đến 25). " +
+      "Mục tiêu ban đầu của nhóm ưu tiên là số hiệp đang có cộng 4, ít nhất 14 và nhiều nhất 20 hiệp mỗi tuần (người tập lâu năm: 16 đến 25). " +
+      "Nếu sau 8 tuần đủ điều kiện mà nhóm đó vẫn chưa lên, mục tiêu có thể tăng thêm 2 hiệp mỗi 4 tuần, không quá mức nhiều nhất đó. " +
       "Một buổi không quá 10 hiệp cho một nhóm cơ và không quá 22 hiệp tất cả. " +
       "Bài thêm là bài một khớp, ưu tiên bài kéo giãn cơ khi hạ tạ, như duỗi tay sau qua đầu. " +
       "Khi bạn ốm trong 7 ngày qua, ngủ dưới 6 tiếng hoặc mấy buổi gần đây rất mệt, Forge chỉ thêm 2 hiệp. " +
@@ -1781,7 +1811,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "The first week adds only about 2 sets and the next week adds the rest, so the muscle gets used to it. " +
       "More sets usually mean more growth, but each extra set adds less than the one before.",
     detailEn:
-      "A priority muscle's goal is its current sets plus 4, at least 14 and at most 20 sets a week (long-time lifters: 16 to 25). " +
+      "A priority muscle's first goal is its current sets plus 4, at least 14 and at most 20 sets a week (long-time lifters: 16 to 25). " +
+      "If after 8 weeks with everything in place the muscle still isn't growing, the goal can rise by 2 sets every 4 weeks, up to that most. " +
       "One workout gives a muscle no more than 10 sets and no more than 22 sets in all. " +
       "The extra exercise works one joint and favors a stretch at the bottom, like an overhead triceps extension. " +
       "If you were ill in the last 7 days, slept under 6 hours or recent workouts felt very hard, Forge adds only 2 sets. " +
@@ -1843,13 +1874,54 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       ),
     ],
   },
+  "focus.ladder": {
+    titleVi: "Khi nhóm ưu tiên chưa lên, Forge làm gì",
+    bodyVi:
+      "Sau 8 tuần của khối ưu tiên, Forge xem nhóm cơ đó có lớn hoặc mạnh lên không. " +
+      "Forge chỉ đổi giáo án khi đã đủ cả: cân tăng đúng nhịp, đủ đạm, ngủ đủ, đi tập đủ buổi, hiệp ưu tiên đủ nặng. " +
+      "Còn thiếu điều nào thì Forge nêu đúng điều đó và giữ nguyên giáo án, vì thêm hiệp không bù được phần thiếu. " +
+      "Đủ cả mà vòng đo không lớn và sức nâng đứng yên, mỗi 4 tuần Forge thêm 2 hiệp một tuần cho nhóm đó. " +
+      "Tới số hiệp nhiều nhất mà vẫn đứng yên thì Forge giữ số hiệp và đổi sang bài khác, bắt đầu bằng hiệp thử tạ. " +
+      "Thêm hiệp không chắc giúp ở mọi người, nên Forge chỉ thêm từng bước nhỏ rồi xem lại.",
+    detailVi:
+      "Mỗi bước thêm không quá 30% số hiệp đang có, và tổng không quá 20 hiệp mỗi tuần (người tập lâu năm: 25). " +
+      "Trong 3 tuần đầu của khối và sau mỗi bước thêm hiệp, Forge không tính vòng đo, vì cơ còn giữ nước khi mới tập nhiều hơn. " +
+      "Đủ đạm là từ 1,6 g/kg, ít nhất 5 ngày mỗi tuần; ngủ đủ là từ 7 giờ; đi tập đủ là từ 80% số buổi; đủ nặng là từ 80% số hiệp ưu tiên dừng khi còn dư 1 đến 3 lần. " +
+      "Khi cân tăng chậm hoặc đang giảm, Forge không bao giờ thêm hiệp.",
+    titleEn: "What Forge does when a priority muscle isn't growing",
+    bodyEn:
+      "After 8 weeks of a priority block, Forge checks whether the muscle is growing or getting stronger. " +
+      "Forge changes the plan only with everything in place: weight on pace, enough protein, enough sleep, every workout, priority sets hard enough. " +
+      "If anything is missing, Forge names exactly that and leaves the plan alone, because extra sets can't make up for it. " +
+      "With everything in place, if the tape doesn't grow and the lifts have stalled, Forge adds 2 sets a week for that muscle every 4 weeks. " +
+      "If it's still stuck at the most sets, Forge keeps the sets and switches the exercise, starting with a set to find the weight. " +
+      "Extra sets don't help everyone, so Forge adds them in small steps and checks again.",
+    detailEn:
+      "Each step adds no more than 30% of the current sets, and the total stays at 20 sets a week at most (long-time lifters: 25). " +
+      "For the first 3 weeks of a block and after each added step, Forge doesn't count the tape, because a muscle holds water when it starts doing more. " +
+      "Enough protein means 1.6 g/kg or more at least 5 days a week; enough sleep, 7 hours or more; every workout, 80% of sessions or more; hard enough, 80% of priority sets or more stopped 1 to 3 reps short. " +
+      "While your weight is rising too slowly or dropping, Forge never adds sets.",
+    sources: [
+      SCARPELLI_2022,
+      ENES_2024,
+      BARSUHN_2025,
+      RANTILA_2026,
+      DAMAS_2016,
+      HUBAL_2005,
+      forge(
+        "đánh giá sau 8 tuần; mỗi 4 tuần thêm 2 hiệp, không quá 30% và không quá trần; tới trần thì đổi bài",
+        "judged after 8 weeks; 2 more sets every 4 weeks, at most 30% and never past the cap; at the cap, a new exercise",
+      ),
+    ],
+  },
   "body.gain_cause": {
     titleVi: "Vì sao chưa lên cơ",
     bodyVi:
       "Để tăng cơ cần đủ bốn thứ: cân tăng đều mỗi tuần, đủ đạm, ngủ đủ, và đi tập đủ buổi với mức tạ tăng dần. " +
       "Forge xét theo đúng thứ tự đó, vì ăn thiếu ảnh hưởng nhiều nhất: ăn ít hơn mức giữ cân khoảng 500 kcal mỗi ngày đủ xóa phần cơ tăng thêm khi tập. " +
       "Nhật ký ăn thường ghi thiếu, nên Forge chỉ nói do ăn thiếu khi cân cũng cho thấy như vậy. " +
-      "Trước khi nêu lý do, Forge cần ít nhất 4 ngày ghi ăn và 4 đêm ghi ngủ mỗi tuần trong 2 tuần, và 16 lần cân trong 4 tuần. " +
+      "Mỗi lý do chờ đủ dữ liệu của riêng nó: chuyện ăn cần ít nhất 4 ngày ghi ăn mỗi tuần trong 2 tuần, chuyện ngủ cần 4 đêm ghi ngủ mỗi tuần trong 2 tuần, chuyện cân cần 16 lần cân trong 4 tuần. " +
+      "Trên một khoảng dài, hai lần đo InBody có thể thay cho các lần cân. " +
       "Forge không hứa tăng bao nhiêu kg cơ, vì cùng một cách tập, người này tăng nhiều hơn người kia gấp nhiều lần. " +
       "Forge bảo đảm phần làm được: đủ hiệp, đủ buổi, tạ tăng dần, calo chỉnh theo cân mỗi tuần, và kiểm tra lại sau 8 đến 12 tuần.",
     titleEn: "Why you're not gaining muscle yet",
@@ -1857,7 +1929,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Building muscle takes four things: weight going up steadily each week, enough protein, enough sleep, and showing up to every workout with the weights going up. " +
       "Forge checks them in that order, because eating too little matters most: about 500 kcal a day under maintenance is enough to cancel the muscle lifting would add. " +
       "Food logs usually miss things, so Forge only blames eating too little when your weight agrees. " +
-      "Before naming a reason, Forge needs at least 4 days of food logs and 4 nights of sleep logs a week for 2 weeks, and 16 weigh-ins in 4 weeks. " +
+      "Each reason waits for its own data: food needs at least 4 days of logs a week for 2 weeks, sleep 4 nights of logs a week for 2 weeks, weight 16 weigh-ins in 4 weeks. " +
+      "Over a long stretch, two InBody scans can stand in for the weigh-ins. " +
       "Forge doesn't promise a number of kilograms, because on the same program one person gains many times more than another. " +
       "Forge guarantees what it can control: enough sets, every session, weights going up, calories steered by your weight each week, and a check after 8 to 12 weeks.",
     sources: [MURPHY, MORTON_2018, WATSON_2015, HUBAL_2005, BURROWS_2019, HALL_CHOW],

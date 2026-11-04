@@ -278,7 +278,9 @@ it("reads the owner's body as §15 says: frame, ceilings, muscle and fat, balanc
   expect(row("Cân nặng")).toBe("Cân nặng-0,9 kg");
   expect(change.getByText("Năng lượng tích trữ: khoảng +50 kcal/ngày.")).toBeInTheDocument();
   expect(change.getByText(/không phải do ăn thiếu/)).toBeInTheDocument();
-  expect(change.getByText(/Mỡ vẫn thấp nên phần mỡ tăng không đáng lo/)).toBeInTheDocument();
+  expect(
+    change.getByText(/Mỡ vẫn trong khoảng khỏe mạnh nên phần mỡ tăng không đáng lo/),
+  ).toBeInTheDocument();
 });
 
 it("lists what to measure next in §15.9's order, each a way straight to it", async () => {

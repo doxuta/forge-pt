@@ -8,7 +8,7 @@ import {
   weekStartLocal,
 } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { CheckinBlock } from "../components/CheckinBlock.tsx";
 import { ExerciseCover } from "../components/ExerciseImages.tsx";
@@ -235,6 +235,7 @@ function Week() {
   const { data, isError, error } = useQuery(weekQueryOptions);
   const [why, setWhy] = useState<{ reasons: Reason[]; topics?: string[] } | null>(null);
   const [hidden, toggleHidden] = useHiddenNumbers();
+  const navigate = useNavigate();
   const scale = data
     ? Math.max(...data.volume.map((v) => Math.max(v.done + v.planned, v.max ?? 0)), 1)
     : 1;
@@ -328,6 +329,11 @@ function Week() {
             >
               {t("Cách Forge đếm số hiệp")}
             </LinkRow>
+            {data.volume.some((v) => v.focus) && (
+              <LinkRow className="mt-3" onClick={() => void navigate({ to: "/phan-tich" })}>
+                {t("Xem phân tích đầy đủ")}
+              </LinkRow>
+            )}
           </Section>
           <Cardio />
         </>
