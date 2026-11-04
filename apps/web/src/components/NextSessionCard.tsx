@@ -10,7 +10,7 @@ import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Button } from "konsta/react";
 import { type ComponentType, type ReactNode, useId, useState } from "react";
-import { useActiveSession } from "../data/activeSession.ts";
+import { canCancel, cancelSession, useActiveSession } from "../data/activeSession.ts";
 import { type CachedPlan, currentDb } from "../data/db.ts";
 import { enqueue, flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText, postJson } from "../lib/api.ts";
@@ -302,7 +302,9 @@ class ActiveSessionExists extends Error {
 }
 
 export function NextSessionCard() {
-  const [active, , retryRead] = useActiveSession();
+  const [active, setActive, retryRead] = useActiveSession();
+  const queryClient = useQueryClient();
+  const [cancelFailed, setCancelFailed] = useState(false);
   const { user } = useRouteContext({ from: "/_app" });
   const profile = useQuery(profileQueryOptions);
   // First visit (no stored flag): ask for a plan only once the profile is known, so a brand-new
@@ -344,6 +346,26 @@ export function NextSessionCard() {
         }}
       >
         <p className="mt-1 t-sub text-text-2">{t("Bạn đang tập dở. Bấm nút phát để tập tiếp.")}</p>
+        {/* A stray "Bắt đầu" is undone here too: nothing logged yet, so nothing is lost. */}
+        {canCancel(active) && (
+          <button
+            type="button"
+            className="mt-2 min-h-11 t-body text-destructive"
+            onClick={() =>
+              void cancelSession(queryClient, active).then(
+                () => setActive(null),
+                () => setCancelFailed(true),
+              )
+            }
+          >
+            {t("Huỷ buổi")}
+          </button>
+        )}
+        {cancelFailed && (
+          <p role="alert" className="t-sub">
+            {t("Không huỷ được buổi tập. Thử lại.")}
+          </p>
+        )}
       </HeroCard>
     );
   }

@@ -125,6 +125,35 @@ const activeOf = (sessionId: string): ActiveSession => ({
   restStartedAt: null,
 });
 
+it("undoes a stray Bắt đầu from Hôm nay while nothing is logged, and keeps the plan", async () => {
+  cacheOwner();
+  const db = openUserDb("u1");
+  const sessionId = crypto.randomUUID();
+  await db.activeSession.put(activeOf(sessionId), "current");
+  mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }] });
+  renderAt("/");
+  fireEvent.click(await screen.findByRole("button", { name: "Huỷ buổi" }));
+  expect(await screen.findByRole("button", { name: "Bắt đầu" })).toBeInTheDocument();
+  expect(await db.activeSession.get("current")).toBeUndefined();
+  expect((await db.outbox.toArray()).map((r) => r.op)).toEqual([
+    { op: "session.abandon", id: sessionId, at: expect.any(String), reason: "user" },
+  ]);
+});
+
+it("offers no Huỷ buổi on Hôm nay once a set is logged", async () => {
+  cacheOwner();
+  const active = activeOf(crypto.randomUUID());
+  const db = openUserDb("u1");
+  await db.activeSession.put(
+    { ...active, logs: [{ itemKey: "upper_a:0", setIndex: 0 } as ActiveSession["logs"][number]] },
+    "current",
+  );
+  mockFetch({});
+  renderAt("/");
+  expect(await screen.findByRole("button", { name: "Tiếp tục buổi đang tập" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Huỷ buổi" })).not.toBeInTheDocument();
+});
+
 it("offers a retry, never Bắt đầu, when the session store cannot be read", async () => {
   cacheOwner();
   const db = openUserDb("u1");

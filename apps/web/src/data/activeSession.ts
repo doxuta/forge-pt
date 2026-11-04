@@ -1,5 +1,7 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { type ActiveSession, currentDb } from "./db.ts";
+import { enqueue } from "./outbox.ts";
 
 export type { ActiveSession };
 
@@ -38,4 +40,31 @@ export function useActiveSession() {
     setAttempt((n) => n + 1);
   };
   return [active, setActive, failed ? retry : null] as const;
+}
+
+/**
+ * Started by mistake: nothing logged, ticked or waiting to be logged (a pain picked), and no pain
+ * sent. Đổi bài and Bỏ bài này queue a picked pain as its own set.log, and for that row the server
+ * keeps the session. A swap or a new pain's muscles mark one, so a plain swap ends it too.
+ * ponytail: a pain that is not new, then a swap back to the planned lift, leaves no mark; a flag
+ * on ActiveSession (db.ts) would catch it.
+ */
+export const canCancel = (a: ActiveSession): boolean =>
+  a.logs.length === 0 &&
+  a.pendingPain === null &&
+  !Object.values(a.ticks ?? {}).some(Boolean) &&
+  Object.keys(a.swaps).length === 0 &&
+  !a.painMuscles?.length;
+
+/**
+ * "Huỷ buổi": the server drops the session (no Hôm nay, Tuần, stats or slot), so no copy is kept
+ * under "last", and the cached plan stays: it is still the next session.
+ */
+export async function cancelSession(queryClient: QueryClient, a: ActiveSession): Promise<void> {
+  await enqueue(
+    { op: "session.abandon", id: a.sessionId, at: new Date().toISOString(), reason: "user" },
+    (db) => db.activeSession.delete("current"),
+  );
+  void queryClient.invalidateQueries({ queryKey: ["sessions", "next"] });
+  void queryClient.invalidateQueries({ queryKey: ["stats"] });
 }

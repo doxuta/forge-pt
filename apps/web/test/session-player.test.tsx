@@ -998,15 +998,16 @@ it("hides Huỷ buổi while an exercise is ticked, offers it once none is, and 
   const tick = screen.getByRole("button", { name: `Xong bài – ${nameOf(BENCH)}` });
   fireEvent.click(tick);
   await waitFor(() => expect(tick).toHaveAttribute("aria-pressed", "true"));
-  let menu = endMenu();
+  const menu = endMenu();
   expect(within(menu).queryByRole("button", { name: "Huỷ buổi" })).not.toBeInTheDocument();
   fireEvent.click(within(menu).getByRole("button", { name: "Tập tiếp" }));
   fireEvent.click(tick);
   await waitFor(() => expect(tick).toHaveAttribute("aria-pressed", "false"));
 
-  menu = endMenu();
+  // Nothing left to end: the bar's own button undoes the stray start, no menu in between.
+  expect(screen.queryByRole("button", { name: "Kết thúc buổi" })).not.toBeInTheDocument();
   expect(screen.queryByText(/mở từ hôm trước/)).not.toBeInTheDocument();
-  fireEvent.click(within(menu).getByRole("button", { name: "Huỷ buổi" }));
+  fireEvent.click(screen.getByRole("button", { name: "Huỷ buổi" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   const ops = (await db.outbox.toArray()).map((r) => r.op);
   expect(ops.filter((o) => o.op !== "session.start")).toEqual([
@@ -1088,8 +1089,8 @@ it("never offers the later-day cancel to a session still going past midnight", a
     new Date("2026-10-28T23:55:00+07:00").toISOString(),
   );
   expect(screen.queryByText(/mở từ hôm trước/)).not.toBeInTheDocument();
-  // Its own Huỷ buổi stays in the end menu.
-  expect(within(endMenu()).getByRole("button", { name: "Huỷ buổi" })).toBeInTheDocument();
+  // Its own Huỷ buổi stays in the bar.
+  expect(screen.getAllByRole("button", { name: "Huỷ buổi" })).toHaveLength(1);
 });
 
 it("offers to cancel an empty session resumed on a later day, then Hôm nay starts afresh", async () => {
@@ -1101,7 +1102,10 @@ it("offers to cancel an empty session resumed on a later day, then Hôm nay star
       "Buổi này mở từ hôm trước và chưa ghi hiệp nào. Huỷ nó rồi bắt đầu buổi mới ở Hôm nay.",
     ),
   ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Huỷ buổi" }));
+  // The bar's and the explained one: either undoes it.
+  const cancels = screen.getAllByRole("button", { name: "Huỷ buổi" });
+  expect(cancels).toHaveLength(2);
+  fireEvent.click(cancels[1] as HTMLElement);
   await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   expect(await outboxOps(db, "session.abandon")).toEqual([
     { op: "session.abandon", id: sessionId, at: expect.any(String), reason: "user" },
@@ -1202,6 +1206,10 @@ it("speaks English on the overview and the end of a workout", async () => {
     expect(within(list).getByRole("button", { name: `Done – ${benchEn}` })).toBeInTheDocument();
     expect(list.textContent).not.toMatch(VI_MARK);
 
+    // Ticked, so there is something to end (an untouched session offers Cancel instead).
+    const done = within(list).getByRole("button", { name: `Done – ${benchEn}` });
+    fireEvent.click(done);
+    await waitFor(() => expect(done).toHaveAttribute("aria-pressed", "true"));
     fireEvent.click(screen.getByRole("button", { name: "End workout" }));
     const ask = screen.getByRole("dialog", { name: "End this workout" });
     expect(
@@ -1219,7 +1227,7 @@ it("speaks English on the overview and the end of a workout", async () => {
     expect(within(sheet).getByText("Rate it from 1 to 10 to save the workout.")).toBeVisible();
     // Everything but the summary, whose plan name is the content agent's line.
     const summary = await within(sheet).findByRole("region", { name: "Workout summary" });
-    expect(within(summary).getByText("0/1 exercises done")).toBeInTheDocument();
+    expect(within(summary).getByText("1/1 exercises done")).toBeInTheDocument();
     const rest = (sheet.textContent ?? "").replace(summary.textContent ?? "", "");
     expect(rest).not.toMatch(VI_MARK);
     expect(summary.textContent?.replace(t("Thân trên A"), "")).not.toMatch(VI_MARK);

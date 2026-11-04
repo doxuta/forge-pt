@@ -26,7 +26,7 @@ import {
   Page,
 } from "konsta/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { saveActiveSession } from "../data/activeSession.ts";
+import { canCancel, cancelSession, saveActiveSession } from "../data/activeSession.ts";
 import { type ActiveSession, currentDb, type SessionRecord, type UserDb } from "../data/db.ts";
 import { enqueue } from "../data/outbox.ts";
 import { getRecord, refreshRecords, storeRecords } from "../data/records.ts";
@@ -827,24 +827,15 @@ export function SessionPlayer({
     );
   };
 
-  /**
-   * "Huỷ buổi": a session started by mistake, nothing logged or ticked. The server drops it (no Hôm
-   * nay, Tuần, stats or slot), so no copy is kept under "last", and the cached plan stays: it is
-   * still the next session. Back to Hôm nay, to start afresh.
-   */
+  /** "Huỷ buổi" a session started by mistake: back to Hôm nay, to start afresh. */
   async function onCancel() {
     await queue.current.catch(() => {});
     try {
-      await enqueue(
-        { op: "session.abandon", id: a.sessionId, at: new Date().toISOString(), reason: "user" },
-        (db) => db.activeSession.delete("current"),
-      );
+      await cancelSession(queryClient, a);
     } catch {
       setError(t("Không huỷ được buổi tập. Thử lại."));
       return;
     }
-    void queryClient.invalidateQueries({ queryKey: nextSessionQueryOptions.queryKey });
-    void queryClient.invalidateQueries({ queryKey: statsQueryOptions.queryKey });
     await navigate({ to: "/" });
   }
 
@@ -869,18 +860,7 @@ export function SessionPlayer({
       ((a.finishedAt ? Date.parse(a.finishedAt) : now) - Date.parse(a.startedAt)) / 60_000,
     ),
   );
-  // Nothing logged, ticked or waiting to be logged (a pain picked), and no pain sent: Đổi bài and
-  // Bỏ bài này queue a picked pain as its own set.log, and for that row the server keeps the
-  // session. A swap or a new pain's muscles mark one, so a plain swap hides "Huỷ buổi" too.
-  // ponytail: a pain that is not new, then a swap back to the planned lift, leaves no mark; a flag
-  // on ActiveSession (db.ts) would catch it.
-  const cancellable =
-    live &&
-    a.logs.length === 0 &&
-    a.pendingPain === null &&
-    !Object.values(a.ticks ?? {}).some(Boolean) &&
-    Object.keys(a.swaps).length === 0 &&
-    !a.painMuscles?.length;
+  const cancellable = live && canCancel(a);
   // Such a session resumed on a later day (opened at home by mistake) is offered to cancel; one
   // still going past midnight is not, for its first 6 hours.
   const stale =
@@ -1100,15 +1080,27 @@ export function SessionPlayer({
                 <div className="flex items-center gap-2">
                   {chat}
                   {/* A word, not a glyph, on purpose: ending is the bar's main action. It always
-                      asks first, so a stray tap never ends the session. */}
-                  <button
-                    type="button"
-                    aria-label={t("Kết thúc buổi")}
-                    className="glass press-sink flex h-11 items-center rounded-full px-4 t-head text-ink"
-                    onClick={() => setConfirmEnd(true)}
-                  >
-                    {t("Kết thúc")}
-                  </button>
+                      asks first, so a stray tap never ends the session. Before anything is logged
+                      there is nothing to end: the same place undoes a stray "Bắt đầu" (nothing
+                      is lost, the plan stays the next session). */}
+                  {cancellable ? (
+                    <button
+                      type="button"
+                      className="glass press-sink flex h-11 items-center rounded-full px-4 t-head text-destructive"
+                      onClick={() => void onCancel()}
+                    >
+                      {t("Huỷ buổi")}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label={t("Kết thúc buổi")}
+                      className="glass press-sink flex h-11 items-center rounded-full px-4 t-head text-ink"
+                      onClick={() => setConfirmEnd(true)}
+                    >
+                      {t("Kết thúc")}
+                    </button>
+                  )}
                 </div>
               )
             }
