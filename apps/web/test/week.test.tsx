@@ -620,9 +620,7 @@ it("says a stalled gain kept the target, not the safety limits or a small change
   };
   openWeek({ "/api/targets/today": [200, stalled] });
   expect(
-    await screen.findByText(
-      "Cân chưa tăng theo mục tiêu, nên Forge không hạ calo và giữ 3.220 kcal.",
-    ),
+    await screen.findByText("Mục tiêu là tăng cân, nên Forge không hạ calo và giữ 3.220 kcal."),
   ).toBeInTheDocument();
   expect(screen.queryByText(/giới hạn an toàn|gần như không đổi/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về calo tuần này" }));

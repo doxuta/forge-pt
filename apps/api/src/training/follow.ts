@@ -11,6 +11,7 @@ import {
   type Site,
 } from "@forge/engine";
 import { and, asc, eq, gte } from "drizzle-orm";
+import { loadTargets } from "../nutrition/targets.ts";
 import { foodDaysFor } from "../routes/progress.ts";
 
 /** A focus item's key ends in its muscle: `${slot}:focus:${m}`. */
@@ -49,7 +50,8 @@ export async function loadFollowHistory(
 ): Promise<FollowHistory> {
   const days: string[] = [];
   for (let d = x.from; d < x.today; d = addDays(d, 1)) days.push(d);
-  const [weighs, foodDays, sleep, flags] = await Promise.all([
+  const [{ rateSwitch }, weighs, foodDays, sleep, flags] = await Promise.all([
+    loadTargets(db, userId, at),
     db
       .select({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status })
       .from(weighIns)
@@ -97,6 +99,7 @@ export async function loadFollowHistory(
     profile: x.profile,
     programStart: x.programStart,
     proteinGPerKg: x.noHighProtein ? MACROS.proteinGPerKg.kidney : MACROS.proteinGPerKg.gain,
+    rateSwitch,
     scans: x.scans,
     weighIns: weighs,
     foodDays,

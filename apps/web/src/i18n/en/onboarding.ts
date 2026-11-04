@@ -59,7 +59,6 @@ export default {
   "Tốc độ giảm cân": "Weight loss pace",
   "Tốc độ tăng cân": "Weight gain pace",
   "0,25%/tuần": "0.25%/week",
-  "0,25%/tuần (khuyên dùng)": "0.25%/week (recommended)",
   "0,5%/tuần": "0.5%/week",
   "0,5%/tuần (khuyên dùng)": "0.5%/week (recommended)",
   "0,7%/tuần": "0.7%/week",

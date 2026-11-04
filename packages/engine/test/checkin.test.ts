@@ -819,6 +819,32 @@ it("restarts from an edited body as a start today, and a goal change that day ke
     maintenanceKcal: body.maintenanceKcal,
   });
 });
+it("names the newest change of rate, which a goal_change row carries, not weekChange", () => {
+  const gain = { ...A, goal: "gain" as const, ratePctPerWeek: 0.25 };
+  const start = startRecord(gain, DAY0);
+  const view = (records: TargetRecord[], ctx: EnergyContext, today: string) =>
+    targetsView({ records, ctx, today });
+  expect(view([start], gain, DAY0).rateSwitch).toBeNull();
+  const faster = { ...gain, ratePctPerWeek: 0.5 };
+  const on = addDays(DAY0, 8);
+  const row = goalChangeRecord([start], faster, on);
+  const v = view([start, row], faster, on);
+  expect(v.weekChange).toBeNull();
+  expect(v.rateSwitch).toEqual({
+    day: on,
+    fromRatePct: 0.25,
+    fromKcal: start.targetKcal,
+    toKcal: row.targetKcal,
+  });
+  expect(row.targetKcal).toBeGreaterThan(start.targetKcal);
+  // A body edit is filed as a goal change too, and a new goal is no change of rate.
+  const taller = { ...gain, heightCm: 185 };
+  expect(view([start, bodyChangeRecord([start], taller, on)], taller, on).rateSwitch).toBeNull();
+  const lose = { ...A, goal: "lose" as const, ratePctPerWeek: 0.5 };
+  expect(view([start, goalChangeRecord([start], lose, on)], lose, on).rateSwitch).toBeNull();
+  // An undone row is not one.
+  expect(view([start, { ...row, undone: true }], gain, on).rateSwitch).toBeNull();
+});
 it("counts E as learned only after a live full weekly evaluation", () => {
   const rs = simulate(2500, M.slice(0, 3)); // calibrating, calibrating, adjusted on 11-23
   expect(rs.map((r) => r.status)).toEqual([

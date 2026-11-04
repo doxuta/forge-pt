@@ -656,6 +656,31 @@ describe("GET /api/progress", () => {
     }
   });
 
+  it("restarts the verdict at a new rate, and reads an advanced lifter at the capped rate", async () => {
+    const env = await setupApp(new Date("2026-11-02T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    const bulk = { ...USER_A, level: "advanced", goal: "gain", ratePctPerWeek: 0.5 };
+    expect((await u.put("/api/profile", bulk)).status).toBe(200);
+    const weigh = (day: string, kg: number) =>
+      env.db.insert(weighIns).values({ userId: u.userId, day, kg, status: "ok" });
+    let kg = 80;
+    for (let i = 0; i < 29; i++, kg += 0.2 / 7) {
+      const day = addDays("2026-11-02", i);
+      env.clock.now = new Date(`${day}T01:00:00Z`);
+      await weigh(day, Math.round(kg * 100) / 100);
+    }
+    // 0.25 % of 80 kg over the four weeks, not the 0.5 % stored.
+    const capped = await progress(u);
+    const held = capped.verdict;
+    expect(held.weightChange).not.toBeNull();
+    expect(held.expectedChange).toBeLessThan(1);
+    expect(capped.ratePctPerWeek).toBe(0.25);
+    // A new rate on the same goal: the weeks before it are not read by it.
+    const slower = { ...bulk, ratePctPerWeek: 0.25 };
+    expect((await u.put("/api/profile", slower)).status).toBe(200);
+    expect((await progress(u)).verdict.kind).toBe("unclear");
+  });
+
   it("answers 401 without a session", async () => {
     const env = await setupApp(NOW);
     expect((await env.app.request("/api/progress")).status).toBe(401);

@@ -1,4 +1,4 @@
-import { ENERGY, type Goal } from "@forge/engine";
+import { ENERGY, type Goal, gainRateCap, type Level } from "@forge/engine";
 import { t } from "../../lib/i18n.ts";
 import { numberVi } from "../../lib/numbers.ts";
 import type { GoalValue } from "../../lib/onboarding.ts";
@@ -22,7 +22,8 @@ const RATES: Record<Exclude<Goal, "recomp">, [number, string][]> = {
     [1, "1,0%/tuần"],
   ],
   gain: [
-    [0.25, "0,25%/tuần (khuyên dùng)"],
+    // Both are inside the sourced range; Phân tích may suggest the faster one.
+    [0.25, "0,25%/tuần"],
     [0.5, "0,5%/tuần"],
   ],
 };
@@ -31,18 +32,22 @@ const DEFAULT_RATE: Record<Goal, number> = { lose: 0.5, gain: 0.25, recomp: 0 };
 /**
  * Goal and weekly rate. Shared by onboarding and Cài đặt. `bmi` (from the current weight) below
  * Forge's low band holds a lose goal at maintenance, so no rate is offered as "khuyên dùng" there:
- * the step says so instead of suggesting a deficit the targets will not give.
+ * the step says so instead of suggesting a deficit the targets will not give. `level`, once known,
+ * leaves out a gain rate its cap would never give (effectiveRate), and a stored one reads as the cap.
  */
 export function GoalStep({
   value,
   onChange,
   bmi = null,
+  level,
 }: {
   value: GoalValue | null;
   onChange: (value: GoalValue) => void;
   bmi?: number | null;
+  level?: Level;
 }) {
   const heldAtMaintenance = value?.goal === "lose" && bmi !== null && bmi < ENERGY.lowBmi;
+  const cap = value?.goal === "gain" && level ? gainRateCap(level) : Number.POSITIVE_INFINITY;
   return (
     <>
       <Choice
@@ -65,8 +70,8 @@ export function GoalStep({
           <Choice
             legend={value.goal === "lose" ? "Tốc độ giảm cân" : "Tốc độ tăng cân"}
             name="rate"
-            options={RATES[value.goal]}
-            value={value.ratePctPerWeek}
+            options={RATES[value.goal].filter(([rate]) => rate <= cap)}
+            value={Math.min(value.ratePctPerWeek, cap)}
             onChange={(ratePctPerWeek) => onChange({ goal: value.goal, ratePctPerWeek })}
           />
         )

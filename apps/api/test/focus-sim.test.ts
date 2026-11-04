@@ -143,7 +143,7 @@ describe("eight weeks with priority muscles", () => {
     expect(first.gain.causes.map((c) => [c.id, c.tone, c.confidence])).toEqual([
       ["gain.energy", "act", "medium"],
     ]);
-    expect(first.targets.rateAction).toEqual({ kind: "setRate", ratePctPerWeek: 0.5 });
+    expect(first.targets.rateAction).toMatchObject({ kind: "setRate", ratePctPerWeek: 0.5 });
     for (const [muscles, message] of [
       [["chest", "lats", "abs", "calves"], "Chọn tối đa 3 nhóm ưu tiên"],
       [["chest", "chest"], "Mỗi nhóm chỉ chọn một lần"],

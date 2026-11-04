@@ -475,6 +475,7 @@ function SettingsForm({
                 value={goal}
                 onChange={edit(setGoal)}
                 bmi={bmi(lastWeighIn?.kg ?? profile.weightKg, profile.heightCm)}
+                level={profile.level}
               />
             </div>
           )}

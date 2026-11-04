@@ -13,6 +13,7 @@ import {
   type FoodDay,
   foodGate,
   type GirthLog,
+  gainBasis,
   type InBodyScan,
   JARGON_PATTERN,
   logState,
@@ -437,7 +438,7 @@ describe("targets and what to measure next (§5.8, §5.9)", () => {
   it("shows the owner's targets and the 0.5 %/week button", () => {
     expect(OWNER.targets).toEqual({
       kcal: 2500,
-      proteinMinG: 112,
+      proteinMinG: 90, // §15 item 7: the 1.6 g/kg floor, then the target
       proteinAimG: 112,
       ratePctPerWeek: 0.25,
       kgPerWeek: 0.14,
@@ -446,7 +447,7 @@ describe("targets and what to measure next (§5.8, §5.9)", () => {
       bedHours: 8,
       sets: [10, 16],
       smmPerKgGain: 0.37,
-      rateAction: { kind: "setRate", ratePctPerWeek: 0.5 },
+      rateAction: { kind: "setRate", ratePctPerWeek: 0.5, kgPerWeek: 0.28 },
     });
     expect(scanLongWindow([APR, NOV], 0.25)).toEqual({
       days: 195,
@@ -654,7 +655,7 @@ describe("findings and words (§10, §14.2)", () => {
   it("offers the faster rate only from the default 0.25 %/week", () => {
     const rate = (ratePctPerWeek: number) =>
       analyzeBody(input({ profile: { ...input().profile, ratePctPerWeek } })).targets.rateAction;
-    expect(rate(0.25)).toEqual({ kind: "setRate", ratePctPerWeek: 0.5 });
+    expect(rate(0.25)).toEqual({ kind: "setRate", ratePctPerWeek: 0.5, kgPerWeek: 0.28 });
     expect(rate(0.4)).toBeNull();
   });
 
@@ -996,20 +997,25 @@ describe("why muscle is not coming yet (§5.7, §10.3, §14.2)", () => {
     });
     expect(find(all, "gain.sleep")).toBeUndefined(); // the third is not shown
     // Protein just under "enough" is a watch, so the act sleep comes first.
-    const ok = PROTEIN_OK * 2; // 1.8 g/kg against the gain target of 2.0
-    const kg = line(28, 0.14).at(-1)?.kg ?? 0;
-    const watch = met({ foodDays: food(2450, Math.floor((ok - 0.02) * kg)), sleep: nights(300) });
+    const ok = PROTEIN_OK * 112; // the gain target of 2.0 g/kg at 56 kg
+    const watch = met({ foodDays: food(2450, Math.floor(ok)), sleep: nights(300) });
     expect(ids(watch)).toEqual(["gain.sleep", "gain.protein"]);
     expect(watch.gain.causes[1]).toMatchObject({ tone: "watch", title: { vi: "Đạm đã gần đủ" } });
-    expect(ids(met({ foodDays: food(2450, Math.ceil(ok * kg) + 1) }))).toEqual([]);
+    expect(watch.gain.causes[1]?.body.vi).toContain("nên nhắm khoảng 112 g/ngày (2,0 g/kg)");
+    expect(ids(met({ foodDays: food(2450, Math.ceil(ok)) }))).toEqual([]);
     // 1.3 g/kg is the act line.
     const tone = (gkg: number) =>
-      met({ foodDays: food(2450, gkg * kg) }).gain.causes.find((c) => c.id === "gain.protein")
+      met({ foodDays: food(2450, gkg * 56) }).gain.causes.find((c) => c.id === "gain.protein")
         ?.tone;
     expect(tone(1.29)).toBe("act");
     expect(tone(1.31)).toBe("watch");
-    expect(find(met({ foodDays: food(2450, 1.2 * kg) }), "gain.protein")?.body.vi).toContain(
-      "dưới mức 2 g/kg (112 g)",
+    // §10.3: the floor is 1.6 g/kg, 90 g; one number to aim for, the target.
+    const low = find(met({ foodDays: food(2450, 67) }), "gain.protein")?.body;
+    expect(low?.vi).toContain(
+      "dưới mức 1,6 g/kg (90 g). Thêm khoảng 45 g mỗi ngày, nhắm khoảng 112 g.",
+    );
+    expect(low?.en).toContain(
+      "under 1.6 g/kg (90 g). Add about 45 g a day, aiming for about 112 g.",
     );
     // A sick week does not count against attendance.
     const sick = weeks(2).map((w) => ({ ...w, flaggedDays: 2 }));
@@ -1098,7 +1104,120 @@ describe("why muscle is not coming yet (§5.7, §10.3, §14.2)", () => {
     expect(met({ weighIns: line(28, -0.1) }).targets.rateAction).toEqual({
       kind: "setRate",
       ratePctPerWeek: 0.5,
+      kgPerWeek: 0.28,
     });
+  });
+
+  it("reads a kidney target as a ceiling: 35 g at 56 kg is no shortfall", () => {
+    const macros = { ...input().targets.macros, proteinG: 45, proteinGPerKg: 0.8 };
+    const days = food(2450, 35).map((d) => ({ ...d, targetProteinG: 45 }));
+    const a = met({ targets: { ...input().targets, macros }, foodDays: days });
+    expect(find(a, "gain.protein")).toBeUndefined();
+    expect(a.gain.checklist.protein).toBe("ok");
+    expect(find(a, "gain.ready")).toBeDefined();
+    expect(a.targets).toMatchObject({ proteinMinG: null, proteinAimG: null });
+    expect(JSON.stringify(a.findings)).not.toContain("113");
+  });
+
+  it("judges protein in grams against the target: from BMI 30 it reads the weight at BMI 25", () => {
+    const macros = { ...input().targets.macros, proteinG: 148, proteinGPerKg: 2 };
+    const big = (g: number, goal: "gain" | "lose" = "gain") =>
+      met({
+        profile: { ...input().profile, goal },
+        targets: { ...input().targets, macros },
+        weighIns: line(28, 0.14).map((w) => ({ ...w, kg: w.kg + 44 })),
+        foodDays: food(2450, g).map((d) => ({ ...d, targetProteinG: 148 })),
+      });
+    expect(big(148).gain.checklist.protein).toBe("ok");
+    expect(find(big(148), "gain.protein")).toBeUndefined();
+    expect(big(148, "lose").gain.checklist.protein).toBe("ok");
+    // Just under the ✓: nearly there, and the aim is the target, never 2.0 × the real weight.
+    const near = find(big(133), "gain.protein");
+    expect(near?.tone).toBe("watch");
+    expect(near?.body.vi).toContain("khoảng 148 g/ngày");
+    expect(big(133).gain.checklist.protein).toBe("no");
+    // 1.3 g/kg is on the same reference weight, 74 kg.
+    expect(find(big(90), "gain.protein")?.tone).toBe("act");
+    expect(find(big(100), "gain.protein")?.tone).toBe("watch");
+  });
+
+  it("holds §8 to the 1.6 g/kg floor while the ✓ stays with the target", () => {
+    const basis = gainBasis({
+      today: TODAY,
+      profile: input().profile,
+      scans: [],
+      weighIns: line(28, 0.14),
+      foodDays: food(2450, 95), // 1.7 g/kg
+      sleep: nights(450),
+      targets: { weekChange: null, macros: { proteinGPerKg: 2 } },
+      training: training(),
+    });
+    expect(basis.checklist.protein).toBe("no");
+    expect(basis.proteinFloor).toBe("ok");
+  });
+
+  it("judges an advanced lifter by the rate the targets give, 0.25 %, whatever is stored", () => {
+    const advanced = (kgPerWeek: number) =>
+      met({
+        profile: { ...input().profile, level: "advanced", ratePctPerWeek: 0.5 },
+        weighIns: line(28, kgPerWeek),
+      });
+    const onPlan = advanced(0.1);
+    expect(onPlan.gain).toMatchObject({ trend: "on_target", status: "gaining" });
+    expect(onPlan.gain.checklist.weight).toBe("ok");
+    expect(onPlan.targets).toMatchObject({
+      ratePctPerWeek: 0.25,
+      kgPerWeek: 0.14,
+      rateAction: null,
+    });
+    // A novice who chose 0.5 % is still judged at it.
+    const novice = met({
+      profile: { ...input().profile, level: "novice", ratePctPerWeek: 0.5 },
+      weighIns: line(28, 0.1),
+    });
+    expect(novice.gain.trend).toBe("below");
+    expect(novice.targets.kgPerWeek).toBe(0.28);
+  });
+
+  it("never judges weeks before a raised rate by the new one, and says the target rose", () => {
+    const raised = (day: string, kgPerWeek: number) =>
+      met({
+        profile: { ...input().profile, ratePctPerWeek: 0.5 },
+        weighIns: line(28, kgPerWeek),
+        targets: {
+          ...input().targets,
+          rateSwitch: { day, fromRatePct: 0.25, fromKcal: 2800, toKcal: 2950 },
+        },
+      });
+    // Three days after the switch: on pace for the rate those weeks were eaten at.
+    const fresh = raised(addDays(TODAY, -3), 0.1);
+    expect(fresh.gain.trend).toBe("on_target");
+    expect(fresh.gain.checklist.weight).toBe("ok");
+    // A month on, the new rate is the one to meet.
+    expect(raised(addDays(TODAY, -28), 0.1).gain.trend).toBe("below");
+    // The energy line ends with the move the goal_change made, not "kept".
+    const body = find(raised(addDays(TODAY, -1), -0.1), "gain.energy")?.body.vi;
+    expect(body).toContain("Forge tăng mục tiêu 150 kcal/ngày từ tuần này.");
+    expect(find(raised(addDays(TODAY, -21), -0.1), "gain.energy")?.body.vi).toContain(
+      "Forge giữ nguyên mục tiêu.",
+    );
+    // The long stretch between two scans likewise.
+    const sw = { day: "2026-11-03", fromRatePct: 0.25, fromKcal: 2800, toKcal: 2950 };
+    expect(scanLongWindow([APR, NOV], 0.5, sw)?.expectedKg).toBe(3.9);
+    expect(scanLongWindow([APR, NOV], 0.5)?.expectedKg).toBe(7.8);
+  });
+
+  it("offers the faster rate on a man's fresh scan, else on the BMI (§5.8)", () => {
+    const fresh = { ...NOV, pbf: 22 };
+    const old = { ...NOV, measuredAt: "2026-01-05T07:00:00+07:00", pbf: 10 };
+    const action = (scans: InBodyScan[], over: Partial<BodyAnalysisInput["profile"]>) =>
+      met({ scans, profile: { ...input().profile, ...over }, weighIns: line(28, -0.1) }).targets
+        .rateAction;
+    // 56 kg at 172 cm is BMI 18.9.
+    expect(action([fresh], {})).toBeNull(); // 22 % is over his 15 %
+    expect(action([fresh], { sex: "female" })).not.toBeNull(); // his line says nothing of hers
+    expect(action([old], {})).not.toBeNull(); // a scan months old gives way to the BMI
+    expect(action([old], { heightCm: 150 })).toBeNull(); // BMI 24.9
   });
 
   it("keeps every gain title and first sentence free of digits and jargon", () => {

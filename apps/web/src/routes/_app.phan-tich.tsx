@@ -33,7 +33,7 @@ import { WhySheet } from "../components/WhySheet.tsx";
 import { analysisQueryOptions, type BodyAnalysisView, saveFocus } from "../data/analysis.ts";
 import { ApiError, failureText } from "../lib/api.ts";
 import { shown, useHiddenNumbers, whyReasons, withoutNumbers } from "../lib/hideNumbers.ts";
-import { inLang, t } from "../lib/i18n.ts";
+import { inLang, locale, t } from "../lib/i18n.ts";
 import { formatSigned, numberVi } from "../lib/numbers.ts";
 import { profileQueryOptions } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
@@ -673,6 +673,7 @@ function ChangeTable({
   );
 }
 
+const FINE = new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 });
 const CHECKS: Array<[keyof GainReading["checklist"], string]> = [
   ["weight", "Cân tăng đúng nhịp"],
   ["protein", "Đạm đủ"],
@@ -716,7 +717,8 @@ function Gain({
 }) {
   const navigate = useNavigate();
   const goal = useQuery(profileQueryOptions).data?.profile?.goal;
-  const checks = CHECKS.filter(([k]) => k !== "weight" || goal === undefined || goal === "gain");
+  const gaining = goal === undefined || goal === "gain";
+  const checks = CHECKS.filter(([k]) => k !== "weight" || gaining);
   const rate = a.targets.rateAction;
   const go = (e: EvidenceRef) =>
     e.kind === "girth"
@@ -769,9 +771,13 @@ function Gain({
             })}
           </ul>
         </div>
+        {gaining && <GainTargets targets={a.targets} hidden={hidden} />}
       </div>
       {rate?.kind === "setRate" && (
-        <LinkRow className="mt-3" onClick={() => void navigate({ to: "/cai-dat" })}>
+        <LinkRow
+          className="mt-3"
+          onClick={() => void navigate({ to: "/cai-dat", hash: "muc-tieu" })}
+        >
           {t("Đổi nhịp tăng cân sang {rate}%/tuần trong Cài đặt", {
             rate: numberVi(rate.ratePctPerWeek),
           })}
@@ -781,6 +787,59 @@ function Gain({
         {t("Cách Forge tìm lý do chưa lên cơ")}
       </LinkRow>
     </Section>
+  );
+}
+
+/** §5.8, §15 item 7: what a gain aims for, and what the faster rate would mean, in the user's kg. */
+function GainTargets({
+  targets: g,
+  hidden,
+}: {
+  targets: BodyAnalysis["targets"];
+  hidden: boolean;
+}) {
+  const fine = (n: number) => shown(FINE.format(n), hidden);
+  const faster = g.rateAction?.kind === "setRate" ? g.rateAction : null;
+  return (
+    <div>
+      <p className="t-sub font-semibold">{t("Mục tiêu")}</p>
+      <ul className="mt-2 space-y-1 t-sub text-text-2">
+        <li>{t("Calo: {kcal} kcal mỗi ngày.", { kcal: shown(numberVi(g.kcal), hidden) })}</li>
+        {g.proteinMinG !== null && g.proteinAimG !== null && (
+          <li>
+            {t("Đạm: tối thiểu {min} g, nên nhắm {aim} g mỗi ngày.", {
+              min: shown(numberVi(g.proteinMinG), hidden),
+              aim: shown(numberVi(g.proteinAimG), hidden),
+            })}
+          </li>
+        )}
+        <li>
+          {t("Ngủ: từ {hours} giờ, nằm khoảng {bed} tiếng.", {
+            hours: numberVi(g.sleepMinutes / 60),
+            bed: numberVi(g.bedHours),
+          })}
+        </li>
+        {g.kgPerWeek !== null && g.kgPerMonth !== null && (
+          <li>
+            {t("Nhịp tăng cân: {rate}%/tuần, khoảng {week} kg/tuần ({month} kg/tháng).", {
+              rate: fine(g.ratePctPerWeek),
+              week: fine(g.kgPerWeek),
+              month: fine(g.kgPerMonth),
+            })}
+          </li>
+        )}
+        {faster && (
+          <li>
+            {t("Nếu đổi sang {rate}%/tuần: khoảng {week} kg/tuần.", {
+              rate: fine(faster.ratePctPerWeek),
+              week: fine(faster.kgPerWeek),
+            })}
+            {g.smmPerKgGain !== null &&
+              ` ${t("Mỗi kg cân tăng có khoảng {kg} kg là cơ xương.", { kg: fine(g.smmPerKgGain) })}`}
+          </li>
+        )}
+      </ul>
+    </div>
   );
 }
 

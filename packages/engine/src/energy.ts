@@ -144,12 +144,13 @@ export function isLean(ctx: EnergyContext): boolean {
   );
 }
 
+/** The fastest gain the targets give this level, %BW per week. */
+export const gainRateCap = (level: Level): number =>
+  level === "advanced" ? ENERGY.gainRateAdvancedPct : ENERGY.gainRateMaxPct;
+
 /** Signed %BW per week after the safety caps. */
 export function effectiveRate(ctx: EnergyContext): number {
-  if (ctx.goal === "gain") {
-    const cap = ctx.level === "advanced" ? ENERGY.gainRateAdvancedPct : ENERGY.gainRateMaxPct;
-    return Math.min(ctx.ratePctPerWeek, cap);
-  }
+  if (ctx.goal === "gain") return Math.min(ctx.ratePctPerWeek, gainRateCap(ctx.level));
   if (ctx.goal !== "lose" || ctx.limits.noCalorieDeficit || loseAtLowBmi(ctx)) return 0;
   const cap = Math.min(
     isLean(ctx) ? ENERGY.loseRateLeanPct : ENERGY.loseRateMaxPct,

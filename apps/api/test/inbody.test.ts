@@ -444,6 +444,28 @@ describe("InBody scans", () => {
     expect(await status("/api/inbody/history", { entries: [{ ...APRIL, pbf: 0 }] })).toBe(422);
   });
 
+  it("quotes the protein target in force, and none at all under a kidney limit", async () => {
+    const { u, view } = await setup();
+    expect((await u.post("/api/inbody", DRAFT)).status).toBe(201);
+    expect((await u.post("/api/inbody/history", { entries: [APRIL] })).status).toBe(201);
+    const trend = async () =>
+      (await view()).advice?.lines.find((l) => l.area === "trend")?.bodyVi ?? "";
+    expect(await trend()).toContain("2 g đạm mỗi kg");
+    await u.post("/api/screening", {
+      answers: {
+        age: 30,
+        exercisesRegularly: true,
+        knownDisease: false,
+        symptoms: false,
+        pregnantOrBreastfeeding: false,
+        insulinOrSulfonylurea: false,
+        kidneyDisease: true,
+      },
+      attestedClearance: false,
+    });
+    expect(await trend()).not.toContain("đạm");
+  });
+
   it("gives no advice without a scan or without a profile", async () => {
     const { u, view } = await setup(null);
     expect(await view()).toEqual({ scans: [], advice: null });

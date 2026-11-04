@@ -161,7 +161,7 @@ export function CheckinBlock() {
             {status === "on_track" && (
               <p>
                 {gainHeld
-                  ? t("Cân chưa tăng theo mục tiêu, nên Forge không hạ calo và giữ {kcal}.", {
+                  ? t("Mục tiêu là tăng cân, nên Forge không hạ calo và giữ {kcal}.", {
                       kcal: kcal(targetKcal),
                     })
                   : capped !== null

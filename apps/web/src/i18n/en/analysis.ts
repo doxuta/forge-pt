@@ -133,6 +133,18 @@ export default {
   "Đổi nhịp tăng cân sang {rate}%/tuần trong Cài đặt":
     "Change your gain rate to {rate}% a week in Settings",
 
+  // What a gain aims for.
+  "Calo: {kcal} kcal mỗi ngày.": "Calories: {kcal} kcal a day.",
+  "Đạm: tối thiểu {min} g, nên nhắm {aim} g mỗi ngày.":
+    "Protein: at least {min} g, aiming for {aim} g a day.",
+  "Ngủ: từ {hours} giờ, nằm khoảng {bed} tiếng.":
+    "Sleep: {hours}+ hours, with about {bed} hours in bed.",
+  "Nhịp tăng cân: {rate}%/tuần, khoảng {week} kg/tuần ({month} kg/tháng).":
+    "Gain rate: {rate}% a week, about {week} kg a week ({month} kg a month).",
+  "Nếu đổi sang {rate}%/tuần: khoảng {week} kg/tuần.": "At {rate}% a week: about {week} kg a week.",
+  "Mỗi kg cân tăng có khoảng {kg} kg là cơ xương.":
+    "Each kg gained holds about {kg} kg of skeletal muscle.",
+
   // What to measure or log next.
   "Cần đo, ghi thêm": "To measure or log next",
 } as const;

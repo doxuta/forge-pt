@@ -12,7 +12,13 @@ import {
 } from "../src/index.ts";
 import { APR, NOV, stripScan } from "./fixtures.ts";
 
-const OWNER: InBodyContext = { sex: "male", age: 23, heightCm: 172, goal: "gain" };
+const OWNER: InBodyContext = {
+  sex: "male",
+  age: 23,
+  heightCm: 172,
+  goal: "gain",
+  proteinGPerKg: 2,
+};
 const UPPER = ["chest", "lats", "upper_back", "side_delts", "triceps", "biceps", "front_delts"];
 
 const lean = (arms: [number, number], legs: [number, number], trunk = 100) => ({
@@ -181,7 +187,13 @@ describe("evaluateInBody, other bodies", () => {
   });
 
   it("reads a woman's scan against women's ranges", () => {
-    const woman: InBodyContext = { sex: "female", age: 30, heightCm: 158, goal: "recomp" };
+    const woman: InBodyContext = {
+      sex: "female",
+      age: 30,
+      heightCm: 158,
+      goal: "recomp",
+      proteinGPerKg: 1.6,
+    };
     const scan: InBodyScan = {
       ...NOV,
       weightKg: 52,
@@ -297,6 +309,22 @@ describe("evaluateInBody, other bodies", () => {
     const advice = read([before, NOV], { ...OWNER, goal: "lose" });
     expect(only(advice, "trend")).toMatchObject({ tone: "watch", titleVi: "Cơ giảm theo cân" });
     expect(only(advice, "trend").bodyVi).toContain("2 g đạm mỗi kg");
+    // The target in force, never a figure by goal: lean on a loss it is 2.4.
+    const lean = read([before, NOV], { ...OWNER, goal: "lose", proteinGPerKg: 2.4 });
+    expect(only(lean, "trend").bodyVi).toContain("2,4 g đạm mỗi kg");
+  });
+
+  it("never asks a kidney limit for more protein: the target is a ceiling", () => {
+    const before = { ...NOV, measuredAt: "2026-08-01T07:00:00+07:00", smmKg: 30 };
+    for (const goal of ["gain", "lose"] as const) {
+      const { bodyVi, bodyEn } = only(
+        read([before, NOV], { ...OWNER, goal, proteinGPerKg: 0.8 }),
+        "trend",
+      );
+      expect(bodyVi).not.toMatch(/đạm/);
+      expect(bodyEn).not.toMatch(/protein/);
+      expect(bodyVi).toMatch(/giữ/i);
+    }
   });
 
   it("names a different device as a reason the two scans are hard to compare", () => {
@@ -325,7 +353,13 @@ describe("evaluateInBody, other bodies", () => {
   });
 
   it("words low muscle, high fat and belly fat as findings, never as a disease", () => {
-    const ctx: InBodyContext = { sex: "male", age: 45, heightCm: 170, goal: "recomp" };
+    const ctx: InBodyContext = {
+      sex: "male",
+      age: 45,
+      heightCm: 170,
+      goal: "recomp",
+      proteinGPerKg: 1.6,
+    };
     const scan: InBodyScan = {
       ...NOV,
       weightKg: 80,
@@ -363,7 +397,13 @@ describe("evaluateInBody, other bodies", () => {
   });
 
   it("keeps figures out of titles and headlines, and banned words out of every line", () => {
-    const ctx: InBodyContext = { sex: "male", age: 45, heightCm: 170, goal: "lose" };
+    const ctx: InBodyContext = {
+      sex: "male",
+      age: 45,
+      heightCm: 170,
+      goal: "lose",
+      proteinGPerKg: 2,
+    };
     const many = [
       read([APR, NOV]),
       read([NOV], { ...OWNER, goal: "lose" }),

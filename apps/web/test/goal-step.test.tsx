@@ -24,10 +24,22 @@ it("keeps the loss rates from BMI 20 up, and when the BMI is unknown", () => {
   expect(screen.getByText("0,5%/tuần (khuyên dùng)")).toBeInTheDocument();
 });
 
-it("names the rate by the goal: gain gets its own legend and recommended rate", () => {
+it("names the rate by the goal, and recommends neither gain rate over the other", () => {
   render(<GoalStep value={{ goal: "gain", ratePctPerWeek: 0.25 }} onChange={noop} />);
   expect(screen.getByRole("group", { name: "Tốc độ tăng cân" })).toBeInTheDocument();
-  expect(screen.getByRole("radio", { name: "0,25%/tuần (khuyên dùng)" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: "0,25%/tuần" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: "0,5%/tuần" })).toBeInTheDocument();
+  expect(screen.queryByText(/khuyên dùng/)).toBeNull();
+});
+
+it("offers an advanced lifter only the gain rate the targets give, even with 0.5 stored", () => {
+  const stored = { goal: "gain" as const, ratePctPerWeek: 0.5 };
+  const { unmount } = render(<GoalStep value={stored} onChange={noop} level="advanced" />);
+  expect(screen.getByRole("radio", { name: "0,25%/tuần" })).toBeChecked();
+  expect(screen.queryByRole("radio", { name: "0,5%/tuần" })).toBeNull();
+  unmount();
+  render(<GoalStep value={stored} onChange={noop} level="intermediate" />);
+  expect(screen.getByRole("radio", { name: "0,5%/tuần" })).toBeChecked();
 });
 
 afterEach(() => setLangForTest("vi"));

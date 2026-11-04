@@ -114,8 +114,8 @@ const INPUT: BodyAnalysisInput = {
     status: "calibrating",
     weekChange: null,
     macros: {
-      proteinG: 90,
-      proteinGPerKg: 1.6,
+      proteinG: 112,
+      proteinGPerKg: 2,
       proteinPerMealG: 22,
       fatG: 75,
       carbG: 380,
@@ -356,6 +356,16 @@ it("says why muscle is not coming yet, with the data behind it and the four cond
     "Ngủ từ 7 giờ: chưa đủ số liệu",
     "Tập đủ buổi: chưa đủ số liệu",
   ]);
+  // What it aims for (§15 item 7), and the numbers behind the faster rate.
+  expect(why.getByText("Đạm: tối thiểu 90 g, nên nhắm 112 g mỗi ngày.")).toBeInTheDocument();
+  expect(
+    why.getByText("Nhịp tăng cân: 0,25%/tuần, khoảng 0,14 kg/tuần (0,61 kg/tháng)."),
+  ).toBeInTheDocument();
+  expect(
+    why.getByText(
+      "Nếu đổi sang 0,5%/tuần: khoảng 0,28 kg/tuần. Mỗi kg cân tăng có khoảng 0,37 kg là cơ xương.",
+    ),
+  ).toBeInTheDocument();
   // The card behind it.
   fireEvent.click(why.getByRole("button", { name: "Cách Forge tìm lý do chưa lên cơ" }));
   const sheet = within(await screen.findByRole("dialog"));
@@ -365,13 +375,39 @@ it("says why muscle is not coming yet, with the data behind it and the four cond
   fireEvent.click(
     why.getByRole("button", { name: "Đổi nhịp tăng cân sang 0,5%/tuần trong Cài đặt" }),
   );
-  await waitFor(() => expect(router.state.location.href).toBe("/cai-dat"));
+  await waitFor(() => expect(router.state.location.href).toBe("/cai-dat#muc-tieu"));
   router.history.back();
   // The two scans behind the energy line.
   fireEvent.click(
     (await section("Vì sao chưa lên cơ")).getByRole("button", { name: "Xem phiếu InBody" }),
   );
   await waitFor(() => expect(router.state.location.href).toBe("/inbody"));
+});
+
+it("masks what a gain aims for under Ẩn số", async () => {
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  open("/phan-tich", VIEW, { "/api/profile": [200, { profile: { sex: "male", goal: "gain" } }] });
+  const why = await section("Vì sao chưa lên cơ");
+  expect(
+    await why.findByText("Đạm: tối thiểu ••• g, nên nhắm ••• g mỗi ngày."),
+  ).toBeInTheDocument();
+  expect(
+    why.getByText("Nhịp tăng cân: •••%/tuần, khoảng ••• kg/tuần (••• kg/tháng)."),
+  ).toBeInTheDocument();
+  expect(why.queryByText(/0,14|0,61|0,28|0,37|112/)).toBeNull();
+});
+
+it("shows no protein level for a kidney target: it is a ceiling", async () => {
+  const macros = { ...INPUT.targets.macros, proteinG: 45, proteinGPerKg: 0.8 };
+  const kidney = { ...INPUT, targets: { ...INPUT.targets, macros } };
+  open(
+    "/phan-tich",
+    { analysis: analyzeBody(kidney), focus: focusView(kidney) },
+    { "/api/profile": [200, { profile: { sex: "male", goal: "gain" } }] },
+  );
+  const page = await section("Vì sao chưa lên cơ");
+  expect(await page.findByText(/^Calo:/)).toBeInTheDocument();
+  expect(page.queryByText(/^Đạm:/)).toBeNull();
 });
 
 it("keeps the conditions whole under Ẩn số, and leaves out weight for another goal", async () => {

@@ -69,13 +69,13 @@ describe("the weekly input check (§8)", () => {
     Array.from({ length: met + short }, (_, i) => ({
       day: day(i),
       kcal: 2500,
-      proteinG: i < met ? 101 : 60, // enough: PROTEIN_OK × 112
+      proteinG: i < met ? 90 : 89, // the floor: 1.6 g/kg at a target of 2.0 × 56 kg is 89.6 g
       approx: false,
       targetKcal: 2500,
       targetProteinG: 112,
     }));
-  const inputs = (focusRir: Array<number | null>, week: FoodDay[]) =>
-    focusInputs({ checklist: CHECKS, focusRir, week });
+  const inputs = (focusRir: Array<number | null>, week: FoodDay[], proteinGPerKg = 2) =>
+    focusInputs({ checklist: CHECKS, focusRir, week, proteinGPerKg });
 
   it("reads effort from the focus sets and protein from the days with enough", () => {
     expect(inputs([3, 2, 1, 3, 4, null], food(5, 0))).toEqual(MET); // 4 of 5 at ≤ 3 left
@@ -84,8 +84,27 @@ describe("the weekly input check (§8)", () => {
     expect(inputs([3], food(4, 2)).proteinDays).toBe("unknown"); // 5 still reachable
     expect(inputs([3], food(4, 3)).proteinDays).toBe("no");
     expect(
-      focusInputs({ checklist: { ...CHECKS, sleep: "no" }, focusRir: [], week: [] }),
+      focusInputs({
+        checklist: { ...CHECKS, sleep: "no" },
+        focusRir: [],
+        week: [],
+        proteinGPerKg: 2,
+      }),
     ).toMatchObject({ sleep: "no", effort: "unknown", proteinDays: "unknown" });
+  });
+
+  it("asks a day for §8's 1.6 g/kg, not for the target's extra", () => {
+    // 1.7 g/kg logged at a 2.0 target: over the floor, under PROTEIN_OK × the target.
+    const logged = (g: number, n: number) => food(n, 0).map((d) => ({ ...d, proteinG: g }));
+    expect(inputs([3], logged(95, 5)).proteinDays).toBe("ok");
+    expect(inputs([3], logged(89, 7)).proteinDays).toBe("no");
+  });
+
+  it("never holds a kidney target's days to a level: it is a ceiling", () => {
+    const eaten = (n: number) =>
+      food(n, 0).map((d) => ({ ...d, proteinG: 30, targetProteinG: 45 }));
+    expect(inputs([3], eaten(7), 0.8).proteinDays).toBe("ok"); // 30 g under the 45 g ceiling
+    expect(inputs([3], eaten(4), 0.8).proteinDays).toBe("unknown"); // too few days logged
   });
 });
 
@@ -301,6 +320,32 @@ describe("followFocus: the ladder replayed from stored history (§8)", () => {
     expect(follow(77)?.ladder.extra).toBe(2);
     expect(follow(77)?.judged.verdict).toBe("not_working");
     expect(follow(84)?.ladder).toMatchObject({ extra: 4, steps: [day(56), day(84)] });
+  });
+
+  it("asks the ladder for 1.6 g/kg, the floor, not the target's extra (§8 step 2)", () => {
+    const eating = (proteinG: number) =>
+      history({ foodDays: history().foodDays.map((d) => ({ ...d, proteinG })) });
+    // 1.7 g/kg logged at a target of 2.0, under the ✓ of Tuần qua: the ladder still runs.
+    expect(follow(56, eating(95))).toMatchObject({
+      judged: { verdict: "not_working" },
+      ladder: { extra: 2 },
+    });
+    // Under the floor: the plan waits and says so.
+    expect(follow(56, eating(85))).toMatchObject({
+      judged: { verdict: "inputs_missing", missing: ["protein", "proteinDays"] },
+      ladder: { extra: 0 },
+    });
+  });
+
+  it("never holds a kidney target against the ladder: it is a ceiling", () => {
+    const kidney = history({
+      proteinGPerKg: 0.8,
+      foodDays: history().foodDays.map((d) => ({ ...d, proteinG: 30, targetProteinG: 45 })),
+    });
+    expect(follow(56, kidney)).toMatchObject({
+      judged: { verdict: "not_working" },
+      ladder: { extra: 2 },
+    });
   });
 
   it("changes nothing while an input is missing or the weight is below pace", () => {

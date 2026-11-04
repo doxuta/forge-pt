@@ -56,6 +56,8 @@ export interface TargetsView {
   status: CheckinStatus;
   macros: Macros;
   weekChange: { fromKcal: number; toKcal: number; undone: boolean } | null;
+  /** The newest change of rate on the same goal: a goal_change row, so never in weekChange. */
+  rateSwitch?: { day: string; fromRatePct: number; fromKcal: number; toKcal: number } | null;
   undoable: boolean;
   hasEstimate: boolean;
   warnings: TargetWarning[];
@@ -518,6 +520,24 @@ export function targetsView(x: {
       }
     : null;
   const undoable = !!changeRow && !changeRow.undone && changeRow.status === "adjusted";
+  const rows = live(records);
+  const switchAt = rows.findLastIndex((row, i) => {
+    const before = rows[i - 1];
+    return (
+      row.kind === "goal_change" &&
+      before?.goal === row.goal &&
+      before.ratePctPerWeek !== row.ratePctPerWeek
+    );
+  });
+  const switchRow = rows[switchAt];
+  const rateSwitch = switchRow
+    ? {
+        day: switchRow.effectiveFrom,
+        fromRatePct: (rows[switchAt - 1] as TargetRecord).ratePctPerWeek,
+        fromKcal: switchRow.prevTargetKcal ?? switchRow.targetKcal,
+        toKcal: switchRow.targetKcal,
+      }
+    : null;
 
   const epoch = live(records).findLastIndex((r) => r.kind !== "weekly");
   const hasEstimate = live(records)
@@ -646,6 +666,7 @@ export function targetsView(x: {
     status,
     macros,
     weekChange,
+    rateSwitch,
     undoable,
     hasEstimate,
     warnings,

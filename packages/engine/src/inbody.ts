@@ -98,6 +98,8 @@ export interface InBodyContext {
   age: number;
   heightCm: number;
   goal: Goal;
+  /** The protein target per kg in force (macroTargets); the advice never quotes another. */
+  proteinGPerKg: number;
 }
 
 export const INBODY = {
@@ -525,13 +527,15 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
     vi: `mỡ từ ${f0.vi} ${fatUp ? "lên" : "xuống"} ${f1.vi} kg`,
     en: `${f0.en} to ${f1.en} kg`,
   };
-  const g = num(
-    MACROS.proteinGPerKg[goal === "lose" ? "deficit" : goal === "gain" ? "gain" : "base"],
-  );
-  const protein = {
-    vi: `Nên ăn khoảng ${g.vi} g đạm mỗi kg cân nặng mỗi ngày và giữ đủ buổi tập.`,
-    en: `Eat about ${g.en} g of protein per kg of body weight a day and keep all your sessions.`,
-  };
+  const g = num(ctx.proteinGPerKg);
+  // A kidney target is a ceiling: no line here asks for more protein.
+  const ceiling = ctx.proteinGPerKg === MACROS.proteinGPerKg.kidney;
+  const protein = ceiling
+    ? { vi: "Giữ đủ buổi tập.", en: "Keep all your sessions." }
+    : {
+        vi: `Nên ăn khoảng ${g.vi} g đạm mỗi kg cân nặng mỗi ngày và giữ đủ buổi tập.`,
+        en: `Eat about ${g.en} g of protein per kg of body weight a day and keep all your sessions.`,
+      };
   const water = {
     vi: "một phần có thể do lượng nước trong người lúc đo",
     en: "part of it may be the water in your body on the day",
@@ -554,8 +558,8 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
         ? { vi: "Cơ giảm, mỡ tăng", en: "Muscle down, fat up" }
         : { vi: "Cơ giảm", en: "Muscle down" },
       {
-        vi: `${from.vi}${muscle.vi}, ${fat.vi}${fatOver ? "" : " (vẫn trong khoảng khỏe mạnh)"}. Nhiều khả năng do ăn chưa đủ đạm hoặc tập chưa đủ số hiệp; ${water.vi}. ${protein.vi}`,
-        en: `${from.en}${muscle.en} and fat from ${fat.en}${fatOver ? "" : " (still in the healthy range)"}. Most likely too little protein or too few hard sets; ${water.en}. ${protein.en}`,
+        vi: `${from.vi}${muscle.vi}, ${fat.vi}${fatOver ? "" : " (vẫn trong khoảng khỏe mạnh)"}. Nhiều khả năng do ${ceiling ? "" : "ăn chưa đủ đạm hoặc "}tập chưa đủ số hiệp; ${water.vi}. ${protein.vi}`,
+        en: `${from.en}${muscle.en} and fat from ${fat.en}${fatOver ? "" : " (still in the healthy range)"}. Most likely ${ceiling ? "" : "too little protein or "}too few hard sets; ${water.en}. ${protein.en}`,
       },
       fatOver
         ? {
@@ -570,8 +574,8 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
       "watch",
       { vi: "Cơ giảm theo cân", en: "Muscle down with the weight" },
       {
-        vi: `${from.vi}${muscle.vi}. Giảm cân hay kéo theo một ít cơ: ăn khoảng ${g.vi} g đạm mỗi kg cân nặng mỗi ngày và giữ tập tạ để giữ lại.`,
-        en: `${from.en}${muscle.en}. Losing weight often costs some muscle: eat about ${g.en} g of protein per kg of body weight a day and keep lifting to hold on to it.`,
+        vi: `${from.vi}${muscle.vi}. Giảm cân hay kéo theo một ít cơ: ${ceiling ? "" : `ăn khoảng ${g.vi} g đạm mỗi kg cân nặng mỗi ngày và `}giữ tập tạ để giữ lại.`,
+        en: `${from.en}${muscle.en}. Losing weight often costs some muscle: ${ceiling ? "" : `eat about ${g.en} g of protein per kg of body weight a day and `}keep lifting to hold on to it.`,
       },
       lessMuscle,
     );
@@ -581,8 +585,8 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
       "watch",
       { vi: "Cơ giảm", en: "Muscle down" },
       {
-        vi: `${from.vi}${muscle.vi}. Nhiều khả năng do ăn chưa đủ, nhất là đạm, hoặc tập ít đi; ${water.vi}. ${protein.vi}`,
-        en: `${from.en}${muscle.en}. Most likely too little food, protein above all, or less training; ${water.en}. ${protein.en}`,
+        vi: `${from.vi}${muscle.vi}. Nhiều khả năng do ăn chưa đủ${ceiling ? "" : ", nhất là đạm,"} hoặc tập ít đi; ${water.vi}. ${protein.vi}`,
+        en: `${from.en}${muscle.en}. Most likely too little food${ceiling ? "" : ", protein above all,"} or less training; ${water.en}. ${protein.en}`,
       },
       lessMuscle,
     );

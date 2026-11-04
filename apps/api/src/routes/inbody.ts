@@ -15,6 +15,7 @@ import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { readBody } from "../http/body.ts";
+import { loadTargets } from "../nutrition/targets.ts";
 
 // InBody scans: a photo of the sheet read by AI into a draft (never stored), the draft saved once
 // the owner has checked it, the older scans of the sheet's history strip, and the reading.
@@ -98,7 +99,12 @@ export async function scansOf(db: Db, userId: string): Promise<InBodyScan[]> {
 }
 
 /** The reading for the profile's sex, height and goal, the age at the newest scan; null without. */
-async function adviceOf(db: Db, userId: string, scans: InBodyScan[]): Promise<InBodyAdvice | null> {
+async function adviceOf(
+  db: Db,
+  userId: string,
+  scans: InBodyScan[],
+  now: Date,
+): Promise<InBodyAdvice | null> {
   const newest = scans[0];
   if (!newest) return null;
   const [profile] = await db
@@ -112,7 +118,8 @@ async function adviceOf(db: Db, userId: string, scans: InBodyScan[]): Promise<In
     .where(eq(profiles.userId, userId));
   if (!profile) return null;
   const age = Number(localDate(new Date(newest.measuredAt)).slice(0, 4)) - profile.birthYear;
-  return evaluateInBody(scans, { ...profile, age });
+  const { macros } = await loadTargets(db, userId, now);
+  return evaluateInBody(scans, { ...profile, age, proteinGPerKg: macros.proteinGPerKg });
 }
 
 /** A scan dated after tomorrow is a misread date (a day of slack for the sheet's clock). */
@@ -126,7 +133,7 @@ export function inbodyRoutes(deps: AppDeps) {
       const scans = await scansOf(db, c.var.user.id);
       return c.json({
         scans,
-        advice: await adviceOf(db, c.var.user.id, scans),
+        advice: await adviceOf(db, c.var.user.id, scans, now()),
       } satisfies InBodyView);
     })
     .post(

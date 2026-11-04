@@ -26,7 +26,13 @@ it("has exactly one sourced card per rule id and fills params", () => {
     expect(c.sources.length).toBeGreaterThanOrEqual(1);
     // The body-analysis and focus cards cite each table they use (addendum §9 overrides the 1–2 rule).
     // body.gain_cause cites one source per input it checks (six in §9).
-    const most = c.ruleId === "body.gain_cause" ? 6 : /^(body|focus)\./.test(c.ruleId) ? 4 : 2;
+    // protein.target's three levels each have their own source, plus the owner's call on 2.0.
+    const most =
+      c.ruleId === "body.gain_cause"
+        ? 6
+        : /^(body|focus)\./.test(c.ruleId) || c.ruleId === "protein.target"
+          ? 4
+          : 2;
     expect(c.sources.length).toBeLessThanOrEqual(most);
   }
   expect(
@@ -169,6 +175,7 @@ it("renders the Part 2 params in Vietnamese", () => {
   const gainHeld = explain({ ruleId: "checkin.weekly_adjust", params: { gainHeld: 3220 } });
   expect(gainHeld.bodyVi).toContain("không hạ calo và giữ 3.220 kcal");
   expect(gainHeld.bodyEn).toContain("won't lower your calories and keeps 3,220 kcal");
+  expect(gainHeld.bodyVi).toContain("Mục tiêu là tăng cân");
   expect(gainHeld.bodyVi).not.toContain("giới hạn an toàn");
   expect(gainHeld.bodyVi).not.toContain("chưa tới 50 kcal");
   // Without a direction (the API drops one the average contradicts), the weigh-ins and the
@@ -280,7 +287,7 @@ it("cites a resolvable DOI or a Forge heuristic on every Part 2 card and never s
     expect(card, ruleId).toBeDefined();
     const { sources, titleVi, bodyVi } = card!;
     expect(sources.length).toBeGreaterThanOrEqual(1);
-    expect(sources.length).toBeLessThanOrEqual(2);
+    expect(sources.length).toBeLessThanOrEqual(ruleId === "protein.target" ? 4 : 2);
     for (const s of sources)
       expect(s.strength === "heuristic" || /^10\.\d{4,9}\//.test(s.doi ?? ""), ruleId).toBe(true);
     expect(titleVi).not.toMatch(/Tuần này/);

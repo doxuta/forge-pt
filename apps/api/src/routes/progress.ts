@@ -28,6 +28,7 @@ import {
   type FoodDay,
   foodTotals,
   formatNumberVi,
+  gainRateCap,
   type HabitStatus,
   latestWaist,
   localDate,
@@ -228,21 +229,34 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
       .where(eq(waistLogs.userId, userId))
       .orderBy(asc(waistLogs.day)),
     db
-      .select({ goal: energyTargets.goal, effectiveFrom: energyTargets.effectiveFrom })
+      .select({
+        goal: energyTargets.goal,
+        ratePctPerWeek: energyTargets.ratePctPerWeek,
+        effectiveFrom: energyTargets.effectiveFrom,
+      })
       .from(energyTargets)
       .where(and(eq(energyTargets.userId, userId), isNull(energyTargets.undoneAt)))
       .orderBy(asc(energyTargets.id)),
   ]);
   if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
   const from = addDays(localDate(at), -(WINDOW_DAYS - 1));
-  // The last real goal switch: a body edit or a confirmed jump is filed as a goal change too, but
-  // keeps the goal. The verdict reads only what came after it, so a cut is never judged as a bulk.
+  // The last real switch of goal or rate: a body edit or a confirmed jump is filed as a goal change
+  // too, but keeps both. The verdict reads only what came after it, so a cut is never judged as a
+  // bulk, nor weeks at 0.25 %/week by a 0.5 % chosen today.
   const switchedOn =
-    goals.findLast((g, i) => i > 0 && g.goal !== goals[i - 1]?.goal)?.effectiveFrom ?? null;
+    goals.findLast((g, i) => {
+      const before = goals[i - 1];
+      return !!before && (g.goal !== before.goal || g.ratePctPerWeek !== before.ratePctPerWeek);
+    })?.effectiveFrom ?? null;
 
   // The trend runs over every weigh-in so the window's first point is already settled.
   const series = weightTrend(weighs);
   const rate = trendRate(series);
+  // The rate the check-in applies, the level's cap included: never advice to lower a capped rate.
+  const appliedRate =
+    profile.goal === "gain"
+      ? Math.min(profile.ratePctPerWeek, gainRateCap(profile.level))
+      : profile.ratePctPerWeek;
   const lastTrend = series.at(-1);
   // A maintenance clamped at its edge (recheck) is not trusted for a forecast.
   const projection =
@@ -384,7 +398,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
     weekCheck: check,
     verdict: bodyVerdict({
       goal: profile.goal,
-      ratePctPerWeek: profile.ratePctPerWeek,
+      ratePctPerWeek: appliedRate,
       weightKg,
       heightCm: profile.heightCm,
       today: targets.day,
@@ -396,7 +410,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
     analysis: await analysis,
     level: profile.level,
     goal: profile.goal,
-    ratePctPerWeek: profile.ratePctPerWeek,
+    ratePctPerWeek: appliedRate,
     reasons,
   };
   return view;

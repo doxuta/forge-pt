@@ -1,5 +1,13 @@
 import { huberSlope, type TargetsView } from "./checkin.ts";
-import { CHECKIN, E1RM_GAIN_PCT_4W, ENERGY, FOCUS, GIRTH, VOLUME_BAND } from "./constants.ts";
+import {
+  CHECKIN,
+  E1RM_GAIN_PCT_4W,
+  ENERGY,
+  FOCUS,
+  GIRTH,
+  MACROS,
+  VOLUME_BAND,
+} from "./constants.ts";
 import {
   type Goal,
   type Level,
@@ -9,7 +17,7 @@ import {
   type Muscle,
   type Reason,
 } from "./domain.ts";
-import { balanceKcal, type Sex } from "./energy.ts";
+import { balanceKcal, gainRateCap, type Sex } from "./energy.ts";
 import { SHORT_SLEEP_MINUTES } from "./fatigue.ts";
 import {
   boneCm,
@@ -45,7 +53,7 @@ import {
   type SleepLog,
   stepsKcal,
 } from "./progress.ts";
-import { addDays, daysBetween } from "./time.ts";
+import { addDays, daysBetween, localMidnight, weekStartLocal } from "./time.ts";
 import { formatNumberVi } from "./units.ts";
 import { liftChange } from "./verdict.ts";
 import { accepted, type WeighIn } from "./weight.ts";
@@ -75,7 +83,10 @@ export interface BodyAnalysisInput {
   foodDays: readonly FoodDay[]; // the last 28 days: the gates read 14, the log check 28 (§5.7)
   sleep: readonly SleepLog[]; // the last 14 nights
   steps: { avg: number | null; prevAvg: number | null };
-  targets: Pick<TargetsView, "targetKcal" | "maintenanceKcal" | "status" | "weekChange" | "macros">;
+  targets: Pick<
+    TargetsView,
+    "targetKcal" | "maintenanceKcal" | "status" | "weekChange" | "rateSwitch" | "macros"
+  >;
   training: {
     programStart: string; // local day
     /** The last 4 complete Mon–Sun weeks, oldest first. */
@@ -104,7 +115,7 @@ export type BodyAction =
   | { kind: "measure"; sites: Site[] }
   | { kind: "rescan"; from: string } // a morning scan, on or after `from`
   | { kind: "chooseFocus"; muscles: Muscle[] }
-  | { kind: "setRate"; ratePctPerWeek: number } // confirmed by the user, never applied by itself
+  | { kind: "setRate"; ratePctPerWeek: number; kgPerWeek: number } // confirmed by the user, never applied by itself
   | { kind: "logFood" }
   | { kind: "logSleep" }
   | { kind: "weighIn" };
@@ -198,8 +209,8 @@ export interface BodyAnalysis {
   /** §5.8: shown, never recomputed; `rateAction` is the 0.5 %/week button when it applies. */
   targets: {
     kcal: number;
-    proteinMinG: number;
-    proteinAimG: number | null;
+    proteinMinG: number | null; // the 1.6 g/kg floor; null for a kidney target, a ceiling
+    proteinAimG: number | null; // the check-in's target; null likewise
     ratePctPerWeek: number;
     kgPerWeek: number | null;
     kgPerMonth: number | null;
@@ -278,7 +289,6 @@ export const ANALYSIS = {
   shiftKg: 0.5, // lean down and fat up this much at near balance: not undereating
   liftConfirmPct: 5,
   nearDays: 14, // a tape session or lift this close to a scan stands for it
-  proteinAimGPerKg: 2.0,
   bedHours: 8, // in bed for about 7 hours asleep (Lauderdale 2008)
   forbesFatKg: 10.4, // Forbes 2000: lean share of a gain = 10.4 / (10.4 + fat kg)
   smmPerFfm: 0.565,
@@ -1995,15 +2005,25 @@ export function sleepGate(sleep: readonly SleepLog[], today: string): boolean {
  * Weight on two scans at least ANALYSIS.energyDays apart against `rate` %/week of the latest
  * weight (§5.7 longWindow); poor when the change is under half of what was expected.
  */
+/** The rate the check-in applies: a gain goal stops at its level's cap (effectiveRate). */
+const appliedRate = (p: Pick<BodyAnalysisInput["profile"], "goal" | "level" | "ratePctPerWeek">) =>
+  p.goal === "gain" ? Math.min(p.ratePctPerWeek, gainRateCap(p.level)) : p.ratePctPerWeek;
+
+/** Weeks from `from` on are never judged by a rate raised after `from`. */
+const judgedRate = (rate: number, sw: TargetsView["rateSwitch"], from: string) =>
+  sw && sw.day > from ? Math.min(rate, sw.fromRatePct) : rate;
+
 export function scanLongWindow(
   scans: readonly InBodyScan[],
   ratePctPerWeek: number,
+  rateSwitch: TargetsView["rateSwitch"] = null,
 ): { days: number; weightKg: number; expectedKg: number; poor: boolean } | null {
   const [to, ...older] = newestFirst(scans);
   const from = older.find((s) => to && daysBetween(scanDay(s), scanDay(to)) >= ANALYSIS.energyDays);
   if (!to || !from) return null;
   const days = daysBetween(scanDay(from), scanDay(to));
-  const expected = (ratePctPerWeek / 100) * to.weightKg * (days / 7);
+  const rate = judgedRate(ratePctPerWeek, rateSwitch, scanDay(from));
+  const expected = (rate / 100) * to.weightKg * (days / 7);
   const change = to.weightKg - from.weightKg;
   return {
     days,
@@ -2240,8 +2260,13 @@ const CAUSE = {
 } as const;
 
 /** "Forge raised your target…" from this week's check-in (§5.7): never made up. */
-function targetMove(c: TargetsView["weekChange"]): Text {
-  if (!c || c.undone || c.toKcal === c.fromKcal)
+function targetMove(tg: Pick<TargetsView, "weekChange" | "rateSwitch">, today: string): Text {
+  const week = tg.weekChange;
+  const sw = tg.rateSwitch;
+  // A new rate moves the target by a goal_change row, which weekChange leaves out.
+  const weekOf = (day: string) => weekStartLocal(localMidnight(day));
+  const c = week && !week.undone ? week : sw && weekOf(sw.day) === weekOf(today) ? sw : null;
+  if (!c || c.toKcal === c.fromKcal)
     return lit("Forge giữ nguyên mục tiêu.", "Forge kept your target as it is.");
   return fill(
     c.toKcal > c.fromKcal
@@ -2268,12 +2293,12 @@ const nameList = (ms: readonly Muscle[]): Text => ({
  */
 export function gainBasis(x: {
   today: string;
-  profile: Pick<BodyAnalysisInput["profile"], "goal" | "ratePctPerWeek">;
+  profile: Pick<BodyAnalysisInput["profile"], "goal" | "level" | "ratePctPerWeek">;
   scans: readonly InBodyScan[];
   weighIns: readonly WeighIn[];
   foodDays: readonly FoodDay[];
   sleep: readonly SleepLog[];
-  targets: Pick<TargetsView, "weekChange"> & {
+  targets: Pick<TargetsView, "weekChange" | "rateSwitch"> & {
     macros: Pick<TargetsView["macros"], "proteinGPerKg">;
   };
   training: Pick<BodyAnalysisInput["training"], "programStart" | "weeks">;
@@ -2281,21 +2306,30 @@ export function gainBasis(x: {
   const { profile: p, today, targets: tg } = x;
   const scans = newestFirst(x.scans);
   const isGain = p.goal === "gain";
+  const rate = appliedRate(p);
+  const paceRate = judgedRate(rate, tg.rateSwitch, addDays(today, 1 - ANALYSIS.weighGate.days));
   const { state, slope } = trendState({
     weighIns: x.weighIns,
     today,
-    ratePctPerWeek: p.ratePctPerWeek,
+    ratePctPerWeek: paceRate,
     weekChange: tg.weekChange,
   });
-  const long = scanLongWindow(scans, p.ratePctPerWeek);
+  const long = scanLongWindow(scans, rate, tg.rateSwitch);
   const kg = accepted(x.weighIns).at(-1)?.kg ?? scans[0]?.weightKg ?? null;
   const logs = logState(x.foodDays, today);
-  const proteinLogs = fullFoodDays(x.foodDays, today).flatMap((d) =>
-    d.proteinG === null ? [] : [d.proteinG],
-  );
+  const proteinDays = fullFoodDays(x.foodDays, today).filter((d) => d.proteinG !== null);
+  const proteinLogs = proteinDays.map((d) => d.proteinG as number);
   const proteinG =
     logs.state !== "insufficient" && proteinLogs.length > 0 ? mean(proteinLogs) : null;
-  const gkg = proteinG !== null && kg !== null ? proteinG / kg : null;
+  // Against the days' own targets, as Tuần qua's ✓ reads them: from BMI 30 a target comes from the
+  // weight at BMI 25, so the real weight would mark down a day that met it.
+  const perKg = tg.macros.proteinGPerKg;
+  const targetG = proteinG === null ? 0 : mean(proteinDays.map((d) => d.targetProteinG));
+  const gkg = proteinG === null ? null : (proteinG * perKg) / targetG;
+  // A kidney target is a ceiling, not a level to reach: eating under it is never a shortfall.
+  const ceiling = perKg === MACROS.proteinGPerKg.kidney;
+  const proteinCheck = (met: boolean): Check =>
+    proteinG === null ? "unknown" : ceiling || met ? "ok" : "no";
   const nights = x.sleep.filter((n) => inDays(n.day, today, 0, 13));
   const sleepMean = sleepGate(x.sleep, today) ? mean(nights.map((n) => n.minutes)) : null;
   const trained = daysBetween(x.training.programStart, today) >= ANALYSIS.programDays;
@@ -2314,7 +2348,7 @@ export function gainBasis(x: {
         : state === "below" || state === "losing" || (state === "unknown" && long?.poor)
           ? "no"
           : "unknown",
-    protein: gkg === null ? "unknown" : gkg >= PROTEIN_OK * tg.macros.proteinGPerKg ? "ok" : "no",
+    protein: proteinCheck((proteinG ?? 0) >= PROTEIN_OK * targetG),
     sleep: sleepMean === null ? "unknown" : sleepMean >= SLEEP_OK_MINUTES ? "ok" : "no",
     sessions:
       sessionShare === null ? "unknown" : sessionShare >= ANALYSIS.sessionsShare ? "ok" : "no",
@@ -2330,12 +2364,19 @@ export function gainBasis(x: {
   return {
     state,
     slope,
+    rate,
+    paceRate,
     long,
     kg,
     logs,
     proteinLogs,
     proteinG,
+    targetG,
     gkg,
+    ceiling,
+    // §8 step 2: the ladder asks for the 1.6 g/kg floor. The target's extra covers what logs miss,
+    // so asking for it in logged grams as well would count that twice.
+    proteinFloor: proteinCheck((gkg ?? 0) >= MACROS.proteinGPerKg.base),
     nights,
     sleepMean,
     trained,
@@ -2352,7 +2393,7 @@ export function gainBasis(x: {
  * protein, sleep, effort or lifts, steps; act before watch, at most 2), each only once its data
  * passed its gate, and the checklist. Causes are written for a gain goal only; the other findings
  * returned are the "not enough weigh-ins" line, the logs-against-weight check and "all in place".
- * The weight, protein and steps causes need a weight; the training and sleep causes do not.
+ * The weight and steps causes need a weight; the protein, training and sleep causes do not.
  */
 export function gainOf(
   x: BodyAnalysisInput,
@@ -2364,12 +2405,16 @@ export function gainOf(
   const {
     state,
     slope,
+    rate,
+    paceRate,
     long,
     kg,
     logs,
     proteinLogs,
     proteinG,
+    targetG,
     gkg,
+    ceiling,
     nights,
     sleepMean,
     trained,
@@ -2417,7 +2462,7 @@ export function gainOf(
   const other: BodyFinding[] = [];
 
   if (isGain && kg !== null) {
-    const pace = (p.ratePctPerWeek / 100) * kg;
+    const pace = (paceRate / 100) * kg;
     const s = slope?.kgPerWeek ?? 0;
     const params: Record<string, Text> = {
       abs: num(Math.abs(s), 2),
@@ -2432,7 +2477,7 @@ export function gainOf(
       s: num(s, 2),
       cap: num(Math.max(pace, (ENERGY.gainRateMaxPct / 100) * kg), 2),
     };
-    const end = targetMove(tg.weekChange);
+    const end = targetMove(tg, today);
     if (state === "losing" || state === "below")
       ranked.push({
         rank: 1,
@@ -2487,7 +2532,7 @@ export function gainOf(
                 to: dateText(scanDay(to), withYear),
                 dir: long.weightKg >= 0 ? DIR.up : DIR.down,
                 abs: num(Math.abs(long.weightKg)),
-                rate: num(p.ratePctPerWeek, 2),
+                rate: num(judgedRate(rate, tg.rateSwitch, from), 2),
                 expected: num(long.expectedKg),
               },
             ),
@@ -2581,10 +2626,9 @@ export function gainOf(
           [],
         ),
       });
-    const proteinOk = PROTEIN_OK * tg.macros.proteinGPerKg;
-    if (kg !== null && gkg !== null && proteinG !== null && gkg < proteinOk) {
+    if (!ceiling && gkg !== null && proteinG !== null && proteinG < PROTEIN_OK * targetG) {
       const low = gkg < ANALYSIS.proteinLowGPerKg;
-      const aim = ANALYSIS.proteinAimGPerKg * kg;
+      const aim = tg.macros.proteinG;
       const c = low ? CAUSE.protein : CAUSE.protein_watch;
       ranked.push({
         rank: 3,
@@ -2596,11 +2640,11 @@ export function gainOf(
             n: num(proteinLogs.length, 0),
             g: num(proteinG, 0),
             gkg: num(gkg, 2),
-            floorGkg: num(tg.macros.proteinGPerKg),
-            floor: num(tg.macros.proteinG, 0),
+            floorGkg: mark(MACROS.proteinGPerKg.base),
+            floor: num((MACROS.proteinGPerKg.base / tg.macros.proteinGPerKg) * aim, 0),
             need: num(aim - proteinG, 0),
             aim: num(aim, 0),
-            aimGkg: num(ANALYSIS.proteinAimGPerKg),
+            aimGkg: mark(tg.macros.proteinGPerKg),
           }),
           foodRef,
         ),
@@ -2650,7 +2694,7 @@ export function gainOf(
     const { avg, prevAvg } = x.steps;
     if (kg !== null && state === "below" && avg !== null && prevAvg !== null) {
       const burnt = stepsKcal(avg - prevAvg, kg);
-      const surplus = balanceKcal(p.ratePctPerWeek, kg);
+      const surplus = balanceKcal(rate, kg);
       if (burnt >= ANALYSIS.stepsShare * surplus)
         ranked.push({
           rank: 6,
@@ -2819,11 +2863,17 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
 
   // §5.8: what to aim for, read from the check-in and the profile.
   const weighed = accepted(x.weighIns).at(-1)?.kg ?? latest?.weightKg ?? null;
-  const kgPerWeek = weighed === null ? null : (p.ratePctPerWeek / 100) * weighed;
-  const long = scanLongWindow(scans, p.ratePctPerWeek);
+  const rate = appliedRate(p);
+  const kgPerWeek = weighed === null ? null : (rate / 100) * weighed;
+  const long = scanLongWindow(scans, rate, x.targets.rateSwitch);
+  // §5.8's 15 % is a man's line, and an old scan says nothing about now: else the BMI of §5.8.
+  const scanNow =
+    male && latest !== null && daysBetween(scanDay(latest), today) <= FOCUS.scanMaxAgeDays
+      ? latest
+      : null;
   const leanNow =
-    latest !== null
-      ? latest.pbf <= FOCUS.tapeGatePbf
+    scanNow !== null
+      ? scanNow.pbf <= FOCUS.tapeGatePbf
       : weighed !== null && weighed / (p.heightCm / 100) ** 2 < ENERGY.leanBmi;
   const rateAction: BodyAction | null =
     p.goal === "gain" &&
@@ -2834,13 +2884,19 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
     ((gainPart.gain.trend === "unknown" && long?.poor === true) ||
       gainPart.gain.trend === "below" ||
       gainPart.gain.trend === "losing")
-      ? { kind: "setRate", ratePctPerWeek: ENERGY.gainRateMaxPct }
+      ? {
+          kind: "setRate",
+          ratePctPerWeek: ENERGY.gainRateMaxPct,
+          kgPerWeek: round((ENERGY.gainRateMaxPct / 100) * (weighed as number), 2),
+        }
       : null;
+  const { kidney, base } = MACROS.proteinGPerKg;
+  const { proteinG: aimG, proteinGPerKg: aimPerKg } = x.targets.macros;
   const targets: BodyAnalysis["targets"] = {
     kcal: x.targets.targetKcal,
-    proteinMinG: x.targets.macros.proteinG,
-    proteinAimG: weighed === null ? null : Math.round(ANALYSIS.proteinAimGPerKg * weighed),
-    ratePctPerWeek: p.ratePctPerWeek,
+    proteinMinG: aimPerKg === kidney ? null : Math.round((base / aimPerKg) * aimG),
+    proteinAimG: aimPerKg === kidney ? null : aimG,
+    ratePctPerWeek: rate,
     kgPerWeek: kgPerWeek === null ? null : round(kgPerWeek, 2),
     kgPerMonth: kgPerWeek === null ? null : round((kgPerWeek * 365.25) / 12 / 7, 2),
     sleepMinutes: SLEEP_OK_MINUTES,

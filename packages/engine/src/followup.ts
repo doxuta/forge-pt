@@ -6,14 +6,15 @@ import {
   gainBasis,
 } from "./analysis.ts";
 import { focusMatches, focusRank } from "./builder.ts";
-import { E1RM_GAIN_PCT_4W, FOCUS } from "./constants.ts";
+import type { TargetsView } from "./checkin.ts";
+import { E1RM_GAIN_PCT_4W, FOCUS, MACROS } from "./constants.ts";
 import { type Exercise, type Level, MUSCLE_EN, MUSCLE_VI, type Muscle } from "./domain.ts";
 import { estimateE1rm } from "./e1rm.ts";
 import { detectStall } from "./fatigue.ts";
 import { scanDay } from "./focus.ts";
 import { type GirthLog, readGirths, type Site } from "./girth.ts";
 import type { InBodyScan } from "./inbody.ts";
-import { type FoodDay, PROTEIN_OK, type SleepLog } from "./progress.ts";
+import type { FoodDay, SleepLog } from "./progress.ts";
 import { addDays, daysBetween } from "./time.ts";
 import { liftChange } from "./verdict.ts";
 import type { WeighIn } from "./weight.ts";
@@ -36,18 +37,22 @@ export type FocusVerdict = "working" | "inputs_missing" | "not_working" | "too_e
 
 /**
  * §8's weekly input check: the §5.7 checklist, plus effort (≥ 80 % of the focus muscle's logged
- * working sets at 3 reps or fewer left) and enough protein (PROTEIN_OK × the day's target, the ✓
- * of Tuần qua) on ≥ 5 of the last 7 days. Unknown while the logs cannot tell either way.
+ * working sets at 3 reps or fewer left) and enough protein (step 2's 1.6 g/kg, as a share of the
+ * day's target) on ≥ 5 of the last 7 days. A kidney target is a ceiling: no logged day falls short
+ * of it. Unknown while the logs cannot tell either way.
  */
 export function focusInputs(x: {
   checklist: GainReading["checklist"];
   focusRir: ReadonlyArray<number | null>; // the focus muscle's working sets, last 7 days
   week: readonly FoodDay[]; // the last 7 days
+  proteinGPerKg: number; // the target the days' grams were set by
 }): Record<FocusInput, Check> {
   const rir = x.focusRir.filter((r): r is number => r !== null);
   const hard = rir.filter((r) => r <= FOLLOW.effort.rir).length;
   const logged = x.week.filter((d) => d.proteinG !== null);
-  const met = logged.filter((d) => (d.proteinG as number) >= PROTEIN_OK * d.targetProteinG).length;
+  const { base, kidney } = MACROS.proteinGPerKg;
+  const share = x.proteinGPerKg === kidney ? 0 : base / x.proteinGPerKg;
+  const met = logged.filter((d) => (d.proteinG as number) >= share * d.targetProteinG).length;
   return {
     ...x.checklist,
     effort: rir.length === 0 ? "unknown" : hard >= FOLLOW.effort.share * rir.length ? "ok" : "no",
@@ -180,6 +185,7 @@ export interface FollowHistory {
   profile: Pick<BodyAnalysisInput["profile"], "goal" | "level" | "ratePctPerWeek" | "daysPerWeek">;
   programStart: string;
   proteinGPerKg: number; // this week's target per kg (MACROS)
+  rateSwitch?: TargetsView["rateSwitch"];
   scans: readonly InBodyScan[];
   weighIns: readonly WeighIn[];
   foodDays: readonly FoodDay[];
@@ -243,7 +249,11 @@ export function followFocus(
       weighIns: before(h.weighIns),
       foodDays: before(h.foodDays),
       sleep: before(h.sleep),
-      targets: { weekChange: null, macros: { proteinGPerKg: h.proteinGPerKg } },
+      targets: {
+        weekChange: null,
+        rateSwitch: h.rateSwitch,
+        macros: { proteinGPerKg: h.proteinGPerKg },
+      },
       training: { programStart: h.programStart, weeks },
     });
     bases.set(monday, b);
@@ -275,9 +285,10 @@ export function followFocus(
       );
     const inputsAt = (monday: string) =>
       focusInputs({
-        checklist: basisAt(monday).checklist,
+        checklist: { ...basisAt(monday).checklist, protein: basisAt(monday).proteinFloor },
         focusRir: (light(monday) ? within(monday, 7) : within(monday, 0)).map((t) => t.rir),
         week: h.foodDays.filter((d) => d.day < monday && d.day >= addDays(monday, -7)),
+        proteinGPerKg: h.proteinGPerKg,
       });
     const judge = (monday: string, steps: readonly string[]) =>
       judgeFocus({

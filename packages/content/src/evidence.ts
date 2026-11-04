@@ -1134,7 +1134,15 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "When lifting, extra protein helps muscle up to about 1.6 g per kg, and past that the added benefit is small; the 2.0 g on a gain covers what the log misses, not because more protein builds more muscle. " +
       "When eating well below maintenance, 2.4 g per kg keeps and builds muscle better than 1.2 g per kg. " +
       "2.4 g per kg is above the 2 g per kg long-term maximum Vietnam's National Institute of Nutrition advises, so Forge only uses it in that case.",
-    sources: [MORTON_2018, LONGLAND_2016],
+    sources: [
+      MORTON_2018,
+      LONGLAND_2016,
+      BURROWS_2019,
+      forge(
+        "chỉ tiêu đạm 2,0 g mỗi kg khi tăng cân, để bù phần nhật ký ăn ghi thiếu: quyết định của chủ dự án ngày 2026-11-04",
+        "a protein target of 2.0 g per kg on a gain, to cover what food logs miss: the owner's decision of 2026-11-04",
+      ),
+    ],
   },
   "macros.split": {
     titleVi: "Béo, tinh bột, chất xơ",
@@ -1269,7 +1277,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Từ thứ Hai, chỉ tiêu đổi từ {from} kcal thành {to} kcal. " +
       "Tính lại thì chỉ tiêu chỉ khác số cũ chưa tới 50 kcal, nên Forge giữ nguyên {kept} kcal. " +
       "Tính lại thì Forge muốn hạ chỉ tiêu xuống {wanted} kcal, nhưng giới hạn an toàn giữ chỉ tiêu cũ. " +
-      "Cân chưa tăng theo mục tiêu, nên Forge không hạ calo và giữ {gainHeld} kcal. " +
+      "Mục tiêu là tăng cân, nên Forge không hạ calo và giữ {gainHeld} kcal. " +
       "Cân của bạn {direction} khoảng {observedKg} kg mỗi tuần. " +
       "Qua {points} lần cân gần nhất, Forge tính lượng calo giữ cân của bạn là {maintenance} kcal.",
     detailVi:
@@ -1282,7 +1290,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "From Monday, your target changes from {from} kcal to {to} kcal. " +
       "Recalculated, the target differs from the old one by under 50 kcal, so Forge keeps it at {kept} kcal. " +
       "Recalculated, Forge wanted to lower your target to {wanted} kcal, but the safety limits keep the old one. " +
-      "Your weight isn't rising as your goal needs, so Forge won't lower your calories and keeps {gainHeld} kcal. " +
+      "Your goal is to gain, so Forge won't lower your calories and keeps {gainHeld} kcal. " +
       "Your weight went {direction} about {observedKg} kg a week. " +
       "From your last {points} weigh-ins, Forge puts your maintenance at {maintenance} kcal.",
     detailEn:
