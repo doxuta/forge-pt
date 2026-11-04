@@ -45,6 +45,7 @@ export default {
   "Không có số đo nào ngày này": "No measurement on that day",
   "Nhập giờ dạng 23:30": "Enter a time like 23:30",
   "Giấc ngủ phải dài từ 30 phút đến 18 tiếng": "Sleep must be between 30 minutes and 18 hours",
+  "Giờ dậy chưa tới. Kiểm tra lại giờ dậy.": "That wake-up time hasn't come yet. Check it again.",
   "Số bước phải từ 0 đến 100.000": "Steps must be 0–100,000",
   // The day sheet's labels (sheets.ts).
   "Chọn ốm, đi xa hoặc nghỉ vì việc khác": "Choose Sick, Away or Off for another reason",

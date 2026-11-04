@@ -1,5 +1,7 @@
 import { EQUIPMENT } from "@forge/content";
+import { sleepLogs } from "@forge/db";
 import type { PlannedSession, ProgressView, SportEntry, TodayTargets } from "@forge/engine";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import type { Stats } from "../src/routes/progress.ts";
 import { authed, setupApp } from "./utils.ts";
@@ -291,16 +293,23 @@ describe("POST /api/sleep", () => {
     expect((await x.json<TodayTargets>("/api/targets/today")).sleepMinutes).toBeNull();
   });
 
-  it("keeps this morning's within an hour of the clock, and just after midnight logs yesterday's", async () => {
+  it("keeps this morning's within an hour of the clock, and leaves a night already logged", async () => {
     const x = await onboard("2026-11-04");
     x.env.clock.now = at("2026-11-04", "06:30");
     expect(await (await post(x, "23:15", "06:45")).json()).toMatchObject({
       sleep: { day: "2026-11-04" },
     });
+    // Just after midnight with the day's night already logged: a wake time still to come is
+    // refused, and never replaces it.
     x.env.clock.now = at("2026-11-05", "00:20");
-    expect(await (await post(x, "23:00", "06:30")).json()).toMatchObject({
-      sleep: { day: "2026-11-04", minutes: 450 },
-    });
+    const typo = await post(x, "23:00", "09:00");
+    expect(typo.status).toBe(422);
+    expect(await typo.json()).toMatchObject({ message: "Giờ dậy chưa tới. Kiểm tra lại giờ dậy." });
+    const nights = await x.env.db
+      .select({ day: sleepLogs.day, wakeTime: sleepLogs.wakeTime })
+      .from(sleepLogs)
+      .where(eq(sleepLogs.userId, x.u.userId));
+    expect(nights).toEqual([{ day: "2026-11-04", wakeTime: "06:45" }]);
     // A nap already over still rewrites today's row, as the sheet says it will.
     x.env.clock.now = at("2026-11-05", "14:00");
     expect(await (await post(x, "13:00", "13:40")).json()).toMatchObject({

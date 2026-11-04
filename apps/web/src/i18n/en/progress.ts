@@ -151,6 +151,8 @@ export default {
     "Workouts: {done} done, {planned} planned: {mark}.",
   "Đã tập {done} buổi, kế hoạch {planned} buổi. Có {n} ngày khác thường nên không tính là thiếu.":
     "Workouts: {done} done, {planned} planned; {n} off day isn't counted as missed.|Workouts: {done} done, {planned} planned; {n} off days aren't counted as missed.",
+  "Đã tập {done} buổi, kế hoạch {planned} buổi: đủ cho những ngày giáo án đã chạy.":
+    "Workouts: {done} done, {planned} planned: enough for the days your plan has run.",
   "Đã tập {done} buổi. Giáo án mới bắt đầu nên chưa đủ ngày để chấm.":
     "Workouts done: {done}. Your plan has only just started, so there aren't enough days to judge.",
   "Chưa đủ ngày để chấm buổi tập. Nếu cân vẫn đứng yên, thứ Hai tới Forge sẽ xem lại calo.":

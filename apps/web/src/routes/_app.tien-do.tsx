@@ -1362,18 +1362,29 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
               ? t("Đã tập {done} buổi. Giáo án mới bắt đầu nên chưa đủ ngày để chấm.", {
                   done: sessions.done,
                 })
-              : sessions.mark === "low" ||
-                  (sessions.mark === "ok" &&
-                    (check.flaggedDays === 0 || sessions.done >= Math.max(1, sessions.planned - 1)))
-                ? t("Đã tập {done} buổi, kế hoạch {planned} buổi: {mark}.", {
-                    done: sessions.done,
-                    planned: sessions.planned,
-                    mark: word(sessions.mark),
-                  })
-                : t(
-                    "Đã tập {done} buổi, kế hoạch {planned} buổi. Có {n} ngày khác thường nên không tính là thiếu.",
-                    { done: sessions.done, planned: sessions.planned, n: check.flaggedDays },
+              : sessions.mark === "ok" &&
+                  sessions.newProgram &&
+                  sessions.done < Math.max(1, sessions.planned - 1)
+                ? t(
+                    "Đã tập {done} buổi, kế hoạch {planned} buổi: đủ cho những ngày giáo án đã chạy.",
+                    {
+                      done: sessions.done,
+                      planned: sessions.planned,
+                    },
                   )
+                : sessions.mark === "low" ||
+                    (sessions.mark === "ok" &&
+                      (check.flaggedDays === 0 ||
+                        sessions.done >= Math.max(1, sessions.planned - 1)))
+                  ? t("Đã tập {done} buổi, kế hoạch {planned} buổi: {mark}.", {
+                      done: sessions.done,
+                      planned: sessions.planned,
+                      mark: word(sessions.mark),
+                    })
+                  : t(
+                      "Đã tập {done} buổi, kế hoạch {planned} buổi. Có {n} ngày khác thường nên không tính là thiếu.",
+                      { done: sessions.done, planned: sessions.planned, n: check.flaggedDays },
+                    )
           }
         />
         <CheckRow

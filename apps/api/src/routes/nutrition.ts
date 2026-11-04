@@ -47,6 +47,7 @@ export const weighInBody = z.object({
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const timeMessage = "Nhập giờ dạng 23:30";
 const sleepMessage = "Giấc ngủ phải dài từ 30 phút đến 18 tiếng";
+const WAKE_NOT_YET_MESSAGE = "Giờ dậy chưa tới. Kiểm tra lại giờ dậy.";
 export const sleepBody = z
   .object({
     bedTime: z.string({ error: timeMessage }).regex(TIME, timeMessage),
@@ -250,17 +251,25 @@ export function nutritionRoutes(deps: AppDeps) {
         const body = await readBody(c, sleepBody);
         if (!body.ok) return body.response;
         const { bedTime, wakeTime } = body.data;
+        const at = now();
+        const day = sleepDay(wakeTime, at);
         const values = { bedTime, wakeTime, minutes: sleepMinutes(bedTime, wakeTime) };
-        const [sleep] = await db
-          .insert(sleepLogs)
-          .values({ userId: c.var.user.id, day: sleepDay(wakeTime, now()), ...values })
-          .onConflictDoUpdate({ target: [sleepLogs.userId, sleepLogs.day], set: values })
-          .returning({
-            day: sleepLogs.day,
-            bedTime: sleepLogs.bedTime,
-            wakeTime: sleepLogs.wakeTime,
-            minutes: sleepLogs.minutes,
-          });
+        const insert = db.insert(sleepLogs).values({ userId: c.var.user.id, day, ...values });
+        const shown = {
+          day: sleepLogs.day,
+          bedTime: sleepLogs.bedTime,
+          wakeTime: sleepLogs.wakeTime,
+          minutes: sleepLogs.minutes,
+        };
+        // Only this morning's is rewritten. The night before takes a wake time still to come only
+        // if it has none yet: more likely a typo, and it must not replace a night already logged.
+        const [sleep] =
+          day === localDate(at)
+            ? await insert
+                .onConflictDoUpdate({ target: [sleepLogs.userId, sleepLogs.day], set: values })
+                .returning(shown)
+            : await insert.onConflictDoNothing().returning(shown);
+        if (!sleep) return c.json({ error: "invalid", message: WAKE_NOT_YET_MESSAGE }, 422);
         return c.json({ sleep: sleep as SleepLog });
       })
       // The daily average over the last 7 days, from the Health app; logging again today rewrites it.

@@ -1213,6 +1213,12 @@ describe("Tuần qua's sessions row says why", () => {
     ).toBeInTheDocument();
     expect(within(week).queryByText(/tập ít buổi hơn/)).toBeNull();
     expect(within(week).queryByText(/Tuần qua bạn làm đủ cả/)).toBeNull();
+    cleanup();
+    // A first session in a new program's first days: enough, and it says for what.
+    const early = await row({ mark: "ok", done: 1, planned: 4, newProgram: true });
+    expect(
+      within(early).getByText("Đã tập 1 buổi, kế hoạch 4 buổi: đủ cho những ngày giáo án đã chạy."),
+    ).toBeInTheDocument();
   });
 
   it("reads a sick day's lowered target and a short week apart", async () => {
