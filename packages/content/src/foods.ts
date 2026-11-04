@@ -81,8 +81,12 @@ const INDEX = foods.map((food) => ({
 export const servingsIn = (food: Food, grams: number): number =>
   toQuantity(grams / food.grams) ?? FOOD_QTY.min;
 
-/** Store dishes whose labels hold every term, best first (see searchFoods). */
-function matches(rest: string): Food[] {
+/**
+ * Store dishes whose labels hold every term, best first (see searchFoods). A term in `whole` must
+ * be a whole word of the label, not only start one: a unit or filler word put back ("qua", "to",
+ * "da") must not find quay, tôm or đậu.
+ */
+function matches(rest: string, whole: ReadonlySet<string> = new Set()): Food[] {
   // Other numbers ("ức gà 2", "7g" for 7 giờ) are not part of a dish name.
   const terms = words(rest).filter((t) => !/^\d/.test(t));
   if (terms.length === 0) return [];
@@ -91,7 +95,8 @@ function matches(rest: string): Food[] {
   for (const { food, labels } of INDEX) {
     let rank = Number.POSITIVE_INFINITY;
     for (const label of labels) {
-      if (!terms.every((t) => label.words.some((w) => w.startsWith(t)))) continue;
+      if (!terms.every((t) => label.words.some((w) => (whole.has(t) ? w === t : w.startsWith(t)))))
+        continue;
       const r = !label.isName ? 3 : label.text === query ? 0 : label.text.startsWith(query) ? 1 : 2;
       rank = Math.min(rank, r);
     }
@@ -111,13 +116,21 @@ function matches(rest: string): Food[] {
  * every word in the name > alias; ties keep store order (most eaten first). `quantity` is the best
  * match's; with `grams`, another dish's is servingsIn(it, grams).
  */
-export function searchFoods(
-  q: string,
-  limit = 8,
-): { quantity: number; foods: Food[]; grams?: number } {
+export function searchFoods(q: string, limit = 8): Found {
+  return search(q, limit);
+}
+
+type Found = { quantity: number; foods: Food[]; grams?: number };
+
+/** searchFoods, with `whole` words that must be whole words of a label (see matches). */
+function search(q: string, limit = 8, whole: ReadonlySet<string> = new Set()): Found {
   const { quantity, rest, grams, unit } = splitQuantity(q);
-  const kept = unit ? matches(`${unit} ${rest}`) : [];
-  const found = (kept.length > 0 ? kept : matches(rest)).slice(0, limit);
+  // "1 cuốn bánh cuốn": the unit already in the name is not put back twice.
+  const kept =
+    unit && !rest.split(" ").includes(unit)
+      ? matches(`${unit} ${rest}`, new Set([...whole, unit]))
+      : [];
+  const found = (kept.length > 0 ? kept : matches(rest, whole)).slice(0, limit);
   const top = found[0];
   return grams && top
     ? { quantity: servingsIn(top, grams), foods: found, grams }
@@ -127,12 +140,37 @@ export function searchFoods(
 // Words around a meal that name no dish: when ("trưa nay", "lúc 12h30", "8g sáng"), who,
 // "ăn"/"uống".
 const FILLER =
-  /\b(?:sang|trua|chieu|toi|dem|nay|hom|bua|minh|em|anh|vua|roi|co|an|uong|luc \d{1,2}(?:h|g|:)?\d{0,2}|\d{1,2}h\d{0,2}|(?:[01]?\d|2[0-4])g)\b/g;
+  /\b(?:(?:luc )?\d{1,2} gio|sang|trua|chieu|toi|dem|nay|hom|bua|minh|em|anh|vua|roi|co|an|uong|luc \d{1,2}(?:h|g|:)?\d{0,2}|\d{1,2}h\d{0,2}|(?:[01]?\d|2[0-4])g)\b/g;
 // Filler that, once tones are gone, is also a dish word: giờ/giò, đã/đa, qua/quả. Dropped only when
 // the part matches nothing with it ("bánh giò", "bánh đa cua", but "hôm qua ăn phở").
 const TONELESS = /\b(?:gio|da|qua)\b/g;
+const TONELESS_WORDS: ReadonlySet<string> = new Set(["gio", "da", "qua"]);
 
 const stripped = (s: string, re: RegExp) => s.replace(re, " ").replace(/\s+/g, " ").trim();
+
+/**
+ * searchFoods on a part whose toneless filler words may be the dish: kept as whole words of a
+ * label while that matches, the fewest dropped first ("hôm qua ăn bún chả giò" drops qua, keeps
+ * giò).
+ */
+function toneless(part: string): Found {
+  const words = part.split(" ");
+  const at = words.flatMap((w, i) => (TONELESS_WORDS.has(w) ? [i] : []));
+  // Alone ("hôm qua" before "thêm …") they name nothing. ponytail: more than 3 such words in one
+  // part is not a meal; they all go.
+  if (at.length === 0 || at.length === words.length || at.length > 3)
+    return searchFoods(stripped(part, TONELESS));
+  const masks = Array.from({ length: 2 ** at.length }, (_, m) => m).sort(
+    (a, b) => bits(a) - bits(b),
+  );
+  for (const mask of masks) {
+    const drop = new Set(at.filter((_, j) => mask & (1 << j)));
+    const found = search(words.filter((_, i) => !drop.has(i)).join(" "), 8, TONELESS_WORDS);
+    if (found.foods.length > 0) return found;
+  }
+  return searchFoods(stripped(part, TONELESS));
+}
+const bits = (m: number) => m.toString(2).replace(/0/g, "").length;
 
 // "," splits parts but not a decimal comma ("1,5 chén cơm"). The separator is captured so a part
 // brought in by "thêm" can prefer an add-on dish.
@@ -148,10 +186,7 @@ export function guessFoods(text: string): FoodPick[] {
   const picks: FoodPick[] = [];
   const pieces = normalizeVi(text).split(PARTS);
   for (let i = 0; i < pieces.length; i += 2) {
-    const part = stripped(pieces[i] ?? "", FILLER);
-    let found = searchFoods(part);
-    if (found.foods.length === 0) found = searchFoods(stripped(part, TONELESS));
-    const { quantity, foods: hits, grams } = found;
+    const { quantity, foods: hits, grams } = toneless(stripped(pieces[i] ?? "", FILLER));
     const food = (pieces[i - 1] === " them " && hits.find((f) => f.category === "them")) || hits[0];
     if (food)
       picks.push({

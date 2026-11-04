@@ -295,8 +295,15 @@ describe("guessFoods", () => {
       ["1 trái bơ", ["qua-bo×1"]],
       ["2 gỏi cuốn", ["goi-cuon×2"]],
       ["1 gỏi cá", ["goi-ca-nam-o×1"]],
-      // Still filler when it is filler.
+      // Still filler when it is filler, and a word put back must be a whole word of the dish: "da"
+      // never finds đậu, "to" never tôm, "qua" never quay.
       ["hôm qua ăn phở bò", ["pho-bo×1"]],
+      ["đã ăn phở bò", ["pho-bo×1"]],
+      ["lúc 7 giờ ăn bánh giò", ["banh-gio×1"]],
+      ["hôm qua ăn bún chả giò", ["bun-cha-gio×1"]],
+      ["hôm qua ăn chả giò", ["cha-gio×1"]],
+      ["1 tô bún mắm", ["bun-mam×1"]],
+      ["1 quả chả giò", ["cha-gio×1"]],
       ["tối qua đã ăn 2 lon bia 330ml", ["bia-lon×2"]],
     ] as const)
       expect(ids(text), text).toEqual(want);
