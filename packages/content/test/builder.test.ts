@@ -407,6 +407,15 @@ it("eases a return after 30 days off", () => {
   expect(s.reasons.map((r) => r.ruleId)).toContain("break.return");
 });
 
+it("a break's eased lift files the load it came from, beside the card's numbers", () => {
+  const { input } = easyInput();
+  const bench = exOf(buildSession({ ...input, breakDays: 18 }), "barbell-bench-press");
+  expect(bench.reasons).toContainEqual({
+    ruleId: "break.return",
+    params: { days: 18, loadFactor: 0.9, from: 80 },
+  });
+});
+
 it("keeps RIR at 3 or more for a moderate-only lifter", () => {
   // Known loads, so nothing calibrates (calibration already targets RIR 3).
   const declaredLoads = new Map(EXERCISES.map((e) => [e.id, { loadKg: 20, reps: 8 }]));

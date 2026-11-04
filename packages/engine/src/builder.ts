@@ -325,10 +325,8 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         loadKg = eased;
         override = [
           ...(override ?? []),
-          // The load it eased from, so the next session can go straight back to it.
-          easeReason.ruleId === "break.return"
-            ? easeReason
-            : { ruleId: easeReason.ruleId, params: { from } },
+          // The load it eased from, so a later session can go straight back to it.
+          { ruleId: easeReason.ruleId, params: { ...easeReason.params, from } },
         ];
       }
     }

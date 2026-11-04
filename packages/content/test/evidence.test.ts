@@ -502,6 +502,6 @@ it("tells a return to the pre-ease load apart from an earned step", () => {
   );
   expect(restore.bodyEn).not.toMatch(/smallest step|nailed/);
   // Both eased-session cards promise the old load back, not a fresh increase.
-  for (const ruleId of ["illness.return", "readiness.easy"] as const)
+  for (const ruleId of ["illness.return", "readiness.easy", "break.return"] as const)
     expect(explain({ ruleId }).bodyVi).toContain("quay lại mức tạ cũ");
 });

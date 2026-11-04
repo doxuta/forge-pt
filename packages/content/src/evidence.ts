@@ -480,13 +480,13 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Quay lại mức tạ cũ",
     bodyVi:
       "Buổi này quay lại mức tạ bạn đã tập trước buổi nhẹ. " +
-      "Buổi trước nhẹ hơn có chủ đích (sau ngày ốm hoặc khi bạn chọn tập nhẹ hơn), và ít nhất một nửa số hiệp bạn vẫn làm đủ số lần thấp nhất. " +
+      "Buổi trước nhẹ hơn có chủ đích (sau ngày ốm, trong thời gian quay lại sau kỳ nghỉ, hoặc khi bạn chọn tập nhẹ hơn), và ít nhất một nửa số hiệp bạn vẫn làm đủ số lần thấp nhất. " +
       "Mức tạ trở lại từ {from} kg lên {to} kg như trước buổi nhẹ. " +
       "Đây là mức bạn đã quen, chưa phải tăng tạ mới; Forge tăng tạ tiếp khi bạn làm tới số lần cao nhất.",
     titleEn: "Back to your usual weight",
     bodyEn:
       "This session goes back to the weight you used before the lighter one. " +
-      "The last session was lighter on purpose (after a sick day or when you chose a lighter workout), and at least half the sets still reached the bottom of the rep range. " +
+      "The last session was lighter on purpose (after a sick day, while coming back from a break, or when you chose a lighter workout), and at least half the sets still reached the bottom of the rep range. " +
       "The weight goes from {from} kg back to {to} kg, as before the lighter session. " +
       "This is a weight you already know, not a new step; Forge adds weight again once you reach the top of the range.",
     sources: [
@@ -720,7 +720,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Nghỉ từ 14 ngày: giảm tạ 10% và dừng mỗi hiệp sớm hơn 1 lần trong 1 tuần. " +
       "Nghỉ từ 28 ngày: giảm tạ 20%, bớt 30% số hiệp và dừng sớm hơn 1 lần trong 2 tuần. " +
       "Nghỉ từ 90 ngày: bắt đầu lại như người mới, với hiệp thử tạ. " +
-      "Các bài còn mức tạ cũ được tập ở khoảng {loadFactor} mức đó.",
+      "Các bài còn mức tạ cũ được tập ở khoảng {loadFactor} mức đó. " +
+      "Hết thời gian này, Forge quay lại mức tạ cũ nếu bạn tập đủ số lần.",
     titleEn: "Coming back after a break",
     bodyEn:
       "You're back after time off, so the first workouts are lighter to help your body get back into it. " +
@@ -729,7 +730,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Off 14 days or more: weight down 10%, and stop each set 1 rep earlier for 1 week. " +
       "Off 28 days or more: weight down 20%, 30% fewer sets, and stop 1 rep earlier for 2 weeks. " +
       "Off 90 days or more: start over like a beginner, with test sets. " +
-      "Lifts with a previous weight start at about {loadFactor} of it.",
+      "Lifts with a previous weight start at about {loadFactor} of it. " +
+      "After that, Forge goes back to your usual weight if you hit your reps.",
     sources: [
       BOSQUET,
       forge(

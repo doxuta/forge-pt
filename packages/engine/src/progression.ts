@@ -15,7 +15,7 @@ export interface LastPerformance {
   missStreak: number;
   /** Used by the session builder only; ignored here. */
   afterBreak: boolean;
-  /** The load before an eased session (after a sick day, or "Tập nhẹ hơn"); null when not eased. */
+  /** The load before an eased session (a sick day, "Tập nhẹ hơn", a break's ramp); null when not eased. */
   easedFrom?: number | null;
 }
 
@@ -123,9 +123,9 @@ export function nextPrescription(
   }
   if (pain >= PAIN_HOLD) return hold({ ruleId: "pain.light", params: { pain } });
 
-  // The session after a sick day or a "Tập nhẹ hơn" one was eased on purpose: done within the
-  // range, the next one goes straight back to the load from before, instead of rebuilding a step
-  // at a time. That is a return to a known load, not an earned step, so it has its own reason.
+  // The session after a sick day, a "Tập nhẹ hơn" one or a break's ramp was eased on purpose: done
+  // within the range, the next one goes straight back to the load from before, instead of rebuilding
+  // a step at a time. That is a return to a known load, not an earned step, so it has its own reason.
   if (last.easedFrom != null && loadKg !== null && last.easedFrom > loadKg) {
     const working = last.sets.filter((s) => !s.isWarmup);
     const short = working.filter((s) => s.reps < repRange[0]).length * 2 > working.length;

@@ -32,6 +32,7 @@ import {
   painFlagsMuscles,
   type Readiness,
   type Reason,
+  type RuleId,
   readinessToday,
   type SetLog,
   SHORT_SLEEP_MINUTES,
@@ -230,10 +231,8 @@ export async function loadEngineInputs(
 
   // Return from a break: active while now < return date + ramp weeks.
   const gap = lastBreak(done, now);
-  const activeBreak =
-    gap && now.getTime() < gap.returnAt.getTime() + breakAdjustment(gap.days).weeks * WEEK_MS
-      ? gap
-      : null;
+  const rampEnd = gap && gap.returnAt.getTime() + breakAdjustment(gap.days).weeks * WEEK_MS;
+  const activeBreak = gap && rampEnd !== null && now.getTime() < rampEnd ? gap : null;
 
   // The first session after a day marked ill is eased (a longer break's ramp wins over it).
   const lastSick = sickRows[0]?.day ?? null;
@@ -289,15 +288,15 @@ export async function loadEngineInputs(
       held.set(pe.itemKey, swap?.exerciseId ?? pe.exerciseId);
     }
 
-  // The load an exercise was eased from in a session after a sick day or in a "Tập nhẹ hơn"
-  // session (illness.return or readiness.easy carries it).
-  const easedFromIn = (s: Session, exerciseId: string): number | null => {
+  // The load an exercise was eased from in a session, as the given reasons carry it.
+  const easedFromIn = (s: Session, exerciseId: string, rules: RuleId[]): number | null => {
     const from = s.plan.exercises
       .find((e) => e.exerciseId === exerciseId)
-      ?.reasons.find((r) => r.ruleId === "illness.return" || r.ruleId === "readiness.easy")
-      ?.params?.from;
+      ?.reasons.find((r) => rules.includes(r.ruleId))?.params?.from;
     return typeof from === "number" ? from : null;
   };
+  const inRamp = (s: Session) =>
+    gap !== null && rampEnd !== null && s.startedAt >= gap.returnAt && +s.startedAt < rampEnd;
   // Last performance per exercise, from the latest done non-deload session that logged it.
   const lastPerformance = new Map<string, LastPerformance>();
   const sessionsByExercise = new Map<string, Session[]>(); // newest first, deload sessions included
@@ -337,7 +336,17 @@ export async function loadEngineInputs(
       calibration: p.calibration,
       missStreak,
       afterBreak: activeBreak !== null && src.startedAt >= activeBreak.returnAt,
-      easedFrom: easedFromIn(src, id),
+      // A sick day or "Tập nhẹ hơn" eases one session. A break eases its whole ramp, so its load
+      // comes back on the first session after the ramp, the one whose latest lift is still a ramp
+      // one (later on, a load under it is a stall or pain cut, which must stand).
+      easedFrom:
+        easedFromIn(src, id, ["illness.return", "readiness.easy"]) ??
+        (activeBreak === null && inRamp(src)
+          ? (list
+              .filter(inRamp)
+              .map((s) => easedFromIn(s, id, ["break.return"]))
+              .find((from) => from !== null) ?? null)
+          : null),
     });
   }
 
