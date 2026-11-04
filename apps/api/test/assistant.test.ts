@@ -442,6 +442,14 @@ describe("POST /api/assistant", () => {
     expect(system).toMatch(/Vòng eo chia chiều cao: 0,5 /);
     // And what the next session holds, for "buổi tập hôm nay có gì?".
     expect(system).toMatch(/Buổi tập tới: .+, khoảng \d+ phút: .+ \d hiệp × \d+–\d+ lần/);
+    // Train or rest today: the same verdict Hôm nay shows (from /api/stats), never its own.
+    const { habit } = (await (await u.get("/api/stats")).json()) as {
+      habit: { expectedToday: boolean; trainedToday: boolean };
+    };
+    expect(system).toContain(
+      habit.expectedToday ? "Hôm nay: nên tập để giữ nhịp tuần" : "Hôm nay: nghỉ cũng được",
+    );
+    expect(system).toContain("trả lời đúng theo dòng “Hôm nay:” trong Dữ liệu");
     expect(env.clock.now.toISOString()).toBe("2026-10-28T00:00:00.000Z");
   });
 });

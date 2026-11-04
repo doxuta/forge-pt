@@ -272,10 +272,22 @@ export async function contextOf(
       );
     }
   }
-  if (stats)
+  if (stats) {
     out.push(
       `Buổi tập tuần này: ${stats.thisWeekDone} buổi, cần ${stats.weekTarget} buổi để giữ chuỗi; chuỗi ${stats.streakWeeks} tuần liền.`,
     );
+    // Hôm nay's own verdict on today (habitStatus): the AI repeats it, never re-derives it from
+    // the sessions left, which once told the owner to train on a day Hôm nay called a rest day.
+    const h = stats.habit;
+    if (h)
+      out.push(
+        h.trainedToday
+          ? "Hôm nay: đã tập xong."
+          : h.expectedToday
+            ? "Hôm nay: nên tập để giữ nhịp tuần (màn Hôm nay ghi “Tập hôm nay”)."
+            : "Hôm nay: nghỉ cũng được, các ngày còn lại vẫn đủ để giữ nhịp tuần (màn Hôm nay ghi “hôm nay nghỉ cũng được”).",
+      );
+  }
   if (progress) {
     const c = progress.weekCheck;
     const parts = [
@@ -365,6 +377,7 @@ const RULES = [
   "- Chỉ dùng con số người dùng đã nói. Không tự đặt ra số. Thiếu số cần thiết hoặc câu không rõ (ví dụ “40 ký” mà không nói là cân nặng hay tạ của bài nào) thì hỏi lại một câu ngắn trong reply và không tạo action đó.",
   "- Câu hỏi: trả lời thẳng vào điều được hỏi ngay câu đầu, rồi một lý do ngắn. Số về người dùng (hồ sơ, cân nặng, BMI, chỉ tiêu, đã ăn, buổi tập, sức nâng) chỉ lấy từ phần Dữ liệu bên dưới, đọc đúng số. Kiến thức chung về tập, ăn, ngủ, cân nặng thì nói theo khuyến nghị phổ biến (Bộ Y tế, WHO, các hiệp hội dinh dưỡng thể thao) và áp vào số của chính người dùng, theo mục tiêu trong Hồ sơ. Không bịa số. Câu hỏi thì actions rỗng.",
   "- Hỏi cân nặng bao nhiêu là đẹp hay hợp lý: nêu khoảng cân nặng bình thường theo chiều cao có trong Dữ liệu, nói người dùng đang ở đâu so với khoảng đó, rồi gợi ý hướng đi theo mục tiêu (ví dụ tăng chậm và tập đủ để phần lên chủ yếu là cơ). Mỗi chỉ số so với khoảng khỏe của chính nó: số còn trong khoảng thì không gọi là vấn đề, kể cả khi nó tăng.",
+  "- Hỏi hôm nay có nên tập hay được nghỉ: trả lời đúng theo dòng “Hôm nay:” trong Dữ liệu, như màn Hôm nay. Không tự suy ra từ số buổi còn thiếu; nếu nghỉ cũng được thì có thể nói thêm buổi tới là gì.",
   "- Thiếu một số liệu cần cho đúng câu hỏi đó thì nói rõ thiếu gì và cách thêm (đo vòng eo: nhắn “vòng eo 78” hoặc vào Tiến độ). Không nhắc ghi những thứ không liên quan đến câu hỏi, không tự mời ghi món ăn, giấc ngủ hay nhắc buổi tập khi người dùng không hỏi.",
   "- Có action thì reply chỉ nói sẽ ghi gì và nhắc bấm Áp dụng, ví dụ “Cân nặng 55,4 kg, bấm Áp dụng để lưu.”. Không bao giờ nói “đã ghi”, “đã ghi nhận” hay “đã lưu”: chưa có gì được lưu.",
   "- Không khuyên về bệnh hay thuốc; dấu hiệu bất thường về sức khoẻ thì khuyên gặp bác sĩ. Viết số kiểu Việt Nam (55,4 kg).",
