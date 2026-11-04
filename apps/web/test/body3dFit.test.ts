@@ -1,9 +1,10 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { Mesh, Object3D } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { beforeAll, describe, expect, it } from "vitest";
-import { fitMeshOf, setFitted } from "../src/components/inbody/body3dAsset.ts";
+import { fitMeshOf, partIdsOf, setFitted } from "../src/components/inbody/body3dAsset.ts";
 import {
   type Body3DManifest,
   type BodyNumbers,
@@ -25,6 +26,19 @@ import {
   TAPE_SITES,
   type TapeSite,
 } from "../src/components/inbody/body3dFit.ts";
+import {
+  BONE_COUNT,
+  createPoseRig,
+  type PoseName,
+  type PoseRig,
+  poseBody,
+  poseBones,
+  posedPoint,
+  poseJoints,
+  poseLayer,
+  poseTarget,
+  turnPose,
+} from "../src/components/inbody/body3dPose.ts";
 
 /**
  * The fit on the shipped asset (public/body3d, built by tools/body3d): load it as the app does
@@ -1246,4 +1260,272 @@ describe("missing numbers", () => {
   it("weights only the four limb channels, in the attribute's order", () => {
     expect(LIMBS).toEqual(["leftArm", "rightArm", "leftLeg", "rightLeg"]);
   });
+});
+
+describe("the poses", () => {
+  // The fit as it stood before poses existed, every array and tape reading: a pose changes none.
+  const FIT_DIGEST: Record<keyof typeof SETS, string> = {
+    owner: "ec5fedf1a8965d83f3b7339a7c1268506684225482cbd153b630d3407ab203ad",
+    slim: "42e36e9a7df41a6b10fcd645ed52fe40a717f8849264fc094027bc2a3191eff8",
+    big: "b35fdb0fcb1f9a864c5ef3f8af3e841fe1dda0178819944ef6f7c6b722250bfe",
+  };
+  const digest = (r: ReturnType<typeof fitBody>) => {
+    const h = createHash("sha256");
+    for (const layer of [r.muscle, r.skin as FitResult]) {
+      for (const m of layer.meshes)
+        for (const a of [m.position, m.normal, m.tangent])
+          if (a) h.update(Buffer.from(a.buffer, a.byteOffset, a.byteLength));
+      for (const k of SITE_KEYS) {
+        const ring = layer.sites[k].ring;
+        h.update(String(layer.sites[k].cm));
+        h.update(Buffer.from(ring.buffer, ring.byteOffset, ring.byteLength));
+      }
+    }
+    return h.digest("hex");
+  };
+  const NAMES = Object.keys(SETS) as Array<keyof typeof SETS>;
+  // Each side's bones, as body3dPose.ts numbers them.
+  const SIDE = (BONE_COUNT - 1) / 2;
+  const GH = (side: number) => 1 + side * SIDE + 1;
+  const ELBOW = (side: number) => 1 + side * SIDE + 3;
+  const WRIST = (side: number) => 1 + side * SIDE + 5;
+
+  let segments: Array<(v: number) => number>;
+  let pose: PoseRig;
+  beforeAll(async () => {
+    const meshes = await loadMeshes(manifest.files.muscle);
+    segments = meshes.map((m) => {
+      const part = m.geometry.getAttribute("_part");
+      return (v: number) => part.getY(v);
+    });
+    pose = createPoseRig(rig, manifest.parts, muscle, meshes.map(partIdsOf));
+  });
+  const posedOn = (name: keyof typeof SETS, which: PoseName) => {
+    const fit = fitBody(rig, fitters, SETS[name]);
+    const joints = poseJoints(pose, fit.muscle);
+    const target = poseTarget(which, joints, poseBody(fit.skin as FitResult));
+    const bones = poseBones(pose, joints, target);
+    const place = (b: number) => posedPoint(bones, b, joints[b] as V3);
+    return { fit, joints, target, bones, place };
+  };
+  const layerOf = (p: ReturnType<typeof posedOn>, mi: number) =>
+    poseLayer(
+      p.fit.muscle.meshes[mi].position,
+      pose.muscle[mi],
+      p.bones,
+      p.target.flex,
+      segments[mi],
+    );
+  const len = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+  it("leaves the fit byte for byte what it was, and a pose changes none of it", () => {
+    for (const name of NAMES) {
+      const fit = fitBody(rig, fitters, SETS[name]);
+      expect(digest(fit)).toBe(FIT_DIGEST[name]);
+      const joints = poseJoints(pose, fit.muscle);
+      const bones = poseBones(
+        pose,
+        joints,
+        poseTarget("biceps", joints, poseBody(fit.skin as FitResult)),
+      );
+      fit.muscle.meshes.forEach((m, mi) => {
+        poseLayer(m.position, pose.muscle[mi], bones, [1, 1], segments[mi]);
+      });
+      // The tape readings and every array stay the standing fit's after posing.
+      expect(digest(fit)).toBe(FIT_DIGEST[name]);
+    }
+  });
+
+  it("draws standing as the fit itself", () => {
+    for (const name of NAMES) {
+      const p = posedOn(name, "stand");
+      p.fit.muscle.meshes.forEach((m, mi) => {
+        expect(Buffer.from(layerOf(p, mi).buffer)).toEqual(
+          Buffer.from(m.position.buffer, m.position.byteOffset, m.position.byteLength),
+        );
+      });
+      expect(p.target.flex).toEqual([0, 0]);
+    }
+  });
+
+  it("gives every vertex weights that sum to one", () => {
+    for (const w of pose.muscle)
+      for (let v = 0; v < w.weights.length; v += 4) {
+        const sum =
+          (w.weights[v] as number) +
+          (w.weights[v + 1] as number) +
+          (w.weights[v + 2] as number) +
+          (w.weights[v + 3] as number);
+        if (sum !== 255) throw new Error(`weights of vertex ${v / 4} sum to ${sum}`);
+      }
+  });
+
+  it("keeps each arm bone's length in every pose, on every body", () => {
+    for (const name of NAMES)
+      for (const which of ["biceps", "lats"] as const) {
+        const p = posedOn(name, which);
+        for (const side of [0, 1]) {
+          const j = p.joints;
+          expect(len(p.place(GH(side)), p.place(ELBOW(side)))).toBeCloseTo(
+            len(j[GH(side)] as V3, j[ELBOW(side)] as V3),
+            5,
+          );
+          expect(len(p.place(ELBOW(side)), p.place(WRIST(side)))).toBeCloseTo(
+            len(j[ELBOW(side)] as V3, j[WRIST(side)] as V3),
+            5,
+          );
+        }
+      }
+  });
+
+  it("raises the arms for the double biceps: elbows out at shoulder height, fists up beside the head", () => {
+    for (const name of NAMES) {
+      const p = posedOn(name, "biceps");
+      const k = p.fit.muscle.scale;
+      for (const side of [0, 1]) {
+        const sg = side === 0 ? 1 : -1;
+        const [sh, el, wr] = [p.place(GH(side)), p.place(ELBOW(side)), p.place(WRIST(side))];
+        expect(Math.abs(el[1] - sh[1])).toBeLessThan(0.05 * k);
+        expect(sg * (el[0] - sh[0])).toBeGreaterThan(0.25 * k);
+        expect(wr[1] - el[1]).toBeGreaterThan(0.2 * k);
+        expect(sg * wr[0]).toBeGreaterThan(0.25 * k); // clear of the head
+      }
+      expect(p.target.flex[0]).toBe(1);
+    }
+  });
+
+  it("puts the hands at the waist's side for the lat spread, elbows out and forward", () => {
+    for (const name of NAMES) {
+      const p = posedOn(name, "lats");
+      const { waist } = poseBody(p.fit.skin as FitResult);
+      for (const side of [0, 1]) {
+        const sg = side === 0 ? 1 : -1;
+        const [sh, el, wr] = [p.place(GH(side)), p.place(ELBOW(side)), p.place(WRIST(side))];
+        expect(Math.abs(wr[1] - waist.y)).toBeLessThan(0.03);
+        expect(sg * wr[0] - waist.halfWidth).toBeGreaterThan(0.03);
+        expect(sg * wr[0] - waist.halfWidth).toBeLessThan(0.08);
+        expect(sg * (el[0] - sh[0])).toBeGreaterThan(0.1);
+        expect(el[2]).toBeGreaterThan(sh[2]);
+      }
+      expect(p.target.flex[1]).toBe(1);
+    }
+  });
+
+  const cross2 = (o: [number, number], a: [number, number], b: [number, number]) =>
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  /** The hull of these points, counter-clockwise. */
+  const hullOf = (pts: Array<[number, number]>) => {
+    const s = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const half = (list: Array<[number, number]>) => {
+      const h: Array<[number, number]> = [];
+      for (const p of list) {
+        while (h.length >= 2 && cross2(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop();
+        h.push(p);
+      }
+      return h.slice(0, -1);
+    };
+    return [...half(s), ...half(s.reverse())];
+  };
+  const inHull = (hull: Array<[number, number]>, x: number, z: number) =>
+    hull.every((a, i) => cross2(a, hull[(i + 1) % hull.length], [x, z]) >= 0);
+
+  /** Forearm and hand points inside the trunk's sections (head and neck among them), every 2 cm. */
+  const pointsThrough = (p: ReturnType<typeof posedOn>) => {
+    const layers = muscle.map((_, mi) => layerOf(p, mi));
+    const slices = new Map<number, Array<[number, number]>>();
+    muscle.forEach((m, mi) => {
+      const q = layers[mi];
+      for (let v = 0; v < m.cls.length; v += 3) {
+        if (m.cls[v] !== 0) continue;
+        const y = Math.round((q[3 * v + 1] as number) / 0.02);
+        const list = slices.get(y) ?? [];
+        list.push([q[3 * v] as number, q[3 * v + 2] as number]);
+        slices.set(y, list);
+      }
+    });
+    const hulls = new Map([...slices].map(([y, pts]) => [y, pts.length > 2 ? hullOf(pts) : null]));
+    let through = 0;
+    muscle.forEach((m, mi) => {
+      const q = layers[mi];
+      const w = pose.muscle[mi];
+      for (let v = 0; v < m.cls.length; v += 3) {
+        if (m.cls[v] !== 1 && m.cls[v] !== 2) continue;
+        // Mostly on the forearm or past it (bone numbers within a side).
+        const bone = ((w.bones[4 * v] as number) - 1) % SIDE;
+        if (bone < 3 || (w.weights[4 * v] as number) < 200) continue;
+        const y = Math.round((q[3 * v + 1] as number) / 0.02);
+        const hull = hulls.get(y);
+        if (hull && inHull(hull, q[3 * v] as number, q[3 * v + 2] as number)) through++;
+      }
+    });
+    return through;
+  };
+
+  it("never puts a forearm or a hand through the trunk or the head", () => {
+    for (const name of NAMES)
+      for (const which of ["biceps", "lats"] as const)
+        expect([name, which, pointsThrough(posedOn(name, which))]).toEqual([name, which, 0]);
+  }, 120_000);
+
+  it("keeps them out on the way between poses too", () => {
+    const turns = [
+      ["stand", "biceps"],
+      ["biceps", "stand"],
+      ["stand", "lats"],
+      ["lats", "stand"],
+      ["biceps", "lats"],
+      ["lats", "biceps"],
+    ] as const;
+    for (const name of NAMES)
+      for (const [from, to] of turns) {
+        const p = posedOn(name, from);
+        const body = poseBody(p.fit.skin as FitResult);
+        const stand = poseTarget("stand", p.joints, body);
+        const via = from !== "stand" && to !== "stand";
+        for (const t of [0.2, 0.4, 0.6, 0.8]) {
+          const target = turnPose(
+            p.target,
+            poseTarget(to, p.joints, body),
+            stand,
+            via,
+            to === "stand",
+            t,
+          );
+          const between = { ...p, target, bones: poseBones(pose, p.joints, target) };
+          expect([name, from, to, t, pointsThrough(between)]).toEqual([name, from, to, t, 0]);
+        }
+      }
+  }, 240_000);
+
+  it("stretches no long edge past what a muscle can read as stretched", () => {
+    for (const name of NAMES)
+      for (const which of ["biceps", "lats"] as const) {
+        const p = posedOn(name, which);
+        let worst = 0;
+        muscle.forEach((m, mi) => {
+          const a = p.fit.muscle.meshes[mi].position;
+          const b = layerOf(p, mi);
+          const { index } = m;
+          for (let t = 0; t < index.length; t += 3)
+            for (let e = 0; e < 3; e++) {
+              const i = 3 * (index[t + e] as number);
+              const j = 3 * (index[t + ((e + 1) % 3)] as number);
+              const after = Math.hypot(
+                (b[i] as number) - (b[j] as number),
+                (b[i + 1] as number) - (b[j + 1] as number),
+                (b[i + 2] as number) - (b[j + 2] as number),
+              );
+              // A torn triangle is a long edge; a sculpt's tiny ones may stretch unseen.
+              if (after < 0.012) continue;
+              const before = Math.hypot(
+                (a[i] as number) - (a[j] as number),
+                (a[i + 1] as number) - (a[j + 1] as number),
+                (a[i + 2] as number) - (a[j + 2] as number),
+              );
+              worst = Math.max(worst, after / before);
+            }
+        });
+        expect(worst).toBeLessThan(4);
+      }
+  }, 120_000);
 });

@@ -38,6 +38,15 @@ export default {
   "Thả lỏng, to bằng lúc gồng": "Relaxed, sized as flexed",
   "Tay mô hình thả lỏng, to bằng số đo khi gồng":
     "The model's arm hangs relaxed, sized to your flexed tape",
+  // The pose control: a view of the same fitted body.
+  "Tư thế": "Pose",
+  Đứng: "Standing",
+  "Gồng tay": "Double biceps",
+  "Mở xô": "Lat spread",
+  "Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ để xem.":
+    "Drag to turn, pinch to zoom. Tap a muscle to see it.",
+  "Vòng đo chỉ hiện khi đứng.": "Tape rings show only when standing.",
+  "Vòng đo và lớp mỡ chỉ hiện khi đứng.": "Tape rings and the fat layer show only when standing.",
   // The row of the 10 tape sites under the figure (each name is the Số đo page's own).
   "Vòng đo": "Tape sites",
   // The credit; "CC BY 4.0" beside it links the licence.

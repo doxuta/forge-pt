@@ -134,6 +134,7 @@ const fakeScene = (ready: Promise<void> = Promise.resolve()) => ({
   update: vi.fn(),
   fit: vi.fn(),
   selectSite: vi.fn(),
+  setPose: vi.fn(),
   dispose: vi.fn(),
 });
 const inputOf = (call = 0) => scene.mount.mock.calls[call]?.[0] as SceneInput;
@@ -553,6 +554,48 @@ it("opens each tape's girth from a row of buttons, for a finger, VoiceOver or a 
   expect(within(row).getByRole("button", { name: "Cổ" })).toHaveClass("bg-fill-3", "text-text");
   act(() => within(row).getByRole("button", { name: "Cổ tay" }).click());
   expect(live.selectSite).toHaveBeenLastCalledWith(null);
+});
+
+it("offers three poses by keyboard, standing first, and keeps the tape sites to standing", async () => {
+  withWebGl();
+  const live = fakeScene();
+  scene.mount.mockReturnValue(live);
+  render(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden={false} />);
+  const poses = await screen.findByRole("group", { name: "Tư thế" });
+  const buttons = within(poses).getAllByRole("button");
+  expect(buttons.map((b) => b.textContent)).toEqual(["Đứng", "Gồng tay", "Mở xô"]);
+  for (const b of buttons) {
+    expect(b).toHaveClass("min-h-11");
+    // Real buttons: focus and Enter or Space come with them.
+    expect(b.tagName).toBe("BUTTON");
+  }
+  const pressed = () => buttons.map((b) => b.getAttribute("aria-pressed"));
+  expect(pressed()).toEqual(["true", "false", "false"]);
+  expect(screen.getByRole("group", { name: "Vòng đo" })).toBeInTheDocument();
+  expect(live.setPose).not.toHaveBeenCalled();
+
+  act(() => buttons[1]?.click());
+  expect(live.setPose).toHaveBeenLastCalledWith("biceps");
+  expect(pressed()).toEqual(["false", "true", "false"]);
+  // The chips and rings are the standing body's, and the page says so.
+  expect(screen.queryByRole("group", { name: "Vòng đo" })).toBeNull();
+  expect(screen.getByText(/Vòng đo chỉ hiện khi đứng/)).toBeInTheDocument();
+
+  act(() => buttons[2]?.click());
+  expect(live.setPose).toHaveBeenLastCalledWith("lats");
+  act(() => buttons[0]?.click());
+  expect(live.setPose).toHaveBeenLastCalledWith("stand");
+  expect(screen.getByRole("group", { name: "Vòng đo" })).toBeInTheDocument();
+  expect(screen.queryByText(/chỉ hiện khi đứng/)).toBeNull();
+});
+
+it("says the fat layer also waits for standing, in the fat view only", async () => {
+  withWebGl();
+  scene.mount.mockReturnValue(fakeScene());
+  render(<Body3D lean={LEAN} fat={FAT} mode="fat" hidden={false} />);
+  const poses = await screen.findByRole("group", { name: "Tư thế" });
+  act(() => within(poses).getByRole("button", { name: "Mở xô" }).click());
+  expect(screen.getByText(/Vòng đo và lớp mỡ chỉ hiện khi đứng/)).toBeInTheDocument();
 });
 
 it("falls back to the flat figure when the model cannot load", async () => {
@@ -1085,8 +1128,9 @@ async function shippedAssets(): Promise<BodyAssets> {
   const { readFileSync } = await import("node:fs");
   const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
   const { MeshoptDecoder } = await import("three/examples/jsm/libs/meshopt_decoder.module.js");
-  const { fitMeshOf } = await import("../src/components/inbody/body3dAsset.ts");
+  const { fitMeshOf, partIdsOf } = await import("../src/components/inbody/body3dAsset.ts");
   const { createFitter, fitBody } = await import("../src/components/inbody/body3dFit.ts");
+  const { createPoseRig } = await import("../src/components/inbody/body3dPose.ts");
   const manifest = JSON.parse(readFileSync(`${PUBLIC}body3d.json`, "utf8"));
   const meshes = async (file: string) => {
     const gltf = await new GLTFLoader()
@@ -1100,8 +1144,9 @@ async function shippedAssets(): Promise<BodyAssets> {
   };
   const muscle = await meshes(manifest.files.muscle);
   const skin = await meshes(manifest.files.skin);
+  const rest = muscle.map(fitMeshOf);
   const fitters = {
-    muscle: createFitter(manifest.rig, muscle.map(fitMeshOf)),
+    muscle: createFitter(manifest.rig, rest),
     skin: createFitter(manifest.rig, skin.map(fitMeshOf)),
   };
   return {
@@ -1110,6 +1155,7 @@ async function shippedAssets(): Promise<BodyAssets> {
     skin,
     parts: new Map(manifest.parts.map((p: Body3DPart) => [p.id, p])),
     fit: async (numbers) => fitBody(manifest.rig, fitters, numbers),
+    pose: async () => createPoseRig(manifest.rig, manifest.parts, rest, muscle.map(partIdsOf)),
   };
 }
 
@@ -1216,6 +1262,63 @@ it("fits the shipped model to the owner, shows it only then, and names its rings
     // Letting a site go clears the callout.
     page.live.selectSite(null);
     expect(picks.at(-1)).toBeNull();
+  } finally {
+    page.live.dispose();
+  }
+}, 120_000);
+
+it("poses the shipped model: taps name what is there now, the tapes stay as they were", async () => {
+  const picks: Array<Pick | null> = [];
+  const assets = shippedAssets();
+  const page = await openScene({ motion: false, assets, onPick: (p) => picks.push(p) });
+  try {
+    page.show(true);
+    page.live.fit(OWNER);
+    await page.live.ready;
+    page.run(32);
+    const loaded = await assets;
+    const fit = await loaded.fit(OWNER);
+    const k = 320 / FIGURE.view.height;
+    const at = (hM: number, xM: number) => ({
+      x: WIDTH / 2 + xM * k,
+      y: 160 - (hM - FIGURE.view.y) * k,
+    });
+    const tap = (hM: number, xM: number, t: number) => {
+      const { x, y } = at(hM, xM);
+      page.finger("pointerdown", x, t, { y });
+      page.finger("pointerup", x, t + 80, { y });
+    };
+    // Standing: the right wrist hangs here.
+    const hanging = fit.muscle.sites.wrist.origin;
+    tap(hanging[1], hanging[0], 1000);
+    expect(picks.at(-1)).not.toBeNull();
+
+    page.live.setPose("biceps");
+    await vi.waitFor(
+      () => {
+        page.run(32);
+        // In the pose (Reduce Motion here: at once), the hand has left and the raised arm is hit.
+        tap(hanging[1], hanging[0], 2000);
+        expect(picks.at(-1)).toBeNull();
+      },
+      { timeout: 30_000 },
+    );
+    tap(1.39, -0.33, 3000);
+    const arm = picks.at(-1);
+    expect(arm?.kind === "part" && arm.part.segment).toBe("rightArm");
+    // A pose moves nothing the numbers read: the meshes keep the fit, the sites stay out of reach.
+    loaded.muscle.forEach((m, i) => {
+      expect(m.geometry.getAttribute("position").array).toEqual(fit.muscle.meshes[i]?.position);
+    });
+    const count = picks.length;
+    page.live.selectSite("waist");
+    expect(picks.length).toBe(count);
+
+    // Standing again, the rings answer.
+    page.live.setPose("stand");
+    page.run(32);
+    page.live.selectSite("waist");
+    expect(picks.at(-1)).toMatchObject({ kind: "site", site: "waist" });
   } finally {
     page.live.dispose();
   }

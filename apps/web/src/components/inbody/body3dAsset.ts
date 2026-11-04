@@ -86,6 +86,14 @@ export function partIdOf(mesh: Mesh, vertex: number): number {
   return mesh.geometry.getAttribute("_part").getX(vertex);
 }
 
+/** Every vertex's part id, as the pose's rig reads them. */
+export function partIdsOf(mesh: Mesh): Uint16Array {
+  const part = mesh.geometry.getAttribute("_part");
+  const out = new Uint16Array(part.count);
+  for (let i = 0; i < part.count; i++) out[i] = part.getX(i);
+  return out;
+}
+
 // ------------------------------------------------------------------------------------------------
 // The meshes handed to the fit worker: what the scene packs, the worker unpacks.
 

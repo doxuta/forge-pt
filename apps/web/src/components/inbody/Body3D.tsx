@@ -1,6 +1,7 @@
 import { MUSCLE_VI, SITE_VI } from "@forge/content";
 import { INBODY_SEGMENTS, type InBodySegment } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
+import { Segmented, SegmentedButton } from "konsta/react";
 import {
   type CSSProperties,
   type Ref,
@@ -24,6 +25,7 @@ import {
   TAPE_SITES,
   type TapeSite,
 } from "./body3dFit.ts";
+import { POSES, type PoseName } from "./body3dPose.ts";
 import type { Body3DScene, Pick, SceneColours } from "./body3dScene.ts";
 
 /**
@@ -630,6 +632,12 @@ function Callout({
   );
 }
 
+const POSE_WORD: Record<PoseName, string> = {
+  stand: "Đứng",
+  biceps: "Gồng tay",
+  lats: "Mở xô",
+};
+
 /** How long the model may take to load and fit before the flat figure shows instead. */
 const READY_MS = 90_000;
 
@@ -679,6 +687,7 @@ export function Body3D({
   const [live, setLive] = useState<Body3DScene | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
   const [loaded, setLoaded] = useState(0); // the model's download so far, 0 to 1
+  const [pose, setPose] = useState<PoseName>("stand");
   const box = useRef<HTMLDivElement>(null);
   const labels = useRef<Partial<Record<InBodySegment, HTMLSpanElement | null>>>({});
   const numbers = useBodyNumbers(lean, fat, stage !== "flat");
@@ -827,27 +836,54 @@ export function Body3D({
       )}
       {stage === "3d" && (
         <>
+          <fieldset aria-label={t("Tư thế")} className="mt-3 min-w-0 border-0 p-0">
+            <Segmented strong>
+              {POSES.map((name) => (
+                <SegmentedButton
+                  key={name}
+                  type="button"
+                  className="min-h-11"
+                  active={pose === name}
+                  aria-pressed={pose === name}
+                  onClick={() => {
+                    setPose(name);
+                    live?.setPose(name);
+                  }}
+                >
+                  {t(POSE_WORD[name])}
+                </SegmentedButton>
+              ))}
+            </Segmented>
+          </fieldset>
           <p className="mt-2 text-center t-cap2 text-text-2">
-            {t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ hay một vòng đo để xem.")}
+            {pose === "stand"
+              ? t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ hay một vòng đo để xem.")
+              : `${t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ để xem.")} ${
+                  mode === "fat"
+                    ? t("Vòng đo và lớp mỡ chỉ hiện khi đứng.")
+                    : t("Vòng đo chỉ hiện khi đứng.")
+                }`}
           </p>
           {/* The 10 tapes as buttons: a ring is a thin target, and VoiceOver or a keyboard
               cannot reach one. Each opens the same callout as a tap on its ring. */}
-          <fieldset
-            aria-label={t("Vòng đo")}
-            className="mt-2 flex min-w-0 flex-wrap justify-center gap-1.5 border-0 p-0"
-          >
-            {TAPE_SITES.map((site: TapeSite) => (
-              <button
-                key={site}
-                type="button"
-                aria-pressed={pickedSite === site}
-                onClick={() => live?.selectSite(pickedSite === site ? null : site)}
-                className={`press-dim min-h-11 rounded-full px-3 t-cap ${pickedSite === site ? "bg-tint text-white" : "bg-fill-3 text-text"}`}
-              >
-                {t(SITE_VI[site])}
-              </button>
-            ))}
-          </fieldset>
+          {pose === "stand" && (
+            <fieldset
+              aria-label={t("Vòng đo")}
+              className="mt-2 flex min-w-0 flex-wrap justify-center gap-1.5 border-0 p-0"
+            >
+              {TAPE_SITES.map((site: TapeSite) => (
+                <button
+                  key={site}
+                  type="button"
+                  aria-pressed={pickedSite === site}
+                  onClick={() => live?.selectSite(pickedSite === site ? null : site)}
+                  className={`press-dim min-h-11 rounded-full px-3 t-cap ${pickedSite === site ? "bg-tint text-white" : "bg-fill-3 text-text"}`}
+                >
+                  {t(SITE_VI[site])}
+                </button>
+              ))}
+            </fieldset>
+          )}
           <p className="mt-1 flex flex-wrap items-center justify-center text-center t-cap2 text-text-2">
             <a
               className="press-dim flex min-h-11 items-center px-1 text-ink"

@@ -2,6 +2,8 @@ import { INBODY_SEGMENTS, type InBodySegment } from "@forge/engine";
 import {
   AlwaysStencilFunc,
   BackSide,
+  BufferAttribute,
+  BufferGeometry,
   CatmullRomCurve3,
   Color,
   DirectionalLight,
@@ -29,7 +31,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { Figure } from "./Body3D.tsx";
-import { fitMeshOf, pack, partIdOf, setFitted } from "./body3dAsset.ts";
+import { fitMeshOf, pack, partIdOf, partIdsOf, setFitted } from "./body3dAsset.ts";
 import {
   type Body3DManifest,
   type Body3DPart,
@@ -41,7 +43,23 @@ import {
   type SiteTarget,
   TAPE_SITES,
   type TapeSite,
+  type Vec3,
 } from "./body3dFit.ts";
+import {
+  BONE_COUNT,
+  createPoseRig,
+  FLEX_M,
+  type PoseName,
+  type PoseRig,
+  type PoseTarget,
+  type PoseWeights,
+  poseBody,
+  poseBones,
+  poseJoints,
+  poseLayer,
+  poseTarget,
+  turnPose,
+} from "./body3dPose.ts";
 
 /**
  * Body3D's anatomical body, loaded only when it shows, so three.js and the 6 MB model stay out of
@@ -107,6 +125,8 @@ export interface BodyAssets {
   parts: Map<number, Body3DPart>;
   /** Both layers fitted to these numbers, off the main thread where workers run. */
   fit: (numbers: BodyNumbers) => Promise<BodyFit>;
+  /** The poses' skin weights, worked out once, the first time a pose is chosen. */
+  pose: () => Promise<PoseRig>;
 }
 
 export interface SceneInput {
@@ -144,6 +164,8 @@ export interface Body3DScene {
    * nearest point to the viewer), or lets the pick go (null): the site buttons under the figure.
    */
   selectSite(site: TapeSite | null): void;
+  /** Turns the body to a pose, a view only: every tape and number stays the standing fit's. */
+  setPose(name: PoseName): void;
   dispose(): void;
 }
 
@@ -173,6 +195,13 @@ const LOST_AGAIN_MS = 60_000; // a second loss this soon: give up
 const BURIED_M = 0.06; // a bone this far behind the skin under the finger is not what was tapped
 const MAX_ZOOM = 6; // close enough for a hand or the face to fill the card
 const REF_HEIGHT_M = 1.72; // the flat figure's height: its anchors and framing scale from it
+const POSE_MS = 400; // the turn between standing and a pose
+const POSE_VIA_MS = 600; // from one pose to another, by way of standing
+/** Where labels go in a pose so an arm never crosses them, height (m): the arms leave the gutters' room elsewhere. */
+const POSE_LABEL_Y: Partial<Record<PoseName, Partial<Record<InBodySegment, number>>>> = {
+  biceps: { trunk: 0.77 },
+  lats: { leftArm: 0.78, rightArm: 0.78 },
+};
 
 // ------------------------------------------------------------------------------------------------
 // The model, loaded and prepared once per page: StrictMode's second mount and every return to the
@@ -282,12 +311,14 @@ export function loadBodyAssets(): Promise<BodyAssets> {
     // The fit deforms vertices beyond any bounds the loader computed; culling buys nothing on one
     // body that always fills the view.
     for (const m of [...muscle, ...skin]) m.frustumCulled = false;
+    const fit = fitterFor(manifest, muscle, skin);
     return {
       manifest,
       muscle,
       skin,
       parts: new Map(manifest.parts.map((p) => [p.id, p])),
-      fit: fitterFor(manifest, muscle, skin),
+      fit,
+      pose: fit.pose,
     };
   })();
   // A failed load (offline on a first visit) is tried again next time.
@@ -312,17 +343,25 @@ export function fitterFor(
   manifest: Body3DManifest,
   muscle: Mesh[],
   skin: Mesh[],
-): (numbers: BodyNumbers) => Promise<BodyFit> {
-  const { rig } = manifest;
+): ((numbers: BodyNumbers) => Promise<BodyFit>) & { pose: () => Promise<PoseRig> } {
+  const { rig, parts } = manifest;
   if (typeof Worker === "undefined") {
+    const restMuscle = muscle.map(fitMeshOf);
+    const ids = muscle.map(partIdsOf);
     const fitters = {
-      muscle: createFitter(rig, muscle.map(fitMeshOf)),
+      muscle: createFitter(rig, restMuscle),
       skin: createFitter(rig, skin.map(fitMeshOf)),
     };
-    return async (numbers) => fitBody(rig, fitters, numbers);
+    let rigged: Promise<PoseRig> | null = null;
+    return Object.assign(async (numbers: BodyNumbers) => fitBody(rig, fitters, numbers), {
+      pose: () => {
+        rigged ??= Promise.resolve(createPoseRig(rig, parts, restMuscle, ids));
+        return rigged;
+      },
+    });
   }
   const worker = new Worker(new URL("./body3dFit.worker.ts", import.meta.url), { type: "module" });
-  const waiting = new Map<number, { resolve: (r: BodyFit) => void; reject: (e: Error) => void }>();
+  const waiting = new Map<number, { resolve: (r: never) => void; reject: (e: Error) => void }>();
   let next = 0;
   // A worker that failed once (it could not load, or ran out of memory building the fitters) is
   // done: every fit after it fails at once, and the next mount loads the model again.
@@ -334,31 +373,41 @@ export function fitterFor(
     for (const w of waiting.values()) w.reject(error);
     waiting.clear();
   };
-  worker.onmessage = (e: MessageEvent<{ id: number; result?: BodyFit; error?: string }>) => {
+  worker.onmessage = (
+    e: MessageEvent<{ id: number; result?: BodyFit; pose?: PoseRig; error?: string }>,
+  ) => {
     const w = waiting.get(e.data.id);
     waiting.delete(e.data.id);
-    if (e.data.result) w?.resolve(e.data.result);
+    const answer = e.data.result ?? e.data.pose;
+    if (answer) w?.resolve(answer as never);
     else w?.reject(new Error(e.data.error ?? "body3d fit failed"));
   };
   worker.onerror = () => fail(new Error("body3d fit worker failed"));
-  worker.postMessage({ type: "init", rig, muscle: muscle.map(pack), skin: skin.map(pack) });
-  return (numbers) =>
-    new Promise((resolve, reject) => {
+  worker.postMessage({ type: "init", rig, parts, muscle: muscle.map(pack), skin: skin.map(pack) });
+  const ask = <T>(message: { type: "fit"; numbers: BodyNumbers } | { type: "pose" }) =>
+    new Promise<T>((resolve, reject) => {
       if (dead) return reject(dead);
       const id = next++;
       const timer = setTimeout(() => fail(new Error("body3d fit timed out")), FIT_MS);
       waiting.set(id, {
-        resolve: (r) => {
+        resolve: ((r: T) => {
           clearTimeout(timer);
           resolve(r);
-        },
+        }) as (r: never) => void,
         reject: (e) => {
           clearTimeout(timer);
           reject(e);
         },
       });
-      worker.postMessage({ type: "fit", id, numbers });
+      worker.postMessage({ ...message, id });
     });
+  let rigged: Promise<PoseRig> | null = null;
+  return Object.assign((numbers: BodyNumbers) => ask<BodyFit>({ type: "fit", numbers }), {
+    pose: () => {
+      rigged ??= ask<PoseRig>({ type: "pose" });
+      return rigged;
+    },
+  });
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -380,7 +429,47 @@ const SHARED = {
   uShell: { value: Array.from({ length: 6 }, () => new Vector2()) },
   /** The fat shell's own colour, neutral whatever the band: the band shows on its edge. */
   uSkin: { value: new Color(0xeadbc8) },
+  /** 1 while posed or on the way. At 0 the shaders draw the fit untouched. */
+  uPosed: { value: 0 },
+  /** Every bone's dual quaternion: rotation, dual part. */
+  uBones: { value: new Float32Array(8 * BONE_COUNT) },
+  /** How far the flexed shapes go, metres at the attribute's full scale: biceps, lats. */
+  uFlex: { value: new Vector2() },
 };
+
+/** The pose's skinning, the sum poseLayer does on the CPU. _bone* are absent until a first pose. */
+const POSE_VERTEX = `
+attribute vec4 _boneIndex;
+attribute vec4 _boneWeight;
+attribute vec3 _flex;
+uniform float uPosed;
+uniform vec4 uBones[${2 * BONE_COUNT}];
+uniform vec2 uFlex;
+vec4 poseQ = vec4(0.0, 0.0, 0.0, 1.0);
+vec4 poseD = vec4(0.0);
+void poseBlend() {
+  if (uPosed < 0.5) return;
+  vec4 q0 = uBones[2 * int(_boneIndex.x)];
+  vec4 r = vec4(0.0);
+  vec4 d = vec4(0.0);
+  for (int i = 0; i < 4; i++) {
+    float w = _boneWeight[i];
+    if (w <= 0.0) continue;
+    int b = 2 * int(_boneIndex[i]);
+    float s = dot(q0, uBones[b]) < 0.0 ? -w : w;
+    r += s * uBones[b];
+    d += s * uBones[b + 1];
+  }
+  float l = length(r);
+  poseQ = r / l;
+  poseD = d / l;
+}
+vec3 poseDir(vec3 v) {
+  return v + 2.0 * cross(poseQ.xyz, cross(poseQ.xyz, v) + poseQ.w * v);
+}
+vec3 posePoint(vec3 p) {
+  return poseDir(p) + 2.0 * (poseQ.w * poseD.xyz - poseD.w * poseQ.xyz + cross(poseQ.xyz, poseD.xyz));
+}`;
 
 /** The segment code and part id of each vertex, to the fragment, unblended. */
 function withPart(shader: WebGLProgramParametersWithUniforms) {
@@ -411,6 +500,28 @@ uniform vec3 uSkin;`,
 function muscleMaterial(material: MeshStandardMaterial): MeshStandardMaterial {
   material.onBeforeCompile = (shader) => {
     withPart(shader);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", `#include <common>\n${POSE_VERTEX}`)
+      .replace("void main() {", "void main() {\n  poseBlend();")
+      .replace(
+        "#include <beginnormal_vertex>",
+        `#include <beginnormal_vertex>
+if (uPosed > 0.5) {
+  objectNormal = poseDir(objectNormal);
+  #ifdef USE_TANGENT
+  objectTangent = poseDir(objectTangent);
+  #endif
+}`,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+if (uPosed > 0.5) {
+  int poseSeg = int(_part.y + 0.5);
+  float poseFlex = poseSeg == 1 || poseSeg == 2 ? uFlex.x : poseSeg == 0 ? uFlex.y : 0.0;
+  transformed = posePoint(transformed + _flex * poseFlex);
+}`,
+      );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
       `#include <emissivemap_fragment>
@@ -585,6 +696,7 @@ export function mountBody({
   let height = 0;
   let painted = false; // nothing is drawn before the first colours
   let lineOn = false; // readings to show: each segment outlined in its band's colour
+  let contourOn = true; // standing: a pose hides the outlines
   let look: SceneLook | null = null;
   let angle = 0; // radians about the vertical; 0 faces the viewer
   let velocity = 0; // radians per ms, while a flick glides
@@ -620,6 +732,23 @@ export function mountBody({
   let picked: { site: TapeSite | null } = { site: null };
   const at = new Vector3();
   const ray = new Raycaster();
+  /** What the pose works from: its weights, this fit's joints, and the choice. */
+  let poseRig: PoseRig | null = null;
+  let joints: Vec3[] | null = null;
+  let poseName: PoseName = "stand";
+  /** The pose drawn now, and a turn under way from one to the next. */
+  let drawnPose: PoseTarget | null = null;
+  let turning: {
+    from: PoseTarget;
+    to: PoseTarget;
+    stand: PoseTarget;
+    via: boolean;
+    t: number;
+  } | null = null;
+  let posePassed: PoseName = "stand"; // the pose last chosen, before this one
+  /** The posed sculpt the CPU reads, made when a tap needs it (three never draws these). */
+  let posedCopies: Mesh[] = [];
+  let posedBones: Float32Array | null = null;
 
   const view = () => ({ y: figure.view.y * scale, height: figure.view.height * scale });
 
@@ -658,7 +787,7 @@ export function mountBody({
     place();
     // The outlines read on the whole body; closer in, the sculpt alone, as the labels go.
     SHARED.uLine.value = lineOn ? LINE_PX * (1 - MathUtils.smoothstep(zoom, 1.2, 2.2)) : 0;
-    contour.visible = SHARED.uLine.value > 0.01;
+    contour.visible = contourOn && SHARED.uLine.value > 0.01;
     renderer.render(scene, camera);
     // Each label stands in the gutter on its segment's side of the screen, level with its anchor:
     // off the body at any turn. Side on, the segment's side is about to change: it fades out,
@@ -669,7 +798,8 @@ export function mountBody({
     for (const s of INBODY_SEGMENTS) {
       const el = label(s);
       if (!el) continue;
-      const [x, y] = figure.anchors[s];
+      const [x, restY] = figure.anchors[s];
+      const y = POSE_LABEL_Y[poseName]?.[s] ?? restY;
       at.set(target.x, y * scale, 0).project(camera);
       const right = x * cos > 0;
       const half = el.offsetWidth / 2;
@@ -683,7 +813,8 @@ export function mountBody({
   }
 
   const gliding = () => !drag && !pinch && (velocity !== 0 || turn < 1);
-  const wantsFrames = () => visible && !document.hidden && !lost && (dirty || gliding());
+  const wantsFrames = () =>
+    visible && !document.hidden && !lost && (dirty || gliding() || turning !== null);
 
   /** Starts the frames again after a rest; while they run, each frame asks for the next. */
   function kick() {
@@ -704,9 +835,146 @@ export function mountBody({
       velocity *= Math.exp(-dt / GLIDE_MS);
       if (Math.abs(velocity) < 2e-5) velocity = 0;
     }
+    if (turning) {
+      turning.t = Math.min(1, turning.t + dt / (turning.via ? POSE_VIA_MS : POSE_MS));
+      const { from, to, stand, via, t } = turning;
+      showPose(turnPose(from, to, stand, via, poseName === "stand", t));
+      if (turning.t >= 1) settlePose();
+    }
     dirty = false;
     draw();
     raf = wantsFrames() ? requestAnimationFrame(frame) : 0;
+  }
+
+  /** The bones of this pose on the uniforms: nothing else changes from frame to frame. */
+  function showPose(target: PoseTarget) {
+    if (!poseRig || !joints) return;
+    drawnPose = target;
+    SHARED.uBones.value.set(poseBones(poseRig, joints, target));
+    const ratio = flexRatio();
+    SHARED.uFlex.value.set(target.flex[0] * ratio[0] * FLEX_M, target.flex[1] * ratio[1] * FLEX_M);
+    SHARED.uPosed.value = 1;
+    posedCopies = [];
+    posedBones = null;
+  }
+
+  /** The flexed shapes scale with the fitted arm and chest. */
+  function flexRatio(): [number, number] {
+    const fit = result?.muscle;
+    if (!fit || !model) return [1, 1];
+    const { sites } = model.manifest.rig;
+    return [
+      fit.sites.arm.cm / sites.arm.rest.muscleCm,
+      fit.sites.chest.cm / sites.chest.rest.muscleCm,
+    ];
+  }
+
+  /** A turn has landed: standing again is the fit itself, with the rings back. */
+  function settlePose() {
+    turning = null;
+    if (poseName !== "stand") {
+      prepareCopies();
+      return;
+    }
+    SHARED.uPosed.value = 0;
+    drawnPose = null;
+    posedCopies = [];
+    standingOnly(true);
+  }
+
+  /** The tape rings, the shell and the segment outlines belong to the standing body. */
+  function standingOnly(on: boolean) {
+    rings.visible = on;
+    shell.visible = on && look?.mode === "fat";
+    contourOn = on;
+  }
+
+  /** The chosen pose, from the one drawn now: a brief turn, or at once with Reduce Motion. */
+  function goToPose() {
+    if (!poseRig || !joints || !result) return;
+    const body = poseBody(result.skin ?? result.muscle);
+    const to = poseTarget(poseName, joints, body);
+    if (reduced) {
+      showPose(to);
+      settlePose();
+    } else {
+      const stand = poseTarget("stand", joints, body);
+      const from = drawnPose ?? stand;
+      showPose(from);
+      turning = { from, to, stand, via: posePassed !== "stand" && poseName !== "stand", t: 0 };
+    }
+    redraw();
+  }
+
+  function attachWeights(meshes: Mesh[], weights: PoseWeights[]) {
+    meshes.forEach((m, i) => {
+      const w = weights[i];
+      if (!w) return;
+      m.geometry.setAttribute("_boneIndex", new BufferAttribute(w.bones, 4));
+      m.geometry.setAttribute("_boneWeight", new BufferAttribute(w.weights, 4, true));
+      m.geometry.setAttribute("_flex", new BufferAttribute(w.flex, 3, true));
+    });
+  }
+
+  function choosePose(name: PoseName) {
+    if (name === poseName) return;
+    posePassed = poseName;
+    poseName = name;
+    turn = 1; // the opening turn gives way to what was asked for
+    unpick();
+    if (name !== "stand") standingOnly(false);
+    if (poseRig) {
+      goToPose();
+      return;
+    }
+    model?.pose().then((rigged) => {
+      if (disposed || !model) return;
+      poseRig = rigged;
+      attachWeights(model.muscle, rigged.muscle);
+      if (result) joints = poseJoints(rigged, result.muscle);
+      goToPose();
+    }, onLost);
+  }
+
+  /** One mesh of the sculpt at the pose's positions, kept until the pose changes. */
+  function posedCopy(i: number): Mesh | null {
+    const m = model?.muscle[i];
+    const w = poseRig?.muscle[i];
+    if (!m || !w || !poseRig || !joints || !drawnPose) return null;
+    if (posedCopies[i]) return posedCopies[i];
+    const ratio = flexRatio();
+    const part = m.geometry.getAttribute("_part");
+    posedBones ??= poseBones(poseRig, joints, drawnPose);
+    const position = poseLayer(
+      m.geometry.getAttribute("position").array as Float32Array,
+      w,
+      posedBones,
+      [drawnPose.flex[0] * ratio[0], drawnPose.flex[1] * ratio[1]],
+      (v) => part.getY(v),
+    );
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(position, 3));
+    g.setAttribute("_part", part);
+    g.setIndex(m.geometry.index);
+    const copy = new Mesh(g, m.material);
+    copy.matrixAutoUpdate = false;
+    posedCopies[i] = copy;
+    return copy;
+  }
+
+  /** The whole sculpt as posed now, for the ray and for the room a callout looks for. */
+  function posed() {
+    return (model?.muscle ?? []).flatMap((_, i) => posedCopy(i) ?? []);
+  }
+
+  /** A pose has landed: its copies, one mesh per task, so a first tap finds them made. */
+  function prepareCopies(i = 0) {
+    const pose = drawnPose;
+    setTimeout(() => {
+      if (disposed || turning || pose !== drawnPose || i >= (model?.muscle.length ?? 0)) return;
+      posedCopy(i);
+      prepareCopies(i + 1);
+    });
   }
 
   function redraw() {
@@ -845,7 +1113,8 @@ export function mountBody({
     body.updateMatrixWorld();
     camera.updateMatrixWorld();
     let best: { site: TapeSite; d: number } | null = null;
-    for (const site of TAPE_SITES) {
+    // The rings belong to the standing body: no ring is there to tap in a pose.
+    for (const site of rings.visible ? TAPE_SITES : []) {
       const ring = ringSet.sites[site].ring;
       for (let i = 0; i < ring.length; i += 3) {
         at.set(ring[i] ?? 0, ring[i + 1] ?? 0, ring[i + 2] ?? 0)
@@ -874,7 +1143,9 @@ export function mountBody({
       return;
     }
     ray.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera);
-    const hit = ray.intersectObjects(model.muscle, false)[0];
+    const copies = SHARED.uPosed.value ? posed() : null;
+    for (const c of copies ?? []) c.matrixWorld.copy(body.matrixWorld);
+    const hit = ray.intersectObjects(copies ?? model.muscle, false)[0];
     let part =
       hit?.face && hit.object instanceof Mesh
         ? model.parts.get(partIdOf(hit.object, hit.face.a))
@@ -906,9 +1177,11 @@ export function mountBody({
     );
     body.updateMatrixWorld();
     camera.updateMatrixWorld();
-    for (const m of model?.skin ?? []) {
+    // In a pose the skin stays behind: the sculpt shows where the figure is (it has more points).
+    const copies = SHARED.uPosed.value ? posed() : null;
+    for (const m of copies ?? model?.skin ?? []) {
       const p = m.geometry.getAttribute("position");
-      for (let i = 0; i < p.count; i += 5) {
+      for (let i = 0; i < p.count; i += copies ? 25 : 5) {
         at.fromBufferAttribute(p, i).applyMatrix4(body.matrixWorld).project(camera);
         const x = ((at.x + 1) / 2) * width;
         const r = Math.floor((((1 - at.y) / 2) * height) / ROW_PX);
@@ -949,7 +1222,7 @@ export function mountBody({
       unpick();
       return;
     }
-    if (!fitted || !ringSet || !targets) return;
+    if (!fitted || !ringSet || !targets || !rings.visible) return;
     body.rotation.y = angle;
     place();
     body.updateMatrixWorld();
@@ -1058,7 +1331,7 @@ export function mountBody({
     // Muscle mode: the sculpt as it is, each segment outlined in its band's colour. Fat mode: the
     // shell over it as the envelope, as dense as each segment's fat band, and the same outline.
     lineOn = colours.levels !== null;
-    shell.visible = mode === "fat";
+    shell.visible = mode === "fat" && rings.visible;
     for (const [i, s] of [...order, null].entries()) {
       const level = s && colours.levels ? colours.levels[s] : 0;
       const [face, edge] = SHELL[level];
@@ -1131,6 +1404,15 @@ export function mountBody({
     SHARED.uEnds.value.set(fitted.sites.wrist.origin[1], fitted.sites.ankle.origin[1]);
     buildRings(look?.mode === "fat" ? fitted : r.muscle);
     clampTarget();
+    if (poseRig) {
+      joints = poseJoints(poseRig, r.muscle);
+      if (poseName !== "stand") {
+        const to = poseTarget(poseName, joints, poseBody(fitted));
+        turning = null;
+        showPose(to);
+        prepareCopies();
+      }
+    }
     redraw();
   }
 
@@ -1147,6 +1429,8 @@ export function mountBody({
   function tryReady() {
     if (!model || !fitted || !painted || !warm || body.visible) return;
     body.visible = true;
+    // The poses' weights, ready before a first press, in the worker's spare time.
+    model.pose().catch(() => {});
     // The opening turn starts with the body in view, not behind the loading line.
     if (!reduced && !touched) turn = 0;
     resolveReady();
@@ -1224,6 +1508,7 @@ export function mountBody({
       tryReady();
     },
     selectSite: pickSite,
+    setPose: choosePose,
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
@@ -1250,6 +1535,7 @@ export function mountBody({
         }
       }
       SHARED.uSel.value = -1;
+      SHARED.uPosed.value = 0;
       environment?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
