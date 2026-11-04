@@ -335,17 +335,25 @@ function WeightBody({ data }: { data: ProgressView }) {
   if (!lastWeighIn) return <p className="t-sub">{t("Cần 3 lần cân để có cân nặng trung bình.")}</p>;
   // x = days since the first point on the chart (weigh-ins start before the average does).
   const days = [...trend.slice(0, 1).map((t) => t.day), ...weighIns.map((w) => w.day)].sort();
-  // At least the last four weeks up to today, as Health draws a month: a lone weigh-in sits at
-  // its date inside a real time axis instead of floating alone in an empty box.
+  // At least the last week up to today, as Health's W view, growing with the data (the owner found
+  // two weigh-ins lost at the edge of an empty month): a real time axis, never an empty one.
   const end = [today, days.at(-1) ?? today].sort().at(-1) ?? today;
-  const origin = [days[0] ?? end, addDays(end, -27)].sort()[0] ?? end;
+  const origin = [days[0] ?? end, addDays(end, -6)].sort()[0] ?? end;
   const x = (day: string) => daysBetween(origin, day);
-  // A date every week back from the end, oldest first.
+  // A date every 2 days on a short axis, every week up to a month, then every 2 weeks; oldest first.
+  const span = daysBetween(origin, end);
+  const step = span <= 10 ? 2 : span <= 31 ? 7 : 14;
   const ticks: string[] = [];
-  for (let d = end; d >= origin; d = addDays(d, -7)) ticks.unshift(d);
+  for (let d = end; d >= origin; d = addDays(d, -step)) ticks.unshift(d);
   // Each weigh-in is drawn from the first one on; the average joins once there are enough.
   const dots = weighIns.map((w) => ({ x: x(w.day), y: w.kg, muted: w.status === "excluded" }));
   const xTicks = ticks.map((day) => ({ x: x(day), label: dayShort(day) }));
+  // Touch a day for its number, as in Health.
+  const readouts = weighIns.map((w) => ({
+    x: x(w.day),
+    y: w.kg,
+    text: `${dayShort(w.day)} · ${kg(w.kg)} kg${w.status === "excluded" ? ` · ${t("chưa tính")}` : ""}`,
+  }));
   if (!last)
     return (
       <>
@@ -360,6 +368,7 @@ function WeightBody({ data }: { data: ProgressView }) {
             xDomain={[0, x(end)]}
             yAxis={{ minSpan: 2, format: (v) => kg(v) }}
             xTicks={xTicks}
+            readouts={readouts}
           />
         </div>
         <p className="mt-1 t-foot text-text-2">{t("Chấm: từng lần cân")}</p>
@@ -405,6 +414,7 @@ function WeightBody({ data }: { data: ProgressView }) {
           xDomain={[0, Math.max(x(end), band.at(-1)?.x ?? 0)]}
           yAxis={{ minSpan: 2, format: (v) => kg(v) }}
           xTicks={xTicks}
+          readouts={readouts}
         />
       </div>
       <p className="mt-1 t-foot text-text-2">

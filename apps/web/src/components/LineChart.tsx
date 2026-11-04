@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { type PointerEvent, type ReactElement, useState } from "react";
 import { TONE_TEXT, type Tone } from "./ui.tsx";
 
 export interface ChartPoint {
@@ -95,6 +95,7 @@ export function LineChart({
   xDomain,
   yAxis,
   tone = "weight",
+  readouts = [],
 }: {
   label: string;
   line: Array<ChartPoint & { restart?: boolean; gap?: boolean }>;
@@ -108,7 +109,13 @@ export function LineChart({
   /** Health-style axis: round gridlines with their numbers on the right, in place of `yLabels`. */
   yAxis?: { minSpan: number; format: (v: number) => string };
   tone?: Tone;
+  /**
+   * Points a finger can land on, as in Health: touching or dragging across the chart picks the
+   * nearest by date and shows its `text` ("T4 04/11 · 56,2 kg") over a cursor line.
+   */
+  readouts?: Array<ChartPoint & { text: string }>;
 }): ReactElement | null {
+  const [picked, setPicked] = useState<number | null>(null);
   const xs = [...line, ...dots, ...band].map((p) => p.x);
   if (xs.length === 0) return null;
   const ys = [...line, ...dots].map((p) => p.y).concat(band.flatMap((b) => [b.low, b.high]));
@@ -125,6 +132,17 @@ export function LineChart({
     : { ...BOX, left: yLabels ? LABEL_GUTTER : 0 };
   const at = (points: ChartPoint[]) => chartPoints(points, box, domain);
   const xy = (p: ChartPoint) => at([p]).split(",").map(Number) as [number, number];
+  const shown = picked === null ? null : (readouts[picked] ?? null);
+  // The nearest readout by date to where the finger is, in the chart's own units.
+  function pick(e: PointerEvent<SVGSVGElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width) return;
+    const sx = ((e.clientX - rect.left) / rect.width) * BOX.width;
+    let best = 0;
+    for (const [i, r] of readouts.entries())
+      if (Math.abs(xy(r)[0] - sx) < Math.abs(xy(readouts[best] as ChartPoint)[0] - sx)) best = i;
+    setPicked(best);
+  }
   const restarts = line.filter((p) => p.restart);
   const lastRestart = restarts.at(-1);
   // Highs left to right, then lows back, so the polygon closes on itself.
@@ -137,7 +155,10 @@ export function LineChart({
       role="img"
       aria-label={label}
       viewBox={`0 0 ${BOX.width} ${BOX.height + below}`}
-      className={`h-auto w-full ${TONE_TEXT[tone]}`}
+      className={`h-auto w-full ${TONE_TEXT[tone]} ${readouts.length ? "touch-pan-y" : ""}`}
+      onPointerDown={readouts.length ? pick : undefined}
+      onPointerMove={readouts.length ? (e) => e.buttons && pick(e) : undefined}
+      onPointerLeave={readouts.length ? () => setPicked(null) : undefined}
     >
       {grid.map((v) => {
         const [, gy] = xy({ x: domain.x[0], y: v });
@@ -206,9 +227,9 @@ export function LineChart({
             key={`${d.x}:${d.y}`}
             cx={cx}
             cy={cy}
-            r={2.5}
+            r={line.length === 0 ? 4 : 2.5}
             fill="currentColor"
-            fillOpacity={d.muted ? 0.25 : 0.55}
+            fillOpacity={d.muted ? 0.25 : line.length === 0 ? 0.9 : 0.55}
           />
         );
       })}
@@ -281,6 +302,45 @@ export function LineChart({
           </text>
         );
       })}
+      {shown &&
+        (() => {
+          const [cx, cy] = xy(shown);
+          // The readout sits at the top, kept inside the box, as Health's floating label.
+          const w = Math.min(box.width - 2 * box.pad, 7 * shown.text.length + 16);
+          const lx = Math.max(box.pad, Math.min(cx - w / 2, box.width - box.pad - w));
+          return (
+            <g data-readout>
+              <line
+                x1={cx}
+                x2={cx}
+                y1={box.pad + 22}
+                y2={BOX.height - box.pad}
+                stroke="currentColor"
+                strokeWidth={1.5}
+              />
+              <circle
+                cx={cx}
+                cy={cy}
+                r={5}
+                fill="currentColor"
+                strokeWidth={2}
+                className="stroke-card"
+              />
+              <rect x={lx} y={0} width={w} height={22} rx={11} className="fill-fill-3" />
+              <text
+                x={lx + w / 2}
+                y={15}
+                fontSize={12}
+                fontWeight={600}
+                textAnchor="middle"
+                className="fill-text"
+              >
+                {shown.text}
+              </text>
+            </g>
+          );
+        })()}
+      {shown && <desc aria-live="polite">{shown.text}</desc>}
     </svg>
   );
 }

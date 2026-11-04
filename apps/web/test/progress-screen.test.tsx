@@ -364,6 +364,21 @@ it("shows the average without a rate while the 14-day rate is unknown", async ()
   expect(within(region("Cân nặng")).queryByText(/mỗi tuần|không đổi/)).toBeNull();
 });
 
+it("reads a weigh-in where a finger lands on the weight chart, as in Health", async () => {
+  openProgress({ ...EMPTY, weighIns: weighIns(2) });
+  const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
+  // jsdom lays nothing out: the chart is 320 units drawn 320 px wide.
+  chart.getBoundingClientRect = () =>
+    ({ left: 0, top: 0, width: 320, height: 178, right: 320, bottom: 178 }) as DOMRect;
+  fireEvent.pointerDown(chart, { clientX: 0, buttons: 1 });
+  const readout = () => chart.querySelector("[data-readout] text")?.textContent;
+  expect(readout()).toBe("01/10 · 80 kg");
+  fireEvent.pointerMove(chart, { clientX: 320, buttons: 1 });
+  expect(readout()).toBe("02/10 · 79,9 kg");
+  fireEvent.pointerLeave(chart);
+  expect(chart.querySelector("[data-readout]")).toBeNull();
+});
+
 it("asks for three weigh-ins before showing a trend", async () => {
   openProgress({ ...EMPTY, weighIns: weighIns(2) });
   expect(await screen.findByText("Cần 3 lần cân để có cân nặng trung bình.")).toBeInTheDocument();
