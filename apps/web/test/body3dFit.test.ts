@@ -1264,10 +1264,11 @@ describe("missing numbers", () => {
 
 describe("the poses", () => {
   // The fit as it stood before poses existed, every array and tape reading: a pose changes none.
+  // With SHOULDER_ESTIMATE off; re-pin when it comes back on.
   const FIT_DIGEST: Record<keyof typeof SETS, string> = {
-    owner: "ec5fedf1a8965d83f3b7339a7c1268506684225482cbd153b630d3407ab203ad",
-    slim: "42e36e9a7df41a6b10fcd645ed52fe40a717f8849264fc094027bc2a3191eff8",
-    big: "b35fdb0fcb1f9a864c5ef3f8af3e841fe1dda0178819944ef6f7c6b722250bfe",
+    owner: "c8c813d35b47baf712c083eb97767b7e7f1286942c4e1b1b30aa7df6a315a97b",
+    slim: "645d088c180395df28e761812fffa791ffb4b0dca74130af21ecb60ff32c943d",
+    big: "4d91e445d7b0e15e1fa2d9da0065ec3172ff46d3e3113168b698ac24b6773fcf",
   };
   const digest = (r: ReturnType<typeof fitBody>) => {
     const h = createHash("sha256");
