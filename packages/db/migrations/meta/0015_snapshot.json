@@ -1,6 +1,6 @@
 {
-  "id": "8351be13-6b5f-4c3c-a676-29c1e9e40a84",
-  "prevId": "3dd49f38-0e67-48f6-a6f9-7504040ccf26",
+  "id": "3dd49f38-0e67-48f6-a6f9-7504040ccf26",
+  "prevId": "de2096c9-3271-4540-a6f2-055b52ce4943",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2244,6 +2244,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "paused_ms": {
+          "name": "paused_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "srpe": {
           "name": "srpe",
           "type": "integer",
@@ -2404,12 +2411,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "pain_site": {
-          "name": "pain_site",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "is_warmup": {
           "name": "is_warmup",
           "type": "boolean",
@@ -2494,10 +2495,6 @@
         "set_logs_pain_kind_check": {
           "name": "set_logs_pain_kind_check",
           "value": "\"set_logs\".\"pain_kind\" in ('acute', 'chronic')"
-        },
-        "set_logs_pain_site_check": {
-          "name": "set_logs_pain_site_check",
-          "value": "\"set_logs\".\"pain_site\" in ('shoulder', 'elbow', 'wrist', 'lower_back', 'knee', 'hip', 'unknown')"
         }
       },
       "isRLSEnabled": false

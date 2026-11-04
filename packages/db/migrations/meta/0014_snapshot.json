@@ -1,5 +1,5 @@
 {
-  "id": "3dd49f38-0e67-48f6-a6f9-7504040ccf26",
+  "id": "de2096c9-3271-4540-a6f2-055b52ce4943",
   "prevId": "2816e6c4-466f-4e82-837f-9c5ddc384b58",
   "version": "7",
   "dialect": "postgresql",
@@ -1928,18 +1928,6 @@
           "notNull": true,
           "default": 7
         },
-        "focus_muscles": {
-          "name": "focus_muscles",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "focus_since": {
-          "name": "focus_since",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -1995,10 +1983,6 @@
         "profiles_measure_cadence_days_check": {
           "name": "profiles_measure_cadence_days_check",
           "value": "\"profiles\".\"measure_cadence_days\" in (3, 7)"
-        },
-        "profiles_focus_muscles_check": {
-          "name": "profiles_focus_muscles_check",
-          "value": "\"profiles\".\"focus_muscles\" is null or (cardinality(\"profiles\".\"focus_muscles\") <= 3 and \"profiles\".\"focus_muscles\" <@ array['chest', 'lats', 'upper_back', 'quads', 'hamstrings', 'glutes', 'side_delts', 'biceps', 'triceps', 'rear_delts', 'calves', 'abs']::text[])"
         }
       },
       "isRLSEnabled": false
@@ -2243,6 +2227,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "paused_ms": {
+          "name": "paused_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "srpe": {
           "name": "srpe",

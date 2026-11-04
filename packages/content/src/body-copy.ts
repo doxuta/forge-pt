@@ -116,8 +116,8 @@ export function girthChange(r: GirthReading, hidden: boolean, say: Say = VI): st
 export function girthDetail(r: GirthReading, hidden: boolean, say: Say = VI): string {
   const name = say.t(SITE_VI[r.site]);
   const error = cm(GIRTH[r.site].mdcCm, say);
-  // The latest value after the name (" 78 cm"), or nothing.
-  const now = r.now === null ? "" : ` ${cm(r.now, say)} cm`;
+  // The latest value after the name (" 78 cm"), as the row shows it, or nothing.
+  const now = r.last === null ? "" : ` ${cm(r.last.cm, say)} cm`;
   switch (r.state) {
     case "up":
       return hidden || r.d4w === null

@@ -804,6 +804,27 @@ const CATALOG: Record<string, Entry> = {
       "Hạ ngực gần chạm sàn rồi đẩy lên",
     ],
   },
+  // The easier push-up, for a lifter who cannot yet reach the bottom of the floor push-up's range.
+  "incline-push-up": {
+    upstream: "Incline_Push-Up",
+    nameVi: "Hít đất chống tay lên ghế",
+    pattern: "horizontal_push",
+    primary: ["chest"],
+    secondary: PRESS,
+    equipment: ["bodyweight"],
+    riskClass: "B",
+    repRange: BW,
+    incrementKg: BW_STEP,
+    loadType: "bodyweight",
+    skill: 1,
+    defaultRank: 12,
+    cuesVi: [
+      "Chống tay lên ghế, giường hoặc bàn chắc chắn, không trượt",
+      "Thân thẳng một đường từ đầu tới gót",
+      "Hạ ngực tới gần chỗ chống tay rồi đẩy lên",
+      "Chỗ chống càng thấp càng khó; hít đất trên sàn được 8 lần thì chuyển sang hít đất thường",
+    ],
+  },
 
   // ── vertical push ──
   "overhead-press": {

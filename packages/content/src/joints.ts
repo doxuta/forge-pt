@@ -232,7 +232,8 @@ export function painBlocks(
   const list = [...logs];
   for (const l of list) {
     const at = Date.parse(l.completedAt);
-    if (at < now.getTime() - 2 * WEEK_MS) continue;
+    // A row dated ahead of the clock flags nothing until its time comes.
+    if (at < now.getTime() - 2 * WEEK_MS || at > now.getTime()) continue;
     const { joint, muscles } = painAreas(l, exerciseById(l.exerciseId));
     const inWeek = at >= now.getTime() - WEEK_MS;
     if (inWeek) for (const m of muscles) painFlags.add(m);

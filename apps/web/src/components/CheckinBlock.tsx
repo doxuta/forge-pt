@@ -25,7 +25,7 @@ const HELD_TEXT: Partial<Record<CheckinStatus, string>> = {
   too_little_data: LEARNING,
   // Same words as TargetCard on Hôm nay: one state, one sentence (its English is in today.ts).
   paused_screening:
-    "Theo câu hỏi sức khỏe lúc đầu, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
+    "Theo câu trả lời sức khỏe của bạn, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
 };
 const ANSWERS: [IntakeAnswer, string][] = [
   ["less", "Ít hơn"],
@@ -105,7 +105,7 @@ export function CheckinBlock() {
   // Kept by the safety limits rather than for a small change: the number Forge wanted.
   const adjust = data.reasons.find((r) => r.ruleId === "checkin.weekly_adjust")?.params;
   const wanted = adjust?.wanted;
-  const capped = status === "on_track" && typeof wanted === "number" ? wanted : null;
+  const capped = typeof wanted === "number" ? wanted : null;
   // Kept because a gain goal's weight is not rising: Forge never cuts then.
   const gainHeld = status === "on_track" && adjust?.gainHeld !== undefined;
   const why = data.reasons.filter(
@@ -158,21 +158,27 @@ export function CheckinBlock() {
                 {t("Hoàn tác")}
               </button>
             )}
-            {status === "on_track" && (
+            {gainHeld ? (
               <p>
-                {gainHeld
-                  ? t("Mục tiêu là tăng cân, nên Forge không hạ calo và giữ {kcal}.", {
-                      kcal: kcal(targetKcal),
-                    })
-                  : capped !== null
-                    ? t(
-                        "Forge muốn hạ chỉ tiêu xuống {wanted}, nhưng giới hạn an toàn giữ ở {kcal}.",
-                        { wanted: kcal(capped), kcal: kcal(targetKcal) },
-                      )
-                    : t("Chỉ tiêu tính lại gần như không đổi, nên Forge giữ {kcal}.", {
-                        kcal: kcal(targetKcal),
-                      })}
+                {t("Mục tiêu là tăng cân, nên Forge không hạ calo và giữ {kcal}.", {
+                  kcal: kcal(targetKcal),
+                })}
               </p>
+            ) : capped !== null ? (
+              <p>
+                {t("Forge muốn hạ chỉ tiêu xuống {wanted}, nhưng giới hạn an toàn giữ ở {kcal}.", {
+                  wanted: kcal(capped),
+                  kcal: kcal(targetKcal),
+                })}
+              </p>
+            ) : (
+              status === "on_track" && (
+                <p>
+                  {t("Chỉ tiêu tính lại gần như không đổi, nên Forge giữ {kcal}.", {
+                    kcal: kcal(targetKcal),
+                  })}
+                </p>
+              )
             )}
             {held && <p>{held}</p>}
             {status === "intake_off" && answer === "less" && (

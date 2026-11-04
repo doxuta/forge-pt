@@ -109,8 +109,13 @@ export function judgeFocus(x: {
   const logs = site ? (x.girths[site] ?? []).filter((l) => l.day < x.today && !swollen(l.day)) : [];
   // A site whose newest session is older than FOCUS.tapeMaxAgeDays says nothing about now (§3).
   const fresh = logs.some((l) => daysBetween(l.day, x.today) <= FOCUS.tapeMaxAgeDays);
+  // Read from its newest session: the gate above decides if that is recent enough, not 14 days.
+  const newest = logs
+    .map((l) => l.day)
+    .sort()
+    .at(-1) as string;
   const state =
-    site && fresh ? readGirths({ [site]: logs }).find((r) => r.site === site)?.state : null;
+    site && fresh ? readGirths({ [site]: logs }, newest).find((r) => r.site === site)?.state : null;
   const low = E1RM_GAIN_PCT_4W[x.level][0] / 100;
   const liftUp = x.lifts.some((l) => (liftChange(l.points, x.today, x.since) ?? -1) >= low);
   // Growth with the weight on pace is working even while another input goes unlogged.

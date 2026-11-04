@@ -1,0 +1,23 @@
+CREDITS: apps/web/public/body3d (built by tools/body3d)
+=======================================================
+
+The anatomical body (ecorche.glb, tex/*.webp, and skin.glb, which is derived from it)
+
+  This work is based on "Male Full Body Ecorche"
+  (https://sketchfab.com/3d-models/male-full-body-ecorche-ab11ebff89224f03bd75efede1164cf6)
+  by Diego Luján García (https://sketchfab.com/diegoluga)
+  licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+  Changes made for Forge: rescaled to metres and recentred; the 283 sculpted shells labelled (Vietnamese,
+  English, Latin names, Forge muscle groups); a skin envelope derived from the sculpt; textures re-encoded
+  as WebP; meshes compressed with meshopt; in the app the body is reshaped to the user's height, tape
+  girths and InBody numbers. The original licence text is license.txt inside the source zip
+  (sha256 59d1bec5dab34380b42b422e0fa6db8cd3083adb205d1c499652eb37a77dffa1).
+
+  The app must show the credit where the body is shown (body3d.json "credit" carries the line).
+
+No CC BY-SA asset is used (no Z-Anatomy, no BodyParts3D). No MakeHuman asset is used.
+
+Build-time tools (not shipped): numpy, SciPy, Pillow, scikit-image (BSD-style licences), meshoptimizer and
+glTF Transform (MIT). At runtime the app reads the meshes with three.js's GLTFLoader and MeshoptDecoder
+(MIT, already a dependency of apps/web).

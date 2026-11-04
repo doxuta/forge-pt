@@ -94,13 +94,11 @@ export function weekVolume(x: {
   logs: SetLog[];
   plans: PlannedSession[];
   byId: (id: string) => Exercise | undefined;
-  from: Date;
-  to: Date;
   level: Level;
   /** The week's focus muscles and their targets (FocusView.muscles). */
   focus?: ReadonlyArray<{ muscle: Muscle; target: number }>;
 }): WeekVolumeRow[] {
-  const done = fractionalSetsFromLogs(x.logs, x.byId, x.from, x.to);
+  const done = fractionalSetsFromLogs(x.logs, x.byId);
   const planned = fractionalSetsFromPlans(x.plans, x.byId);
   const banded = (muscles: readonly Muscle[], kind: "major" | "minor"): WeekVolumeRow[] =>
     muscles.map((muscle) => ({

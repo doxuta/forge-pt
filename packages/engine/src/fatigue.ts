@@ -39,20 +39,36 @@ const median = (xs: number[]): number => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
+/** The run at the window's top load, when the newest point is at it; otherwise every point. */
+function sinceTopLoad<P extends { date: string; loadKg?: number | null }>(points: P[]): P[] {
+  const sorted = [...points].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  const loads = sorted.map((p) => p.loadKg ?? null);
+  if (loads.includes(null)) return points;
+  const top = Math.max(...(loads as number[]));
+  return loads.at(-1) === top ? sorted.slice(loads.indexOf(top)) : points;
+}
+
 /**
  * What to do about a stalled main lift, or `null` when it has not stalled. Off a cut the Part 1
  * ladder holds: reduce first, swap once a reduce did not help. On a cut a flat e1RM is a success
  * ("keep"); only when all of the last `STALL.minExposures` points sit `STALL.cutDrop` under the
  * median of the earlier points is the load reduced, and the exercise is never swapped. The median,
  * not the best point, is the bar: the best of several noisy points runs 1–2 SD high.
+ *
+ * A load step is progress, and a restarted window can be so short (3 points over 14 days) that the
+ * e1RM dip right after the step decides the fit. So a lift still at its top load is also read from
+ * its first session at that load, and only what both readings call a stall counts: the second
+ * reading can only take an action away, never add one. A step the lifter came back down from is
+ * no progress: the whole window is judged.
  */
 export function stallAction(x: {
   goal: Goal;
-  points: Array<{ date: string; e1rm: number }>;
+  points: Array<{ date: string; e1rm: number; loadKg?: number | null }>;
   adherence: number;
   lastStep: string | null;
 }): StallAction | null {
   if (!detectStall(x.points, x.adherence)) return null;
+  if (!detectStall(sinceTopLoad(x.points), x.adherence)) return null;
   if (x.goal !== "lose") return x.lastStep === "reduce" ? "swap" : "reduce";
   // A cut needs earlier points to measure a drop against; with none, nothing is judged yet.
   if (x.points.length <= STALL.minExposures) return null;

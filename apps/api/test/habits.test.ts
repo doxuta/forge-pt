@@ -99,7 +99,8 @@ describe("GET /api/stats habit", () => {
   it("never expects a day in a week the streak already counts as met", async () => {
     const env = await setupApp(new Date("2026-10-26T03:00:00Z"));
     const u = await member(env, "A");
-    // Two done sessions on Monday 11-02 and one on Tuesday: 3 of 3 for weekStreak.
+    // Two done sessions on Monday 11-02 and one on Tuesday: 3 of 3 for weekStreak. Synced after.
+    env.clock.now = new Date("2026-11-03T12:00:00Z");
     for (const at of [
       "2026-11-02T00:00:00.000Z",
       "2026-11-02T11:00:00.000Z",
@@ -111,6 +112,29 @@ describe("GET /api/stats habit", () => {
       const s = await stats(u);
       expect(s.thisWeekDone, day).toBeGreaterThanOrEqual(s.weekTarget);
       expect(s.habit, day).toMatchObject({ expectedToday: false, missState: "none" });
+    }
+  });
+
+  it("expects nothing after a week the streak lowers to 0 for a trip", async () => {
+    const env = await setupApp(new Date("2026-11-02T03:00:00Z"));
+    const u = await member(env, "A");
+    // Synced after: a start over an hour ahead of the server's clock is refused.
+    env.clock.now = new Date("2026-11-07T12:00:00Z");
+    for (const day of ["2026-11-03", "2026-11-04", "2026-11-06", "2026-11-07"])
+      await train(u, `${day}T11:00:00.000Z`, "done");
+    // Away Mon 11-09 to Sat 11-14, home on Sunday without a flag.
+    for (const date of ["09", "10", "11", "12", "13", "14"]) {
+      env.clock.now = new Date(`2026-11-${date}T01:00:00Z`);
+      expect((await u.put("/api/day-flag", { kind: "travel" })).status).toBe(200);
+    }
+    for (const day of ["2026-11-15", "2026-11-16", "2026-11-17"]) {
+      env.clock.now = new Date(`${day}T02:00:00Z`); // 09:00 +07, nothing trained since the trip
+      const s = await stats(u);
+      expect(s.streakWeeks, day).toBe(1);
+      expect(s.habit, day).toMatchObject({
+        expectedToday: day === "2026-11-17",
+        missState: "none",
+      });
     }
   });
 });

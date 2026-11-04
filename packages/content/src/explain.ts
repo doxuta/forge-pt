@@ -76,7 +76,7 @@ function show(key: string, value: string | number, lang: Lang): string | undefin
       ? (en ? LEVEL_EN : LEVEL_VI)[value as Level]
       : undefined;
   // A local date "YYYY-MM-DD" reads as "dd/mm" (leading zeros kept, e.g. "03/11"), or "Nov 3".
-  if (key === "readyFrom" || key === "restartDay") {
+  if (key === "readyFrom" || key === "restartDay" || key === "offWeek") {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
     return en
       ? `${MONTH_EN[Number(value.slice(5, 7)) - 1]} ${Number(value.slice(8, 10))}`

@@ -5,6 +5,7 @@ import { HTTPException } from "hono/http-exception";
 import type { AiGateway } from "./ai/gateway.ts";
 import type { WebAuthnVerifier } from "./auth/webauthn.ts";
 import type { Env } from "./env.ts";
+import { sqlState } from "./http/sql-state.ts";
 import type { PushSender } from "./push/send.ts";
 import { analysisRoutes } from "./routes/analysis.ts";
 import { assistantRoutes } from "./routes/assistant.ts";
@@ -86,6 +87,10 @@ export function createApp(deps: AppDeps): Hono {
       return c.json({ error: "http_error", message: err.message }, err.status);
     }
     console.error(err);
+    // A value Postgres cannot hold (a NUL in a text, year 0) fails every retry, so it is bad input
+    // wherever it got past a schema. Class 23 stays a 500: a unique violation can be a race.
+    if (sqlState(err)?.startsWith("22"))
+      return c.json({ error: "invalid", message: "Thông tin chưa hợp lệ" }, 422);
     return c.json({ error: "internal", message: "Lỗi máy chủ" }, 500);
   });
 

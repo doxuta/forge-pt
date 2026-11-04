@@ -88,10 +88,13 @@ export function ProfileFields({
   value,
   onChange,
   flagEmpty,
+  weightOptional = false,
 }: {
   value: BodyText;
   onChange: (value: BodyText) => void;
   flagEmpty: boolean;
+  /** Under Ẩn số the weight is not put in the field, and left blank it stays as it is. */
+  weightOptional?: boolean;
 }) {
   const { min, max } = birthYearRange();
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
@@ -104,7 +107,12 @@ export function ProfileFields({
     label: string,
     ok: boolean,
     error: string,
-    extra: { inputMode: "numeric" | "decimal"; autoComplete: string; info?: string },
+    extra: {
+      inputMode: "numeric" | "decimal";
+      autoComplete: string;
+      info?: string;
+      placeholder?: string;
+    },
   ) => (
     <ListInput
       inputId={id}
@@ -161,9 +169,14 @@ export function ProfileFields({
           WEIGHT_ID,
           "weight",
           t("Cân nặng hiện tại (kg)"),
-          parseStartKg(value.weight) !== null,
+          parseStartKg(value.weight) !== null || (weightOptional && value.weight.trim() === ""),
           t(WEIGHT_ERROR),
-          { inputMode: "decimal", autoComplete: "off", info: t(START_WEIGHT_NOTE) },
+          {
+            inputMode: "decimal",
+            autoComplete: "off",
+            info: t(START_WEIGHT_NOTE),
+            ...(weightOptional ? { placeholder: "•••" } : {}),
+          },
         )}
       </List>
       {/* A button, never a submit: it sits inside Hồ sơ's form. */}
@@ -185,4 +198,7 @@ export function ProfileFields({
 }
 
 /** What saving a new number here does, in one line under the field; the rest is in the library. */
-export const START_WEIGHT_NOTE = "Lưu số mới thì Forge tính lại calo từ số này.";
+// A learned maintenance is kept: a new number restarts the average and BMI, the calories move at
+// the next check-in, which may keep them (rebaseTargets).
+export const START_WEIGHT_NOTE =
+  "Lưu số mới thì Forge tính lại từ số này; khi đã quen cơ thể bạn, Forge xem lại calo vào sáng thứ Hai.";

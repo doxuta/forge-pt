@@ -14,7 +14,9 @@
       "!**/*.svg",
       "!pnpm-lock.yaml",
       "!**/migrations",
-      "!**/routeTree.gen.ts"
+      "!**/routeTree.gen.ts",
+      "!apps/web/public/body3d",
+      "!tools/body3d/labels.json"
     ]
   },
   "formatter": {

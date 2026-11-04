@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SetLog } from "../src/index.ts";
-import { e1rmPoints, projectionBand } from "../src/index.ts";
+import { e1rmPoints, projectionBand, weekCheck } from "../src/index.ts";
 import { bench, lateralRaise } from "./fixtures.ts";
 
 const set = (
@@ -23,7 +23,7 @@ const set = (
 });
 
 describe("e1rmPoints", () => {
-  it("takes one e1RM point per session from the best working set of that exercise", () => {
+  it("takes one e1RM point per session of that exercise, the number the stall window reads", () => {
     const sessions = [
       {
         day: "2026-11-02",
@@ -37,7 +37,14 @@ describe("e1rmPoints", () => {
       },
       { day: "2026-11-04", sets: [set("barbell-bench-press", 40, 10, 3, true)] },
     ];
-    expect(e1rmPoints(bench, sessions)).toEqual([{ day: "2026-11-02", e1rm: 80 }]);
+    expect(e1rmPoints(bench, sessions)).toEqual([{ day: "2026-11-02", e1rm: 78 }]);
+    // A session that lightened the bench on purpose marks its point; another lift's ease does not.
+    expect(
+      e1rmPoints(bench, [{ ...sessions[0], eased: new Set(["barbell-bench-press"]) }]),
+    ).toEqual([{ day: "2026-11-02", e1rm: 78, eased: true }]);
+    expect(e1rmPoints(bench, [{ ...sessions[0], eased: new Set(["barbell-back-squat"]) }])).toEqual(
+      [{ day: "2026-11-02", e1rm: 78 }],
+    );
     expect(
       e1rmPoints(lateralRaise, [
         { day: "2026-11-02", sets: [set("dumbbell-lateral-raise", 8, 15, 2)] },
@@ -115,5 +122,74 @@ describe("projectionBand", () => {
     });
     expect(four!.mid).toBe(51.2); // 20 × 1.6² = 51.2
     expect(four!.low).toBe(51.2); // the lower edge is floored too
+  });
+});
+
+describe("weekCheck protein", () => {
+  const days = (proteinG: number) =>
+    Array.from({ length: 4 }, (_, i) => ({
+      day: `2026-11-0${i + 1}`,
+      kcal: 2000,
+      proteinG,
+      targetKcal: 2000,
+      targetProteinG: 50,
+      approx: false,
+    }));
+  const protein = (g: number, proteinCeiling?: boolean) =>
+    weekCheck({ days: days(g), nights: [], sessionsDone: 3, daysPerWeek: 4, proteinCeiling })
+      .protein;
+
+  it("reads a target to reach as low under 90 %", () => {
+    expect(protein(30)).toEqual({ mark: "low", avg: 30, target: 50 });
+    expect(protein(60).mark).toBe("ok");
+  });
+
+  it("never reads under a ceiling as low: a kidney limit is no goal to reach", () => {
+    expect(protein(30, true)).toEqual({ mark: "ok", avg: 30, target: 50, ceiling: true });
+    expect(protein(50, true).mark).toBe("ok");
+    expect(protein(60, true).mark).toBe("high");
+    expect(
+      weekCheck({ days: [], nights: [], sessionsDone: 0, daysPerWeek: 4, proteinCeiling: true })
+        .protein,
+    ).toEqual({
+      mark: "unknown",
+      avg: null,
+      target: null,
+      ceiling: true,
+    });
+  });
+});
+
+describe("weekCheck sessions", () => {
+  const sessions = (sessionsDone: number, daysInPlan?: number, flaggedDays = 0) =>
+    weekCheck({ days: [], nights: [], sessionsDone, daysPerWeek: 4, daysInPlan, flaggedDays })
+      .sessions;
+
+  it("judges a full week against max(1, d − 1), as before", () => {
+    expect(sessions(3)).toEqual({ mark: "ok", done: 3, planned: 4 });
+    expect(sessions(2)).toEqual({ mark: "low", done: 2, planned: 4 });
+    expect(sessions(2, 7)).toEqual({ mark: "low", done: 2, planned: 4 });
+    expect(sessions(2, undefined, 1).mark).toBe("ok"); // a marked day takes its share off: 3 - 1
+  });
+
+  it("never counts days before the plan as missed sessions", () => {
+    // Signed up today, or yesterday: too early to tell, whatever was done.
+    expect(sessions(0, 0)).toEqual({ mark: "unknown", done: 0, planned: 0, daysInPlan: 0 });
+    expect(sessions(1, 1)).toEqual({ mark: "unknown", done: 1, planned: 0, daysInPlan: 1 });
+    // Started Wednesday, trained Thursday and Saturday: Monday reads 5 plan days, 2 needed.
+    expect(sessions(2, 5)).toEqual({ mark: "ok", done: 2, planned: 2, daysInPlan: 5 });
+    expect(sessions(1, 4)).toEqual({ mark: "low", done: 1, planned: 2, daysInPlan: 4 });
+    // Started Monday, trained Mon, Tue, Thu and Fri: on track every day of the first week.
+    const done = [0, 1, 2, 2, 3, 4, 4]; // by the plan's day 0..6
+    expect(done.map((d, n) => sessions(d, n).mark)).not.toContain("low");
+    // Mon and Tue, then nothing: by Sunday 3 of 6 plan days were due.
+    expect(sessions(2, 6).mark).toBe("low");
+    // The paced share never asks more than the full week does.
+    expect(sessions(3, 6)).toEqual({ mark: "ok", done: 3, planned: 3, daysInPlan: 6 });
+    expect(sessions(0, 3, 1).mark).toBe("unknown");
+    // Nothing done yet: a plan this young is not short until the week's share asks for a session.
+    expect(sessions(0, 2).mark).toBe("unknown");
+    expect(sessions(0, 3).mark).toBe("unknown");
+    expect(sessions(0, 4).mark).toBe("low");
   });
 });

@@ -30,13 +30,15 @@ export default {
 
   // Stalled lifts
   "Bài chính đang chững": "Stalled main lifts",
-  "{name}: đang chững, buổi tới giảm 10% tạ rồi tăng lại từ từ.":
-    "{name}: stalled; next session drops the weight 10%, then builds back up.",
-  "{name}: vẫn chững sau khi giảm tạ, buổi tới đổi sang bài tương tự.":
-    "{name}: still stalled after the drop; next session swaps in a similar lift.",
-  "{name}: đi ngang khi đang giảm cân, Forge giữ nguyên mức tạ.":
-    "{name}: holding steady on a cut, so Forge keeps the weight.",
+  "{name}: đang chững. Nếu đến buổi chính của bài này vẫn vậy, Forge giảm 10% tạ rồi tăng lại từ từ.":
+    "{name}: stalled. If it still is by its main session, Forge drops the weight 10%, then builds back up.",
+  "{name}: vẫn chững sau khi giảm tạ. Nếu đến buổi chính của bài này vẫn vậy, Forge đổi sang bài tương tự.":
+    "{name}: still stalled after the drop. If it still is by its main session, Forge swaps in a similar lift.",
   "Tìm hiểu thêm về bài đang chững": "Learn more about stalls",
+  "Giảm cân mà vẫn giữ sức": "Losing weight, keeping strength",
+  "{name}: khi đang giảm cân, Forge không giảm tạ hay đổi bài vì sức nâng đi ngang.":
+    "{name}: while you're losing weight, Forge doesn't lower the weight or swap the lift because strength is flat.",
+  "Tìm hiểu thêm về giữ sức khi giảm cân": "Learn more about keeping strength on a cut",
 
   // Sets per muscle
   "Số hiệp mỗi nhóm cơ": "Sets per muscle",
@@ -102,6 +104,6 @@ export default {
   "Nhận xét tuần": "Weekly note",
   "Tìm hiểu thêm về nhận xét tuần": "Learn more about the weekly note",
   "Nhận xét có số của bạn nên đang ẩn.": "This note has your numbers, so it's hidden.",
-  "Chưa có nhận xét cho tuần này. Chỉ tiêu mới vẫn được áp dụng; bấm “Tìm hiểu thêm về calo tuần này” để xem lý do.":
-    "No note for this week yet. The new target still applies; tap “Learn more about this week's calories” to see why.",
+  "Chưa có nhận xét cho tuần này. Bấm “Tìm hiểu thêm về calo tuần này” để xem chỉ tiêu tuần này và lý do.":
+    "No note for this week yet. Tap “Learn more about this week's calories” to see this week's target and why.",
 } satisfies Record<string, string>;

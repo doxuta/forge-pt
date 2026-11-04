@@ -47,6 +47,10 @@ export default defineConfig({
         // API responses are never cached or answered by the app shell.
         navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ["**/*.{js,css,html}"],
+        // The 3D body's model (public/body3d: .glb, .webp, .json) stays out of the precache, as
+        // globPatterns only takes code. Its scene and fit worker chunks are precached with the
+        // shell they belong to: left out, an old shell after a deploy imported chunks the server
+        // no longer had and showed the flat figure until reloaded.
         cleanupOutdatedCaches: true,
         // Fallback push handler for browsers without Declarative Web Push (iOS < 18.4, desktop).
         importScripts: ["push-sw.js"],

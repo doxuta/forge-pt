@@ -70,7 +70,7 @@ const body = (over: Partial<BodyView> = {}): BodyView => ({
   due: true,
   lastDay: day(4),
   series,
-  readings: readGirths(series),
+  readings: readGirths(series, "2026-12-10"),
   ...over,
 });
 
@@ -119,6 +119,15 @@ it("opens a site's history with the change in full", async () => {
   const chart = within(sheet).getByRole("img", { name: "Biểu đồ Vòng 2 – eo" });
   expect(chart.querySelectorAll("circle")).toHaveLength(5);
   expect(chart.innerHTML).not.toContain("NaN");
+  // The one style: round gridlines, a date under each session, touch for the number.
+  expect(chart.querySelectorAll("line[stroke-dasharray]").length).toBeGreaterThanOrEqual(3);
+  expect(chart.querySelectorAll("line:not([stroke-dasharray])").length).toBeGreaterThanOrEqual(3);
+  chart.getBoundingClientRect = () =>
+    ({ left: 0, top: 0, width: 320, height: 178, right: 320, bottom: 178 }) as DOMRect;
+  fireEvent.pointerDown(chart, { clientX: 320, buttons: 1 });
+  expect(chart.querySelector("[data-readout] text")?.textContent).toMatch(
+    /^\d\d\/\d\d · [\d,]+ cm$/,
+  );
   fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   // A site never measured opens nothing.
@@ -132,13 +141,6 @@ it("goes to the measuring page, and says nothing about the day when not due", as
   expect(s.queryByText(/Đến lịch đo/)).toBeNull();
   fireEvent.click(s.getByRole("button", { name: "Nhập số đo" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/so-do"));
-});
-
-it("goes to the InBody results from the measurements", async () => {
-  const { router } = open(body({ due: false }));
-  const s = await girths();
-  fireEvent.click(await s.findByRole("button", { name: "Kết quả InBody" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/inbody"));
 });
 
 it("keeps every number out under Ẩn số, the chart too", async () => {
@@ -198,7 +200,7 @@ it("speaks English on the measurements card and its sheet", async () => {
     const sheet = await screen.findByRole("dialog");
     expect(
       within(sheet).getByText(
-        `${waist} 86 cm, down 2,6 cm from 4 weeks ago. That's more than the tape's margin of error (2,5 cm), so it's most likely a real change.`,
+        `${waist} 85,6 cm, down 2,6 cm from 4 weeks ago. That's more than the tape's margin of error (2,5 cm), so it's most likely a real change.`,
         { exact: false },
       ),
     ).toBeInTheDocument();

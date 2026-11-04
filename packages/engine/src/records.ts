@@ -1,5 +1,5 @@
 import type { Exercise, SetLog } from "./domain.ts";
-import { estimateE1rm } from "./e1rm.ts";
+import { estimateE1rm, withoutTypos } from "./e1rm.ts";
 
 export type RecordKind = "e1rm" | "load" | "reps";
 
@@ -25,7 +25,7 @@ function maxOf(values: number[]): number | null {
  */
 export function bestOf(ex: Exercise, sets: SetLog[]): PersonalBest | null {
   if (ex.pattern === "plyometric") return null;
-  const working = sets.filter((s) => !s.isWarmup);
+  const working = withoutTypos(sets).filter((s) => !s.isWarmup);
   let kind: RecordKind;
   let value: number | null;
   if (ex.loadType === "bodyweight") {

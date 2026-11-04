@@ -1,3 +1,4 @@
+import { PROTEIN_OK } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { foodTodayQueryOptions } from "../data/food.ts";
@@ -7,6 +8,7 @@ import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
+import { FLAG_WORD } from "./DayFlagSheet.tsx";
 import { KIDNEY_PROTEIN_G_PER_KG, savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
 import { Section } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
@@ -30,6 +32,11 @@ function leftLine(kind: Kind, done: number, target: number, hidden: boolean): st
   if (kind === "ceiling")
     return left > 0 ? t("Còn tối đa {n} g", { n }) : t("Đã tới mức tối đa hôm nay");
   if (left <= 0) return t("Đủ chỉ tiêu hôm nay");
+  // From 90 %, as Việc hôm nay ticks it and Tiến độ counts it: enough, with the rest as a figure.
+  if (done >= target * PROTEIN_OK)
+    return kind === "kcal"
+      ? t("Đã đủ, còn {n} kcal tới chỉ tiêu", { n })
+      : t("Đã đủ, còn {n} g đạm tới chỉ tiêu", { n });
   return kind === "kcal" ? t("Còn {n} kcal", { n }) : t("Còn {n} g đạm", { n });
 }
 
@@ -263,13 +270,13 @@ export function SummaryCard({ onDetails }: { onDetails: () => void }) {
           ) : targets?.dayFlag ? (
             // One short line; what a flagged day changes is in the library card.
             <>
-              <p>{t("Hôm nay bạn đánh dấu ốm hoặc đi xa.")}</p>
+              <p>{t("Hôm nay bạn đánh dấu: {flag}.", { flag: t(FLAG_WORD[targets.dayFlag]) })}</p>
               <button
                 type="button"
                 className="press-dim block min-h-11 text-ink"
                 onClick={() => setFlagWhy(true)}
               >
-                {t("Tìm hiểu thêm về ngày ốm, đi xa")}
+                {t("Tìm hiểu thêm về ngày khác thường")}
               </button>
             </>
           ) : sport > 0 ? (

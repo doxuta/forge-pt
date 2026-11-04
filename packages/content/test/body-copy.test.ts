@@ -24,7 +24,7 @@ const READINGS: GirthReading[] = [
   reading({
     site: "waist",
     state: "same",
-    now: 78,
+    now: 78.5,
     d4w: -1.2,
     last: { day: "2026-12-30", cm: 78 },
   }),
@@ -60,7 +60,9 @@ describe("body copy", () => {
     const [waist] = READINGS;
     expect(girthChange(waist!, false)).toBe("Gần như giữ nguyên so với 4 tuần trước");
     expect(girthDetail(waist!, false)).toContain("gần như giữ nguyên");
-    expect(girthDetail(waist!, false)).toContain("78 cm");
+    // The row's number, the newest tape, never the window's mean (78,5) as if it were measured.
+    expect(girthDetail(waist!, false)).toContain("Vòng 2 – eo 78 cm,");
+    expect(girthDetail(READINGS[1]!, false)).toContain("Bắp tay (gồng) 34,4 cm,");
     expect(girthDetail(waist!, false)).toContain("1,2 cm");
     expect(girthChange(READINGS[1]!, false)).toBe("Tăng 1,3 cm so với 4 tuần trước");
     expect(girthChange(READINGS[2]!, false)).toBe("Giảm 2,6 cm so với 4 tuần trước");

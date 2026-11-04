@@ -600,7 +600,7 @@ it("falls back to the on-device search when AI cannot read the meal", async () =
     fireEvent.click(within(sheet).getByRole("button", { name: "Đọc món" }));
     expect(
       await within(sheet).findByText(
-        "AI chưa hiểu câu này. Đây là các món tìm theo chữ bạn gõ, xem lại trước khi thêm.",
+        "AI chưa đọc được câu này. Đây là các món tìm theo chữ bạn gõ, xem lại trước khi thêm.",
       ),
     ).toBeInTheDocument();
     expect(within(await candidate(sheet, "Phở bò")).getByRole("checkbox")).toBeChecked();
@@ -1228,8 +1228,8 @@ it("logs a meal on yesterday at the time picked, and today's numbers never count
     const sheet = await openSheet();
     const day = within(sheet).getByLabelText("Ngày");
     expect(day).toHaveDisplayValue("Hôm nay");
-    // Today and the 6 days before: what the server still takes.
-    expect(within(day).getAllByRole("option")).toHaveLength(7);
+    // Today and the 7 days before: what the server still takes and Tuần qua counts.
+    expect(within(day).getAllByRole("option")).toHaveLength(8);
     fireEvent.change(day, { target: { value: YESTERDAY } });
     expect(day).toHaveDisplayValue("Hôm qua");
     const time = within(sheet).getByLabelText("Giờ ăn");
@@ -1336,12 +1336,12 @@ it("says a past day needs the network when it cannot be read", async () => {
 
 it("goes back to Hôm nay once midnight takes the picked day out of the week", () =>
   atNoon(async () => {
-    const sixBack = addDays(TODAY, -6);
+    const weekBack = addDays(TODAY, -7);
     const { queryClient } = openToday({
-      "/api/food/day": [200, { day: sixBack, items: [], totals: foodTotals([]) }],
+      "/api/food/day": [200, { day: weekBack, items: [], totals: foodTotals([]) }],
     });
     const meals = await mealsCard();
-    fireEvent.change(within(meals).getByLabelText("Ngày"), { target: { value: sixBack } });
+    fireEvent.change(within(meals).getByLabelText("Ngày"), { target: { value: weekBack } });
     expect(await within(meals).findByText("Chưa ghi món nào ngày này.")).toBeInTheDocument();
     // Past midnight that day is a week old, which the switch no longer lists; the next answer
     // for today's list shows today.
@@ -1362,7 +1362,7 @@ it("logs on today, as the day choice then says, a meal sheet left open past midn
     openToday({ "/api/food/recent": [200, { items: [dish("pho-bo")] }] });
     const sheet = await openSheet();
     fireEvent.change(within(sheet).getByLabelText("Ngày"), {
-      target: { value: addDays(TODAY, -6) },
+      target: { value: addDays(TODAY, -7) },
     });
     fireEvent.change(within(sheet).getByLabelText("Giờ ăn"), { target: { value: "20:00" } });
     vi.setSystemTime(new Date(at("00:01", addDays(TODAY, 1))));
@@ -1376,3 +1376,82 @@ it("logs on today, as the day choice then says, a meal sheet left open past midn
     fireEvent.click(within(chips).getByRole("button", { name: /^Phở bò/ }));
     expect(await queued()).toEqual([]);
   }));
+
+it("asks once when the protein typed is already more than the calories, then logs as typed", async () => {
+  openToday();
+  const sheet = await openSheet();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Tự nhập món…" }));
+  fireEvent.change(within(sheet).getByLabelText("Tên món"), { target: { value: "Ức gà" } });
+  fireEvent.change(within(sheet).getByLabelText("Calo (kcal)"), { target: { value: "30" } });
+  fireEvent.change(within(sheet).getByLabelText("Đạm (g)"), { target: { value: "30" } });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm món" }));
+  expect(within(sheet).getByLabelText("Calo (kcal)")).toHaveAccessibleDescription(
+    "Đạm 30 g đã là 120 kcal. Kiểm tra lại calo rồi bấm lần nữa.",
+  );
+  expect(await queued()).toEqual([]);
+  // A second tap on the same numbers: the user knows better.
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm món" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(await queued()).toEqual([
+    expect.objectContaining({ op: "food.log", name: "Ức gà", kcal: 30, proteinG: 30 }),
+  ]);
+});
+
+it("never asks about lean food whose protein fits its calories", async () => {
+  openToday();
+  const sheet = await openSheet();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Tự nhập món…" }));
+  fireEvent.change(within(sheet).getByLabelText("Tên món"), { target: { value: "Whey" } });
+  fireEvent.change(within(sheet).getByLabelText("Calo (kcal)"), { target: { value: "110" } });
+  fireEvent.change(within(sheet).getByLabelText("Đạm (g)"), { target: { value: "25" } });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm món" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(await queued()).toHaveLength(1);
+});
+
+it("prefills Tự nhập with the text cut at 60, never through an emoji", async () => {
+  openToday();
+  const sheet = await openSheet();
+  typeMeal(sheet, `${"x".repeat(59)}🍜 phở bò`);
+  fireEvent.click(within(sheet).getByRole("button", { name: "Tự nhập món…" }));
+  expect(within(sheet).getByLabelText("Tên món")).toHaveValue("x".repeat(59));
+});
+
+it("says a line holds at most 10 servings when an amount is cut to it", async () => {
+  openToday();
+  const sheet = await openSheet();
+  typeMeal(sheet, "12 lòng trắng trứng");
+  expect(
+    await within(sheet).findByText(
+      "Mỗi dòng tối đa 10 phần. Ăn nhiều hơn thì thêm dòng này, rồi ghi phần còn lại thêm một lần nữa.",
+    ),
+  ).toBeInTheDocument();
+  typeMeal(sheet, "2 lòng trắng trứng");
+  await within(sheet).findByRole("group", { name: "Lòng trắng trứng" });
+  expect(within(sheet).queryByText(/Mỗi dòng tối đa/)).toBeNull();
+});
+
+it("logs a 23:50 dinner tapped at 00:01 on the day the time was picked", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(at("23:55")) });
+  try {
+    openToday({ "/api/food/recent": [200, { items: [dish("pho-bo")] }] });
+    const sheet = await openSheet();
+    fireEvent.change(within(sheet).getByLabelText("Giờ ăn"), { target: { value: "23:50" } });
+    vi.setSystemTime(new Date(at("00:01", addDays(TODAY, 1))));
+    const chips = await within(sheet).findByRole("list", { name: "Món quen" });
+    fireEvent.click(within(chips).getByRole("button", { name: /^Phở bò/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await queued()).toEqual([
+      expect.objectContaining({ op: "food.log", loggedAt: at("23:50"), day: TODAY }),
+    ]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("says enough from 90 % on the rings, as Việc hôm nay ticks it", async () => {
+  openToday({ "/api/food/today": [200, todayOf([eaten(own("Cơm nhà", 2150, 150), "12:00")])] });
+  const card = await ringsCard();
+  expect(await within(card).findByText("Đã đủ, còn 210 kcal tới chỉ tiêu")).toBeInTheDocument();
+  expect(within(card).getByText("Đã đủ, còn 10 g đạm tới chỉ tiêu")).toBeInTheDocument();
+});

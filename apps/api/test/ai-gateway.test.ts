@@ -36,6 +36,62 @@ describe("ai gateway", () => {
     expect(await ai.ping()).toBe("down");
   });
 
+  it("reports down after a chat the router could not answer, until one works or 2 minutes pass", async () => {
+    let status = 503;
+    const fetch = vi.fn<Fetch>(async (url) =>
+      String(url).endsWith("/models")
+        ? ok({ data: [] })
+        : status === 200
+          ? ok({ choices: [{ message: { content: "x" } }] })
+          : new Response("quota", { status }),
+    );
+    const ai = createAiGateway({ baseUrl: "http://r/v1", models, fetch });
+    const chat = () => ai.chat("assistant", [{ role: "user", content: "x" }]);
+    expect(await ai.ping()).toBe("up");
+    await expect(chat()).rejects.toBeInstanceOf(AiUnavailableError);
+    expect(await ai.ping()).toBe("down");
+    // ping itself spends no chat call.
+    expect(fetch.mock.calls.filter(([u]) => String(u).endsWith("/chat/completions"))).toHaveLength(
+      1,
+    );
+
+    status = 200;
+    await chat();
+    expect(await ai.ping()).toBe("up");
+
+    status = 503;
+    await expect(chat()).rejects.toBeInstanceOf(AiUnavailableError);
+    const later = Date.now() + 2 * 60_000 + 1;
+    vi.spyOn(Date, "now").mockReturnValue(later);
+    expect(await ai.ping()).toBe("up");
+    vi.restoreAllMocks();
+  });
+
+  it("does not call the AI down for a chat that ran out of our own time", async () => {
+    const fetch = vi.fn<Fetch>((url, init) =>
+      String(url).endsWith("/models")
+        ? Promise.resolve(ok({ data: [] }))
+        : new Promise<Response>((_, rej) =>
+            init?.signal?.addEventListener("abort", () => rej(init.signal?.reason)),
+          ),
+    );
+    const ai = createAiGateway({ baseUrl: "http://r/v1", models, fetch });
+    await expect(
+      ai.chat("assistant", [{ role: "user", content: "x" }], { timeoutMs: 10 }),
+    ).rejects.toBeInstanceOf(AiUnavailableError);
+    expect(await ai.ping()).toBe("up");
+  });
+
+  it("reports down after a chat that could not reach the router", async () => {
+    const fetch = vi.fn<Fetch>(async (url) => {
+      if (String(url).endsWith("/models")) return ok({ data: [] });
+      throw new Error("connection refused");
+    });
+    const ai = createAiGateway({ baseUrl: "http://r/v1", models, fetch });
+    await expect(ai.chat("assistant", [])).rejects.toBeInstanceOf(AiUnavailableError);
+    expect(await ai.ping()).toBe("down");
+  });
+
   it("sends the model mapped from the route and the bearer key", async () => {
     const fetch = vi.fn<Fetch>(async () => ok({ choices: [{ message: { content: "xin chào" } }] }));
     const ai = createAiGateway({ baseUrl: "http://r/v1", apiKey: "k", models, fetch });

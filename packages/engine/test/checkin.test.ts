@@ -1,7 +1,8 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   addDays,
   bodyChangeRecord,
+  bodyEditRecord,
   currentWeight,
   daysBetween,
   type EnergyContext,
@@ -12,6 +13,7 @@ import {
   learnedMaintenance,
   maintenancePrior,
   needsGoalChange,
+  ratePctInForce,
   startRecord,
   type TargetRecord,
   targetAt,
@@ -256,6 +258,52 @@ it("keeps the number Forge wanted when the deficit cap held the target (82,4 kg,
   expect(adjust(rs, A, "2027-01-04")).toMatchObject({ kept: 2080 });
   expect(adjust(rs, A, "2027-01-04")).not.toHaveProperty("wanted");
 });
+it("names the number Forge wanted on a week the deficit cap itself moved the target", () => {
+  const cut: EnergyContext = { ...A, weightKg: 82.4, waistCm: 94, ratePctPerWeek: 0.7 };
+  const m = "2026-11-09";
+  const start = startRecord(cut, addDays(m, -35));
+  // Last week already on the "down" side, at 2150: the persistent rule skips the dead band.
+  const held: TargetRecord = {
+    ...start,
+    kind: "weekly",
+    weekStart: addDays(m, -7),
+    effectiveFrom: addDays(m, -7),
+    targetKcal: 2150,
+    prevTargetKcal: 2150,
+    maintenanceKcal: 2578,
+    status: "on_track",
+    inputs: { ...start.inputs, side: "down" },
+  };
+  const weighIns = Array.from(
+    { length: 28 },
+    (_, i): WeighIn => ({
+      day: addDays(m, i - 28),
+      kg: r3(82.4 + ((2150 - 2578) / 7700) * (i - 27)),
+      status: "ok",
+    }),
+  );
+  const row = evaluateWeek({ monday: m, records: [held], weighIns, ctx: cut });
+  // The data steps down to 2000, the deficit cap stops it at 2129: 20 kcal of the cap's own.
+  expect(row).toMatchObject({
+    status: "adjusted",
+    targetKcal: 2130,
+    inputs: { bound: "step,deficit", wantedKcal: 2000 },
+  });
+  const view = targetsView({ records: [held, row], ctx: cut, today: m });
+  const adjust = (rows: TargetRecord[]) =>
+    targetsView({ records: rows, ctx: cut, today: m }).reasons.find(
+      (r) => r.ruleId === "checkin.weekly_adjust",
+    )?.params;
+  expect(adjust([held, row])).toMatchObject({ from: 2150, to: 2130, wanted: 2000 });
+  expect(adjust([held, row])).not.toHaveProperty("kept");
+  expect(view.undoable).toBe(true);
+  // A cap that lifted a raise wanted nothing lower, and a recheck has its own line.
+  const raised = { ...row, targetKcal: 2300, inputs: { ...row.inputs, wantedKcal: 2200 } };
+  expect(adjust([held, raised])).not.toHaveProperty("wanted");
+  const recheck: TargetRecord = { ...row, status: "recheck", targetKcal: 2160 };
+  expect(adjust([held, recheck])).toMatchObject({ from: 2150, to: 2160 });
+  expect(adjust([held, recheck])).not.toHaveProperty("wanted");
+});
 it("keeps the number Forge wanted when the floor alone held the target, but not a step under 50 kcal", () => {
   // A 65-year-old woman, 150 cm and 46 kg, cutting 0,5 %/week (−253 kcal a day) at the 1200 floor.
   const small: EnergyContext = {
@@ -356,22 +404,64 @@ it("D2: answering 'Nhiều hơn' every week holds the target and the learned mai
   );
   expect(rs[3]!.inputs).toMatchObject({ intake: "more" });
 });
-it("D3: one off-target week holds its Monday and restarts the window after it", () => {
+it("D3: one off-target week holds its Monday and restarts the window 3 settling days after it", () => {
   const rs = simulate(2500, M, { intake: { "2026-11-16": "more" } });
   expect(rows(rs)).toEqual([
     ["2026-11-09", "calibrating", 2360, 2801],
     ["2026-11-16", "calibrating", 2360, 2801],
     ["2026-11-23", "intake_off", 2360, 2801],
     ["2026-11-30", "calibrating", 2360, 2801],
-    ["2026-12-07", "adjusted", 2240, 2681],
-    ["2026-12-14", "adjusted", 2170, 2605],
-    ["2026-12-21", "adjusted", 2120, 2560],
-    ["2026-12-28", "adjusted", 2100, 2538],
-    ["2027-01-04", "adjusted", 2090, 2524],
-    ["2027-01-11", "on_track", 2090, 2516],
+    ["2026-12-07", "calibrating", 2360, 2801],
+    ["2026-12-14", "adjusted", 2240, 2681],
+    ["2026-12-21", "adjusted", 2170, 2605],
+    ["2026-12-28", "adjusted", 2130, 2560],
+    ["2027-01-04", "adjusted", 2100, 2538],
+    ["2027-01-11", "adjusted", 2090, 2524],
   ]);
-  expect(rs[4]!.inputs).toMatchObject({ readyFrom: "2026-12-07" });
-  expect(rs[5]!.inputs).toMatchObject({ windowStart: "2026-11-23" });
+  expect(rs[4]!.inputs).toMatchObject({ readyFrom: "2026-12-14" });
+  expect(rs[6]!.inputs).toMatchObject({ windowStart: "2026-11-26" });
+});
+// cutter-steady: a trip week answered "Nhiều hơn" left ~1.2 kg of water that drained over the next
+// days; a window starting the Monday after it read the drain as fat loss and raised the target.
+it("D3c: the water an off-target week leaves is not read as loss on the first check-in after it", () => {
+  const off = "2026-11-16";
+  // True maintenance equals the target in force, so the true weight is flat; +1.2 kg of bloat on
+  // the first day after the week drains 0.25 kg a day.
+  const bloat = (i: number) => {
+    const d = daysBetween(addDays(off, 7), addDays(DAY0, i));
+    return d >= 0 ? Math.max(0, 1.2 - 0.25 * d) : 0;
+  };
+  const noise = Array.from({ length: 80 }, (_, i) => bloat(i));
+  // E starts at the truth (A's formula, 2801): an unbiased slope holds, only water could raise it.
+  const rs = simulate(2801, M, { intake: { [off]: "more" }, noise });
+  const first = rs.slice(1).find((r) => !["calibrating", "intake_off"].includes(r.status))!;
+  expect(first.weekStart).toBe("2026-12-14");
+  expect(first.targetKcal).toBeLessThanOrEqual(first.prevTargetKcal!);
+  expect(first.inputs.windowStart).toBe("2026-11-26");
+});
+// gainer-undereats: an honest "Ít hơn" every week held each Monday (before the tap) as "getting to
+// know your body", with a new date every week. The hold names the off-target week instead.
+it("D3b: a calibrating hold set by an off-target answer names that week; one set by a gap does not", () => {
+  const rs = simulate(2500, M, { intake: { "2026-11-16": "more" } });
+  expect(rs[4]!.inputs).toEqual({
+    readyFrom: "2026-12-14",
+    offWeek: "2026-11-16",
+    weightKg: rs[4]!.inputs.weightKg,
+  });
+  const v = targetsView({ records: rs.slice(0, 5), ctx: A, today: "2026-12-01" });
+  expect(v.reasons.find((r) => r.ruleId === "checkin.calibrating")!.params).toEqual({
+    readyFrom: "2026-12-14",
+    offWeek: "2026-11-16",
+  });
+  // A 10-day gap after the off-target week moves the start later: the gap, not the answer, holds it.
+  const gap = simulate(2500, M.slice(0, 5), {
+    intake: { "2026-11-09": "less" },
+    skip: Array.from({ length: 9 }, (_, i) => addDays("2026-11-24", i)),
+  });
+  expect(gap[5]).toMatchObject({ status: "calibrating", inputs: { readyFrom: "2026-12-21" } });
+  expect(gap[5]!.inputs.offWeek).toBeUndefined();
+  // Calibration from the start row alone keeps the plain line.
+  expect(simulate(2500, M.slice(0, 1))[1]!.inputs.offWeek).toBeUndefined();
 });
 it("D4: with seeded daily weigh-in noise (one pinned series) an adherent user ends near 2500 − 440 without a recheck", () => {
   // Gaussian σ 0.5 kg (research 02 §1.3), seed 1 of a mulberry32 generator, rounded to 0.1 kg: generated once, pinned here
@@ -661,13 +751,41 @@ it("W6: holds a week with only 3 weigh-ins, then adjusts", () => {
   expect(rs[4]).toMatchObject({ status: "few_weighins", targetKcal: 2240, inputs: { last7: 3 } });
   expect(rs[5]).toMatchObject({ status: "adjusted", targetKcal: 2170, maintenanceKcal: 2609 });
 });
-it("W7: 13 days of data is not enough", () => {
-  const rs = simulate(2500, M.slice(0, 3), { skip: ["2026-11-09"] });
+// cutter-steady: the window's first morning missed, 11-16 promised 11-23 and 11-23 then said too
+// little data. The hold counts from the first weigh-in that counts, and keeps its date.
+it("W7: 13 days of data is not enough, and the hold names the Monday the check-in runs", () => {
+  const rs = simulate(2500, M.slice(0, 4), { skip: ["2026-11-09"] });
+  expect(rs[2]).toMatchObject({ status: "calibrating", inputs: { readyFrom: "2026-11-30" } });
   expect(rs[3]).toMatchObject({
-    status: "too_little_data",
+    status: "calibrating",
     targetKcal: 2360,
-    inputs: { points: 13, spanDays: 13 },
+    inputs: { readyFrom: "2026-11-30" },
   });
+  expect(rs[4]).toMatchObject({
+    status: "adjusted",
+    inputs: { windowStart: "2026-11-10", spanDays: 20 },
+  });
+  // Weigh-ins that stop early still fall short on the span itself.
+  const stop = simulate(2500, M.slice(0, 3), {
+    skip: Array.from({ length: 3 }, (_, i) => addDays("2026-11-20", i)),
+  });
+  expect(stop[3]).toMatchObject({ status: "too_little_data", inputs: { spanDays: 11 } });
+});
+// cutter-woman, older-pain: back from Tết days after the window's start, 15/02 promised 22/02.
+it("W7b: after an off-target week, a first weigh-in five days late moves the promised Monday", () => {
+  const off = "2026-11-16";
+  const late = Array.from({ length: 5 }, (_, i) => addDays(off, 10 + i)); // 11-26 … 11-30
+  const rs = simulate(2500, M, { intake: { [off]: "more" }, skip: late });
+  // Holds made once the first weigh-in was in (12-01): before it, today was still possible.
+  const holds = rs
+    .slice(1)
+    .filter(
+      (r) => r.status === "calibrating" && r.inputs.offWeek === off && r.weekStart > late.at(-1)!,
+    );
+  const ran = rs.slice(1).find((r) => r.weekStart > "2026-11-23" && r.status !== "calibrating")!;
+  expect(holds.length).toBeGreaterThan(0);
+  for (const h of holds) expect(h.inputs.readyFrom).toBe(ran.weekStart);
+  expect(ran).toMatchObject({ weekStart: "2026-12-21", status: "adjusted" });
 });
 it("W8: a 10-day gap restarts the window", () => {
   const rs = simulate(2500, M.slice(0, 7), {
@@ -1118,4 +1236,205 @@ it("CODE-2: a gainer whose maintenance is 12 % over the formula still gains with
   const last = rs.at(-1)!;
   expect(last.targetKcal).toBeGreaterThan(last.maintenanceKcal);
   expect(Number(last.inputs.weightKg)).toBeGreaterThan(OWNER.weightKg);
+});
+// cutter-woman: holds went on storing 1580 while Hôm nay showed 1610 under the lean rule's smaller
+// deficit cap, so the next check-in said "kept 1580" and the target fell with no change notice.
+describe("a target the safety caps moved on read", () => {
+  const leanWoman: EnergyContext = {
+    ...A,
+    sex: "female",
+    age: 29,
+    heightCm: 158,
+    weightKg: 56.3,
+    waistCm: 75,
+    goal: "lose",
+    ratePctPerWeek: 1,
+    level: "novice",
+  };
+  const week = (weekStart: string, p: Partial<TargetRecord>): TargetRecord => ({
+    kind: "weekly",
+    weekStart,
+    effectiveFrom: weekStart,
+    targetKcal: 1580,
+    maintenanceKcal: 2111,
+    prevTargetKcal: 1580,
+    status: "few_weighins",
+    largeChangeDay: DAY0,
+    goal: "lose",
+    ratePctPerWeek: 1,
+    inputs: { weightKg: 57 },
+    ...p,
+    undone: false,
+  });
+  const records = [
+    week("2027-02-01", { status: "adjusted", inputs: { weightKg: 57.6, side: "up" } }),
+    week("2027-02-08", { inputs: { weightKg: 57.3, last7: 3 } }),
+    week("2027-02-15", { status: "calibrating", inputs: { weightKg: 56.9 } }),
+    week("2027-02-22", { status: "too_little_data", inputs: { weightKg: 56.5 } }),
+  ];
+  const monday = "2027-03-01";
+  const weighIns: WeighIn[] = Array.from({ length: 28 }, (_, i) => ({
+    day: addDays("2027-02-01", i),
+    kg: 57.6 - 0.05 * i,
+    status: "ok",
+  }));
+  const check = (rs: readonly TargetRecord[], ws = weighIns) => {
+    const row = evaluateWeek({ monday, records: rs, weighIns: ws, ctx: leanWoman });
+    return { row, view: targetsView({ records: [...rs, row], ctx: leanWoman, today: monday }) };
+  };
+
+  it("shows 1610 from the stored 1580 before the check-in", () => {
+    expect(targetsView({ records, ctx: leanWoman, today: "2027-02-28" }).targetKcal).toBe(1610);
+  });
+  it("a hold stores the number on screen", () => {
+    const { row, view } = check(
+      records,
+      weighIns.filter((w) => w.day < "2027-02-22" || w.day > "2027-02-25"),
+    );
+    expect(row).toMatchObject({ status: "few_weighins", targetKcal: 1610, prevTargetKcal: 1610 });
+    expect(view).toMatchObject({ targetKcal: 1610, weekChange: null });
+  });
+  it("a check-in inside the dead band keeps the number on screen, not the stored one", () => {
+    const { row, view } = check(records);
+    expect(row).toMatchObject({ status: "on_track", targetKcal: 1610, prevTargetKcal: 1610 });
+    expect(view).toMatchObject({ targetKcal: 1610, weekChange: null });
+    expect(view.reasons.find((r) => r.ruleId === "checkin.weekly_adjust")?.params).toMatchObject({
+      kept: 1610,
+    });
+  });
+  it("a real change is announced from the number on screen", () => {
+    const rs = [
+      ...records.slice(0, -1),
+      { ...records[3]!, inputs: { weightKg: 56.5, side: "up" } },
+    ];
+    const { row, view } = check(rs);
+    expect(row).toMatchObject({ status: "adjusted", targetKcal: 1620, prevTargetKcal: 1610 });
+    expect(view.weekChange).toEqual({ fromKcal: 1610, toKcal: 1620, undone: false });
+  });
+});
+
+it("a small Hồ sơ edit (confirmed, not a jump) restarts no check-in window once maintenance is learned", () => {
+  const rs = simulate(2500, M.slice(0, 3)); // learned on 11-23
+  expect(learnedMaintenance(rs)).toBe(true);
+  // Daily weigh-ins, and each Wednesday the user retypes the weight in Hồ sơ ±0.3 kg (restart).
+  const edits: Record<string, number> = {
+    "2026-11-25": -0.3,
+    "2026-12-02": 0.3,
+    "2026-12-09": -0.1,
+  };
+  const weighIns: WeighIn[] = Array.from({ length: daysBetween(DAY0, "2026-12-21") }, (_, i) => {
+    const day = addDays(DAY0, i);
+    const kg = r3(80 - 0.02 * i);
+    const edit = edits[day];
+    return edit === undefined
+      ? { day, kg, status: "ok" }
+      : { day, kg: kg + edit, status: "confirmed" };
+  });
+  for (const m of ["2026-11-30", "2026-12-07", "2026-12-14"]) {
+    const before = weighIns.filter((w) => w.day < m);
+    const ctx = { ...A, weightKg: r2(currentWeight(before, A.weightKg)) };
+    const row = evaluateWeek({ monday: m, records: rs, weighIns: before, ctx });
+    expect(["adjusted", "on_track"]).toContain(row.status);
+    rs.push(row);
+  }
+});
+it("Monday's change starts from the target Hôm nay showed, re-clamped when a cut crossed BMI 20", () => {
+  const lean: EnergyContext = { ...A, heightCm: 170, weightKg: 59, waistCm: 75 };
+  const weighIns: WeighIn[] = Array.from({ length: 56 }, (_, i) => ({
+    day: addDays(DAY0, i),
+    kg: r3(59 - 0.08 * i),
+    status: "ok",
+  }));
+  const rs: TargetRecord[] = [startRecord(lean, DAY0)];
+  let reclamped = 0;
+  for (const m of M.slice(0, 7)) {
+    const before = weighIns.filter((w) => w.day < m);
+    const ctx = { ...lean, weightKg: r2(currentWeight(before, lean.weightKg)) };
+    const sunday = targetsView({ records: rs, ctx, today: addDays(m, -1) }).targetKcal;
+    const row = evaluateWeek({ monday: m, records: rs, weighIns: before, ctx });
+    expect(row.prevTargetKcal).toBe(sunday);
+    if (sunday !== rs.at(-1)!.targetKcal) reclamped++;
+    rs.push(row);
+    const monday = targetsView({ records: rs, ctx, today: m });
+    if (monday.weekChange) expect(monday.weekChange.fromKcal).toBe(sunday);
+  }
+  expect(reclamped).toBeGreaterThan(0); // the case is really covered
+});
+it("a rate the safety cap turns into the same rate is no goal change", () => {
+  const advanced: EnergyContext = { ...A, goal: "gain", ratePctPerWeek: 0.25, level: "advanced" };
+  const rs = [startRecord(advanced, DAY0)];
+  expect(needsGoalChange(rs, { ...advanced, ratePctPerWeek: 0.5 })).toBe(false); // both 0.25
+  const mid: EnergyContext = { ...advanced, level: "intermediate" };
+  expect(needsGoalChange([startRecord(mid, DAY0)], { ...mid, ratePctPerWeek: 0.5 })).toBe(true);
+});
+
+it("holds a pregnant user with a gain goal at maintenance: the reason, a goal change and the rate agree", () => {
+  const frozen = { ...NONE, noCalorieDeficit: true };
+  const ctx: EnergyContext = {
+    ...A,
+    sex: "female",
+    heightCm: 160,
+    weightKg: 62,
+    goal: "gain",
+    limits: frozen,
+  };
+  const start = startRecord(ctx, DAY0);
+  const view = targetsView({ records: [start], ctx, today: DAY0 });
+  expect(view.status).toBe("paused_screening");
+  expect(view.targetKcal).toBe(Math.round(start.maintenanceKcal / 10) * 10);
+  // No numbers in the reason: nothing above maintenance is promised.
+  expect(view.reasons.find((r) => r.ruleId === "energy.rate")).toEqual({ ruleId: "energy.rate" });
+  expect(ratePctInForce(view.reasons)).toBe(0);
+  // A goal change mid-week never hands out the surplus the frozen weekly row would take back.
+  const recomp = goalChangeRecord(
+    [start],
+    { ...ctx, goal: "recomp", ratePctPerWeek: 0 },
+    "2026-11-04",
+  );
+  const back = goalChangeRecord([start, recomp], { ...ctx, ratePctPerWeek: 0.5 }, "2026-11-05");
+  expect(back.targetKcal).toBe(start.targetKcal);
+});
+
+it("names the capped rate in force, never the one picked", () => {
+  const view = targetsView({
+    records: [startRecord({ ...A, ratePctPerWeek: 1 }, DAY0)],
+    ctx: { ...A, ratePctPerWeek: 1, limits: { ...NONE, deficitCapMild: true } },
+    today: DAY0,
+  });
+  expect(ratePctInForce(view.reasons)).toBe(0.25);
+});
+
+it("keeps the weigh-ins so far through a small Hồ sơ correction, and restarts on a real one", () => {
+  const day = "2026-11-19";
+  const start = startRecord(A, DAY0);
+  const fix = bodyEditRecord([start], { ...A, heightCm: 176 }, day);
+  expect(fix).toMatchObject({
+    kind: "goal_change",
+    effectiveFrom: day,
+    prevTargetKcal: start.targetKcal,
+    status: "calibrating",
+    largeChangeDay: DAY0,
+    inputs: { readyFrom: start.inputs.readyFrom, weightKg: A.weightKg },
+  });
+  expect(fix.targetKcal).toBe(startRecord({ ...A, heightCm: 176 }, day).targetKcal);
+
+  // A hold row has no readyFrom of its own to promise: its status and numbers carry over as they are.
+  const hold: TargetRecord = {
+    ...start,
+    kind: "weekly",
+    status: "few_weighins",
+    inputs: { last7: 2, weightKg: A.weightKg },
+  };
+  expect(bodyEditRecord([start, hold], { ...A, heightCm: 176 }, day)).toMatchObject({
+    status: "few_weighins",
+    inputs: { last7: 2 },
+  });
+
+  // Moves the target past the large-change line: a new calibration.
+  const heavy = { ...A, jobActivity: "heavy" as const };
+  expect(bodyEditRecord([start], heavy, day)).toEqual(bodyChangeRecord([start], heavy, day));
+  // A new goal the same day recalibrates however small the edit.
+  const recomp = { ...A, goal: "recomp" as const, ratePctPerWeek: 0 };
+  const goal = goalChangeRecord([start], recomp, day);
+  expect(bodyEditRecord([start, goal], { ...recomp, heightCm: 176 }, day).largeChangeDay).toBe(day);
 });

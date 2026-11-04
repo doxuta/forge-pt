@@ -271,6 +271,7 @@ describe("editing a finished session", () => {
       feeling: "hard",
       jointPain: false,
     };
+    t.clock.now = new Date(minute(70));
     expect(await t.sync([again])).toMatchObject({ applied: 1 });
     expect(await done()).toBe(1);
     expect((await t.json<SessionDetail>(`/api/sessions/${t.S}`)).finishedAt).toBe(minute(70));
@@ -420,14 +421,15 @@ describe("editing a finished session", () => {
 });
 
 describe("fixing a logged set for a week after the session", () => {
-  it("takes a typo fixed two days later: the record and the next load follow it (office sim: calf raise 200 → 20)", async () => {
+  it("never takes a typo next to the session's other sets as the next load or a record, and takes its fix two days later (office sim: calf raise 200 → 20)", async () => {
     const typo = await officeWeek(200);
     const direct = await officeWeek(20);
     // Friday morning, two days after Lower A.
     const friday = at("2026-10-30", "07:50");
     for (const w of [typo, direct]) w.clock.now = new Date(friday);
-    expect(await typo.nextCalf()).not.toBe(await direct.nextCalf());
-    expect((await typo.record())?.value).toBe(200);
+    // 200 × 12 beside 20 × 12 is over twice the e1RM of the session's other set (withoutTypos).
+    expect(await typo.nextCalf()).toBe(await direct.nextCalf());
+    expect((await typo.record())?.value).toBe(20);
 
     const fix = edit(typo.setIds[1] as string, 20, 12, 2, friday);
     expect(await typo.sync([fix])).toEqual({ applied: 1, duplicates: 0, rejected: [] });

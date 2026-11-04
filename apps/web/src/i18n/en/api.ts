@@ -39,9 +39,13 @@ export default {
   "Chưa có tuần nào để hỏi": "No week to ask about yet",
   // Weigh-in, waist, sleep, steps, day marks
   "Cân nặng phải từ 30 đến 250 kg": "Weight must be 30–250 kg",
-  "Vòng eo phải từ 10 đến 300 cm": "Waist must be 10–300 cm",
+  "Vòng eo phải từ 40 đến 200 cm": "Waist must be 40–200 cm",
+  "Chỉ xoá được số đo hôm nay hoặc tối đa 6 ngày trước":
+    "You can only delete a measurement from today or the 6 days before",
+  "Không có số đo nào ngày này": "No measurement on that day",
   "Nhập giờ dạng 23:30": "Enter a time like 23:30",
   "Giấc ngủ phải dài từ 30 phút đến 18 tiếng": "Sleep must be between 30 minutes and 18 hours",
+  "Giờ dậy chưa tới. Kiểm tra lại giờ dậy.": "That wake-up time hasn't come yet. Check it again.",
   "Số bước phải từ 0 đến 100.000": "Steps must be 0–100,000",
   // The day sheet's labels (sheets.ts).
   "Chọn ốm, đi xa hoặc nghỉ vì việc khác": "Choose Sick, Away or Off for another reason",
@@ -86,4 +90,7 @@ export default {
     "AI can't read the photo right now. Try again later, or type it in.",
   "Lần đo này đã có trong Forge": "This scan is already in Forge",
   "Ngày đo không được sau hôm nay": "The scan date can't be after today",
+  "Ngày đo phải từ năm 2000 trở đi": "The scan date must be in 2000 or later",
+  "Các số của lần đo không khớp nhau, kiểm tra lại":
+    "The scan's numbers don't add up; check them again",
 } satisfies Record<string, string>;

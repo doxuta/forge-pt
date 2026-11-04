@@ -23,23 +23,31 @@ import {
   bodyVerdict,
   buildSession,
   currentWeight,
+  daysBetween,
   E1RM_GAIN_PCT_4W,
+  EASED_RULES,
   e1rmPoints,
+  FOOD_DAYS_BACK,
   type FoodDay,
   foodTotals,
   formatNumberVi,
-  gainRateCap,
   type HabitStatus,
   latestWaist,
   localDate,
   localMidnight,
+  MACROS,
   measureDue,
+  type ProgramSpan,
   type ProgressLift,
   type ProgressView,
+  plannedDays,
   projectionBand,
   type Reason,
+  ratePctInForce,
   readGirths,
   type SetLog,
+  type SportEntry,
+  sessionMinutes,
   TEMPLATES,
   trendRate,
   type WeekStreak,
@@ -47,6 +55,7 @@ import {
   weekStartLocal,
   weekStreak,
   weightTrend,
+  whtrShown,
 } from "@forge/engine";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte } from "drizzle-orm";
 import { Hono } from "hono";
@@ -65,8 +74,8 @@ const WINDOW_DAYS = 84;
 const FOOD_DAYS = 14;
 
 /**
- * Each of `days` (by default the last FOOD_DAYS, newest first) that had a target, in that order;
- * today reads Hôm nay's own numbers.
+ * Each of `days` (by default the last FOOD_DAYS, newest first) that had a target or has meals, in
+ * that order; today reads Hôm nay's own numbers.
  */
 export async function foodDaysFor(
   db: AppDeps["db"],
@@ -102,10 +111,13 @@ export async function foodDaysFor(
     targetsOn(db, userId, at, days),
   ]);
   targets.set(today.day, { kcal: today.kcal, proteinG: today.proteinG });
+  // Meals logged for a day before the first target (Bữa ăn takes the week before onboarding) are
+  // judged against the first target Forge set, so Tiến độ counts the days Bữa ăn lists.
+  const first = targets.get([...targets.keys()].sort()[0] as string);
   return days.flatMap((day) => {
-    const target = targets.get(day);
-    if (!target) return [];
     const items = rows.filter((r) => r.day === day);
+    const target = targets.get(day) ?? (items.length > 0 ? first : undefined);
+    if (!target) return [];
     const totals = items.length > 0 ? foodTotals(items) : null;
     return [
       {
@@ -167,8 +179,27 @@ export async function liftsFor(
   // A main lift swapped away mid-session (or by a stall) keeps the points it logged in the window.
   for (const s of inWindow)
     for (const pe of s.plan.exercises) if (pe.role === "main") ids.add(pe.exerciseId);
-  const done = inWindow.map((s) => ({ day: localDate(s.startedAt), sets: s.logs }));
+  // Each session's exercises it lightened on purpose: their points do not judge strength.
+  const isEased = (r: Reason) => EASED_RULES.has(r.ruleId);
+  const done = inWindow.map((s) => ({
+    day: localDate(s.startedAt),
+    sets: s.logs,
+    // A lift swapped in is picked and loaded by the lifter, not eased: only the planned id counts.
+    // A break's whole ramp is eased, though only its first session cuts the load: the session's own
+    // reason says so for every exercise in it.
+    eased: new Set(
+      s.plan.exercises
+        .filter((e) => s.plan.reasons.some(isEased) || e.reasons.some(isEased))
+        .map((e) => e.exerciseId),
+    ),
+  }));
   const plan = buildSession(input);
+  // What Tuần calls stalled and acts on: a cut's "keep" says no such thing.
+  const stalled = new Set(
+    [...input.stallActions]
+      .filter(([, action]) => action !== "keep")
+      .map(([itemKey]) => lastExerciseForItem.get(itemKey)),
+  );
   return [...ids].flatMap((id): ProgressLift[] => {
     const ex = exerciseById(id);
     if (!ex?.e1rmEligible) return [];
@@ -182,6 +213,7 @@ export async function liftsFor(
         exerciseId: id,
         nameVi: ex.nameVi,
         points,
+        ...(stalled.has(id) && { stalled: true as const }),
         next:
           pe && first
             ? { loadKg: first.loadKg, reps: first.targetReps, reasons: pe.reasons }
@@ -251,12 +283,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
 
   // The trend runs over every weigh-in so the window's first point is already settled.
   const series = weightTrend(weighs);
-  const rate = trendRate(series);
-  // The rate the check-in applies, the level's cap included: never advice to lower a capped rate.
-  const appliedRate =
-    profile.goal === "gain"
-      ? Math.min(profile.ratePctPerWeek, gainRateCap(profile.level))
-      : profile.ratePctPerWeek;
+  const rate = trendRate(series, targets.day);
   const lastTrend = series.at(-1);
   // A maintenance clamped at its edge (recheck) is not trusted for a forecast.
   const projection =
@@ -277,7 +304,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
   const rawBmi = bmi(weightKg, profile.heightCm);
   const bmiValue = bmiShown(rawBmi);
   const waistCm = latestWaist(waist, profile.waistCm);
-  const whtr = waistCm !== null ? round2(waistCm / profile.heightCm) : null;
+  const whtr = waistCm !== null ? whtrShown(waistCm, profile.heightCm) : null;
   const lifts = await liftsFor(db, userId, at, from);
   const foodDays = await foodDaysFor(db, userId, at, {
     day: targets.day,
@@ -286,7 +313,7 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
   });
   // "Tuần qua": the 7 days before today.
   const weekFrom = addDays(targets.day, -7);
-  const [sleep, done, steps, flags] = await Promise.all([
+  const [sleep, done, steps, flags, spans] = await Promise.all([
     db
       .select({
         day: sleepLogs.day,
@@ -319,25 +346,38 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
       .select({ day: dayFlags.day })
       .from(dayFlags)
       .where(and(eq(dayFlags.userId, userId), gte(dayFlags.day, weekFrom))),
+    // Every program, active or not: the first one starts the habit, a later one starts nothing over.
+    programSpans(db, userId),
   ]);
   // Steps: the newest log of the last 7 days (today included: it describes the days before),
   // and the newest of the 7 before that.
   const stepsIn = (from: string, to: string) =>
     steps.find((s) => s.day >= from && s.day <= to)?.steps ?? null;
   const inWeek = (day: string) => day >= weekFrom && day < targets.day;
+  const flagged = new Set(flags.map((f) => f.day).filter(inWeek));
+  // No program: nothing is planned at all. Days before the first one are never missed sessions, and
+  // a change of program later on starts nothing over.
+  const firstDay = spans[0]?.from;
   const check = weekCheck({
     days: foodDays.filter((d) => inWeek(d.day)),
     nights: sleep.filter((n) => inWeek(n.day)),
-    // Training days, not sessions: two sessions on one day are one day, as habit pacing counts.
-    sessionsDone: new Set(done.map((d) => localDate(d.startedAt))).size,
-    flaggedDays: flags.filter((f) => inWeek(f.day)).length,
+    // Done sessions, as the streak counts them, so a week it calls met never reads short here.
+    sessionsDone: done.length,
+    flaggedDays: flagged.size,
+    beforeProgram: firstDay === undefined ? 7 - flagged.size : 0,
+    proteinCeiling: targets.macros.proteinGPerKg === MACROS.proteinGPerKg.kidney,
     steps: {
       avg: stepsIn(addDays(targets.day, -6), targets.day),
       prevAvg: stepsIn(addDays(targets.day, -13), addDays(targets.day, -7)),
     },
     weightKg,
-    daysPerWeek: profile.daysPerWeek,
+    daysPerWeek: plannedDays(spans, weekFrom, targets.day) ?? profile.daysPerWeek,
+    ...(firstDay !== undefined && { daysInPlan: daysBetween(firstDay, targets.day) }),
     checkinStatus: targets.status,
+    ...(targets.weekChange &&
+      !targets.weekChange.undone && {
+        targetChange: { fromKcal: targets.weekChange.fromKcal, toKcal: targets.weekChange.toKcal },
+      }),
   });
 
   const reasons: Reason[] = [];
@@ -361,9 +401,9 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
     ruleId: "progress.strength_range",
     params: { level: profile.level, range: `${formatNumberVi(lo)}–${formatNumberVi(hi)}%` },
   });
-  // The effective rate after the caps, the same number Today shows.
-  const ratePct = targets.reasons.find((r) => r.ruleId === "energy.rate")?.params?.ratePct;
-  if (ratePct !== undefined) {
+  // The effective rate after the caps, the same number Today shows: the plan the user is really on.
+  const ratePct = ratePctInForce(targets.reasons);
+  if (ratePct !== 0) {
     if (profile.goal === "gain")
       reasons.push({ ruleId: "progress.lean_gain_range", params: { rate: ratePct } });
     if (profile.goal === "lose")
@@ -382,7 +422,10 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
         ? "screening"
         : targets.status === "recheck"
           ? "recheck"
-          : null,
+          : targets.status === "intake_off" ||
+              targets.reasons.some((r) => r.ruleId === "checkin.calibrating" && r.params?.offWeek)
+            ? "intake"
+            : null,
     body: {
       bmi: bmiValue,
       bmiBand: bmiBand(rawBmi),
@@ -398,22 +441,36 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
     weekCheck: check,
     verdict: bodyVerdict({
       goal: profile.goal,
-      ratePctPerWeek: appliedRate,
+      ratePctPerWeek: ratePct,
       weightKg,
       heightCm: profile.heightCm,
       today: targets.day,
-      trend: series,
-      girths: readGirths(await seriesOf(db, userId)),
+      weighIns: weighs,
+      girths: readGirths(await seriesOf(db, userId), targets.day),
       lifts,
       since: switchedOn,
     }),
     analysis: await analysis,
     level: profile.level,
     goal: profile.goal,
-    ratePctPerWeek: appliedRate,
+    ratePctPerWeek: ratePct,
     reasons,
   };
   return view;
+}
+
+/** Every program of the user, oldest first: each was in force until the next one started. */
+async function programSpans(db: Db, userId: string): Promise<ProgramSpan[]> {
+  const rows = await db
+    .select({ templateKey: programs.templateKey, startedAt: programs.startedAt })
+    .from(programs)
+    .where(eq(programs.userId, userId))
+    .orderBy(asc(programs.startedAt));
+  return rows.map((p) => ({
+    from: localDate(p.startedAt),
+    // A program has no days column: its template has one slot per training day.
+    daysPerWeek: TEMPLATES[p.templateKey].slots.length,
+  }));
 }
 
 /** GET /api/stats; also the assistant's context. 409 without a profile. */
@@ -421,40 +478,47 @@ export async function statsView(db: Db, userId: string, at: Date): Promise<Stats
   const monday = weekStartLocal(at);
   const weekFrom = localMidnight(monday);
   const weekTo = localMidnight(addDays(monday, 7));
-  const [[profile], [program], done, habit, sports, lastMeasured, flags] = await Promise.all([
-    db
-      .select({
-        daysPerWeek: profiles.daysPerWeek,
-        cadenceDays: profiles.measureCadenceDays,
-      })
-      .from(profiles)
-      .where(eq(profiles.userId, userId)),
-    db
-      .select({ templateKey: programs.templateKey })
-      .from(programs)
-      .where(and(eq(programs.userId, userId), eq(programs.active, true)))
-      .orderBy(desc(programs.startedAt))
-      .limit(1),
-    db
-      .select({ startedAt: sessions.startedAt, finishedAt: sessions.finishedAt })
-      .from(sessions)
-      .where(and(eq(sessions.userId, userId), eq(sessions.status, "done"))),
-    // Reads programs.startedAt and today's in-progress session; the streak counts done ones only.
-    loadHabit(db, userId, at),
-    db
-      .select({ startedAt: sportSessions.startedAt, minutes: sportSessions.durationMin })
-      .from(sportSessions)
-      .where(
-        and(
-          eq(sportSessions.userId, userId),
-          gte(sportSessions.startedAt, weekFrom),
-          lt(sportSessions.startedAt, weekTo),
+  const [[profile], [program], spans, done, habit, sports, lastMeasured, flags] = await Promise.all(
+    [
+      db
+        .select({
+          daysPerWeek: profiles.daysPerWeek,
+          cadenceDays: profiles.measureCadenceDays,
+        })
+        .from(profiles)
+        .where(eq(profiles.userId, userId)),
+      db
+        .select({ templateKey: programs.templateKey })
+        .from(programs)
+        .where(and(eq(programs.userId, userId), eq(programs.active, true)))
+        .orderBy(desc(programs.startedAt))
+        .limit(1),
+      programSpans(db, userId),
+      db
+        .select({
+          startedAt: sessions.startedAt,
+          finishedAt: sessions.finishedAt,
+          pausedMs: sessions.pausedMs,
+        })
+        .from(sessions)
+        .where(and(eq(sessions.userId, userId), eq(sessions.status, "done"))),
+      // Reads programs.startedAt and today's in-progress session; the streak counts done ones only.
+      loadHabit(db, userId, at),
+      db
+        .select({ startedAt: sportSessions.startedAt, minutes: sportSessions.durationMin })
+        .from(sportSessions)
+        .where(
+          and(
+            eq(sportSessions.userId, userId),
+            gte(sportSessions.startedAt, weekFrom),
+            lt(sportSessions.startedAt, weekTo),
+          ),
         ),
-      ),
-    lastMeasureDay(db, userId),
-    // Days marked ill or away: the streak does not count them as missed sessions.
-    db.select({ day: dayFlags.day }).from(dayFlags).where(eq(dayFlags.userId, userId)),
-  ]);
+      lastMeasureDay(db, userId),
+      // Days marked ill or away: the streak does not count them as missed sessions.
+      db.select({ day: dayFlags.day }).from(dayFlags).where(eq(dayFlags.userId, userId)),
+    ],
+  );
   if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
   // A program has no days column: its template has one slot per training day.
   const daysPerWeek = program ? TEMPLATES[program.templateKey].slots.length : profile.daysPerWeek;
@@ -465,9 +529,7 @@ export async function statsView(db: Db, userId: string, at: Date): Promise<Stats
     const day = localDate(startedAt);
     minutes.set(day, (minutes.get(day) ?? 0) + n);
   };
-  for (const s of done)
-    if (s.finishedAt)
-      add(s.startedAt, Math.round((s.finishedAt.getTime() - s.startedAt.getTime()) / 60_000));
+  for (const s of done) if (s.finishedAt) add(s.startedAt, sessionMinutes(s, s.finishedAt));
   for (const s of sports) add(s.startedAt, s.minutes);
   const doneDays = done.map((s) => localDate(s.startedAt));
   const stats: Stats = {
@@ -476,6 +538,7 @@ export async function statsView(db: Db, userId: string, at: Date): Promise<Stats
       daysPerWeek,
       at,
       flags.map((f) => f.day),
+      (week) => plannedDays(spans, week, addDays(week, 7)) ?? daysPerWeek,
     ),
     planned: daysPerWeek,
     lastWeeks: Array.from({ length: 6 }, (_, i) => {
@@ -501,11 +564,12 @@ export function progressRoutes(deps: AppDeps) {
       .get("/progress", requireUser(deps), requireNotBlocked(deps), async (c) =>
         c.json(await progressView(db, c.var.user.id, now())),
       )
-      // "Ăn uống từng ngày" as a calendar: every day of one month up to today that had a target,
-      // oldest first. A month is "YYYY-MM"; a month after today's is empty.
+      // "Ăn uống từng ngày" as a calendar: every day of one month up to today that had a target or
+      // has meals, oldest first. A month is "YYYY-MM"; a month after today's is empty.
       .get("/progress/food-month", requireUser(deps), requireNotBlocked(deps), async (c) => {
         const month = c.req.query("month") ?? "";
-        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
+        // Not year 0000: Postgres has none.
+        if (!/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(month))
           return c.json({ error: "invalid", message: "Tháng phải có dạng YYYY-MM" }, 422);
         const at = now();
         const targets = await loadTargets(db, c.var.user.id, at);
@@ -524,6 +588,32 @@ export function progressRoutes(deps: AppDeps) {
           days,
         );
         return c.json({ days: foodDays });
+      })
+      // The sports the log sheet lists, newest first: as far back as one can still be logged.
+      .get("/sports", requireUser(deps), async (c) => {
+        const rows = await db
+          .select({
+            id: sportSessions.id,
+            kind: sportSessions.kind,
+            startedAt: sportSessions.startedAt,
+            durationMin: sportSessions.durationMin,
+          })
+          .from(sportSessions)
+          .where(
+            and(
+              eq(sportSessions.userId, c.var.user.id),
+              gte(
+                sportSessions.startedAt,
+                localMidnight(addDays(localDate(now()), -FOOD_DAYS_BACK)),
+              ),
+            ),
+          )
+          .orderBy(desc(sportSessions.startedAt));
+        const sports: SportEntry[] = rows.map((s) => ({
+          ...s,
+          startedAt: s.startedAt.toISOString(),
+        }));
+        return c.json({ sports });
       })
       .get("/records", requireUser(deps), async (c) => {
         const userId = c.var.user.id;

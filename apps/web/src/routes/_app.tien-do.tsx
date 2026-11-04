@@ -32,7 +32,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, EyeIcon, EyeOffIcon } from "../components/icons.tsx";
-import { LineChart, segments } from "../components/LineChart.tsx";
+import { axisTicks, dayTicks, LineChart, PLOT_WIDTH } from "../components/LineChart.tsx";
 import { ModalSheet, SheetTitle } from "../components/ModalSheet.tsx";
 import { savedLine } from "../components/NextSessionCard.tsx";
 import { hoursVi } from "../components/SleepSheet.tsx";
@@ -43,6 +43,7 @@ import { averageNote, rateWords } from "../components/WeightCard.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { analysisQueryOptions } from "../data/analysis.ts";
 import { type BodyView, bodyQueryOptions } from "../data/body.ts";
+import { inbodyQueryOptions } from "../data/inbody.ts";
 import { flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
 import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
@@ -116,9 +117,11 @@ const STRENGTH_WHY = [
 const NO_PROJECTION = "Cân đều khoảng 3 tuần để Forge đoán được cân nặng 8 tuần tới.";
 const HELD: Record<NonNullable<ProgressView["projectionHeld"]>, string> = {
   screening:
-    "Chưa đoán được cân nặng 8 tuần tới: theo câu hỏi sức khỏe lúc đầu, chỉ tiêu đang ở mức giữ cân.",
+    "Chưa đoán được cân nặng 8 tuần tới: theo câu trả lời sức khỏe của bạn, chỉ tiêu đang ở mức giữ cân.",
   recheck:
     "Chưa đoán được cân nặng 8 tuần tới: Forge chờ bạn xem lại cách ăn và cách cân ở tab Tuần.",
+  intake:
+    "Chưa đoán được cân nặng 8 tuần tới: những tuần bạn báo ăn lệch chỉ tiêu không được dùng để tính.",
 };
 /** kg to one decimal, in the reader's style ("78,7" / "78.7"). */
 const kg = numberVi;
@@ -195,7 +198,7 @@ function Progress() {
               {t("Cách Forge chấm tuần qua")}
             </LinkRow>
           </Section>
-          {/* What was eaten is not a body number, so "Ẩn số" leaves it shown. */}
+          {/* "Ẩn số" covers every food-log number (spec 10-29 A.6): the calendar hides them too. */}
           <Section id="tien-do-an-uong" title={t("Ăn uống từng ngày")}>
             <div className={CARD}>
               <FoodCalendar fallback={data.foodDays.filter((d) => d.day !== unfinished)} />
@@ -299,6 +302,31 @@ function AnalysisRow() {
   );
 }
 
+/**
+ * The newest InBody weight beside the scale's, when it is not that weigh-in already: another
+ * scale and another time of day, so it is shown, never averaged in (a scan from today becomes
+ * the day's weigh-in on the server when nothing was weighed yet).
+ */
+function InBodyWeight({ last }: { last: { day: string; kg: number } }) {
+  const { data } = useQuery(inbodyQueryOptions);
+  const scan = data?.scans[0];
+  if (!scan) return null;
+  const day = localDate(new Date(scan.measuredAt));
+  if (day < last.day || (day === last.day && scan.weightKg === last.kg)) return null;
+  const time = new Intl.DateTimeFormat(locale(), {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(new Date(scan.measuredAt));
+  return (
+    <p className="mt-1 t-sub text-text-2">
+      {t(LINE, { day: dayShort(day), time, kg: kg(scan.weightKg) })}
+    </p>
+  );
+}
+const LINE = "InBody {day} lúc {time}: {kg} kg, máy và giờ đo khác nên không tính vào trung bình.";
+
 function WeightBody({ data }: { data: ProgressView }) {
   const { rateKgPerWeek, projection, projectionHeld } = data;
   // A confirmed jump restarts the average; what came before it (an old scale, a typo) is another
@@ -323,25 +351,55 @@ function WeightBody({ data }: { data: ProgressView }) {
       {lastWeighIn.status === "excluded" && (
         <p className="t-sub text-text-2">{t("Chưa tính vào trung bình.")}</p>
       )}
+      <InBodyWeight last={lastWeighIn} />
     </div>
   );
+  if (!lastWeighIn) return <p className="t-sub">{t("Cần 3 lần cân để có cân nặng trung bình.")}</p>;
+  // x = days since the first point on the chart (weigh-ins start before the average does).
+  const days = [...trend.slice(0, 1).map((t) => t.day), ...weighIns.map((w) => w.day)].sort();
+  // At least the last week up to today, as Health's W view, growing with the data (the owner found
+  // two weigh-ins lost at the edge of an empty month): a real time axis, never an empty one.
+  // A few days of data sit in the middle of their own short axis (the owner saw two weigh-ins
+  // pinned to the right edge of a week ending today); a longer record runs to today.
+  const first = days[0] ?? today;
+  const latest = days.at(-1) ?? today;
+  const short = daysBetween(first, latest) < 6;
+  const pad = short ? Math.ceil((6 - daysBetween(first, latest)) / 2) : 0;
+  const end = short ? addDays(latest, pad) : ([today, latest].sort().at(-1) ?? today);
+  const origin = short ? addDays(first, -pad) : ([first, addDays(end, -6)].sort()[0] ?? end);
+  const x = (day: string) => daysBetween(origin, day);
+  // The band's dates are on the axis too: it runs that far, and the step fits the whole width.
+  const lastWeeks = last && projection?.at(-1)?.weeks;
+  const bandEnd = last && lastWeeks ? addDays(last.day, 7 * lastWeeks) : undefined;
+  const xTicks = axisTicks({ origin, end, today, bandEnd });
+  // Each weigh-in is drawn from the first one on; the average joins once there are enough.
+  const dots = weighIns.map((w) => ({ x: x(w.day), y: w.kg, muted: w.status === "excluded" }));
+  // Touch a day for its number, as in Health.
+  const readouts = weighIns.map((w) => ({
+    x: x(w.day),
+    y: w.kg,
+    text: `${dayShort(w.day)} · ${kg(w.kg)} kg${w.status === "excluded" ? ` · ${t("chưa tính")}` : ""}`,
+  }));
   if (!last)
     return (
       <>
         {head}
         <p className="mt-2 t-sub">{t("Cần 3 lần cân để có cân nặng trung bình.")}</p>
+        <div className="mt-3">
+          <LineChart
+            label={t("Biểu đồ cân nặng 12 tuần")}
+            tone="weight"
+            line={[]}
+            dots={dots}
+            xDomain={[0, x(end)]}
+            yAxis={{ minSpan: 2, format: (v) => kg(v) }}
+            xTicks={xTicks}
+            readouts={readouts}
+          />
+        </div>
+        <p className="mt-1 t-foot text-text-2">{t("Chấm: từng lần cân")}</p>
       </>
     );
-  // x = days since the first point on the chart (weigh-ins start before the average does).
-  const days = [trend[0]?.day ?? last.day, ...weighIns.map((w) => w.day)].sort();
-  // At least the last four weeks up to today, as Health draws a month: a lone weigh-in sits at
-  // its date inside a real time axis instead of floating alone in an empty box.
-  const end = [today, days.at(-1) ?? today].sort().at(-1) ?? today;
-  const origin = [days[0] ?? end, addDays(end, -27)].sort()[0] ?? end;
-  const x = (day: string) => daysBetween(origin, day);
-  // A date every week back from the end, oldest first.
-  const ticks: string[] = [];
-  for (let d = end; d >= origin; d = addDays(d, -7)) ticks.unshift(d);
   // The band opens at the last point of the average so it continues the line instead of floating
   // a week out.
   const band = projection?.length
@@ -377,11 +435,12 @@ function WeightBody({ data }: { data: ProgressView }) {
           tone="weight"
           line={trend.map((t) => ({ x: x(t.day), y: t.kg, restart: t.restart, gap: t.gap }))}
           restartLabel={restart && t("Tính lại từ {kg} kg", { kg: kg(restart.kg) })}
-          dots={weighIns.map((w) => ({ x: x(w.day), y: w.kg, muted: w.status === "excluded" }))}
+          dots={dots}
           band={band}
           xDomain={[0, Math.max(x(end), band.at(-1)?.x ?? 0)]}
           yAxis={{ minSpan: 2, format: (v) => kg(v) }}
-          xTicks={ticks.map((day) => ({ x: x(day), label: dayShort(day) }))}
+          xTicks={xTicks}
+          readouts={readouts}
         />
       </div>
       <p className="mt-1 t-foot text-text-2">
@@ -475,7 +534,8 @@ function Gauge({
 }
 
 /** The BMI chart's box: the plot, a gutter on its left for the cut-offs, one on its right for the names. */
-const BMI_BOX = { width: 320, plot: 148, left: 30, names: 74, dates: 18 };
+// The plot's width kept clear of the zone names, in chart units, so they never sit on the line.
+const BMI_NAMES = 66;
 
 /**
  * The BMI range the chart shows: the data and 1 point either side, widened to the nearest cut-off
@@ -542,34 +602,16 @@ function BmiChart({ data }: { data: ProgressView }) {
     );
   const reading = `BMI ${numberVi(body.bmi)}`;
   const level = t("mức {band}", { band: t(BMI_BAND_VI[body.bmiBand]) });
-  // The last point is the reading the gauge shows: body.bmi, from the unrounded kg.
-  const value = numberVi(body.bmi);
   const change = bmiChange(first, last, body.bmi);
   // The weight chart's time axis: at least the last four weeks up to today.
   const today = localDate(new Date());
   const end = [today, last.day].sort().at(-1) ?? today;
   const origin = [first.day, addDays(end, -27)].sort()[0] ?? end;
-  const { width: W, plot: H, left: L, names: R } = BMI_BOX;
-  // The line keeps clear of both gutters: the zone names never sit on it.
-  const x0 = L + 6;
-  const x1 = W - R;
   const span = daysBetween(origin, end);
-  const sx = (day: string) => x0 + (daysBetween(origin, day) / span) * (x1 - x0);
-  // A date every week back from today; every few weeks when a week is narrower than a date
-  // (36 units, "27/10" and a gap), as over the 12 weeks the screen can hold.
-  const step = 7 * Math.ceil(36 / (((x1 - x0) * 7) / span));
-  const ticks: string[] = [];
-  for (let d = end; d >= origin; d = addDays(d, -step)) ticks.unshift(d);
+  // Days past today's end hold the zone names: plain room, with no date under it.
+  const plotDays = (span * PLOT_WIDTH) / (PLOT_WIDTH - BMI_NAMES);
   const [lo, hi] = bmiRange(stretch.map((p) => p.bmi));
-  const sy = (v: number) => ((hi - v) / (hi - lo)) * H;
-  const r1 = (v: number) => Math.round(v * 10) / 10;
-  const [cx, cy] = [r1(sx(last.day)), r1(sy(last.bmi))];
-  // The value sits left of the dot, on the side the last week's line does not come from, and
-  // flips when that side would leave the box (a BMI far above the 25 cut-off sits at the top).
-  const weekAgo = stretch.findLast((p) => daysBetween(p.day, last.day) >= 7) ?? first;
-  let labelY = last.bmi < weekAgo.bmi ? cy + 17 : cy - 9;
-  if (labelY - 9 < 0) labelY = cy + 17;
-  else if (labelY > H) labelY = cy - 9;
+  const points = stretch.map((p) => ({ x: daysBetween(origin, p.day), y: p.bmi, gap: p.gap }));
   return (
     <div className="mt-4 border-t border-separator pt-4">
       <p className="t-head text-text">
@@ -577,130 +619,62 @@ function BmiChart({ data }: { data: ProgressView }) {
         {` · ${level}`}
       </p>
       <p className="t-sub text-text-2">{change}</p>
-      <svg
-        role="img"
-        aria-label={`${reading}, ${level}. ${change}.`}
-        viewBox={`0 0 ${W} ${H + BMI_BOX.dates}`}
-        className="mt-3 h-auto w-full text-body"
-      >
-        {BMI_ZONES.map((z, i) => {
-          const top = Math.min(z.top, hi);
-          const bottom = Math.max(BMI_ZONES[i - 1]?.top ?? lo, lo);
-          if (top <= bottom) return null;
-          const y = sy(top);
-          const h = sy(bottom) - y;
-          return (
-            <g key={z.band}>
-              {/* Fainter in the dark, where the zone colours at 18% turn muddy on the grey card. */}
-              <rect
-                x={L}
-                y={r1(y)}
-                width={W - L}
-                height={r1(h)}
-                className={`${z.fill} opacity-18 dark:opacity-12`}
-              />
-              {/* A zone cut thinner than its name keeps only its colour. */}
-              {h >= 13 && (
-                // A halo in the card colour keeps the name readable on the stripe in light mode.
-                <text
-                  x={W - 6}
-                  y={r1(y + h / 2 + 4)}
-                  fontSize={11}
-                  textAnchor="end"
-                  strokeWidth={3}
-                  strokeLinejoin="round"
-                  paintOrder="stroke"
-                  className="fill-text-2 stroke-card"
-                >
-                  {t(BMI_BAND_VI[z.band])}
-                </text>
-              )}
-            </g>
-          );
-        })}
-        {BMI_CUTS.filter((c) => c > lo && c < hi).map((c) => (
-          <g key={c}>
-            <line
-              x1={L}
-              x2={W}
-              y1={r1(sy(c))}
-              y2={r1(sy(c))}
-              strokeDasharray="2 3"
-              className="stroke-separator"
-            />
-            <text
-              x={L - 4}
-              y={r1(sy(c) + 4)}
-              fontSize={11}
-              textAnchor="end"
-              className="fill-text-2"
-            >
-              {numberVi(c)}
-            </text>
-          </g>
-        ))}
-        {/* As the weight chart: cut at a gap, where nothing was weighed; a lone point is a dot. */}
-        {segments(stretch.map((p) => ({ x: r1(sx(p.day)), y: r1(sy(p.bmi)), gap: p.gap }))).map(
-          (piece) =>
-            piece.length === 1 ? (
-              <circle
-                key={piece[0]?.x}
-                cx={piece[0]?.x}
-                cy={piece[0]?.y}
-                r={2.5}
-                fill="currentColor"
-              />
-            ) : (
-              <polyline
-                key={piece[0]?.x}
-                points={piece.map((p) => `${p.x},${p.y}`).join(" ")}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2.5}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            ),
-        )}
-        <circle
-          cx={cx}
-          cy={cy}
-          r={4.5}
-          fill="currentColor"
-          strokeWidth={2}
-          className="stroke-card"
+      <div className="mt-3">
+        <LineChart
+          label={`${reading}, ${level}. ${change}.`}
+          tone="weight"
+          line={points}
+          dots={points.slice(-1).map((p) => ({ ...p, solid: true }))}
+          xDomain={[0, plotDays]}
+          yAxis={{
+            minSpan: 0,
+            format: numberVi,
+            lines: BMI_CUTS.filter((c) => c > lo && c < hi),
+            range: [lo, hi],
+          }}
+          xTicks={axisTicks({ origin, end, today, plotDays })}
+          readouts={stretch.map((p, i) => ({
+            ...(points[i] as { x: number; y: number }),
+            // The last point is the reading the gauge shows.
+            text: `${dayShort(p.day)} · BMI ${numberVi(p === last ? body.bmi : p.bmi)}`,
+          }))}
+          behind={({ y, left, right }) =>
+            BMI_ZONES.map((z, i) => {
+              const top = y(Math.min(z.top, hi));
+              const height = y(Math.max(BMI_ZONES[i - 1]?.top ?? lo, lo)) - top;
+              if (height <= 0) return null;
+              return (
+                <g key={z.band}>
+                  {/* Fainter in the dark, where the zone colours at 18% turn muddy on the grey card. */}
+                  <rect
+                    x={left}
+                    y={top}
+                    width={right - left}
+                    height={height}
+                    className={`${z.fill} opacity-18 dark:opacity-12`}
+                  />
+                  {/* A zone cut thinner than its name keeps only its colour. */}
+                  {height >= 13 && (
+                    // A halo in the card colour keeps the name readable on the stripe in light mode.
+                    <text
+                      x={right - 4}
+                      y={top + height / 2 + 4}
+                      fontSize={11}
+                      textAnchor="end"
+                      strokeWidth={3}
+                      strokeLinejoin="round"
+                      paintOrder="stroke"
+                      className="fill-text-2 stroke-card"
+                    >
+                      {t(BMI_BAND_VI[z.band])}
+                    </text>
+                  )}
+                </g>
+              );
+            })
+          }
         />
-        {/* The same halo: the line and the stripes stop short of the figure. */}
-        <text
-          x={cx - 9}
-          y={r1(labelY)}
-          fontSize={12}
-          fontWeight={600}
-          textAnchor="end"
-          strokeWidth={3}
-          strokeLinejoin="round"
-          paintOrder="stroke"
-          className="fill-body-text stroke-card"
-        >
-          {value}
-        </text>
-        {/* Each date centred on its day; the names' gutter leaves room for the last one. */}
-        {ticks.map((d) => {
-          const tx = r1(sx(d));
-          return (
-            <text
-              key={d}
-              x={tx}
-              y={H + BMI_BOX.dates - 3}
-              fontSize={12}
-              textAnchor={tx - x0 < 16 ? "start" : "middle"}
-              className="fill-text-2"
-            >
-              {dayShort(d)}
-            </text>
-          );
-        })}
-      </svg>
+      </div>
     </div>
   );
 }
@@ -808,9 +782,6 @@ function Girths() {
       <ActionRow className="mt-3" onClick={() => void navigate({ to: "/so-do" })}>
         {t("Nhập số đo")}
       </ActionRow>
-      <LinkRow className="mt-3" onClick={() => void navigate({ to: "/inbody" })}>
-        {t("Kết quả InBody")}
-      </LinkRow>
       {open && data && (
         <GirthSheet reading={open} body={data} hidden={hidden} onClose={() => setOpen(null)} />
       )}
@@ -836,7 +807,6 @@ function GirthSheet({
   const lastLog = logs.at(-1);
   const x = (day: string) => (first ? daysBetween(first.day, day) : 0);
   const points = logs.map((l) => ({ x: x(l.day), y: l.cm }));
-  const cms = logs.map((l) => l.cm);
   return (
     <ModalSheet label={name} onClose={onClose}>
       <div className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
@@ -848,11 +818,17 @@ function GirthSheet({
               label={t("Biểu đồ {name}", { name })}
               tone="weight"
               line={points}
-              dots={points}
-              yLabels={[`${numberVi(Math.min(...cms))} cm`, `${numberVi(Math.max(...cms))} cm`]}
-              xTicks={[...new Set([first.day, lastLog.day])].map((day) => ({
-                x: x(day),
-                label: dayShort(day),
+              dots={points.map((p) => ({ ...p, solid: true }))}
+              yAxis={{ minSpan: 2, format: numberVi }}
+              xTicks={dayTicks(
+                logs.map((l) => l.day),
+                first.day,
+                localDate(new Date()),
+              )}
+              readouts={logs.map((l) => ({
+                x: x(l.day),
+                y: l.cm,
+                text: `${dayShort(l.day)} · ${numberVi(l.cm)} cm`,
               }))}
             />
             <p className="mt-1 t-foot text-text-2">{t("{n} lần đo", { n: logs.length })}</p>
@@ -912,11 +888,22 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
               label={t("Sức nâng tối đa (ước tính) của {name}", { name })}
               tone="workout"
               line={lift.points.map((p) => ({ x: daysBetween(first.day, p.day), y: p.e1rm }))}
-              dots={lift.points.map((p) => ({ x: daysBetween(first.day, p.day), y: p.e1rm }))}
-              yLabels={[
-                `${kg(Math.min(...lift.points.map((p) => p.e1rm)))} kg`,
-                `${kg(Math.max(...lift.points.map((p) => p.e1rm)))} kg`,
-              ]}
+              dots={lift.points.map((p) => ({
+                x: daysBetween(first.day, p.day),
+                y: p.e1rm,
+                solid: true,
+              }))}
+              yAxis={{ minSpan: 5, format: kg }}
+              xTicks={dayTicks(
+                lift.points.map((p) => p.day),
+                first.day,
+                localDate(new Date()),
+              )}
+              readouts={lift.points.map((p) => ({
+                x: daysBetween(first.day, p.day),
+                y: p.e1rm,
+                text: `${dayShort(p.day)} · ${kg(p.e1rm)} kg`,
+              }))}
             />
           ) : (
             // Before the chart: the sessions so far as dots, and how many more it needs.
@@ -984,19 +971,21 @@ function Cell({
   unit,
   mark,
   tone,
+  hidden,
 }: {
   value: number;
   target: number;
   unit: string;
   mark: Mark | null;
+  hidden: boolean;
   /** The figure's colour: its metric's AA shade. */
   tone: "text-nutrition-text" | "text-protein-text";
 }) {
   return (
     <span className="flex flex-col items-end">
       <span className="t-sub text-text tabular-nums">
-        <span className={`font-semibold ${tone}`}>{numberVi(value)}</span>
-        <span className="text-text-2">{` / ${numberVi(target)} ${unit}`}</span>
+        <span className={`font-semibold ${tone}`}>{shown(numberVi(value), hidden)}</span>
+        <span className="text-text-2">{` / ${shown(numberVi(target), hidden)} ${unit}`}</span>
       </span>
       {mark && (
         <span className="flex items-center gap-1.5 t-foot text-text-2">
@@ -1026,17 +1015,21 @@ const shiftMonth = (month: string, by: number) => {
 
 /**
  * A day's two small rings against that day's targets: calories outside, protein inside, full at
- * the target and never past it; empty tracks on a day with nothing logged.
+ * the target and never past it; empty tracks on a day with nothing logged, and under Ẩn số.
  */
-function DayRings({ d }: { d: FoodDay }) {
+function DayRings({ d, hidden }: { d: FoodDay; hidden: boolean }) {
   const S = 30;
   const W = 3.5;
   const c = S / 2;
   const arcs = [
-    { r: c - W / 2, share: d.kcal === null ? 0 : d.kcal / d.targetKcal, tone: "text-nutrition" },
+    {
+      r: c - W / 2,
+      share: d.kcal === null || hidden ? 0 : d.kcal / d.targetKcal,
+      tone: "text-nutrition",
+    },
     {
       r: c - W / 2 - W - 1,
-      share: d.proteinG === null ? 0 : d.proteinG / d.targetProteinG,
+      share: d.proteinG === null || hidden ? 0 : d.proteinG / d.targetProteinG,
       tone: "text-protein",
     },
   ];
@@ -1076,15 +1069,15 @@ function DayRings({ d }: { d: FoodDay }) {
 }
 
 /** A day in words for the calendar's button: what was eaten against the targets, and the marks. */
-function dayWords(d: FoodDay, today: string): string {
+function dayWords(d: FoodDay, today: string, hidden: boolean): string {
   const day = dayLabel(d.day, today);
   if (d.kcal === null || d.proteinG === null) return t("{day}: chưa ghi", { day });
   const vars = {
     day,
-    kcal: numberVi(d.kcal),
-    kcalTarget: numberVi(d.targetKcal),
-    protein: numberVi(Math.round(d.proteinG)),
-    proteinTarget: numberVi(d.targetProteinG),
+    kcal: shown(numberVi(d.kcal), hidden),
+    kcalTarget: shown(numberVi(d.targetKcal), hidden),
+    protein: shown(numberVi(Math.round(d.proteinG)), hidden),
+    proteinTarget: shown(numberVi(d.targetProteinG), hidden),
   };
   // Today is not over, so it is never judged.
   if (d.day === today)
@@ -1106,6 +1099,7 @@ function dayWords(d: FoodDay, today: string): string {
  * A month shows the part of Tiến độ's own last 14 days in it until its own days arrive (or offline).
  */
 export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
+  const [hidden] = useHiddenNumbers();
   const today = localDate(new Date());
   const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
@@ -1176,7 +1170,7 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
               key={day}
               type="button"
               aria-pressed={on}
-              aria-label={dayWords(d, today)}
+              aria-label={dayWords(d, today, hidden)}
               className={`press-dim flex min-h-14 flex-col items-center gap-0.5 rounded-xl py-1 ${on ? "bg-fill-3" : ""}`}
               onClick={() => setPicked(day)}
             >
@@ -1189,7 +1183,7 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
               >
                 {number}
               </span>
-              <DayRings d={d} />
+              <DayRings d={d} hidden={hidden} />
             </button>
           ) : (
             // A day with no target (before Forge, or still to come).
@@ -1217,6 +1211,7 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
                 target={shownDay.targetKcal}
                 unit="kcal"
                 tone="text-nutrition-text"
+                hidden={hidden}
                 mark={shownDay.day === today ? null : kcalMark(shownDay.kcal, shownDay.targetKcal)}
               />
               <Cell
@@ -1224,6 +1219,7 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
                 target={shownDay.targetProteinG}
                 unit={t("g đạm")}
                 tone="text-protein-text"
+                hidden={hidden}
                 mark={
                   shownDay.day === today
                     ? null
@@ -1243,8 +1239,8 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
               "Trung bình {n} ngày đã ghi (trừ hôm nay): {kcal} kcal và {protein} g đạm mỗi ngày.",
               {
                 n: logged.length,
-                kcal: numberVi(avg((d) => d.kcal ?? 0)),
-                protein: numberVi(avg((d) => d.proteinG ?? 0)),
+                kcal: shown(numberVi(avg((d) => d.kcal ?? 0)), hidden),
+                protein: shown(numberVi(avg((d) => d.proteinG ?? 0)), hidden),
               },
             )}
           </p>
@@ -1303,6 +1299,8 @@ function CheckRow({
  * the ones off target named as the likely reasons. Too few logs say so instead of guessing.
  */
 export function WeekCheckBody({ check }: { check: WeekCheck }) {
+  // Ẩn số hides what was eaten here as on Hôm nay; sleep, steps and sessions are no food numbers.
+  const [hidden] = useHiddenNumbers();
   const { kcal, protein, sessions, sleep, steps } = check;
   const stepsDrop =
     steps.avg !== null && steps.prevAvg !== null && steps.prevAvg - steps.avg >= STEPS_DROP;
@@ -1341,8 +1339,8 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
                   min: INTAKE_MIN_DAYS,
                 })
               : t("Trung bình {avg} / {target} kcal mỗi ngày ({n}/7 ngày có ghi): {mark}.", {
-                  avg: numberVi(kcal.avg),
-                  target: numberVi(kcal.target),
+                  avg: shown(numberVi(kcal.avg), hidden),
+                  target: shown(numberVi(kcal.target), hidden),
                   n: check.foodDaysLogged,
                   mark: word(kcal.mark),
                 })
@@ -1355,11 +1353,21 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
           text={
             protein.avg === null || protein.target === null
               ? t("Chưa đủ ngày ghi món để biết.")
-              : t("Trung bình {avg} / {target} g mỗi ngày: {mark}.", {
-                  avg: numberVi(protein.avg),
-                  target: numberVi(protein.target),
-                  mark: word(protein.mark === "ok" ? "ok" : "low"),
-                })
+              : protein.ceiling
+                ? t(
+                    protein.mark === "high"
+                      ? "Trung bình {avg} g mỗi ngày, tối đa {target} g: vượt mức."
+                      : "Trung bình {avg} g mỗi ngày, tối đa {target} g: trong mức.",
+                    {
+                      avg: shown(numberVi(protein.avg), hidden),
+                      target: shown(numberVi(protein.target), hidden),
+                    },
+                  )
+                : t("Trung bình {avg} / {target} g mỗi ngày: {mark}.", {
+                    avg: shown(numberVi(protein.avg), hidden),
+                    target: shown(numberVi(protein.target), hidden),
+                    mark: word(protein.mark === "ok" ? "ok" : "low"),
+                  })
           }
         />
         <CheckRow
@@ -1367,16 +1375,44 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
           tone="training"
           mark={sessions.mark}
           text={
-            sessions.mark === "ok" || sessions.mark === "low"
-              ? t("Đã tập {done} ngày, kế hoạch {planned} buổi: {mark}.", {
+            sessions.mark === "unknown" &&
+            (sessions.newProgram || sessions.daysInPlan !== undefined)
+              ? t("Đã tập {done} buổi. Giáo án mới bắt đầu nên chưa đủ ngày để chấm.", {
                   done: sessions.done,
-                  planned: sessions.planned,
-                  mark: word(sessions.mark),
                 })
-              : t(
-                  "Đã tập {done} ngày, kế hoạch {planned} buổi. Có {n} ngày ốm hoặc đi xa nên không tính là thiếu.",
-                  { done: sessions.done, planned: sessions.planned, n: check.flaggedDays },
-                )
+              : sessions.daysInPlan !== undefined
+                ? t(
+                    "Kế hoạch mới bắt đầu {days} ngày: đã tập {done} buổi, cần {planned} buổi: {mark}.",
+                    {
+                      days: sessions.daysInPlan,
+                      done: sessions.done,
+                      planned: sessions.planned,
+                      mark: word(sessions.mark),
+                    },
+                  )
+                : sessions.mark === "ok" &&
+                    sessions.newProgram &&
+                    sessions.done < Math.max(1, sessions.planned - 1)
+                  ? t(
+                      "Đã tập {done} buổi, kế hoạch {planned} buổi: đủ cho những ngày giáo án đã chạy.",
+                      {
+                        done: sessions.done,
+                        planned: sessions.planned,
+                      },
+                    )
+                  : sessions.mark === "low" ||
+                      (sessions.mark === "ok" &&
+                        (check.flaggedDays === 0 ||
+                          sessions.done >= Math.max(1, sessions.planned - 1)))
+                    ? t("Đã tập {done} buổi, kế hoạch {planned} buổi: {mark}.", {
+                        done: sessions.done,
+                        planned: sessions.planned,
+                        mark: word(sessions.mark),
+                      })
+                    : t(
+                        "Đã tập {done} buổi, kế hoạch {planned} buổi. Có {n} ngày khác thường nên không tính là thiếu.",
+                        { done: sessions.done, planned: sessions.planned, n: check.flaggedDays },
+                      )
           }
         />
         <CheckRow
@@ -1423,7 +1459,7 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
       </ul>
       {check.flaggedDays > 0 && (
         <p className="mt-2 t-sub text-text-2">
-          {t("Có {n} ngày ốm hoặc đi xa: Forge không dùng số cân những ngày đó để chỉnh calo.", {
+          {t("Có {n} ngày khác thường: Forge không dùng số cân những ngày đó để chỉnh calo.", {
             n: check.flaggedDays,
           })}
         </p>
@@ -1438,7 +1474,13 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
             ? t("Ghi thêm {items} để Forge tìm ra lý do khi chưa tiến bộ.", {
                 items: list(unknown),
               })
-            : t("Tuần qua bạn làm đủ cả. Nếu cân vẫn đứng yên, thứ Hai tới Forge sẽ xem lại calo.")}
+            : sessions.mark === "unknown"
+              ? t(
+                  "Chưa đủ ngày để chấm buổi tập. Nếu cân vẫn đứng yên, thứ Hai tới Forge sẽ xem lại calo.",
+                )
+              : t(
+                  "Tuần qua bạn làm đủ cả. Nếu cân vẫn đứng yên, thứ Hai tới Forge sẽ xem lại calo.",
+                )}
       </p>
     </>
   );

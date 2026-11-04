@@ -7,7 +7,6 @@ export default {
   "Hôm nay": "Today",
   Tuần: "Week",
   "Tiến độ": "Progress",
-  "Thư viện": "Library",
   "Cài đặt": "Settings",
   "Quay lại": "Back",
   Đóng: "Close",

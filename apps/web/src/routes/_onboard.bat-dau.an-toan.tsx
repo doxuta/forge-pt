@@ -8,49 +8,18 @@ import { FieldRow } from "../components/ui.tsx";
 import { BLOCKED_TEXT, failureText, postJson } from "../lib/api.ts";
 import { lang, t } from "../lib/i18n.ts";
 import { saveDraft } from "../lib/onboarding.ts";
+import {
+  CLEARED_MODERATE,
+  MODERATE_ONLY,
+  PARQ_EN,
+  PARQ_VI,
+  QUESTIONS,
+  SEE_DOCTOR,
+  YES_NO,
+  type YesNoKey,
+} from "../lib/screening.ts";
 
 export const Route = createFileRoute("/_onboard/bat-dau/an-toan")({ component: Screening });
-
-type YesNoKey = Exclude<keyof ScreeningAnswers, "age">;
-
-// Forge's own questions on the ACSM 2015 logic (not PAR-Q+, whose licence forbids embedding it).
-// Question 3 still names kidney disease: ACSM counts it as known disease. Question 7 only feeds
-// the protein limit. Every line here is Vietnamese and goes through t() where it is shown.
-const QUESTIONS: [YesNoKey, string][] = [
-  [
-    "exercisesRegularly",
-    "3 tháng qua, bạn có tập đều ít nhất 3 buổi/tuần, mỗi buổi từ 30 phút ở mức vừa trở lên không?",
-  ],
-  [
-    "knownDisease",
-    "Bạn có được bác sĩ chẩn đoán bệnh tim mạch, chuyển hóa (như tiểu đường) hoặc bệnh thận không?",
-  ],
-  [
-    "symptoms",
-    "Gần đây bạn có bị đau tức ngực, khó thở bất thường, chóng mặt hoặc ngất khi gắng sức không?",
-  ],
-  ["pregnantOrBreastfeeding", "Bạn có đang mang thai hoặc cho con bú không?"],
-  [
-    "insulinOrSulfonylurea",
-    "Bạn có đang dùng insulin hoặc thuốc tiểu đường nhóm sulfonylurea không?",
-  ],
-  ["kidneyDisease", "Bạn có bệnh thận mạn hoặc được bác sĩ dặn hạn chế đạm không?"],
-];
-
-const YES_NO = [
-  ["yes", "Có"],
-  ["no", "Không"],
-] as const;
-
-const SEE_DOCTOR =
-  "Bạn nên hỏi bác sĩ trước khi bắt đầu tập. Khi bác sĩ đồng ý, bấm “Bác sĩ đã đồng ý” để đi tiếp.";
-const MODERATE_ONLY =
-  "Bạn có bệnh đã được bác sĩ chẩn đoán, nên Forge chỉ cho tập mức vừa tới khi bác sĩ đồng ý. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy.";
-
-// docs/research/06-an-toan-phap-ly-va-rui-ro.md, references [39] (Vietnamese) and [38] (English).
-const PARQ_VI =
-  "https://eparmedx.com/wp-content/uploads/2026/01/VIETNAMESE-PARQPLUS-2026-WORD-VERSION.pdf";
-const PARQ_EN = "https://eparmedx.com/wp-content/uploads/2025/01/PARQPlus2025Fillable.pdf";
 
 // The API takes 0–130; a minor is still sent, since the server must record the block.
 const parseAge = (text: string) => {
@@ -63,9 +32,11 @@ function Screening() {
   const [ageText, setAgeText] = useState("");
   // No answer is preselected: each one must be a deliberate tap.
   const [yes, setYes] = useState<Partial<Record<YesNoKey, boolean>>>({});
-  const [sent, setSent] = useState<{ answers: ScreeningAnswers; result: ScreeningResult } | null>(
-    null,
-  );
+  const [sent, setSent] = useState<{
+    answers: ScreeningAnswers;
+    result: ScreeningResult;
+    attested: boolean;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -88,7 +59,7 @@ function Screening() {
       });
       saveDraft({ answers: a, startNovice: result.limits.startNovice });
       if (result.status === "clear" && !result.limits.moderateOnly) return void (await next());
-      setSent({ answers: a, result });
+      setSent({ answers: a, result, attested: attestedClearance });
     } catch (err) {
       setError(failureText(err, t("Không gửi được câu trả lời.")));
     } finally {
@@ -164,10 +135,11 @@ function Screening() {
           </a>
         </Block>
       ) : (
-        // status "clear" with moderateOnly: known disease, regular exerciser, no clearance yet.
+        // status "clear" with moderateOnly: known disease, regular exerciser, no clearance yet; or
+        // a non-exerciser just cleared, for whom another tap on the doctor's button changes nothing.
         <Block>
-          <p className="mb-4">{t(MODERATE_ONLY)}</p>
-          {attest}
+          <p className="mb-4">{t(sent.attested ? CLEARED_MODERATE : MODERATE_ONLY)}</p>
+          {!sent.attested && attest}
           <Button rounded large clear disabled={busy} onClick={() => void next()}>
             {t("Tiếp tục")}
           </Button>

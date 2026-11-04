@@ -563,6 +563,54 @@ describe("intake from food logs", () => {
     expect(t.intake?.fromLogs).toMatchObject({ answer: "less", days: 6, avgKcal: 1500 });
   });
 
+  it("reads the week again when a wrong line is deleted after the check-in: the hold lifts", async () => {
+    const { db, u } = await loggedWeek(3000, 5);
+    expect(await targets(await u.get(TODAY))).toMatchObject({ status: "intake_off" });
+    // Monday 07:05: the over-target days were a mistake; with them gone the logs no longer say "more".
+    await db
+      .update(foodLogItems)
+      .set({ deletedAt: new Date("2026-11-23T00:05:00Z") })
+      .where(eq(foodLogItems.userId, u.userId));
+    const t = await targets(await u.get(TODAY));
+    expect(t).toMatchObject({
+      targetKcal: 2240,
+      status: "adjusted",
+      intake: { answer: null, fromLogs: null },
+    });
+  });
+
+  it("reads the week again when a day is logged after the check-in: the logs' 'more' holds it", async () => {
+    const { db, u } = await loggedWeek(3000, 3);
+    expect(await targets(await u.get(TODAY))).toMatchObject({
+      targetKcal: 2240,
+      status: "adjusted",
+    });
+    // Saturday's dinner, forgotten, logged on Monday morning: 4 days now, all over the target.
+    await db.insert(foodLogItems).values({
+      id: crypto.randomUUID(),
+      userId: u.userId,
+      day: "2026-11-21",
+      loggedAt: new Date("2026-11-21T12:00:00Z"),
+      name: "Cơm nhà",
+      quantity: 1,
+      kcal: 3000,
+      proteinG: 30,
+      estimate: false,
+    });
+    const t = await targets(await u.get(TODAY));
+    expect(t).toMatchObject({
+      targetKcal: 2360,
+      status: "intake_off",
+      intake: { answer: null, fromLogs: { answer: "more", days: 4 } },
+    });
+    // A typed answer still wins, and stays.
+    expect(await targets(await u.put("/api/intake", { answer: "about" }))).toMatchObject({
+      targetKcal: 2240,
+      status: "adjusted",
+    });
+    expect(await targets(await u.get(TODAY))).toMatchObject({ status: "adjusted" });
+  });
+
   it("does not judge a week with 3 logged days", async () => {
     const { u } = await loggedWeek(3000, 3);
     const t = await targets(await u.get(TODAY));
@@ -639,15 +687,24 @@ describe("PUT /api/intake", () => {
 
   it("leaves the off-target week out of the next window", async () => {
     const { db, clock, u } = await adjustedOn1123();
-    await targets(await u.put("/api/intake", { answer: "more" }));
+    const off = await targets(await u.put("/api/intake", { answer: "more" }));
+    expect(off.status).toBe("intake_off");
+    // gainer-undereats: Tiến độ named "weigh more" while the answer, not the weigh-ins, held it.
+    const held = async () =>
+      ((await (await u.get("/api/progress")).json()) as { projectionHeld: string | null })
+        .projectionHeld;
+    expect(await held()).toBe("intake");
     await seedDays(db, u.userId, "2026-11-23", 7);
     clock.now = new Date("2026-11-30T01:00:00Z");
     const t = await targets(await u.get(TODAY));
     expect(t).toMatchObject({ targetKcal: 2360, status: "calibrating" });
+    // The hold names the off-target week, not "getting to know your body".
     expect(t.reasons).toContainEqual({
       ruleId: "checkin.calibrating",
-      params: { readyFrom: "2026-12-07" },
+      // Its 3 settling days are left out too, while its water drains (cutter-steady).
+      params: { readyFrom: "2026-12-14", offWeek: "2026-11-16" },
     });
+    expect(await held()).toBe("intake");
   });
 
   it("asks only once this week has a weekly row, and never redoes an undone change", async () => {
@@ -726,15 +783,24 @@ describe("POST /api/waist", () => {
     expect(logs.map((l) => l.cm)).toEqual([88]);
   });
 
-  it("rejects a waist outside 10–300 cm", async () => {
+  it("rejects a waist outside 40–200 cm, a tape no adult reads", async () => {
     const { u } = await member();
-    for (const cm of [9.9, 300.5]) {
+    for (const cm of [10, 39.9, 200.5, 300]) {
       const res = await u.post("/api/waist", { cm });
       expect(res.status).toBe(422);
       expect(await res.json()).toEqual({
         error: "invalid",
-        message: "Vòng eo phải từ 10 đến 300 cm",
+        message: "Vòng eo phải từ 40 đến 200 cm",
       });
+    }
+    // Nhập số đo and Hồ sơ hold the same range, the neck its own.
+    const measured = await u.post("/api/measurements", {
+      entries: [{ site: "waist", readings: [10], confirm: true }],
+    });
+    expect(measured.status).toBe(422);
+    for (const over of [{ waistCm: 10 }, { neckCm: 10 }, { neckCm: 300 }]) {
+      const res = await u.put("/api/profile", { ...USER_A, ...over });
+      expect(res.status, JSON.stringify(over)).toBe(422);
     }
   });
 

@@ -1,6 +1,6 @@
 {
-  "id": "e3832476-0296-4b62-9fb7-b431e1061370",
-  "prevId": "8351be13-6b5f-4c3c-a676-29c1e9e40a84",
+  "id": "8351be13-6b5f-4c3c-a676-29c1e9e40a84",
+  "prevId": "3dd49f38-0e67-48f6-a6f9-7504040ccf26",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2244,6 +2244,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "paused_ms": {
+          "name": "paused_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "srpe": {
           "name": "srpe",
           "type": "integer",
@@ -2497,7 +2504,7 @@
         },
         "set_logs_pain_site_check": {
           "name": "set_logs_pain_site_check",
-          "value": "\"set_logs\".\"pain_site\" in ('shoulder', 'elbow', 'wrist', 'lower_back', 'knee', 'hip', 'ankle', 'unknown')"
+          "value": "\"set_logs\".\"pain_site\" in ('shoulder', 'elbow', 'wrist', 'lower_back', 'knee', 'hip', 'unknown')"
         }
       },
       "isRLSEnabled": false

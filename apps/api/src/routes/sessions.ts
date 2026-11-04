@@ -45,6 +45,35 @@ const toLog = (r: LogRow): SetLog & { swappedFrom: string | null } => ({
   swappedFrom: r.swappedFrom,
 });
 
+/** Today's done and abandoned sessions, oldest first: started today, or (past midnight) finished today, as showsToday decides. */
+export async function todaySessions(
+  db: AppDeps["db"],
+  userId: string,
+  at: Date,
+): Promise<TodaySession[]> {
+  const midnight = localMidnight(localDate(at));
+  const rows = await db
+    .select()
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.userId, userId),
+        ne(sessions.status, "in_progress"),
+        or(gte(sessions.startedAt, midnight), gte(sessions.finishedAt, midnight)),
+      ),
+    )
+    .orderBy(asc(sessions.startedAt));
+  return rows
+    .filter((s) => showsToday(s, at))
+    .map((s) => ({
+      id: s.id,
+      nameVi: isPlannedSession(s.plan) ? s.plan.nameVi : "",
+      status: s.status,
+      startedAt: s.startedAt.toISOString(),
+      finishedAt: s.finishedAt?.toISOString() ?? null,
+    }));
+}
+
 export function sessionRoutes(deps: AppDeps) {
   const { db, now } = deps;
   return (
@@ -70,34 +99,9 @@ export function sessionRoutes(deps: AppDeps) {
       })
       // Today's finished sessions, for "Hôm nay đã tập" on a phone that has no local copy: started
       // today, or (past midnight) finished today, as showsToday decides.
-      .get("/sessions/today", requireUser(deps), async (c) => {
-        const at = now();
-        const midnight = localMidnight(localDate(at));
-        const rows = await db
-          .select()
-          .from(sessions)
-          .where(
-            and(
-              eq(sessions.userId, c.var.user.id),
-              ne(sessions.status, "in_progress"),
-              or(gte(sessions.startedAt, midnight), gte(sessions.finishedAt, midnight)),
-            ),
-          )
-          .orderBy(asc(sessions.startedAt));
-        return c.json(
-          rows
-            .filter((s) => showsToday(s, at))
-            .map(
-              (s): TodaySession => ({
-                id: s.id,
-                nameVi: isPlannedSession(s.plan) ? s.plan.nameVi : "",
-                status: s.status,
-                startedAt: s.startedAt.toISOString(),
-                finishedAt: s.finishedAt?.toISOString() ?? null,
-              }),
-            ),
-        );
-      })
+      .get("/sessions/today", requireUser(deps), async (c) =>
+        c.json(await todaySessions(db, c.var.user.id, now())),
+      )
       .get("/sessions/:id", requireUser(deps), async (c) => {
         const id = sessionId.safeParse(c.req.param("id"));
         if (!id.success) return c.json({ error: "not_found" }, 404);
@@ -157,6 +161,7 @@ export function sessionRoutes(deps: AppDeps) {
           status: s.status,
           startedAt: s.startedAt.toISOString(),
           finishedAt: s.finishedAt?.toISOString() ?? null,
+          pausedMs: s.pausedMs,
           plan: s.plan,
           logs,
           records,

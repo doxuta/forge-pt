@@ -71,6 +71,8 @@ export type ActiveSession = {
   /** Set on the finished copy kept under "last" (see endSession), absent while in progress. */
   status?: "done" | "abandoned";
   finishedAt?: string;
+  /** Time it sat finished before each "Mở lại buổi": not part of its minutes (sessionMinutes). */
+  pausedMs?: number;
 };
 
 /** A record beaten this session; `previous` is the stored best it beat when the session began. */

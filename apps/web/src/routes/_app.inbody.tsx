@@ -32,9 +32,9 @@ export const Route = createFileRoute("/_app/inbody")({
  * the muscles to train more, each part's numbers, and the change across scans. A photo of the
  * result sheet (or the numbers typed in) adds a scan.
  */
-// ponytail: the capsule figure is off (the owner found it ugly) until the anatomical body replaces
-// body3dScene.ts; turn this back on with it.
-const BODY_3D = false;
+// The anatomical body (body3dScene.ts) replaced the capsule figure the owner found ugly; this
+// switch turns the card off again without touching the rest of the screen.
+const BODY_3D = true;
 
 function InBodyPage() {
   const online = useOnline();
@@ -54,7 +54,6 @@ function InBodyPage() {
   return (
     <TabPage
       title="InBody"
-      back
       actions={
         <>
           <GlassButton aria-label={hidden ? t("Hiện số") : t("Ẩn số")} onClick={toggleHidden}>
@@ -128,7 +127,7 @@ function BodyCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean }) {
         <Body3D lean={scan.lean} fat={scan.fat} mode={mode} hidden={hidden} />
       </div>
       <p className="mt-2 t-foot text-text-2">
-        {t("Mô hình vẽ từ số đo của lần gần nhất, không phải ảnh chụp.")}
+        {t("Mô hình vẽ từ số đo của lần gần nhất, không phải ảnh chụp. Chỗ chưa đo là ước tính.")}
       </p>
     </Panel>
   );

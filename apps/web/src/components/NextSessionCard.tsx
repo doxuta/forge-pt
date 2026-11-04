@@ -13,7 +13,7 @@ import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Block, Button } from "konsta/react";
 import { type ComponentType, type ReactNode, useId, useState } from "react";
-import { useActiveSession } from "../data/activeSession.ts";
+import { canCancel, cancelSession, useActiveSession } from "../data/activeSession.ts";
 import { type CachedPlan, currentDb } from "../data/db.ts";
 import { enqueue, flushOutbox } from "../data/outbox.ts";
 import { ApiError, api, failureText, postJson } from "../lib/api.ts";
@@ -309,7 +309,9 @@ class ActiveSessionExists extends Error {
 }
 
 export function NextSessionCard() {
-  const [active, , retryRead] = useActiveSession();
+  const [active, setActive, retryRead] = useActiveSession();
+  const queryClient = useQueryClient();
+  const [cancelFailed, setCancelFailed] = useState(false);
   const { user } = useRouteContext({ from: "/_app" });
   const profile = useQuery(profileQueryOptions);
   // First visit (no stored flag): ask for a plan only once the profile is known, so a brand-new
@@ -351,6 +353,26 @@ export function NextSessionCard() {
         }}
       >
         <p className="mt-1 t-sub text-text-2">{t("Bạn đang tập dở. Bấm nút phát để tập tiếp.")}</p>
+        {/* A stray "Bắt đầu" is undone here too: nothing logged yet, so nothing is lost. */}
+        {canCancel(active) && (
+          <button
+            type="button"
+            className="mt-2 min-h-11 t-body text-destructive"
+            onClick={() =>
+              void cancelSession(queryClient, active).then(
+                () => setActive(null),
+                () => setCancelFailed(true),
+              )
+            }
+          >
+            {t("Huỷ buổi")}
+          </button>
+        )}
+        {cancelFailed && (
+          <p role="alert" className="t-sub">
+            {t("Không huỷ được buổi tập. Thử lại.")}
+          </p>
+        )}
       </HeroCard>
     );
   }
@@ -545,6 +567,7 @@ function PlanCard({
   }
 
   const muscles = musclesOf(plan);
+  // Nothing left in any slot (the server tried each in turn): pain's rest day, or missing equipment.
   const empty = plan.exercises.length === 0;
   const fromPain = plan.reasons.some((r) => r.ruleId.startsWith("pain.skip"));
   return (
@@ -557,7 +580,7 @@ function PlanCard({
         })}
         options={
           <>
-            {onEasy && (
+            {onEasy && !empty && (
               <OptionTile
                 Icon={TrendDownIcon}
                 word={easy ? t("Bình thường") : t("Nhẹ hơn")}
@@ -565,7 +588,7 @@ function PlanCard({
                 onClick={onEasy}
               />
             )}
-            {onToggle && (
+            {onToggle && !empty && (
               <OptionTile
                 Icon={TimerIcon}
                 word={short ? t("Bình thường") : t("25 phút")}
@@ -592,7 +615,9 @@ function PlanCard({
         {empty ? (
           <p className="mt-1 t-body">
             {fromPain
-              ? t("Hôm nay không còn bài nào tránh được chỗ đau. Nghỉ một buổi nhé.")
+              ? t(
+                  "Bài nào cũng dùng tới chỗ đang đau, nên hôm nay nghỉ. Đau mới thì nên đi khám trước khi tập lại.",
+                )
               : t("Dụng cụ của bạn chưa đủ cho buổi nào. Xem lại phần dụng cụ trong Cài đặt nhé.")}
           </p>
         ) : (

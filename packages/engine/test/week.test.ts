@@ -89,22 +89,17 @@ describe("week", () => {
   });
 
   it("adds done and planned fractional sets against the level band", () => {
-    const from = new Date("2026-10-26T00:00:00Z");
-    const to = new Date("2026-11-02T00:00:00Z");
     const inWeek = "2026-10-28T10:00:00Z";
     const logs = [
       log(bench.id, 2, false, inWeek),
       log(bench.id, 2, false, inWeek),
       log(bench.id, 2, false, inWeek),
       log(bench.id, 2, true, inWeek),
-      log(bench.id, 2, false, "2026-10-20T10:00:00Z"),
     ];
     const rows = weekVolume({
       logs,
       plans: [plan([bench.id, 2], [lateralRaise.id, 3])],
       byId,
-      from,
-      to,
       level: "intermediate",
     });
     const row = (m: string) => rows.find((r) => r.muscle === m);
@@ -119,8 +114,6 @@ describe("week", () => {
       logs,
       plans: [plan([bench.id, 2])],
       byId,
-      from,
-      to,
       level: "intermediate",
       focus: [{ muscle: "chest", target: 14 }],
     });

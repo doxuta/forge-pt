@@ -1,15 +1,22 @@
-import { type Db, inbodyScans, profiles } from "@forge/db";
+import { type Db, foodLogItems, inbodyScans, profiles, screenings, weighIns } from "@forge/db";
 import {
   ANALYSIS,
   addDays,
   compareScans,
+  daysBetween,
   evaluateInBody,
   type InBodyAdvice,
   type InBodyScan,
+  inbodyConflicts,
   inbodyDraftSchema,
+  inbodyLatestMs,
   localDate,
+  nutritionLimits,
+  type ScanProteinLog,
+  scanProteinLog,
+  WEIGHT,
 } from "@forge/engine";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lte, min, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -20,7 +27,8 @@ import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { readBody } from "../http/body.ts";
 import { loadTargets } from "../nutrition/targets.ts";
 import { seriesOf } from "./body.ts";
-import { liftsFor } from "./progress.ts";
+import { recordWeighIn } from "./nutrition.ts";
+import { foodDaysFor, liftsFor } from "./progress.ts";
 
 // InBody scans: a photo of the sheet read by AI into a draft (never stored), the draft saved once
 // the owner has checked it, the older scans of the sheet's history strip, and the reading.
@@ -37,6 +45,7 @@ export const INBODY_MESSAGES = {
   aiOff: "AI đang tắt cho tài khoản này.",
   duplicate: "Lần đo này đã có trong Forge",
   future: "Ngày đo không được sau hôm nay",
+  mismatch: "Các số của lần đo không khớp nhau, kiểm tra lại",
   notFound: "Không tìm thấy",
 } as const;
 
@@ -103,6 +112,43 @@ export async function scansOf(db: Db, userId: string): Promise<InBodyScan[]> {
   return rows.map(asScan);
 }
 
+/** What the meal log says about protein between two scans' days. */
+async function proteinLogOf(
+  db: Db,
+  userId: string,
+  at: Date,
+  from: string,
+  to: string,
+): Promise<ScanProteinLog> {
+  // From the first logged day on: a scan dated years back costs no more than the log is long.
+  const [first] = await db
+    .select({ day: min(foodLogItems.day) })
+    .from(foodLogItems)
+    .where(
+      and(
+        eq(foodLogItems.userId, userId),
+        isNull(foodLogItems.deletedAt),
+        gte(foodLogItems.day, from),
+        lte(foodLogItems.day, to),
+      ),
+    );
+  if (!first?.day) return { mark: "unlogged", loggedFrom: null };
+  const start = first.day;
+  const targets = await loadTargets(db, userId, at);
+  const foodDays = await foodDaysFor(
+    db,
+    userId,
+    at,
+    {
+      day: targets.day,
+      kcal: targets.targetKcal + targets.sportKcal,
+      proteinG: targets.macros.proteinG,
+    },
+    Array.from({ length: daysBetween(start, to) + 1 }, (_, i) => addDays(start, i)),
+  );
+  return scanProteinLog(foodDays, from, to);
+}
+
 /** The reading for the profile's sex, height and goal, the age at the newest scan; null without. */
 async function adviceOf(
   db: Db,
@@ -122,7 +168,14 @@ async function adviceOf(
     .from(profiles)
     .where(eq(profiles.userId, userId));
   if (!profile) return null;
-  const age = Number(localDate(new Date(newest.measuredAt)).slice(0, 4)) - profile.birthYear;
+  const [screening] = await db
+    .select({ limits: screenings.limits, answers: screenings.answers })
+    .from(screenings)
+    .where(eq(screenings.userId, userId))
+    .orderBy(desc(screenings.createdAt))
+    .limit(1);
+  const newestDay = localDate(new Date(newest.measuredAt));
+  const age = Number(newestDay.slice(0, 4)) - profile.birthYear;
   const { macros } = await loadTargets(db, userId, now);
   // The tape and the lifts near the scans, read as the analysis reads them: both say one verdict.
   const oldest = scans.at(-1) as InBodyScan;
@@ -138,16 +191,45 @@ async function adviceOf(
             addDays(localDate(new Date(oldest.measuredAt)), -ANALYSIS.nearDays),
           ),
         ]);
+  const change = compareScans({ scans, girths, lifts });
+  // The meal log between the two scans the verdict compares; a pair too close is not read at all.
+  const before = change?.verdict === "too_soon" ? undefined : change?.from;
+  const proteinLog =
+    before &&
+    (await proteinLogOf(db, userId, now, localDate(new Date(before.measuredAt)), newestDay));
+  const { noHighProtein } = nutritionLimits(screening);
   return evaluateInBody(
     scans,
-    { ...profile, age, proteinGPerKg: macros.proteinGPerKg },
-    compareScans({ scans, girths, lifts }),
+    { ...profile, age, proteinGPerKg: macros.proteinGPerKg, proteinLog, noHighProtein },
+    change,
   );
 }
 
-/** A scan dated after tomorrow is a misread date (a day of slack for the sheet's clock). */
-const inFuture = (measuredAt: string, now: Date) =>
-  Date.parse(measuredAt) > now.getTime() + 86_400_000;
+/** A scan dated after today is a misread date (a few hours of slack for the sheet's clock). */
+const inFuture = (measuredAt: string, now: Date) => Date.parse(measuredAt) > inbodyLatestMs(now);
+
+/**
+ * A scan from today brings today's weight when nothing was weighed yet today: Hôm nay and Tiến độ
+ * then show it, judged like any weigh-in. A day already weighed keeps its own scale, and an older
+ * scan never rewrites the weigh-ins the check-ins were built on.
+ */
+async function firstWeightOfToday(
+  db: Db,
+  userId: string,
+  measuredAt: string,
+  kg: number,
+  at: Date,
+) {
+  const day = localDate(at);
+  if (localDate(new Date(measuredAt)) !== day || kg < WEIGHT.minKg || kg > WEIGHT.maxKg)
+    return null;
+  const [weighed] = await db
+    .select({ day: weighIns.day })
+    .from(weighIns)
+    .where(and(eq(weighIns.userId, userId), eq(weighIns.day, day)));
+  if (weighed) return null;
+  return (await recordWeighIn(db, userId, at, { kg }))?.weighIn ?? null;
+}
 
 export function inbodyRoutes(deps: AppDeps) {
   const { db, now } = deps;
@@ -184,19 +266,36 @@ export function inbodyRoutes(deps: AppDeps) {
       const { measuredAt, ...draft } = body.data;
       if (inFuture(measuredAt, now()))
         return c.json({ error: "invalid", message: INBODY_MESSAGES.future }, 422);
+      // Figures that cannot be one body (muscle over the fat-free mass, sums off) are a typo.
+      const fields = inbodyConflicts(body.data);
+      if (fields.length > 0)
+        return c.json({ error: "invalid", message: INBODY_MESSAGES.mismatch, fields }, 422);
       // The same test saved twice is a duplicate, unless only its history-strip figures were
-      // saved (from a later sheet): its own sheet then fills them in. A full scan is never replaced.
+      // saved (from a later sheet): its own sheet then fills them in, holding the same three
+      // numbers. A full scan, or a bare one with other numbers, is never replaced.
       const [row] = await db
         .insert(inbodyScans)
         .values({ ...draft, userId: c.var.user.id, measuredAt: new Date(measuredAt) })
         .onConflictDoUpdate({
           target: [inbodyScans.userId, inbodyScans.measuredAt],
           set: draft,
-          setWhere: stripOnly,
+          setWhere: and(
+            stripOnly,
+            sql`${inbodyScans.weightKg} = excluded.weight_kg`,
+            sql`${inbodyScans.smmKg} = excluded.smm_kg`,
+            sql`${inbodyScans.pbf} = excluded.pbf`,
+          ),
         })
         .returning(scan);
       if (!row) return c.json({ error: "duplicate", message: INBODY_MESSAGES.duplicate }, 409);
-      return c.json({ scan: asScan(row) }, 201);
+      const weighIn = await firstWeightOfToday(
+        db,
+        c.var.user.id,
+        measuredAt,
+        draft.weightKg,
+        now(),
+      );
+      return c.json({ scan: asScan(row), ...(weighIn ? { weighIn } : {}) }, 201);
     })
     .post(
       "/inbody/history",
@@ -209,6 +308,8 @@ export function inbodyRoutes(deps: AppDeps) {
         const { entries } = body.data;
         if (entries.some((e) => inFuture(e.measuredAt, now())))
           return c.json({ error: "invalid", message: INBODY_MESSAGES.future }, 422);
+        if (entries.some((e) => inbodyConflicts(e).length > 0))
+          return c.json({ error: "invalid", message: INBODY_MESSAGES.mismatch }, 422);
         // One row per instant: the same scan twice in the request, or already saved, is skipped.
         const unique = new Map(entries.map((e) => [Date.parse(e.measuredAt), e]));
         const added = await db

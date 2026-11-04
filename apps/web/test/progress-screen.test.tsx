@@ -1,6 +1,7 @@
 import { exerciseById, explain, explainTopic } from "@forge/content";
 import {
   addDays,
+  type BodyVerdict,
   type CheckinStatus,
   ddmm,
   localDate,
@@ -9,9 +10,9 @@ import {
   type WeighIn,
 } from "@forge/engine";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
-import { chartPoints, LineChart } from "../src/components/LineChart.tsx";
-import { nextAction } from "../src/components/WeekSummary.tsx";
+import { describe, expect, it, vi } from "vitest";
+import { axisTicks, chartPoints, dayTicks, LineChart } from "../src/components/LineChart.tsx";
+import { headline, nextAction } from "../src/components/WeekSummary.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { setLangForTest } from "../src/lib/i18n.ts";
@@ -34,6 +35,16 @@ const dateXs = (chart: Element) =>
   [...chart.querySelectorAll("text")]
     .filter((t) => /^\d\d\/\d\d$/.test(t.textContent ?? ""))
     .map((t) => Number(t.getAttribute("x")));
+/** A chart's vertical gridlines: the dashed ones are horizontal. */
+const verticals = (chart: Element) =>
+  [...chart.querySelectorAll("line:not([stroke-dasharray])")].map((l) => l.getAttribute("x1"));
+/** Lays a chart out 320 px wide, one px a unit, and touches it `at` that many px from its left. */
+const touch = (chart: Element, at: number) => {
+  chart.getBoundingClientRect = () =>
+    ({ left: 0, top: 0, width: 320, height: 178, right: 320, bottom: 178 }) as DOMRect;
+  fireEvent.pointerDown(chart, { clientX: at, buttons: 1 });
+  return chart.querySelector("[data-readout] text")?.textContent;
+};
 /** BMI on a 175 cm owner: kg = BMI × 1,75². */
 const kgAt = (bmi: number) => Math.round(bmi * 1.75 ** 2 * 100) / 100;
 
@@ -140,6 +151,37 @@ function openProgress(view: ProgressView | [number, unknown] = FULL) {
 }
 
 const region = (name: string) => screen.getByRole("region", { name });
+
+it("shows the newest InBody weight beside the scale's unless it is that weigh-in", async () => {
+  const scan = { measuredAt: "2026-11-03T13:19:00.000Z", weightKg: 56.1 };
+  const open = (kg: number) => {
+    localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+    localStorage.setItem("forge.hasProfile.u1", "1");
+    const fetchMock = mockFetch({
+      "/api/me": [200, { user: OWNER }],
+      "/api/profile": [200, { profile: { sex: "male" } }],
+      "/api/progress": [200, { ...EMPTY, weighIns: [{ day: "2026-11-03", kg, status: "ok" }] }],
+      "/api/inbody": [200, { scans: [scan], advice: null }],
+    });
+    renderAt("/tien-do");
+    return fetchMock;
+  };
+  open(56.3);
+  expect(
+    await screen.findByText(
+      "InBody 03/11 lúc 20:19: 56,1 kg, máy và giờ đo khác nên không tính vào trung bình.",
+    ),
+  ).toBeInTheDocument();
+  cleanup();
+  // The scan of that day became its weigh-in: nothing to add.
+  const fetchMock = open(56.1);
+  await screen.findByText("Cần 3 lần cân để có cân nặng trung bình.");
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/api/inbody"))).toBe(true),
+  );
+  await new Promise((r) => setTimeout(r, 100));
+  expect(screen.queryByText(/^InBody 03\/11/)).not.toBeInTheDocument();
+});
 const sheetTitles = async () => {
   const sheet = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   return within(sheet)
@@ -229,11 +271,15 @@ it("names the hold when the health questions or a review keep the guess away", a
   for (const [held, text] of [
     [
       "screening",
-      "Chưa đoán được cân nặng 8 tuần tới: theo câu hỏi sức khỏe lúc đầu, chỉ tiêu đang ở mức giữ cân.",
+      "Chưa đoán được cân nặng 8 tuần tới: theo câu trả lời sức khỏe của bạn, chỉ tiêu đang ở mức giữ cân.",
     ],
     [
       "recheck",
       "Chưa đoán được cân nặng 8 tuần tới: Forge chờ bạn xem lại cách ăn và cách cân ở tab Tuần.",
+    ],
+    [
+      "intake",
+      "Chưa đoán được cân nặng 8 tuần tới: những tuần bạn báo ăn lệch chỉ tiêu không được dùng để tính.",
     ],
   ] as const) {
     openProgress({ ...FULL, projection: null, projectionHeld: held });
@@ -282,8 +328,14 @@ it("cuts the weight line at a gap in weigh-ins, with no restart marker", () => {
   // Three days, then a month without the scale: the first point after it says gap.
   const draw = (line: Array<{ x: number; y: number; gap?: boolean }>) =>
     within(
-      render(<LineChart label="Cân nặng" line={line} restartLabel="Tính lại từ 80,8 kg" />)
-        .container,
+      render(
+        <LineChart
+          label="Cân nặng"
+          line={line}
+          restartLabel="Tính lại từ 80,8 kg"
+          yAxis={{ minSpan: 2, format: String }}
+        />,
+      ).container,
     ).getByRole("img", { name: "Cân nặng" });
   const before = [
     { x: 0, y: 80 },
@@ -334,12 +386,135 @@ it("shows the average without a rate while the 14-day rate is unknown", async ()
   expect(within(region("Cân nặng")).queryByText(/mỗi tuần|không đổi/)).toBeNull();
 });
 
+it("reads a weigh-in where a finger lands on the weight chart, as in Health", async () => {
+  openProgress({ ...EMPTY, weighIns: weighIns(2) });
+  const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
+  // jsdom lays nothing out: the chart is 320 units drawn 320 px wide.
+  chart.getBoundingClientRect = () =>
+    ({ left: 0, top: 0, width: 320, height: 178, right: 320, bottom: 178 }) as DOMRect;
+  fireEvent.pointerDown(chart, { clientX: 0, buttons: 1 });
+  const readout = () => chart.querySelector("[data-readout] text")?.textContent;
+  expect(readout()).toBe("01/10 · 80 kg");
+  fireEvent.pointerMove(chart, { clientX: 320, buttons: 1 });
+  expect(readout()).toBe("02/10 · 79,9 kg");
+  fireEvent.pointerLeave(chart);
+  expect(chart.querySelector("[data-readout]")).toBeNull();
+});
+
+it("never dates a day after today unless a projection band reaches it", () => {
+  const labels = (ticks: Array<{ label: string }>) => ticks.map((t) => t.label);
+  // The owner on 04/11: 03/11 and 04/11 centred on a week's axis that runs on to 07/11.
+  const week = axisTicks({ origin: "2026-10-31", end: "2026-11-07", today: "2026-11-04" });
+  expect(labels(week)).toEqual(["31/10", "01/11", "02/11", "03/11", "04/11"]);
+  expect(week.at(-1)?.x).toBe(4);
+  // An axis that stopped before today ends where it ends.
+  expect(
+    labels(axisTicks({ origin: "2026-10-01", end: "2026-10-05", today: "2026-11-04" })).at(-1),
+  ).toBe("05/10");
+  // Counted from today, not from an end past it: today keeps its date on a coarser step too.
+  expect(
+    labels(axisTicks({ origin: "2026-10-01", end: "2026-11-10", today: "2026-11-04" })).at(-1),
+  ).toBe("04/11");
+  // Longer axes are counted back from today, which keeps its date.
+  const months = axisTicks({ origin: "2026-08-12", end: "2026-11-04", today: "2026-11-04" });
+  expect(months.at(-1)?.label).toBe("04/11");
+  // A band carries the dates on with it, to its end and no further.
+  const band = labels(
+    axisTicks({
+      origin: "2026-10-01",
+      end: "2026-11-04",
+      today: "2026-11-04",
+      bandEnd: "2026-12-30",
+    }),
+  );
+  expect(band).toContain("04/11");
+  expect(band.at(-1)).toMatch(/\/12$/);
+  // Dates taken from the data follow the same rule, once a day.
+  const days = ["2026-11-03", "2026-11-03", "2026-11-05"];
+  expect(labels(dayTicks(days, "2026-11-03", "2026-11-04"))).toEqual(["03/11"]);
+  expect(labels(dayTicks(days, "2026-11-03", "2026-11-04", "2026-11-10"))).toEqual([
+    "03/11",
+    "05/11",
+  ]);
+});
+
+it("leaves the room right of today bare on a short weight axis", async () => {
+  const today = localDate(new Date());
+  openProgress({
+    ...EMPTY,
+    weighIns: [
+      { day: addDays(today, -1), kg: 56.3, status: "ok" },
+      { day: today, kg: 56.2, status: "ok" },
+    ],
+  });
+  const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
+  const dates = [...chart.querySelectorAll("text")]
+    .map((t) => t.textContent ?? "")
+    .filter((t) => /^\d\d\/\d\d$/.test(t));
+  expect(dates.at(-1)).toBe(ddmm(today));
+  expect(dates).toContain(ddmm(addDays(today, -1)));
+  for (const later of [1, 2, 3]) expect(dates).not.toContain(ddmm(addDays(today, later)));
+  // Each date has its line, today's the last, with the plot running on past it.
+  expect(verticals(chart).map(Number)).toEqual(dateXs(chart));
+  expect(Math.max(...dateXs(chart))).toBeLessThan(278 - 80);
+});
+
+it("centres each date on its line, nudging only one that would clip, and never overlaps", () => {
+  const chart = (xTicks: Array<{ x: number; label: string }>) =>
+    within(
+      render(
+        <LineChart
+          label="Biểu đồ"
+          line={[
+            { x: 0, y: 56 },
+            { x: 30, y: 57 },
+          ]}
+          yAxis={{ minSpan: 2, format: String }}
+          xTicks={xTicks}
+        />,
+      ).container,
+    ).getByRole("img", { name: "Biểu đồ" });
+  const edges = chart([
+    { x: 0, label: "01/10" },
+    { x: 30, label: "31/10" },
+  ]);
+  expect(edges.querySelectorAll("text[text-anchor='middle']")).toHaveLength(2);
+  expect(verticals(edges).map(Number)).toEqual(dateXs(edges));
+  cleanup();
+  // A date too wide for its place at the left edge moves back into the box, and only that one.
+  const wide = chart([
+    { x: 0, label: "Tháng 10, 2026" },
+    { x: 30, label: "31/10" },
+  ]);
+  const [left, right] = [...wide.querySelectorAll("text[text-anchor='middle']")];
+  expect(Number(left?.getAttribute("x"))).toBeGreaterThan(Number(verticals(wide)[0]));
+  expect(right?.getAttribute("x")).toBe(verticals(wide)[1]);
+  cleanup();
+  // Every day of a month: thinned from the newest back, each line with its date, none touching.
+  const dense = chart(Array.from({ length: 31 }, (_, x) => ({ x, label: `${x + 10}/10` })));
+  const xs = dateXs(dense);
+  expect(xs.at(-1)).toBe(278);
+  expect(xs.length).toBeGreaterThanOrEqual(5);
+  for (const [i, x] of xs.entries()) if (i > 0) expect(x - (xs[i - 1] ?? 0)).toBeGreaterThan(33);
+  expect(verticals(dense).map(Number)).toEqual(xs);
+});
+
 it("asks for three weigh-ins before showing a trend", async () => {
   openProgress({ ...EMPTY, weighIns: weighIns(2) });
   expect(await screen.findByText("Cần 3 lần cân để có cân nặng trung bình.")).toBeInTheDocument();
   // The number typed still leads.
   expect(screen.getByText("79,9")).toBeInTheDocument();
-  expect(screen.queryByRole("img", { name: "Biểu đồ cân nặng 12 tuần" })).not.toBeInTheDocument();
+  // The weigh-ins already show as dots; the average's line waits for the third.
+  const chart = screen.getByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
+  expect(chart.querySelectorAll("polyline")).toHaveLength(0);
+  expect(chart.querySelectorAll("circle")).toHaveLength(2);
+  // Two days of data sit mid-chart on their own short axis, not pinned to an edge or to today.
+  for (const c of chart.querySelectorAll("circle")) {
+    const cx = Number(c.getAttribute("cx"));
+    expect(cx).toBeGreaterThan(70);
+    expect(cx).toBeLessThan(230);
+  }
+  expect(screen.getByText("Chấm: từng lần cân")).toBeInTheDocument();
 });
 
 it("renders an empty progress without crashing", async () => {
@@ -388,20 +563,14 @@ it("shows BMI with the Vietnamese band and WHtR", async () => {
   const chart = within(body).getByRole("img", {
     name: "BMI 25,7, mức béo phì. Giảm 0,4 trong 2 tuần.",
   });
-  // 79,9 → 78,7 kg is BMI 26,1 → 25,7: the 25 cut-off and the two zones it parts, named. The
-  // dot's value is the gauge's own figure.
-  expect(chartWords(chart)).toEqual(["25", "25,7", "béo phì", "thừa cân"]);
+  // 79,9 → 78,7 kg is BMI 26,1 → 25,7: the 25 cut-off and the two zones it parts, named.
+  expect(chartWords(chart)).toEqual(["25", "béo phì", "thừa cân"]);
   expect(chart.querySelector(".fill-zone-watch")).not.toBeNull();
   expect(chart.querySelector(".fill-zone-high")).not.toBeNull();
-  // A falling line comes into the last dot from above, so its value sits under it.
-  const dot = chart.querySelector("circle");
-  const value = within(chart).getByText("25,7");
-  expect(Number(value.getAttribute("y"))).toBeGreaterThan(Number(dot?.getAttribute("cy")));
-  // The value and the zone names sit on a halo in the card colour, readable on any stripe.
-  for (const text of [value, within(chart).getByText("béo phì")]) {
-    expect(text).toHaveAttribute("paint-order", "stroke");
-    expect(text).toHaveClass("stroke-card");
-  }
+  // The zone names sit on a halo in the card colour, readable on any stripe.
+  const name = within(chart).getByText("béo phì");
+  expect(name).toHaveAttribute("paint-order", "stroke");
+  expect(name).toHaveClass("stroke-card");
   fireEvent.click(within(body).getByRole("button", { name: "Tìm hiểu thêm về BMI và vòng eo" }));
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "body.measures" }).titleVi,
@@ -465,9 +634,9 @@ it("draws BMI only since a confirmed jump, over the zones it touches, named in w
   expect(chart.querySelectorAll("polyline")[0]?.getAttribute("points")?.split(" ")).toHaveLength(
     15,
   );
-  // No band over the plot: the 18,5 cut-off alone on the side, the two zones it parts named, the
-  // last value beside its dot. The old 70 kg (BMI 22,9) stretches nothing.
-  expect(chartWords(chart)).toEqual(["18,5", "18,6", "thiếu cân", "thấp"]);
+  // No band over the plot: the 18,5 cut-off alone on the side, the two zones it parts named. The
+  // old 70 kg (BMI 22,9) stretches nothing.
+  expect(chartWords(chart)).toEqual(["18,5", "thiếu cân", "thấp"]);
   expect(chart.querySelectorAll("rect")).toHaveLength(2);
   expect(chart.querySelector("polygon")).toBeNull();
   // The reading itself is "thấp": "thiếu cân" names only the stripe under 18,5.
@@ -494,11 +663,7 @@ it("widens the BMI chart to the nearest cut-off and says a rise in words", async
   const chart = within(body).getByRole("img", {
     name: "BMI 21,6, mức bình thường. Tăng 0,4 trong 4 tuần.",
   });
-  expect(chartWords(chart)).toEqual(["20", "21,6", "bình thường", "thấp"]);
-  // A rising line comes into the last dot from below, so its value sits above it.
-  const dot = chart.querySelector("circle");
-  const value = within(chart).getByText("21,6");
-  expect(Number(value.getAttribute("y"))).toBeLessThan(Number(dot?.getAttribute("cy")));
+  expect(chartWords(chart)).toEqual(["20", "bình thường", "thấp"]);
   // Four weeks: a date every week, today last.
   expect(dateXs(chart)).toHaveLength(5);
   expect([...chart.querySelectorAll("text")].at(-1)?.textContent).toBe(ddmm(today));
@@ -528,50 +693,29 @@ it("thins the BMI chart's dates over 12 weeks so they never overlap, today still
   expect(dates.at(-1)).toBe(ddmm(today));
 });
 
-it("puts the BMI value on the side the last week's line leaves free", async () => {
-  // 12 weeks: down 1 for 9 weeks, then up 0,5 over the last 3. The end rises into the dot, so its
-  // value sits above it, though the whole stretch fell.
+it("draws BMI as the weight chart is drawn: gridlines, dates on their lines, touch", async () => {
   const today = localDate(new Date());
-  const trend = Array.from({ length: 84 }, (_, i) => ({
-    day: addDays(today, i - 83),
-    kg: kgAt(i <= 62 ? 23.45 - i / 62 : 22.45 + (0.5 * (i - 62)) / 21),
+  const trend = Array.from({ length: 29 }, (_, i) => ({
+    day: addDays(today, i - 28),
+    kg: kgAt(21.2 + (0.4 * i) / 28),
   }));
   openProgress({
     ...FULL,
     trend,
     weighIns: [],
     projection: null,
-    body: { ...FULL.body, bmi: 22.9, bmiBand: "normal" },
+    body: { ...FULL.body, bmi: 21.6, bmiBand: "normal" },
   });
   const body = await screen.findByRole("region", { name: "Chỉ số cơ thể" });
-  const chart = within(body).getByRole("img", {
-    name: "BMI 22,9, mức bình thường. Giảm 0,5 trong 12 tuần.",
-  });
-  const dot = chart.querySelector("circle");
-  const value = within(chart).getByText("22,9");
-  expect(Number(value.getAttribute("y"))).toBeLessThan(Number(dot?.getAttribute("cy")));
-});
-
-it("keeps the BMI value inside the chart when the dot sits at its top", async () => {
-  // BMI 35 held: the range reaches down to the 25 cut-off, so the dot sits near the top edge and
-  // its value moves under it rather than off the box.
-  const trend = Array.from({ length: 15 }, (_, i) => ({
-    day: `2026-10-${String(i + 3).padStart(2, "0")}`,
-    kg: kgAt(35),
-  }));
-  openProgress({
-    ...FULL,
-    trend,
-    weighIns: [],
-    projection: null,
-    body: { ...FULL.body, bmi: 35, bmiBand: "obese" },
-  });
-  const body = await screen.findByRole("region", { name: "Chỉ số cơ thể" });
-  const chart = within(body).getByRole("img");
-  const dot = chart.querySelector("circle");
-  const y = Number(within(chart).getByText("35").getAttribute("y"));
-  expect(y).toBeGreaterThanOrEqual(10);
-  expect(y).toBeGreaterThan(Number(dot?.getAttribute("cy")));
+  const chart = within(body).getByRole("img", { name: /^BMI 21,6/ });
+  expect(chart.querySelectorAll("line[stroke-dasharray]").length).toBeGreaterThanOrEqual(1);
+  expect(verticals(chart).map(Number)).toEqual(dateXs(chart));
+  // The first day; the last one is the reading the gauge shows, from the unrounded kg.
+  expect(touch(chart, 0)).toBe(`${ddmm(addDays(today, -28))} · BMI 21,2`);
+  expect(touch(chart, 320)).toBe(`${ddmm(today)} · BMI 21,6`);
+  // The zone names keep clear of the line: its last point stops short of them.
+  const end = chart.querySelector("polyline")?.getAttribute("points")?.split(" ").at(-1);
+  expect(Number(end?.split(",")[0])).toBeLessThanOrEqual(278 - 66);
 });
 
 it("says one sentence instead of a BMI chart while the stretch has one point", async () => {
@@ -592,7 +736,7 @@ it("lists a lift's strength in plain words, next target and the expected range",
   openProgress();
   const strength = await screen.findByRole("region", { name: "Sức mạnh" });
   expect(within(strength).getByRole("heading", { name: "Đẩy ngực ngang" })).toBeInTheDocument();
-  expect(within(strength).getByText("80")).toBeInTheDocument();
+  expect(within(strength).getByText("80", { ignore: "svg text" })).toBeInTheDocument();
   expect(within(strength).getByText("Sức nâng tối đa (ước tính)")).toBeInTheDocument();
   expect(within(strength).getByText("Buổi tới: 62,5 kg × 6–10 lần")).toBeInTheDocument();
   // One short line; the long explanation moved to the library.
@@ -603,9 +747,13 @@ it("lists a lift's strength in plain words, next target and the expected range",
   const chart = within(strength).getByRole("img");
   expect(chart).toHaveAccessibleName("Sức nâng tối đa (ước tính) của Đẩy ngực ngang");
   expect(chart.innerHTML).not.toContain("NaN");
-  // UX-2: the scale is labelled; UX-1: the points are drawn as dots too
-  expect(chart.textContent).toBe("78,7 kg80 kg");
+  // UX-2: the scale is labelled, in round numbers; UX-1: the points are drawn as dots too.
+  expect(chart.textContent).toBe("7678808213/1020/10");
+  expect(chart.querySelectorAll("line[stroke-dasharray]")).toHaveLength(4);
   expect(chart.querySelectorAll("circle")).toHaveLength(2);
+  expect(verticals(chart)).toHaveLength(2);
+  expect(touch(chart, 320)).toBe("20/10 · 80 kg");
+  fireEvent.pointerLeave(chart);
   fireEvent.click(
     within(strength).getByRole("button", { name: "Cách Forge tính tạ bài Đẩy ngực ngang" }),
   );
@@ -665,7 +813,8 @@ it("hides weight and body numbers, including chart labels", async () => {
   }
   expect(within(region("Cân nặng")).getByText("Đã ẩn số cân nặng.")).toBeInTheDocument();
   expect(within(region("Chỉ số cơ thể")).getByText("Đã ẩn chỉ số cơ thể.")).toBeInTheDocument();
-  expect(strength.textContent).toContain("80 kg");
+  // Strength is not a body number: its chart keeps its numbers, as the figure above it does.
+  expect(within(strength).getByRole("img").textContent).toContain("80");
   fireEvent.click(screen.getByRole("button", { name: "Hiện số" }));
   expect(
     await screen.findByText("25,7", { ignore: "svg text, script, style" }),
@@ -744,6 +893,41 @@ it("shows a month of food as a calendar: rings per day, the picked day's numbers
   }
 });
 
+it("hides what was eaten in Tuần qua and the food calendar under Ẩn số, as on Hôm nay", async () => {
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-20T05:00:00Z") });
+  try {
+    const t = { targetKcal: 2360, targetProteinG: 160 };
+    openProgress({
+      ...EMPTY,
+      foodDays: [
+        { day: "2026-11-20", kcal: 1850, proteinG: 98, approx: false, ...t },
+        { day: "2026-11-19", kcal: 3150, proteinG: 98, approx: false, ...t },
+      ],
+      weekCheck: {
+        ...EMPTY.weekCheck,
+        foodDaysLogged: 4,
+        kcal: { mark: "high", avg: 3150, target: 2360 },
+        protein: { mark: "low", avg: 98, target: 160 },
+      },
+    });
+    const week = await screen.findByRole("region", { name: "Tuần qua" });
+    expect(
+      within(week).getByText("Trung bình ••• / ••• kcal mỗi ngày (4/7 ngày có ghi): dư."),
+    ).toBeInTheDocument();
+    expect(within(week).getByText("Trung bình ••• / ••• g mỗi ngày: thiếu.")).toBeInTheDocument();
+    const food = region("Ăn uống từng ngày");
+    expect(food.textContent).not.toMatch(/1\.850|3\.150|2\.360/);
+    expect(
+      within(food).getByRole("button", { name: "Hôm nay: ••• / ••• kcal, ••• / ••• g đạm" }),
+    ).toBeInTheDocument();
+    // Only the rings' empty tracks.
+    expect(food.querySelector("circle[stroke-dasharray]")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("asks for food logs when no day has any", async () => {
   const today = localDate(new Date());
   openProgress({
@@ -792,7 +976,7 @@ it("names last week's likely reasons from the logs, and asks for logs it lacks",
   ).toBeInTheDocument();
   expect(
     within(week).getByText(
-      "Có 2 ngày ốm hoặc đi xa: Forge không dùng số cân những ngày đó để chỉnh calo.",
+      "Có 2 ngày khác thường: Forge không dùng số cân những ngày đó để chỉnh calo.",
     ),
   ).toBeInTheDocument();
   cleanup();
@@ -802,6 +986,58 @@ it("names last week's likely reasons from the logs, and asks for logs it lacks",
     within(empty).getByText("Mới ghi món 0/7 ngày, cần ít nhất 4 ngày để biết."),
   ).toBeInTheDocument();
   expect(within(empty).getByText(/có thể do: tập ít buổi hơn kế hoạch\./)).toBeInTheDocument();
+});
+
+it("judges a new plan's first days by its own pace, never the days before it", async () => {
+  const first = (sessions: WeekCheck["sessions"]) =>
+    openProgress({ ...EMPTY, weekCheck: { ...EMPTY.weekCheck, sessions } });
+  first({ mark: "unknown", done: 0, planned: 0, daysInPlan: 0 });
+  const day1 = await screen.findByRole("region", { name: "Tuần qua" });
+  expect(
+    within(day1).getByText("Đã tập 0 buổi. Giáo án mới bắt đầu nên chưa đủ ngày để chấm."),
+  ).toBeInTheDocument();
+  expect(within(day1).queryByText(/tập ít buổi hơn kế hoạch/)).toBeNull();
+  cleanup();
+  first({ mark: "ok", done: 2, planned: 2, daysInPlan: 5 });
+  const day6 = await screen.findByRole("region", { name: "Tuần qua" });
+  expect(
+    within(day6).getByText("Kế hoạch mới bắt đầu 5 ngày: đã tập 2 buổi, cần 2 buổi: đủ."),
+  ).toBeInTheDocument();
+});
+
+it("never tells a user under a protein ceiling to eat more of it", async () => {
+  const cut: BodyVerdict = {
+    kind: "fat_loss",
+    weightChange: -1.2,
+    expectedChange: -1.6,
+    waistChange: -1,
+    sitesUp: [],
+    liftsUp: [],
+    liftsDown: [],
+  };
+  const check = (protein: WeekCheck["protein"]): WeekCheck => ({ ...EMPTY.weekCheck, protein });
+  const under = check({ mark: "ok", avg: 30, target: 50, ceiling: true });
+  expect(nextAction(cut, under, 0.5).text).not.toMatch(/đạm/);
+  const risk: BodyVerdict = { ...cut, kind: "muscle_risk", liftsDown: ["Đẩy ngực"] };
+  expect(nextAction(risk, check({ mark: "low", avg: 30, target: 50 }), 0.5).text).toMatch(/đạm/);
+  const held = nextAction(risk, under, 0.5);
+  expect(held.text).not.toMatch(/đạm/);
+  expect(held.text).toContain("giảm cân chậm lại");
+
+  const row = async (protein: WeekCheck["protein"]) => {
+    openProgress({ ...EMPTY, weekCheck: check(protein) });
+    return screen.findByRole("region", { name: "Tuần qua" });
+  };
+  const week = await row({ mark: "ok", avg: 30, target: 50, ceiling: true });
+  expect(
+    within(week).getByText("Trung bình 30 g mỗi ngày, tối đa 50 g: trong mức."),
+  ).toBeInTheDocument();
+  expect(within(week).queryByText(/thiếu đạm/)).toBeNull();
+  cleanup();
+  const over = await row({ mark: "high", avg: 60, target: 50, ceiling: true });
+  expect(
+    within(over).getByText("Trung bình 60 g mỗi ngày, tối đa 50 g: vượt mức."),
+  ).toBeInTheDocument();
 });
 
 it("puts the week's direction, what it rests on and one thing to do at the top", async () => {
@@ -826,7 +1062,7 @@ it("puts the week's direction, what it rests on and one thing to do at the top",
   expect(week.querySelector("p")).toBe(headline);
   // One row each, its glyph and figure in the body's teal.
   const weight = within(week).getByText(
-    whole("LI", "Cân nặng trung bình +1,2 kg (mục tiêu khoảng +1,1 kg)"),
+    whole("LI", "Cân nặng so với 4 tuần trước +1,2 kg (mục tiêu khoảng +1,1 kg)"),
   );
   const waist = within(week).getByText(whole("LI", "Vòng eo +3 cm"));
   expect(within(weight).getByText("+1,2 kg")).toHaveClass("text-body-text");
@@ -861,7 +1097,9 @@ it("leads each row of the week with its metric's glyph and colour", async () => 
   });
   const week = await screen.findByRole("region", { name: "Tuần của bạn" });
   // No target given, no note: the change alone.
-  expect(within(week).getByText(whole("LI", "Cân nặng trung bình +0,5 kg"))).toBeInTheDocument();
+  expect(
+    within(week).getByText(whole("LI", "Cân nặng so với 4 tuần trước +0,5 kg")),
+  ).toBeInTheDocument();
   // Strength in training blue, up or down: never red.
   for (const [row, names] of [
     ["Sức nâng tăng Squat", "Squat"],
@@ -992,9 +1230,62 @@ it("never tells a gainer short of the plan to eat less", () => {
   expect(nextAction(notLosing, ateMore, 0.5).metric).toBe("kcal");
 });
 
+// Logs run low: "eat more" needs the scale to agree. Whatever else, the row is about something else.
+const ateLess: WeekCheck = {
+  ...trained,
+  foodDaysLogged: 5,
+  kcal: { mark: "low", avg: 1664, target: 2150 },
+  protein: { mark: "low", avg: 80, target: 120 },
+};
+const recomp = { ...EMPTY.verdict, kind: "recomp_on_track" as const, expectedChange: 0 };
+const cut = { ...notLosing, expectedChange: -0.8 };
+
+it("says eat more only when the weight agrees, never from low logs alone", () => {
+  // Recomp, flat or rising: the logs are short, so the next gap (protein) gets the slot.
+  for (const weightChange of [0, -0.3, 0.1, 0.6])
+    expect(nextAction({ ...recomp, weightChange }, ateLess, 0).metric).toBe("protein");
+  // A cutter behind plan, on plan, or with no weight read yet.
+  for (const weightChange of [0.1, -0.5, -0.8, null])
+    expect(nextAction({ ...cut, weightChange }, ateLess, 0.5).metric).toBe("protein");
+  // A waist rising past healthy, whatever the weight does.
+  const fat = { ...recomp, kind: "recomp_fat" as const };
+  for (const weightChange of [0.7, -0.6])
+    expect(nextAction({ ...fat, weightChange }, ateLess, 0).metric).toBe("protein");
+  // A gain at, above or just under pace, or not yet read.
+  for (const weightChange of [0.8, 0.4, null])
+    expect(nextAction({ ...notGaining, weightChange }, ateLess, 0.25).metric).toBe("protein");
+  // The weight confirms it: falling past plan, or a gainer well behind plan.
+  const ateEnough = { metric: "kcal", text: expect.stringContaining("1.664 / 2.150") };
+  expect(nextAction({ ...cut, weightChange: -1.2 }, ateLess, 0.5)).toMatchObject(ateEnough);
+  expect(nextAction({ ...recomp, weightChange: -0.6 }, ateLess, 0)).toMatchObject(ateEnough);
+  expect(nextAction(notGaining, ateLess, 0.25)).toMatchObject(ateEnough);
+});
+
+it("never says eat more on the week Forge lowered the target", () => {
+  const lowered = { ...ateLess, targetChange: { fromKcal: 2000, toKcal: 1910 } };
+  expect(nextAction({ ...recomp, weightChange: -0.6 }, lowered, 0).metric).toBe("protein");
+  expect(nextAction(notGaining, lowered, 0.25).metric).toBe("protein");
+  // A raise says nothing against it.
+  const raised = { ...ateLess, targetChange: { fromKcal: 1910, toKcal: 2000 } };
+  expect(nextAction({ ...recomp, weightChange: -0.6 }, raised, 0).metric).toBe("kcal");
+});
+
+it("keeps the calibration message when nothing is weighed yet and the logs run low", () => {
+  const unclear = { ...EMPTY.verdict, kind: "unclear" as const, weightChange: null };
+  const logs = { ...trained, kcal: ateLess.kcal };
+  expect(nextAction(unclear, logs, 0.5).metric).toBe("weight");
+  for (const expectedChange of [0, 0.6])
+    expect(nextAction({ ...unclear, expectedChange }, logs, 0.25).metric).toBe("weight");
+});
+
 it("asks for weigh-ins before the tape while the check-in waits for them", () => {
   for (const held of ["few_weighins", "too_little_data"] as const)
-    expect(nextAction(notLosing, { ...trained, checkinStatus: held }, 0.5).metric).toBe("weight");
+    expect(nextAction(notLosing, { ...trained, checkinStatus: held }, 0.5)).toMatchObject({
+      metric: "weight",
+      // Count-free: a user who weighed daily with the days marked or the numbers left out is
+      // never told to weigh more.
+      text: "Forge cần ít nhất 4 lần cân dùng được mỗi tuần để chỉnh calo (không tính ngày khác thường hay số khác xa chưa xác nhận).",
+    });
   expect(nextAction(notLosing, { ...trained, checkinStatus: "on_track" }, 0.5).metric).toBe(
     "waist",
   );
@@ -1030,6 +1321,33 @@ it("promises next Monday's calorie review only while the check-in runs", () => {
   // At the band's edge the target only goes up: next Monday can still help a gainer short of plan.
   const recheck = { ...trained, checkinStatus: "recheck" as const };
   expect(nextAction({ ...notGaining, waistChange: 0.4 }, recheck, 0.25).text).toBe(monday.text);
+});
+
+// A gainer behind the 4-week plan whose recent weigh-ins ran ahead of it: Monday lowered the target.
+// Tuần của bạn names that change, never another review, and never "not up yet" over a rise.
+it("names a target moved against the goal instead of promising next Monday", () => {
+  const measured = { ...notGaining, waistChange: 0.4 };
+  const adjusted = { ...trained, checkinStatus: "adjusted" as const };
+  const lowered = { ...adjusted, targetChange: { fromKcal: 2840, toKcal: 2770 } };
+  const monday = nextAction(measured, adjusted, 0.25);
+  const cut = nextAction(measured, lowered, 0.25);
+  expect(cut.text).toContain("2.770 kcal");
+  expect(cut.text).not.toBe(monday.text);
+  expect(cut.text).not.toMatch(/thứ Hai tới/);
+  // A cutter whose target went up is the same case; a move the goal's way keeps the promise.
+  const raised = { ...adjusted, targetChange: { fromKcal: 1900, toKcal: 1980 } };
+  expect(nextAction({ ...notLosing, waistChange: -0.5 }, raised, 0.5).text).toContain("1.980 kcal");
+  expect(nextAction(measured, raised, 0.25).text).toBe(monday.text);
+  expect(headline(notGaining)).toBe("Cân mới lên một chút.");
+  expect(headline({ ...notGaining, weightChange: 0 })).toBe("Cân chưa lên.");
+  expect(headline({ ...notLosing, weightChange: -0.1 })).toBe("Cân mới giảm một chút.");
+  expect(headline(notLosing)).toBe("Cân chưa giảm.");
+  // Down 1 kg in four weeks against 2,3 expected is a slow cut, never "not yet" (cutter-woman W8).
+  const slowCut = { ...notLosing, weightChange: -1.0, expectedChange: -2.3 };
+  expect(headline(slowCut)).not.toMatch(/chưa giảm/);
+  expect(headline({ ...notGaining, weightChange: 1.0, expectedChange: 2.3 })).not.toMatch(
+    /chưa lên/,
+  );
 });
 
 it("keeps the long explanations off the screen, one tap away in the library", async () => {
@@ -1072,8 +1390,8 @@ it("speaks English when the owner picks it", async () => {
       ],
       verdict: {
         kind: "lean_gain",
-        weightChange: 0.5,
-        expectedChange: 0.6,
+        weightChange: 0.6,
+        expectedChange: 1.1,
         waistChange: 0,
         sitesUp: [],
         liftsUp: ["Squat thanh đòn sau lưng"],
@@ -1106,9 +1424,7 @@ it("speaks English when the owner picks it", async () => {
     ).toBeInTheDocument();
     const past = region("Past week");
     expect(
-      within(past).getByText(
-        "Trained on 2 of 4 planned days; 1 sick or away day isn't counted as missed.",
-      ),
+      within(past).getByText("Workouts: 2 done, 4 planned; 1 off day isn't counted as missed."),
     ).toBeInTheDocument();
     expect(
       within(past).getByText(
@@ -1117,7 +1433,7 @@ it("speaks English when the owner picks it", async () => {
     ).toBeInTheDocument();
     expect(
       within(past).getByText(
-        "1 sick or away day: Forge leaves that day's weigh-in out when adjusting calories.",
+        "1 off day: Forge leaves that day's weigh-in out when adjusting calories.",
       ),
     ).toBeInTheDocument();
     const food = region("Food by day");
@@ -1161,4 +1477,56 @@ it("speaks English when the owner picks it", async () => {
     setLangForTest("vi");
     vi.useRealTimers();
   }
+});
+
+describe("Tuần qua's sessions row says why", () => {
+  const row = async (sessions: WeekCheck["sessions"], flaggedDays = 0) => {
+    openProgress({ ...EMPTY, weekCheck: { ...EMPTY.weekCheck, sessions, flaggedDays } });
+    return screen.findByRole("region", { name: "Tuần qua" });
+  };
+
+  it("does not judge the days before a new program, nor call that week done", async () => {
+    const week = await row({ mark: "unknown", done: 0, planned: 4, newProgram: true });
+    expect(
+      within(week).getByText("Đã tập 0 buổi. Giáo án mới bắt đầu nên chưa đủ ngày để chấm."),
+    ).toBeInTheDocument();
+    expect(within(week).queryByText(/tập ít buổi hơn/)).toBeNull();
+    expect(within(week).queryByText(/Tuần qua bạn làm đủ cả/)).toBeNull();
+    cleanup();
+    // A first session in a new program's first days: enough, and it says for what.
+    const early = await row({ mark: "ok", done: 1, planned: 4, newProgram: true });
+    expect(
+      within(early).getByText("Đã tập 1 buổi, kế hoạch 4 buổi: đủ cho những ngày giáo án đã chạy."),
+    ).toBeInTheDocument();
+  });
+
+  it("reads a sick day's lowered target and a short week apart", async () => {
+    let week = await row({ mark: "ok", done: 2, planned: 4 }, 1);
+    expect(
+      within(week).getByText(
+        "Đã tập 2 buổi, kế hoạch 4 buổi. Có 1 ngày khác thường nên không tính là thiếu.",
+      ),
+    ).toBeInTheDocument();
+    cleanup();
+    week = await row({ mark: "low", done: 0, planned: 4 }, 1);
+    expect(within(week).getByText("Đã tập 0 buổi, kế hoạch 4 buổi: thiếu.")).toBeInTheDocument();
+    expect(within(week).getByText(/tập ít buổi hơn kế hoạch/)).toBeInTheDocument();
+    cleanup();
+    week = await row({ mark: "unknown", done: 0, planned: 4 }, 7);
+    expect(within(week).queryByText(/Tuần qua bạn làm đủ cả/)).toBeNull();
+  });
+
+  it("counts more sessions than planned in plain words, in English too", async () => {
+    let week = await row({ mark: "ok", done: 5, planned: 4 });
+    expect(within(week).getByText("Đã tập 5 buổi, kế hoạch 4 buổi: đủ.")).toBeInTheDocument();
+    cleanup();
+    setLangForTest("en");
+    openProgress({
+      ...EMPTY,
+      weekCheck: { ...EMPTY.weekCheck, sessions: { mark: "ok", done: 5, planned: 4 } },
+    });
+    week = await screen.findByRole("region", { name: "Past week" });
+    expect(within(week).getByText("Workouts: 5 done, 4 planned: on target.")).toBeInTheDocument();
+    setLangForTest("vi");
+  });
 });

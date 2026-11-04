@@ -1,6 +1,6 @@
 import type { GirthLog, GirthReading, Site } from "@forge/engine";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
-import { api, postJson } from "../lib/api.ts";
+import { ApiError, api, postJson } from "../lib/api.ts";
 
 /** GET /api/body, as `BodyView` in apps/api/src/routes/body.ts (web does not depend on @forge/api). */
 export type BodyView = {
@@ -35,7 +35,29 @@ export async function saveMeasurements(
   const { results } = await postJson<{ results: MeasureResult[] }>("/api/measurements", {
     entries,
   });
+  refresh(queryClient);
+  return results;
+}
+
+const refresh = (queryClient: QueryClient) => {
   for (const key of ["body", "progress", "stats", "targets", "analysis"])
     void queryClient.invalidateQueries({ queryKey: [key] });
-  return results;
+};
+
+/**
+ * DELETE /api/measurements/:day/:site: a wrong reading of today or the 6 days before. A 404 is
+ * one already gone (deleted on another device).
+ */
+export async function deleteMeasurement(
+  queryClient: QueryClient,
+  day: string,
+  site: Site,
+): Promise<void> {
+  try {
+    await api<void>(`/api/measurements/${day}/${site}`, { method: "DELETE" });
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 404)) throw err;
+  } finally {
+    refresh(queryClient);
+  }
 }

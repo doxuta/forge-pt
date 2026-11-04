@@ -5,8 +5,9 @@ export default {
   "Ẩn số": "Hide numbers",
   "Đang tải…": "Loading…",
   "Thêm kết quả InBody": "Add an InBody result",
-  // Its way in from Tiến độ (the + menu reuses "Thêm kết quả InBody").
-  "Kết quả InBody": "InBody results",
+  // Tiến độ's weight card: the newest scan's weight beside the scale's.
+  "InBody {day} lúc {time}: {kg} kg, máy và giờ đo khác nên không tính vào trung bình.":
+    "InBody {day} at {time}: {kg} kg, another scale and time of day, so not in the average.",
   "InBody là máy đo lượng cơ, mỡ và nước trong cơ thể, cho từng tay, chân và thân.":
     "InBody is a machine that measures the muscle, fat and water in your body, for each arm, each leg and the trunk.",
   "Thêm kết quả đầu tiên": "Add your first result",
@@ -15,8 +16,8 @@ export default {
   "Cơ thể 3D": "3D body",
   Cơ: "Muscle",
   Mỡ: "Fat",
-  "Mô hình vẽ từ số đo của lần gần nhất, không phải ảnh chụp.":
-    "A model drawn from your latest scan, not a photo.",
+  "Mô hình vẽ từ số đo của lần gần nhất, không phải ảnh chụp. Chỗ chưa đo là ước tính.":
+    "A model drawn from your latest scan, not a photo. Anything not measured is estimated.",
 
   // The scan's numbers, as the sheet names them.
   "Lần đo mới nhất": "Latest scan",

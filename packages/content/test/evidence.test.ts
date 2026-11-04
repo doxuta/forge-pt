@@ -148,6 +148,19 @@ const PART2_RULE_IDS = [
   "body.waist",
 ] as const;
 
+// gainer-undereats: a hold set by an "Ít hơn"/"Nhiều hơn" answer names that week as a date.
+it("names the off-target week of a calibrating hold as a date, and drops it without one", () => {
+  const off = explain({
+    ruleId: "checkin.calibrating",
+    params: { readyFrom: "2026-12-07", offWeek: "2026-11-16" },
+  });
+  expect(off.bodyVi).toContain("Bạn báo tuần từ thứ Hai 16/11 ăn lệch chỉ tiêu");
+  expect(off.bodyEn).toContain("week from Monday, Nov 16");
+  expect(
+    explain({ ruleId: "checkin.calibrating", params: { readyFrom: "2026-12-07" } }).bodyVi,
+  ).not.toContain("lệch chỉ tiêu");
+});
+
 it("renders the Part 2 params in Vietnamese", () => {
   expect(
     explain({ ruleId: "checkin.calibrating", params: { readyFrom: "2026-11-23" } }).bodyVi,
@@ -181,11 +194,28 @@ it("renders the Part 2 params in Vietnamese", () => {
   expect(gainHeld.bodyVi).toContain("Mục tiêu là tăng cân");
   expect(gainHeld.bodyVi).not.toContain("giới hạn an toàn");
   expect(gainHeld.bodyVi).not.toContain("chưa tới 50 kcal");
+  // A week the cap itself moved the target says both, and never that the old target stays.
+  const drifted = explain({
+    ruleId: "checkin.weekly_adjust",
+    params: { from: 1550, to: 1540, wanted: 1400 },
+  }).bodyVi;
+  expect(drifted).toContain("từ 1.550 kcal thành 1.540 kcal");
+  expect(drifted).toContain("Forge muốn hạ chỉ tiêu xuống 1.400 kcal");
+  expect(drifted).not.toContain("chỉ tiêu cũ");
   // Without a direction (the API drops one the average contradicts), the weigh-ins and the
   // maintenance they gave still show.
   expect(
     explain({ ruleId: "checkin.weekly_adjust", params: { points: 14, maintenance: 2378 } }).bodyVi,
   ).toContain("Qua 14 lần cân gần nhất, Forge tính lượng calo giữ cân của bạn là 2.378 kcal.");
+  // The rate is the check-in's fitted line, named as one: never as weight already gained.
+  const fitted = explain({
+    ruleId: "checkin.weekly_adjust",
+    params: { direction: "tăng", observedKg: 0.21, points: 28 },
+  });
+  expect(fitted.bodyVi).toContain(
+    "Theo đường thẳng Forge vẽ qua các lần cân gần đây, cân đang tăng khoảng 0,21 kg mỗi tuần (số ước tính",
+  );
+  expect(fitted.bodyVi).not.toContain("Cân của bạn tăng");
   expect(explain({ ruleId: "weight.trend", params: { trendKg: 79.8 } }).bodyVi).toContain(
     "79,8 kg",
   );
@@ -284,6 +314,18 @@ it("keeps the priority sheets short, with the policy edge cases folded into the 
     expect(`${caps.bodyVi} ${caps.detailVi}`).toContain(n);
 });
 
+it("counts the weigh-ins Forge could use, never 'you weighed 0 times' after a week of left-out ones", () => {
+  // Seven daily weigh-ins, all far off and unconfirmed (or on days marked sick or away): last7 0.
+  const c = explain({ ruleId: "checkin.calibrating", params: { last7: 0 } });
+  expect(c.bodyVi).not.toMatch(/bạn cân 0 lần/);
+  expect(c.bodyVi).toContain("Forge dùng được 0 lần cân của bạn");
+  expect(c.bodyVi).toMatch(/chưa xác nhận.*ngày khác thường/);
+  expect(c.bodyEn).toContain("Weigh-ins Forge could use in the last 7 days: 0");
+  // Eight days marked in a row restart the count, as a gap does.
+  expect(c.detailVi).toContain("đánh dấu ngày khác thường, quá 7 ngày liền");
+  expect(c.detailEn).toContain("mark off days, for over 7 days in a row");
+});
+
 it("cites a resolvable DOI or a Forge heuristic on every Part 2 card and never says 'Tuần này'", () => {
   for (const ruleId of PART2_RULE_IDS) {
     const card = CARDS.find((c) => c.ruleId === ruleId);
@@ -333,7 +375,7 @@ const PART2_PARAMS: Record<string, string[]> = {
     "direction",
     "rateKg",
   ],
-  "checkin.calibrating": ["readyFrom", "last7", "points", "spanDays"],
+  "checkin.calibrating": ["offWeek", "readyFrom", "last7", "points", "spanDays"],
   "checkin.weekly_adjust": [
     "from",
     "to",
@@ -387,7 +429,7 @@ it("has param-free cards for the Part 4 habit rules", () => {
 
 it("drops the Part 3 readiness rule and splits the skipped-muscle card", () => {
   expect(ALL_RULE_IDS).not.toContain("readiness.adjusted");
-  expect(ALL_RULE_IDS).toHaveLength(58); // + the six body-analysis, four focus, pain.skip_joint and pain.return cards
+  expect(ALL_RULE_IDS).toHaveLength(60); // + illness.return, readiness.easy, progression.restore, the six body-analysis, four focus, pain.skip_joint and pain.return cards
   // A card stored in an old session or in Dexie still opens, under the generic title.
   expect(explain({ ruleId: "readiness.adjusted" as RuleId }).titleVi).toBe("Quy tắc của Forge");
   const skip = explain({ ruleId: "pain.skip_muscle", params: { muscle: "chest" } });
@@ -528,4 +570,18 @@ it("explains the ladder on its own card, with §2.5's sources", () => {
   for (const word of ["8 tuần", "2 hiệp", "đổi sang bài khác"]) expect(bodyVi).toContain(word);
   expect(detailVi).toContain("30%");
   expect(explain({ ruleId: "focus.extra" }).detailVi).toContain("mục tiêu có thể tăng thêm 2 hiệp");
+});
+
+it("tells a return to the pre-ease load apart from an earned step", () => {
+  // Bench 65 -> 72.5 kg after a sick day's eased session at 9/9/8 reps: three plates back, no top.
+  const restore = explain({ ruleId: "progression.restore", params: { from: 65, to: 72.5 } });
+  expect(restore.titleVi).toBe("Quay lại mức tạ cũ");
+  expect(restore.bodyVi).toContain("từ 65 kg lên 72,5 kg");
+  expect(restore.bodyVi).not.toMatch(
+    /nấc nhỏ nhất|làm tới số lần cao nhất của bài|làm tốt mọi hiệp/,
+  );
+  expect(restore.bodyEn).not.toMatch(/smallest step|nailed/);
+  // Both eased-session cards promise the old load back, not a fresh increase.
+  for (const ruleId of ["illness.return", "readiness.easy", "break.return"] as const)
+    expect(explain({ ruleId }).bodyVi).toContain("quay lại mức tạ cũ");
 });

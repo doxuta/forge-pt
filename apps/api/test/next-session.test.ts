@@ -178,6 +178,48 @@ describe("next session", () => {
     expect(main.reasons).toContainEqual({ ruleId: "pain.light", params: { pain: 4 } });
   });
 
+  it("holds a lift after new pain reported in a deload session", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    const bench = "barbell-bench-press";
+    // Every set at the top of the range: on its own this would add 2.5 kg.
+    await seed(
+      db,
+      u.userId,
+      programId,
+      ago(clock, 12),
+      plan("upper_a", [ex("upper_a:0", bench, 80, [6, 10], 2, "main")]),
+      sets(bench, 80, 10, 2),
+    );
+    // New pain 6/10 on the bench in a deload session, past the 7-day flag by now. The deload's
+    // light load stays out of progression, but its pain report must not.
+    await seed(
+      db,
+      u.userId,
+      programId,
+      ago(clock, 9),
+      plan("lower_b"),
+      [
+        {
+          exerciseId: bench,
+          loadKg: null,
+          reps: 0,
+          rir: null,
+          pain: 6,
+          painKind: "acute",
+          isWarmup: true,
+        },
+      ],
+      true,
+    );
+    const body = await next();
+    expect(body.slotKey).toBe("upper_a");
+    expect(body.plan.deload).toBe(false);
+    const main = find(body.plan, "upper_a:0");
+    expect(main.exerciseId).toBe(bench);
+    expect(main.sets[0]?.loadKg).toBe(80);
+    expect(main.reasons).toContainEqual({ ruleId: "pain.light", params: { pain: 6 } });
+  });
+
   it("PAIN: long-standing pain keeps the lift 10 % lighter; acute pain swaps it out", async () => {
     const bench = "barbell-bench-press";
     const benchDay = async (painLog: Log) => {
@@ -447,6 +489,89 @@ describe("next session", () => {
     expect(body.plan.reasons.filter((r) => r.ruleId.startsWith("deload."))).toEqual([]);
   });
 
+  describe("after a break's ramp", () => {
+    const bench = "barbell-bench-press";
+    const benchOf = (p: PlannedSession) => p.exercises.find((e) => e.exerciseId === bench);
+    /** Bench 80 kg, a break of `days`, then a ramp at `load` for `reps`: 4 sessions a week. */
+    const ramp = async (days: number, load: number, reps: number, weeks = 1) => {
+      const r = await ready();
+      const { db, clock, u, programId } = r;
+      const start = clock.now.getTime();
+      const at = (d: number) => new Date(start + d * DAY);
+      const session = (d: number, slotKey: string, e: PlannedExercise[], logs: Log[]) =>
+        seed(db, u.userId, programId, at(d), plan(slotKey, e), logs);
+      await session(
+        -days,
+        "upper_a",
+        [ex("upper_a:0", bench, 80, [6, 10], 2, "main")],
+        sets(bench, 80, 8, 2),
+      );
+      for (let w = 0; w < weeks; w++) {
+        const a = ex("upper_a:0", bench, load, [6, 10], 3, "main");
+        if (w === 0) {
+          const loadFactor = days >= 28 ? 0.8 : 0.9;
+          a.reasons = [{ ruleId: "break.return", params: { days, loadFactor, from: 80 } }];
+        }
+        await session(7 * w, "upper_a", [a], sets(bench, load, reps, 3));
+        await session(7 * w + 1, "lower_a", [], []);
+        await session(
+          7 * w + 3,
+          "upper_b",
+          [ex("upper_b:1", bench, load, [6, 10], 3)],
+          sets(bench, load, reps, 3),
+        );
+        await session(7 * w + 4, "lower_b", [], []);
+      }
+      return { ...r, at, session };
+    };
+
+    it("holds the eased load inside the ramp and goes back to the old load after it", async () => {
+      const { clock, next, at } = await ramp(18, 72.5, 9);
+      clock.now = at(6.5);
+      expect(benchOf((await next()).plan)?.sets[0].loadKg).toBe(72.5);
+
+      clock.now = at(7.5);
+      const main = benchOf((await next()).plan);
+      expect(main?.sets[0].loadKg).toBe(80);
+      expect(main?.reasons).toContainEqual({
+        ruleId: "progression.restore",
+        params: { from: 72.5, to: 80 },
+      });
+    });
+
+    it("keeps building by reps when the ramp came up short", async () => {
+      const { clock, next, at } = await ramp(18, 72.5, 5);
+      clock.now = at(7.5);
+      const main = benchOf((await next()).plan);
+      expect(main?.sets[0].loadKg).toBeLessThan(80);
+      expect(main?.reasons.map((r) => r.ruleId)).not.toContain("progression.restore");
+    });
+
+    it("gives it once: a later load under the old one stands", async () => {
+      const { clock, next, at, session } = await ramp(18, 72.5, 9);
+      // The first session after the ramp, lifted at 72.5 kg again (the lifter's pick, or a cut).
+      await session(
+        8,
+        "upper_a",
+        [ex("upper_a:0", bench, 72.5, [6, 10], 2, "main")],
+        sets(bench, 72.5, 8, 2),
+      );
+      await session(9, "lower_a", [], []);
+      clock.now = at(10.5);
+      expect(benchOf((await next()).plan)?.sets[0].loadKg).toBe(72.5);
+    });
+
+    it("waits out the 2-week ramp of a long break, with no stall read from it", async () => {
+      const { clock, next, at } = await ramp(30, 62.5, 8, 2);
+      clock.now = at(13.5);
+      expect(benchOf((await next()).plan)?.sets[0].loadKg).toBe(62.5);
+      clock.now = at(14.5);
+      const main = benchOf((await next()).plan);
+      expect(main?.sets[0].loadKg).toBe(80);
+      expect(main?.reasons.map((r) => r.ruleId)).toContain("progression.restore");
+    });
+  });
+
   it("returns to lower_a after an upper_b done as a sport swap", async () => {
     const { db, clock, u, programId, next } = await ready();
     await seed(db, u.userId, programId, ago(clock, 3), plan("upper_a"));
@@ -567,6 +692,150 @@ describe("next session", () => {
     const again = find((await next()).plan, "upper_a:0");
     expect(again.sets[0]?.loadKg).toBe(70);
     expect(again.reasons.map((r) => r.ruleId)).not.toContain("stall.detected");
+  });
+
+  it("steps a lift that reached the top of its range instead of reading it as a stall", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    const day = (n: number) => new Date(clock.now.getTime() - (16.5 - n) * DAY);
+    await db
+      .update(programs)
+      .set({ startedAt: new Date(day(0).getTime() - HOUR) })
+      .where(eq(programs.id, programId));
+    const bench = "barbell-bench-press";
+    // 10/10/10 @RIR 2 at 80 kg every time: the e1RM is flat (it cannot rise past r* 12 at one
+    // load), yet every set met the double-progression step.
+    const top = sets(bench, 80, 10, 2);
+    const ua = plan("upper_a", [ex("upper_a:0", bench, 80, [6, 10], 2, "main")]);
+    const ub = plan("upper_b", [ex("upper_b:1", bench, 80)]);
+    for (const [d, p, logs] of [
+      [0, ua, top],
+      [1, plan("lower_a"), []],
+      [4, ub, top],
+      [5, plan("lower_b"), []],
+      [9, ua, top],
+      [10, plan("lower_a"), []],
+      [15, ub, top],
+      [16, plan("lower_b"), []],
+    ] as const)
+      await seed(db, u.userId, programId, day(d), p, [...logs]);
+
+    const main = find((await next()).plan, "upper_a:0");
+    expect(main.exerciseId).toBe(bench);
+    expect(main.sets[0]?.loadKg).toBe(82.5);
+    expect(main.reasons.map((r) => r.ruleId)).toContain("progression.double");
+    expect(main.reasons.map((r) => r.ruleId)).not.toContain("stall.detected");
+  });
+
+  it("steps a once-a-week lift held a rep short once its sets reach the top with RIR to spare", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    const day = (n: number) => new Date(clock.now.getTime() - (16.5 - n) * DAY);
+    await db
+      .update(programs)
+      .set({ startedAt: new Date(day(0).getTime() - HOUR) })
+      .where(eq(programs.id, programId));
+    const squat = "barbell-back-squat";
+    const at = (reps: number[], rir: number[]) =>
+      reps.map((r, i) => ({ exerciseId: squat, loadKg: 37.5, reps: r, rir: rir[i] ?? 2 }));
+    const la = plan("lower_a", [ex("lower_a:0", squat, 37.5, [6, 10], 2, "main")]);
+    // Held at 37.5 kg twice a rep short, then 10/10/10 @ RIR 3/3/2: the sets at RIR 3 lie past
+    // r* 12 and the reps are capped at the top, so the e1RM reads flat, yet the step is earned.
+    for (const [d, p, logs] of [
+      [0, la, at([10, 10, 9], [2, 2, 2])],
+      [2, plan("upper_b"), []],
+      [4, plan("lower_b"), []],
+      [6, plan("upper_a"), []],
+      [7, la, at([10, 10, 9], [2, 2, 2])],
+      [9, plan("upper_b"), []],
+      [11, plan("lower_b"), []],
+      [13, plan("upper_a"), []],
+      [14, la, at([10, 10, 10], [3, 3, 2])],
+      [15, plan("upper_b"), []],
+      [15.5, plan("lower_b"), []],
+      [16, plan("upper_a"), []],
+    ] as const)
+      await seed(db, u.userId, programId, day(d), p, [...logs]);
+
+    const body = await next();
+    expect(body.slotKey).toBe("lower_a");
+    const main = find(body.plan, "lower_a:0");
+    expect(main.exerciseId).toBe(squat);
+    expect(main.sets[0]?.loadKg).toBe(40);
+    expect(main.reasons.map((r) => r.ruleId)).toContain("progression.double");
+    expect(main.reasons.map((r) => r.ruleId)).not.toContain("stall.detected");
+  });
+
+  it.each([
+    ["a double-progression step", true],
+    ["a heavier load the lifter chose", false],
+  ])("starts the stall window again at %s", async (_, planned) => {
+    const { db, clock, u, programId, next } = await ready();
+    const day = (n: number) => new Date(clock.now.getTime() - (16.5 - n) * DAY);
+    await db
+      .update(programs)
+      .set({ startedAt: new Date(day(0).getTime() - HOUR) })
+      .where(eq(programs.id, programId));
+    const bench = "barbell-bench-press";
+    const at = (load: number, reps: number[]) =>
+      reps.map((r) => ({ exerciseId: bench, loadKg: load, reps: r, rir: 2 }));
+    const ua = (load: number) =>
+      plan("upper_a", [ex("upper_a:0", bench, load, [6, 10], 2, "main")]);
+    // Planned as the step, or planned at 80 kg and lifted at 82.5 kg.
+    const stepped = ex("upper_b:1", bench, planned ? 82.5 : 80);
+    if (planned)
+      stepped.reasons = [{ ruleId: "progression.double", params: { from: 80, to: 82.5 } }];
+    // 9/9/9 at 80 kg, then the step to 82.5 kg: the first sessions there read a little lower, and
+    // the whole window reads flat, but the lift just stepped up.
+    for (const [d, p, logs] of [
+      [0, ua(80), at(80, [9, 9, 9])],
+      [1, plan("lower_a"), []],
+      [4, plan("upper_b", [ex("upper_b:1", bench, 80)]), at(80, [9, 9, 9])],
+      [5, plan("lower_b"), []],
+      [
+        9,
+        plan("upper_a", [{ ...stepped, itemKey: "upper_a:0", role: "main" }]),
+        at(82.5, [8, 7, 7]),
+      ],
+      [10, plan("lower_a"), []],
+      [15, plan("upper_b", [ex("upper_b:1", bench, 82.5)]), at(82.5, [8, 8, 7])],
+      [16, plan("lower_b"), []],
+    ] as const)
+      await seed(db, u.userId, programId, day(d), p, [...logs]);
+
+    const main = find((await next()).plan, "upper_a:0");
+    expect(main.exerciseId).toBe(bench);
+    expect(main.sets[0]?.loadKg).toBe(82.5);
+    expect(main.reasons.map((r) => r.ruleId)).not.toContain("stall.detected");
+  });
+
+  it("still judges a lift that only went back to its load after an eased day", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    const day = (n: number) => new Date(clock.now.getTime() - (16.5 - n) * DAY);
+    await db
+      .update(programs)
+      .set({ startedAt: new Date(day(0).getTime() - HOUR) })
+      .where(eq(programs.id, programId));
+    const bench = "barbell-bench-press";
+    const eased = ex("upper_b:1", bench, 72.5, [6, 10], 3);
+    eased.reasons = [{ ruleId: "readiness.easy", params: { from: 80 } }];
+    const back = ex("upper_a:0", bench, 80, [6, 10], 2, "main");
+    back.reasons = [{ ruleId: "progression.restore", params: { from: 72.5, to: 80 } }];
+    // 80 kg flat, an easy day at 72.5 kg (too far from failure to read), then back to 80 kg
+    // (planned as a step back up): the return is no new load, so the window is not restarted and
+    // the flat lift reads as a stall.
+    for (const [d, p, logs] of [
+      [0, plan("upper_a", [ex("upper_a:0", bench, 80, [6, 10], 2, "main")]), sets(bench, 80, 7, 2)],
+      [1, plan("lower_a"), []],
+      [4, plan("upper_b", [eased]), sets(bench, 72.5, 10, 3)],
+      [5, plan("lower_b"), []],
+      [9, plan("upper_a", [back]), sets(bench, 80, 7, 2)],
+      [10, plan("lower_a"), []],
+      [15, plan("upper_b", [ex("upper_b:1", bench, 80)]), sets(bench, 80, 7, 2)],
+      [16, plan("lower_b"), []],
+    ] as const)
+      await seed(db, u.userId, programId, day(d), p, [...logs]);
+
+    const main = find((await next()).plan, "upper_a:0");
+    expect(main.reasons).toContainEqual({ ruleId: "stall.detected", params: { step: "reduce" } });
   });
 
   it("does not read a pain cut as a stall (the window restarts at the cut)", async () => {
@@ -992,5 +1261,42 @@ describe("audit regressions (training wiring)", () => {
       load: 52.5,
       reasons: expect.not.arrayContaining(["stall.detected"]),
     });
+  });
+});
+
+describe("bodyweight lifts", () => {
+  it("BW-UNDER-RANGE: push-ups short of 8 for two sessions plan a lower bottom, at RIR 2", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    // Home dumbbells, no bench: push-ups are the chest lifts.
+    await u.put("/api/equipment", { equipmentIds: ["dumbbells", "bodyweight"] });
+    const bw = (n: number[]): Log[] =>
+      n.map((reps) => ({ exerciseId: "push-up", loadKg: null, reps, rir: 1 }));
+    const pushUp = (itemKey: string) => ex(itemKey, "push-up", null, [8, 20], 2, "main");
+    await seed(
+      db,
+      u.userId,
+      programId,
+      ago(clock, 6),
+      plan("upper_a", [pushUp("upper_a:0")]),
+      bw([5, 4, 4]),
+    );
+    await seed(db, u.userId, programId, ago(clock, 5), plan("lower_a"));
+    await seed(
+      db,
+      u.userId,
+      programId,
+      ago(clock, 4),
+      plan("upper_b", [pushUp("upper_b:1")]),
+      bw([5, 4, 4]),
+    );
+    await seed(db, u.userId, programId, ago(clock, 3), plan("lower_b"));
+
+    const ua = await next();
+    expect(ua.slotKey).toBe("upper_a");
+    const main = find(ua.plan, "upper_a:0");
+    expect(main.exerciseId).toBe("push-up");
+    expect(main.sets[0]).toEqual({ targetReps: [7, 20], targetRir: 2, loadKg: null });
+    expect(main.reasons).toContainEqual({ ruleId: "progression.decrease", params: { bottom: 7 } });
+    expect(main.reasons.map((r) => r.ruleId)).not.toContain("calibration.first_set");
   });
 });

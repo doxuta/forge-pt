@@ -5,6 +5,7 @@ import {
   mergePicks,
   normalizeVi,
   nutrientsFor,
+  overCap,
   splitQuantity,
   toQuantity,
 } from "../src/index.ts";
@@ -35,11 +36,19 @@ describe("toQuantity", () => {
 describe("splitQuantity", () => {
   it("reads a leading amount and drops the unit word right after it", () => {
     expect(splitQuantity("2 trứng")).toEqual({ quantity: 2, rest: "trung" });
-    expect(splitQuantity("1 tô phở bò")).toEqual({ quantity: 1, rest: "pho bo" });
-    expect(splitQuantity("1,5 đĩa cơm tấm")).toEqual({ quantity: 1.5, rest: "com tam" });
-    expect(splitQuantity("1.5 chén cơm")).toEqual({ quantity: 1.5, rest: "com" });
-    expect(splitQuantity("nửa ổ bánh mì")).toEqual({ quantity: 0.5, rest: "banh mi" });
-    expect(splitQuantity("Một ly cà phê sữa đá")).toEqual({ quantity: 1, rest: "ca phe sua da" });
+    expect(splitQuantity("1 tô phở bò")).toEqual({ quantity: 1, rest: "pho bo", unit: "to" });
+    expect(splitQuantity("1,5 đĩa cơm tấm")).toEqual({
+      quantity: 1.5,
+      rest: "com tam",
+      unit: "dia",
+    });
+    expect(splitQuantity("1.5 chén cơm")).toEqual({ quantity: 1.5, rest: "com", unit: "chen" });
+    expect(splitQuantity("nửa ổ bánh mì")).toEqual({ quantity: 0.5, rest: "banh mi", unit: "o" });
+    expect(splitQuantity("Một ly cà phê sữa đá")).toEqual({
+      quantity: 1,
+      rest: "ca phe sua da",
+      unit: "ly",
+    });
   });
 
   it("defaults to 1 and keeps a unit-like first word when no amount comes before it", () => {
@@ -61,13 +70,17 @@ describe("splitQuantity", () => {
     expect(splitQuantity("1,5 g muối")).toEqual({ quantity: 1, rest: "muoi", grams: 1.5 });
     expect(splitQuantity("sữa tươi 300ml")).toEqual({ quantity: 1, rest: "sua tuoi", grams: 300 });
     // A typed count wins: two cans or boxes, whatever each one weighs.
-    expect(splitQuantity("2 hộp sữa chua 100g")).toEqual({ quantity: 2, rest: "sua chua" });
-    expect(splitQuantity("2 lon bia 330ml")).toEqual({ quantity: 2, rest: "bia" });
+    expect(splitQuantity("2 hộp sữa chua 100g")).toEqual({
+      quantity: 2,
+      rest: "sua chua",
+      unit: "hop",
+    });
+    expect(splitQuantity("2 lon bia 330ml")).toEqual({ quantity: 2, rest: "bia", unit: "lon" });
     // Kilos are not grams.
     expect(splitQuantity("1 kg thịt")).toEqual({ quantity: 1, rest: "kg thit" });
     // Unchanged without a weight.
     expect(splitQuantity("2 trứng")).toEqual({ quantity: 2, rest: "trung" });
-    expect(splitQuantity("1 tô phở bò")).toEqual({ quantity: 1, rest: "pho bo" });
+    expect(splitQuantity("1 tô phở bò")).toEqual({ quantity: 1, rest: "pho bo", unit: "to" });
   });
 
   it("reads a clock time as no weight: 12g30, or an hour glued to its g (7g is 7 giờ)", () => {
@@ -89,7 +102,59 @@ describe("splitQuantity", () => {
     expect(splitQuantity("1.3 tô phở").quantity).toBe(1.5);
     expect(splitQuantity("99 trứng").quantity).toBe(10);
     expect(splitQuantity("0 trứng")).toEqual({ quantity: 1, rest: "trung" });
-    expect(splitQuantity("2 tô")).toEqual({ quantity: 2, rest: "to" });
+    // A unit with no dish after it leaves nothing to search ("to" would find tôm rim).
+    expect(splitQuantity("2 tô")).toEqual({ quantity: 2, rest: "" });
+  });
+});
+
+describe("splitQuantity, as people really type", () => {
+  it("reads a dot before exactly 3 digits as thousands, as the kcal field does", () => {
+    expect(splitQuantity("1.000 g cơm")).toEqual({ quantity: 1, rest: "com", grams: 1000 });
+    expect(splitQuantity("1.200 ml nước mía")).toEqual({
+      quantity: 1,
+      rest: "nuoc mia",
+      grams: 1200,
+    });
+    expect(splitQuantity("10.000 g cơm").grams).toBe(10000);
+    // A decimal stays a decimal.
+    expect(splitQuantity("1.5 g muối").grams).toBe(1.5);
+    expect(splitQuantity("1,5 g muối").grams).toBe(1.5);
+  });
+
+  it("reads a spelled count before a unit, and rưỡi", () => {
+    expect(splitQuantity("ba quả trứng")).toEqual({ quantity: 3, rest: "trung", unit: "qua" });
+    expect(splitQuantity("hai tô phở")).toEqual({ quantity: 2, rest: "pho", unit: "to" });
+    expect(splitQuantity("một tô rưỡi phở")).toEqual({ quantity: 1.5, rest: "pho", unit: "to" });
+    expect(splitQuantity("1 tô rưỡi phở").quantity).toBe(1.5);
+    // Before a unit that is also a dish word, nấm and muối stay dishes, tones or no tones.
+    for (const text of ["nấm cuộn thịt", "nam cuon thit", "nấm xiên nướng", "nam xien nuong"])
+      expect(splitQuantity(text).quantity, text).toBe(1);
+    expect(splitQuantity("nấm hộp")).toEqual({ quantity: 1, rest: "nam hop" });
+    expect(splitQuantity("muoi chai")).toEqual({ quantity: 1, rest: "muoi chai" });
+    expect(splitQuantity("nấm hộp xào")).toEqual({ quantity: 1, rest: "nam hop xao" });
+    // A count with its tones, or with a dish behind a plain unit, still counts.
+    expect(splitQuantity("năm cuộn gỏi")).toMatchObject({ quantity: 5, rest: "goi" });
+    expect(splitQuantity("mười chai")).toMatchObject({ quantity: 10, rest: "" });
+    expect(splitQuantity("nam to pho")).toEqual({ quantity: 5, rest: "pho", unit: "to" });
+    expect(splitQuantity("muoi lon bia")).toEqual({ quantity: 10, rest: "bia", unit: "lon" });
+    expect(splitQuantity("hai cuốn gỏi")).toMatchObject({ quantity: 2, rest: "goi" });
+    // Without a unit a number word may be the dish: nấm, ba chỉ, muối.
+    expect(splitQuantity("nấm xào")).toEqual({ quantity: 1, rest: "nam xao" });
+    expect(splitQuantity("ba chỉ nướng")).toEqual({ quantity: 1, rest: "ba chi nuong" });
+  });
+
+  it("reads a count after the dish: x2, ×2, or with its unit", () => {
+    expect(splitQuantity("bún bò huế x2")).toEqual({ quantity: 2, rest: "bun bo hue" });
+    expect(splitQuantity("phở bò ×2")).toEqual({ quantity: 2, rest: "pho bo" });
+    expect(splitQuantity("phở bò 2 tô")).toEqual({ quantity: 2, rest: "pho bo" });
+    // Over the cap "N unit" after the dish is its name, not a count.
+    expect(splitQuantity("bia 333 lon")).toEqual({ quantity: 1, rest: "bia 333 lon" });
+    expect(splitQuantity("phở bò 10 tô")).toEqual({ quantity: 10, rest: "pho bo" });
+    expect(splitQuantity("phở bò 11 tô")).toEqual({ quantity: 1, rest: "pho bo 11 to" });
+    expect(splitQuantity("phở bò x20")).toMatchObject({ quantity: 10, rest: "pho bo", asked: 20 });
+    // A bare number or a clock time after the dish is not a count.
+    expect(splitQuantity("ức gà 2")).toEqual({ quantity: 1, rest: "uc ga 2" });
+    expect(splitQuantity("ăn phở bò 7g")).toEqual({ quantity: 1, rest: "an pho bo 7g" });
   });
 });
 
@@ -129,6 +194,25 @@ describe("foodTotals", () => {
   });
 });
 
+describe("overCap", () => {
+  it("gives the amount only when snapped over the cap", () => {
+    expect([9.8, 10, 10.2, 10.3, 40].map(overCap)).toEqual([
+      {},
+      {},
+      {},
+      { asked: 10.5 },
+      { asked: 40 },
+    ]);
+    expect(splitQuantity("40 tô phở")).toEqual({
+      quantity: 10,
+      rest: "pho",
+      unit: "to",
+      asked: 40,
+    });
+    expect(splitQuantity("10 tô phở")).toEqual({ quantity: 10, rest: "pho", unit: "to" });
+  });
+});
+
 describe("mergePicks", () => {
   const p = (foodId: string, size: FoodPick["size"], quantity: number): FoodPick => ({
     foodId,
@@ -142,6 +226,12 @@ describe("mergePicks", () => {
       p("b", "M", 1),
       p("a", "L", 1),
     ]);
-    expect(mergePicks([p("a", "M", 6), p("a", "M", 6)])).toEqual([p("a", "M", 10)]);
+    expect(mergePicks([p("a", "M", 6), p("a", "M", 6)])).toEqual([
+      { ...p("a", "M", 10), asked: 12 },
+    ]);
+    expect(mergePicks([p("a", "M", 6), p("a", "M", 4)])).toEqual([p("a", "M", 10)]);
+    expect(mergePicks([{ ...p("a", "M", 10), asked: 40 }, p("a", "M", 2)])).toEqual([
+      { ...p("a", "M", 10), asked: 42 },
+    ]);
   });
 });

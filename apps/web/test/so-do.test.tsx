@@ -18,7 +18,7 @@ const BODY: BodyView = {
   due: true,
   lastDay: "2026-11-20",
   series,
-  readings: readGirths(series),
+  readings: readGirths(series, "2026-12-01"),
 };
 
 type Post = (entries: Array<{ site: string; readings: number[]; confirm?: boolean }>) => {
@@ -106,6 +106,69 @@ it("opens a third reading when two are too far apart, and only then", async () =
   type(arm.getByRole("textbox", { name: "Lần 1 (cm)" }), "33");
   type(arm.getByRole("textbox", { name: "Lần 2 (cm)" }), "33,5");
   expect(arm.queryByRole("textbox", { name: "Lần 3 (cm)" })).toBeNull();
+});
+
+it("keeps the third field while it is typed key by key, then saves the median", async () => {
+  const { fetchMock, router } = open();
+  const hip = await site("Vòng 3 – mông");
+  type(hip.getByRole("textbox", { name: "Lần 1 (cm)" }), "90");
+  type(hip.getByRole("textbox", { name: "Lần 2 (cm)" }), "92");
+  // "9" on the way to "91" is under the hip's 50 cm: the field and its prompt stay.
+  type(hip.getByRole("textbox", { name: "Lần 3 (cm)" }), "9");
+  expect(hip.getByRole("textbox", { name: "Lần 3 (cm)" })).toHaveValue("9");
+  expect(hip.getByText(/Hai lần đo lệch 2 cm/)).toBeInTheDocument();
+  expect(save()).toBeDisabled();
+  type(hip.getByRole("textbox", { name: "Lần 3 (cm)" }), "91");
+  expect(save()).toBeEnabled();
+  fireEvent.click(save());
+  await waitFor(() => expect(router.state.location.pathname).toBe("/tien-do"));
+  expect(bodiesOf(fetchMock, "POST", "/api/measurements")).toEqual([
+    { entries: [{ site: "hip", readings: [90, 92, 91] }] },
+  ]);
+});
+
+it("ignores a third reading once the pair agrees, so it neither blocks nor goes out", async () => {
+  const { fetchMock, router } = open();
+  const hip = await site("Vòng 3 – mông");
+  type(hip.getByRole("textbox", { name: "Lần 1 (cm)" }), "90");
+  type(hip.getByRole("textbox", { name: "Lần 2 (cm)" }), "92");
+  type(hip.getByRole("textbox", { name: "Lần 3 (cm)" }), "9");
+  // Lần 2 fixed to agree: Lần 3 hides, and its stray "9" no longer locks the page.
+  type(hip.getByRole("textbox", { name: "Lần 2 (cm)" }), "90,6");
+  expect(hip.queryByRole("textbox", { name: "Lần 3 (cm)" })).toBeNull();
+  expect(save()).toBeEnabled();
+  fireEvent.click(save());
+  await waitFor(() => expect(router.state.location.pathname).toBe("/tien-do"));
+  expect(bodiesOf(fetchMock, "POST", "/api/measurements")).toEqual([
+    { entries: [{ site: "hip", readings: [90, 90.6] }] },
+  ]);
+});
+
+it("deletes a reading of the last 7 days after asking, and only those", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  localStorage.setItem("forge.hasProfile.u1", "1");
+  const recent = { ...series, calf: [{ day: "2026-11-30", cm: 70 }] };
+  const fetchMock = mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/body": [200, { ...BODY, series: recent, readings: readGirths(recent, BODY.today) }],
+    "/api/measurements/2026-11-30/calf": [204, null],
+  });
+  renderAt("/so-do");
+  // The arm's 20/11 is older than the 6 days before today: nothing to delete there.
+  const arm = await site("Bắp tay (gồng)");
+  expect(arm.queryByRole("button", { name: /^Xoá số đo/ })).toBeNull();
+  const calf = await site("Bắp chân");
+  fireEvent.click(calf.getByRole("button", { name: "Xoá số đo ngày 30/11" }));
+  expect(calf.getByText(/Xoá số đo ngày 30\/11\?/)).toBeInTheDocument();
+  fireEvent.click(calf.getByRole("button", { name: "Xoá số đo" }));
+  await waitFor(() =>
+    expect(
+      fetchMock.mock.calls.some(
+        ([input, init]) =>
+          String(input).endsWith("/api/measurements/2026-11-30/calf") && init?.method === "DELETE",
+      ),
+    ).toBe(true),
+  );
 });
 
 it("says the range once a number out of it is left, and will not save it", async () => {

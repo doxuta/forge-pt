@@ -1,7 +1,7 @@
 import {
-  addDays,
   FOOD_QTY,
   type FoodLogItem,
+  foodDayOk,
   foodTotals,
   localDate,
   type RecentFood,
@@ -29,6 +29,7 @@ import { Section } from "../ui.tsx";
 import {
   DayChoice,
   EatenAt,
+  proteinAsk,
   type Serving,
   ServingFields,
   Servings,
@@ -131,9 +132,14 @@ function FoodLineSheet({
   };
   const total = totalAt(quantity);
   const changed = quantity !== item.quantity || timeChanged || typed;
+  // Typed numbers whose protein alone passes the kcal: asked once, a second tap saves them.
+  const [asked, setAsked] = useState<string | null>(null);
+  const numbers = total && `${total.kcal}|${total.proteinG}`;
+  const ask = custom && typed && total ? proteinAsk(total.kcal, total.proteinG) : null;
 
   async function onSave() {
     if (!total || future || !changed) return;
+    if (ask && asked !== numbers) return setAsked(numbers);
     const { id: _id, loggedAt: _at, ...rest } = item;
     const line: RecentFood = {
       ...rest,
@@ -229,6 +235,11 @@ function FoodLineSheet({
         >
           {day === localDate(new Date()) ? t("Xóa khỏi hôm nay") : t("Xóa món này")}
         </Button>
+        {ask && asked === numbers && (
+          <p role="alert" className="text-center">
+            {ask}
+          </p>
+        )}
         {failed && (
           <p role="alert" className="text-center">
             {failed}
@@ -242,7 +253,7 @@ function FoodLineSheet({
 /**
  * "Bữa hôm nay": today's dishes as an inset list grouped by meal and in the order eaten, each with
  * its time and each meal's calories in its header row; a tap on a dish opens it, to change or
- * delete it. The day switch in the header lists one of the 6 days before instead, to fix what was
+ * delete it. The day switch in the header lists one of the 7 days before instead, to fix what was
  * logged there (online only: a past day has no copy on the device). No log button: the + in the
  * top bar is the one way in.
  */
@@ -252,7 +263,7 @@ export function MealsCard({ onNote }: { onNote: (note: UndoNote) => void }) {
   // null: today, whichever day that is (Hôm nay left open overnight moves on with it); so is a
   // picked day that midnight has pushed out of the week the switch lists.
   const [picked, setPicked] = useState<string | null>(null);
-  const day = picked && picked >= addDays(today, -6) ? picked : today;
+  const day = picked && foodDayOk(picked, today) ? picked : today;
   const past = day !== today;
   const todays = useQuery(foodTodayQueryOptions);
   const pastDay = useQuery({ ...foodDayQueryOptions(day), enabled: past });

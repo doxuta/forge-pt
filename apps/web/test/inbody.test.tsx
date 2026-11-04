@@ -465,8 +465,13 @@ it("offers typing the numbers in when the AI is off, and checks them before savi
   expect(bodiesOf(fetchMock, "POST", "/api/inbody")).toEqual([]);
 
   type(field("Cơ: Tay trái (kg)"), "");
-  type(field("Cơ xương (kg)"), "28.5");
+  // Muscle of the whole weight cannot be one body, as the API refuses it: noted, not sent.
+  type(field("Cơ xương (kg)"), "56");
   type(field("Tỉ lệ mỡ (%)"), "9,9");
+  fireEvent.click(within(sheet).getByRole("button", { name: "Lưu" }));
+  expect(field("Cơ xương (kg)")).toHaveAttribute("aria-invalid", "true");
+  expect(bodiesOf(fetchMock, "POST", "/api/inbody")).toEqual([]);
+  type(field("Cơ xương (kg)"), "28.5");
   fireEvent.click(within(sheet).getByRole("button", { name: "Lưu" }));
   await waitFor(() => expect(bodiesOf(fetchMock, "POST", "/api/inbody")).toHaveLength(1));
   const [sent] = bodiesOf(fetchMock, "POST", "/api/inbody");
@@ -559,11 +564,53 @@ it("shows the latest scan, the reading with its training focus, and each part", 
   expect(part("Tay phải")).toHaveTextContent("Tay phải2,63 kg98,4 % · chuẩn0,2 kg41,9 %");
   expect(part("Chân phải")).toHaveTextContent("8,32 kg112,1 % · trên chuẩn1,1 kg67 %");
 
-  // The 3D body's checks wait in the skipped test below until BODY_3D is back on.
+  // The 3D body's own checks are in the next tests.
 
   const history = screen.getByRole("region", { name: "Lịch sử" });
   expect(within(history).getByRole("img", { name: "Cân nặng: từ 57 tới 56,1 kg" })).toBeVisible();
   expect(within(history).getByRole("img", { name: "Tỉ lệ mỡ: từ 7,2 tới 9,9 %" })).toBeVisible();
+});
+
+it("draws each history row as the real chart: gridlines, the scans' dates, touch", async () => {
+  open({ view: FULL });
+  const history = await screen.findByRole("region", { name: "Lịch sử" });
+  const rows = [
+    ["Cân nặng: từ 57 tới 56,1 kg", "22/04 · 57 kg", "03/11 · 56,1 kg"],
+    ["Cơ xương: từ 29,9 tới 28,5 kg", "22/04 · 29,9 kg", "03/11 · 28,5 kg"],
+    ["Tỉ lệ mỡ: từ 7,2 tới 9,9 %", "22/04 · 7,2 %", "03/11 · 9,9 %"],
+  ] as const;
+  // The header line stays above each chart.
+  expect(within(history).getByText("-0,9 kg", { exact: false })).toBeVisible();
+  for (const [name, oldest, newest] of rows) {
+    const chart = within(history).getByRole("img", { name });
+    expect(chart.querySelectorAll("line[stroke-dasharray]").length).toBeGreaterThanOrEqual(3);
+    expect(chart.querySelectorAll("line:not([stroke-dasharray])")).toHaveLength(2);
+    expect(within(chart).getByText("22/04")).toBeInTheDocument();
+    expect(within(chart).getByText("03/11")).toBeInTheDocument();
+    expect(chart.querySelector("linearGradient, polygon")).toBeNull();
+    chart.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 320, height: 114, right: 320, bottom: 114 }) as DOMRect;
+    const readout = () => chart.querySelector("[data-readout] text")?.textContent;
+    fireEvent.pointerDown(chart, { clientX: 0, buttons: 1 });
+    expect(readout()).toBe(oldest);
+    fireEvent.pointerMove(chart, { clientX: 320, buttons: 1 });
+    expect(readout()).toBe(newest);
+    fireEvent.pointerLeave(chart);
+    expect(readout()).toBeUndefined();
+  }
+});
+
+it("dates the history charts in English when the app is", async () => {
+  setLangForTest("en");
+  try {
+    open({ view: FULL });
+    const history = await screen.findByRole("region", { name: "History" });
+    const [chart] = within(history).getAllByRole("img");
+    expect(chart && within(chart).getByText("Apr 22")).toBeInTheDocument();
+    expect(chart && within(chart).getByText("Nov 3")).toBeInTheDocument();
+  } finally {
+    setLangForTest("vi");
+  }
 });
 
 it("draws no 3D body for a scan without its parts", async () => {
@@ -573,17 +620,35 @@ it("draws no 3D body for a scan without its parts", async () => {
   expect(screen.queryByTestId("body-3d")).toBeNull();
 });
 
-// Off with BODY_3D in routes/_app.inbody.tsx until the anatomical body is back.
-it.skip("opens the 3D body on the block a scan has, and the missing one cannot be picked", async () => {
+it("opens the 3D body on the block a scan has, and the missing one cannot be picked", async () => {
   open({ view: { scans: [{ ...SCAN, lean: null }], advice: null } });
   const body = await screen.findByRole("region", { name: "Cơ thể 3D" });
   expect(within(body).getByTestId("body-3d")).toHaveAttribute("data-mode", "fat");
   expect(within(body).getByRole("button", { name: "Mỡ" })).toHaveAttribute("aria-pressed", "true");
   expect(within(body).getByRole("button", { name: "Cơ" })).toBeDisabled();
-  // Restore with it: a full scan opens on muscle and switches to fat; Ẩn số reaches the figure.
-  //   open({ view: FULL }) → body-3d data-mode "lean", data-parts "lean+fat"; tap Mỡ → "fat",
-  //   aria-pressed; "Mô hình vẽ từ số đo của lần gần nhất, không phải ảnh chụp." visible;
-  //   with HIDE_NUMBERS_KEY set → body-3d data-hidden "true".
+  cleanup();
+
+  // A full scan opens on muscle and switches to fat; Ẩn số reaches the figure.
+  open({ view: FULL });
+  const full = await screen.findByRole("region", { name: "Cơ thể 3D" });
+  const figure = within(full).getByTestId("body-3d");
+  expect(figure).toHaveAttribute("data-mode", "lean");
+  expect(figure).toHaveAttribute("data-parts", "lean+fat");
+  expect(figure).toHaveAttribute("data-hidden", "false");
+  fireEvent.click(within(full).getByRole("button", { name: "Mỡ" }));
+  expect(within(full).getByTestId("body-3d")).toHaveAttribute("data-mode", "fat");
+  expect(within(full).getByRole("button", { name: "Mỡ" })).toHaveAttribute("aria-pressed", "true");
+  expect(
+    within(full).getByText(
+      "Mô hình vẽ từ số đo của lần gần nhất, không phải ảnh chụp. Chỗ chưa đo là ước tính.",
+    ),
+  ).toBeVisible();
+  cleanup();
+
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  open({ view: FULL });
+  const hidden = await screen.findByRole("region", { name: "Cơ thể 3D" });
+  expect(within(hidden).getByTestId("body-3d")).toHaveAttribute("data-hidden", "true");
 });
 
 it("reads a part's muscle by its own band: arms 85 to 115 %, trunk and legs 90 to 110 %", async () => {
@@ -622,6 +687,7 @@ it("hides every body figure under Ẩn số", async () => {
   // No lines of the change across scans, and the list keeps only dates.
   const history = screen.getByRole("region", { name: "Lịch sử" });
   expect(within(history).queryByRole("img")).toBeNull();
+  expect(history.querySelector("svg, [data-readout]")).toBeNull();
   expect(within(history).getAllByText("••• kg · cơ ••• kg · mỡ ••• %")).toHaveLength(2);
   fireEvent.click(screen.getByRole("button", { name: "Hiện số" }));
   expect(within(latest).getByText("56,1")).toBeInTheDocument();

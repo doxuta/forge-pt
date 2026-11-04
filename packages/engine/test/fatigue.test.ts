@@ -296,6 +296,40 @@ describe("stallAction", () => {
     expect(stallAction({ goal: "lose", points: three, adherence: 0.9, lastStep: null })).toBeNull();
   });
 
+  it("never reads a load step as a stall, however short the restarted window", () => {
+    const at = (loadKg: number, reps: number, day: string) => ({
+      date: `2026-10-${day}`,
+      e1rm: loadKg * (1 + (reps + 2) / 30), // Epley at RIR 2
+      loadKg,
+    });
+    const judge = (points: Array<ReturnType<typeof at>>) =>
+      stallAction({ goal: "gain", points, adherence: 1, lastStep: null });
+    // The seed's squat: top of the range, then one rep over the bottom of it at the next load.
+    expect(judge([at(65, 9, "01"), at(65, 10, "08"), at(67.5, 7, "15")])).toBeNull();
+    expect(judge([at(65, 10, "02"), at(67.5, 7, "09"), at(67.5, 8, "16")])).toBeNull();
+    // Flat for 3 sessions and 14 days at the new load is a stall all the same.
+    expect(judge([at(65, 10, "01"), at(67.5, 7, "08"), at(67.5, 7, "15"), at(67.5, 7, "22")])).toBe(
+      "reduce",
+    );
+    // A step the lifter came back down from is no progress: the whole window is judged.
+    expect(judge([at(65, 10, "01"), at(67.5, 5, "08"), at(65, 8, "15"), at(65, 8, "22")])).toBe(
+      "reduce",
+    );
+    // It only takes an action away: a lower start is not cut off to make a rising lift flat.
+    expect(
+      judge([at(60, 8, "01"), at(62.5, 8, "08"), at(65, 8, "15"), at(65, 8, "22")]),
+    ).toBeNull();
+    // Without loads nothing changes.
+    expect(
+      judge(
+        [at(65, 10, "02"), at(67.5, 7, "09"), at(67.5, 8, "16")].map((p) => ({
+          ...p,
+          loadKg: null as never,
+        })),
+      ),
+    ).toBe("reduce");
+  });
+
   it("keeps the Part 1 ladder for gain and recomp", () => {
     for (const goal of ["gain", "recomp"] as const) {
       expect(stallAction({ goal, points: FLAT, adherence: 0.9, lastStep: null })).toBe("reduce");

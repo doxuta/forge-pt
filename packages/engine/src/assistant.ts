@@ -16,7 +16,8 @@ export type AssistantAction =
    * after midnight still logs the meal on the day it was eaten.
    */
   | { type: "food"; text: string; day: string; at: string; lines: RecentFood[]; guessed: boolean }
-  | { type: "weigh_in"; kg: number }
+  /** guessed: Forge read the number itself, the AI being out; the card says to check it. */
+  | { type: "weigh_in"; kg: number; guessed?: boolean }
   | { type: "sleep"; bedTime: string; wakeTime: string }
   | { type: "steps"; steps: number }
   | { type: "measure"; entries: Array<{ site: Site; cm: number }> }
@@ -59,6 +60,8 @@ export type AssistantRequest = {
   activeSession?: AssistantSession;
   /** Vietnamese when left out. */
   lang?: AssistantLang;
+  /** Ẩn số is on: the reply speaks in words, not his figures. */
+  hidden?: boolean;
 };
 
 export type AssistantReply = { reply: string; actions: AssistantAction[] };

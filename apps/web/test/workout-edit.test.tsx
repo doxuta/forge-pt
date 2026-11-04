@@ -219,7 +219,8 @@ it("asks before ending: Tập tiếp keeps going, Kết thúc và lưu opens the
   const { db } = await openLive((id) => [logged(id, "upper_a:0", BENCH, 0, 80)]);
   fireEvent.click(screen.getByRole("button", { name: "Kết thúc buổi" }));
   const ask = screen.getByRole("dialog", { name: "Kết thúc buổi tập" });
-  expect(within(ask).getByText(/^Còn 3 hiệp chưa ghi số: /)).toBeInTheDocument();
+  // Only the choices: no list of unlogged sets above them (the owner found it cut off).
+  expect(within(ask).queryByText(/hiệp chưa ghi số/)).not.toBeInTheDocument();
   expect(screen.queryByRole("dialog", { name: "Kết thúc buổi" })).not.toBeInTheDocument();
   fireEvent.click(within(ask).getByRole("button", { name: "Tập tiếp" }));
   expect(screen.queryByRole("dialog", { name: "Kết thúc buổi tập" })).not.toBeInTheDocument();
@@ -310,10 +311,13 @@ it("reopens a session finished by mistake, back to the workout screen", async ()
   fireEvent.click(await screen.findByRole("button", { name: "Mở lại buổi" }));
   await waitFor(async () => expect(await opsOf(db, "session.reopen")).toHaveLength(1));
   const current = await db.activeSession.get("current");
-  // The clock picks up at the hour trained, not the three hours since the start.
-  const ran = (Date.now() - Date.parse(current?.startedAt ?? "")) / 60_000;
+  // The clock picks up at the hour trained, not the three hours since the start: the two hours it
+  // sat finished are kept apart (as the server keeps them), the start and its day stay.
+  const ran =
+    (Date.now() - Date.parse(current?.startedAt ?? "") - (current?.pausedMs ?? 0)) / 60_000;
   expect(ran).toBeGreaterThan(59);
   expect(ran).toBeLessThan(62);
+  expect(Date.now() - Date.parse(current?.startedAt ?? "")).toBe(3 * hour);
   expect(current).toMatchObject({ sessionId, logs: [expect.objectContaining({ loadKg: 80 })] });
   expect(current?.status).toBeUndefined();
   expect(await db.activeSession.get("last")).toBeUndefined();
@@ -499,7 +503,5 @@ it("names a ticked exercise that still lacks its numbers when ending", async () 
   expect(await screen.findByText(/^2\/2 bài xong/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Kết thúc buổi" }));
   const ask = screen.getByRole("dialog", { name: "Kết thúc buổi tập" });
-  expect(
-    within(ask).getByText(new RegExp(`^Còn \\d+ hiệp chưa ghi số: ${nameOf(BENCH)} \\(2\\)`)),
-  ).toBeInTheDocument();
+  expect(within(ask).getByRole("button", { name: "Kết thúc và lưu" })).toBeInTheDocument();
 });

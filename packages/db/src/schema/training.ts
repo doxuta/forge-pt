@@ -58,6 +58,8 @@ export const sessions = pgTable(
     plan: jsonb("plan").notNull(),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
+    /** Time spent finished before each reopen ("Mở lại buổi"): not part of the session's minutes. */
+    pausedMs: integer("paused_ms").notNull().default(0),
     srpe: integer("srpe"),
     feeling: text("feeling").$type<Feeling>(),
     jointPain: boolean("joint_pain"),

@@ -11,6 +11,7 @@ import {
   type Reason,
   roundToIncrement,
   type SyncOp,
+  sessionMinutes,
 } from "@forge/engine";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -25,7 +26,7 @@ import {
   Page,
 } from "konsta/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { saveActiveSession } from "../data/activeSession.ts";
+import { canCancel, cancelSession, saveActiveSession } from "../data/activeSession.ts";
 import { type ActiveSession, currentDb, type SessionRecord, type UserDb } from "../data/db.ts";
 import { enqueue } from "../data/outbox.ts";
 import { getRecord, refreshRecords, storeRecords } from "../data/records.ts";
@@ -35,8 +36,10 @@ import { exName, locale, t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import {
   doneCount,
+  finishOf,
   firstOpen,
   type ItemView,
+  isFarOff,
   itemDone,
   kgText,
   loadsAny,
@@ -44,17 +47,17 @@ import {
   type PainAvoid,
   painAvoid,
   painSiteOf,
+  refKgOf,
   type SetRef,
   SWAP_TARGET_RIR,
   setKey,
   settlePain,
   totals,
-  unloggedByItem,
   unloggedCount,
   viewOf,
 } from "../lib/sessionView.ts";
 import { requestWakeLock } from "../lib/wakeLock.ts";
-import { AssistantButton, type AssistantSetAction } from "./AssistantSheet.tsx";
+import { AssistantButton, type AssistantSetAction, type SetQuestion } from "./AssistantSheet.tsx";
 import { BackLink } from "./BackLink.tsx";
 import { EmergencyStop } from "./EmergencyStop.tsx";
 import { ExerciseCover, ExerciseImages } from "./ExerciseImages.tsx";
@@ -266,6 +269,9 @@ type Props = {
   onBai: (itemKey: string | undefined, replace?: boolean) => void;
 };
 
+/** How long after "Bắt đầu" the bar offers "Huỷ buổi" instead of "Kết thúc". */
+const STRAY_START_MS = 10 * 60_000;
+
 export function SessionPlayer({
   active: a,
   onChange,
@@ -363,17 +369,14 @@ export function SessionPlayer({
   // and plyo sets have none.
   const canSave =
     !busy && reps !== null && (kind !== "external" || (kg !== null && f.rir !== null));
-  // What a typed load is checked against: the set's planned load, else the last one logged on this
-  // exercise here. Never nextLoads, where a load typed for this set is kept.
-  const refKg = (open && openView?.setAt(open.index).loadKg) || earlier.at(-1)?.loadKg || null;
-  // A missed comma ("200" for 20,0) would become the next load and a record: asked about first. A
-  // logged load kept as it was (only reps or RIR edited) was settled already.
+  const refKg = open && openView ? refKgOf(openView, open.index, earlier) : null;
+  // A logged load kept as it was (only reps or RIR edited) was settled already.
   const farOff =
     kind === "external" &&
     kg !== null &&
     kg !== openLog?.loadKg &&
     refKg !== null &&
-    (kg >= 2 * refKg || kg <= refKg / 2);
+    isFarOff(kg, refKg);
 
   // Every change starts from the newest saved state, not this render's snapshot (a tap can
   // land before the previous save re-renders), and writes run one at a time in tap order.
@@ -522,9 +525,13 @@ export function SessionPlayer({
 
   /**
    * A set told to Hỏi Forge: the first set still to do of the exercise named, through the same
-   * path as "Xong hiệp". Resolves with what went wrong, or null once saved.
+   * path as "Xong hiệp", far-off load question included (asked on the card; `confirmed` once
+   * answered). Resolves with what went wrong, the question, or null once saved.
    */
-  async function chatSet(s: AssistantSetAction): Promise<string | null> {
+  async function chatSet(
+    s: AssistantSetAction,
+    confirmed = false,
+  ): Promise<string | SetQuestion | null> {
     // Still inside the Áp dụng tap (nothing awaited before here): arm audio and the screen lock.
     void unlockAudio();
     void requestWakeLock();
@@ -539,6 +546,21 @@ export function SessionPlayer({
     if (kind === "external" && s.loadKg === null) return t("Bài này cần số ký của tạ.");
     if (kind === "external" && s.rir === null) return t("Chọn số lần còn làm thêm được.");
     const index = item.sets.findIndex((_, i) => !logOf(cur, item.itemKey, i));
+    const ref = refKgOf(viewOf(cur, item), index, cur.logs);
+    if (
+      !confirmed &&
+      kind === "external" &&
+      s.loadKg !== null &&
+      ref !== null &&
+      isFarOff(s.loadKg, ref)
+    )
+      return {
+        text: t("Bạn nhập {kg} kg, khác xa mức {ref} kg. Lưu đúng số này?", {
+          kg: kgText(s.loadKg),
+          ref: kgText(ref),
+        }),
+        yes: t("Lưu {kg} kg", { kg: kgText(s.loadKg) }),
+      };
     const saved = await logSet(
       { itemKey: item.itemKey, index },
       { kg: s.loadKg, reps: s.reps, rir: s.rir },
@@ -806,7 +828,8 @@ export function SessionPlayer({
   }
 
   const onEmergencyStop = () => {
-    const at = new Date().toISOString();
+    // As the server ends it: one left open overnight stops with its last set, not at this tap.
+    const at = finishOf(latest.current, new Date()).end.toISOString();
     return endSession(
       { op: "session.abandon", id: a.sessionId, at, reason: "emergency" },
       "abandoned",
@@ -815,7 +838,7 @@ export function SessionPlayer({
   };
 
   const onFinish = (answers: FinishAnswers) => {
-    const finishedAt = new Date().toISOString();
+    const finishedAt = finishOf(latest.current, new Date()).end.toISOString();
     return endSession(
       { op: "session.finish", id: a.sessionId, finishedAt, ...answers },
       "done",
@@ -823,24 +846,15 @@ export function SessionPlayer({
     );
   };
 
-  /**
-   * "Huỷ buổi": a session started by mistake, nothing logged or ticked. The server drops it (no Hôm
-   * nay, Tuần, stats or slot), so no copy is kept under "last", and the cached plan stays: it is
-   * still the next session. Back to Hôm nay, to start afresh.
-   */
+  /** "Huỷ buổi" a session started by mistake: back to Hôm nay, to start afresh. */
   async function onCancel() {
     await queue.current.catch(() => {});
     try {
-      await enqueue(
-        { op: "session.abandon", id: a.sessionId, at: new Date().toISOString(), reason: "user" },
-        (db) => db.activeSession.delete("current"),
-      );
+      await cancelSession(queryClient, a);
     } catch {
       setError(t("Không huỷ được buổi tập. Thử lại."));
       return;
     }
-    void queryClient.invalidateQueries({ queryKey: nextSessionQueryOptions.queryKey });
-    void queryClient.invalidateQueries({ queryKey: statsQueryOptions.queryKey });
     await navigate({ to: "/" });
   }
 
@@ -859,25 +873,15 @@ export function SessionPlayer({
   const shownRecords = records ?? a.newRecords ?? [];
   const now = useNow(live);
   // Minutes of the session: so far while it runs, start to finish once it ended.
-  const minutes = Math.max(
-    0,
-    Math.round(
-      ((a.finishedAt ? Date.parse(a.finishedAt) : now) - Date.parse(a.startedAt)) / 60_000,
-    ),
+  const minutes = sessionMinutes(
+    { startedAt: new Date(a.startedAt), pausedMs: a.pausedMs },
+    new Date(a.finishedAt ?? now),
   );
-  // Nothing logged, ticked or waiting to be logged (a pain picked), and no pain sent: Đổi bài and
-  // Bỏ bài này queue a picked pain as its own set.log, and for that row the server keeps the
-  // session. A swap or a new pain's muscles mark one, so a plain swap hides "Huỷ buổi" too.
-  // ponytail: a pain that is not new, then a swap back to the planned lift, leaves no mark; a flag
-  // on ActiveSession (db.ts) would catch it.
-  const cancellable =
-    live &&
-    a.logs.length === 0 &&
-    a.pendingPain === null &&
-    !Object.values(a.ticks ?? {}).some(Boolean) &&
-    Object.keys(a.swaps).length === 0 &&
-    !a.painMuscles?.length &&
-    !a.painJoints?.length;
+  const cancellable = live && canCancel(a);
+  // A stray "Bắt đầu" is noticed at once: for its first minutes the bar's button undoes it. Later
+  // an untouched session may be one trained without logging, so the bar ends it as usual (the end
+  // menu and Hôm nay still offer "Huỷ buổi").
+  const strayStart = cancellable && now - Date.parse(a.startedAt) < STRAY_START_MS;
   // Such a session resumed on a later day (opened at home by mistake) is offered to cancel; one
   // still going past midnight is not, for its first 6 hours.
   const stale =
@@ -931,24 +935,6 @@ export function SessionPlayer({
           aria-label={t("Kết thúc buổi tập")}
         >
           <ActionsGroup>
-            <ActionsLabel>
-              {left === 0
-                ? t("Lưu buổi tập hôm nay?")
-                : // Named, so a ticked exercise still missing its numbers is plain: "7/7 bài xong"
-                  // counts ticks, this counts the numbers Forge needs for the next loads.
-                  t(
-                    "Còn {n} hiệp chưa ghi số: {list}. Ghi đủ để Forge chọn tạ buổi sau cho đúng.",
-                    {
-                      n: left,
-                      list: unloggedByItem(a)
-                        .map(
-                          ({ item, count }) =>
-                            `${exName(exerciseById(item.exerciseId), item.exerciseId)} (${count})`,
-                        )
-                        .join(", "),
-                    },
-                  )}
-            </ActionsLabel>
             <ActionsButton
               bold
               onClick={() => {
@@ -1099,15 +1085,27 @@ export function SessionPlayer({
                 <div className="flex items-center gap-2">
                   {chat}
                   {/* A word, not a glyph, on purpose: ending is the bar's main action. It always
-                      asks first, so a stray tap never ends the session. */}
-                  <button
-                    type="button"
-                    aria-label={t("Kết thúc buổi")}
-                    className="glass press-sink flex h-11 items-center rounded-full px-4 t-head text-ink"
-                    onClick={() => setConfirmEnd(true)}
-                  >
-                    {t("Kết thúc")}
-                  </button>
+                      asks first, so a stray tap never ends the session. Before anything is logged
+                      there is nothing to end: the same place undoes a stray "Bắt đầu" (nothing
+                      is lost, the plan stays the next session). */}
+                  {strayStart ? (
+                    <button
+                      type="button"
+                      className="glass press-sink flex h-11 items-center rounded-full px-4 t-head text-destructive"
+                      onClick={() => void onCancel()}
+                    >
+                      {t("Huỷ buổi")}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label={t("Kết thúc buổi")}
+                      className="glass press-sink flex h-11 items-center rounded-full px-4 t-head text-ink"
+                      onClick={() => setConfirmEnd(true)}
+                    >
+                      {t("Kết thúc")}
+                    </button>
+                  )}
                 </div>
               )
             }

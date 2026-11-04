@@ -1,0 +1,2599 @@
+{
+ "version": 1,
+ "schema": "shells[key] = {m: muscle code, src: curated|mirrored|inherited, sheet, note}; splits[key] = {by: uv_island, map: {island: code}}; muscles[code] = {en, la, vi, abbr, group, kind}",
+ "groups": [
+  "abs",
+  "adductors",
+  "biceps",
+  "calves",
+  "chest",
+  "forearms",
+  "front_delts",
+  "glutes",
+  "hamstrings",
+  "lats",
+  "lower_back",
+  "quads",
+  "rear_delts",
+  "side_delts",
+  "triceps",
+  "upper_back"
+ ],
+ "muscles": {
+  "PM": {
+   "en": "Pectoralis major",
+   "la": "M. pectoralis major",
+   "vi": "Cơ ngực lớn",
+   "abbr": "PM",
+   "group": "chest",
+   "kind": "muscle"
+  },
+  "Pm": {
+   "en": "Pectoralis minor",
+   "la": "M. pectoralis minor",
+   "vi": "Cơ ngực bé",
+   "abbr": "Pm",
+   "group": "chest",
+   "kind": "muscle"
+  },
+  "RA": {
+   "en": "Rectus abdominis",
+   "la": "M. rectus abdominis",
+   "vi": "Cơ thẳng bụng",
+   "abbr": "RA",
+   "group": "abs",
+   "kind": "muscle"
+  },
+  "EO": {
+   "en": "External oblique",
+   "la": "M. obliquus externus abdominis",
+   "vi": "Cơ chéo bụng ngoài",
+   "abbr": "EO",
+   "group": "abs",
+   "kind": "muscle"
+  },
+  "IO": {
+   "en": "Internal oblique",
+   "la": "M. obliquus internus abdominis",
+   "vi": "Cơ chéo bụng trong",
+   "abbr": "IO",
+   "group": "abs",
+   "kind": "muscle"
+  },
+  "Apo": {
+   "en": "Abdominal aponeurosis (rectus sheath)",
+   "la": "Aponeurosis m. obliqui externi abdominis",
+   "vi": "Cân cơ chéo bụng ngoài",
+   "abbr": "Apo",
+   "group": "abs",
+   "kind": "aponeurosis"
+  },
+  "LAlb": {
+   "en": "Linea alba",
+   "la": "Linea alba",
+   "vi": "Đường trắng",
+   "abbr": "",
+   "group": "abs",
+   "kind": "tendon"
+  },
+  "SA": {
+   "en": "Serratus anterior",
+   "la": "M. serratus anterior",
+   "vi": "Cơ răng cưa trước",
+   "abbr": "SA",
+   "group": null,
+   "kind": "muscle"
+  },
+  "Sub": {
+   "en": "Subclavius",
+   "la": "M. subclavius",
+   "vi": "Cơ dưới đòn",
+   "abbr": "Sc",
+   "group": null,
+   "kind": "muscle"
+  },
+  "TR": {
+   "en": "Trapezius",
+   "la": "M. trapezius",
+   "vi": "Cơ thang",
+   "abbr": "TR",
+   "group": "upper_back",
+   "kind": "muscle"
+  },
+  "LD": {
+   "en": "Latissimus dorsi",
+   "la": "M. latissimus dorsi",
+   "vi": "Cơ lưng rộng (cơ xô)",
+   "abbr": "LD",
+   "group": "lats",
+   "kind": "muscle"
+  },
+  "Rh": {
+   "en": "Rhomboids",
+   "la": "Mm. rhomboidei major et minor",
+   "vi": "Cơ trám",
+   "abbr": "Rh",
+   "group": "upper_back",
+   "kind": "muscle"
+  },
+  "IS": {
+   "en": "Infraspinatus",
+   "la": "M. infraspinatus",
+   "vi": "Cơ dưới gai",
+   "abbr": "IS",
+   "group": "upper_back",
+   "kind": "muscle"
+  },
+  "SS": {
+   "en": "Supraspinatus",
+   "la": "M. supraspinatus",
+   "vi": "Cơ trên gai",
+   "abbr": "SS",
+   "group": "upper_back",
+   "kind": "muscle"
+  },
+  "TM": {
+   "en": "Teres major",
+   "la": "M. teres major",
+   "vi": "Cơ tròn lớn",
+   "abbr": "TM",
+   "group": "lats",
+   "kind": "muscle"
+  },
+  "Tm": {
+   "en": "Teres minor",
+   "la": "M. teres minor",
+   "vi": "Cơ tròn bé",
+   "abbr": "Tm",
+   "group": "upper_back",
+   "kind": "muscle"
+  },
+  "LS": {
+   "en": "Levator scapulae",
+   "la": "M. levator scapulae",
+   "vi": "Cơ nâng vai",
+   "abbr": "LS",
+   "group": "upper_back",
+   "kind": "muscle"
+  },
+  "ES": {
+   "en": "Erector spinae",
+   "la": "M. erector spinae",
+   "vi": "Cơ dựng sống",
+   "abbr": "ES",
+   "group": "lower_back",
+   "kind": "muscle"
+  },
+  "TLF": {
+   "en": "Thoracolumbar fascia",
+   "la": "Fascia thoracolumbalis",
+   "vi": "Mạc ngực-thắt lưng",
+   "abbr": "TLF",
+   "group": "lower_back",
+   "kind": "aponeurosis"
+  },
+  "SPI": {
+   "en": "Serratus posterior inferior",
+   "la": "M. serratus posterior inferior",
+   "vi": "Cơ răng cưa sau dưới",
+   "abbr": "SPI",
+   "group": null,
+   "kind": "muscle"
+  },
+  "QL": {
+   "en": "Quadratus lumborum",
+   "la": "M. quadratus lumborum",
+   "vi": "Cơ vuông thắt lưng",
+   "abbr": "QL",
+   "group": "lower_back",
+   "kind": "muscle"
+  },
+  "DE": {
+   "en": "Deltoid",
+   "la": "M. deltoideus",
+   "vi": "Cơ delta",
+   "abbr": "D",
+   "group": "side_delts",
+   "kind": "muscle"
+  },
+  "BB": {
+   "en": "Biceps brachii",
+   "la": "M. biceps brachii",
+   "vi": "Cơ nhị đầu cánh tay",
+   "abbr": "BB",
+   "group": "biceps",
+   "kind": "muscle"
+  },
+  "Br": {
+   "en": "Brachialis",
+   "la": "M. brachialis",
+   "vi": "Cơ cánh tay",
+   "abbr": "Br",
+   "group": "biceps",
+   "kind": "muscle"
+  },
+  "CB": {
+   "en": "Coracobrachialis",
+   "la": "M. coracobrachialis",
+   "vi": "Cơ quạ cánh tay",
+   "abbr": "CB",
+   "group": null,
+   "kind": "muscle"
+  },
+  "TB": {
+   "en": "Triceps brachii",
+   "la": "M. triceps brachii",
+   "vi": "Cơ tam đầu cánh tay",
+   "abbr": "TB",
+   "group": "triceps",
+   "kind": "muscle"
+  },
+  "TBL": {
+   "en": "Triceps brachii, long head",
+   "la": "Caput longum m. tricipitis brachii",
+   "vi": "Cơ tam đầu (đầu dài)",
+   "abbr": "TB",
+   "group": "triceps",
+   "kind": "muscle"
+  },
+  "TBLa": {
+   "en": "Triceps brachii, lateral head",
+   "la": "Caput laterale m. tricipitis brachii",
+   "vi": "Cơ tam đầu (đầu ngoài)",
+   "abbr": "TB",
+   "group": "triceps",
+   "kind": "muscle"
+  },
+  "TBM": {
+   "en": "Triceps brachii, medial head",
+   "la": "Caput mediale m. tricipitis brachii",
+   "vi": "Cơ tam đầu (đầu trong)",
+   "abbr": "TB",
+   "group": "triceps",
+   "kind": "muscle"
+  },
+  "TBT": {
+   "en": "Triceps tendon",
+   "la": "Tendo m. tricipitis brachii",
+   "vi": "Gân cơ tam đầu",
+   "abbr": "",
+   "group": "triceps",
+   "kind": "tendon"
+  },
+  "An": {
+   "en": "Anconeus",
+   "la": "M. anconeus",
+   "vi": "Cơ khuỷu",
+   "abbr": "An",
+   "group": "triceps",
+   "kind": "muscle"
+  },
+  "BR": {
+   "en": "Brachioradialis",
+   "la": "M. brachioradialis",
+   "vi": "Cơ cánh tay quay",
+   "abbr": "BR",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "ECRL": {
+   "en": "Extensor carpi radialis longus",
+   "la": "M. extensor carpi radialis longus",
+   "vi": "Cơ duỗi cổ tay quay dài",
+   "abbr": "ECRL",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "ECRB": {
+   "en": "Extensor carpi radialis brevis",
+   "la": "M. extensor carpi radialis brevis",
+   "vi": "Cơ duỗi cổ tay quay ngắn",
+   "abbr": "ECRB",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "ED": {
+   "en": "Extensor digitorum",
+   "la": "M. extensor digitorum",
+   "vi": "Cơ duỗi các ngón tay",
+   "abbr": "ED",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "EDM": {
+   "en": "Extensor digiti minimi",
+   "la": "M. extensor digiti minimi",
+   "vi": "Cơ duỗi ngón út",
+   "abbr": "EDM",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "ECU": {
+   "en": "Extensor carpi ulnaris",
+   "la": "M. extensor carpi ulnaris",
+   "vi": "Cơ duỗi cổ tay trụ",
+   "abbr": "ECU",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "APL": {
+   "en": "Abductor pollicis longus",
+   "la": "M. abductor pollicis longus",
+   "vi": "Cơ dạng ngón cái dài",
+   "abbr": "APL",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "EPB": {
+   "en": "Extensor pollicis brevis",
+   "la": "M. extensor pollicis brevis",
+   "vi": "Cơ duỗi ngón cái ngắn",
+   "abbr": "EPB",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "EPL": {
+   "en": "Extensor pollicis longus",
+   "la": "M. extensor pollicis longus",
+   "vi": "Cơ duỗi ngón cái dài",
+   "abbr": "EPL",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "EI": {
+   "en": "Extensor indicis",
+   "la": "M. extensor indicis",
+   "vi": "Cơ duỗi ngón trỏ",
+   "abbr": "EI",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "FCR": {
+   "en": "Flexor carpi radialis",
+   "la": "M. flexor carpi radialis",
+   "vi": "Cơ gấp cổ tay quay",
+   "abbr": "FCR",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "PL": {
+   "en": "Palmaris longus",
+   "la": "M. palmaris longus",
+   "vi": "Cơ gan tay dài",
+   "abbr": "PL",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "FCU": {
+   "en": "Flexor carpi ulnaris",
+   "la": "M. flexor carpi ulnaris",
+   "vi": "Cơ gấp cổ tay trụ",
+   "abbr": "FCU",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "FDS": {
+   "en": "Flexor digitorum superficialis",
+   "la": "M. flexor digitorum superficialis",
+   "vi": "Cơ gấp các ngón nông",
+   "abbr": "FDS",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "FDP": {
+   "en": "Flexor digitorum profundus",
+   "la": "M. flexor digitorum profundus",
+   "vi": "Cơ gấp các ngón sâu",
+   "abbr": "FDP",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "FPL": {
+   "en": "Flexor pollicis longus",
+   "la": "M. flexor pollicis longus",
+   "vi": "Cơ gấp ngón cái dài",
+   "abbr": "FPL",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "PT": {
+   "en": "Pronator teres",
+   "la": "M. pronator teres",
+   "vi": "Cơ sấp tròn",
+   "abbr": "PT",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "PQ": {
+   "en": "Pronator quadratus",
+   "la": "M. pronator quadratus",
+   "vi": "Cơ sấp vuông",
+   "abbr": "PQ",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "Sup": {
+   "en": "Supinator",
+   "la": "M. supinator",
+   "vi": "Cơ ngửa",
+   "abbr": "Sp",
+   "group": "forearms",
+   "kind": "muscle"
+  },
+  "Ret": {
+   "en": "Retinaculum",
+   "la": "Retinaculum",
+   "vi": "Mạc giữ gân",
+   "abbr": "",
+   "group": null,
+   "kind": "tendon"
+  },
+  "Ten": {
+   "en": "Tendons",
+   "la": "Tendines",
+   "vi": "Gân",
+   "abbr": "",
+   "group": null,
+   "kind": "tendon"
+  },
+  "Then": {
+   "en": "Thenar muscles",
+   "la": "Mm. thenares",
+   "vi": "Cơ mô cái",
+   "abbr": "Th",
+   "group": null,
+   "kind": "muscle"
+  },
+  "Hypo": {
+   "en": "Hypothenar muscles",
+   "la": "Mm. hypothenares",
+   "vi": "Cơ mô út",
+   "abbr": "Hy",
+   "group": null,
+   "kind": "muscle"
+  },
+  "ADP": {
+   "en": "Adductor pollicis",
+   "la": "M. adductor pollicis",
+   "vi": "Cơ khép ngón cái",
+   "abbr": "AdP",
+   "group": null,
+   "kind": "muscle"
+  },
+  "DI": {
+   "en": "Dorsal interossei",
+   "la": "Mm. interossei dorsales",
+   "vi": "Cơ gian cốt mu tay",
+   "abbr": "DI",
+   "group": null,
+   "kind": "muscle"
+  },
+  "Lum": {
+   "en": "Lumbricals",
+   "la": "Mm. lumbricales",
+   "vi": "Cơ giun",
+   "abbr": "Lu",
+   "group": null,
+   "kind": "muscle"
+  },
+  "PA": {
+   "en": "Palmar aponeurosis",
+   "la": "Aponeurosis palmaris",
+   "vi": "Cân gan tay",
+   "abbr": "",
+   "group": null,
+   "kind": "aponeurosis"
+  },
+  "GMa": {
+   "en": "Gluteus maximus",
+   "la": "M. gluteus maximus",
+   "vi": "Cơ mông lớn",
+   "abbr": "GMa",
+   "group": "glutes",
+   "kind": "muscle"
+  },
+  "GMe": {
+   "en": "Gluteus medius",
+   "la": "M. gluteus medius",
+   "vi": "Cơ mông nhỡ",
+   "abbr": "GMe",
+   "group": "glutes",
+   "kind": "muscle"
+  },
+  "GMi": {
+   "en": "Gluteus minimus",
+   "la": "M. gluteus minimus",
+   "vi": "Cơ mông bé",
+   "abbr": "GMi",
+   "group": "glutes",
+   "kind": "muscle"
+  },
+  "TFL": {
+   "en": "Tensor fasciae latae",
+   "la": "M. tensor fasciae latae",
+   "vi": "Cơ căng mạc đùi",
+   "abbr": "TFL",
+   "group": "glutes",
+   "kind": "muscle"
+  },
+  "ITB": {
+   "en": "Iliotibial tract",
+   "la": "Tractus iliotibialis",
+   "vi": "Dải chậu chày",
+   "abbr": "IT",
+   "group": null,
+   "kind": "aponeurosis"
+  },
+  "Sa": {
+   "en": "Sartorius",
+   "la": "M. sartorius",
+   "vi": "Cơ may",
+   "abbr": "S",
+   "group": "quads",
+   "kind": "muscle"
+  },
+  "RF": {
+   "en": "Rectus femoris",
+   "la": "M. rectus femoris",
+   "vi": "Cơ thẳng đùi",
+   "abbr": "RF",
+   "group": "quads",
+   "kind": "muscle"
+  },
+  "VL": {
+   "en": "Vastus lateralis",
+   "la": "M. vastus lateralis",
+   "vi": "Cơ rộng ngoài",
+   "abbr": "VL",
+   "group": "quads",
+   "kind": "muscle"
+  },
+  "VM": {
+   "en": "Vastus medialis",
+   "la": "M. vastus medialis",
+   "vi": "Cơ rộng trong",
+   "abbr": "VM",
+   "group": "quads",
+   "kind": "muscle"
+  },
+  "VI": {
+   "en": "Vastus intermedius",
+   "la": "M. vastus intermedius",
+   "vi": "Cơ rộng giữa",
+   "abbr": "VI",
+   "group": "quads",
+   "kind": "muscle"
+  },
+  "QT": {
+   "en": "Quadriceps and patellar tendon",
+   "la": "Tendo m. quadricipitis femoris, lig. patellae",
+   "vi": "Gân bánh chè",
+   "abbr": "",
+   "group": "quads",
+   "kind": "tendon"
+  },
+  "Pe": {
+   "en": "Pectineus",
+   "la": "M. pectineus",
+   "vi": "Cơ lược",
+   "abbr": "Pe",
+   "group": "adductors",
+   "kind": "muscle"
+  },
+  "AL": {
+   "en": "Adductor longus",
+   "la": "M. adductor longus",
+   "vi": "Cơ khép dài",
+   "abbr": "AL",
+   "group": "adductors",
+   "kind": "muscle"
+  },
+  "AB": {
+   "en": "Adductor brevis",
+   "la": "M. adductor brevis",
+   "vi": "Cơ khép ngắn",
+   "abbr": "AB",
+   "group": "adductors",
+   "kind": "muscle"
+  },
+  "AM": {
+   "en": "Adductor magnus",
+   "la": "M. adductor magnus",
+   "vi": "Cơ khép lớn",
+   "abbr": "AM",
+   "group": "adductors",
+   "kind": "muscle"
+  },
+  "Gr": {
+   "en": "Gracilis",
+   "la": "M. gracilis",
+   "vi": "Cơ thon",
+   "abbr": "Gr",
+   "group": "adductors",
+   "kind": "muscle"
+  },
+  "IP": {
+   "en": "Iliopsoas",
+   "la": "M. iliopsoas",
+   "vi": "Cơ thắt lưng chậu",
+   "abbr": "IP",
+   "group": null,
+   "kind": "muscle"
+  },
+  "BF": {
+   "en": "Biceps femoris",
+   "la": "M. biceps femoris",
+   "vi": "Cơ nhị đầu đùi",
+   "abbr": "BF",
+   "group": "hamstrings",
+   "kind": "muscle"
+  },
+  "ST": {
+   "en": "Semitendinosus",
+   "la": "M. semitendinosus",
+   "vi": "Cơ bán gân",
+   "abbr": "ST",
+   "group": "hamstrings",
+   "kind": "muscle"
+  },
+  "SM": {
+   "en": "Semimembranosus",
+   "la": "M. semimembranosus",
+   "vi": "Cơ bán màng",
+   "abbr": "SM",
+   "group": "hamstrings",
+   "kind": "muscle"
+  },
+  "GA": {
+   "en": "Gastrocnemius",
+   "la": "M. gastrocnemius",
+   "vi": "Cơ bụng chân",
+   "abbr": "GA",
+   "group": "calves",
+   "kind": "muscle"
+  },
+  "SO": {
+   "en": "Soleus",
+   "la": "M. soleus",
+   "vi": "Cơ dép",
+   "abbr": "SO",
+   "group": "calves",
+   "kind": "muscle"
+  },
+  "AT": {
+   "en": "Calcaneal (Achilles) tendon",
+   "la": "Tendo calcaneus",
+   "vi": "Gân gót",
+   "abbr": "",
+   "group": "calves",
+   "kind": "tendon"
+  },
+  "Pla": {
+   "en": "Plantaris",
+   "la": "M. plantaris",
+   "vi": "Cơ gan chân",
+   "abbr": "Pl",
+   "group": "calves",
+   "kind": "muscle"
+  },
+  "TA": {
+   "en": "Tibialis anterior",
+   "la": "M. tibialis anterior",
+   "vi": "Cơ chày trước",
+   "abbr": "TA",
+   "group": null,
+   "kind": "muscle"
+  },
+  "EDL": {
+   "en": "Extensor digitorum longus",
+   "la": "M. extensor digitorum longus",
+   "vi": "Cơ duỗi các ngón chân dài",
+   "abbr": "EDL",
+   "group": null,
+   "kind": "muscle"
+  },
+  "EHL": {
+   "en": "Extensor hallucis longus",
+   "la": "M. extensor hallucis longus",
+   "vi": "Cơ duỗi ngón cái chân dài",
+   "abbr": "EHL",
+   "group": null,
+   "kind": "muscle"
+  },
+  "FL": {
+   "en": "Fibularis longus",
+   "la": "M. fibularis longus",
+   "vi": "Cơ mác dài",
+   "abbr": "FL",
+   "group": null,
+   "kind": "muscle"
+  },
+  "FB": {
+   "en": "Fibularis brevis",
+   "la": "M. fibularis brevis",
+   "vi": "Cơ mác ngắn",
+   "abbr": "FB",
+   "group": null,
+   "kind": "muscle"
+  },
+  "FT": {
+   "en": "Fibularis tertius",
+   "la": "M. fibularis tertius",
+   "vi": "Cơ mác ba",
+   "abbr": "FT",
+   "group": null,
+   "kind": "muscle"
+  },
+  "FDL": {
+   "en": "Flexor digitorum longus",
+   "la": "M. flexor digitorum longus",
+   "vi": "Cơ gấp các ngón chân dài",
+   "abbr": "FDL",
+   "group": null,
+   "kind": "muscle"
+  },
+  "FHL": {
+   "en": "Flexor hallucis longus",
+   "la": "M. flexor hallucis longus",
+   "vi": "Cơ gấp ngón cái chân dài",
+   "abbr": "FHL",
+   "group": null,
+   "kind": "muscle"
+  },
+  "TP": {
+   "en": "Tibialis posterior",
+   "la": "M. tibialis posterior",
+   "vi": "Cơ chày sau",
+   "abbr": "TP",
+   "group": null,
+   "kind": "muscle"
+  },
+  "EDB": {
+   "en": "Extensor digitorum brevis",
+   "la": "M. extensor digitorum brevis",
+   "vi": "Cơ duỗi các ngón chân ngắn",
+   "abbr": "EDB",
+   "group": null,
+   "kind": "muscle"
+  },
+  "AH": {
+   "en": "Abductor hallucis",
+   "la": "M. abductor hallucis",
+   "vi": "Cơ dạng ngón cái chân",
+   "abbr": "AH",
+   "group": null,
+   "kind": "muscle"
+  },
+  "ADMp": {
+   "en": "Abductor digiti minimi (foot)",
+   "la": "M. abductor digiti minimi pedis",
+   "vi": "Cơ dạng ngón út chân",
+   "abbr": "ADM",
+   "group": null,
+   "kind": "muscle"
+  },
+  "FootI": {
+   "en": "Intrinsic foot muscles",
+   "la": "Musculi pedis",
+   "vi": "Cơ bàn chân",
+   "abbr": "",
+   "group": null,
+   "kind": "muscle"
+  },
+  "SCM": {
+   "en": "Sternocleidomastoid",
+   "la": "M. sternocleidomastoideus",
+   "vi": "Cơ ức đòn chũm",
+   "abbr": "SCM",
+   "group": null,
+   "kind": "muscle"
+  },
+  "SpC": {
+   "en": "Splenius capitis",
+   "la": "M. splenius capitis",
+   "vi": "Cơ gối đầu",
+   "abbr": "SpC",
+   "group": null,
+   "kind": "muscle"
+  },
+  "Sca": {
+   "en": "Scalenes",
+   "la": "Mm. scaleni",
+   "vi": "Cơ bậc thang",
+   "abbr": "Sc",
+   "group": null,
+   "kind": "muscle"
+  },
+  "OH": {
+   "en": "Omohyoid",
+   "la": "M. omohyoideus",
+   "vi": "Cơ vai móng",
+   "abbr": "OH",
+   "group": null,
+   "kind": "muscle"
+  },
+  "SH": {
+   "en": "Sternohyoid",
+   "la": "M. sternohyoideus",
+   "vi": "Cơ ức móng",
+   "abbr": "SH",
+   "group": null,
+   "kind": "muscle"
+  },
+  "STh": {
+   "en": "Sternothyroid",
+   "la": "M. sternothyroideus",
+   "vi": "Cơ ức giáp",
+   "abbr": "STh",
+   "group": null,
+   "kind": "muscle"
+  },
+  "ThH": {
+   "en": "Thyrohyoid",
+   "la": "M. thyrohyoideus",
+   "vi": "Cơ giáp móng",
+   "abbr": "TH",
+   "group": null,
+   "kind": "muscle"
+  },
+  "Dig": {
+   "en": "Digastric",
+   "la": "M. digastricus",
+   "vi": "Cơ hai bụng",
+   "abbr": "Di",
+   "group": null,
+   "kind": "muscle"
+  },
+  "MyH": {
+   "en": "Mylohyoid",
+   "la": "M. mylohyoideus",
+   "vi": "Cơ hàm móng",
+   "abbr": "MH",
+   "group": null,
+   "kind": "muscle"
+  },
+  "StH": {
+   "en": "Stylohyoid",
+   "la": "M. stylohyoideus",
+   "vi": "Cơ trâm móng",
+   "abbr": "SH",
+   "group": null,
+   "kind": "muscle"
+  },
+  "Lar": {
+   "en": "Larynx (thyroid cartilage)",
+   "la": "Cartilago thyroidea",
+   "vi": "Sụn giáp",
+   "abbr": "",
+   "group": null,
+   "kind": "other"
+  },
+  "Fr": {
+   "en": "Frontalis",
+   "la": "Venter frontalis m. occipitofrontalis",
+   "vi": "Cơ trán",
+   "abbr": "F",
+   "group": null,
+   "kind": "muscle"
+  },
+  "Occ": {
+   "en": "Occipitalis",
+   "la": "Venter occipitalis m. occipitofrontalis",
+   "vi": "Cơ chẩm",
+   "abbr": "O",
+   "group": null,
+   "kind": "muscle"
+  },
+  "Gal": {
+   "en": "Galea aponeurotica",
+   "la": "Galea aponeurotica",
+   "vi": "Cân sọ",
+   "abbr": "",
+   "group": null,
+   "kind": "aponeurosis"
+  },
+  "Te": {
+   "en": "Temporalis",
+   "la": "M. temporalis",
+   "vi": "Cơ thái dương",
+   "abbr": "Te",
+   "group": null,
+   "kind": "muscle"
+  },
+  "Mas": {
+   "en": "Masseter",
+   "la": "M. masseter",
+   "vi": "Cơ cắn",
+   "abbr": "M",
+   "group": null,
+   "kind": "muscle"
+  },
+  "OOc": {
+   "en": "Orbicularis oculi",
+   "la": "M. orbicularis oculi",
+   "vi": "Cơ vòng mắt",
+   "abbr": "OOc",
+   "group": null,
+   "kind": "muscle"
+  },
+  "OOr": {
+   "en": "Orbicularis oris",
+   "la": "M. orbicularis oris",
+   "vi": "Cơ vòng miệng",
+   "abbr": "OOr",
+   "group": null,
+   "kind": "muscle"
+  },
+  "ZMa": {
+   "en": "Zygomaticus major",
+   "la": "M. zygomaticus major",
+   "vi": "Cơ gò má lớn",
+   "abbr": "Zy",
+   "group": null,
+   "kind": "muscle"
+  },
+  "ZMi": {
+   "en": "Zygomaticus minor",
+   "la": "M. zygomaticus minor",
+   "vi": "Cơ gò má bé",
+   "abbr": "zy",
+   "group": null,
+   "kind": "muscle"
+  },
+  "LLS": {
+   "en": "Levator labii superioris",
+   "la": "M. levator labii superioris",
+   "vi": "Cơ nâng môi trên",
+   "abbr": "LLS",
+   "group": null,
+   "kind": "muscle"
+  },
+  "LLSAN": {
+   "en": "Levator labii superioris alaeque nasi",
+   "la": "M. levator labii superioris alaeque nasi",
+   "vi": "Cơ nâng môi trên cánh mũi",
+   "abbr": "LLSAN",
+   "group": null,
+   "kind": "muscle"
+  },
+  "LAO": {
+   "en": "Levator anguli oris",
+   "la": "M. levator anguli oris",
+   "vi": "Cơ nâng góc miệng",
+   "abbr": "LAO",
+   "group": null,
+   "kind": "muscle"
+  },
+  "Nas": {
+   "en": "Nasalis",
+   "la": "M. nasalis",
+   "vi": "Cơ mũi",
+   "abbr": "N",
+   "group": null,
+   "kind": "muscle"
+  },
+  "Pro": {
+   "en": "Procerus",
+   "la": "M. procerus",
+   "vi": "Cơ tháp mũi",
+   "abbr": "Pr",
+   "group": null,
+   "kind": "muscle"
+  },
+  "CS": {
+   "en": "Corrugator supercilii",
+   "la": "M. corrugator supercilii",
+   "vi": "Cơ cau mày",
+   "abbr": "CS",
+   "group": null,
+   "kind": "muscle"
+  },
+  "DAO": {
+   "en": "Depressor anguli oris",
+   "la": "M. depressor anguli oris",
+   "vi": "Cơ hạ góc miệng",
+   "abbr": "DAO",
+   "group": null,
+   "kind": "muscle"
+  },
+  "DLI": {
+   "en": "Depressor labii inferioris",
+   "la": "M. depressor labii inferioris",
+   "vi": "Cơ hạ môi dưới",
+   "abbr": "DLI",
+   "group": null,
+   "kind": "muscle"
+  },
+  "Men": {
+   "en": "Mentalis",
+   "la": "M. mentalis",
+   "vi": "Cơ cằm",
+   "abbr": "Men",
+   "group": null,
+   "kind": "muscle"
+  },
+  "Buc": {
+   "en": "Buccinator",
+   "la": "M. buccinator",
+   "vi": "Cơ mút",
+   "abbr": "Bu",
+   "group": null,
+   "kind": "muscle"
+  },
+  "Ris": {
+   "en": "Risorius",
+   "la": "M. risorius",
+   "vi": "Cơ cười",
+   "abbr": "Ri",
+   "group": null,
+   "kind": "muscle"
+  },
+  "Aur": {
+   "en": "Auricular muscles",
+   "la": "Mm. auriculares",
+   "vi": "Cơ tai",
+   "abbr": "Au",
+   "group": null,
+   "kind": "muscle"
+  },
+  "Ear": {
+   "en": "Ear (auricle)",
+   "la": "Auricula",
+   "vi": "Vành tai",
+   "abbr": "",
+   "group": null,
+   "kind": "other"
+  },
+  "Nose": {
+   "en": "Nasal cartilage",
+   "la": "Cartilagines nasi",
+   "vi": "Sụn mũi",
+   "abbr": "",
+   "group": null,
+   "kind": "other"
+  },
+  "Lip": {
+   "en": "Lips",
+   "la": "Labia oris",
+   "vi": "Môi",
+   "abbr": "",
+   "group": null,
+   "kind": "other"
+  },
+  "Eye": {
+   "en": "Eyeball",
+   "la": "Bulbus oculi",
+   "vi": "Nhãn cầu",
+   "abbr": "",
+   "group": null,
+   "kind": "eye"
+  },
+  "Lid": {
+   "en": "Eyelid",
+   "la": "Palpebra",
+   "vi": "Mi mắt",
+   "abbr": "",
+   "group": null,
+   "kind": "other"
+  },
+  "Bone": {
+   "en": "Bone",
+   "la": "Os",
+   "vi": "Xương",
+   "abbr": "",
+   "group": null,
+   "kind": "bone"
+  },
+  "Spine": {
+   "en": "Vertebral column (spinous processes)",
+   "la": "Columna vertebralis",
+   "vi": "Cột sống",
+   "abbr": "",
+   "group": null,
+   "kind": "bone"
+  },
+  "Tra": {
+   "en": "Trachea",
+   "la": "Trachea",
+   "vi": "Khí quản",
+   "abbr": "",
+   "group": null,
+   "kind": "other"
+  },
+  "Teeth": {
+   "en": "Teeth",
+   "la": "Dentes",
+   "vi": "Răng",
+   "abbr": "",
+   "group": null,
+   "kind": "bone"
+  },
+  "Cart": {
+   "en": "Costal cartilage",
+   "la": "Cartilago costalis",
+   "vi": "Sụn sườn",
+   "abbr": "",
+   "group": null,
+   "kind": "bone"
+  },
+  "OF": {
+   "en": "Occipitofrontalis (frontal and occipital bellies, galea)",
+   "la": "M. occipitofrontalis",
+   "vi": "Cơ chẩm trán",
+   "abbr": "F",
+   "group": null,
+   "kind": "muscle"
+  }
+ },
+ "shells": {
+  "Object_3:3": {
+   "m": "GMa",
+   "src": "curated",
+   "sheet": "muscle_00"
+  },
+  "Object_3:4": {
+   "m": "GMe",
+   "src": "curated",
+   "sheet": "muscle_00"
+  },
+  "Object_3:5": {
+   "m": "TFL",
+   "src": "curated",
+   "sheet": "muscle_00"
+  },
+  "Object_5:5": {
+   "m": "DE",
+   "src": "curated",
+   "sheet": "muscle_00"
+  },
+  "Object_7:2": {
+   "m": "GA",
+   "src": "curated",
+   "sheet": "muscle_00",
+   "note": "both heads + calcaneal tendon in one shell"
+  },
+  "Object_5:4": {
+   "m": "IS",
+   "src": "curated",
+   "sheet": "mt_cuff_0"
+  },
+  "Object_5:6": {
+   "m": "TM",
+   "src": "curated",
+   "sheet": "mt_cuff_0",
+   "note": "lower band at lateral scapular border under LD edge"
+  },
+  "Object_5:7": {
+   "m": "Tm",
+   "src": "curated",
+   "sheet": "mt_cuff_0",
+   "note": "higher band under IS, mostly covered by deltoid"
+  },
+  "Object_13:12": {
+   "m": "Rh",
+   "src": "curated",
+   "sheet": "mt_cuff_0",
+   "note": "deep, under trapezius; tiny visible strip"
+  },
+  "Object_7:3": {
+   "m": "SO",
+   "src": "curated",
+   "sheet": "muscle_01",
+   "note": "lateral strip from upper calf to heel under GA"
+  },
+  "Object_9:3": {
+   "m": "SM",
+   "src": "curated",
+   "sheet": "muscle_01",
+   "note": "medial strip, deep to ST"
+  },
+  "Object_9:4": {
+   "m": "ST",
+   "src": "curated",
+   "sheet": "muscle_01"
+  },
+  "Object_9:5": {
+   "m": "BF",
+   "src": "curated",
+   "sheet": "muscle_01"
+  },
+  "Object_11:7": {
+   "m": "Tra",
+   "src": "curated",
+   "sheet": "muscle_01",
+   "note": "midline tube in front neck, mostly hidden"
+  },
+  "Object_11:8": {
+   "m": "Nose",
+   "src": "curated",
+   "sheet": "muscle_01"
+  },
+  "Object_11:9": {
+   "m": "Nose",
+   "src": "curated",
+   "sheet": "muscle_01"
+  },
+  "Object_11:10": {
+   "m": "Spine",
+   "src": "curated",
+   "sheet": "muscle_01",
+   "note": "midline column, spinous processes"
+  },
+  "Object_11:11": {
+   "m": "Ten",
+   "src": "curated",
+   "sheet": "muscle_02",
+   "note": "fascia pad in the gluteal fold under GMa"
+  },
+  "Object_11:12": {
+   "m": "Nose",
+   "src": "curated",
+   "sheet": "muscle_02"
+  },
+  "Object_11:13": {
+   "m": "Nose",
+   "src": "curated",
+   "sheet": "muscle_02"
+  },
+  "Object_11:14": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "muscle_02",
+   "note": "hyoid greater horn"
+  },
+  "Object_11:15": {
+   "m": "Eye",
+   "src": "curated",
+   "sheet": "muscle_02"
+  },
+  "Object_11:16": {
+   "m": "Ear",
+   "src": "curated",
+   "sheet": "muscle_02"
+  },
+  "Object_11:17": {
+   "m": "ITB",
+   "src": "curated",
+   "sheet": "muscle_02"
+  },
+  "Object_11:18": {
+   "m": "Ret",
+   "src": "curated",
+   "sheet": "muscle_02",
+   "note": "wrist extensor retinaculum band"
+  },
+  "Object_13:13": {
+   "m": "LD",
+   "src": "curated",
+   "sheet": "muscle_03"
+  },
+  "Object_13:14": {
+   "m": "TR",
+   "src": "curated",
+   "sheet": "muscle_03"
+  },
+  "Object_13:15": {
+   "m": "SA",
+   "src": "curated",
+   "sheet": "muscle_03",
+   "note": "deep upper serratus digitation (x-ray only)"
+  },
+  "Object_13:16": {
+   "m": "SA",
+   "src": "curated",
+   "sheet": "muscle_03",
+   "note": "deep serratus digitation (x-ray only)"
+  },
+  "Object_13:17": {
+   "m": "SA",
+   "src": "curated",
+   "sheet": "muscle_03",
+   "note": "deep serratus digitation (x-ray only)"
+  },
+  "Object_13:18": {
+   "m": "SA",
+   "src": "curated",
+   "sheet": "muscle_03",
+   "note": "deep serratus digitation (x-ray only)"
+  },
+  "Object_13:19": {
+   "m": "SA",
+   "src": "curated",
+   "sheet": "muscle_03"
+  },
+  "Object_13:20": {
+   "m": "SA",
+   "src": "curated",
+   "sheet": "muscle_04"
+  },
+  "Object_13:21": {
+   "m": "SA",
+   "src": "curated",
+   "sheet": "muscle_04"
+  },
+  "Object_13:22": {
+   "m": "SA",
+   "src": "curated",
+   "sheet": "muscle_04"
+  },
+  "Object_13:23": {
+   "m": "SA",
+   "src": "curated",
+   "sheet": "muscle_04"
+  },
+  "Object_15:1": {
+   "m": "OF",
+   "src": "curated",
+   "sheet": "muscle_04 (relabel)",
+   "note": "one shell: frontal + occipital bellies joined by the galea; galea shows ivory via the baseColor texture"
+  },
+  "Object_15:9": {
+   "m": "OOr",
+   "src": "curated",
+   "sheet": "muscle_04"
+  },
+  "Object_15:13": {
+   "m": "Men",
+   "src": "curated",
+   "sheet": "muscle_04"
+  },
+  "Object_15:14": {
+   "m": "Pro",
+   "src": "curated",
+   "sheet": "muscle_04"
+  },
+  "Object_15:15": {
+   "m": "LLSAN",
+   "src": "curated",
+   "sheet": "muscle_05"
+  },
+  "Object_15:16": {
+   "m": "OOc",
+   "src": "curated",
+   "sheet": "muscle_05"
+  },
+  "Object_15:17": {
+   "m": "LLS",
+   "src": "curated",
+   "sheet": "muscle_05"
+  },
+  "Object_15:18": {
+   "m": "LAO",
+   "src": "curated",
+   "sheet": "muscle_05"
+  },
+  "Object_15:19": {
+   "m": "DLI",
+   "src": "curated",
+   "sheet": "muscle_05"
+  },
+  "Object_15:20": {
+   "m": "Buc",
+   "src": "curated",
+   "sheet": "muscle_05"
+  },
+  "Object_15:21": {
+   "m": "ZMi",
+   "src": "curated",
+   "sheet": "muscle_05"
+  },
+  "Object_15:22": {
+   "m": "DAO",
+   "src": "curated",
+   "sheet": "muscle_05"
+  },
+  "Object_15:23": {
+   "m": "ZMa",
+   "src": "curated",
+   "sheet": "muscle_06+mt_thigh_0"
+  },
+  "Object_15:24": {
+   "m": "Mas",
+   "src": "curated",
+   "sheet": "muscle_06+mt_thigh_0"
+  },
+  "Object_15:25": {
+   "m": "Te",
+   "src": "curated",
+   "sheet": "muscle_06+mt_thigh_0"
+  },
+  "Object_17:5": {
+   "m": "Sa",
+   "src": "curated",
+   "sheet": "muscle_06+mt_thigh_0"
+  },
+  "Object_17:6": {
+   "m": "VM",
+   "src": "curated",
+   "sheet": "muscle_06+mt_thigh_0"
+  },
+  "Object_17:7": {
+   "m": "RF",
+   "src": "curated",
+   "sheet": "muscle_06+mt_thigh_0"
+  },
+  "Object_17:8": {
+   "m": "VI",
+   "src": "curated",
+   "sheet": "muscle_06+mt_thigh_0",
+   "note": "deep; small exposure lateral above the knee"
+  },
+  "Object_17:9": {
+   "m": "VL",
+   "src": "curated",
+   "sheet": "muscle_06+mt_thigh_0",
+   "note": "anterolateral, in front of and behind the ITB"
+  },
+  "Object_19:10": {
+   "m": "STh",
+   "src": "curated",
+   "sheet": "muscle_07",
+   "note": "deep strap lateral to sternohyoid"
+  },
+  "Object_19:11": {
+   "m": "SH",
+   "src": "curated",
+   "sheet": "muscle_07"
+  },
+  "Object_19:12": {
+   "m": "SpC",
+   "src": "curated",
+   "sheet": "muscle_07"
+  },
+  "Object_19:13": {
+   "m": "Dig",
+   "src": "curated",
+   "sheet": "muscle_07",
+   "note": "strip along the lower border of the mandible"
+  },
+  "Object_19:14": {
+   "m": "SCM",
+   "src": "curated",
+   "sheet": "muscle_07"
+  },
+  "Object_19:15": {
+   "m": "LS",
+   "src": "curated",
+   "sheet": "muscle_07"
+  },
+  "Object_19:16": {
+   "m": "OH",
+   "src": "curated",
+   "sheet": "muscle_07"
+  },
+  "Object_19:17": {
+   "m": "Sca",
+   "src": "curated",
+   "sheet": "muscle_07"
+  },
+  "Object_19:18": {
+   "m": "Sca",
+   "src": "curated",
+   "sheet": "muscle_08+mt_hand_0/1"
+  },
+  "Object_19:19": {
+   "m": "SCM",
+   "src": "curated",
+   "sheet": "muscle_08+mt_hand_0/1",
+   "note": "clavicular head (19:14 = sternal head)"
+  },
+  "Object_21:7": {
+   "m": "EPL",
+   "src": "curated",
+   "sheet": "muscle_08+mt_hand_0/1",
+   "note": "most dorsal/proximal of the 3 thumb strips"
+  },
+  "Object_21:8": {
+   "m": "APL",
+   "src": "curated",
+   "sheet": "muscle_08+mt_hand_0/1",
+   "note": "radial thumb strip, larger"
+  },
+  "Object_21:9": {
+   "m": "EPB",
+   "src": "curated",
+   "sheet": "muscle_08+mt_hand_0/1",
+   "note": "radial thumb strip, smaller"
+  },
+  "Object_21:10": {
+   "m": "Then",
+   "src": "curated",
+   "sheet": "muscle_08+mt_hand_0/1"
+  },
+  "Object_21:11": {
+   "m": "ADP",
+   "src": "curated",
+   "sheet": "muscle_08+mt_hand_0/1"
+  },
+  "Object_21:12": {
+   "m": "EI",
+   "src": "curated",
+   "sheet": "muscle_08+mt_hand_0/1",
+   "note": "thin dorsal strip to the index finger (uncertain: EI vs ECRL tendon)"
+  },
+  "Object_21:13": {
+   "m": "Hypo",
+   "src": "curated",
+   "sheet": "muscle_08+mt_hand_0/1"
+  },
+  "Object_23:3": {
+   "m": "RA",
+   "src": "curated",
+   "sheet": "muscle_09+mt_shin_0"
+  },
+  "Object_23:4": {
+   "m": "PM",
+   "src": "curated",
+   "sheet": "muscle_09+mt_shin_0"
+  },
+  "Object_23:5": {
+   "m": "EO",
+   "src": "curated",
+   "sheet": "muscle_09+mt_shin_0",
+   "note": "EO incl. its aponeurotic margin (texture tendon blend, capped)"
+  },
+  "Object_25:8": {
+   "m": "AH",
+   "src": "curated",
+   "sheet": "muscle_09+mt_shin_0"
+  },
+  "Object_25:9": {
+   "m": "TA",
+   "src": "curated",
+   "sheet": "muscle_09+mt_shin_0",
+   "note": "adjacent to the exposed tibia, tendon to medial foot"
+  },
+  "Object_25:10": {
+   "m": "EHL",
+   "src": "curated",
+   "sheet": "muscle_09+mt_shin_0"
+  },
+  "Object_25:11": {
+   "m": "FL",
+   "src": "curated",
+   "sheet": "muscle_09+mt_shin_0"
+  },
+  "Object_25:13": {
+   "m": "EDL",
+   "src": "curated",
+   "sheet": "muscle_09+mt_shin_0"
+  },
+  "Object_25:14": {
+   "m": "FB",
+   "src": "curated",
+   "sheet": "muscle_09+mt_shin_0",
+   "note": "lower lateral, tendon behind the lateral malleolus"
+  },
+  "Object_25:12": {
+   "m": "EDB",
+   "src": "curated",
+   "sheet": "muscle_10"
+  },
+  "Object_25:15": {
+   "m": "ADMp",
+   "src": "curated",
+   "sheet": "muscle_10"
+  },
+  "Object_27:4": {
+   "m": "AM",
+   "src": "curated",
+   "sheet": "muscle_10",
+   "note": "largest adductor; visible medially between Gr and Sa/VM"
+  },
+  "Object_27:5": {
+   "m": "Gr",
+   "src": "curated",
+   "sheet": "muscle_10",
+   "note": "most medial long strap"
+  },
+  "Object_27:6": {
+   "m": "AL",
+   "src": "curated",
+   "sheet": "muscle_10"
+  },
+  "Object_27:7": {
+   "m": "Pe",
+   "src": "curated",
+   "sheet": "muscle_10"
+  },
+  "Object_31:11": {
+   "m": "FCU",
+   "src": "curated",
+   "sheet": "mt_fore_0/1/2"
+  },
+  "Object_31:12": {
+   "m": "FDS",
+   "src": "curated",
+   "sheet": "mt_fore_0/1/2",
+   "note": "ulnar-palmar strip; FDS vs PL uncertain (11 shells per forearm, one of PL/FDS absent or merged)"
+  },
+  "Object_31:13": {
+   "m": "FCR",
+   "src": "curated",
+   "sheet": "mt_fore_0/1/2"
+  },
+  "Object_31:14": {
+   "m": "PT",
+   "src": "curated",
+   "sheet": "mt_fore_0/1/2"
+  },
+  "Object_31:15": {
+   "m": "BR",
+   "src": "curated",
+   "sheet": "mt_fore_0/1/2"
+  },
+  "Object_31:16": {
+   "m": "An",
+   "src": "curated",
+   "sheet": "mt_fore_0/1/2"
+  },
+  "Object_31:17": {
+   "m": "ECRL",
+   "src": "curated",
+   "sheet": "mt_fore_0/1/2"
+  },
+  "Object_31:18": {
+   "m": "ECRB",
+   "src": "curated",
+   "sheet": "mt_fore_0/1/2",
+   "note": "mostly covered by ECRL; small bits near the wrist"
+  },
+  "Object_31:19": {
+   "m": "ECU",
+   "src": "curated",
+   "sheet": "mt_fore_0/1/2"
+  },
+  "Object_31:20": {
+   "m": "ED",
+   "src": "curated",
+   "sheet": "mt_fore_0/1/2"
+  },
+  "Object_31:21": {
+   "m": "EDM",
+   "src": "curated",
+   "sheet": "mt_fore_0/1/2"
+  },
+  "Object_33:3": {
+   "m": "BB",
+   "src": "curated",
+   "sheet": "muscle_12"
+  },
+  "Object_33:4": {
+   "m": "TB",
+   "src": "curated",
+   "sheet": "muscle_12"
+  },
+  "Object_33:5": {
+   "m": "Br",
+   "src": "curated",
+   "sheet": "muscle_12"
+  },
+  "Object_3:0": {
+   "m": "TFL",
+   "src": "mirrored",
+   "sheet": "twin Object_3:5"
+  },
+  "Object_3:1": {
+   "m": "GMa",
+   "src": "mirrored",
+   "sheet": "twin Object_3:3"
+  },
+  "Object_3:2": {
+   "m": "GMe",
+   "src": "mirrored",
+   "sheet": "twin Object_3:4"
+  },
+  "Object_5:0": {
+   "m": "DE",
+   "src": "mirrored",
+   "sheet": "twin Object_5:5"
+  },
+  "Object_5:1": {
+   "m": "Tm",
+   "src": "mirrored",
+   "sheet": "twin Object_5:7"
+  },
+  "Object_5:2": {
+   "m": "IS",
+   "src": "mirrored",
+   "sheet": "twin Object_5:4"
+  },
+  "Object_5:3": {
+   "m": "TM",
+   "src": "mirrored",
+   "sheet": "twin Object_5:6"
+  },
+  "Object_7:0": {
+   "m": "GA",
+   "src": "mirrored",
+   "sheet": "twin Object_7:2"
+  },
+  "Object_7:1": {
+   "m": "SO",
+   "src": "mirrored",
+   "sheet": "twin Object_7:3"
+  },
+  "Object_9:0": {
+   "m": "BF",
+   "src": "mirrored",
+   "sheet": "twin Object_9:5"
+  },
+  "Object_9:1": {
+   "m": "SM",
+   "src": "mirrored",
+   "sheet": "twin Object_9:3"
+  },
+  "Object_9:2": {
+   "m": "ST",
+   "src": "mirrored",
+   "sheet": "twin Object_9:4"
+  },
+  "Object_11:0": {
+   "m": "Ret",
+   "src": "mirrored",
+   "sheet": "twin Object_11:18"
+  },
+  "Object_11:1": {
+   "m": "ITB",
+   "src": "mirrored",
+   "sheet": "twin Object_11:17"
+  },
+  "Object_11:2": {
+   "m": "Ear",
+   "src": "mirrored",
+   "sheet": "twin Object_11:16"
+  },
+  "Object_11:3": {
+   "m": "Ten",
+   "src": "mirrored",
+   "sheet": "twin Object_11:11"
+  },
+  "Object_11:4": {
+   "m": "Eye",
+   "src": "mirrored",
+   "sheet": "twin Object_11:15"
+  },
+  "Object_11:5": {
+   "m": "Bone",
+   "src": "mirrored",
+   "sheet": "twin Object_11:14"
+  },
+  "Object_11:6": {
+   "m": "Nose",
+   "src": "mirrored",
+   "sheet": "twin Object_11:13"
+  },
+  "Object_13:0": {
+   "m": "LD",
+   "src": "mirrored",
+   "sheet": "twin Object_13:13"
+  },
+  "Object_13:1": {
+   "m": "TR",
+   "src": "mirrored",
+   "sheet": "twin Object_13:14"
+  },
+  "Object_13:2": {
+   "m": "SA",
+   "src": "mirrored",
+   "sheet": "twin Object_13:20"
+  },
+  "Object_13:3": {
+   "m": "SA",
+   "src": "mirrored",
+   "sheet": "twin Object_13:23"
+  },
+  "Object_13:4": {
+   "m": "SA",
+   "src": "mirrored",
+   "sheet": "twin Object_13:19"
+  },
+  "Object_13:5": {
+   "m": "SA",
+   "src": "mirrored",
+   "sheet": "twin Object_13:22"
+  },
+  "Object_13:6": {
+   "m": "SA",
+   "src": "mirrored",
+   "sheet": "twin Object_13:18"
+  },
+  "Object_13:7": {
+   "m": "SA",
+   "src": "mirrored",
+   "sheet": "twin Object_13:15"
+  },
+  "Object_13:8": {
+   "m": "SA",
+   "src": "mirrored",
+   "sheet": "twin Object_13:17"
+  },
+  "Object_13:9": {
+   "m": "SA",
+   "src": "mirrored",
+   "sheet": "twin Object_13:16"
+  },
+  "Object_13:10": {
+   "m": "SA",
+   "src": "mirrored",
+   "sheet": "twin Object_13:21"
+  },
+  "Object_13:11": {
+   "m": "Rh",
+   "src": "mirrored",
+   "sheet": "twin Object_13:12"
+  },
+  "Object_15:0": {
+   "m": "Te",
+   "src": "mirrored",
+   "sheet": "twin Object_15:25"
+  },
+  "Object_15:2": {
+   "m": "Mas",
+   "src": "mirrored",
+   "sheet": "twin Object_15:24"
+  },
+  "Object_15:3": {
+   "m": "OOc",
+   "src": "mirrored",
+   "sheet": "twin Object_15:16"
+  },
+  "Object_15:4": {
+   "m": "ZMa",
+   "src": "mirrored",
+   "sheet": "twin Object_15:23"
+  },
+  "Object_15:5": {
+   "m": "Buc",
+   "src": "mirrored",
+   "sheet": "twin Object_15:20"
+  },
+  "Object_15:6": {
+   "m": "ZMi",
+   "src": "mirrored",
+   "sheet": "twin Object_15:21"
+  },
+  "Object_15:7": {
+   "m": "DAO",
+   "src": "mirrored",
+   "sheet": "twin Object_15:22"
+  },
+  "Object_15:8": {
+   "m": "DLI",
+   "src": "mirrored",
+   "sheet": "twin Object_15:19"
+  },
+  "Object_15:10": {
+   "m": "LAO",
+   "src": "mirrored",
+   "sheet": "twin Object_15:18"
+  },
+  "Object_15:11": {
+   "m": "LLSAN",
+   "src": "mirrored",
+   "sheet": "twin Object_15:15"
+  },
+  "Object_15:12": {
+   "m": "LLS",
+   "src": "mirrored",
+   "sheet": "twin Object_15:17"
+  },
+  "Object_17:0": {
+   "m": "VL",
+   "src": "mirrored",
+   "sheet": "twin Object_17:9"
+  },
+  "Object_17:1": {
+   "m": "RF",
+   "src": "mirrored",
+   "sheet": "twin Object_17:7"
+  },
+  "Object_17:2": {
+   "m": "VI",
+   "src": "mirrored",
+   "sheet": "twin Object_17:8"
+  },
+  "Object_17:3": {
+   "m": "Sa",
+   "src": "mirrored",
+   "sheet": "twin Object_17:5"
+  },
+  "Object_17:4": {
+   "m": "VM",
+   "src": "mirrored",
+   "sheet": "twin Object_17:6"
+  },
+  "Object_19:0": {
+   "m": "OH",
+   "src": "mirrored",
+   "sheet": "twin Object_19:16"
+  },
+  "Object_19:1": {
+   "m": "Sca",
+   "src": "mirrored",
+   "sheet": "twin Object_19:18"
+  },
+  "Object_19:2": {
+   "m": "LS",
+   "src": "mirrored",
+   "sheet": "twin Object_19:15"
+  },
+  "Object_19:3": {
+   "m": "Sca",
+   "src": "mirrored",
+   "sheet": "twin Object_19:17"
+  },
+  "Object_19:4": {
+   "m": "SCM",
+   "src": "mirrored",
+   "sheet": "twin Object_19:19"
+  },
+  "Object_19:5": {
+   "m": "SCM",
+   "src": "mirrored",
+   "sheet": "twin Object_19:14"
+  },
+  "Object_19:6": {
+   "m": "Dig",
+   "src": "mirrored",
+   "sheet": "twin Object_19:13"
+  },
+  "Object_19:7": {
+   "m": "SpC",
+   "src": "mirrored",
+   "sheet": "twin Object_19:12"
+  },
+  "Object_19:8": {
+   "m": "STh",
+   "src": "mirrored",
+   "sheet": "twin Object_19:10"
+  },
+  "Object_19:9": {
+   "m": "SH",
+   "src": "mirrored",
+   "sheet": "twin Object_19:11"
+  },
+  "Object_21:0": {
+   "m": "EI",
+   "src": "mirrored",
+   "sheet": "twin Object_21:12"
+  },
+  "Object_21:1": {
+   "m": "Hypo",
+   "src": "mirrored",
+   "sheet": "twin Object_21:13"
+  },
+  "Object_21:2": {
+   "m": "APL",
+   "src": "mirrored",
+   "sheet": "twin Object_21:8"
+  },
+  "Object_21:3": {
+   "m": "EPB",
+   "src": "mirrored",
+   "sheet": "twin Object_21:9"
+  },
+  "Object_21:4": {
+   "m": "EPL",
+   "src": "mirrored",
+   "sheet": "twin Object_21:7"
+  },
+  "Object_21:5": {
+   "m": "ADP",
+   "src": "mirrored",
+   "sheet": "twin Object_21:11"
+  },
+  "Object_21:6": {
+   "m": "Then",
+   "src": "mirrored",
+   "sheet": "twin Object_21:10"
+  },
+  "Object_23:0": {
+   "m": "PM",
+   "src": "mirrored",
+   "sheet": "twin Object_23:4"
+  },
+  "Object_23:1": {
+   "m": "EO",
+   "src": "mirrored",
+   "sheet": "twin Object_23:5"
+  },
+  "Object_23:2": {
+   "m": "RA",
+   "src": "mirrored",
+   "sheet": "twin Object_23:3"
+  },
+  "Object_25:0": {
+   "m": "EDL",
+   "src": "mirrored",
+   "sheet": "twin Object_25:13"
+  },
+  "Object_25:1": {
+   "m": "EDB",
+   "src": "mirrored",
+   "sheet": "twin Object_25:12"
+  },
+  "Object_25:2": {
+   "m": "ADMp",
+   "src": "mirrored",
+   "sheet": "twin Object_25:15"
+  },
+  "Object_25:3": {
+   "m": "FB",
+   "src": "mirrored",
+   "sheet": "twin Object_25:14"
+  },
+  "Object_25:4": {
+   "m": "FL",
+   "src": "mirrored",
+   "sheet": "twin Object_25:11"
+  },
+  "Object_25:5": {
+   "m": "TA",
+   "src": "mirrored",
+   "sheet": "twin Object_25:9"
+  },
+  "Object_25:6": {
+   "m": "EHL",
+   "src": "mirrored",
+   "sheet": "twin Object_25:10"
+  },
+  "Object_25:7": {
+   "m": "AH",
+   "src": "mirrored",
+   "sheet": "twin Object_25:8"
+  },
+  "Object_27:0": {
+   "m": "AM",
+   "src": "mirrored",
+   "sheet": "twin Object_27:4"
+  },
+  "Object_27:1": {
+   "m": "Pe",
+   "src": "mirrored",
+   "sheet": "twin Object_27:7"
+  },
+  "Object_27:2": {
+   "m": "AL",
+   "src": "mirrored",
+   "sheet": "twin Object_27:6"
+  },
+  "Object_27:3": {
+   "m": "Gr",
+   "src": "mirrored",
+   "sheet": "twin Object_27:5"
+  },
+  "Object_29:0": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:1": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:2": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:3": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:4": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:5": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:6": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:7": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:8": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:9": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:10": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:11": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:12": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:13": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:14": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:15": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:16": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:17": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:18": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:19": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:20": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:21": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:22": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:23": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:24": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:25": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:26": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:27": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:28": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:29": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:30": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:31": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:32": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:33": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:34": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:35": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:36": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:37": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:38": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:39": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:40": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:41": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:42": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:43": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:44": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:45": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:46": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:47": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:48": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:49": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:50": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:51": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:52": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:53": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:54": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:55": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:56": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:57": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:58": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:59": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:60": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:61": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:62": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:63": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:64": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:65": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:66": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:67": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:68": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:69": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:70": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:71": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:72": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:73": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:74": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:75": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:76": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:77": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:78": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:79": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:80": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:81": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:82": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:83": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:84": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:85": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:86": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_29:87": {
+   "m": "Bone",
+   "src": "curated",
+   "sheet": "subtool Object_29 = skeleton (all shells bone)"
+  },
+  "Object_31:0": {
+   "m": "ED",
+   "src": "mirrored",
+   "sheet": "twin Object_31:20"
+  },
+  "Object_31:1": {
+   "m": "EDM",
+   "src": "mirrored",
+   "sheet": "twin Object_31:21"
+  },
+  "Object_31:2": {
+   "m": "ECU",
+   "src": "mirrored",
+   "sheet": "twin Object_31:19"
+  },
+  "Object_31:3": {
+   "m": "ECRB",
+   "src": "mirrored",
+   "sheet": "twin Object_31:18"
+  },
+  "Object_31:4": {
+   "m": "ECRL",
+   "src": "mirrored",
+   "sheet": "twin Object_31:17"
+  },
+  "Object_31:5": {
+   "m": "BR",
+   "src": "mirrored",
+   "sheet": "twin Object_31:15"
+  },
+  "Object_31:6": {
+   "m": "FCU",
+   "src": "mirrored",
+   "sheet": "twin Object_31:11"
+  },
+  "Object_31:7": {
+   "m": "FDS",
+   "src": "mirrored",
+   "sheet": "twin Object_31:12"
+  },
+  "Object_31:8": {
+   "m": "PT",
+   "src": "mirrored",
+   "sheet": "twin Object_31:14"
+  },
+  "Object_31:9": {
+   "m": "FCR",
+   "src": "mirrored",
+   "sheet": "twin Object_31:13"
+  },
+  "Object_31:10": {
+   "m": "An",
+   "src": "mirrored",
+   "sheet": "twin Object_31:16"
+  },
+  "Object_33:0": {
+   "m": "TB",
+   "src": "mirrored",
+   "sheet": "twin Object_33:4"
+  },
+  "Object_33:1": {
+   "m": "Br",
+   "src": "mirrored",
+   "sheet": "twin Object_33:5"
+  },
+  "Object_33:2": {
+   "m": "BB",
+   "src": "mirrored",
+   "sheet": "twin Object_33:3"
+  }
+ },
+ "splits": {},
+ "coverage": {
+  "unit": "welded sculpt shells (loose pieces); the source's 3725 'loose pieces' are the unwelded (seam-split) fragments of these 283 shells",
+  "non_bone_shells": 195,
+  "bone_shells_Object_29": 88,
+  "non_bone_area_cm2": 49065.9,
+  "pct_area_curated": 52.95,
+  "pct_area_mirrored_from_curated_twin": 47.05,
+  "pct_area_inherited": 0.0,
+  "shell_counts": {
+   "curated": 102,
+   "mirrored": 93,
+   "inherited": 0
+  },
+  "area_threshold_note": "every non-bone shell is >= 6.7 cm2, so all are above the curation threshold; none needed inheritance",
+  "uncertain": {
+   "Object_31:12": "FDS vs PL",
+   "Object_21:12": "EI vs ECRL tendon",
+   "Object_21:7/8/9": "EPL/APL/EPB order by position"
+  },
+  "method": "contact sheets build/sheets/muscle_00..12 + mt_* (front/back/side/oblique, x-ray for hidden shells), looked at and labelled by hand; R twins mirrored"
+ }
+}

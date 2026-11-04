@@ -8,6 +8,7 @@ import {
   isPlausibleWeight,
   latestWaist,
   outlierRef,
+  type TrendPoint,
   trendRate,
   type WaistLog,
   type WeighIn,
@@ -15,6 +16,9 @@ import {
   waistToConfirm,
   weightTrend,
 } from "../src/index.ts";
+
+/** The rate read on the day of the last trend point, as the app reads it right after a weigh-in. */
+const rateNow = (t: TrendPoint[]) => trendRate(t, t.at(-1)?.day ?? "");
 
 const w = (day: string, kg: number, status: WeighInStatus = "ok"): WeighIn => ({ day, kg, status });
 const E1 = [
@@ -68,12 +72,12 @@ describe("weight trend", () => {
     const ramp = Array.from({ length: 45 }, (_, i) =>
       w(addDays("2026-11-02", i), Math.round((80 - 0.05 * i) * 100) / 100),
     );
-    const at = (day: string) => trendRate(weightTrend(ramp.filter((x) => x.day <= day)))!.kgPerWeek;
+    const at = (day: string) => rateNow(weightTrend(ramp.filter((x) => x.day <= day)))!.kgPerWeek;
     expect(at("2026-11-18")).toBeCloseTo(-0.196, 3);
     expect(at("2026-11-25")).toBeCloseTo(-0.276, 3);
     expect(at("2026-12-02")).toBeCloseTo(-0.315, 3);
     expect(at("2026-12-16")).toBeCloseTo(-0.342, 3);
-    expect(trendRate(weightTrend(ramp.slice(0, 16)))).toBeNull(); // D - 14 is before the first trend day
+    expect(rateNow(weightTrend(ramp.slice(0, 16)))).toBeNull(); // D - 14 is before the first trend day
   });
 
   it("handles 0, 1 and 2 weigh-ins without a trend", () => {
@@ -125,9 +129,9 @@ describe("a confirmed weigh-in restarts the average", () => {
     const after = (n: number) =>
       Array.from({ length: n }, (_, i) => w(addDays("2026-10-28", i), 56 - 0.01 * (i + 1)));
     const jumped = [...daily, JUMP];
-    expect(trendRate(weightTrend([...jumped, ...after(9)]))).toBeNull(); // 11-05: 10-22 is before the jump
-    expect(trendRate(weightTrend([...jumped, ...after(13)]))).toBeNull(); // 11-09: day 13 of the stretch
-    const rate = trendRate(weightTrend([...jumped, ...after(14)])); // 11-10: day 14
+    expect(rateNow(weightTrend([...jumped, ...after(9)]))).toBeNull(); // 11-05: 10-22 is before the jump
+    expect(rateNow(weightTrend([...jumped, ...after(13)]))).toBeNull(); // 11-09: day 13 of the stretch
+    const rate = rateNow(weightTrend([...jumped, ...after(14)])); // 11-10: day 14
     expect(rate).not.toBeNull();
     expect(Math.abs(rate!.kgPerWeek)).toBeLessThan(0.1);
   });
@@ -212,7 +216,7 @@ describe("a gap of more than a week between weigh-ins", () => {
     expect(t.some((p) => p.day > "2026-10-20" && p.day < "2026-11-21")).toBe(false);
     expect(t.at(-2)?.day).toBe("2026-10-20");
     expect(t.at(-1)).toEqual({ day: "2026-11-21", kg: expect.closeTo(80.8478, 4), gap: true });
-    expect(trendRate(t)).toBeNull();
+    expect(rateNow(t)).toBeNull();
   });
 
   it("keeps the numbers the weigh-in check and the targets read", () => {
@@ -225,8 +229,8 @@ describe("a gap of more than a week between weigh-ins", () => {
 
   it("gives a rate again 14 days after it, and fills a gap of exactly 7 days", () => {
     const after = Array.from({ length: 14 }, (_, i) => w(addDays("2026-11-22", i), 81.5));
-    expect(trendRate(weightTrend([...all, ...after.slice(0, -1)]))).toBeNull();
-    expect(trendRate(weightTrend([...all, ...after]))).not.toBeNull();
+    expect(rateNow(weightTrend([...all, ...after.slice(0, -1)]))).toBeNull();
+    expect(rateNow(weightTrend([...all, ...after]))).not.toBeNull();
     const week = weightTrend([...before, w("2026-10-27", 79)]);
     expect(week.slice(-7).map((p) => p.day)).toEqual(
       Array.from({ length: 7 }, (_, i) => addDays("2026-10-21", i)),
@@ -238,7 +242,20 @@ describe("a gap of more than a week between weigh-ins", () => {
     const daily = (from: string, n: number) =>
       Array.from({ length: n }, (_, i) => w(addDays(from, i), 79));
     // 10-28 after 10-20: on 11-03, 14 days back is 10-20, the last day before the gap.
-    expect(trendRate(weightTrend([...before, ...daily("2026-10-28", 7)]))).toBeNull();
-    expect(trendRate(weightTrend([...before, ...daily("2026-10-28", 15)]))).not.toBeNull();
+    expect(rateNow(weightTrend([...before, ...daily("2026-10-28", 7)]))).toBeNull();
+    expect(rateNow(weightTrend([...before, ...daily("2026-10-28", 15)]))).not.toBeNull();
+  });
+});
+
+describe("stale rate", () => {
+  it("gives no rate once the weigh-ins stopped more than 7 days before today", () => {
+    // Daily from 09-28 to 10-25, 0.1 kg a day down, then nothing.
+    const t = weightTrend(
+      Array.from({ length: 28 }, (_, i) => w(addDays("2026-09-28", i), 75 - 0.1 * i)),
+    );
+    expect(trendRate(t, "2026-10-25")).not.toBeNull();
+    expect(trendRate(t, "2026-11-01")).not.toBeNull(); // 7 days: still the gap rule's "no gap"
+    for (const today of ["2026-11-02", "2026-11-09", "2026-11-16"])
+      expect(trendRate(t, today)).toBeNull();
   });
 });

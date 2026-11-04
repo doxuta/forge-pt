@@ -304,7 +304,8 @@ describe("the planned sessions enforce the focus", () => {
     const upper = await doNext(env, new Date("2026-11-04T04:00:00Z"));
     expect(upper.slotKey).toBe("upper");
     expect(upper.plan.exercises.some((e) => e.itemKey.includes(":focus:"))).toBe(false);
-    await doNext(env, new Date("2026-11-04T06:00:00Z"));
+    clock.now = new Date("2026-11-04T05:30:00Z");
+    await doNext(env, new Date("2026-11-04T05:00:00Z"));
     clock.now = new Date("2026-11-05T03:00:00Z");
     const next = (await (await u.get("/api/sessions/next")).json()) as {
       slotKey: string;

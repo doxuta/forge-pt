@@ -212,6 +212,17 @@ describe("searchFoods", () => {
 });
 
 describe("guessFoods", () => {
+  it("keeps the amount said when a dish is over the cap, typed or weighed", () => {
+    expect(guessFoods("40 tô phở bò")).toEqual([
+      { foodId: "pho-bo", size: "M", quantity: 10, asked: 40 },
+    ]);
+    expect(guessFoods("10 tô phở bò")).toEqual([{ foodId: "pho-bo", size: "M", quantity: 10 }]);
+    const pho = foodById("pho-bo")!;
+    expect(guessFoods(`${pho.grams * 12} g phở bò`)).toEqual([
+      { foodId: "pho-bo", size: "M", quantity: 10, asked: 12 },
+    ]);
+  });
+
   it("splits on với and kèm, and skips a part the store does not have", () => {
     expect(guessFoods("phở bò với 1 đĩa cơm cháy chà bông").map((p) => p.foodId)).toEqual([
       "pho-bo",
@@ -270,10 +281,65 @@ describe("guessFoods", () => {
     ]);
   });
 
+  it("reads amounts and dish names as people type them when AI is resting", () => {
+    const ids = (text: string) => guessFoods(text).map((p) => `${p.foodId}×${p.quantity}`);
+    for (const [text, want] of [
+      // A thousands dot: 1 kg of rice, not 1 g.
+      ["1.000 g cơm", ["com-trang×6.5"]],
+      ["1.200 ml nước mía", ["nuoc-mia×3"]],
+      // Spelled counts, rưỡi, and counts after the dish.
+      ["ba quả trứng", ["trung-chien×3"]],
+      ["hai tô phở", ["pho-bo×2"]],
+      ["một tô rưỡi phở", ["pho-bo×1.5"]],
+      ["phở bò 2 tô", ["pho-bo×2"]],
+      ["phở bò x2", ["pho-bo×2"]],
+      ["bún bò huế x2", ["bun-bo-hue×2"]],
+      // "8g" is 8 giờ, so the 2 still leads.
+      ["8g sáng ăn 2 trứng", ["trung-chien×2"]],
+      // A unit alone names no dish.
+      ["2 tô", []],
+      // Toneless filler that is the dish: giò, đa; a unit word that is the dish: quả bơ, gỏi.
+      ["bánh giò và trà đá", ["banh-gio×1", "tra-da×1"]],
+      ["sáng ăn bánh giò", ["banh-gio×1"]],
+      ["bánh đa cua, trà đá", ["banh-da-cua×1", "tra-da×1"]],
+      ["1 quả bơ", ["qua-bo×1"]],
+      ["1 trái bơ", ["qua-bo×1"]],
+      ["2 gỏi cuốn", ["goi-cuon×2"]],
+      ["1 gỏi cá", ["goi-ca-nam-o×1"]],
+      // Still filler when it is filler, and a word put back must be a whole word of the dish: "da"
+      // never finds đậu, "to" never tôm, "qua" never quay.
+      ["hôm qua ăn phở bò", ["pho-bo×1"]],
+      ["đã ăn phở bò", ["pho-bo×1"]],
+      ["lúc 7 giờ ăn bánh giò", ["banh-gio×1"]],
+      ["hôm qua ăn bún chả giò", ["bun-cha-gio×1"]],
+      ["hôm qua ăn chả giò", ["cha-gio×1"]],
+      ["1 tô bún mắm", ["bun-mam×1"]],
+      ["1 quả chả giò", ["cha-gio×1"]],
+      ["tối qua đã ăn 2 lon bia 330ml", ["bia-lon×2"]],
+    ] as const)
+      expect(ids(text), text).toEqual(want);
+    expect(searchFoods("1 quả bơ").foods[0]?.id).toBe("qua-bo");
+    expect(searchFoods("2 gỏi cuốn").foods[0]?.id).toBe("goi-cuon");
+  });
+
   it("skips parts it cannot match", () => {
     expect(guessFoods("món lạ quá, phở gà")).toEqual([
       { foodId: "pho-ga", size: "M", quantity: 1 },
     ]);
     expect(guessFoods("không biết")).toEqual([]);
+  });
+});
+
+describe("dish words read as counts", () => {
+  it("takes no amount or another dish from them, in the search box and without AI", () => {
+    expect(guessFoods("bia 333 lon")).toEqual([
+      expect.objectContaining({ foodId: "bia-lon", quantity: 1 }),
+    ]);
+    expect(searchFoods("bia 333 lon")).toMatchObject({ quantity: 1 });
+    expect(searchFoods("bia 333 lon").foods[0]?.id).toBe("bia-lon");
+    for (const text of ["nấm cuộn thịt", "nấm xiên nướng", "nấm hộp", "muối chai"]) {
+      expect(guessFoods(text), text).toEqual([]);
+      expect(searchFoods(text).foods, text).toEqual([]);
+    }
   });
 });

@@ -37,14 +37,14 @@ export const FROM_SHEETS_TOPICS: TopicCard[] = [
     topicId: "edu.weigh.day_flag",
     titleVi: "Ngày ốm, ngày đi xa",
     bodyVi:
-      "Đánh dấu ngày ốm hay đi xa để Forge không hiểu sai số liệu của ngày đó. " +
+      "Đánh dấu ngày ốm, đi xa hay nghỉ vì việc khác để Forge không hiểu sai số liệu của ngày đó. " +
       "Những ngày này cân thường lệch vì nước trong người và ăn uống khác ngày thường. " +
       "Vì vậy Forge không dùng số cân của ngày được đánh dấu để chỉnh chỉ tiêu calo, và không tính ngày đó là bỏ buổi tập. " +
       "Nếu bạn đánh dấu ốm, buổi tập đầu tiên sau đó sẽ nhẹ hơn một chút: mức tạ khoảng 90% và mỗi hiệp dừng sớm hơn 1 lần, chỉ trong 1 buổi. " +
       "Bạn có thể đánh dấu hôm nay hoặc một trong 6 ngày trước, và bỏ đánh dấu lúc nào cũng được.",
     titleEn: "Sick days and days away",
     bodyEn:
-      "Mark a day when you're sick or away so Forge doesn't misread that day's numbers. " +
+      "Mark a day when you're sick, away or off for another reason so Forge doesn't misread that day's numbers. " +
       "On these days your weight often swings because of water and eating differently than usual. " +
       "So Forge leaves that day's weigh-in out when adjusting your calorie target, and doesn't count the day as a missed workout. " +
       "If you mark a sick day, your first workout afterwards is a little lighter: about 90% of the load and each set stopped 1 rep earlier, for 1 session only. " +

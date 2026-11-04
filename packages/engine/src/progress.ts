@@ -1,24 +1,45 @@
 import type { CheckinStatus } from "./checkin.ts";
 import { ENERGY, PROJECTION } from "./constants.ts";
-import type { Exercise, Goal, Level, Muscle, Reason, SetLog } from "./domain.ts";
+import type { Exercise, Goal, Level, Muscle, Reason, RuleId, SetLog } from "./domain.ts";
+import { sessionE1rm } from "./e1rm.ts";
 import type { BmiBand } from "./energy.ts";
-import { bestOf } from "./records.ts";
+import { weekMark, weekSessionTarget } from "./streak.ts";
+import { addDays, localDate } from "./time.ts";
 import type { BodyVerdict } from "./verdict.ts";
 import type { TrendPoint, WaistLog, WeighIn } from "./weight.ts";
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
-/** One e1RM point per session: the best working set of `ex` (null RIR counts as 0), rounded to 0.1 kg. */
+/**
+ * Plan reasons that make an exercise light on purpose (a return after a break or a sick day, a
+ * "Tập nhẹ hơn" day, a pain hold or cut): its e1RM says what was asked, not what the lifter can do.
+ */
+export const EASED_RULES: ReadonlySet<RuleId> = new Set<RuleId>([
+  "break.return",
+  "illness.return",
+  "readiness.easy",
+  "pain.light",
+  "pain.chronic",
+]);
+
+/**
+ * One e1RM point per session of `ex`, rounded to 0.1 kg: sessionE1rm, the number the stall window
+ * reads, so Tiến độ and Tuần never disagree on a lift by computing it differently. A missing RIR
+ * reads as 0, as in progression. Records keep the best set (bestOf).
+ */
 export function e1rmPoints(
   ex: Exercise,
-  sessions: Array<{ day: string; sets: SetLog[] }>,
-): Array<{ day: string; e1rm: number }> {
-  return sessions.flatMap(({ day, sets }) => {
-    const best = bestOf(
-      ex,
-      sets.filter((s) => s.exerciseId === ex.id),
+  sessions: Array<{ day: string; sets: SetLog[]; eased?: ReadonlySet<string> }>,
+): Array<{ day: string; e1rm: number; eased?: true }> {
+  if (!ex.e1rmEligible) return [];
+  return sessions.flatMap(({ day, sets, eased }) => {
+    const e1rm = sessionE1rm(
+      sets
+        .filter((s) => s.exerciseId === ex.id && s.reps >= 1)
+        .map((s) => (s.rir === null ? { ...s, rir: 0 } : s)),
     );
-    return best?.kind === "e1rm" ? [{ day, e1rm: round1(best.value) }] : [];
+    if (e1rm === null) return [];
+    return [{ day, e1rm: round1(e1rm), ...(eased?.has(ex.id) && { eased: true as const }) }];
   });
 }
 
@@ -51,7 +72,10 @@ export function projectionBand(x: {
 export interface ProgressLift {
   exerciseId: string;
   nameVi: string;
-  points: Array<{ day: string; e1rm: number }>;
+  /** eased: a session that lightened this lift on purpose (EASED_RULES); the verdict skips it. */
+  points: Array<{ day: string; e1rm: number; eased?: true }>;
+  /** Tuần calls it stalled right now (reduce or swap); the verdict does not count it as stronger. */
+  stalled?: true;
   next: { loadKg: number | null; reps: [number, number]; reasons: Reason[] } | null;
   reason: Reason;
 }
@@ -77,9 +101,10 @@ export interface ProgressView {
   projection: Array<{ weeks: number; low: number; mid: number; high: number }> | null;
   /**
    * Why there is no projection when it is not only the weigh-ins: the target is held by the health
-   * questions ("screening") or waits for the user to review eating and weighing ("recheck").
+   * questions ("screening"), waits for the user to review eating and weighing ("recheck"), or
+   * leaves out the weeks the user said they ate off target ("intake").
    */
-  projectionHeld: "screening" | "recheck" | null;
+  projectionHeld: "screening" | "recheck" | "intake" | null;
   body: {
     bmi: number;
     bmiBand: BmiBand;
@@ -141,10 +166,30 @@ export interface SleepLog {
   minutes: number;
 }
 
+const VN_CLOCK = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const SLEEP_CLOCK_SLACK_MIN = 60;
+
 /** Minutes from bed to wake, across midnight when wake is earlier on the clock. */
 export function sleepMinutes(bedTime: string, wakeTime: string): number {
   const at = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   return (at(wakeTime) - at(bedTime) + 1440) % 1440;
+}
+
+/**
+ * The morning a sleep belongs to, logged at `at`: today, unless its wake time is over an hour away
+ * (nearer than that is a rounded time, or a phone clock). That cannot be this morning's, so it is
+ * the night before, as one logged just after midnight.
+ */
+export function sleepDay(wakeTime: string, at: Date): string {
+  const today = localDate(at);
+  const [h = 0, m = 0] = VN_CLOCK.format(at).split(":").map(Number);
+  const wake = Number(wakeTime.slice(0, 2)) * 60 + Number(wakeTime.slice(3, 5));
+  return wake > h * 60 + m + SLEEP_CLOCK_SLACK_MIN ? addDays(today, -1) : today;
 }
 
 export type IntakeMark = "less" | "about" | "more";
@@ -182,35 +227,60 @@ export const stepsKcal = (steps: number, weightKg: number) =>
   Math.round(((steps / 1000) * STEP_KCAL_PER_KG_PER_1000 * weightKg) / 10) * 10;
 
 export interface WeekCheck {
-  /** Days marked ill or away in the 7: sessions are not judged short when there are any. */
+  /** Days marked ill or away in the 7: each takes its share off the sessions asked. */
   flaggedDays: number;
   /** Daily steps as last logged in the 7 days, and in the 7 before; diffKcal: now − before. */
   steps: { avg: number | null; prevAvg: number | null; diffKcal: number | null };
   foodDaysLogged: number;
   kcal: { mark: CheckMark; avg: number | null; target: number | null };
-  protein: { mark: CheckMark; avg: number | null; target: number | null };
-  sessions: { mark: CheckMark; done: number; planned: number };
+  /** ceiling: the target is a health limit not to pass (kidney disease), never one to reach. */
+  protein: { mark: CheckMark; avg: number | null; target: number | null; ceiling?: true };
+  /**
+   * planned: the plan's sessions in the 7 days. daysInPlan: only in the plan's first week, the
+   * days of the 7 since it started; planned is then the paced share (expectedOn), not the week's.
+   * newProgram: no program yet, so the days ask for nothing.
+   */
+  sessions: {
+    mark: CheckMark;
+    done: number;
+    planned: number;
+    daysInPlan?: number;
+    newProgram?: true;
+  };
   sleep: { mark: CheckMark; nights: number; avgMinutes: number | null };
   /** This week's calorie check-in, as Tuần shows it: whether next Monday can adjust the target. */
   checkinStatus?: CheckinStatus;
+  /** This Monday's target change, while it stands (not undone): what Tuần names "trước". */
+  targetChange?: { fromKcal: number; toKcal: number };
 }
 
 /**
  * The 7 days before today, item by item: eating (from INTAKE_MIN_DAYS logged days), protein,
- * training days against the forgiving weekly target max(1, d − 1) (as weekStreak), sleep (from
- * SLEEP_MIN_NIGHTS nights). `days` and `nights` hold only those 7 days.
+ * done sessions against the forgiving weekly target (weekSessionTarget and weekMark, as weekStreak:
+ * a week the streak calls met never reads short here), sleep (from SLEEP_MIN_NIGHTS nights). Marked
+ * days (`flaggedDays`) and days before the first program (`beforeProgram`, marked ones aside) lower
+ * the target. `days` and `nights` hold only those 7 days.
+ * `daysInPlan`: days of the 7 since the user's first program started (its first day counts, as in
+ * expectedOn). A younger plan needs the even pace of its own days, floor(d × n / 7), its marked days
+ * earning none, as expectedOn does; none due yet, or a share of the week that still asks nothing
+ * (the first day and the days before it count as off, as in habit.ts), is "unknown", not short.
  */
 export function weekCheck(x: {
   days: readonly FoodDay[];
   nights: readonly SleepLog[];
   sessionsDone: number;
   daysPerWeek: number;
+  daysInPlan?: number;
   flaggedDays?: number;
+  beforeProgram?: number;
+  proteinCeiling?: boolean;
   steps?: { avg: number | null; prevAvg: number | null };
   weightKg?: number;
   checkinStatus?: CheckinStatus;
+  targetChange?: { fromKcal: number; toKcal: number };
 }): WeekCheck {
   const flaggedDays = x.flaggedDays ?? 0;
+  const beforeProgram = x.beforeProgram ?? 0;
   const avg = x.steps?.avg ?? null;
   const prevAvg = x.steps?.prevAvg ?? null;
   const diffKcal =
@@ -230,7 +300,17 @@ export function weekCheck(x: {
       : ({ less: "low", about: "ok", more: "high" } as const)[intakeMark(kcal, kcalTarget)];
   const sleepAvg =
     x.nights.length >= SLEEP_MIN_NIGHTS ? mean(x.nights.map((n) => n.minutes)) : null;
-  const sessionsOk = x.sessionsDone >= Math.max(1, x.daysPerWeek - 1);
+  const inPlan = Math.min(7, Math.max(0, x.daysInPlan ?? 7));
+  const young = inPlan < 7;
+  const share = weekSessionTarget(
+    x.daysPerWeek,
+    flaggedDays + (young ? 7 - Math.max(0, inPlan - 1) : beforeProgram),
+  );
+  const paced = Math.min(
+    weekSessionTarget(x.daysPerWeek, flaggedDays),
+    Math.floor((x.daysPerWeek * Math.max(0, inPlan - flaggedDays)) / 7),
+  );
+  const fullMark = weekMark(x.sessionsDone, share);
   return {
     flaggedDays,
     steps: { avg, prevAvg, diffKcal },
@@ -240,16 +320,33 @@ export function weekCheck(x: {
       mark:
         protein === null || proteinTarget === null
           ? "unknown"
-          : protein < proteinTarget * PROTEIN_OK
-            ? "low"
-            : "ok",
+          : x.proteinCeiling
+            ? protein > proteinTarget
+              ? "high"
+              : "ok"
+            : protein < proteinTarget * PROTEIN_OK
+              ? "low"
+              : "ok",
       avg: protein,
       target: proteinTarget,
+      ...(x.proteinCeiling && { ceiling: true as const }),
     },
     sessions: {
-      mark: sessionsOk ? "ok" : flaggedDays > 0 ? "unknown" : "low",
+      mark: young
+        ? paced <= 0 || (x.sessionsDone < paced && share <= 0)
+          ? "unknown"
+          : x.sessionsDone >= paced
+            ? "ok"
+            : "low"
+        : fullMark === "met"
+          ? "ok"
+          : fullMark === "off"
+            ? "unknown"
+            : "low",
       done: x.sessionsDone,
-      planned: x.daysPerWeek,
+      planned: young ? Math.max(0, paced) : x.daysPerWeek,
+      ...(young && { daysInPlan: inPlan }),
+      ...(x.daysInPlan === undefined && beforeProgram > 0 && { newProgram: true as const }),
     },
     sleep: {
       mark: sleepAvg === null ? "unknown" : sleepAvg >= SLEEP_OK_MINUTES ? "ok" : "low",
@@ -257,5 +354,6 @@ export function weekCheck(x: {
       avgMinutes: sleepAvg,
     },
     ...(x.checkinStatus && { checkinStatus: x.checkinStatus }),
+    ...(x.targetChange && { targetChange: x.targetChange }),
   };
 }

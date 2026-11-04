@@ -93,6 +93,12 @@ export const WEIGHT = {
   outlierShare: 0.03,
   rateDays: 14,
 } as const;
+/**
+ * When a cleared non-exerciser's moderate limit ends: ACSM says "progress as tolerated"; the marks
+ * read "tolerated" off the log [owner 2026-11-04].
+ */
+export const MODERATE_LIFT = { weeks: 12, regularWeeks: 8, sessionsPerWeek: 2, painFreeDays: 14 };
+
 export const CHECKIN = {
   gain: 0.4,
   stepKcal: 150,
@@ -103,13 +109,18 @@ export const CHECKIN = {
   minPoints: 8,
   gapDays: 7,
   transitionDays: 7,
+  settleDays: 3, // after an off-target week, its water, salt and glycogen drain in ~2–4 days [Claude]; any 1–7 lands the check-in on the same Monday, 3 keeps 18 days of window
   largeChangeKcal: 300,
   maintenanceBand: 0.15, // learned maintenance stays within ±15 % of the formula estimate [Claude]; above it only in a week answered "Gần đúng" (ruling P4)
   gainStallShare: 0.5, // gain goal: a trend at or under this share of the planned gain reads as flat, the line of bodyVerdict's not_gaining [Claude]; no cut then [Chủ dự án 2026-11-04]
 } as const;
+/**
+ * The waist taken: 40–200 cm, the size of the chest and hip ranges [Claude]. The table's CHECK
+ * (10–300) is only the integrity bound behind it.
+ */
 export const WAIST = {
-  minCm: 10,
-  maxCm: 300,
+  minCm: 40,
+  maxCm: 200,
   confirmCm: 3,
   confirmDays: 35,
   remindDays: 14,

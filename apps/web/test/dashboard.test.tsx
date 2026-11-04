@@ -6,7 +6,7 @@ import {
   type TodayTargets,
 } from "@forge/engine";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { setLangForTest } from "../src/lib/i18n.ts";
@@ -308,6 +308,27 @@ it("shows the number last typed with one footnote, and the whole tile opens the 
   }
 });
 
+it("counts the weigh-ins still needed for an average: the 3rd counted one starts it", async () => {
+  const day = (d: number) => ({ day: `2026-10-${d}`, kg: 60.4, status: "ok" as const });
+  const cases: [TodayTargets["recentWeighIns"], string][] = [
+    [[], "Cân thêm 3 lần để có số trung bình"],
+    [[day(29)], "Cân thêm 2 lần để có số trung bình"],
+    [[day(28), day(29)], "Cân thêm 1 lần để có số trung bình"],
+  ];
+  for (const [recentWeighIns, note] of cases) {
+    const last = recentWeighIns.at(-1) ?? null;
+    const { unmount } = await openWithTargets({
+      ...TARGETS,
+      weighIn: last,
+      lastWeighIn: last,
+      recentWeighIns,
+      trendKg: null,
+    });
+    expect((await weightCard()).textContent).toContain(note);
+    unmount();
+  }
+});
+
 it("shows an older weigh-in with its date, and one left out as waiting for a yes", async () => {
   const left = { day: "2026-10-27", kg: 56, status: "excluded" } as const;
   await openWithTargets({ ...TARGETS, weighIn: null, lastWeighIn: left, trendKg: 68.6 });
@@ -478,9 +499,9 @@ it("marks today ill from the + menu and says so under the targets", async () => 
   const sheet = await screen.findByRole("dialog", { name: "Ngày khác thường" });
   fireEvent.click(within(sheet).getByRole("button", { name: "Ốm" }));
   // One short line on the screen; what the flag changes is a library card behind a learn-more row.
-  expect(await screen.findByText("Hôm nay bạn đánh dấu ốm hoặc đi xa.")).toBeInTheDocument();
+  expect(await screen.findByText("Hôm nay bạn đánh dấu: Ốm.")).toBeInTheDocument();
   expect(screen.queryByText(/không dùng số cân hôm nay/)).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về ngày ốm, đi xa" }));
+  fireEvent.click(screen.getByRole("button", { name: "Tìm hiểu thêm về ngày khác thường" }));
   const why = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
   expect(within(why).getByText("Ngày ốm, ngày đi xa")).toBeInTheDocument();
   expect(why.textContent).toMatch(/không dùng số cân của ngày được đánh dấu/);
@@ -493,13 +514,11 @@ it("marks today ill from the + menu and says so under the targets", async () => 
 it("reads steps typed with a dot, a comma or a space", async () => {
   const { parseSteps } = await import("../src/components/StepsSheet.tsx");
   expect(["7.500", "7,500", "7 500", "7500"].map(parseSteps)).toEqual([7500, 7500, 7500, 7500]);
-  expect(["", "abc", "-5", "100.001", "7.5k"].map(parseSteps)).toEqual([
-    null,
-    null,
-    null,
-    null,
-    null,
-  ]);
+  expect(["100.000", "12,345", " 7.500 "].map(parseSteps)).toEqual([100000, 12345, 7500]);
+  for (const text of ["", "abc", "-5", "100.001", "7.5k"]) expect(parseSteps(text)).toBeNull();
+  // A separator only groups thousands: a decimal or a wrong group is never another whole number.
+  for (const text of ["7.5", "7,5", "8.000,5", "10.000.0", "1.0000", "1.00.000"])
+    expect(parseSteps(text)).toBeNull();
 });
 
 it("keeps the field focused when a sheet's ✓ is pressed, so one tap saves on iOS", async () => {
@@ -576,7 +595,21 @@ const habitOf = (expectedToday: boolean, trainedToday: boolean) => ({
 
 it("lists the day's few things at the top, ticked from what was logged", async () => {
   const today = localDate(new Date());
-  const first = openToday({ weighIn: { day: today, kg: 60.4, status: "ok" }, sleepMinutes: 330 });
+  const first = openToday(
+    { weighIn: { day: today, kg: 60.4, status: "ok" }, sleepMinutes: 330 },
+    [],
+    "/",
+    {
+      "/api/sessions/next": [
+        200,
+        {
+          slotKey: "upper_a",
+          plan: planOf(["barbell-bench-press"]),
+          readiness: { reason: "short_sleep", minutes: 330 },
+        },
+      ],
+    },
+  );
   const list = await screen.findByRole("region", { name: "Việc hôm nay" });
   // The habit state comes with the week's stats, after the targets.
   await within(list).findByText("Tập hôm nay");
@@ -592,7 +625,9 @@ it("lists the day's few things at the top, ticked from what was logged", async (
   expect(within(list).getByText("2/5 xong")).toBeInTheDocument();
   // The line over the list joins last night's short sleep to today's session.
   expect(
-    within(list).getByText("Đêm qua bạn ngủ 5 giờ 30. Buổi hôm nay có bản nhẹ hơn nếu thấy mệt."),
+    await within(list).findByText(
+      "Đêm qua bạn ngủ 5 giờ 30. Buổi hôm nay có bản nhẹ hơn nếu thấy mệt.",
+    ),
   ).toBeInTheDocument();
   first.unmount();
 
@@ -853,5 +888,82 @@ it("speaks English on Hôm nay when English is on", async () => {
     expect(details.textContent).not.toMatch(VI_MARK);
   } finally {
     setLangForTest("vi");
+  }
+});
+
+describe("Việc hôm nay on a marked day", () => {
+  const done = { weighIn: null, sleepMinutes: 450 };
+  /** Everything else ticked: protein and calories from a meal over the targets. */
+  const FULL = {
+    items: [{ ...MEAL, kcal: 9000, proteinG: 900 }],
+    totals: { kcal: 9000, proteinG: 900, fatG: 0, carbG: 0, approx: false },
+  };
+  const open = (over: Partial<TodayTargets>, stats: Record<string, unknown>, sessions: unknown[]) =>
+    openToday(over, [MEAL], "/", {
+      "/api/food/today": [200, { ...FULL, day: localDate(new Date()) }],
+      "/api/stats": [
+        200,
+        statsOf({
+          habit: { expectedToday: false, trainedToday: false, missState: "none", reasons: [] },
+          ...stats,
+        }),
+      ],
+      "/api/sessions/today": [200, sessions],
+    });
+
+  it("asks no weigh-in that nothing would use, and a day away can still be all done", async () => {
+    open({ ...done, dayFlag: "travel" }, {}, []);
+    const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+    expect(await within(list).findByText("3/3 xong")).toBeInTheDocument();
+    expect(within(list).getByText("hôm nay không cần")).toBeInTheDocument();
+    expect(within(list).queryByRole("button", { name: /Cân buổi sáng/ })).toBeNull();
+    expect(
+      within(list).getByText("Xong hết việc hôm nay. Ngủ đủ 7 tiếng để mai cơ thể hồi phục."),
+    ).toBeInTheDocument();
+  });
+
+  it("still ticks a weigh-in made anyway", async () => {
+    const today = localDate(new Date());
+    open({ ...done, dayFlag: "sick", weighIn: { day: today, kg: 60.4, status: "ok" } }, {}, []);
+    const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+    expect(await within(list).findByText("4/4 xong")).toBeInTheDocument();
+  });
+
+  it("keeps a session finished before the day was marked ill", async () => {
+    const at = new Date().toISOString();
+    open({ ...done, dayFlag: "sick" }, {}, [
+      { id: "s1", status: "done", startedAt: at, finishedAt: at, nameVi: "Thân trên A" },
+    ]);
+    const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+    expect(await within(list).findByText("đã xong")).toBeInTheDocument();
+    expect(within(list).queryByText("không cần tập")).toBeNull();
+    expect(within(list).getByText("4/4 xong")).toBeInTheDocument();
+    expect(
+      within(list).getByText("Đã tập xong. Giờ nghỉ cho khoẻ, ăn đủ và ngủ sớm."),
+    ).toBeInTheDocument();
+  });
+
+  it("names the kind marked, whichever it is, on Chỉ tiêu hôm nay", async () => {
+    open({ ...done, dayFlag: "other" }, {}, []);
+    expect(await screen.findByText("Hôm nay bạn đánh dấu: Nghỉ vì việc khác.")).toBeInTheDocument();
+  });
+});
+
+it("says when a wake time still to come goes under the night before", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-04T05:07:00+07:00"));
+  try {
+    openToday();
+    const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+    fireEvent.click(await within(list).findByRole("button", { name: /Ghi giấc ngủ đêm qua/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Ghi giấc ngủ" });
+    const wake = within(sheet).getByLabelText("Thức dậy");
+    const NOTE = "Giờ dậy chưa tới nên Forge sẽ ghi cho đêm trước.";
+    fireEvent.change(wake, { target: { value: "09:00" } });
+    expect(within(sheet).getByText(NOTE)).toBeInTheDocument();
+    fireEvent.change(wake, { target: { value: "05:00" } });
+    expect(within(sheet).queryByText(NOTE)).toBeNull();
+  } finally {
+    vi.useRealTimers();
   }
 });

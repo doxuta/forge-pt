@@ -174,3 +174,59 @@ it("never names opposite directions for the weekly change and the average", asyn
     observedKg: 0.13,
   });
 });
+
+it("keeps each past day's targets when today's weight slides under BMI 20 on a cut", async () => {
+  // 170 cm, 60,5 kg (BMI 20,9) cutting 1 %/week, losing 0,12 kg a day and eating exactly the
+  // target Hôm nay shows each day. BMI 20 at 170 cm is 57,8 kg: the average crosses it mid-November.
+  const start = "2026-10-12";
+  const env = await setupApp(at(start, "07:00"));
+  const u = await authed(env.app, env.db, env.clock);
+  const body = { ...USER_A, heightCm: 170, weightKg: 60.5, waistCm: 76, ratePctPerWeek: 1 };
+  expect((await u.put("/api/profile", body)).status).toBe(200);
+  const shown = new Map<string, number>();
+  let last: TodayTargets | null = null;
+  for (let i = 0; i < 35; i++) {
+    const day = addDays(start, i);
+    env.clock.now = at(day, "07:00");
+    await env.db.insert(weighIns).values({
+      userId: u.userId,
+      day,
+      kg: Math.round((60.5 - 0.12 * i) * 100) / 100,
+      status: "ok",
+    });
+    last = await targets(await u.get(TODAY));
+    shown.set(day, last.targetKcal);
+    await env.db.insert(foodLogItems).values({
+      id: crypto.randomUUID(),
+      userId: u.userId,
+      day,
+      loggedAt: at(day, "12:00"),
+      name: "Cơm nhà",
+      quantity: 1,
+      kcal: last.targetKcal,
+      proteinG: 120,
+      estimate: false,
+    });
+  }
+  // The case itself: the cut is now held at maintenance, above what earlier days showed.
+  expect(last?.warnings).toContain("lean_cut");
+  expect(last?.bmi).toBeLessThan(20);
+  const lower = [...shown.values()].filter((k) => k < (last?.targetKcal ?? 0));
+  expect(lower.length).toBeGreaterThan(0);
+
+  env.clock.now = at("2026-11-16", "07:00"); // Monday
+  const t = await targets(await u.get(TODAY));
+  const lastWeek = Array.from({ length: 7 }, (_, i) => shown.get(addDays("2026-11-09", i)) ?? 0);
+  expect(t.intake?.fromLogs?.avgTargetKcal).toBe(
+    Math.round(lastWeek.reduce((a, b) => a + b, 0) / 7),
+  );
+  const month = async (m: string) =>
+    ((await (await u.get(`/api/progress/food-month?month=${m}`)).json()) as { days: FoodDay[] })
+      .days;
+  for (const d of [...(await month("2026-10")), ...(await month("2026-11"))])
+    if (shown.has(d.day)) expect([d.day, d.targetKcal]).toEqual([d.day, shown.get(d.day)]);
+  const progress = (await (await u.get("/api/progress")).json()) as {
+    weekCheck: { kcal: { mark: string } };
+  };
+  expect(progress.weekCheck.kcal.mark).toBe("ok");
+});

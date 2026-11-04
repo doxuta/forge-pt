@@ -17,9 +17,6 @@ export default {
   "Đã ở mức tạ nhẹ nhất, bấm Đổi bài nhé.":
     "Already at the lightest weight. Try swapping the exercise.",
   "Kết thúc buổi tập": "End this workout",
-  "Lưu buổi tập hôm nay?": "Save today's workout?",
-  "Còn {n} hiệp chưa ghi số: {list}. Ghi đủ để Forge chọn tạ buổi sau cho đúng.":
-    "{n} set has no numbers yet: {list}. Log it so Forge picks the right weights next time.|{n} sets have no numbers yet: {list}. Log them so Forge picks the right weights next time.",
   "Kết thúc và lưu": "End and save",
   "Tập tiếp": "Keep going",
   "Xong hết các hiệp rồi.": "All sets done.",

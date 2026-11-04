@@ -1,11 +1,13 @@
 import { MUSCLE_VI } from "@forge/content";
 import {
+  daysBetween,
   INBODY,
   type InBodyAdvice,
   type InBodyAdviceLine,
   type InBodyDraft,
   type InBodyScan,
   type InBodySegment,
+  localDate,
 } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -17,8 +19,9 @@ import { failureText } from "../../lib/api.ts";
 import { shown, withoutNumbers } from "../../lib/hideNumbers.ts";
 import { inLang, lang, locale, t } from "../../lib/i18n.ts";
 import { formatSigned } from "../../lib/numbers.ts";
-import { Sparkline } from "../charts.tsx";
+import { dayShort } from "../../lib/today.ts";
 import { CheckIcon, ChevronRightIcon, EyeIcon, TargetIcon } from "../icons.tsx";
+import { dayTicks, LineChart } from "../LineChart.tsx";
 import { Section } from "../ui.tsx";
 
 /** A card of a section, as on Tiến độ: the card colour, 24px corners, 16px padding. */
@@ -279,18 +282,23 @@ const TRENDS = [
   { key: "smmKg", label: "Cơ xương", unit: "kg" },
   { key: "pbf", label: "Tỉ lệ mỡ", unit: "%" },
 ] as const;
-const DAY_MS = 86_400_000;
 
-/** Weight, skeletal muscle and percent fat across the scans (oldest first), one small line each. */
+/** Weight, skeletal muscle and percent fat across the scans (oldest first), one small chart each. */
 function Trends({ scans }: { scans: InBodyScan[] }) {
   const first = scans[0];
   const last = scans.at(-1);
   if (!first || !last) return null;
-  const start = Date.parse(first.measuredAt);
+  const days = scans.map((s) => localDate(new Date(s.measuredAt)));
+  const origin = days[0] ?? "";
+  const xTicks = dayTicks(days, origin, localDate(new Date()));
   return (
     <div className={`${CARD} mb-3 space-y-3`}>
       {TRENDS.map(({ key, label, unit }) => {
         const change = Math.round((last[key] - first[key]) * 10) / 10;
+        const points = scans.map((s, i) => ({
+          x: daysBetween(origin, days[i] ?? origin),
+          y: s[key],
+        }));
         return (
           <div key={key}>
             <p className="flex items-baseline justify-between gap-3 t-sub">
@@ -300,7 +308,8 @@ function Trends({ scans }: { scans: InBodyScan[] }) {
                 <span className="text-text-2">{` · ${formatSigned(change)} ${unit}`}</span>
               </span>
             </p>
-            <Sparkline
+            <LineChart
+              compact
               tone="weight"
               label={t("{name}: từ {from} tới {to} {unit}", {
                 name: t(label),
@@ -308,9 +317,13 @@ function Trends({ scans }: { scans: InBodyScan[] }) {
                 to: fine(last[key]),
                 unit,
               })}
-              points={scans.map((s) => ({
-                x: (Date.parse(s.measuredAt) - start) / DAY_MS,
-                y: s[key],
+              line={points}
+              dots={points.map((p) => ({ ...p, solid: true }))}
+              yAxis={{ minSpan: 2, format: fine }}
+              xTicks={xTicks}
+              readouts={points.map((p, i) => ({
+                ...p,
+                text: `${dayShort(days[i] ?? origin)} · ${fine(p.y)} ${unit}`,
               }))}
             />
           </div>

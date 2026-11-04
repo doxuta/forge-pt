@@ -1,4 +1,5 @@
 import { ENERGY, type Goal, gainRateCap, type Level } from "@forge/engine";
+import { useHiddenNumbers } from "../../lib/hideNumbers.ts";
 import { t } from "../../lib/i18n.ts";
 import { numberVi } from "../../lib/numbers.ts";
 import type { GoalValue } from "../../lib/onboarding.ts";
@@ -46,6 +47,7 @@ export function GoalStep({
   bmi?: number | null;
   level?: Level;
 }) {
+  const [hidden] = useHiddenNumbers();
   const heldAtMaintenance = value?.goal === "lose" && bmi !== null && bmi < ENERGY.lowBmi;
   const cap = value?.goal === "gain" && level ? gainRateCap(level) : Number.POSITIVE_INFINITY;
   return (
@@ -59,10 +61,14 @@ export function GoalStep({
       />
       {heldAtMaintenance ? (
         <p className="px-[calc(var(--margin)+16px)] pt-4 t-sub text-text-2">
-          {t(
-            "BMI của bạn là {bmi}, dưới 20, nên Forge không cắt calo. Muốn bớt mỡ mà vẫn lên cơ, chọn “Thể trạng đẹp”.",
-            { bmi: numberVi(Math.floor(bmi * 10) / 10) },
-          )}
+          {hidden
+            ? t(
+                "BMI của bạn dưới 20, nên Forge không cắt calo. Muốn bớt mỡ mà vẫn lên cơ, chọn “Thể trạng đẹp”.",
+              )
+            : t(
+                "BMI của bạn là {bmi}, dưới 20, nên Forge không cắt calo. Muốn bớt mỡ mà vẫn lên cơ, chọn “Thể trạng đẹp”.",
+                { bmi: numberVi(Math.floor(bmi * 10) / 10) },
+              )}
         </p>
       ) : (
         value &&

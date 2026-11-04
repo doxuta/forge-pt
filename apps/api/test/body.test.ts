@@ -127,7 +127,61 @@ describe("POST /api/measurements", () => {
   });
 });
 
+describe("DELETE /api/measurements/:day/:site", () => {
+  it("takes back a confirmed typo, so the next reading is not asked about against it", async () => {
+    const { app, db, u, clock, measure, body } = await member();
+    await measure([{ site: "arm", readings: [33] }]);
+    clock.now = new Date("2026-11-09T01:00:00Z");
+    await measure([{ site: "arm", readings: [70], confirm: true }]);
+    clock.now = new Date("2026-11-10T01:00:00Z");
+    expect((await u.del("/api/measurements/2026-11-09/arm", {})).status).toBe(204);
+    expect(await measure([{ site: "arm", readings: [33] }])).toEqual([
+      { site: "arm", saved: true, cm: 33 },
+    ]);
+    expect((await body()).series.arm.map((l) => l.cm)).toEqual([33, 33]);
+    // The waist goes from the waist log, and only the user's own row.
+    await measure([{ site: "waist", readings: [88] }]);
+    const other = await authed(app, db, clock, "Lan");
+    expect((await other.del("/api/measurements/2026-11-10/waist", {})).status).toBe(404);
+    expect((await u.del("/api/measurements/2026-11-10/waist", {})).status).toBe(204);
+    expect((await body()).series.waist).toEqual([]);
+    expect((await u.del("/api/measurements/2026-11-10/waist", {})).status).toBe(404);
+  });
+
+  it("refuses a day older than the 6 days before today, or not a day", async () => {
+    const { u, clock, measure } = await member();
+    await measure([{ site: "calf", readings: [37] }]);
+    clock.now = new Date("2026-11-09T01:00:00Z");
+    for (const path of ["2026-11-02/calf", "2026-11-10/calf", "2026-02-30/calf", "x/calf"]) {
+      const res = await u.del(`/api/measurements/${path}`, {});
+      expect(res.status, path).toBe(422);
+    }
+    expect((await u.del("/api/measurements/2026-11-03/belly", {})).status).toBe(404);
+  });
+});
+
 describe("GET /api/body", () => {
+  it("lets a 4-week change go stale once nothing was taped lately", async () => {
+    const { db, u, clock, body } = await member();
+    await db.insert(waistLogs).values([
+      { userId: u.userId, day: "2026-10-01", cm: 84 },
+      { userId: u.userId, day: "2026-10-29", cm: 80 },
+    ]);
+    clock.now = new Date("2026-11-04T01:00:00Z");
+    expect((await body()).readings.find((r) => r.site === "waist")).toMatchObject({
+      state: "down",
+      d4w: -4,
+    });
+    // Three weeks without a tape: the old 4 cm is no "4 weeks" change any more.
+    clock.now = new Date("2026-11-20T01:00:00Z");
+    expect((await body()).readings.find((r) => r.site === "waist")).toMatchObject({
+      state: "skipped",
+      d4w: null,
+    });
+    const progress = (await (await u.get("/api/progress")).json()) as ProgressView;
+    expect(progress.verdict.waistChange).toBeNull();
+  });
+
   it("is due with nothing measured, every site never measured", async () => {
     const { body } = await member();
     const view = await body();

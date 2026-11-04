@@ -16,9 +16,11 @@ import {
   accepted,
   addDays,
   ageFrom,
+  bmi,
   bodyChangeRecord,
   currentWeight,
   type EnergyContext,
+  effectiveRate,
   evaluateWeek,
   freshRestart,
   goalChangeRecord,
@@ -28,6 +30,7 @@ import {
   learnedMaintenance,
   localDate,
   localMidnight,
+  type NutritionLimits,
   needsGoalChange,
   nutritionLimits,
   sportKcalByDay,
@@ -93,9 +96,10 @@ const readRows = (db: DbOrTx, userId: string) =>
     .orderBy(asc(energyTargets.id));
 
 /**
- * The targets Hôm nay showed on `day`: the rows that had taken effect by then, read with today's
- * body but with that day's goal and rate, which the deficit cap and protein depend on (a goal
- * change never rewrites past days). Null before the first live row.
+ * The targets Hôm nay showed on `day`: the rows that had taken effect by then, read with that day's
+ * body (`ctx`, from readState's ctxOn) and that day's goal and rate, which the deficit cap and
+ * protein depend on: a goal change, or today's weight crossing BMI 20, never rewrites past days.
+ * Null before the first live row.
  */
 function viewOn(records: readonly TargetRecord[], ctx: EnergyContext, day: string) {
   const upTo = records.filter((r) => r.effectiveFrom <= day);
@@ -183,6 +187,21 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
     level: profile.level,
     limits: nutritionLimits(screening),
   };
+  // The body as of `day`: the average and waist from what was logged by then (today: ctxNow).
+  const ctxOn = (day: string): EnergyContext =>
+    day >= today
+      ? ctxNow
+      : {
+          ...ctxNow,
+          weightKg: currentWeight(
+            weighInList.filter((w) => w.day <= day),
+            profile.weightKg,
+          ),
+          waistCm: latestWaist(
+            waists.filter((w) => w.day <= day),
+            profile.waistCm,
+          ),
+        };
   // The weekly rule weighs the user as of the last weigh-in before this Monday.
   const weekCtx: EnergyContext = {
     ...ctxNow,
@@ -206,7 +225,7 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
   const records = rows.map(toRecord);
   const fromLogs = intakeFromLogs(
     Array.from({ length: 7 }, (_, i) => addDays(lastWeek, i)).flatMap((day) => {
-      const shown = viewOn(records, ctxNow, day);
+      const shown = viewOn(records, ctxOn(day), day);
       if (!shown) return [];
       const items = food.filter((f) => f.day === day);
       return [
@@ -235,6 +254,7 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
     m,
     weighIns: weighInList,
     ctxNow,
+    ctxOn,
     weekCtx,
     intake,
     answered,
@@ -248,14 +268,14 @@ type State = Awaited<ReturnType<typeof readState>>;
 
 /** One goal_change row per day: a second change that day (goal or body) rewrites it in place. */
 const upsertGoalChange = (db: DbOrTx, userId: string, rec: TargetRecord) => {
-  const { targetKcal, maintenanceKcal, status, goal, ratePctPerWeek, inputs } = rec;
+  const { targetKcal, maintenanceKcal, status, largeChangeDay, goal, ratePctPerWeek, inputs } = rec;
   return db
     .insert(energyTargets)
     .values(insertValues(userId, rec))
     .onConflictDoUpdate({
       target: [energyTargets.userId, energyTargets.effectiveFrom],
       targetWhere: sql`kind = 'goal_change'`,
-      set: { targetKcal, maintenanceKcal, status, goal, ratePctPerWeek, inputs },
+      set: { targetKcal, maintenanceKcal, status, largeChangeDay, goal, ratePctPerWeek, inputs },
     });
 };
 
@@ -293,13 +313,35 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
       .onConflictDoNothing();
     rows = await readRows(db, userId);
   }
+  // The check-in read last week's food logs as they were then. A day logged late, or a wrong line
+  // deleted, can since have turned the logs' "more" (the stand-in for an unanswered question) on or
+  // off: read the week again in place, as a typed answer does, so the target and the card always
+  // rest on the same logs. Without "more" an unanswered week is only held by it (intake_off), so
+  // the row's status says which it used. A typed answer, an undo or a screening pause stay as they
+  // are.
+  const tail = rows.at(-1);
+  const lastWeek = addDays(s.m, -7);
+  if (
+    tail?.kind === "weekly" &&
+    tail.weekStart === s.m &&
+    tail.undoneAt === null &&
+    tail.status !== "paused_screening" &&
+    s.answered[lastWeek] === undefined &&
+    (tail.status === "intake_off") !== (s.intake[lastWeek] === "more")
+  ) {
+    await db
+      .update(energyTargets)
+      .set(columns(weekly({ ...s, rows: rows.slice(0, -1) })))
+      .where(and(eq(energyTargets.id, tail.id), isNull(energyTargets.undoneAt)));
+    rows = await readRows(db, userId);
+  }
 
   const records = rows.map(toRecord);
   const view = targetsView({ records, ctx: s.ctxNow, today: s.today });
   const series = weightTrend(s.weighIns);
   const trend = series.at(-1);
   const trendKg = trend ? round1(trend.kg) : null;
-  const rate = trendRate(series);
+  const rate = trendRate(series, s.today);
   const rateKgPerWeek = rate ? round2(rate.kgPerWeek) : null;
   // The weekly change reads its direction from a straight line through the raw weigh-ins, the
   // average from the smoothed series; over the same weeks they can disagree. "Cách Forge tính"
@@ -355,6 +397,7 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
     recentWeighIns: accepted(s.weighIns).filter((w) => w.day >= monthAgo),
     trendKg,
     rateKgPerWeek,
+    bmi: bmi(s.ctxNow.weightKg, s.ctxNow.heightCm),
     intake: asked ? { week, answer: s.answered[week] ?? null, fromLogs: s.fromLogs } : null,
   };
 }
@@ -374,7 +417,7 @@ export async function targetsOn(
   const records = s.rows.map(toRecord);
   const out = new Map<string, { kcal: number; proteinG: number }>();
   for (const day of days) {
-    const v = viewOn(records, s.ctxNow, day);
+    const v = viewOn(records, s.ctxOn(day), day);
     if (!v) continue;
     out.set(day, {
       kcal: v.targetKcal + (s.sportByDay.get(day) ?? 0),
@@ -391,13 +434,42 @@ export async function targetsOn(
  * weigh-ins have taught Forge a maintenance, today's target restarts from the new body, as a goal
  * change does; a learned one is kept (the caps and the ±15 % band read the new body on every
  * request anyway, and the check-in window restarts at the jump). No rows yet: nothing to do, the
- * first request starts from the saved body.
+ * first request starts from the saved body. A Hồ sơ edit passes bodyEditRecord: a small one keeps
+ * the calibration so far.
  */
-export async function rebaseTargets(db: DbOrTx, userId: string, now: Date): Promise<void> {
+export async function rebaseTargets(
+  db: DbOrTx,
+  userId: string,
+  now: Date,
+  record = bodyChangeRecord,
+): Promise<void> {
   const s = await readState(db, userId, now);
   const records = s.rows.map(toRecord);
   if (records.length === 0 || learnedMaintenance(records)) return;
-  await upsertGoalChange(db, userId, bodyChangeRecord(records, s.ctxNow, s.today));
+  await upsertGoalChange(db, userId, record(records, s.ctxNow, s.today));
+}
+
+/**
+ * Called by POST /api/screening after a new answer. A limit that moves the target, or lifts the
+ * pregnancy freeze, starts it again from today as a goal change does; the rest (the protein cap)
+ * is read on every request. No rows yet (onboarding): the first request reads the new answers.
+ */
+export async function rescreenTargets(
+  db: DbOrTx,
+  userId: string,
+  now: Date,
+  before: NutritionLimits,
+  limits: NutritionLimits,
+): Promise<void> {
+  if ((await readRows(db, userId)).length === 0) return;
+  const s = await readState(db, userId, now);
+  const ctx = { ...s.ctxNow, limits };
+  if (
+    before.noCalorieDeficit === limits.noCalorieDeficit &&
+    effectiveRate({ ...ctx, limits: before }) === effectiveRate(ctx)
+  )
+    return;
+  await upsertGoalChange(db, userId, goalChangeRecord(s.rows.map(toRecord), ctx, s.today));
 }
 
 const nothingToUndo = () =>

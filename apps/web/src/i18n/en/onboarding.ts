@@ -32,6 +32,8 @@ export default {
   "Xem phiếu PAR-Q+ tiếng Việt": "View the PAR-Q+ form",
   "Bạn có bệnh đã được bác sĩ chẩn đoán, nên Forge chỉ cho tập mức vừa tới khi bác sĩ đồng ý. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy.":
     "Since a doctor has diagnosed you with a condition, Forge keeps you at moderate effort until your doctor clears you. Stop each set with at least 3 reps left, and skip jumping exercises.",
+  "Bác sĩ đã đồng ý, nhưng 3 tháng qua bạn chưa tập đều, nên Forge cho bạn tập ở mức vừa. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy. Giới hạn này tự hết khi ít nhất 8 trong 12 tuần gần nhất bạn tập từ 2 buổi trở lên và 14 ngày gần nhất không báo đau mới.":
+    "Your doctor cleared you, but you haven't trained regularly these past 3 months, so Forge keeps you at moderate effort. Stop each set with at least 3 reps left, and there are no jumping exercises. The limit ends by itself once at least 8 of the last 12 weeks have 2 or more workouts and you've reported no new pain for 14 days.",
 
   // Step 2: profile (the options and errors are shared with Cài đặt › Hồ sơ)
   "Hồ sơ": "Profile",
@@ -47,7 +49,8 @@ export default {
   "Đi lại nhẹ": "Lightly active",
   "Vận động vừa": "Moderately active",
   "Lao động nặng": "Heavy physical work",
-  "Nhập số từ 10 đến 300": "Enter a number from 10 to 300",
+  "Nhập số từ 40 đến 200": "Enter a number from 40 to 200",
+  "Nhập số từ 20 đến 70": "Enter a number from 20 to 70",
   "Nhập số từ 100 đến 250": "Enter a number from 100 to 250",
   "Nhập số kg từ 30 đến 250, ví dụ 62,5": "Enter a weight from 30 to 250 kg, e.g. 62.5",
 
@@ -91,8 +94,8 @@ export default {
   "Tập đều 1–3 năm": "1–3 years, consistently",
   "Tập trên 3 năm": "More than 3 years",
   "Mức tạ hiện tại (không bắt buộc)": "Current weights (optional)",
-  "Điền mức tạ và số lần gần đây bạn làm được. Bỏ trống thì Forge cho thử tạ ở buổi đầu.":
-    "Enter a weight and reps you've done lately. Leave it blank and Forge will test your weights in the first session.",
+  "Điền mức tạ và số lần gần đây bạn làm được mà vẫn còn dư khoảng 2 lần. Bỏ trống thì Forge cho thử tạ ở buổi đầu.":
+    "Enter a weight and reps you've done lately with about 2 reps still in the tank. Leave it blank and Forge will test your weights in the first session.",
   "Mức tạ (kg)": "Weight (kg)",
   "Số lần": "Reps",
   "Nhập số kg, ví dụ 62,5": "Enter kg, e.g. 62.5",

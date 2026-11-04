@@ -10,6 +10,7 @@ const DAY: DayState = {
   training: false,
   expected: true,
   sleepMinutes: 450,
+  easyOffered: false,
   proteinCeiling: false,
   foodLogged: true,
   proteinLeft: 88,
@@ -22,6 +23,10 @@ const line = (d: Partial<DayState>) => todayHeadline({ ...DAY, ...d });
 describe("the line over Việc hôm nay", () => {
   it("asks nothing of a sick day, even with everything still open", () => {
     expect(line({ sick: true })).toBe("Hôm nay nghỉ cho khoẻ. Chỉ cần ăn đủ và ngủ sớm.");
+    // Trained in the morning, ill by the evening: the session is not forgotten.
+    expect(line({ sick: true, trained: true })).toBe(
+      "Đã tập xong. Giờ nghỉ cho khoẻ, ăn đủ và ngủ sớm.",
+    );
   });
 
   it("closes the day once every thing is ticked", () => {
@@ -36,8 +41,12 @@ describe("the line over Việc hôm nay", () => {
 
   it("joins last night's sleep to today's session", () => {
     // Under 6 hours: the session card below offers the lighter session.
-    expect(line({ sleepMinutes: 330 })).toBe(
+    expect(line({ sleepMinutes: 330, easyOffered: true })).toBe(
       "Đêm qua bạn ngủ 5 giờ 30. Buổi hôm nay có bản nhẹ hơn nếu thấy mệt.",
+    );
+    // A break ramp or a deload offers none (nor does offline): the line promises none either.
+    expect(line({ sleepMinutes: 270 })).toBe(
+      "Đêm qua bạn ngủ 4 giờ 30. Hôm nay tập theo kế hoạch.",
     );
     expect(line({ sleepMinutes: 390 })).toBe(
       "Đêm qua bạn ngủ 6 giờ 30. Hôm nay tập theo kế hoạch.",

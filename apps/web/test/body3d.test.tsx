@@ -1,8 +1,16 @@
 import { INBODY_SEGMENTS, type InBodySegment } from "@forge/engine";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { Body3D, bandOf, FIGURE, type SegmentReadings } from "../src/components/inbody/Body3D.tsx";
-import type { SceneColours, SceneInput } from "../src/components/inbody/body3dScene.ts";
+import type { Body3DPart } from "../src/components/inbody/body3dFit.ts";
+import type {
+  BodyAssets,
+  Pick,
+  SceneColours,
+  SceneInput,
+} from "../src/components/inbody/body3dScene.ts";
 
 // The owner's InBody270 sheet of 3 Nov 2026 (its figure's left column is the person's left).
 const LEAN: SegmentReadings = {
@@ -20,6 +28,42 @@ const FAT: SegmentReadings = {
   leftLeg: { kg: 1.1, pct: 66 },
 };
 
+/**
+ * Body3D under the app's queries, already answered: the profile (172 cm, male) and the Số đo
+ * series (two days of each of three sites; the newer reading must win). Null data: the query
+ * failed (offline on a first visit).
+ */
+function render(
+  ui: ReactElement,
+  data: { profile?: unknown; body?: unknown } = {
+    profile: { profile: { heightCm: 172, sex: "male" } },
+    body: {
+      series: {
+        chest: [
+          { day: "2026-11-02", cm: 82 },
+          { day: "2026-10-20", cm: 83 },
+        ],
+        waist: [{ day: "2026-11-02", cm: 73 }],
+        arm: [
+          { day: "2026-10-20", cm: 30.5 },
+          { day: "2026-11-02", cm: 31 },
+        ],
+      },
+    },
+  },
+) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
+  });
+  if (data.profile) client.setQueryData(["profile"], data.profile);
+  if (data.body) client.setQueryData(["body"], data.body);
+  const wrap = (node: ReactElement) => (
+    <QueryClientProvider client={client}>{node}</QueryClientProvider>
+  );
+  const out = rtlRender(wrap(ui));
+  return { ...out, rerender: (next: ReactElement) => out.rerender(wrap(next)) };
+}
+
 // three.js stands behind this module: the flag says whether Body3D ever imported it.
 const scene = vi.hoisted(() => ({ imported: false, mount: vi.fn() }));
 vi.mock("../src/components/inbody/body3dScene.ts", () => {
@@ -30,25 +74,45 @@ vi.mock("../src/components/inbody/body3dScene.ts", () => {
 // The scene's own tests (at the end) load the real module through vi.importActual, on real
 // three.js but for the renderer: jsdom has no WebGL. The stand-in draws nothing and keeps the
 // figure's turn at each frame it is asked to draw.
-const gpu = vi.hoisted(() => ({ angles: [] as number[] }));
+const gpu = vi.hoisted(() => ({
+  angles: [] as number[],
+  distances: [] as number[],
+  cameraZ: [] as number[],
+}));
 vi.mock("three", async (importOriginal) => {
   const three = await importOriginal<typeof import("three")>();
   class WebGLRenderer {
     setPixelRatio() {}
     setClearColor() {}
     setSize() {}
-    render(drawn: import("three").Scene) {
+    render(drawn: import("three").Scene, camera: import("three").Camera) {
       gpu.angles.push(drawn.getObjectByProperty("type", "Group")?.rotation.y ?? Number.NaN);
+      // How close the view looks; the camera itself stays put (cameraZ), the lens zooms.
+      gpu.distances.push(camera.position.z / (camera as import("three").PerspectiveCamera).zoom);
+      gpu.cameraZ.push(camera.position.z);
     }
     dispose() {}
     forceContextLoss() {}
+    initTexture() {}
+    compileAsync() {
+      return Promise.resolve();
+    }
   }
-  return { ...three, WebGLRenderer };
+  // The room light is rendered on the GPU: a plain texture stands in.
+  class PMREMGenerator {
+    fromScene() {
+      return { texture: new three.Texture() };
+    }
+    dispose() {}
+  }
+  return { ...three, WebGLRenderer, PMREMGenerator };
 });
 
 beforeEach(() => {
   scene.mount.mockReset();
   gpu.angles.length = 0;
+  gpu.distances.length = 0;
+  gpu.cameraZ.length = 0;
 });
 
 const classesOf = (segment: string) =>
@@ -65,7 +129,13 @@ function withWebGl() {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(gl as never);
   return { gl, loseContext };
 }
-const fakeScene = () => ({ update: vi.fn(), dispose: vi.fn() });
+const fakeScene = (ready: Promise<void> = Promise.resolve()) => ({
+  ready,
+  update: vi.fn(),
+  fit: vi.fn(),
+  selectSite: vi.fn(),
+  dispose: vi.fn(),
+});
 const inputOf = (call = 0) => scene.mount.mock.calls[call]?.[0] as SceneInput;
 
 // First in the file: once any test loads the module, it stays loaded.
@@ -102,8 +172,8 @@ it("colours the flat figure by the sheet's bands and labels each segment", () =>
   // Each label's dot is its segment's colour, and its word says the same: never colour alone.
   expect(label("leftLeg")?.querySelector(".bg-body")).not.toBeNull();
   expect(label("trunk")?.querySelector(".bg-zone-ok")).not.toBeNull();
-  // A solid chip: the trunk's sits on the body, whose colour must not tint the text (AA).
-  expect(label("trunk")).toHaveClass("bg-card");
+  // No plate: a label stands on the card, and could never hide muscle.
+  expect(label("trunk")).not.toHaveClass("bg-card");
   // Front on: the person's left on the screen's right.
   expect(Number.parseFloat(label("leftArm")?.style.marginLeft ?? "")).toBeGreaterThan(0);
   expect(Number.parseFloat(label("rightArm")?.style.marginLeft ?? "")).toBeLessThan(0);
@@ -123,12 +193,11 @@ it("names every reading in the figure's label, in the sheet's order and words", 
   );
 });
 
-it("shades fat by amount: the owner's, all under the normal band, in the lightest shade", () => {
+it("shades fat by band in three distinct colours: the owner's, all under the band, in grey", () => {
   render(<Body3D lean={LEAN} fat={FAT} mode="fat" hidden={false} />);
-  const palest = "fill-[color-mix(in_srgb,var(--color-zone-watch)_35%,white)]";
   for (const s of ["rightArm", "leftArm", "rightLeg", "leftLeg"])
-    expect(classesOf(s)).toEqual(Array(3).fill(palest));
-  expect(classesOf("trunk")).toEqual([palest]);
+    expect(classesOf(s)).toEqual(Array(3).fill("fill-tile-gray"));
+  expect(classesOf("trunk")).toEqual(["fill-tile-gray"]);
   expect(label("trunk")).toHaveTextContent("Thân1,9 kg46,5%Dưới chuẩn");
   expect(screen.getByRole("img").getAttribute("aria-label")).toBe(
     "Mỡ từng vùng. Tay phải: 0,2 kg, 41,9%, dưới chuẩn. Tay trái: 0,2 kg, 35,7%, dưới chuẩn. " +
@@ -136,6 +205,18 @@ it("shades fat by amount: the owner's, all under the normal band, in the lightes
       "Chân trái: 1,1 kg, 66%, dưới chuẩn.",
   );
   expect(screen.getByText("Chuẩn là 80–160% lượng mỡ bình thường.")).toBeInTheDocument();
+  // Within the band in the light green, above it in the orange: never a warning for normal fat.
+  const some: SegmentReadings = {
+    ...FAT,
+    trunk: { kg: 4, pct: 120 },
+    rightLeg: { kg: 4, pct: 190 },
+  };
+  render(<Body3D lean={LEAN} fat={some} mode="fat" hidden={false} />);
+  expect(classesOf("trunk")).toContain("fill-zone-lowish");
+  expect(classesOf("rightLeg")).toContain("fill-zone-watch");
+  // The legend's dots carry a hairline ring: pale ones still show on the white card.
+  for (const dot of within(screen.getAllByRole("list")[0] as HTMLElement).getAllByRole("listitem"))
+    expect(dot.querySelector("span")).toHaveClass("ring-1");
 });
 
 it("hides every figure behind ••• with Ẩn số on, in the labels and in the spoken name", () => {
@@ -190,12 +271,16 @@ it("reads the sheet's word for every one of the owner's ten segment values, and 
 
 it("with WebGL 2, loads the scene, hands it the canvas, colours and labels, and lets it go", async () => {
   const { gl } = withWebGl();
-  const live = fakeScene();
+  let loaded: () => void = () => {};
+  const live = fakeScene(new Promise((resolve) => (loaded = resolve)));
   scene.mount.mockReturnValue(live);
   const { unmount } = render(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden={false} />);
-  // While three.js loads: a quiet neutral stand-in, no labels yet.
-  expect(new Set(classesOf("trunk"))).toEqual(new Set(["fill-text"]));
-  expect(document.querySelector("[data-label]")).toBeNull();
+  // While the model loads: a line saying so, no figure (the capsule stand-in is gone), and the
+  // numbers already where the flat figure puts them.
+  expect(screen.getByText("Đang tải mô hình…")).toBeInTheDocument();
+  expect(document.querySelector("svg")).toBeNull();
+  expect(label("leftArm")).toHaveTextContent("Tay trái2,71 kg101,5%Chuẩn");
+  expect(Number.parseFloat(label("leftArm")?.style.marginLeft ?? "")).toBeGreaterThan(0);
 
   await waitFor(() => expect(live.update).toHaveBeenCalled());
   expect(scene.imported).toBe(true);
@@ -208,22 +293,278 @@ it("with WebGL 2, loads the scene, hands it the canvas, colours and labels, and 
   // jsdom has no stylesheet: the light tokens. Green for Normal, teal for Over, and for the head
   // the label colour at 15 % on the white card.
   expect(live.update).toHaveBeenLastCalledWith({
-    segments: {
-      rightArm: "#34c759",
-      leftArm: "#34c759",
-      trunk: "#34c759",
-      rightLeg: "#0098a8",
-      leftLeg: "#0098a8",
+    mode: "lean",
+    dark: false,
+    colours: {
+      segments: {
+        rightArm: "#34c759",
+        leftArm: "#34c759",
+        trunk: "#34c759",
+        rightLeg: "#0098a8",
+        leftLeg: "#0098a8",
+      },
+      neutral: "#d9d9d9",
+      levels: { rightArm: 1, leftArm: 1, trunk: 1, rightLeg: 2, leftLeg: 2 },
     },
-    neutral: "#d9d9d9",
   });
-  // The flat figure is gone; the scene places the labels it is handed.
-  expect(document.querySelector("svg")).toBeNull();
+  // Still loading until the scene says it is ready.
+  expect(screen.getByText("Đang tải mô hình…")).toBeInTheDocument();
+  expect(screen.queryByRole("link")).toBeNull();
+
+  act(() => loaded());
+  await waitFor(() => expect(screen.queryByText("Đang tải mô hình…")).toBeNull());
+  // The scene places the labels it is handed.
   expect(input.label("leftArm")).toHaveTextContent("Tay trái2,71 kg101,5%Chuẩn");
   expect(input.label("trunk")).toBe(label("trunk"));
+  // The model's credit, as CC BY asks: title, author, linked to the source, that it was changed,
+  // and the licence, linked to its text.
+  const credit = screen.getByRole("link", { name: /Male Full Body Ecorche.*Diego Luján García/ });
+  expect(credit).toHaveTextContent("(diegoluga), đã chỉnh sửa");
+  expect(credit.getAttribute("href")).toMatch(
+    /^https:\/\/sketchfab\.com\/3d-models\/male-full-body-ecorche-/,
+  );
+  expect(screen.getByRole("link", { name: "CC BY 4.0" })).toHaveAttribute(
+    "href",
+    "https://creativecommons.org/licenses/by/4.0/",
+  );
+  expect(screen.getByText(/Kéo để xoay, chụm hai ngón để phóng to/)).toBeInTheDocument();
 
   unmount();
   expect(live.dispose).toHaveBeenCalledTimes(1);
+});
+
+it("sizes the body to the profile height, the latest tape of each site and the scan", async () => {
+  withWebGl();
+  const live = fakeScene();
+  scene.mount.mockReturnValue(live);
+  render(<Body3D lean={LEAN} fat={FAT} mode="fat" hidden={false} />);
+  await waitFor(() => expect(live.fit).toHaveBeenCalled());
+  // Both segment blocks, whichever the view shows: the fit uses the lean and the fat mass.
+  expect(live.fit).toHaveBeenLastCalledWith({
+    heightCm: 172,
+    sex: "male",
+    girths: { chest: 82, waist: 73, arm: 31 },
+    lean: LEAN,
+    fat: FAT,
+  });
+  expect(live.fit).toHaveBeenCalledTimes(1);
+});
+
+it("fits to what there is when the profile and the tape cannot be read", async () => {
+  withWebGl();
+  const live = fakeScene();
+  scene.mount.mockReturnValue(live);
+  // Failed queries (offline on a first visit): no height, no girths; the fit falls back.
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))),
+  );
+  render(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden={false} />, {});
+  await waitFor(() => expect(live.fit).toHaveBeenCalled());
+  const numbers = live.fit.mock.calls[0]?.[0];
+  expect(numbers).toMatchObject({ sex: "male", girths: {}, lean: LEAN, fat: FAT });
+  expect(Number.isNaN(numbers.heightCm)).toBe(true);
+});
+
+const PEC: Body3DPart = {
+  id: 7,
+  code: "PM",
+  vi: "Cơ ngực lớn",
+  en: "Pectoralis major",
+  la: "M. pectoralis major",
+  abbr: "PM",
+  group: "chest",
+  kind: "muscle",
+  segment: "trunk",
+  side: "R",
+  shell: "Object_23:4",
+};
+
+it("names a tapped muscle and its group, and a tapped tape ring's girth, hidden under Ẩn số", async () => {
+  withWebGl();
+  const live = fakeScene();
+  scene.mount.mockReturnValue(live);
+  const { rerender } = render(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden={false} />);
+  await waitFor(() => expect(screen.getAllByRole("link").length).toBeGreaterThan(0));
+  const callout = () => document.querySelector<HTMLElement>("[data-callout]");
+  const spoken = () => document.querySelector("[aria-live]")?.textContent;
+  // jsdom lays nothing out: a phone card's box.
+  const box = screen.getByRole("img");
+  Object.defineProperties(box, { clientWidth: { value: 358 }, clientHeight: { value: 448 } });
+
+  act(() => inputOf().onPick?.({ kind: "part", part: PEC, x: 120, y: 150 }));
+  expect(callout()).toHaveTextContent("Cơ ngực lớnPectoralis majorNhóm ngực");
+  expect(spoken()).toBe("Cơ ngực lớn. Pectoralis major. Nhóm ngực");
+  // On the side of the find, at its height when there is room (no figure to dodge here), with a
+  // hairline to the point tapped.
+  expect(callout()).toHaveAttribute("data-side", "left");
+  expect(callout()?.style.left).toBe("6px");
+  expect(callout()?.style.top).toBe("150px");
+  expect(document.querySelector("polyline")?.getAttribute("points")).toMatch(/ 120,150$/);
+
+  const bone: Body3DPart = { ...PEC, vi: "Xương ức", en: "Sternum", group: null, kind: "bone" };
+  act(() => inputOf().onPick?.({ kind: "part", part: bone, x: 200, y: 20 }));
+  expect(callout()).toHaveTextContent("Xương ứcSternumXương");
+  // Right of centre: the right side, kept inside the box.
+  expect(callout()).toHaveAttribute("data-side", "right");
+  expect(callout()?.style.top).toBe("50px");
+  // A part named the same in English and Latin is named once.
+  const trachea: Body3DPart = { ...PEC, vi: "Khí quản", en: "Trachea", la: "Trachea", group: null };
+
+  const waist: Pick = {
+    kind: "site",
+    site: "waist",
+    target: { skinCm: 73, muscleCm: 69.88, fatCm: 0.49, source: "tape" },
+    cm: 73.004,
+    x: 170,
+    y: 180,
+  };
+  act(() => inputOf().onPick?.(waist));
+  expect(callout()).toHaveTextContent("Vòng 2 – eo73 cmSố đo của bạn · Mô hình 73 cm");
+  expect(spoken()).toBe("Vòng 2 – eo: 73 cm. Số đo của bạn. Trên mô hình: 73 cm");
+  // Its button under the figure shows it picked.
+  expect(screen.getByRole("button", { name: "Vòng 2 – eo" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // The arm's tape is taken flexed; the model says its arm hangs relaxed at that size.
+  act(() => inputOf().onPick?.({ ...waist, site: "arm" }));
+  expect(callout()).toHaveTextContent("Thả lỏng, to bằng lúc gồng");
+  expect(spoken()).toContain("Tay mô hình thả lỏng, to bằng số đo khi gồng");
+  act(() => inputOf().onPick?.({ kind: "part", part: trachea, x: 120, y: 150 }));
+  expect(spoken()).toBe("Khí quản. Trachea");
+  act(() => inputOf().onPick?.(waist));
+  rerender(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden />);
+  expect(callout()).toHaveTextContent("Vòng 2 – eo•••Số đo của bạn · Mô hình •••");
+  expect(callout()).not.toHaveTextContent("73");
+  expect(spoken()).not.toContain("73");
+
+  // A site without a tape says where its girth came from.
+  act(() =>
+    inputOf().onPick?.({ ...waist, site: "calf", target: { ...waist.target, source: "inbody" } }),
+  );
+  expect(callout()).toHaveTextContent("Bắp chân•••Chưa đo, ước từ InBody");
+
+  act(() => inputOf().onPick?.(null));
+  expect(callout()).toBeNull();
+  expect(spoken()).toBe("");
+});
+
+it("puts a callout where the figure leaves room, its hairline at the ring's edge, and moves covered labels aside", async () => {
+  withWebGl();
+  const live = fakeScene();
+  scene.mount.mockReturnValue(live);
+  render(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden={false} />);
+  await waitFor(() => expect(screen.getAllByRole("link").length).toBeGreaterThan(0));
+  const box = screen.getByRole("img");
+  Object.defineProperties(box, { clientWidth: { value: 326 }, clientHeight: { value: 448 } });
+  // A figure with hands out to 70 px either side of the middle, but only 23 px from the top 100 px
+  // (the head) and 35 px from 340 px down (the shins).
+  const body = {
+    rowPx: 8,
+    rows: Array.from({ length: 57 }, (_, r): [number, number] => {
+      const half = r * 8 < 100 ? 23 : r * 8 >= 340 ? 35 : 70;
+      return [163 - half, 163 + half];
+    }),
+  };
+  const waist: Pick = {
+    kind: "site",
+    site: "waist",
+    target: { skinCm: 73, muscleCm: 70, fatCm: 0.5, source: "tape" },
+    cm: 73,
+    x: 170,
+    y: 180,
+    body,
+    ends: { left: [120, 182], right: [206, 178] },
+  };
+  const trunk = label("trunk");
+  const legs = label("leftLeg");
+  if (!trunk || !legs) throw new Error("no labels");
+  const rect = (el: HTMLElement, left: number, top: number) => {
+    el.getBoundingClientRect = () =>
+      ({ left, right: left + 60, top, bottom: top + 50, width: 60, height: 50 }) as DOMRect;
+  };
+  rect(trunk, 6, 20);
+  rect(legs, 260, 300);
+  const card = (HTMLDivElement.prototype as HTMLElement).getBoundingClientRect;
+  HTMLDivElement.prototype.getBoundingClientRect = function () {
+    return this.hasAttribute("data-callout")
+      ? ({ left: 6, right: 126, top: 6, bottom: 94 } as DOMRect)
+      : card.call(this);
+  };
+  try {
+    act(() => inputOf().onPick?.(waist));
+    const callout = document.querySelector<HTMLElement>("[data-callout]");
+    // 120 + 6 + 4 px don't fit beside the arms: it rises beside the head, the nearest room.
+    expect(callout).toHaveAttribute("data-side", "right");
+    const top = Number.parseFloat(callout?.style.top ?? "");
+    expect(top).toBeLessThanOrEqual(56);
+    // The hairline runs down the room outside the figure (past its 70 px hands), then across to
+    // the ring's edge on that side, not over the body.
+    const points = document.querySelector("polyline")?.getAttribute("points")?.split(" ") ?? [];
+    expect(points.at(-1)).toBe("206,178");
+    expect(Number(points[0]?.split(",")[0])).toBeGreaterThan(163 + 70);
+    expect(points[1]).toBe(`${points[0]?.split(",")[0]},178`);
+    // The label it covers steps aside, the other stays; both come back when it goes.
+    expect(trunk.style.visibility).toBe("hidden");
+    expect(legs.style.visibility).toBe("");
+    act(() => inputOf().onPick?.(null));
+    expect(trunk.style.visibility).toBe("");
+  } finally {
+    HTMLDivElement.prototype.getBoundingClientRect = card;
+  }
+});
+
+it("opens each tape's girth from a row of buttons, for a finger, VoiceOver or a keyboard", async () => {
+  withWebGl();
+  const live = fakeScene();
+  scene.mount.mockReturnValue(live);
+  render(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden={false} />);
+  const row = await screen.findByRole("group", { name: "Vòng đo" });
+  const buttons = within(row).getAllByRole("button");
+  expect(buttons.map((b) => b.textContent)).toEqual([
+    "Vòng 1 – ngực",
+    "Vòng 2 – eo",
+    "Vòng 3 – mông",
+    "Bắp tay (gồng)",
+    "Cẳng tay",
+    "Cổ tay",
+    "Cổ",
+    "Đùi",
+    "Bắp chân",
+    "Cổ chân",
+  ]);
+  for (const b of buttons) expect(b).toHaveClass("min-h-11");
+  act(() => within(row).getByRole("button", { name: "Cổ tay" }).click());
+  expect(live.selectSite).toHaveBeenLastCalledWith("wrist");
+  // Picked (the scene answers through onPick), a second press lets it go.
+  act(() =>
+    inputOf().onPick?.({
+      kind: "site",
+      site: "wrist",
+      target: { skinCm: 15, muscleCm: 13.8, fatCm: 0.19, source: "tape" },
+      cm: 15.01,
+      x: 120,
+      y: 300,
+    }),
+  );
+  // Picked, in the token with white text at 5.18:1 in both schemes (never bg-ink: 2.2:1 in dark).
+  expect(within(row).getByRole("button", { name: "Cổ tay" })).toHaveClass("bg-tint", "text-white");
+  expect(within(row).getByRole("button", { name: "Cổ" })).toHaveClass("bg-fill-3", "text-text");
+  act(() => within(row).getByRole("button", { name: "Cổ tay" }).click());
+  expect(live.selectSite).toHaveBeenLastCalledWith(null);
+});
+
+it("falls back to the flat figure when the model cannot load", async () => {
+  const { loseContext } = withWebGl();
+  const live = fakeScene(Promise.reject(new Error("offline")));
+  scene.mount.mockReturnValue(live);
+  render(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden={false} />);
+  await waitFor(() => expect(classesOf("rightLeg")).toEqual(Array(3).fill("fill-body")));
+  expect(live.dispose).toHaveBeenCalledTimes(1);
+  expect(loseContext).not.toHaveBeenCalled(); // the scene's dispose lets its context go
+  expect(screen.queryByText("Đang tải mô hình…")).toBeNull();
+  expect(screen.queryByRole("link")).toBeNull();
 });
 
 it("recolours the 3D figure for a new mode and when the page turns dark", async () => {
@@ -231,12 +572,18 @@ it("recolours the 3D figure for a new mode and when the page turns dark", async 
   const live = fakeScene();
   scene.mount.mockReturnValue(live);
   const { rerender } = render(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden={false} />);
-  await waitFor(() => expect(live.update).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.getAllByRole("link").length).toBeGreaterThan(0));
 
   rerender(<Body3D lean={LEAN} fat={FAT} mode="fat" hidden={false} />);
-  // Fat Under: 35 % of the orange on the white card.
+  // Fat Under: neutral grey, its shell the thinnest.
   expect(live.update).toHaveBeenLastCalledWith(
-    expect.objectContaining({ segments: expect.objectContaining({ trunk: "#ffd7b4" }) }),
+    expect.objectContaining({
+      mode: "fat",
+      colours: expect.objectContaining({
+        segments: expect.objectContaining({ trunk: "#8e8e93" }),
+        levels: { rightArm: 0, leftArm: 0, trunk: 0, rightLeg: 0, leftLeg: 0 },
+      }),
+    }),
   );
   expect(inputOf().label("trunk")).toHaveTextContent("Thân1,9 kg46,5%Dưới chuẩn");
 
@@ -247,6 +594,7 @@ it("recolours the 3D figure for a new mode and when the page turns dark", async 
   document.documentElement.classList.add("dark");
   try {
     await waitFor(() => expect(live.update).toHaveBeenCalledTimes(updates + 1));
+    expect(live.update).toHaveBeenLastCalledWith(expect.objectContaining({ dark: true }));
   } finally {
     document.documentElement.classList.remove("dark");
   }
@@ -270,7 +618,7 @@ it("reads the tokens as the built CSS writes them, short hex included", async ()
     const short: SegmentReadings = { ...LEAN, rightArm: { kg: 2.2, pct: 84 } };
     render(<Body3D lean={short} fat={FAT} mode="lean" hidden={false} />);
     await waitFor(() => expect(live.update).toHaveBeenCalled());
-    expect(live.update).toHaveBeenLastCalledWith({
+    expect(live.update.mock.lastCall?.[0].colours).toEqual({
       segments: {
         rightArm: "#ffcc00",
         leftArm: "#34c759",
@@ -280,6 +628,7 @@ it("reads the tokens as the built CSS writes them, short hex included", async ()
       },
       // White at 15 % on the dark card.
       neutral: "#3e3e40",
+      levels: { rightArm: 0, leftArm: 1, trunk: 1, rightLeg: 2, leftLeg: 2 },
     });
   } finally {
     for (const name of Object.keys(tokens)) root.removeProperty(name);
@@ -342,10 +691,21 @@ const COLOURS: SceneColours = {
     leftLeg: "#0098a8",
   },
   neutral: "#d9d9d9",
+  levels: { rightArm: 1, leftArm: 1, trunk: 1, rightLeg: 2, leftLeg: 2 },
 };
 const WIDTH = 311;
 
-async function openScene({ motion = true } = {}) {
+async function openScene({
+  motion = true,
+  assets = new Promise<BodyAssets>(() => {}),
+  onPick = () => {},
+  onLost = () => {},
+}: {
+  motion?: boolean;
+  assets?: Promise<BodyAssets>;
+  onPick?: (pick: Pick | null) => void;
+  onLost?: () => void;
+} = {}) {
   const { mountBody } = await vi.importActual<
     typeof import("../src/components/inbody/body3dScene.ts")
   >("../src/components/inbody/body3dScene.ts");
@@ -385,18 +745,23 @@ async function openScene({ motion = true } = {}) {
   const labels = Object.fromEntries(
     INBODY_SEGMENTS.map((s) => [s, document.createElement("span")]),
   ) as Record<InBodySegment, HTMLSpanElement>;
+  const canvas = document.createElement("canvas");
   const live = mountBody({
-    canvas: document.createElement("canvas"),
+    canvas,
     gl: {} as WebGL2RenderingContext,
     box,
     figure: FIGURE,
     label: (s) => labels[s],
-    onLost: () => {},
+    onLost,
+    onPick,
+    // Unless a test hands it the model, it never arrives: the controls are what they drive.
+    assets,
   });
-  live.update(COLOURS);
+  live.update({ mode: "lean", colours: COLOURS, dark: false });
   return {
     live,
     labels,
+    canvas,
     /** The IntersectionObserver's report: the box came into view, or left it. */
     show: (visible: boolean) => seen(visible),
     /** How many frames the scene has asked the screen for. */
@@ -410,13 +775,15 @@ async function openScene({ motion = true } = {}) {
         for (const frame of due) frame(now);
       }
     },
-    /** One finger on the figure: a pointer event at x px, at t ms. */
-    finger(type: string, x: number, t: number) {
+    box,
+    /** One finger on the figure: a pointer event at x px (and y), at t ms; id 2 is a second one. */
+    finger(type: string, x: number, t: number, { id = 1, y = 160 } = {}) {
       const event = new PointerEvent(type, {
-        pointerId: 1,
-        isPrimary: true,
+        pointerId: id,
+        isPrimary: id === 1,
         pointerType: "touch",
         clientX: x,
+        clientY: y,
       });
       Object.defineProperty(event, "timeStamp", { value: t });
       box.dispatchEvent(event);
@@ -455,8 +822,7 @@ it("lets a tap, or a scroll that starts on the figure, leave the opening turn to
 
     page.run(7000);
     expect(turned()).toBe(0);
-    for (const s of INBODY_SEGMENTS)
-      expect(page.labels[s].style.opacity).toBe(s === "trunk" ? "" : "1");
+    for (const s of INBODY_SEGMENTS) expect(page.labels[s].style.opacity).toBe("");
     // Front on, the person's left is on the screen's right.
     expect(across(page.labels.leftArm)).toBeGreaterThan(WIDTH / 2);
     expect(across(page.labels.rightArm)).toBeLessThan(WIDTH / 2);
@@ -548,5 +914,453 @@ it("with Reduce Motion on, makes no opening turn and no glide", async () => {
     expect(page.pending()).toBe(0);
   } finally {
     page.live.dispose();
+  }
+});
+
+it("zooms with two fingers about their midpoint, fading the labels, and back out to the whole body", async () => {
+  const page = await openScene({ motion: false });
+  try {
+    page.show(true);
+    const whole = gpu.distances.at(-1) ?? 0;
+    expect(whole).toBeGreaterThan(3);
+    // Two fingers 40 px apart, spread to 160 px: four times closer.
+    page.finger("pointerdown", 135, 0, { id: 1 });
+    page.finger("pointerdown", 175, 10, { id: 2 });
+    page.finger("pointermove", 75, 30, { id: 1 });
+    page.finger("pointermove", 235, 40, { id: 2 });
+    page.run(32);
+    expect(gpu.distances.at(-1)).toBeCloseTo(whole / 4);
+    // With the lens, not by moving in: moving in bends the body's proportions.
+    expect(gpu.cameraZ.at(-1)).toBeCloseTo(whole);
+    // A pinch is no turn, and closer in the labels give way.
+    expect(turned()).toBe(0);
+    expect(page.labels.trunk.style.opacity).toBe("0");
+    // One finger now pans up and down: the page must not scroll under it.
+    expect(page.box.style.touchAction).toBe("none");
+    page.finger("pointerup", 235, 60, { id: 2 });
+    page.finger("pointerup", 75, 70, { id: 1 });
+
+    page.finger("pointerdown", 95, 100, { id: 1 });
+    page.finger("pointerdown", 215, 110, { id: 2 });
+    page.finger("pointermove", 150, 130, { id: 1 });
+    page.finger("pointermove", 160, 140, { id: 2 });
+    page.run(32);
+    // Never further out than the whole body, which is centred again.
+    expect(gpu.distances.at(-1)).toBeCloseTo(whole);
+    expect(page.labels.trunk.style.opacity).toBe("");
+    expect(page.box.style.touchAction).toBe("");
+  } finally {
+    page.live.dispose();
+  }
+});
+
+it("keeps each label in the gutter on its side at any turn, swapping sides as the body turns round", async () => {
+  const page = await openScene({ motion: false });
+  try {
+    page.show(true);
+    page.run(16);
+    // Front on, the person's left arm on the screen's right.
+    expect(page.labels.leftArm.dataset.side).toBe("right");
+    expect(page.labels.rightArm.dataset.side).toBe("left");
+    expect(page.labels.trunk.dataset.side).toBe("left");
+    const place = (el: HTMLElement) => across(el);
+    const gutters = () => [place(page.labels.rightArm), place(page.labels.leftArm)];
+    const front = gutters();
+    // Three quarters round: still in the same two columns, in full view.
+    const turnTo = (rad: number, t: number) => {
+      page.finger("pointerdown", 100, t);
+      page.finger("pointermove", 100 + rad / 0.012, t + 500);
+      page.finger("pointerup", 100 + rad / 0.012, t + 1000);
+      page.run(16);
+    };
+    turnTo(Math.PI / 4, 1000);
+    expect(page.labels.rightArm.dataset.side).toBe("left");
+    expect(gutters()).toEqual(front);
+    expect(page.labels.rightArm.style.opacity).toBe("");
+    // Side on, all fade, to swap unseen.
+    turnTo(Math.PI / 4, 3000);
+    expect(Number(page.labels.rightArm.style.opacity)).toBeLessThan(0.1);
+    // Round to the back: each label has swapped columns.
+    turnTo(Math.PI / 2, 5000);
+    expect(page.labels.rightArm.dataset.side).toBe("right");
+    expect(page.labels.leftArm.dataset.side).toBe("left");
+    expect(gutters()).toEqual([front[1], front[0]]);
+  } finally {
+    page.live.dispose();
+  }
+});
+
+it("rides out a lost GPU context: back on the restore, flat only if it never comes or goes again soon", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  const onLost = vi.fn();
+  const page = await openScene({ motion: false, onLost });
+  const lose = () => {
+    const e = new Event("webglcontextlost", { cancelable: true });
+    page.canvas.dispatchEvent(e);
+    return e;
+  };
+  try {
+    page.show(true);
+    page.run(16);
+    vi.advanceTimersByTime(61_000);
+    // Lost: the browser must be told it may restore it, and no frame asks for the dead context.
+    expect(lose().defaultPrevented).toBe(true);
+    const drawn = gpu.angles.length;
+    page.live.update({ mode: "fat", colours: COLOURS, dark: false });
+    page.run(32);
+    expect(onLost).not.toHaveBeenCalled();
+    // Restored within the 5 s: the 3D goes on, no flat figure, and it draws again.
+    vi.advanceTimersByTime(4000);
+    page.canvas.dispatchEvent(new Event("webglcontextrestored"));
+    vi.advanceTimersByTime(10_000);
+    expect(onLost).not.toHaveBeenCalled();
+    page.run(32);
+    expect(gpu.angles.length).toBeGreaterThan(drawn);
+    // A second loss within the minute: give up.
+    lose();
+    expect(onLost).toHaveBeenCalledTimes(1);
+    onLost.mockClear();
+    page.canvas.dispatchEvent(new Event("webglcontextrestored"));
+    // A later loss whose restore never comes: flat after 5 s in view...
+    vi.advanceTimersByTime(61_000);
+    lose();
+    vi.advanceTimersByTime(4999);
+    expect(onLost).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onLost).toHaveBeenCalledTimes(1);
+    onLost.mockClear();
+    page.canvas.dispatchEvent(new Event("webglcontextrestored"));
+    // ...but not while the page is in the background, where iOS holds the restore back.
+    vi.advanceTimersByTime(61_000);
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    lose();
+    vi.advanceTimersByTime(60_000);
+    expect(onLost).not.toHaveBeenCalled();
+    Object.defineProperty(document, "hidden", { value: false, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    vi.advanceTimersByTime(5000);
+    expect(onLost).toHaveBeenCalledTimes(1);
+  } finally {
+    Object.defineProperty(document, "hidden", { value: false, configurable: true });
+    vi.useRealTimers();
+    page.live.dispose();
+  }
+});
+
+// The scene with the shipped model (public/body3d) loaded as the app loads it, minus the maps
+// (jsdom decodes no images), and fitted to the owner: what a broken fit, ring or pick would break.
+
+const PUBLIC = `${import.meta.dirname}/../public/body3d/`;
+
+/** A .glb without its links to the WebP maps, in this realm's ArrayBuffer. */
+function geometryOnly(buf: Buffer): ArrayBuffer {
+  const jsonLen0 = buf.readUInt32LE(12);
+  const json = JSON.parse(buf.subarray(20, 20 + jsonLen0).toString("utf8"));
+  for (const key of ["images", "textures", "samplers"]) delete json[key];
+  for (const m of json.materials ?? []) {
+    delete m.normalTexture;
+    delete m.pbrMetallicRoughness?.baseColorTexture;
+  }
+  for (const key of ["extensionsUsed", "extensionsRequired"])
+    json[key] = json[key]?.filter((e: string) => e !== "EXT_texture_webp");
+  const text = new TextEncoder().encode(JSON.stringify(json));
+  const jsonLen = Math.ceil(text.length / 4) * 4;
+  const bin = buf.subarray(20 + jsonLen0);
+  const out = new ArrayBuffer(20 + jsonLen + bin.length);
+  const view = new DataView(out);
+  view.setUint32(0, 0x46546c67, true);
+  view.setUint32(4, 2, true);
+  view.setUint32(8, out.byteLength, true);
+  view.setUint32(12, jsonLen, true);
+  view.setUint32(16, 0x4e4f534a, true);
+  const bytes = new Uint8Array(out);
+  bytes.fill(0x20, 20, 20 + jsonLen);
+  bytes.set(text, 20);
+  bytes.set(bin, 20 + jsonLen);
+  return out;
+}
+
+async function shippedAssets(): Promise<BodyAssets> {
+  const { readFileSync } = await import("node:fs");
+  const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
+  const { MeshoptDecoder } = await import("three/examples/jsm/libs/meshopt_decoder.module.js");
+  const { fitMeshOf } = await import("../src/components/inbody/body3dAsset.ts");
+  const { createFitter, fitBody } = await import("../src/components/inbody/body3dFit.ts");
+  const manifest = JSON.parse(readFileSync(`${PUBLIC}body3d.json`, "utf8"));
+  const meshes = async (file: string) => {
+    const gltf = await new GLTFLoader()
+      .setMeshoptDecoder(MeshoptDecoder)
+      .parseAsync(geometryOnly(readFileSync(`${PUBLIC}${file}`)), "");
+    const out: import("three").Mesh[] = [];
+    gltf.scene.traverse((o) => {
+      if ((o as import("three").Mesh).isMesh) out.push(o as import("three").Mesh);
+    });
+    return out;
+  };
+  const muscle = await meshes(manifest.files.muscle);
+  const skin = await meshes(manifest.files.skin);
+  const fitters = {
+    muscle: createFitter(manifest.rig, muscle.map(fitMeshOf)),
+    skin: createFitter(manifest.rig, skin.map(fitMeshOf)),
+  };
+  return {
+    manifest,
+    muscle,
+    skin,
+    parts: new Map(manifest.parts.map((p: Body3DPart) => [p.id, p])),
+    fit: async (numbers) => fitBody(manifest.rig, fitters, numbers),
+  };
+}
+
+const OWNER = {
+  heightCm: 172,
+  sex: "male" as const,
+  girths: {
+    neck: 36.5,
+    chest: 82,
+    arm: 31,
+    forearm: 24,
+    wrist: 15,
+    waist: 73,
+    hip: 89,
+    thigh: 51,
+    calf: 33.5,
+    ankle: 20,
+  },
+  lean: LEAN,
+  fat: FAT,
+};
+
+it("fits the shipped model to the owner, shows it only then, and names its rings and muscles", async () => {
+  const picks: Array<Pick | null> = [];
+  const assets = shippedAssets();
+  const page = await openScene({
+    motion: false,
+    assets,
+    onPick: (p) => picks.push(p),
+  });
+  try {
+    page.show(true);
+    page.live.fit(OWNER);
+    await page.live.ready;
+    page.run(32);
+    // Drawn, the body standing his height in view.
+    expect(gpu.angles.length).toBeGreaterThan(1);
+    const loaded = await assets;
+    /** The drawn meshes' top and bottom, m. */
+    const span = () => {
+      let [lo, hi] = [Infinity, -Infinity];
+      for (const m of [...loaded.muscle, ...loaded.skin]) {
+        const p = m.geometry.getAttribute("position").array;
+        expect(m.matrix.elements[5]).toBe(1); // no scale left on the mesh: its arrays are the body
+        for (let i = 1; i < p.length; i += 3) {
+          lo = Math.min(lo, p[i] ?? 0);
+          hi = Math.max(hi, p[i] ?? 0);
+        }
+      }
+      return [lo, hi] as const;
+    };
+    // What shows is the fit, not the sculpt: each mesh's arrays are the fit's, skin and muscle.
+    const fit = await loaded.fit(OWNER);
+    loaded.muscle.forEach((m, i) => {
+      expect(m.geometry.getAttribute("position").array).toEqual(fit.muscle.meshes[i]?.position);
+    });
+    loaded.skin.forEach((m, i) => {
+      expect(m.geometry.getAttribute("position").array).toEqual(fit.skin?.meshes[i]?.position);
+    });
+    expect(Math.abs((span()[1] ?? 0) - 1.72)).toBeLessThan(0.005);
+    expect(Math.abs(span()[0] ?? 1)).toBeLessThan(0.005);
+    // The camera and the labels go by that height: a 190 cm body stands 190 and is framed whole.
+    const y172 = /translate\([-\d.]+px, ([-\d.]+)px/.exec(page.labels.leftLeg.style.transform)?.[1];
+    const d172 = gpu.distances.at(-1) ?? 0;
+    page.live.fit({ ...OWNER, heightCm: 190 });
+    await vi.waitFor(() => expect(Math.abs(span()[1] - 1.9)).toBeLessThan(0.005), {
+      timeout: 30_000,
+    });
+    page.run(32);
+    expect(gpu.distances.at(-1)).toBeCloseTo((d172 * 190) / 172, 3);
+    const y190 = /translate\([-\d.]+px, ([-\d.]+)px/.exec(page.labels.leftLeg.style.transform)?.[1];
+    // Same framing, scaled: an anchor at the same share of the height stays put on the screen, so
+    // what moves is the world under it; the shipped figure's anchors scale with the body.
+    // Same share of the height; only the last float digit may differ with the longer lens.
+    expect(Number(y190)).toBeCloseTo(Number(y172), 6);
+    page.live.fit(OWNER);
+    await vi.waitFor(() => expect(Math.abs(span()[1] - 1.72)).toBeLessThan(0.005), {
+      timeout: 30_000,
+    });
+    page.run(32);
+
+    // The waist's button: the callout at the ring's front, its girth his tape.
+    page.live.selectSite("waist");
+    const ring = picks.at(-1);
+    if (ring?.kind !== "site") throw new Error("no waist pick");
+    expect(ring.site).toBe("waist");
+    expect(Math.abs(ring.cm - 73)).toBeLessThan(0.3);
+    expect(ring.target).toMatchObject({ skinCm: 73, source: "tape" });
+
+    // A tap on that point picks the same ring.
+    page.finger("pointerdown", ring.x, 1000, { y: ring.y });
+    page.finger("pointerup", ring.x, 1080, { y: ring.y });
+    expect(picks.at(-1)).toMatchObject({ kind: "site", site: "waist" });
+
+    // A tap on the right pec (the screen's left of the chest ring's front, above it) names it.
+    page.live.selectSite("chest");
+    const chest = picks.at(-1);
+    if (chest?.kind !== "site") throw new Error("no chest pick");
+    page.finger("pointerdown", chest.x - 14, 2000, { y: chest.y - 14 });
+    page.finger("pointerup", chest.x - 14, 2080, { y: chest.y - 14 });
+    const pec = picks.at(-1);
+    expect(pec?.kind === "part" && pec.part.en).toBe("Pectoralis major");
+
+    // Letting a site go clears the callout.
+    page.live.selectSite(null);
+    expect(picks.at(-1)).toBeNull();
+  } finally {
+    page.live.dispose();
+  }
+}, 120_000);
+
+it("packs a loaded mesh for the fit worker and unpacks it the same", async () => {
+  const { fitMeshOf, pack, unpack } = await import("../src/components/inbody/body3dAsset.ts");
+  const { muscle, skin } = await shippedAssets();
+  for (const mesh of [...muscle, ...skin]) {
+    const a = fitMeshOf(mesh);
+    const b = fitMeshOf(unpack(pack(mesh)));
+    expect(b.position).toEqual(a.position);
+    expect(b.cls).toEqual(a.cls);
+    expect(b.limb).toEqual(a.limb);
+    expect(b.index).toEqual(a.index);
+  }
+}, 120_000);
+
+it("downloads the model once into a cache named by its version, reads it offline, and drops old ones", async () => {
+  const { cachedFiles, readManifest } = await vi.importActual<
+    typeof import("../src/components/inbody/body3dScene.ts")
+  >("../src/components/inbody/body3dScene.ts");
+  const stores = new Map<string, Map<string, Response>>([
+    ["body3d-old", new Map()],
+    ["other-app", new Map()],
+  ]);
+  vi.stubGlobal("caches", {
+    open: async (name: string) => {
+      const store = stores.get(name) ?? new Map<string, Response>();
+      stores.set(name, store);
+      return {
+        match: async (url: string) => store.get(url)?.clone(),
+        put: async (url: string, r: Response) => void store.set(url, r),
+      };
+    },
+    keys: async () => [...stores.keys()],
+    delete: async (name: string) => stores.delete(name),
+  });
+  const manifest = {
+    bundle: { version: "v1", sizes: { "a.glb": 3, "tex/b.webp": 2 } },
+  } as unknown as BodyAssets["manifest"];
+  const net = vi.fn(async (url: string) => {
+    if (String(url).endsWith("body3d.json")) return Response.json(manifest);
+    return new Response(new Uint8Array(String(url).includes("a.glb") ? 3 : 2));
+  });
+  vi.stubGlobal("fetch", net);
+  // jsdom's Blob is no use to Node's Response.
+  vi.stubGlobal("Blob", (await import("node:buffer")).Blob);
+  const made = vi.spyOn(URL, "createObjectURL").mockImplementation(() => "blob:x");
+  try {
+    // The first launch: both files fetched at their versioned URLs; each maps to a blob.
+    const urls = await cachedFiles(manifest);
+    expect(net.mock.calls.map(([u]) => u).sort()).toEqual([
+      "/body3d/a.glb?v=v1",
+      "/body3d/tex/b.webp?v=v1",
+    ]);
+    expect(urls?.get(new URL("/body3d/a.glb", location.href).href)).toBe("blob:x");
+    expect(made).toHaveBeenCalledTimes(2);
+    // Older bundles' caches go, no other app's.
+    expect([...stores.keys()].sort()).toEqual(["body3d-v1", "other-app"]);
+    // The next launch: nothing downloaded.
+    net.mockClear();
+    await cachedFiles(manifest);
+    expect(net).not.toHaveBeenCalled();
+    // A newer manifest is taken when the network answers; offline, the copy kept with the cache.
+    net.mockImplementationOnce(async () => Response.json({ bundle: { version: "v2", sizes: {} } }));
+    expect((await readManifest()).bundle?.version).toBe("v2");
+    net.mockImplementationOnce(async () => {
+      throw new Error("offline");
+    });
+    expect((await readManifest()).bundle?.version).toBe("v1");
+  } finally {
+    vi.unstubAllGlobals();
+    made.mockRestore();
+  }
+});
+
+it("fits in the worker exactly as on the main thread, tape and all", async () => {
+  const { pack } = await import("../src/components/inbody/body3dAsset.ts");
+  const { manifest, muscle, skin, fit } = await shippedAssets();
+  const direct = await fit(OWNER);
+  const sent: Array<{ id: number; result?: Awaited<ReturnType<typeof fit>>; error?: string }> = [];
+  const scope: { onmessage: ((e: MessageEvent) => void) | null; postMessage: (m: never) => void } =
+    {
+      onmessage: null,
+      postMessage: (m) => sent.push(m),
+    };
+  vi.stubGlobal("self", scope);
+  try {
+    vi.resetModules();
+    await import("../src/components/inbody/body3dFit.worker.ts");
+    const post = (data: unknown) => scope.onmessage?.({ data } as MessageEvent);
+    post({ type: "init", rig: manifest.rig, muscle: muscle.map(pack), skin: skin.map(pack) });
+    post({ type: "fit", id: 7, numbers: OWNER });
+    const answer = sent.at(-1);
+    expect(answer?.error).toBeUndefined();
+    expect(answer?.id).toBe(7);
+    const r = answer?.result;
+    if (!r?.skin || !direct.skin) throw new Error("no skin fit");
+    for (const key of Object.keys(direct.skin.sites) as Array<keyof typeof direct.skin.sites>)
+      expect(r.skin.sites[key].cm).toBeCloseTo(direct.skin.sites[key].cm, 3);
+    // The tape reached it: his 15 cm wrist, not the sculpt's own.
+    expect(Math.abs(r.skin.sites.wrist.cm - 15)).toBeLessThan(0.3);
+    r.skin.meshes.forEach((m, i) => {
+      expect(m.position).toEqual(direct.skin?.meshes[i]?.position);
+    });
+  } finally {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  }
+}, 120_000);
+
+it("gives up on a fit worker that failed: later fits fail at once, a hung one times out", async () => {
+  const { fitterFor } = await vi.importActual<
+    typeof import("../src/components/inbody/body3dScene.ts")
+  >("../src/components/inbody/body3dScene.ts");
+  const workers: Array<{ onerror: (() => void) | null; terminate: () => void }> = [];
+  vi.stubGlobal(
+    "Worker",
+    class {
+      onmessage = null;
+      onerror: (() => void) | null = null;
+      constructor() {
+        workers.push(this);
+      }
+      postMessage() {}
+      terminate() {}
+    },
+  );
+  const manifest = { rig: {} } as unknown as BodyAssets["manifest"];
+  // It could not start (a 404, out of memory): the waiting fit and every later one fail.
+  const fit = fitterFor(manifest, [], []);
+  const first = fit(OWNER);
+  workers[0]?.onerror?.();
+  await expect(first).rejects.toThrow("body3d fit worker failed");
+  await expect(fit(OWNER)).rejects.toThrow("body3d fit worker failed");
+
+  // One that never answers: the fit fails after a minute, not never.
+  vi.useFakeTimers();
+  try {
+    const hung = fitterFor(manifest, [], [])(OWNER);
+    const failed = expect(hung).rejects.toThrow("timed out");
+    vi.advanceTimersByTime(60_000);
+    await failed;
+  } finally {
+    vi.useRealTimers();
   }
 });

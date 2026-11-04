@@ -101,7 +101,7 @@ describe("lagSignals (§6.1, §14.2)", () => {
     expect(tape(r)[0]?.value).toBeCloseTo(5.07, 2);
     expect(pts(r, "chest")).toBe(2);
     // The same data through readGirths skips arm and chest: using its `now` would be the bug.
-    const read = readGirths(girths);
+    const read = readGirths(girths, "2026-11-19");
     expect(read.find((g) => g.site === "arm")?.state).toBe("skipped");
     expect(read.find((g) => g.site === "chest")?.state).toBe("skipped");
   });

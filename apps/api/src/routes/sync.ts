@@ -2,19 +2,24 @@ import { foodById } from "@forge/content/foods";
 import { type DbOrTx, foodLogItems, programs, sessions, setLogs, sportSessions } from "@forge/db";
 import {
   editableOn,
+  finishTime,
+  foodDayOk,
+  localDate,
+  localMidnight,
   nutrientsFor,
   type SyncOp,
   type SyncResult,
   setsEditableOn,
   syncOpSchema,
 } from "@forge/engine";
-import { and, desc, eq, isNull, lte } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, lte, max, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { readBody } from "../http/body.ts";
+import { sqlState } from "../http/sql-state.ts";
 
 type Rejection = SyncResult["rejected"][number]["error"];
 type Outcome = "applied" | "duplicate" | Rejection;
@@ -22,24 +27,36 @@ type Outcome = "applied" | "duplicate" | Rejection;
 // Each op is parsed on its own so one broken op never turns the whole batch into a 422.
 const syncBody = z.object({ ops: z.array(z.unknown()).min(1).max(100) });
 
-// A food line may wait in the outbox for a week (phone offline, Mac asleep) and may run a few
-// minutes ahead of the server clock.
+// A session change may wait in the outbox for a week (phone offline, Mac asleep) and may run a few
+// minutes ahead of the server clock. Food lines and sports use clientTime below.
 const FOOD_MAX_AGE_MS = 7 * 86_400_000;
 const FOOD_MAX_AHEAD_MS = 5 * 60_000;
-const SET_MAX_AHEAD_MS = 86_400_000;
 
 /** A client time the outbox could really have queued: at most a week old, a few minutes ahead. */
 const plausible = (at: Date, now: Date) =>
   at.getTime() >= now.getTime() - FOOD_MAX_AGE_MS &&
   at.getTime() <= now.getTime() + FOOD_MAX_AHEAD_MS;
 
-/** True for Postgres data errors (SQLSTATE class 22/23), looking through drizzle's `cause`. */
-function isDataError(err: unknown): boolean {
-  for (let e = err; e instanceof Object; e = (e as { cause?: unknown }).cause) {
-    const code = (e as { code?: unknown }).code;
-    if (typeof code === "string" && /^2[23]/.test(code)) return true;
-  }
-  return false;
+// A phone whose clock was set by hand can run minutes ahead. Its "now" is still now: up to an hour
+// ahead, a meal or a sport is taken at the server's now (and so on the server's day), never refused
+// after the screen said "Đã thêm". Further ahead it is a time that has not come.
+const CLAMP_AHEAD_MS = 60 * 60_000;
+
+/** A workout time: up to an hour ahead it is the server's now (CLAMP_AHEAD_MS); null further ahead. */
+function notAhead(at: Date, now: Date): Date | null {
+  if (at.getTime() > now.getTime() + CLAMP_AHEAD_MS) return null;
+  return at > now ? now : at;
+}
+
+/**
+ * When a food line or a sport counts: `at`, or the server's now for a time up to an hour ahead;
+ * null for a time further ahead or on a day older than FOOD_DAYS_BACK (the outbox keeps a week,
+ * and Bữa ăn can still open that day to fix it).
+ */
+function clientTime(at: Date, now: Date): Date | null {
+  if (at.getTime() > now.getTime() + CLAMP_AHEAD_MS) return null;
+  const t = at > now ? now : at;
+  return foodDayOk(localDate(t), localDate(now)) ? t : null;
 }
 
 /** Raw `id` / `op` of what the client sent, so its outbox can match the rejection. */
@@ -57,6 +74,7 @@ async function sessionAccess(tx: DbOrTx, id: string, userId: string) {
       status: sessions.status,
       startedAt: sessions.startedAt,
       finishedAt: sessions.finishedAt,
+      pausedMs: sessions.pausedMs,
     })
     .from(sessions)
     .where(eq(sessions.id, id));
@@ -67,13 +85,67 @@ async function sessionAccess(tx: DbOrTx, id: string, userId: string) {
 type SessionRow = Exclude<Awaited<ReturnType<typeof sessionAccess>>, string>;
 
 /**
- * Whether a change made at `at` may touch the session: always while it is in progress (a queued
- * set may land days later), otherwise only on the days `rule` allows and at a time the outbox could
- * really have queued. Late sets and a reopen keep to the session's own local day; edits and deletes
- * of its logged sets have the week after it (setAccess).
+ * Whether a change made at `at` may touch the session: while it is in progress at any time that has
+ * come (a queued set may land days later; a phone clock set a year ahead may not), otherwise only on
+ * the days `rule` allows and at a time the outbox could really have queued. Late sets and a reopen
+ * keep to the session's own local day; edits and deletes of its logged sets have the week after it
+ * (setAccess).
  */
 const mayChange = (s: SessionRow, at: Date, now: Date, rule = editableOn) =>
-  s.status === "in_progress" || (plausible(at, now) && rule(s, at));
+  (s.status === "in_progress" && notAhead(at, now) !== null) || (plausible(at, now) && rule(s, at));
+
+/**
+ * When the session's newest working set was logged (the web's `logs`, so both decide finishTime
+ * alike: a pain report sent with "Kết thúc" carries the tap's time), or its newest row of any kind
+ * with `anyRow`; null with none.
+ */
+async function lastSetAt(tx: DbOrTx, sessionId: string, anyRow = false): Promise<Date | null> {
+  const [row] = await tx
+    .select({ at: max(setLogs.completedAt) })
+    .from(setLogs)
+    .where(
+      anyRow
+        ? eq(setLogs.sessionId, sessionId)
+        : and(eq(setLogs.sessionId, sessionId), eq(setLogs.isWarmup, false)),
+    );
+  return row?.at ?? null;
+}
+
+/**
+ * Sessions of this user still in progress from a day before `startedAt`: their phone copy is gone
+ * (another device, the app's storage wiped), or a new one could not start. They end where their
+ * last set did: one with nothing logged never happened (as "Huỷ buổi"), a reopened one is done
+ * again, any other is abandoned. Its sets then count for the records and the next loads.
+ * ponytail: one left open on the same day stays until its own phone ends it.
+ */
+async function closeStale(tx: DbOrTx, userId: string, id: string, startedAt: Date) {
+  const stale = await tx
+    .select({ id: sessions.id, startedAt: sessions.startedAt, pausedMs: sessions.pausedMs })
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.userId, userId),
+        eq(sessions.status, "in_progress"),
+        ne(sessions.id, id),
+        lt(sessions.startedAt, localMidnight(localDate(startedAt))),
+      ),
+    );
+  for (const s of stale) {
+    const last = await lastSetAt(tx, s.id, true);
+    if (!last) await tx.delete(sessions).where(eq(sessions.id, s.id));
+    else
+      await tx
+        .update(sessions)
+        .set({
+          status: s.pausedMs > 0 ? "done" : "abandoned",
+          finishedAt: last,
+          // Ended at its last set, the time it sat finished may all lie after that: the reopen
+          // logged nothing, so none of it comes off the session's minutes.
+          pausedMs: last.getTime() - s.startedAt.getTime() > s.pausedMs ? s.pausedMs : 0,
+        })
+        .where(eq(sessions.id, s.id));
+  }
+}
 
 /** The set row behind set.edit / set.delete, with its session, checked for owner and day. */
 async function setAccess(tx: DbOrTx, setId: string, userId: string, at: Date, now: Date) {
@@ -97,6 +169,11 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
         .orderBy(desc(programs.startedAt))
         .limit(1);
       if (!program) return "invalid";
+      const startedAt = notAhead(new Date(op.startedAt), now);
+      // Before 1970 no phone's clock can read. Year 1 has no Vietnam day to close stale sessions by
+      // (a throw that failed the whole batch, so the outbox retried it for ever) and reads back as
+      // 2001. Any later past stays: a queued session lands in its own week and harms nothing.
+      if (!startedAt || startedAt.getTime() < 0) return "invalid";
       // plan.deload comes from the client; only a plan carrying a deload reason counts as a deload here.
       const deload = op.plan.reasons.some(
         (r) => r.ruleId === "deload.scheduled" || r.ruleId === "deload.reactive",
@@ -111,12 +188,14 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
           slotKey: op.slotKey,
           status: "in_progress",
           plan: op.plan,
-          startedAt: new Date(op.startedAt),
+          startedAt,
           deload,
         })
         .onConflictDoNothing({ target: sessions.id })
         .returning({ id: sessions.id });
-      return inserted.length ? "applied" : "duplicate";
+      if (!inserted.length) return "duplicate";
+      await closeStale(tx, userId, op.id, startedAt);
+      return "applied";
     }
     case "set.log": {
       const access = await sessionAccess(tx, op.sessionId, userId);
@@ -139,13 +218,16 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
           .where(eq(setLogs.id, op.id));
         return had ? "duplicate" : "invalid";
       }
-      const { op: _, sessionId, completedAt, ...log } = op;
-      // A session in progress takes any client time (mayChange); a clock far ahead must not stamp a
-      // set in the future, where a pain report would never age out of its 7 days.
-      const stamped = new Date(Math.min(done.getTime(), now.getTime() + SET_MAX_AHEAD_MS));
+      const { op: _, sessionId, completedAt: __, ...log } = op;
+      // A few minutes ahead (a fast phone) is now: a set never counts, or flags pain, from the
+      // future. Behind the start (a clock put back mid-workout) is the start: the set is real, so it
+      // is kept, but it never reads as older than its session.
+      const completedAt = new Date(
+        Math.max(Math.min(done.getTime(), now.getTime()), access.startedAt.getTime()),
+      );
       const inserted = await tx
         .insert(setLogs)
-        .values({ ...log, userId, sessionId, completedAt: stamped })
+        .values({ ...log, userId, sessionId, completedAt })
         .onConflictDoNothing({ target: setLogs.id })
         .returning({ id: setLogs.id });
       return inserted.length ? "applied" : "duplicate";
@@ -188,14 +270,18 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
       const access = await sessionAccess(tx, op.id, userId);
       if (typeof access === "string") return access;
       if (access.status === "in_progress") return "duplicate";
-      if (access.status !== "done" || !mayChange(access, new Date(op.at), now)) return "invalid";
+      const at = new Date(op.at);
+      if (access.status !== "done" || !mayChange(access, at, now)) return "invalid";
       // Back to in progress: the week, the streak and the plan stop counting it until it is
-      // finished again (with fresh answers).
+      // finished again (with fresh answers). The time it sat finished is not session time.
+      const end = access.finishedAt?.getTime() ?? now.getTime();
+      const paused = Math.max(0, Math.min(at.getTime(), now.getTime()) - end);
       await tx
         .update(sessions)
         .set({
           status: "in_progress",
           finishedAt: null,
+          pausedMs: access.pausedMs + paused,
           srpe: null,
           feeling: null,
           jointPain: null,
@@ -224,16 +310,25 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
           return "applied";
         }
       }
+      // Never refused: they are the only ops that end the session. A phone clock ahead is now, one
+      // behind the start is the start, and one left open overnight ends with its last set.
+      const finishedAt = finishTime(
+        access,
+        await lastSetAt(tx, op.id),
+        new Date(
+          Math.min(Date.parse(op.op === "session.finish" ? op.finishedAt : op.at), now.getTime()),
+        ),
+      );
       const set =
         op.op === "session.finish"
           ? {
               status: "done" as const,
-              finishedAt: new Date(op.finishedAt),
+              finishedAt,
               srpe: op.srpe,
               feeling: op.feeling,
               jointPain: op.jointPain,
             }
-          : { status: "abandoned" as const, finishedAt: new Date(op.at) };
+          : { status: "abandoned" as const, finishedAt };
       // A done or abandoned session is final: repeating either op is a duplicate.
       const updated = await tx
         .update(sessions)
@@ -243,24 +338,51 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
       return updated.length ? "applied" : "duplicate";
     }
     case "sport.log": {
-      const { op: _, startedAt, ...sport } = op;
+      const { op: _, startedAt: sent, ...sport } = op;
       // A sport adds kcal to its day's target: never a day ahead, nor older than an outbox keeps it.
-      if (!plausible(new Date(startedAt), now)) return "invalid";
+      const startedAt = clientTime(new Date(sent), now);
+      if (!startedAt) return "invalid";
+      // One body, one sport at a time: a second log of the same match would add its kcal again.
+      // ponytail: no cap on a day's minutes; without overlaps a day holds 24 h plus the last match.
+      const end = new Date(startedAt.getTime() + sport.durationMin * 60_000);
+      const [clash] = await tx
+        .select({ id: sportSessions.id })
+        .from(sportSessions)
+        .where(
+          and(
+            eq(sportSessions.userId, userId),
+            ne(sportSessions.id, sport.id),
+            lt(sportSessions.startedAt, end),
+            // Text, not a Date: beside raw sql no column encodes it, and postgres-js throws on one.
+            sql`${sportSessions.startedAt} + ${sportSessions.durationMin} * interval '1 minute' > ${startedAt.toISOString()}::timestamptz`,
+          ),
+        )
+        .limit(1);
+      if (clash) return "invalid";
       const inserted = await tx
         .insert(sportSessions)
-        .values({ ...sport, userId, startedAt: new Date(startedAt) })
+        .values({ ...sport, userId, startedAt })
         .onConflictDoNothing({ target: sportSessions.id })
         .returning({ id: sportSessions.id });
       return inserted.length ? "applied" : "duplicate";
     }
+    case "sport.delete": {
+      const [row] = await tx
+        .select({ userId: sportSessions.userId })
+        .from(sportSessions)
+        .where(eq(sportSessions.id, op.id));
+      // Gone already: a retried delete.
+      if (!row) return "duplicate";
+      if (row.userId !== userId) return "forbidden";
+      await tx.delete(sportSessions).where(eq(sportSessions.id, op.id));
+      return "applied";
+    }
     case "food.log": {
-      // The schema already tied `day` to loggedAt; the server clock only bounds how old a
-      // queued line may be.
-      const loggedAt = new Date(op.loggedAt);
-      const t = loggedAt.getTime();
-      if (t < now.getTime() - FOOD_MAX_AGE_MS || t > now.getTime() + FOOD_MAX_AHEAD_MS) {
-        return "invalid";
-      }
+      // The schema already tied `day` to loggedAt; the server clock bounds how old a queued line
+      // may be, and a fast phone's "now" becomes the server's, day included.
+      const loggedAt = clientTime(new Date(op.loggedAt), now);
+      if (!loggedAt) return "invalid";
+      const day = localDate(loggedAt); // op.day, unless clamped across midnight
       let line: Pick<
         typeof foodLogItems.$inferInsert,
         "foodId" | "name" | "size" | "kcal" | "proteinG" | "fatG" | "carbG" | "estimate"
@@ -294,25 +416,31 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
           .from(foodLogItems)
           .where(eq(foodLogItems.id, op.replaces));
         if (old && old.userId !== userId) return "forbidden";
+        // An edit takes the old line's place only while that line is live. Another edit of it (a
+        // second device, a stale outbox) or a delete got there first: this one is dropped, so the
+        // meal never counts twice. The guarded update is the gate: a concurrent flush waits on the
+        // row and then finds it gone. The transaction keeps the old line if the insert fails. An
+        // old line never synced (queued, then edited) is just absent.
+        if (old) {
+          const gone = await tx
+            .update(foodLogItems)
+            .set({ deletedAt: now })
+            .where(
+              and(
+                eq(foodLogItems.id, op.replaces),
+                eq(foodLogItems.userId, userId),
+                isNull(foodLogItems.deletedAt),
+              ),
+            )
+            .returning({ id: foodLogItems.id });
+          if (gone.length === 0) return "duplicate";
+        }
       }
       const inserted = await tx
         .insert(foodLogItems)
-        .values({ id: op.id, userId, day: op.day, loggedAt, quantity: op.quantity, ...line })
+        .values({ id: op.id, userId, day, loggedAt, quantity: op.quantity, ...line })
         .onConflictDoNothing({ target: foodLogItems.id })
         .returning({ id: foodLogItems.id });
-      // An edit: the old line goes in the same transaction, only now that the new one is in. A
-      // replay finds it already gone. An old line never synced (queued then edited) is just absent.
-      if (op.replaces)
-        await tx
-          .update(foodLogItems)
-          .set({ deletedAt: now })
-          .where(
-            and(
-              eq(foodLogItems.id, op.replaces),
-              eq(foodLogItems.userId, userId),
-              isNull(foodLogItems.deletedAt),
-            ),
-          );
       return inserted.length ? "applied" : "duplicate";
     }
     case "food.delete": {
@@ -346,6 +474,7 @@ export function syncRoutes(deps: AppDeps) {
       const userId = c.var.user.id;
       const at = deps.now();
       const result: SyncResult = { applied: 0, duplicates: 0, rejected: [] };
+      let failure: unknown;
       // In the order sent, one transaction per op, so a set can follow its session.start.
       for (const raw of body.data.ops) {
         const parsed = syncOpSchema.safeParse(raw);
@@ -354,15 +483,27 @@ export function syncRoutes(deps: AppDeps) {
           try {
             outcome = await db.transaction((tx) => apply(tx, userId, parsed.data, at));
           } catch (err) {
-            // Only bad data rejects the op. Anything else (lost connection, timeout) becomes a 5xx,
-            // so the outbox keeps the op and retries it.
-            if (!isDataError(err)) throw err;
+            // Only bad data rejects the op. Anything else (lost connection, timeout, a bug) ends in
+            // a 5xx, so the outbox keeps the whole batch and retries it; what already landed comes
+            // back a duplicate. A database that answers runs the rest first: one op that always
+            // throws must not hold back the meals and sets behind it.
+            if (!/^2[23]/.test(sqlState(err) ?? "")) {
+              console.error(`sync: ${parsed.data.op} ${parsed.data.id} threw`);
+              failure ??= err;
+              const up = await db.execute(sql`select 1`).then(
+                () => true,
+                () => false,
+              );
+              if (!up) throw err;
+              continue;
+            }
           }
         }
         if (outcome === "applied") result.applied++;
         else if (outcome === "duplicate") result.duplicates++;
         else result.rejected.push({ id: rawKey(raw, "id"), op: rawKey(raw, "op"), error: outcome });
       }
+      if (failure) throw failure;
       return c.json(result);
     },
   );

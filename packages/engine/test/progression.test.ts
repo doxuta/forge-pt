@@ -60,6 +60,16 @@ function last(
   };
 }
 
+describe("the 500 kg a set can log", () => {
+  it("caps every planned load, a declared 500 kg × 10 bench included (was 552,5 kg)", () => {
+    const declared = nextPrescription(null, bench, { loadKg: 500, reps: 10 });
+    expect(declared.loadKg).toBe(500);
+    expect(declared.reason?.ruleId).toBe("calibration.first_set");
+    const step = nextPrescription(last(500, [10, 10, 10], 2), bench, null);
+    expect(step.loadKg).toBe(500);
+  });
+});
+
 describe("nextPrescription", () => {
   it("adds the smallest step when every set hits the top of the range", () => {
     const r = nextPrescription(last(80, [10, 10, 10], 2), bench, null);
@@ -87,6 +97,31 @@ describe("nextPrescription", () => {
     expect(r).toMatchObject({
       loadKg: 8,
       repRange: [12, 26],
+      reason: { ruleId: "progression.reps_first" },
+    });
+  });
+
+  it("takes a big machine step before the cap when every set was far easier than asked", () => {
+    // gainer-steady: lat pulldown 30 x 10 at RIR 5/4/4 (target 2). Weakest set: 30 x (1 + 14/30)
+    // = 44 kg, over the 42 kg that 6 reps at 35 kg need, so the plan stops sitting at 30 kg.
+    const easy = last(30, [10, 10, 10], 4);
+    easy.sets[0] = { ...easy.sets[0], rir: 5 };
+    expect(nextPrescription(easy, latPulldown, null)).toEqual({
+      loadKg: 35,
+      repRange: [6, 10],
+      reason: { ruleId: "progression.double", params: { from: 30, to: 35 } },
+    });
+    // One set only 1 over target: reps first, as before.
+    const near = last(30, [10, 10, 10], 4);
+    near.sets[2] = { ...near.sets[2], rir: 3 };
+    expect(nextPrescription(near, latPulldown, null)).toMatchObject({
+      loadKg: 30,
+      repRange: [6, 11],
+      reason: { ruleId: "progression.reps_first" },
+    });
+    // Far easier, but 20 x 10 at RIR 4 (29.3 kg) says 6 reps at 25 kg (30 kg) would not fit.
+    expect(nextPrescription(last(20, [10, 10, 10], 4), latPulldown, null)).toMatchObject({
+      loadKg: 20,
       reason: { ruleId: "progression.reps_first" },
     });
   });
@@ -248,8 +283,10 @@ describe("the session after a sick day's eased one", () => {
     expect(p).toEqual({
       loadKg: 80,
       repRange: [6, 10],
-      reason: { ruleId: "progression.double", params: { from: 72.5, to: 80 } },
+      reason: { ruleId: "progression.restore", params: { from: 72.5, to: 80 } },
     });
+    // A return to a known load is no earned step, however many plates it puts back.
+    expect(p.reason?.ruleId).not.toBe("progression.double");
   });
 
   it("keeps the eased load when most sets fell short of the range", () => {
@@ -403,5 +440,56 @@ describe("light loads", () => {
     const mixed = last(2, [28, 28, 28], 5, [12, 28]);
     mixed.sets[2] = { ...mixed.sets[2], rir: 3 };
     expect(nextPrescription(mixed, lateralRaise, null).loadKg).toBe(2);
+  });
+});
+
+describe("bodyweight lifts", () => {
+  const pushUp: Exercise = {
+    ...bench,
+    id: "push-up",
+    equipment: ["bodyweight"],
+    repRange: [8, 20],
+    loadType: "bodyweight",
+    e1rmEligible: false,
+  };
+  // A bodyweight plan carries no load, so the API reads every one of its sessions as calibration.
+  const bw = (reps: number[], range: [number, number], missStreak: number): LastPerformance => {
+    const l = last(0, reps, 1, range, null, { calibration: true, missStreak });
+    return { ...l, loadKg: null, sets: l.sets.map((s) => ({ ...s, loadKg: null })) };
+  };
+
+  it("BW-UNDER-RANGE: push-ups at 5/4/4 for two sessions lower the bottom instead of 8-20 again", () => {
+    // One short session holds, as for a loaded lift.
+    expect(nextPrescription(bw([5, 4, 4], [8, 20], 1), pushUp, null)).toEqual({
+      loadKg: null,
+      repRange: [8, 20],
+      reason: null,
+    });
+    expect(nextPrescription(bw([5, 4, 4], [8, 20], 2), pushUp, null)).toEqual({
+      loadKg: null,
+      repRange: [7, 20],
+      reason: { ruleId: "progression.decrease", params: { bottom: 7 } },
+    });
+    // Still short: a rep lower again, until the bottom is one she reaches.
+    expect(nextPrescription(bw([5, 4, 4], [7, 20], 3), pushUp, null).repRange).toEqual([6, 20]);
+    expect(nextPrescription(bw([5, 5, 4], [5, 20], 0), pushUp, null).repRange).toEqual([5, 20]);
+  });
+
+  it("BW-UNDER-RANGE: the lift's own range comes back once every set reaches it", () => {
+    expect(nextPrescription(bw([9, 8, 8], [5, 20], 0), pushUp, null)).toEqual({
+      loadKg: null,
+      repRange: [8, 20],
+      reason: null,
+    });
+    // Not yet on every set: the lowered bottom stays.
+    expect(nextPrescription(bw([9, 8, 7], [5, 20], 0), pushUp, null).repRange).toEqual([5, 20]);
+  });
+
+  it("BW-TOP: the top of the range holds, with no reps-first step to a weight that never comes", () => {
+    expect(nextPrescription(bw([20, 20, 20], [8, 20], 0), pushUp, null)).toEqual({
+      loadKg: null,
+      repRange: [8, 20],
+      reason: null,
+    });
   });
 });

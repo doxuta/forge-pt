@@ -1,0 +1,1 @@
+ALTER TABLE "sessions" ADD COLUMN "paused_ms" integer DEFAULT 0 NOT NULL;

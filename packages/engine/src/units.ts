@@ -1,10 +1,19 @@
 import type { Exercise } from "./domain.ts";
 
 const KG_PATTERN = /^\d{1,3}([.,]\d{1,2})?$/;
-const MAX_KG = 500;
+/** The heaviest load a set can log (parseKg, set.log): no plan may ask for more. */
+export const MAX_KG = 500;
 
 /** A number as Vietnamese users read it, with a decimal comma: 62.5 → "62,5". Used for every number shown. */
 export const formatNumberVi = (n: number): string => String(n).replace(".", ",");
+
+/**
+ * `x` cut (never rounded up) to `digits` decimals, for a number shown next to a cut-off: every
+ * cut-off with that many decimals then reads the same on the shown value as on the raw one.
+ * toPrecision first: 0.57 * 100 is 56.99999…, which must stay 0.57.
+ */
+export const floorTo = (x: number, digits: number): number =>
+  Math.floor(Number((x * 10 ** digits).toPrecision(12))) / 10 ** digits;
 
 /** Parses a user-typed weight in kg ("62,5" and "62.5" both work). Returns null unless 0 < kg <= 500. */
 export function parseKg(input: string): number | null {

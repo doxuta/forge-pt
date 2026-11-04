@@ -1,6 +1,5 @@
 import type { Food } from "@forge/content/foods";
 import {
-  addDays,
   CUSTOM_MAX,
   FOOD_QTY,
   FOOD_SIZES,
@@ -9,6 +8,7 @@ import {
   type FoodParse,
   type FoodPick,
   type FoodSize,
+  foodDayOk,
   localDate,
   normalizeVi,
   nutrientsFor,
@@ -17,7 +17,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
 import { Block, Button, List, ListButton, ListInput } from "konsta/react";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useReducer, useRef, useState } from "react";
 import { atTime, foodRecentQueryOptions, timeOf, useFoodLog } from "../../data/food.ts";
 import { api } from "../../lib/api.ts";
 import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
@@ -31,6 +31,7 @@ import { WhySheet } from "../WhySheet.tsx";
 import {
   capitalized,
   EatenAt,
+  proteinAsk,
   readGrams,
   readKcal,
   ServingFields,
@@ -84,8 +85,10 @@ const parseMeal = (text: string) =>
   });
 
 // The notes are Vietnamese keys, translated where they show (t() reads the language when called).
+// The server answers "search" both when AI did not match and when it was never reached (resting,
+// down, too slow), so the note is true for both: AI did not read it, not "did not understand".
 const FALLBACK_NOTE =
-  "AI chưa hiểu câu này. Đây là các món tìm theo chữ bạn gõ, xem lại trước khi thêm.";
+  "AI chưa đọc được câu này. Đây là các món tìm theo chữ bạn gõ, xem lại trước khi thêm.";
 // The request never reached the server (weak signal): the guesses are ticked, so say what they are.
 const NOT_SENT_NOTE =
   "Không gửi được cho AI. Đây là các món tìm theo chữ bạn gõ, xem lại trước khi thêm.";
@@ -93,6 +96,10 @@ const NOTHING_NOTE = "Không thấy món nào khớp. Thử tên khác, hoặc b
 // The error ranges behind it live in the library card edu.nutrition.food_estimates.
 const ESTIMATE_NOTE = "Số calo của món là ước tính.";
 const GUESS_NOTE = "Món lạ do AI ước tính, có thể lệch nhiều. Sửa số nếu bạn biết rõ hơn.";
+// A line holds at most FOOD_QTY.max servings, and a bigger amount (typed, or read by AI) is cut to
+// it: say so, so 12 egg whites do not quietly become 10.
+const MAX_NOTE =
+  "Mỗi dòng tối đa {n} phần. Ăn nhiều hơn thì thêm dòng này, rồi ghi phần còn lại thêm một lần nữa.";
 
 const guessOf = (e: FoodEstimate): Guess => ({
   e,
@@ -335,6 +342,8 @@ function OwnDish({
   const [kcal, setKcal] = useState("");
   const [protein, setProtein] = useState("");
   const [tried, setTried] = useState(false);
+  // The kcal and protein the protein question was asked for: a second tap on them logs as typed.
+  const [asked, setAsked] = useState<string | null>(null);
 
   const cleanName = name.normalize("NFC").trim();
   const shownName = capitalized(cleanName);
@@ -348,6 +357,8 @@ function OwnDish({
     e.preventDefault();
     setTried(true);
     if (!nameOk || kcalN === null || !kcalOk || proteinN === null || !proteinOk || busy) return;
+    const numbers = `${kcalN}|${proteinN}`;
+    if (proteinAsk(kcalN, proteinN) && asked !== numbers) return setAsked(numbers);
     onAdd({
       foodId: null,
       name: shownName,
@@ -366,7 +377,9 @@ function OwnDish({
     "own-food-kcal":
       tried && !kcalOk
         ? t("Nhập calo là số nguyên từ 0 đến {max}.", { max: numberVi(CUSTOM_MAX.kcal) })
-        : null,
+        : kcalN !== null && proteinN !== null && asked === `${kcalN}|${proteinN}`
+          ? proteinAsk(kcalN, proteinN)
+          : null,
     "own-food-protein": tried && !proteinOk ? t("Nhập đạm từ 0 đến 300 g, hoặc để trống.") : null,
   };
   // Konsta's ListInput passes no aria props to its input: tie each error to its field here.
@@ -443,7 +456,7 @@ function OwnDish({
 
 /**
  * "Ghi bữa ăn": a Món quen chip logs in one tap; or type the meal, tick the dishes, set S/M/L and
- * servings, and add them, on today or one of the 6 days before. "Đọc món" asks AI to split the
+ * servings, and add them, on today or one of the 7 days before. "Đọc món" asks AI to split the
  * sentence (online, AI on); offline the search, Món quen and Tự nhập still log, through the
  * outbox. Render only while open.
  */
@@ -477,8 +490,9 @@ export function FoodLogSheet({
   // of adding). A past day without a time takes the time shown; one that midnight has pushed off
   // the day choice's week is today again, which is what the choice then shows.
   const [picked, setDay] = useState<string | null>(null);
-  const day = picked && picked >= addDays(localDate(new Date()), -6) ? picked : null;
+  const day = picked && foodDayOk(picked, localDate(new Date())) ? picked : null;
   const [time, setTime] = useState<string | null>(null);
+  const [, recheck] = useReducer((n: number) => n + 1, 0);
   const eatenAt = () =>
     day || time ? atTime(day ?? localDate(new Date()), time ?? timeOf(new Date())) : new Date();
   const future = eatenAt() > new Date();
@@ -541,7 +555,9 @@ export function FoodLogSheet({
 
   async function log(lines: RecentFood[]) {
     const at = eatenAt();
-    if (at > new Date()) return; // the field says so
+    // Not come yet: the field says so once the sheet renders again, which a tap past midnight
+    // (the screen still drawn before it) would not do on its own.
+    if (at > new Date()) return recheck();
     setBusy(true);
     setFailed(false);
     let items: FoodLogItem[];
@@ -593,14 +609,24 @@ export function FoodLogSheet({
             value={time ?? timeOf(new Date())}
             day={day ?? localDate(new Date())}
             future={future}
-            onChange={(value) => setTime(value || null)}
+            onChange={(value) => {
+              setTime(value || null);
+              // A time is picked on the day shown: 23:50 picked at 23:55 stays that day's 23:50
+              // when the add lands past midnight.
+              if (value) setDay((d) => d ?? localDate(new Date()));
+            }}
             onDay={(d) => setDay(d === localDate(new Date()) ? null : d)}
           />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto pb-4">
           {own ? (
             <OwnDish
-              defaultName={text.trim().slice(0, 60)}
+              // 60 UTF-16 units as the name field counts them, but never half an emoji: a lone
+              // high surrogate at the cut would be saved as "�".
+              defaultName={text
+                .trim()
+                .slice(0, 60)
+                .replace(/[\uD800-\uDBFF]$/, "")}
               busy={busy}
               onAdd={(line) => void log([line])}
               onBack={() => setOwn(false)}
@@ -714,6 +740,9 @@ export function FoodLogSheet({
               </ul>
               {guesses.length > 0 && (
                 <p className="px-4 pt-2 t-foot text-text-2">{t(GUESS_NOTE)}</p>
+              )}
+              {candidates.some((c) => c.quantity >= FOOD_QTY.max) && (
+                <p className="px-4 pt-2 t-foot text-text-2">{t(MAX_NOTE, { n: FOOD_QTY.max })}</p>
               )}
               <p className="px-4 pt-2 t-foot text-text-2">{t(ESTIMATE_NOTE)}</p>
               <LinkRow sheet className="mt-3" onClick={() => setWhy(true)}>

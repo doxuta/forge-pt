@@ -318,7 +318,8 @@ describe("GET /api/stats", () => {
         kind: "travel" as const,
       })),
     );
-    expect(await streak()).toBe(1);
+    // The week of 12/10, and the one away: its one session is all a week marked through needs.
+    expect(await streak()).toBe(2);
   });
 });
 
@@ -394,6 +395,49 @@ describe("GET /api/progress", () => {
     expect((await month("tháng 11")).status).toBe(422);
   });
 
+  it("counts meals logged for the days before onboarding, which Bữa ăn lists, against the first target", async () => {
+    const env = await setupApp(new Date("2026-11-04T05:00:00Z")); // Wed 12:00, first day in Forge
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    const first = await progress(u);
+    const meal = (day: string) => ({
+      op: "food.log",
+      id: crypto.randomUUID(),
+      loggedAt: new Date(`${day}T12:00:00+07:00`).toISOString(),
+      day,
+      foodId: null,
+      name: "Cơm nhà",
+      size: null,
+      quantity: 1,
+      kcal: 2000,
+      proteinG: 120,
+    });
+    const back = ["2026-11-03", "2026-11-02", "2026-11-01", "2026-10-31"];
+    const res = await u.post("/api/sync", { ops: back.map(meal) });
+    expect(await res.json()).toMatchObject({ applied: 4, rejected: [] });
+    expect((await u.get("/api/food/day?day=2026-11-01")).status).toBe(200);
+
+    const v = await progress(u);
+    expect(v.weekCheck.foodDaysLogged).toBe(4);
+    expect(v.foodDays.map((d) => d.day)).toEqual(["2026-11-04", ...back]);
+    expect(v.foodDays[1]).toMatchObject({
+      kcal: 2000,
+      targetKcal: first.foodDays[0].targetKcal,
+      targetProteinG: first.foodDays[0].targetProteinG,
+    });
+    const month = async (m: string) =>
+      ((await (await u.get(`/api/progress/food-month?month=${m}`)).json()) as { days: FoodDay[] })
+        .days;
+    expect((await month("2026-11")).map((d) => [d.day, d.kcal])).toEqual([
+      ["2026-11-01", 2000],
+      ["2026-11-02", 2000],
+      ["2026-11-03", 2000],
+      ["2026-11-04", null],
+    ]);
+    // A day with no meal before the first target stays out.
+    expect((await month("2026-10")).map((d) => d.day)).toEqual(["2026-10-31"]);
+  });
+
   it("checks the 7 days before today: food from 4 logged days, sessions, sleep from 3 nights", async () => {
     const env = await setupApp(new Date("2026-11-02T12:00:00Z"));
     const u = await authed(env.app, env.db, env.clock);
@@ -430,9 +474,52 @@ describe("GET /api/progress", () => {
       foodDaysLogged: 4,
       kcal: { mark: "low", avg: 1800, target },
       protein: { mark: "ok", avg: 150, target: v.foodDays[0].targetProteinG },
-      sessions: { mark: "low", done: 0, planned: 4 },
+      // No program yet: nothing is planned, so nothing is short.
+      sessions: { mark: "unknown", done: 0, planned: 4, newProgram: true },
       sleep: { mark: "low", nights: 4, avgMinutes: 330 },
       checkinStatus: "calibrating",
+    });
+  });
+
+  it("reads the kidney limit into the week's protein: a ceiling, never low", async () => {
+    const env = await setupApp(new Date("2026-11-02T12:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    const answers = {
+      age: 30,
+      exercisesRegularly: true,
+      knownDisease: false,
+      symptoms: false,
+      pregnantOrBreastfeeding: false,
+      insulinOrSulfonylurea: false,
+      kidneyDisease: true,
+    };
+    const screened = await u.post("/api/screening", { answers, attestedClearance: false });
+    expect(screened.status).toBeLessThan(300);
+    await u.put("/api/profile", USER_A);
+    await progress(u);
+    for (let i = 0; i < 4; i++) {
+      env.clock.now = new Date(`${addDays("2026-11-02", i)}T12:00:00Z`);
+      const ops = [
+        {
+          op: "food.log",
+          id: crypto.randomUUID(),
+          loggedAt: env.clock.now.toISOString(),
+          day: addDays("2026-11-02", i),
+          foodId: null,
+          name: "Cơm nhà",
+          size: null,
+          quantity: 1,
+          kcal: 1800,
+          proteinG: 20,
+        },
+      ];
+      expect((await u.post("/api/sync", { ops })).status).toBe(200);
+    }
+    env.clock.now = new Date("2026-11-06T12:00:00Z");
+    expect((await progress(u)).weekCheck.protein).toMatchObject({
+      mark: "ok",
+      avg: 20,
+      ceiling: true,
     });
   });
 
@@ -605,7 +692,7 @@ describe("GET /api/progress", () => {
     expect(stats.thisWeekDone).toBe(0);
   });
 
-  it("judges a new goal only from the switch on: unclear for its first 21 days", {
+  it("judges a new goal only from the switch on: unclear for its first 28 days", {
     timeout: 120_000,
   }, async () => {
     // scratchpad sim/goalflip.ts: 40 mornings of a cut, then a switch to gain on day N.
@@ -645,13 +732,13 @@ describe("GET /api/progress", () => {
     const bulk = { ...USER_A, goal: "gain", ratePctPerWeek: 0.25 };
     expect((await u.put("/api/profile", bulk)).status).toBe(200);
     // Read by the gain goal, those four cut weeks would say "not gaining" from day N on.
-    for (let k = 0; k <= 21; k++) {
+    for (let k = 0; k <= 28; k++) {
       const today = addDays(N, k);
       env.clock.now = new Date(`${today}T01:00:00Z`);
       await weigh(today, Math.round((76.8 + 0.03 * k) * 100) / 100);
       const { verdict } = await progress(u);
-      if (k <= 20) expect(verdict.kind, today).toBe("unclear");
-      // Three weeks since the switch: the window opens on time.
+      if (k <= 27) expect(verdict.kind, today).toBe("unclear");
+      // Three weeks past the settling week the check-in skips too: the window opens on time.
       else expect(verdict.weightChange, today).not.toBeNull();
     }
   });
@@ -676,7 +763,7 @@ describe("GET /api/progress", () => {
     expect(held.expectedChange).toBeLessThan(1);
     expect(capped.ratePctPerWeek).toBe(0.25);
     // A new rate on the same goal: the weeks before it are not read by it.
-    const slower = { ...bulk, ratePctPerWeek: 0.25 };
+    const slower = { ...bulk, ratePctPerWeek: 0.15 };
     expect((await u.put("/api/profile", slower)).status).toBe(200);
     expect((await progress(u)).verdict.kind).toBe("unclear");
   });
@@ -725,6 +812,16 @@ describe("GET /api/progress", () => {
     });
   });
 
+  it("cuts the waist-to-height ratio like BMI: 0,4994 shows 0,49, as lean as the engine reads it", async () => {
+    const env = await setupApp(new Date("2026-11-02T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", { ...USER_A, heightCm: 158, weightKg: 52, waistCm: 78.9 });
+    expect((await progress(u)).body).toMatchObject({ whtr: 0.49 });
+    // BMI exactly 25 by hand (64 / 1,6²) is 25,0 and obese, not 24,9.
+    await u.put("/api/profile", { ...USER_A, heightCm: 160, weightKg: 64, waistCm: 80 });
+    expect((await progress(u)).body).toMatchObject({ bmi: 25, bmiBand: "obese", whtr: 0.5 });
+  });
+
   it("reads the newest waist log and lists every log", async () => {
     const env = await setupApp(new Date("2026-11-23T01:00:00Z"));
     const u = await authed(env.app, env.db, env.clock);
@@ -740,6 +837,14 @@ describe("GET /api/progress", () => {
       { day: "2026-11-20", cm: 86.5 },
     ]);
     expect(v.reasons).toContainEqual({ ruleId: "body.waist", params: { cm: 86.5 } });
+  });
+
+  it("tells Tuần của bạn this Monday's target change while it stands", async () => {
+    const { u } = await adjustedOn1123();
+    expect((await progress(u)).weekCheck.targetChange).toEqual({ fromKcal: 2360, toKcal: 2240 });
+    // Undone, the old target is back: no change to name.
+    expect((await u.post("/api/targets/undo", {})).status).toBe(200);
+    expect((await progress(u)).weekCheck).not.toHaveProperty("targetChange");
   });
 
   it("projects a band only after the first estimate", async () => {
@@ -1035,6 +1140,120 @@ describe("GET /api/progress", () => {
       { day: "2026-11-02", e1rm: expect.closeTo(83.3, 1) },
     ]);
     expect(v.lifts.map((l) => l.exerciseId)).not.toContain("chest-dip");
+  });
+
+  it("marks the point of a lift Forge lightened on purpose, and the verdict skips it", async () => {
+    const env = await setupApp(new Date("2026-11-01T01:00:00Z"));
+    const u = await authed(env.app, env.db, env.clock);
+    await u.put("/api/profile", USER_A);
+    await u.put("/api/equipment", { equipmentIds: EQUIPMENT.map((q) => q.id) });
+    const { programId } = (await (await u.post("/api/program", {})).json()) as {
+      programId: string;
+    };
+    const SQUAT = "barbell-back-squat";
+    // Two sessions as planned, then the comeback after a break at 0.9 of the load, then the ramp's
+    // next session: same eased load, the break named only on the session.
+    const ramp = { ruleId: "break.return", params: { days: 16, loadFactor: 0.9 } } as const;
+    const done = [
+      ["2026-11-02", 45, [], []],
+      ["2026-11-04", 45, [], []],
+      ["2026-11-06", 40, [ramp], [ramp]],
+      ["2026-11-07", 40, [], [ramp]],
+    ] as const;
+    for (const [d, loadKg, reasons, planReasons] of done) {
+      const id = crypto.randomUUID();
+      const startedAt = new Date(`${d}T11:00:00Z`);
+      await env.db.insert(sessions).values({
+        id,
+        userId: u.userId,
+        programId,
+        templateKey: "ul4",
+        slotKey: "lower_a",
+        status: "done",
+        plan: {
+          templateKey: "ul4",
+          slotKey: "lower_a",
+          nameVi: "lower_a",
+          exercises: [
+            {
+              itemKey: "lower_a:0",
+              exerciseId: SQUAT,
+              role: "main",
+              sets: [{ targetReps: [6, 10], targetRir: 2, loadKg }],
+              restSec: 180,
+              substitutes: [],
+              reasons: [...reasons],
+            },
+          ],
+          estimatedMinutes: 60,
+          deload: false,
+          reasons: [...planReasons],
+        },
+        startedAt,
+        finishedAt: new Date(startedAt.getTime() + 3_600_000),
+      });
+      await env.db.insert(setLogs).values({
+        id: crypto.randomUUID(),
+        userId: u.userId,
+        sessionId: id,
+        exerciseId: SQUAT,
+        setIndex: 0,
+        loadKg,
+        reps: 8,
+        rir: 2,
+        pain: null,
+        isWarmup: false,
+        completedAt: new Date(startedAt.getTime() + 60_000),
+        swappedFrom: null,
+      });
+    }
+    env.clock.now = new Date("2026-11-08T01:00:00Z");
+    const points = (await progress(u)).lifts.find((l) => l.exerciseId === SQUAT)?.points;
+    expect(points?.map((p) => [p.day, p.eased ?? false])).toEqual([
+      ["2026-11-02", false],
+      ["2026-11-04", false],
+      ["2026-11-06", true],
+      ["2026-11-07", true],
+    ]);
+  });
+
+  it("never judges the days before the first program as missed sessions", async () => {
+    // Onboarded Monday 2026-11-02 08:00 +07, trained Mon, Tue, Thu and Fri at 18:00.
+    const env = await setupApp(new Date("2026-11-02T01:00:00Z"));
+    const u = await member(env);
+    const marks: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      const d = addDays("2026-11-02", i);
+      env.clock.now = new Date(`${d}T01:00:00Z`);
+      marks.push((await progress(u)).weekCheck.sessions.mark);
+      if ([0, 1, 3, 4].includes(i)) await doneSession(env, u, new Date(`${d}T11:00:00Z`));
+    }
+    // Day 1 and 2: too early to tell; then on pace every morning of the first week.
+    expect(marks).toEqual(["unknown", "unknown", "ok", "ok", "ok", "ok", "ok"]);
+    // A new program (days per week changed) on Sunday does not restart the count.
+    await u.post("/api/program", {});
+    env.clock.now = new Date("2026-11-09T01:00:00Z");
+    expect((await progress(u)).weekCheck.sessions).toEqual({ mark: "ok", done: 4, planned: 4 });
+  });
+
+  it("paces a program started Wednesday night from its own days", async () => {
+    const env = await setupApp(new Date("2026-11-04T13:00:00Z")); // Wed 20:00 +07
+    const u = await member(env);
+    expect((await progress(u)).weekCheck.sessions).toEqual({
+      mark: "unknown",
+      done: 0,
+      planned: 0,
+      daysInPlan: 0,
+    });
+    for (const d of ["2026-11-05", "2026-11-07"])
+      await doneSession(env, u, new Date(`${d}T11:00:00Z`));
+    env.clock.now = new Date("2026-11-09T01:00:00Z"); // Monday: Wed to Sun are plan days
+    expect((await progress(u)).weekCheck.sessions).toEqual({
+      mark: "ok",
+      done: 2,
+      planned: 2,
+      daysInPlan: 5,
+    });
   });
 
   it("explains lean gain only for a gain goal", async () => {
