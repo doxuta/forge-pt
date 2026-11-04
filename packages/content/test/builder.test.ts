@@ -1069,3 +1069,61 @@ it("DECREASE: a lat pulldown short of its reps at 30 kg holds 30 kg, and its car
     "thiếu dụng cụ",
   );
 });
+
+it("BW-UNDER-RANGE: push-ups short of 8 twice plan a lower bottom at the usual RIR, and an easier swap", () => {
+  const equipment = new Set(["dumbbells", "bodyweight"]);
+  const short = (exerciseId: string, reps: number[], missStreak: number): LastPerformance => ({
+    ...holdBench(0),
+    loadKg: null,
+    repRange: [8, 20],
+    // The API reads a bodyweight plan, which carries no load, as a calibration session.
+    calibration: true,
+    missStreak,
+    sets: reps.map((r, i) => ({
+      ...holdBench(0).sets[i],
+      exerciseId,
+      loadKg: null,
+      reps: r,
+      rir: 1,
+    })),
+  });
+  const fresh = buildSession(base({ level: "novice", equipment }));
+  // A first session: the lift's own range, no calibration card, and the easier variant offered.
+  const first = exOf(fresh, "push-up");
+  expect(first.sets[0]).toEqual({ targetReps: [8, 20], targetRir: 2, loadKg: null });
+  expect(first.reasons.map((r) => r.ruleId)).toEqual(["rir.target"]);
+  expect(first.substitutes).toContain("incline-push-up");
+
+  const s = buildSession(
+    base({
+      level: "novice",
+      equipment,
+      lastPerformance: new Map([["push-up", short("push-up", [5, 4, 4], 2)]]),
+    }),
+  );
+  const pushUp = exOf(s, "push-up");
+  expect(pushUp.sets[0]).toEqual({ targetReps: [7, 20], targetRir: 2, loadKg: null });
+  const reason = pushUp.reasons.find((r) => r.ruleId === "progression.decrease");
+  expect(reason).toEqual({ ruleId: "progression.decrease", params: { bottom: 7 } });
+  const card = explain(reason as NonNullable<typeof reason>);
+  expect(card.bodyVi).toContain("số lần thấp nhất còn 7; nếu vẫn quá khó, bấm nút Đổi bài");
+  expect(card.bodyVi).not.toMatch(/ kg|\{/u);
+  expect(card.bodyEn).toContain("the bottom of the range is now 7");
+  expect(card.bodyEn).not.toMatch(/ kg|adds weight|\{/u);
+
+  // A deload keeps last time's range rather than moving it.
+  const deload = exOf(
+    buildSession(
+      base({
+        level: "novice",
+        equipment,
+        deloadReason: "deload.scheduled",
+        lastPerformance: new Map([
+          ["push-up", { ...short("push-up", [6, 6, 6], 0), repRange: [6, 20] }],
+        ]),
+      }),
+    ),
+    "push-up",
+  );
+  expect(deload.sets[0].targetReps).toEqual([6, 20]);
+});

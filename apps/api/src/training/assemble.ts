@@ -307,12 +307,14 @@ export async function loadEngineInputs(
   for (const [id, list] of sessionsByExercise) {
     const ex = exerciseById(id);
     if (!ex) continue;
-    // The newest non-deload session with a loaded working set: a deload's light loads must not
-    // drive progression, and a session that only holds a pain report (a warm-up entry with no
-    // load, logged when the lifter swapped away or stopped) must not hide the last real
-    // performance. The pain both of them report still counts for the hold.
+    // The newest non-deload session with a loaded working set (any working set for a bodyweight
+    // lift): a deload's light loads must not drive progression, and a session that only holds a
+    // pain report (a warm-up entry with no load, logged when the lifter swapped away or stopped)
+    // must not hide the last real performance. The pain both of them report still counts for the
+    // hold.
+    const bodyweight = ex.loadType === "bodyweight";
     const at = list.findIndex(
-      (s) => !isDeload(s) && plannedFor(s, ex).working.some((l) => l.loadKg !== null),
+      (s) => !isDeload(s) && plannedFor(s, ex).working.some((l) => bodyweight || l.loadKg !== null),
     );
     const src = list[at];
     if (!src) continue;
@@ -320,7 +322,7 @@ export async function loadEngineInputs(
     const laterPain = list
       .slice(0, at)
       .flatMap((s) => plannedFor(s, ex).logs.filter((l) => l.pain !== null));
-    const loaded = p.working.findLast((l) => l.loadKg !== null) as Log;
+    const loaded = p.working.findLast((l) => l.loadKg !== null);
     let missStreak = 0;
     for (const s of list.slice(at).filter((x) => !isDeload(x))) {
       const q = plannedFor(s, ex);
@@ -328,7 +330,7 @@ export async function loadEngineInputs(
       missStreak++;
     }
     lastPerformance.set(id, {
-      loadKg: loaded.loadKg,
+      loadKg: bodyweight ? null : (loaded?.loadKg ?? null),
       repRange: p.repRange,
       targetRir: p.targetRir,
       sets: [...p.logs, ...laterPain],

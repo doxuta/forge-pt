@@ -411,3 +411,54 @@ describe("light loads", () => {
     expect(nextPrescription(mixed, lateralRaise, null).loadKg).toBe(2);
   });
 });
+
+describe("bodyweight lifts", () => {
+  const pushUp: Exercise = {
+    ...bench,
+    id: "push-up",
+    equipment: ["bodyweight"],
+    repRange: [8, 20],
+    loadType: "bodyweight",
+    e1rmEligible: false,
+  };
+  // A bodyweight plan carries no load, so the API reads every one of its sessions as calibration.
+  const bw = (reps: number[], range: [number, number], missStreak: number): LastPerformance => {
+    const l = last(0, reps, 1, range, null, { calibration: true, missStreak });
+    return { ...l, loadKg: null, sets: l.sets.map((s) => ({ ...s, loadKg: null })) };
+  };
+
+  it("BW-UNDER-RANGE: push-ups at 5/4/4 for two sessions lower the bottom instead of 8-20 again", () => {
+    // One short session holds, as for a loaded lift.
+    expect(nextPrescription(bw([5, 4, 4], [8, 20], 1), pushUp, null)).toEqual({
+      loadKg: null,
+      repRange: [8, 20],
+      reason: null,
+    });
+    expect(nextPrescription(bw([5, 4, 4], [8, 20], 2), pushUp, null)).toEqual({
+      loadKg: null,
+      repRange: [7, 20],
+      reason: { ruleId: "progression.decrease", params: { bottom: 7 } },
+    });
+    // Still short: a rep lower again, until the bottom is one she reaches.
+    expect(nextPrescription(bw([5, 4, 4], [7, 20], 3), pushUp, null).repRange).toEqual([6, 20]);
+    expect(nextPrescription(bw([5, 5, 4], [5, 20], 0), pushUp, null).repRange).toEqual([5, 20]);
+  });
+
+  it("BW-UNDER-RANGE: the lift's own range comes back once every set reaches it", () => {
+    expect(nextPrescription(bw([9, 8, 8], [5, 20], 0), pushUp, null)).toEqual({
+      loadKg: null,
+      repRange: [8, 20],
+      reason: null,
+    });
+    // Not yet on every set: the lowered bottom stays.
+    expect(nextPrescription(bw([9, 8, 7], [5, 20], 0), pushUp, null).repRange).toEqual([5, 20]);
+  });
+
+  it("BW-TOP: the top of the range holds, with no reps-first step to a weight that never comes", () => {
+    expect(nextPrescription(bw([20, 20, 20], [8, 20], 0), pushUp, null)).toEqual({
+      loadKg: null,
+      repRange: [8, 20],
+      reason: null,
+    });
+  });
+});

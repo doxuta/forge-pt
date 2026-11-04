@@ -264,15 +264,23 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         substitutes: [],
         reasons: [{ ruleId: "plyo.block" }],
       };
-    if (ex.loadType === "bodyweight")
+    const last = input.lastPerformance.get(ex.id) ?? null;
+    if (ex.loadType === "bodyweight") {
+      // No load to calibrate or ease: only the rep range moves, its bottom a rep lower each session
+      // the lift keeps falling short and back once the reps reach it. A deload keeps last time's
+      // range; a swapped-in lift starts on its own.
+      const fresh = d.swapped || last === null;
+      const p = fresh || deloadReason !== null ? null : nextPrescription(last, ex, null);
+      const repRange = fresh ? ex.repRange : (p?.repRange ?? last.repRange);
+      const decrease = p?.reason?.ruleId === "progression.decrease" ? [p.reason] : [];
       return {
         ...shell,
-        sets: repeat(ex.repRange, targetRirFor(ex), null),
+        sets: repeat(repRange, targetRirFor(ex), null),
         substitutes: [],
-        reasons: swapReasons,
+        reasons: [...decrease, ...swapReasons],
       };
+    }
 
-    const last = input.lastPerformance.get(ex.id) ?? null;
     // The RIR step 6b ends up asking for (break ramp, then moderate-only), so a load calibrated
     // from an e1RM is one the lifter can move for the bottom of the range at that RIR. A deload
     // keeps the same loads on purpose and is left out.

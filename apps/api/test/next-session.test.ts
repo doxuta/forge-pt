@@ -1119,3 +1119,40 @@ describe("audit regressions (training wiring)", () => {
     });
   });
 });
+
+describe("bodyweight lifts", () => {
+  it("BW-UNDER-RANGE: push-ups short of 8 for two sessions plan a lower bottom, at RIR 2", async () => {
+    const { db, clock, u, programId, next } = await ready();
+    // Home dumbbells, no bench: push-ups are the chest lifts.
+    await u.put("/api/equipment", { equipmentIds: ["dumbbells", "bodyweight"] });
+    const bw = (n: number[]): Log[] =>
+      n.map((reps) => ({ exerciseId: "push-up", loadKg: null, reps, rir: 1 }));
+    const pushUp = (itemKey: string) => ex(itemKey, "push-up", null, [8, 20], 2, "main");
+    await seed(
+      db,
+      u.userId,
+      programId,
+      ago(clock, 6),
+      plan("upper_a", [pushUp("upper_a:0")]),
+      bw([5, 4, 4]),
+    );
+    await seed(db, u.userId, programId, ago(clock, 5), plan("lower_a"));
+    await seed(
+      db,
+      u.userId,
+      programId,
+      ago(clock, 4),
+      plan("upper_b", [pushUp("upper_b:1")]),
+      bw([5, 4, 4]),
+    );
+    await seed(db, u.userId, programId, ago(clock, 3), plan("lower_b"));
+
+    const ua = await next();
+    expect(ua.slotKey).toBe("upper_a");
+    const main = find(ua.plan, "upper_a:0");
+    expect(main.exerciseId).toBe("push-up");
+    expect(main.sets[0]).toEqual({ targetReps: [7, 20], targetRir: 2, loadKg: null });
+    expect(main.reasons).toContainEqual({ ruleId: "progression.decrease", params: { bottom: 7 } });
+    expect(main.reasons.map((r) => r.ruleId)).not.toContain("calibration.first_set");
+  });
+});

@@ -500,21 +500,23 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Giảm tạ hoặc số lần",
     bodyVi:
       "Buổi này nhẹ đi một chút để bạn làm lại được đủ số lần. " +
-      "Hai buổi liền, phần lớn hiệp của bài này chưa làm đủ số lần thấp nhất, nên Forge giảm tạ khoảng 5%, hoặc giữ tạ và hạ số lần thấp nhất khi nấc tạ nhỏ nhất của bài bớt quá nhiều. " +
+      "Hai buổi liền, phần lớn hiệp của bài này chưa làm đủ số lần thấp nhất, nên Forge giảm tạ khoảng 5%, hoặc hạ số lần thấp nhất khi bài không dùng tạ hay nấc tạ nhỏ nhất của bài bớt quá nhiều. " +
       "Mức tạ giảm từ {from} kg xuống {to} kg. " +
       "Buổi này giữ {from} kg, số lần thấp nhất còn {reps}. " +
-      "Khi làm lại được tới số lần cao nhất, Forge tăng tạ như bình thường.",
+      "Bài này tập bằng sức nặng cơ thể nên số lần thấp nhất còn {bottom}; nếu vẫn quá khó, bấm nút Đổi bài để chọn bài khác. " +
+      "Khi bạn làm lại được đủ số lần, Forge tăng dần trở lại như bình thường.",
     titleEn: "Lowering the weight or reps",
     bodyEn:
       "This session is a little easier so you can hit your reps again. " +
-      "Two sessions in a row, most sets of this lift fell short of the bottom of the rep range, so Forge lowers the weight by about 5%, or keeps it and lowers the bottom of the range when the lift's smallest weight step would take off too much. " +
+      "Two sessions in a row, most sets of this lift fell short of the bottom of the rep range, so Forge lowers the weight by about 5%, or lowers the bottom of the range when the lift uses no weight or its smallest weight step would take off too much. " +
       "The weight goes from {from} kg down to {to} kg. " +
       "This session stays at {from} kg, with the bottom of the range at {reps}. " +
-      "Once you reach the top of the range again, Forge adds weight as usual.",
+      "This lift uses your bodyweight, so the bottom of the range is now {bottom}; if it is still too hard, tap Swap exercise to pick another one. " +
+      "Once you hit your reps again, Forge builds back up as usual.",
     sources: [
       forge(
-        "giảm 5% sau 2 buổi liền không đủ số lần; khi nấc tạ nhỏ nhất bớt quá 1,5 lần mức đó thì giữ tạ và hạ số lần thấp nhất đi 1",
-        "lower by 5% after 2 sessions in a row short of reps; when the smallest step would take off over 1.5 times that, keep the weight and lower the bottom of the range by 1",
+        "giảm 5% sau 2 buổi liền không đủ số lần; khi nấc tạ nhỏ nhất bớt quá 1,5 lần mức đó, hoặc bài không dùng tạ, thì giữ tạ và hạ số lần thấp nhất đi 1",
+        "lower by 5% after 2 sessions in a row short of reps; when the smallest step would take off over 1.5 times that, or the lift uses no weight, keep the weight and lower the bottom of the range by 1",
       ),
     ],
   },
