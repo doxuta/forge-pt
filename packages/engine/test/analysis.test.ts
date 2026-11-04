@@ -1,21 +1,31 @@
 import { describe, expect, it } from "vitest";
 import {
   ANALYSIS,
+  addDays,
   analyzeBody,
   type BodyAnalysis,
   type BodyAnalysisInput,
   buttMaxLeanKg,
   chestClearAnkle,
   compareScans,
+  E1RM_GAIN_PCT_4W,
+  ENERGY,
+  type FoodDay,
   foodGate,
   type GirthLog,
   type InBodyScan,
   JARGON_PATTERN,
+  logState,
+  PROTEIN_OK,
   rescanFrom,
   scanLongWindow,
   sheetChecks,
   sleepGate,
+  slopeSe,
+  trendState,
+  type WeighIn,
   weighGate,
+  weightSlope,
 } from "../src/index.ts";
 import { APR, BASE, NOV, OWNER_GIRTHS } from "./fixtures.ts";
 
@@ -40,6 +50,7 @@ const input = (over: Partial<BodyAnalysisInput> = {}): BodyAnalysisInput => ({
   steps: { avg: null, prevAvg: null },
   targets: {
     targetKcal: 2500,
+    maintenanceKcal: 2400,
     status: "calibrating",
     weekChange: null,
     macros: {
@@ -495,10 +506,10 @@ describe("targets and what to measure next (§5.8, §5.9)", () => {
 });
 
 describe("findings and words (§10, §14.2)", () => {
-  it("leads with the owner's muscle mass and keeps every title and first sentence free of digits", () => {
+  it("leads with the missing surplus, then muscle mass, and keeps titles free of digits (§15)", () => {
     expect(OWNER.headline).toEqual({
-      vi: "Lượng cơ dưới trung bình.",
-      en: "Muscle is below average.",
+      vi: "Chưa có phần ăn dư để xây cơ; lượng cơ dưới trung bình.",
+      en: "No surplus to build muscle yet; muscle is below average.",
     });
     const tones = OWNER.findings.map((f) => f.tone);
     expect(tones).toEqual(
@@ -625,7 +636,8 @@ describe("findings and words (§10, §14.2)", () => {
   });
 
   it("never says all is fine while something is to watch, and shows FFMI past 39", () => {
-    const older = analyzeBody(input({ profile: { ...input().profile, age: 45 } }));
+    // Recomp: no gain causes, so the headline falls back to the watch line.
+    const older = analyzeBody(input({ profile: { ...input().profile, age: 45, goal: "recomp" } }));
     const ffmi = find(older, "mass.ffmi");
     expect(ffmi).toMatchObject({ tone: "good", title: { vi: "Chỉ số khối nạc" } });
     expect(ffmi?.body.vi).toContain("Chỉ số khối nạc (FFMI) 17,1.");
@@ -711,5 +723,383 @@ describe("findings and words (§10, §14.2)", () => {
   it("keeps its constants where §2 puts them", () => {
     expect(ANALYSIS.mdc).toEqual({ smm: [1.4, 0.9], ffm: [2, 1.3], fm: [2, 1.3], pbf: [2.8, 1.8] });
     expect(ANALYSIS.kcalPerKg).toEqual({ fat: 9440, lean: 1816 });
+  });
+});
+
+// §5.7: residuals +a −a −a +a around the line, so the OLS and Huber fits are exact and
+// 1.4826 · MAD = 0.4 kg, the fixture σ of §14.2.
+const SIGMA = 0.4;
+const A = SIGMA / 1.4826;
+const PATTERN = [1, -1, -1, 1];
+const line = (days: number, kgPerWeek: number, end = TODAY): WeighIn[] =>
+  Array.from({ length: days }, (_, i) => ({
+    day: addDays(end, i - days + 1),
+    kg: 56 + (kgPerWeek / 7) * i + A * (PATTERN[i % 4] as number),
+    status: "ok" as const,
+  }));
+const food = (kcal: number, proteinG = 120, n = 14, approx = false): FoodDay[] =>
+  Array.from({ length: n }, (_, i) => ({
+    day: addDays(TODAY, -i),
+    kcal,
+    proteinG,
+    approx,
+    targetKcal: 2500,
+    targetProteinG: 90,
+  }));
+const nights = (minutes: number) =>
+  Array.from({ length: 14 }, (_, i) => ({
+    day: addDays(TODAY, -i),
+    bedTime: "23:00",
+    wakeTime: "07:00",
+    minutes,
+  }));
+const weeks = (done: number) =>
+  ["2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26"].map((weekStart) => ({
+    weekStart,
+    done,
+    target: 5,
+    flaggedDays: 0,
+  }));
+const training = (over: Partial<BodyAnalysisInput["training"]> = {}) => ({
+  ...input().training,
+  programStart: "2026-09-01",
+  weeks: weeks(5),
+  ...over,
+});
+// Every input met: weight on pace, food, protein, sleep and sessions.
+const met = (over: Partial<BodyAnalysisInput> = {}) =>
+  analyzeBody(
+    input({
+      weighIns: line(28, 0.14),
+      foodDays: food(2450),
+      sleep: nights(450),
+      training: training(),
+      ...over,
+    }),
+  );
+const ids = (a: BodyAnalysis) => a.gain.causes.map((c) => c.id);
+
+describe("the weight line (§5.7, §2.4, §14.2)", () => {
+  it("gives the SE of Hall & Chow for 21, 28 and 42 days of daily weighing at σ 0.4", () => {
+    const { se, sigmaKg, days } = ANALYSIS.slope;
+    for (const [d, want] of [
+      [21, 0.197],
+      [28, 0.128],
+      [42, 0.07],
+    ] as const) {
+      expect(slopeSe(SIGMA, d, 7)).toBeCloseTo(se * (SIGMA / sigmaKg) * (days / d) ** 1.5, 12);
+      expect(slopeSe(SIGMA, d, 7)).toBeCloseTo(want, 3);
+    }
+    expect(slopeSe(SIGMA, 28, 3.5)).toBeCloseTo(0.128 * Math.SQRT2, 3); // half the weigh-ins
+  });
+
+  it("fits 28 days of weigh-ins with σ from the residuals, and reads 21 days as unknown", () => {
+    const s = weightSlope(line(28, 0.14), TODAY);
+    expect(s?.kgPerWeek).toBeCloseTo(0.14, 9);
+    expect(s?.se).toBeCloseTo(slopeSe(SIGMA, 28, 7), 9);
+    expect(s).toMatchObject({ days: 28, n: 28 });
+    // Older weigh-ins fall out of the window; the σ floor holds a perfect line.
+    expect(weightSlope(line(40, 0.14), TODAY)).toMatchObject({ days: 28, n: 28 });
+    const flat = line(28, 0).map((w) => ({ ...w, kg: 56 }));
+    expect(weightSlope(flat, TODAY)?.se).toBeCloseTo(
+      slopeSe(ANALYSIS.slope.sigmaFloorKg, 28, 7),
+      9,
+    );
+    expect(weightSlope([], TODAY)).toBeNull();
+    const short = trendState({
+      weighIns: line(21, -0.5),
+      today: TODAY,
+      ratePctPerWeek: 0.25,
+      weekChange: null,
+    });
+    expect(short.state).toBe("unknown");
+    expect(short.slope).toMatchObject({ days: 21, n: 21 });
+  });
+
+  it("reads losing, below, on target and too fast against the pace and its SE", () => {
+    const state = (ws: WeighIn[], weekChange: BodyAnalysisInput["targets"]["weekChange"] = null) =>
+      trendState({ weighIns: ws, today: TODAY, ratePctPerWeek: 0.25, weekChange }).state;
+    const se = slopeSe(SIGMA, 28, 7);
+    const z = ANALYSIS.slope.z;
+    expect(state(line(28, -z * se - 0.001))).toBe("losing");
+    expect(state(line(28, -z * se + 0.001))).toBe("below");
+    expect(state(line(28, 0.14))).toBe("on_target");
+    expect(state(line(35, 0.8))).toBe("too_fast");
+    // A big target change this week: the glycogen water is not read as gain.
+    expect(state(line(35, 0.8), { fromKcal: 2200, toKcal: 2600, undone: false })).toBe("on_target");
+    // Fast today but not a week ago: one evaluation is not enough.
+    const late = Array.from({ length: 35 }, (_, i) => ({
+      day: addDays(TODAY, i - 34),
+      kg: 56 + Math.max(0, i - 21) * 0.15,
+      status: "ok" as const,
+    }));
+    const kg = late.at(-1)?.kg ?? 0;
+    const fast = (s: ReturnType<typeof weightSlope>) =>
+      (s?.kgPerWeek ?? 0) >= (ENERGY.gainRateMaxPct / 100) * kg + z * (s?.se ?? 0);
+    expect(fast(weightSlope(late, TODAY))).toBe(true);
+    expect(fast(weightSlope(late, addDays(TODAY, -7)))).toBe(false);
+    expect(state(late)).not.toBe("too_fast");
+  });
+
+  it("names no weight cause until 16 weigh-ins in 28 days, 4 in each week", () => {
+    const losing = line(28, -1);
+    expect(ids(met({ weighIns: losing }))).toContain("gain.energy");
+    const three = losing.filter((_, i) => i % 7 < 3 || i >= 21); // 3 in the first 3 weeks
+    expect(three).toHaveLength(16);
+    const a = met({ weighIns: three, scans: [] });
+    expect(a.gain.trend).toBe("unknown");
+    expect(ids(a)).toEqual([]);
+    expect(a.gain.checklist.weight).toBe("unknown");
+    expect(find(a, "gain.weigh")?.body.vi).toContain(
+      "16 lần cân trong 28 ngày; cần ít nhất 16 lần trong 28 ngày.",
+    );
+    // With the owner's two scans the long stretch still answers the weight question.
+    const scanned = met({ weighIns: three });
+    expect(scanned.gain.checklist.weight).toBe("no");
+    expect(find(scanned, "gain.weigh")).toBeUndefined();
+  });
+});
+
+describe("why muscle is not coming yet (§5.7, §10.3, §14.2)", () => {
+  it("blames the missing surplus over the owner's long stretch, near energy balance", () => {
+    const g = OWNER.gain;
+    expect(g).toMatchObject({ status: "unclear", trend: "unknown", slope: null });
+    expect(g.longWindow).toEqual({ days: 195, weightKg: -0.9, expectedKg: 3.9 });
+    expect(g.checklist).toEqual({
+      weight: "no",
+      protein: "unknown",
+      sleep: "unknown",
+      sessions: "unknown",
+    });
+    expect(ids(OWNER)).toEqual(["gain.energy"]);
+    const e = g.causes[0];
+    expect(e).toMatchObject({ tone: "act", confidence: "medium", area: "gain" });
+    expect(e?.reason).toEqual({ ruleId: "body.gain_cause" });
+    expect(sentences(e?.body.vi ?? "")).toEqual([
+      "Cân gần như đứng yên nên không có phần ăn dư để xây cơ: đây là lý do chắc nhất cơ chưa tăng.",
+      "Từ 22/04 đến 03/11 cân giảm 0,9 kg, trong khi tăng 0,25% mỗi tuần thì phải lên khoảng 3,9 kg.",
+      "Năng lượng tính ra gần cân bằng (khoảng 50 kcal/ngày), nên phần nạc giảm, mỡ tăng nhẹ không phải do ăn thiếu; có thể do tập chưa đủ nặng hoặc chưa đều, ít đạm, hoặc do hai lần đo khác giờ.",
+      "Forge chưa có nhật ký ăn, ngủ, tập của giai đoạn này nên chưa nói chắc hơn được.",
+      "Forge giữ nguyên mục tiêu.",
+    ]);
+    expect(e?.body.en).toContain(
+      "From 22 Apr to 3 Nov your weight went down 0.9 kg, while gaining 0.25% a week would have added about 3.9 kg.",
+    );
+    // Half the expected gain is the line: +1.9 of 3.9 kg is poor, +2.0 is not.
+    const at = (kg: number) => scanLongWindow([APR, { ...NOV, weightKg: APR.weightKg + kg }], 0.25);
+    expect(at(1.9)?.poor).toBe(true);
+    expect(at(2.2)?.poor).toBe(false);
+  });
+
+  it("writes the energy line for each weight state and food log", () => {
+    const se = slopeSe(SIGMA, 28, 7);
+    const below = line(28, -0.1); // between −z·SE and 0: below, at or under zero so act
+    const vi = (a: BodyAnalysis) => a.gain.causes.find((c) => c.id === "gain.energy")?.body.vi;
+    expect(-ANALYSIS.slope.z * se).toBeLessThan(-0.1);
+    const low = met({ weighIns: below, foodDays: food(2000) });
+    expect(logState(food(2000), TODAY).state).toBe("low");
+    expect(low.gain.status).toBe("not_gaining");
+    expect(low.gain.causes[0]).toMatchObject({ id: "gain.energy", tone: "act" });
+    expect(vi(low)).toBe(
+      "Ăn chưa đủ để tăng cân. 14 ngày có ghi, trung bình 2000 kcal/ngày, thấp hơn mục tiêu 2500 kcal khoảng 500 kcal; cân trung bình giảm 0,1 kg/tuần trong 4 tuần qua (mục tiêu +0,14 kg/tuần). Forge giữ nguyên mục tiêu.",
+    );
+    expect(vi(met({ weighIns: below, foodDays: food(2300) }))).toMatch(/^Chưa rõ vì ăn thiếu/);
+    expect(vi(met({ weighIns: below, foodDays: food(2400) }))).toMatch(
+      /^Cơ thể tiêu hao nhiều hơn Forge ước tính; nhiều người/,
+    );
+    const none = met({ weighIns: below, foodDays: food(2400, 120, 5) });
+    expect(vi(none)).toContain("(mới 5/14 ngày, cần ít nhất 4 ngày mỗi tuần)");
+    expect(none.gain.causes[0]?.action).toEqual({ kind: "logFood" });
+    // Estimated lines on more than half the days widen the margin to 20 %.
+    expect(logState(food(2050), TODAY).state).toBe("low");
+    expect(logState(food(2050, 120, 14, true), TODAY).state).toBe("middle");
+    expect(logState(food(2375), TODAY).state).toBe("ok");
+    expect(logState(food(2374), TODAY).state).toBe("middle");
+
+    const losing = met({
+      weighIns: line(28, -0.5),
+      foodDays: food(2000),
+      targets: { ...input().targets, weekChange: { fromKcal: 2500, toKcal: 2650, undone: false } },
+    });
+    expect(losing.gain.status).toBe("losing");
+    expect(vi(losing)).toBe(
+      "Đang ăn thiếu nên khó tăng cơ. Cân đang giảm khoảng 0,5 kg/tuần dù mục tiêu là tăng cơ, và nhật ký chỉ ghi trung bình 2000/2500 kcal. Việc quan trọng nhất lúc này là ăn đủ 2500 kcal mỗi ngày. Forge tăng mục tiêu 150 kcal/ngày từ tuần này.",
+    );
+    expect(vi(met({ weighIns: line(28, -0.5), foodDays: food(2400, 120, 5) }))).toMatch(
+      /Ghi đủ các bữa để Forge biết do ăn thiếu hay do cơ thể cần nhiều hơn\. Forge giữ nguyên mục tiêu\.$/,
+    );
+    const fast = met({ weighIns: line(35, 0.8) });
+    expect(fast.gain.status).toBe("gaining");
+    expect(fast.gain.causes[0]).toMatchObject({ id: "gain.energy", tone: "watch" });
+    expect(vi(fast)).toMatch(/^Cân tăng nhanh hơn mức cơ kịp xây.*khoảng 0,3 kg\/tuần\./);
+    // On target with low logs: no cause, the logs may just miss food.
+    expect(ids(met({ foodDays: food(2000) }))).toEqual([]);
+  });
+
+  it("keeps two causes, act before watch, in the order of §5.7", () => {
+    const all = met({
+      foodDays: food(2450, 60),
+      sleep: nights(300),
+      training: training({ weeks: weeks(2) }),
+    });
+    expect(ids(all)).toEqual(["gain.sessions", "gain.protein"]);
+    expect(all.gain.causes.every((c) => c.tone === "act")).toBe(true);
+    expect(all.gain.checklist).toEqual({
+      weight: "ok",
+      protein: "no",
+      sleep: "no",
+      sessions: "no",
+    });
+    expect(find(all, "gain.sleep")).toBeUndefined(); // the third is not shown
+    // Protein just under "enough" is a watch, so the act sleep comes first.
+    const ok = PROTEIN_OK * 1.6;
+    const kg = line(28, 0.14).at(-1)?.kg ?? 0;
+    const watch = met({ foodDays: food(2450, Math.floor((ok - 0.02) * kg)), sleep: nights(300) });
+    expect(ids(watch)).toEqual(["gain.sleep", "gain.protein"]);
+    expect(watch.gain.causes[1]).toMatchObject({ tone: "watch", title: { vi: "Đạm đã gần đủ" } });
+    expect(ids(met({ foodDays: food(2450, Math.ceil(ok * kg) + 1) }))).toEqual([]);
+    // 1.3 g/kg is the act line.
+    const tone = (gkg: number) =>
+      met({ foodDays: food(2450, gkg * kg) }).gain.causes.find((c) => c.id === "gain.protein")
+        ?.tone;
+    expect(tone(1.29)).toBe("act");
+    expect(tone(1.31)).toBe("watch");
+    expect(find(met({ foodDays: food(2450, 1.2 * kg) }), "gain.protein")?.body.vi).toContain(
+      "dưới mức 1,6 g/kg (90 g)",
+    );
+    // A sick week does not count against attendance.
+    const sick = weeks(2).map((w) => ({ ...w, flaggedDays: 2 }));
+    expect(met({ training: training({ weeks: sick }) }).gain.checklist.sessions).toBe("unknown");
+    expect(ids(met({ sleep: nights(400) }))).toEqual(["gain.sleep"]);
+    expect(met({ sleep: nights(400) }).gain.causes[0]?.tone).toBe("watch");
+  });
+
+  it("reads effort, lifts, steps and a short plan only from enough data", () => {
+    const rir = [5, 4, 4, 4, 2, 2, 1, 2, 3, null, null];
+    expect(ids(met({ training: training({ rir }) }))).toEqual(["gain.effort"]);
+    expect(find(met({ training: training({ rir }) }), "gain.effort")?.body.vi).toContain(
+      "44% số hiệp còn dư từ 4 lần trở lên.",
+    );
+    const third = [4, 4, 4, 2, 2, 1, 2, 3, 3, 3];
+    expect(ids(met({ training: training({ rir: third }) }))).toEqual([]); // 30 %: not above
+    const flat = (exerciseId: string) => ({
+      exerciseId,
+      nameVi: exerciseId,
+      points: [-35, -28, -21, -7, 0].map((d) => ({ day: addDays(TODAY, d), e1rm: 100 })),
+      next: null,
+      reason: { ruleId: "progress.e1rm_trend" as const },
+    });
+    const lifts = [flat("a"), flat("b")];
+    expect(ids(met({ training: training({ lifts }) }))).toEqual(["gain.lifts"]);
+    expect(ids(met({ training: training({ lifts: lifts.slice(1) }) }))).toEqual([]);
+    expect(ids(met({ training: training({ lifts, programStart: addDays(TODAY, -41) }) }))).toEqual(
+      [],
+    ); // under 6 weeks of training
+    const up = lifts.map((l) => ({
+      ...l,
+      points: l.points.map((p, i) => ({
+        ...p,
+        e1rm: i < 3 ? 100 : 100 + E1RM_GAIN_PCT_4W.intermediate[0],
+      })),
+    }));
+    expect(ids(met({ training: training({ lifts: up }) }))).toEqual([]);
+    const below = line(28, -0.1);
+    const steps = met({ weighIns: below, steps: { avg: 9000, prevAvg: 4000 } });
+    expect(ids(steps)).toEqual(["gain.energy", "gain.steps"]);
+    expect(find(steps, "gain.steps")?.body.vi).toContain("Thêm khoảng 5000 bước/ngày");
+    expect(ids(met({ steps: { avg: 9000, prevAvg: 4000 } }))).toEqual([]); // on target
+    const plan = met({ training: training({ basePlanned: { ...BASE, chest: 8, lats: 9 } }) });
+    expect(ids(plan)).toEqual(["gain.plan_low"]);
+    expect(find(plan, "gain.plan_low")?.body.vi).toContain(
+      "Buổi 60 phút, dưới 10 hiệp mỗi tuần ở: ngực, xô.",
+    );
+  });
+
+  it("checks the logs against the weight, says when all is in place, and leaves other goals be", () => {
+    const month = food(2450, 120, 28);
+    expect(find(met({ foodDays: month }), "gain.logs")).toBeUndefined();
+    const off = met({ foodDays: month, targets: { ...input().targets, maintenanceKcal: 3000 } });
+    expect(find(off, "gain.logs")).toMatchObject({ tone: "watch", area: "gain" });
+    expect(find(met({ targets: { ...input().targets, maintenanceKcal: 3000 } }), "gain.logs")).toBe(
+      undefined,
+    ); // 14 days of logs: not enough for the check
+    const ready = met();
+    expect(ready.gain).toMatchObject({ status: "gaining", causes: [] });
+    expect(find(ready, "gain.ready")).toMatchObject({ tone: "good" });
+    expect(find(ready, "gain.ready")?.body.vi).toBe(
+      "Đủ điều kiện để tăng cơ. Thay đổi trên InBody thường thấy rõ sau 8 đến 12 tuần.",
+    );
+    const lose = met({
+      profile: { ...input().profile, goal: "lose" },
+      weighIns: line(28, -1),
+      foodDays: food(1500, 50),
+    });
+    expect(lose.gain.causes).toEqual([]);
+    expect(lose.findings.filter((f) => f.area === "gain")).toEqual([]);
+    expect(lose.gain.checklist.weight).toBe("unknown");
+    // The 0.5 %/week button also follows a weight below pace.
+    expect(met({ weighIns: line(28, -0.1) }).targets.rateAction).toEqual({
+      kind: "setRate",
+      ratePctPerWeek: 0.5,
+    });
+  });
+
+  it("keeps every gain title and first sentence free of digits and jargon", () => {
+    const below = line(28, -0.1);
+    const all = [
+      OWNER,
+      met({ weighIns: below, foodDays: food(2000), steps: { avg: 9000, prevAvg: 4000 } }),
+      met({ weighIns: below, foodDays: food(2300) }),
+      met({ weighIns: below, foodDays: food(2400) }),
+      met({ weighIns: below, foodDays: food(2400, 120, 5) }),
+      met({ weighIns: line(28, -0.5), foodDays: food(2000) }),
+      met({ weighIns: line(28, -0.5), foodDays: food(2300) }),
+      met({ weighIns: line(28, -0.5), foodDays: food(2400) }),
+      met({ weighIns: line(28, -0.5), foodDays: food(2400, 120, 5) }),
+      met({ weighIns: line(35, 0.8) }),
+      met({ weighIns: line(10, 0), scans: [] }),
+      met({
+        foodDays: food(2450, 60),
+        sleep: nights(300),
+        training: training({ weeks: weeks(2) }),
+      }),
+      met({ foodDays: food(2450, 85), sleep: nights(400) }),
+      met({ training: training({ rir: [5, 5, 5], basePlanned: { chest: 8 } }) }),
+      met({
+        foodDays: food(2450, 120, 28),
+        targets: { ...input().targets, maintenanceKcal: 3000 },
+      }),
+      met(),
+    ];
+    const gainIds = new Set(
+      all.flatMap((a) => a.findings.filter((f) => f.area === "gain").map((f) => f.id)),
+    );
+    expect([...gainIds].sort()).toEqual(
+      [
+        "gain.effort",
+        "gain.energy",
+        "gain.logs",
+        "gain.plan_low",
+        "gain.protein",
+        "gain.ready",
+        "gain.sessions",
+        "gain.sleep",
+        "gain.steps",
+        "gain.weigh",
+      ].sort(),
+    );
+    for (const a of all) {
+      expect(a.headline.vi + a.headline.en).not.toMatch(/\d/);
+      for (const f of a.findings.filter((f) => f.area === "gain")) {
+        expect(f.title.vi + f.title.en, f.id).not.toMatch(/\d/);
+        expect(sentences(f.body.vi)[0], f.id).not.toMatch(/\d/);
+        expect(sentences(f.body.en)[0], f.id).not.toMatch(/\d/);
+        for (const t of [f.title, f.body, f.brief].filter(Boolean))
+          for (const s of [t?.vi, t?.en]) {
+            expect(s, f.id).not.toMatch(JARGON_PATTERN);
+            expect(s, f.id).not.toMatch(/\{\w+\}/);
+          }
+      }
+    }
   });
 });

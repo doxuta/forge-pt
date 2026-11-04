@@ -480,6 +480,8 @@ export function allocateFocus(x: {
   input: BuildSessionInput; // neutral (§7.1)
   focus: readonly Muscle[]; // ordered (§6.3), ≤ 3
   dose: ReadonlyMap<Muscle, 2 | 4>;
+  /** Sets a week the escalation ladder added (§8 focusLadder), within the cap. */
+  extra?: ReadonlyMap<Muscle, number>;
 }): {
   placements: FocusPlacement[];
   rows: Array<{ muscle: Muscle; base: number; target: number; planned: number; unmet: number }>;
@@ -527,7 +529,8 @@ export function allocateFocus(x: {
   for (const m of x.focus) {
     const target = Math.min(
       FOCUS.cap[level],
-      Math.max(VOLUME_BAND[level][0] + FOCUS.bonus, (base[m] ?? 0) + FOCUS.bonus),
+      Math.max(VOLUME_BAND[level][0] + FOCUS.bonus, (base[m] ?? 0) + FOCUS.bonus) +
+        (x.extra?.get(m) ?? 0),
     );
     let need = target - (volume[m] ?? 0);
     const allowed = sessions.filter((s) => focusSlotAllows(m, s.slot));

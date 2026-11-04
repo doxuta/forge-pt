@@ -11,6 +11,7 @@ export * from "./e1rm.ts";
 export * from "./energy.ts";
 export * from "./fatigue.ts";
 export * from "./focus.ts";
+export * from "./followup.ts";
 export * from "./food.ts";
 export * from "./frame.ts";
 export * from "./girth.ts";

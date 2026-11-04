@@ -44,6 +44,46 @@ export const MAJOR_MUSCLES = [
 ] as const;
 export const MINOR_MUSCLES = ["biceps", "triceps", "rear_delts", "calves", "abs"] as const;
 
+/** Muscle names as Vietnamese lifters say them, lowercase. */
+export const MUSCLE_VI: Record<Muscle, string> = {
+  chest: "ngực",
+  lats: "xô",
+  upper_back: "lưng trên",
+  front_delts: "vai trước",
+  side_delts: "vai giữa",
+  rear_delts: "vai sau",
+  biceps: "tay trước",
+  triceps: "tay sau",
+  forearms: "cẳng tay",
+  quads: "đùi trước",
+  hamstrings: "đùi sau",
+  glutes: "mông",
+  adductors: "đùi trong",
+  calves: "bắp chân",
+  abs: "bụng",
+  lower_back: "lưng dưới",
+};
+
+/** The same muscles as a lifter names them in English, lowercase like MUSCLE_VI. */
+export const MUSCLE_EN: Record<Muscle, string> = {
+  chest: "chest",
+  lats: "lats",
+  upper_back: "upper back",
+  front_delts: "front delts",
+  side_delts: "side delts",
+  rear_delts: "rear delts",
+  biceps: "biceps",
+  triceps: "triceps",
+  forearms: "forearms",
+  quads: "quads",
+  hamstrings: "hamstrings",
+  glutes: "glutes",
+  adductors: "adductors",
+  calves: "calves",
+  abs: "abs",
+  lower_back: "lower back",
+};
+
 export const ALL_RULE_IDS = [
   "calibration.first_set",
   "progression.double",
@@ -99,6 +139,7 @@ export const ALL_RULE_IDS = [
   "focus.extra",
   "focus.no_time",
   "focus.choose",
+  "body.gain_cause",
 ] as const;
 
 export type RuleId = (typeof ALL_RULE_IDS)[number];

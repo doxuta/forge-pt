@@ -501,6 +501,20 @@ describe("special cases (§14.3)", () => {
       }).placements,
     ).toEqual(r.placements);
   });
+
+  it("raises a target by the ladder's extra sets, never past the cap (§8)", () => {
+    const at = (extra: number) =>
+      allocateFocus({
+        input: { ...input, minutesAvailable: 90 },
+        focus: ["triceps"],
+        dose: new Map(),
+        extra: new Map([["triceps", extra]]),
+      }).rows[0];
+    const plain = at(0);
+    expect(at(2)?.target).toBe((plain?.target ?? 0) + 2);
+    expect(at(2)?.planned).toBeGreaterThan(plain?.planned ?? 0);
+    expect(at(40)?.target).toBe(FOCUS.cap.intermediate);
+  });
 });
 
 describe("the focus cards (§9, §14.2)", () => {

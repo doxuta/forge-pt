@@ -1,45 +1,17 @@
-import { formatNumberVi, type Level, type Muscle, type Reason, TEMPLATES } from "@forge/engine";
+import {
+  formatNumberVi,
+  type Level,
+  MUSCLE_EN,
+  MUSCLE_VI,
+  type Muscle,
+  type Reason,
+  TEMPLATES,
+} from "@forge/engine";
 import { CARDS, type EvidenceCard } from "./evidence.ts";
 import { EXERCISES } from "./exercises.ts";
 
-export const MUSCLE_VI: Record<Muscle, string> = {
-  chest: "ngực",
-  lats: "xô",
-  upper_back: "lưng trên",
-  front_delts: "vai trước",
-  side_delts: "vai giữa",
-  rear_delts: "vai sau",
-  biceps: "tay trước",
-  triceps: "tay sau",
-  forearms: "cẳng tay",
-  quads: "đùi trước",
-  hamstrings: "đùi sau",
-  glutes: "mông",
-  adductors: "đùi trong",
-  calves: "bắp chân",
-  abs: "bụng",
-  lower_back: "lưng dưới",
-};
-
-/** The same muscles as a lifter names them in English, lowercase like MUSCLE_VI. */
-export const MUSCLE_EN: Record<Muscle, string> = {
-  chest: "chest",
-  lats: "lats",
-  upper_back: "upper back",
-  front_delts: "front delts",
-  side_delts: "side delts",
-  rear_delts: "rear delts",
-  biceps: "biceps",
-  triceps: "triceps",
-  forearms: "forearms",
-  quads: "quads",
-  hamstrings: "hamstrings",
-  glutes: "glutes",
-  adductors: "adductors",
-  calves: "calves",
-  abs: "abs",
-  lower_back: "lower back",
-};
+// Muscle names live in the engine (the body analysis writes its own sentences, addendum §10).
+export { MUSCLE_EN, MUSCLE_VI };
 
 export const LEVEL_VI: Record<Level, string> = {
   novice: "mới tập (dưới 1 năm)",

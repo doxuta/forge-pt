@@ -499,6 +499,17 @@ export const MAEO_2023: Source = {
   strength: "moderate",
 };
 
+export const WATSON_2015: Source = {
+  citation: "Watson NF et al. 2015, Sleep (AASM/SRS)",
+  pmid: "26039963",
+  strength: "strong",
+};
+export const HUBAL_2005: Source = {
+  citation: "Hubal MJ et al. 2005, Med Sci Sports Exerc",
+  pmid: "15947721",
+  strength: "moderate",
+};
+
 const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "calibration.first_set": {
     titleVi: "Thử tạ để tìm mức hợp",
@@ -1772,6 +1783,25 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
         "2 points to become a priority: clear tape 2, possible tape 1, InBody 1; at most 3 muscles; kept at least 4 weeks",
       ),
     ],
+  },
+  "body.gain_cause": {
+    titleVi: "Vì sao chưa lên cơ",
+    bodyVi:
+      "Để tăng cơ cần đủ bốn thứ: cân tăng đều mỗi tuần, đủ đạm, ngủ đủ, và đi tập đủ buổi với mức tạ tăng dần. " +
+      "Forge xét theo đúng thứ tự đó, vì ăn thiếu ảnh hưởng nhiều nhất: ăn ít hơn mức giữ cân khoảng 500 kcal mỗi ngày đủ xóa phần cơ tăng thêm khi tập. " +
+      "Nhật ký ăn thường ghi thiếu, nên Forge chỉ nói do ăn thiếu khi cân cũng cho thấy như vậy. " +
+      "Trước khi nêu lý do, Forge cần ít nhất 4 ngày ghi ăn và 4 đêm ghi ngủ mỗi tuần trong 2 tuần, và 16 lần cân trong 4 tuần. " +
+      "Forge không hứa tăng bao nhiêu kg cơ, vì cùng một cách tập, người này tăng nhiều hơn người kia gấp nhiều lần. " +
+      "Forge bảo đảm phần làm được: đủ hiệp, đủ buổi, tạ tăng dần, calo chỉnh theo cân mỗi tuần, và kiểm tra lại sau 8 đến 12 tuần.",
+    titleEn: "Why you're not gaining muscle yet",
+    bodyEn:
+      "Building muscle takes four things: weight going up steadily each week, enough protein, enough sleep, and showing up to every workout with the weights going up. " +
+      "Forge checks them in that order, because eating too little matters most: about 500 kcal a day under maintenance is enough to cancel the muscle lifting would add. " +
+      "Food logs usually miss things, so Forge only blames eating too little when your weight agrees. " +
+      "Before naming a reason, Forge needs at least 4 days of food logs and 4 nights of sleep logs a week for 2 weeks, and 16 weigh-ins in 4 weeks. " +
+      "Forge doesn't promise a number of kilograms, because on the same program one person gains many times more than another. " +
+      "Forge guarantees what it can control: enough sets, every session, weights going up, calories steered by your weight each week, and a check after 8 to 12 weeks.",
+    sources: [MURPHY, MORTON_2018, WATSON_2015, HUBAL_2005, BURROWS_2019, HALL_CHOW],
   },
 };
 

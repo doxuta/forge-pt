@@ -79,7 +79,7 @@ function weightChange(trend: readonly TrendPoint[], today: string, since: string
  * Mean estimated max of the last 2 weeks against the points 3 to 6 weeks back (none before
  * `since`): a lifter in their first month still has a start to compare with.
  */
-function liftChange(
+export function liftChange(
   points: ReadonlyArray<{ day: string; e1rm: number }>,
   today: string,
   since: string,

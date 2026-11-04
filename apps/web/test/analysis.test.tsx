@@ -110,6 +110,7 @@ const INPUT: BodyAnalysisInput = {
   steps: { avg: null, prevAvg: null },
   targets: {
     targetKcal: 2500,
+    maintenanceKcal: 2400,
     status: "calibrating",
     weekChange: null,
     macros: {
@@ -209,7 +210,9 @@ it("reads the owner's body as §15 says: frame, ceilings, muscle and fat, balanc
 
   // 1. The summary: a headline with no digit, no priority applied, Forge's suggestions.
   const summary = await section("Tóm tắt");
-  expect(summary.getByText("Lượng cơ dưới trung bình.")).toBeInTheDocument();
+  expect(
+    summary.getByText("Chưa có phần ăn dư để xây cơ; lượng cơ dưới trung bình."),
+  ).toBeInTheDocument();
   expect(summary.getByText("Chưa có nhóm ưu tiên")).toBeInTheDocument();
   expect(summary.getByText("Forge gợi ý: Tay sau, tay trước.")).toBeInTheDocument();
   expect(summary.getByText("Chờ đo cổ chân: Ngực.")).toBeInTheDocument();
@@ -394,7 +397,9 @@ it("speaks English when English is on", async () => {
   open();
   expect(await screen.findByRole("heading", { level: 1, name: "Body analysis" })).toBeVisible();
   const summary = await section("Summary");
-  expect(summary.getByText("Muscle is below average.")).toBeInTheDocument();
+  expect(
+    summary.getByText("No surplus to build muscle yet; muscle is below average."),
+  ).toBeInTheDocument();
   expect(summary.getByText("No priority muscles yet")).toBeInTheDocument();
   expect(summary.getByText("Forge suggests: Triceps, biceps.")).toBeInTheDocument();
   const priorities = await section("Priorities");
@@ -424,7 +429,11 @@ it("says what failed when the server answers with an error", async () => {
 it("leads from Tiến độ under its body verdict, with the headline", async () => {
   const { router } = open("/tien-do");
   const link = await screen.findByRole("button", { name: /^Phân tích cơ thể/ });
-  await waitFor(() => expect(text(link)).toBe("Phân tích cơ thể" + "Lượng cơ dưới trung bình."));
+  await waitFor(() =>
+    expect(text(link)).toBe(
+      "Phân tích cơ thể" + "Chưa có phần ăn dư để xây cơ; lượng cơ dưới trung bình.",
+    ),
+  );
   // Right after "Lên cơ hay lên mỡ" (the Tuần của bạn card and its learn-more row).
   const verdict = screen.getByRole("button", { name: "Cách Forge đoán lên cơ hay lên mỡ" });
   expect(verdict.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
