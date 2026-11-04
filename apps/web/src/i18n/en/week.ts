@@ -102,6 +102,6 @@ export default {
   "Nhận xét tuần": "Weekly note",
   "Tìm hiểu thêm về nhận xét tuần": "Learn more about the weekly note",
   "Nhận xét có số của bạn nên đang ẩn.": "This note has your numbers, so it's hidden.",
-  "Chưa có nhận xét cho tuần này. Chỉ tiêu mới vẫn được áp dụng; bấm “Tìm hiểu thêm về calo tuần này” để xem lý do.":
-    "No note for this week yet. The new target still applies; tap “Learn more about this week's calories” to see why.",
+  "Chưa có nhận xét cho tuần này. Bấm “Tìm hiểu thêm về calo tuần này” để xem chỉ tiêu tuần này và lý do.":
+    "No note for this week yet. Tap “Learn more about this week's calories” to see this week's target and why.",
 } satisfies Record<string, string>;

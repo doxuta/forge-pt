@@ -19,8 +19,9 @@ export interface NoteFacts {
 }
 
 export const NOTE = { maxChars: 600, maxTokens: 1024, retryMinutes: 60, maxAttempts: 6 } as const; // [Claude]
+// Served in any week (held, calibrating, changed or undone), so it claims no change of target.
 export const NOTE_FALLBACK =
-  "Chưa có nhận xét cho tuần này. Chỉ tiêu mới vẫn được áp dụng; bấm “Tìm hiểu thêm về calo tuần này” để xem lý do.";
+  "Chưa có nhận xét cho tuần này. Bấm “Tìm hiểu thêm về calo tuần này” để xem chỉ tiêu tuần này và lý do.";
 export const NOTE_HIDDEN = "Nhận xét có số của bạn nên đang ẩn.";
 
 export function noteFacts(
