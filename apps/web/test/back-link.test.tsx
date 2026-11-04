@@ -46,7 +46,7 @@ it("puts a 44 pt glass back button at the left of the navbar on pushed screens o
   for (const [path, title] of [
     ["/tuan-nay", "Tuần này"],
     ["/tien-do", "Tiến độ"],
-    ["/thu-vien", "Thư viện kiến thức"],
+    ["/inbody", "InBody"],
   ] as const) {
     const { unmount } = renderAt(path);
     await h1(title);

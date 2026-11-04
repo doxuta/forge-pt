@@ -158,7 +158,7 @@ function Library() {
     <TabPage
       title={topic ? t(topic.label) : t("Thư viện kiến thức")}
       subtitle={topic ? undefined : t("Cách Forge chọn bài, chỉnh tạ và đặt chỉ tiêu ăn")}
-      back={Boolean(topic)}
+      back
     >
       {topic ? (
         <TopicCards topic={topic} onOpen={setWhy} />

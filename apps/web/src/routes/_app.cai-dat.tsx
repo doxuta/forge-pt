@@ -6,6 +6,7 @@ import { Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, List } from 
 import { type ComponentType, type FormEvent, useEffect, useState } from "react";
 import { plansQueryOptions } from "../components/IfThenCard.tsx";
 import {
+  BookIcon,
   CalendarIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -230,6 +231,7 @@ function OtherScreens() {
   return (
     <Section id="khac-title" title={t("Khác")} list>
       <List strong inset className="my-0!">
+        <Row to="/thu-vien" title={t("Thư viện kiến thức")} Icon={BookIcon} tile="gray" />
         <Row to="/thu-nghiem" title={t("Đồng hồ nghỉ")} Icon={TimerIcon} tile="gray" />
       </List>
     </Section>

@@ -9,7 +9,7 @@ const TABS: [label: string, href: string][] = [
   ["Hôm nay", "/"],
   ["Tuần", "/tuan-nay"],
   ["Tiến độ", "/tien-do"],
-  ["Thư viện", "/thu-vien"],
+  ["InBody", "/inbody"],
 ];
 
 function signIn() {
@@ -111,7 +111,7 @@ it("names the tabs, the gear and the bar in English when English is on", async (
       within(nav)
         .getAllByRole("link")
         .map((a) => a.textContent),
-    ).toEqual(["Today", "Week", "Progress", "Library"]);
+    ).toEqual(["Today", "Week", "Progress", "InBody"]);
     expect(within(nav).getByRole("link", { name: "Progress" })).toHaveAttribute(
       "aria-current",
       "page",

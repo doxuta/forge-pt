@@ -497,11 +497,11 @@ it("sets the chat button in the middle of the tab bar on the root tabs, not in t
   openToday({});
   const chat = await screen.findByRole("button", { name: "Hỏi Forge" });
   const tabs = screen.getByRole("navigation", { name: "Các màn chính" });
-  // One bar: Hôm nay, Tuần, then the chat, then Tiến độ, Thư viện.
+  // One bar: Hôm nay, Tuần, then the chat, then Tiến độ, InBody.
   const order = [...tabs.querySelectorAll("a, button")].map(
     (el) => el.getAttribute("aria-label") ?? el.textContent,
   );
-  expect(order).toEqual(["Hôm nay", "Tuần", "Hỏi Forge", "Tiến độ", "Thư viện"]);
+  expect(order).toEqual(["Hôm nay", "Tuần", "Hỏi Forge", "Tiến độ", "InBody"]);
   const log = screen.getByRole("button", { name: "Ghi" });
   expect(log.parentElement?.contains(chat)).toBe(false);
 });

@@ -277,9 +277,12 @@ it("lists Cài đặt as iOS rows with their values, then reminders, other scree
     "Tài khoản",
   ]);
 
-  // Thư viện is a tab of its own now, so Khác only has the rest timer.
+  // InBody took Thư viện's tab, so the library lives under Khác with the rest timer.
   const khac = within(screen.getByRole("region", { name: "Khác" }));
-  expect(khac.queryByRole("link", { name: "Thư viện kiến thức" })).toBeNull();
+  expect(khac.getByRole("link", { name: "Thư viện kiến thức" })).toHaveAttribute(
+    "href",
+    "/thu-vien",
+  );
   expect(khac.getByRole("link", { name: "Đồng hồ nghỉ" })).toHaveAttribute("href", "/thu-nghiem");
 
   const account = within(screen.getByRole("region", { name: "Tài khoản" }));

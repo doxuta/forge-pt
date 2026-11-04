@@ -2,17 +2,17 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { TabbarLink } from "konsta/react";
 import { t } from "../lib/i18n.ts";
 import { AssistantButton } from "./AssistantSheet.tsx";
-import { BookFillIcon, CalendarFillIcon, HomeFillIcon, ProgressFillIcon } from "./icons.tsx";
+import { BodyFillIcon, CalendarFillIcon, HomeFillIcon, ProgressFillIcon } from "./icons.tsx";
 
 /**
- * The four main screens, in tab order. Cài đặt is pushed from the gear on each of them. Labels are
- * Vietnamese keys, put through t() at render.
+ * The four main screens, in tab order. Cài đặt is pushed from the gear on each of them, and the
+ * library from Cài đặt. Labels are Vietnamese keys, put through t() at render.
  */
 const TABS = [
   { to: "/", label: "Hôm nay", Icon: HomeFillIcon },
   { to: "/tuan-nay", label: "Tuần", Icon: CalendarFillIcon },
   { to: "/tien-do", label: "Tiến độ", Icon: ProgressFillIcon },
-  { to: "/thu-vien", label: "Thư viện", Icon: BookFillIcon },
+  { to: "/inbody", label: "InBody", Icon: BodyFillIcon },
 ] as const;
 
 const TAB_PATHS: ReadonlySet<string> = new Set(TABS.map((tab) => tab.to));

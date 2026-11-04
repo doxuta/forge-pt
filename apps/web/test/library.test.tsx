@@ -169,15 +169,18 @@ it("folds a rule card's edge cases under Xem chi tiết, below its plain answer"
   expect(details).toHaveTextContent("bỏ qua 7 ngày cân đầu");
 });
 
-it("leaves the library off Cài đặt: it is a tab of its own", async () => {
+it("reaches the library from Cài đặt, now that InBody has its tab", async () => {
   signIn();
   mockFetch({ "/api/me": [200, { user: OWNER }] });
   renderAt("/cai-dat");
   await screen.findByRole("heading", { level: 1, name: "Cài đặt" });
-  expect(screen.queryByRole("link", { name: "Thư viện kiến thức" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Thư viện kiến thức" })).toHaveAttribute(
+    "href",
+    "/thu-vien",
+  );
 });
 
-it("keeps the settings gear off a pushed topic page, and on the root tab", async () => {
+it("is a pushed page now: a way back and no settings gear, on the root and on a topic", async () => {
   signIn();
   mockFetch({ "/api/me": [200, { user: OWNER }] });
   renderAt("/thu-vien?chuDe=thoi-quen");
@@ -185,8 +188,8 @@ it("keeps the settings gear off a pushed topic page, and on the root tab", async
   expect(screen.queryByRole("link", { name: "Cài đặt" })).toBeNull();
   cleanup();
   renderAt("/thu-vien");
-  expect(await screen.findByRole("link", { name: "Cài đặt" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Quay lại" })).toBeNull();
+  expect(await screen.findByRole("button", { name: "Quay lại" })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Cài đặt" })).toBeNull();
 });
 
 const MARKS = /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;

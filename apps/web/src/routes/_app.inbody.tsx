@@ -54,7 +54,6 @@ function InBodyPage() {
   return (
     <TabPage
       title="InBody"
-      back
       actions={
         <>
           <GlassButton aria-label={hidden ? t("Hiện số") : t("Ẩn số")} onClick={toggleHidden}>

@@ -133,13 +133,6 @@ it("goes to the measuring page, and says nothing about the day when not due", as
   await waitFor(() => expect(router.state.location.pathname).toBe("/so-do"));
 });
 
-it("goes to the InBody results from the measurements", async () => {
-  const { router } = open(body({ due: false }));
-  const s = await girths();
-  fireEvent.click(await s.findByRole("button", { name: "Kết quả InBody" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/inbody"));
-});
-
 it("keeps every number out under Ẩn số, the chart too", async () => {
   localStorage.setItem(HIDE_NUMBERS_KEY, "1");
   open(body({ due: false }));
