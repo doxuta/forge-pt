@@ -32,9 +32,9 @@ export const Route = createFileRoute("/_app/inbody")({
  * the muscles to train more, each part's numbers, and the change across scans. A photo of the
  * result sheet (or the numbers typed in) adds a scan.
  */
-// ponytail: the capsule figure is off (the owner found it ugly) until the anatomical body replaces
-// body3dScene.ts; turn this back on with it.
-const BODY_3D = false;
+// The anatomical body (body3dScene.ts) replaced the capsule figure the owner found ugly; this
+// switch turns the card off again without touching the rest of the screen.
+const BODY_3D = true;
 
 function InBodyPage() {
   const online = useOnline();

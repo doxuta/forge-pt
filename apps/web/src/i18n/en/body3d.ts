@@ -21,4 +21,26 @@ export default {
   "Chuẩn là {low}–{high}% mức chuẩn của máy.": "Normal is {low}–{high}% of the device's standard.",
   "Chuẩn là {low}–{high}% lượng mỡ bình thường.": "Normal is {low}–{high}% of the usual fat.",
   "Lần đo này không có số từng vùng.": "This scan has no readings by part.",
+  // The anatomical model: loading, how to move it, what a tap shows, and its credit.
+  "Đang tải mô hình…": "Loading the model…",
+  "Đang tải mô hình… {percent}%": "Loading the model… {percent}%",
+  "Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ hay một vòng đo để xem.":
+    "Drag to turn, pinch to zoom. Tap a muscle or a tape ring to see it.",
+  "Nhóm {group}": "Group: {group}",
+  Gân: "Tendon",
+  "Cân cơ": "Aponeurosis",
+  Xương: "Bone",
+  "Số đo của bạn": "Your tape measurement",
+  "Chưa đo, ước từ InBody": "Not measured: estimated from InBody",
+  "Chưa đo, theo cơ thể chuẩn": "Not measured: a standard body's",
+  "Trên mô hình: {cm}": "On the model: {cm}",
+  "Mô hình {cm}": "Model {cm}",
+  "Thả lỏng, to bằng lúc gồng": "Relaxed, sized as flexed",
+  "Tay mô hình thả lỏng, to bằng số đo khi gồng":
+    "The model's arm hangs relaxed, sized to your flexed tape",
+  // The row of the 10 tape sites under the figure (each name is the Số đo page's own).
+  "Vòng đo": "Tape sites",
+  // The credit; "CC BY 4.0" beside it links the licence.
+  "Mô hình giải phẫu “Male Full Body Ecorche” của Diego Luján García (diegoluga), đã chỉnh sửa":
+    "Anatomy model “Male Full Body Ecorche” by Diego Luján García (diegoluga), modified",
 } satisfies Record<string, string>;

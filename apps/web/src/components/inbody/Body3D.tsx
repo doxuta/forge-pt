@@ -1,16 +1,32 @@
-import { INBODY_SEGMENTS, type InBodySegment } from "@forge/engine";
-import { type CSSProperties, type Ref, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { MUSCLE_VI, SITE_VI } from "@forge/content";
+import { INBODY_SEGMENTS, type InBodySegment, SITES, type Site } from "@forge/engine";
+import { useQuery } from "@tanstack/react-query";
+import {
+  type CSSProperties,
+  type Ref,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { bodyQueryOptions } from "../../data/body.ts";
 import { shown } from "../../lib/hideNumbers.ts";
-import { locale, t } from "../../lib/i18n.ts";
+import { lang, locale, t } from "../../lib/i18n.ts";
 import { numberVi } from "../../lib/numbers.ts";
-// Types only: a value import would pull three.js into the main bundle.
-import type { Body3DScene, SceneColours } from "./body3dScene.ts";
+import { profileQueryOptions } from "../../lib/onboarding.ts";
+// The fit's helpers are plain TypeScript; the scene is types only: a value import would pull
+// three.js into the InBody screen's bundle.
+import { type BodyNumbers, latestGirths, type PartKind } from "./body3dFit.ts";
+import type { Body3DScene, Pick, SceneColours } from "./body3dScene.ts";
 
 /**
- * A scan's segments on a body: a three.js figure the owner turns with a finger, each arm, leg and
- * the trunk coloured by the sheet's own band, its kg, % and band word beside it. three.js loads
- * only here, after the first paint, from body3dScene.ts; without WebGL 2, or when it fails, the
- * same figure is drawn flat. Front on, as when facing someone: the person's left is on the
+ * A scan's segments on the owner's own body: the anatomical model (body3dScene.ts) sized to his
+ * profile height, his latest tape girths and the scan's segments, turned with a finger, pinched
+ * closer, each arm, leg and the trunk coloured by the sheet's own band, its kg, % and band word
+ * beside it. A tap names the muscle under it, or the girth of the tape ring beside it. three.js
+ * and the model load only here, after the first paint; without WebGL 2, or when either fails, a
+ * plain figure is drawn flat. Front on, as when facing someone: the person's left is on the
  * screen's right (the InBody sheet prints its figure the other way round, so every label names its
  * side).
  */
@@ -44,24 +60,21 @@ const SHADES: Record<Mode, Record<Band, Shade>> = {
     normal: { fill: "fill-zone-ok", dot: "bg-zone-ok", token: "--color-zone-ok", tint: 1 },
     over: { fill: "fill-body", dot: "bg-body", token: "--color-body", tint: 1 },
   },
-  // Fat by amount, one hue from pale to deep: a lean build's Under reads as little fat, not as a
-  // warning. Tinted with white rather than faded into the card, which turns it brown in the dark.
+  // Fat: little in neutral grey (a lean build's Under is no warning), within the band in the
+  // body scale's light green (fine, as the owner ruled), above it in the watch orange. Three
+  // distinct colours: shades of one orange could not be told apart on the body.
   fat: {
-    under: {
-      fill: "fill-[color-mix(in_srgb,var(--color-zone-watch)_35%,white)]",
-      dot: "bg-[color-mix(in_srgb,var(--color-zone-watch)_35%,white)]",
-      token: "--color-zone-watch",
-      tint: 0.35,
-    },
+    under: { fill: "fill-tile-gray", dot: "bg-tile-gray", token: "--color-tile-gray", tint: 1 },
     normal: {
-      fill: "fill-[color-mix(in_srgb,var(--color-zone-watch)_65%,white)]",
-      dot: "bg-[color-mix(in_srgb,var(--color-zone-watch)_65%,white)]",
-      token: "--color-zone-watch",
-      tint: 0.65,
+      fill: "fill-zone-lowish",
+      dot: "bg-zone-lowish",
+      token: "--color-zone-lowish",
+      tint: 1,
     },
     over: { fill: "fill-zone-watch", dot: "bg-zone-watch", token: "--color-zone-watch", tint: 1 },
   },
 };
+const LEVEL: Record<Band, 0 | 1 | 2> = { under: 0, normal: 1, over: 2 };
 /**
  * Head and neck, and the whole figure while three.js loads or when the scan has no segments: the
  * label colour at 15 % on the card, laid as one layer so overlapping pieces never darken.
@@ -79,7 +92,9 @@ const TOKEN_DEFAULT: Readonly<Record<string, string>> = {
   "--color-text": "#000000",
   "--color-zone-low": "#ffcc00",
   "--color-zone-ok": "#34c759",
+  "--color-zone-lowish": "#a8d84c",
   "--color-zone-watch": "#ff8d28",
+  "--color-tile-gray": "#8e8e93",
   "--color-body": "#0098a8",
 };
 
@@ -96,9 +111,10 @@ function rgb(css: string): number[] | null {
 
 /**
  * The figure's colours as the solid colours they show on the card, from the tokens of the current
- * light or dark (null shades: no segment readings, all neutral).
+ * light or dark, and each segment's band (null readings: all neutral).
  */
-function solidColours(shades: Record<InBodySegment, Shade> | null): SceneColours {
+function solidColours(mode: Mode, readings: SegmentReadings | null): SceneColours {
+  const shades = readings && shadesOf(mode, readings);
   const style = getComputedStyle(document.documentElement);
   const read = (token: string) =>
     rgb(style.getPropertyValue(token).trim()) ?? rgb(TOKEN_DEFAULT[token] ?? "") ?? [128, 128, 128];
@@ -116,6 +132,11 @@ function solidColours(shades: Record<InBodySegment, Shade> | null): SceneColours
       INBODY_SEGMENTS.map((s) => [s, shades ? solid(shades[s]) : neutral]),
     ) as Record<InBodySegment, string>,
     neutral,
+    levels: readings
+      ? (Object.fromEntries(
+          INBODY_SEGMENTS.map((s) => [s, LEVEL[bandOf(mode, readings[s].pct)]]),
+        ) as Record<InBodySegment, 0 | 1 | 2>)
+      : null,
   };
 }
 
@@ -192,13 +213,14 @@ export const FIGURE: Figure = {
   anchors: {
     rightArm: [-0.56, 1.12],
     leftArm: [0.56, 1.12],
-    trunk: [0, 1.06],
+    // Beside the shoulders, not on the belly: the anatomical body's abs are worth seeing.
+    trunk: [-0.56, 1.52],
     rightLeg: [-0.42, 0.42],
     leftLeg: [0.42, 0.42],
   },
 };
 
-const BOX_PX = 320; // the figure's height (h-80)
+const BOX_PX = 448; // the figure's height (h-112)
 const PX_PER_M = BOX_PX / FIGURE.view.height; // as the 3D camera frames the figure's plane
 
 const r4 = (n: number) => Math.round(n * 1e4) / 1e4;
@@ -315,8 +337,8 @@ const flatAt = ([x, y]: [number, number]): CSSProperties => ({
 /**
  * A segment's reading as the sheet prints it under each part: name, kg, % and the band in words,
  * so the colour is never the only cue (with Ẩn số on, the word stays: it is not the owner's
- * number). The chip is the card's solid colour: the trunk's sits on the body, and a see-through
- * one would let the segment's colour under the text, below 4.5:1 in light mode.
+ * number). No plate: it stands in the gutter beside the body, on the card (the scene places it),
+ * and a plate would hide muscle if it ever strayed.
  */
 function Label({
   segment,
@@ -340,10 +362,10 @@ function Label({
       ref={ref}
       style={style}
       data-label={segment}
-      className="pointer-events-none absolute top-0 left-0 flex flex-col items-center whitespace-nowrap rounded-lg bg-card px-1.5 py-0.5"
+      className="pointer-events-none absolute top-0 left-0 flex flex-col items-center whitespace-nowrap px-1.5 py-0.5"
     >
       <span className="flex items-center gap-1 t-cap2 text-text-2">
-        <span className={`size-1.5 rounded-full ${shade.dot}`} />
+        <span className={`size-1.5 rounded-full ring-1 ring-text-2/40 ${shade.dot}`} />
         {t(NAME[segment])}
       </span>
       <span className="t-foot font-semibold num text-body-text">
@@ -362,7 +384,10 @@ function Legend({ mode }: { mode: Mode }) {
       <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 t-cap text-text-2">
         {BANDS.map((band) => (
           <li key={band} className="flex items-center gap-1.5">
-            <span aria-hidden="true" className={`size-2 rounded-full ${SHADES[mode][band].dot}`} />
+            <span
+              aria-hidden="true"
+              className={`size-2 rounded-full ring-1 ring-text-2/40 ${SHADES[mode][band].dot}`}
+            />
             {t(BAND_WORD[band])}
           </li>
         ))}
@@ -381,11 +406,253 @@ const GL_OPTIONS: WebGLContextAttributes = {
   alpha: true,
   antialias: true,
   depth: true,
-  stencil: false,
+  stencil: true, // the segment outlines' mask
   premultipliedAlpha: true,
   powerPreference: "low-power",
   failIfMajorPerformanceCaveat: true,
 };
+
+/** The model's credit, as its licence asks: title, author, licence and that it was changed, linked to the source. */
+const MODEL_URL =
+  "https://sketchfab.com/3d-models/male-full-body-ecorche-ab11ebff89224f03bd75efede1164cf6";
+const LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/";
+
+/** What a part is, when it belongs to no muscle group. */
+const KIND_WORD: Partial<Record<PartKind, string>> = {
+  tendon: "Gân",
+  aponeurosis: "Cân cơ",
+  bone: "Xương",
+};
+
+const SOURCE_WORD = {
+  tape: "Số đo của bạn",
+  inbody: "Chưa đo, ước từ InBody",
+  neutral: "Chưa đo, theo cơ thể chuẩn",
+} as const;
+
+const capitalised = (s: string) => s.charAt(0).toLocaleUpperCase(locale()) + s.slice(1);
+
+/** A tap's find in words: a title and up to two lines under it. */
+function pickLines(pick: Pick, hidden: boolean): [title: string, ...lines: string[]] {
+  if (pick.kind === "site") {
+    const { target, cm } = pick;
+    return [
+      `${t(SITE_VI[pick.site])}: ${shown(`${numberVi(target.skinCm)} cm`, hidden)}`,
+      t(SOURCE_WORD[target.source]),
+      t("Trên mô hình: {cm}", { cm: shown(`${numberVi(cm)} cm`, hidden) }),
+      // The tape is taken flexed; the sculpt's arm hangs relaxed, sized to that number.
+      ...(pick.site === "arm" ? [t("Tay mô hình thả lỏng, to bằng số đo khi gồng")] : []),
+    ];
+  }
+  const { part } = pick;
+  const en = lang() === "en";
+  const title = en ? part.en : part.vi;
+  const second = en ? part.la : part.en;
+  const group = part.group
+    ? t("Nhóm {group}", { group: t(MUSCLE_VI[part.group]) })
+    : KIND_WORD[part.kind] && t(KIND_WORD[part.kind] ?? "");
+  // Some parts are named the same in English and Latin ("Trachea"): once is enough.
+  return [title, ...(second !== title ? [second] : []), ...(group ? [capitalised(group)] : [])];
+}
+
+const CALLOUT_PX = 120; // w-30: beside the head or the shins there is room for this, not 140
+const GUTTER_PX = 6;
+const CLEAR_PX = 4; // the callout's least gap to the body
+
+/**
+ * Where a callout goes: the side the find is on (of the figure's middle), or the other if that one
+ * has no room, at the height nearest the find where the figure leaves room beside it (the figure
+ * is widest at the hands; beside the head and the shins there is room). With no room anywhere (a
+ * close-in view fills the box), where it covers least.
+ */
+function placeCallout(pick: Pick, width: number, height: number, tall: number) {
+  const free = (side: "left" | "right", top: number) => {
+    const { body } = pick;
+    if (!body) return Number.POSITIVE_INFINITY;
+    let room = width;
+    const lo = Math.floor((top - tall / 2) / body.rowPx);
+    const hi = Math.ceil((top + tall / 2) / body.rowPx);
+    for (let r = lo; r <= hi; r++) {
+      const row = body.rows[r];
+      if (row) room = Math.min(room, side === "left" ? row[0] : width - row[1]);
+    }
+    return room;
+  };
+  const need = GUTTER_PX + CALLOUT_PX + CLEAR_PX;
+  const margin = Math.min(tall / 2 + GUTTER_PX, height / 2);
+  const clamp = (y: number) => Math.min(Math.max(y, margin), height - margin);
+  const near = (side: "left" | "right") => {
+    let best: number | null = null;
+    for (let top = margin; top <= height - margin; top += 4)
+      if (
+        free(side, top) >= need &&
+        (best === null || Math.abs(top - pick.y) < Math.abs(best - pick.y))
+      )
+        best = top;
+    return best;
+  };
+  const home: "left" | "right" = pick.x < width / 2 ? "left" : "right";
+  const away: "left" | "right" = home === "left" ? "right" : "left";
+  const [topHome, topAway] = [near(home), near(away)];
+  // A ring round the trunk has an edge on either side: the nearer room wins.
+  const ends = pick.kind === "site" ? pick.ends : undefined;
+  const either = ends && ends.left[0] < width / 2 && ends.right[0] > width / 2;
+  const off = (top: number | null) => (top === null ? Infinity : Math.abs(top - pick.y));
+  let side =
+    topHome === null
+      ? topAway === null
+        ? home
+        : away
+      : either && off(topAway) < off(topHome)
+        ? away
+        : home;
+  let top = side === home ? topHome : topAway;
+  // Nowhere fits (a close-in view, a tall callout): where it covers least.
+  if (top === null) {
+    let room = -1;
+    for (const s of [home, away])
+      for (let y = margin; y <= height - margin; y += 4)
+        // The far side only for clearly more room: its hairline must cross the figure.
+        if (free(s, y) > room + (s === home ? 0 : 12)) {
+          room = free(s, y);
+          [side, top] = [s, y];
+        }
+  }
+  // A ring's hairline ends at its own edge on that side.
+  const [x, y] = pick.kind === "site" && pick.ends ? pick.ends[side] : [pick.x, pick.y];
+  const at = top ?? clamp(pick.y);
+  const edge = side === "right" ? width - GUTTER_PX - CALLOUT_PX : GUTTER_PX + CALLOUT_PX;
+  // The hairline: straight from the box's side when the find is level with the box; else down (or
+  // up) the room outside the figure, from the box's foot (or head), then across to the find.
+  let path = `${edge},${at} ${x},${y}`;
+  if (pick.body && Math.abs(y - at) > tall / 2) {
+    const [from, to] = at < y ? [at + tall / 2, y] : [y, at - tall / 2];
+    let reach = x;
+    for (let r = Math.floor(from / pick.body.rowPx); r <= Math.ceil(to / pick.body.rowPx); r++) {
+      const row = pick.body.rows[r];
+      if (row) reach = side === "right" ? Math.max(reach, row[1]) : Math.min(reach, row[0]);
+    }
+    const run = side === "right" ? reach + 6 : reach - 6;
+    path = `${run},${at < y ? at + tall / 2 : at - tall / 2} ${run},${y} ${x},${y}`;
+  }
+  return { side, top: at, x, y, path };
+}
+
+/**
+ * A tap's find beside the figure, in the room it leaves, with a hairline to the point tapped or to
+ * the ring's edge: never over the body. The labels it would cover step aside.
+ */
+function Callout({
+  pick,
+  hidden,
+  width,
+  height,
+  labels,
+}: {
+  pick: Pick;
+  hidden: boolean;
+  width: number;
+  height: number;
+  labels: () => Array<HTMLElement | null | undefined>;
+}) {
+  const card = useRef<HTMLDivElement>(null);
+  const [tall, setTall] = useState(88);
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (el?.offsetHeight) setTall(el.offsetHeight);
+  });
+  const { side, top, x, y, path } = placeCallout(pick, width, height, tall);
+  // Any label the box would cover steps aside, wherever the scene has it now.
+  useLayoutEffect(() => {
+    const box = card.current?.getBoundingClientRect();
+    if (!box) return;
+    const all = labels();
+    for (const el of all) {
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      const over =
+        r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
+      el.style.visibility = over ? "hidden" : "";
+    }
+    return () => {
+      for (const el of all) if (el) el.style.visibility = "";
+    };
+  });
+  return (
+    <>
+      <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full">
+        <polyline points={path} fill="none" className="stroke-text-2" strokeWidth={1} />
+        <circle cx={x} cy={y} r={2.5} className="fill-text-2" />
+      </svg>
+      <div
+        ref={card}
+        aria-hidden="true"
+        data-callout={pick.kind}
+        data-side={side}
+        style={{ [side]: GUTTER_PX, top, transform: "translateY(-50%)" }}
+        className="pointer-events-none absolute z-10 w-30 rounded-lg bg-card px-1.5 py-1 text-center ring-1 ring-separator"
+      >
+        {pick.kind === "site" ? (
+          <>
+            <p className="t-cap font-semibold text-text">{t(SITE_VI[pick.site])}</p>
+            <p className="t-head num text-text">
+              {shown(`${numberVi(pick.target.skinCm)} cm`, hidden)}
+            </p>
+            <p className="t-cap2 text-balance text-text-2">
+              {t(SOURCE_WORD[pick.target.source])}
+              {" · "}
+              <span className="whitespace-nowrap">
+                {t("Mô hình {cm}", { cm: shown(`${numberVi(pick.cm)} cm`, hidden) })}
+              </span>
+            </p>
+            {pick.site === "arm" && (
+              <p className="t-cap2 text-balance text-text-2">{t("Thả lỏng, to bằng lúc gồng")}</p>
+            )}
+          </>
+        ) : (
+          pickLines(pick, hidden).map((line, i) => (
+            <p
+              key={line}
+              className={i === 0 ? "t-cap font-semibold text-text" : "t-cap2 text-text-2"}
+            >
+              {line}
+            </p>
+          ))
+        )}
+      </div>
+    </>
+  );
+}
+
+/** How long the model may take to load and fit before the flat figure shows instead. */
+const READY_MS = 90_000;
+
+/** A query the fit can stop waiting for: answered, failed, or held offline. */
+const settled = (q: { status: string; fetchStatus: string }) =>
+  q.status !== "pending" || q.fetchStatus === "paused";
+
+/**
+ * The numbers the body is sized to: the profile's height and sex, the latest reading of each tape
+ * site (Số đo), and the scan's segments. Null until both queries settle, so the body is fitted
+ * once, not first to a guess; a failed or offline query leaves its part out (the fit falls back
+ * to the InBody segments, then to a standard body).
+ */
+function useBodyNumbers(
+  lean: SegmentReadings | null,
+  fat: SegmentReadings | null,
+  enabled: boolean,
+): BodyNumbers | null {
+  const profile = useQuery({ ...profileQueryOptions, enabled });
+  const body = useQuery({ ...bodyQueryOptions, enabled });
+  const ready = settled(profile) && settled(body);
+  const me = profile.data?.profile;
+  const series = body.data?.series;
+  return useMemo(() => {
+    if (!ready) return null;
+    const girths = latestGirths(series ?? {});
+    return { heightCm: me?.heightCm ?? Number.NaN, sex: me?.sex ?? "male", girths, lean, fat };
+  }, [ready, me?.heightCm, me?.sex, series, lean, fat]);
+}
 
 export function Body3D({
   lean,
@@ -403,13 +670,16 @@ export function Body3D({
   const [stage, setStage] = useState<Stage>(() =>
     typeof WebGL2RenderingContext === "undefined" ? "flat" : "loading",
   );
+  const [live, setLive] = useState<Body3DScene | null>(null);
+  const [pick, setPick] = useState<Pick | null>(null);
+  const [loaded, setLoaded] = useState(0); // the model's download so far, 0 to 1
   const box = useRef<HTMLDivElement>(null);
-  const scene = useRef<Body3DScene | null>(null);
   const labels = useRef<Partial<Record<InBodySegment, HTMLSpanElement | null>>>({});
+  const numbers = useBodyNumbers(lean, fat, stage !== "flat");
 
-  // Once: a WebGL 2 context on a canvas of our own, then three.js, fetched now and only here. A
-  // late import after unmount (StrictMode mounts twice) is dropped, and its context let go: iOS
-  // allows only a few at a time.
+  // Once: a WebGL 2 context on a canvas of our own, then three.js and the model, fetched now and
+  // only here. A late import after unmount (StrictMode mounts twice) is dropped, and its context
+  // let go: iOS allows only a few at a time.
   useEffect(() => {
     const el = box.current;
     if (!el || typeof WebGL2RenderingContext === "undefined") return;
@@ -419,92 +689,180 @@ export function Body3D({
       setStage("flat");
       return;
     }
-    let live: Body3DScene | null = null;
+    let scene: Body3DScene | null = null;
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = () => {
-      if (live) live.dispose();
+      if (scene) scene.dispose();
       else gl.getExtension("WEBGL_lose_context")?.loseContext();
-      live = null;
-      scene.current = null;
+      scene = null;
+      setLive(null);
     };
     const fallBack = () => {
+      if (cancelled) return;
       stop();
+      setPick(null);
       setStage("flat");
     };
     import("./body3dScene.ts")
       .then(({ mountBody }) => {
         if (cancelled) return;
-        live = mountBody({
+        scene = mountBody({
           canvas,
           gl,
           box: el,
           figure: FIGURE,
           label: (s) => labels.current[s] ?? null,
           onLost: fallBack,
+          onPick: setPick,
+          onProgress: setLoaded,
         });
-        scene.current = live;
-        setStage("3d");
+        setLive(scene);
+        // A download that stalls (a dead connection) gives the flat figure, not a loading line.
+        const slow = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("body3d took too long")), READY_MS);
+        });
+        return Promise.race([scene.ready, slow]).then(() => {
+          clearTimeout(timer);
+          if (!cancelled) setStage("3d");
+        });
       })
-      .catch(() => {
-        if (!cancelled) fallBack();
-      });
+      .catch(fallBack);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
       stop();
     };
   }, []);
 
+  // The fit, once the numbers are in, and again when they change.
+  useEffect(() => {
+    if (live && numbers) live.fit(numbers);
+  }, [live, numbers]);
+
   // Colours from the tokens now, and again when the page turns light or dark (.dark on <html>,
   // which index.html follows from prefers-color-scheme). Each paint also places the labels.
+  // Again when the stage turns 3d: the labels mount then, and a paint places them.
   useLayoutEffect(() => {
-    const live = scene.current;
-    if (stage !== "3d" || !live) return;
-    const paint = () => live.update(solidColours(readings && shadesOf(mode, readings)));
+    if (!live || stage === "flat") return;
+    const paint = () =>
+      live.update({
+        mode,
+        colours: solidColours(mode, readings),
+        dark: document.documentElement.classList.contains("dark"),
+      });
     paint();
     const theme = new MutationObserver(paint);
     theme.observe(document.documentElement, { attributeFilter: ["class"] });
     return () => theme.disconnect();
-  }, [stage, mode, readings]);
+  }, [live, mode, readings, stage]);
 
   const flat = stage === "flat";
+  const said = pick && pickLines(pick, hidden).join(". ");
+  const width = box.current?.clientWidth ?? 0;
+  const pickedSite = pick?.kind === "site" ? pick.site : null;
   return (
     <div>
       <div
         ref={box}
         role="img"
         aria-label={describe(mode, readings, hidden)}
-        className={`relative h-80 touch-pan-y select-none overflow-hidden ${stage === "3d" ? "cursor-grab active:cursor-grabbing" : ""}`}
+        className={`relative h-112 touch-pan-y select-none overflow-hidden ${stage === "3d" ? "cursor-grab active:cursor-grabbing" : ""}`}
       >
-        {stage !== "3d" && <FlatBody shades={flat ? shades : null} />}
+        {flat && <FlatBody shades={shades} />}
+        {stage === "loading" && (
+          <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center t-foot text-text-2">
+            {loaded > 0 && loaded < 1
+              ? t("Đang tải mô hình… {percent}%", { percent: Math.round(loaded * 100) })
+              : t("Đang tải mô hình…")}
+          </p>
+        )}
         {readings &&
           shades &&
-          stage !== "loading" &&
           INBODY_SEGMENTS.map((s) => (
             <Label
-              // A new label per stage: the scene's inline placing never carries over.
+              // A new label per stage: the scene's inline placing never carries over. While the
+              // model loads they stand where the flat figure puts them, so the numbers show.
               key={`${stage}-${s}`}
               segment={s}
               reading={readings[s]}
               shade={shades[s]}
               band={bandOf(mode, readings[s].pct)}
               hidden={hidden}
-              style={flat ? flatAt(FIGURE.anchors[s]) : undefined}
+              style={stage === "3d" ? undefined : flatAt(FIGURE.anchors[s])}
               ref={
-                flat
-                  ? undefined
-                  : (node) => {
+                stage === "3d"
+                  ? (node) => {
                       labels.current[s] = node;
                     }
+                  : undefined
               }
             />
           ))}
+        {pick && stage === "3d" && (
+          <Callout
+            pick={pick}
+            hidden={hidden}
+            width={width}
+            height={box.current?.clientHeight ?? 0}
+            labels={() => INBODY_SEGMENTS.map((s) => labels.current[s])}
+          />
+        )}
       </div>
+      <p aria-live="polite" className="sr-only">
+        {stage === "3d" && said}
+      </p>
       {readings ? (
         <Legend mode={mode} />
       ) : (
         <p className="mt-2 text-center t-foot text-text-2">
           {t("Lần đo này không có số từng vùng.")}
         </p>
+      )}
+      {stage === "3d" && (
+        <>
+          <p className="mt-2 text-center t-cap2 text-text-2">
+            {t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ hay một vòng đo để xem.")}
+          </p>
+          {/* The 10 tapes as buttons: a ring is a thin target, and VoiceOver or a keyboard
+              cannot reach one. Each opens the same callout as a tap on its ring. */}
+          <fieldset
+            aria-label={t("Vòng đo")}
+            className="mt-2 flex min-w-0 flex-wrap justify-center gap-1.5 border-0 p-0"
+          >
+            {SITES.map((site: Site) => (
+              <button
+                key={site}
+                type="button"
+                aria-pressed={pickedSite === site}
+                onClick={() => live?.selectSite(pickedSite === site ? null : site)}
+                className={`press-dim min-h-11 rounded-full px-3 t-cap ${pickedSite === site ? "bg-tint text-white" : "bg-fill-3 text-text"}`}
+              >
+                {t(SITE_VI[site])}
+              </button>
+            ))}
+          </fieldset>
+          <p className="mt-1 flex flex-wrap items-center justify-center text-center t-cap2 text-text-2">
+            <a
+              className="press-dim flex min-h-11 items-center px-1 text-ink"
+              href={MODEL_URL}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t(
+                "Mô hình giải phẫu “Male Full Body Ecorche” của Diego Luján García (diegoluga), đã chỉnh sửa",
+              )}
+            </a>
+            <a
+              className="press-dim flex min-h-11 items-center px-1 text-ink"
+              href={LICENCE_URL}
+              target="_blank"
+              rel="noreferrer"
+            >
+              CC BY 4.0
+            </a>
+          </p>
+        </>
       )}
     </div>
   );

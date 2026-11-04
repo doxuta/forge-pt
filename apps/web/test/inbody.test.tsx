@@ -559,7 +559,7 @@ it("shows the latest scan, the reading with its training focus, and each part", 
   expect(part("Tay phải")).toHaveTextContent("Tay phải2,63 kg98,4 % · chuẩn0,2 kg41,9 %");
   expect(part("Chân phải")).toHaveTextContent("8,32 kg112,1 % · trên chuẩn1,1 kg67 %");
 
-  // The 3D body's checks wait in the skipped test below until BODY_3D is back on.
+  // The 3D body's own checks are in the next tests.
 
   const history = screen.getByRole("region", { name: "Lịch sử" });
   expect(within(history).getByRole("img", { name: "Cân nặng: từ 57 tới 56,1 kg" })).toBeVisible();
@@ -573,17 +573,33 @@ it("draws no 3D body for a scan without its parts", async () => {
   expect(screen.queryByTestId("body-3d")).toBeNull();
 });
 
-// Off with BODY_3D in routes/_app.inbody.tsx until the anatomical body is back.
-it.skip("opens the 3D body on the block a scan has, and the missing one cannot be picked", async () => {
+it("opens the 3D body on the block a scan has, and the missing one cannot be picked", async () => {
   open({ view: { scans: [{ ...SCAN, lean: null }], advice: null } });
   const body = await screen.findByRole("region", { name: "Cơ thể 3D" });
   expect(within(body).getByTestId("body-3d")).toHaveAttribute("data-mode", "fat");
   expect(within(body).getByRole("button", { name: "Mỡ" })).toHaveAttribute("aria-pressed", "true");
   expect(within(body).getByRole("button", { name: "Cơ" })).toBeDisabled();
-  // Restore with it: a full scan opens on muscle and switches to fat; Ẩn số reaches the figure.
-  //   open({ view: FULL }) → body-3d data-mode "lean", data-parts "lean+fat"; tap Mỡ → "fat",
-  //   aria-pressed; "Mô hình vẽ từ số đo của lần gần nhất, không phải ảnh chụp." visible;
-  //   with HIDE_NUMBERS_KEY set → body-3d data-hidden "true".
+  cleanup();
+
+  // A full scan opens on muscle and switches to fat; Ẩn số reaches the figure.
+  open({ view: FULL });
+  const full = await screen.findByRole("region", { name: "Cơ thể 3D" });
+  const figure = within(full).getByTestId("body-3d");
+  expect(figure).toHaveAttribute("data-mode", "lean");
+  expect(figure).toHaveAttribute("data-parts", "lean+fat");
+  expect(figure).toHaveAttribute("data-hidden", "false");
+  fireEvent.click(within(full).getByRole("button", { name: "Mỡ" }));
+  expect(within(full).getByTestId("body-3d")).toHaveAttribute("data-mode", "fat");
+  expect(within(full).getByRole("button", { name: "Mỡ" })).toHaveAttribute("aria-pressed", "true");
+  expect(
+    within(full).getByText("Mô hình vẽ từ số đo của lần gần nhất, không phải ảnh chụp."),
+  ).toBeVisible();
+  cleanup();
+
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  open({ view: FULL });
+  const hidden = await screen.findByRole("region", { name: "Cơ thể 3D" });
+  expect(within(hidden).getByTestId("body-3d")).toHaveAttribute("data-hidden", "true");
 });
 
 it("reads a part's muscle from 90 to 110 % as normal, as the sheet does", async () => {
