@@ -227,14 +227,4 @@ export default {
   "Cứ ăn đúng chỉ tiêu và cân đều mỗi sáng, thứ Hai tới Forge sẽ xem lại calo.":
     "Keep eating to your targets and weighing in every morning; Forge reviews your calories next Monday.",
   "Giữ nguyên như tuần này.": "Keep doing what you did this week.",
-
-  // Week bars (charts.tsx).
-  "thứ Hai": "Monday",
-  "thứ Ba": "Tuesday",
-  "thứ Tư": "Wednesday",
-  "thứ Năm": "Thursday",
-  "thứ Sáu": "Friday",
-  "thứ Bảy": "Saturday",
-  "Chủ nhật": "Sunday",
-  "{day} chưa có": "{day}: none",
 } satisfies Record<string, string>;

@@ -10,7 +10,7 @@ import {
 } from "@forge/engine";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { chartPoints, LineChart } from "../src/components/LineChart.tsx";
+import { axisTicks, chartPoints, dayTicks, LineChart } from "../src/components/LineChart.tsx";
 import { nextAction } from "../src/components/WeekSummary.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
@@ -34,6 +34,16 @@ const dateXs = (chart: Element) =>
   [...chart.querySelectorAll("text")]
     .filter((t) => /^\d\d\/\d\d$/.test(t.textContent ?? ""))
     .map((t) => Number(t.getAttribute("x")));
+/** A chart's vertical gridlines: the dashed ones are horizontal. */
+const verticals = (chart: Element) =>
+  [...chart.querySelectorAll("line:not([stroke-dasharray])")].map((l) => l.getAttribute("x1"));
+/** Lays a chart out 320 px wide, one px a unit, and touches it `at` that many px from its left. */
+const touch = (chart: Element, at: number) => {
+  chart.getBoundingClientRect = () =>
+    ({ left: 0, top: 0, width: 320, height: 178, right: 320, bottom: 178 }) as DOMRect;
+  fireEvent.pointerDown(chart, { clientX: at, buttons: 1 });
+  return chart.querySelector("[data-readout] text")?.textContent;
+};
 /** BMI on a 175 cm owner: kg = BMI × 1,75². */
 const kgAt = (bmi: number) => Math.round(bmi * 1.75 ** 2 * 100) / 100;
 
@@ -312,8 +322,14 @@ it("cuts the weight line at a gap in weigh-ins, with no restart marker", () => {
   // Three days, then a month without the scale: the first point after it says gap.
   const draw = (line: Array<{ x: number; y: number; gap?: boolean }>) =>
     within(
-      render(<LineChart label="Cân nặng" line={line} restartLabel="Tính lại từ 80,8 kg" />)
-        .container,
+      render(
+        <LineChart
+          label="Cân nặng"
+          line={line}
+          restartLabel="Tính lại từ 80,8 kg"
+          yAxis={{ minSpan: 2, format: String }}
+        />,
+      ).container,
     ).getByRole("img", { name: "Cân nặng" });
   const before = [
     { x: 0, y: 80 },
@@ -377,6 +393,104 @@ it("reads a weigh-in where a finger lands on the weight chart, as in Health", as
   expect(readout()).toBe("02/10 · 79,9 kg");
   fireEvent.pointerLeave(chart);
   expect(chart.querySelector("[data-readout]")).toBeNull();
+});
+
+it("never dates a day after today unless a projection band reaches it", () => {
+  const labels = (ticks: Array<{ label: string }>) => ticks.map((t) => t.label);
+  // The owner on 04/11: 03/11 and 04/11 centred on a week's axis that runs on to 07/11.
+  const week = axisTicks({ origin: "2026-10-31", end: "2026-11-07", today: "2026-11-04" });
+  expect(labels(week)).toEqual(["31/10", "01/11", "02/11", "03/11", "04/11"]);
+  expect(week.at(-1)?.x).toBe(4);
+  // An axis that stopped before today ends where it ends.
+  expect(
+    labels(axisTicks({ origin: "2026-10-01", end: "2026-10-05", today: "2026-11-04" })).at(-1),
+  ).toBe("05/10");
+  // Counted from today, not from an end past it: today keeps its date on a coarser step too.
+  expect(
+    labels(axisTicks({ origin: "2026-10-01", end: "2026-11-10", today: "2026-11-04" })).at(-1),
+  ).toBe("04/11");
+  // Longer axes are counted back from today, which keeps its date.
+  const months = axisTicks({ origin: "2026-08-12", end: "2026-11-04", today: "2026-11-04" });
+  expect(months.at(-1)?.label).toBe("04/11");
+  // A band carries the dates on with it, to its end and no further.
+  const band = labels(
+    axisTicks({
+      origin: "2026-10-01",
+      end: "2026-11-04",
+      today: "2026-11-04",
+      bandEnd: "2026-12-30",
+    }),
+  );
+  expect(band).toContain("04/11");
+  expect(band.at(-1)).toMatch(/\/12$/);
+  // Dates taken from the data follow the same rule, once a day.
+  const days = ["2026-11-03", "2026-11-03", "2026-11-05"];
+  expect(labels(dayTicks(days, "2026-11-03", "2026-11-04"))).toEqual(["03/11"]);
+  expect(labels(dayTicks(days, "2026-11-03", "2026-11-04", "2026-11-10"))).toEqual([
+    "03/11",
+    "05/11",
+  ]);
+});
+
+it("leaves the room right of today bare on a short weight axis", async () => {
+  const today = localDate(new Date());
+  openProgress({
+    ...EMPTY,
+    weighIns: [
+      { day: addDays(today, -1), kg: 56.3, status: "ok" },
+      { day: today, kg: 56.2, status: "ok" },
+    ],
+  });
+  const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
+  const dates = [...chart.querySelectorAll("text")]
+    .map((t) => t.textContent ?? "")
+    .filter((t) => /^\d\d\/\d\d$/.test(t));
+  expect(dates.at(-1)).toBe(ddmm(today));
+  expect(dates).toContain(ddmm(addDays(today, -1)));
+  for (const later of [1, 2, 3]) expect(dates).not.toContain(ddmm(addDays(today, later)));
+  // Each date has its line, today's the last, with the plot running on past it.
+  expect(verticals(chart).map(Number)).toEqual(dateXs(chart));
+  expect(Math.max(...dateXs(chart))).toBeLessThan(278 - 80);
+});
+
+it("centres each date on its line, nudging only one that would clip, and never overlaps", () => {
+  const chart = (xTicks: Array<{ x: number; label: string }>) =>
+    within(
+      render(
+        <LineChart
+          label="Biểu đồ"
+          line={[
+            { x: 0, y: 56 },
+            { x: 30, y: 57 },
+          ]}
+          yAxis={{ minSpan: 2, format: String }}
+          xTicks={xTicks}
+        />,
+      ).container,
+    ).getByRole("img", { name: "Biểu đồ" });
+  const edges = chart([
+    { x: 0, label: "01/10" },
+    { x: 30, label: "31/10" },
+  ]);
+  expect(edges.querySelectorAll("text[text-anchor='middle']")).toHaveLength(2);
+  expect(verticals(edges).map(Number)).toEqual(dateXs(edges));
+  cleanup();
+  // A date too wide for its place at the left edge moves back into the box, and only that one.
+  const wide = chart([
+    { x: 0, label: "Tháng 10, 2026" },
+    { x: 30, label: "31/10" },
+  ]);
+  const [left, right] = [...wide.querySelectorAll("text[text-anchor='middle']")];
+  expect(Number(left?.getAttribute("x"))).toBeGreaterThan(Number(verticals(wide)[0]));
+  expect(right?.getAttribute("x")).toBe(verticals(wide)[1]);
+  cleanup();
+  // Every day of a month: thinned from the newest back, each line with its date, none touching.
+  const dense = chart(Array.from({ length: 31 }, (_, x) => ({ x, label: `${x + 10}/10` })));
+  const xs = dateXs(dense);
+  expect(xs.at(-1)).toBe(278);
+  expect(xs.length).toBeGreaterThanOrEqual(5);
+  for (const [i, x] of xs.entries()) if (i > 0) expect(x - (xs[i - 1] ?? 0)).toBeGreaterThan(33);
+  expect(verticals(dense).map(Number)).toEqual(xs);
 });
 
 it("asks for three weigh-ins before showing a trend", async () => {
@@ -443,20 +557,14 @@ it("shows BMI with the Vietnamese band and WHtR", async () => {
   const chart = within(body).getByRole("img", {
     name: "BMI 25,7, mức béo phì. Giảm 0,4 trong 2 tuần.",
   });
-  // 79,9 → 78,7 kg is BMI 26,1 → 25,7: the 25 cut-off and the two zones it parts, named. The
-  // dot's value is the gauge's own figure.
-  expect(chartWords(chart)).toEqual(["25", "25,7", "béo phì", "thừa cân"]);
+  // 79,9 → 78,7 kg is BMI 26,1 → 25,7: the 25 cut-off and the two zones it parts, named.
+  expect(chartWords(chart)).toEqual(["25", "béo phì", "thừa cân"]);
   expect(chart.querySelector(".fill-zone-watch")).not.toBeNull();
   expect(chart.querySelector(".fill-zone-high")).not.toBeNull();
-  // A falling line comes into the last dot from above, so its value sits under it.
-  const dot = chart.querySelector("circle");
-  const value = within(chart).getByText("25,7");
-  expect(Number(value.getAttribute("y"))).toBeGreaterThan(Number(dot?.getAttribute("cy")));
-  // The value and the zone names sit on a halo in the card colour, readable on any stripe.
-  for (const text of [value, within(chart).getByText("béo phì")]) {
-    expect(text).toHaveAttribute("paint-order", "stroke");
-    expect(text).toHaveClass("stroke-card");
-  }
+  // The zone names sit on a halo in the card colour, readable on any stripe.
+  const name = within(chart).getByText("béo phì");
+  expect(name).toHaveAttribute("paint-order", "stroke");
+  expect(name).toHaveClass("stroke-card");
   fireEvent.click(within(body).getByRole("button", { name: "Tìm hiểu thêm về BMI và vòng eo" }));
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "body.measures" }).titleVi,
@@ -520,9 +628,9 @@ it("draws BMI only since a confirmed jump, over the zones it touches, named in w
   expect(chart.querySelectorAll("polyline")[0]?.getAttribute("points")?.split(" ")).toHaveLength(
     15,
   );
-  // No band over the plot: the 18,5 cut-off alone on the side, the two zones it parts named, the
-  // last value beside its dot. The old 70 kg (BMI 22,9) stretches nothing.
-  expect(chartWords(chart)).toEqual(["18,5", "18,6", "thiếu cân", "thấp"]);
+  // No band over the plot: the 18,5 cut-off alone on the side, the two zones it parts named. The
+  // old 70 kg (BMI 22,9) stretches nothing.
+  expect(chartWords(chart)).toEqual(["18,5", "thiếu cân", "thấp"]);
   expect(chart.querySelectorAll("rect")).toHaveLength(2);
   expect(chart.querySelector("polygon")).toBeNull();
   // The reading itself is "thấp": "thiếu cân" names only the stripe under 18,5.
@@ -549,11 +657,7 @@ it("widens the BMI chart to the nearest cut-off and says a rise in words", async
   const chart = within(body).getByRole("img", {
     name: "BMI 21,6, mức bình thường. Tăng 0,4 trong 4 tuần.",
   });
-  expect(chartWords(chart)).toEqual(["20", "21,6", "bình thường", "thấp"]);
-  // A rising line comes into the last dot from below, so its value sits above it.
-  const dot = chart.querySelector("circle");
-  const value = within(chart).getByText("21,6");
-  expect(Number(value.getAttribute("y"))).toBeLessThan(Number(dot?.getAttribute("cy")));
+  expect(chartWords(chart)).toEqual(["20", "bình thường", "thấp"]);
   // Four weeks: a date every week, today last.
   expect(dateXs(chart)).toHaveLength(5);
   expect([...chart.querySelectorAll("text")].at(-1)?.textContent).toBe(ddmm(today));
@@ -583,50 +687,29 @@ it("thins the BMI chart's dates over 12 weeks so they never overlap, today still
   expect(dates.at(-1)).toBe(ddmm(today));
 });
 
-it("puts the BMI value on the side the last week's line leaves free", async () => {
-  // 12 weeks: down 1 for 9 weeks, then up 0,5 over the last 3. The end rises into the dot, so its
-  // value sits above it, though the whole stretch fell.
+it("draws BMI as the weight chart is drawn: gridlines, dates on their lines, touch", async () => {
   const today = localDate(new Date());
-  const trend = Array.from({ length: 84 }, (_, i) => ({
-    day: addDays(today, i - 83),
-    kg: kgAt(i <= 62 ? 23.45 - i / 62 : 22.45 + (0.5 * (i - 62)) / 21),
+  const trend = Array.from({ length: 29 }, (_, i) => ({
+    day: addDays(today, i - 28),
+    kg: kgAt(21.2 + (0.4 * i) / 28),
   }));
   openProgress({
     ...FULL,
     trend,
     weighIns: [],
     projection: null,
-    body: { ...FULL.body, bmi: 22.9, bmiBand: "normal" },
+    body: { ...FULL.body, bmi: 21.6, bmiBand: "normal" },
   });
   const body = await screen.findByRole("region", { name: "Chỉ số cơ thể" });
-  const chart = within(body).getByRole("img", {
-    name: "BMI 22,9, mức bình thường. Giảm 0,5 trong 12 tuần.",
-  });
-  const dot = chart.querySelector("circle");
-  const value = within(chart).getByText("22,9");
-  expect(Number(value.getAttribute("y"))).toBeLessThan(Number(dot?.getAttribute("cy")));
-});
-
-it("keeps the BMI value inside the chart when the dot sits at its top", async () => {
-  // BMI 35 held: the range reaches down to the 25 cut-off, so the dot sits near the top edge and
-  // its value moves under it rather than off the box.
-  const trend = Array.from({ length: 15 }, (_, i) => ({
-    day: `2026-10-${String(i + 3).padStart(2, "0")}`,
-    kg: kgAt(35),
-  }));
-  openProgress({
-    ...FULL,
-    trend,
-    weighIns: [],
-    projection: null,
-    body: { ...FULL.body, bmi: 35, bmiBand: "obese" },
-  });
-  const body = await screen.findByRole("region", { name: "Chỉ số cơ thể" });
-  const chart = within(body).getByRole("img");
-  const dot = chart.querySelector("circle");
-  const y = Number(within(chart).getByText("35").getAttribute("y"));
-  expect(y).toBeGreaterThanOrEqual(10);
-  expect(y).toBeGreaterThan(Number(dot?.getAttribute("cy")));
+  const chart = within(body).getByRole("img", { name: /^BMI 21,6/ });
+  expect(chart.querySelectorAll("line[stroke-dasharray]").length).toBeGreaterThanOrEqual(1);
+  expect(verticals(chart).map(Number)).toEqual(dateXs(chart));
+  // The first day; the last one is the reading the gauge shows, from the unrounded kg.
+  expect(touch(chart, 0)).toBe(`${ddmm(addDays(today, -28))} · BMI 21,2`);
+  expect(touch(chart, 320)).toBe(`${ddmm(today)} · BMI 21,6`);
+  // The zone names keep clear of the line: its last point stops short of them.
+  const end = chart.querySelector("polyline")?.getAttribute("points")?.split(" ").at(-1);
+  expect(Number(end?.split(",")[0])).toBeLessThanOrEqual(278 - 66);
 });
 
 it("says one sentence instead of a BMI chart while the stretch has one point", async () => {
@@ -647,7 +730,7 @@ it("lists a lift's strength in plain words, next target and the expected range",
   openProgress();
   const strength = await screen.findByRole("region", { name: "Sức mạnh" });
   expect(within(strength).getByRole("heading", { name: "Đẩy ngực ngang" })).toBeInTheDocument();
-  expect(within(strength).getByText("80")).toBeInTheDocument();
+  expect(within(strength).getByText("80", { ignore: "svg text" })).toBeInTheDocument();
   expect(within(strength).getByText("Sức nâng tối đa (ước tính)")).toBeInTheDocument();
   expect(within(strength).getByText("Buổi tới: 62,5 kg × 6–10 lần")).toBeInTheDocument();
   // One short line; the long explanation moved to the library.
@@ -658,9 +741,13 @@ it("lists a lift's strength in plain words, next target and the expected range",
   const chart = within(strength).getByRole("img");
   expect(chart).toHaveAccessibleName("Sức nâng tối đa (ước tính) của Đẩy ngực ngang");
   expect(chart.innerHTML).not.toContain("NaN");
-  // UX-2: the scale is labelled; UX-1: the points are drawn as dots too
-  expect(chart.textContent).toBe("78,7 kg80 kg");
+  // UX-2: the scale is labelled, in round numbers; UX-1: the points are drawn as dots too.
+  expect(chart.textContent).toBe("7678808213/1020/10");
+  expect(chart.querySelectorAll("line[stroke-dasharray]")).toHaveLength(4);
   expect(chart.querySelectorAll("circle")).toHaveLength(2);
+  expect(verticals(chart)).toHaveLength(2);
+  expect(touch(chart, 320)).toBe("20/10 · 80 kg");
+  fireEvent.pointerLeave(chart);
   fireEvent.click(
     within(strength).getByRole("button", { name: "Cách Forge tính tạ bài Đẩy ngực ngang" }),
   );
@@ -720,7 +807,8 @@ it("hides weight and body numbers, including chart labels", async () => {
   }
   expect(within(region("Cân nặng")).getByText("Đã ẩn số cân nặng.")).toBeInTheDocument();
   expect(within(region("Chỉ số cơ thể")).getByText("Đã ẩn chỉ số cơ thể.")).toBeInTheDocument();
-  expect(strength.textContent).toContain("80 kg");
+  // Strength is not a body number: its chart keeps its numbers, as the figure above it does.
+  expect(within(strength).getByRole("img").textContent).toContain("80");
   fireEvent.click(screen.getByRole("button", { name: "Hiện số" }));
   expect(
     await screen.findByText("25,7", { ignore: "svg text, script, style" }),

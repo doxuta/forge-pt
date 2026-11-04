@@ -336,17 +336,6 @@ body {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Chart bars grow in once. */
-  .bar-grow {
-    transform-box: fill-box;
-    transform-origin: bottom;
-    transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  @starting-style {
-    .bar-grow {
-      transform: scaleY(0);
-    }
-  }
   /* A new record's card, as feedback to the set just logged. */
   .record-pop {
     animation: record-pop 300ms ease-out;
