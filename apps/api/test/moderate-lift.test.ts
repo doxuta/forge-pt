@@ -47,6 +47,11 @@ async function user(exercisesRegularly: boolean, attestedClearance: boolean) {
     env.clock.now = at(day);
     return ((await (await u.get("/api/sessions/next")).json()) as { plan: PlannedSession }).plan;
   };
+  const liftedOn = async (day: string) => {
+    env.clock.now = at(day);
+    return ((await (await u.get("/api/sessions/next")).json()) as { moderateLifted: boolean })
+      .moderateLifted;
+  };
   const train = async (day: string, pain: number | null = null) => {
     const plan = await next(day);
     const id = crypto.randomUUID();
@@ -81,7 +86,7 @@ async function user(exercisesRegularly: boolean, attestedClearance: boolean) {
     await env.db.insert(setLogs).values(rows);
     return plan;
   };
-  return { next, train };
+  return { next, train, liftedOn };
 }
 
 const said = (p: PlannedSession) => p.reasons.some((r) => r.ruleId === "screening.moderate_lifted");
@@ -94,7 +99,7 @@ describe("the cleared non-exerciser's moderate limit", () => {
   it("ends after 8 regular weeks, says so once, comes back with new pain", {
     timeout: 300_000,
   }, async () => {
-    const { next, train } = await user(false, true);
+    const { next, train, liftedOn } = await user(false, true);
     const before: PlannedSession[] = [];
     for (let w = 0; w < 8; w++) for (const d of days(w)) before.push(await train(d));
     for (const p of before) {
@@ -105,6 +110,8 @@ describe("the cleared non-exerciser's moderate limit", () => {
 
     // Monday of week 9: 8 whole weeks in. Asking twice says it twice; a finished session ends it.
     const monday = days(8)[0] as string;
+    expect(await liftedOn(addDays(monday, -1))).toBe(false);
+    expect(await liftedOn(monday)).toBe(true);
     expect(said(await next(monday))).toBe(true);
     expect(said(await next(monday))).toBe(true);
     const after: PlannedSession[] = [await train(monday)];

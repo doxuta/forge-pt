@@ -1038,6 +1038,14 @@ it("never tells a user under a protein ceiling to eat more of it", async () => {
   expect(
     within(over).getByText("Trung bình 60 g mỗi ngày, tối đa 50 g: vượt mức."),
   ).toBeInTheDocument();
+  // Over the ceiling names what to do, and never comes behind a body goal's advice.
+  const high = check({ mark: "high", avg: 60, target: 50, ceiling: true });
+  for (const kind of ["fat_loss", "muscle_risk", "fat_gain"] as const) {
+    const action = nextAction({ ...cut, kind }, high, 0.5);
+    expect(action.metric).toBe("protein");
+    expect(action.text).toContain("bớt thịt, cá, trứng hoặc whey");
+    expect(action.text).toContain("hỏi bác sĩ");
+  }
 });
 
 it("puts the week's direction, what it rests on and one thing to do at the top", async () => {

@@ -8,6 +8,7 @@ import { profileQueryOptions } from "../../lib/onboarding.ts";
 import {
   CLEARED_MODERATE,
   type LatestScreening,
+  MODERATE_LIFTED,
   MODERATE_ONLY,
   PARQ_EN,
   PARQ_VI,
@@ -18,6 +19,7 @@ import {
   type YesNoKey,
 } from "../../lib/screening.ts";
 import { CheckIcon } from "../icons.tsx";
+import { nextSessionQueryOptions } from "../NextSessionCard.tsx";
 import { Choice } from "../onboarding/Choice.tsx";
 import { TabPage } from "../TabPage.tsx";
 import { GlassButton } from "../ui.tsx";
@@ -96,6 +98,9 @@ function HealthFields({ saved, birthYear }: { saved: LatestScreening | null; bir
   const seeDoctor = saved?.status === "see_doctor";
   // A non-exerciser already cleared keeps moderate intensity: another tap changes nothing.
   const clearedModerate = !seeDoctor && !!saved?.limits.moderateOnly && saved.attested;
+  // The saved limit stays as answered; the log can have ended it since (moderateLimitLifted).
+  const lifted = useQuery({ ...nextSessionQueryOptions, enabled: clearedModerate }).data
+    ?.moderateLifted;
   const needsClearance = seeDoctor || (!!saved?.limits.moderateOnly && !saved.attested);
   return (
     <TabPage
@@ -125,7 +130,7 @@ function HealthFields({ saved, birthYear }: { saved: LatestScreening | null; bir
             "Có gì thay đổi (hết cho con bú, bác sĩ đã đồng ý, bệnh mới, thuốc mới) thì sửa ở đây.",
           )}
         </Block>
-        {clearedModerate && <Block>{t(CLEARED_MODERATE)}</Block>}
+        {clearedModerate && <Block>{t(lifted ? MODERATE_LIFTED : CLEARED_MODERATE)}</Block>}
         {needsClearance && saved && answers && (
           <Block>
             <p className="mb-4">{t(seeDoctor ? SEE_DOCTOR : MODERATE_ONLY)}</p>

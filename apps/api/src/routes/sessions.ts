@@ -84,7 +84,7 @@ export function sessionRoutes(deps: AppDeps) {
           return c.json({ error: "invalid", message: "Số phút phải từ 15 đến 240" }, 422);
         const easy = easyQuery.safeParse(c.req.query("easy"));
         if (!easy.success) return c.json({ error: "invalid", message: "easy chỉ nhận 1" }, 422);
-        const { next, input, readiness } = await loadEngineInputs(
+        const { next, input, readiness, moderateLifted } = await loadEngineInputs(
           db,
           c.var.user.id,
           now(),
@@ -95,6 +95,7 @@ export function sessionRoutes(deps: AppDeps) {
           slotKey: next.slotKey,
           plan: { ...plan, reasons: [...next.reasons, ...plan.reasons] },
           readiness,
+          moderateLifted,
         });
       })
       // Today's finished sessions, for "Hôm nay đã tập" on a phone that has no local copy: started

@@ -37,6 +37,8 @@ export const SEE_DOCTOR =
   "Bạn nên hỏi bác sĩ trước khi bắt đầu tập. Khi bác sĩ đồng ý, bấm “Bác sĩ đã đồng ý” để đi tiếp.";
 export const MODERATE_ONLY =
   "Bạn có bệnh đã được bác sĩ chẩn đoán, nên Forge chỉ cho tập mức vừa tới khi bác sĩ đồng ý. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy.";
+export const MODERATE_LIFTED =
+  "Bạn đã tập đều và không có đau mới, nên Forge đã bỏ giới hạn mức vừa. Bỏ tập hoặc có đau mới thì giới hạn quay lại.";
 export const CLEARED_MODERATE =
   "Bác sĩ đã đồng ý, nhưng 3 tháng qua bạn chưa tập đều, nên Forge cho bạn tập ở mức vừa. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy. Giới hạn này tự hết khi ít nhất 8 trong 12 tuần gần nhất bạn tập từ 2 buổi trở lên và 14 ngày gần nhất không báo đau mới.";
 

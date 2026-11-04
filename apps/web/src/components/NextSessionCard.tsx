@@ -45,8 +45,15 @@ export type NextSession = {
   readiness: Readiness | null;
   savedAt: number | null;
   short?: PlannedSession;
+  /** For Sức khỏe; never from the cache, where it stays unknown. */
+  moderateLifted?: boolean;
 };
-type NextResponse = { slotKey: string; plan: PlannedSession; readiness?: Readiness | null };
+type NextResponse = {
+  slotKey: string;
+  plan: PlannedSession;
+  readiness?: Readiness | null;
+  moderateLifted?: boolean;
+};
 
 /** The 25-minute plan saved with `c`, only when it is for the same slot. */
 const shortOf = (c: CachedPlan) => (c.short?.slotKey === c.slotKey ? c.short.plan : undefined);
@@ -97,6 +104,7 @@ async function fetchNextSession(): Promise<NextSession> {
     readiness: fresh.readiness ?? null,
     savedAt: null,
     short: shortOf(saved),
+    ...(fresh.moderateLifted !== undefined && { moderateLifted: fresh.moderateLifted }),
   };
 }
 

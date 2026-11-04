@@ -242,6 +242,8 @@ export default {
     "Eat enough: last week averaged {avg} / {target} kcal a day (or some meals weren't logged).",
   "Bớt ăn dư: tuần qua trung bình {avg} / {target} kcal mỗi ngày.":
     "Ease off a little: last week averaged {avg} / {target} kcal a day.",
+  "Đạm tuần qua vượt mức tối đa, trung bình {avg} / {target} g mỗi ngày: bớt thịt, cá, trứng hoặc whey, và hỏi bác sĩ mức hợp với bạn.":
+    "Protein was over your limit last week, averaging {avg} / {target} g a day: cut back on meat, fish, eggs or whey, and ask your doctor what level suits you.",
   "Ăn thêm đạm: tuần qua trung bình {avg} / {target} g mỗi ngày.":
     "Eat more protein: last week averaged {avg} / {target} g a day.",
   "Ngủ đủ 7 tiếng: tuần qua trung bình {hours} mỗi đêm. Ngủ ít làm lên cơ chậm hơn.":

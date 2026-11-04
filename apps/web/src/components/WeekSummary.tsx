@@ -85,6 +85,15 @@ const WATER_KG = 0.3;
  */
 export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
   const goals = { to: "goal" as const, label: t("Đổi mục tiêu") };
+  // A kidney user over the ceiling comes first: health before any body goal.
+  if (c.protein.ceiling && c.protein.mark === "high" && c.protein.avg !== null)
+    return {
+      text: t(
+        "Đạm tuần qua vượt mức tối đa, trung bình {avg} / {target} g mỗi ngày: bớt thịt, cá, trứng hoặc whey, và hỏi bác sĩ mức hợp với bạn.",
+        { avg: numberVi(c.protein.avg), target: numberVi(c.protein.target ?? 0) },
+      ),
+      metric: "protein",
+    };
   // Both only once the fat is above its healthy level (bodyVerdict): the reason to slow down.
   if (v.kind === "fat_gain" || v.kind === "mixed_gain")
     return rate > 0.25

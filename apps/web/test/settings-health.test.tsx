@@ -49,7 +49,11 @@ const VN_YEAR = Number(
   ),
 );
 
-function setup(latest: unknown, screened: (body: { attestedClearance: boolean }) => unknown) {
+function setup(
+  latest: unknown,
+  screened: (body: { attestedClearance: boolean }) => unknown,
+  moderateLifted?: boolean,
+) {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   localStorage.setItem("forge.hasProfile.u1", "1");
   return mockFetch({
@@ -57,6 +61,7 @@ function setup(latest: unknown, screened: (body: { attestedClearance: boolean })
     "/api/profile": [200, { profile: PROFILE }],
     "/api/equipment": [200, { equipmentIds: ["barbell"] }],
     "/api/screening/latest": [200, { screening: latest }],
+    "/api/sessions/next": [200, { slotKey: "upper_a", plan: { reasons: [] }, moderateLifted }],
     "/api/screening": (init) => [200, screened(JSON.parse(String(init?.body)))],
   });
 }
@@ -126,6 +131,27 @@ it("tells a cleared non-exerciser when the moderate limit ends, with no button t
     await screen.findByText(/tự hết khi ít nhất 8 trong 12 tuần/, {}, SLOW),
   ).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Bác sĩ đã đồng ý" })).toBeNull();
+});
+
+it("says the moderate limit has ended once the log lifted it, though the saved answer still holds it", async () => {
+  setup(
+    {
+      answers: {
+        ...ANSWERS,
+        pregnantOrBreastfeeding: false,
+        exercisesRegularly: false,
+        knownDisease: true,
+      },
+      status: "clear",
+      limits: { ...NONE, moderateOnly: true },
+      attested: true,
+    },
+    () => ({ status: "clear", limits: { ...NONE, moderateOnly: true } }),
+    true,
+  );
+  renderAt("/cai-dat#suc-khoe");
+  expect(await screen.findByText(/đã bỏ giới hạn mức vừa/, {}, SLOW)).toBeInTheDocument();
+  expect(screen.queryByText(/nên Forge cho bạn tập ở mức vừa/)).toBeNull();
 });
 
 it("lifts the moderate limit with the doctor's clearance, and offers it right after a new diagnosis", async () => {

@@ -29,6 +29,8 @@ export default {
   "Bạn nên hỏi bác sĩ trước khi bắt đầu tập. Khi bác sĩ đồng ý, bấm “Bác sĩ đã đồng ý” để đi tiếp.":
     "Talk to your doctor before you start training. Once they clear you, tap “My doctor cleared me” to continue.",
   "Bác sĩ đã đồng ý": "My doctor cleared me",
+  "Bạn đã tập đều và không có đau mới, nên Forge đã bỏ giới hạn mức vừa. Bỏ tập hoặc có đau mới thì giới hạn quay lại.":
+    "You've trained regularly with no new pain, so Forge has lifted the moderate limit. It comes back if you stop training or report new pain.",
   "Xem phiếu PAR-Q+ tiếng Việt": "View the PAR-Q+ form",
   "Bạn có bệnh đã được bác sĩ chẩn đoán, nên Forge chỉ cho tập mức vừa tới khi bác sĩ đồng ý. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy.":
     "Since a doctor has diagnosed you with a condition, Forge keeps you at moderate effort until your doctor clears you. Stop each set with at least 3 reps left, and skip jumping exercises.",

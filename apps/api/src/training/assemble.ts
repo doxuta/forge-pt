@@ -173,6 +173,8 @@ export async function loadEngineInputs(
    * holds only the items it keeps; this names what each item is now (Tuần, Tiến độ).
    */
   lastExerciseForItem: ReadonlyMap<string, string>;
+  /** The cleared non-exerciser's moderate limit has ended by the log (moderateLimitLifted). */
+  moderateLifted: boolean;
   /** Why a lighter session is offered today ("Tập nhẹ hơn"); null when nothing is offered. */
   readiness: Readiness | null;
   /** The week's priority muscles; `input.focus` carries their placements to the builder. */
@@ -812,6 +814,7 @@ export async function loadEngineInputs(
       : offered,
     cycleSlotKey: cycleSession?.slotKey ?? null,
     sessions: all,
+    moderateLifted: lifted,
     readiness,
     lastExerciseForItem,
     focus,
