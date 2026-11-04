@@ -650,6 +650,34 @@ it("keeps a known-disease regular exerciser at moderate effort until the doctor 
   expect(screen.getByRole("button", { name: "Tiếp tục" })).toBeInTheDocument();
 });
 
+it("lets a cleared non-exerciser continue at moderate effort, without asking for the doctor again", async () => {
+  cacheOwner();
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/screening": (init) => {
+      const { attestedClearance } = JSON.parse(String(init?.body));
+      return [
+        200,
+        {
+          status: attestedClearance ? "clear" : "see_doctor",
+          limits: { ...LIMITS, moderateOnly: true },
+        },
+      ];
+    },
+  });
+  renderAt("/bat-dau/an-toan");
+  await fillScreening("52", ["disease"]);
+  fireEvent.click(await screen.findByRole("button", { name: "Bác sĩ đã đồng ý" }));
+  expect(
+    await screen.findByText(
+      "Bác sĩ đã đồng ý, nhưng 3 tháng qua bạn chưa tập đều, nên Forge cho bạn tập ở mức vừa. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Bác sĩ đã đồng ý" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+  expect(await screen.findByRole("heading", { name: "Hồ sơ" })).toBeInTheDocument();
+});
+
 it("links the English PAR-Q+ form with English on", async () => {
   cacheOwner();
   setLangForTest("en");

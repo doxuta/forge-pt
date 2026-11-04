@@ -913,7 +913,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Theo câu trả lời của bạn ở phần câu hỏi sức khỏe lúc đầu, bạn nên hỏi ý kiến bác sĩ trước khi tập. " +
       "Cần bác sĩ đồng ý trước khi tập khi bạn có triệu chứng như đau ngực, khó thở bất thường, chóng mặt hoặc ngất, hoặc có bệnh tim mạch, chuyển hóa, thận mà chưa tập đều. " +
       "Người có bệnh đã biết, tập đều và không có triệu chứng thì tập ở mức vừa cho tới khi bác sĩ đồng ý cho tập nặng hơn. " +
-      "Khi bác sĩ đã đồng ý, bạn xác nhận trong app để tập bình thường. " +
+      "Khi bác sĩ đã đồng ý, bạn xác nhận trong app để tập bình thường; nếu chưa tập đều, bạn tập ở mức vừa. " +
       "Forge hỗ trợ tập luyện & dinh dưỡng, không thay thế tư vấn y tế.",
     detailVi: "Các câu hỏi theo hướng dẫn của Hội Y học Thể thao Mỹ.",
     titleEn: "Check with a doctor first",
@@ -921,7 +921,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Based on your answers to the health questions at the start, check with a doctor before training. " +
       "You need a doctor's OK before training if you have symptoms like chest pain, unusual shortness of breath, dizziness or fainting, or heart, metabolic or kidney disease and don't train regularly yet. " +
       "People with a known condition who train regularly and have no symptoms train at a moderate level until a doctor clears harder training. " +
-      "Once your doctor agrees, confirm it in the app to train normally. " +
+      "Once your doctor agrees, confirm it in the app to train normally; if you don't train regularly yet, you train at a moderate level. " +
       "Forge supports training and nutrition; it doesn't replace medical advice.",
     detailEn: "The questions follow the American College of Sports Medicine's guidance.",
     sources: [RIEBE],

@@ -46,3 +46,27 @@ it("keeps minors blocked, clears a healthy regular exerciser and caps the defici
   expect(screen({ ...ok, insulinOrSulfonylurea: true }, false).limits.deficitCapMild).toBe(true);
   expect(screen({ ...ok, insulinOrSulfonylurea: true }, true).limits.deficitCapMild).toBe(false);
 });
+
+it("starts a cleared non-exerciser who needed the doctor at moderate, as ACSM says", () => {
+  const notRegular = { ...ok, exercisesRegularly: false };
+  for (const answers of [
+    { ...notRegular, knownDisease: true },
+    { ...notRegular, symptoms: true },
+    { ...notRegular, knownDisease: true, symptoms: true },
+  ]) {
+    expect(screen(answers, false)).toMatchObject({
+      status: "see_doctor",
+      limits: { moderateOnly: true },
+    });
+    expect(screen(answers, true)).toMatchObject({
+      status: "clear",
+      limits: { moderateOnly: true },
+    });
+  }
+  // Nothing sent them to the doctor: no limit here, and a regular exerciser's clearance still lifts it.
+  expect(screen(notRegular, false).limits.moderateOnly).toBe(false);
+  expect(screen({ ...ok, symptoms: true }, true).limits.moderateOnly).toBe(false);
+  expect(screen({ ...ok, knownDisease: true, symptoms: true }, true).limits.moderateOnly).toBe(
+    false,
+  );
+});

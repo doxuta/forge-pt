@@ -18,7 +18,10 @@ export interface ScreeningResult {
     noCalorieDeficit: boolean;
     deficitCapMild: boolean;
     noHighProtein: boolean;
-    /** Known disease, regular exerciser, no clearance yet: moderate intensity only (RIR >= 3, no plyo). */
+    /**
+     * Moderate intensity only (RIR >= 3, no plyo): known disease, regular exerciser, no clearance
+     * yet; or not a regular exerciser who needed the doctor, cleared or not.
+     */
     moderateOnly: boolean;
     startNovice: boolean;
   };
@@ -26,8 +29,13 @@ export interface ScreeningResult {
 
 /**
  * ACSM 2015 screening (Riebe 2015): symptoms, or known disease without regular exercise, need a
- * doctor's clearance first; a regular exerciser with known disease and no symptoms stays at moderate
+ * doctor's clearance first, and without regular exercise the clearance opens light to moderate
+ * intensity, not all of it; a regular exerciser with known disease and no symptoms stays at moderate
  * intensity until cleared. `attestedClearance` is the user's own "my doctor agreed".
+ *
+ * ponytail: ACSM lets the cleared non-exerciser "gradually progress as tolerated"; nothing lifts
+ * moderateOnly yet, which is stricter than ACSM. Upgrade path: lift it in assemble.ts once the log
+ * meets the definition of regular on ScreeningAnswers.exercisesRegularly (owner's call).
  */
 export function screen(a: ScreeningAnswers, attestedClearance: boolean): ScreeningResult {
   const needsDoctor = a.symptoms || (a.knownDisease && !a.exercisesRegularly);
@@ -35,7 +43,9 @@ export function screen(a: ScreeningAnswers, attestedClearance: boolean): Screeni
     noCalorieDeficit: a.pregnantOrBreastfeeding,
     deficitCapMild: a.insulinOrSulfonylurea && !attestedClearance,
     noHighProtein: a.kidneyDisease,
-    moderateOnly: a.knownDisease && a.exercisesRegularly && !a.symptoms && !attestedClearance,
+    moderateOnly: a.exercisesRegularly
+      ? a.knownDisease && !a.symptoms && !attestedClearance
+      : a.knownDisease || a.symptoms,
     startNovice: !a.exercisesRegularly,
   };
   // `!(age >= 18)` also blocks NaN; adults only, clearance never lifts it.
