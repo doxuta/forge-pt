@@ -1730,7 +1730,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Chưa đủ thời gian cho nhóm ưu tiên",
     bodyVi:
       "Các buổi tuần này đã kín thời gian, nên nhóm ưu tiên chưa được thêm đủ hiệp. " +
-      "{muscle} còn thiếu {sets} hiệp so với mục tiêu. " +
+      "Nhóm {muscle} còn thiếu {sets} hiệp so với mục tiêu. " +
       "Forge không bớt hiệp của nhóm cơ khác để lấy chỗ. " +
       "Muốn đủ, chọn buổi dài hơn trong Cài đặt.",
     titleEn: "Not enough time for a priority muscle",

@@ -49,6 +49,7 @@ async function focusOf(
       candidates: focusCandidates(lag, {}),
       pending: lag.pending,
       placements: [],
+      excluded: [],
     },
   };
 }

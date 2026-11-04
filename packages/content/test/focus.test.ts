@@ -66,6 +66,13 @@ const extras = (week: PlannedSession[]) =>
         },
       ]),
   );
+/** The focus.no_time cards of a session, muscle → sets short. */
+const noTime = (s: PlannedSession) =>
+  Object.fromEntries(
+    s.reasons
+      .filter((x) => x.ruleId === "focus.no_time")
+      .map((x) => [x.params?.muscle, x.params?.sets]),
+  );
 const rows = (r: ReturnType<typeof focusFor>) =>
   Object.fromEntries(r.rows.map((x) => [x.muscle, [x.planned, x.unmet]]));
 
@@ -223,6 +230,48 @@ describe("75, 90 and 45 minutes (§14.3)", () => {
     const r = focusFor(input, ["chest", "triceps", "biceps"]);
     expect(r.placements).toEqual([]);
     expect(rows(r)).toEqual({ chest: [10, 4], triceps: [8.5, 6], biceps: [8.5, 6] });
+    // Nothing placed, yet every session the muscle may use says what the week is short.
+    const week = projectWeek({ ...input, focus: r.focus }, KEYS);
+    expect(Object.fromEntries(week.map((s) => [s.slotKey, noTime(s)]))).toEqual({
+      upper: { chest: 4, triceps: 6, biceps: 6 },
+      lower: { triceps: 6, biceps: 6 },
+      push: { chest: 4, triceps: 6, biceps: 6 },
+      pull: { chest: 4, triceps: 6, biceps: 6 },
+      legs: { triceps: 6, biceps: 6 },
+    });
+  });
+
+  it("says the chest's one short set at 60 minutes, once per session", () => {
+    const input = base();
+    const r = focusFor(input, ["triceps", "biceps", "chest"]);
+    const week = projectWeek({ ...input, focus: r.focus }, KEYS);
+    expect(Object.fromEntries(week.map((s) => [s.slotKey, noTime(s)]))).toEqual({
+      upper: { chest: 1 },
+      lower: {},
+      push: { chest: 1 },
+      pull: { chest: 1 },
+      legs: {},
+    });
+    // Met at full dose: no card, also in a dose-2 week.
+    const met = focusFor(input, ["triceps", "biceps"], 2);
+    for (const s of projectWeek({ ...input, focus: met.focus }, KEYS))
+      expect(noTime(s)).toEqual({});
+  });
+
+  it("says the equipment, not the time, when no focus exercise fits", () => {
+    const input = base({ equipment: new Set(["dumbbells"]) });
+    expect(focusExcluded(EXERCISES, input.equipment).has("quads")).toBe(true);
+    const r = focusFor(input, ["quads"]);
+    expect(r.placements).toEqual([]);
+    expect(r.rows[0]?.unmet).toBeGreaterThan(0);
+    const week = projectWeek({ ...input, focus: r.focus }, KEYS);
+    const plain = projectWeek(input, KEYS);
+    week.forEach((s, i) => {
+      expect(noTime(s)).toEqual({});
+      const lower = TEMPLATES.ulppl5.slots[i]?.lowerBody;
+      const had = plain[i]?.reasons.some((x) => x.ruleId === "equipment.missing");
+      expect(s.reasons.some((x) => x.ruleId === "equipment.missing")).toBe(Boolean(lower || had));
+    });
   });
 });
 
@@ -483,6 +532,8 @@ describe("the focus cards (§9, §14.2)", () => {
     expect(extra.bodyVi).not.toMatch(/[{}]|triceps/);
     const short = explain({ ruleId: "focus.no_time", params: { muscle: "chest", sets: 1 } });
     expect(short.bodyVi).toContain(MUSCLE_VI.chest);
+    // A sentence never opens on the lower-case muscle.
+    expect(short.bodyVi).toContain(". Nhóm ngực còn thiếu 1 hiệp so với mục tiêu.");
     expect(short.bodyVi).not.toMatch(/[{}]/);
   });
 });

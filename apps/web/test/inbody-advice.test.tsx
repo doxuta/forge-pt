@@ -28,6 +28,7 @@ const focus = (over: Partial<FocusView> = {}): FocusView => ({
   candidates: [],
   pending: [],
   placements: [],
+  excluded: [],
   ...over,
 });
 const row = (muscle: FocusView["muscles"][number]["muscle"]) => ({

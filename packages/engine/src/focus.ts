@@ -4,6 +4,7 @@ import {
   type FocusPlacement,
   focusMatches,
   focusRank,
+  focusSlotAllows,
   restSecFor,
 } from "./builder.ts";
 import {
@@ -138,6 +139,7 @@ function siteMuscles(site: LagSite, planned: Partial<Record<Muscle, number>>): M
   return []; // the neck never earns exercises
 }
 
+const LEGS: Muscle[] = ["quads", "hamstrings", "glutes"];
 const TAPE_POINTS = { clear: 2, possible: 1 } as const;
 const INBODY_POINTS = 1; // InBody alone never reaches FOCUS.enterPoints
 
@@ -157,8 +159,11 @@ export function lagSignals(x: {
   points: ReadonlyMap<Muscle, number>;
   pending: Array<{ muscle: Muscle; needs: Site[] }>;
   lastMeasured: string | null; // newest scan or comparable-site session day
+  /** Muscles a source could judge now, lagging or not: a 0 here is a reading, not a blind spot. */
+  read: ReadonlySet<Muscle>;
 } {
   const signals: LagSignal[] = [];
+  const read = new Set<Muscle>();
   const pending: Array<{ muscle: Muscle; needs: Site[] }> = [];
   const days: string[] = x.scans.map(scanDay);
 
@@ -171,8 +176,9 @@ export function lagSignals(x: {
       gap >= FOCUS.limbGapPct
         ? ["biceps", "triceps"]
         : -gap >= FOCUS.limbGapPct
-          ? [leastPlanned(["quads", "hamstrings", "glutes"], x.basePlanned)]
+          ? [leastPlanned(LEGS, x.basePlanned)]
           : [];
+    for (const m of ["biceps", "triceps", leastPlanned(LEGS, x.basePlanned)] as const) read.add(m);
     const morning = morningScan(scan);
     for (const muscle of muscles)
       signals.push({
@@ -217,6 +223,13 @@ export function lagSignals(x: {
     };
     const gaps = lagGaps(now);
     const earlier = lagGaps(before);
+    const judged =
+      gaps?.kind === "sites"
+        ? LAG_SITES.filter((s) => s in gaps.gap)
+        : gaps
+          ? (["arm", "chest"] as const)
+          : [];
+    for (const site of judged) for (const m of siteMuscles(site, x.basePlanned)) read.add(m);
     if (gaps?.kind === "sites") {
       for (const site of LAG_SITES) {
         const g = gaps.gap[site];
@@ -245,7 +258,7 @@ export function lagSignals(x: {
     points.set(s.muscle, (points.get(s.muscle) ?? 0) + p);
   }
   const lastMeasured = days.reduce<string | null>((m, d) => (m === null || d > m ? d : m), null);
-  return { signals, points, pending, lastMeasured };
+  return { signals, points, pending, lastMeasured, read };
 }
 
 /**
@@ -383,7 +396,10 @@ export function focusDose(x: {
   muscle: Muscle;
   monday: string;
   /** Done sessions of the FOCUS.rampLookbackDays before `monday`, with their plans and logs. */
-  recent: ReadonlyArray<{ plan: PlannedSession; logs: readonly SetLog[] }>;
+  recent: ReadonlyArray<{
+    plan: PlannedSession;
+    logs: ReadonlyArray<SetLog & { swappedFrom?: string | null }>;
+  }>;
   sickWithin7: boolean; // a day marked ill in the 7 days before monday
   hardTwoOfThree: boolean; // 2 of the last 3 done sessions felt "hard" or sRPE ≥ 9 (as deloadDue)
   sleepMean7: number | null; // minutes, ≥ 3 nights logged, else null
@@ -395,7 +411,9 @@ export function focusDose(x: {
         e.itemKey.endsWith(`:focus:${x.muscle}`) &&
         logs.some((l) => {
           const day = localDate(new Date(l.completedAt));
-          return l.exerciseId === e.exerciseId && !l.isWarmup && day >= from && day < x.monday;
+          // A swap in the SwapSheet logs the new exercise with the planned one as swappedFrom.
+          const done = l.exerciseId === e.exerciseId || l.swappedFrom === e.exerciseId;
+          return done && !l.isWarmup && day >= from && day < x.monday;
         }),
     ),
   );
@@ -419,12 +437,15 @@ export interface FocusView {
     unmet: number; // whole sets short of target at full dose, 0 when met
     points: number; // Forge's evidence now
     signals: LagSignal[]; // that evidence
-    /** The owner's pick at 0 points with a measurement after `since`: offer to drop it (§6.3). */
+    /** The owner's pick Forge once saw lag (a point at `since` or a Monday after) and now reads at 0
+     * after a measurement since then: offer to drop it (§6.3). */
     caughtUp: boolean;
   }>;
   candidates: Array<{ muscle: Muscle; points: number; signals: LagSignal[] }>; // ≥ 1 point, not applied
   pending: Array<{ muscle: Muscle; needs: Site[] }>;
   placements: FocusPlacement[]; // this week, every slot of the template
+  /** Muscles without a focus exercise for the user's equipment: picking one adds nothing. */
+  excluded: Muscle[];
 }
 
 /**
@@ -447,9 +468,6 @@ export function neutralInput(input: BuildSessionInput, minutes: number): BuildSe
     painFlags: new Set(),
   };
 }
-
-const LEG_MUSCLES: readonly Muscle[] = ["quads", "hamstrings", "glutes"];
-const ANY_DAY_MUSCLES: readonly Muscle[] = ["biceps", "triceps", "calves", "abs"];
 
 /**
  * Where the focus muscles' extra sets go this week (§7.2): into the spare minutes of the template
@@ -512,9 +530,7 @@ export function allocateFocus(x: {
       Math.max(VOLUME_BAND[level][0] + FOCUS.bonus, (base[m] ?? 0) + FOCUS.bonus),
     );
     let need = target - (volume[m] ?? 0);
-    const allowed = sessions.filter((s) =>
-      LEG_MUSCLES.includes(m) ? s.slot.lowerBody : ANY_DAY_MUSCLES.includes(m) || !s.slot.lowerBody,
-    );
+    const allowed = sessions.filter((s) => focusSlotAllows(m, s.slot));
     const order = allowed.sort(
       (a, b) => (a.volume[m] ?? 0) - (b.volume[m] ?? 0) || free(b) - free(a) || a.index - b.index,
     );

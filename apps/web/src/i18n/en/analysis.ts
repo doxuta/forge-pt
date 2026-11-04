@@ -28,14 +28,18 @@ export default {
   "Forge chưa tự chọn nhóm ưu tiên": "No priority muscle picked yet",
   "Chưa có nhóm cơ nào được hai nguồn số đo cùng cho thấy là kém, nên Forge chưa tự thêm hiệp. Gợi ý theo số đo hiện có ở bên dưới; bạn có thể tự chọn ngay.":
     "No muscle has two sources of measurements showing it lags, so Forge hasn't added sets on its own. Suggestions from your current measurements are below; you can pick them yourself now.",
+  "Forge sắp thêm nhóm ưu tiên": "Forge is about to add priorities",
+  "Số đo mới cho thấy {muscles} đang kém. Forge ưu tiên từ thứ Hai {day}; bạn cũng có thể tự chọn ngay.":
+    "New measurements show your {muscles} lagging. Forge makes them a priority from Monday {day}; you can also pick them yourself now.",
   "Chưa xếp được nhóm ưu tiên": "Priorities aren't placed yet",
   "Nhóm ưu tiên được xếp khi bạn đã có giáo án.":
     "Priority muscles are placed once you have a program.",
   "Chọn nhóm ưu tiên": "Choose priority muscles",
   "Đã lưu. Áp dụng từ buổi tới.": "Saved. It applies from your next workout.",
+  "Đã lưu. Từ buổi tới, Forge tự chọn nhóm ưu tiên.":
+    "Saved. From your next workout, Forge picks your priority muscles.",
   "Cách Forge chọn nhóm ưu tiên": "How Forge picks priority muscles",
   "Thước dây": "Tape",
-  rõ: "clear",
   "Bạn chọn, từ {day}": "Your pick, since {day}",
   "Forge chọn, từ {day}": "Forge's pick, since {day}",
   "Hiệp mỗi tuần: {base}, mục tiêu {target}, tuần này {planned}.":
@@ -45,6 +49,9 @@ export default {
   "Bằng chứng: {evidence}.": "Evidence: {evidence}.",
   "Chưa có số đo nào cho thấy nhóm này kém.": "No measurement shows this muscle lagging yet.",
   "Thiếu {n} hiệp vì không đủ thời gian.": "{n} sets short: not enough time.",
+  "Chưa đủ hiệp vì không đủ thời gian.": "Some sets short: not enough time.",
+  "Không có bài cho nhóm này với dụng cụ của bạn, nên Forge chưa thêm được hiệp.":
+    "No exercise for this muscle fits your equipment, so Forge couldn't add sets.",
   "Số đo mới không còn thấy nhóm này kém": "New measurements no longer show this lag",
   "Bạn đã chọn ưu tiên {muscle}, nhưng số đo mới cho thấy nhóm này đã bắt kịp. Bạn có muốn bỏ khỏi ưu tiên không?":
     "You chose {muscle} as a priority, but new measurements show it has caught up. Do you want to remove it?",
@@ -54,6 +61,8 @@ export default {
   "Nhóm cơ": "Muscles",
   "gợi ý": "suggested",
   "chờ đo cổ chân": "waiting for your ankle",
+  "chờ đo thêm": "needs more measurements",
+  "không có bài với dụng cụ của bạn": "no exercise for your equipment",
   "Lưu nhóm ưu tiên": "Save priorities",
   "Để Forge tự chọn": "Let Forge choose",
   "Tắt ưu tiên": "Turn priorities off",

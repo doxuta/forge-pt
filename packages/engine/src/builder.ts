@@ -58,7 +58,8 @@ export interface BuildSessionInput {
   focus?: {
     muscles: readonly Muscle[];
     placements: readonly FocusPlacement[];
-    rows: ReadonlyArray<{ muscle: Muscle; target: number; planned: number }>;
+    /** `unmet`: whole sets short of the target at full dose (absent = 0). */
+    rows: ReadonlyArray<{ muscle: Muscle; target: number; planned: number; unmet?: number }>;
   };
   /** Asked for fewer minutes than the profile ("Buổi ngắn 25 phút"). */
   shortSession?: boolean;
@@ -131,6 +132,14 @@ export const focusMatches =
         (m === "upper_back" && e.pattern === "horizontal_pull")) &&
     e.primary.includes(m) &&
     e.riskClass !== "A";
+
+const LEG_MUSCLES: readonly Muscle[] = ["quads", "hamstrings", "glutes"];
+const ANY_DAY_MUSCLES: readonly Muscle[] = ["biceps", "triceps", "calves", "abs"];
+
+/** The sessions a focus muscle's extra sets may go in (addendum §7.2): legs on lower-body days only,
+ * arms, calves and abs on any day, the rest of the upper body on the other days. */
+export const focusSlotAllows = (m: Muscle, slot: { lowerBody: boolean }): boolean =>
+  LEG_MUSCLES.includes(m) ? slot.lowerBody : ANY_DAY_MUSCLES.includes(m) || !slot.lowerBody;
 
 /** Focus exercises: a long-length bias first, then the catalog's rank. */
 export const focusRank = (a: Exercise, b: Exercise): number =>
@@ -514,6 +523,20 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         continue;
       }
       exercises = withIt(added);
+    }
+  // What the week could not place reaches every session the muscle may use, once per muscle: no
+  // exercise fits the equipment, or (when no placement here was dropped) the minutes ran out. A
+  // short session the lifter asked for is about today, not the week, and says neither.
+  if (input.focus && !input.shortSession)
+    for (const r of input.focus.rows) {
+      if (!focusSlotAllows(r.muscle, slot) || !r.unmet) continue;
+      if (!input.catalog.some((e) => focusMatches(r.muscle)(e) && fits(e)))
+        pushUnique(reasons, { ruleId: "equipment.missing" });
+      else if (!reasons.some((x) => x.ruleId === "focus.no_time" && x.params?.muscle === r.muscle))
+        pushUnique(reasons, {
+          ruleId: "focus.no_time",
+          params: { muscle: r.muscle, sets: r.unmet },
+        });
     }
 
   // Step 6b: deload, then the return-from-break ramp (or "Tập nhẹ hơn"), then moderate-only, then

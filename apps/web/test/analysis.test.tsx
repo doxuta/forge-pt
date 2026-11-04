@@ -523,15 +523,27 @@ it("shows each priority's source, sets, evidence and what the time left out", as
   expect(chest?.getByText("Thiếu 1 hiệp vì không đủ thời gian.")).toBeInTheDocument();
   // Picked today, nothing measured since: nothing to offer dropping.
   expect(block.queryByText("Số đo mới không còn thấy nhóm này kém")).toBeNull();
-  // Set counts are not body numbers: Ẩn số leaves them.
+  // Ẩn số drops the sentences with set counts (§12) and keeps the time line without its number.
   fireEvent.click(screen.getByRole("button", { name: "Ẩn số" }));
-  expect(triceps?.getByText(/mục tiêu 14/)).toBeInTheDocument();
+  expect(triceps?.queryByText(/mục tiêu 14/)).toBeNull();
+  expect(triceps?.queryByText(/khoảng 2 hiệp/)).toBeNull();
+  expect(triceps?.getByText("Bằng chứng: InBody: có thể.")).toBeInTheDocument();
+  expect(chest?.getByText("Chưa đủ hiệp vì không đủ thời gian.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Hiện số" }));
 
   fireEvent.click(block.getByRole("button", { name: "Cách Forge chọn nhóm ưu tiên" }));
   const why = within(await screen.findByRole("dialog"));
   expect(why.getByText("Forge chọn nhóm ưu tiên thế nào")).toBeInTheDocument();
   expect(why.getByText("Thêm hiệp cho nhóm ưu tiên")).toBeInTheDocument();
   expect(why.getByText("Chưa đủ thời gian cho nhóm ưu tiên")).toBeInTheDocument();
+});
+
+it("says how sure each piece of evidence is, not only how clear", async () => {
+  // A morning scan: the InBody signal is clear, and still only fairly sure on its own.
+  const morning = { ...INPUT, scans: [{ ...NOV, measuredAt: "2026-11-03T07:30:00+07:00" }, APR] };
+  open("/phan-tich", { ...VIEW, focus: focusView(morning, ["triceps"]) });
+  const block = await section("Ưu tiên");
+  expect(block.getByText("Bằng chứng: InBody: khá chắc.")).toBeInTheDocument();
 });
 
 it("hands the choice back to Forge, or turns priorities off, from the sheet", async () => {
@@ -565,28 +577,102 @@ it("hands the choice back to Forge, or turns priorities off, from the sheet", as
   expect(await block.findByText("Forge chưa tự chọn nhóm ưu tiên")).toBeInTheDocument();
 });
 
+// The arms 12 points under the legs on a morning scan before the pick, level on 3 Nov.
+const lean = (arms: number, legs: number) => ({
+  ...(NOV.lean as NonNullable<InBodyScan["lean"]>),
+  leftArm: { kg: 2.7, pct: arms },
+  rightArm: { kg: 2.6, pct: arms },
+  leftLeg: { kg: 8.2, pct: legs },
+  rightLeg: { kg: 8.3, pct: legs },
+});
+const LEVEL: BodyAnalysisInput = {
+  ...INPUT,
+  scans: [
+    { ...NOV, lean: lean(108, 110) },
+    { ...NOV, id: "oct", measuredAt: "2026-10-20T07:30:00+07:00", lean: lean(100, 112) },
+  ],
+};
+
 it("offers to drop the owner's pick once a new measurement shows it caught up", async () => {
-  // Picked a week before the tape of 3 Nov: the arms have their InBody point, the chest none.
-  const view = { ...VIEW, focus: focusView(INPUT, ["chest", "triceps"], "2026-10-27") };
+  // Picked on 27 Oct, when the triceps had its InBody point; the chest still waits for the ankle.
+  const view = { ...VIEW, focus: focusView(LEVEL, ["chest", "triceps"], "2026-10-27") };
   const { fetchMock } = open("/phan-tich", view, {
     "/api/body/focus": (init) => [
       200,
-      { focus: focusView(INPUT, JSON.parse(String(init?.body)).muscles, "2026-10-27") },
+      { focus: focusView(LEVEL, JSON.parse(String(init?.body)).muscles, "2026-10-27") },
     ],
   });
   const block = await section("Ưu tiên");
-  expect(block.getByText("Số đo mới không còn thấy nhóm này kém")).toBeInTheDocument();
+  expect(block.getAllByText("Số đo mới không còn thấy nhóm này kém")).toHaveLength(1);
   expect(
     block.getByText(
-      "Bạn đã chọn ưu tiên ngực, nhưng số đo mới cho thấy nhóm này đã bắt kịp. Bạn có muốn bỏ khỏi ưu tiên không?",
+      "Bạn đã chọn ưu tiên tay sau, nhưng số đo mới cho thấy nhóm này đã bắt kịp. Bạn có muốn bỏ khỏi ưu tiên không?",
     ),
   ).toBeInTheDocument();
-  fireEvent.click(block.getByRole("button", { name: "Bỏ ngực khỏi ưu tiên" }));
+  expect(block.queryByRole("button", { name: "Bỏ ngực khỏi ưu tiên" })).toBeNull();
+  fireEvent.click(block.getByRole("button", { name: "Bỏ tay sau khỏi ưu tiên" }));
   await waitFor(() =>
-    expect(bodiesOf(fetchMock, "PUT", "/api/body/focus")).toEqual([{ muscles: ["triceps"] }]),
+    expect(bodiesOf(fetchMock, "PUT", "/api/body/focus")).toEqual([{ muscles: ["chest"] }]),
   );
   expect(await block.findByText("Đã lưu. Áp dụng từ buổi tới.")).toBeInTheDocument();
   expect(block.queryByText("Số đo mới không còn thấy nhóm này kém")).toBeNull();
+});
+
+it("hands the choice back to Forge when the owner drops the last pick", async () => {
+  const view = { ...VIEW, focus: focusView(LEVEL, ["triceps"], "2026-10-27") };
+  const { fetchMock } = open("/phan-tich", view, {
+    "/api/body/focus": (init) => [
+      200,
+      { focus: focusView(LEVEL, JSON.parse(String(init?.body)).muscles, "2026-10-27") },
+    ],
+  });
+  const block = await section("Ưu tiên");
+  const drop = block.getByRole("button", { name: "Bỏ tay sau khỏi ưu tiên" });
+  fireEvent.click(drop);
+  // One save at a time: a second tap while it runs sends nothing.
+  expect(drop).toBeDisabled();
+  fireEvent.click(drop);
+  await waitFor(() =>
+    expect(bodiesOf(fetchMock, "PUT", "/api/body/focus")).toEqual([{ muscles: null }]),
+  );
+  expect(
+    await block.findByText("Đã lưu. Từ buổi tới, Forge tự chọn nhóm ưu tiên."),
+  ).toBeInTheDocument();
+});
+
+it("says Forge takes a lagging muscle in from next Monday when its data is this week's", async () => {
+  // The ankle of 3 Nov gives the chest its 2 tape points; Forge's Monday of 2 Nov did not see it.
+  const ankle = { ...INPUT, girths: { ...INPUT.girths, ankle: tape(21) } };
+  open("/phan-tich", { ...VIEW, focus: focusView(ankle) });
+  const block = await section("Ưu tiên");
+  expect(block.getByText("Forge sắp thêm nhóm ưu tiên")).toBeInTheDocument();
+  expect(
+    block.getByText(
+      "Số đo mới cho thấy ngực đang kém. Forge ưu tiên từ thứ Hai 09/11; bạn cũng có thể tự chọn ngay.",
+    ),
+  ).toBeInTheDocument();
+  expect(block.queryByText(/^Chưa có nhóm cơ nào/)).toBeNull();
+});
+
+it("marks in the sheet what each waiting muscle needs, and muscles without an exercise", async () => {
+  // Only the arm on the tape: the arms wait for more sites, not for the ankle.
+  const arm = { ...INPUT, scans: [], girths: { arm: tape(31), waist: tape(73), wrist: tape(15) } };
+  const view = focusView(arm);
+  open("/phan-tich", {
+    ...VIEW,
+    focus: {
+      ...view,
+      excluded: ["quads"],
+      pending: [...view.pending, { muscle: "chest", needs: ["ankle"] }],
+    },
+  });
+  fireEvent.click((await section("Ưu tiên")).getByRole("button", { name: "Chọn nhóm ưu tiên" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Chọn nhóm ưu tiên" }));
+  expect(sheet.getByRole("button", { name: "Tay trước (chờ đo thêm)" })).toBeInTheDocument();
+  expect(sheet.getByRole("button", { name: "Ngực (chờ đo cổ chân)" })).toBeInTheDocument();
+  const quads = sheet.getByRole("button", { name: /^Đùi trước \(không có bài/ });
+  expect(quads).toBeDisabled();
+  expect(quads).toHaveAttribute("aria-pressed", "false");
 });
 
 it("keeps the sheet open and says why when the save fails", async () => {

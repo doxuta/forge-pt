@@ -10,6 +10,7 @@ import type {
   ProgressView,
   Reason,
 } from "@forge/engine";
+import { addDays, FOCUS, weekStartLocal } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -101,7 +102,7 @@ function Analysis({ view, hidden }: { view: BodyAnalysisView; hidden: boolean })
   return (
     <>
       <Summary a={a} focus={view.focus} />
-      <Priorities focus={view.focus} onWhy={setWhy} />
+      <Priorities focus={view.focus} hidden={hidden} onWhy={setWhy} />
       {(frame.length > 0 || ceiling.length > 0) && (
         <Section id="phan-tich-khung" title={t("Khung xương và mức tối đa")}>
           <div className={`${CARD} space-y-4`}>
@@ -197,63 +198,105 @@ function Summary({ a, focus }: { a: BodyAnalysis; focus: FocusView }) {
 }
 
 const SOURCE_WORD: Record<LagSignal["source"], string> = { tape: "Thước dây", inbody: "InBody" };
-const LEVEL_WORD: Record<LagSignal["level"], string> = { clear: "rõ", possible: "có thể" };
 
 /**
  * Block 2: the muscles that get extra sets this week, where they come from, their sets, the
  * evidence for each and what the time left out; the sheet to choose them.
  */
-function Priorities({ focus, onWhy }: { focus: FocusView; onWhy: (r: Reason[]) => void }) {
+function Priorities({
+  focus,
+  hidden,
+  onWhy,
+}: {
+  focus: FocusView;
+  hidden: boolean;
+  onWhy: (r: Reason[]) => void;
+}) {
   const queryClient = useQueryClient();
   const [choosing, setChoosing] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const owned = focus.muscles.map((m) => m.muscle);
+  // Dropping the last pick hands the choice back to Forge, never turns priorities off.
   const drop = async (m: Muscle) => {
+    const rest = owned.filter((x) => x !== m);
+    setBusy(true);
     setError(null);
     try {
-      await saveFocus(
-        queryClient,
-        owned.filter((x) => x !== m),
+      await saveFocus(queryClient, rest.length > 0 ? rest : null);
+      setSaved(
+        rest.length > 0
+          ? "Đã lưu. Áp dụng từ buổi tới."
+          : "Đã lưu. Từ buổi tới, Forge tự chọn nhóm ưu tiên.",
       );
-      setSaved(true);
     } catch (err) {
       setError(failureText(err, t("Không lưu được.")));
     }
+    setBusy(false);
   };
+  // Muscles with enough evidence that Forge's next Monday takes them in (their data is this week's).
+  const coming = focus.candidates
+    .filter((c) => c.points >= FOCUS.enterPoints && !focus.excluded.includes(c.muscle))
+    .map((c) => t(MUSCLE_VI[c.muscle]));
+  const nextMonday = dayShort(addDays(weekStartLocal(new Date()), 7));
   const [title, body] =
     focus.muscles.length > 0
       ? [
           "Đang ưu tiên",
-          "Các nhóm này được thêm hiệp vào phần thời gian còn trống của buổi; các nhóm khác giữ nguyên.",
+          t(
+            "Các nhóm này được thêm hiệp vào phần thời gian còn trống của buổi; các nhóm khác giữ nguyên.",
+          ),
         ]
       : focus.mode === "off"
         ? [
             "Đã tắt ưu tiên",
-            "Forge không thêm hiệp cho nhóm nào. Bạn có thể chọn lại bất cứ lúc nào.",
+            t("Forge không thêm hiệp cho nhóm nào. Bạn có thể chọn lại bất cứ lúc nào."),
           ]
-        : focus.mode === "auto"
+        : focus.mode === "auto" && coming.length > 0
           ? [
-              "Forge chưa tự chọn nhóm ưu tiên",
-              "Chưa có nhóm cơ nào được hai nguồn số đo cùng cho thấy là kém, nên Forge chưa tự thêm hiệp. Gợi ý theo số đo hiện có ở bên dưới; bạn có thể tự chọn ngay.",
+              "Forge sắp thêm nhóm ưu tiên",
+              t(
+                "Số đo mới cho thấy {muscles} đang kém. Forge ưu tiên từ thứ Hai {day}; bạn cũng có thể tự chọn ngay.",
+                { muscles: coming.join(", "), day: nextMonday },
+              ),
             ]
-          : ["Chưa xếp được nhóm ưu tiên", "Nhóm ưu tiên được xếp khi bạn đã có giáo án."];
+          : focus.mode === "auto"
+            ? [
+                "Forge chưa tự chọn nhóm ưu tiên",
+                t(
+                  "Chưa có nhóm cơ nào được hai nguồn số đo cùng cho thấy là kém, nên Forge chưa tự thêm hiệp. Gợi ý theo số đo hiện có ở bên dưới; bạn có thể tự chọn ngay.",
+                ),
+              ]
+            : ["Chưa xếp được nhóm ưu tiên", t("Nhóm ưu tiên được xếp khi bạn đã có giáo án.")];
   const reasons: Reason[] = [
     { ruleId: "focus.choose" },
     { ruleId: "focus.extra" },
-    ...(focus.muscles.some((m) => m.unmet > 0) ? [{ ruleId: "focus.no_time" } as Reason] : []),
+    ...(focus.muscles.some((m) => m.unmet > 0 && !focus.excluded.includes(m.muscle))
+      ? [{ ruleId: "focus.no_time" } as Reason]
+      : []),
+    ...(focus.muscles.some((m) => focus.excluded.includes(m.muscle))
+      ? [{ ruleId: "equipment.missing" } as Reason]
+      : []),
   ];
   return (
     <Section id="phan-tich-uu-tien" title={t("Ưu tiên")}>
       <div className={`${CARD} space-y-4`}>
         <div>
           <p className="t-body font-semibold">{t(title)}</p>
-          <p className="mt-1 t-sub text-text-2">{t(body)}</p>
+          <p className="mt-1 t-sub text-text-2">{body}</p>
         </div>
         {focus.muscles.length > 0 && (
           <ul className="space-y-4 border-t border-separator pt-3">
             {focus.muscles.map((m) => (
-              <PriorityRow key={m.muscle} m={m} onDrop={() => void drop(m.muscle)} />
+              <PriorityRow
+                key={m.muscle}
+                m={m}
+                hidden={hidden}
+                noExercise={focus.excluded.includes(m.muscle)}
+                busy={busy}
+                onDrop={() => void drop(m.muscle)}
+              />
             ))}
           </ul>
         )}
@@ -263,7 +306,7 @@ function Priorities({ focus, onWhy }: { focus: FocusView; onWhy: (r: Reason[]) =
       </ActionRow>
       {saved && (
         <p role="status" className="mt-2 px-[calc(var(--margin)+16px)] t-sub text-text-2">
-          {t("Đã lưu. Áp dụng từ buổi tới.")}
+          {t(saved)}
         </p>
       )}
       {error && (
@@ -280,7 +323,7 @@ function Priorities({ focus, onWhy }: { focus: FocusView; onWhy: (r: Reason[]) =
           onClose={() => setChoosing(false)}
           onSaved={() => {
             setChoosing(false);
-            setSaved(true);
+            setSaved("Đã lưu. Áp dụng từ buổi tới.");
           }}
         />
       )}
@@ -288,12 +331,36 @@ function Priorities({ focus, onWhy }: { focus: FocusView; onWhy: (r: Reason[]) =
   );
 }
 
-/** One priority: its source and date, its weekly sets, the evidence, what the time left out. */
-function PriorityRow({ m, onDrop }: { m: FocusView["muscles"][number]; onDrop: () => void }) {
+/**
+ * One priority: its source and date, its weekly sets, the evidence and how sure it is, what the
+ * time or the equipment left out. Under Ẩn số the sentences with set counts go (addendum §12).
+ */
+function PriorityRow({
+  m,
+  hidden,
+  noExercise,
+  busy,
+  onDrop,
+}: {
+  m: FocusView["muscles"][number];
+  hidden: boolean;
+  noExercise: boolean;
+  busy: boolean;
+  onDrop: () => void;
+}) {
   const name = muscleName(m.muscle);
+  const counts = (line: string) => (hidden ? withoutNumbers(line) : line);
   const evidence = m.signals
-    .map((s) => `${t(SOURCE_WORD[s.source])}: ${t(LEVEL_WORD[s.level])}`)
+    .map((s) => `${t(SOURCE_WORD[s.source])}: ${t(CONFIDENCE[s.confidence])}`)
     .join(" · ");
+  const sets = counts(
+    t("Hiệp mỗi tuần: {base}, mục tiêu {target}, tuần này {planned}.", {
+      base: numberVi(m.base),
+      target: numberVi(m.target),
+      planned: numberVi(m.planned),
+    }),
+  );
+  const ramp = m.dose === 2 && counts(t("Tuần này chỉ thêm khoảng 2 hiệp để cơ quen dần."));
   return (
     <li>
       <p className="flex items-baseline justify-between gap-3">
@@ -304,23 +371,25 @@ function PriorityRow({ m, onDrop }: { m: FocusView["muscles"][number]; onDrop: (
           })}
         </span>
       </p>
-      <p className="num mt-1 t-sub">
-        {t("Hiệp mỗi tuần: {base}, mục tiêu {target}, tuần này {planned}.", {
-          base: numberVi(m.base),
-          target: numberVi(m.target),
-          planned: numberVi(m.planned),
-        })}
-      </p>
-      {m.dose === 2 && (
-        <p className="t-foot text-text-2">{t("Tuần này chỉ thêm khoảng 2 hiệp để cơ quen dần.")}</p>
-      )}
+      {sets && <p className="num mt-1 t-sub">{sets}</p>}
+      {ramp && <p className="t-foot text-text-2">{ramp}</p>}
       <p className="t-foot text-text-2">
         {evidence
           ? t("Bằng chứng: {evidence}.", { evidence })
           : t("Chưa có số đo nào cho thấy nhóm này kém.")}
       </p>
-      {m.unmet > 0 && (
-        <p className="t-sub">{t("Thiếu {n} hiệp vì không đủ thời gian.", { n: m.unmet })}</p>
+      {noExercise ? (
+        <p className="t-sub">
+          {t("Không có bài cho nhóm này với dụng cụ của bạn, nên Forge chưa thêm được hiệp.")}
+        </p>
+      ) : (
+        m.unmet > 0 && (
+          <p className="t-sub">
+            {hidden
+              ? t("Chưa đủ hiệp vì không đủ thời gian.")
+              : t("Thiếu {n} hiệp vì không đủ thời gian.", { n: m.unmet })}
+          </p>
+        )
       )}
       {m.caughtUp && (
         <div className="mt-2 rounded-lg bg-fill-2 p-3">
@@ -334,6 +403,7 @@ function PriorityRow({ m, onDrop }: { m: FocusView["muscles"][number]; onDrop: (
           <button
             type="button"
             className="press-dim mt-1 min-h-11 t-sub font-semibold text-ink"
+            disabled={busy}
             onClick={onDrop}
           >
             {t("Bỏ {muscle} khỏi ưu tiên", { muscle: t(MUSCLE_VI[m.muscle]) })}

@@ -52,18 +52,15 @@ export function focusFor(x: FocusInput): FocusView {
   const { sex, heightCm, focusMuscles, focusSince } = x.profile;
   const lag = lagSignals({ ...x, sex, heightCm });
   const mode = focusMuscles === null ? "auto" : focusMuscles.length === 0 ? "off" : "owner";
+  const excluded = focusExcluded(x.neutral.catalog, x.neutral.equipment);
+  const weekAt = focusWeekAt({ ...x, sex, heightCm, excluded });
   const applied =
     mode === "auto"
-      ? replayFocus(
-          x.mondays,
-          focusWeekAt({
-            ...x,
-            sex,
-            heightCm,
-            excluded: focusExcluded(x.neutral.catalog, x.neutral.equipment),
-          }),
-        ).muscles
+      ? replayFocus(x.mondays, weekAt).muscles
       : (focusMuscles ?? []).map((muscle) => ({ muscle, since: focusSince ?? x.today }));
+  // Forge saw the owner's pick lag: a point from the data before `since` or before a later Monday.
+  const sawLag = (m: Muscle, since: string) =>
+    [since, ...x.mondays.filter((d) => d > since)].some((d) => (weekAt(d).points.get(m) ?? 0) >= 1);
   const order = placementOrder(lag.points, x.basePlanned);
   const sorted = [...applied].sort((a, b) => order(a.muscle, b.muscle));
   const dose = new Map(
@@ -89,7 +86,13 @@ export function focusFor(x: FocusInput): FocusView {
       points,
       signals: lag.signals.filter((s) => s.muscle === muscle),
       caughtUp:
-        mode === "owner" && points <= 0 && lag.lastMeasured !== null && lag.lastMeasured > since,
+        mode === "owner" &&
+        points <= 0 &&
+        lag.read.has(muscle) &&
+        !lag.pending.some((p) => p.muscle === muscle) &&
+        lag.lastMeasured !== null &&
+        lag.lastMeasured > since &&
+        sawLag(muscle, since),
     };
   });
   return {
@@ -100,5 +103,6 @@ export function focusFor(x: FocusInput): FocusView {
     ),
     pending: lag.pending,
     placements,
+    excluded: [...excluded],
   };
 }

@@ -269,9 +269,25 @@ describe("lagSignals (§6.1, §14.2)", () => {
     expect(boneCm(undefined)).toEqual({ cm: null, off: null });
   });
 
+  it("says which muscles a source could judge, lagging or not", () => {
+    // The owner now: the InBody limbs read the arms and the least planned leg; the tape waits.
+    expect([...owner().read].sort()).toEqual(["biceps", "quads", "triceps"]);
+    // With the ankle, the arm and chest pair is read; the delts and abs never are.
+    const pair = owner({ girths: { ...OWNER_GIRTHS, ankle: at(21) }, scans: [] });
+    expect([...pair.read].sort()).toEqual(["biceps", "chest", "triceps"]);
+    // A woman's tape reads nothing.
+    expect(owner({ sex: "female", scans: [] }).read).toEqual(new Set());
+  });
+
   it("reads nothing without data", () => {
     const r = owner({ scans: [], girths: {} });
-    expect(r).toEqual({ signals: [], points: new Map(), pending: [], lastMeasured: null });
+    expect(r).toEqual({
+      signals: [],
+      points: new Map(),
+      pending: [],
+      lastMeasured: null,
+      read: new Set(),
+    });
     expect(
       owner({ scans: [stripScan("s", "2026-11-01T07:00:00+07:00", 56, 28, 10)] }).signals,
     ).toEqual([]);
@@ -477,6 +493,17 @@ describe("focusDose (§6.4, §14.2)", () => {
     // 15 days before Monday: back from a break, the ramp starts again.
     expect(dose(trained("pull:focus:triceps", "2026-11-01T10:00:00+07:00"))).toBe(2);
     expect(dose(trained("pull:focus:triceps", "2026-11-02T10:00:00+07:00"))).toBe(4);
+  });
+
+  it("counts a focus exercise swapped in the SwapSheet as trained", () => {
+    const swapped = {
+      ...log("2026-11-11T10:00:00+07:00"),
+      exerciseId: "dumbbell-overhead-triceps-extension",
+      swappedFrom: "overhead-cable-triceps-extension",
+    };
+    expect(dose({ recent: [{ plan: plan("pull:focus:triceps"), logs: [swapped] }] })).toBe(4);
+    const other = { ...swapped, swappedFrom: "cable-triceps-pushdown" };
+    expect(dose({ recent: [{ plan: plan("pull:focus:triceps"), logs: [other] }] })).toBe(2);
   });
 
   it("gives 2 after a sick day, two hard sessions of three, or short sleep", () => {

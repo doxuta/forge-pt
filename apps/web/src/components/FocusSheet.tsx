@@ -21,7 +21,9 @@ export const muscleName = (m: Muscle): string => {
  */
 export function preselected(focus: FocusView): Muscle[] {
   if (focus.muscles.length > 0) return focus.muscles.map((m) => m.muscle);
-  const all = [...focus.candidates, ...focus.pending].map((x) => x.muscle);
+  const all = [...focus.candidates, ...focus.pending]
+    .map((x) => x.muscle)
+    .filter((m) => !focus.excluded.includes(m));
   return [...new Set(all)].slice(0, FOCUS.maxMuscles);
 }
 
@@ -44,7 +46,11 @@ export function FocusSheet({
   const [error, setError] = useState<string | null>(null);
   const full = picked.length >= FOCUS.maxMuscles;
   const suggested = new Set(focus.candidates.map((c) => c.muscle));
+  const ankle = new Set(
+    focus.pending.filter((p) => p.needs.includes("ankle")).map((p) => p.muscle),
+  );
   const waiting = new Set(focus.pending.map((p) => p.muscle));
+  const excluded = new Set(focus.excluded);
 
   const toggle = (m: Muscle) =>
     setPicked((ms) => (ms.includes(m) ? ms.filter((x) => x !== m) : [...ms, m]));
@@ -63,7 +69,15 @@ export function FocusSheet({
   }
 
   const hint = (m: Muscle) =>
-    suggested.has(m) ? t("gợi ý") : waiting.has(m) ? t("chờ đo cổ chân") : null;
+    excluded.has(m)
+      ? t("không có bài với dụng cụ của bạn")
+      : suggested.has(m)
+        ? t("gợi ý")
+        : ankle.has(m)
+          ? t("chờ đo cổ chân")
+          : waiting.has(m)
+            ? t("chờ đo thêm")
+            : null;
 
   return (
     <ModalSheet label={t("Chọn nhóm ưu tiên")} onClose={onClose}>
@@ -88,7 +102,7 @@ export function FocusSheet({
                     type="button"
                     className="min-h-11 px-4"
                     aria-pressed={on}
-                    disabled={busy || (full && !on)}
+                    disabled={busy || (!on && (full || excluded.has(m)))}
                     onClick={() => toggle(m)}
                   >
                     {note ? `${muscleName(m)} (${note})` : muscleName(m)}
