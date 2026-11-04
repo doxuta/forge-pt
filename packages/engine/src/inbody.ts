@@ -161,6 +161,8 @@ export interface InBodyContext {
   goal: Goal;
   /** The meal log between the two compared scans (scanProteinLog); without it, not consulted. */
   proteinLog?: ScanProteinLog;
+  /** A kidney limit from the screening: protein has a ceiling, so it is never advised or blamed. */
+  noHighProtein?: boolean;
 }
 
 /** What the meal log says about protein between two scans. */
@@ -427,8 +429,8 @@ function muscleOf(scan: InBodyDraft, ctx: InBodyContext): Finding | null {
       "act",
       { vi: "Cơ tay chân còn ít", en: "Low limb muscle" },
       {
-        vi: `${index.vi}, dưới mức ${cut.vi} thường dùng để báo cơ thấp ở ${who.vi}. Tập tạ đều, mỗi nhóm cơ 2 buổi một tuần, và ăn đủ đạm sẽ nâng được chỉ số này.`,
-        en: `${index.en}, under the ${cut.en} commonly used to flag low muscle in ${who.en}. Lifting regularly, each muscle twice a week, and eating enough protein will raise it.`,
+        vi: `${index.vi}, dưới mức ${cut.vi} thường dùng để báo cơ thấp ở ${who.vi}. Tập tạ đều, mỗi nhóm cơ 2 buổi một tuần${ctx.noHighProtein ? "" : ", và ăn đủ đạm"} sẽ nâng được chỉ số này.`,
+        en: `${index.en}, under the ${cut.en} commonly used to flag low muscle in ${who.en}. Lifting regularly, each muscle twice a week${ctx.noHighProtein ? "" : ", and eating enough protein"} will raise it.`,
       },
       { vi: "cơ tay chân còn ít", en: "limb muscle is low" },
     );
@@ -619,6 +621,11 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
   // Why muscle fell, held against the meal log: protein the log shows was eaten is not blamed, and
   // a stretch with no log is not guessed at. `cause` names protein, `other` what is left without it.
   const whyMuscleFell = (cause: Text, other: Text): Text => {
+    if (ctx.noHighProtein)
+      return {
+        vi: `Có thể do ${other.vi}; ${water.vi}. Đạm của bạn có mức tối đa theo câu trả lời sức khỏe, nên Forge không khuyên ăn thêm đạm. Cứ giữ đủ buổi tập.`,
+        en: `It may be ${other.en}; ${water.en}. Your protein has a ceiling from your health answers, so Forge does not advise eating more of it. Keep all your sessions.`,
+      };
     const log = ctx.proteinLog;
     if (log?.mark === "unlogged")
       return {
@@ -680,17 +687,27 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
         : lessMuscle,
     );
   }
-  if (muscleDown && goal === "lose")
+  if (muscleDown && goal === "lose") {
+    // The prescription only where it can help: not over protein the log shows, nor over a ceiling.
+    const held = ctx.noHighProtein || ctx.proteinLog?.mark === "ok";
+    const loss = {
+      vi: "giảm cân, vốn hay kéo theo một ít cơ",
+      en: "the weight loss, which often costs some muscle",
+    };
+    const why = whyMuscleFell(loss, loss);
     return finding(
       "trend",
       "watch",
       { vi: "Cơ giảm theo cân", en: "Muscle down with the weight" },
-      {
-        vi: `${from.vi}${muscle.vi}. Giảm cân hay kéo theo một ít cơ: ăn khoảng ${g.vi} g đạm mỗi kg cân nặng mỗi ngày và giữ tập tạ để giữ lại.`,
-        en: `${from.en}${muscle.en}. Losing weight often costs some muscle: eat about ${g.en} g of protein per kg of body weight a day and keep lifting to hold on to it.`,
-      },
+      held
+        ? { vi: `${from.vi}${muscle.vi}. ${why.vi}`, en: `${from.en}${muscle.en}. ${why.en}` }
+        : {
+            vi: `${from.vi}${muscle.vi}. Giảm cân hay kéo theo một ít cơ: ăn khoảng ${g.vi} g đạm mỗi kg cân nặng mỗi ngày và giữ tập tạ để giữ lại.`,
+            en: `${from.en}${muscle.en}. Losing weight often costs some muscle: eat about ${g.en} g of protein per kg of body weight a day and keep lifting to hold on to it.`,
+          },
       lessMuscle,
     );
+  }
   if (muscleDown) {
     const why = whyMuscleFell(
       {
@@ -911,14 +928,17 @@ export function comparedScans<S extends InBodyDraft>(scans: readonly S[]) {
 
 /**
  * The meal log of `days` against the span `from` to `to` (both scans' days), by weekCheck's bars:
- * logged on INTAKE_MIN_DAYS of 7, protein at PROTEIN_OK of the target. A log too thin from its own
- * first day on says nothing; one fine from there but starting late speaks only for that stretch.
+ * logged on INTAKE_MIN_DAYS of 7, protein at PROTEIN_OK of the target. Under INTAKE_MIN_DAYS logged
+ * days, or too thin from its own first day on, it says nothing; one fine from there but starting
+ * late speaks only for that stretch.
  */
 export function scanProteinLog(days: readonly FoodDay[], from: string, to: string): ScanProteinLog {
   const logged = days.filter((d) => d.proteinG !== null);
   const first = logged.map((d) => d.day).sort()[0];
   const covers = (since: string) => logged.length >= (INTAKE_MIN_DAYS / 7) * daysBetween(since, to);
-  if (first === undefined || !covers(first)) return { mark: "unlogged", loggedFrom: null };
+  // Too few days say nothing, however short the log's own span: one good day clears no month.
+  if (first === undefined || logged.length < INTAKE_MIN_DAYS || !covers(first))
+    return { mark: "unlogged", loggedFrom: null };
   const sum = (pick: (d: FoodDay) => number) => logged.reduce((a, d) => a + pick(d), 0);
   return {
     mark: sum((d) => d.proteinG ?? 0) < sum((d) => d.targetProteinG) * PROTEIN_OK ? "low" : "ok",

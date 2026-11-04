@@ -474,12 +474,61 @@ describe("evaluateInBody, other bodies", () => {
       expect(line.bodyEn).toContain("It may be too little food or less training");
     });
 
-    it("leaves the loss line alone: it advises protein, it does not blame it", () => {
+    it("prescribes no protein on a loss either when the log shows enough", () => {
       const before = stripScan("b", "2026-08-01T07:00:00+07:00", 60, 30, 12);
-      const proteinLog: ScanProteinLog = { mark: "ok", loggedFrom: null };
-      const line = only(read([before, NOV], { ...OWNER, goal: "lose", proteinLog }), "trend");
+      const lose = (proteinLog: ScanProteinLog) =>
+        only(read([before, NOV], { ...OWNER, goal: "lose", proteinLog }), "trend");
+      const line = lose({ mark: "ok", loggedFrom: null });
       expect(line.titleVi).toBe("Cơ giảm theo cân");
-      expect(line.bodyVi).toContain("2 g đạm mỗi kg");
+      expect(line.bodyVi).toContain("Nhật ký ăn cho thấy bạn ăn đủ đạm trong khoảng này.");
+      expect(line.bodyVi).toContain("Cứ giữ mức đạm này");
+      expect(line.bodyVi).not.toContain("g đạm mỗi kg");
+      expect(line.bodyEn).not.toContain("g of protein per kg");
+      // A log that shows too little, or none, keeps the advice.
+      expect(lose({ mark: "low", loggedFrom: null }).bodyVi).toContain("2 g đạm mỗi kg");
+      expect(lose({ mark: "unlogged", loggedFrom: null }).bodyVi).toContain("2 g đạm mỗi kg");
+    });
+  });
+
+  describe("under a kidney limit", () => {
+    const logs: (ScanProteinLog | undefined)[] = [
+      undefined,
+      { mark: "low", loggedFrom: null },
+      { mark: "unlogged", loggedFrom: null },
+      { mark: "ok", loggedFrom: null },
+    ];
+    const loss = stripScan("b", "2026-08-01T07:00:00+07:00", 60, 30, 12);
+    const fatUp = stripScan("b", "2026-08-01T07:00:00+07:00", 57, 30, 9.9);
+
+    it("never prescribes or blames protein on any muscle line, whatever the log", () => {
+      for (const proteinLog of logs)
+        for (const [scan, goal] of [
+          [loss, "lose"],
+          [fatUp, "gain"],
+          [fatUp, "lose"],
+          [APR, "gain"],
+          [APR, "recomp"],
+        ] as const) {
+          const line = only(
+            read([scan, NOV], { ...OWNER, goal, proteinLog, noHighProtein: true }),
+            "trend",
+          );
+          const said = `${scan.id} ${goal} ${proteinLog?.mark}: ${line.bodyVi}`;
+          expect(line.bodyVi, said).toContain("Forge không khuyên ăn thêm đạm");
+          expect(line.bodyVi, said).not.toMatch(/g đạm mỗi kg|chưa đủ đạm|nhất là đạm/);
+          expect(line.bodyEn, said).toContain("does not advise eating more of it");
+          expect(line.bodyEn, said).not.toMatch(
+            /g of protein per kg|too little protein|protein above all/,
+          );
+        }
+    });
+
+    it("leaves protein out of the low limb muscle line too", () => {
+      const low = { ...NOV, smi: 5.9 };
+      expect(only(read([low]), "muscle").bodyVi).toContain("ăn đủ đạm");
+      const line = only(read([low], { ...OWNER, noHighProtein: true }), "muscle");
+      expect(line.bodyVi).not.toContain("đạm");
+      expect(line.bodyEn).not.toContain("protein");
     });
   });
 
@@ -595,6 +644,18 @@ describe("scanProteinLog", () => {
     // Every third day: under 4 days in 7.
     const sparse = run(28, 120).filter((_, i) => i % 3 === 0);
     expect(scanProteinLog(sparse, FROM, TO).mark).toBe("unlogged");
+  });
+
+  it("clears or blames nothing on under 4 logged days, however short their own span", () => {
+    for (const proteinG of [150, 10]) {
+      for (const days of [
+        [day(0, proteinG, "2026-10-29")],
+        [day(0, proteinG, "2026-10-28")],
+        run(3, proteinG, "2026-10-27"),
+      ])
+        expect(scanProteinLog(days, FROM, TO)).toEqual({ mark: "unlogged", loggedFrom: null });
+      expect(scanProteinLog(run(4, proteinG, "2026-10-26"), FROM, TO).mark).not.toBe("unlogged");
+    }
   });
 
   it("holds protein to the week check's bar of the target", () => {

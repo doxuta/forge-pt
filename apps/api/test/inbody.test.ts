@@ -570,6 +570,46 @@ describe("InBody scans", () => {
   });
 });
 
+describe("the InBody reading of a user limited by kidney disease", () => {
+  const scan = (measuredAt: string, smmKg: number) => ({
+    measuredAt,
+    weightKg: 70,
+    smmKg,
+    pbf: 18,
+  });
+  const reading = async (kidneyDisease: boolean, goal: string) => {
+    const env = await setupApp(NOW);
+    const u = await authed(env.app, env.db, env.clock);
+    const answers = {
+      age: 30,
+      exercisesRegularly: true,
+      knownDisease: false,
+      symptoms: false,
+      pregnantOrBreastfeeding: false,
+      insulinOrSulfonylurea: false,
+      kidneyDisease,
+    };
+    expect((await u.post("/api/screening", { answers, attestedClearance: false })).status).toBe(
+      200,
+    );
+    expect((await u.put("/api/profile", { ...OWNER, weightKg: 70, goal })).status).toBe(200);
+    const entries = [scan("2026-10-01T07:00:00+07:00", 33), scan("2026-11-01T07:00:00+07:00", 31)];
+    expect((await u.post("/api/inbody/history", { entries })).status).toBe(201);
+    const view = (await (await u.get("/api/inbody")).json()) as InBodyView;
+    return view.advice?.lines.find((l) => l.area === "trend")?.bodyVi;
+  };
+
+  it("takes the limit from the screening", { timeout: 60_000 }, async () => {
+    expect(await reading(false, "gain")).toContain("1,6 g đạm mỗi kg");
+    expect(await reading(false, "lose")).toContain("2 g đạm mỗi kg");
+    for (const goal of ["gain", "lose", "recomp"]) {
+      const body = await reading(true, goal);
+      expect(body).toContain("Forge không khuyên ăn thêm đạm");
+      expect(body).not.toContain("g đạm mỗi kg");
+    }
+  });
+});
+
 describe("the InBody muscle line against the meal log", () => {
   const FIRST = "2026-10-01";
   const at = (day: string, hhmm = "08:00") => new Date(`${day}T${hhmm}:00+07:00`);

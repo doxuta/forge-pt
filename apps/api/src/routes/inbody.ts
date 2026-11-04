@@ -1,4 +1,4 @@
-import { type Db, foodLogItems, inbodyScans, profiles } from "@forge/db";
+import { type Db, foodLogItems, inbodyScans, profiles, screenings } from "@forge/db";
 import {
   addDays,
   comparedScans,
@@ -10,6 +10,7 @@ import {
   inbodyDraftSchema,
   inbodyLatestMs,
   localDate,
+  nutritionLimits,
   type ScanProteinLog,
   scanProteinLog,
 } from "@forge/engine";
@@ -163,12 +164,19 @@ async function adviceOf(
     .from(profiles)
     .where(eq(profiles.userId, userId));
   if (!profile) return null;
+  const [screening] = await db
+    .select({ limits: screenings.limits, answers: screenings.answers })
+    .from(screenings)
+    .where(eq(screenings.userId, userId))
+    .orderBy(desc(screenings.createdAt))
+    .limit(1);
   const newestDay = localDate(new Date(newest.measuredAt));
   const age = Number(newestDay.slice(0, 4)) - profile.birthYear;
   const proteinLog =
     before &&
     (await proteinLogOf(db, userId, at, localDate(new Date(before.measuredAt)), newestDay));
-  return evaluateInBody(scans, { ...profile, age, proteinLog });
+  const { noHighProtein } = nutritionLimits(screening);
+  return evaluateInBody(scans, { ...profile, age, proteinLog, noHighProtein });
 }
 
 /** A scan dated after today is a misread date (a few hours of slack for the sheet's clock). */
