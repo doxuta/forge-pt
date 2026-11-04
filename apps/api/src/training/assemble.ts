@@ -300,17 +300,20 @@ export async function loadEngineInputs(
   };
   // Last performance per exercise, from the latest done non-deload session that logged it.
   const lastPerformance = new Map<string, LastPerformance>();
-  const sessionsByExercise = new Map<string, Session[]>(); // newest first
-  for (const s of newestFirst.filter((x) => !isDeload(x)))
+  const sessionsByExercise = new Map<string, Session[]>(); // newest first, deload sessions included
+  for (const s of newestFirst)
     for (const id of new Set(s.logs.map((l) => l.exerciseId)))
       sessionsByExercise.set(id, [...(sessionsByExercise.get(id) ?? []), s]);
   for (const [id, list] of sessionsByExercise) {
     const ex = exerciseById(id);
     if (!ex) continue;
-    // The newest session with a loaded working set: a session that only holds a pain report
-    // (a warm-up entry with no load, logged when the lifter swapped away or stopped) must not
-    // hide the last real performance, but its pain still counts for the hold.
-    const at = list.findIndex((s) => plannedFor(s, ex).working.some((l) => l.loadKg !== null));
+    // The newest non-deload session with a loaded working set: a deload's light loads must not
+    // drive progression, and a session that only holds a pain report (a warm-up entry with no
+    // load, logged when the lifter swapped away or stopped) must not hide the last real
+    // performance. The pain both of them report still counts for the hold.
+    const at = list.findIndex(
+      (s) => !isDeload(s) && plannedFor(s, ex).working.some((l) => l.loadKg !== null),
+    );
     const src = list[at];
     if (!src) continue;
     const p = plannedFor(src, ex);
@@ -319,7 +322,7 @@ export async function loadEngineInputs(
       .flatMap((s) => plannedFor(s, ex).logs.filter((l) => l.pain !== null));
     const loaded = p.working.findLast((l) => l.loadKg !== null) as Log;
     let missStreak = 0;
-    for (const s of list.slice(at)) {
+    for (const s of list.slice(at).filter((x) => !isDeload(x))) {
       const q = plannedFor(s, ex);
       if (q.working.filter((l) => l.reps < q.repRange[0]).length * 2 <= q.working.length) break;
       missStreak++;
