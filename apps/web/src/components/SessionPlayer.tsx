@@ -830,7 +830,8 @@ export function SessionPlayer({
   }
 
   const onEmergencyStop = () => {
-    const at = new Date().toISOString();
+    // As the server ends it: one left open overnight stops with its last set, not at this tap.
+    const at = finishOf(latest.current, new Date()).end.toISOString();
     return endSession(
       { op: "session.abandon", id: a.sessionId, at, reason: "emergency" },
       "abandoned",

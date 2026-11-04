@@ -501,7 +501,8 @@ export function progressRoutes(deps: AppDeps) {
       // has meals, oldest first. A month is "YYYY-MM"; a month after today's is empty.
       .get("/progress/food-month", requireUser(deps), requireNotBlocked(deps), async (c) => {
         const month = c.req.query("month") ?? "";
-        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
+        // Not year 0000: Postgres has none.
+        if (!/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(month))
           return c.json({ error: "invalid", message: "Tháng phải có dạng YYYY-MM" }, 422);
         const at = now();
         const targets = await loadTargets(db, c.var.user.id, at);

@@ -19,6 +19,7 @@ import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { readBody } from "../http/body.ts";
+import { sqlState } from "../http/sql-state.ts";
 
 type Rejection = SyncResult["rejected"][number]["error"];
 type Outcome = "applied" | "duplicate" | Rejection;
@@ -56,15 +57,6 @@ function clientTime(at: Date, now: Date): Date | null {
   if (at.getTime() > now.getTime() + CLAMP_AHEAD_MS) return null;
   const t = at > now ? now : at;
   return foodDayOk(localDate(t), localDate(now)) ? t : null;
-}
-
-/** True for Postgres data errors (SQLSTATE class 22/23), looking through drizzle's `cause`. */
-function isDataError(err: unknown): boolean {
-  for (let e = err; e instanceof Object; e = (e as { cause?: unknown }).cause) {
-    const code = (e as { code?: unknown }).code;
-    if (typeof code === "string" && /^2[23]/.test(code)) return true;
-  }
-  return false;
 }
 
 /** Raw `id` / `op` of what the client sent, so its outbox can match the rejection. */
@@ -172,7 +164,10 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
         .limit(1);
       if (!program) return "invalid";
       const startedAt = notAhead(new Date(op.startedAt), now);
-      if (!startedAt) return "invalid";
+      // Before 1970 no phone's clock can read. Year 1 has no Vietnam day to close stale sessions by
+      // (a throw that failed the whole batch, so the outbox retried it for ever) and reads back as
+      // 2001. Any later past stays: a queued session lands in its own week and harms nothing.
+      if (!startedAt || startedAt.getTime() < 0) return "invalid";
       // plan.deload comes from the client; only a plan carrying a deload reason counts as a deload here.
       const deload = op.plan.reasons.some(
         (r) => r.ruleId === "deload.scheduled" || r.ruleId === "deload.reactive",
@@ -218,8 +213,12 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
         return had ? "duplicate" : "invalid";
       }
       const { op: _, sessionId, completedAt: __, ...log } = op;
-      // A few minutes ahead (a fast phone) is now: a set never counts, or flags pain, from the future.
-      const completedAt = done > now ? now : done;
+      // A few minutes ahead (a fast phone) is now: a set never counts, or flags pain, from the
+      // future. Behind the start (a clock put back mid-workout) is the start: the set is real, so it
+      // is kept, but it never reads as older than its session.
+      const completedAt = new Date(
+        Math.max(Math.min(done.getTime(), now.getTime()), access.startedAt.getTime()),
+      );
       const inserted = await tx
         .insert(setLogs)
         .values({ ...log, userId, sessionId, completedAt })
@@ -290,27 +289,25 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
           return "applied";
         }
       }
-      // Never refused: it is the only op that ends the session. A phone clock ahead is now, one
+      // Never refused: they are the only ops that end the session. A phone clock ahead is now, one
       // behind the start is the start, and one left open overnight ends with its last set.
+      const finishedAt = finishTime(
+        access,
+        await lastSetAt(tx, op.id),
+        new Date(
+          Math.min(Date.parse(op.op === "session.finish" ? op.finishedAt : op.at), now.getTime()),
+        ),
+      );
       const set =
         op.op === "session.finish"
           ? {
               status: "done" as const,
-              finishedAt: finishTime(
-                access,
-                await lastSetAt(tx, op.id),
-                new Date(Math.min(Date.parse(op.finishedAt), now.getTime())),
-              ),
+              finishedAt,
               srpe: op.srpe,
               feeling: op.feeling,
               jointPain: op.jointPain,
             }
-          : {
-              status: "abandoned" as const,
-              finishedAt: new Date(
-                Math.max(Math.min(Date.parse(op.at), now.getTime()), access.startedAt.getTime()),
-              ),
-            };
+          : { status: "abandoned" as const, finishedAt };
       // A done or abandoned session is final: repeating either op is a duplicate.
       const updated = await tx
         .update(sessions)
@@ -468,7 +465,7 @@ export function syncRoutes(deps: AppDeps) {
           } catch (err) {
             // Only bad data rejects the op. Anything else (lost connection, timeout) becomes a 5xx,
             // so the outbox keeps the op and retries it.
-            if (!isDataError(err)) throw err;
+            if (!/^2[23]/.test(sqlState(err) ?? "")) throw err;
           }
         }
         if (outcome === "applied") result.applied++;

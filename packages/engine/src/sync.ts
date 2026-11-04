@@ -54,10 +54,17 @@ export function finishTime(s: Timed, lastSetAt: Date | null, at: Date): Date {
 
 /**
  * Minutes a session took, start to `end`, less the time it sat finished before a reopen (a
- * morning session reopened at night is not "736 phút"). Never negative.
+ * morning session reopened at night is not "736 phút"). Never negative, never over one sitting
+ * (LATE_FINISH_MS): `end` alone cannot tell a set logged into yesterday's session, or a reopen left
+ * open overnight, from training (they read "1560 phút"), and every screen's minutes come from here.
  */
 export const sessionMinutes = (s: Timed, end: Date): number =>
-  Math.max(0, Math.round((end.getTime() - s.startedAt.getTime() - (s.pausedMs ?? 0)) / 60_000));
+  Math.round(
+    Math.max(
+      0,
+      Math.min(end.getTime() - s.startedAt.getTime() - (s.pausedMs ?? 0), LATE_FINISH_MS),
+    ) / 60_000,
+  );
 
 /**
  * Whether a done or abandoned session shows on Hôm nay at `now`: one started today, and one started
@@ -139,7 +146,8 @@ export const setLogShape = z.object({
   sessionId: z.uuid(),
   exerciseId: z.string().min(1),
   setIndex: z.int().min(0),
-  loadKg: z.number().gt(0).max(500).nullable(),
+  // min 0.01, not gt(0): set_logs.load_kg keeps 2 decimals, so 0.001 would be stored as 0 kg.
+  loadKg: z.number().min(0.01).max(500).nullable(),
   reps: z.int().min(0).max(100),
   rir: z.int().min(0).max(10).nullable(),
   pain: z.int().min(0).max(10).nullable(),

@@ -35,6 +35,15 @@ describe("sessionMinutes", () => {
     expect(sessionMinutes(s, at("2026-11-02", "20:05"))).toBe(65);
   });
 
+  it("never reads over one sitting, whatever `end` says (was 1560 and 1500)", () => {
+    const s = { startedAt: at("2026-11-02", "18:00") };
+    expect(sessionMinutes(s, at("2026-11-03", "20:00"))).toBe(360);
+    const reopened = { startedAt: at("2026-11-02", "07:00"), pausedMs: 12 * 3_600_000 };
+    expect(sessionMinutes(reopened, at("2026-11-03", "20:00"))).toBe(360);
+    expect(sessionMinutes(s, at("2026-11-03", "00:00"))).toBe(360);
+    expect(sessionMinutes(s, at("2026-11-02", "23:59"))).toBe(359);
+  });
+
   it("is never negative", () => {
     expect(
       sessionMinutes({ startedAt: at("2026-11-02", "18:00") }, at("2026-11-02", "17:00")),

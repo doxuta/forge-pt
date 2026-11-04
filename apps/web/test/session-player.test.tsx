@@ -837,6 +837,36 @@ it("ends the session from the emergency sheet without asking for effort", async 
   expect(screen.queryByText(/Buổi tiếp theo/)).not.toBeInTheDocument();
 });
 
+it("stops one left open overnight at its last set, not at the tap, as the server will", async () => {
+  const plan = planOf([item(BENCH, sets(2, 2, 80))]);
+  const startedAt = new Date(Date.now() - 26 * 3_600_000).toISOString();
+  const last = Date.now() - 25 * 3_600_000;
+  const { db, sessionId } = await seed(plan, startedAt);
+  const cur = (await db.activeSession.get("current")) as ActiveSession;
+  const log = {
+    id: crypto.randomUUID(),
+    sessionId,
+    itemKey: plan.exercises[0]?.itemKey as string,
+    exerciseId: BENCH,
+    setIndex: 0,
+    loadKg: 80,
+    reps: 8,
+    rir: 2,
+    pain: null,
+    isWarmup: false,
+    swappedFrom: null,
+    completedAt: new Date(last).toISOString(),
+  };
+  await db.activeSession.put({ ...cur, logs: [log] }, "current");
+  const { router } = renderAt(`/tap/${sessionId}`);
+  fireEvent.click(await screen.findByRole("button", { name: "Dừng khẩn cấp" }));
+  fireEvent.click(screen.getByRole("button", { name: "Dừng buổi tập" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  const end = new Date(last + 5 * 60_000).toISOString();
+  expect((await outboxOps(db, "session.abandon"))[0]).toMatchObject({ at: end });
+  expect((await db.activeSession.get("last"))?.finishedAt).toBe(end);
+});
+
 it("keeps saving and still stops the session after a change throws", async () => {
   const { db, sessionId, router } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
   // The set.log id is drawn inside the queued change, so this makes that change throw.
