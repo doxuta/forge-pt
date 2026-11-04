@@ -296,6 +296,10 @@ export async function progressView(db: Db, userId: string, at: Date): Promise<Pr
     weightKg,
     daysPerWeek: profile.daysPerWeek,
     checkinStatus: targets.status,
+    ...(targets.weekChange &&
+      !targets.weekChange.undone && {
+        targetChange: { fromKcal: targets.weekChange.fromKcal, toKcal: targets.weekChange.toKcal },
+      }),
   });
 
   const reasons: Reason[] = [];

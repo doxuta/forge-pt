@@ -11,7 +11,7 @@ import {
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { chartPoints, LineChart } from "../src/components/LineChart.tsx";
-import { nextAction } from "../src/components/WeekSummary.tsx";
+import { headline, nextAction } from "../src/components/WeekSummary.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { setLangForTest } from "../src/lib/i18n.ts";
@@ -1029,6 +1029,27 @@ it("promises next Monday's calorie review only while the check-in runs", () => {
   // At the band's edge the target only goes up: next Monday can still help a gainer short of plan.
   const recheck = { ...trained, checkinStatus: "recheck" as const };
   expect(nextAction({ ...notGaining, waistChange: 0.4 }, recheck, 0.25).text).toBe(monday.text);
+});
+
+// A gainer behind the 4-week plan whose recent weigh-ins ran ahead of it: Monday lowered the target.
+// Tuần của bạn names that change, never another review, and never "not up yet" over a rise.
+it("names a target moved against the goal instead of promising next Monday", () => {
+  const measured = { ...notGaining, waistChange: 0.4 };
+  const adjusted = { ...trained, checkinStatus: "adjusted" as const };
+  const lowered = { ...adjusted, targetChange: { fromKcal: 2840, toKcal: 2770 } };
+  const monday = nextAction(measured, adjusted, 0.25);
+  const cut = nextAction(measured, lowered, 0.25);
+  expect(cut.text).toContain("2.770 kcal");
+  expect(cut.text).not.toBe(monday.text);
+  expect(cut.text).not.toMatch(/thứ Hai tới/);
+  // A cutter whose target went up is the same case; a move the goal's way keeps the promise.
+  const raised = { ...adjusted, targetChange: { fromKcal: 1900, toKcal: 1980 } };
+  expect(nextAction({ ...notLosing, waistChange: -0.5 }, raised, 0.5).text).toContain("1.980 kcal");
+  expect(nextAction(measured, raised, 0.25).text).toBe(monday.text);
+  expect(headline(notGaining)).toBe("Cân mới lên một chút.");
+  expect(headline({ ...notGaining, weightChange: 0 })).toBe("Cân chưa lên.");
+  expect(headline({ ...notLosing, weightChange: -0.1 })).toBe("Cân mới giảm một chút.");
+  expect(headline(notLosing)).toBe("Cân chưa giảm.");
 });
 
 it("keeps the long explanations off the screen, one tap away in the library", async () => {

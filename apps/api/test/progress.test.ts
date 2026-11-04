@@ -717,6 +717,14 @@ describe("GET /api/progress", () => {
     expect(v.reasons).toContainEqual({ ruleId: "body.waist", params: { cm: 86.5 } });
   });
 
+  it("tells Tuần của bạn this Monday's target change while it stands", async () => {
+    const { u } = await adjustedOn1123();
+    expect((await progress(u)).weekCheck.targetChange).toEqual({ fromKcal: 2360, toKcal: 2240 });
+    // Undone, the old target is back: no change to name.
+    expect((await u.post("/api/targets/undo", {})).status).toBe(200);
+    expect((await progress(u)).weekCheck).not.toHaveProperty("targetChange");
+  });
+
   it("projects a band only after the first estimate", async () => {
     const { u } = await adjustedOn1123();
     const v = await progress(u);

@@ -176,6 +176,8 @@ export interface WeekCheck {
   sleep: { mark: CheckMark; nights: number; avgMinutes: number | null };
   /** This week's calorie check-in, as Tuần shows it: whether next Monday can adjust the target. */
   checkinStatus?: CheckinStatus;
+  /** This Monday's target change, while it stands (not undone): what Tuần names "trước". */
+  targetChange?: { fromKcal: number; toKcal: number };
 }
 
 /**
@@ -192,6 +194,7 @@ export function weekCheck(x: {
   steps?: { avg: number | null; prevAvg: number | null };
   weightKg?: number;
   checkinStatus?: CheckinStatus;
+  targetChange?: { fromKcal: number; toKcal: number };
 }): WeekCheck {
   const flaggedDays = x.flaggedDays ?? 0;
   const avg = x.steps?.avg ?? null;
@@ -240,5 +243,6 @@ export function weekCheck(x: {
       avgMinutes: sleepAvg,
     },
     ...(x.checkinStatus && { checkinStatus: x.checkinStatus }),
+    ...(x.targetChange && { targetChange: x.targetChange }),
   };
 }

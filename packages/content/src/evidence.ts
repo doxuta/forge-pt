@@ -1193,7 +1193,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Từ thứ Hai, chỉ tiêu đổi từ {from} kcal thành {to} kcal. " +
       "Tính lại thì chỉ tiêu chỉ khác số cũ chưa tới 50 kcal, nên Forge giữ nguyên {kept} kcal. " +
       "Tính lại thì Forge muốn hạ chỉ tiêu xuống {wanted} kcal, nhưng giới hạn an toàn giữ chỉ tiêu cũ. " +
-      "Cân của bạn {direction} khoảng {observedKg} kg mỗi tuần. " +
+      "Theo đường thẳng Forge vẽ qua các lần cân gần đây, cân đang {direction} khoảng {observedKg} kg mỗi tuần (số ước tính, vì cân hằng ngày lẫn nước). " +
       "Qua {points} lần cân gần nhất, Forge tính lượng calo giữ cân của bạn là {maintenance} kcal.",
     detailVi:
       "Mỗi tuần chỉ tiêu đổi tối đa 150 kcal mỗi ngày, và Forge bỏ qua thay đổi dưới 50 kcal, trừ khi cân lệch cùng chiều hai tuần liền. " +
@@ -1204,7 +1204,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "From Monday, your target changes from {from} kcal to {to} kcal. " +
       "Recalculated, the target differs from the old one by under 50 kcal, so Forge keeps it at {kept} kcal. " +
       "Recalculated, Forge wanted to lower your target to {wanted} kcal, but the safety limits keep the old one. " +
-      "Your weight went {direction} about {observedKg} kg a week. " +
+      "By the straight line Forge fits through your recent weigh-ins, your weight is going {direction} about {observedKg} kg a week (an estimate: daily weigh-ins carry water). " +
       "From your last {points} weigh-ins, Forge puts your maintenance at {maintenance} kcal.",
     detailEn:
       "Each week the target moves at most 150 kcal a day, and Forge ignores changes under 50 kcal unless your weight is off in the same direction two weeks running. " +

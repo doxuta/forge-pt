@@ -33,6 +33,17 @@ const HEADLINE: Record<VerdictKind, string> = {
   recomp_slow: "Chưa thấy thay đổi rõ.",
 };
 
+/**
+ * The verdict's headline. Short of the goal's threshold but already moving its way, "not yet"
+ * would contradict the figure right under it (and Cân nặng's weekly rate): say it moves a little.
+ */
+export function headline(v: BodyVerdict): string {
+  const dw = v.weightChange ?? 0;
+  if (v.kind === "not_gaining" && dw > 0) return "Cân mới lên một chút.";
+  if (v.kind === "not_losing" && dw < 0) return "Cân mới giảm một chút.";
+  return HEADLINE[v.kind];
+}
+
 /** What a row is about, which picks its glyph and colour. */
 type Metric = "weight" | "waist" | "training" | "kcal" | "protein" | "sleep" | "keep";
 type Action = { text: string; metric: Metric; to?: "goal" | "/so-do"; label?: string };
@@ -160,6 +171,23 @@ export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
       ),
       metric: "weight",
     };
+  // This Monday moved the target against the goal (a gainer's down, a cutter's up): the recent
+  // weigh-ins run ahead of the chosen pace while the 4-week average still trails it. Forge keeps
+  // the pace from here and never makes up lost weeks, so promising another review would mislead.
+  const moved = c.targetChange;
+  if (
+    moved &&
+    c.checkinStatus === "adjusted" &&
+    ((v.kind === "not_gaining" && moved.toKcal < moved.fromKcal) ||
+      (v.kind === "not_losing" && moved.toKcal > moved.fromKcal))
+  )
+    return {
+      text: t(
+        "Forge vừa chỉnh calo về {kcal} kcal theo các lần cân gần đây, để giữ đúng tốc độ đã chọn. Cứ ăn đúng chỉ tiêu mới và cân đều mỗi sáng.",
+        { kcal: numberVi(moved.toKcal) },
+      ),
+      metric: "kcal",
+    };
   if (v.kind === "not_gaining" || v.kind === "not_losing")
     return {
       // Monday is promised only when next Monday's check-in can move the target the goal's way:
@@ -250,7 +278,7 @@ export function WeekSummary({
   return (
     <Section id="tien-do-tuan-cua-ban" title={t("Tuần của bạn")}>
       <div className="mx-[var(--margin)] rounded-3xl bg-card p-4">
-        <p className="t-title3 text-text">{t(HEADLINE[v.kind])}</p>
+        <p className="t-title3 text-text">{t(headline(v))}</p>
         {rows.length > 0 && (
           <>
             <p className="mt-3 t-foot text-text-2">{t("4 tuần qua")}</p>

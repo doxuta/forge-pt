@@ -167,6 +167,15 @@ it("renders the Part 2 params in Vietnamese", () => {
   expect(
     explain({ ruleId: "checkin.weekly_adjust", params: { points: 14, maintenance: 2378 } }).bodyVi,
   ).toContain("Qua 14 lần cân gần nhất, Forge tính lượng calo giữ cân của bạn là 2.378 kcal.");
+  // The rate is the check-in's fitted line, named as one: never as weight already gained.
+  const fitted = explain({
+    ruleId: "checkin.weekly_adjust",
+    params: { direction: "tăng", observedKg: 0.21, points: 28 },
+  });
+  expect(fitted.bodyVi).toContain(
+    "Theo đường thẳng Forge vẽ qua các lần cân gần đây, cân đang tăng khoảng 0,21 kg mỗi tuần (số ước tính",
+  );
+  expect(fitted.bodyVi).not.toContain("Cân của bạn tăng");
   expect(explain({ ruleId: "weight.trend", params: { trendKg: 79.8 } }).bodyVi).toContain(
     "79,8 kg",
   );

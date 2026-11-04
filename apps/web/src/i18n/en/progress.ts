@@ -197,6 +197,10 @@ export default {
   "Đang giảm cân nhưng sức nâng cũng giảm: có thể đang mất cơ.":
     "Losing weight, but your lifts are dropping too: you may be losing muscle.",
   "Cân chưa giảm.": "Your weight isn't coming down yet.",
+  "Cân mới lên một chút.": "Your weight is only creeping up so far.",
+  "Cân mới giảm một chút.": "Your weight is only edging down so far.",
+  "Forge vừa chỉnh calo về {kcal} kcal theo các lần cân gần đây, để giữ đúng tốc độ đã chọn. Cứ ăn đúng chỉ tiêu mới và cân đều mỗi sáng.":
+    "Forge just set your calories to {kcal} kcal from your recent weigh-ins, to keep the pace you chose. Eat to the new target and weigh in every morning.",
   "Cơ đang lên, eo không to ra: đúng hướng.": "Muscle up, waist steady: on track.",
   "Vòng eo đang tăng.": "Your waist is growing.",
   "Chưa thấy thay đổi rõ.": "No clear change yet.",
