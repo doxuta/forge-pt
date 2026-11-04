@@ -172,3 +172,10 @@ it("does not ask for the sessions of a sick stretch afterwards", () => {
   const all = ["2026-11-02", ...sick.slice(1), "2026-11-06", "2026-11-07", "2026-11-08"];
   expect(WEEK.some((day) => expectedOn(day, [], 4, "", all))).toBe(false);
 });
+
+it("asks no second session of a week its marked days cut to one", () => {
+  const sick = ["2026-11-02", "2026-11-03", "2026-11-04"];
+  // 4 days a week, 3 of them marked: the week asks one, and Thursday gave it.
+  expect(expectedOn("2026-11-08", ["2026-11-05"], 4, "", sick)).toBe(false);
+  expect(expectedOn("2026-11-08", [], 4, "", sick)).toBe(true);
+});

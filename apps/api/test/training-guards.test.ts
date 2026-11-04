@@ -382,3 +382,59 @@ describe("a reactive deload", () => {
     expect(await scheduled("2026-11-16")).toBeNull();
   });
 });
+
+describe("a row dated ahead of the clock", () => {
+  const NOW = at("2026-11-04", "18:00");
+  const AHEAD = at("2026-11-06", "18:00");
+
+  it("does not move the rotation", async () => {
+    const s = await lifter(NOW);
+    const { slotKey, plan } = await s.next();
+    const id = crypto.randomUUID();
+    s.env.clock.now = AHEAD;
+    await s.sync(
+      {
+        op: "session.start",
+        id,
+        slotKey,
+        templateKey: plan.templateKey,
+        plan,
+        startedAt: iso(AHEAD),
+      },
+      {
+        op: "session.finish",
+        id,
+        finishedAt: iso(new Date(AHEAD.getTime() + 3_600_000)),
+        srpe: 7,
+        feeling: "ok",
+        jointPain: false,
+      },
+    );
+    expect((await s.next()).slotKey).not.toBe(slotKey);
+    s.env.clock.now = NOW;
+    expect((await s.next()).slotKey).toBe(slotKey);
+  });
+
+  it("flags no pain until its time comes", async () => {
+    const s = await lifter(NOW);
+    const { slotKey, plan } = await s.next();
+    const exerciseId = plan.exercises[0]?.exerciseId ?? "";
+    const id = crypto.randomUUID();
+    s.env.clock.now = AHEAD;
+    await s.sync(
+      {
+        op: "session.start",
+        id,
+        slotKey,
+        templateKey: plan.templateKey,
+        plan,
+        startedAt: iso(AHEAD),
+      },
+      s.setOp(id, exerciseId, 0, { kg: 40, pain: 8 }, AHEAD),
+    );
+    const flags = async () => [...(await s.inputs()).input.painFlags];
+    expect(await flags()).not.toEqual([]);
+    s.env.clock.now = NOW;
+    expect(await flags()).toEqual([]);
+  });
+});
