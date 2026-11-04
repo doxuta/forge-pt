@@ -372,8 +372,16 @@ describe("InBody scans", () => {
       ["2026-04-22T09:14:00.000Z", 29.9, true],
     ]);
     expect(advice?.focus).toEqual(UPPER);
-    expect(advice?.lines.find((l) => l.area === "trend")?.titleVi).toBe("Cơ giảm");
-    expect(advice?.headlineVi).toBe("Tay đang kém chân; cơ giảm so với lần đo trước.");
+    // Past the device's error on lean, but 16:14 against 20:19: only a maybe, no headline.
+    expect(advice?.lines.find((l) => l.area === "trend")?.titleVi).toBe(
+      "Có thể đã giảm một ít cơ, chưa chắc",
+    );
+    // SMI 7.4 at the profile's age, against Vietnamese peers: no "near the low mark".
+    expect(advice?.lines.find((l) => l.area === "muscle")).toMatchObject({
+      tone: "good",
+      titleVi: "Cơ tay chân ở mức trung bình",
+    });
+    expect(advice?.headlineVi).toBe("Tay đang kém chân.");
   });
 
   it("fills in a scan saved from a history strip when its own sheet comes", async () => {

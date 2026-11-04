@@ -79,8 +79,8 @@ export const PARTS = [
 ] as const satisfies ReadonlyArray<readonly [InBodySegment, string]>;
 
 /**
- * A part's muscle against the device's standard, 90–110 % normal as on the sheet, in the 3D
- * body's words, so the table and the figure above it agree.
+ * A part's lean mass against InBody's expected amount for the current weight, 90–110 % normal as
+ * on the sheet, in the 3D body's words, so the table and the figure above it agree.
  */
 const leanWord = (pct: number) =>
   pct < 90 ? t("dưới chuẩn") : pct > 110 ? t("trên chuẩn") : t("chuẩn");

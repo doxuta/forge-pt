@@ -1,4 +1,4 @@
-import type { FocusView, InBodyAdvice } from "@forge/engine";
+import { evaluateInBody, type FocusView, type InBodyAdvice, type InBodyScan } from "@forge/engine";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -47,12 +47,15 @@ const row = (muscle: FocusView["muscles"][number]["muscle"]) => ({
 
 afterEach(() => setLangForTest("vi"));
 
-function show(analysis: [number, unknown]) {
+function show(
+  analysis: [number, unknown],
+  { advice = ADVICE, hidden = false }: { advice?: InBodyAdvice; hidden?: boolean } = {},
+) {
   mockFetch({ "/api/body/analysis": analysis });
   const root = createRootRoute({
     component: () => (
       <>
-        <AdviceCard advice={ADVICE} hidden={false} />
+        <AdviceCard advice={advice} hidden={hidden} />
         <Outlet />
       </>
     ),
@@ -132,4 +135,76 @@ it("speaks English when English is on", async () => {
     expect(c.getByText("Focus").parentElement).toHaveTextContent("Focus: Triceps, chest"),
   );
   expect(c.getByRole("link", { name: "See the full analysis" })).toBeInTheDocument();
+});
+
+// The reading itself comes from the engine: the owner's two scans, in the words both screens share.
+const limb = (kg: number, pct: number) => ({ kg, pct });
+const OWNER_SCAN: InBodyScan = {
+  id: "nov",
+  measuredAt: "2026-11-03T20:19:00+07:00",
+  device: "InBody270",
+  weightKg: 56.1,
+  smmKg: 28.5,
+  pbf: 9.9,
+  bodyFatKg: 5.6,
+  totalBodyWaterL: null,
+  proteinKg: null,
+  mineralKg: null,
+  fatFreeKg: 50.5,
+  bmrKcal: null,
+  visceralLevel: 1,
+  waistHip: null,
+  score: null,
+  smi: 7.4,
+  lean: {
+    rightArm: limb(2.63, 98.4),
+    leftArm: limb(3.2, 101.5),
+    trunk: limb(22.6, 106.3),
+    rightLeg: limb(8.32, 112.1),
+    leftLeg: limb(8.21, 110.7),
+  },
+  fat: null,
+};
+const APRIL_SCAN: InBodyScan = {
+  ...OWNER_SCAN,
+  id: "apr",
+  measuredAt: "2026-04-22T16:14:00+07:00",
+  device: null,
+  weightKg: 57,
+  smmKg: 29.9,
+  pbf: 7.2,
+  bodyFatKg: null,
+  fatFreeKg: null,
+  visceralLevel: null,
+  smi: null,
+  lean: null,
+};
+const OWNER_READING = evaluateInBody([APRIL_SCAN, OWNER_SCAN], {
+  sex: "male",
+  age: 23,
+  heightCm: 172,
+  goal: "gain",
+  proteinGPerKg: 2,
+}) as InBodyAdvice;
+
+it("shows a change within the device's error as a maybe, and the arm gap as a share", async () => {
+  show([200, { analysis: {}, focus: focus() }], { advice: OWNER_READING });
+  const c = await card();
+  expect(c.getByText("Có thể đã giảm một ít cơ, chưa chắc")).toBeInTheDocument();
+  expect(c.getByText(/Hai lần đo khác giờ, nên chưa chắc là thật\./)).toBeInTheDocument();
+  expect(c.getByText("Cơ tay chân ở mức trung bình")).toBeInTheDocument();
+  expect(c.queryByText(/sát mức thấp/)).toBeNull();
+  // 3.2 against 2.63 kg is 17.8 % apart, past the 10 that marks it.
+  expect(c.getByText("Hai bên trái phải lệch nhiều")).toBeInTheDocument();
+  expect(c.getByText(/tay phải 2,63 kg, lệch khoảng 18%/)).toBeInTheDocument();
+});
+
+it("keeps the doubt and drops the figures while numbers are hidden", async () => {
+  show([200, { analysis: {}, focus: focus() }], { advice: OWNER_READING, hidden: true });
+  const c = await card();
+  expect(c.getByText("Có thể đã giảm một ít cơ, chưa chắc")).toBeInTheDocument();
+  expect(c.getByText(/Hai lần đo khác giờ, nên chưa chắc là thật\./)).toBeInTheDocument();
+  expect(c.queryByText(/29,9/)).toBeNull();
+  expect(c.queryByText(/18%/)).toBeNull();
+  expect(c.queryByText(/± 0,7/)).toBeNull();
 });

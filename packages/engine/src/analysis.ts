@@ -26,7 +26,6 @@ import {
   lagSignals,
   leanForTape,
   median,
-  morningScan,
   scanDay,
   segmentScan,
   siteWindow,
@@ -44,7 +43,21 @@ import {
   lagGaps,
 } from "./frame.ts";
 import type { GirthLog, Site } from "./girth.ts";
-import { clockOf, fatKgOf, INBODY, type InBodyScan, leanKgOf } from "./inbody.ts";
+import {
+  changeLevel,
+  clockOf,
+  clocksApart,
+  fatKgOf,
+  INBODY,
+  type InBodyScan,
+  leanKgOf,
+  morningScan,
+  type Pctile,
+  pctileOf,
+  rowFor,
+  sideGap,
+  standardisedPair,
+} from "./inbody.ts";
 import {
   type FoodDay,
   PROTEIN_OK,
@@ -171,7 +184,6 @@ export interface GainReading {
 }
 
 export type PotentialSite = "arm" | "neck" | "chest" | "thigh" | "calf";
-type Pctile = number | "<5" | ">95";
 
 export interface BodyAnalysis {
   asOf: string;
@@ -255,19 +267,9 @@ export const ANALYSIS = {
       [30, 39, 4.0, 4.4, 5.4, 6.9, 8.9, 11.5, 13.3],
     ],
   },
-  // Vietnam Osteoporosis Study, DXA (Do 2025): [fromAge, toAge, P5, P25, P50, P75, P95].
-  smiPctiles: [5, 25, 50, 75, 95],
-  smiVn: {
-    male: [
-      [18, 29, 6.0, 6.7, 7.3, 7.9, 8.8],
-      [30, 39, 6.3, 6.9, 7.4, 8.1, 8.8],
-    ],
-    female: [
-      [18, 29, 4.3, 4.8, 5.1, 5.6, 6.5],
-      [30, 39, 4.6, 5.1, 5.4, 5.8, 6.6],
-    ],
-  },
-  smiVnBand: 0.7, // shown ± this, "gần đúng": two different machines
+  smiPctiles: INBODY.smiPctiles,
+  smiVn: INBODY.smiVn,
+  smiVnBand: INBODY.smiVnBand,
   // Gallagher 2000, Asians: % fat = a − b/BMI + c·age.
   gallagher: { male: [51.9, 740, 0.029], female: [64.8, 752, 0.016] },
   waistHighCm: { male: 85, female: 90 }, // JASSO 2002
@@ -275,10 +277,9 @@ export const ANALYSIS = {
   // SMI·h² = the four limbs' lean; BMR = 370 + 21.6·FFM.
   sheetTolerance: { a: 0.2, b: 0.2, c: 0.3, d: 0.3, e: 5 },
   bmr: { base: 370, perKgFfm: 21.6 },
-  limbSides: { arm: [6, 10], leg: [3, 5] }, // % gap: balanced below the first, uneven above the second
-  // MDC95 / MDC80 between two scans (Boshnjaku 2021; McLester 2020).
-  mdc: { smm: [1.4, 0.9], ffm: [2.0, 1.3], fm: [2.0, 1.3], pbf: [2.8, 1.8] },
-  compareDays: 42, // a pair closer than this is "too soon"
+  limbSides: INBODY.limbSides,
+  mdc: INBODY.mdc,
+  compareDays: INBODY.concludeDays, // a pair closer than this is "too soon"
   energyDays: 56,
   longDays: 112, // "a long stretch, maybe several phases"
   rescanDays: 84,
@@ -818,23 +819,6 @@ function buttCheckFinding(x: {
 
 // §5.4 Muscle and fat ------------------------------------------------------------------------
 
-/** Linear interpolation inside a percentile row; "<5" / ">95" outside it. */
-function pctileOf(x: number, values: readonly number[], at: readonly number[]): Pctile {
-  const first = values[0] as number;
-  const last = values.at(-1) as number;
-  if (x < first) return "<5";
-  if (x > last) return ">95";
-  for (let i = 1; i < values.length; i++) {
-    const [v0, v1] = [values[i - 1] as number, values[i] as number];
-    if (x <= v1) {
-      const [p0, p1] = [at[i - 1] as number, at[i] as number];
-      return round(v1 === v0 ? p1 : p0 + ((x - v0) / (v1 - v0)) * (p1 - p0));
-    }
-  }
-  return ">95";
-}
-const rowFor = (rows: readonly (readonly number[])[], age: number) =>
-  rows.find((r) => age >= (r[0] as number) && age <= (r[1] as number)) ?? null;
 const ages = (row: readonly number[]): Text => lit(`${row[0]}–${row[1]}`);
 
 /**
@@ -1297,12 +1281,6 @@ function massOf(
 
 // §5.5 Balance -----------------------------------------------------------------------------
 
-const sideGap = (a: { kg: number; pct: number }, b: { kg: number; pct: number }) => {
-  const [p, t] = a.kg > 0 && b.kg > 0 ? [a.kg, b.kg] : [a.pct, b.pct];
-  const top = Math.max(p, t);
-  return top > 0 ? (100 * Math.abs(p - t)) / top : 0;
-};
-
 function balanceOf(scan: InBodyScan | null): {
   balance: BodyAnalysis["balance"];
   findings: BodyFinding[];
@@ -1641,11 +1619,6 @@ function tapeFindings(x: {
 
 // §5.6 The change between two scans ---------------------------------------------------------
 
-const model = (d: string | null) => d?.toLowerCase().replace(/[^a-z0-9]/g, "") || null;
-const clockMinutes = (s: InBodyScan) => {
-  const c = clockOf(s);
-  return Number(c.slice(0, 2)) * 60 + Number(c.slice(3, 5));
-};
 const nearMean = (logs: readonly GirthLog[], day: string) => {
   const xs = logs.filter((l) => Math.abs(daysBetween(l.day, day)) <= ANALYSIS.nearDays);
   return xs.length > 0 ? xs.reduce((s, l) => s + l.cm, 0) / xs.length : null;
@@ -1678,25 +1651,14 @@ export function compareScans(x: {
     pbf: to.pbf - from.pbf,
     weight: to.weightKg - from.weightKg,
   };
-  const levelOf = (key: keyof typeof ANALYSIS.mdc) => {
-    const d = Math.abs(round(raw[key]));
-    const [mdc95, mdc80] = ANALYSIS.mdc[key];
-    return d > mdc95 ? "beyond" : d > mdc80 ? "possible" : "none";
-  };
   const metrics: ScanChange["metrics"] = (["smm", "ffm", "fm", "pbf"] as const).map((key) => ({
     key,
     delta: round(raw[key]),
-    level: levelOf(key),
+    level: changeLevel(key, raw[key]),
   }));
   metrics.push({ key: "weight", delta: round(raw.weight), level: "none" });
 
-  const apart = Math.abs(clockMinutes(from) - clockMinutes(to));
-  const standardised =
-    morningScan(from) &&
-    morningScan(to) &&
-    model(from.device) !== null &&
-    model(from.device) === model(to.device) &&
-    Math.min(apart, 24 * 60 - apart) < INBODY.clockHours * 60;
+  const standardised = standardisedPair(from, to);
 
   // Independent support in the same direction as lean: two muscle tapes past their error, or a
   // main lift's estimated max moving by ANALYSIS.liftConfirmPct.
@@ -1783,8 +1745,7 @@ function changeFinding(c: ScanChange, scans: readonly InBodyScan[], sex: Sex): B
       : leanDir !== 0
         ? leanWord
         : fatWord;
-  const apart = Math.abs(clockMinutes(from) - clockMinutes(to));
-  const clockApart = Math.min(apart, 24 * 60 - apart) >= INBODY.clockHours * 60;
+  const clockApart = clocksApart(from, to);
   const anyBeyond = c.metrics.some((m) => m.level === "beyond");
 
   let title: Text;

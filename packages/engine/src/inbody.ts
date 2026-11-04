@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MACROS } from "./constants.ts";
+import { FOCUS, MACROS } from "./constants.ts";
 import type { Goal, Muscle } from "./domain.ts";
 import type { Sex } from "./energy.ts";
 import { daysBetween, ddmm, localDate } from "./time.ts";
@@ -7,10 +7,10 @@ import { formatNumberVi } from "./units.ts";
 
 /**
  * InBody (bioimpedance) scans: the figures printed on an InBody result sheet, read from a photo
- * by the AI and confirmed by the owner, or typed in. Segmental "pct" is the sheet's own % of the
- * device's ideal: lean mass (90–110 % normal), fat mass against its normal amount. Everything but
- * weight, skeletal muscle mass and percent body fat may be missing (an older scan read from the
- * sheet's history strip has only those three).
+ * by the AI and confirmed by the owner, or typed in. Segmental "pct" is the sheet's own %: lean
+ * mass against InBody's expected amount for the current weight (90–110 % normal), fat mass against
+ * its normal amount. Everything but weight, skeletal muscle mass and percent body fat may be
+ * missing (an older scan read from the sheet's history strip has only those three).
  */
 export const INBODY_SEGMENTS = ["rightArm", "leftArm", "trunk", "rightLeg", "leftLeg"] as const;
 export type InBodySegment = (typeof INBODY_SEGMENTS)[number];
@@ -89,8 +89,8 @@ export interface InBodyAdvice {
 }
 
 // The reading. Bioimpedance reads the body's water: a meal, a drink, a workout or the time of day
-// moves its figures, and its fat % can sit 3–5 points off a lab scan. So a change under
-// INBODY.noiseKg counts as none, a cause is worded as likely, and nothing is a diagnosis.
+// moves its figures, and its fat % can sit 3–5 points off a lab scan. So a change is read against
+// the device's own error (INBODY.mdc), a cause is worded as likely, and nothing is a diagnosis.
 
 /** Who was scanned, from the profile; `age` at the latest scan. */
 export interface InBodyContext {
@@ -105,16 +105,33 @@ export interface InBodyContext {
 export const INBODY = {
   /** A change is read against the newest scan at least this many days older. */
   compareDays: 14,
-  /** Day-to-day wobble of one device: a smaller change in kg counts as none. */
-  noiseKg: 1,
-  /** Arms against legs (mean % of the device's ideal): a wider gap moves the training focus. */
-  limbGapPct: 8,
-  /** Left against right of one limb pair, % of ideal. */
-  sideGapPct: 5,
+  /** Under this many days apart a change is never read as certain ("< 6 tuần không kết luận"). */
+  concludeDays: 42,
+  /** A change between two scans, [MDC95, MDC80] (Boshnjaku 2021; McLester 2020). */
+  mdc: { smm: [1.4, 0.9], ffm: [2.0, 1.3], fm: [2.0, 1.3], pbf: [2.8, 1.8] },
+  /** Arms against legs (mean segmental %): a wider gap moves the training focus. */
+  limbGapPct: FOCUS.limbGapPct,
+  /**
+   * Left against right, d = 100 × |P − T| / max(P, T): balanced below the first, a little uneven
+   * up to the second, very uneven above it (Professional's Guide to the InBody Result Sheet).
+   */
+  limbSides: { arm: [6, 10], leg: [3, 5] },
   /** Low limb muscle (SMI, kg/m², by bioimpedance): AWGS 2019 (Chen 2020, JAMDA 21:300). */
   smiLow: { male: 7, female: 5.7 },
-  /** Up to this far above `smiLow` counts as near it. */
-  smiNear: 0.5,
+  /** Vietnam Osteoporosis Study, DXA (Do 2025): [fromAge, toAge, P5, P25, P50, P75, P95]. */
+  smiPctiles: [5, 25, 50, 75, 95],
+  smiVn: {
+    male: [
+      [18, 29, 6.0, 6.7, 7.3, 7.9, 8.8],
+      [30, 39, 6.3, 6.9, 7.4, 8.1, 8.8],
+    ],
+    female: [
+      [18, 29, 4.3, 4.8, 5.1, 5.6, 6.5],
+      [30, 39, 4.6, 5.1, 5.4, 5.8, 6.6],
+    ],
+  },
+  /** Shown ± this, "gần đúng": two different machines. */
+  smiVnBand: 0.7,
   /** InBody's visceral fat level: 10 and up is high. */
   visceralHigh: 10,
   visceralVeryHigh: 15,
@@ -210,6 +227,57 @@ const dayOf = (scan: InBodyDraft) => localDate(new Date(scan.measuredAt));
 /** The scan's clock time in Vietnam, "20:19". */
 export const clockOf = (scan: InBodyDraft) => CLOCK.format(new Date(scan.measuredAt));
 const minutesOf = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
+/** Taken before FOCUS.morningBeforeHour, the only part of the standard scan Forge can check. */
+export const morningScan = (scan: InBodyDraft) =>
+  Number(clockOf(scan).slice(0, 2)) < FOCUS.morningBeforeHour;
+/** Two scans at least INBODY.clockHours apart on the clock. */
+export function clocksApart(a: InBodyDraft, b: InBodyDraft): boolean {
+  const apart = Math.abs(minutesOf(clockOf(a)) - minutesOf(clockOf(b)));
+  return Math.min(apart, 24 * 60 - apart) >= INBODY.clockHours * 60;
+}
+// "[InBody270]", "InBody 270" and "InBody270" are one model.
+const model = (d: string | null) => d?.toLowerCase().replace(/[^a-z0-9]/g, "") || null;
+/** Both before 10:00 on one model of device, the clocks close: the two can be compared as they are. */
+export const standardisedPair = (a: InBodyDraft, b: InBodyDraft) =>
+  morningScan(a) &&
+  morningScan(b) &&
+  model(a.device) !== null &&
+  model(a.device) === model(b.device) &&
+  !clocksApart(a, b);
+
+export type ChangeLevel = "beyond" | "possible" | "none";
+/** A change between two scans against the device's error: past MDC95, past MDC80, or neither. */
+export function changeLevel(key: keyof typeof INBODY.mdc, delta: number): ChangeLevel {
+  const d = Math.abs(round(delta));
+  const [mdc95, mdc80] = INBODY.mdc[key];
+  return d > mdc95 ? "beyond" : d > mdc80 ? "possible" : "none";
+}
+
+/** How far apart a pair of limbs reads: by kg, else (no kg on the sheet) by the segmental %. */
+export function sideGap(a: { kg: number; pct: number }, b: { kg: number; pct: number }): number {
+  const [p, t] = a.kg > 0 && b.kg > 0 ? [a.kg, b.kg] : [a.pct, b.pct];
+  const top = Math.max(p, t);
+  return top > 0 ? (100 * Math.abs(p - t)) / top : 0;
+}
+
+export type Pctile = number | "<5" | ">95";
+/** Linear interpolation inside a percentile row; "<5" / ">95" outside it. */
+export function pctileOf(x: number, values: readonly number[], at: readonly number[]): Pctile {
+  const first = values[0] as number;
+  const last = values.at(-1) as number;
+  if (x < first) return "<5";
+  if (x > last) return ">95";
+  for (let i = 1; i < values.length; i++) {
+    const [v0, v1] = [values[i - 1] as number, values[i] as number];
+    if (x <= v1) {
+      const [p0, p1] = [at[i - 1] as number, at[i] as number];
+      return round(v1 === v0 ? p1 : p0 + ((x - v0) / (v1 - v0)) * (p1 - p0));
+    }
+  }
+  return ">95";
+}
+export const rowFor = (rows: readonly (readonly number[])[], age: number) =>
+  rows.find((r) => age >= (r[0] as number) && age <= (r[1] as number)) ?? null;
 
 /** "22/04" and "22 Apr", with the year when asked. */
 function dateText(day: string, withYear: boolean): Text {
@@ -253,7 +321,7 @@ function balanceOf(scan: InBodyDraft): { findings: Finding[]; focus: Muscle[] } 
   const legsPct = (lean.leftLeg.pct + lean.rightLeg.pct) / 2;
   const arms = num(armsPct, 0);
   const legs = num(legsPct, 0);
-  const gap = round(legsPct - armsPct);
+  const gap = legsPct - armsPct;
   const findings: Finding[] = [];
   let focus: Muscle[] = [];
   if (gap >= INBODY.limbGapPct) {
@@ -300,29 +368,51 @@ function balanceOf(scan: InBodyDraft): { findings: Finding[]; focus: Muscle[] } 
 
   // A side gap adds no muscles: the weaker side catches up on one-arm and one-leg work.
   const sides = [
-    { vi: "tay", en: "arm", left: lean.leftArm.pct, right: lean.rightArm.pct },
-    { vi: "chân", en: "leg", left: lean.leftLeg.pct, right: lean.rightLeg.pct },
-  ].filter((p) => round(Math.abs(p.left - p.right)) > INBODY.sideGapPct);
+    { vi: "tay", en: "arm", cuts: INBODY.limbSides.arm, left: lean.leftArm, right: lean.rightArm },
+    { vi: "chân", en: "leg", cuts: INBODY.limbSides.leg, left: lean.leftLeg, right: lean.rightLeg },
+  ]
+    .map((p) => ({ ...p, d: round(sideGap(p.left, p.right), 2) }))
+    .filter((p) => p.d >= p.cuts[0]);
   if (sides.length > 0) {
+    const read = (r: { kg: number; pct: number }, byKg: boolean, lang: "vi" | "en") =>
+      byKg ? `${num(r.kg, 2)[lang]} kg` : `${num(r.pct)[lang]}%`;
+    const byKg = (p: (typeof sides)[number]) => p.left.kg > 0 && p.right.kg > 0;
     const vi = sides.map(
-      (p) => `${p.vi} trái ${num(p.left).vi}%, ${p.vi} phải ${num(p.right).vi}%`,
+      (p) =>
+        `${p.vi} trái ${read(p.left, byKg(p), "vi")}, ${p.vi} phải ${read(p.right, byKg(p), "vi")}, lệch khoảng ${num(p.d, 0).vi}%`,
     );
     const en = sides.map(
-      (p) => `left ${p.en} ${num(p.left).en}%, right ${p.en} ${num(p.right).en}%`,
+      (p) =>
+        `left ${p.en} ${read(p.left, byKg(p), "en")}, right ${p.en} ${read(p.right, byKg(p), "en")}, about ${num(p.d, 0).en}% apart`,
     );
-    const arm = sides[0]?.en === "arm";
-    findings.push(
-      finding(
-        "balance",
-        "watch",
-        { vi: "Hai bên trái phải lệch nhau", en: "Left and right differ" },
-        {
-          vi: `${cap(vi.join("; "))}. Nên thêm bài một tay, một chân: làm bên yếu trước, rồi làm bên khỏe đúng số lần đó.${arm ? " Tay thuận to hơn một chút là chuyện thường." : ""}`,
-          en: `${cap(en.join("; "))}. Add one-arm and one-leg work: do the weaker side first, then match its reps on the stronger side.${arm ? " A slightly bigger dominant arm is normal." : ""}`,
-        },
-        { vi: "hai bên trái phải lệch nhau", en: "left and right differ" },
-      ),
-    );
+    const figures = { vi: cap(vi.join("; ")), en: cap(en.join("; ")) };
+    if (sides.some((p) => p.d > p.cuts[1]))
+      findings.push(
+        finding(
+          "balance",
+          "watch",
+          { vi: "Hai bên trái phải lệch nhiều", en: "Left and right differ a lot" },
+          {
+            vi: `${figures.vi}. Hai bên lệch nhau khá nhiều: nếu có chấn thương hay chỗ sưng, nên hỏi bác sĩ trước khi đổi bài.`,
+            en: `${figures.en}. Your sides differ quite a lot: if there's an injury or swelling, ask a doctor before changing your exercises.`,
+          },
+          { vi: "hai bên trái phải lệch nhiều", en: "left and right differ a lot" },
+        ),
+      );
+    else {
+      const arm = sides[0]?.en === "arm";
+      findings.push(
+        finding(
+          "balance",
+          "watch",
+          { vi: "Hai bên trái phải hơi lệch", en: "Left and right differ a little" },
+          {
+            vi: `${figures.vi}. Thêm bài một tay, một chân, không cần thêm hiệp: làm bên yếu trước, rồi làm bên khỏe đúng số lần đó.${arm ? " Tay thuận to hơn một chút là chuyện thường." : ""}`,
+            en: `${figures.en}. Add one-arm and one-leg work, with no extra sets: do the weaker side first, then match its reps on the stronger side.${arm ? " A slightly bigger dominant arm is normal." : ""}`,
+          },
+        ),
+      );
+    }
   }
   return { findings, focus };
 }
@@ -356,24 +446,48 @@ function muscleOf(scan: InBodyDraft, ctx: InBodyContext): Finding | null {
       },
       { vi: "cơ tay chân còn ít", en: "limb muscle is low" },
     );
-  if (round(smi) < low + INBODY.smiNear)
+  // Above the floor nothing alarms (§5.4): 18–39 read against Vietnamese peers, others plain.
+  const floor = {
+    vi: `mức sàn ${cut.vi} dùng cho người lớn tuổi`,
+    en: `the ${cut.en} floor used for older adults`,
+  };
+  const row = rowFor(INBODY.smiVn[ctx.sex], ctx.age);
+  if (!row)
     return finding(
       "muscle",
-      "watch",
-      { vi: "Cơ tay chân sát mức thấp", en: "Limb muscle near the low mark" },
+      "good",
+      { vi: "Cơ tay chân trên mức sàn", en: "Limb muscle above the floor" },
+      { vi: `${index.vi}, trên ${floor.vi}.`, en: `${index.en}, above ${floor.en}.` },
+    );
+  // ponytail: above the floor is never under these tables' P25, so no "below the middle" here.
+  const place = pctileOf(smi, row.slice(2), INBODY.smiPctiles);
+  const p50 = num(row[4] as number);
+  const peers = {
+    vi: `${who.vi} ${row[0]}–${row[1]} tuổi trong một nghiên cứu ở Việt Nam`,
+    en: `${who.en} aged ${row[0]}–${row[1]} in a Vietnamese study`,
+  };
+  const band = num(INBODY.smiVnBand);
+  const rough = {
+    vi: `Vị trí này chỉ gần đúng, khoảng ± ${band.vi}, vì bảng đó đo bằng máy khác.`,
+    en: `This position is only approximate, about ± ${band.en}, as that table used a different machine.`,
+  };
+  if (place === ">95" || (typeof place === "number" && place > 75))
+    return finding(
+      "muscle",
+      "good",
+      { vi: "Cơ tay chân trên trung bình", en: "Above-average limb muscle" },
       {
-        vi: `${index.vi}, chỉ trên mức thấp ${cut.vi} của ${who.vi} một chút. Tăng cơ là việc nên ưu tiên lúc này.`,
-        en: `${index.en}, just above the low mark of ${cut.en} for ${who.en}. Building muscle is the thing to put first now.`,
+        vi: `${index.vi}, trên mức giữa (${p50.vi}) của ${peers.vi}. ${rough.vi}`,
+        en: `${index.en}, above the middle (${p50.en}) for ${peers.en}. ${rough.en}`,
       },
-      { vi: "cơ tay chân sát mức thấp", en: "limb muscle is near the low mark" },
     );
   return finding(
     "muscle",
     "good",
-    { vi: "Cơ tay chân ổn", en: "Limb muscle is fine" },
+    { vi: "Cơ tay chân ở mức trung bình", en: "Average limb muscle" },
     {
-      vi: `${index.vi}, trên mức thấp ${cut.vi} của ${who.vi}.`,
-      en: `${index.en}, above the low mark of ${cut.en} for ${who.en}.`,
+      vi: `${index.vi}, gần mức giữa (${p50.vi}) của ${peers.vi}, và trên ${floor.vi}. ${rough.vi}`,
+      en: `${index.en}, near the middle (${p50.en}) for ${peers.en}, and above ${floor.en}. ${rough.en}`,
     },
   );
 }
@@ -499,34 +613,80 @@ function visceralOf(scan: InBodyDraft, ctx: InBodyContext): Finding | null {
   return finding("visceral", "good", { vi: "Mỡ nội tạng thấp", en: "Low visceral fat" }, low);
 }
 
-/** Muscle and fat now against the earlier scan, changes under the device's wobble counted as none. */
 /**
- * The change since an older scan. Fat that rises while it stays in the healthy range is not a
- * finding (owner ruling 2026-11-04): only fat above the range, or against a loss goal, is.
+ * The change since an older scan, read as the analysis reads it (§5.6): lean from fat-free mass,
+ * else muscle; fat from kg, else %; each against its MDC. Certain only past MDC95 on two
+ * standardised scans far enough apart: anything less is a "maybe", and no headline. Fat that rises
+ * while it stays in the healthy range is never a finding (owner ruling 2026-11-04), whatever the
+ * goal: only fat above the range is.
  */
 function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): Finding {
   const { goal } = ctx;
-  const fatOver = latest.pbf >= pbfBand(ctx).high;
+  const band = pbfBand(ctx);
+  const fatOver = latest.pbf >= band.high;
+  const fatLow = latest.pbf < band.low;
   const [day0, day1] = [dayOf(before), dayOf(latest)];
   const withYear = day0.slice(0, 4) !== day1.slice(0, 4);
   const [t0, t1] = [dateText(day0, withYear), dateText(day1, withYear)];
   const from = { vi: `Từ ${t0.vi} đến ${t1.vi}: `, en: `From ${t0.en} to ${t1.en}: ` };
   const [fat0, fat1] = [fatKgOf(before), fatKgOf(latest)];
   const dMuscle = round(latest.smmKg - before.smmKg);
+  const dLean = round(leanKgOf(latest) - leanKgOf(before));
   const dFat = round(fat1 - fat0);
-  const muscleDown = dMuscle <= -INBODY.noiseKg;
-  const muscleUp = dMuscle >= INBODY.noiseKg;
-  const fatUp = dFat >= INBODY.noiseKg;
-  const fatDown = dFat <= -INBODY.noiseKg;
+  const dPbf = round(latest.pbf - before.pbf);
+  const ffm = changeLevel("ffm", dLean);
+  const smm = changeLevel("smm", dMuscle);
+  const fm = changeLevel("fm", dFat);
+  const pbf = changeLevel("pbf", dPbf);
+  const leanDir = ffm !== "none" ? Math.sign(dLean) : smm !== "none" ? Math.sign(dMuscle) : 0;
+  const fatDir = fm !== "none" ? Math.sign(dFat) : pbf !== "none" ? Math.sign(dPbf) : 0;
+  const muscleDown = leanDir < 0;
+  const muscleUp = leanDir > 0;
+  const fatUp = fatDir > 0;
+  const fatDown = fatDir < 0;
+  const clockOff = clocksApart(before, latest);
+  const soon = daysBetween(day0, day1) < INBODY.concludeDays;
+  const standard = standardisedPair(before, latest);
+  /** Why a change is not certain yet, when `beyond` says whether it passed MDC95; null if it is. */
+  const doubtOf = (beyond: boolean): Text | null => {
+    const why: Text[] = [];
+    if (!beyond)
+      why.push({
+        vi: "thay đổi còn sát sai số của máy",
+        en: "the change sits close to the scale's error",
+      });
+    if (clockOff)
+      why.push({ vi: "hai lần đo khác giờ", en: "the scans were at different times of day" });
+    else if (!standard)
+      why.push({
+        vi: "hai lần đo chưa đúng cách đo chuẩn",
+        en: "the scans weren't taken the standard way",
+      });
+    if (soon) why.push({ vi: "hai lần đo còn gần nhau", en: "the scans are close together" });
+    if (why.length === 0) return null;
+    return {
+      vi: ` ${cap(why.map((w) => w.vi).join(" và "))}, nên chưa chắc là thật.`,
+      en: ` ${cap(why.map((w) => w.en).join(" and "))}, so it may not be real.`,
+    };
+  };
+  const leanDoubt = doubtOf(ffm === "beyond" || smm === "beyond");
+  const fatDoubt = doubtOf(fm === "beyond" || pbf === "beyond");
   const [m0, m1, f0, f1] = [num(before.smmKg), num(latest.smmKg), num(fat0), num(fat1)];
   const muscle = {
-    vi: `cơ từ ${m0.vi} ${muscleUp ? "lên" : "xuống"} ${m1.vi} kg`,
+    vi: `cơ từ ${m0.vi} ${dMuscle >= 0 ? "lên" : "xuống"} ${m1.vi} kg`,
     en: `muscle went from ${m0.en} to ${m1.en} kg`,
   };
-  const fat = {
-    vi: `mỡ từ ${f0.vi} ${fatUp ? "lên" : "xuống"} ${f1.vi} kg`,
-    en: `${f0.en} to ${f1.en} kg`,
-  };
+  // Only the % moved: the kg would say nothing, or the opposite on a falling weight.
+  const fat =
+    fm === "none" && pbf !== "none"
+      ? {
+          vi: `mỡ từ ${num(before.pbf).vi}% ${dPbf >= 0 ? "lên" : "xuống"} ${num(latest.pbf).vi}%`,
+          en: `${num(before.pbf).en}% to ${num(latest.pbf).en}%`,
+        }
+      : {
+          vi: `mỡ từ ${f0.vi} ${dFat >= 0 ? "lên" : "xuống"} ${f1.vi} kg`,
+          en: `${f0.en} to ${f1.en} kg`,
+        };
   const g = num(ctx.proteinGPerKg);
   // A kidney target is a ceiling: no line here asks for more protein.
   const ceiling = ctx.proteinGPerKg === MACROS.proteinGPerKg.kidney;
@@ -548,121 +708,174 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
     vi: "Cứ giữ cách tập và ăn như hiện tại.",
     en: "Keep training and eating as you are.",
   };
+  const doubtText = (d: Text | null): Text => d ?? { vi: "", en: "" };
+  /** The cause of a change, conditional while the change itself is. */
+  const likely = (d: Text | null): Text =>
+    d
+      ? { vi: "Nếu đúng vậy, nhiều khả năng do", en: "If it is, most likely" }
+      : { vi: "Nhiều khả năng do", en: "Most likely" };
+  const lessMaybe = {
+    vi: "Có thể đã giảm một ít cơ, chưa chắc",
+    en: "Possibly a little muscle lost, not certain",
+  };
+  const moreMaybe = {
+    vi: "Có thể đã tăng một ít cơ, chưa chắc",
+    en: "Possibly a little muscle gained, not certain",
+  };
+  const fatMaybe = {
+    vi: "Có thể mỡ đã tăng, chưa chắc",
+    en: "Possibly some fat gained, not certain",
+  };
+  // Inside the range the sentence says so; under it, that it still is.
+  const fatPlace = fatLow
+    ? { vi: "Mỡ vẫn dưới khoảng khỏe mạnh.", en: "Body fat is still under the healthy range." }
+    : { vi: "Mỡ vẫn trong khoảng khỏe mạnh.", en: "Body fat is still in the healthy range." };
 
   // The muscle is the finding; the fat joins it only once it is above the healthy range.
-  if (muscleDown && fatUp)
+  if (muscleDown && fatUp) {
+    const doubt = fatOver ? (leanDoubt ?? fatDoubt) : leanDoubt;
+    const inRange =
+      fatOver || fatLow
+        ? { vi: "", en: "" }
+        : { vi: " (vẫn trong khoảng khỏe mạnh)", en: " (still in the healthy range)" };
     return finding(
       "trend",
       "watch",
       fatOver
-        ? { vi: "Cơ giảm, mỡ tăng", en: "Muscle down, fat up" }
-        : { vi: "Cơ giảm", en: "Muscle down" },
+        ? doubt
+          ? {
+              vi: "Có thể cơ giảm, mỡ tăng, chưa chắc",
+              en: "Possibly muscle down and fat up, not certain",
+            }
+          : { vi: "Cơ giảm, mỡ tăng", en: "Muscle down, fat up" }
+        : doubt
+          ? lessMaybe
+          : { vi: "Cơ giảm", en: "Muscle down" },
       {
-        vi: `${from.vi}${muscle.vi}, ${fat.vi}${fatOver ? "" : " (vẫn trong khoảng khỏe mạnh)"}. Nhiều khả năng do ${ceiling ? "" : "ăn chưa đủ đạm hoặc "}tập chưa đủ số hiệp; ${water.vi}. ${protein.vi}`,
-        en: `${from.en}${muscle.en} and fat from ${fat.en}${fatOver ? "" : " (still in the healthy range)"}. Most likely ${ceiling ? "" : "too little protein or "}too few hard sets; ${water.en}. ${protein.en}`,
+        vi: `${from.vi}${muscle.vi}, ${fat.vi}${inRange.vi}.${doubtText(doubt).vi} ${likely(doubt).vi} ${ceiling ? "" : "ăn chưa đủ đạm hoặc "}tập chưa đủ số hiệp; ${water.vi}. ${protein.vi}`,
+        en: `${from.en}${muscle.en} and fat from ${fat.en}${inRange.en}.${doubtText(doubt).en} ${likely(doubt).en} ${ceiling ? "" : "too little protein or "}too few hard sets; ${water.en}. ${protein.en}`,
       },
-      fatOver
-        ? {
-            vi: "cơ giảm, mỡ tăng so với lần đo trước",
-            en: "muscle went down and fat up since the last scan",
-          }
-        : lessMuscle,
+      doubt
+        ? undefined
+        : fatOver
+          ? {
+              vi: "cơ giảm, mỡ tăng so với lần đo trước",
+              en: "muscle went down and fat up since the last scan",
+            }
+          : lessMuscle,
     );
+  }
   if (muscleDown && goal === "lose")
     return finding(
       "trend",
       "watch",
-      { vi: "Cơ giảm theo cân", en: "Muscle down with the weight" },
+      leanDoubt
+        ? {
+            vi: "Có thể cơ giảm theo cân, chưa chắc",
+            en: "Possibly muscle down with the weight, not certain",
+          }
+        : { vi: "Cơ giảm theo cân", en: "Muscle down with the weight" },
       {
-        vi: `${from.vi}${muscle.vi}. Giảm cân hay kéo theo một ít cơ: ${ceiling ? "" : `ăn khoảng ${g.vi} g đạm mỗi kg cân nặng mỗi ngày và `}giữ tập tạ để giữ lại.`,
-        en: `${from.en}${muscle.en}. Losing weight often costs some muscle: ${ceiling ? "" : `eat about ${g.en} g of protein per kg of body weight a day and `}keep lifting to hold on to it.`,
+        vi: `${from.vi}${muscle.vi}.${doubtText(leanDoubt).vi} Giảm cân hay kéo theo một ít cơ: ${ceiling ? "" : `ăn khoảng ${g.vi} g đạm mỗi kg cân nặng mỗi ngày và `}giữ tập tạ để giữ lại.`,
+        en: `${from.en}${muscle.en}.${doubtText(leanDoubt).en} Losing weight often costs some muscle: ${ceiling ? "" : `eat about ${g.en} g of protein per kg of body weight a day and `}keep lifting to hold on to it.`,
       },
-      lessMuscle,
+      leanDoubt ? undefined : lessMuscle,
     );
   if (muscleDown)
     return finding(
       "trend",
       "watch",
-      { vi: "Cơ giảm", en: "Muscle down" },
+      leanDoubt ? lessMaybe : { vi: "Cơ giảm", en: "Muscle down" },
       {
-        vi: `${from.vi}${muscle.vi}. Nhiều khả năng do ăn chưa đủ${ceiling ? "" : ", nhất là đạm,"} hoặc tập ít đi; ${water.vi}. ${protein.vi}`,
-        en: `${from.en}${muscle.en}. Most likely too little food${ceiling ? "" : ", protein above all,"} or less training; ${water.en}. ${protein.en}`,
+        vi: `${from.vi}${muscle.vi}.${doubtText(leanDoubt).vi} ${likely(leanDoubt).vi} ăn chưa đủ${ceiling ? "" : ", nhất là đạm,"} hoặc tập ít đi; ${water.vi}. ${protein.vi}`,
+        en: `${from.en}${muscle.en}.${doubtText(leanDoubt).en} ${likely(leanDoubt).en} too little food${ceiling ? "" : ", protein above all,"} or less training; ${water.en}. ${protein.en}`,
       },
-      lessMuscle,
+      leanDoubt ? undefined : lessMuscle,
     );
-  if (muscleUp && fatUp && dFat > 2 * dMuscle && fatOver)
+  if (muscleUp && fatUp && dFat > 2 * dMuscle && fatOver) {
+    const doubt = leanDoubt ?? fatDoubt;
     return finding(
       "trend",
       "watch",
-      { vi: "Mỡ tăng nhanh hơn cơ", en: "Fat rising faster than muscle" },
+      doubt
+        ? {
+            vi: "Có thể mỡ tăng nhanh hơn cơ, chưa chắc",
+            en: "Possibly fat rising faster than muscle, not certain",
+          }
+        : { vi: "Mỡ tăng nhanh hơn cơ", en: "Fat rising faster than muscle" },
       {
-        vi: `${from.vi}${muscle.vi} nhưng ${fat.vi}, và mỡ đã trên khoảng khỏe mạnh. Nên tăng cân chậm lại một chút để phần lên thêm là cơ nhiều hơn.`,
-        en: `${from.en}${muscle.en} but fat from ${fat.en}, and body fat is now above the healthy range. Gain a little more slowly so more of what you add is muscle.`,
+        vi: `${from.vi}${muscle.vi} nhưng ${fat.vi}, và mỡ đã trên khoảng khỏe mạnh.${doubtText(doubt).vi} Nên tăng cân chậm lại một chút để phần lên thêm là cơ nhiều hơn.`,
+        en: `${from.en}${muscle.en} but fat from ${fat.en}, and body fat is now above the healthy range.${doubtText(doubt).en} Gain a little more slowly so more of what you add is muscle.`,
       },
-      { vi: "mỡ tăng nhanh hơn cơ", en: "fat is rising faster than muscle" },
+      doubt ? undefined : { vi: "mỡ tăng nhanh hơn cơ", en: "fat is rising faster than muscle" },
     );
+  }
   if (muscleUp && fatUp)
-    return finding(
-      "trend",
-      "good",
-      { vi: "Cơ tăng", en: "Muscle up" },
-      {
-        vi: `${from.vi}${muscle.vi}, ${fat.vi}. Tăng cân kèm một ít mỡ là bình thường; cứ giữ như vậy.`,
-        en: `${from.en}${muscle.en} and fat from ${fat.en}. Some fat comes with gaining weight; keep it up.`,
-      },
-    );
+    return finding("trend", "good", leanDoubt ? moreMaybe : { vi: "Cơ tăng", en: "Muscle up" }, {
+      vi: `${from.vi}${muscle.vi}, ${fat.vi}.${doubtText(leanDoubt).vi} Tăng cân kèm một ít mỡ là bình thường; cứ giữ như vậy.`,
+      en: `${from.en}${muscle.en} and fat from ${fat.en}.${doubtText(leanDoubt).en} Some fat comes with gaining weight; keep it up.`,
+    });
   if (muscleUp)
     return finding(
       "trend",
       "good",
+      leanDoubt
+        ? moreMaybe
+        : {
+            vi: fatDown ? "Cơ tăng, mỡ giảm" : "Cơ tăng",
+            en: fatDown ? "Muscle up, fat down" : "Muscle up",
+          },
       {
-        vi: fatDown ? "Cơ tăng, mỡ giảm" : "Cơ tăng",
-        en: fatDown ? "Muscle up, fat down" : "Muscle up",
-      },
-      {
-        vi: `${from.vi}${muscle.vi}, ${fatDown ? fat.vi : "mỡ gần như giữ nguyên"}. ${keepGoing.vi}`,
-        en: `${from.en}${muscle.en}${fatDown ? ` and fat from ${fat.en}` : " while fat held about steady"}. ${keepGoing.en}`,
+        vi: `${from.vi}${muscle.vi}, ${fatDown ? fat.vi : "mỡ gần như giữ nguyên"}.${doubtText(leanDoubt).vi} ${keepGoing.vi}`,
+        en: `${from.en}${muscle.en}${fatDown ? ` and fat from ${fat.en}` : " while fat held about steady"}.${doubtText(leanDoubt).en} ${keepGoing.en}`,
       },
     );
-  if (fatUp && goal !== "lose" && !fatOver)
+  if (fatUp && !fatOver)
     return finding(
       "trend",
       "good",
-      { vi: "Mỡ tăng, vẫn trong khoảng khỏe mạnh", en: "Fat up, still in the healthy range" },
+      fatDoubt
+        ? fatMaybe
+        : fatLow
+          ? { vi: "Mỡ tăng", en: "Fat up" }
+          : { vi: "Mỡ tăng, vẫn trong khoảng khỏe mạnh", en: "Fat up, still in the healthy range" },
       {
-        vi: `${from.vi}${fat.vi}, cơ gần như giữ nguyên. Mỡ vẫn trong khoảng khỏe mạnh. Để phần tăng thêm thành cơ, giữ đủ buổi tập và tăng tạ dần.`,
-        en: `${from.en}fat went from ${fat.en} while muscle held about steady. Body fat is still in the healthy range. To turn more of the gain into muscle, keep all your sessions and add weight to the bar over time.`,
+        vi: `${from.vi}${fat.vi}, cơ gần như giữ nguyên.${doubtText(fatDoubt).vi} ${fatPlace.vi} ${goal === "lose" && !fatLow ? "Nếu vẫn muốn giảm cân, xem lại lượng ăn và giữ đủ buổi tập." : "Để phần tăng thêm thành cơ, giữ đủ buổi tập và tăng tạ dần."}`,
+        en: `${from.en}fat went from ${fat.en} while muscle held about steady.${doubtText(fatDoubt).en} ${fatPlace.en} ${goal === "lose" && !fatLow ? "If you still want to lose weight, look again at how much you eat and keep all your sessions." : "To turn more of the gain into muscle, keep all your sessions and add weight to the bar over time."}`,
       },
     );
   if (fatUp)
     return finding(
       "trend",
       "watch",
-      { vi: "Mỡ tăng", en: "Fat up" },
+      fatDoubt ? fatMaybe : { vi: "Mỡ tăng", en: "Fat up" },
       {
-        vi: `${from.vi}${fat.vi}, cơ gần như giữ nguyên. Nên xem lại lượng ăn và giữ đủ buổi tập.`,
-        en: `${from.en}fat went from ${fat.en} while muscle held about steady. Look again at how much you eat and keep all your sessions.`,
+        vi: `${from.vi}${fat.vi}, cơ gần như giữ nguyên.${doubtText(fatDoubt).vi} Mỡ đã trên khoảng khỏe mạnh: nên xem lại lượng ăn và giữ đủ buổi tập.`,
+        en: `${from.en}fat went from ${fat.en} while muscle held about steady.${doubtText(fatDoubt).en} Body fat is above the healthy range: look again at how much you eat and keep all your sessions.`,
       },
-      { vi: "mỡ tăng so với lần đo trước", en: "fat went up since the last scan" },
+      fatDoubt
+        ? undefined
+        : { vi: "mỡ tăng so với lần đo trước", en: "fat went up since the last scan" },
     );
   if (fatDown)
     return finding(
       "trend",
       "good",
-      { vi: "Mỡ giảm, cơ giữ được", en: "Fat down, muscle kept" },
+      fatDoubt
+        ? { vi: "Có thể mỡ đã giảm, chưa chắc", en: "Possibly some fat lost, not certain" }
+        : { vi: "Mỡ giảm, cơ giữ được", en: "Fat down, muscle kept" },
       {
-        vi: `${from.vi}${fat.vi}, cơ gần như giữ nguyên. ${keepGoing.vi}`,
-        en: `${from.en}fat went from ${fat.en} while muscle held about steady. ${keepGoing.en}`,
+        vi: `${from.vi}${fat.vi}, cơ gần như giữ nguyên.${doubtText(fatDoubt).vi} ${keepGoing.vi}`,
+        en: `${from.en}fat went from ${fat.en} while muscle held about steady.${doubtText(fatDoubt).en} ${keepGoing.en}`,
       },
     );
-  const noise = num(INBODY.noiseKg);
   return finding(
     "trend",
     "good",
-    { vi: "Gần như không đổi", en: "About the same" },
+    { vi: "Chưa thấy thay đổi", en: "No change seen yet" },
     {
-      vi: `${from.vi}cơ và mỡ đều đổi dưới ${noise.vi} kg, trong mức lệch thường gặp của máy.`,
-      en: `${from.en}muscle and fat both moved less than ${noise.en} kg, within the scale's usual wobble.`,
+      vi: `${from.vi}cơ và mỡ chưa đổi quá sai số của máy.`,
+      en: `${from.en}muscle and fat haven't moved past the scale's error.`,
     },
   );
 }
@@ -670,16 +883,13 @@ function trendOf(before: InBodyDraft, latest: InBodyDraft, ctx: InBodyContext): 
 /** The two scans compared were taken at different times of day, or on different devices. */
 function conditionsOf(before: InBodyDraft, latest: InBodyDraft): Finding | null {
   const [c0, c1] = [clockOf(before), clockOf(latest)];
-  const apart = Math.abs(minutesOf(c0) - minutesOf(c1));
-  const clockApart = Math.min(apart, 24 * 60 - apart) >= INBODY.clockHours * 60;
-  // "[InBody270]", "InBody 270" and "InBody270" are one model.
-  const model = (d: string | null) => d?.toLowerCase().replace(/[^a-z0-9]/g, "") || null;
+  const clockApart = clocksApart(before, latest);
   const devices =
     model(before.device) !== null &&
     model(latest.device) !== null &&
     model(before.device) !== model(latest.device);
   if (!clockApart && !devices) return null;
-  const noise = num(INBODY.noiseKg);
+  const [muscleErr, fatErr] = [num(INBODY.mdc.smm[0]), num(INBODY.mdc.fm[0])];
   return finding(
     "water",
     "watch",
@@ -688,8 +898,8 @@ function conditionsOf(before: InBodyDraft, latest: InBodyDraft): Finding | null 
       en: "Same time, same device for a fair comparison",
     },
     {
-      vi: `${clockApart ? `Hai lần đo lúc ${c0} và ${c1}. ` : ""}${devices ? `Hai lần đo trên hai máy khác nhau (${before.device} và ${latest.device}), nên khó so với nhau. ` : ""}Nước, bữa ăn và buổi tập làm số cơ và mỡ lệch đi được khoảng ${noise.vi} kg. Lần sau nên đo buổi sáng, trước khi ăn và tập, sau khi đi vệ sinh, trên cùng máy.`,
-      en: `${clockApart ? `The two scans were at ${c0} and ${c1}. ` : ""}${devices ? `They were on different devices (${before.device} and ${latest.device}), so they're hard to compare. ` : ""}Water, meals and training can shift muscle and fat by about ${noise.en} kg. Next time, scan in the morning before eating or training, after using the toilet, on the same device.`,
+      vi: `${clockApart ? `Hai lần đo lúc ${c0} và ${c1}. ` : ""}${devices ? `Hai lần đo trên hai máy khác nhau (${before.device} và ${latest.device}), nên khó so với nhau. ` : ""}Giữa hai lần đo, máy có thể lệch khoảng ${muscleErr.vi} kg cơ và ${fatErr.vi} kg mỡ; nước, bữa ăn và buổi tập còn làm lệch thêm. Lần sau nên đo buổi sáng, trước khi ăn và tập, sau khi đi vệ sinh, trên cùng máy.`,
+      en: `${clockApart ? `The two scans were at ${c0} and ${c1}. ` : ""}${devices ? `They were on different devices (${before.device} and ${latest.device}), so they're hard to compare. ` : ""}Between two scans the device can be off by about ${muscleErr.en} kg of muscle and ${fatErr.en} kg of fat; water, meals and training can add to that. Next time, scan in the morning before eating or training, after using the toilet, on the same device.`,
     },
   );
 }
@@ -747,7 +957,7 @@ function targetOf(scan: InBodyDraft, ctx: InBodyContext): Finding | null {
 
 /**
  * The reading of the newest scan, and of the change since the latest scan at least
- * INBODY.compareDays older: balance, muscle, fat, visceral fat, the change, the conditions of
+ * INBODY.concludeDays older (else INBODY.compareDays): balance, muscle, fat, visceral fat, the change, the conditions of
  * the two scans and InBody's standard weight, most pressing first. Titles and the headline carry
  * no figures, so they can stay on screen while the numbers are hidden. Null without a scan.
  */
@@ -756,7 +966,9 @@ export function evaluateInBody(scans: InBodyScan[], ctx: InBodyContext): InBodyA
   const latest = sorted[0];
   if (!latest) return null;
   const day = dayOf(latest);
-  const before = sorted.find((s) => daysBetween(dayOf(s), day) >= INBODY.compareDays);
+  const olderThan = (days: number) => sorted.find((s) => daysBetween(dayOf(s), day) >= days);
+  // The analysis's pair when there is one, so both screens compare the same two scans.
+  const before = olderThan(INBODY.concludeDays) ?? olderThan(INBODY.compareDays);
   const balance = balanceOf(latest);
   const findings = [
     ...(before ? [trendOf(before, latest, ctx), conditionsOf(before, latest)] : []),

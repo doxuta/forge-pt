@@ -26,7 +26,7 @@ import type { Sex } from "./energy.ts";
 import type { FollowUp } from "./followup.ts";
 import { buttMaxGirths, FRAME, LAG, LAG_SITES, type LagSite, lagGaps } from "./frame.ts";
 import type { GirthLog, Site } from "./girth.ts";
-import { clockOf, INBODY_SEGMENTS, type InBodyScan } from "./inbody.ts";
+import { INBODY_SEGMENTS, type InBodyScan, morningScan } from "./inbody.ts";
 import { TEMPLATES } from "./templates.ts";
 import { addDays, daysBetween, localDate } from "./time.ts";
 import { fractionalSetsFromPlans } from "./volume.ts";
@@ -78,10 +78,8 @@ export function boneCm(logs: readonly GirthLog[] | undefined): {
   return { cm: median(all.map((l) => l.cm)), off: null };
 }
 
-/** The local day and whether the scan was taken before FOCUS.morningBeforeHour. */
+/** The local day of a scan. */
 export const scanDay = (scan: InBodyScan) => localDate(new Date(scan.measuredAt));
-export const morningScan = (scan: InBodyScan) =>
-  Number(clockOf(scan).slice(0, 2)) < FOCUS.morningBeforeHour;
 
 /** Per site: the mean of its own sessions in [L − 13, L], L = its newest session day; the
  * earlier window [L − 41, L − 28] for the "two windows" check; null when L < today − 35. */

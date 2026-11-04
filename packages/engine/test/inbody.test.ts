@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  changeLevel,
+  compareScans,
   evaluateInBody,
   INBODY,
   type InBodyAdvice,
@@ -40,6 +42,27 @@ const only = (a: InBodyAdvice, area: InBodyAdviceLine["area"]) => {
   return lines[0] as InBodyAdviceLine;
 };
 const areas = (a: InBodyAdvice) => a.lines.map((l) => `${l.area}:${l.tone}`);
+/** A scan's limb muscle in kg, the first figure the left-right gap reads. */
+const limbKg = (left: number, right: number) => ({
+  left: { kg: left, pct: 100 },
+  right: { kg: right, pct: 100 },
+});
+const armKg = (left: number, right: number) => {
+  const { left: leftArm, right: rightArm } = limbKg(left, right);
+  return { ...lean([100, 100], [100, 100]), leftArm, rightArm };
+};
+const legKg = (left: number, right: number) => {
+  const { left: leftLeg, right: rightLeg } = limbKg(left, right);
+  return { ...lean([100, 100], [100, 100]), leftLeg, rightLeg };
+};
+const sideTitle = (a: InBodyAdvice) =>
+  a.lines.filter((l) => /Hai bên/.test(l.titleVi)).map((l) => l.titleVi)[0] ?? null;
+/** Two standard scans 94 days apart (07:00 and 07:30, one model): a change can be certain. */
+const AM0 = {
+  ...stripScan("am0", "2026-08-01T07:00:00+07:00", 55, 28.5, 9.9),
+  device: "InBody270",
+};
+const AM1 = { ...NOV, measuredAt: "2026-11-03T07:30:00+07:00" };
 
 describe("evaluateInBody, the owner's two scans", () => {
   const advice = read([APR, NOV]);
@@ -75,30 +98,45 @@ describe("evaluateInBody, the owner's two scans", () => {
     }
   });
 
-  it("reads muscle down since April as the finding; fat that rose within range is only context", () => {
+  it("reads muscle down since April as a maybe; fat that rose within range is only context", () => {
     const trend = only(advice, "trend");
+    // Lean −2.4 is past its MDC95 and muscle −1.4 at it, but the clocks are 4 hours apart.
+    expect(trend).toMatchObject({
+      tone: "watch",
+      titleVi: "Có thể đã giảm một ít cơ, chưa chắc",
+      titleEn: "Possibly a little muscle lost, not certain",
+    });
     // 9,9 % is inside the healthy range: the title and the headline name the muscle only.
-    expect(trend).toMatchObject({ tone: "watch", titleVi: "Cơ giảm" });
     expect(advice.headlineVi).not.toContain("mỡ tăng");
     // The April column has no fat kg: 57.0 × 7.2 % = 4.1 kg.
     expect(trend.bodyVi).toContain(
-      "Từ 22/04 đến 03/11: cơ từ 29,9 xuống 28,5 kg, mỡ từ 4,1 lên 5,6 kg (vẫn trong khoảng khỏe mạnh)",
+      "Từ 22/04 đến 03/11: cơ từ 29,9 xuống 28,5 kg, mỡ từ 4,1 lên 5,6 kg (vẫn trong khoảng khỏe mạnh). Hai lần đo khác giờ, nên chưa chắc là thật.",
     );
-    expect(trend.bodyVi).toContain("ăn chưa đủ đạm hoặc tập chưa đủ số hiệp");
+    expect(trend.bodyVi).toContain(
+      "Nếu đúng vậy, nhiều khả năng do ăn chưa đủ đạm hoặc tập chưa đủ số hiệp",
+    );
     expect(trend.bodyVi).toContain("lượng nước trong người");
     expect(trend.bodyVi).toContain("2 g đạm mỗi kg");
     expect(trend.bodyEn).toContain("From 22 Apr to 3 Nov: muscle went from 29.9 to 28.5 kg");
+    expect(trend.bodyEn).toContain(
+      "The scans were at different times of day, so it may not be real.",
+    );
   });
 
-  it("finds fat, visceral fat and the standard weight fine, limb muscle near the low mark", () => {
+  it("finds fat, visceral fat, limb muscle against Vietnamese peers and the standard weight fine", () => {
     expect(only(advice, "fat")).toMatchObject({ tone: "good" });
     expect(only(advice, "fat").bodyVi).toContain("Mỡ 9,9%, trong khoảng khỏe mạnh của nam dưới 40");
     expect(only(advice, "fat").bodyVi).toContain("(8–20%; máy InBody dùng 10–20%)");
     expect(only(advice, "fat").bodyVi).toContain("lệch 3–5 điểm");
     expect(only(advice, "visceral")).toMatchObject({ tone: "good", titleVi: "Mỡ nội tạng thấp" });
+    // 7.4 is about P54 of Vietnamese men 18–29 (P50 7.3): no alarm, and no headline.
     const muscle = only(advice, "muscle");
-    expect(muscle.tone).toBe("watch");
-    expect(muscle.bodyVi).toContain("(SMI) 7,4 kg/m², chỉ trên mức thấp 7,0 của nam");
+    expect(muscle).toMatchObject({ tone: "good", titleVi: "Cơ tay chân ở mức trung bình" });
+    expect(muscle.bodyVi).toContain(
+      "(SMI) 7,4 kg/m², gần mức giữa (7,3) của nam 18–29 tuổi trong một nghiên cứu ở Việt Nam, và trên mức sàn 7,0",
+    );
+    expect(muscle.bodyVi).toContain("chỉ gần đúng, khoảng ± 0,7");
+    expect(muscle.bodyEn).toContain("near the middle (7.3) for men aged 18–29");
     const target = only(advice, "target");
     expect(target.tone).toBe("good");
     expect(target.bodyVi).toContain("chuẩn của người cao 172 cm), mốc của bạn là khoảng 65,1 kg");
@@ -112,6 +150,8 @@ describe("evaluateInBody, the owner's two scans", () => {
     const water = only(advice, "water");
     expect(water.tone).toBe("watch");
     expect(water.bodyVi).toContain("Hai lần đo lúc 16:14 và 20:19.");
+    expect(water.bodyVi).toContain("máy có thể lệch khoảng 1,4 kg cơ và 2 kg mỡ");
+    expect(water.bodyEn).toContain("off by about 1.4 kg of muscle and 2 kg of fat");
     expect(water.bodyVi).toContain("Lần sau nên đo buổi sáng");
   });
 
@@ -119,14 +159,15 @@ describe("evaluateInBody, the owner's two scans", () => {
     expect(areas(advice)).toEqual([
       "balance:act",
       "trend:watch",
-      "muscle:watch",
       "water:watch",
+      "muscle:good",
       "fat:good",
       "visceral:good",
       "target:good",
     ]);
-    expect(advice.headlineVi).toBe("Tay đang kém chân; cơ giảm so với lần đo trước.");
-    expect(advice.headlineEn).toBe("Arms lag the legs; muscle went down since the last scan.");
+    // A change that is only a maybe stays out of the headline, as on the analysis page.
+    expect(advice.headlineVi).toBe("Tay đang kém chân.");
+    expect(advice.headlineEn).toBe("Arms lag the legs.");
   });
 
   it("reproduces the sheet's Weight Control box: 65.1 kg, +4.8 kg lean, +4.2 kg fat", () => {
@@ -162,13 +203,13 @@ describe("evaluateInBody, other bodies", () => {
     const advice = read([NOV]);
     expect(areas(advice)).toEqual([
       "balance:act",
-      "muscle:watch",
+      "muscle:good",
       "fat:good",
       "visceral:good",
       "target:good",
     ]);
     expect(advice.focus).toEqual(UPPER);
-    expect(advice.headlineVi).toBe("Tay đang kém chân; cơ tay chân sát mức thấp.");
+    expect(advice.headlineVi).toBe("Tay đang kém chân.");
   });
 
   it("reads a scan from the history strip: fat and the standard only, no focus", () => {
@@ -211,8 +252,12 @@ describe("evaluateInBody, other bodies", () => {
     expect(only(advice, "fat").bodyVi).toContain(
       "của nữ dưới 40 tuổi (21–33%; máy InBody dùng 18–28%)",
     );
-    expect(only(advice, "muscle")).toMatchObject({ tone: "watch" });
-    expect(only(advice, "muscle").bodyVi).toContain("mức thấp 5,7 của nữ");
+    // 5.9 is over P75 (5.8) of Vietnamese women 30–39.
+    expect(only(advice, "muscle")).toMatchObject({
+      tone: "good",
+      titleVi: "Cơ tay chân trên trung bình",
+    });
+    expect(only(advice, "muscle").bodyVi).toContain("trên mức giữa (5,4) của nữ 30–39 tuổi");
     expect(only(advice, "visceral").tone).toBe("good");
     expect(only(advice, "balance")).toMatchObject({ tone: "good", titleVi: "Tay chân cân đối" });
     expect(advice.focus).toEqual([]);
@@ -225,16 +270,65 @@ describe("evaluateInBody, other bodies", () => {
     expect(only(over, "fat")).toMatchObject({ tone: "watch", titleVi: "Mỡ hơi cao" });
   });
 
-  it("flags a left-right gap with one-sided work and leaves the focus alone", () => {
-    const advice = read([{ ...NOV, lean: lean([93, 101], [99, 100]) }]);
+  it("reads a slight left-right gap with one-sided work, no extra sets, no headline, no focus", () => {
+    const advice = read([{ ...NOV, lean: armKg(3.2, 2.9) }]);
     expect(advice.focus).toEqual([]);
     const lines = advice.lines.filter((l) => l.area === "balance");
     expect(lines.map((l) => `${l.tone}:${l.titleVi}`)).toEqual([
-      "watch:Hai bên trái phải lệch nhau",
+      "watch:Hai bên trái phải hơi lệch",
       "good:Tay chân cân đối",
     ]);
-    expect(lines[0]?.bodyVi).toContain("Tay trái 93%, tay phải 101%.");
+    expect(lines[0]?.bodyVi).toContain("Tay trái 3,2 kg, tay phải 2,9 kg, lệch khoảng 9%.");
+    expect(lines[0]?.bodyVi).toContain("không cần thêm hiệp");
     expect(lines[0]?.bodyVi).toContain("làm bên yếu trước");
+    expect(lines[0]?.bodyVi).toContain("Tay thuận");
+    expect(advice.headlineVi).not.toContain("lệch");
+  });
+
+  it("asks about an injury before anything else on a marked gap", () => {
+    const advice = read([{ ...NOV, lean: legKg(9, 8.5) }]);
+    const line = advice.lines.find((l) => l.titleVi === "Hai bên trái phải lệch nhiều");
+    expect(line?.tone).toBe("watch");
+    expect(line?.bodyVi).toContain("Chân trái 9 kg, chân phải 8,5 kg, lệch khoảng 6%.");
+    expect(line?.bodyVi).toContain("chấn thương hay chỗ sưng");
+    expect(line?.bodyVi).not.toContain("một chân");
+    expect(line?.bodyVi).not.toContain("Tay thuận");
+    expect(advice.headlineVi).toMatch(/hai bên trái phải lệch nhiều/i);
+  });
+
+  // d = 100 × |P − T| / max(P, T): 100 against 94 is exactly 6.
+  it.each([
+    ["arm", armKg(100, 94.1), null], // 5.9
+    ["arm", armKg(100, 94), "Hai bên trái phải hơi lệch"], // 6
+    ["arm", armKg(100, 90), "Hai bên trái phải hơi lệch"], // 10
+    ["arm", armKg(100, 89.9), "Hai bên trái phải lệch nhiều"], // 10.1
+    ["leg", legKg(100, 97.1), null], // 2.9
+    ["leg", legKg(100, 97), "Hai bên trái phải hơi lệch"], // 3
+    ["leg", legKg(100, 95), "Hai bên trái phải hơi lệch"], // 5
+    ["leg", legKg(100, 94.9), "Hai bên trái phải lệch nhiều"], // 5.1
+  ])("cuts the %s left-right gap by its own marks (arm 6, 10; leg 3, 5)", (_, segments, title) => {
+    expect(sideTitle(read([{ ...NOV, lean: segments }]))).toBe(title);
+  });
+
+  it("reads the gap as a share of the larger side, not in percentage points", () => {
+    // 5 points on small limbs was never the rule: the owner's 2.71 and 2.63 are 2.95 % apart.
+    expect(sideTitle(read([NOV]))).toBeNull();
+    // Same kg ratio either way round.
+    expect(sideTitle(read([{ ...NOV, lean: armKg(94, 100) }]))).toBe("Hai bên trái phải hơi lệch");
+  });
+
+  it("falls back on the sheet's % only without kg", () => {
+    const noKg = {
+      ...lean([93, 101], [100, 100]),
+      leftArm: { kg: 0, pct: 93 },
+      rightArm: { kg: 0, pct: 101 },
+    };
+    const line = read([{ ...NOV, lean: noKg }]).lines.find((l) => /Hai bên/.test(l.titleVi));
+    // 8 of 101 is 7.9 %.
+    expect(line?.titleVi).toBe("Hai bên trái phải hơi lệch");
+    expect(line?.bodyVi).toContain("Tay trái 93%, tay phải 101%, lệch khoảng 8%.");
+    // Kg win over a % that reads differently.
+    expect(sideTitle(read([{ ...NOV, lean: lean([93, 101], [100, 100]) }]))).toBeNull();
   });
 
   it("moves the focus to the legs when they lag the arms", () => {
@@ -243,10 +337,58 @@ describe("evaluateInBody, other bodies", () => {
     expect(only(advice, "balance")).toMatchObject({ tone: "act", titleVi: "Chân đang kém tay" });
   });
 
-  it("keeps a gap under 8 points of the standard as balanced", () => {
-    const advice = read([{ ...NOV, lean: lean([100, 100], [107.9, 107.9]) }]);
-    expect(advice.focus).toEqual([]);
-    expect(INBODY.limbGapPct).toBe(8);
+  it("moves the focus from a gap of 10 points, the analysis's own cut", () => {
+    expect(INBODY.limbGapPct).toBe(10);
+    const under = read([{ ...NOV, lean: lean([100, 100], [109.9, 109.9]) }]);
+    expect(under.focus).toEqual([]);
+    expect(only(under, "balance")).toMatchObject({ tone: "good", titleVi: "Tay chân cân đối" });
+    // 8–10 used to move it; the analysis and the priorities never did.
+    expect(read([{ ...NOV, lean: lean([100, 100], [108, 108]) }]).focus).toEqual([]);
+    expect(read([{ ...NOV, lean: lean([100, 100], [110, 110]) }]).focus).toEqual(UPPER);
+    // Not rounded up into the cut: focus.ts reads 9.96 as under it too.
+    expect(read([{ ...NOV, lean: lean([100, 100], [109.96, 109.96]) }]).focus).toEqual([]);
+  });
+
+  it.each([
+    [23, 7, "Cơ tay chân ở mức trung bình"], // at the floor, over P25 6.7
+    [23, 7.9, "Cơ tay chân ở mức trung bình"], // P75
+    [23, 8, "Cơ tay chân trên trung bình"],
+    [23, 9.5, "Cơ tay chân trên trung bình"], // over P95
+    [35, 7.3, "Cơ tay chân ở mức trung bình"],
+    [35, 8.2, "Cơ tay chân trên trung bình"], // P75 of 30–39 is 8.1
+  ])("places a man of %i with SMI %d against Vietnamese peers: %s", (age, smi, title) => {
+    const line = only(read([{ ...NOV, smi }], { ...OWNER, age }), "muscle");
+    expect(line).toMatchObject({ tone: "good", titleVi: title });
+    expect(line.bodyVi).toContain("± 0,7");
+    expect(line.bodyVi).not.toMatch(/sát mức thấp/);
+  });
+
+  // §5.4: above the floor never alarms, at any age; the tables stop at 18–39.
+  it.each([17, 40, 45, 70])("reads SMI just above the floor at %i as fine, no table", (age) => {
+    const advice = read([{ ...NOV, smi: 7.1 }], { ...OWNER, age });
+    expect(only(advice, "muscle")).toMatchObject({
+      tone: "good",
+      titleVi: "Cơ tay chân trên mức sàn",
+    });
+    expect(only(advice, "muscle").bodyVi).toContain("trên mức sàn 7,0 dùng cho người lớn tuổi");
+    expect(only(advice, "muscle").bodyVi).not.toContain("Việt Nam");
+    expect(advice.headlineVi).not.toMatch(/cơ tay chân/);
+  });
+
+  it("still acts under the floor at any age", () => {
+    for (const age of [23, 35, 45])
+      expect(only(read([{ ...NOV, smi: 6.9 }], { ...OWNER, age }), "muscle")).toMatchObject({
+        tone: "act",
+        titleVi: "Cơ tay chân còn ít",
+      });
+    expect(only(read([{ ...NOV, smi: 5.6 }], { ...OWNER, sex: "female" }), "muscle").tone).toBe(
+      "act",
+    );
+  });
+
+  it("has no row whose P25 sits above the floor: above it is never under P25", () => {
+    for (const sex of ["male", "female"] as const)
+      for (const row of INBODY.smiVn[sex]) expect(row[3]).toBeLessThan(INBODY.smiLow[sex]);
   });
 
   it("compares with the latest scan at least 14 days older, never a closer one", () => {
@@ -257,58 +399,216 @@ describe("evaluateInBody, other bodies", () => {
     expect(only(read([sep, NOV]), "trend").bodyVi).toContain("Từ 20/10 đến 03/11");
   });
 
-  it("reads changes under 1 kg as the same, and names the year across a new year", () => {
+  it("compares the same two scans as the analysis when one is old enough for it", () => {
+    const d0 = stripScan("d0", "2026-08-01T20:00:00+07:00", 55, 28, 9);
+    const d60 = stripScan("d60", "2026-09-30T20:00:00+07:00", 55, 28, 9);
+    const scans = [d0, stripScan("d30", "2026-08-31T20:00:00+07:00", 55, 28, 9), d60];
+    expect(compareScans({ scans, girths: {}, lifts: [] })?.from.id).toBe("d0");
+    expect(only(read(scans), "trend").bodyVi).toContain("Từ 01/08 đến 30/09");
+    // None that old: the newest at least 14 days older, as ever.
+    const close = [stripScan("d30", "2026-08-31T20:00:00+07:00", 55, 28, 9), d60];
+    expect(only(read(close), "trend").bodyVi).toContain("Từ 31/08 đến 30/09");
+  });
+
+  it("reads changes within the device's error as none seen, and names the year across a new year", () => {
     const dec = stripScan("dec", "2025-12-15T07:00:00+07:00", 56.5, 28.9, 9.5);
     const jan = { ...NOV, measuredAt: "2026-01-20T07:30:00+07:00" };
     const advice = read([dec, jan]);
-    expect(only(advice, "trend")).toMatchObject({ tone: "good", titleVi: "Gần như không đổi" });
+    expect(only(advice, "trend")).toMatchObject({ tone: "good", titleVi: "Chưa thấy thay đổi" });
     expect(only(advice, "trend").bodyVi).toContain("Từ 15/12/2025 đến 20/01/2026");
+    expect(only(advice, "trend").bodyVi).toContain("chưa đổi quá sai số của máy");
     expect(only(advice, "trend").bodyEn).toContain("From 15 Dec 2025 to 20 Jan 2026");
     // Same morning hour: no conditions line.
     expect(advice.lines.some((l) => l.area === "water")).toBe(false);
   });
 
+  it("holds every MDC95 / MDC80 of §2.2, strictly past each", () => {
+    const cases = [
+      ["smm", 0.9, 1, 1.4, 1.5],
+      ["ffm", 1.3, 1.4, 2, 2.1],
+      ["fm", 1.3, 1.4, 2, 2.1],
+      ["pbf", 1.8, 1.9, 2.8, 2.9],
+    ] as const;
+    for (const [key, none, possible, atTop, beyond] of cases) {
+      for (const sign of [1, -1]) {
+        expect(changeLevel(key, sign * none)).toBe("none");
+        expect(changeLevel(key, sign * possible)).toBe("possible");
+        expect(changeLevel(key, sign * atTop)).toBe("possible");
+        expect(changeLevel(key, sign * beyond)).toBe("beyond");
+      }
+    }
+    // Rounded to the 0.1 the sheet prints, as compareScans reads it.
+    expect(changeLevel("smm", 1.44)).toBe("possible");
+    expect(changeLevel("smm", 1.45)).toBe("beyond");
+  });
+
+  // Muscle only moves: fat kg, fat % and weight held, fat-free mass from what the sheet would print.
+  const muscleOnly = (d: number, at = AM1.measuredAt) => ({
+    ...AM1,
+    measuredAt: at,
+    smmKg: AM0.smmKg + d,
+    weightKg: AM0.weightKg,
+    pbf: AM0.pbf,
+    bodyFatKg: null,
+    fatFreeKg: null,
+  });
+
+  it.each([
+    [-0.9, "Chưa thấy thay đổi"],
+    [-1, "Có thể đã giảm một ít cơ, chưa chắc"],
+    [-1.4, "Có thể đã giảm một ít cơ, chưa chắc"],
+    [-1.5, "Cơ giảm"],
+    [0.9, "Chưa thấy thay đổi"],
+    [1, "Có thể đã tăng một ít cơ, chưa chắc"],
+    [1.4, "Có thể đã tăng một ít cơ, chưa chắc"],
+    [1.5, "Cơ tăng"],
+  ])("reads muscle %d on two standard scans by the MDC: %s", (d, title) => {
+    const advice = read([AM0, muscleOnly(d)]);
+    expect(only(advice, "trend").titleVi).toBe(title);
+    if (title === "Cơ giảm") expect(advice.headlineVi).toContain("cơ giảm so với lần đo trước");
+    else expect(advice.headlineVi).not.toContain("cơ giảm");
+  });
+
+  it("says why a change is not certain yet", () => {
+    const body = (later: InBodyScan, before: InBodyScan = AM0) =>
+      only(read([before, later]), "trend").bodyVi;
+    expect(body(muscleOnly(-1.2))).toContain(
+      "Thay đổi còn sát sai số của máy, nên chưa chắc là thật.",
+    );
+    // Past MDC95, but the evening scan cannot be compared with the morning one.
+    expect(body(muscleOnly(-1.5, "2026-11-03T20:19:00+07:00"))).toContain(
+      "Hai lần đo khác giờ, nên chưa chắc là thật.",
+    );
+    // Morning and close on the clock, but no model on the older one.
+    expect(body(muscleOnly(-1.5), { ...AM0, device: null })).toContain(
+      "Hai lần đo chưa đúng cách đo chuẩn, nên chưa chắc là thật.",
+    );
+    // Standard, but 3 weeks apart: the analysis calls this too soon.
+    expect(body(muscleOnly(-1.5, "2026-08-22T07:30:00+07:00"))).toContain(
+      "Hai lần đo còn gần nhau, nên chưa chắc là thật.",
+    );
+    const firm = body(muscleOnly(-1.5));
+    expect(firm).not.toContain("chưa chắc");
+    expect(firm).toContain("Nhiều khả năng do ăn chưa đủ");
+    expect(firm).not.toContain("Nếu đúng vậy");
+  });
+
+  it("says the same as the analysis on how sure a change is", () => {
+    const hours = ["07:30", "20:19"];
+    for (const hour of hours)
+      for (const dSmm of [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2])
+        for (const dPbf of [-3, -2, -1, 0, 1, 2, 3]) {
+          const later = {
+            ...muscleOnly(dSmm, `2026-11-03T${hour}:00+07:00`),
+            pbf: AM0.pbf + dPbf,
+          };
+          const change = compareScans({ scans: [AM0, later], girths: {}, lifts: [] });
+          const title = only(read([AM0, later]), "trend").titleVi;
+          if (change?.verdict === "none") expect(title).toBe("Chưa thấy thay đổi");
+          else expect(title).not.toBe("Chưa thấy thay đổi");
+          // Not standardised is never certain on either screen.
+          if (!change?.standardised && change?.verdict !== "none") expect(title).toMatch(/^Có thể/);
+        }
+  });
+
+  it("reads lean mass past its error even with the muscle figure inside it", () => {
+    // Muscle −0.5 is within its 0.9; fat-free mass −1.5 is past its 1.3: a maybe, as on the analysis.
+    const later = { ...muscleOnly(-0.5), weightKg: AM0.weightKg - 1.5, bodyFatKg: 5.4, pbf: 10 };
+    expect(only(read([AM0, later]), "trend").titleVi).toBe("Có thể đã giảm một ít cơ, chưa chắc");
+  });
+
+  it("keeps a maybe out of the headline on every branch that names a loss", () => {
+    const maybe = read([AM0, muscleOnly(-1.2)], { ...OWNER, goal: "lose" });
+    expect(only(maybe, "trend").titleVi).toBe("Có thể cơ giảm theo cân, chưa chắc");
+    expect(maybe.headlineVi).not.toContain("cơ giảm");
+    const firm = read([AM0, muscleOnly(-1.5)], { ...OWNER, goal: "lose" });
+    expect(firm.headlineVi).toContain("cơ giảm so với lần đo trước");
+  });
+
+  it("quotes the % when only the % moved past its error", () => {
+    // Fat +0.74 kg and lean −1.24 kg are within their error; fat % +2 is not.
+    const before = { ...AM0, weightKg: 40, pbf: 10 };
+    const later = { ...muscleOnly(0), weightKg: 39.5, pbf: 12 };
+    const line = only(read([before, later]), "trend");
+    expect(line.titleVi).toBe("Có thể mỡ đã tăng, chưa chắc");
+    expect(line.bodyVi).toContain("mỡ từ 10% lên 12%");
+  });
+
   it("praises muscle gained, and slows a gain that is mostly fat only once fat is above the range", () => {
-    const before = stripScan("b", "2026-08-01T07:00:00+07:00", 54, 27, 9.5);
-    const lean1 = read([before, NOV]);
+    const before = { ...AM0, weightKg: 54, smmKg: 27, pbf: 9.5 };
+    const lean1 = read([before, AM1]);
     expect(only(lean1, "trend")).toMatchObject({ tone: "good", titleVi: "Cơ tăng" });
+    // The same change across different hours is only a maybe.
+    expect(only(read([before, NOV]), "trend")).toMatchObject({
+      tone: "good",
+      titleVi: "Có thể đã tăng một ít cơ, chưa chắc",
+    });
     // Mostly fat, but 15 % sits in the 8–20 % healthy range for a man under 40: nothing to fix.
-    const fatty = { ...NOV, smmKg: 28.2, weightKg: 59.5, pbf: 15, bodyFatKg: 8.9 };
+    const fatty = { ...AM1, smmKg: 28.6, weightKg: 59.5, pbf: 15, bodyFatKg: 8.9 };
     expect(only(read([before, fatty]), "trend")).toMatchObject({
       tone: "good",
       titleVi: "Cơ tăng",
     });
     // The same gain ending at 21 %, over the range: slow down.
     const over = { ...fatty, weightKg: 64, pbf: 21, bodyFatKg: 13.4 };
-    expect(only(read([before, over]), "trend")).toMatchObject({
-      tone: "watch",
-      titleVi: "Mỡ tăng nhanh hơn cơ",
-    });
+    const slow = read([before, over]);
+    expect(only(slow, "trend")).toMatchObject({ tone: "watch", titleVi: "Mỡ tăng nhanh hơn cơ" });
+    expect(slow.headlineVi).toContain("mỡ tăng nhanh hơn cơ");
   });
 
-  it("leaves fat that rose within the healthy range alone, unless the goal is to lose", () => {
-    const before = stripScan("b", "2026-08-01T07:00:00+07:00", 55, 27.9, 9.5);
-    const fatter = { ...NOV, smmKg: 28.2, weightKg: 58, pbf: 14, bodyFatKg: 8.1 };
+  it("never calls fat that rose inside its range a problem, whatever the goal", () => {
+    const before = { ...AM0, weightKg: 55, smmKg: 27.9, pbf: 9.5 };
+    const fatter = { ...AM1, smmKg: 28.2, weightKg: 58, pbf: 14, bodyFatKg: 8.1, fatFreeKg: 49.9 };
     expect(only(read([before, fatter]), "trend")).toMatchObject({
       tone: "good",
       titleVi: "Mỡ tăng, vẫn trong khoảng khỏe mạnh",
     });
-    expect(only(read([before, fatter], { ...OWNER, goal: "lose" }), "trend")).toMatchObject({
-      tone: "watch",
-      titleVi: "Mỡ tăng",
-    });
+    for (const goal of ["gain", "recomp", "lose"] as const) {
+      const advice = read([before, fatter], { ...OWNER, goal });
+      expect(only(advice, "trend")).toMatchObject({
+        tone: "good",
+        titleVi: "Mỡ tăng, vẫn trong khoảng khỏe mạnh",
+      });
+      expect(only(advice, "trend").bodyVi).toContain("Mỡ vẫn trong khoảng khỏe mạnh.");
+      expect(advice.headlineVi).not.toMatch(/mỡ tăng/i);
+    }
+    // The goal still gets its word, as context.
+    expect(only(read([before, fatter], { ...OWNER, goal: "lose" }), "trend").bodyVi).toContain(
+      "Nếu vẫn muốn giảm cân",
+    );
+    // Over the range it is a finding again, with the headline.
     const over = { ...fatter, weightKg: 62, pbf: 22, bodyFatKg: 13.6 };
-    expect(only(read([before, over]), "trend")).toMatchObject({
-      tone: "watch",
-      titleVi: "Mỡ tăng",
-    });
+    const advice = read([before, over]);
+    expect(only(advice, "trend")).toMatchObject({ tone: "watch", titleVi: "Mỡ tăng" });
+    expect(only(advice, "trend").bodyVi).toContain("Mỡ đã trên khoảng khỏe mạnh");
+    expect(advice.headlineVi).toContain("mỡ tăng so với lần đo trước");
+  });
+
+  it("does not say in range of fat still under it", () => {
+    const before = { ...AM0, weightKg: 50, smmKg: 27, pbf: 3 };
+    const later = { ...AM1, weightKg: 52, smmKg: 27.1, pbf: 7, bodyFatKg: 3.6, fatFreeKg: 48.4 };
+    const line = only(read([before, later]), "trend");
+    expect(line).toMatchObject({ tone: "good", titleVi: "Mỡ tăng" });
+    expect(line.bodyVi).toContain("Mỡ vẫn dưới khoảng khỏe mạnh.");
+    expect(line.bodyVi).not.toContain("trong khoảng");
+    // Under the range the card asks to eat enough: a loss goal must not say eat less beside it.
+    const onLoss = read([before, later], { ...OWNER, goal: "lose" });
+    expect(only(onLoss, "trend").bodyVi).not.toContain("Nếu vẫn muốn giảm cân");
+    expect(only(onLoss, "fat").bodyVi).toContain("Nên ăn đủ để mỡ không xuống thêm");
   });
 
   it("says muscle often goes with the weight on a loss, with more protein", () => {
     const before = stripScan("b", "2026-08-01T07:00:00+07:00", 60, 30, 12);
     const advice = read([before, NOV], { ...OWNER, goal: "lose" });
-    expect(only(advice, "trend")).toMatchObject({ tone: "watch", titleVi: "Cơ giảm theo cân" });
+    expect(only(advice, "trend")).toMatchObject({
+      tone: "watch",
+      titleVi: "Có thể cơ giảm theo cân, chưa chắc",
+    });
     expect(only(advice, "trend").bodyVi).toContain("2 g đạm mỗi kg");
+    expect(
+      only(read([{ ...before, device: "InBody270" }, AM1], { ...OWNER, goal: "lose" }), "trend")
+        .titleVi,
+    ).toBe("Cơ giảm theo cân");
     // The target in force, never a figure by goal: lean on a loss it is 2.4.
     const lean = read([before, NOV], { ...OWNER, goal: "lose", proteinGPerKg: 2.4 });
     expect(only(lean, "trend").bodyVi).toContain("2,4 g đạm mỗi kg");
@@ -408,6 +708,9 @@ describe("evaluateInBody, other bodies", () => {
       read([APR, NOV]),
       read([NOV], { ...OWNER, goal: "lose" }),
       read([{ ...NOV, lean: lean([93, 101], [96, 95]), visceralLevel: 12, pbf: 23 }], ctx),
+      read([{ ...NOV, lean: armKg(100, 94) }]),
+      read([{ ...NOV, lean: legKg(100, 90) }]),
+      read([AM0, { ...AM1, smmKg: 26 }]),
       read([stripScan("y", "2026-11-01T07:00:00+07:00", 80, 30, 26)], ctx),
     ];
     for (const a of many) {
