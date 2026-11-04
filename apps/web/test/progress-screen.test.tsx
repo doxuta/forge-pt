@@ -388,6 +388,12 @@ it("asks for three weigh-ins before showing a trend", async () => {
   const chart = screen.getByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
   expect(chart.querySelectorAll("polyline")).toHaveLength(0);
   expect(chart.querySelectorAll("circle")).toHaveLength(2);
+  // Two days of data sit mid-chart on their own short axis, not pinned to an edge or to today.
+  for (const c of chart.querySelectorAll("circle")) {
+    const cx = Number(c.getAttribute("cx"));
+    expect(cx).toBeGreaterThan(70);
+    expect(cx).toBeLessThan(230);
+  }
   expect(screen.getByText("Chấm: từng lần cân")).toBeInTheDocument();
 });
 

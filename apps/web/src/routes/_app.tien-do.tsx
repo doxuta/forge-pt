@@ -337,8 +337,14 @@ function WeightBody({ data }: { data: ProgressView }) {
   const days = [...trend.slice(0, 1).map((t) => t.day), ...weighIns.map((w) => w.day)].sort();
   // At least the last week up to today, as Health's W view, growing with the data (the owner found
   // two weigh-ins lost at the edge of an empty month): a real time axis, never an empty one.
-  const end = [today, days.at(-1) ?? today].sort().at(-1) ?? today;
-  const origin = [days[0] ?? end, addDays(end, -6)].sort()[0] ?? end;
+  // A few days of data sit in the middle of their own short axis (the owner saw two weigh-ins
+  // pinned to the right edge of a week ending today); a longer record runs to today.
+  const first = days[0] ?? today;
+  const latest = days.at(-1) ?? today;
+  const short = daysBetween(first, latest) < 6;
+  const pad = short ? Math.ceil((6 - daysBetween(first, latest)) / 2) : 0;
+  const end = short ? addDays(latest, pad) : ([today, latest].sort().at(-1) ?? today);
+  const origin = short ? addDays(first, -pad) : ([first, addDays(end, -6)].sort()[0] ?? end);
   const x = (day: string) => daysBetween(origin, day);
   // A date every 2 days on a short axis, every week up to a month, then every 2 weeks; oldest first.
   const span = daysBetween(origin, end);
