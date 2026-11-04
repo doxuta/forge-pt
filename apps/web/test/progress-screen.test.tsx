@@ -846,7 +846,7 @@ it("puts the week's direction, what it rests on and one thing to do at the top",
   expect(week.querySelector("p")).toBe(headline);
   // One row each, its glyph and figure in the body's teal.
   const weight = within(week).getByText(
-    whole("LI", "Cân nặng trung bình +1,2 kg (mục tiêu khoảng +1,1 kg)"),
+    whole("LI", "Cân nặng so với 4 tuần trước +1,2 kg (mục tiêu khoảng +1,1 kg)"),
   );
   const waist = within(week).getByText(whole("LI", "Vòng eo +3 cm"));
   expect(within(weight).getByText("+1,2 kg")).toHaveClass("text-body-text");
@@ -881,7 +881,9 @@ it("leads each row of the week with its metric's glyph and colour", async () => 
   });
   const week = await screen.findByRole("region", { name: "Tuần của bạn" });
   // No target given, no note: the change alone.
-  expect(within(week).getByText(whole("LI", "Cân nặng trung bình +0,5 kg"))).toBeInTheDocument();
+  expect(
+    within(week).getByText(whole("LI", "Cân nặng so với 4 tuần trước +0,5 kg")),
+  ).toBeInTheDocument();
   // Strength in training blue, up or down: never red.
   for (const [row, names] of [
     ["Sức nâng tăng Squat", "Squat"],

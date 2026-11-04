@@ -27,6 +27,7 @@ export default {
   "Chưa tính vào trung bình.": "Not counted in the average yet.",
   "Cần 3 lần cân để có cân nặng trung bình.": "It takes 3 weigh-ins to get an average weight.",
   "Cân nặng trung bình": "Average weight",
+  "Cân nặng so với 4 tuần trước": "Weight vs 4 weeks ago",
   "Biểu đồ cân nặng 12 tuần": "12-week weight chart",
   "Tính lại từ {kg} kg": "Restarted at {kg} kg",
   "Chấm: từng lần cân · Đường: cân nặng trung bình · Vùng mờ: khoảng có thể tới sau 8 tuần":

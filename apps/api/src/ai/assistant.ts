@@ -325,7 +325,7 @@ export async function contextOf(
     const v = progress.verdict;
     if (v.weightChange !== null)
       out.push(
-        `4 tuần qua: cân nặng trung bình thay đổi ${n1(v.weightChange)} kg${v.waistChange === null ? "" : `, vòng eo thay đổi ${n1(v.waistChange)} cm`}; Forge đọc là ${verdictVi(v)}.`,
+        `Cân nặng so với 4 tuần trước: thay đổi ${n1(v.weightChange)} kg${v.waistChange === null ? "" : `, vòng eo thay đổi ${n1(v.waistChange)} cm`}; Forge đọc là ${verdictVi(v)}.`,
       );
     const lifts = progress.lifts.flatMap((l) => {
       const last = l.points.at(-1);

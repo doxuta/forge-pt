@@ -261,7 +261,7 @@ export function WeekSummary({
     v.weightChange !== null &&
       !hidden && {
         metric: "weight",
-        label: t("Cân nặng trung bình"),
+        label: t("Cân nặng so với 4 tuần trước"),
         figure: kg(v.weightChange),
         ...(v.expectedChange !== 0 && {
           note: t("(mục tiêu khoảng {kg})", { kg: kg(v.expectedChange) }),
