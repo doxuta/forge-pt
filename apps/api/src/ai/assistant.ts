@@ -187,8 +187,11 @@ const MEAL_PART_FROM: Record<string, string> = {
   "16:00": "13:00",
   "19:00": "17:00",
 };
-/** A clock hour in his sentence ("7h", "19:00", "7 giờ"), so a time still to come is what he meant. */
-const SAID_HOUR = /(?<!\d)\d{1,2}\s*(?:h|g|giờ|gio|:)(?!\p{L})/iu;
+/**
+ * A clock hour in his sentence ("7h", "19:00", "7 giờ", "7g"), so a time still to come is what he
+ * meant. A "g" reads as splitQuantity reads it: glued to an hour, not "50g" nor "50 g" of oats.
+ */
+const SAID_HOUR = /(?<!\d)(?:\d{1,2}\s*(?:h|giờ|gio|:)|(?:[01]?\d|2[0-4])g)(?!\p{L})/iu;
 /** An hour said with no day that is still to come today means last night, this soon after it. */
 const LAST_NIGHT_MS = 6 * 3_600_000;
 const n1 = (x: number) => formatNumberVi(Math.round(x * 10) / 10);

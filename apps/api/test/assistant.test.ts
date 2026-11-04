@@ -255,6 +255,32 @@ describe("POST /api/assistant", () => {
     ]);
   });
 
+  it("takes grams for grams, not for the hour of a breakfast still to come", async () => {
+    const { env, fake, ask } = await setup();
+    env.clock.now = new Date(`${TODAY}T06:30:00+07:00`);
+    const said = async (text: string) => {
+      fake(answer([{ type: "food", text, at: "07:00" }]), {
+        items: [{ foodId: "pho-bo", size: "M", quantity: 1 }],
+        unknown: [],
+      });
+      return (await ask(text)).body;
+    };
+    for (const text of [
+      "sáng nay ăn 50g yến mạch",
+      "sáng nay ăn 50 g yến mạch",
+      "sáng nay ăn 100g gà",
+    ])
+      expect((await said(text)).actions, text).toEqual([
+        expect.objectContaining({ type: "food", day: TODAY, at: "06:30" }),
+      ]);
+    // An hour he did say, "g" or not, stays a time to come.
+    for (const text of ["sáng nay 7g ăn phở", "sáng nay ăn phở lúc 7h", "sáng nay 7 giờ ăn phở"]) {
+      const body = await said(text);
+      expect(body.actions, text).toEqual([]);
+      expect(body.reply, text).toContain("Giờ ăn 07:00 chưa tới");
+    }
+  });
+
   it("resolves food through the food parse, with the store's numbers, and drops a future meal", async () => {
     const { chat, fake, ask } = await setup();
     fake(
