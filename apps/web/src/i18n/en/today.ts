@@ -91,6 +91,8 @@ export default {
   "Đủ chỉ tiêu hôm nay": "Today's target met",
   "Còn {n} kcal": "{n} kcal left",
   "Còn {n} g đạm": "{n} g protein left",
+  "Đã đủ, còn {n} kcal tới chỉ tiêu": "Enough, {n} kcal short of the target",
+  "Đã đủ, còn {n} g đạm tới chỉ tiêu": "Enough, {n} g protein short of the target",
 
   // Buổi tiếp theo (NextSessionCard)
   "Không đọc được buổi đang tập trên máy.": "Couldn't read your current workout on this device.",

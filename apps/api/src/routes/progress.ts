@@ -62,8 +62,8 @@ const WINDOW_DAYS = 84;
 const FOOD_DAYS = 14;
 
 /**
- * Each of `days` (by default the last FOOD_DAYS, newest first) that had a target, in that order;
- * today reads Hôm nay's own numbers.
+ * Each of `days` (by default the last FOOD_DAYS, newest first) that had a target or has meals, in
+ * that order; today reads Hôm nay's own numbers.
  */
 async function foodDaysFor(
   db: AppDeps["db"],
@@ -99,10 +99,13 @@ async function foodDaysFor(
     targetsOn(db, userId, at, days),
   ]);
   targets.set(today.day, { kcal: today.kcal, proteinG: today.proteinG });
+  // Meals logged for a day before the first target (Bữa ăn takes the week before onboarding) are
+  // judged against the first target Forge set, so Tiến độ counts the days Bữa ăn lists.
+  const first = targets.get([...targets.keys()].sort()[0] as string);
   return days.flatMap((day) => {
-    const target = targets.get(day);
-    if (!target) return [];
     const items = rows.filter((r) => r.day === day);
+    const target = targets.get(day) ?? (items.length > 0 ? first : undefined);
+    if (!target) return [];
     const totals = items.length > 0 ? foodTotals(items) : null;
     return [
       {
@@ -458,8 +461,8 @@ export function progressRoutes(deps: AppDeps) {
       .get("/progress", requireUser(deps), requireNotBlocked(deps), async (c) =>
         c.json(await progressView(db, c.var.user.id, now())),
       )
-      // "Ăn uống từng ngày" as a calendar: every day of one month up to today that had a target,
-      // oldest first. A month is "YYYY-MM"; a month after today's is empty.
+      // "Ăn uống từng ngày" as a calendar: every day of one month up to today that had a target or
+      // has meals, oldest first. A month is "YYYY-MM"; a month after today's is empty.
       .get("/progress/food-month", requireUser(deps), requireNotBlocked(deps), async (c) => {
         const month = c.req.query("month") ?? "";
         if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))

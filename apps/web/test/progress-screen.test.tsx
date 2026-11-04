@@ -743,6 +743,41 @@ it("shows a month of food as a calendar: rings per day, the picked day's numbers
   }
 });
 
+it("hides what was eaten in Tuần qua and the food calendar under Ẩn số, as on Hôm nay", async () => {
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-20T05:00:00Z") });
+  try {
+    const t = { targetKcal: 2360, targetProteinG: 160 };
+    openProgress({
+      ...EMPTY,
+      foodDays: [
+        { day: "2026-11-20", kcal: 1850, proteinG: 98, approx: false, ...t },
+        { day: "2026-11-19", kcal: 3150, proteinG: 98, approx: false, ...t },
+      ],
+      weekCheck: {
+        ...EMPTY.weekCheck,
+        foodDaysLogged: 4,
+        kcal: { mark: "high", avg: 3150, target: 2360 },
+        protein: { mark: "low", avg: 98, target: 160 },
+      },
+    });
+    const week = await screen.findByRole("region", { name: "Tuần qua" });
+    expect(
+      within(week).getByText("Trung bình ••• / ••• kcal mỗi ngày (4/7 ngày có ghi): dư."),
+    ).toBeInTheDocument();
+    expect(within(week).getByText("Trung bình ••• / ••• g mỗi ngày: thiếu.")).toBeInTheDocument();
+    const food = region("Ăn uống từng ngày");
+    expect(food.textContent).not.toMatch(/1\.850|3\.150|2\.360/);
+    expect(
+      within(food).getByRole("button", { name: "Hôm nay: ••• / ••• kcal, ••• / ••• g đạm" }),
+    ).toBeInTheDocument();
+    // Only the rings' empty tracks.
+    expect(food.querySelector("circle[stroke-dasharray]")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("asks for food logs when no day has any", async () => {
   const today = localDate(new Date());
   openProgress({

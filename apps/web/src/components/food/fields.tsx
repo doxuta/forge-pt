@@ -1,4 +1,11 @@
-import { addDays, CUSTOM_MAX, FOOD_QTY, localDate, nutrientsFor } from "@forge/engine";
+import {
+  addDays,
+  CUSTOM_MAX,
+  FOOD_DAYS_BACK,
+  FOOD_QTY,
+  localDate,
+  nutrientsFor,
+} from "@forge/engine";
 import { useId } from "react";
 import { timeOf } from "../../data/food.ts";
 import { t } from "../../lib/i18n.ts";
@@ -22,6 +29,22 @@ export function readGrams(text: string): number | null {
   const t = text.trim();
   if (t === "") return 0;
   return /^\d{1,3}(?:[.,]\d)?$/.test(t) ? Number(t.replace(",", ".")) : null;
+}
+
+/** A Vietnamese key: shown through t(). */
+export const PROTEIN_ASK = "Đạm {protein} g đã là {kcal} kcal. Kiểm tra lại calo rồi bấm lần nữa.";
+
+/**
+ * The question to ask once when the typed protein alone is clearly more energy (4 kcal/g) than the
+ * typed kcal: "30 kcal" with 30 g of protein is a missed digit. Not a refusal: labels round kcal
+ * down and protein counted from nitrogen runs high, so lean meat and whey sit near 4 kcal/g. The
+ * slack is the AI estimate check's (25 %), plus 10 kcal for a sauce or a pinch. Null when they fit.
+ */
+export function proteinAsk(kcal: number, proteinG: number): string | null {
+  const fromProtein = Math.round(4 * proteinG);
+  return fromProtein > kcal * 1.25 + 10
+    ? t(PROTEIN_ASK, { protein: numberVi(proteinG), kcal: numberVi(fromProtein) })
+    : null;
 }
 
 /** "pizza hải sản" sits among "Phở bò" and "Mì Quảng gà": a dish name starts with a capital. */
@@ -179,8 +202,8 @@ export function ServingFields({
 export const FUTURE_TIME = "Giờ này chưa tới. Chọn giờ bạn đã ăn.";
 
 /**
- * Today or one of the 6 days before it, a native picker: the days a meal can still be logged or
- * fixed on (the server takes a line up to a week old).
+ * Today or one of the FOOD_DAYS_BACK days before it, a native picker: the days a meal can still be
+ * logged or fixed on, the ones the server takes and Tuần qua counts.
  */
 export function DayChoice({
   value,
@@ -199,7 +222,7 @@ export function DayChoice({
       onChange={(e) => onChange(e.target.value)}
       className={className}
     >
-      {Array.from({ length: 7 }, (_, i) => addDays(today, -i)).map((d) => (
+      {Array.from({ length: FOOD_DAYS_BACK + 1 }, (_, i) => addDays(today, -i)).map((d) => (
         <option key={d} value={d}>
           {dayWord(d, today)}
         </option>

@@ -145,7 +145,7 @@ export const foodTodayQueryOptions = queryOptions({
   refetchOnReconnect: true,
 });
 
-/** One of the 6 days before today, for Bữa ăn's day switch; offline it fails, it has no copy. */
+/** One of the 7 days before today, for Bữa ăn's day switch; offline it fails, it has no copy. */
 export const foodDayQueryOptions = (day: string) =>
   queryOptions({
     queryKey: ["food", "day", day],

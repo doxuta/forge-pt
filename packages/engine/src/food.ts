@@ -1,3 +1,5 @@
+import { daysBetween } from "./time.ts";
+
 // Food logging. The dish store is versioned content (@forge/content/foods); everything here is
 // pure, so the web and the API compute the same numbers.
 
@@ -9,6 +11,16 @@ export const FOOD_ESTIMATE_SOURCE = "Ước tính (Claude), chưa kiểm chứng
 
 /** Quantity rules shared by the outbox op, the table check and the AI reply check. */
 export const FOOD_QTY = { min: 0.5, max: 10, step: 0.5 } as const;
+
+/**
+ * A meal may be logged, listed and fixed on today and the 7 days before it: the outbox keeps a line
+ * a week, and Tiến độ's "Tuần qua" counts today−7 to yesterday, so every day it counts can be fixed.
+ */
+export const FOOD_DAYS_BACK = 7;
+
+/** Whether `day` is one Bữa ăn can still log, list and fix, seen from `today`. */
+export const foodDayOk = (day: string, today: string): boolean =>
+  day <= today && daysBetween(day, today) <= FOOD_DAYS_BACK;
 
 export type FoodNutrients = { kcal: number; proteinG: number; fatG: number; carbG: number };
 
@@ -104,30 +116,82 @@ const UNITS = new Set([
   "hu",
   "con",
 ]);
-const LEADING_AMOUNT = /^(\d+(?:[.,]\d+)?|nua|mot)(?: (.*))?$/;
-// A weight anywhere in the text, millilitres for a drink: "200 g ức gà", "ức gà 200g". Not a clock
-// time: "12g30", nor an hour glued to its g ("sáng 7g ăn phở" is 7 giờ). ponytail: so a glued
-// weight of 24 g or less ("20g whey") stays one serving, as it always was; "20 g whey" reads.
-const GRAMS = /(?:^| )(?!(?:[01]?\d|2[0-4])g(?= |$))(\d+(?:[.,]\d+)?) ?(?:g|gr|gam|gram|ml)(?= |$)/;
+// Spelled counts. All but "một" (and "nửa") count only before a unit word: "ba" also starts
+// "bánh" and "ba chỉ", "nam" is nấm too, "muoi" is muối.
+const NUMBER_WORDS = new Map([
+  ["hai", 2],
+  ["ba", 3],
+  ["bon", 4],
+  ["nam", 5],
+  ["sau", 6],
+  ["bay", 7],
+  ["tam", 8],
+  ["chin", 9],
+  ["muoi", 10],
+]);
+const NUMBER = /^\d+(?:[.,]\d+)?$/;
+// A count after the dish: "bún bò x2", "phở bò ×2" (or "phở bò 2 tô", with its unit).
+const TRAILING = /^[x×](\d+(?:[.,]\d+)?)$/;
+// A weight anywhere in the text, millilitres for a drink: "200 g ức gà", "ức gà 200g", "1.000 g
+// cơm". Not a clock time: "12g30", nor an hour glued to its g ("sáng 7g ăn phở" is 7 giờ). ponytail:
+// so a glued weight of 24 g or less ("20g whey") stays one serving, as it always was; "20 g whey"
+// reads.
+const GRAMS =
+  /(?:^| )(?!(?:[01]?\d|2[0-4])g(?= |$))(\d{1,3}(?:\.\d{3})+|\d+(?:[.,]\d+)?) ?(?:g|gr|gam|gram|ml)(?= |$)/;
+
+/** "1,5" and "1.5" are one and a half; a dot before exactly 3 digits groups thousands ("1.000"). */
+const numberOf = (s: string): number =>
+  /^\d{1,3}(?:\.\d{3})+$/.test(s) ? Number(s.replace(/\./g, "")) : Number(s.replace(",", "."));
 
 /**
- * Splits the leading amount off a typed dish: "2 trứng" → 2 + "trung", "1,5 tô phở" → 1.5 + "pho",
- * "nửa ổ bánh mì" → 0.5 + "banh mi". `rest` is normalized. The amount is 1 when there is none or
- * it is not usable (0 servings), else snapped like toQuantity. A weight typed with the dish comes
- * out of `rest`, and as `grams` when no amount leads ("200 g ức gà" → 200 g of "uc ga"): the store
- * turns it into servings. A typed count wins: "2 lon bia 330ml" is two cans.
+ * Splits the amount off a typed dish: "2 trứng" → 2 + "trung", "1,5 tô phở" → 1.5 + "pho",
+ * "nửa ổ bánh mì" → 0.5 + "banh mi", "ba quả trứng" → 3 + "trung", "một tô rưỡi phở" → 1.5 + "pho",
+ * "bún bò x2" → 2 + "bun bo". `rest` is normalized; `unit` is the unit word dropped after a leading
+ * amount, for the search to try it back ("1 quả bơ" is the fruit, "2 gỏi cuốn" the rolls). A unit
+ * with no dish after it ("2 tô") leaves nothing to search. The amount is 1 when there is none or it
+ * is not usable (0 servings), else snapped like toQuantity. A weight typed with the dish comes out
+ * of `rest`, and as `grams` when no amount comes with it ("200 g ức gà" → 200 g of "uc ga"): the
+ * store turns it into servings. A typed count wins: "2 lon bia 330ml" is two cans.
  */
-export function splitQuantity(text: string): { quantity: number; rest: string; grams?: number } {
+export function splitQuantity(text: string): {
+  quantity: number;
+  rest: string;
+  grams?: number;
+  unit?: string;
+} {
   const all = normalizeVi(text);
   const g = GRAMS.exec(all);
-  const grams = g?.[1] ? Number(g[1].replace(",", ".")) : 0;
-  const norm = g ? all.replace(GRAMS, " ").replace(/ +/g, " ").trim() : all;
-  const m = LEADING_AMOUNT.exec(norm);
-  if (!m?.[1]) return { quantity: 1, rest: norm, ...(grams > 0 && { grams }) };
-  const amount = m[1] === "nua" ? 0.5 : m[1] === "mot" ? 1 : Number(m[1].replace(",", "."));
-  const words = (m[2] ?? "").split(" ").filter(Boolean);
-  if (words.length > 1 && UNITS.has(words[0] ?? "")) words.shift();
-  return { quantity: toQuantity(amount) ?? 1, rest: words.join(" ") };
+  const grams = g?.[1] ? numberOf(g[1]) : 0;
+  const words = (g ? all.replace(GRAMS, " ") : all).split(" ").filter(Boolean);
+  const [first = "", second = ""] = words;
+  let amount: number | undefined;
+  let unit: string | undefined;
+  if (NUMBER.test(first)) amount = numberOf(first);
+  else if (first === "nua") amount = 0.5;
+  else if (first === "mot") amount = 1;
+  else if (NUMBER_WORDS.has(first) && UNITS.has(second)) amount = NUMBER_WORDS.get(first);
+  if (amount !== undefined) {
+    words.shift();
+    if (UNITS.has(words[0] ?? "")) unit = words.shift();
+    if (words[0] === "ruoi") {
+      words.shift();
+      amount += 0.5;
+    }
+    // "2 tô": a unit, no dish.
+    if (unit && words.length === 0) unit = undefined;
+  } else {
+    // "phở bò 2 tô", "bún bò x2"
+    const last = words.length >= 3 && UNITS.has(words.at(-1) ?? "") ? 2 : 1;
+    const n = words.at(-last) ?? "";
+    const tail = TRAILING.exec(n)?.[1] ?? (last === 2 && NUMBER.test(n) ? n : undefined);
+    if (tail && words.length > last) {
+      amount = numberOf(tail);
+      words.splice(-last);
+    }
+  }
+  const rest = words.join(" ");
+  if (amount === undefined) return { quantity: 1, rest, ...(grams > 0 && { grams }) };
+  return { quantity: toQuantity(amount) ?? 1, rest, ...(unit && { unit }) };
 }
 
 // The 1e-9 absorbs float noise: 0.7 × 0.5 × 450 is 157.4999… and must still round to 158.

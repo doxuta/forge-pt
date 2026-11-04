@@ -1,3 +1,4 @@
+import { PROTEIN_OK } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { foodTodayQueryOptions } from "../data/food.ts";
@@ -30,6 +31,11 @@ function leftLine(kind: Kind, done: number, target: number, hidden: boolean): st
   if (kind === "ceiling")
     return left > 0 ? t("Còn tối đa {n} g", { n }) : t("Đã tới mức tối đa hôm nay");
   if (left <= 0) return t("Đủ chỉ tiêu hôm nay");
+  // From 90 %, as Việc hôm nay ticks it and Tiến độ counts it: enough, with the rest as a figure.
+  if (done >= target * PROTEIN_OK)
+    return kind === "kcal"
+      ? t("Đã đủ, còn {n} kcal tới chỉ tiêu", { n })
+      : t("Đã đủ, còn {n} g đạm tới chỉ tiêu", { n });
   return kind === "kcal" ? t("Còn {n} kcal", { n }) : t("Còn {n} g đạm", { n });
 }
 

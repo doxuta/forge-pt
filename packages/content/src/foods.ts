@@ -81,22 +81,11 @@ const INDEX = foods.map((food) => ({
 export const servingsIn = (food: Food, grams: number): number =>
   toQuantity(grams / food.grams) ?? FOOD_QTY.min;
 
-/**
- * Searches the store as the user types: "pho bo" finds "Phở bò", "2 trung" finds an egg with
- * quantity 2, "200 g ức gà" the chicken with quantity 1,5 (a 150 g serving). A leading amount and
- * the unit after it, or a weight, are read off first; every other word must start a word of the
- * name or of one alias. Ranks: exact name > name starts with the query > every word in the name >
- * alias; ties keep store order (most eaten first). `quantity` is the best match's; with `grams`,
- * another dish's is servingsIn(it, grams).
- */
-export function searchFoods(
-  q: string,
-  limit = 8,
-): { quantity: number; foods: Food[]; grams?: number } {
-  const { quantity, rest, grams } = splitQuantity(q);
+/** Store dishes whose labels hold every term, best first (see searchFoods). */
+function matches(rest: string): Food[] {
   // Other numbers ("ức gà 2", "7g" for 7 giờ) are not part of a dish name.
   const terms = words(rest).filter((t) => !/^\d/.test(t));
-  if (terms.length === 0) return { quantity, foods: [] };
+  if (terms.length === 0) return [];
   const query = terms.join(" ");
   const hits: Array<{ food: Food; rank: number }> = [];
   for (const { food, labels } of INDEX) {
@@ -110,16 +99,40 @@ export function searchFoods(
   }
   // Array.prototype.sort is stable, so equal ranks keep store order.
   hits.sort((a, b) => a.rank - b.rank);
-  const found = hits.slice(0, limit).map((h) => h.food);
+  return hits.map((h) => h.food);
+}
+
+/**
+ * Searches the store as the user types: "pho bo" finds "Phở bò", "2 trung" finds an egg with
+ * quantity 2, "200 g ức gà" the chicken with quantity 1,5 (a 150 g serving). A leading amount and
+ * the unit after it, or a weight, are read off first; every other word must start a word of the
+ * name or of one alias. A unit word that also names the dish is kept when that still matches: "1
+ * quả bơ" is the fruit, "2 gỏi cuốn" the rolls. Ranks: exact name > name starts with the query >
+ * every word in the name > alias; ties keep store order (most eaten first). `quantity` is the best
+ * match's; with `grams`, another dish's is servingsIn(it, grams).
+ */
+export function searchFoods(
+  q: string,
+  limit = 8,
+): { quantity: number; foods: Food[]; grams?: number } {
+  const { quantity, rest, grams, unit } = splitQuantity(q);
+  const kept = unit ? matches(`${unit} ${rest}`) : [];
+  const found = (kept.length > 0 ? kept : matches(rest)).slice(0, limit);
   const top = found[0];
   return grams && top
     ? { quantity: servingsIn(top, grams), foods: found, grams }
     : { quantity, foods: found };
 }
 
-// Words around a meal that name no dish: when ("trưa nay", "lúc 12h30"), who, "ăn"/"uống".
+// Words around a meal that name no dish: when ("trưa nay", "lúc 12h30", "8g sáng"), who,
+// "ăn"/"uống".
 const FILLER =
-  /\b(?:sang|trua|chieu|toi|dem|nay|qua|hom|bua|minh|em|anh|vua|roi|da|co|an|uong|luc \d{1,2}(?:h|g|:)?\d{0,2}|\d{1,2}h\d{0,2}|gio)\b/g;
+  /\b(?:sang|trua|chieu|toi|dem|nay|hom|bua|minh|em|anh|vua|roi|co|an|uong|luc \d{1,2}(?:h|g|:)?\d{0,2}|\d{1,2}h\d{0,2}|(?:[01]?\d|2[0-4])g)\b/g;
+// Filler that, once tones are gone, is also a dish word: giờ/giò, đã/đa, qua/quả. Dropped only when
+// the part matches nothing with it ("bánh giò", "bánh đa cua", but "hôm qua ăn phở").
+const TONELESS = /\b(?:gio|da|qua)\b/g;
+
+const stripped = (s: string, re: RegExp) => s.replace(re, " ").replace(/\s+/g, " ").trim();
 
 // "," splits parts but not a decimal comma ("1,5 chén cơm"). The separator is captured so a part
 // brought in by "thêm" can prefer an add-on dish.
@@ -135,8 +148,10 @@ export function guessFoods(text: string): FoodPick[] {
   const picks: FoodPick[] = [];
   const pieces = normalizeVi(text).split(PARTS);
   for (let i = 0; i < pieces.length; i += 2) {
-    const part = (pieces[i] ?? "").replace(FILLER, " ").replace(/\s+/g, " ").trim();
-    const { quantity, foods: hits, grams } = searchFoods(part);
+    const part = stripped(pieces[i] ?? "", FILLER);
+    let found = searchFoods(part);
+    if (found.foods.length === 0) found = searchFoods(stripped(part, TONELESS));
+    const { quantity, foods: hits, grams } = found;
     const food = (pieces[i - 1] === " them " && hits.find((f) => f.category === "them")) || hits[0];
     if (food)
       picks.push({

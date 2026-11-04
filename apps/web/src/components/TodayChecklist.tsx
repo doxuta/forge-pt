@@ -1,4 +1,4 @@
-import { localDate, SHORT_SLEEP_MINUTES, SLEEP_OK_MINUTES } from "@forge/engine";
+import { localDate, PROTEIN_OK, SHORT_SLEEP_MINUTES, SLEEP_OK_MINUTES } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { foodTodayQueryOptions } from "../data/food.ts";
 import { savedStats, statsQueryOptions } from "../data/stats.ts";
@@ -34,8 +34,8 @@ const GLYPH: Record<Kind, [Icon: typeof ScaleIcon, colour: string]> = {
   kcal: [FlameIcon, "text-nutrition"],
 };
 
-/** Protein counts as reached from this share of the target, as Tiến độ's "đủ". */
-const ENOUGH = 0.9;
+/** Protein and kcal count as reached from this share of the target, as Tiến độ's and the rings' "đủ". */
+const ENOUGH = PROTEIN_OK;
 
 /** What the day's ticks below add up to, read from the same values. */
 export type DayState = {

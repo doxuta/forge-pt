@@ -193,7 +193,7 @@ function Progress() {
               {t("Cách Forge chấm tuần qua")}
             </LinkRow>
           </Section>
-          {/* What was eaten is not a body number, so "Ẩn số" leaves it shown. */}
+          {/* "Ẩn số" covers every food-log number (spec 10-29 A.6): the calendar hides them too. */}
           <Section id="tien-do-an-uong" title={t("Ăn uống từng ngày")}>
             <div className={CARD}>
               <FoodCalendar fallback={data.foodDays.filter((d) => d.day !== unfinished)} />
@@ -964,19 +964,21 @@ function Cell({
   unit,
   mark,
   tone,
+  hidden,
 }: {
   value: number;
   target: number;
   unit: string;
   mark: Mark | null;
+  hidden: boolean;
   /** The figure's colour: its metric's AA shade. */
   tone: "text-nutrition-text" | "text-protein-text";
 }) {
   return (
     <span className="flex flex-col items-end">
       <span className="t-sub text-text tabular-nums">
-        <span className={`font-semibold ${tone}`}>{numberVi(value)}</span>
-        <span className="text-text-2">{` / ${numberVi(target)} ${unit}`}</span>
+        <span className={`font-semibold ${tone}`}>{shown(numberVi(value), hidden)}</span>
+        <span className="text-text-2">{` / ${shown(numberVi(target), hidden)} ${unit}`}</span>
       </span>
       {mark && (
         <span className="flex items-center gap-1.5 t-foot text-text-2">
@@ -1006,17 +1008,21 @@ const shiftMonth = (month: string, by: number) => {
 
 /**
  * A day's two small rings against that day's targets: calories outside, protein inside, full at
- * the target and never past it; empty tracks on a day with nothing logged.
+ * the target and never past it; empty tracks on a day with nothing logged, and under Ẩn số.
  */
-function DayRings({ d }: { d: FoodDay }) {
+function DayRings({ d, hidden }: { d: FoodDay; hidden: boolean }) {
   const S = 30;
   const W = 3.5;
   const c = S / 2;
   const arcs = [
-    { r: c - W / 2, share: d.kcal === null ? 0 : d.kcal / d.targetKcal, tone: "text-nutrition" },
+    {
+      r: c - W / 2,
+      share: d.kcal === null || hidden ? 0 : d.kcal / d.targetKcal,
+      tone: "text-nutrition",
+    },
     {
       r: c - W / 2 - W - 1,
-      share: d.proteinG === null ? 0 : d.proteinG / d.targetProteinG,
+      share: d.proteinG === null || hidden ? 0 : d.proteinG / d.targetProteinG,
       tone: "text-protein",
     },
   ];
@@ -1056,15 +1062,15 @@ function DayRings({ d }: { d: FoodDay }) {
 }
 
 /** A day in words for the calendar's button: what was eaten against the targets, and the marks. */
-function dayWords(d: FoodDay, today: string): string {
+function dayWords(d: FoodDay, today: string, hidden: boolean): string {
   const day = dayLabel(d.day, today);
   if (d.kcal === null || d.proteinG === null) return t("{day}: chưa ghi", { day });
   const vars = {
     day,
-    kcal: numberVi(d.kcal),
-    kcalTarget: numberVi(d.targetKcal),
-    protein: numberVi(Math.round(d.proteinG)),
-    proteinTarget: numberVi(d.targetProteinG),
+    kcal: shown(numberVi(d.kcal), hidden),
+    kcalTarget: shown(numberVi(d.targetKcal), hidden),
+    protein: shown(numberVi(Math.round(d.proteinG)), hidden),
+    proteinTarget: shown(numberVi(d.targetProteinG), hidden),
   };
   // Today is not over, so it is never judged.
   if (d.day === today)
@@ -1086,6 +1092,7 @@ function dayWords(d: FoodDay, today: string): string {
  * A month shows the part of Tiến độ's own last 14 days in it until its own days arrive (or offline).
  */
 export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
+  const [hidden] = useHiddenNumbers();
   const today = localDate(new Date());
   const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
@@ -1156,7 +1163,7 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
               key={day}
               type="button"
               aria-pressed={on}
-              aria-label={dayWords(d, today)}
+              aria-label={dayWords(d, today, hidden)}
               className={`press-dim flex min-h-14 flex-col items-center gap-0.5 rounded-xl py-1 ${on ? "bg-fill-3" : ""}`}
               onClick={() => setPicked(day)}
             >
@@ -1169,7 +1176,7 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
               >
                 {number}
               </span>
-              <DayRings d={d} />
+              <DayRings d={d} hidden={hidden} />
             </button>
           ) : (
             // A day with no target (before Forge, or still to come).
@@ -1197,6 +1204,7 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
                 target={shownDay.targetKcal}
                 unit="kcal"
                 tone="text-nutrition-text"
+                hidden={hidden}
                 mark={shownDay.day === today ? null : kcalMark(shownDay.kcal, shownDay.targetKcal)}
               />
               <Cell
@@ -1204,6 +1212,7 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
                 target={shownDay.targetProteinG}
                 unit={t("g đạm")}
                 tone="text-protein-text"
+                hidden={hidden}
                 mark={
                   shownDay.day === today
                     ? null
@@ -1223,8 +1232,8 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
               "Trung bình {n} ngày đã ghi (trừ hôm nay): {kcal} kcal và {protein} g đạm mỗi ngày.",
               {
                 n: logged.length,
-                kcal: numberVi(avg((d) => d.kcal ?? 0)),
-                protein: numberVi(avg((d) => d.proteinG ?? 0)),
+                kcal: shown(numberVi(avg((d) => d.kcal ?? 0)), hidden),
+                protein: shown(numberVi(avg((d) => d.proteinG ?? 0)), hidden),
               },
             )}
           </p>
@@ -1283,6 +1292,8 @@ function CheckRow({
  * the ones off target named as the likely reasons. Too few logs say so instead of guessing.
  */
 export function WeekCheckBody({ check }: { check: WeekCheck }) {
+  // Ẩn số hides what was eaten here as on Hôm nay; sleep, steps and sessions are no food numbers.
+  const [hidden] = useHiddenNumbers();
   const { kcal, protein, sessions, sleep, steps } = check;
   const stepsDrop =
     steps.avg !== null && steps.prevAvg !== null && steps.prevAvg - steps.avg >= STEPS_DROP;
@@ -1321,8 +1332,8 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
                   min: INTAKE_MIN_DAYS,
                 })
               : t("Trung bình {avg} / {target} kcal mỗi ngày ({n}/7 ngày có ghi): {mark}.", {
-                  avg: numberVi(kcal.avg),
-                  target: numberVi(kcal.target),
+                  avg: shown(numberVi(kcal.avg), hidden),
+                  target: shown(numberVi(kcal.target), hidden),
                   n: check.foodDaysLogged,
                   mark: word(kcal.mark),
                 })
@@ -1336,8 +1347,8 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
             protein.avg === null || protein.target === null
               ? t("Chưa đủ ngày ghi món để biết.")
               : t("Trung bình {avg} / {target} g mỗi ngày: {mark}.", {
-                  avg: numberVi(protein.avg),
-                  target: numberVi(protein.target),
+                  avg: shown(numberVi(protein.avg), hidden),
+                  target: shown(numberVi(protein.target), hidden),
                   mark: word(protein.mark === "ok" ? "ok" : "low"),
                 })
           }

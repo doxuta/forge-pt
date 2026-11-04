@@ -293,6 +293,28 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
       .onConflictDoNothing();
     rows = await readRows(db, userId);
   }
+  // The check-in read last week's food logs as they were then. A day logged late, or a wrong line
+  // deleted, can since have turned the logs' "more" (the stand-in for an unanswered question) on or
+  // off: read the week again in place, as a typed answer does, so the target and the card always
+  // rest on the same logs. Without "more" an unanswered week is only held by it (intake_off), so
+  // the row's status says which it used. A typed answer, an undo or a screening pause stay as they
+  // are.
+  const tail = rows.at(-1);
+  const lastWeek = addDays(s.m, -7);
+  if (
+    tail?.kind === "weekly" &&
+    tail.weekStart === s.m &&
+    tail.undoneAt === null &&
+    tail.status !== "paused_screening" &&
+    s.answered[lastWeek] === undefined &&
+    (tail.status === "intake_off") !== (s.intake[lastWeek] === "more")
+  ) {
+    await db
+      .update(energyTargets)
+      .set(columns(weekly({ ...s, rows: rows.slice(0, -1) })))
+      .where(and(eq(energyTargets.id, tail.id), isNull(energyTargets.undoneAt)));
+    rows = await readRows(db, userId);
+  }
 
   const records = rows.map(toRecord);
   const view = targetsView({ records, ctx: s.ctxNow, today: s.today });

@@ -2,6 +2,8 @@ import { foodById } from "@forge/content/foods";
 import { type DbOrTx, foodLogItems, programs, sessions, setLogs, sportSessions } from "@forge/db";
 import {
   editableOn,
+  foodDayOk,
+  localDate,
   nutrientsFor,
   type SyncOp,
   type SyncResult,
@@ -22,8 +24,8 @@ type Outcome = "applied" | "duplicate" | Rejection;
 // Each op is parsed on its own so one broken op never turns the whole batch into a 422.
 const syncBody = z.object({ ops: z.array(z.unknown()).min(1).max(100) });
 
-// A food line may wait in the outbox for a week (phone offline, Mac asleep) and may run a few
-// minutes ahead of the server clock.
+// A session change may wait in the outbox for a week (phone offline, Mac asleep) and may run a few
+// minutes ahead of the server clock. Food lines and sports use clientTime below.
 const FOOD_MAX_AGE_MS = 7 * 86_400_000;
 const FOOD_MAX_AHEAD_MS = 5 * 60_000;
 
@@ -31,6 +33,22 @@ const FOOD_MAX_AHEAD_MS = 5 * 60_000;
 const plausible = (at: Date, now: Date) =>
   at.getTime() >= now.getTime() - FOOD_MAX_AGE_MS &&
   at.getTime() <= now.getTime() + FOOD_MAX_AHEAD_MS;
+
+// A phone whose clock was set by hand can run minutes ahead. Its "now" is still now: up to an hour
+// ahead, a meal or a sport is taken at the server's now (and so on the server's day), never refused
+// after the screen said "Đã thêm". Further ahead it is a time that has not come.
+const CLAMP_AHEAD_MS = 60 * 60_000;
+
+/**
+ * When a food line or a sport counts: `at`, or the server's now for a time up to an hour ahead;
+ * null for a time further ahead or on a day older than FOOD_DAYS_BACK (the outbox keeps a week,
+ * and Bữa ăn can still open that day to fix it).
+ */
+function clientTime(at: Date, now: Date): Date | null {
+  if (at.getTime() > now.getTime() + CLAMP_AHEAD_MS) return null;
+  const t = at > now ? now : at;
+  return foodDayOk(localDate(t), localDate(now)) ? t : null;
+}
 
 /** True for Postgres data errors (SQLSTATE class 22/23), looking through drizzle's `cause`. */
 function isDataError(err: unknown): boolean {
@@ -224,24 +242,23 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
       return updated.length ? "applied" : "duplicate";
     }
     case "sport.log": {
-      const { op: _, startedAt, ...sport } = op;
+      const { op: _, startedAt: sent, ...sport } = op;
       // A sport adds kcal to its day's target: never a day ahead, nor older than an outbox keeps it.
-      if (!plausible(new Date(startedAt), now)) return "invalid";
+      const startedAt = clientTime(new Date(sent), now);
+      if (!startedAt) return "invalid";
       const inserted = await tx
         .insert(sportSessions)
-        .values({ ...sport, userId, startedAt: new Date(startedAt) })
+        .values({ ...sport, userId, startedAt })
         .onConflictDoNothing({ target: sportSessions.id })
         .returning({ id: sportSessions.id });
       return inserted.length ? "applied" : "duplicate";
     }
     case "food.log": {
-      // The schema already tied `day` to loggedAt; the server clock only bounds how old a
-      // queued line may be.
-      const loggedAt = new Date(op.loggedAt);
-      const t = loggedAt.getTime();
-      if (t < now.getTime() - FOOD_MAX_AGE_MS || t > now.getTime() + FOOD_MAX_AHEAD_MS) {
-        return "invalid";
-      }
+      // The schema already tied `day` to loggedAt; the server clock bounds how old a queued line
+      // may be, and a fast phone's "now" becomes the server's, day included.
+      const loggedAt = clientTime(new Date(op.loggedAt), now);
+      if (!loggedAt) return "invalid";
+      const day = localDate(loggedAt); // op.day, unless clamped across midnight
       let line: Pick<
         typeof foodLogItems.$inferInsert,
         "foodId" | "name" | "size" | "kcal" | "proteinG" | "fatG" | "carbG" | "estimate"
@@ -275,25 +292,31 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
           .from(foodLogItems)
           .where(eq(foodLogItems.id, op.replaces));
         if (old && old.userId !== userId) return "forbidden";
+        // An edit takes the old line's place only while that line is live. Another edit of it (a
+        // second device, a stale outbox) or a delete got there first: this one is dropped, so the
+        // meal never counts twice. The guarded update is the gate: a concurrent flush waits on the
+        // row and then finds it gone. The transaction keeps the old line if the insert fails. An
+        // old line never synced (queued, then edited) is just absent.
+        if (old) {
+          const gone = await tx
+            .update(foodLogItems)
+            .set({ deletedAt: now })
+            .where(
+              and(
+                eq(foodLogItems.id, op.replaces),
+                eq(foodLogItems.userId, userId),
+                isNull(foodLogItems.deletedAt),
+              ),
+            )
+            .returning({ id: foodLogItems.id });
+          if (gone.length === 0) return "duplicate";
+        }
       }
       const inserted = await tx
         .insert(foodLogItems)
-        .values({ id: op.id, userId, day: op.day, loggedAt, quantity: op.quantity, ...line })
+        .values({ id: op.id, userId, day, loggedAt, quantity: op.quantity, ...line })
         .onConflictDoNothing({ target: foodLogItems.id })
         .returning({ id: foodLogItems.id });
-      // An edit: the old line goes in the same transaction, only now that the new one is in. A
-      // replay finds it already gone. An old line never synced (queued then edited) is just absent.
-      if (op.replaces)
-        await tx
-          .update(foodLogItems)
-          .set({ deletedAt: now })
-          .where(
-            and(
-              eq(foodLogItems.id, op.replaces),
-              eq(foodLogItems.userId, userId),
-              isNull(foodLogItems.deletedAt),
-            ),
-          );
       return inserted.length ? "applied" : "duplicate";
     }
     case "food.delete": {

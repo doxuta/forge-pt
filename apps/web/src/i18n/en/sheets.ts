@@ -15,13 +15,15 @@ export default {
   "Tự nhập món": "Add your own dish",
   "Không ghi được món. Thử lại.": "Couldn't log the food. Try again.",
   "Thêm {n} món · {kcal} kcal": "Add {n} dish · {kcal} kcal|Add {n} dishes · {kcal} kcal",
-  "AI chưa hiểu câu này. Đây là các món tìm theo chữ bạn gõ, xem lại trước khi thêm.":
+  "AI chưa đọc được câu này. Đây là các món tìm theo chữ bạn gõ, xem lại trước khi thêm.":
     "AI couldn't read this. These dishes match the words you typed; check them before adding.",
   "Không gửi được cho AI. Đây là các món tìm theo chữ bạn gõ, xem lại trước khi thêm.":
     "Couldn't reach the AI. These dishes match the words you typed; check them before adding.",
   "Không thấy món nào khớp. Thử tên khác, hoặc bấm Tự nhập món.":
     "No matching dishes. Try another name, or tap Add your own dish.",
   "Số calo của món là ước tính.": "Dish calories are estimates.",
+  "Mỗi dòng tối đa {n} phần. Ăn nhiều hơn thì thêm dòng này, rồi ghi phần còn lại thêm một lần nữa.":
+    "A line holds at most {n} servings. If you ate more, add this line, then log the rest as another one.",
   "Món lạ do AI ước tính, có thể lệch nhiều. Sửa số nếu bạn biết rõ hơn.":
     "Unfamiliar dishes are estimated by AI and can be well off. Change the numbers if you know better.",
   "Tìm hiểu thêm về số calo của món": "Learn more about food calories",
@@ -78,6 +80,8 @@ export default {
   "Xem lại số: calo là số nguyên, đạm tính bằng gam, tổng không quá {kcal} kcal và {grams} g.":
     "Check the numbers: calories as a whole number, protein in grams, at most {kcal} kcal and {grams} g in total.",
   "Giờ ăn": "Eaten at",
+  "Đạm {protein} g đã là {kcal} kcal. Kiểm tra lại calo rồi bấm lần nữa.":
+    "{protein} g of protein is already {kcal} kcal. Check the calories, then tap again.",
   "Giờ này chưa tới. Chọn giờ bạn đã ăn.": "That time hasn't come yet. Pick when you ate.",
   "Bữa hôm nay": "Today's meals",
   "Chưa ghi món nào hôm nay.": "Nothing logged today.",
