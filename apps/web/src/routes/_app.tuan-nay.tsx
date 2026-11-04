@@ -74,9 +74,12 @@ export const Route = createFileRoute("/_app/tuan-nay")({ component: Week });
 const WEEKDAY_VI = ["thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật"];
 const VOLUME_WHY: Reason[] = [{ ruleId: "volume.band" }];
 // Whole sentences with the lift's name as a placeholder, so each reads right in either language.
+// reduce and swap stay conditional: a session of the lift in another slot before its main one is
+// new evidence and can lift the stall, so neither names the next session as the one that changes.
 const STALL_VI: Record<StallAction, string> = {
-  reduce: "{name}: đang chững, buổi tới giảm 10% tạ rồi tăng lại từ từ.",
-  swap: "{name}: vẫn chững sau khi giảm tạ, buổi tới đổi sang bài tương tự.",
+  reduce:
+    "{name}: đang chững. Nếu đến buổi chính của bài này vẫn vậy, Forge giảm 10% tạ rồi tăng lại từ từ.",
+  swap: "{name}: vẫn chững sau khi giảm tạ. Nếu đến buổi chính của bài này vẫn vậy, Forge đổi sang bài tương tự.",
   keep: "{name}: đi ngang khi đang giảm cân, Forge giữ nguyên mức tạ.",
 };
 const NEED_NETWORK = "Cần có mạng để xem kế hoạch tuần.";

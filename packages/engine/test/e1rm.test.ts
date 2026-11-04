@@ -124,6 +124,20 @@ describe("e1rm", () => {
       ["2027-02-09", [10, 9, 7]],
     ]);
     expect(detectStall(gainer, 1)).toBe(false);
+    // recomp lat-pulldown at 60 kg, main sessions alone: 9,8,7 @2,1,1 reads no lower than 8,7,7 @2,
+    // and the four read as a rise. (The first three alone fit 0.85 %, under the spec's 1 %.)
+    const lat = (
+      [
+        ["2026-11-13", [7, 8, 6], [2, 2, 2]],
+        ["2026-11-20", [8, 7, 6], [2, 2, 2]],
+        ["2026-11-27", [8, 7, 7], [2, 2, 2]],
+        ["2026-12-04", [9, 8, 7], [2, 1, 1]],
+      ] as const
+    ).map(([date, reps, rirs]) => ({
+      date: `${date}T11:00:00Z`,
+      e1rm: sessionE1rm(reps.map((r, i) => s(r, rirs[i] as number, { loadKg: 60 }))) as number,
+    }));
+    expect(detectStall(lat, 1)).toBe(false);
     // The same reps every session is still a stall.
     const flat = at(82.5, 2, [
       ["2026-12-21", [8, 8, 7]],

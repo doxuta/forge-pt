@@ -769,7 +769,7 @@ it("says an answer given after Hoàn tác is only stored (RB-3)", async () => {
   expect(bodiesOf(fetchMock, "PUT", "/api/intake")).toEqual([{ answer: "more" }]);
 });
 
-it("lists stalled main lifts with what the next session does", async () => {
+it("lists stalled main lifts with what Forge does if they stay stalled", async () => {
   openWeek({
     "/api/week": [
       200,
@@ -796,7 +796,9 @@ it("lists stalled main lifts with what the next session does", async () => {
   });
   const section = await screen.findByRole("region", { name: "Bài chính đang chững" });
   expect(
-    within(section).getByText(`${BENCH_VI}: đang chững, buổi tới giảm 10% tạ rồi tăng lại từ từ.`),
+    within(section).getByText(
+      `${BENCH_VI}: đang chững. Nếu đến buổi chính của bài này vẫn vậy, Forge giảm 10% tạ rồi tăng lại từ từ.`,
+    ),
   ).toBeInTheDocument();
   expect(
     within(section).getByText("Squat: đi ngang khi đang giảm cân, Forge giữ nguyên mức tạ."),
@@ -1058,7 +1060,7 @@ it("speaks English on the week screen when English is on", async () => {
     // The exercise's English name is catalog data (another area): only its start is pinned.
     expect(
       within(stalls).getByText(
-        /^Barbell Bench Press[^:]*: stalled; next session drops the weight 10%, then builds back up\.$/,
+        /^Barbell Bench Press[^:]*: stalled\. If it still is by its main session, Forge drops the weight 10%, then builds back up\.$/,
       ),
     ).toBeInTheDocument();
     const volume = screen.getByRole("region", { name: "Sets per muscle" });

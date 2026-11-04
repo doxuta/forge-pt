@@ -30,10 +30,10 @@ export default {
 
   // Stalled lifts
   "Bài chính đang chững": "Stalled main lifts",
-  "{name}: đang chững, buổi tới giảm 10% tạ rồi tăng lại từ từ.":
-    "{name}: stalled; next session drops the weight 10%, then builds back up.",
-  "{name}: vẫn chững sau khi giảm tạ, buổi tới đổi sang bài tương tự.":
-    "{name}: still stalled after the drop; next session swaps in a similar lift.",
+  "{name}: đang chững. Nếu đến buổi chính của bài này vẫn vậy, Forge giảm 10% tạ rồi tăng lại từ từ.":
+    "{name}: stalled. If it still is by its main session, Forge drops the weight 10%, then builds back up.",
+  "{name}: vẫn chững sau khi giảm tạ. Nếu đến buổi chính của bài này vẫn vậy, Forge đổi sang bài tương tự.":
+    "{name}: still stalled after the drop. If it still is by its main session, Forge swaps in a similar lift.",
   "{name}: đi ngang khi đang giảm cân, Forge giữ nguyên mức tạ.":
     "{name}: holding steady on a cut, so Forge keeps the weight.",
   "Tìm hiểu thêm về bài đang chững": "Learn more about stalls",
