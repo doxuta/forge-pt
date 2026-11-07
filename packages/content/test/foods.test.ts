@@ -11,7 +11,8 @@ import {
 
 const TARGETS = {
   "bun-pho-mi": 60,
-  com: 40,
+  // 22 of the 42 rice-table dishes moved to mon-man, hai-san, rau-dua and canh (spec §5.7).
+  com: 20,
   "banh-xoi-chao": 25,
   "do-uong": 25,
   "che-an-vat": 20,
@@ -145,10 +146,11 @@ describe("searchFoods", () => {
     ]);
     expect(searchFoods("nem").foods.map((f) => f.id)).toEqual([
       "nem-lui", // the name starts with it
-      "bun-mam-nem", // a word of the name ("nêm" without its accent)
-      "bun-nem-nuong",
-      "bun-cha-gio", // alias "bún nem"
-      "cha-gio", // alias "nem rán"
+      "bun-nem-nuong", // a word of the name
+      "cha-gio", // alias "nem rán", priority A
+      "goi-cuon", // alias "nem cuốn", priority A
+      "bun-cha-gio", // alias "bún nem", priority B
+      "bun-mam-nem", // "nêm" is not "nem" as typed: last (spec §5.1 rule 1)
     ]);
     // only an alias says "mỳ"
     expect(top("mỳ quảng ếch")?.id).toBe("mi-quang-ech");
@@ -337,9 +339,10 @@ describe("dish words read as counts", () => {
     ]);
     expect(searchFoods("bia 333 lon")).toMatchObject({ quantity: 1 });
     expect(searchFoods("bia 333 lon").foods[0]?.id).toBe("bia-lon");
+    // The search box may show loose matches for them (spec §5.1), but never as 5 or 10 of one.
     for (const text of ["nấm cuộn thịt", "nấm xiên nướng", "nấm hộp", "muối chai"]) {
       expect(guessFoods(text), text).toEqual([]);
-      expect(searchFoods(text).foods, text).toEqual([]);
+      expect(searchFoods(text).quantity, text).toBe(1);
     }
   });
 });
