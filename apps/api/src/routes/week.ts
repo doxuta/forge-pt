@@ -1,6 +1,8 @@
 import { exerciseById } from "@forge/content";
 import {
+  blockIds,
   localDate,
+  plyoContacts,
   projectSlots,
   projectWeek,
   type Reason,
@@ -22,6 +24,12 @@ import { loadEngineInputs } from "../training/assemble.ts";
 /** `firstExerciseId` of a session's plan, or nothing for an empty one. */
 const first = (exercises: ReadonlyArray<{ exerciseId: string }>) =>
   exercises[0] ? { firstExerciseId: exercises[0].exerciseId } : {};
+
+/** A session's plyo and core lifts for its rows on Tuần (spec §4.1), each field only when any. */
+function blocks(ids: readonly string[]) {
+  const { plyo, core } = blockIds(ids, exerciseById);
+  return { ...(plyo.length > 0 && { plyoIds: plyo }), ...(core.length > 0 && { coreIds: core }) };
+}
 
 export function weekRoutes(deps: AppDeps) {
   const { db, now } = deps;
@@ -63,6 +71,8 @@ export function weekRoutes(deps: AppDeps) {
               day: localDate(s.startedAt),
               minutes: s.finishedAt ? sessionMinutes(s, s.finishedAt) : s.plan.estimatedMinutes,
               ...first(s.plan.exercises),
+              // What was done, swaps included: the stored plan keeps the lift a swap replaced.
+              ...blocks(s.logs.map((l) => l.exerciseId)),
             }),
           ),
           ...plans.map(
@@ -73,6 +83,7 @@ export function weekRoutes(deps: AppDeps) {
               day: null,
               minutes: p.estimatedMinutes,
               ...first(p.exercises),
+              ...blocks(p.exercises.map((e) => e.exerciseId)),
             }),
           ),
         ],
@@ -83,6 +94,11 @@ export function weekRoutes(deps: AppDeps) {
           level: input.level,
           focus: focus.muscles,
         }),
+        plyoContacts: plyoContacts(
+          thisWeek.flatMap((s) => s.logs),
+          plans,
+          exerciseById,
+        ),
         deload: input.deloadReason ? { ruleId: input.deloadReason } : null,
         stalls: [...input.stallActions].flatMap(([itemKey, action]): WeekStall[] => {
           // The lift the action is about (the builder's own map leaves out a cut's "keep").

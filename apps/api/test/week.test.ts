@@ -229,6 +229,83 @@ describe("GET /api/week", () => {
     ]);
   });
 
+  it("names each session's plyo and core lifts and counts the planned jumps (spec §4.1)", async () => {
+    const { week } = await ready();
+    const w = await week();
+    const lower = w.sessions.find((s) => s.slotKey === "lower_a");
+    const upper = w.sessions.find((s) => s.slotKey === "upper_a");
+    expect(lower?.plyoIds?.every((id) => exerciseById(id)?.pattern === "plyometric")).toBe(true);
+    expect(lower?.plyoIds?.length).toBeGreaterThan(0);
+    expect(lower?.coreIds?.every((id) => exerciseById(id)?.pattern === "core")).toBe(true);
+    expect(upper?.plyoIds).toBeUndefined(); // jumps are a lower-body block in E1
+    const [low, high] = w.plyoContacts ?? [0, 0];
+    expect(low).toBeGreaterThan(0);
+    expect(high).toBeGreaterThan(low);
+  });
+
+  it("names the lift a done session did after a swap, and counts its jumps as logged", async () => {
+    const { db, u, programId, week } = await ready();
+    // Monday 08:00 Vietnam time, plus d days (all before Wednesday noon).
+    const at = (d: number) => new Date(Date.parse("2026-10-26T01:00:00Z") + d * 86_400_000);
+    for (const [d, slotKey] of [
+      [0, "upper_a"],
+      [1, "lower_a"],
+      [1.5, "upper_b"],
+      [2, "lower_b"],
+    ] as const)
+      await seed(db, u.userId, programId, {
+        slotKey,
+        status: "done",
+        startedAt: at(d),
+        finishedAt: new Date(at(d).getTime() + 3_600_000),
+      });
+    // lower_a planned box-jump; broad-jump was done in its place (4 + 3 jumps).
+    await db
+      .update(sessions)
+      .set({
+        plan: {
+          ...plan("lower_a"),
+          exercises: [
+            {
+              itemKey: "lower_a:plyo:0",
+              exerciseId: "box-jump",
+              role: "plyo",
+              sets: [{ targetReps: [3, 5], targetRir: null, loadKg: null }],
+              restSec: 60,
+              substitutes: ["broad-jump"],
+              reasons: [],
+            },
+          ],
+        },
+      })
+      .where(eq(sessions.startedAt, at(1)));
+    const [lowerA] = await db
+      .select()
+      .from(sessions)
+      .where(eq(sessions.startedAt, at(1)));
+    await db.insert(setLogs).values(
+      [4, 3].map((reps, i) => ({
+        id: crypto.randomUUID(),
+        userId: u.userId,
+        sessionId: lowerA?.id ?? "",
+        exerciseId: "broad-jump",
+        setIndex: i,
+        loadKg: null,
+        reps,
+        rir: null,
+        pain: null,
+        isWarmup: false,
+        completedAt: new Date(at(1).getTime() + (i + 1) * 60_000),
+        swappedFrom: "box-jump",
+      })),
+    );
+    const w = await week();
+    expect(w.sessions[1]).toMatchObject({ slotKey: "lower_a", plyoIds: ["broad-jump"] });
+    // All 4 slots done, nothing planned: the count is exactly what was logged.
+    expect(w.sessions.filter((s) => s.status === "planned")).toEqual([]);
+    expect(w.plyoContacts).toEqual([7, 7]);
+  });
+
   it("guards the route", async () => {
     const { app, db, clock } = await setupApp(WEDNESDAY);
     expect((await app.request("/api/week")).status).toBe(401);
