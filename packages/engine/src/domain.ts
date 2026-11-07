@@ -200,9 +200,20 @@ export interface Exercise {
   longLengthBias: boolean;
   skill: 1 | 2 | 3;
   defaultRank: number;
+  /** A core lift's kind (spec §4.4); absent on a core lift = never scheduled, only a swap choice. */
+  coreType?: CoreType;
   cuesVi: string[];
   reviewed: boolean;
 }
+
+export type CoreType =
+  | "spinal_flexion"
+  | "hip_flexion"
+  | "anti_extension"
+  | "anti_rotation"
+  | "rotation"
+  | "anti_lateral_flexion"
+  | "loaded_carry";
 
 export interface SetLog {
   id: string;

@@ -1,4 +1,4 @@
-import type { Exercise, MovementPattern, Muscle } from "@forge/engine";
+import type { CoreType, Exercise, MovementPattern, Muscle } from "@forge/engine";
 import { z } from "zod";
 import { FULL_GYM } from "./equipment.ts";
 
@@ -34,6 +34,15 @@ const PATTERNS: Record<MovementPattern, true> = {
   core: true,
   plyometric: true,
 };
+const CORE_TYPES: Record<CoreType, true> = {
+  spinal_flexion: true,
+  hip_flexion: true,
+  anti_extension: true,
+  anti_rotation: true,
+  rotation: true,
+  anti_lateral_flexion: true,
+  loaded_carry: true,
+};
 
 const muscle = z.enum(Object.keys(MUSCLES) as [Muscle, ...Muscle[]]);
 const reps = z.number().int().positive();
@@ -61,9 +70,13 @@ export const exerciseSchema: z.ZodType<ContentExercise> = z
     longLengthBias: z.boolean(),
     skill: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     defaultRank: z.number().int().positive(),
+    coreType: z.enum(Object.keys(CORE_TYPES) as [CoreType, ...CoreType[]]).optional(),
     cuesVi: z.array(z.string().min(1)).min(2).max(5),
     reviewed: z.boolean(),
   })
   .refine((e) => e.pattern !== "plyometric" || e.loadType === "bodyweight", {
     message: "plyometrics carry no external load",
+  })
+  .refine((e) => e.coreType === undefined || e.pattern === "core", {
+    message: "only core lifts have a coreType",
   });

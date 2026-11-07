@@ -2300,6 +2300,7 @@ const CATALOG: Record<string, Entry> = {
     loadType: "external",
     skill: 1,
     defaultRank: 1,
+    coreType: "spinal_flexion",
     cuesVi: [
       "Quỳ dưới ròng rọc cao, dây thừng sát hai bên đầu",
       "Cuộn cột sống, kéo khuỷu về phía đùi",
@@ -2319,6 +2320,7 @@ const CATALOG: Record<string, Entry> = {
     loadType: "bodyweight",
     skill: 1,
     defaultRank: 2,
+    coreType: "hip_flexion",
     cuesVi: [
       "Treo người trên xà, không đung đưa",
       "Cuộn hông lên, kéo gối về phía ngực",
@@ -2339,6 +2341,7 @@ const CATALOG: Record<string, Entry> = {
     unilateral: true,
     skill: 1,
     defaultRank: 3,
+    coreType: "anti_rotation",
     cuesVi: [
       "Đứng nghiêng với máy cáp, tay cầm sát ngực",
       "Đẩy tay thẳng ra trước, không để thân bị xoay",
@@ -2358,6 +2361,7 @@ const CATALOG: Record<string, Entry> = {
     loadType: "bodyweight",
     skill: 1,
     defaultRank: 4,
+    coreType: "hip_flexion",
     cuesVi: ["Nằm ngửa, gối co 90 độ", "Cuộn hông khỏi sàn, kéo gối về ngực", "Hạ xuống chậm"],
   },
   "dead-bug": {
@@ -2373,6 +2377,7 @@ const CATALOG: Record<string, Entry> = {
     loadType: "bodyweight",
     skill: 1,
     defaultRank: 5,
+    coreType: "anti_extension",
     cuesVi: [
       "Nằm ngửa, lưng dưới ép sát sàn",
       "Duỗi tay và chân đối diện ra xa, không để lưng võng",
@@ -2392,6 +2397,7 @@ const CATALOG: Record<string, Entry> = {
     loadType: "bodyweight",
     skill: 1,
     defaultRank: 6,
+    coreType: "spinal_flexion",
     cuesVi: [
       "Nằm ngửa, gối co, tay đặt nhẹ sau đầu",
       "Cuộn vai khỏi sàn bằng bụng, không kéo cổ",
@@ -2411,6 +2417,7 @@ const CATALOG: Record<string, Entry> = {
     loadType: "bodyweight",
     skill: 2,
     defaultRank: 7,
+    coreType: "hip_flexion",
     cuesVi: [
       "Treo người trên xà, không đung đưa",
       "Cuộn hông lên, nâng chân thẳng lên cao",
@@ -2431,6 +2438,7 @@ const CATALOG: Record<string, Entry> = {
     unilateral: true,
     skill: 1,
     defaultRank: 8,
+    coreType: "rotation",
     cuesVi: [
       "Ròng rọc đặt cao, đứng nghiêng với máy",
       "Kéo tay cầm chéo xuống qua thân, xoay bằng thân và hông",
@@ -2588,6 +2596,7 @@ const exercises: ContentExercise[] = Object.entries(CATALOG).map(([id, e]) => {
     longLengthBias: e.longLengthBias ?? false,
     skill: e.skill,
     defaultRank: e.defaultRank,
+    ...(e.coreType ? { coreType: e.coreType } : {}),
     cuesVi: e.cuesVi,
     reviewed: false,
   };

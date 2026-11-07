@@ -2840,6 +2840,7 @@
     "longLengthBias": false,
     "skill": 1,
     "defaultRank": 1,
+    "coreType": "spinal_flexion",
     "cuesVi": [
       "Quỳ dưới ròng rọc cao, dây thừng sát hai bên đầu",
       "Cuộn cột sống, kéo khuỷu về phía đùi",
@@ -2864,6 +2865,7 @@
     "longLengthBias": false,
     "skill": 1,
     "defaultRank": 2,
+    "coreType": "hip_flexion",
     "cuesVi": [
       "Treo người trên xà, không đung đưa",
       "Cuộn hông lên, kéo gối về phía ngực",
@@ -2889,6 +2891,7 @@
     "longLengthBias": false,
     "skill": 1,
     "defaultRank": 3,
+    "coreType": "anti_rotation",
     "cuesVi": [
       "Đứng nghiêng với máy cáp, tay cầm sát ngực",
       "Đẩy tay thẳng ra trước, không để thân bị xoay",
@@ -2914,6 +2917,7 @@
     "longLengthBias": false,
     "skill": 1,
     "defaultRank": 4,
+    "coreType": "hip_flexion",
     "cuesVi": ["Nằm ngửa, gối co 90 độ", "Cuộn hông khỏi sàn, kéo gối về ngực", "Hạ xuống chậm"],
     "reviewed": false
   },
@@ -2935,6 +2939,7 @@
     "longLengthBias": false,
     "skill": 1,
     "defaultRank": 5,
+    "coreType": "anti_extension",
     "cuesVi": [
       "Nằm ngửa, lưng dưới ép sát sàn",
       "Duỗi tay và chân đối diện ra xa, không để lưng võng",
@@ -2960,6 +2965,7 @@
     "longLengthBias": false,
     "skill": 1,
     "defaultRank": 6,
+    "coreType": "spinal_flexion",
     "cuesVi": [
       "Nằm ngửa, gối co, tay đặt nhẹ sau đầu",
       "Cuộn vai khỏi sàn bằng bụng, không kéo cổ",
@@ -2985,6 +2991,7 @@
     "longLengthBias": false,
     "skill": 2,
     "defaultRank": 7,
+    "coreType": "hip_flexion",
     "cuesVi": [
       "Treo người trên xà, không đung đưa",
       "Cuộn hông lên, nâng chân thẳng lên cao",
@@ -3009,6 +3016,7 @@
     "longLengthBias": false,
     "skill": 1,
     "defaultRank": 8,
+    "coreType": "rotation",
     "cuesVi": [
       "Ròng rọc đặt cao, đứng nghiêng với máy",
       "Kéo tay cầm chéo xuống qua thân, xoay bằng thân và hông",
