@@ -34,6 +34,8 @@ export const parseBody = z.object({
 
 /** "Món quen": today and the 29 days before it, at most 8 chips. */
 const RECENT = { days: 30, max: 8 } as const;
+/** "Món của bạn": custom lines of today and the 364 days before it, at most 200 names. */
+const MINE = { days: 365, max: 200 } as const;
 
 const line = {
   id: foodLogItems.id,
@@ -122,6 +124,25 @@ export function foodRoutes(deps: AppDeps) {
         .flatMap((g) => (g.chip ? [g.chip] : []))
         .slice(0, RECENT.max);
       return c.json({ items } satisfies FoodRecent);
+    })
+    .get("/food/mine", requireUser(deps), requireNotBlocked(deps), async (c) => {
+      // Spec §5.6: the dishes he typed or took from the AI, searched on the device with the store.
+      // ponytail: derived from his log, so a name is gone once its last line is deleted; a table of
+      // its own if the owner ever misses one. No shared table of AI numbers: the first one would be
+      // everyone's for good with no way to fix it, and one person's logged lines already keep his.
+      const since = addDays(localDate(now()), -(MINE.days - 1));
+      const rows = await db
+        .select(line)
+        .from(foodLogItems)
+        .where(and(live(c.var.user.id), isNull(foodLogItems.foodId), gte(foodLogItems.day, since)))
+        .orderBy(desc(foodLogItems.loggedAt));
+      // One per name, its latest line; the key keeps the marks (Bánh bơ is not Bánh bò).
+      const latest = new Map<string, RecentFood>();
+      for (const { id: _id, loggedAt: _at, ...row } of rows) {
+        const key = row.name.normalize("NFC").toLowerCase();
+        if (!latest.has(key)) latest.set(key, row);
+      }
+      return c.json({ items: [...latest.values()].slice(0, MINE.max) } satisfies FoodRecent);
     })
     .post("/food/parse", requireUser(deps), requireNotBlocked(deps), async (c) => {
       const body = await readBody(c, parseBody);

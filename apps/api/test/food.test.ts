@@ -1,7 +1,7 @@
 import { foodById } from "@forge/content/foods";
 import { users } from "@forge/db";
 import { type FoodParse, type FoodRecent, type FoodToday, nutrientsFor } from "@forge/engine";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AiUnavailableError } from "../src/ai/gateway.ts";
 import { authed, setupApp } from "./utils.ts";
@@ -203,6 +203,72 @@ describe("GET /api/food/recent", () => {
   });
 });
 
+describe("GET /api/food/mine", () => {
+  it("lists his own dishes of the last 365 days, one per name with its marks, latest first", async () => {
+    const env = await setupApp(NOW);
+    const u = await member(env);
+    const other = await member(env, "Khác");
+    const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
+    // Logged on the day itself: the outbox takes a line a week back at most.
+    const back = async (n: number, op: ReturnType<typeof custom>) => {
+      env.clock.now = new Date(daysAgo(n));
+      await u.sync([op]);
+      env.clock.now = NOW;
+    };
+    await back(364, custom("Cơm mẹ nấu", 650, 30, daysAgo(364))); // the first day of the 365
+    await back(365, custom("Cháo cũ", 300, 10, daysAgo(365))); // a day too old
+    const gone = custom("Gỏi gà", 300, 25, daysAgo(1));
+    await u.sync([
+      custom("Bánh bò", 150, 2, daysAgo(3)),
+      custom("bánh bò", 160, 2, daysAgo(2)), // same name, later: this one
+      custom("Bánh bơ", 200, 3, daysAgo(5)), // only the marks differ: another dish
+      store("pho-bo", daysAgo(1)), // the store's: not his own dish
+      gone,
+    ]);
+    await u.sync([{ op: "food.delete", id: gone.id, at: NOW.toISOString() }]);
+    await other.sync([custom("Món của người khác", 400, 20, daysAgo(1))]);
+
+    const { items } = await u.json<FoodRecent>("/api/food/mine");
+    expect(items.map((i) => [i.name, i.kcal])).toEqual([
+      ["bánh bò", 160],
+      ["Bánh bơ", 200],
+      ["Cơm mẹ nấu", 650],
+    ]);
+    expect(items[0]).toEqual({
+      foodId: null,
+      name: "bánh bò",
+      size: null,
+      quantity: 1,
+      kcal: 160,
+      proteinG: 2,
+      fatG: null,
+      carbG: null,
+      estimate: false,
+    });
+  });
+
+  it("keeps at most 200 names", async () => {
+    const env = await setupApp(NOW);
+    const u = await member(env);
+    const at = new Date(NOW.getTime() - 3_600_000).toISOString();
+    const ops = Array.from({ length: 205 }, (_, i) => custom(`Món ${i}`, 100, 1, at));
+    for (let i = 0; i < ops.length; i += 50) await u.sync(ops.slice(i, i + 50));
+    expect((await u.json<FoodRecent>("/api/food/mine")).items).toHaveLength(200);
+  });
+
+  it("can read its rows through the (user, day) index", async () => {
+    const env = await setupApp(NOW);
+    const u = await member(env);
+    // PGlite plans a seq scan on a table this small whatever the indexes: turning seq scans off
+    // shows the index can serve the query, not that the planner picks it at scale.
+    await env.db.execute(sql`set enable_seqscan = off`);
+    const plan = await env.db.execute(
+      sql`explain select * from food_log_items where user_id = ${u.userId} and deleted_at is null and food_id is null and day >= '2025-11-03' order by logged_at desc`,
+    );
+    expect(JSON.stringify(plan)).toContain("food_log_items_user_id_day_idx");
+  });
+});
+
 describe("editing a line (the app deletes it and logs it again under a new id)", () => {
   it("leaves only the changed line in today, the day's sums and Món quen", async () => {
     const env = await setupApp(NOW);
@@ -353,7 +419,12 @@ describe("POST /api/food/parse", () => {
 
   it("needs a signed-in user who is not blocked by screening", async () => {
     const env = await setupApp(NOW);
-    for (const path of ["/api/food/today", "/api/food/day?day=2026-11-01", "/api/food/recent"]) {
+    for (const path of [
+      "/api/food/today",
+      "/api/food/day?day=2026-11-01",
+      "/api/food/recent",
+      "/api/food/mine",
+    ]) {
       expect((await env.app.request(path)).status).toBe(401);
     }
     const anon = await env.app.request("/api/food/parse", {
@@ -378,6 +449,7 @@ describe("POST /api/food/parse", () => {
     expect((await u.get("/api/food/today")).status).toBe(403);
     expect((await u.get("/api/food/day?day=2026-11-01")).status).toBe(403);
     expect((await u.get("/api/food/recent")).status).toBe(403);
+    expect((await u.get("/api/food/mine")).status).toBe(403);
     expect((await u.post("/api/food/parse", { text: "phở" })).status).toBe(403);
   });
 });
