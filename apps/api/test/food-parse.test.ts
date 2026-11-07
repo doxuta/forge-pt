@@ -329,6 +329,28 @@ describe("parseFood", () => {
       ]);
     });
 
+    it("flags a bowl far bigger than the store's bowls of it, even at the same kcal a gram", async () => {
+      const { chat, parse } = await setup();
+      chat.mockResolvedValue(
+        both([
+          {
+            name: "phở thập cẩm",
+            portion: "1 tô ~1500 g",
+            quantity: 1,
+            nhom: "nuoc",
+            parts: [{ n: "phở thập cẩm", g: 1500 }],
+            grams: 1500,
+            kcal: 1500, // 1 a gram like Phở bò's 0,97, but 3 of its 485 kcal bowls
+            proteinG: 60,
+            fatG: 70,
+            carbG: 156,
+            alcoholG: 0,
+          },
+        ]),
+      );
+      expect((await parse("phở thập cẩm")).estimates?.[0]?.flagged).toBe(true);
+    });
+
     it("compares no bánh or sữa: those head words name too many kinds of dish", async () => {
       const { chat, parse } = await setup();
       const dense = (name: string, portion: string, grams: number) => ({
