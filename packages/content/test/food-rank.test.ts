@@ -55,10 +55,26 @@ describe("pins (spec §5.1, §5.2)", () => {
     expect(top("canh")).toBe("canh-chua-ca");
   });
 
+  it("follows rules 1 to 4 in order", () => {
+    // 1: typed "chá", Chả giò lacks it (only "cha"), the cháo do not.
+    expect(top("chá")).toBe("chao-ga");
+    // 2 before 4: an exact label wins at priority C.
+    expect(top("giò heo")).toBe("gio-heo");
+    expect(top("chân giò")).toBe("gio-heo");
+    // 4: Giò heo (C) starts with "giò" but goes under Chả giò (A), which only holds it.
+    expect(top("giò")).toBe("cha-gio");
+    // A unit put back must start the label: "cơm phần" (a set meal) holds "phần" second.
+    expect(top("1 phần cơm")).toBe("com-trang");
+  });
+
   it("drops filler, sizes and the plain bowl from the dish", () => {
     expect(picks("ăn cơm")).toEqual(["com-trang×1"]);
     expect(picks("ăn ức gà")).toEqual(["uc-ga-luoc×1"]);
     expect(top("cơm tấm lớn")).toBe("com-tam-suon");
+    // guessFoods has no loose score, so these hold only if the size word goes.
+    expect(picks("cơm tấm lớn")).toEqual(["com-tam-suon×1"]);
+    expect(picks("1 tô phở to")).toEqual(["pho-bo×1"]);
+    expect(picks("bánh mì nhỏ")).toEqual(["banh-mi-thit×1"]);
     expect(top("1 tô phở to")).toBe("pho-bo");
     expect(top("bánh mì nhỏ")).toBe("banh-mi-thit");
     // "nho" without its mark is a grape, "lon" a can: only "nhỏ", "lớn" and a last "to" are sizes.
@@ -107,6 +123,8 @@ describe("pins (spec §5.1, §5.2)", () => {
     expect(searchFoods("1 tô phở bò thêm trứng").foods).toEqual([]);
     expect(picks("1 tô phở bò thêm trứng")).toEqual(["pho-bo×1", "trung-chan×1"]);
     expect(searchFoods("xyz abc").foods).toEqual([]);
+    // Under half the typed words (by weight) is too loose for the box: only "nướng" matches here.
+    expect(searchFoods("nấm xiên nướng").foods).toEqual([]);
   });
 
   it("gives 12 lines for one dish, 8 a part for a meal", () => {
