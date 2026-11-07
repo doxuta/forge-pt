@@ -319,6 +319,67 @@ describe("POST /api/assistant", () => {
     expect(turn.content).toMatch(/<goc>phở bò<\/goc>$/);
   });
 
+  it("logs an estimate as its portion times the quantity said, and leaves a flagged one off the card", async () => {
+    const { fake, ask } = await setup();
+    // 4·20 + 4·70 + 9·10 = 450; 4·60 + 4·156 + 9·70 = 1 494.
+    const estimate = (name: string, kcal: number, quantity: number) => ({
+      name,
+      portion: "1 tô ~500 g",
+      quantity,
+      nhom: "nuoc",
+      parts: [{ n: name, g: 500 }],
+      grams: 500,
+      kcal,
+      ...(kcal === 450
+        ? { proteinG: 20, fatG: 10, carbG: 70 }
+        : { proteinG: 60, fatG: 70, carbG: 156 }),
+      alcoholG: 0,
+    });
+    fake(answer([{ type: "food", text: "2 tô phở chua với phở sốt vang", at: "07:00" }]), {
+      items: [],
+      // 3 kcal a gram against the store's phở at 1: flagged.
+      unknown: [estimate("phở chua", 450, 2), estimate("phở sốt vang", 1500, 1)],
+    });
+    const { body } = await ask("sáng ăn 2 tô phở chua với phở sốt vang");
+    expect(body.actions).toEqual([
+      {
+        type: "food",
+        text: "2 tô phở chua với phở sốt vang",
+        day: TODAY,
+        at: "07:00",
+        guessed: false,
+        lines: [
+          {
+            foodId: null,
+            name: "Phở chua",
+            size: null,
+            quantity: 2,
+            kcal: 900,
+            proteinG: 40,
+            fatG: 20,
+            carbG: 140,
+            estimate: true,
+          },
+        ],
+      },
+    ]);
+    expect(body.reply).toContain(
+      "Số AI ước tính cho “phở sốt vang” khác xa các món tương tự nên mình chưa ghi",
+    );
+
+    // Flagged alone: why, and not "no dish found".
+    fake(answer([{ type: "food", text: "phở sốt vang", at: "07:00" }]), {
+      items: [],
+      unknown: [estimate("phở sốt vang", 1500, 1)],
+    });
+    const only = (await ask("sáng ăn phở sốt vang", undefined, "en")).body;
+    expect(only).toEqual({
+      reply:
+        "Couldn't log that: The AI's numbers for “phở sốt vang” are far from similar dishes, so they weren't logged. Log it with the + button to check them.",
+      actions: [],
+    });
+  });
+
   it("marks food found by the plain search when the food parse's AI fails", async () => {
     const { chat, ask } = await setup();
     chat.mockImplementation(async (route) => {

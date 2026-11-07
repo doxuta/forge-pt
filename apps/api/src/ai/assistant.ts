@@ -51,7 +51,7 @@ import {
 import { progressView, statsView } from "../routes/progress.ts";
 import { todaySessions } from "../routes/sessions.ts";
 import { loadEngineInputs } from "../training/assemble.ts";
-import { parseFood } from "./food-parse.ts";
+import { estimateLine, parseFood } from "./food-parse.ts";
 import { AiUnavailableError, type ChatMessage } from "./gateway.ts";
 
 // "Hỏi Forge": the AI reads a sentence and proposes actions from a closed set; every action is
@@ -80,6 +80,8 @@ const WITHOUT_AI = "AI đang bận nên Forge tự đọc câu của bạn. Ki�
 const TODAY_ONLY = "Forge chỉ ghi cân nặng của hôm nay, nên số này mình chưa ghi.";
 const CAPPED =
   "Mỗi món tối đa {max} phần: {name} ghi {max} thay vì {n}, phần còn lại ghi thêm bằng nút +.";
+const FLAGGED =
+  "Số AI ước tính cho “{name}” khác xa các món tương tự nên mình chưa ghi, ghi bằng nút + để xem lại.";
 /** A meal or a match on a day the outbox would refuse. */
 const DAYS_BACK = "Chỉ ghi được hôm nay hoặc tối đa 6 ngày trước.";
 
@@ -97,6 +99,8 @@ const EN: Record<string, string> = {
   [TODAY_ONLY]: "Forge only logs today's weight, so this number wasn't logged.",
   [CAPPED]:
     "Each dish is capped at {max} servings: {name} is logged as {max}, not {n}. Add the rest with the + button.",
+  [FLAGGED]:
+    "The AI's numbers for “{name}” are far from similar dishes, so they weren't logged. Log it with the + button to check them.",
   "Bấm Áp dụng để lưu.": "Tap Apply to save.",
   "Mình chưa ghi được: {why}": "Couldn't log that: {why}",
   "Phần chưa ghi được: {why}": "Not logged: {why}",
@@ -790,21 +794,29 @@ function linesOf(parse: FoodParse): RecentFood[] {
         ]
       : [];
   });
-  const guesses = (parse.estimates ?? []).map(
-    (e): RecentFood => ({
-      foodId: null,
-      name: e.name.charAt(0).toLocaleUpperCase("vi") + e.name.slice(1),
-      size: null,
-      quantity: 1,
-      kcal: e.kcal,
-      proteinG: e.proteinG,
-      fatG: e.fatG,
-      carbG: e.carbG,
-      estimate: true,
-    }),
-  );
+  // One portion's numbers times the quantity said, as the custom line the card logs. A flagged
+  // estimate is left out: a card has no unticked line (see flaggedLines).
+  const guesses = (parse.estimates ?? []).flatMap((e): RecentFood[] => {
+    const n = estimateLine(e);
+    return n && !e.flagged
+      ? [
+          {
+            foodId: null,
+            name: e.name.charAt(0).toLocaleUpperCase("vi") + e.name.slice(1),
+            size: null,
+            quantity: e.quantity ?? 1,
+            ...n,
+            estimate: true,
+          },
+        ]
+      : [];
+  });
   return [...store, ...guesses];
 }
+
+/** One line per flagged estimate: the sheet shows it unticked, the chat says why it is not on the card. */
+const flaggedLines = (parse: FoodParse, lang: AssistantLang): string[] =>
+  (parse.estimates ?? []).flatMap((e) => (e.flagged ? [say(lang, FLAGGED, { name: e.name })] : []));
 
 /** One line per dish over the cap: the card logs the cap, so the chat must say so. */
 const cappedLines = (parse: FoodParse, lang: AssistantLang): string[] =>
@@ -1029,13 +1041,15 @@ export async function askAssistant(
         budgetMs: Math.max(0, deadline - Date.now()),
       });
       const lines = linesOf(parse);
-      drops.push(...cappedLines(parse, lang));
+      const flagged = flaggedLines(parse, lang);
+      drops.push(...cappedLines(parse, lang), ...flagged);
       if (lines.length === 0) {
-        drops.push(
-          say(lang, "Không tìm thấy món nào trong “{text}”, ghi bằng nút + nhé.", {
-            text: c.food.text,
-          }),
-        );
+        if (flagged.length === 0)
+          drops.push(
+            say(lang, "Không tìm thấy món nào trong “{text}”, ghi bằng nút + nhé.", {
+              text: c.food.text,
+            }),
+          );
         return null;
       }
       return { type: "food", ...c.food, lines, guessed: parse.source === "search" };
