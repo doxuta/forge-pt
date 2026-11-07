@@ -1,0 +1,213 @@
+import { EQUIPMENT, exerciseById } from "@forge/content";
+import {
+  addDays,
+  allocateFocus,
+  type BuildSessionInput,
+  fractionalSetsFromPlans,
+  isFlexion,
+  isRealJump,
+  type Muscle,
+  neutralInput,
+  type PlannedSession,
+  projectWeek,
+  TEMPLATES,
+} from "@forge/engine";
+import { describe, expect, it } from "vitest";
+import { loadEngineInputs, rotateItems } from "../src/training/assemble.ts";
+import { authed, setupApp } from "./utils.ts";
+
+const FULL_GYM = EQUIPMENT.map((q) => q.id);
+const KEYS = TEMPLATES.ulppl5.slots.map((s) => s.key);
+const MONDAY = "2026-11-02";
+const at = (day: string) => new Date(`${day}T18:00:00+07:00`);
+const isCore = (e: { exerciseId: string }) => exerciseById(e.exerciseId)?.pattern === "core";
+const abs = (week: PlannedSession[]) => fractionalSetsFromPlans(week, exerciseById).abs ?? 0;
+
+/** The owner (spec §4.4): ulppl5, intermediate, gain, a full gym, `minutes` a session. */
+async function owner(minutes = 60) {
+  const { db, app, clock } = await setupApp(at(MONDAY));
+  const u = await authed(app, db, clock);
+  const profile = {
+    sex: "male",
+    birthYear: 2003,
+    heightCm: 172.5,
+    weightKg: 68.4,
+    waistCm: 80,
+    neckCm: null,
+    jobActivity: "sedentary",
+    goal: "gain",
+    ratePctPerWeek: 0.25,
+    level: "intermediate",
+    daysPerWeek: 5,
+    minutesPerSession: minutes,
+    preferredTime: "18:30",
+    gymHasAc: true,
+  };
+  expect((await u.put("/api/profile", profile)).status).toBe(200);
+  expect((await u.put("/api/equipment", { equipmentIds: FULL_GYM })).status).toBe(200);
+  expect((await u.post("/api/program", {})).status).toBe(200);
+  const { input } = await loadEngineInputs(db, u.userId, clock.now);
+  expect(input.templateKey).toBe("ulppl5");
+  return input;
+}
+
+/** What rotateItems gets for the owner, with `runs` and `keep` to vary. */
+const args = (over: Partial<Parameters<typeof rotateItems>[0]> = {}) => ({
+  templateKey: "ulppl5" as const,
+  level: "intermediate" as const,
+  minutes: 60,
+  equipment: new Set([...FULL_GYM, "bodyweight"]),
+  plyoMaxSkill: 2,
+  runs: new Map<string, { id: string; since: Date }>(),
+  thisWeek: MONDAY,
+  keep: new Map<string, string>(),
+  ...over,
+});
+const weeksAgo = (n: number) => at(addDays(MONDAY, -7 * n));
+
+describe("the plyo and core rotation (spec §4.3)", () => {
+  it("starts a new user on bodyweight lifts, a different one per item, two real jumps a block", () => {
+    const x = args();
+    rotateItems(x);
+    expect(Object.fromEntries(x.keep)).toEqual({
+      "lower:plyo:0": "broad-jump",
+      "lower:plyo:1": "lateral-bound",
+      "legs:plyo:0": "squat-jump",
+      "legs:plyo:1": "split-squat-jump",
+      // Non-flexion only; dead-bug is for novices (spec §4.4).
+      "push:fill:0": "pallof-press",
+      "pull:fill:0": "cable-woodchop",
+      "lower:5": "reverse-crunch",
+      "legs:5": "crunch",
+    });
+    // From 75 minutes Thân trên has a fill too: no non-flexion lift is left for it.
+    const long = args({ minutes: 75 });
+    rotateItems(long);
+    expect(long.keep.get("upper:fill:0")).toBe("pallof-press");
+    expect(long.keep.has("pull:fill:0")).toBe(false); // the builder ranks it
+    const novice = args({ level: "novice", plyoMaxSkill: 1 });
+    rotateItems(novice);
+    expect(novice.keep.get("push:fill:0")).toBe("dead-bug");
+    // One real jump at skill 1: the second item is the builder's (it adds the prep drill).
+    expect(novice.keep.get("lower:plyo:0")).toBe("squat-jump");
+    expect(novice.keep.has("lower:plyo:1")).toBe(false);
+  });
+
+  it("holds a lift 4 weeks from its first Monday, then takes the next one after it", () => {
+    const run = (id: string, weeks: number) => ({ id, since: weeksAgo(weeks) });
+    const x = args({
+      runs: new Map([
+        ["lower:5", run("cable-crunch", 4)],
+        ["legs:5", run("cable-crunch", 9)],
+        ["push:fill:0", run("cable-woodchop", 3)],
+        ["lower:plyo:0", run("box-jump", 4)],
+        ["legs:plyo:0", run("squat-jump", 1)],
+      ]),
+    });
+    rotateItems(x);
+    expect(x.keep.get("push:fill:0")).toBe("cable-woodchop"); // week 4 of its block
+    expect(x.keep.get("legs:plyo:0")).toBe("squat-jump");
+    // After cable-crunch come the hanging raises; legs skips the one lower took (pallof-press and
+    // the woodchop are the fills').
+    expect(x.keep.get("lower:5")).toBe("hanging-knee-raise");
+    expect(x.keep.get("legs:5")).toBe("hanging-leg-raise");
+    // After box-jump, the last jump, back to the first: never the prep drill.
+    expect(x.keep.get("lower:plyo:0")).toBe("broad-jump");
+    expect([...x.keep.values()].filter((id) => id === "pogo-hops")).toEqual([]);
+  });
+
+  it("leaves a hand choice alone, and the rest of the week around it", () => {
+    const x = args({
+      keep: new Map([
+        ["lower:5", "hanging-knee-raise"],
+        ["pull:fill:0", "crunch"], // a swap may be a flexion lift
+      ]),
+      runs: new Map([["legs:5", { id: "cable-crunch", since: weeksAgo(8) }]]),
+    });
+    rotateItems(x);
+    expect(x.keep.get("lower:5")).toBe("hanging-knee-raise");
+    expect(x.keep.get("pull:fill:0")).toBe("crunch");
+    // After cable-crunch: the knee raise is lower's, pallof-press push's fill.
+    expect(x.keep.get("push:fill:0")).toBe("pallof-press");
+    expect(x.keep.get("legs:5")).toBe("hanging-leg-raise");
+  });
+
+  it("keeps a flexion lift 48 h from the last one", () => {
+    const x = args({ noFlexion: new Set(["legs:5"]) });
+    rotateItems(x);
+    const legs = exerciseById(x.keep.get("legs:5") ?? "");
+    expect(legs && isFlexion(legs)).toBe(false);
+  });
+
+  it("gives the owner 10 to 12 abs sets in 4 sessions, 4 lifts, and holds them 4 weeks", async () => {
+    const input = await owner();
+    const now = projectWeek(input, KEYS);
+    expect(abs(now)).toBeGreaterThanOrEqual(10);
+    expect(abs(now)).toBeLessThanOrEqual(12);
+    // Twelve weeks, focus off and on, every session done as planned.
+    const neutral = neutralInput(input, 60);
+    const focusOf = (base: BuildSessionInput): BuildSessionInput["focus"] => {
+      const muscles: Muscle[] = ["chest", "triceps", "biceps"];
+      const r = allocateFocus({
+        input: { ...neutral, lastExerciseForItem: base.lastExerciseForItem },
+        focus: muscles,
+        dose: new Map(muscles.map((m) => [m, 4])),
+      });
+      return { muscles, placements: r.placements, rows: r.rows };
+    };
+    for (const withFocus of [false, true]) {
+      const runs = new Map<string, { id: string; since: Date }>();
+      const lifts: string[][] = [];
+      for (let w = 0; w < 12; w++) {
+        const monday = addDays(MONDAY, 7 * w);
+        const x = args({ runs, thisWeek: monday });
+        rotateItems(x);
+        const base = { ...input, lastExerciseForItem: x.keep };
+        const week = projectWeek(withFocus ? { ...base, focus: focusOf(base) } : base, KEYS);
+        const label = `${withFocus ? "focus" : "plain"} week ${w + 1}`;
+        for (const [i, s] of week.entries()) {
+          expect(s.estimatedMinutes, label).toBeLessThanOrEqual(60);
+          for (const e of s.exercises)
+            if (runs.get(e.itemKey)?.id !== e.exerciseId)
+              runs.set(e.itemKey, { id: e.exerciseId, since: at(addDays(monday, i)) });
+          // The flexion lifts stay on the lower-body days.
+          const ex = s.exercises.map((e) => exerciseById(e.exerciseId));
+          if (ex.some((e) => e && isFlexion(e)))
+            expect(TEMPLATES.ulppl5.slots[i]?.lowerBody, label).toBe(true);
+        }
+        const core = week.flatMap((s) => s.exercises.filter(isCore).map((e) => e.exerciseId));
+        lifts.push(core);
+        expect(week.filter((s) => s.exercises.some(isCore)).length, label).toBeGreaterThanOrEqual(
+          withFocus ? 2 : 4,
+        );
+        if (!withFocus) {
+          expect(abs(week), label).toBeGreaterThanOrEqual(10);
+          expect(abs(week), label).toBeLessThanOrEqual(12);
+          expect(new Set(core).size, label).toBeGreaterThanOrEqual(4);
+        }
+        // Plyo on lower and legs, two different jumps at least.
+        const jumps = week.flatMap((s) =>
+          s.exercises.filter((e) => e.role === "plyo").map((e) => e.exerciseId),
+        );
+        expect(
+          week.filter((s) => s.exercises.some((e) => e.role === "plyo")).map((s) => s.slotKey),
+        ).toEqual(["lower", "legs"]);
+        expect(new Set(jumps.filter((id) => isRealJump(exerciseById(id)))).size).toBeGreaterThan(1);
+      }
+      // Blocks of 4 weeks: the same lifts inside one, new ones after it.
+      for (const b of [0, 4, 8]) {
+        expect(lifts[b + 1], `week ${b + 2}`).toEqual(lifts[b]);
+        expect(lifts[b + 3], `week ${b + 4}`).toEqual(lifts[b]);
+      }
+      expect(lifts[4]).not.toEqual(lifts[0]);
+      expect(lifts[8]).not.toEqual(lifts[4]);
+    }
+  }, 120_000);
+
+  it("keeps 45 minutes at 4 abs sets", async () => {
+    const input = await owner(45);
+    const week = projectWeek(input, KEYS);
+    expect(abs(week)).toBe(4);
+    for (const s of week) expect(s.estimatedMinutes).toBeLessThanOrEqual(45);
+  });
+});

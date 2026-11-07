@@ -413,10 +413,19 @@ function itemMapBefore(all: AssembledSession[]) {
   return map;
 }
 
-/** In a full gym with no pain, every slot's plan is the one the earlier item map gave. */
+/**
+ * In a full gym with no pain, every slot's plan is the one the earlier item map gave, apart from
+ * the plyo and core rotation (spec §4.3), which is the new map's own.
+ */
 async function expectSamePlans(r: Ready) {
   const { input, sessions: all } = await r.inputs();
-  const before = { ...input, lastExerciseForItem: itemMapBefore(all) };
+  const rotation = [...input.lastExerciseForItem].filter(
+    ([k, id]) => /:(plyo|fill):/.test(k) || exerciseById(id)?.pattern === "core",
+  );
+  const before = {
+    ...input,
+    lastExerciseForItem: new Map([...itemMapBefore(all), ...rotation]),
+  };
   for (const slotKey of UL4)
     expect(buildSession({ ...input, slotKey })).toEqual(buildSession({ ...before, slotKey }));
 }
@@ -523,8 +532,8 @@ describe("exercise picks", () => {
   });
 
   it("names every item's current exercise in template order, kept or not", async () => {
-    // The builder's map holds only what it keeps (nothing here); Tiến độ lists main lifts from the
-    // full one in template order, whatever slot came first in the window.
+    // The builder's map holds only what it keeps (here only the plyo and core rotation, spec §4.3);
+    // Tiến độ lists main lifts from the full one in template order, whatever slot came first.
     const r = await ready();
     const main = (slotKey: string, exerciseId: string) =>
       plan(slotKey, [{ ...bench(`${slotKey}:0`, 80), exerciseId, role: "main" }]);
@@ -535,7 +544,14 @@ describe("exercise picks", () => {
       [3, main("upper_a", BENCH)],
     ]);
     const { input, lastExerciseForItem } = await r.inputs();
-    expect(input.lastExerciseForItem.size).toBe(0);
+    expect([...input.lastExerciseForItem.keys()].sort()).toEqual([
+      "lower_a:5",
+      "lower_a:plyo:0",
+      "lower_a:plyo:1",
+      "lower_b:5",
+      "lower_b:plyo:0",
+      "lower_b:plyo:1",
+    ]);
     expect([...lastExerciseForItem]).toEqual([
       ["upper_a:0", BENCH],
       ["lower_a:0", "barbell-back-squat"],

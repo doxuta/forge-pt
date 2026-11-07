@@ -30,7 +30,7 @@ import {
 } from "./fatigue.ts";
 import { type LastPerformance, nextPrescription } from "./progression.ts";
 import { rankSubstitutes, type SubstitutionContext } from "./substitution.ts";
-import { type SlotItem, TEMPLATES } from "./templates.ts";
+import { type SessionSlot, type SlotItem, TEMPLATES } from "./templates.ts";
 import { cutLoad } from "./units.ts";
 import { fractionalSetsFromPlans } from "./volume.ts";
 
@@ -211,6 +211,10 @@ const FOCUS_MIN_SETS = 2;
  * the lower-body days, at least two sessions apart.
  */
 const CORE_FILL = { sets: 3, upperMinutes: 75 };
+/** Whether a slot gets the core fill at these minutes (spec §4.4). */
+export const coreFillSlot = (slot: SessionSlot, minutes: number): boolean =>
+  !slot.lowerBody &&
+  (slot.key === "push" || slot.key === "pull" || minutes >= CORE_FILL.upperMinutes);
 export const isFlexion = (e: Exercise): boolean =>
   e.coreType === "spinal_flexion" || e.coreType === "hip_flexion";
 
@@ -665,10 +669,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   if (
     !input.noFill &&
     !input.shortSession &&
-    !slot.lowerBody &&
-    (slotKey === "push" ||
-      slotKey === "pull" ||
-      input.minutesAvailable >= CORE_FILL.upperMinutes) &&
+    coreFillSlot(slot, input.minutesAvailable) &&
     exercises.some((e) => e.role !== "plyo")
   ) {
     const itemKey = `${slotKey}:fill:0`;

@@ -16,16 +16,21 @@ import {
   addDays,
   type BuildSessionInput,
   breakAdjustment,
+  coreFillSlot,
   daysBetween,
   deloadDue,
   type Exercise,
   easyApplies,
+  FOCUS,
   FOLLOW,
   type FocusView,
   fractionalSetsFromPlans,
   hoursBetween,
+  isFlexion,
   isPlannedSession,
+  isRealJump,
   type LastPerformance,
+  type Level,
   localDate,
   localMidnight,
   type Muscle,
@@ -34,6 +39,7 @@ import {
   nextPrescription,
   nextSlotKey,
   offeredSlot,
+  PLYO_MIN_GAP_HOURS,
   type PlannedSession,
   painFlagsMuscles,
   plyoSkillCap,
@@ -48,6 +54,7 @@ import {
   sessionE1rm,
   stallAction,
   TEMPLATES,
+  type TemplateKey,
   weekStartLocal,
   withoutTypos,
 } from "@forge/engine";
@@ -67,6 +74,8 @@ const ILLNESS_EASE_DAYS = 14;
 const DEFAULT_TARGET_RIR = 3;
 // Reps a reps-first step may add above the catalog range (progression.ts keeps its own copy private).
 const REPS_FIRST_EXTRA = 3;
+// Between two sessions with a flexion core lift (spec §4.4, Contreras 2011: 48 h or more).
+const FLEXION_GAP_HOURS = 48;
 
 type Log = SetLog & { swappedFrom: string | null };
 type Session = Omit<typeof sessions.$inferSelect, "plan"> & { plan: PlannedSession; logs: Log[] };
@@ -145,6 +154,96 @@ function lastBreak(done: Session[], now: Date): { days: number; returnAt: Date }
     if (days >= BREAK_MIN_DAYS) return { days, returnAt: times[i] };
   }
   return null;
+}
+
+// ponytail: the light core lifts by id (spec §4.4: for novices and whoever wants it light, so not in
+// an intermediate's rotation; still a swap choice). Upgrade path: a catalog field if the list grows.
+const LIGHT_CORE = new Set(["dead-bug", "bird-dog"]);
+
+/**
+ * The plyo and core rotation (spec §4.3): every plyo item, core item and core fill of the template
+ * that nothing chose by hand (absent from `keep`) gets its lift for this week in `keep`. An item
+ * holds its lift for FOCUS.minBlockWeeks local weeks from the Monday it started it on, then takes
+ * the next one after it in its pool: bodyweight lifts first, then by rank. Within the week items
+ * take different lifts while the pool has some left (hand choices and holders reserve theirs
+ * first); with none left the builder ranks as before. The plyo pool is real jumps only, so a block
+ * keeps two jumps; a fill never gets a flexion lift; `noFlexion` items neither (the 48 h gap).
+ */
+export function rotateItems(x: {
+  templateKey: TemplateKey;
+  level: Level;
+  /** Profile minutes: the upper-body days' fill from 75. */
+  minutes: number;
+  equipment: ReadonlySet<string>;
+  plyoMaxSkill: number;
+  /** Per item key, the lift last done on it and the first session of that run. */
+  runs: ReadonlyMap<string, { id: string; since: Date }>;
+  /** Monday of this week (local date). */
+  thisWeek: string;
+  keep: Map<string, string>;
+  noFlexion?: ReadonlySet<string>;
+  catalog?: readonly Exercise[];
+}): void {
+  const catalog = x.catalog ?? EXERCISES;
+  const fits = (e: Exercise) => e.equipment.every((q) => x.equipment.has(q));
+  const order = (a: Exercise, b: Exercise) =>
+    Number(a.equipment.some((q) => q !== "bodyweight")) -
+      Number(b.equipment.some((q) => q !== "bodyweight")) ||
+    a.defaultRank - b.defaultRank ||
+    a.id.localeCompare(b.id);
+  const pool = (ok: (e: Exercise) => boolean) =>
+    catalog.filter((e) => fits(e) && ok(e)).sort(order);
+  const jumps = pool((e) => isRealJump(e) && e.skill <= x.plyoMaxSkill);
+  const core = (e: Exercise) =>
+    e.pattern === "core" &&
+    e.coreType !== undefined &&
+    (x.level === "novice" || !LIGHT_CORE.has(e.id));
+  // Within 48 h of a flexion set any non-flexion lift will do, a light one or one the week has.
+  const noFlexion = (e: Exercise) =>
+    e.pattern === "core" && e.coreType !== undefined && !isFlexion(e);
+  const slots = TEMPLATES[x.templateKey].slots;
+  // Fills first: their pool is the narrowest.
+  const items: Array<[string, Exercise[]]> = [
+    ...slots.flatMap((s) =>
+      s.lowerBody ? [0, 1].map((i): [string, Exercise[]] => [`${s.key}:plyo:${i}`, jumps]) : [],
+    ),
+    ...slots.flatMap(
+      (s): Array<[string, Exercise[]]> =>
+        coreFillSlot(s, x.minutes)
+          ? [[`${s.key}:fill:0`, pool((e) => core(e) && !isFlexion(e))]]
+          : [],
+    ),
+    ...slots.flatMap((s) =>
+      s.items.flatMap((item, i): Array<[string, Exercise[]]> => {
+        const key = `${s.key}:${i}`;
+        if (item.pattern !== "core") return [];
+        return [[key, pool(x.noFlexion?.has(key) ? noFlexion : core)]];
+      }),
+    ),
+  ].filter(([key]) => !x.keep.has(key));
+  const taken = new Set(x.keep.values());
+  const rotate: Array<[string, Exercise[]]> = [];
+  for (const [key, list] of items) {
+    const run = x.runs.get(key);
+    const held =
+      run !== undefined &&
+      daysBetween(weekStartLocal(run.since), x.thisWeek) < FOCUS.minBlockWeeks * 7 &&
+      list.some((e) => e.id === run.id) &&
+      !taken.has(run.id);
+    if (held) {
+      x.keep.set(key, run.id);
+      taken.add(run.id);
+    } else rotate.push([key, list]);
+  }
+  for (const [key, list] of rotate) {
+    const from = list.findIndex((e) => e.id === x.runs.get(key)?.id) + 1;
+    const cycle = [...list.slice(from), ...list.slice(0, from)];
+    const next =
+      cycle.find((e) => !taken.has(e.id)) ?? (x.noFlexion?.has(key) ? cycle[0] : undefined);
+    if (!next) continue;
+    x.keep.set(key, next.id);
+    taken.add(next.id);
+  }
 }
 
 export interface AssembledSession {
@@ -359,6 +458,8 @@ export async function loadEngineInputs(
   // the swapped-in exercise with no swap of their own.
   const chosen = new Map<string, { id: string; from: string | undefined }>();
   const held = new Map<string, string>();
+  // Each item's lift and the first session of its current run (the rotation's block).
+  const runs = new Map<string, { id: string; since: Date }>();
   for (const s of done)
     for (const pe of s.plan.exercises) {
       const swap = swapOf(s, pe.exerciseId);
@@ -367,6 +468,8 @@ export async function loadEngineInputs(
         chosen.set(pe.itemKey, { id: pe.exerciseId, from: held.get(pe.itemKey) });
       else if (chosen.get(pe.itemKey)?.id !== pe.exerciseId) chosen.delete(pe.itemKey);
       held.set(pe.itemKey, swap ?? pe.exerciseId);
+      if (runs.get(pe.itemKey)?.id !== (swap ?? pe.exerciseId))
+        runs.set(pe.itemKey, { id: swap ?? pe.exerciseId, since: s.startedAt });
     }
 
   // The load an exercise was eased from in a session, as the given reasons carry it.
@@ -710,14 +813,59 @@ export async function loadEngineInputs(
   // A row dated ahead (before sync bounded the clock) never holds the gap for good.
   const lastPlyo = plyoSessions.findLast((s) => s.startedAt <= now);
 
+  // Bodyweight exercises need no equipment: available whether "Không cần dụng cụ" is ticked.
+  const equipment = new Set([...equipmentRows.map((r) => r.equipmentId), "bodyweight"]);
+  // ponytail: the profile's weight, not the latest weigh-in (not loaded here), and the age from
+  // the birth year alone, up to a year high before the birthday. Upgrade path: the newest
+  // weigh-in and a birth date, if a gate ever sits near its line.
+  const plyoMaxSkill = plyoSkillCap({
+    level: profile.level,
+    jumpSessions: done.filter((s) =>
+      s.logs.some((l) => !l.isWarmup && exerciseById(l.exerciseId)?.pattern === "plyometric"),
+    ).length,
+    pregnantOrBreastfeeding: answers?.pregnantOrBreastfeeding === true,
+    bmi: profile.weightKg / (profile.heightCm / 100) ** 2,
+    weightKg: profile.weightKg,
+    age: Number(today.slice(0, 4)) - profile.birthYear,
+  });
+  // Two flexion lifts more than 48 h apart (spec §4.4): the fill never has one and the lower-body
+  // days sit two sessions apart or more, so only a session within 48 h of the last flexion set
+  // needs a check: its core items rotate onto a non-flexion lift.
+  // ponytail: that lift then holds its block like any other. Upgrade path: a one-session stand-in.
+  const lastFlexion = all.findLast(
+    (s) =>
+      s.status !== "abandoned" &&
+      s.startedAt <= now &&
+      s.logs.some((l) => {
+        const ex = exerciseById(l.exerciseId);
+        return !l.isWarmup && ex !== undefined && isFlexion(ex);
+      }),
+  );
+  rotateItems({
+    templateKey,
+    level: profile.level,
+    minutes: profile.minutesPerSession,
+    equipment,
+    plyoMaxSkill,
+    runs,
+    thisWeek,
+    keep,
+    noFlexion: new Set(
+      lastFlexion && hoursBetween(lastFlexion.startedAt, now) < FLEXION_GAP_HOURS
+        ? slots
+            .find((s) => s.key === next.slotKey)
+            ?.items.flatMap((item, i) => (item.pattern === "core" ? [`${next.slotKey}:${i}`] : []))
+        : [],
+    ),
+  });
+
   const input: BuildSessionInput = {
     templateKey,
     slotKey: next.slotKey,
     level: profile.level,
     goal: profile.goal,
     minutesAvailable: minutes ?? profile.minutesPerSession,
-    // Bodyweight exercises need no equipment: available whether "Không cần dụng cụ" is ticked.
-    equipment: new Set([...equipmentRows.map((r) => r.equipmentId), "bodyweight"]),
+    equipment,
     catalog: EXERCISES,
     lastPerformance,
     lastExerciseForItem: keep,
@@ -730,19 +878,7 @@ export async function loadEngineInputs(
     plyoSessionsThisWeek: plyoSessions.filter((s) => weekStartLocal(s.startedAt) === thisWeek)
       .length,
     hoursSinceLastPlyo: lastPlyo ? hoursBetween(lastPlyo.startedAt, now) : null,
-    // ponytail: the profile's weight, not the latest weigh-in (not loaded here), and the age from
-    // the birth year alone, up to a year high before the birthday. Upgrade path: the newest
-    // weigh-in and a birth date, if a gate ever sits near its line.
-    plyoMaxSkill: plyoSkillCap({
-      level: profile.level,
-      jumpSessions: done.filter((s) =>
-        s.logs.some((l) => !l.isWarmup && exerciseById(l.exerciseId)?.pattern === "plyometric"),
-      ).length,
-      pregnantOrBreastfeeding: answers?.pregnantOrBreastfeeding === true,
-      bmi: profile.weightKg / (profile.heightCm / 100) ** 2,
-      weightKg: profile.weightKg,
-      age: Number(today.slice(0, 4)) - profile.birthYear,
-    }),
+    plyoMaxSkill,
     hoursSinceLastSport: lastHeavySportEndedAt ? hoursBetween(lastHeavySportEndedAt, now) : null,
     deloadReason,
     breakDays,
