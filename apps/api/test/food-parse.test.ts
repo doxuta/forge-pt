@@ -329,6 +329,23 @@ describe("parseFood", () => {
       ]);
     });
 
+    it("compares no bánh or sữa: those head words name too many kinds of dish", async () => {
+      const { chat, parse } = await setup();
+      const dense = (name: string, portion: string, grams: number) => ({
+        ...BANH_CAN,
+        name,
+        portion,
+        parts: [{ n: name, g: grams }],
+        grams,
+      });
+      // 380 kcal: 4,5 a gram against bánh mì's or bánh bèo's 1-2, 3,8 against fresh milk's 0,7.
+      chat.mockResolvedValue(
+        both([dense("bánh đậu xanh", "1 hộp ~85 g", 85), dense("sữa đặc", "1 hộp ~100 g", 100)]),
+      );
+      const flags = (await parse("bánh đậu xanh, sữa đặc")).estimates?.map((e) => e.flagged);
+      expect(flags).toEqual([undefined, undefined]);
+    });
+
     it("rounds the numbers and keeps one of each name", async () => {
       const { chat, parse } = await setup();
       chat.mockResolvedValue(
