@@ -1,4 +1,4 @@
-import { type Food, foodById, foods, guessFoods, shortlist } from "@forge/content/foods";
+import { dishNamed, type Food, foodById, guessFoods, shortlist } from "@forge/content/foods";
 import { users } from "@forge/db";
 import {
   type AssistantLang,
@@ -11,7 +11,6 @@ import {
   type FoodSize,
   localDate,
   mergePicks,
-  normalizeVi,
   nutrientsFor,
   overCap,
   toQuantity,
@@ -182,25 +181,6 @@ const estimateShape = z.object({
 /** Lowercase with its marks, single spaces: how a name typed with marks is compared. */
 const marked = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
 
-// Every label of the whole store, with its marks and without: an "unknown" dish named like one is
-// not unknown. First label wins.
-const MARKED = new Map<string, Food>();
-const PLAIN = new Map<string, Food>();
-for (const f of foods)
-  for (const label of [f.nameVi, ...f.aliases]) {
-    if (!MARKED.has(marked(label))) MARKED.set(marked(label), f);
-    if (!PLAIN.has(normalizeVi(label))) PLAIN.set(normalizeVi(label), f);
-  }
-
-/**
- * The store dish named exactly `name`. A name with marks must match them ("Bánh bơ" is not Bánh
- * bò, "cà kho" not Cá kho tộ); one typed without any matches by its letters.
- */
-function storeDish(name: string): Food | undefined {
-  const key = marked(name);
-  return key === normalizeVi(name) ? PLAIN.get(key) : MARKED.get(key);
-}
-
 const round1 = (x: number) => Math.round(x * 10) / 10;
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 const headOf = (s: string) =>
@@ -262,7 +242,8 @@ function unknownsOf(
     const { name, quantity, parts, ...n } = parsed.data;
     const q = toQuantity(quantity);
     if (q === null) continue;
-    const food = storeDish(name);
+    // A store dish by its exact label ("Bánh bơ" is not Bánh bò): not unknown.
+    const food = dishNamed(name);
     if (food) {
       if (!picked.has(food.id))
         picks.push({ foodId: food.id, size: "M", quantity: q, ...overCap(quantity) });

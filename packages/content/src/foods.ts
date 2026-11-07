@@ -78,6 +78,33 @@ export function foodById(id: string): Food | undefined {
   return byId.get(id);
 }
 
+/** Lowercase with its marks, single spaces: how a name typed with marks is compared. */
+const asTyped = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+
+// Every label of the store, with its marks and without; first label wins.
+const MARKED_LABELS = new Map<string, Food>();
+const PLAIN_LABELS = new Map<string, Food>();
+for (const f of foods)
+  for (const label of [f.nameVi, ...f.aliases]) {
+    if (!MARKED_LABELS.has(asTyped(label))) MARKED_LABELS.set(asTyped(label), f);
+    if (!PLAIN_LABELS.has(normalizeVi(label))) PLAIN_LABELS.set(normalizeVi(label), f);
+  }
+
+/**
+ * Whether two names are the same dish name: a name typed with marks must match them ("Bánh bơ" is
+ * not Bánh bò, "cà kho" not Cá kho tộ); one typed without any matches by its letters.
+ */
+export function sameName(typed: string, name: string): boolean {
+  const key = asTyped(typed);
+  return key === normalizeVi(typed) ? key === normalizeVi(name) : key === asTyped(name);
+}
+
+/** The store dish one of whose labels (name or alias) is `name`, as sameName compares them. */
+export function dishNamed(name: string): Food | undefined {
+  const key = asTyped(name);
+  return key === normalizeVi(name) ? PLAIN_LABELS.get(key) : MARKED_LABELS.get(key);
+}
+
 /** A typed weight in servings of `food`, at least half a one: 200 g of a 150 g serving is 1,5. */
 export const servingsIn = (food: Food, grams: number): number =>
   toQuantity(grams / food.grams) ?? FOOD_QTY.min;

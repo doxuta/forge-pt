@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guessFoods, searchFoods, shortlist } from "../src/foods.ts";
+import { dishNamed, guessFoods, sameName, searchFoods, shortlist } from "../src/foods.ts";
 import { HELD_OUT, INVENTORY, MEALS, PROBE } from "./food-golden.ts";
 
 // Spec §5.1: golden queries on the real foods.json, one ranking for the box, guessFoods and the
@@ -132,6 +132,18 @@ describe("pins (spec §5.1, §5.2)", () => {
     expect(shortlist("phở bò")[0]?.id).toBe("pho-bo");
     expect(shortlist("phở bò, trà đá", 40)).toHaveLength(16);
     expect(shortlist("phở bò, trà đá", 5)).toHaveLength(5);
+  });
+
+  it("names a dish by a whole label only, its marks held when typed with them", () => {
+    // An alias counts, typed with or without its marks; part of a label does not.
+    expect(dishNamed("phở")?.id).toBe("pho-bo");
+    expect(dishNamed("  PHO  BO ")?.id).toBe("pho-bo");
+    expect(dishNamed("cá kho")?.id).toBe("ca-kho-to");
+    expect(dishNamed("cà kho")).toBeUndefined();
+    expect(dishNamed("phở bò tái")).toBeUndefined();
+    expect(sameName("Bánh bơ", "Bánh bò")).toBe(false);
+    expect(sameName("bánh bơ", "Bánh bơ")).toBe(true);
+    expect(sameName("banh bo", "Bánh bơ")).toBe(true);
   });
 
   // Their right answer is a dish F2 adds (spec §5.1, §5.8).
