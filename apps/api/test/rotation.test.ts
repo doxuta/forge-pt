@@ -227,8 +227,18 @@ describe("the plyo and core rotation (spec §4.3)", () => {
         const x = args({ runs, thisWeek: monday });
         rotateItems(x);
         const base = { ...input, lastExerciseForItem: x.keep };
-        const week = projectWeek(withFocus ? { ...base, focus: focusOf(base) } : base, KEYS);
+        const focus = withFocus ? { focus: focusOf(base) } : {};
+        const week = projectWeek({ ...base, ...focus }, KEYS);
         const label = `${withFocus ? "focus" : "plain"} week ${w + 1}`;
+        // No set lost to the rotation: every item but the fill as without it.
+        const unrotated = projectWeek({ ...input, ...focus, lastExerciseForItem: new Map() }, KEYS);
+        const sets = (ps: PlannedSession[]) =>
+          ps.flatMap((s) =>
+            s.exercises
+              .filter((e) => !e.itemKey.includes(":fill:"))
+              .map((e) => `${e.itemKey} ${e.sets.length}`),
+          );
+        expect(sets(week), label).toEqual(sets(unrotated));
         for (const [i, s] of week.entries()) {
           expect(s.estimatedMinutes, label).toBeLessThanOrEqual(60);
           for (const e of s.exercises)
@@ -242,7 +252,7 @@ describe("the plyo and core rotation (spec §4.3)", () => {
         const core = week.flatMap((s) => s.exercises.filter(isCore).map((e) => e.exerciseId));
         lifts.push(core);
         expect(week.filter((s) => s.exercises.some(isCore)).length, label).toBeGreaterThanOrEqual(
-          withFocus ? 2 : 4,
+          withFocus ? 3 : 4, // with the full focus the fill keeps 1 set on push (abs 7)
         );
         if (!withFocus) {
           expect(abs(week), label).toBeGreaterThanOrEqual(10);
