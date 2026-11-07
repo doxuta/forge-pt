@@ -1,6 +1,7 @@
 import {
   type BuildSessionInput,
   buildSession,
+  type Exercise,
   fractionalSetsFromLogs,
   fractionalSetsFromPlans,
   isPlannedSession,
@@ -11,6 +12,7 @@ import {
   MINOR_MUSCLES,
   MINOR_VOLUME_BAND,
   type PlannedSession,
+  plyoSkillCap,
   projectWeek,
   roundToIncrement,
   TEMPLATES,
@@ -299,6 +301,121 @@ it("adds a plyometric block to lower days only when allowed", () => {
   expect(roles({ plyoSessionsThisWeek: 2 })).not.toContain("plyo");
   expect(roles({ hoursSinceLastSport: 10 })).not.toContain("plyo");
   expect(roles({ moderateOnly: true })).not.toContain("plyo");
+});
+
+it("spaces two jump blocks 48 hours apart, the projected week's later days unaffected", () => {
+  const roles = (o: Partial<BuildSessionInput>) =>
+    buildSession(base({ slotKey: "lower_a", ...o })).exercises.map((e) => e.role);
+  expect(roles({ hoursSinceLastPlyo: 47.9 })).not.toContain("plyo");
+  expect(roles({ hoursSinceLastPlyo: 48 })).toContain("plyo");
+  expect(roles({ hoursSinceLastPlyo: null })).toContain("plyo");
+  const week = projectWeek(base({ slotKey: "lower_a", hoursSinceLastPlyo: 10 }), [
+    "lower_a",
+    "lower_b",
+  ]);
+  expect(week.map((s) => s.exercises.some((e) => e.role === "plyo"))).toEqual([false, true]);
+});
+
+// A made-up skill-3 jump: the E1 catalog has none yet.
+const DEPTH_JUMP = {
+  ...(exerciseById("box-jump") as Exercise),
+  id: "depth-jump-test",
+  equipment: ["bodyweight"],
+  skill: 3 as const,
+  defaultRank: 0,
+};
+
+it("jumps only up to the lifter's skill: novice 1, intermediate 2, advanced 3", () => {
+  const plyos = (o: Partial<BuildSessionInput>) =>
+    buildSession(
+      base({ templateKey: "ulppl5", slotKey: "lower", catalog: [...EXERCISES, DEPTH_JUMP], ...o }),
+    )
+      .exercises.filter((e) => e.role === "plyo")
+      .map((e) => e.exerciseId);
+  // A beginner gets squat jumps, not the box: both skill-1 drills, the real jump first.
+  expect(plyos({ level: "novice" })).toEqual(["squat-jump", "pogo-hops"]);
+  expect(plyos({ level: "intermediate" })).toEqual(["box-jump", "broad-jump"]);
+  expect(plyos({ level: "advanced" })).toEqual(["depth-jump-test", "box-jump"]);
+  // The gates' cap (plyoSkillCap) wins over the level, and 0 is no block.
+  expect(plyos({ level: "intermediate", plyoMaxSkill: 3 })).toEqual([
+    "depth-jump-test",
+    "box-jump",
+  ]);
+  expect(plyos({ level: "advanced", plyoMaxSkill: 1 })).toEqual(["squat-jump", "pogo-hops"]);
+  const none = buildSession(base({ templateKey: "ulppl5", slotKey: "lower", plyoMaxSkill: 0 }));
+  expect(none.exercises.some((e) => e.role === "plyo")).toBe(false);
+  expect(none.reasons).toContainEqual({ ruleId: "plyo.skipped" });
+  // A swap kept from before the cap is no way past it, and the cap bounds the swap list too.
+  const kept = buildSession(
+    base({
+      templateKey: "ulppl5",
+      slotKey: "lower",
+      level: "novice",
+      lastExerciseForItem: new Map([["lower:plyo:0", "box-jump"]]),
+    }),
+  );
+  const block = kept.exercises.filter((e) => e.role === "plyo");
+  expect(block.map((e) => e.exerciseId)).toEqual(["squat-jump", "pogo-hops"]);
+  for (const e of block)
+    for (const id of e.substitutes) expect(exerciseById(id)?.skill, id).toBe(1);
+});
+
+it("reads the gates into one skill cap", () => {
+  const lean = {
+    level: "intermediate" as const,
+    jumpSessions: 0,
+    pregnantOrBreastfeeding: false,
+    bmi: 23,
+    weightKg: 68,
+    age: 23,
+  };
+  expect(plyoSkillCap(lean)).toBe(2);
+  expect(plyoSkillCap({ ...lean, jumpSessions: 11 })).toBe(2);
+  expect(plyoSkillCap({ ...lean, jumpSessions: 12 })).toBe(3);
+  expect(plyoSkillCap({ ...lean, level: "novice", jumpSessions: 40 })).toBe(1);
+  expect(plyoSkillCap({ ...lean, level: "advanced" })).toBe(3);
+  expect(plyoSkillCap({ ...lean, level: "advanced", age: 50 })).toBe(2);
+  expect(plyoSkillCap({ ...lean, age: 49 })).toBe(2);
+  expect(plyoSkillCap({ ...lean, level: "advanced", bmi: 30 })).toBe(1);
+  expect(plyoSkillCap({ ...lean, level: "advanced", bmi: 29.9, weightKg: 100 })).toBe(1);
+  expect(plyoSkillCap({ ...lean, level: "advanced", pregnantOrBreastfeeding: true })).toBe(0);
+});
+
+it("steps the plyo block down 2x3, 2x2, then 1x2 of its real jump, never a lifting set", () => {
+  const at = (minutesAvailable: number, slotKey = "lower", o: Partial<BuildSessionInput> = {}) =>
+    buildSession(base({ templateKey: "ulppl5", slotKey, goal: "gain", minutesAvailable, ...o }));
+  const block = (s: PlannedSession) =>
+    s.exercises.filter((e) => e.role === "plyo").map((e) => `${e.exerciseId} ${e.sets.length}`);
+  const lifting = (s: PlannedSession) =>
+    s.exercises.filter((e) => e.role !== "plyo").map((e) => `${e.exerciseId} ${e.sets.length}`);
+  // The owner's lower and legs days at 60 minutes (spec §4.4).
+  expect([at(60).estimatedMinutes, block(at(60))]).toEqual([58, ["box-jump 3", "broad-jump 3"]]);
+  expect(lifting(at(60))).toEqual(lifting(at(90)));
+  const legs = at(60, "legs");
+  expect([legs.estimatedMinutes, block(legs)]).toEqual([60, ["box-jump 2", "broad-jump 2"]]);
+  expect(lifting(legs)).toEqual(lifting(at(90, "legs")));
+  // 1x2 keeps the real jump, wherever the swap put the prep drill.
+  const pogoFirst = { lastExerciseForItem: new Map([["lower:plyo:0", "pogo-hops"]]) };
+  expect(block(at(90, "lower", pogoFirst))).toEqual(["pogo-hops 3", "box-jump 3"]);
+  expect(block(at(55, "lower", pogoFirst))).toEqual(["pogo-hops 2", "box-jump 2"]);
+  expect(block(at(53, "lower", pogoFirst))).toEqual(["box-jump 2"]);
+  expect(lifting(at(53, "lower", pogoFirst))).toEqual(lifting(at(90)));
+  // Then accessories and secondaries step down as before, and the block goes last of all.
+  expect(lifting(at(52, "lower", pogoFirst))).not.toEqual(lifting(at(90)));
+  expect(block(at(45, "lower", pogoFirst))).toEqual([]);
+});
+
+it("takes each jump's reps from its own range", () => {
+  const pogo = {
+    ...(exerciseById("pogo-hops") as Exercise),
+    repRange: [8, 15] as [number, number],
+  };
+  const catalog = EXERCISES.map((e) => (e.id === pogo.id ? pogo : e));
+  const s = buildSession(base({ slotKey: "lower_a", level: "novice", catalog }));
+  const reps = Object.fromEntries(
+    s.exercises.filter((e) => e.role === "plyo").map((e) => [e.exerciseId, e.sets[0]?.targetReps]),
+  );
+  expect(reps).toEqual({ "squat-jump": [3, 5], "pogo-hops": [8, 15] });
 });
 
 it("gives plyometrics no load, no RIR and no calibration prompt", () => {
@@ -990,6 +1107,8 @@ it("EQUIPMENT: a full gym gets the same week as before the machine stand-ins", (
     ],
     pull: ["lat-pulldown", "barbell-row", "reverse-pec-deck", "dumbbell-curl"],
     plyo: ["box-jump", "broad-jump"],
+    // Spec §4.4: a novice jumps skill 1 only.
+    noviceplyo: ["squat-jump", "pogo-hops"],
   };
   const lower = (first: string, second: string) => [
     first,
@@ -1001,19 +1120,21 @@ it("EQUIPMENT: a full gym gets the same week as before the machine stand-ins", (
   ];
   LIFTS.lower_a = LIFTS.lower = lower("barbell-back-squat", "romanian-deadlift");
   LIFTS.lower_b = LIFTS.legs = lower("romanian-deadlift", "bulgarian-split-squat");
-  // Sets per exercise of each session, in order.
+  // Sets per exercise of each session, in order. Spec §4.4 re-pinned the plyo block at 60 (2x3 or
+  // 2x2 at 20 s work and 60 s rest, once 1x2) and the 2 sets the cheaper block hands back to an
+  // advanced lower day's calf raise; every other lifting digit is as before.
   const SETS: Record<string, string> = {
     "ul4/novice/45": "upper_a 322221 | lower_a 322222 | upper_b 3222211 | lower_b 322222",
-    "ul4/novice/60": "upper_a 3332242 | lower_a 2333333 | upper_b 3323242 | lower_b 2333333",
+    "ul4/novice/60": "upper_a 3332242 | lower_a 22333333 | upper_b 3323242 | lower_b 22333333",
     "ul4/novice/90": "upper_a 33322422 | lower_a 33333333 | upper_b 33232422 | lower_b 33333333",
     "ul4/advanced/45": "upper_a 42222 | lower_a 422222 | upper_b 422211 | lower_b 422222",
-    "ul4/advanced/60": "upper_a 4422222 | lower_a 2433322 | upper_b 4432222 | lower_b 2433322",
+    "ul4/advanced/60": "upper_a 4422222 | lower_a 2433342 | upper_b 4432222 | lower_b 2433342",
     "ul4/advanced/90": "upper_a 4433253 | lower_a 33433343 | upper_b 4433253 | lower_b 33433343",
     "ulppl5/novice/45": "upper 322221 | lower 322222 | push 33242 | pull 3443 | legs 322222",
-    "ulppl5/novice/60": "upper 3322242 | lower 2332233 | push 33243 | pull 3443 | legs 2333333",
+    "ulppl5/novice/60": "upper 3322242 | lower 33332233 | push 33243 | pull 3443 | legs 22333333",
     "ulppl5/novice/90": "upper 3322242 | lower 33332233 | push 33243 | pull 3443 | legs 33333333",
     "ulppl5/advanced/45": "upper 42222 | lower 422222 | push 44222 | pull 4442 | legs 422222",
-    "ulppl5/advanced/60": "upper 4422222 | lower 2433322 | push 44353 | pull 4443 | legs 2433322",
+    "ulppl5/advanced/60": "upper 4422222 | lower 2433342 | push 44353 | pull 4443 | legs 2433342",
     "ulppl5/advanced/90": "upper 4433343 | lower 33433343 | push 44353 | pull 4443 | legs 33433343",
   };
   for (const templateKey of ["ul4", "ulppl5"] as const)
@@ -1029,7 +1150,7 @@ it("EQUIPMENT: a full gym gets the same week as before the machine stand-ins", (
             const [, plyoOrIndex, i] = e.itemKey.split(":");
             const lift =
               plyoOrIndex === "plyo"
-                ? LIFTS.plyo[Number(i)]
+                ? LIFTS[level === "novice" ? "noviceplyo" : "plyo"][Number(i)]
                 : LIFTS[s.slotKey][Number(plyoOrIndex)];
             expect(e.exerciseId, `${at} ${e.itemKey}`).toBe(lift);
           }

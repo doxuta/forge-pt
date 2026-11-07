@@ -129,11 +129,29 @@ function history(done: readonly Done[]) {
   return { lastExerciseForItem, lastPerformance };
 }
 
-/** §7.4 for one session: the focus plan against the same input without focus. */
+/**
+ * §7.4 for one session: the focus plan against the same input without focus. Focus outranks the
+ * lower plyo block (spec §4.4), so the block may only lose sets or exercises for it, and then the
+ * session may also say time.boxed.
+ */
 function sameBase(withFocus: PlannedSession, plain: PlannedSession, label: string) {
+  const plyo = (x: PlannedSession) => x.exercises.filter((e) => e.role === "plyo");
+  for (const e of plyo(withFocus)) {
+    const was = plyo(plain).find((q) => q.itemKey === e.itemKey);
+    expect(
+      was && {
+        ...was,
+        sets: was.sets.slice(0, e.sets.length),
+        substitutes: e.substitutes, // an exercise the block let go is a swap choice now
+      },
+      label,
+    ).toEqual(e);
+  }
+  const sets = (x: PlannedSession) => plyo(x).reduce((n, e) => n + e.sets.length, 0);
+  const stepped = sets(withFocus) < sets(plain);
   const fields = (s: PlannedSession) =>
     s.exercises
-      .filter((e) => !isFocus(e))
+      .filter((e) => !isFocus(e) && e.role !== "plyo")
       .map(({ itemKey, exerciseId, role, sets, restSec, reasons }) => ({
         itemKey,
         exerciseId,
@@ -147,7 +165,8 @@ function sameBase(withFocus: PlannedSession, plain: PlannedSession, label: strin
       (x) =>
         !x.ruleId.startsWith("focus.") &&
         x.ruleId !== "pain.skip_muscle" &&
-        x.ruleId !== "equipment.missing",
+        x.ruleId !== "equipment.missing" &&
+        !(stepped && x.ruleId === "time.boxed"),
     );
   expect(fields(withFocus), label).toEqual(fields(plain));
   expect(session(withFocus.reasons), label).toEqual(session(plain.reasons));
@@ -334,7 +353,8 @@ describe("twelve weeks of the owner's picks (§14.4)", () => {
       "lower:focus:triceps overhead-cable-triceps-extension ×2",
     ]);
     expect(of(6, "pull").estimatedMinutes).toBe(60);
-    expect(of(6, "lower").estimatedMinutes).toBe(60);
+    // The jump block keeps box-jump 1x2 beside the extra sets, at 20 s work and 60 s rest a set.
+    expect(of(6, "lower").estimatedMinutes).toBe(58);
   });
 
   it("eases the extra exercise on the easy day and in the deload week like every other", () => {

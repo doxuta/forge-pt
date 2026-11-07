@@ -489,6 +489,7 @@ export function neutralInput(input: BuildSessionInput, minutes: number): BuildSe
     easy: false,
     stallActions: new Map(),
     plyoSessionsThisWeek: 0,
+    hoursSinceLastPlyo: null,
     hoursSinceLastSport: null,
     painFlags: new Set(),
     painJoints: new Map(),
@@ -534,9 +535,14 @@ export function allocateFocus(x: {
   const sessions = week.map((plan, i) => ({
     slot: slots[i] as (typeof slots)[number],
     index: i,
-    items: plan.exercises.map((e) => ({ sets: e.sets, restSec: e.restSec })) as Array<{
+    items: plan.exercises.map((e) => ({
+      sets: e.sets,
+      restSec: e.restSec,
+      role: e.role,
+    })) as Array<{
       sets: { length: number };
       restSec: number;
+      role?: (typeof plan.exercises)[number]["role"];
     }>,
     ids: new Set([...plan.exercises, ...(whole[i]?.exercises ?? [])].map((e) => e.exerciseId)),
     volume: fractionalSetsFromPlans([plan], lookup),
@@ -571,9 +577,13 @@ export function allocateFocus(x: {
       if (need < 1) break;
       const ex = choose(s, m);
       if (!ex) continue;
+      // A placement may take the plyo block's minutes: focus outranks it, and buildSession steps the
+      // block down to make room (spec §4.4). Sessions with minutes truly spare still come first.
       const ok = (k: number) =>
-        estimateMinutes([...s.items, { sets: { length: k }, restSec: restSecFor(ex) }]) <=
-          minutesAvailable &&
+        estimateMinutes([
+          ...s.items.filter((e) => e.role !== "plyo"),
+          { sets: { length: k }, restSec: restSecFor(ex) },
+        ]) <= minutesAvailable &&
         credits(ex, k).every(
           ([mm, n]) =>
             (s.volume[mm] ?? 0) + n <= MAX_SETS_PER_MUSCLE_PER_SESSION &&

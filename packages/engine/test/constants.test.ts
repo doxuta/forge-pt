@@ -22,7 +22,7 @@ describe("domain and constants", () => {
   it("keeps the weekly volume bands and rest times from the constraints", () => {
     expect(VOLUME_BAND).toEqual({ novice: [10, 16], intermediate: [10, 16], advanced: [12, 20] });
     expect(MIN_RIR).toEqual({ A: 2, B: 1, C: 0 });
-    expect(REST_SEC).toEqual({ compound: 120, isolation: 90, plyometric: 90 });
+    expect(REST_SEC).toEqual({ compound: 120, isolation: 90, plyometric: 60 });
   });
 
   it("types an exercise record", () => {

@@ -3,6 +3,8 @@ import {
   AFTER_SPORT_NO_HEAVY_LOWER_HOURS,
   JUNK_SET_RIR,
   PLYO_MAX_PER_WEEK,
+  PLYO_MIN_GAP_HOURS,
+  PLYO_SKILL,
   REST_SEC,
   SESSION_TIME,
 } from "./constants.ts";
@@ -50,6 +52,10 @@ export interface BuildSessionInput {
   /** Keyed by exerciseId: lifts just back from a joint's week off, first session holds its load. */
   painReturn?: ReadonlyMap<string, Joint>;
   plyoSessionsThisWeek: number;
+  /** Hours since the start of the last session with a plyo block; absent or null = none. */
+  hoursSinceLastPlyo?: number | null;
+  /** Highest plyometric skill, gates included (plyoSkillCap); 0 = no block; absent = by level. */
+  plyoMaxSkill?: 0 | 1 | 2 | 3;
   hoursSinceLastSport: number | null;
   deloadReason: "deload.scheduled" | "deload.reactive" | null;
   breakDays: number | null;
@@ -85,7 +91,7 @@ export interface FocusPlacement {
 export const easyApplies = (x: Pick<BuildSessionInput, "deloadReason" | "breakDays">): boolean =>
   x.deloadReason === null && x.breakDays === null;
 
-const PLYO = { exercises: 2, sets: 3, reps: [3, 5] as [number, number] };
+const PLYO = { exercises: 2, sets: 3 };
 const CALIBRATION_RIR = 3;
 const MODERATE_MIN_RIR = 3;
 const STALL_REDUCE_CUT = 0.1;
@@ -114,12 +120,52 @@ export function restSecFor(ex: Exercise): number {
   return SINGLE_JOINT_PATTERNS.includes(ex.pattern) ? REST_SEC.isolation : REST_SEC.compound;
 }
 
+/** The highest plyometric skill a lifter gets (spec §4.4); 0 = no plyo block. */
+export function plyoSkillCap(x: {
+  level: Level;
+  /** Done sessions with a logged jump set. */
+  jumpSessions: number;
+  pregnantOrBreastfeeding: boolean;
+  bmi: number;
+  weightKg: number;
+  age: number;
+}): 0 | 1 | 2 | 3 {
+  if (x.pregnantOrBreastfeeding) return 0;
+  if (x.bmi >= PLYO_SKILL.heavyBmi || x.weightKg >= PLYO_SKILL.heavyKg) return 1;
+  const byLevel =
+    x.level === "intermediate" && x.jumpSessions >= PLYO_SKILL.unlockSessions
+      ? 3
+      : PLYO_SKILL.byLevel[x.level];
+  return x.age >= PLYO_SKILL.olderAge ? (Math.min(byLevel, 2) as 1 | 2) : byLevel;
+}
+
+/**
+ * A real jump rather than a prep drill: the item a cut plyo block keeps (spec §4.4).
+ * ponytail: "loads the hips and knees" splits the E1 catalog right (pogo-hops, calves only, is its
+ * one prep drill). E2's prep drills (snap-down, drop-freeze) load the knees too: read the
+ * candidates' `blockRole` from the catalog then.
+ */
+const isJump = (e: Exercise | undefined): boolean =>
+  e?.pattern === "plyometric" &&
+  e.primary.some((m) => m === "quads" || m === "glutes" || m === "hamstrings");
+
 export function estimateMinutes(
-  exercises: ReadonlyArray<{ sets: { length: number }; restSec: number }>,
+  exercises: ReadonlyArray<{
+    sets: { length: number };
+    restSec: number;
+    role?: PlannedExercise["role"];
+  }>,
 ): number {
   let min = SESSION_TIME.warmupMin;
-  for (const e of exercises)
-    min += SESSION_TIME.transitionMin + (e.sets.length * (SESSION_TIME.workSec + e.restSec)) / 60;
+  let inPlyo = false;
+  for (const e of exercises) {
+    const plyo = e.role === "plyo";
+    // The plyo block is one station: one transition for all its exercises.
+    if (!(plyo && inPlyo)) min += SESSION_TIME.transitionMin;
+    inPlyo = plyo;
+    const work = plyo ? SESSION_TIME.plyoWorkSec : SESSION_TIME.workSec;
+    min += (e.sets.length * (work + e.restSec)) / 60;
+  }
   return Math.ceil(min - 1e-9); // whole minutes, never under the raw estimate; 1e-9 absorbs float noise
 }
 
@@ -193,7 +239,11 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   const reasons: Reason[] = [];
   const used = new Set<string>();
 
-  const fits = (e: Exercise) => e.equipment.every((q) => input.equipment.has(q));
+  // A plyometric over the lifter's skill cap is out like a missing machine, a kept swap included.
+  const plyoSkill = input.plyoMaxSkill ?? PLYO_SKILL.byLevel[level];
+  const fits = (e: Exercise) =>
+    e.equipment.every((q) => input.equipment.has(q)) &&
+    (e.pattern !== "plyometric" || e.skill <= plyoSkill);
   // Why pain rules this lift out; the joint first, since it is what the lifter said hurts.
   const painReason = (e: Exercise): Reason | undefined => {
     const joint = input.painJoints?.get(e.id);
@@ -297,11 +347,17 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       input.plyoSessionsThisWeek < PLYO_MAX_PER_WEEK &&
       (input.hoursSinceLastSport === null ||
         input.hoursSinceLastSport >= AFTER_SPORT_NO_HEAVY_LOWER_HOURS) &&
+      (input.hoursSinceLastPlyo ?? PLYO_MIN_GAP_HOURS) >= PLYO_MIN_GAP_HOURS &&
       !input.moderateOnly;
     const plyos: Draft[] = [];
     for (let i = 0; allowed && i < PLYO.exercises; i++) {
       const itemKey = `${slotKey}:plyo:${i}`;
-      const picked = pick(itemKey, (e) => e.pattern === "plyometric");
+      // Two real jumps when there are; a prep drill only fills in.
+      const picked = pick(
+        itemKey,
+        (e) => e.pattern === "plyometric",
+        (a, b) => Number(isJump(b)) - Number(isJump(a)) || byRank(a, b),
+      );
       if (!("id" in picked)) {
         if (picked.ruleId !== "equipment.missing") pushUnique(reasons, picked);
         break;
@@ -334,7 +390,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     if (d.role === "plyo")
       return {
         ...shell,
-        sets: repeat(PLYO.reps, null, null),
+        sets: repeat(ex.repRange, null, null),
         substitutes: [],
         reasons: [{ ruleId: "plyo.block" }],
       };
@@ -471,19 +527,25 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   const dropFirst = slot.items
     .flatMap((item, i) => (item.dropFirst ? [`${slotKey}:${i}`] : []))
     .filter((k) => !coreKeys.has(k));
-  const cuts: Array<(xs: PlannedExercise[]) => PlannedExercise[]> = [
+  type Cut = (xs: PlannedExercise[]) => PlannedExercise[];
+  // The plyo block steps down 2x3, 2x2, then 1x2 of its jump (spec §4.4), then goes.
+  const plyoLadder: Cut[] = [
+    (xs) => xs.map((e) => (e.role === "plyo" ? trimTo(TIME_BOX.plyoSets)(e) : e)),
     (xs) => {
-      const firstPlyo = xs.find((e) => e.role === "plyo");
-      return xs
-        .filter((e) => e.role !== "plyo" || e === firstPlyo)
-        .map((e) => (e.role === "plyo" ? trimTo(TIME_BOX.plyoSets)(e) : e));
+      const plyos = xs.filter((e) => e.role === "plyo");
+      const kept = plyos.find((e) => isJump(byId.get(e.exerciseId))) ?? plyos[0];
+      return xs.filter((e) => e.role !== "plyo" || e === kept);
     },
+  ];
+  const noPlyo: Cut = (xs) => xs.filter((e) => e.role !== "plyo");
+  const cuts: Cut[] = [
+    ...plyoLadder,
     ...dropFirst.map((k) => (xs: PlannedExercise[]) => xs.filter((e) => e.itemKey !== k)),
     ...accessories.map((k) => onItem(k, trimTo(TIME_BOX.accessorySets))),
     ...secondaries.map((k) => onItem(k, trimTo(TIME_BOX.secondarySets))),
     // The plyo block counts 0 toward volume; accessories are the only direct abs, calf and delt
     // work, so plyo goes before any accessory drops under 2 sets (audit COMPUTED-2).
-    (xs) => xs.filter((e) => e.role !== "plyo"),
+    noPlyo,
     ...accessories.map((k) => onItem(k, trimTo(TIME_BOX.accessoryMinSets))),
     ...accessories
       .filter((k) => !coreKeys.has(k))
@@ -514,7 +576,8 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   }
 
   // Step 6a: the week's focus placements of this slot fill the minutes the time box left, after
-  // it, so no base exercise loses a set. Each goes before the first base accessory; over time it
+  // it, so no base exercise loses a set. Each goes before the first base accessory; over time the
+  // plyo block steps down its ladder first (focus outranks it, spec §4.4), then the placement
   // shrinks to 2 sets, then goes. A short session the lifter asked for adds none.
   if (input.focus && !input.shortSession)
     for (const p of input.focus.placements.filter((x) => x.slotKey === slotKey)) {
@@ -542,12 +605,15 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
           ...draft.reasons,
         ],
       };
-      const at = exercises.findIndex(
-        (e) => e.role === "accessory" && !e.itemKey.includes(":focus:"),
-      );
-      const xs = exercises;
-      const withIt = (x: PlannedExercise) =>
-        at < 0 ? [...xs, x] : [...xs.slice(0, at), x, ...xs.slice(at)];
+      let xs = exercises;
+      const withIt = (x: PlannedExercise) => {
+        const at = xs.findIndex((e) => e.role === "accessory" && !e.itemKey.includes(":focus:"));
+        return at < 0 ? [...xs, x] : [...xs.slice(0, at), x, ...xs.slice(at)];
+      };
+      for (const cut of [...plyoLadder, noPlyo]) {
+        if (estimateMinutes(withIt(added)) <= input.minutesAvailable) break;
+        xs = cut(xs);
+      }
       while (
         estimateMinutes(withIt(added)) > input.minutesAvailable &&
         added.sets.length > FOCUS_MIN_SETS
@@ -559,6 +625,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         pushUnique(reasons, { ruleId: "focus.no_time", params: { muscle: p.muscle, sets } });
         continue;
       }
+      if (countSets(xs) !== countSets(exercises)) pushUnique(reasons, { ruleId: "time.boxed" });
       exercises = withIt(added);
     }
   // What the week could not place reaches every session the muscle may use, once per muscle: no
@@ -628,7 +695,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     const ex = byId.get(e.exerciseId) as Exercise;
     const substitutes = rankSubstitutes(ex, input.catalog, ctx, input.catalog.length)
       .map((x) => x.exerciseId)
-      .filter((id) => !ids.has(id))
+      .filter((id) => !ids.has(id) && fits(byId.get(id) as Exercise))
       .slice(0, 3);
     return { ...e, substitutes };
   });

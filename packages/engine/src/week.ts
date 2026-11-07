@@ -60,7 +60,7 @@ export function slotsLeft(x: { slots: number; done: number; now: Date }): number
   return Math.min(Math.max(0, x.slots - x.done), daysLeft);
 }
 
-/** Builds the given slots in order; only the first session sees the real sport gap. */
+/** Builds the given slots in order; only the first session sees the real sport and jump gaps. */
 export function projectWeek(
   input: BuildSessionInput,
   slotKeys: readonly string[],
@@ -73,6 +73,7 @@ export function projectWeek(
       slotKey,
       plyoSessionsThisWeek: plyo,
       hoursSinceLastSport: i === 0 ? input.hoursSinceLastSport : null,
+      hoursSinceLastPlyo: i === 0 ? input.hoursSinceLastPlyo : null,
     });
     if (plan.exercises.some((e) => e.role === "plyo")) plyo++;
     plans.push(plan);

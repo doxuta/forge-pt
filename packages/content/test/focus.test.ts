@@ -92,10 +92,10 @@ describe("the owner's week at 60 minutes (§14.3)", () => {
   it("matches the base week", () => {
     expect(Object.fromEntries(plain.map((s) => [s.slotKey, s.estimatedMinutes]))).toEqual({
       upper: 57,
-      lower: 54,
+      lower: 58,
       push: 46,
       pull: 43,
-      legs: 59,
+      legs: 60,
     });
     expect(volume(plain)).toMatchObject({
       chest: 10,
@@ -133,7 +133,7 @@ describe("the owner's week at 60 minutes (§14.3)", () => {
     [
       ["chest", "triceps", "biceps"],
       {
-        lower: { minutes: 60, added: ["overhead-cable-triceps-extension ×2"] },
+        lower: { minutes: 58, added: ["overhead-cable-triceps-extension ×2"] },
         pull: { minutes: 60, added: ["cable-fly ×4", "overhead-cable-triceps-extension ×3"] },
         push: { minutes: 56, added: ["incline-dumbbell-curl ×4"] },
       },
@@ -284,6 +284,30 @@ describe("75, 90 and 45 minutes (§14.3)", () => {
   });
 });
 
+/**
+ * Focus outranks the lower plyo block (spec §4.4): against the plain session the block may only
+ * lose sets or exercises, never change one, and then the session may also say time.boxed. Returns
+ * the filter that leaves that reason out when it may differ.
+ */
+function plyoOnlySteppedDown(s: PlannedSession, p: PlannedSession, label: string) {
+  const plyo = (x: PlannedSession) => x.exercises.filter((e) => e.role === "plyo");
+  for (const e of plyo(s)) {
+    const was = plyo(p).find((q) => q.itemKey === e.itemKey);
+    expect(
+      was && {
+        ...was,
+        sets: was.sets.slice(0, e.sets.length),
+        substitutes: e.substitutes, // an exercise the block let go is a swap choice now
+      },
+      label,
+    ).toEqual(e);
+  }
+  const sets = (x: PlannedSession) => plyo(x).reduce((n, e) => n + e.sets.length, 0);
+  return sets(s) < sets(p)
+    ? (rs: Reason[]) => rs.filter((x) => x.ruleId !== "time.boxed")
+    : (rs: Reason[]) => rs;
+}
+
 const sessionReasons = (rs: Reason[]) =>
   rs.filter(
     (x) =>
@@ -301,7 +325,7 @@ function checkInvariants(input: BuildSessionInput, plain: PlannedSession[], musc
   const label = `${input.templateKey} ${input.level} ${input.minutesAvailable}′ [${muscles}]`;
   const fields = (s: PlannedSession) =>
     s.exercises
-      .filter((e) => !isFocus(e))
+      .filter((e) => !isFocus(e) && e.role !== "plyo")
       .map(({ itemKey, exerciseId, role, sets, restSec, reasons }) => ({
         itemKey,
         exerciseId,
@@ -314,7 +338,8 @@ function checkInvariants(input: BuildSessionInput, plain: PlannedSession[], musc
   week.forEach((s, i) => {
     const p = plain[i] as PlannedSession;
     expect(fields(s), label).toEqual(fields(p));
-    expect(sessionReasons(s.reasons), label).toEqual(sessionReasons(p.reasons));
+    const boxed = plyoOnlySteppedDown(s, p, label);
+    expect(boxed(sessionReasons(s.reasons)), label).toEqual(boxed(sessionReasons(p.reasons)));
     expect(s.estimatedMinutes, label).toBeLessThanOrEqual(input.minutesAvailable);
     expect(isPlannedSession(s), label).toBe(true);
     const ids = s.exercises.map((e) => e.exerciseId);
@@ -479,10 +504,13 @@ describe("special cases (§14.3)", () => {
   });
 
   it("drops the extra exercise, never a base set, when a stall swap lengthens the session", () => {
-    const r = focusFor(input, ["hamstrings"]);
+    // At 60 minutes the extra sets now take the plyo block's minutes (spec §4.4), which leaves room
+    // for the swap; with the week's jumps done and 54 minutes the session is as tight as it was.
+    const tight = { ...input, minutesAvailable: 54, plyoSessionsThisWeek: 2 };
+    const r = focusFor(tight, ["hamstrings"]);
     expect(r.placements).toEqual([{ slotKey: "lower", muscle: "hamstrings", sets: 2 }]);
     const swap = {
-      ...input,
+      ...tight,
       slotKey: "lower",
       stallActions: new Map([["lower:2", "swap" as const]]),
     };

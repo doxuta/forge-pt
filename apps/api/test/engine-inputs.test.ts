@@ -671,3 +671,57 @@ describe("equipment", () => {
     expect(sets60.abs).toBeGreaterThanOrEqual(4);
   });
 });
+
+describe("plyometrics (spec §4.4)", () => {
+  const SCREENING = {
+    age: 23,
+    exercisesRegularly: true,
+    knownDisease: false,
+    symptoms: false,
+    pregnantOrBreastfeeding: false,
+    insulinOrSulfonylurea: false,
+    kidneyDisease: false,
+  };
+
+  it("reads the skill cap from the profile and the screening", async () => {
+    expect((await (await ready()).inputs()).input.plyoMaxSkill).toBe(2);
+    expect((await (await ready({ weightKg: 100 })).inputs()).input.plyoMaxSkill).toBe(1);
+    // The clock is in 2026: born 1976 is 50.
+    const older = await ready({ level: "advanced", birthYear: 1976 });
+    expect((await older.inputs()).input.plyoMaxSkill).toBe(2);
+    const r = await ready();
+    const answers = { ...SCREENING, pregnantOrBreastfeeding: true };
+    expect((await r.u.post("/api/screening", { answers, attestedClearance: false })).status).toBe(
+      200,
+    );
+    expect((await r.inputs()).input.plyoMaxSkill).toBe(0);
+  });
+
+  it("unlocks skill 3 after 12 logged jump sessions, and counts the hours since the last one", async () => {
+    const r = await ready();
+    const start = r.clock.now.getTime() - 40 * DAY;
+    const jump = plan("lower_a", [
+      {
+        itemKey: "lower_a:plyo:0",
+        exerciseId: "box-jump",
+        role: "plyo",
+        sets: [0, 1, 2].map(() => ({ targetReps: [3, 5], targetRir: null, loadKg: null })),
+        restSec: 60,
+        substitutes: [],
+        reasons: [],
+      },
+    ]);
+    await history(
+      r,
+      start,
+      Array.from({ length: 11 }, (_, i): [number, PlannedSession] => [i * 3, jump]),
+    );
+    let { input } = await r.inputs();
+    expect(input.plyoMaxSkill).toBe(2);
+    expect(input.hoursSinceLastPlyo).toBe((40 - 30) * 24);
+    await history(r, start, [[39, jump]]);
+    ({ input } = await r.inputs());
+    expect(input.plyoMaxSkill).toBe(3);
+    expect(input.hoursSinceLastPlyo).toBe(24);
+  });
+});

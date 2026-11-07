@@ -24,9 +24,8 @@ import { lang } from "./i18n.ts";
  */
 export const kgText = (kg: number) => (lang() === "en" ? String(kg) : formatNumberVi(kg));
 
-// A swapped-in exercise restarts at RIR 3 with calibration; plyo keeps the builder's 3–5 jumps.
+// A swapped-in exercise restarts at RIR 3 with calibration; plyo takes the new jump's own range.
 export const SWAP_TARGET_RIR = 3;
-const PLYO_REPS: [number, number] = [3, 5];
 
 /** The exercise now in an item's slot, and the sets to do for it. */
 export type ItemView = {
@@ -60,7 +59,11 @@ export function viewOf(a: ActiveSession, item: PlannedExercise): ItemView {
       swappedTo === undefined
         ? (item.sets[i] as PlannedSet)
         : kind === "plyo"
-          ? { targetReps: PLYO_REPS, targetRir: null, loadKg: null }
+          ? {
+              targetReps: ex?.repRange ?? (item.sets[i] as PlannedSet).targetReps,
+              targetRir: null,
+              loadKg: null,
+            }
           : {
               targetReps: ex?.repRange ?? (item.sets[i] as PlannedSet).targetReps,
               targetRir: SWAP_TARGET_RIR,

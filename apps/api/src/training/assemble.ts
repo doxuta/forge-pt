@@ -36,6 +36,7 @@ import {
   offeredSlot,
   type PlannedSession,
   painFlagsMuscles,
+  plyoSkillCap,
   projectWeek,
   type Readiness,
   type Reason,
@@ -674,7 +675,9 @@ export async function loadEngineInputs(
     | undefined;
   // Only the cleared non-exerciser's limit ends with the log; a regular exerciser with a known
   // disease keeps theirs until the doctor clears them.
-  const answers = screening?.answers as { exercisesRegularly?: boolean } | undefined;
+  const answers = screening?.answers as
+    | { exercisesRegularly?: boolean; pregnantOrBreastfeeding?: boolean }
+    | undefined;
   const liftable =
     limits?.moderateOnly === true &&
     !!screening?.attestedAt &&
@@ -700,6 +703,13 @@ export async function loadEngineInputs(
       ? readinessToday({ sleepMinutes: sleepToday?.minutes ?? null, sickToday: lastSick === today })
       : null;
 
+  // Sessions with a plyo block in the plan, oldest first: the weekly cap and the 48 h gap.
+  const plyoSessions = all.filter(
+    (s) => s.status !== "abandoned" && s.plan.exercises.some((e) => e.role === "plyo"),
+  );
+  // A row dated ahead (before sync bounded the clock) never holds the gap for good.
+  const lastPlyo = plyoSessions.findLast((s) => s.startedAt <= now);
+
   const input: BuildSessionInput = {
     templateKey,
     slotKey: next.slotKey,
@@ -717,12 +727,22 @@ export async function loadEngineInputs(
     painFlags,
     painJoints,
     painReturn,
-    plyoSessionsThisWeek: all.filter(
-      (s) =>
-        s.status !== "abandoned" &&
-        weekStartLocal(s.startedAt) === thisWeek &&
-        s.plan.exercises.some((e) => e.role === "plyo"),
-    ).length,
+    plyoSessionsThisWeek: plyoSessions.filter((s) => weekStartLocal(s.startedAt) === thisWeek)
+      .length,
+    hoursSinceLastPlyo: lastPlyo ? hoursBetween(lastPlyo.startedAt, now) : null,
+    // ponytail: the profile's weight, not the latest weigh-in (not loaded here), and the age from
+    // the birth year alone, up to a year high before the birthday. Upgrade path: the newest
+    // weigh-in and a birth date, if a gate ever sits near its line.
+    plyoMaxSkill: plyoSkillCap({
+      level: profile.level,
+      jumpSessions: done.filter((s) =>
+        s.logs.some((l) => !l.isWarmup && exerciseById(l.exerciseId)?.pattern === "plyometric"),
+      ).length,
+      pregnantOrBreastfeeding: answers?.pregnantOrBreastfeeding === true,
+      bmi: profile.weightKg / (profile.heightCm / 100) ** 2,
+      weightKg: profile.weightKg,
+      age: Number(today.slice(0, 4)) - profile.birthYear,
+    }),
     hoursSinceLastSport: lastHeavySportEndedAt ? hoursBetween(lastHeavySportEndedAt, now) : null,
     deloadReason,
     breakDays,

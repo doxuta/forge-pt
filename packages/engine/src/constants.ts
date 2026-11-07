@@ -34,7 +34,8 @@ export const TARGET_RIR = { compound: 2, isolation: 1 } as const;
 // Lowest RIR the plan may target, by exercise risk class.
 export const MIN_RIR = { A: 2, B: 1, C: 0 } as const satisfies Record<RiskClass, number>;
 
-export const REST_SEC = { compound: 120, isolation: 90, plyometric: 90 } as const;
+// Plyo 60 s: judgment, as no trial varies rest between jump sets in adults (spec §4.4).
+export const REST_SEC = { compound: 120, isolation: 90, plyometric: 60 } as const;
 
 export const DELOAD_EVERY_WEEKS = {
   novice: 8,
@@ -50,9 +51,27 @@ export const STALL = {
   minAdherence: 0.8,
   cutDrop: 0.05, // on a cut, only a drop of 5 % under the earlier median is a real stall
 } as const;
-export const SESSION_TIME = { warmupMin: 5, workSec: 40, transitionMin: 1 } as const;
+// A set of 3-5 jumps is about 20 s of work, and the plyo block pays one transition (spec §4.4).
+export const SESSION_TIME = {
+  warmupMin: 5,
+  workSec: 40,
+  plyoWorkSec: 20,
+  transitionMin: 1,
+} as const;
 export const AFTER_SPORT_NO_HEAVY_LOWER_HOURS = 24;
 export const PLYO_MAX_PER_WEEK = 2;
+export const PLYO_MIN_GAP_HOURS = 48;
+/**
+ * Highest plyometric skill (spec §4.4): by level, intermediate up to 3 after `unlockSessions` jump
+ * sessions; pregnant or breastfeeding no block; BMI from 30 or 100 kg skill 1; age from 50 skill 2.
+ */
+export const PLYO_SKILL = {
+  byLevel: { novice: 1, intermediate: 2, advanced: 3 } satisfies Record<Level, 1 | 2 | 3>,
+  unlockSessions: 12,
+  heavyBmi: 30,
+  heavyKg: 100,
+  olderAge: 50,
+} as const;
 
 // Part 2: energy targets, weigh-ins and the weekly check-in.
 export const ENERGY = {
