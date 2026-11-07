@@ -5,6 +5,7 @@ import {
   FOOD_QTY,
   localDate,
   nutrientsFor,
+  type RecentFood,
 } from "@forge/engine";
 import { useId } from "react";
 import { timeOf } from "../../data/food.ts";
@@ -55,6 +56,19 @@ export function capitalized(name: string): string {
 
 /** A custom line's numbers for one serving; fat and carb are null when not known. */
 export type Serving = { kcal: number; proteinG: number; fatG: number | null; carbG: number | null };
+
+export const round1 = (x: number) => Math.round(x * 10) / 10;
+
+/** A custom line's numbers for one of its servings (the line holds the total). */
+export function perServing(item: RecentFood): Serving {
+  const per = (x: number | null) => (x === null ? null : round1(x / item.quantity));
+  return {
+    kcal: Math.round(item.kcal / item.quantity),
+    proteinG: round1(item.proteinG / item.quantity),
+    fatG: per(item.fatG),
+    carbG: per(item.carbG),
+  };
+}
 
 /** Every size counts the same: a custom serving is one portion as the user or the AI set it. */
 const ONE_SIZE = { S: 1, M: 1, L: 1 };

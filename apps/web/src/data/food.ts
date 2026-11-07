@@ -21,7 +21,6 @@ type FoodLogOp = Extract<SyncOp, { op: "food.log" }>;
 type SavedDay = Pick<FoodToday, "day" | "items">;
 
 const SAVED_TODAY = "food.today";
-const SAVED_RECENT = "food.recent";
 
 export type Meal = "sang" | "trua" | "chieu" | "toi";
 
@@ -155,25 +154,35 @@ export const foodDayQueryOptions = (day: string) =>
     refetchOnReconnect: true,
   });
 
-/** "Món quen": offline, on a timeout or a 5xx the last saved list (of any day). */
-export const foodRecentQueryOptions = queryOptions({
-  queryKey: ["food", "recent"],
-  queryFn: async (): Promise<FoodRecent> => {
-    try {
-      const fresh = await api<FoodRecent>("/api/food/recent");
-      saveCopy(SAVED_RECENT, fresh);
-      return fresh;
-    } catch (err) {
-      const definite = err instanceof ApiError && err.status < 500;
-      const saved = definite ? null : readCopy<FoodRecent>(SAVED_RECENT);
-      if (saved) return saved;
-      throw err;
-    }
-  },
-  networkMode: "always",
-  retry: false,
-  refetchOnReconnect: true,
-});
+/** A list the meal sheet reads: offline, on a timeout or a 5xx the last one saved (of any day). */
+const savedList = (name: "recent" | "mine") =>
+  queryOptions({
+    queryKey: ["food", name],
+    queryFn: async (): Promise<FoodRecent> => {
+      try {
+        const fresh = await api<FoodRecent>(`/api/food/${name}`);
+        saveCopy(`food.${name}`, fresh);
+        return fresh;
+      } catch (err) {
+        const definite = err instanceof ApiError && err.status < 500;
+        const saved = definite ? null : readCopy<FoodRecent>(`food.${name}`);
+        if (saved) return saved;
+        throw err;
+      }
+    },
+    networkMode: "always",
+    retry: false,
+    refetchOnReconnect: true,
+  });
+
+/** "Món quen": the dishes of the last 30 days he logs most. */
+export const foodRecentQueryOptions = savedList("recent");
+
+/**
+ * "Món của bạn": the dishes he typed in or took from the AI in the past year, searched in the
+ * meal sheet with the store. ponytail: a line still queued is not in it until it is sent.
+ */
+export const foodMineQueryOptions = savedList("mine");
 
 const opOf = (item: FoodLogItem): FoodLogOp => ({
   op: "food.log",

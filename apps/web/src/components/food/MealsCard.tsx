@@ -29,7 +29,9 @@ import { Section } from "../ui.tsx";
 import {
   DayChoice,
   EatenAt,
+  perServing,
   proteinAsk,
+  round1,
   type Serving,
   ServingFields,
   Servings,
@@ -69,19 +71,6 @@ export function lineDetail(item: FoodLogItem, hidden: boolean): string {
   parts.push(t("{protein} g đạm", { protein: shown(numberVi(Math.round(item.proteinG)), hidden) }));
   return parts.join(" · ");
 }
-
-const round1 = (x: number) => Math.round(x * 10) / 10;
-
-/** A custom line's numbers for one of its servings (the line holds the total). */
-const perServing = (item: FoodLogItem): Serving => {
-  const per = (x: number | null) => (x === null ? null : round1(x / item.quantity));
-  return {
-    kcal: Math.round(item.kcal / item.quantity),
-    proteinG: round1(item.proteinG / item.quantity),
-    fatG: per(item.fatG),
-    carbG: per(item.carbG),
-  };
-};
 
 /**
  * One logged dish, of today or a past day: change its servings, the time it was eaten (on its own
