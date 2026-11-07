@@ -336,6 +336,10 @@ it("jumps only up to the lifter's skill: novice 1, intermediate 2, advanced 3", 
   expect(plyos({ level: "novice" })).toEqual(["squat-jump", "pogo-hops"]);
   expect(plyos({ level: "intermediate" })).toEqual(["box-jump", "broad-jump"]);
   expect(plyos({ level: "advanced" })).toEqual(["depth-jump-test", "box-jump"]);
+  // Two real jumps even when a prep drill ranks first; the prep drill only fills in.
+  const pogoFirst = EXERCISES.map((e) => (e.id === "pogo-hops" ? { ...e, defaultRank: 0 } : e));
+  expect(plyos({ catalog: pogoFirst })).toEqual(["box-jump", "broad-jump"]);
+  expect(plyos({ catalog: pogoFirst, level: "novice" })).toEqual(["squat-jump", "pogo-hops"]);
   // The gates' cap (plyoSkillCap) wins over the level, and 0 is no block.
   expect(plyos({ level: "intermediate", plyoMaxSkill: 3 })).toEqual([
     "depth-jump-test",
