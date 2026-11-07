@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { PlannedSession, SetLog } from "../src/index.ts";
-import { fractionalSetsFromLogs, fractionalSetsFromPlans, volumeBand } from "../src/index.ts";
+import {
+  blockIds,
+  fractionalSetsFromLogs,
+  fractionalSetsFromPlans,
+  plyoContacts,
+  volumeBand,
+} from "../src/index.ts";
 import { byId, lateralRaise } from "./fixtures.ts";
 
 let seq = 0;
@@ -93,6 +99,48 @@ describe("fractionalSetsFromPlans", () => {
     const v = fractionalSetsFromPlans([plan(["box-jump", 3], ["barbell-bench-press", 1])], lookup);
     expect(v.quads).toBeUndefined();
     expect(v.chest).toBe(1);
+  });
+});
+
+const jump = (id: string, pattern: "plyometric" | "core" = "plyometric") => ({
+  ...lateralRaise,
+  id,
+  pattern,
+  primary: [pattern === "core" ? ("abs" as const) : ("quads" as const)],
+});
+const JUMPS = new Map(
+  [jump("box-jump"), jump("pogo-hops"), jump("dead-bug", "core")].map((e) => [e.id, e]),
+);
+const withJumps = (id: string) => JUMPS.get(id) ?? byId(id);
+
+describe("plyoContacts", () => {
+  it("adds the reps done to each planned plyo set's target range, warm-ups and lifts out", () => {
+    const done = [
+      { ...log("box-jump", null), reps: 4 },
+      { ...log("box-jump", null), reps: 3 },
+      { ...log("box-jump", null, true), reps: 9 },
+      log("barbell-bench-press", 2),
+    ];
+    const jumps = plan(["box-jump", 2], ["pogo-hops", 1], ["barbell-bench-press", 3]);
+    for (const e of jumps.exercises)
+      for (const s of e.sets) s.targetReps = e.exerciseId === "pogo-hops" ? [8, 15] : [3, 5];
+    // 7 done; box-jump 2 x 3-5, pogo-hops 1 x 8-15
+    expect(plyoContacts(done, [jumps], withJumps)).toEqual([7 + 6 + 8, 7 + 10 + 15]);
+  });
+
+  it("counts nothing without jumps, nor an exercise missing from the catalog", () => {
+    expect(plyoContacts([log("nope", null)], [plan(["nope", 3])], byId)).toEqual([0, 0]);
+  });
+});
+
+describe("blockIds", () => {
+  it("lists the plyo and the core lifts once each, in order, and skips unknown ids", () => {
+    expect(
+      blockIds(
+        ["pogo-hops", "barbell-bench-press", "dead-bug", "box-jump", "pogo-hops", "nope"],
+        withJumps,
+      ),
+    ).toEqual({ plyo: ["pogo-hops", "box-jump"], core: ["dead-bug"] });
   });
 });
 

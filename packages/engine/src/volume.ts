@@ -42,6 +42,29 @@ export function fractionalSetsFromPlans(
   return volume;
 }
 
+/**
+ * The week's jumps (spec §4.1): reps logged on plyometrics (warm-ups out), plus each planned plyo
+ * set's target reps, as [low, high] since a plan gives a range. Unknown exercises do not count.
+ * ponytail: a one-leg rep (lateral-bound, split-squat-jump) counts once, not once per leg. Upgrade
+ * path: a `contactsPerRep` catalog field, absent = 1 (code-exercises.txt c).
+ */
+export function plyoContacts(
+  logs: SetLog[],
+  plans: PlannedSession[],
+  byId: (id: string) => Exercise | undefined,
+): [number, number] {
+  const plyo = (id: string) => byId(id)?.pattern === "plyometric";
+  const done = logs.reduce((n, s) => (!s.isWarmup && plyo(s.exerciseId) ? n + s.reps : n), 0);
+  let [low, high] = [done, done];
+  for (const item of plans.flatMap((p) => p.exercises))
+    if (plyo(item.exerciseId))
+      for (const s of item.sets) {
+        low += s.targetReps[0];
+        high += s.targetReps[1];
+      }
+  return [low, high];
+}
+
 export function volumeBand(level: Level, kind: "major" | "minor"): { min: number; max: number } {
   const [min, max] = kind === "major" ? VOLUME_BAND[level] : MINOR_VOLUME_BAND[level];
   return { min, max };

@@ -135,6 +135,22 @@ export interface WeekSession {
   minutes: number;
   /** The session's first exercise, for its photo on Tuần; absent for a plan without one. */
   firstExerciseId?: string;
+  /** Its plyometric and core lifts (blockIds); absent when none, or in a copy saved before E1. */
+  plyoIds?: string[];
+  coreIds?: string[];
+}
+
+/**
+ * The plyometric and core lifts among `ids`, each once, in order: the session card's and Tuần's
+ * "Plyometrics: …" and "Core: …" rows (spec §4.1). An id missing from the catalog is in neither.
+ */
+export function blockIds(
+  ids: readonly string[],
+  byId: (id: string) => Exercise | undefined,
+): { plyo: string[]; core: string[] } {
+  const unique = [...new Set(ids)];
+  const of = (pattern: Exercise["pattern"]) => unique.filter((id) => byId(id)?.pattern === pattern);
+  return { plyo: of("plyometric"), core: of("core") };
 }
 
 /** A main lift the stall rule acted on (spec §7.7): reduce, swap, or keep (flat on a cut). */
@@ -154,4 +170,6 @@ export interface WeekOverview {
   stalls: WeekStall[];
   weekTarget: number;
   templateSlots: number;
+  /** The week's jumps, done plus planned (plyoContacts); absent in a copy saved before E1. */
+  plyoContacts?: [number, number];
 }
