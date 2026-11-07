@@ -124,6 +124,16 @@ const UNITS = new Set([
   "xien",
   "hu",
   "con",
+  // lát, củ, khúc, khoanh, bịch, thanh, múi, viên. Not bìa, nắm, cây (spec §5.1): "cay" is also
+  // mì cay, "nam" nấm and nậm.
+  "lat",
+  "cu",
+  "khuc",
+  "khoanh",
+  "bich",
+  "thanh",
+  "mui",
+  "vien",
 ]);
 // Spelled counts. All but "một" (and "nửa") count only before a unit word: "ba" also starts
 // "bánh" and "ba chỉ", "nam" is nấm too, "muoi" is muối.
