@@ -266,17 +266,41 @@ describe("POST /api/food/parse", () => {
     expect(chat).toHaveBeenCalledTimes(1);
     const [route, messages, opts] = chat.mock.calls[0]!;
     expect(route).toBe("food_text");
-    expect(messages.at(-1)).toEqual({ role: "user", content: "1 tô phở bò thêm trứng" });
     expect(messages).toHaveLength(2);
-    const system = String(messages[0]!.content);
-    expect(system).toContain("pho-bo | Phở bò | 1 tô");
-    expect(system).not.toContain(u.userId);
-    expect(system).not.toContain("Tài");
+    // A fixed system prompt; the store's shortlist and the trimmed text in the user turn.
+    const user = String(messages[1]!.content);
+    expect(user).toContain("pho-bo | Phở bò | 1 tô");
+    expect(user).toMatch(/<goc>1 tô phở bò thêm trứng<\/goc>$/);
+    for (const m of messages) {
+      expect(String(m.content)).not.toContain(u.userId);
+      expect(String(m.content)).not.toContain("Tài");
+    }
     expect(opts?.timeoutMs).toBeGreaterThan(0);
     expect(opts?.timeoutMs).toBeLessThanOrEqual(12_000);
+    // No id list and no array cap in the schema: the parser checks ids and cuts lines itself.
     const schema = JSON.stringify(opts?.jsonSchema);
-    expect(schema).toContain('"maxItems":8');
-    expect(schema).toContain('"pho-bo"');
+    expect(schema).not.toContain("maxItems");
+    expect(schema).not.toContain('"pho-bo"');
+  });
+
+  it("asks the AI alone for the Tìm bằng AI row, with its own budget", async () => {
+    const env = await setupApp(NOW);
+    const u = await member(env);
+    const chat = vi
+      .spyOn(env.deps.ai, "chat")
+      .mockRejectedValue(new AiUnavailableError("9router unreachable"));
+    const res = await u.post("/api/food/parse", { text: "phở gà", mode: "dish", lang: "en" });
+    expect(res.status).toBe(200);
+    // Not the search's Phở gà: the row says the AI did not answer.
+    expect(await res.json()).toEqual({ source: "search", items: [] });
+    expect(chat.mock.calls[0]![2]?.timeoutMs).toBeGreaterThan(12_000);
+    // A value it does not know reads as the meal reader, as from a client that sends none.
+    const old = await u.post("/api/food/parse", { text: "phở gà", mode: "x", lang: 5 });
+    expect(await old.json()).toEqual({
+      source: "search",
+      items: [{ foodId: "pho-ga", size: "M", quantity: 1 }],
+    });
+    expect(chat.mock.calls[1]![2]?.timeoutMs).toBeLessThanOrEqual(12_000);
   });
 
   it("falls back to the store search when AI is resting", async () => {

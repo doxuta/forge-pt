@@ -60,8 +60,9 @@ export type FoodTotals = FoodNutrients & { approx: boolean };
 export type FoodToday = { day: string; items: FoodLogItem[]; totals: FoodTotals };
 export type FoodRecent = { items: RecentFood[] };
 /**
- * A dish the store does not have, as the AI estimated it for the portion it assumed ("1 đĩa ~350
- * g"). Logged as a custom line with estimate=true; the user may change the numbers first.
+ * A dish the store does not have, as the AI estimated it for ONE portion as it assumed it ("1 đĩa
+ * ~350 g"); `quantity` is how many he said. Logged as a custom line with estimate=true, the numbers
+ * times quantity; the user may change them first.
  */
 export type FoodEstimate = {
   name: string;
@@ -70,6 +71,15 @@ export type FoodEstimate = {
   proteinG: number;
   fatG: number;
   carbG: number;
+  // Optional here only so older callers still compile: the API's parser drops a reply line without
+  // any of them (spec §5.3), so every estimate it sends has them all.
+  quantity?: number;
+  grams?: number;
+  parts?: Array<{ n: string; g: number }>;
+  alcoholG?: number;
+  nhom?: string;
+  /** Shown but not ticked: its energy is 15-25 % off, or it is far from store dishes like it. */
+  flagged?: true;
 };
 /** `estimates` only on an AI answer that has some. */
 export type FoodParse = { source: "ai" | "search"; items: FoodPick[]; estimates?: FoodEstimate[] };

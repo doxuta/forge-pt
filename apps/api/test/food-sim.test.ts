@@ -113,6 +113,15 @@ describe("a week of meals, edited and late", () => {
           {
             name: "bánh căn",
             portion: "1 đĩa ~10 cái",
+            // Every field the prompt asks for: a line missing one is dropped (spec §5.3).
+            quantity: 1,
+            nhom: "kho",
+            parts: [
+              { n: "bánh căn", g: 230 },
+              { n: "mỡ hành", g: 20 },
+            ],
+            grams: 250,
+            alcoholG: 0,
             kcal: 420,
             proteinG: 14,
             fatG: 14,

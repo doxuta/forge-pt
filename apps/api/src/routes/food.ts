@@ -26,6 +26,10 @@ import { flagBody } from "./nutrition.ts";
 const TEXT = "Gõ món đã ăn, tối đa 200 ký tự";
 export const parseBody = z.object({
   text: z.string({ error: TEXT }).normalize("NFC").trim().min(1, TEXT).max(200, TEXT),
+  // "dish": the "Tìm bằng AI" row, its own budget and no fallback (spec §5.4). An unknown value
+  // reads as the default, as an older client sends none.
+  mode: z.enum(["read", "dish"]).catch("read"),
+  lang: z.enum(["vi", "en"]).catch("vi"),
 });
 
 /** "Món quen": today and the 29 days before it, at most 8 chips. */
@@ -122,6 +126,7 @@ export function foodRoutes(deps: AppDeps) {
     .post("/food/parse", requireUser(deps), requireNotBlocked(deps), async (c) => {
       const body = await readBody(c, parseBody);
       if (!body.ok) return body.response;
-      return c.json(await parseFood(deps, c.var.user.id, body.data.text));
+      const { text, mode, lang } = body.data;
+      return c.json(await parseFood(deps, c.var.user.id, text, { mode, lang }));
     });
 }

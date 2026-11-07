@@ -312,9 +312,11 @@ describe("POST /api/assistant", () => {
       },
     ]);
     expect(body.reply).toContain("Giờ ăn 12:00");
-    // The food parse got the sentence part only.
+    // The food parse got the sentence part only (after the store shortlist in the same turn).
     const food = chat.mock.calls.find(([route]) => route === "food_text")!;
-    expect((food[1] as ChatMessage[]).at(-1)).toEqual({ role: "user", content: "phở bò" });
+    const turn = (food[1] as ChatMessage[]).at(-1)!;
+    expect(turn.role).toBe("user");
+    expect(turn.content).toMatch(/<goc>phở bò<\/goc>$/);
   });
 
   it("marks food found by the plain search when the food parse's AI fails", async () => {
