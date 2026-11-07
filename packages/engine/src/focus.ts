@@ -493,6 +493,7 @@ export function neutralInput(input: BuildSessionInput, minutes: number): BuildSe
     hoursSinceLastSport: null,
     painFlags: new Set(),
     painJoints: new Map(),
+    noFill: true,
   };
 }
 
@@ -521,7 +522,9 @@ export function allocateFocus(x: {
   placements: FocusPlacement[];
   rows: Array<{ muscle: Muscle; base: number; target: number; planned: number; unmet: number }>;
 } {
-  const { focus: _focus, shortSession: _short, ...input } = x.input;
+  // The focus outranks the core fill (spec §4.4): its minutes are the week's without the fill.
+  const { focus: _focus, shortSession: _short, ...rest } = x.input;
+  const input = { ...rest, noFill: true };
   const { level, minutesAvailable } = input;
   const byId = new Map(input.catalog.map((e) => [e.id, e]));
   const lookup = (id: string) => byId.get(id);

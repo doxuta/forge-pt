@@ -1145,7 +1145,12 @@ it("EQUIPMENT: a full gym gets the same week as before the machine stand-ins", (
     for (const level of ["novice", "intermediate", "advanced"] as const)
       for (const minutesAvailable of [45, 60, 90]) {
         const at = `${templateKey}/${level}/${minutesAvailable}`;
-        const week = weekOf({ templateKey, level, minutesAvailable });
+        // The core fill (spec §4.4) comes on top of these and has its own tests: every lift and
+        // set of the template is pinned here with it on.
+        const week = weekOf({ templateKey, level, minutesAvailable }).map((s) => ({
+          ...s,
+          exercises: s.exercises.filter((e) => !e.itemKey.includes(":fill:")),
+        }));
         expect(week.flatMap((s) => s.reasons.map((r) => r.ruleId))).not.toContain(
           "equipment.missing",
         );
@@ -1298,4 +1303,61 @@ it("BW-UNDER-RANGE: push-ups short of 8 twice plan a lower bottom at the usual R
     "push-up",
   );
   expect(deload.sets[0].targetReps).toEqual([6, 20]);
+});
+
+it("CORE FILL: takes only spare minutes, loses no lifting set, never a flexion lift (spec §4.4)", () => {
+  const isFill = (e: { itemKey: string }) => e.itemKey.includes(":fill:");
+  const abs = (week: PlannedSession[]) => fractionalSetsFromPlans(week, exerciseById).abs ?? 0;
+  for (const templateKey of ["ul4", "ulppl5"] as const)
+    for (const level of ["novice", "intermediate", "advanced"] as const)
+      for (const minutesAvailable of [25, 45, 60, 75, 90]) {
+        const at = `${templateKey}/${level}/${minutesAvailable}`;
+        const week = weekOf({ templateKey, level, minutesAvailable });
+        const without = weekOf({ templateKey, level, minutesAvailable, noFill: true });
+        week.forEach((s, i) => {
+          const w = without[i] as PlannedSession;
+          expect(
+            s.exercises.filter((e) => !isFill(e)),
+            `${at} ${s.slotKey}`,
+          ).toEqual(w.exercises);
+          expect(s.reasons, `${at} ${s.slotKey}`).toEqual(w.reasons);
+          expect(s.estimatedMinutes, `${at} ${s.slotKey}`).toBeLessThanOrEqual(minutesAvailable);
+          const fill = s.exercises.filter(isFill);
+          const upperDay = s.slotKey.startsWith("upper");
+          if (fill.length === 0) return;
+          expect(fill.map((e) => e.itemKey)).toEqual([`${s.slotKey}:fill:0`]);
+          expect(s.exercises.at(-1)).toBe(fill[0]); // last in the session
+          expect(TEMPLATES[templateKey].slots[i]?.lowerBody).toBe(false);
+          if (upperDay) expect(minutesAvailable, at).toBeGreaterThanOrEqual(75);
+          const ex = exerciseById(fill[0]?.exerciseId ?? "");
+          expect(ex?.pattern).toBe("core");
+          expect(["spinal_flexion", "hip_flexion"]).not.toContain(ex?.coreType);
+          expect(fill[0]?.sets.length).toBeGreaterThanOrEqual(1);
+          expect(fill[0]?.sets.length).toBeLessThanOrEqual(3);
+        });
+        // 45 minutes stays at today's 4 abs sets; from 60 the fill adds to the lower-body days'.
+        if (minutesAvailable === 45) expect(abs(week), at).toBe(4);
+        if (minutesAvailable >= 60) expect(abs(week), at).toBeGreaterThanOrEqual(abs(without));
+      }
+  // A short session the lifter asked for and the neutral week get none.
+  const short = buildSession(base({ templateKey: "ulppl5", slotKey: "pull", shortSession: true }));
+  expect(short.exercises.some(isFill)).toBe(false);
+});
+
+it("SWAP: a plyo or core lift lists every valid swap, not 3 (spec §4.2)", () => {
+  const s = buildSession(base({ templateKey: "ulppl5", slotKey: "lower", minutesAvailable: 90 }));
+  const ids = new Set(s.exercises.map((e) => e.exerciseId));
+  for (const pattern of ["core", "plyometric"] as const) {
+    const items = s.exercises.filter((e) => exerciseById(e.exerciseId)?.pattern === pattern);
+    expect(items.length, pattern).toBeGreaterThan(0);
+    const level = pattern === "plyometric" ? 2 : 3; // intermediate jumps to skill 2
+    const valid = EXERCISES.filter(
+      (e) => e.pattern === pattern && !ids.has(e.id) && e.skill <= level,
+    ).map((e) => e.id);
+    expect(valid.length, pattern).toBeGreaterThan(3);
+    for (const e of items) expect([...e.substitutes].sort(), e.exerciseId).toEqual(valid.sort());
+  }
+  // Other lifts keep 3.
+  for (const e of s.exercises.filter((x) => x.role === "main"))
+    expect(e.substitutes.length).toBe(3);
 });

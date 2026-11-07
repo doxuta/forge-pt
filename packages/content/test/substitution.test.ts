@@ -55,17 +55,39 @@ it("keeps plyometrics and loaded lifts apart", () => {
   }
 });
 
-it("never offers an isolation or core substitute without a shared primary muscle (TR7)", () => {
+it("never offers an isolation substitute without a shared primary muscle (TR7)", () => {
   const ctx = { equipment: FULL_GYM, painFlags: new Set<Muscle>(), goal: "recomp" as const };
   for (const target of EXERCISES) {
     const catchAll = target.pattern === "isolation" || target.pattern === "core";
     for (const x of rankSubstitutes(target, EXERCISES, ctx, 3)) {
       const sub = exerciseById(x.exerciseId)!;
       const shared = sub.primary.some((m) => target.primary.includes(m));
-      const ok = shared || (sub.pattern === target.pattern && !catchAll);
+      // Core lifts swap for each other whatever their primary (spec §4.2).
+      const ok =
+        shared || (sub.pattern === target.pattern && (!catchAll || target.pattern === "core"));
       expect(ok, `${target.id} swaps to ${sub.id}`).toBe(true);
     }
   }
   for (const x of rankSubstitutes(exerciseById("leg-extension")!, EXERCISES, ctx, 3))
     expect(exerciseById(x.exerciseId)!.primary).toContain("quads");
+});
+
+it("swaps core lifts for each other across primaries (spec §4.2)", () => {
+  const ctx = { equipment: FULL_GYM, painFlags: new Set<Muscle>(), goal: "recomp" as const };
+  // A carry's primary is the grip: it still swaps with every core lift, and they with it.
+  const carry = {
+    ...exerciseById("cable-crunch")!,
+    id: "test-carry",
+    primary: ["forearms" as Muscle],
+    coreType: "loaded_carry" as const,
+  };
+  const catalog = [...EXERCISES, carry];
+  const core = EXERCISES.filter((e) => e.pattern === "core").map((e) => e.id);
+  const subs = rankSubstitutes(carry, catalog, ctx, catalog.length).map((x) => x.exerciseId);
+  for (const id of core) expect(subs, id).toContain(id);
+  expect(
+    rankSubstitutes(exerciseById("dead-bug")!, catalog, ctx, catalog.length).map(
+      (x) => x.exerciseId,
+    ),
+  ).toContain("test-carry");
 });

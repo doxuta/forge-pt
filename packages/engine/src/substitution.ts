@@ -44,8 +44,10 @@ export function rankSubstitutes(
     const primary = jaccard(c.primary, target.primary);
     // "isolation" and "core" are catch-alls (a leg extension and a chest fly are both isolation),
     // so for them only a shared primary muscle makes a substitute. The plyo block trains jumping,
-    // not one muscle, so any jump still swaps for any jump.
-    const catchAll = CATCH_ALL_PATTERNS.includes(target.pattern);
+    // not one muscle, so any jump still swaps for any jump, and any core lift for any core lift
+    // (a carry's primary is the grip, spec §4.2).
+    const catchAll =
+      CATCH_ALL_PATTERNS.includes(target.pattern) && !(samePattern && target.pattern === "core");
     if ((!samePattern || catchAll) && primary === 0) continue;
 
     const score =

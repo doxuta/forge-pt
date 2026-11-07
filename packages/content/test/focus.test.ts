@@ -86,7 +86,9 @@ const rows = (r: ReturnType<typeof focusFor>) =>
   Object.fromEntries(r.rows.map((x) => [x.muscle, [x.planned, x.unmet]]));
 
 describe("the owner's week at 60 minutes (§14.3)", () => {
-  const input = base();
+  // §14.3's table is the focus alone: the core fill only takes the minutes it leaves (spec §4.4),
+  // checked at the end of this block.
+  const input = base({ noFill: true });
   const plain = projectWeek(input, KEYS);
 
   it("matches the base week", () => {
@@ -203,6 +205,38 @@ describe("the owner's week at 60 minutes (§14.3)", () => {
     });
     expect(isPlannedSession(pull)).toBe(true);
   });
+
+  it("gives the core fill only the minutes the focus leaves (spec §4.4)", () => {
+    const isFill = (e: { itemKey: string }) => e.itemKey.includes(":fill:");
+    const fill = (week: PlannedSession[]) =>
+      Object.fromEntries(
+        week.flatMap((s) => s.exercises.filter(isFill).map((e) => [s.slotKey, e.sets.length])),
+      );
+    // No focus: 3 sets on push and pull, abs 6 → 12.
+    const plain = projectWeek(base(), KEYS);
+    expect(fill(plain)).toEqual({ push: 3, pull: 3 });
+    expect(volume(plain).abs).toBe(12);
+    for (const [muscles] of cases) {
+      const r = focusFor(input, muscles);
+      const without = projectWeek({ ...input, focus: r.focus }, KEYS);
+      const week = projectWeek({ ...base(), focus: r.focus }, KEYS);
+      week.forEach((s, i) => {
+        const w = without[i] as PlannedSession;
+        expect(
+          s.exercises.filter((e) => !isFill(e)),
+          `${muscles} ${s.slotKey}`,
+        ).toEqual(w.exercises);
+        expect(s.reasons, `${muscles} ${s.slotKey}`).toEqual(w.reasons);
+        expect(s.estimatedMinutes).toBeLessThanOrEqual(60);
+        for (const e of s.exercises.filter(isFill)) {
+          expect(e.itemKey).toBe(`${s.slotKey}:fill:0`);
+          expect(["push", "pull"]).toContain(s.slotKey);
+          expect(exerciseById(e.exerciseId)?.pattern).toBe("core");
+          expect(e.sets.length).toBeLessThanOrEqual(3);
+        }
+      });
+    }
+  });
 });
 
 describe("75, 90 and 45 minutes (§14.3)", () => {
@@ -216,7 +250,7 @@ describe("75, 90 and 45 minutes (§14.3)", () => {
   ];
   for (const minutes of [75, 90])
     it(`places the three the same way in every order at ${minutes} minutes`, () => {
-      const input = base({ minutesAvailable: minutes });
+      const input = base({ minutesAvailable: minutes, noFill: true });
       for (const order of orders) {
         const r = focusFor(input, order);
         const week = projectWeek({ ...input, focus: r.focus }, KEYS);

@@ -1,7 +1,9 @@
 import { SINGLE_JOINT_PATTERNS, targetRirFor } from "./autoreg.ts";
 import {
   AFTER_SPORT_NO_HEAVY_LOWER_HOURS,
+  FOCUS,
   JUNK_SET_RIR,
+  MAX_SETS_PER_MUSCLE_PER_SESSION,
   PLYO_MAX_PER_WEEK,
   PLYO_MIN_GAP_HOURS,
   PLYO_SKILL,
@@ -75,6 +77,8 @@ export interface BuildSessionInput {
   };
   /** Asked for fewer minutes than the profile ("Buổi ngắn 25 phút"). */
   shortSession?: boolean;
+  /** No core fill (neutralInput): the focus sees the minutes the base week truly leaves. */
+  noFill?: boolean;
 }
 
 /** Extra sets of a focus muscle in one slot of the week (addendum §7.2). */
@@ -145,7 +149,7 @@ export function plyoSkillCap(x: {
  * one prep drill). E2's prep drills (snap-down, drop-freeze) load the knees too: read the
  * candidates' `blockRole` from the catalog then.
  */
-const isJump = (e: Exercise | undefined): boolean =>
+export const isRealJump = (e: Exercise | undefined): boolean =>
   e?.pattern === "plyometric" &&
   e.primary.some((m) => m === "quads" || m === "glutes" || m === "hamstrings");
 
@@ -178,7 +182,7 @@ export const focusMatches =
   (m: Muscle) =>
   (e: Exercise): boolean =>
     (m === "abs"
-      ? e.pattern === "core"
+      ? e.pattern === "core" && e.coreType !== undefined // swap-only lifts are never scheduled
       : e.pattern === "isolation" ||
         (m === "lats" && e.pattern === "vertical_pull") ||
         (m === "upper_back" && e.pattern === "horizontal_pull")) &&
@@ -198,6 +202,17 @@ export const focusRank = (a: Exercise, b: Exercise): number =>
   Number(b.longLengthBias) - Number(a.longLengthBias) || byRank(a, b);
 
 const FOCUS_MIN_SETS = 2;
+
+/**
+ * Core fill (spec §4.4): one core lift in the minutes left on push and pull days, and on the other
+ * upper-body days (ulppl5 upper, ul4 upper_a and upper_b) from 75 minutes. 3 sets, as every abs item
+ * of the templates: at 60 minutes ulppl5 then schedules 3 + 3 on lower and legs plus 3 + 3 here,
+ * 12 abs sets, 10 once both fills step down to 2. Never a flexion lift, so the week's flexion stays on
+ * the lower-body days, at least two sessions apart.
+ */
+const CORE_FILL = { sets: 3, upperMinutes: 75 };
+export const isFlexion = (e: Exercise): boolean =>
+  e.coreType === "spinal_flexion" || e.coreType === "hip_flexion";
 
 function pushUnique(reasons: Reason[], r: Reason): void {
   const key = JSON.stringify(r);
@@ -305,6 +320,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   };
   const matching = (item: SlotItem) => (e: Exercise) =>
     e.pattern !== "plyometric" &&
+    (e.pattern !== "core" || e.coreType !== undefined) && // a swap-only core lift (spec §4.4)
     (item.pattern === undefined || e.pattern === item.pattern) &&
     (item.muscle === undefined || e.primary.includes(item.muscle));
   const missing: number[] = [];
@@ -356,7 +372,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       const picked = pick(
         itemKey,
         (e) => e.pattern === "plyometric",
-        (a, b) => Number(isJump(b)) - Number(isJump(a)) || byRank(a, b),
+        (a, b) => Number(isRealJump(b)) - Number(isRealJump(a)) || byRank(a, b),
       );
       if (!("id" in picked)) {
         if (picked.ruleId !== "equipment.missing") pushUnique(reasons, picked);
@@ -533,7 +549,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     (xs) => xs.map((e) => (e.role === "plyo" ? trimTo(TIME_BOX.plyoSets)(e) : e)),
     (xs) => {
       const plyos = xs.filter((e) => e.role === "plyo");
-      const kept = plyos.find((e) => isJump(byId.get(e.exerciseId))) ?? plyos[0];
+      const kept = plyos.find((e) => isRealJump(byId.get(e.exerciseId))) ?? plyos[0];
       return xs.filter((e) => e.role !== "plyo" || e === kept);
     },
   ];
@@ -643,6 +659,46 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         });
     }
 
+  // Step 6a': the core fill takes what the focus left (spec §4.4: main lifts, focus, the lower plyo
+  // block, then the fill). It never cuts anything else: it steps down to 1 set, then is not added,
+  // and says nothing (no time.boxed). A session with no lift of its own gets none.
+  if (
+    !input.noFill &&
+    !input.shortSession &&
+    !slot.lowerBody &&
+    (slotKey === "push" ||
+      slotKey === "pull" ||
+      input.minutesAvailable >= CORE_FILL.upperMinutes) &&
+    exercises.some((e) => e.role !== "plyo")
+  ) {
+    const itemKey = `${slotKey}:fill:0`;
+    const picked = pick(
+      itemKey,
+      (e) => e.pattern === "core" && e.coreType !== undefined && !isFlexion(e),
+    );
+    if ("id" in picked) {
+      let added = plan({
+        itemKey,
+        role: "accessory",
+        ex: picked,
+        setCount: CORE_FILL.sets,
+        swapped: false,
+      });
+      const work = (xs: PlannedExercise[]) => countSets(xs.filter((e) => e.role !== "plyo"));
+      const fitsIn = (x: PlannedExercise) =>
+        estimateMinutes([...exercises, x]) <= input.minutesAvailable &&
+        work([...exercises, x]) <= FOCUS.sessionSets &&
+        Object.values(
+          fractionalSetsFromPlans([shellSession([...exercises, x])], (id) => byId.get(id)),
+        ).every((n) => n <= MAX_SETS_PER_MUSCLE_PER_SESSION);
+      while (!fitsIn(added) && added.sets.length > 1) added = trimTo(added.sets.length - 1)(added);
+      if (fitsIn(added)) {
+        used.add(picked.id);
+        exercises = [...exercises, added];
+      }
+    }
+  }
+
   // Step 6b: deload, then the return-from-break ramp (or "Tập nhẹ hơn"), then moderate-only, then
   // rir.target. The deload and the ramp cut sets from the session the time box kept, so a deload
   // week is the normal week's exercises with fewer sets (spec §8.2): the minutes they free never
@@ -689,14 +745,16 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     pushUnique(reasons, { ruleId: "readiness.easy" });
   }
 
-  // Step 7: up to 3 ranked substitutes per exercise, never one already in the session.
+  // Step 7: up to 3 ranked substitutes per exercise, never one already in the session; a plyo or
+  // core lift lists every valid one (spec §4.2).
   const ids = new Set(exercises.map((e) => e.exerciseId));
   exercises = exercises.map((e) => {
     const ex = byId.get(e.exerciseId) as Exercise;
+    const all = ex.pattern === "plyometric" || ex.pattern === "core";
     const substitutes = rankSubstitutes(ex, input.catalog, ctx, input.catalog.length)
       .map((x) => x.exerciseId)
       .filter((id) => !ids.has(id) && fits(byId.get(id) as Exercise))
-      .slice(0, 3);
+      .slice(0, all ? undefined : 3);
     return { ...e, substitutes };
   });
 

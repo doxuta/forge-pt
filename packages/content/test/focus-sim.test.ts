@@ -36,6 +36,8 @@ const START = "2026-11-09"; // week 1's Monday
 const SLOTS = TEMPLATES.ulppl5.slots.map((s) => s.key);
 const mondayOf = (week: number) => addDays(START, (week - 1) * 7);
 const isFocus = (e: { itemKey: string }) => e.itemKey.includes(":focus:");
+// The core fill (spec §4.4) takes the minutes the focus leaves, so it is extra like the focus.
+const isFill = (e: { itemKey: string }) => e.itemKey.includes(":fill:");
 const volume = (plans: PlannedSession[]) => fractionalSetsFromPlans(plans, exerciseById);
 
 const BASE_INPUT: BuildSessionInput = {
@@ -151,7 +153,7 @@ function sameBase(withFocus: PlannedSession, plain: PlannedSession, label: strin
   const stepped = sets(withFocus) < sets(plain);
   const fields = (s: PlannedSession) =>
     s.exercises
-      .filter((e) => !isFocus(e) && e.role !== "plyo")
+      .filter((e) => !isFocus(e) && !isFill(e) && e.role !== "plyo")
       .map(({ itemKey, exerciseId, role, sets, restSec, reasons }) => ({
         itemKey,
         exerciseId,
@@ -259,16 +261,20 @@ function simulate(): Week[] {
       plain.push(p);
       done.push({ day, plan: s, logs: logsOf(s, day), deload: week === 7 });
     }
-    // The week: only the extra exercises change any muscle, the focus muscles stay under the cap.
+    // The week: only the extra exercises (the focus, and the fill on both sides) change any
+    // muscle, the focus muscles stay under the cap.
     if (week !== 5) {
       const before = volume(plain);
       const after = volume(sessions);
       const credit: Partial<Record<Muscle, number>> = {};
-      for (const e of sessions.flatMap((s) => s.exercises.filter(isFocus))) {
+      const add = (e: PlannedSession["exercises"][number], k: 1 | -1) => {
         const ex = exerciseById(e.exerciseId);
-        for (const m of ex?.primary ?? []) credit[m] = (credit[m] ?? 0) + e.sets.length;
-        for (const m of ex?.secondary ?? []) credit[m] = (credit[m] ?? 0) + e.sets.length / 2;
-      }
+        for (const m of ex?.primary ?? []) credit[m] = (credit[m] ?? 0) + k * e.sets.length;
+        for (const m of ex?.secondary ?? []) credit[m] = (credit[m] ?? 0) + (k * e.sets.length) / 2;
+      };
+      for (const e of sessions.flatMap((s) => s.exercises.filter((x) => isFocus(x) || isFill(x))))
+        add(e, 1);
+      for (const e of plain.flatMap((s) => s.exercises.filter(isFill))) add(e, -1);
       for (const m of new Set([...Object.keys(before), ...Object.keys(after)]) as Set<Muscle>) {
         expect(after[m] ?? 0, `week ${week} ${m}`).toBe((before[m] ?? 0) + (credit[m] ?? 0));
         expect(after[m] ?? 0, `week ${week} ${m}`).toBeLessThanOrEqual(VOLUME_HARD_CAP);
