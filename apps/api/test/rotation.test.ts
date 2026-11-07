@@ -1,4 +1,5 @@
 import { EQUIPMENT, exerciseById } from "@forge/content";
+import { sessions, setLogs } from "@forge/db";
 import {
   addDays,
   allocateFocus,
@@ -25,6 +26,9 @@ const abs = (week: PlannedSession[]) => fractionalSetsFromPlans(week, exerciseBy
 
 /** The owner (spec §4.4): ulppl5, intermediate, gain, a full gym, `minutes` a session. */
 async function owner(minutes = 60) {
+  return (await ownerApp(minutes)).input;
+}
+async function ownerApp(minutes = 60) {
   const { db, app, clock } = await setupApp(at(MONDAY));
   const u = await authed(app, db, clock);
   const profile = {
@@ -45,10 +49,10 @@ async function owner(minutes = 60) {
   };
   expect((await u.put("/api/profile", profile)).status).toBe(200);
   expect((await u.put("/api/equipment", { equipmentIds: FULL_GYM })).status).toBe(200);
-  expect((await u.post("/api/program", {})).status).toBe(200);
+  const { programId } = (await (await u.post("/api/program", {})).json()) as { programId: string };
   const { input } = await loadEngineInputs(db, u.userId, clock.now);
   expect(input.templateKey).toBe("ulppl5");
-  return input;
+  return { input, db, u, clock, programId };
 }
 
 /** What rotateItems gets for the owner, with `runs` and `keep` to vary. */
@@ -138,6 +142,66 @@ describe("the plyo and core rotation (spec §4.3)", () => {
     const legs = exerciseById(x.keep.get("legs:5") ?? "");
     expect(legs && isFlexion(legs)).toBe(false);
   });
+
+  it("rotates the next session's core item off flexion within 48 h of a flexion set", async () => {
+    for (const [hours, flexionOk] of [
+      [30, false],
+      [50, true],
+    ] as const) {
+      const { db, u, clock, programId } = await ownerApp();
+      // Pull, done `hours` ago with a crunch on its fill (a swap may be a flexion lift): legs is next.
+      const startedAt = new Date(clock.now.getTime() - hours * 3_600_000);
+      const id = crypto.randomUUID();
+      const exercise = {
+        itemKey: "pull:fill:0",
+        exerciseId: "crunch",
+        role: "accessory" as const,
+        sets: [{ targetReps: [10, 20] as [number, number], targetRir: 1, loadKg: null }],
+        restSec: 90,
+        substitutes: [],
+        reasons: [],
+      };
+      const plan: PlannedSession = {
+        templateKey: "ulppl5",
+        slotKey: "pull",
+        nameVi: "Kéo",
+        exercises: [exercise],
+        estimatedMinutes: 60,
+        deload: false,
+        reasons: [],
+      };
+      await db.insert(sessions).values({
+        id,
+        userId: u.userId,
+        programId,
+        templateKey: "ulppl5",
+        slotKey: "pull",
+        status: "done",
+        plan,
+        startedAt,
+        finishedAt: new Date(startedAt.getTime() + 3_600_000),
+      });
+      await db.insert(setLogs).values({
+        id: crypto.randomUUID(),
+        userId: u.userId,
+        sessionId: id,
+        exerciseId: "crunch",
+        setIndex: 0,
+        loadKg: null,
+        reps: 15,
+        rir: 2,
+        pain: null,
+        painKind: null,
+        isWarmup: false,
+        completedAt: new Date(startedAt.getTime() + 60_000),
+        swappedFrom: null,
+      });
+      const { next, input } = await loadEngineInputs(db, u.userId, clock.now);
+      expect(next.slotKey).toBe("legs");
+      const legs = exerciseById(input.lastExerciseForItem.get("legs:5") ?? "");
+      expect(legs && isFlexion(legs), `${hours} h`).toBe(flexionOk);
+    }
+  }, 120_000);
 
   it("gives the owner 10 to 12 abs sets in 4 sessions, 4 lifts, and holds them 4 weeks", async () => {
     const input = await owner();
