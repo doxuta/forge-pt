@@ -71,8 +71,9 @@ export function weekRoutes(deps: AppDeps) {
               day: localDate(s.startedAt),
               minutes: s.finishedAt ? sessionMinutes(s, s.finishedAt) : s.plan.estimatedMinutes,
               ...first(s.plan.exercises),
-              // What was done, swaps included: the stored plan keeps the lift a swap replaced.
-              ...blocks(s.logs.map((l) => l.exerciseId)),
+              // What was done, swaps included: the stored plan keeps the lift a swap replaced. Working
+              // sets only, as plyoContacts: a pain report is a 0-rep warm-up row on the lift it hurt.
+              ...blocks(s.logs.filter((l) => !l.isWarmup).map((l) => l.exerciseId)),
             }),
           ),
           ...plans.map(

@@ -292,8 +292,24 @@ describe("GET /api/week", () => {
       .select()
       .from(sessions)
       .where(eq(sessions.startedAt, at(1)));
-    await db.insert(setLogs).values(
-      [4, 3].map((reps, i) => ({
+    await db.insert(setLogs).values([
+      // SessionPlayer's pain report: a 0-rep warm-up row on the lift the pain came on, before the
+      // swap away from it. No jump of box-jump was done, so Tuần does not name it.
+      {
+        id: crypto.randomUUID(),
+        userId: u.userId,
+        sessionId: lowerA?.id ?? "",
+        exerciseId: "box-jump",
+        setIndex: 0,
+        loadKg: null,
+        reps: 0,
+        rir: null,
+        pain: 2,
+        painKind: "acute",
+        isWarmup: true,
+        completedAt: new Date(at(1).getTime() + 30_000),
+      },
+      ...[4, 3].map((reps, i) => ({
         id: crypto.randomUUID(),
         userId: u.userId,
         sessionId: lowerA?.id ?? "",
@@ -307,7 +323,7 @@ describe("GET /api/week", () => {
         completedAt: new Date(at(1).getTime() + (i + 1) * 60_000),
         swappedFrom: "box-jump",
       })),
-    );
+    ]);
     const w = await week();
     expect(w.sessions[1]).toMatchObject({ slotKey: "lower_a", plyoIds: ["broad-jump"] });
     // All 4 slots done, nothing planned: the count is exactly what was logged.
