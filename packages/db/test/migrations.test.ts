@@ -95,6 +95,56 @@ describe("migrations", () => {
     ).rejects.toThrow();
   });
 
+  it("gives a full gym the three new pieces once, and nobody else anything (spec §4.8)", async () => {
+    const dir = new URL("../migrations/", import.meta.url);
+    const files = readdirSync(dir)
+      .filter((f) => f.endsWith(".sql"))
+      .sort();
+    const at = files.findIndex((f) => f.endsWith("_full_gym_new_equipment.sql"));
+    const pg = new PGlite();
+    const run = (f: string) => pg.exec(readFileSync(new URL(f, dir), "utf8"));
+    for (const f of files.slice(0, at)) await run(f);
+    // The 23 ids before E2.
+    const old = (
+      "barbell squat_rack bench incline_bench dumbbells cable lat_pulldown seated_row leg_press " +
+      "leg_extension leg_curl smith pullup_bar dip_bars chest_press shoulder_press pec_deck " +
+      "hack_squat calf_machine ez_bar kettlebell plyo_box bodyweight"
+    ).split(" ");
+    expect(old).toHaveLength(23);
+    const owns: Record<string, string[]> = {
+      full: old,
+      short: old.filter((q) => q !== "plyo_box"),
+      rope: [...old, "jump_rope"],
+    };
+    const id = (n: number) => `00000000-0000-0000-0000-00000000000${n}`;
+    for (const [n, [name, ids]] of Object.entries(owns).entries()) {
+      await pg.exec(`insert into users (id, display_name) values ('${id(n)}', '${name}')`);
+      for (const q of ids) await pg.exec(`insert into user_equipment values ('${id(n)}', '${q}')`);
+    }
+    const added = async () =>
+      (
+        await pg.query<{ name: string; ids: string[] }>(
+          `select u.display_name as name, array_agg(e.equipment_id order by e.equipment_id) as ids
+           from user_equipment e join users u on u.id = e.user_id
+           where e.equipment_id not in (${old.map((q) => `'${q}'`).join(", ")})
+           group by u.display_name order by 1`,
+        )
+      ).rows;
+    await run(files[at] as string);
+    const after = await added();
+    expect(after).toEqual([
+      { name: "full", ids: ["ab_wheel", "jump_rope", "medicine_ball"] },
+      { name: "rope", ids: ["ab_wheel", "jump_rope", "medicine_ball"] },
+    ]);
+    // Nothing taken away, and a re-run changes nothing.
+    const count = async () =>
+      (await pg.query<{ n: number }>("select count(*)::int as n from user_equipment")).rows[0]?.n;
+    expect(await count()).toBe(23 + 22 + 24 + 3 + 2);
+    await run(files[at] as string);
+    expect(await added()).toEqual(after);
+    expect(await count()).toBe(23 + 22 + 24 + 3 + 2);
+  });
+
   it("enforces the role and challenge kind checks", async () => {
     const db = await createTestDb();
     await expect(
