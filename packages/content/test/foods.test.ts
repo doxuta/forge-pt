@@ -111,7 +111,8 @@ describe("foods.json", () => {
   });
 
   it("keeps the 221 first dishes in place: same id, unit and numbers (spec §3)", () => {
-    // [id, serving, grams, kcal, protein, fat, carb, alcohol, S, L] as they were before spec §5.8.
+    // [id, serving, grams, kcal, protein, fat, carb, alcohol, S, L] as set by the 2026-11-08 calorie
+    // audit (grams are the edible part). Change them only on purpose, with the reason in the commit.
     const now = foods
       .slice(0, FROZEN.length)
       .map((f) => [
