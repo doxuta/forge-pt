@@ -214,8 +214,11 @@ describe("pins (spec §5.1, §5.2)", () => {
 
   it("never reads tôm kho as dried shrimp: no exact label after marks go (spec §5.1 rule 3)", () => {
     expect(top("tôm kho")).toBe("tom-rim");
-    const hits = searchFoods("tôm kho").foods.map((f) => f.id);
-    expect(hits.indexOf("tom-kho")).toBeGreaterThan(hits.indexOf("canh-cai-ngot"));
+    // Rule 3: the dried shrimp comes under every cooked dish found, whichever they are.
+    const hits = searchFoods("tôm kho", 40).foods;
+    const raw = hits.findIndex((f) => f.id === "tom-kho");
+    expect(raw).toBeGreaterThan(0);
+    expect(hits.slice(raw).every((f) => f.category === "nguyen-lieu")).toBe(true);
     expect(picks("tôm kho")).toEqual(["tom-rim×1"]);
     // Typed with its marks, it is the dried shrimp.
     expect(top("tôm khô")).toBe("tom-kho");
