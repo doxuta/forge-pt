@@ -1,4 +1,4 @@
-import { EQUIPMENT, exerciseById } from "@forge/content";
+import { EQUIPMENT, EXERCISES, exerciseById } from "@forge/content";
 import { sessions, setLogs } from "@forge/db";
 import {
   addDays,
@@ -6,6 +6,7 @@ import {
   type BuildSessionInput,
   buildSession,
   daysBetween,
+  type Exercise,
   FOCUS,
   fractionalSetsFromPlans,
   isFlexion,
@@ -101,6 +102,71 @@ describe("the plyo and core rotation (spec §4.3)", () => {
     expect(novice.keep.get("lower:plyo:0")).toBe("squat-jump");
     expect(novice.keep.has("lower:plyo:1")).toBe(false);
   });
+
+  it("walks every pool bodyweight first, and never into equipment the gym lacks (spec §4.8)", async () => {
+    const added = ["medicine_ball", "jump_rope", "mini_hurdle", "ab_wheel", "decline_bench"];
+    const oldGym = new Set(FULL_GYM.filter((q) => !added.includes(q)));
+    const bodyweight = (e: Exercise) => e.equipment.every((q) => q === "bodyweight");
+    // An item's bodyweight lifts, as rotateItems pools them.
+    const bodyweightPool = (key: string) =>
+      EXERCISES.filter(
+        (e) =>
+          bodyweight(e) &&
+          (key.includes(":plyo:")
+            ? isRealJump(e) && e.skill <= 2
+            : e.pattern === "core" &&
+              e.coreType !== undefined &&
+              !LIGHT_CORE.has(e.id) &&
+              !(key.includes(":fill:") && isFlexion(e))),
+      ).map((e) => e.id);
+    // 200 weeks of rotation alone: long enough to reach the lifts that need equipment.
+    const walk = (equipment: Set<string>) => {
+      const runs = new Map<string, { id: string; since: Date }>();
+      const appeared = new Set<string>();
+      const keeps: Map<string, string>[] = [];
+      for (let w = 0; w < 200; w++) {
+        const monday = addDays(MONDAY, 7 * w);
+        const x = args({ equipment, runs, thisWeek: monday });
+        rotateItems(x);
+        keeps.push(x.keep);
+        for (const id of x.keep.values()) appeared.add(id);
+        for (const [key, id] of x.keep) {
+          const ex = exerciseById(id);
+          if (!ex) throw new Error(id);
+          expect(
+            ex.equipment.every((q) => equipment.has(q)),
+            `week ${w + 1} ${key} ${id}`,
+          ).toBe(true);
+          // An item turns to a lift with equipment only after its pool's bodyweight lifts had a turn.
+          if (!bodyweight(ex) && runs.get(key)?.id !== id)
+            for (const b of bodyweightPool(key))
+              expect(appeared.has(b), `week ${w + 1} ${key} ${id} before ${b}`).toBe(true);
+          if (runs.get(key)?.id !== id) runs.set(key, { id, since: at(monday) });
+        }
+      }
+      return keeps;
+    };
+    const full = walk(new Set([...FULL_GYM, "bodyweight"]));
+    const old = walk(new Set([...oldGym, "bodyweight"]));
+    // Not vacuous: the full gym does reach the new pieces, the old one never does.
+    const lifts = (keeps: Map<string, string>[]) => new Set(keeps.flatMap((k) => [...k.values()]));
+    expect(lifts(full)).toContain("ab-wheel-rollout");
+    expect(lifts(full)).toContain("box-jump"); // the jumps reach their one with equipment too
+    expect(lifts(old)).not.toContain("ab-wheel-rollout");
+    // jump-rope is a prep drill (blockRole "prep"): the rotation never picks it in any gym.
+    // A week held from before the equipment was unticked: the builder ranks those items again.
+    const stale = full.find((k) => [...k.values()].includes("ab-wheel-rollout"));
+    if (!stale) throw new Error("no week with the ab wheel");
+    const input = await owner();
+    const gym = new Set([...oldGym, "bodyweight"]);
+    const week = projectWeek({ ...input, equipment: gym, lastExerciseForItem: stale }, KEYS);
+    for (const s of week)
+      for (const e of s.exercises)
+        expect(
+          exerciseById(e.exerciseId)?.equipment.every((q) => gym.has(q)),
+          e.exerciseId,
+        ).toBe(true);
+  }, 120_000);
 
   it("holds a lift 4 weeks from its first Monday, then takes the next one after it", () => {
     const run = (id: string, weeks: number) => ({ id, since: weeksAgo(weeks) });
