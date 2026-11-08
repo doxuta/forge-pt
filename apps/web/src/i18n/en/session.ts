@@ -72,6 +72,7 @@ export default {
   "Còn làm thêm được mấy lần?": "How many more reps could you do?",
   "Chọn số lần còn làm thêm được để lưu hiệp.":
     "Pick how many more reps you had left to save the set.",
+  "Ghi được tối đa 100 giây.": "You can log up to 100 seconds.",
   "Lưu thay đổi": "Save changes",
   "Xong hiệp": "Log set",
   "Xoá hiệp {n}": "Delete set {n}",

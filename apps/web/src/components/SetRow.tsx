@@ -170,6 +170,8 @@ function SetInputs({
   logged: boolean;
 }) {
   const needsRir = kind === "external" && !seconds && value.rir === null;
+  // The log keeps 100 at most (parseReps, the DB): a longer hold says so rather than a mute button.
+  const overCap = seconds && /^\d+$/.test(value.reps.trim()) && Number(value.reps) > 100;
   const hintId = `rir-hint-${index}`;
   return (
     // data-editor: the screen scrolls the Save button into view above the fixed bar (the margin).
@@ -218,9 +220,11 @@ function SetInputs({
           </Segmented>
         </fieldset>
       )}
-      {needsRir && (
+      {(needsRir || overCap) && (
         <p id={hintId} className="mt-1 t-sub text-text-2">
-          {t("Chọn số lần còn làm thêm được để lưu hiệp.")}
+          {needsRir
+            ? t("Chọn số lần còn làm thêm được để lưu hiệp.")
+            : t("Ghi được tối đa 100 giây.")}
         </p>
       )}
       <Button
@@ -228,7 +232,7 @@ function SetInputs({
         large
         disabled={!canSave}
         onClick={onSave}
-        aria-describedby={needsRir ? hintId : undefined}
+        aria-describedby={needsRir || overCap ? hintId : undefined}
       >
         {logged ? t("Lưu thay đổi") : t("Xong hiệp")}
       </Button>

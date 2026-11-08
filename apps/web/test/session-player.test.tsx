@@ -350,6 +350,12 @@ it("logs a plank and a carry in seconds, with no RIR to pick (spec §4.7)", asyn
   expect(
     screen.queryByRole("group", { name: "Còn làm thêm được mấy lần?" }),
   ).not.toBeInTheDocument();
+  // Past the 100 s the log keeps, Xong hiệp says why it is off.
+  type(screen.getByLabelText("Số giây"), "120");
+  expect(doneButton()).toBeDisabled();
+  expect(screen.getByText("Ghi được tối đa 100 giây.")).toBeInTheDocument();
+  type(screen.getByLabelText("Số giây"), "45");
+  expect(screen.queryByText("Ghi được tối đa 100 giây.")).not.toBeInTheDocument();
   fireEvent.click(doneButton());
   expect(await screen.findByText("Xong: 45 giây")).toBeInTheDocument();
 
