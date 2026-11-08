@@ -431,6 +431,23 @@ export function buildSession(given: BuildSessionInput): PlannedSession {
         reasons: [{ ruleId: "plyo.block" }],
       };
     const last = input.lastPerformance.get(ex.id) ?? null;
+    if (ex.measure === "seconds") {
+      // A hold or a carry (spec §4.7): no RIR, no calibration. A swapped-in one starts on its own
+      // range with no load; a deload keeps last time's.
+      // ponytail: the break ramp and "Tập nhẹ hơn" do not lighten a carry. Upgrade path: the
+      // external branch's ease.
+      const p = d.swapped
+        ? { loadKg: null, repRange: ex.repRange, reason: null }
+        : deloadReason !== null && last
+          ? { loadKg: last.loadKg, repRange: ex.repRange, reason: { ruleId: deloadReason } }
+          : nextPrescription(last, ex, null, 0, input.painReturn?.get(ex.id));
+      return {
+        ...shell,
+        sets: repeat(p.repRange, null, p.loadKg),
+        substitutes: [],
+        reasons: [...(p.reason ? [p.reason] : []), ...swapReasons],
+      };
+    }
     if (ex.loadType === "bodyweight") {
       // No load to calibrate or ease: only the rep range moves, its bottom a rep lower each session
       // the lift keeps falling short and back once the reps reach it. A deload keeps last time's
