@@ -199,6 +199,7 @@ async function sessionRecords(logs: Log[]): Promise<SessionRecord[]> {
 function swapReasons(view: ItemView): Reason[] {
   const swap: Reason = { ruleId: "swap.ranked" };
   if (view.kind === "plyo") return [swap, { ruleId: "plyo.block" }];
+  if (view.seconds) return [swap]; // no RIR and no calibration (spec §4.7)
   const rir: Reason = { ruleId: "rir.target", params: { rir: SWAP_TARGET_RIR } };
   return view.kind === "external" ? [swap, { ruleId: "calibration.first_set" }, rir] : [swap, rir];
 }
@@ -366,9 +367,11 @@ export function SessionPlayer({
   const reps = parseReps(f.reps);
   const kind = openView?.kind;
   // RIR is required for loaded sets (owner decision 2026-10-29); bodyweight sets keep it optional
-  // and plyo sets have none.
+  // and plyo sets and seconds (a carry) have none.
   const canSave =
-    !busy && reps !== null && (kind !== "external" || (kg !== null && f.rir !== null));
+    !busy &&
+    reps !== null &&
+    (kind !== "external" || (kg !== null && (f.rir !== null || openView?.seconds === true)));
   const refKg = open && openView ? refKgOf(openView, open.index, earlier) : null;
   // A logged load kept as it was (only reps or RIR edited) was settled already.
   const farOff =
@@ -466,7 +469,7 @@ export function SessionPlayer({
           setIndex: target.index,
           loadKg: view.kind === "external" ? v.kg : null,
           reps: v.reps,
-          rir: view.kind === "plyo" ? null : v.rir,
+          rir: view.kind === "plyo" || view.seconds ? null : v.rir,
           pain: cur.pendingPain,
           painKind: cur.pendingPain === null ? null : (cur.pendingPainKind ?? null),
           painSite: painSiteOf(cur),
@@ -542,9 +545,10 @@ export function SessionPlayer({
         e.sets.some((_, i) => !logOf(cur, e.itemKey, i)),
     );
     if (!item) return t("Bài này đã ghi đủ hiệp.");
-    const kind = viewOf(cur, item).kind;
+    const { kind, seconds } = viewOf(cur, item);
     if (kind === "external" && s.loadKg === null) return t("Bài này cần số ký của tạ.");
-    if (kind === "external" && s.rir === null) return t("Chọn số lần còn làm thêm được.");
+    if (kind === "external" && !seconds && s.rir === null)
+      return t("Chọn số lần còn làm thêm được.");
     const index = item.sets.findIndex((_, i) => !logOf(cur, item.itemKey, i));
     const ref = refKgOf(viewOf(cur, item), index, cur.logs);
     if (
@@ -610,7 +614,7 @@ export function SessionPlayer({
           ...log,
           loadKg: view.kind === "external" ? kg : null,
           reps,
-          rir: view.kind === "plyo" ? null : f.rir,
+          rir: view.kind === "plyo" || view.seconds ? null : f.rir,
         };
         op = {
           op: "set.edit",
@@ -1232,7 +1236,13 @@ function plannedLine(a: ActiveSession, view: ItemView): string {
   const [lo, hi] = view.setAt(0).targetReps;
   const parts = [
     t("{n} hiệp", { n: item.sets.length }),
-    lo === hi ? t("{n} lần", { n: lo }) : t("{lo}–{hi} lần", { lo, hi }),
+    view.seconds
+      ? lo === hi
+        ? t("{n} giây", { n: lo })
+        : t("{lo}–{hi} giây", { lo, hi })
+      : lo === hi
+        ? t("{n} lần", { n: lo })
+        : t("{lo}–{hi} lần", { lo, hi }),
   ];
   const kg = a.nextLoads[setKey(item.itemKey, 0)]?.loadKg ?? view.setAt(0).loadKg;
   if (view.kind === "external" && kg !== null) parts.push(`${kgText(kg)} kg`);
@@ -1421,6 +1431,7 @@ function ExercisePage({
                 index={i}
                 planned={planned}
                 kind={view.kind}
+                seconds={view.seconds}
                 loadKg={next?.loadKg ?? planned.loadKg}
                 adjustedFrom={next?.from ?? null}
                 adjustReason={next?.reason}

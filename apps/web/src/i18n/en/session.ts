@@ -36,6 +36,9 @@ export default {
   "{n} hiệp": "{n} set|{n} sets",
   "{n} lần": "{n} rep|{n} reps",
   "{lo}–{hi} lần": "{lo}–{hi} reps",
+  "{n} giây": "{n} s",
+  "{lo}–{hi} giây": "{lo}–{hi} s",
+  "{kg} kg × {n} giây": "{kg} kg × {n} s",
   "Mở bài {name}": "Open {name}",
   "{done}/{total} hiệp": "{done}/{total} sets",
   "Đụng chỗ đang đau, nên bỏ qua": "Loads the sore spot, best skipped",
@@ -58,11 +61,14 @@ export default {
   "Xong: {summary}": "Done: {summary}",
   "Chưa có mức tạ. Chọn mức bạn làm được {lo}–{hi} lần mà vẫn còn dư khoảng 3 lần.":
     "No weight yet. Pick one you can lift {lo}–{hi} times with about 3 reps left.",
+  "Chưa có mức tạ. Chọn mức bạn giữ được {lo}–{hi} giây.":
+    "No weight yet. Pick one you can hold for {lo}–{hi} seconds.",
   "Đã chỉnh {from} → {to} kg": "Adjusted {from} → {to} kg",
   "Cách Forge chỉnh tạ – hiệp {n}": "How Forge adjusted the weight – set {n}",
   "Cách Forge chỉnh tạ": "How Forge adjusted the weight",
   "Tạ (kg)": "Weight (kg)",
   "Số lần": "Reps",
+  "Số giây": "Seconds",
   "Còn làm thêm được mấy lần?": "How many more reps could you do?",
   "Chọn số lần còn làm thêm được để lưu hiệp.":
     "Pick how many more reps you had left to save the set.",

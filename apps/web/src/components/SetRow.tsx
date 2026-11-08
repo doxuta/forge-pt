@@ -5,7 +5,7 @@ import { kgText } from "../lib/sessionView.ts";
 import { CheckCircleFillIcon, CircleIcon } from "./icons.tsx";
 import { FieldRow } from "./ui.tsx";
 
-/** "external" shows kg and RIR, "bodyweight" hides kg, "plyo" hides kg and RIR. */
+/** "external" shows kg and RIR, "bodyweight" hides kg, "plyo" hides kg and RIR; seconds hide RIR. */
 export type LoadKind = "external" | "bodyweight" | "plyo";
 export type SetForm = { kg: string; reps: string; rir: number | null };
 
@@ -15,6 +15,8 @@ type Props = {
   index: number;
   planned: PlannedSet;
   kind: LoadKind;
+  /** A hold or a carry: seconds instead of reps, no RIR (spec §4.7). */
+  seconds?: boolean;
   /** Load for this set when not done yet: nextLoads first, then the plan. */
   loadKg: number | null;
   /** Load before autoregulation or "Giảm 10%" changed it, or null. */
@@ -37,9 +39,15 @@ type Props = {
   onWhy?: (reasons: Reason[]) => void;
 };
 
-export function doneText(d: NonNullable<Props["done"]>) {
-  const work =
-    d.loadKg === null ? t("{n} lần", { n: d.reps }) : `${kgText(d.loadKg)} kg × ${d.reps}`;
+export function doneText(d: NonNullable<Props["done"]>, seconds = false) {
+  const n = d.reps;
+  const work = seconds
+    ? d.loadKg === null
+      ? t("{n} giây", { n })
+      : t("{kg} kg × {n} giây", { kg: kgText(d.loadKg), n })
+    : d.loadKg === null
+      ? t("{n} lần", { n })
+      : `${kgText(d.loadKg)} kg × ${n}`;
   return d.rir === null ? work : t("{work} · còn dư {n} lần", { work, n: d.rir });
 }
 
@@ -51,6 +59,7 @@ export function SetRow({
   index,
   planned,
   kind,
+  seconds = false,
   loadKg,
   adjustedFrom,
   adjustReason,
@@ -60,13 +69,13 @@ export function SetRow({
   onWhy,
 }: Props) {
   const [lo, hi] = planned.targetReps;
-  const reps = t("{lo}–{hi} lần", { lo, hi });
+  const reps = seconds ? t("{lo}–{hi} giây", { lo, hi }) : t("{lo}–{hi} lần", { lo, hi });
   const target =
     planned.targetRir === null
       ? reps
       : t("{work} · còn dư {n} lần", { work: reps, n: planned.targetRir });
   const summary = done
-    ? doneText(done)
+    ? doneText(done, seconds)
     : kind === "external" && loadKg !== null
       ? `${kgText(loadKg)} kg · ${target}`
       : target;
@@ -101,10 +110,12 @@ export function SetRow({
       )}
       {form && !done && kind === "external" && loadKg === null && (
         <p className="t-sub text-text-2">
-          {t("Chưa có mức tạ. Chọn mức bạn làm được {lo}–{hi} lần mà vẫn còn dư khoảng 3 lần.", {
-            lo,
-            hi,
-          })}
+          {seconds
+            ? t("Chưa có mức tạ. Chọn mức bạn giữ được {lo}–{hi} giây.", { lo, hi })
+            : t("Chưa có mức tạ. Chọn mức bạn làm được {lo}–{hi} lần mà vẫn còn dư khoảng 3 lần.", {
+                lo,
+                hi,
+              })}
         </p>
       )}
       {!done && adjustedFrom !== null && loadKg !== null && (
@@ -129,13 +140,22 @@ export function SetRow({
           </button>
         </p>
       )}
-      {form && <SetInputs kind={kind} index={index} logged={done !== undefined} {...form} />}
+      {form && (
+        <SetInputs
+          kind={kind}
+          seconds={seconds}
+          index={index}
+          logged={done !== undefined}
+          {...form}
+        />
+      )}
     </li>
   );
 }
 
 function SetInputs({
   kind,
+  seconds,
   index,
   logged,
   value,
@@ -143,8 +163,13 @@ function SetInputs({
   onSave,
   canSave,
   onDelete,
-}: NonNullable<Props["form"]> & { kind: LoadKind; index: number; logged: boolean }) {
-  const needsRir = kind === "external" && value.rir === null;
+}: NonNullable<Props["form"]> & {
+  kind: LoadKind;
+  seconds: boolean;
+  index: number;
+  logged: boolean;
+}) {
+  const needsRir = kind === "external" && !seconds && value.rir === null;
   const hintId = `rir-hint-${index}`;
   return (
     // data-editor: the screen scrolls the Save button into view above the fixed bar (the margin).
@@ -165,7 +190,7 @@ function SetInputs({
         )}
         <FieldRow
           id={`reps-${index}`}
-          label={t("Số lần")}
+          label={seconds ? t("Số giây") : t("Số lần")}
           type="text"
           inputMode="numeric"
           autoComplete="off"
@@ -174,7 +199,7 @@ function SetInputs({
           onChange={(e) => onChange({ ...value, reps: e.target.value })}
         />
       </List>
-      {kind !== "plyo" && (
+      {kind !== "plyo" && !seconds && (
         <fieldset className="my-3">
           <legend className="mb-1 t-sub font-semibold">{t("Còn làm thêm được mấy lần?")}</legend>
           <Segmented strong>

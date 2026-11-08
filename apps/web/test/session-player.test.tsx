@@ -336,6 +336,40 @@ it("runs a lift this bundle does not know: named by its id, logged, and swappabl
   ]);
 });
 
+it("logs a plank and a carry in seconds, with no RIR to pick (spec §4.7)", async () => {
+  const secs = (lo: number, hi: number, loadKg: number | null): PlannedSet[] =>
+    [0, 1].map(() => ({ targetReps: [lo, hi], targetRir: null, loadKg }));
+  const { db } = await open(
+    planOf([
+      item("front-plank", secs(20, 60, null), { itemKey: "push:fill:0", reasons: [] }),
+      item("farmer-carry", secs(30, 60, 20), { itemKey: "push:1", reasons: [] }),
+    ]),
+  );
+  expect(screen.getAllByText("20–60 giây").length).toBeGreaterThan(0);
+  type(screen.getByLabelText("Số giây"), "45");
+  expect(
+    screen.queryByRole("group", { name: "Còn làm thêm được mấy lần?" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(doneButton());
+  expect(await screen.findByText("Xong: 45 giây")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
+  expect(await screen.findByText("2 hiệp · 30–60 giây · 20 kg")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: `Mở bài ${nameOf("farmer-carry")}` }));
+  await screen.findByRole("heading", { name: nameOf("farmer-carry") });
+  // A carry keeps its kg and saves with no RIR.
+  expect(kgInput().value).toBe("20");
+  type(screen.getByLabelText("Số giây"), "60");
+  expect(doneButton()).toBeEnabled();
+  fireEvent.click(doneButton());
+  expect(await screen.findByText("Xong: 20 kg × 60 giây")).toBeInTheDocument();
+  const logs = await waitForSetLogs(db, 2);
+  expect(logs.map((l) => [l.exerciseId, l.loadKg, l.reps, l.rir])).toEqual([
+    ["front-plank", null, 45, null],
+    ["farmer-carry", 20, 60, null],
+  ]);
+});
+
 it("says so when there is nothing to swap to", async () => {
   await open(planOf([item(BENCH, sets(2, 2, 80))]));
   fireEvent.click(screen.getByRole("button", { name: "Đổi bài" }));
