@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ListItem } from "konsta/react";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
+import { t } from "../lib/i18n.ts";
 import { ChevronRightIcon } from "./icons.tsx";
 
 /**
@@ -277,5 +278,19 @@ export function ActionRow({
         </button>
       </div>
     </div>
+  );
+}
+
+/** Numbered or plain lines as the rows of an inset list. */
+export function TextRows({ lines, numbered = false }: { lines: string[]; numbered?: boolean }) {
+  return (
+    <ul className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
+      {lines.map((line, i) => (
+        <li key={line} className="flex gap-3 px-4 py-3 [&+&]:border-t [&+&]:border-separator">
+          {numbered && <span className="w-4 shrink-0 t-sub text-text-2 num">{i + 1}</span>}
+          <span className="min-w-0 flex-1 t-body">{t(line)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

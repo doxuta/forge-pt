@@ -77,7 +77,7 @@ import { RecordCelebration, recordLine } from "./RecordCelebration.tsx";
 import { RestTimer } from "./RestTimer.tsx";
 import { type SetForm, SetRow } from "./SetRow.tsx";
 import { SwapSheet } from "./SwapSheet.tsx";
-import { GlassButton, GlassGroup, LinkRow, Section } from "./ui.tsx";
+import { GlassButton, GlassGroup, LinkRow, Section, TextRows } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 const PAIN_LOAD_FACTOR = 0.9; // "Giảm 10%"
@@ -1340,20 +1340,6 @@ function SessionHero({ plan }: { plan: ActiveSession["plan"] }) {
       aspect="aspect-[16/9]"
       className="mx-[var(--margin)] mt-1 block w-[calc(100%-2*var(--margin))] rounded-3xl"
     />
-  );
-}
-
-/** Numbered or plain lines as the rows of an inset list. */
-function TextRows({ lines, numbered = false }: { lines: string[]; numbered?: boolean }) {
-  return (
-    <ul className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
-      {lines.map((line, i) => (
-        <li key={line} className="flex gap-3 px-4 py-3 [&+&]:border-t [&+&]:border-separator">
-          {numbered && <span className="w-4 shrink-0 t-sub text-text-2 num">{i + 1}</span>}
-          <span className="min-w-0 flex-1 t-body">{t(line)}</span>
-        </li>
-      ))}
-    </ul>
   );
 }
 
