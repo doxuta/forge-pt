@@ -1594,7 +1594,9 @@ it("never turns a failed Tìm bằng AI into a text search, and lets him ask aga
   expect(aiRow(sheet)).toBeNull();
 });
 
-it("shows a doubted AI estimate unticked, saying why", async () => {
+// Doubted for its energy (15-25 % off its macros) or for being far from store dishes: one note true
+// of both.
+it("shows a doubted AI estimate unticked, saying to check it", async () => {
   openToday({
     "/api/food/parse": [
       200,
@@ -1607,7 +1609,7 @@ it("shows a doubted AI estimate unticked, saying why", async () => {
   const row = await candidate(sheet, "Bánh căn");
   expect(within(row).getByRole("checkbox")).not.toBeChecked();
   expect(
-    within(row).getByText("Số này khác xa các món giống nó. Xem lại rồi hãy thêm."),
+    within(row).getByText("Số này có thể chưa đúng. Xem lại rồi hãy thêm."),
   ).toBeInTheDocument();
 });
 

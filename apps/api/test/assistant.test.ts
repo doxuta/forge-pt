@@ -364,7 +364,7 @@ describe("POST /api/assistant", () => {
       },
     ]);
     expect(body.reply).toContain(
-      "Số AI ước tính cho “phở sốt vang” khác xa các món tương tự nên mình chưa ghi",
+      "Số AI ước tính cho “phở sốt vang” có thể chưa đúng nên mình chưa ghi",
     );
 
     // Flagged alone: why, and not "no dish found".
@@ -375,7 +375,7 @@ describe("POST /api/assistant", () => {
     const only = (await ask("sáng ăn phở sốt vang", undefined, "en")).body;
     expect(only).toEqual({
       reply:
-        "Couldn't log that: The AI's numbers for “phở sốt vang” are far from similar dishes, so they weren't logged. Log it with the + button to check them.",
+        "Couldn't log that: The AI's numbers for “phở sốt vang” may be off, so they weren't logged. Log it with the + button to check them.",
       actions: [],
     });
   });

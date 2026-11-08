@@ -157,9 +157,9 @@ const ESTIMATE_NOTE = "Số calo của món là ước tính.";
 // Spec §5.4: no confidence the model gives itself, no range; what the numbers are, and what to do.
 const GUESS_NOTE =
   "Số của AI tính theo phần quán bình thường, có thể lệch nhiều, nhất là dầu mỡ và cỡ phần. Biết rõ hơn thì sửa số.";
-// The server shows an estimate it doubts (energy 15-25 % off its macros, or far from dishes like
-// it) unticked.
-const FLAG_NOTE = "Số này khác xa các món giống nó. Xem lại rồi hãy thêm.";
+// The server shows an estimate it doubts unticked: its energy 15-25 % off its macros, or far from
+// store dishes like it. One note true of both.
+const FLAG_NOTE = "Số này có thể chưa đúng. Xem lại rồi hãy thêm.";
 // "Tìm bằng AI" never falls back to a text search: the list above it already is one.
 const DISH_NOT_SENT_NOTE = "Không gửi được cho AI. Kiểm tra mạng rồi thử lại.";
 const DISH_FAILED_NOTE = "AI chưa trả lời được lúc này. Thử lại sau, hoặc bấm Tự nhập món.";

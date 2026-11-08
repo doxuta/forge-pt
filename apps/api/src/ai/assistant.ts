@@ -80,8 +80,9 @@ const WITHOUT_AI = "AI đang bận nên Forge tự đọc câu của bạn. Ki�
 const TODAY_ONLY = "Forge chỉ ghi cân nặng của hôm nay, nên số này mình chưa ghi.";
 const CAPPED =
   "Mỗi món tối đa {max} phần: {name} ghi {max} thay vì {n}, phần còn lại ghi thêm bằng nút +.";
+// Flagged for its energy against its macros or for being far from store dishes: true of both.
 const FLAGGED =
-  "Số AI ước tính cho “{name}” khác xa các món tương tự nên mình chưa ghi, ghi bằng nút + để xem lại.";
+  "Số AI ước tính cho “{name}” có thể chưa đúng nên mình chưa ghi, ghi bằng nút + để xem lại.";
 /** A meal or a match on a day the outbox would refuse. */
 const DAYS_BACK = "Chỉ ghi được hôm nay hoặc tối đa 6 ngày trước.";
 
@@ -100,7 +101,7 @@ const EN: Record<string, string> = {
   [CAPPED]:
     "Each dish is capped at {max} servings: {name} is logged as {max}, not {n}. Add the rest with the + button.",
   [FLAGGED]:
-    "The AI's numbers for “{name}” are far from similar dishes, so they weren't logged. Log it with the + button to check them.",
+    "The AI's numbers for “{name}” may be off, so they weren't logged. Log it with the + button to check them.",
   "Bấm Áp dụng để lưu.": "Tap Apply to save.",
   "Mình chưa ghi được: {why}": "Couldn't log that: {why}",
   "Phần chưa ghi được: {why}": "Not logged: {why}",
