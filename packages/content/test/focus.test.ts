@@ -7,12 +7,14 @@ import {
   FOCUSABLE,
   focusExcluded,
   fractionalSetsFromPlans,
+  isLowerPlyo,
   isPlannedSession,
   JARGON_PATTERN,
   type Joint,
   type Level,
   type Muscle,
   neutralInput,
+  type PlannedExercise,
   type PlannedSession,
   projectWeek,
   type Reason,
@@ -222,8 +224,11 @@ describe("the owner's week at 60 minutes (§14.3)", () => {
       const week = projectWeek({ ...base(), focus: r.focus }, KEYS);
       week.forEach((s, i) => {
         const w = without[i] as PlannedSession;
+        // The upper-body drill (spec §4.10) takes what the fill leaves; noFill drops both.
+        const upperPlyo = (e: PlannedExercise) =>
+          e.role === "plyo" && !isLowerPlyo(exerciseById(e.exerciseId));
         expect(
-          s.exercises.filter((e) => !isFill(e)),
+          s.exercises.filter((e) => !isFill(e) && !upperPlyo(e)),
           `${muscles} ${s.slotKey}`,
         ).toEqual(w.exercises);
         expect(s.reasons, `${muscles} ${s.slotKey}`).toEqual(w.reasons);
