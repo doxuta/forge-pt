@@ -53,7 +53,12 @@ export const withoutNumbers = (text: string) =>
 
 /**
  * Reasons for WhySheet. Hidden: params are dropped, so `explain` leaves out every sentence that
- * carries the user's own numbers; fixed card text and citations stay.
+ * carries the user's own numbers; fixed card text and citations stay. A protein ceiling keeps its
+ * mark, masked, so a kidney user's card still leaves out the levels to reach.
  */
 export const whyReasons = (reasons: Reason[], hidden: boolean): Reason[] =>
-  hidden ? reasons.map(({ ruleId }) => ({ ruleId })) : reasons;
+  hidden
+    ? reasons.map(({ ruleId, params }) =>
+        params?.ceiling === undefined ? { ruleId } : { ruleId, params: { ceiling: "•••" } },
+      )
+    : reasons;

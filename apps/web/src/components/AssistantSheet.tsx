@@ -24,6 +24,7 @@ import { useOnline } from "../lib/online.ts";
 import { inSeconds } from "../lib/sessionView.ts";
 import { dayShort, FLAG_WORD, saveDayFlag } from "./DayFlagSheet.tsx";
 import { ScalePicker } from "./FinishSheet.tsx";
+import { KIDNEY_PROTEIN_G_PER_KG, savedTargets } from "./TargetCard.tsx";
 import { ArrowUpIcon, ChatIcon, CheckIcon, DumbbellIcon, MicIcon, QuestionIcon } from "./icons.tsx";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 import { hoursVi, saveSleep } from "./SleepSheet.tsx";
@@ -460,6 +461,16 @@ const GUIDE: Array<{ title: string; lines: string[] }> = [
     ],
   },
 ];
+const PROTEIN_LEFT = "Hôm nay còn thiếu bao nhiêu đạm?";
+/**
+ * A kidney user's protein is a ceiling, so their line never asks what is still missing (owner
+ * ruling: never told to eat more protein). ponytail: read from today's saved targets, which Hôm nay
+ * keeps; with no copy yet the usual line shows. Upgrade path: the targets query.
+ */
+const asked = (line: string) =>
+  line === PROTEIN_LEFT && savedTargets()?.macros.proteinGPerKg === KIDNEY_PROTEIN_G_PER_KG
+    ? "Hôm nay đã ăn bao nhiêu đạm?"
+    : line;
 /** In a workout the sets come first. */
 const IN_SESSION = { title: "Ghi hiệp đang tập", lines: ["Đẩy ngực 40 ký 8 lần"] };
 
@@ -468,9 +479,7 @@ function quickLines(now: Date): string[] {
   const h = now.getHours();
   const meal =
     h < 10 ? "Sáng nay ăn " : h < 15 ? "Trưa nay ăn " : h < 17 ? "Chiều nay ăn " : "Tối nay ăn ";
-  return [meal, "Hôm nay còn thiếu bao nhiêu đạm?", "Sáng nay cân ", "Đêm qua ngủ từ "].map(
-    (line) => t(line),
-  );
+  return [meal, PROTEIN_LEFT, "Sáng nay cân ", "Đêm qua ngủ từ "].map((line) => t(asked(line)));
 }
 
 const lineText = (line: string) => (line.endsWith(" ") ? `${line}…` : line);
@@ -495,7 +504,7 @@ function Guide({
           <h3 className="t-foot font-semibold text-text-2">{t(group.title)}</h3>
           <ul className="mt-1.5 flex flex-wrap gap-2">
             {group.lines
-              .map((line) => t(line))
+              .map((line) => t(asked(line)))
               .map((line) => (
                 <li key={line}>
                   <button

@@ -352,6 +352,31 @@ it("explains the cut rule in the stall card", () => {
   );
 });
 
+it("never tells a kidney user to eat more protein (owner ruling)", () => {
+  // checkin.ts passes the grams as a ceiling under the kidney limit: no "cần", no levels to reach.
+  const kidney = explain({ ruleId: "protein.target", params: { gPerKg: 0.8, ceiling: 64 } });
+  expect(kidney.bodyVi).toContain("Đạm tối đa hôm nay khoảng 64 g (0,8 g cho mỗi kg cân nặng).");
+  expect(kidney.bodyEn).toContain("Today's protein ceiling is about 64 g (0.8 g per kg");
+  for (const text of [kidney.bodyVi, kidney.detailVi])
+    expect(text).not.toMatch(/cần|1,6|2,0|2,4|ăn thêm/);
+  for (const text of [kidney.bodyEn, kidney.detailEn])
+    expect(text).not.toMatch(/need|1\.6|2\.0|2\.4|extra protein/);
+  // Everyone else still reads the amount and the levels.
+  const lifter = explain({
+    ruleId: "protein.target",
+    params: { gPerKg: 2, grams: 160, perMeal: 32 },
+  });
+  expect(lifter.bodyVi).toContain("Hôm nay bạn cần khoảng 160 g đạm");
+  expect(lifter.bodyVi).not.toContain("tối đa hôm nay");
+  expect(lifter.detailVi).toContain("1,6 g mỗi kg");
+  // Ẩn số keeps only the ceiling's mark (whyReasons): still no levels to reach.
+  expect(explain({ ruleId: "protein.target", params: { ceiling: "•••" } }).detailVi).toBe("");
+  // focus.ladder's "enough protein" has the kidney exception.
+  const ladder = explain({ ruleId: "focus.ladder" });
+  expect(ladder.detailVi).toContain("Forge không xét đạm");
+  expect(ladder.detailEn).toContain("Forge doesn't count protein");
+});
+
 it("says why loaded sets need RIR", () => {
   expect(explain({ ruleId: "rir.target", params: { rir: 2 } }).bodyVi).toContain(
     "Với bài có tạ, Forge cần bạn chọn số lần còn lại",
@@ -363,7 +388,7 @@ const PART2_PARAMS: Record<string, string[]> = {
   "energy.maintenance": ["kcal", "prior", "rmr", "pal", "low", "high"],
   "energy.rate": ["direction", "ratePct", "kgPerWeek", "eat", "balance"],
   "energy.caps": ["floor", "gap"],
-  "protein.target": ["gPerKg", "grams", "perMeal"],
+  "protein.target": ["gPerKg", "grams", "ceiling", "perMeal"],
   "macros.split": ["fat", "carb", "fiber", "fiberMin"],
   "safety.limits": [],
   "weight.trend": [

@@ -276,6 +276,7 @@ export default {
   "Hôm nay bị sốt, nghỉ tập": "I have a fever today, skipping training",
   "Hỏi về hôm nay và tuần này": "Ask about today and this week",
   "Hôm nay còn thiếu bao nhiêu đạm?": "How much protein do I still need today?",
+  "Hôm nay đã ăn bao nhiêu đạm?": "How much protein have I eaten today?",
   "Buổi tập hôm nay có gì?": "What's in today's workout?",
   "Tuần này tôi tập mấy buổi rồi?": "How many workouts have I done this week?",
   "Ghi hiệp đang tập": "Log a set",

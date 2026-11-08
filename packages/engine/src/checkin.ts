@@ -691,12 +691,15 @@ export function targetsView(x: {
     });
   reasons.push({
     ruleId: "protein.target",
-    params: {
-      gPerKg: macros.proteinGPerKg,
-      grams: macros.proteinG,
-      // 0.4 g/kg × 3–4 meals would exceed the 0.8 g/kg kidney cap, so the per-meal sentence goes.
-      ...(ctx.limits.noHighProtein ? {} : { perMeal: macros.proteinPerMealG }),
-    },
+    // A kidney user is never told to eat more protein (owner ruling): the grams go as a ceiling,
+    // and 0.4 g/kg × 3–4 meals would exceed the 0.8 g/kg cap, so the per-meal sentence goes.
+    params: ctx.limits.noHighProtein
+      ? { gPerKg: macros.proteinGPerKg, ceiling: macros.proteinG }
+      : {
+          gPerKg: macros.proteinGPerKg,
+          grams: macros.proteinG,
+          perMeal: macros.proteinPerMealG,
+        },
   });
   reasons.push({
     ruleId: "macros.split",

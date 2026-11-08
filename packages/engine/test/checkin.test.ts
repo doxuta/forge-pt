@@ -1060,13 +1060,14 @@ it("builds today's view with reasons in order", () => {
     grams: 160,
     perMeal: 32,
   });
-  // kidney: 0.4 g/kg × 3–4 meals would be 1.2–1.6 g/kg, above the 0.8 g/kg cap, so the per-meal sentence goes
+  // kidney: 0.4 g/kg × 3–4 meals would be 1.2–1.6 g/kg, above the 0.8 g/kg cap, so the per-meal
+  // sentence goes; the grams go as a ceiling, never as an amount the user "needs" (owner ruling).
   const kidney: EnergyContext = { ...A, limits: { ...NONE, noHighProtein: true } };
   expect(
     targetsView({ records: [startRecord(kidney, DAY0)], ctx: kidney, today: DAY0 }).reasons.find(
       (r) => r.ruleId === "protein.target",
     )!.params,
-  ).toEqual({ gPerKg: 0.8, grams: 64 });
+  ).toEqual({ gPerKg: 0.8, ceiling: 64 });
 });
 it("shows this week's change, its undo and the safety re-clamp on read", () => {
   const rs = simulate(2500, M.slice(0, 3)); // ends with the 11-23 adjustment

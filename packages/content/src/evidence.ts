@@ -1276,6 +1276,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Đạm giúp giữ và xây cơ, nên Forge đặt mức đạm mỗi ngày theo cân nặng của bạn. " +
       "Hôm nay bạn cần khoảng {grams} g đạm ({gPerKg} g cho mỗi kg cân nặng). " +
+      "Đạm tối đa hôm nay khoảng {ceiling} g ({gPerKg} g cho mỗi kg cân nặng). " +
       "Chia ít nhất 3–4 bữa, mỗi bữa khoảng {perMeal} g. " +
       "Khi có bệnh thận, mức đạm Forge đưa ra là mức tối đa, không phải mức phải ăn đủ.",
     detailVi:
@@ -1287,6 +1288,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyEn:
       "Protein helps keep and build muscle, so Forge sets your daily protein from your body weight. " +
       "Today you need about {grams} g of protein ({gPerKg} g per kg of body weight). " +
+      "Today's protein ceiling is about {ceiling} g ({gPerKg} g per kg of body weight). " +
       "Spread it over at least 3–4 meals, about {perMeal} g each. " +
       "With kidney disease, Forge's protein figure is a ceiling, not an amount you must reach.",
     detailEn:
@@ -1974,7 +1976,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     detailVi:
       "Mỗi bước thêm không quá 30% số hiệp đang có, và tổng không quá 20 hiệp mỗi tuần (người tập lâu năm: 25). " +
       "Trong 3 tuần đầu của khối và sau mỗi bước thêm hiệp, Forge không tính vòng đo, vì cơ còn giữ nước khi mới tập nhiều hơn. " +
-      "Đủ đạm là từ 1,6 g/kg, ít nhất 5 ngày mỗi tuần; ngủ đủ là từ 7 giờ; đi tập đủ là từ 80% số buổi; đủ nặng là từ 80% số hiệp ưu tiên dừng khi còn dư 1 đến 3 lần. " +
+      "Đủ đạm là từ 1,6 g/kg, ít nhất 5 ngày mỗi tuần (khi câu hỏi sức khỏe đặt mức đạm tối đa, Forge không xét đạm); ngủ đủ là từ 7 giờ; đi tập đủ là từ 80% số buổi; đủ nặng là từ 80% số hiệp ưu tiên dừng khi còn dư 1 đến 3 lần. " +
       "Khi cân tăng chậm hoặc đang giảm, Forge không bao giờ thêm hiệp.",
     titleEn: "What Forge does when a priority muscle isn't growing",
     bodyEn:
@@ -1987,7 +1989,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     detailEn:
       "Each step adds no more than 30% of the current sets, and the total stays at 20 sets a week at most (long-time lifters: 25). " +
       "For the first 3 weeks of a block and after each added step, Forge doesn't count the tape, because a muscle holds water when it starts doing more. " +
-      "Enough protein means 1.6 g/kg or more at least 5 days a week; enough sleep, 7 hours or more; every workout, 80% of sessions or more; hard enough, 80% of priority sets or more stopped 1 to 3 reps short. " +
+      "Enough protein means 1.6 g/kg or more at least 5 days a week (when your health answers set a protein ceiling, Forge doesn't count protein); enough sleep, 7 hours or more; every workout, 80% of sessions or more; hard enough, 80% of priority sets or more stopped 1 to 3 reps short. " +
       "While your weight is rising too slowly or dropping, Forge never adds sets.",
     sources: [
       SCARPELLI_2022,

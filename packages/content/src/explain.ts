@@ -154,13 +154,16 @@ export function explain(r: Reason): {
       detailEn: "",
       sources: [],
     };
+  // A ceiling (protein under kidney disease) is no amount to reach: the details on the levels to
+  // reach are not for that reader (owner ruling: a kidney user is never told to eat more protein).
+  const detail = r.params?.ceiling === undefined;
   return {
     titleVi: card.titleVi,
     bodyVi: fill(card.bodyVi, r.params, "vi"),
-    detailVi: fill(card.detailVi ?? "", r.params, "vi"),
+    detailVi: detail ? fill(card.detailVi ?? "", r.params, "vi") : "",
     titleEn: card.titleEn ?? "",
     bodyEn: fill(card.bodyEn ?? "", r.params, "en"),
-    detailEn: fill(card.detailEn ?? "", r.params, "en"),
+    detailEn: detail ? fill(card.detailEn ?? "", r.params, "en") : "",
     sources: card.sources,
   };
 }

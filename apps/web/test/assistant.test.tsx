@@ -628,6 +628,21 @@ it("sets the chat button in the middle of the tab bar on the root tabs, not in t
   expect(log.parentElement?.contains(chat)).toBe(false);
 });
 
+it("never asks a kidney user what protein is still missing (owner ruling)", async () => {
+  // The saved copy of today's targets, as Hôm nay leaves it: protein is a 0.8 g/kg ceiling.
+  localStorage.setItem(
+    "forge.saved.u1.targets",
+    JSON.stringify({ day: TODAY, macros: { proteinG: 56, proteinGPerKg: 0.8 } }),
+  );
+  openToday({});
+  const sheet = await openChat();
+  const guide = within(sheet).getByRole("region", { name: "Cách dùng Hỏi Forge" });
+  expect(within(guide).queryByText(/còn thiếu bao nhiêu đạm/)).toBeNull();
+  expect(
+    within(guide).getByRole("button", { name: "Hôm nay đã ăn bao nhiêu đạm?" }),
+  ).toBeInTheDocument();
+});
+
 it("opens an empty chat on a guide to what Forge does: a question goes out, a line waits", async () => {
   openToday({ "/api/assistant": [200, reply([], "Còn 88 g đạm.")] });
   const sheet = await openChat();
