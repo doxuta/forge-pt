@@ -27,6 +27,8 @@ export function recordLine(r: SessionRecord): string {
       });
     case "reps":
       return t("{name} — {n} lần (trước {was} lần)", { name, n: r.value, was: r.previous });
+    case "seconds":
+      return t("{name} — {n} giây (trước {was} giây)", { name, n: r.value, was: r.previous });
   }
 }
 

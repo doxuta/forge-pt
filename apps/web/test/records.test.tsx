@@ -333,6 +333,10 @@ it("keeps every decimal of a lifted load, while the estimate rounds to 0,1 kg", 
   expect(recordLine({ exerciseId: BENCH, kind: "e1rm", value: 93.333, previous: 80 })).toBe(
     `${nameOf(BENCH)} — sức mạnh ước tính 93,3 kg (trước 80 kg)`,
   );
+  // A hold's record is in seconds (spec §4.7).
+  expect(recordLine({ exerciseId: "front-plank", kind: "seconds", value: 60, previous: 45 })).toBe(
+    `${nameOf("front-plank")} — 60 giây (trước 45 giây)`,
+  );
 });
 
 it("names records in English when English is on", () => {
@@ -347,6 +351,9 @@ it("names records in English when English is on", () => {
     expect(recordLine({ exerciseId: PUSH_UP, kind: "reps", value: 12, previous: 10 })).toBe(
       `${pushUp} — 12 reps (was 10)`,
     );
+    expect(
+      recordLine({ exerciseId: "front-plank", kind: "seconds", value: 60, previous: 45 }),
+    ).toBe(`${exerciseById("front-plank")?.nameEn} — 60 s (was 45 s)`);
     render(<RecordCelebration text="New record: X" onClose={() => {}} />);
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
   } finally {

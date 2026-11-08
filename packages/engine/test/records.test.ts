@@ -92,6 +92,31 @@ describe("bestOf", () => {
     expect(bestOf(pushUp, sets)).toEqual({ exerciseId: pushUp.id, kind: "reps", value: 15 });
   });
 
+  it("takes a hold's longest set in seconds, and a carry's heaviest load held for the range", () => {
+    const plank: Exercise = {
+      ...pushUp,
+      id: "front-plank",
+      repRange: [20, 60],
+      measure: "seconds",
+    };
+    expect(bestOf(plank, [set(plank.id, null, 45, null), set(plank.id, null, 60, null)])).toEqual({
+      exerciseId: plank.id,
+      kind: "seconds",
+      value: 60,
+    });
+    const carry: Exercise = {
+      ...lateralRaise,
+      id: "farmer-carry",
+      repRange: [30, 60],
+      measure: "seconds",
+    };
+    expect(bestOf(carry, [set(carry.id, 24, 40, null), set(carry.id, 28, 20, null)])).toEqual({
+      exerciseId: carry.id,
+      kind: "load",
+      value: 24,
+    });
+  });
+
   it("has no record for plyometrics", () => {
     expect(bestOf(boxJump, [set(boxJump.id, null, 5, null)])).toBeNull();
   });
@@ -150,6 +175,12 @@ describe("isNewRecord", () => {
     const reps = (value: number): PersonalBest => ({ exerciseId: "b", kind: "reps", value });
     expect(isNewRecord(reps(12), reps(12))).toBe(false);
     expect(isNewRecord(reps(12), reps(13))).toBe(true);
+  });
+
+  it("needs at least 5 more seconds: one more is no record", () => {
+    const secs = (value: number): PersonalBest => ({ exerciseId: "b", kind: "seconds", value });
+    expect(isNewRecord(secs(40), secs(44))).toBe(false);
+    expect(isNewRecord(secs(40), secs(45))).toBe(true);
   });
 
   it("ignores a different kind or exercise", () => {

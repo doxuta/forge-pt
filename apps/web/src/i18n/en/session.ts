@@ -106,6 +106,7 @@ export default {
   "{name} — {kg} kg (trước {was} kg)": "{name} — {kg} kg (was {was} kg)",
   "{name} — {n} lần (trước {was} lần)":
     "{name} — {n} rep (was {was})|{name} — {n} reps (was {was})",
+  "{name} — {n} giây (trước {was} giây)": "{name} — {n} s (was {was} s)",
   Đóng: "Close",
 
   // Swap and pain (SwapSheet, PainSheet)

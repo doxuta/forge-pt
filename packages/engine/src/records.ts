@@ -1,7 +1,7 @@
 import type { Exercise, SetLog } from "./domain.ts";
 import { estimateE1rm, withoutTypos } from "./e1rm.ts";
 
-export type RecordKind = "e1rm" | "load" | "reps";
+export type RecordKind = "e1rm" | "load" | "reps" | "seconds";
 
 export interface PersonalBest {
   exerciseId: string;
@@ -9,8 +9,11 @@ export interface PersonalBest {
   value: number;
 }
 
-/** Smallest gain that counts as a new record, per kind (kg for e1rm/load, reps for reps). */
-const MIN_GAIN: Record<RecordKind, number> = { e1rm: 0.5, load: 0.01, reps: 1 };
+/**
+ * Smallest gain that counts as a new record, per kind (kg for e1rm/load, reps, seconds). Seconds take
+ * a coarse 5 s (code-exercises.txt b2.5): one second more would be a "Kỷ lục mới" nearly every time.
+ */
+const MIN_GAIN: Record<RecordKind, number> = { e1rm: 0.5, load: 0.01, reps: 1, seconds: 5 };
 /** Absorbs float noise from computed e1RMs so an exact 0.5 kg gain still counts. */
 const EPSILON = 1e-9;
 
@@ -21,7 +24,8 @@ function maxOf(values: number[]): number | null {
 /**
  * Best working-set result for one exercise. `sets` must all belong to `ex`.
  * e1rm: highest e1RM of sets with at least 1 rep (null RIR counts as 0); load: heaviest set inside the rep range;
- * reps: most reps; plyometrics have no record.
+ * reps: most reps; seconds: a hold's longest set (spec §4.7; a carry moves by load, so its record is
+ * "load", the heaviest set held for the range's bottom); plyometrics have no record.
  */
 export function bestOf(ex: Exercise, sets: SetLog[]): PersonalBest | null {
   if (ex.pattern === "plyometric") return null;
@@ -29,7 +33,7 @@ export function bestOf(ex: Exercise, sets: SetLog[]): PersonalBest | null {
   let kind: RecordKind;
   let value: number | null;
   if (ex.loadType === "bodyweight") {
-    kind = "reps";
+    kind = ex.measure === "seconds" ? "seconds" : "reps";
     value = maxOf(working.map((s) => s.reps));
   } else if (ex.e1rmEligible) {
     kind = "e1rm";
