@@ -300,7 +300,8 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     return muscle ? { ruleId: "pain.skip_muscle", params: { muscle } } : undefined;
   };
 
-  // Step 1: last time's exercise for this item if still usable, else the best-ranked match.
+  // Step 1: last time's exercise for this item if still usable, else the best-ranked match. A step
+  // that then leaves the lift out for time takes back the pain reason pushed here (reasons.length).
   const pick = (
     itemKey: string,
     matches: (e: Exercise) => boolean,
@@ -652,6 +653,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   if (input.focus && !input.shortSession)
     for (const p of input.focus.placements.filter((x) => x.slotKey === slotKey)) {
       const itemKey = `${slotKey}:focus:${p.muscle}`;
+      const said = reasons.length;
       const picked = pick(itemKey, focusMatchesIn(p.muscle, slot), focusRank);
       if (!("id" in picked)) {
         pushUnique(reasons, picked);
@@ -692,6 +694,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       if (estimateMinutes(withIt(added)) > input.minutesAvailable) {
         // Sets short of the target once this placement is gone.
         const sets = Math.ceil(target - planned + p.sets - 1e-9);
+        reasons.length = said; // pick()'s pain reason went with the placement left out
         pushUnique(reasons, { ruleId: "focus.no_time", params: { muscle: p.muscle, sets } });
         continue;
       }
@@ -724,6 +727,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   ) {
     const itemKey = `${slotKey}:fill:0`;
     const light = (e: Exercise) => Number(level !== "novice" && LIGHT_CORE.has(e.id));
+    const said = reasons.length;
     const picked = pick(
       itemKey,
       (e) => e.pattern === "core" && e.coreType !== undefined && !isFlexion(e),
@@ -748,7 +752,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       if (fitsIn(added)) {
         used.add(picked.id);
         exercises = [...exercises, added];
-      }
+      } else reasons.length = said; // pick()'s pain reason went with the lift left out
     }
   }
 
@@ -766,6 +770,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     exercises.some((e) => e.role !== "plyo")
   ) {
     const itemKey = `${slotKey}:plyo:0`;
+    const said = reasons.length;
     const picked = pick(
       itemKey,
       (e) => e.blockRole !== undefined && upperRoles.includes(e.blockRole),
@@ -781,7 +786,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       if (estimateMinutes([added, ...exercises]) <= input.minutesAvailable) {
         used.add(picked.id);
         exercises = [added, ...exercises];
-      }
+      } else reasons.length = said; // pick()'s pain reason went with the drill left out
     }
   }
 

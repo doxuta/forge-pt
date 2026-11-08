@@ -1550,6 +1550,34 @@ it("UPPER PLYO: push and pull open on one upper-body drill, 1x3, in spare minute
   expect(drills(at90("push", { painJoints: shoulder }))).toEqual([]);
 });
 
+it("UPPER PLYO and CORE FILL: a step left out for time says nothing of the pain it passed over", () => {
+  // Last time's lift on the item hurts, so pick() ranks another; the reason belongs to a lift added.
+  const sore = (itemKey: string, id: string, minutesAvailable: number) =>
+    buildSession(
+      base({
+        templateKey: "ulppl5",
+        slotKey: "pull",
+        minutesAvailable,
+        lastExerciseForItem: new Map([[itemKey, id]]),
+        painJoints: new Map([[id, "hip"]]),
+      }),
+    );
+  const hip = { ruleId: "pain.skip_joint", params: { joint: "hip" } };
+  const drill = sore("pull:plyo:0", "med-ball-rotational-throw", 90);
+  expect(drill.exercises.filter(isUpperPlyo).length).toBe(1);
+  expect(drill.reasons).toContainEqual(hip);
+  for (const minutes of [46, 50]) {
+    const s = sore("pull:plyo:0", "med-ball-rotational-throw", minutes);
+    expect(s.exercises.filter(isUpperPlyo), `${minutes}`).toEqual([]);
+    expect(s.reasons, `${minutes}`).not.toContainEqual(hip);
+  }
+  // The fill: no minutes left for it at 44, so no word of its pain either.
+  const fill = sore("pull:fill:0", "pallof-press", 44);
+  expect(fill.exercises.some((e) => e.itemKey === "pull:fill:0")).toBe(false);
+  expect(fill.reasons).not.toContainEqual(hip);
+  expect(sore("pull:fill:0", "pallof-press", 90).reasons).toContainEqual(hip);
+});
+
 it("UPPER PLYO: the drills on push and pull eat none of the week's 2 jump sessions (spec §4.10)", () => {
   // ulppl5 runs upper, lower, push, pull, legs: were push or pull counted, legs would lose its block.
   const week = weekOf({ templateKey: "ulppl5", minutesAvailable: 90 });
