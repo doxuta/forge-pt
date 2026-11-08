@@ -134,6 +134,8 @@ const DRINK_HEADS = [
   "sữa tươi",
   "sữa đậu",
   "sữa hạt",
+  "sữa hạnh nhân",
+  "whey pha",
   "soda",
   "ca cao",
   "cacao",

@@ -11,7 +11,8 @@ import {
 import FROZEN from "./foods-frozen.json" with { type: "json" };
 
 // dish-inventory.txt §3, "Mục tiêu 1": the 221 dishes after spec §5.7's moves, plus batches A and B
-// (spec §5.8). Sinh tố whey is a drink, so do-uong has one more and gym one less.
+// (spec §5.8). Sinh tố whey, Whey pha sữa and Sữa hạnh nhân không đường are drinks, so do-uong has
+// three more and gym three fewer.
 const TARGETS = {
   "bun-pho-mi": 151,
   com: 85,
@@ -22,13 +23,13 @@ const TARGETS = {
   "banh-xoi-chao": 116,
   "che-an-vat": 129,
   "trai-cay": 47,
-  "do-uong": 149,
+  "do-uong": 151,
   "lau-nhau": 34,
   "thuc-an-nhanh": 33,
   "dong-goi": 56,
   "gia-vi": 45,
   "nguyen-lieu": 74,
-  gym: 78,
+  gym: 76,
 } as const;
 
 // Spec appendix A.1: the Đà Nẵng dishes the owner eats first.
