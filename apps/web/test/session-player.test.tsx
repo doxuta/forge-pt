@@ -280,6 +280,62 @@ it("keeps swappedFrom pointing at the originally planned exercise after two swap
   expect(log).toMatchObject({ exerciseId: MACHINE, swappedFrom: BENCH, setIndex: 0 });
 });
 
+it("lists every swap of a plyo item in a sheet that scrolls (spec §4.2)", async () => {
+  const jumps = ["broad-jump", "lateral-bound", "squat-jump", "pogo-hops", "split-squat-jump"];
+  await open(
+    planOf([
+      item(BOX_JUMP, [{ targetReps: [3, 5], targetRir: null, loadKg: null }], {
+        itemKey: "lower_a:plyo:0",
+        role: "plyo",
+        substitutes: jumps,
+      }),
+    ]),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Đổi bài" }));
+  const sheet = screen.getByRole("dialog", { name: "Đổi bài" });
+  // Konsta's sheet clips what overflows it: the title and every choice sit in one scroller.
+  const scroller = within(sheet)
+    .getByRole("heading", { name: "Đổi bài" })
+    .closest(".overflow-y-auto");
+  expect(scroller?.className).toMatch(/max-h-/);
+  for (const id of jumps)
+    expect(scroller).toContainElement(within(sheet).getByRole("button", { name: nameOf(id) }));
+});
+
+// registerType "prompt": an old bundle can be handed a plan with a lift its catalog lacks.
+it("runs a lift this bundle does not know: named by its id, logged, and swappable", async () => {
+  const { db } = await open(
+    planOf([
+      item("medicine-ball-slam", [{ targetReps: [5, 8], targetRir: null, loadKg: null }], {
+        itemKey: "pull_a:plyo:0",
+        role: "plyo",
+        substitutes: [BOX_JUMP],
+      }),
+      item("new-core-lift", sets(2, 2, null), { itemKey: "pull_a:fill:0", role: "accessory" }),
+    ]),
+  );
+  expect(screen.getByRole("heading", { name: "medicine-ball-slam" })).toBeInTheDocument();
+  await logSet({ reps: "6" });
+  await waitForSetLogs(db, 1);
+  fireEvent.click(screen.getByRole("button", { name: "Đổi bài" }));
+  expect(
+    within(screen.getByRole("dialog", { name: "Đổi bài" })).getByRole("button", {
+      name: nameOf(BOX_JUMP),
+    }),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+  // The unknown lift that is not a jump: read as a loaded one, it asks for kg and RIR.
+  fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Mở bài new-core-lift" }));
+  await screen.findByRole("heading", { name: "new-core-lift" });
+  await logSet({ kg: "20", reps: "10", rir: "2" });
+  const logs = await waitForSetLogs(db, 2);
+  expect(logs.map((l) => [l.exerciseId, l.reps])).toEqual([
+    ["medicine-ball-slam", 6],
+    ["new-core-lift", 10],
+  ]);
+});
+
 it("says so when there is nothing to swap to", async () => {
   await open(planOf([item(BENCH, sets(2, 2, 80))]));
   fireEvent.click(screen.getByRole("button", { name: "Đổi bài" }));
