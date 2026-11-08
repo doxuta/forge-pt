@@ -48,7 +48,8 @@ const HAYSTACK = new Map(
         e.nameVi,
         e.nameEn,
         ...e.primary.flatMap((m) => [MUSCLE_VI[m], MUSCLE_EN[m]]),
-        e.pattern === "plyometric" ? "plyometrics plyo" : "",
+        // "plyo" is a prefix of it, so it finds these too.
+        e.pattern === "plyometric" ? "plyometrics" : "",
         e.pattern === "core" ? "core" : "",
       ].join(" "),
     ),
