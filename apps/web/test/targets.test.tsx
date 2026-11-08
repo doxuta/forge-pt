@@ -270,6 +270,30 @@ it("never says 'Tuần này' on Hôm nay", async () => {
   expect(screen.queryByText(/Tuần này/)).toBeNull();
 });
 
+it("links no protein-to-reach topics from a kidney user's protein card (owner ruling)", async () => {
+  const protein = (params: Record<string, number>) => [
+    200,
+    {
+      ...TARGETS,
+      macros: { ...TARGETS.macros, proteinGPerKg: 0.8, proteinG: 56 },
+      reasons: [{ ruleId: "protein.target", params }],
+    },
+  ];
+  openToday(protein({ gPerKg: 2, grams: 160, perMeal: 32 }) as Reply);
+  await openDetails();
+  fireEvent.click(screen.getByRole("button", { name: "Cách Forge tính chỉ tiêu hôm nay" }));
+  const plain = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
+  expect(within(plain).getByText("Whey có cần không?")).toBeInTheDocument();
+  cleanup();
+  openToday(protein({ gPerKg: 0.8, ceiling: 56 }) as Reply);
+  await openDetails();
+  fireEvent.click(screen.getByRole("button", { name: "Cách Forge tính chỉ tiêu hôm nay" }));
+  const kidney = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
+  expect(within(kidney).getByText(/Đạm tối đa hôm nay khoảng 56 g/)).toBeInTheDocument();
+  expect(within(kidney).queryByText("Whey có cần không?")).toBeNull();
+  expect(within(kidney).queryByText(/1,6 g/)).toBeNull();
+});
+
 it("does not repeat a week change that was undone", async () => {
   openToday([
     200,

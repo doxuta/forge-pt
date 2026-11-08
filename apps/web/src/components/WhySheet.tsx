@@ -74,7 +74,13 @@ export function WhySheet({
 }) {
   const cards = [...unique(reasons, labelled)];
   const readMore = [
-    ...new Set([...topics, ...cards.flatMap(([, c]) => READ_MORE.get(c.reason.ruleId) ?? [])]),
+    ...new Set([
+      ...topics,
+      // A protein ceiling (kidney disease) links no topic on eating enough protein (owner ruling).
+      ...cards.flatMap(([, c]) =>
+        c.reason.params?.ceiling === undefined ? (READ_MORE.get(c.reason.ruleId) ?? []) : [],
+      ),
+    ]),
   ].flatMap((id) => explainTopic(id) ?? []);
   return (
     <ModalSheet label={t("Tìm hiểu thêm")} onClose={onClose}>
