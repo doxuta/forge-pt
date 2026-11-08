@@ -989,7 +989,7 @@
   {
     "id": "com-tam-suon",
     "nameVi": "Cơm tấm sườn",
-    "aliases": ["cơm sườn"],
+    "aliases": ["cơm sườn", "cơm tấm"],
     "category": "com",
     "priority": "A",
     "serving": "1 đĩa",

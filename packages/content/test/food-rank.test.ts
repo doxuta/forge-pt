@@ -43,6 +43,9 @@ describe("pins (spec §5.1, §5.2)", () => {
     expect(top("bánh")).toBe("banh-mi-thit");
     expect(top("trứng")).toBe("trung-chien");
     expect(top("bò kho")).toBe("bo-kho");
+    // Bare too: the "Tam" of Cơm gà Tam Kỳ, typed as written, is no reason to pass cơm tấm.
+    expect(top("com tam")).toBe("com-tam-suon");
+    expect(picks("1 dia com tam")).toEqual(["com-tam-suon×1"]);
     // Canh bún is priority C, Bánh canh only holds the word.
     expect(top("canh")).toBe("canh-chua-ca");
   });
