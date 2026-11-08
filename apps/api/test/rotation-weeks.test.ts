@@ -218,7 +218,13 @@ describe("twelve weeks of plyo and core (spec §4.5, the 14 E1 lifts)", () => {
   it("keeps at least one jump session a week under a leg focus at 60 min (§4.5)", async () => {
     for (const template of ["ulppl5", "ul4"] as const) {
       const legs: Muscle[] = ["quads", "glutes", "hamstrings"];
-      const c = { template, level: "intermediate", minutes: 60, focus: true, focusMuscles: legs };
+      const c: Config = {
+        template,
+        level: "intermediate",
+        minutes: 60,
+        focus: true,
+        focusMuscles: legs,
+      };
       for (const [w, wk] of (await simulate(c)).entries()) {
         const label = `${template} leg focus week ${w + 1}`;
         expectJumps(wk.plans, label);
