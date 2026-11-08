@@ -2728,7 +2728,7 @@ const CATALOG: Record<string, Entry> = {
   },
   "bird-dog": {
     nameEn: "Bird Dog",
-    nameVi: "Bird dog (chó chim)",
+    nameVi: "Bird dog (quỳ duỗi chéo tay chân)",
     pattern: "core",
     primary: ["abs", "lower_back"],
     secondary: ["glutes"],
@@ -3358,7 +3358,7 @@ const CATALOG: Record<string, Entry> = {
     blockRole: "jump",
     cuesVi: [
       "Đứng một chân, bật về trước và đáp lại bằng đúng chân đó",
-      "Đáp khẽ, gối đi theo hướng mũi chân",
+      "Tiếp đất thật nhẹ, gối đi theo hướng mũi chân",
       "Đứng vững rồi mới bật tiếp, làm xong đổi chân",
       "Gối đổ vào trong là chưa nên tập bài này: quay lại bài hai chân",
     ],
@@ -3381,7 +3381,7 @@ const CATALOG: Record<string, Entry> = {
     cuesVi: [
       "Đứng một chân cạnh một vật thấp hoặc một vạch",
       "Bật sang ngang rồi bật về chỗ cũ, cùng một chân",
-      "Đáp khẽ, gối không đổ vào trong",
+      "Tiếp đất thật nhẹ, gối không đổ vào trong",
       "Mất thăng bằng thì đặt chân kia xuống và nghỉ",
     ],
   },
