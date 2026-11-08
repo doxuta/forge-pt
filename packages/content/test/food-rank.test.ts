@@ -69,6 +69,11 @@ describe("pins (spec §5.1, §5.2)", () => {
 
   it("drops filler, sizes and the plain bowl from the dish", () => {
     expect(picks("ăn cơm")).toEqual(["com-trang×1"]);
+    // The box too: "ăn" is not the An of Cơm gà Hội An, typed with marks or without.
+    expect(top("ăn cơm")).toBe("com-trang");
+    expect(top("an com")).toBe("com-trang");
+    expect(top("cơm gà hội an")).toBe("com-ga-hoi-an");
+    expect(top("rau muống xào tỏi")).toBe("rau-muong-xao-toi");
     expect(picks("ăn ức gà")).toEqual(["uc-ga-luoc×1"]);
     expect(top("cơm tấm lớn")).toBe("com-tam-suon");
     // guessFoods has no loose score, so these hold only if the size word goes.

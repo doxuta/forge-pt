@@ -421,10 +421,17 @@ const partsOf = (text: string) =>
  */
 export function searchFoods(q: string, limit = 8): Found {
   const marks = marksOf(q);
-  const all = search(q, marks);
+  // Like guessFoods, past filler: "ăn cơm" is cơm, not the An of Cơm gà Hội An. A whole label keeps
+  // every word ("cơm gà hội an", "rau muống xào tỏi"); text without filler is searched as typed.
+  const plain = normalizeVi(q);
+  const bare = stripped(plain, FILLER);
+  const all =
+    bare === plain || bare === "" || dishNamed(splitQuantity(q).rest)
+      ? search(q, marks)
+      : search(bare, marks);
   if (all.foods.length === 0 && partsOf(q).length === 1) {
-    // Like guessFoods, the loose score reads past filler: "ăn chay" is chay.
-    const amount = splitQuantity(stripped(normalizeVi(q), FILLER));
+    // The loose score reads past filler too: "ăn chay" is chay.
+    const amount = splitQuantity(bare);
     const close = scored(amount.rest, marks).filter((h) => h.cover >= LOOSE_COVER);
     return found(
       close.slice(0, limit).map((h) => h.food),
