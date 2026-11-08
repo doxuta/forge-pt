@@ -263,13 +263,24 @@ function matches(
   const exact = (h: Hit) => (h.rank === 0 ? 0 : h.rank === 0.5 && !raw(h) ? 1 : 2);
   const before = (a: Hit, b: Hit) =>
     (a.miss - b.miss || exact(a) - exact(b) || b.bonus - a.bonus || a.rank - b.rank) < 0;
+  // Each term takes a word of its own, whole or its start: in "1 chén chè" the unit took "chén", so
+  // "chè" does not ride on it into Cơm trắng's "chén cơm". ponytail: greedy, longest term first and
+  // a whole word before a word start; a fuller matching is only needed for odd repeats.
+  const longest = [...terms].sort((a, b) => b.length - a.length);
+  const holds = (label: Label) => {
+    const free = [...label.words];
+    return longest.every((t) => {
+      let i = free.indexOf(t);
+      if (i < 0 && !whole.has(t)) i = free.findIndex((w) => w.startsWith(t));
+      return i >= 0 && free.splice(i, 1).length > 0;
+    });
+  };
   const hits: Hit[] = [];
   for (const { food, order, labels } of INDEX) {
     let best: Hit | undefined;
     for (const label of labels) {
       if (unit && label.words[0] !== unit) continue;
-      if (!terms.every((t) => label.words.some((w) => (whole.has(t) ? w === t : w.startsWith(t)))))
-        continue;
+      if (!holds(label)) continue;
       const hit = { food, order, ...labelHit(label) };
       if (!best || before(hit, best)) best = hit;
     }

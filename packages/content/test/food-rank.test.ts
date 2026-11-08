@@ -114,6 +114,13 @@ describe("pins (spec §5.1, §5.2)", () => {
       ).toEqual([id]);
   });
 
+  it("matches each typed word to its own word of the label", () => {
+    // "chè" must not ride on the "chén" the unit already took: Cơm trắng's "chén cơm" has no chè.
+    const che = ["che-dau-xanh", "che-ba-mau", "che-thai"];
+    for (const q of ["1 chén chè", "2 chén chè", "chén chè"]) expect(che, q).toContain(top(q));
+    expect(picks("1 chén chè")[0]).toMatch(/^che-/);
+  });
+
   it("reads the new units, and mỳ and tíu as mì and tiếu", () => {
     for (const [q, id, n] of [
       ["2 khúc cá", "ca-kho-to", 2],
