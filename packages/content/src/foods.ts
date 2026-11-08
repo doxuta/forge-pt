@@ -401,13 +401,9 @@ const HARD = /(?<!\d),|,(?!\d)|\+|;/;
 const SOFT = /( va | voi | kem | them )/;
 const SOFT_WORDS = ["va", "voi", "kem", "them"];
 
-/** The text with "kèm" typed with its mark as a hard separator: "trà đá kèm kem" is two dishes. */
-const withKem = (text: string) =>
-  normalizeVi(text.normalize("NFC").replace(/(^|\s)kèm(?=\s|$)/giu, "$1,"));
-
 /** The parts of a typed text, as guessFoods splits them on hard and soft separators. */
 const partsOf = (text: string) =>
-  withKem(text)
+  normalizeVi(text)
     .split(HARD)
     .flatMap((hard) => hard.split(SOFT).filter((_, i) => i % 2 === 0))
     .map((p) => p.trim())
@@ -492,8 +488,9 @@ const pickOf = (food: Food, { quantity, grams, asked }: Found): FoodPick => ({
 });
 
 /**
- * The /food/parse answer without AI: the meal split on ",", ";", "+" and "kèm", then on "và",
- * "với", "kem" and "thêm" unless a dish is named with them, the top dish of each part at size M
+ * The /food/parse answer without AI: the meal split on ",", ";" and "+", then on "và", "với",
+ * "kèm" and "thêm" unless a dish is named with them ("trà đá kèm kem" is two dishes: no label holds
+ * kem past its first word), the top dish of each part at size M
  * with the amount typed in front of it. A part after "thêm" ("phở bò thêm trứng") picks an add-on
  * (category "them": trứng chần, not trứng chiên) when one matches. Parts without a match are
  * skipped: no loose score here, a wrong dish would be ticked.
@@ -501,7 +498,7 @@ const pickOf = (food: Food, { quantity, grams, asked }: Found): FoodPick => ({
 export function guessFoods(text: string): FoodPick[] {
   const marks = marksOf(text);
   const picks: FoodPick[] = [];
-  for (const hard of withKem(text).split(HARD)) {
+  for (const hard of normalizeVi(text).split(HARD)) {
     const piece = stripped(hard, FILLER);
     const soft = piece.split(" ").filter((w) => SOFT_WORDS.includes(w));
     const one = soft.length > 0 ? toneless(piece, marks, soft) : undefined;
