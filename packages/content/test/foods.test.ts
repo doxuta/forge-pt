@@ -53,6 +53,52 @@ const DA_NANG = [
   "goi-ca-nam-o",
 ];
 
+// dish-inventory.json's da-nang rows among batches A and B (spec §5.7: region keeps da-nang).
+const DA_NANG_ADDED = [
+  "bun-bo-dac-biet",
+  "mi-quang-thit-heo",
+  "mi-quang-dac-biet",
+  "ca-nuc-kho",
+  "ca-nuc-chien",
+  "ca-ngu-kho",
+  "oc-hut",
+  "bia-larue",
+  "mam-nem",
+  "ca-nuc-tuoi",
+  "bun-bo-gio-heo",
+  "bun-bo-tai",
+  "bun-mam-nem-heo-quay",
+  "bun-cha-ca-dac-biet",
+  "mi-quang-ga-trung",
+  "mi-quang-chay",
+  "com-ga-tam-ky",
+  "com-ca-nuc-kho",
+  "com-ca-ngu-kho",
+  "cha-bo-da-nang",
+  "ca-nuc-kho-dua",
+  "ca-nuc-hap",
+  "ca-nuc-cuon-banh-trang",
+  "ca-bac-ma-kho",
+  "ca-bac-ma-chien",
+  "ram-cuon-cai",
+  "chip-chip-hap",
+  "canh-chua-ca-nuc",
+  "goi-mit",
+  "banh-mi-hoi-an",
+  "banh-uot-thit-nuong",
+  "banh-trang-kep",
+  "hoa-hong-trang",
+  "banh-beo-nam-loc",
+  "che-sau",
+  "che-hue",
+  "tau-hu-cocktail",
+  "sua-chua-muoi",
+  "kem-xoi",
+  "xoai-xanh-mam-ruoc",
+  "bon-bon",
+  "soi-mi-quang-tuoi",
+];
+
 const count = (category: string) => foods.filter((f) => f.category === category).length;
 const top = (q: string) => searchFoods(q).foods[0];
 
@@ -104,6 +150,8 @@ describe("foods.json", () => {
   it("has at least 15 Đà Nẵng dishes, starting with the owner's list", () => {
     expect(foods.filter((f) => f.region === "da-nang").length).toBeGreaterThanOrEqual(15);
     for (const id of DA_NANG) expect(foodById(id)?.region, id).toBe("da-nang");
+    const added = foods.slice(FROZEN.length).filter((f) => f.region === "da-nang");
+    expect(added.map((f) => f.id)).toEqual(DA_NANG_ADDED);
   });
 
   it("orders sizes S < M = 1 < L", () => {
