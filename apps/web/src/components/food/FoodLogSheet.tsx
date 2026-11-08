@@ -762,12 +762,24 @@ export function FoodLogSheet({
         prev.filter((c) => c.checked),
       ),
     );
-    // New estimates on top; ticked ones from before stay unless named again.
+    // New estimates on top. An earlier read's ticked ones stay unless named again; his own dishes
+    // and a ticked Tìm bằng AI answer stay as they are, and an estimate named like one he ticked
+    // there comes unticked: his number is never swapped for the AI's, nor counted twice.
     setGuesses((prev) => {
       const names = new Set(estimates.map((e) => nameKey(e.name)));
+      const chosen = new Set(
+        prev.filter((g) => g.checked && g.from !== "read").map((g) => nameKey(g.e.name)),
+      );
       return [
-        ...estimates.map((e) => guessOf(e, "read")),
-        ...prev.filter((g) => g.checked && !names.has(nameKey(g.e.name))),
+        ...estimates.map((e) => {
+          const g = guessOf(e, "read");
+          return chosen.has(nameKey(e.name)) ? { ...g, checked: false } : g;
+        }),
+        ...prev.filter(
+          (g) =>
+            g.from === "mine" ||
+            (g.checked && (g.from !== "read" || !names.has(nameKey(g.e.name)))),
+        ),
       ];
     });
     setNote(picks.length === 0 && estimates.length === 0 ? NOTHING_NOTE : fallback);
@@ -830,7 +842,11 @@ export function FoodLogSheet({
   function onType(value: string) {
     ticket.current++;
     setText(value);
-    setGuesses((prev) => prev.filter((g) => g.checked));
+    // The Tìm bằng AI answer stays while the text is the one asked ("bánh căn " with a space an
+    // iOS suggestion adds); once it goes, he may ask again.
+    const same = value.trim() === asked;
+    if (!same) setAsked(null);
+    setGuesses((prev) => prev.filter((g) => g.checked || (same && g.from === "dish")));
     setReading(null);
     setNote(null);
     setDishNote(null);

@@ -1613,6 +1613,60 @@ it("shows a doubted AI estimate unticked, saying to check it", async () => {
   ).toBeInTheDocument();
 });
 
+it("keeps a Tìm bằng AI answer while the text is the same, and offers the row again once it goes", async () => {
+  const { fetchMock } = openToday({
+    "/api/food/parse": [200, { source: "ai", items: [], estimates: [BANH_CAN] }],
+  });
+  const sheet = await openSheet();
+  await within(sheet).findByRole("list", { name: "Nhóm món" });
+  typeMeal(sheet, "bánh căn");
+  fireEvent.click(aiRow(sheet)!);
+  await candidate(sheet, "Bánh căn");
+  // A space an iOS suggestion adds: the same text, the same answer, no second call.
+  typeMeal(sheet, "bánh căn ");
+  expect(within(sheet).getByRole("group", { name: "Bánh căn" })).toBeInTheDocument();
+  expect(aiRow(sheet)).toBeNull();
+  // A typo and back: the answer went with the typo, so he may ask again.
+  typeMeal(sheet, "bánh că");
+  typeMeal(sheet, "bánh căn");
+  expect(within(sheet).queryByRole("group", { name: "Bánh căn" })).toBeNull();
+  expect(aiRow(sheet)).not.toBeNull();
+  expect(bodiesOf(fetchMock, "POST", "/api/food/parse")).toHaveLength(1);
+});
+
+it("says when Tìm bằng AI found no dish, and does not offer the same question again", async () => {
+  openToday({ "/api/food/parse": [200, { source: "ai", items: [] }] });
+  const sheet = await openSheet();
+  await within(sheet).findByRole("list", { name: "Nhóm món" });
+  typeMeal(sheet, "cái bàn gỗ");
+  fireEvent.click(aiRow(sheet)!);
+  expect(
+    await within(sheet).findByText("Không thấy món nào khớp. Thử tên khác, hoặc bấm Tự nhập món."),
+  ).toBeInTheDocument();
+  expect(aiRow(sheet)).toBeNull();
+});
+
+it("never swaps his own dish for an AI estimate of the same name on Đọc món", async () => {
+  openToday({
+    "/api/food/mine": [200, { items: [own("Bánh căn", 300, 9), own("Bánh căn mực", 350, 15)] }],
+    "/api/food/parse": [200, { source: "ai", items: [], estimates: [{ ...BANH_CAN, kcal: 600 }] }],
+  });
+  const sheet = await openSheet();
+  typeMeal(sheet, "bánh căn");
+  const mine = await within(sheet).findAllByRole("group", { name: "Bánh căn" });
+  fireEvent.click(within(mine[0]!).getByRole("checkbox"));
+  expect(within(sheet).getByRole("button", { name: "Thêm 1 món · 300 kcal" })).toBeInTheDocument();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đọc món" }));
+  // The AI's Bánh căn comes unticked beside his: he picks his number or the AI's.
+  await waitFor(() =>
+    expect(within(sheet).getAllByRole("group", { name: "Bánh căn" })).toHaveLength(2),
+  );
+  expect(within(sheet).getByRole("button", { name: "Thêm 1 món · 300 kcal" })).toBeInTheDocument();
+  // His unticked dishes stay too.
+  expect(within(sheet).getByRole("group", { name: "Bánh căn mực" })).toBeInTheDocument();
+  expect(within(sheet).getAllByText("Món của bạn")).toHaveLength(2);
+});
+
 const MINE: RecentFood[] = [
   own("Cơm mẹ nấu", 650, 30),
   {
