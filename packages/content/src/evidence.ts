@@ -713,7 +713,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Buổi tập được cắt ngắn cho vừa số phút bạn có. " +
       "Trước tiên Forge bớt hiệp bật nhảy và bỏ bài tay thêm, nếu buổi có. " +
-      "Sau đó Forge lấy từng hiệp ở chỗ cả tuần còn dư nhiều nhất so với mức tối thiểu của mỗi nhóm cơ, để không nhóm cơ nào bị cắt quá nhiều: bài bổ trợ xuống 1 hiệp rồi mới bỏ, bài phụ còn 2 hiệp hoặc bỏ hẳn, còn bài phụ đầu tiên và bài bụng luôn được giữ. " +
+      "Sau đó Forge lấy từng hiệp ở chỗ cả tuần còn dư nhiều nhất so với mức tối thiểu của mỗi nhóm cơ, để phần bị cắt chia đều cho các nhóm cơ thay vì dồn vào một nhóm: bài bổ trợ xuống 1 hiệp rồi mới bỏ, bài phụ còn 2 hiệp hoặc bỏ hẳn, còn bài phụ đầu tiên và bài bụng luôn được giữ. " +
       "Phần bật nhảy được bỏ trước khi có bài bổ trợ nào xuống dưới 2 hiệp. " +
       "Chỉ khi vẫn chưa vừa, bài chính mới xuống 3 hiệp, rồi bài phụ còn 1 hiệp. " +
       "Mỗi lần chỉ cắt một chỗ, và dừng ngay khi vừa thời gian.",
@@ -721,7 +721,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyEn:
       "The workout was shortened to fit the minutes you have. " +
       "First Forge trims the jump sets and drops the extra arm exercise, if the workout has them. " +
-      "Then it takes one set at a time from wherever your week has the most to spare over each muscle's minimum, so no muscle is cut too far: accessories go down to 1 set before they go, secondary lifts keep 2 or go entirely, and the first secondary lift and core work always stay. " +
+      "Then it takes one set at a time from wherever your week has the most to spare over each muscle's minimum, so the cuts are spread across muscles instead of landing on one: accessories go down to 1 set before they go, secondary lifts keep 2 or go entirely, and the first secondary lift and core work always stay. " +
       "The jumps go before any accessory drops under 2 sets. " +
       "Only if it still doesn't fit do main lifts go down to 3 sets, then secondary lifts to 1. " +
       "Forge trims one thing at a time and stops as soon as it fits.",
@@ -870,7 +870,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Người tập lâu năm vốn tiến rất chậm, nên Forge chỉ coi là chững khi sức nâng giảm quá 1% qua ít nhất 5 lần tập, trong 28 ngày trở lên. " +
       "Trước tiên Forge giảm tạ 10% (người tập lâu năm 5%) rồi tập lên lại; nếu vẫn chững, Forge đổi sang một bài tương tự. " +
       "Lần này bước tạ của bài quá lớn để giảm nhẹ như vậy, nên Forge giữ {held} kg. " +
-      "Khi bạn đang giảm cân, sức nâng đi ngang là chuyện thường gặp, nhất là ở người đã tập lâu, nên Forge coi đó là chấp nhận được và không giảm tạ hay đổi bài vì chuyện đó. " +
+      "Khi bạn đang giảm cân, sức nâng đi ngang có thể xảy ra, nhất là ở người đã tập lâu, nên Forge coi đó là chấp nhận được và không giảm tạ hay đổi bài vì chuyện đó. " +
       "Lúc giảm cân, Forge chỉ giảm tạ khi cả 3 lần tập gần nhất đều thấp hơn mức bạn thường đạt ít nhất 5%, và không đổi bài. " +
       "Đo lại sức nâng tối đa thường lệch khoảng 4%, nên mức giảm nhỏ hơn có thể chỉ là một ngày yếu. " +
       "Khi ít nhất 2 bài chính chững cùng lúc, kèm đau khớp hoặc mệt nhiều, Forge có thể cho tập nhẹ sớm hơn lịch. " +
@@ -882,7 +882,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Long-time lifters progress very slowly, so Forge only calls it a stall when the estimated max falls more than 1% over at least 5 sessions, across 28 days or more. " +
       "First Forge drops the weight 10% (5% for long-time lifters) and builds back up; if it still stalls, Forge swaps in a similar lift. " +
       "This time the lift's weight steps are too big for that small a drop, so Forge keeps it at {held} kg. " +
-      "While you're losing weight, flat strength is common, especially in trained lifters, so Forge treats it as acceptable and doesn't lower the weight or swap lifts for that. " +
+      "While you're losing weight, flat strength can happen, especially in trained lifters, so Forge treats it as acceptable and doesn't lower the weight or swap lifts for that. " +
       "While losing weight, Forge only lowers the weight when all 3 recent sessions are at least 5% below your usual, and it doesn't swap the lift. " +
       "Retesting a max usually varies by about 4%, so a smaller drop may just be an off day. " +
       "When at least 2 main lifts stall at once, with joint pain or heavy fatigue, Forge may bring your lighter week forward. " +
@@ -1639,14 +1639,14 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Giảm cân mà vẫn giữ sức",
     bodyVi:
       "Khi đang giảm cân, giữ được mức tạ đã là kết quả tốt. " +
-      "Ăn ít hơn mức giữ cân khoảng 500 kcal mỗi ngày làm mất phần cơ tăng thêm khi tập tạ; sức mạnh thì vẫn tăng trong các nghiên cứu, phần lớn ở người mới tập, còn người đã tập lâu và ít mỡ thường đi ngang khi giảm cân. " +
+      "Ăn ít hơn mức giữ cân khoảng 500 kcal mỗi ngày làm mất phần cơ tăng thêm khi tập tạ; sức mạnh thì vẫn tăng trong các nghiên cứu khi giảm cân từ từ, nhưng có người đã tập lâu và ít mỡ đi ngang khi giảm cân. " +
       "Trong một nghiên cứu, nhóm giảm khoảng 0,7% cân mỗi tuần vẫn tăng khoảng 2% khối nạc, nhóm giảm khoảng 1% mỗi tuần thì không. " +
       "Tốc độ giảm mục tiêu của bạn là {rate}% cân nặng mỗi tuần. " +
       "Vì vậy khi bạn đang giảm cân, Forge không giảm tạ hay đổi bài chỉ vì sức nâng đi ngang.",
     titleEn: "Losing weight, keeping strength",
     bodyEn:
       "While losing weight, holding your weights is already a good result. " +
-      "Eating about 500 kcal a day below maintenance cancels the extra muscle from lifting; strength still rose in those studies, mostly in beginners, while trained, lean lifters often stall while cutting. " +
+      "Eating about 500 kcal a day below maintenance cancels the extra muscle from lifting; strength still rose in those studies when the weight came off slowly, but some trained, lean lifters stall while cutting. " +
       "In one study, the group losing about 0.7% of body weight a week still gained about 2% lean mass, while the group losing about 1% a week didn't. " +
       "Your target loss rate is {rate}% of body weight a week. " +
       "So while you're losing weight, Forge doesn't lower the weight or swap lifts just because your strength is flat.",
