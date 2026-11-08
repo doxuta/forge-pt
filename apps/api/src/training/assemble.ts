@@ -27,6 +27,7 @@ import {
   fractionalSetsFromPlans,
   hoursBetween,
   isFlexion,
+  isLowerPlyo,
   isPlannedSession,
   isRealJump,
   type LastPerformance,
@@ -816,9 +817,12 @@ export async function loadEngineInputs(
       ? readinessToday({ sleepMinutes: sleepToday?.minutes ?? null, sickToday: lastSick === today })
       : null;
 
-  // Sessions with a plyo block in the plan, oldest first: the weekly cap and the 48 h gap. Done ones
-  // only: a session in progress is the one `next` builds again (Tuần), never a gap to itself.
-  const plyoSessions = done.filter((s) => s.plan.exercises.some((e) => e.role === "plyo"));
+  // Sessions with a lower-body plyo block in the plan, oldest first: the weekly cap and the 48 h gap
+  // (an upper-body drill counts toward neither, spec §4.10). Done ones only: a session in progress
+  // is the one `next` builds again (Tuần), never a gap to itself.
+  const plyoSessions = done.filter((s) =>
+    s.plan.exercises.some((e) => isLowerPlyo(exerciseById(e.exerciseId))),
+  );
   // A row dated ahead (before sync bounded the clock) never holds the gap for good.
   const lastPlyo = plyoSessions.findLast((s) => s.startedAt <= now);
   // When the jump and flexion gaps are judged. The session built now is judged now: the plan a
@@ -841,7 +845,7 @@ export async function loadEngineInputs(
   const plyoMaxSkill = plyoSkillCap({
     level: profile.level,
     jumpSessions: done.filter((s) =>
-      s.logs.some((l) => !l.isWarmup && exerciseById(l.exerciseId)?.pattern === "plyometric"),
+      s.logs.some((l) => !l.isWarmup && isLowerPlyo(exerciseById(l.exerciseId))),
     ).length,
     pregnantOrBreastfeeding: answers?.pregnantOrBreastfeeding === true,
     bmi: profile.weightKg / (profile.heightCm / 100) ** 2,

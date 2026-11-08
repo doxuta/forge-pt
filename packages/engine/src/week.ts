@@ -12,6 +12,7 @@ import {
 } from "./domain.ts";
 import type { StallAction } from "./fatigue.ts";
 import { nextSlotKey } from "./queue.ts";
+import { isLowerPlyo } from "./substitution.ts";
 import { daysBetween, localDate, weekStartLocal } from "./time.ts";
 import { fractionalSetsFromLogs, fractionalSetsFromPlans, volumeBand } from "./volume.ts";
 
@@ -67,6 +68,7 @@ export function projectWeek(
 ): PlannedSession[] {
   const plans: PlannedSession[] = [];
   let plyo = input.plyoSessionsThisWeek;
+  const byId = new Map(input.catalog.map((e) => [e.id, e]));
   slotKeys.forEach((slotKey, i) => {
     const plan = buildSession({
       ...input,
@@ -75,7 +77,8 @@ export function projectWeek(
       hoursSinceLastSport: i === 0 ? input.hoursSinceLastSport : null,
       hoursSinceLastPlyo: i === 0 ? input.hoursSinceLastPlyo : null,
     });
-    if (plan.exercises.some((e) => e.role === "plyo")) plyo++;
+    // The week's cap counts lower-body jump blocks only (spec §4.10).
+    if (plan.exercises.some((e) => isLowerPlyo(byId.get(e.exerciseId)))) plyo++;
     plans.push(plan);
   });
   return plans;

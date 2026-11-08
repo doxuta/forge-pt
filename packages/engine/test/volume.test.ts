@@ -102,14 +102,24 @@ describe("fractionalSetsFromPlans", () => {
   });
 });
 
-const jump = (id: string, pattern: "plyometric" | "core" = "plyometric") => ({
+const jump = (
+  id: string,
+  pattern: "plyometric" | "core" = "plyometric",
+  blockRole: "jump" | "prep" | "push" = "jump",
+) => ({
   ...lateralRaise,
   id,
   pattern,
   primary: [pattern === "core" ? ("abs" as const) : ("quads" as const)],
+  ...(pattern === "plyometric" && { blockRole }),
 });
 const JUMPS = new Map(
-  [jump("box-jump"), jump("pogo-hops"), jump("dead-bug", "core")].map((e) => [e.id, e]),
+  [
+    jump("box-jump"),
+    jump("pogo-hops", "plyometric", "prep"),
+    jump("med-ball-chest-pass", "plyometric", "push"),
+    jump("dead-bug", "core"),
+  ].map((e) => [e.id, e]),
 );
 const withJumps = (id: string) => JUMPS.get(id) ?? byId(id);
 
@@ -126,6 +136,13 @@ describe("plyoContacts", () => {
       for (const s of e.sets) s.targetReps = e.exerciseId === "pogo-hops" ? [8, 15] : [3, 5];
     // 7 done; box-jump 2 x 3-5, pogo-hops 1 x 8-15
     expect(plyoContacts(done, [jumps], withJumps)).toEqual([7 + 6 + 8, 7 + 10 + 15]);
+  });
+
+  it("leaves an upper-body drill out: a chest pass is no landing (spec §4.10)", () => {
+    const pass = plan(["med-ball-chest-pass", 3]);
+    for (const s of pass.exercises[0]?.sets ?? []) s.targetReps = [5, 8];
+    const done = [{ ...log("med-ball-chest-pass", null), reps: 6 }];
+    expect(plyoContacts(done, [pass], withJumps)).toEqual([0, 0]);
   });
 
   it("counts nothing without jumps, nor an exercise missing from the catalog", () => {
