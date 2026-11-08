@@ -107,11 +107,10 @@ describe("GET /api/body/analysis", () => {
       "missing.rescan",
     ]);
     expect(a.missing.at(-1)?.action).toEqual({ kind: "rescan", from: "2027-01-26" });
-    // The template week of ulppl5 at 60 minutes now gives triceps as many sets as biceps: the push
-    // fill's shoulder taps add 1.5 (spec §4.6), and the tie keeps the muscle order.
+    // The template week of ulppl5 at 60 minutes puts triceps (9.5 sets) before biceps (11).
     expect(focus.candidates.map((c) => [c.muscle, c.points])).toEqual([
-      ["biceps", 1],
       ["triceps", 1],
+      ["biceps", 1],
     ]);
     expect(focus.pending).toEqual([{ muscle: "chest", needs: ["ankle"] }]);
     // Forge's own choice replays from Mondays only: nothing before 2 Nov, so nothing applied.
@@ -247,16 +246,16 @@ describe("PUT /api/body/focus", () => {
     expect(
       focus.muscles.map((m) => [m.muscle, m.source, m.since, m.dose, m.target, m.planned, m.unmet]),
     ).toEqual([
+      ["triceps", "owner", "2026-11-04", 2, 14, 11.5, 0],
       ["biceps", "owner", "2026-11-04", 2, 15, 13, 0],
-      ["triceps", "owner", "2026-11-04", 2, 15, 13, 0],
       ["chest", "owner", "2026-11-04", 2, 14, 12, 1],
     ]);
     expect(focus.muscles.map((m) => m.points)).toEqual([1, 1, 0]);
     expect(focus.muscles[0]?.signals.map((s) => s.source)).toEqual(["inbody"]);
     expect(focus.muscles.some((m) => m.caughtUp)).toBe(false);
     expect(focus.placements).toEqual([
-      { slotKey: "push", muscle: "biceps", sets: 2 },
       { slotKey: "pull", muscle: "triceps", sets: 2 },
+      { slotKey: "push", muscle: "biceps", sets: 2 },
       { slotKey: "pull", muscle: "chest", sets: 2 },
     ]);
     expect(focus.candidates).toEqual([]);
@@ -296,7 +295,7 @@ describe("the planned sessions enforce the focus", () => {
     // Tuần: the whole week's sets with the focus placed, each focus row with its target.
     const week = (await (await u.get("/api/week")).json()) as WeekOverview;
     const row = (m: string) => week.volume.find((r) => r.muscle === m);
-    expect(row("triceps")).toMatchObject({ planned: 13, focus: { target: 15 } });
+    expect(row("triceps")).toMatchObject({ planned: 11.5, focus: { target: 14 } });
     expect(row("biceps")).toMatchObject({ planned: 13, focus: { target: 15 } });
     expect(row("chest")).toMatchObject({ planned: 12, focus: { target: 14 } });
     expect(row("lats")?.focus).toBeUndefined();
@@ -336,8 +335,8 @@ describe("the planned sessions enforce the focus", () => {
     clock.now = new Date("2026-11-09T03:00:00Z");
     const { focus } = await view(u);
     expect(focus.muscles.map((m) => [m.muscle, m.dose])).toEqual([
-      ["biceps", 4],
       ["triceps", 2],
+      ["biceps", 4],
       ["chest", 2],
     ]);
     expect(focus.placements.filter((p) => p.muscle === "biceps")).toEqual([
@@ -357,8 +356,8 @@ describe("the planned sessions enforce the focus", () => {
     expect(focus.muscles).toEqual([]);
     expect(focus.candidates.map((c) => [c.muscle, c.points])).toEqual([
       ["chest", 2],
-      ["biceps", 1],
       ["triceps", 1],
+      ["biceps", 1],
     ]);
     clock.now = new Date("2026-11-10T03:00:00Z");
     ({ focus } = await view(u));
@@ -367,7 +366,7 @@ describe("the planned sessions enforce the focus", () => {
       ["chest", "auto", "2026-11-09", 2],
     ]);
     expect(focus.placements).toEqual([{ slotKey: "pull", muscle: "chest", sets: 2 }]);
-    expect(focus.candidates.map((c) => c.muscle)).toEqual(["biceps", "triceps"]);
+    expect(focus.candidates.map((c) => c.muscle)).toEqual(["triceps", "biceps"]);
   });
 });
 
@@ -424,7 +423,7 @@ describe("Tiến độ and Hỏi Forge read the analysis in brief (§11.3)", () 
     });
     await focusOf(u, ["chest", "triceps", "biceps"]);
     const brief = (await progress())?.focus;
-    expect(brief?.map((m) => m.muscle)).toEqual(["biceps", "triceps", "chest"]);
+    expect(brief?.map((m) => m.muscle)).toEqual(["triceps", "biceps", "chest"]);
     expect(brief?.every((m) => m.source === "owner" && m.verdict === null)).toBe(true);
 
     const chat = vi
@@ -437,7 +436,7 @@ describe("Tiến độ and Hỏi Forge read the analysis in brief (§11.3)", () 
     const system = (chat.mock.calls[0]![1] as ChatMessage[])[0]!.content as string;
     expect(system).toContain(`Phân tích cơ thể của Forge: ${analysis.headline.vi}`);
     expect(system).toContain(
-      "Nhóm cơ ưu tiên tuần này: tay trước, tay sau, ngực. Forge thêm hiệp cho các nhóm này vào phần thời gian còn trống của buổi, các nhóm khác giữ nguyên số hiệp.",
+      "Nhóm cơ ưu tiên tuần này: tay sau, tay trước, ngực. Forge thêm hiệp cho các nhóm này vào phần thời gian còn trống của buổi, các nhóm khác giữ nguyên số hiệp.",
     );
     // Why each one: who chose it and what Forge saw (§11.3 "vì sao tuần này tập thêm tay sau").
     for (const line of system.split("\n").filter((l) => l.startsWith("Vì sao ")))

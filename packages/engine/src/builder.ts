@@ -146,13 +146,6 @@ export function plyoSkillCap(x: {
 /** A real jump rather than a prep drill: the item a cut plyo block keeps (spec §4.4). */
 export const isRealJump = (e: Exercise | undefined): boolean => e?.blockRole === "jump";
 
-/**
- * ponytail: holds and carries (measure "seconds") stay out of every plan and swap list until their
- * seconds logging lands (spec §4.7: the client reads `measure` before the builder schedules one).
- * Upgrade path: delete this and its uses (buildSession, focusMatches, rotateItems).
- */
-export const loggedInReps = (e: Exercise): boolean => e.measure !== "seconds";
-
 export function estimateMinutes(
   exercises: ReadonlyArray<{
     sets: { length: number };
@@ -182,7 +175,7 @@ export const focusMatches =
   (m: Muscle) =>
   (e: Exercise): boolean =>
     (m === "abs"
-      ? e.pattern === "core" && e.coreType !== undefined && loggedInReps(e) // swap-only lifts are never scheduled
+      ? e.pattern === "core" && e.coreType !== undefined // swap-only lifts are never scheduled
       : e.pattern === "isolation" ||
         (m === "lats" && e.pattern === "vertical_pull") ||
         (m === "upper_back" && e.pattern === "horizontal_pull")) &&
@@ -242,8 +235,7 @@ const trimTo = (n: number) => (e: PlannedExercise) =>
   e.sets.length > n ? { ...e, sets: e.sets.slice(0, n) } : e;
 
 /** Builds one session of the program: picks exercises, loads, RIR, rest and fits it to the time. */
-export function buildSession(given: BuildSessionInput): PlannedSession {
-  const input = { ...given, catalog: given.catalog.filter(loggedInReps) };
+export function buildSession(input: BuildSessionInput): PlannedSession {
   const { slotKey, level, deloadReason, breakDays } = input;
   const slot = TEMPLATES[input.templateKey].slots.find((s) => s.key === slotKey);
   if (!slot) throw new Error(`unknown slot ${input.templateKey}/${slotKey}`);

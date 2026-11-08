@@ -82,18 +82,18 @@ describe("the plyo and core rotation (spec §4.3)", () => {
       "lower:plyo:1": "lateral-bound",
       "legs:plyo:0": "squat-jump",
       "legs:plyo:1": "split-squat-jump",
-      // Non-flexion only, bodyweight first; dead-bug and bird-dog are for novices (spec §4.4), the
-      // planks wait for their seconds (spec §4.7).
-      "push:fill:0": "plank-shoulder-tap",
-      "pull:fill:0": "body-saw",
+      // Non-flexion only, bodyweight first; dead-bug and bird-dog are for novices (spec §4.4). The
+      // planks come first by rank, logged in seconds (spec §4.7).
+      "push:fill:0": "front-plank",
+      "pull:fill:0": "side-plank",
       "lower:5": "reverse-crunch",
       "legs:5": "crunch",
     });
     // From 75 minutes Thân trên has a fill too, first in the week.
     const long = args({ minutes: 75 });
     rotateItems(long);
-    expect(long.keep.get("upper:fill:0")).toBe("plank-shoulder-tap");
-    expect(long.keep.get("pull:fill:0")).toBe("push-up-walkout");
+    expect(long.keep.get("upper:fill:0")).toBe("front-plank");
+    expect(long.keep.get("pull:fill:0")).toBe("plank-shoulder-tap");
     const novice = args({ level: "novice", plyoMaxSkill: 1 });
     rotateItems(novice);
     expect(novice.keep.get("push:fill:0")).toBe("dead-bug");
@@ -136,7 +136,7 @@ describe("the plyo and core rotation (spec §4.3)", () => {
     expect(x.keep.get("lower:5")).toBe("hanging-knee-raise");
     expect(x.keep.get("pull:fill:0")).toBe("crunch");
     // After cable-crunch: the knee raise is lower's, so legs takes pallof-press.
-    expect(x.keep.get("push:fill:0")).toBe("plank-shoulder-tap");
+    expect(x.keep.get("push:fill:0")).toBe("front-plank");
     expect(x.keep.get("legs:5")).toBe("pallof-press");
   });
 

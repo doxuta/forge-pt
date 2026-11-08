@@ -361,49 +361,49 @@ describe("eight weeks with priority muscles", () => {
     // §14.3 week by week: the first week at 2 sets each, the full dose once each priority
     // exercise was logged, the chest first once the ankle shows it lagging, 2 sets again after
     // the days ill, and the biceps gone from the owner's new set.
-    // The core fills' shoulder taps and walkouts list the triceps as a secondary (spec §4.6), so
-    // the triceps' base, and with it its target, moves as the fills rotate.
     const RAMP = [
+      ["triceps", 2, 14, 11.5, 0],
       ["biceps", 2, 15, 13, 0],
-      ["triceps", 2, 15, 13, 0],
       ["chest", 2, 14, 12, 1],
     ];
     const FULL = [
+      ["triceps", 4, 14, 13.5, 0],
       ["biceps", 4, 15, 15, 0],
-      ["triceps", 4, 15, 14, 0],
       ["chest", 4, 14, 13, 1],
     ];
     const CHEST_FIRST = [
       ["chest", 4, 14, 14, 0],
+      ["triceps", 4, 14, 14.5, 0],
       ["biceps", 4, 15, 15, 0],
-      ["triceps", 4, 15, 15, 0],
     ];
+    // From week 5 the core fills rotate off the planks onto lifts that list the triceps as a
+    // secondary (shoulder taps, spec §4.6), so the triceps' base and target rise.
     const ILL = [
       ["chest", 2, 14, 12, 0],
       ["biceps", 2, 15, 13, 0],
-      ["triceps", 2, 16.5, 14, 0],
+      ["triceps", 2, 15, 12.5, 0],
     ];
     const week = (d: string) => weekly.get(d) as FocusView;
     expect(rows(week(START))).toEqual(RAMP);
     expect(rows(week("2026-11-09"))).toEqual(FULL);
     expect(week("2026-11-09").placements).toEqual([
-      { slotKey: "push", muscle: "biceps", sets: 4 },
       { slotKey: "pull", muscle: "triceps", sets: 4 },
+      { slotKey: "push", muscle: "biceps", sets: 4 },
       { slotKey: "pull", muscle: "chest", sets: 3 },
     ]);
     expect(rows(week("2026-11-16"))).toEqual(FULL);
     expect(rows(week("2026-11-23"))).toEqual(CHEST_FIRST);
     expect(week("2026-11-23").placements).toEqual([
       { slotKey: "pull", muscle: "chest", sets: 4 },
-      { slotKey: "push", muscle: "biceps", sets: 4 },
       { slotKey: "pull", muscle: "triceps", sets: 3 },
       { slotKey: "lower", muscle: "triceps", sets: 2 },
+      { slotKey: "push", muscle: "biceps", sets: 4 },
     ]);
     expect(rows(week("2026-11-30"))).toEqual(ILL);
     for (const d of ["2026-12-07", "2026-12-14", "2026-12-21"])
       expect(rows(week(d))).toEqual([
         ["chest", 4, 14, 14, 0],
-        ["triceps", 4, 16.5, 16, 0],
+        ["triceps", 4, 15, 14.5, 0],
       ]);
     expect(rows(week("2026-12-28"))).toEqual([
       ["chest", 4, 14, 14, 0],
@@ -617,19 +617,19 @@ describe("eight weeks with priority muscles", () => {
       judged: { verdict: "inputs_missing", missing: ["effort"] },
       ladder: { extra: 0 },
     });
-    expect([muscle(w8, "triceps")?.target, weekTarget(w8, "triceps")]).toEqual([14, 14]);
+    // By week 8 a core fill lists the triceps as a secondary (spec §4.6): its target is 15.
+    expect([muscle(w8, "triceps")?.target, weekTarget(w8, "triceps")]).toEqual([15, 15]);
     expect(finding(w8, "triceps")?.body.vi).toContain(
       "Còn thiếu: hiệp ưu tiên dừng khi còn dư 1 đến 3 lần.",
     );
-    // The verdict holds between boundaries; week 12 adds up to 2 more, to the cap of 20: a rollout
-    // on a core fill by then lists the lats as a secondary (spec §4.6), so 2.5 reach it.
+    // The verdict holds between boundaries; week 12 adds 2 more, up to the cap of 20.
     expect(muscle(addDays(S, 77), "lats")?.follow?.ladder.extra).toBe(2);
     const w12 = addDays(S, 84);
-    expect(muscle(w12, "lats")?.follow?.ladder).toMatchObject({ extra: 2.5, steps: [w8, w12] });
+    expect(muscle(w12, "lats")?.follow?.ladder).toMatchObject({ extra: 4, steps: [w8, w12] });
     expect(weekTarget(w12, "lats")).toBe(20);
     // Week 16, at the cap: the next priority exercise, starting from a set to find the weight.
     const swap = muscle(END, "lats")?.follow;
-    expect(swap?.ladder).toMatchObject({ extra: 2.5, swaps: 1, swapNow: true });
+    expect(swap?.ladder).toMatchObject({ extra: 4, swaps: 1, swapNow: true });
     expect(seen.get("lats")).toHaveLength(2); // the first priority exercise, then the swap
     expect(swap?.exerciseId).toBe(seen.get("lats")?.[1]);
     expect(swapPlan).not.toBeNull();

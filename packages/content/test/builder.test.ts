@@ -10,7 +10,6 @@ import {
   JUNK_SET_RIR,
   type LastPerformance,
   type Level,
-  loggedInReps,
   MAJOR_MUSCLES,
   MINOR_MUSCLES,
   MINOR_VOLUME_BAND,
@@ -1354,15 +1353,13 @@ it("SWAP: a plyo or core lift lists every valid swap, not 3 (spec §4.2)", () =>
     const items = s.exercises.filter((e) => exerciseById(e.exerciseId)?.pattern === pattern);
     expect(items.length, pattern).toBeGreaterThan(0);
     const level = pattern === "plyometric" ? 2 : 3; // intermediate jumps to skill 2
-    // A lower-body block swaps among lower-body drills only (spec §4.10), and a hold or carry is
-    // offered once its seconds can be logged (spec §4.7).
+    // A lower-body block swaps among lower-body drills only (spec §4.10).
     const valid = EXERCISES.filter(
       (e) =>
         e.pattern === pattern &&
         !ids.has(e.id) &&
         e.skill <= level &&
-        (pattern === "core" || isLowerPlyo(e)) &&
-        loggedInReps(e),
+        (pattern === "core" || isLowerPlyo(e)),
     ).map((e) => e.id);
     expect(valid.length, pattern).toBeGreaterThan(3);
     for (const e of items) expect([...e.substitutes].sort(), e.exerciseId).toEqual(valid.sort());
@@ -1391,7 +1388,7 @@ it("keeps the lower block to lower-body drills, ordered by blockRole (spec §4.6
     }
 });
 
-it("never schedules or offers a hold or carry before seconds can be logged (spec §4.7)", () => {
+it("plans a hold or a carry in seconds, with no RIR, and offers them as swaps (spec §4.7)", () => {
   const seconds = new Set(EXERCISES.filter((e) => e.measure === "seconds").map((e) => e.id));
   expect([...seconds].sort()).toEqual(
     [
@@ -1405,17 +1402,44 @@ it("never schedules or offers a hold or carry before seconds can be logged (spec
       "suitcase-carry",
     ].sort(),
   );
-  for (const templateKey of ["ulppl5", "ul4"] as const)
-    for (const slot of TEMPLATES[templateKey].slots) {
-      const s = buildSession(
-        base({ templateKey, slotKey: slot.key, minutesAvailable: 90, equipment: FULL_GYM }),
-      );
-      for (const e of s.exercises) {
-        expect(seconds.has(e.exerciseId), e.exerciseId).toBe(false);
-        for (const id of e.substitutes)
-          expect(seconds.has(id), `${e.exerciseId} ${id}`).toBe(false);
-      }
-    }
+  // Every range tops out at 60 s, under the DB's reps cap of 100.
+  for (const id of seconds) expect(exerciseById(id)?.repRange[1], id).toBeLessThanOrEqual(60);
+  expect(exerciseById("front-plank")?.repRange).toEqual([20, 60]);
+  const lower = TEMPLATES.ulppl5.slots.find((s) => s.key === "lower");
+  const coreKey = `lower:${lower?.items.findIndex((it) => it.pattern === "core")}`;
+  const on = (id: string, last?: LastPerformance) =>
+    buildSession(
+      base({
+        templateKey: "ulppl5",
+        slotKey: "lower",
+        minutesAvailable: 90,
+        equipment: FULL_GYM,
+        lastExerciseForItem: new Map([[coreKey, id]]),
+        ...(last && { lastPerformance: new Map([[id, last]]) }),
+      }),
+    ).exercises.find((e) => e.itemKey === coreKey);
+  const plank = on("front-plank");
+  expect(plank?.exerciseId).toBe("front-plank");
+  for (const set of plank?.sets ?? [])
+    expect(set).toEqual({ targetReps: [20, 60], targetRir: null, loadKg: null });
+  expect(plank?.reasons).toEqual([]);
+  // Core swaps offer the holds and carries now that their seconds are logged.
+  expect(plank?.substitutes).toContain("side-plank");
+  expect(plank?.substitutes).toContain("farmer-carry");
+  // A carry held to the top on every set adds 2 kg and goes back to the bottom.
+  const top: LastPerformance = {
+    ...holdBench(20),
+    repRange: [30, 60],
+    sets: holdBench(20).sets.map((x) => ({
+      ...x,
+      exerciseId: "farmer-carry",
+      reps: 60,
+      rir: null,
+    })),
+  };
+  const carry = on("farmer-carry", top);
+  expect(carry?.sets[0]).toEqual({ targetReps: [30, 60], targetRir: null, loadKg: 22 });
+  expect(carry?.reasons).toEqual([{ ruleId: "progression.double", params: { from: 20, to: 22 } }]);
 });
 
 it("offers the bicycle crunch and the Russian twist only as swaps, at most 20 reps (spec §4.4)", () => {
