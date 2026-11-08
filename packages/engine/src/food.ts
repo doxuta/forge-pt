@@ -145,6 +145,21 @@ const UNITS = new Set([
   "mui",
   "vien",
 ]);
+// A unit word that starts a name: "1 thanh long" is a dragon fruit, not a bar of "long", and the word
+// left over would find some other dish. ponytail: the common ones only; add a name when one turns up.
+const UNIT_NAMES = new Set([
+  "thanh long",
+  "thanh tra",
+  "thanh mai",
+  "cu dau",
+  "cu cai",
+  "cu san",
+  "cu kieu",
+  "cu den",
+  "cu sen",
+  "cu nang",
+  "khuc bach",
+]);
 // Spelled counts. All but "một" (and "nửa") count only before a unit word: "ba" also starts
 // "bánh" and "ba chỉ", "nam" is nấm too, "muoi" is muối.
 const NUMBER_WORDS = new Map([
@@ -215,7 +230,8 @@ export function splitQuantity(text: string): {
     amount = NUMBER_WORDS.get(first);
   if (amount !== undefined) {
     words.shift();
-    if (UNITS.has(words[0] ?? "")) unit = words.shift();
+    if (UNITS.has(words[0] ?? "") && !UNIT_NAMES.has(`${words[0]} ${words[1]}`))
+      unit = words.shift();
     if (words[0] === "ruoi") {
       words.shift();
       amount += 0.5;

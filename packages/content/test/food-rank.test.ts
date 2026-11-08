@@ -106,6 +106,10 @@ describe("pins (spec §5.1, §5.2)", () => {
       const { quantity, foods } = searchFoods(q);
       expect([foods[0]?.id, quantity], q).toEqual([id, n]);
     }
+    // A unit that starts a name the store lacks: no other dish ticked for the word left over
+    // (egg white for "long", tofu for "đậu").
+    for (const q of ["1 thanh long", "2 củ đậu", "1 thanh trà", "1 củ cải"])
+      expect(picks(q), q).toEqual([]);
     expect(top("mỳ xào bò")).toBe("mi-xao-bo");
     expect(top("hu tiu bo kho")).toBe("hu-tieu-bo-kho");
   });
