@@ -242,6 +242,79 @@ describe("the plyo and core rotation (spec §4.3)", () => {
     expect(x.keep.get("legs:5")).toBe("pallof-press");
   });
 
+  it("counts no upper-body drill toward the jump cap, the 48 h gap or the skill-3 unlock (§4.10)", async () => {
+    // Twelve done sessions with a logged drill, the last one 10 h ago this Monday: a box jump
+    // fills all three counts (the control), a chest pass none.
+    for (const [exerciseId, slotKey, counts] of [
+      ["box-jump", "lower", { plyoSessionsThisWeek: 1, hoursSinceLastPlyo: 10, plyoMaxSkill: 3 }],
+      [
+        "med-ball-chest-pass",
+        "push",
+        { plyoSessionsThisWeek: 0, hoursSinceLastPlyo: null, plyoMaxSkill: 2 },
+      ],
+    ] as const) {
+      const { db, u, clock, programId } = await ownerApp();
+      for (let i = 0; i < 12; i++) {
+        const startedAt = new Date(clock.now.getTime() - (10 + 48 * i) * 3_600_000);
+        const id = crypto.randomUUID();
+        const plan: PlannedSession = {
+          templateKey: "ulppl5",
+          slotKey,
+          nameVi: slotKey,
+          exercises: [
+            {
+              itemKey: `${slotKey}:plyo:0`,
+              exerciseId,
+              role: "plyo",
+              sets: [{ targetReps: [3, 5], targetRir: null, loadKg: null }],
+              restSec: 60,
+              substitutes: [],
+              reasons: [],
+            },
+          ],
+          estimatedMinutes: 60,
+          deload: false,
+          reasons: [],
+        };
+        await db.insert(sessions).values({
+          id,
+          userId: u.userId,
+          programId,
+          templateKey: "ulppl5",
+          slotKey,
+          status: "done",
+          plan,
+          startedAt,
+          finishedAt: new Date(startedAt.getTime() + 3_600_000),
+        });
+        await db.insert(setLogs).values({
+          id: crypto.randomUUID(),
+          userId: u.userId,
+          sessionId: id,
+          exerciseId,
+          setIndex: 0,
+          loadKg: null,
+          reps: 4,
+          rir: null,
+          pain: null,
+          painKind: null,
+          isWarmup: false,
+          completedAt: new Date(startedAt.getTime() + 60_000),
+          swappedFrom: null,
+        });
+      }
+      const { input } = await loadEngineInputs(db, u.userId, clock.now);
+      expect(
+        {
+          plyoSessionsThisWeek: input.plyoSessionsThisWeek,
+          hoursSinceLastPlyo: input.hoursSinceLastPlyo,
+          plyoMaxSkill: input.plyoMaxSkill,
+        },
+        exerciseId,
+      ).toEqual(counts);
+    }
+  }, 120_000);
+
   it("keeps a flexion lift 48 h from the last one", () => {
     const x = args({ noFlexion: new Set(["legs:5"]) });
     rotateItems(x);
