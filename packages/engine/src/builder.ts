@@ -149,7 +149,7 @@ export const isRealJump = (e: Exercise | undefined): boolean => e?.blockRole ===
 /**
  * ponytail: holds and carries (measure "seconds") stay out of every plan and swap list until their
  * seconds logging lands (spec §4.7: the client reads `measure` before the builder schedules one).
- * Upgrade path: delete this and its two uses (buildSession, rotateItems).
+ * Upgrade path: delete this and its uses (buildSession, focusMatches, rotateItems).
  */
 export const loggedInReps = (e: Exercise): boolean => e.measure !== "seconds";
 
@@ -182,7 +182,7 @@ export const focusMatches =
   (m: Muscle) =>
   (e: Exercise): boolean =>
     (m === "abs"
-      ? e.pattern === "core" && e.coreType !== undefined // swap-only lifts are never scheduled
+      ? e.pattern === "core" && e.coreType !== undefined && loggedInReps(e) // swap-only lifts are never scheduled
       : e.pattern === "isolation" ||
         (m === "lats" && e.pattern === "vertical_pull") ||
         (m === "upper_back" && e.pattern === "horizontal_pull")) &&
