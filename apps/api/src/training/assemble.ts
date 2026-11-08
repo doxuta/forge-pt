@@ -167,7 +167,8 @@ const LIGHT_CORE = new Set(["dead-bug", "bird-dog"]);
  * the next one after it in its pool: bodyweight lifts first, then by rank. Within the week items
  * take different lifts while the pool has some left (hand choices and holders reserve theirs
  * first); with none left the builder ranks as before. The plyo pool is real jumps only, so a block
- * keeps two jumps; a fill never gets a flexion lift; `noFlexion` items neither (the 48 h gap).
+ * keeps two jumps; a fill never gets a flexion lift; `noFlexion` items neither (the 48 h gap); a
+ * slot's `away` lifts go to none of its items.
  */
 export function rotateItems(x: {
   templateKey: TemplateKey;
@@ -182,6 +183,8 @@ export function rotateItems(x: {
   thisWeek: string;
   keep: Map<string, string>;
   noFlexion?: ReadonlySet<string>;
+  /** Per slot key, the lifts a hand swap took off its plyo items: the block's other item avoids them. */
+  away?: ReadonlyMap<string, ReadonlySet<string>>;
   catalog?: readonly Exercise[];
 }): void {
   const catalog = x.catalog ?? EXERCISES;
@@ -222,6 +225,8 @@ export function rotateItems(x: {
     ),
   ].filter(([key]) => !x.keep.has(key));
   const taken = new Set(x.keep.values());
+  const free = (key: string, id: string) =>
+    !taken.has(id) && !x.away?.get(key.slice(0, key.indexOf(":")))?.has(id);
   const rotate: Array<[string, Exercise[]]> = [];
   for (const [key, list] of items) {
     const run = x.runs.get(key);
@@ -229,7 +234,7 @@ export function rotateItems(x: {
       run !== undefined &&
       daysBetween(weekStartLocal(run.since), x.thisWeek) < FOCUS.minBlockWeeks * 7 &&
       list.some((e) => e.id === run.id) &&
-      !taken.has(run.id);
+      free(key, run.id);
     if (held) {
       x.keep.set(key, run.id);
       taken.add(run.id);
@@ -239,7 +244,7 @@ export function rotateItems(x: {
     const from = list.findIndex((e) => e.id === x.runs.get(key)?.id) + 1;
     const cycle = [...list.slice(from), ...list.slice(0, from)];
     const next =
-      cycle.find((e) => !taken.has(e.id)) ?? (x.noFlexion?.has(key) ? cycle[0] : undefined);
+      cycle.find((e) => free(key, e.id)) ?? (x.noFlexion?.has(key) ? cycle[0] : undefined);
     if (!next) continue;
     x.keep.set(key, next.id);
     taken.add(next.id);
@@ -742,16 +747,21 @@ export async function loadEngineInputs(
   // by missing equipment or by pain goes back to the ranked choice once that is over. Except an
   // item that could rank into a lift a swap took out of its slot (or is about to): it keeps last
   // time's exercise, so that lift does not come back in another item and a stall swap does not
-  // trade places with it (audit CODE-4). The same holds in the slot's plyo block.
+  // trade places with it (audit CODE-4). In the slot's plyo block the rotation avoids that lift
+  // instead (spec §4.3: the other jump still rotates); see plyoAway below.
   // ponytail: while that swap holds, such an item also keeps a pick forced by missing equipment.
   // Upgrade path: the builder takes the lifts to avoid, and every unchosen item ranks again.
   const keep = new Map([...chosen].map(([k, c]): [string, string] => [k, c.id]));
   for (const [k, a] of stallActions)
     if (a !== "keep") keep.set(k, lastExerciseForItem.get(k) as string);
+  // Per slot, the jumps a hand swap took off its plyo items.
+  const plyoAway = new Map<string, Set<string>>();
+  for (const [k, c] of chosen) {
+    const slot = k.slice(0, k.indexOf(":"));
+    if (k.includes(":plyo:") && c.from)
+      plyoAway.set(slot, new Set([...(plyoAway.get(slot) ?? []), c.from]));
+  }
   for (const slot of slots) {
-    const plyo = [...lastExerciseForItem.keys()].filter((k) => k.startsWith(`${slot.key}:plyo:`));
-    if (plyo.some((k) => chosen.has(k)))
-      for (const k of plyo) if (!keep.has(k)) keep.set(k, lastExerciseForItem.get(k) as string);
     const keys = slot.items.map((_, i) => `${slot.key}:${i}`);
     const away = keys
       .flatMap((k) => [
@@ -849,6 +859,7 @@ export async function loadEngineInputs(
     runs,
     thisWeek,
     keep,
+    away: plyoAway,
     noFlexion: new Set(
       lastFlexion && hoursBetween(lastFlexion.startedAt, now) < FLEXION_GAP_HOURS
         ? slots
@@ -857,6 +868,11 @@ export async function loadEngineInputs(
         : [],
     ),
   });
+  // A plyo item the rotation left to the builder (its pool ran out, as a novice's) while a hand
+  // swap holds in its block keeps last time's jump, so the builder cannot rank the swapped-out one.
+  for (const slot of plyoAway.keys())
+    for (const [k, id] of lastExerciseForItem)
+      if (k.startsWith(`${slot}:plyo:`) && !keep.has(k)) keep.set(k, id);
 
   const input: BuildSessionInput = {
     templateKey,

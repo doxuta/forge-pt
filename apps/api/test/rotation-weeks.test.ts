@@ -233,6 +233,25 @@ describe("twelve weeks of plyo and core (spec §4.5, the 14 E1 lifts)", () => {
     }
   }, 120_000);
 
+  it("still rotates the other jump of a block after a hand swap on one (spec §4.3)", async () => {
+    const c = { template: "ulppl5", level: "intermediate", minutes: 60, focus: false } as const;
+    const swap = { itemKey: "lower:plyo:0", to: "box-jump" };
+    const plain = await simulate(c);
+    const swapped = await simulate({ ...c, swap });
+    const plyo = (wk: Week | undefined) => liftsOf(wk?.plans ?? [], "plyo");
+    const away = plyo(plain[0])[swap.itemKey];
+    expect(away).not.toBe(swap.to);
+    for (const [w, wk] of swapped.entries()) {
+      if (w === 0) continue;
+      expect(plyo(wk)[swap.itemKey], `week ${w + 1}`).toBe(swap.to);
+      // The jump the swap took off never comes back in the block's other item.
+      expect(plyo(wk)["lower:plyo:1"], `week ${w + 1}`).not.toBe(away);
+    }
+    const sibling = swapped.map((wk) => plyo(wk)["lower:plyo:1"]);
+    expect(sibling[4], "week 5").not.toBe(sibling[0]);
+    expect(sibling[8], "week 9").not.toBe(sibling[4]);
+  }, 120_000);
+
   it("keeps the jump, not the first plyo item, when the block steps down to one", async () => {
     // A novice who swapped lower's jump for pogo-hops: lower's block is [pogo-hops, squat-jump], and
     // the focus takes lower down to the 1x2 step (spec §4.4).
