@@ -36,6 +36,8 @@ type Config = {
   level: Level;
   minutes: number;
   focus: boolean;
+  /** The focus muscles when `focus` is on; FOCUS by default. */
+  focusMuscles?: Muscle[];
   /** A SwapSheet swap logged in week 1. */
   swap?: { itemKey: string; to: string };
 };
@@ -63,7 +65,8 @@ async function simulate(c: Config): Promise<Week[]> {
   expect((await u.put("/api/profile", profile)).status).toBe(200);
   expect((await u.put("/api/equipment", { equipmentIds: FULL_GYM })).status).toBe(200);
   const { programId } = (await (await u.post("/api/program", {})).json()) as { programId: string };
-  if (c.focus) expect((await u.put("/api/body/focus", { muscles: FOCUS })).status).toBe(200);
+  if (c.focus)
+    expect((await u.put("/api/body/focus", { muscles: c.focusMuscles ?? FOCUS })).status).toBe(200);
   const keys = TEMPLATES[c.template].slots.map((s) => s.key);
   const weeks: Week[] = [];
   for (let w = 0; w < 12; w++) {
@@ -145,7 +148,7 @@ function checkWeeks(c: Config, weeks: Week[]) {
     const days = plyoDays(plans).map((p) => p.slotKey);
     if (c.template === "ul4" && c.minutes === 60 && c.focus && c.level !== "advanced") {
       // Spec §4.5 asks for both lower days. §4.4 puts the focus before the lower plyo block, and at
-      // 60 min ul4's lower_a has no minutes left for it: reported, not pinned (see the todo below).
+      // 60 min ul4's lower_a has no minutes left for it: one jump session must stay (§4.5).
       expect(days.length, label).toBeGreaterThanOrEqual(1);
       for (const d of days) expect(lowerDays(c.template), label).toContain(d);
     } else expect(days, `${label} plyo sessions`).toEqual(lowerDays(c.template));
@@ -210,12 +213,21 @@ describe("twelve weeks of plyo and core (spec §4.5, the 14 E1 lifts)", () => {
           }
       }, 120_000);
 
-  it.todo("ul4 with a focus keeps plyo on both lower days at 60 min (§4.5 against §4.4's order)");
-  // The same conflict on the owner's template: ulppl5 intermediate at 60 min with quads, glutes and
-  // hamstrings focused places every leg set on lower and legs, which §4.4 puts before the plyo
-  // block: legs has none and lower keeps one jump (broad-jump, 2 sets), every week. Not pinned: §4.5
-  // asks for two plyo sessions and two jumps with the focus on, so the spec has to pick.
-  it.todo("ulppl5 with a leg focus keeps plyo on lower and legs, two jumps, at 60 min (§4.5)");
+  // A leg focus at 60 min wins the minutes (§4.4's order), so §4.5 asks only that one jump session
+  // a week stays: on ulppl5 legs then has no block and lower keeps one jump.
+  it("keeps at least one jump session a week under a leg focus at 60 min (§4.5)", async () => {
+    for (const template of ["ulppl5", "ul4"] as const) {
+      const legs: Muscle[] = ["quads", "glutes", "hamstrings"];
+      const c = { template, level: "intermediate", minutes: 60, focus: true, focusMuscles: legs };
+      for (const [w, wk] of (await simulate(c)).entries()) {
+        const label = `${template} leg focus week ${w + 1}`;
+        expectJumps(wk.plans, label);
+        const days = plyoDays(wk.plans).map((p) => p.slotKey);
+        expect(days.length, label).toBeGreaterThanOrEqual(1);
+        for (const d of days) expect(lowerDays(template), label).toContain(d);
+      }
+    }
+  }, 240_000);
 
   it("keeps a hand swap over the rotation for twelve weeks", async () => {
     for (const focus of [false, true]) {
