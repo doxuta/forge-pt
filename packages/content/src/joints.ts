@@ -301,3 +301,35 @@ export function painBlocks(
   }
   return { painFlags, painJoints, painReturn };
 }
+
+/** Long-standing pain above this eases the jumps too: Forge's red light (progression: above 5). */
+const CHRONIC_PLYO_ABOVE = 5;
+
+/**
+ * The plyometrics long-standing pain keeps away for 7 days (W8): above 5 of 10 and under the level
+ * painBlocks already reads as new pain. At a named joint every plyometric loading it goes (an
+ * upper-body drill too, by its arm joints); "Không rõ" or no answer, the jump it was felt on. The
+ * lifts stay, on pain.chronic's lighter load. Silbernagel 2007 kept running and jumping only up
+ * to 5 of 10 under pain monitoring.
+ * ponytail: the jumps go rather than drop to 2 sets of skill 1. Upgrade path: that step down.
+ */
+export function plyoPainBlocks(
+  logs: Iterable<Pick<SetLog, "exerciseId" | "pain" | "painKind" | "painSite" | "completedAt">>,
+  now: Date,
+): Set<string> {
+  const out = new Set<string>();
+  for (const l of logs) {
+    const at = Date.parse(l.completedAt);
+    if (at < now.getTime() - WEEK_MS || at > now.getTime()) continue;
+    if (l.painKind !== "chronic" || (l.pain ?? 0) <= CHRONIC_PLYO_ABOVE || painFlagsMuscles(l))
+      continue;
+    const joint = l.painSite && l.painSite !== "unknown" ? l.painSite : null;
+    for (const e of EXERCISES)
+      if (
+        e.pattern === "plyometric" &&
+        (joint ? jointsLoaded(e).includes(joint) : e.id === l.exerciseId)
+      )
+        out.add(e.id);
+  }
+  return out;
+}

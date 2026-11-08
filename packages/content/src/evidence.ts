@@ -775,7 +775,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleEn: "No jumps today",
     bodyEn:
       "Today's lower-body workout has no jumps. " +
-      "Forge drops jumps when you've already had 2 jump workouts this week, when it's been under 24 hours since a hard sports session, when your health answers put you on moderate training, when the muscle involved hurts, or when your gym has no gear for the jump. " +
+      "Forge drops jumps when you've already had 2 jump workouts this week, when it's been under 24 hours since a hard sports session, when your health answers put you on moderate training, when the area involved hurts, or when your gym has no gear for the jump. " +
       "Forge also skips jumps if you had a leg jump workout in the last 48 hours, or while you're pregnant or breastfeeding. " +
       "When you also do endurance sport like running or football, explosiveness is what suffers most. " +
       "With osteoporosis and a vertebral fracture, or severe arthritis, ask your doctor before jumping.",
@@ -1064,6 +1064,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Với cơn đau đã có từ lâu và không nặng thêm, Forge giữ bài và chỉnh cho nhẹ đi thay vì bỏ hẳn. " +
       "Lần trước bạn ghi đau {pain}/10 ở bài này và chọn “Đau đã lâu”. " +
       "Đau từ 3 tới 5: buổi sau giữ nguyên tạ. Trên 5: buổi sau giảm tạ khoảng 10%, rồi tăng lại dần từng bước nhỏ như thường lệ. " +
+      "Trên 5 ở chỗ bài bật nhảy đè lên (như gối, hông, cổ chân): trong 7 ngày Forge không xếp bài bật nhảy đè lên chỗ đó. " +
       "Bài này không giảm được khoảng 10% tạ, nên buổi này giữ tạ và hạ số lần thấp nhất còn {reps}. " +
       "Từ 8 trở lên thì không còn là đau ổn định chịu được: Forge xem như đau mới, tránh chỗ đau đó 7 ngày và khuyên bạn đi khám. " +
       "Trong buổi, bạn có thể làm biên độ ngắn hơn hoặc đổi sang kiểu bài nhẹ cho chỗ đau, miễn đau ở mức chịu được. " +
@@ -1078,6 +1079,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Last time you logged pain at {pain}/10 on this lift and chose long-standing pain. " +
       "Pain of 3 to 5: hold the weight next time. " +
       "Above 5: lower the weight about 10% next time, then build back up in small steps as usual. " +
+      "Above 5 where jumps land (such as a knee, hip or ankle): for 7 days Forge plans no jumps that load that spot. " +
       "This lift can't go about 10% lighter, so this session keeps the weight and lowers the bottom of the range to {reps}. " +
       "From 8 up it's no longer steady, bearable pain: Forge treats it as new pain, keeps away from the sore spot for 7 days and advises you to see a doctor. " +
       "During the workout, you can shorten the range of motion or switch to a gentler variation for the sore spot, as long as the pain stays bearable. " +

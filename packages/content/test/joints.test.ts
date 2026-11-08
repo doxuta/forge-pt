@@ -18,6 +18,7 @@ import {
   JOINT_LOAD,
   jointsLoaded,
   painBlocks,
+  plyoPainBlocks,
 } from "../src/index.ts";
 
 const base = (over: Partial<BuildSessionInput> = {}): BuildSessionInput => ({
@@ -182,6 +183,43 @@ describe("JOINT_LOAD", () => {
     for (const e of EXERCISES.filter((x) => x.blockRole === "jump" || x.blockRole === "prep"))
       expect(jointsLoaded(e), e.id).toEqual(expect.arrayContaining(["knee", "hip", "ankle"]));
     expect(joints("jump-rope")).toContain("wrist");
+  });
+});
+
+describe("plyoPainBlocks (W8)", () => {
+  const knee = (over: Pain = {}) =>
+    report({ exerciseId: "barbell-back-squat", painKind: "chronic", painSite: "knee", ...over });
+  const lowerPlyo = EXERCISES.filter((e) => e.blockRole === "jump" || e.blockRole === "prep");
+
+  it("keeps the jumps off a joint with long-standing pain above 5, for 7 days, lifts untouched", () => {
+    const away = plyoPainBlocks([knee({ pain: 6 })], NOW);
+    for (const e of lowerPlyo) expect(away.has(e.id), e.id).toBe(true);
+    // Only jumps: the squat that hurt and every other lift stay (pain.chronic eases them).
+    expect([...away].every((id) => exerciseById(id)?.pattern === "plyometric")).toBe(true);
+    // A knee is no reason to drop an upper-body drill; a sore wrist is.
+    expect(away.has("plyo-push-up")).toBe(false);
+    expect(plyoPainBlocks([knee({ painSite: "wrist" })], NOW).has("plyo-push-up")).toBe(true);
+  });
+
+  it("leaves the jumps alone at 5 or under, after 7 days, and for pain painBlocks already avoids", () => {
+    expect(plyoPainBlocks([knee({ pain: 5 })], NOW).size).toBe(0);
+    expect(plyoPainBlocks([knee({ ago: 8 * DAY })], NOW).size).toBe(0);
+    expect(plyoPainBlocks([knee({ painKind: "acute" })], NOW).size).toBe(0);
+    expect(plyoPainBlocks([knee({ pain: 8 })], NOW).size).toBe(0);
+    // Not located ("Không rõ"): the jump it was felt on, if it is one.
+    const felt = plyoPainBlocks([knee({ exerciseId: "box-jump", painSite: "unknown" })], NOW);
+    expect([...felt]).toEqual(["box-jump"]);
+  });
+
+  it("drops the jumps from the plan and says so, with the lower-body day's lifts kept", () => {
+    const away = plyoPainBlocks([knee({ pain: 7 })], NOW);
+    const plain = buildSession(base({ slotKey: "lower_a" }));
+    const sore = buildSession(base({ slotKey: "lower_a", painPlyo: away }));
+    expect(plain.exercises.some((e) => e.role === "plyo")).toBe(true);
+    expect(sore.exercises.some((e) => e.role === "plyo")).toBe(false);
+    expect(sore.reasons.map((r) => r.ruleId)).toContain("plyo.skipped");
+    const lifts = (p: typeof plain) => p.exercises.filter((e) => e.role !== "plyo").length;
+    expect(lifts(sore)).toBeGreaterThanOrEqual(lifts(plain));
   });
 });
 

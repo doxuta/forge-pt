@@ -55,6 +55,8 @@ export interface BuildSessionInput {
   painJoints?: ReadonlyMap<string, Joint>;
   /** Keyed by exerciseId: lifts just back from a joint's week off, first session holds its load. */
   painReturn?: ReadonlyMap<string, Joint>;
+  /** Plyometrics long-standing pain above 5 keeps away (plyoPainBlocks); absent = none. */
+  painPlyo?: ReadonlySet<string>;
   plyoSessionsThisWeek: number;
   /** Hours since the start of the last session with a plyo block; absent or null = none. */
   hoursSinceLastPlyo?: number | null;
@@ -306,14 +308,15 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   const reasons: Reason[] = [];
   const used = new Set<string>();
 
-  // A plyometric over the lifter's skill cap is out like a missing machine, a kept swap included.
+  // A plyometric over the lifter's skill cap, or on a joint with long-standing pain above 5, is out
+  // like a missing machine, a kept swap included (plyo.skipped says why when the block goes).
   const plyoSkill = input.plyoMaxSkill ?? PLYO_SKILL.byLevel[level];
   // Lifts Forge may pick by itself; a kept one (a hand swap) and the swap list are not limited.
   const auto = (e: Exercise) =>
     !(input.pregnantOrBreastfeeding === true && PREGNANCY_NO_AUTO_CORE.has(e.id));
   const fits = (e: Exercise) =>
     e.equipment.every((q) => input.equipment.has(q)) &&
-    (e.pattern !== "plyometric" || e.skill <= plyoSkill);
+    (e.pattern !== "plyometric" || (e.skill <= plyoSkill && !input.painPlyo?.has(e.id)));
   // Why pain rules this lift out; the joint first, since it is what the lifter said hurts.
   const painReason = (e: Exercise): Reason | undefined => {
     const joint = input.painJoints?.get(e.id);

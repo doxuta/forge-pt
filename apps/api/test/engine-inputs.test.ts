@@ -786,6 +786,35 @@ describe("plyometrics (spec §4.4)", () => {
     expect((await r.inputs()).input.plyoMaxSkill).toBe(3);
   });
 
+  it("keeps the jumps off a knee with long-standing pain above 5, the lifts kept (W8)", async () => {
+    const r = await ready();
+    const start = r.clock.now.getTime() - 3 * DAY;
+    const squat = plan("lower_a", [
+      {
+        itemKey: "lower_a:0",
+        exerciseId: "barbell-back-squat",
+        role: "main",
+        sets: [0, 1, 2].map(() => ({ targetReps: [6, 10], targetRir: 2, loadKg: 80 })),
+        restSec: 180,
+        substitutes: [],
+        reasons: [],
+      },
+    ]);
+    const [id] = await history(r, start, [[0, squat]]);
+    const before = buildSession({ ...(await r.inputs()).input, slotKey: "lower_a" });
+    expect(before.exercises.some((e) => e.role === "plyo")).toBe(true);
+    await r.db
+      .update(setLogs)
+      .set({ pain: 7, painKind: "chronic", painSite: "knee" })
+      .where(eq(setLogs.sessionId, id as string));
+    const { input } = await r.inputs();
+    expect(input.painPlyo?.has("box-jump")).toBe(true);
+    const after = buildSession({ ...input, slotKey: "lower_a" });
+    expect(after.exercises.some((e) => e.role === "plyo")).toBe(false);
+    expect(after.reasons.map((x) => x.ruleId)).toContain("plyo.skipped");
+    expect(after.exercises.map((e) => e.exerciseId)).toContain("barbell-back-squat");
+  });
+
   it("unlocks skill 3 after 12 logged jump sessions, and counts the hours since the last one", async () => {
     const r = await ready();
     const start = r.clock.now.getTime() - 40 * DAY;

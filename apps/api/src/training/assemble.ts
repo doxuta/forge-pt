@@ -1,4 +1,4 @@
-import { EXERCISES, exerciseById, painBlocks } from "@forge/content";
+import { EXERCISES, exerciseById, painBlocks, plyoPainBlocks } from "@forge/content";
 import {
   type Db,
   dayFlags,
@@ -808,6 +808,11 @@ export async function loadEngineInputs(
     all.flatMap((s) => s.logs),
     now,
   );
+  // Long-standing pain above 5 eases the lift and keeps the jumps off that joint (W8).
+  const painPlyo = plyoPainBlocks(
+    all.flatMap((s) => s.logs),
+    now,
+  );
 
   const limits = screening?.limits as
     | { moderateOnly?: boolean; noHighProtein?: boolean }
@@ -939,6 +944,7 @@ export async function loadEngineInputs(
     painFlags,
     painJoints,
     painReturn,
+    painPlyo,
     plyoSessionsThisWeek: plyoSessions.filter((s) => weekStartLocal(s.startedAt) === thisWeek)
       .length,
     hoursSinceLastPlyo: lastPlyo ? hoursBetween(lastPlyo.startedAt, gapAt) : null,
