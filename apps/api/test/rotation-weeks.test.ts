@@ -10,6 +10,7 @@ import {
   type PlannedSession,
   projectWeek,
   TEMPLATES,
+  upperPlyoRoles,
 } from "@forge/engine";
 import { describe, expect, it } from "vitest";
 import { loadEngineInputs } from "../src/training/assemble.ts";
@@ -349,6 +350,15 @@ describe("twelve weeks of plyo and core (spec §4.5)", () => {
       expect(drill(plain[4], slot), slot).not.toBe(drill(plain[0], slot));
     }
   }, 240_000);
+
+  // At 60 min ul4's upper days never have the drill's 5 minutes, so the weeks above cannot tell
+  // whether the 75-minute floor (spec §4.10) is there: pin it on the rule itself.
+  it("gives ul4's upper days the drill only from 75 min (§4.10)", () => {
+    for (const slot of TEMPLATES.ul4.slots.filter((s) => !s.lowerBody)) {
+      expect(upperPlyoRoles("ul4", slot, 60), slot.key).toEqual([]);
+      expect(upperPlyoRoles("ul4", slot, 75), slot.key).toEqual(["push", "throw"]);
+    }
+  });
 
   it("keeps a hand swap over the rotation for twelve weeks", async () => {
     for (const e1 of [false, true])
