@@ -1,4 +1,4 @@
-import { type Muscle, rankSubstitutes } from "@forge/engine";
+import { isLowerPlyo, type Muscle, rankSubstitutes } from "@forge/engine";
 import { expect, it } from "vitest";
 import { EXERCISES, exerciseById, FULL_GYM } from "../src/index.ts";
 
@@ -52,6 +52,20 @@ it("keeps plyometrics and loaded lifts apart", () => {
   for (const x of p) expect(exerciseById(x.exerciseId)!.pattern).toBe("plyometric");
   for (const x of rankSubstitutes(exerciseById("leg-press")!, EXERCISES, ctx, 10)) {
     expect(exerciseById(x.exerciseId)!.pattern).not.toBe("plyometric");
+  }
+});
+
+it("swaps a plyometric only within its region: no chest pass for a box jump (spec §4.10)", () => {
+  const ctx = { equipment: FULL_GYM, painFlags: new Set<Muscle>(), goal: "recomp" as const };
+  const all = EXERCISES.length;
+  const lower = rankSubstitutes(exerciseById("box-jump")!, EXERCISES, ctx, all);
+  expect(lower.map((x) => x.exerciseId)).not.toContain("med-ball-chest-pass");
+  for (const x of lower) expect(isLowerPlyo(exerciseById(x.exerciseId)), x.exerciseId).toBe(true);
+  const upper = rankSubstitutes(exerciseById("med-ball-chest-pass")!, EXERCISES, ctx, all);
+  expect(upper.length).toBeGreaterThan(0);
+  for (const x of upper) {
+    expect(exerciseById(x.exerciseId)!.pattern, x.exerciseId).toBe("plyometric");
+    expect(isLowerPlyo(exerciseById(x.exerciseId)), x.exerciseId).toBe(false);
   }
 });
 
