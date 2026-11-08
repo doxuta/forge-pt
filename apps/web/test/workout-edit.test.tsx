@@ -439,6 +439,93 @@ it("finishes and reopens a session holding a lift this bundle does not know", as
   expect(screen.getByRole("heading", { name: SLAM })).toBeInTheDocument();
 });
 
+// The same for seconds (spec §4.7): an old bundle meets holds it does not know, and this one must
+// finish and reopen a session holding a hold, a carry and a hold from a later catalog, and read a
+// record of a kind it has never seen as nothing rather than crash.
+const FUTURE_HOLD = "future-hold";
+
+it("finishes and reopens a session holding holds and a carry, one from a later catalog", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  const sessionId = crypto.randomUUID();
+  const secs = (n: number, loadKg: number | null): PlannedSet[] =>
+    Array.from({ length: n }, () => ({ targetReps: [20, 60], targetRir: null, loadKg }));
+  const held = (id: string, key: string, exerciseId: string, reps: number, kg: number | null) => ({
+    ...logged(id, key, exerciseId, 0, 0),
+    loadKg: kg,
+    rir: null,
+    reps,
+  });
+  const exercises = [
+    item("upper_a:0", "front-plank", secs(1, null)),
+    item("upper_a:1", "farmer-carry", secs(1, 20)),
+    item("upper_a:2", FUTURE_HOLD, secs(1, null)),
+    item("upper_a:3", ROW, sets(1, 60)),
+  ];
+  const db = openUserDb("u1");
+  await db.activeSession.put(
+    {
+      ...sessionOf(sessionId, [
+        held(sessionId, "upper_a:0", "front-plank", 45, null),
+        held(sessionId, "upper_a:1", "farmer-carry", 60, 20),
+        held(sessionId, "upper_a:2", FUTURE_HOLD, 45, null),
+        logged(sessionId, "upper_a:3", ROW, 0, 60),
+      ]),
+      plan: { ...PLAN, exercises },
+    },
+    "current",
+  );
+  mockFetch({});
+  renderAt(`/tap/${sessionId}`);
+  await screen.findByRole("heading", { name: "Thân trên A" });
+  await finish(db);
+  const today = await screen.findByRole("region", { name: "Buổi hôm nay" });
+  fireEvent.click(within(today).getByRole("link", { name: /Thân trên A/ }));
+  await screen.findByText(/^Đã kết thúc lúc/);
+  // 60 kg × 8 only: the carry's 20 kg × 60 s is no kg moved.
+  expect(screen.getByText("4 hiệp · đã nâng tổng 480 kg")).toBeInTheDocument();
+  await openEx("front-plank");
+  expect(screen.getByText("Xong: 45 giây")).toBeInTheDocument();
+  await backToOverview();
+  await openEx(FUTURE_HOLD);
+  expect(screen.getByRole("heading", { name: FUTURE_HOLD })).toBeInTheDocument();
+
+  // The server's copy, records included, as another device would open it.
+  cleanup();
+  const id = crypto.randomUUID();
+  const detail: SessionDetail = {
+    id,
+    slotKey: "upper_a",
+    templateKey: "ul4",
+    status: "done",
+    startedAt: new Date(Date.now() - 86_400_000).toISOString(),
+    finishedAt: new Date(Date.now() - 86_400_000 + 3_600_000).toISOString(),
+    plan: { ...PLAN, exercises },
+    logs: [
+      { ...held(id, "x", "front-plank", 60, null), itemKey: undefined } as unknown as Log,
+      { ...held(id, "x", FUTURE_HOLD, 45, null), itemKey: undefined } as unknown as Log,
+    ],
+    records: [
+      { exerciseId: "front-plank", kind: "seconds", value: 60, previous: 45 },
+      // A kind from a later server than this bundle.
+      {
+        exerciseId: FUTURE_HOLD,
+        kind: "later",
+        value: 1,
+        previous: 0,
+      } as unknown as SessionDetail["records"][number],
+    ],
+    editable: false,
+    setsEditable: false,
+  };
+  mockFetch({ [`/api/sessions/${id}`]: [200, detail] });
+  renderAt(`/buoi/${id}`);
+  expect(
+    await screen.findByText(`${nameOf("front-plank")} — 60 giây (trước 45 giây)`),
+  ).toBeInTheDocument();
+  await openEx(FUTURE_HOLD);
+  expect(screen.getByRole("heading", { name: FUTURE_HOLD })).toBeInTheDocument();
+});
+
 it("follows the server's setsEditable for a session this device does not have", async () => {
   localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
   openUserDb("u1");
