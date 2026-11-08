@@ -296,6 +296,18 @@ const trimTo = (n: number) => (e: PlannedExercise) =>
 
 /** Builds one session of the program: picks exercises, loads, RIR, rest and fits it to the time. */
 export function buildSession(input: BuildSessionInput): PlannedSession {
+  return build(input, "boxed");
+}
+
+/**
+ * How the time box models the week's other sessions (audit W2): `free` with no time limit;
+ * `boxed` the earlier slots cut at the same minutes (see `weekOthers`); or the given sessions.
+ * The free week alone let upper_a and upper_b each drop the reverse pec deck, counting on the
+ * other's (ul4 advanced 60: rear delts 10 -> 4, floor 6).
+ */
+type OtherSessions = "free" | "boxed" | readonly PlannedSession[];
+
+function build(input: BuildSessionInput, others: OtherSessions): PlannedSession {
   const { slotKey, level, deloadReason, breakDays } = input;
   const slot = TEMPLATES[input.templateKey].slots.find((s) => s.key === slotKey);
   if (!slot) throw new Error(`unknown slot ${input.templateKey}/${slotKey}`);
@@ -665,37 +677,55 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     return n > min ? onItem(k, trimTo(n - 1)) : null;
   };
   const lookup = (id: string) => byId.get(id);
-  // What a set of this slot is worth to the week (audit W2): the template week with no time limit
-  // (same lifts, no focus, fill or eases), and this slot's share of each muscle in it. Built once,
-  // only for a session the box cuts; the free builds never box, so this never recurses further.
-  let shares:
-    | { week: Partial<Record<Muscle, number>>; slot: Partial<Record<Muscle, number>> }
-    | undefined;
-  const weekShares = () => {
-    if (shares) return shares;
-    const free = TEMPLATES[input.templateKey].slots.map((s) =>
-      buildSession({
-        ...input,
-        slotKey: s.key,
-        level: setLevel,
-        minutesAvailable: TIME_BOX.unboxedMinutes,
-        noFill: true,
-        focus: undefined,
-        shortSession: false,
-        deloadReason: null,
-        breakDays: null,
-        afterIllness: false,
-        easy: false,
-      }),
+  // What a set of this slot is worth to the week (audit W2): the other sessions' weekly sets
+  // (same lifts, no focus, fill or eases, which all come after the box). Built once, only for a
+  // session the box cuts.
+  // - `free`, or a short session the lifter asked for (its other sessions keep the profile's
+  //   minutes, unknown here): the week with no time limit, which never boxes.
+  // - `boxed`: the free week, then in template order each slot before this one cut at these
+  //   minutes against the week so far, as its own build cuts it. A later slot so sees an earlier
+  //   one as it is really cut and makes up what it dropped (the first slot cuts as before). Cutting
+  //   every slot against the others' cuts instead would move the same sets twice the other way
+  //   (ul4 45: side delts 8 -> 7).
+  // - given sessions: those (one step of `boxed`).
+  let othersShare: Partial<Record<Muscle, number>> | undefined;
+  const weekOthers = () => {
+    if (othersShare) return othersShare;
+    const slots = TEMPLATES[input.templateKey].slots;
+    const boxedWeek = others !== "free" && input.shortSession !== true;
+    const model = (key: string, minutesAvailable: number, o: OtherSessions) =>
+      build(
+        {
+          ...input,
+          slotKey: key,
+          level: setLevel,
+          minutesAvailable,
+          noFill: true,
+          focus: undefined,
+          shortSession: false,
+          deloadReason: null,
+          breakDays: null,
+          afterIllness: false,
+          easy: false,
+        },
+        o,
+      );
+    let week: readonly PlannedSession[];
+    if (typeof others !== "string") week = others;
+    else {
+      week = slots.map((s) => model(s.key, TIME_BOX.unboxedMinutes, "free"));
+      const at = slots.findIndex((x) => x.key === slotKey);
+      if (boxedWeek)
+        for (const s of slots.slice(0, at)) {
+          const w = week;
+          week = w.map((p) => (p.slotKey === s.key ? model(s.key, input.minutesAvailable, w) : p));
+        }
+    }
+    othersShare = fractionalSetsFromPlans(
+      week.filter((p) => p.slotKey !== slotKey),
+      lookup,
     );
-    shares = {
-      week: fractionalSetsFromPlans(free, lookup),
-      slot: fractionalSetsFromPlans(
-        free.filter((p) => p.slotKey === slotKey),
-        lookup,
-      ),
-    };
-    return shares;
+    return othersShare;
   };
   const floorOf = (m: Muscle): number | null =>
     (MAJOR_MUSCLES as readonly Muscle[]).includes(m)
@@ -704,19 +734,19 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         ? volumeBand(level, "minor").min
         : null; // front delts, forearms, adductors, lower back: no weekly band, nothing to protect
   // The week's loss from a cut: each muscle's weekly sets before and after it (the other sessions
-  // keep their share of the free week), scored by `sparePenalty`. So a set comes from where the week
-  // has the most to spare, not by role: lats over their floor go first, and an overhead press (side
+  // as `weekOthers` models them), scored by `sparePenalty`. So a set comes from where the week has
+  // the most to spare, not by role: lats over their floor go first, and an overhead press (side
   // delts half a set) before a lateral raise drops a set.
   const loss = (xs: PlannedExercise[], ys: PlannedExercise[]): number => {
-    const { week, slot } = weekShares();
+    const share = weekOthers();
     const was = fractionalSetsFromPlans([shellSession(xs)], lookup);
     const now = fractionalSetsFromPlans([shellSession(ys)], lookup);
     let sum = 0;
     for (const [m, n] of Object.entries(was) as Array<[Muscle, number]>) {
       const floor = floorOf(m);
       if (floor === null || (now[m] ?? 0) >= n) continue;
-      const others = (week[m] ?? 0) - (slot[m] ?? 0);
-      sum += sparePenalty(others + (now[m] ?? 0), floor) - sparePenalty(others + n, floor);
+      const rest = share[m] ?? 0;
+      sum += sparePenalty(rest + (now[m] ?? 0), floor) - sparePenalty(rest + n, floor);
     }
     return sum;
   };

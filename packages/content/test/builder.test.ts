@@ -243,11 +243,12 @@ const ULPPL5_FULL = {
 };
 it.each([
   // Audit W2: side delts 4 -> 8 (an overhead press out before the lateral raises lose sets), for
-  // lats 9 -> 8 and upper back 7.5 -> 8.
+  // lats 9 -> 8 and upper back 7.5 -> 8. Then upper_b saw upper_a as really cut (no pulldown):
+  // chest 9 -> 8 for lats 8 -> 9 and upper back 8 -> 8.5, the week's shortfall spread wider.
   [
     "ul4",
     45,
-    { chest: 9, lats: 8, upper_back: 8, quads: 9, hamstrings: 9, glutes: 10, side_delts: 8 },
+    { chest: 8, lats: 9, upper_back: 8.5, quads: 9, hamstrings: 9, glutes: 10, side_delts: 8 },
   ],
   ["ul4", 60, UL4_FULL],
   ["ul4", 75, UL4_FULL],
@@ -304,15 +305,24 @@ it.each([
 // minutes while chest, lats and quads kept 9. The cut now takes sets where the week has the most to
 // spare (an overhead press credits side delts only half a set), so no major muscle is starved.
 it.each(["novice", "intermediate"] as const)(
-  "W2: a 45-minute ul4 %s week keeps side delts at 8+ and chest at 9+",
+  "W2: a 45-minute ul4 %s week keeps every major muscle, side delts too, at 8+",
   (level) => {
     const week = levelWeek(level, "ul4", 45);
     const v = fractionalSetsFromPlans(week, exerciseById);
-    expect(v.side_delts).toBeGreaterThanOrEqual(8);
-    expect(v.chest).toBeGreaterThanOrEqual(9);
+    for (const m of MAJOR_MUSCLES) expect(v[m] ?? 0, m).toBeGreaterThanOrEqual(8);
     for (const s of week) expect(s.estimatedMinutes, s.slotKey).toBeLessThanOrEqual(45);
   },
 );
+
+// Audit W2 follow-up: modelling the other sessions with no time limit let upper_a and upper_b each
+// drop the reverse pec deck, counting on the other's: rear delts 10 -> 4 a week (floor 6). Each
+// later slot now sees the earlier ones as they are really cut.
+it("W2: an advanced 60-minute ul4 week keeps rear delts at their floor, every session in time", () => {
+  const week = levelWeek("advanced", "ul4", 60);
+  const v = fractionalSetsFromPlans(week, exerciseById);
+  expect(v.rear_delts).toBeGreaterThanOrEqual(MINOR_VOLUME_BAND.advanced[0]);
+  for (const s of week) expect(s.estimatedMinutes, s.slotKey).toBeLessThanOrEqual(60);
+});
 
 it("COMPUTED-2: at 45 minutes the plyo block goes before any accessory drops under 2 sets", () => {
   for (const t of ["ul4", "ulppl5"] as const)
@@ -1225,18 +1235,20 @@ it("EQUIPMENT: a full gym gets the same week as before the machine stand-ins", (
   // advanced lower day's calf raise. Audit W2 moved the time-boxed rows (45, advanced 60): the box
   // now takes sets where the week has the most to spare (an overhead press or a pulldown out whole
   // before a lateral raise loses sets), so fewer items remain and the lateral raises keep theirs.
+  // A later slot then sees the earlier ones as really cut: upper_b keeps the reverse pec deck
+  // upper_a dropped, a leg day the curl set the other one dropped.
   const SETS: Record<string, string> = {
-    "ul4/novice/45": "upper_a 33241 | lower_a 322222 | upper_b 322241 | lower_b 322222",
+    "ul4/novice/45": "upper_a 33241 | lower_a 322222 | upper_b 33341 | lower_b 322222",
     "ul4/novice/60": "upper_a 3332242 | lower_a 22333333 | upper_b 3323242 | lower_b 22333333",
     "ul4/novice/90": "upper_a 33322422 | lower_a 33333333 | upper_b 33232422 | lower_b 33333333",
-    "ul4/advanced/45": "upper_a 4424 | lower_a 422222 | upper_b 445 | lower_b 422222",
-    "ul4/advanced/60": "upper_a 442225 | lower_a 2433243 | upper_b 442315 | lower_b 2433243",
+    "ul4/advanced/45": "upper_a 4424 | lower_a 422222 | upper_b 4325 | lower_b 422222",
+    "ul4/advanced/60": "upper_a 442225 | lower_a 2433243 | upper_b 442253 | lower_b 2432343",
     "ul4/advanced/90": "upper_a 44332532 | lower_a 33433343 | upper_b 44332532 | lower_b 33433343",
     "ulppl5/novice/45": "upper 33223 | lower 322222 | push 33242 | pull 3443 | legs 322222",
     "ulppl5/novice/60": "upper 3322242 | lower 33332233 | push 33243 | pull 3443 | legs 22333333",
     "ulppl5/novice/90": "upper 3322242 | lower 33332233 | push 33243 | pull 3443 | legs 33333333",
     "ulppl5/advanced/45": "upper 4424 | lower 422222 | push 4415 | pull 4442 | legs 422222",
-    "ulppl5/advanced/60": "upper 443224 | lower 2433243 | push 44353 | pull 4443 | legs 2433243",
+    "ulppl5/advanced/60": "upper 443224 | lower 2433243 | push 44353 | pull 4443 | legs 2432343",
     "ulppl5/advanced/90": "upper 4433343 | lower 33433343 | push 44353 | pull 4443 | legs 33433343",
   };
   for (const templateKey of ["ul4", "ulppl5"] as const)
