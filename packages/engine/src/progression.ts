@@ -101,7 +101,8 @@ export function nextPrescription(
  * the reps branch's miss streak.
  */
 function seconds(last: LastPerformance | null, ex: Exercise, returning?: Joint): Prescription {
-  const loadKg = last?.loadKg ?? null;
+  // A hold carries no load, even one an old bundle (which reads it as a loaded lift) made him type.
+  const loadKg = ex.loadType === "bodyweight" ? null : (last?.loadKg ?? null);
   const working = last?.sets.filter((s) => !s.isWarmup) ?? [];
   // Every set, as the reps branch reads pain: a pain report is logged as a warm-up.
   const sore = returning !== undefined || !!last?.sets.some((s) => (s.pain ?? 0) >= PAIN_HOLD);

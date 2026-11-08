@@ -545,6 +545,12 @@ describe("nextPrescription for seconds (spec §4.7)", () => {
       expect(p).toEqual({ loadKg: null, repRange: [20, 60], reason: null });
       range = p.repRange;
     }
+    // A load an old bundle made him type on a plank is never planned.
+    expect(nextPrescription(held(1, [60, 60, 60], range), plank, null)).toEqual({
+      loadKg: null,
+      repRange: [20, 60],
+      reason: null,
+    });
     // Short of the range two sessions running, still the catalog range: no bottom a second lower.
     const short = { ...held(null, [12, 10, 10], range, null), missStreak: 2 };
     expect(nextPrescription(short, plank, null).repRange).toEqual([20, 60]);

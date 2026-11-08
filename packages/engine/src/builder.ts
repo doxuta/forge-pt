@@ -431,7 +431,11 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       const p = d.swapped
         ? { loadKg: null, repRange: ex.repRange, reason: null }
         : deloadReason !== null && last
-          ? { loadKg: last.loadKg, repRange: ex.repRange, reason: { ruleId: deloadReason } }
+          ? {
+              loadKg: ex.loadType === "bodyweight" ? null : last.loadKg,
+              repRange: ex.repRange,
+              reason: { ruleId: deloadReason },
+            }
           : nextPrescription(last, ex, null, 0, input.painReturn?.get(ex.id));
       return {
         ...shell,
