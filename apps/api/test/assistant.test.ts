@@ -335,16 +335,16 @@ describe("POST /api/assistant", () => {
         : { proteinG: 60, fatG: 70, carbG: 156 }),
       alcoholG: 0,
     });
-    fake(answer([{ type: "food", text: "2 tô phở chua với phở sốt vang", at: "07:00" }]), {
+    fake(answer([{ type: "food", text: "2 tô phở chua với phở sốt me", at: "07:00" }]), {
       items: [],
       // 3 kcal a gram against the store's phở at 1: flagged.
-      unknown: [estimate("phở chua", 450, 2), estimate("phở sốt vang", 1500, 1)],
+      unknown: [estimate("phở chua", 450, 2), estimate("phở sốt me", 1500, 1)],
     });
-    const { body } = await ask("sáng ăn 2 tô phở chua với phở sốt vang");
+    const { body } = await ask("sáng ăn 2 tô phở chua với phở sốt me");
     expect(body.actions).toEqual([
       {
         type: "food",
-        text: "2 tô phở chua với phở sốt vang",
+        text: "2 tô phở chua với phở sốt me",
         day: TODAY,
         at: "07:00",
         guessed: false,
@@ -364,18 +364,18 @@ describe("POST /api/assistant", () => {
       },
     ]);
     expect(body.reply).toContain(
-      "Số AI ước tính cho “phở sốt vang” có thể chưa đúng nên mình chưa ghi",
+      "Số AI ước tính cho “phở sốt me” có thể chưa đúng nên mình chưa ghi",
     );
 
     // Flagged alone: why, and not "no dish found".
-    fake(answer([{ type: "food", text: "phở sốt vang", at: "07:00" }]), {
+    fake(answer([{ type: "food", text: "phở sốt me", at: "07:00" }]), {
       items: [],
-      unknown: [estimate("phở sốt vang", 1500, 1)],
+      unknown: [estimate("phở sốt me", 1500, 1)],
     });
-    const only = (await ask("sáng ăn phở sốt vang", undefined, "en")).body;
+    const only = (await ask("sáng ăn phở sốt me", undefined, "en")).body;
     expect(only).toEqual({
       reply:
-        "Couldn't log that: The AI's numbers for “phở sốt vang” may be off, so they weren't logged. Log it with the + button to check them.",
+        "Couldn't log that: The AI's numbers for “phở sốt me” may be off, so they weren't logged. Log it with the + button to check them.",
       actions: [],
     });
   });
@@ -409,7 +409,7 @@ describe("POST /api/assistant", () => {
     const weight = (await ask("sáng nay cân 55,4 kg")).body;
     expect(weight.actions).toEqual([{ type: "weigh_in", kg: 55.4, guessed: true }]);
     expect(weight.reply).toMatch(/Kiểm tra lại/);
-    const food = (await ask("trưa ăn phở bò với 1 đĩa cơm cháy chà bông")).body;
+    const food = (await ask("trưa ăn phở bò với 1 đĩa cơm cháy mắm hành")).body;
     expect(food.actions).toHaveLength(1);
     expect(food.actions[0]).toMatchObject({
       type: "food",
@@ -588,7 +588,7 @@ describe("POST /api/assistant in English", () => {
         { type: "measure", entries: [{ site: "calf", cm: 300 }] },
         { type: "sport", kind: "run", durationMin: 0, effort: 6, endedAt: null },
         { type: "sport", kind: "run", durationMin: 30, effort: 11, endedAt: null },
-        { type: "food", text: "pizza", day: "2026-10-01", at: "06:30" },
+        { type: "food", text: "lasagna", day: "2026-10-01", at: "06:30" },
       ],
     ];
     let replies = "";
@@ -624,8 +624,8 @@ describe("POST /api/assistant in English", () => {
           { type: "sport", kind: "run", durationMin: 30, effort: 6, endedAt: "18:00" },
           { type: "set", exerciseId: "squat", loadKg: 60, reps: 5, repsLeft: null },
           { type: "set", exerciseId: "bench-press", loadKg: 40, reps: 0, repsLeft: null },
-          { type: "food", text: "pizza", at: "12:00" },
-          { type: "food", text: "pizza", at: "06:30" },
+          { type: "food", text: "lasagna", at: "12:00" },
+          { type: "food", text: "lasagna", at: "06:30" },
           { type: "food", text: "", at: "06:30" },
           { type: "nap", minutes: 20 },
         ],
@@ -641,7 +641,7 @@ describe("POST /api/assistant in English", () => {
       "That exercise isn't in this workout.",
       "The set's weight or reps don't look right.",
       "Meal time 12:00 is in the future or isn't a valid time.",
-      "Couldn't find a dish in “pizza”. Log it with the + button.",
+      "Couldn't find a dish in “lasagna”. Log it with the + button.",
       "A meal has no dish name.",
       "One suggestion couldn't be read.",
     ])

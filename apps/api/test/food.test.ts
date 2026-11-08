@@ -373,7 +373,7 @@ describe("POST /api/food/parse", () => {
     const env = await setupApp(NOW);
     const u = await member(env);
     const est = {
-      name: "bánh tráng kẹp",
+      name: "bánh tráng mỡ hành",
       portion: "1 cái ~120 g",
       quantity: 3,
       nhom: "kho",
@@ -393,7 +393,7 @@ describe("POST /api/food/parse", () => {
     vi.spyOn(env.deps.ai, "chat").mockResolvedValue(
       JSON.stringify({ items: [], unknown: [est, doubted] }),
     );
-    const text = "3 cái bánh tráng kẹp, bánh tráng mắm ruốc";
+    const text = "3 cái bánh tráng mỡ hành, bánh tráng mắm ruốc";
     // That bundle sends no mode, logs an estimate's numbers once at quantity 1, ticks every one and
     // never reads `flagged`.
     const old = await u.post("/api/food/parse", { text });
