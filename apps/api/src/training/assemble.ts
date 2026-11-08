@@ -806,10 +806,9 @@ export async function loadEngineInputs(
       ? readinessToday({ sleepMinutes: sleepToday?.minutes ?? null, sickToday: lastSick === today })
       : null;
 
-  // Sessions with a plyo block in the plan, oldest first: the weekly cap and the 48 h gap.
-  const plyoSessions = all.filter(
-    (s) => s.status !== "abandoned" && s.plan.exercises.some((e) => e.role === "plyo"),
-  );
+  // Sessions with a plyo block in the plan, oldest first: the weekly cap and the 48 h gap. Done ones
+  // only: a session in progress is the one `next` builds again (Tuần), never a gap to itself.
+  const plyoSessions = done.filter((s) => s.plan.exercises.some((e) => e.role === "plyo"));
   // A row dated ahead (before sync bounded the clock) never holds the gap for good.
   const lastPlyo = plyoSessions.findLast((s) => s.startedAt <= now);
 
@@ -832,9 +831,9 @@ export async function loadEngineInputs(
   // days sit two sessions apart or more, so only a session within 48 h of the last flexion set
   // needs a check: its core items rotate onto a non-flexion lift.
   // ponytail: that lift then holds its block like any other. Upgrade path: a one-session stand-in.
-  const lastFlexion = all.findLast(
+  // Done sessions only, as the jump gap: a session in progress never gaps itself.
+  const lastFlexion = done.findLast(
     (s) =>
-      s.status !== "abandoned" &&
       s.startedAt <= now &&
       s.logs.some((l) => {
         const ex = exerciseById(l.exerciseId);
