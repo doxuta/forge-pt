@@ -14,6 +14,7 @@ import {
 } from "@forge/db";
 import {
   addDays,
+  type BlockRole,
   type BuildSessionInput,
   breakAdjustment,
   coreFillSlot,
@@ -58,6 +59,7 @@ import {
   stallAction,
   TEMPLATES,
   type TemplateKey,
+  upperPlyoRoles,
   weekStartLocal,
   withoutTypos,
 } from "@forge/engine";
@@ -160,7 +162,8 @@ function lastBreak(done: Session[], now: Date): { days: number; returnAt: Date }
 }
 
 /**
- * The plyo and core rotation (spec §4.3): every plyo item, core item and core fill of the template
+ * The plyo and core rotation (spec §4.3): every plyo item (the upper-body days' drill included,
+ * spec §4.10), core item and core fill of the template
  * that nothing chose by hand (absent from `keep`) gets its lift for this week in `keep`. An item
  * holds its lift for FOCUS.minBlockWeeks local weeks from the Monday it started it on, then takes
  * the next one after it in its pool: bodyweight lifts first, then by rank. Within the week items
@@ -196,6 +199,9 @@ export function rotateItems(x: {
   const pool = (ok: (e: Exercise) => boolean) =>
     catalog.filter((e) => fits(e) && ok(e)).sort(order);
   const jumps = pool((e) => isRealJump(e) && e.skill <= x.plyoMaxSkill);
+  // An upper-body day's drill (spec §4.10): its slot's roles, under the same skill cap.
+  const upper = (roles: readonly BlockRole[]) =>
+    pool((e) => !!e.blockRole && roles.includes(e.blockRole) && e.skill <= x.plyoMaxSkill);
   const core = (e: Exercise) =>
     e.pattern === "core" &&
     e.coreType !== undefined &&
@@ -209,6 +215,10 @@ export function rotateItems(x: {
     ...slots.flatMap((s) =>
       s.lowerBody ? [0, 1].map((i): [string, Exercise[]] => [`${s.key}:plyo:${i}`, jumps]) : [],
     ),
+    ...slots.flatMap((s): Array<[string, Exercise[]]> => {
+      const roles = upperPlyoRoles(x.templateKey, s, x.minutes);
+      return roles.length > 0 ? [[`${s.key}:plyo:0`, upper(roles)]] : [];
+    }),
     ...slots.flatMap(
       (s): Array<[string, Exercise[]]> =>
         coreFillSlot(s, x.minutes)

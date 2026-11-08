@@ -10,6 +10,7 @@ import {
   FOCUS,
   fractionalSetsFromPlans,
   isFlexion,
+  isLowerPlyo,
   isRealJump,
   LIGHT_CORE,
   type Muscle,
@@ -89,6 +90,9 @@ describe("the plyo and core rotation (spec §4.3)", () => {
       "pull:fill:0": "side-plank",
       "lower:5": "reverse-crunch",
       "legs:5": "crunch",
+      // The upper-body days' drill (spec §4.10): push drills bodyweight first, throws need the ball.
+      "push:plyo:0": "kneeling-plyo-push-up",
+      "pull:plyo:0": "med-ball-slam",
     });
     // From 75 minutes Thân trên has a fill too, first in the week.
     const long = args({ minutes: 75 });
@@ -103,6 +107,33 @@ describe("the plyo and core rotation (spec §4.3)", () => {
     expect(novice.keep.has("lower:plyo:1")).toBe(false);
   });
 
+  it("rotates the upper-body days' drill in 4-week blocks, ul4's from 75 minutes (spec §4.10)", () => {
+    const x = args({
+      runs: new Map([
+        ["push:plyo:0", { id: "kneeling-plyo-push-up", since: weeksAgo(3) }],
+        ["pull:plyo:0", { id: "med-ball-slam", since: weeksAgo(4) }],
+      ]),
+    });
+    rotateItems(x);
+    expect(x.keep.get("push:plyo:0")).toBe("kneeling-plyo-push-up"); // week 4 of its block
+    expect(x.keep.get("pull:plyo:0")).toBe("med-ball-overhead-throw");
+    // Never a drill past the skill cap; none at all at 0 (pregnancy).
+    const capped = args({ plyoMaxSkill: 0 });
+    rotateItems(capped);
+    expect([...capped.keep.keys()].filter((k) => k.includes(":plyo:"))).toEqual([]);
+    // ul4: none at 60 minutes; from 75 its two upper days take two different drills.
+    const ul4 = (minutes: number) => {
+      const y = args({ templateKey: "ul4", minutes });
+      rotateItems(y);
+      return ["upper_a", "upper_b"].map((s) => y.keep.get(`${s}:plyo:0`));
+    };
+    expect(ul4(60)).toEqual([undefined, undefined]);
+    const [a, b] = ul4(75);
+    expect(a).toBeDefined();
+    expect(b).toBeDefined();
+    expect(a).not.toBe(b);
+  });
+
   it("walks every pool bodyweight first, and never into equipment the gym lacks (spec §4.8)", async () => {
     const added = ["medicine_ball", "jump_rope", "mini_hurdle", "ab_wheel", "decline_bench"];
     const oldGym = new Set(FULL_GYM.filter((q) => !added.includes(q)));
@@ -113,7 +144,12 @@ describe("the plyo and core rotation (spec §4.3)", () => {
         (e) =>
           bodyweight(e) &&
           (key.includes(":plyo:")
-            ? isRealJump(e) && e.skill <= 2
+            ? e.skill <= 2 &&
+              (key.startsWith("push:")
+                ? e.blockRole === "push"
+                : key.startsWith("pull:")
+                  ? e.blockRole === "throw"
+                  : isRealJump(e))
             : e.pattern === "core" &&
               e.coreType !== undefined &&
               !LIGHT_CORE.has(e.id) &&
@@ -432,13 +468,14 @@ describe("the plyo and core rotation (spec §4.3)", () => {
           expect(abs(week), label).toBeLessThanOrEqual(12);
           expect(new Set(core).size, label).toBeGreaterThanOrEqual(4);
         }
-        // Plyo on lower and legs, two different jumps at least.
-        const jumps = week.flatMap((s) =>
-          s.exercises.filter((e) => e.role === "plyo").map((e) => e.exerciseId),
-        );
-        expect(
-          week.filter((s) => s.exercises.some((e) => e.role === "plyo")).map((s) => s.slotKey),
-        ).toEqual(["lower", "legs"]);
+        // The jump block on lower and legs, two different jumps at least (the upper-body drill on
+        // push and pull is no jump block, spec §4.10).
+        const lower = (e: { exerciseId: string }) => isLowerPlyo(exerciseById(e.exerciseId));
+        const jumps = week.flatMap((s) => s.exercises.filter(lower).map((e) => e.exerciseId));
+        expect(week.filter((s) => s.exercises.some(lower)).map((s) => s.slotKey)).toEqual([
+          "lower",
+          "legs",
+        ]);
         expect(new Set(jumps.filter((id) => isRealJump(exerciseById(id)))).size).toBeGreaterThan(1);
       }
       // Blocks of 4 weeks: the same lifts inside one, new ones after it.

@@ -3,6 +3,7 @@ import { sessions, setLogs } from "@forge/db";
 import {
   addDays,
   fractionalSetsFromPlans,
+  isLowerPlyo,
   isRealJump,
   type Level,
   type Muscle,
@@ -29,6 +30,9 @@ const LEVELS = ["novice", "intermediate", "advanced"] as const;
 const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`);
 const isCore = (id: string) => exerciseById(id)?.pattern === "core";
 const realJump = (id: string) => isRealJump(exerciseById(id));
+// The jump block's drills; the upper-body days' drill (spec §4.10) is plyo too, but no jump block.
+const lowerPlyo = (e: { exerciseId: string }) => isLowerPlyo(exerciseById(e.exerciseId));
+const upperPlyo = (e: { role: string; exerciseId: string }) => e.role === "plyo" && !lowerPlyo(e);
 
 type Template = "ulppl5" | "ul4";
 type Config = {
@@ -119,19 +123,18 @@ const liftsOf = (plans: PlannedSession[], kind: "plyo" | "core") =>
   Object.fromEntries(
     plans.flatMap((p) =>
       p.exercises
-        .filter((e) => (kind === "plyo" ? e.role === "plyo" : isCore(e.exerciseId)))
+        .filter((e) => (kind === "plyo" ? lowerPlyo(e) : isCore(e.exerciseId)))
         .map((e) => [e.itemKey, e.exerciseId]),
     ),
   );
 const lowerDays = (t: Template) => TEMPLATES[t].slots.filter((s) => s.lowerBody).map((s) => s.key);
-const plyoDays = (plans: PlannedSession[]) =>
-  plans.filter((p) => p.exercises.some((e) => e.role === "plyo"));
+const plyoDays = (plans: PlannedSession[]) => plans.filter((p) => p.exercises.some(lowerPlyo));
 
 /** Every plyo block holds a real jump (a novice's is squat-jump), never only the prep drill. */
 function expectJumps(plans: PlannedSession[], label: string) {
   for (const p of plyoDays(plans))
     expect(
-      p.exercises.some((e) => e.role === "plyo" && realJump(e.exerciseId)),
+      p.exercises.some((e) => lowerPlyo(e) && realJump(e.exerciseId)),
       `${label} ${p.slotKey} has a jump`,
     ).toBe(true);
 }
@@ -152,9 +155,20 @@ function checkWeeks(c: Config, weeks: Week[]) {
       expect(days.length, label).toBeGreaterThanOrEqual(1);
       for (const d of days) expect(lowerDays(c.template), label).toContain(d);
     } else expect(days, `${label} plyo sessions`).toEqual(lowerDays(c.template));
-    const plyo = plans.flatMap((p) =>
-      p.exercises.filter((e) => e.role === "plyo").map((e) => e.exerciseId),
-    );
+    const plyo = plans.flatMap((p) => p.exercises.filter(lowerPlyo).map((e) => e.exerciseId));
+    // The upper-body drill: push and pull, ul4's upper days from 75 min, first in the session.
+    for (const p of plans) {
+      const drills = p.exercises.filter(upperPlyo);
+      if (drills.length === 0) continue;
+      const day =
+        c.template === "ulppl5" ? ["push", "pull"] : c.minutes >= 75 ? ["upper_a", "upper_b"] : [];
+      expect(day, `${label} ${p.slotKey} upper drill`).toContain(p.slotKey);
+      expect(p.exercises.indexOf(drills[0] as PlannedSession["exercises"][number]), label).toBe(0);
+      expect(
+        drills.map((e) => e.sets.length),
+        label,
+      ).toEqual([deload ? 2 : 3]);
+    }
     expect(new Set(plyo).size, `${label} plyo lifts`).toBeGreaterThanOrEqual(2);
     // Skill 1 has one real jump (squat-jump): two different jumps from intermediate up.
     if (c.level !== "novice")
@@ -232,6 +246,35 @@ describe("twelve weeks of plyo and core (spec §4.5, the 14 E1 lifts)", () => {
         expect(days.length, label).toBeGreaterThanOrEqual(1);
         for (const d of days) expect(lowerDays(template), label).toContain(d);
       }
+    }
+  }, 240_000);
+
+  // The owner (ulppl5, intermediate, gain, 60 min, full gym) with his focus, measured: the focus and
+  // the fill take push and pull to 59 min, so the 5-minute upper-body drill never fits (spec §4.10's
+  // minute order, nothing cut for it). Without the focus both open on it every week, in 4-week blocks.
+  it("gives the owner's push and pull the upper-body drill only in minutes truly spare (§4.10)", async () => {
+    const owner = { template: "ulppl5", level: "intermediate", minutes: 60 } as const;
+    const days = (wk: Week) =>
+      wk.plans.filter((p) => p.exercises.some(upperPlyo)).map((p) => p.slotKey);
+    const focused = await simulate({
+      ...owner,
+      focus: true,
+      focusMuscles: ["chest", "triceps", "biceps"],
+    });
+    for (const [w, wk] of focused.entries()) {
+      for (const p of wk.plans) expect(p.estimatedMinutes, `week ${w + 1}`).toBeLessThanOrEqual(60);
+      expect(days(wk), `focus week ${w + 1}`).toEqual([]);
+    }
+    const plain = await simulate({ ...owner, focus: false });
+    const drill = (wk: Week | undefined, slot: string) =>
+      wk?.plans.find((p) => p.slotKey === slot)?.exercises.find(upperPlyo)?.exerciseId;
+    for (const [w, wk] of plain.entries()) {
+      expect(days(wk), `plain week ${w + 1}`).toEqual(["push", "pull"]);
+      for (const p of wk.plans) expect(p.estimatedMinutes, `week ${w + 1}`).toBeLessThanOrEqual(60);
+    }
+    for (const slot of ["push", "pull"]) {
+      expect(drill(plain[3], slot), slot).toBe(drill(plain[0], slot));
+      expect(drill(plain[4], slot), slot).not.toBe(drill(plain[0], slot));
     }
   }, 240_000);
 
