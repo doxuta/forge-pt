@@ -183,6 +183,22 @@ it("EVIDENCE-1: intermediate ul4 trains arms directly when the time allows and s
     expect(reasons).toContainEqual({ ruleId: "volume.band", params: { muscle } });
 });
 
+// Audit W3: the same reasoning holds for an advanced lifter, who had no direct arm work in ul4.
+it("W3: advanced ul4 trains arms directly at 90 minutes, and the upper days still fit", () => {
+  let plyo = 0;
+  const week = TEMPLATES.ul4.slots.map((slot) => {
+    const s = buildSession(
+      base({ level: "advanced", slotKey: slot.key, goal: "gain", plyoSessionsThisWeek: plyo }),
+    );
+    if (s.exercises.some((e) => e.role === "plyo")) plyo++;
+    return s;
+  });
+  const v = fractionalSetsFromPlans(week, exerciseById);
+  expect(v.biceps).toBeGreaterThanOrEqual(9);
+  expect(v.triceps).toBeGreaterThanOrEqual(10);
+  for (const s of week) expect(s.estimatedMinutes, s.slotKey).toBeLessThanOrEqual(90);
+});
+
 // ACSM 2026 (Currier et al., MSSE 58(4):851-872): >= 10 sets/muscle/week enhances hypertrophy with no
 // exception by training status, so a novice week carries the intermediate dose; novices differ in
 // load (calibration at RIR 3, then double progression), not in sets.
@@ -226,18 +242,21 @@ const ULPPL5_FULL = {
   side_delts: 10.5,
 };
 it.each([
+  // Audit W2: side delts 4 -> 8 (an overhead press out before the lateral raises lose sets), for
+  // lats 9 -> 8 and upper back 7.5 -> 8.
   [
     "ul4",
     45,
-    { chest: 9, lats: 9, upper_back: 7.5, quads: 9, hamstrings: 9, glutes: 10, side_delts: 4 },
+    { chest: 9, lats: 8, upper_back: 8, quads: 9, hamstrings: 9, glutes: 10, side_delts: 8 },
   ],
   ["ul4", 60, UL4_FULL],
   ["ul4", 75, UL4_FULL],
   ["ul4", 90, UL4_FULL],
+  // Audit W2: side delts 7.5 -> 9.5, for lats 11 -> 10.
   [
     "ulppl5",
     45,
-    { chest: 10, lats: 11, upper_back: 10.5, quads: 9, hamstrings: 9, glutes: 10, side_delts: 7.5 },
+    { chest: 10, lats: 10, upper_back: 10.5, quads: 9, hamstrings: 9, glutes: 10, side_delts: 9.5 },
   ],
   ["ulppl5", 60, ULPPL5_FULL],
   ["ulppl5", 75, ULPPL5_FULL],
@@ -280,6 +299,20 @@ it.each([
     level,
   );
 });
+
+// Audit W2: the role-ordered cut left side delts (a major muscle, floor 10) at 4 sets a week at 45
+// minutes while chest, lats and quads kept 9. The cut now takes sets where the week has the most to
+// spare (an overhead press credits side delts only half a set), so no major muscle is starved.
+it.each(["novice", "intermediate"] as const)(
+  "W2: a 45-minute ul4 %s week keeps side delts at 8+ and chest at 9+",
+  (level) => {
+    const week = levelWeek(level, "ul4", 45);
+    const v = fractionalSetsFromPlans(week, exerciseById);
+    expect(v.side_delts).toBeGreaterThanOrEqual(8);
+    expect(v.chest).toBeGreaterThanOrEqual(9);
+    for (const s of week) expect(s.estimatedMinutes, s.slotKey).toBeLessThanOrEqual(45);
+  },
+);
 
 it("COMPUTED-2: at 45 minutes the plyo block goes before any accessory drops under 2 sets", () => {
   for (const t of ["ul4", "ulppl5"] as const)
@@ -1189,19 +1222,21 @@ it("EQUIPMENT: a full gym gets the same week as before the machine stand-ins", (
   LIFTS.lower_b = LIFTS.legs = lower("romanian-deadlift", "bulgarian-split-squat");
   // Sets per exercise of each session, in order. Spec §4.4 re-pinned the plyo block at 60 (2x3 or
   // 2x2 at 20 s work and 60 s rest, once 1x2) and the 2 sets the cheaper block hands back to an
-  // advanced lower day's calf raise; every other lifting digit is as before.
+  // advanced lower day's calf raise. Audit W2 moved the time-boxed rows (45, advanced 60): the box
+  // now takes sets where the week has the most to spare (an overhead press or a pulldown out whole
+  // before a lateral raise loses sets), so fewer items remain and the lateral raises keep theirs.
   const SETS: Record<string, string> = {
-    "ul4/novice/45": "upper_a 322221 | lower_a 322222 | upper_b 3222211 | lower_b 322222",
+    "ul4/novice/45": "upper_a 33241 | lower_a 322222 | upper_b 322241 | lower_b 322222",
     "ul4/novice/60": "upper_a 3332242 | lower_a 22333333 | upper_b 3323242 | lower_b 22333333",
     "ul4/novice/90": "upper_a 33322422 | lower_a 33333333 | upper_b 33232422 | lower_b 33333333",
-    "ul4/advanced/45": "upper_a 42222 | lower_a 422222 | upper_b 422211 | lower_b 422222",
-    "ul4/advanced/60": "upper_a 4422222 | lower_a 2433342 | upper_b 4432222 | lower_b 2433342",
-    "ul4/advanced/90": "upper_a 4433253 | lower_a 33433343 | upper_b 4433253 | lower_b 33433343",
-    "ulppl5/novice/45": "upper 322221 | lower 322222 | push 33242 | pull 3443 | legs 322222",
+    "ul4/advanced/45": "upper_a 4424 | lower_a 422222 | upper_b 445 | lower_b 422222",
+    "ul4/advanced/60": "upper_a 442225 | lower_a 2433243 | upper_b 442315 | lower_b 2433243",
+    "ul4/advanced/90": "upper_a 44332532 | lower_a 33433343 | upper_b 44332532 | lower_b 33433343",
+    "ulppl5/novice/45": "upper 33223 | lower 322222 | push 33242 | pull 3443 | legs 322222",
     "ulppl5/novice/60": "upper 3322242 | lower 33332233 | push 33243 | pull 3443 | legs 22333333",
     "ulppl5/novice/90": "upper 3322242 | lower 33332233 | push 33243 | pull 3443 | legs 33333333",
-    "ulppl5/advanced/45": "upper 42222 | lower 422222 | push 44222 | pull 4442 | legs 422222",
-    "ulppl5/advanced/60": "upper 4422222 | lower 2433342 | push 44353 | pull 4443 | legs 2433342",
+    "ulppl5/advanced/45": "upper 4424 | lower 422222 | push 4415 | pull 4442 | legs 422222",
+    "ulppl5/advanced/60": "upper 443224 | lower 2433243 | push 44353 | pull 4443 | legs 2433243",
     "ulppl5/advanced/90": "upper 4433343 | lower 33433343 | push 44353 | pull 4443 | legs 33433343",
   };
   for (const templateKey of ["ul4", "ulppl5"] as const)
@@ -1272,14 +1307,33 @@ it("STALL: a reduce the dumbbell step cannot make keeps the load, and its card s
   // The step stays "reduce", so the next stall moves on to a swap.
   expect(reason).toEqual({ ruleId: "stall.detected", params: { step: "reduce", held: 8 } });
   const card = explain(reason as NonNullable<typeof reason>);
-  expect(card.bodyVi).toContain("Lần này bài không giảm được 10% tạ, nên Forge giữ 8 kg.");
+  expect(card.bodyVi).toContain(
+    "Lần này bước tạ của bài quá lớn để giảm nhẹ như vậy, nên Forge giữ 8 kg.",
+  );
   expect(card.bodyEn).toContain(
-    "This time the lift can't go 10% lighter, so Forge keeps it at 8 kg.",
+    "This time the lift's weight steps are too big for that small a drop, so Forge keeps it at 8 kg.",
   );
   // A real 10 % cut does not carry that sentence.
   expect(explain({ ruleId: "stall.detected", params: { step: "reduce" } }).bodyVi).not.toContain(
     "Forge giữ",
   );
+});
+
+it("W1: a stall reduce takes 10 % off, 5 % for an advanced lifter", () => {
+  const reduced = (level: Level) =>
+    exOf(
+      buildSession(
+        base({
+          level,
+          lastPerformance: new Map([["barbell-bench-press", perfOf("barbell-bench-press", 100)]]),
+          stallActions: new Map([["upper_a:0", "reduce"]]),
+        }),
+      ),
+      "barbell-bench-press",
+    ).sets[0].loadKg;
+  expect(reduced("novice")).toBe(90);
+  expect(reduced("intermediate")).toBe(90);
+  expect(reduced("advanced")).toBe(95);
 });
 
 it("DECREASE: a lat pulldown short of its reps at 30 kg holds 30 kg, and its card says so", () => {

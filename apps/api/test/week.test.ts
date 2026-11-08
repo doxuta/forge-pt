@@ -26,10 +26,10 @@ const profile = {
 };
 
 /** User with a 4-day intermediate profile, a full gym and an active program. */
-async function ready(at = WEDNESDAY) {
+async function ready(at = WEDNESDAY, level: string = profile.level) {
   const { app, db, clock } = await setupApp(at);
   const u = await authed(app, db, clock);
-  await u.put("/api/profile", profile);
+  await u.put("/api/profile", { ...profile, level });
   await u.put("/api/equipment", { equipmentIds: EQUIPMENT.map((q) => q.id) });
   const res = await u.post("/api/program", {});
   const { programId } = (await res.json()) as { programId: string };
@@ -224,7 +224,8 @@ describe("GET /api/week", () => {
   });
 
   it("lists a stalled main lift with the action the next session takes (spec §7.7)", async () => {
-    const { db, u, programId, week } = await ready();
+    // A novice: 3 flat sessions over 14 days are a stall at that level (STALL in @forge/engine).
+    const { db, u, programId, week } = await ready(WEDNESDAY, "novice");
     expect((await week()).stalls).toEqual([]);
     const DAY = 86_400_000;
     const day = (n: number) => new Date(WEDNESDAY.getTime() - (16.5 - n) * DAY);

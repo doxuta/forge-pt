@@ -277,7 +277,9 @@ describe("75, 90 and 45 minutes (§14.3)", () => {
     const input = base({ minutesAvailable: 45 });
     const r = focusFor(input, ["chest", "triceps", "biceps"]);
     expect(r.placements).toEqual([]);
-    expect(rows(r)).toEqual({ chest: [10, 4], triceps: [8.5, 6], biceps: [8.5, 6] });
+    // Biceps 8.5 -> 8 since audit W2: the 45-minute upper day drops its pulldown (lats have sets to
+    // spare from the pull day; half a biceps set each) and keeps a third row set and lateral raise.
+    expect(rows(r)).toEqual({ chest: [10, 4], triceps: [8.5, 6], biceps: [8, 6] });
     // Nothing placed, yet every session the muscle may use says what the week is short.
     const week = projectWeek({ ...input, focus: r.focus }, KEYS);
     expect(Object.fromEntries(week.map((s) => [s.slotKey, noTime(s)]))).toEqual({
@@ -529,11 +531,13 @@ describe("special cases (§14.3)", () => {
     const pushdown = kept.exercises.find((e) => e.exerciseId === "cable-triceps-pushdown");
     expect(pushdown?.sets.length).toBeGreaterThanOrEqual(1);
     expect(kept.estimatedMinutes).toBeLessThanOrEqual(25);
-    // Keeping the pushdown costs the pec deck its last set: the only other difference.
+    // Keeping the pushdown costs the lateral raise its last set: the only other difference. (The
+    // plain session keeps the raise over the pec deck since audit W2: the bench already gives the
+    // chest its sets, the raise is the side delts' only direct work.)
     expect(plain.exercises.map((e) => e.exerciseId)).toEqual([
       "overhead-press",
       "barbell-bench-press",
-      "pec-deck",
+      "dumbbell-lateral-raise",
     ]);
     expect(kept.exercises.map((e) => e.exerciseId)).toEqual([
       "overhead-press",

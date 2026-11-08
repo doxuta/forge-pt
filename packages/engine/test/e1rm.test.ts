@@ -5,6 +5,7 @@ import {
   detectStall,
   estimateE1rm,
   loadForTarget,
+  STALL,
   sessionE1rm,
   withoutTypos,
 } from "../src/index.ts";
@@ -116,7 +117,7 @@ describe("e1rm", () => {
       ["2026-12-30", [9, 8, 7]],
       ["2027-01-04", [9, 8, 7]],
     ]);
-    expect(detectStall(rdl, 1)).toBe(false);
+    expect(detectStall(rdl, 1, STALL.novice)).toBe(false);
     // gainer-steady RDL at 62.5 kg @RIR 2: 8,8,7 → 9,8,7 → 9,8,7 → 10,9,7
     const gainer = at(62.5, 2, [
       ["2027-01-25", [8, 8, 7]],
@@ -124,7 +125,7 @@ describe("e1rm", () => {
       ["2027-02-04", [9, 8, 7]],
       ["2027-02-09", [10, 9, 7]],
     ]);
-    expect(detectStall(gainer, 1)).toBe(false);
+    expect(detectStall(gainer, 1, STALL.novice)).toBe(false);
     // recomp lat-pulldown at 60 kg, main sessions alone: 9,8,7 @2,1,1 reads no lower than 8,7,7 @2,
     // and the four read as a rise. (The first three alone fit 0.85 %, under the spec's 1 %.)
     const lat = (
@@ -138,7 +139,7 @@ describe("e1rm", () => {
       date: `${date}T11:00:00Z`,
       e1rm: sessionE1rm(reps.map((r, i) => s(r, rirs[i] as number, { loadKg: 60 }))) as number,
     }));
-    expect(detectStall(lat, 1)).toBe(false);
+    expect(detectStall(lat, 1, STALL.novice)).toBe(false);
     // The same reps every session is still a stall.
     const flat = at(82.5, 2, [
       ["2026-12-21", [8, 8, 7]],
@@ -146,7 +147,7 @@ describe("e1rm", () => {
       ["2026-12-30", [8, 8, 7]],
       ["2027-01-04", [8, 8, 7]],
     ]);
-    expect(detectStall(flat, 1)).toBe(true);
+    expect(detectStall(flat, 1, STALL.novice)).toBe(true);
   });
 
   it("never lets a missed comma on a 2-set calibration lift set the e1RM (400 kg for 40)", () => {

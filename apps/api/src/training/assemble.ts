@@ -720,6 +720,7 @@ export async function loadEngineInputs(
       const adherence = inWindow.length / (Math.max(1, slots.length - 1) * weeks);
       const judge = (pts: typeof points) =>
         stallAction({
+          level: profile.level,
           goal: profile.goal,
           points: pts,
           adherence,

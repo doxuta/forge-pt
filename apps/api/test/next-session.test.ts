@@ -28,18 +28,22 @@ const profile = {
   jobActivity: "sedentary",
   goal: "recomp",
   ratePctPerWeek: 0,
-  level: "intermediate",
+  level: "intermediate" as "novice" | "intermediate" | "advanced",
   daysPerWeek: 4,
   minutesPerSession: 60,
   preferredTime: "18:30",
   gymHasAc: true,
 };
 
-/** User with a 4-day profile, a full gym and an active program. */
-async function ready() {
+/**
+ * User with a 4-day profile, a full gym and an active program. The stall tests pass "novice": the
+ * window mechanics are pinned on its rule (14 days, 3 sessions, +1 %); the trained levels' longer
+ * windows (STALL in @forge/engine) have their own tests.
+ */
+async function ready(level: (typeof profile)["level"] = profile.level) {
   const { app, db, clock } = await setupApp();
   const u = await authed(app, db, clock);
-  await u.put("/api/profile", profile);
+  await u.put("/api/profile", { ...profile, level });
   await u.put("/api/equipment", { equipmentIds: EQUIPMENT.map((q) => q.id) });
   const res = await u.post("/api/program", {});
   const { programId } = (await res.json()) as { programId: string };
@@ -649,7 +653,7 @@ describe("next session", () => {
   });
 
   it("cuts a stalled main lift by 10% once", async () => {
-    const { db, clock, u, programId, next } = await ready();
+    const { db, clock, u, programId, next } = await ready("novice");
     const day = (n: number) => new Date(clock.now.getTime() - (16.5 - n) * DAY);
     await db
       .update(programs)
@@ -694,8 +698,68 @@ describe("next session", () => {
     expect(again.reasons.map((r) => r.ruleId)).not.toContain("stall.detected");
   });
 
+  it.each([
+    // An intermediate's flat bench: 16 days (4 sessions) was a stall under the one 14-day rule; now
+    // it takes 28 days and 4 sessions, and the cut is 10 %.
+    ["intermediate", 16, [8, 8, 8, 8, 8], null],
+    ["intermediate", 31, [8, 8, 8, 8, 8, 8, 8, 8, 8], 90],
+    // An advanced lifter flat for a month is on track (0-1.5 % a month expected): no cut. A falling
+    // e1RM over 28 days and 5+ sessions is a stall, and the cut is 5 %.
+    ["advanced", 31, [8, 8, 8, 8, 8, 8, 8, 8, 8], null],
+    ["advanced", 31, [8, 8, 8, 7, 7, 7, 7, 6, 6], 95],
+  ] as const)(
+    "W1: judges a %s's bench at 100 kg over %i days by its level (%j reps)",
+    async (level, days, reps, cutTo) => {
+      const { db, clock, u, programId, next } = await ready(level);
+      // Day 0 is a Monday, so the whole window sits inside the first 5 weeks (no scheduled deload).
+      const d0 = Date.parse("2026-09-28T06:00:00+07:00");
+      const day = (n: number) => new Date(d0 + n * DAY);
+      await db
+        .update(programs)
+        .set({ startedAt: new Date(d0 - HOUR) })
+        .where(eq(programs.id, programId));
+      const bench = "barbell-bench-press";
+      const ua = plan("upper_a", [ex("upper_a:0", bench, 100, [6, 10], 2, "main")]);
+      const ub = plan("upper_b", [ex("upper_b:1", bench, 100)]);
+      // upper_b Monday, lower_b Tuesday, upper_a Thursday, lower_a Friday: the bench twice a week,
+      // and the upper_a planned on the last day sees bench sessions up to `days` - 3 days apart.
+      const week = [
+        [0, ub],
+        [1, plan("lower_b")],
+        [3, ua],
+        [4, plan("lower_a")],
+      ] as const;
+      const rows = [0, 7, 14, 21, 28].flatMap((w) =>
+        week.map(([d, p]) => [w + d, p] as const).filter(([d]) => d < days),
+      );
+      let i = 0;
+      for (const [d, p] of rows)
+        await seed(
+          db,
+          u.userId,
+          programId,
+          day(d),
+          p,
+          p.exercises.length ? sets(bench, 100, reps[i++] as number, 2) : [],
+        );
+      expect(i).toBe(reps.length);
+      clock.now = new Date(day(days).getTime() + 12 * HOUR);
+      const body = await next();
+      expect(body.slotKey).toBe("upper_a");
+      expect(body.plan.deload).toBe(false);
+      const main = find(body.plan, "upper_a:0");
+      expect(main.sets[0]?.loadKg).toBe(cutTo ?? 100);
+      if (cutTo === null) expect(main.reasons.map((r) => r.ruleId)).not.toContain("stall.detected");
+      else
+        expect(main.reasons).toContainEqual({
+          ruleId: "stall.detected",
+          params: { step: "reduce" },
+        });
+    },
+  );
+
   it("steps a lift that reached the top of its range instead of reading it as a stall", async () => {
-    const { db, clock, u, programId, next } = await ready();
+    const { db, clock, u, programId, next } = await ready("novice");
     const day = (n: number) => new Date(clock.now.getTime() - (16.5 - n) * DAY);
     await db
       .update(programs)
@@ -768,7 +832,7 @@ describe("next session", () => {
     ["a double-progression step", true],
     ["a heavier load the lifter chose", false],
   ])("starts the stall window again at %s", async (_, planned) => {
-    const { db, clock, u, programId, next } = await ready();
+    const { db, clock, u, programId, next } = await ready("novice");
     const day = (n: number) => new Date(clock.now.getTime() - (16.5 - n) * DAY);
     await db
       .update(programs)
@@ -808,7 +872,7 @@ describe("next session", () => {
   });
 
   it("still judges a lift that only went back to its load after an eased day", async () => {
-    const { db, clock, u, programId, next } = await ready();
+    const { db, clock, u, programId, next } = await ready("novice");
     const day = (n: number) => new Date(clock.now.getTime() - (16.5 - n) * DAY);
     await db
       .update(programs)
@@ -841,7 +905,7 @@ describe("next session", () => {
   it("does not read a pain cut as a stall (the window restarts at the cut)", async () => {
     const bench = "barbell-bench-press";
     const seedPainCut = async (reason: Reason | null) => {
-      const r = await ready();
+      const r = await ready("novice");
       const day = (n: number) => new Date(r.clock.now.getTime() - (16.5 - n) * DAY);
       await r.db
         .update(programs)
@@ -886,9 +950,16 @@ describe("next session", () => {
     const ub = plan("upper_b", [ex("upper_b:1", bench, 80)]);
     /** Two full ul4 cycles in 16 days on a cut; bench on days 0, 4, 9 and 15 with the given logs. */
     const seedCut = async (later: ReturnType<typeof sets>) => {
-      const r = await ready();
+      const r = await ready("novice");
       expect(
-        (await r.u.put("/api/profile", { ...profile, goal: "lose", ratePctPerWeek: 0.5 })).status,
+        (
+          await r.u.put("/api/profile", {
+            ...profile,
+            level: "novice",
+            goal: "lose",
+            ratePctPerWeek: 0.5,
+          })
+        ).status,
       ).toBe(200);
       const day = (n: number) => new Date(r.clock.now.getTime() - (16.5 - n) * DAY);
       await r.db
@@ -938,9 +1009,16 @@ describe("next session", () => {
       ex("upper_b:0", row, 70, [6, 10], 2, "main"),
       ex("upper_b:1", bench, 80),
     ]);
-    const r = await ready();
+    const r = await ready("novice");
     expect(
-      (await r.u.put("/api/profile", { ...profile, goal: "lose", ratePctPerWeek: 0.5 })).status,
+      (
+        await r.u.put("/api/profile", {
+          ...profile,
+          level: "novice",
+          goal: "lose",
+          ratePctPerWeek: 0.5,
+        })
+      ).status,
     ).toBe(200);
     const day = (n: number) => new Date(r.clock.now.getTime() - (16.5 - n) * DAY);
     await r.db
@@ -1172,7 +1250,7 @@ describe("audit regressions (training wiring)", () => {
   });
 
   it("CODE-8: a 'reduce' planned in a session abandoned before any set does not move the ladder to 'swap'", async () => {
-    const { db, clock, u, programId, next } = await ready();
+    const { db, clock, u, programId, next } = await ready("novice");
     const bench = "barbell-bench-press";
     const flat = sets(bench, 80, 8, 2);
     const ua = plan("upper_a", [ex("upper_a:0", bench, 80, [6, 10], 2, "main")]);
@@ -1228,9 +1306,16 @@ describe("audit regressions (training wiring)", () => {
     });
   });
   it("CODE-3: a gainer on double progression (50x9, 50x10, 52.5x8 x3) is not cut 10%", async () => {
-    const { db, clock, u, programId, next } = await ready();
+    const { db, clock, u, programId, next } = await ready("novice");
     expect(
-      (await u.put("/api/profile", { ...profile, goal: "gain", ratePctPerWeek: 0.25 })).status,
+      (
+        await u.put("/api/profile", {
+          ...profile,
+          level: "novice",
+          goal: "gain",
+          ratePctPerWeek: 0.25,
+        })
+      ).status,
     ).toBe(200);
     const day = (n: number) => new Date(clock.now.getTime() - (16.5 - n) * DAY);
     await db

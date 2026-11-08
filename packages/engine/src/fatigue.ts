@@ -1,25 +1,27 @@
-import { DELOAD, DELOAD_EVERY_WEEKS, STALL } from "./constants.ts";
+import { DELOAD, DELOAD_EVERY_WEEKS, STALL, STALL_ANY_LEVEL, type StallRule } from "./constants.ts";
 import type { Goal, Level, PainKind, PlannedSession, SetLog } from "./domain.ts";
 
 const DAY_MS = 86_400_000;
 
 /**
  * A lift has stalled when a least-squares line through ln(e1RM) over the window gains less than
- * `STALL.minGain` from its first to its last point, over at least `STALL.minExposures` points and
- * `STALL.minDays`, while the lifter actually showed up (`adherence` >= `STALL.minAdherence`).
+ * `rule.minGain` from its first to its last point (advanced: a negative bar, so only a fall), over
+ * at least `rule.minExposures` points and `rule.minDays`, while the lifter actually showed up
+ * (`adherence` >= `STALL_ANY_LEVEL.minAdherence`). The rule is the lifter's level's (`STALL`).
  * A fit over the whole span, not a point-to-point comparison, so one rep (~2.5 % of e1RM near 10
  * reps) or the e1RM dip at a double-progression load step does not read as a stall (audit CODE-3).
  */
 export function detectStall(
   points: Array<{ date: string; e1rm: number }>,
   adherence: number,
+  rule: StallRule,
 ): boolean {
-  if (points.length < STALL.minExposures || adherence < STALL.minAdherence) return false;
+  if (points.length < rule.minExposures || adherence < STALL_ANY_LEVEL.minAdherence) return false;
   const t0 = Math.min(...points.map((p) => Date.parse(p.date)));
   const xs = points.map((p) => (Date.parse(p.date) - t0) / DAY_MS);
   const ys = points.map((p) => Math.log(p.e1rm));
   const spanDays = Math.max(...xs);
-  if (spanDays < STALL.minDays) return false;
+  if (spanDays < rule.minDays) return false;
   const mx = xs.reduce((a, b) => a + b) / xs.length;
   const my = ys.reduce((a, b) => a + b) / ys.length;
   let sxy = 0;
@@ -28,7 +30,7 @@ export function detectStall(
     sxy += (x - mx) * (ys[i] - my);
     sxx += (x - mx) ** 2;
   }
-  return Math.exp((sxy / sxx) * spanDays) - 1 < STALL.minGain;
+  return Math.exp((sxy / sxx) * spanDays) - 1 < rule.minGain;
 }
 
 export type StallAction = "reduce" | "swap" | "keep";
@@ -51,7 +53,7 @@ function sinceTopLoad<P extends { date: string; loadKg?: number | null }>(points
 /**
  * What to do about a stalled main lift, or `null` when it has not stalled. Off a cut the Part 1
  * ladder holds: reduce first, swap once a reduce did not help. On a cut a flat e1RM is a success
- * ("keep"); only when all of the last `STALL.minExposures` points sit `STALL.cutDrop` under the
+ * ("keep"); only when all of the last `cutPoints` points sit `cutDrop` (STALL_ANY_LEVEL) under the
  * median of the earlier points is the load reduced, and the exercise is never swapped. The median,
  * not the best point, is the bar: the best of several noisy points runs 1–2 SD high.
  *
@@ -62,21 +64,22 @@ function sinceTopLoad<P extends { date: string; loadKg?: number | null }>(points
  * no progress: the whole window is judged.
  */
 export function stallAction(x: {
+  level: Level;
   goal: Goal;
   points: Array<{ date: string; e1rm: number; loadKg?: number | null }>;
   adherence: number;
   lastStep: string | null;
 }): StallAction | null {
-  if (!detectStall(x.points, x.adherence)) return null;
-  if (!detectStall(sinceTopLoad(x.points), x.adherence)) return null;
+  const rule = STALL[x.level];
+  if (!detectStall(x.points, x.adherence, rule)) return null;
+  if (!detectStall(sinceTopLoad(x.points), x.adherence, rule)) return null;
   if (x.goal !== "lose") return x.lastStep === "reduce" ? "swap" : "reduce";
   // A cut needs earlier points to measure a drop against; with none, nothing is judged yet.
-  if (x.points.length <= STALL.minExposures) return null;
+  const { cutPoints, cutDrop } = STALL_ANY_LEVEL;
+  if (x.points.length <= cutPoints) return null;
   const sorted = [...x.points].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
-  const ref = median(sorted.slice(0, -STALL.minExposures).map((p) => p.e1rm));
-  const dropped = sorted
-    .slice(-STALL.minExposures)
-    .every((p) => p.e1rm <= ref * (1 - STALL.cutDrop));
+  const ref = median(sorted.slice(0, -cutPoints).map((p) => p.e1rm));
+  const dropped = sorted.slice(-cutPoints).every((p) => p.e1rm <= ref * (1 - cutDrop));
   return dropped ? "reduce" : "keep";
 }
 

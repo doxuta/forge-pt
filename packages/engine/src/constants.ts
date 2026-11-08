@@ -44,12 +44,30 @@ export const DELOAD_EVERY_WEEKS = {
 } as const satisfies Record<Level, number>;
 export const DELOAD = { setFactor: 0.6, rirDelta: 2, minRir: 3 } as const;
 export const AUTOREG = { step: 0.025, maxDelta: 4, maxReps: 12 } as const;
+/**
+ * When a main lift has stalled, by level (audit W1). One 14-day, +1 % bar could not tell an
+ * on-track trained lifter from a stalled one: Forge's own expected rates (E1RM_GAIN_PCT_4W) put an
+ * advanced lifter at 0-0.75 % per 14 days, under that bar by construction, and a 1RM retest varies
+ * about 4 % (Grgic 2020, doi 10.1186/s40798-020-00260-z). Trained lifters get a longer window and a
+ * lower bar; an advanced lifter is acted on only when the e1RM falls, with a smaller cut.
+ * `reduceCut`: the load cut. The window restarts after each deload: an intermediate's 6-week block
+ * holds 28 days; an advanced 5-week block only for a lift trained twice a week (a once-a-week lift,
+ * the ul4 squat, has 4 points by its last hard session and is never judged). Follow-up (audit W1):
+ * keep the window through a scheduled deload, 8 weeks for advanced.
+ */
 export const STALL = {
-  minGain: 0.01,
-  minExposures: 3,
-  minDays: 14,
+  novice: { minGain: 0.01, minExposures: 3, minDays: 14, reduceCut: 0.1 },
+  intermediate: { minGain: 0.005, minExposures: 4, minDays: 28, reduceCut: 0.1 },
+  advanced: { minGain: -0.01, minExposures: 5, minDays: 28, reduceCut: 0.05 },
+} as const satisfies Record<
+  Level,
+  { minGain: number; minExposures: number; minDays: number; reduceCut: number }
+>;
+export type StallRule = (typeof STALL)[Level];
+export const STALL_ANY_LEVEL = {
   minAdherence: 0.8,
   cutDrop: 0.05, // on a cut, only a drop of 5 % under the earlier median is a real stall
+  cutPoints: 3, // ...in each of the last 3 sessions, at every level
 } as const;
 // A set of 3-5 jumps is about 20 s of work, and the plyo block pays one transition (spec §4.4).
 export const SESSION_TIME = {

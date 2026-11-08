@@ -1,8 +1,10 @@
 import {
   BULL_2020,
+  COLEMAN_2024,
   CURRIER_2026,
   HALPERIN,
-  RANTILA_2026,
+  PELLAND,
+  ROGERSON_2024,
   SCARPELLI_2022,
   type Source,
 } from "../evidence.ts";
@@ -131,18 +133,6 @@ const SCHOENFELD_2019_VOLUME: Source = {
   citation: "Schoenfeld BJ et al. 2019, Med Sci Sports Exerc",
   doi: "10.1249/MSS.0000000000001764",
   pmid: "30153194",
-  strength: "weak",
-};
-const COLEMAN_2024: Source = {
-  citation: "Coleman M et al. 2024, PeerJ",
-  doi: "10.7717/peerj.16777",
-  pmid: "38274324",
-  strength: "weak",
-};
-const ROGERSON_2024: Source = {
-  citation: "Rogerson D et al. 2024, Sports Med Open",
-  doi: "10.1186/s40798-024-00691-y",
-  pmid: "38499934",
   strength: "weak",
 };
 
@@ -406,17 +396,17 @@ export const TRAINING_TOPICS: TopicCard[] = [
     topicId: "edu.volume.upper_limit",
     titleVi: "Thêm hiệp mãi có tốt hơn?",
     bodyVi:
-      "Thêm hiệp chỉ có lợi tới một mức; quá khoảng 20 hiệp mỗi tuần cho một nhóm cơ thì chưa thấy lợi rõ. " +
+      "Thêm hiệp vẫn có lợi, nhưng mỗi hiệp thêm lợi ít dần; quá khoảng 20 hiệp mỗi tuần cho một nhóm cơ thì phần lợi thêm nhỏ và bằng chứng còn ít. " +
       "Một tổng hợp các nghiên cứu ở nam trẻ đã tập: 12–20 hiệp mỗi tuần cho một nhóm cơ cho kết quả như trên 20 hiệp ở đùi trước và tay trước, chỉ tay sau thấy lợi khi tập nhiều hơn; các tác giả gợi ý 12–20 hiệp mỗi tuần. " +
-      "Trong một nghiên cứu khác, 27 vận động viên sức mạnh tăng số hiệp mỗi tuần lên 1,5 lần trong 7 tuần nhưng không to hơn hay khỏe hơn nhóm tập như cũ. " +
-      "Vì vậy dải hiệp của Forge cho trình độ nâng cao là 12–20 hiệp mỗi tuần: quá mức đó, bằng chứng còn chưa rõ mà tốn thêm thời gian.",
+      "Một tổng hợp lớn năm 2026 thấy cơ vẫn to thêm khi số hiệp tăng, chỉ chậm dần, chưa thấy điểm dừng rõ. " +
+      "Vì vậy dải hiệp của Forge cho người tập lâu năm là 12–20 hiệp mỗi tuần, và chỉ lên tới 25 hiệp cho nhóm cơ ưu tiên mà bạn chọn.",
     titleEn: "Are more sets always better?",
     bodyEn:
-      "More sets only help up to a point; beyond about 20 sets a week per muscle group, no clear benefit has been shown. " +
+      "More sets still help, but each extra set adds less; above about 20 sets a week per muscle group the extra gain is small and the evidence is thin. " +
       "A review of studies in trained young men: 12–20 sets per muscle group a week gave the same results as over 20 for the quads and biceps, with only the triceps benefiting from more; the authors suggest 12–20 sets a week. " +
-      "In another study, 27 strength athletes raised their weekly sets 1.5 times for 7 weeks but got no bigger or stronger than the group training as before. " +
-      "So Forge's set range for advanced lifters is 12–20 sets a week: beyond that the evidence is unclear and it costs extra time.",
-    sources: [BAZ_VALLE_2022, RANTILA_2026],
+      "A large 2026 review found muscles kept growing as sets went up, only more slowly, with no clear plateau. " +
+      "So Forge's set range for long-time lifters is 12–20 sets a week, going up to 25 only for a priority muscle you pick.",
+    sources: [BAZ_VALLE_2022, PELLAND],
     readFrom: ["volume.band"],
   },
   {
