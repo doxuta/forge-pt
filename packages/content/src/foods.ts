@@ -438,13 +438,21 @@ const HARD = /(?<!\d),|,(?!\d)|\+|;/;
 const SOFT = /( va | voi | kem | them )/;
 const SOFT_WORDS = ["va", "voi", "kem", "them"];
 
-/** The parts of a typed text, as guessFoods splits them on hard and soft separators. */
+/**
+ * The parts of a typed text, as guessFoods splits them on hard and soft separators, each with the
+ * marks of its own hard part: a "kèm" after a comma is not the kem of the dish before it. The text is
+ * split before normalizeVi, which leaves ",", "+", ";" and digits alone.
+ */
 const partsOf = (text: string) =>
-  normalizeVi(text)
-    .split(HARD)
-    .flatMap((hard) => hard.split(SOFT).filter((_, i) => i % 2 === 0))
-    .map((p) => p.trim())
-    .filter(Boolean);
+  text.split(HARD).flatMap((typed) => {
+    const marks = marksOf(typed);
+    return normalizeVi(typed)
+      .split(SOFT)
+      .filter((_, i) => i % 2 === 0)
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .map((part) => ({ part, marks }));
+  });
 
 /**
  * Searches the store as the user types: "pho bo" finds "Phở bò", "2 trung" finds an egg with
@@ -462,10 +470,7 @@ export function searchFoods(q: string, limit = 8): Found {
   // every word ("cơm gà hội an", "rau muống xào tỏi"); text without filler is searched as typed.
   const plain = normalizeVi(q);
   const bare = stripped(plain, FILLER);
-  const all =
-    bare === plain || bare === "" || dishNamed(splitQuantity(q).rest)
-      ? search(q, marks)
-      : search(bare, marks);
+  const all = search(bare === "" ? plain : unfilled(plain), marks);
   if (all.foods.length === 0 && partsOf(q).length === 1) {
     // The loose score reads past filler too: "ăn chay" is chay.
     const amount = splitQuantity(bare);
@@ -488,6 +493,10 @@ const TONELESS = /\b(?:gio|da|qua)\b/g;
 const TONELESS_WORDS: ReadonlySet<string> = new Set(["gio", "da", "qua"]);
 
 const stripped = (s: string, re: RegExp) => s.replace(re, " ").replace(/\s+/g, " ").trim();
+
+/** A part past its filler words, unless it is a whole label with them: "Tỏi phi" (spec §3). */
+const unfilled = (part: string) =>
+  dishNamed(splitQuantity(part).rest) ? part.trim() : stripped(part, FILLER);
 
 /**
  * search on a part whose toneless filler words may be the dish: kept as whole words of a label
@@ -533,10 +542,12 @@ const pickOf = (food: Food, { quantity, grams, asked }: Found): FoodPick => ({
  * skipped: no loose score here, a wrong dish would be ticked.
  */
 export function guessFoods(text: string): FoodPick[] {
-  const marks = marksOf(text);
   const picks: FoodPick[] = [];
-  for (const hard of normalizeVi(text).split(HARD)) {
-    const piece = stripped(hard, FILLER);
+  // Split before normalizeVi (see partsOf), so each part has its own marks.
+  for (const written of text.split(HARD)) {
+    const marks = marksOf(written);
+    const hard = normalizeVi(written);
+    const piece = unfilled(hard);
     const soft = piece.split(" ").filter((w) => SOFT_WORDS.includes(w));
     const one = soft.length > 0 ? toneless(piece, marks, soft) : undefined;
     // Typed with its marks, a soft word stays inside a dish only if a label of it has that word
@@ -550,7 +561,7 @@ export function guessFoods(text: string): FoodPick[] {
     }
     const pieces = hard.split(SOFT);
     for (let i = 0; i < pieces.length; i += 2) {
-      const hit = toneless(stripped(pieces[i] ?? "", FILLER), marks);
+      const hit = toneless(unfilled(pieces[i] ?? ""), marks);
       const food =
         (pieces[i - 1] === " them " && hit.foods.find((f) => f.category === "them")) ||
         hit.foods[0];
@@ -566,12 +577,11 @@ export function guessFoods(text: string): FoodPick[] {
  * each part at a time so a long first part does not crowd out a short last one. At most `n`.
  */
 export function shortlist(text: string, n = 40): Food[] {
-  const marks = marksOf(text);
   const parts = partsOf(text)
-    .map((p) => stripped(p, FILLER))
-    .filter(Boolean);
+    .map(({ part, marks }) => ({ p: unfilled(part), marks }))
+    .filter(({ p }) => p);
   const per = parts.length === 1 ? 12 : 8;
-  const lists = parts.map((p) => {
+  const lists = parts.map(({ p, marks }) => {
     const and = search(p, marks).foods;
     const loose = scored(splitQuantity(p).rest, marks).map((h) => h.food);
     return [...new Set([...and, ...loose])].slice(0, per);

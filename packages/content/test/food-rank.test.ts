@@ -93,6 +93,25 @@ describe("pins (spec §5.1, §5.2)", () => {
     // A soft separator inside a dish name: before, "ăn kem que" split into "ăn" and "que".
     expect(picks("ăn kem que")).toEqual(["kem×1"]);
     expect(picks("cơm thêm")).toEqual(["com-trang×1"]);
+    // A "kèm" in another part leaves this part's kem alone, in guessFoods and in the shortlist.
+    const meal = "trà sữa kem phô mai, phở bò kèm rau";
+    expect(picks(meal).slice(0, 2)).toEqual(["tra-sua-pho-mai×1", "pho-bo×1"]);
+    // The shortlist: a bare "bo" after "bò kho," still reads as bò or bơ, so Bơ đậu phộng stays in.
+    expect(ids("bò kho, bo", 40)).toContain("bo-dau-phong");
+  });
+
+  it("keeps a filler word that is part of a whole dish name (spec §3)", () => {
+    for (const [q, id] of [
+      ["Sữa chua uống", "sua-chua-uong"],
+      ["Cơm chiên tỏi", "com-chien-toi"],
+      ["Quả roi", "qua-roi"],
+      ["Tỏi phi", "toi-phi"],
+      ["2 ly sữa chua uống", "sua-chua-uong"],
+    ])
+      expect(
+        guessFoods(q).map((p) => p.foodId),
+        q,
+      ).toEqual([id]);
   });
 
   it("reads the new units, and mỳ and tíu as mì and tiếu", () => {
