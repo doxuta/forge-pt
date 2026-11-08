@@ -377,11 +377,12 @@ describe("guessFoods", () => {
 
 describe("dish words read as counts", () => {
   it("takes no amount or another dish from them, in the search box and without AI", () => {
+    // Bia 333 is in the store since spec §5.8: a unit after its name is no part of it.
     expect(guessFoods("bia 333 lon")).toEqual([
-      expect.objectContaining({ foodId: "bia-lon", quantity: 1 }),
+      expect.objectContaining({ foodId: "bia-333", quantity: 1 }),
     ]);
     expect(searchFoods("bia 333 lon")).toMatchObject({ quantity: 1 });
-    expect(searchFoods("bia 333 lon").foods[0]?.id).toBe("bia-lon");
+    expect(searchFoods("bia 333 lon").foods[0]?.id).toBe("bia-333");
     // The search box may show loose matches for them (spec §5.1), but never as 5 or 10 of one.
     for (const text of ["nấm cuộn thịt", "nấm xiên nướng", "nấm hộp", "muối chai"]) {
       expect(guessFoods(text), text).toEqual([]);

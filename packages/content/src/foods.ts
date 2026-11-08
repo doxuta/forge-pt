@@ -6,6 +6,7 @@ import {
   overCap,
   splitQuantity,
   toQuantity,
+  UNITS,
 } from "@forge/engine";
 import { z } from "zod";
 import data from "./foods.json" with { type: "json" };
@@ -436,7 +437,12 @@ function search(q: string, marks: Marks, whole: ReadonlySet<string> = new Set())
     return { quantity: 1, foods: [named, ...matches(q, marks, whole).filter((f) => f !== named)] };
   const amount = splitQuantity(q);
   const { rest, unit } = amount;
-  const inRest = /\d/.test(rest) ? EXACT.get(words(rest).join(" ")) : undefined;
+  // A unit after such a label is no part of it: "bia 333 lon" is one Bia 333.
+  const w = words(rest);
+  const inRest = /\d/.test(rest)
+    ? (EXACT.get(w.join(" ")) ??
+      (UNITS.has(w.at(-1) ?? "") ? EXACT.get(w.slice(0, -1).join(" ")) : undefined))
+    : undefined;
   if (inRest) return found([inRest], amount);
   // A name starting with its unit word must start the dish too, in whole words: "1 thanh trà" is
   // neither Trà thanh đào nor Thanh long ruột trắng.
