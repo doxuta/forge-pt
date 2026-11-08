@@ -218,12 +218,16 @@ describe("pins (spec §5.1, §5.2)", () => {
 
   it("shows Yến mạch khô with the oats, under the porridge (spec §5.2)", () => {
     // Rule 3 keeps raw dishes under cooked ones unless sống, khô or tươi is typed: so the dry oats
-    // come after the oat dishes, still on the first screen.
-    for (const q of ["50 g yến mạch", "yến mạch"]) {
+    // come after the oat dishes, still on the first screen. A typed weight is most often of dry
+    // oats, so then they are the second line (dish-inventory.verify.json).
+    for (const q of ["50 g yến mạch", "100g yến mạch"]) {
       const hits = searchFoods(q).foods.map((f) => f.id);
-      expect(hits[0], q).toBe("yen-mach");
-      expect(hits, q).toContain("yen-mach-kho");
+      expect(hits.slice(0, 2), q).toEqual(["yen-mach", "yen-mach-kho"]);
+      expect(ids(q, 12).slice(0, 2), q).toEqual(["yen-mach", "yen-mach-kho"]);
     }
+    const hits = searchFoods("yến mạch").foods.map((f) => f.id);
+    expect(hits[0]).toBe("yen-mach");
+    expect(hits).toContain("yen-mach-kho");
     expect(top("yến mạch khô")).toBe("yen-mach-kho");
     expect(top("yến mạch sống")).toBe("yen-mach-kho");
   });

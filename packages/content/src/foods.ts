@@ -412,12 +412,20 @@ function scored(rest: string, marks: Marks): Array<{ food: Food; cover: number }
 /** What the search found, and the amount typed with it. */
 type Found = { quantity: number; foods: Food[]; grams?: number; asked?: number };
 
+// A typed weight is most often of something raw or dry ("50 g yến mạch"): the first raw dish found
+// comes second, under the top one (dish-inventory.verify.json, spec §5.2).
+const weighed = (foods: Food[]): Food[] => {
+  const raw = foods.find((f) => f.category === "nguyen-lieu");
+  const rest = foods.filter((f) => f !== raw);
+  return !raw || foods[0] === raw ? foods : [...rest.slice(0, 1), raw, ...rest.slice(1)];
+};
+
 const found = (
   foods: Food[],
   { quantity, grams, asked }: { quantity: number; grams?: number; asked?: number },
 ): Found =>
   grams && foods[0]
-    ? { quantity: servingsIn(foods[0], grams), foods, grams }
+    ? { quantity: servingsIn(foods[0], grams), foods: weighed(foods), grams }
     : { quantity, foods, ...(asked !== undefined && { asked }) };
 
 /** Every store dish matching a typed part, with its amount: the AND search, no loose score. */
