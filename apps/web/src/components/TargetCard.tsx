@@ -41,13 +41,26 @@ export function savedTargets(): TodayTargets | null {
   return saved?.day === localDate(new Date()) ? saved : null;
 }
 
+/**
+ * Pregnant or breastfeeding (status paused_screening): energy needs rise above maintenance, so no
+ * kcal figure is shown as a target. NASEM 2023 DRI for Energy, tables 5-13 and 5-14: tissue
+ * deposition from the 2nd trimester, 353–462 kcal/day for exclusive lactation in months 0–6.
+ * Protein and fibre stay. The engine still keeps its internal number for the check-in rows.
+ */
+export const NO_KCAL_TARGET =
+  "Khi bạn mang thai hoặc cho con bú, Forge không đặt chỉ tiêu calo: nhu cầu cao hơn mức giữ cân vài trăm kcal mỗi ngày (từ quý 2 của thai kỳ, và khoảng 350–460 kcal mỗi ngày khi cho con bú hoàn toàn) và đổi theo từng tuần. Hãy ăn theo cảm giác đói no và theo lời dặn của bác sĩ hoặc nữ hộ sinh.";
+/** The same in one short line, under Hôm nay's rings. */
+export const NO_KCAL_TARGET_SHORT = "Mang thai hoặc cho con bú: Forge không đặt chỉ tiêu calo.";
+/** No kcal figure is shown as a target (NO_KCAL_TARGET). */
+export const noKcalTarget = (x: { status: CheckinStatus } | null | undefined): boolean =>
+  x?.status === "paused_screening";
+
 const LEARNING = "Forge đang làm quen với cơ thể bạn: cân thêm vài sáng nữa để chỉ tiêu sát hơn.";
 const STATUS_TEXT: Partial<Record<CheckinStatus, string>> = {
   calibrating: LEARNING,
   few_weighins: LEARNING,
   too_little_data: LEARNING,
-  paused_screening:
-    "Theo câu trả lời sức khỏe của bạn, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
+  paused_screening: NO_KCAL_TARGET,
   intake_off: "Chỉ tiêu giữ nguyên vì tuần qua bạn ăn lệch chỉ tiêu.",
   recheck: "Forge nhờ bạn xem lại cách ăn và cách cân trước khi chỉnh tiếp.",
 };
@@ -138,6 +151,12 @@ export function TargetCard({ open, onClose }: { open: boolean; onClose: () => vo
   const n = (x: number) => shown(numberVi(x), hidden);
   const { macros, weekChange } = data;
   const kidney = macros.proteinGPerKg === KIDNEY_PROTEIN_G_PER_KG;
+  // Pregnant or breastfeeding: no kcal target, so neither its split nor its change nor a warning
+  // about it; protein and fibre stay.
+  const noKcal = noKcalTarget(data);
+  const warnings = noKcal
+    ? data.warnings.filter((w) => w !== "at_floor" && w !== "lean_cut")
+    : data.warnings;
 
   const fiber =
     macros.fiberG > macros.fiberMinG
@@ -158,8 +177,20 @@ export function TargetCard({ open, onClose }: { open: boolean; onClose: () => vo
   // was eaten and what is left show in "Tóm tắt".
   const parts: { key: keyof typeof MACRO_BG; text: string; kcal: number }[] = [
     { key: "protein", text: proteinText, kcal: 4 * macros.proteinG },
-    { key: "fat", text: t("Béo {n} g", { n: n(macros.fatG) }), kcal: 9 * macros.fatG },
-    { key: "carb", text: t("Tinh bột {n} g", { n: n(macros.carbG) }), kcal: 4 * macros.carbG },
+    ...(noKcal
+      ? []
+      : [
+          {
+            key: "fat" as const,
+            text: t("Béo {n} g", { n: n(macros.fatG) }),
+            kcal: 9 * macros.fatG,
+          },
+          {
+            key: "carb" as const,
+            text: t("Tinh bột {n} g", { n: n(macros.carbG) }),
+            kcal: 4 * macros.carbG,
+          },
+        ]),
   ];
   const totalKcal = parts.reduce((sum, part) => sum + part.kcal, 0);
 
@@ -188,25 +219,29 @@ export function TargetCard({ open, onClose }: { open: boolean; onClose: () => vo
           )}
           <section className="mx-[var(--margin)] mt-4 rounded-3xl bg-sheet-card p-4">
             <p className="t-sub font-semibold">
-              {t("Chỉ tiêu {kcal} kcal, chia ra:", { kcal: n(data.targetKcal) })}
+              {noKcal
+                ? t("Đạm và chất xơ hôm nay:")
+                : t("Chỉ tiêu {kcal} kcal, chia ra:", { kcal: n(data.targetKcal) })}
             </p>
             {/* The legend below carries every value; under Ẩn số the bar is an empty track, since
                 its widths would give the split away. */}
-            <div
-              data-testid="macro-bar"
-              aria-hidden="true"
-              className={`mt-2 flex h-3 gap-0.5 overflow-hidden rounded-full ${hidden ? "bg-fill" : ""}`}
-            >
-              {!hidden &&
-                totalKcal > 0 &&
-                parts.map((part) => (
-                  <span
-                    key={part.key}
-                    className={`h-full ${MACRO_BG[part.key]}`}
-                    style={{ width: `${Math.round((part.kcal / totalKcal) * 1000) / 10}%` }}
-                  />
-                ))}
-            </div>
+            {!noKcal && (
+              <div
+                data-testid="macro-bar"
+                aria-hidden="true"
+                className={`mt-2 flex h-3 gap-0.5 overflow-hidden rounded-full ${hidden ? "bg-fill" : ""}`}
+              >
+                {!hidden &&
+                  totalKcal > 0 &&
+                  parts.map((part) => (
+                    <span
+                      key={part.key}
+                      className={`h-full ${MACRO_BG[part.key]}`}
+                      style={{ width: `${Math.round((part.kcal / totalKcal) * 1000) / 10}%` }}
+                    />
+                  ))}
+              </div>
+            )}
             <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 t-sub">
               {parts.map((part) => (
                 <li key={part.key} className="flex items-center gap-1.5">
@@ -221,7 +256,7 @@ export function TargetCard({ open, onClose }: { open: boolean; onClose: () => vo
             <div className="mt-3 space-y-2 t-sub">
               <p className="text-text-2">{t("Chất xơ {n} g", { n: fiber })}</p>
               {statusText && <p>{statusText}</p>}
-              {weekChange && !weekChange.undone && (
+              {weekChange && !weekChange.undone && !noKcal && (
                 <p>
                   {t("Chỉ tiêu mới từ thứ Hai: {to} kcal (trước {from} kcal).", {
                     to: n(weekChange.toKcal),
@@ -229,7 +264,7 @@ export function TargetCard({ open, onClose }: { open: boolean; onClose: () => vo
                   })}
                 </p>
               )}
-              {data.warnings.map((w) => (
+              {warnings.map((w) => (
                 <p key={w}>{t(WARNING_TEXT[w])}</p>
               ))}
             </div>

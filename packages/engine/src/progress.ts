@@ -291,7 +291,10 @@ export function weekCheck(x: {
   const judged = logged.length >= INTAKE_MIN_DAYS;
   const mean = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) / xs.length);
   const kcal = judged ? mean(logged.map((d) => d.kcal ?? 0)) : null;
-  const kcalTarget = judged ? mean(logged.map((d) => d.targetKcal)) : null;
+  // Pregnant or breastfeeding: need rises above maintenance (NASEM 2023), so the week has no kcal
+  // target to read against, and never an "ate too much".
+  const held = x.checkinStatus === "paused_screening";
+  const kcalTarget = judged && !held ? mean(logged.map((d) => d.targetKcal)) : null;
   const protein = judged ? mean(logged.map((d) => d.proteinG ?? 0)) : null;
   const proteinTarget = judged ? mean(logged.map((d) => d.targetProteinG)) : null;
   const kcalMark: CheckMark =

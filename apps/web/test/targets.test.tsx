@@ -2,6 +2,7 @@ import { localDate, type TodayTargets, type WeighIn } from "@forge/engine";
 import { onlineManager } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
+import { NO_KCAL_TARGET } from "../src/components/TargetCard.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
 import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
@@ -205,18 +206,41 @@ it("asks to recheck at the band edge", async () => {
   expect(screen.queryByText(/Tuần qua bạn ăn/)).not.toBeInTheDocument();
 });
 
-it("explains a screening pause and the warnings", async () => {
+it("sets no calorie target while pregnant or breastfeeding, and keeps protein and fibre", async () => {
   openToday([
     200,
-    { ...TARGETS, status: "paused_screening", warnings: ["fast_loss", "at_floor", "lean_cut"] },
+    {
+      ...TARGETS,
+      status: "paused_screening",
+      weekChange: { fromKcal: 2300, toKcal: 2360, undone: false },
+      warnings: ["fast_loss", "at_floor", "lean_cut"],
+    },
   ]);
+  expect(await inDetails(NO_KCAL_TARGET)).toBeInTheDocument();
+  expect(within(card()).getByText("Đạm 160 g")).toBeInTheDocument();
+  expect(within(card()).getByText("Chất xơ 21–33 g")).toBeInTheDocument();
+  // No kcal figure as a limit: no split of it, no Monday change, no warning about a target.
   expect(
-    await inDetails(
-      "Theo câu trả lời sức khỏe của bạn, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
-    ),
-  ).toBeInTheDocument();
+    within(card()).queryByText(/2\.360|Béo|Tinh bột|Chỉ tiêu mới|mức thấp nhất|BMI/),
+  ).toBeNull();
+  expect(within(card()).queryByTestId("macro-bar")).toBeNull();
   expect(
     screen.getByText(
+      "Bạn đang giảm cân nhanh hơn mức nên có. Giảm chậm lại giúp giữ cơ và sức tập.",
+    ),
+  ).toBeInTheDocument();
+  // Hôm nay's summary: what was eaten, with no target to close.
+  const summary = screen.getByRole("region", { name: "Chỉ tiêu hôm nay" });
+  expect(within(summary).queryByText(/2\.360/)).toBeNull();
+  expect(
+    within(summary).getByText("Mang thai hoặc cho con bú: Forge không đặt chỉ tiêu calo."),
+  ).toBeInTheDocument();
+});
+
+it("explains the warnings", async () => {
+  openToday([200, { ...TARGETS, warnings: ["fast_loss", "at_floor", "lean_cut"] }]);
+  expect(
+    await inDetails(
       "Bạn đang giảm cân nhanh hơn mức nên có. Giảm chậm lại giúp giữ cơ và sức tập.",
     ),
   ).toBeInTheDocument();

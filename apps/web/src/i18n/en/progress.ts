@@ -39,8 +39,8 @@ export default {
     "Stick to your targets and in 8 weeks your average weight may be around {low}–{high} kg.",
   "Cân đều khoảng 3 tuần để Forge đoán được cân nặng 8 tuần tới.":
     "Weigh in steadily for about 3 weeks so Forge can estimate your weight 8 weeks out.",
-  "Chưa đoán được cân nặng 8 tuần tới: theo câu trả lời sức khỏe của bạn, chỉ tiêu đang ở mức giữ cân.":
-    "No 8-week estimate yet: from your health answers at the start, your target stays at maintenance.",
+  "Chưa đoán được cân nặng 8 tuần tới: khi bạn mang thai hoặc cho con bú, Forge không đặt chỉ tiêu calo.":
+    "No 8-week estimate yet: while you're pregnant or breastfeeding, Forge sets no calorie target.",
   "Chưa đoán được cân nặng 8 tuần tới: Forge chờ bạn xem lại cách ăn và cách cân ở tab Tuần.":
     "No 8-week estimate yet: Forge is waiting for you to review your eating and weigh-ins on the Week tab.",
   "Chưa đoán được cân nặng 8 tuần tới: những tuần bạn báo ăn lệch chỉ tiêu không được dùng để tính.":
@@ -127,6 +127,12 @@ export default {
   đủ: "on target",
   dư: "over",
   "{day}: chưa ghi": "{day}: not logged",
+  "{day}: {kcal} kcal, {protein} / {proteinTarget} g đạm":
+    "{day}: {kcal} kcal, {protein} / {proteinTarget} g protein",
+  "{day}: {kcal} kcal, {protein} / {proteinTarget} g đạm {proteinMark}":
+    "{day}: {kcal} kcal, {protein} / {proteinTarget} g protein {proteinMark}",
+  "Trung bình {avg} kcal mỗi ngày ({n}/7 ngày có ghi).":
+    "Average {avg} kcal a day ({n}/7 days logged).",
   "{day}: {kcal} / {kcalTarget} kcal, {protein} / {proteinTarget} g đạm":
     "{day}: {kcal} / {kcalTarget} kcal, {protein} / {proteinTarget} g protein",
   "{day}: {kcal} / {kcalTarget} kcal {kcalMark}, {protein} / {proteinTarget} g đạm {proteinMark}":

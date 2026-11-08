@@ -5,8 +5,9 @@ import type { Goal } from "./domain.ts";
 export interface NoteFacts {
   goal: Goal;
   status: CheckinStatus;
-  targetKcal: number;
-  maintenanceKcal: number;
+  /** null with every kcal field while pregnant or breastfeeding (paused_screening): no target set. */
+  targetKcal: number | null;
+  maintenanceKcal: number | null;
   fromKcal: number | null;
   toKcal: number | null;
   changeKcal: number | null; // |toKcal − fromKcal|, null when no change
@@ -34,12 +35,15 @@ export function noteFacts(
     sessionsTarget: number;
   },
 ): NoteFacts {
-  const c = t.weekChange;
+  // Pregnant or breastfeeding: need rises above maintenance (NASEM 2023), so the note gets no kcal
+  // figure it could write as a target.
+  const held = t.status === "paused_screening";
+  const c = held ? null : t.weekChange;
   return {
     goal: x.goal,
     status: t.status,
-    targetKcal: t.targetKcal,
-    maintenanceKcal: t.maintenanceKcal,
+    targetKcal: held ? null : t.targetKcal,
+    maintenanceKcal: held ? null : t.maintenanceKcal,
     fromKcal: c ? c.fromKcal : null,
     toKcal: c ? c.toKcal : null,
     changeKcal: c ? Math.abs(c.toKcal - c.fromKcal) : null,

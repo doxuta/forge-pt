@@ -37,6 +37,7 @@ import { ModalSheet, SheetTitle } from "../components/ModalSheet.tsx";
 import { savedLine } from "../components/NextSessionCard.tsx";
 import { hoursVi } from "../components/SleepSheet.tsx";
 import { TabPage } from "../components/TabPage.tsx";
+import { NO_KCAL_TARGET_SHORT, noKcalTarget, savedTargets } from "../components/TargetCard.tsx";
 import { ActionRow, GlassButton, LinkRow, Panel, Section } from "../components/ui.tsx";
 import { WeekSummary } from "../components/WeekSummary.tsx";
 import { averageNote, rateWords } from "../components/WeightCard.tsx";
@@ -117,7 +118,7 @@ const STRENGTH_WHY = [
 const NO_PROJECTION = "Cân đều khoảng 3 tuần để Forge đoán được cân nặng 8 tuần tới.";
 const HELD: Record<NonNullable<ProgressView["projectionHeld"]>, string> = {
   screening:
-    "Chưa đoán được cân nặng 8 tuần tới: theo câu trả lời sức khỏe của bạn, chỉ tiêu đang ở mức giữ cân.",
+    "Chưa đoán được cân nặng 8 tuần tới: khi bạn mang thai hoặc cho con bú, Forge không đặt chỉ tiêu calo.",
   recheck:
     "Chưa đoán được cân nặng 8 tuần tới: Forge chờ bạn xem lại cách ăn và cách cân ở tab Tuần.",
   intake:
@@ -974,7 +975,8 @@ function Cell({
   hidden,
 }: {
   value: number;
-  target: number;
+  /** null: no target to read against (pregnant or breastfeeding, NO_KCAL_TARGET). */
+  target: number | null;
   unit: string;
   mark: Mark | null;
   hidden: boolean;
@@ -985,7 +987,9 @@ function Cell({
     <span className="flex flex-col items-end">
       <span className="t-sub text-text tabular-nums">
         <span className={`font-semibold ${tone}`}>{shown(numberVi(value), hidden)}</span>
-        <span className="text-text-2">{` / ${shown(numberVi(target), hidden)} ${unit}`}</span>
+        <span className="text-text-2">
+          {target === null ? ` ${unit}` : ` / ${shown(numberVi(target), hidden)} ${unit}`}
+        </span>
       </span>
       {mark && (
         <span className="flex items-center gap-1.5 t-foot text-text-2">
@@ -1017,14 +1021,14 @@ const shiftMonth = (month: string, by: number) => {
  * A day's two small rings against that day's targets: calories outside, protein inside, full at
  * the target and never past it; empty tracks on a day with nothing logged, and under Ẩn số.
  */
-function DayRings({ d, hidden }: { d: FoodDay; hidden: boolean }) {
+function DayRings({ d, hidden, noKcal }: { d: FoodDay; hidden: boolean; noKcal: boolean }) {
   const S = 30;
   const W = 3.5;
   const c = S / 2;
   const arcs = [
     {
       r: c - W / 2,
-      share: d.kcal === null || hidden ? 0 : d.kcal / d.targetKcal,
+      share: d.kcal === null || hidden || noKcal ? 0 : d.kcal / d.targetKcal,
       tone: "text-nutrition",
     },
     {
@@ -1069,7 +1073,7 @@ function DayRings({ d, hidden }: { d: FoodDay; hidden: boolean }) {
 }
 
 /** A day in words for the calendar's button: what was eaten against the targets, and the marks. */
-function dayWords(d: FoodDay, today: string, hidden: boolean): string {
+function dayWords(d: FoodDay, today: string, hidden: boolean, noKcal: boolean): string {
   const day = dayLabel(d.day, today);
   if (d.kcal === null || d.proteinG === null) return t("{day}: chưa ghi", { day });
   const vars = {
@@ -1079,6 +1083,14 @@ function dayWords(d: FoodDay, today: string, hidden: boolean): string {
     protein: shown(numberVi(Math.round(d.proteinG)), hidden),
     proteinTarget: shown(numberVi(d.targetProteinG), hidden),
   };
+  // Pregnant or breastfeeding: the calories eaten, with no target and no mark (NO_KCAL_TARGET).
+  if (noKcal)
+    return d.day === today
+      ? t("{day}: {kcal} kcal, {protein} / {proteinTarget} g đạm", vars)
+      : t("{day}: {kcal} kcal, {protein} / {proteinTarget} g đạm {proteinMark}", {
+          ...vars,
+          proteinMark: t(proteinMark(d.proteinG, d.targetProteinG).word),
+        });
   // Today is not over, so it is never judged.
   if (d.day === today)
     return t("{day}: {kcal} / {kcalTarget} kcal, {protein} / {proteinTarget} g đạm", vars);
@@ -1100,6 +1112,9 @@ function dayWords(d: FoodDay, today: string, hidden: boolean): string {
  */
 export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
   const [hidden] = useHiddenNumbers();
+  // ponytail: today's saved targets say whether a kcal target is set now, for every day shown.
+  // Upgrade path: the status on each FoodDay.
+  const noKcal = noKcalTarget(savedTargets());
   const today = localDate(new Date());
   const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
@@ -1170,7 +1185,7 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
               key={day}
               type="button"
               aria-pressed={on}
-              aria-label={dayWords(d, today, hidden)}
+              aria-label={dayWords(d, today, hidden, noKcal)}
               className={`press-dim flex min-h-14 flex-col items-center gap-0.5 rounded-xl py-1 ${on ? "bg-fill-3" : ""}`}
               onClick={() => setPicked(day)}
             >
@@ -1183,7 +1198,7 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
               >
                 {number}
               </span>
-              <DayRings d={d} hidden={hidden} />
+              <DayRings d={d} hidden={hidden} noKcal={noKcal} />
             </button>
           ) : (
             // A day with no target (before Forge, or still to come).
@@ -1208,11 +1223,15 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
             <div className="mt-1 flex justify-between gap-3">
               <Cell
                 value={shownDay.kcal}
-                target={shownDay.targetKcal}
+                target={noKcal ? null : shownDay.targetKcal}
                 unit="kcal"
                 tone="text-nutrition-text"
                 hidden={hidden}
-                mark={shownDay.day === today ? null : kcalMark(shownDay.kcal, shownDay.targetKcal)}
+                mark={
+                  shownDay.day === today || noKcal
+                    ? null
+                    : kcalMark(shownDay.kcal, shownDay.targetKcal)
+                }
               />
               <Cell
                 value={Math.round(shownDay.proteinG)}
@@ -1333,17 +1352,22 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
           tone="kcal"
           mark={kcal.mark}
           text={
-            kcal.avg === null || kcal.target === null
-              ? t("Mới ghi món {n}/7 ngày, cần ít nhất {min} ngày để biết.", {
-                  n: check.foodDaysLogged,
-                  min: INTAKE_MIN_DAYS,
-                })
-              : t("Trung bình {avg} / {target} kcal mỗi ngày ({n}/7 ngày có ghi): {mark}.", {
+            kcal.avg !== null && check.checkinStatus === "paused_screening"
+              ? `${t("Trung bình {avg} kcal mỗi ngày ({n}/7 ngày có ghi).", {
                   avg: shown(numberVi(kcal.avg), hidden),
-                  target: shown(numberVi(kcal.target), hidden),
                   n: check.foodDaysLogged,
-                  mark: word(kcal.mark),
-                })
+                })} ${t(NO_KCAL_TARGET_SHORT)}`
+              : kcal.avg === null || kcal.target === null
+                ? t("Mới ghi món {n}/7 ngày, cần ít nhất {min} ngày để biết.", {
+                    n: check.foodDaysLogged,
+                    min: INTAKE_MIN_DAYS,
+                  })
+                : t("Trung bình {avg} / {target} kcal mỗi ngày ({n}/7 ngày có ghi): {mark}.", {
+                    avg: shown(numberVi(kcal.avg), hidden),
+                    target: shown(numberVi(kcal.target), hidden),
+                    n: check.foodDaysLogged,
+                    mark: word(kcal.mark),
+                  })
           }
         />
         <CheckRow

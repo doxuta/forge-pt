@@ -314,7 +314,9 @@ export async function contextOf(
     session ? null : quiet(loadEngineInputs(db, userId, at)),
     session ? null : quiet(todaySessions(db, userId, at)),
   ]);
-  // Screening limits, as Hôm nay shows them: a ceiling on protein, and no calorie cut.
+  // Screening limits, as Hôm nay shows them: a ceiling on protein, and no calorie target at all
+  // (pregnant or breastfeeding: need rises above maintenance, NASEM 2023). The condition itself
+  // never goes to the provider.
   const proteinCap = targets?.macros.proteinGPerKg === MACROS.proteinGPerKg.kidney;
   const held = targets?.status === "paused_screening";
   const day = localDate(at);
@@ -323,16 +325,20 @@ export async function contextOf(
   ];
   if (profile)
     out.push(
-      `Hồ sơ: ${SEX_VI[profile.sex] ?? profile.sex}, ${Number(day.slice(0, 4)) - profile.birthYear} tuổi, cao ${n1(profile.heightCm)} cm; mục tiêu ${GOAL_VI[profile.goal] ?? profile.goal}${profile.goal === "recomp" ? "" : rateNote(targets ? ratePctInForce(targets.reasons) : profile.ratePctPerWeek)}; ${LEVEL_VI[profile.level] ?? profile.level}; kế hoạch ${profile.daysPerWeek} buổi mỗi tuần, mỗi buổi ${profile.minutesPerSession} phút.`,
+      `Hồ sơ: ${SEX_VI[profile.sex] ?? profile.sex}, ${Number(day.slice(0, 4)) - profile.birthYear} tuổi, cao ${n1(profile.heightCm)} cm; mục tiêu ${GOAL_VI[profile.goal] ?? profile.goal}${profile.goal === "recomp" ? "" : held ? ", không đặt chỉ tiêu calo theo câu trả lời sức khỏe" : rateNote(targets ? ratePctInForce(targets.reasons) : profile.ratePctPerWeek)}; ${LEVEL_VI[profile.level] ?? profile.level}; kế hoạch ${profile.daysPerWeek} buổi mỗi tuần, mỗi buổi ${profile.minutesPerSession} phút.`,
     );
   if (targets) {
     const m = targets.macros;
     const kcal = targets.targetKcal + targets.sportKcal;
     out.push(
-      `Chỉ tiêu ăn hôm nay: ${kcal} kcal${targets.sportKcal > 0 ? ` (đã cộng ${targets.sportKcal} kcal thể thao)` : ""}, đạm ${proteinCap ? "tối đa " : ""}${m.proteinG} g, béo ${m.fatG} g, tinh bột ${m.carbG} g.`,
+      held
+        ? `Chỉ tiêu ăn hôm nay: không đặt chỉ tiêu calo, đạm ${proteinCap ? "tối đa " : ""}${m.proteinG} g.`
+        : `Chỉ tiêu ăn hôm nay: ${kcal} kcal${targets.sportKcal > 0 ? ` (đã cộng ${targets.sportKcal} kcal thể thao)` : ""}, đạm ${proteinCap ? "tối đa " : ""}${m.proteinG} g, béo ${m.fatG} g, tinh bột ${m.carbG} g.`,
     );
     if (held)
-      out.push("Theo câu trả lời sức khỏe lúc đầu, Forge giữ calo ở mức giữ cân, chưa cắt calo.");
+      out.push(
+        "Theo câu trả lời sức khỏe, Forge không đặt chỉ tiêu calo: nhu cầu cao hơn mức giữ cân và đổi theo từng tuần, nên không nêu số calo nên ăn và không khuyên ăn ít đi.",
+      );
     const w = targets.weighIn;
     out.push(
       w
@@ -361,7 +367,7 @@ export async function contextOf(
               )
               .join("; ")}.`,
         `Tổng đã ăn: ${t.kcal} kcal, ${n1(t.proteinG)} g đạm, ${n1(t.fatG)} g béo, ${n1(t.carbG)} g tinh bột.`,
-        `Còn lại so với chỉ tiêu: ${kcal - t.kcal} kcal, ${proteinCap ? `còn tối đa ${n1(m.proteinG - t.proteinG)} g đạm, không cần ăn cho đủ` : `${n1(m.proteinG - t.proteinG)} g đạm`} (số âm là đã vượt).`,
+        `Còn lại so với chỉ tiêu: ${held ? "" : `${kcal - t.kcal} kcal, `}${proteinCap ? `còn tối đa ${n1(m.proteinG - t.proteinG)} g đạm, không cần ăn cho đủ` : `${n1(m.proteinG - t.proteinG)} g đạm`} (số âm là đã vượt).`,
       );
     }
   }
@@ -386,7 +392,9 @@ export async function contextOf(
     const parts = [
       c.kcal.avg === null
         ? "ăn: ghi chưa đủ ngày"
-        : `ăn trung bình ${c.kcal.avg} kcal mỗi ngày (chỉ tiêu ${c.kcal.target})`,
+        : c.kcal.target === null
+          ? `ăn trung bình ${c.kcal.avg} kcal mỗi ngày`
+          : `ăn trung bình ${c.kcal.avg} kcal mỗi ngày (chỉ tiêu ${c.kcal.target})`,
       c.protein.avg === null
         ? null
         : `đạm ${c.protein.avg} g (${proteinCap ? "tối đa" : "chỉ tiêu"} ${c.protein.target})`,
@@ -495,7 +503,7 @@ const RULES = [
   "Quy tắc:",
   "- Chỉ dùng con số người dùng đã nói. Không tự đặt ra số. Thiếu số cần thiết hoặc câu không rõ (ví dụ “40 ký” mà không nói là cân nặng hay tạ của bài nào) thì hỏi lại một câu ngắn trong reply và không tạo action đó.",
   "- Câu hỏi: trả lời thẳng vào điều được hỏi ngay câu đầu, rồi một lý do ngắn. Số về người dùng (hồ sơ, cân nặng, BMI, chỉ tiêu, đã ăn, buổi tập, sức nâng) chỉ lấy từ phần Dữ liệu bên dưới, đọc đúng số. Kiến thức chung về tập, ăn, ngủ, cân nặng thì nói theo khuyến nghị phổ biến (Bộ Y tế, WHO, các hiệp hội dinh dưỡng thể thao) và áp vào số của chính người dùng, theo mục tiêu trong Hồ sơ. Không bịa số. Câu hỏi thì actions rỗng.",
-  "- Dữ liệu ghi “đạm tối đa” hoặc “giữ calo” là giới hạn theo câu trả lời sức khỏe của người dùng: đạm tối đa là mức không nên vượt, không phải chỉ tiêu cần ăn đủ, nên không khuyên ăn thêm đạm; đang giữ calo thì không khuyên ăn ít đi để giảm cân.",
+  "- Dữ liệu ghi “đạm tối đa” hoặc “không đặt chỉ tiêu calo” là giới hạn theo câu trả lời sức khỏe của người dùng: đạm tối đa là mức không nên vượt, không phải chỉ tiêu cần ăn đủ, nên không khuyên ăn thêm đạm; không đặt chỉ tiêu calo thì không nêu số calo nên ăn và không khuyên ăn ít đi.",
   "- Hỏi cân nặng bao nhiêu là đẹp hay hợp lý: nêu khoảng cân nặng bình thường theo chiều cao có trong Dữ liệu, nói người dùng đang ở đâu so với khoảng đó, rồi gợi ý hướng đi theo mục tiêu (ví dụ tăng chậm và tập đủ để phần lên chủ yếu là cơ). Mỗi chỉ số so với khoảng khỏe của chính nó: số còn trong khoảng thì không gọi là vấn đề, kể cả khi nó tăng.",
   "- Hỏi hôm nay có nên tập hay được nghỉ: trả lời đúng theo dòng “Hôm nay:” trong Dữ liệu, như màn Hôm nay. Không tự suy ra từ số buổi còn thiếu; nếu nghỉ cũng được thì có thể nói thêm buổi tới là gì.",
   "- Thiếu một số liệu cần cho đúng câu hỏi đó thì nói rõ thiếu gì và cách thêm (đo vòng eo: nhắn “vòng eo 78” hoặc vào Tiến độ). Không nhắc ghi những thứ không liên quan đến câu hỏi, không tự mời ghi món ăn, giấc ngủ hay nhắc buổi tập khi người dùng không hỏi.",

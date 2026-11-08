@@ -17,7 +17,12 @@ import {
 } from "./icons.tsx";
 import { nextSessionQueryOptions } from "./NextSessionCard.tsx";
 import { hoursVi } from "./SleepSheet.tsx";
-import { KIDNEY_PROTEIN_G_PER_KG, savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
+import {
+  KIDNEY_PROTEIN_G_PER_KG,
+  noKcalTarget,
+  savedTargets,
+  targetsQueryOptions,
+} from "./TargetCard.tsx";
 import { todaySessionsQueryOptions } from "./TodayDone.tsx";
 import { Section } from "./ui.tsx";
 
@@ -143,6 +148,8 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
   const trained = sessions.some((x) => x.status === "done");
   const training = !trained && stats?.habit?.trainedToday === true;
   const kcalTarget = targets.targetKcal + (targets.sportKcal ?? 0);
+  // Pregnant or breastfeeding: no kcal target (NO_KCAL_TARGET), so no row or line counts toward one.
+  const noKcal = noKcalTarget(targets);
   const kcal = food?.totals.kcal ?? 0;
   const protein = Math.round(food?.totals.proteinG ?? 0);
   const proteinTarget = targets.macros.proteinG;
@@ -211,16 +218,20 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
             state: foodLogged && protein >= proteinTarget * ENOUGH ? "done" : "todo",
           } satisfies Item,
         ]),
-    {
-      kind: "kcal",
-      label: t("Ăn đủ calo"),
-      detail: !foodLogged
-        ? t("chưa ghi")
-        : kcal >= kcalTarget * ENOUGH
-          ? undefined
-          : left(kcalTarget - kcal, "kcal"),
-      state: foodLogged && kcal >= kcalTarget * ENOUGH ? "done" : "todo",
-    },
+    ...(noKcal
+      ? []
+      : [
+          {
+            kind: "kcal",
+            label: t("Ăn đủ calo"),
+            detail: !foodLogged
+              ? t("chưa ghi")
+              : kcal >= kcalTarget * ENOUGH
+                ? undefined
+                : left(kcalTarget - kcal, "kcal"),
+            state: foodLogged && kcal >= kcalTarget * ENOUGH ? "done" : "todo",
+          } satisfies Item,
+        ]),
   ];
   const count = items.filter((i) => i.state === "done").length;
   const total = items.filter((i) => i.state !== "rest").length;
@@ -235,7 +246,7 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
     foodLogged,
     proteinLeft:
       !foodLogged || kidney || protein >= proteinTarget * ENOUGH ? null : proteinTarget - protein,
-    kcalLeft: !foodLogged || kcal >= kcalTarget * ENOUGH ? null : kcalTarget - kcal,
+    kcalLeft: !foodLogged || noKcal || kcal >= kcalTarget * ENOUGH ? null : kcalTarget - kcal,
     todo: total - count,
     hidden,
   });

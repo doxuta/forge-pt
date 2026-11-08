@@ -271,7 +271,7 @@ it("names the hold when the health questions or a review keep the guess away", a
   for (const [held, text] of [
     [
       "screening",
-      "Chưa đoán được cân nặng 8 tuần tới: theo câu trả lời sức khỏe của bạn, chỉ tiêu đang ở mức giữ cân.",
+      "Chưa đoán được cân nặng 8 tuần tới: khi bạn mang thai hoặc cho con bú, Forge không đặt chỉ tiêu calo.",
     ],
     [
       "recheck",

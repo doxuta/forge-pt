@@ -197,6 +197,15 @@ it("builds facts from today's targets and keeps the fallbacks free of digits", (
       .intake,
   ).toBe("more");
   expect(noteFacts({ ...VIEW, intake: null }, X).intake).toBeNull();
+  // Pregnant or breastfeeding: no kcal figure reaches the note, so none is written as a target.
+  expect(noteFacts({ ...VIEW, status: "paused_screening" }, X)).toMatchObject({
+    status: "paused_screening",
+    targetKcal: null,
+    maintenanceKcal: null,
+    fromKcal: null,
+    toKcal: null,
+    changeKcal: null,
+  });
 
   const none = noteFacts({ ...VIEW, weekChange: null }, X);
   expect(none).toMatchObject({ fromKcal: null, toKcal: null, changeKcal: null, undone: false });

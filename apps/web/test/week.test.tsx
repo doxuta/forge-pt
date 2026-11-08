@@ -2,6 +2,7 @@ import { exerciseById, explain, imagesFor } from "@forge/content";
 import { NOTE_FALLBACK, NOTE_HIDDEN, type TodayTargets, type WeekOverview } from "@forge/engine";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
+import { NO_KCAL_TARGET } from "../src/components/TargetCard.tsx";
 import { openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
@@ -594,11 +595,10 @@ it("says when Forge is still learning the body or held by the health questions",
       { ...TARGETS, status: "paused_screening", weekChange: null, undoable: false },
     ],
   });
-  expect(
-    await screen.findByText(
-      "Theo câu trả lời sức khỏe của bạn, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
-    ),
-  ).toBeInTheDocument();
+  expect(await screen.findByText(NO_KCAL_TARGET)).toBeInTheDocument();
+  // Pregnant or breastfeeding: no kcal figure is shown as the week's limit.
+  expect(within(checkin()).queryByText("kcal mỗi ngày")).toBeNull();
+  expect(within(checkin()).queryByText(/2\.240/)).toBeNull();
 });
 
 /** Numbers of each paragraph in the check-in that has any: "2.130", "23/11", "3". */

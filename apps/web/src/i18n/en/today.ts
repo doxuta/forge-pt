@@ -194,8 +194,11 @@ export default {
   // Chi tiết chỉ tiêu (TargetCard)
   "Forge đang làm quen với cơ thể bạn: cân thêm vài sáng nữa để chỉ tiêu sát hơn.":
     "Forge is still getting to know your body: weigh in a few more mornings to sharpen your targets.",
-  "Theo câu trả lời sức khỏe của bạn, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.":
-    "Based on your health answers at the start, Forge keeps your target at maintenance for now, with no cut.",
+  "Khi bạn mang thai hoặc cho con bú, Forge không đặt chỉ tiêu calo: nhu cầu cao hơn mức giữ cân vài trăm kcal mỗi ngày (từ quý 2 của thai kỳ, và khoảng 350–460 kcal mỗi ngày khi cho con bú hoàn toàn) và đổi theo từng tuần. Hãy ăn theo cảm giác đói no và theo lời dặn của bác sĩ hoặc nữ hộ sinh.":
+    "While you're pregnant or breastfeeding, Forge sets no calorie target: you need a few hundred kcal a day more than maintenance (from the second trimester, and about 350–460 kcal a day when breastfeeding exclusively), and it changes week by week. Eat to your hunger and follow your doctor's or midwife's advice.",
+  "Mang thai hoặc cho con bú: Forge không đặt chỉ tiêu calo.":
+    "Pregnant or breastfeeding: Forge sets no calorie target.",
+  "Đạm và chất xơ hôm nay:": "Today's protein and fiber:",
   "Chỉ tiêu giữ nguyên vì tuần qua bạn ăn lệch chỉ tiêu.":
     "Your target stays the same because last week's eating was off target.",
   "Forge nhờ bạn xem lại cách ăn và cách cân trước khi chỉnh tiếp.":

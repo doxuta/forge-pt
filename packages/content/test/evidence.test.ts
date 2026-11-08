@@ -28,6 +28,7 @@ it("has exactly one sourced card per rule id and fills params", () => {
     // body.gain_cause cites one source per input it checks (six in §9).
     // focus.ladder cites the four of §2.5's gate, the two of its 8-week verdict and Forge's own steps.
     // protein.target's three levels each have their own source, plus the owner's call on 2.0.
+    // safety.limits cites one source per health answer it applies (kidney, pregnancy) plus Forge's.
     const most =
       c.ruleId === "focus.ladder"
         ? 7
@@ -35,7 +36,9 @@ it("has exactly one sourced card per rule id and fills params", () => {
           ? 6
           : /^(body|focus)\./.test(c.ruleId) || c.ruleId === "protein.target"
             ? 4
-            : 2;
+            : c.ruleId === "safety.limits"
+              ? 3
+              : 2;
     expect(c.sources.length).toBeLessThanOrEqual(most);
   }
   expect(
@@ -332,7 +335,10 @@ it("cites a resolvable DOI or a Forge heuristic on every Part 2 card and never s
     expect(card, ruleId).toBeDefined();
     const { sources, titleVi, bodyVi } = card!;
     expect(sources.length).toBeGreaterThanOrEqual(1);
-    expect(sources.length).toBeLessThanOrEqual(ruleId === "protein.target" ? 4 : 2);
+    // safety.limits holds three answers' limits (kidney, pregnancy, insulin): one source each.
+    expect(sources.length).toBeLessThanOrEqual(
+      ruleId === "protein.target" ? 4 : ruleId === "safety.limits" ? 3 : 2,
+    );
     for (const s of sources)
       expect(s.strength === "heuristic" || /^10\.\d{4,9}\//.test(s.doi ?? ""), ruleId).toBe(true);
     expect(titleVi).not.toMatch(/Tuần này/);
@@ -375,6 +381,25 @@ it("never tells a kidney user to eat more protein (owner ruling)", () => {
   const ladder = explain({ ruleId: "focus.ladder" });
   expect(ladder.detailVi).toContain("Forge không xét đạm");
   expect(ladder.detailEn).toContain("Forge doesn't count protein");
+});
+
+it("sets no calorie target while pregnant or breastfeeding, as NASEM 2023 says need rises", () => {
+  const limits = explain({ ruleId: "safety.limits" });
+  expect(limits.bodyVi).toContain(
+    "Đang mang thai hoặc cho con bú: Forge không đặt chỉ tiêu calo, vì nhu cầu cao hơn mức giữ cân",
+  );
+  expect(limits.bodyVi).toContain("khoảng 350–460 kcal mỗi ngày khi cho con bú hoàn toàn");
+  expect(limits.bodyEn).toContain("Pregnant or breastfeeding: Forge sets no calorie target");
+  const rate = explain({ ruleId: "energy.rate" });
+  for (const text of [limits.bodyVi, rate.bodyVi])
+    expect(text).not.toMatch(
+      /(mang thai|cho con bú)[^.]*(không cho ăn ít hơn mức giữ cân|bằng lượng calo giữ cân)/,
+    );
+  for (const text of [limits.bodyEn, rate.bodyEn])
+    expect(text).not.toMatch(/(pregnant|breastfeeding)[^.]*(equals maintenance|below maintenance)/);
+  expect(rate.bodyVi).toContain("Khi đang mang thai hay cho con bú, Forge không đặt chỉ tiêu calo");
+  const cited = CARDS.find((c) => c.ruleId === "safety.limits")!.sources.map((s) => s.doi);
+  expect(cited).toContain("10.17226/26818"); // NASEM 2023, DRI for Energy
 });
 
 it("says why loaded sets need RIR", () => {

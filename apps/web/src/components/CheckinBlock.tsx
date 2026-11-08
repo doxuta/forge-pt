@@ -10,7 +10,7 @@ import { numberVi } from "../lib/numbers.ts";
 import { profileQueryOptions } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
 import { FlameIcon } from "./icons.tsx";
-import { holdLine, targetsQueryOptions } from "./TargetCard.tsx";
+import { holdLine, NO_KCAL_TARGET, targetsQueryOptions } from "./TargetCard.tsx";
 import { Section } from "./ui.tsx";
 import { MoreRow, noteQueryOptions, WeeklyNote } from "./WeeklyNote.tsx";
 import { WhySheet } from "./WhySheet.tsx";
@@ -23,9 +23,6 @@ const HELD_TEXT: Partial<Record<CheckinStatus, string>> = {
   calibrating: LEARNING,
   few_weighins: LEARNING,
   too_little_data: LEARNING,
-  // Same words as TargetCard on Hôm nay: one state, one sentence (its English is in today.ts).
-  paused_screening:
-    "Theo câu trả lời sức khỏe của bạn, Forge giữ chỉ tiêu ở mức ăn đủ để giữ cân, chưa cho ăn ít đi.",
 };
 const ANSWERS: [IntakeAnswer, string][] = [
   ["less", "Ít hơn"],
@@ -115,6 +112,25 @@ export function CheckinBlock() {
       // The line names the safety limits: their card explains them.
       (capped !== null && r.ruleId === "energy.caps"),
   );
+  // Pregnant or breastfeeding: no kcal target and no weekly review of one, only why (the same
+  // words as TargetCard on Hôm nay: one state, one sentence).
+  if (status === "paused_screening")
+    return (
+      <>
+        <Section id="calo-tuan-title" title={t("Calo tuần này")}>
+          <div className="rows">
+            <p className="p-4 t-sub">{t(NO_KCAL_TARGET)}</p>
+            <MoreRow onClick={() => setWhyOpen(true)}>
+              {t("Tìm hiểu thêm về calo tuần này")}
+            </MoreRow>
+          </div>
+        </Section>
+        <WeeklyNote />
+        {whyOpen && (
+          <WhySheet reasons={whyReasons(why, hidden)} onClose={() => setWhyOpen(false)} />
+        )}
+      </>
+    );
   // Whole sentences, each translated on its own: thanks (only for a typed answer), the kept
   // target, then what follows from the answer.
   const kept = [

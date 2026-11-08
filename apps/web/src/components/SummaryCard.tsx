@@ -9,7 +9,13 @@ import { t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
 import { FLAG_WORD } from "./DayFlagSheet.tsx";
-import { KIDNEY_PROTEIN_G_PER_KG, savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
+import {
+  KIDNEY_PROTEIN_G_PER_KG,
+  NO_KCAL_TARGET_SHORT,
+  noKcalTarget,
+  savedTargets,
+  targetsQueryOptions,
+} from "./TargetCard.tsx";
 import { Section } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
@@ -218,7 +224,9 @@ export function SummaryCard({ onDetails }: { onDetails: () => void }) {
   const protein = totals ? Math.round(totals.proteinG) : null;
   // A copy saved before sportKcal existed has none.
   const sport = targets?.sportKcal ?? 0;
-  const kcalTarget = targets ? targets.targetKcal + sport : null;
+  // Pregnant or breastfeeding: what was eaten, with no kcal target to close (NO_KCAL_TARGET).
+  const noKcal = noKcalTarget(targets);
+  const kcalTarget = targets && !noKcal ? targets.targetKcal + sport : null;
   const proteinTarget = targets?.macros.proteinG ?? null;
   const kidney = targets?.macros.proteinGPerKg === KIDNEY_PROTEIN_G_PER_KG;
   const done = stats?.thisWeekDone ?? null;
@@ -279,6 +287,8 @@ export function SummaryCard({ onDetails }: { onDetails: () => void }) {
                 {t("Tìm hiểu thêm về ngày khác thường")}
               </button>
             </>
+          ) : noKcal ? (
+            t(NO_KCAL_TARGET_SHORT)
           ) : sport > 0 ? (
             t("Số calo là ước lượng, đã cộng {kcal} kcal cho buổi thể thao bạn ghi.", {
               kcal: shown(numberVi(sport), hidden),

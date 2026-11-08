@@ -179,6 +179,12 @@ export const THOMAS_2016: Source = {
   pmid: "26891166",
   strength: "strong",
 };
+export const NASEM_2023: Source = {
+  citation:
+    "National Academies (NASEM) 2023, Dietary Reference Intakes for Energy, ch. 5, tables 5-13 and 5-14",
+  doi: "10.17226/26818",
+  strength: "strong",
+};
 export const KDIGO_2024: Source = {
   citation: "KDIGO 2024 CKD guideline, Kidney Int",
   doi: "10.1016/j.kint.2023.10.018",
@@ -1210,7 +1216,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Chỉ tiêu ăn được đặt để cân thay đổi từ từ, đủ chậm để bạn giữ được cơ. " +
       "Mục tiêu của bạn là {direction} khoảng {ratePct}% cân nặng mỗi tuần, tức khoảng {kgPerWeek} kg. " +
       "Muốn vậy, mỗi ngày bạn ăn {eat} lượng calo giữ cân khoảng {balance} kcal. " +
-      "Với mục tiêu Thể trạng đẹp, khi chọn giảm cân mà BMI dưới 20, hoặc khi đang mang thai hay cho con bú, chỉ tiêu bằng lượng calo giữ cân.",
+      "Với mục tiêu Thể trạng đẹp, hoặc khi chọn giảm cân mà BMI dưới 20, chỉ tiêu bằng lượng calo giữ cân. " +
+      "Khi đang mang thai hay cho con bú, Forge không đặt chỉ tiêu calo, vì nhu cầu cao hơn mức giữ cân.",
     detailVi:
       "Mỗi kg cân tăng hay giảm được tính khoảng 7.700 kcal. " +
       "Giảm 0,5–1% cân nặng mỗi tuần giúp người tập tạ giữ được cơ. " +
@@ -1220,7 +1227,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Your food target is set so your weight changes gradually, slowly enough to keep your muscle. " +
       "Your goal is to move your weight {direction} about {ratePct}% a week, roughly {kgPerWeek} kg. " +
       "To do that, you eat about {balance} kcal {eat} maintenance each day. " +
-      "With the Recomp goal, when you choose to lose weight with a BMI under 20, or while pregnant or breastfeeding, the target equals maintenance.",
+      "With the Recomp goal, or when you choose to lose weight with a BMI under 20, the target equals maintenance. " +
+      "While pregnant or breastfeeding, Forge sets no calorie target, because you need more than maintenance.",
     detailEn:
       "Each kg gained or lost counts as about 7,700 kcal. " +
       "Losing 0.5–1% of body weight a week helps lifters keep their muscle. " +
@@ -1339,7 +1347,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Giới hạn theo sức khỏe",
     bodyVi:
       "Vì một số câu trả lời ở phần câu hỏi sức khỏe, Forge đặt giới hạn chặt hơn cho chỉ tiêu ăn. Khi có gì thay đổi, trả lời lại ở Cài đặt › Sức khỏe. " +
-      "Đang mang thai hoặc cho con bú: Forge không cho ăn ít hơn mức giữ cân. " +
+      "Đang mang thai hoặc cho con bú: Forge không đặt chỉ tiêu calo, vì nhu cầu cao hơn mức giữ cân vài trăm kcal mỗi ngày (từ quý 2 của thai kỳ, và khoảng 350–460 kcal mỗi ngày khi cho con bú hoàn toàn) và đổi theo từng tuần; đạm và chất xơ vẫn có mức hằng ngày. " +
       "Đang dùng insulin hoặc thuốc nhóm sulfonylurea: Forge giảm cân tối đa 0,25% cân nặng mỗi tuần. " +
       "Có bệnh thận: Forge giữ đạm tối đa 0,8 g mỗi kg cân nặng; nếu đang lọc máu, hãy theo mức đạm bác sĩ dặn. " +
       "Mức phù hợp do bác sĩ quyết định.",
@@ -1350,7 +1358,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleEn: "Health-based limits",
     bodyEn:
       "Because of some of your answers to the health questions, Forge sets tighter limits on your food target. If something changes, answer them again in Settings › Health. " +
-      "Pregnant or breastfeeding: Forge won't set you below maintenance. " +
+      "Pregnant or breastfeeding: Forge sets no calorie target, because you need a few hundred kcal a day more than maintenance (from the second trimester, and about 350–460 kcal a day when breastfeeding exclusively), and it changes week by week; protein and fiber still have daily levels. " +
       "On insulin or a sulfonylurea: Forge has you lose at most 0.25% of body weight a week. " +
       "Kidney disease: Forge keeps protein at most 0.8 g per kg of body weight; if you're on dialysis, follow the protein level your doctor gives you. " +
       "The right level is your doctor's call.",
@@ -1360,9 +1368,10 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge supports training and nutrition; it doesn't replace medical advice.",
     sources: [
       KDIGO_2024,
+      NASEM_2023,
       forge(
-        "mang thai hoặc cho con bú: không ăn ít hơn mức giữ cân; insulin/sulfonylurea: giảm tối đa 0,25%/tuần; bệnh thận: đạm tối đa 0,8 g/kg",
-        "pregnant or breastfeeding: no deficit; insulin/sulfonylurea: lose at most 0.25% a week; kidney disease: protein at most 0.8 g/kg",
+        "mang thai hoặc cho con bú: không đặt chỉ tiêu calo; insulin/sulfonylurea: giảm tối đa 0,25%/tuần; bệnh thận: đạm tối đa 0,8 g/kg",
+        "pregnant or breastfeeding: no calorie target; insulin/sulfonylurea: lose at most 0.25% a week; kidney disease: protein at most 0.8 g/kg",
       ),
     ],
   },

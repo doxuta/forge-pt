@@ -125,6 +125,29 @@ describe("projectionBand", () => {
   });
 });
 
+it("sets no calorie target in the week's check while pregnant or breastfeeding (NASEM 2023)", () => {
+  const days = Array.from({ length: 4 }, (_, i) => ({
+    day: `2026-11-0${i + 1}`,
+    kcal: 2600,
+    proteinG: 90,
+    targetKcal: 2000,
+    targetProteinG: 80,
+    approx: false,
+  }));
+  const check = (checkinStatus?: "paused_screening") =>
+    weekCheck({
+      days,
+      nights: [],
+      sessionsDone: 3,
+      daysPerWeek: 4,
+      ...(checkinStatus && { checkinStatus }),
+    });
+  expect(check().kcal).toEqual({ mark: "high", avg: 2600, target: 2000 });
+  // Need rises above maintenance: no "ate too much", no target to measure against; protein stays.
+  expect(check("paused_screening").kcal).toEqual({ mark: "unknown", avg: 2600, target: null });
+  expect(check("paused_screening").protein).toEqual({ mark: "ok", avg: 90, target: 80 });
+});
+
 describe("weekCheck protein", () => {
   const days = (proteinG: number) =>
     Array.from({ length: 4 }, (_, i) => ({

@@ -1058,15 +1058,23 @@ describe("POST /api/assistant, what the model is told about him", () => {
     expect(plain).not.toMatch(/đạm tối đa \d|còn tối đa/);
   });
 
-  it("gives a held target as held, with no rate of loss", async () => {
+  it("gives no calorie target while the health answers hold it, and no rate of loss", async () => {
     const system = await systemFor({ pregnantOrBreastfeeding: true });
-    expect(system).toContain("Forge giữ calo ở mức giữ cân, chưa cắt calo.");
-    expect(system).toContain("mục tiêu giảm mỡ, đang giữ ở mức ăn đủ giữ cân;");
+    // NASEM 2023: need rises above maintenance, so no kcal figure goes as a target or a limit.
+    expect(system).toContain("Chỉ tiêu ăn hôm nay: không đặt chỉ tiêu calo, đạm");
+    expect(system).toContain("Theo câu trả lời sức khỏe, Forge không đặt chỉ tiêu calo");
+    expect(system).toContain(
+      "mục tiêu giảm mỡ, không đặt chỉ tiêu calo theo câu trả lời sức khỏe;",
+    );
+    expect(system).not.toMatch(
+      /Chỉ tiêu ăn hôm nay: \d|Còn lại so với chỉ tiêu: -?\d+ kcal|chỉ tiêu \d/,
+    );
+    expect(system).not.toMatch(/mức ăn đủ giữ cân|chưa cắt calo/);
     expect(system).not.toMatch(/cân nặng mỗi tuần/);
     expect(system).not.toMatch(/mang thai|cho con bú/);
     const plain = await systemFor({});
     expect(plain).toMatch(/mục tiêu giảm mỡ khoảng [\d,]+% cân nặng mỗi tuần/);
-    expect(plain).not.toContain("chưa cắt calo");
+    expect(plain).not.toContain("Chỉ tiêu ăn hôm nay: không đặt chỉ tiêu calo");
   });
 
   it("says today's session is done, and the next one is not today's", async () => {
