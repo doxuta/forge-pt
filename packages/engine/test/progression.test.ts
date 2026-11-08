@@ -545,10 +545,9 @@ describe("nextPrescription for seconds (spec §4.7)", () => {
       expect(p).toEqual({ loadKg: null, repRange: [20, 60], reason: null });
       range = p.repRange;
     }
-    // Short of the range, still the catalog range: no bottom a second lower.
-    expect(nextPrescription(held(null, [12, 10, 10], range, null), plank, null).repRange).toEqual([
-      20, 60,
-    ]);
+    // Short of the range two sessions running, still the catalog range: no bottom a second lower.
+    const short = { ...held(null, [12, 10, 10], range, null), missStreak: 2 };
+    expect(nextPrescription(short, plank, null).repRange).toEqual([20, 60]);
   });
 
   it("adds 2 kg to a carry held to the top on every set, then goes back to the bottom", () => {
