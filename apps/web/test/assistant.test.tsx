@@ -484,6 +484,68 @@ it("logs a set told mid-workout through the player's own path", async () => {
   expect(saved?.logs).toHaveLength(1);
 });
 
+it("logs a carry told to Hỏi Forge in seconds, with no reps-left picker (spec §4.7)", async () => {
+  const CARRY = "farmer-carry";
+  const plan: PlannedSession = {
+    templateKey: "ulppl5",
+    slotKey: "push",
+    nameVi: "Đẩy",
+    exercises: [
+      {
+        itemKey: "push:fill:0",
+        exerciseId: CARRY,
+        role: "accessory",
+        sets: [0, 1].map(() => ({ targetReps: [30, 60], targetRir: null, loadKg: 20 })),
+        restSec: 90,
+        substitutes: [],
+        reasons: [],
+      },
+    ],
+    estimatedMinutes: 55,
+    deload: false,
+    reasons: [],
+  };
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  const sessionId = crypto.randomUUID();
+  await openUserDb("u1").activeSession.put(
+    {
+      sessionId,
+      slotKey: plan.slotKey,
+      templateKey: plan.templateKey,
+      plan,
+      startedAt: new Date().toISOString(),
+      logs: [],
+      swaps: {},
+      nextLoads: {},
+      pendingPain: null,
+      restStartedAt: null,
+    },
+    "current",
+  );
+  const fetchMock = mockFetch({
+    "/api/assistant": [
+      200,
+      reply([{ type: "set", exerciseId: CARRY, loadKg: 20, reps: 60, rir: null }]),
+    ],
+  });
+  renderAt(`/tap/${sessionId}?bai=push%3Afill%3A0`);
+  const sheet = await openChat();
+  ask(sheet, "farmer 20 ký 60 giây");
+  expect(await within(sheet).findByText(/20 kg × 60 giây$/)).toBeInTheDocument();
+  expect(
+    within(sheet).queryByRole("group", { name: "Còn làm thêm được mấy lần?" }),
+  ).not.toBeInTheDocument();
+  // A 60 s top goes out as it is: the route takes up to 100.
+  expect(bodiesOf(fetchMock, "POST", "/api/assistant")[0].activeSession.exercises).toEqual([
+    expect.objectContaining({ exerciseId: CARRY, next: { loadKg: 20, reps: [30, 60] } }),
+  ]);
+  fireEvent.click(within(sheet).getByRole("button", { name: "Áp dụng" }));
+  expect(await within(sheet).findByText("Đã lưu")).toBeInTheDocument();
+  expect((await queued()).filter((op) => op.op === "set.log")).toEqual([
+    expect.objectContaining({ exerciseId: CARRY, loadKg: 20, reps: 60, rir: null }),
+  ]);
+});
+
 it("asks about a set told to Hỏi Forge far from the planned load before it logs it, as the form does", async () => {
   const BENCH = "barbell-bench-press";
   const plan: PlannedSession = {

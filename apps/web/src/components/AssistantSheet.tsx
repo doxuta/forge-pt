@@ -21,6 +21,7 @@ import { shown, useHiddenNumbers, withoutNumbers } from "../lib/hideNumbers.ts";
 import { exName, lang, t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
+import { inSeconds } from "../lib/sessionView.ts";
 import { dayShort, FLAG_WORD, saveDayFlag } from "./DayFlagSheet.tsx";
 import { ScalePicker } from "./FinishSheet.tsx";
 import { ArrowUpIcon, ChatIcon, CheckIcon, DumbbellIcon, MicIcon, QuestionIcon } from "./icons.tsx";
@@ -131,16 +132,19 @@ function dayWord(day: string) {
 /** A meal's or a match's day on its card: none for today, which every card means by default. */
 const pastDay = (day: string) => (day === localDate(new Date()) ? null : dayWord(day));
 
-/** A set's line, each case whole: "Đẩy ngực · 40 kg × 8 lần, còn dư 2". */
+/** A set's line, each case whole: "Đẩy ngực · 40 kg × 8 lần, còn dư 2"; a hold or carry in giây. */
 function setLine(
   name: string,
   loadKg: number | null,
   reps: number,
   rir: number | null,
   hidden: boolean,
+  seconds: boolean,
 ): string {
   const kg = loadKg === null ? "" : shown(numberVi(loadKg), hidden);
   const vars = { name, kg, n: reps, rir: rir ?? "" };
+  if (seconds)
+    return loadKg === null ? t("{name} · {n} giây", vars) : t("{name} · {kg} kg × {n} giây", vars);
   if (loadKg === null)
     return rir === null ? t("{name} · {n} lần", vars) : t("{name} · {n} lần, còn dư {rir}", vars);
   return rir === null
@@ -148,10 +152,12 @@ function setLine(
     : t("{name} · {kg} kg × {n} lần, còn dư {rir}", vars);
 }
 
+/** A loaded set's reps left, unsaid: picked on the card. A carry (seconds) has none. */
+const needsRir = (a: AssistantAction) =>
+  a.type === "set" && a.rir === null && a.loadKg !== null && !inSeconds(exerciseById(a.exerciseId));
+
 /** A sport's effort, a set's reps left: picked on the card when the sentence did not say. */
-const needsPick = (a: AssistantAction) =>
-  (a.type === "sport" && a.srpe === null) ||
-  (a.type === "set" && a.rir === null && a.loadKg !== null);
+const needsPick = (a: AssistantAction) => (a.type === "sport" && a.srpe === null) || needsRir(a);
 
 /** The card's lines, in plain words. Dish names stay as logged; under Ẩn số the figures go. */
 function linesOf(a: AssistantAction, session: AssistantSession | null, hidden: boolean): string[] {
@@ -201,7 +207,9 @@ function linesOf(a: AssistantAction, session: AssistantSession | null, hidden: b
     case "set": {
       const nameVi = session?.exercises.find((e) => e.exerciseId === a.exerciseId)?.nameVi;
       const name = exName(exerciseById(a.exerciseId), nameVi ?? a.exerciseId);
-      return [setLine(name, a.loadKg, a.reps, a.rir, hidden)];
+      return [
+        setLine(name, a.loadKg, a.reps, a.rir, hidden, inSeconds(exerciseById(a.exerciseId))),
+      ];
     }
     case "start_session":
       return [];
@@ -393,7 +401,7 @@ function ActionCard({
       {!card.saved && a.type === "sport" && a.srpe === null && (
         <ScalePicker legend={t("Nặng cỡ nào? (1–10)")} value={ui.pick ?? null} onPick={onPick} />
       )}
-      {!card.saved && a.type === "set" && a.rir === null && a.loadKg !== null && (
+      {!card.saved && needsRir(a) && (
         <ScalePicker
           legend={t("Còn làm thêm được mấy lần?")}
           from={0}

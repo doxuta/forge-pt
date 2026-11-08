@@ -295,6 +295,8 @@ export default {
   "{name} · {kg} kg × {n} lần": "{name} · {kg} kg × {n} rep|{name} · {kg} kg × {n} reps",
   "{name} · {kg} kg × {n} lần, còn dư {rir}":
     "{name} · {kg} kg × {n} rep, {rir} in reserve|{name} · {kg} kg × {n} reps, {rir} in reserve",
+  "{name} · {n} giây": "{name} · {n} s",
+  "{name} · {kg} kg × {n} giây": "{name} · {kg} kg × {n} s",
   "AI chưa hiểu câu này, đây là các món tìm theo chữ. Xem lại trước khi lưu.":
     "AI couldn't read this, so these dishes are matched by text. Check them before saving.",
   "Còn làm thêm được mấy lần?": "How many more reps could you do?",
