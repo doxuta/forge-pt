@@ -193,6 +193,13 @@ describe("foods.json", () => {
     }
   });
 
+  it("weighs a miếng of tofu as a piece, not a whole bìa (bìa is no unit, spec §5.1)", () => {
+    for (const id of ["dau-phu-chien", "dau-phu-ap-chao"]) {
+      const tofu = foodById(id)!;
+      expect([tofu.serving, tofu.grams <= 60], id).toEqual(["1 miếng", true]);
+    }
+  });
+
   it("sells bubble tea as S 350 / M 500 / L 700 ml, and once with less sugar and no topping", () => {
     const tea = foodById("tra-sua-tran-chau")!;
     expect([tea.sizes.S, tea.sizes.M, tea.sizes.L].map((k) => k * tea.grams)).toEqual([
