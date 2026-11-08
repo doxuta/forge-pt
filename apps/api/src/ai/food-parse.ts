@@ -417,7 +417,8 @@ export async function parseFood(
       const { picks: items, estimates } = checked;
       return estimates.length > 0 ? { source: "ai", items, estimates } : { source: "ai", items };
     }
-    if (checked.kind === "empty") break;
+    // The AI answered, with no dish: for the row that is an answer ("nothing found"), not a failure.
+    if (checked.kind === "empty") return dish ? { source: "ai", items: [] } : failed();
     messages = [...messages, { role: "assistant", content: reply }, repairMessage(checked.why)];
   }
   return failed();

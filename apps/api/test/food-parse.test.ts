@@ -582,9 +582,6 @@ describe("parseFood", () => {
       const none = { source: "search", items: [] };
       expect(await ask("phở bò", { mode: "dish" })).toEqual(none);
       chat.mockReset();
-      chat.mockResolvedValue(JSON.stringify({ items: [], unknown: [] }));
-      expect(await ask("phở bò", { mode: "dish" })).toEqual(none);
-      chat.mockReset();
       chat.mockResolvedValue("not json");
       expect(await ask("phở bò", { mode: "dish" })).toEqual(none);
       expect(chat).toHaveBeenCalledTimes(3);
@@ -592,6 +589,20 @@ describe("parseFood", () => {
       expect(await ask("phở bò", { mode: "dish" })).toEqual(none);
       expect(chat).toHaveBeenCalledTimes(3);
     });
+
+    it("says the AI answered with no dish, apart from not answering", async () => {
+      const { chat, ask } = await setup();
+      // Not food, or every estimate dropped by the checks: the AI did answer, so the row must not
+      // invite another tap that spends a call on the same answer.
+      chat.mockResolvedValueOnce(JSON.stringify({ items: [], unknown: [] }));
+      expect(await ask("cái bàn gỗ", { mode: "dish" })).toEqual({ source: "ai", items: [] });
+      chat.mockResolvedValueOnce(
+        JSON.stringify({ items: [], unknown: [{ ...ESTIMATE, kcal: 5000 }] }),
+      );
+      expect(await ask("bánh căn", { mode: "dish" })).toEqual({ source: "ai", items: [] });
+      expect(chat).toHaveBeenCalledTimes(2);
+    });
+
   });
 
   it("makes at most 30 real AI calls per user a Vietnam day, repairs included", async () => {
