@@ -69,7 +69,7 @@ const SYSTEM = [
   `- Tối đa ${FOOD_PARSE.maxItems} món trong items.`,
   "",
   "2. Món người dùng nhắc tới mà <kho> không có: đưa vào unknown, không đưa vào items. Ước tính cho một phần một người ăn ở quán bình dân miền Trung.",
-  `- Mỗi món 1 dòng. Gõ riêng một món mà tên mơ hồ, các kiểu chênh calo rõ: tối đa 3 kiểu, kiểu phổ biến nhất trước, name ghi rõ kiểu. Tối đa ${FOOD_PARSE.maxEstimates} dòng trong unknown.`,
+  `- Mỗi món 1 dòng. Tối đa ${FOOD_PARSE.maxEstimates} dòng trong unknown.`,
   '- name: tên món như người dùng gõ. portion: cách gọi một phần, ví dụ "1 tô ~650 g". grams: tổng gam của một phần (ml với đồ uống). quantity: số phần người dùng nói, bước 0.5, không nói thì 1.',
   "- parts: 2 đến 6 thành phần chính, n là tên, g là số gam đã nấu chín, tính cả nước dùng, cơm, bún; tổng g bằng grams. Món chiên, xào, trộn, nước béo phải có dòng dầu, mỡ hoặc nước cốt riêng. Đồ ngọt và đồ uống phải có dòng đường.",
   "- kcal, proteinG, fatG, carbG, alcoholG: của MỘT phần, tính từ parts, không nhân với quantity. kcal là số nguyên, gam lấy 1 chữ số thập phân. alcoholG là gam cồn, 0 nếu không có. Đạm × 4 + tinh bột × 4 + béo × 9 + cồn × 7 phải gần bằng kcal.",
@@ -149,13 +149,22 @@ const JSON_SCHEMA = {
 const storeLine = (f: Food) =>
   `${f.id} | ${f.nameVi} | ${f.serving} ~${f.grams} ${f.category === "do-uong" ? "ml" : "g"} | ${f.kcal}, ${f.proteinG}, ${f.fatG}, ${f.carbG}`;
 
-/** The user turn: the store dishes the text is closest to, then the text as typed. */
-const userMessage = (text: string, lang: AssistantLang) =>
+/**
+ * The user turn: the store dishes the text is closest to, then the text as typed. Kinds of an
+ * ambiguous dish only for the "Tìm bằng AI" row, where he ticks one: reading a meal ticks every line,
+ * so three kinds of one plate would log three plates.
+ */
+const userMessage = (text: string, lang: AssistantLang, dish: boolean) =>
   [
     "<kho>",
     ...shortlist(text).map(storeLine),
     "</kho>",
     `<goc>${text}</goc>`,
+    ...(dish
+      ? [
+          "Người dùng hỏi một món. Tên mơ hồ mà các kiểu chênh calo rõ: tối đa 3 kiểu trong unknown, kiểu phổ biến nhất trước, name ghi rõ kiểu.",
+        ]
+      : []),
     // Read on an English phone: the portion and parts are shown there as they come.
     ...(lang === "en"
       ? ["Viết portion và parts.n bằng tiếng Anh; name giữ như người dùng gõ."]
@@ -392,7 +401,7 @@ export async function parseFood(
   const day = localDate(deps.now());
   let messages: ChatMessage[] = [
     { role: "system", content: SYSTEM },
-    { role: "user", content: userMessage(text, opts.lang ?? "vi") },
+    { role: "user", content: userMessage(text, opts.lang ?? "vi", dish) },
   ];
   for (let round = 0; round <= FOOD_PARSE.maxRepairs; round++) {
     const left = deadline - Date.now();

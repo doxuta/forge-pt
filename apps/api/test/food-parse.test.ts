@@ -603,6 +603,18 @@ describe("parseFood", () => {
       expect(chat).toHaveBeenCalledTimes(2);
     });
 
+    it("asks for kinds of an ambiguous dish in the row only, never when reading a meal", async () => {
+      const { chat, ask } = await setup();
+      chat.mockResolvedValue(JSON.stringify({ items: [], unknown: [ESTIMATE] }));
+      await ask("bánh căn", { mode: "dish" });
+      await ask("bánh căn", { mode: "read" });
+      const [dish, read] = chat.mock.calls.map((c) => c[1] as ChatMessage[]);
+      // Đọc món and Hỏi Forge tick every line: three kinds of one plate would log three plates.
+      expect(read![0]!.content).not.toMatch(/3 kiểu/);
+      expect(read![1]!.content).not.toMatch(/3 kiểu/);
+      expect(dish![1]!.content).toMatch(/tối đa 3 kiểu/);
+      expect(dish![0]).toEqual(read![0]);
+    });
   });
 
   it("makes at most 30 real AI calls per user a Vietnam day, repairs included", async () => {
