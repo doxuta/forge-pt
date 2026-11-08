@@ -5,8 +5,9 @@ import { api } from "./api.ts";
 export type YesNoKey = Exclude<keyof ScreeningAnswers, "age">;
 
 // Forge's own questions on the ACSM 2015 logic (not PAR-Q+, whose licence forbids embedding it).
-// Question 3 still names kidney disease: ACSM counts it as known disease. Question 7 only feeds
-// the protein limit. Every line here is Vietnamese and goes through t() where it is shown.
+// Question 3 still names kidney disease: ACSM counts it as known disease, so a yes to question 7
+// counts as one too, and also sets the protein limit. Every line here is Vietnamese and goes
+// through t() where it is shown.
 export const QUESTIONS: [YesNoKey, string][] = [
   [
     "exercisesRegularly",

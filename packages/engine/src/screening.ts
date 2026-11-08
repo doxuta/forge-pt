@@ -38,8 +38,9 @@ export interface ScreeningResult {
  * non-exerciser's limit ends by moderateLimitLifted, read from the log; the rest stays as answered.
  */
 export function screen(a: ScreeningAnswers, attestedClearance: boolean): ScreeningResult {
-  // Insulin or a sulfonylurea means diagnosed diabetes, whatever the question on known disease got.
-  const disease = a.knownDisease || a.insulinOrSulfonylurea;
+  // Insulin or a sulfonylurea means diagnosed diabetes, and kidney disease is the renal disease
+  // ACSM counts as known disease, whatever the question on known disease got.
+  const disease = a.knownDisease || a.insulinOrSulfonylurea || a.kidneyDisease;
   const needsDoctor = a.symptoms || (disease && !a.exercisesRegularly);
   const limits = {
     noCalorieDeficit: a.pregnantOrBreastfeeding,
