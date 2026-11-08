@@ -70,6 +70,25 @@ function setup(
 const answer = (question: string, choice: "Có" | "Không") =>
   within(screen.getByRole("group", { name: question })).getByRole("radio", { name: choice });
 
+it("asks for the doctor again when kidney disease is newly answered (ACSM renal disease)", async () => {
+  const cleared = { ...ANSWERS, pregnantOrBreastfeeding: false, exercisesRegularly: false };
+  const fetchMock = setup(
+    { answers: cleared, status: "clear", limits: NONE, attested: true },
+    () => ({ status: "see_doctor", limits: { ...NONE, moderateOnly: true, noHighProtein: true } }),
+  );
+  renderAt("/cai-dat#suc-khoe");
+  const kidney = "Bạn có bệnh thận mạn hoặc được bác sĩ dặn hạn chế đạm không?";
+  await screen.findByRole("group", { name: kidney }, SLOW);
+  fireEvent.click(answer(kidney, "Có"));
+  fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+  await waitFor(() => expect(bodiesOf(fetchMock, "POST", "/api/screening")).toHaveLength(1));
+  // The clearance given before is not carried over to a new kidney answer.
+  expect(bodiesOf(fetchMock, "POST", "/api/screening")[0]).toMatchObject({
+    answers: { kidneyDisease: true },
+    attestedClearance: false,
+  });
+});
+
 it("reaches the health questions from a row of Cài đặt", async () => {
   setup(null, () => ({ status: "clear", limits: NONE }));
   renderAt("/cai-dat");

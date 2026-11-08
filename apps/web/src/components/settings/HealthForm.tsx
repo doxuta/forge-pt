@@ -33,6 +33,8 @@ const CLEARED_FOR: readonly YesNoKey[] = [
   "knownDisease",
   "symptoms",
   "insulinOrSulfonylurea",
+  // Kidney disease is renal disease, a known disease to ACSM (screen()).
+  "kidneyDisease",
 ];
 
 /**
