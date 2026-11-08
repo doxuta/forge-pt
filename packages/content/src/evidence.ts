@@ -42,6 +42,19 @@ export const CURRIER_2026: Source = {
   pmid: "41843416",
   strength: "strong",
 };
+// Moved from topics/training.ts, where the edu.deload topics cite them too.
+export const COLEMAN_2024: Source = {
+  citation: "Coleman M et al. 2024, PeerJ",
+  doi: "10.7717/peerj.16777",
+  pmid: "38274324",
+  strength: "weak",
+};
+export const ROGERSON_2024: Source = {
+  citation: "Rogerson D et al. 2024, Sports Med Open",
+  doi: "10.1186/s40798-024-00691-y",
+  pmid: "38499934",
+  strength: "weak",
+};
 export const PELLAND: Source = {
   citation: "Pelland JC et al. 2026, Sports Med",
   doi: "10.1007/s40279-025-02344-w",
@@ -682,29 +695,35 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge đếm số hiệp mỗi tuần của từng nhóm cơ, để bạn tập đủ mà không quá sức. " +
       "Lần này nhóm cơ {muscle} bị bớt ít nhất 1 hiệp, vì buổi tập được cắt cho vừa thời gian hoặc phòng tập thiếu dụng cụ. " +
       "Bài dùng chính nhóm cơ đó tính 1 hiệp, bài dùng phụ tính nửa hiệp. " +
-      "Khoảng nên tập mỗi tuần cho một nhóm cơ: người mới và người đã tập đều 10–16 hiệp, người tập lâu năm 12–20. " +
-      "Từ 10 hiệp mỗi tuần cơ to hơn, ở cả người mới lẫn người đã tập; người mới chỉ khác ở mức tạ: bắt đầu nhẹ bằng hiệp thử tạ rồi tăng dần. " +
-      "Tập nhiều hiệp hơn thường giúp cơ to hơn, nhưng càng nhiều thì phần lợi thêm càng ít.",
+      "Tập nhiều hiệp hơn mỗi tuần thì cơ to hơn, nhưng mỗi hiệp thêm lợi ít dần; một tổng hợp lớn thấy cơ phát triển nhiều hơn khi tập từ 10 hiệp mỗi tuần trở lên, ở cả người mới lẫn người đã tập. " +
+      "Forge nhắm 10–16 hiệp mỗi tuần cho các nhóm cơ lớn (người tập lâu năm 12–20), và ít nhất 6 hiệp cho tay trước, tay sau, vai sau, bắp chân và bụng, vì các nhóm này còn được tập thêm qua các bài nhiều khớp. " +
+      "Người mới chỉ khác ở mức tạ: bắt đầu nhẹ bằng hiệp thử tạ rồi tăng dần.",
     titleEn: "Sets per week",
     bodyEn:
       "Forge counts weekly sets for each muscle group, so you do enough without overdoing it. " +
       "This time your {muscle} lost at least 1 set, because the workout was trimmed to fit your time or your gym lacks the equipment. " +
       "A lift that works the muscle directly counts as 1 set; one that works it as a helper counts as half. " +
-      "Weekly range per muscle group: beginners and regular lifters 10–16 sets, long-time lifters 12–20. " +
-      "From 10 sets a week muscles grow, in beginners and trained lifters alike; beginners differ only in the weight: start light with test sets, then build up. " +
-      "More sets usually mean more growth, but each extra set adds less.",
+      "More weekly sets build more muscle, with smaller gains for each extra set; a large review found more growth from 10 or more sets a week, in beginners and trained lifters alike. " +
+      "Forge aims for 10–16 sets a week for large muscles (long-time lifters 12–20), and at least 6 for biceps, triceps, rear delts, calves and abs, which also get work from compound lifts. " +
+      "Beginners differ only in the weight: start light with test sets, then build up.",
     sources: [CURRIER_2026, PELLAND],
   },
   "time.boxed": {
     titleVi: "Gọn theo thời gian",
     bodyVi:
       "Buổi tập được cắt ngắn cho vừa số phút bạn có. " +
-      "Thứ tự cắt luôn như nhau: bớt bật nhảy, bớt hiệp ở bài bổ trợ rồi bài phụ, bỏ bài bổ trợ, rồi mới bớt hiệp bài chính, sau cùng bỏ hẳn bật nhảy. " +
+      "Trước tiên Forge bớt hiệp bật nhảy và bỏ bài tay thêm, nếu buổi có. " +
+      "Sau đó Forge lấy từng hiệp ở chỗ cả tuần còn dư nhiều nhất so với mức tối thiểu của mỗi nhóm cơ, để không nhóm cơ nào bị cắt quá nhiều: bài bổ trợ xuống 1 hiệp rồi mới bỏ, bài phụ còn 2 hiệp hoặc bỏ hẳn, còn bài phụ đầu tiên và bài bụng luôn được giữ. " +
+      "Phần bật nhảy được bỏ trước khi có bài bổ trợ nào xuống dưới 2 hiệp. " +
+      "Chỉ khi vẫn chưa vừa, bài chính mới xuống 3 hiệp, rồi bài phụ còn 1 hiệp. " +
       "Mỗi lần chỉ cắt một chỗ, và dừng ngay khi vừa thời gian.",
     titleEn: "Fit to your time",
     bodyEn:
       "The workout was shortened to fit the minutes you have. " +
-      "It's always trimmed in the same order: fewer jump sets, fewer sets on accessory then secondary lifts, drop the accessory lifts, only then fewer sets on main lifts, and finally drop the jumps. " +
+      "First Forge trims the jump sets and drops the extra arm exercise, if the workout has them. " +
+      "Then it takes one set at a time from wherever your week has the most to spare over each muscle's minimum, so no muscle is cut too far: accessories go down to 1 set before they go, secondary lifts keep 2 or go entirely, and the first secondary lift and core work always stay. " +
+      "The jumps go before any accessory drops under 2 sets. " +
+      "Only if it still doesn't fit do main lifts go down to 3 sets, then secondary lifts to 1. " +
       "Forge trims one thing at a time and stops as soon as it fits.",
     sources: [
       forge(
@@ -807,21 +826,20 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "deload.scheduled": {
     titleVi: "Tuần tập nhẹ theo lịch",
     bodyVi:
-      "Tuần này tập nhẹ hơn để cơ thể và đầu óc bớt mệt dồn lại, rồi các tuần sau tập tốt hơn. " +
-      "Đây là tuần tập nhẹ (deload) theo lịch: người mới sau mỗi 8 tuần, người đã tập đều sau mỗi 6 tuần, người tập lâu năm sau mỗi 5 tuần. " +
-      "Tuần này giữ nguyên bài, không tăng tạ, bớt khoảng 40% số hiệp, và dừng mỗi hiệp sớm hơn 2 lần (còn dư ít nhất 3 lần).",
+      "Tuần này tập nhẹ hơn để bớt mệt mỏi dồn lại sau nhiều tuần tập nặng. " +
+      "Đây là tuần tập nhẹ (deload) theo lịch Forge chọn: người mới sau mỗi 8 tuần, người đã tập đều sau mỗi 6 tuần, người tập lâu năm sau mỗi 5 tuần. " +
+      "Tuần này giữ nguyên bài, không tăng tạ, bớt khoảng 40% số hiệp, và dừng mỗi hiệp sớm hơn 2 lần (còn dư ít nhất 3 lần). " +
+      "Huấn luyện viên hay dùng tuần tập nhẹ để kiểm soát mệt mỏi, nhưng nghiên cứu chưa cho thấy nó làm kết quả tốt hơn; nghỉ hẳn một tuần còn làm giảm một phần sức mạnh thân dưới, nên tuần nhẹ của Forge vẫn tập.",
     titleEn: "Scheduled lighter week",
     bodyEn:
-      "This week is lighter so the fatigue built up in body and mind can clear, and the weeks after go better. " +
-      "It's a scheduled lighter week (deload): every 8 weeks for beginners, every 6 for regular lifters, every 5 for long-time lifters. " +
-      "This week keeps the same lifts, adds no weight, cuts about 40% of sets, and ends each set 2 reps earlier (at least 3 reps left).",
-    sources: [
-      BELL,
-      forge(
-        "tuần tập nhẹ sau 8, 6 hoặc 5 tuần theo trình độ",
-        "a lighter week after 8, 6 or 5 weeks by level",
-      ),
-    ],
+      "This week is lighter to ease the fatigue built up over weeks of hard training. " +
+      "It's a lighter week (deload) on Forge's schedule: every 8 weeks for beginners, every 6 for regular lifters, every 5 for long-time lifters. " +
+      "This week keeps the same lifts, adds no weight, cuts about 40% of sets, and ends each set 2 reps earlier (at least 3 reps left). " +
+      "Coaches use lighter weeks to manage fatigue, but studies have not yet shown they improve results; stopping completely for a week cost some lower-body strength, so Forge's lighter week keeps training.",
+    // Rogerson 2024 (practice survey: a lighter week every 5.6 +/- 2.3 weeks, training kept) and
+    // Coleman 2024 (the one trial: a week off kept growth, cost lower-body strength). Bell 2023 (a
+    // Delphi definition) only named what a deload is meant to do.
+    sources: [ROGERSON_2024, COLEMAN_2024],
   },
   "deload.reactive": {
     titleVi: "Tập nhẹ sớm hơn lịch",
@@ -852,7 +870,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Người tập lâu năm vốn tiến rất chậm, nên Forge chỉ coi là chững khi sức nâng giảm quá 1% qua ít nhất 5 lần tập, trong 28 ngày trở lên. " +
       "Trước tiên Forge giảm tạ 10% (người tập lâu năm 5%) rồi tập lên lại; nếu vẫn chững, Forge đổi sang một bài tương tự. " +
       "Lần này bước tạ của bài quá lớn để giảm nhẹ như vậy, nên Forge giữ {held} kg. " +
-      "Khi bạn đang giảm cân, sức nâng đi ngang là giữ sức tốt, nên Forge không giảm tạ hay đổi bài vì chuyện đó. " +
+      "Khi bạn đang giảm cân, sức nâng đi ngang là chuyện thường gặp, nhất là ở người đã tập lâu, nên Forge coi đó là chấp nhận được và không giảm tạ hay đổi bài vì chuyện đó. " +
       "Lúc giảm cân, Forge chỉ giảm tạ khi cả 3 lần tập gần nhất đều thấp hơn mức bạn thường đạt ít nhất 5%, và không đổi bài. " +
       "Đo lại sức nâng tối đa thường lệch khoảng 4%, nên mức giảm nhỏ hơn có thể chỉ là một ngày yếu. " +
       "Khi ít nhất 2 bài chính chững cùng lúc, kèm đau khớp hoặc mệt nhiều, Forge có thể cho tập nhẹ sớm hơn lịch. " +
@@ -864,7 +882,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Long-time lifters progress very slowly, so Forge only calls it a stall when the estimated max falls more than 1% over at least 5 sessions, across 28 days or more. " +
       "First Forge drops the weight 10% (5% for long-time lifters) and builds back up; if it still stalls, Forge swaps in a similar lift. " +
       "This time the lift's weight steps are too big for that small a drop, so Forge keeps it at {held} kg. " +
-      "While you're losing weight, holding your strength is a good result, so Forge doesn't lower the weight or swap lifts for that. " +
+      "While you're losing weight, flat strength is common, especially in trained lifters, so Forge treats it as acceptable and doesn't lower the weight or swap lifts for that. " +
       "While losing weight, Forge only lowers the weight when all 3 recent sessions are at least 5% below your usual, and it doesn't swap the lift. " +
       "Retesting a max usually varies by about 4%, so a smaller drop may just be an off day. " +
       "When at least 2 main lifts stall at once, with joint pain or heavy fatigue, Forge may bring your lighter week forward. " +
@@ -912,13 +930,13 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Bạn đã đánh dấu ốm sau buổi tập trước, nên buổi này nhẹ hơn một chút để cơ thể bắt nhịp lại. " +
       "Các bài chính tập ở khoảng 90% mức tạ cũ, mỗi hiệp dừng sớm hơn 1 lần. " +
       "Từ buổi sau, Forge quay lại mức tạ cũ nếu bạn tập đủ số lần. " +
-      "Nếu còn sốt, đau người hay mệt nhiều, hãy nghỉ thêm: tập khi đang sốt không giúp gì cho cơ.",
+      "Nếu còn sốt, đau mỏi khắp người hay mệt nhiều, hãy nghỉ cho tới khi hết.",
     titleEn: "Coming back after being sick",
     bodyEn:
       "You marked yourself sick after your last workout, so this one is a bit lighter to ease you back in. " +
       "Main lifts use about 90% of your previous weight, and each set stops 1 rep earlier. " +
       "From the next workout, Forge goes back to your usual weight if you hit your reps. " +
-      "If you still have a fever, body aches or heavy fatigue, rest longer: training with a fever does nothing for your muscles.",
+      "If you still have a fever, body aches or heavy fatigue, rest until they pass.",
     sources: [
       forge(
         "buổi đầu sau ngày ốm: 90% mức tạ, dừng sớm hơn 1 lần, chỉ 1 buổi",
@@ -933,7 +951,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Các bài chính và bài phụ tập ở khoảng 90% mức tạ, mỗi hiệp dừng sớm hơn 1 lần, và bài nào có từ 3 hiệp trở lên thì bớt 1 hiệp. " +
       "Nếu bạn đã đánh dấu ốm, mức tạ đã được giảm sẵn, nên buổi nhẹ hơn chỉ bớt thêm 1 hiệp. " +
       "Từ buổi sau, Forge quay lại mức tạ cũ nếu bạn tập đủ số lần. " +
-      "Thiếu ngủ một đêm thường làm sức ở các bài nhiều khớp như đẩy ngực, gánh đùi giảm đi, nên tập nhẹ hơn một chút vẫn giữ được nhịp mà không cố quá sức.",
+      "Ngủ ít nhiều đêm liền có thể làm giảm sức ở các bài nhiều khớp như đẩy ngực, gánh đùi; sau một đêm ngủ ít thì ảnh hưởng nhỏ, nên tập nhẹ hơn là do bạn chọn.",
     detailVi:
       "Forge chỉ gợi ý khi đêm qua bạn ghi ngủ dưới 6 giờ, hoặc hôm nay bạn đánh dấu ốm. " +
       "Trong tuần tập nhẹ hoặc lúc đang tập lại sau một thời gian nghỉ, buổi tập đã nhẹ hơn mức này, nên Forge không gợi ý thêm.",
@@ -943,7 +961,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Main and secondary lifts use about 90% of the weight, each set stops 1 rep earlier, and any lift with 3 or more sets loses 1 set. " +
       "If you marked yourself sick, the weight is already lower, so the lighter workout only takes off 1 more set. " +
       "From the next workout, Forge goes back to your usual weight if you hit your reps. " +
-      "One short night usually saps strength on multi-joint lifts like the bench press and squat, so going a bit lighter keeps your rhythm without pushing too hard.",
+      "Several short nights in a row can sap strength on multi-joint lifts like the bench press and squat; after a single short night the effect is small, so the lighter workout is your choice.",
     detailEn:
       "Forge only suggests it when you logged under 6 hours of sleep last night, or marked yourself sick today. " +
       "During a lighter week, or while easing back in after a break, the workout is already lighter than this, so Forge doesn't suggest it.",
@@ -1621,14 +1639,14 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Giảm cân mà vẫn giữ sức",
     bodyVi:
       "Khi đang giảm cân, giữ được mức tạ đã là kết quả tốt. " +
-      "Ăn ít hơn mức giữ cân khoảng 500 kcal mỗi ngày làm mất phần cơ tăng thêm khi tập tạ, nhưng sức mạnh vẫn tăng tương đương. " +
+      "Ăn ít hơn mức giữ cân khoảng 500 kcal mỗi ngày làm mất phần cơ tăng thêm khi tập tạ; sức mạnh thì vẫn tăng trong các nghiên cứu, phần lớn ở người mới tập, còn người đã tập lâu và ít mỡ thường đi ngang khi giảm cân. " +
       "Trong một nghiên cứu, nhóm giảm khoảng 0,7% cân mỗi tuần vẫn tăng khoảng 2% khối nạc, nhóm giảm khoảng 1% mỗi tuần thì không. " +
       "Tốc độ giảm mục tiêu của bạn là {rate}% cân nặng mỗi tuần. " +
       "Vì vậy khi bạn đang giảm cân, Forge không giảm tạ hay đổi bài chỉ vì sức nâng đi ngang.",
     titleEn: "Losing weight, keeping strength",
     bodyEn:
       "While losing weight, holding your weights is already a good result. " +
-      "Eating about 500 kcal a day below maintenance cancels the extra muscle from lifting, but strength still rises about the same. " +
+      "Eating about 500 kcal a day below maintenance cancels the extra muscle from lifting; strength still rose in those studies, mostly in beginners, while trained, lean lifters often stall while cutting. " +
       "In one study, the group losing about 0.7% of body weight a week still gained about 2% lean mass, while the group losing about 1% a week didn't. " +
       "Your target loss rate is {rate}% of body weight a week. " +
       "So while you're losing weight, Forge doesn't lower the weight or swap lifts just because your strength is flat.",
