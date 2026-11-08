@@ -320,20 +320,26 @@ describe("the plyo and core rotation (spec §4.3)", () => {
     rotateItems(x);
     const legs = exerciseById(x.keep.get("legs:5") ?? "");
     expect(legs && isFlexion(legs)).toBe(false);
+    // The bicycle crunch and the Russian twist twist and flex alike (spec §3): flexion both.
+    for (const id of ["bicycle-crunch", "russian-twist"])
+      expect(isFlexion(exerciseById(id) as Exercise), id).toBe(true);
   });
 
   it("rotates the next session's core item off flexion within 48 h of a flexion set", async () => {
-    for (const [hours, flexionOk] of [
-      [30, false],
-      [50, true],
+    for (const [exerciseId, hours, flexionOk] of [
+      ["crunch", 30, false],
+      ["crunch", 50, true],
+      // Swap-only, but flexion all the same (spec §3, §4.4).
+      ["bicycle-crunch", 30, false],
+      ["russian-twist", 30, false],
     ] as const) {
       const { db, u, clock, programId } = await ownerApp();
-      // Pull, done `hours` ago with a crunch on its fill (a swap may be a flexion lift): legs is next.
+      // Pull, done `hours` ago with a flexion lift on its fill (a swap may be one): legs is next.
       const startedAt = new Date(clock.now.getTime() - hours * 3_600_000);
       const id = crypto.randomUUID();
       const exercise = {
         itemKey: "pull:fill:0",
-        exerciseId: "crunch",
+        exerciseId,
         role: "accessory" as const,
         sets: [{ targetReps: [10, 20] as [number, number], targetRir: 1, loadKg: null }],
         restSec: 90,
@@ -364,7 +370,7 @@ describe("the plyo and core rotation (spec §4.3)", () => {
         id: crypto.randomUUID(),
         userId: u.userId,
         sessionId: id,
-        exerciseId: "crunch",
+        exerciseId,
         setIndex: 0,
         loadKg: null,
         reps: 15,
@@ -378,7 +384,7 @@ describe("the plyo and core rotation (spec §4.3)", () => {
       const { next, input } = await loadEngineInputs(db, u.userId, clock.now);
       expect(next.slotKey).toBe("legs");
       const legs = exerciseById(input.lastExerciseForItem.get("legs:5") ?? "");
-      expect(legs && isFlexion(legs), `${hours} h`).toBe(flexionOk);
+      expect(legs && isFlexion(legs), `${exerciseId} ${hours} h`).toBe(flexionOk);
     }
   }, 120_000);
 

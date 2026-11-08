@@ -240,8 +240,13 @@ export const upperPlyoRoles = (
       : templateKey === "ul4" && !slot.lowerBody && minutes >= CORE_FILL.upperMinutes
         ? ["push", "throw"]
         : [];
+// ponytail: a swap-only core lift counts as flexion, as both of them (bicycle crunch, Russian
+// twist) twist and flex alike (spec §3), so the 48 h gap sees one swapped in. Upgrade path: a
+// swapOnly field beside a real coreType, if a swap-only lift ever is not flexion.
 export const isFlexion = (e: Exercise): boolean =>
-  e.coreType === "spinal_flexion" || e.coreType === "hip_flexion";
+  e.coreType === "spinal_flexion" ||
+  e.coreType === "hip_flexion" ||
+  (e.pattern === "core" && e.coreType === undefined);
 // ponytail: the light core lifts by id (spec §4.4: for novices and whoever wants it light, so not in
 // an intermediate's rotation, and an above-novice fill takes one last; still a swap choice).
 // Upgrade path: a catalog field if the list grows.
