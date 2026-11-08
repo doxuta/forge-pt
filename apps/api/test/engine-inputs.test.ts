@@ -148,6 +148,8 @@ async function history(
   return ids;
 }
 
+// The stall-window mechanics are pinned on the novice rule (14 days, 3 sessions, +1 %); the trained
+// levels' longer windows (STALL in @forge/engine) have their own tests.
 describe("stall window", () => {
   const ua = (load: number | null, reasons: Reason[] = [], reps?: [number, number]) =>
     plan("upper_a", [bench("upper_a:0", load, reasons, reps)]);
@@ -169,7 +171,7 @@ describe("stall window", () => {
     calibrationKg = 80,
     sleep16?: number,
   ) => {
-    const r = await ready();
+    const r = await ready({ level: "novice" });
     const start = r.clock.now.getTime() - 17.5 * DAY;
     if (sleep16 !== undefined)
       await r.db.insert(sleepLogs).values({
@@ -228,7 +230,7 @@ describe("stall window", () => {
   it("never makes a cut's call harsher: the milder reading stands", async () => {
     // On a cut: 67.5 kg picked, 75, then 70 three times. With the pick in, the last three sit
     // within 5 % of the earlier median ("keep"); left out, they sit 7 % under 75 (a reduce).
-    const r = await ready({ goal: "lose", ratePctPerWeek: 0.5 });
+    const r = await ready({ level: "novice", goal: "lose", ratePctPerWeek: 0.5 });
     const ub = (load: number) => plan("upper_b", [bench("upper_b:1", load)]);
     const rows: Array<[number, PlannedSession]> = [
       [0, ua(null)],
@@ -262,7 +264,7 @@ describe("stall window", () => {
    * half a day after the last bench.
    */
   const steps = async (benches: Array<[number, number, number]>) => {
-    const r = await ready();
+    const r = await ready({ level: "novice" });
     const fill = benches.flatMap(
       ([day]): Array<[number, PlannedSession]> => [
         [day + 1, plan("lower_a")],
@@ -310,7 +312,7 @@ describe("stall window", () => {
 describe("stall attendance", () => {
   /** `weeks` weeks of flat bench on the given weekdays (Monday = 0), read the Monday after. */
   const flatWeeks = async (weekdays: number[], weeks: number) => {
-    const r = await ready();
+    const r = await ready({ level: "novice" });
     const monday = Date.parse(`${weekStartLocal(r.clock.now)}T06:00:00+07:00`) - weeks * 7 * DAY;
     const rows: Array<[number, PlannedSession]> = [];
     for (let w = 0; w < weeks; w++)
@@ -563,7 +565,7 @@ describe("exercise picks", () => {
   it("keeps the lift a stall action is about, then ranks the item again", async () => {
     // A back squat at 100 kg, then three weeks of goblet squats held at 30 kg with dumbbells only;
     // the full gym is back. The 10 % cut is the goblet squat's, not the back squat's.
-    const r = await ready();
+    const r = await ready({ level: "novice" });
     const lowerA = (exerciseId: string, loadKg: number) =>
       plan("lower_a", [{ ...bench("lower_a:0", loadKg), exerciseId, role: "main" }]);
     const rows: Array<[number, PlannedSession]> = [[0, lowerA("barbell-back-squat", 100)]];

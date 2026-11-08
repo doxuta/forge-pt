@@ -7,7 +7,7 @@ import {
 } from "./analysis.ts";
 import { focusMatches, focusRank } from "./builder.ts";
 import type { TargetsView } from "./checkin.ts";
-import { E1RM_GAIN_PCT_4W, FOCUS, MACROS } from "./constants.ts";
+import { E1RM_GAIN_PCT_4W, FOCUS, MACROS, STALL } from "./constants.ts";
 import { type Exercise, type Level, MUSCLE_EN, MUSCLE_VI, type Muscle } from "./domain.ts";
 import { estimateE1rm } from "./e1rm.ts";
 import { detectStall } from "./fatigue.ts";
@@ -136,6 +136,9 @@ export function judgeFocus(x: {
       detectStall(
         l.points.filter((p) => p.day >= from).map((p) => ({ date: p.day, e1rm: p.e1rm })),
         1, // sessions are an input already met
+        // The 14-day rule at every level: this reads a 28-day window, where the trained levels'
+        // 28-day span could almost never fit, and the ladder would never step (audit W1 left it).
+        STALL.novice,
       ),
     );
   // §8: the site `same`; a site going down is not read as "not working" (more sets never chase it).

@@ -848,30 +848,32 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Bài này đang chững",
     bodyVi:
       "Bài bị chững là bài mấy lần gần đây không mạnh lên, nên Forge đổi cách tập để bạn tiến lên lại. " +
-      "Cụ thể: sức nâng tối đa (ước tính) không tăng được 1% qua ít nhất 3 lần tập gần nhất, trong 14 ngày trở lên, dù bạn tập đủ ít nhất 80% số buổi. " +
-      "Trước tiên Forge giảm tạ 10% rồi tập lên lại; nếu vẫn chững, Forge đổi sang một bài tương tự. " +
-      "Lần này bài không giảm được 10% tạ, nên Forge giữ {held} kg. " +
+      "Cụ thể, dù bạn tập đủ ít nhất 80% số buổi: với người mới, sức nâng tối đa (ước tính) tăng chưa tới 1% qua ít nhất 3 lần tập, trong 14 ngày trở lên; với người đã tập đều, tăng chưa tới 0,5% qua ít nhất 4 lần tập, trong 28 ngày trở lên. " +
+      "Người tập lâu năm vốn tiến rất chậm, nên Forge chỉ coi là chững khi sức nâng giảm quá 1% qua ít nhất 5 lần tập, trong 28 ngày trở lên. " +
+      "Trước tiên Forge giảm tạ 10% (người tập lâu năm 5%) rồi tập lên lại; nếu vẫn chững, Forge đổi sang một bài tương tự. " +
+      "Lần này bước tạ của bài quá lớn để giảm nhẹ như vậy, nên Forge giữ {held} kg. " +
       "Khi bạn đang giảm cân, sức nâng đi ngang là giữ sức tốt, nên Forge không giảm tạ hay đổi bài vì chuyện đó. " +
-      "Lúc giảm cân, Forge chỉ giảm tạ 10% khi cả 3 lần tập gần nhất đều thấp hơn mức bạn thường đạt ít nhất 5%, và không đổi bài. " +
+      "Lúc giảm cân, Forge chỉ giảm tạ khi cả 3 lần tập gần nhất đều thấp hơn mức bạn thường đạt ít nhất 5%, và không đổi bài. " +
       "Đo lại sức nâng tối đa thường lệch khoảng 4%, nên mức giảm nhỏ hơn có thể chỉ là một ngày yếu. " +
       "Khi ít nhất 2 bài chính chững cùng lúc, kèm đau khớp hoặc mệt nhiều, Forge có thể cho tập nhẹ sớm hơn lịch. " +
       "Hãy để ý cả giấc ngủ và ăn uống, vì hồi phục kém cũng làm bài chững.",
     titleEn: "This lift has stalled",
     bodyEn:
       "A stalled lift hasn't gotten stronger in recent sessions, so Forge changes the approach to get you moving again. " +
-      "Specifically: your estimated max hasn't risen 1% over at least your last 3 sessions, across 14 days or more, even though you did at least 80% of your workouts. " +
-      "First Forge drops the weight 10% and builds back up; if it still stalls, Forge swaps in a similar lift. " +
-      "This time the lift can't go 10% lighter, so Forge keeps it at {held} kg. " +
+      "Specifically, while you did at least 80% of your workouts: for a beginner, your estimated max rose less than 1% over at least 3 sessions, across 14 days or more; for a regular lifter, less than 0.5% over at least 4 sessions, across 28 days or more. " +
+      "Long-time lifters progress very slowly, so Forge only calls it a stall when the estimated max falls more than 1% over at least 5 sessions, across 28 days or more. " +
+      "First Forge drops the weight 10% (5% for long-time lifters) and builds back up; if it still stalls, Forge swaps in a similar lift. " +
+      "This time the lift's weight steps are too big for that small a drop, so Forge keeps it at {held} kg. " +
       "While you're losing weight, holding your strength is a good result, so Forge doesn't lower the weight or swap lifts for that. " +
-      "While losing weight, Forge only lowers the weight 10% when all 3 recent sessions are at least 5% below your usual, and it doesn't swap the lift. " +
+      "While losing weight, Forge only lowers the weight when all 3 recent sessions are at least 5% below your usual, and it doesn't swap the lift. " +
       "Retesting a max usually varies by about 4%, so a smaller drop may just be an off day. " +
       "When at least 2 main lifts stall at once, with joint pain or heavy fatigue, Forge may bring your lighter week forward. " +
       "Keep an eye on sleep and food too, since poor recovery also stalls lifts.",
     sources: [
       GRGIC,
       forge(
-        "chững khi sức nâng tối đa (ước tính) tăng dưới 1% qua 3 lần tập trong 14 ngày; khi giảm cân chỉ giảm tạ 10% khi 3 lần tập liền đều thấp hơn mức giữa của các lần trước từ 5%, không đổi bài",
-        "stalled when the estimated max rises under 1% over 3 sessions in 14 days; while losing weight, lower 10% only when 3 sessions in a row are 5% below the median of the earlier ones, no swap",
+        "chững theo trình độ: người mới tăng dưới 1% qua 3 lần tập trong 14 ngày, người đã tập đều dưới 0,5% qua 4 lần trong 28 ngày, người tập lâu năm giảm quá 1% qua 5 lần trong 28 ngày; giảm tạ 10%, người tập lâu năm 5%; khi giảm cân chỉ giảm tạ khi 3 lần tập liền đều thấp hơn mức giữa của các lần trước từ 5%, không đổi bài",
+        "stalled by level: beginners under +1% over 3 sessions in 14 days, regular lifters under +0.5% over 4 sessions in 28 days, long-time lifters a fall of over 1% over 5 sessions in 28 days; the weight drops 10%, 5% for long-time lifters; while losing weight, lower it only when 3 sessions in a row are 5% below the median of the earlier ones, no swap",
       ),
     ],
   },

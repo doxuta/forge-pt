@@ -9,6 +9,7 @@ import {
   PLYO_SKILL,
   REST_SEC,
   SESSION_TIME,
+  STALL,
 } from "./constants.ts";
 import type {
   BlockRole,
@@ -99,7 +100,6 @@ export const easyApplies = (x: Pick<BuildSessionInput, "deloadReason" | "breakDa
 const PLYO = { exercises: 2, sets: 3 };
 const CALIBRATION_RIR = 3;
 const MODERATE_MIN_RIR = 3;
-const STALL_REDUCE_CUT = 0.1;
 const TIME_BOX = {
   plyoSets: 2,
   accessorySets: 2,
@@ -523,9 +523,10 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       repRange = chronic ? p.repRange : last.repRange;
       override = [{ ruleId: deloadReason }];
     } else if (stall === "reduce" && last && last.loadKg !== null) {
-      loadKg = cutLoad(last.loadKg, STALL_REDUCE_CUT, ex);
+      // The level's cut (STALL): 10 %, an advanced lifter 5 %.
+      loadKg = cutLoad(last.loadKg, STALL[input.level].reduceCut, ex);
       repRange = chronic ? p.repRange : last.repRange;
-      // A step too coarse for 10 % keeps the load (`held`), and the card says so.
+      // A step too coarse for the cut keeps the load (`held`), and the card says so.
       const params: Reason["params"] =
         loadKg === last.loadKg ? { step: "reduce", held: loadKg } : { step: "reduce" };
       override = [{ ruleId: "stall.detected", params }];

@@ -78,7 +78,7 @@ const VOLUME_WHY: Reason[] = [{ ruleId: "volume.band" }];
 // new evidence and can lift the stall, so neither names the next session as the one that changes.
 const STALL_VI: Record<StallAction, string> = {
   reduce:
-    "{name}: đang chững. Nếu đến buổi chính của bài này vẫn vậy, Forge giảm 10% tạ rồi tăng lại từ từ.",
+    "{name}: đang chững. Nếu đến buổi chính của bài này vẫn vậy, Forge giảm 10% tạ (người tập lâu năm 5%) rồi tăng lại từ từ.",
   swap: "{name}: vẫn chững sau khi giảm tạ. Nếu đến buổi chính của bài này vẫn vậy, Forge đổi sang bài tương tự.",
   // A policy, not a reading: the load still steps up when the reps allow, and Tiến độ can read the
   // same lift as rising over the month, so this line says neither "flat now" nor "load held".

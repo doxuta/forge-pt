@@ -1220,14 +1220,33 @@ it("STALL: a reduce the dumbbell step cannot make keeps the load, and its card s
   // The step stays "reduce", so the next stall moves on to a swap.
   expect(reason).toEqual({ ruleId: "stall.detected", params: { step: "reduce", held: 8 } });
   const card = explain(reason as NonNullable<typeof reason>);
-  expect(card.bodyVi).toContain("Lần này bài không giảm được 10% tạ, nên Forge giữ 8 kg.");
+  expect(card.bodyVi).toContain(
+    "Lần này bước tạ của bài quá lớn để giảm nhẹ như vậy, nên Forge giữ 8 kg.",
+  );
   expect(card.bodyEn).toContain(
-    "This time the lift can't go 10% lighter, so Forge keeps it at 8 kg.",
+    "This time the lift's weight steps are too big for that small a drop, so Forge keeps it at 8 kg.",
   );
   // A real 10 % cut does not carry that sentence.
   expect(explain({ ruleId: "stall.detected", params: { step: "reduce" } }).bodyVi).not.toContain(
     "Forge giữ",
   );
+});
+
+it("W1: a stall reduce takes 10 % off, 5 % for an advanced lifter", () => {
+  const reduced = (level: Level) =>
+    exOf(
+      buildSession(
+        base({
+          level,
+          lastPerformance: new Map([["barbell-bench-press", perfOf("barbell-bench-press", 100)]]),
+          stallActions: new Map([["upper_a:0", "reduce"]]),
+        }),
+      ),
+      "barbell-bench-press",
+    ).sets[0].loadKg;
+  expect(reduced("novice")).toBe(90);
+  expect(reduced("intermediate")).toBe(90);
+  expect(reduced("advanced")).toBe(95);
 });
 
 it("DECREASE: a lat pulldown short of its reps at 30 kg holds 30 kg, and its card says so", () => {

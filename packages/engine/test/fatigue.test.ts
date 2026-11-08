@@ -11,6 +11,7 @@ import {
   painLight,
   readinessToday,
   SHORT_SLEEP_MINUTES,
+  STALL,
   stallAction,
 } from "../src/index.ts";
 
@@ -42,8 +43,8 @@ describe("fatigue rules", () => {
       { date: "2026-10-09", e1rm: 100.5 },
       { date: "2026-10-16", e1rm: 100.4 },
     ];
-    expect(detectStall(flat, 0.9)).toBe(true);
-    expect(detectStall(flat, 0.7)).toBe(false);
+    expect(detectStall(flat, 0.9, STALL.novice)).toBe(true);
+    expect(detectStall(flat, 0.7, STALL.novice)).toBe(false);
     expect(
       detectStall(
         [
@@ -53,9 +54,10 @@ describe("fatigue rules", () => {
           { date: "2026-10-16", e1rm: 103 },
         ],
         0.9,
+        STALL.novice,
       ),
     ).toBe(false);
-    expect(detectStall(flat.slice(0, 2), 0.9)).toBe(false);
+    expect(detectStall(flat.slice(0, 2), 0.9, STALL.novice)).toBe(false);
   });
 
   it("sorts points by date and needs 14 days between the first and last point", () => {
@@ -65,14 +67,14 @@ describe("fatigue rules", () => {
       { date: "2026-10-16", e1rm: 100.4 },
       { date: "2026-10-05", e1rm: 100 },
     ];
-    expect(detectStall(shuffled, 0.9)).toBe(true);
+    expect(detectStall(shuffled, 0.9, STALL.novice)).toBe(true);
     const short = [
       { date: "2026-10-01", e1rm: 100 },
       { date: "2026-10-05", e1rm: 100 },
       { date: "2026-10-09", e1rm: 100 },
       { date: "2026-10-14", e1rm: 100 },
     ];
-    expect(detectStall(short, 0.9)).toBe(false);
+    expect(detectStall(short, 0.9, STALL.novice)).toBe(false);
   });
 
   it("CODE-3: never calls a lifter who is still gaining a stall, whatever the rep quantisation", () => {
@@ -80,7 +82,7 @@ describe("fatigue rules", () => {
     const days = [0, 3, 7, 10, 14, 17, 21, 24];
     // noise-free +0.75 %/week at 2 exposures a week, judged on day 14
     const steady = days.slice(0, 5).map((d) => ({ date: at(d), e1rm: 100 * 1.0075 ** (d / 7) }));
-    expect(detectStall(steady, 1)).toBe(false);
+    expect(detectStall(steady, 1, STALL.novice)).toBe(false);
     // double progression, +1 rep every 2 exposures (Epley with RIR 2), across the load step 60x10 -> 62.5x8
     const e1 = (kg: number, reps: number) => kg * (1 + (reps + 2) / 30);
     const dp = [
@@ -98,24 +100,77 @@ describe("fatigue rules", () => {
         detectStall(
           days.slice(0, n).map((d, i) => ({ date: at(d), e1rm: dp[i]! })),
           1,
+          STALL.novice,
         ),
       ).toBe(false);
     // 50x9, 50x10 (top), then 52.5x8 three times: flat for only 11 days after the best point
     const step = [68.33, 70, 70, 70, 70].map((e1rm, i) => ({ date: at(days[i]!), e1rm }));
-    expect(detectStall(step, 1)).toBe(false);
+    expect(detectStall(step, 1, STALL.novice)).toBe(false);
     // a truly flat or falling lift over 14+ days and 3+ exposures is still a stall
     expect(
       detectStall(
         days.slice(0, 5).map((d) => ({ date: at(d), e1rm: 100 })),
         1,
+        STALL.novice,
       ),
     ).toBe(true);
     expect(
       detectStall(
         days.slice(0, 5).map((d, i) => ({ date: at(d), e1rm: 100 - i })),
         1,
+        STALL.novice,
       ),
     ).toBe(true);
+  });
+
+  it("W1: judges a stall by the level's own expected rate, window and exposures", () => {
+    const at = (d: number) => new Date(Date.UTC(2026, 10, 2 + d)).toISOString();
+    const series = (days: number[], pctPer4w: number) =>
+      days.map((d) => ({ date: at(d), e1rm: 100 * (1 + pctPer4w / 100) ** (d / 28) }));
+    const twice = [0, 3, 7, 10, 14, 17, 21, 24, 28];
+    // Intermediate on track at +1.5 %/4 wk (E1RM_GAIN_PCT_4W 1-4): 0.75 % over 14 days was a
+    // stall under the one 1 % bar; 14 days is now too short to judge an intermediate at all.
+    const onTrack14 = series(twice.slice(0, 5), 1.5);
+    expect(detectStall(onTrack14, 1, STALL.novice)).toBe(true);
+    expect(detectStall(onTrack14, 1, STALL.intermediate)).toBe(false);
+    // Over 28 days and 4+ sessions: +1.5 % is progress, +0.3 % is a stall.
+    expect(detectStall(series(twice, 1.5), 1, STALL.intermediate)).toBe(false);
+    expect(detectStall(series(twice, 0.3), 1, STALL.intermediate)).toBe(true);
+    // 3 sessions over 28 days are too few for an intermediate.
+    expect(detectStall(series([0, 14, 28], 0), 1, STALL.intermediate)).toBe(false);
+    // Advanced (0-1.5 %/4 wk expected): flat or slow is on track; only a falling e1RM is a stall.
+    const weekly = [0, 7, 14, 21, 28];
+    expect(detectStall(series(weekly, 0), 1, STALL.advanced)).toBe(false);
+    expect(detectStall(series(weekly, -0.5), 1, STALL.advanced)).toBe(false);
+    expect(detectStall(series(weekly, -2), 1, STALL.advanced)).toBe(true);
+    // 4 sessions, or under 28 days, are not enough to call it.
+    expect(detectStall(series(weekly.slice(1), -2), 1, STALL.advanced)).toBe(false);
+    expect(detectStall(series([0, 3, 7, 10, 14, 17, 21, 24], -2), 1, STALL.advanced)).toBe(false);
+    // stallAction reads the level: the same flat month reduces an intermediate, not an advanced lifter.
+    const flat = series(twice, 0);
+    expect(
+      stallAction({
+        level: "intermediate",
+        goal: "gain",
+        points: flat,
+        adherence: 1,
+        lastStep: null,
+      }),
+    ).toBe("reduce");
+    expect(
+      stallAction({ level: "advanced", goal: "gain", points: flat, adherence: 1, lastStep: null }),
+    ).toBeNull();
+    // On a cut the drop is still judged on the last 3 sessions at every level.
+    const falling = twice.map((d, i) => ({ date: at(d), e1rm: i < 6 ? 100 : 94 }));
+    expect(
+      stallAction({
+        level: "advanced",
+        goal: "lose",
+        points: falling,
+        adherence: 1,
+        lastStep: null,
+      }),
+    ).toBe("reduce");
   });
 
   it("schedules deloads by level and reacts to stalls with fatigue", () => {
@@ -262,22 +317,40 @@ const DROP = [
 
 describe("stallAction", () => {
   it("treats a flat lift on a cut as success and reduces only a real drop, never swapping", () => {
-    expect(stallAction({ goal: "lose", points: FLAT, adherence: 0.9, lastStep: null })).toBe(
-      "keep",
-    );
-    expect(stallAction({ goal: "lose", points: FLAT, adherence: 0.9, lastStep: "reduce" })).toBe(
-      "keep",
-    );
-    expect(stallAction({ goal: "lose", points: DROP, adherence: 0.9, lastStep: null })).toBe(
-      "reduce",
-    );
-    expect(stallAction({ goal: "lose", points: DROP, adherence: 0.9, lastStep: "reduce" })).toBe(
-      "reduce",
-    );
+    expect(
+      stallAction({ level: "novice", goal: "lose", points: FLAT, adherence: 0.9, lastStep: null }),
+    ).toBe("keep");
+    expect(
+      stallAction({
+        level: "novice",
+        goal: "lose",
+        points: FLAT,
+        adherence: 0.9,
+        lastStep: "reduce",
+      }),
+    ).toBe("keep");
+    expect(
+      stallAction({ level: "novice", goal: "lose", points: DROP, adherence: 0.9, lastStep: null }),
+    ).toBe("reduce");
+    expect(
+      stallAction({
+        level: "novice",
+        goal: "lose",
+        points: DROP,
+        adherence: 0.9,
+        lastStep: "reduce",
+      }),
+    ).toBe("reduce");
     const oneHeldDay = DROP.map((p, i) => (i === 1 ? { ...p, e1rm: 95.1 } : p)); // only 2 of the last 3 are 5 % down
-    expect(stallAction({ goal: "lose", points: oneHeldDay, adherence: 0.9, lastStep: null })).toBe(
-      "keep",
-    );
+    expect(
+      stallAction({
+        level: "novice",
+        goal: "lose",
+        points: oneHeldDay,
+        adherence: 0.9,
+        lastStep: null,
+      }),
+    ).toBe("keep");
     // one lucky earlier session (106) does not set the bar: the median of 100, 106, 99 is 100, and 96 is only 4 % under it
     const NOISY = [
       { date: "2026-10-01", e1rm: 100 },
@@ -287,13 +360,17 @@ describe("stallAction", () => {
       { date: "2026-10-12", e1rm: 96 },
       { date: "2026-10-16", e1rm: 96 },
     ];
-    expect(stallAction({ goal: "lose", points: NOISY, adherence: 0.9, lastStep: null })).toBe(
-      "keep",
-    );
-    expect(stallAction({ goal: "lose", points: DROP, adherence: 0.7, lastStep: null })).toBeNull();
+    expect(
+      stallAction({ level: "novice", goal: "lose", points: NOISY, adherence: 0.9, lastStep: null }),
+    ).toBe("keep");
+    expect(
+      stallAction({ level: "novice", goal: "lose", points: DROP, adherence: 0.7, lastStep: null }),
+    ).toBeNull();
     // three points over 14+ days is a stall, but a cut has no earlier median to judge a drop against
     const three = [DROP[0]!, DROP[2]!, DROP[3]!];
-    expect(stallAction({ goal: "lose", points: three, adherence: 0.9, lastStep: null })).toBeNull();
+    expect(
+      stallAction({ level: "novice", goal: "lose", points: three, adherence: 0.9, lastStep: null }),
+    ).toBeNull();
   });
 
   it("never reads a load step as a stall, however short the restarted window", () => {
@@ -303,7 +380,7 @@ describe("stallAction", () => {
       loadKg,
     });
     const judge = (points: Array<ReturnType<typeof at>>) =>
-      stallAction({ goal: "gain", points, adherence: 1, lastStep: null });
+      stallAction({ level: "novice", goal: "gain", points, adherence: 1, lastStep: null });
     // The seed's squat: top of the range, then one rep over the bottom of it at the next load.
     expect(judge([at(65, 9, "01"), at(65, 10, "08"), at(67.5, 7, "15")])).toBeNull();
     expect(judge([at(65, 10, "02"), at(67.5, 7, "09"), at(67.5, 8, "16")])).toBeNull();
@@ -332,12 +409,24 @@ describe("stallAction", () => {
 
   it("keeps the Part 1 ladder for gain and recomp", () => {
     for (const goal of ["gain", "recomp"] as const) {
-      expect(stallAction({ goal, points: FLAT, adherence: 0.9, lastStep: null })).toBe("reduce");
-      expect(stallAction({ goal, points: FLAT, adherence: 0.9, lastStep: "reduce" })).toBe("swap");
-      expect(stallAction({ goal, points: DROP, adherence: 0.9, lastStep: null })).toBe("reduce");
+      expect(
+        stallAction({ level: "novice", goal, points: FLAT, adherence: 0.9, lastStep: null }),
+      ).toBe("reduce");
+      expect(
+        stallAction({ level: "novice", goal, points: FLAT, adherence: 0.9, lastStep: "reduce" }),
+      ).toBe("swap");
+      expect(
+        stallAction({ level: "novice", goal, points: DROP, adherence: 0.9, lastStep: null }),
+      ).toBe("reduce");
     }
     expect(
-      stallAction({ goal: "gain", points: FLAT.slice(0, 3), adherence: 0.9, lastStep: null }),
+      stallAction({
+        level: "novice",
+        goal: "gain",
+        points: FLAT.slice(0, 3),
+        adherence: 0.9,
+        lastStep: null,
+      }),
     ).toBeNull();
   });
 });
