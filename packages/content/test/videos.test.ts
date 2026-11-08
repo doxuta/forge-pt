@@ -101,6 +101,7 @@ describe("imagesFor", () => {
       "bodyweight-lateral-raise",
       "bodyweight-rear-delt-fly",
       "cable-lateral-raise",
+      "cone-hops",
       "dumbbell-hip-thrust",
       "hanging-knee-raise",
       "hollow-hold",

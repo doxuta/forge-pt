@@ -27,11 +27,11 @@ const NEAR_PHOTOS: Readonly<Record<string, { upstreamId: string; fit: "exact" | 
   },
   "dumbbell-sumo-squat": { upstreamId: "Plie_Dumbbell_Squat", fit: "exact" },
   "close-grip-push-up": { upstreamId: "Close-Grip_Push-Up_off_of_a_Dumbbell", fit: "close" },
-  // Plyo and core rows (spec §4.6), one frame each viewed on 2026-11-08, but cone hops: the upstream
-  // drill itself under a shorter name (frame not viewed). Flat_Bench shows a bench, Russian_Twist a
-  // plate and anchored feet, Farmers_Walk a loaded frame, so those are close and their cues say so.
+  // Plyo and core rows (spec §4.6), one frame each viewed on 2026-11-08. Flat_Bench shows a bench,
+  // Russian_Twist a plate and anchored feet, Farmers_Walk a loaded frame, so those are close and
+  // their cues say so. Cone hops has none until its frame (Front_Cone_Hops_or_hurdle_hops) is
+  // viewed: spec §4.6 writes no fit unseen.
   "drop-freeze": { upstreamId: "Depth_Jump_Leap", fit: "close" },
-  "cone-hops": { upstreamId: "Front_Cone_Hops_or_hurdle_hops", fit: "exact" },
   "depth-jump": { upstreamId: "Linear_Depth_Jump", fit: "close" },
   "kneeling-plyo-push-up": { upstreamId: "Plyo_Push-up", fit: "close" },
   "incline-plyo-push-up": { upstreamId: "Plyo_Push-up", fit: "close" },
