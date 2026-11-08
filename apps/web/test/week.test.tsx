@@ -118,6 +118,7 @@ it("names each session's plyo and core lifts and the week's jumps (spec §4.1)",
           // medicine-ball-slam: a lift this bundle's catalog lacks (an old PWA on a new server).
           {
             ...WEEK.sessions[2],
+            firstExerciseId: "medicine-ball-slam",
             plyoIds: ["box-jump", "medicine-ball-slam"],
             coreIds: ["cable-crunch"],
           },

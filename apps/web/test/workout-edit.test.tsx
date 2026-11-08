@@ -8,7 +8,15 @@ import type {
   WeekOverview,
 } from "@forge/engine";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { SetRow } from "../src/components/SetRow.tsx";
 import { useTodayDone } from "../src/components/TodayDone.tsx";
@@ -365,6 +373,70 @@ it("fixes a logged set of a 2-day-old session, but adds no set and offers no M�
   expect((await opsOf(db, "set.edit"))[0]).toMatchObject({ loadKg: 80, reps: 8 });
   expect((await db.activeSession.get("last"))?.logs[0]?.loadKg).toBe(80);
   expect(await screen.findByText("Xong: 80 kg × 8 · còn dư 2 lần")).toBeInTheDocument();
+});
+
+// registerType "prompt": an old bundle can finish, and later open, a session holding a lift its
+// catalog lacks. It must not crash on the finish sheet or the session's page.
+const SLAM = "medicine-ball-slam";
+
+it("finishes and reopens a session holding a lift this bundle does not know", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  const sessionId = crypto.randomUUID();
+  const db = openUserDb("u1");
+  await db.activeSession.put(
+    {
+      ...sessionOf(sessionId, [
+        { ...logged(sessionId, "upper_a:0", SLAM, 0, 0), loadKg: null, rir: null, reps: 6 },
+        logged(sessionId, "upper_a:1", ROW, 0, 60),
+      ]),
+      plan: {
+        ...PLAN,
+        exercises: [
+          { ...item("upper_a:0", SLAM, sets(1, null)), role: "plyo" },
+          item("upper_a:1", ROW, sets(2, 60)),
+        ],
+      },
+    },
+    "current",
+  );
+  mockFetch({});
+  renderAt(`/tap/${sessionId}`);
+  await screen.findByRole("heading", { name: "Thân trên A" });
+  await finish(db);
+  const today = await screen.findByRole("region", { name: "Buổi hôm nay" });
+  fireEvent.click(within(today).getByRole("link", { name: /Thân trên A/ }));
+  await screen.findByText(/^Đã kết thúc lúc/);
+  await openEx(SLAM);
+  expect(screen.getByRole("heading", { name: SLAM })).toBeInTheDocument();
+
+  // The server's copy, as another device would open it.
+  cleanup();
+  const id = crypto.randomUUID();
+  const detail: SessionDetail = {
+    id,
+    slotKey: "upper_a",
+    templateKey: "ul4",
+    status: "done",
+    startedAt: new Date(Date.now() - 86_400_000).toISOString(),
+    finishedAt: new Date(Date.now() - 86_400_000 + 3_600_000).toISOString(),
+    plan: { ...PLAN, exercises: [{ ...item("upper_a:0", SLAM, sets(1, null)), role: "plyo" }] },
+    logs: [
+      {
+        ...logged(id, "x", SLAM, 0, 0),
+        loadKg: null,
+        rir: null,
+        reps: 6,
+        itemKey: undefined,
+      } as unknown as Log,
+    ],
+    records: [],
+    editable: false,
+    setsEditable: false,
+  };
+  mockFetch({ [`/api/sessions/${id}`]: [200, detail] });
+  renderAt(`/buoi/${id}`);
+  await openEx(SLAM);
+  expect(screen.getByRole("heading", { name: SLAM })).toBeInTheDocument();
 });
 
 it("follows the server's setsEditable for a session this device does not have", async () => {
