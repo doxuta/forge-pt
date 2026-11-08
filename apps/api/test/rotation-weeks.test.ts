@@ -384,21 +384,23 @@ describe("twelve weeks of plyo and core (spec §4.5)", () => {
       logSeconds: true,
       swap: { itemKey: "legs:5", to: "suitcase-carry" },
     });
+    // Every week's holds first, so a carry going wrong cannot hide them.
     const holds = new Set<string>();
-    let kg = CARRY_KG;
-    for (const [w, wk] of weeks.entries()) {
-      const label = `week ${w + 1}`;
+    for (const [w, wk] of weeks.entries())
       for (const e of wk.plans.flatMap((p) => p.exercises)) {
         const ex = exerciseById(e.exerciseId);
         if (ex?.measure !== "seconds") continue;
-        for (const s of e.sets) expect(s.targetReps, `${label} ${e.itemKey}`).toEqual(ex.repRange);
+        for (const s of e.sets)
+          expect(s.targetReps, `week ${w + 1} ${e.itemKey}`).toEqual(ex.repRange);
         if (ex.loadType === "bodyweight") holds.add(ex.id);
       }
+    let kg = CARRY_KG;
+    for (const [w, wk] of weeks.entries()) {
       if (w === 0) continue;
       const carry = wk.plans.flatMap((p) => p.exercises).find((e) => e.itemKey === "legs:5");
-      expect(carry?.exerciseId, label).toBe("suitcase-carry");
+      expect(carry?.exerciseId, `week ${w + 1}`).toBe("suitcase-carry");
       if (!wk.deload) kg += 2;
-      expect(new Set(carry?.sets.map((s) => s.loadKg)), label).toEqual(new Set([kg]));
+      expect(new Set(carry?.sets.map((s) => s.loadKg)), `week ${w + 1}`).toEqual(new Set([kg]));
     }
     expect(holds.size, "holds planned").toBeGreaterThan(0);
   }, 120_000);
