@@ -411,7 +411,13 @@ function checkInvariants(input: BuildSessionInput, plain: PlannedSession[], musc
     if (muscles.includes(m) && (credit[m] ?? 0) > 0)
       expect(after[m] ?? 0, `${label} ${m}`).toBeLessThanOrEqual(cap);
   }
-  for (const row of r.rows) expect(row.planned, label).toBe(after[row.muscle] ?? 0);
+  // `planned` is the week as scheduled, its core fill on (neutralInput drops the fill only for the
+  // focus's minutes, spec §4.4): the abs the fill schedules count, and stay within the cap.
+  const scheduled = volume(projectWeek({ ...input, noFill: false, focus: r.focus }, keys));
+  for (const row of r.rows) {
+    expect(row.planned, label).toBe(scheduled[row.muscle] ?? 0);
+    if ((credit[row.muscle] ?? 0) > 0) expect(row.planned, label).toBeLessThanOrEqual(cap);
+  }
 }
 
 const SETS_1_2: Muscle[][] = FOCUSABLE.flatMap((a, i) => [

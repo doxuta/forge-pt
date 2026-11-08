@@ -6,6 +6,7 @@ import {
   type BuildSessionInput,
   buildSession,
   daysBetween,
+  FOCUS,
   fractionalSetsFromPlans,
   isFlexion,
   isRealJump,
@@ -278,6 +279,36 @@ describe("the plyo and core rotation (spec §4.3)", () => {
         if (ex && isFlexion(ex)) expect(TEMPLATES.ulppl5.slots[i]?.lowerBody, e.itemKey).toBe(true);
       }
   });
+
+  it("counts the core fill in an abs focus: Phân tích's row is the week, within the cap", async () => {
+    for (const minutes of [60, 75]) {
+      const { db, u, clock } = await ownerApp(minutes);
+      expect((await u.put("/api/body/focus", { muscles: ["abs"] })).status).toBe(200);
+      const { input, focus, basePlanned } = await loadEngineInputs(db, u.userId, clock.now);
+      const row = focus.muscles.find((m) => m.muscle === "abs");
+      const scheduled = abs(projectWeek(input, KEYS));
+      // Without the focus the week schedules 12 (60 min) or 15 (75 min) abs sets with the fill.
+      expect(row?.base, `${minutes} min`).toBe(minutes === 60 ? 12 : 15);
+      expect(basePlanned.abs, `${minutes} min`).toBe(row?.base);
+      expect(row?.planned, `${minutes} min`).toBe(scheduled);
+      expect(scheduled, `${minutes} min`).toBeGreaterThan(row?.base ?? 0);
+      expect(scheduled, `${minutes} min`).toBeLessThanOrEqual(row?.target ?? 0);
+      // The escalation ladder's extra sets stop at the cap with the fill counted.
+      const neutral = neutralInput(input, minutes);
+      const r = allocateFocus({
+        input: neutral,
+        focus: ["abs"],
+        dose: new Map([["abs", 4]]),
+        extra: new Map([["abs", 6]]),
+      });
+      const week = projectWeek(
+        { ...input, focus: { muscles: ["abs"], placements: r.placements, rows: r.rows } },
+        KEYS,
+      );
+      expect(abs(week), `${minutes} min extra`).toBeLessThanOrEqual(FOCUS.cap.intermediate);
+      expect(r.rows[0]?.planned, `${minutes} min extra`).toBe(abs(week));
+    }
+  }, 120_000);
 
   it("gives the owner 10 to 12 abs sets in 4 sessions, 4 lifts, and holds them 4 weeks", async () => {
     const input = await owner();

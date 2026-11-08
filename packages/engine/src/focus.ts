@@ -534,7 +534,11 @@ export function allocateFocus(x: {
   const week = projectWeek(input, keys);
   // Exercises the time box dropped are still taken in buildSession, so they are never picked here.
   const whole = projectWeek({ ...input, minutesAvailable: Number.POSITIVE_INFINITY }, keys);
-  const base = fractionalSetsFromPlans(week, lookup);
+  // The week's sets do count the fill (abs): the base, the weekly cap and `planned`, which is the
+  // week built with the placements, as the fill there steps down for them.
+  const setsWithFill = (focus?: BuildSessionInput["focus"]) =>
+    fractionalSetsFromPlans(projectWeek({ ...rest, noFill: false, focus }, keys), lookup);
+  const base = setsWithFill();
   const volume = { ...base };
   const sessions = week.map((plan, i) => ({
     slot: slots[i] as (typeof slots)[number],
@@ -616,11 +620,11 @@ export function allocateFocus(x: {
     const first = placed.find((q) => q.muscle === p.muscle);
     return first === p ? [{ ...p, sets: Math.min(p.sets, FOCUS.rampBonus) }] : [];
   });
-  const planned = { ...base };
-  for (const p of kept)
-    for (const [mm, n] of credits(p.ex, p.sets)) planned[mm] = (planned[mm] ?? 0) + n;
+  const placements = kept.map(({ slotKey, muscle, sets }) => ({ slotKey, muscle, sets }));
+  const planned =
+    placements.length > 0 ? setsWithFill({ muscles: x.focus, placements, rows: [] }) : base;
   return {
-    placements: kept.map(({ slotKey, muscle, sets }) => ({ slotKey, muscle, sets })),
+    placements,
     rows: x.focus.map((muscle) => ({
       muscle,
       base: base[muscle] ?? 0,

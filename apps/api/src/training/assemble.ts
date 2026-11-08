@@ -903,9 +903,11 @@ export async function loadEngineInputs(
   // spare minutes of the week at the profile's minutes. Every session built from `input` (next,
   // the week, Tiến độ's lifts) carries it; a session asked shorter than the profile adds none.
   const neutral = neutralInput(input, profile.minutesPerSession);
+  // The week's sets with its core fill, as allocateFocus's base: the focus places before the fill,
+  // but the abs the fill schedules are the week's.
   const basePlanned = fractionalSetsFromPlans(
     projectWeek(
-      neutral,
+      { ...neutral, noFill: false },
       slots.map((s) => s.key),
     ),
     exerciseById,
