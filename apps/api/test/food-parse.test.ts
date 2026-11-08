@@ -177,12 +177,12 @@ describe("parseFood", () => {
     // Every field the prompt asks for: the parser drops a line missing any (spec §5.3). Head word
     // bánh: no store dish to compare against, so nothing here is flagged by accident.
     const BANH_CAN = {
-      name: "bánh căn",
+      name: "bánh mơ",
       portion: "1 đĩa ~250 g",
       quantity: 1,
       nhom: "kho",
       parts: [
-        { n: "bánh căn", g: 200 },
+        { n: "bánh mơ", g: 200 },
         { n: "trứng cút", g: 30 },
         { n: "mỡ hành", g: 20 },
       ],
@@ -202,7 +202,7 @@ describe("parseFood", () => {
     it("returns the store's picks and the AI's estimate for the rest", async () => {
       const { chat, parse } = await setup();
       chat.mockResolvedValue(both([BANH_CAN], [{ foodId: "pho-bo", size: "M", quantity: 1 }]));
-      expect(await parse("1 tô phở bò với đĩa bánh căn")).toEqual({
+      expect(await parse("1 tô phở bò với đĩa bánh mơ")).toEqual({
         source: "ai",
         items: [{ foodId: "pho-bo", size: "M", quantity: 1 }],
         estimates: [BANH_CAN],
@@ -213,7 +213,7 @@ describe("parseFood", () => {
     it("answers with estimates alone when nothing is in the store", async () => {
       const { chat, parse } = await setup();
       chat.mockResolvedValue(both([BANH_CAN]));
-      expect(await parse("bánh căn")).toEqual({ source: "ai", items: [], estimates: [BANH_CAN] });
+      expect(await parse("bánh mơ")).toEqual({ source: "ai", items: [], estimates: [BANH_CAN] });
     });
 
     it("drops estimates whose numbers cannot be right or are missing, and never fixes the picks for them", async () => {
@@ -274,7 +274,7 @@ describe("parseFood", () => {
       const { chat, parse } = await setup();
       // 3 × 380 kcal and 3 × 54 g carbs fit a custom line.
       chat.mockResolvedValue(both([{ ...BANH_CAN, quantity: 3.2 }]));
-      expect((await parse("3 đĩa bánh căn")).estimates).toEqual([{ ...BANH_CAN, quantity: 3 }]);
+      expect((await parse("3 đĩa bánh mơ")).estimates).toEqual([{ ...BANH_CAN, quantity: 3 }]);
     });
 
     it("flags, still shown, an estimate 15-25 % off or far from store dishes like it", async () => {
@@ -298,16 +298,16 @@ describe("parseFood", () => {
       chat.mockResolvedValue(
         both([
           { ...BANH_CAN, name: "bánh ram", kcal: 450 }, // 380 is 16 % under: flagged
-          { ...BANH_CAN, name: "bánh ướt", kcal: 520 }, // 27 % under: dropped
+          { ...BANH_CAN, name: "bánh lọt", kcal: 520 }, // 27 % under: dropped
           // 3 kcal a gram and 1 500 a bowl against Phở bò's 0,97 and 485: flagged.
-          pho("phở sốt vang", 1500, 60, 70, 156),
+          pho("phở sốt me", 1500, 60, 70, 156),
           // Like the store's phở: kept as is.
           pho("phở chua", 500, 25, 15, 66),
-          // Fried rice crust is 4 kcal a gram against cooked rice's 1,3-1,7: flagged though right,
-          // the false alarm the spec accepts (shown, not ticked).
+          // Fried rice crust is 4 kcal a gram: since spec §5.8 the store has cơm cháy dishes to
+          // compare it with, so the old false alarm against cooked rice's 1,3-1,7 is gone.
           {
             ...BANH_CAN,
-            name: "cơm cháy chà bông",
+            name: "cơm cháy mắm hành",
             portion: "1 đĩa ~150 g",
             parts: [{ n: "cơm cháy", g: 150 }],
             grams: 150,
@@ -318,14 +318,14 @@ describe("parseFood", () => {
           },
         ]),
       );
-      const flags = (await parse("bánh ram, phở sốt vang, phở chua, cơm cháy")).estimates?.map(
+      const flags = (await parse("bánh ram, phở sốt me, phở chua, cơm cháy")).estimates?.map(
         (e) => [e.name, e.flagged ?? false],
       );
       expect(flags).toEqual([
         ["bánh ram", true],
-        ["phở sốt vang", true],
+        ["phở sốt me", true],
         ["phở chua", false],
-        ["cơm cháy chà bông", true],
+        ["cơm cháy mắm hành", false],
       ]);
     });
 
@@ -334,11 +334,11 @@ describe("parseFood", () => {
       chat.mockResolvedValue(
         both([
           {
-            name: "phở thập cẩm",
+            name: "phở sụn",
             portion: "1 tô ~1500 g",
             quantity: 1,
             nhom: "nuoc",
-            parts: [{ n: "phở thập cẩm", g: 1500 }],
+            parts: [{ n: "phở sụn", g: 1500 }],
             grams: 1500,
             kcal: 1500, // 1 a gram like Phở bò's 0,97, but 3 of its 485 kcal bowls
             proteinG: 60,
@@ -348,7 +348,7 @@ describe("parseFood", () => {
           },
         ]),
       );
-      expect((await parse("phở thập cẩm")).estimates?.[0]?.flagged).toBe(true);
+      expect((await parse("phở sụn")).estimates?.[0]?.flagged).toBe(true);
     });
 
     it("compares kcal with every anchor when none has the portion's unit, as on an English phone", async () => {
@@ -371,9 +371,9 @@ describe("parseFood", () => {
         ["1 phần ~1500 g", "vi"],
       ] as const) {
         chat.mockResolvedValueOnce(
-          JSON.stringify({ items: [], unknown: [big("phở thập cẩm", portion)] }),
+          JSON.stringify({ items: [], unknown: [big("phở sụn", portion)] }),
         );
-        const got = await ask("phở thập cẩm", { mode: "dish", lang });
+        const got = await ask("phở sụn", { mode: "dish", lang });
         expect(got.estimates?.[0]?.flagged, portion).toBe(true);
       }
     });
@@ -399,13 +399,17 @@ describe("parseFood", () => {
         alcoholG: 0,
       });
       chat.mockResolvedValue(
-        both([rich("pho dac biet"), rich("mỳ quảng đặc biệt"), rich("my quang dac biet")]),
+        both([
+          rich("pho sun dac biet"),
+          rich("mỳ quảng sụn đặc biệt"),
+          rich("my quang sun dac biet"),
+        ]),
       );
-      const flags = (await parse("pho dac biet")).estimates?.map((e) => [e.name, e.flagged]);
+      const flags = (await parse("pho sun dac biet")).estimates?.map((e) => [e.name, e.flagged]);
       expect(flags).toEqual([
-        ["pho dac biet", true],
-        ["mỳ quảng đặc biệt", true],
-        ["my quang dac biet", true],
+        ["pho sun dac biet", true],
+        ["mỳ quảng sụn đặc biệt", true],
+        ["my quang sun dac biet", true],
       ]);
     });
 
@@ -421,14 +425,14 @@ describe("parseFood", () => {
       // 380 kcal: 4,5 a gram against bánh mì's or bánh bèo's 1-2, 3,8 against fresh milk's 0,7.
       chat.mockResolvedValue(
         both([
-          dense("bánh đậu xanh", "1 hộp ~85 g", 85),
-          dense("sữa đặc", "1 hộp ~100 g", 100),
+          dense("bánh đậu ván", "1 hộp ~85 g", 85),
+          dense("sữa đặc dừa", "1 hộp ~100 g", 100),
           // Typed without marks: still bánh and sữa.
-          dense("banh dau xanh nuong", "1 hộp ~85 g", 85),
-          dense("sua dac", "1 hộp ~100 g", 100),
+          dense("banh dau van nuong", "1 hộp ~85 g", 85),
+          dense("sua dac dua", "1 hộp ~100 g", 100),
         ]),
       );
-      const flags = (await parse("bánh đậu xanh, sữa đặc")).estimates?.map((e) => e.flagged);
+      const flags = (await parse("bánh đậu ván, sữa đặc dừa")).estimates?.map((e) => e.flagged);
       expect(flags).toEqual([undefined, undefined, undefined, undefined]);
     });
 
@@ -437,7 +441,7 @@ describe("parseFood", () => {
       chat.mockResolvedValue(
         both([
           { ...BANH_CAN, kcal: 380.4, proteinG: 14.04 },
-          { ...BANH_CAN, name: "Bánh Căn" },
+          { ...BANH_CAN, name: "Bánh Mơ" },
         ]),
       );
       expect((await parse()).estimates).toEqual([BANH_CAN]);
@@ -459,7 +463,8 @@ describe("parseFood", () => {
         both([
           { ...cooked, name: "Phở gà", quantity: 2 }, // the store's name: a pick of 2
           { ...cooked, name: "cá kho" }, // an alias of Cá kho tộ, marks and all
-          // Only the marks differ from "cá kho": eggplant, not fish. Stays an estimate.
+          // Only the marks differ from "cá kho": eggplant, not fish. Stays an estimate, unflagged:
+          // the one "cà" dish its shortlist holds is Cà phê đen không đường, a drink, no anchor.
           { ...cooked, name: "cà kho" },
           { ...cooked, name: "ca kho" }, // no marks: matched by letters, picked already
         ]),
@@ -491,7 +496,7 @@ describe("parseFood", () => {
       const { chat, parse } = await setup();
       chat.mockResolvedValue(both([BANH_CAN]));
       await parse();
-      await parse("bánh căn");
+      await parse("bánh mơ");
       const [[system, user], [system2, user2]] = chat.mock.calls.map((c) => c[1] as ChatMessage[]);
       // One system prompt whatever is typed: the router caches it.
       expect(system2).toEqual(system);
@@ -543,7 +548,7 @@ describe("parseFood", () => {
 
   describe("the Tìm bằng AI row (mode dish)", () => {
     const ESTIMATE = {
-      name: "bánh căn",
+      name: "bánh mơ",
       portion: "1 plate ~250 g",
       quantity: 1,
       nhom: "kho",
@@ -559,12 +564,12 @@ describe("parseFood", () => {
     it("gets its own longer budget and tokens; reading a meal keeps 12 s", async () => {
       const { chat, ask } = await setup();
       chat.mockResolvedValue(JSON.stringify({ items: [], unknown: [ESTIMATE] }));
-      expect(await ask("bánh căn", { mode: "dish", lang: "en" })).toEqual({
+      expect(await ask("bánh mơ", { mode: "dish", lang: "en" })).toEqual({
         source: "ai",
         items: [],
         estimates: [ESTIMATE],
       });
-      await ask("bánh căn", {});
+      await ask("bánh mơ", {});
       const [dish, read] = chat.mock.calls.map((c) => c[2]!);
       expect(dish.timeoutMs).toBeGreaterThan(12_000);
       expect(dish.timeoutMs).toBeLessThanOrEqual(20_000);
@@ -601,15 +606,15 @@ describe("parseFood", () => {
       chat.mockResolvedValueOnce(
         JSON.stringify({ items: [], unknown: [{ ...ESTIMATE, kcal: 5000 }] }),
       );
-      expect(await ask("bánh căn", { mode: "dish" })).toEqual({ source: "ai", items: [] });
+      expect(await ask("bánh mơ", { mode: "dish" })).toEqual({ source: "ai", items: [] });
       expect(chat).toHaveBeenCalledTimes(2);
     });
 
     it("asks for kinds of an ambiguous dish in the row only, never when reading a meal", async () => {
       const { chat, ask } = await setup();
       chat.mockResolvedValue(JSON.stringify({ items: [], unknown: [ESTIMATE] }));
-      await ask("bánh căn", { mode: "dish" });
-      await ask("bánh căn", { mode: "read" });
+      await ask("bánh mơ", { mode: "dish" });
+      await ask("bánh mơ", { mode: "read" });
       const [dish, read] = chat.mock.calls.map((c) => c[1] as ChatMessage[]);
       // Đọc món and Hỏi Forge tick every line: three kinds of one plate would log three plates.
       expect(read![0]!.content).not.toMatch(/3 kiểu/);
