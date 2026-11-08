@@ -11,17 +11,19 @@ import {
   SESSION_TIME,
   STALL,
 } from "./constants.ts";
-import type {
-  BlockRole,
-  Exercise,
-  Goal,
-  Joint,
-  Level,
-  Muscle,
-  PlannedExercise,
-  PlannedSession,
-  Reason,
-  TemplateKey,
+import {
+  type BlockRole,
+  type Exercise,
+  type Goal,
+  type Joint,
+  type Level,
+  MAJOR_MUSCLES,
+  MINOR_MUSCLES,
+  type Muscle,
+  type PlannedExercise,
+  type PlannedSession,
+  type Reason,
+  type TemplateKey,
 } from "./domain.ts";
 import {
   applyDeload,
@@ -34,7 +36,7 @@ import { type LastPerformance, nextPrescription } from "./progression.ts";
 import { isLowerPlyo, rankSubstitutes, type SubstitutionContext } from "./substitution.ts";
 import { type SessionSlot, type SlotItem, TEMPLATES } from "./templates.ts";
 import { cutLoad } from "./units.ts";
-import { fractionalSetsFromPlans } from "./volume.ts";
+import { fractionalSetsFromPlans, volumeBand } from "./volume.ts";
 
 export interface BuildSessionInput {
   templateKey: TemplateKey;
@@ -107,7 +109,19 @@ const TIME_BOX = {
   secondaryMinSets: 1,
   accessoryMinSets: 1,
   mainSets: 3,
+  /** Minutes that never box a session: the week the time box reads its shares from. */
+  unboxedMinutes: 10_000,
 };
+
+/**
+ * How badly a muscle's weekly sets (fractional) fall short of its floor, for the time box (audit
+ * W2). Each set under the floor costs more the further under it is (squared, so a cut spreads the
+ * shortfall over muscles instead of starving one); above it a set still counts, less for each one
+ * (diminishing returns, Pelland 2026).
+ */
+function sparePenalty(sets: number, floor: number): number {
+  return Math.max(0, floor - sets) ** 2 + floor / Math.max(sets, 0.5);
+}
 
 interface Draft {
   itemKey: string;
@@ -154,6 +168,10 @@ export function estimateMinutes(
     role?: PlannedExercise["role"];
   }>,
 ): number {
+  return Math.ceil(rawMinutes(exercises) - 1e-9); // whole minutes, never under the raw estimate; 1e-9 absorbs float noise
+}
+
+function rawMinutes(exercises: Parameters<typeof estimateMinutes>[0]): number {
   let min = SESSION_TIME.warmupMin;
   let inPlyo = false;
   for (const e of exercises) {
@@ -164,7 +182,7 @@ export function estimateMinutes(
     const work = plyo ? SESSION_TIME.plyoWorkSec : SESSION_TIME.workSec;
     min += (e.sets.length * (work + e.restSec)) / 60;
   }
-  return Math.ceil(min - 1e-9); // whole minutes, never under the raw estimate; 1e-9 absorbs float noise
+  return min;
 }
 
 /**
@@ -619,36 +637,135 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     },
   ];
   const noPlyo: Cut = (xs) => xs.filter((e) => e.role !== "plyo");
-  const cuts: Cut[] = [
-    ...plyoLadder,
-    ...dropFirst.map((k) => (xs: PlannedExercise[]) => xs.filter((e) => e.itemKey !== k)),
-    ...accessories.map((k) => onItem(k, trimTo(TIME_BOX.accessorySets))),
-    ...secondaries.map((k) => onItem(k, trimTo(TIME_BOX.secondarySets))),
-    // The plyo block counts 0 toward volume; accessories are the only direct abs, calf and delt
-    // work, so plyo goes before any accessory drops under 2 sets (audit COMPUTED-2).
-    noPlyo,
-    ...accessories.map((k) => onItem(k, trimTo(TIME_BOX.accessoryMinSets))),
-    ...accessories
-      .filter((k) => !coreKeys.has(k))
-      .map((k) => (xs: PlannedExercise[]) => xs.filter((e) => e.itemKey !== k)),
-    ...keysOf("main").map((k) => onItem(k, trimTo(TIME_BOX.mainSets))),
-    // Below 45 min (the "Buổi ngắn 25 phút" button): one set per secondary, then drop secondaries
-    // from the end, keeping the first. The main lift always stays.
-    ...secondaries.map((k) => onItem(k, trimTo(TIME_BOX.secondaryMinSets))),
-    ...secondaries
-      .slice(0, -1)
-      .map((k) => (xs: PlannedExercise[]) => xs.filter((e) => e.itemKey !== k)),
-  ];
   const before = exercises;
+  const over = (xs: PlannedExercise[]) => estimateMinutes(xs) > input.minutesAvailable;
+  const drop =
+    (k: string): Cut =>
+    (xs) =>
+      xs.filter((e) => e.itemKey !== k);
+  const oneLess = (k: string, min: number): Cut | null => {
+    const n = exercises.find((e) => e.itemKey === k)?.sets.length ?? 0;
+    return n > min ? onItem(k, trimTo(n - 1)) : null;
+  };
+  const lookup = (id: string) => byId.get(id);
+  // What a set of this slot is worth to the week (audit W2): the template week with no time limit
+  // (same lifts, no focus, fill or eases), and this slot's share of each muscle in it. Built once,
+  // only for a session the box cuts; the free builds never box, so this never recurses further.
+  let shares:
+    | { week: Partial<Record<Muscle, number>>; slot: Partial<Record<Muscle, number>> }
+    | undefined;
+  const weekShares = () => {
+    if (shares) return shares;
+    const free = TEMPLATES[input.templateKey].slots.map((s) =>
+      buildSession({
+        ...input,
+        slotKey: s.key,
+        level: setLevel,
+        minutesAvailable: TIME_BOX.unboxedMinutes,
+        noFill: true,
+        focus: undefined,
+        shortSession: false,
+        deloadReason: null,
+        breakDays: null,
+        afterIllness: false,
+        easy: false,
+      }),
+    );
+    shares = {
+      week: fractionalSetsFromPlans(free, lookup),
+      slot: fractionalSetsFromPlans(
+        free.filter((p) => p.slotKey === slotKey),
+        lookup,
+      ),
+    };
+    return shares;
+  };
+  const floorOf = (m: Muscle): number | null =>
+    (MAJOR_MUSCLES as readonly Muscle[]).includes(m)
+      ? volumeBand(level, "major").min
+      : (MINOR_MUSCLES as readonly Muscle[]).includes(m)
+        ? volumeBand(level, "minor").min
+        : null; // front delts, forearms, adductors, lower back: no weekly band, nothing to protect
+  // The week's loss from a cut: each muscle's weekly sets before and after it (the other sessions
+  // keep their share of the free week), scored by `sparePenalty`. So a set comes from where the week
+  // has the most to spare, not by role: lats over their floor go first, and an overhead press (side
+  // delts half a set) before a lateral raise drops a set.
+  const loss = (xs: PlannedExercise[], ys: PlannedExercise[]): number => {
+    const { week, slot } = weekShares();
+    const was = fractionalSetsFromPlans([shellSession(xs)], lookup);
+    const now = fractionalSetsFromPlans([shellSession(ys)], lookup);
+    let sum = 0;
+    for (const [m, n] of Object.entries(was) as Array<[Muscle, number]>) {
+      const floor = floorOf(m);
+      if (floor === null || (now[m] ?? 0) >= n) continue;
+      const others = (week[m] ?? 0) - (slot[m] ?? 0);
+      sum += sparePenalty(others + (now[m] ?? 0), floor) - sparePenalty(others + n, floor);
+    }
+    return sum;
+  };
+  // One stage: while over the minutes, the cut that loses the week least per minute it saves; but a
+  // cut that alone is enough and loses no more than that one ends it (so the last minutes do not
+  // take a whole lift when one more set would do, nor a set when a lift that fits costs less).
+  const cheapest = (stage: () => Array<Cut | null>) => {
+    while (over(exercises)) {
+      type Pick = { ys: PlannedExercise[]; lost: number; perMinute: number };
+      let step: Pick | null = null;
+      let last: Pick | null = null;
+      for (const cut of stage()) {
+        if (!cut) continue;
+        const ys = cut(exercises);
+        const saved = rawMinutes(exercises) - rawMinutes(ys);
+        if (saved <= 0) continue;
+        const lost = loss(exercises, ys);
+        const p = { ys, lost, perMinute: lost / saved };
+        if (!step || p.perMinute < step.perMinute - 1e-12) step = p;
+        if (!over(ys) && (!last || p.lost < last.lost - 1e-12)) last = p;
+      }
+      if (!step) return;
+      const best = last && last.lost <= step.lost + 1e-12 ? last : step;
+      exercises = best.ys;
+    }
+  };
+  const setsOf = (k: string) => exercises.find((e) => e.itemKey === k)?.sets.length ?? 0;
+  const otherSecondaries = secondaries.slice(0, -1); // the slot's first secondary always stays
   // ponytail: if every cut still overruns, the session is returned as short as the rules allow.
-  for (const cut of cuts) {
-    if (estimateMinutes(exercises) <= input.minutesAvailable) break;
+  for (const cut of [...plyoLadder, ...dropFirst.map(drop)]) {
+    if (!over(exercises)) break;
+    exercises = cut(exercises);
+  }
+  // Accessories down to 1 set, then out (core work never); secondaries down to 2, or out whole
+  // (the first stays), wherever the week loses least. The plyo block counts 0 toward volume, and
+  // accessories are the only direct abs, calf and delt work, so while it is in, no accessory goes
+  // under 2 sets: plyo goes first (audit COMPUTED-2).
+  const trims = () => {
+    const accMin = exercises.some((e) => e.role === "plyo")
+      ? TIME_BOX.accessorySets
+      : TIME_BOX.accessoryMinSets;
+    return [
+      ...accessories.map((k) => oneLess(k, accMin)),
+      ...accessories
+        .filter((k) => accMin === TIME_BOX.accessoryMinSets && !coreKeys.has(k) && setsOf(k) === 1)
+        .map(drop),
+      ...secondaries.map((k) => oneLess(k, TIME_BOX.secondarySets)),
+      ...otherSecondaries.filter((k) => setsOf(k) > 0).map(drop),
+    ];
+  };
+  cheapest(trims);
+  if (over(exercises)) exercises = noPlyo(exercises);
+  cheapest(trims);
+  // Main lifts to 3 sets; below 45 min (the "Buổi ngắn 25 phút" button): one set per secondary,
+  // then drop secondaries from the end, keeping the first. The main lift always stays.
+  for (const cut of [
+    ...keysOf("main").map((k) => onItem(k, trimTo(TIME_BOX.mainSets))),
+    ...secondaries.map((k) => onItem(k, trimTo(TIME_BOX.secondaryMinSets))),
+    ...otherSecondaries.map(drop),
+  ]) {
+    if (!over(exercises)) break;
     exercises = cut(exercises);
   }
   const countSets = (xs: PlannedExercise[]) => xs.reduce((n, e) => n + e.sets.length, 0);
   if (countSets(exercises) !== countSets(before)) {
     pushUnique(reasons, { ruleId: "time.boxed" });
-    const lookup = (id: string) => byId.get(id);
     const was = fractionalSetsFromPlans([shellSession(before)], lookup);
     const now = fractionalSetsFromPlans([shellSession(exercises)], lookup);
     for (const [muscle, n] of Object.entries(was))
