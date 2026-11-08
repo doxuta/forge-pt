@@ -427,6 +427,17 @@ it("has param-free cards for the Part 4 habit rules", () => {
   expect(explain({ ruleId: "habit.if_then" }).bodyVi).not.toMatch(/gấp đôi/);
 });
 
+it("names every gate that skips the jumps, the 48 h gap and pregnancy included (spec §4.4)", () => {
+  const card = explain({ ruleId: "plyo.skipped" });
+  for (const words of ["48 giờ", "mang thai", "cho con bú"]) expect(card.bodyVi).toContain(words);
+  for (const words of ["48 hours", "pregnant", "breastfeeding"])
+    expect(card.bodyEn).toContain(words);
+  // No promise for tendons, ligaments or bones (plyometrics.verify.json).
+  expect(`${card.bodyVi} ${card.bodyEn}`).not.toMatch(
+    /gân|dây chằng|xương|tendon|ligament|ACL|bone/i,
+  );
+});
+
 it("drops the Part 3 readiness rule and splits the skipped-muscle card", () => {
   expect(ALL_RULE_IDS).not.toContain("readiness.adjusted");
   expect(ALL_RULE_IDS).toHaveLength(60); // + illness.return, readiness.easy, progression.restore, the six body-analysis, four focus, pain.skip_joint and pain.return cards

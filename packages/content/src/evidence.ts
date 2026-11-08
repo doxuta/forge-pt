@@ -728,17 +728,19 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Buổi thân dưới hôm nay không có bài bật nhảy. " +
       "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở mức vừa theo câu hỏi sức khỏe, khi chỗ liên quan đang đau, hoặc khi phòng tập không có dụng cụ cho bài bật nhảy. " +
+      "Forge cũng bỏ bật nhảy khi mới có buổi bật nhảy trong 48 giờ qua, hoặc khi bạn đang mang thai hay cho con bú. " +
       "Khi tập cùng lúc với thể thao sức bền như chạy hay đá bóng, sức bật là phần dễ bị ảnh hưởng nhất.",
     titleEn: "No jumps today",
     bodyEn:
       "Today's lower-body workout has no jumps. " +
       "Forge drops jumps when you've already had 2 jump workouts this week, when it's been under 24 hours since a hard sports session, when your health answers put you on moderate training, when the muscle involved hurts, or when your gym has no gear for the jump. " +
+      "Forge also skips jumps if you had a jump workout in the last 48 hours, or while you're pregnant or breastfeeding. " +
       "When you also do endurance sport like running or football, explosiveness is what suffers most.",
     sources: [
       SCHUMANN,
       forge(
-        "tối đa 2 buổi bật nhảy mỗi tuần, nghỉ 24 giờ sau thể thao",
-        "at most 2 jump workouts a week, 24 hours of rest after sport",
+        "tối đa 2 buổi bật nhảy mỗi tuần, nghỉ 24 giờ sau thể thao, 48 giờ giữa hai buổi bật nhảy",
+        "at most 2 jump workouts a week, 24 hours of rest after sport, 48 hours between jump workouts",
       ),
     ],
   },
