@@ -126,6 +126,7 @@ export default {
   thiếu: "low",
   đủ: "on target",
   dư: "over",
+  "trong mức": "within limit",
   "{day}: chưa ghi": "{day}: not logged",
   "{day}: {kcal} kcal, {protein} / {proteinTarget} g đạm":
     "{day}: {kcal} kcal, {protein} / {proteinTarget} g protein",

@@ -964,6 +964,71 @@ it("reads no kcal target on Tiến độ while pregnant or breastfeeding (NASEM 
   expect(food.textContent).not.toMatch(/2\.580/);
 });
 
+it("reads no kcal target on Tiến độ while pregnant, opened before Hôm nay saved a copy", async () => {
+  // Mid-month, so every day below is in the month on screen.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-20T05:00:00Z") });
+  try {
+    const t = { targetKcal: 2580, targetProteinG: 88 };
+    const foodDays = [
+      { day: "2026-11-20", kcal: 2900, proteinG: 90, approx: false, ...t },
+      { day: "2026-11-19", kcal: 2900, proteinG: 90, approx: false, ...t },
+    ];
+    // No saved copy of today's targets: either signal of the progress response says it alone.
+    for (const view of [
+      { ...EMPTY, projectionHeld: "screening" as const, foodDays },
+      {
+        ...EMPTY,
+        foodDays,
+        weekCheck: { ...EMPTY.weekCheck, checkinStatus: "paused_screening" as const },
+      },
+    ]) {
+      localStorage.removeItem("forge.saved.u1.targets");
+      openProgress(view);
+      const food = await screen.findByRole("region", { name: "Ăn uống từng ngày" });
+      const labels = within(food)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label") ?? "")
+        .filter((l) => l.includes("kcal"));
+      expect(labels).toEqual([
+        "T5 19/11: 2.900 kcal, 90 / 88 g đạm đủ",
+        "Hôm nay: 2.900 kcal, 90 / 88 g đạm",
+      ]);
+      expect(food.textContent).not.toMatch(/2\.580/);
+      cleanup();
+    }
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("marks a day under a protein ceiling only when it goes over, never short", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-20T05:00:00Z") });
+  try {
+    const t = { targetKcal: 2000, targetProteinG: 56 };
+    openProgress({
+      ...EMPTY,
+      foodDays: [
+        { day: "2026-11-20", kcal: 2000, proteinG: 40, approx: false, ...t },
+        { day: "2026-11-19", kcal: 2000, proteinG: 70, approx: false, ...t },
+        { day: "2026-11-18", kcal: 2000, proteinG: 40, approx: false, ...t },
+      ],
+      weekCheck: {
+        ...EMPTY.weekCheck,
+        protein: { mark: "unknown", avg: null, target: null, ceiling: true },
+      },
+    });
+    const food = await screen.findByRole("region", { name: "Ăn uống từng ngày" });
+    const day = (name: string) => within(food).getByRole("button", { name });
+    fireEvent.click(day("T4 18/11: 2.000 / 2.000 kcal đủ, 40 / 56 g đạm trong mức"));
+    expect(food.textContent).toMatch(/trong mức/);
+    expect(food.textContent).not.toMatch(/thiếu/);
+    fireEvent.click(day("T5 19/11: 2.000 / 2.000 kcal đủ, 70 / 56 g đạm dư"));
+    expect(food.textContent).toMatch(/dư/);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("asks for food logs when no day has any", async () => {
   const today = localDate(new Date());
   openProgress({

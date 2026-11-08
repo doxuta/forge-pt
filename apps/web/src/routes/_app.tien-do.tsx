@@ -37,7 +37,7 @@ import { ModalSheet, SheetTitle } from "../components/ModalSheet.tsx";
 import { savedLine } from "../components/NextSessionCard.tsx";
 import { hoursVi } from "../components/SleepSheet.tsx";
 import { TabPage } from "../components/TabPage.tsx";
-import { NO_KCAL_TARGET_SHORT, noKcalTarget, savedTargets } from "../components/TargetCard.tsx";
+import { NO_KCAL_TARGET_SHORT } from "../components/TargetCard.tsx";
 import { ActionRow, GlassButton, LinkRow, Panel, Section } from "../components/ui.tsx";
 import { WeekSummary } from "../components/WeekSummary.tsx";
 import { averageNote, rateWords } from "../components/WeightCard.tsx";
@@ -202,7 +202,17 @@ function Progress() {
           {/* "Ẩn số" covers every food-log number (spec 10-29 A.6): the calendar hides them too. */}
           <Section id="tien-do-an-uong" title={t("Ăn uống từng ngày")}>
             <div className={CARD}>
-              <FoodCalendar fallback={data.foodDays.filter((d) => d.day !== unfinished)} />
+              <FoodCalendar
+                fallback={data.foodDays.filter((d) => d.day !== unfinished)}
+                limits={{
+                  // ponytail: the progress response's limits now, for every day shown. Upgrade
+                  // path: the status on each FoodDay.
+                  noKcal:
+                    data.weekCheck.checkinStatus === "paused_screening" ||
+                    data.projectionHeld === "screening",
+                  ceiling: data.weekCheck.protein.ceiling === true,
+                }}
+              />
             </div>
             <LinkRow
               className="mt-3"
@@ -952,12 +962,14 @@ const MARK = {
   low: { dot: "bg-zone-low", word: "thiếu" },
   ok: { dot: "bg-zone-ok", word: "đủ" },
   high: { dot: "bg-zone-watch", word: "dư" },
+  within: { dot: "bg-zone-ok", word: "trong mức" },
 } satisfies Record<string, Mark>;
 
 export const kcalMark = (kcal: number, target: number): Mark =>
   ({ less: MARK.low, about: MARK.ok, more: MARK.high })[intakeMark(kcal, target)];
-export const proteinMark = (g: number, target: number): Mark =>
-  g < target * PROTEIN_OK ? MARK.low : MARK.ok;
+/** Under a ceiling (kidney disease) the target is a limit not to pass: only over it is marked. */
+export const proteinMark = (g: number, target: number, ceiling: boolean): Mark =>
+  ceiling ? (g > target ? MARK.high : MARK.within) : g < target * PROTEIN_OK ? MARK.low : MARK.ok;
 
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const dayLabel = (day: string, today: string) =>
@@ -1072,8 +1084,14 @@ function DayRings({ d, hidden, noKcal }: { d: FoodDay; hidden: boolean; noKcal: 
   );
 }
 
+/**
+ * What the food calendar reads its marks against: no kcal target (pregnant or breastfeeding,
+ * NO_KCAL_TARGET), and protein as a ceiling (kidney disease).
+ */
+type Limits = { noKcal: boolean; ceiling: boolean };
+
 /** A day in words for the calendar's button: what was eaten against the targets, and the marks. */
-function dayWords(d: FoodDay, today: string, hidden: boolean, noKcal: boolean): string {
+function dayWords(d: FoodDay, today: string, hidden: boolean, { noKcal, ceiling }: Limits): string {
   const day = dayLabel(d.day, today);
   if (d.kcal === null || d.proteinG === null) return t("{day}: chưa ghi", { day });
   const vars = {
@@ -1089,7 +1107,7 @@ function dayWords(d: FoodDay, today: string, hidden: boolean, noKcal: boolean): 
       ? t("{day}: {kcal} kcal, {protein} / {proteinTarget} g đạm", vars)
       : t("{day}: {kcal} kcal, {protein} / {proteinTarget} g đạm {proteinMark}", {
           ...vars,
-          proteinMark: t(proteinMark(d.proteinG, d.targetProteinG).word),
+          proteinMark: t(proteinMark(d.proteinG, d.targetProteinG, ceiling).word),
         });
   // Today is not over, so it is never judged.
   if (d.day === today)
@@ -1099,7 +1117,7 @@ function dayWords(d: FoodDay, today: string, hidden: boolean, noKcal: boolean): 
     {
       ...vars,
       kcalMark: t(kcalMark(d.kcal, d.targetKcal).word),
-      proteinMark: t(proteinMark(d.proteinG, d.targetProteinG).word),
+      proteinMark: t(proteinMark(d.proteinG, d.targetProteinG, ceiling).word),
     },
   );
 }
@@ -1110,11 +1128,9 @@ function dayWords(d: FoodDay, today: string, hidden: boolean, noKcal: boolean): 
  * day never judged), ‹ › to step through the months. It grows by months, never as a longer list.
  * A month shows the part of Tiến độ's own last 14 days in it until its own days arrive (or offline).
  */
-export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
+export function FoodCalendar({ fallback, limits }: { fallback: FoodDay[]; limits: Limits }) {
   const [hidden] = useHiddenNumbers();
-  // ponytail: today's saved targets say whether a kcal target is set now, for every day shown.
-  // Upgrade path: the status on each FoodDay.
-  const noKcal = noKcalTarget(savedTargets());
+  const { noKcal, ceiling } = limits;
   const today = localDate(new Date());
   const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
@@ -1185,7 +1201,7 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
               key={day}
               type="button"
               aria-pressed={on}
-              aria-label={dayWords(d, today, hidden, noKcal)}
+              aria-label={dayWords(d, today, hidden, limits)}
               className={`press-dim flex min-h-14 flex-col items-center gap-0.5 rounded-xl py-1 ${on ? "bg-fill-3" : ""}`}
               onClick={() => setPicked(day)}
             >
@@ -1242,7 +1258,7 @@ export function FoodCalendar({ fallback }: { fallback: FoodDay[] }) {
                 mark={
                   shownDay.day === today
                     ? null
-                    : proteinMark(shownDay.proteinG, shownDay.targetProteinG)
+                    : proteinMark(shownDay.proteinG, shownDay.targetProteinG, ceiling)
                 }
               />
             </div>
