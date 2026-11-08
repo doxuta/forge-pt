@@ -13,7 +13,7 @@ import {
 import { and, asc, desc, eq, gte, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { parseFood } from "../ai/food-parse.ts";
+import { legacyParse, parseFood } from "../ai/food-parse.ts";
 import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
@@ -26,9 +26,9 @@ import { flagBody } from "./nutrition.ts";
 const TEXT = "Gõ món đã ăn, tối đa 200 ký tự";
 export const parseBody = z.object({
   text: z.string({ error: TEXT }).normalize("NFC").trim().min(1, TEXT).max(200, TEXT),
-  // "dish": the "Tìm bằng AI" row, its own budget and no fallback (spec §5.4). An unknown value
-  // reads as the default, as an older client sends none.
-  mode: z.enum(["read", "dish"]).catch("read"),
+  // "dish": the "Tìm bằng AI" row, its own budget and no fallback (spec §5.4). None, or one it does
+  // not know: a bundle from before F1 reading a meal (see legacyParse).
+  mode: z.enum(["read", "dish"]).optional().catch(undefined),
   lang: z.enum(["vi", "en"]).catch("vi"),
 });
 
@@ -148,6 +148,7 @@ export function foodRoutes(deps: AppDeps) {
       const body = await readBody(c, parseBody);
       if (!body.ok) return body.response;
       const { text, mode, lang } = body.data;
-      return c.json(await parseFood(deps, c.var.user.id, text, { mode, lang }));
+      const parse = await parseFood(deps, c.var.user.id, text, { mode: mode ?? "read", lang });
+      return c.json(mode ? parse : legacyParse(parse));
     });
 }

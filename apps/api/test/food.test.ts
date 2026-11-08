@@ -369,6 +369,57 @@ describe("POST /api/food/parse", () => {
     expect(chat.mock.calls[1]![2]?.timeoutMs).toBeLessThanOrEqual(12_000);
   });
 
+  it("gives a bundle from before F1 the line it logs: the whole amount, no flagged estimate", async () => {
+    const env = await setupApp(NOW);
+    const u = await member(env);
+    const est = {
+      name: "bánh tráng kẹp",
+      portion: "1 cái ~120 g",
+      quantity: 3,
+      nhom: "kho",
+      parts: [
+        { n: "bánh tráng", g: 60 },
+        { n: "trứng", g: 50 },
+        { n: "dầu", g: 10 },
+      ],
+      grams: 120,
+      kcal: 250, // 4·10 + 4·30 + 9·10
+      proteinG: 10,
+      fatG: 10,
+      carbG: 30,
+      alcoholG: 0,
+    };
+    const doubted = { ...est, name: "bánh tráng mắm ruốc", quantity: 1, kcal: 300 }; // 17 % off
+    vi.spyOn(env.deps.ai, "chat").mockResolvedValue(
+      JSON.stringify({ items: [], unknown: [est, doubted] }),
+    );
+    const text = "3 cái bánh tráng kẹp, bánh tráng mắm ruốc";
+    // That bundle sends no mode, logs an estimate's numbers once at quantity 1, ticks every one and
+    // never reads `flagged`.
+    const old = await u.post("/api/food/parse", { text });
+    expect(await old.json()).toEqual({
+      source: "ai",
+      items: [],
+      estimates: [
+        {
+          ...est,
+          portion: "3 × 1 cái ~120 g",
+          quantity: 1,
+          kcal: 750,
+          proteinG: 30,
+          fatG: 30,
+          carbG: 90,
+        },
+      ],
+    });
+    // One that sends a mode gets one portion and its quantity, the doubted one to show unticked.
+    const now = await u.post("/api/food/parse", { text, mode: "read" });
+    expect(((await now.json()) as FoodParse).estimates).toEqual([
+      est,
+      { ...doubted, flagged: true },
+    ]);
+  });
+
   it("falls back to the store search when AI is resting", async () => {
     const env = await setupApp(NOW);
     const u = await member(env);

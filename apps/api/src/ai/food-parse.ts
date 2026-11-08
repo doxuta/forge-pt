@@ -16,6 +16,7 @@ import {
   type FoodParse,
   type FoodPick,
   type FoodSize,
+  formatNumberVi,
   localDate,
   mergePicks,
   nutrientsFor,
@@ -226,6 +227,23 @@ export function estimateLine(e: FoodEstimate): FoodNutrients | null {
   return n.kcal > CUSTOM_MAX.kcal || [n.proteinG, n.fatG, n.carbG].some((g) => g > CUSTOM_MAX.grams)
     ? null
     : n;
+}
+
+/**
+ * The answer for a bundle from before F1, which sends no mode: it logs an estimate's numbers once at
+ * quantity 1, ticked, and never reads `flagged`. So each estimate comes as its whole amount in one
+ * portion, and a doubted one is left off. ponytail: kcal and macros only, what that bundle reads;
+ * drop once no phone runs it (registerType "prompt" keeps it until he taps Cập nhật).
+ */
+export function legacyParse(parse: FoodParse): FoodParse {
+  const { estimates = [], ...rest } = parse;
+  const lines = estimates.flatMap((e) => {
+    const n = estimateLine(e);
+    const q = e.quantity ?? 1;
+    const portion = q === 1 ? e.portion : `${formatNumberVi(q)} × ${e.portion}`;
+    return n && !e.flagged ? [{ ...e, ...n, portion, quantity: 1 }] : [];
+  });
+  return lines.length > 0 ? { ...rest, estimates: lines } : rest;
 }
 
 /**
