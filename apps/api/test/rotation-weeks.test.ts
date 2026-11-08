@@ -253,11 +253,12 @@ function checkWeeks(c: Config, weeks: Week[]) {
 
     // Spec §4.4-§4.5: 10 to 12 abs sets scheduled without a focus at 60 min, and (the owner's case)
     // no lifting set lost to the plyo block or the fill. A deload week takes 40 % of every item.
-    // An advanced lifter's extra lifting sets leave the fills 1 set each at 60 min (8 abs sets): the
-    // lifting comes first in §4.4's minute order, and §4.4 measures the 10 on an intermediate.
-    if (c.template === "ulppl5" && c.level !== "advanced" && !deload && !c.focus) {
+    // An advanced lifter's extra lifting sets leave 8 abs sets at 60 min (lower and legs 2 each, the
+    // push fill 1, pull's 3): the lifting comes first in §4.4's minute order, and §4.4 measures the
+    // 10 on an intermediate. Pinned at 8, so a further drop shows.
+    if (c.template === "ulppl5" && !deload && !c.focus) {
       const abs = fractionalSetsFromPlans(plans, exerciseById).abs ?? 0;
-      expect(abs, `${label} abs`).toBeGreaterThanOrEqual(10);
+      expect(abs, `${label} abs`).toBeGreaterThanOrEqual(c.level === "advanced" ? 8 : 10);
       expect(abs, `${label} abs`).toBeLessThanOrEqual(12);
     }
     if (c.template === "ulppl5" && c.level === "intermediate" && !deload) {
