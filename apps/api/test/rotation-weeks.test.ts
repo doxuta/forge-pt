@@ -211,6 +211,11 @@ describe("twelve weeks of plyo and core (spec §4.5, the 14 E1 lifts)", () => {
       }, 120_000);
 
   it.todo("ul4 with a focus keeps plyo on both lower days at 60 min (§4.5 against §4.4's order)");
+  // The same conflict on the owner's template: ulppl5 intermediate at 60 min with quads, glutes and
+  // hamstrings focused places every leg set on lower and legs, which §4.4 puts before the plyo
+  // block: legs has none and lower keeps one jump (broad-jump, 2 sets), every week. Not pinned: §4.5
+  // asks for two plyo sessions and two jumps with the focus on, so the spec has to pick.
+  it.todo("ulppl5 with a leg focus keeps plyo on lower and legs, two jumps, at 60 min (§4.5)");
 
   it("keeps a hand swap over the rotation for twelve weeks", async () => {
     for (const focus of [false, true]) {
