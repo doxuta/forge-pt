@@ -215,20 +215,23 @@ function adjustAfter(cur: ActiveSession, view: ItemView, index: number, log: Log
   if (
     view.ex &&
     log.loadKg !== null &&
-    log.rir !== null &&
-    planned.targetRir !== null &&
     index + 1 < view.item.sets.length &&
     !logOf(cur, view.item.itemKey, index + 1) &&
     !nextLoads[nextKey]?.manual
   ) {
-    const to = adjustNextSetLoad(
-      log.loadKg,
-      planned.targetRir,
-      log.rir,
-      log.reps,
-      view.ex.incrementKg,
-    );
-    nextLoads[nextKey] = { loadKg: to, from: to === log.loadKg ? null : log.loadKg, manual: false };
+    // A carry has no RIR to adjust by (spec §4.7): its kg goes on to the next set as logged.
+    const to =
+      log.rir !== null && planned.targetRir !== null
+        ? adjustNextSetLoad(log.loadKg, planned.targetRir, log.rir, log.reps, view.ex.incrementKg)
+        : view.seconds
+          ? log.loadKg
+          : null;
+    if (to !== null)
+      nextLoads[nextKey] = {
+        loadKg: to,
+        from: to === log.loadKg ? null : log.loadKg,
+        manual: false,
+      };
   }
   return nextLoads;
 }

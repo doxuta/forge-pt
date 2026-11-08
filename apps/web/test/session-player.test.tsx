@@ -370,6 +370,20 @@ it("logs a plank and a carry in seconds, with no RIR to pick (spec §4.7)", asyn
   ]);
 });
 
+it("carries a carry's typed kg to its next set when the plan has no load", async () => {
+  const sets = [0, 1].map(
+    (): PlannedSet => ({ targetReps: [30, 60], targetRir: null, loadKg: null }),
+  );
+  await open(planOf([item("farmer-carry", sets, { itemKey: "pull:1", reasons: [] })]));
+  type(kgInput(), "20");
+  type(screen.getByLabelText("Số giây"), "45");
+  fireEvent.click(doneButton());
+  expect(await screen.findByText("Xong: 20 kg × 45 giây")).toBeInTheDocument();
+  // Set 2 opens on the same 20 kg, with no "no load yet" hint.
+  await waitFor(() => expect(kgInput().value).toBe("20"));
+  expect(screen.queryByText(/Chưa có mức tạ/)).not.toBeInTheDocument();
+});
+
 it("says so when there is nothing to swap to", async () => {
   await open(planOf([item(BENCH, sets(2, 2, 80))]));
   fireEvent.click(screen.getByRole("button", { name: "Đổi bài" }));
