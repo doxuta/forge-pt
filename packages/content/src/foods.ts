@@ -6,6 +6,7 @@ import {
   overCap,
   splitQuantity,
   toQuantity,
+  UNITS,
 } from "@forge/engine";
 import { z } from "zod";
 import data from "./foods.json" with { type: "json" };
@@ -170,6 +171,7 @@ const INDEX = foods.map((food, order) => ({
   }),
 }));
 type Label = (typeof INDEX)[number]["labels"][number];
+const LABELS = new Map(INDEX.map((e) => [e.food, e.labels]));
 
 /** Labels with a digit are looked up whole first ("7 up", "333"): see search. */
 const EXACT = new Map<string, Food>();
@@ -201,9 +203,11 @@ type Hit = { food: Food; order: number; miss: number; bonus: number; rank: numbe
  * whole word of the label, not only start one: a unit or filler word put back ("qua", "to", "da")
  * must not find quay, tôm or đậu. With `unit`, the label must start with it ("quả bơ", not "khổ qua
  * xào trứng"). Order, each rule only breaking ties of the ones before it:
- * 1. Marks: a label missing a word as it was typed with marks goes down ("bơ" is not "bò"); one
- *    holding more typed words exactly as written goes up ("canh" before "cánh", "kho" before "khô").
- * 2. A whole label (name or alias) typed exactly.
+ * 1. Marks: a label missing a word as it was typed with marks goes down ("bơ" is not "bò").
+ * 2. A whole label (name or alias) typed exactly, as written when typed with any marks; then one
+ *    whose letters are the text but not each word's marks ("Phở bo"), unless raw. Then rule
+ *    1's light bonus: a label holding more typed words exactly as written goes up ("canh" before
+ *    "cánh", "kho" before "khô").
  * 3. Raw ingredients (nguyen-lieu) below the rest, unless sống, khô or tươi is typed.
  * 4. Priority C below A and B.
  * 5. Name starts with the typed words; every typed word is a word of the name; name starts with the
@@ -220,47 +224,75 @@ function matches(
   if (terms.length === 0) return [];
   const query = terms.join(" ");
   const askedRaw = terms.some((t) => RAW_WORDS.some((w) => marks.get(t)?.has(w)));
+  // Text typed with marks holds every word as written, a bare one too: in "tôm kho", "kho" is no khô.
+  const hasMarks = terms.some((t) => toned(t, marks).length > 0);
+  // A word typed with marks is a whole word of a label only as typed: "chá" is not chà.
+  const wholeWord = (t: string, label: Label) => {
+    const forms = toned(t, marks);
+    return forms.length > 0 ? label.marked.some((w) => forms.includes(w)) : label.words.includes(t);
+  };
   const labelHit = (label: Label) => {
     const miss = terms.some((t) => {
       const forms = toned(t, marks);
       return forms.length > 0 && !label.marked.some((w) => forms.some((f) => w.startsWith(f)));
     });
     const bonus = terms.filter((t) => label.marked.some((w) => marks.get(t)?.has(w))).length;
-    const rank =
-      label.text === query
-        ? 0
+    // Rule 2: the whole label, as written when typed with marks (rank 0), else by its letters only
+    // (rank 0.5: "Phở bo" is still Phở bò, above Phở bò viên).
+    const exact =
+      label.text === query &&
+      (!hasMarks || terms.every((t, i) => marks.get(t)?.has(label.marked[i] ?? "")));
+    const rank = exact
+      ? 0
+      : label.text === query
+        ? 0.5
         : !label.isName
           ? 5
           : label.text.startsWith(`${query} `)
             ? 1
-            : terms.every((t) => label.words.includes(t))
+            : terms.every((t) => wholeWord(t, label))
               ? 2
               : label.text.startsWith(query)
                 ? 3
                 : 4;
     return { miss: Number(miss), bonus, rank };
   };
+  const raw = (h: Hit) => Number(h.rank !== 0 && !askedRaw && h.food.category === "nguyen-lieu");
+  // Rule 2 before rule 1's light bonus for words typed as written: "trung" is Trứng chiên's alias
+  // "trứng", not the bare trung of Bánh trung thu. A label matching by its letters only comes after
+  // one matching as written, and never lifts a raw ingredient (rule 3: "tôm kho" is no Tôm khô).
+  const exact = (h: Hit) => (h.rank === 0 ? 0 : h.rank === 0.5 && !raw(h) ? 1 : 2);
+  const before = (a: Hit, b: Hit) =>
+    (a.miss - b.miss || exact(a) - exact(b) || b.bonus - a.bonus || a.rank - b.rank) < 0;
+  // Each term takes a word of its own, whole or its start: in "1 chén chè" the unit took "chén", so
+  // "chè" does not ride on it into Cơm trắng's "chén cơm". ponytail: greedy, longest term first and
+  // a whole word before a word start; a fuller matching is only needed for odd repeats.
+  const longest = [...terms].sort((a, b) => b.length - a.length);
+  const holds = (label: Label) => {
+    const free = [...label.words];
+    return longest.every((t) => {
+      let i = free.indexOf(t);
+      if (i < 0 && !whole.has(t)) i = free.findIndex((w) => w.startsWith(t));
+      return i >= 0 && free.splice(i, 1).length > 0;
+    });
+  };
   const hits: Hit[] = [];
   for (const { food, order, labels } of INDEX) {
     let best: Hit | undefined;
     for (const label of labels) {
       if (unit && label.words[0] !== unit) continue;
-      if (!terms.every((t) => label.words.some((w) => (whole.has(t) ? w === t : w.startsWith(t)))))
-        continue;
+      if (!holds(label)) continue;
       const hit = { food, order, ...labelHit(label) };
-      if (!best || (hit.miss - best.miss || best.bonus - hit.bonus || hit.rank - best.rank) < 0)
-        best = hit;
+      if (!best || before(hit, best)) best = hit;
     }
     if (best) hits.push(best);
   }
-  const raw = (h: Hit) => Number(h.rank !== 0 && !askedRaw && h.food.category === "nguyen-lieu");
-  const exact = (h: Hit) => Number(h.rank !== 0);
   const isC = (h: Hit) => Number(h.food.priority === "C");
   hits.sort(
     (a, b) =>
       a.miss - b.miss ||
-      b.bonus - a.bonus ||
       exact(a) - exact(b) ||
+      b.bonus - a.bonus ||
       raw(a) - raw(b) ||
       isC(a) - isC(b) ||
       a.rank - b.rank ||
@@ -347,6 +379,7 @@ function scored(rest: string, marks: Marks): Array<{ food: Food; cover: number }
   if (terms.length === 0) return [];
   const weight = (t: string) => idf(t) * (MODIFIERS.has(t) ? 0.25 : 1);
   const total = terms.reduce((s, t) => s + weight(t), 0);
+  const head = toned(terms[0] ?? "", marks);
   const hits: Array<{ food: Food; cover: number; score: number }> = [];
   for (const { food, labels } of INDEX) {
     let best = { cover: 0, score: 0 };
@@ -363,8 +396,11 @@ function scored(rest: string, marks: Marks): Array<{ food: Food; cover: number }
       const score =
         cover +
         (0.15 * used) / Math.max(label.words.length, terms.length) +
-        // Vietnamese names start with their head word (bún, cơm, bánh): matching it first counts.
-        (label.words[0] === terms[0] ? 0.12 : 0) +
+        // Vietnamese names start with their head word (bún, cơm, bánh): matching it first counts,
+        // with its marks when typed with them ("bìa" is no head of Bia lon).
+        (label.words[0] === terms[0] && (head.length === 0 || head.includes(label.marked[0] ?? ""))
+          ? 0.12
+          : 0) +
         (label.isName ? 0.03 : 0);
       if (score > best.score) best = { cover, score };
     }
@@ -377,12 +413,20 @@ function scored(rest: string, marks: Marks): Array<{ food: Food; cover: number }
 /** What the search found, and the amount typed with it. */
 type Found = { quantity: number; foods: Food[]; grams?: number; asked?: number };
 
+// A typed weight is most often of something raw or dry ("50 g yến mạch"): the first raw dish found
+// comes second, under the top one (dish-inventory.verify.json, spec §5.2).
+const weighed = (foods: Food[]): Food[] => {
+  const raw = foods.find((f) => f.category === "nguyen-lieu");
+  const rest = foods.filter((f) => f !== raw);
+  return !raw || foods[0] === raw ? foods : [...rest.slice(0, 1), raw, ...rest.slice(1)];
+};
+
 const found = (
   foods: Food[],
   { quantity, grams, asked }: { quantity: number; grams?: number; asked?: number },
 ): Found =>
   grams && foods[0]
-    ? { quantity: servingsIn(foods[0], grams), foods, grams }
+    ? { quantity: servingsIn(foods[0], grams), foods: weighed(foods), grams }
     : { quantity, foods, ...(asked !== undefined && { asked }) };
 
 /** Every store dish matching a typed part, with its amount: the AND search, no loose score. */
@@ -393,8 +437,17 @@ function search(q: string, marks: Marks, whole: ReadonlySet<string> = new Set())
     return { quantity: 1, foods: [named, ...matches(q, marks, whole).filter((f) => f !== named)] };
   const amount = splitQuantity(q);
   const { rest, unit } = amount;
-  const inRest = /\d/.test(rest) ? EXACT.get(words(rest).join(" ")) : undefined;
+  // A unit after such a label is no part of it: "bia 333 lon" is one Bia 333.
+  const w = words(rest);
+  const inRest = /\d/.test(rest)
+    ? (EXACT.get(w.join(" ")) ??
+      (UNITS.has(w.at(-1) ?? "") ? EXACT.get(w.slice(0, -1).join(" ")) : undefined))
+    : undefined;
   if (inRest) return found([inRest], amount);
+  // A name starting with its unit word must start the dish too, in whole words: "1 thanh trà" is
+  // neither Trà thanh đào nor Thanh long ruột trắng.
+  if (unit && rest.startsWith(`${unit} `))
+    return found(matches(rest, marks, new Set([...whole, ...rest.split(" ")]), unit), amount);
   // "1 cuốn bánh cuốn": the unit already in the name is not put back twice.
   const kept =
     unit && !rest.split(" ").includes(unit)
@@ -410,13 +463,21 @@ const HARD = /(?<!\d),|,(?!\d)|\+|;/;
 const SOFT = /( va | voi | kem | them )/;
 const SOFT_WORDS = ["va", "voi", "kem", "them"];
 
-/** The parts of a typed text, as guessFoods splits them on hard and soft separators. */
+/**
+ * The parts of a typed text, as guessFoods splits them on hard and soft separators, each with the
+ * marks of its own hard part: a "kèm" after a comma is not the kem of the dish before it. The text is
+ * split before normalizeVi, which leaves ",", "+", ";" and digits alone.
+ */
 const partsOf = (text: string) =>
-  normalizeVi(text)
-    .split(HARD)
-    .flatMap((hard) => hard.split(SOFT).filter((_, i) => i % 2 === 0))
-    .map((p) => p.trim())
-    .filter(Boolean);
+  text.split(HARD).flatMap((typed) => {
+    const marks = marksOf(typed);
+    return guarded(typed)
+      .split(SOFT)
+      .filter((_, i) => i % 2 === 0)
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .map((part) => ({ part, marks }));
+  });
 
 /**
  * Searches the store as the user types: "pho bo" finds "Phở bò", "2 trung" finds an egg with
@@ -432,12 +493,9 @@ export function searchFoods(q: string, limit = 8): Found {
   const marks = marksOf(q);
   // Like guessFoods, past filler: "ăn cơm" is cơm, not the An of Cơm gà Hội An. A whole label keeps
   // every word ("cơm gà hội an", "rau muống xào tỏi"); text without filler is searched as typed.
-  const plain = normalizeVi(q);
+  const plain = guarded(q);
   const bare = stripped(plain, FILLER);
-  const all =
-    bare === plain || bare === "" || dishNamed(splitQuantity(q).rest)
-      ? search(q, marks)
-      : search(bare, marks);
+  const all = search(bare === "" ? plain : unfilled(plain), marks);
   if (all.foods.length === 0 && partsOf(q).length === 1) {
     // The loose score reads past filler too: "ăn chay" is chay.
     const amount = splitQuantity(bare);
@@ -459,7 +517,36 @@ const FILLER =
 const TONELESS = /\b(?:gio|da|qua)\b/g;
 const TONELESS_WORDS: ReadonlySet<string> = new Set(["gio", "da", "qua"]);
 
-const stripped = (s: string, re: RegExp) => s.replace(re, " ").replace(/\s+/g, " ").trim();
+// Lowercase again: see guarded.
+const stripped = (s: string, re: RegExp) =>
+  s.replace(re, " ").replace(/\s+/g, " ").trim().toLowerCase();
+
+// Spec §3: a filler word typed with marks that are not the filler's own is a dish word: "tỏi" is no
+// "tối", "rọi" no "rồi", "cổ" no "có". Typed bare, it is still filler.
+const FILLER_FORMS: ReadonlySet<string> = new Set(
+  "sáng trưa chiều tối tôi đêm hôm bữa mình vừa rồi có ăn uống".split(" "),
+);
+const FILLER_WORDS: ReadonlySet<string> = new Set([...FILLER_FORMS].map(normalizeVi));
+
+/**
+ * normalizeVi(written), with each filler word typed with other marks upper-cased so the lowercase
+ * FILLER passes it by. ponytail: the case is the flag; search and stripped lowercase it again.
+ */
+function guarded(written: string): string {
+  const typed = asTyped(written).split(" ");
+  return normalizeVi(written)
+    .split(" ")
+    .map((w, i) =>
+      FILLER_WORDS.has(w) && typed[i] !== w && !FILLER_FORMS.has(typed[i] ?? "")
+        ? w.toUpperCase()
+        : w,
+    )
+    .join(" ");
+}
+
+/** A part past its filler words, unless it is a whole label with them: "Tỏi phi" (spec §3). */
+const unfilled = (part: string) =>
+  dishNamed(splitQuantity(part).rest) ? part.trim().toLowerCase() : stripped(part, FILLER);
 
 /**
  * search on a part whose toneless filler words may be the dish: kept as whole words of a label
@@ -505,19 +592,26 @@ const pickOf = (food: Food, { quantity, grams, asked }: Found): FoodPick => ({
  * skipped: no loose score here, a wrong dish would be ticked.
  */
 export function guessFoods(text: string): FoodPick[] {
-  const marks = marksOf(text);
   const picks: FoodPick[] = [];
-  for (const hard of normalizeVi(text).split(HARD)) {
-    const piece = stripped(hard, FILLER);
+  // Split before normalizeVi (see partsOf), so each part has its own marks.
+  for (const written of text.split(HARD)) {
+    const marks = marksOf(written);
+    const hard = guarded(written);
+    const piece = unfilled(hard);
     const soft = piece.split(" ").filter((w) => SOFT_WORDS.includes(w));
     const one = soft.length > 0 ? toneless(piece, marks, soft) : undefined;
-    if (one?.foods[0]) {
+    // Typed with its marks, a soft word stays inside a dish only if a label of it has that word
+    // ("cơm thêm"): "kèm" is never the kem of Trà sữa kem phô mai.
+    const typed = soft.flatMap((w) => toned(w, marks));
+    const held = (food: Food) =>
+      LABELS.get(food)?.some((l) => typed.every((f) => l.marked.includes(f)));
+    if (one?.foods[0] && held(one.foods[0])) {
       picks.push(pickOf(one.foods[0], one));
       continue;
     }
     const pieces = hard.split(SOFT);
     for (let i = 0; i < pieces.length; i += 2) {
-      const hit = toneless(stripped(pieces[i] ?? "", FILLER), marks);
+      const hit = toneless(unfilled(pieces[i] ?? ""), marks);
       const food =
         (pieces[i - 1] === " them " && hit.foods.find((f) => f.category === "them")) ||
         hit.foods[0];
@@ -533,12 +627,11 @@ export function guessFoods(text: string): FoodPick[] {
  * each part at a time so a long first part does not crowd out a short last one. At most `n`.
  */
 export function shortlist(text: string, n = 40): Food[] {
-  const marks = marksOf(text);
   const parts = partsOf(text)
-    .map((p) => stripped(p, FILLER))
-    .filter(Boolean);
+    .map(({ part, marks }) => ({ p: unfilled(part), marks }))
+    .filter(({ p }) => p);
   const per = parts.length === 1 ? 12 : 8;
-  const lists = parts.map((p) => {
+  const lists = parts.map(({ p, marks }) => {
     const and = search(p, marks).foods;
     const loose = scored(splitQuantity(p).rest, marks).map((h) => h.food);
     return [...new Set([...and, ...loose])].slice(0, per);

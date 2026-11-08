@@ -111,13 +111,13 @@ describe("a week of meals, edited and late", () => {
         items: [],
         unknown: [
           {
-            name: "bánh căn",
+            name: "bánh mơ",
             portion: "1 đĩa ~10 cái",
             // Every field the prompt asks for: a line missing one is dropped (spec §5.3).
             quantity: 1,
             nhom: "kho",
             parts: [
-              { n: "bánh căn", g: 230 },
+              { n: "bánh mơ", g: 230 },
               { n: "mỡ hành", g: 20 },
             ],
             grams: 250,
@@ -132,7 +132,7 @@ describe("a week of meals, edited and late", () => {
     );
     env.clock.now = at("2026-11-02", "19:30");
     const parsed = (await (
-      await u.post("/api/food/parse", { text: "1 đĩa bánh căn" })
+      await u.post("/api/food/parse", { text: "1 đĩa bánh mơ" })
     ).json()) as FoodParse;
     const guess = parsed.estimates?.[0];
     if (!guess) problems.push(`no estimate: ${JSON.stringify(parsed)}`);

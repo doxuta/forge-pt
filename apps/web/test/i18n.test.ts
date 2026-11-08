@@ -1,3 +1,4 @@
+import { foods } from "@forge/content/foods";
 import { afterEach, expect, it } from "vitest";
 import { EN } from "../src/i18n/en/index.ts";
 import { exName, inLang, lang, setLang, setLangForTest, t } from "../src/lib/i18n.ts";
@@ -59,4 +60,10 @@ it("keeps every English line non-empty and every placeholder of the Vietnamese k
       [...new Set([...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort();
     expect(holes(en), vi).toEqual(holes(vi));
   }
+});
+
+it("has an English line for every dish serving in the store (spec §5.8)", () => {
+  const missing = [...new Set(foods.map((f) => f.serving))].filter((s) => !(s in EN));
+  expect(missing).toEqual([]);
+  expect(EN["1 trái"]).not.toBe("1 cob");
 });

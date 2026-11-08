@@ -217,8 +217,9 @@ const NO_ANCHOR = ["bánh", "sữa"];
  */
 function farFromStore(e: FoodEstimate & { grams: number }): boolean {
   if (NO_ANCHOR.some((w) => sameHead(e.name, w))) return false;
+  // A drink (ml) is no anchor for a dish (g), nor a dish for a drink: "cà kho" is no cà phê.
   const anchors = shortlist(e.name)
-    .filter((f) => sameHead(e.name, f.nameVi))
+    .filter((f) => sameHead(e.name, f.nameVi) && (f.category === "do-uong") === (e.nhom === "uong"))
     .slice(0, 3);
   if (anchors.length === 0 || (e.kcal < 60 && median(anchors.map((f) => f.kcal)) < 60))
     return false;
