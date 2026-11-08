@@ -175,7 +175,10 @@ export const focusMatches =
   (m: Muscle) =>
   (e: Exercise): boolean =>
     (m === "abs"
-      ? e.pattern === "core" && e.coreType !== undefined // swap-only lifts are never scheduled
+      ? e.pattern === "core" &&
+        e.coreType !== undefined && // swap-only lifts are never scheduled
+        // A hold or carry logs no RIR, so the focus follow-up could never judge its effort.
+        e.measure !== "seconds"
       : e.pattern === "isolation" ||
         (m === "lats" && e.pattern === "vertical_pull") ||
         (m === "upper_back" && e.pattern === "horizontal_pull")) &&

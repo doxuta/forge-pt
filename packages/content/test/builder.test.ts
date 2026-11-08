@@ -2,6 +2,7 @@ import {
   type BuildSessionInput,
   buildSession,
   type Exercise,
+  focusMatches,
   fractionalSetsFromLogs,
   fractionalSetsFromPlans,
   isLowerPlyo,
@@ -1402,6 +1403,10 @@ it("plans a hold or a carry in seconds, with no RIR, and offers them as swaps (s
       "suitcase-carry",
     ].sort(),
   );
+  // Never an abs focus lift: with no RIR logged, the follow-up could never judge its effort.
+  for (const id of seconds)
+    expect(focusMatches("abs")(exerciseById(id) as Exercise), id).toBe(false);
+  expect(focusMatches("abs")(exerciseById("pallof-press") as Exercise)).toBe(true);
   // Every range tops out at 60 s, under the DB's reps cap of 100.
   for (const id of seconds) expect(exerciseById(id)?.repRange[1], id).toBeLessThanOrEqual(60);
   expect(exerciseById("front-plank")?.repRange).toEqual([20, 60]);
