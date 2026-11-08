@@ -1,4 +1,4 @@
-import type { CoreType, Exercise, MovementPattern, Muscle } from "@forge/engine";
+import type { BlockRole, CoreType, Exercise, MovementPattern, Muscle } from "@forge/engine";
 import { z } from "zod";
 import { FULL_GYM } from "./equipment.ts";
 
@@ -43,6 +43,7 @@ const CORE_TYPES: Record<CoreType, true> = {
   anti_lateral_flexion: true,
   loaded_carry: true,
 };
+const BLOCK_ROLES: Record<BlockRole, true> = { jump: true, prep: true, push: true, throw: true };
 
 const muscle = z.enum(Object.keys(MUSCLES) as [Muscle, ...Muscle[]]);
 const reps = z.number().int().positive();
@@ -71,6 +72,8 @@ export const exerciseSchema: z.ZodType<ContentExercise> = z
     skill: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     defaultRank: z.number().int().positive(),
     coreType: z.enum(Object.keys(CORE_TYPES) as [CoreType, ...CoreType[]]).optional(),
+    blockRole: z.enum(Object.keys(BLOCK_ROLES) as [BlockRole, ...BlockRole[]]).optional(),
+    measure: z.literal("seconds").optional(),
     cuesVi: z.array(z.string().min(1)).min(2).max(5),
     reviewed: z.boolean(),
   })
@@ -79,4 +82,7 @@ export const exerciseSchema: z.ZodType<ContentExercise> = z
   })
   .refine((e) => e.coreType === undefined || e.pattern === "core", {
     message: "only core lifts have a coreType",
+  })
+  .refine((e) => (e.blockRole !== undefined) === (e.pattern === "plyometric"), {
+    message: "every plyometric has a blockRole, and nothing else does",
   });

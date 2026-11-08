@@ -202,9 +202,18 @@ export interface Exercise {
   defaultRank: number;
   /** A core lift's kind (spec §4.4); absent on a core lift = never scheduled, only a swap choice. */
   coreType?: CoreType;
+  /**
+   * A plyometric's place (spec §4.6): "jump" and "prep" sit in the lower-body block (a cut block
+   * keeps a jump), "push" and "throw" are upper-body drills. Every plyometric has one, nothing else.
+   */
+  blockRole?: BlockRole;
+  /** "seconds": a hold or a carry, its reps field logs seconds (spec §4.7); absent = reps. */
+  measure?: "seconds";
   cuesVi: string[];
   reviewed: boolean;
 }
+
+export type BlockRole = "jump" | "prep" | "push" | "throw";
 
 export type CoreType =
   | "spinal_flexion"

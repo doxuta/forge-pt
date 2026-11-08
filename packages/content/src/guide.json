@@ -3638,5 +3638,1010 @@
       "Pull the bar to your upper chest, elbows close to your body",
       "Straighten your arms fully at the top"
     ]
+  },
+  "jump-rope": {
+    "setupVi": [
+      "Giẫm một chân lên giữa dây, kéo hai tay cầm lên gần nách để chỉnh độ dài",
+      "Chọn sàn cao su hoặc sàn gỗ và mang giày có đệm"
+    ],
+    "mistakesVi": [
+      "Bật quá cao: hạ thấp lại, dây chỉ cần lọt qua dưới chân",
+      "Quay dây bằng cả cánh tay: giữ khuỷu sát người và xoay bằng cổ tay"
+    ],
+    "breathingVi": "Thở đều theo nhịp nhảy, không nín thở.",
+    "safetyVi": "Bài dồn tải lên bắp chân và gân gót: đau gân gót hoặc ống quyển thì dừng.",
+    "setupEn": [
+      "Step on the middle of the rope and pull the handles up near your armpits to set the length",
+      "Pick a rubber or wooden floor and wear cushioned shoes"
+    ],
+    "mistakesEn": [
+      "Jumping too high: stay low, the rope only has to pass under your feet",
+      "Turning the rope with your whole arm: keep your elbows close and turn from the wrists"
+    ],
+    "breathingEn": "Breathe steadily with the rhythm, don't hold your breath.",
+    "safetyEn": "This loads your calves and Achilles tendons: stop if your Achilles or shins hurt.",
+    "cuesEn": [
+      "Count rope turns, not seconds",
+      "Jump just high enough to clear the rope, landing on the balls of your feet",
+      "Turn the rope with your wrists, elbows close to your body",
+      "If the rope catches, pause for a breath and carry on"
+    ]
+  },
+  "line-hops": {
+    "setupVi": ["Tìm một vạch trên sàn hoặc dán băng dính thành vạch"],
+    "mistakesVi": [
+      "Bật quá xa khỏi vạch: chân chỉ cần qua vạch một chút",
+      "Nhìn xuống chân suốt: nhìn về trước, cảm nhận nhịp chân"
+    ],
+    "breathingVi": "Thở đều, không nín thở.",
+    "safetyVi": "Đau cổ chân hoặc gân gót thì dừng hiệp.",
+    "setupEn": ["Find a line on the floor or lay one down with tape"],
+    "mistakesEn": [
+      "Hopping far past the line: your feet only need to just clear it",
+      "Staring at your feet: look ahead and feel the rhythm"
+    ],
+    "breathingEn": "Breathe steadily, don't hold your breath.",
+    "safetyEn": "Stop the set if your ankles or Achilles hurt.",
+    "cuesEn": [
+      "Stand next to a line on the floor",
+      "Hop both feet back and forth fast, staying close to the floor",
+      "Toes pointing forward, knees slightly soft",
+      "Switch to front and back hops next set for variety"
+    ]
+  },
+  "snap-down": {
+    "setupVi": ["Đứng chân rộng bằng hông trên sàn không trơn"],
+    "mistakesVi": [
+      "Đáp đất mà gối đổ vào trong: đẩy gối theo hướng mũi chân",
+      "Đáp đất rồi lắc lư: hạ hông thấp hơn một chút rồi giữ yên"
+    ],
+    "breathingVi": "Hít vào khi vươn lên, thở ra khi đáp đất.",
+    "safetyVi": "Đau gối khi đáp đất thì dừng hiệp.",
+    "setupEn": ["Stand with feet hip width on a non-slip floor"],
+    "mistakesEn": [
+      "Landing with knees caving in: push your knees out over your toes",
+      "Wobbling after you land: sink your hips a little lower and hold still"
+    ],
+    "breathingEn": "Breathe in as you reach up, breathe out as you land.",
+    "safetyEn": "Stop the set if your knees hurt on landing.",
+    "cuesEn": [
+      "Rise on your toes and reach both arms high",
+      "Snap your arms down and drop your hips back, landing in a half squat",
+      "Freeze as if nailed to the floor, no bounce",
+      "Land as quietly as you can"
+    ]
+  },
+  "power-skip": {
+    "setupVi": ["Tìm lối đi trống, không có tạ hay người trên đường"],
+    "mistakesVi": [
+      "Bước vội cho nhanh: chậm nhịp lại và đạp mạnh hơn",
+      "Ngả người ra sau: giữ thân thẳng, hơi đổ về trước"
+    ],
+    "breathingVi": "Thở đều theo nhịp bước.",
+    "safetyVi": "Trượt chân hoặc đau gân gót thì dừng hiệp.",
+    "setupEn": ["Find a clear lane with no weights or people in the way"],
+    "mistakesEn": [
+      "Rushing the steps for speed: slow the rhythm and push harder",
+      "Leaning back: keep your torso tall, slightly forward"
+    ],
+    "breathingEn": "Breathe steadily with your steps.",
+    "safetyEn": "Stop the set if you slip or your Achilles hurts.",
+    "cuesEn": [
+      "Skip forward, driving hard into the floor on each step",
+      "Pull the other knee up high, arms swinging opposite your legs",
+      "Go for height rather than distance",
+      "You need a clear lane; swap the exercise if it's crowded"
+    ]
+  },
+  "drop-freeze": {
+    "setupVi": ["Chọn bục thấp, chắc, không cập kênh, đặt trên sàn không trơn"],
+    "mistakesVi": [
+      "Nhảy lên rồi mới rơi: chỉ bước thả người khỏi bục",
+      "Khóa thẳng gối khi chạm đất: để gối và hông chùng xuống"
+    ],
+    "breathingVi": "Thở ra khi chạm đất, hít vào khi đứng dậy.",
+    "safetyVi": "Đau gối hoặc gót khi đáp đất thì dừng và hạ thấp bục ở buổi sau.",
+    "setupEn": ["Pick a low, solid box that doesn't wobble, on a non-slip floor"],
+    "mistakesEn": [
+      "Jumping up before you drop: just step off the box",
+      "Landing with locked knees: let your knees and hips give"
+    ],
+    "breathingEn": "Breathe out as you land, breathe in as you stand up.",
+    "safetyEn": "If your knees or heels hurt on landing, stop and use a lower box next time.",
+    "cuesEn": [
+      "Stand on a low box and step off, don't jump up",
+      "Land on both feet at once, softly, hips back",
+      "Hold still for two seconds before stepping back up",
+      "If the landing is loud or your knees cave in, use a lower box"
+    ]
+  },
+  "cone-hops": {
+    "setupVi": ["Dùng vật nhẹ, đổ được khi vướng chân, xếp cách nhau khoảng một bước"],
+    "mistakesVi": [
+      "Dừng lại sau mỗi lần chạm đất: vừa chạm là bật tiếp",
+      "Bật quá cao qua vật thấp: chỉ cần vừa đủ qua"
+    ],
+    "breathingVi": "Thở ra theo mỗi cú bật, không nín thở.",
+    "safetyVi": "Không dùng vật cứng hay nặng để bật qua; đau gối hoặc gân gót thì dừng.",
+    "setupEn": ["Use light objects that fall over if you clip them, about a step apart"],
+    "mistakesEn": [
+      "Pausing after each landing: jump again as soon as you touch down",
+      "Jumping far higher than the object: just clear it"
+    ],
+    "breathingEn": "Breathe out with each hop, don't hold your breath.",
+    "safetyEn": "Don't jump over hard or heavy objects; stop if your knees or Achilles hurt.",
+    "cuesEn": [
+      "Line up a few low, light objects (cones, a rolled towel, empty bottles)",
+      "Hop both feet over each one, jumping again as soon as you touch down",
+      "Quick, quiet contacts, arms keeping the rhythm",
+      "When the row ends, turn around: that's one set"
+    ]
+  },
+  "lateral-cone-hops": {
+    "setupVi": ["Dùng vật nhẹ, đổ được khi vướng chân, xếp cách nhau khoảng một bước"],
+    "mistakesVi": [
+      "Thân nghiêng theo hướng bật: giữ thân thẳng, chỉ hông và chân di chuyển",
+      "Bật quá xa sang ngang: vừa đủ qua vật rồi bật tiếp"
+    ],
+    "breathingVi": "Thở ra theo mỗi cú bật.",
+    "safetyVi": "Không dùng vật cứng hay nặng để bật qua; đau cổ chân hoặc gối thì dừng.",
+    "setupEn": ["Use light objects that fall over if you clip them, about a step apart"],
+    "mistakesEn": [
+      "Leaning your torso with the hop: stay tall and move from the hips and legs",
+      "Hopping too far sideways: just clear the object and go again"
+    ],
+    "breathingEn": "Breathe out with each hop.",
+    "safetyEn": "Don't jump over hard or heavy objects; stop if your ankles or knees hurt.",
+    "cuesEn": [
+      "Stand side-on to a row of low objects",
+      "Hop both feet sideways over each one",
+      "Land lightly, knees not caving in",
+      "Go to the end of the row, then hop back"
+    ]
+  },
+  "tuck-jump": {
+    "setupVi": ["Đứng chân rộng bằng hông trên sàn có đệm, phía trên không vướng gì"],
+    "mistakesVi": [
+      "Cúi người kéo ngực xuống gặp gối: giữ thân thẳng, kéo gối lên",
+      "Chạm đất khi gối còn co: duỗi chân ra trước khi chạm đất"
+    ],
+    "breathingVi": "Thở ra mạnh khi bật lên, hít vào khi đứng lại.",
+    "safetyVi": "Mỏi làm đáp đất nặng hơn hẳn thì dừng hiệp, kể cả khi chưa đủ số lần.",
+    "setupEn": ["Stand with feet hip width on a padded floor with nothing overhead"],
+    "mistakesEn": [
+      "Bending forward to meet your knees: stay tall and pull your knees up",
+      "Touching down with your knees still tucked: straighten your legs first"
+    ],
+    "breathingEn": "Breathe out hard as you jump, breathe in as you reset.",
+    "safetyEn": "If fatigue makes your landings much heavier, stop the set even short of the reps.",
+    "cuesEn": [
+      "Dip quickly into a half squat and jump straight up",
+      "Pull your knees up near your chest in the air",
+      "Straighten your legs before you touch down and land softly",
+      "Get steady before the next jump"
+    ]
+  },
+  "depth-jump": {
+    "setupVi": ["Chọn bục thấp, chắc, sàn có đệm, phía trên không vướng gì"],
+    "mistakesVi": [
+      "Chọn bục cao để thấy khó hơn: bục cao mà bật thấp đi là quá sức, hạ bục xuống",
+      "Ngồi sâu khi chạm đất: chạm đất nhanh, gối chùng vừa phải rồi bật ngay"
+    ],
+    "breathingVi": "Thở ra mạnh khi bật lên, thở đều lại khi bước về bục.",
+    "safetyVi": "Bài nặng nhất trong nhóm: chỉ tập khi còn sung sức, không tập khi đau gót, gối hoặc lưng dưới.",
+    "setupEn": ["Pick a low, solid box on a padded floor with nothing overhead"],
+    "mistakesEn": [
+      "Choosing a high box to make it harder: if a higher box makes you jump lower it's too much, go lower",
+      "Sinking deep on contact: touch down fast, knees only slightly bent, and jump straight away"
+    ],
+    "breathingEn": "Breathe out hard as you jump, settle your breathing walking back to the box.",
+    "safetyEn": "The hardest of the group: only when you're fresh, never with heel, knee or low back pain.",
+    "cuesEn": [
+      "Stand on a box knee height or lower and step off",
+      "As soon as you touch down, jump as high as you can, keeping contact very short",
+      "Land softly the second time and get steady before going back up",
+      "If your heels hit hard or your jumps get lower, stop the set"
+    ]
+  },
+  "hurdle-hops": {
+    "setupVi": ["Dùng rào nhẹ, đổ được khi vướng chân, đặt trên sàn có đệm"],
+    "mistakesVi": [
+      "Rào quá cao làm mất nhịp: hạ thấp rào, giữ cú bật liên tục",
+      "Xoè gối hoặc lệch một bên: bật thẳng hướng, hai gối đi cùng nhau"
+    ],
+    "breathingVi": "Thở ra theo mỗi cú bật.",
+    "safetyVi": "Không dùng vật cứng làm rào; đau gối hoặc gân gót thì dừng.",
+    "setupEn": ["Use light hurdles that tip over if clipped, on a padded floor"],
+    "mistakesEn": [
+      "Hurdles so high you lose the rhythm: lower them and keep the hops continuous",
+      "Knees splaying or twisting to one side: jump straight with your knees together"
+    ],
+    "breathingEn": "Breathe out with each hop.",
+    "safetyEn": "Never use hard objects as hurdles; stop if your knees or Achilles hurt.",
+    "cuesEn": [
+      "Set a few low hurdles about one long stride apart",
+      "Hop both feet over, knees up, arms driving hard",
+      "As soon as you land, go again, no pause between hurdles",
+      "If you clip a hurdle or lose the rhythm, stop the set"
+    ]
+  },
+  "single-leg-hop": {
+    "setupVi": ["Chọn lối đi trống trên sàn không trơn, mang giày chắc"],
+    "mistakesVi": [
+      "Cố bật thật xa: rút ngắn cú bật cho tới khi đáp được vững",
+      "Gối đổ vào trong khi đáp: đẩy gối theo hướng ngón chân út, giữ hông bằng"
+    ],
+    "breathingVi": "Thở ra khi bật, hít vào lúc đứng lại.",
+    "safetyVi": "Đau gối hoặc đáp đất không vững thì dừng và quay về bài hai chân.",
+    "setupEn": ["Pick a clear lane on a non-slip floor, in stable shoes"],
+    "mistakesEn": [
+      "Trying to hop far: shorten the hop until you land steady",
+      "Knee caving in on landing: push it toward your little toe and keep your hips level"
+    ],
+    "breathingEn": "Breathe out as you hop, breathe in as you reset.",
+    "safetyEn": "If your knee hurts or your landings aren't steady, stop and go back to two legs.",
+    "cuesEn": [
+      "Stand on one leg, hop forward and land on the same leg",
+      "Land softly, knee in line with your toes",
+      "Get steady before the next hop, then switch legs",
+      "If your knee caves in you're not ready: go back to the two-leg version"
+    ]
+  },
+  "single-leg-lateral-hop": {
+    "setupVi": ["Đặt một vật thấp, nhẹ hoặc dùng vạch trên sàn không trơn"],
+    "mistakesVi": [
+      "Bật quá xa sang ngang: thu ngắn cú bật cho tới khi đáp được vững",
+      "Thân đổ theo chân: giữ ngực thẳng, hông bằng"
+    ],
+    "breathingVi": "Thở ra theo mỗi cú bật.",
+    "safetyVi": "Từng bong gân cổ chân gần đây thì chưa tập bài này.",
+    "setupEn": ["Use a low, light object or a line on a non-slip floor"],
+    "mistakesEn": [
+      "Hopping too far sideways: shorten it until you land steady",
+      "Your torso following your leg: keep your chest up and hips level"
+    ],
+    "breathingEn": "Breathe out with each hop.",
+    "safetyEn": "Skip this one if you've sprained an ankle recently.",
+    "cuesEn": [
+      "Stand on one leg next to a low object or a line",
+      "Hop sideways and back, on the same leg",
+      "Land softly, knee not caving in",
+      "If you lose your balance, put the other foot down and rest"
+    ]
+  },
+  "med-ball-chest-pass": {
+    "setupVi": ["Tìm mảng tường trống, không có gương hay kính, bóng đủ nhẹ để ném nhanh"],
+    "mistakesVi": [
+      "Chọn bóng quá nặng nên đẩy chậm: đổi bóng nhẹ hơn, tốc độ mới là mục tiêu",
+      "Đứng quá xa nên phải bước đuổi bóng: tiến lại gần tường"
+    ],
+    "breathingVi": "Thở ra mạnh theo mỗi lần đẩy.",
+    "safetyVi": "Đau vai, cổ tay hoặc ngón tay khi đỡ bóng thì dừng.",
+    "setupEn": [
+      "Find a bare stretch of wall with no mirrors or glass, and a ball light enough to throw fast"
+    ],
+    "mistakesEn": [
+      "A ball so heavy you push it slowly: go lighter, speed is the point",
+      "Standing so far back you have to chase the ball: move closer to the wall"
+    ],
+    "breathingEn": "Breathe out hard with each push.",
+    "safetyEn": "Stop if your shoulders, wrists or fingers hurt catching the ball.",
+    "cuesEn": [
+      "Stand about two steps from a wall with a 3–5 kg ball at your chest",
+      "Push the ball into the wall as fast as you can, arms all the way out",
+      "Catch the rebound with both hands, bend your arms and push it straight back",
+      "Stop the set when the ball starts to slow down"
+    ]
+  },
+  "med-ball-slam": {
+    "setupVi": ["Dùng bóng tạ không nảy nếu có, chọn sàn được phép đập bóng"],
+    "mistakesVi": [
+      "Cong lưng dưới để đập: gập ở hông, giữ lưng thẳng",
+      "Cúi nhặt bóng bằng lưng: hạ hông như squat để nhặt"
+    ],
+    "breathingVi": "Thở ra mạnh khi đập xuống, hít vào khi nhấc bóng lên.",
+    "safetyVi": "Bóng nảy có thể bật vào mặt: giữ mặt tránh hướng bóng; đau vai hoặc lưng dưới thì dừng.",
+    "setupEn": ["Use a no-bounce ball if you can, on a floor where slamming is allowed"],
+    "mistakesEn": [
+      "Rounding your lower back to slam: hinge at the hips with your back straight",
+      "Picking the ball up with your back: drop your hips like a squat to lift it"
+    ],
+    "breathingEn": "Breathe out hard as you slam, breathe in as you lift the ball.",
+    "safetyEn": "A ball can bounce back at your face: keep your face out of its path; stop if your shoulders or low back hurt.",
+    "cuesEn": [
+      "Lift the ball overhead, rise on your toes and stretch tall",
+      "Slam it hard into the floor just in front of your toes",
+      "Hinge at the hips as you slam, don't round your back",
+      "Use a no-bounce ball, or step aside when it rebounds"
+    ]
+  },
+  "med-ball-overhead-throw": {
+    "setupVi": ["Tìm mảng tường trống, phía sau và phía trên không vướng gì"],
+    "mistakesVi": [
+      "Ưỡn lưng quá nhiều: siết bụng, chỉ ngả nhẹ ra sau",
+      "Chỉ ném bằng tay: bắt đầu từ chân và thân rồi mới tới tay"
+    ],
+    "breathingVi": "Hít vào khi đưa bóng ra sau, thở ra mạnh khi ném.",
+    "safetyVi": "Đau vai khi đưa tay qua đầu thì đổi sang đập bóng hoặc ném trước ngực.",
+    "setupEn": ["Find a bare wall with nothing behind you or overhead"],
+    "mistakesEn": [
+      "Arching your back too much: brace your abs and lean back only slightly",
+      "Throwing with just your arms: start from your legs and torso, arms last"
+    ],
+    "breathingEn": "Breathe in as you take the ball back, breathe out hard as you throw.",
+    "safetyEn": "If your shoulder hurts overhead, switch to slams or chest passes.",
+    "cuesEn": [
+      "Stand about three steps from a wall, one foot forward",
+      "Take a 3–5 kg ball behind your head, leaning back slightly",
+      "Throw hard into the wall with your whole body, torso following",
+      "Catch the rebound with both hands and throw again"
+    ]
+  },
+  "med-ball-rotational-throw": {
+    "setupVi": ["Tìm mảng tường chắc, không có gương hay kính"],
+    "mistakesVi": [
+      "Xoay bằng lưng dưới: xoay từ hông và bàn chân sau",
+      "Dùng tay kéo bóng: giữ tay hơi cong, để hông kéo tay theo"
+    ],
+    "breathingVi": "Thở ra mạnh khi xoay ném.",
+    "safetyVi": "Đau lưng dưới khi xoay thì dừng bài này.",
+    "setupEn": ["Find a solid wall with no mirrors or glass"],
+    "mistakesEn": [
+      "Twisting from your lower back: turn from your hips and back foot",
+      "Pulling the ball with your arms: keep them slightly bent and let your hips bring them"
+    ],
+    "breathingEn": "Breathe out hard as you turn and throw.",
+    "safetyEn": "Stop this exercise if your lower back hurts when you turn.",
+    "cuesEn": [
+      "Stand side-on to a wall, about two steps away, with a 3–5 kg ball",
+      "Turn your hips away from the wall, then drive off your back foot and turn back",
+      "Hips first, arms follow",
+      "Finish one side, then switch"
+    ]
+  },
+  "kneeling-plyo-push-up": {
+    "setupVi": ["Dùng thảm cho đầu gối và sàn phẳng cho hai tay"],
+    "mistakesVi": [
+      "Gập hông để lấy đà: siết bụng, giữ người thẳng từ gối tới vai",
+      "Khóa thẳng tay khi đáp: để khuỷu tay chùng xuống"
+    ],
+    "breathingVi": "Hít vào khi hạ xuống, thở ra mạnh khi đẩy lên.",
+    "safetyVi": "Đau cổ tay, khuỷu tay hoặc vai thì dừng.",
+    "setupEn": ["Use a mat for your knees and a flat floor for your hands"],
+    "mistakesEn": [
+      "Bending at the hips for momentum: brace your abs and stay straight from knees to shoulders",
+      "Landing with locked arms: let your elbows give"
+    ],
+    "breathingEn": "Breathe in going down, breathe out hard pushing up.",
+    "safetyEn": "Stop if your wrists, elbows or shoulders hurt.",
+    "cuesEn": [
+      "Kneel on a mat, hands shoulder width",
+      "Lower your chest and push fast enough for your hands to leave the floor",
+      "Land softly with your elbows slightly bent",
+      "Keep your hips in line with your shoulders throughout"
+    ]
+  },
+  "incline-plyo-push-up": {
+    "setupVi": ["Dựa ghế vào tường hoặc khung cho khỏi trượt, thử lực trước khi bật"],
+    "mistakesVi": [
+      "Ghế bị trượt: dựa ghế vào vật chắc trước khi tập",
+      "Võng lưng khi đẩy: siết bụng, giữ người một đường thẳng"
+    ],
+    "breathingVi": "Hít vào khi hạ xuống, thở ra mạnh khi đẩy lên.",
+    "safetyVi": "Đau cổ tay, khuỷu tay hoặc vai thì dừng.",
+    "setupEn": ["Brace the bench against a wall or rack so it can't slide, and test it first"],
+    "mistakesEn": [
+      "A bench that slides: brace it against something solid first",
+      "Sagging as you push: brace your abs and keep your body in one line"
+    ],
+    "breathingEn": "Breathe in going down, breathe out hard pushing up.",
+    "safetyEn": "Stop if your wrists, elbows or shoulders hurt.",
+    "cuesEn": [
+      "Hands on the edge of a solid, braced bench, body straight",
+      "Lower your chest to the bench and push fast enough for your hands to leave it",
+      "Land with both hands, elbows slightly bent",
+      "The higher the bench, the easier it is"
+    ]
+  },
+  "plyo-push-up": {
+    "setupVi": ["Chọn sàn phẳng, không trơn, hai tay rộng bằng vai"],
+    "mistakesVi": [
+      "Võng lưng khi bật: siết bụng, giữ thân một đường thẳng",
+      "Khóa thẳng tay khi đáp: để khuỷu tay chùng xuống"
+    ],
+    "breathingVi": "Hít vào khi hạ xuống, thở ra mạnh khi đẩy lên.",
+    "safetyVi": "Đau cổ tay, khuỷu tay hoặc vai thì dừng và quay lại bản quỳ.",
+    "setupEn": ["Pick a flat, non-slip floor, hands shoulder width"],
+    "mistakesEn": [
+      "Sagging as you push off: brace your abs and keep your body in one line",
+      "Landing with locked arms: let your elbows give"
+    ],
+    "breathingEn": "Breathe in going down, breathe out hard pushing up.",
+    "safetyEn": "If your wrists, elbows or shoulders hurt, stop and go back to the kneeling version.",
+    "cuesEn": [
+      "Get into a push-up position, abs braced, body straight",
+      "Lower your chest and push fast enough for your hands to leave the floor",
+      "No need to clap; just enough height for your hands to lift",
+      "Land softly with elbows slightly bent, then push again"
+    ]
+  },
+  "kettlebell-swing": {
+    "setupVi": ["Đặt tạ trước chân chừng một bước, phía sau không có ai"],
+    "mistakesVi": [
+      "Ngồi xuống như squat: đẩy mông ra sau, gối chỉ hơi cong",
+      "Nhấc tạ bằng tay: để hông đẩy tạ, tay chỉ như sợi dây"
+    ],
+    "breathingVi": "Thở ra mạnh khi đẩy hông, hít vào khi tạ rơi xuống.",
+    "safetyVi": "Đau lưng dưới thì dừng và tập lại động tác gập hông không tạ.",
+    "setupEn": ["Set the bell about a step in front of you, with nobody behind you"],
+    "mistakesEn": [
+      "Squatting it down: push your hips back with only a slight knee bend",
+      "Lifting the bell with your arms: let your hips drive it, arms just like ropes"
+    ],
+    "breathingEn": "Breathe out hard as your hips snap forward, breathe in as the bell falls.",
+    "safetyEn": "If your lower back hurts, stop and practise the hip hinge without the bell.",
+    "cuesEn": [
+      "Push your hips back as if closing a door with them, back straight",
+      "Snap your hips forward so the bell floats up to chest height",
+      "Your arms only hold the bell, don't lift it with your shoulders",
+      "As the bell falls, hinge to meet it, don't squat down"
+    ]
+  },
+  "front-plank": {
+    "setupVi": ["Trải thảm, chống cẳng tay song song, hai chân duỗi thẳng ra sau"],
+    "mistakesVi": [
+      "Mông chổng cao: hạ hông cho thẳng hàng vai và gót",
+      "Võng lưng dưới: siết mông và bụng cho lưng phẳng lại"
+    ],
+    "breathingVi": "Thở đều suốt lúc giữ, không nín thở.",
+    "safetyVi": "Đau lưng dưới hoặc vai khi giữ thì dừng.",
+    "setupEn": ["Lay a mat down, forearms parallel, legs straight out behind you"],
+    "mistakesEn": [
+      "Hips piked up: lower them in line with your shoulders and heels",
+      "Lower back sagging: squeeze your glutes and abs to flatten it"
+    ],
+    "breathingEn": "Breathe steadily throughout the hold, don't hold your breath.",
+    "safetyEn": "Stop if your lower back or shoulders hurt during the hold.",
+    "cuesEn": [
+      "Forearms down, elbows under your shoulders, body straight from head to heels",
+      "Brace your abs and glutes as if about to take a punch",
+      "Breathe steadily and count the seconds out loud",
+      "Stop when your hips sag or your back arches, and log the seconds you really held"
+    ]
+  },
+  "side-plank": {
+    "setupVi": ["Trải thảm; khó thì đặt chân trên trước chân dưới hoặc chống gối"],
+    "mistakesVi": [
+      "Hông đổ ra sau: đẩy hông về trước cho thẳng hàng vai và gót",
+      "Vai rụt lên tai: đẩy sàn ra xa bằng cẳng tay"
+    ],
+    "breathingVi": "Thở đều suốt lúc giữ, không nín thở.",
+    "safetyVi": "Đau vai bên chống thì dừng.",
+    "setupEn": ["Lay a mat down; if it's hard, put your top foot in front or rest on your knees"],
+    "mistakesEn": [
+      "Hips drifting back: push them forward in line with your shoulders and heels",
+      "Shoulder shrugging up to your ear: push the floor away with your forearm"
+    ],
+    "breathingEn": "Breathe steadily throughout the hold, don't hold your breath.",
+    "safetyEn": "Stop if the shoulder you're leaning on hurts.",
+    "cuesEn": [
+      "Lie on your side, elbow under your shoulder, feet stacked",
+      "Lift your hips so your body is straight from head to feet",
+      "Finish one side, then switch, breathing steadily",
+      "Stop when your hips drop, and log the real seconds"
+    ]
+  },
+  "barbell-rollout": {
+    "setupVi": ["Lắp hai đĩa tròn cỡ vừa để thanh lăn êm, đệm thảm dưới gối"],
+    "mistakesVi": [
+      "Võng lưng ở cuối quãng lăn: lăn ngắn lại, siết bụng trước khi đi",
+      "Kéo về bằng hông, mông chổng lên: giữ hông duỗi, kéo về bằng bụng"
+    ],
+    "breathingVi": "Hít vào trước khi lăn ra, thở ra khi kéo về.",
+    "safetyVi": "Bài nặng cho lưng dưới và vai: đau lưng hoặc vai thì dừng; đang thoát vị bụng thì hỏi bác sĩ trước.",
+    "setupEn": [
+      "Load two medium round plates so the bar rolls smoothly, with a mat under your knees"
+    ],
+    "mistakesEn": [
+      "Back sagging at the end of the roll: roll shorter and brace before you go",
+      "Pulling back with your hips so they pike up: keep your hips open and pull back with your abs"
+    ],
+    "breathingEn": "Breathe in before rolling out, breathe out as you pull back.",
+    "safetyEn": "Hard on your lower back and shoulders: stop if either hurts; with an abdominal hernia, ask your doctor first.",
+    "cuesEn": [
+      "Kneel on a mat, hands on a barbell with round plates, shoulders over the bar",
+      "Roll the bar forward, bracing your abs so your back doesn't sag",
+      "Only roll as far as you can keep your back flat, then pull back with your abs",
+      "When your back starts to sag, shorten the roll"
+    ]
+  },
+  "captains-chair-knee-raise": {
+    "setupVi": ["Đứng lên bậc, chống tay chắc trên xà, vai đẩy xuống khỏi tai"],
+    "mistakesVi": [
+      "Đung đưa chân lấy đà: hạ chậm, dừng một nhịp ở dưới",
+      "Chỉ nhấc đùi, hông không cuộn: kéo gối lên cao hơn hông, cuộn hông lên"
+    ],
+    "breathingVi": "Thở ra khi kéo gối lên, hít vào khi hạ xuống.",
+    "safetyVi": "Đau vai khi chống thì dừng; đang thoát vị bụng thì hỏi bác sĩ trước.",
+    "setupEn": [
+      "Step up, support yourself firmly on the bars, shoulders pushed down away from your ears"
+    ],
+    "mistakesEn": [
+      "Swinging your legs for momentum: lower slowly and pause at the bottom",
+      "Lifting only your thighs without curling your hips: bring your knees above hip height and curl your hips up"
+    ],
+    "breathingEn": "Breathe out as you raise your knees, breathe in as you lower them.",
+    "safetyEn": "Stop if your shoulders hurt holding yourself up; with an abdominal hernia, ask your doctor first.",
+    "cuesEn": [
+      "Support yourself on the dip bars with forearms or hands, back on the pad if there is one",
+      "Curl your hips up, bringing your knees toward your chest",
+      "Lower your legs slowly, no swinging for momentum"
+    ]
+  },
+  "plank-shoulder-tap": {
+    "setupVi": ["Chọn sàn không trơn, hai tay ngay dưới vai"],
+    "mistakesVi": [
+      "Hông lắc theo tay: dang chân rộng hơn và siết bụng",
+      "Mông chổng lên: hạ hông cho người thẳng"
+    ],
+    "breathingVi": "Thở đều theo nhịp chạm, không nín thở.",
+    "safetyVi": "Đau cổ tay hoặc vai khi chống thì dừng.",
+    "setupEn": ["Pick a non-slip floor, hands right under your shoulders"],
+    "mistakesEn": [
+      "Hips rocking with each tap: widen your feet and brace your abs",
+      "Hips piking up: lower them so your body is straight"
+    ],
+    "breathingEn": "Breathe steadily with each tap, don't hold your breath.",
+    "safetyEn": "Stop if your wrists or shoulders hurt holding yourself up.",
+    "cuesEn": [
+      "Get into a straight-arm push-up position, feet wider than your hips",
+      "Lift one hand to tap the opposite shoulder, put it down, switch",
+      "Keep your hips still, no rocking side to side",
+      "Each tap counts as one rep; if your hips rock a lot, widen your feet"
+    ]
+  },
+  "suitcase-carry": {
+    "setupVi": ["Tìm lối đi trống, cầm tạ bằng cách gập hông nhấc lên, lưng thẳng"],
+    "mistakesVi": [
+      "Nghiêng người về phía tạ: siết bụng bên kia, giữ vai ngang",
+      "Bước vội: đi chậm, đều, nhìn thẳng"
+    ],
+    "breathingVi": "Thở đều theo bước chân, không nín thở.",
+    "safetyVi": "Đau lưng dưới hoặc tay nắm không giữ nổi thì đặt tạ xuống.",
+    "setupEn": ["Find a clear lane and pick the dumbbell up by hinging at the hips, back straight"],
+    "mistakesEn": [
+      "Leaning toward the weight: brace the opposite side and keep your shoulders level",
+      "Rushing: walk slowly and steadily, looking straight ahead"
+    ],
+    "breathingEn": "Breathe steadily with your steps, don't hold your breath.",
+    "safetyEn": "Put the weight down if your lower back hurts or your grip gives out.",
+    "cuesEn": [
+      "Hold a dumbbell in one hand and stand tall",
+      "Walk slowly, shoulders level, without leaning toward the weight",
+      "Walk the full time on one side, then switch hands",
+      "Start around 15–20% of your body weight; stop when you start to lean"
+    ]
+  },
+  "weighted-crunch": {
+    "setupVi": ["Trải thảm, chọn tạ nhẹ để còn cuộn được hết tầm"],
+    "mistakesVi": [
+      "Giật người lên bằng đà: lên chậm, dừng một nhịp ở trên",
+      "Kéo cổ về trước: giữ tạ sát ngực, nhìn lên trần"
+    ],
+    "breathingVi": "Thở ra khi cuộn lên, hít vào khi hạ xuống.",
+    "safetyVi": "Đang thoát vị, vừa mổ bụng, loãng xương hay đã gãy lún cột sống thì hỏi bác sĩ và bỏ bài gập; mới ngủ dậy chưa lâu thì đổi bài khác.",
+    "setupEn": ["Lay a mat down and pick a light weight so you can still curl all the way"],
+    "mistakesEn": [
+      "Jerking up with momentum: come up slowly and pause at the top",
+      "Pulling your neck forward: keep the weight on your chest and look at the ceiling"
+    ],
+    "breathingEn": "Breathe out as you curl up, breathe in as you lower.",
+    "safetyEn": "With a hernia, recent abdominal surgery, osteoporosis or a spinal compression fracture, ask your doctor and skip curling exercises; right after waking up, pick another exercise.",
+    "cuesEn": [
+      "Lie on your back, knees bent, holding a dumbbell or plate on your chest",
+      "Curl your shoulders off the floor with your abs, chin off your chest",
+      "Lower slowly, touch your shoulders down lightly, and go again"
+    ]
+  },
+  "bicycle-crunch": {
+    "setupVi": ["Trải thảm, lưng dưới ép sát sàn trước khi bắt đầu"],
+    "mistakesVi": [
+      "Đạp quá nhanh: chậm lại, xoay hết tầm mỗi bên",
+      "Kéo đầu bằng tay: tay chỉ đặt nhẹ, khuỷu mở rộng"
+    ],
+    "breathingVi": "Thở ra mỗi lần xoay sang một bên.",
+    "safetyVi": "Đang thoát vị, vừa mổ bụng, loãng xương hay đã gãy lún cột sống thì hỏi bác sĩ và bỏ bài gập; mới ngủ dậy chưa lâu thì đổi bài khác.",
+    "setupEn": ["Lay a mat down and press your lower back into the floor before you start"],
+    "mistakesEn": [
+      "Pedaling too fast: slow down and turn all the way on each side",
+      "Pulling your head with your hands: rest them lightly, elbows wide"
+    ],
+    "breathingEn": "Breathe out each time you turn to a side.",
+    "safetyEn": "With a hernia, recent abdominal surgery, osteoporosis or a spinal compression fracture, ask your doctor and skip curling exercises; right after waking up, pick another exercise.",
+    "cuesEn": [
+      "Lie on your back, hands lightly behind your head, both feet off the floor",
+      "Bring an elbow toward the opposite knee as the other leg reaches out, switching like pedaling",
+      "Go slowly, turning from your torso, not pulling your neck",
+      "Each side counts as one rep, 20 at most"
+    ]
+  },
+  "dumbbell-side-bend": {
+    "setupVi": ["Đứng chân rộng bằng hông, chọn tạ vừa phải"],
+    "mistakesVi": [
+      "Cúi về trước khi nghiêng: giữ ngực hướng thẳng ra trước",
+      "Nghiêng quá sâu, giật người lên: nghiêng vừa phải, lên chậm"
+    ],
+    "breathingVi": "Hít vào khi nghiêng xuống, thở ra khi kéo người lên.",
+    "safetyVi": "Đau lưng dưới khi nghiêng thì dừng.",
+    "setupEn": ["Stand with feet hip width and pick a moderate dumbbell"],
+    "mistakesEn": [
+      "Leaning forward as you bend: keep your chest facing straight ahead",
+      "Bending too deep and jerking up: bend moderately and come up slowly"
+    ],
+    "breathingEn": "Breathe in as you lean down, breathe out as you pull back up.",
+    "safetyEn": "Stop if your lower back hurts as you bend.",
+    "cuesEn": [
+      "Stand tall, a dumbbell in one hand, the other arm relaxed",
+      "Lean toward the weight a little, then pull yourself upright with the opposite side",
+      "Bend only sideways, not forward or back",
+      "Finish one side, then switch hands"
+    ]
+  },
+  "landmine-rotation": {
+    "setupVi": ["Đặt đầu thanh vào góc chắc hoặc đế landmine, đứng chân rộng hơn vai"],
+    "mistakesVi": [
+      "Xoay bằng lưng dưới: cho hông và gót xoay theo",
+      "Gập khuỷu kéo thanh: giữ tay gần thẳng, để thân đưa thanh"
+    ],
+    "breathingVi": "Thở ra khi đưa thanh sang bên, hít vào khi về giữa.",
+    "safetyVi": "Đau lưng dưới khi xoay thì dừng.",
+    "setupEn": [
+      "Set the bar end in a solid corner or landmine base and stand with feet wider than your shoulders"
+    ],
+    "mistakesEn": [
+      "Twisting from your lower back: let your hips and heels turn with it",
+      "Bending your elbows to pull the bar: keep your arms nearly straight and let your torso move it"
+    ],
+    "breathingEn": "Breathe out as you take the bar to the side, breathe in as it comes back to the middle.",
+    "safetyEn": "Stop if your lower back hurts when you turn.",
+    "cuesEn": [
+      "Wedge one end of a barbell in a corner or landmine base, hold the other end at chest height with both hands",
+      "Swing the bar in an arc from one hip to the other, arms nearly straight",
+      "Turn from your hips and feet, not by bending your back",
+      "Move slowly under control, especially as you change direction"
+    ]
+  },
+  "rkc-plank": {
+    "setupVi": ["Trải thảm, hai bàn tay nắm lại, hai chân khép gần nhau"],
+    "mistakesVi": [
+      "Giữ lỏng như plank thường: siết mạnh mông, đùi và bụng cùng lúc",
+      "Nín thở vì siết: thở ngắn, đều qua kẽ răng"
+    ],
+    "breathingVi": "Thở ngắn và đều qua kẽ răng, không nín thở.",
+    "safetyVi": "Huyết áp cao chưa kiểm soát thì chọn plank thường thay bài này.",
+    "setupEn": ["Lay a mat down, hands in fists, feet close together"],
+    "mistakesEn": [
+      "Holding loose like a normal plank: squeeze glutes, thighs and abs hard all at once",
+      "Holding your breath while squeezing: take short, steady breaths through your teeth"
+    ],
+    "breathingEn": "Take short, steady breaths through your teeth, don't hold your breath.",
+    "safetyEn": "With uncontrolled high blood pressure, choose the regular plank instead.",
+    "cuesEn": [
+      "Get into a forearm plank with your elbows a little ahead of your shoulders",
+      "Squeeze your glutes and thighs and pull your elbows toward your toes without moving",
+      "The squeeze is all-out, so the hold is short; take short breaths through your teeth",
+      "Stop when you can't squeeze all-out any more, and log the real seconds"
+    ]
+  },
+  "ab-wheel-rollout": {
+    "setupVi": ["Đệm thảm dày dưới gối, chọn sàn phẳng cho con lăn chạy thẳng"],
+    "mistakesVi": [
+      "Võng lưng ở cuối quãng lăn: lăn ngắn lại, siết bụng trước khi đi",
+      "Con lăn chạy lệch một bên: siết đều hai tay, lăn chậm hơn"
+    ],
+    "breathingVi": "Hít vào trước khi lăn ra, thở ra khi kéo về.",
+    "safetyVi": "Bài nặng cho lưng dưới và vai: đau lưng hoặc vai thì dừng; đang thoát vị bụng thì hỏi bác sĩ trước.",
+    "setupEn": [
+      "Put a thick mat under your knees and pick a flat floor so the wheel rolls straight"
+    ],
+    "mistakesEn": [
+      "Back sagging at the end of the roll: roll shorter and brace before you go",
+      "The wheel drifting to one side: grip evenly with both hands and roll slower"
+    ],
+    "breathingEn": "Breathe in before rolling out, breathe out as you pull back.",
+    "safetyEn": "Hard on your lower back and shoulders: stop if either hurts; with an abdominal hernia, ask your doctor first.",
+    "cuesEn": [
+      "Kneel on a mat, hands on the wheel right under your shoulders",
+      "Roll out slowly, bracing your abs so your back doesn't sag",
+      "Only roll as far as you can keep your back flat, then pull back with your abs",
+      "When your back starts to sag, shorten the roll"
+    ]
+  },
+  "bird-dog": {
+    "setupVi": ["Trải thảm dưới gối, nhìn xuống sàn để cổ thẳng"],
+    "mistakesVi": [
+      "Nhấc chân quá cao làm võng lưng: chỉ duỗi chân ngang hông",
+      "Hông xoay theo chân: siết bụng, giữ hai bên hông ngang"
+    ],
+    "breathingVi": "Thở ra khi duỗi tay chân, hít vào khi thu về.",
+    "safetyVi": "Bài nhẹ, hợp để khởi động bụng hoặc khi muốn tập nhẹ.",
+    "setupEn": ["Put a mat under your knees and look at the floor to keep your neck straight"],
+    "mistakesEn": [
+      "Lifting your leg so high your back arches: reach it only to hip height",
+      "Hips turning with the leg: brace your abs and keep both hips level"
+    ],
+    "breathingEn": "Breathe out as you reach, breathe in as you come back.",
+    "safetyEn": "A gentle exercise, good for warming up your core or for a light day.",
+    "cuesEn": [
+      "On all fours, hands under your shoulders, knees under your hips",
+      "Reach the opposite arm and leg out, back flat as if balancing a glass of water on it",
+      "Pause for a beat at the end, bring them back, switch sides",
+      "Go slowly, without twisting your hips"
+    ]
+  },
+  "cable-reverse-crunch": {
+    "setupVi": ["Dùng dây cổ chân, nằm đủ xa để dây căng ngay từ đầu"],
+    "mistakesVi": [
+      "Chỉ co gối, hông không nhấc: cuộn hông khỏi sàn",
+      "Để tạ giật chân về: hạ chậm, giữ dây căng"
+    ],
+    "breathingVi": "Thở ra khi cuộn hông lên, hít vào khi hạ xuống.",
+    "safetyVi": "Đau lưng dưới thì dừng; đang thoát vị bụng thì hỏi bác sĩ trước.",
+    "setupEn": [
+      "Use an ankle strap and lie far enough away that the cable is tight from the start"
+    ],
+    "mistakesEn": [
+      "Only bending your knees, hips staying down: curl your hips off the floor",
+      "Letting the weight yank your legs back: lower slowly and keep tension"
+    ],
+    "breathingEn": "Breathe out as you curl your hips up, breathe in as you lower.",
+    "safetyEn": "Stop if your lower back hurts; with an abdominal hernia, ask your doctor first.",
+    "cuesEn": [
+      "Lie on your back facing a low cable, strap attached to your ankles",
+      "Curl your hips off the floor, bringing your knees toward your chest",
+      "Lower slowly, without letting the weight pull your legs back"
+    ]
+  },
+  "copenhagen-plank": {
+    "setupVi": ["Dùng ghế phẳng chắc, đặt thảm dưới khuỷu tay; mới tập thì gác ở gối"],
+    "mistakesVi": [
+      "Hông sụp xuống: nâng hông cho thẳng hàng vai và chân",
+      "Người đổ ra trước hoặc sau: giữ hông và vai chồng thẳng lên nhau"
+    ],
+    "breathingVi": "Thở đều suốt lúc giữ, không nín thở.",
+    "safetyVi": "Đau háng, gối hoặc vai thì dừng.",
+    "setupEn": ["Use a solid flat bench with a mat under your elbow; start with your knee on it"],
+    "mistakesEn": [
+      "Hips sagging: lift them in line with your shoulders and legs",
+      "Rolling forward or back: keep your hips and shoulders stacked"
+    ],
+    "breathingEn": "Breathe steadily throughout the hold, don't hold your breath.",
+    "safetyEn": "Stop if your groin, knee or shoulder hurts.",
+    "cuesEn": [
+      "Lie on your side next to a flat bench, elbow under your shoulder",
+      "Rest your top knee or ankle on the bench and lift your hips",
+      "Let the bottom leg hang or tuck it; resting on the knee is easier than the ankle",
+      "Stop when your hips drop or your groin hurts"
+    ]
+  },
+  "body-saw": {
+    "setupVi": ["Dùng khăn hoặc đĩa trượt dưới mũi chân trên sàn gỗ hay sàn nhẵn"],
+    "mistakesVi": [
+      "Đẩy bằng hông thay vì vai: giữ hông yên, để vai đẩy và kéo",
+      "Đi quá xa làm lưng võng: thu ngắn quãng cưa"
+    ],
+    "breathingVi": "Thở đều theo nhịp đẩy kéo, không nín thở.",
+    "safetyVi": "Đau vai hoặc lưng dưới thì dừng.",
+    "setupEn": ["Use a towel or slider under your toes on a wooden or smooth floor"],
+    "mistakesEn": [
+      "Pushing with your hips instead of your shoulders: keep your hips still and let your shoulders move you",
+      "Going so far your back sags: shorten the saw"
+    ],
+    "breathingEn": "Breathe steadily with each push and pull, don't hold your breath.",
+    "safetyEn": "Stop if your shoulders or lower back hurt.",
+    "cuesEn": [
+      "Get into a forearm plank with your toes on a towel on a smooth floor",
+      "Push your body back from your shoulders, then pull forward, like sawing",
+      "Keep your back flat throughout, only going as far as you can hold it",
+      "Stop the set when your back sags or your hips drop"
+    ]
+  },
+  "farmer-carry": {
+    "setupVi": ["Tìm lối đi trống, nhấc tạ bằng cách gập hông, lưng thẳng"],
+    "mistakesVi": [
+      "Rụt vai lên tai: kéo vai xuống và ra sau",
+      "Đi vội làm tạ đung đưa: bước ngắn, đều"
+    ],
+    "breathingVi": "Thở đều theo bước chân, không nín thở.",
+    "safetyVi": "Đau lưng dưới hoặc tay nắm không giữ nổi thì đặt tạ xuống.",
+    "setupEn": ["Find a clear lane and lift the weights by hinging at the hips, back straight"],
+    "mistakesEn": [
+      "Shrugging your shoulders up: pull them down and back",
+      "Rushing so the weights swing: take short, even steps"
+    ],
+    "breathingEn": "Breathe steadily with your steps, don't hold your breath.",
+    "safetyEn": "Put the weight down if your lower back hurts or your grip gives out.",
+    "cuesEn": [
+      "Hold a dumbbell at each side, stand tall, shoulders gently back",
+      "Walk with short, even steps, looking straight ahead",
+      "The photo shows a loaded frame; here you carry dumbbells",
+      "When your grip is about to slip, put the weights down and log the real seconds"
+    ]
+  },
+  "mcgill-curl-up": {
+    "setupVi": ["Trải thảm, đặt hai bàn tay dưới chỗ cong tự nhiên của lưng dưới"],
+    "mistakesVi": [
+      "Gập cằm vào ngực: giữ đầu và cổ thẳng như một khối",
+      "Nhấc quá cao thành gập bụng thường: chỉ nhấc vai khỏi sàn một chút"
+    ],
+    "breathingVi": "Thở đều, không nín thở khi giữ.",
+    "safetyVi": "Đau cổ thì nhấc thấp hơn hoặc đổi bài.",
+    "setupEn": ["Lay a mat down and put your hands under the natural curve of your lower back"],
+    "mistakesEn": [
+      "Tucking your chin to your chest: keep your head and neck in one line",
+      "Lifting so high it becomes a crunch: just raise your shoulders slightly off the floor"
+    ],
+    "breathingEn": "Breathe steadily, don't hold your breath during the hold.",
+    "safetyEn": "If your neck hurts, lift less or swap the exercise.",
+    "cuesEn": [
+      "Lie on your back, one knee bent and one leg straight, hands under your lower back",
+      "Lift your head and shoulders just a little, neck straight, lower back not bending",
+      "Hold a few seconds, lower down, and switch the bent leg between sets",
+      "If you feel your neck pulling, lift less"
+    ]
+  },
+  "decline-sit-up": {
+    "setupVi": ["Chỉnh ghế ít dốc lúc đầu, móc chân chắc vào đệm"],
+    "mistakesVi": [
+      "Giật người lên bằng tay: khoanh tay trước ngực, lên bằng bụng",
+      "Thả người rơi xuống: hạ chậm có kiểm soát"
+    ],
+    "breathingVi": "Thở ra khi cuộn lên, hít vào khi hạ xuống.",
+    "safetyVi": "Đang thoát vị, vừa mổ bụng, loãng xương hay đã gãy lún cột sống thì hỏi bác sĩ và bỏ bài gập; mới ngủ dậy chưa lâu thì đổi bài khác.",
+    "setupEn": ["Set the bench to a gentle slope at first and hook your feet in firmly"],
+    "mistakesEn": [
+      "Jerking up with your arms: cross them on your chest and rise with your abs",
+      "Dropping back down: lower slowly under control"
+    ],
+    "breathingEn": "Breathe out as you curl up, breathe in as you lower.",
+    "safetyEn": "With a hernia, recent abdominal surgery, osteoporosis or a spinal compression fracture, ask your doctor and skip curling exercises; right after waking up, pick another exercise.",
+    "cuesEn": [
+      "Hook your feet under the decline bench pads, lie back, arms crossed on your chest",
+      "Curl up from your shoulders through your back, no jerking",
+      "Lower slowly, stopping before your back rests fully on the bench",
+      "The steeper the bench, the harder; start with a gentle slope"
+    ]
+  },
+  "lying-leg-raise": {
+    "setupVi": ["Trải thảm; khó quá thì co gối một chút"],
+    "mistakesVi": [
+      "Võng lưng khi hạ chân: chỉ hạ tới chỗ lưng còn sát sàn",
+      "Thả chân rơi xuống: hạ chậm có kiểm soát"
+    ],
+    "breathingVi": "Thở ra khi nâng chân, hít vào khi hạ xuống.",
+    "safetyVi": "Đau lưng dưới thì co gối hoặc đổi bài; đang thoát vị bụng thì hỏi bác sĩ trước.",
+    "setupEn": ["Lay a mat down; if it's too hard, bend your knees a little"],
+    "mistakesEn": [
+      "Back arching as you lower: only go as low as your back stays down",
+      "Letting your legs drop: lower them slowly under control"
+    ],
+    "breathingEn": "Breathe out as you raise your legs, breathe in as you lower them.",
+    "safetyEn": "If your lower back hurts, bend your knees or swap the exercise; with an abdominal hernia, ask your doctor first.",
+    "cuesEn": [
+      "Lie on your back on a mat, hands under your hips or by your sides",
+      "Press your lower back down and raise both straight legs until they point up",
+      "Lower slowly, stopping when your back starts to lift off the floor",
+      "The photo shows it on a bench; here you lie on the floor"
+    ]
+  },
+  "push-up-walkout": {
+    "setupVi": ["Chọn sàn không trơn, đủ chỗ cho người nằm dài phía trước"],
+    "mistakesVi": [
+      "Đi tay quá xa làm lưng võng: dừng ở chỗ còn giữ được lưng phẳng",
+      "Hông lắc qua lại khi đi tay: đi bước nhỏ hơn, siết bụng"
+    ],
+    "breathingVi": "Thở đều theo từng bước tay.",
+    "safetyVi": "Đau cổ tay, vai hoặc lưng dưới thì dừng.",
+    "setupEn": ["Pick a non-slip floor with room to stretch out in front of you"],
+    "mistakesEn": [
+      "Walking out so far your back sags: stop where you can still keep it flat",
+      "Hips swaying as you walk: take smaller steps and brace your abs"
+    ],
+    "breathingEn": "Breathe steadily with each hand step.",
+    "safetyEn": "Stop if your wrists, shoulders or lower back hurt.",
+    "cuesEn": [
+      "Stand tall, bend down and put your hands on the floor in front of your feet",
+      "Walk your hands out in small steps to a push-up position, a little further if you can hold it",
+      "Brace your abs so your back doesn't sag with your hands far out",
+      "Walk your hands back and stand up: that's one rep"
+    ]
+  },
+  "hollow-hold": {
+    "setupVi": ["Trải thảm, nằm ngửa, tay duỗi dọc thân"],
+    "mistakesVi": [
+      "Lưng dưới nhấc khỏi sàn: nâng chân cao hơn hoặc co gối lại",
+      "Gồng cổ, cằm chĩa lên trần: thu cằm nhẹ, nhìn về phía chân"
+    ],
+    "breathingVi": "Thở đều suốt lúc giữ, không nín thở.",
+    "safetyVi": "Đau lưng dưới hoặc cổ thì dừng; đang thoát vị bụng thì hỏi bác sĩ trước.",
+    "setupEn": ["Lay a mat down and lie on your back, arms by your sides"],
+    "mistakesEn": [
+      "Lower back lifting off the floor: raise your legs higher or bend your knees",
+      "Straining your neck, chin pointing up: tuck your chin slightly and look toward your feet"
+    ],
+    "breathingEn": "Breathe steadily throughout the hold, don't hold your breath.",
+    "safetyEn": "Stop if your lower back or neck hurts; with an abdominal hernia, ask your doctor first.",
+    "cuesEn": [
+      "Lie on your back with your lower back pressed into the floor",
+      "Lift your shoulders and both legs off the floor, arms reaching behind your head",
+      "When your lower back starts to lift, bend your knees or bring your arms forward to make it easier",
+      "Breathe steadily and count the seconds out loud"
+    ]
+  },
+  "v-up": {
+    "setupVi": ["Trải thảm dày dưới lưng"],
+    "mistakesVi": [
+      "Giật người lên bằng đà: nâng lên đều, hạ chậm",
+      "Chỉ nâng chân, thân nằm yên: nâng thân và chân cùng lúc"
+    ],
+    "breathingVi": "Thở ra khi gập lên, hít vào khi hạ xuống.",
+    "safetyVi": "Đang thoát vị, vừa mổ bụng, loãng xương hay đã gãy lún cột sống thì hỏi bác sĩ và bỏ bài gập; mới ngủ dậy chưa lâu thì đổi bài khác.",
+    "setupEn": ["Lay a thick mat under your back"],
+    "mistakesEn": [
+      "Jerking up with momentum: rise smoothly and lower slowly",
+      "Only lifting your legs while your torso stays down: lift both together"
+    ],
+    "breathingEn": "Breathe out as you fold up, breathe in as you lower.",
+    "safetyEn": "With a hernia, recent abdominal surgery, osteoporosis or a spinal compression fracture, ask your doctor and skip curling exercises; right after waking up, pick another exercise.",
+    "cuesEn": [
+      "Lie on your back, arms reaching behind your head, legs straight",
+      "Lift your torso and legs together, reaching your hands to your toes",
+      "Lower slowly, without slamming your back down",
+      "If it's too hard, bend your knees on the way up"
+    ]
+  },
+  "mountain-climber": {
+    "setupVi": ["Chọn sàn không trơn, mang giày bám"],
+    "mistakesVi": [
+      "Mông chổng cao làm người gập: hạ hông cho người thẳng",
+      "Chân chạm đất nặng, lạch bạch: đặt chân nhẹ, nhịp đều"
+    ],
+    "breathingVi": "Thở đều theo nhịp chân, không nín thở.",
+    "safetyVi": "Đau cổ tay, vai hoặc háng thì dừng.",
+    "setupEn": ["Pick a non-slip floor and wear shoes with grip"],
+    "mistakesEn": [
+      "Hips piked so high you fold: lower them so your body is straight",
+      "Heavy, sloppy foot strikes: place your feet lightly at a steady pace"
+    ],
+    "breathingEn": "Breathe steadily with your legs, don't hold your breath.",
+    "safetyEn": "Stop if your wrists, shoulders or groin hurt.",
+    "cuesEn": [
+      "Get into a straight-arm push-up position, hands under your shoulders",
+      "Drive one knee then the other toward your chest at a steady pace",
+      "Keep your hips low, not piked up",
+      "Stop when your pace slows or your hips sway, and log the real seconds"
+    ]
+  },
+  "russian-twist": {
+    "setupVi": ["Trải thảm, ngồi lưng thẳng trước khi ngả ra sau"],
+    "mistakesVi": [
+      "Cong lưng tròn khi xoay: giữ ngực mở, lưng thẳng",
+      "Chỉ vung tay, thân không xoay: xoay cả vai theo tay"
+    ],
+    "breathingVi": "Thở ra mỗi lần xoay sang một bên.",
+    "safetyVi": "Đang thoát vị, vừa mổ bụng, loãng xương hay đã gãy lún cột sống thì hỏi bác sĩ và bỏ bài gập; mới ngủ dậy chưa lâu thì đổi bài khác.",
+    "setupEn": ["Lay a mat down and sit up straight before leaning back"],
+    "mistakesEn": [
+      "Rounding your back as you twist: keep your chest open and back straight",
+      "Only swinging your arms without turning: turn your shoulders with your hands"
+    ],
+    "breathingEn": "Breathe out each time you turn to a side.",
+    "safetyEn": "With a hernia, recent abdominal surgery, osteoporosis or a spinal compression fracture, ask your doctor and skip curling exercises; right after waking up, pick another exercise.",
+    "cuesEn": [
+      "Sit on a mat, knees bent, heels on the floor, leaning back a little",
+      "Turn your shoulders to one side, then the other, hands touching the floor by your hip",
+      "The photo shows a weight plate and anchored feet; here it's no weight, heels down",
+      "Each side counts as one rep, 20 at most"
+    ]
   }
 }

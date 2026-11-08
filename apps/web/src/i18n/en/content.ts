@@ -46,6 +46,11 @@ const EQUIPMENT_EN: Readonly<Record<string, string>> = {
   ez_bar: "EZ bar",
   kettlebell: "Kettlebell",
   plyo_box: "Plyo box",
+  medicine_ball: "Medicine ball",
+  jump_rope: "Jump rope",
+  mini_hurdle: "Low hurdles",
+  ab_wheel: "Ab wheel",
+  decline_bench: "Decline bench",
   bodyweight: "No equipment",
 };
 

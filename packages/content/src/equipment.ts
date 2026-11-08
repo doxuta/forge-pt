@@ -21,6 +21,11 @@ export const EQUIPMENT: Array<{ id: string; nameVi: string }> = [
   { id: "ez_bar", nameVi: "Thanh EZ" },
   { id: "kettlebell", nameVi: "Tạ ấm" },
   { id: "plyo_box", nameVi: "Bục nhảy" },
+  { id: "medicine_ball", nameVi: "Bóng tạ" },
+  { id: "jump_rope", nameVi: "Dây nhảy" },
+  { id: "mini_hurdle", nameVi: "Rào thấp" },
+  { id: "ab_wheel", nameVi: "Con lăn tập bụng" },
+  { id: "decline_bench", nameVi: "Ghế dốc xuống" },
   { id: "bodyweight", nameVi: "Không cần dụng cụ" },
 ];
 
