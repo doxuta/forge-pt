@@ -18,7 +18,7 @@ import {
   EyeIcon,
   EyeOffIcon,
 } from "../components/icons.tsx";
-import { savedLine } from "../components/NextSessionCard.tsx";
+import { BlockRows, savedLine } from "../components/NextSessionCard.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { GlassButton, LinkRow, Panel, Section } from "../components/ui.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
@@ -98,6 +98,10 @@ function weekError(err: unknown): string {
 // set cut in two.
 const sets = (x: number) => numberVi(Math.round(x));
 
+/** The week's jumps, "30–50" while some are only planned (a range), else one number. */
+const jumps = ([low, high]: [number, number]) =>
+  low === high ? numberVi(low) : `${numberVi(low)}–${numberVi(high)}`;
+
 /**
  * A translated line with one {key} filled by a styled node (a figure in its hue), so the sentence
  * stays whole in either language instead of being glued from fragments.
@@ -146,6 +150,7 @@ function SessionRow({ s, weekStart }: { s: WeekSession; weekStart: string }) {
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 t-head">{t(s.nameVi)}</span>
         <span className="mt-1 block t-sub text-text-2">{status}</span>
+        <BlockRows plyo={s.plyoIds} core={s.coreIds} />
       </span>
       {s.id && <ChevronRightIcon className="size-4 shrink-0 text-text-3" />}
     </>
@@ -290,6 +295,14 @@ function Week() {
                 <SessionRow key={i} s={s} weekStart={data.weekStart} />
               ))}
             </ul>
+            {data.plyoContacts && data.plyoContacts[1] > 0 && (
+              <p className="mx-[var(--margin)] mt-3 t-sub text-text-2">
+                {t("Plyometrics cả tuần: {count} lần bật nhảy", {
+                  count: jumps(data.plyoContacts),
+                  n: data.plyoContacts[1],
+                })}
+              </p>
+            )}
           </Section>
           <CheckinBlock />
           {/* A flat lift on a cut is no stall (spec §14), so "keep" has its own heading. */}

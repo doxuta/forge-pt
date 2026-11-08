@@ -1,4 +1,4 @@
-import { explain, imagesFor } from "@forge/content";
+import { exerciseById, explain, imagesFor } from "@forge/content";
 import { NOTE_FALLBACK, NOTE_HIDDEN, type TodayTargets, type WeekOverview } from "@forge/engine";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
@@ -102,6 +102,76 @@ it("lists done and planned sessions with minutes", async () => {
     "Thân dưới ASắp tới · khoảng 62 phút",
   ]);
   expect(screen.getByRole("link", { name: "Hôm nay" })).toHaveAttribute("href", "/");
+});
+
+const nameOf = (id: string) => exerciseById(id)?.nameVi ?? id;
+
+it("names each session's plyo and core lifts and the week's jumps (spec §4.1)", async () => {
+  openWeek({
+    "/api/week": [
+      200,
+      {
+        ...WEEK,
+        sessions: [
+          WEEK.sessions[0],
+          WEEK.sessions[1],
+          // medicine-ball-slam: a lift this bundle's catalog lacks (an old PWA on a new server).
+          {
+            ...WEEK.sessions[2],
+            plyoIds: ["box-jump", "medicine-ball-slam"],
+            coreIds: ["cable-crunch"],
+          },
+        ],
+        plyoContacts: [30, 50],
+      },
+    ],
+  });
+  const list = await screen.findByRole("list", { name: "Buổi tập" });
+  const rows = within(list)
+    .getAllByRole("listitem")
+    .map((li) => li.textContent);
+  expect(rows).toEqual([
+    "Thân trên AĐã tập thứ Hai · 58 phút",
+    "Thân dưới AĐã dừng Chủ nhật",
+    `Thân dưới ASắp tới · khoảng 62 phút${[
+      `Plyometrics: ${nameOf("box-jump")}, medicine-ball-slam`,
+      `Core: ${nameOf("cable-crunch")}`,
+    ].join("")}`,
+  ]);
+  expect(screen.getByText("Plyometrics cả tuần: 30–50 lần bật nhảy")).toBeInTheDocument();
+});
+
+it("says the week's jumps as one number once none is left to plan, and nothing at 0", async () => {
+  openWeek({ "/api/week": [200, { ...WEEK, plyoContacts: [24, 24] }] });
+  expect(await screen.findByText("Plyometrics cả tuần: 24 lần bật nhảy")).toBeInTheDocument();
+  cleanup();
+  // A copy saved before the count existed, or a week with no jumps: no line.
+  openWeek({ "/api/week": [200, { ...WEEK, plyoContacts: [0, 0] }] });
+  await screen.findByRole("list", { name: "Buổi tập" });
+  expect(screen.queryByText(/Plyometrics cả tuần/)).toBeNull();
+});
+
+it("speaks English on the rows and the jump count", async () => {
+  setLangForTest("en");
+  try {
+    openWeek({
+      "/api/week": [
+        200,
+        {
+          ...WEEK,
+          sessions: [{ ...WEEK.sessions[2], plyoIds: ["box-jump"], coreIds: ["cable-crunch"] }],
+          plyoContacts: [12, 20],
+        },
+      ],
+    });
+    expect(
+      await screen.findByText(`Plyometrics: ${exerciseById("box-jump")?.nameEn}`),
+    ).toBeInTheDocument();
+    expect(screen.getByText(`Core: ${exerciseById("cable-crunch")?.nameEn}`)).toBeInTheDocument();
+    expect(screen.getByText("Plyometrics this week: 12–20 jumps")).toBeInTheDocument();
+  } finally {
+    setLangForTest("vi");
+  }
 });
 
 it("leads each session with its first lift's photo, the tick on a done one", async () => {

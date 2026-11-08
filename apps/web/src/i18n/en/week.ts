@@ -23,6 +23,8 @@ export default {
   "Chủ nhật": "Sunday",
   "Đã tập {day} · {minutes}": "Done {day} · {minutes}",
   "Đã dừng {day}": "Stopped {day}",
+  "Plyometrics cả tuần: {count} lần bật nhảy":
+    "Plyometrics this week: {count} jump|Plyometrics this week: {count} jumps",
   "Sắp tới · khoảng {minutes}": "Up next · about {minutes}",
   "Tuần tập nhẹ": "Deload week",
   "Bớt tạ, bớt hiệp để cơ thể hồi lại.": "Lighter weights and fewer sets so your body can recover.",

@@ -132,6 +132,9 @@ export default {
   "Lý do": "Why",
   "Cách Forge chọn buổi tập này": "How Forge picked this workout",
   "Kế hoạch đã lưu lúc {time}": "Plan saved at {time}",
+  // A session's plyo and core lifts, on its card and on Tuần (spec §4.1).
+  "Plyometrics: {names}": "Plyometrics: {names}",
+  "Core: {names}": "Core: {names}",
   "Bài nào cũng dùng tới chỗ đang đau, nên hôm nay nghỉ. Đau mới thì nên đi khám trước khi tập lại.":
     "Every lift uses the painful area, so today is a rest day. With new pain, see a doctor before training it again.",
   "{n} bài · khoảng {minutes} phút":

@@ -1,3 +1,4 @@
+import { exerciseById } from "@forge/content";
 import type { PlannedExercise, PlannedSession, Reason, SyncOp } from "@forge/engine";
 import { onlineManager } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -140,6 +141,77 @@ it("enqueues session.start with a client UUID when starting", async () => {
   const active = await db.activeSession.get("current");
   expect(active).toMatchObject({ sessionId: op.id, slotKey: "upper_a", plan: PLAN, logs: [] });
   expect(active?.startedAt).toBe(op.startedAt);
+});
+
+const nameOf = (id: string) => exerciseById(id)?.nameVi ?? id;
+const asRole = (e: PlannedExercise, role: PlannedExercise["role"]): PlannedExercise => ({
+  ...e,
+  role,
+});
+const LOWER: PlannedSession = {
+  ...PLAN,
+  slotKey: "lower_a",
+  nameVi: "Thân dưới A",
+  exercises: [
+    asRole(exercise("lower_a:plyo:0", "box-jump"), "plyo"),
+    asRole(exercise("lower_a:plyo:1", "broad-jump"), "plyo"),
+    exercise("lower_a:0", "barbell-back-squat"),
+    asRole(exercise("lower_a:5", "cable-crunch"), "accessory"),
+  ],
+};
+
+it("names the plan's plyo and core lifts on the card, and has no row for none (spec §4.1)", async () => {
+  cacheOwner();
+  mockFetch({ "/api/sessions/next": [200, { slotKey: "lower_a", plan: LOWER }] });
+  renderAt("/");
+  expect(
+    await screen.findByText(`Plyometrics: ${nameOf("box-jump")}, ${nameOf("broad-jump")}`),
+  ).toBeInTheDocument();
+  expect(screen.getByText(`Core: ${nameOf("cable-crunch")}`)).toBeInTheDocument();
+  expect(screen.getByText("4 bài · khoảng 55 phút")).toBeInTheDocument();
+});
+
+it("shows no Plyometrics or Core row on a plan without either", async () => {
+  cacheOwner();
+  mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }] });
+  renderAt("/");
+  await screen.findByText("2 bài · khoảng 55 phút");
+  expect(screen.queryByText(/^Plyometrics:/)).toBeNull();
+  expect(screen.queryByText(/^Core:/)).toBeNull();
+});
+
+// The PWA asks before it updates (registerType "prompt"), so a phone can run an old bundle whose
+// catalog lacks a lift the new server plans. The card must still work.
+it("still shows and starts a plan holding a lift this bundle does not know", async () => {
+  cacheOwner();
+  const plan: PlannedSession = {
+    ...LOWER,
+    exercises: [
+      {
+        ...asRole(exercise("lower_a:plyo:0", "medicine-ball-slam"), "plyo"),
+        reasons: [{ ruleId: "plyo.block" }],
+      },
+      ...LOWER.exercises.slice(2),
+    ],
+  };
+  mockFetch({ "/api/sessions/next": [200, { slotKey: "lower_a", plan }] });
+  renderAt("/");
+  expect(
+    await screen.findByRole("heading", { name: "Buổi tiếp theo: Thân dưới A" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("3 bài · khoảng 55 phút")).toBeInTheDocument();
+  // Unknown: in no row; the known core lift still is.
+  expect(screen.queryByText(/^Plyometrics:/)).toBeNull();
+  expect(screen.getByText(`Core: ${nameOf("cable-crunch")}`)).toBeInTheDocument();
+  // Lý do names it by its id.
+  fireEvent.click(screen.getByRole("button", { name: "Cách Forge chọn buổi tập này" }));
+  const why = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });
+  expect(within(why).getByText("Bài: medicine-ball-slam")).toBeInTheDocument();
+  fireEvent.click(within(why).getByRole("button", { name: "Đóng" }));
+  // And it starts: the workout lists it.
+  fireEvent.click(screen.getByRole("button", { name: "Bắt đầu" }));
+  expect(await screen.findByRole("heading", { name: "Thân dưới A" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Mở bài medicine-ball-slam" })).toBeInTheDocument();
 });
 
 const activeOf = (sessionId: string): ActiveSession => ({

@@ -1,5 +1,6 @@
 import { exerciseById, imagesFor, MUSCLE_VI } from "@forge/content";
 import {
+  blockIds,
   JOINT_VI,
   JOINTS,
   type Joint,
@@ -306,6 +307,28 @@ function musclesOf(plan: PlannedSession): string[] {
   for (const e of plan.exercises)
     for (const m of exerciseById(e.exerciseId)?.primary ?? []) seen.add(m);
   return [...seen].map((m) => capitalized(t(MUSCLE_VI[m])));
+}
+
+/**
+ * "Plyometrics: …" and "Core: …" under a session (spec §4.1), each only when it has any. Block
+ * spans, so a row inside a link (Tuần) stays valid HTML.
+ */
+export function BlockRows({ plyo = [], core = [] }: { plyo?: string[]; core?: string[] }) {
+  const names = (ids: string[]) => ids.map((id) => exName(exerciseById(id), id)).join(", ");
+  return (
+    <>
+      {plyo.length > 0 && (
+        <span className="block t-sub text-text-2">
+          {t("Plyometrics: {names}", { names: names(plyo) })}
+        </span>
+      )}
+      {core.length > 0 && (
+        <span className="block t-sub text-text-2">
+          {t("Core: {names}", { names: names(core) })}
+        </span>
+      )}
+    </>
+  );
 }
 
 class ActiveSessionExists extends Error {
@@ -642,6 +665,12 @@ function PlanCard({
             {muscles.join(", ")}
           </p>
         )}
+        <BlockRows
+          {...blockIds(
+            plan.exercises.map((e) => e.exerciseId),
+            exerciseById,
+          )}
+        />
         <HeroPhotos plan={plan} />
         {readiness && <p className="mt-3 t-body">{readinessText(readiness)}</p>}
         {typeof status === "object" && (
