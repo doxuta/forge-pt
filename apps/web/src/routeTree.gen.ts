@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as OnboardRouteImport } from './routes/_onboard'
 import { Route as DangNhapRouteImport } from './routes/dang-nhap'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
+import { Route as AppBaiTapRouteImport } from './routes/_app.bai-tap'
 import { Route as AppCaiDatRouteImport } from './routes/_app.cai-dat'
 import { Route as AppInbodyRouteImport } from './routes/_app.inbody'
 import { Route as AppPhanTichRouteImport } from './routes/_app.phan-tich'
@@ -47,6 +48,11 @@ const DangNhapRoute = DangNhapRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBaiTapRoute = AppBaiTapRouteImport.update({
+  id: '/bai-tap',
+  path: '/bai-tap',
   getParentRoute: () => AppRoute,
 } as any)
 const AppCaiDatRoute = AppCaiDatRouteImport.update({
@@ -138,6 +144,7 @@ const OnboardBatDauPhongGymRoute = OnboardBatDauPhongGymRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/dang-nhap': typeof DangNhapRoute
+  '/bai-tap': typeof AppBaiTapRoute
   '/cai-dat': typeof AppCaiDatRoute
   '/inbody': typeof AppInbodyRoute
   '/phan-tich': typeof AppPhanTichRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/dang-nhap': typeof DangNhapRoute
+  '/bai-tap': typeof AppBaiTapRoute
   '/cai-dat': typeof AppCaiDatRoute
   '/inbody': typeof AppInbodyRoute
   '/phan-tich': typeof AppPhanTichRoute
@@ -182,6 +190,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/_onboard': typeof OnboardRouteWithChildren
   '/dang-nhap': typeof DangNhapRoute
+  '/_app/bai-tap': typeof AppBaiTapRoute
   '/_app/cai-dat': typeof AppCaiDatRoute
   '/_app/inbody': typeof AppInbodyRoute
   '/_app/phan-tich': typeof AppPhanTichRoute
@@ -206,6 +215,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/dang-nhap'
+    | '/bai-tap'
     | '/cai-dat'
     | '/inbody'
     | '/phan-tich'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/dang-nhap'
+    | '/bai-tap'
     | '/cai-dat'
     | '/inbody'
     | '/phan-tich'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/_onboard'
     | '/dang-nhap'
+    | '/_app/bai-tap'
     | '/_app/cai-dat'
     | '/_app/inbody'
     | '/_app/phan-tich'
@@ -304,6 +316,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/bai-tap': {
+      id: '/_app/bai-tap'
+      path: '/bai-tap'
+      fullPath: '/bai-tap'
+      preLoaderRoute: typeof AppBaiTapRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/cai-dat': {
@@ -429,6 +448,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppBaiTapRoute: typeof AppBaiTapRoute
   AppCaiDatRoute: typeof AppCaiDatRoute
   AppInbodyRoute: typeof AppInbodyRoute
   AppPhanTichRoute: typeof AppPhanTichRoute
@@ -443,6 +463,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppBaiTapRoute: AppBaiTapRoute,
   AppCaiDatRoute: AppCaiDatRoute,
   AppInbodyRoute: AppInbodyRoute,
   AppPhanTichRoute: AppPhanTichRoute,

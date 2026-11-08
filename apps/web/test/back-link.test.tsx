@@ -24,6 +24,8 @@ const WITH_BACK: [path: string, title: string][] = [
   ["/cai-dat#ke-hoach", "Kế hoạch “nếu… thì…”"],
   ["/cai-dat#ho-so", "Hồ sơ"],
   ["/thu-nghiem", "Đồng hồ nghỉ"],
+  ["/bai-tap", "Kho bài tập"],
+  ["/bai-tap?bai=front-plank", "Plank cẳng tay"],
 ];
 
 it("puts a 44 pt glass back button at the left of the navbar on pushed screens only", async () => {
