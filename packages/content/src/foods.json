@@ -2,7 +2,7 @@
   {
     "id": "pho-bo",
     "nameVi": "Phở bò",
-    "aliases": ["phở tái", "phở chín", "phở tái chín", "phở"],
+    "aliases": ["phở tái", "phở chín", "phở tái chín", "phở", "phở bò tái"],
     "category": "bun-pho-mi",
     "priority": "A",
     "serving": "1 tô",
@@ -1406,7 +1406,7 @@
   {
     "id": "tom-rim",
     "nameVi": "Tôm rim",
-    "aliases": [],
+    "aliases": ["tôm kho tàu"],
     "category": "hai-san",
     "priority": "A",
     "serving": "1 phần",
@@ -2264,7 +2264,7 @@
   {
     "id": "nuoc-cam",
     "nameVi": "Nước cam",
-    "aliases": ["cam vắt"],
+    "aliases": ["cam vắt", "nước ép cam"],
     "category": "do-uong",
     "priority": "A",
     "serving": "1 ly",
@@ -5010,7 +5010,7 @@
   {
     "id": "rau-cu-xao",
     "nameVi": "Rau củ xào",
-    "aliases": ["rau xào thập cẩm", "rau củ xào thập cẩm"],
+    "aliases": ["rau xào thập cẩm", "rau củ xào thập cẩm", "rau xào"],
     "category": "rau-dua",
     "priority": "A",
     "serving": "1 đĩa",
@@ -5090,7 +5090,7 @@
   {
     "id": "kim-chi",
     "nameVi": "Kim chi",
-    "aliases": ["kim chi cải thảo"],
+    "aliases": ["kim chi cải thảo", "kimchi"],
     "category": "rau-dua",
     "priority": "A",
     "serving": "1 phần",
@@ -6066,7 +6066,7 @@
   {
     "id": "nuoc-loc",
     "nameVi": "Nước lọc",
-    "aliases": ["nước suối", "nước khoáng", "nước tinh khiết"],
+    "aliases": ["nước suối", "nước khoáng", "nước tinh khiết", "nước"],
     "category": "do-uong",
     "priority": "A",
     "serving": "1 chai",
