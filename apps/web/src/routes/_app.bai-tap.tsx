@@ -10,7 +10,7 @@ import { type Muscle, normalizeVi } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "konsta/react";
-import { useId, useState } from "react";
+import { type Dispatch, type SetStateAction, useId, useState } from "react";
 import { ExerciseCover, ExerciseImages } from "../components/ExerciseImages.tsx";
 import { ExerciseVideo } from "../components/ExerciseVideo.tsx";
 import { ChevronRightIcon } from "../components/icons.tsx";
@@ -63,13 +63,19 @@ const matchesChip = (chip: Chip) => (e: (typeof EXERCISES)[number]) =>
 function ExerciseLibrary() {
   const { bai } = Route.useSearch();
   const ex = bai ? exerciseById(bai) : undefined;
-  return ex ? <ExerciseDetail ex={ex} /> : <ExerciseList />;
+  // Held here, not in the list: back from a lift finds the list as it was left.
+  const filter = useState<Filter>({ text: "", chip: null, mine: false });
+  return ex ? <ExerciseDetail ex={ex} /> : <ExerciseList filter={filter} />;
 }
 
-function ExerciseList() {
-  const [text, setText] = useState("");
-  const [chip, setChip] = useState<Chip | null>(null);
-  const [mine, setMine] = useState(false);
+type Filter = { text: string; chip: Chip | null; mine: boolean };
+
+function ExerciseList({
+  filter: [{ text, chip, mine }, setFilter],
+}: {
+  filter: [Filter, Dispatch<SetStateAction<Filter>>];
+}) {
+  const set = (next: Partial<Filter>) => setFilter((f) => ({ ...f, ...next }));
   const inputId = useId();
   const chipsId = useId();
   // Offline the owned list is unknown, so the chip hides rather than filtering on nothing.
@@ -115,7 +121,7 @@ function ExerciseList() {
           maxLength={60}
           placeholder={t("Tìm: plyo, core, bụng…")}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => set({ text: e.target.value })}
           className="min-h-11 w-full rounded-full bg-fill-3 px-4 t-body outline-none placeholder:text-text-3"
         />
       </div>
@@ -126,9 +132,9 @@ function ExerciseList() {
         aria-labelledby={chipsId}
         className="flex gap-2 overflow-x-auto px-[var(--margin)] pt-3 pb-1 [scrollbar-width:none]"
       >
-        {have && <li>{pill(mine, t("Hợp dụng cụ của tôi"), () => setMine((m) => !m))}</li>}
+        {have && <li>{pill(mine, t("Hợp dụng cụ của tôi"), () => set({ mine: !mine }))}</li>}
         {chips.map(([id, label]) => (
-          <li key={id}>{pill(chip === id, label, () => setChip((c) => (c === id ? null : id)))}</li>
+          <li key={id}>{pill(chip === id, label, () => set({ chip: chip === id ? null : id }))}</li>
         ))}
       </ul>
       <Section id="bai-tap-ket-qua" title={t("{n} bài", { n: shown.length })} list>

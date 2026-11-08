@@ -131,6 +131,11 @@ it("opens a lift's guide, photos and video to read, with nothing to add it to a 
     screen.getByRole("link", { name: new RegExp(`^Mở trên YouTube – ${plank?.nameVi}`) }),
   ).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Thêm|Đổi/ })).not.toBeInTheDocument();
+  // Back finds the list as it was left.
+  fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
+  expect(await screen.findByRole("searchbox", { name: "Tìm bài tập" })).toHaveValue("plank");
+  expect(listed()).toContain("front-plank");
+  expect(listed().length).toBeLessThan(EXERCISES.length);
   // An unknown id falls back to the list.
   renderAt("/bai-tap?bai=khong-co");
   expect(await screen.findAllByRole("heading", { level: 1, name: "Kho bài tập" })).toHaveLength(1);
