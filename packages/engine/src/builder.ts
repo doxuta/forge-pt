@@ -246,6 +246,9 @@ export const isFlexion = (e: Exercise): boolean =>
 // an intermediate's rotation, and an above-novice fill takes one last; still a swap choice).
 // Upgrade path: a catalog field if the list grows.
 export const LIGHT_CORE: ReadonlySet<string> = new Set(["dead-bug", "bird-dog"]);
+/** A swap-only core lift (spec §4.4: bicycle crunch, Russian twist): never scheduled, 3x20 at most. */
+const swapOnly = (e: Exercise) => e.pattern === "core" && e.coreType === undefined;
+const SWAP_ONLY_MAX_SETS = 3;
 
 function pushUnique(reasons: Reason[], r: Reason): void {
   const key = JSON.stringify(r);
@@ -423,12 +426,13 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   const plan = (d: Draft): PlannedExercise => {
     const { ex, itemKey } = d;
     const shell = { itemKey, exerciseId: ex.id, role: d.role, restSec: restSecFor(ex) };
+    const setCount = swapOnly(ex) ? Math.min(d.setCount, SWAP_ONLY_MAX_SETS) : d.setCount;
     const repeat = (
       targetReps: [number, number],
       targetRir: number | null,
       loadKg: number | null,
     ) =>
-      Array.from({ length: d.setCount }, () => ({
+      Array.from({ length: setCount }, () => ({
         targetReps: [targetReps[0], targetReps[1]] as [number, number],
         targetRir,
         loadKg,
@@ -837,7 +841,8 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   }
 
   // Step 7: up to 3 ranked substitutes per exercise, never one already in the session; a plyo or
-  // core lift lists every valid one (spec §4.2).
+  // core lift lists every valid one (spec §4.2), but a swap-only lift only on an item of 3 sets or
+  // fewer, as the plan never changes its set count mid-session.
   const ids = new Set(exercises.map((e) => e.exerciseId));
   exercises = exercises.map((e) => {
     const ex = byId.get(e.exerciseId) as Exercise;
@@ -845,6 +850,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     const substitutes = rankSubstitutes(ex, input.catalog, ctx, input.catalog.length)
       .map((x) => x.exerciseId)
       .filter((id) => !ids.has(id) && fits(byId.get(id) as Exercise))
+      .filter((id) => e.sets.length <= SWAP_ONLY_MAX_SETS || !swapOnly(byId.get(id) as Exercise))
       .slice(0, all ? undefined : 3);
     return { ...e, substitutes };
   });

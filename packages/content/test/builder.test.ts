@@ -1472,6 +1472,38 @@ it("offers the bicycle crunch and the Russian twist only as swaps, at most 20 re
   );
   expect(subs.length).toBeGreaterThan(0);
   for (const e of subs) expect(e.substitutes).toContain("russian-twist");
+  // 3x20 at most (spec §4.4), on a 4-set abs focus item too, when the swap holds there.
+  for (const id of ["bicycle-crunch", "russian-twist"]) {
+    const s = buildSession(
+      base({
+        templateKey: "ulppl5",
+        slotKey: "push",
+        lastExerciseForItem: new Map([["push:focus:abs", id]]),
+        focus: {
+          muscles: ["abs"],
+          placements: [{ slotKey: "push", muscle: "abs", sets: 4 }],
+          rows: [{ muscle: "abs", target: 4, planned: 4 }],
+        },
+      }),
+    );
+    const e = s.exercises.find((x) => x.exerciseId === id);
+    expect(e?.itemKey, id).toBe("push:focus:abs");
+    expect(e?.sets.length, id).toBe(3);
+    // A 4-set item never offers one: a swap mid-session keeps the item's set count.
+    const fourCore = buildSession(
+      base({
+        templateKey: "ulppl5",
+        slotKey: "push",
+        focus: {
+          muscles: ["abs"],
+          placements: [{ slotKey: "push", muscle: "abs", sets: 4 }],
+          rows: [{ muscle: "abs", target: 4, planned: 4 }],
+        },
+      }),
+    ).exercises.find((x) => x.itemKey === "push:focus:abs");
+    expect(fourCore?.sets.length).toBe(4);
+    expect(fourCore?.substitutes).not.toContain(id);
+  }
   // A swing is a loaded hinge, never an e1RM lift.
   expect(exerciseById("kettlebell-swing")).toMatchObject({
     pattern: "hinge",
