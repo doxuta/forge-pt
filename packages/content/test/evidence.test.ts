@@ -383,6 +383,21 @@ it("never tells a kidney user to eat more protein (owner ruling)", () => {
   expect(ladder.detailEn).toContain("Forge doesn't count protein");
 });
 
+it("keeps the fiber line of the macros card when fat and carbs are left out (pregnancy)", () => {
+  const full = explain({
+    ruleId: "macros.split",
+    params: { fat: 55, carb: 256, fiber: 25, fiberMin: 18 },
+  });
+  expect(full.bodyVi).toContain("Hôm nay: béo 55 g, tinh bột 256 g.");
+  expect(full.bodyVi).toContain("Chất xơ hôm nay ít nhất 18 g, tốt nhất 25 g.");
+  expect(full.bodyEn).toContain("Today: fat 55 g, carbs 256 g.");
+  const fiberOnly = explain({ ruleId: "macros.split", params: { fiber: 25, fiberMin: 18 } });
+  expect(fiberOnly.bodyVi).toContain("Chất xơ hôm nay ít nhất 18 g, tốt nhất 25 g.");
+  expect(fiberOnly.bodyEn).toContain("Fiber today: at least 18 g, ideally 25 g.");
+  expect(fiberOnly.bodyVi).not.toMatch(/Hôm nay: béo|\{/);
+  expect(fiberOnly.bodyEn).not.toMatch(/Today: fat|\{/);
+});
+
 it("sets no calorie target while pregnant or breastfeeding, as NASEM 2023 says need rises", () => {
   const limits = explain({ ruleId: "safety.limits" });
   expect(limits.bodyVi).toContain(

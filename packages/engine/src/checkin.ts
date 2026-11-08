@@ -684,7 +684,8 @@ export function targetsView(x: {
     ctx,
     priorKcal: prior,
   });
-  if (capped.bound.length > 0 || warnings.length > 0)
+  // Pregnant or breastfeeding: no kcal figure as a target or a limit (NASEM 2023), so no floor.
+  if (!ctx.limits.noCalorieDeficit && (capped.bound.length > 0 || warnings.length > 0))
     reasons.push({
       ruleId: "energy.caps",
       params: { floor: ENERGY.floorKcal[ctx.sex], gap: Math.abs(targetKcal - e) },
@@ -703,12 +704,10 @@ export function targetsView(x: {
   });
   reasons.push({
     ruleId: "macros.split",
-    params: {
-      fat: macros.fatG,
-      carb: macros.carbG,
-      fiber: macros.fiberG,
-      fiberMin: macros.fiberMinG,
-    },
+    // Fat and carbs are shares of the kcal target, which a pregnant or breastfeeding user has not.
+    params: ctx.limits.noCalorieDeficit
+      ? { fiber: macros.fiberG, fiberMin: macros.fiberMinG }
+      : { fat: macros.fatG, carb: macros.carbG, fiber: macros.fiberG, fiberMin: macros.fiberMinG },
   });
   if (Object.values(ctx.limits).some(Boolean)) reasons.push({ ruleId: "safety.limits" });
 

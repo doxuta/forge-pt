@@ -1340,7 +1340,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Béo, tinh bột, chất xơ",
     bodyVi:
       "Ngoài đạm, phần năng lượng còn lại chia cho chất béo và tinh bột; chất xơ có mức riêng. " +
-      "Hôm nay: béo {fat} g, tinh bột {carb} g, chất xơ ít nhất {fiberMin} g, tốt nhất {fiber} g. " +
+      "Hôm nay: béo {fat} g, tinh bột {carb} g. " +
+      "Chất xơ hôm nay ít nhất {fiberMin} g, tốt nhất {fiber} g. " +
       "Tinh bột là nguồn năng lượng chính cho buổi tập, còn chất béo theo khuyến nghị sức khỏe chung.",
     detailVi:
       "Forge đặt béo khoảng 27% năng lượng và ít nhất 0,5 g mỗi kg cân nặng; tinh bột là phần còn lại. " +
@@ -1350,7 +1351,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleEn: "Fat, carbs and fiber",
     bodyEn:
       "After protein, the rest of your energy is split between fat and carbs; fiber has its own target. " +
-      "Today: fat {fat} g, carbs {carb} g, fiber at least {fiberMin} g, ideally {fiber} g. " +
+      "Today: fat {fat} g, carbs {carb} g. " +
+      "Fiber today: at least {fiberMin} g, ideally {fiber} g. " +
       "Carbs are the main fuel for your workouts, while fat follows general health advice.",
     detailEn:
       "Forge sets fat at about 27% of energy and at least 0.5 g per kg of body weight; carbs are the rest. " +

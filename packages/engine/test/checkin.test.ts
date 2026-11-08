@@ -1118,6 +1118,26 @@ it("shows this week's change, its undo and the safety re-clamp on read", () => {
   expect(pregnant.status).toBe("paused_screening");
   expect(pregnant.reasons.map((r) => r.ruleId)).toContain("safety.limits");
   expect(pregnant.reasons.map((r) => r.ruleId)).not.toContain("checkin.calibrating");
+  // No kcal figure as a target or a limit (NASEM 2023): no caps card, and fat and carbs (shares of
+  // the internal kcal) leave the macros card; protein and fiber stay.
+  expect(pregnant.reasons.find((r) => r.ruleId === "macros.split")?.params).toEqual({
+    fiber: pregnant.macros.fiberG,
+    fiberMin: pregnant.macros.fiberMinG,
+  });
+  // A lean cut warns (BMI under 20), which would bring the caps card and its kcal floor.
+  const lean: EnergyContext = {
+    ...A,
+    sex: "female",
+    age: 28,
+    heightCm: 155,
+    weightKg: 47,
+    waistCm: null,
+    level: "novice",
+    limits: { ...NONE, noCalorieDeficit: true },
+  };
+  const leanView = targetsView({ records: [startRecord(lean, DAY0)], ctx: lean, today: DAY0 });
+  expect(leanView.warnings).toEqual(["lean_cut"]);
+  expect(leanView.reasons.map((r) => r.ruleId)).not.toContain("energy.caps");
   // pregnancy screened the day after the 11-23 adjustment: the re-clamp wins and the stored change is no longer offered;
   // no deficit is measured on max(2681, formula 2801), the same level the weekly freeze uses
   expect(
