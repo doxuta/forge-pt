@@ -182,6 +182,22 @@ it("EVIDENCE-1: intermediate ul4 trains arms directly when the time allows and s
     expect(reasons).toContainEqual({ ruleId: "volume.band", params: { muscle } });
 });
 
+// Audit W3: the same reasoning holds for an advanced lifter, who had no direct arm work in ul4.
+it("W3: advanced ul4 trains arms directly at 90 minutes, and the upper days still fit", () => {
+  let plyo = 0;
+  const week = TEMPLATES.ul4.slots.map((slot) => {
+    const s = buildSession(
+      base({ level: "advanced", slotKey: slot.key, goal: "gain", plyoSessionsThisWeek: plyo }),
+    );
+    if (s.exercises.some((e) => e.role === "plyo")) plyo++;
+    return s;
+  });
+  const v = fractionalSetsFromPlans(week, exerciseById);
+  expect(v.biceps).toBeGreaterThanOrEqual(9);
+  expect(v.triceps).toBeGreaterThanOrEqual(10);
+  for (const s of week) expect(s.estimatedMinutes, s.slotKey).toBeLessThanOrEqual(90);
+});
+
 // ACSM 2026 (Currier et al., MSSE 58(4):851-872): >= 10 sets/muscle/week enhances hypertrophy with no
 // exception by training status, so a novice week carries the intermediate dose; novices differ in
 // load (calibration at RIR 3, then double progression), not in sets.
@@ -1163,7 +1179,7 @@ it("EQUIPMENT: a full gym gets the same week as before the machine stand-ins", (
     "ul4/novice/90": "upper_a 33322422 | lower_a 33333333 | upper_b 33232422 | lower_b 33333333",
     "ul4/advanced/45": "upper_a 4424 | lower_a 422222 | upper_b 445 | lower_b 422222",
     "ul4/advanced/60": "upper_a 442225 | lower_a 2433243 | upper_b 442315 | lower_b 2433243",
-    "ul4/advanced/90": "upper_a 4433253 | lower_a 33433343 | upper_b 4433253 | lower_b 33433343",
+    "ul4/advanced/90": "upper_a 44332532 | lower_a 33433343 | upper_b 44332532 | lower_b 33433343",
     "ulppl5/novice/45": "upper 33223 | lower 322222 | push 33242 | pull 3443 | legs 322222",
     "ulppl5/novice/60": "upper 3322242 | lower 33332233 | push 33243 | pull 3443 | legs 22333333",
     "ulppl5/novice/90": "upper 3322242 | lower 33332233 | push 33243 | pull 3443 | legs 33333333",
