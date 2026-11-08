@@ -109,8 +109,9 @@ export function overCap(n: number): { asked?: number } {
 }
 
 // Normalized unit words. Dropped only right after an amount: "cái" (unit) and "cải" (greens) are
-// both "cai", so "cải xào" must keep its first word.
-const UNITS = new Set([
+// both "cai", so "cải xào" must keep its first word. The dish checker (content foodCheck.ts) allows
+// only these as a serving's unit.
+export const UNITS: ReadonlySet<string> = new Set([
   "to",
   "dia",
   "chen",
