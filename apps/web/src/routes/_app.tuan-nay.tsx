@@ -380,6 +380,10 @@ function Week() {
           <CheckinBlock />
         </>
       )}
+      {/* Outside the week's branches: the catalog ships with the app, offline or with no program. */}
+      <LinkRow className="mt-8" onClick={() => void navigate({ to: "/bai-tap" })}>
+        {t("Kho bài tập")}
+      </LinkRow>
       {why && <WhySheet reasons={why.reasons} topics={why.topics} onClose={() => setWhy(null)} />}
     </TabPage>
   );

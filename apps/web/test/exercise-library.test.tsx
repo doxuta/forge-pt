@@ -136,6 +136,20 @@ it("opens a lift's guide, photos and video to read, with nothing to add it to a 
   expect(await screen.findAllByRole("heading", { level: 1, name: "Kho bài tập" })).toHaveLength(1);
 });
 
+it("is reached from Tuần này, even with no week to show, and from Cài đặt", async () => {
+  signIn(); // /api/week rejects: offline with no saved week
+  const week = renderAt("/tuan-nay");
+  fireEvent.click(await screen.findByRole("button", { name: "Kho bài tập" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Kho bài tập" })).toBeInTheDocument();
+  week.unmount();
+
+  renderAt("/cai-dat");
+  const link = await screen.findByRole("link", { name: "Kho bài tập" });
+  expect(link).toHaveAttribute("href", "/bai-tap");
+  fireEvent.click(link);
+  expect(await screen.findByRole("heading", { level: 1, name: "Kho bài tập" })).toBeInTheDocument();
+});
+
 it("speaks English, abs included", async () => {
   setLangForTest("en");
   signIn(["plyo_box"]);

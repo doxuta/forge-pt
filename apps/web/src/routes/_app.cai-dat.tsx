@@ -96,7 +96,10 @@ function Row({
   value?: string;
   Icon: Icon;
   tile: TileColour;
-} & ({ to: "/thu-vien" | "/thu-nghiem"; hash?: undefined } | { to: "/cai-dat"; hash: string })) {
+} & (
+  | { to: "/thu-vien" | "/bai-tap" | "/thu-nghiem"; hash?: undefined }
+  | { to: "/cai-dat"; hash: string }
+)) {
   return (
     <li>
       {/* The hairline starts after the tile, as in iOS. */}
@@ -249,6 +252,7 @@ function OtherScreens() {
     <Section id="khac-title" title={t("Khác")} list>
       <List strong inset className="my-0!">
         <Row to="/thu-vien" title={t("Thư viện kiến thức")} Icon={BookIcon} tile="gray" />
+        <Row to="/bai-tap" title={t("Kho bài tập")} Icon={DumbbellIcon} tile="gray" />
         <Row to="/thu-nghiem" title={t("Đồng hồ nghỉ")} Icon={TimerIcon} tile="gray" />
       </List>
     </Section>
