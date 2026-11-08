@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { AuthVars } from "../src/auth/middleware.ts";
 import { requireUser } from "../src/auth/middleware.ts";
 import { requireNotBlocked } from "../src/auth/screening-guard.ts";
+import { loadEngineInputs } from "../src/training/assemble.ts";
 import { authed, setupApp } from "./utils.ts";
 
 const profile = {
@@ -158,6 +159,39 @@ describe("screening", () => {
       ["clear", clock.now],
     ]);
     expect(rows[0]).toMatchObject({ userId: u.userId, answers: { ...answers, symptoms: true } });
+  });
+
+  it("reads a kidney row stored before kidney disease counted as known disease by today's rules", async () => {
+    const { app, db, clock } = await setupApp();
+    const u = await authed(app, db, clock);
+    // What screen() stored for this row then: renal disease was not known disease yet.
+    await db.insert(screenings).values({
+      userId: u.userId,
+      answers: { ...answers, exercisesRegularly: false, kidneyDisease: true },
+      status: "clear",
+      limits: {
+        noCalorieDeficit: false,
+        deficitCapMild: false,
+        noHighProtein: true,
+        moderateOnly: false,
+        startNovice: true,
+      },
+      attestedAt: null,
+      createdAt: clock.now,
+    });
+    const res = await u.get("/api/screening/latest");
+    expect(await res.json()).toMatchObject({
+      screening: {
+        status: "see_doctor",
+        limits: { moderateOnly: true, noHighProtein: true },
+        attested: false,
+      },
+    });
+    // Training reads the same: the plan stays at moderate intensity.
+    await u.put("/api/profile", profile);
+    await u.put("/api/equipment", { equipmentIds: ["barbell", "bench", "dumbbells"] });
+    await u.post("/api/program", {});
+    expect((await loadEngineInputs(db, u.userId, clock.now)).input.moderateOnly).toBe(true);
   });
 
   it("blocks training routes after a blocked screening", async () => {

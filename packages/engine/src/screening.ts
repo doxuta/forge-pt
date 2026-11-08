@@ -56,6 +56,36 @@ export function screen(a: ScreeningAnswers, attestedClearance: boolean): Screeni
   return { status: needsDoctor && !attestedClearance ? "see_doctor" : "clear", limits };
 }
 
+const ANSWER_FLAGS = [
+  "exercisesRegularly",
+  "knownDisease",
+  "symptoms",
+  "pregnantOrBreastfeeding",
+  "insulinOrSulfonylurea",
+  "kidneyDisease",
+] as const;
+
+/**
+ * A stored screening row as today's rules read it: screen() again on its answers and its clearance
+ * (attestedAt set), so a rule change reaches rows answered before it without asking again (kidney
+ * disease counting as known disease: see_doctor or moderate only). Null when the stored answers do
+ * not parse: the caller keeps what the row stored.
+ */
+export function rescreen(row: {
+  answers: unknown;
+  attestedAt: Date | null;
+}): ScreeningResult | null {
+  const a = row.answers as Record<string, unknown> | null;
+  if (
+    typeof a !== "object" ||
+    a === null ||
+    typeof a.age !== "number" ||
+    !ANSWER_FLAGS.every((k) => typeof a[k] === "boolean")
+  )
+    return null;
+  return screen(a as unknown as ScreeningAnswers, row.attestedAt !== null);
+}
+
 /**
  * ACSM's "gradually progress as tolerated" for a cleared non-exerciser, computed so nothing is
  * stored: enough of the last whole weeks with enough finished sessions, and no new pain lately. It

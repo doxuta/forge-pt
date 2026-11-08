@@ -1,5 +1,5 @@
 import { type DbOrTx, screenings } from "@forge/db";
-import { nutritionLimits, screen } from "@forge/engine";
+import { nutritionLimits, rescreen, screen } from "@forge/engine";
 import { desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -39,8 +39,8 @@ export function screeningRoutes(deps: AppDeps) {
         screening: row
           ? {
               answers: row.answers,
-              status: row.status,
-              limits: row.limits,
+              // Today's rules on the stored answers: a rule change reaches a row answered before it.
+              ...(rescreen(row) ?? { status: row.status, limits: row.limits }),
               attested: row.attestedAt !== null,
             }
           : null,

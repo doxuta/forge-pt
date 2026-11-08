@@ -54,6 +54,7 @@ import {
   type Reason,
   type RuleId,
   readinessToday,
+  rescreen,
   type SetLog,
   SHORT_SLEEP_MINUTES,
   type StallAction,
@@ -815,7 +816,8 @@ export async function loadEngineInputs(
     now,
   );
 
-  const limits = screening?.limits as
+  // Today's rules on the stored answers, so a rule change reaches a row answered before it.
+  const limits = (screening && (rescreen(screening)?.limits ?? screening.limits)) as
     | { moderateOnly?: boolean; noHighProtein?: boolean }
     | undefined;
   // Only the cleared non-exerciser's limit ends with the log; a regular exerciser with a known

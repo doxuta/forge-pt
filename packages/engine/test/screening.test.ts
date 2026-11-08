@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { addDays, moderateLimitLifted, type ScreeningAnswers, screen } from "../src/index.ts";
+import {
+  addDays,
+  moderateLimitLifted,
+  rescreen,
+  type ScreeningAnswers,
+  screen,
+} from "../src/index.ts";
 
 const ok: ScreeningAnswers = {
   age: 23,
@@ -72,6 +78,21 @@ it("reads question 7's kidney disease as the renal disease ACSM counts, whatever
     limits: { moderateOnly: true, noHighProtein: true },
   });
   expect(screen(kidney, true).limits.moderateOnly).toBe(false);
+});
+
+it("reads a stored row by today's rules, its clearance from attestedAt, a bad row as stored", () => {
+  // A kidney row stored before kidney disease counted as known disease said clear, no limit.
+  const answers = { ...ok, exercisesRegularly: false, kidneyDisease: true };
+  expect(rescreen({ answers, attestedAt: null })).toMatchObject({
+    status: "see_doctor",
+    limits: { moderateOnly: true, noHighProtein: true },
+  });
+  expect(rescreen({ answers, attestedAt: new Date("2026-11-01T00:00:00Z") })).toMatchObject({
+    status: "clear",
+    limits: { moderateOnly: true },
+  });
+  expect(rescreen({ answers: { ...answers, kidneyDisease: "yes" }, attestedAt: null })).toBeNull();
+  expect(rescreen({ answers: null, attestedAt: null })).toBeNull();
 });
 
 it("starts a cleared non-exerciser who needed the doctor at moderate, as ACSM says", () => {
