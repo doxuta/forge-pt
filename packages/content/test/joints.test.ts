@@ -167,6 +167,22 @@ describe("JOINT_LOAD", () => {
     expect(joints("incline-dumbbell-curl")).toContain("shoulder");
     expect(joints("dumbbell-curl")).not.toContain("shoulder");
   });
+
+  it("upper-body plyometrics load the arm, never the legs (spec §4.10)", () => {
+    const upper = EXERCISES.filter((e) => e.blockRole === "push" || e.blockRole === "throw");
+    expect(upper.length).toBeGreaterThanOrEqual(7);
+    for (const e of upper) {
+      expect(jointsLoaded(e), e.id).toEqual(expect.arrayContaining(["shoulder", "elbow", "wrist"]));
+      expect(jointsLoaded(e), e.id).not.toContain("knee");
+      expect(jointsLoaded(e), e.id).not.toContain("ankle");
+    }
+    expect(joints("med-ball-slam")).toContain("lower_back");
+    expect(joints("med-ball-rotational-throw")).toContain("hip");
+    // The lower-body drills keep the leg row, and a rope is gripped.
+    for (const e of EXERCISES.filter((x) => x.blockRole === "jump" || x.blockRole === "prep"))
+      expect(jointsLoaded(e), e.id).toEqual(expect.arrayContaining(["knee", "hip", "ankle"]));
+    expect(joints("jump-rope")).toContain("wrist");
+  });
 });
 
 describe("painBlocks", () => {
@@ -179,6 +195,17 @@ describe("painBlocks", () => {
     expect(painJoints.has("seated-cable-row")).toBe(false);
     expect(painJoints.has("barbell-back-squat")).toBe(true); // the bar on the back
     expect(painJoints.has("leg-press")).toBe(false);
+  });
+
+  it("a sore shoulder, elbow or wrist rules out a plyo push-up; a sore knee does not (spec §4.10)", () => {
+    for (const painSite of ["shoulder", "elbow", "wrist"] as const)
+      expect(painBlocks([report({ painSite })], NOW).painJoints.get("plyo-push-up"), painSite).toBe(
+        painSite,
+      );
+    const knee = painBlocks([report({ exerciseId: "leg-press", painSite: "knee" })], NOW);
+    expect(knee.painJoints.has("box-jump")).toBe(true);
+    for (const id of ["plyo-push-up", "kneeling-plyo-push-up", "med-ball-chest-pass"])
+      expect(knee.painJoints.has(id), id).toBe(false);
   });
 
   it("lasts 7 days from the report", () => {

@@ -1,4 +1,5 @@
 import {
+  type BlockRole,
   type Exercise,
   JOINTS,
   type Joint,
@@ -161,19 +162,64 @@ const JOINT_EXTRA: Readonly<Record<string, readonly Joint[]>> = {
   "towel-row": ["shoulder"],
   // Pressed from the forearms, the shoulder bears the body as in a push-up.
   "sphinx-push-up": ["shoulder"],
+  // The throw turns on the hips.
+  "med-ball-rotational-throw": ["hip"],
+  // Held up on the forearms or the hands, the shoulder and the elbow bear the body (spec §4.6).
+  "front-plank": ["shoulder", "elbow"],
+  "rkc-plank": ["shoulder", "elbow"],
+  "body-saw": ["shoulder", "elbow"],
+  "side-plank": ["shoulder", "elbow"],
+  "copenhagen-plank": ["shoulder", "elbow", "hip", "knee"],
+  "push-up-walkout": ["shoulder", "elbow", "wrist"],
+  "plank-shoulder-tap": ["shoulder", "elbow", "wrist"],
+  "mountain-climber": ["shoulder", "wrist", "hip"],
+  "captains-chair-knee-raise": ["shoulder", "elbow", "hip"],
+  // Rolled out, the arms reach overhead under the body's weight.
+  "barbell-rollout": ["shoulder", "wrist"],
+  "ab-wheel-rollout": ["shoulder"],
+  // The hip flexors lift the legs, or the hips turn or brace the carry.
+  "hollow-hold": ["hip"],
+  "bicycle-crunch": ["hip"],
+  "decline-sit-up": ["hip"],
+  "cable-reverse-crunch": ["hip"],
+  "lying-leg-raise": ["hip"],
+  "v-up": ["hip"],
+  "russian-twist": ["hip"],
+  "bird-dog": ["hip"],
+  "suitcase-carry": ["hip"],
+  "landmine-rotation": ["shoulder", "wrist", "hip"],
 };
 
-/** A dumbbell or kettlebell hangs from the hand, unless it rests on the lifter. */
+/**
+ * Upper-body plyometrics load the arm, not the legs (spec §4.10): a push as a press, a throw as an
+ * overhead press. Without this a sore shoulder kept a plyo push-up and a sore knee ruled it out.
+ */
+const UPPER_PLYO: Partial<Record<BlockRole, MovementPattern>> = {
+  push: "horizontal_push",
+  throw: "vertical_push",
+};
+
+/**
+ * A dumbbell or kettlebell hangs from the hand, unless it rests on the lifter; a medicine ball, a
+ * rope and an ab wheel are gripped.
+ */
+const HAND_HELD: ReadonlySet<string> = new Set([
+  "dumbbells",
+  "kettlebell",
+  "medicine_ball",
+  "jump_rope",
+  "ab_wheel",
+]);
 const handHeld = (e: Pick<Exercise, "id" | "equipment">) =>
-  e.id !== "dumbbell-hip-thrust" &&
-  e.equipment.some((q) => q === "dumbbells" || q === "kettlebell");
+  e.id !== "dumbbell-hip-thrust" && e.equipment.some((q) => HAND_HELD.has(q));
 
 /** Every joint a lift loads, as primary or secondary. */
 export function jointsLoaded(
-  e: Pick<Exercise, "id" | "pattern" | "primary" | "secondary" | "equipment">,
+  e: Pick<Exercise, "id" | "pattern" | "primary" | "secondary" | "equipment" | "blockRole">,
 ): Joint[] {
   const rows = e.pattern === "isolation" ? e.primary.map((m) => ISOLATION_JOINT_LOAD[m]) : [];
-  const all = [JOINT_LOAD[e.pattern], ...rows].flatMap((r) => [...r.primary, ...r.secondary]);
+  const pattern = (e.blockRole && UPPER_PLYO[e.blockRole]) ?? e.pattern;
+  const all = [JOINT_LOAD[pattern], ...rows].flatMap((r) => [...r.primary, ...r.secondary]);
   // A lift listing the low back among its muscles loads it, whatever its pattern (a bent-over row).
   if ([...e.primary, ...e.secondary].includes("lower_back")) all.push("lower_back");
   if (handHeld(e)) all.push("wrist");
