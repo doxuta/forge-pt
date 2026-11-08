@@ -576,6 +576,21 @@ function toneless(part: string, marks: Marks, keep: readonly string[] = []): Fou
 }
 const bits = (m: number) => m.toString(2).replace(/0/g, "").length;
 
+/**
+ * The dish a part ticks: the top one, except that a weight typed with a bare ingredient ("50 g yến
+ * mạch") is of the raw or dry food when one's name starts with the words typed and the top dish's
+ * does not (Cháo yến mạch). "200 g ức gà" keeps Ức gà luộc, named by those words too; the box keeps
+ * the cooked dish first (weighed, spec §5.2).
+ */
+function ticked({ foods, grams }: Found, part: string): Food | undefined {
+  const top = foods[0];
+  if (!grams || !top) return top;
+  const { rest } = splitQuantity(part);
+  const starts = (f: Food) => `${normalizeVi(f.nameVi)} `.startsWith(`${rest} `);
+  const raw = foods.find((f) => f.category === "nguyen-lieu");
+  return raw && starts(raw) && !starts(top) ? raw : top;
+}
+
 const pickOf = (food: Food, { quantity, grams, asked }: Found): FoodPick => ({
   foodId: food.id,
   size: "M",
@@ -600,21 +615,23 @@ export function guessFoods(text: string): FoodPick[] {
     const piece = unfilled(hard);
     const soft = piece.split(" ").filter((w) => SOFT_WORDS.includes(w));
     const one = soft.length > 0 ? toneless(piece, marks, soft) : undefined;
+    const first = one && ticked(one, piece);
     // Typed with its marks, a soft word stays inside a dish only if a label of it has that word
     // ("cơm thêm"): "kèm" is never the kem of Trà sữa kem phô mai.
     const typed = soft.flatMap((w) => toned(w, marks));
     const held = (food: Food) =>
       LABELS.get(food)?.some((l) => typed.every((f) => l.marked.includes(f)));
-    if (one?.foods[0] && held(one.foods[0])) {
-      picks.push(pickOf(one.foods[0], one));
+    if (one && first && held(first)) {
+      picks.push(pickOf(first, one));
       continue;
     }
     const pieces = hard.split(SOFT);
     for (let i = 0; i < pieces.length; i += 2) {
-      const hit = toneless(unfilled(pieces[i] ?? ""), marks);
+      const part = unfilled(pieces[i] ?? "");
+      const hit = toneless(part, marks);
       const food =
         (pieces[i - 1] === " them " && hit.foods.find((f) => f.category === "them")) ||
-        hit.foods[0];
+        ticked(hit, part);
       if (food) picks.push(pickOf(food, hit));
     }
   }

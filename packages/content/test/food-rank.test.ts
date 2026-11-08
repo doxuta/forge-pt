@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dishNamed, guessFoods, sameName, searchFoods, shortlist } from "../src/foods.ts";
+import { dishNamed, foodById, guessFoods, sameName, searchFoods, shortlist } from "../src/foods.ts";
 import { HELD_OUT, INVENTORY, MEALS, PROBE } from "./food-golden.ts";
 
 // Spec §5.1: golden queries on the real foods.json, one ranking for the box, guessFoods and the
@@ -89,6 +89,25 @@ describe("pins (spec §5.1, §5.2)", () => {
     expect(top("50 g yến mạch")).toBe("yen-mach");
     expect(picks("1 chén yến mạch")).toEqual(["yen-mach×1"]);
     expect(top("yến mạch")).toBe("yen-mach");
+  });
+
+  it("ticks the raw or dry food for a weight of a bare ingredient", () => {
+    // "50 g yến mạch" is dry oats (190 kcal), not half a bowl of porridge (78 kcal): a weight
+    // typed with a bare name takes the raw dish that starts with it when the top dish does not.
+    const [oats] = guessFoods("50 g yến mạch");
+    expect(oats).toMatchObject({ foodId: "yen-mach-kho", quantity: 0.5 });
+    expect(Math.round((foodById("yen-mach-kho")?.kcal ?? 0) * (oats?.quantity ?? 0))).toBe(190);
+    expect(picks("100g yến mạch")).toEqual(["yen-mach-kho×1"]);
+    // Not a special case: the same for other raw foods named after a dish's second word.
+    expect(picks("100 g gạo lứt")).toEqual(["gao-lut-song×1"]);
+    expect(picks("200 g bắp bò")).toEqual(["bap-bo-song×2"]);
+    // A cooked dish that is named by the same words stays (golden: 200g ức gà is Ức gà luộc); no
+    // weight, no change; and the box keeps the porridge first (spec §5.2).
+    expect(picks("200g ức gà")).toEqual(["uc-ga-luoc×1.5"]);
+    expect(picks("1 chén yến mạch")).toEqual(["yen-mach×1"]);
+    expect(picks("yến mạch")).toEqual(["yen-mach×1"]);
+    expect(picks("50 g cháo yến mạch")).toEqual(["yen-mach×0.5"]);
+    expect(picks("whey với chuối và 50 g yến mạch")[2]).toBe("yen-mach-kho×0.5");
   });
 
   it("reads kèm typed with its mark as two dishes, kem as ice cream", () => {
