@@ -455,9 +455,23 @@ it("words the jump block for every drill it holds, with no promise past explosiv
   ]);
 });
 
+it("words the upper-body drill with no benefit claim, apart from the jump week (spec §4.10)", () => {
+  const card = explain({ ruleId: "plyo.upper" });
+  const both = `${card.bodyVi} ${card.bodyEn}`;
+  // Below the studied dose: no promise of power, speed or anything else, and no landing words.
+  expect(both).not.toMatch(
+    /sức bật|cải thiện|gân|dây chằng|xương|mỡ|đáp đất|48 giờ|explosive|improve|boost|tendon|ligament|bone|fat|land|48 hours/i,
+  );
+  for (const words of ["3 hiệp", "dừng hiệp", "4 tuần", "không hứa"])
+    expect(card.bodyVi).toContain(words);
+  for (const words of ["3 sets", "stop the set", "4 weeks", "promises no"])
+    expect(card.bodyEn).toContain(words);
+  expect(card.sources.map((s) => s.strength)).toEqual(["heuristic"]);
+});
+
 it("drops the Part 3 readiness rule and splits the skipped-muscle card", () => {
   expect(ALL_RULE_IDS).not.toContain("readiness.adjusted");
-  expect(ALL_RULE_IDS).toHaveLength(60); // + illness.return, readiness.easy, progression.restore, the six body-analysis, four focus, pain.skip_joint and pain.return cards
+  expect(ALL_RULE_IDS).toHaveLength(61); // + illness.return, readiness.easy, progression.restore, the six body-analysis, four focus, pain.skip_joint, pain.return and plyo.upper cards
   // A card stored in an old session or in Dexie still opens, under the generic title.
   expect(explain({ ruleId: "readiness.adjusted" as RuleId }).titleVi).toBe("Quy tắc của Forge");
   const skip = explain({ ruleId: "pain.skip_muscle", params: { muscle: "chest" } });

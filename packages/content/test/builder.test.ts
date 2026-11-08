@@ -14,6 +14,7 @@ import {
   MAJOR_MUSCLES,
   MINOR_MUSCLES,
   MINOR_VOLUME_BAND,
+  type PlannedExercise,
   type PlannedSession,
   plyoSkillCap,
   projectWeek,
@@ -45,6 +46,13 @@ const base = (over: Partial<BuildSessionInput> = {}): BuildSessionInput => ({
   stallActions: new Map(),
   ...over,
 });
+
+// The session's first lift: an upper-body day at 90 min opens on its plyo drill (spec §4.10).
+const firstLift = (s: PlannedSession) =>
+  s.exercises.find((e) => e.role !== "plyo") as PlannedExercise;
+// An upper-body plyo drill: the last step of the minutes (spec §4.10), off by noFill like the fill.
+const isUpperPlyo = (e: { role: string; exerciseId: string }) =>
+  e.role === "plyo" && !isLowerPlyo(exerciseById(e.exerciseId));
 
 const expectInBands = (week: PlannedSession[], level: Level = "intermediate") => {
   const v = fractionalSetsFromPlans(week, exerciseById);
@@ -444,7 +452,7 @@ it("keeps last time's exercise for the same slot item", () => {
   const s = buildSession(
     base({ lastExerciseForItem: new Map([["upper_a:0", "dumbbell-bench-press"]]) }),
   );
-  expect(s.exercises[0].exerciseId).toBe("dumbbell-bench-press");
+  expect(firstLift(s).exerciseId).toBe("dumbbell-bench-press");
 });
 
 it("never repeats an exercise inside one session", () => {
@@ -519,10 +527,10 @@ it("PAIN: a deload week keeps the long-standing-pain cut its card promises", () 
 it("eases a return after 30 days off", () => {
   const input = base({ lastPerformance: new Map([["barbell-bench-press", holdBench(80)]]) });
   // Without the break the hold keeps 80 kg, so the 62.5 below comes from the break alone.
-  expect(buildSession(input).exercises[0].sets[0].loadKg).toBe(80);
+  expect(firstLift(buildSession(input)).sets[0].loadKg).toBe(80);
 
   const s = buildSession({ ...input, breakDays: 30 });
-  const bench = s.exercises[0];
+  const bench = firstLift(s);
   expect(bench.exerciseId).toBe("barbell-bench-press");
   expect(bench.sets[0].loadKg).toBe(62.5); // 80 × 0.8 = 64, rounded down to the 2.5 kg step
   const templateSets = TEMPLATES.ul4.slots.find((x) => x.key === "upper_a")!.items[0].sets
@@ -706,7 +714,7 @@ it("still builds a session from dumbbells, a bench and bodyweight only", () => {
 
 it("swaps a stalled item to its top substitute and recalibrates it", () => {
   const s = buildSession(base({ stallActions: new Map([["upper_a:0", "swap"]]) }));
-  const first = s.exercises[0];
+  const first = firstLift(s);
   expect(first.itemKey).toBe("upper_a:0");
   expect(first.exerciseId).not.toBe("barbell-bench-press");
   expect(first.reasons).toContainEqual({ ruleId: "stall.detected", params: { step: "swap" } });
@@ -745,13 +753,13 @@ it("cuts a stalled lift by 10% once, but not in a deload week", () => {
     lastPerformance: new Map([["barbell-bench-press", holdBench(100)]]),
     stallActions: new Map([["upper_a:0", "reduce"]]),
   });
-  const reduced = buildSession(input).exercises[0];
+  const reduced = firstLift(buildSession(input));
   expect(reduced.sets[0].loadKg).toBe(90);
   expect(reduced.reasons).toContainEqual({ ruleId: "stall.detected", params: { step: "reduce" } });
 
   const normal = buildSession({ ...input, stallActions: new Map() });
   const deload = buildSession({ ...input, deloadReason: "deload.scheduled" });
-  const bench = deload.exercises[0];
+  const bench = firstLift(deload);
   expect(bench.sets[0].loadKg).toBe(100);
   expect(bench.reasons.map((r) => r.ruleId)).not.toContain("stall.detected");
   expect(bench.sets.every((x) => x.targetRir === 4)).toBe(true); // RIR 2 + 2
@@ -916,7 +924,7 @@ it("keeps a flat main lift on a cut and says why", () => {
       lastPerformance: new Map([["barbell-bench-press", holdBench(100)]]),
       stallActions: new Map([["upper_a:0", "keep"]]),
     }),
-  ).exercises[0];
+  ).exercises.find((e) => e.role !== "plyo") as PlannedExercise;
   expect(bench.exerciseId).toBe("barbell-bench-press");
   expect(bench.sets[0].loadKg).toBe(100);
   expect(bench.reasons).toContainEqual({ ruleId: "progress.cut_expectation" });
@@ -1152,7 +1160,7 @@ it("EQUIPMENT: a full gym gets the same week as before the machine stand-ins", (
         // set of the template is pinned here with it on.
         const week = weekOf({ templateKey, level, minutesAvailable }).map((s) => ({
           ...s,
-          exercises: s.exercises.filter((e) => !e.itemKey.includes(":fill:")),
+          exercises: s.exercises.filter((e) => !e.itemKey.includes(":fill:") && !isUpperPlyo(e)),
         }));
         expect(week.flatMap((s) => s.reasons.map((r) => r.ruleId))).not.toContain(
           "equipment.missing",
@@ -1320,7 +1328,7 @@ it("CORE FILL: takes only spare minutes, loses no lifting set, never a flexion l
         week.forEach((s, i) => {
           const w = without[i] as PlannedSession;
           expect(
-            s.exercises.filter((e) => !isFill(e)),
+            s.exercises.filter((e) => !isFill(e) && !isUpperPlyo(e)),
             `${at} ${s.slotKey}`,
           ).toEqual(w.exercises);
           expect(s.reasons, `${at} ${s.slotKey}`).toEqual(w.reasons);
@@ -1470,4 +1478,83 @@ it("offers the bicycle crunch and the Russian twist only as swaps, at most 20 re
     loadType: "external",
     e1rmEligible: false,
   });
+});
+
+it("UPPER PLYO: push and pull open on one upper-body drill, 1x3, in spare minutes (spec §4.10)", () => {
+  const role = (e: PlannedExercise | undefined) => exerciseById(e?.exerciseId ?? "")?.blockRole;
+  const drills = (s: PlannedSession) => s.exercises.filter(isUpperPlyo);
+  const at90 = (slotKey: string, over: Partial<BuildSessionInput> = {}) =>
+    buildSession(base({ templateKey: "ulppl5", slotKey, minutesAvailable: 90, ...over }));
+  for (const [slotKey, want] of [
+    ["push", "push"],
+    ["pull", "throw"],
+  ] as const) {
+    const s = at90(slotKey);
+    const first = s.exercises[0];
+    expect(drills(s), slotKey).toEqual([first]);
+    expect(first?.itemKey).toBe(`${slotKey}:plyo:0`);
+    expect(role(first), slotKey).toBe(want);
+    expect(first?.sets.length).toBe(3);
+    expect(first?.sets.every((x) => x.targetRir === null && x.loadKg === null)).toBe(true);
+    expect(first?.reasons).toEqual([{ ruleId: "plyo.upper" }]);
+    // It swaps among the upper-body drills only.
+    expect(first?.substitutes.length).toBeGreaterThan(0);
+    for (const id of first?.substitutes ?? [])
+      expect(isUpperPlyo({ role: "plyo", exerciseId: id }), id).toBe(true);
+    // Not a jump block: the week's cap, the 48 h gap and the post-sport guard leave it alone.
+    const gated = at90(slotKey, {
+      plyoSessionsThisWeek: 2,
+      hoursSinceLastPlyo: 10,
+      hoursSinceLastSport: 2,
+    });
+    expect(drills(gated).length, slotKey).toBe(1);
+    // Moderate-only, the skill cap at 0 (pregnancy), a short session and the neutral week: none.
+    for (const over of [
+      { moderateOnly: true },
+      { plyoMaxSkill: 0 as const },
+      { shortSession: true },
+      { noFill: true },
+    ])
+      expect(drills(at90(slotKey, over)), `${slotKey} ${JSON.stringify(over)}`).toEqual([]);
+    // A skill-1 cap takes a skill-1 drill.
+    const novice = drills(at90(slotKey, { plyoMaxSkill: 1 }))[0];
+    expect(exerciseById(novice?.exerciseId ?? "")?.skill).toBe(1);
+  }
+  // ulppl5's upper day is not named; its lower-body days keep their lower block only.
+  expect(drills(at90("upper"))).toEqual([]);
+  for (const slotKey of ["lower", "legs"]) {
+    const plyo = at90(slotKey).exercises.filter((e) => e.role === "plyo");
+    expect(plyo.length, slotKey).toBe(2);
+    for (const e of plyo) expect(isLowerPlyo(exerciseById(e.exerciseId)), e.exerciseId).toBe(true);
+  }
+  // ul4's upper days only from 75 minutes.
+  for (const slotKey of ["upper_a", "upper_b"]) {
+    expect(drills(buildSession(base({ slotKey, minutesAvailable: 60 }))), slotKey).toEqual([]);
+    expect(drills(buildSession(base({ slotKey, minutesAvailable: 90 }))).length, slotKey).toBe(1);
+  }
+  // No medicine ball: push takes a bodyweight push-up drill, pull has no throw left.
+  const noBall = new Set([...FULL_GYM].filter((q) => q !== "medicine_ball"));
+  expect(
+    exerciseById(drills(at90("push", { equipment: noBall }))[0]?.exerciseId ?? ""),
+  ).toMatchObject({
+    blockRole: "push",
+    equipment: ["bodyweight"],
+  });
+  expect(drills(at90("pull", { equipment: noBall }))).toEqual([]);
+  // A sore shoulder rules out every upper drill, quietly.
+  const shoulder = new Map(
+    EXERCISES.filter((e) => isUpperPlyo({ role: "plyo", exerciseId: e.id })).map(
+      (e) => [e.id, "shoulder"] as const,
+    ),
+  );
+  expect(drills(at90("push", { painJoints: shoulder }))).toEqual([]);
+});
+
+it("UPPER PLYO: the drills on push and pull eat none of the week's 2 jump sessions (spec §4.10)", () => {
+  // ulppl5 runs upper, lower, push, pull, legs: were push or pull counted, legs would lose its block.
+  const week = weekOf({ templateKey: "ulppl5", minutesAvailable: 90 });
+  const slots = (pick: (e: PlannedExercise) => boolean) =>
+    week.filter((s) => s.exercises.some(pick)).map((s) => s.slotKey);
+  expect(slots(isUpperPlyo)).toEqual(["push", "pull"]);
+  expect(slots((e) => e.role === "plyo" && !isUpperPlyo(e))).toEqual(["lower", "legs"]);
 });

@@ -11,6 +11,7 @@ import {
   SESSION_TIME,
 } from "./constants.ts";
 import type {
+  BlockRole,
   Exercise,
   Goal,
   Joint,
@@ -222,6 +223,23 @@ const CORE_FILL = { sets: 3, upperMinutes: 75 };
 export const coreFillSlot = (slot: SessionSlot, minutes: number): boolean =>
   !slot.lowerBody &&
   (slot.key === "push" || slot.key === "pull" || minutes >= CORE_FILL.upperMinutes);
+/**
+ * The upper-body plyo drills a slot takes in its spare minutes (spec §4.10): push drills on push day,
+ * throws on pull day, either on ul4's upper days from 75 minutes; none elsewhere (ulppl5's upper day
+ * is not named by the spec).
+ */
+export const upperPlyoRoles = (
+  templateKey: TemplateKey,
+  slot: SessionSlot,
+  minutes: number,
+): readonly BlockRole[] =>
+  slot.key === "push"
+    ? ["push"]
+    : slot.key === "pull"
+      ? ["throw"]
+      : templateKey === "ul4" && !slot.lowerBody && minutes >= CORE_FILL.upperMinutes
+        ? ["push", "throw"]
+        : [];
 export const isFlexion = (e: Exercise): boolean =>
   e.coreType === "spinal_flexion" || e.coreType === "hip_flexion";
 // ponytail: the light core lifts by id (spec §4.4: for novices and whoever wants it light, so not in
@@ -423,7 +441,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
         ...shell,
         sets: repeat(ex.repRange, null, null),
         substitutes: [],
-        reasons: [{ ruleId: "plyo.block" }],
+        reasons: [{ ruleId: isLowerPlyo(ex) ? "plyo.block" : "plyo.upper" }],
       };
     const last = input.lastPerformance.get(ex.id) ?? null;
     if (ex.measure === "seconds") {
@@ -730,6 +748,39 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       if (fitsIn(added)) {
         used.add(picked.id);
         exercises = [...exercises, added];
+      }
+    }
+  }
+
+  // Step 6a'': one upper-body plyo drill, 1x3 at the start of the session, in what the fill left
+  // (spec §4.10: main lifts, focus, lower plyo, core fill, then this). It cuts nothing and says
+  // nothing when it does not fit. Not a jump block: no weekly cap, no 48 h gap, no post-sport guard;
+  // moderate-only and the skill cap (pregnancy at 0) still rule it out.
+  // ponytail: all 3 sets or none, no step down. Upgrade path: the fill's fitsIn loop.
+  const upperRoles = upperPlyoRoles(input.templateKey, slot, input.minutesAvailable);
+  if (
+    upperRoles.length > 0 &&
+    !input.noFill &&
+    !input.shortSession &&
+    !input.moderateOnly &&
+    exercises.some((e) => e.role !== "plyo")
+  ) {
+    const itemKey = `${slotKey}:plyo:0`;
+    const picked = pick(
+      itemKey,
+      (e) => e.blockRole !== undefined && upperRoles.includes(e.blockRole),
+    );
+    if ("id" in picked) {
+      const added = plan({
+        itemKey,
+        role: "plyo",
+        ex: picked,
+        setCount: PLYO.sets,
+        swapped: false,
+      });
+      if (estimateMinutes([added, ...exercises]) <= input.minutesAvailable) {
+        used.add(picked.id);
+        exercises = [added, ...exercises];
       }
     }
   }

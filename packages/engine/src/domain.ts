@@ -124,6 +124,7 @@ export const ALL_RULE_IDS = [
   "time.boxed",
   "plyo.block",
   "plyo.skipped",
+  "plyo.upper",
   "sport.no_heavy_lower",
   "deload.scheduled",
   "deload.reactive",
