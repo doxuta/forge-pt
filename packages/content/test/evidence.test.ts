@@ -438,6 +438,23 @@ it("names every gate that skips the jumps, the 48 h gap and pregnancy included (
   );
 });
 
+it("words the jump block for every drill it holds, with no promise past explosiveness (spec §4.6)", () => {
+  const card = explain({ ruleId: "plyo.block" });
+  // The prep drills run 8-50 reps and the jumps rotate every 4 weeks, not 3-5 and two weeks.
+  expect(`${card.bodyVi} ${card.bodyEn}`).not.toMatch(/3–5|hai tuần|two weeks/);
+  for (const words of ["làm nhẹ", "hết sức", "48 giờ", "4 tuần"])
+    expect(card.bodyVi).toContain(words);
+  for (const words of ["stay light", "everything", "48 hours", "4 weeks"])
+    expect(card.bodyEn).toContain(words);
+  expect(`${card.bodyVi} ${card.bodyEn}`).not.toMatch(
+    /gân|dây chằng|xương|mỡ|tendon|ligament|ACL|bone|fat/i,
+  );
+  expect(card.sources.map((s) => s.pmid ?? s.strength)).toEqual([
+    "31136014", // Oxfeldt 2019: adults jump higher after plyometric training
+    "heuristic",
+  ]);
+});
+
 it("drops the Part 3 readiness rule and splits the skipped-muscle card", () => {
   expect(ALL_RULE_IDS).not.toContain("readiness.adjusted");
   expect(ALL_RULE_IDS).toHaveLength(60); // + illness.return, readiness.easy, progression.restore, the six body-analysis, four focus, pain.skip_joint and pain.return cards

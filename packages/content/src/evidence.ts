@@ -129,6 +129,14 @@ export const SCHUMANN: Source = {
   pmid: "34757594",
   strength: "moderate",
 };
+// The jump block card (spec §4.6), from plyometrics.txt §7 as plyometrics.verify.json corrected it;
+// PMID and DOI read on PubMed on 2026-11-08.
+export const OXFELDT_2019: Source = {
+  citation: "Oxfeldt M et al. 2019, Scand J Med Sci Sports",
+  doi: "10.1111/sms.13487",
+  pmid: "31136014",
+  strength: "moderate",
+};
 export const MIFFLIN: Source = {
   citation: "Mifflin MD et al. 1990, Am J Clin Nutr",
   doi: "10.1093/ajcn/51.2.241",
@@ -708,18 +716,23 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "plyo.block": {
     titleVi: "Bật nhảy đầu buổi",
     bodyVi:
-      "Bài bật nhảy nằm ở đầu buổi thân dưới, lúc cơ còn khỏe nhất. " +
-      "Lượng vừa phải: vài hiệp ngắn, mỗi hiệp 3–5 lần, và tối đa 2 buổi có bật nhảy mỗi tuần. " +
-      "Hiệp bật nhảy không có mức tạ và không hỏi số lần còn dư.",
+      "Phần bật nhảy làm đầu buổi, lúc cơ còn khỏe và đáp đất còn chuẩn. " +
+      "Mục tiêu là sức bật, nên các hiệp này không tính vào khối lượng tăng cơ, không có mức tạ và không hỏi số lần còn dư. " +
+      "Bài khởi động như nhảy dây hay bật nảy cổ chân thì làm nhẹ, nhịp đều; bài nhảy thật thì mỗi lần làm hết sức và đáp đất thật khẽ. " +
+      "Đáp nặng dần hoặc bật thấp đi thì dừng hiệp, dù chưa đủ số lần. " +
+      "Tối đa 2 buổi bật nhảy mỗi tuần, cách nhau ít nhất 48 giờ, và bài nhảy đổi sau mỗi 4 tuần.",
     titleEn: "Jumps first",
     bodyEn:
-      "Jumps come at the start of lower-body workouts, while your muscles are freshest. " +
-      "The dose is moderate: a few short sets of 3–5 reps, and at most 2 workouts with jumps a week. " +
-      "Jump sets have no weight and don't ask for reps left.",
+      "Jumps come first, while your muscles are fresh and your landings are clean. " +
+      "They train explosiveness, so these sets don't count toward muscle-building volume, have no weight and don't ask for reps left. " +
+      "Warm-up drills like rope jumping or pogo hops stay light and steady; on real jumps give each rep everything and land as softly as you can. " +
+      "If landings get heavier or jumps get lower, stop the set, even short of the reps. " +
+      "At most 2 jump workouts a week, at least 48 hours apart, and the jumps change every 4 weeks.",
     sources: [
+      OXFELDT_2019,
       forge(
-        "lượng bật nhảy và tối đa 2 buổi mỗi tuần",
-        "the jump dose, and at most 2 workouts with jumps a week",
+        "bật nhảy đầu buổi, lượng bật nhảy, tối đa 2 buổi mỗi tuần và đổi bài sau 4 tuần",
+        "jumps first, the jump dose, at most 2 workouts a week, and new jumps every 4 weeks",
       ),
     ],
   },
@@ -728,13 +741,13 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Buổi thân dưới hôm nay không có bài bật nhảy. " +
       "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở mức vừa theo câu hỏi sức khỏe, khi chỗ liên quan đang đau, hoặc khi phòng tập không có dụng cụ cho bài bật nhảy. " +
-      "Forge cũng bỏ bật nhảy khi mới có buổi bật nhảy trong 48 giờ qua, hoặc khi bạn đang mang thai hay cho con bú. " +
+      "Forge cũng bỏ bật nhảy khi mới có buổi bật nhảy chân trong 48 giờ qua, hoặc khi bạn đang mang thai hay cho con bú. " +
       "Khi tập cùng lúc với thể thao sức bền như chạy hay đá bóng, sức bật là phần dễ bị ảnh hưởng nhất.",
     titleEn: "No jumps today",
     bodyEn:
       "Today's lower-body workout has no jumps. " +
       "Forge drops jumps when you've already had 2 jump workouts this week, when it's been under 24 hours since a hard sports session, when your health answers put you on moderate training, when the muscle involved hurts, or when your gym has no gear for the jump. " +
-      "Forge also skips jumps if you had a jump workout in the last 48 hours, or while you're pregnant or breastfeeding. " +
+      "Forge also skips jumps if you had a leg jump workout in the last 48 hours, or while you're pregnant or breastfeeding. " +
       "When you also do endurance sport like running or football, explosiveness is what suffers most.",
     sources: [
       SCHUMANN,
