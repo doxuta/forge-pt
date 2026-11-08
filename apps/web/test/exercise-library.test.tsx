@@ -1,4 +1,5 @@
 import { EXERCISES, exerciseById } from "@forge/content";
+import { isLowerPlyo } from "@forge/engine";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -86,6 +87,19 @@ it("finds plyo, core and bụng (with or without marks) in the search box", asyn
   search("squat jump");
   expect(listed()).toContain("squat-jump");
   expect(listed()).not.toContain("box-jump");
+
+  // A typed word starts a word, marks kept when typed: "gối" is not "ngồi", "tạ ấm" not "Plank".
+  search("gối");
+  expect(listed().sort()).toEqual(["captains-chair-knee-raise", "hanging-knee-raise", "tuck-jump"]);
+  search("tạ ấm");
+  expect(listed().every((id) => exerciseById(id)?.nameVi.includes("tạ ấm"))).toBe(true);
+  expect(listed()).toContain("kettlebell-swing");
+  search("goi");
+  expect(listed()).toContain("tuck-jump");
+  expect(listed()).not.toContain("seated-cable-row");
+  // "nhảy" finds every leg jump, named so or not.
+  search("nhảy");
+  expect(listed()).toEqual(expect.arrayContaining(EXERCISES.filter(isLowerPlyo).map((e) => e.id)));
 
   search("zzz");
   expect(listed()).toEqual([]);

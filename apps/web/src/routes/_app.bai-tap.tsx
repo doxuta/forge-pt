@@ -7,7 +7,7 @@ import {
   MUSCLE_EN,
   MUSCLE_VI,
 } from "@forge/content";
-import { type Muscle, normalizeVi } from "@forge/engine";
+import { isLowerPlyo, type Muscle, normalizeVi } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "konsta/react";
@@ -37,25 +37,39 @@ const MUSCLE_CHIPS = (Object.keys(MUSCLE_VI) as Muscle[]).filter((m) =>
 const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 const muscles = (ms: readonly Muscle[]) => ms.map((m) => t(MUSCLE_VI[m])).join(", ");
 
+const wordsOf = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFC")
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+
 /**
- * What a search reads for each lift, without marks: both names, the primary muscles in both
+ * What a search reads for each lift, word by word: both names, the primary muscles in both
  * languages ("bụng" finds the abs lifts), and the block words, so "plyo" and "core" find theirs.
  */
 const HAYSTACK = new Map(
   EXERCISES.map((e) => [
     e.id,
-    normalizeVi(
+    wordsOf(
       [
         e.nameVi,
         e.nameEn,
         ...e.primary.flatMap((m) => [MUSCLE_VI[m], MUSCLE_EN[m]]),
         // "plyo" is a prefix of it, so it finds these too.
         e.pattern === "plyometric" ? "plyometrics" : "",
+        isLowerPlyo(e) ? "bật nhảy" : "",
         e.pattern === "core" ? "core" : "",
       ].join(" "),
     ),
   ]),
 );
+
+/** A typed word starts a word of the lift, marks kept when typed: "gối" is not "ngồi", "goi" both. */
+const found = (hay: readonly string[], w: string) => {
+  const bare = normalizeVi(w) === w;
+  return hay.some((h) => (bare ? normalizeVi(h) : h).startsWith(w));
+};
 
 const matchesChip = (chip: Chip) => (e: (typeof EXERCISES)[number]) =>
   chip === "plyometric" || chip === "core" ? e.pattern === chip : e.primary.includes(chip);
@@ -83,12 +97,12 @@ function ExerciseList({
   const owned = useQuery(equipmentQueryOptions).data?.equipmentIds;
   // Bodyweight is never ticked: everyone has it, as the builder reads it (assemble.ts).
   const have = owned && new Set([...owned, "bodyweight"]);
-  const words = normalizeVi(text).split(" ").filter(Boolean);
+  const words = wordsOf(text);
   const shown = EXERCISES.filter(
     (e) =>
       (chip === null || matchesChip(chip)(e)) &&
       (!mine || !have || e.equipment.every((q) => have.has(q))) &&
-      words.every((w) => HAYSTACK.get(e.id)?.includes(w)),
+      words.every((w) => found(HAYSTACK.get(e.id) ?? [], w)),
   );
   const chips: Array<[Chip, string]> = [
     ["plyometric", t("Plyometrics")],
