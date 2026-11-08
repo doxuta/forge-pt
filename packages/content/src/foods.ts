@@ -170,6 +170,7 @@ const INDEX = foods.map((food, order) => ({
   }),
 }));
 type Label = (typeof INDEX)[number]["labels"][number];
+const LABELS = new Map(INDEX.map((e) => [e.food, e.labels]));
 
 /** Labels with a digit are looked up whole first ("7 up", "333"): see search. */
 const EXACT = new Map<string, Food>();
@@ -195,15 +196,21 @@ const RAW_WORDS = ["sống", "khô", "tươi"];
 const PRIORITY = { A: 0, B: 1, C: 2 } as const;
 
 type Hit = { food: Food; order: number; miss: number; bonus: number; rank: number };
+const exact = (h: Hit) => Number(h.rank !== 0);
+// A whole label goes to the top (rule 2) before rule 1's light bonus for words typed as written:
+// "trung" is Trứng chiên's alias "trứng", not the bare trung of Bánh trung thu.
+const before = (a: Hit, b: Hit) =>
+  (a.miss - b.miss || exact(a) - exact(b) || b.bonus - a.bonus || a.rank - b.rank) < 0;
 
 /**
  * Store dishes whose labels hold every term, best first (spec §5.1). A term in `whole` must be a
  * whole word of the label, not only start one: a unit or filler word put back ("qua", "to", "da")
  * must not find quay, tôm or đậu. With `unit`, the label must start with it ("quả bơ", not "khổ qua
  * xào trứng"). Order, each rule only breaking ties of the ones before it:
- * 1. Marks: a label missing a word as it was typed with marks goes down ("bơ" is not "bò"); one
- *    holding more typed words exactly as written goes up ("canh" before "cánh", "kho" before "khô").
- * 2. A whole label (name or alias) typed exactly.
+ * 1. Marks: a label missing a word as it was typed with marks goes down ("bơ" is not "bò").
+ * 2. A whole label (name or alias) typed exactly, as written when typed with any marks. Then rule
+ *    1's light bonus: a label holding more typed words exactly as written goes up ("canh" before
+ *    "cánh", "kho" before "khô").
  * 3. Raw ingredients (nguyen-lieu) below the rest, unless sống, khô or tươi is typed.
  * 4. Priority C below A and B.
  * 5. Name starts with the typed words; every typed word is a word of the name; name starts with the
@@ -220,24 +227,34 @@ function matches(
   if (terms.length === 0) return [];
   const query = terms.join(" ");
   const askedRaw = terms.some((t) => RAW_WORDS.some((w) => marks.get(t)?.has(w)));
+  // Text typed with marks holds every word as written, a bare one too: in "tôm kho", "kho" is no khô.
+  const hasMarks = terms.some((t) => toned(t, marks).length > 0);
+  // A word typed with marks is a whole word of a label only as typed: "chá" is not chà.
+  const wholeWord = (t: string, label: Label) => {
+    const forms = toned(t, marks);
+    return forms.length > 0 ? label.marked.some((w) => forms.includes(w)) : label.words.includes(t);
+  };
   const labelHit = (label: Label) => {
     const miss = terms.some((t) => {
       const forms = toned(t, marks);
       return forms.length > 0 && !label.marked.some((w) => forms.some((f) => w.startsWith(f)));
     });
     const bonus = terms.filter((t) => label.marked.some((w) => marks.get(t)?.has(w))).length;
-    const rank =
-      label.text === query
-        ? 0
-        : !label.isName
-          ? 5
-          : label.text.startsWith(`${query} `)
-            ? 1
-            : terms.every((t) => label.words.includes(t))
-              ? 2
-              : label.text.startsWith(query)
-                ? 3
-                : 4;
+    // Rule 2: the whole label, as written when typed with marks ("tôm kho" is not Tôm khô).
+    const exact =
+      label.text === query &&
+      (!hasMarks || terms.every((t, i) => marks.get(t)?.has(label.marked[i] ?? "")));
+    const rank = exact
+      ? 0
+      : !label.isName
+        ? 5
+        : label.text.startsWith(`${query} `)
+          ? 1
+          : terms.every((t) => wholeWord(t, label))
+            ? 2
+            : label.text.startsWith(query)
+              ? 3
+              : 4;
     return { miss: Number(miss), bonus, rank };
   };
   const hits: Hit[] = [];
@@ -248,19 +265,17 @@ function matches(
       if (!terms.every((t) => label.words.some((w) => (whole.has(t) ? w === t : w.startsWith(t)))))
         continue;
       const hit = { food, order, ...labelHit(label) };
-      if (!best || (hit.miss - best.miss || best.bonus - hit.bonus || hit.rank - best.rank) < 0)
-        best = hit;
+      if (!best || before(hit, best)) best = hit;
     }
     if (best) hits.push(best);
   }
   const raw = (h: Hit) => Number(h.rank !== 0 && !askedRaw && h.food.category === "nguyen-lieu");
-  const exact = (h: Hit) => Number(h.rank !== 0);
   const isC = (h: Hit) => Number(h.food.priority === "C");
   hits.sort(
     (a, b) =>
       a.miss - b.miss ||
-      b.bonus - a.bonus ||
       exact(a) - exact(b) ||
+      b.bonus - a.bonus ||
       raw(a) - raw(b) ||
       isC(a) - isC(b) ||
       a.rank - b.rank ||
@@ -347,6 +362,7 @@ function scored(rest: string, marks: Marks): Array<{ food: Food; cover: number }
   if (terms.length === 0) return [];
   const weight = (t: string) => idf(t) * (MODIFIERS.has(t) ? 0.25 : 1);
   const total = terms.reduce((s, t) => s + weight(t), 0);
+  const head = toned(terms[0] ?? "", marks);
   const hits: Array<{ food: Food; cover: number; score: number }> = [];
   for (const { food, labels } of INDEX) {
     let best = { cover: 0, score: 0 };
@@ -363,8 +379,11 @@ function scored(rest: string, marks: Marks): Array<{ food: Food; cover: number }
       const score =
         cover +
         (0.15 * used) / Math.max(label.words.length, terms.length) +
-        // Vietnamese names start with their head word (bún, cơm, bánh): matching it first counts.
-        (label.words[0] === terms[0] ? 0.12 : 0) +
+        // Vietnamese names start with their head word (bún, cơm, bánh): matching it first counts,
+        // with its marks when typed with them ("bìa" is no head of Bia lon).
+        (label.words[0] === terms[0] && (head.length === 0 || head.includes(label.marked[0] ?? ""))
+          ? 0.12
+          : 0) +
         (label.isName ? 0.03 : 0);
       if (score > best.score) best = { cover, score };
     }
@@ -395,6 +414,10 @@ function search(q: string, marks: Marks, whole: ReadonlySet<string> = new Set())
   const { rest, unit } = amount;
   const inRest = /\d/.test(rest) ? EXACT.get(words(rest).join(" ")) : undefined;
   if (inRest) return found([inRest], amount);
+  // A name starting with its unit word must start the dish too, in whole words: "1 thanh trà" is
+  // neither Trà thanh đào nor Thanh long ruột trắng.
+  if (unit && rest.startsWith(`${unit} `))
+    return found(matches(rest, marks, new Set([...whole, ...rest.split(" ")]), unit), amount);
   // "1 cuốn bánh cuốn": the unit already in the name is not put back twice.
   const kept =
     unit && !rest.split(" ").includes(unit)
@@ -511,7 +534,12 @@ export function guessFoods(text: string): FoodPick[] {
     const piece = stripped(hard, FILLER);
     const soft = piece.split(" ").filter((w) => SOFT_WORDS.includes(w));
     const one = soft.length > 0 ? toneless(piece, marks, soft) : undefined;
-    if (one?.foods[0]) {
+    // Typed with its marks, a soft word stays inside a dish only if a label of it has that word
+    // ("cơm thêm"): "kèm" is never the kem of Trà sữa kem phô mai.
+    const typed = soft.flatMap((w) => toned(w, marks));
+    const held = (food: Food) =>
+      LABELS.get(food)?.some((l) => typed.every((f) => l.marked.includes(f)));
+    if (one?.foods[0] && held(one.foods[0])) {
       picks.push(pickOf(one.foods[0], one));
       continue;
     }

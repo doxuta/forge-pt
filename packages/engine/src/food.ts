@@ -204,7 +204,8 @@ const numberOf = (s: string): number =>
  * Splits the amount off a typed dish: "2 trứng" → 2 + "trung", "1,5 tô phở" → 1.5 + "pho",
  * "nửa ổ bánh mì" → 0.5 + "banh mi", "ba quả trứng" → 3 + "trung", "một tô rưỡi phở" → 1.5 + "pho",
  * "bún bò x2" → 2 + "bun bo". `rest` is normalized; `unit` is the unit word dropped after a leading
- * amount, for the search to try it back ("1 quả bơ" is the fruit, "2 gỏi cuốn" the rolls). A unit
+ * amount, for the search to try it back ("1 quả bơ" is the fruit, "2 gỏi cuốn" the rolls), or the
+ * unit word a name starts with, left in `rest` ("1 thanh long": the dish starts with thanh). A unit
  * with no dish after it ("2 tô") leaves nothing to search. The amount is 1 when there is none or it
  * is not usable (0 servings), else snapped like toQuantity. A weight typed with the dish comes out
  * of `rest`, and as `grams` when no amount comes with it ("200 g ức gà" → 200 g of "uc ga"): the
@@ -231,8 +232,9 @@ export function splitQuantity(text: string): {
     amount = NUMBER_WORDS.get(first);
   if (amount !== undefined) {
     words.shift();
-    if (UNITS.has(words[0] ?? "") && !UNIT_NAMES.has(`${words[0]} ${words[1]}`))
-      unit = words.shift();
+    // A unit word starting a name stays in it, still named: the dish must start with it.
+    if (UNITS.has(words[0] ?? ""))
+      unit = UNIT_NAMES.has(`${words[0]} ${words[1]}`) ? words[0] : words.shift();
     if (words[0] === "ruoi") {
       words.shift();
       amount += 0.5;
