@@ -16,8 +16,8 @@ import {
   MINOR_VOLUME_BAND,
   type PlannedExercise,
   type PlannedSession,
-  plyoSkillCap,
   PREGNANCY_NO_AUTO_CORE,
+  plyoSkillCap,
   projectWeek,
   roundToIncrement,
   TEMPLATES,
@@ -410,8 +410,17 @@ it("names only catalog core lifts as kept off a pregnant user's schedule, and ke
     }),
   );
   expect(kept.exercises.map((e) => e.exerciseId)).toContain("crunch");
-  const auto = buildSession(base({ slotKey: "lower_a", pregnantOrBreastfeeding: true }));
-  expect(auto.exercises.some((e) => PREGNANCY_NO_AUTO_CORE.has(e.exerciseId))).toBe(false);
+  // A bar and the floor only: Forge's own pick is a hanging knee raise, a reverse crunch without it.
+  for (const equipment of [new Set(["bodyweight", "pullup_bar"]), new Set(["bodyweight"])]) {
+    const core = (pregnantOrBreastfeeding: boolean) =>
+      buildSession(
+        base({ slotKey: "lower_a", equipment, pregnantOrBreastfeeding }),
+      ).exercises.filter((e) => exerciseById(e.exerciseId)?.pattern === "core");
+    expect(core(false).some((e) => PREGNANCY_NO_AUTO_CORE.has(e.exerciseId))).toBe(true);
+    const picked = core(true);
+    expect(picked).toHaveLength(core(false).length);
+    expect(picked.some((e) => PREGNANCY_NO_AUTO_CORE.has(e.exerciseId))).toBe(false);
+  }
 });
 
 it("steps the plyo block down 2x3, 2x2, then 1x2 of its real jump, never a lifting set", () => {
