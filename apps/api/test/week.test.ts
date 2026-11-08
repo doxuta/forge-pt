@@ -95,6 +95,58 @@ async function seed(
     );
 }
 
+const vn = (iso: string) => new Date(`${iso}+07:00`);
+const plyoOf = (p: PlannedSession) =>
+  p.exercises.filter((e) => e.role === "plyo").map((e) => e.exerciseId);
+const coreOf = (p: PlannedSession) =>
+  p.exercises
+    .filter((e) => exerciseById(e.exerciseId)?.pattern === "core")
+    .map((e) => e.exerciseId);
+
+/**
+ * Stores the plan the card offers at `startedAt` as the lifter starts it, with one set logged of
+ * its first jump and of its core lift (a flexion one on lower_a).
+ */
+function starter({ db, u, clock, programId }: Awaited<ReturnType<typeof ready>>) {
+  return async (startedAt: string, status: "in_progress" | "done") => {
+    clock.now = vn(startedAt);
+    const { plan: p } = (await (await u.get("/api/sessions/next")).json()) as {
+      plan: PlannedSession;
+    };
+    const id = crypto.randomUUID();
+    await db.insert(sessions).values({
+      id,
+      userId: u.userId,
+      programId,
+      templateKey: "ul4",
+      slotKey: p.slotKey,
+      status,
+      plan: p,
+      startedAt: clock.now,
+      finishedAt: status === "done" ? new Date(clock.now.getTime() + 3_600_000) : null,
+    });
+    const firsts = [plyoOf(p)[0], coreOf(p)[0]].filter((x) => x !== undefined);
+    if (firsts.length > 0)
+      await db.insert(setLogs).values(
+        firsts.map((exerciseId, i) => ({
+          id: crypto.randomUUID(),
+          userId: u.userId,
+          sessionId: id,
+          exerciseId,
+          setIndex: 0,
+          loadKg: null,
+          reps: 4,
+          rir: null,
+          pain: null,
+          isWarmup: false,
+          completedAt: new Date(clock.now.getTime() + (i + 1) * 60_000),
+          swappedFrom: null,
+        })),
+      );
+    return { id, plan: p };
+  };
+}
+
 const planned = (w: WeekOverview) => w.sessions.filter((s) => s.status === "planned");
 
 describe("GET /api/week", () => {
@@ -332,53 +384,9 @@ describe("GET /api/week", () => {
   });
 
   it("keeps the jumps of the lower day in progress on its own row (the 48 h gap, the weekly two)", async () => {
-    const vn = (iso: string) => new Date(`${iso}+07:00`);
-    const { db, u, programId, week, clock } = await ready(vn("2026-10-26T18:30:00"));
-    const plyoOf = (p: { exercises: PlannedSession["exercises"] }) =>
-      p.exercises.filter((e) => e.role === "plyo").map((e) => e.exerciseId);
-    const coreOf = (p: PlannedSession) =>
-      p.exercises
-        .filter((e) => exerciseById(e.exerciseId)?.pattern === "core")
-        .map((e) => e.exerciseId);
-    // The plan the card offers now, stored as the lifter starts it, with one jump set logged.
-    const start = async (startedAt: string, status: "in_progress" | "done") => {
-      clock.now = vn(startedAt);
-      const { plan: p } = (await (await u.get("/api/sessions/next")).json()) as {
-        plan: PlannedSession;
-      };
-      const id = crypto.randomUUID();
-      await db.insert(sessions).values({
-        id,
-        userId: u.userId,
-        programId,
-        templateKey: "ul4",
-        slotKey: p.slotKey,
-        status,
-        plan: p,
-        startedAt: clock.now,
-        finishedAt: status === "done" ? new Date(clock.now.getTime() + 3_600_000) : null,
-      });
-      // Its first jump and its core lift (a flexion one on lower_a), one set each.
-      const firsts = [plyoOf(p)[0], coreOf(p)[0]].filter((x) => x !== undefined);
-      if (firsts.length > 0)
-        await db.insert(setLogs).values(
-          firsts.map((exerciseId, i) => ({
-            id: crypto.randomUUID(),
-            userId: u.userId,
-            sessionId: id,
-            exerciseId,
-            setIndex: 0,
-            loadKg: null,
-            reps: 4,
-            rir: null,
-            pain: null,
-            isWarmup: false,
-            completedAt: new Date(clock.now.getTime() + (i + 1) * 60_000),
-            swappedFrom: null,
-          })),
-        );
-      return { id, plan: p };
-    };
+    const r = await ready(vn("2026-10-26T18:30:00"));
+    const { db, week, clock } = r;
+    const start = starter(r);
     // Twenty minutes in, Tuần shows the session being done as planned, not one gapped by itself.
     const midway = async (id: string, p: PlannedSession) => {
       clock.now = new Date(clock.now.getTime() + 20 * 60_000);
@@ -402,6 +410,34 @@ describe("GET /api/week", () => {
     const lowerB = await start("2026-10-29T19:30:00", "in_progress");
     expect(plyoOf(lowerB.plan).length).toBe(2);
     await midway(lowerB.id, lowerB.plan);
+  });
+
+  it("judges the next session's 48 h gaps on its day once today's session is done", async () => {
+    const r = await ready(vn("2026-10-26T18:30:00"));
+    const start = starter(r);
+    await start("2026-10-26T18:30:00", "done"); // upper_a
+    const lowerA = await start("2026-10-27T18:30:00", "done");
+    expect(plyoOf(lowerA.plan).length).toBe(2);
+    await start("2026-10-28T18:30:00", "done"); // upper_b
+    // Wednesday night: lower_b falls on Thursday, 48 h after lower_a at the preferred time.
+    r.clock.now = vn("2026-10-28T20:00:00");
+    const row = planned(await r.week())[0];
+    const next = async () =>
+      ((await (await r.u.get("/api/sessions/next")).json()) as { plan: PlannedSession }).plan;
+    // The plan built now, the one a lifter would start tonight, keeps both gaps.
+    const tonight = await next();
+    expect(tonight.slotKey).toBe("lower_b");
+    expect(plyoOf(tonight)).toEqual([]);
+    // Tuần shows the session Thursday's card builds.
+    r.clock.now = vn("2026-10-29T18:30:00");
+    const thursday = await next();
+    expect(plyoOf(thursday).length).toBe(2);
+    expect(row).toMatchObject({
+      slotKey: "lower_b",
+      plyoIds: plyoOf(thursday),
+      coreIds: coreOf(thursday),
+      minutes: thursday.estimatedMinutes,
+    });
   });
 
   it("guards the route", async () => {

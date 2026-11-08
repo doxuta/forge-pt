@@ -45,6 +45,7 @@ import {
   painFlagsMuscles,
   plyoSkillCap,
   projectWeek,
+  REMINDERS,
   type Readiness,
   type Reason,
   type RuleId,
@@ -264,6 +265,8 @@ export async function loadEngineInputs(
   userId: string,
   now: Date,
   minutes?: number,
+  /** Tuần's projection: the next session's 48 h gaps are judged on the day it falls (see gapAt). */
+  opts?: { forecast?: boolean },
 ): Promise<{
   next: { slotKey: string; reasons: Reason[] };
   input: BuildSessionInput;
@@ -818,6 +821,17 @@ export async function loadEngineInputs(
   const plyoSessions = done.filter((s) => s.plan.exercises.some((e) => e.role === "plyo"));
   // A row dated ahead (before sync bounded the clock) never holds the gap for good.
   const lastPlyo = plyoSessions.findLast((s) => s.startedAt <= now);
+  // When the jump and flexion gaps are judged. The session built now is judged now: the plan a
+  // lifter starts. Tuần's forecast judges the next session on its day: once a session is done today
+  // it is another day's (as readiness reads it), so tomorrow at the preferred time.
+  // ponytail: the preferred time, not the hour the lifter tends to train. Upgrade path: the logs'.
+  const [hh = 0, mm = 0] = (profile.preferredTime ?? REMINDERS.trainingDefault)
+    .split(":")
+    .map(Number);
+  const gapAt =
+    opts?.forecast && done.some((s) => localDate(s.startedAt) === today)
+      ? new Date(localMidnight(addDays(today, 1)).getTime() + (hh * 60 + mm) * 60_000)
+      : now;
 
   // Bodyweight exercises need no equipment: available whether "Không cần dụng cụ" is ticked.
   const equipment = new Set([...equipmentRows.map((r) => r.equipmentId), "bodyweight"]);
@@ -858,7 +872,7 @@ export async function loadEngineInputs(
     keep,
     away: plyoAway,
     noFlexion: new Set(
-      lastFlexion && hoursBetween(lastFlexion.startedAt, now) < FLEXION_GAP_HOURS
+      lastFlexion && hoursBetween(lastFlexion.startedAt, gapAt) < FLEXION_GAP_HOURS
         ? slots
             .find((s) => s.key === next.slotKey)
             ?.items.flatMap((item, i) => (item.pattern === "core" ? [`${next.slotKey}:${i}`] : []))
@@ -889,7 +903,7 @@ export async function loadEngineInputs(
     painReturn,
     plyoSessionsThisWeek: plyoSessions.filter((s) => weekStartLocal(s.startedAt) === thisWeek)
       .length,
-    hoursSinceLastPlyo: lastPlyo ? hoursBetween(lastPlyo.startedAt, now) : null,
+    hoursSinceLastPlyo: lastPlyo ? hoursBetween(lastPlyo.startedAt, gapAt) : null,
     plyoMaxSkill,
     hoursSinceLastSport: lastHeavySportEndedAt ? hoursBetween(lastHeavySportEndedAt, now) : null,
     deloadReason,

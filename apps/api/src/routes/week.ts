@@ -40,7 +40,7 @@ export function weekRoutes(deps: AppDeps) {
     async (c) => {
       const at = now();
       const { next, input, cycleSlotKey, sessions, lastExerciseForItem, focus } =
-        await loadEngineInputs(db, c.var.user.id, at);
+        await loadEngineInputs(db, c.var.user.id, at, undefined, { forecast: true });
       const weekStart = weekStartLocal(at);
       // An in-progress session is not final yet; abandoned ones are listed but do not count.
       const thisWeek = sessions.filter(
