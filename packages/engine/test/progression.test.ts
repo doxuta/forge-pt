@@ -493,3 +493,86 @@ describe("bodyweight lifts", () => {
     });
   });
 });
+
+describe("nextPrescription for seconds (spec §4.7)", () => {
+  const plank: Exercise = {
+    ...bench,
+    id: "front-plank",
+    pattern: "core",
+    primary: ["abs"],
+    secondary: [],
+    equipment: ["bodyweight"],
+    riskClass: "C",
+    repRange: [20, 60],
+    loadType: "bodyweight",
+    e1rmEligible: false,
+    measure: "seconds",
+  };
+  const carry: Exercise = {
+    ...plank,
+    id: "farmer-carry",
+    equipment: ["dumbbells"],
+    repRange: [30, 60],
+    incrementKg: 2,
+    loadType: "external",
+  };
+  /** Sets of seconds; an old bundle may still send a RIR, so one is given. */
+  const held = (
+    kg: number | null,
+    secs: number[],
+    range: [number, number],
+    rir: number | null = 2,
+  ) =>
+    last(kg as number, secs, rir as number, range, null, { loadKg: kg, calibration: kg === null });
+
+  it("starts on the catalog range with no load and no calibration card", () => {
+    expect(nextPrescription(null, plank, null)).toEqual({
+      loadKg: null,
+      repRange: [20, 60],
+      reason: null,
+    });
+    expect(nextPrescription(null, carry, null)).toEqual({
+      loadKg: null,
+      repRange: [30, 60],
+      reason: null,
+    });
+  });
+
+  it("keeps a plank at the top of its range session after session, never past it", () => {
+    let range: [number, number] = [20, 60];
+    for (let i = 0; i < 5; i++) {
+      const p = nextPrescription(held(null, [60, 60, 60], range), plank, null);
+      expect(p).toEqual({ loadKg: null, repRange: [20, 60], reason: null });
+      range = p.repRange;
+    }
+    // Short of the range, still the catalog range: no bottom a second lower.
+    expect(nextPrescription(held(null, [12, 10, 10], range, null), plank, null).repRange).toEqual([
+      20, 60,
+    ]);
+  });
+
+  it("adds 2 kg to a carry held to the top on every set, then goes back to the bottom", () => {
+    expect(nextPrescription(held(20, [60, 60], [30, 60]), carry, null)).toEqual({
+      loadKg: 22,
+      repRange: [30, 60],
+      reason: { ruleId: "progression.double", params: { from: 20, to: 22 } },
+    });
+    // With no RIR too: a carry logs none.
+    expect(nextPrescription(held(20, [60, 62], [30, 60], null), carry, null).loadKg).toBe(22);
+    // One set short of the top holds the load: no reps-first second added.
+    expect(nextPrescription(held(20, [60, 55], [30, 60]), carry, null)).toEqual({
+      loadKg: 20,
+      repRange: [30, 60],
+      reason: null,
+    });
+  });
+
+  it("holds a carry after pain, a pain report or a joint's first session back", () => {
+    const sore = held(20, [60, 60], [30, 60]);
+    sore.sets.push({ ...sore.sets[0], id: "p", reps: 0, loadKg: null, pain: 4, isWarmup: true });
+    expect(nextPrescription(sore, carry, null).loadKg).toBe(20);
+    expect(nextPrescription(held(20, [60, 60], [30, 60]), carry, null, 0, "shoulder").loadKg).toBe(
+      20,
+    );
+  });
+});

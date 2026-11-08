@@ -93,6 +93,30 @@ export function nextPrescription(
 }
 
 /**
+ * A hold or a carry (spec §4.7): its reps are seconds, logged with no RIR and never calibrated.
+ * A bodyweight hold keeps the catalog range: it never goes past the top (reps-first would take a
+ * 20–60 s plank to 63). A carry held to the top of its range on every working set takes one step
+ * (2 kg) and goes back to the bottom; pain, or a first session back after a joint's rest, holds it.
+ * ponytail: no decrease for a carry that falls short; the lifter types a lighter load. Upgrade path:
+ * the reps branch's miss streak.
+ */
+function seconds(last: LastPerformance | null, ex: Exercise, returning?: Joint): Prescription {
+  const loadKg = last?.loadKg ?? null;
+  const working = last?.sets.filter((s) => !s.isWarmup) ?? [];
+  // Every set, as the reps branch reads pain: a pain report is logged as a warm-up.
+  const sore = returning !== undefined || !!last?.sets.some((s) => (s.pain ?? 0) >= PAIN_HOLD);
+  const top =
+    last !== null && working.length > 0 && working.every((s) => s.reps >= last.repRange[1]);
+  if (loadKg === null || sore || !top) return { loadKg, repRange: ex.repRange, reason: null };
+  const to = round2(loadKg + ex.incrementKg);
+  return {
+    loadKg: to,
+    repRange: ex.repRange,
+    reason: { ruleId: "progression.double", params: { from: loadKg, to } },
+  };
+}
+
+/**
  * Load and rep range for the next session of an exercise, uncapped.
  * Priority: pain (long-standing: hold, ~10 % lighter or a rep lower; otherwise hold) > calibration
  * > progression > decrease > hold.
@@ -107,6 +131,7 @@ function prescribe(
   targetRir: number,
   returning?: Joint,
 ): Prescription {
+  if (ex.measure === "seconds") return seconds(last, ex, returning);
   if (last === null) {
     const e1rm = declared ? declaredToE1rm(declared.loadKg, declared.reps) : null;
     if (e1rm === null) {
