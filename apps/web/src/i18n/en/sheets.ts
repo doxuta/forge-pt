@@ -24,8 +24,40 @@ export default {
   "Số calo của món là ước tính.": "Dish calories are estimates.",
   "Mỗi dòng tối đa {n} phần. Ăn nhiều hơn thì thêm dòng này, rồi ghi phần còn lại thêm một lần nữa.":
     "A line holds at most {n} servings. If you ate more, add this line, then log the rest as another one.",
-  "Món lạ do AI ước tính, có thể lệch nhiều. Sửa số nếu bạn biết rõ hơn.":
-    "Unfamiliar dishes are estimated by AI and can be well off. Change the numbers if you know better.",
+  "Số của AI tính theo phần quán bình thường, có thể lệch nhiều, nhất là dầu mỡ và cỡ phần. Biết rõ hơn thì sửa số.":
+    "AI numbers are for a usual restaurant portion and can be well off, mostly in oil and portion size. If you know better, change them.",
+  "Số này có thể chưa đúng. Xem lại rồi hãy thêm.":
+    "These numbers may be off. Check them before adding.",
+  "Không gửi được cho AI. Kiểm tra mạng rồi thử lại.":
+    "Couldn't reach the AI. Check your connection and try again.",
+  "AI chưa trả lời được lúc này. Thử lại sau, hoặc bấm Tự nhập món.":
+    "The AI couldn't answer right now. Try again later, or tap Add your own dish.",
+  "Tìm bằng AI": "Search with AI",
+  "AI đang tìm món…": "AI is searching…",
+  "Món của bạn": "Your dish",
+  "AI ước tính": "AI estimate",
+  "Xem thêm": "Show more",
+  "Nhóm món": "Dish groups",
+  "Kho có {n} món": "{n} dish in the list|{n} dishes in the list",
+  "Thêm món này và {n} món đã chọn":
+    "Add this and the {n} ticked dish|Add this and the {n} ticked dishes",
+  // Dish groups (spec §5.7)
+  "Bún, phở, mì": "Noodles",
+  Cơm: "Rice",
+  "Món mặn": "Meat and fish",
+  "Hải sản": "Seafood",
+  "Canh, súp": "Soups",
+  "Rau, gỏi, dưa": "Vegetables and salads",
+  "Bánh mì, xôi, cháo": "Bread, sticky rice, porridge",
+  "Chè, ăn vặt": "Sweets and snacks",
+  "Trái cây": "Fruit",
+  "Đồ uống": "Drinks",
+  "Lẩu, nướng, nhậu": "Hotpot and grill",
+  "Đồ ăn nhanh": "Fast food",
+  "Đóng gói": "Packaged",
+  "Gia vị, topping": "Sauces and toppings",
+  "Nguyên liệu sống": "Raw ingredients",
+  "Món thêm": "Add-ons",
   "Tìm hiểu thêm về số calo của món": "Learn more about food calories",
   "{serving} · {kcal} kcal · {protein} g đạm": "{serving} · {kcal} kcal · {protein} g protein",
   "{kcal} kcal · {protein} g đạm": "{kcal} kcal · {protein} g protein",

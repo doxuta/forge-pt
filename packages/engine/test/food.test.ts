@@ -43,6 +43,13 @@ describe("splitQuantity", () => {
       unit: "dia",
     });
     expect(splitQuantity("1.5 chén cơm")).toEqual({ quantity: 1.5, rest: "com", unit: "chen" });
+    expect(splitQuantity("2 khúc cá")).toEqual({ quantity: 2, rest: "ca", unit: "khuc" });
+    expect(splitQuantity("2 lát bánh mì")).toEqual({ quantity: 2, rest: "banh mi", unit: "lat" });
+    // Not units: "cây" is also cay, "nắm" also nấm.
+    expect(splitQuantity("1 cây kem")).toEqual({ quantity: 1, rest: "cay kem" });
+    // A unit word that starts a name: thanh long is a fruit, củ đậu a root, not a bar of "long".
+    expect(splitQuantity("1 thanh long")).toEqual({ quantity: 1, rest: "thanh long" });
+    expect(splitQuantity("hai củ đậu")).toEqual({ quantity: 2, rest: "cu dau" });
     expect(splitQuantity("nửa ổ bánh mì")).toEqual({ quantity: 0.5, rest: "banh mi", unit: "o" });
     expect(splitQuantity("Một ly cà phê sữa đá")).toEqual({
       quantity: 1,

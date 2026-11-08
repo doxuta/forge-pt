@@ -114,6 +114,7 @@ function openToday(routes: Record<string, Reply> = {}, user: Owner = OWNER) {
     "/api/targets/today": [200, TARGETS],
     "/api/food/today": [200, todayOf([])],
     "/api/food/recent": [200, { items: [] }],
+    "/api/food/mine": [200, { items: [] }],
     ...routes,
   });
   return { fetchMock, ...renderAt("/") };
@@ -405,20 +406,25 @@ it("splits a typed meal into its dishes on the device, with no AI button when AI
   expect(within(await candidate(sheet, "Phở bò")).getByRole("checkbox")).not.toBeChecked();
   expect(within(await candidate(sheet, "Trứng chần")).getByRole("checkbox")).not.toBeChecked();
   expect(within(sheet).queryByRole("button", { name: "Đọc món" })).toBeNull();
+  expect(within(sheet).queryByRole("button", { name: "Tìm bằng AI" })).toBeNull();
 });
 
-it("offers Đọc món only once there is text to read", async () => {
+it("says Đọc món in words from the start, ready once there is text to read", async () => {
   openToday();
   const sheet = await openSheet();
   expect(within(sheet).getByLabelText("Bạn đã ăn gì?")).toHaveAttribute(
     "placeholder",
     "Ví dụ: 1 tô phở bò thêm trứng",
   );
-  expect(within(sheet).queryByRole("button", { name: "Đọc món" })).toBeNull();
+  // Words on the button, not a microphone: in sight before anything is typed (spec §5.4).
+  const read = within(sheet).getByRole("button", { name: "Đọc món" });
+  expect(read).toHaveTextContent("Đọc món");
+  expect(read.className).toMatch(/min-h-11/);
+  expect(read).toBeDisabled();
   typeMeal(sheet, "phở");
   expect(within(sheet).getByRole("button", { name: "Đọc món" })).toBeEnabled();
   typeMeal(sheet, "   ");
-  expect(within(sheet).queryByRole("button", { name: "Đọc món" })).toBeNull();
+  expect(within(sheet).getByRole("button", { name: "Đọc món" })).toBeDisabled();
 });
 
 it("reads a typed meal with AI and ticks what it picked", async () => {
@@ -443,12 +449,15 @@ it("reads a typed meal with AI and ticks what it picked", async () => {
     if (pathOf(input) === "/api/food/parse") await gate;
     return plain(input, init);
   });
+  const timeout = vi.spyOn(AbortSignal, "timeout");
   const sheet = await openSheet();
   typeMeal(sheet, "1 tô phở bò thêm trứng");
   fireEvent.click(within(sheet).getByRole("button", { name: "Đọc món" }));
   expect(await within(sheet).findByText("Đang đọc món…")).toBeInTheDocument();
+  // The server reads a meal in 12 s at most: the phone waits 15.
+  expect(timeout).toHaveBeenCalledWith(15_000);
   expect(bodiesOf(fetchMock, "POST", "/api/food/parse")).toEqual([
-    { text: "1 tô phở bò thêm trứng" },
+    { text: "1 tô phở bò thêm trứng", mode: "read", lang: "vi" },
   ]);
   release();
   expect(within(await candidate(sheet, "Trứng chần")).getByRole("checkbox")).toBeChecked();
@@ -491,7 +500,7 @@ it("offers a dish the store lacks as an AI estimate the user can change before a
   expect(within(row).getByText("AI ước tính · 1 đĩa ~150 g")).toBeInTheDocument();
   expect(
     within(sheet).getByText(
-      "Món lạ do AI ước tính, có thể lệch nhiều. Sửa số nếu bạn biết rõ hơn.",
+      "Số của AI tính theo phần quán bình thường, có thể lệch nhiều, nhất là dầu mỡ và cỡ phần. Biết rõ hơn thì sửa số.",
     ),
   ).toBeInTheDocument();
   // 600 + 75 kcal
@@ -1006,7 +1015,8 @@ it("speaks English on the meal sheet: servings, numbers, notes and Tự nhập",
     expect(rest).not.toMatch(VI_MARKS);
 
     fireEvent.click(within(sheet).getByRole("button", { name: "Add your own dish…" }));
-    fireEvent.click(within(sheet).getByRole("button", { name: "Add dish" }));
+    // The ticked phở is logged with it, and the button says so.
+    fireEvent.click(within(sheet).getByRole("button", { name: "Add this and the 1 ticked dish" }));
     expect(within(sheet).getByLabelText("Dish name")).toBeInTheDocument();
     // numberVi picks its format once per page load (a switch reloads): here it stays "3.000".
     expect(
@@ -1454,4 +1464,361 @@ it("says enough from 90 % on the rings, as Việc hôm nay ticks it", async () =
   const card = await ringsCard();
   expect(await within(card).findByText("Đã đủ, còn 210 kcal tới chỉ tiêu")).toBeInTheDocument();
   expect(within(card).getByText("Đã đủ, còn 10 g đạm tới chỉ tiêu")).toBeInTheDocument();
+});
+
+const BANH_CAN = {
+  name: "Bánh căn",
+  portion: "1 khay 10 cái",
+  quantity: 1,
+  nhom: "kho",
+  parts: [
+    { n: "bột gạo", g: 150 },
+    { n: "trứng cút", g: 40 },
+    { n: "dầu", g: 10 },
+  ],
+  grams: 200,
+  kcal: 400,
+  proteinG: 12,
+  fatG: 10,
+  carbG: 65,
+  alcoholG: 0,
+};
+const results = (sheet: HTMLElement) => within(sheet).getByRole("list", { name: "Món tìm được" });
+const aiRow = (sheet: HTMLElement) => within(sheet).queryByRole("button", { name: "Tìm bằng AI" });
+const ticks = (sheet: HTMLElement) =>
+  within(results(sheet))
+    .queryAllByRole("checkbox")
+    .map((box) => box.closest("fieldset")?.querySelector("[id]")?.textContent);
+
+it("asks AI for one dish only on a tap of Tìm bằng AI, and adds its answer unticked", async () => {
+  const timeout = vi.spyOn(AbortSignal, "timeout");
+  const { fetchMock } = openToday({
+    "/api/food/parse": [
+      200,
+      {
+        source: "ai",
+        items: [{ foodId: "trung-chan", size: "M", quantity: 1 }],
+        estimates: [BANH_CAN],
+      },
+    ],
+  });
+  const sheet = await openSheet();
+  await within(sheet).findByRole("list", { name: "Nhóm món" }); // the dish list has loaded
+  expect(aiRow(sheet)).toBeNull();
+  // Under three letters, or a whole label of the store (an alias, any case, with or without its
+  // marks): the list already has it.
+  for (const text of ["1 tô", "phở", "PHO BO", "Cá kho"]) {
+    typeMeal(sheet, text);
+    expect(aiRow(sheet), text).toBeNull();
+  }
+  // Typed with other marks it is another name: "cà kho" is no Cá kho tộ.
+  typeMeal(sheet, "cà kho");
+  expect(aiRow(sheet)).not.toBeNull();
+  typeMeal(sheet, "bánh căn");
+  // The row right above Tự nhập, as words.
+  const rows = [...results(sheet).children].map((li) => li.textContent);
+  expect(rows.slice(-2)).toEqual(["Tìm bằng AI", "Tự nhập món…"]);
+  const before = ticks(sheet);
+  expect(bodiesOf(fetchMock, "POST", "/api/food/parse")).toEqual([]);
+
+  fireEvent.click(aiRow(sheet)!);
+  expect(bodiesOf(fetchMock, "POST", "/api/food/parse")).toEqual([
+    { text: "bánh căn", mode: "dish", lang: "vi" },
+  ]);
+  // The server gives it 20 s: the phone waits 25, longer than Đọc món's 15.
+  expect(timeout).toHaveBeenCalledWith(25_000);
+  expect(within(sheet).getByRole("status")).toHaveTextContent("AI đang tìm món…");
+
+  const row = await candidate(sheet, "Bánh căn");
+  // Nothing ticked, nothing taken off the list: he asked, he picks.
+  expect(within(row).getByRole("checkbox")).not.toBeChecked();
+  expect(within(await candidate(sheet, "Trứng chần")).getByRole("checkbox")).not.toBeChecked();
+  expect(ticks(sheet)).toEqual(expect.arrayContaining(before));
+  expect(within(sheet).queryByRole("button", { name: /^Thêm \d/ })).toBeNull();
+  expect(within(row).getByText("AI ước tính · 1 khay 10 cái")).toBeInTheDocument();
+  expect(within(row).getByText("bột gạo 150 g · trứng cút 40 g · dầu 10 g")).toBeInTheDocument();
+  expect(within(row).getByText("400 kcal · 12 g đạm")).toBeInTheDocument();
+  expect(
+    within(sheet).getByText(
+      "Số của AI tính theo phần quán bình thường, có thể lệch nhiều, nhất là dầu mỡ và cỡ phần. Biết rõ hơn thì sửa số.",
+    ),
+  ).toBeInTheDocument();
+  // Asked once for this text: a second call would only spend one of the day's.
+  expect(aiRow(sheet)).toBeNull();
+
+  // Ticked, a large one: every number of the line is 1,4 times the AI's, fat and carb included.
+  fireEvent.click(within(row).getByRole("checkbox"));
+  fireEvent.click(within(row).getByRole("radio", { name: "L" }));
+  expect(within(row).getByLabelText("Calo mỗi phần (kcal)")).toHaveValue("560");
+  expect(within(row).getByLabelText("Đạm mỗi phần (g)")).toHaveValue("16,8");
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm 1 món · 560 kcal" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(await queued()).toEqual([
+    expect.objectContaining({
+      foodId: null,
+      name: "Bánh căn",
+      size: null,
+      quantity: 1,
+      kcal: 560,
+      proteinG: 16.8,
+      fatG: 14,
+      carbG: 91,
+      estimate: true,
+    }),
+  ]);
+});
+
+it("never turns a failed Tìm bằng AI into a text search, and lets him ask again", async () => {
+  openToday({ "/api/food/parse": [200, { source: "search", items: [] }] });
+  const sheet = await openSheet();
+  typeMeal(sheet, "bánh căn");
+  const before = ticks(sheet);
+  fireEvent.click(await within(sheet).findByRole("button", { name: "Tìm bằng AI" }));
+  // AI off, resting or out of time: the server read nothing, and nothing is ticked.
+  expect(
+    await within(sheet).findByText(
+      "AI chưa trả lời được lúc này. Thử lại sau, hoặc bấm Tự nhập món.",
+    ),
+  ).toBeInTheDocument();
+  expect(ticks(sheet)).toEqual(before);
+  expect(within(results(sheet)).queryAllByRole("checkbox", { checked: true })).toEqual([]);
+  // No signal: said as such, still no guess.
+  mockFetch({});
+  fireEvent.click(aiRow(sheet)!);
+  expect(
+    await within(sheet).findByText("Không gửi được cho AI. Kiểm tra mạng rồi thử lại."),
+  ).toBeInTheDocument();
+  expect(within(results(sheet)).queryAllByRole("checkbox", { checked: true })).toEqual([]);
+  // Offline, the row goes.
+  act(() => onlineManager.setOnline(false));
+  expect(aiRow(sheet)).toBeNull();
+});
+
+// Doubted for its energy (15-25 % off its macros) or for being far from store dishes: one note true
+// of both.
+it("shows a doubted AI estimate unticked, saying to check it", async () => {
+  openToday({
+    "/api/food/parse": [
+      200,
+      { source: "ai", items: [], estimates: [{ ...BANH_CAN, kcal: 1150, flagged: true }] },
+    ],
+  });
+  const sheet = await openSheet();
+  typeMeal(sheet, "bánh căn");
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đọc món" }));
+  const row = await candidate(sheet, "Bánh căn");
+  expect(within(row).getByRole("checkbox")).not.toBeChecked();
+  expect(
+    within(row).getByText("Số này có thể chưa đúng. Xem lại rồi hãy thêm."),
+  ).toBeInTheDocument();
+});
+
+it("keeps a Tìm bằng AI answer while the text is the same, and offers the row again once it goes", async () => {
+  const { fetchMock } = openToday({
+    "/api/food/parse": [200, { source: "ai", items: [], estimates: [BANH_CAN] }],
+  });
+  const sheet = await openSheet();
+  await within(sheet).findByRole("list", { name: "Nhóm món" });
+  typeMeal(sheet, "bánh căn");
+  fireEvent.click(aiRow(sheet)!);
+  await candidate(sheet, "Bánh căn");
+  // A space an iOS suggestion adds: the same text, the same answer, no second call.
+  typeMeal(sheet, "bánh căn ");
+  expect(within(sheet).getByRole("group", { name: "Bánh căn" })).toBeInTheDocument();
+  expect(aiRow(sheet)).toBeNull();
+  // A typo and back: the answer went with the typo, so he may ask again.
+  typeMeal(sheet, "bánh că");
+  typeMeal(sheet, "bánh căn");
+  expect(within(sheet).queryByRole("group", { name: "Bánh căn" })).toBeNull();
+  expect(aiRow(sheet)).not.toBeNull();
+  expect(bodiesOf(fetchMock, "POST", "/api/food/parse")).toHaveLength(1);
+});
+
+it("says when Tìm bằng AI found no dish, and does not offer the same question again", async () => {
+  openToday({ "/api/food/parse": [200, { source: "ai", items: [] }] });
+  const sheet = await openSheet();
+  await within(sheet).findByRole("list", { name: "Nhóm món" });
+  typeMeal(sheet, "cái bàn gỗ");
+  fireEvent.click(aiRow(sheet)!);
+  expect(
+    await within(sheet).findByText("Không thấy món nào khớp. Thử tên khác, hoặc bấm Tự nhập món."),
+  ).toBeInTheDocument();
+  expect(aiRow(sheet)).toBeNull();
+});
+
+it("never swaps his own dish for an AI estimate of the same name on Đọc món", async () => {
+  openToday({
+    "/api/food/mine": [200, { items: [own("Bánh căn", 300, 9), own("Bánh căn mực", 350, 15)] }],
+    "/api/food/parse": [200, { source: "ai", items: [], estimates: [{ ...BANH_CAN, kcal: 600 }] }],
+  });
+  const sheet = await openSheet();
+  typeMeal(sheet, "bánh căn");
+  const mine = await within(sheet).findAllByRole("group", { name: "Bánh căn" });
+  fireEvent.click(within(mine[0]!).getByRole("checkbox"));
+  expect(within(sheet).getByRole("button", { name: "Thêm 1 món · 300 kcal" })).toBeInTheDocument();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đọc món" }));
+  // The AI's Bánh căn comes unticked beside his: he picks his number or the AI's.
+  await waitFor(() =>
+    expect(within(sheet).getAllByRole("group", { name: "Bánh căn" })).toHaveLength(2),
+  );
+  expect(within(sheet).getByRole("button", { name: "Thêm 1 món · 300 kcal" })).toBeInTheDocument();
+  // His unticked dishes stay too.
+  expect(within(sheet).getByRole("group", { name: "Bánh căn mực" })).toBeInTheDocument();
+  expect(within(sheet).getAllByText("Món của bạn")).toHaveLength(2);
+});
+
+const MINE: RecentFood[] = [
+  own("Cơm mẹ nấu", 650, 30),
+  {
+    foodId: null,
+    name: "Bánh bơ",
+    size: null,
+    quantity: 2,
+    kcal: 600,
+    proteinG: 10,
+    fatG: 20,
+    carbG: 90,
+    estimate: true,
+  },
+];
+
+it("finds his own dishes on the device as Món của bạn, and asks no AI for one", async () => {
+  const { fetchMock } = openToday({ "/api/food/mine": [200, { items: MINE }] });
+  const sheet = await openSheet();
+  typeMeal(sheet, "com me");
+  const mine = await candidate(sheet, "Cơm mẹ nấu");
+  expect(within(mine).getByText("Món của bạn")).toBeInTheDocument();
+  expect(within(mine).getByText("650 kcal · 30 g đạm")).toBeInTheDocument();
+  // His own name, typed whole: the list has it, no AI row. Marks hold: Bánh bò is not his.
+  typeMeal(sheet, "Cơm mẹ nấu");
+  await candidate(sheet, "Cơm mẹ nấu");
+  expect(aiRow(sheet)).toBeNull();
+  typeMeal(sheet, "bánh bơ");
+  const cake = await candidate(sheet, "Bánh bơ");
+  expect(aiRow(sheet)).toBeNull();
+  expect(within(cake).getByText("Món của bạn")).toBeInTheDocument();
+  typeMeal(sheet, "bánh bò");
+  expect(aiRow(sheet)).not.toBeNull();
+
+  // As he logged it: two servings of 300 kcal, an AI estimate still; no shop size to pick.
+  const again = await candidate(sheet, "Bánh bơ");
+  fireEvent.click(within(again).getByRole("checkbox"));
+  const cakeRow = await candidate(sheet, "Bánh bơ");
+  expect(within(cakeRow).queryByRole("radio")).toBeNull();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm 1 món · 600 kcal" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(await queued()).toEqual([
+    expect.objectContaining({
+      foodId: null,
+      name: "Bánh bơ",
+      size: null,
+      quantity: 2,
+      kcal: 600,
+      proteinG: 10,
+      fatG: 20,
+      carbG: 90,
+      estimate: true,
+    }),
+  ]);
+  expect(bodiesOf(fetchMock, "POST", "/api/food/parse")).toEqual([]);
+});
+
+it("offers the groups and the store's size on an empty field, a group's dishes on a tap", async () => {
+  openToday({ "/api/food/recent": [200, { items: [dish("pho-bo")] }] });
+  const sheet = await openSheet();
+  // Món quen first, then the groups.
+  const chips = await within(sheet).findByRole("list", { name: "Món quen" });
+  const groups = await within(sheet).findByRole("list", { name: "Nhóm món" });
+  expect(chips.compareDocumentPosition(groups) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(sheet).getByText("Kho có 221 món")).toBeInTheDocument();
+  // Only groups with dishes: none of Lẩu, nướng, nhậu yet.
+  expect(within(groups).queryByRole("button", { name: "Lẩu, nướng, nhậu" })).toBeNull();
+  for (const button of within(groups).getAllByRole("button"))
+    expect(button.className).toMatch(/min-h-11/);
+
+  fireEvent.click(within(groups).getByRole("button", { name: "Món thêm" }));
+  expect(within(groups).getByRole("button", { name: "Món thêm" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // 13 add-ons: 12, then the last one behind "Xem thêm", which then goes.
+  await candidate(sheet, "Trứng chần");
+  expect(ticks(sheet)).toHaveLength(12);
+  fireEvent.click(within(sheet).getByRole("button", { name: "Xem thêm" }));
+  expect(ticks(sheet)).toHaveLength(13);
+  expect(within(sheet).queryByRole("button", { name: "Xem thêm" })).toBeNull();
+  fireEvent.click(within(await candidate(sheet, "Trứng chần")).getByRole("checkbox"));
+
+  // 60 noodle dishes: 12 at a time; the ticked egg stays, on top.
+  fireEvent.click(within(groups).getByRole("button", { name: "Bún, phở, mì" }));
+  await candidate(sheet, "Phở bò");
+  expect(ticks(sheet)).toHaveLength(13);
+  expect(ticks(sheet)[0]).toBe("Trứng chần");
+  fireEvent.click(within(sheet).getByRole("button", { name: "Xem thêm" }));
+  expect(ticks(sheet)).toHaveLength(25);
+
+  // Typing searches the whole store, 12 rows and "Xem thêm"; the groups step aside.
+  typeMeal(sheet, "bún");
+  expect(within(sheet).queryByRole("list", { name: "Nhóm món" })).toBeNull();
+  await candidate(sheet, "Bún bò Huế");
+  expect(ticks(sheet)).toHaveLength(13);
+  expect(within(sheet).getByRole("button", { name: "Xem thêm" })).toBeInTheDocument();
+});
+
+it("logs the ticked dishes with a Món quen chip, never leaving them behind", async () => {
+  openToday({ "/api/food/recent": [200, { items: [dish("pho-bo")] }] });
+  const sheet = await openSheet();
+  typeMeal(sheet, "tra da");
+  fireEvent.click(within(await candidate(sheet, "Trà đá")).getByRole("checkbox"));
+  const chips = within(sheet).getByRole("list", { name: "Món quen" });
+  fireEvent.click(within(chips).getByRole("button", { name: /^Phở bò/ }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect((await queued()).map((op) => op.op === "food.log" && op.foodId)).toEqual([
+    "tra-da",
+    "pho-bo",
+  ]);
+  expect(await screen.findByRole("status")).toHaveTextContent(/^Đã thêm 2 món, khoảng /);
+});
+
+it("logs the ticked dishes with one typed in Tự nhập, never leaving them behind", async () => {
+  openToday();
+  const sheet = await openSheet();
+  typeMeal(sheet, "tra da");
+  fireEvent.click(within(await candidate(sheet, "Trà đá")).getByRole("checkbox"));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Tự nhập món…" }));
+  fireEvent.change(within(sheet).getByLabelText("Tên món"), { target: { value: "Cơm mẹ nấu" } });
+  fireEvent.change(within(sheet).getByLabelText("Calo (kcal)"), { target: { value: "650" } });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Thêm món này và 1 món đã chọn" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect((await queued()).map((op) => op.op === "food.log" && (op.foodId ?? op.name))).toEqual([
+    "tra-da",
+    "Cơm mẹ nấu",
+  ]);
+});
+
+it("shows no food number in the meal sheet under Ẩn số: chips, list, his dishes, AI's", async () => {
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  openToday({
+    "/api/food/recent": [200, { items: [dish("pho-bo")] }],
+    "/api/food/mine": [200, { items: MINE }],
+    "/api/food/parse": [200, { source: "ai", items: [], estimates: [BANH_CAN] }],
+  });
+  const sheet = await openSheet();
+  typeMeal(sheet, "pho bo");
+  fireEvent.click(within(await candidate(sheet, "Phở bò")).getByRole("checkbox"));
+  typeMeal(sheet, "com me");
+  fireEvent.click(within(await candidate(sheet, "Cơm mẹ nấu")).getByRole("checkbox"));
+  typeMeal(sheet, "bánh căn");
+  fireEvent.click(within(sheet).getByRole("button", { name: "Tìm bằng AI" }));
+  const cake = await candidate(sheet, "Bánh căn");
+  fireEvent.click(within(cake).getByRole("checkbox"));
+  // The fields would show the numbers: closed. S/M/L and servings still work.
+  expect(within(cake).queryByLabelText("Calo mỗi phần (kcal)")).toBeNull();
+  fireEvent.click(within(cake).getByRole("radio", { name: "L" }));
+  // Grams of a portion or a part say how much, not how many calories: they stay.
+  expect(within(cake).getByText("bột gạo 150 g · trứng cút 40 g · dầu 10 g")).toBeInTheDocument();
+  const text = sheet.textContent ?? "";
+  expect(text).not.toMatch(/\d\s*kcal/);
+  expect(text).not.toMatch(/\d\s*g đạm/);
+  expect(within(sheet).getByRole("button", { name: "Thêm 3 món · ••• kcal" })).toBeEnabled();
 });

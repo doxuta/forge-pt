@@ -13,7 +13,7 @@ import {
 import { and, asc, desc, eq, gte, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { parseFood } from "../ai/food-parse.ts";
+import { legacyParse, parseFood } from "../ai/food-parse.ts";
 import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
@@ -26,10 +26,16 @@ import { flagBody } from "./nutrition.ts";
 const TEXT = "Gõ món đã ăn, tối đa 200 ký tự";
 export const parseBody = z.object({
   text: z.string({ error: TEXT }).normalize("NFC").trim().min(1, TEXT).max(200, TEXT),
+  // "dish": the "Tìm bằng AI" row, its own budget and no fallback (spec §5.4). None, or one it does
+  // not know: a bundle from before F1 reading a meal (see legacyParse).
+  mode: z.enum(["read", "dish"]).optional().catch(undefined),
+  lang: z.enum(["vi", "en"]).catch("vi"),
 });
 
 /** "Món quen": today and the 29 days before it, at most 8 chips. */
 const RECENT = { days: 30, max: 8 } as const;
+/** "Món của bạn": custom lines of today and the 364 days before it, at most 200 names. */
+const MINE = { days: 365, max: 200 } as const;
 
 const line = {
   id: foodLogItems.id,
@@ -119,9 +125,30 @@ export function foodRoutes(deps: AppDeps) {
         .slice(0, RECENT.max);
       return c.json({ items } satisfies FoodRecent);
     })
+    .get("/food/mine", requireUser(deps), requireNotBlocked(deps), async (c) => {
+      // Spec §5.6: the dishes he typed or took from the AI, searched on the device with the store.
+      // ponytail: derived from his log, so a name is gone once its last line is deleted; a table of
+      // its own if the owner ever misses one. No shared table of AI numbers: the first one would be
+      // everyone's for good with no way to fix it, and one person's logged lines already keep his.
+      const since = addDays(localDate(now()), -(MINE.days - 1));
+      const rows = await db
+        .select(line)
+        .from(foodLogItems)
+        .where(and(live(c.var.user.id), isNull(foodLogItems.foodId), gte(foodLogItems.day, since)))
+        .orderBy(desc(foodLogItems.loggedAt));
+      // One per name, its latest line; the key keeps the marks (Bánh bơ is not Bánh bò).
+      const latest = new Map<string, RecentFood>();
+      for (const { id: _id, loggedAt: _at, ...row } of rows) {
+        const key = row.name.normalize("NFC").toLowerCase();
+        if (!latest.has(key)) latest.set(key, row);
+      }
+      return c.json({ items: [...latest.values()].slice(0, MINE.max) } satisfies FoodRecent);
+    })
     .post("/food/parse", requireUser(deps), requireNotBlocked(deps), async (c) => {
       const body = await readBody(c, parseBody);
       if (!body.ok) return body.response;
-      return c.json(await parseFood(deps, c.var.user.id, body.data.text));
+      const { text, mode, lang } = body.data;
+      const parse = await parseFood(deps, c.var.user.id, text, { mode: mode ?? "read", lang });
+      return c.json(mode ? parse : legacyParse(parse));
     });
 }

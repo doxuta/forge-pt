@@ -60,8 +60,9 @@ export type FoodTotals = FoodNutrients & { approx: boolean };
 export type FoodToday = { day: string; items: FoodLogItem[]; totals: FoodTotals };
 export type FoodRecent = { items: RecentFood[] };
 /**
- * A dish the store does not have, as the AI estimated it for the portion it assumed ("1 đĩa ~350
- * g"). Logged as a custom line with estimate=true; the user may change the numbers first.
+ * A dish the store does not have, as the AI estimated it for ONE portion as it assumed it ("1 đĩa
+ * ~350 g"); `quantity` is how many he said. Logged as a custom line with estimate=true, the numbers
+ * times quantity; the user may change them first.
  */
 export type FoodEstimate = {
   name: string;
@@ -70,6 +71,15 @@ export type FoodEstimate = {
   proteinG: number;
   fatG: number;
   carbG: number;
+  // Optional here only so older callers still compile: the API's parser drops a reply line without
+  // any of them (spec §5.3), so every estimate it sends has them all.
+  quantity?: number;
+  grams?: number;
+  parts?: Array<{ n: string; g: number }>;
+  alcoholG?: number;
+  nhom?: string;
+  /** Shown but not ticked: its energy is 15-25 % off, or it is far from store dishes like it. */
+  flagged?: true;
 };
 /** `estimates` only on an AI answer that has some. */
 export type FoodParse = { source: "ai" | "search"; items: FoodPick[]; estimates?: FoodEstimate[] };
@@ -124,6 +134,31 @@ const UNITS = new Set([
   "xien",
   "hu",
   "con",
+  // lát, củ, khúc, khoanh, bịch, thanh, múi, viên. Not bìa, nắm, cây (spec §5.1): "cay" is also
+  // mì cay, "nam" nấm and nậm.
+  "lat",
+  "cu",
+  "khuc",
+  "khoanh",
+  "bich",
+  "thanh",
+  "mui",
+  "vien",
+]);
+// A unit word that starts a name: "1 thanh long" is a dragon fruit, not a bar of "long", and the word
+// left over would find some other dish. ponytail: the common ones only; add a name when one turns up.
+const UNIT_NAMES = new Set([
+  "thanh long",
+  "thanh tra",
+  "thanh mai",
+  "cu dau",
+  "cu cai",
+  "cu san",
+  "cu kieu",
+  "cu den",
+  "cu sen",
+  "cu nang",
+  "khuc bach",
 ]);
 // Spelled counts. All but "một" (and "nửa") count only before a unit word: "ba" also starts
 // "bánh" and "ba chỉ", "nam" is nấm too, "muoi" is muối.
@@ -195,7 +230,8 @@ export function splitQuantity(text: string): {
     amount = NUMBER_WORDS.get(first);
   if (amount !== undefined) {
     words.shift();
-    if (UNITS.has(words[0] ?? "")) unit = words.shift();
+    if (UNITS.has(words[0] ?? "") && !UNIT_NAMES.has(`${words[0]} ${words[1]}`))
+      unit = words.shift();
     if (words[0] === "ruoi") {
       words.shift();
       amount += 0.5;

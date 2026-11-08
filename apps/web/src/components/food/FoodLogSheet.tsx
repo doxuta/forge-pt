@@ -1,4 +1,4 @@
-import type { Food } from "@forge/content/foods";
+import type { Food, FoodCategory } from "@forge/content/foods";
 import {
   CUSTOM_MAX,
   FOOD_QTY,
@@ -18,22 +18,32 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
 import { Block, Button, List, ListButton, ListInput } from "konsta/react";
 import { type FormEvent, useEffect, useId, useReducer, useRef, useState } from "react";
-import { atTime, foodRecentQueryOptions, timeOf, useFoodLog } from "../../data/food.ts";
+import {
+  atTime,
+  foodMineQueryOptions,
+  foodRecentQueryOptions,
+  timeOf,
+  useFoodLog,
+} from "../../data/food.ts";
 import { api } from "../../lib/api.ts";
+import { CHOICE } from "../../lib/classes.ts";
 import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
-import { t } from "../../lib/i18n.ts";
+import { lang, t } from "../../lib/i18n.ts";
 import { numberVi } from "../../lib/numbers.ts";
 import { isOnline, useOnline } from "../../lib/online.ts";
-import { CheckIcon, MicIcon } from "../icons.tsx";
+import { CheckIcon } from "../icons.tsx";
 import { ModalSheet, SHEET_LIST, SheetTitle } from "../ModalSheet.tsx";
 import { LinkRow } from "../ui.tsx";
 import { WhySheet } from "../WhySheet.tsx";
 import {
   capitalized,
   EatenAt,
+  perServing,
   proteinAsk,
   readGrams,
   readKcal,
+  round1,
+  type Serving,
   ServingFields,
   Servings,
   servingsTotal,
@@ -45,8 +55,53 @@ type Store = typeof import("@forge/content/foods");
 /** A dish on offer in the sheet, as the user has set it. */
 type Candidate = { food: Food; size: FoodSize; quantity: number; checked: boolean };
 
-/** A dish the store lacks, as the AI estimated it; kcal and protein of one portion as typed. */
-type Guess = { e: FoodEstimate; quantity: number; checked: boolean; kcal: string; protein: string };
+/** One portion of a dish the store lacks: as the AI estimated it, or as he logged it before. */
+type Portion = Serving & { name: string } & Partial<
+    Pick<FoodEstimate, "portion" | "parts" | "flagged">
+  >;
+
+/**
+ * A dish logged as a custom line: an AI estimate from "Đọc món" (read) or "Tìm bằng AI" (dish), or
+ * one of his own dishes (mine, "Món của bạn"). kcal and protein of one portion of `size`, as typed.
+ */
+type Guess = {
+  e: Portion;
+  from: "read" | "dish" | "mine";
+  estimate: boolean;
+  size: FoodSize;
+  quantity: number;
+  checked: boolean;
+  kcal: string;
+  protein: string;
+};
+
+// Spec §5.7: the chip label of each group, Vietnamese keys for t(). Here, not in
+// @forge/content/foods: importing anything from there would put the whole dish list in Hôm nay's
+// chunk (test/food-chunk.test.ts holds every import of it to `import type`).
+const GROUPS = {
+  "bun-pho-mi": "Bún, phở, mì",
+  com: "Cơm",
+  "mon-man": "Món mặn",
+  "hai-san": "Hải sản",
+  canh: "Canh, súp",
+  "rau-dua": "Rau, gỏi, dưa",
+  "banh-xoi-chao": "Bánh mì, xôi, cháo",
+  "che-an-vat": "Chè, ăn vặt",
+  "trai-cay": "Trái cây",
+  "do-uong": "Đồ uống",
+  "lau-nhau": "Lẩu, nướng, nhậu",
+  "thuc-an-nhanh": "Đồ ăn nhanh",
+  "dong-goi": "Đóng gói",
+  "gia-vi": "Gia vị, topping",
+  "nguyen-lieu": "Nguyên liệu sống",
+  gym: "Gym",
+  them: "Món thêm",
+} satisfies Record<FoodCategory, string>;
+
+/** Unticked rows a list shows before "Xem thêm", and how many more each tap shows. */
+const PAGE = 12;
+/** "Món của bạn" rows a search shows at most. */
+const MINE_ROWS = 5;
 
 // The dish list loads with the sheet, never with Hôm nay. One load per app run; a failed one
 // (chunk missing offline before the app was ever cached) is tried again next time.
@@ -74,14 +129,18 @@ function useStore(): Store | "failed" | null {
   return store;
 }
 
-/** The server gives AI 12 s for a whole parse, repairs included; past that it answers with search. */
-const PARSE_TIMEOUT_MS = 15_000;
+/**
+ * The server gives AI 12 s to read a meal ("Đọc món") and 20 s to find one dish ("Tìm bằng AI"),
+ * repairs included, and answers anyway once they are up: the phone waits a little longer.
+ */
+const PARSE_TIMEOUT_MS = { read: 15_000, dish: 25_000 } as const;
 
-const parseMeal = (text: string) =>
+const parseFood = (text: string, mode: "read" | "dish") =>
   api<FoodParse>("/api/food/parse", {
     method: "POST",
-    body: JSON.stringify({ text }),
-    signal: AbortSignal.timeout(PARSE_TIMEOUT_MS),
+    // lang: the AI writes the portion and its parts in the language they are read in.
+    body: JSON.stringify({ text, mode, lang: lang() }),
+    signal: AbortSignal.timeout(PARSE_TIMEOUT_MS[mode]),
   });
 
 // The notes are Vietnamese keys, translated where they show (t() reads the language when called).
@@ -95,26 +154,101 @@ const NOT_SENT_NOTE =
 const NOTHING_NOTE = "Không thấy món nào khớp. Thử tên khác, hoặc bấm Tự nhập món.";
 // The error ranges behind it live in the library card edu.nutrition.food_estimates.
 const ESTIMATE_NOTE = "Số calo của món là ước tính.";
-const GUESS_NOTE = "Món lạ do AI ước tính, có thể lệch nhiều. Sửa số nếu bạn biết rõ hơn.";
+// Spec §5.4: no confidence the model gives itself, no range; what the numbers are, and what to do.
+const GUESS_NOTE =
+  "Số của AI tính theo phần quán bình thường, có thể lệch nhiều, nhất là dầu mỡ và cỡ phần. Biết rõ hơn thì sửa số.";
+// The server shows an estimate it doubts unticked: its energy 15-25 % off its macros, or far from
+// store dishes like it. One note true of both.
+const FLAG_NOTE = "Số này có thể chưa đúng. Xem lại rồi hãy thêm.";
+// "Tìm bằng AI" never falls back to a text search: the list above it already is one.
+const DISH_NOT_SENT_NOTE = "Không gửi được cho AI. Kiểm tra mạng rồi thử lại.";
+const DISH_FAILED_NOTE = "AI chưa trả lời được lúc này. Thử lại sau, hoặc bấm Tự nhập món.";
 // A line holds at most FOOD_QTY.max servings, and a bigger amount (typed, or read by AI) is cut to
 // it: say so, so 12 egg whites do not quietly become 10.
 const MAX_NOTE =
   "Mỗi dòng tối đa {n} phần. Ăn nhiều hơn thì thêm dòng này, rồi ghi phần còn lại thêm một lần nữa.";
 
-const guessOf = (e: FoodEstimate): Guess => ({
-  e,
-  quantity: 1,
-  checked: true,
-  kcal: String(e.kcal),
-  protein: numberVi(e.proteinG),
-});
+// The store's own S and L (214 of its 221 dishes): the AI's portion is a normal shop one, as M.
+const GUESS_SIZES: Record<FoodSize, number> = { S: 0.7, M: 1, L: 1.4 };
+
+/** One portion of `size`, rounded as a logged line holds it (whole kcal, grams to 0,1). */
+function sized(e: Portion, size: FoodSize): Serving {
+  const f = GUESS_SIZES[size];
+  const by = (x: number | null) => (x === null ? null : round1(x * f));
+  return {
+    kcal: Math.round(e.kcal * f),
+    proteinG: round1(e.proteinG * f),
+    fatG: by(e.fatG),
+    carbG: by(e.carbG),
+  };
+}
 
 /**
- * The line a guess logs: a custom entry (numbers are the line total) flagged as an estimate. Null
- * while its numbers cannot be logged.
+ * A guess at `size`, its fields set to that size's numbers. A custom line has no size (the outbox
+ * takes none), so the size lives in the numbers; fat and carb follow while the fields do.
+ */
+function atSize(g: Omit<Guess, "kcal" | "protein">, size: FoodSize): Guess {
+  const n = sized(g.e, size);
+  return { ...g, size, kcal: String(n.kcal), protein: numberVi(n.proteinG) };
+}
+
+/** An AI estimate: ticked when "Đọc món" read it and the server did not doubt it (spec §5.4). */
+const guessOf = (e: FoodEstimate, from: "read" | "dish"): Guess =>
+  atSize(
+    {
+      e,
+      from,
+      estimate: true,
+      size: "M",
+      quantity: e.quantity ?? 1,
+      checked: from === "read" && !e.flagged,
+    },
+    "M",
+  );
+
+/** One of his own dishes, as he last logged it: its servings, the numbers of one. */
+const mineOf = (line: RecentFood): Guess =>
+  atSize(
+    {
+      e: { name: line.name, ...perServing(line) },
+      from: "mine",
+      estimate: line.estimate,
+      size: "M",
+      quantity: line.quantity,
+      checked: false,
+    },
+    "M",
+  );
+
+/** Lowercase with its marks: Bánh bò and Bánh bơ are two rows. */
+const nameKey = (name: string) => name.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+const keyOf = (g: Guess) => `${g.from}|${nameKey(g.e.name)}`;
+
+/**
+ * His own dishes holding every typed word at the start of one of theirs. ponytail: no ranking and
+ * no typo, at most MINE_ROWS; the store's search if he ever has hundreds.
+ */
+function mineFound(lines: readonly RecentFood[], text: string): RecentFood[] {
+  const words = (s: string) =>
+    normalizeVi(s)
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean);
+  const typed = words(text);
+  if (typed.length === 0) return [];
+  return lines
+    .filter((line) => {
+      const name = words(line.name);
+      return typed.every((w) => name.some((n) => n.startsWith(w)));
+    })
+    .slice(0, MINE_ROWS);
+}
+
+/**
+ * The line a guess logs: a custom entry (numbers are the line total), an estimate unless it is his
+ * own typed dish. Null while its numbers cannot be logged.
  */
 function guessLine(g: Guess): RecentFood | null {
-  const total = servingsTotal(g.e, g.kcal, g.protein, g.quantity);
+  const total = servingsTotal(sized(g.e, g.size), g.kcal, g.protein, g.quantity);
   return (
     total && {
       foodId: null,
@@ -122,7 +256,7 @@ function guessLine(g: Guess): RecentFood | null {
       size: null,
       quantity: g.quantity,
       ...total,
-      estimate: true,
+      estimate: g.estimate,
     }
   );
 }
@@ -142,10 +276,24 @@ function joined(first: Candidate[], rest: Candidate[]): Candidate[] {
 /**
  * The typed text searched on the device: every dish that matches it whole ("pho" gives the phở),
  * or else the best dish of each part ("1 tô phở bò thêm trứng" gives phở bò and an egg). A typed
- * weight is each dish's own servings. Ticked dishes stay on top.
+ * weight is each dish's own servings. With nothing typed, the dishes of the group picked, in store
+ * order. Ticked dishes stay on top.
  */
-function searched(store: Store, text: string, ticked: Candidate[]): Candidate[] {
-  const { quantity, foods, grams } = store.searchFoods(text);
+function searched(
+  store: Store,
+  text: string,
+  ticked: Candidate[],
+  group: FoodCategory | null,
+): Candidate[] {
+  if (text.trim() === "" && group)
+    return joined(
+      ticked,
+      store.foods
+        .filter((food) => food.category === group)
+        .map((food) => ({ food, size: "M", quantity: 1, checked: false })),
+    );
+  // Every match: the list shows PAGE of them, then "Xem thêm".
+  const { quantity, foods, grams } = store.searchFoods(text, Number.POSITIVE_INFINITY);
   const found =
     foods.length > 0
       ? foods.map(
@@ -188,7 +336,42 @@ function chipDetail(chip: RecentFood, hidden: boolean): string {
 }
 
 const SEGMENT =
-  "rounded-lg px-3 py-1.5 t-sub font-semibold peer-checked:bg-card peer-checked:shadow-sm dark:peer-checked:bg-fill peer-focus-visible:ring-2 peer-focus-visible:ring-ink";
+  "rounded-lg px-3 py-1.5 t-sub font-semibold peer-checked:bg-card peer-checked:shadow-sm dark:peer-checked:bg-fill peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-disabled:opacity-40";
+
+/** S, M, L as a segmented control; `off` holds back a size the line could not take. */
+function SizeChoice({
+  size,
+  off,
+  onChange,
+}: {
+  size: FoodSize;
+  off?: (size: FoodSize) => boolean;
+  onChange: (size: FoodSize) => void;
+}) {
+  const name = useId();
+  return (
+    // Flex on an inner div: older Safari will not lay a fieldset out as flex.
+    <fieldset>
+      <legend className="sr-only">{t("Cỡ phần")}</legend>
+      <div className="flex rounded-xl bg-fill-3 p-0.5">
+        {FOOD_SIZES.map((s) => (
+          <label key={s} className="relative flex min-h-11 min-w-11 items-center justify-center">
+            <input
+              type="radio"
+              name={name}
+              value={s}
+              checked={size === s}
+              disabled={off?.(s)}
+              onChange={() => onChange(s)}
+              className="peer absolute inset-0 cursor-pointer opacity-0"
+            />
+            <span className={SEGMENT}>{s}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 /**
  * One dish on offer: a tick, and its numbers as set. Once ticked it opens S/M/L and the servings,
@@ -196,12 +379,10 @@ const SEGMENT =
  */
 function CandidateRow({
   c,
-  rowKey,
   hidden,
   onChange,
 }: {
   c: Candidate;
-  rowKey: string;
   hidden: boolean;
   onChange: (change: Partial<Candidate>) => void;
 }) {
@@ -230,28 +411,7 @@ function CandidateRow({
         </label>
         {c.checked && (
           <div className="mt-2 flex items-center justify-between gap-3">
-            {/* Flex on an inner div: older Safari will not lay a fieldset out as flex. */}
-            <fieldset>
-              <legend className="sr-only">{t("Cỡ phần")}</legend>
-              <div className="flex rounded-xl bg-fill-3 p-0.5">
-                {FOOD_SIZES.map((size) => (
-                  <label
-                    key={size}
-                    className="relative flex min-h-11 min-w-11 items-center justify-center"
-                  >
-                    <input
-                      type="radio"
-                      name={`food-size-${rowKey}`}
-                      value={size}
-                      checked={c.size === size}
-                      onChange={() => onChange({ size })}
-                      className="peer absolute inset-0 cursor-pointer opacity-0"
-                    />
-                    <span className={SEGMENT}>{size}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <SizeChoice size={c.size} onChange={(size) => onChange({ size })} />
             <Servings quantity={c.quantity} onChange={(quantity) => onChange({ quantity })} />
           </div>
         )}
@@ -261,8 +421,9 @@ function CandidateRow({
 }
 
 /**
- * A dish the store lacks, as the AI estimated it: a tick, the portion the AI assumed, and once
- * ticked its kcal and protein of one portion (to change) and the servings.
+ * A dish the store lacks, as the AI estimated it or as he logged it before: a tick, where it comes
+ * from (the AI's portion and parts, or "Món của bạn"), and once ticked S/M/L for an AI estimate,
+ * its kcal and protein of one portion (to change) and the servings.
  */
 function GuessRow({
   g,
@@ -274,8 +435,9 @@ function GuessRow({
   onChange: (change: Partial<Guess>) => void;
 }) {
   const nameId = useId();
-  const kcal = readKcal(g.kcal) ?? g.e.kcal;
-  const protein = readGrams(g.protein) ?? g.e.proteinG;
+  const base = sized(g.e, g.size);
+  const kcal = readKcal(g.kcal) ?? base.kcal;
+  const protein = readGrams(g.protein) ?? base.proteinG;
   return (
     <li className="px-4 py-2 [&+&]:border-t [&+&]:border-separator">
       <fieldset aria-labelledby={nameId} className="min-w-0">
@@ -292,7 +454,11 @@ function GuessRow({
               {capitalized(g.e.name)}
             </span>
             <span className="block t-sub text-text-2">
-              {t("AI ước tính · {portion}", { portion: g.e.portion })}
+              {g.from === "mine"
+                ? t("Món của bạn")
+                : g.e.portion
+                  ? t("AI ước tính · {portion}", { portion: g.e.portion })
+                  : t("AI ước tính")}
             </span>
             <span className="block t-sub text-text-2">
               {t("{kcal} kcal · {protein} g đạm", {
@@ -300,6 +466,14 @@ function GuessRow({
                 protein: shown(numberVi(Math.round(protein)), hidden),
               })}
             </span>
+            {/* The parts' grams stay under Ẩn số, as the portion's do: they say how much, not
+                how many calories. */}
+            {g.e.parts && (
+              <span className="block t-foot text-text-2">
+                {g.e.parts.map((p) => `${p.n} ${numberVi(p.g)} g`).join(" · ")}
+              </span>
+            )}
+            {g.e.flagged && <span className="block t-foot text-text-2">{t(FLAG_NOTE)}</span>}
           </span>
           {g.checked && <CheckIcon className="mt-0.5 size-5 shrink-0 text-ink" />}
         </label>
@@ -312,7 +486,17 @@ function GuessRow({
               hidden={hidden}
               onChange={onChange}
             />
-            <div className="flex justify-end">
+            <div className="flex items-center justify-between gap-3">
+              {/* His own dish is one portion as he logged it: no shop size to scale. */}
+              {g.from === "mine" ? (
+                <span />
+              ) : (
+                <SizeChoice
+                  size={g.size}
+                  off={(size) => guessLine(atSize(g, size)) === null}
+                  onChange={(size) => onChange(atSize(g, size))}
+                />
+              )}
               <Servings
                 quantity={g.quantity}
                 more={guessLine({ ...g, quantity: g.quantity + FOOD_QTY.step }) !== null}
@@ -329,11 +513,14 @@ function GuessRow({
 /** "Tự nhập": a dish the list does not have, its numbers exactly as typed (a line total). */
 function OwnDish({
   defaultName,
+  also,
   busy,
   onAdd,
   onBack,
 }: {
   defaultName: string;
+  /** Dishes ticked in the list, logged with this one. */
+  also: number;
   busy: boolean;
   onAdd: (line: RecentFood) => void;
   onBack: () => void;
@@ -444,7 +631,7 @@ function OwnDish({
       </List>
       <Block className="space-y-3">
         <Button large rounded type="submit" className="min-h-11" disabled={busy}>
-          {t("Thêm món")}
+          {also > 0 ? t("Thêm món này và {n} món đã chọn", { n: also }) : t("Thêm món")}
         </Button>
         <Button clear rounded type="button" className="min-h-11" onClick={onBack}>
           {t("Quay lại tìm món")}
@@ -455,10 +642,11 @@ function OwnDish({
 }
 
 /**
- * "Ghi bữa ăn": a Món quen chip logs in one tap; or type the meal, tick the dishes, set S/M/L and
- * servings, and add them, on today or one of the 7 days before. "Đọc món" asks AI to split the
- * sentence (online, AI on); offline the search, Món quen and Tự nhập still log, through the
- * outbox. Render only while open.
+ * "Ghi bữa ăn": a Món quen chip logs in one tap; or type the meal (or pick a group), tick the
+ * dishes, set S/M/L and servings, and add them, on today or one of the 7 days before. "Đọc món"
+ * asks AI to split the sentence, "Tìm bằng AI" to estimate one dish the list lacks (online, AI
+ * on); offline the search, Món quen, Món của bạn and Tự nhập still log, through the outbox.
+ * Render only while open.
  */
 export function FoodLogSheet({
   onClose,
@@ -473,16 +661,24 @@ export function FoodLogSheet({
   const store = useStore();
   const ready = store !== null && store !== "failed" ? store : null;
   const recent = useQuery(foodRecentQueryOptions).data?.items ?? [];
+  // Kept as the query's own array: an effect below runs when it changes.
+  const mine = useQuery(foodMineQueryOptions).data?.items;
   const { add, remove } = useFoodLog();
   const inputId = useId();
   const recentId = useId();
+  const groupsId = useId();
 
   const [own, setOwn] = useState(false);
   const [text, setText] = useState("");
+  const [group, setGroup] = useState<FoodCategory | null>(null);
+  const [page, setPage] = useState(PAGE);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [guesses, setGuesses] = useState<Guess[]>([]);
-  const [reading, setReading] = useState(false);
+  const [reading, setReading] = useState<"read" | "dish" | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [dishNote, setDishNote] = useState<string | null>(null);
+  // The text "Tìm bằng AI" last answered: asking again for it would only spend a call.
+  const [asked, setAsked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [why, setWhy] = useState(false);
@@ -496,10 +692,12 @@ export function FoodLogSheet({
   const eatenAt = () =>
     day || time ? atTime(day ?? localDate(new Date()), time ?? timeOf(new Date())) : new Date();
   const future = eatenAt() > new Date();
-  // Bumped by each edit of the text and each read: an AI answer for older text is dropped.
+  // Bumped by each edit of the text and each AI call: an answer for older text is dropped. The
+  // request itself still runs (and still counts against the day's calls).
   const ticket = useRef(0);
 
-  // The search runs as the text changes, and once the dish list has loaded. Ticked dishes stay.
+  // The search runs as the text or the group changes, and once the dish list has loaded. Ticked
+  // dishes stay.
   useEffect(() => {
     if (ready)
       setCandidates((prev) =>
@@ -507,23 +705,45 @@ export function FoodLogSheet({
           ready,
           text,
           prev.filter((c) => c.checked),
+          group,
         ),
       );
-  }, [ready, text]);
+  }, [ready, text, group]);
 
-  const canRead = user.aiEnabled && online && ready !== null && text.trim() !== "" && !reading;
+  // His own dishes matching the text, on the device: no AI. Ticked ones stay.
+  useEffect(() => {
+    const found = mineFound(mine ?? [], text).map(mineOf);
+    setGuesses((prev) => {
+      const kept = prev.filter((g) => g.from !== "mine" || g.checked);
+      const have = new Set(kept.map(keyOf));
+      return [...kept, ...found.filter((g) => !have.has(keyOf(g)))];
+    });
+  }, [mine, text]);
+
+  const typed = text.trim();
+  const canRead = user.aiEnabled && online && ready !== null && typed !== "" && !reading;
+  // Spec §5.4: three letters or more ("1 tô" is two), and not a whole label of the store or of
+  // his own dishes, which the list already shows with its numbers.
+  const canFind =
+    user.aiEnabled &&
+    online &&
+    ready !== null &&
+    (typed.match(/\p{L}/gu) ?? []).length >= 3 &&
+    !ready.dishNamed(typed) &&
+    !(mine ?? []).some((line) => ready.sameName(typed, line.name)) &&
+    !reading &&
+    asked !== typed;
 
   async function read() {
     if (!ready) return;
-    const mine = ++ticket.current;
-    const typed = text.trim();
-    setReading(true);
+    const call = ++ticket.current;
+    setReading("read");
     setNote(null);
     let picks: FoodPick[];
     let estimates: FoodEstimate[] = [];
     let fallback: string | null = null;
     try {
-      const answer = await parseMeal(typed);
+      const answer = await parseFood(typed, "read");
       picks = answer.items;
       estimates = answer.estimates ?? [];
       if (answer.source === "search") fallback = FALLBACK_NOTE;
@@ -534,23 +754,70 @@ export function FoodLogSheet({
       picks = ready.guessFoods(typed);
       fallback = !isOnline() || err instanceof TypeError ? NOT_SENT_NOTE : FALLBACK_NOTE;
     }
-    if (mine !== ticket.current) return;
-    setReading(false);
+    if (call !== ticket.current) return;
+    setReading(null);
     setCandidates((prev) =>
       joined(
         toCandidates(ready, picks, true),
         prev.filter((c) => c.checked),
       ),
     );
-    // New estimates on top, ticked; ticked ones from an earlier read stay unless named again.
+    // New estimates on top. An earlier read's ticked ones stay unless named again; his own dishes
+    // and a ticked Tìm bằng AI answer stay as they are, and an estimate named like one he ticked
+    // there comes unticked: his number is never swapped for the AI's, nor counted twice.
     setGuesses((prev) => {
-      const names = new Set(estimates.map((e) => normalizeVi(e.name)));
+      const names = new Set(estimates.map((e) => nameKey(e.name)));
+      const chosen = new Set(
+        prev.filter((g) => g.checked && g.from !== "read").map((g) => nameKey(g.e.name)),
+      );
       return [
-        ...estimates.map(guessOf),
-        ...prev.filter((g) => g.checked && !names.has(normalizeVi(g.e.name))),
+        ...estimates.map((e) => {
+          const g = guessOf(e, "read");
+          return chosen.has(nameKey(e.name)) ? { ...g, checked: false } : g;
+        }),
+        ...prev.filter(
+          (g) =>
+            g.from === "mine" ||
+            (g.checked && (g.from !== "read" || !names.has(nameKey(g.e.name)))),
+        ),
       ];
     });
     setNote(picks.length === 0 && estimates.length === 0 ? NOTHING_NOTE : fallback);
+  }
+
+  /** "Tìm bằng AI": one dish by its name, the AI's candidates added unticked (spec §5.4). */
+  async function find() {
+    if (!ready) return;
+    const call = ++ticket.current;
+    setReading("dish");
+    setDishNote(null);
+    let answer: FoodParse;
+    try {
+      answer = await parseFood(typed, "dish");
+    } catch (err) {
+      if (call !== ticket.current) return;
+      setReading(null);
+      setDishNote(!isOnline() || err instanceof TypeError ? DISH_NOT_SENT_NOTE : DISH_FAILED_NOTE);
+      return;
+    }
+    if (call !== ticket.current) return;
+    setReading(null);
+    // AI off, resting, out of time or out of the day's calls: nothing was read.
+    if (answer.source === "search") return setDishNote(DISH_FAILED_NOTE);
+    setAsked(typed);
+    const { items } = answer;
+    const estimates = answer.estimates ?? [];
+    // Never in place of the list, and nothing ticked: he asked, he picks.
+    setCandidates((prev) => {
+      const ticked = prev.filter((c) => c.checked);
+      return joined(joined(ticked, toCandidates(ready, items, false)), prev);
+    });
+    setGuesses((prev) => {
+      const have = new Set(prev.map(keyOf));
+      const found = estimates.map((e) => guessOf(e, "dish"));
+      return [...prev, ...found.filter((g) => !have.has(keyOf(g)))];
+    });
+    if (items.length === 0 && estimates.length === 0) setDishNote(NOTHING_NOTE);
   }
 
   async function log(lines: RecentFood[]) {
@@ -575,9 +842,15 @@ export function FoodLogSheet({
   function onType(value: string) {
     ticket.current++;
     setText(value);
-    setGuesses((prev) => prev.filter((g) => g.checked));
-    setReading(false);
+    // The Tìm bằng AI answer stays while the text is the one asked ("bánh căn " with a space an
+    // iOS suggestion adds); once it goes, he may ask again.
+    const same = value.trim() === asked;
+    if (!same) setAsked(null);
+    setGuesses((prev) => prev.filter((g) => g.checked || (same && g.from === "dish")));
+    setReading(null);
     setNote(null);
+    setDishNote(null);
+    setPage(PAGE);
   }
 
   function onSubmit(e: FormEvent) {
@@ -586,8 +859,10 @@ export function FoodLogSheet({
   }
 
   const tickedGuesses = guesses.filter((g) => g.checked).map(guessLine);
-  // A guess whose numbers cannot be logged holds the add button back until it is fixed.
+  // A guess whose numbers cannot be logged holds every add back until it is fixed: none may be
+  // dropped on the way.
   const guessLines = tickedGuesses.filter((line) => line !== null);
+  const held = guessLines.length < tickedGuesses.length;
   const tickedLines = [...guessLines, ...candidates.filter((c) => c.checked).map(lineOf)];
   const total = tickedLines.reduce((sum, line) => sum + line.kcal, 0);
   const tickedCount = tickedGuesses.length + tickedLines.length - guessLines.length;
@@ -598,6 +873,26 @@ export function FoodLogSheet({
     seen.set(c.food.id, n + 1);
     return `${c.food.id}#${n}`;
   });
+  // Every ticked row, and the first `page` of the rest: a ticked row is never out of sight.
+  let left = page;
+  const shownRows = candidates.flatMap((c, i) => (c.checked || left-- > 0 ? [i] : []));
+  const groups = ready
+    ? (Object.keys(GROUPS) as FoodCategory[]).filter((id) =>
+        // ponytail: a group with no dish yet (F2 fills them) is left out.
+        ready.foods.some((food) => food.category === id),
+      )
+    : [];
+
+  const guessRow = (g: Guess) => (
+    <GuessRow
+      key={keyOf(g)}
+      g={g}
+      hidden={hidden}
+      onChange={(change) =>
+        setGuesses((prev) => prev.map((x) => (x === g ? { ...x, ...change } : x)))
+      }
+    />
+  );
 
   return (
     <ModalSheet label={t("Ghi bữa ăn")} onClose={onClose}>
@@ -627,8 +922,10 @@ export function FoodLogSheet({
                 .trim()
                 .slice(0, 60)
                 .replace(/[\uD800-\uDBFF]$/, "")}
-              busy={busy}
-              onAdd={(line) => void log([line])}
+              also={tickedCount}
+              busy={busy || held}
+              // With what is ticked in the list: leaving it behind would lose it unsaid.
+              onAdd={(line) => void log([...tickedLines, line])}
               onBack={() => setOwn(false)}
             />
           ) : (
@@ -644,13 +941,14 @@ export function FoodLogSheet({
                   >
                     {recent.map((chip) => (
                       <li
-                        key={`${chip.foodId ?? chip.name}|${chip.size}|${chip.quantity}|${chip.kcal}`}
+                        key={`${chip.foodId ?? chip.name}|${chip.size}|${chip.quantity}|${chip.kcal}|${chip.proteinG}`}
                       >
                         <button
                           type="button"
-                          disabled={busy}
+                          disabled={busy || held}
                           className="flex min-h-11 flex-col items-start rounded-2xl bg-fill-3 px-3.5 py-2 text-left whitespace-nowrap active:scale-95 motion-safe:transition-transform"
-                          onClick={() => void log([chip])}
+                          // One tap logs it, with whatever is ticked below.
+                          onClick={() => void log([...tickedLines, chip])}
                         >
                           <span className="t-sub font-semibold">{chip.name}</span>{" "}
                           <span className="t-foot text-text-2">{chipDetail(chip, hidden)}</span>
@@ -664,8 +962,9 @@ export function FoodLogSheet({
                 <label htmlFor={inputId} className="sr-only">
                   {t("Bạn đã ăn gì?")}
                 </label>
-                {/* A capsule on the sheet, as Health's search field; "Đọc món" is the mic inside it. */}
-                <div className="flex min-h-11 items-center gap-2 rounded-full bg-fill-3 pr-1.5 pl-4">
+                {/* A capsule on the sheet, as Health's search field; "Đọc món" sits inside it,
+                    in words: an icon alone hid that AI reads the sentence. */}
+                <div className="flex min-h-11 items-center gap-2 rounded-full bg-fill-3 pr-1 pl-4">
                   <input
                     id={inputId}
                     type="text"
@@ -677,15 +976,13 @@ export function FoodLogSheet({
                     onChange={(e) => onType(e.target.value)}
                     className="min-h-11 min-w-0 flex-1 bg-transparent t-body outline-none placeholder:text-text-3"
                   />
-                  {/* Only once there is text: the placeholder keeps the whole width. */}
-                  {user.aiEnabled && text.trim() !== "" && (
+                  {user.aiEnabled && (
                     <button
                       type="submit"
-                      aria-label={t("Đọc món")}
                       disabled={!canRead}
-                      className="glass press-sink flex size-8 shrink-0 items-center justify-center rounded-full text-text-2 disabled:opacity-40 [&_svg]:size-[18px]"
+                      className="press-sink flex min-h-11 shrink-0 items-center rounded-full px-3 t-sub font-semibold text-ink disabled:text-text-3"
                     >
-                      <MicIcon />
+                      {t("Đọc món")}
                     </button>
                   )}
                 </div>
@@ -693,8 +990,38 @@ export function FoodLogSheet({
                   <p className="mt-1 t-foot text-text-2">{t("Cần mạng để AI đọc câu")}</p>
                 )}
               </form>
+              {ready && typed === "" && groups.length > 0 && (
+                <section className="pt-3">
+                  <h3 id={groupsId} className="px-4 t-foot font-semibold text-text-2">
+                    {t("Nhóm món")}
+                  </h3>
+                  <ul aria-labelledby={groupsId} className="flex flex-wrap gap-2 px-4 pt-2">
+                    {groups.map((id) => (
+                      <li key={id}>
+                        <Button
+                          rounded
+                          tonal={group !== id}
+                          colors={group === id ? undefined : CHOICE}
+                          type="button"
+                          className="min-h-11 px-4 whitespace-nowrap"
+                          aria-pressed={group === id}
+                          onClick={() => {
+                            setGroup((g) => (g === id ? null : id));
+                            setPage(PAGE);
+                          }}
+                        >
+                          {t(GROUPS[id])}
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="px-4 pt-2 t-foot text-text-2">
+                    {t("Kho có {n} món", { n: numberVi(ready.foods.length) })}
+                  </p>
+                </section>
+              )}
               <div className="px-4 pt-2 t-sub">
-                {reading && <p role="status">{t("Đang đọc món…")}</p>}
+                {reading === "read" && <p role="status">{t("Đang đọc món…")}</p>}
                 {note && <p className="rounded-xl bg-card-2 px-3 py-2">{t(note)}</p>}
                 {store === "failed" && (
                   <p role="alert">{t("Không mở được danh sách món. Bạn vẫn tự nhập được.")}</p>
@@ -704,21 +1031,12 @@ export function FoodLogSheet({
                 aria-label={t("Món tìm được")}
                 className="mx-4 mt-2 overflow-hidden rounded-3xl bg-sheet-card"
               >
-                {guesses.map((g, i) => (
-                  <GuessRow
-                    key={`guess-${normalizeVi(g.e.name)}`}
-                    g={g}
-                    hidden={hidden}
-                    onChange={(change) =>
-                      setGuesses((prev) => prev.map((x, j) => (j === i ? { ...x, ...change } : x)))
-                    }
-                  />
-                ))}
-                {candidates.map((c, i) => (
+                {guesses.filter((g) => g.from === "read").map(guessRow)}
+                {guesses.filter((g) => g.from === "mine").map(guessRow)}
+                {shownRows.map((i) => (
                   <CandidateRow
                     key={keys[i]}
-                    rowKey={keys[i] ?? String(i)}
-                    c={c}
+                    c={candidates[i] as Candidate}
                     hidden={hidden}
                     onChange={(change) =>
                       setCandidates((prev) =>
@@ -727,18 +1045,47 @@ export function FoodLogSheet({
                     }
                   />
                 ))}
-                {/* The way out when the list has no such dish: the last row of the same card. */}
-                <li
-                  className={
-                    candidates.length + guesses.length > 0 ? "border-t border-separator" : ""
-                  }
-                >
+                {shownRows.length < candidates.length && (
+                  <li className="[&+&]:border-t [&+&]:border-separator">
+                    <List strong inset colors={SHEET_LIST} className="m-0! rounded-none!">
+                      <ListButton onClick={() => setPage((n) => n + PAGE)}>
+                        {t("Xem thêm")}
+                      </ListButton>
+                    </List>
+                  </li>
+                )}
+                {guesses.filter((g) => g.from === "dish").map(guessRow)}
+                {/* Right above Tự nhập: the way out when the list has no such dish. */}
+                {(canFind || reading === "dish" || dishNote) && (
+                  <li className="[&+&]:border-t [&+&]:border-separator">
+                    {dishNote && (
+                      <p className="mx-4 mt-2 rounded-xl bg-card-2 px-3 py-2 t-sub">
+                        {t(dishNote)}
+                      </p>
+                    )}
+                    {reading === "dish" ? (
+                      <p
+                        role="status"
+                        className="flex min-h-11 items-center px-4 t-body text-text-2"
+                      >
+                        {t("AI đang tìm món…")}
+                      </p>
+                    ) : (
+                      canFind && (
+                        <List strong inset colors={SHEET_LIST} className="m-0! rounded-none!">
+                          <ListButton onClick={() => void find()}>{t("Tìm bằng AI")}</ListButton>
+                        </List>
+                      )
+                    )}
+                  </li>
+                )}
+                <li className="[&+&]:border-t [&+&]:border-separator">
                   <List strong inset colors={SHEET_LIST} className="m-0! rounded-none!">
                     <ListButton onClick={() => setOwn(true)}>{t("Tự nhập món…")}</ListButton>
                   </List>
                 </li>
               </ul>
-              {guesses.length > 0 && (
+              {guesses.some((g) => g.from !== "mine") && (
                 <p className="px-4 pt-2 t-foot text-text-2">{t(GUESS_NOTE)}</p>
               )}
               {candidates.some((c) => c.quantity >= FOOD_QTY.max) && (
@@ -763,7 +1110,7 @@ export function FoodLogSheet({
               rounded
               type="button"
               className="min-h-11"
-              disabled={busy || guessLines.length < tickedGuesses.length}
+              disabled={busy || held}
               onClick={() => void log(tickedLines)}
             >
               {t("Thêm {n} món · {kcal} kcal", {
