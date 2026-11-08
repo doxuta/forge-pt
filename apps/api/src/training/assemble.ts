@@ -34,6 +34,7 @@ import {
   LIGHT_CORE,
   localDate,
   localMidnight,
+  loggedInReps,
   type Muscle,
   moderateLimitLifted,
   neutralInput,
@@ -186,7 +187,7 @@ export function rotateItems(x: {
   catalog?: readonly Exercise[];
 }): void {
   const catalog = x.catalog ?? EXERCISES;
-  const fits = (e: Exercise) => e.equipment.every((q) => x.equipment.has(q));
+  const fits = (e: Exercise) => e.equipment.every((q) => x.equipment.has(q)) && loggedInReps(e);
   const order = (a: Exercise, b: Exercise) =>
     Number(a.equipment.some((q) => q !== "bodyweight")) -
       Number(b.equipment.some((q) => q !== "bodyweight")) ||

@@ -82,17 +82,18 @@ describe("the plyo and core rotation (spec §4.3)", () => {
       "lower:plyo:1": "lateral-bound",
       "legs:plyo:0": "squat-jump",
       "legs:plyo:1": "split-squat-jump",
-      // Non-flexion only; dead-bug is for novices (spec §4.4).
-      "push:fill:0": "pallof-press",
-      "pull:fill:0": "cable-woodchop",
+      // Non-flexion only, bodyweight first; dead-bug and bird-dog are for novices (spec §4.4), the
+      // planks wait for their seconds (spec §4.7).
+      "push:fill:0": "plank-shoulder-tap",
+      "pull:fill:0": "body-saw",
       "lower:5": "reverse-crunch",
       "legs:5": "crunch",
     });
-    // From 75 minutes Thân trên has a fill too: no non-flexion lift is left for it.
+    // From 75 minutes Thân trên has a fill too, first in the week.
     const long = args({ minutes: 75 });
     rotateItems(long);
-    expect(long.keep.get("upper:fill:0")).toBe("pallof-press");
-    expect(long.keep.has("pull:fill:0")).toBe(false); // the builder ranks it
+    expect(long.keep.get("upper:fill:0")).toBe("plank-shoulder-tap");
+    expect(long.keep.get("pull:fill:0")).toBe("push-up-walkout");
     const novice = args({ level: "novice", plyoMaxSkill: 1 });
     rotateItems(novice);
     expect(novice.keep.get("push:fill:0")).toBe("dead-bug");
@@ -115,10 +116,9 @@ describe("the plyo and core rotation (spec §4.3)", () => {
     rotateItems(x);
     expect(x.keep.get("push:fill:0")).toBe("cable-woodchop"); // week 4 of its block
     expect(x.keep.get("legs:plyo:0")).toBe("squat-jump");
-    // After cable-crunch come the hanging raises; legs skips the one lower took (pallof-press and
-    // the woodchop are the fills').
+    // After cable-crunch comes the hanging knee raise; legs skips the one lower took.
     expect(x.keep.get("lower:5")).toBe("hanging-knee-raise");
-    expect(x.keep.get("legs:5")).toBe("hanging-leg-raise");
+    expect(x.keep.get("legs:5")).toBe("pallof-press");
     // After box-jump, the last jump, back to the first: never the prep drill.
     expect(x.keep.get("lower:plyo:0")).toBe("broad-jump");
     expect([...x.keep.values()].filter((id) => id === "pogo-hops")).toEqual([]);
@@ -135,9 +135,9 @@ describe("the plyo and core rotation (spec §4.3)", () => {
     rotateItems(x);
     expect(x.keep.get("lower:5")).toBe("hanging-knee-raise");
     expect(x.keep.get("pull:fill:0")).toBe("crunch");
-    // After cable-crunch: the knee raise is lower's, pallof-press push's fill.
-    expect(x.keep.get("push:fill:0")).toBe("pallof-press");
-    expect(x.keep.get("legs:5")).toBe("hanging-leg-raise");
+    // After cable-crunch: the knee raise is lower's, so legs takes pallof-press.
+    expect(x.keep.get("push:fill:0")).toBe("plank-shoulder-tap");
+    expect(x.keep.get("legs:5")).toBe("pallof-press");
   });
 
   it("keeps a flexion lift 48 h from the last one", () => {

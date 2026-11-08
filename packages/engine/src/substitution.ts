@@ -24,6 +24,10 @@ function jaccard(a: readonly Muscle[], b: readonly Muscle[]): number {
   return union === 0 ? 0 : both / union;
 }
 
+/** A drill of the lower-body plyo block (spec §4.10: upper-body drills never go in it). */
+export const isLowerPlyo = (e: Exercise | undefined): boolean =>
+  e?.blockRole === "jump" || e?.blockRole === "prep";
+
 const CATCH_ALL_PATTERNS: readonly MovementPattern[] = ["isolation", "core"];
 
 // Ranks swap candidates for `target`, best first. Ties go to the lower defaultRank, then id.
@@ -40,6 +44,8 @@ export function rankSubstitutes(
     if (c.primary.some((m) => ctx.painFlags.has(m)) || ctx.painJoints?.has(c.id)) continue;
     // Plyometrics only swap with plyometrics, never with loaded lifts.
     if ((c.pattern === "plyometric") !== (target.pattern === "plyometric")) continue;
+    // ... and a lower-body drill with a lower-body one: no chest pass for a box jump (spec §4.10).
+    if (isLowerPlyo(c) !== isLowerPlyo(target)) continue;
     const samePattern = c.pattern === target.pattern;
     const primary = jaccard(c.primary, target.primary);
     // "isolation" and "core" are catch-alls (a leg extension and a chest fly are both isolation),

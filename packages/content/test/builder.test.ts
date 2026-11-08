@@ -4,10 +4,13 @@ import {
   type Exercise,
   fractionalSetsFromLogs,
   fractionalSetsFromPlans,
+  isLowerPlyo,
   isPlannedSession,
+  isRealJump,
   JUNK_SET_RIR,
   type LastPerformance,
   type Level,
+  loggedInReps,
   MAJOR_MUSCLES,
   MINOR_MUSCLES,
   MINOR_VOLUME_BAND,
@@ -1351,8 +1354,15 @@ it("SWAP: a plyo or core lift lists every valid swap, not 3 (spec §4.2)", () =>
     const items = s.exercises.filter((e) => exerciseById(e.exerciseId)?.pattern === pattern);
     expect(items.length, pattern).toBeGreaterThan(0);
     const level = pattern === "plyometric" ? 2 : 3; // intermediate jumps to skill 2
+    // A lower-body block swaps among lower-body drills only (spec §4.10), and a hold or carry is
+    // offered once its seconds can be logged (spec §4.7).
     const valid = EXERCISES.filter(
-      (e) => e.pattern === pattern && !ids.has(e.id) && e.skill <= level,
+      (e) =>
+        e.pattern === pattern &&
+        !ids.has(e.id) &&
+        e.skill <= level &&
+        (pattern === "core" || isLowerPlyo(e)) &&
+        loggedInReps(e),
     ).map((e) => e.id);
     expect(valid.length, pattern).toBeGreaterThan(3);
     for (const e of items) expect([...e.substitutes].sort(), e.exerciseId).toEqual(valid.sort());
@@ -1360,4 +1370,75 @@ it("SWAP: a plyo or core lift lists every valid swap, not 3 (spec §4.2)", () =>
   // Other lifts keep 3.
   for (const e of s.exercises.filter((x) => x.role === "main"))
     expect(e.substitutes.length).toBe(3);
+});
+
+it("keeps the lower block to lower-body drills, ordered by blockRole (spec §4.6, §4.10)", () => {
+  const lower = EXERCISES.filter((e) => e.pattern === "plyometric");
+  // Every plyometric names its place; the upper-body drills never reach the lower block.
+  for (const e of lower) expect(e.blockRole, e.id).toBeDefined();
+  for (const level of ["novice", "intermediate", "advanced"] as const)
+    for (const slotKey of ["lower", "legs"]) {
+      const s = buildSession(base({ templateKey: "ulppl5", slotKey, level, minutesAvailable: 90 }));
+      const plyo = s.exercises.filter((e) => e.role === "plyo");
+      expect(plyo.length, `${level} ${slotKey}`).toBe(2);
+      for (const e of plyo) {
+        expect(isLowerPlyo(exerciseById(e.exerciseId)), e.exerciseId).toBe(true);
+        for (const id of e.substitutes) expect(isLowerPlyo(exerciseById(id)), id).toBe(true);
+      }
+      // Two real jumps from skill 2 up; skill 1 has squat-jump and a prep drill.
+      const jumps = plyo.filter((e) => isRealJump(exerciseById(e.exerciseId)));
+      expect(jumps.length, `${level} ${slotKey}`).toBe(level === "novice" ? 1 : 2);
+    }
+});
+
+it("never schedules or offers a hold or carry before seconds can be logged (spec §4.7)", () => {
+  const seconds = new Set(EXERCISES.filter((e) => e.measure === "seconds").map((e) => e.id));
+  expect([...seconds].sort()).toEqual(
+    [
+      "copenhagen-plank",
+      "farmer-carry",
+      "front-plank",
+      "hollow-hold",
+      "mountain-climber",
+      "rkc-plank",
+      "side-plank",
+      "suitcase-carry",
+    ].sort(),
+  );
+  for (const templateKey of ["ulppl5", "ul4"] as const)
+    for (const slot of TEMPLATES[templateKey].slots) {
+      const s = buildSession(
+        base({ templateKey, slotKey: slot.key, minutesAvailable: 90, equipment: FULL_GYM }),
+      );
+      for (const e of s.exercises) {
+        expect(seconds.has(e.exerciseId), e.exerciseId).toBe(false);
+        for (const id of e.substitutes)
+          expect(seconds.has(id), `${e.exerciseId} ${id}`).toBe(false);
+      }
+    }
+});
+
+it("offers the bicycle crunch and the Russian twist only as swaps, at most 20 reps (spec §4.4)", () => {
+  for (const id of ["bicycle-crunch", "russian-twist"]) {
+    const e = exerciseById(id);
+    expect(e?.coreType, id).toBeUndefined();
+    expect(e?.repRange[1], id).toBeLessThanOrEqual(20);
+  }
+  const plans = TEMPLATES.ulppl5.slots.map((slot) =>
+    buildSession(base({ templateKey: "ulppl5", slotKey: slot.key, minutesAvailable: 90 })),
+  );
+  const planned = plans.flatMap((p) => p.exercises.map((e) => e.exerciseId));
+  expect(planned).not.toContain("bicycle-crunch");
+  expect(planned).not.toContain("russian-twist");
+  const subs = plans.flatMap((p) =>
+    p.exercises.filter((e) => exerciseById(e.exerciseId)?.pattern === "core"),
+  );
+  expect(subs.length).toBeGreaterThan(0);
+  for (const e of subs) expect(e.substitutes).toContain("russian-twist");
+  // A swing is a loaded hinge, never an e1RM lift.
+  expect(exerciseById("kettlebell-swing")).toMatchObject({
+    pattern: "hinge",
+    loadType: "external",
+    e1rmEligible: false,
+  });
 });

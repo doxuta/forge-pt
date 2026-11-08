@@ -29,7 +29,7 @@ import {
   type StallAction,
 } from "./fatigue.ts";
 import { type LastPerformance, nextPrescription } from "./progression.ts";
-import { rankSubstitutes, type SubstitutionContext } from "./substitution.ts";
+import { isLowerPlyo, rankSubstitutes, type SubstitutionContext } from "./substitution.ts";
 import { type SessionSlot, type SlotItem, TEMPLATES } from "./templates.ts";
 import { cutLoad } from "./units.ts";
 import { fractionalSetsFromPlans } from "./volume.ts";
@@ -143,15 +143,15 @@ export function plyoSkillCap(x: {
   return x.age >= PLYO_SKILL.olderAge ? (Math.min(byLevel, 2) as 1 | 2) : byLevel;
 }
 
+/** A real jump rather than a prep drill: the item a cut plyo block keeps (spec §4.4). */
+export const isRealJump = (e: Exercise | undefined): boolean => e?.blockRole === "jump";
+
 /**
- * A real jump rather than a prep drill: the item a cut plyo block keeps (spec §4.4).
- * ponytail: "loads the hips and knees" splits the E1 catalog right (pogo-hops, calves only, is its
- * one prep drill). E2's prep drills (snap-down, drop-freeze) load the knees too: read the
- * candidates' `blockRole` from the catalog then.
+ * ponytail: holds and carries (measure "seconds") stay out of every plan and swap list until their
+ * seconds logging lands (spec §4.7: the client reads `measure` before the builder schedules one).
+ * Upgrade path: delete this and its two uses (buildSession, rotateItems).
  */
-export const isRealJump = (e: Exercise | undefined): boolean =>
-  e?.pattern === "plyometric" &&
-  e.primary.some((m) => m === "quads" || m === "glutes" || m === "hamstrings");
+export const loggedInReps = (e: Exercise): boolean => e.measure !== "seconds";
 
 export function estimateMinutes(
   exercises: ReadonlyArray<{
@@ -242,7 +242,8 @@ const trimTo = (n: number) => (e: PlannedExercise) =>
   e.sets.length > n ? { ...e, sets: e.sets.slice(0, n) } : e;
 
 /** Builds one session of the program: picks exercises, loads, RIR, rest and fits it to the time. */
-export function buildSession(input: BuildSessionInput): PlannedSession {
+export function buildSession(given: BuildSessionInput): PlannedSession {
+  const input = { ...given, catalog: given.catalog.filter(loggedInReps) };
   const { slotKey, level, deloadReason, breakDays } = input;
   const slot = TEMPLATES[input.templateKey].slots.find((s) => s.key === slotKey);
   if (!slot) throw new Error(`unknown slot ${input.templateKey}/${slotKey}`);
@@ -390,7 +391,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       // Two real jumps when there are; a prep drill only fills in.
       const picked = pick(
         itemKey,
-        (e) => e.pattern === "plyometric",
+        isLowerPlyo,
         (a, b) => Number(isRealJump(b)) - Number(isRealJump(a)) || byRank(a, b),
       );
       if (!("id" in picked)) {
