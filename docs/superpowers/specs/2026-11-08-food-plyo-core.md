@@ -82,11 +82,13 @@ Mục tiêu đo bằng `buildSession` thật (ulppl5, intermediate, gain, 60 ph�
 
 Hai bài gập cách nhau hơn 48 giờ. Bicycle crunch và Russian twist cùng xử lý: chỉ hiện ở đổi bài, không xếp lịch, trần 3×20.
 
-Bird-dog và dead-bug giữ abs ở secondary, dành cho novice và ai muốn nhẹ.
+Bird-dog và dead-bug giữ abs ở primary vì schema bắt buộc có cơ chính, nhưng danh sách id `LIGHT_CORE` giữ hai bài này ngoài vòng xoay và core fill của người trên novice, vẫn chọn được ở đổi bài cho novice và ai muốn nhẹ.
 
 ### 4.5 Test cuối cho E1 và E2
 
 Test bằng `buildSession` thật, 12 tuần, focus bật và tắt, chạy riêng cho 14 bài cũ và toàn kho: plyo xuất hiện ở lower và legs ít nhất 2 buổi một tuần với 2 bài khác nhau; core ít nhất 4 buổi; abs từ 10 set ở 60 phút không focus; không buổi nào quá phút đặt; đổi bài vẫn thắng xoay. Phá thử (mutation) rồi xem test đỏ.
+
+Focus chân ở 60 phút thắng phút theo thứ tự ở §4.4, nên lúc đó chỉ bắt buộc còn ít nhất một buổi có bài nhảy mỗi tuần.
 
 ### 4.6 Bài mới (E2)
 
