@@ -206,9 +206,14 @@ export function rotateItems(x: {
     e.pattern === "core" &&
     e.coreType !== undefined &&
     (x.level === "novice" || !LIGHT_CORE.has(e.id));
-  // Within 48 h of a flexion set any non-flexion lift will do, a light one or one the week has.
-  const noFlexion = (e: Exercise) =>
-    e.pattern === "core" && e.coreType !== undefined && !isFlexion(e);
+  // Within 48 h of a flexion set any non-flexion lift will do, one the week has too; a light one
+  // only when no other is left (a gym with no cable on E1's catalog), else the builder ranks crunch.
+  const noFlexionPool = () => {
+    const strict = pool((e) => core(e) && !isFlexion(e));
+    return strict.length > 0
+      ? strict
+      : pool((e) => e.pattern === "core" && e.coreType !== undefined && !isFlexion(e));
+  };
   const slots = TEMPLATES[x.templateKey].slots;
   // Fills first: their pool is the narrowest.
   const items: Array<[string, Exercise[]]> = [
@@ -229,7 +234,7 @@ export function rotateItems(x: {
       s.items.flatMap((item, i): Array<[string, Exercise[]]> => {
         const key = `${s.key}:${i}`;
         if (item.pattern !== "core") return [];
-        return [[key, pool(x.noFlexion?.has(key) ? noFlexion : core)]];
+        return [[key, x.noFlexion?.has(key) ? noFlexionPool() : pool(core)]];
       }),
     ),
   ].filter(([key]) => !x.keep.has(key));

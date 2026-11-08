@@ -320,6 +320,8 @@ describe("the plyo and core rotation (spec §4.3)", () => {
     rotateItems(x);
     const legs = exerciseById(x.keep.get("legs:5") ?? "");
     expect(legs && isFlexion(legs)).toBe(false);
+    // Nor a light one above novice (spec §4.4), while the week has another non-flexion lift.
+    expect(LIGHT_CORE.has(legs?.id ?? ""), legs?.id).toBe(false);
     // The bicycle crunch and the Russian twist twist and flex alike (spec §3): flexion both.
     for (const id of ["bicycle-crunch", "russian-twist"])
       expect(isFlexion(exerciseById(id) as Exercise), id).toBe(true);
@@ -385,6 +387,8 @@ describe("the plyo and core rotation (spec §4.3)", () => {
       expect(next.slotKey).toBe("legs");
       const legs = exerciseById(input.lastExerciseForItem.get("legs:5") ?? "");
       expect(legs && isFlexion(legs), `${exerciseId} ${hours} h`).toBe(flexionOk);
+      // The owner is intermediate: no light lift either (spec §4.4).
+      expect(LIGHT_CORE.has(legs?.id ?? ""), `${exerciseId} ${hours} h ${legs?.id}`).toBe(false);
     }
   }, 120_000);
 
