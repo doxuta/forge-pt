@@ -27,12 +27,17 @@ export const kgText = (kg: number) => (lang() === "en" ? String(kg) : formatNumb
 // A swapped-in exercise restarts at RIR 3 with calibration; plyo takes the new jump's own range.
 export const SWAP_TARGET_RIR = 3;
 
+/** A hold or a carry: its reps field logs seconds, with no RIR (spec §4.7). */
+export const inSeconds = (ex: Exercise | undefined) => ex?.measure === "seconds";
+
 /** The exercise now in an item's slot, and the sets to do for it. */
 export type ItemView = {
   item: PlannedExercise;
   exerciseId: string;
   ex: Exercise | undefined;
   kind: LoadKind;
+  /** Seconds, not reps, and no RIR: a hold (bodyweight) or a carry (external, kg kept). */
+  seconds: boolean;
   /** The planned exercise when this item was swapped, else null (what set.log sends). */
   swappedFrom: string | null;
   setAt: (i: number) => PlannedSet;
@@ -48,17 +53,19 @@ export function viewOf(a: ActiveSession, item: PlannedExercise): ItemView {
       : ex?.loadType === "bodyweight"
         ? "bodyweight"
         : "external";
+  const seconds = inSeconds(ex);
   return {
     item,
     exerciseId,
     ex,
     kind,
+    seconds,
     swappedFrom: swappedTo === undefined ? null : item.exerciseId,
     // The plan is never edited: a swapped item's remaining sets are rebuilt from the new exercise.
     setAt: (i) =>
       swappedTo === undefined
         ? (item.sets[i] as PlannedSet)
-        : kind === "plyo"
+        : kind === "plyo" || seconds
           ? {
               targetReps: ex?.repRange ?? (item.sets[i] as PlannedSet).targetReps,
               targetRir: null,
@@ -154,11 +161,14 @@ export function firstOpen(a: ActiveSession): SetRef | null {
   return null;
 }
 
-/** Sets, reps and kg moved (load × reps of loaded sets) of the logged working sets. */
+/** Sets, reps and kg moved (load × reps of loaded sets; a carry's seconds are no reps) of the logged working sets. */
 export function totals(a: ActiveSession) {
   return {
     sets: a.logs.length,
-    volumeKg: a.logs.reduce((kg, l) => kg + (l.loadKg ?? 0) * l.reps, 0),
+    volumeKg: a.logs.reduce(
+      (kg, l) => (inSeconds(exerciseById(l.exerciseId)) ? kg : kg + (l.loadKg ?? 0) * l.reps),
+      0,
+    ),
   };
 }
 

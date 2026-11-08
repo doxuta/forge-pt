@@ -1,6 +1,6 @@
 import type { PlannedSession, SessionDetail } from "@forge/engine";
 import { describe, expect, it } from "vitest";
-import { finishOf, fromDetail } from "../src/lib/sessionView.ts";
+import { finishOf, fromDetail, totals, viewOf } from "../src/lib/sessionView.ts";
 
 const at = (hhmm: string, day = "2026-11-02") => `${day}T${hhmm}:00.000+07:00`;
 const BENCH = "barbell-bench-press";
@@ -75,5 +75,48 @@ describe("finishOf", () => {
     const { end, minutes } = finishOf(a, new Date(at("09:00", "2026-11-03")));
     expect(end.toISOString()).toBe(new Date(at("18:07")).toISOString());
     expect(minutes).toBe(7);
+  });
+});
+
+describe("seconds (spec §4.7)", () => {
+  const CARRY = "farmer-carry";
+  const withCarry = (logs: SessionDetail["logs"]) =>
+    fromDetail({
+      ...detail(logs),
+      plan: {
+        ...plan,
+        exercises: [
+          ...plan.exercises,
+          {
+            ...plan.exercises[0],
+            itemKey: "upper_a:1",
+            exerciseId: CARRY,
+            role: "accessory",
+            sets: [0, 1].map(() => ({ targetReps: [30, 60], targetRir: null, loadKg: 20 })),
+            substitutes: ["front-plank"],
+          },
+        ],
+      },
+    });
+
+  it("leaves a carry's kg × seconds out of the kg moved", () => {
+    const a = withCarry([
+      { ...log(0, BENCH, null, 60), reps: 8 },
+      { ...log(0, CARRY, null, 20), reps: 60 },
+    ]);
+    expect(totals(a)).toEqual({ sets: 2, volumeKg: 480 });
+  });
+
+  it("reads a carry, and a hold swapped in, as seconds with no RIR to aim for", () => {
+    const a = withCarry([]);
+    const carry = viewOf(a, a.plan.exercises[1] as PlannedSession["exercises"][number]);
+    expect(carry).toMatchObject({ kind: "external", seconds: true });
+    a.swaps["upper_a:1"] = "front-plank";
+    const plank = viewOf(a, a.plan.exercises[1] as PlannedSession["exercises"][number]);
+    expect(plank).toMatchObject({ kind: "bodyweight", seconds: true });
+    expect(plank.setAt(0)).toEqual({ targetReps: [20, 60], targetRir: null, loadKg: null });
+    expect(viewOf(a, a.plan.exercises[0] as PlannedSession["exercises"][number]).seconds).toBe(
+      false,
+    );
   });
 });
