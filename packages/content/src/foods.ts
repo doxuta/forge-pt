@@ -471,7 +471,7 @@ const SOFT_WORDS = ["va", "voi", "kem", "them"];
 const partsOf = (text: string) =>
   text.split(HARD).flatMap((typed) => {
     const marks = marksOf(typed);
-    return normalizeVi(typed)
+    return guarded(typed)
       .split(SOFT)
       .filter((_, i) => i % 2 === 0)
       .map((p) => p.trim())
@@ -493,7 +493,7 @@ export function searchFoods(q: string, limit = 8): Found {
   const marks = marksOf(q);
   // Like guessFoods, past filler: "ăn cơm" is cơm, not the An of Cơm gà Hội An. A whole label keeps
   // every word ("cơm gà hội an", "rau muống xào tỏi"); text without filler is searched as typed.
-  const plain = normalizeVi(q);
+  const plain = guarded(q);
   const bare = stripped(plain, FILLER);
   const all = search(bare === "" ? plain : unfilled(plain), marks);
   if (all.foods.length === 0 && partsOf(q).length === 1) {
@@ -517,11 +517,36 @@ const FILLER =
 const TONELESS = /\b(?:gio|da|qua)\b/g;
 const TONELESS_WORDS: ReadonlySet<string> = new Set(["gio", "da", "qua"]);
 
-const stripped = (s: string, re: RegExp) => s.replace(re, " ").replace(/\s+/g, " ").trim();
+// Lowercase again: see guarded.
+const stripped = (s: string, re: RegExp) =>
+  s.replace(re, " ").replace(/\s+/g, " ").trim().toLowerCase();
+
+// Spec §3: a filler word typed with marks that are not the filler's own is a dish word: "tỏi" is no
+// "tối", "rọi" no "rồi", "cổ" no "có". Typed bare, it is still filler.
+const FILLER_FORMS: ReadonlySet<string> = new Set(
+  "sáng trưa chiều tối tôi đêm hôm bữa mình vừa rồi có ăn uống".split(" "),
+);
+const FILLER_WORDS: ReadonlySet<string> = new Set([...FILLER_FORMS].map(normalizeVi));
+
+/**
+ * normalizeVi(written), with each filler word typed with other marks upper-cased so the lowercase
+ * FILLER passes it by. ponytail: the case is the flag; search and stripped lowercase it again.
+ */
+function guarded(written: string): string {
+  const typed = asTyped(written).split(" ");
+  return normalizeVi(written)
+    .split(" ")
+    .map((w, i) =>
+      FILLER_WORDS.has(w) && typed[i] !== w && !FILLER_FORMS.has(typed[i] ?? "")
+        ? w.toUpperCase()
+        : w,
+    )
+    .join(" ");
+}
 
 /** A part past its filler words, unless it is a whole label with them: "Tỏi phi" (spec §3). */
 const unfilled = (part: string) =>
-  dishNamed(splitQuantity(part).rest) ? part.trim() : stripped(part, FILLER);
+  dishNamed(splitQuantity(part).rest) ? part.trim().toLowerCase() : stripped(part, FILLER);
 
 /**
  * search on a part whose toneless filler words may be the dish: kept as whole words of a label
@@ -571,7 +596,7 @@ export function guessFoods(text: string): FoodPick[] {
   // Split before normalizeVi (see partsOf), so each part has its own marks.
   for (const written of text.split(HARD)) {
     const marks = marksOf(written);
-    const hard = normalizeVi(written);
+    const hard = guarded(written);
     const piece = unfilled(hard);
     const soft = piece.split(" ").filter((w) => SOFT_WORDS.includes(w));
     const one = soft.length > 0 ? toneless(piece, marks, soft) : undefined;

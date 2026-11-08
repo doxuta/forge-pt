@@ -110,11 +110,16 @@ describe("pins (spec §5.1, §5.2)", () => {
       ["Quả roi", "qua-roi"],
       ["Tỏi phi", "toi-phi"],
       ["2 ly sữa chua uống", "sua-chua-uong"],
+      // In a sentence too, when typed with marks other than the filler's: tỏi is no tối.
+      ["trưa ăn cơm chiên tỏi", "com-chien-toi"],
+      ["tối qua ăn tỏi phi", "toi-phi"],
     ])
       expect(
         guessFoods(q).map((p) => p.foodId),
         q,
       ).toEqual([id]);
+    expect(top("tối qua ăn tỏi phi")).toBe("toi-phi");
+    expect(ids("tối qua ăn tỏi phi", 12)[0]).toBe("toi-phi");
   });
 
   it("matches each typed word to its own word of the label", () => {
