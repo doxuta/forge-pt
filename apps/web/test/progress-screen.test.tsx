@@ -15,7 +15,7 @@ import { axisTicks, chartPoints, dayTicks, LineChart } from "../src/components/L
 import { headline, nextAction } from "../src/components/WeekSummary.tsx";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
-import { setLangForTest } from "../src/lib/i18n.ts";
+import { setLangForTest, t } from "../src/lib/i18n.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
 
 /** The average weight line, whose figure sits in its own coloured span. */
@@ -1236,6 +1236,27 @@ it("hides the week's weight and waist rows under Ẩn số", async () => {
   expect(within(week).getByText("Đang giảm mỡ mà vẫn giữ được sức.")).toBeInTheDocument();
   expect(within(week).queryByRole("listitem")).toBeNull();
   expect(week.textContent).not.toMatch(/kg|cm/);
+});
+
+it("says Forge sets no calorie target in the held headline while pregnant, not maintenance", async () => {
+  const held = { ...EMPTY.verdict, kind: "held" as const };
+  const paused = { ...EMPTY.weekCheck, checkinStatus: "paused_screening" as const };
+  const NO_TARGET =
+    "Khi bạn mang thai hoặc cho con bú, Forge không đặt chỉ tiêu calo, nên chưa xét cân lên hay xuống.";
+  expect(headline(held, paused)).toBe(NO_TARGET);
+  expect(headline(held, EMPTY.weekCheck)).toMatch(/ăn đủ giữ cân/);
+  openProgress({ ...EMPTY, verdict: held, weekCheck: paused });
+  const week = await screen.findByRole("region", { name: "Tuần của bạn" });
+  expect(within(week).getByText(NO_TARGET)).toBeInTheDocument();
+  expect(week.textContent).not.toMatch(/giữ cân/);
+  setLangForTest("en");
+  try {
+    expect(t(headline(held, paused))).toBe(
+      "While you're pregnant or breastfeeding, Forge sets no calorie target, so it isn't judging your weight going up or down.",
+    );
+  } finally {
+    setLangForTest("vi");
+  }
 });
 
 it("asks for the tape when weight goes up and nothing says what", async () => {

@@ -37,8 +37,12 @@ const HEADLINE: Record<VerdictKind, string> = {
 /**
  * The verdict's headline. Short of the goal's threshold but already moving its way, "not yet"
  * would contradict the figure right under it (and Cân nặng's weekly rate): say it moves a little.
+ * Held for the screening (pregnant or breastfeeding) there is no target at all, maintenance or
+ * other (NASEM 2023, NO_KCAL_TARGET).
  */
-export function headline(v: BodyVerdict): string {
+export function headline(v: BodyVerdict, check?: Pick<WeekCheck, "checkinStatus">): string {
+  if (v.kind === "held" && check?.checkinStatus === "paused_screening")
+    return "Khi bạn mang thai hoặc cho con bú, Forge không đặt chỉ tiêu calo, nên chưa xét cân lên hay xuống.";
   const dw = v.weightChange ?? 0;
   if (v.kind === "not_gaining" && dw > 0) return "Cân mới lên một chút.";
   if (v.kind === "not_losing" && dw < 0) return "Cân mới giảm một chút.";
@@ -313,7 +317,7 @@ export function WeekSummary({
   return (
     <Section id="tien-do-tuan-cua-ban" title={t("Tuần của bạn")}>
       <div className="mx-[var(--margin)] rounded-3xl bg-card p-4">
-        <p className="t-title3 text-text">{t(headline(v))}</p>
+        <p className="t-title3 text-text">{t(headline(v, check))}</p>
         {rows.length > 0 && (
           <>
             <p className="mt-3 t-foot text-text-2">{t("4 tuần qua")}</p>

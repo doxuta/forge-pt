@@ -18,4 +18,6 @@ export default {
   // Tiến độ's verdict while the target is held at maintenance
   "Chỉ tiêu đang ở mức ăn đủ giữ cân, nên Forge chưa xét cân lên hay xuống.":
     "Your target is at maintenance, so Forge isn't judging your weight going up or down.",
+  "Khi bạn mang thai hoặc cho con bú, Forge không đặt chỉ tiêu calo, nên chưa xét cân lên hay xuống.":
+    "While you're pregnant or breastfeeding, Forge sets no calorie target, so it isn't judging your weight going up or down.",
 } satisfies Record<string, string>;
