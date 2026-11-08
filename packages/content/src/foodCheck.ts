@@ -224,12 +224,17 @@ export function checkFood(row: unknown, ctx: FoodContext): FoodProblem[] {
   if (PINNED_NAMES.some((p) => asTyped(p) === asTyped(f.nameVi)))
     bad("pinned", `"${f.nameVi}" is a pinned short word (spec §5.8)`);
 
+  // A bare alias ("yến mạch") is an exact label, which outranks the cooked dish (spec §5.1 rule 2).
+  // ponytail: aliases only; the inventory names half its raw rows without the word (Nấm rơm, Bột mì),
+  // and rule 3 already ranks those below cooked dishes.
   if (f.category === "nguyen-lieu")
-    for (const label of [f.nameVi, ...f.aliases])
-      if (!RAW.some((w) => hasWord(label, w)))
-        bad("raw-alias", `raw ingredient label "${label}" must say sống, khô or tươi`);
+    for (const alias of f.aliases)
+      if (!RAW.some((w) => hasWord(alias, w)))
+        bad("raw-alias", `raw ingredient alias "${alias}" must say sống, khô or tươi`);
 
+  // Drinks only: Cơm rượu's little alcohol stays within Atwater's 15%, and Tôm hấp bia is no drink.
   if (
+    f.category === "do-uong" &&
     f.alcoholG === undefined &&
     ALCOHOL.some((w) => hasWord(f.nameVi, w)) &&
     !NO_ALCOHOL.some((w) => asTyped(f.nameVi).includes(w))

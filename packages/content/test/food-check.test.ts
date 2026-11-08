@@ -128,6 +128,7 @@ describe("checkFood", () => {
       sizes: { ...PACKED_SIZES },
     };
     expect(rules([oats])).toEqual([]);
+    expect(rules([{ ...oats, aliases: ["yến mạch cán khô"] }])).toEqual([]);
     expect(rules([{ ...oats, aliases: ["yến mạch"] }])).toEqual(["raw-alias error"]);
   });
 
@@ -139,6 +140,8 @@ describe("checkFood", () => {
     expect(rules([{ ...sweet, nameVi: "Cocktail thử", alcoholG: 1 }])).toEqual([]);
     expect(rules([{ ...sweet, nameVi: "Bia thử không cồn" }])).toEqual([]);
     expect(rules([{ ...ok, nameVi: "Bò bía thử" }])).toEqual([]);
+    // Cooked with beer is no drink.
+    expect(rules([{ ...ok, nameVi: "Bánh hấp bia" }])).toEqual([]);
   });
 
   it("keeps ids and labels unique across the store and every chunk", () => {
