@@ -315,7 +315,11 @@ function wordScore(t: string, forms: readonly string[], label: Label): number {
     let m = 0;
     if (w === t) m = 1;
     else if (t.length >= 2 && w.startsWith(t)) m = 0.8;
-    else if (SYNONYMS.get(t)?.some((s) => s.split(" ").includes(w))) m = 0.8;
+    // A synonym of two words counts only as the two: "cf" is "ca phe", not any "ca".
+    else if (
+      SYNONYMS.get(t)?.some((s) => s.split(" ").includes(w) && ` ${label.text} `.includes(` ${s} `))
+    )
+      m = 0.8;
     else if (t.length >= 4 && w.length >= 4 && w[0] === t[0] && oneEdit(t, w)) m = 0.55;
     // Typed with marks: the same marks count more, other marks less.
     if (m > 0 && forms.length > 0) m *= forms.includes(label.marked[i] ?? "") ? 1.15 : 0.6;

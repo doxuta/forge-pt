@@ -134,6 +134,8 @@ describe("pins (spec §5.1, §5.2)", () => {
     expect(searchFoods("xyz abc").foods).toEqual([]);
     // Under half the typed words (by weight) is too loose for the box: only "nướng" matches here.
     expect(searchFoods("nấm xiên nướng").foods).toEqual([]);
+    // A synonym of two words counts only as the two: "cf" is cà phê, not any "cá".
+    expect(top("cf")).toMatch(/^ca-phe/);
   });
 
   it("gives 12 lines for one dish, 8 a part for a meal", () => {
