@@ -403,6 +403,10 @@ describe("twelve weeks of plyo and core (spec §4.5)", () => {
       expect(new Set(carry?.sets.map((s) => s.loadKg)), `week ${w + 1}`).toEqual(new Set([kg]));
     }
     expect(holds.size, "holds planned").toBeGreaterThan(0);
+    expect(
+      weeks.some((wk) => wk.deload),
+      "a deload week",
+    ).toBe(true);
   }, 120_000);
 
   it("still rotates the other jump of a block after a hand swap on one (spec §4.3)", async () => {
