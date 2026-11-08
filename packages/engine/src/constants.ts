@@ -94,10 +94,16 @@ export const PLYO_MIN_GAP_HOURS = 48;
 /**
  * Highest plyometric skill (spec §4.4): by level, intermediate up to 3 after `unlockSessions` jump
  * sessions; pregnant or breastfeeding no block; BMI from 30 or 100 kg skill 1; age from 50 skill 2.
+ * Back from a break (W5): skill 1 during the ramp of one of `breakCapDays` or more (the lifts ease
+ * from 28 days too); after one of `relearnDays` or more (the lifts restart as a novice) the unlock
+ * sessions count from the return, for an advanced lifter too. Forge's consistency with its own
+ * ramp: no trial tests jump tiers after detraining.
  */
 export const PLYO_SKILL = {
   byLevel: { novice: 1, intermediate: 2, advanced: 3 } satisfies Record<Level, 1 | 2 | 3>,
   unlockSessions: 12,
+  breakCapDays: 28,
+  relearnDays: 90,
   heavyBmi: 30,
   heavyKg: 100,
   olderAge: 50,

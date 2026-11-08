@@ -131,19 +131,27 @@ export function restSecFor(ex: Exercise): number {
 /** The highest plyometric skill a lifter gets (spec §4.4); 0 = no plyo block. */
 export function plyoSkillCap(x: {
   level: Level;
-  /** Done sessions with a logged jump set. */
+  /** Done sessions with a logged jump set; since the return when `sinceLongBreak`. */
   jumpSessions: number;
   pregnantOrBreastfeeding: boolean;
   bmi: number;
   weightKg: number;
   age: number;
+  /** The break whose ramp is on (BuildSessionInput.breakDays); absent or null = none. */
+  breakDays?: number | null;
+  /** A break of PLYO_SKILL.relearnDays or more lies behind `jumpSessions`. */
+  sinceLongBreak?: boolean;
 }): 0 | 1 | 2 | 3 {
   if (x.pregnantOrBreastfeeding) return 0;
   if (x.bmi >= PLYO_SKILL.heavyBmi || x.weightKg >= PLYO_SKILL.heavyKg) return 1;
-  const byLevel =
-    x.level === "intermediate" && x.jumpSessions >= PLYO_SKILL.unlockSessions
+  if ((x.breakDays ?? 0) >= PLYO_SKILL.breakCapDays) return 1;
+  const unlocks =
+    x.level === "intermediate" || (x.level === "advanced" && x.sinceLongBreak === true);
+  const byLevel = unlocks
+    ? x.jumpSessions >= PLYO_SKILL.unlockSessions
       ? 3
-      : PLYO_SKILL.byLevel[x.level];
+      : 2
+    : PLYO_SKILL.byLevel[x.level];
   return x.age >= PLYO_SKILL.olderAge ? (Math.min(byLevel, 2) as 1 | 2) : byLevel;
 }
 

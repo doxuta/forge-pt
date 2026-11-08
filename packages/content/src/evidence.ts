@@ -888,8 +888,8 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Bạn đã nghỉ {days} ngày kể từ buổi tập trước. " +
       "Nghỉ càng lâu thì sức càng giảm. " +
       "Nghỉ từ 14 ngày: giảm tạ 10% và dừng mỗi hiệp sớm hơn 1 lần trong 1 tuần. " +
-      "Nghỉ từ 28 ngày: giảm tạ 20%, bớt 30% số hiệp và dừng sớm hơn 1 lần trong 2 tuần. " +
-      "Nghỉ từ 90 ngày: bắt đầu lại như người mới, với hiệp thử tạ. " +
+      "Nghỉ từ 28 ngày: giảm tạ 20%, bớt 30% số hiệp, dừng sớm hơn 1 lần và chỉ bật nhảy các bài dễ nhất trong 2 tuần. " +
+      "Nghỉ từ 90 ngày: bắt đầu lại như người mới, với hiệp thử tạ, và các bài bật nhảy khó nhất chỉ mở lại sau 12 buổi có bật nhảy kể từ khi quay lại. " +
       "Các bài còn mức tạ cũ được tập ở khoảng {loadFactor} mức đó. " +
       "Hết thời gian này, Forge quay lại mức tạ cũ nếu bạn tập đủ số lần.",
     titleEn: "Coming back after a break",
@@ -898,15 +898,15 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "It's been {days} days since your last workout. " +
       "The longer the break, the more strength drops. " +
       "Off 14 days or more: weight down 10%, and stop each set 1 rep earlier for 1 week. " +
-      "Off 28 days or more: weight down 20%, 30% fewer sets, and stop 1 rep earlier for 2 weeks. " +
-      "Off 90 days or more: start over like a beginner, with test sets. " +
+      "Off 28 days or more: weight down 20%, 30% fewer sets, stop 1 rep earlier, and only the easiest jumps for 2 weeks. " +
+      "Off 90 days or more: start over like a beginner, with test sets, and the hardest jumps open again only after 12 jump workouts since you came back. " +
       "Lifts with a previous weight start at about {loadFactor} of it. " +
       "After that, Forge goes back to your usual weight if you hit your reps.",
     sources: [
       BOSQUET,
       forge(
-        "mốc 14, 28, 90 ngày và mức giảm tạ, giảm hiệp",
-        "the 14, 28 and 90-day marks, and the weight and set cuts",
+        "mốc 14, 28, 90 ngày và mức giảm tạ, giảm hiệp; bật nhảy dễ nhất khi nghỉ từ 28 ngày, mở lại bài khó sau 12 buổi khi nghỉ từ 90 ngày",
+        "the 14, 28 and 90-day marks, and the weight and set cuts; easiest jumps after 28 days off, the hardest again after 12 jump workouts after 90",
       ),
     ],
   },

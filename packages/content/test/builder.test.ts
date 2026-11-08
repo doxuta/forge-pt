@@ -397,6 +397,31 @@ it("reads the gates into one skill cap", () => {
   expect(plyoSkillCap({ ...lean, level: "advanced", pregnantOrBreastfeeding: true })).toBe(0);
 });
 
+it("restarts the jumps low after a long break, as the lifts restart (W5)", () => {
+  const advanced = {
+    level: "advanced" as const,
+    jumpSessions: 0,
+    pregnantOrBreastfeeding: false,
+    bmi: 23,
+    weightKg: 68,
+    age: 30,
+  };
+  // During the ramp of a break of 28 days or more: skill 1 only, whatever the level.
+  expect(plyoSkillCap({ ...advanced, breakDays: 27 })).toBe(3);
+  expect(plyoSkillCap({ ...advanced, breakDays: 28 })).toBe(1);
+  expect(plyoSkillCap({ ...advanced, breakDays: 120, jumpSessions: 40 })).toBe(1);
+  // After 90 days or more the 12 jump sessions are earned again from the return, by an advanced
+  // lifter too (skill 2 until then); jumpSessions then counts from the return date.
+  expect(plyoSkillCap({ ...advanced, sinceLongBreak: true, jumpSessions: 11 })).toBe(2);
+  expect(plyoSkillCap({ ...advanced, sinceLongBreak: true, jumpSessions: 12 })).toBe(3);
+  const intermediate = { ...advanced, level: "intermediate" as const };
+  expect(plyoSkillCap({ ...intermediate, sinceLongBreak: true, jumpSessions: 11 })).toBe(2);
+  expect(plyoSkillCap({ ...advanced, level: "novice", sinceLongBreak: true })).toBe(1);
+  const card = explain({ ruleId: "break.return", params: { days: 30, loadFactor: 0.8 } });
+  expect(card.bodyVi).toContain("chỉ bật nhảy các bài dễ nhất trong 2 tuần");
+  expect(card.bodyEn).toContain("12 jump workouts since you came back");
+});
+
 it("names only catalog core lifts as kept off a pregnant user's schedule, and keeps a hand swap", () => {
   for (const id of PREGNANCY_NO_AUTO_CORE) expect(exerciseById(id)?.pattern, id).toBe("core");
   // A lift the lifter swapped in by hand stays: only Forge's own picks are limited.

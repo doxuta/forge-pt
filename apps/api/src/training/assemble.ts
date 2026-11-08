@@ -43,6 +43,7 @@ import {
   nextSlotKey,
   offeredSlot,
   PLYO_MIN_GAP_HOURS,
+  PLYO_SKILL,
   type PlannedSession,
   PREGNANCY_NO_AUTO_CORE,
   painFlagsMuscles,
@@ -152,12 +153,16 @@ function swapOf(s: Session, planned: string): string | null {
   return last?.swappedFrom === planned ? last.exerciseId : null;
 }
 
-/** Most recent gap of 14+ days between done sessions (or the last one and now). */
-function lastBreak(done: Session[], now: Date): { days: number; returnAt: Date } | null {
+/** Most recent gap of `minDays` (14) or more between done sessions (or the last one and now). */
+function lastBreak(
+  done: Session[],
+  now: Date,
+  minDays = BREAK_MIN_DAYS,
+): { days: number; returnAt: Date } | null {
   const times = [...done.map((s) => s.startedAt), now];
   for (let i = times.length - 1; i > 0; i--) {
     const days = Math.floor((times[i].getTime() - times[i - 1].getTime()) / DAY_MS);
-    if (days >= BREAK_MIN_DAYS) return { days, returnAt: times[i] };
+    if (days >= minDays) return { days, returnAt: times[i] };
   }
   return null;
 }
@@ -862,11 +867,19 @@ export async function loadEngineInputs(
   // ponytail: the profile's weight, not the latest weigh-in (not loaded here), and the age from
   // the birth year alone, up to a year high before the birthday. Upgrade path: the newest
   // weigh-in and a birth date, if a gate ever sits near its line.
+  // Back from a long break the jumps restart low (W5): skill 1 in the ramp of 28+ days, and after
+  // 90+ days the unlock sessions count from the return. A long break stays the count's start after
+  // its ramp: re-earning 12 sessions takes about 6 weeks at 2 a week.
+  const relearn = lastBreak(done, now, PLYO_SKILL.relearnDays);
   const plyoMaxSkill = plyoSkillCap({
     level: profile.level,
-    jumpSessions: done.filter((s) =>
-      s.logs.some((l) => !l.isWarmup && isLowerPlyo(exerciseById(l.exerciseId))),
+    jumpSessions: done.filter(
+      (s) =>
+        (!relearn || s.startedAt >= relearn.returnAt) &&
+        s.logs.some((l) => !l.isWarmup && isLowerPlyo(exerciseById(l.exerciseId))),
     ).length,
+    breakDays,
+    sinceLongBreak: relearn !== null,
     pregnantOrBreastfeeding: answers?.pregnantOrBreastfeeding === true,
     bmi: profile.weightKg / (profile.heightCm / 100) ** 2,
     weightKg: profile.weightKg,

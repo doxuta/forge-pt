@@ -742,6 +742,50 @@ describe("plyometrics (spec §4.4)", () => {
     }
   });
 
+  it("caps the jumps at skill 1 back from 28 days off, and earns skill 3 again after 90 (W5)", async () => {
+    const jump = plan("lower_a", [
+      {
+        itemKey: "lower_a:plyo:0",
+        exerciseId: "box-jump",
+        role: "plyo",
+        sets: [0, 1, 2].map(() => ({ targetReps: [3, 5], targetRir: null, loadKg: null })),
+        restSec: 60,
+        substitutes: [],
+        reasons: [],
+      },
+    ]);
+    // 12 jump sessions, then 30 days off: the ramp holds the jumps at skill 1, the rotation too.
+    let r = await ready({ level: "advanced" });
+    let start = r.clock.now.getTime() - 66 * DAY;
+    await history(
+      r,
+      start,
+      Array.from({ length: 12 }, (_, i): [number, PlannedSession] => [i * 3, jump]),
+    );
+    let got = await r.inputs();
+    expect(got.input.breakDays).toBe(33);
+    expect(got.input.plyoMaxSkill).toBe(1);
+    const lower = buildSession({ ...got.input, slotKey: "lower_a" });
+    for (const e of lower.exercises.filter((x) => x.role === "plyo"))
+      expect(exerciseById(e.exerciseId)?.skill, e.exerciseId).toBe(1);
+
+    // Back from 147 days off with 12 old jump sessions: once the ramp is over, the old ones no
+    // longer unlock skill 3; 12 since the return do.
+    r = await ready({ level: "advanced" });
+    start = r.clock.now.getTime() - 212 * DAY;
+    const before = Array.from({ length: 12 }, (_, i): [number, PlannedSession] => [i * 3, jump]);
+    const after = Array.from({ length: 11 }, (_, i): [number, PlannedSession] => [
+      180 + i * 3,
+      jump,
+    ]);
+    await history(r, start, [...before, ...after]);
+    got = await r.inputs();
+    expect(got.input.breakDays).toBeNull();
+    expect(got.input.plyoMaxSkill).toBe(2);
+    await history(r, start, [[211, jump]]);
+    expect((await r.inputs()).input.plyoMaxSkill).toBe(3);
+  });
+
   it("unlocks skill 3 after 12 logged jump sessions, and counts the hours since the last one", async () => {
     const r = await ready();
     const start = r.clock.now.getTime() - 40 * DAY;
