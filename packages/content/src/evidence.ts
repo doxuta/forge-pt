@@ -739,14 +739,14 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "plyo.upper": {
     titleVi: "Đẩy, ném nhanh đầu buổi",
     bodyVi:
-      "Buổi hôm nay còn dư phút nên Forge thêm một bài đẩy hoặc ném nhanh cho thân trên, 3 hiệp, làm đầu buổi lúc cơ còn khỏe. " +
+      "Buổi hôm nay còn dư phút nên Forge thêm một bài đẩy hoặc ném nhanh cho thân trên, vài hiệp ngắn, làm đầu buổi lúc cơ còn khỏe. " +
       "Mỗi lần đẩy hoặc ném hết tốc độ; thấy chậm đi thì dừng hiệp, dù chưa đủ số lần. " +
       "Các hiệp này không tính vào khối lượng tăng cơ, không có mức tạ và không hỏi số lần còn dư. " +
       "Lượng này ít hơn các nghiên cứu đã thử, nên Forge không hứa một kết quả cụ thể: bài có mặt để buổi tập đa dạng hơn. " +
       "Bài đổi sau mỗi 4 tuần, và không tính vào 2 buổi bật nhảy chân mỗi tuần.",
     titleEn: "Fast pushes and throws first",
     bodyEn:
-      "Today's workout has minutes to spare, so Forge adds one fast upper-body push or throw, 3 sets, first while your muscles are fresh. " +
+      "Today's workout has minutes to spare, so Forge adds one fast upper-body push or throw, a few short sets, first while your muscles are fresh. " +
       "Push or throw each rep as fast as you can; when it slows down, stop the set, even short of the reps. " +
       "These sets don't count toward muscle-building volume, have no weight and don't ask for reps left. " +
       "This is less than studies have tested, so Forge promises no specific result: it's here to vary your training. " +

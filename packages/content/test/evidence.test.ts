@@ -462,9 +462,11 @@ it("words the upper-body drill with no benefit claim, apart from the jump week (
   expect(both).not.toMatch(
     /sức bật|cải thiện|gân|dây chằng|xương|mỡ|đáp đất|48 giờ|explosive|improve|boost|tendon|ligament|bone|fat|land|48 hours/i,
   );
-  for (const words of ["3 hiệp", "dừng hiệp", "4 tuần", "không hứa"])
+  // No set count: a deload or "Tập nhẹ hơn" trims the 3 sets.
+  expect(both).not.toMatch(/\d hiệp|\d sets/);
+  for (const words of ["vài hiệp", "dừng hiệp", "4 tuần", "không hứa"])
     expect(card.bodyVi).toContain(words);
-  for (const words of ["3 sets", "stop the set", "4 weeks", "promises no"])
+  for (const words of ["a few short sets", "stop the set", "4 weeks", "promises no"])
     expect(card.bodyEn).toContain(words);
   expect(card.sources.map((s) => s.strength)).toEqual(["heuristic"]);
 });
