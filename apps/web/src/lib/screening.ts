@@ -36,6 +36,11 @@ export const YES_NO = [
 
 export const SEE_DOCTOR =
   "Bạn nên hỏi bác sĩ trước khi bắt đầu tập. Khi bác sĩ đồng ý, bấm “Bác sĩ đã đồng ý” để đi tiếp.";
+// Pregnant or breastfeeding (one question): every guideline assumes an obstetric check before
+// exercise (ACOG 804, 2020), so this reminds, without the see_doctor gate, which would also stop
+// a breastfeeding user. The core lifts named are PREGNANCY_NO_AUTO_CORE; jumps: plyoSkillCap 0.
+export const PREGNANCY_DOCTOR =
+  "Nếu bạn đang mang thai, hãy hỏi bác sĩ hoặc nữ hộ sinh khám thai trước khi tập, và hỏi lại khi có gì thay đổi. Khi bạn mang thai hoặc cho con bú, Forge không xếp bài bật nhảy, và không tự xếp bài bụng nằm ngửa, treo xà hay lăn bánh xe tập bụng (vẫn chọn được khi đổi bài). Thấy chóng mặt hay buồn nôn khi nằm ngửa thì đổi tư thế.";
 export const MODERATE_ONLY =
   "Bạn có bệnh đã được bác sĩ chẩn đoán, nên Forge chỉ cho tập mức vừa tới khi bác sĩ đồng ý. Mỗi hiệp dừng khi còn làm thêm được ít nhất 3 lần, và không có bài bật nhảy.";
 export const MODERATE_LIFTED =

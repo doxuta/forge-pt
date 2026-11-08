@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
+import { PREGNANCY_DOCTOR } from "../src/lib/screening.ts";
 import { bodiesOf, mockFetch, renderAt } from "./utils.tsx";
 
 // Cài đặt › Sức khỏe: the onboarding questions again, so a limit can end with what caused it.
@@ -91,6 +92,8 @@ it("prefills the last answers and sends a new one with the age from Hồ sơ", a
   expect(answer(PREGNANT, "Có")).toBeChecked();
   // Nothing to report to a doctor: no clearance button.
   expect(screen.queryByRole("button", { name: "Bác sĩ đã đồng ý" })).toBeNull();
+  // Pregnant or breastfeeding: the reminder to ask the prenatal doctor stays on the page.
+  expect(screen.getByText(PREGNANCY_DOCTOR)).toBeInTheDocument();
 
   fireEvent.click(answer(PREGNANT, "Không"));
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));

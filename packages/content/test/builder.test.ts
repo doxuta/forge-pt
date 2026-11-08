@@ -17,6 +17,7 @@ import {
   type PlannedExercise,
   type PlannedSession,
   plyoSkillCap,
+  PREGNANCY_NO_AUTO_CORE,
   projectWeek,
   roundToIncrement,
   TEMPLATES,
@@ -394,6 +395,23 @@ it("reads the gates into one skill cap", () => {
   expect(plyoSkillCap({ ...lean, level: "advanced", bmi: 30 })).toBe(1);
   expect(plyoSkillCap({ ...lean, level: "advanced", bmi: 29.9, weightKg: 100 })).toBe(1);
   expect(plyoSkillCap({ ...lean, level: "advanced", pregnantOrBreastfeeding: true })).toBe(0);
+});
+
+it("names only catalog core lifts as kept off a pregnant user's schedule, and keeps a hand swap", () => {
+  for (const id of PREGNANCY_NO_AUTO_CORE) expect(exerciseById(id)?.pattern, id).toBe("core");
+  // A lift the lifter swapped in by hand stays: only Forge's own picks are limited.
+  const slot = TEMPLATES.ul4.slots.find((s) => s.key === "lower_a")!;
+  const i = slot.items.findIndex((it) => it.pattern === "core");
+  const kept = buildSession(
+    base({
+      slotKey: "lower_a",
+      pregnantOrBreastfeeding: true,
+      lastExerciseForItem: new Map([[`lower_a:${i}`, "crunch"]]),
+    }),
+  );
+  expect(kept.exercises.map((e) => e.exerciseId)).toContain("crunch");
+  const auto = buildSession(base({ slotKey: "lower_a", pregnantOrBreastfeeding: true }));
+  expect(auto.exercises.some((e) => PREGNANCY_NO_AUTO_CORE.has(e.exerciseId))).toBe(false);
 });
 
 it("steps the plyo block down 2x3, 2x2, then 1x2 of its real jump, never a lifting set", () => {

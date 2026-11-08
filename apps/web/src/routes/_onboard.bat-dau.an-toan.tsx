@@ -13,6 +13,7 @@ import {
   MODERATE_ONLY,
   PARQ_EN,
   PARQ_VI,
+  PREGNANCY_DOCTOR,
   QUESTIONS,
   SEE_DOCTOR,
   YES_NO,
@@ -58,7 +59,9 @@ function Screening() {
         attestedClearance,
       });
       saveDraft({ answers: a, startNovice: result.limits.startNovice });
-      if (result.status === "clear" && !result.limits.moderateOnly) return void (await next());
+      // Pregnant or breastfeeding stops here once, for the reminder (PREGNANCY_DOCTOR).
+      if (result.status === "clear" && !result.limits.moderateOnly && !a.pregnantOrBreastfeeding)
+        return void (await next());
       setSent({ answers: a, result, attested: attestedClearance });
     } catch (err) {
       setError(failureText(err, t("Không gửi được câu trả lời.")));
@@ -72,6 +75,9 @@ function Screening() {
     if (answers) void send(answers, false);
   }
 
+  const pregnancy = sent?.answers.pregnantOrBreastfeeding && (
+    <p className="mb-4">{t(PREGNANCY_DOCTOR)}</p>
+  );
   const attest = sent && (
     <Button rounded large className="mb-4" disabled={busy} onClick={() => send(sent.answers, true)}>
       {t("Bác sĩ đã đồng ý")}
@@ -124,6 +130,7 @@ function Screening() {
       ) : sent.result.status === "see_doctor" ? (
         <Block>
           <p className="mb-4">{t(SEE_DOCTOR)}</p>
+          {pregnancy}
           {attest}
           <a
             href={lang() === "en" ? PARQ_EN : PARQ_VI}
@@ -134,11 +141,20 @@ function Screening() {
             {t("Xem phiếu PAR-Q+ tiếng Việt")}
           </a>
         </Block>
+      ) : !sent.result.limits.moderateOnly ? (
+        // Clear, pregnant or breastfeeding: the reminder, then on.
+        <Block>
+          {pregnancy}
+          <Button rounded large disabled={busy} onClick={() => void next()}>
+            {t("Tiếp tục")}
+          </Button>
+        </Block>
       ) : (
         // status "clear" with moderateOnly: known disease, regular exerciser, no clearance yet; or
         // a non-exerciser just cleared, for whom another tap on the doctor's button changes nothing.
         <Block>
           <p className="mb-4">{t(sent.attested ? CLEARED_MODERATE : MODERATE_ONLY)}</p>
+          {pregnancy}
           {!sent.attested && attest}
           <Button rounded large clear disabled={busy} onClick={() => void next()}>
             {t("Tiếp tục")}

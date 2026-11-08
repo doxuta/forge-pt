@@ -7,6 +7,7 @@ import { openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { setLangForTest } from "../src/lib/i18n.ts";
 import { type Draft, readDraft, saveDraft } from "../src/lib/onboarding.ts";
+import { PREGNANCY_DOCTOR } from "../src/lib/screening.ts";
 import { bodiesOf, calledPaths, mockFetch, renderAt } from "./utils.tsx";
 
 const OWNER = { id: "u1", displayName: "Tài", role: "owner", aiEnabled: false };
@@ -112,6 +113,21 @@ it("lets the user continue after tapping Bác sĩ đã đồng ý", async () => 
   const [first, second] = bodiesOf(fetchMock, "POST", "/api/screening");
   expect(first.attestedClearance).toBe(false);
   expect(second).toEqual({ answers: first.answers, attestedClearance: true });
+});
+
+it("reminds a pregnant user to ask her prenatal doctor, without blocking the way on", async () => {
+  cacheOwner();
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/screening": [200, { status: "clear", limits: { ...LIMITS, noCalorieDeficit: true } }],
+  });
+  renderAt("/bat-dau/an-toan");
+  await fillScreening("30", ["regular", "pregnant"]);
+  expect(await screen.findByText(PREGNANCY_DOCTOR)).toBeInTheDocument();
+  // A reminder, not a clearance gate: no "Bác sĩ đã đồng ý", the way on stays open.
+  expect(screen.queryByRole("button", { name: "Bác sĩ đã đồng ý" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+  expect(await screen.findByRole("heading", { name: "Hồ sơ" })).toBeInTheDocument();
 });
 
 it("asks about kidney disease separately from known disease", async () => {

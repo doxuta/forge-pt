@@ -59,6 +59,36 @@ export const SESSION_TIME = {
   transitionMin: 1,
 } as const;
 export const AFTER_SPORT_NO_HEAVY_LOWER_HOURS = 24;
+/**
+ * Core lifts kept out of the automatic schedule while pregnant or breastfeeding, still in the swap
+ * list: lying on the back (Mottola 2019, BJSM 53(2):82-89: not known whether supine exercise is
+ * safe), hanging, and rollouts. Forge's judgment, leaning safe; the screening asks one question
+ * for both states, so breastfeeding gets it too.
+ * ponytail: by id. Upgrade path: a catalog position field, and a pregnancy-only question.
+ */
+export const PREGNANCY_NO_AUTO_CORE: ReadonlySet<string> = new Set([
+  // Lying on the back.
+  "crunch",
+  "weighted-crunch",
+  "reverse-crunch",
+  "cable-reverse-crunch",
+  "bicycle-crunch",
+  "dead-bug",
+  "mcgill-curl-up",
+  "decline-sit-up",
+  "lying-leg-raise",
+  "hollow-hold",
+  "v-up",
+  // Hanging, or held up on the arms.
+  "hanging-knee-raise",
+  "hanging-leg-raise",
+  "captains-chair-knee-raise",
+  // Rollouts.
+  "barbell-rollout",
+  "ab-wheel-rollout",
+  "body-saw",
+  "push-up-walkout",
+]);
 export const PLYO_MAX_PER_WEEK = 2;
 export const PLYO_MIN_GAP_HOURS = 48;
 /**

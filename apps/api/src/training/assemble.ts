@@ -44,6 +44,7 @@ import {
   offeredSlot,
   PLYO_MIN_GAP_HOURS,
   type PlannedSession,
+  PREGNANCY_NO_AUTO_CORE,
   painFlagsMuscles,
   plyoSkillCap,
   projectWeek,
@@ -185,12 +186,16 @@ export function rotateItems(x: {
   thisWeek: string;
   keep: Map<string, string>;
   noFlexion?: ReadonlySet<string>;
+  /** Screening: no lying, hanging or rollout core lift is rotated in (PREGNANCY_NO_AUTO_CORE). */
+  pregnantOrBreastfeeding?: boolean;
   /** Per slot key, the lifts a hand swap took off its plyo items: the block's other item avoids them. */
   away?: ReadonlyMap<string, ReadonlySet<string>>;
   catalog?: readonly Exercise[];
 }): void {
   const catalog = x.catalog ?? EXERCISES;
-  const fits = (e: Exercise) => e.equipment.every((q) => x.equipment.has(q));
+  const fits = (e: Exercise) =>
+    e.equipment.every((q) => x.equipment.has(q)) &&
+    !(x.pregnantOrBreastfeeding === true && PREGNANCY_NO_AUTO_CORE.has(e.id));
   const order = (a: Exercise, b: Exercise) =>
     Number(a.equipment.some((q) => q !== "bodyweight")) -
       Number(b.equipment.some((q) => q !== "bodyweight")) ||
@@ -886,6 +891,7 @@ export async function loadEngineInputs(
     minutes: profile.minutesPerSession,
     equipment,
     plyoMaxSkill,
+    pregnantOrBreastfeeding: answers?.pregnantOrBreastfeeding === true,
     runs,
     thisWeek,
     keep,
@@ -929,6 +935,7 @@ export async function loadEngineInputs(
     breakDays,
     afterIllness,
     moderateOnly: (limits?.moderateOnly ?? false) && !lifted,
+    pregnantOrBreastfeeding: answers?.pregnantOrBreastfeeding === true,
     stallActions,
   };
 

@@ -26,6 +26,8 @@ export default {
   Không: "No",
   "Xem kết quả": "See result",
   "Không gửi được câu trả lời.": "Couldn't send your answers.",
+  "Nếu bạn đang mang thai, hãy hỏi bác sĩ hoặc nữ hộ sinh khám thai trước khi tập, và hỏi lại khi có gì thay đổi. Khi bạn mang thai hoặc cho con bú, Forge không xếp bài bật nhảy, và không tự xếp bài bụng nằm ngửa, treo xà hay lăn bánh xe tập bụng (vẫn chọn được khi đổi bài). Thấy chóng mặt hay buồn nôn khi nằm ngửa thì đổi tư thế.":
+    "If you're pregnant, ask your prenatal doctor or midwife before training, and again whenever something changes. While you're pregnant or breastfeeding, Forge plans no jumps, and doesn't schedule core exercises lying on your back, hanging, or ab-wheel rollouts by itself (you can still pick them when swapping). If you feel dizzy or sick lying on your back, change position.",
   "Bạn nên hỏi bác sĩ trước khi bắt đầu tập. Khi bác sĩ đồng ý, bấm “Bác sĩ đã đồng ý” để đi tiếp.":
     "Talk to your doctor before you start training. Once they clear you, tap “My doctor cleared me” to continue.",
   "Bác sĩ đã đồng ý": "My doctor cleared me",

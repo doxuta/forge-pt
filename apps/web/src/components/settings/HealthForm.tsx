@@ -12,6 +12,7 @@ import {
   MODERATE_ONLY,
   PARQ_EN,
   PARQ_VI,
+  PREGNANCY_DOCTOR,
   QUESTIONS,
   SEE_DOCTOR,
   screeningQueryOptions,
@@ -131,6 +132,7 @@ function HealthFields({ saved, birthYear }: { saved: LatestScreening | null; bir
           )}
         </Block>
         {clearedModerate && <Block>{t(lifted ? MODERATE_LIFTED : CLEARED_MODERATE)}</Block>}
+        {saved?.answers.pregnantOrBreastfeeding && <Block>{t(PREGNANCY_DOCTOR)}</Block>}
         {needsClearance && saved && answers && (
           <Block>
             <p className="mb-4">{t(seeDoctor ? SEE_DOCTOR : MODERATE_ONLY)}</p>

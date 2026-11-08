@@ -7,6 +7,7 @@ import {
   localDate,
   type PlannedExercise,
   type PlannedSession,
+  PREGNANCY_NO_AUTO_CORE,
   projectWeek,
   type Reason,
   TEMPLATES,
@@ -711,6 +712,34 @@ describe("plyometrics (spec §4.4)", () => {
       200,
     );
     expect((await r.inputs()).input.plyoMaxSkill).toBe(0);
+  });
+
+  it("keeps lying, hanging and rollout core lifts off a pregnant user's plan, still in the swap list", async () => {
+    // Forge's judgment (Mottola 2019: supine exercise in pregnancy not shown safe), one question
+    // for pregnant or breastfeeding. Built as assemble builds it: rotation, then the builder.
+    const NO_AUTO = PREGNANCY_NO_AUTO_CORE;
+    const coreOf = (input: Awaited<ReturnType<Ready["inputs"]>>["input"]) =>
+      TEMPLATES.ul4.slots.flatMap((s) =>
+        buildSession({ ...input, slotKey: s.key }).exercises.filter(
+          (e) => exerciseById(e.exerciseId)?.pattern === "core",
+        ),
+      );
+    for (const equipmentIds of [FULL_GYM, ["bodyweight"]]) {
+      const r = await ready({ sex: "female", minutesPerSession: 75 }, equipmentIds);
+      const before = coreOf((await r.inputs()).input);
+      expect(before.some((e) => NO_AUTO.has(e.exerciseId))).toBe(true);
+      const answers = { ...SCREENING, pregnantOrBreastfeeding: true };
+      expect((await r.u.post("/api/screening", { answers, attestedClearance: false })).status).toBe(
+        200,
+      );
+      const { input } = await r.inputs();
+      expect(input.pregnantOrBreastfeeding).toBe(true);
+      const core = coreOf(input);
+      // The core items stay, on other lifts, and an excluded one can still be swapped in.
+      expect(core.length).toBe(before.length);
+      expect(core.filter((e) => NO_AUTO.has(e.exerciseId))).toEqual([]);
+      expect(core.some((e) => e.substitutes.some((id) => NO_AUTO.has(id)))).toBe(true);
+    }
   });
 
   it("unlocks skill 3 after 12 logged jump sessions, and counts the hours since the last one", async () => {

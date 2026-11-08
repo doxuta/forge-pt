@@ -7,6 +7,7 @@ import {
   PLYO_MAX_PER_WEEK,
   PLYO_MIN_GAP_HOURS,
   PLYO_SKILL,
+  PREGNANCY_NO_AUTO_CORE,
   REST_SEC,
   SESSION_TIME,
 } from "./constants.ts";
@@ -67,6 +68,8 @@ export interface BuildSessionInput {
   /** "Tập nhẹ hơn", chosen by the lifter after a short night or on a sick day (readiness.easy). */
   easy?: boolean;
   moderateOnly: boolean;
+  /** Screening: lying, hanging and rollout core lifts are never picked, only swapped in. */
+  pregnantOrBreastfeeding?: boolean;
   /** Keyed by itemKey; ignored in a deload week. */
   stallActions: ReadonlyMap<string, StallAction>;
   /** The week's focus (addendum §7.3): placements of every slot, and the muscles; absent = none. */
@@ -297,6 +300,9 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
 
   // A plyometric over the lifter's skill cap is out like a missing machine, a kept swap included.
   const plyoSkill = input.plyoMaxSkill ?? PLYO_SKILL.byLevel[level];
+  // Lifts Forge may pick by itself; a kept one (a hand swap) and the swap list are not limited.
+  const auto = (e: Exercise) =>
+    !(input.pregnantOrBreastfeeding === true && PREGNANCY_NO_AUTO_CORE.has(e.id));
   const fits = (e: Exercise) =>
     e.equipment.every((q) => input.equipment.has(q)) &&
     (e.pattern !== "plyometric" || e.skill <= plyoSkill);
@@ -317,7 +323,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   ): Exercise | Reason => {
     const last = byId.get(input.lastExerciseForItem.get(itemKey) ?? "");
     if (last && fits(last) && !painReason(last) && !used.has(last.id)) return last;
-    const candidates = input.catalog.filter((e) => matches(e) && fits(e)).sort(order);
+    const candidates = input.catalog.filter((e) => matches(e) && fits(e) && auto(e)).sort(order);
     const best = candidates.find((e) => !painReason(e) && !used.has(e.id));
     if (best) {
       // The lift it would have been left for pain: the change says why.
@@ -350,7 +356,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       );
       const subs = rankSubstitutes(ex, input.catalog, ctx, input.catalog.length)
         .map((s) => byId.get(s.exerciseId))
-        .filter((s): s is Exercise => s !== undefined && !used.has(s.id));
+        .filter((s): s is Exercise => s !== undefined && !used.has(s.id) && auto(s));
       const sub = subs.find((s) => !reserved.has(s.id)) ?? subs[0];
       if (sub) {
         ex = sub;
@@ -386,7 +392,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
       first &&
       rankSubstitutes(first, input.catalog, ctx, input.catalog.length)
         .map((s) => byId.get(s.exerciseId))
-        .find((s): s is Exercise => s !== undefined && !used.has(s.id));
+        .find((s): s is Exercise => s !== undefined && !used.has(s.id) && auto(s));
     // Fractional sets of `m` the item's sets give through `e` (primary 1, secondary 0.5).
     const n = item.sets[setLevel];
     const credit = (e: Exercise | undefined, m: Muscle) =>
