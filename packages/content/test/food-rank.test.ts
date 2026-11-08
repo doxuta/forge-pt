@@ -117,6 +117,22 @@ describe("pins (spec §5.1, §5.2)", () => {
     expect(top("hu tiu bo kho")).toBe("hu-tieu-bo-kho");
   });
 
+  // Marks only push down (rule 1): a label whose letters are the whole text still tops the longer
+  // names that start with it when one word is typed bare. Only a raw ingredient stays down (rule 3).
+  it.each([
+    ["Phở bo", "pho-bo"],
+    ["bún cha", "bun-cha"],
+    ["bánh xeo", "banh-xeo"],
+    ["chả gio", "cha-gio"],
+    ["Cơm tấm suon", "com-tam-suon"],
+    ["Trà dao", "tra-dao"],
+    ["Trứng chien", "trung-chien"],
+    ["Gỏi cuon", "goi-cuon"],
+  ])("tops the whole label typed with some of its marks: %s", (q, id) => {
+    expect(top(q)).toBe(id);
+    expect(picks(q)).toEqual([`${id}×1`]);
+  });
+
   it("puts a dish typed with marks above one that only matches without them", () => {
     expect(top("bơ")).not.toBe("bo-xao-rau");
     expect(top("dừa")).toBe("nuoc-dua");

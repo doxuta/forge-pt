@@ -196,11 +196,6 @@ const RAW_WORDS = ["sống", "khô", "tươi"];
 const PRIORITY = { A: 0, B: 1, C: 2 } as const;
 
 type Hit = { food: Food; order: number; miss: number; bonus: number; rank: number };
-const exact = (h: Hit) => Number(h.rank !== 0);
-// A whole label goes to the top (rule 2) before rule 1's light bonus for words typed as written:
-// "trung" is Trứng chiên's alias "trứng", not the bare trung of Bánh trung thu.
-const before = (a: Hit, b: Hit) =>
-  (a.miss - b.miss || exact(a) - exact(b) || b.bonus - a.bonus || a.rank - b.rank) < 0;
 
 /**
  * Store dishes whose labels hold every term, best first (spec §5.1). A term in `whole` must be a
@@ -208,7 +203,8 @@ const before = (a: Hit, b: Hit) =>
  * must not find quay, tôm or đậu. With `unit`, the label must start with it ("quả bơ", not "khổ qua
  * xào trứng"). Order, each rule only breaking ties of the ones before it:
  * 1. Marks: a label missing a word as it was typed with marks goes down ("bơ" is not "bò").
- * 2. A whole label (name or alias) typed exactly, as written when typed with any marks. Then rule
+ * 2. A whole label (name or alias) typed exactly, as written when typed with any marks; then one
+ *    whose letters are the text but not each word's marks ("Phở bo"), unless raw. Then rule
  *    1's light bonus: a label holding more typed words exactly as written goes up ("canh" before
  *    "cánh", "kho" before "khô").
  * 3. Raw ingredients (nguyen-lieu) below the rest, unless sống, khô or tươi is typed.
@@ -240,23 +236,33 @@ function matches(
       return forms.length > 0 && !label.marked.some((w) => forms.some((f) => w.startsWith(f)));
     });
     const bonus = terms.filter((t) => label.marked.some((w) => marks.get(t)?.has(w))).length;
-    // Rule 2: the whole label, as written when typed with marks ("tôm kho" is not Tôm khô).
+    // Rule 2: the whole label, as written when typed with marks (rank 0), else by its letters only
+    // (rank 0.5: "Phở bo" is still Phở bò, above Phở bò viên).
     const exact =
       label.text === query &&
       (!hasMarks || terms.every((t, i) => marks.get(t)?.has(label.marked[i] ?? "")));
     const rank = exact
       ? 0
-      : !label.isName
-        ? 5
-        : label.text.startsWith(`${query} `)
-          ? 1
-          : terms.every((t) => wholeWord(t, label))
-            ? 2
-            : label.text.startsWith(query)
-              ? 3
-              : 4;
+      : label.text === query
+        ? 0.5
+        : !label.isName
+          ? 5
+          : label.text.startsWith(`${query} `)
+            ? 1
+            : terms.every((t) => wholeWord(t, label))
+              ? 2
+              : label.text.startsWith(query)
+                ? 3
+                : 4;
     return { miss: Number(miss), bonus, rank };
   };
+  const raw = (h: Hit) => Number(h.rank !== 0 && !askedRaw && h.food.category === "nguyen-lieu");
+  // Rule 2 before rule 1's light bonus for words typed as written: "trung" is Trứng chiên's alias
+  // "trứng", not the bare trung of Bánh trung thu. A label matching by its letters only comes after
+  // one matching as written, and never lifts a raw ingredient (rule 3: "tôm kho" is no Tôm khô).
+  const exact = (h: Hit) => (h.rank === 0 ? 0 : h.rank === 0.5 && !raw(h) ? 1 : 2);
+  const before = (a: Hit, b: Hit) =>
+    (a.miss - b.miss || exact(a) - exact(b) || b.bonus - a.bonus || a.rank - b.rank) < 0;
   const hits: Hit[] = [];
   for (const { food, order, labels } of INDEX) {
     let best: Hit | undefined;
@@ -269,7 +275,6 @@ function matches(
     }
     if (best) hits.push(best);
   }
-  const raw = (h: Hit) => Number(h.rank !== 0 && !askedRaw && h.food.category === "nguyen-lieu");
   const isC = (h: Hit) => Number(h.food.priority === "C");
   hits.sort(
     (a, b) =>
