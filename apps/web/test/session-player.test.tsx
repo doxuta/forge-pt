@@ -891,6 +891,32 @@ it("explains a swapped item by the swap, not the planned lift's progression", as
   expect(within(why).getByText(/còn dư 3 lần/)).toBeInTheDocument();
 });
 
+it("explains a swapped upper-body drill by its own card, not the jump block's (spec §4.10)", async () => {
+  const pass = "med-ball-chest-pass";
+  const pushUp = "kneeling-plyo-push-up";
+  await open(
+    planOf([
+      item(pass, [{ targetReps: [5, 8], targetRir: null, loadKg: null }], {
+        itemKey: "push:plyo:0",
+        role: "plyo",
+        substitutes: [pushUp],
+        reasons: [{ ruleId: "plyo.upper" }],
+      }),
+    ]),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Đổi bài" }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Đổi bài" })).getByRole("button", {
+      name: nameOf(pushUp),
+    }),
+  );
+  await screen.findByRole("heading", { name: nameOf(pushUp) });
+  fireEvent.click(screen.getByRole("button", { name: `Cách Forge xếp bài ${nameOf(pushUp)}` }));
+  const why = screen.getByRole("dialog", { name: "Tìm hiểu thêm" });
+  expect(within(why).getByText("Đẩy, ném nhanh đầu buổi")).toBeInTheDocument();
+  expect(within(why).queryByText("Bật nhảy đầu buổi")).not.toBeInTheDocument();
+});
+
 it("keeps pain picked just before a fast Xong hiệp", async () => {
   const { db } = await open(planOf([item(BENCH, sets(2, 2, 80))]));
   type(repsInput(), "8");

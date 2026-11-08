@@ -5,6 +5,7 @@ import {
   bestOf,
   bestsFrom,
   type Exercise,
+  isLowerPlyo,
   isNewRecord,
   localDate,
   parseKg,
@@ -198,7 +199,9 @@ async function sessionRecords(logs: Log[]): Promise<SessionRecord[]> {
 /** "Tìm hiểu thêm" for a swapped item: the swap and its recalibration, not the planned lift's reasons. */
 function swapReasons(view: ItemView): Reason[] {
   const swap: Reason = { ruleId: "swap.ranked" };
-  if (view.kind === "plyo") return [swap, { ruleId: "plyo.block" }];
+  // The jump block's card, or the upper-body drill's (spec §4.10): a swap keeps the region.
+  if (view.kind === "plyo")
+    return [swap, { ruleId: view.ex && !isLowerPlyo(view.ex) ? "plyo.upper" : "plyo.block" }];
   if (view.seconds) return [swap]; // no RIR and no calibration (spec §4.7)
   const rir: Reason = { ruleId: "rir.target", params: { rir: SWAP_TARGET_RIR } };
   return view.kind === "external" ? [swap, { ruleId: "calibration.first_set" }, rir] : [swap, rir];
