@@ -432,8 +432,15 @@ it("names every gate that skips the jumps, the 48 h gap and pregnancy included (
   for (const words of ["48 giờ", "mang thai", "cho con bú"]) expect(card.bodyVi).toContain(words);
   for (const words of ["48 hours", "pregnant", "breastfeeding"])
     expect(card.bodyEn).toContain(words);
+  // Forge cannot ask about these, so the card says it (plyometrics.txt §6-§7): a caution only.
+  const vi =
+    "Loãng xương đã gãy xẹp đốt sống hoặc thoái hóa khớp nặng thì hỏi bác sĩ trước khi bật nhảy.";
+  const en =
+    "With osteoporosis and a vertebral fracture, or severe arthritis, ask your doctor before jumping.";
+  expect(card.bodyVi).toContain(vi);
+  expect(card.bodyEn).toContain(en);
   // No promise for tendons, ligaments or bones (plyometrics.verify.json).
-  expect(`${card.bodyVi} ${card.bodyEn}`).not.toMatch(
+  expect(`${card.bodyVi.replace(vi, "")} ${card.bodyEn.replace(en, "")}`).not.toMatch(
     /gân|dây chằng|xương|tendon|ligament|ACL|bone/i,
   );
 });
