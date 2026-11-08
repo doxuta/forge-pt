@@ -3,6 +3,7 @@ import {
   estimateMinutes,
   type FocusPlacement,
   focusMatches,
+  focusMatchesIn,
   focusRank,
   focusSlotAllows,
   restSecFor,
@@ -557,7 +558,7 @@ export function allocateFocus(x: {
     const last = byId.get(input.lastExerciseForItem.get(`${s.slot.key}:focus:${m}`) ?? "");
     if (last && fits(last) && !s.ids.has(last.id)) return last;
     return input.catalog
-      .filter((e) => focusMatches(m)(e) && fits(e))
+      .filter((e) => focusMatchesIn(m, s.slot)(e) && fits(e))
       .sort(focusRank)
       .find((e) => !s.ids.has(e.id));
   };

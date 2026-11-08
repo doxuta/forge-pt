@@ -4,9 +4,12 @@ import {
   addDays,
   allocateFocus,
   type BuildSessionInput,
+  buildSession,
+  daysBetween,
   fractionalSetsFromPlans,
   isFlexion,
   isRealJump,
+  LIGHT_CORE,
   type Muscle,
   neutralInput,
   type PlannedSession,
@@ -202,6 +205,79 @@ describe("the plyo and core rotation (spec §4.3)", () => {
       expect(legs && isFlexion(legs), `${hours} h`).toBe(flexionOk);
     }
   }, 120_000);
+
+  it("keeps flexion lifts 48 h apart with abs as a focus muscle (spec §4.4)", async () => {
+    const { db, u, clock, programId } = await ownerApp();
+    expect((await u.put("/api/body/focus", { muscles: ["abs"] })).status).toBe(200);
+    // Two weeks, a session a day at 18:00, every planned set logged.
+    let lastFlexion: { day: string; slotKey: string } | null = null;
+    for (let d = 0; d < 14; d++) {
+      const day = addDays(MONDAY, d);
+      clock.now = at(day);
+      const { input } = await loadEngineInputs(db, u.userId, clock.now);
+      expect(input.focus?.muscles).toEqual(["abs"]);
+      const plan = buildSession(input);
+      const flexion = plan.exercises.filter((e) => {
+        const ex = exerciseById(e.exerciseId);
+        return ex !== undefined && isFlexion(ex);
+      });
+      if (flexion.length > 0) {
+        if (lastFlexion)
+          expect(
+            daysBetween(lastFlexion.day, day),
+            `${plan.slotKey} ${flexion.map((e) => e.itemKey)} after ${lastFlexion.slotKey}`,
+          ).toBeGreaterThanOrEqual(2); // the guard's 48 h, at the same hour each day
+        lastFlexion = { day, slotKey: plan.slotKey };
+      }
+      const id = crypto.randomUUID();
+      await db.insert(sessions).values({
+        id,
+        userId: u.userId,
+        programId,
+        templateKey: "ulppl5",
+        slotKey: plan.slotKey,
+        status: "done",
+        plan,
+        startedAt: clock.now,
+        finishedAt: new Date(clock.now.getTime() + 3_600_000),
+      });
+      const sets = plan.exercises.flatMap((e) => e.sets.map(() => e.exerciseId));
+      if (sets.length > 0)
+        await db.insert(setLogs).values(
+          sets.map((exerciseId, i) => ({
+            id: crypto.randomUUID(),
+            userId: u.userId,
+            sessionId: id,
+            exerciseId,
+            setIndex: i,
+            loadKg: null,
+            reps: 8,
+            rir: 2,
+            pain: null,
+            painKind: null,
+            isWarmup: false,
+            completedAt: new Date(clock.now.getTime() + (i + 1) * 60_000),
+            swappedFrom: null,
+          })),
+        );
+    }
+    expect(lastFlexion).not.toBeNull();
+  }, 120_000);
+
+  it("keeps an abs focus off flexion and the light lifts off the upper-body days at 75 min", async () => {
+    const { db, u, clock } = await ownerApp(75);
+    expect((await u.put("/api/body/focus", { muscles: ["abs"] })).status).toBe(200);
+    const { input } = await loadEngineInputs(db, u.userId, clock.now);
+    const week = projectWeek(input, KEYS);
+    expect(week.some((p) => p.exercises.some((e) => e.itemKey.endsWith(":focus:abs")))).toBe(true);
+    for (const [i, p] of week.entries())
+      for (const e of p.exercises) {
+        const ex = exerciseById(e.exerciseId);
+        // The focus took the fill's first choice: the fill takes the next, not dead-bug.
+        expect(LIGHT_CORE.has(e.exerciseId), `${e.itemKey} ${e.exerciseId}`).toBe(false);
+        if (ex && isFlexion(ex)) expect(TEMPLATES.ulppl5.slots[i]?.lowerBody, e.itemKey).toBe(true);
+      }
+  });
 
   it("gives the owner 10 to 12 abs sets in 4 sessions, 4 lifts, and holds them 4 weeks", async () => {
     const input = await owner();

@@ -31,6 +31,7 @@ import {
   isRealJump,
   type LastPerformance,
   type Level,
+  LIGHT_CORE,
   localDate,
   localMidnight,
   type Muscle,
@@ -155,10 +156,6 @@ function lastBreak(done: Session[], now: Date): { days: number; returnAt: Date }
   }
   return null;
 }
-
-// ponytail: the light core lifts by id (spec §4.4: for novices and whoever wants it light, so not in
-// an intermediate's rotation; still a swap choice). Upgrade path: a catalog field if the list grows.
-const LIGHT_CORE = new Set(["dead-bug", "bird-dog"]);
 
 /**
  * The plyo and core rotation (spec §4.3): every plyo item, core item and core fill of the template

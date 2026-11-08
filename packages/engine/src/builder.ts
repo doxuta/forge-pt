@@ -189,6 +189,17 @@ export const focusMatches =
     e.primary.includes(m) &&
     e.riskClass !== "A";
 
+/**
+ * focusMatches in a slot: off the lower-body days abs takes no flexion lift, so the week's flexion
+ * stays on those days, two sessions apart (spec §4.4: two flexion lifts more than 48 h apart).
+ * ponytail: on a lower-body day within 48 h of the last flexion set the placement may still be one
+ * (ul4's lower days sit 48 h apart at the closest). Upgrade path: the builder takes the gap.
+ */
+export const focusMatchesIn =
+  (m: Muscle, slot: { lowerBody: boolean }) =>
+  (e: Exercise): boolean =>
+    focusMatches(m)(e) && (slot.lowerBody || !isFlexion(e));
+
 const LEG_MUSCLES: readonly Muscle[] = ["quads", "hamstrings", "glutes"];
 const ANY_DAY_MUSCLES: readonly Muscle[] = ["biceps", "triceps", "calves", "abs"];
 
@@ -207,8 +218,8 @@ const FOCUS_MIN_SETS = 2;
  * Core fill (spec §4.4): one core lift in the minutes left on push and pull days, and on the other
  * upper-body days (ulppl5 upper, ul4 upper_a and upper_b) from 75 minutes. 3 sets, as every abs item
  * of the templates: at 60 minutes ulppl5 then schedules 3 + 3 on lower and legs plus 3 + 3 here,
- * 12 abs sets, 10 once both fills step down to 2. Never a flexion lift, so the week's flexion stays on
- * the lower-body days, at least two sessions apart.
+ * 12 abs sets, 10 once both fills step down to 2. Never a flexion lift, nor an abs focus lift there
+ * (focusMatchesIn), so the week's flexion stays on the lower-body days, two sessions apart.
  */
 const CORE_FILL = { sets: 3, upperMinutes: 75 };
 /** Whether a slot gets the core fill at these minutes (spec §4.4). */
@@ -217,6 +228,10 @@ export const coreFillSlot = (slot: SessionSlot, minutes: number): boolean =>
   (slot.key === "push" || slot.key === "pull" || minutes >= CORE_FILL.upperMinutes);
 export const isFlexion = (e: Exercise): boolean =>
   e.coreType === "spinal_flexion" || e.coreType === "hip_flexion";
+// ponytail: the light core lifts by id (spec §4.4: for novices and whoever wants it light, so not in
+// an intermediate's rotation, and an above-novice fill takes one last; still a swap choice).
+// Upgrade path: a catalog field if the list grows.
+export const LIGHT_CORE: ReadonlySet<string> = new Set(["dead-bug", "bird-dog"]);
 
 function pushUnique(reasons: Reason[], r: Reason): void {
   const key = JSON.stringify(r);
@@ -602,7 +617,7 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
   if (input.focus && !input.shortSession)
     for (const p of input.focus.placements.filter((x) => x.slotKey === slotKey)) {
       const itemKey = `${slotKey}:focus:${p.muscle}`;
-      const picked = pick(itemKey, focusMatches(p.muscle), focusRank);
+      const picked = pick(itemKey, focusMatchesIn(p.muscle, slot), focusRank);
       if (!("id" in picked)) {
         pushUnique(reasons, picked);
         continue;
@@ -673,9 +688,11 @@ export function buildSession(input: BuildSessionInput): PlannedSession {
     exercises.some((e) => e.role !== "plyo")
   ) {
     const itemKey = `${slotKey}:fill:0`;
+    const light = (e: Exercise) => Number(level !== "novice" && LIGHT_CORE.has(e.id));
     const picked = pick(
       itemKey,
       (e) => e.pattern === "core" && e.coreType !== undefined && !isFlexion(e),
+      (a, b) => light(a) - light(b) || byRank(a, b),
     );
     if ("id" in picked) {
       let added = plan({
