@@ -8,15 +8,27 @@ import {
   searchFoods,
   servingsIn,
 } from "../src/foods.ts";
+import FROZEN from "./foods-frozen.json" with { type: "json" };
 
+// dish-inventory.txt §3, "Mục tiêu 1": the 221 dishes after spec §5.7's moves, plus batches A and B
+// (spec §5.8). Sinh tố whey is a drink, so do-uong has one more and gym one less.
 const TARGETS = {
-  "bun-pho-mi": 60,
-  // 22 of the 42 rice-table dishes moved to mon-man, hai-san, rau-dua and canh (spec §5.7).
-  com: 20,
-  "banh-xoi-chao": 25,
-  "do-uong": 25,
-  "che-an-vat": 20,
-  gym: 30,
+  "bun-pho-mi": 151,
+  com: 85,
+  "mon-man": 167,
+  "hai-san": 46,
+  canh: 51,
+  "rau-dua": 79,
+  "banh-xoi-chao": 116,
+  "che-an-vat": 129,
+  "trai-cay": 47,
+  "do-uong": 149,
+  "lau-nhau": 34,
+  "thuc-an-nhanh": 33,
+  "dong-goi": 56,
+  "gia-vi": 45,
+  "nguyen-lieu": 74,
+  gym: 78,
 } as const;
 
 // Spec appendix A.1: the Đà Nẵng dishes the owner eats first.
@@ -51,17 +63,40 @@ describe("foods.json", () => {
     expect(foodById("no-such-dish")).toBeUndefined();
   });
 
+  it("keeps the 221 first dishes in place: same id, unit and numbers (spec §3)", () => {
+    // [id, serving, grams, kcal, protein, fat, carb, alcohol, S, L] as they were before spec §5.8.
+    const now = foods
+      .slice(0, FROZEN.length)
+      .map((f) => [
+        f.id,
+        f.serving,
+        f.grams,
+        f.kcal,
+        f.proteinG,
+        f.fatG,
+        f.carbG,
+        f.alcoholG ?? 0,
+        f.sizes.S,
+        f.sizes.L,
+      ]);
+    expect(FROZEN).toHaveLength(221);
+    expect(now).toEqual(FROZEN);
+    // The new ones come after, batch A (priority A) before batch B.
+    const added = foods.slice(FROZEN.length).map((f) => f.priority);
+    expect(added.indexOf("B")).toBeGreaterThan(added.lastIndexOf("A"));
+  });
+
   it("never repeats a search label: names and aliases are distinct across the store", () => {
     const labels = foods.flatMap((f) => [f.nameVi, ...f.aliases].map(normalizeVi));
     expect(new Set(labels).size).toBe(labels.length);
   });
 
-  it("fills each group within ±20% of its target, plus at most 15 add-ons", () => {
+  it("fills each group within ±20% of its target, plus at most 30 add-ons", () => {
     for (const [category, target] of Object.entries(TARGETS)) {
       expect(count(category), category).toBeGreaterThanOrEqual(target * 0.8);
       expect(count(category), category).toBeLessThanOrEqual(target * 1.2);
     }
-    expect(count("them")).toBeLessThanOrEqual(15);
+    expect(count("them")).toBeLessThanOrEqual(30);
     expect(foods.every((f) => FOOD_CATEGORIES.includes(f.category))).toBe(true);
   });
 
@@ -139,19 +174,28 @@ describe("searchFoods", () => {
   it("ranks the exact name, then names starting with the query, then words in a name, then aliases", () => {
     // Ties keep store order. "chay" starts with "cha" too.
     expect(searchFoods("bun cha").foods.map((f) => f.id)).toEqual([
-      "bun-cha",
-      "bun-cha-ca",
+      "bun-cha", // the exact name
+      "bun-cha-ca", // names starting with it
       "bun-cha-gio",
-      "bun-chay",
+      "bun-cha-ca-dac-biet",
+      "bun-thit-nuong-cha-gio", // both words in the name
+      "bun-chay", // the name starts with the letters
+      "bun-gio-heo", // an alias holds them
+      "bun-bi",
     ]);
     expect(searchFoods("nem").foods.map((f) => f.id)).toEqual([
-      "nem-lui", // the name starts with it
+      "nem-lui", // the name starts with it, priority A, store order
+      "nem-chua-ran",
+      "nem-chua", // priority B
+      "nem-nuong",
+      "nem-nuong-cuon-banh-trang",
       "bun-nem-nuong", // a word of the name
       "cha-gio", // alias "nem rán", priority A
       "goi-cuon", // alias "nem cuốn", priority A
-      "bun-cha-gio", // alias "bún nem", priority B
-      "bun-mam-nem", // "nêm" is not "nem" as typed: last (spec §5.1 rule 1)
     ]);
+    // "nêm" is not "nem" as typed: Bún mắm nêm comes after every "nem" (spec §5.1 rule 1).
+    const nem = searchFoods("nem", 40).foods.map((f) => f.id);
+    expect(nem.indexOf("bun-mam-nem")).toBeGreaterThan(nem.indexOf("bun-cha-gio"));
     // only an alias says "mỳ"
     expect(top("mỳ quảng ếch")?.id).toBe("mi-quang-ech");
   });
@@ -226,9 +270,8 @@ describe("guessFoods", () => {
   });
 
   it("splits on với and kèm, and skips a part the store does not have", () => {
-    expect(guessFoods("phở bò với 1 đĩa cơm cháy chà bông").map((p) => p.foodId)).toEqual([
-      "pho-bo",
-    ]);
+    // A made-up dish: Cơm cháy chà bông is in the store since spec §5.8.
+    expect(guessFoods("phở bò với 1 đĩa bánh gõ lá xoan").map((p) => p.foodId)).toEqual(["pho-bo"]);
     const two = guessFoods("cơm tấm sườn kèm 1 ly trà đá").map((p) => p.foodId);
     expect(two[0]).toMatch(/^com-tam/);
     expect(two).toHaveLength(2);

@@ -9,17 +9,9 @@ const top = (q: string) => searchFoods(q).foods[0]?.id;
 const ids = (q: string, n: number) => shortlist(q, n).map((f) => f.id);
 const picks = (text: string) => guessFoods(text).map((p) => `${p.foodId}×${p.quantity}`);
 
-// Probe phrases whose first answer is still wrong on 221 dishes: each must at least reach the AI.
-// "khoanh giò" is giò lụa, but giò is also chả giò and bánh giò; "bìa" is no unit (spec §5.1);
-// F2 brings Bánh mì thịt nướng, Rau củ xào, Nước ép cam; "rau xào" ties Bò xào rau on rule 5 and
-// Bò xào rau is first in the file.
-const PROBE_MISSES = new Set([
-  "1 khoanh giò",
-  "1 bìa đậu",
-  "bánh mì thịt nướng",
-  "rau xào",
-  "nước ép cam",
-]);
+// Probe phrases whose first answer is still wrong: each must at least reach the AI. "bìa" is no
+// unit (spec §5.1), so "1 bìa đậu" is two words of no one dish; the store has no bún cá ngừ.
+const PROBE_MISSES = new Set(["1 bìa đậu", "bún cá ngừ"]);
 
 describe("golden queries", () => {
   it.each(INVENTORY)("inventory: %s", (q, ...want) => {
@@ -61,8 +53,11 @@ describe("pins (spec §5.1, §5.2)", () => {
     // 2 before 4: an exact label wins at priority C.
     expect(top("giò heo")).toBe("gio-heo");
     expect(top("chân giò")).toBe("gio-heo");
-    // 4: Giò heo (C) starts with "giò" but goes under Chả giò (A), which only holds it.
-    expect(top("giò")).toBe("cha-gio");
+    // 4: Giò heo (C) starts with "giò" but goes under Chả giò (A), which only holds it; Giò thủ
+    // (A) starts with it.
+    expect(top("giò")).toBe("gio-thu");
+    const gio = searchFoods("giò", 40).foods.map((f) => f.id);
+    expect(gio.indexOf("gio-heo")).toBeGreaterThan(gio.indexOf("cha-gio"));
     // A unit put back must start the label: "cơm phần" (a set meal) holds "phần" second.
     expect(top("1 phần cơm")).toBe("com-trang");
   });
@@ -111,10 +106,13 @@ describe("pins (spec §5.1, §5.2)", () => {
       const { quantity, foods } = searchFoods(q);
       expect([foods[0]?.id, quantity], q).toEqual([id, n]);
     }
-    // A unit that starts a name the store lacks: no other dish ticked for the word left over
-    // (egg white for "long", tofu for "đậu").
-    for (const q of ["1 thanh long", "2 củ đậu", "1 thanh trà", "1 củ cải"])
-      expect(picks(q), q).toEqual([]);
+    // A unit that starts a name: the dish must start with the name, in whole words. No egg white for
+    // "long", no tofu for "đậu", no Trà thanh đào nor Thanh long ruột trắng for "thanh trà"; Đồ
+    // chua's alias "củ cải cà rốt chua" starts with củ cải.
+    expect(picks("1 thanh long")).toEqual(["thanh-long×1"]);
+    expect(picks("2 củ đậu")).toEqual(["cu-dau×2"]);
+    expect(picks("1 thanh trà")).toEqual([]);
+    expect(picks("1 củ cải")).toEqual(["do-chua×1"]);
     expect(top("mỳ xào bò")).toBe("mi-xao-bo");
     expect(top("hu tiu bo kho")).toBe("hu-tieu-bo-kho");
   });
@@ -133,7 +131,7 @@ describe("pins (spec §5.1, §5.2)", () => {
     expect(picks("1 tô phở bò thêm trứng")).toEqual(["pho-bo×1", "trung-chan×1"]);
     expect(searchFoods("xyz abc").foods).toEqual([]);
     // Under half the typed words (by weight) is too loose for the box: only "nướng" matches here.
-    expect(searchFoods("nấm xiên nướng").foods).toEqual([]);
+    expect(searchFoods("dế nướng").foods).toEqual([]);
     // A synonym of two words counts only as the two: "cf" is cà phê, not any "cá".
     expect(top("cf")).toMatch(/^ca-phe/);
   });
@@ -151,14 +149,35 @@ describe("pins (spec §5.1, §5.2)", () => {
     expect(dishNamed("  PHO  BO ")?.id).toBe("pho-bo");
     expect(dishNamed("cá kho")?.id).toBe("ca-kho-to");
     expect(dishNamed("cà kho")).toBeUndefined();
-    expect(dishNamed("phở bò tái")).toBeUndefined();
+    expect(dishNamed("phở bò tái nạm")).toBeUndefined();
     expect(sameName("Bánh bơ", "Bánh bò")).toBe(false);
     expect(sameName("bánh bơ", "Bánh bơ")).toBe(true);
     expect(sameName("banh bo", "Bánh bơ")).toBe(true);
   });
 
-  // Their right answer is a dish F2 adds (spec §5.1, §5.8).
-  it.todo("top('bún') is Bún tươi");
-  it.todo("'tôm kho' is no Tôm khô");
-  it.todo("'50 g yến mạch' shows Yến mạch khô second");
+  it("puts the plain noodle first for bún (spec §5.1)", () => {
+    expect(top("bún")).toBe("bun-tuoi");
+    expect(top("bun")).toBe("bun-tuoi");
+  });
+
+  it("never reads tôm kho as dried shrimp: no exact label after marks go (spec §5.1 rule 3)", () => {
+    expect(top("tôm kho")).toBe("tom-rim");
+    const hits = searchFoods("tôm kho").foods.map((f) => f.id);
+    expect(hits.indexOf("tom-kho")).toBeGreaterThan(hits.indexOf("canh-cai-ngot"));
+    expect(picks("tôm kho")).toEqual(["tom-rim×1"]);
+    // Typed with its marks, it is the dried shrimp.
+    expect(top("tôm khô")).toBe("tom-kho");
+  });
+
+  it("shows Yến mạch khô with the oats, under the porridge (spec §5.2)", () => {
+    // Rule 3 keeps raw dishes under cooked ones unless sống, khô or tươi is typed: so the dry oats
+    // come after the oat dishes, still on the first screen.
+    for (const q of ["50 g yến mạch", "yến mạch"]) {
+      const hits = searchFoods(q).foods.map((f) => f.id);
+      expect(hits[0], q).toBe("yen-mach");
+      expect(hits, q).toContain("yen-mach-kho");
+    }
+    expect(top("yến mạch khô")).toBe("yen-mach-kho");
+    expect(top("yến mạch sống")).toBe("yen-mach-kho");
+  });
 });

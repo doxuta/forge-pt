@@ -1,15 +1,14 @@
 // Golden queries for the dish search (spec §5.1), written from what the words mean, not from what
-// the code returns. A row is the query, then every id that is a right first answer. Queries whose
-// right answer is a dish the 221-dish store lacks wait for F2 (spec §5.8) and are not here.
+// the code returns. A row is the query, then every id that is a right first answer. Since F2
+// (spec §5.8) the store has 1368 dishes, and a dish it brought is a right answer where it is one.
 
 type Row = readonly [query: string, ...ids: string[]];
 
-const ANY_BUN = ["bun-bo-hue", "bun-cha", "bun-cha-ca", "bun-mam-nem", "bun-thit-nuong"];
 const ANY_MI = ["mi-quang-ga", "mi-quang-tom-thit", "mi-quang-ca-loc", "mi-xao-bo", "mi-goi"];
 const ANY_SUA = ["sua-tuoi-co-duong", "sua-tuoi-khong-duong", "sua-dau-nanh", "sua-chua-co-duong"];
 const ANY_XOI = ["xoi-xeo", "xoi-ga", "xoi-man", "xoi-dau-xanh"];
 
-/** search-simulation.txt: the inventory's 47 one-word and short queries, minus 4 about new dishes. */
+/** search-simulation.txt: the inventory's 47 one-word and short queries. */
 export const INVENTORY: Row[] = [
   ["banh my", "banh-mi-thit"],
   ["bánh mỳ", "banh-mi-thit"],
@@ -20,9 +19,11 @@ export const INVENTORY: Row[] = [
   ["banh", "banh-mi-thit"],
   ["trứng", "trung-chien"],
   ["trung", "trung-chien"],
-  // F2 adds Bún tươi as the first answer (spec §5.1); until then, any common bún.
-  ["bún", ...ANY_BUN],
-  ["bun", ...ANY_BUN],
+  ["hủ tíu bò viên", "hu-tieu-bo-vien"],
+  ["thịt lợn quay", "thit-heo-quay"],
+  // Bún tươi, the plain noodle, is the first answer (spec §5.1).
+  ["bún", "bun-tuoi"],
+  ["bun", "bun-tuoi"],
   ["phở", "pho-bo"],
   ["mì", ...ANY_MI],
   ["cá", "ca-kho-to", "ca-chien", "ca-hoi-ap-chao"],
@@ -34,7 +35,7 @@ export const INVENTORY: Row[] = [
   ["cà phê", "ca-phe-sua-da"],
   ["chè", "che-dau-xanh", "che-ba-mau", "che-thai"],
   ["xôi", ...ANY_XOI],
-  ["cháo", "chao-ga", "chao-long", "chao-suon", "chao-ca"],
+  ["cháo", "chao-trang", "chao-ga", "chao-long", "chao-suon", "chao-ca"],
   ["canh", "canh-chua-ca", "canh-rau-thit"],
   ["rau", "rau-muong-xao-toi", "rau-luoc"],
   ["khoai", "khoai-tay-chien", "khoai-lang-luoc", "khoai-tay-luoc"],
@@ -43,28 +44,33 @@ export const INVENTORY: Row[] = [
   ["chả", "cha-gio", "cha-lua", "cha-ca", "cha-trung"],
   ["gỏi", "goi-cuon", "goi-ca-nam-o"],
   ["tôm", "tom-rim", "tom-luoc"],
-  ["mực", "muc-xao"],
+  ["mực", "muc-xao", "muc-hap-gung", "muc-nuong"],
   ["bia", "bia-lon"],
-  ["nước", "nuoc-mia", "nuoc-cam", "nuoc-dua", "nuoc-ngot-lon"],
+  // Plain water first: "uống nước" is water.
+  ["nước", "nuoc-loc", "nuoc-mia", "nuoc-cam", "nuoc-dua", "nuoc-ngot-lon"],
   ["dừa", "nuoc-dua"],
+  ["dứa", "dua"],
   ["dưa", "dua-hau"],
-  ["dua", "dua-hau", "nuoc-dua"],
+  // Typed bare, it is dưa, dừa or dứa: Dứa is the exact name.
+  ["dua", "dua", "dua-hau", "nuoc-dua"],
+  ["bò khô", "kho-bo"],
   ["bánh mì", "banh-mi-thit"],
   ["ức gà", "uc-ga-luoc"],
   ["yến mạch", "yen-mach"],
-  // F2 adds Gạo tẻ sống.
-  ["gạo", "com-gao-lut", "com-gao-lut-uc-ga"],
+  // Raw rice ranks under cooked dishes unless sống is typed (spec §5.1 rule 3).
+  ["gạo", "com-gao-lut", "com-gao-lut-uc-ga", "com-gao-lut-bo", "gao-te-song"],
   ["mì tôm", "mi-goi"],
   ["cà phê sữa", "ca-phe-sua-da"],
 ];
 
-/** code-food-probe.txt: the 85 phrases, minus the 32 whose dish only F2 brings. */
+/** code-food-probe.txt: the 85 phrases. */
 export const PROBE: Row[] = [
   ["2 lát bánh mì đen", "banh-mi-den"],
   ["1 lát bánh mì", "banh-mi-khong", "banh-mi-thit"],
   ["1 củ khoai lang", "khoai-lang-luoc"],
   ["2 khúc cá", "ca-kho-to", "ca-chien"],
-  ["1 khoanh giò", "cha-lua"],
+  // Giò thủ and giò bò are sliced too.
+  ["1 khoanh giò", "cha-lua", "gio-thu", "gio-bo"],
   ["1 cây kem", "kem"],
   ["1 nắm xôi", ...ANY_XOI],
   ["1 bịch sữa", "sua-tuoi-co-duong", "sua-tuoi-khong-duong", "sua-dau-nanh"],
@@ -86,23 +92,23 @@ export const PROBE: Row[] = [
   ["cà phê", "ca-phe-sua-da"],
   ["cafe", "ca-phe-sua-da"],
   ["trà sữa", "tra-sua-tran-chau"],
-  ["bánh mì thịt nướng", "banh-mi-thit"],
+  ["bánh mì thịt nướng", "banh-mi-thit-nuong", "banh-mi-thit"],
   ["bánh mì ốp la", "banh-mi-trung"],
   ["trứng ốp la", "trung-chien"],
-  ["cơm sườn trứng", "com-tam-suon"],
-  ["cơm tấm sườn trứng", "com-tam-suon"],
-  ["bún thịt nướng chả giò", "bun-thit-nuong", "bun-cha-gio"],
+  ["cơm sườn trứng", "com-tam-suon-trung", "com-tam-suon"],
+  ["cơm tấm sườn trứng", "com-tam-suon-trung", "com-tam-suon"],
+  ["bún thịt nướng chả giò", "bun-thit-nuong-cha-gio", "bun-thit-nuong", "bun-cha-gio"],
   ["cơm tấm", "com-tam-suon"],
-  ["gà nướng", "com-dui-ga-nuong", "dui-ga-nuong-bo-da"],
+  ["gà nướng", "ga-nuong", "com-dui-ga-nuong", "dui-ga-nuong-bo-da"],
   ["cơm rang", "com-rang-dua-bo", "com-chien-duong-chau", "com-chien-trung"],
   ["sườn nướng", "suon-nuong"],
   ["cá kho", "ca-kho-to"],
-  ["thịt nướng", "bun-thit-nuong", "com-thit-nuong", "banh-hoi-thit-nuong"],
+  ["thịt nướng", "thit-nuong", "bun-thit-nuong", "com-thit-nuong", "banh-hoi-thit-nuong"],
   ["canh chua", "canh-chua-ca"],
-  ["rau xào", "rau-muong-xao-toi"],
+  ["rau xào", "rau-cu-xao", "rau-muong-xao-toi"],
   ["sữa", ...ANY_SUA],
-  ["ốc", "bun-oc"],
-  ["cam", "nuoc-cam"],
+  ["ốc", "oc-hut", "bun-oc"],
+  ["cam", "cam", "nuoc-cam"],
   ["bò bít tết", "bo-ap-chao"],
   ["salad", "salad-uc-ga"],
   ["sting", "nuoc-tang-luc"],
@@ -113,6 +119,40 @@ export const PROBE: Row[] = [
   ["bơ", "qua-bo", "bo-dau-phong"],
   ["ăn chay", "bun-chay", "com-chay"],
   ["cơm chay", "com-chay"],
+  // 31 of the 32 whose dish F2 was to bring (spec §5.8). Sâm dứa is not in the store, and no other
+  // dish is a right answer for it: the AI row is.
+  ["1 chai nước", "nuoc-loc"],
+  ["nước lọc", "nuoc-loc"],
+  ["nước suối", "nuoc-loc"],
+  ["cơm niêu", "com-nieu"],
+  ["lẩu", "lau-thai", "lau-bo", "lau-hai-san"],
+  ["lẩu thái", "lau-thai"],
+  ["bánh căn", "banh-can"],
+  ["mì trộn", "mi-tron"],
+  ["nem chua", "nem-chua"],
+  ["gỏi gà", "goi-ga"],
+  ["thịt ba chỉ", "ba-chi-kho", "ba-chi-luoc", "ba-chi-nuong"],
+  ["ba chỉ", "ba-chi-kho", "ba-chi-luoc", "ba-chi-nuong"],
+  ["hàu", "hau-nuong-mo-hanh"],
+  ["nghêu", "ngheu-hap-sa", "ngheu-xao-sa-te"],
+  ["mực nướng", "muc-nuong"],
+  ["vịt quay", "vit-quay"],
+  ["heo quay", "thit-heo-quay"],
+  ["bánh tráng kẹp", "banh-trang-kep"],
+  ["sữa chua nếp cẩm", "sua-chua-nep-cam"],
+  // No bún cá ngừ in the store: a fish noodle soup at least reaches the AI (PROBE_MISSES).
+  ["bún cá ngừ", "bun-ca", "bun-cha-ca"],
+  ["dưa leo", "dua-leo"],
+  ["ổi", "oi"],
+  ["nho", "nho"],
+  ["pizza", "pizza-hai-san", "pizza-bo", "pizza-xuc-xich", "pizza-pho-mai", "pizza-ga"],
+  ["hamburger", "burger-bo"],
+  ["sushi", "sushi-cuon", "sushi-ca-hoi"],
+  ["kimchi", "kim-chi"],
+  ["cơm trộn", "com-tron-han-quoc"],
+  ["gà sốt cay", "ga-cay-han-quoc", "ga-ran-han-quoc"],
+  ["trà tắc", "tra-tac"],
+  ["sinh tố dâu", "sinh-to-dau"],
 ];
 
 /** ai-food-search.txt §6.3: 25 queries written after its weights were fixed. Hit = in the first 8. */
@@ -122,7 +162,7 @@ export const HELD_OUT: Row[] = [
   ["banh cuon nong", "banh-cuon"],
   ["ca phe den khong duong", "ca-phe-den-khong-duong"],
   ["nước ép dưa hấu", "nuoc-ep-dua-hau"],
-  ["bò kho bánh mì", "bo-kho"],
+  ["bò kho bánh mì", "banh-mi-bo-kho", "bo-kho"],
   ["chân giò", "gio-heo"],
   ["trứng ốp la", "trung-chien"],
   ["đậu hũ sốt cà", "dau-phu-sot-ca-chua"],
