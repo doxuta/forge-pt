@@ -1830,7 +1830,7 @@
   {
     "id": "banh-bot-loc",
     "nameVi": "Bánh bột lọc",
-    "aliases": [],
+    "aliases": ["bánh lọc"],
     "category": "banh-xoi-chao",
     "priority": "A",
     "region": "da-nang",
