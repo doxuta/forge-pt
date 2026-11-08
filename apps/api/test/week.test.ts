@@ -243,6 +243,15 @@ describe("GET /api/week", () => {
     expect(high).toBeGreaterThan(low);
   });
 
+  it("plans the owner 30 to 50 jumps a week at 60 minutes (spec §4.4)", async () => {
+    const { u, week } = await ready();
+    await u.put("/api/profile", { ...profile, goal: "gain", ratePctPerWeek: 0.25, daysPerWeek: 5 });
+    await u.post("/api/program", {});
+    const w = await week();
+    expect(w.sessions.map((s) => s.slotKey)).toEqual(["upper", "lower", "push", "pull", "legs"]);
+    expect(w.plyoContacts).toEqual([30, 50]);
+  });
+
   it("names the lift a done session did after a swap, and counts its jumps as logged", async () => {
     const { db, u, programId, week } = await ready();
     // Monday 08:00 Vietnam time, plus d days (all before Wednesday noon).
