@@ -72,6 +72,8 @@ type Config = {
   e1?: boolean;
   /** Log every planned hold and carry past the top of its range, a carry at its load or CARRY_KG. */
   logSeconds?: boolean;
+  /** FULL_GYM by default. */
+  equipment?: string[];
 };
 type Week = { plans: PlannedSession[]; deload: boolean };
 
@@ -108,7 +110,9 @@ async function run(c: Config): Promise<Week[]> {
     gymHasAc: true,
   };
   expect((await u.put("/api/profile", profile)).status).toBe(200);
-  expect((await u.put("/api/equipment", { equipmentIds: FULL_GYM })).status).toBe(200);
+  expect((await u.put("/api/equipment", { equipmentIds: c.equipment ?? FULL_GYM })).status).toBe(
+    200,
+  );
   const { programId } = (await (await u.post("/api/program", {})).json()) as { programId: string };
   if (c.focus)
     expect((await u.put("/api/body/focus", { muscles: c.focusMuscles ?? FOCUS })).status).toBe(200);
@@ -315,11 +319,13 @@ describe("twelve weeks of plyo and core (spec §4.5)", () => {
       }
   }, 240_000);
 
-  // The owner (ulppl5, intermediate, gain, 60 min, full gym) with his focus, measured: the focus and
-  // the fill take push and pull to 59 min, so the 5-minute upper-body drill never fits (spec §4.10's
-  // minute order, nothing cut for it). Without the focus both open on it every week, in 4-week blocks.
+  // The owner (ulppl5, intermediate, gain, 60 min, his full gym: migration 0019 ticks no mini hurdle
+  // or decline bench) with his focus, measured: the focus and the fill take push and pull to 59 min,
+  // so the 5-minute upper-body drill never fits (spec §4.10's minute order, nothing cut for it).
+  // Without the focus both open on it every week, in 4-week blocks.
   it("gives the owner's push and pull the upper-body drill only in minutes truly spare (§4.10)", async () => {
-    const owner = { template: "ulppl5", level: "intermediate", minutes: 60 } as const;
+    const equipment = FULL_GYM.filter((q) => q !== "mini_hurdle" && q !== "decline_bench");
+    const owner = { template: "ulppl5", level: "intermediate", minutes: 60, equipment } as const;
     const days = (wk: Week) =>
       wk.plans.filter((p) => p.exercises.some(upperPlyo)).map((p) => p.slotKey);
     const focused = await simulate({
