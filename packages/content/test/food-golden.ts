@@ -119,8 +119,8 @@ export const PROBE: Row[] = [
   ["bơ", "qua-bo", "bo-dau-phong"],
   ["ăn chay", "bun-chay", "com-chay"],
   ["cơm chay", "com-chay"],
-  // 31 of the 32 whose dish F2 was to bring (spec §5.8). Sâm dứa is not in the store, and no other
-  // dish is a right answer for it: the AI row is.
+  // 31 of the 32 whose dish F2 was to bring (spec §5.8). Sâm dứa is not in the store and no other
+  // dish is a right answer: food-rank.test.ts holds that nothing is ticked for it.
   ["1 chai nước", "nuoc-loc"],
   ["nước lọc", "nuoc-loc"],
   ["nước suối", "nuoc-loc"],

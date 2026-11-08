@@ -155,6 +155,11 @@ describe("pins (spec §5.1, §5.2)", () => {
     expect(sameName("banh bo", "Bánh bơ")).toBe(true);
   });
 
+  it("ticks nothing for a drink the store lacks: sâm dứa is left to the AI row", () => {
+    expect(dishNamed("sâm dứa")).toBeUndefined();
+    expect(picks("sâm dứa")).toEqual([]);
+  });
+
   it("puts the plain noodle first for bún (spec §5.1)", () => {
     expect(top("bún")).toBe("bun-tuoi");
     expect(top("bun")).toBe("bun-tuoi");
