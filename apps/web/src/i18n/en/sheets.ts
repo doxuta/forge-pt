@@ -26,7 +26,8 @@ export default {
     "A line holds at most {n} servings. If you ate more, add this line, then log the rest as another one.",
   "Số của AI tính theo phần quán bình thường, có thể lệch nhiều, nhất là dầu mỡ và cỡ phần. Biết rõ hơn thì sửa số.":
     "AI numbers are for a usual restaurant portion and can be well off, mostly in oil and portion size. If you know better, change them.",
-  "Số này có thể chưa đúng. Xem lại rồi hãy thêm.": "These numbers may be off. Check them before adding.",
+  "Số này có thể chưa đúng. Xem lại rồi hãy thêm.":
+    "These numbers may be off. Check them before adding.",
   "Không gửi được cho AI. Kiểm tra mạng rồi thử lại.":
     "Couldn't reach the AI. Check your connection and try again.",
   "AI chưa trả lời được lúc này. Thử lại sau, hoặc bấm Tự nhập món.":

@@ -370,7 +370,9 @@ describe("parseFood", () => {
         ["1 bowl ~1500 g", "en"],
         ["1 phần ~1500 g", "vi"],
       ] as const) {
-        chat.mockResolvedValueOnce(JSON.stringify({ items: [], unknown: [big("phở thập cẩm", portion)] }));
+        chat.mockResolvedValueOnce(
+          JSON.stringify({ items: [], unknown: [big("phở thập cẩm", portion)] }),
+        );
         const got = await ask("phở thập cẩm", { mode: "dish", lang });
         expect(got.estimates?.[0]?.flagged, portion).toBe(true);
       }
