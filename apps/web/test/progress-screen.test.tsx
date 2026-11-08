@@ -928,6 +928,42 @@ it("hides what was eaten in Tuần qua and the food calendar under Ẩn số, as
   }
 });
 
+it("reads no kcal target on Tiến độ while pregnant or breastfeeding (NASEM 2023)", async () => {
+  const today = localDate(new Date());
+  // Hôm nay's saved copy of today's targets says no kcal target is set.
+  localStorage.setItem(
+    "forge.saved.u1.targets",
+    JSON.stringify({ day: today, status: "paused_screening", macros: { proteinG: 88 } }),
+  );
+  openProgress({
+    ...EMPTY,
+    foodDays: [
+      { day: today, kcal: 2900, proteinG: 90, approx: false, targetKcal: 2580, targetProteinG: 88 },
+    ],
+    weekCheck: {
+      flaggedDays: 0,
+      steps: { avg: null, prevAvg: null, diffKcal: null },
+      foodDaysLogged: 5,
+      kcal: { mark: "unknown", avg: 2900, target: null },
+      protein: { mark: "ok", avg: 90, target: 88 },
+      sessions: { mark: "ok", done: 4, planned: 4 },
+      sleep: { mark: "unknown", nights: 0, avgMinutes: null },
+      checkinStatus: "paused_screening",
+    },
+  });
+  const week = await screen.findByRole("region", { name: "Tuần qua" });
+  expect(
+    within(week).getByText(
+      "Trung bình 2.900 kcal mỗi ngày (5/7 ngày có ghi). Mang thai hoặc cho con bú: Forge không đặt chỉ tiêu calo.",
+    ),
+  ).toBeInTheDocument();
+  const food = await screen.findByRole("region", { name: "Ăn uống từng ngày" });
+  expect(
+    within(food).getByRole("button", { name: "Hôm nay: 2.900 kcal, 90 / 88 g đạm" }),
+  ).toBeInTheDocument();
+  expect(food.textContent).not.toMatch(/2\.580/);
+});
+
 it("asks for food logs when no day has any", async () => {
   const today = localDate(new Date());
   openProgress({
