@@ -3,6 +3,7 @@ import {
   exerciseById,
   GUIDE_FOOTER_VI,
   guideFor,
+  imagesFor,
   MUSCLE_EN,
   MUSCLE_VI,
 } from "@forge/content";
@@ -175,13 +176,15 @@ function ExerciseDetail({ ex }: { ex: (typeof EXERCISES)[number] }) {
     );
   return (
     <TabPage title={exName(ex, id)} subtitle={capital(muscles(ex.primary))} back>
-      <div className="mx-[var(--margin)] mt-2 overflow-hidden rounded-3xl bg-card">
-        <ExerciseImages
-          exerciseId={id}
-          size="loop"
-          className="[&_figcaption]:px-4 [&_figcaption]:pb-2"
-        />
-      </div>
+      {imagesFor(id).length > 0 && (
+        <div className="mx-[var(--margin)] mt-2 overflow-hidden rounded-3xl bg-card">
+          <ExerciseImages
+            exerciseId={id}
+            size="loop"
+            className="[&_figcaption]:px-4 [&_figcaption]:pb-2"
+          />
+        </div>
+      )}
       <div className="px-[calc(var(--margin)+16px)] pt-2">
         <ExerciseVideo exerciseId={id} />
       </div>
