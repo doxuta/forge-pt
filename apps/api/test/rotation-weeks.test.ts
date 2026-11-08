@@ -1,4 +1,4 @@
-import { EQUIPMENT, exerciseById } from "@forge/content";
+import { type ContentExercise, EQUIPMENT, EXERCISES, exerciseById } from "@forge/content";
 import { sessions, setLogs } from "@forge/db";
 import {
   addDays,
@@ -15,11 +15,12 @@ import { describe, expect, it } from "vitest";
 import { loadEngineInputs } from "../src/training/assemble.ts";
 import { authed, setupApp } from "./utils.ts";
 
-// Spec §4.5 on the 14 E1 lifts: twelve weeks through the real path. Each Monday loadEngineInputs
+// Spec §4.5, on the whole catalog and on the 14 plyo and core lifts E1 had: twelve weeks through the
+// real path. Each Monday loadEngineInputs
 // (the rotation, the keep step, the focus) feeds projectWeek (buildSession per slot); every planned
 // session is then stored as done on its own day, so the next Monday reads it back as history.
-// No set logs except a hand swap: the skill-3 unlock and the 48 h flexion gap are not exercised
-// here (rotation.test.ts covers the gap).
+// No set logs except a hand swap and, when asked, the holds and carries (spec §4.7): the skill-3
+// unlock and the 48 h flexion gap are not exercised here (rotation.test.ts covers the gap).
 
 const FULL_GYM = EQUIPMENT.map((q) => q.id);
 const MONDAY = "2026-11-02";
@@ -27,6 +28,29 @@ const MONDAY = "2026-11-02";
 // plyo block and from the fill.
 const FOCUS: Muscle[] = ["calves", "chest", "biceps"];
 const LEVELS = ["novice", "intermediate", "advanced"] as const;
+// The plyo and core lifts of E1, before the E2 rows (and the kettlebell swing) came in.
+const E1_LIFTS = new Set([
+  "cable-crunch",
+  "hanging-knee-raise",
+  "pallof-press",
+  "reverse-crunch",
+  "dead-bug",
+  "crunch",
+  "hanging-leg-raise",
+  "cable-woodchop",
+  "box-jump",
+  "broad-jump",
+  "lateral-bound",
+  "squat-jump",
+  "pogo-hops",
+  "split-squat-jump",
+]);
+const e1Row = (e: ContentExercise) =>
+  e.pattern === "core" || e.pattern === "plyometric"
+    ? E1_LIFTS.has(e.id)
+    : e.id !== "kettlebell-swing";
+// What a carry is first logged at.
+const CARRY_KG = 16;
 const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`);
 const isCore = (id: string) => exerciseById(id)?.pattern === "core";
 const realJump = (id: string) => isRealJump(exerciseById(id));
@@ -44,10 +68,27 @@ type Config = {
   focusMuscles?: Muscle[];
   /** A SwapSheet swap logged in week 1. */
   swap?: { itemKey: string; to: string };
+  /** Only E1's plyo and core lifts in the catalog. */
+  e1?: boolean;
+  /** Log every planned hold and carry past the top of its range, a carry at its load or CARRY_KG. */
+  logSeconds?: boolean;
 };
 type Week = { plans: PlannedSession[]; deload: boolean };
 
 async function simulate(c: Config): Promise<Week[]> {
+  if (!c.e1) return run(c);
+  // Every pool reads the catalog array when it is called, so trimming it in place is the E1 catalog.
+  const all = [...EXERCISES];
+  const rows = EXERCISES as ContentExercise[];
+  rows.splice(0, rows.length, ...all.filter(e1Row));
+  try {
+    return await run(c);
+  } finally {
+    rows.splice(0, rows.length, ...all);
+  }
+}
+
+async function run(c: Config): Promise<Week[]> {
   const { db, app, clock } = await setupApp(at(MONDAY, "07:00"));
   const u = await authed(app, db, clock);
   const profile = {
@@ -96,23 +137,30 @@ async function simulate(c: Config): Promise<Week[]> {
         finishedAt: new Date(startedAt.getTime() + 3_600_000),
         deload: plan.deload,
       });
-      const from = c.swap && plan.exercises.find((e) => e.itemKey === c.swap?.itemKey);
-      if (w === 0 && c.swap && from)
-        await db.insert(setLogs).values({
-          id: crypto.randomUUID(),
-          userId: u.userId,
-          sessionId: id,
-          exerciseId: c.swap.to,
-          setIndex: 0,
-          loadKg: null,
-          reps: 8,
-          rir: 2,
-          pain: null,
-          painKind: null,
-          isWarmup: false,
-          completedAt: new Date(startedAt.getTime() + 60_000),
-          swappedFrom: from.exerciseId,
-        });
+      for (const e of plan.exercises) {
+        const swapped = w === 0 && c.swap?.itemKey === e.itemKey;
+        const ex = exerciseById(swapped ? (c.swap?.to ?? "") : e.exerciseId);
+        const secs = c.logSeconds === true && ex?.measure === "seconds";
+        if (!ex || !(swapped || secs)) continue;
+        for (const [i, s] of (secs ? e.sets : e.sets.slice(0, 1)).entries())
+          await db.insert(setLogs).values({
+            id: crypto.randomUUID(),
+            userId: u.userId,
+            sessionId: id,
+            exerciseId: ex.id,
+            setIndex: i,
+            // A swapped-in carry was planned for the lift it replaced: it starts at CARRY_KG.
+            loadKg:
+              secs && ex.loadType === "external" ? ((swapped ? null : s.loadKg) ?? CARRY_KG) : null,
+            reps: secs ? ex.repRange[1] + 5 : 8,
+            rir: secs ? null : 2,
+            pain: null,
+            painKind: null,
+            isWarmup: false,
+            completedAt: new Date(startedAt.getTime() + 60_000 * (i + 1)),
+            swappedFrom: swapped ? e.exerciseId : null,
+          });
+      }
     }
   }
   return weeks;
@@ -140,9 +188,22 @@ function expectJumps(plans: PlannedSession[], label: string) {
 }
 
 function checkWeeks(c: Config, weeks: Week[]) {
-  const name = `${c.template} ${c.level} ${c.minutes} min${c.focus ? " focus" : ""}`;
+  const name = `${c.e1 ? "E1 " : ""}${c.template} ${c.level} ${c.minutes} min${c.focus ? " focus" : ""}`;
   for (const [w, { plans, deload }] of weeks.entries()) {
     const label = `${name} week ${w + 1}`;
+    const ids = plans.flatMap((p) => p.exercises.map((e) => e.exerciseId));
+    // The E1 run plans nothing E2 added (so no upper-body drill either).
+    if (c.e1)
+      expect(
+        ids.filter((id) => !e1Row(exerciseById(id) as ContentExercise)),
+        `${label} E1 lifts only`,
+      ).toEqual([]);
+    // dead-bug and bird-dog stay a novice's (and a swap choice): LIGHT_CORE (spec §4.4).
+    if (c.level !== "novice")
+      expect(
+        ids.filter((id) => id === "dead-bug" || id === "bird-dog"),
+        `${label} light core`,
+      ).toEqual([]);
     for (const p of plans)
       expect(p.estimatedMinutes, `${label} ${p.slotKey}`).toBeLessThanOrEqual(c.minutes);
 
@@ -185,14 +246,16 @@ function checkWeeks(c: Config, weeks: Week[]) {
         `${label} core sessions`,
       ).toEqual(lowerDays(c.template));
 
-    // The owner's case (spec §4.4): 10 to 12 abs sets scheduled without a focus, and no lifting set
-    // lost to the plyo block or the fill. A deload week takes 40 % of every item on purpose.
+    // Spec §4.4-§4.5: 10 to 12 abs sets scheduled without a focus at 60 min, and (the owner's case)
+    // no lifting set lost to the plyo block or the fill. A deload week takes 40 % of every item.
+    // An advanced lifter's extra lifting sets leave the fills 1 set each at 60 min (8 abs sets): the
+    // lifting comes first in §4.4's minute order, and §4.4 measures the 10 on an intermediate.
+    if (c.template === "ulppl5" && c.level !== "advanced" && !deload && !c.focus) {
+      const abs = fractionalSetsFromPlans(plans, exerciseById).abs ?? 0;
+      expect(abs, `${label} abs`).toBeGreaterThanOrEqual(10);
+      expect(abs, `${label} abs`).toBeLessThanOrEqual(12);
+    }
     if (c.template === "ulppl5" && c.level === "intermediate" && !deload) {
-      if (!c.focus) {
-        const abs = fractionalSetsFromPlans(plans, exerciseById).abs ?? 0;
-        expect(abs, `${label} abs`).toBeGreaterThanOrEqual(10);
-        expect(abs, `${label} abs`).toBeLessThanOrEqual(12);
-      }
       for (const p of plans) {
         const slot = TEMPLATES.ulppl5.slots.find((s) => s.key === p.slotKey);
         for (const [i, item] of slot?.items.entries() ?? [])
@@ -215,38 +278,41 @@ function checkWeeks(c: Config, weeks: Week[]) {
   }
 }
 
-describe("twelve weeks of plyo and core (spec §4.5, the 14 E1 lifts)", () => {
-  for (const template of ["ulppl5", "ul4"] as const)
-    for (const level of LEVELS)
-      it(`${template} ${level}, focus off and on`, async () => {
-        // ul4 at 75 min too: its upper days get the fill only from there.
-        for (const minutes of template === "ul4" ? [60, 75] : [60])
-          for (const focus of [false, true]) {
-            const c = { template, level, minutes, focus };
-            checkWeeks(c, await simulate(c));
-          }
-      }, 120_000);
+describe("twelve weeks of plyo and core (spec §4.5)", () => {
+  for (const e1 of [false, true])
+    for (const template of ["ulppl5", "ul4"] as const)
+      for (const level of LEVELS)
+        it(`${e1 ? "E1 lifts" : "whole catalog"}: ${template} ${level}, focus off and on`, async () => {
+          // ul4 at 75 min too: its upper days get the fill only from there.
+          for (const minutes of template === "ul4" ? [60, 75] : [60])
+            for (const focus of [false, true]) {
+              const c = { template, level, minutes, focus, e1 };
+              checkWeeks(c, await simulate(c));
+            }
+        }, 120_000);
 
   // A leg focus at 60 min wins the minutes (§4.4's order), so §4.5 asks only that one jump session
   // a week stays: on ulppl5 legs then has no block and lower keeps one jump.
   it("keeps at least one jump session a week under a leg focus at 60 min (§4.5)", async () => {
-    for (const template of ["ulppl5", "ul4"] as const) {
-      const legs: Muscle[] = ["quads", "glutes", "hamstrings"];
-      const c: Config = {
-        template,
-        level: "intermediate",
-        minutes: 60,
-        focus: true,
-        focusMuscles: legs,
-      };
-      for (const [w, wk] of (await simulate(c)).entries()) {
-        const label = `${template} leg focus week ${w + 1}`;
-        expectJumps(wk.plans, label);
-        const days = plyoDays(wk.plans).map((p) => p.slotKey);
-        expect(days.length, label).toBeGreaterThanOrEqual(1);
-        for (const d of days) expect(lowerDays(template), label).toContain(d);
+    for (const e1 of [false, true])
+      for (const template of ["ulppl5", "ul4"] as const) {
+        const legs: Muscle[] = ["quads", "glutes", "hamstrings"];
+        const c: Config = {
+          template,
+          level: "intermediate",
+          minutes: 60,
+          focus: true,
+          focusMuscles: legs,
+          e1,
+        };
+        for (const [w, wk] of (await simulate(c)).entries()) {
+          const label = `${e1 ? "E1 " : ""}${template} leg focus week ${w + 1}`;
+          expectJumps(wk.plans, label);
+          const days = plyoDays(wk.plans).map((p) => p.slotKey);
+          expect(days.length, label).toBeGreaterThanOrEqual(1);
+          for (const d of days) expect(lowerDays(template), label).toContain(d);
+        }
       }
-    }
   }, 240_000);
 
   // The owner (ulppl5, intermediate, gain, 60 min, full gym) with his focus, measured: the focus and
@@ -279,24 +345,56 @@ describe("twelve weeks of plyo and core (spec §4.5, the 14 E1 lifts)", () => {
   }, 240_000);
 
   it("keeps a hand swap over the rotation for twelve weeks", async () => {
-    for (const focus of [false, true]) {
-      const c = { template: "ulppl5", level: "intermediate", minutes: 60, focus } as const;
-      const swap = { itemKey: "legs:5", to: "hanging-leg-raise" };
-      const plain = await simulate(c);
-      const swapped = await simulate({ ...c, swap });
-      // Without the swap legs:5 rotates at week 5; with it, it holds every week after.
-      const legs = (wk: Week | undefined) => liftsOf(wk?.plans ?? [], "core")["legs:5"];
-      expect(legs(plain[4])).not.toBe(legs(plain[0]));
-      expect(legs(plain[0])).not.toBe(swap.to);
-      for (const [w, wk] of swapped.entries()) {
-        if (w === 0) continue;
-        // Reserved for its item: the rest of the week rotates around it.
-        expect(
-          Object.entries(liftsOf(wk.plans, "core")).filter(([, id]) => id === swap.to),
-          `week ${w + 1}`,
-        ).toEqual([["legs:5", swap.to]]);
+    for (const e1 of [false, true])
+      for (const focus of [false, true]) {
+        const c = { template: "ulppl5", level: "intermediate", minutes: 60, focus, e1 } as const;
+        const swap = { itemKey: "legs:5", to: "hanging-leg-raise" };
+        const plain = await simulate(c);
+        const swapped = await simulate({ ...c, swap });
+        // Without the swap legs:5 rotates at week 5; with it, it holds every week after.
+        const legs = (wk: Week | undefined) => liftsOf(wk?.plans ?? [], "core")["legs:5"];
+        expect(legs(plain[4])).not.toBe(legs(plain[0]));
+        expect(legs(plain[0])).not.toBe(swap.to);
+        for (const [w, wk] of swapped.entries()) {
+          if (w === 0) continue;
+          // Reserved for its item: the rest of the week rotates around it.
+          expect(
+            Object.entries(liftsOf(wk.plans, "core")).filter(([, id]) => id === swap.to),
+            `week ${w + 1}`,
+          ).toEqual([["legs:5", swap.to]]);
+        }
       }
+  }, 120_000);
+
+  // Spec §4.7: every hold and carry logged past the top of its range, twelve weeks. A hold plans its
+  // catalog range every time, never above the top; the carry swapped onto legs:5 takes 2 kg each
+  // week back on the catalog range. A deload keeps last time's load and is no "last time" itself.
+  it("holds a hold at its range and steps a carry 2 kg a week (§4.7)", async () => {
+    const weeks = await simulate({
+      template: "ulppl5",
+      level: "intermediate",
+      minutes: 60,
+      focus: false,
+      logSeconds: true,
+      swap: { itemKey: "legs:5", to: "suitcase-carry" },
+    });
+    const holds = new Set<string>();
+    let kg = CARRY_KG;
+    for (const [w, wk] of weeks.entries()) {
+      const label = `week ${w + 1}`;
+      for (const e of wk.plans.flatMap((p) => p.exercises)) {
+        const ex = exerciseById(e.exerciseId);
+        if (ex?.measure !== "seconds") continue;
+        for (const s of e.sets) expect(s.targetReps, `${label} ${e.itemKey}`).toEqual(ex.repRange);
+        if (ex.loadType === "bodyweight") holds.add(ex.id);
+      }
+      if (w === 0) continue;
+      const carry = wk.plans.flatMap((p) => p.exercises).find((e) => e.itemKey === "legs:5");
+      expect(carry?.exerciseId, label).toBe("suitcase-carry");
+      if (!wk.deload) kg += 2;
+      expect(new Set(carry?.sets.map((s) => s.loadKg)), label).toEqual(new Set([kg]));
     }
+    expect(holds.size, "holds planned").toBeGreaterThan(0);
   }, 120_000);
 
   it("still rotates the other jump of a block after a hand swap on one (spec §4.3)", async () => {
