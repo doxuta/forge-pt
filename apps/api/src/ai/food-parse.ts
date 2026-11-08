@@ -1,4 +1,11 @@
-import { dishNamed, type Food, foodById, guessFoods, shortlist } from "@forge/content/foods";
+import {
+  dishNamed,
+  type Food,
+  foodById,
+  guessFoods,
+  sameHead,
+  shortlist,
+} from "@forge/content/foods";
 import { users } from "@forge/db";
 import {
   type AssistantLang,
@@ -183,36 +190,32 @@ const marked = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s+/g, "
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
-const headOf = (s: string) =>
-  marked(s)
-    .split(/[^\p{L}\p{N}]+/u)
-    .find(Boolean) ?? "";
 /** The unit of a portion or serving: "1 tô ~650 g" → tô. */
 const unitOf = (s: string) =>
   marked(s)
     .replace(/^[\d.,/\s]+/, "")
     .split(" ")[0] ?? "";
 // Head words too broad to compare by: bánh is bánh mì and bánh bao, sữa is sữa chua and sữa tươi.
-const NO_ANCHOR = new Set(["bánh", "sữa"]);
+const NO_ANCHOR = ["bánh", "sữa"];
 
 /**
  * Whether an estimate is far from the store: its kcal per gram against the median of the (at most 3)
- * closest store dishes with the same head word, marks kept (cá is not cà), and its kcal against
- * those of them with the same unit (tô with tô), each outside FOOD_PARSE.anchor. ponytail: under 60
- * kcal on both sides (tea, broth) a ratio says nothing, so it is not checked.
+ * closest store dishes with the same head word (sameHead: cá is not cà, pho is phở), and its kcal
+ * against those of them with the same unit (tô with tô), or all of them when none has it (an English
+ * "1 bowl", a "1 phần"), each outside FOOD_PARSE.anchor. ponytail: under 60 kcal on both sides (tea,
+ * broth) a ratio says nothing, so it is not checked.
  */
 function farFromStore(e: FoodEstimate & { grams: number }): boolean {
-  const head = headOf(e.name);
-  if (NO_ANCHOR.has(head)) return false;
+  if (NO_ANCHOR.some((w) => sameHead(e.name, w))) return false;
   const anchors = shortlist(e.name)
-    .filter((f) => headOf(f.nameVi) === head)
+    .filter((f) => sameHead(e.name, f.nameVi))
     .slice(0, 3);
   if (anchors.length === 0 || (e.kcal < 60 && median(anchors.map((f) => f.kcal)) < 60))
     return false;
   const out = (r: number) => r < FOOD_PARSE.anchor.min || r > FOOD_PARSE.anchor.max;
   if (out(e.kcal / e.grams / median(anchors.map((f) => f.kcal / f.grams)))) return true;
   const same = anchors.filter((f) => unitOf(f.serving) === unitOf(e.portion));
-  return same.length > 0 && out(e.kcal / median(same.map((f) => f.kcal)));
+  return out(e.kcal / median((same.length > 0 ? same : anchors).map((f) => f.kcal)));
 }
 
 const ONE_SIZE = { S: 1, M: 1, L: 1 };

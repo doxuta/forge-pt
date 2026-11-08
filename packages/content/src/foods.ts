@@ -135,6 +135,15 @@ const marked = (s: string) =>
     .filter(Boolean)
     .map((w) => SPELLING_MARKED.get(w) ?? w);
 
+/**
+ * Whether a typed name starts with the same word as `name`, as sameName holds marks: "pho" is
+ * phở, "phở" is not phô, and "mỳ" or "my" is mì.
+ */
+export function sameHead(typed: string, name: string): boolean {
+  const head = marked(typed)[0] ?? "";
+  return ASCII.test(head) ? words(head)[0] === words(name)[0] : head === marked(name)[0];
+}
+
 /** Each normalized word of a typed text, with the forms it was typed in ("ca" → cá, cà). */
 type Marks = ReadonlyMap<string, ReadonlySet<string>>;
 

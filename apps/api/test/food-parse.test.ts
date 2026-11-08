@@ -351,6 +351,62 @@ describe("parseFood", () => {
       expect((await parse("phở thập cẩm")).estimates?.[0]?.flagged).toBe(true);
     });
 
+    it("compares kcal with every anchor when none has the portion's unit, as on an English phone", async () => {
+      const { chat, ask } = await setup();
+      const big = (name: string, portion: string) => ({
+        name,
+        portion,
+        quantity: 1,
+        nhom: "nuoc",
+        parts: [{ n: name, g: 1500 }],
+        grams: 1500,
+        kcal: 1500, // 1 a gram like Phở bò's 0,97, but 3 of its 485 kcal bowls
+        proteinG: 60,
+        fatG: 70,
+        carbG: 156,
+        alcoholG: 0,
+      });
+      for (const [portion, lang] of [
+        ["1 bowl ~1500 g", "en"],
+        ["1 phần ~1500 g", "vi"],
+      ] as const) {
+        chat.mockResolvedValueOnce(JSON.stringify({ items: [], unknown: [big("phở thập cẩm", portion)] }));
+        const got = await ask("phở thập cẩm", { mode: "dish", lang });
+        expect(got.estimates?.[0]?.flagged, portion).toBe(true);
+      }
+    });
+
+    it("compares a name typed without marks, or with mỳ, by its head word too", async () => {
+      const { chat, parse } = await setup();
+      // 2,8 kcal a gram and 1 400 a bowl against Phở bò's and Mì Quảng's.
+      const rich = (name: string) => ({
+        name,
+        portion: "1 tô ~500 g",
+        quantity: 1,
+        nhom: "nuoc",
+        parts: [
+          { n: "bánh", g: 200 },
+          { n: "nước dùng", g: 200 },
+          { n: "mỡ", g: 100 },
+        ],
+        grams: 500,
+        kcal: 1400,
+        proteinG: 40,
+        fatG: 100,
+        carbG: 85,
+        alcoholG: 0,
+      });
+      chat.mockResolvedValue(
+        both([rich("pho dac biet"), rich("mỳ quảng đặc biệt"), rich("my quang dac biet")]),
+      );
+      const flags = (await parse("pho dac biet")).estimates?.map((e) => [e.name, e.flagged]);
+      expect(flags).toEqual([
+        ["pho dac biet", true],
+        ["mỳ quảng đặc biệt", true],
+        ["my quang dac biet", true],
+      ]);
+    });
+
     it("compares no bánh or sữa: those head words name too many kinds of dish", async () => {
       const { chat, parse } = await setup();
       const dense = (name: string, portion: string, grams: number) => ({
@@ -362,10 +418,16 @@ describe("parseFood", () => {
       });
       // 380 kcal: 4,5 a gram against bánh mì's or bánh bèo's 1-2, 3,8 against fresh milk's 0,7.
       chat.mockResolvedValue(
-        both([dense("bánh đậu xanh", "1 hộp ~85 g", 85), dense("sữa đặc", "1 hộp ~100 g", 100)]),
+        both([
+          dense("bánh đậu xanh", "1 hộp ~85 g", 85),
+          dense("sữa đặc", "1 hộp ~100 g", 100),
+          // Typed without marks: still bánh and sữa.
+          dense("banh dau xanh nuong", "1 hộp ~85 g", 85),
+          dense("sua dac", "1 hộp ~100 g", 100),
+        ]),
       );
       const flags = (await parse("bánh đậu xanh, sữa đặc")).estimates?.map((e) => e.flagged);
-      expect(flags).toEqual([undefined, undefined]);
+      expect(flags).toEqual([undefined, undefined, undefined, undefined]);
     });
 
     it("rounds the numbers and keeps one of each name", async () => {
