@@ -246,6 +246,34 @@ describe("POST /api/assistant", () => {
     expect(system).toContain("bench-press | Đẩy ngực | 1/3 hiệp | 40 kg × 8–10 lần");
   });
 
+  it("takes a plank's 60 s top, tells the model it is seconds, and turns 101 away (spec §4.7)", async () => {
+    const { chat, fake, ask } = await setup();
+    fake(
+      answer([{ type: "set", exerciseId: "front-plank", loadKg: null, reps: 60, repsLeft: null }]),
+    );
+    const plank = (top: number): AssistantSession => ({
+      exercises: [
+        {
+          exerciseId: "front-plank",
+          nameVi: "Plank",
+          done: 0,
+          sets: 3,
+          next: { loadKg: null, reps: [20, top] },
+        },
+      ],
+    });
+    const { status, body } = await ask("plank 60 giây", plank(60));
+    expect(status).toBe(200);
+    expect(body.actions).toEqual([
+      { type: "set", exerciseId: "front-plank", loadKg: null, reps: 60, rir: null },
+    ]);
+    const system = (chat.mock.calls[0]![1] as ChatMessage[])[0]!.content as string;
+    expect(system).toContain("front-plank | Plank | 0/3 hiệp | không tạ × 20–60 giây");
+    // ponytail: the DB keeps reps at 100 at most, and so does the route.
+    expect((await ask("plank", plank(100))).status).toBe(200);
+    expect((await ask("plank", plank(101))).status).toBe(422);
+  });
+
   it("reads reps left beyond the app's 5+ as 5+, never RIR 10", async () => {
     const { fake, ask } = await setup();
     fake(answer([{ type: "set", exerciseId: "bench-press", loadKg: 40, reps: 8, repsLeft: 10 }]));

@@ -12,7 +12,11 @@ const turn = z.object({
   text: z.string({ error: TEXT }).normalize("NFC").trim().min(1, TEXT).max(1000, TEXT),
 });
 const name = z.string().min(1).max(100);
-const count = z.int().min(0).max(50);
+// Up to the DB's reps cap: a hold's seconds ride in reps (spec §4.7), and a 20–60 s plank's top
+// must not turn the whole request away. ponytail: set_logs.reps keeps its CHECK of 100, so a plank
+// held past 100 s cannot be logged; the catalog's ranges top out at 60. Upgrade path: a migration
+// raising the CHECK, sync.ts, parseReps and this cap together.
+const count = z.int().min(0).max(100);
 const assistantBody = z.object({
   // The last 10 turns of today's chat, ending with the user's.
   messages: z

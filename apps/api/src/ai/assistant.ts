@@ -204,6 +204,8 @@ const SAID_HOUR = /(?<!\d)(?:\d{1,2}\s*(?:h|giờ|gio|:)|(?:[01]?\d|2[0-4])g)(?!
 /** An hour said with no day that is still to come today means last night, this soon after it. */
 const LAST_NIGHT_MS = 6 * 3_600_000;
 const n1 = (x: number) => formatNumberVi(Math.round(x * 10) / 10);
+/** The unit of a plan's reps for the model: a hold's or a carry's are seconds (spec §4.7). */
+const unitOf = (id: string) => (exerciseById(id)?.measure === "seconds" ? "giây" : "lần");
 // The rate the targets use after the safety caps, never the one picked. 0,25 is kept whole.
 const rateNote = (rate: number) =>
   rate === 0
@@ -440,7 +442,7 @@ export async function contextOf(
     out.push("Buổi đang tập (id | tên | đã xong | hiệp tới):");
     for (const e of session.exercises) {
       const next = e.next
-        ? `${e.next.loadKg === null ? "không tạ" : `${n1(e.next.loadKg)} kg`} × ${e.next.reps[0]}–${e.next.reps[1]} lần`
+        ? `${e.next.loadKg === null ? "không tạ" : `${n1(e.next.loadKg)} kg`} × ${e.next.reps[0]}–${e.next.reps[1]} ${unitOf(e.exerciseId)}`
         : "đã xong";
       out.push(`- ${e.exerciseId} | ${e.nameVi} | ${e.done}/${e.sets} hiệp | ${next}`);
     }
@@ -462,7 +464,9 @@ export async function contextOf(
       const items = plan.exercises.map((e) => {
         const set = e.sets[0];
         const load = set?.loadKg == null ? "" : ` với ${n1(set.loadKg)} kg`;
-        const reps = set ? ` × ${set.targetReps[0]}–${set.targetReps[1]} lần` : "";
+        const reps = set
+          ? ` × ${set.targetReps[0]}–${set.targetReps[1]} ${unitOf(e.exerciseId)}`
+          : "";
         return `${exerciseById(e.exerciseId)?.nameVi ?? e.exerciseId} ${e.sets.length} hiệp${reps}${load}`;
       });
       out.push(
@@ -507,7 +511,7 @@ const RULES = [
   `- measure: số đo vòng bằng thước dây, entries là danh sách {site, cm}; site là một trong: ${SITE_LIST}.`,
   "- sport: buổi thể thao. kind là football (đá bóng, đá banh), badminton (cầu lông), run (chạy bộ) hoặc other; durationMin là số phút; effort là mức nặng 1–10 nếu người dùng nói, không nói thì null; day như ở food; endedAt là giờ kết thúc của ngày đó dạng HH:MM nếu người dùng nói; chỉ nói buổi thì sáng 07:00, trưa 12:00, chiều 16:00, tối 19:00; còn lại null.",
   "- day_flag: đánh dấu ngày. kind là sick (ốm), travel (đi xa), other (nghỉ vì việc khác) hoặc null để bỏ đánh dấu; day dạng YYYY-MM-DD, hôm nay hoặc tối đa 6 ngày trước.",
-  "- set: một hiệp của buổi đang tập. Chỉ khi có Buổi đang tập; exerciseId lấy đúng id trong danh sách đó. loadKg là số ký của tạ (null nếu bài không mang tạ), reps là số lần, repsLeft là số lần còn làm thêm được nếu người dùng nói (“còn 2”), không nói thì null.",
+  "- set: một hiệp của buổi đang tập. Chỉ khi có Buổi đang tập; exerciseId lấy đúng id trong danh sách đó. loadKg là số ký của tạ (null nếu bài không mang tạ), reps là số lần, repsLeft là số lần còn làm thêm được nếu người dùng nói (“còn 2”), không nói thì null. Bài mà hiệp tới ghi “giây” (plank, farmer carry…) thì reps là số giây giữ được và repsLeft luôn null.",
   "- start_session: khi người dùng muốn ghi hiệp mà không có buổi đang tập; reply bảo họ mở buổi tập. Không có trường nào khác.",
 ].join("\n");
 
