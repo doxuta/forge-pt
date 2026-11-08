@@ -66,7 +66,7 @@ export const INVENTORY: Row[] = [
 /** code-food-probe.txt: the 85 phrases. */
 export const PROBE: Row[] = [
   ["2 lát bánh mì đen", "banh-mi-den"],
-  ["1 lát bánh mì", "banh-mi-khong", "banh-mi-thit"],
+  ["1 lát bánh mì", "banh-mi-sandwich", "banh-mi-khong", "banh-mi-thit"],
   ["1 củ khoai lang", "khoai-lang-luoc"],
   ["2 khúc cá", "ca-kho-to", "ca-chien"],
   // Giò thủ and giò bò are sliced too.

@@ -5186,7 +5186,7 @@
   {
     "id": "banh-mi-sandwich",
     "nameVi": "Bánh mì sandwich",
-    "aliases": ["bánh mì gối", "bánh mì lát"],
+    "aliases": ["bánh mì gối", "bánh mì lát", "lát bánh mì"],
     "category": "banh-xoi-chao",
     "priority": "A",
     "serving": "1 lát",

@@ -128,6 +128,8 @@ describe("pins (spec §5.1, §5.2)", () => {
     for (const [q, id, n] of [
       ["2 khúc cá", "ca-kho-to", 2],
       ["2 lát bánh mì đen", "banh-mi-den", 2],
+      // A slice of bread is the sandwich loaf's slice, not two filled bánh mì.
+      ["2 lát bánh mì", "banh-mi-sandwich", 2],
       ["1 củ khoai lang", "khoai-lang-luoc", 1],
       ["1 bịch sữa", "sua-tuoi-co-duong", 1],
       ["1 thanh protein", "thanh-protein", 1],
