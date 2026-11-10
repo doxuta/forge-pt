@@ -39,6 +39,12 @@ it("shows the owner a draining ring and no diagnostics without ?chan-doan=1", as
   renderAt("/thu-nghiem");
   expect(await screen.findByRole("heading", { name: "Đồng hồ nghỉ" })).toBeInTheDocument();
   expect(timerText()).toBe("Nghỉ 1:30");
+  // The button lines up with the card above it (the page margin, not Konsta's 16 px block).
+  const card = screen.getByText("Chưa bắt đầu").closest("section");
+  expect(card).toHaveClass("mx-[var(--margin)]");
+  expect(screen.getByRole("button", { name: "Bắt đầu" }).parentElement).toHaveClass(
+    "mx-[var(--margin)]",
+  );
   expect(screen.queryByText(/Chẩn đoán/)).toBeNull();
   expect(screen.queryByTestId("AudioContext")).toBeNull();
   expect(document.body.textContent).not.toMatch(/AudioContext|audioSession/);
