@@ -71,6 +71,7 @@ Mỗi chỉ số có đúng một màu, giống nhau trên mọi màn, cho glyph
 - `Section` đặt header bên ngoài card, thẳng hàng với chữ bên trong (`px-[calc(var(--margin)+16px)]`). Mặc định header kiểu dashboard (`t-title2`). Prop `list` cho header kiểu Cài đặt (`t-head text-text-2`). `action` nằm bên phải, `footer` là chú thích `t-foot`. `GroupTitle` chỉ còn cho màn cũ.
 - Đầu card dùng `CardHeader`: glyph 17px theo màu chỉ số, tên `t-head text-text`, và action tuỳ chọn. Một tile dẫn sang màn khác có `ChevronCircle`.
 - List tự dựng gồm `.rows` (card 24px, hairline giữa các hàng, thụt 16px) và `.row` (cao tối thiểu 44px, `:active` đổi nền). Một hàng dẫn sang màn khác dùng `LinkRow` (chữ `text-text` kèm chevron, như hàng của Cài đặt iOS). Một hàng làm việc ngay dùng `ActionRow` (chữ tint, không chevron). Phần giải thích của một card ("Tìm hiểu thêm về …", "Cách Forge …") là hàng cuối nằm trong chính card đó, dùng `MoreRow`: glyph ⓘ, chữ `t-sub text-text-2`, chevron, dưới một hairline (`padded` cho card `p-4`). Không đặt nó thành card riêng và không tô cam: cam chỉ còn nghĩa "bấm vào đây để làm một việc" (2026-11-11; trước đó mọi hàng bấm được đều cam, nên việc chính của màn không nổi lên). Form dùng `FieldRow` đặt trong `List`. Link nằm trong chữ dùng `LINK_BUTTON`, nút chọn chưa chọn dùng `CHOICE`.
+- Segmented control dùng `Segmented strong` của Konsta, và `styles.css` vẽ lại nó theo iOS ở cả hai chế độ: nền `fill-3`, ô đang chọn màu `--color-thumb` (trắng ở chế độ sáng, `#636366` ở chế độ tối), chữ đang chọn `text-text` semibold. Không tự đặt màu cho từng control. Câu hỏi chưa ai trả lời mà Forge đã ngầm định một đáp án thì thêm class `seg-assumed`: đáp án ngầm định nằm trên ô nhạt, phẳng, `aria-pressed` vẫn là `false` (2026-11-11; trước đó ô chọn ở chế độ tối là khối `#ccc` chữ đen, và câu hỏi chưa trả lời trông như bị tắt).
 - Mọi vùng chạm từ 44pt trở lên (`min-h-11`, hoặc `size-11` như `GlassButton`).
 - Bo góc đồng tâm: bo bên trong = bo bên ngoài − padding. Phần tử con không bao giờ tròn hơn cha.
 
@@ -78,7 +79,8 @@ Mỗi chỉ số có đúng một màu, giống nhau trên mọi màn, cho glyph
 |---|---|
 | Card, list inset (`.rows`) | 24px (`rounded-3xl`) |
 | Thứ nằm trong card `p-4` · card `p-3` | 8px (`rounded-lg`) · 12px (`rounded-xl`) |
-| Ô nhập, nút xám trong dòng | 12px (`rounded-xl`) |
+| Ô nhập, nút xám trong dòng, nền segmented control | 12px (`rounded-xl`) |
+| Ô đang chọn của segmented control (nền 12px, đệm 2px) | 10px |
 | Ảnh hoặc hero đứng riêng ngoài card (`ExerciseCover` ở màn buổi tập), thứ trong card `p-2` | 16px (`rounded-2xl`) |
 | `IconTile` 29px · menu + | 7px · 26px |
 | Tab bar, nút kính, chip, pill | `rounded-full` |

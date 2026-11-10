@@ -61,6 +61,8 @@
   --color-destructive: #e9152d;
   /* The band between the + menu's groups. */
   --color-menu-gap: rgb(0 0 0 / 0.08);
+  /* The thumb of a segmented control: white on its grey track, a lighter grey in the dark. */
+  --color-thumb: #ffffff;
 
   /* Settings icon tiles (solid under a white glyph): the light values in both schemes. */
   --color-tile-gray: #8e8e93;
@@ -103,6 +105,7 @@
   --color-sleep: #7d7aff;
   --color-destructive: #ff4245;
   --color-menu-gap: rgb(0 0 0 / 0.3);
+  --color-thumb: #636366;
 }
 
 @media (prefers-contrast: more) {
@@ -254,6 +257,39 @@ body {
    text. Unlayered, so it wins over the utility. */
 .dark .text-primary {
   color: var(--color-ink);
+}
+
+/* Segmented controls as iOS draws them, in both schemes: a grey track with 12px corners, the
+   thumb 2px in with 10px corners (concentric), the picked words in the label colour, semibold.
+   Konsta's own dark thumb was a #ccc slab with 4px corners under black words, the brightest
+   thing on the screen. Unlayered, so it wins over Konsta's utilities. */
+.k-segmented {
+  border-radius: 12px;
+  padding: 2px;
+  background: var(--color-fill-3);
+}
+.k-segmented > span.absolute {
+  border-radius: 10px;
+  background: var(--color-thumb);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.12),
+    0 0 0 0.5px rgb(0 0 0 / 0.04);
+}
+.k-segmented > .k-button {
+  border-radius: 10px;
+  color: var(--color-text);
+}
+.k-segmented > .k-segmented-strong-button-active {
+  font-weight: 600;
+}
+/* A question nobody answered yet shows the answer Forge assumes on a fainter, flat thumb: it
+   reads as a choice still to confirm, where three bare words on a track read as switched off. */
+.k-segmented.seg-assumed > span.absolute {
+  background: var(--color-fill-2);
+  box-shadow: none;
+}
+.k-segmented.seg-assumed > .k-segmented-strong-button-active {
+  font-weight: 400;
 }
 
 /* Konsta's inset lists sit a fixed 16px in; follow --margin instead. Unlayered, so it wins. */

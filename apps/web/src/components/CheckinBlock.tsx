@@ -95,6 +95,8 @@ export function CheckinBlock() {
   // Logs count only when they say "more" (logged food runs low, so real intake is higher still).
   const logged = intake?.fromLogs?.answer === "more" ? "more" : null;
   const answer = intake ? (intake.answer ?? logged) : null;
+  // Nothing typed and nothing read from the logs: the week counts as "Gần đúng" until answered.
+  const assumed = intake !== null && intake.answer === null && logged === null;
   const edge = data.reasons.find((r) => r.ruleId === "checkin.recheck")?.params?.edge;
   const held =
     holdLine(status, data.reasons.find((r) => r.ruleId === "checkin.calibrating")?.params) ??
@@ -237,13 +239,17 @@ export function CheckinBlock() {
                 <legend className="float-left mb-2 w-full t-head">
                   {t("Tuần qua bạn ăn thế nào so với chỉ tiêu?")}
                 </legend>
-                <Segmented strong className="clear-both">
+                {/* Unanswered, Forge counts the week as "Gần đúng" (the line under says so): that
+                    segment sits on a fainter thumb (seg-assumed in styles.css), a choice still to
+                    confirm. Three bare words on a track read as a control switched off. Not
+                    pressed: nothing was answered yet. */}
+                <Segmented strong className={`clear-both ${assumed ? "seg-assumed" : ""}`}>
                   {ANSWERS.map(([answer, label]) => (
                     <SegmentedButton
                       key={answer}
                       type="button"
                       className="min-h-11"
-                      active={(intake.answer ?? logged) === answer}
+                      active={(intake.answer ?? logged ?? "about") === answer}
                       aria-pressed={intake.answer === answer}
                       disabled={busy}
                       onClick={() => onAnswer(answer)}

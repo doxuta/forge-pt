@@ -423,6 +423,13 @@ it("asks how last week's eating compared with the target and sends one tap", asy
     expect(b).toHaveAttribute("type", "button");
     expect(b.className).toMatch(/min-h-11/);
   }
+  // Unanswered, the control does not look switched off: the answer Forge assumes sits on a
+  // fainter thumb (seg-assumed), picked for the eye and still not pressed.
+  const track = group.querySelector(".k-segmented") as HTMLElement;
+  expect(track).toHaveClass("seg-assumed");
+  expect(within(group).getByRole("button", { name: "Gần đúng" })).toHaveClass(
+    "k-segmented-strong-button-active",
+  );
   fireEvent.click(within(group).getByRole("button", { name: "Nhiều hơn" }));
   expect(
     await screen.findByText(
@@ -435,6 +442,11 @@ it("asks how last week's eating compared with the target and sends one tap", asy
   expect(
     screen.queryByText("Chưa trả lời thì Forge coi như bạn ăn gần đúng chỉ tiêu."),
   ).not.toBeInTheDocument();
+  // Answered: the full thumb, on the answer given.
+  expect(document.querySelector(".k-segmented")).not.toHaveClass("seg-assumed");
+  expect(screen.getByRole("button", { name: "Gần đúng" })).not.toHaveClass(
+    "k-segmented-strong-button-active",
+  );
 });
 
 it("thanks a 'less' answer and keeps the target", async () => {
@@ -1136,10 +1148,15 @@ it("pre-fills only a logged 'more', and shows a low log without applying it", as
   cleanup();
   openWeek({ "/api/targets/today": [200, logs("less", 1900)] });
   group = await screen.findByRole("group", { name: QUESTION });
-  // None is highlighted: all three buttons look alike.
-  const look = (name: string) => within(group).getByRole("button", { name }).className;
-  expect(look("Ít hơn")).toBe(look("Gần đúng"));
-  expect(look("Nhiều hơn")).toBe(look("Gần đúng"));
+  // The low log is not applied: "Ít hơn" looks as "Nhiều hơn" does, and nothing is pressed. What
+  // Forge assumes until an answer ("Gần đúng", the line under says so) sits on the fainter thumb,
+  // so the control never reads as switched off.
+  const button = (name: string) => within(group).getByRole("button", { name });
+  expect(button("Ít hơn").className).toBe(button("Nhiều hơn").className);
+  for (const name of ["Ít hơn", "Gần đúng", "Nhiều hơn"])
+    expect(button(name)).toHaveAttribute("aria-pressed", "false");
+  expect(group.querySelector(".k-segmented")).toHaveClass("seg-assumed");
+  expect(button("Gần đúng")).toHaveClass("k-segmented-strong-button-active");
   expect(
     screen.getByText(/Món bạn ghi thường thiếu so với thực tế, nên Forge không tự điền/),
   ).toBeInTheDocument();
