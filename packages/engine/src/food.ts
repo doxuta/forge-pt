@@ -1,4 +1,4 @@
-import { daysBetween } from "./time.ts";
+import { addDays, daysBetween, localDate } from "./time.ts";
 
 // Food logging. The dish store is versioned content (@forge/content/foods); everything here is
 // pure, so the web and the API compute the same numbers.
@@ -21,6 +21,61 @@ export const FOOD_DAYS_BACK = 7;
 /** Whether `day` is one Bữa ăn can still log, list and fix, seen from `today`. */
 export const foodDayOk = (day: string, today: string): boolean =>
   day <= today && daysBetween(day, today) <= FOOD_DAYS_BACK;
+
+// Which day and meal a time belongs to. A line's day is always the Vietnam date of its loggedAt
+// (the outbox schema holds them together), so "last night's dinner logged after midnight" is a
+// matter of which day and time the meal sheet offers, never of a second kind of day.
+
+export type Meal = "sang" | "trua" | "chieu" | "toi";
+
+const VN_HH_MM = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
+/** "07:30": the time of an instant in Vietnam, zero-padded, so two of them compare as strings. */
+export const foodTime = (at: Date): string => VN_HH_MM.format(at);
+
+/** The meal of a line, by its time in Vietnam: before 10:30, 14:30, 17:30, then the evening. */
+export function mealOf(loggedAt: string): Meal {
+  const hhmm = foodTime(new Date(loggedAt));
+  if (hhmm < "10:30") return "sang";
+  if (hhmm < "14:30") return "trua";
+  if (hhmm < "17:30") return "chieu";
+  return "toi";
+}
+
+/**
+ * The small hours: before `before`, what is logged is most likely the evening before (a late
+ * dinner written down past midnight), and it is offered on that day at `time`, a dinner hour.
+ * ponytail: one fixed hour, not his usual one; the time field is one tap away.
+ */
+export const FOOD_LATE = { before: "04:00", time: "21:00" } as const;
+
+/** Whether `now` is in the small hours, in Vietnam. */
+export const foodLate = (now: Date): boolean => foodTime(now) < FOOD_LATE.before;
+
+/** The day the meal sheet opens on at `now`: yesterday in the small hours, else today. */
+export const foodDayAt = (now: Date): string => addDays(localDate(now), foodLate(now) ? -1 : 0);
+
+/**
+ * The time of a meal on `day` when none was picked: now on today; on a day gone by the clock's
+ * time, or the dinner hour when the sheet opened in the small hours (`late`).
+ */
+export const foodTimeOn = (day: string, now: Date, late: boolean): string =>
+  late && day !== localDate(now) ? FOOD_LATE.time : foodTime(now);
+
+/**
+ * The time a logged line takes when it moves from day `from` to day `to` with its time untouched:
+ * its own, but a small-hours time moved to an earlier day is that evening's dinner, and a time
+ * still to come on today is now.
+ */
+export function foodTimeMoved(hhmm: string, from: string, to: string, now: Date): string {
+  if (to < from && hhmm < FOOD_LATE.before) return FOOD_LATE.time;
+  return to !== from && to === localDate(now) && hhmm > foodTime(now) ? foodTime(now) : hhmm;
+}
 
 export type FoodNutrients = { kcal: number; proteinG: number; fatG: number; carbG: number };
 
