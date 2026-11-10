@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const S = process.env.FORGE_TOUR ?? `${process.env.HOME}/.cache/forge-tour/scratch`;
 const OUT = S + "/tour";
-const BASE = "https://localhost:3105";
+const BASE = process.env.FORGE_BASE ?? "https://localhost:3105";
 const users = JSON.parse(readFileSync(S + "/tour-users.json", "utf8"));
 users.owner = { token: readFileSync(process.env.HOME + "/.cache/forge-e2e/token", "utf8").trim() };
 const ROUTES = [

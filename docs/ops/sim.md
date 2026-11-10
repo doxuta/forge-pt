@@ -28,6 +28,9 @@ tools/sim/sim.sh
 curl -sk https://localhost:3105/api/health
 ```
 
+A second sim for another checkout runs beside the first: `FORGE_SIM_PORT=3115 tools/sim/sim.sh`
+(web on 3115, API on 3116, same database), and the shooters take `FORGE_BASE=https://localhost:3115`.
+
 `sim.sh` serves this checkout's `apps/web/dist`, so rebuild after a web change. It refuses to
 start if `a.env` does not point at the sim database.
 
