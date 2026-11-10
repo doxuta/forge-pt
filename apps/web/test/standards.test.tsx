@@ -39,14 +39,18 @@ function show(
   series: Record<string, unknown>,
   profile: Record<string, unknown> = {},
   hidden = false,
+  targets: Record<string, unknown> | null = { trendKg: 58.2, lastWeighIn: { day, kg: 58.4 } },
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
   client.setQueryData(["profile"], {
-    profile: { heightCm: 172, sex: "male", weightKg: 58.2, ...profile },
+    // The weight typed at onboarding, long out of date: never the one graded.
+    profile: { heightCm: 172, sex: "male", weightKg: 45, ...profile },
   });
   client.setQueryData(["body"], { series });
+  // The weight comes with today's targets: the average of the weigh-ins.
+  if (targets) client.setQueryData(["targets", "today"], targets);
   return render(
     <QueryClientProvider client={client}>
       <StandardsCard hidden={hidden} />
@@ -113,6 +117,18 @@ it("asks for the frame bone a standard needs, and shows a site not measured yet 
   // The calf has its standard (by the ankle) and no tape.
   expect(rowOf("Bắp chân").textContent).toBe("Bắp chânChưa đoChuẩn 33–34,9 cm");
   expect(screen.getByText("Không vòng nào đã đo dưới chuẩn.")).toBeInTheDocument();
+});
+
+it("grades the weight of today's targets, never the profile's old one, and none while they are unread", () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+  const first = show(OWNER, {}, false, null);
+  expect(screen.queryByText("Cân nặng")).toBeNull();
+  expect(screen.getByText("Vòng 1 – ngực")).toBeInTheDocument();
+  first.unmount();
+  // No average yet: the last weigh-in.
+  show(OWNER, {}, false, { trendKg: null, lastWeighIn: { day, kg: 54.5 } });
+  expect(rowOf("Cân nặng").textContent).toBe("Cân nặng54,5 kgChuẩn 54,8–68 kgDưới chuẩn");
+  vi.unstubAllGlobals();
 });
 
 it("says where the standards come from, one tap away", () => {

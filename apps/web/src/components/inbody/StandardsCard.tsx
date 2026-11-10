@@ -113,28 +113,37 @@ export function StandardsCard({ hidden }: { hidden: boolean }) {
   const [why, setWhy] = useState(false);
   const profile = useQuery(profileQueryOptions).data?.profile;
   const series = useQuery(bodyQueryOptions).data?.series;
-  // The targets are asked for by Hôm nay (TargetCard), never here: the last ones it got do.
-  const targets = useQuery({ ...targetsQueryOptions, enabled: false }).data ?? savedTargets();
+  // Today's weight comes with the targets (the average, else the last weigh-in). Asked for here
+  // too, as this screen can be the first one opened: the profile is there by then, so no 409.
+  const targets = useQuery({ ...targetsQueryOptions, enabled: !!profile }).data ?? savedTargets();
   const grades = useMemo(
     () => (profile && series ? siteGrades(profile, latestGirths(series)) : null),
     [profile, series],
   );
   if (!profile || !grades) return null;
 
-  const weightKg = targets?.trendKg ?? targets?.lastWeighIn?.kg ?? profile.weightKg ?? null;
+  // Never the profile's weight while the targets are unread: it is the one typed at onboarding,
+  // which may be months old. With no weigh-in at all it is the only one there is.
+  const weightKg = targets
+    ? (targets.trendKg ?? targets.lastWeighIn?.kg ?? profile.weightKg)
+    : null;
   const weight = weightStandard(profile.heightCm, weightKg);
   const fatHigh = fatHighOf(grades);
   const rows: Row[] = [
-    {
-      key: "weight",
-      name: t("Cân nặng"),
-      kind: "weight",
-      unit: "kg",
-      value: weightKg === null ? null : Math.round(weightKg * 10) / 10,
-      low: weight.lowKg,
-      high: weight.highKg,
-      grade: weight.grade,
-    },
+    ...(weightKg === null
+      ? []
+      : [
+          {
+            key: "weight",
+            name: t("Cân nặng"),
+            kind: "weight" as const,
+            unit: "kg" as const,
+            value: Math.round(weightKg * 10) / 10,
+            low: weight.lowKg,
+            high: weight.highKg,
+            grade: weight.grade,
+          },
+        ]),
     ...grades.flatMap((g): Row[] =>
       g.std
         ? [
@@ -171,9 +180,12 @@ export function StandardsCard({ hidden }: { hidden: boolean }) {
             ? t("Dưới chuẩn: {sites}.", { sites: listed(below) })
             : t("Không vòng nào đã đo dưới chuẩn.")}
       </p>
-      <div className="rows [&>*+*]:border-t [&>*+*]:border-separator">
+      <div className="rows">
         {rows.map((row) => (
-          <StandardRow key={row.key} row={row} fatHigh={fatHigh} hidden={hidden} />
+          // One child per row: the list's hairline is drawn on it (styles.css .rows).
+          <div key={row.key}>
+            <StandardRow row={row} fatHigh={fatHigh} hidden={hidden} />
+          </div>
         ))}
       </div>
       {bones.map((bone) => (
