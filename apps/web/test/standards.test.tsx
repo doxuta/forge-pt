@@ -40,6 +40,7 @@ function show(
   profile: Record<string, unknown> = {},
   hidden = false,
   targets: Record<string, unknown> | null = { trendKg: 58.2, lastWeighIn: { day, kg: 58.4 } },
+  week: Record<string, unknown> | null = null,
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
@@ -51,11 +52,13 @@ function show(
   client.setQueryData(["body"], { series });
   // The weight comes with today's targets: the average of the weigh-ins.
   if (targets) client.setQueryData(["targets", "today"], targets);
-  return render(
+  if (week) client.setQueryData(["week"], week);
+  const out = render(
     <QueryClientProvider client={client}>
       <StandardsCard hidden={hidden} />
     </QueryClientProvider>,
   );
+  return { ...out, client };
 }
 
 /** A row of the card by its name: "Vòng 1 – ngực" → its text, bar and all. */
@@ -129,6 +132,39 @@ it("grades the weight of today's targets, never the profile's old one, and none 
   show(OWNER, {}, false, { trendKg: null, lastWeighIn: { day, kg: 54.5 } });
   expect(rowOf("Cân nặng").textContent).toBe("Cân nặng54,5 kgChuẩn 54,8–68 kgDưới chuẩn");
   vi.unstubAllGlobals();
+});
+
+it("says what this week's plan does for the muscles of the sites under their standard", () => {
+  const client = show(OWNER).client;
+  // No week read yet (no programme, or offline): nothing about the plan.
+  expect(screen.queryByText(/Giáo án tuần này/)).toBeNull();
+  cleanup();
+  const row = (muscle: string, done: number, planned: number, focus?: { target: number }) => ({
+    muscle,
+    done,
+    planned,
+    min: 10,
+    max: 20,
+    ...(focus && { focus }),
+  });
+  show(OWNER, {}, false, undefined, {
+    volume: [
+      row("chest", 4, 8, { target: 14 }),
+      row("lats", 3, 9),
+      row("side_delts", 0, 6),
+      row("biceps", 2, 6),
+    ],
+  });
+  expect(client).toBeDefined();
+  expect(screen.getByText("Giáo án tuần này cho các vòng dưới chuẩn:")).toBeInTheDocument();
+  const line = (name: string) => screen.getByText(name).closest(".row")?.textContent;
+  // Chest and shoulders are under: the chest tape's muscles and the side delts, never the arm's.
+  expect(line("Ngực")).toBe("NgựcForge đang ưu tiên nhóm này12 hiệp (đã tập 4)");
+  expect(line("Xô")).toBe("Xô12 hiệp (đã tập 3)");
+  expect(line("Vai giữa")).toBe("Vai giữa6 hiệp (đã tập 0)");
+  expect(screen.queryByText("Tay trước")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Chọn nhóm ưu tiên" }));
+  expect(navigate).toHaveBeenCalledWith({ to: "/phan-tich" });
 });
 
 it("says where the standards come from, one tap away", () => {

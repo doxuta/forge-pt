@@ -1,6 +1,7 @@
 import {
   type Grade,
   gradeSite,
+  type Muscle,
   SITES,
   type Site,
   type SiteStandard,
@@ -67,3 +68,18 @@ export function gradeLook(
 /** Whether the waist is over its limit: then a big girth is not read as muscle. */
 export const fatHighOf = (grades: readonly SiteGrade[]): boolean =>
   grades.some((g) => g.site === "waist" && g.grade === "above");
+
+/**
+ * The muscle groups that fill a tape site, for "what the plan does about a site under its
+ * standard": the chest tape goes round the lats too, the shoulder tape over the side delts. The
+ * neck has no lifts of its own. A Forge choice, wider than the engine's lag rule (focus.ts), which
+ * decides priorities and is not read from here.
+ */
+export const SITE_MUSCLES: Partial<Record<Site, readonly Muscle[]>> = {
+  chest: ["chest", "lats"],
+  shoulder: ["side_delts"],
+  arm: ["biceps", "triceps"],
+  hip: ["glutes"],
+  thigh: ["quads", "hamstrings"],
+  calf: ["calves"],
+};
