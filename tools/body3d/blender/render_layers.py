@@ -8,6 +8,7 @@ spec = {
   "size": [900, 1300],              # pixels
   "background": [0.1, 0.1, 0.11],
   "layers": [{"npz": "file.npz", "color": [r, g, b, a], "P": "P", "T": "T", "name": "bones"}],
+                                    # "C": "C" instead of "color": a colour per vertex from the file
   "views": [{"name": "front", "yaw": 0, "pitch": 0, "center": [0, 0.88, 0], "span": 1.9}]
 }
 Arrays are in the app's frame (metres, y up, the figure faces +z, its left at +x). yaw turns the body
@@ -27,6 +28,7 @@ scene = bpy.context.scene
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
 
+per_vertex = False
 for layer in spec["layers"]:
     data = np.load(layer["npz"])
     P = np.asarray(data[layer.get("P", "P")], np.float64)
@@ -46,13 +48,20 @@ for layer in spec["layers"]:
     if layer.get("smooth", True):
         me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
     ob = bpy.data.objects.new(me.name, me)
-    ob.color = layer["color"]
+    ob.color = layer.get("color", [1, 1, 1, 1])
+    if layer.get("C"):
+        rgb = np.asarray(data[layer["C"]], np.float32)
+        attr = me.color_attributes.new("C", "FLOAT_COLOR", "POINT")
+        attr.data.foreach_set("color", np.c_[rgb, np.ones(len(rgb), np.float32)].ravel())
+        per_vertex = True
     scene.collection.objects.link(ob)
 
 scene.render.engine = "BLENDER_WORKBENCH"
 shading = scene.display.shading
 shading.light = "STUDIO"
-shading.color_type = "OBJECT"
+shading.color_type = "VERTEX" if per_vertex else "OBJECT"
+if spec.get("flat"):  # colours as they are, no studio light: for looking at baked values
+    shading.light = "FLAT"
 shading.show_cavity = True
 shading.cavity_type = "BOTH"
 shading.show_object_outline = False

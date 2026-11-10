@@ -7,7 +7,7 @@ import {
   localMidnight,
   TEMPLATES,
 } from "@forge/engine";
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 
 // habitStatus looks back at most 14 days, plus the earlier days of that day's week.
 const SESSION_WINDOW_DAYS = 21;
@@ -23,7 +23,13 @@ export async function loadHabit(db: Db, userId: string, now: Date): Promise<Habi
       .orderBy(desc(programs.startedAt))
       .limit(1),
     db
-      .select({ status: sessions.status, startedAt: sessions.startedAt })
+      .select({
+        status: sessions.status,
+        startedAt: sessions.startedAt,
+        // Table names spelled out: a one-table select renders its columns bare, and a bare "id"
+        // inside the subquery would be set_logs' own.
+        hasSet: sql<boolean>`exists (select 1 from "set_logs" where "set_logs"."session_id" = "sessions"."id")`,
+      })
       .from(sessions)
       .where(
         and(
@@ -40,10 +46,12 @@ export async function loadHabit(db: Db, userId: string, now: Date): Promise<Habi
       ),
   ]);
   if (!program) return null;
-  // A session in progress today already counts as training today.
+  // A session in progress today already counts as training today. One still open from an earlier
+  // day counts for that day once a set was logged in it: it was trained, only never closed, and
+  // must not read as a missed day to the reminder (audit 2026-11-11, finding 11).
   const trainedDays = rows
-    .map((s) => ({ status: s.status, day: localDate(s.startedAt) }))
-    .filter((s) => s.status === "done" || s.day === today)
+    .map((s) => ({ ...s, day: localDate(s.startedAt) }))
+    .filter((s) => s.status === "done" || s.day === today || s.hasSet)
     .map((s) => s.day);
   return habitStatus({
     trainedDays,

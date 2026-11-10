@@ -42,6 +42,9 @@ const plausible = (at: Date, now: Date) =>
 // after the screen said "Đã thêm". Further ahead it is a time that has not come.
 const CLAMP_AHEAD_MS = 60 * 60_000;
 
+/** sessions.paused_ms is a 32-bit integer: about 24 days. */
+const MAX_PAUSED_MS = 2_147_483_647;
+
 /** A workout time: up to an hour ahead it is the server's now (CLAMP_AHEAD_MS); null further ahead. */
 function notAhead(at: Date, now: Date): Date | null {
   if (at.getTime() > now.getTime() + CLAMP_AHEAD_MS) return null;
@@ -287,6 +290,22 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
           jointPain: null,
         })
         .where(eq(sessions.id, op.id));
+      return "applied";
+    }
+    case "session.resume": {
+      const access = await sessionAccess(tx, op.id, userId);
+      if (typeof access === "string") return access;
+      const at = notAhead(new Date(op.at), now);
+      if (access.status !== "in_progress" || !at) return "invalid";
+      // The phone sends the whole paused time, so a retry or an older op changes nothing. Never
+      // more than the time since the start, nor than the column holds (a session left for weeks).
+      const pausedMs = Math.min(
+        op.pausedMs,
+        Math.max(0, at.getTime() - access.startedAt.getTime()),
+        MAX_PAUSED_MS,
+      );
+      if (pausedMs <= access.pausedMs) return "duplicate";
+      await tx.update(sessions).set({ pausedMs }).where(eq(sessions.id, op.id));
       return "applied";
     }
     case "session.finish":

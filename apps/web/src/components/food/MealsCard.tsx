@@ -2,13 +2,15 @@ import {
   FOOD_QTY,
   type FoodLogItem,
   foodDayOk,
+  foodTimeMoved,
   foodTotals,
   localDate,
+  nutrientsFor,
   type RecentFood,
 } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { Block, Button } from "konsta/react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   asNew,
   atTime,
@@ -16,18 +18,23 @@ import {
   foodTodayQueryOptions,
   type Meal,
   mealOf,
+  setFoodShownDay,
   timeOf,
   useFoodLog,
+  useUnsavedFood,
 } from "../../data/food.ts";
 import { ApiError } from "../../lib/api.ts";
 import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
 import { t } from "../../lib/i18n.ts";
 import { numberVi } from "../../lib/numbers.ts";
+import { dayWord } from "../DayFlagSheet.tsx";
 import { BowlIcon, ChevronRightIcon, CupIcon, MealIcon, RiceIcon } from "../icons.tsx";
 import { ModalSheet, SheetTitle } from "../ModalSheet.tsx";
 import { EmptyState, Section } from "../ui.tsx";
+import { useStore } from "./FoodLogSheet.tsx";
 import {
   DayChoice,
+  dayInSentence,
   EatenAt,
   perServing,
   proteinAsk,
@@ -35,6 +42,7 @@ import {
   type Serving,
   ServingFields,
   Servings,
+  SizeChoice,
   servingsTotal,
 } from "./fields.tsx";
 import type { UndoNote } from "./UndoToast.tsx";
@@ -73,10 +81,11 @@ export function lineDetail(item: FoodLogItem, hidden: boolean): string {
 }
 
 /**
- * One logged dish, of today or a past day: change its servings, the time it was eaten (on its own
- * day) and, for a dish typed in or estimated by AI, its kcal and protein; or delete it. A store
- * dish's numbers follow its servings (the server recomputes them from the store). Render only
- * while open.
+ * One logged dish, of today or a past day: change its servings, the day and time it was eaten,
+ * for a store dish its size (S/M/L) and, for a dish typed in or estimated by AI, its kcal and
+ * protein; or delete it. A store dish's numbers follow its size and servings (the server
+ * recomputes them from the store). Every change is one edit: the line logged again, as changed,
+ * in the old one's place. Render only while open.
  */
 function FoodLineSheet({
   item,
@@ -96,18 +105,31 @@ function FoodLineSheet({
   const base = perServing(item);
   const [quantity, setQuantity] = useState(item.quantity);
   const eaten = new Date(item.loggedAt);
-  const day = localDate(eaten);
-  const [time, setTime] = useState(timeOf(eaten));
+  const lineDay = localDate(eaten);
+  const today = localDate(new Date());
+  // The day picked; one that midnight has pushed off the day choice's week is the line's own.
+  const [picked, setDay] = useState(lineDay);
+  const day = foodDayOk(picked, today) ? picked : lineDay;
+  // The time typed, null while untouched: then the line's own, or on another day one that fits
+  // it (00:40 moved back a day is last night's dinner, not that day's breakfast).
+  const [typedTime, setTime] = useState<string | null>(null);
+  const time = typedTime ?? foodTimeMoved(timeOf(eaten), lineDay, day, new Date());
   const [kcal, setKcal] = useState(String(base.kcal));
   const [protein, setProtein] = useState(numberVi(base.proteinG));
+  // A store dish's size: its numbers at another size come from the dish list, which loads here.
+  const [size, setSize] = useState(item.size);
+  const store = useStore(!custom);
+  const food = store && store !== "failed" && item.foodId ? store.foodById(item.foodId) : undefined;
 
-  // The field shows minutes only: an untouched time keeps the line's exact instant.
-  const timeChanged = time !== "" && time !== timeOf(eaten);
+  // The field shows minutes only: an untouched time on its own day keeps the line's exact instant.
+  const timeChanged = day !== lineDay || time !== timeOf(eaten);
   const at = timeChanged ? atTime(day, time) : eaten;
+  // Judged on the day picked: 20:30 has not come on today at 00:45, and has on yesterday.
   const future = at > new Date();
   const typed = kcal !== String(base.kcal) || protein !== numberVi(base.proteinG);
   /** The numbers at `q` servings; null while typed numbers cannot be logged. */
   const totalAt = (q: number): Serving | null => {
+    if (size !== item.size) return food && size ? nutrientsFor(food, size, q) : null;
     if (q === item.quantity && !typed) return item; // untouched: exactly as logged, no drift
     // A custom line also keeps within what a custom line may hold.
     if (custom) return servingsTotal(base, kcal, protein, q);
@@ -120,7 +142,7 @@ function FoodLineSheet({
     };
   };
   const total = totalAt(quantity);
-  const changed = quantity !== item.quantity || timeChanged || typed;
+  const changed = quantity !== item.quantity || size !== item.size || timeChanged || typed;
   // Typed numbers whose protein alone passes the kcal: asked once, a second tap saves them.
   const [asked, setAsked] = useState<string | null>(null);
   const numbers = total && `${total.kcal}|${total.proteinG}`;
@@ -132,6 +154,7 @@ function FoodLineSheet({
     const { id: _id, loggedAt: _at, ...rest } = item;
     const line: RecentFood = {
       ...rest,
+      size,
       quantity,
       kcal: total.kcal,
       proteinG: total.proteinG,
@@ -147,9 +170,16 @@ function FoodLineSheet({
       setFailed(t("Không lưu được. Thử lại."));
       return;
     }
-    // Hoàn tác puts the dish back as it was, at its old time.
+    // Hoàn tác puts the dish back as it was, on its old day at its old time. A dish moved to
+    // another day leaves the list he is looking at: the note says where it went.
     onNote({
-      text: t("Đã sửa {name}.", { name: item.name }),
+      text:
+        day === lineDay
+          ? t("Đã sửa {name}.", { name: item.name })
+          : t("Đã chuyển {name} sang {day}.", {
+              name: item.name,
+              day: dayInSentence(day, today),
+            }),
       undo: () => replace(next, asNew(item), new Date(item.loggedAt)),
     });
     onClose();
@@ -172,13 +202,30 @@ function FoodLineSheet({
     onClose();
   }
 
-  const shownLine = { ...item, quantity, ...(total ?? {}) };
+  const shownLine = { ...item, size, quantity, ...(total ?? {}) };
   return (
     <ModalSheet label={item.name} onClose={onClose}>
       <SheetTitle onClose={onClose}>{item.name}</SheetTitle>
       <p className="px-4 pt-1 t-sub text-text-2">{lineDetail(shownLine, hidden)}</p>
       <div className="space-y-2 pt-3">
-        <EatenAt value={time} day={day} future={future} onChange={setTime} />
+        <EatenAt
+          value={time}
+          day={day}
+          future={future}
+          onChange={(value) => setTime(value || null)}
+          onDay={setDay}
+        />
+        {size && (
+          <div className="flex min-h-11 items-center justify-between gap-3 px-4">
+            <span className="t-body">{t("Cỡ phần")}</span>
+            <SizeChoice
+              size={size}
+              // Another size needs the dish list for its numbers: held back until it is here.
+              off={(s) => s !== item.size && !food}
+              onChange={setSize}
+            />
+          </div>
+        )}
         {custom && (
           <div className="space-y-2 px-4">
             <ServingFields
@@ -222,7 +269,7 @@ function FoodLineSheet({
           disabled={busy}
           onClick={onDelete}
         >
-          {day === localDate(new Date()) ? t("Xóa khỏi hôm nay") : t("Xóa món này")}
+          {lineDay === today ? t("Xóa khỏi hôm nay") : t("Xóa món này")}
         </Button>
         {ask && asked === numbers && (
           <p role="alert" className="text-center">
@@ -265,6 +312,22 @@ export function MealsCard({
   const pastDay = useQuery({ ...foodDayQueryOptions(day), enabled: past });
   const [hidden] = useHiddenNumbers();
   const [open, setOpen] = useState<FoodLogItem | null>(null);
+  const { remove, retry } = useFoodLog();
+  // A dish the server refused never vanishes unsaid: the note says so as it happens (in place of
+  // "Đã thêm …", so with no Hoàn tác), and the dish stays here, marked as not saved.
+  const unsaved = useUnsavedFood((items) =>
+    onNote({
+      text:
+        items.length === 1
+          ? t("Chưa lưu được {name}. Món này chưa được tính.", { name: items[0]?.name ?? "" })
+          : t("Chưa lưu được {n} món. Các món này chưa được tính.", { n: items.length }),
+    }),
+  );
+  // The meal sheet opens on the day shown here.
+  useEffect(() => {
+    setFoodShownDay(past ? day : null);
+    return () => setFoodShownDay(null);
+  }, [day, past]);
   if (todays.error instanceof ApiError && todays.error.status < 500) return null;
   if (!todays.data) return null;
   const data = past ? pastDay.data : todays.data;
@@ -285,6 +348,44 @@ export function MealsCard({
         }
       >
         <div id={MEALS_LIST_ID} className="rows scroll-mt-4">
+          {unsaved.length > 0 && (
+            <section aria-label={t("Chưa lưu được")}>
+              <h3 className="px-4 pt-3 pb-1 t-head text-text-2">{t("Chưa lưu được")}</h3>
+              <ul className="[&>li+li]:border-t [&>li+li]:border-separator">
+                {unsaved.map((item) => (
+                  <li key={item.id} className="ml-4 flex items-center gap-1 pr-2">
+                    <span className="min-w-0 flex-1 py-2.5">
+                      <span className="block t-body">{item.name}</span>{" "}
+                      <span className="block t-sub text-text-2">
+                        {`${dayWord(localDate(new Date(item.loggedAt)), today)} ${timeOf(new Date(item.loggedAt))} · ${lineDetail(item, hidden)}`}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={t("Ghi lại {name}", { name: item.name })}
+                      className="press-dim min-h-11 min-w-11 shrink-0 px-2 t-sub font-semibold text-ink"
+                      onClick={() => void retry(item).catch(() => {})}
+                    >
+                      {t("Ghi lại")}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t("Bỏ {name}", { name: item.name })}
+                      className="press-dim min-h-11 min-w-11 shrink-0 px-2 t-sub font-semibold text-destructive"
+                      onClick={() => void remove([item]).catch(() => {})}
+                    >
+                      {t("Bỏ")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="px-4 pt-1 pb-3 t-foot text-text-2">
+                {t(
+                  "Máy chủ không nhận nên các món này chưa được tính. Bấm Ghi lại để gửi lần nữa. Nếu vẫn không được, xem lại ngày giờ trên điện thoại.",
+                )}
+              </p>
+            </section>
+          )}
           {!data ? (
             pastDay.isError && (
               <p className="px-4 py-3 t-sub text-text-2">

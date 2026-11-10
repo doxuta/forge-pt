@@ -393,3 +393,9 @@ export const ArrowUpIcon = (p: IconProps) => (
     <path d="M12 19V5M6 11l6-6 6 6" />
   </Svg>
 );
+/** Skip to the next one: a play head against a bar ("Bỏ qua buổi này"). */
+export const SkipIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 5.5v13l9-6.5-9-6.5ZM18 5.5v13" />
+  </Svg>
+);

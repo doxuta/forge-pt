@@ -13,14 +13,39 @@ import { bodiesOf, mockFetch, pathOf, renderAt } from "./utils.tsx";
 vi.mock("../src/components/inbody/Body3D.tsx", async () => {
   const { createElement } = await import("react");
   return {
-    Body3D: (p: { mode: string; layer?: string; hidden: boolean; lean: unknown; fat: unknown }) =>
-      createElement("div", {
-        "data-testid": "body-3d",
-        "data-mode": p.mode,
-        "data-layer": p.layer,
-        "data-hidden": String(p.hidden),
-        "data-parts": p.lean && p.fat ? "lean+fat" : "none",
-      }),
+    Body3D: (p: {
+      mode: string;
+      layer?: string;
+      hidden: boolean;
+      lean: unknown;
+      fat: unknown;
+      onPart?: (part: unknown) => void;
+      detail?: import("react").ReactNode;
+    }) =>
+      createElement(
+        "div",
+        null,
+        createElement("div", {
+          "data-testid": "body-3d",
+          // A tap on the stand-in is a tap on the pec; a double click lets go of it.
+          onClick: () =>
+            p.onPart?.({
+              id: 7,
+              code: "PM",
+              vi: "Cơ ngực lớn",
+              en: "Pectoralis major",
+              group: "chest",
+              kind: "muscle",
+            }),
+          onDoubleClick: () => p.onPart?.(null),
+          "data-mode": p.mode,
+          "data-layer": p.layer,
+          "data-hidden": String(p.hidden),
+          "data-parts": p.lean && p.fat ? "lean+fat" : "none",
+        }),
+        // What the card says about the find goes right under the figure.
+        p.detail,
+      ),
   };
 });
 
@@ -150,6 +175,7 @@ function open(
     del?: Answer<Reply>;
     user?: typeof OWNER;
     path?: string;
+    week?: Reply;
   } = {},
 ) {
   const user = o.user ?? OWNER;
@@ -165,6 +191,7 @@ function open(
     "/api/inbody/history": () => answer(o.past ?? [201, { added: 1 }]),
     "/api/inbody/s1": () => answer(o.del ?? [204, null]),
     "/api/inbody/s9": [204, null],
+    "/api/week": o.week ?? [409, { error: "no_program" }],
   });
   return { fetchMock, ...renderAt(o.path ?? "/inbody") };
 }
@@ -667,6 +694,36 @@ it("dates the history charts in English when the app is", async () => {
   } finally {
     setLangForTest("vi");
   }
+});
+
+it("says what a tapped muscle's group trained this week, and links to its lifts", async () => {
+  const week = {
+    weekStart: "2026-11-09",
+    volume: [{ muscle: "chest", done: 6, planned: 5.6, min: 10, max: 20 }],
+  };
+  open({ view: FULL, week: [200, week] });
+  const body = await screen.findByRole("region", { name: "Cơ thể 3D" });
+  expect(within(body).queryByRole("link", { name: /Bài tập/ })).toBeNull();
+  fireEvent.click(within(body).getByTestId("body-3d"));
+  const more = await within(body).findByRole("group", { name: "Cơ ngực lớn" });
+  // The same words as Tuần này's row for the group.
+  expect(await within(more).findByText(/12 hiệp \(đã tập 6\) · nên 10–20/)).toBeInTheDocument();
+  expect(within(more).getByRole("link", { name: "Bài tập cho ngực" })).toHaveAttribute(
+    "href",
+    "/bai-tap?nhom=chest",
+  );
+  // Nothing tapped any more: the row goes.
+  fireEvent.doubleClick(within(body).getByTestId("body-3d"));
+  expect(within(body).queryByRole("group", { name: "Cơ ngực lớn" })).toBeNull();
+});
+
+it("still links a tapped muscle to its lifts when there is no week to read", async () => {
+  open({ view: FULL });
+  const body = await screen.findByRole("region", { name: "Cơ thể 3D" });
+  fireEvent.click(within(body).getByTestId("body-3d"));
+  const more = await within(body).findByRole("group", { name: "Cơ ngực lớn" });
+  expect(within(more).getByRole("link", { name: "Bài tập cho ngực" })).toBeInTheDocument();
+  expect(within(more).queryByText(/hiệp/)).toBeNull();
 });
 
 it("draws no 3D body for a scan without its parts", async () => {

@@ -1459,3 +1459,77 @@ it("keeps the weigh-ins so far through a small Hồ sơ correction, and restarts
   const goal = goalChangeRecord([start], recomp, day);
   expect(bodyEditRecord([start, goal], { ...recomp, heightCm: 176 }, day).largeChangeDay).toBe(day);
 });
+
+// Audit 2026-11-11, finding 2: the owner's body (172 cm, 56.1 kg, BMI 18.96, Forge's "low" band).
+describe("under BMI 20 the check-in never lowers the target, whatever the goal", () => {
+  const OWNER: EnergyContext = {
+    sex: "male",
+    age: 23,
+    heightCm: 172,
+    weightKg: 56.1,
+    waistCm: null,
+    jobActivity: "sedentary",
+    daysPerWeek: 5,
+    minutesPerSession: 60,
+    goal: "recomp",
+    ratePctPerWeek: 0,
+    level: "intermediate",
+    limits: NONE,
+  };
+  const bmiOf = (kg: number, cm: number) => kg / (cm / 100) ** 2;
+  /** Weighed every morning, the scale rising `kgPerWeek`; the Monday check-in for 8 weeks. */
+  const rising = (base: EnergyContext, kgPerWeek: number) => {
+    const records: TargetRecord[] = [startRecord(base, DAY0)];
+    const lowBmi: boolean[] = [];
+    for (const m of M.slice(0, 8)) {
+      const weighIns = Array.from(
+        { length: daysBetween(DAY0, m) },
+        (_, i): WeighIn => ({
+          day: addDays(DAY0, i),
+          kg: r3(base.weightKg + (kgPerWeek * i) / 7),
+          status: "ok",
+        }),
+      );
+      const ctx = { ...base, weightKg: r2(currentWeight(weighIns, base.weightKg)) };
+      lowBmi.push(bmiOf(ctx.weightKg, ctx.heightCm) < 20);
+      records.push(evaluateWeek({ monday: m, records, weighIns, ctx }));
+    }
+    return { records, weekly: records.slice(1), lowBmi };
+  };
+
+  it.each([
+    ["recomp, rising 0.3 kg a week", "recomp", 0, 0.3],
+    ["gain 0.25 %/week (the owner's goal), rising 0.5 kg a week", "gain", 0.25, 0.5],
+    ["gain 0.5 %/week, rising 0.5 kg a week", "gain", 0.5, 0.5],
+    ["lose, rising 0.3 kg a week", "lose", 0.5, 0.3],
+  ] as const)("%s", (_, goal, ratePctPerWeek, kgPerWeek) => {
+    const { weekly, lowBmi } = rising({ ...OWNER, goal, ratePctPerWeek }, kgPerWeek);
+    expect(lowBmi.slice(0, 5)).toEqual([true, true, true, true, true]);
+    for (const [i, r] of weekly.entries())
+      if (lowBmi[i])
+        expect(r.targetKcal, r.weekStart).toBeGreaterThanOrEqual(r.prevTargetKcal as number);
+  });
+
+  it("holds on_track with the number it would have gone to, and the card says a limit kept it", () => {
+    const { records, weekly } = rising(OWNER, 0.3);
+    const start = records[0] as TargetRecord;
+    const held = weekly.find((r) => r.inputs.side === "down") as TargetRecord;
+    expect(held).toMatchObject({ status: "on_track", targetKcal: start.targetKcal });
+    expect(Number(held.inputs.wantedKcal)).toBeLessThan(start.targetKcal);
+    const upTo = records.slice(0, records.indexOf(held) + 1);
+    const v = targetsView({
+      records: upTo,
+      ctx: { ...OWNER, weightKg: Number(held.inputs.weightKg) },
+      today: addDays(held.weekStart as string, 1),
+    });
+    expect(v).toMatchObject({ status: "on_track", targetKcal: start.targetKcal, weekChange: null });
+    const params = v.reasons.find((x) => x.ruleId === "checkin.weekly_adjust")?.params;
+    expect(params).toMatchObject({ wanted: held.inputs.wantedKcal });
+    expect(params).not.toHaveProperty("kept");
+  });
+
+  it("is the low band's rule: the same recomp at BMI 22 still comes down", () => {
+    const { weekly } = rising({ ...OWNER, weightKg: 65 }, 0.3);
+    expect(weekly.some((r) => r.targetKcal < (r.prevTargetKcal as number))).toBe(true);
+  });
+});

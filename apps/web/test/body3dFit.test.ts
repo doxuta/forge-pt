@@ -931,6 +931,28 @@ describe("the shoulder ring", () => {
     if (!fit.skin) throw new Error("no skin fit");
     expect(fit.shoulder?.source).toBe("tape");
     ringHolds(fit, 104);
+    // The ring's own path, for the app to draw and open: closed round both deltoids, level, and
+    // as long as the reading says.
+    const ring = fit.skin.shoulder?.ring ?? new Float32Array();
+    expect(ring.length / 3).toBeGreaterThan(8);
+    let length = 0;
+    let lo = Infinity;
+    let hi = -Infinity;
+    let left = Infinity;
+    let right = -Infinity;
+    for (let i = 0; i < ring.length; i += 3) {
+      const j = (i + 3) % ring.length;
+      length += Math.hypot(ring[j] - ring[i], ring[j + 1] - ring[i + 1], ring[j + 2] - ring[i + 2]);
+      lo = Math.min(lo, ring[i + 1]);
+      hi = Math.max(hi, ring[i + 1]);
+      left = Math.min(left, ring[i]);
+      right = Math.max(right, ring[i]);
+    }
+    expect(length * 100).toBeCloseTo(fit.skin.shoulder?.cm ?? 0, 1);
+    expect(hi - lo).toBeLessThan(0.002);
+    expect(right - left).toBeGreaterThan(0.3);
+    // The muscles under it take the same girdle but read no ring of their own.
+    expect(fit.muscle.shoulder).toBeNull();
     sitesHold(fit);
     expect(deltoidOutside(fit.muscle, fit.skin).outside).toBe(0);
     for (const [rest, layer] of [

@@ -1,5 +1,6 @@
 import { DELOAD, DELOAD_EVERY_WEEKS, STALL, STALL_ANY_LEVEL, type StallRule } from "./constants.ts";
 import type { Goal, Level, PainKind, PlannedSession, SetLog } from "./domain.ts";
+import { localMidnight, weekStartLocal } from "./time.ts";
 
 const DAY_MS = 86_400_000;
 
@@ -83,7 +84,38 @@ export function stallAction(x: {
   return dropped ? "reduce" : "keep";
 }
 
+/**
+ * The done sessions that make a local week (Monday to Sunday) a trained week for the scheduled
+ * deload: half the plan's sessions rounded up, and 2 at least (3 of 5, 2 of 4). A Forge choice
+ * (audit 2026-11-11, finding 4): the deload answers fatigue built up over hard weeks, and one
+ * session a week builds none, so six such weeks must not earn a light week.
+ */
+export const trainedWeekSessions = (plannedPerWeek: number): number =>
+  Math.max(2, Math.ceil(plannedPerWeek / 2));
+
+/**
+ * `weeksSinceDeload` for deloadDue: the trained weeks since `from` (the last deload's end, the
+ * first program's start, or the return from the last 7+ days with no session, which counts as a
+ * deload itself). Only whole weeks before `thisWeek` (its Monday) count, so a deload still starts
+ * on a Monday and lasts its week. `sessionDays` are local dates of done sessions; days before
+ * `from` are left out.
+ */
+export function trainedWeeks(x: {
+  sessionDays: readonly string[];
+  from: string;
+  thisWeek: string;
+  minSessions: number;
+}): number {
+  const perWeek = new Map<string, number>();
+  for (const day of x.sessionDays) {
+    const week = weekStartLocal(localMidnight(day));
+    if (day >= x.from && week < x.thisWeek) perWeek.set(week, (perWeek.get(week) ?? 0) + 1);
+  }
+  return [...perWeek.values()].filter((n) => n >= x.minSessions).length;
+}
+
 export function deloadDue(x: {
+  /** Trained weeks since the last deload (trainedWeeks), not calendar weeks. */
   weeksSinceDeload: number;
   level: Level;
   stalledMainLifts: number;
@@ -168,6 +200,15 @@ export function breakAdjustment(daysSinceLast: number): {
     return { loadFactor: 0.9, volumeFactor: 1, rirDelta: 1, weeks: 1, restartNovice };
   return { loadFactor: 1, volumeFactor: 1, rirDelta: 0, weeks: 0, restartNovice };
 }
+
+/**
+ * A lift that was only out of the plan while training went on (its slot came up late, a rotation,
+ * a swap) is eased from this many days away: under it the lift is planned as ever, steps included.
+ * A Forge choice: the same muscles were trained meanwhile, and strength holds through 3 to 4 weeks
+ * even with no training at all (Bosquet 2013), so someone who trains twice a week on a five-day
+ * programme, each lift coming up every 15 to 20 days, must still progress.
+ */
+export const LIFT_AWAY_DAYS = 28;
 
 /** Unanswered pain flags the muscles from this level up: the red light (above 5). */
 const PAIN_FLAG_MIN = 6;

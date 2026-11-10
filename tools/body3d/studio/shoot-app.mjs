@@ -3,9 +3,9 @@
 // by pinch, so the views are driven with the same pointer events a finger sends.
 //
 //   node tools/body3d/studio/shoot-app.mjs [set] [scheme,scheme]
-//     set: views (default) | close | poses | poseclose | fat | bones | all
+//     set: views (default) | close | poses | poseclose | fat | bones | wired | macro | all
 //   env: FORGE_BASE (https://localhost:3105), FORGE_TOKEN_FILE (~/.cache/forge-e2e/token),
-//        FORGE3D_CACHE (~/.cache/forge-3d), OUT (<cache>/studio/app), ONLY (shot names, comma separated)
+//        FORGE3D_CACHE (~/.cache/forge-3d), OUT (<cache>/studio/app), ONLY (shot names, comma separated), DPR (2; 3 for an iPhone's own)
 // Then: python tools/body3d/studio/sheet.py <out.png> <cell px> <in.png>...
 import { mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -86,7 +86,25 @@ const BONES = [
   { name: "bones-lats-0", yaw: 0, pose: "Mở xô", mode: X },
   { name: "bones-lats-trunk", yaw: 0, pose: "Mở xô", at: [0.5, 0.3], zoom: 2.4, mode: X },
 ];
+// A tap at a share of the box or on a tape site's chip, and the whole card in the picture (what the card
+// says about the find).
+const WIRED = [
+  { name: "tap-pec", yaw: 0, tap: [0.44, 0.27], whole: true },
+  { name: "tap-quad", yaw: 0, tap: [0.45, 0.62], whole: true },
+  { name: "tap-lat", yaw: 180, tap: [0.4, 0.33], whole: true },
+  { name: "chip-shoulder", yaw: 0, chip: "Vòng vai", whole: true },
+];
+// As close as the card goes: what a strand looks like.
+const MACRO = [
+  { name: "macro-pec", yaw: 0, at: [0.42, 0.27], zoom: 6 },
+  { name: "macro-biceps", yaw: 0, at: [0.3, 0.33], zoom: 6 },
+  { name: "macro-quad", yaw: 0, at: [0.43, 0.6], zoom: 6 },
+  { name: "macro-lat", yaw: 180, at: [0.4, 0.33], zoom: 6 },
+  { name: "macro-delt", yaw: 60, at: [0.5, 0.24], zoom: 6 },
+];
 const SETS = {
+  macro: MACRO,
+  wired: WIRED,
   bones: BONES,
   views: VIEWS,
   close: [...CLOSE, ...SIDE_CLOSE],
@@ -162,7 +180,7 @@ for (const scheme of schemes) {
     // A page per shot: every view starts from the same front, whole-body framing.
     const ctx = await browser.newContext({
       viewport: { width: 440, height: 956 },
-      deviceScaleFactor: 2,
+      deviceScaleFactor: Number(process.env.DPR ?? 2),
       isMobile: true,
       hasTouch: true,
       colorScheme: scheme,
@@ -189,8 +207,17 @@ for (const scheme of schemes) {
       zoom: shot.zoom ?? 1,
     });
     await page.waitForTimeout(400);
+    if (shot.chip) {
+      await card.getByRole("button", { name: shot.chip, exact: true }).click();
+      await page.waitForTimeout(500);
+    }
+    if (shot.tap) {
+      const r = await card.getByRole("img").first().boundingBox();
+      await page.touchscreen.tap(r.x + shot.tap[0] * r.width, r.y + shot.tap[1] * r.height);
+      await page.waitForTimeout(600);
+    }
     const file = `${OUT}/${scheme}-${shot.name}.png`;
-    await card.getByRole("img").first().screenshot({ path: file });
+    await (shot.whole ? card : card.getByRole("img").first()).screenshot({ path: file });
     console.log(file);
     await ctx.close();
   }

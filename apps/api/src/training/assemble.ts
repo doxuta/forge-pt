@@ -33,6 +33,7 @@ import {
   isRealJump,
   type LastPerformance,
   type Level,
+  LIFT_AWAY_DAYS,
   LIGHT_CORE,
   localDate,
   localMidnight,
@@ -62,6 +63,8 @@ import {
   stallAction,
   TEMPLATES,
   type TemplateKey,
+  trainedWeekSessions,
+  trainedWeeks,
   upperPlyoRoles,
   weekStartLocal,
   withoutTypos,
@@ -76,6 +79,9 @@ import { loadFollowHistory } from "./follow.ts";
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
 const BREAK_MIN_DAYS = 14;
+// A week with no session: each lift's first session after it holds its load (no step), and the
+// deload clock starts again.
+const WEEK_OFF_DAYS = 7;
 const STALL_WINDOW_MS = 6 * WEEK_MS;
 // A sick mark older than this no longer eases the next session.
 const ILLNESS_EASE_DAYS = 14;
@@ -113,16 +119,33 @@ const isDeloadReason = (r: Reason): r is Reason & { ruleId: DeloadReason } =>
 function plannedFor(s: Session, ex: Exercise) {
   const logs = s.logs.filter((l) => l.exerciseId === ex.id);
   const swappedIn = logs.some((l) => l.swappedFrom !== null);
-  const first = swappedIn
-    ? undefined
-    : s.plan.exercises.find((e) => e.exerciseId === ex.id)?.sets[0];
+  const planned = swappedIn ? undefined : s.plan.exercises.find((e) => e.exerciseId === ex.id);
+  const first = planned?.sets[0];
   return {
     logs,
     working: logs.filter((l) => !l.isWarmup),
     repRange: first?.targetReps ?? ex.repRange,
     targetRir: first?.targetRir ?? DEFAULT_TARGET_RIR,
+    loadKg: first?.loadKg ?? null,
+    /** The sets the plan asked for; undefined for a lift the plan did not hold. */
+    sets: planned?.sets.length,
     calibration: first === undefined || first.loadKg === null,
   };
+}
+
+/**
+ * A bad day (audit 2026-11-11, finding 3): the planned load was lifted for at least one working
+ * set, then most sets were done lighter (the session player lowers the next set after a hard one).
+ */
+function droppedUnderPlan(p: ReturnType<typeof plannedFor>): boolean {
+  const working = withoutTypos(p.working);
+  const done = workingLoad(working);
+  return (
+    p.loadKg !== null &&
+    done !== null &&
+    done < p.loadKg &&
+    working.some((l) => l.loadKg === p.loadKg)
+  );
 }
 
 /**
@@ -154,16 +177,19 @@ function swapOf(s: Session, planned: string): string | null {
   return last?.swappedFrom === planned ? last.exerciseId : null;
 }
 
-/** Most recent gap of `minDays` (14) or more between done sessions (or the last one and now). */
+/**
+ * Most recent gap of `minDays` (14) or more between done sessions (or the last one and now):
+ * `since` the session before it, `returnAt` the first one after it.
+ */
 function lastBreak(
   done: Session[],
   now: Date,
   minDays = BREAK_MIN_DAYS,
-): { days: number; returnAt: Date } | null {
+): { days: number; since: Date; returnAt: Date } | null {
   const times = [...done.map((s) => s.startedAt), now];
   for (let i = times.length - 1; i > 0; i--) {
     const days = Math.floor((times[i].getTime() - times[i - 1].getTime()) / DAY_MS);
-    if (days >= minDays) return { days, returnAt: times[i] };
+    if (days >= minDays) return { days, since: times[i - 1], returnAt: times[i] };
   }
   return null;
 }
@@ -511,8 +537,16 @@ export async function loadEngineInputs(
       ?.reasons.find((r) => rules.includes(r.ruleId))?.params?.from;
     return typeof from === "number" ? from : null;
   };
-  const inRamp = (s: Session) =>
-    gap !== null && rampEnd !== null && s.startedAt >= gap.returnAt && +s.startedAt < rampEnd;
+  // The last week with no session at all (the days up to now included).
+  const weekOff = lastBreak(done, now, WEEK_OFF_DAYS);
+  // Per exercise, the break that lift itself is back from (BuildSessionInput.liftBreaks).
+  const liftBreaks = new Map<string, { days: number; off: boolean }>();
+  // Whether no session at all was done for 14+ days somewhere between two moments.
+  const offBetween = (from: Date, to: Date) =>
+    lastBreak(
+      done.filter((s) => s.startedAt >= from && s.startedAt < to),
+      to,
+    ) !== null;
   // Last performance per exercise, from the latest done non-deload session that logged it.
   const lastPerformance = new Map<string, LastPerformance>();
   const sessionsByExercise = new Map<string, Session[]>(); // newest first, deload sessions included
@@ -537,13 +571,49 @@ export async function loadEngineInputs(
     const laterPain = list
       .slice(0, at)
       .flatMap((s) => plannedFor(s, ex).logs.filter((l) => l.pain !== null));
-    const loaded = workingLoad(withoutTypos(p.working));
+    // One bad day holds the planned load, as one session short of the range does: the lighter
+    // load most sets were done at stands only when the lift's session before went the same way.
+    // A load the lifter raised, or lowered from the first set, carries on as before.
+    const before = list.slice(at + 1).find((s) => !isDeload(s));
+    const oneBadDay = droppedUnderPlan(p) && !(before && droppedUnderPlan(plannedFor(before, ex)));
+    const loaded = oneBadDay ? p.loadKg : workingLoad(withoutTypos(p.working));
     let missStreak = 0;
     for (const s of list.slice(at).filter((x) => !isDeload(x))) {
       const q = plannedFor(s, ex);
       if (q.working.filter((l) => l.reps < q.repRange[0]).length * 2 <= q.working.length) break;
       missStreak++;
     }
+    // The lift's own break (audit 2026-11-11, finding 1): counted from the sessions that trained
+    // it, so one session of other lifts resets nothing. `own` is its latest gap of 14+ days while that gap's ramp runs (from the lift's
+    // first session back); `srcRamp` is the ramp the last performance was done in.
+    const trained = list.filter((s) => plannedFor(s, ex).working.length > 0).reverse();
+    const rampOf = (g: ReturnType<typeof lastBreak>, at: Date) =>
+      g !== null && at.getTime() < g.returnAt.getTime() + breakAdjustment(g.days).weeks * WEEK_MS
+        ? g
+        : null;
+    // A gap with training going on through it (the slot came up late) counts from LIFT_AWAY_DAYS
+    // only: under that the lift is planned as ever, so a lifter on two sessions a week progresses.
+    const ownGap = lastBreak(trained, now);
+    const ownOff = ownGap !== null && offBetween(ownGap.since, ownGap.returnAt);
+    const own =
+      ownGap !== null && (ownOff || ownGap.days >= LIFT_AWAY_DAYS) ? rampOf(ownGap, now) : null;
+    const back = own ?? activeBreak;
+    const afterBreak = back !== null && src.startedAt >= back.returnAt;
+    const srcRamp = rampOf(
+      lastBreak(
+        trained.filter((s) => s.startedAt <= src.startedAt),
+        src.startedAt,
+      ),
+      src.startedAt,
+    );
+    const lastTrained = trained.at(-1)?.startedAt ?? src.startedAt;
+    if (own) liftBreaks.set(id, { days: own.days, off: ownOff });
+    // Under 14 days: held once, by the lift's first session after a week with no training.
+    else if (weekOff && lastTrained < weekOff.returnAt)
+      liftBreaks.set(id, {
+        days: Math.floor((now.getTime() - lastTrained.getTime()) / DAY_MS),
+        off: false,
+      });
     lastPerformance.set(id, {
       loadKg: bodyweight ? null : loaded,
       repRange: p.repRange,
@@ -551,15 +621,18 @@ export async function loadEngineInputs(
       sets: [...p.logs, ...laterPain],
       calibration: p.calibration,
       missStreak,
-      afterBreak: activeBreak !== null && src.startedAt >= activeBreak.returnAt,
+      // A step needs the planned sets, less one at most (progression's enoughSets).
+      ...(p.sets !== undefined && { plannedSets: p.sets }),
+      afterBreak,
       // A sick day or "Tập nhẹ hơn" eases one session. A break eases its whole ramp, so its load
       // comes back on the first session after the ramp, the one whose latest lift is still a ramp
-      // one (later on, a load under it is a stall or pain cut, which must stand).
+      // one (later on, a load under it is a stall or pain cut, which must stand). Off again before
+      // that, it is the load the next ramp is cut from.
       easedFrom:
         easedFromIn(src, id, ["illness.return", "readiness.easy"]) ??
-        (activeBreak === null && inRamp(src)
+        (srcRamp !== null && !afterBreak
           ? (list
-              .filter(inRamp)
+              .filter((s) => s.startedAt >= srcRamp.returnAt && s.startedAt <= src.startedAt)
               .map((s) => easedFromIn(s, id, ["break.return"]))
               .find((from) => from !== null) ?? null)
           : null),
@@ -753,14 +826,23 @@ export async function loadEngineInputs(
     const since = latest([
       deloadOver,
       firstProgram?.startedAt ?? program.startedAt,
-      gap?.returnAt, // a long break counts as a deload
+      // 7 days or more with no session count as the deload (the days up to now too): the clock
+      // starts again at the return, and a skipped deload week is not kept waiting.
+      weekOff?.returnAt,
     ]);
     const weekAgo = now.getTime() - WEEK_MS;
     const lastThree = newestFirst.slice(0, 3);
     deloadReason = deloadDue({
-      weeksSinceDeload: Math.round(
-        (weekStartAt(now).getTime() - weekStartAt(since).getTime()) / WEEK_MS,
-      ),
+      // Weeks trained, not weeks gone by (audit 2026-11-11, finding 4): see trainedWeekSessions.
+      // With no session done yet there are none, so a first-ever session is never a deload.
+      weeksSinceDeload: trainedWeeks({
+        sessionDays: done
+          .filter((s) => s.startedAt >= since && !isDeload(s))
+          .map((s) => localDate(s.startedAt)),
+        from: localDate(since),
+        thisWeek,
+        minSessions: trainedWeekSessions(slots.length),
+      }),
       level: profile.level,
       stalledMainLifts: stalls.size,
       jointPain: done.some((s) => s.startedAt.getTime() >= weekAgo && s.jointPain === true),
@@ -955,6 +1037,7 @@ export async function loadEngineInputs(
     hoursSinceLastSport: lastHeavySportEndedAt ? hoursBetween(lastHeavySportEndedAt, now) : null,
     deloadReason,
     breakDays,
+    liftBreaks,
     afterIllness,
     moderateOnly: (limits?.moderateOnly ?? false) && !lifted,
     pregnantOrBreastfeeding: answers?.pregnantOrBreastfeeding === true,

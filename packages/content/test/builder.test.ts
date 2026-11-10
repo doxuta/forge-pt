@@ -643,6 +643,167 @@ it("a break's eased lift files the load it came from, beside the card's numbers"
   });
 });
 
+// Every set at the top of the range at the asked RIR: on its own it earns the 2.5 kg step.
+const topBench = (loadKg: number): LastPerformance => ({
+  ...holdBench(loadKg),
+  sets: holdBench(loadKg).sets.map((x) => ({ ...x, reps: 10 })),
+});
+// One lift's own break (liftBreaks): `off` when no session at all was done for 14+ days inside it.
+const away = (id: string, days: number, off = true) => new Map([[id, { days, off }]]);
+
+it("holds a lift on its first session back from 7 to 13 days off: no step, nothing eased", () => {
+  const lastPerformance = new Map([["barbell-bench-press", topBench(52.5)]]);
+  const usual = firstLift(buildSession(base({ lastPerformance })));
+  expect(usual.sets[0].loadKg).toBe(55);
+
+  const liftBreaks = away("barbell-bench-press", 13, false);
+  const s = buildSession(base({ lastPerformance, liftBreaks }));
+  const bench = firstLift(s);
+  expect(bench.sets[0]).toEqual({ loadKg: 52.5, targetRir: 2, targetReps: [6, 10] });
+  expect(bench.sets).toHaveLength(usual.sets.length);
+  expect(bench.reasons).toContainEqual({
+    ruleId: "break.return",
+    params: { days: 13, held: 52.5 },
+  });
+  expect(bench.reasons.map((r) => r.ruleId)).not.toContain("progression.double");
+  // A hold is no ramp: the session carries no break headline and "Tập nhẹ hơn" still applies.
+  expect(s.reasons.map((r) => r.ruleId)).not.toContain("break.return");
+  // A lift with no step due says nothing.
+  const held = buildSession(
+    base({ lastPerformance: new Map([["barbell-bench-press", holdBench(52.5)]]), liftBreaks }),
+  );
+  expect(firstLift(held).sets[0].loadKg).toBe(52.5);
+  expect(firstLift(held).reasons.map((r) => r.ruleId)).not.toContain("break.return");
+});
+
+it("holds the rep range too when the step it withholds is a reps-first one", () => {
+  // 16 kg dumbbells: +2 kg is over 10 %, so the top of the range would go to 11 first.
+  const id = "dumbbell-bench-press";
+  const lastPerformance = new Map([[id, topBench(16)]]);
+  expect(exOf(buildSession(base({ lastPerformance })), id).sets[0].targetReps).toEqual([6, 11]);
+  const e = exOf(buildSession(base({ lastPerformance, liftBreaks: away(id, 9, false) })), id);
+  expect(e.sets[0]).toMatchObject({ loadKg: 16, targetReps: [6, 10] });
+  expect(e.reasons.map((r) => r.ruleId)).not.toContain("progression.reps_first");
+});
+
+it("cuts a break's ramp from the load last lifted, not from the step it had earned", () => {
+  const lastPerformance = new Map([["barbell-bench-press", topBench(52.5)]]);
+  const s = buildSession(base({ lastPerformance, liftBreaks: away("barbell-bench-press", 30) }));
+  const bench = firstLift(s);
+  expect(bench.sets[0]).toMatchObject({ loadKg: 40, targetRir: 3 }); // 52.5 × 0.8 = 42, down a step
+  expect(bench.reasons).toContainEqual({
+    ruleId: "break.return",
+    params: { days: 30, loadFactor: 0.8, from: 52.5 },
+  });
+});
+
+it("eases each lift by its own days off, in a session with no break of its own", () => {
+  const row = "barbell-row";
+  const lastPerformance = new Map([
+    ["barbell-bench-press", holdBench(80)],
+    [row, holdBench(60)],
+  ]);
+  const usual = buildSession(base({ lastPerformance }));
+  const s = buildSession(base({ lastPerformance, liftBreaks: away(row, 44) }));
+  // The bench, trained this week, is planned as ever.
+  expect(firstLift(s)).toEqual(firstLift(usual));
+  const e = exOf(s, row);
+  expect(e.sets[0]).toMatchObject({ loadKg: 47.5, targetRir: 3 }); // 60 × 0.8 = 48, down a step
+  expect(e.sets).toHaveLength(Math.max(1, Math.round(exOf(usual, row).sets.length * 0.7)));
+  expect(e.reasons).toContainEqual({
+    ruleId: "break.return",
+    params: { days: 44, loadFactor: 0.8, from: 60 },
+  });
+  // The session says why one of its lifts is light.
+  expect(s.reasons).toContainEqual({
+    ruleId: "break.return",
+    params: { days: 44, loadFactor: 0.8 },
+  });
+  // Already lifted since it came back: its ramp goes on (sets, RIR), the load is not cut again.
+  const again = buildSession(
+    base({
+      lastPerformance: new Map([[row, { ...holdBench(47.5), targetRir: 3, afterBreak: true }]]),
+      liftBreaks: away(row, 44),
+    }),
+  );
+  expect(exOf(again, row).sets[0]).toMatchObject({ loadKg: 47.5, targetRir: 3 });
+  expect(exOf(again, row).sets).toHaveLength(e.sets.length);
+});
+
+it("recalibrates a lift back from 90 days off, the session's other lifts kept", () => {
+  const row = "barbell-row";
+  const lastPerformance = new Map([
+    ["barbell-bench-press", holdBench(80)],
+    [row, holdBench(60)],
+  ]);
+  const s = buildSession(base({ lastPerformance, liftBreaks: away(row, 95) }));
+  expect(firstLift(s).sets[0].loadKg).toBe(80);
+  expect(exOf(s, row).sets[0].loadKg).toBeNull();
+  expect(exOf(s, row).reasons.map((r) => r.ruleId)).toContain("calibration.first_set");
+});
+
+it("only lightens a lift that was out of the plan while training went on: sets and history kept", () => {
+  const row = "barbell-row";
+  const lastPerformance = new Map([[row, holdBench(60)]]);
+  const usual = exOf(buildSession(base({ lastPerformance })), row);
+  // Rotated or swapped back in after 95 days of training other lifts.
+  const s = buildSession(base({ lastPerformance, liftBreaks: away(row, 95, false) }));
+  const e = exOf(s, row);
+  expect(e.sets[0]).toMatchObject({ loadKg: 47.5, targetRir: 3 });
+  expect(e.sets).toHaveLength(usual.sets.length);
+  expect(e.reasons).toContainEqual({
+    ruleId: "break.return",
+    params: { days: 95, loadFactor: 0.8, from: 60 },
+  });
+  // The lifter took no break: the session carries no break headline.
+  expect(s.reasons.map((r) => r.ruleId)).not.toContain("break.return");
+});
+
+it("off again before the ramp ended: cut from the load before the first break, never above the last one lifted", () => {
+  const id = "barbell-bench-press";
+  const eased = (loadKg: number, easedFrom: number): LastPerformance => ({
+    ...holdBench(loadKg),
+    targetRir: 3,
+    easedFrom,
+  });
+  // 30 days off, one session at 42.5 (eased from 52.5), 14 more days off.
+  const once = buildSession(
+    base({
+      lastPerformance: new Map([[id, eased(42.5, 52.5)]]),
+      liftBreaks: away(id, 14),
+    }),
+  );
+  expect(firstLift(once).sets[0].loadKg).toBe(42.5); // 52.5 × 0.9 rounds to 45: over the last 42.5
+  expect(firstLift(once).reasons).toContainEqual({
+    ruleId: "break.return",
+    params: { days: 14, loadFactor: 0.9, from: 52.5 },
+  });
+  // A lift that comes up every 30 days while training goes on is eased from the same load each
+  // time, never lower and lower.
+  const rhythm = buildSession(
+    base({ lastPerformance: new Map([[id, eased(40, 50)]]), liftBreaks: away(id, 30, false) }),
+  );
+  expect(firstLift(rhythm).sets[0].loadKg).toBe(40);
+  expect(firstLift(rhythm).reasons).toContainEqual({
+    ruleId: "break.return",
+    params: { days: 30, loadFactor: 0.8, from: 50 },
+  });
+});
+
+it("does not ease a lift away under 28 days while training went on: held once, never cut", () => {
+  // Two sessions a week on a five-day programme: every lift comes up each 15 to 20 days.
+  const id = "barbell-bench-press";
+  const lastPerformance = new Map([[id, holdBench(52.5)]]);
+  const usual = firstLift(buildSession(base({ lastPerformance })));
+  const s = buildSession(base({ lastPerformance, liftBreaks: away(id, 17, false) }));
+  expect(firstLift(s).sets).toEqual(usual.sets);
+  expect(firstLift(s).reasons.map((r) => r.ruleId)).not.toContain("break.return");
+  expect(s.reasons.map((r) => r.ruleId)).not.toContain("break.return");
+  // With a real break inside those 17 days it is its own ramp.
+  const off = firstLift(buildSession(base({ lastPerformance, liftBreaks: away(id, 17) })));
+  expect(off.sets[0]).toMatchObject({ loadKg: 45, targetRir: 3 }); // 52.5 × 0.9 = 47.25, down a step
+});
+
 it("keeps RIR at 3 or more for a moderate-only lifter", () => {
   // Known loads, so nothing calibrates (calibration already targets RIR 3).
   const declaredLoads = new Map(EXERCISES.map((e) => [e.id, { loadKg: 20, reps: 8 }]));

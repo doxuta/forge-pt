@@ -71,6 +71,7 @@ export default {
   // Workouts and progress
   "Số phút phải từ 15 đến 240": "Minutes must be 15–240",
   "easy chỉ nhận 1": "easy can only be 1",
+  "Giáo án không có buổi này": "Your programme has no such session",
   "Tháng phải có dạng YYYY-MM": "Month must look like YYYY-MM",
   // Food and Hỏi Forge
   "Gõ món đã ăn, tối đa 200 ký tự": "Type what you ate, up to 200 characters",
@@ -82,6 +83,7 @@ export default {
   // Reminders
   "Đăng ký thông báo không hợp lệ": "That notification subscription isn't valid",
   "Thông báo đẩy chưa bật trên máy chủ": "Push notifications aren't set up on the server",
+  "Chọn giờ nhắc từ 04:00 tới 14:00": "Pick a reminder time from 04:00 to 14:00",
   // InBody photo reading.
   "Chọn ảnh phiếu InBody dạng JPEG, PNG hoặc WebP":
     "Choose a JPEG, PNG or WebP photo of the InBody sheet",

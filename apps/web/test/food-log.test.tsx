@@ -13,7 +13,7 @@ import {
 } from "@forge/engine";
 import { onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { dishIcon } from "../src/components/food/MealsCard.tsx";
 import { addedText, UNDO_NOTE_MS, UndoToast } from "../src/components/food/UndoToast.tsx";
 import { BowlIcon, CupIcon, MealIcon, RiceIcon } from "../src/components/icons.tsx";
@@ -30,6 +30,16 @@ type Owner = typeof OWNER;
 
 const TODAY = localDate(new Date());
 const YESTERDAY = new Date(Date.parse(TODAY) - 86_400_000).toISOString().slice(0, 10);
+
+// Every test runs at 12:00 today in Vietnam unless it sets its own clock (only Date is faked):
+// before 04:00 the meal sheet opens on yesterday (test/food-night.test.tsx), and this suite, run
+// at night, must still be about today's meals.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T12:00:00+07:00`) });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const TARGETS: TodayTargets = {
   day: TODAY,
@@ -889,7 +899,11 @@ it("counts dishes still waiting to be sent, but none the server refused", async 
   });
   const meals = await mealsCard();
   expect(await within(meals).findByText("Phở bò")).toBeInTheDocument();
-  expect(within(meals).queryByText("Bánh mì thịt")).toBeNull();
+  // The refused dish is no meal of the day: it is listed apart, as not saved.
+  const breakfast = within(meals).getByRole("region", { name: "Bữa sáng" });
+  expect(within(breakfast).queryByText("Bánh mì thịt")).toBeNull();
+  const unsaved = await within(meals).findByRole("region", { name: "Chưa lưu được" });
+  expect(within(unsaved).getByText("Bánh mì thịt")).toBeInTheDocument();
   expect(within(meals).queryByText("Xôi gà")).toBeNull();
   // A store dish waiting on this device is an estimate like any other.
   expect(within(await ringsCard()).getByText("485")).toBeInTheDocument();

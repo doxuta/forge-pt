@@ -4,7 +4,9 @@ import {
   type HabitStatus,
   inWindow,
   localMinutes,
+  morningStart,
   trainingWindow,
+  weeklyWindow,
 } from "../src/index.ts";
 
 const at = (local: string) => new Date(`${local}+07:00`);
@@ -112,17 +114,78 @@ it("never sends more than two a day or inside quiet hours", () => {
 
 it("times the training reminder from the preferred time", () => {
   expect(trainingWindow("18:00")).toEqual({ from: "17:00", to: "18:00" });
+  expect(trainingWindow("20:00")).toEqual({ from: "19:00", to: "20:00" });
   expect(trainingWindow("06:30")).toEqual({ from: "06:00", to: "06:30" });
   expect(trainingWindow("05:00")).toEqual({ from: "06:00", to: "06:30" });
-  expect(trainingWindow("23:00")).toEqual({ from: "20:00", to: "21:00" });
+  // Quiet hours start at 22:00: a late trainer is reminded the hour before them.
+  expect(trainingWindow("23:00")).toEqual({ from: "21:00", to: "22:00" });
+  expect(trainingWindow("21:30")).toEqual({ from: "20:30", to: "21:30" });
   expect(trainingWindow(null)).toEqual({ from: "17:00", to: "18:00" });
-  expect(due({ now: at("2026-11-03T20:30:00"), preferredTime: "23:00", habit: EXPECTED })).toEqual([
+  expect(due({ now: at("2026-11-03T21:30:00"), preferredTime: "23:00", habit: EXPECTED })).toEqual([
     { kind: "training", variant: "none", ttlSeconds: 1800 },
   ]); // R8
+  // An hour after midnight is a late evening, never a 06:00 reminder (audit 2026-11-11, finding 5).
+  for (const late of ["00:00", "01:00", "03:59"])
+    expect(trainingWindow(late), late).toEqual({ from: "21:00", to: "22:00" });
+  expect(trainingWindow("04:00")).toEqual({ from: "06:00", to: "06:30" });
+  expect(due({ now: at("2026-11-03T06:00:00"), preferredTime: "01:00", habit: EXPECTED })).toEqual(
+    [],
+  );
+  // Nothing at all from 22:00 on.
+  for (const now of ["2026-11-03T22:00:00", "2026-11-03T23:30:00", "2026-11-04T00:30:00"])
+    expect(due({ now: at(now), preferredTime: "23:00", habit: EXPECTED }), now).toEqual([]);
   expect(
     due({ now: at("2026-11-03T17:30:00"), habit: { ...EXPECTED, missState: "once" } }),
   ).toEqual([{ kind: "training", variant: "once", ttlSeconds: 1800 }]); // R9
   expect(due({ now: at("2026-11-03T17:30:00"), habit: NOT_EXPECTED })).toEqual([]);
+});
+
+it("starts the morning at the hour the user set, else 07:00 or a later usual wake time", () => {
+  const start = (reminderTime: string | null, wakeTimes: string[] = []) =>
+    morningStart({ reminderTime, wakeTimes });
+  expect(start(null)).toBe("07:00");
+  expect(start("10:00")).toBe("10:00");
+  // His choice wins over what the nights say, earlier or later.
+  expect(start("05:30", ["10:00", "10:30", "11:00"])).toBe("05:30");
+  // Unset: the middle of the wake times he logged, when that is later than 07:00.
+  expect(start(null, ["10:00", "10:40", "11:30"])).toBe("10:40");
+  expect(start(null, ["09:00", "10:00", "10:30", "12:00"])).toBe("10:15");
+  expect(start(null, ["05:30", "06:00", "06:15"])).toBe("07:00");
+  // Two nights say too little.
+  expect(start(null, ["11:00", "11:30"])).toBe("07:00");
+  // Never before 04:00 nor after 14:00, whatever is stored or logged.
+  expect(start("02:00")).toBe("04:00");
+  expect(start(null, ["15:00", "16:00", "17:00"])).toBe("14:00");
+});
+
+it("moves the weigh-in and Monday windows to the morning start, same lengths", () => {
+  const late = { morningStart: "10:00" };
+  // A night owl is not pinged at 07:00 (audit 2026-11-11, finding 5).
+  expect(due({ ...late, now: at("2026-11-03T07:00:00") })).toEqual([]);
+  expect(due({ ...late, now: at("2026-11-03T09:55:00") })).toEqual([]);
+  expect(due({ ...late, now: at("2026-11-03T10:00:00") })).toEqual([
+    { kind: "weigh_in", variant: "plain", ttlSeconds: 10800 },
+  ]);
+  expect(due({ ...late, now: at("2026-11-03T13:00:00") })).toEqual([]);
+  expect(due({ ...late, now: at("2026-11-02T07:05:00"), weeklyReady: true })).toEqual([]);
+  expect(due({ ...late, now: at("2026-11-02T10:05:00"), weeklyReady: true })).toEqual([
+    { kind: "weekly", variant: "weigh_first", ttlSeconds: 14100 },
+  ]);
+  expect(weeklyWindow("10:00")).toEqual({ from: "10:00", to: "14:00" });
+  expect(weeklyWindow()).toEqual({ from: "07:00", to: "11:00" });
+  // An early riser's own hour opens the morning before 06:00: the quiet hours end at his choice.
+  expect(due({ morningStart: "05:00", now: at("2026-11-03T05:00:00") })).toEqual([
+    { kind: "weigh_in", variant: "plain", ttlSeconds: 10800 },
+  ]);
+  expect(due({ morningStart: "05:00", now: at("2026-11-03T04:55:00") })).toEqual([]);
+});
+
+it("says that weigh-ins are what a held week is short of, when they are", () => {
+  const monday = { now: at("2026-11-02T07:30:00"), weeklyReady: true, weeklyHeld: true };
+  expect(due({ ...monday, weeklyNeedsWeighIns: true })).toEqual([
+    { kind: "weekly", variant: "hold_weigh", ttlSeconds: 12600 },
+  ]);
+  expect(due(monday)).toEqual([{ kind: "weekly", variant: "hold", ttlSeconds: 12600 }]);
 });
 
 it("never resends a kind already sent today", () => {

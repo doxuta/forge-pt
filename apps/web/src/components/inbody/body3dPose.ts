@@ -459,12 +459,24 @@ function trunkShares(s: SideRest, p: Vec3, code: string): [girdle: number, humer
   return [g * (1 - h), h];
 }
 
-/** The flexed shape's move at p: the biceps' peak, and the lats flaring. Depends on where only. */
-function flexMove(sides: [SideRest, SideRest], p: Vec3, cls: number): Vec3 {
+/**
+ * The flexed shape's move at p: the biceps' peak, the deltoid's cap and the lats flaring. By where
+ * the point lies, and for the deltoid by its being the deltoid.
+ */
+function flexMove(sides: [SideRest, SideRest], p: Vec3, cls: number, code: string): Vec3 {
   if (cls === 1 || cls === 2) {
     const s = sides[cls - 1] as SideRest;
     const armLength = Math.hypot(...sub(s.elbow, s.gh));
     const t = dot(sub(p, s.gh), s.u) / armLength;
+    if (code === "DE") {
+      // A raised arm's deltoid shortens and stands up off the humerus: out from the bone's line,
+      // most over its belly a quarter of the way down the arm, nothing at its two ends. Skinning
+      // alone lays it flat along the arm.
+      const q = sub(sub(p, s.gh), mul(s.u, dot(sub(p, s.gh), s.u)));
+      const belly = Math.exp(-(((t - 0.22) / 0.2) ** 2));
+      const off = smooth(Math.hypot(...q), 0.015, 0.045);
+      return mul(unit(q), 0.011 * belly * off);
+    }
     const along = Math.exp(-(((t - 0.6) / 0.17) ** 2));
     if (along < 0.01) return [0, 0, 0];
     // Round the bone: all of it on the biceps' side (the way the elbow bends), none behind.
@@ -536,9 +548,9 @@ function layerWeights(
       ];
       const cls = m.cls[v] as number;
       // A flexed muscle swells; the bone under it does not.
-      const kind = parts[ids[v] as number]?.kind;
-      const move: Vec3 =
-        kind === "bone" || kind === "cartilage" ? [0, 0, 0] : flexMove(sides, p, cls);
+      const part = parts[ids[v] as number];
+      const still = part?.kind === "bone" || part?.kind === "cartilage";
+      const move: Vec3 = still ? [0, 0, 0] : flexMove(sides, p, cls, part?.code ?? "");
       for (let k = 0; k < 3; k++)
         flex[3 * v + k] = Math.round(((move[k] as number) / FLEX_M) * 127);
       if (cls > 2) {

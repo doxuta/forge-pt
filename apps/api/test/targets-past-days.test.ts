@@ -93,7 +93,8 @@ it("compares last week's food with last week's targets after a goal change", asy
 /**
  * Seed 2 of the auditors' s1c simulation (a 55,5 kg gainer weighing daily, noise σ 0,35 kg):
  * the 11-23 check-in's line through the raw weigh-ins rises 0,34 kg a week while the average
- * fell 0,04 kg a week over the same days.
+ * fell 0,04 kg a week over the same days. At 165 cm his BMI stays over 20: under it the check-in
+ * never lowers the target, and there would be no change to word.
  */
 const SEED2 = [
   55.8, 56, 55.6, 55.1, 55.1, 55.5, 55.5, 54.9, 55.9, 54.9, 55.3, 55.8, 55.1, 54.7, 55.5, 55.5,
@@ -102,7 +103,7 @@ const SEED2 = [
 const GAINER = {
   sex: "male",
   birthYear: 2002,
-  heightCm: 172,
+  heightCm: 165,
   weightKg: 55.5,
   waistCm: 70,
   neckCm: null,
@@ -141,17 +142,17 @@ it("never names opposite directions for the weekly change and the average", asyn
     .select()
     .from(energyTargets)
     .where(and(eq(energyTargets.userId, u.userId), eq(energyTargets.weekStart, "2026-11-23")));
-  expect(row).toMatchObject({ status: "adjusted", targetKcal: 2530 });
+  expect(row).toMatchObject({ status: "adjusted", targetKcal: 2460 });
   expect(row?.inputs.slopeKgPerWeek).toBeCloseTo(0.343, 3);
   expect(t.rateKgPerWeek).toBe(-0.04);
 
   // The weekly line keeps the change and its weigh-ins, but names no direction.
   const params = (ruleId: string) => t.reasons.find((r) => r.ruleId === ruleId)?.params;
   expect(params("checkin.weekly_adjust")).toEqual({
-    from: 2620,
-    to: 2530,
+    from: 2550,
+    to: 2460,
     points: 14,
-    maintenance: 2378,
+    maintenance: 2308,
   });
   // "Cách Forge tính" still says what those weigh-ins gave, without the direction.
   const sheet = explain({
@@ -159,7 +160,7 @@ it("never names opposite directions for the weekly change and the average", asyn
     params: params("checkin.weekly_adjust"),
   });
   expect(sheet.bodyVi).toContain("Qua 14 lần cân gần nhất");
-  expect(sheet.bodyVi).toContain("2.378 kcal");
+  expect(sheet.bodyVi).toContain("2.308 kcal");
   expect(sheet.bodyVi).not.toMatch(/tăng|giảm/);
   expect(params("weight.trend")).toMatchObject({ direction: "giảm", rateKg: 0.04 });
 

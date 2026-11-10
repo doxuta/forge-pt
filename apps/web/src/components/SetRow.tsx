@@ -24,6 +24,11 @@ type Props = {
   /** Why the load changed; autoreg.adjust when absent. */
   adjustReason?: Reason;
   done?: { loadKg: number | null; reps: number; rir: number | null };
+  /**
+   * The exercise the set was logged on, when it is not this page's (logged, then "Đổi bài"): the
+   * row names it, so its numbers never read as the new exercise's.
+   */
+  doneOn?: { name: string; seconds: boolean };
   /** Opens this set's editor; absent on a session that can no longer change. */
   onOpen?: () => void;
   /** The open set's inputs: a logged set saves its changes, a new one logs it. */
@@ -64,6 +69,7 @@ export function SetRow({
   adjustedFrom,
   adjustReason,
   done,
+  doneOn,
   onOpen,
   form,
   onWhy,
@@ -75,7 +81,7 @@ export function SetRow({
       ? reps
       : t("{work} · còn dư {n} lần", { work: reps, n: planned.targetRir });
   const summary = done
-    ? doneText(done, seconds)
+    ? doneText(done, doneOn?.seconds ?? seconds)
     : kind === "external" && loadKg !== null
       ? `${kgText(loadKg)} kg · ${target}`
       : target;
@@ -88,8 +94,14 @@ export function SetRow({
       )}
       <span className="min-w-0 flex-1">
         <span className="block t-body">{t("Hiệp {n}", { n: index + 1 })}</span>
+        {/* The secondary colour before and after: a set's target is read mid-session, and the
+            tertiary one is 2.5:1 on a dark card. The tick and "Xong" say it is done. */}
         <span className="block t-sub num text-text-2">
-          {done ? t("Xong: {summary}", { summary }) : summary}
+          {!done
+            ? summary
+            : doneOn
+              ? t("Xong với {name}: {summary}", { name: doneOn.name, summary })
+              : t("Xong: {summary}", { summary })}
         </span>
       </span>
     </>

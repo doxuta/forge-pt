@@ -27,6 +27,17 @@ describe("finishTime", () => {
     const t = finishTime(reopened, at("2026-11-02", "19:00"), at("2026-11-03", "06:05"));
     expect(t).toEqual(at("2026-11-03", "06:05"));
   });
+
+  it("ends one picked up after a long stop and left open again with its last set", () => {
+    // Sets until 19:00, "Tập tiếp" at 07:00 the next day (the stop is paused time), a set at 07:30.
+    const resumed = { ...s, pausedMs: 11 * 3_600_000 + 55 * 60_000 };
+    const t = finishTime(resumed, at("2026-11-03", "07:30"), at("2026-11-03", "15:00"));
+    expect(t).toEqual(at("2026-11-03", "07:35"));
+    expect(sessionMinutes(resumed, t)).toBe(100);
+    // Picked up and ended at once: the tap stands, the stop still does not count.
+    const now = finishTime(resumed, at("2026-11-02", "19:00"), at("2026-11-03", "07:01"));
+    expect(sessionMinutes(resumed, now)).toBe(66);
+  });
 });
 
 describe("sessionMinutes", () => {

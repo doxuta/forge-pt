@@ -33,6 +33,8 @@ export default {
   "Số đo của bạn": "Your tape measurement",
   "Chưa đo, ước từ InBody": "Not measured: estimated from InBody",
   "Chưa đo, theo cơ thể chuẩn": "Not measured: a standard body's",
+  "Chưa đo, ước từ vòng ngực": "Not measured: estimated from the chest",
+  "Khung vai mô hình rộng hơn số đo": "The model's shoulders are broader than the tape",
   "Trên mô hình: {cm}": "On the model: {cm}",
   "Mô hình {cm}": "Model {cm}",
   "Thả lỏng, to bằng lúc gồng": "Relaxed, sized as flexed",
@@ -60,4 +62,6 @@ export default {
     "Drag to turn, pinch to zoom. Tap a bone to see its name.",
   "Xương sườn, cột sống, xương cánh tay và xương đùi từ Z-Anatomy, đã chỉnh sửa":
     "Ribs, spine, humerus and femur from Z-Anatomy, modified",
+  // Under the body: a tapped muscle's group this week, and the way to its lifts.
+  "Bài tập cho {group}": "Lifts for {group}",
 } satisfies Record<string, string>;

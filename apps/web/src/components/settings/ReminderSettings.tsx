@@ -1,6 +1,6 @@
 import { Block, Button } from "konsta/react";
 import { useEffect, useState } from "react";
-import { ApiError, api, failureText } from "../../lib/api.ts";
+import { ApiError, api, failureText, putJson } from "../../lib/api.ts";
 import { t } from "../../lib/i18n.ts";
 import { useOnline } from "../../lib/online.ts";
 import {
@@ -54,6 +54,65 @@ async function load(): Promise<Exclude<Load, "loading">> {
   } catch (err) {
     return pushOff(err) ? "hidden" : "error";
   }
+}
+
+// The hours offered; an hour stored outside them (set another way) is listed too.
+const HOURS = Array.from({ length: 9 }, (_, i) => `${String(i + 5).padStart(2, "0")}:00`);
+
+/**
+ * The hour the morning reminders start at (the weigh-in, Monday's check-in). "Tự động" is
+ * Forge's own: 07:00, or later when the sleep logs show a later usual wake time. Hidden when the
+ * hour cannot be read: the reminders work without it.
+ */
+function MorningHour({ onMessage }: { onMessage: (text: string) => void }) {
+  // undefined: not read (yet, or the server has no such route).
+  const [hour, setHour] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    api<{ reminderTime: string | null }>("/api/push/reminder-time").then(
+      (r) => live && setHour(r.reminderTime),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (hour === undefined) return null;
+
+  function save(value: string) {
+    onMessage("");
+    putJson<{ reminderTime: string | null }>("/api/push/reminder-time", {
+      reminderTime: value || null,
+    }).then(
+      (r) => setHour(r.reminderTime),
+      (err) => onMessage(failureText(err, t("Không lưu được giờ nhắc."))),
+    );
+  }
+  const options = hour && !HOURS.includes(hour) ? [...HOURS, hour].sort() : HOURS;
+  return (
+    <>
+      <label className="mt-4 flex min-h-11 items-center justify-between gap-3 t-body">
+        <span>{t("Giờ nhắc buổi sáng")}</span>
+        <select
+          className="rounded-xl bg-card px-3 py-2 t-body text-text"
+          value={hour ?? ""}
+          onChange={(e) => save(e.target.value)}
+        >
+          <option value="">{t("Tự động")}</option>
+          {options.map((h) => (
+            <option key={h} value={h}>
+              {h}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="mt-1 t-sub text-text-2">
+        {t(
+          "Nhắc cân và nhắc xem calo thứ Hai bắt đầu từ giờ này. Tự động là 07:00, hoặc muộn hơn nếu giấc ngủ bạn ghi cho thấy bạn thường dậy muộn hơn.",
+        )}
+      </p>
+    </>
+  );
 }
 
 /** The "Nhắc nhở" section of Cài đặt; hidden while push is off on the server. */
@@ -156,6 +215,7 @@ export function ReminderSettings() {
                 "Đang bật: nhắc cân buổi sáng, nhắc ngày tập và nhắc xem calo tuần mới vào thứ Hai.",
               )}
             </p>
+            <MorningHour onMessage={setMessage} />
             <div className="mt-4 space-y-2">
               <Button large rounded clear disabled={busy} onClick={sendTest}>
                 {t("Gửi thử")}

@@ -30,8 +30,8 @@ async function member(env: Env, name: string, withProgram = true) {
   return u;
 }
 
-/** Syncs a session started at `startedAt` and leaves it done, abandoned or open. */
-async function train(u: Member, startedAt: string, end: "done" | "abandoned" | "open") {
+/** Syncs a session started at `startedAt` and leaves it done, abandoned or open; `sets` logged first. */
+async function train(u: Member, startedAt: string, end: "done" | "abandoned" | "open", sets = 0) {
   const id = crypto.randomUUID();
   const ops: unknown[] = [
     {
@@ -42,6 +42,20 @@ async function train(u: Member, startedAt: string, end: "done" | "abandoned" | "
       plan,
       startedAt,
     },
+    ...Array.from({ length: sets }, (_, i) => ({
+      op: "set.log",
+      id: crypto.randomUUID(),
+      sessionId: id,
+      exerciseId: "barbell-back-squat",
+      setIndex: i,
+      loadKg: 60,
+      reps: 8,
+      rir: 2,
+      pain: null,
+      isWarmup: false,
+      completedAt: new Date(Date.parse(startedAt) + (i + 1) * 180_000).toISOString(),
+      swappedFrom: null,
+    })),
   ];
   if (end === "done")
     ops.push({
@@ -94,6 +108,26 @@ describe("GET /api/stats habit", () => {
     const none = await stats(fresh);
     expect(none.habit).toBeNull();
     expect(none.weekTarget).toBe(3);
+  });
+
+  // Audit 2026-11-11, finding 11: Tuesday's session, left open overnight, was "not trained" on
+  // Wednesday, so the reminder said "Hôm nay là ngày tập" as if Tuesday had been missed.
+  it("counts a session still open from an earlier day once a set was logged in it", async () => {
+    const habitOn = async (tuesday: "done" | "open", sets: number) => {
+      const env = await setupApp(new Date("2026-10-26T03:00:00Z"));
+      const u = await member(env, "A");
+      // Five days a week: after Monday alone, Wednesday is a day to train; after Tuesday too, not yet.
+      expect((await u.put("/api/profile", { ...USER_A, daysPerWeek: 5 })).status).toBe(200);
+      env.clock.now = new Date("2026-11-10T14:00:00Z"); // Tuesday 21:00 +07
+      await train(u, "2026-11-09T13:00:00.000Z", "done");
+      await train(u, "2026-11-10T13:00:00.000Z", tuesday, sets);
+      env.clock.now = new Date("2026-11-11T02:00:00Z"); // Wednesday 09:00 +07
+      return (await stats(u)).habit;
+    };
+    const finished = await habitOn("done", 2);
+    expect(await habitOn("open", 2)).toEqual(finished);
+    // Opened to look at the plan, nothing lifted: that day is still not a training day.
+    expect(await habitOn("open", 0)).not.toEqual(finished);
   });
 
   it("never expects a day in a week the streak already counts as met", async () => {

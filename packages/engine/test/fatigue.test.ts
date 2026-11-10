@@ -13,6 +13,8 @@ import {
   SHORT_SLEEP_MINUTES,
   STALL,
   stallAction,
+  trainedWeekSessions,
+  trainedWeeks,
 } from "../src/index.ts";
 
 const session = (
@@ -210,6 +212,31 @@ describe("fatigue rules", () => {
         fatigue: true,
       }),
     ).toEqual({ due: false, reason: null });
+  });
+
+  it("counts toward the deload only the weeks trained: half the plan's sessions, 2 at least", () => {
+    expect([2, 3, 4, 5, 6].map(trainedWeekSessions)).toEqual([2, 2, 2, 3, 3]);
+    // 2026-10-05 is a Monday. Week 1: three sessions; week 2: two; week 3: one; week 4: three,
+    // one of them on its Sunday; this week (from 11-02): three already.
+    const sessionDays = [
+      ...["2026-10-05", "2026-10-07", "2026-10-09"],
+      ...["2026-10-13", "2026-10-16"],
+      "2026-10-21",
+      ...["2026-10-26", "2026-10-28", "2026-11-01"],
+      ...["2026-11-02", "2026-11-03", "2026-11-04"],
+    ];
+    const count = (from: string, minSessions: number) =>
+      trainedWeeks({ sessionDays, from, thisWeek: "2026-11-02", minSessions });
+    // On a 5-day plan (3 sessions): weeks 1 and 4. This week never counts before it is over.
+    expect(count("2026-10-05", 3)).toBe(2);
+    // On a 4-day plan (2 sessions): weeks 1, 2 and 4; one session a week is no trained week.
+    expect(count("2026-10-05", 2)).toBe(3);
+    // Sessions before `from` (the last deload, or the last week off) are not counted.
+    expect(count("2026-10-08", 2)).toBe(2);
+    expect(count("2026-11-02", 2)).toBe(0);
+    expect(
+      trainedWeeks({ sessionDays: [], from: "2026-09-01", thisWeek: "2026-11-02", minSessions: 2 }),
+    ).toBe(0);
   });
 
   it("cuts sets by 40% and raises RIR by 2 during a deload", () => {

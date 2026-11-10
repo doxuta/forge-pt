@@ -6,6 +6,7 @@ import {
   configureOutbox,
   enqueue,
   flushOutbox,
+  onRefused,
   stalledCount,
   startSyncTriggers,
 } from "../src/data/outbox.ts";
@@ -236,6 +237,46 @@ it("moves rejected ops to the dead letter table", async () => {
   expect(dead).toHaveLength(1);
   expect(dead[0]).toMatchObject({ op: { op: "session.finish", id: sessionId } });
   expect(dead[0]?.error).toBe("unknown_session");
+});
+
+it("tells its listeners which ops the server refused, once they are dead-lettered", async () => {
+  const heard: SyncOp[][] = [];
+  const stop = onRefused((ops) => heard.push(ops));
+  try {
+    // Nothing refused: nothing said.
+    await seed(a);
+    await flushOutbox();
+    expect(heard).toEqual([]);
+
+    await seed(start, finish, b);
+    send.mockImplementation(async (ops) => ({
+      applied: ops.length - 1,
+      duplicates: 0,
+      rejected: [{ id: sessionId, op: "session.finish", error: "unknown_session" }],
+    }));
+    await flushOutbox();
+    expect(heard).toEqual([[finish]]);
+
+    // An op too large to send is refused for good as well.
+    const big = sport();
+    await seed(big);
+    send.mockImplementation(async () => {
+      throw new ApiError(413, "payload_too_large");
+    });
+    await flushOutbox();
+    expect(heard).toEqual([[finish], [big]]);
+  } finally {
+    stop();
+  }
+  // No longer listening.
+  await seed(c);
+  send.mockImplementation(async (ops) => ({
+    applied: 0,
+    duplicates: 0,
+    rejected: ops.map((op) => ({ id: op.id, op: op.op, error: "invalid" })),
+  }));
+  await flushOutbox();
+  expect(heard).toHaveLength(2);
 });
 
 it("writes the op and the active session in one transaction", async () => {

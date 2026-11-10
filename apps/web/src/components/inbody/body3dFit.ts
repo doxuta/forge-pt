@@ -33,6 +33,9 @@ type Limb = Exclude<InBodySegment, "trunk">;
 /** The rig's tape sites; the shoulder is a ring of its own (see shoulderTarget). */
 export type TapeSite = Exclude<Site, "shoulder">;
 export const TAPE_SITES = SITES.filter((s): s is TapeSite => s !== "shoulder");
+/** Every girth the body can show a ring for: the rig's sites, and the shoulder ring when it is pinned. */
+export type RingSite = TapeSite | "shoulder";
+export const RING_SITES: readonly RingSite[] = SITES;
 /** A centre line the fit scales about: the trunk (with neck and head), each arm, each leg. */
 export type Chain = "trunk" | Limb;
 /** The order of the four _limb weight channels (the trunk's weight is what they leave). */
@@ -136,6 +139,11 @@ export interface Body3DManifest {
    * while the skeleton shows, and the joints read from them.
    */
   skeleton?: { credit: string; replaces: number[]; joints: SkeletonJoints };
+  /**
+   * The sculpt's per-vertex detail (tools/body3d/build_detail.py), when the meshes carry it: the
+   * span in metres that the _fibre attribute's two coordinates are stored over.
+   */
+  detail?: { fibreRange: number };
   /** The build's content version, and each file's bytes (the model's cache and its progress). */
   bundle?: { version: string; sizes: Record<string, number> };
 }
@@ -447,8 +455,8 @@ export interface FitResult {
   iterations: number;
   /** The worst site, |tape − target|, cm. */
   maxErrorCm: number;
-  /** The shoulder ring on this mesh, when it was pinned. */
-  shoulder: { cm: number; targetCm: number } | null;
+  /** The shoulder ring on this mesh, when it was pinned: its reading and the tape's path (as a site's ring). */
+  shoulder: { cm: number; targetCm: number; ring: Float32Array } | null;
 }
 /** What the skin layer takes from the muscle layer's fit. */
 export interface Skeleton {
@@ -1384,9 +1392,17 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
       },
       iterations: passes,
       maxErrorCm: Math.max(...SITE_KEYS.map((key) => Math.abs(sites[key].cm - targetCm[key]))),
-      shoulder: shoulderCm ? { cm: ringNow(final) * k * 100, targetCm: shoulderCm } : null,
+      shoulder: shoulderCm
+        ? { cm: ringNow(final) * k * 100, targetCm: shoulderCm, ring: widestRing(final, k) }
+        : null,
     };
   }
+
+  /** The shoulder ring's path at the level that reads widest: where the tape would sit. */
+  const widestRing = (m: Record<string, { m: number; ring: number[] }>, k: number) => {
+    const key = ringKeys.reduce((a, b) => ((m[b]?.m ?? 0) > (m[a]?.m ?? 0) ? b : a));
+    return Float32Array.from(m[key]?.ring ?? [], (x) => x * k);
+  };
 
   let last: { fields: Record<Chain, Field>; s: Record<SiteKey, number>; pinned: boolean } | null =
     null;
@@ -1395,7 +1411,10 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
     if (!last) return;
     const keys = last.pinned ? [...SITE_KEYS, ...ringKeys] : SITE_KEYS;
     const now = measure(last.fields, last.s, true, keys, { layers: r.meshes, k: r.scale });
-    if (r.shoulder) r.shoulder.cm = Math.max(...ringKeys.map((key) => now[key].m)) * r.scale * 100;
+    if (r.shoulder) {
+      r.shoulder.cm = Math.max(...ringKeys.map((key) => now[key].m)) * r.scale * 100;
+      r.shoulder.ring = widestRing(now, r.scale);
+    }
     for (const key of SITE_KEYS) {
       r.sites[key].cm = now[key].m * r.scale * 100;
       r.sites[key].ring = Float32Array.from(now[key].ring, (x) => x * r.scale);

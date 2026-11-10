@@ -199,7 +199,8 @@ it("deletes a wrongly logged set and puts it back with Hoàn tác", async () => 
 });
 
 it("ticks an exercise done by hand, unticks it, and counts x/y bài", async () => {
-  const { db } = await openLive();
+  // One of the bench's sets is logged: a tick with none logged is a skip, not a done exercise.
+  const { db } = await openLive((id) => [logged(id, "upper_a:0", BENCH, 0, 80)]);
   expect(screen.getByText(/^0\/2 bài xong/)).toBeInTheDocument();
   const tick = screen.getByRole("button", { name: `Xong bài – ${nameOf(BENCH)}` });
   expect(tick).toHaveAttribute("aria-pressed", "false");
@@ -659,7 +660,9 @@ it("names a ticked exercise that still lacks its numbers when ending", async () 
   await openLive((id) => [logged(id, "upper_a:0", BENCH, 2, 40)]);
   for (const tick of screen.getAllByRole("button", { name: /^Xong bài – / }))
     if (tick.getAttribute("aria-pressed") === "false") fireEvent.click(tick);
-  expect(await screen.findByText(/^2\/2 bài xong/)).toBeInTheDocument();
+  // The bench counts (a set is logged); the other one, ticked with none, was skipped.
+  expect(await screen.findByText(/^1\/2 bài xong/)).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByText("Bỏ qua, chưa ghi hiệp nào")).toBeInTheDocument());
   fireEvent.click(screen.getByRole("button", { name: "Kết thúc buổi" }));
   const ask = screen.getByRole("dialog", { name: "Kết thúc buổi tập" });
   expect(within(ask).getByRole("button", { name: "Kết thúc và lưu" })).toBeInTheDocument();

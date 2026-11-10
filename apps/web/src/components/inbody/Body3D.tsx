@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Segmented, SegmentedButton } from "konsta/react";
 import {
   type CSSProperties,
+  type ReactNode,
   type Ref,
   useEffect,
   useLayoutEffect,
@@ -19,14 +20,16 @@ import { profileQueryOptions } from "../../lib/onboarding.ts";
 // The fit's helpers are plain TypeScript; the scene is types only: a value import would pull
 // three.js into the InBody screen's bundle.
 import {
+  type Body3DPart,
   type BodyNumbers,
   latestGirths,
   type PartKind,
-  TAPE_SITES,
-  type TapeSite,
+  RING_SITES,
+  type RingSite,
 } from "./body3dFit.ts";
 import { POSES, type PoseName } from "./body3dPose.ts";
 import type { Body3DScene, Pick, SceneColours } from "./body3dScene.ts";
+import { fatHighOf, gradeLook, siteGrades } from "./standards.ts";
 
 /**
  * A scan's segments on the owner's own body: the anatomical model (body3dScene.ts) sized to his
@@ -118,6 +121,32 @@ function rgb(css: string): number[] | null {
   const full = hex?.length === 3 ? hex.replace(/./g, "$&$&") : hex;
   return full ? [0, 2, 4].map((i) => Number.parseInt(full.slice(i, i + 2), 16)) : null;
 }
+
+/** A colour token of the current light or dark as "#rrggbb" (its light value where unreadable). */
+function tokenHex(token: string): string {
+  const css = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  const channels = rgb(css) ?? rgb(TOKEN_DEFAULT[token] ?? "") ?? [128, 128, 128];
+  return `#${channels.map((c) => Math.round(c).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** A tape site's standard and where the tape sits against it, in words and a colour. */
+type SiteStanding = {
+  lowCm: number | null;
+  highCm: number;
+  word: string;
+  dot: string;
+  token: string;
+};
+
+/** "Chuẩn 87,7–93,9 cm", or the waist's "Chuẩn dưới 86 cm". */
+export const standardText = (s: { lowCm: number | null; highCm: number }, hidden: boolean) =>
+  s.lowCm === null
+    ? t("Chuẩn dưới {cm}", {
+        cm: shown(`${numberVi(Math.round((s.highCm + 0.1) * 10) / 10)} cm`, hidden),
+      })
+    : t("Chuẩn {range}", {
+        range: shown(`${numberVi(s.lowCm)}–${numberVi(s.highCm)} cm`, hidden),
+      });
 
 /**
  * The figure's colours as the solid colours they show on the card, from the tokens of the current
@@ -442,20 +471,35 @@ const SOURCE_WORD = {
   tape: "Số đo của bạn",
   inbody: "Chưa đo, ước từ InBody",
   neutral: "Chưa đo, theo cơ thể chuẩn",
+  // The shoulder ring without a tape of its own: sized from the chest's.
+  estimate: "Chưa đo, ước từ vòng ngực",
 } as const;
+
+/**
+ * The sculpt's shoulder girdle comes in only so far (the fit's cap): on a lean man the model's ring
+ * reads over his tape, and the callout says which of the two is the broader.
+ */
+const broaderShoulders = (pick: Pick) =>
+  pick.kind === "site" && pick.site === "shoulder" && pick.cm - pick.target.skinCm > 1;
 
 const capitalised = (s: string) => s.charAt(0).toLocaleUpperCase(locale()) + s.slice(1);
 
 /** A tap's find in words: a title and up to two lines under it. */
-function pickLines(pick: Pick, hidden: boolean): [title: string, ...lines: string[]] {
+function pickLines(
+  pick: Pick,
+  hidden: boolean,
+  standing: SiteStanding | null = null,
+): [title: string, ...lines: string[]] {
   if (pick.kind === "site") {
     const { target, cm } = pick;
     return [
       `${t(SITE_VI[pick.site])}: ${shown(`${numberVi(target.skinCm)} cm`, hidden)}`,
+      ...(standing ? [`${standardText(standing, hidden)}: ${t(standing.word)}`] : []),
       t(SOURCE_WORD[target.source]),
       t("Trên mô hình: {cm}", { cm: shown(`${numberVi(cm)} cm`, hidden) }),
       // The tape is taken flexed; the sculpt's arm hangs relaxed, sized to that number.
       ...(pick.site === "arm" ? [t("Tay mô hình thả lỏng, to bằng số đo khi gồng")] : []),
+      ...(broaderShoulders(pick) ? [t("Khung vai mô hình rộng hơn số đo")] : []),
     ];
   }
   const { part } = pick;
@@ -558,12 +602,15 @@ function placeCallout(pick: Pick, width: number, height: number, tall: number) {
  */
 function Callout({
   pick,
+  standing,
   hidden,
   width,
   height,
   labels,
 }: {
   pick: Pick;
+  /** The picked site's standard and grade, when it has both a tape and a standard. */
+  standing: SiteStanding | null;
   hidden: boolean;
   width: number;
   height: number;
@@ -612,6 +659,17 @@ function Callout({
             <p className="t-head num text-text">
               {shown(`${numberVi(pick.target.skinCm)} cm`, hidden)}
             </p>
+            {standing && (
+              <p className="t-cap2 text-text">
+                <span className="flex items-center justify-center gap-1 font-semibold">
+                  <span className={`size-1.5 rounded-full ring-1 ring-text-2/40 ${standing.dot}`} />
+                  {t(standing.word)}
+                </span>
+                <span className="num whitespace-nowrap text-text-2">
+                  {standardText(standing, hidden)}
+                </span>
+              </p>
+            )}
             <p className="t-cap2 text-balance text-text-2">
               {t(SOURCE_WORD[pick.target.source])}
               {" · "}
@@ -621,6 +679,11 @@ function Callout({
             </p>
             {pick.site === "arm" && (
               <p className="t-cap2 text-balance text-text-2">{t("Thả lỏng, to bằng lúc gồng")}</p>
+            )}
+            {broaderShoulders(pick) && (
+              <p className="t-cap2 text-balance text-text-2">
+                {t("Khung vai mô hình rộng hơn số đo")}
+              </p>
             )}
           </>
         ) : (
@@ -680,12 +743,18 @@ export function Body3D({
   mode,
   layer = "muscle",
   hidden,
+  onPart,
+  detail,
 }: {
   lean: SegmentReadings | null;
   fat: SegmentReadings | null;
   mode: Mode;
   layer?: Layer;
   hidden: boolean;
+  /** The muscle or bone tapped just now (null: none, or a tape ring): what the card can say more about. */
+  onPart?: (part: Body3DPart | null) => void;
+  /** What the card says about it, shown right under the figure. */
+  detail?: ReactNode;
 }) {
   // The scan's numbers are about muscle and fat: the skeleton shows without them.
   const bones = layer === "skeleton";
@@ -701,6 +770,16 @@ export function Body3D({
   const box = useRef<HTMLDivElement>(null);
   const labels = useRef<Partial<Record<InBodySegment, HTMLSpanElement | null>>>({});
   const numbers = useBodyNumbers(lean, fat, stage !== "flat");
+  // Each tape against its standard: a graded ring and chip take the grade's colour.
+  const standings = useMemo(() => {
+    const out: Partial<Record<RingSite, SiteStanding>> = {};
+    if (!numbers) return out;
+    const grades = siteGrades(numbers, numbers.girths);
+    const fatHigh = fatHighOf(grades);
+    for (const g of grades)
+      if (g.std && g.grade) out[g.site] = { ...g.std, ...gradeLook(g.std.kind, g.grade, fatHigh) };
+    return out;
+  }, [numbers]);
 
   // Once: a WebGL 2 context on a canvas of our own, then three.js and the model, fetched now and
   // only here. A late import after unmount (StrictMode mounts twice) is dropped, and its context
@@ -760,6 +839,11 @@ export function Body3D({
     };
   }, []);
 
+  const picked = pick?.kind === "part" && stage === "3d" ? pick.part : null;
+  useEffect(() => {
+    onPart?.(picked);
+  }, [picked, onPart]);
+
   // The fit, once the numbers are in, and again when they change.
   useEffect(() => {
     if (live && numbers) live.fit(numbers);
@@ -776,17 +860,24 @@ export function Body3D({
         colours: solidColours(mode, readings),
         dark: document.documentElement.classList.contains("dark"),
         layer,
+        rings: Object.fromEntries(
+          Object.entries(standings).map(([site, s]) => [site, tokenHex(s.token)]),
+        ),
       });
     paint();
     const theme = new MutationObserver(paint);
     theme.observe(document.documentElement, { attributeFilter: ["class"] });
     return () => theme.disconnect();
-  }, [live, mode, readings, stage, layer]);
+  }, [live, mode, readings, stage, layer, standings]);
 
   const flat = stage === "flat";
-  const said = pick && pickLines(pick, hidden).join(". ");
+  const pickedStanding = pick?.kind === "site" ? (standings[pick.site] ?? null) : null;
+  const said = pick && pickLines(pick, hidden, pickedStanding).join(". ");
   const width = box.current?.clientWidth ?? 0;
   const pickedSite = pick?.kind === "site" ? pick.site : null;
+  // The shoulder ring is drawn when it is pinned: by its own tape, or estimated from the chest's.
+  const shoulderRing =
+    numbers?.girths.shoulder !== undefined || numbers?.girths.chest !== undefined;
   return (
     <div>
       <div
@@ -832,6 +923,7 @@ export function Body3D({
         {pick && stage === "3d" && (
           <Callout
             pick={pick}
+            standing={pickedStanding}
             hidden={hidden}
             width={width}
             height={box.current?.clientHeight ?? 0}
@@ -842,6 +934,7 @@ export function Body3D({
       <p aria-live="polite" className="sr-only">
         {stage === "3d" && said}
       </p>
+      {detail}
       {bones ? null : readings ? (
         <Legend mode={mode} />
       ) : (
@@ -890,17 +983,27 @@ export function Body3D({
               aria-label={t("Vòng đo")}
               className="mt-2 flex min-w-0 flex-wrap justify-center gap-1.5 border-0 p-0"
             >
-              {TAPE_SITES.map((site: TapeSite) => (
-                <button
-                  key={site}
-                  type="button"
-                  aria-pressed={pickedSite === site}
-                  onClick={() => live?.selectSite(pickedSite === site ? null : site)}
-                  className={`press-dim min-h-11 rounded-full px-3 t-cap ${pickedSite === site ? "bg-tint text-white" : "bg-fill-3 text-text"}`}
-                >
-                  {t(SITE_VI[site])}
-                </button>
-              ))}
+              {RING_SITES.filter((site) => site !== "shoulder" || shoulderRing).map(
+                (site: RingSite) => (
+                  <button
+                    key={site}
+                    type="button"
+                    aria-pressed={pickedSite === site}
+                    // The grade's colour in words, beside the name (which stays the site's own).
+                    aria-description={standings[site] && t(standings[site].word)}
+                    onClick={() => live?.selectSite(pickedSite === site ? null : site)}
+                    className={`press-dim flex min-h-11 items-center gap-1.5 rounded-full px-3 t-cap ${pickedSite === site ? "bg-tint text-white" : "bg-fill-3 text-text"}`}
+                  >
+                    {standings[site] && (
+                      <span
+                        aria-hidden="true"
+                        className={`size-2 shrink-0 rounded-full ring-1 ring-text-2/40 ${standings[site].dot}`}
+                      />
+                    )}
+                    {t(SITE_VI[site])}
+                  </button>
+                ),
+              )}
             </fieldset>
           )}
           <p className="mt-1 flex flex-wrap items-center justify-center text-center t-cap2 text-text-2">
@@ -922,6 +1025,8 @@ export function Body3D({
             >
               CC BY 4.0
             </a>
+          </p>
+          <p className="flex flex-wrap items-center justify-center text-center t-cap2 text-text-2">
             <a
               className="press-dim flex min-h-11 items-center px-1 text-ink"
               href={ATLAS_URL}

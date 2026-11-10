@@ -7,6 +7,7 @@ type MessageKey =
   | "weekly/plain"
   | "weekly/weigh_first"
   | "weekly/hold"
+  | "weekly/hold_weigh"
   | `training/${MissState}`;
 
 // weigh_in has one text; the others depend on the variant dueReminders picked.
@@ -24,6 +25,12 @@ const MESSAGES: Record<MessageKey, Message> = {
   // that date, or the weigh-ins still missing.
   "weekly/hold": {
     body: "Calo tuần này giữ như cũ. Mở tab Tuần để xem vì sao và trả lời một câu hỏi.",
+    path: "/tuan-nay",
+  },
+  // Held because last week's weigh-ins were too few (few_weighins, too_little_data): more of them
+  // do end this hold, so the push says what it waits for (owner 2026-11-11).
+  "weekly/hold_weigh": {
+    body: "Calo tuần này giữ như cũ: Forge cần thêm lần cân để chỉnh chỉ tiêu. Mở tab Tuần để xem và trả lời một câu hỏi.",
     path: "/tuan-nay",
   },
   "training/none": { body: "Hôm nay là ngày tập. Buổi tập đã sẵn sàng.", path: "/" },

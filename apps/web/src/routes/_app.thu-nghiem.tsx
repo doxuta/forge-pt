@@ -181,7 +181,7 @@ function GymTest() {
           {run === null ? t("Chưa bắt đầu") : resting ? t("Đang nghỉ") : t("Hết giờ nghỉ")}
         </p>
       </Panel>
-      {/* On the card's own margin: Konsta's Block set the button 8px wider than the card. */}
+      {/* The page margin, as the card above: Konsta's Block is 16 px whatever the screen. */}
       <div className="mx-[var(--margin)]">
         <Button large rounded onClick={startRest}>
           {run === null ? t("Bắt đầu") : t("Xong hiệp")}

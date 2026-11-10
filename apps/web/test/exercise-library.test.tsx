@@ -184,3 +184,23 @@ it("speaks English, abs included", async () => {
   expect(listed()).toContain("cable-crunch");
   expect(screen.getByRole("region", { name: `${listed().length} exercises` })).toBeInTheDocument();
 });
+
+it("opens on a muscle's lifts when the 3D body sends its group", async () => {
+  signIn();
+  renderAt("/bai-tap?nhom=chest");
+  await screen.findByRole("heading", { level: 1, name: "Kho bài tập" });
+  expect(screen.getByRole("button", { name: "Ngực" })).toHaveAttribute("aria-pressed", "true");
+  // Only lifts that work the chest first are listed.
+  expect(listed().length).toBeGreaterThan(0);
+  expect(new Set(listed())).toEqual(
+    new Set(EXERCISES.filter((e) => e.primary.includes("chest")).map((e) => e.id)),
+  );
+});
+
+it("ignores a group it does not know", async () => {
+  signIn();
+  renderAt("/bai-tap?nhom=wings");
+  await screen.findByRole("heading", { level: 1, name: "Kho bài tập" });
+  expect(screen.getByRole("button", { name: "Ngực" })).toHaveAttribute("aria-pressed", "false");
+  expect(listed()).toHaveLength(EXERCISES.length);
+});

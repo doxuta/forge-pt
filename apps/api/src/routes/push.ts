@@ -1,5 +1,6 @@
 import { createECDH } from "node:crypto";
-import { pushSubscriptions } from "@forge/db";
+import { profiles, pushSubscriptions } from "@forge/db";
+import { REMINDERS } from "@forge/engine";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
@@ -51,6 +52,21 @@ const subscribeBody = z.object(
 );
 const unsubscribeBody = z.object({ endpoint: z.string(bad) }, bad);
 
+// The morning hour of Cài đặt › Nhắc nhở: "HH:MM" inside REMINDERS.morning, or null for Forge's
+// own (07:00, or the usual wake time the sleep logs show when later). "HH:MM" strings of one
+// length compare as times.
+const badHour = { error: "Chọn giờ nhắc từ 04:00 tới 14:00" };
+const reminderTimeBody = z.object(
+  {
+    reminderTime: z
+      .string(badHour)
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, badHour)
+      .refine((t) => t >= REMINDERS.morning.earliest && t <= REMINDERS.morning.latest, badHour)
+      .nullable(),
+  },
+  badHour,
+);
+
 type PushVars = AuthVars & {
   Variables: { push: PushSender; vapidPublicKey: string };
 };
@@ -74,6 +90,25 @@ export function pushRoutes(deps: AppDeps) {
   return (
     new Hono<PushVars>()
       .get("/push/key", ...guard, (c) => c.json({ publicKey: c.var.vapidPublicKey }))
+      // The hour the morning reminders start at (weigh-in, Monday's check-in); null = Forge's own.
+      .get("/push/reminder-time", ...guard, async (c) => {
+        const [row] = await db
+          .select({ reminderTime: profiles.reminderTime })
+          .from(profiles)
+          .where(eq(profiles.userId, c.var.user.id));
+        return c.json({ reminderTime: row?.reminderTime ?? null });
+      })
+      .put("/push/reminder-time", ...guard, async (c) => {
+        const body = await readBody(c, reminderTimeBody);
+        if (!body.ok) return body.response;
+        const [saved] = await db
+          .update(profiles)
+          .set({ reminderTime: body.data.reminderTime })
+          .where(eq(profiles.userId, c.var.user.id))
+          .returning({ reminderTime: profiles.reminderTime });
+        if (!saved) return c.json({ error: "no_profile", message: "Cần điền hồ sơ trước" }, 409);
+        return c.json(saved);
+      })
       .post("/push/subscriptions", ...guard, async (c) => {
         const body = await readBody(c, subscribeBody);
         if (!body.ok) return body.response;
