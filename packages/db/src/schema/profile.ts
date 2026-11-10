@@ -65,6 +65,11 @@ export const profiles = pgTable(
     daysPerWeek: integer("days_per_week").notNull(),
     minutesPerSession: integer("minutes_per_session").notNull(),
     preferredTime: text("preferred_time"),
+    /**
+     * "HH:MM" the morning reminders (weigh-in, Monday's check-in) start at; null = 07:00, or the
+     * usual wake time when the sleep logs say later (morningStart in @forge/engine).
+     */
+    reminderTime: text("reminder_time"),
     gymHasAc: boolean("gym_has_ac"),
     /** How often the app asks for the tape measurements: every 7 or every 3 days. */
     measureCadenceDays: smallint("measure_cadence_days").$type<3 | 7>().notNull().default(7),

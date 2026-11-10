@@ -833,18 +833,22 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Tuần tập nhẹ theo lịch",
     bodyVi:
       "Tuần này tập nhẹ hơn để bớt mệt mỏi dồn lại sau nhiều tuần tập nặng. " +
-      "Đây là tuần tập nhẹ (deload) theo lịch Forge chọn: người mới sau mỗi 8 tuần, người đã tập đều sau mỗi 6 tuần, người tập lâu năm sau mỗi 5 tuần. " +
+      "Đây là tuần tập nhẹ (deload) theo lịch Forge chọn: người mới sau mỗi 8 tuần có tập, người đã tập đều sau mỗi 6 tuần, người tập lâu năm sau mỗi 5 tuần. " +
+      "Forge chỉ đếm tuần bạn tập ít nhất nửa số buổi theo lịch (từ 2 buổi); nghỉ từ 7 ngày liền thì coi như đã có tuần nhẹ, và Forge đếm lại từ đầu. " +
       "Tuần này giữ nguyên bài, không tăng tạ, bớt khoảng 40% số hiệp, và dừng mỗi hiệp sớm hơn 2 lần (còn dư ít nhất 3 lần). " +
       "Huấn luyện viên hay dùng tuần tập nhẹ để kiểm soát mệt mỏi, nhưng nghiên cứu chưa cho thấy nó làm kết quả tốt hơn; nghỉ hẳn một tuần còn làm giảm một phần sức mạnh thân dưới, nên tuần nhẹ của Forge vẫn tập.",
     titleEn: "Scheduled lighter week",
     bodyEn:
       "This week is lighter to ease the fatigue built up over weeks of hard training. " +
-      "It's a lighter week (deload) on Forge's schedule: every 8 weeks for beginners, every 6 for regular lifters, every 5 for long-time lifters. " +
+      "It's a lighter week (deload) on Forge's schedule: every 8 trained weeks for beginners, every 6 for regular lifters, every 5 for long-time lifters. " +
+      "Forge only counts a week in which you did at least half your planned workouts (2 or more); 7 days off in a row count as the lighter week, and Forge starts counting again. " +
       "This week keeps the same lifts, adds no weight, cuts about 40% of sets, and ends each set 2 reps earlier (at least 3 reps left). " +
       "Coaches use lighter weeks to manage fatigue, but studies have not yet shown they improve results; stopping completely for a week cost some lower-body strength, so Forge's lighter week keeps training.",
     // Rogerson 2024 (practice survey: a lighter week every 5.6 +/- 2.3 weeks, training kept) and
     // Coleman 2024 (the one trial: a week off kept growth, cost lower-body strength). Bell 2023 (a
     // Delphi definition) only named what a deload is meant to do.
+    // What counts as a trained week, and 7 days off as the lighter week, are Forge's own choices
+    // (the card keeps its two sources: the 1-2 rule).
     sources: [ROGERSON_2024, COLEMAN_2024],
   },
   "deload.reactive": {
@@ -904,29 +908,37 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "break.return": {
     titleVi: "Quay lại sau thời gian nghỉ",
     bodyVi:
-      "Bạn quay lại sau một thời gian nghỉ, nên các buổi đầu nhẹ hơn để cơ thể bắt nhịp lại. " +
-      "Bạn đã nghỉ {days} ngày kể từ buổi tập trước. " +
+      "Sau một thời gian không tập, Forge chưa tăng tạ ngay và có thể cho nhẹ hơn để cơ thể bắt nhịp lại. " +
+      "Đã {days} ngày kể từ lần tập gần nhất. " +
+      "Forge tính riêng từng bài, theo số ngày kể từ lần gần nhất bạn tập bài đó. " +
+      "Sau một tuần không tập buổi nào: lần đầu tập lại, mỗi bài giữ mức tạ lần trước, chưa tăng. " +
+      "Bài này giữ ở {held} kg. " +
       "Nghỉ càng lâu thì sức càng giảm. " +
       "Nghỉ từ 14 ngày: giảm tạ 10% và dừng mỗi hiệp sớm hơn 1 lần trong 1 tuần. " +
       "Nghỉ từ 28 ngày: giảm tạ 20%, bớt 30% số hiệp, dừng sớm hơn 1 lần và chỉ bật nhảy các bài dễ nhất trong 2 tuần. " +
       "Nghỉ từ 90 ngày: bắt đầu lại như người mới, với hiệp thử tạ, và các bài bật nhảy khó nhất chỉ mở lại sau 12 buổi có bật nhảy kể từ khi quay lại. " +
-      "Các bài còn mức tạ cũ được tập ở khoảng {loadFactor} mức đó. " +
-      "Hết thời gian này, Forge quay lại mức tạ cũ nếu bạn tập đủ số lần.",
+      "Bài chỉ vắng khỏi giáo án trong lúc bạn vẫn tập đều thì chỉ giảm tạ và dừng sớm hơn, không bớt hiệp và không thử tạ lại. " +
+      "Mức tạ tính từ mức bạn đã tập lần gần nhất, ở khoảng {loadFactor} mức đó. " +
+      "Hết thời gian này, Forge quay lại mức tạ cũ bạn đã tập trước kỳ nghỉ nếu bạn tập đủ số lần.",
     titleEn: "Coming back after a break",
     bodyEn:
-      "You're back after time off, so the first workouts are lighter to help your body get back into it. " +
-      "It's been {days} days since your last workout. " +
+      "After time away, Forge doesn't add weight right away and may go lighter to help your body get back into it. " +
+      "It's been {days} days since the last time. " +
+      "Forge counts each lift separately, from the last time you trained that lift. " +
+      "After a week with no workout at all: the first time back, each lift keeps its last weight, with no increase yet. " +
+      "This lift stays at {held} kg. " +
       "The longer the break, the more strength drops. " +
       "Off 14 days or more: weight down 10%, and stop each set 1 rep earlier for 1 week. " +
       "Off 28 days or more: weight down 20%, 30% fewer sets, stop 1 rep earlier, and only the easiest jumps for 2 weeks. " +
       "Off 90 days or more: start over like a beginner, with test sets, and the hardest jumps open again only after 12 jump workouts since you came back. " +
-      "Lifts with a previous weight start at about {loadFactor} of it. " +
-      "After that, Forge goes back to your usual weight if you hit your reps.",
+      "A lift that was only out of your plan while you kept training just gets the lighter weight and the earlier stop, with no sets cut and no new test set. " +
+      "The weight is counted from the one you last lifted, at about {loadFactor} of it. " +
+      "After that, Forge goes back to the weight you lifted before the break if you hit your reps.",
     sources: [
       BOSQUET,
       forge(
-        "mốc 14, 28, 90 ngày và mức giảm tạ, giảm hiệp; bật nhảy dễ nhất khi nghỉ từ 28 ngày, mở lại bài khó sau 12 buổi khi nghỉ từ 90 ngày",
-        "the 14, 28 and 90-day marks, and the weight and set cuts; easiest jumps after 28 days off, the hardest again after 12 jump workouts after 90",
+        "mốc 7, 14, 28, 90 ngày, tính riêng từng bài, và mức giảm tạ, giảm hiệp; bật nhảy dễ nhất khi nghỉ từ 28 ngày, mở lại bài khó sau 12 buổi khi nghỉ từ 90 ngày",
+        "the 7, 14, 28 and 90-day marks, counted per lift, and the weight and set cuts; easiest jumps after 28 days off, the hardest again after 12 jump workouts after 90",
       ),
     ],
   },
@@ -1480,6 +1492,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     detailVi:
       "Mỗi tuần chỉ tiêu đổi tối đa 150 kcal mỗi ngày, và Forge bỏ qua thay đổi dưới 50 kcal, trừ khi cân lệch cùng chiều hai tuần liền. " +
       "Khi mục tiêu là tăng cân mà cân đứng yên, giảm hoặc tăng chưa tới nửa mức mục tiêu mỗi tuần, Forge không hạ calo. " +
+      "Khi BMI dưới 20, Forge cũng không hạ calo, dù mục tiêu là gì; chỉ tiêu vẫn có thể tăng. " +
       "Phải cân hằng ngày hơn 28 ngày mới biết chắc bạn ăn dư hay thiếu bao nhiêu calo, nên Forge chỉnh từng bước nhỏ.",
     titleEn: "Weekly calorie check",
     bodyEn:
@@ -1493,12 +1506,13 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     detailEn:
       "Each week the target moves at most 150 kcal a day, and Forge ignores changes under 50 kcal unless your weight is off in the same direction two weeks running. " +
       "On a gain goal, while your weight is flat, falling or rising at under half your weekly goal, Forge doesn't lower your calories. " +
+      "While your BMI is under 20, Forge doesn't lower your calories either, whatever your goal; the target can still go up. " +
       "It takes over 28 days of daily weigh-ins to know for sure how much you're over- or under-eating, so Forge adjusts in small steps.",
     sources: [
       HALL_CHOW,
       forge(
-        "đường thẳng qua các lần cân 14–28 ngày, ít bị một số lạ kéo lệch; mỗi lần chỉnh 40% phần chênh; tối đa ±150 kcal/ngày mỗi tuần; bỏ qua thay đổi dưới 50 kcal, trừ khi lệch cùng chiều hai tuần liền; mục tiêu tăng cân: không hạ calo khi cân tăng không quá nửa mức mục tiêu mỗi tuần",
-        "a straight line through 14–28 days of weigh-ins, little swayed by an odd number; each adjustment closes 40% of the gap; at most ±150 kcal a day per week; changes under 50 kcal are ignored unless off in the same direction two weeks running; on a gain goal, no cut while weight rises at no more than half the weekly goal",
+        "đường thẳng qua các lần cân 14–28 ngày, ít bị một số lạ kéo lệch; mỗi lần chỉnh 40% phần chênh; tối đa ±150 kcal/ngày mỗi tuần; bỏ qua thay đổi dưới 50 kcal, trừ khi lệch cùng chiều hai tuần liền; mục tiêu tăng cân: không hạ calo khi cân tăng không quá nửa mức mục tiêu mỗi tuần; BMI dưới 20: không hạ calo",
+        "a straight line through 14–28 days of weigh-ins, little swayed by an odd number; each adjustment closes 40% of the gap; at most ±150 kcal a day per week; changes under 50 kcal are ignored unless off in the same direction two weeks running; on a gain goal, no cut while weight rises at no more than half the weekly goal; under BMI 20, no cut",
       ),
     ],
   },

@@ -67,7 +67,18 @@ export interface BuildSessionInput {
   plyoMaxSkill?: 0 | 1 | 2 | 3;
   hoursSinceLastSport: number | null;
   deloadReason: "deload.scheduled" | "deload.reactive" | null;
+  /** The training break whose ramp is on: days with no session at all (14+); null = none. */
   breakDays: number | null;
+  /**
+   * Per exercise id, the break that lift itself is back from. `days`: since it was last trained.
+   * From 14 days its own ramp (breakAdjustment), which runs from its first session back whatever
+   * the other lifts did meanwhile; 7 to 13 days after a week with no training hold it (no step).
+   * `off`: no session at all was done for 14+ days inside it, a real break, so the sets are cut
+   * too and 90+ days calibrate again. Without it the lift was only out of the plan while training
+   * went on (a rotation, a swap, a slot that came up late): just its load and RIR are eased.
+   * A lift absent here follows `breakDays`.
+   */
+  liftBreaks?: ReadonlyMap<string, { days: number; off: boolean }>;
   /** The first session after a day marked ill (a break of 14+ days wins over it). */
   afterIllness?: boolean;
   /** "Tập nhẹ hơn", chosen by the lifter after a short night or on a sick day (readiness.easy). */
@@ -335,6 +346,28 @@ function build(input: BuildSessionInput, others: OtherSessions): PlannedSession 
       : input.afterIllness
         ? { ruleId: "illness.return" }
         : { ruleId: "readiness.easy" };
+  // A lift's own break (liftBreaks) wins over the session's ease: its ramp when it has one (14+
+  // days), else the session's (the training break, a sick day, "Tập nhẹ hơn").
+  const ownDays = (id: string) => input.liftBreaks?.get(id)?.days ?? null;
+  /** The lift's own ramp after a real break: what the session's headline is about. */
+  const ownRampDays = (id: string) => {
+    const own = input.liftBreaks?.get(id);
+    return own?.off && breakAdjustment(own.days).weeks > 0 ? own.days : null;
+  };
+  const easeOf = (id: string) => {
+    const own = input.liftBreaks?.get(id);
+    const adj = own && breakAdjustment(own.days);
+    if (own && adj && adj.weeks > 0) {
+      const reason: Reason = {
+        ruleId: "break.return",
+        params: { days: own.days, loadFactor: adj.loadFactor },
+      };
+      return own.off
+        ? { ...adj, reason }
+        : { ...adj, volumeFactor: 1, restartNovice: false, reason };
+    }
+    return b && { ...b, reason: easeReason };
+  };
   const reasons: Reason[] = [];
   const used = new Set<string>();
 
@@ -541,8 +574,9 @@ function build(input: BuildSessionInput, others: OtherSessions): PlannedSession 
     // The RIR step 6b ends up asking for (break ramp, then moderate-only), so a load calibrated
     // from an e1RM is one the lifter can move for the bottom of the range at that RIR. A deload
     // keeps the same loads on purpose and is left out.
+    const ease = easeOf(ex.id);
     const sessionRir = Math.max(
-      targetRirFor(ex) + (b?.rirDelta ?? 0),
+      targetRirFor(ex) + (ease?.rirDelta ?? 0),
       input.moderateOnly ? MODERATE_MIN_RIR : 0,
     );
     const p = nextPrescription(
@@ -560,7 +594,7 @@ function build(input: BuildSessionInput, others: OtherSessions): PlannedSession 
     // What a long-standing pain asked for (a lighter load, or a rep lower) stands through a deload
     // and a stall reduce, as its card says.
     const chronic = p.reason?.ruleId === "pain.chronic";
-    if (d.swapped || (b?.restartNovice && notBackYet)) {
+    if (d.swapped || (ease?.restartNovice && notBackYet)) {
       loadKg = null;
       repRange = ex.repRange;
       override = [{ ruleId: "calibration.first_set" }, ...swapReasons];
@@ -578,21 +612,45 @@ function build(input: BuildSessionInput, others: OtherSessions): PlannedSession 
         loadKg === last.loadKg ? { step: "reduce", held: loadKg } : { step: "reduce" };
       override = [{ ruleId: "stall.detected", params }];
     }
+    // The first session back from a break (the lift's own, or the session's) takes no step: it
+    // starts from the load and the range last lifted, never from one the lifter has yet to lift.
+    // Off again before a ramp was over, the load from before that ramp (the restore) is the one to
+    // cut from, so a lift that comes up every few weeks is not cut lower each time.
+    const breakDaysOf = ownDays(ex.id) ?? breakDays;
+    const lifted = last?.loadKg ?? null;
+    let withheld = false;
+    if (breakDaysOf !== null && last && notBackYet && loadKg !== null && lifted !== null) {
+      const step = p.reason?.ruleId === "progression.reps_first" || loadKg > lifted;
+      if (step && p.reason?.ruleId !== "progression.restore") {
+        loadKg = lifted;
+        repRange = last.repRange;
+        withheld = true;
+      }
+    }
     // "Tập nhẹ hơn" leaves accessories alone: 10 % of a small weight is a whole step or more.
-    const easesLoad = easeReason.ruleId !== "readiness.easy" || d.role !== "accessory";
-    if (b && loadKg !== null && notBackYet && easesLoad) {
+    const easesLoad = ease?.reason.ruleId !== "readiness.easy" || d.role !== "accessory";
+    if (ease && loadKg !== null && notBackYet && easesLoad) {
       // A step too coarse for the cut keeps the load: the session's raised RIR still eases it.
-      const eased = cutLoad(loadKg, 1 - b.loadFactor, ex);
+      // Back from a break the lift is never heavier than the last time it was lifted.
+      const cut = cutLoad(loadKg, 1 - ease.loadFactor, ex);
+      const eased = breakDaysOf !== null && lifted !== null ? Math.min(cut, lifted) : cut;
       if (eased !== loadKg) {
         const from = loadKg;
         loadKg = eased;
+        withheld = false;
         override = [
           ...(override ?? []),
           // The load it eased from, so a later session can go straight back to it.
-          { ruleId: easeReason.ruleId, params: { ...easeReason.params, from } },
+          { ruleId: ease.reason.ruleId, params: { ...ease.reason.params, from } },
         ];
       }
     }
+    // A step held back with no cut to explain it says so (`held`, the load it stays at).
+    if (withheld && breakDaysOf !== null && loadKg !== null)
+      override = [
+        ...(override ?? []),
+        { ruleId: "break.return", params: { days: breakDaysOf, held: loadKg } },
+      ];
     const painKept =
       p.reason?.ruleId === "pain.light" ||
       p.reason?.ruleId === "pain.chronic" ||
@@ -627,6 +685,14 @@ function build(input: BuildSessionInput, others: OtherSessions): PlannedSession 
   // box (Step 6b); their reasons lead the session's.
   if (deloadReason !== null) pushUnique(reasons, { ruleId: deloadReason });
   if (b) pushUnique(reasons, easeReason);
+  // With no training break on, a lift in its own ramp after one still makes the session lighter:
+  // the longest of them says so.
+  const ownRamp = Math.max(0, ...drafts.flatMap((d) => ownRampDays(d.ex.id) ?? []));
+  if (breakDays === null && ownRamp > 0)
+    pushUnique(reasons, {
+      ruleId: "break.return",
+      params: { days: ownRamp, loadFactor: breakAdjustment(ownRamp).loadFactor },
+    });
 
   // Step 6: trim to the available minutes, one change at a time, in the template's cut order.
   const keysOf = (role: PlannedExercise["role"]) =>
@@ -705,6 +771,7 @@ function build(input: BuildSessionInput, others: OtherSessions): PlannedSession 
           shortSession: false,
           deloadReason: null,
           breakDays: null,
+          liftBreaks: undefined,
           afterIllness: false,
           easy: false,
         },
@@ -969,13 +1036,19 @@ function build(input: BuildSessionInput, others: OtherSessions): PlannedSession 
   // week is the normal week's exercises with fewer sets (spec §8.2): the minutes they free never
   // bring back plyo or an item the box dropped.
   if (deloadReason !== null) exercises = applyDeload(shellSession(exercises)).exercises;
-  if (b)
-    exercises = exercises.map((e) => ({
+  exercises = exercises.map((e) => {
+    const ease = easeOf(e.exerciseId);
+    if (!ease) return e;
+    return {
       ...e,
       sets: e.sets
-        .slice(0, Math.max(1, Math.round(e.sets.length * b.volumeFactor)))
-        .map((s) => ({ ...s, targetRir: s.targetRir === null ? null : s.targetRir + b.rirDelta })),
-    }));
+        .slice(0, Math.max(1, Math.round(e.sets.length * ease.volumeFactor)))
+        .map((s) => ({
+          ...s,
+          targetRir: s.targetRir === null ? null : s.targetRir + ease.rirDelta,
+        })),
+    };
+  });
   if (input.moderateOnly)
     exercises = exercises.map((e) => ({
       ...e,

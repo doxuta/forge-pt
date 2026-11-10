@@ -11,6 +11,7 @@ import {
   type PushTarget,
   pushOptions,
 } from "../src/push/send.ts";
+import { USER_A } from "./part2-fixtures.ts";
 import { authed, setupApp, testEnv } from "./utils.ts";
 
 const ORIGIN = "https://forge.example";
@@ -209,6 +210,38 @@ describe("push routes", () => {
       error: "push_off",
       message: "Thông báo đẩy chưa bật trên máy chủ",
     });
+  });
+
+  it("keeps the morning reminder hour the user sets, inside 04:00–14:00", async () => {
+    const { app, db, clock } = await pushApp();
+    const u = await authed(app, db, clock);
+    const read = async () => (await u.get("/api/push/reminder-time")).json();
+    // Before the profile exists there is nothing to set it on.
+    expect(await read()).toEqual({ reminderTime: null });
+    expect((await u.put("/api/push/reminder-time", { reminderTime: "10:00" })).status).toBe(409);
+
+    expect((await u.put("/api/profile", USER_A)).status).toBe(200);
+    expect(await read()).toEqual({ reminderTime: null });
+    const set = await u.put("/api/push/reminder-time", { reminderTime: "10:00" });
+    expect(set.status).toBe(200);
+    expect(await set.json()).toEqual({ reminderTime: "10:00" });
+    expect(await read()).toEqual({ reminderTime: "10:00" });
+    // Saving the profile again (Hồ sơ, Lịch tập) leaves the hour alone.
+    expect((await u.put("/api/profile", { ...USER_A, preferredTime: "20:00" })).status).toBe(200);
+    expect(await read()).toEqual({ reminderTime: "10:00" });
+
+    for (const bad of ["03:55", "14:05", "25:00", "10h", "", 10]) {
+      const res = await u.put("/api/push/reminder-time", { reminderTime: bad });
+      expect(res.status, String(bad)).toBe(422);
+      expect(await res.json()).toEqual({
+        error: "invalid",
+        message: "Chọn giờ nhắc từ 04:00 tới 14:00",
+      });
+    }
+    expect(await read()).toEqual({ reminderTime: "10:00" });
+    // null goes back to Forge's own hour.
+    expect((await u.put("/api/push/reminder-time", { reminderTime: null })).status).toBe(200);
+    expect(await read()).toEqual({ reminderTime: null });
   });
 
   it("is off without VAPID keys even with a sender", async () => {

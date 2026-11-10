@@ -83,6 +83,7 @@ export default {
   // Reminders
   "Đăng ký thông báo không hợp lệ": "That notification subscription isn't valid",
   "Thông báo đẩy chưa bật trên máy chủ": "Push notifications aren't set up on the server",
+  "Chọn giờ nhắc từ 04:00 tới 14:00": "Pick a reminder time from 04:00 to 14:00",
   // InBody photo reading.
   "Chọn ảnh phiếu InBody dạng JPEG, PNG hoặc WebP":
     "Choose a JPEG, PNG or WebP photo of the InBody sheet",

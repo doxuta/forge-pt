@@ -163,6 +163,8 @@ describe("eight weeks with priority muscles", () => {
 
     const lastLoad = new Map<string, number>();
     const focusLoads = new Map<string, number[]>();
+    const ramps: string[] = []; // day, lift, days away, load before → eased load
+    const inRamp = new Set<string>();
     const weekly = new Map<string, FocusView>(); // Monday (day 1 for the first week) → focus
     const gains = new Map<string, BodyAnalysis["gain"]>();
     const causes = new Map<string, string[]>();
@@ -264,7 +266,17 @@ describe("eight weeks with priority muscles", () => {
           if (!row || r?.params?.sets !== row.planned || r.params.target !== row.target)
             note(day, `${e.itemKey} reason ${JSON.stringify(r)}`);
           const load = e.sets[0]?.loadKg;
-          if (load != null)
+          // A lift back from 14+ days away is eased until its ramp ends (break.return, then
+          // progression.restore): those loads are lighter on purpose and are checked on their own.
+          const back = e.reasons.find((x) => x.ruleId === "break.return");
+          if (back) {
+            const from = back.params?.from ?? back.params?.held;
+            ramps.push(`${day} ${e.exerciseId} ${back.params?.days} ${from}→${load}`);
+            if (back.params?.from !== undefined) inRamp.add(e.exerciseId);
+          }
+          if (e.reasons.some((x) => x.ruleId === "progression.restore"))
+            inRamp.delete(e.exerciseId);
+          if (load != null && !inRamp.has(e.exerciseId))
             focusLoads.set(e.exerciseId, [...(focusLoads.get(e.exerciseId) ?? []), load]);
         }
         {
@@ -409,10 +421,16 @@ describe("eight weeks with priority muscles", () => {
       ["chest", 4, 14, 14, 0],
       ["triceps", 4, 15, 16, 0],
     ]);
-    // The priority exercises' loads only go up.
+    // The priority exercises' loads only go up, but for the lifts the two thin weeks kept away for
+    // 14+ days: one comes back a step lighter for a week, then on the load from before; the other's
+    // step is too coarse for the cut, so it holds its load (and its earned step waits).
     for (const [id, loads] of focusLoads) {
       expect(loads, id).toEqual([...loads].sort((a, b) => a - b));
     }
+    expect(ramps).toEqual([
+      "2026-12-22 overhead-cable-triceps-extension 15 15→12.5",
+      "2026-12-25 cable-fly 18 12.5→12.5",
+    ]);
     expect([...focusLoads.values()].some((l) => (l.at(-1) ?? 0) > (l[0] ?? 0))).toBe(true);
 
     // Why muscle is not coming yet, as each gate opens (§5.7).

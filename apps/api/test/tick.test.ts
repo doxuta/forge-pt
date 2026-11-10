@@ -1,11 +1,13 @@
 import { createECDH, randomBytes } from "node:crypto";
 import {
   energyTargets,
+  profiles,
   programs,
   pushLog,
   pushSubscriptions,
   screenings,
   sessions,
+  sleepLogs,
   users,
   weeklyNotes,
 } from "@forge/db";
@@ -29,6 +31,8 @@ const WEIGH_IN = "Cân sáng nay nhé: sau khi đi vệ sinh, trước khi ăn."
 const WEEKLY_WEIGH_FIRST = "Cân sáng nay rồi xem calo tuần mới nhé.";
 const WEEKLY_PLAIN = "Đã có calo tuần mới. Mở tab Tuần để xem và trả lời một câu hỏi.";
 const WEEKLY_HOLD = "Calo tuần này giữ như cũ. Mở tab Tuần để xem vì sao và trả lời một câu hỏi.";
+const WEEKLY_HOLD_WEIGH =
+  "Calo tuần này giữ như cũ: Forge cần thêm lần cân để chỉnh chỉ tiêu. Mở tab Tuần để xem và trả lời một câu hỏi.";
 const TRAINING_ONCE = "Hôm nay là ngày tập. Quay lại nhịp thôi, buổi ngắn 25 phút cũng được tính.";
 const GOOD = "Chỉ tiêu đổi từ 2360 thành 2240 kcal.";
 
@@ -145,6 +149,67 @@ describe("runTick reminders", () => {
     expect(await logRows(env)).toHaveLength(0);
   });
 
+  // Audit 2026-11-11, finding 5: the morning reminders follow his morning, not 07:00.
+  it("starts the morning reminders at the hour the user set", async () => {
+    const env = await memberEnv();
+    await env.db
+      .update(profiles)
+      .set({ reminderTime: "10:00" })
+      .where(eq(profiles.userId, env.u.userId));
+    for (const early of ["2026-11-03T00:00:00Z", "2026-11-03T02:55:00Z"]) {
+      at(env, early); // Tuesday 07:00 and 09:55 +07
+      await runTick(env.deps);
+    }
+    expect(env.fake.calls).toHaveLength(0);
+    at(env, "2026-11-03T03:00:00Z"); // 10:00 +07
+    await runTick(env.deps);
+    expect(env.fake.calls).toEqual([
+      expect.objectContaining({ body: WEIGH_IN, ttl: 10800, topic: "weigh_in" }),
+    ]);
+  });
+
+  it("with no hour set, waits for the usual wake time the sleep logs show, never before 07:00", async () => {
+    const env = await memberEnv();
+    await env.db.insert(sleepLogs).values(
+      ["2026-10-31", "2026-11-01", "2026-11-02"].map((day, i) => ({
+        userId: env.u.userId,
+        day,
+        bedTime: "02:30",
+        wakeTime: ["10:00", "10:30", "11:00"][i] as string,
+        minutes: 450 + 30 * i,
+      })),
+    );
+    at(env, "2026-11-03T00:00:00Z"); // Tuesday 07:00 +07: he is asleep
+    await runTick(env.deps);
+    expect(env.fake.calls).toHaveLength(0);
+    at(env, "2026-11-03T03:30:00Z"); // 10:30 +07, the middle of his wake times
+    await runTick(env.deps);
+    expect(env.fake.calls).toEqual([
+      expect.objectContaining({ body: WEIGH_IN, ttl: 10800, topic: "weigh_in" }),
+    ]);
+
+    // Monday's check-in moves with it: the week's row is computed in his window, not at 07:05.
+    const monday = await adjustedOn1123();
+    await seedDays(monday.db, monday.u.userId, "2026-11-23", 7);
+    await subscribe(monday, monday.u.userId);
+    const fake = fakePush();
+    monday.deps.push = fake.send;
+    await monday.db
+      .update(profiles)
+      .set({ reminderTime: "10:00" })
+      .where(eq(profiles.userId, monday.u.userId));
+    at(monday, "2026-11-30T00:05:00Z"); // Monday 07:05 +07
+    await runTick(monday.deps);
+    expect(fake.calls).toHaveLength(0);
+    expect(await weeklyRow(monday, monday.u.userId, "2026-11-30")).toBe(false);
+    at(monday, "2026-11-30T03:05:00Z"); // 10:05 +07
+    await runTick(monday.deps);
+    expect(await weeklyRow(monday, monday.u.userId, "2026-11-30")).toBe(true);
+    expect(fake.calls).toEqual([
+      expect.objectContaining({ body: WEEKLY_WEIGH_FIRST, ttl: 14100, topic: "weekly" }),
+    ]);
+  });
+
   it("monday sends the check-in reminder, not the weigh-in one", async () => {
     const monday = async () => {
       const env = await adjustedOn1123();
@@ -210,8 +275,9 @@ describe("runTick reminders", () => {
       );
     expect(row?.status).toBe("few_weighins");
     expect(held.fake.calls).toHaveLength(1);
+    // Weigh-ins are what this week is short of, and the push says so.
     expect(held.fake.calls[0]).toMatchObject({
-      body: WEEKLY_HOLD,
+      body: WEEKLY_HOLD_WEIGH,
       navigate: `${ORIGIN}/tuan-nay`,
       ttl: 12600,
       topic: "weekly",

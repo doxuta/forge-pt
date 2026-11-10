@@ -2,12 +2,15 @@ import { EQUIPMENT, exerciseById } from "@forge/content";
 import { type Db, programs, sessions, setLogs, sleepLogs, sportSessions } from "@forge/db";
 import {
   addDays,
+  cutLoad,
+  type Exercise,
   localDate,
   type PlannedExercise,
   type PlannedSession,
   type Readiness,
   type Reason,
   roundToIncrement,
+  TEMPLATES,
   type WeekOverview,
   weekStartLocal,
 } from "@forge/engine";
@@ -139,6 +142,30 @@ async function seed(
         swappedFrom: l.swappedFrom ?? null,
       })),
     );
+}
+
+/**
+ * `weeks` trained weeks from the Monday `week0`: a session on Tuesday and one on Friday, half of
+ * the 4-day plan, which is what the deload clock counts as a week trained.
+ */
+async function trainedWeeks(
+  db: Db,
+  userId: string,
+  programId: string,
+  week0: number,
+  weeks: number,
+  from = 0,
+) {
+  const cycle = ["upper_a", "lower_a", "upper_b", "lower_b"];
+  for (let w = from; w < from + weeks; w++)
+    for (const [i, d] of [1, 4].entries())
+      await seed(
+        db,
+        userId,
+        programId,
+        new Date(week0 + (w * 7 + d) * DAY + 12 * HOUR),
+        plan(cycle[(w * 2 + i) % 4] as string),
+      );
 }
 
 const sets = (exerciseId: string, loadKg: number, reps: number, rir: number, n = 3): Log[] =>
@@ -404,9 +431,8 @@ describe("next session", () => {
       .update(programs)
       .set({ startedAt: new Date(week0) })
       .where(eq(programs.id, programId));
-    const cycle = ["upper_a", "lower_a", "upper_b", "lower_b"];
-    for (let w = 0; w < 6; w++)
-      await seed(db, u.userId, programId, new Date(week0 + (w * 7 + 1) * DAY), plan(cycle[w % 4]!));
+    // Six trained weeks: Tuesday and Friday, half of the 4-day plan.
+    await trainedWeeks(db, u.userId, programId, week0, 6);
 
     // Week 6: every session of the week is a deload, also after the first deload session is done.
     for (let i = 0; i < 4; i++) {
@@ -421,6 +447,63 @@ describe("next session", () => {
     const after = await next();
     expect(after.plan.deload).toBe(false);
     expect(after.plan.reasons.map((r) => r.ruleId)).not.toContain("deload.scheduled");
+  });
+
+  // Audit 2026-11-11, finding 4: the deload clock counts weeks trained, not the calendar.
+  describe("the deload clock", () => {
+    /** A user whose program started six local weeks before this one (now: Wednesday of week 6). */
+    const sixWeeksIn = async () => {
+      const r = await ready();
+      const week0 = new Date(`${weekStartLocal(r.clock.now)}T00:00:00+07:00`).getTime() - 42 * DAY;
+      await r.db
+        .update(programs)
+        .set({ startedAt: new Date(week0) })
+        .where(eq(programs.id, r.programId));
+      return { ...r, week0 };
+    };
+    const scheduled = async (r: { next: () => Promise<{ plan: PlannedSession }> }) => {
+      const { plan: p } = await r.next();
+      return p.deload || p.reasons.some((x) => x.ruleId === "deload.scheduled");
+    };
+
+    it("does not count a week with one session: six of them earn no deload (D1)", async () => {
+      const r = await sixWeeksIn();
+      const cycle = ["upper_a", "lower_a", "upper_b", "lower_b"];
+      for (let w = 0; w < 6; w++)
+        await seed(
+          r.db,
+          r.u.userId,
+          r.programId,
+          new Date(r.week0 + (w * 7 + 2) * DAY + 12 * HOUR),
+          plan(cycle[w % 4] as string),
+        );
+      expect(await scheduled(r)).toBe(false);
+    });
+
+    it("never makes a first-ever session a deload, however old the program (D6)", async () => {
+      const r = await sixWeeksIn();
+      expect(await scheduled(r)).toBe(false);
+    });
+
+    it("takes 7 days off as the deload: back after 10 days, the week is a normal one (D2)", async () => {
+      const r = await sixWeeksIn();
+      await trainedWeeks(r.db, r.u.userId, r.programId, r.week0, 6);
+      // Due on Wednesday of week 6 ...
+      expect(await scheduled(r)).toBe(true);
+      // ... but he trains nothing until the Monday after next: 10 days since Friday of week 5.
+      r.clock.now = new Date(r.week0 + (7 * 7 + 0) * DAY + 13 * HOUR);
+      expect(await scheduled(r)).toBe(false);
+    });
+
+    it("does not keep a skipped deload week waiting (D4)", async () => {
+      const r = await sixWeeksIn();
+      await trainedWeeks(r.db, r.u.userId, r.programId, r.week0, 6);
+      // The whole of week 6 is skipped; he is back on Tuesday of week 7 and trains on.
+      const tuesday = r.week0 + (7 * 7 + 1) * DAY + 12 * HOUR;
+      await seed(r.db, r.u.userId, r.programId, new Date(tuesday), plan("upper_a"));
+      r.clock.now = new Date(tuesday + 2 * DAY);
+      expect(await scheduled(r)).toBe(false);
+    });
   });
 
   it("keeps the return-from-break adjustment for the second session back", async () => {
@@ -576,6 +659,210 @@ describe("next session", () => {
     });
   });
 
+  describe("back from days off, lift by lift", () => {
+    const bench = "barbell-bench-press";
+    const benchOf = (p: PlannedSession) => p.exercises.find((e) => e.exerciseId === bench);
+    const mainOf = (p: PlannedSession) =>
+      p.exercises.find((e) => e.role === "main") as PlannedExercise;
+    type R = Awaited<ReturnType<typeof ready>>;
+    const at = (r: R, daysAgo: number, slotKey: string, e: PlannedExercise[] = [], l: Log[] = []) =>
+      seed(r.db, r.u.userId, r.programId, ago(r.clock, daysAgo), plan(slotKey, e), l);
+
+    it("steps after 6 days off, holds from 7 to 13, and cuts from the load last lifted at 14", async () => {
+      const r = await ready();
+      const last = r.clock.now.getTime();
+      // Every bench set at the top of the range: 82.5 kg is earned. Then the cycle's last slot.
+      await seed(
+        r.db,
+        r.u.userId,
+        r.programId,
+        new Date(last - 2 * HOUR),
+        plan("upper_a", [ex("upper_a:0", bench, 80, [6, 10], 2, "main")]),
+        sets(bench, 80, 10, 2),
+      );
+      await seed(r.db, r.u.userId, r.programId, new Date(last), plan("lower_b"));
+      const back = async (days: number) => {
+        r.clock.now = new Date(last + days * DAY + HOUR);
+        return benchOf((await r.next()).plan) as PlannedExercise;
+      };
+
+      const stepped = await back(6);
+      expect(stepped.sets[0]).toMatchObject({ loadKg: 82.5, targetRir: 2 });
+      expect(stepped.reasons.map((x) => x.ruleId)).toContain("progression.double");
+
+      for (const days of [7, 13]) {
+        const held = await back(days);
+        expect(held.sets[0], `${days} days`).toMatchObject({ loadKg: 80, targetRir: 2 });
+        expect(held.sets, `${days} days`).toHaveLength(stepped.sets.length);
+        expect(held.reasons, `${days} days`).toContainEqual({
+          ruleId: "break.return",
+          params: { days, held: 80 },
+        });
+      }
+
+      const eased = await back(14);
+      expect(eased.sets[0]).toMatchObject({ loadKg: 70, targetRir: 3 }); // 80 × 0.9, down a step
+      expect(eased.reasons).toContainEqual({
+        ruleId: "break.return",
+        params: { days: 14, loadFactor: 0.9, from: 80 },
+      });
+    });
+
+    it("keeps stepping a lift trained once a week while the other days are trained", async () => {
+      const r = await ready();
+      await at(
+        r,
+        7.1,
+        "upper_a",
+        [ex("upper_a:0", bench, 80, [6, 10], 2, "main")],
+        sets(bench, 80, 10, 2),
+      );
+      await at(r, 6, "lower_a");
+      await at(r, 4, "upper_b");
+      await at(r, 2, "lower_b");
+      const main = benchOf((await r.next()).plan);
+      expect(main?.sets[0].loadKg).toBe(82.5);
+      expect(main?.reasons.map((x) => x.ruleId)).not.toContain("break.return");
+    });
+
+    it("holds each lift the first time it comes up after a week off, not just the first session", async () => {
+      const r = await ready();
+      await at(r, 10.3, "upper_a");
+      const squat = mainOf((await r.next()).plan).exerciseId; // lower_a's main lift
+      await at(
+        r,
+        10.2,
+        "lower_a",
+        [ex("lower_a:0", squat, 60, [6, 10], 2, "main")],
+        sets(squat, 60, 10, 2),
+      );
+      await at(r, 10.1, "upper_b");
+      await at(r, 10, "lower_b");
+      // 9 days with no session, then the upper day; the lower day is the second session back.
+      await at(r, 1, "upper_a");
+      const main = mainOf((await r.next()).plan);
+      expect(main.exerciseId).toBe(squat);
+      expect(main.sets[0]?.loadKg).toBe(60);
+      expect(main.reasons).toContainEqual({
+        ruleId: "break.return",
+        params: { days: 10, held: 60 },
+      });
+    });
+
+    it("eases a lift that first comes up after the session ramp is over (finding 1c)", async () => {
+      const r = await ready();
+      await at(r, 26, "upper_a");
+      await at(r, 25, "lower_a");
+      await at(r, 24, "upper_b");
+      const lift = mainOf((await r.next()).plan).exerciseId; // lower_b's main lift
+      await at(
+        r,
+        23,
+        "lower_b",
+        [ex("lower_b:0", lift, 60, [6, 10], 2, "main")],
+        sets(lift, 60, 10, 2),
+      );
+      // 14 days off, three sessions, and lower_b comes up on the ninth day back.
+      await at(r, 9, "upper_a");
+      await at(r, 7, "lower_a");
+      await at(r, 5, "upper_b");
+      const body = await r.next();
+      expect(body.slotKey).toBe("lower_b");
+      const main = mainOf(body.plan);
+      expect(main.exerciseId).toBe(lift);
+      const eased = cutLoad(60, 0.1, exerciseById(lift) as Exercise);
+      expect(eased).toBeLessThan(60);
+      expect(main.sets[0]).toMatchObject({ loadKg: eased, targetRir: 3 });
+      expect(main.reasons).toContainEqual({
+        ruleId: "break.return",
+        params: { days: 23, loadFactor: 0.9, from: 60 },
+      });
+    });
+
+    it("counts each lift's own days off: one session does not reset the others (finding 1d)", async () => {
+      const r = await ready();
+      await at(r, 45, "upper_a");
+      const squat = mainOf((await r.next()).plan).exerciseId; // lower_a's main lift
+      const templateSets = TEMPLATES.ul4.slots.find((x) => x.key === "lower_a")?.items[0]?.sets
+        .intermediate as number;
+      await at(
+        r,
+        44.3,
+        "lower_a",
+        [ex("lower_a:0", squat, 60, [6, 10], 2, "main")],
+        sets(squat, 60, 8, 2),
+      );
+      await at(r, 44.2, "upper_b");
+      await at(r, 44.1, "lower_b");
+      // 30 days off, one upper session, 14 more days off.
+      await at(r, 14.1, "upper_a");
+      const body = await r.next();
+      expect(body.slotKey).toBe("lower_a");
+      const main = mainOf(body.plan);
+      expect(main.exerciseId).toBe(squat);
+      expect(main.sets[0]?.loadKg).toBe(cutLoad(60, 0.2, exerciseById(squat) as Exercise));
+      expect(main.sets).toHaveLength(Math.round(templateSets * 0.7));
+      expect(main.reasons).toContainEqual({
+        ruleId: "break.return",
+        params: { days: 44, loadFactor: 0.8, from: 60 },
+      });
+    });
+
+    it("only lightens a lift left out of the plan for two months of training: no sets cut", async () => {
+      const r = await ready();
+      await at(
+        r,
+        60,
+        "upper_a",
+        [ex("upper_a:0", bench, 80, [6, 10], 2, "main")],
+        sets(bench, 80, 8, 2),
+      );
+      // Trained every 3 days since, without the bench.
+      const cycle = ["lower_a", "upper_b", "lower_b", "upper_a"];
+      for (let d = 57, i = 0; d > 0; d -= 3, i++) await at(r, d, cycle[i % 4] as string);
+      const usual = TEMPLATES.ul4.slots.find((x) => x.key === "upper_a")?.items[0]?.sets
+        .intermediate as number;
+      const body = await r.next();
+      const main = benchOf(body.plan);
+      expect(main?.sets[0]).toMatchObject({ loadKg: 62.5, targetRir: 3 }); // 80 × 0.8, down a step
+      expect(main?.sets).toHaveLength(usual);
+      expect(main?.reasons).toContainEqual({
+        ruleId: "break.return",
+        params: { days: 60, loadFactor: 0.8, from: 80 },
+      });
+      expect(body.plan.reasons.map((x) => x.ruleId)).not.toContain("break.return");
+    });
+
+    it("goes back after the ramp to the load lifted before the break, not the step never lifted", async () => {
+      const r = await ready();
+      // Bench 80 kg at the top of the range (82.5 earned), 30 days off, a 2-week ramp at 62.5.
+      await at(
+        r,
+        45,
+        "upper_a",
+        [ex("upper_a:0", bench, 80, [6, 10], 2, "main")],
+        sets(bench, 80, 10, 2),
+      );
+      const ramp = ex("upper_a:0", bench, 62.5, [6, 10], 3, "main");
+      ramp.reasons = [{ ruleId: "break.return", params: { days: 30, loadFactor: 0.8, from: 80 } }];
+      await at(r, 15, "upper_a", [ramp], sets(bench, 62.5, 8, 3, 2));
+      await at(
+        r,
+        8,
+        "upper_a",
+        [ex("upper_a:0", bench, 62.5, [6, 10], 3, "main")],
+        sets(bench, 62.5, 8, 3, 2),
+      );
+      await at(r, 0.5, "lower_b");
+      const main = benchOf((await r.next()).plan);
+      expect(main?.sets[0]).toMatchObject({ loadKg: 80, targetRir: 2 });
+      expect(main?.reasons).toContainEqual({
+        ruleId: "progression.restore",
+        params: { from: 62.5, to: 80 },
+      });
+    });
+  });
+
   it("returns to lower_a after an upper_b done as a sport swap", async () => {
     const { db, clock, u, programId, next } = await ready();
     await seed(db, u.userId, programId, ago(clock, 3), plan("upper_a"));
@@ -593,6 +880,69 @@ describe("next session", () => {
     const body = await next();
     expect(body.slotKey).toBe("lower_a");
     expect(body.plan.reasons.map((r) => r.ruleId)).not.toContain("sport.no_heavy_lower");
+  });
+
+  // Audit 2026-11-11, finding 3: bench planned 3x6-10 at 62.5 kg; set 1 came hard (6 reps, RIR 0),
+  // so the session player prefilled 60 kg for sets 2 and 3.
+  describe("one bad day", () => {
+    const bench = "barbell-bench-press";
+    const planned = () => plan("upper_a", [ex("upper_a:0", bench, 62.5, [6, 10], 2, "main")]);
+    const badDay: Log[] = [
+      { exerciseId: bench, loadKg: 62.5, reps: 6, rir: 0 },
+      ...sets(bench, 60, 8, 2, 2),
+    ];
+    const benchOf = (p: PlannedSession) =>
+      p.exercises.find((e) => e.exerciseId === bench) as PlannedExercise;
+
+    it("holds the planned load: a lowered second and third set are not next week's load", async () => {
+      const { db, clock, u, programId, next } = await ready();
+      await seed(db, u.userId, programId, ago(clock, 6), planned(), badDay);
+      await seed(db, u.userId, programId, ago(clock, 1), plan("lower_b"));
+      const main = benchOf((await next()).plan);
+      expect(main.sets[0]?.loadKg).toBe(62.5);
+      expect(main.reasons.map((r) => r.ruleId)).not.toContain("progression.decrease");
+    });
+
+    // Finding 9: the session was cut short after one set of 10 @RIR2. The next plan was 65 kg.
+    it("earns no step from one set of a planned three, and does from two", async () => {
+      for (const [done, next] of [
+        [1, 62.5],
+        [2, 65],
+      ] as const) {
+        const r = await ready();
+        const { db, clock, u, programId } = r;
+        await seed(
+          db,
+          u.userId,
+          programId,
+          ago(clock, 6),
+          planned(),
+          sets(bench, 62.5, 10, 2, done),
+        );
+        await seed(db, u.userId, programId, ago(clock, 1), plan("lower_b"));
+        expect(benchOf((await r.next()).plan).sets[0]?.loadKg, `${done} set(s)`).toBe(next);
+      }
+    });
+
+    it("lets the lower load stand once it happens two sessions running", async () => {
+      const { db, clock, u, programId, next } = await ready();
+      await seed(db, u.userId, programId, ago(clock, 6), planned(), badDay);
+      await seed(db, u.userId, programId, ago(clock, 3), planned(), badDay);
+      await seed(db, u.userId, programId, ago(clock, 1), plan("lower_b"));
+      expect(benchOf((await next()).plan).sets[0]?.loadKg).toBe(60);
+    });
+
+    it("still follows a load the lifter raised for most sets, or lowered from the first set", async () => {
+      for (const [logs, held] of [
+        [[{ exerciseId: bench, loadKg: 62.5, reps: 8, rir: 3 }, ...sets(bench, 65, 8, 2, 2)], 65],
+        [sets(bench, 60, 8, 2), 60],
+      ] as const) {
+        const { db, clock, u, programId, next } = await ready();
+        await seed(db, u.userId, programId, ago(clock, 6), planned(), [...logs]);
+        await seed(db, u.userId, programId, ago(clock, 1), plan("lower_b"));
+        expect(benchOf((await next()).plan).sets[0]?.loadKg, String(held)).toBe(held);
+      }
+    });
   });
 
   it("carries the reps-first range across sessions", async () => {
@@ -1229,22 +1579,21 @@ describe("audit regressions (training wiring)", () => {
       .update(programs)
       .set({ startedAt: new Date(week0) })
       .where(eq(programs.id, programId));
-    const cycle = ["upper_a", "lower_a", "upper_b", "lower_b"];
-    // Weeks 0-5 hard, week 6 deload (the engine asks for it), weeks 7-11 hard.
-    for (let w = 0; w < 12; w++) {
-      const at = new Date(week0 + (w * 7 + 1) * DAY);
-      if (w === 6) {
-        clock.now = at;
-        const d = await next();
-        expect(d.plan.deload).toBe(true); // first cycle: 6 hard weeks, then deload
-        await seed(db, u.userId, programId, at, d.plan, [], true);
-      } else await seed(db, u.userId, programId, at, plan(cycle[w % 4]!));
+    // Weeks 0-5 hard (two sessions each), week 6 deload (the engine asks for it), weeks 7-11 hard.
+    await trainedWeeks(db, u.userId, programId, week0, 6);
+    for (const d of [1, 4]) {
+      clock.now = new Date(week0 + (6 * 7 + d) * DAY + 12 * HOUR);
+      const light = await next();
+      expect(light.plan.deload).toBe(true); // first cycle: 6 hard weeks, then deload
+      await seed(db, u.userId, programId, clock.now, light.plan, [], true);
     }
+    await trainedWeeks(db, u.userId, programId, week0, 5, 7);
     clock.now = new Date(thisMonday + 2 * DAY);
     const w12 = await next();
     // Only 5 hard weeks (7-11) since the deload week: the cadence should match the first cycle.
     expect(w12.plan.reasons.map((r) => r.ruleId)).not.toContain("deload.scheduled");
     await seed(db, u.userId, programId, clock.now, w12.plan);
+    await seed(db, u.userId, programId, new Date(thisMonday + 4 * DAY), plan("lower_a"));
     clock.now = new Date(thisMonday + 9 * DAY); // week 13: 6 hard weeks (7-12) since the deload
     expect((await next()).plan.reasons.map((r) => r.ruleId)).toContain("deload.scheduled");
   });
