@@ -342,6 +342,15 @@ function Week() {
                 </button>
               </div>
             )}
+            {/* Above the rows it changed, so it is seen without a scroll. */}
+            {data.skip && data.templateKey && (
+              <SkippedLine
+                templateKey={data.templateKey}
+                skip={data.skip}
+                onUndo={() => setSkip(null)}
+                className="mx-[calc(var(--margin)+16px)] mb-1"
+              />
+            )}
             <ul aria-label={t("Buổi tập")} className="mx-[var(--margin)] space-y-2">
               {data.sessions.map((s, i) => (
                 <SessionRow
@@ -354,14 +363,6 @@ function Week() {
                 />
               ))}
             </ul>
-            {data.skip && data.templateKey && (
-              <SkippedLine
-                templateKey={data.templateKey}
-                skip={data.skip}
-                onUndo={() => setSkip(null)}
-                className="mx-[calc(var(--margin)+16px)] mt-2"
-              />
-            )}
             {picked && (
               <SessionPickSheet
                 slotKey={picked.slotKey}

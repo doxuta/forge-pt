@@ -184,7 +184,10 @@ it("skips the next session from its row and takes the skip back", async () => {
     ]),
   );
   expect(screen.queryByRole("dialog", { name: "Thân dưới A" })).not.toBeInTheDocument();
-  expect(screen.getByText("Đã bỏ qua Thân dưới A.")).toBeInTheDocument();
+  // Above the rows it changed (under four rows it sat below the tab bar, out of sight).
+  const skipped = screen.getByText("Đã bỏ qua Thân dưới A.");
+  const list = screen.getByRole("list", { name: "Buổi tập" });
+  expect(skipped.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
 
   fireEvent.click(screen.getByRole("button", { name: "Hoàn tác bỏ qua" }));
   await waitFor(async () =>

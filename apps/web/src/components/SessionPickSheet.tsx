@@ -101,9 +101,10 @@ export function SessionPickSheet({
                 </li>
               ))}
             </ul>
-            <Block className="space-y-3">
+            {/* The page margin, as the list above (Konsta's Block is 16 px whatever the screen). */}
+            <div className="mx-[var(--margin)] mt-4 mb-[max(24px,env(safe-area-inset-bottom))] space-y-3">
               {inProgress ? (
-                <p className="t-sub">
+                <p className="px-4 t-sub">
                   {t(
                     "Bạn đang tập dở buổi {name}. Kết thúc buổi đó ở Hôm nay rồi mới bắt đầu buổi này.",
                     { name: inProgress },
@@ -112,7 +113,7 @@ export function SessionPickSheet({
               ) : (
                 <>
                   {passedOver.length > 0 && (
-                    <p className="t-sub text-text-2">
+                    <p className="px-4 t-sub text-text-2">
                       {t(
                         "Tập buổi này trước thì Forge xếp tiếp từ đây, {names} quay lại ở vòng sau.",
                         { names: passedOver.join(", ") },
@@ -134,7 +135,7 @@ export function SessionPickSheet({
                   {t("Không bắt đầu được buổi tập. Thử lại nhé.")}
                 </p>
               )}
-            </Block>
+            </div>
           </>
         ) : (
           <Block>

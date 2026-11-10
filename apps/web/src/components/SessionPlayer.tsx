@@ -1118,7 +1118,7 @@ export function SessionPlayer({
             // In the row, not centred over it: a long name cuts off before the buttons on the
             // right instead of running under them.
             centerTitle={false}
-            titleClassName="min-w-0 flex-1"
+            titleClassName="min-w-0 flex-1 pe-2"
             title={
               <span aria-hidden="true" className="block truncate">
                 {exName(viewView.ex, viewView.exerciseId)}
