@@ -44,7 +44,8 @@ export interface TargetRecord {
   /**
    * Numbers the rule used, for "Vì sao?"; always has weightKg. intake "about" on a weekly row evaluated
    * after a "Gần đúng" answer (ruling P4); side "up" | "down" on a weekly row that computed Tc;
-   * wantedKcal on a weekly row whose ±150 step the deficit cap or the floor held back;
+   * wantedKcal on a weekly row whose ±150 step the deficit cap or the floor held back, or whose
+   * cut the BMI-under-20 hold refused;
    * gainHeldKcal on a weekly row that kept a stalled gainer's target above the Tc it computed.
    */
   inputs: Record<string, number | string>;
@@ -493,6 +494,10 @@ export function evaluateWeek(x: {
   // A gain goal never loses calories while the trend stores at most half the planned surplus.
   const gainStalled = ctx.goal === "gain" && ENERGY.rho * s <= CHECKIN.gainStallShare * b;
   let gainHeld = false;
+  // Under BMI 20 (Forge's "low" band and below) the target never goes down, whatever the goal: a
+  // lose goal already gets no deficit there, and a rising scale must not cut a recomp or a gain
+  // below the formula's maintenance either (audit 2026-11-11, finding 2). It may still go up.
+  const leanHeld = side === "down" && bmi(ctx.weightKg, ctx.heightCm) < ENERGY.lowBmi;
   let status: CheckinStatus;
   let t: number;
   if (ec !== e) {
@@ -506,6 +511,9 @@ export function evaluateWeek(x: {
     t = prevT;
   } else if (gainStalled && side === "down") {
     gainHeld = true;
+    status = "on_track";
+    t = prevT;
+  } else if (leanHeld) {
     status = "on_track";
     t = prevT;
   } else {
@@ -525,7 +533,12 @@ export function evaluateWeek(x: {
       meanTargetKcal: round1(tBar),
       estimateKcal: Math.round(eHat),
       bound: tc.bound.join(","),
-      ...(capHeld ? { wantedKcal: round10(stepped) } : {}),
+      // A hold under BMI 20 is a safety limit's too: the card names the number it kept away from.
+      ...(capHeld
+        ? { wantedKcal: round10(stepped) }
+        : leanHeld && !gainHeld && status === "on_track" && round10(tc.kcal) < prevT
+          ? { wantedKcal: round10(tc.kcal) }
+          : {}),
       ...(gainHeld ? { gainHeldKcal: round10(tc.kcal) } : {}),
       ...(side ? { side } : {}),
       ...(status === "recheck" ? { priorKcal: prior, bandLow, bandHigh } : {}),

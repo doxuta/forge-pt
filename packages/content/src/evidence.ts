@@ -1488,6 +1488,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     detailVi:
       "Mỗi tuần chỉ tiêu đổi tối đa 150 kcal mỗi ngày, và Forge bỏ qua thay đổi dưới 50 kcal, trừ khi cân lệch cùng chiều hai tuần liền. " +
       "Khi mục tiêu là tăng cân mà cân đứng yên, giảm hoặc tăng chưa tới nửa mức mục tiêu mỗi tuần, Forge không hạ calo. " +
+      "Khi BMI dưới 20, Forge cũng không hạ calo, dù mục tiêu là gì; chỉ tiêu vẫn có thể tăng. " +
       "Phải cân hằng ngày hơn 28 ngày mới biết chắc bạn ăn dư hay thiếu bao nhiêu calo, nên Forge chỉnh từng bước nhỏ.",
     titleEn: "Weekly calorie check",
     bodyEn:
@@ -1501,12 +1502,13 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     detailEn:
       "Each week the target moves at most 150 kcal a day, and Forge ignores changes under 50 kcal unless your weight is off in the same direction two weeks running. " +
       "On a gain goal, while your weight is flat, falling or rising at under half your weekly goal, Forge doesn't lower your calories. " +
+      "While your BMI is under 20, Forge doesn't lower your calories either, whatever your goal; the target can still go up. " +
       "It takes over 28 days of daily weigh-ins to know for sure how much you're over- or under-eating, so Forge adjusts in small steps.",
     sources: [
       HALL_CHOW,
       forge(
-        "đường thẳng qua các lần cân 14–28 ngày, ít bị một số lạ kéo lệch; mỗi lần chỉnh 40% phần chênh; tối đa ±150 kcal/ngày mỗi tuần; bỏ qua thay đổi dưới 50 kcal, trừ khi lệch cùng chiều hai tuần liền; mục tiêu tăng cân: không hạ calo khi cân tăng không quá nửa mức mục tiêu mỗi tuần",
-        "a straight line through 14–28 days of weigh-ins, little swayed by an odd number; each adjustment closes 40% of the gap; at most ±150 kcal a day per week; changes under 50 kcal are ignored unless off in the same direction two weeks running; on a gain goal, no cut while weight rises at no more than half the weekly goal",
+        "đường thẳng qua các lần cân 14–28 ngày, ít bị một số lạ kéo lệch; mỗi lần chỉnh 40% phần chênh; tối đa ±150 kcal/ngày mỗi tuần; bỏ qua thay đổi dưới 50 kcal, trừ khi lệch cùng chiều hai tuần liền; mục tiêu tăng cân: không hạ calo khi cân tăng không quá nửa mức mục tiêu mỗi tuần; BMI dưới 20: không hạ calo",
+        "a straight line through 14–28 days of weigh-ins, little swayed by an odd number; each adjustment closes 40% of the gap; at most ±150 kcal a day per week; changes under 50 kcal are ignored unless off in the same direction two weeks running; on a gain goal, no cut while weight rises at no more than half the weekly goal; under BMI 20, no cut",
       ),
     ],
   },
