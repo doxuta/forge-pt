@@ -21,6 +21,10 @@ export default {
   "Bỏ số đó": "Drop that number",
   "Có lần cân chưa lưu được": "A weigh-in wasn't saved",
 
+  // Cài đặt → Lịch tập: under "Số buổi mỗi tuần"
+  "Đổi số buổi là chuyển sang giáo án khác, nên các buổi trong tuần cũng đổi theo.":
+    "Changing the number of sessions switches to another program, so the week's sessions change too.",
+
   // Hôm nay (SyncWaiting): what the outbox still holds
   "{n} lần ghi đang chờ kết nối để gửi.":
     "{n} entry is waiting for a connection.|{n} entries are waiting for a connection.",

@@ -552,7 +552,16 @@ function SettingsForm({
               />
             </div>
           )}
-          {part === "lich-tap" && <ScheduleStep value={schedule} onChange={edit(setSchedule)} />}
+          {part === "lich-tap" && (
+            <ScheduleStep
+              value={schedule}
+              onChange={edit(setSchedule)}
+              // The save answers only "Đã lưu.", while 4 ↔ 5 changes every session of the week.
+              daysNote={t(
+                "Đổi số buổi là chuyển sang giáo án khác, nên các buổi trong tuần cũng đổi theo.",
+              )}
+            />
+          )}
           {part === "phong-tap" && <GymStep value={gym} onChange={edit(setGym)} />}
         </section>
       </form>
