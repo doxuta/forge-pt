@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ListItem } from "konsta/react";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 import { t } from "../lib/i18n.ts";
-import { ChevronRightIcon } from "./icons.tsx";
+import { ChevronRightIcon, InfoIcon } from "./icons.tsx";
 
 /**
  * A data group's name. The five old names fold into the three system hues (spec D2): kcal and
@@ -241,9 +241,10 @@ export function FieldRow({
 }
 
 /**
- * One navigation row in a card of its own (a chevron at the right): "Tìm hiểu thêm …" and the like.
- * `sheet` puts the card on the sheet's own card colour. In the tint, as everything to tap (the
- * owner found the label-coloured rows faint and hard to tell from text).
+ * One navigation row in a card of its own, as a row of iOS Settings: the words in the label colour
+ * and a chevron at the right ("Phân tích cơ thể", "Kho bài tập", a sheet's "Tìm hiểu thêm …").
+ * `sheet` puts the card on the sheet's own card colour. Not in the tint: that is kept for what
+ * changes data (ActionRow), so the one real action of a screen stands out (2026-11-11).
  */
 export function LinkRow({
   sheet = false,
@@ -254,11 +255,41 @@ export function LinkRow({
   return (
     <div className={`rows ${sheet ? "bg-sheet-card!" : ""} ${className}`}>
       <div>
-        <button type="button" className="row min-h-11 text-ink" {...rest}>
+        <button type="button" className="row min-h-11 text-text" {...rest}>
           <span className="min-w-0 flex-1">{children}</span>
           <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A card's quiet last row: what opens the explanation behind the card ("Tìm hiểu thêm về …",
+ * "Cách Forge …"), as Fitness ends a card with "Show More". An info glyph, the words in the
+ * secondary colour and a chevron, under the card's hairline: one card where there were two, and
+ * never the tint. It closes any card that clips its corners (`.rows` and the like); `padded` fits
+ * it to the foot of a card with 16px padding (Panel and the like), edge to edge.
+ */
+export function MoreRow({
+  padded = false,
+  children,
+  ...rest
+}: ComponentProps<"button"> & { padded?: boolean }) {
+  return (
+    <div className={padded ? "-mx-4 mt-4 -mb-4" : ""}>
+      {/* In a padded card the hairline keeps the card's padding on both sides, as its other
+          dividers do; in a list card it starts at the text and runs to the edge (.more-row). */}
+      {padded && <div aria-hidden="true" className="mx-4 h-px bg-separator" />}
+      <button
+        type="button"
+        className={`flex min-h-11 w-full items-center gap-2 px-4 py-3 text-left t-sub text-text-2 active:bg-fill-4 ${padded ? "rounded-b-3xl" : "more-row"}`}
+        {...rest}
+      >
+        <InfoIcon className="size-[17px] shrink-0" />
+        <span className="min-w-0 flex-1">{children}</span>
+        <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
+      </button>
     </div>
   );
 }

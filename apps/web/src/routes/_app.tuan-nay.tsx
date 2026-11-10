@@ -20,7 +20,7 @@ import {
 } from "../components/icons.tsx";
 import { BlockRows, savedLine } from "../components/NextSessionCard.tsx";
 import { TabPage } from "../components/TabPage.tsx";
-import { GlassButton, LinkRow, Panel, Section } from "../components/ui.tsx";
+import { GlassButton, LinkRow, MoreRow, Panel, Section } from "../components/ui.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { currentDb } from "../data/db.ts";
 import { flushOutbox } from "../data/outbox.ts";
@@ -224,12 +224,14 @@ function Cardio() {
   const [open, setOpen] = useState(false);
   return (
     <Section id="van-dong-them" title={t("Vận động thêm")}>
-      <p className="mx-[var(--margin)] rounded-3xl bg-card p-4 t-sub">
-        {t("Ngoài buổi tạ, mỗi tuần nên có thêm 150–300 phút vận động vừa, đi bộ nhanh cũng tính.")}
-      </p>
-      <LinkRow className="mt-3" onClick={() => setOpen(true)}>
-        {t("Tìm hiểu thêm về vận động thêm")}
-      </LinkRow>
+      <div className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
+        <p className="p-4 t-sub">
+          {t(
+            "Ngoài buổi tạ, mỗi tuần nên có thêm 150–300 phút vận động vừa, đi bộ nhanh cũng tính.",
+          )}
+        </p>
+        <MoreRow onClick={() => setOpen(true)}>{t("Tìm hiểu thêm về vận động thêm")}</MoreRow>
+      </div>
       {open && (
         <WhySheet
           reasons={[]}
@@ -280,13 +282,12 @@ function Week() {
               <div className="mx-[var(--margin)] mb-3 rounded-3xl bg-card p-4 t-sub">
                 <p className="t-head">{t("Tuần tập nhẹ")}</p>
                 <p className="text-text-2">{t("Bớt tạ, bớt hiệp để cơ thể hồi lại.")}</p>
-                <button
-                  type="button"
-                  className="press-dim mt-1 min-h-11 text-left t-body text-ink"
+                <MoreRow
+                  padded
                   onClick={() => setWhy({ reasons: data.deload ? [data.deload] : [] })}
                 >
                   {t("Tìm hiểu thêm về tuần tập nhẹ")}
-                </button>
+                </MoreRow>
               </div>
             )}
             <ul aria-label={t("Buổi tập")} className="mx-[var(--margin)] space-y-2">
@@ -323,30 +324,31 @@ function Week() {
             ({ id, title, more, rows }) =>
               rows.length > 0 && (
                 <Section key={id} id={id} title={title}>
-                  <ul className="mx-[var(--margin)] divide-y divide-separator overflow-hidden rounded-3xl bg-card">
-                    {rows.map((s) => (
-                      <li key={s.itemKey} className="px-4 py-3 t-sub">
-                        {t(STALL_VI[s.action], {
-                          name: exName(exerciseById(s.exerciseId), s.nameVi),
-                        })}
-                      </li>
-                    ))}
-                  </ul>
-                  <LinkRow
-                    className="mt-3"
-                    onClick={() =>
-                      // one card per rule and step, however many lifts share it
-                      setWhy({
-                        reasons: [
-                          ...new Map(
-                            rows.map((s) => [JSON.stringify(s.reason), s.reason]),
-                          ).values(),
-                        ],
-                      })
-                    }
-                  >
-                    {more}
-                  </LinkRow>
+                  <div className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
+                    <ul className="divide-y divide-separator">
+                      {rows.map((s) => (
+                        <li key={s.itemKey} className="px-4 py-3 t-sub">
+                          {t(STALL_VI[s.action], {
+                            name: exName(exerciseById(s.exerciseId), s.nameVi),
+                          })}
+                        </li>
+                      ))}
+                    </ul>
+                    <MoreRow
+                      onClick={() =>
+                        // one card per rule and step, however many lifts share it
+                        setWhy({
+                          reasons: [
+                            ...new Map(
+                              rows.map((s) => [JSON.stringify(s.reason), s.reason]),
+                            ).values(),
+                          ],
+                        })
+                      }
+                    >
+                      {more}
+                    </MoreRow>
+                  </div>
                 </Section>
               ),
           )}
@@ -355,17 +357,18 @@ function Week() {
             title={t("Số hiệp mỗi nhóm cơ")}
             footer={t("Đậm: đã tập · Nhạt: còn lại · Nền mờ: khoảng nên tập.")}
           >
-            <ul className="mx-[var(--margin)] divide-y divide-separator rounded-3xl bg-card px-4">
-              {data.volume.map((v) => (
-                <VolumeRow key={v.muscle} v={v} scale={scale} />
-              ))}
-            </ul>
-            <LinkRow
-              className="mt-3"
-              onClick={() => setWhy({ reasons: VOLUME_WHY, topics: ["edu.volume.week_bars"] })}
-            >
-              {t("Cách Forge đếm số hiệp")}
-            </LinkRow>
+            <div className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
+              <ul className="divide-y divide-separator px-4">
+                {data.volume.map((v) => (
+                  <VolumeRow key={v.muscle} v={v} scale={scale} />
+                ))}
+              </ul>
+              <MoreRow
+                onClick={() => setWhy({ reasons: VOLUME_WHY, topics: ["edu.volume.week_bars"] })}
+              >
+                {t("Cách Forge đếm số hiệp")}
+              </MoreRow>
+            </div>
             {data.volume.some((v) => v.focus) && (
               <LinkRow className="mt-3" onClick={() => void navigate({ to: "/phan-tich" })}>
                 {t("Xem phân tích đầy đủ")}

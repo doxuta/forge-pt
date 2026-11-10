@@ -28,7 +28,7 @@ import {
 import { TONES } from "../components/inbody/InBodyCards.tsx";
 import { SleepSheet } from "../components/SleepSheet.tsx";
 import { TabPage } from "../components/TabPage.tsx";
-import { ActionRow, GlassButton, LinkRow, Panel, Section } from "../components/ui.tsx";
+import { ActionRow, GlassButton, LinkRow, MoreRow, Panel, Section } from "../components/ui.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { analysisQueryOptions, type BodyAnalysisView, saveFocus } from "../data/analysis.ts";
 import { ApiError, failureText } from "../lib/api.ts";
@@ -104,11 +104,12 @@ function Analysis({ view, hidden }: { view: BodyAnalysisView; hidden: boolean })
   const balance = of("balance");
   const change = of("change");
   const gain = of("gain");
+  // The way to the rules behind a card, as that card's quiet last row.
   const learn = (findings: BodyFinding[], label: string) =>
     findings.length > 0 && (
-      <LinkRow className="mt-3" onClick={() => setWhy(reasonsOf(findings))}>
+      <MoreRow padded onClick={() => setWhy(reasonsOf(findings))}>
         {t(label)}
-      </LinkRow>
+      </MoreRow>
     );
   return (
     <>
@@ -116,45 +117,54 @@ function Analysis({ view, hidden }: { view: BodyAnalysisView; hidden: boolean })
       <Priorities focus={view.focus} hidden={hidden} onWhy={setWhy} />
       {(frame.length > 0 || ceiling.length > 0) && (
         <Section id="phan-tich-khung" title={t("Khung xương và mức tối đa")}>
-          <div className={`${CARD} space-y-4`}>
-            <Findings findings={frame} hidden={hidden} />
-            {a.potential.map((p) => (
-              <Ceiling
-                key={p.site}
-                p={p}
-                finding={ceiling.find((f) => f.id === `potential.${p.site}`)}
+          <div className={CARD}>
+            <div className="space-y-4">
+              <Findings findings={frame} hidden={hidden} />
+              {a.potential.map((p) => (
+                <Ceiling
+                  key={p.site}
+                  p={p}
+                  finding={ceiling.find((f) => f.id === `potential.${p.site}`)}
+                  hidden={hidden}
+                />
+              ))}
+              <Findings
+                findings={ceiling.filter((f) => !potentialSites.has(f.id))}
                 hidden={hidden}
               />
-            ))}
-            <Findings findings={ceiling.filter((f) => !potentialSites.has(f.id))} hidden={hidden} />
+            </div>
+            {learn([...frame, ...ceiling], "Tìm hiểu thêm về khung xương và mức tối đa")}
           </div>
-          {learn([...frame, ...ceiling], "Tìm hiểu thêm về khung xương và mức tối đa")}
         </Section>
       )}
       {a.mass && (
         <Section id="phan-tich-co-mo" title={t("Lượng cơ và mỡ")}>
-          <div className={`${CARD} space-y-4`}>
-            <FfmiBand pctile={a.mass.ffmiPctile} hidden={hidden} />
-            <Findings findings={mass} hidden={hidden} />
+          <div className={CARD}>
+            <div className="space-y-4">
+              <FfmiBand pctile={a.mass.ffmiPctile} hidden={hidden} />
+              <Findings findings={mass} hidden={hidden} />
+            </div>
+            {learn(mass, "Tìm hiểu thêm về lượng cơ")}
           </div>
-          {learn(mass, "Tìm hiểu thêm về lượng cơ")}
         </Section>
       )}
       {balance.length > 0 && (
         <Section id="phan-tich-can-doi" title={t("Cân đối")}>
           <div className={CARD}>
             <Findings findings={balance} hidden={hidden} />
+            {learn(balance, "Cách Forge tìm nhóm cơ đang kém")}
           </div>
-          {learn(balance, "Cách Forge tìm nhóm cơ đang kém")}
         </Section>
       )}
       {a.change && (
         <Section id="phan-tich-thay-doi" title={t("Thay đổi giữa hai lần InBody")}>
-          <div className={`${CARD} space-y-4`}>
-            <Findings findings={change} hidden={hidden} />
-            <ChangeTable change={a.change} hidden={hidden} />
+          <div className={CARD}>
+            <div className="space-y-4">
+              <Findings findings={change} hidden={hidden} />
+              <ChangeTable change={a.change} hidden={hidden} />
+            </div>
+            {learn(change, "Cách Forge so hai lần đo InBody")}
           </div>
-          {learn(change, "Cách Forge so hai lần đo InBody")}
         </Section>
       )}
       <Gain a={a} findings={gain} hidden={hidden} onWhy={setWhy} />
@@ -293,25 +303,30 @@ function Priorities({
   ];
   return (
     <Section id="phan-tich-uu-tien" title={t("Ưu tiên")}>
-      <div className={`${CARD} space-y-4`}>
-        <div>
-          <p className="t-body font-semibold">{t(title)}</p>
-          <p className="mt-1 t-sub text-text-2">{body}</p>
+      <div className={CARD}>
+        <div className="space-y-4">
+          <div>
+            <p className="t-body font-semibold">{t(title)}</p>
+            <p className="mt-1 t-sub text-text-2">{body}</p>
+          </div>
+          {focus.muscles.length > 0 && (
+            <ul className="space-y-4 border-t border-separator pt-3">
+              {focus.muscles.map((m) => (
+                <PriorityRow
+                  key={m.muscle}
+                  m={m}
+                  hidden={hidden}
+                  noExercise={focus.excluded.includes(m.muscle)}
+                  busy={busy}
+                  onDrop={() => void drop(m.muscle)}
+                />
+              ))}
+            </ul>
+          )}
         </div>
-        {focus.muscles.length > 0 && (
-          <ul className="space-y-4 border-t border-separator pt-3">
-            {focus.muscles.map((m) => (
-              <PriorityRow
-                key={m.muscle}
-                m={m}
-                hidden={hidden}
-                noExercise={focus.excluded.includes(m.muscle)}
-                busy={busy}
-                onDrop={() => void drop(m.muscle)}
-              />
-            ))}
-          </ul>
-        )}
+        <MoreRow padded onClick={() => onWhy(reasons)}>
+          {t("Cách Forge chọn nhóm ưu tiên")}
+        </MoreRow>
       </div>
       <ActionRow className="mt-3" onClick={() => setChoosing(true)}>
         {t("Chọn nhóm ưu tiên")}
@@ -326,9 +341,6 @@ function Priorities({
           {error}
         </p>
       )}
-      <LinkRow className="mt-3" onClick={() => onWhy(reasons)}>
-        {t("Cách Forge chọn nhóm ưu tiên")}
-      </LinkRow>
       {choosing && (
         <FocusSheet
           focus={focus}
@@ -726,52 +738,61 @@ function Gain({
       : void navigate({ to: SOURCE[e.kind].to });
   return (
     <Section id="phan-tich-vi-sao" title={t("Vì sao chưa lên cơ")}>
-      <div className={`${CARD} space-y-4`}>
-        {findings.length > 0 && (
-          <ul className="space-y-3">
-            {findings.map((f) => {
-              // One way per place, in the order the finding cites them.
-              const ways = [...new Map(f.evidence.map((e) => [SOURCE[e.kind].label, e])).entries()];
-              return (
-                <FindingRow key={f.id} f={f} hidden={hidden}>
-                  {ways.length > 0 && (
-                    <div className="flex flex-wrap gap-x-4">
-                      {ways.map(([label, e]) => (
-                        <button
-                          key={label}
-                          type="button"
-                          className="press-dim min-h-11 t-sub text-ink"
-                          onClick={() => go(e)}
-                        >
-                          {t(label)}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </FindingRow>
-              );
-            })}
-          </ul>
-        )}
-        <div>
-          <p className="t-sub font-semibold">{t("Điều kiện để tăng cơ")}</p>
-          <ul className="mt-2 flex flex-wrap gap-2" aria-label={t("Điều kiện để tăng cơ")}>
-            {checks.map(([k, label]) => {
-              const { Icon, word } = CHECK_STATE[a.gain.checklist[k]];
-              return (
-                <li
-                  key={k}
-                  className="flex items-center gap-1.5 rounded-full bg-fill-2 px-3 py-1 t-sub"
-                >
-                  <Icon className="size-4 shrink-0 text-text-2" />
-                  <span>{t(label)}</span>
-                  <span className="sr-only">{`: ${t(word)}`}</span>
-                </li>
-              );
-            })}
-          </ul>
+      <div className={CARD}>
+        <div className="space-y-4">
+          {findings.length > 0 && (
+            <ul className="space-y-3">
+              {findings.map((f) => {
+                // One way per place, in the order the finding cites them.
+                const ways = [
+                  ...new Map(f.evidence.map((e) => [SOURCE[e.kind].label, e])).entries(),
+                ];
+                return (
+                  <FindingRow key={f.id} f={f} hidden={hidden}>
+                    {ways.length > 0 && (
+                      <div className="flex flex-wrap gap-x-4">
+                        {ways.map(([label, e]) => (
+                          // A way to another screen, not an action: the label colour and a chevron.
+                          <button
+                            key={label}
+                            type="button"
+                            className="press-dim flex min-h-11 items-center gap-0.5 t-sub font-semibold text-text"
+                            onClick={() => go(e)}
+                          >
+                            {t(label)}
+                            <ChevronRightIcon className="size-3.5 shrink-0 text-text-3" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </FindingRow>
+                );
+              })}
+            </ul>
+          )}
+          <div>
+            <p className="t-sub font-semibold">{t("Điều kiện để tăng cơ")}</p>
+            <ul className="mt-2 flex flex-wrap gap-2" aria-label={t("Điều kiện để tăng cơ")}>
+              {checks.map(([k, label]) => {
+                const { Icon, word } = CHECK_STATE[a.gain.checklist[k]];
+                return (
+                  <li
+                    key={k}
+                    className="flex items-center gap-1.5 rounded-full bg-fill-2 px-3 py-1 t-sub"
+                  >
+                    <Icon className="size-4 shrink-0 text-text-2" />
+                    <span>{t(label)}</span>
+                    <span className="sr-only">{`: ${t(word)}`}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          {gaining && <GainTargets targets={a.targets} hidden={hidden} />}
         </div>
-        {gaining && <GainTargets targets={a.targets} hidden={hidden} />}
+        <MoreRow padded onClick={() => onWhy([{ ruleId: "body.gain_cause" }])}>
+          {t("Cách Forge tìm lý do chưa lên cơ")}
+        </MoreRow>
       </div>
       {rate?.kind === "setRate" && (
         <LinkRow
@@ -783,9 +804,6 @@ function Gain({
           })}
         </LinkRow>
       )}
-      <LinkRow className="mt-3" onClick={() => onWhy([{ ruleId: "body.gain_cause" }])}>
-        {t("Cách Forge tìm lý do chưa lên cơ")}
-      </LinkRow>
     </Section>
   );
 }
@@ -843,7 +861,21 @@ function GainTargets({
   );
 }
 
-/** Block 8: what to measure or log next, each one a way straight to it. */
+/**
+ * A to-do line from the server as a row's two parts: what to do (up to the first colon, semicolon
+ * or full stop) and why, its first letter raised. A line with no such break is all "what".
+ */
+export function whatAndWhy(line: string): [what: string, why: string] {
+  const cut = /^(.+?)[:;.]\s+(.+)$/su.exec(line);
+  if (!cut) return [line, ""];
+  const [, what = line, why = ""] = cut;
+  return [what, why.charAt(0).toLocaleUpperCase() + why.slice(1)];
+}
+
+/**
+ * Block 8: what to measure or log next, each one a way straight to it: the thing to do in the
+ * label colour, why under it in the secondary one (whole orange paragraphs read as nothing to do).
+ */
 function Missing({ items }: { items: BodyAnalysis["missing"] }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -864,14 +896,20 @@ function Missing({ items }: { items: BodyAnalysis["missing"] }) {
     <Section id="phan-tich-can-do" title={t("Cần đo, ghi thêm")}>
       {/* Not body numbers: what to do and when, so Ẩn số leaves these whole. */}
       <div className="rows">
-        {items.map((m) => (
-          <div key={m.id}>
-            <button type="button" className="row min-h-11 text-ink" onClick={() => run(m.action)}>
-              <span className="min-w-0 flex-1 t-sub">{inLang(m.text.vi, m.text.en)}</span>
-              <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
-            </button>
-          </div>
-        ))}
+        {items.map((m) => {
+          const [what, why] = whatAndWhy(inLang(m.text.vi, m.text.en));
+          return (
+            <div key={m.id}>
+              <button type="button" className="row min-h-11" onClick={() => run(m.action)}>
+                <span className="min-w-0 flex-1">
+                  <span className="block t-body text-text">{what}</span>
+                  {why && <span className="block t-sub text-text-2">{why}</span>}
+                </span>
+                <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
+              </button>
+            </div>
+          );
+        })}
       </div>
       {sleeping && <SleepSheet last={last} onClose={() => setSleeping(false)} />}
     </Section>

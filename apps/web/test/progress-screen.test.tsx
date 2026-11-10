@@ -1300,9 +1300,11 @@ it("raises no fat on a gain with a measured waist at a healthy level", async () 
   const week = await screen.findByRole("region", { name: "Tuần của bạn" });
   const headline = within(week).getByText("Đang lên cân, chưa thấy sức nâng hay số đo cơ tăng.");
   expect(within(week).getByText(whole("LI", "Vòng eo +1 cm"))).toBeInTheDocument();
-  // The card (headline, rows, the thing to do), not the link to how Forge reads muscle and fat.
+  // The card (headline, rows, the thing to do), not its last row, the way to how Forge reads
+  // muscle and fat, which now closes the same card.
   const card = headline.parentElement as HTMLElement;
-  expect(card.textContent).not.toMatch(/mỡ/);
+  const more = within(card).getByRole("button", { name: "Cách Forge đoán lên cơ hay lên mỡ" });
+  expect(card.textContent?.replace(more.textContent ?? "", "")).not.toMatch(/mỡ/);
   expect(within(week).queryByRole("button", { name: "Nhập số đo" })).toBeNull();
 });
 

@@ -11,8 +11,8 @@ import { profileQueryOptions } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
 import { FlameIcon } from "./icons.tsx";
 import { holdLine, NO_KCAL_TARGET, targetsQueryOptions } from "./TargetCard.tsx";
-import { Section } from "./ui.tsx";
-import { MoreRow, noteQueryOptions, WeeklyNote } from "./WeeklyNote.tsx";
+import { MoreRow, Section } from "./ui.tsx";
+import { noteQueryOptions, WeeklyNote } from "./WeeklyNote.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 // Each line below goes through t() where it is shown. LEARNING is the fallback for a hold whose

@@ -1056,7 +1056,10 @@ it("ends the calorie and note cards with their own Tìm hiểu thêm row, each l
   expect(noteCard?.querySelector('svg.text-nutrition[aria-hidden="true"]')).not.toBeNull();
   for (const b of [kcalMore, noteMore]) {
     expect(b).toHaveAttribute("type", "button");
-    expect(b.className).toMatch(/\btext-ink\b/);
+    // Quiet: an explanation is not an action, so it is never in the tint (critique 2026-11-11).
+    expect(b.className).toMatch(/\btext-text-2\b/);
+    expect(b.className).not.toMatch(/\btext-ink\b/);
+    expect(b.className).toMatch(/\bmin-h-11\b/);
   }
 });
 

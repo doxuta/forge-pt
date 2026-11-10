@@ -9,6 +9,7 @@ import { t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
 import { FLAG_WORD } from "./DayFlagSheet.tsx";
+import { ChevronRightIcon, InfoIcon } from "./icons.tsx";
 import {
   KIDNEY_PROTEIN_G_PER_KG,
   NO_KCAL_TARGET_SHORT,
@@ -279,12 +280,15 @@ export function SummaryCard({ onDetails }: { onDetails: () => void }) {
             // One short line; what a flagged day changes is in the library card.
             <>
               <p>{t("Hôm nay bạn đánh dấu: {flag}.", { flag: t(FLAG_WORD[targets.dayFlag]) })}</p>
+              {/* An explanation, not an action: quiet, an info glyph and a chevron say it opens. */}
               <button
                 type="button"
-                className="press-dim block min-h-11 text-ink"
+                className="press-dim flex min-h-11 items-center gap-1.5 text-left"
                 onClick={() => setFlagWhy(true)}
               >
+                <InfoIcon className="size-[15px] shrink-0" />
                 {t("Tìm hiểu thêm về ngày khác thường")}
+                <ChevronRightIcon className="size-3.5 shrink-0 text-text-3" />
               </button>
             </>
           ) : noKcal ? (

@@ -31,14 +31,20 @@ import {
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ChevronLeftIcon, ChevronRightIcon, EyeIcon, EyeOffIcon } from "../components/icons.tsx";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  EyeIcon,
+  EyeOffIcon,
+  InfoIcon,
+} from "../components/icons.tsx";
 import { axisTicks, dayTicks, LineChart, PLOT_WIDTH } from "../components/LineChart.tsx";
 import { ModalSheet, SheetTitle } from "../components/ModalSheet.tsx";
 import { savedLine } from "../components/NextSessionCard.tsx";
 import { hoursVi } from "../components/SleepSheet.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { NO_KCAL_TARGET_SHORT } from "../components/TargetCard.tsx";
-import { ActionRow, GlassButton, LinkRow, Panel, Section } from "../components/ui.tsx";
+import { ActionRow, GlassButton, LinkRow, MoreRow, Panel, Section } from "../components/ui.tsx";
 import { WeekSummary } from "../components/WeekSummary.tsx";
 import { averageNote, rateWords } from "../components/WeightCard.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
@@ -176,28 +182,28 @@ function Progress() {
               {hidden ? (
                 <p className="t-sub text-text-2">{t("Đã ẩn số cân nặng.")}</p>
               ) : (
-                <WeightBody data={data} />
+                <>
+                  <WeightBody data={data} />
+                  <MoreRow
+                    padded
+                    onClick={() => setWhy({ reasons: pick(data.reasons, WEIGHT_WHY) })}
+                  >
+                    {t("Tìm hiểu thêm về cân nặng trung bình")}
+                  </MoreRow>
+                </>
               )}
             </div>
-            {!hidden && (
-              <LinkRow
-                className="mt-3"
-                onClick={() => setWhy({ reasons: pick(data.reasons, WEIGHT_WHY) })}
-              >
-                {t("Tìm hiểu thêm về cân nặng trung bình")}
-              </LinkRow>
-            )}
           </Section>
           <Section id="tien-do-tuan-qua" title={t("Tuần qua")}>
             <div className={CARD}>
               <WeekCheckBody check={data.weekCheck} />
+              <MoreRow
+                padded
+                onClick={() => setWhy({ reasons: [], topics: ["edu.habit.week_check"] })}
+              >
+                {t("Cách Forge chấm tuần qua")}
+              </MoreRow>
             </div>
-            <LinkRow
-              className="mt-3"
-              onClick={() => setWhy({ reasons: [], topics: ["edu.habit.week_check"] })}
-            >
-              {t("Cách Forge chấm tuần qua")}
-            </LinkRow>
           </Section>
           {/* "Ẩn số" covers every food-log number (spec 10-29 A.6): the calendar hides them too. */}
           <Section id="tien-do-an-uong" title={t("Ăn uống từng ngày")}>
@@ -213,13 +219,13 @@ function Progress() {
                   ceiling: data.weekCheck.protein.ceiling === true,
                 }}
               />
+              <MoreRow
+                padded
+                onClick={() => setWhy({ reasons: [], topics: ["edu.nutrition.food_rings"] })}
+              >
+                {t("Tìm hiểu thêm về vòng calo và đạm")}
+              </MoreRow>
             </div>
-            <LinkRow
-              className="mt-3"
-              onClick={() => setWhy({ reasons: [], topics: ["edu.nutrition.food_rings"] })}
-            >
-              {t("Tìm hiểu thêm về vòng calo và đạm")}
-            </LinkRow>
           </Section>
           <Section id="tien-do-co-the" title={t("Chỉ số cơ thể")}>
             <div className={CARD}>
@@ -230,17 +236,12 @@ function Progress() {
                   <BodyGauges data={data} />
                   <BmiChart data={data} />
                   <WaistBody data={data} />
+                  <MoreRow padded onClick={() => setWhy({ reasons: pick(data.reasons, BODY_WHY) })}>
+                    {t("Tìm hiểu thêm về BMI và vòng eo")}
+                  </MoreRow>
                 </>
               )}
             </div>
-            {!hidden && (
-              <LinkRow
-                className="mt-3"
-                onClick={() => setWhy({ reasons: pick(data.reasons, BODY_WHY) })}
-              >
-                {t("Tìm hiểu thêm về BMI và vòng eo")}
-              </LinkRow>
-            )}
           </Section>
           <Girths />
           {/* Strength numbers are not body numbers, so "Ẩn số" leaves them shown. */}
@@ -268,18 +269,18 @@ function Progress() {
                       range: E1RM_GAIN_PCT_4W[data.level].map(numberVi).join("–"),
                     })}
               </p>
+              <MoreRow
+                padded
+                onClick={() =>
+                  setWhy({
+                    reasons: pick(data.reasons, STRENGTH_WHY),
+                    topics: ["edu.training.reading_strength"],
+                  })
+                }
+              >
+                {t("Tìm hiểu thêm về sức mạnh")}
+              </MoreRow>
             </div>
-            <LinkRow
-              className="mt-3"
-              onClick={() =>
-                setWhy({
-                  reasons: pick(data.reasons, STRENGTH_WHY),
-                  topics: ["edu.training.reading_strength"],
-                })
-              }
-            >
-              {t("Tìm hiểu thêm về sức mạnh")}
-            </LinkRow>
           </Section>
         </>
       ) : (
@@ -878,13 +879,14 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
           />
         )}
         <h3 className="min-w-0 flex-1 t-head">{name}</h3>
+        {/* An explanation, not an action: a quiet 44pt info button, named for what it opens. */}
         <button
           type="button"
-          className="press-dim -my-2 shrink-0 px-2 py-3 t-sub text-ink"
+          className="press-dim -my-2.5 -mr-2.5 flex size-11 shrink-0 items-center justify-center text-text-2"
           aria-label={t("Cách Forge tính tạ bài {name}", { name })}
           onClick={onWhy}
         >
-          {t("Cách Forge tính tạ")}
+          <InfoIcon className="size-5" />
         </button>
       </div>
       {first && last && (

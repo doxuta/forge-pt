@@ -42,7 +42,8 @@
 
   /* The colour standard (2026-11-03; the owner found the colours had no rule):
      - Cards: one grey; titles in the label colour, everything secondary in text-2.
-     - The tint (orange): only what can be tapped (buttons, links, the active tab).
+     - The tint (orange): only actions (buttons, rows that log or change data, the active tab);
+       a row that leads elsewhere is in the label colour, one that explains in the secondary.
      - Each metric one colour, the same on every screen, for its glyph, its big figure and unit,
        its ring, bar and chart: calories green (nutrition), protein purple, training blue, body
        teal, sleep indigo. -text is the AA shade for words and figures on a card.
@@ -441,14 +442,16 @@ body {
 }
 
 /* A hand-built inset grouped list (for rows that are buttons or router links): the card, 24px
-   corners, and a hairline above every row but the first, starting at the text (16px in). */
+   corners, and a hairline above every row but the first, starting at the text (16px in). A
+   card's quiet last row (MoreRow in ui.tsx) draws the same hairline in any card. */
 .rows {
   margin-inline: var(--margin);
   overflow: hidden;
   border-radius: 24px;
   background: var(--color-card);
 }
-.rows > * + * > * {
+.rows > * + * > *,
+.more-row {
   background-image: linear-gradient(var(--color-separator), var(--color-separator));
   background-size: calc(100% - 16px) 1px;
   background-position: right top;

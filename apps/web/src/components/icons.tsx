@@ -364,6 +364,15 @@ export const QuestionIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** An "i" in a circle (SF Symbols' info.circle): the mark of a row that opens an explanation. */
+export const InfoIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11.2v5.3" />
+    <path d="M12 7.7h.01" />
+  </Svg>
+);
+
 export const ChatIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M20.5 11.5c0 4.14-3.8 7.5-8.5 7.5a9.6 9.6 0 0 1-3.2-.54L4 20l1.3-3.7a6.9 6.9 0 0 1-1.8-4.8C3.5 7.36 7.3 4 12 4s8.5 3.36 8.5 7.5Z" />

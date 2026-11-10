@@ -15,6 +15,7 @@ import type { BodyAnalysisView } from "../src/data/analysis.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY, withoutNumbers } from "../src/lib/hideNumbers.ts";
 import { setLangForTest } from "../src/lib/i18n.ts";
+import { whatAndWhy } from "../src/routes/_app.phan-tich.tsx";
 import { bodiesOf, mockFetch, pathOf, renderAt } from "./utils.tsx";
 
 // The owner's case of addendum §15: his InBody270 sheet of 3 Nov 2026 20:19 with its April strip,
@@ -295,9 +296,25 @@ it("lists what to measure next in §15.9's order, each a way straight to it", as
   expect(rows[4]).toMatch(/^Cân ít nhất 4 buổi sáng/);
   expect(rows[5]).toMatch(/^Ghi ăn ít nhất 4 ngày/);
   expect(rows[6]).toMatch(/^Ghi giờ ngủ/);
+  // Each row is what to do, then why under it: the line is cut at its first colon, semicolon or stop.
   expect(rows[7]).toBe(
-    "Lần so cơ, mỡ tiếp theo trên InBody: khoảng 26/01/2027. Đo buổi sáng trước 10 giờ, chưa ăn, chưa tập, đã đi vệ sinh, cùng máy InBody270.",
+    "Lần so cơ, mỡ tiếp theo trên InBodyKhoảng 26/01/2027. Đo buổi sáng trước 10 giờ, chưa ăn, chưa tập, đã đi vệ sinh, cùng máy InBody270.",
   );
+  expect(whatAndWhy("Đo cổ tay: Forge cần nó để biết khung xương.")).toEqual([
+    "Đo cổ tay",
+    "Forge cần nó để biết khung xương.",
+  ]);
+  expect(whatAndWhy("Cân ít nhất 4 buổi sáng mỗi tuần; sau 4 tuần Forge mới nói được.")).toEqual([
+    "Cân ít nhất 4 buổi sáng mỗi tuần",
+    "Sau 4 tuần Forge mới nói được.",
+  ]);
+  // No break: the whole line is the thing to do, and a decimal comma never cuts it.
+  expect(whatAndWhy("Ghi giờ ngủ ít nhất 4 đêm, mỗi đêm 7,5 giờ.")).toEqual([
+    "Ghi giờ ngủ ít nhất 4 đêm, mỗi đêm 7,5 giờ.",
+    "",
+  ]);
+  // The orange is kept for what changes data: these rows lead to it in the label colour.
+  for (const row of next.getAllByRole("button")) expect(row.className).not.toMatch(/text-ink/);
 
   fireEvent.click(next.getByRole("button", { name: /^Ghi giờ ngủ/ }));
   expect(await screen.findByRole("dialog")).toBeInTheDocument();

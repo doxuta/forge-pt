@@ -21,7 +21,7 @@ Token nằm trong `@theme` của `styles.css`. Lớp `.dark` đổi giá trị, 
 | `bg-sheet` · `bg-sheet-card` | nền sheet · card và list trong sheet (`SHEET_LIST`, `useInSheet()`, prop `sheet` của `LinkRow`/`ActionRow`) |
 | `text-text` · `text-text-2` · `text-text-3` | tiêu đề và nhãn · mọi chữ phụ · placeholder, chevron |
 | `border-separator`, `bg-fill`…`bg-fill-4` | hairline · nút xám, pill của tab đang chọn (`fill-3`), `:active` của `.row` (`fill-4`) |
-| `bg-tint` · `text-ink` (cam) | chỉ cho thứ bấm được: nút, link, tab đang chọn |
+| `bg-tint` · `text-ink` (cam) | chỉ cho hành động: nút, hàng ghi hay đổi dữ liệu (`ActionRow`), action ở header `Section`, tab đang chọn. Hàng dẫn sang màn khác và hàng mở phần giải thích không dùng cam (mục 4) |
 | `text-destructive` | chỉ cho hành động phá dữ liệu |
 | `bg-tile-*` | ô 29px của `IconTile` trong Cài đặt. Đây là bảng màu riêng: `tile-red` không phải màu huỷ |
 | `bg-zone-low/-lowish/-ok/-watch/-high` | chỉ trên thước đo cơ thể ở Tiến độ (vàng tới đỏ) |
@@ -69,7 +69,7 @@ Mỗi chỉ số có đúng một màu, giống nhau trên mọi màn, cho glyph
 - Card dùng `Panel` (`rounded-3xl bg-card p-4`, `my-6`). Ô nửa bề ngang ở Hôm nay dùng `TILE`. Không bóng, không viền, không sọc màu cạnh trái.
 - `Section` đặt header bên ngoài card, thẳng hàng với chữ bên trong (`px-[calc(var(--margin)+16px)]`). Mặc định header kiểu dashboard (`t-title2`). Prop `list` cho header kiểu Cài đặt (`t-head text-text-2`). `action` nằm bên phải, `footer` là chú thích `t-foot`. `GroupTitle` chỉ còn cho màn cũ.
 - Đầu card dùng `CardHeader`: glyph 17px theo màu chỉ số, tên `t-head text-text`, và action tuỳ chọn. Một tile dẫn sang màn khác có `ChevronCircle`.
-- List tự dựng gồm `.rows` (card 24px, hairline giữa các hàng, thụt 16px) và `.row` (cao tối thiểu 44px, `:active` đổi nền). Một hàng dẫn đi dùng `LinkRow` (chữ tint kèm chevron). Một hàng làm việc ngay dùng `ActionRow` (chữ tint, không chevron). Form dùng `FieldRow` đặt trong `List`. Link nằm trong chữ dùng `LINK_BUTTON`, nút chọn chưa chọn dùng `CHOICE`.
+- List tự dựng gồm `.rows` (card 24px, hairline giữa các hàng, thụt 16px) và `.row` (cao tối thiểu 44px, `:active` đổi nền). Một hàng dẫn sang màn khác dùng `LinkRow` (chữ `text-text` kèm chevron, như hàng của Cài đặt iOS). Một hàng làm việc ngay dùng `ActionRow` (chữ tint, không chevron). Phần giải thích của một card ("Tìm hiểu thêm về …", "Cách Forge …") là hàng cuối nằm trong chính card đó, dùng `MoreRow`: glyph ⓘ, chữ `t-sub text-text-2`, chevron, dưới một hairline (`padded` cho card `p-4`). Không đặt nó thành card riêng và không tô cam: cam chỉ còn nghĩa "bấm vào đây để làm một việc" (2026-11-11; trước đó mọi hàng bấm được đều cam, nên việc chính của màn không nổi lên). Form dùng `FieldRow` đặt trong `List`. Link nằm trong chữ dùng `LINK_BUTTON`, nút chọn chưa chọn dùng `CHOICE`.
 - Mọi vùng chạm từ 44pt trở lên (`min-h-11`, hoặc `size-11` như `GlassButton`).
 - Bo góc đồng tâm: bo bên trong = bo bên ngoài − padding. Phần tử con không bao giờ tròn hơn cha.
 

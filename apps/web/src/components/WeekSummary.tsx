@@ -14,7 +14,7 @@ import {
   ScaleIcon,
 } from "./icons.tsx";
 import { hoursVi } from "./SleepSheet.tsx";
-import { ActionRow, LinkRow, Section } from "./ui.tsx";
+import { ActionRow, MoreRow, Section } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 const HEADLINE: Record<VerdictKind, string> = {
@@ -358,6 +358,9 @@ export function WeekSummary({
             <span className="min-w-0 flex-1">{action.text}</span>
           </p>
         </div>
+        <MoreRow padded onClick={() => setWhy(true)}>
+          {t("Cách Forge đoán lên cơ hay lên mỡ")}
+        </MoreRow>
       </div>
       {action.to && (
         <ActionRow
@@ -371,9 +374,6 @@ export function WeekSummary({
           {action.label}
         </ActionRow>
       )}
-      <LinkRow className="mt-3" onClick={() => setWhy(true)}>
-        {t("Cách Forge đoán lên cơ hay lên mỡ")}
-      </LinkRow>
       {why && <WhySheet reasons={[]} topics={["edu.body.verdict"]} onClose={() => setWhy(false)} />}
     </Section>
   );

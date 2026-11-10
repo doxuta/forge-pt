@@ -8,7 +8,7 @@ import { t } from "../lib/i18n.ts";
 import { useOnline } from "../lib/online.ts";
 import { readCopy, saveCopy } from "../lib/savedCopy.ts";
 import { ChevronRightIcon, SignpostIcon } from "./icons.tsx";
-import { CardHeader, Panel } from "./ui.tsx";
+import { CardHeader, MoreRow, Panel } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 // Same shape as `IfThen` in apps/api/src/routes/habits.ts (web does not depend on @forge/api).
@@ -63,18 +63,9 @@ export function IfThenCard() {
     <>
       <Panel aria-labelledby={titleId}>
         <CardHeader id={titleId} Icon={SignpostIcon} tone="streak" title={t("Giữ nhịp tập")} />
-        <div className="space-y-2 t-sub">
+        <div className="mt-2 space-y-2 t-sub">
           {missed && missed.missState !== "none" && (
-            <>
-              <p className="font-semibold">{t(RETURN_LINE[missed.missState])}</p>
-              <button
-                type="button"
-                className="press-dim block min-h-11 text-ink"
-                onClick={() => setWhy(missed.reasons)}
-              >
-                {t("Tìm hiểu thêm về việc tập lại")}
-              </button>
-            </>
+            <p className="font-semibold">{t(RETURN_LINE[missed.missState])}</p>
           )}
           {plans && hasPlan && (
             <div className={missed ? "border-t border-separator pt-3" : ""}>
@@ -82,26 +73,31 @@ export function IfThenCard() {
               {plans.coping && (
                 <p className={plans.action ? "mt-1 text-text-2" : ""}>{backup(plans.coping)}</p>
               )}
-              <button
-                type="button"
-                className="press-dim mt-1 block min-h-11 text-ink"
-                onClick={() => setWhy(IF_THEN_WHY)}
-              >
-                {t("Tìm hiểu thêm về kế hoạch “nếu… thì…”")}
-              </button>
             </div>
           )}
+          {/* The one row here that changes something (it leads to the plan's form): in the tint. */}
           {plans && !hasPlan && (
             <Link
               to="/cai-dat"
               hash="ke-hoach"
-              className="press-dim flex min-h-11 items-center justify-between gap-2 text-ink"
+              className="press-dim -mb-2 flex min-h-11 items-center justify-between gap-2 text-ink"
             >
               <span>{t("Đặt kế hoạch “nếu… thì…”")}</span>
               <ChevronRightIcon className="size-4 shrink-0" />
             </Link>
           )}
         </div>
+        {/* What explains each part, as the card's quiet last rows. */}
+        {missed && missed.missState !== "none" && (
+          <MoreRow padded onClick={() => setWhy(missed.reasons)}>
+            {t("Tìm hiểu thêm về việc tập lại")}
+          </MoreRow>
+        )}
+        {plans && hasPlan && (
+          <MoreRow padded onClick={() => setWhy(IF_THEN_WHY)}>
+            {t("Tìm hiểu thêm về kế hoạch “nếu… thì…”")}
+          </MoreRow>
+        )}
       </Panel>
       {why && <WhySheet reasons={why} onClose={() => setWhy(null)} />}
     </>

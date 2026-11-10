@@ -1,11 +1,10 @@
 import { NOTE_HIDDEN, type Reason } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { type ComponentProps, useId, useState } from "react";
+import { useId, useState } from "react";
 import { api } from "../lib/api.ts";
 import { useHiddenNumbers, whyReasons } from "../lib/hideNumbers.ts";
 import { t } from "../lib/i18n.ts";
-import { ChevronRightIcon } from "./icons.tsx";
-import { Section } from "./ui.tsx";
+import { MoreRow, Section } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
 // Same shape as `WeeklyNote` in apps/api/src/routes/checkin.ts (web does not depend on @forge/api).
@@ -15,23 +14,6 @@ export const noteQueryOptions = queryOptions({
   queryKey: ["checkin", "note"],
   queryFn: () => api<WeeklyNoteReply>("/api/checkin/note"),
 });
-
-/**
- * The last row of a `.rows` card: its "Tìm hiểu thêm …" in the tint with a chevron, under the
- * card's hairline, as Fitness ends a card with "Show More". One card where there were two.
- * ponytail: lives here because ui.tsx was not this change's file; move it beside LinkRow once
- * other screens fold their rows too.
- */
-export function MoreRow({ children, ...rest }: ComponentProps<"button">) {
-  return (
-    <div>
-      <button type="button" className="row min-h-11 text-ink" {...rest}>
-        <span className="min-w-0 flex-1">{children}</span>
-        <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
-      </button>
-    </div>
-  );
-}
 
 /** A speech bubble with two lines of text in it (SF Symbols' text.bubble). Decorative. */
 function NoteGlyph({ className }: { className: string }) {
