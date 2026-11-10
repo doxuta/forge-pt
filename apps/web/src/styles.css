@@ -372,6 +372,17 @@ body {
   --toast-offset: var(--tabbar-space);
 }
 
+/* The scroll edge under the tab bar (TabBar.tsx), as the top bar has one: the page colour, solid
+   behind most of the bar and fading out to 36px above it. The bar is glass at 82 to 86 %, and a
+   22pt section title scrolled under it read through its labels. A still layer with a mask, no
+   backdrop filter: nothing is redrawn while the page scrolls under it. mask-image runs on the
+   iPhone X floor with its -webkit- prefix. */
+.tabbar-fade {
+  height: calc(var(--tabbar-space) + 36px);
+  -webkit-mask-image: linear-gradient(to top, #000 calc(var(--tabbar-space) - 24px), transparent);
+  mask-image: linear-gradient(to top, #000 calc(var(--tabbar-space) - 24px), transparent);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   /* A new record's card, as feedback to the set just logged. */
   .record-pop {

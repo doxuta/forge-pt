@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
@@ -53,11 +54,35 @@ it("moves between the main screens from the tab bar", async () => {
   expect(within(nav).getByRole("link", { name: "Hôm nay" })).not.toHaveAttribute("aria-current");
 });
 
+it("puts a still scroll edge under the bar, so titles never read through the glass", async () => {
+  signIn();
+  const { unmount } = renderAt("/");
+  const nav = await tabBar();
+  const fade = document.querySelector("[data-tabbar-fade]") as HTMLElement;
+  // Under the bar (z-20 against z-30), decorative, and never in the way of a tap.
+  expect(fade).toHaveAttribute("aria-hidden", "true");
+  expect(fade).toHaveClass("tabbar-fade", "pointer-events-none", "fixed", "bottom-0", "z-20");
+  expect(nav).toHaveClass("z-30");
+  expect(fade.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  unmount();
+  // The page colour fading out by a mask: no backdrop filter, which would run at every frame of a
+  // scroll, and it reaches 36px above the bar, the room TabPage leaves under the last card.
+  const css = readFileSync(`${import.meta.dirname}/../src/styles.css`, "utf8").replace(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+  const rule = /\.tabbar-fade\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+  expect(rule).toMatch(/height:\s*calc\(var\(--tabbar-space\) \+ 36px\)/);
+  expect(rule).toMatch(/-webkit-mask-image:\s*linear-gradient\(to top/);
+  expect(rule).not.toMatch(/backdrop-filter/);
+});
+
 it("leaves the tab bar off Cài đặt, the workout screen, the rest-timer test page and login", async () => {
   signIn();
   const settings = renderAt("/cai-dat");
   expect(await screen.findByRole("heading", { level: 1, name: "Cài đặt" })).toBeInTheDocument();
   expect(screen.queryByRole("navigation")).toBeNull();
+  expect(document.querySelector("[data-tabbar-fade]")).toBeNull();
   settings.unmount();
 
   const tap = renderAt(`/tap/${crypto.randomUUID()}`);

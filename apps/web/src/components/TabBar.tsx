@@ -49,17 +49,27 @@ export function TabBar() {
     );
   };
   return (
-    // z-30: under notes and sheets. data-tabbar: styles.css lifts the root notes above the bar.
-    // Konsta's ToolbarPane is left out on purpose: its touch handler clicks the link itself and
-    // swallows the real click, so the <a> would reload the whole page on iPhone.
-    <nav
-      data-tabbar
-      aria-label={t("Các màn chính")}
-      className="glass fixed inset-x-[var(--margin)] bottom-[max(8px,calc(env(safe-area-inset-bottom)-13px))] z-30 flex h-[62px] items-center rounded-full p-1"
-    >
-      {TABS.slice(0, 2).map(tab)}
-      <AssistantButton dock />
-      {TABS.slice(2).map(tab)}
-    </nav>
+    <>
+      {/* The scroll edge under the bar, as the top bar's own: the page colour, solid behind the
+          bar and fading out above it (.tabbar-fade), so a title scrolled under the glass never
+          reads through it. A still layer: nothing is filtered while the page scrolls. */}
+      <div
+        aria-hidden="true"
+        data-tabbar-fade
+        className="tabbar-fade pointer-events-none fixed inset-x-0 bottom-0 z-20 bg-bg"
+      />
+      {/* z-30: under notes and sheets. data-tabbar: styles.css lifts the root notes above the
+          bar. Konsta's ToolbarPane is left out on purpose: its touch handler clicks the link
+          itself and swallows the real click, so the <a> would reload the whole page on iPhone. */}
+      <nav
+        data-tabbar
+        aria-label={t("Các màn chính")}
+        className="glass fixed inset-x-[var(--margin)] bottom-[max(8px,calc(env(safe-area-inset-bottom)-13px))] z-30 flex h-[62px] items-center rounded-full p-1"
+      >
+        {TABS.slice(0, 2).map(tab)}
+        <AssistantButton dock />
+        {TABS.slice(2).map(tab)}
+      </nav>
+    </>
   );
 }

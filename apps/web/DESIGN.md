@@ -123,6 +123,7 @@ Mỗi chỉ số có đúng một màu, giống nhau trên mọi màn, cho glyph
 
 - `.glass` (nền đặc khoảng 86%, blur 10px, không saturate) chỉ dành cho control đứng yên khi nội dung cuộn bên dưới: tab bar, nút trên thanh trên (`GlassButton`, `GlassLink`, `GlassGroup`), thanh dưới màn tập, banner. Không bao giờ đặt nó trên card hay nội dung cuộn. `.menu-glass` chỉ dùng khi menu + đang mở, trên trang đứng yên.
 - Mỗi lớp `backdrop-filter` phải lọc lại ở mọi khung hình khi trang cuộn bên dưới, và A11 của iPhone X là GPU yếu nhất. Konsta tự vẽ blur ở thanh trên (một dải 2px và capsule); `styles.css` đã tắt chúng, đừng bật lại. Không dùng `<Tabbar>` của Konsta, vì nó vẽ một dải blur cao. Thanh trên là `Navbar transparent` với nền `bg-bg` mờ dần, không blur. Không dùng `large`, vì nó ghi transform ở mỗi lần cuộn.
+- Tab bar có mép cuộn riêng như thanh trên: `.tabbar-fade` (trong `TabBar.tsx`) là một lớp `bg-bg` đứng yên dưới tab bar, đặc ở sau thanh và mờ dần tới 36px phía trên nó bằng `mask-image`, không blur. Nhờ vậy tiêu đề cuộn tới đáy không còn đọc xuyên qua lớp kính 82 đến 86% (2026-11-11). Đừng thay nó bằng `backdrop-filter` mạnh hơn, và đừng đặt mask lên chính `.k-page`: lớp cuộn sẽ phải vẽ lại qua mask ở mọi khung hình.
 - Trang cuộn trong `.k-page`, không phải `window`, và `window` luôn ở vị trí 0. Bản sửa d59e9c1 dựa trên điều đó:
   - Không gắn listener `scroll` lên `window`, không dùng `animation-timeline: scroll()` ở gốc.
   - Không ghi lên `<html>` ở mỗi lần cuộn. `trackKeyboard` (`lib/selectNumber.ts`) chỉ ghi `--kb`/`--vvh` khi giá trị đổi.
