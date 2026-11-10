@@ -3,7 +3,7 @@
 // by pinch, so the views are driven with the same pointer events a finger sends.
 //
 //   node tools/body3d/studio/shoot-app.mjs [set] [scheme,scheme]
-//     set: views (default) | close | poses | poseclose | fat | bones | deep | all
+//     set: views (default) | close | poses | poseclose | fat | bones | deep | wired | all
 //   env: FORGE_BASE (https://localhost:3105), FORGE_TOKEN_FILE (~/.cache/forge-e2e/token),
 //        FORGE3D_CACHE (~/.cache/forge-3d), OUT (<cache>/studio/app), ONLY (shot names, comma separated)
 // Then: python tools/body3d/studio/sheet.py <out.png> <cell px> <in.png>...
@@ -97,7 +97,14 @@ const DEEP = [
   { name: "deep-biceps-0", yaw: 0, pose: "Gồng tay", mode: D },
   { name: "deep-lats-180", yaw: 180, pose: "Mở xô", mode: D },
 ];
+// A tap at a share of the box, and the whole card in the picture (what the card says about the find).
+const WIRED = [
+  { name: "tap-pec", yaw: 0, tap: [0.44, 0.27], whole: true },
+  { name: "tap-quad", yaw: 0, tap: [0.45, 0.62], whole: true },
+  { name: "tap-erector", yaw: 180, tap: [0.47, 0.36], whole: true, mode: D },
+];
 const SETS = {
+  wired: WIRED,
   bones: BONES,
   deep: DEEP,
   views: VIEWS,
@@ -201,8 +208,13 @@ for (const scheme of schemes) {
       zoom: shot.zoom ?? 1,
     });
     await page.waitForTimeout(400);
+    if (shot.tap) {
+      const r = await card.getByRole("img").first().boundingBox();
+      await page.touchscreen.tap(r.x + shot.tap[0] * r.width, r.y + shot.tap[1] * r.height);
+      await page.waitForTimeout(600);
+    }
     const file = `${OUT}/${scheme}-${shot.name}.png`;
-    await card.getByRole("img").first().screenshot({ path: file });
+    await (shot.whole ? card : card.getByRole("img").first()).screenshot({ path: file });
     console.log(file);
     await ctx.close();
   }

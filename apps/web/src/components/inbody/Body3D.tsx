@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Segmented, SegmentedButton } from "konsta/react";
 import {
   type CSSProperties,
+  type ReactNode,
   type Ref,
   useEffect,
   useLayoutEffect,
@@ -19,6 +20,7 @@ import { profileQueryOptions } from "../../lib/onboarding.ts";
 // The fit's helpers are plain TypeScript; the scene is types only: a value import would pull
 // three.js into the InBody screen's bundle.
 import {
+  type Body3DPart,
   type BodyNumbers,
   latestGirths,
   type PartKind,
@@ -685,12 +687,18 @@ export function Body3D({
   mode,
   layer = "muscle",
   hidden,
+  onPart,
+  detail,
 }: {
   lean: SegmentReadings | null;
   fat: SegmentReadings | null;
   mode: Mode;
   layer?: Layer;
   hidden: boolean;
+  /** The muscle or bone tapped just now (null: none, or a tape ring): what the card can say more about. */
+  onPart?: (part: Body3DPart | null) => void;
+  /** What the card says about it, shown right under the figure. */
+  detail?: ReactNode;
 }) {
   // The scan's numbers are about muscle and fat: the skeleton shows without them.
   const bones = layer !== "muscle"; // under the sculpt: the deep muscles and bones, or bones alone
@@ -765,6 +773,11 @@ export function Body3D({
       stop();
     };
   }, []);
+
+  const picked = pick?.kind === "part" && stage === "3d" ? pick.part : null;
+  useEffect(() => {
+    onPart?.(picked);
+  }, [picked, onPart]);
 
   // The fit, once the numbers are in, and again when they change.
   useEffect(() => {
@@ -850,6 +863,7 @@ export function Body3D({
       <p aria-live="polite" className="sr-only">
         {stage === "3d" && said}
       </p>
+      {detail}
       {bones ? null : readings ? (
         <Legend mode={mode} />
       ) : (
@@ -934,6 +948,8 @@ export function Body3D({
             >
               CC BY 4.0
             </a>
+          </p>
+          <p className="flex flex-wrap items-center justify-center text-center t-cap2 text-text-2">
             <a
               className="press-dim flex min-h-11 items-center px-1 text-ink"
               href={ATLAS_URL}

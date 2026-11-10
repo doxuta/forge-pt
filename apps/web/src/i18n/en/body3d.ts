@@ -60,6 +60,8 @@ export default {
     "Drag to turn, pinch to zoom. Tap a bone to see its name.",
   "Xương và cơ sâu bổ sung từ Z-Anatomy, đã chỉnh sửa":
     "Added bones and deep muscles from Z-Anatomy, modified",
+  // Under the body: a tapped muscle's group this week, and the way to its lifts.
+  "Bài tập cho {group}": "Lifts for {group}",
   // The deep view: the muscles under the sculpt's, with the bones.
   "Cơ sâu": "Deep muscles",
   "Lớp cơ sâu của mô hình: cơ nông mờ đi, cơ sâu và xương hiện rõ.":

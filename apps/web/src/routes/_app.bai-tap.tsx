@@ -22,8 +22,11 @@ import { exName, t } from "../lib/i18n.ts";
 import { equipmentQueryOptions } from "../lib/onboarding.ts";
 
 export const Route = createFileRoute("/_app/bai-tap")({
-  validateSearch: (search: Record<string, unknown>): { bai?: string } =>
-    typeof search.bai === "string" ? { bai: search.bai } : {},
+  // bai: one lift's page. nhom: the list opened on a muscle group's chip (the 3D body links here).
+  validateSearch: (search: Record<string, unknown>): { bai?: string; nhom?: string } => ({
+    ...(typeof search.bai === "string" ? { bai: search.bai } : {}),
+    ...(typeof search.nhom === "string" ? { nhom: search.nhom } : {}),
+  }),
   component: ExerciseLibrary,
 });
 
@@ -76,10 +79,15 @@ const matchesChip = (chip: Chip) => (e: (typeof EXERCISES)[number]) =>
 
 /** Kho bài tập (spec §4.9): every lift in the catalog, to read; adding one to a session is a swap. */
 function ExerciseLibrary() {
-  const { bai } = Route.useSearch();
+  const { bai, nhom } = Route.useSearch();
   const ex = bai ? exerciseById(bai) : undefined;
-  // Held here, not in the list: back from a lift finds the list as it was left.
-  const filter = useState<Filter>({ text: "", chip: null, mine: false });
+  // Held here, not in the list: back from a lift finds the list as it was left. A group named in
+  // the address (and known here) opens the list on its chip.
+  const filter = useState<Filter>({
+    text: "",
+    chip: MUSCLE_CHIPS.find((m) => m === nhom) ?? null,
+    mine: false,
+  });
   return ex ? <ExerciseDetail ex={ex} /> : <ExerciseList filter={filter} />;
 }
 
