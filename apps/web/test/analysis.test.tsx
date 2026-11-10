@@ -204,6 +204,22 @@ function open(
 const section = async (name: string) =>
   within((await screen.findByRole("region", { name })) as HTMLElement);
 const text = (el: HTMLElement) => el.textContent ?? "";
+/**
+ * The full text behind a short reading: taps its "Xem cách tính", hands the sheet to `read`, then
+ * closes it. `name` is the reading's title (the sheet's name too).
+ */
+async function how(
+  scope: ReturnType<typeof within>,
+  name: string,
+  read: (sheet: ReturnType<typeof within>, all: string) => void,
+) {
+  fireEvent.click(scope.getByRole("button", { name: `Xem cách tính: ${name}` }));
+  const dialog = await screen.findByRole("dialog", { name });
+  read(within(dialog), text(dialog));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name })).toBeNull());
+}
+const CEILINGS = "Mức tối đa theo khung xương";
 
 it("reads the owner's body as §15 says: frame, ceilings, muscle and fat, balance, the change", async () => {
   open();
@@ -221,9 +237,15 @@ it("reads the owner's body as §15 says: frame, ceilings, muscle and fat, balanc
   // §15.1 a small frame, both tables agreeing; §15.2 the ceilings.
   const frame = await section("Khung xương và mức tối đa");
   expect(frame.getByText("Khung xương nhỏ")).toBeInTheDocument();
-  expect(text(frame.getByText(/^Cổ tay nhỏ so với chiều cao/))).toContain(
-    "172 cm chia cổ tay 15 cm được 11,47",
-  );
+  // On the screen: the title and the first sentence. The figures wait behind "Xem cách tính".
+  expect(
+    frame.getByText("Cổ tay nhỏ so với chiều cao nên khung xương của bạn thuộc loại nhỏ."),
+  ).toBeInTheDocument();
+  expect(frame.queryByText(/11,47/)).toBeNull();
+  await how(frame, "Khung xương nhỏ", (sheet, all) => {
+    expect(all).toContain("172 cm chia cổ tay 15 cm được 11,47");
+    expect(sheet.getByText("Mức chắc chắn: khá chắc")).toBeInTheDocument();
+  });
   const arm = frame.getByRole("meter", { name: "Bắp tay so với mức tối đa" });
   expect(arm).toHaveAttribute("aria-valuenow", "79");
   expect(arm).toHaveAttribute("aria-valuetext", "78,9%");
@@ -232,17 +254,29 @@ it("reads the owner's body as §15 says: frame, ceilings, muscle and fat, balanc
     "90",
     "95",
   ]);
-  expect(frame.getByText(/bằng khoảng 79% mức tối đa 39,3 cm/)).toBeInTheDocument();
-  expect(frame.getByText(/Đích dài hạn 90% là khoảng 35,4 cm/)).toBeInTheDocument();
+  // One table for every site: its name and girth, the marks said once, and never the same
+  // sentence five times on the screen.
+  expect(text(arm.previousElementSibling as HTMLElement)).toBe("Bắp tay · 31 cm78,9%");
+  expect(frame.getAllByText("Vạch: 90% và 95% mức tối đa.")).toHaveLength(1);
+  expect(frame.queryByText(/mức tối đa 39,3 cm/)).toBeNull();
+  await how(frame, CEILINGS, (sheet) => {
+    expect(
+      sheet.getByRole("heading", { name: "Bắp tay còn nhiều chỗ để lớn" }),
+    ).toBeInTheDocument();
+    expect(sheet.getByText(/bằng khoảng 79% mức tối đa 39,3 cm/)).toBeInTheDocument();
+    expect(sheet.getByText(/Đích dài hạn 90% là khoảng 35,4 cm/)).toBeInTheDocument();
+    expect(sheet.getByText(/khoảng 73–77%/)).toBeInTheDocument();
+  });
   // The chest ceiling is a range while the ankle is estimated, the range drawn faded.
   const chest = frame.getByRole("meter", { name: "Ngực so với mức tối đa" });
   expect(chest).toHaveAttribute("aria-valuetext", "72,7–76,7%");
   expect(chest.querySelector("[data-range]")).not.toBeNull();
   expect(frame.getAllByText(/ước tính: chưa đo cổ chân/).length).toBeGreaterThan(0);
-  expect(frame.getByText(/khoảng 73–77%/)).toBeInTheDocument();
   expect(frame.getByText("Cổ: chưa đo")).toBeInTheDocument();
   expect(frame.getByText("Khối nạc còn xa mức tối đa")).toBeInTheDocument();
-  expect(frame.getByText(/khoảng 68–73%/)).toBeInTheDocument();
+  await how(frame, "Khối nạc còn xa mức tối đa", (_sheet, all) =>
+    expect(all).toMatch(/khoảng 68–73%/),
+  );
 
   // §15.3 muscle and fat.
   const mass = await section("Lượng cơ và mỡ");
@@ -250,22 +284,33 @@ it("reads the owner's body as §15 says: frame, ceilings, muscle and fat, balanc
     mass.getByRole("meter", { name: "Chỉ số khối nạc so với người cùng tuổi" }),
   ).toHaveAttribute("aria-valuenow", "21");
   expect(mass.getByText("Lượng cơ dưới trung bình")).toBeInTheDocument();
-  expect(mass.getByText(/FFMI\) 17,1, cao hơn khoảng 21% nam 20–29 tuổi/)).toBeInTheDocument();
   expect(
-    mass.getByText(/cần thêm khoảng 4,5 kg nạc, lên mức khá cần thêm khoảng 8,7 kg/),
+    mass.getByText("So với nam cùng tuổi, lượng cơ của bạn dưới trung bình."),
   ).toBeInTheDocument();
-  expect(mass.getByText(/\(SMI\) 7,4 kg\/m²/)).toBeInTheDocument();
-  expect(mass.getByText(/Mỡ 9,9%, thấp hơn mức thường gặp \(khoảng 13,5%\)/)).toBeInTheDocument();
-  expect(mass.getByText(/Mỡ nội tạng mức 1\./)).toBeInTheDocument();
+  await how(mass, "Lượng cơ dưới trung bình", (_sheet, all) => {
+    expect(all).toMatch(/FFMI\) 17,1, cao hơn khoảng 21% nam 20–29 tuổi/);
+    expect(all).toMatch(/cần thêm khoảng 4,5 kg nạc, lên mức khá cần thêm khoảng 8,7 kg/);
+  });
+  await how(mass, "Cơ tay chân ở mức trung bình", (_sheet, all) =>
+    expect(all).toMatch(/\(SMI\) 7,4 kg\/m²/),
+  );
+  await how(mass, "Mỡ trong khoảng khỏe mạnh", (_sheet, all) => {
+    expect(all).toMatch(/Mỡ 9,9%, thấp hơn mức thường gặp \(khoảng 13,5%\)/);
+    expect(all).toMatch(/Mỡ nội tạng mức 1\./);
+  });
 
   // §15.4 balance: arms against legs from an evening scan, left and right, the chest waiting.
   const balance = await section("Cân đối");
   expect(balance.getByText("Có thể tay đang kém chân")).toBeInTheDocument();
-  expect(balance.getByText(/Cơ tay khoảng 100%, chân 111%.*chênh 11,5 điểm/)).toBeInTheDocument();
-  expect(balance.getByText(/buổi tối/)).toBeInTheDocument();
+  await how(balance, "Có thể tay đang kém chân", (_sheet, all) => {
+    expect(all).toMatch(/Cơ tay khoảng 100%, chân 111%.*chênh 11,5 điểm/);
+    expect(all).toMatch(/buổi tối/);
+  });
   expect(balance.getByText("Hai bên trái phải cân đối")).toBeInTheDocument();
   expect(balance.getByText("Có thể ngực đang kém nhất")).toBeInTheDocument();
-  expect(balance.getByText(/cổ chân của bạn từ khoảng 19,4 cm trở lên/)).toBeInTheDocument();
+  await how(balance, "Có thể ngực đang kém nhất", (_sheet, all) =>
+    expect(all).toMatch(/cổ chân của bạn từ khoảng 19,4 cm trở lên/),
+  );
 
   // §15.5 the 28 weeks between scans: possibly a little muscle lost, energy near balance.
   const change = await section("Thay đổi giữa hai lần InBody");
@@ -278,10 +323,10 @@ it("reads the owner's body as §15 says: frame, ceilings, muscle and fat, balanc
   expect(row("Tỉ lệ mỡ")).toBe("Tỉ lệ mỡ+2,7 điểmcó thể");
   expect(row("Cân nặng")).toBe("Cân nặng-0,9 kg");
   expect(change.getByText("Năng lượng tích trữ: khoảng +50 kcal/ngày.")).toBeInTheDocument();
-  expect(change.getByText(/không phải do ăn thiếu/)).toBeInTheDocument();
-  expect(
-    change.getByText(/Mỡ vẫn trong khoảng khỏe mạnh nên phần mỡ tăng không đáng lo/),
-  ).toBeInTheDocument();
+  await how(change, "Có thể đã giảm một ít cơ, chưa chắc", (_sheet, all) => {
+    expect(all).toMatch(/không phải do ăn thiếu/);
+    expect(all).toMatch(/Mỡ vẫn trong khoảng khỏe mạnh nên phần mỡ tăng không đáng lo/);
+  });
 });
 
 it("lists what to measure next in §15.9's order, each a way straight to it", async () => {
@@ -346,7 +391,7 @@ it("says the ceiling may include fat when Forge has no fat data, not that it doe
   const input = { ...INPUT, scans: [], girths: { wrist: tape(15), arm: tape(31) } };
   open("/phan-tich", { analysis: analyzeBody(input), focus: focusView(input) });
   const frame = await section("Khung xương và mức tối đa");
-  expect(frame.getByText("có thể tính cả mỡ · vạch: 90% và 95% mức tối đa")).toBeInTheDocument();
+  expect(frame.getByText("có thể tính cả mỡ")).toBeInTheDocument();
   expect(frame.queryByText(/đang tính cả mỡ/)).toBeNull();
 });
 
@@ -463,7 +508,6 @@ it("keeps titles and drops the owner's numbers under Ẩn số", async () => {
   open();
   const frame = await section("Khung xương và mức tối đa");
   expect(frame.getByText("Khung xương nhỏ")).toBeInTheDocument();
-  expect(frame.getByText("Bắp tay còn nhiều chỗ để lớn")).toBeInTheDocument();
   expect(frame.queryByText(/11,47/)).toBeNull();
   expect(frame.queryByText(/39,3/)).toBeNull();
   // The bar keeps its 90 and 95 marks, loses its fill and its value.
@@ -472,12 +516,26 @@ it("keeps titles and drops the owner's numbers under Ẩn số", async () => {
   expect(arm).toHaveAttribute("aria-valuetext", "Đã ẩn số");
   expect(arm.querySelector("[data-fill]")).toBeNull();
   expect(arm.querySelectorAll("[data-tick]")).toHaveLength(2);
-  // The first sentence of each finding stands alone.
+  // The girth beside a site's name goes too.
+  expect(text(arm.previousElementSibling as HTMLElement)).toBe("Bắp tay · ••• cm•••");
+  // The sentences without a figure stand: the first on the screen, the other in the sheet.
   expect(
-    frame.getByText(
-      "Cổ tay nhỏ so với chiều cao nên khung xương của bạn thuộc loại nhỏ. Khung nhỏ không cản việc tăng cơ: nó chỉ làm mức tối đa của bạn thấp hơn người khung to cùng chiều cao.",
-    ),
+    frame.getByText("Cổ tay nhỏ so với chiều cao nên khung xương của bạn thuộc loại nhỏ."),
   ).toBeInTheDocument();
+  await how(frame, "Khung xương nhỏ", (sheet, all) => {
+    expect(
+      sheet.getByText(
+        "Khung nhỏ không cản việc tăng cơ: nó chỉ làm mức tối đa của bạn thấp hơn người khung to cùng chiều cao.",
+      ),
+    ).toBeInTheDocument();
+    expect(all).not.toMatch(/11,47/);
+  });
+  await how(frame, CEILINGS, (sheet, all) => {
+    expect(
+      sheet.getByRole("heading", { name: "Bắp tay còn nhiều chỗ để lớn" }),
+    ).toBeInTheDocument();
+    expect(all).not.toMatch(/39,3/);
+  });
 
   const mass = await section("Lượng cơ và mỡ");
   expect(mass.getByText("Lượng cơ dưới trung bình")).toBeInTheDocument();
@@ -773,7 +831,9 @@ it("reads a shoulder signal as the delts against the chest, and says nothing wit
   const measured = { ...INPUT, girths: { ...INPUT.girths, shoulder: tape(92) } };
   open("/phan-tich", { analysis: analyzeBody(measured), focus: focusView(measured) });
   expect(await screen.findByText("Vai đang kém hơn ngực")).toBeInTheDocument();
-  expect(screen.getByText(/khoảng 1,12 lần ngực/)).toBeInTheDocument();
+  await how(await section("Cân đối"), "Vai đang kém hơn ngực", (_sheet, all) =>
+    expect(all).toMatch(/khoảng 1,12 lần ngực/),
+  );
   const block = await section("Ưu tiên");
   expect(block.getByText("Forge sắp thêm nhóm ưu tiên")).toBeInTheDocument();
   expect(

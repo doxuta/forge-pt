@@ -133,6 +133,7 @@ Mỗi chỉ số có đúng một màu, giống nhau trên mọi màn, cho glyph
 - Viết tiếng Việt thường ngày, câu ngắn, mỗi câu một ý. Nói việc người dùng làm được. Khi chưa chắc thì nói "nhiều khả năng".
 - Danh sách cấm là `JARGON` trong `packages/engine/src/note.ts`. `copy-words` quét mọi chuỗi có chữ Việt có dấu trong `apps/web/src`, `apps/api/src`, `packages/content/src` và `packages/engine/src`. Các từ bị cấm: xu hướng, hiệu chỉnh, mức duy trì, sàng lọc, dự báo, tham chiếu, thâm hụt, deload, e1RM, RIR, sRPE, ăn chênh, quy ước tự đặt, mức vận động là, Ngưỡng tự đặt.
 - Card Thư viện (`packages/content`) được ghi một lần, trong ngoặc, ngay sau cách nói thường, đúng bốn thuật ngữ gốc `(RIR)`, `(deload)`, `(e1RM)`, `(sRPE)`: "còn dư mấy lần (RIR)", "tuần tập nhẹ (deload)". Từ cấm khác trong ngoặc vẫn trượt test.
+- Một nhận định trên màn hình gồm tiêu đề, độ chắc và đúng một câu (câu đầu, chữ `text-text`), kèm hình nhỏ nếu có (thanh, bảng). Các câu còn lại (con số, cách tính) mở trong sheet qua "Xem cách tính": dùng `Reading` và `ReadingSheet` (`components/Reading.tsx`), sheet in mỗi câu một dòng. Không để đoạn chữ xám 8 đến 13 dòng trên card (2026-11-11).
 - Không dùng câu hỏi trần "Vì sao …?". Link nói rõ nó mở ra gì: "Tìm hiểu thêm về cân nặng trung bình", "Cách Forge chọn buổi tập này".
 - Nút đóng và quay lại không có chữ. Đó là nút kính × và chevron, tên đặt trong `aria-label="Đóng"` hoặc `aria-label="Quay lại"` (`SheetTitle`, `BackLink`).
 - Viết số kiểu Việt: "18,6", "2.580" (`numberVi`).

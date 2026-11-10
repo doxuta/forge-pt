@@ -86,6 +86,15 @@ function show(
 }
 
 const card = async () => within(await screen.findByRole("region", { name: /Đánh giá|Assessment/ }));
+/** A line's whole text, read from the sheet its "Xem cách tính" opens (then closed again). */
+async function full(c: Awaited<ReturnType<typeof card>>, title: string) {
+  fireEvent.click(c.getByRole("button", { name: `Xem cách tính: ${title}` }));
+  const sheet = await screen.findByRole("dialog", { name: title });
+  const text = sheet.textContent ?? "";
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: title })).toBeNull());
+  return text;
+}
 
 it("names the analysis's priorities, in their placement order, and leads to the analysis", async () => {
   const router = show([
@@ -205,9 +214,13 @@ it("shows the owner's change and arm gap as maybes, the sides as even", async ()
   const c = await card();
   expect(c.getByText("Vài chỉ số nên theo dõi thêm.")).toBeInTheDocument();
   expect(c.getByText("Có thể đã giảm một ít cơ, chưa chắc")).toBeInTheDocument();
-  expect(c.getByText(/Hai lần đo khác giờ, nên chưa chắc là thật\./)).toBeInTheDocument();
+  // The card shows each line's first sentence; the doubt and the way on are in its sheet.
+  expect(c.queryByText(/Hai lần đo khác giờ, nên chưa chắc là thật\./)).toBeNull();
+  expect(await full(c, "Có thể đã giảm một ít cơ, chưa chắc")).toMatch(
+    /Hai lần đo khác giờ, nên chưa chắc là thật\./,
+  );
   expect(c.getByText("Có thể tay đang kém chân")).toBeInTheDocument();
-  expect(c.getByText(/xem phần ưu tiên ở Phân tích cơ thể/)).toBeInTheDocument();
+  expect(await full(c, "Có thể tay đang kém chân")).toMatch(/xem phần ưu tiên ở Phân tích cơ thể/);
   expect(c.getByText("Cơ tay chân ở mức trung bình")).toBeInTheDocument();
   expect(c.queryByText(/sát mức thấp/)).toBeNull();
   // §15 item 4: arms 2.95 % apart, legs 1 %: no line.

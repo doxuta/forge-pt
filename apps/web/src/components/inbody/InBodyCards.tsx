@@ -3,7 +3,6 @@ import {
   daysBetween,
   INBODY,
   type InBodyAdvice,
-  type InBodyAdviceLine,
   type InBodyDraft,
   type InBodyScan,
   type InBodySegment,
@@ -12,7 +11,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Actions, ActionsButton, ActionsGroup, ActionsLabel } from "konsta/react";
-import { type ComponentType, useState } from "react";
+import { useState } from "react";
 import { analysisQueryOptions } from "../../data/analysis.ts";
 import { deleteScan, type InBodyPast } from "../../data/inbody.ts";
 import { failureText } from "../../lib/api.ts";
@@ -20,8 +19,9 @@ import { shown, withoutNumbers } from "../../lib/hideNumbers.ts";
 import { inLang, lang, locale, t } from "../../lib/i18n.ts";
 import { formatSigned } from "../../lib/numbers.ts";
 import { dayShort } from "../../lib/today.ts";
-import { CheckIcon, ChevronRightIcon, EyeIcon, TargetIcon } from "../icons.tsx";
+import { ChevronRightIcon } from "../icons.tsx";
 import { dayTicks, LineChart } from "../LineChart.tsx";
+import { Reading, type ReadingDetail, ReadingSheet } from "../Reading.tsx";
 import { Section } from "../ui.tsx";
 
 /** A card of a section, as on Tiến độ: the card colour, 24px corners, 16px padding. */
@@ -145,25 +145,17 @@ export function LatestCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean
   );
 }
 
-/** Shape, not colour, tells the lines apart; the word is for screen readers. */
-export const TONES: Record<
-  InBodyAdviceLine["tone"],
-  { Icon: ComponentType<{ className?: string }>; word: string }
-> = {
-  good: { Icon: CheckIcon, word: "Tốt" },
-  watch: { Icon: EyeIcon, word: "Nên để ý" },
-  act: { Icon: TargetIcon, word: "Nên làm" },
-};
-
 const ACCURACY =
   "InBody đo bằng dòng điện nhẹ qua cơ thể nên có sai số: tỉ lệ mỡ có thể lệch 3–5 điểm và đổi theo lượng nước trong người. Muốn so hai lần đo thì nên đo cùng máy, cùng giờ trong ngày, trước khi ăn và chưa tập.";
 
 /**
- * "Đánh giá": the server's reading of the latest scan, then the priority muscles the analysis
- * applies to the program (addendum §17.3 item 6), with the way to the full analysis.
+ * "Đánh giá": the server's reading of the latest scan, each line as its title and first sentence
+ * (the rest opens from its "Xem cách tính"), then the priority muscles the analysis applies to the
+ * program (addendum §17.3 item 6), with the way to the full analysis.
  */
 export function AdviceCard({ advice, hidden }: { advice: InBodyAdvice; hidden: boolean }) {
   const { data } = useQuery(analysisQueryOptions);
+  const [detail, setDetail] = useState<ReadingDetail | null>(null);
   const say = (vi: string, en: string) => {
     const text = inLang(vi, en);
     return hidden ? withoutNumbers(text) : text;
@@ -181,43 +173,50 @@ export function AdviceCard({ advice, hidden }: { advice: InBodyAdvice; hidden: b
         ? `${muscles.charAt(0).toLocaleUpperCase()}${muscles.slice(1)}`
         : t(data?.focus.mode === "off" ? "đã tắt ưu tiên" : "chưa có nhóm ưu tiên");
   return (
-    <Section id="inbody-advice" title={t("Đánh giá")} footer={t(ACCURACY)}>
-      <div className={CARD}>
-        {headline && <p className="t-head">{headline}</p>}
-        {lines.length > 0 && (
-          <ul className={`space-y-3 ${headline ? "mt-3" : ""}`}>
-            {lines.map((l) => {
-              const { Icon, word } = TONES[l.tone];
-              return (
-                <li key={`${l.title}|${l.body}`} className="flex gap-3">
-                  <Icon className="mt-0.5 size-5 shrink-0 text-text-2" />
-                  <div className="min-w-0">
-                    <span className="sr-only">{`${t(word)}: `}</span>
-                    {l.title && <p className="t-body font-semibold">{l.title}</p>}
-                    {l.body && <p className="t-sub text-text-2">{l.body}</p>}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <div className="mt-4 border-t border-separator pt-3">
-          {focus && (
-            <p className="t-sub">
-              <span className="font-semibold">{t("Tập trung")}</span>
-              {`: ${focus}`}
-            </p>
+    <>
+      <Section id="inbody-advice" title={t("Đánh giá")} footer={t(ACCURACY)}>
+        <div className={CARD}>
+          {headline && <p className="t-title3">{headline}</p>}
+          {lines.length > 0 && (
+            <ul className={`space-y-3 ${headline ? "mt-3" : ""}`}>
+              {lines.map((l) => (
+                <Reading
+                  key={`${l.title}|${l.body}`}
+                  tone={l.tone}
+                  title={l.title}
+                  body={l.body}
+                  onMore={setDetail}
+                />
+              ))}
+            </ul>
           )}
-          <Link
-            to="/phan-tich"
-            className="press-dim flex min-h-11 w-full items-center gap-2 py-2 t-body text-ink"
-          >
-            <span className="min-w-0 flex-1">{t("Xem phân tích đầy đủ")}</span>
-            <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
-          </Link>
+          <div className="mt-4 border-t border-separator pt-3">
+            {focus && (
+              <p className="t-sub">
+                <span className="font-semibold">{t("Tập trung")}</span>
+                {`: ${focus}`}
+              </p>
+            )}
+            {/* A way to another screen: the label colour and a chevron, never the tint. */}
+            <Link
+              to="/phan-tich"
+              className="press-dim -mb-2 flex min-h-11 w-full items-center gap-2 py-2 t-body text-text"
+            >
+              <span className="min-w-0 flex-1">{t("Xem phân tích đầy đủ")}</span>
+              <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
+            </Link>
+          </div>
         </div>
-      </div>
-    </Section>
+      </Section>
+      {/* Outside the card, so no card ever traps the sheet under a later one. */}
+      {detail && (
+        <ReadingSheet
+          label={detail.title || t("Cách tính")}
+          details={[detail]}
+          onClose={() => setDetail(null)}
+        />
+      )}
+    </>
   );
 }
 

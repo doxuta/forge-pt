@@ -2,6 +2,7 @@ import type { InBodyAdvice, InBodyDraft, InBodyExtract, InBodyScan } from "@forg
 import { onlineManager } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { sentences } from "../src/components/Reading.tsx";
 import type { InBodyView } from "../src/data/inbody.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
@@ -550,10 +551,25 @@ it("shows the latest scan, the reading with its training focus, and each part", 
 
   const advice = screen.getByRole("region", { name: "Đánh giá" });
   expect(within(advice).getByText(ADVICE.headlineVi)).toBeInTheDocument();
+  // Each line is short on the screen: its title and first sentence. The sentences after it open in
+  // a sheet from "Xem cách tính"; a line of one sentence has nothing to open.
   for (const line of ADVICE.lines) {
     expect(within(advice).getByText(line.titleVi)).toBeInTheDocument();
-    expect(within(advice).getByText(line.bodyVi)).toBeInTheDocument();
+    const [lead = "", ...rest] = sentences(line.bodyVi);
+    expect(within(advice).getByText(lead)).toBeInTheDocument();
+    const how = within(advice).queryByRole("button", { name: `Xem cách tính: ${line.titleVi}` });
+    if (rest.length === 0) {
+      expect(how).toBeNull();
+      continue;
+    }
+    for (const more of rest) expect(within(advice).queryByText(more)).toBeNull();
+    fireEvent.click(how as HTMLElement);
+    const sheet = await screen.findByRole("dialog", { name: line.titleVi });
+    for (const each of [lead, ...rest]) expect(within(sheet).getByText(each)).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: line.titleVi })).toBeNull());
   }
+  expect(ADVICE.lines.some((l) => sentences(l.bodyVi).length > 1)).toBe(true);
   // The focus line is the analysis's priorities (inbody-advice.test.tsx), never the scan's list.
   expect(within(advice).queryByText(/vai giữa/)).toBeNull();
   expect(within(advice).getByRole("link", { name: "Xem phân tích đầy đủ" })).toBeInTheDocument();

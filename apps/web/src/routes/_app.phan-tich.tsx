@@ -25,7 +25,7 @@ import {
   QuestionIcon,
   XIcon,
 } from "../components/icons.tsx";
-import { TONES } from "../components/inbody/InBodyCards.tsx";
+import { HowButton, Reading, type ReadingDetail, ReadingSheet } from "../components/Reading.tsx";
 import { SleepSheet } from "../components/SleepSheet.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { ActionRow, GlassButton, LinkRow, MoreRow, Panel, Section } from "../components/ui.tsx";
@@ -96,6 +96,10 @@ function AnalysisPage() {
 function Analysis({ view, hidden }: { view: BodyAnalysisView; hidden: boolean }) {
   const { analysis: a } = view;
   const [why, setWhy] = useState<Reason[] | null>(null);
+  // The full text behind a short reading ("Xem cách tính"): one sheet for the whole screen, outside
+  // every card.
+  const [detail, setDetail] = useState<{ label: string; details: ReadingDetail[] } | null>(null);
+  const more = (d: ReadingDetail) => setDetail({ label: d.title, details: [d] });
   const of = (...areas: FindingArea[]) => a.findings.filter((f) => areas.includes(f.area));
   const potentialSites = new Set(a.potential.map((p) => `potential.${p.site}`));
   const frame = of("frame");
@@ -119,18 +123,19 @@ function Analysis({ view, hidden }: { view: BodyAnalysisView; hidden: boolean })
         <Section id="phan-tich-khung" title={t("Khung xương và mức tối đa")}>
           <div className={CARD}>
             <div className="space-y-4">
-              <Findings findings={frame} hidden={hidden} />
-              {a.potential.map((p) => (
-                <Ceiling
-                  key={p.site}
-                  p={p}
-                  finding={ceiling.find((f) => f.id === `potential.${p.site}`)}
-                  hidden={hidden}
-                />
-              ))}
+              <Findings findings={frame} hidden={hidden} onMore={more} />
+              <Ceilings
+                potential={a.potential}
+                findings={ceiling.filter((f) => potentialSites.has(f.id))}
+                hidden={hidden}
+                onMore={(details) =>
+                  setDetail({ label: t("Mức tối đa theo khung xương"), details })
+                }
+              />
               <Findings
                 findings={ceiling.filter((f) => !potentialSites.has(f.id))}
                 hidden={hidden}
+                onMore={more}
               />
             </div>
             {learn([...frame, ...ceiling], "Tìm hiểu thêm về khung xương và mức tối đa")}
@@ -142,7 +147,7 @@ function Analysis({ view, hidden }: { view: BodyAnalysisView; hidden: boolean })
           <div className={CARD}>
             <div className="space-y-4">
               <FfmiBand pctile={a.mass.ffmiPctile} hidden={hidden} />
-              <Findings findings={mass} hidden={hidden} />
+              <Findings findings={mass} hidden={hidden} onMore={more} />
             </div>
             {learn(mass, "Tìm hiểu thêm về lượng cơ")}
           </div>
@@ -151,7 +156,7 @@ function Analysis({ view, hidden }: { view: BodyAnalysisView; hidden: boolean })
       {balance.length > 0 && (
         <Section id="phan-tich-can-doi" title={t("Cân đối")}>
           <div className={CARD}>
-            <Findings findings={balance} hidden={hidden} />
+            <Findings findings={balance} hidden={hidden} onMore={more} />
             {learn(balance, "Cách Forge tìm nhóm cơ đang kém")}
           </div>
         </Section>
@@ -160,17 +165,24 @@ function Analysis({ view, hidden }: { view: BodyAnalysisView; hidden: boolean })
         <Section id="phan-tich-thay-doi" title={t("Thay đổi giữa hai lần InBody")}>
           <div className={CARD}>
             <div className="space-y-4">
-              <Findings findings={change} hidden={hidden} />
+              <Findings findings={change} hidden={hidden} onMore={more} />
               <ChangeTable change={a.change} hidden={hidden} />
             </div>
             {learn(change, "Cách Forge so hai lần đo InBody")}
           </div>
         </Section>
       )}
-      <Gain a={a} findings={gain} hidden={hidden} onWhy={setWhy} />
+      <Gain a={a} findings={gain} hidden={hidden} onWhy={setWhy} onMore={more} />
       <Missing items={a.missing} />
       {why && (
         <WhySheet reasons={whyReasons(why, hidden)} topics={[]} onClose={() => setWhy(null)} />
+      )}
+      {detail && (
+        <ReadingSheet
+          label={detail.label}
+          details={detail.details}
+          onClose={() => setDetail(null)}
+        />
       )}
     </>
   );
@@ -438,13 +450,24 @@ function PriorityRow({
   );
 }
 
-/** Findings as Hồ sơ InBody's reading lists them: a glyph per tone, the title, then the sentences. */
-function Findings({ findings, hidden }: { findings: BodyFinding[]; hidden: boolean }) {
+/**
+ * Findings, short: a glyph per tone, the title, how sure, and the first sentence; the rest of each
+ * (its figures, how they were worked out) opens from its "Xem cách tính".
+ */
+function Findings({
+  findings,
+  hidden,
+  onMore,
+}: {
+  findings: BodyFinding[];
+  hidden: boolean;
+  onMore: (d: ReadingDetail) => void;
+}) {
   if (findings.length === 0) return null;
   return (
     <ul className="space-y-3">
       {findings.map((f) => (
-        <FindingRow key={f.id} f={f} hidden={hidden} />
+        <FindingRow key={f.id} f={f} hidden={hidden} onMore={onMore} />
       ))}
     </ul>
   );
@@ -453,25 +476,24 @@ function Findings({ findings, hidden }: { findings: BodyFinding[]; hidden: boole
 function FindingRow({
   f,
   hidden,
+  onMore,
   children,
 }: {
   f: BodyFinding;
   hidden: boolean;
+  onMore: (d: ReadingDetail) => void;
   children?: ReactNode;
 }) {
-  const { Icon, word } = TONES[f.tone];
-  const body = say(f.body, hidden);
   return (
-    <li className="flex gap-3">
-      <Icon className="mt-0.5 size-5 shrink-0 text-text-2" />
-      <div className="min-w-0">
-        <span className="sr-only">{`${t(word)}: `}</span>
-        <p className="t-body font-semibold">{inLang(f.title.vi, f.title.en)}</p>
-        <p className="t-foot text-text-2">{t(CONFIDENCE[f.confidence])}</p>
-        {body && <p className="mt-1 t-sub text-text-2">{body}</p>}
-        {children}
-      </div>
-    </li>
+    <Reading
+      tone={f.tone}
+      title={inLang(f.title.vi, f.title.en)}
+      note={t(CONFIDENCE[f.confidence])}
+      body={say(f.body, hidden)}
+      onMore={onMore}
+    >
+      {children}
+    </Reading>
   );
 }
 
@@ -480,34 +502,73 @@ const pctText = (pct: number | [number, number]) =>
   typeof pct === "number" ? `${numberVi(pct)}%` : `${numberVi(pct[0])}–${numberVi(pct[1])}%`;
 
 /**
+ * Every site against its ceiling as one table: the site and its girth, the share reached, and a
+ * bar with the 90 and 95 % marks, said once under the rows. The sentences behind each row (five
+ * times the same template for a full set of girths) open together from "Xem cách tính".
+ */
+function Ceilings({
+  potential,
+  findings,
+  hidden,
+  onMore,
+}: {
+  potential: Potential[];
+  findings: BodyFinding[];
+  hidden: boolean;
+  onMore: (details: ReadingDetail[]) => void;
+}) {
+  if (potential.length === 0) return null;
+  const details = findings.map((f) => ({
+    title: inLang(f.title.vi, f.title.en),
+    note: t(CONFIDENCE[f.confidence]),
+    body: say(f.body, hidden),
+  }));
+  return (
+    <div>
+      <ul className="space-y-3">
+        {potential.map((p) => (
+          <Ceiling key={p.site} p={p} hidden={hidden} />
+        ))}
+      </ul>
+      {potential.some((p) => p.pct !== null) && (
+        <p className="mt-2 t-foot text-text-2">{t("Vạch: 90% và 95% mức tối đa.")}</p>
+      )}
+      {details.length > 0 && (
+        <HowButton name={t("Mức tối đa theo khung xương")} onClick={() => onMore(details)} />
+      )}
+    </div>
+  );
+}
+
+/**
  * One site against its ceiling: a bar from 0 to 100 % with ticks at 90 and 95 % (the model and
  * lifetime marks), the range faded when the ankle is estimated. Ẩn số keeps the ticks only.
  */
-function Ceiling({
-  p,
-  finding,
-  hidden,
-}: {
-  p: Potential;
-  finding: BodyFinding | undefined;
-  hidden: boolean;
-}) {
+function Ceiling({ p, hidden }: { p: Potential; hidden: boolean }) {
   const name = t(SITE_SHORT_VI[p.site]);
   if (p.pct === null)
     return (
-      <p className="t-sub text-text-2">
+      <li className="t-sub text-text-2">
         {t("{site}: chưa đo", { site: name })}
         {p.estimated && ` · ${t("cần cổ chân để tính mức tối đa")}`}
-      </p>
+      </li>
     );
   const [low, high] = typeof p.pct === "number" ? [p.pct, p.pct] : p.pct;
   const clamp = (x: number) => Math.min(Math.max(x, 0), 100);
   const text = pctText(p.pct);
+  const flags = [
+    p.estimated && t("ước tính: chưa đo cổ chân"),
+    p.fatInflated === "high" && t("đang tính cả mỡ"),
+    p.fatInflated === "unknown" && t("có thể tính cả mỡ"),
+  ].filter(Boolean);
   return (
-    <div>
+    <li>
       <p className="flex items-baseline justify-between gap-3 t-sub">
-        <span className="font-semibold">
-          {finding ? inLang(finding.title.vi, finding.title.en) : name}
+        <span>
+          <span className="font-semibold">{name}</span>
+          {p.nowCm !== null && (
+            <span className="num text-text-2">{` · ${shown(numberVi(p.nowCm), hidden)} cm`}</span>
+          )}
         </span>
         <span className="num shrink-0 font-semibold text-body-text">{shown(text, hidden)}</span>
       </p>
@@ -546,18 +607,8 @@ function Ceiling({
           />
         ))}
       </div>
-      <p className="mt-1 t-foot text-text-2">
-        {[
-          p.estimated && t("ước tính: chưa đo cổ chân"),
-          p.fatInflated === "high" && t("đang tính cả mỡ"),
-          p.fatInflated === "unknown" && t("có thể tính cả mỡ"),
-          t("vạch: 90% và 95% mức tối đa"),
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-      {finding && <p className="mt-1 t-sub text-text-2">{say(finding.body, hidden)}</p>}
-    </div>
+      {flags.length > 0 && <p className="mt-1 t-foot text-text-2">{flags.join(" · ")}</p>}
+    </li>
   );
 }
 
@@ -721,11 +772,13 @@ function Gain({
   findings,
   hidden,
   onWhy,
+  onMore,
 }: {
   a: BodyAnalysis;
   findings: BodyFinding[];
   hidden: boolean;
   onWhy: (r: Reason[]) => void;
+  onMore: (d: ReadingDetail) => void;
 }) {
   const navigate = useNavigate();
   const goal = useQuery(profileQueryOptions).data?.profile?.goal;
@@ -748,23 +801,20 @@ function Gain({
                   ...new Map(f.evidence.map((e) => [SOURCE[e.kind].label, e])).entries(),
                 ];
                 return (
-                  <FindingRow key={f.id} f={f} hidden={hidden}>
-                    {ways.length > 0 && (
-                      <div className="flex flex-wrap gap-x-4">
-                        {ways.map(([label, e]) => (
-                          // A way to another screen, not an action: the label colour and a chevron.
-                          <button
-                            key={label}
-                            type="button"
-                            className="press-dim flex min-h-11 items-center gap-0.5 t-sub font-semibold text-text"
-                            onClick={() => go(e)}
-                          >
-                            {t(label)}
-                            <ChevronRightIcon className="size-3.5 shrink-0 text-text-3" />
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                  <FindingRow key={f.id} f={f} hidden={hidden} onMore={onMore}>
+                    {ways.length > 0 &&
+                      ways.map(([label, e]) => (
+                        // A way to another screen, not an action: the label colour and a chevron.
+                        <button
+                          key={label}
+                          type="button"
+                          className="press-dim flex min-h-11 items-center gap-0.5 t-sub font-semibold text-text"
+                          onClick={() => go(e)}
+                        >
+                          {t(label)}
+                          <ChevronRightIcon className="size-3.5 shrink-0 text-text-3" />
+                        </button>
+                      ))}
                   </FindingRow>
                 );
               })}

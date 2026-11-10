@@ -9,6 +9,7 @@ import healthRecheck from "./health-recheck.ts";
 import inbody from "./inbody.ts";
 import library from "./library.ts";
 import onboarding from "./onboarding.ts";
+import polish from "./polish.ts";
 import progress from "./progress.ts";
 import progressChecks from "./progress-checks.ts";
 import session from "./session.ts";
@@ -46,4 +47,5 @@ export const EN: Readonly<Record<string, string>> = {
   ...checkin,
   ...todayOffline,
   ...healthRecheck,
+  ...polish,
 };
