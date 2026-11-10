@@ -917,7 +917,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Nghỉ từ 14 ngày: giảm tạ 10% và dừng mỗi hiệp sớm hơn 1 lần trong 1 tuần. " +
       "Nghỉ từ 28 ngày: giảm tạ 20%, bớt 30% số hiệp, dừng sớm hơn 1 lần và chỉ bật nhảy các bài dễ nhất trong 2 tuần. " +
       "Nghỉ từ 90 ngày: bắt đầu lại như người mới, với hiệp thử tạ, và các bài bật nhảy khó nhất chỉ mở lại sau 12 buổi có bật nhảy kể từ khi quay lại. " +
-      "Bài chỉ vắng khỏi giáo án trong lúc bạn vẫn tập đều thì chỉ giảm tạ và dừng sớm hơn, không bớt hiệp và không thử tạ lại. " +
+      "Bài chỉ vắng khỏi giáo án trong lúc bạn vẫn tập đều thì dưới 28 ngày vẫn tập như thường; từ 28 ngày chỉ giảm tạ và dừng sớm hơn, không bớt hiệp và không thử tạ lại. " +
       "Mức tạ tính từ mức bạn đã tập lần gần nhất, ở khoảng {loadFactor} mức đó. " +
       "Hết thời gian này, Forge quay lại mức tạ cũ bạn đã tập trước kỳ nghỉ nếu bạn tập đủ số lần.",
     titleEn: "Coming back after a break",
@@ -931,7 +931,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Off 14 days or more: weight down 10%, and stop each set 1 rep earlier for 1 week. " +
       "Off 28 days or more: weight down 20%, 30% fewer sets, stop 1 rep earlier, and only the easiest jumps for 2 weeks. " +
       "Off 90 days or more: start over like a beginner, with test sets, and the hardest jumps open again only after 12 jump workouts since you came back. " +
-      "A lift that was only out of your plan while you kept training just gets the lighter weight and the earlier stop, with no sets cut and no new test set. " +
+      "A lift that was only out of your plan while you kept training is planned as usual under 28 days; from 28 days it just gets the lighter weight and the earlier stop, with no sets cut and no new test set. " +
       "The weight is counted from the one you last lifted, at about {loadFactor} of it. " +
       "After that, Forge goes back to the weight you lifted before the break if you hit your reps.",
     sources: [

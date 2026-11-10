@@ -201,6 +201,15 @@ export function breakAdjustment(daysSinceLast: number): {
   return { loadFactor: 1, volumeFactor: 1, rirDelta: 0, weeks: 0, restartNovice };
 }
 
+/**
+ * A lift that was only out of the plan while training went on (its slot came up late, a rotation,
+ * a swap) is eased from this many days away: under it the lift is planned as ever, steps included.
+ * A Forge choice: the same muscles were trained meanwhile, and strength holds through 3 to 4 weeks
+ * even with no training at all (Bosquet 2013), so someone who trains twice a week on a five-day
+ * programme, each lift coming up every 15 to 20 days, must still progress.
+ */
+export const LIFT_AWAY_DAYS = 28;
+
 /** Unanswered pain flags the muscles from this level up: the red light (above 5). */
 const PAIN_FLAG_MIN = 6;
 

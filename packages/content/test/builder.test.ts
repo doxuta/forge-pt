@@ -778,15 +778,30 @@ it("off again before the ramp ended: cut from the load before the first break, n
     ruleId: "break.return",
     params: { days: 14, loadFactor: 0.9, from: 52.5 },
   });
-  // A lift that comes up every 17 days is eased from the same load each time, never lower and lower.
+  // A lift that comes up every 30 days while training goes on is eased from the same load each
+  // time, never lower and lower.
   const rhythm = buildSession(
-    base({ lastPerformance: new Map([[id, eased(45, 50)]]), liftBreaks: away(id, 17, false) }),
+    base({ lastPerformance: new Map([[id, eased(40, 50)]]), liftBreaks: away(id, 30, false) }),
   );
-  expect(firstLift(rhythm).sets[0].loadKg).toBe(45);
+  expect(firstLift(rhythm).sets[0].loadKg).toBe(40);
   expect(firstLift(rhythm).reasons).toContainEqual({
     ruleId: "break.return",
-    params: { days: 17, loadFactor: 0.9, from: 50 },
+    params: { days: 30, loadFactor: 0.8, from: 50 },
   });
+});
+
+it("does not ease a lift away under 28 days while training went on: held once, never cut", () => {
+  // Two sessions a week on a five-day programme: every lift comes up each 15 to 20 days.
+  const id = "barbell-bench-press";
+  const lastPerformance = new Map([[id, holdBench(52.5)]]);
+  const usual = firstLift(buildSession(base({ lastPerformance })));
+  const s = buildSession(base({ lastPerformance, liftBreaks: away(id, 17, false) }));
+  expect(firstLift(s).sets).toEqual(usual.sets);
+  expect(firstLift(s).reasons.map((r) => r.ruleId)).not.toContain("break.return");
+  expect(s.reasons.map((r) => r.ruleId)).not.toContain("break.return");
+  // With a real break inside those 17 days it is its own ramp.
+  const off = firstLift(buildSession(base({ lastPerformance, liftBreaks: away(id, 17) })));
+  expect(off.sets[0]).toMatchObject({ loadKg: 45, targetRir: 3 }); // 52.5 × 0.9 = 47.25, down a step
 });
 
 it("keeps RIR at 3 or more for a moderate-only lifter", () => {

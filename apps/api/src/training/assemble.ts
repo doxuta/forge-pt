@@ -33,6 +33,7 @@ import {
   isRealJump,
   type LastPerformance,
   type Level,
+  LIFT_AWAY_DAYS,
   LIGHT_CORE,
   localDate,
   localMidnight,
@@ -583,15 +584,18 @@ export async function loadEngineInputs(
       missStreak++;
     }
     // The lift's own break (audit 2026-11-11, finding 1): counted from the sessions that trained
-    // it, so a lift whose slot comes up late is still eased, and one session of other lifts resets
-    // nothing. `own` is its latest gap of 14+ days while that gap's ramp runs (from the lift's
+    // it, so one session of other lifts resets nothing. `own` is its latest gap of 14+ days while that gap's ramp runs (from the lift's
     // first session back); `srcRamp` is the ramp the last performance was done in.
     const trained = list.filter((s) => plannedFor(s, ex).working.length > 0).reverse();
     const rampOf = (g: ReturnType<typeof lastBreak>, at: Date) =>
       g !== null && at.getTime() < g.returnAt.getTime() + breakAdjustment(g.days).weeks * WEEK_MS
         ? g
         : null;
-    const own = rampOf(lastBreak(trained, now), now);
+    // A gap with training going on through it (the slot came up late) counts from LIFT_AWAY_DAYS
+    // only: under that the lift is planned as ever, so a lifter on two sessions a week progresses.
+    const ownGap = lastBreak(trained, now);
+    const ownOff = ownGap !== null && offBetween(ownGap.since, ownGap.returnAt);
+    const own = ownGap !== null && (ownOff || ownGap.days >= LIFT_AWAY_DAYS) ? rampOf(ownGap, now) : null;
     const back = own ?? activeBreak;
     const afterBreak = back !== null && src.startedAt >= back.returnAt;
     const srcRamp = rampOf(
@@ -602,7 +606,7 @@ export async function loadEngineInputs(
       src.startedAt,
     );
     const lastTrained = trained.at(-1)?.startedAt ?? src.startedAt;
-    if (own) liftBreaks.set(id, { days: own.days, off: offBetween(own.since, own.returnAt) });
+    if (own) liftBreaks.set(id, { days: own.days, off: ownOff });
     // Under 14 days: held once, by the lift's first session after a week with no training.
     else if (weekOff && lastTrained < weekOff.returnAt)
       liftBreaks.set(id, {

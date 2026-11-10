@@ -421,14 +421,14 @@ describe("eight weeks with priority muscles", () => {
       ["chest", 4, 14, 14, 0],
       ["triceps", 4, 15, 16, 0],
     ]);
-    // The priority exercises' loads only go up, but for the lifts the two thin weeks kept away for
-    // 14+ days: one comes back a step lighter for a week, then on the load from before; the other's
-    // step is too coarse for the cut, so it holds its load (and its earned step waits).
+    // The priority exercises' loads only go up. The two lifts the thin weeks kept away for 14+
+    // days hold their load once on the way back (a week with no session lay in between) and are
+    // not cut: training went on, and under LIFT_AWAY_DAYS that eases nothing.
     for (const [id, loads] of focusLoads) {
       expect(loads, id).toEqual([...loads].sort((a, b) => a - b));
     }
     expect(ramps).toEqual([
-      "2026-12-22 overhead-cable-triceps-extension 15 15→12.5",
+      "2026-12-22 overhead-cable-triceps-extension 15 15→15",
       "2026-12-25 cable-fly 18 12.5→12.5",
     ]);
     expect([...focusLoads.values()].some((l) => (l.at(-1) ?? 0) > (l[0] ?? 0))).toBe(true);

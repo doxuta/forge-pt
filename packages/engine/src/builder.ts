@@ -29,6 +29,7 @@ import {
 import {
   applyDeload,
   breakAdjustment,
+  LIFT_AWAY_DAYS,
   ILLNESS_RETURN,
   READINESS_EASY,
   type StallAction,
@@ -71,11 +72,12 @@ export interface BuildSessionInput {
   breakDays: number | null;
   /**
    * Per exercise id, the break that lift itself is back from. `days`: since it was last trained.
-   * From 14 days its own ramp (breakAdjustment), which runs from its first session back whatever
-   * the other lifts did meanwhile; 7 to 13 days after a week with no training hold it (no step).
-   * `off`: no session at all was done for 14+ days inside it, a real break, so the sets are cut
-   * too and 90+ days calibrate again. Without it the lift was only out of the plan while training
-   * went on (a rotation, a swap, a slot that came up late): just its load and RIR are eased.
+   * `off`: no session at all was done for 14+ days inside it, a real break: from 14 days its own
+   * ramp (breakAdjustment), which runs from its first session back whatever the other lifts did
+   * meanwhile, the sets cut too, and 90+ days calibrate again. Without it the lift was only out of
+   * the plan while training went on (a rotation, a swap, a slot that came up late): eased from
+   * LIFT_AWAY_DAYS, and then just its load and RIR. Any entry short of its ramp holds the lift
+   * (no step): its first session after a week with no training.
    * A lift absent here follows `breakDays`.
    */
   liftBreaks?: ReadonlyMap<string, { days: number; off: boolean }>;
@@ -357,7 +359,7 @@ function build(input: BuildSessionInput, others: OtherSessions): PlannedSession 
   const easeOf = (id: string) => {
     const own = input.liftBreaks?.get(id);
     const adj = own && breakAdjustment(own.days);
-    if (own && adj && adj.weeks > 0) {
+    if (own && adj && adj.weeks > 0 && (own.off || own.days >= LIFT_AWAY_DAYS)) {
       const reason: Reason = {
         ruleId: "break.return",
         params: { days: own.days, loadFactor: adj.loadFactor },

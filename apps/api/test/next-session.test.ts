@@ -725,6 +725,23 @@ describe("next session", () => {
       expect(main?.reasons.map((x) => x.ruleId)).not.toContain("break.return");
     });
 
+    it("keeps stepping a lift that comes up every 17 days on two sessions a week", async () => {
+      const r = await ready();
+      await at(
+        r,
+        17.1,
+        "upper_a",
+        [ex("upper_a:0", bench, 80, [6, 10], 2, "main")],
+        sets(bench, 80, 10, 2),
+      );
+      await at(r, 13, "lower_a");
+      await at(r, 9, "upper_b");
+      await at(r, 4, "lower_b");
+      const main = benchOf((await r.next()).plan);
+      expect(main?.sets[0].loadKg).toBe(82.5);
+      expect(main?.reasons.map((x) => x.ruleId)).not.toContain("break.return");
+    });
+
     it("holds each lift the first time it comes up after a week off, not just the first session", async () => {
       const r = await ready();
       await at(r, 10.3, "upper_a");
