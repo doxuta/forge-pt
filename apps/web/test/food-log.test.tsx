@@ -875,7 +875,11 @@ it("counts dishes still waiting to be sent, but none the server refused", async 
   });
   const meals = await mealsCard();
   expect(await within(meals).findByText("Phở bò")).toBeInTheDocument();
-  expect(within(meals).queryByText("Bánh mì thịt")).toBeNull();
+  // The refused dish is no meal of the day: it is listed apart, as not saved.
+  const breakfast = within(meals).getByRole("region", { name: "Bữa sáng" });
+  expect(within(breakfast).queryByText("Bánh mì thịt")).toBeNull();
+  const unsaved = await within(meals).findByRole("region", { name: "Chưa lưu được" });
+  expect(within(unsaved).getByText("Bánh mì thịt")).toBeInTheDocument();
   expect(within(meals).queryByText("Xôi gà")).toBeNull();
   // A store dish waiting on this device is an estimate like any other.
   expect(within(await ringsCard()).getByText("485")).toBeInTheDocument();

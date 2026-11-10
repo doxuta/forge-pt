@@ -3,6 +3,8 @@ import {
   CUSTOM_MAX,
   FOOD_DAYS_BACK,
   FOOD_QTY,
+  FOOD_SIZES,
+  type FoodSize,
   localDate,
   nutrientsFor,
   type RecentFood,
@@ -248,25 +250,35 @@ export function DayChoice({
 const PICKER =
   "min-h-11 rounded-xl bg-fill-3 px-3 t-body text-text outline-none focus-visible:ring-2 focus-visible:ring-ink";
 
+/** "hôm qua", "hôm nay" or "T2 9/11": a day inside a sentence ("Đã thêm Phở bò cho hôm qua."). */
+export const dayInSentence = (day: string, today: string): string =>
+  day === today ? t("hôm nay") : day === addDays(today, -1) ? t("hôm qua") : dayWord(day, today);
+
 /**
- * "Giờ ăn": a native time picker, never later than now on today. `onDay` puts the day choice in
- * front of it (the meal sheet); a logged dish keeps its day.
+ * "Giờ ăn": the day (a native picker of the days a meal can be logged on) and a native time
+ * picker, never later than now on today. Under them, on today or yesterday, one tap switches to
+ * the other: the night owl's dinner logged after midnight, or a dish filed on the wrong side of
+ * it. `note` says why the day shown is not today.
  */
 export function EatenAt({
   value,
   day,
   future,
+  note,
   onChange,
   onDay,
 }: {
   value: string;
   day: string;
   future: boolean;
+  note?: string | null;
   onChange: (value: string) => void;
-  onDay?: (day: string) => void;
+  onDay: (day: string) => void;
 }) {
   const id = useId();
   const errorId = useId();
+  const today = localDate(new Date());
+  const yesterday = addDays(today, -1);
   return (
     <div className="px-4">
       <div className="flex min-h-11 items-center justify-between gap-3">
@@ -274,13 +286,13 @@ export function EatenAt({
           {t("Giờ ăn")}
         </label>
         <div className="flex gap-2">
-          {onDay && <DayChoice value={day} className={PICKER} onChange={onDay} />}
+          <DayChoice value={day} className={PICKER} onChange={onDay} />
           <input
             id={id}
             type="time"
             value={value}
             // Any time of a past day has come.
-            max={day === localDate(new Date()) ? timeOf(new Date()) : undefined}
+            max={day === today ? timeOf(new Date()) : undefined}
             onChange={(e) => onChange(e.target.value)}
             className={`${PICKER} tabular-nums`}
             {...(future ? { "aria-invalid": true, "aria-describedby": errorId } : {})}
@@ -292,6 +304,56 @@ export function EatenAt({
           {t(FUTURE_TIME)}
         </p>
       )}
+      {(day === today || day === yesterday) && (
+        <div className="flex items-center justify-end gap-3">
+          {note && <p className="min-w-0 flex-1 t-foot text-text-2">{note}</p>}
+          <button
+            type="button"
+            className="press-dim min-h-11 shrink-0 t-sub font-semibold text-ink"
+            onClick={() => onDay(day === today ? yesterday : today)}
+          >
+            {day === today ? t("Chuyển sang hôm qua") : t("Chuyển sang hôm nay")}
+          </button>
+        </div>
+      )}
     </div>
+  );
+}
+
+const SEGMENT =
+  "rounded-lg px-3 py-1.5 t-sub font-semibold peer-checked:bg-card peer-checked:shadow-sm dark:peer-checked:bg-fill peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-disabled:opacity-40";
+
+/** S, M, L as a segmented control; `off` holds back a size the line could not take. */
+export function SizeChoice({
+  size,
+  off,
+  onChange,
+}: {
+  size: FoodSize;
+  off?: (size: FoodSize) => boolean;
+  onChange: (size: FoodSize) => void;
+}) {
+  const name = useId();
+  return (
+    // Flex on an inner div: older Safari will not lay a fieldset out as flex.
+    <fieldset>
+      <legend className="sr-only">{t("Cỡ phần")}</legend>
+      <div className="flex rounded-xl bg-fill-3 p-0.5">
+        {FOOD_SIZES.map((s) => (
+          <label key={s} className="relative flex min-h-11 min-w-11 items-center justify-center">
+            <input
+              type="radio"
+              name={name}
+              value={s}
+              checked={size === s}
+              disabled={off?.(s)}
+              onChange={() => onChange(s)}
+              className="peer absolute inset-0 cursor-pointer opacity-0"
+            />
+            <span className={SEGMENT}>{s}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

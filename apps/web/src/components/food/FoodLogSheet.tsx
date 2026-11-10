@@ -1,14 +1,17 @@
 import type { Food, FoodCategory } from "@forge/content/foods";
 import {
+  addDays,
   CUSTOM_MAX,
   FOOD_QTY,
-  FOOD_SIZES,
   type FoodEstimate,
   type FoodLogItem,
   type FoodParse,
   type FoodPick,
   type FoodSize,
+  foodDayAt,
   foodDayOk,
+  foodLate,
+  foodTimeOn,
   localDate,
   normalizeVi,
   nutrientsFor,
@@ -19,10 +22,11 @@ import { useRouteContext } from "@tanstack/react-router";
 import { Block, Button, List, ListButton, ListInput } from "konsta/react";
 import { type FormEvent, useEffect, useId, useReducer, useRef, useState } from "react";
 import {
+  anyRefused,
   atTime,
   foodMineQueryOptions,
   foodRecentQueryOptions,
-  timeOf,
+  foodShownDay,
   useFoodLog,
 } from "../../data/food.ts";
 import { api } from "../../lib/api.ts";
@@ -37,6 +41,7 @@ import { LinkRow } from "../ui.tsx";
 import { WhySheet } from "../WhySheet.tsx";
 import {
   capitalized,
+  dayInSentence,
   EatenAt,
   perServing,
   proteinAsk,
@@ -46,6 +51,7 @@ import {
   type Serving,
   ServingFields,
   Servings,
+  SizeChoice,
   servingsTotal,
 } from "./fields.tsx";
 import { addedText, type UndoNote } from "./UndoToast.tsx";
@@ -114,9 +120,11 @@ function loadStore(): Promise<Store> {
   return storeLoad;
 }
 
-function useStore(): Store | "failed" | null {
+/** The dish list once loaded; `wanted` false never asks for it (a logged dish that is not from it). */
+export function useStore(wanted = true): Store | "failed" | null {
   const [store, setStore] = useState<Store | "failed" | null>(null);
   useEffect(() => {
+    if (!wanted) return;
     let live = true;
     loadStore().then(
       (s) => live && setStore(s),
@@ -125,7 +133,7 @@ function useStore(): Store | "failed" | null {
     return () => {
       live = false;
     };
-  }, []);
+  }, [wanted]);
   return store;
 }
 
@@ -333,44 +341,6 @@ function chipDetail(chip: RecentFood, hidden: boolean): string {
     ? `${chip.size}${chip.quantity === 1 ? "" : ` × ${numberVi(chip.quantity)}`} · `
     : "";
   return `${size}${shown(numberVi(chip.kcal), hidden)} kcal`;
-}
-
-const SEGMENT =
-  "rounded-lg px-3 py-1.5 t-sub font-semibold peer-checked:bg-card peer-checked:shadow-sm dark:peer-checked:bg-fill peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-disabled:opacity-40";
-
-/** S, M, L as a segmented control; `off` holds back a size the line could not take. */
-function SizeChoice({
-  size,
-  off,
-  onChange,
-}: {
-  size: FoodSize;
-  off?: (size: FoodSize) => boolean;
-  onChange: (size: FoodSize) => void;
-}) {
-  const name = useId();
-  return (
-    // Flex on an inner div: older Safari will not lay a fieldset out as flex.
-    <fieldset>
-      <legend className="sr-only">{t("Cỡ phần")}</legend>
-      <div className="flex rounded-xl bg-fill-3 p-0.5">
-        {FOOD_SIZES.map((s) => (
-          <label key={s} className="relative flex min-h-11 min-w-11 items-center justify-center">
-            <input
-              type="radio"
-              name={name}
-              value={s}
-              checked={size === s}
-              disabled={off?.(s)}
-              onChange={() => onChange(s)}
-              className="peer absolute inset-0 cursor-pointer opacity-0"
-            />
-            <span className={SEGMENT}>{s}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
 }
 
 /**
@@ -682,15 +652,23 @@ export function FoodLogSheet({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [why, setWhy] = useState(false);
-  // The day and "Giờ ăn": null until the user picks one, which means today and now (at the moment
-  // of adding). A past day without a time takes the time shown; one that midnight has pushed off
-  // the day choice's week is today again, which is what the choice then shows.
-  const [picked, setDay] = useState<string | null>(null);
+  // The day and "Giờ ăn": null until one is picked, which means today and now (at the moment of
+  // adding). The sheet opens on the day Bữa ăn's card shows, or, in the small hours, on yesterday:
+  // dinner written down after midnight (`late`, as it was on opening: 04:00 passing with the
+  // sheet open changes nothing he sees). A past day without a time takes the time shown; one that
+  // midnight has pushed off the day choice's week is today again, which the choice then shows.
+  const [late] = useState(() => foodLate(new Date()));
+  const [picked, setDay] = useState<string | null>(() => {
+    const now = new Date();
+    const start = foodShownDay() ?? foodDayAt(now);
+    return start === localDate(now) ? null : start;
+  });
   const day = picked && foodDayOk(picked, localDate(new Date())) ? picked : null;
   const [time, setTime] = useState<string | null>(null);
   const [, recheck] = useReducer((n: number) => n + 1, 0);
+  const shownTime = () => time ?? foodTimeOn(day ?? localDate(new Date()), new Date(), late);
   const eatenAt = () =>
-    day || time ? atTime(day ?? localDate(new Date()), time ?? timeOf(new Date())) : new Date();
+    day || time ? atTime(day ?? localDate(new Date()), shownTime()) : new Date();
   const future = eatenAt() > new Date();
   // Bumped by each edit of the text and each AI call: an answer for older text is dropped. The
   // request itself still runs (and still counts against the day's calls).
@@ -835,7 +813,16 @@ export function FoodLogSheet({
       setFailed(true);
       return;
     }
-    onNote({ text: addedText(items, hidden), undo: () => remove(items) });
+    // The flush can come back first with a refusal, which Bữa ăn's card has then just said: no
+    // "Đã thêm" over it. A refusal that comes later replaces this note.
+    if (!(await anyRefused(items).catch(() => false))) {
+      const today = localDate(new Date());
+      const on = localDate(at);
+      onNote({
+        text: addedText(items, hidden, on === today ? undefined : dayInSentence(on, today)),
+        undo: () => remove(items),
+      });
+    }
     onClose();
   }
 
@@ -901,9 +888,14 @@ export function FoodLogSheet({
           <SheetTitle onClose={onClose}>{t("Ghi bữa ăn")}</SheetTitle>
           {/* For every way in: Món quen, the list and Tự nhập. */}
           <EatenAt
-            value={time ?? timeOf(new Date())}
+            value={shownTime()}
             day={day ?? localDate(new Date())}
             future={future}
+            note={
+              late && time === null && day === addDays(localDate(new Date()), -1)
+                ? t("Đã qua nửa đêm nên Forge ghi cho tối hôm qua.")
+                : null
+            }
             onChange={(value) => {
               setTime(value || null);
               // A time is picked on the day shown: 23:50 picked at 23:55 stays that day's 23:50

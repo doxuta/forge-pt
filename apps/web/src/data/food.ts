@@ -2,16 +2,18 @@ import {
   type FoodLogItem,
   type FoodRecent,
   type FoodToday,
+  foodTime,
   foodTotals,
   localDate,
   type RecentFood,
   type SyncOp,
 } from "@forge/engine";
-import { type Query, queryOptions, useQueryClient } from "@tanstack/react-query";
+import { type Query, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { ApiError, api } from "../lib/api.ts";
 import { readCopy, saveCopy } from "../lib/savedCopy.ts";
 import { currentDb } from "./db.ts";
-import { enqueue, flushOutbox, onSent } from "./outbox.ts";
+import { enqueue, flushOutbox, onRefused, onSent } from "./outbox.ts";
 
 // Food lines are logged and deleted through the outbox (food.log / food.delete), so a meal is
 // counted at once, signal or not. What the screen shows is the server's list for a day (today's,
@@ -22,29 +24,22 @@ type SavedDay = Pick<FoodToday, "day" | "items">;
 
 const SAVED_TODAY = "food.today";
 
-export type Meal = "sang" | "trua" | "chieu" | "toi";
-
-const VN_HH_MM = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
+// Which meal and day a time belongs to is the engine's (food.ts).
+export { type Meal, mealOf } from "@forge/engine";
 
 /** "07:30": the time of an instant in Vietnam. */
-export const timeOf = (at: Date): string => VN_HH_MM.format(at);
+export const timeOf = foodTime;
 
 /** The instant of "07:30" on a Vietnam day. */
 export const atTime = (day: string, hhmm: string): Date => new Date(`${day}T${hhmm}:00+07:00`);
 
-/** The meal of a line, by its time in Vietnam: before 10:30, 14:30, 17:30, then the evening. */
-export function mealOf(loggedAt: string): Meal {
-  const hhmm = timeOf(new Date(loggedAt)); // "07:30": zero-padded, so strings compare
-  if (hhmm < "10:30") return "sang";
-  if (hhmm < "14:30") return "trua";
-  if (hhmm < "17:30") return "chieu";
-  return "toi";
-}
+// The past day Bữa ăn's card is showing, null on today: the meal sheet opens on it. Module state,
+// as the card and the sheet only meet in the page; the card clears it when it goes.
+let shownDay: string | null = null;
+export const foodShownDay = () => shownDay;
+export const setFoodShownDay = (day: string | null) => {
+  shownDay = day;
+};
 
 const byTime = (a: FoodLogItem, b: FoodLogItem) =>
   a.loggedAt < b.loggedAt ? -1 : a.loggedAt > b.loggedAt ? 1 : 0;
@@ -154,6 +149,56 @@ export const foodDayQueryOptions = (day: string) =>
     refetchOnReconnect: true,
   });
 
+/** The food.log ops the server refused for good, still on this device (the dead letter table). */
+async function refusedLogs() {
+  const rows = await currentDb().deadLetter.toArray();
+  return rows.flatMap((row) => (row.op.op === "food.log" ? [{ seq: row.seq, op: row.op }] : []));
+}
+
+/** Whether the server has already refused one of `items` (the flush can beat the screen to it). */
+export async function anyRefused(items: FoodLogItem[]): Promise<boolean> {
+  const ids = new Set(items.map((item) => item.id));
+  return (await refusedLogs()).some((row) => ids.has(row.op.id));
+}
+
+/**
+ * The lines the server refused, of any day: not saved, so on no day's list and in no total. They
+ * stay on this device until sent again or dropped (useFoodLog's retry and remove).
+ */
+export const foodUnsavedQueryOptions = queryOptions({
+  queryKey: ["food", "unsaved"],
+  queryFn: async (): Promise<FoodLogItem[]> => {
+    // As a day's list: a line refused by the flush under way is in the table once it is over.
+    await flushOutbox().catch(() => {});
+    return (await refusedLogs()).map((row) => lineOf(row.op));
+  },
+  networkMode: "always",
+  retry: false,
+});
+
+/**
+ * The refused lines, read again whenever the server refuses another; `onNew` hears of those as
+ * they come, to say so at once.
+ */
+export function useUnsavedFood(onNew: (items: FoodLogItem[]) => void): FoodLogItem[] {
+  const queryClient = useQueryClient();
+  // A ref, so a new callback on each render does not subscribe again.
+  const heard = useRef(onNew);
+  heard.current = onNew;
+  useEffect(
+    () =>
+      onRefused((ops) => {
+        const lines = ops.flatMap((op) => (op.op === "food.log" ? [lineOf(op)] : []));
+        if (lines.length === 0) return;
+        // The day lists too: a refused line leaves the day it was shown on.
+        void queryClient.invalidateQueries({ queryKey: ["food"] });
+        heard.current(lines);
+      }),
+    [queryClient],
+  );
+  return useQuery(foodUnsavedQueryOptions).data ?? [];
+}
+
 /** A list the meal sheet reads: offline, on a timeout or a 5xx the last one saved (of any day). */
 const savedList = (name: "recent" | "mine") =>
   queryOptions({
@@ -246,11 +291,32 @@ export function useFoodLog() {
       await show([op]);
       return item;
     },
+    /** Deletes the lines; one the server refused is only dropped here, as the server has none. */
     async remove(items: FoodLogItem[]): Promise<void> {
+      const refused = new Map((await refusedLogs()).map((row) => [row.op.id, row.seq]));
+      await currentDb().deadLetter.bulkDelete(items.flatMap((item) => refused.get(item.id) ?? []));
       const at = new Date().toISOString();
-      const ops = items.map((item) => ({ op: "food.delete" as const, id: item.id, at }));
-      await enqueue(ops);
+      const ops = items
+        .filter((item) => !refused.has(item.id))
+        .map((item) => ({ op: "food.delete" as const, id: item.id, at }));
+      if (ops.length > 0) await enqueue(ops);
       await show(ops);
+    },
+    /**
+     * Sends a refused line again under a new id, as it was (an edit still replaces its old line);
+     * a time still to come, the usual cause, becomes now. Queued first: a kill in between leaves
+     * the line both queued and listed as unsaved, never lost.
+     */
+    async retry(item: FoodLogItem): Promise<void> {
+      const row = (await refusedLogs()).find((r) => r.op.id === item.id);
+      if (!row) return;
+      const now = new Date();
+      const at = new Date(item.loggedAt) > now ? now : new Date(item.loggedAt);
+      const next = { ...item, id: crypto.randomUUID(), loggedAt: at.toISOString() };
+      const op = { ...opOf(next), ...(row.op.replaces && { replaces: row.op.replaces }) };
+      await enqueue([op]);
+      await currentDb().deadLetter.delete(row.seq);
+      await show([op]);
     },
   };
 }
