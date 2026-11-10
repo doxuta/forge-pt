@@ -89,7 +89,7 @@ export interface Body3DRig {
   /** Skin area per InBody segment at rest, for the fat thickness. */
   skinAreaCm2: Record<InBodySegment, number>;
 }
-export type PartKind = "muscle" | "tendon" | "aponeurosis" | "bone" | "eye" | "other";
+export type PartKind = "muscle" | "tendon" | "aponeurosis" | "bone" | "cartilage" | "eye" | "other";
 /** One tappable piece: a sculpted muscle, tendon or bone (a few shells are split in two or three). */
 export interface Body3DPart {
   id: number;
@@ -106,21 +106,36 @@ export interface Body3DPart {
   /** The InBody segment it tints with (null: head and neck, drawn neutral). */
   segment: InBodySegment | null;
   side: "L" | "R" | "mid";
-  /** The sculpt shell it comes from ("Object_23:4"). */
+  /** The sculpt shell it comes from ("Object_23:4"), or the atlas bone ("z:Femur.l"). */
   shell: string;
 }
+/** A long bone's joints as placed in the rest model: its head's centre, its far hinge and that hinge's axis. */
+export interface BoneJoint {
+  head: Vec3;
+  hinge: Vec3;
+  axis: Vec3;
+}
+export type SkeletonJoints = Partial<
+  Record<"HumerusL" | "HumerusR" | "FemurL" | "FemurR", BoneJoint>
+>;
 /** public/body3d/body3d.json */
 export interface Body3DManifest {
   version: 1;
   /** The CC BY 4.0 credit line for the sculpt. */
   credit: string;
-  files: { muscle: string; skin: string };
+  files: { muscle: string; skin: string; skeleton?: string };
   /** The sculpt's own maps per material name ("Thật"), WebP paths beside body3d.json. */
   textures: Record<string, { baseColor: string; normal: string }>;
   groups: Muscle[];
   /** Indexed by the first component of the _part attribute. */
   parts: Body3DPart[];
   rig: Body3DRig;
+  /**
+   * The bones the sculpt lacks (ribs, vertebrae, sacrum, humerus, femur, kneecap), from Z-Anatomy
+   * (CC BY-SA 4.0), in files.skeleton: their credit line, the sculpt's stand-in parts they replace
+   * while the skeleton shows, and the joints read from them.
+   */
+  skeleton?: { credit: string; replaces: number[]; joints: SkeletonJoints };
   /** The build's content version, and each file's bytes (the model's cache and its progress). */
   bundle?: { version: string; sizes: Record<string, number> };
 }
@@ -395,6 +410,12 @@ export interface FitMesh {
   /** Fit class per vertex: 0 trunk (with head and neck), 1–4 in LIMBS order. */
   cls: Uint8Array;
   index: Uint32Array | Uint16Array;
+  /**
+   * Rides the fit without a say in it (the skeleton file's bones): it moves as the muscles round
+   * it move, no tape reads it and the skin is not cleared off it, so the fit is the same to the
+   * byte with it or without.
+   */
+  passive?: boolean;
 }
 /** A fitted mesh, model frame (metres, soles at y = 0). */
 export interface FitLayer {
@@ -777,6 +798,7 @@ export function createFitter(rig: Body3DRig, meshes: readonly FitMesh[]): Fitter
     for (const c of st.classes) inClass[c] = 1;
     const cand: Cand = { tri: [], mesh: [] };
     meshes.forEach((m, mi) => {
+      if (m.passive) return;
       const p = m.position;
       const nv = p.length / 3;
       const dist = new Float32Array(nv);
@@ -1519,6 +1541,7 @@ function clearOnce(
   const push = new Float32Array(total);
   let any = false;
   muscle.meshes.forEach((m, mi) => {
+    if (muscleRest[mi].passive) return;
     const p = m.position;
     const cls = muscleRest[mi].cls;
     for (let v = 0; v < p.length / 3; v++) {

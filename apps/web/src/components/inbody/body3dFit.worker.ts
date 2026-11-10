@@ -5,6 +5,7 @@ import {
   createFitter,
   type Fitter,
   fitBody,
+  type SkeletonJoints,
 } from "./body3dFit.ts";
 import { createPoseRig } from "./body3dPose.ts";
 
@@ -22,6 +23,7 @@ type Message =
       type: "init";
       rig: Body3DRig;
       parts: Body3DPart[];
+      joints?: SkeletonJoints;
       muscle: PackedMesh[];
       skin: PackedMesh[];
     }
@@ -43,7 +45,7 @@ scope.onmessage = (e: MessageEvent<Message>) => {
     const skin = rest(m.skin);
     fitters = { muscle: createFitter(m.rig, muscle), skin: createFitter(m.rig, skin) };
     const ids = m.muscle.map((p) => partIdsOf(unpack(p)));
-    makePose = () => createPoseRig(m.rig, m.parts, muscle, ids);
+    makePose = () => createPoseRig(m.rig, m.parts, muscle, ids, m.joints);
     return;
   }
   if (m.type === "pose") {

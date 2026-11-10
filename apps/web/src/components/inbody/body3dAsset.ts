@@ -64,7 +64,15 @@ export function fitMeshOf(mesh: Mesh): FitMesh {
     !(index instanceof Uint32Array || index instanceof Uint16Array)
   )
     throw new Error(`body3d: ${mesh.name} lacks the packed _limb weights or an index`);
-  return { position, normal: unit("normal", 3), tangent: unit("tangent", 4), limb, cls, index };
+  return {
+    position,
+    normal: unit("normal", 3),
+    tangent: unit("tangent", 4),
+    limb,
+    cls,
+    index,
+    passive: mesh.userData.skeleton === true,
+  };
 }
 
 /** Put a fitted layer on its mesh: float attributes in the model's frame, no local transform. */
@@ -113,6 +121,8 @@ export interface PackedMesh {
   scale: number[];
   attributes: Record<string, PackedAttribute>;
   index: TypedArray | null;
+  /** A mesh of the skeleton file: it rides the fit (FitMesh.passive). */
+  skeleton: boolean;
 }
 
 /** The mesh again, as fitMeshOf reads it (in the fit worker). */
@@ -135,6 +145,7 @@ export function unpack(p: PackedMesh): Mesh {
   mesh.position.fromArray(p.position);
   mesh.quaternion.fromArray(p.quaternion);
   mesh.scale.fromArray(p.scale);
+  mesh.userData.skeleton = p.skeleton;
   return mesh;
 }
 
@@ -166,5 +177,6 @@ export function pack(mesh: Mesh): PackedMesh {
     scale: mesh.scale.toArray(),
     attributes,
     index: g.index?.array ?? null,
+    skeleton: mesh.userData.skeleton === true,
   };
 }

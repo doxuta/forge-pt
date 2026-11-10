@@ -105,26 +105,37 @@ function InBodyPage() {
  * scan, so a new latest scan starts afresh.
  */
 function BodyCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean }) {
+  // Muscle and fat are the scan's two views; the skeleton is the model's own, with no numbers on it.
+  const [view, setView] = useState<"lean" | "fat" | "bones">(scan.lean ? "lean" : "fat");
   const [mode, setMode] = useState<"lean" | "fat">(scan.lean ? "lean" : "fat");
   return (
     <Panel aria-label={t("Cơ thể 3D")}>
       <Segmented strong>
-        {(["lean", "fat"] as const).map((m) => (
+        {(["lean", "fat", "bones"] as const).map((v) => (
           <SegmentedButton
-            key={m}
+            key={v}
             type="button"
             className="min-h-11"
-            active={mode === m}
-            aria-pressed={mode === m}
-            disabled={!scan[m]}
-            onClick={() => setMode(m)}
+            active={view === v}
+            aria-pressed={view === v}
+            disabled={v !== "bones" && !scan[v]}
+            onClick={() => {
+              setView(v);
+              if (v !== "bones") setMode(v);
+            }}
           >
-            {m === "lean" ? t("Cơ") : t("Mỡ")}
+            {v === "lean" ? t("Cơ") : v === "fat" ? t("Mỡ") : t("Xương")}
           </SegmentedButton>
         ))}
       </Segmented>
       <div className="mt-3">
-        <Body3D lean={scan.lean} fat={scan.fat} mode={mode} hidden={hidden} />
+        <Body3D
+          lean={scan.lean}
+          fat={scan.fat}
+          mode={mode}
+          layer={view === "bones" ? "skeleton" : "muscle"}
+          hidden={hidden}
+        />
       </div>
       <p className="mt-2 t-foot text-text-2">
         {t("Mô hình vẽ từ số đo của lần gần nhất, không phải ảnh chụp. Chỗ chưa đo là ước tính.")}

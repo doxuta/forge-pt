@@ -24,6 +24,7 @@ import {
   TubeGeometry,
   Vector2,
   Vector3,
+  Vector4,
   type WebGLProgramParametersWithUniforms,
   WebGLRenderer,
 } from "three";
@@ -87,6 +88,8 @@ export interface SceneLook {
   mode: "lean" | "fat";
   colours: SceneColours;
   dark: boolean;
+  /** What shows: the muscles (the default), or the skeleton under a faint film of them. */
+  layer?: "muscle" | "skeleton";
 }
 
 /**
@@ -119,7 +122,10 @@ export type BodyFit = ReturnType<typeof fitBody>;
 /** The model as loaded once per page: the manifest, the meshes and their fit. */
 export interface BodyAssets {
   manifest: Body3DManifest;
+  /** The sculpt's meshes, then the skeleton's: one list, fitted and posed together. */
   muscle: Mesh[];
+  /** The skeleton file's meshes (the tail of `muscle`): drawn only while the skeleton shows. */
+  skeleton?: Mesh[];
   skin: Mesh[];
   /** Every part by its id (the _part attribute's first channel). */
   parts: Map<number, Body3DPart>;
@@ -292,9 +298,10 @@ export function loadBodyAssets(): Promise<BodyAssets> {
     const manager = new LoadingManager();
     manager.setURLModifier((url) => urls?.get(new URL(url, location.href).href) ?? url);
     const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
-    const [muscleGltf, skinGltf] = await Promise.all([
+    const [muscleGltf, skinGltf, skeletonGltf] = await Promise.all([
       loader.loadAsync(`${BASE}${manifest.files.muscle}`),
       loader.loadAsync(`${BASE}${manifest.files.skin}`),
+      manifest.files.skeleton ? loader.loadAsync(`${BASE}${manifest.files.skeleton}`) : null,
     ]);
     for (const blob of urls?.values() ?? []) URL.revokeObjectURL(blob);
     const meshesOf = (root: Group) => {
@@ -304,9 +311,12 @@ export function loadBodyAssets(): Promise<BodyAssets> {
       });
       return out;
     };
-    const muscle = meshesOf(muscleGltf.scene);
+    const sculpt = meshesOf(muscleGltf.scene);
+    const skeleton = skeletonGltf ? meshesOf(skeletonGltf.scene) : [];
+    const muscle = [...sculpt, ...skeleton];
     const skin = meshesOf(skinGltf.scene);
     for (const m of muscle) m.material = muscleMaterial(m.material as MeshStandardMaterial);
+    markKinds(manifest, sculpt, skeleton);
     for (const m of skin) m.material = SKIN_MATERIAL;
     // The fit deforms vertices beyond any bounds the loader computed; culling buys nothing on one
     // body that always fills the view.
@@ -315,6 +325,7 @@ export function loadBodyAssets(): Promise<BodyAssets> {
     return {
       manifest,
       muscle,
+      skeleton,
       skin,
       parts: new Map(manifest.parts.map((p) => [p.id, p])),
       fit,
@@ -324,6 +335,34 @@ export function loadBodyAssets(): Promise<BodyAssets> {
   // A failed load (offline on a first visit) is tried again next time.
   forget(loading);
   return loading;
+}
+
+const SOFT = 0; // muscle, tendon and the rest: a faint film while the skeleton shows
+const BONE = 1; // bone and cartilage: what the skeleton view draws
+const STAND_IN = 2; // a sculpt bone the skeleton file replaces: muscle view only
+
+/**
+ * Each vertex's kind (the _kind attribute), for the skeleton view: the shaders keep or drop a
+ * fragment by it, and a tap finds bones by it. The skeleton file's meshes are all bone; they stay
+ * hidden until the skeleton shows, so the sculpt alone looks as it always did.
+ */
+function markKinds(manifest: Body3DManifest, sculpt: Mesh[], skeleton: Mesh[]) {
+  const standIn = new Set(skeleton.length ? (manifest.skeleton?.replaces ?? []) : []);
+  const kinds = manifest.parts.map((p) =>
+    standIn.has(p.id) ? STAND_IN : p.kind === "bone" || p.kind === "cartilage" ? BONE : SOFT,
+  );
+  for (const m of sculpt) {
+    const part = m.geometry.getAttribute("_part");
+    const kind = new Uint8Array(part.count);
+    for (let v = 0; v < part.count; v++) kind[v] = kinds[part.getX(v)] ?? SOFT;
+    m.geometry.setAttribute("_kind", new BufferAttribute(kind, 1));
+  }
+  for (const m of skeleton) {
+    const n = m.geometry.getAttribute("position").count;
+    m.geometry.setAttribute("_kind", new BufferAttribute(new Uint8Array(n).fill(BONE), 1));
+    m.userData.skeleton = true;
+    m.visible = false;
+  }
 }
 
 /** A load, or its fit worker, failed: the next mount starts afresh instead of reusing it. */
@@ -345,6 +384,7 @@ export function fitterFor(
   skin: Mesh[],
 ): ((numbers: BodyNumbers) => Promise<BodyFit>) & { pose: () => Promise<PoseRig> } {
   const { rig, parts } = manifest;
+  const bones = manifest.skeleton?.joints;
   if (typeof Worker === "undefined") {
     const restMuscle = muscle.map(fitMeshOf);
     const ids = muscle.map(partIdsOf);
@@ -355,7 +395,7 @@ export function fitterFor(
     let rigged: Promise<PoseRig> | null = null;
     return Object.assign(async (numbers: BodyNumbers) => fitBody(rig, fitters, numbers), {
       pose: () => {
-        rigged ??= Promise.resolve(createPoseRig(rig, parts, restMuscle, ids));
+        rigged ??= Promise.resolve(createPoseRig(rig, parts, restMuscle, ids, bones));
         return rigged;
       },
     });
@@ -383,7 +423,14 @@ export function fitterFor(
     else w?.reject(new Error(e.data.error ?? "body3d fit failed"));
   };
   worker.onerror = () => fail(new Error("body3d fit worker failed"));
-  worker.postMessage({ type: "init", rig, parts, muscle: muscle.map(pack), skin: skin.map(pack) });
+  worker.postMessage({
+    type: "init",
+    rig,
+    parts,
+    joints: bones,
+    muscle: muscle.map(pack),
+    skin: skin.map(pack),
+  });
   const ask = <T>(message: { type: "fit"; numbers: BodyNumbers } | { type: "pose" }) =>
     new Promise<T>((resolve, reject) => {
       if (dead) return reject(dead);
@@ -429,6 +476,14 @@ const SHARED = {
   uShell: { value: Array.from({ length: 6 }, () => new Vector2()) },
   /** The fat shell's own colour, neutral whatever the band: the band shows on its edge. */
   uSkin: { value: new Color(0xeadbc8) },
+  /** 1 while the skeleton shows: only bone is drawn solid, the rest as a film (GHOST_MATERIAL). */
+  uView: { value: 0 },
+  /** The film's colour, and its opacity face on and at the silhouette. */
+  uGhost: { value: new Color(0xd98880) },
+  uGhostAlpha: { value: new Vector2(0.05, 0.5) },
+  /** Each eyeball on the fitted body: its centre and radius (0: none), and its part id. */
+  uEye: { value: [new Vector4(), new Vector4()] },
+  uEyePart: { value: new Vector2(-1, -1) },
   /** 1 while posed or on the way. At 0 the shaders draw the fit untouched. */
   uPosed: { value: 0 },
   /** Every bone's dual quaternion: rotation, dual part. */
@@ -477,13 +532,17 @@ function withPart(shader: WebGLProgramParametersWithUniforms) {
   shader.vertexShader = shader.vertexShader
     .replace(
       "#include <common>",
-      "#include <common>\nattribute vec2 _part;\nflat varying vec2 vPart;",
+      "#include <common>\nattribute vec2 _part;\nattribute float _kind;\nflat varying vec2 vPart;\nflat varying float vKind;",
     )
-    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPart = _part;");
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPart = _part;\nvKind = _kind;");
   shader.fragmentShader = shader.fragmentShader.replace(
     "#include <common>",
     `#include <common>
 flat varying vec2 vPart;
+flat varying float vKind;
+uniform float uView;
+uniform vec3 uGhost;
+uniform vec2 uGhostAlpha;
 uniform vec3 uTint[6];
 uniform float uSel;
 uniform vec3 uSelColour;
@@ -497,34 +556,64 @@ uniform vec3 uSkin;`,
  * leans to a colour far from the sculpt's reds, its light and dark (its fibres) kept, and the rest
  * of the body goes a little greyer, so the pick reads at a glance in light and dark.
  */
-function muscleMaterial(material: MeshStandardMaterial): MeshStandardMaterial {
-  material.onBeforeCompile = (shader) => {
-    withPart(shader);
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${POSE_VERTEX}`)
-      .replace("void main() {", "void main() {\n  poseBlend();")
-      .replace(
-        "#include <beginnormal_vertex>",
-        `#include <beginnormal_vertex>
+/** The pose in a material's vertex shader (after withPart): positions, normals and tangents skinned. */
+function withPose(shader: WebGLProgramParametersWithUniforms) {
+  shader.vertexShader = shader.vertexShader
+    .replace("#include <common>", `#include <common>\n${POSE_VERTEX}`)
+    .replace("void main() {", "void main() {\n  poseBlend();")
+    .replace(
+      "#include <beginnormal_vertex>",
+      `#include <beginnormal_vertex>
 if (uPosed > 0.5) {
   objectNormal = poseDir(objectNormal);
   #ifdef USE_TANGENT
   objectTangent = poseDir(objectTangent);
   #endif
 }`,
-      )
-      .replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
+    )
+    .replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
 if (uPosed > 0.5) {
   int poseSeg = int(_part.y + 0.5);
   float poseFlex = poseSeg == 1 || poseSeg == 2 ? uFlex.x : poseSeg == 0 ? uFlex.y : 0.0;
   transformed = posePoint(transformed + _flex * poseFlex);
 }`,
+    );
+}
+
+function muscleMaterial(material: MeshStandardMaterial): MeshStandardMaterial {
+  material.onBeforeCompile = (shader) => {
+    withPart(shader);
+    withPose(shader);
+    // The skeleton view keeps bone alone: muscle goes to the film, a stand-in to the bone it stood for.
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vRest;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 vRest;\nuniform vec4 uEye[2];\nuniform vec2 uEyePart;",
+      )
+      .replace(
+        "void main() {",
+        "void main() {\n  if (uView > 0.5 && abs(vKind - 1.0) > 0.5) discard;",
       );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
       `#include <emissivemap_fragment>
+// The sculpt's eyeballs are blank spheres: an iris and a pupil looking straight ahead, drawn where
+// the sphere faces front (an iris of 13 mm and a pupil of 4.5 mm on this sculpt's 2 cm eyeball).
+for (int eye = 0; eye < 2; eye++) {
+  if (uEye[eye].w > 0.0 && abs(vPart.x - uEyePart[eye]) < 0.5) {
+    float facing = normalize(vRest - uEye[eye].xyz).z;
+    float iris = smoothstep(0.938, 0.946, facing);
+    float ring = 1.0 - smoothstep(0.946, 0.962, facing);
+    vec3 colour = mix(vec3(0.33, 0.2, 0.1), vec3(0.12, 0.07, 0.03), ring);
+    colour = mix(colour, vec3(0.015), smoothstep(0.9915, 0.9935, facing));
+    diffuseColor.rgb = mix(diffuseColor.rgb, colour, iris);
+  }
+}
 if (uSel >= 0.0) {
   if (abs(vPart.x - uSel) < 0.5) {
     float rim = pow(1.0 - abs(dot(normalize(nonPerturbedNormal), normalize(vViewPosition))), 2.2);
@@ -540,6 +629,42 @@ if (uSel >= 0.0) {
   material.customProgramCacheKey = () => "body3d-muscle";
   return material;
 }
+
+const BONE_STENCIL = 2; // what a drawn bone leaves in the stencil (the outlines use 1)
+
+/**
+ * The muscles while the skeleton shows: the sculpt's soft parts as a faint film, denser toward the
+ * silhouette, so the bones read through them and the body's outline stays. It takes the pose.
+ */
+const GHOST_MATERIAL = (() => {
+  const m = new MeshStandardMaterial({
+    roughness: 0.6,
+    metalness: 0,
+    transparent: true,
+    depthWrite: false,
+    // Never over a bone (the bones mark the stencil, see layers()): the film shows round them.
+    stencilWrite: true,
+    stencilFunc: NotEqualStencilFunc,
+    stencilRef: BONE_STENCIL,
+  });
+  m.onBeforeCompile = (shader) => {
+    withPart(shader);
+    withPose(shader);
+    shader.fragmentShader = shader.fragmentShader
+      .replace("void main() {", "void main() {\n  if (vKind > 0.5) discard;")
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+{
+  float edge = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
+  diffuseColor.rgb = uGhost;
+  diffuseColor.a = mix(uGhostAlpha.x, uGhostAlpha.y, edge * edge * edge);
+}`,
+      );
+  };
+  m.customProgramCacheKey = () => "body3d-ghost";
+  return m;
+})();
 
 /**
  * The fat-and-skin shell at the tape girth, fat mode's envelope: a see-through pale neutral film
@@ -687,7 +812,9 @@ export function mountBody({
   const shell = new Group();
   const contour = new Group();
   const rings = new Group();
-  body.add(shell, contour, rings);
+  const ghost = new Group(); // the sculpt again as a film: the skeleton view's muscles
+  ghost.visible = false;
+  body.add(shell, contour, rings, ghost);
   // Hidden until fitted: the sculpt at its own rest girths must never show, then jump.
   body.visible = false;
   scene.add(body);
@@ -697,6 +824,8 @@ export function mountBody({
   let painted = false; // nothing is drawn before the first colours
   let lineOn = false; // readings to show: each segment outlined in its band's colour
   let contourOn = true; // standing: a pose hides the outlines
+  let standing = true; // no pose drawn or on the way
+  let skeletonOn = false; // the skeleton shows (look.layer)
   let look: SceneLook | null = null;
   let angle = 0; // radians about the vertical; 0 faces the viewer
   let velocity = 0; // radians per ms, while a flick glides
@@ -884,9 +1013,26 @@ export function mountBody({
 
   /** The tape rings, the shell and the segment outlines belong to the standing body. */
   function standingOnly(on: boolean) {
-    rings.visible = on;
-    shell.visible = on && look?.mode === "fat";
-    contourOn = on;
+    standing = on;
+    layers();
+  }
+
+  /** What shows beside the sculpt: all of it belongs to the standing muscle view. */
+  function layers() {
+    const plain = standing && !skeletonOn;
+    rings.visible = plain;
+    shell.visible = plain && look?.mode === "fat";
+    contourOn = plain;
+    ghost.visible = skeletonOn;
+    for (const m of model?.skeleton ?? []) m.visible = skeletonOn;
+    for (const m of model?.muscle ?? []) {
+      const material = m.material as MeshStandardMaterial;
+      material.stencilWrite = skeletonOn;
+      material.stencilRef = BONE_STENCIL;
+      material.stencilFunc = AlwaysStencilFunc;
+      material.stencilZPass = ReplaceStencilOp;
+    }
+    SHARED.uView.value = skeletonOn ? 1 : 0;
   }
 
   /** The chosen pose, from the one drawn now: a brief turn, or at once with Reduce Motion. */
@@ -955,8 +1101,11 @@ export function mountBody({
     const g = new BufferGeometry();
     g.setAttribute("position", new BufferAttribute(position, 3));
     g.setAttribute("_part", part);
+    const kind = m.geometry.getAttribute("_kind");
+    if (kind) g.setAttribute("_kind", kind);
     g.setIndex(m.geometry.index);
     const copy = new Mesh(g, m.material);
+    copy.userData.skeleton = m.userData.skeleton;
     copy.matrixAutoUpdate = false;
     posedCopies[i] = copy;
     return copy;
@@ -1145,14 +1294,20 @@ export function mountBody({
     ray.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera);
     const copies = SHARED.uPosed.value ? posed() : null;
     for (const c of copies ?? []) c.matrixWorld.copy(body.matrixWorld);
-    const hit = ray.intersectObjects(copies ?? model.muscle, false)[0];
+    // The nearest thing drawn there: in the skeleton view a bone (the film over it is not a
+    // target), else the sculpt (the skeleton's own meshes are hidden inside it).
+    const hit = ray.intersectObjects(copies ?? model.muscle, false).find((h) => {
+      if (!h.face || !(h.object instanceof Mesh)) return false;
+      if (!skeletonOn) return !h.object.userData.skeleton;
+      return h.object.geometry.getAttribute("_kind")?.getX(h.face.a) === BONE;
+    });
     let part =
       hit?.face && hit.object instanceof Mesh
         ? model.parts.get(partIdOf(hit.object, hit.face.a))
         : undefined;
     // A ray through a gap between muscles (the abdominal midline has no piece of its own) reaches
     // the spine deep inside: a bone far behind the skin is not what the finger is on.
-    if (part?.kind === "bone" && hit) {
+    if (part?.kind === "bone" && hit && !skeletonOn) {
       const skin = ray.intersectObjects(model.skin, false)[0];
       if (skin && hit.distance - skin.distance > BURIED_M) part = undefined;
     }
@@ -1331,7 +1486,14 @@ export function mountBody({
     // Muscle mode: the sculpt as it is, each segment outlined in its band's colour. Fat mode: the
     // shell over it as the envelope, as dense as each segment's fat band, and the same outline.
     lineOn = colours.levels !== null;
-    shell.visible = mode === "fat" && rings.visible;
+    if (skeletonOn !== (look.layer === "skeleton")) {
+      skeletonOn = look.layer === "skeleton";
+      unpick();
+    }
+    layers();
+    // The film: pale on the dark card, the sculpt's own red on the white one.
+    SHARED.uGhost.value.set(dark ? 0xe8a59c : 0xb5483c);
+    SHARED.uGhostAlpha.value.set(dark ? 0.07 : 0.07, dark ? 0.55 : 0.6);
     for (const [i, s] of [...order, null].entries()) {
       const level = s && colours.levels ? colours.levels[s] : 0;
       const [face, edge] = SHELL[level];
@@ -1339,8 +1501,9 @@ export function mountBody({
     }
     // Lit like the source's own renders: a key light for the relief, little room light (more
     // flattens the fibres and washes the red out on a white card).
-    renderer.toneMappingExposure = dark ? 1.05 : 0.95;
-    scene.environmentIntensity = dark ? 0.4 : 0.45;
+    // The pale bones need less of both on the white card, or they wash out against it.
+    renderer.toneMappingExposure = dark ? 1.05 : skeletonOn ? 0.8 : 0.95;
+    scene.environmentIntensity = dark ? 0.4 : skeletonOn ? 0.3 : 0.45;
     rim.intensity = dark ? 2.6 : 1.6;
     // The tapes: mid grey on the white card, light on the dark one; the picked one in the ink.
     RING_MATERIAL.color.set(dark ? 0xebebf5 : 0x6c6c70);
@@ -1385,9 +1548,41 @@ export function mountBody({
     }
   }
 
+  /** Where the eyeballs are on this fit (each a sphere: its points' mean and their mean distance). */
+  function placeEyes(r: BodyFit) {
+    if (!model) return;
+    const eyes = model.manifest.parts.filter((p) => p.kind === "eye").slice(0, 2);
+    eyes.forEach((eye, i) => {
+      const sum = [0, 0, 0];
+      const points: number[] = [];
+      model?.muscle.forEach((m, mi) => {
+        const part = m.geometry.getAttribute("_part");
+        const p = r.muscle.meshes[mi]?.position;
+        if (!p || m.userData.skeleton) return;
+        for (let v = 0; v < part.count; v++) {
+          if (part.getX(v) !== eye.id) continue;
+          for (let k = 0; k < 3; k++) sum[k] = (sum[k] ?? 0) + (p[3 * v + k] ?? 0);
+          points.push(p[3 * v] ?? 0, p[3 * v + 1] ?? 0, p[3 * v + 2] ?? 0);
+        }
+      });
+      const n = points.length / 3;
+      const [cx, cy, cz] = sum.map((x) => x / Math.max(n, 1)) as [number, number, number];
+      let radius = 0;
+      for (let k = 0; k < points.length; k += 3)
+        radius += Math.hypot(
+          (points[k] ?? 0) - cx,
+          (points[k + 1] ?? 0) - cy,
+          (points[k + 2] ?? 0) - cz,
+        );
+      SHARED.uEye.value[i]?.set(cx, cy, cz, n ? radius / n : 0);
+      SHARED.uEyePart.value.setComponent(i, eye.id);
+    });
+  }
+
   /** A fit's shapes on the meshes, its rings, the camera to its height. */
   function apply(r: BodyFit, numbers: BodyNumbers) {
     if (!model) return;
+    placeEyes(r);
     model.muscle.forEach((m, i) => {
       const layer = r.muscle.meshes[i];
       if (layer) setFitted(m, layer);
@@ -1477,6 +1672,14 @@ export function mountBody({
       lightRoom();
       paint();
       for (const m of loaded.muscle) body.add(m);
+      for (const m of loaded.muscle) {
+        if (m.userData.skeleton) continue;
+        const film = new Mesh(m.geometry, GHOST_MATERIAL);
+        film.frustumCulled = false;
+        film.renderOrder = 2; // over the bones
+        ghost.add(film);
+      }
+      layers();
       for (const m of loaded.skin) {
         shell.add(m);
         // Mask, then line: both opaque, so the render order is theirs alone.
@@ -1522,6 +1725,7 @@ export function mountBody({
       canvas.removeEventListener("webglcontextrestored", contextRestored);
       for (const [type, handler] of pointer) box.removeEventListener(type, handler);
       for (const r of rings.children) if (r instanceof Mesh) r.geometry.dispose();
+      ghost.clear();
       // The model stays loaded for the next mount: its GPU copies go with this context, and
       // disposing them tells this renderer to forget them (the arrays stay).
       if (model) {

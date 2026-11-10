@@ -1,8 +1,5 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import type { Mesh, Object3D } from "three";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fitMeshOf, partIdsOf, setFitted } from "../src/components/inbody/body3dAsset.ts";
 import {
@@ -38,6 +35,7 @@ import {
   poseTarget,
   turnPose,
 } from "../src/components/inbody/body3dPose.ts";
+import { glbJson, loadMeshes, PUBLIC } from "./body3dLoad.ts";
 
 /**
  * The fit on the shipped asset (public/body3d, built by tools/body3d): load it as the app does
@@ -45,7 +43,6 @@ import {
  * file's own (plane from the mesh, section, Graham-scan hull), not the solver's.
  */
 
-const PUBLIC = `${import.meta.dirname}/../public/body3d/`;
 const manifest = JSON.parse(readFileSync(`${PUBLIC}body3d.json`, "utf8")) as Body3DManifest;
 const rig = manifest.rig;
 
@@ -125,56 +122,6 @@ function segments(...kgPct: Array<[number, number]>): SegmentReadings {
 }
 
 /** A .glb's JSON chunk. */
-const glbJson = (buf: Buffer) =>
-  JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString("utf8")) as {
-    images?: Array<{ uri: string }>;
-    materials?: Array<{
-      pbrMetallicRoughness?: { baseColorTexture?: unknown };
-      normalTexture?: unknown;
-    }>;
-    [key: string]: unknown;
-  };
-
-/**
- * The .glb as the app loads it, minus its links to the WebP maps (jsdom decodes no images, and the fit
- * reads only geometry), in this realm's ArrayBuffer (GLTFLoader tells binary from JSON by instanceof).
- */
-function geometryOnly(buf: Buffer): ArrayBuffer {
-  const json = glbJson(buf);
-  for (const key of ["images", "textures", "samplers"]) delete json[key];
-  for (const m of json.materials ?? []) {
-    delete m.normalTexture;
-    delete m.pbrMetallicRoughness?.baseColorTexture;
-  }
-  for (const key of ["extensionsUsed", "extensionsRequired"])
-    json[key] = (json[key] as string[] | undefined)?.filter((e) => e !== "EXT_texture_webp");
-  const text = new TextEncoder().encode(JSON.stringify(json));
-  const jsonLen = Math.ceil(text.length / 4) * 4;
-  const bin = buf.subarray(20 + buf.readUInt32LE(12));
-  const out = new ArrayBuffer(20 + jsonLen + bin.length);
-  const view = new DataView(out);
-  view.setUint32(0, 0x46546c67, true);
-  view.setUint32(4, 2, true);
-  view.setUint32(8, out.byteLength, true);
-  view.setUint32(12, jsonLen, true);
-  view.setUint32(16, 0x4e4f534a, true);
-  const bytes = new Uint8Array(out);
-  bytes.fill(0x20, 20, 20 + jsonLen);
-  bytes.set(text, 20);
-  bytes.set(bin, 20 + jsonLen);
-  return out;
-}
-
-/** The meshes of a shipped .glb, loaded as the scene loads them. */
-async function loadMeshes(file: string): Promise<Mesh[]> {
-  const data = geometryOnly(readFileSync(`${PUBLIC}${file}`));
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, "");
-  const meshes: Mesh[] = [];
-  gltf.scene.traverse((o: Object3D) => {
-    if ((o as Mesh).isMesh) meshes.push(o as Mesh);
-  });
-  return meshes;
-}
 const load = async (file: string) => (await loadMeshes(file)).map(fitMeshOf);
 
 // ------------------------------------------------------------------------------------------------
@@ -357,7 +304,7 @@ describe("the shipped body3d asset", () => {
     expect(manifest.parts.length).toBeGreaterThan(283);
     for (const p of manifest.parts) expect(p.vi && p.en && p.la && p.kind).toBeTruthy();
     expect(new Set(manifest.parts.map((p) => p.kind))).toEqual(
-      new Set(["muscle", "tendon", "aponeurosis", "bone", "eye", "other"]),
+      new Set(["muscle", "tendon", "aponeurosis", "bone", "cartilage", "eye", "other"]),
     );
     for (const key of SITE_KEYS) expect(rig.sites[key]).toBeDefined();
     // The original look: every map the sculpt's materials link is beside the model.
@@ -1364,9 +1311,9 @@ describe("the poses", () => {
   const NAMES = Object.keys(SETS) as Array<keyof typeof SETS>;
   // Each side's bones, as body3dPose.ts numbers them.
   const SIDE = (BONE_COUNT - 1) / 2;
-  const GH = (side: number) => 1 + side * SIDE + 1;
-  const ELBOW = (side: number) => 1 + side * SIDE + 3;
-  const WRIST = (side: number) => 1 + side * SIDE + 5;
+  const ghOf = (side: number) => 1 + side * SIDE + 1;
+  const elbowOf = (side: number) => 1 + side * SIDE + 3;
+  const wristOf = (side: number) => 1 + side * SIDE + 5;
 
   let segments: Array<(v: number) => number>;
   let pose: PoseRig;
@@ -1444,12 +1391,12 @@ describe("the poses", () => {
         const p = posedOn(name, which);
         for (const side of [0, 1]) {
           const j = p.joints;
-          expect(len(p.place(GH(side)), p.place(ELBOW(side)))).toBeCloseTo(
-            len(j[GH(side)] as V3, j[ELBOW(side)] as V3),
+          expect(len(p.place(ghOf(side)), p.place(elbowOf(side)))).toBeCloseTo(
+            len(j[ghOf(side)] as V3, j[elbowOf(side)] as V3),
             5,
           );
-          expect(len(p.place(ELBOW(side)), p.place(WRIST(side)))).toBeCloseTo(
-            len(j[ELBOW(side)] as V3, j[WRIST(side)] as V3),
+          expect(len(p.place(elbowOf(side)), p.place(wristOf(side)))).toBeCloseTo(
+            len(j[elbowOf(side)] as V3, j[wristOf(side)] as V3),
             5,
           );
         }
@@ -1462,7 +1409,7 @@ describe("the poses", () => {
       const k = p.fit.muscle.scale;
       for (const side of [0, 1]) {
         const sg = side === 0 ? 1 : -1;
-        const [sh, el, wr] = [p.place(GH(side)), p.place(ELBOW(side)), p.place(WRIST(side))];
+        const [sh, el, wr] = [p.place(ghOf(side)), p.place(elbowOf(side)), p.place(wristOf(side))];
         expect(Math.abs(el[1] - sh[1])).toBeLessThan(0.05 * k);
         expect(sg * (el[0] - sh[0])).toBeGreaterThan(0.25 * k);
         expect(wr[1] - el[1]).toBeGreaterThan(0.2 * k);
@@ -1478,7 +1425,7 @@ describe("the poses", () => {
       const { waist } = poseBody(p.fit.skin as FitResult);
       for (const side of [0, 1]) {
         const sg = side === 0 ? 1 : -1;
-        const [sh, el, wr] = [p.place(GH(side)), p.place(ELBOW(side)), p.place(WRIST(side))];
+        const [sh, el, wr] = [p.place(ghOf(side)), p.place(elbowOf(side)), p.place(wristOf(side))];
         expect(Math.abs(wr[1] - waist.y)).toBeLessThan(0.03);
         expect(sg * wr[0] - waist.halfWidth).toBeGreaterThan(0.03);
         expect(sg * wr[0] - waist.halfWidth).toBeLessThan(0.08);
@@ -1550,13 +1497,13 @@ describe("the poses", () => {
       len(pose.anchors[u].rest as V3, pose.anchors[v].rest as V3) * k;
     for (const side of [0, 1]) {
       // The forearm and hand move whole; the humerus tilts, closer to its true length than unmoved.
-      expect(len(a[ELBOW(side)] as V3, a[WRIST(side)] as V3)).toBeCloseTo(
-        len(b[ELBOW(side)] as V3, b[WRIST(side)] as V3),
+      expect(len(a[elbowOf(side)] as V3, a[wristOf(side)] as V3)).toBeCloseTo(
+        len(b[elbowOf(side)] as V3, b[wristOf(side)] as V3),
         3,
       );
-      const upper = len(a[GH(side)] as V3, a[ELBOW(side)] as V3);
-      const unmoved = len(b[GH(side)] as V3, b[ELBOW(side)] as V3);
-      const whole = rest(GH(side), ELBOW(side));
+      const upper = len(a[ghOf(side)] as V3, a[elbowOf(side)] as V3);
+      const unmoved = len(b[ghOf(side)] as V3, b[elbowOf(side)] as V3);
+      const whole = rest(ghOf(side), elbowOf(side));
       console.info(
         `[body3d fit] humerus ${(upper * 100).toFixed(2)} cm, unmoved ${(unmoved * 100).toFixed(2)}, rest × height ${(whole * 100).toFixed(2)}`,
       );

@@ -1,4 +1,12 @@
-import type { Body3DPart, Body3DRig, FitLayer, FitMesh, FitResult, Vec3 } from "./body3dFit.ts";
+import type {
+  Body3DPart,
+  Body3DRig,
+  FitLayer,
+  FitMesh,
+  FitResult,
+  SkeletonJoints,
+  Vec3,
+} from "./body3dFit.ts";
 
 /**
  * The anatomical body in a pose. A view only: the fit (body3dFit.ts) stays what the numbers and tapes
@@ -154,6 +162,7 @@ function restJoints(
   parts: readonly Body3DPart[],
   meshes: readonly FitMesh[],
   partIds: readonly Uint16Array[],
+  bones?: SkeletonJoints,
 ): [SideRest, SideRest] {
   const collect = (want: (p: Body3DPart, x: Vec3) => boolean) => {
     const out: Vec3[] = [];
@@ -181,12 +190,15 @@ function restJoints(
       : or;
   const side = (s: "L" | "R"): SideRest => {
     const j = rig.joints[s === "L" ? "leftArm" : "rightArm"];
-    const gh: Vec3 = [j.root[0], j.y_root, j.root[1]];
+    // With the humerus placed (the skeleton file), the arm turns about its head's own centre and
+    // its hinge: a bone drawn there must stay in its socket. Without it, where the muscles suggest.
+    const placed = bones?.[s === "L" ? "HumerusL" : "HumerusR"];
+    const gh: Vec3 = placed ? [...placed.head] : [j.root[0], j.y_root, j.root[1]];
     const near = (code: string, y: number) =>
       collect((p, x) => p.code === code && p.side === s && Math.abs((x[1] as number) - y) < 0.012);
     const ulna = centre(near("Ulna", j.y_elbow), gh);
     const radius = centre(near("Radius", j.y_elbow), gh);
-    const elbow = mul(add(ulna, radius), 0.5);
+    const elbow: Vec3 = placed ? [...placed.hinge] : mul(add(ulna, radius), 0.5);
     // The hand's shells: the carpal block (short and dense), and the five rays, each a whole finger.
     const shells = new Map<number, Vec3[]>();
     meshes.forEach((m, mi) => {
@@ -375,7 +387,7 @@ function armShares(
   s: SideRest,
   p: Vec3,
   partId: number,
-  rigid: "forearm" | null,
+  rigid: "forearm" | "upper" | null,
   girdle: number,
   humerus: number,
   onTrunk: boolean,
@@ -396,6 +408,11 @@ function armShares(
     out.push([HUMERUS, armShare]);
     return;
   }
+  // The humerus itself: one rigid bone, the whole of the arm's turn.
+  if (rigid === "upper") {
+    out.push([UPPER, armShare]);
+    return;
+  }
   if (1 - wF > 1e-3) {
     const wU = smooth(dot(sub(p, s.gh), s.u) / s.upperLength, 0.15, 0.95);
     if (1 - wU > 1e-3) out.push([HUMERUS, armShare * (1 - wF) * (1 - wU)]);
@@ -410,11 +427,25 @@ function armShares(
   if (wH > 1e-3) handShare(s, p, partId, out, far * wH);
 }
 
+/** The trunk's own bones (the skeleton file's): no arm moves them. */
+const TRUNK_BONES = new Set([
+  "Rib",
+  "CostalCartilage",
+  "Vertebra",
+  "Disc",
+  "Sacrum",
+  "Coccyx",
+  "Manubrium",
+  "SternumBody",
+  "Xiphoid",
+]);
+
 /** The girdle's and the humerus's share on the trunk, by which muscle lies there. */
 function trunkShares(s: SideRest, p: Vec3, code: string): [girdle: number, humerus: number] {
   const x = Math.abs(p[0]);
   const [, y, z] = p;
   if (code === "Clavicle" || code === "Scapula") return [1, 0];
+  if (TRUNK_BONES.has(code)) return [0, 0];
   const back = 1 - smooth(z, -0.05, 0);
   const across = smooth(x, 0.035, 0.095);
   const high = smooth(y, 1.22, 1.3) * (1 - smooth(y, 1.46, 1.52));
@@ -486,10 +517,11 @@ function layerWeights(
         gh[2 * v] = g;
         gh[2 * v + 1] = h;
       } else {
-        const wH = smooth(dot(sub(p, s.gh), s.u), -0.06, 0.03);
+        const wH = part?.code === "Humerus" ? 1 : smooth(dot(sub(p, s.gh), s.u), -0.06, 0.03);
         gh[2 * v] = 1 - wH;
         gh[2 * v + 1] = wH;
         if (part?.code === "Ulna" || part?.code === "Radius") rigid[v] = 1;
+        else if (part?.code === "Humerus") rigid[v] = 2;
       }
     }
     const bones = new Uint8Array(4 * n);
@@ -503,7 +535,10 @@ function layerWeights(
         m.position[3 * v + 2] as number,
       ];
       const cls = m.cls[v] as number;
-      const move = flexMove(sides, p, cls);
+      // A flexed muscle swells; the bone under it does not.
+      const kind = parts[ids[v] as number]?.kind;
+      const move: Vec3 =
+        kind === "bone" || kind === "cartilage" ? [0, 0, 0] : flexMove(sides, p, cls);
       for (let k = 0; k < 3; k++)
         flex[3 * v + k] = Math.round(((move[k] as number) / FLEX_M) * 127);
       if (cls > 2) {
@@ -516,7 +551,7 @@ function layerWeights(
         sides[sd] as SideRest,
         p,
         ids[v] as number,
-        rigid[v] ? "forearm" : null,
+        rigid[v] === 1 ? "forearm" : rigid[v] === 2 ? "upper" : null,
         gh[2 * v] as number,
         gh[2 * v + 1] as number,
         cls === 0,
@@ -547,8 +582,9 @@ export function createPoseRig(
   parts: readonly Body3DPart[],
   muscle: readonly FitMesh[],
   partIds: readonly Uint16Array[],
+  bones?: SkeletonJoints,
 ): PoseRig {
-  const sides = restJoints(rig, parts, muscle, partIds);
+  const sides = restJoints(rig, parts, muscle, partIds, bones);
   const pivots = restPivots(sides);
   // Each pivot's anchors: its nearest muscle vertices on that side's arm or the trunk.
   const anchors: Anchor[] = pivots.map((rest, b) => {

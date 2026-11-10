@@ -12,10 +12,11 @@ import { bodiesOf, mockFetch, pathOf, renderAt } from "./utils.tsx";
 vi.mock("../src/components/inbody/Body3D.tsx", async () => {
   const { createElement } = await import("react");
   return {
-    Body3D: (p: { mode: string; hidden: boolean; lean: unknown; fat: unknown }) =>
+    Body3D: (p: { mode: string; layer?: string; hidden: boolean; lean: unknown; fat: unknown }) =>
       createElement("div", {
         "data-testid": "body-3d",
         "data-mode": p.mode,
+        "data-layer": p.layer,
         "data-hidden": String(p.hidden),
         "data-parts": p.lean && p.fat ? "lean+fat" : "none",
       }),
@@ -638,6 +639,20 @@ it("opens the 3D body on the block a scan has, and the missing one cannot be pic
   fireEvent.click(within(full).getByRole("button", { name: "Mỡ" }));
   expect(within(full).getByTestId("body-3d")).toHaveAttribute("data-mode", "fat");
   expect(within(full).getByRole("button", { name: "Mỡ" })).toHaveAttribute("aria-pressed", "true");
+  // The third view is the model's skeleton: the scan's view under it stays what it was.
+  expect(within(full).getByTestId("body-3d")).toHaveAttribute("data-layer", "muscle");
+  fireEvent.click(within(full).getByRole("button", { name: "Xương" }));
+  expect(within(full).getByTestId("body-3d")).toHaveAttribute("data-layer", "skeleton");
+  expect(within(full).getByTestId("body-3d")).toHaveAttribute("data-mode", "fat");
+  expect(within(full).getByRole("button", { name: "Xương" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(within(full).getByRole("button", { name: "Mỡ" })).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(within(full).getByRole("button", { name: "Cơ" }));
+  expect(within(full).getByTestId("body-3d")).toHaveAttribute("data-layer", "muscle");
+  expect(within(full).getByTestId("body-3d")).toHaveAttribute("data-mode", "lean");
+  fireEvent.click(within(full).getByRole("button", { name: "Mỡ" }));
   expect(
     within(full).getByText(
       "Mô hình vẽ từ số đo của lần gần nhất, không phải ảnh chụp. Chỗ chưa đo là ước tính.",

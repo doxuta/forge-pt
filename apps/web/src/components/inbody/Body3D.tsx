@@ -43,6 +43,8 @@ import type { Body3DScene, Pick, SceneColours } from "./body3dScene.ts";
 export type SegmentReadings = Record<InBodySegment, { kg: number; pct: number }>;
 export type Band = "under" | "normal" | "over";
 type Mode = "lean" | "fat";
+/** What the 3D body shows: its muscles (with the scan's view on them), or its skeleton. */
+export type Layer = "muscle" | "skeleton";
 type Stage = "loading" | "3d" | "flat";
 
 /** The sheet's normal band: lean mass 90–110 % of the device's standard, fat 80–160 % of normal. */
@@ -424,12 +426,16 @@ const GL_OPTIONS: WebGLContextAttributes = {
 const MODEL_URL =
   "https://sketchfab.com/3d-models/male-full-body-ecorche-ab11ebff89224f03bd75efede1164cf6";
 const LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/";
+/** The bones the sculpt lacks come from Z-Anatomy, shared alike: credited beside the sculpt. */
+const ATLAS_URL = "https://www.z-anatomy.com/";
+const ATLAS_LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/";
 
 /** What a part is, when it belongs to no muscle group. */
 const KIND_WORD: Partial<Record<PartKind, string>> = {
   tendon: "Gân",
   aponeurosis: "Cân cơ",
   bone: "Xương",
+  cartilage: "Sụn",
 };
 
 const SOURCE_WORD = {
@@ -672,14 +678,18 @@ export function Body3D({
   lean,
   fat,
   mode,
+  layer = "muscle",
   hidden,
 }: {
   lean: SegmentReadings | null;
   fat: SegmentReadings | null;
   mode: Mode;
+  layer?: Layer;
   hidden: boolean;
 }) {
-  const readings = mode === "lean" ? lean : fat;
+  // The scan's numbers are about muscle and fat: the skeleton shows without them.
+  const bones = layer === "skeleton";
+  const readings = bones ? null : mode === "lean" ? lean : fat;
   const shades = readings && shadesOf(mode, readings);
   const [stage, setStage] = useState<Stage>(() =>
     typeof WebGL2RenderingContext === "undefined" ? "flat" : "loading",
@@ -765,12 +775,13 @@ export function Body3D({
         mode,
         colours: solidColours(mode, readings),
         dark: document.documentElement.classList.contains("dark"),
+        layer,
       });
     paint();
     const theme = new MutationObserver(paint);
     theme.observe(document.documentElement, { attributeFilter: ["class"] });
     return () => theme.disconnect();
-  }, [live, mode, readings, stage]);
+  }, [live, mode, readings, stage, layer]);
 
   const flat = stage === "flat";
   const said = pick && pickLines(pick, hidden).join(". ");
@@ -781,7 +792,11 @@ export function Body3D({
       <div
         ref={box}
         role="img"
-        aria-label={describe(mode, readings, hidden)}
+        aria-label={
+          bones
+            ? t("Bộ xương của mô hình: cơ mờ đi, xương và sụn hiện rõ.")
+            : describe(mode, readings, hidden)
+        }
         className={`relative h-112 touch-pan-y select-none overflow-hidden ${stage === "3d" ? "cursor-grab active:cursor-grabbing" : ""}`}
       >
         {flat && <FlatBody shades={shades} />}
@@ -827,7 +842,7 @@ export function Body3D({
       <p aria-live="polite" className="sr-only">
         {stage === "3d" && said}
       </p>
-      {readings ? (
+      {bones ? null : readings ? (
         <Legend mode={mode} />
       ) : (
         <p className="mt-2 text-center t-foot text-text-2">
@@ -856,17 +871,21 @@ export function Body3D({
             </Segmented>
           </fieldset>
           <p className="mt-2 text-center t-cap2 text-text-2">
-            {pose === "stand"
-              ? t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ hay một vòng đo để xem.")
-              : `${t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ để xem.")} ${
-                  mode === "fat"
-                    ? t("Vòng đo và lớp mỡ chỉ hiện khi đứng.")
-                    : t("Vòng đo chỉ hiện khi đứng.")
-                }`}
+            {bones
+              ? t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một xương để xem tên.")
+              : pose === "stand"
+                ? t(
+                    "Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ hay một vòng đo để xem.",
+                  )
+                : `${t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ để xem.")} ${
+                    mode === "fat"
+                      ? t("Vòng đo và lớp mỡ chỉ hiện khi đứng.")
+                      : t("Vòng đo chỉ hiện khi đứng.")
+                  }`}
           </p>
           {/* The 10 tapes as buttons: a ring is a thin target, and VoiceOver or a keyboard
               cannot reach one. Each opens the same callout as a tap on its ring. */}
-          {pose === "stand" && (
+          {pose === "stand" && !bones && (
             <fieldset
               aria-label={t("Vòng đo")}
               className="mt-2 flex min-w-0 flex-wrap justify-center gap-1.5 border-0 p-0"
@@ -902,6 +921,22 @@ export function Body3D({
               rel="noreferrer"
             >
               CC BY 4.0
+            </a>
+            <a
+              className="press-dim flex min-h-11 items-center px-1 text-ink"
+              href={ATLAS_URL}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t("Xương sườn, cột sống, xương cánh tay và xương đùi từ Z-Anatomy, đã chỉnh sửa")}
+            </a>
+            <a
+              className="press-dim flex min-h-11 items-center px-1 text-ink"
+              href={ATLAS_LICENCE_URL}
+              target="_blank"
+              rel="noreferrer"
+            >
+              CC BY-SA 4.0
             </a>
           </p>
         </>

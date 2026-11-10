@@ -296,6 +296,7 @@ it("with WebGL 2, loads the scene, hands it the canvas, colours and labels, and 
   expect(live.update).toHaveBeenLastCalledWith({
     mode: "lean",
     dark: false,
+    layer: "muscle",
     colours: {
       segments: {
         rightArm: "#34c759",
@@ -587,6 +588,41 @@ it("offers three poses by keyboard, standing first, and keeps the tape sites to 
   expect(live.setPose).toHaveBeenLastCalledWith("stand");
   expect(screen.getByRole("group", { name: "Vòng đo" })).toBeInTheDocument();
   expect(screen.queryByText(/chỉ hiện khi đứng/)).toBeNull();
+});
+
+it("shows the skeleton without the scan's numbers: no labels, no legend, no tape chips", async () => {
+  withWebGl();
+  const live = fakeScene();
+  scene.mount.mockReturnValue(live);
+  const { rerender } = render(
+    <Body3D lean={LEAN} fat={FAT} mode="lean" layer="skeleton" hidden={false} />,
+  );
+  await screen.findByRole("group", { name: "Tư thế" });
+  // The scene is told, and gets no band colours: the numbers are about muscle and fat.
+  expect(live.update).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      layer: "skeleton",
+      colours: expect.objectContaining({ levels: null }),
+    }),
+  );
+  expect(screen.getByRole("img")).toHaveAccessibleName(
+    "Bộ xương của mô hình: cơ mờ đi, xương và sụn hiện rõ.",
+  );
+  expect(label("trunk")).toBeNull();
+  expect(screen.queryByText(/Chuẩn là/)).toBeNull();
+  expect(screen.queryByText("Lần đo này không có số từng vùng.")).toBeNull();
+  expect(screen.queryByRole("group", { name: "Vòng đo" })).toBeNull();
+  expect(screen.getByText(/Chạm vào một xương để xem tên/)).toBeInTheDocument();
+  // The atlas the bones come from is credited beside the sculpt, with its own licence.
+  expect(screen.getByRole("link", { name: "CC BY-SA 4.0" })).toHaveAttribute(
+    "href",
+    "https://creativecommons.org/licenses/by-sa/4.0/",
+  );
+  // Back to the muscles: the numbers and the chips return.
+  rerender(<Body3D lean={LEAN} fat={FAT} mode="lean" layer="muscle" hidden={false} />);
+  expect(live.update).toHaveBeenLastCalledWith(expect.objectContaining({ layer: "muscle" }));
+  expect(label("trunk")).not.toBeNull();
+  expect(screen.getByRole("group", { name: "Vòng đo" })).toBeInTheDocument();
 });
 
 it("says the fat layer also waits for standing, in the fat view only", async () => {

@@ -4,7 +4,8 @@ FORGE BODY3D: THE ANATOMICAL BODY'S DATA PIPELINE
 What it makes
 -------------
 From ~/Downloads/male_full_body_ecorche.zip (diegoluga "Male Full Body Ecorche", CC BY 4.0, see CREDITS.txt)
-to what the InBody screen loads, in apps/web/public/body3d/ (6.3 MB in all, none of it precached):
+and Z-Anatomy's atlas (CC BY-SA 4.0, fetched by build.sh, for the bones the sculpt lacks)
+to what the InBody screen loads, in apps/web/public/body3d/ (6.8 MB in all, none of it precached):
 
   ecorche.glb    4.0 MB  the whole sculpt at full resolution: 640,470 triangles, 348,656 vertices, 16 meshes
                          (one per sculpt subtool), its own UVs, normals and tangents; meshopt-compressed
@@ -15,7 +16,12 @@ to what the InBody screen loads, in apps/web/public/body3d/ (6.3 MB in all, none
   tex/*.webp     1.9 MB  the sculpt's 14 baseColor and 14 normal maps, 1024 px, WebP q86 / q92.
   skin.glb       0.3 MB  the skin envelope (70,000 triangles): one closed smooth surface over the sculpt, for
                          the translucent fat-and-skin shell the fit sizes to the tape girths.
-  body3d.json    80 kB   parts and their labels, the rig (centre lines, joints, the 10 tape sites), the list
+  skeleton.glb   0.5 MB  the bones the sculpt lacks, from Z-Anatomy, placed in the sculpt: 24 ribs and 20 costal
+                         cartilages, the sternum's three parts, 24 vertebrae and 23 discs, sacrum, coccyx, both
+                         humeri, femora, kneecaps and menisci: 106 parts, 112,029 triangles, two meshes (bone,
+                         cartilage), the same _PART and _LIMB attributes, so the fit and the pose move them with
+                         the muscles. Drawn only in the skeleton view ("Xương").
+  body3d.json    105 kB  parts and their labels, the rig (centre lines, joints, the 10 tape sites), the list
                          of maps, the credit line, the bundle's content version and file sizes (the app keeps
                          the files in Cache Storage under that version: one download, works offline).
                          Types: Body3DManifest in body3dFit.ts.
@@ -31,7 +37,8 @@ The rest model stands 1.7517 m; the fit scales it to the profile height.
 Run it
 ------
   tools/body3d/build.sh [zip]          about 90 s on an M-series Mac
-Needs python3 and node. The first run puts a venv (numpy, scipy, pillow, scikit-image) and the node tools
+Needs python3, node and Blender (on the PATH, or BLENDER=/path; only to read the atlas, once). The first run
+fetches the atlas (87 MB) and puts a venv (numpy, scipy, pillow, scikit-image, libigl) and the node tools
 (@gltf-transform 4.5.1, meshoptimizer 1.3.0) in ~/.cache/forge-3d (FORGE3D_CACHE), nothing in the repo.
 The zip is checked against its sha256. Then:  cd apps/web && npx vitest run test/body3dFit.test.ts
 
@@ -52,7 +59,51 @@ Stages (intermediates in ~/.cache/forge-3d/build)
   simplify_skin.mjs  meshoptimizer's simplifier, 334k -> 70k triangles (0.3 mm error)
   build_assets.py    raw GLBs, the WebP maps, body3d.json (with each site's rest girth, muscle and skin, and
                      the skin area per InBody segment)
+  blender/zanatomy_export.py, zanatomy_marks.py
+                     the atlas's bones and joint parts, and its landmark label lines, as plain arrays
+  build_skeleton.py  the missing bones placed (see The skeleton); skeleton_lib.py holds its geometry
+  simplify_skeleton.mjs  each part thinned to a triangle budget for its kind, never past 0.5 mm
+  build_skeleton_assets.py  skeleton.raw.glb; the parts, "skeleton.replaces" and "skeleton.joints" in body3d.json
   pack.mjs           meshopt compression, then links the maps into the sculpt's materials
+
+The skeleton (build_skeleton.py)
+--------------------------------
+The sculpt carries its own skull, jaw, teeth, hyoid, clavicles, scapulae, radius, ulna, hand, hip, tibia, fibula
+and foot bones, complete under the muscles. It has no ribs past the first pair, no vertebrae (a smooth rod along
+the back stands for the spine), no sacrum, no humerus, and at the knee one block for the femur's condyles and
+the kneecap. The atlas supplies those, each fitted by the sculpt's own bones round it (ICP of the atlas bone
+onto the sculpt's twin gives the frame; residuals 3-6 mm):
+  humerus   its head's centre (a sphere fitted to the head) goes where the scapula's fit puts it, its elbow
+            hinge (trochlea to capitulum) where the ulna's fit puts it, turned about its length to that hinge
+  femur     head where the hip bones' fit puts it; condyles and kneecap by an ICP onto the sculpt's knee block
+  sacrum    with the hip bones
+  thorax    sternum, ribs, cartilages and T1-T12 as one, by an ICP of sternum and first ribs onto the sculpt's
+            (scale 1.015); then each vertebra from C7 down slides front to back until its spinous tip lies on the
+            rod's rear face (0-26 mm, most at T9-T12: the sculpt's back is rounder), and the cage follows, in
+            full at the spine's depth and not at all at the sternum's
+  neck, loins   vertebra by vertebra between the skull's fit and the thorax's, the thorax's and the pelvis's
+Checked: every rib lies inside the sculpt's envelope (signed distance, libigl), the nearest 0-25 mm under it;
+left and right agree (elbow within 0.6 mm, humerus 31.5 cm, femur 39.5 cm both sides). The report of a run is
+$CACHE/build/skeleton_report.json. In the skeleton view the app hides the sculpt's stand-ins (the rod, its
+sternum, first ribs and knee blocks: body3d.json "skeleton.replaces") and draws the muscles as a faint film.
+The pose rig turns the arm about the placed humerus's head and hinge ("skeleton.joints").
+In the app the skeleton's meshes join the sculpt's list as passive ones (FitMesh.passive): they move by the
+muscles' fit, no tape reads them and the skin is not cleared off them, so the fit is the same to the byte with
+them or without (apps/web/test/body3dSkeleton.test.ts). Bone and cartilage take no flex bulge in a pose.
+The sculpt's eyeballs are blank spheres: the scene paints an iris and a pupil on them (body3dScene.ts, uEye).
+
+The studio (look at it, measure it)
+-----------------------------------
+  blender/inspect_blend.py   what is in a .blend: collections, object counts, names matching a word
+  blender/render_layers.py   any arrays as flat-coloured layers from named views (Workbench, orthographic):
+                             $CACHE/venv/bin/python writes a spec.json, then
+                             blender -b --factory-startup --python blender/render_layers.py -- spec.json
+  studio/shoot-app.mjs       the 3D card as the app draws it, any side, zoom, pose, mode, light and dark
+                             (Playwright WebKit against a running Forge; sets: views close poses poseclose fat
+                             bones all; ONLY=name,name for a few)
+  studio/probe-app.mjs       the InBody screen's console errors and how long the body takes to show
+  studio/grid.py             pictures as one labelled contact sheet;  studio/sheet.py  tall page captures as tiles
+Pictures go to $CACHE/studio. The sim stack these shoot against: docs/ops/sim.md.
 
 Labels (labels.json)
 --------------------

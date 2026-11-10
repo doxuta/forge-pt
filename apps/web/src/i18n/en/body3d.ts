@@ -52,4 +52,12 @@ export default {
   // The credit; "CC BY 4.0" beside it links the licence.
   "Mô hình giải phẫu “Male Full Body Ecorche” của Diego Luján García (diegoluga), đã chỉnh sửa":
     "Anatomy model “Male Full Body Ecorche” by Diego Luján García (diegoluga), modified",
+  // The skeleton view: the bones the sculpt lacks come from Z-Anatomy; "CC BY-SA 4.0" links its licence.
+  Sụn: "Cartilage",
+  "Bộ xương của mô hình: cơ mờ đi, xương và sụn hiện rõ.":
+    "The model's skeleton: the muscles fade, bones and cartilage show.",
+  "Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một xương để xem tên.":
+    "Drag to turn, pinch to zoom. Tap a bone to see its name.",
+  "Xương sườn, cột sống, xương cánh tay và xương đùi từ Z-Anatomy, đã chỉnh sửa":
+    "Ribs, spine, humerus and femur from Z-Anatomy, modified",
 } satisfies Record<string, string>;

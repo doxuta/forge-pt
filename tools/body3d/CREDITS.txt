@@ -16,8 +16,26 @@ The anatomical body (ecorche.glb, tex/*.webp, and skin.glb, which is derived fro
 
   The app must show the credit where the body is shown (body3d.json "credit" carries the line).
 
-No CC BY-SA asset is used (no Z-Anatomy, no BodyParts3D). No MakeHuman asset is used.
+The bones the sculpt lacks (skeleton.glb): ribs and their cartilages, sternum, vertebrae and discs, sacrum,
+coccyx, humerus, femur, kneecap, menisci
 
-Build-time tools (not shipped): numpy, SciPy, Pillow, scikit-image (BSD-style licences), meshoptimizer and
-glTF Transform (MIT). At runtime the app reads the meshes with three.js's GLTFLoader and MeshoptDecoder
+  Adapted from "Z-Anatomy, the libre 3D atlas of anatomy" (https://www.z-anatomy.com,
+  https://github.com/Z-Anatomy/Models-of-human-anatomy), by Gauthier Kervyn and others,
+  licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/),
+  itself from "BodyParts3D", The Database Center for Life Science, CC BY-SA 2.1 Japan
+  (https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html).
+
+  Changes made for Forge: 106 of the atlas's parts taken; each scaled and placed to fit the ecorche (see
+  README.txt, "The skeleton"); the rib cage deepened toward the sculpt's spine; meshes simplified and
+  compressed with meshopt; in the app reshaped with the body. The atlas file's sha256 is
+  e029688545627bd0214b269e1063143abb580aad72b2c2445d6d8a9a0d9da736 (Z-Anatomy.zip).
+
+  Share-alike: skeleton.glb is an adaptation of the atlas and is shared under CC BY-SA 4.0. It is a file of
+  its own beside the sculpt's (ecorche.glb stays CC BY 4.0); the app draws the two together. The app must
+  show this credit where the skeleton is shown (body3d.json "skeleton.credit" carries the line).
+
+No MakeHuman asset is used.
+
+Build-time tools (not shipped): numpy, SciPy, Pillow, scikit-image (BSD-style licences), libigl (MPL 2.0),
+meshoptimizer and glTF Transform (MIT), Blender (GPL; it only reads the atlas file). At runtime the app reads the meshes with three.js's GLTFLoader and MeshoptDecoder
 (MIT, already a dependency of apps/web).

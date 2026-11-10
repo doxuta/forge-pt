@@ -24,7 +24,7 @@ const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ "meshopt.encoder": MeshoptEncoder, "meshopt.decoder": MeshoptDecoder });
 
-for (const name of ["ecorche", "skin"]) {
+for (const name of ["ecorche", "skin", "skeleton"]) {
   const doc = await io.read(`${build}/${name}.raw.glb`);
   await doc.transform(
     meshopt({ encoder: MeshoptEncoder, level: "high", quantizationVolume: "scene" }),
@@ -45,6 +45,7 @@ for (const name of ["ecorche", "skin"]) {
   const files = [
     manifest.files.muscle,
     manifest.files.skin,
+    manifest.files.skeleton,
     ...new Set(Object.values(manifest.textures).flatMap((t) => [t.baseColor, t.normal])),
   ];
   const hash = createHash("sha256");
