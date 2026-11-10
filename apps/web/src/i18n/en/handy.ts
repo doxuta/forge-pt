@@ -25,6 +25,9 @@ export default {
   "Đổi số buổi là chuyển sang giáo án khác, nên các buổi trong tuần cũng đổi theo.":
     "Changing the number of sessions switches to another program, so the week's sessions change too.",
 
+  // Ghi bữa ăn: one of his own dishes saved with the protein left empty
+  "{kcal} kcal · chưa nhập đạm": "{kcal} kcal · protein not entered",
+
   // Hôm nay (SyncWaiting): what the outbox still holds
   "{n} lần ghi đang chờ kết nối để gửi.":
     "{n} entry is waiting for a connection.|{n} entries are waiting for a connection.",
