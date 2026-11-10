@@ -511,6 +511,33 @@ describe("POST /api/assistant", () => {
     expect(Date.now() - started).toBeLessThan(2_000);
   });
 
+  it("tells the model each taped site's standard and grade, as the Chuẩn số đo card shows them", async () => {
+    const { u, chat, ask, fake } = await setup();
+    const entries = (
+      [
+        ["chest", 82],
+        ["waist", 73],
+        ["shoulder", 97.3],
+        ["arm", 31],
+        ["forearm", 24],
+        ["wrist", 15],
+      ] as const
+    ).map(([site, cm]) => ({ site, readings: [cm], confirm: true }));
+    expect((await u.put("/api/profile", USER_A)).status).toBe(200);
+    expect((await u.post("/api/measurements", { entries })).status).toBe(200);
+    fake(answer([], "Ngực và vai của bạn đang dưới chuẩn."));
+    await ask("ngực tôi có nhỏ không?");
+    const system = (chat.mock.calls[0]![1] as ChatMessage[])[0]!.content as string;
+    const line = system.split("\n").find((l) => l.includes("Chuẩn số đo trong app"));
+    // Height 175 cm, wrist 15: by height and wrist for the upper body, half the height for the
+    // waist. The forearm and the wrist itself have no standard, the lower body no ankle yet.
+    expect(line).toContain("ngực 82 cm (chuẩn 88,2–94,4): dưới chuẩn");
+    expect(line).toContain("eo 73 cm (chuẩn dưới 87,5): tốt");
+    expect(line).toContain("vai 97,3 cm (chuẩn 104,5–110,1): dưới chuẩn");
+    expect(line).toContain("bắp tay 31 cm (chuẩn 27,7–31,1): vừa");
+    expect(line).not.toMatch(/cẳng tay|cổ tay|bắp chân/);
+  });
+
   it("answers 403 when AI is off for the user, without calling it", async () => {
     const { env, u, chat, ask } = await setup();
     await env.db.update(users).set({ aiEnabled: false }).where(eq(users.id, u.userId));
@@ -563,7 +590,7 @@ describe("POST /api/assistant", () => {
     );
     expect(system).toMatch(/Chỉ số BMI hiện tại \d+,\d: /);
     expect(system).toContain(
-      "Với chiều cao 175 cm, cân nặng trong mức bình thường là khoảng 56,7–70,1 kg.",
+      "Với chiều cao 175 cm, cân nặng trong mức bình thường là khoảng 56,7–70,4 kg.",
     );
     expect(system).toMatch(/Vòng eo chia chiều cao: 0,5 /);
     // And what the next session holds, for "buổi tập hôm nay có gì?".

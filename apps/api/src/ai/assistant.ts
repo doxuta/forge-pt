@@ -17,6 +17,7 @@ import {
   type FoodParse,
   formatNumberVi,
   GIRTH,
+  gradeSite,
   JARGON,
   JARGON_PATTERN,
   localDate,
@@ -31,14 +32,16 @@ import {
   SITES,
   type Site,
   setLogShape,
+  siteStandard,
   sportLogShape,
   type VerdictKind,
+  weightStandard,
 } from "@forge/engine";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDeps } from "../app.ts";
 import { loadTargets } from "../nutrition/targets.ts";
-import { measureEntry } from "../routes/body.ts";
+import { measureEntry, seriesOf } from "../routes/body.ts";
 import { parseBody as foodParseBody, foodToday } from "../routes/food.ts";
 import {
   FLAG_DAY_MESSAGE,
@@ -232,8 +235,6 @@ const BMI_VI: Record<BmiBand, string> = {
   over: "thừa cân",
   obese: "béo phì",
 };
-/** Vietnam MoH 2022's normal band, the same cut-offs as bmiBand. */
-const BMI_NORMAL = [18.5, 22.9] as const;
 const VERDICT_VI: Record<VerdictKind, string> = {
   unclear: "chưa đủ vài tuần cân gần đây để đọc",
   // Fat counts only above its healthy level (owner ruling 2026-11-04): a waist that grows while
@@ -297,6 +298,50 @@ function focusWhy(m: NonNullable<ProgressView["analysis"]>["focus"][number]): st
   return `${who}${m.verdict ? `; ${VERDICT_FOCUS_VI[m.verdict]}` : ""}${step}.`;
 }
 
+/**
+ * Each taped site against its standard, as the "Chuẩn số đo" card grades it (engine standards.ts),
+ * so "ngực tôi có nhỏ không?" gets the app's own answer; null with nothing graded.
+ */
+function standardsVi(
+  profile: { sex: "male" | "female"; heightCm: number },
+  series: Awaited<ReturnType<typeof seriesOf>>,
+): string | null {
+  const latest = (site: Site) =>
+    series[site].reduce<{ day: string; cm: number } | null>(
+      (best, log) => (!best || log.day > best.day ? log : best),
+      null,
+    )?.cm ?? null;
+  const body = { ...profile, wristCm: latest("wrist"), ankleCm: latest("ankle") };
+  const graded = SITES.flatMap((site) => {
+    const std = siteStandard(site, body);
+    const cm = latest(site);
+    return std && cm !== null ? [{ site, cm, std, grade: gradeSite(std, cm) }] : [];
+  });
+  if (graded.length === 0) return null;
+  // Fat makes a girth bigger too: over the waist's limit, "above" is not read as muscle.
+  const fatHigh = graded.some((g) => g.site === "waist" && g.grade === "above");
+  const lines = graded.map(({ site, cm, std, grade }) => {
+    const range =
+      std.lowCm === null
+        ? `dưới ${n1(Math.round((std.highCm + 0.1) * 10) / 10)}`
+        : `${n1(std.lowCm)}–${n1(std.highCm)}`;
+    const word =
+      std.kind === "limit"
+        ? grade === "above"
+          ? "vượt ngưỡng"
+          : "tốt"
+        : grade === "below"
+          ? "dưới chuẩn"
+          : grade === "within"
+            ? "vừa"
+            : fatHigh
+              ? "trên chuẩn"
+              : "tốt";
+    return `${SITE_SHORT_VI[site].toLowerCase()} ${n1(cm)} cm (chuẩn ${range}): ${word}`;
+  });
+  return `Chuẩn số đo trong app (mục Chuẩn số đo ở tab InBody; so với nam giới eo gọn cùng chiều cao và cỡ xương, chỉ để biết mình đang ở đâu, không phải chuẩn y tế): ${lines.join("; ")}.`;
+}
+
 export async function contextOf(
   db: AppDeps["db"],
   userId: string,
@@ -306,13 +351,14 @@ export async function contextOf(
   const quiet = <T>(p: Promise<T>) => p.catch(() => null);
   // Targets first: it writes this week's check-in, which the progress view reads again.
   const targets = await quiet(loadTargets(db, userId, at));
-  const [food, stats, progress, profile, engine, doneToday] = await Promise.all([
+  const [food, stats, progress, profile, engine, doneToday, series] = await Promise.all([
     quiet(foodToday(db, userId, at)),
     quiet(statsView(db, userId, at)),
     quiet(progressView(db, userId, at)),
     quiet(db.select().from(profiles).where(eq(profiles.userId, userId))).then((r) => r?.[0]),
     session ? null : quiet(loadEngineInputs(db, userId, at)),
     session ? null : quiet(todaySessions(db, userId, at)),
+    quiet(seriesOf(db, userId)),
   ]);
   // Screening limits, as Hôm nay shows them: a ceiling on protein, and no calorie target at all
   // (pregnant or breastfeeding: need rises above maintenance, NASEM 2023). The condition itself
@@ -410,9 +456,10 @@ export async function contextOf(
       `Chỉ số BMI hiện tại ${n1(bmiShown(b.bmi))}: ${BMI_VI[b.bmiBand]} (mốc Bộ Y tế 2022 cho người Việt: dưới 18,5 thiếu cân, 18,5–22,9 bình thường, 23–24,9 thừa cân, từ 25 béo phì).`,
     );
     if (profile) {
-      const m2 = (profile.heightCm / 100) ** 2;
+      // The same ends as the app's "Chuẩn số đo" card (engine standards.ts).
+      const w = weightStandard(profile.heightCm, null);
       out.push(
-        `Với chiều cao ${n1(profile.heightCm)} cm, cân nặng trong mức bình thường là khoảng ${n1(BMI_NORMAL[0] * m2)}–${n1(BMI_NORMAL[1] * m2)} kg.`,
+        `Với chiều cao ${n1(profile.heightCm)} cm, cân nặng trong mức bình thường là khoảng ${n1(w.lowKg)}–${n1(w.highKg)} kg.`,
       );
     }
     if (b.waistCm !== null)
@@ -446,6 +493,9 @@ export async function contextOf(
         `Sức nâng tối đa (ước tính, mức tạ nâng được đúng 1 lần) gần nhất: ${lifts.slice(0, 5).join("; ")}.`,
       );
   }
+  // Not part of the progress view: the tape alone is enough for it.
+  const sizes = profile && series ? standardsVi(profile, series) : null;
+  if (sizes) out.push(sizes);
   if (session) {
     out.push("Buổi đang tập (id | tên | đã xong | hiệp tới):");
     for (const e of session.exercises) {
