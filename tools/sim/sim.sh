@@ -25,6 +25,8 @@ case "$DATABASE_URL" in
   *) echo "refusing: a.env does not point at the sim database" >&2; exit 1 ;;
 esac
 cd "$ROOT"
+# As the production image does before it starts: a checkout with a new migration needs it applied.
+node packages/db/src/migrate-cli.ts
 node "$D/proxy.mjs" > "$D/proxy-$SIM_HTTPS_PORT.log" 2>&1 &
 trap 'kill %1 2>/dev/null' EXIT
 node apps/api/src/index.ts > "$D/api-$SIM_HTTPS_PORT.log" 2>&1
