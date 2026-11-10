@@ -342,7 +342,8 @@ it("shows an older weigh-in with its date, and one left out as waiting for a yes
       "Lần cân ngày 27/10 (56 kg) chưa được tính vào trung bình. Hãy cân lại sáng nay rồi nhập số mới.",
     ),
   ).toBeInTheDocument();
-  expect(within(sheet).getByLabelText("Cân nặng (kg)")).toHaveValue("");
+  // The field opens on the last weight that counted, never on the one left out.
+  expect(within(sheet).getByLabelText("Cân nặng (kg)")).toHaveValue("60,4");
 });
 
 it("hides every number of the nutrition card under Ẩn số, the bar's split too", async () => {
@@ -696,7 +697,9 @@ it("opens what a row still to do asks for, and leaves done rows plain", async ()
 
     fireEvent.click(within(list).getByRole("button", { name: /Cân buổi sáng/ }));
     let sheet = await screen.findByRole("dialog", { name: "Nhập cân nặng hôm nay" });
-    expect(within(sheet).getByLabelText("Cân nặng (kg)")).toHaveFocus();
+    // Opened on the last weight, to nudge: the sheet has the focus, so no keyboard comes up.
+    expect(within(sheet).getByLabelText("Cân nặng (kg)")).toHaveValue("60,4");
+    expect(sheet).toHaveFocus();
     fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
