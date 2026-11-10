@@ -107,7 +107,7 @@ it("keeps a weigh-in on the phone when the server cannot be reached, and sends i
   const tile = await card();
   expect(within(tile).getByText("80,2")).toBeInTheDocument();
   expect(within(tile).getByText("Chờ kết nối để gửi")).toBeInTheDocument();
-  const list = screen.getByRole("region", { name: "Việc hôm nay" });
+  const list = screen.getByRole("region", { name: "Việc cần làm" });
   expect(within(list).getByText("Cân buổi sáng").closest("button")).toBeNull();
   // Opened again it says so again, on the number that waits.
   const again = await openSheet();
