@@ -40,8 +40,10 @@ import {
   finishOf,
   firstOpen,
   type ItemView,
+  inSeconds,
   isFarOff,
   itemDone,
+  itemSkipped,
   kgText,
   loadsAny,
   logOf,
@@ -349,9 +351,13 @@ export function SessionPlayer({
       : [];
 
   // Inputs of the open set; they start over when the set, its exercise or its log changes. A set to
-  // do starts with the reps of the last one logged; RIR is still tapped on every set.
+  // do starts with the reps of the last one logged; the first one with last time's reps on it at
+  // this load (PlannedSet.lastReps), else the bottom of the range: the least that counts, and the
+  // right number after a step up in load. RIR is still tapped on every set.
   const formKey = open && openView ? `${key}:${openView.exerciseId}:${openLog?.id ?? "new"}` : null;
-  const lastReps = earlier.at(-1)?.reps;
+  const plannedOpen = open && openView ? openView.setAt(open.index) : null;
+  const startReps =
+    earlier.at(-1)?.reps ?? plannedOpen?.lastReps ?? plannedOpen?.targetReps[0] ?? null;
   const fresh = openLog
     ? {
         key: formKey,
@@ -362,7 +368,7 @@ export function SessionPlayer({
     : {
         key: formKey,
         kg: suggested === null ? "" : kgText(suggested),
-        reps: lastReps === undefined ? "" : String(lastReps),
+        reps: startReps === null ? "" : String(startReps),
         rir: null,
       };
   const [form, setForm] = useState<SetForm & { key: string | null }>(fresh);
@@ -1012,10 +1018,31 @@ export function SessionPlayer({
     </>
   );
 
-  const go = (itemKey: string | undefined) => {
+  const go = (itemKey: string | undefined, replace = false) => {
     setPicked(undefined);
-    onBai(itemKey);
+    onBai(itemKey, replace);
   };
+  // After this exercise's last set: the next one still to do, in plan order from here and then
+  // from the top, so one tap moves on. With none left the same place ends the session.
+  const at = viewItem ? a.plan.exercises.indexOf(viewItem) : -1;
+  const upNext =
+    live && viewItem && firstOfItem === null
+      ? [...a.plan.exercises.slice(at + 1), ...a.plan.exercises.slice(0, at)].find(
+          (e) => !itemDone(a, e),
+        )
+      : undefined;
+  const moveOn =
+    live && viewItem && firstOfItem === null
+      ? upNext
+        ? {
+            label: t("Bài tiếp: {name}", {
+              name: exName(viewOf(a, upNext).ex, viewOf(a, upNext).exerciseId),
+            }),
+            // In place of this page: "Quay lại" on the next exercise leads to the list.
+            onClick: () => go(upNext.itemKey, true),
+          }
+        : { label: t("Kết thúc buổi tập"), onClick: () => setSheet("finish") }
+      : undefined;
   const feedback = (
     <Block className="space-y-3">
       {error && (
@@ -1035,8 +1062,12 @@ export function SessionPlayer({
         <Page key={viewItem.itemKey}>
           <Navbar
             transparent
+            // In the row, not centred over it: a long name cuts off before the buttons on the
+            // right instead of running under them.
+            centerTitle={false}
+            titleClassName="min-w-0 flex-1"
             title={
-              <span aria-hidden="true" className="block max-w-[46vw] truncate">
+              <span aria-hidden="true" className="block truncate">
                 {exName(viewView.ex, viewView.exerciseId)}
               </span>
             }
@@ -1068,6 +1099,7 @@ export function SessionPlayer({
             onForm={onForm}
             onSave={onSave}
             onDelete={onDelete}
+            moveOn={moveOn}
             onPick={(ref) => {
               setPicked(ref);
               if (ref)
@@ -1305,6 +1337,9 @@ function ExerciseRow({
         <span className="min-w-0 flex-1">
           <span className="block t-head">{name}</span>
           <span className="mt-0.5 block t-sub text-text-2 num">{plannedLine(a, view)}</span>
+          {itemSkipped(a, item) && (
+            <span className="mt-0.5 block t-sub text-text-2">{t("Bỏ qua, chưa ghi hiệp nào")}</span>
+          )}
           {!done && loadsAny(view.ex, avoid) && (
             <span className="mt-0.5 block t-sub text-text-2">
               {t("Đụng chỗ đang đau, nên bỏ qua")}
@@ -1365,6 +1400,7 @@ function ExercisePage({
   onForm,
   onSave,
   onDelete,
+  moveOn,
   onPick,
   onWhy,
 }: {
@@ -1379,6 +1415,8 @@ function ExercisePage({
   onForm: (next: SetForm) => void;
   onSave: () => void;
   onDelete: () => void;
+  /** Live, once every set here is logged: the one tap onwards (the next exercise, or the end). */
+  moveOn?: { label: string; onClick: () => void };
   onPick: (ref: SetRef | null) => void;
   onWhy: (reasons: Reason[]) => void;
 }) {
@@ -1391,6 +1429,12 @@ function ExercisePage({
         <TextRows lines={lines} numbered={numbered} />
       </Section>
     );
+  // The sets come right under the photos, so the open set and its "Xong hiệp" fit a phone screen
+  // without a scroll; the video and the how-to follow. On a short screen the editor is brought
+  // above the fixed bar once (its scroll margin), never left under "Dừng khẩn cấp".
+  useEffect(() => {
+    document.querySelector("[data-editor]")?.scrollIntoView?.({ block: "nearest" });
+  }, []);
   return (
     <>
       <header className="px-[calc(var(--margin)+4px)] pt-3">
@@ -1405,10 +1449,6 @@ function ExercisePage({
           />
         </div>
       )}
-      <div className="px-[calc(var(--margin)+16px)] pt-2">
-        <ExerciseVideo exerciseId={view.exerciseId} />
-      </div>
-      {section("cach-lam-title", "Cách làm", view.ex?.cuesVi ?? [], true)}
       <Section id="hiep-title" title={t("Hiệp")} list>
         <ul className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
           {item.sets.map((_, i) => {
@@ -1417,6 +1457,9 @@ function ExercisePage({
             const planned = view.setAt(i);
             const next = a.nextLoads[k];
             const formOpen = k === key;
+            // Logged before a swap, on the exercise this one replaced: named for what it was, and
+            // read only here (this exercise's editor may have no kg field to keep its load).
+            const other = log && log.exerciseId !== view.exerciseId ? log.exerciseId : null;
             return (
               <SetRow
                 key={k}
@@ -1428,8 +1471,16 @@ function ExercisePage({
                 adjustedFrom={next?.from ?? null}
                 adjustReason={next?.reason}
                 done={log}
+                doneOn={
+                  other
+                    ? {
+                        name: exName(exerciseById(other), other),
+                        seconds: inSeconds(exerciseById(other)),
+                      }
+                    : undefined
+                }
                 onOpen={
-                  (log ? setsEditable : editable)
+                  !other && (log ? setsEditable : editable)
                     ? () => onPick(formOpen ? null : { itemKey: item.itemKey, index: i })
                     : undefined
                 }
@@ -1449,7 +1500,18 @@ function ExercisePage({
             );
           })}
         </ul>
+        {moveOn && (
+          <div className="mx-[var(--margin)] mt-4">
+            <Button large rounded onClick={moveOn.onClick}>
+              {moveOn.label}
+            </Button>
+          </div>
+        )}
       </Section>
+      <div className="px-[calc(var(--margin)+16px)] pt-4">
+        <ExerciseVideo exerciseId={view.exerciseId} />
+      </div>
+      {section("cach-lam-title", "Cách làm", view.ex?.cuesVi ?? [], true)}
       <LinkRow
         className="mt-6"
         aria-label={t("Cách Forge xếp bài {name}", { name })}

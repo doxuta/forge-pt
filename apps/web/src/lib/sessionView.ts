@@ -141,8 +141,13 @@ export const logOf = (a: ActiveSession, itemKey: string, i: number) =>
 export const itemDone = (a: ActiveSession, item: PlannedExercise): boolean =>
   a.ticks?.[item.itemKey] ?? item.sets.every((_, i) => logOf(a, item.itemKey, i));
 
+/** Ticked "Xong bài" with not one set logged: put aside, not done. */
+export const itemSkipped = (a: ActiveSession, item: PlannedExercise): boolean =>
+  itemDone(a, item) && !a.logs.some((l) => l.itemKey === item.itemKey);
+
+/** "n/m bài xong": the exercises done with at least one set logged (a bare tick is a skip). */
 export const doneCount = (a: ActiveSession) =>
-  a.plan.exercises.filter((e) => itemDone(a, e)).length;
+  a.plan.exercises.filter((e) => itemDone(a, e) && !itemSkipped(a, e)).length;
 
 /** Planned sets with no log yet, whatever the ticks say: a ticked exercise can still lack numbers. */
 export const unloggedCount = (a: ActiveSession) =>

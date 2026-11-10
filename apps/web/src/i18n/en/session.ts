@@ -43,6 +43,8 @@ export default {
   "{done}/{total} hiệp": "{done}/{total} sets",
   "Đụng chỗ đang đau, nên bỏ qua": "Loads the sore spot, best skipped",
   "Xong bài – {name}": "Done – {name}",
+  "Bỏ qua, chưa ghi hiệp nào": "Skipped, no set logged",
+  "Bài tiếp: {name}": "Next: {name}",
   "Cách làm": "How to do it",
   Hiệp: "Sets",
   "Cách Forge xếp bài {name}": "How Forge planned {name}",
@@ -59,6 +61,7 @@ export default {
   "{work} · còn dư {n} lần": "{work} · {n} rep left|{work} · {n} reps left",
   "Hiệp {n}": "Set {n}",
   "Xong: {summary}": "Done: {summary}",
+  "Xong với {name}: {summary}": "Done on {name}: {summary}",
   "Chưa có mức tạ. Chọn mức bạn làm được {lo}–{hi} lần mà vẫn còn dư khoảng 3 lần.":
     "No weight yet. Pick one you can lift {lo}–{hi} times with about 3 reps left.",
   "Chưa có mức tạ. Chọn mức bạn giữ được {lo}–{hi} giây.":
