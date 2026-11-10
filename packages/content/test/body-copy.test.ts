@@ -50,9 +50,9 @@ describe("body copy", () => {
       expect(SITE_SHORT_VI[site], site).toBeTruthy();
       expect(SITE_HOW_VI[site].length, site).toBeGreaterThan(30);
     }
-    expect(SITE_VI.chest).toBe("Vòng 1 – ngực");
-    expect(SITE_VI.waist).toBe("Vòng 2 – eo");
-    expect(SITE_VI.hip).toBe("Vòng 3 – mông");
+    expect(SITE_VI.chest).toBe("Ngực");
+    expect(SITE_VI.waist).toBe("Eo");
+    expect(SITE_VI.hip).toBe("Mông");
     expect([SITE_VI.shoulder, SITE_SHORT_VI.shoulder]).toEqual(["Vòng vai", "Vai"]);
     expect(SITE_EXAMPLE.shoulder).toBe(110);
     for (const site of ["arm", "forearm", "wrist", "thigh", "calf", "ankle"] as const)
@@ -64,7 +64,7 @@ describe("body copy", () => {
     expect(girthChange(waist!, false)).toBe("Gần như giữ nguyên so với 4 tuần trước");
     expect(girthDetail(waist!, false)).toContain("gần như giữ nguyên");
     // The row's number, the newest tape, never the window's mean (78,5) as if it were measured.
-    expect(girthDetail(waist!, false)).toContain("Vòng 2 – eo 78 cm,");
+    expect(girthDetail(waist!, false)).toContain("Eo 78 cm,");
     expect(girthDetail(READINGS[1]!, false)).toContain("Bắp tay (gồng) 34,4 cm,");
     expect(girthDetail(waist!, false)).toContain("1,2 cm");
     expect(girthChange(READINGS[1]!, false)).toBe("Tăng 1,3 cm so với 4 tuần trước");

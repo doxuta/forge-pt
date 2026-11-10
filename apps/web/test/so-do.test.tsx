@@ -49,9 +49,9 @@ it("lists all eleven sites, each with how to measure and a decimal keypad", asyn
   open();
   expect(await screen.findByRole("heading", { level: 1, name: "Nhập số đo" })).toBeInTheDocument();
   const names = [
-    "Vòng 1 – ngực",
-    "Vòng 2 – eo",
-    "Vòng 3 – mông",
+    "Ngực",
+    "Eo",
+    "Mông",
     "Vòng vai",
     "Bắp tay (gồng)",
     "Cẳng tay",
@@ -77,7 +77,7 @@ it("lists all eleven sites, each with how to measure and a decimal keypad", asyn
 
 it("saves the sites typed, skips the rest, and goes to Tiến độ", async () => {
   const { fetchMock, router } = open();
-  const chest = await site("Vòng 1 – ngực");
+  const chest = await site("Ngực");
   expect(save()).toBeDisabled();
   type(chest.getByRole("textbox", { name: "Lần 1 (cm)" }), "92");
   type(chest.getByRole("textbox", { name: "Lần 2 (cm)" }), "92,6");
@@ -106,7 +106,7 @@ it("shows the shoulder row, sends nothing for it when empty, and saves it when t
   expect(await shoulder.findByText("Nhập Vòng vai từ 60 đến 200 cm, ví dụ 110.")).toBeVisible();
   expect(save()).toBeDisabled();
   type(first, "");
-  const chest = await site("Vòng 1 – ngực");
+  const chest = await site("Ngực");
   type(chest.getByRole("textbox", { name: "Lần 1 (cm)" }), "82");
   expect(save()).toBeEnabled();
   type(first, "110,5");
@@ -124,7 +124,7 @@ it("shows the shoulder row, sends nothing for it when empty, and saves it when t
 
 it("saves the other sites with the shoulder left empty", async () => {
   const { fetchMock, router } = open();
-  type((await site("Vòng 1 – ngực")).getByRole("textbox", { name: "Lần 1 (cm)" }), "82");
+  type((await site("Ngực")).getByRole("textbox", { name: "Lần 1 (cm)" }), "82");
   fireEvent.click(save());
   await waitFor(() => expect(router.state.location.pathname).toBe("/tien-do"));
   expect(bodiesOf(fetchMock, "POST", "/api/measurements")).toEqual([
@@ -134,7 +134,7 @@ it("saves the other sites with the shoulder left empty", async () => {
 
 it("opens a third reading when two are too far apart, and only then", async () => {
   open();
-  const chest = await site("Vòng 1 – ngực");
+  const chest = await site("Ngực");
   type(chest.getByRole("textbox", { name: "Lần 1 (cm)" }), "90");
   type(chest.getByRole("textbox", { name: "Lần 2 (cm)" }), "91,2");
   expect(chest.getByText(/Hai lần đo lệch 1,2 cm, nhiều hơn 1 cm/)).toBeInTheDocument();
@@ -149,7 +149,7 @@ it("opens a third reading when two are too far apart, and only then", async () =
 
 it("keeps the third field while it is typed key by key, then saves the median", async () => {
   const { fetchMock, router } = open();
-  const hip = await site("Vòng 3 – mông");
+  const hip = await site("Mông");
   type(hip.getByRole("textbox", { name: "Lần 1 (cm)" }), "90");
   type(hip.getByRole("textbox", { name: "Lần 2 (cm)" }), "92");
   // "9" on the way to "91" is under the hip's 50 cm: the field and its prompt stay.
@@ -168,7 +168,7 @@ it("keeps the third field while it is typed key by key, then saves the median", 
 
 it("ignores a third reading once the pair agrees, so it neither blocks nor goes out", async () => {
   const { fetchMock, router } = open();
-  const hip = await site("Vòng 3 – mông");
+  const hip = await site("Mông");
   type(hip.getByRole("textbox", { name: "Lần 1 (cm)" }), "90");
   type(hip.getByRole("textbox", { name: "Lần 2 (cm)" }), "92");
   type(hip.getByRole("textbox", { name: "Lần 3 (cm)" }), "9");
@@ -235,7 +235,7 @@ it("asks about a jump, saves the rest, and sends the confirmation for that site 
       ),
     };
   });
-  type((await site("Vòng 3 – mông")).getByRole("textbox", { name: "Lần 1 (cm)" }), "95");
+  type((await site("Mông")).getByRole("textbox", { name: "Lần 1 (cm)" }), "95");
   const arm = await site("Bắp tay (gồng)");
   type(arm.getByRole("textbox", { name: "Lần 1 (cm)" }), "35");
   fireEvent.click(save());
@@ -244,7 +244,7 @@ it("asks about a jump, saves the rest, and sends the confirmation for that site 
       "Số này lệch hơn 1,5 cm so với lần đo ngày 20/11 (33 cm). Hãy đo lại theo hướng dẫn; nếu đúng là số trên thước, hãy xác nhận.",
     ),
   ).toBeInTheDocument();
-  expect((await site("Vòng 3 – mông")).getByText("Đã lưu.")).toBeInTheDocument();
+  expect((await site("Mông")).getByText("Đã lưu.")).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/so-do");
   fireEvent.click(arm.getByRole("button", { name: "Đúng, lưu số này" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/tien-do"));
@@ -274,7 +274,7 @@ it("clears a site on Đo lại, and leaves the old number out while numbers are 
 
 it("needs the network to save", async () => {
   open();
-  const chest = await site("Vòng 1 – ngực");
+  const chest = await site("Ngực");
   type(chest.getByRole("textbox", { name: "Lần 1 (cm)" }), "92");
   onlineManager.setOnline(false);
   expect(await screen.findByText("Cần mạng để lưu số đo.")).toBeInTheDocument();

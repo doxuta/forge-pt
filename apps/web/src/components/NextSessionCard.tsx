@@ -291,12 +291,12 @@ export function BlockRows({ plyo = [], core = [] }: { plyo?: string[]; core?: st
     <>
       {plyo.length > 0 && (
         <span className="block t-sub text-text-2">
-          {t("Plyometrics: {names}", { names: names(plyo) })}
+          {t("Bật nhảy: {names}", { names: names(plyo) })}
         </span>
       )}
       {core.length > 0 && (
         <span className="block t-sub text-text-2">
-          {t("Core: {names}", { names: names(core) })}
+          {t("Bụng: {names}", { names: names(core) })}
         </span>
       )}
     </>

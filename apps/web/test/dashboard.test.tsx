@@ -135,7 +135,7 @@ it("draws this week's sessions against the plan, with the streak line as a tick"
       "/api/stats": [200, statsOf({ thisWeekDone: done, weekTarget: 3, planned, totalDone: done })],
     });
     const { unmount } = renderAt("/");
-    const card = await screen.findByRole("region", { name: "Chỉ tiêu hôm nay" });
+    const card = await screen.findByRole("region", { name: "Chỉ tiêu" });
     const ring = await within(card).findByRole("progressbar", { name: "Buổi tập tuần này" });
     await waitFor(() => expect(ring).toHaveAttribute("aria-valuenow", now));
     const goal = planned ?? 3;
@@ -225,13 +225,13 @@ it("shows the streak in weeks as a number with one footnote", async () => {
     ],
   });
   renderAt("/");
-  // The minutes tile is gone: this week's sessions are a row of "Chỉ tiêu hôm nay".
+  // The minutes tile is gone: this week's sessions are a row of "Chỉ tiêu".
   const streak = await screen.findByRole("region", { name: "Chuỗi tuần" });
   expect(screen.queryByRole("region", { name: "Tuần này" })).toBeNull();
   expect(within(streak).getByText("3")).toBeInTheDocument();
   // One number, its unit and one footnote, like the weight tile beside it.
   expect(within(streak).getByText("tuần")).toBeInTheDocument();
-  expect(within(streak).getByText("đủ 3 buổi/tuần")).toBeInTheDocument();
+  expect(within(streak).getByText("cần 3 buổi mỗi tuần")).toBeInTheDocument();
 });
 
 it("names the muscles the next session trains, and copes with exercises it does not know", async () => {
@@ -499,7 +499,7 @@ it("puts the next session first on Hôm nay, above the day's list", async () => 
   });
   renderAt("/");
   const hero = await screen.findByRole("region", { name: "Buổi tiếp theo: Thân trên A" });
-  const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+  const list = await screen.findByRole("region", { name: "Việc cần làm" });
   expect(hero.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(hero).getByRole("button", { name: "Bắt đầu" })).toBeInTheDocument();
 });
@@ -630,7 +630,7 @@ it("lists the day's few things at the top, ticked from what was logged", async (
       ],
     },
   );
-  const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+  const list = await screen.findByRole("region", { name: "Việc cần làm" });
   // The habit state comes with the week's stats, after the targets.
   await within(list).findByText("Tập hôm nay");
   const rows = within(list).getAllByRole("listitem");
@@ -653,7 +653,7 @@ it("lists the day's few things at the top, ticked from what was logged", async (
 
   // One meal logged: what is left of each.
   openToday({ weighIn: { day: today, kg: 60.4, status: "ok" }, sleepMinutes: 330 }, [MEAL]);
-  const after = await screen.findByRole("region", { name: "Việc hôm nay" });
+  const after = await screen.findByRole("region", { name: "Việc cần làm" });
   expect(await within(after).findByText("còn 130 g")).toBeInTheDocument();
   expect(within(after).getByText("còn 1.860 kcal")).toBeInTheDocument();
   expect(after.textContent).not.toContain("chưa ghi");
@@ -661,7 +661,7 @@ it("lists the day's few things at the top, ticked from what was logged", async (
 
 it("speaks of the protein left over the list only once a meal is logged, on a rest day", async () => {
   const first = openToday({ sleepMinutes: 450 }, [], "/", habitOf(false, false));
-  const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+  const list = await screen.findByRole("region", { name: "Việc cần làm" });
   await within(list).findByText("hôm nay nghỉ cũng được");
   // Nothing logged is not "nothing eaten": no grams left to eat.
   expect(
@@ -670,7 +670,7 @@ it("speaks of the protein left over the list only once a meal is logged, on a re
   first.unmount();
 
   openToday({ sleepMinutes: 450 }, [MEAL], "/", habitOf(false, false));
-  const after = await screen.findByRole("region", { name: "Việc hôm nay" });
+  const after = await screen.findByRole("region", { name: "Việc cần làm" });
   expect(await within(after).findByText("còn 130 g")).toBeInTheDocument();
   expect(
     within(after).getByText("Hôm nay nghỉ tập. Còn 130 g đạm để cơ phục hồi sau các buổi trước."),
@@ -687,7 +687,7 @@ it("says a session is done without calling an unlogged day fed, then the protein
     ] as [number, unknown],
   };
   const first = openToday({}, [], "/", trained);
-  const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+  const list = await screen.findByRole("region", { name: "Việc cần làm" });
   // Today's sessions come after the stats: until then the session reads as only started.
   await within(list).findByText("đã xong");
   expect(
@@ -696,7 +696,7 @@ it("says a session is done without calling an unlogged day fed, then the protein
   first.unmount();
 
   openToday({}, [MEAL], "/", trained);
-  const after = await screen.findByRole("region", { name: "Việc hôm nay" });
+  const after = await screen.findByRole("region", { name: "Việc cần làm" });
   await within(after).findByText("đã xong");
   expect(await within(after).findByText("còn 130 g")).toBeInTheDocument();
   expect(within(after).getByText("Đã tập xong. Còn 130 g đạm để cơ phục hồi.")).toBeInTheDocument();
@@ -708,7 +708,7 @@ it("opens what a row still to do asks for, and leaves done rows plain", async ()
   Element.prototype.scrollIntoView = scroll;
   try {
     openToday({ sleepMinutes: 450 });
-    const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+    const list = await screen.findByRole("region", { name: "Việc cần làm" });
     await within(list).findByText("Tập hôm nay");
     // Last night's sleep is in: a plain row, nothing to open.
     expect(within(list).getByText("Ghi giấc ngủ đêm qua").closest("button")).toBeNull();
@@ -739,7 +739,7 @@ it("opens what a row still to do asks for, and leaves done rows plain", async ()
 
 it("opens the sleep sheet from its row, the same sheet as the + menu's", async () => {
   openToday();
-  const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+  const list = await screen.findByRole("region", { name: "Việc cần làm" });
   fireEvent.click(await within(list).findByRole("button", { name: /Ghi giấc ngủ đêm qua/ }));
   const sheet = await screen.findByRole("dialog", { name: "Ghi giấc ngủ" });
   fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
@@ -766,7 +766,7 @@ it("opens the meal sheet when Phân tích cơ thể's food row opens Hôm nay", 
 it("hides the checklist's figures with the Ẩn số button in the top bar", async () => {
   const today = localDate(new Date());
   openToday({ weighIn: { day: today, kg: 60.4, status: "ok" } }, [MEAL]);
-  const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+  const list = await screen.findByRole("region", { name: "Việc cần làm" });
   expect(await within(list).findByText("còn 130 g")).toBeInTheDocument();
   expect(within(list).getByText("60,4 kg")).toBeInTheDocument();
 
@@ -801,7 +801,7 @@ it("asks for no more protein when it is a ceiling (kidney disease)", async () =>
     ],
   });
   renderAt("/");
-  const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+  const list = await screen.findByRole("region", { name: "Việc cần làm" });
   await within(list).findByText("Ăn đủ calo");
   expect(within(list).queryByText("Ăn đủ đạm")).toBeNull();
   expect(list.textContent).not.toMatch(/đạm/);
@@ -823,7 +823,7 @@ it("says training is unfinished, not done, when today's session is only started"
     "/api/sessions/today": [200, []],
   });
   renderAt("/");
-  const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+  const list = await screen.findByRole("region", { name: "Việc cần làm" });
   expect(await within(list).findByText("đang tập dở")).toBeInTheDocument();
   expect(within(list).queryByText("đã xong")).toBeNull();
   expect(
@@ -872,7 +872,7 @@ it("speaks English on Hôm nay when English is on", async () => {
     renderAt("/");
     expect(await screen.findByRole("heading", { level: 1, name: "Today" })).toBeInTheDocument();
 
-    const list = await screen.findByRole("region", { name: "To do today" });
+    const list = await screen.findByRole("region", { name: "To do" });
     await within(list).findByText("Work out today");
     expect(
       within(list).getByText(
@@ -882,7 +882,7 @@ it("speaks English on Hôm nay when English is on", async () => {
     expect(within(list).getByText("Morning weigh-in")).toBeInTheDocument();
     expect(within(list).getByText("1/5 done")).toBeInTheDocument();
 
-    const rings = screen.getByRole("region", { name: "Today's targets" });
+    const rings = screen.getByRole("region", { name: "Targets" });
     expect(within(rings).getByText("Calories are estimates.")).toBeInTheDocument();
     expect(within(rings).getByRole("progressbar", { name: "Calories today" })).toBeInTheDocument();
     expect(await within(rings).findByText("3 more workouts planned")).toBeInTheDocument();
@@ -890,7 +890,7 @@ it("speaks English on Hôm nay when English is on", async () => {
 
     const streak = await screen.findByRole("region", { name: "Weekly streak" });
     expect(within(streak).getByText("weeks")).toBeInTheDocument();
-    expect(within(streak).getByText("3 workouts a week")).toBeInTheDocument();
+    expect(within(streak).getByText("3 workouts a week keep it")).toBeInTheDocument();
     const weight = await screen.findByRole("region", { name: "Weight" });
     expect(within(weight).getByText(/^Average 60[.,]2 kg$/)).toBeInTheDocument();
 
@@ -911,7 +911,7 @@ it("speaks English on Hôm nay when English is on", async () => {
   }
 });
 
-describe("Việc hôm nay on a marked day", () => {
+describe("Việc cần làm on a marked day", () => {
   const done = { weighIn: null, sleepMinutes: 450 };
   /** Everything else ticked: protein and calories from a meal over the targets. */
   const FULL = {
@@ -933,7 +933,7 @@ describe("Việc hôm nay on a marked day", () => {
 
   it("asks no weigh-in that nothing would use, and a day away can still be all done", async () => {
     open({ ...done, dayFlag: "travel" }, {}, []);
-    const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+    const list = await screen.findByRole("region", { name: "Việc cần làm" });
     expect(await within(list).findByText("3/3 xong")).toBeInTheDocument();
     expect(within(list).getByText("hôm nay không cần")).toBeInTheDocument();
     expect(within(list).queryByRole("button", { name: /Cân buổi sáng/ })).toBeNull();
@@ -945,7 +945,7 @@ describe("Việc hôm nay on a marked day", () => {
   it("still ticks a weigh-in made anyway", async () => {
     const today = localDate(new Date());
     open({ ...done, dayFlag: "sick", weighIn: { day: today, kg: 60.4, status: "ok" } }, {}, []);
-    const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+    const list = await screen.findByRole("region", { name: "Việc cần làm" });
     expect(await within(list).findByText("4/4 xong")).toBeInTheDocument();
   });
 
@@ -954,7 +954,7 @@ describe("Việc hôm nay on a marked day", () => {
     open({ ...done, dayFlag: "sick" }, {}, [
       { id: "s1", status: "done", startedAt: at, finishedAt: at, nameVi: "Thân trên A" },
     ]);
-    const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+    const list = await screen.findByRole("region", { name: "Việc cần làm" });
     expect(await within(list).findByText("đã xong")).toBeInTheDocument();
     expect(within(list).queryByText("không cần tập")).toBeNull();
     expect(within(list).getByText("4/4 xong")).toBeInTheDocument();
@@ -974,7 +974,7 @@ it("says when a wake time still to come goes under the night before", async () =
   vi.setSystemTime(new Date("2026-11-04T05:07:00+07:00"));
   try {
     openToday();
-    const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+    const list = await screen.findByRole("region", { name: "Việc cần làm" });
     fireEvent.click(await within(list).findByRole("button", { name: /Ghi giấc ngủ đêm qua/ }));
     const sheet = await screen.findByRole("dialog", { name: "Ghi giấc ngủ" });
     const wake = within(sheet).getByLabelText("Thức dậy");

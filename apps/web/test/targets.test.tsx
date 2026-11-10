@@ -156,7 +156,7 @@ it("keeps the card on today's saved copy offline, so the rings' link still lands
   ).toBeInTheDocument();
   expect(within(details).getByText("Đạm 160 g")).toBeInTheDocument();
   fireEvent.click(within(details).getByRole("button", { name: "Đóng" }));
-  const summary = screen.getByRole("region", { name: "Chỉ tiêu hôm nay" });
+  const summary = screen.getByRole("region", { name: "Chỉ tiêu" });
   expect(within(summary).getByRole("button", { name: /Chi tiết chỉ tiêu/ })).toBeInTheDocument();
   // The + menu reads today's weigh-in from the same copy as the weight card.
   fireEvent.click(screen.getByRole("button", { name: "Ghi" }));
@@ -230,7 +230,7 @@ it("sets no calorie target while pregnant or breastfeeding, and keeps protein an
     ),
   ).toBeInTheDocument();
   // Hôm nay's summary: what was eaten, with no target to close.
-  const summary = screen.getByRole("region", { name: "Chỉ tiêu hôm nay" });
+  const summary = screen.getByRole("region", { name: "Chỉ tiêu" });
   expect(within(summary).queryByText(/2\.360/)).toBeNull();
   expect(
     within(summary).getByText("Mang thai hoặc cho con bú: Forge không đặt chỉ tiêu calo."),

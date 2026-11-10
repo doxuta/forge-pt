@@ -1,4 +1,4 @@
-import { NOTE_HIDDEN, type Reason } from "@forge/engine";
+import { NOTE_FALLBACK, NOTE_HIDDEN, type Reason } from "@forge/engine";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { api } from "../lib/api.ts";
@@ -14,6 +14,9 @@ export const noteQueryOptions = queryOptions({
   queryKey: ["checkin", "note"],
   queryFn: () => api<WeeklyNoteReply>("/api/checkin/note"),
 });
+
+/** Shown for the server's NOTE_FALLBACK (a Vietnamese key: through t()). */
+const NO_NOTE = "Chưa có nhận xét cho tuần này.";
 
 /** A speech bubble with two lines of text in it (SF Symbols' text.bubble). Decorative. */
 function NoteGlyph({ className }: { className: string }) {
@@ -58,7 +61,13 @@ export function WeeklyNote() {
           <div className="flex gap-3 p-4">
             <NoteGlyph className="size-[22px] shrink-0 text-nutrition" />
             <p className="min-w-0 flex-1 t-body">
-              {data.by === "ai" ? (hidden ? t(NOTE_HIDDEN) : data.text) : t(data.text)}
+              {data.by === "ai"
+                ? hidden
+                  ? t(NOTE_HIDDEN)
+                  : data.text
+                : // The server's fallback sends the reader to a row of the card above; the row
+                  // right under this line opens the same reasons, so the short line is enough.
+                  t(data.text === NOTE_FALLBACK ? NO_NOTE : data.text)}
             </p>
           </div>
           <MoreRow onClick={() => setWhyOpen(true)}>{t("Tìm hiểu thêm về nhận xét tuần")}</MoreRow>

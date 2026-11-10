@@ -542,7 +542,7 @@ it("shows two weigh-ins as two plain numbers, and a chart only from the third", 
   expect(weight.querySelector("svg[role=img]")).toBeNull();
   const pair = within(weight).getByRole("img", { name: "Cân nặng: từ 80 tới 79,9 kg" });
   expect(pair).toHaveAttribute("data-two-points");
-  expect(pair.textContent).toBe("01/1080→02/1079,9kg-0,1 kg");
+  expect(pair.textContent).toBe("01/1080→02/1079,9 kg-0,1 kg");
   expect(screen.queryByText("Chấm: từng lần cân")).toBeNull();
   cleanup();
 
@@ -796,7 +796,7 @@ it("lists a lift's strength in plain words, next target and the expected range",
   const pair = within(strength).getByRole("img");
   expect(pair).toHaveAccessibleName("Sức nâng tối đa (ước tính) của Đẩy ngực ngang");
   expect(pair).toHaveAttribute("data-two-points");
-  expect(pair.textContent).toBe("13/1078,7→20/1080kg+1,3 kg");
+  expect(pair.textContent).toBe("13/1078,7→20/1080 kg+1,3 kg");
   expect(strength.querySelector("svg[role=img]")).toBeNull();
   fireEvent.click(
     within(strength).getByRole("button", { name: "Cách Forge tính tạ bài Đẩy ngực ngang" }),
@@ -1725,7 +1725,7 @@ describe("Tuần qua's sessions row says why", () => {
     ).toBeInTheDocument();
     cleanup();
     week = await row({ mark: "low", done: 0, planned: 4 }, 1);
-    expect(within(week).getByText("Đã tập 0 buổi, kế hoạch 4 buổi: thiếu.")).toBeInTheDocument();
+    expect(within(week).getByText("Chưa tập buổi nào, kế hoạch 4 buổi.")).toBeInTheDocument();
     expect(within(week).getByText(/tập ít buổi hơn kế hoạch/)).toBeInTheDocument();
     cleanup();
     week = await row({ mark: "unknown", done: 0, planned: 4 }, 7);

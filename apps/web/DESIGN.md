@@ -59,7 +59,7 @@ Mỗi chỉ số có đúng một màu, giống nhau trên mọi màn, cho glyph
 
 - Không đặt cỡ chữ bằng tay kiểu `text-[11px]` tới `text-[39px]`. Ngoại lệ duy nhất là nhãn tab bar `text-[10px] leading-3`: nó nằm dưới khoảng gate quét và giữ đúng cỡ của iOS.
 - Không letter-spacing và không chữ hoa toàn bộ. WebKit đã dàn chữ SF y như Core Text.
-- Số lớn dùng SF Pro Rounded (`--font-rounded`), như Fitness. Số nào thay đổi hoặc xếp thành cột thì thêm `.num` (tabular-nums); `.t-metric*` và `.t-ring` đã có sẵn. Đơn vị nhỏ hơn số và cùng màu chỉ số.
+- Số lớn dùng SF Pro Rounded (`--font-rounded`), như Fitness. Số nào thay đổi hoặc xếp thành cột thì thêm `.num` (tabular-nums); `.t-metric*` và `.t-ring` đã có sẵn. Đơn vị nhỏ hơn số và cùng màu chỉ số, cách số bằng một dấu cách thật nằm trong chính span đơn vị (`{" kg"}`), không chỉ bằng margin: thiếu nó thì trình đọc màn hình và chữ chép ra thành "0tuần", "55,4kg".
 - Viết số kiểu Việt bằng `numberVi()` ("1.240", "56,2") và `formatSigned()` ("+0,6") trong `lib/numbers.ts`. Không dùng `toFixed` để hiển thị.
 - Chữ có dấu chồng tầng (Ẫ, Ặ, Hồ) cần line-height khoảng 1,2 trở lên. `.t-cap2` vì thế lấy dòng 14px thay cho 13px của HIG. `TabPage` có `pt-5` để dấu trên tiêu đề không lọt vào mép mờ của thanh trên. Chỉ dùng `leading-none` cho glyph như "+" hay "−", không cho chữ.
 - `text-wrap: balance` (tiêu đề) và `pretty` (thẻ `p`) chỉ để làm đẹp. iPhone X bỏ qua chúng, nên đừng để bố cục phụ thuộc vào chúng.
@@ -139,6 +139,8 @@ Mỗi chỉ số có đúng một màu, giống nhau trên mọi màn, cho glyph
 - Danh sách cấm là `JARGON` trong `packages/engine/src/note.ts`. `copy-words` quét mọi chuỗi có chữ Việt có dấu trong `apps/web/src`, `apps/api/src`, `packages/content/src` và `packages/engine/src`. Các từ bị cấm: xu hướng, hiệu chỉnh, mức duy trì, sàng lọc, dự báo, tham chiếu, thâm hụt, deload, e1RM, RIR, sRPE, ăn chênh, quy ước tự đặt, mức vận động là, Ngưỡng tự đặt.
 - Card Thư viện (`packages/content`) được ghi một lần, trong ngoặc, ngay sau cách nói thường, đúng bốn thuật ngữ gốc `(RIR)`, `(deload)`, `(e1RM)`, `(sRPE)`: "còn dư mấy lần (RIR)", "tuần tập nhẹ (deload)". Từ cấm khác trong ngoặc vẫn trượt test.
 - Một nhận định trên màn hình gồm tiêu đề, độ chắc và đúng một câu (câu đầu, chữ `text-text`), kèm hình nhỏ nếu có (thanh, bảng). Các câu còn lại (con số, cách tính) mở trong sheet qua "Xem cách tính": dùng `Reading` và `ReadingSheet` (`components/Reading.tsx`), sheet in mỗi câu một dòng. Không để đoạn chữ xám 8 đến 13 dòng trên card (2026-11-11).
+- Trên một màn, tên màn không lặp lại trong tên từng section: Hôm nay có "Việc cần làm", "Chỉ tiêu", "Bữa ăn" (trước là "Việc hôm nay", "Chỉ tiêu hôm nay", "Bữa hôm nay": chín lần "hôm nay" trên một màn). Không để nhãn tiếng Anh khi có từ Việt quen dùng ("Bật nhảy", "Bụng" trên card buổi tập), và không viết câu kiểu máy in log ("Đã tập 0 buổi, kế hoạch 5 buổi: thiếu." thành "Chưa tập buổi nào, kế hoạch 5 buổi.").
+- Hai chỗ nói về cùng một kế hoạch phải dùng cùng con số: tile "Chuỗi tuần" nói "cần 4 trong 5 buổi mỗi tuần" cạnh vòng "/ 5 buổi", không nói "đủ 4 buổi/tuần" (`streakLine` trong `Highlights.tsx`).
 - Không dùng câu hỏi trần "Vì sao …?". Link nói rõ nó mở ra gì: "Tìm hiểu thêm về cân nặng trung bình", "Cách Forge chọn buổi tập này".
 - Nút đóng và quay lại không có chữ. Đó là nút kính × và chevron, tên đặt trong `aria-label="Đóng"` hoặc `aria-label="Quay lại"` (`SheetTitle`, `BackLink`).
 - Viết số kiểu Việt: "18,6", "2.580" (`numberVi`).

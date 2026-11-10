@@ -3,6 +3,7 @@ import type { HabitStatus, PlannedExercise, PlannedSession, WeekStreak } from "@
 import { onlineManager } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
+import { streakLine } from "../src/components/Highlights.tsx";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { mockFetch, renderAt } from "./utils.tsx";
@@ -178,7 +179,7 @@ it("shows the streak and this week's count on Hôm nay", async () => {
   const tile = await streakTile();
   expect(within(tile).getByText("2")).toBeInTheDocument();
   expect(within(tile).getByText("tuần")).toBeInTheDocument();
-  expect(within(tile).getByText("đủ 3 buổi/tuần")).toBeInTheDocument();
+  expect(within(tile).getByText("cần 3 buổi mỗi tuần")).toBeInTheDocument();
   expect(await screen.findByText("Còn 2 buổi theo kế hoạch")).toBeInTheDocument();
   expect(screen.queryByText("Tuần này đã đủ buổi")).not.toBeInTheDocument();
 });
@@ -190,7 +191,7 @@ it("shows only this week's count when there is no streak yet", async () => {
   // No streak yet is never a broken one: the tile reads 0 tuần and what it takes.
   const tile = await streakTile();
   expect(within(tile).getByText("0")).toBeInTheDocument();
-  expect(within(tile).getByText("đủ 3 buổi/tuần")).toBeInTheDocument();
+  expect(within(tile).getByText("Tập 3 buổi tuần này để bắt đầu chuỗi")).toBeInTheDocument();
   expect(await screen.findByText("Còn 3 buổi theo kế hoạch")).toBeInTheDocument();
   expect(screen.queryByText("Tuần này đã đủ buổi")).not.toBeInTheDocument();
 });
@@ -203,6 +204,31 @@ it("celebrates a week that already met its target", async () => {
   expect(within(tile).getByText("Tuần này đã đủ buổi")).toBeInTheDocument();
   expect(within(tile).getByText("3")).toBeInTheDocument();
   expect(await screen.findByText("Đủ buổi tuần này")).toBeInTheDocument();
+});
+
+it("says the streak's rule in the ring's own numbers, and ticks only a week that is met", () => {
+  const week = { streakWeeks: 2, thisWeekDone: 1, weekTarget: 4, planned: 5 };
+  // "đủ 4 buổi/tuần" beside a ring reading "/ 5 buổi" looked like two widgets disagreeing.
+  expect(streakLine(week)).toBe("cần 4 trong 5 buổi mỗi tuần");
+  expect(streakLine({ ...week, planned: 4 })).toBe("cần 4 buổi mỗi tuần");
+  // A copy saved before `planned` existed has the streak line only.
+  expect(streakLine({ ...week, planned: undefined })).toBe("cần 4 buổi mỗi tuần");
+  expect(streakLine({ ...week, streakWeeks: 0 })).toBe("Tập 4 buổi tuần này để bắt đầu chuỗi");
+  expect(streakLine({ ...week, thisWeekDone: 4 })).toBe("Tuần này đã đủ buổi");
+});
+
+it("wears the calendar on the streak tile until this week's sessions are enough", async () => {
+  // The tick's two strokes against the calendar's frame: told apart by the frame's <rect>.
+  const glyph = async () => (await streakTile()).querySelector("svg") as SVGElement;
+  cacheOwner();
+  mockFetch(stats({ streakWeeks: 0, thisWeekDone: 0, weekTarget: 3, totalDone: 0 }));
+  const short = renderAt("/");
+  expect((await glyph()).querySelector("rect")).not.toBeNull();
+  short.unmount();
+  mockFetch(stats({ streakWeeks: 3, thisWeekDone: 3, weekTarget: 3, totalDone: 12 }));
+  renderAt("/");
+  await within(await streakTile()).findByText("Tuần này đã đủ buổi");
+  expect((await glyph()).querySelector("rect")).toBeNull();
 });
 
 const NEXT = {

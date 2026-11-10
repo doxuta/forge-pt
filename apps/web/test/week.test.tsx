@@ -136,21 +136,21 @@ it("names each session's plyo and core lifts and the week's jumps (spec §4.1)",
     "Thân trên AĐã tập thứ Hai · 58 phút",
     "Thân dưới AĐã dừng Chủ nhật",
     `Thân dưới ASắp tới · khoảng 62 phút${[
-      `Plyometrics: ${nameOf("box-jump")}, medicine-ball-slam`,
-      `Core: ${nameOf("cable-crunch")}`,
+      `Bật nhảy: ${nameOf("box-jump")}, medicine-ball-slam`,
+      `Bụng: ${nameOf("cable-crunch")}`,
     ].join("")}`,
   ]);
-  expect(screen.getByText("Plyometrics cả tuần: 30–50 lần bật nhảy")).toBeInTheDocument();
+  expect(screen.getByText("Bật nhảy cả tuần: 30–50 lần")).toBeInTheDocument();
 });
 
 it("says the week's jumps as one number once none is left to plan, and nothing at 0", async () => {
   openWeek({ "/api/week": [200, { ...WEEK, plyoContacts: [24, 24] }] });
-  expect(await screen.findByText("Plyometrics cả tuần: 24 lần bật nhảy")).toBeInTheDocument();
+  expect(await screen.findByText("Bật nhảy cả tuần: 24 lần")).toBeInTheDocument();
   cleanup();
   // A copy saved before the count existed, or a week with no jumps: no line.
   openWeek({ "/api/week": [200, { ...WEEK, plyoContacts: [0, 0] }] });
   await screen.findByRole("list", { name: "Buổi tập" });
-  expect(screen.queryByText(/Plyometrics cả tuần/)).toBeNull();
+  expect(screen.queryByText(/Bật nhảy cả tuần/)).toBeNull();
 });
 
 it("speaks English on the rows and the jump count", async () => {
@@ -1042,7 +1042,10 @@ it("shows the weekly note under the calorie block and hides it with Ẩn số", 
     if (hide) localStorage.setItem(HIDE_NUMBERS_KEY, "1");
     else localStorage.removeItem(HIDE_NUMBERS_KEY);
     openWeek({ "/api/checkin/note": [200, { ...AI_NOTE, text: NOTE_FALLBACK, by: "forge" }] });
-    expect(await screen.findByText(NOTE_FALLBACK)).toBeInTheDocument();
+    // The server sends its long fallback, which points at a row of the card above; the screen
+    // says the short line, and the row right under it opens the same reasons.
+    expect(await screen.findByText("Chưa có nhận xét cho tuần này.")).toBeInTheDocument();
+    expect(screen.queryByText(NOTE_FALLBACK)).toBeNull();
     expect(note().textContent).not.toContain(NOTE_HIDDEN);
   }
 });

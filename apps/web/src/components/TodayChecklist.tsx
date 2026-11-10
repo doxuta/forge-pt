@@ -254,7 +254,7 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
   return (
     <Section
       id="viec-hom-nay"
-      title={t("Việc hôm nay")}
+      title={t("Việc cần làm")}
       action={
         <span className="t-sub text-text-2">{t("{count}/{total} xong", { count, total })}</span>
       }

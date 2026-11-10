@@ -288,7 +288,7 @@ export function SummaryCard({
     <>
       <Section
         id={titleId}
-        title={t("Chỉ tiêu hôm nay")}
+        title={t("Chỉ tiêu")}
         action={
           targets && (
             <button

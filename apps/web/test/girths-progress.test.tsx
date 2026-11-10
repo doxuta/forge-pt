@@ -98,13 +98,9 @@ it("lists every measured site with its latest value and its change over 4 weeks 
   open();
   const s = await girths();
   const row = async (name: string) => (await s.findByText(name)).closest(".row") as HTMLElement;
-  expect((await row("Vòng 2 – eo")).textContent).toBe(
-    "Vòng 2 – eoGiảm 2,6 cm so với 4 tuần trước85,6 cm",
-  );
+  expect((await row("Eo")).textContent).toBe("EoGiảm 2,6 cm so với 4 tuần trước85,6 cm");
   expect((await row("Bắp tay (gồng)")).textContent).toContain("Tăng 1,1 cm so với 4 tuần trước");
-  expect((await row("Vòng 3 – mông")).textContent).toContain(
-    "Gần như giữ nguyên so với 4 tuần trước",
-  );
+  expect((await row("Mông")).textContent).toContain("Gần như giữ nguyên so với 4 tuần trước");
   expect((await row("Bắp chân")).textContent).toContain("Mới đo, cần thêm vài tuần để so");
   // The seven sites never measured are one row that names them, not seven "Chưa đo" rows.
   expect(
@@ -134,10 +130,10 @@ it("is one sentence and the way to the measuring page while nothing is measured"
 it("opens a site's history with the change in full", async () => {
   open();
   const s = await girths();
-  fireEvent.click(await s.findByRole("button", { name: /^Vòng 2 – eo/ }));
-  const sheet = await screen.findByRole("dialog", { name: "Vòng 2 – eo" });
+  fireEvent.click(await s.findByRole("button", { name: /^Eo/ }));
+  const sheet = await screen.findByRole("dialog", { name: "Eo" });
   expect(within(sheet).getByText(/giảm 2,6 cm so với 4 tuần trước/)).toBeInTheDocument();
-  const chart = within(sheet).getByRole("img", { name: "Biểu đồ Vòng 2 – eo" });
+  const chart = within(sheet).getByRole("img", { name: "Biểu đồ Eo" });
   expect(chart.querySelectorAll("circle")).toHaveLength(5);
   expect(chart.innerHTML).not.toContain("NaN");
   // The one style: round gridlines, a date under each session, touch for the number.
@@ -158,7 +154,7 @@ it("opens a site's history with the change in full", async () => {
 it("goes to the measuring page, and says nothing about the day when not due", async () => {
   const { router } = open(body({ due: false }));
   const s = await girths();
-  await s.findByText("Vòng 2 – eo");
+  await s.findByText("Eo");
   expect(s.queryByText(/Đến lịch đo/)).toBeNull();
   fireEvent.click(s.getByRole("button", { name: "Nhập số đo" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/so-do"));
@@ -168,14 +164,14 @@ it("keeps every number out under Ẩn số, the chart too", async () => {
   localStorage.setItem(HIDE_NUMBERS_KEY, "1");
   open(body({ due: false }));
   const s = await girths();
-  await s.findByText("Vòng 2 – eo");
+  await s.findByText("Eo");
   // "4 tuần" is a duration and "Vòng 1" a name, not body numbers.
   const bare = (t: string | null | undefined) => t?.replaceAll(/4 tuần|Vòng \d/g, "");
   expect(bare((await screen.findByRole("region", { name: "Số đo" })).textContent)).not.toMatch(
     /\d/,
   );
-  fireEvent.click(s.getByRole("button", { name: /^Vòng 2 – eo/ }));
-  const sheet = await screen.findByRole("dialog", { name: "Vòng 2 – eo" });
+  fireEvent.click(s.getByRole("button", { name: /^Eo/ }));
+  const sheet = await screen.findByRole("dialog", { name: "Eo" });
   expect(within(sheet).queryByRole("img")).toBeNull();
   expect(bare(sheet.textContent)).not.toMatch(/\d/);
 });

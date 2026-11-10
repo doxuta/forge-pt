@@ -34,4 +34,20 @@ export default {
 
   // Charts: two plain numbers under three points.
   "không đổi": "no change",
+
+  // Copy pass: fewer "hôm nay" on Hôm nay, the streak's rule in the ring's own numbers, and the
+  // strings that read as log output or were left in English.
+  "Việc cần làm": "To do",
+  "Chỉ tiêu": "Targets",
+  "Bật nhảy": "Plyometrics",
+  "Bật nhảy: {names}": "Plyometrics: {names}",
+  "Bụng: {names}": "Core: {names}",
+  "Bật nhảy cả tuần: {count} lần":
+    "Plyometrics this week: {count} jump|Plyometrics this week: {count} jumps",
+  "Chưa có nhận xét cho tuần này.": "No note for this week yet.",
+  "Tập {n} buổi tuần này để bắt đầu chuỗi":
+    "Do {n} workout this week to start a streak|Do {n} workouts this week to start a streak",
+  "cần {n} trong {planned} buổi mỗi tuần": "{n} of {planned} workouts a week keep it",
+  "cần {n} buổi mỗi tuần": "{n} workout a week keeps it|{n} workouts a week keep it",
+  "Chưa tập buổi nào, kế hoạch {planned} buổi.": "No workout yet, {planned} planned.",
 } as const;

@@ -157,7 +157,7 @@ export function CheckinBlock() {
                 <span className="t-metric-xl text-nutrition-text">
                   {shown(numberVi(targetKcal), hidden)}
                 </span>
-                <span className="ml-1 t-head text-nutrition-text">{t("kcal mỗi ngày")}</span>
+                <span className="t-head text-nutrition-text">{` ${t("kcal mỗi ngày")}`}</span>
               </span>
             </p>
             {weekChange &&

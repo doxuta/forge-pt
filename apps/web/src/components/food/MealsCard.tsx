@@ -274,7 +274,7 @@ export function MealsCard({
     <>
       <Section
         id={titleId}
-        title={past ? t("Bữa ăn") : t("Bữa hôm nay")}
+        title={t("Bữa ăn")}
         action={
           <DayChoice
             value={day}

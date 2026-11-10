@@ -298,7 +298,7 @@ function Week() {
             </ul>
             {data.plyoContacts && data.plyoContacts[1] > 0 && (
               <p className="mx-[var(--margin)] mt-3 t-sub text-text-2">
-                {t("Plyometrics cả tuần: {count} lần bật nhảy", {
+                {t("Bật nhảy cả tuần: {count} lần", {
                   count: jumps(data.plyoContacts),
                   n: data.plyoContacts[1],
                 })}

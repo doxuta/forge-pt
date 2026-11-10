@@ -20,7 +20,7 @@ const DAY: DayState = {
 };
 const line = (d: Partial<DayState>) => todayHeadline({ ...DAY, ...d });
 
-describe("the line over Việc hôm nay", () => {
+describe("the line over Việc cần làm", () => {
   it("asks nothing of a sick day, even with everything still open", () => {
     expect(line({ sick: true })).toBe("Hôm nay nghỉ cho khoẻ. Chỉ cần ăn đủ và ngủ sớm.");
     // Trained in the morning, ill by the evening: the session is not forgotten.
@@ -127,7 +127,7 @@ describe("the line over Việc hôm nay", () => {
   });
 });
 
-describe("the line over Việc hôm nay in English", () => {
+describe("the line over Việc cần làm in English", () => {
   it("has an English sentence for every shape, the numbers filled in", () => {
     setLangForTest("en");
     expect(line({ trained: true })).toBe("Workout done. 88 g of protein left to help you recover.");

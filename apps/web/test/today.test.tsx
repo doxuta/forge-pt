@@ -165,9 +165,9 @@ it("names the plan's plyo and core lifts on the card, and has no row for none (s
   mockFetch({ "/api/sessions/next": [200, { slotKey: "lower_a", plan: LOWER }] });
   renderAt("/");
   expect(
-    await screen.findByText(`Plyometrics: ${nameOf("box-jump")}, ${nameOf("broad-jump")}`),
+    await screen.findByText(`Bật nhảy: ${nameOf("box-jump")}, ${nameOf("broad-jump")}`),
   ).toBeInTheDocument();
-  expect(screen.getByText(`Core: ${nameOf("cable-crunch")}`)).toBeInTheDocument();
+  expect(screen.getByText(`Bụng: ${nameOf("cable-crunch")}`)).toBeInTheDocument();
   expect(screen.getByText("4 bài · khoảng 55 phút")).toBeInTheDocument();
 });
 
@@ -176,8 +176,8 @@ it("shows no Plyometrics or Core row on a plan without either", async () => {
   mockFetch({ "/api/sessions/next": [200, { slotKey: "upper_a", plan: PLAN }] });
   renderAt("/");
   await screen.findByText("2 bài · khoảng 55 phút");
-  expect(screen.queryByText(/^Plyometrics:/)).toBeNull();
-  expect(screen.queryByText(/^Core:/)).toBeNull();
+  expect(screen.queryByText(/^Bật nhảy:/)).toBeNull();
+  expect(screen.queryByText(/^Bụng:/)).toBeNull();
 });
 
 // The PWA asks before it updates (registerType "prompt"), so a phone can run an old bundle whose
@@ -201,8 +201,8 @@ it("still shows and starts a plan holding a lift this bundle does not know", asy
   ).toBeInTheDocument();
   expect(screen.getByText("3 bài · khoảng 55 phút")).toBeInTheDocument();
   // Unknown: in no row; the known core lift still is.
-  expect(screen.queryByText(/^Plyometrics:/)).toBeNull();
-  expect(screen.getByText(`Core: ${nameOf("cable-crunch")}`)).toBeInTheDocument();
+  expect(screen.queryByText(/^Bật nhảy:/)).toBeNull();
+  expect(screen.getByText(`Bụng: ${nameOf("cable-crunch")}`)).toBeInTheDocument();
   // Lý do names it by its id.
   fireEvent.click(screen.getByRole("button", { name: "Cách Forge chọn buổi tập này" }));
   const why = await screen.findByRole("dialog", { name: "Tìm hiểu thêm" });

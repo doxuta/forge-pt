@@ -120,8 +120,8 @@ function openToday(routes: Record<string, Reply> = {}, user: Owner = OWNER) {
   return { fetchMock, ...renderAt("/") };
 }
 
-const ringsCard = () => screen.findByRole("region", { name: "Chỉ tiêu hôm nay" });
-const mealsCard = () => screen.findByRole("region", { name: "Bữa hôm nay" });
+const ringsCard = () => screen.findByRole("region", { name: "Chỉ tiêu" });
+const mealsCard = () => screen.findByRole("region", { name: "Bữa ăn" });
 // With nothing logged today the calorie line is no "Còn 2.360 kcal" (that reads "ate nothing"):
 // it is the next step, a button that opens the meal sheet; the protein line says nothing is logged.
 const FIRST_MEAL = "Ghi bữa đầu tiên";
@@ -982,7 +982,7 @@ it("speaks English on the meals list, a logged dish's sheet and the undo note", 
     // A dish typed in English: the name is the user's own words, shown as typed.
     const rice = eaten(own("Rice", 600, 25), "12:15");
     openToday({ "/api/food/today": [200, todayOf([rice])] });
-    const meals = await screen.findByRole("region", { name: "Today's meals" });
+    const meals = await screen.findByRole("region", { name: "Meals" });
     expect(await within(meals).findByRole("heading", { level: 3 })).toHaveTextContent("Lunch");
     const row = within(meals).getByRole("button", { name: /^Rice/ });
     expect(row).toHaveTextContent("12:15 · 600 kcal · 25 g protein");
@@ -1354,7 +1354,7 @@ it("lists yesterday's dishes from the day switch, to change or delete them there
     // Back on Hôm nay.
     fireEvent.change(day, { target: { value: TODAY } });
     expect(await within(meals).findByText("Chưa ghi món nào hôm nay.")).toBeInTheDocument();
-    expect(within(meals).getByRole("heading", { level: 2 })).toHaveTextContent("Bữa hôm nay");
+    expect(within(meals).getByRole("heading", { level: 2 })).toHaveTextContent("Bữa ăn");
   }));
 
 it("says a past day needs the network when it cannot be read", async () => {
@@ -1387,7 +1387,7 @@ it("goes back to Hôm nay once midnight takes the picked day out of the week", (
       ),
     );
     expect(await within(meals).findByRole("button", { name: /^Phở bò/ })).toBeInTheDocument();
-    expect(within(meals).getByRole("heading", { level: 2 })).toHaveTextContent("Bữa hôm nay");
+    expect(within(meals).getByRole("heading", { level: 2 })).toHaveTextContent("Bữa ăn");
     expect(within(meals).getByLabelText("Ngày")).toHaveDisplayValue("Hôm nay");
   }));
 
@@ -1483,7 +1483,7 @@ it("logs a 23:50 dinner tapped at 00:01 on the day the time was picked", async (
   }
 });
 
-it("says enough from 90 % on the rings, as Việc hôm nay ticks it", async () => {
+it("says enough from 90 % on the rings, as Việc cần làm ticks it", async () => {
   openToday({ "/api/food/today": [200, todayOf([eaten(own("Cơm nhà", 2150, 150), "12:00")])] });
   const card = await ringsCard();
   expect(await within(card).findByText("Đã đủ, còn 210 kcal tới chỉ tiêu")).toBeInTheDocument();

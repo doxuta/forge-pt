@@ -383,7 +383,7 @@ function WeightBody({ data }: { data: ProgressView }) {
       </p>
       <p>
         <span className="t-metric-xl text-body-text">{kg(lastWeighIn.kg)}</span>
-        <span className="ml-1 t-head text-body-text">kg</span>
+        <span className="t-head text-body-text"> kg</span>
       </p>
       {lastWeighIn.status === "excluded" && (
         <p className="t-sub text-text-2">{t("Chưa tính vào trung bình.")}</p>
@@ -1035,7 +1035,7 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
         <>
           <p>
             <span className="t-metric text-training-text">{kg(last.e1rm)}</span>
-            <span className="ml-1 t-sub font-semibold text-training-text">kg</span>
+            <span className="t-sub font-semibold text-training-text"> kg</span>
           </p>
           <p className="t-foot text-text-2">{t("Sức nâng tối đa (ước tính)")}</p>
           {lift.points.length === 2 ? (
@@ -1645,11 +1645,17 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
                       (sessions.mark === "ok" &&
                         (check.flaggedDays === 0 ||
                           sessions.done >= Math.max(1, sessions.planned - 1)))
-                    ? t("Đã tập {done} buổi, kế hoạch {planned} buổi: {mark}.", {
-                        done: sessions.done,
-                        planned: sessions.planned,
-                        mark: word(sessions.mark),
-                      })
+                    ? sessions.done === 0 && sessions.mark === "low"
+                      ? // Said as a person would: "Đã tập 0 buổi, kế hoạch 5 buổi: thiếu." read
+                        // as log output. The dot beside the name carries the mark.
+                        t("Chưa tập buổi nào, kế hoạch {planned} buổi.", {
+                          planned: sessions.planned,
+                        })
+                      : t("Đã tập {done} buổi, kế hoạch {planned} buổi: {mark}.", {
+                          done: sessions.done,
+                          planned: sessions.planned,
+                          mark: word(sessions.mark),
+                        })
                     : t(
                         "Đã tập {done} buổi, kế hoạch {planned} buổi. Có {n} ngày khác thường nên không tính là thiếu.",
                         { done: sessions.done, planned: sessions.planned, n: check.flaggedDays },

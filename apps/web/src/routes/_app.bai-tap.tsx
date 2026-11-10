@@ -105,7 +105,7 @@ function ExerciseList({
       words.every((w) => found(HAYSTACK.get(e.id) ?? [], w)),
   );
   const chips: Array<[Chip, string]> = [
-    ["plyometric", t("Plyometrics")],
+    ["plyometric", t("Bật nhảy")],
     ["core", t("Core")],
     ...MUSCLE_CHIPS.map((m): [Chip, string] => [m, capital(t(MUSCLE_VI[m]))]),
   ];

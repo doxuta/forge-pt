@@ -508,7 +508,7 @@ export function TwoPoints({
       <span>
         <span className="block t-cap text-text-2">{to.when}</span>
         <span className={`${figure} text-text`}>{format(to.value)}</span>
-        {unit && <span className="ml-1 t-sub font-semibold text-text">{unit}</span>}
+        {unit && <span className="t-sub font-semibold text-text">{` ${unit}`}</span>}
       </span>
       <span className="num ml-auto pb-0.5 t-sub text-text-2">
         {delta === 0 ? t("không đổi") : `${formatSigned(delta)} ${changeUnit}`.trim()}

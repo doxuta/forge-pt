@@ -7,9 +7,9 @@ import { ddmm, formatNumberVi, GIRTH, type GirthReading, type Site } from "@forg
  */
 
 export const SITE_VI: Record<Site, string> = {
-  chest: "Vòng 1 – ngực",
-  waist: "Vòng 2 – eo",
-  hip: "Vòng 3 – mông",
+  chest: "Ngực",
+  waist: "Eo",
+  hip: "Mông",
   shoulder: "Vòng vai",
   arm: "Bắp tay (gồng)",
   forearm: "Cẳng tay",

@@ -93,7 +93,7 @@ export function WeightCard() {
             {last ? (
               <span className="block">
                 <span className={`t-metric ${TONE_FIGURE.weight}`}>{kg(last.kg)}</span>
-                <span className={`ml-1 t-sub font-semibold ${TONE_FIGURE.weight}`}>kg</span>
+                <span className={`t-sub font-semibold ${TONE_FIGURE.weight}`}> kg</span>
               </span>
             ) : (
               <span className="block t-sub text-text-2">{t("Chưa có lần cân nào")}</span>

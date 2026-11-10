@@ -603,9 +603,9 @@ it("shows two scans as two plain numbers a figure, never a chart of one segment"
   open({ view: FULL });
   const history = await screen.findByRole("region", { name: "Lịch sử" });
   const rows = [
-    ["Cân nặng: từ 57 tới 56,1 kg", "22/0457→03/1156,1kg-0,9 kg"],
-    ["Cơ xương: từ 29,9 tới 28,5 kg", "22/0429,9→03/1128,5kg-1,4 kg"],
-    ["Tỉ lệ mỡ: từ 7,2 tới 9,9 %", "22/047,2→03/119,9%+2,7 điểm"],
+    ["Cân nặng: từ 57 tới 56,1 kg", "22/0457→03/1156,1 kg-0,9 kg"],
+    ["Cơ xương: từ 29,9 tới 28,5 kg", "22/0429,9→03/1128,5 kg-1,4 kg"],
+    ["Tỉ lệ mỡ: từ 7,2 tới 9,9 %", "22/047,2→03/119,9 %+2,7 điểm"],
   ] as const;
   for (const [name, text] of rows) {
     const pair = within(history).getByRole("img", { name });

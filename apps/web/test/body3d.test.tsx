@@ -422,13 +422,10 @@ it("names a tapped muscle and its group, and a tapped tape ring's girth, hidden 
     y: 180,
   };
   act(() => inputOf().onPick?.(waist));
-  expect(callout()).toHaveTextContent("Vòng 2 – eo73 cmSố đo của bạn · Mô hình 73 cm");
-  expect(spoken()).toBe("Vòng 2 – eo: 73 cm. Số đo của bạn. Trên mô hình: 73 cm");
+  expect(callout()).toHaveTextContent("Eo73 cmSố đo của bạn · Mô hình 73 cm");
+  expect(spoken()).toBe("Eo: 73 cm. Số đo của bạn. Trên mô hình: 73 cm");
   // Its button under the figure shows it picked.
-  expect(screen.getByRole("button", { name: "Vòng 2 – eo" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  expect(screen.getByRole("button", { name: "Eo" })).toHaveAttribute("aria-pressed", "true");
   // The arm's tape is taken flexed; the model says its arm hangs relaxed at that size.
   act(() => inputOf().onPick?.({ ...waist, site: "arm" }));
   expect(callout()).toHaveTextContent("Thả lỏng, to bằng lúc gồng");
@@ -437,7 +434,7 @@ it("names a tapped muscle and its group, and a tapped tape ring's girth, hidden 
   expect(spoken()).toBe("Khí quản. Trachea");
   act(() => inputOf().onPick?.(waist));
   rerender(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden />);
-  expect(callout()).toHaveTextContent("Vòng 2 – eo•••Số đo của bạn · Mô hình •••");
+  expect(callout()).toHaveTextContent("Eo•••Số đo của bạn · Mô hình •••");
   expect(callout()).not.toHaveTextContent("73");
   expect(spoken()).not.toContain("73");
 
@@ -525,9 +522,9 @@ it("opens each tape's girth from a row of buttons, for a finger, VoiceOver or a 
   const row = await screen.findByRole("group", { name: "Vòng đo" });
   const buttons = within(row).getAllByRole("button");
   expect(buttons.map((b) => b.textContent)).toEqual([
-    "Vòng 1 – ngực",
-    "Vòng 2 – eo",
-    "Vòng 3 – mông",
+    "Ngực",
+    "Eo",
+    "Mông",
     "Bắp tay (gồng)",
     "Cẳng tay",
     "Cổ tay",

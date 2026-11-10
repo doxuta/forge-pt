@@ -37,8 +37,8 @@ it("lists the whole catalog and narrows it with the Plyometrics, Core and muscle
   expect(screen.getByRole("region", { name: `${EXERCISES.length} bài` })).toBeInTheDocument();
 
   // The two chips carry exactly these words.
-  const plyo = screen.getByRole("button", { name: "Plyometrics" });
-  expect(plyo).toHaveTextContent(/^Plyometrics$/);
+  const plyo = screen.getByRole("button", { name: "Bật nhảy" });
+  expect(plyo).toHaveTextContent(/^Bật nhảy$/);
   fireEvent.click(plyo);
   expect(plyo).toHaveAttribute("aria-pressed", "true");
   expect(listed()).toEqual(expect.arrayContaining(["box-jump", "squat-jump", "pogo-hops"]));
