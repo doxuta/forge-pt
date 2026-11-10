@@ -17,6 +17,7 @@ export function TabPage({
   title,
   subtitle,
   back = false,
+  unsaved = false,
   actions,
   save,
   children,
@@ -26,6 +27,8 @@ export function TabPage({
   subtitle?: ReactNode;
   /** A glass back button on the left: pushed screens only, never a root tab. */
   back?: boolean;
+  /** The page's form holds edits not saved yet: the back button asks before dropping them. */
+  unsaved?: boolean;
   /** Glass controls on the right; root tabs get the gear after them. */
   actions?: ReactNode;
   /** A pushed form's ✓ (a prominent GlassButton) alone at the right of the bar. */
@@ -53,7 +56,7 @@ export function TabPage({
       <Navbar
         transparent
         title={<span aria-hidden="true">{title}</span>}
-        left={back ? <BackLink /> : undefined}
+        left={back ? <BackLink unsaved={unsaved} /> : undefined}
         right={right}
         // iOS 26's scroll edge: the page colour fading out below the bar, never a solid block
         // with a hard bottom edge. Solid for the first three quarters, so a heading scrolled

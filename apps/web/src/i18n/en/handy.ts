@@ -25,6 +25,13 @@ export default {
   "Đổi số buổi là chuyển sang giáo án khác, nên các buổi trong tuần cũng đổi theo.":
     "Changing the number of sessions switches to another program, so the week's sessions change too.",
 
+  // Cài đặt: the back button on a form with edits not saved yet (BackLink)
+  "Thay đổi chưa lưu": "Unsaved changes",
+  "Các thay đổi ở trang này chưa được lưu. Rời trang thì sẽ mất.":
+    "The changes on this page aren't saved. Leaving the page drops them.",
+  "Bỏ thay đổi": "Drop changes",
+  "Ở lại": "Stay",
+
   // Ghi bữa ăn: one of his own dishes saved with the protein left empty
   "{kcal} kcal · chưa nhập đạm": "{kcal} kcal · protein not entered",
 

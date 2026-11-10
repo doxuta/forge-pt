@@ -399,6 +399,8 @@ function SettingsForm({
   const [cadence, setCadence] = useState<3 | 7>(profile.measureCadenceDays ?? 7);
   const [gym, setGym] = useState<GymValue>({ equipmentIds, gymHasAc: profile.gymHasAc ?? false });
   const [status, setStatus] = useState<Status>("idle");
+  // Edits not saved yet: the back button asks before dropping them.
+  const [dirty, setDirty] = useState(false);
   const [refused, setRefused] = useState(false);
   const weightKept = hidden && body.weight.trim() === "";
   const { body: parsed, bad } = readBody(
@@ -412,6 +414,7 @@ function SettingsForm({
     <T,>(set: (value: T) => void) =>
     (value: T) => {
       set(value);
+      setDirty(true);
       setStatus("idle");
     };
 
@@ -487,6 +490,7 @@ function SettingsForm({
       // and the projection.
       void queryClient.invalidateQueries({ queryKey: ["targets"] });
       void queryClient.invalidateQueries({ queryKey: ["progress"] });
+      setDirty(false);
       setStatus("saved");
     } catch (err) {
       setStatus({ error: failureText(err, t("Không lưu được.")) });
@@ -498,6 +502,7 @@ function SettingsForm({
     <TabPage
       title={t(PAGES[part].title)}
       back
+      unsaved={dirty}
       save={
         <GlassButton
           prominent

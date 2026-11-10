@@ -65,6 +65,8 @@ function HealthFields({ saved, birthYear }: { saved: LatestScreening | null; bir
   const queryClient = useQueryClient();
   const [yes, setYes] = useState<Partial<Record<YesNoKey, boolean>>>(() => saved?.answers ?? {});
   const [status, setStatus] = useState<Status>("idle");
+  // Answers changed and not sent yet: the back button asks before dropping them.
+  const [dirty, setDirty] = useState(false);
   // Not asked again here: Hồ sơ already holds the age, and a slip must not lock the account.
   const answers: ScreeningAnswers | null = QUESTIONS.every(([key]) => yes[key] !== undefined)
     ? ({ ...yes, age: ageFrom(birthYear, new Date()) } as ScreeningAnswers)
@@ -84,6 +86,7 @@ function HealthFields({ saved, birthYear }: { saved: LatestScreening | null; bir
       void queryClient.invalidateQueries({ queryKey: ["targets"] });
       void queryClient.invalidateQueries({ queryKey: ["progress"] });
       void queryClient.invalidateQueries({ queryKey: ["sessions", "next"] });
+      setDirty(false);
       setStatus("saved");
     } catch (err) {
       setStatus({ error: failureText(err, t("Không gửi được câu trả lời.")) });
@@ -109,6 +112,7 @@ function HealthFields({ saved, birthYear }: { saved: LatestScreening | null; bir
     <TabPage
       title={t(TITLE)}
       back
+      unsaved={dirty}
       save={
         <GlassButton
           prominent
@@ -169,6 +173,7 @@ function HealthFields({ saved, birthYear }: { saved: LatestScreening | null; bir
             value={yes[key] === undefined ? undefined : yes[key] ? "yes" : "no"}
             onChange={(v) => {
               setYes({ ...yes, [key]: v === "yes" });
+              setDirty(true);
               setStatus("idle");
             }}
           />
