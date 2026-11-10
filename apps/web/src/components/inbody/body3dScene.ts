@@ -206,6 +206,7 @@ const MAX_ZOOM = 6; // close enough for a hand or the face to fill the card
 const REF_HEIGHT_M = 1.72; // the flat figure's height: its anchors and framing scale from it
 const POSE_MS = 400; // the turn between standing and a pose
 const POSE_VIA_MS = 600; // from one pose to another, by way of standing
+const PEEL_MS = 450; // a layer peeled away or laid back
 /** Where labels go in a pose so an arm never crosses them, height (m): the arms leave the gutters' room elsewhere. */
 const POSE_LABEL_Y: Partial<Record<PoseName, Partial<Record<InBodySegment, number>>>> = {
   biceps: { trunk: 0.77 },
@@ -484,10 +485,10 @@ const SHARED = {
   /** The fat shell's own colour, neutral whatever the band: the band shows on its edge. */
   uSkin: { value: new Color(0xeadbc8) },
   /**
-   * 0: the sculpt as it is. 1: the skeleton, bone alone drawn solid. 2: the deep view, bone and
-   * the deep muscles solid. In 1 and 2 the sculpt's soft parts are a film (GHOST_MATERIAL).
+   * How far the layers are peeled away, 0 to 1: x the sculpt's soft parts (at 1 they are the film,
+   * GHOST_MATERIAL), y the deep muscles (at 1 the bones alone). They go grain by grain as it rises.
    */
-  uView: { value: 0 },
+  uPeel: { value: new Vector2() },
   /** The film's colour, and its opacity face on and at the silhouette. */
   uGhost: { value: new Color(0xd98880) },
   uGhostAlpha: { value: new Vector2(0.05, 0.5) },
@@ -550,7 +551,7 @@ function withPart(shader: WebGLProgramParametersWithUniforms) {
     `#include <common>
 flat varying vec2 vPart;
 flat varying float vKind;
-uniform float uView;
+uniform vec2 uPeel;
 uniform vec3 uGhost;
 uniform vec2 uGhostAlpha;
 uniform vec3 uTint[6];
@@ -607,7 +608,13 @@ function muscleMaterial(material: MeshStandardMaterial): MeshStandardMaterial {
       )
       .replace(
         "void main() {",
-        "void main() {\n  if (uView > 0.5 && abs(vKind - 1.0) > 0.5 && !(uView > 1.5 && vKind > 2.5)) discard;",
+        `void main() {
+  // A layer peeled away goes grain by grain (a fixed grain per pixel, so nothing shimmers): the
+  // sculpt's soft parts and its stand-in bones by uPeel.x, the deep muscles by uPeel.y. Bone stays.
+  if (abs(vKind - 1.0) > 0.5) {
+    float grain = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
+    if (grain < (vKind > 2.5 ? uPeel.y : uPeel.x)) discard;
+  }`,
       );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
@@ -668,7 +675,7 @@ const GHOST_MATERIAL = (() => {
 {
   float edge = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
   diffuseColor.rgb = uGhost;
-  diffuseColor.a = mix(uGhostAlpha.x, uGhostAlpha.y, edge * edge * edge);
+  diffuseColor.a = mix(uGhostAlpha.x, uGhostAlpha.y, edge * edge * edge) * uPeel.x;
 }`,
       );
   };
@@ -837,6 +844,8 @@ export function mountBody({
   let standing = true; // no pose drawn or on the way
   let skeletonOn = false; // under the sculpt: the skeleton or the deep view shows (look.layer)
   let deepOn = false; // the deep view: the deep muscles too
+  /** The peel under way from one view to the next (uPeel's two numbers), and how far along it is. */
+  let peeling: { from: [number, number]; to: [number, number]; t: number } | null = null;
   let look: SceneLook | null = null;
   let angle = 0; // radians about the vertical; 0 faces the viewer
   let velocity = 0; // radians per ms, while a flick glides
@@ -954,7 +963,10 @@ export function mountBody({
 
   const gliding = () => !drag && !pinch && (velocity !== 0 || turn < 1);
   const wantsFrames = () =>
-    visible && !document.hidden && !lost && (dirty || gliding() || turning !== null);
+    visible &&
+    !document.hidden &&
+    !lost &&
+    (dirty || gliding() || turning !== null || peeling !== null);
 
   /** Starts the frames again after a rest; while they run, each frame asks for the next. */
   function kick() {
@@ -974,6 +986,14 @@ export function mountBody({
       angle += velocity * dt;
       velocity *= Math.exp(-dt / GLIDE_MS);
       if (Math.abs(velocity) < 2e-5) velocity = 0;
+    }
+    if (peeling) {
+      peeling.t = Math.min(1, peeling.t + dt / PEEL_MS);
+      const k = peeling.t * peeling.t * (3 - 2 * peeling.t);
+      const { from, to } = peeling;
+      SHARED.uPeel.value.set(from[0] + k * (to[0] - from[0]), from[1] + k * (to[1] - from[1]));
+      if (peeling.t >= 1) peeling = null;
+      layers();
     }
     if (turning) {
       turning.t = Math.min(1, turning.t + dt / (turning.via ? POSE_VIA_MS : POSE_MS));
@@ -1034,16 +1054,33 @@ export function mountBody({
     rings.visible = plain;
     shell.visible = plain && look?.mode === "fat";
     contourOn = plain;
-    ghost.visible = skeletonOn;
-    for (const m of model?.skeleton ?? []) m.visible = m.userData.deep ? deepOn : skeletonOn;
+    // What lies under the sculpt is drawn while any of it shows through, a peel under way included.
+    const peel = SHARED.uPeel.value;
+    const under = peel.x > 0;
+    ghost.visible = under;
+    for (const m of model?.skeleton ?? []) m.visible = under && (!m.userData.deep || peel.y < 1);
     for (const m of model?.muscle ?? []) {
       const material = m.material as MeshStandardMaterial;
-      material.stencilWrite = skeletonOn;
+      material.stencilWrite = under;
       material.stencilRef = BONE_STENCIL;
       material.stencilFunc = AlwaysStencilFunc;
       material.stencilZPass = ReplaceStencilOp;
     }
-    SHARED.uView.value = deepOn ? 2 : skeletonOn ? 1 : 0;
+  }
+
+  /** The view asked for, as uPeel's two numbers. */
+  const peelOf = (): [number, number] => [skeletonOn ? 1 : 0, skeletonOn && !deepOn ? 1 : 0];
+
+  /** Peels to the view asked for: over PEEL_MS, or at once with Reduce Motion or before a first paint. */
+  function peelTo(at: [number, number], now: boolean) {
+    const peel = SHARED.uPeel.value;
+    if (peel.x === at[0] && peel.y === at[1] && !peeling) return;
+    if (now) {
+      peeling = null;
+      peel.set(at[0], at[1]);
+    } else peeling = { from: [peel.x, peel.y], to: at, t: 0 };
+    layers();
+    redraw();
   }
 
   /** The chosen pose, from the one drawn now: a brief turn, or at once with Reduce Motion. */
@@ -1505,6 +1542,7 @@ export function mountBody({
       deepOn = look.layer === "deep";
       unpick();
     }
+    peelTo(peelOf(), reduced || !painted);
     layers();
     // The film: pale on the dark card, the sculpt's own red on the white one.
     SHARED.uGhost.value.set(dark ? 0xe8a59c : 0xb5483c);
@@ -1755,6 +1793,7 @@ export function mountBody({
       }
       SHARED.uSel.value = -1;
       SHARED.uPosed.value = 0;
+      SHARED.uPeel.value.set(0, 0);
       environment?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
