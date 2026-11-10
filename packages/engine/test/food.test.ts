@@ -337,8 +337,15 @@ describe("the usual dishes that close what is left today", () => {
   it("ranks by the calories and the protein a dish leaves open, and never far past the calories", () => {
     // The owner's evening on the sim: 815 kcal and 84 g of protein to go.
     const got = suggestFoods({ recent, leftKcal: 815, leftProteinG: 84 });
-    // Cơm tấm closes most of both; the hot pot is far over; coffee closes next to nothing.
+    // Cơm tấm closes most of both; the hot pot is far over; a coffee is under a quarter of it.
     expect(got.map((f) => f.name)).toEqual(["Cơm tấm sườn", "Phở bò", "Sữa tươi 2 hộp"]);
+  });
+
+  it("leaves out a dish that closes under a quarter of the calories left", () => {
+    const names = (leftKcal: number) =>
+      suggestFoods({ recent, leftKcal, leftProteinG: 20 }).map((f) => f.name);
+    expect(names(480)).toContain("Cà phê sữa"); // 120 is a quarter of 480
+    expect(names(481)).not.toContain("Cà phê sữa");
   });
 
   it("lets a dish pass the calories left by a tenth, no more", () => {

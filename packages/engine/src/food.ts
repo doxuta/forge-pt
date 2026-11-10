@@ -118,10 +118,17 @@ export type FoodRecent = { items: RecentFood[] };
  * "Món quen vừa đủ": from the evening on, the usual dishes that would best close what is left of
  * today's targets, to log in one tap. A Forge choice, no trial behind the numbers: at least
  * `minLeftKcal` left (less is no meal), a dish may pass the calories left by `over` (a target is
- * hit within a tenth, never to the kcal), at most `max` dishes, from `fromTime` in Vietnam (earlier
- * the day's meals are still to come and a list would only be noise).
+ * hit within a tenth, never to the kcal) and must close at least `minShare` of them (a coffee does
+ * not answer 800 kcal), at most `max` dishes, from `fromTime` in Vietnam (earlier the day's meals
+ * are still to come and a list would only be noise).
  */
-export const FOOD_SUGGEST = { minLeftKcal: 200, over: 0.1, max: 3, fromTime: "17:00" } as const;
+export const FOOD_SUGGEST = {
+  minLeftKcal: 200,
+  over: 0.1,
+  minShare: 0.25,
+  max: 3,
+  fromTime: "17:00",
+} as const;
 
 /** Whether `now` is late enough in the day to suggest dishes (not in the small hours: foodLate). */
 export const foodSuggestTime = (now: Date): boolean => foodTime(now) >= FOOD_SUGGEST.fromTime;
@@ -130,7 +137,7 @@ export const foodSuggestTime = (now: Date): boolean => foodTime(now) >= FOOD_SUG
  * The usual dishes (`recent`, most often eaten first) that best close what is left today: how near
  * a dish brings the calories to the target, plus the share of the protein still short it leaves
  * open. More protein than is short costs nothing; a dish over the calories left by more than
- * FOOD_SUGGEST.over is left out. `leftProteinG` is null when protein is not a target to reach (a
+ * FOOD_SUGGEST.over, or closing under FOOD_SUGGEST.minShare of them, is left out. `leftProteinG` is null when protein is not a target to reach (a
  * ceiling, as with kidney disease): then only the calories count, and nothing suggests eating
  * more protein. One line per dish name (its best size), best first, ties by how often it is eaten.
  */
@@ -143,7 +150,10 @@ export function suggestFoods(x: {
   if (leftKcal < FOOD_SUGGEST.minLeftKcal) return [];
   const short = leftProteinG !== null && leftProteinG > 0 ? leftProteinG : null;
   const scored = x.recent
-    .filter((f) => f.kcal > 0 && f.kcal <= leftKcal * (1 + FOOD_SUGGEST.over))
+    .filter(
+      (f) =>
+        f.kcal >= leftKcal * FOOD_SUGGEST.minShare && f.kcal <= leftKcal * (1 + FOOD_SUGGEST.over),
+    )
     .map((food, order) => ({
       food,
       order,
