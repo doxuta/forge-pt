@@ -21,8 +21,8 @@ import {
 import { loadMeshes, PUBLIC } from "./body3dLoad.ts";
 
 /**
- * The skeleton file (public/body3d/skeleton.glb, built by tools/body3d from Z-Anatomy): the bones and
- * the deep muscles the sculpt lacks, placed inside it. Loaded as the app loads it, appended to the sculpt's meshes: it
+ * The skeleton file (public/body3d/skeleton.glb, built by tools/body3d from Z-Anatomy): the bones the
+ * sculpt lacks, placed inside it. Loaded as the app loads it, appended to the sculpt's meshes: it
  * must ride the fit without changing it, stay under the skin, and turn rigidly in a pose.
  */
 
@@ -152,31 +152,14 @@ function sample(layers: Array<{ position: Float32Array }>, every: number): V3[] 
 }
 
 describe("the skeleton file", () => {
-  it("adds the bones and the deep muscles the sculpt lacks, each named, and says which stand-ins they replace", () => {
+  it("adds the bones the sculpt lacks, each named, and says which stand-ins they replace", () => {
     expect(existsSync(`${PUBLIC}${manifest.files.skeleton}`)).toBe(true);
     const added = manifest.parts.filter((p) => p.shell.startsWith("z:"));
-    const deep = added.filter((p) => p.deep);
-    const hard = added.filter((p) => !p.deep);
-    expect(hard).toHaveLength(106);
-    for (const p of hard) {
+    expect(added).toHaveLength(106);
+    for (const p of added) {
       expect(p.vi && p.en && p.la).toBeTruthy();
       expect(["bone", "cartilage"]).toContain(p.kind);
     }
-    // The layer under the sculpt's muscles: 36 muscles a side and the diaphragm, each named, each
-    // in one of Forge's groups or in none.
-    expect(deep).toHaveLength(73);
-    for (const p of deep) {
-      expect(p.vi && p.en && p.la).toBeTruthy();
-      expect(p.kind).toBe("muscle");
-      if (p.group) expect(manifest.groups).toContain(p.group);
-    }
-    for (const code of ["IcL", "LoT", "MfL", "QL"])
-      expect(deep.find((p) => p.code === code)?.group).toBe("lower_back");
-    // No sculpt part shares a deep muscle's code: the pose tells them apart by it.
-    const sculptCodes = new Set(
-      manifest.parts.filter((p) => !p.shell.startsWith("z:")).map((p) => p.code),
-    );
-    for (const p of deep) expect(sculptCodes.has(p.code)).toBe(false);
     const count = (code: string) => added.filter((p) => p.code === code).length;
     expect(count("Rib")).toBe(24);
     expect(count("Vertebra")).toBe(24);
@@ -270,7 +253,7 @@ describe("the skeleton in the fit", () => {
 });
 
 describe("the skeleton in a pose", () => {
-  it("turns the humerus as one rigid bone about its head, and leaves the ribs, the spine and the trunk's deep muscles where they stand", () => {
+  it("turns the humerus as one rigid bone about its head, and leaves the ribs and spine where they stand", () => {
     const all = [...sculpt, ...bones];
     const ids = [...sculptMeshes, ...boneMeshes].map(partIdsOf);
     const pose = createPoseRig(rig, manifest.parts, all, ids, manifest.skeleton?.joints);
@@ -297,7 +280,7 @@ describe("the skeleton in a pose", () => {
       for (let v = 0; v < part.count; v++) {
         const c = code(part.getX(v));
         if (c === "Humerus" && rest[3 * v] > 0) left.push(v);
-        else if (c === "Rib" || c === "Vertebra" || c === "Sacrum" || c === "LoT" || c === "IO") {
+        else if (c === "Rib" || c === "Vertebra" || c === "Sacrum") {
           if (v % 53 === 0) {
             expect(dist(at(rest, v), at(posed, v))).toBeLessThan(1e-6);
             still++;

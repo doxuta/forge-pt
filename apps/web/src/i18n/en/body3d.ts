@@ -33,6 +33,8 @@ export default {
   "Số đo của bạn": "Your tape measurement",
   "Chưa đo, ước từ InBody": "Not measured: estimated from InBody",
   "Chưa đo, theo cơ thể chuẩn": "Not measured: a standard body's",
+  "Chưa đo, ước từ vòng ngực": "Not measured: estimated from the chest",
+  "Khung vai mô hình rộng hơn số đo": "The model's shoulders are broader than the tape",
   "Trên mô hình: {cm}": "On the model: {cm}",
   "Mô hình {cm}": "Model {cm}",
   "Thả lỏng, to bằng lúc gồng": "Relaxed, sized as flexed",
@@ -58,14 +60,8 @@ export default {
     "The model's skeleton: the muscles fade, bones and cartilage show.",
   "Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một xương để xem tên.":
     "Drag to turn, pinch to zoom. Tap a bone to see its name.",
-  "Xương và cơ sâu bổ sung từ Z-Anatomy, đã chỉnh sửa":
-    "Added bones and deep muscles from Z-Anatomy, modified",
+  "Xương sườn, cột sống, xương cánh tay và xương đùi từ Z-Anatomy, đã chỉnh sửa":
+    "Ribs, spine, humerus and femur from Z-Anatomy, modified",
   // Under the body: a tapped muscle's group this week, and the way to its lifts.
   "Bài tập cho {group}": "Lifts for {group}",
-  // The deep view: the muscles under the sculpt's, with the bones.
-  "Cơ sâu": "Deep muscles",
-  "Lớp cơ sâu của mô hình: cơ nông mờ đi, cơ sâu và xương hiện rõ.":
-    "The model's deep muscles: the surface ones fade, deep muscles and bones show.",
-  "Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ hay một xương để xem tên.":
-    "Drag to turn, pinch to zoom. Tap a muscle or a bone to see its name.",
 } satisfies Record<string, string>;

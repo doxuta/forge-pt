@@ -24,8 +24,8 @@ import {
   type BodyNumbers,
   latestGirths,
   type PartKind,
-  TAPE_SITES,
-  type TapeSite,
+  RING_SITES,
+  type RingSite,
 } from "./body3dFit.ts";
 import { POSES, type PoseName } from "./body3dPose.ts";
 import type { Body3DScene, Pick, SceneColours } from "./body3dScene.ts";
@@ -46,7 +46,7 @@ export type SegmentReadings = Record<InBodySegment, { kg: number; pct: number }>
 export type Band = "under" | "normal" | "over";
 type Mode = "lean" | "fat";
 /** What the 3D body shows: its muscles (with the scan's view on them), or its skeleton. */
-export type Layer = "muscle" | "deep" | "skeleton";
+export type Layer = "muscle" | "skeleton";
 type Stage = "loading" | "3d" | "flat";
 
 /** The sheet's normal band: lean mass 90–110 % of the device's standard, fat 80–160 % of normal. */
@@ -444,7 +444,16 @@ const SOURCE_WORD = {
   tape: "Số đo của bạn",
   inbody: "Chưa đo, ước từ InBody",
   neutral: "Chưa đo, theo cơ thể chuẩn",
+  // The shoulder ring without a tape of its own: sized from the chest's.
+  estimate: "Chưa đo, ước từ vòng ngực",
 } as const;
+
+/**
+ * The sculpt's shoulder girdle comes in only so far (the fit's cap): on a lean man the model's ring
+ * reads over his tape, and the callout says which of the two is the broader.
+ */
+const broaderShoulders = (pick: Pick) =>
+  pick.kind === "site" && pick.site === "shoulder" && pick.cm - pick.target.skinCm > 1;
 
 const capitalised = (s: string) => s.charAt(0).toLocaleUpperCase(locale()) + s.slice(1);
 
@@ -458,6 +467,7 @@ function pickLines(pick: Pick, hidden: boolean): [title: string, ...lines: strin
       t("Trên mô hình: {cm}", { cm: shown(`${numberVi(cm)} cm`, hidden) }),
       // The tape is taken flexed; the sculpt's arm hangs relaxed, sized to that number.
       ...(pick.site === "arm" ? [t("Tay mô hình thả lỏng, to bằng số đo khi gồng")] : []),
+      ...(broaderShoulders(pick) ? [t("Khung vai mô hình rộng hơn số đo")] : []),
     ];
   }
   const { part } = pick;
@@ -468,12 +478,7 @@ function pickLines(pick: Pick, hidden: boolean): [title: string, ...lines: strin
     ? t("Nhóm {group}", { group: t(MUSCLE_VI[part.group]) })
     : KIND_WORD[part.kind] && t(KIND_WORD[part.kind] ?? "");
   // Some parts are named the same in English and Latin ("Trachea"): once is enough.
-  return [
-    title,
-    ...(second !== title ? [second] : []),
-    ...(group ? [capitalised(group)] : []),
-    ...(part.deep ? [t("Cơ sâu")] : []),
-  ];
+  return [title, ...(second !== title ? [second] : []), ...(group ? [capitalised(group)] : [])];
 }
 
 const CALLOUT_PX = 120; // w-30: beside the head or the shins there is room for this, not 140
@@ -629,6 +634,11 @@ function Callout({
             {pick.site === "arm" && (
               <p className="t-cap2 text-balance text-text-2">{t("Thả lỏng, to bằng lúc gồng")}</p>
             )}
+            {broaderShoulders(pick) && (
+              <p className="t-cap2 text-balance text-text-2">
+                {t("Khung vai mô hình rộng hơn số đo")}
+              </p>
+            )}
           </>
         ) : (
           pickLines(pick, hidden).map((line, i) => (
@@ -701,8 +711,7 @@ export function Body3D({
   detail?: ReactNode;
 }) {
   // The scan's numbers are about muscle and fat: the skeleton shows without them.
-  const bones = layer !== "muscle"; // under the sculpt: the deep muscles and bones, or bones alone
-  const deep = layer === "deep";
+  const bones = layer === "skeleton";
   const readings = bones ? null : mode === "lean" ? lean : fat;
   const shades = readings && shadesOf(mode, readings);
   const [stage, setStage] = useState<Stage>(() =>
@@ -806,17 +815,18 @@ export function Body3D({
   const said = pick && pickLines(pick, hidden).join(". ");
   const width = box.current?.clientWidth ?? 0;
   const pickedSite = pick?.kind === "site" ? pick.site : null;
+  // The shoulder ring is drawn when it is pinned: by its own tape, or estimated from the chest's.
+  const shoulderRing =
+    numbers?.girths.shoulder !== undefined || numbers?.girths.chest !== undefined;
   return (
     <div>
       <div
         ref={box}
         role="img"
         aria-label={
-          deep
-            ? t("Lớp cơ sâu của mô hình: cơ nông mờ đi, cơ sâu và xương hiện rõ.")
-            : bones
-              ? t("Bộ xương của mô hình: cơ mờ đi, xương và sụn hiện rõ.")
-              : describe(mode, readings, hidden)
+          bones
+            ? t("Bộ xương của mô hình: cơ mờ đi, xương và sụn hiện rõ.")
+            : describe(mode, readings, hidden)
         }
         className={`relative h-112 touch-pan-y select-none overflow-hidden ${stage === "3d" ? "cursor-grab active:cursor-grabbing" : ""}`}
       >
@@ -893,21 +903,17 @@ export function Body3D({
             </Segmented>
           </fieldset>
           <p className="mt-2 text-center t-cap2 text-text-2">
-            {deep
-              ? t(
-                  "Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ hay một xương để xem tên.",
-                )
-              : bones
-                ? t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một xương để xem tên.")
-                : pose === "stand"
-                  ? t(
-                      "Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ hay một vòng đo để xem.",
-                    )
-                  : `${t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ để xem.")} ${
-                      mode === "fat"
-                        ? t("Vòng đo và lớp mỡ chỉ hiện khi đứng.")
-                        : t("Vòng đo chỉ hiện khi đứng.")
-                    }`}
+            {bones
+              ? t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một xương để xem tên.")
+              : pose === "stand"
+                ? t(
+                    "Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ hay một vòng đo để xem.",
+                  )
+                : `${t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ để xem.")} ${
+                    mode === "fat"
+                      ? t("Vòng đo và lớp mỡ chỉ hiện khi đứng.")
+                      : t("Vòng đo chỉ hiện khi đứng.")
+                  }`}
           </p>
           {/* The 10 tapes as buttons: a ring is a thin target, and VoiceOver or a keyboard
               cannot reach one. Each opens the same callout as a tap on its ring. */}
@@ -916,17 +922,19 @@ export function Body3D({
               aria-label={t("Vòng đo")}
               className="mt-2 flex min-w-0 flex-wrap justify-center gap-1.5 border-0 p-0"
             >
-              {TAPE_SITES.map((site: TapeSite) => (
-                <button
-                  key={site}
-                  type="button"
-                  aria-pressed={pickedSite === site}
-                  onClick={() => live?.selectSite(pickedSite === site ? null : site)}
-                  className={`press-dim min-h-11 rounded-full px-3 t-cap ${pickedSite === site ? "bg-tint text-white" : "bg-fill-3 text-text"}`}
-                >
-                  {t(SITE_VI[site])}
-                </button>
-              ))}
+              {RING_SITES.filter((site) => site !== "shoulder" || shoulderRing).map(
+                (site: RingSite) => (
+                  <button
+                    key={site}
+                    type="button"
+                    aria-pressed={pickedSite === site}
+                    onClick={() => live?.selectSite(pickedSite === site ? null : site)}
+                    className={`press-dim min-h-11 rounded-full px-3 t-cap ${pickedSite === site ? "bg-tint text-white" : "bg-fill-3 text-text"}`}
+                  >
+                    {t(SITE_VI[site])}
+                  </button>
+                ),
+              )}
             </fieldset>
           )}
           <p className="mt-1 flex flex-wrap items-center justify-center text-center t-cap2 text-text-2">
@@ -956,7 +964,7 @@ export function Body3D({
               target="_blank"
               rel="noreferrer"
             >
-              {t("Xương và cơ sâu bổ sung từ Z-Anatomy, đã chỉnh sửa")}
+              {t("Xương sườn, cột sống, xương cánh tay và xương đùi từ Z-Anatomy, đã chỉnh sửa")}
             </a>
             <a
               className="press-dim flex min-h-11 items-center px-1 text-ink"

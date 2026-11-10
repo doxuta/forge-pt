@@ -68,6 +68,7 @@ scope.onmessage = (e: MessageEvent<Message>) => {
     const arrays = [r.muscle, r.skin].flatMap((layer) => [
       ...(layer?.meshes.flatMap((x) => [x.position, x.normal, x.tangent]) ?? []),
       ...Object.values(layer?.sites ?? {}).map((s) => s.ring),
+      layer?.shoulder?.ring,
     ]);
     const buffers = new Set(arrays.flatMap((a) => (a ? [a.buffer as ArrayBuffer] : [])));
     scope.postMessage({ id: m.id, result: r }, [...buffers]);

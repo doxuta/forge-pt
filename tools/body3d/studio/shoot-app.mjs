@@ -3,7 +3,7 @@
 // by pinch, so the views are driven with the same pointer events a finger sends.
 //
 //   node tools/body3d/studio/shoot-app.mjs [set] [scheme,scheme]
-//     set: views (default) | close | poses | poseclose | fat | bones | deep | wired | all
+//     set: views (default) | close | poses | poseclose | fat | bones | wired | all
 //   env: FORGE_BASE (https://localhost:3105), FORGE_TOKEN_FILE (~/.cache/forge-e2e/token),
 //        FORGE3D_CACHE (~/.cache/forge-3d), OUT (<cache>/studio/app), ONLY (shot names, comma separated)
 // Then: python tools/body3d/studio/sheet.py <out.png> <cell px> <in.png>...
@@ -86,33 +86,23 @@ const BONES = [
   { name: "bones-lats-0", yaw: 0, pose: "Mở xô", mode: X },
   { name: "bones-lats-trunk", yaw: 0, pose: "Mở xô", at: [0.5, 0.3], zoom: 2.4, mode: X },
 ];
-const D = "Cơ sâu";
-const DEEP = [
-  ...[0, 90, 180].map((yaw) => ({ name: `deep-${yaw}`, yaw, mode: D })),
-  { name: "deep-chest-front", yaw: 0, at: [0.5, 0.27], zoom: 2.6, mode: D },
-  { name: "deep-chest-back", yaw: 180, at: [0.5, 0.27], zoom: 2.6, mode: D },
-  { name: "deep-hips-front", yaw: 0, at: [0.5, 0.5], zoom: 3, mode: D },
-  { name: "deep-hips-back", yaw: 180, at: [0.5, 0.5], zoom: 3, mode: D },
-  { name: "deep-legs-back", yaw: 180, at: [0.5, 0.82], zoom: 3, mode: D },
-  { name: "deep-biceps-0", yaw: 0, pose: "Gồng tay", mode: D },
-  { name: "deep-lats-180", yaw: 180, pose: "Mở xô", mode: D },
-];
-// A tap at a share of the box, and the whole card in the picture (what the card says about the find).
+// A tap at a share of the box or on a tape site's chip, and the whole card in the picture (what the card
+// says about the find).
 const WIRED = [
   { name: "tap-pec", yaw: 0, tap: [0.44, 0.27], whole: true },
   { name: "tap-quad", yaw: 0, tap: [0.45, 0.62], whole: true },
-  { name: "tap-erector", yaw: 180, tap: [0.47, 0.36], whole: true, mode: D },
+  { name: "tap-lat", yaw: 180, tap: [0.4, 0.33], whole: true },
+  { name: "chip-shoulder", yaw: 0, chip: "Vòng vai", whole: true },
 ];
 const SETS = {
   wired: WIRED,
   bones: BONES,
-  deep: DEEP,
   views: VIEWS,
   close: [...CLOSE, ...SIDE_CLOSE],
   poses: POSES,
   poseclose: POSE_CLOSE,
   fat: FAT,
-  all: [...VIEWS, ...CLOSE, ...SIDE_CLOSE, ...POSES, ...POSE_CLOSE, ...FAT, ...BONES, ...DEEP],
+  all: [...VIEWS, ...CLOSE, ...SIDE_CLOSE, ...POSES, ...POSE_CLOSE, ...FAT, ...BONES],
 };
 const only = process.env.ONLY?.split(",");
 const shots = SETS[set]?.filter((s) => !only || only.includes(s.name));
@@ -208,6 +198,10 @@ for (const scheme of schemes) {
       zoom: shot.zoom ?? 1,
     });
     await page.waitForTimeout(400);
+    if (shot.chip) {
+      await card.getByRole("button", { name: shot.chip, exact: true }).click();
+      await page.waitForTimeout(500);
+    }
     if (shot.tap) {
       const r = await card.getByRole("img").first().boundingBox();
       await page.touchscreen.tap(r.x + shot.tap[0] * r.width, r.y + shot.tap[1] * r.height);

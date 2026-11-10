@@ -41,9 +41,11 @@ import {
   type FitResult,
   fitBody,
   heightOf,
+  RING_SITES,
+  type RingSite,
+  type ShoulderTarget,
   type SiteTarget,
   TAPE_SITES,
-  type TapeSite,
   type Vec3,
 } from "./body3dFit.ts";
 import {
@@ -88,11 +90,8 @@ export interface SceneLook {
   mode: "lean" | "fat";
   colours: SceneColours;
   dark: boolean;
-  /**
-   * What shows: the sculpt's muscles (the default); the deep muscles and the bones under a faint
-   * film of those; or the bones alone under it.
-   */
-  layer?: "muscle" | "deep" | "skeleton";
+  /** What shows: the muscles (the default), or the skeleton under a faint film of them. */
+  layer?: "muscle" | "skeleton";
 }
 
 /**
@@ -109,9 +108,9 @@ export type Pick = { x: number; y: number; body?: BodyRows } & (
   | { kind: "part"; part: Body3DPart }
   | {
       kind: "site";
-      site: TapeSite;
+      site: RingSite;
       /** What the site was sized to: the girth, and whether it came from the tape. */
-      target: SiteTarget;
+      target: SiteTarget | ShoulderTarget;
       /** The model's own tape reading there, cm. */
       cm: number;
       /** The ring's points furthest left and right on the screen. */
@@ -172,7 +171,7 @@ export interface Body3DScene {
    * Picks a tape site as a tap on its ring would (its callout through onPick, at the ring's
    * nearest point to the viewer), or lets the pick go (null): the site buttons under the figure.
    */
-  selectSite(site: TapeSite | null): void;
+  selectSite(site: RingSite | null): void;
   /** Turns the body to a pose, a view only: every tape and number stays the standing fit's. */
   setPose(name: PoseName): void;
   dispose(): void;
@@ -344,7 +343,6 @@ export function loadBodyAssets(): Promise<BodyAssets> {
 const SOFT = 0; // muscle, tendon and the rest: a faint film while the skeleton shows
 const BONE = 1; // bone and cartilage: what the skeleton view draws
 const STAND_IN = 2; // a sculpt bone the skeleton file replaces: muscle view only
-const DEEP = 3; // a muscle of the layer under the sculpt's: the deep view only
 
 /**
  * Each vertex's kind (the _kind attribute), for the skeleton view: the shaders keep or drop a
@@ -364,10 +362,7 @@ function markKinds(manifest: Body3DManifest, sculpt: Mesh[], skeleton: Mesh[]) {
   }
   for (const m of skeleton) {
     const n = m.geometry.getAttribute("position").count;
-    // The file's meshes are Bones, Cartilage and Deep (the deep muscles).
-    m.userData.deep = m.name === "Deep";
-    const kind = new Uint8Array(n).fill(m.userData.deep ? DEEP : BONE);
-    m.geometry.setAttribute("_kind", new BufferAttribute(kind, 1));
+    m.geometry.setAttribute("_kind", new BufferAttribute(new Uint8Array(n).fill(BONE), 1));
     m.userData.skeleton = true;
     m.visible = false;
   }
@@ -485,10 +480,10 @@ const SHARED = {
   /** The fat shell's own colour, neutral whatever the band: the band shows on its edge. */
   uSkin: { value: new Color(0xeadbc8) },
   /**
-   * How far the layers are peeled away, 0 to 1: x the sculpt's soft parts (at 1 they are the film,
-   * GHOST_MATERIAL), y the deep muscles (at 1 the bones alone). They go grain by grain as it rises.
+   * How far the sculpt's soft parts are peeled away, 0 to 1 (at 1 they are the film, GHOST_MATERIAL,
+   * and bone alone is solid). They go grain by grain as it rises.
    */
-  uPeel: { value: new Vector2() },
+  uPeel: { value: 0 },
   /** The film's colour, and its opacity face on and at the silhouette. */
   uGhost: { value: new Color(0xd98880) },
   uGhostAlpha: { value: new Vector2(0.05, 0.5) },
@@ -551,7 +546,7 @@ function withPart(shader: WebGLProgramParametersWithUniforms) {
     `#include <common>
 flat varying vec2 vPart;
 flat varying float vKind;
-uniform vec2 uPeel;
+uniform float uPeel;
 uniform vec3 uGhost;
 uniform vec2 uGhostAlpha;
 uniform vec3 uTint[6];
@@ -609,11 +604,11 @@ function muscleMaterial(material: MeshStandardMaterial): MeshStandardMaterial {
       .replace(
         "void main() {",
         `void main() {
-  // A layer peeled away goes grain by grain (a fixed grain per pixel, so nothing shimmers): the
-  // sculpt's soft parts and its stand-in bones by uPeel.x, the deep muscles by uPeel.y. Bone stays.
-  if (abs(vKind - 1.0) > 0.5) {
+  // The sculpt's soft parts and its stand-in bones go grain by grain as they are peeled away (a
+  // fixed grain per pixel, so nothing shimmers). Bone stays.
+  if (abs(vKind - 1.0) > 0.5 && uPeel > 0.0) {
     float grain = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
-    if (grain < (vKind > 2.5 ? uPeel.y : uPeel.x)) discard;
+    if (grain < uPeel) discard;
   }`,
       );
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -675,7 +670,7 @@ const GHOST_MATERIAL = (() => {
 {
   float edge = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
   diffuseColor.rgb = uGhost;
-  diffuseColor.a = mix(uGhostAlpha.x, uGhostAlpha.y, edge * edge * edge) * uPeel.x;
+  diffuseColor.a = mix(uGhostAlpha.x, uGhostAlpha.y, edge * edge * edge) * uPeel;
 }`,
       );
   };
@@ -842,10 +837,9 @@ export function mountBody({
   let lineOn = false; // readings to show: each segment outlined in its band's colour
   let contourOn = true; // standing: a pose hides the outlines
   let standing = true; // no pose drawn or on the way
-  let skeletonOn = false; // under the sculpt: the skeleton or the deep view shows (look.layer)
-  let deepOn = false; // the deep view: the deep muscles too
-  /** The peel under way from one view to the next (uPeel's two numbers), and how far along it is. */
-  let peeling: { from: [number, number]; to: [number, number]; t: number } | null = null;
+  let skeletonOn = false; // the skeleton shows (look.layer)
+  /** The peel under way from one view to the other (uPeel), and how far along it is. */
+  let peeling: { from: number; to: number; t: number } | null = null;
   let look: SceneLook | null = null;
   let angle = 0; // radians about the vertical; 0 faces the viewer
   let velocity = 0; // radians per ms, while a flick glides
@@ -878,7 +872,13 @@ export function mountBody({
   let targets: Record<string, SiteTarget> | null = null;
   let wanted: BodyNumbers | null = null;
   let lastFit = "";
-  let picked: { site: TapeSite | null } = { site: null };
+  let picked: { site: RingSite | null } = { site: null };
+  // The shoulder is a ring of its own, on the skin whichever layer shows: the tape lies there.
+  const ringOf = (site: RingSite) =>
+    site === "shoulder" ? result?.skin?.shoulder?.ring : ringSet?.sites[site].ring;
+  const readingOf = (site: RingSite) =>
+    site === "shoulder" ? result?.skin?.shoulder?.cm : fitted?.sites[site].cm;
+  const targetOf = (site: RingSite) => (site === "shoulder" ? result?.shoulder : targets?.[site]);
   const at = new Vector3();
   const ray = new Raycaster();
   /** What the pose works from: its weights, this fit's joints, and the choice. */
@@ -990,8 +990,7 @@ export function mountBody({
     if (peeling) {
       peeling.t = Math.min(1, peeling.t + dt / PEEL_MS);
       const k = peeling.t * peeling.t * (3 - 2 * peeling.t);
-      const { from, to } = peeling;
-      SHARED.uPeel.value.set(from[0] + k * (to[0] - from[0]), from[1] + k * (to[1] - from[1]));
+      SHARED.uPeel.value = peeling.from + k * (peeling.to - peeling.from);
       if (peeling.t >= 1) peeling = null;
       layers();
     }
@@ -1055,10 +1054,9 @@ export function mountBody({
     shell.visible = plain && look?.mode === "fat";
     contourOn = plain;
     // What lies under the sculpt is drawn while any of it shows through, a peel under way included.
-    const peel = SHARED.uPeel.value;
-    const under = peel.x > 0;
+    const under = SHARED.uPeel.value > 0;
     ghost.visible = under;
-    for (const m of model?.skeleton ?? []) m.visible = under && (!m.userData.deep || peel.y < 1);
+    for (const m of model?.skeleton ?? []) m.visible = under;
     for (const m of model?.muscle ?? []) {
       const material = m.material as MeshStandardMaterial;
       material.stencilWrite = under;
@@ -1068,17 +1066,13 @@ export function mountBody({
     }
   }
 
-  /** The view asked for, as uPeel's two numbers. */
-  const peelOf = (): [number, number] => [skeletonOn ? 1 : 0, skeletonOn && !deepOn ? 1 : 0];
-
   /** Peels to the view asked for: over PEEL_MS, or at once with Reduce Motion or before a first paint. */
-  function peelTo(at: [number, number], now: boolean) {
-    const peel = SHARED.uPeel.value;
-    if (peel.x === at[0] && peel.y === at[1] && !peeling) return;
+  function peelTo(at: number, now: boolean) {
+    if (SHARED.uPeel.value === at && !peeling) return;
     if (now) {
       peeling = null;
-      peel.set(at[0], at[1]);
-    } else peeling = { from: [peel.x, peel.y], to: at, t: 0 };
+      SHARED.uPeel.value = at;
+    } else peeling = { from: SHARED.uPeel.value, to: at, t: 0 };
     layers();
     redraw();
   }
@@ -1154,7 +1148,6 @@ export function mountBody({
     g.setIndex(m.geometry.index);
     const copy = new Mesh(g, m.material);
     copy.userData.skeleton = m.userData.skeleton;
-    copy.userData.deep = m.userData.deep;
     copy.matrixAutoUpdate = false;
     posedCopies[i] = copy;
     return copy;
@@ -1310,10 +1303,10 @@ export function mountBody({
     if (!model || !fitted || !ringSet || !targets) return;
     body.updateMatrixWorld();
     camera.updateMatrixWorld();
-    let best: { site: TapeSite; d: number } | null = null;
+    let best: { site: RingSite; d: number } | null = null;
     // The rings belong to the standing body: no ring is there to tap in a pose.
-    for (const site of rings.visible ? TAPE_SITES : []) {
-      const ring = ringSet.sites[site].ring;
+    for (const site of rings.visible ? RING_SITES : []) {
+      const ring = ringOf(site) ?? new Float32Array();
       for (let i = 0; i < ring.length; i += 3) {
         at.set(ring[i] ?? 0, ring[i + 1] ?? 0, ring[i + 2] ?? 0)
           .applyMatrix4(body.matrixWorld)
@@ -1323,14 +1316,14 @@ export function mountBody({
       }
     }
     if (best) {
-      const target = targets[best.site];
+      const target = targetOf(best.site);
       if (target) {
         settle();
         onPick({
           kind: "site",
           site: best.site,
           target,
-          cm: fitted.sites[best.site].cm,
+          cm: readingOf(best.site) ?? 0,
           x,
           y,
           body: rowsNow(),
@@ -1348,8 +1341,7 @@ export function mountBody({
     const hit = ray.intersectObjects(copies ?? model.muscle, false).find((h) => {
       if (!h.face || !(h.object instanceof Mesh)) return false;
       if (!skeletonOn) return !h.object.userData.skeleton;
-      const kind = h.object.geometry.getAttribute("_kind")?.getX(h.face.a);
-      return kind === BONE || (deepOn && kind === DEEP);
+      return h.object.geometry.getAttribute("_kind")?.getX(h.face.a) === BONE;
     });
     let part =
       hit?.face && hit.object instanceof Mesh
@@ -1399,8 +1391,8 @@ export function mountBody({
   }
 
   /** A ring's points furthest left and right on the screen. */
-  function ringEnds(site: TapeSite): NonNullable<Extract<Pick, { kind: "site" }>["ends"]> {
-    const ring = ringSet?.sites[site].ring ?? new Float32Array();
+  function ringEnds(site: RingSite): NonNullable<Extract<Pick, { kind: "site" }>["ends"]> {
+    const ring = ringOf(site) ?? new Float32Array();
     let left: [number, number] = [Number.POSITIVE_INFINITY, 0];
     let right: [number, number] = [Number.NEGATIVE_INFINITY, 0];
     for (let i = 0; i < ring.length; i += 3) {
@@ -1422,7 +1414,7 @@ export function mountBody({
   }
 
   /** A site's callout at its ring's point nearest the viewer, as a tap there would show it. */
-  function pickSite(site: TapeSite | null) {
+  function pickSite(site: RingSite | null) {
     if (!site) {
       unpick();
       return;
@@ -1432,7 +1424,8 @@ export function mountBody({
     place();
     body.updateMatrixWorld();
     camera.updateMatrixWorld();
-    const ring = ringSet.sites[site].ring;
+    const ring = ringOf(site);
+    if (!ring?.length) return;
     const near = new Vector3();
     let best = -Infinity;
     for (let i = 0; i < ring.length; i += 3) {
@@ -1440,14 +1433,14 @@ export function mountBody({
       if (at.z > best) [best, near.x, near.y, near.z] = [at.z, at.x, at.y, at.z];
     }
     near.project(camera);
-    const target = targets[site];
+    const target = targetOf(site);
     if (target) {
       settle();
       onPick({
         kind: "site",
         site,
         target,
-        cm: fitted.sites[site].cm,
+        cm: readingOf(site) ?? 0,
         x: ((near.x + 1) / 2) * width,
         y: ((1 - near.y) / 2) * height,
         body: rowsNow(),
@@ -1458,7 +1451,7 @@ export function mountBody({
   }
 
   /** Marks the tapped part, or the tapped ring. */
-  function select(part: number, site: TapeSite | null) {
+  function select(part: number, site: RingSite | null) {
     SHARED.uSel.value = part;
     picked = { site };
     for (const r of rings.children)
@@ -1536,13 +1529,11 @@ export function mountBody({
     // Muscle mode: the sculpt as it is, each segment outlined in its band's colour. Fat mode: the
     // shell over it as the envelope, as dense as each segment's fat band, and the same outline.
     lineOn = colours.levels !== null;
-    const under = look.layer === "skeleton" || look.layer === "deep";
-    if (skeletonOn !== under || deepOn !== (look.layer === "deep")) {
-      skeletonOn = under;
-      deepOn = look.layer === "deep";
+    if (skeletonOn !== (look.layer === "skeleton")) {
+      skeletonOn = look.layer === "skeleton";
       unpick();
     }
-    peelTo(peelOf(), reduced || !painted);
+    peelTo(skeletonOn ? 1 : 0, reduced || !painted);
     layers();
     // The film: pale on the dark card, the sculpt's own red on the white one.
     SHARED.uGhost.value.set(dark ? 0xe8a59c : 0xb5483c);
@@ -1589,8 +1580,8 @@ export function mountBody({
     ringSet = layer;
     for (const old of rings.children) if (old instanceof Mesh) old.geometry.dispose();
     rings.clear();
-    for (const site of TAPE_SITES) {
-      const points = smoothRing(layer.sites[site].ring);
+    for (const site of RING_SITES) {
+      const points = smoothRing(ringOf(site) ?? new Float32Array());
       if (points.length < 3) continue;
       const tube = new Mesh(
         new TubeGeometry(new CatmullRomCurve3(points, true), 128, 0.0014, 6, true),
@@ -1793,7 +1784,7 @@ export function mountBody({
       }
       SHARED.uSel.value = -1;
       SHARED.uPosed.value = 0;
-      SHARED.uPeel.value.set(0, 0);
+      SHARED.uPeel.value = 0;
       environment?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

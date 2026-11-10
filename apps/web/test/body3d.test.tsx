@@ -443,9 +443,35 @@ it("names a tapped muscle and its group, and a tapped tape ring's girth, hidden 
 
   // A site without a tape says where its girth came from.
   act(() =>
-    inputOf().onPick?.({ ...waist, site: "calf", target: { ...waist.target, source: "inbody" } }),
+    inputOf().onPick?.({
+      ...waist,
+      site: "calf",
+      target: { skinCm: 73, muscleCm: 69.88, fatCm: 0.49, source: "inbody" },
+    }),
   );
   expect(callout()).toHaveTextContent("Bắp chân•••Chưa đo, ước từ InBody");
+  // The shoulder ring says so when it was sized from the chest, not taped.
+  act(() =>
+    inputOf().onPick?.({
+      ...waist,
+      site: "shoulder",
+      cm: 97.2,
+      target: { skinCm: 97.25, source: "estimate" },
+    }),
+  );
+  expect(callout()).toHaveTextContent("Vòng vai•••Chưa đo, ước từ vòng ngực");
+  expect(callout()).not.toHaveTextContent("Khung vai");
+  // Where the model's girdle could not come in to the number, it says its shoulders are the broader.
+  act(() =>
+    inputOf().onPick?.({
+      ...waist,
+      site: "shoulder",
+      cm: 103.5,
+      target: { skinCm: 97.3, source: "tape" },
+    }),
+  );
+  expect(callout()).toHaveTextContent("Khung vai mô hình rộng hơn số đo");
+  expect(spoken()).toContain("Khung vai mô hình rộng hơn số đo");
 
   act(() => inputOf().onPick?.(null));
   expect(callout()).toBeNull();
@@ -528,6 +554,8 @@ it("opens each tape's girth from a row of buttons, for a finger, VoiceOver or a 
     "Vòng 1 – ngực",
     "Vòng 2 – eo",
     "Vòng 3 – mông",
+    // The shoulder ring: here sized from the chest's tape, so it has a ring to open.
+    "Vòng vai",
     "Bắp tay (gồng)",
     "Cẳng tay",
     "Cổ tay",
@@ -625,21 +653,27 @@ it("shows the skeleton without the scan's numbers: no labels, no legend, no tape
   expect(screen.getByRole("group", { name: "Vòng đo" })).toBeInTheDocument();
 });
 
-it("shows the deep muscles like the skeleton, and says a muscle can be tapped there too", async () => {
+it("offers the shoulder ring only when it has one: a shoulder tape, or a chest tape to size it from", async () => {
   withWebGl();
+  scene.mount.mockReturnValue(fakeScene());
+  const first = render(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden={false} />, {
+    profile: { profile: { heightCm: 172, sex: "male" } },
+    body: { series: { waist: [{ day: "2026-11-02", cm: 73 }] } },
+  });
+  const row = await screen.findByRole("group", { name: "Vòng đo" });
+  expect(within(row).queryByRole("button", { name: "Vòng vai" })).toBeNull();
+  expect(within(row).getAllByRole("button")).toHaveLength(10);
+  first.unmount();
+
   const live = fakeScene();
   scene.mount.mockReturnValue(live);
-  render(<Body3D lean={LEAN} fat={FAT} mode="lean" layer="deep" hidden={false} />);
-  await screen.findByRole("group", { name: "Tư thế" });
-  expect(live.update).toHaveBeenLastCalledWith(
-    expect.objectContaining({ layer: "deep", colours: expect.objectContaining({ levels: null }) }),
-  );
-  expect(screen.getByRole("img")).toHaveAccessibleName(
-    "Lớp cơ sâu của mô hình: cơ nông mờ đi, cơ sâu và xương hiện rõ.",
-  );
-  expect(label("trunk")).toBeNull();
-  expect(screen.queryByRole("group", { name: "Vòng đo" })).toBeNull();
-  expect(screen.getByText(/Chạm vào một cơ hay một xương để xem tên/)).toBeInTheDocument();
+  render(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden={false} />, {
+    profile: { profile: { heightCm: 172, sex: "male" } },
+    body: { series: { shoulder: [{ day: "2026-11-04", cm: 97.3 }] } },
+  });
+  const taped = await screen.findByRole("group", { name: "Vòng đo" });
+  act(() => within(taped).getByRole("button", { name: "Vòng vai" }).click());
+  expect(live.selectSite).toHaveBeenLastCalledWith("shoulder");
 });
 
 it("says the fat layer also waits for standing, in the fat view only", async () => {
@@ -1307,8 +1341,21 @@ it("fits the shipped model to the owner, shows it only then, and names its rings
     page.live.selectSite("chest");
     const chest = picks.at(-1);
     if (chest?.kind !== "site") throw new Error("no chest pick");
-    page.finger("pointerdown", chest.x - 14, 2000, { y: chest.y - 14 });
-    page.finger("pointerup", chest.x - 14, 2080, { y: chest.y - 14 });
+    // The shoulder ring lies above it: no tape of its own here, so it is sized from the chest's
+    // (82 × 1.186) and says so.
+    page.live.selectSite("shoulder");
+    const shoulder = picks.at(-1);
+    if (shoulder?.kind !== "site") throw new Error("no shoulder pick");
+    expect(shoulder.site).toBe("shoulder");
+    expect(shoulder.target).toMatchObject({ source: "estimate" });
+    expect(Math.abs(shoulder.target.skinCm - 82 * 1.186)).toBeLessThan(0.01);
+    // The sculpt's shoulder girdle is broad and comes in only so far (the fit's cap): the model
+    // reads over a lean man's shoulder, and the callout shows both numbers.
+    expect(shoulder.cm).toBeGreaterThan(shoulder.target.skinCm + 1);
+    expect(shoulder.cm - shoulder.target.skinCm).toBeLessThan(8);
+    // Above both rings (more than a ring's reach from the shoulder's), the tap is on the muscle.
+    page.finger("pointerdown", chest.x - 14, 2000, { y: shoulder.y - 10 });
+    page.finger("pointerup", chest.x - 14, 2080, { y: shoulder.y - 10 });
     const pec = picks.at(-1);
     expect(pec?.kind === "part" && pec.part.en).toBe("Pectoralis major");
 

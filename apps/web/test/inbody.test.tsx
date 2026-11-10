@@ -706,9 +706,6 @@ it("opens the 3D body on the block a scan has, and the missing one cannot be pic
     "true",
   );
   expect(within(full).getByRole("button", { name: "Mỡ" })).toHaveAttribute("aria-pressed", "false");
-  fireEvent.click(within(full).getByRole("button", { name: "Cơ sâu" }));
-  expect(within(full).getByTestId("body-3d")).toHaveAttribute("data-layer", "deep");
-  expect(within(full).getByTestId("body-3d")).toHaveAttribute("data-mode", "fat");
   fireEvent.click(within(full).getByRole("button", { name: "Cơ" }));
   expect(within(full).getByTestId("body-3d")).toHaveAttribute("data-layer", "muscle");
   expect(within(full).getByTestId("body-3d")).toHaveAttribute("data-mode", "lean");

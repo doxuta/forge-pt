@@ -162,15 +162,14 @@ function MuscleThisWeek({
  * scan, so a new latest scan starts afresh.
  */
 function BodyCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean }) {
-  // Muscle and fat are the scan's two views; the deep muscles and the skeleton are the model's own,
-  // with no numbers on them.
-  const [view, setView] = useState<"lean" | "fat" | "deep" | "bones">(scan.lean ? "lean" : "fat");
+  // Muscle and fat are the scan's two views; the skeleton is the model's own, with no numbers on it.
+  const [view, setView] = useState<"lean" | "fat" | "bones">(scan.lean ? "lean" : "fat");
   const [mode, setMode] = useState<"lean" | "fat">(scan.lean ? "lean" : "fat");
   const [part, setPart] = useState<Body3DPart | null>(null);
   return (
     <Panel aria-label={t("Cơ thể 3D")}>
       <Segmented strong>
-        {(["lean", "fat", "deep", "bones"] as const).map((v) => (
+        {(["lean", "fat", "bones"] as const).map((v) => (
           <SegmentedButton
             key={v}
             type="button"
@@ -183,13 +182,7 @@ function BodyCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean }) {
               if (v === "lean" || v === "fat") setMode(v);
             }}
           >
-            {v === "lean"
-              ? t("Cơ")
-              : v === "fat"
-                ? t("Mỡ")
-                : v === "deep"
-                  ? t("Cơ sâu")
-                  : t("Xương")}
+            {v === "lean" ? t("Cơ") : v === "fat" ? t("Mỡ") : t("Xương")}
           </SegmentedButton>
         ))}
       </Segmented>
@@ -198,7 +191,7 @@ function BodyCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean }) {
           lean={scan.lean}
           fat={scan.fat}
           mode={mode}
-          layer={view === "bones" ? "skeleton" : view === "deep" ? "deep" : "muscle"}
+          layer={view === "bones" ? "skeleton" : "muscle"}
           hidden={hidden}
           onPart={setPart}
           detail={part?.group && <MuscleThisWeek part={part} group={part.group} />}

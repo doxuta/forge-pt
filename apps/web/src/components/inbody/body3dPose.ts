@@ -427,9 +427,8 @@ function armShares(
   if (wH > 1e-3) handShare(s, p, partId, out, far * wH);
 }
 
-/** The trunk's own bones and its deep muscles (the skeleton file's): no arm moves them. */
+/** The trunk's own bones (the skeleton file's): no arm moves them. */
 const TRUNK_BONES = new Set([
-  ..."IcL IcT LoT SpT MfL MfT SsT QL SPI ICo Dia IO TrA Ps Ili GMi Pir OI GeS GeI QF OE".split(" "),
   "Rib",
   "CostalCartilage",
   "Vertebra",
@@ -456,8 +455,7 @@ function trunkShares(s: SideRest, p: Vec3, code: string): [girdle: number, humer
   if (code === "PM") h = 0.78 * smooth(x, 0.12, 0.215);
   else if (code === "LD") h = 1 - smooth(Math.hypot(...sub(p, s.latInsertion)), 0.02, 0.15);
   else if (code === "TM") h = smooth(x, 0.1, 0.2);
-  else if (code === "Tm" || code === "IS" || code === "SSc" || code === "SSp")
-    h = smooth(x, 0.15, 0.195);
+  else if (code === "Tm" || code === "IS") h = smooth(x, 0.15, 0.195);
   return [g * (1 - h), h];
 }
 
@@ -551,7 +549,7 @@ function layerWeights(
       const cls = m.cls[v] as number;
       // A flexed muscle swells; the bone under it does not.
       const part = parts[ids[v] as number];
-      const still = part?.kind === "bone" || part?.kind === "cartilage" || part?.deep === true;
+      const still = part?.kind === "bone" || part?.kind === "cartilage";
       const move: Vec3 = still ? [0, 0, 0] : flexMove(sides, p, cls, part?.code ?? "");
       for (let k = 0; k < 3; k++)
         flex[3 * v + k] = Math.round(((move[k] as number) / FLEX_M) * 127);
