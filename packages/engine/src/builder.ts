@@ -29,8 +29,8 @@ import {
 import {
   applyDeload,
   breakAdjustment,
-  LIFT_AWAY_DAYS,
   ILLNESS_RETURN,
+  LIFT_AWAY_DAYS,
   READINESS_EASY,
   type StallAction,
 } from "./fatigue.ts";

@@ -14,6 +14,7 @@ import {
   PartsCard,
 } from "../components/inbody/InBodyCards.tsx";
 import { InBodySheet } from "../components/inbody/InBodySheet.tsx";
+import { StandardsCard } from "../components/inbody/StandardsCard.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { GlassButton, Panel } from "../components/ui.tsx";
 import { inbodyQueryOptions } from "../data/inbody.ts";
@@ -76,6 +77,8 @@ function InBodyPage() {
             {BODY_3D && (latest.lean || latest.fat) && (
               <BodyCard key={latest.id} scan={latest} hidden={hidden} />
             )}
+            {/* Beside the figure whose rings it colours: each tape against its standard. */}
+            <StandardsCard hidden={hidden} />
             <LatestCard scan={latest} hidden={hidden} />
             {data.advice && <AdviceCard advice={data.advice} hidden={hidden} />}
             <PartsCard scan={latest} hidden={hidden} />

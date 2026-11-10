@@ -308,6 +308,9 @@ it("with WebGL 2, loads the scene, hands it the canvas, colours and labels, and 
       neutral: "#d9d9d9",
       levels: { rightArm: 1, leftArm: 1, trunk: 1, rightLeg: 2, leftLeg: 2 },
     },
+    // The waist's tape is inside its standard: its ring in the green. The chest and arm have no
+    // standard without a wrist to size it by, so their rings stay plain.
+    rings: { waist: "#34c759" },
   });
   // Still loading until the scene says it is ready.
   expect(screen.getByText("Đang tải mô hình…")).toBeInTheDocument();
@@ -422,8 +425,13 @@ it("names a tapped muscle and its group, and a tapped tape ring's girth, hidden 
     y: 180,
   };
   act(() => inputOf().onPick?.(waist));
-  expect(callout()).toHaveTextContent("Vòng 2 – eo73 cmSố đo của bạn · Mô hình 73 cm");
-  expect(spoken()).toBe("Vòng 2 – eo: 73 cm. Số đo của bạn. Trên mô hình: 73 cm");
+  // With the site's standard and where the tape sits against it (half of 172 cm).
+  expect(callout()).toHaveTextContent(
+    "Vòng 2 – eo73 cmTốtChuẩn dưới 86 cmSố đo của bạn · Mô hình 73 cm",
+  );
+  expect(spoken()).toBe(
+    "Vòng 2 – eo: 73 cm. Chuẩn dưới 86 cm: Tốt. Số đo của bạn. Trên mô hình: 73 cm",
+  );
   // Its button under the figure shows it picked.
   expect(screen.getByRole("button", { name: "Vòng 2 – eo" })).toHaveAttribute(
     "aria-pressed",
@@ -437,8 +445,9 @@ it("names a tapped muscle and its group, and a tapped tape ring's girth, hidden 
   expect(spoken()).toBe("Khí quản. Trachea");
   act(() => inputOf().onPick?.(waist));
   rerender(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden />);
-  expect(callout()).toHaveTextContent("Vòng 2 – eo•••Số đo của bạn · Mô hình •••");
+  expect(callout()).toHaveTextContent("Vòng 2 – eo•••TốtChuẩn dưới •••Số đo của bạn · Mô hình •••");
   expect(callout()).not.toHaveTextContent("73");
+  expect(callout()).not.toHaveTextContent("86");
   expect(spoken()).not.toContain("73");
 
   // A site without a tape says where its girth came from.
@@ -674,6 +683,77 @@ it("offers the shoulder ring only when it has one: a shoulder tape, or a chest t
   const taped = await screen.findByRole("group", { name: "Vòng đo" });
   act(() => within(taped).getByRole("button", { name: "Vòng vai" }).click());
   expect(live.selectSite).toHaveBeenLastCalledWith("shoulder");
+});
+
+it("grades each tape against its standard: the ring's colour, the chip's dot and the callout's line", async () => {
+  withWebGl();
+  const live = fakeScene();
+  scene.mount.mockReturnValue(live);
+  const day = "2026-11-08";
+  const tape = (cm: number) => [{ day, cm }];
+  // The owner's tape of 2026-11-08.
+  render(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden={false} />, {
+    profile: { profile: { heightCm: 172, sex: "male" } },
+    body: {
+      series: {
+        chest: tape(82),
+        waist: tape(73),
+        hip: tape(89),
+        shoulder: tape(97.3),
+        arm: tape(31),
+        forearm: tape(24),
+        wrist: tape(15),
+        neck: tape(36.5),
+        thigh: tape(51),
+        calf: tape(33.5),
+        ankle: tape(20),
+      },
+    },
+  });
+  const row = await screen.findByRole("group", { name: "Vòng đo" });
+  // Chest and shoulders under their standard (yellow), the rest inside it (green); the forearm
+  // and the two bones have none, so their rings stay plain.
+  await waitFor(() =>
+    expect(live.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        rings: {
+          chest: "#ffcc00",
+          shoulder: "#ffcc00",
+          waist: "#34c759",
+          hip: "#34c759",
+          arm: "#34c759",
+          neck: "#34c759",
+          thigh: "#34c759",
+          calf: "#34c759",
+        },
+      }),
+    ),
+  );
+  const chip = (name: string) => within(row).getByRole("button", { name });
+  expect(chip("Vòng 1 – ngực")).toHaveAttribute("aria-description", "Dưới chuẩn");
+  expect(chip("Vòng 1 – ngực").querySelector("span")).toHaveClass("bg-zone-low");
+  expect(chip("Bắp tay (gồng)")).toHaveAttribute("aria-description", "Vừa");
+  expect(chip("Bắp tay (gồng)").querySelector("span")).toHaveClass("bg-zone-ok");
+  expect(chip("Cẳng tay")).not.toHaveAttribute("aria-description");
+  expect(chip("Cẳng tay").querySelector("span")).toBeNull();
+
+  const box = screen.getByRole("img");
+  Object.defineProperties(box, { clientWidth: { value: 358 }, clientHeight: { value: 448 } });
+  act(() =>
+    inputOf().onPick?.({
+      kind: "site",
+      site: "chest",
+      target: { skinCm: 82, muscleCm: 80, fatCm: 0.3, source: "tape" },
+      cm: 82.01,
+      x: 170,
+      y: 120,
+    }),
+  );
+  const callout = document.querySelector<HTMLElement>("[data-callout]");
+  expect(callout).toHaveTextContent("Vòng 1 – ngực82 cmDưới chuẩnChuẩn 87,7–93,9 cm");
+  expect(document.querySelector("[aria-live]")?.textContent).toContain(
+    "Chuẩn 87,7–93,9 cm: Dưới chuẩn",
+  );
 });
 
 it("says the fat layer also waits for standing, in the fat view only", async () => {

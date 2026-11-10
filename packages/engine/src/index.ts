@@ -24,6 +24,7 @@ export * from "./queue.ts";
 export * from "./records.ts";
 export * from "./reminders.ts";
 export * from "./screening.ts";
+export * from "./standards.ts";
 export * from "./streak.ts";
 export * from "./substitution.ts";
 export * from "./sync.ts";

@@ -545,7 +545,7 @@ it("words the upper-body drill with no benefit claim, apart from the jump week (
 
 it("drops the Part 3 readiness rule and splits the skipped-muscle card", () => {
   expect(ALL_RULE_IDS).not.toContain("readiness.adjusted");
-  expect(ALL_RULE_IDS).toHaveLength(61); // + illness.return, readiness.easy, progression.restore, the six body-analysis, four focus, pain.skip_joint, pain.return and plyo.upper cards
+  expect(ALL_RULE_IDS).toHaveLength(62); // + illness.return, readiness.easy, progression.restore, the six body-analysis, four focus, pain.skip_joint, pain.return and plyo.upper cards, body.standards
   // A card stored in an old session or in Dexie still opens, under the generic title.
   expect(explain({ ruleId: "readiness.adjusted" as RuleId }).titleVi).toBe("Quy tắc của Forge");
   const skip = explain({ ruleId: "pain.skip_muscle", params: { muscle: "chest" } });

@@ -520,6 +520,11 @@ export const ANSUR_FORGE = forge(
   "normal gaps between sites, shoulders against chest and the ankle estimate, Forge's own analysis of public US Army measurements (ANSUR II, 4,082 men)",
 );
 
+export const STANDARDS_FORGE = forge(
+  "chuẩn từng vòng đo là nửa giữa của nam eo gọn cùng chiều cao và cỡ xương, Forge tự tính trên số đo công khai của quân đội Mỹ (ANSUR II, 1.259 nam eo gọn) và khảo sát sức khỏe Mỹ (NHANES 1999–2006, 1.846 nam 18–45 tuổi, cho vòng đùi)",
+  "each site's standard is the middle half of lean men of the same height and frame, Forge's own analysis of public US Army measurements (ANSUR II, 1,259 lean men) and the US health survey (NHANES 1999–2006, 1,846 men aged 18–45, for the thigh)",
+);
+
 export const MAEO_2023: Source = {
   citation: "Maeo S et al. 2023, Eur J Sport Sci",
   pmid: "35819335",
@@ -1846,6 +1851,35 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "In studies it rates more people as small-framed than measuring elbow width does. " +
       "How to measure your wrist: tape just below the bony bump on the hand side.",
     sources: [GRANT_1980, MEDLINEPLUS_FRAME, PETERS_ESTON_1993],
+  },
+  "body.standards": {
+    titleVi: "Chuẩn số đo",
+    bodyVi:
+      "Forge so từng vòng đo của bạn với nam giới eo gọn (eo dưới nửa chiều cao), cùng chiều cao và cùng cỡ xương với bạn. " +
+      "Chuẩn là khoảng mà một nửa số người đó nằm trong: dưới khoảng này là nhỏ hơn ba phần tư số người đó, trên khoảng này là lớn hơn ba phần tư. " +
+      "Cổ, vai, ngực và bắp tay tính theo chiều cao và cổ tay; mông và bắp chân theo chiều cao và cổ chân; đùi chỉ theo chiều cao. " +
+      "Vòng eo thì ngược lại: chuẩn là dưới nửa chiều cao. " +
+      "Cân nặng chuẩn là khoảng có BMI 18,5–22,9 theo Bộ Y tế 2022. " +
+      "Chuẩn chỉ để bạn biết mình đang ở đâu: Forge không dùng nó để đổi calo hay giáo án.",
+    detailVi:
+      "Số liệu gốc là số đo công khai của quân nhân Mỹ và, cho vòng đùi, của nam 18–45 tuổi trong khảo sát sức khỏe Mỹ. Đây là người Mỹ khỏe mạnh, không phải người Việt; lấy mốc một phần tư và ba phần tư làm ranh giới là lựa chọn của Forge. " +
+      "Cẳng tay chưa có chuẩn, vì số liệu gốc đo khi nắm tay gồng còn Forge đo khi thả lỏng. Cổ tay và cổ chân là xương nên không xếp mức. " +
+      "Số liệu gốc đo ngực lúc hít vào, Forge đo sau khi thở ra, nên vòng ngực nằm gần đáy khoảng chuẩn có thể bị xếp thấp hơn thật khoảng 1 cm. " +
+      "Mỡ cũng làm vòng đo to lên: khi vòng eo vượt ngưỡng, Forge ghi “Trên chuẩn” thay cho “Tốt”.",
+    titleEn: "Measurement standards",
+    bodyEn:
+      "Forge compares each of your tape measurements with lean men (waist under half their height) of your height and frame. " +
+      "The standard is the range half of them fall in: under it you are smaller than three quarters of them, above it larger than three quarters. " +
+      "Neck, shoulders, chest and upper arm go by height and wrist; hips and calf by height and ankle; the thigh by height alone. " +
+      "The waist works the other way: the standard is under half your height. " +
+      "The standard weight is the range with a BMI of 18.5–22.9, per Vietnam's Ministry of Health (2022). " +
+      "The standards only show where you stand: Forge never uses them to change your calories or your program.",
+    detailEn:
+      "The data are public measurements of US soldiers and, for the thigh, of men aged 18–45 in the US health survey. They are healthy Americans, not Vietnamese; using the quarter and three-quarter marks as the edges is Forge's choice. " +
+      "The forearm has no standard yet, because the source measured it flexed with a fist and Forge measures it relaxed. Wrist and ankle are bone, so they get no grade. " +
+      "The source took the chest on a breath in, Forge after a breath out, so a chest near the lower edge may be graded about 1 cm too low. " +
+      "Fat makes a girth bigger too: when your waist is over its limit, Forge writes “Above standard” instead of “Good”.",
+    sources: [STANDARDS_FORGE, TRAN_2026, SATTAR_2026],
   },
   "body.potential": {
     titleVi: "Mức tối đa theo khung xương",

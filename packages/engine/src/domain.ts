@@ -175,6 +175,7 @@ export const ALL_RULE_IDS = [
   "focus.choose",
   "focus.ladder",
   "body.gain_cause",
+  "body.standards",
 ] as const;
 
 export type RuleId = (typeof ALL_RULE_IDS)[number];

@@ -92,6 +92,8 @@ export interface SceneLook {
   dark: boolean;
   /** What shows: the muscles (the default), or the skeleton under a faint film of them. */
   layer?: "muscle" | "skeleton";
+  /** A tape ring's own colour, "#rrggbb": its grade against the site's standard. Others are plain. */
+  rings?: Partial<Record<RingSite, string>>;
 }
 
 /**
@@ -896,6 +898,16 @@ const OUTLINE_MATERIAL = (() => {
 
 const RING_MATERIAL = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 });
 const RING_PICKED = new MeshBasicMaterial({ color: 0xffffff });
+/** A graded ring's material, one per colour (a handful: the grades' tokens in light and dark). */
+const RING_GRADED = new Map<string, MeshBasicMaterial>();
+function gradedRing(colour: string): MeshBasicMaterial {
+  let m = RING_GRADED.get(colour);
+  if (!m) {
+    m = new MeshBasicMaterial({ color: colour });
+    RING_GRADED.set(colour, m);
+  }
+  return m;
+}
 
 /** A closed ring's corners cut twice (Chaikin): a tape's smooth path, not the hull's polygon. */
 function smoothRing(ring: Float32Array): Vector3[] {
@@ -1584,9 +1596,18 @@ export function mountBody({
   function select(part: number, site: RingSite | null) {
     SHARED.uSel.value = part;
     picked = { site };
-    for (const r of rings.children)
-      if (r instanceof Mesh) r.material = r.userData.site === site ? RING_PICKED : RING_MATERIAL;
+    paintRings();
     redraw();
+  }
+
+  /** Each ring in its colour: the picked one in the ink, a graded one in its grade's, else plain. */
+  const ringMaterial = (site: RingSite) => {
+    const grade = look?.rings?.[site];
+    return site === picked.site ? RING_PICKED : grade ? gradedRing(grade) : RING_MATERIAL;
+  };
+  function paintRings() {
+    for (const r of rings.children)
+      if (r instanceof Mesh) r.material = ringMaterial(r.userData.site as RingSite);
   }
 
   const pointer = [
@@ -1686,6 +1707,7 @@ export function mountBody({
     SHARED.uSelColour.value.set(0xff9230);
     const shown = mode === "fat" ? (result?.skin ?? result?.muscle) : result?.muscle;
     if (shown && shown !== ringSet) buildRings(shown);
+    else paintRings();
   }
 
   /**
@@ -1715,7 +1737,7 @@ export function mountBody({
       if (points.length < 3) continue;
       const tube = new Mesh(
         new TubeGeometry(new CatmullRomCurve3(points, true), 128, 0.0014, 6, true),
-        site === picked.site ? RING_PICKED : RING_MATERIAL,
+        ringMaterial(site),
       );
       tube.userData.site = site;
       rings.add(tube);

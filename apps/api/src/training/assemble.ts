@@ -595,7 +595,8 @@ export async function loadEngineInputs(
     // only: under that the lift is planned as ever, so a lifter on two sessions a week progresses.
     const ownGap = lastBreak(trained, now);
     const ownOff = ownGap !== null && offBetween(ownGap.since, ownGap.returnAt);
-    const own = ownGap !== null && (ownOff || ownGap.days >= LIFT_AWAY_DAYS) ? rampOf(ownGap, now) : null;
+    const own =
+      ownGap !== null && (ownOff || ownGap.days >= LIFT_AWAY_DAYS) ? rampOf(ownGap, now) : null;
     const back = own ?? activeBreak;
     const afterBreak = back !== null && src.startedAt >= back.returnAt;
     const srcRamp = rampOf(
