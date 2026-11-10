@@ -170,44 +170,86 @@ function SessionRow({ s, weekStart }: { s: WeekSession; weekStart: string }) {
   );
 }
 
-/** Sets per muscle as a bar: what is done, then what is planned, against the band to stay in. */
+/** The muscle groups shown before "Xem cả … nhóm": the list's first rows, enough to scan. */
+const VOLUME_FIRST = 6;
+
+/**
+ * What the bars of "Số hiệp mỗi nhóm cơ" mean, above the list (it came after sixteen rows): the
+ * same marks as the rows draw, each with its word.
+ */
+function VolumeLegend() {
+  const swatch = "inline-block h-1.5 w-4 rounded-full align-middle";
+  return (
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 pt-3 t-cap text-text-2">
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden="true" className={`${swatch} bg-training`} />
+        {t("Đã tập")}
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden="true" className={`${swatch} bg-training/35`} />
+        {t("Còn lại")}
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden="true" className="flex items-center gap-2">
+          <span className="h-3 w-0.5 rounded-full bg-text-2" />
+          <span className="h-3 w-0.5 rounded-full bg-text-2" />
+        </span>
+        {t("Khoảng nên tập")}
+      </span>
+    </p>
+  );
+}
+
+/**
+ * Sets per muscle as a bar: what is done (solid), what is still planned (the same hue at 35 %),
+ * and the band to stay in as two ticks on the track. Three blues close together could not be told
+ * apart. The eye gets "5/12" and the band; the whole sentence stays for a screen reader.
+ */
 function VolumeRow({ v, scale }: { v: WeekOverview["volume"][number]; scale: number }) {
   const total = v.done + v.planned;
   const pct = (x: number) => `${Math.min(100, Math.round((x / scale) * 1000) / 10)}%`;
   const muscle = t(MUSCLE_VI[v.muscle]);
-  const figure = (
-    <span className="font-semibold text-training-text">{t("{n} hiệp", { n: sets(total) })}</span>
-  );
   const done = sets(v.done);
-  const band =
-    v.min !== null && v.max !== null
-      ? t("{sets} (đã tập {done}) · nên {min}–{max}", { done, min: v.min, max: v.max })
-      : t("{sets} (đã tập {done})", { done });
+  const range = v.min !== null && v.max !== null ? { min: v.min, max: v.max } : null;
+  const band = range
+    ? t("{sets} (đã tập {done}) · nên {min}–{max}", { done, ...range })
+    : t("{sets} (đã tập {done})", { done });
   // A priority muscle (addendum §12) also says its own weekly goal.
-  const line = v.focus
-    ? `${band} · ${t("ưu tiên {target}", { target: sets(v.focus.target) })}`
-    : band;
+  const focus = v.focus ? t("ưu tiên {target}", { target: sets(v.focus.target) }) : null;
+  const line = (focus ? `${band} · ${focus}` : band).replace(
+    "{sets}",
+    t("{n} hiệp", { n: sets(total) }),
+  );
   return (
     <li className="py-3">
       <p className="flex items-baseline justify-between gap-3 t-sub">
         <span>{`${muscle.charAt(0).toUpperCase()}${muscle.slice(1)}`}</span>
-        <span className="text-text-2 num">{withNode(line, "sets", figure)}</span>
+        <span className="sr-only">{line}</span>
+        <span aria-hidden="true" className="flex items-baseline gap-2">
+          <span className="t-cap text-text-2 num">
+            {[range && t("nên {min}–{max}", range), focus].filter(Boolean).join(" · ")}
+          </span>
+          <span className="num font-semibold text-text">{`${done}/${sets(total)}`}</span>
+        </span>
       </p>
       <div aria-hidden="true" className="relative mt-2 h-1.5 rounded-full bg-fill">
-        {v.min !== null && v.max !== null && (
-          <span
-            className="absolute inset-y-0 rounded-full bg-training/20"
-            style={{ left: pct(v.min), width: `calc(${pct(v.max)} - ${pct(v.min)})` }}
-          />
-        )}
         <span
-          className="absolute inset-y-0 left-0 rounded-full bg-training/45"
+          className="absolute inset-y-0 left-0 rounded-full bg-training/35"
           style={{ width: pct(total) }}
         />
         <span
           className="absolute inset-y-0 left-0 rounded-full bg-training"
           style={{ width: pct(v.done) }}
         />
+        {range &&
+          [range.min, range.max].map((edge) => (
+            <span
+              key={edge}
+              data-tick
+              className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-text-2"
+              style={{ left: pct(edge) }}
+            />
+          ))}
       </div>
     </li>
   );
@@ -248,6 +290,7 @@ function Week() {
   const [why, setWhy] = useState<{ reasons: Reason[]; topics?: string[] } | null>(null);
   const [hidden, toggleHidden] = useHiddenNumbers();
   const navigate = useNavigate();
+  const [allGroups, setAllGroups] = useState(false);
   const scale = data
     ? Math.max(...data.volume.map((v) => Math.max(v.done + v.planned, v.max ?? 0)), 1)
     : 1;
@@ -352,17 +395,29 @@ function Week() {
                 </Section>
               ),
           )}
-          <Section
-            id="so-hiep"
-            title={t("Số hiệp mỗi nhóm cơ")}
-            footer={t("Đậm: đã tập · Nhạt: còn lại · Nền mờ: khoảng nên tập.")}
-          >
+          <Section id="so-hiep" title={t("Số hiệp mỗi nhóm cơ")}>
             <div className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
+              <VolumeLegend />
               <ul className="divide-y divide-separator px-4">
-                {data.volume.map((v) => (
-                  <VolumeRow key={v.muscle} v={v} scale={scale} />
-                ))}
+                {/* The first groups and every priority one; the rest wait behind one row. */}
+                {data.volume
+                  .filter((v, i) => allGroups || i < VOLUME_FIRST || v.focus)
+                  .map((v) => (
+                    <VolumeRow key={v.muscle} v={v} scale={scale} />
+                  ))}
               </ul>
+              {!allGroups && data.volume.some((v, i) => i >= VOLUME_FIRST && !v.focus) && (
+                <button
+                  type="button"
+                  className="more-row flex min-h-11 w-full items-center gap-2 px-4 py-3 text-left t-sub text-text active:bg-fill-4"
+                  onClick={() => setAllGroups(true)}
+                >
+                  <span className="min-w-0 flex-1">
+                    {t("Xem cả {n} nhóm", { n: data.volume.length })}
+                  </span>
+                  <ChevronRightIcon className="size-4 shrink-0 rotate-90 text-text-3" />
+                </button>
+              )}
               <MoreRow
                 onClick={() => setWhy({ reasons: VOLUME_WHY, topics: ["edu.volume.week_bars"] })}
               >

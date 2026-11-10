@@ -236,6 +236,46 @@ it("names a priority muscle's own weekly goal beside the band", async () => {
   expect(await screen.findByRole("heading", { name: "Phân tích cơ thể" })).toBeInTheDocument();
 });
 
+it("lists the first six muscle groups and every priority one, the rest behind one row", async () => {
+  const muscles = [
+    "chest",
+    "lats",
+    "upper_back",
+    "quads",
+    "hamstrings",
+    "glutes",
+    "biceps",
+    "triceps",
+    "calves",
+  ] as const;
+  openWeek({
+    "/api/week": [
+      200,
+      {
+        ...WEEK,
+        volume: muscles.map((muscle) => ({
+          muscle,
+          done: 2,
+          planned: 6,
+          min: 10,
+          max: 16,
+          // A priority muscle past the first six still shows.
+          ...(muscle === "triceps" && { focus: { target: 12 } }),
+        })),
+      },
+    ],
+  });
+  const volume = await screen.findByRole("region", { name: "Số hiệp mỗi nhóm cơ" });
+  const rows = () => within(volume).getAllByRole("listitem");
+  expect(rows()).toHaveLength(7);
+  expect(within(volume).getByText("Tay sau")).toBeInTheDocument();
+  expect(within(volume).queryByText("Bắp chân")).toBeNull();
+  fireEvent.click(within(volume).getByRole("button", { name: "Xem cả 9 nhóm" }));
+  expect(rows()).toHaveLength(9);
+  expect(within(volume).getByText("Bắp chân")).toBeInTheDocument();
+  expect(within(volume).queryByRole("button", { name: /^Xem cả/ })).toBeNull();
+});
+
 it("shows fractional sets against the band", async () => {
   openWeek();
   expect(await screen.findByText("Ngực")).toBeInTheDocument();
@@ -243,10 +283,17 @@ it("shows fractional sets against the band", async () => {
     screen.getByText((_, el) => el?.textContent === "11 hiệp (đã tập 5) · nên 10–16"),
   ).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Xem phân tích đầy đủ" })).toBeNull();
-  // The legend stays one line; how to read the bars is a library card in the same sheet.
-  expect(
-    screen.getByText("Đậm: đã tập · Nhạt: còn lại · Nền mờ: khoảng nên tập."),
-  ).toBeInTheDocument();
+  // The legend leads the list (it came after sixteen rows), each mark beside its word; how to
+  // read the bars is a library card in the same sheet.
+  const volume = screen.getByRole("region", { name: "Số hiệp mỗi nhóm cơ" });
+  const legend = within(volume).getByText("Đã tập").closest("p") as HTMLElement;
+  expect(legend.textContent).toBe("Đã tậpCòn lạiKhoảng nên tập");
+  const row = within(volume).getByText("Ngực").closest("li") as HTMLElement;
+  expect(legend.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // The eye reads done over planned and the band; the band is two ticks on the track.
+  expect(within(row).getByText("5/11")).toHaveClass("text-text", "num");
+  expect(within(row).getByText("nên 10–16")).toHaveClass("text-text-2");
+  expect(row.querySelectorAll("[data-tick]")).toHaveLength(2);
   fireEvent.click(screen.getByRole("button", { name: "Cách Forge đếm số hiệp" }));
   const sheet = within(await screen.findByRole("dialog", { name: "Tìm hiểu thêm" }));
   expect(sheet.getByText(explain({ ruleId: "volume.band" }).titleVi)).toBeInTheDocument();

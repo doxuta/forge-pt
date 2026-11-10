@@ -53,4 +53,11 @@ export default {
 
   // Nhập số đo: the row's quiet label; its unit is a suffix.
   "Lần {n}": "Reading {n}",
+
+  // Tuần này: the sets-per-muscle bars, their legend above the list.
+  "Đã tập": "Done",
+  "Còn lại": "Still planned",
+  "Khoảng nên tập": "Advised range",
+  "nên {min}–{max}": "aim for {min}–{max}",
+  "Xem cả {n} nhóm": "Show all {n} groups",
 } as const;
