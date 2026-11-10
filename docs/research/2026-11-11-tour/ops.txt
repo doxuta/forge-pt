@@ -1,0 +1,220 @@
+# Forge audit: operations, reliability and security
+
+This was a read-only audit on 2026-11-10 of the code, the docs and the host state. Nothing was edited, started, restarted or queried in production, and `forge.env` was never read. Every "VERIFIED" item below was checked by reading code or host state; none was reproduced by running the failure.
+
+## Exposure (question A)
+
+Funnel is on, so Forge is on the public internet, not tailnet-only.
+
+- `/Users/xuantai/forge-pt/deploy/tailscale/serve.json` lines 12-14 set `"AllowFunnel": { "${TS_CERT_DOMAIN}:443": true }`.
+- `docker exec forge-tailscale-1 tailscale serve status` and `tailscale funnel status` both print "Funnel on".
+- `docs/ops.md:53` tells the operator to expect exactly that.
+
+Anyone can reach the app shell, `/api/health`, the passkey login endpoints and the invite lookup. Hostnames under ts.net are also published in Certificate Transparency logs (general knowledge, not checked here), so the URL is discoverable.
+
+## Findings
+
+### 1. No Forge backup has ever left this Mac (HIGH)
+
+**Evidence**
+- The nightly job writes to `/Users/xuantai/Library/Mobile Documents/com~apple~CloudDocs/ForgeBackups/nightly/`, not to `~/.config/forge/backups` as the brief said.
+- I asked macOS for the iCloud status of all 18 files there (first `forge-2026-10-28-040214.dump.age`, last `forge-2026-11-10-030006.dump.age`) at 03:18 today. Every one reports `uploaded=false uploading=false err=You don't have enough quota to upload this item.`
+- Time Machine is off: `/Library/Preferences/com.apple.TimeMachine.plist` has `AutoBackup: 0` and zero snapshots, and `tmutil latestbackup` answers "Failed to mount backup destination".
+- `tmutil isexcluded` shows Docker's VM disk (`Docker.raw`, which holds the `forge_pgdata` volume) as `[Excluded]`.
+- The 68 files in `/Users/xuantai/.config/forge/backups` are manual dumps on the same disk, as `docs/ops.md:226` itself says.
+- `/Users/xuantai/forge-pt/scripts/backup.sh` never checks upload status, and the weekly check at `docs/ops.md:235` only looks at the newest local file name, so it passes.
+
+**Failure scenario:** The SSD dies or the laptop is stolen. The database, all 86 dumps and the decryption key go together, and both users lose everything.
+
+**Smallest fix:** Free iCloud storage, or point `FORGE_BACKUP_DEST` at storage that really leaves the machine. Then confirm the newest file shows as uploaded and add that check to the weekly routine.
+
+**Status:** VERIFIED as the state macOS reports. Whether the owner has hand-copied a dump elsewhere is unknown.
+
+### 2. The only decryption key is on the same Mac, and no restore has been rehearsed on real data (HIGH)
+
+**Evidence**
+- `/Users/xuantai/.config/forge/backup.key` is the only copy I found.
+- `docs/ops.md:203` says losing it turns every backup into garbage.
+- `docs/ops.md:205-207` lists "keep a copy of `backup.key` off this machine" under the heading "Việc chủ dự án làm (chưa làm)", meaning not done.
+- `docs/ops.md:241` and `:245` say the only restore test compared migration counts on a database with no users.
+- `forge.env` and the `forge_tsstate` volume are in no backup. `docs/ops.md:43` warns that a re-registered node can come back as `forge-1`, which breaks every passkey.
+
+**Failure scenario:** Finding 1 gets fixed, the Mac dies, and the dumps in iCloud cannot be decrypted. Or the first real restore fails for a reason nobody has seen yet.
+
+**Smallest fix:** Put `backup.key` and `forge.env` in a password manager. Run `scripts/restore.sh` once against last night's file and compare a few row counts.
+
+**Status:** Key location and docs VERIFIED. That no other copy exists is SUSPECTED.
+
+### 3. The nightly backup job has exited 1 for nine nights, so its alarm means nothing (MEDIUM)
+
+**Evidence**
+- `launchctl print gui/501/com.forge.backup` shows `runs = 9`, `last exit code = 1`.
+- `/Users/xuantai/Library/Logs/forge-backup.log` has its last `backup: ok` on 2026-11-01 03:00:05. Every night from 2026-11-02 to 2026-11-10 logs:
+  ```
+  find: /Users/xuantai/Library/Mobile Documents/com~apple~CloudDocs/ForgeBackups/nightly: Operation not permitted
+  2026-11-10 03:00:06 backup: ERROR exit 1 (line ?)
+  ```
+- The dump itself is still written each night (67,931 bytes last night, valid age header).
+- The prune `find` at `backup.sh:74-75` fails, and `set -euo pipefail` ends the script before `log "ok"` at line 77.
+- The failures began with the first run after the reboot of 2026-11-01 23:58. `docs/ops.md:201` claims the job can list the folder it created; that has not held since. I did not determine why.
+- `docs/ops.md:217` says the exit code must be 0.
+
+**Failure scenario:** Docker is down or `pg_dump` fails. The exit code and the notification look identical to the last nine nights, so nobody reacts.
+
+**Smallest fix:** Log "ok" right after the `mv` at line 70 and make the prune a warning instead of fatal.
+
+**Status:** VERIFIED.
+
+### 4. The server is a laptop: a closed lid takes the site offline, and Docker no longer starts at login (MEDIUM)
+
+**Evidence**
+- `pmset -g log` shows clamshell sleep from 2026-11-07 08:43:16 to 21:57:25 (about 13 hours) and on 2026-11-03 from 17:18:43 to 17:47:50.
+- `pmset -g` shows `sleep 1` on battery.
+- `~/Library/Group Containers/group.com.docker/settings-store.json` has `AutoStart = False` (file modified 2026-11-09). `docs/ops.md:64` records it as set to true and warns that with it off all three containers stay down after a reboot.
+- The API service has no healthcheck (`/Users/xuantai/forge-pt/docker-compose.yml:42-62`), so a hung process is never restarted.
+- Missed reminders are never sent later: `/Users/xuantai/forge-pt/packages/engine/src/reminders.ts:66-69` says "Never catches up".
+
+**Failure scenario:** A macOS update reboots the Mac overnight. After login Docker does not start, so site, sync and reminders are down for both users until the owner notices. The backup fails meanwhile and looks like every other night (finding 3).
+
+**Smallest fix:** Turn Docker Desktop's start-at-login back on and test one reboot. Keep the Mac open on AC power, or move the stack to an always-on machine.
+
+**Status:** Sleep intervals and the setting VERIFIED. The next-reboot behaviour is SUSPECTED, because I did not check macOS Login Items and `com.docker.helper` is still registered. A lost reminder on 2026-11-07 is also SUSPECTED.
+
+### 5. An AI outage is invisible: health says "up", nothing is logged, and the runbook describes another provider (MEDIUM)
+
+**Evidence**
+- `/Users/xuantai/forge-pt/apps/api/src/routes/health.ts:9-16` calls `ping()`.
+- `/Users/xuantai/forge-pt/apps/api/src/ai/gateway.ts:60-72` fetches `/models` and reports "down" only if that fails or a real chat failed in the last 2 minutes. That memory is one in-process variable (line 57), added on 2026-11-04.
+- So the brief's observation holds, with one correction: health now says "down" for two minutes after each failed call, then "up" again.
+- The failure is deliberately not logged. `food-parse.ts:422`, `inbody-read.ts:529` and `assistant.ts:1020` all read `if (!(err instanceof AiUnavailableError)) console.error(...)`, and a 503 from the proxy is exactly that error (`gateway.ts:115-118`). Only `weekly-note.ts:172` logs it, on Mondays.
+- `docs/ops.md:82` concedes the health weakness.
+- `docs/ops.md:83` and `/Users/xuantai/forge-pt/.env.example:29` say Forge does not use the `cc/` models, while production (per the brief) runs one.
+- `docs/ops.md` has no entry for an expired Claude token, and the token-refresh watchdog is off (`docs/ops.md:76`; `launchctl list` shows only `ai.9router`).
+
+**Failure scenario:** The token expires again. Food parsing, the assistant and InBody reading return 503, health shows `"ai":"up"`, `docker logs` shows nothing, and the owner hears about it from the member.
+
+**Cost of a truthful check:** Zero tokens if "down" simply stays until a chat succeeds. Recovery then needs one `max_tokens: 1` probe per tick while down, which costs nothing when it fails. An always-on probe every 15 minutes would be about 96 tiny calls a day. It must never be one chat per health request, because `/api/health` is public and unauthenticated.
+
+**Smallest fix:** Log one line per `AiUnavailableError` with the status code, and keep "down" until a chat succeeds.
+
+**Status:** VERIFIED from code. Recurrence is SUSPECTED.
+
+### 6. A failing or mis-ordered migration either crash-loops the API at deploy or is skipped in silence (MEDIUM)
+
+**Evidence**
+- `/Users/xuantai/forge-pt/Dockerfile:17` runs `node packages/db/src/migrate-cli.ts && exec node apps/api/src/index.ts`. A failed migration exits 1, and `restart: unless-stopped` loops the new container after `up -d --build` (`docs/ops.md:49`) has already replaced the old one.
+- drizzle-orm 0.45.4 (`pg-core/dialect.js` lines 44-72) runs all pending migrations in one transaction, so a failure halfway rolls back cleanly.
+- The same code applies only journal entries whose `when` is above the newest applied row. It skips the rest without a message.
+- The guard test `/Users/xuantai/forge-pt/packages/db/test/migrations.test.ts:52` only checks that `when` rises from entry to entry. Lines 54-55 pin "Production has applied through this one" at `0014_session_paused_ms`, while the journal runs to 0019.
+- Entries 0015, 0017 and 0018 were re-stamped by hand, and several branches with different migration sets still exist (`measure`, `feat/inbody-weight`, `feat/one-chart-style`, `origin/integration/fixes` and others).
+- `docs/ops.md` has no rollback or backup-before-deploy step.
+
+**Failure scenario:** A branch merge slots a migration in before 0019, or re-stamps 0015-0019. The test passes. Production either logs `migrate: up to date` without creating the column, or re-runs an applied migration and loops.
+
+**Smallest fix:** After migrating, compare the row count of `drizzle.__drizzle_migrations` with the journal length and exit non-zero on a mismatch. Move the test pin to 0019.
+
+**Status:** VERIFIED. That production is at 0019 is inferred, not queried.
+
+### 7. Logs do not survive a deploy, requests are not logged, and the web client reports errors nowhere (LOW)
+
+**Evidence**
+- `docker logs forge-api-1` holds five lines in total: two `migrate: up to date`, two `forge api listening on :3000`, one SIGTERM.
+- The container was created on 2026-11-08T09:52:48Z; everything earlier went with the previous container.
+- What is logged: unexpected route errors (`/Users/xuantai/forge-pt/apps/api/src/app.ts:89`), tick errors (`index.ts:55`), push failures (`push/send.ts:97, 104`) and failed passkey checks (`routes/auth.ts:91`).
+- What is not logged: AI unavailability (finding 5) and every deliberate 4xx or 503 answer (`app.ts:86-88` returns `HTTPException` without logging). No request logger is mounted.
+- In the web client my search found only `worker.onerror` (`apps/web/src/components/inbody/body3dScene.ts:385`) and the router's `RootError` screen (`apps/web/src/routes/__root.tsx:26, 45-63`). The API has no route that accepts client errors.
+
+So five lines mean "no unexpected exception and no failed push since the last deploy", not "nothing went wrong".
+
+**Failure scenario:** The member reports an error from yesterday evening and there is nothing to look at.
+
+**Smallest fix:** Mount a small middleware that logs method, path, status and duration for status 400 and above. Save `docker logs` to a dated file before each deploy.
+
+**Status:** VERIFIED.
+
+### 8. Docker's disk use is unbounded and unwatched on a disk shared with every other project (LOW)
+
+**Evidence**
+- `docker system df` shows 22.35 GB of build cache (21.05 GB reclaimable) and 16 volumes.
+- The host data volume is 81% full with 83 Gi free.
+- `Docker.raw` uses 39 GB but may grow to about 494 GB, which is more than the free space.
+- No container has resource limits, and `backup.sh` checks no free space.
+- `docs/ops.md:58` rightly forbids `docker system prune` and `docker volume prune` but offers no safe cleanup.
+- Nothing pulls newer base images either. `postgres:18-alpine` and `node:22-slim` are floating tags that `up -d --build` reuses from the local cache (general Docker behaviour), and `docs/ops.md` has no update routine.
+- The owner's notes mention an earlier disk-full outage; I did not verify it.
+
+**Failure scenario:** Builds or an agent's temporary database fill the disk. Postgres stops, and the nightly dump fails too.
+
+**Smallest fix:** Add `docker builder prune -f` (build cache only, never volumes) to the deploy routine, and a free-space warning to `backup.sh`.
+
+**Status:** Figures VERIFIED. Recurrence is SUSPECTED.
+
+### 9. On a public URL there is no throttling and no way to revoke a session or a passkey (LOW)
+
+**Evidence**
+- `/Users/xuantai/forge-pt/apps/api/src/app.ts:52-53` documents the choice: "ponytail: no rate limiter. Behind Tailscale serve every peer is the tailscale container". With Funnel the peers are the whole internet.
+- `POST /auth/login/options` is unauthenticated and costs one DB delete and one insert per call (`routes/auth.ts:53-61, 195-208`).
+- `/api/health` costs one query and one outbound fetch per call.
+- The only limit in the code is `FOOD_PARSE.dailyCalls: 30` (`ai/food-parse.ts:49`, in memory). The assistant and the InBody reader (4 MB image per call) have none.
+- Sessions last 30 days and renew while used, with no absolute lifetime (`auth/sessions.ts:8, 43-49`).
+- Logout deletes only the presented token (`auth/sessions.ts:52-54`, `routes/auth.ts:239-244`).
+- No route lists or removes sessions or passkeys, and `docs/ops.md` has no lost-phone entry.
+- No security headers are set anywhere.
+
+**Failure scenario:** A lost, unlocked phone keeps a working session indefinitely, and the owner has to improvise SQL against production. A looping client can also spend the owner's Claude quota through the assistant.
+
+**Smallest fix:** Reuse the food-parse `spend` counter for the assistant and InBody routes. Add to `docs/ops.md` the SQL that deletes a user's `auth_sessions` rows and a passkey.
+
+**Status:** VERIFIED from code; nothing was probed.
+
+### 10. With two devices, starting a new session can delete yesterday's session before its offline sets arrive (LOW)
+
+**Evidence**
+- On `session.start`, `closeStale` deletes any in-progress session from an earlier day that has no set on the server (`/Users/xuantai/forge-pt/apps/api/src/routes/sync.ts:121-148`, delete at line 135). The comment at 115-118 assumes the phone copy is gone.
+- A later `set.log` for that session returns `unknown_session` (`sync.ts:81, 201-202`).
+- The client moves rejected ops to `deadLetter` (`/Users/xuantai/forge-pt/apps/web/src/data/outbox.ts:70-78`).
+- Settings shows only a count (`/Users/xuantai/forge-pt/apps/web/src/routes/_app.cai-dat.tsx:323-341`). I found no screen that lists or retries those rows.
+- A single device is safe because the outbox sends in order.
+- Related: most deletes are hard deletes (`sync.ts:251, 377`; `routes/inbody.ts:329-339`; `routes/nutrition.ts:182-254`). Only food is soft-deleted (`sync.ts:446-460`). With finding 1, a mistaken delete has no way back.
+
+**Failure scenario:** A workout starts on the phone with signal, then 20 sets queue offline. The next morning a session is started on a tablet. The phone's sets are rejected on reconnect, and the progression engine never sees that workout.
+
+**Smallest fix:** In `closeStale`, mark an empty stale session abandoned instead of deleting it. Late sets from its own day are then accepted for a week (`sync.ts:36-38, 94-95`).
+
+**Status:** VERIFIED.
+
+## The three observations
+
+**1. Five log lines in 72 hours.** Partly a misreading. Unhandled errors, tick errors and push failures are logged; AI unavailability, deliberate 4xx answers and all client errors are not. Details are in findings 5 and 7.
+
+**2. Health reporting `"ai":"up"` during an outage.** Confirmed, with the two-minute correction in finding 5.
+
+**3. Reminder times.**
+- **Timezone:** Every user is evaluated in Asia/Ho_Chi_Minh, hard-coded in `/Users/xuantai/forge-pt/packages/engine/src/time.ts`. The DB shows UTC, so 00:00-00:04 is 07:00-07:04 local (weigh-in window 07:00-10:00), 12:03 is 19:03 (the hour before a 20:00 preferred time) and Monday 00:02 is the weekly reminder.
+- **Fire time:** There is none. A 5-minute `setInterval` (`apps/api/src/index.ts:46-61`) asks which windows are open, and its phase follows the container start time.
+- **Restart or sleep:** The `push_log` primary key is claimed before sending (`apps/api/src/jobs/tick.ts:156-169`), so a restart cannot duplicate. A restart inside a window fires on the boot tick. A failed send, a kill between claim and send, or a Mac asleep for the whole window loses that reminder for the day.
+
+## Checked and fine
+
+- **IDOR:** Every data route filters by the session's user id. No owner-only routes exist, and nothing branches on `role`.
+- **Invite codes:** 32 random bytes, stored hashed, 7-day expiry, single use, created only from the CLI.
+- **Cookie:** HttpOnly, Secure, SameSite=Lax. Only a SHA-256 of the token is stored.
+- **CSRF:** SameSite=Lax plus an Origin check on `/auth/*`, with no CORS middleware. Hosts in the owner's own tailnet count as same-site.
+- **Input validation:** zod on every mutating route, a 64 KB body cap, and a 4 MB InBody cap applied after authentication. The photo is never stored.
+- **Prompt injection:** AI replies are checked against a closed, bounded action list. The server stores nothing from them without a user tap, except the weekly note, which is built from numeric facts and judged first.
+- **XSS surface:** No `dangerouslySetInnerHTML` or `innerHTML` anywhere in the web client.
+- **Dependencies:** `pnpm audit --prod` reports "No known vulnerabilities found". CI has no audit step.
+- **Containers:** The API runs as `node` and publishes no port. Postgres is bound to 127.0.0.1 only. All three services use `restart: unless-stopped` and the rotating `local` log driver.
+- **Tailscale:** Image pinned, node online, key expiry disabled.
+- **Backup mechanics:** Dumps are encrypted before they touch disk, `restore.sh` refuses to overwrite `forge`, and the key is not inside the iCloud folder.
+- **Sync replays:** Idempotent. Logout never deletes unsynced local data.
+- **Destructive endpoints:** No bulk one exists (no delete-account, no reset-program).
+- **Push and static serving:** The push endpoint allowlist and the static file serving are sound.
+
+## Not checked
+
+- The production database (by rule), so the applied migration state and per-day `push_log` rows are inferred.
+- `forge.env`, so the production model name is as stated in the brief.
+- macOS Login Items for Docker.
+- Any off-machine copy of the key or a dump.
+- Why the launchd job lost permission to list its iCloud folder.

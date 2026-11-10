@@ -1,0 +1,373 @@
+FORGE ENGINE AUDIT: IRREGULAR REAL-LIFE USE
+Written 2026-11-11 against /Users/xuantai/forge-pt at a225051 (= main = production).
+
+HOW THIS WAS DONE
+- Read-only on the repo: nothing edited, committed, stashed or checked out. No database, no Docker,
+  no PGlite. (git status shows tools/body3d/blender and tools/body3d/studio untracked and changing
+  during the audit: another session's 3D work, not this one.)
+- PROVEN = I ran the repo's real functions and read the numbers. READ = code reading only.
+- Scripts and their saved outputs: /Users/xuantai/.cache/forge-tour/engine-work/  (120 KB)
+    run any of them with:  cd /Users/xuantai/forge-pt && node /Users/xuantai/.cache/forge-tour/engine-work/<name>.ts
+    harness.ts          runs the real loadEngineInputs (apps/api/src/training/assemble.ts) and
+                        buildSession against an in-memory stand-in for the Drizzle query chain.
+    t1-gaps, t2-ramp, t2b-late-slots, t3-deload, t4-progression, t4b-swap, t7-week   use the harness
+    t5-time, t6-nutrition, t8-misc   call pure engine functions directly
+    out-<name>.txt      the output each finding quotes
+- Limits of the proof. The stand-in applies no WHERE clause: each table holds only the one test
+  user's rows, with no sleep logs, day marks, sports, scans or tape. So the training proofs cover
+  loadEngineInputs + the builder + progression; the HTTP routes, sync.ts and loadTargets were read,
+  not run. The simulated lifter is ulppl5, intermediate, full gym, goal recomp (training logic is
+  the same for gain).
+- Not known, because the owner's rows were not queried: his goal and rate, his preferredTime, how
+  often he weighs. Findings that depend on them say so.
+
+
+THE SHORT ANSWERS
+
+Q1 gaps      Under 14 days off nothing is eased: the next plan is the old load or one step MORE.
+             From 14 days there is a ramp (90 %), from 28 a bigger one (80 %, 70 % of the sets),
+             but it has four holes (finding 1). Streak: a week under 4 of 5 sessions zeroes it.
+Q2 duration  There is no "sRPE x minutes" load anywhere. Minutes are display only. sRPE feeds two
+             flags. The 19.5 h session reads 360 min if stored before the clip, 75 min after it.
+             Four other paths still give 360 min (finding 8).
+Q3 progress  Double progression per lift, reps first when the step is over 10 % of the load.
+             One missed session holds; two cut 5 %. Surprises: one bad day sticks (finding 3),
+             one set earns a step (finding 9). Swaps keep history per lift. Steps are fixed per
+             equipment class, not per gym (finding 13).
+Q4 deload    Pure calendar: 6 weeks for an intermediate, whatever was trained (finding 4).
+             A gap counts as a deload only from 14 days.
+Q5 energy    Target moves on the weight trend only. Missing weigh-ins hold it for good. A "lose"
+             goal at BMI 19 is correctly held at maintenance. But recomp and gain goals DO get
+             their calories lowered at BMI 19 when the scale rises (finding 2).
+Q6 review    Mild wording, never blames. Reminders: 07:00 weigh-in, and a 06:00 training reminder
+             for anyone whose usual hour is after midnight (finding 5). Nothing ever catches up.
+Q7 unused    All five features are reachable. Steps do NOT feed the energy estimate. Day marks,
+             sports and the intake answer are silently load-bearing (section after the findings).
+
+
+FINDINGS, RANKED BY HOW MUCH THEY HURT THIS OWNER
+
+------------------------------------------------------------------------------------------------
+1. Coming back from a break: the ramp has four holes, and ends on a load he has never lifted
+   Severity HIGH.  PROVEN (t1-gaps, t2-ramp, t2b-late-slots).
+   Where: apps/api/src/training/assemble.ts:158-169 (lastBreak), :446-448 (ramp window),
+          :554 (afterBreak), :558-565 (easedFrom); packages/engine/src/builder.ts:583-593
+          (the cut and the "from" it stores); packages/engine/src/progression.ts:175-184 (restore);
+          packages/engine/src/fatigue.ts:157-170 (breakAdjustment).
+
+   Setup for every number below: 3 weeks of Mon-Fri training, every set at the top of its range,
+   last session Fri 21 Aug. Heaviest bench ever lifted 52.5 kg, row 52.5, squat 57.5, RDL 65.
+
+   a) 13 days off is treated as no break. Plan on the 13th day:
+        bench 3x6-10 @RIR2 55 kg  progression.double {from 52.5, to 55}
+      Same plan after 3 and after 7 days. Day 14 flips to break.return at 47.5 kg @RIR3.
+      Expected: something between "a new record load" and "minus 10 %" for 10-13 days off.
+   b) The ramp cuts from the stepped load, not the lifted one, and "restore" returns to it.
+      30 days off: bench 42.5 kg x2 sets for two weeks, then on day +14:
+        bench 3x6-10 @RIR2 55 kg  progression.restore {from 42.5, to 55}
+        squat 60 (lifted 57.5), RDL 67.5 (lifted 65), overhead press 40 (lifted 37.5)
+      That is +29 % in one session, to a load above his best, with the sets back to 100 % the same
+      day. progression.ts:172-174 calls it "a return to a known load"; it is not known.
+   c) The ramp is 7 (or 14) calendar days from the first session back, but a lift is only eased
+      the first time it comes up inside that window. 14 days off, sessions on day 0, 2, 4, then
+      the "legs" slot on day 9:
+        bulgarian-split-squat 3x6-10 @RIR2 26 kg  progression.double {from 24, to 26}
+      Last trained 23 days earlier, no ease, plus a step. With 5 slots and an irregular week this
+      is the normal case, not the corner case.
+   d) One session resets the clock for every lift. 30 days off, one upper session, 14 more days off:
+        day +13: squat 2 sets 47.5 kg (still the 30-day ramp)
+        day +14: squat 3 sets 52.5 kg  break.return {days 14, loadFactor 0.9}
+      The squat was last trained 44 days earlier and gets the 14-day ramp at full volume.
+   Also: 28 and 89 days off get the same 80 % (t8-misc M4); 90 restarts as a novice.
+
+   Smallest fix (two small changes):
+   - builder.ts:583: when the ease is a break's, cut from the load last lifted
+     (min(loadKg, last.loadKg)) and store that as "from". Fixes (b) and makes (a) safe at 14 days.
+   - Make the ease per lift: carry the date of each lift's last session in LastPerformance
+     (assemble.ts:547) and ease a lift by breakAdjustment(days since THAT lift) whenever it is 14+
+     days, instead of by the session-level window. Fixes (c) and (d), and a lift swapped back in
+     after two months.
+   - For (a), a third step in breakAdjustment (7-13 days: same load, no progression step, RIR +1)
+     is one line.
+
+------------------------------------------------------------------------------------------------
+2. At BMI 19 a recomp or gain goal still gets its calories lowered when the scale goes up
+   Severity HIGH on recomp, MED on gain (his goal was not read).  PROVEN (t6-nutrition N1, N5, N5b).
+   Where: packages/engine/src/checkin.ts:498-514 (the only guard is gainStalled, :494 and :507);
+          packages/engine/src/energy.ts:156-157 and :192-197 (the BMI < 20 hold is for "lose" only).
+
+   His body in the engine: BMI 18.96, band "low", lean; formula maintenance 2482 kcal
+   (sedentary, 5 x 60 min).
+   - lose goal: held at maintenance 2480 kcal, deficit 0, warning lean_cut. Correct.
+   - recomp, daily weigh-ins, scale rising 0.3 kg a week:
+        2480 -> 2370 -> 2270 -> 2190 -> 2120 kcal in four Mondays, then "recheck" at 2120.
+     That is 15 % under the formula maintenance, for someone Forge itself bands as low BMI.
+   - gain 0.5 %/week (plan +0.28 kg), scale rising 0.5 kg a week (creatine, water, late dinners):
+        2790 -> 2710 -> 2640 -> 2580 -> 2530 -> 2470 kcal, each shown on Tuần as
+        "Chỉ tiêu calo tuần này: 2710 kcal (trước 2790)".
+     It ends under the 2482 formula maintenance.
+   Expected: under BMI 20 Forge never lowers the target (it already refuses to for "lose").
+   Actual: the weekly step goes down every Monday until the -15 % band edge.
+   Reach: needs 4+ weigh-ins in the last 7 days and 8 points over 14 days; with fewer the
+   check-in holds (N2), so this bites exactly when he becomes diligent about weighing.
+
+   Smallest fix: one branch beside gainStalled at checkin.ts:507:
+     side === "down" and bmi(ctx.weightKg, ctx.heightCm) < ENERGY.lowBmi  ->  on_track, t = prevT.
+   (bmi and ENERGY are already imported there.)
+
+------------------------------------------------------------------------------------------------
+3. One bad day becomes next week's load
+   Severity MED.  PROVEN (t4-progression P2, P3).
+   Where: apps/web/src/components/SessionPlayer.tsx:211-236 (adjustAfter prefills the lowered load),
+          packages/engine/src/autoreg.ts:22-34, apps/api/src/training/assemble.ts:133-142 and :540
+          (the held load is the one most sets were done at).
+
+   Bench planned 3x6-10 at 62.5 kg. Set 1: 6 reps, RIR 0 (target 2).
+   adjustNextSetLoad(62.5, 2, 0, 6, 2.5) = 60, so the app itself prefills 60 kg for sets 2 and 3.
+   Next week's plan: 60 kg, no reason shown. After a normal 3x8 @RIR2 at 60: still 60 kg.
+   He gets 62.5 back only after every set reaches 10 reps at RIR 2 or more.
+   Compare P3: failing 5,5,5 at 62.5 with no drop HOLDS 62.5 (a cut needs two misses running).
+   So listening to the app on a bad night costs more than ignoring it. For someone who sleeps
+   short and trains late, that is a regular event.
+   Expected: one off day holds the planned load, as the 2-miss rule already intends.
+   Smallest fix: assemble.ts:540, keep the planned load as the held load when at least one working
+   set was done at it; the existing missStreak decrease then decides a real cut.
+
+------------------------------------------------------------------------------------------------
+4. The deload clock counts calendar weeks, not training
+   Severity MED.  PROVEN (t3-deload D1-D6, t8-misc M5).
+   Where: apps/api/src/training/assemble.ts:753-763; packages/engine/src/fatigue.ts:86-98;
+          packages/engine/src/constants.ts:40-44.
+
+   - D1: ONE session a week for 6 weeks (6 sessions in all) -> Monday of week 7 is
+         deload.scheduled: 2 sets instead of 3, RIR 4.
+   - D2/D3: 5 full weeks, then 10 or 13 days off -> he comes back into a deload week.
+         14 days off -> no deload, the 90 % break ramp instead. Two different re-entries one day apart.
+   - D4: the whole deload week skipped (10 days off) -> the deload is still waiting in week 8.
+   - D5: only session of the deload week is on Sunday -> that single session was the deload;
+         Monday is full load again.
+   - D6: program created, first session ever 6 weeks later -> the first session is a deload
+         (calibration sets at RIR 4, 43 min).
+   Expected: weeks with little or no training do not count toward a deload, and a week off is one.
+   Smallest fix: assemble.ts:761, count the local weeks since `since` that hold at least 2 done
+   sessions instead of the calendar difference, and pass lastBreak(done, now, 7) into `since`
+   so 7+ days off restarts the clock.
+
+------------------------------------------------------------------------------------------------
+5. Reminders are built for a 07:00 riser
+   Severity MED.  PROVEN for the engine functions (t5-time R1); delivery READ.
+   Where: packages/engine/src/reminders.ts:8-13 and :51-58; apps/api/src/push/send.ts:23
+          (urgency "high"); apps/api/src/routes/profile.ts:69-72 (any HH:MM accepted).
+
+   - Weigh-in: due at the first tick from 07:00, sent once, window ends 10:00, TTL = what is left
+     of the window. Monday's check-in reminder: also 07:00. A night owl is asleep for both.
+   - Training: trainingWindow("22:30") and ("23:45") = 20:00-21:00. Fine.
+     trainingWindow("01:00") = 06:00-06:30. Anyone who types an after-midnight hour as
+     "Giờ hay tập" is told "Hôm nay là ngày tập" at 06:00.
+   - Quiet hours are fixed at 21:00-06:00, the hours he is awake and training. Nothing can
+     reach him then.
+   - "Never catches up" (reminders.ts:68) and the claim stays when a send fails
+     (apps/api/src/jobs/tick.ts:158-163): a missed window is a missed day.
+   Why it matters beyond annoyance: the calorie check-in needs 4 weigh-ins in the last 7 days.
+   With 3 a week it reads few_weighins every Monday for good (t6 N2: 8 weeks, target never moves).
+   Expected: the morning windows follow his morning.
+   Smallest fix:
+   - reminders.ts:52: read a preferredTime before 06:00 as late evening (clamp it to 21:00).
+   - Weigh-in and weekly windows: start at his usual wake time (median wakeTime of the last
+     sleep_logs he already writes; default 07:00), 3 hours long.
+
+------------------------------------------------------------------------------------------------
+6. The check-in assumes he ate the target unless he says otherwise, and he never has
+   Severity MED.  PROVEN (t6-nutrition N3, N4, N4b).
+   Where: apps/api/src/nutrition/targets.ts:226-242; packages/engine/src/checkin.ts:411-413,
+          :428-429, :455-476.
+
+   intake_reports has zero rows, so every week is "unanswered". Then:
+   - Gain goal, daily weigh-ins, weight flat (the likely case for a 56 kg lifter: he is simply
+     eating under the target). The rule reads "ate 2790, did not gain", so maintenance must be
+     higher:  2790 -> 2930 -> 3020 -> 3080 -> 3160 kcal, then "recheck" (still there 3 Mondays later).
+     The target runs away from what he eats; the upper edge only opens when he taps "Gần đúng".
+     Food logs that say "less" are shown but never used (targets.ts:221-224, on purpose).
+   - If his logs average over 110 % of the target on 4+ days, "more" is applied without asking:
+     intake_off every Monday, target frozen at 2790 (N4), with the line "Tuần nào bạn ăn gần đúng
+     chỉ tiêu, Forge sẽ chỉnh tiếp". For a gainer whose weight is flat that asks him to eat less
+     before Forge will raise the number.
+   - One such week freezes three Mondays: intake_off, then calibrating twice (N4b).
+   Expected: on a gain goal, flat weight plus logs under the target means "eat the target first",
+   and logs over the target never block a raise.
+   Smallest fix: targets.ts:240, do not apply the logs' "more" when the goal is gain; and on a gain
+   goal treat the logs' "less" as the answer (hold, with the existing "Ăn đủ chỉ tiêu giúp tăng cơ"
+   line). Do finding 7's partial-day fix first, or "less" will fire falsely.
+
+------------------------------------------------------------------------------------------------
+7. Midnight is a hard wall: food, sessions and the streak week
+   Severity MED.  PROVEN (t6-nutrition N6, N7; t5-time K1, S3).
+   Where: packages/engine/src/sync.ts:227-229 (day must equal the Vietnam day of loggedAt);
+          packages/engine/src/progress.ts:203-217 and :290-303 (any line makes a day "logged");
+          packages/engine/src/streak.ts:79-83 and packages/engine/src/time.ts:6-11.
+
+   Food:
+   - A dinner typed at 00:40 with day = yesterday and loggedAt = now is refused by the schema;
+     only today is accepted. (The web can back-date by hand; its default is today, and
+     the web audit already lists that.)
+   - A day that holds only that late dinner counts as a full logged day.
+     4 full days at 2600 + 3 days of 650 kcal: average 1764 against 2600 -> "less";
+     Tuần qua says kcal low 1764/2600 and protein low 77/112 g.
+     4 days at 3000 (115 %) alone read "more"; with the same 3 thin days they read "less".
+   Sessions:
+   - A session counts for the day and week it STARTED. Mon/Tue/Wed nights at 00:30 plus a
+     Sunday-night session at 00:20 (which is Monday): last week has 3 by the calendar, 4 by his
+     evenings -> streakWeeks 0.
+   - "Bắt đầu" tapped at 23:50, trained the next evening: the session is Monday's, 360 min.
+   Smallest fix: one helper, the "Forge day" = localDate(at - 4 h), used for the food sheet's
+   default day, the streak week and the habit's trained day. Separately, count a day as logged
+   only from half its target (progress.ts:206 and :290).
+
+------------------------------------------------------------------------------------------------
+8. Session minutes: the clip fixed one path; four others still read 360 minutes
+   Severity LOW-MED (display only).  PROVEN (t5-time S1-S6, t8-misc M2).
+   Where: packages/engine/src/sync.ts:35-73 (finishTime, sessionMinutes);
+          apps/api/src/routes/sync.ts:315-321.
+
+   There is no session load. grep for srpe finds it in exactly two rules: the fatigue flag
+   (2 of the last 3 done sessions "hard" or sRPE >= 9; assemble.ts:767 and :1020) and sport kcal.
+   That flag alone does nothing (t3 D7: sRPE 9 twice, no deload); it needs 2 stalled main lifts,
+   and it halves the priority-muscle bonus (+2 sets instead of +4, focus.ts:443-447). It reads the
+   last 3 sessions whatever their age, so two hard sessions before a 3-week gap still count.
+   Minutes appear on Tuần, the session page and the finish sheet, nowhere in energy (PAL uses the
+   planned 5 x 60, t8 M3).
+
+   The 19.5 h case (start 21:30, last set 22:40, finish 17:00 next day):
+     before 25c24c6: stored 1170 min; read today through sessionMinutes: 360 min.
+     after:          finishedAt = last set + 5 min -> 75 min; it cannot be reopened the next day
+                     (its sets can still be edited for a week).
+   Still 360 min:
+     S2  "Bắt đầu" at 14:00 to look at the plan, sets 21:00-22:00, finish 22:05 (raw 485).
+     M2  the rest of the sets typed in the next afternoon, then "Kết thúc" (his "finishes the
+         entry hours late" habit: the late sets move the last-set time, so nothing is clipped).
+     S4  nothing logged, finished the next day.
+     S5  a reopened session left open overnight.
+   Clock and devices (READ): a start over 1 h ahead is refused, set times are clamped to
+   [start, now], a finish to [start, now]. A start in the past is accepted as sent. Two sessions
+   in progress on the same day on two phones both stand; only one from an earlier day is closed.
+   Smallest fix: give sessionMinutes the first working set's time and count from
+   max(startedAt, first set - 10 min); cap what is left at last set + 5 min.
+
+------------------------------------------------------------------------------------------------
+9. One set is enough to earn a load step
+   Severity LOW-MED.  PROVEN (t4-progression P1).
+   Where: packages/engine/src/progression.ts:212-217 (working.every over whatever was logged).
+   Bench planned 3x6-10 at 62.5 kg; the session is cut short after one set of 10 @RIR2.
+   Next plan: 65 kg  progression.double {from 62.5, to 65}.
+   Expected: a step needs the planned sets (or at least two).
+   Smallest fix: pass the planned set count in LastPerformance and require
+   working.length >= max(2, planned - 1) for topHit.
+
+------------------------------------------------------------------------------------------------
+10. The streak forgives nothing he has not marked, and he has never marked a day
+   Severity LOW.  PROVEN (t5-time K1).
+   Where: packages/engine/src/streak.ts:25-36, :93-101.
+   5 planned -> a week passes at 4. Mon, Tue, Sat = 3 -> streakWeeks 0. Seven days off -> 0.
+   The same seven days marked "đi xa" -> streak kept at 4. day_flags has zero rows.
+   A 3-of-5 week a month ago caps today's streak at 3 however good the weeks since.
+   No fix needed in the rule; the mark is three taps deep (see Q7).
+
+------------------------------------------------------------------------------------------------
+11. A session still open from yesterday is "not trained" to the reminder
+   Severity LOW.  PROVEN (t5-time H1).
+   Where: apps/api/src/training/habit.ts:44-47 (in_progress counts only if it started today).
+   Mon trained, Tue's session left open overnight: on Wed the habit says expectedToday = true
+   (with Tue counted it is false), so the 20:00 push says "Hôm nay là ngày tập".
+   Smallest fix: count an in-progress session that has a logged set, whatever day it started.
+
+------------------------------------------------------------------------------------------------
+12. An abandoned session's sets do not reach the next plan (the code comment says they do)
+   Severity LOW.  PROVEN (t4-progression P5).
+   Where: apps/api/src/routes/sync.ts:118 (comment) against assemble.ts:438 (done only).
+   Bench 3 sets of 10 @RIR2, then the session ends as abandoned: next plan repeats the same slot
+   at 62.5 kg, no step. Records and Tuần's volume do count them. Harmless; fix the comment, or
+   let lastPerformance read abandoned sessions too.
+
+------------------------------------------------------------------------------------------------
+13. Load steps are fixed per equipment class
+   Severity LOW.  PROVEN (t8-misc M1, t4-progression P4); catalog counts by script.
+   Where: packages/content/src/exercises.json (incrementKg: barbell, cable, Smith 2.5; dumbbells 2;
+          kettlebell 4; machines 5); progression.ts:222.
+   Plan says 16 kg dumbbells, the rack goes 12.5 / 15 / 17.5: he logs 15, the next step is
+   15 + 2 = 17, and from 12.5 it is 14.5. No per-gym setting. Barbell steps assume 1.25 kg plates.
+   Fix when it bothers him: an optional step per equipment in user_equipment.
+
+------------------------------------------------------------------------------------------------
+14. Smaller things, one line each
+   - PAL uses the planned 5 sessions, never the sessions done (1.625 against 1.55 for two a week,
+     about 115 kcal). PROVEN t8 M3. Only matters while the check-in is held.
+   - After 2 h 01 without a working set "Kết thúc" clips to last set + 5 min (45 min); at 1 h 59
+     it does not (159 min). PROVEN t5 S6. By design.
+   - A weigh-in is filed to the calendar day it is typed on (apps/api/src/routes/nutrition.ts:126):
+     one typed at 01:00 before bed is "this morning's". READ.
+   - 60-89 days off is eased like 28 (80 %). PROVEN t8 M4.
+
+
+Q1 IN ONE TABLE (ulppl5, intermediate; PROVEN unless marked)
+
+  days off   next loads                         sets   deload clock        streak (5 planned)
+  3          old load, or the step he earned    100 %  keeps counting      kept if the week reaches 4
+  7          same                               100 %  keeps counting      0 (unless marked)
+  13         same (bench 52.5 -> 55 kg)         100 %  keeps counting      0
+  14-27      90 % of the stepped load, RIR +1   100 %  restarts at return  0
+  28-89      80 %, RIR +1 (jumps at skill 1:    70 %   restarts at return  0
+             builder.ts:163, READ)
+  90+        calibration again, novice sets     70 %   restarts at return  0
+  Fatigue flag: last 3 done sessions of any age. Priority-muscle bonus drops to +2 after 14 days
+  without that work (focus.ts:430-447, READ). Tuần's volume: done + what the days left can hold,
+  no catch-up sets (t7-week: Sunday with Mon+Tue trained shows lats 5+0, quads 5+0 under 10).
+  Tuần qua after a short week: "tập ít buổi hơn kế hoạch" inside one hedged sentence; the AI
+  note is told never to mention missed sessions (apps/api/src/ai/weekly-note.ts:90).
+
+
+Q7 THE FIVE TABLES WITH ZERO ROWS
+
+  table            where in the app                                  what the engine does with it
+  step_logs        Hôm nay "+" menu, "Ghi bước chân"                  Shown only (Tuần qua line, Hỏi Forge).
+                                                                     NOT in the energy estimate: PAL is job
+                                                                     + planned sessions. Nothing depends on it.
+  day_flags        Hôm nay "+" menu, last item, "Ngày ốm hoặc đi xa"  Load-bearing. Without a mark: every gap
+                                                                     breaks the streak (finding 10) and counts
+                                                                     as misses; no eased session after an
+                                                                     illness under 14 days; weigh-ins of odd
+                                                                     days stay in the check-in.
+  sport_sessions   Hôm nay "+" menu, "Ghi thể thao"                   Load-bearing. Unlogged football: no kcal
+                                                                     added that day (90 min hard = 760 kcal at
+                                                                     56 kg, t8 M6) and heavy legs or jumps can
+                                                                     be planned inside 24 h of it.
+  if_then_plans    Hôm nay card "Giữ nhịp tập" (a link when empty),   Text only. Nothing depends on it.
+                   Cài đặt > kế hoạch
+  intake_reports   Tuần, "Calo tuần này", three buttons               Load-bearing (finding 6): unanswered means
+                                                                     "ate the target"; only "Gần đúng" lets the
+                                                                     learned maintenance pass +15 %.
+  All five are reachable (READ: apps/web/src/components/LogMenu.tsx:91, :98, :103,
+  CheckinBlock.tsx:235-238, IfThenCard.tsx:48-100, routes/_app.cai-dat.tsx:69 and :126). The day mark and
+  the intake question are the two worth surfacing: both change numbers he sees.
+
+
+CHECKED AND FOUND FINE
+
+- The plan is a queue: a missed day is neither dropped nor doubled; no catch-up volume (t7-week).
+- "lose" at BMI 18.96: no deficit, protein 1.6 g/kg, lean_cut warning; the hold ends exactly at
+  59.2 kg (BMI 20.01) (t6 N1).
+- A gain goal that is not gaining is never cut (gainStalled), and the floor is 1500 kcal.
+- Missing weigh-ins never move the target: calibrating / few_weighins hold it, no drift (t6 N2).
+- One missed session holds the load; the cut needs two running and is one step (60 from 62.5) (P3).
+- A deload's light sets never drive progression (assemble.ts:531-533, READ); the first session
+  after a deload resumes from before it.
+- Swaps: per item, history kept per lift, the swapped-in lift is calibrated from that session,
+  the old lift keeps its own numbers in other slots (t4b-swap).
+- The stall detector cannot fire on an irregular lifter: it needs 80 % adherence in its window
+  (fatigue.ts:19, READ). It fails quiet, not loud.
+- The fatigue flag alone triggers nothing (t3 D7).
+- Client clocks are bounded on start, set and finish (apps/api/src/routes/sync.ts:172-176,
+  :225-227, :315-321, READ).
+- Reminders: one per kind per day, nothing at 21:00, 23:30 or 00:30 (t5 R1); at most 2 a day and
+  none on a day already trained (reminders.ts:13, :87 and :115, READ).
+- Weekly review and weekly note wording: no blame, hedged ("hoặc ghi thiếu món").
+- Tuần qua is the 7 days before today, so today's half-logged day is never judged.

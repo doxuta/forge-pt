@@ -1,0 +1,156 @@
+# Forge web client: robustness and daily-use friction audit
+
+Scope: `main` at HEAD a225051, read-only. Nothing was executed (no tests, build, or device). Bundle sizes come from the existing `/Users/xuantai/forge-pt/apps/web/dist` built 2026-11-10 02:53. "VERIFIED" means I read the code path end to end; it never means I saw it happen on a phone.
+
+## Answers to the five leads
+
+**Lead 1: can a logged dish be edited?** Partly.
+- Tapping a row in "Bữa hôm nay" opens `FoodLineSheet` (`/Users/xuantai/forge-pt/apps/web/src/components/food/MealsCard.tsx:81-240`).
+- It changes servings, the time on the same day, and kcal/protein for typed-in or AI lines, through `replace` (`/Users/xuantai/forge-pt/apps/web/src/data/food.ts:242-248`).
+- It cannot change the size (S/M/L) or the day (finding 4).
+- Reading the production rows: the server stores an edit as a soft delete plus a new row with a new id, in one transaction (`/Users/xuantai/forge-pt/apps/api/src/routes/sync.ts:413-444`). A 1.0 to 1.5 servings edit therefore looks like "deleted then re-added"; the old row's `deletedAt` and the new row coincide to the millisecond.
+- Editing shipped on 2026-11-02 (35e87bd), so older pairs were real delete and re-add.
+
+**Lead 2: which day does an entry belong to?** There is no "day ends at 04:00" notion anywhere; every day is the Vietnam calendar date via `localDate()` (`/Users/xuantai/forge-pt/packages/engine/src/time.ts`), not the device zone.
+- **Food:** the day is the Vietnam date of `loggedAt`, default now (`data/food.ts:191`; server recomputes at `sync.ts:383-385`). Any of the last 7 days can be picked.
+- **Weigh-in and steps:** always the server's today, no day field (`/Users/xuantai/forge-pt/apps/api/src/routes/nutrition.ts:126`, `:292`).
+- **Sleep:** handled well. It files to the previous night when the wake time is still ahead and says so (`/Users/xuantai/forge-pt/apps/web/src/components/SleepSheet.tsx:76-80`).
+- **Workout:** dated by its start; a session past midnight stays on Hôm nay for 6 hours (`/Users/xuantai/forge-pt/packages/engine/src/sync.ts:81-92`).
+- **Taps to log to yesterday:** five ("+", "Ghi bữa ăn", day select, "Hôm qua", chip) against three for today, plus about three more to set a sensible time (finding 1).
+
+**Lead 3: shortcuts for the daily dish.** This already works well.
+- "Món quen" chips log in one tap with the remembered size and servings (`/Users/xuantai/forge-pt/apps/web/src/components/food/FoodLogSheet.tsx:933-960`).
+- They come from `/api/food/recent`: last 30 days, grouped by dish, size and servings, most frequent first, up to 8 (`/Users/xuantai/forge-pt/apps/api/src/routes/food.ts:36`, `:100-127`). His cơm tấm L is the first chip.
+- Gaps: search results always start at size M (`FoodLogSheet.tsx:282-309`), and a logged row has no "log again".
+
+**Lead 4: the 19.5-hour workout.**
+- **Wake lock:** held while the live screen is mounted, re-acquired on return and on every "Xong hiệp" (`/Users/xuantai/forge-pt/apps/web/src/lib/wakeLock.ts:37-40`). Nothing releases it on idle.
+- **Rest timer:** computed from timestamps, so it is correct after suspension (`/Users/xuantai/forge-pt/apps/web/src/lib/restTimer.ts`). The end signal is weak (finding 3).
+- **Walking away:** there is no auto-pause, no "still training?" prompt, and no resume prompt. A cold start lands on Hôm nay with "Buổi đang tập" (finding 2).
+- **`paused_ms`:** only the gap between a finish and "Mở lại buổi"; it is not an idle pause.
+- **Duration shown:** capped at 6 hours, so the header reads "360 phút" (`packages/engine/src/sync.ts:67-73`).
+- **Duration saved:** if the finish tap comes more than 2 hours after the last set, the end is clipped to last set plus 5 minutes (`packages/engine/src/sync.ts:51-59`), on client and server alike.
+- **Reading that row:** under current code a `finished_at` of 13:26 next day needs one of two things:
+  - a set logged within 2 hours before it, or
+  - `paused_ms > 0` with the first finish after midnight.
+  - Otherwise the row predates commit 25c24c6 (2026-11-04), when the end was the tap time.
+
+**Lead 5: missed sessions.** The plan is a queue, not a calendar (`/Users/xuantai/forge-pt/packages/engine/src/queue.ts:18-21`).
+- A missed day is neither dropped nor doubled; Hôm nay keeps offering the same "Buổi tiếp theo".
+- The checklist says "Tập hôm nay · để giữ nhịp tuần này" or "Tập · hôm nay nghỉ cũng được" (`/Users/xuantai/forge-pt/apps/web/src/components/TodayChecklist.tsx:188-206`).
+- After a miss, "Giữ nhịp tập" says "Quay lại thôi, không cần bù…" and never gives a count (`/Users/xuantai/forge-pt/apps/web/src/components/IfThenCard.tsx:37-40`).
+- Tuần này shortens the list silently, and he cannot pick a session (finding 5).
+
+## Findings, ranked by daily-use impact
+
+**1. After midnight, "last night's dinner" goes to the wrong day or the wrong meal. High. VERIFIED.**
+- Evidence, `FoodLogSheet.tsx:692-693`: `day || time ? atTime(day ?? localDate(new Date()), time ?? timeOf(new Date())) : new Date()`.
+- A past day with no typed time takes the current clock, and `data/food.ts:43` has `if (hhmm < "10:30") return "sang";`.
+- The card's day switch is not passed to the sheet (`/Users/xuantai/forge-pt/apps/web/src/routes/_app.index.tsx:93,96`).
+- Symptom: at 00:49 dinner defaults to the new day; picking "Hôm qua" files it at 00:49 under yesterday's breakfast; viewing "Hôm qua" then tapping "+" still logs to today.
+- Fix: before 04:00 preselect yesterday and default a past day's time to the evening; pass the card's day into `FoodLogSheet`.
+
+**2. A workout left open with one set logged is never questioned. High. VERIFIED.**
+- Evidence: the stale banner requires `cancellable`, meaning nothing logged (`/Users/xuantai/forge-pt/apps/web/src/components/SessionPlayer.tsx:897-900`; `/Users/xuantai/forge-pt/apps/web/src/data/activeSession.ts:52-58`).
+- Hôm nay shows only "Bạn đang tập dở. Bấm nút phát để tập tiếp." with no age (`/Users/xuantai/forge-pt/apps/web/src/components/NextSessionCard.tsx:372-386`).
+- Starting today's plan redirects into the old session (`NextSessionCard.tsx:556-598`).
+- The server accepts sets into an in-progress session on any later day (`apps/api/src/routes/sync.ts:94-95`).
+- Symptom: next day he must open it, confirm, rate yesterday 1-10 and save before today's session can start; one stray set first makes it end "today" at 360 minutes.
+- Fix: show the banner when the last set is older than `IDLE_FINISH_MS`, with "Kết thúc và lưu" / "Tập tiếp", and show the start time on the Hôm nay card.
+
+**3. The end of a rest is one Web Audio beep and nothing else. Medium. No fallback is VERIFIED; the iOS behaviour is SUSPECT.**
+- Evidence: `/Users/xuantai/forge-pt/apps/web/src/components/RestTimer.tsx` says "a rest that ran out while the app was closed stays quiet".
+- `/Users/xuantai/forge-pt/apps/web/src/lib/beep.ts:60-78` gives a suspended context one `resume()` and otherwise returns `not_played`.
+- `navigator.audioSession` is set only on the diagnostics page behind `?chan-doan=1` (`/Users/xuantai/forge-pt/apps/web/src/routes/_app.thu-nghiem.tsx:150-157`).
+- There is no notification or vibration code in `apps/web/src`.
+- Symptom: with the phone locked, another app in front, or (likely) the silent switch on, the rest ends silently and the timer has vanished on return.
+- Fix: on return show "Hết giờ nghỉ" with the elapsed time instead of hiding; set `audioSession.type = "playback"` while a session is live.
+
+**4. A logged dish cannot change size or day. Medium. VERIFIED.**
+- Evidence: `MealsCard.tsx:181` renders `<EatenAt … onChange={setTime} />` with no `onDay`; only "Số phần" is offered (`:196-203`).
+- `/Users/xuantai/forge-pt/apps/web/src/components/food/fields.tsx:251-254` states "a logged dish keeps its day".
+- Symptom: fixing M to L, or moving a meal to yesterday, still means delete and re-add.
+- Fix: pass `onDay` and add the size choice in `FoodLineSheet`; `replace` already sends a whole new line.
+
+**5. He cannot choose a session, and Tuần này drops unplayed ones silently. Medium. VERIFIED.**
+- Evidence: `/api/sessions/next` takes only `minutes` and `easy` (`/Users/xuantai/forge-pt/apps/api/src/routes/sessions.ts:25-28`).
+- A planned row is a plain `<div>` (`/Users/xuantai/forge-pt/apps/web/src/routes/_app.tuan-nay.tsx:161-168`).
+- `slotsLeft` caps the plan at days left (`/Users/xuantai/forge-pt/packages/engine/src/week.ts:59-62`).
+- Symptom: after missed days he gets only the next slot, cannot preview the others, and from Friday the list shrinks without a word.
+- Fix: add an optional slot parameter and make planned rows open the preview; at minimum add one line saying the rest moves to next week.
+
+**6. Sync failures are visible only as a number in Settings. Medium. VERIFIED by reading; no failure reproduced.**
+- Evidence: `/Users/xuantai/forge-pt/apps/web/src/data/outbox.ts:94` has `return null; // offline, 401, 4xx, 5xx`.
+- `stalledCount` reports only 5xx stalls older than an hour (`outbox.ts:51-58`).
+- Refused ops go to `deadLetter` (`outbox.ts:70-78`) and are hidden from the meal list (`data/food.ts:129-133`).
+- The only notice is a count read once on mount (`/Users/xuantai/forge-pt/apps/web/src/routes/_app.cai-dat.tsx:323-363`).
+- Symptom: a refused dish disappears, a refused set stays on screen but never reaches the server, and one op that makes the server throw blocks everything behind it unseen.
+- Fix: put a banner in the page shell driven by `deadLetterCount()` and the age of the oldest outbox row, and list refused ops with their error.
+
+**7. Error panels have no retry, and an expired session reads as a server fault. Medium. VERIFIED.**
+- Evidence: `_app.tuan-nay.tsx:264-268` renders `<Panel>{weekError(error)}</Panel>` and nothing else.
+- The same pattern is in `/Users/xuantai/forge-pt/apps/web/src/routes/_app.phan-tich.tsx:72-90`, `_app.inbody.tsx:90-95`, `_app.tien-do.tsx` and `NextSessionCard.tsx:698-740`.
+- `failureText` maps 401 to "Máy chủ đang lỗi, thử lại sau." (`/Users/xuantai/forge-pt/apps/web/src/lib/api.ts:58-67`).
+- Only the `useMe` 401 signs out (`/Users/xuantai/forge-pt/apps/web/src/lib/guards.ts:37-46`).
+- `MealsCard.tsx:261-262` returns `null` on a 4xx.
+- There is no pull-to-refresh.
+- Symptom: a failed screen shows a sentence with no button; he must switch tabs or reopen the app, then lands on a sign-in page that gives no reason.
+- Fix: add a shared "Thử lại" button calling `refetch`; treat any 401 as session-expired and revalidate `useMe` at once.
+
+**8. "Để sau" hides the update until the app restarts, and nothing detects an old bundle. Low to medium. Client logic VERIFIED; process lifetime on iOS SUSPECT.**
+- Evidence: `/Users/xuantai/forge-pt/apps/web/src/components/UpdatePrompt.tsx:24-25` keeps `later` in component state.
+- Update checks run on foreground and hourly (`/Users/xuantai/forge-pt/apps/web/src/lib/pwa.ts`).
+- A grep found no version header or check in web, API or engine.
+- Symptom: an old bundle can keep writing for days; ops in an outdated shape would be refused into finding 6's silent path.
+- Fix: re-show the prompt on the next foreground when no workout is live; send a build id and let `/api/sync` answer "client too old".
+
+**9. "Dừng khẩn cấp" is final. Low. VERIFIED.**
+- Evidence: reopen is offered only for `status === "done"` (`/Users/xuantai/forge-pt/apps/web/src/routes/_app.buoi.$sessionId.tsx:141`).
+- The server agrees (`apps/api/src/routes/sync.ts:274`).
+- Only done sessions advance the queue (`/Users/xuantai/forge-pt/apps/api/src/training/assemble.ts:438-441`).
+- Symptom: two taps on the always-visible bar end the session as "Đã dừng"; it does not count for the week and the whole slot is planned again.
+- Fix: allow same-day "Mở lại buổi" for an abandoned session.
+
+**10. The shell is heavy at cold start. Low. Sizes VERIFIED from the build; start-time cost not measured.**
+- First-load JavaScript is about 1.43 MB raw, roughly 410 KB gzip.
+- The `api` chunk alone is 750,356 bytes. It carries the whole `@forge/content` barrel, Zod-parsed at every start (`/Users/xuantai/forge-pt/packages/content/src/exercises.ts`).
+- It also carries the English catalogue, imported statically (`/Users/xuantai/forge-pt/apps/web/src/lib/i18n.ts:1`).
+- The 55 KB `AssistantSheet` loads with every screen.
+- The precache is 76 files and 3,363,568 bytes, including the lazy 3D scene, its worker and the dish store.
+- Fix: load `i18n/en` and `AssistantSheet` on demand; split guide and evidence text out of the barrel.
+
+**11. Text ignores the iOS text-size setting. Low. VERIFIED in CSS.**
+- Evidence: the type scale is fixed pixels (`/Users/xuantai/forge-pt/apps/web/src/styles.css:156-205`).
+- Tab labels are `text-[10px]` (`/Users/xuantai/forge-pt/apps/web/src/components/TabBar.tsx:47`).
+- Chart numbers are 11 units in a 320-wide viewBox.
+- Fix: use `font: -apple-system-body` on the root with a rem scale, or raise the tab label.
+
+**12. Copy inconsistencies. Low. VERIFIED by grep.**
+- "Xóa" appears only in `MealsCard.tsx:164,169,225`, against 61 uses of "Xoá".
+- "Plyometrics" and "Core" sit in Vietnamese sentences (`/Users/xuantai/forge-pt/apps/web/src/routes/_app.bai-tap.tsx:108-109`).
+- InBody says "Protein" where food says "đạm" (`/Users/xuantai/forge-pt/apps/web/src/components/inbody/InBodyCards.tsx:67`).
+- The crash screen blames the network for any error (`/Users/xuantai/forge-pt/apps/web/src/routes/__root.tsx:50`).
+- Fix: change the three strings; decide the loanwords once.
+
+## Charts (check G)
+
+All six time series share one implementation, `/Users/xuantai/forge-pt/apps/web/src/components/LineChart.tsx`: same gridlines, right-hand values, date ticks, and touch-and-drag scrub with a cursor line and readout.
+- Five call sites are in `/Users/xuantai/forge-pt/apps/web/src/routes/_app.tien-do.tsx`: weight (400, 444), BMI (634), girth (828) and lift estimated max (898).
+- The sixth is the three InBody small multiples (`InBodyCards.tsx:311`).
+
+The remaining graphics are not time series and are separate by design:
+- `Gauge` and `DayRings` in `_app.tien-do.tsx`
+- rings in `SummaryCard.tsx`, `FinishSheet.tsx`, `WeeklyNote.tsx` and `RestRing.tsx`
+- volume bars in `_app.tuan-nay.tsx`
+- two `role="meter"` bars in `_app.phan-tich.tsx`
+
+## Checked and fine
+
+- **Offline writes:** the op and the local state are written in one IndexedDB transaction; replay is in order and single-flight; triggers are enqueue, online, foreground and a 30-second interval; the server applies each op in its own transaction and treats repeats as duplicates.
+- **Finish flow:** a confirm sheet comes before the questions; "Huỷ buổi" exists only when nothing is logged.
+- **Destructive taps:** scan, measurement, weigh-in and sign-out each ask first; dish and set deletes have undo; Settings has no reset action.
+- **Service worker:** updates are prompted, never forced mid-workout; `/api` is excluded from the fallback; route chunks are precached, so a deploy cannot break a running old bundle.
+- **Performance elsewhere:** three.js and the 1368-dish store are lazy. Dish search runs only when the text changes, over a prebuilt index, 12 rows per page. The exercise store filters 172 items with lazy thumbnails. Hôm nay's queries run in parallel and fall back to saved copies.
+- **Accessibility:** all 31 icon-only controls found are labelled; no control under 44 pt was found; status is never colour-only; reduced motion is honoured; sheets move and restore focus (no Tab trap); pinch zoom is allowed.
+- **Copy:** no Vietnamese without diacritics and no raw ids or enum keys on screen.
+- **Not read:** onboarding routes, `moi.$code.tsx`, the sport, sick-day and InBody entry sheets, `Body3D.tsx`, and `_app.tien-do.tsx` lines 1149-1527.

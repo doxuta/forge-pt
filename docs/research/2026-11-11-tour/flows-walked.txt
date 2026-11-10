@@ -1,0 +1,391 @@
+FORGE INTERACTIVE FLOW WALK - SIM STACK ONLY - 2026-11-11, 00:38 to 01:20 (Asia/Ho_Chi_Minh)
+==========================================================================================
+Target: https://localhost:3105 (sim web + API, AI off), database forge-pg-sim. Production was not
+touched. /Users/xuantai/forge-pt was only read (source files, git status); nothing edited, no git change.
+Browser: Playwright WebKit, headless, viewport 440x956 @2x, mobile + touch, vi-VN, Asia/Ho_Chi_Minh.
+Everything is in /Users/xuantai/.cache/forge-tour/flows/ (48 MB):
+  shots/<flow>-NN-<step>.png   screenshots (168)
+  net-<flow>.json              per run: steps, taps, page errors, non-2xx, write requests
+  lib.mjs, f*.mjs, e*.mjs      scripts (f = flow, e = exploration); repl.mjs + x.sh = long-lived session
+  baseline-db.txt, final-db.txt  row counts per sim user before / after
+"Tap" = one tap a user makes on a visible control. Typing is noted, not counted. Opening a native
+select and choosing an option is counted as 2 taps; a native time wheel as at least 2.
+
+THREE THINGS TO KNOW BEFORE READING THE RESULTS
+1. The walk itself ran after midnight (real clock 00:38-01:20), so the night-owl case was hit with the
+   REAL clock on both browser and server, not only with a faked one.
+2. At 01:02:23 another process rebuilt apps/web/dist and the working tree of forge-pt now has
+   uncommitted 3D changes (git status: Body3D.tsx, body3dFit.ts, body3dScene.ts, _app.inbody.tsx,
+   public/body3d/..., tools/body3d/pack.mjs; the tree was clean at 00:38). Not done by this walk.
+   Flows 1-5, 6a-6d ran on the a225051 build; 6e/6f/7 and the last checks (f2x, f4a, f5g, e08, e09)
+   ran on the rebuilt one.
+   A sweep of all 10 routes after the rebuild showed no page error (f7b).
+   Also not from this walk: 10 body_measurements rows for the sim owner, all created 00:40:07.
+3. page.clock fakes only the browser. The sim server keeps the real time and refuses anything more
+   than 1 hour ahead of it (apps/api/src/routes/sync.ts, CLAMP_AHEAD_MS). That limits flow 2, see there.
+
+
+FLOW 1 - LOG A MEAL (user minh, real clock 00:40)                    scripts f1a, f1b, f1c  shots f1a-*, f1b-*, f1c-*, f1c2-*
+------------------------------------------------------------------------------------------
+1a. By search: Hôm nay > "Ghi" (+, top right) > "Ghi bữa ăn" > search box, type "phở bò" > row
+    "Phở bò" > size "L" > "Thêm 1 món · 679 kcal".  6 taps + typing (5 with the default size M).
+    Result: sheet closes, toast "Đã thêm Phở bò, khoảng 679 kcal." with "Hoàn tác"; rings update;
+    card "Bữa hôm nay" > "Bữa sáng" > "Phở bò 00:40 · L × 1 · 679 kcal · 41 g đạm".
+    DB food_log_items: day 2026-11-11, logged_at 00:40, size L.   (shot f1a-07-after-add.png)
+    "cơm tấm": 8 "Cơm tấm ..." rows offered; first row + "Thêm 1 món" = 5 taps (f1c2-07, -08).
+1b. Fastest way: "Ghi" > "Ghi bữa ăn" > chip "Sữa tươi 2 hộp 260 kcal" in "Món quen".  3 taps, no
+    confirm step, sheet closes, row saved.  Good.
+    Note: the card "Bữa hôm nay" has no add button of its own when empty ("Chưa ghi món nào hôm nay.");
+    the checklist rows "Ăn đủ đạm" / "Ăn đủ calo" also open the sheet (2 taps to a chip from there).
+1c. Change a logged dish: tap the row > sheet "Phở bò" shows ONLY: "Giờ ăn", "Số phần" (- / +),
+    "Lưu", "Xóa khỏi hôm nay" (f1b-02-dish-tapped.png).
+    - Portion count: row > "+" > "Lưu" = 3 taps. Works ("Đã sửa ..." + "Hoàn tác").
+    - Time (this is the only way to change the meal): row > "Giờ ăn" > "Lưu" = 3 taps + time wheel.
+      00:05 accepted. 20:30 refused with "Giờ này chưa tới. Chọn giờ bạn đã ăn." and "Lưu" disabled
+      (f1c2-02-future-time-refused.png): correct for today, but see flow 2.
+    - Size S/M/L: NOT possible. No size control in the sheet.
+    - Day: NOT possible. No day control in the sheet.
+    - Workaround measured: row > "Xóa khỏi hôm nay" (2) > "Ghi" > "Ghi bữa ăn" (2) > "Ngày" > "Hôm qua"
+      (2) > chip (1) = 7 taps, and the time is still wrong (next line).
+    - In the add sheet, choosing "Hôm qua" keeps the current clock time: at 00:41 it saved
+      day 2026-11-10 logged_at 00:41, shown under yesterday's "Bữa sáng" (f1c-05-sheet-yesterday.png,
+      f1c2-04-card-yesterday.png). Fixing it there: card "Ngày" > "Hôm qua" (2) > row > "Giờ ăn" > "Lưu" = 5 taps.
+    - The card's day picker is not passed to the add sheet: with the card on "Hôm qua", "Ghi" >
+      "Ghi bữa ăn" opens on "Hôm nay"; the dish went to today, toast "Đã thêm Cơm tấm sườn, khoảng
+      695 kcal.", and the visible card (yesterday) did not change (f1c2-08-after-com-tam.png).
+    - A custom dish ("Sữa tươi 2 hộp") also offers "Calo mỗi phần (kcal)" and "Đạm mỗi phần (g)".
+    Every edit is a soft delete + a new row (seen in DB), as designed.
+Errors / failed requests: none.
+
+
+FLOW 2 - NIGHT OWL (user lan)                                          scripts f2, f2x  shots f2-0030-*, f2-0330-*, f2-0500-*, f2x-*
+------------------------------------------------------------------------------------------
+Clock 00:30 (browser faked to 00:30, server real 00:42, same day):
+  Header "Hôm nay / Thứ Tư, 11 tháng 11". Checklist already says "Hôm nay có buổi tập. Ghi giấc ngủ
+  đêm qua ..." and "Cân buổi sáng".
+  Food sheet preselects Ngày = "Hôm nay", Giờ ăn = "00:30". There is no meal picker at all: the meal
+  is derived from the time (before 10:30 = "Bữa sáng", 14:30 "Bữa trưa", 17:30 "Bữa chiều", else
+  "Bữa tối": apps/web/src/data/food.ts mealOf).
+  Logged "Cơm tấm sườn" as dinner (5 taps): UI "Bữa hôm nay > Bữa sáng > Cơm tấm sườn 00:30 · M × 1 ·
+  695 kcal · 33 g đạm"; rings of 11/11 show 695 kcal.  DB: day 2026-11-11, logged_at 2026-11-11 00:30.
+  (f2-0030-02-sheet.png, f2-0030-03-after-add.png). Same result with the real clock in flow 1 (00:40).
+Clock 03:30 and 05:00: preselection is the same: "Hôm nay" + "03:30" / "05:00" (f2-0330-02-sheet.png,
+  f2-0500-02-sheet.png). By the rule above both would be filed as "Bữa sáng" of the new day.
+  LANDING DAY NOT VERIFIED: the server (real time ~00:45) answered 200 with
+  {"applied":0,"rejected":[{"op":"food.log","error":"invalid"}]} because the browser clock was more
+  than 1 h ahead. Nothing in the client code moves the day before a cut-off hour, so the expectation
+  is the same as 00:30, but it was not observed.
+  Side observation from that refusal (f2x): the toast "Đã thêm ..." shows, then the dish is simply
+  gone from the card; no message on Hôm nay. The op sits in a local "deadLetter" store; the only
+  trace is a count in /cai-dat ("{n} thao tác không đồng bộ được với máy chủ. ...").
+Contrast: the sleep sheet opened at 01:07 already handles this case and says so:
+  "Giờ dậy chưa tới nên Forge sẽ ghi cho đêm trước." (f7a-owner-01-checklist-ngu.png).
+Errors / failed requests: none (the refusals are HTTP 200).
+
+
+FLOW 3 - WORKOUT                                                        scripts repl f3 (lan), f3b (owner), f3c, f3x, e09
+------------------------------------------------------------------------------------------
+3a. Full session, user lan, "Thân dưới B" (shots f3-01 .. f3-20):
+  Start: Hôm nay > "Bắt đầu" = 1 tap > list of 6 exercises ("0/6 bài xong · 0 phút", "Huỷ buổi").
+  Open exercise 1 (1 tap). The page opens at the top (photos, "Xem video mẫu", "Cách làm"); the set
+    form "Hiệp" starts about 610-625 pt down a 956 pt screen and "Xong hiệp" sits at 924-972 pt, under
+    the floating "Dừng khẩn cấp" bar: a scroll is needed on every exercise (f3-03-exercise-1.png).
+  Set 1: "Tạ (kg)" is prefilled (12), "Số lần" is empty, "Còn làm thêm được mấy lần?" has no default
+    and "Xong hiệp" stays disabled until one is chosen ("Chọn số lần còn làm thêm được để lưu hiệp.").
+    Changed weight to 14, reps 8, RIR 2, "Xong hiệp" = 4 taps + typing (3 if the weight is kept).
+    Result: "Hiệp 1 Xong: 14 kg × 8 · còn dư 2 lần", toast "Kỷ lục mới: Deadlift Romania tạ đơn — sức
+    mạnh ước tính 18,7 kg (trước 14 kg)" (it covers the top buttons while shown), DB row correct.
+  Set 2: weight and reps carried over (14 / 8): RIR + "Xong hiệp" = 2 taps.
+  Rest timer: bottom bar "Nghỉ 1:59" + "Bỏ qua". Counts down correctly (1:46 > 0:45 after 60 s).
+    At 0 the timer element is removed and nothing replaces it (f3-05-after-set1.png with the timer,
+    f3-07-rest-ended.png without): no "hết giờ" state on screen. The code plays one beep (not audible in a headless run). No +/- time control.
+    "Bỏ qua" removes it at once.
+  Swap: "Đổi bài" (top right) > sheet with 3 alternatives > "Cầu mông một chân" = 2 taps. Allowed even
+    with 2 sets done. After the swap the page is titled "Cầu mông một chân" and still lists
+    "Hiệp 1 Xong: 14 kg × 8 · còn dư 2 lần", "Hiệp 2 Xong: 14 kg × 8 · còn dư 1 lần" (the two deadlift
+    sets) above the new bodyweight set (f3-11-after-last-set-ex1.png). DB is right
+    (2 rows dumbbell-romanian-deadlift, 1 row single-leg-glute-bridge with swapped_from).
+  After the last set of an exercise nothing offers the next one: "Quay lại" + open next = 2 taps.
+  "Xong bài" circle on a list row: marks the exercise done WITHOUT logging a set (list said
+    "2/6 bài xong", DB had no row for "Lunge bước tới tạ đơn") (f3-13-xong-bai-tick.png).
+  "Báo đau": sheet "Đau ở mức nào? (0–10)" opens (looked at, closed).
+  Finish: "Kết thúc" > dialog "Kết thúc và lưu" / "Tập tiếp" > summary ("2/6 bài xong", "Thời gian
+    5 phút", "Số hiệp 4 hiệp", "Đã nâng 264 kg", "Tuần này 1 trên 4 buổi") + "Buổi tập nặng cỡ nào?
+    (1–10)" > "7" > "Lưu buổi tập" = 4 taps from the list. sRPE alone enables save.
+    DB: status done, srpe 7. Hôm nay then shows "Buổi hôm nay: Thân dưới B · Đã xong · Xem lại buổi
+    tập" and the checklist "Đã tập xong. Còn 84 g đạm để cơ phục hồi." Review page has "Mở lại buổi".
+3b. Leave and come back 6 h later, user owner (shots f3b-*). To keep the server honest the browser
+  clock was set 6 h in the PAST (10/11 18:51), a session started, one set logged (40 kg x 8), the
+  page left with "Quay lại" x2 (no question asked), then the clock moved forward 6 h to the real now
+  (11/11 00:52) and the app reopened.
+    Hôm nay: "Buổi đang tập: Thân trên" / "Bạn đang tập dở. Bấm nút phát để tập tiếp." /
+    "Tiếp tục buổi đang tập" (f3b-10-home-reopened-plus6h.png). The checklist next to it says
+    "Hôm nay có buổi tập ..." / "Tập hôm nay để giữ nhịp tuần này".
+    Player after "Tiếp tục": "0/8 bài xong · 360 phút" (f3b-11-resumed-plus6h.png).
+    NOTHING asks whether the session is still going: no banner, no dialog.
+    Finishing it: summary "Thời gian 6 phút", "1 hiệp", "Tuần này 1 trên 5 buổi"; DB finished_at =
+    18:56:31 = last set + 5 min (the clip from 25c24c6 works). The one-set session counts as a
+    session of the week and the queue moved on to "Thân dưới".
+3c. Other: "Huỷ buổi" with 0 sets cancels at once, no confirm, row removed from DB (fine).
+  "Bận? Buổi ngắn 25 phút" turns the card into "3 bài · khoảng 19 phút" with "Bình thường" to undo.
+  A full reload in the middle of a session restores the exercise page and the logged set (e09).
+3x. Session open on the server but not on this device (new browser storage), user minh (f3x-*):
+  checklist "Buổi tập đang dở. Vào tiếp khi bạn sẵn sàng." and row "Tập — đang tập dở", but the card
+  below is "Buổi tiếp theo: Thân trên B" with "Bắt đầu" (f3x-01-home-fresh-device.png). Tapping the
+  checklist row does not open the session (same URL, no sheet). "Bắt đầu" created a SECOND
+  in_progress session of the same slot (DB).
+  /tap/<id> of the first one: "Không có buổi đang tập" + "Xem lại buổi này"; that review page has no
+  finish or cancel control. Related, on the sim owner: his three stale in_progress sessions (30/10
+  and 03/11) were gone between 00:38 and 00:52: the two with 0 sets deleted, the one with 1 set now
+  "abandoned". Cause not pinned down (this walk's "Bắt đầu", a server sweep, or the other process
+  that was writing to the sim owner); the UI never mentioned them (his Hôm nay at 00:45 showed a
+  plain "Buổi tiếp theo" + "Bắt đầu").
+Errors / failed requests: none from the app. Three WebKit page crashes, see "Could not test".
+
+
+FLOW 4 - CHOOSING A SESSION                                             scripts f3c, f4a, e00-look  shots f7b-01, f4a-01, look-*-tuannay
+------------------------------------------------------------------------------------------
+- Pick a different session than the one offered: NO. The card has "Bắt đầu", "25 phút", "Lý do"
+  only (plus "Nhẹ hơn" in some states). No list, no picker.
+- Skip a session: NO control anywhere.
+- Train on a rest day: YES. For hung the checklist said "Hôm nay nghỉ tập. Ngày nghỉ là lúc cơ phục
+  hồi và lớn lên." / "Tập — hôm nay nghỉ cũng được" (look-hung-home-01-page.png, heading "Buổi tiếp
+  theo" at its bottom edge) and the card below still offered "Buổi tiếp theo: Thân dưới B" +
+  "Bắt đầu"; the tap started the session (run f6e, 01:01).
+- A second session on a day that already has a finished one: not offered (card becomes "Buổi hôm nay").
+- Tuần này: finished session = link "Thân dưới B · Đã tập thứ Tư · 3 phút". Every other row is
+  "Sắp tới · khoảng 40 phút". The rows look like cards (photo + title) but are plain text: tapping
+  one does nothing (0 interactive elements, f4a-01-tuan-row-tapped.png). Sessions never played are
+  not shown as missed anywhere on this page, and there is no earlier week to look at; the miss is
+  only reported on Tiến độ > "Tuần qua": "Buổi tập Đã tập 0 buổi, kế hoạch 4 buổi: thiếu."
+  minh's two in_progress sessions with 0 sets do not appear on Tuần này at all.
+  What the labels turn into on a Sunday night could not be tested (server clock).
+
+
+FLOW 5 - BODY DATA (user minh; f5g on lan)                              scripts f5a-f5g  shots f5a-* .. f5g-*
+------------------------------------------------------------------------------------------
+Weight: checklist "Cân buổi sáng" (or the "Cân nặng" card) > field is focused > type > check mark
+  = 2 taps + typing. Saved 56,1 (DB ok). Placeholder is a fixed "62,5", not the last weight. Today
+  only: no way to enter yesterday's weight.
+  561: while the field has focus the check mark just stays grey and Enter does nothing
+  (f5a-01-weight-561.png); as soon as the field loses focus (a tap anywhere, also on the grey check
+  mark) the note appears: "Nhập cân nặng từ 30 đến 250 kg, ví dụ 62,5." (f5g-01-weight-561-after-blur.png).
+  61 (+5 kg): good guard: "61 kg khác khá xa các lần cân gần đây (khoảng 55,8 kg). ..." with
+  "Cân lại" / "Đúng, lưu 61 kg" / "Không tính lần này"; stored as excluded until answered; card says
+  "Chưa tính vào trung bình". Delete: "Xoá" > inline "Xoá lần cân ngày 11/11?" > "Xoá lần cân" / "Huỷ".
+Tape (/so-do, from the home card "Đến lịch đo số đo" = 1 tap): 11 girths x 2 readings. One reading
+  is enough to save. Two readings more than 0,5 cm apart: "Hai lần đo lệch 1,4 cm, nhiều hơn 0,5 cm.
+  Đo thêm lần 3, Forge sẽ lấy số ở giữa." and a third field appears (good). Saved chest 88,2 (mean),
+  arm 28,7 (middle), waist 71,1; lands on /tien-do.
+  Eo = 710: save is disabled and the field says "Nhập Vòng 2 – eo từ 40 đến 200 cm, ví dụ 82,5."
+  (f5d2-01-eo-710-710.png): good.
+InBody (/inbody > "+" > "Nhập tay"): empty save > "Kiểm tra lại các ô có ghi chú."; weight 561 >
+  under the field "Kiểm tra lại số này." (f5e-05-weight-561-save.png): good. Valid scan (3 numbers)
+  = 7 taps, saved, shown in "Lịch sử". Delete = 2 taps: "Xoá" > "Xoá lần đo 11/11/2026 · 0:57? Không
+  lấy lại được." > "Xoá lần đo"; DB row gone (HTTP 204).
+Errors / failed requests: none.
+
+
+FLOW 6 - SETTINGS AND EDGE STATES                                       scripts f6a-f6f, f7a  shots f6a-* .. f6f-*
+------------------------------------------------------------------------------------------
+/cai-dat (user hung; every change reverted): six sub-pages + "Khác" links + language + account.
+  Hồ sơ: cadence change saved ("Đã lưu."); height 1680 > "Chưa lưu. Xem lại chiều cao ở Hồ sơ.".
+    Leaving with an unsaved edit: no question, the edit is dropped.
+  Mục tiêu: rate 0,5 > 1,0 %/tuần saved, calorie target on Hôm nay changed (2.100 > 1.880 kcal).
+  Lịch tập: 4 > 5 buổi: "Đã lưu." and the program template changed ul4 > ulppl5 (Tuần này showed
+    Thân trên / Thân dưới / Đẩy / Kéo / Chân). Back to 4 created a third programs row (the original
+    one of 30/09 is now inactive). No warning before either save.
+  Phòng tập: untick "Thanh đòn", tick "Phòng tập có máy lạnh": saved, persisted, reverted.
+  Kế hoạch "nếu… thì…": saved, shows on Hôm nay ("Nếu 18:30 tan làm thì ra thẳng phòng tập.");
+    emptying both fields + save removes it; one field only > "Điền đủ cả hai ô.".
+  Sức khỏe: looked at, not changed.
+  Ngôn ngữ: English and back, both fine. "Đăng xuất": confirm "Đăng xuất khỏi Forge trên máy này?"
+    shown, cancelled with "Huỷ" (not confirmed: it would revoke the shared sim session).
+  "Thư viện kiến thức", "Kho bài tập", "Đồng hồ nghỉ" open.
+  FAILS: GET /api/push/key = 404 on every entry to /cai-dat (7 times in one walk) + a console
+    error each time. It is how the server says "push off"; the "Nhắc nhở" section is hidden.
+Hôm nay controls (f7a): each checklist row opens its sheet (the "Tập" row scrolls to the card);
+  "Ẩn số" masks numbers and becomes "Hiện số"; "Chi tiết" opens the macro sheet. No dead control.
+Assistant, AI off (f6d): the sheet opens as usual with examples and gives no hint that AI is down.
+  After "Gửi": "Không gửi được cho AI, thử lại hoặc ghi bằng nút +." (f6d-03-assistant-reply.png).
+  Clear, but "thử lại" cannot work and the user finds out only after typing.
+  Food "Đọc món", AI off: "AI chưa đọc được câu này. Đây là các món tìm theo chữ bạn gõ, xem lại
+  trước khi thêm." with Phở bò, Trứng chần, Trà đá preselected (f6d-05-doc-mon-ai-off.png): good.
+Offline (f6e hung, f6f lan; context.setOffline(true)):
+  Set: logged, shown as done, rest timer runs; "Xem video mẫu (cần mạng)" is disabled. Nothing on
+    screen says the set is waiting to be sent.
+  Meal: "Tự nhập món…" + "Thêm món" works, rings update. (Catalogue offline: see "Could not test".)
+  Back online: ONE POST /api/sync within 6 s, no user action. DB: 1 set, 1 meal. After another
+    offline/online toggle and a reload: still 1 row each, local outbox 0. No duplicates.
+  Weigh-in offline: NOT queued. "Không lưu được cân nặng. Kiểm tra kết nối mạng rồi thử lại."
+    (f6f-04-weigh-offline.png); nothing is sent later.
+  Hôm nay shows no offline notice at all.
+
+
+FLOW 7 - TAP COUNTS FOR DAILY ACTIONS, DEAD ENDS, ERRORS
+------------------------------------------------------------------------------------------
+Start the session ............................ 1
+Meal from "Món quen" ......................... 3
+Meal by search ............................... 5-6 + typing
+Weigh-in ..................................... 2 + typing
+Sleep (prefilled 23:00-06:30) ................ 2 (opened, not saved)
+First set of an exercise, from the list ...... 4 + typing + a scroll      (> 3)
+Next sets .................................... 2
+Next exercise after the last set ............. 2 (no "next" button)
+Finish with sRPE ............................. 4                           (> 3)
+Change portion count of a logged dish ........ 3
+Move last night's dinner to yesterday ........ 7-9 (delete + re-add + day + time)   (> 3)
+Change the size of a logged dish ............. 5+ (delete + re-add)        (> 3)
+Dead ends / inert controls: Tuần này session rows; an open session from another device; the
+  exercise page after its last set.
+Console / network across all runs (net-*.json): the only non-2xx is 404 GET /api/push/key.
+  No page error from app code. Refused sync ops come back as HTTP 200 with a "rejected" list.
+
+
+RANKED FINDINGS
+==========================================================================================
+1. HIGH  Dinner logged after midnight is filed as breakfast of the new day
+   REPRODUCED (real clock 00:40 and faked 00:30): shots f2-0030-02-sheet.png, f2-0030-03-after-add.png,
+   f1a-07-after-add.png. On screen: Ngày "Hôm nay", Giờ ăn "00:30"; then "Bữa sáng" /
+   "Cơm tấm sườn 00:30 · M × 1 · 695 kcal · 33 g đạm". DB day = 2026-11-11.
+   Expected: a meal eaten before sleeping counts for the day that is ending. Actual: yesterday stays
+   short, today starts with 695 kcal eaten. Repair costs 7-9 taps because the edit sheet has no day
+   and refuses 20:30 with "Giờ này chưa tới. Chọn giờ bạn đã ăn."
+   Smallest fix: in FoodLogSheet, when the clock is before 04:00 preselect "Hôm qua" and the time
+   23:59 (the sleep sheet already does the same and says "... Forge sẽ ghi cho đêm trước.").
+   03:30 / 05:00: same preselection seen; where the row lands was not verifiable (server clock).
+
+2. MED   A workout left open is never questioned
+   REPRODUCED: f3b-10-home-reopened-plus6h.png (heading "Buổi đang tập" at the bottom edge of the
+   shot; the card text of that same page load was "Buổi đang tập: Thân trên / Bạn đang tập dở. Bấm
+   nút phát để tập tiếp."), f3b-11-resumed-plus6h.png ("0/8 bài xong · 360 phút").
+   Expected: after hours without a set, one question (finish at the last set / keep going).
+   Actual: silence; the session stays "đang tập" until he ends it himself; a one-set session then
+   counts as one of the week's sessions and the queue moves on. The time itself is safe now:
+   finished_at was clipped to last set + 5 min and the summary said "Thời gian 6 phút".
+   Smallest fix: on the "Buổi đang tập" card, when the last set (or the start) is older than 2 h,
+   replace the sub-line with "Buổi này bắt đầu từ HH:MM. Kết thúc và lưu / Tập tiếp".
+
+3. MED   The add sheet ignores the day the meals card is showing
+   REPRODUCED: f1c2-08-after-com-tam.png: card "Bữa ăn" on "Hôm qua", toast "Đã thêm Cơm tấm sườn,
+   khoảng 695 kcal.", dish not in the card (it went to today). Expected: the sheet opens on the day
+   being looked at. Smallest fix: pass the card's selected day into FoodLogSheet as its initial day.
+
+4. MED   A logged dish cannot change size or day
+   REPRODUCED: f1b-02-dish-tapped.png: sheet "Phở bò" has "Giờ ăn", "Số phần", "Lưu", "Xóa khỏi hôm
+   nay" only. Expected: S/M/L and "Ngày" as in the add sheet. Actual: delete and add again (5-9 taps).
+   Smallest fix: reuse the add sheet's "Cỡ phần" radios and "Ngày" select in the edit sheet.
+
+5. MED   No way to pick or skip a session; Tuần này rows look tappable and are not
+   REPRODUCED: f7b-01-route-tuan-nay.png, f4a-01-tuan-row-tapped.png ("Thân dưới B / Sắp tới · khoảng
+   43 phút", tap = nothing). Expected: tap a row to start that session (or at least see it); a "skip".
+   Actual: only the queued session can be started; unplayed sessions are never marked.
+   Smallest fix: drop the card look so the rows read as a list; the real fix (start a chosen slot)
+   needs a new parameter, GET /api/sessions/next takes only "minutes" and "easy" today.
+
+6. MED   A session open on the server but not on this device: contradictory home, duplicate on start
+   REPRODUCED: f3x-01-home-fresh-device.png: "Buổi tập đang dở. Vào tiếp khi bạn sẵn sàng." above
+   "Buổi tiếp theo" + "Bắt đầu"; after the tap the DB had two in_progress sessions for upper_b;
+   /tap/<id> said "Không có buổi đang tập". Reproduced with a fresh browser profile; the same state
+   follows cleared site data, a reinstall or a second device.
+   Expected: resume it, or offer to close it. Smallest fix: when the server reports an in_progress
+   session and there is no local one, show "Tiếp tục" (load it from the server) or "Kết thúc buổi
+   dở" on the card instead of "Bắt đầu".
+
+7. MED   Set entry costs more than it should on every exercise
+   REPRODUCED: f3-03-exercise-1.png (form below the fold, "Xong hiệp" under the "Dừng khẩn cấp" bar),
+   f3-11-after-last-set-ex1.png (no next step). First set from the list = 4 taps + typing + scroll;
+   after the last set 2 more taps to reach the next exercise. "Số lần" is empty on the first set
+   and "Còn làm thêm được mấy lần?" has no default.
+   Smallest fix: scroll the open set into view when the exercise opens; prefill "Số lần" with the
+   low end of the range; after the last set show one button "Bài tiếp: <tên>".
+
+8. MED   Rest end leaves nothing on screen
+   REPRODUCED: f3-05-after-set1.png ("Nghỉ 1:59" + "Bỏ qua") > f3-07-rest-ended.png (the bar holds
+   only "Dừng khẩn cấp"). Expected: a visible "Hết giờ nghỉ" for a few seconds (phone on the floor,
+   sound off). Actual: one beep in code (not verifiable here), then nothing. No +30 s. Smallest fix: keep the
+   element for ~10 s showing "Hết giờ nghỉ" in the accent colour.
+
+9. LOW   After a swap the old exercise's sets are shown under the new name
+   REPRODUCED: f3-11-after-last-set-ex1.png: title "Cầu mông một chân", "Hiệp 1 Xong: 14 kg × 8 · còn
+   dư 2 lần" (those were Deadlift Romania). DB is correct. Smallest fix: label carried-over rows with
+   the exercise they were done on, or start the new exercise's list at the first open set.
+
+10. LOW  The morning weigh-in is not queued offline
+   REPRODUCED: f6f-04-weigh-offline.png: "Không lưu được cân nặng. Kiểm tra kết nối mạng rồi thử lại."
+   Meals and sets are queued and sync once. Expected: same for the weight (no signal, or
+   the server not reachable). Smallest fix: send the weigh-in through the outbox.
+
+11. LOW  The exercise title runs under the top-right buttons once the page is scrolled
+   REPRODUCED: f3-07-rest-ended.png ("Deadlift Romania tạ đ" cut by the chat icon),
+   f3-11-after-last-set-ex1.png ("Cầu mông một chân" touching it), f6e-01-offline-set-logged.png
+   ("Deadlift Romania (RDL" cut). Expected: the title ends before the button group.
+   Smallest fix: give the sticky title a right padding equal to the button group, with truncate.
+
+12. LOW  A refused sync op vanishes after "Đã thêm"
+   REPRODUCED (forced with a clock 2 h ahead): f2x-01-toast.png > f2x-02-after-8s.png; response
+   {"rejected":[{"op":"food.log","error":"invalid"}]}; local deadLetter = 1. The only trace is a
+   count in Cài đặt. Smallest fix: a toast on Hôm nay when an op is rejected ("Không lưu được <tên
+   món>. Ghi lại nhé.").
+
+13. LOW  "Xong bài" counts an exercise as done with no set logged
+   REPRODUCED: f3-13-xong-bai-tick.png ("2/6 bài xong", no set row for Lunge bước tới tạ đơn).
+   If intended, say so in the finish summary ("1 bài đánh dấu xong, chưa ghi hiệp").
+
+14. LOW  Changing "Số buổi mỗi tuần" swaps the whole programme without a warning
+   REPRODUCED: f6b-02-schedule-5.png; DB programs ul4 > ulppl5 > new ul4. Only "Đã lưu." shown.
+   Smallest fix: one line under the radios: "Đổi số buổi sẽ đổi sang giáo án khác."
+
+15. LOW  Assorted
+   - Settings forms drop unsaved edits on "Quay lại" without asking (f6a-03-back-unsaved.png).
+   - Assistant with AI off tells the user only after sending; "thử lại" cannot help (f6d-03).
+   - 404 GET /api/push/key + console error on every visit to Cài đặt (sim only if production has push on).
+   - Weight: today only, placeholder "62,5" instead of the last weight; the range note
+     ("Nhập cân nặng từ 30 đến 250 kg, ví dụ 62,5.") shows only after the field loses focus.
+   - No offline indicator on Hôm nay; queued sets/meals are not marked as waiting.
+   - "Hôm qua" in the add sheet keeps the current time (00:41 > yesterday's "Bữa sáng").
+   - Finish dialog ("Kết thúc và lưu" / "Tập tiếp") does not say how much of the session is untouched.
+   - A custom dish with protein left empty is shown as "0 g đạm".
+
+WORKS WELL (checked, no action): Món quen chips (3 taps); undo toasts on add / edit / delete;
+far-off weight guard; range notes on weight and tape; third tape reading; InBody field notes and
+delete confirm; "Đọc món" fallback
+with AI off; offline queue syncs exactly once; reload mid-session restores it; short 25-minute
+session toggle; "Huỷ buổi"; language switch; logout confirm.
+
+
+COULD NOT TEST, AND WHY
+==========================================================================================
+- Where a meal logged at 03:30 / 05:00 lands: the sim server clock cannot be faked and it refuses
+  times more than 1 h ahead. Preselection was verified; the landing day was not.
+- Tuần này at the end of a week (labels of unplayed sessions): same reason.
+- Rest-end beep, vibration, behaviour with the phone locked: headless browser, no audio.
+- The offline app shell and the offline dish catalogue: with Playwright WebKit, setOffline(true)
+  fails even precached requests (fetch("/index.html") throws while caches.match() returns 200 and
+  the precache holds 76 entries including foods-CnzsHbdn.js). So the message seen offline, "Không mở
+  được danh sách món. Bạn vẫn tự nhập được.", is a harness artefact and is NOT reported as a bug.
+  Whether "Món quen" works offline is therefore also unknown. Needs the simulator or the phone.
+- Reminders / push: off in the sim (the 404 above). Photo InBody and assistant actions: AI off.
+- Confirming "Đăng xuất": it would end the shared sim session for every later run.
+- Native iOS pieces: time wheel taps, keyboard overlap, safe areas, "Thêm vào Màn hình chính".
+- Onboarding: not in scope. "Sức khỏe" answers: not changed (the seeded user hung has two screening
+  rows with the same timestamp, so his Sức khỏe page says "Bạn nên hỏi bác sĩ trước khi bắt đầu
+  tập." while training is open: a seed artefact, not counted).
+- Three WebKit page crashes ("Page crashed") happened on a full page load inside long-lived test
+  sessions (after 5-8 minutes each, session player used): /tuan-nay (f3), / (f3b), reload (f6e).
+  Three short repro attempts (e04, e08, e09) did not crash. Treated as harness instability; not
+  verified on a device.
+- A header that kept "Thứ Ba, 10 tháng 11" after the faked clock passed midnight without a reload
+  (f3b-05): headless pages get no visibility event, so this proves nothing; worth one look on the phone.
+
+
+WHAT THIS WALK LEFT IN THE SIM DATABASE (through the UI only)
+==========================================================================================
+minh: food rows on 10/11 and 11/11 (7 new, some soft-deleted); weigh-in 11/11 56,1; tape 11/11
+      (chest 88,2, arm 28,7, waist 71,1); one InBody scan added and deleted; 2 sessions in_progress
+      with 0 sets (f406c645..., ee34ed9b...).
+lan:  "Cơm tấm sườn" 00:30 and "Offline xôi" on 11/11; session "Thân dưới B" done (4 sets, sRPE 7).
+owner (Tài iPhone): session "Thân trên" of 10/11 18:51 done (1 set, sRPE 6). His three stale
+      in_progress sessions changed in the same window (2 deleted, 1 "abandoned"); cause not pinned down.
+hung: "Bánh mì offline" on 11/11; 2 sessions in_progress with 1 set each (01337b87..., f67e8728...);
+      programme rows ul4 > ulppl5 > ul4 (settings test, profile values back to the original).

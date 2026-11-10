@@ -1,0 +1,326 @@
+FORGE - PRODUCT DESIGN CRITIQUE FROM THE TOUR CAPTURES
+Date 2026-11-11. Source: /Users/xuantai/.cache/forge-tour/scratch/tour/ (captures of 2026-11-10).
+Nothing in the repo was changed. Rules read first: /Users/xuantai/forge-pt/apps/web/DESIGN.md.
+
+Evidence files
+  tiles  /Users/xuantai/.cache/forge-tour/crit/tiles/<user>-<scheme>-<route>-tNN.png   (880 x 1912 slices)
+  crops  /Users/xuantai/.cache/forge-tour/crit/crops/<name>.png                         (close-ups; m-*.png are 3-up montages)
+Coverage: owner-dark every tile at full size; owner-light home, tuan-nay t00-t01 at full size, the rest as
+3-up montages at 55%; minh-dark, minh-light, lan-dark, hung-dark first two tiles of each route as montages.
+bai-tap: tiles t00, t05, t09 only. thu-vien, thu-nghiem are byte-identical across users; bai-tap t00 too.
+
+Limits of what a still capture can show
+  - Full-page captures draw the tab bar once, at the end of the page. Overlap with content is only visible
+    in *-home-first-t00.png (the real first viewport). Other routes' first-viewport overlap is INFERRED.
+  - Backdrop blur may not be rendered by the capture (text behind the tab bar is crisp in the capture).
+  - Motion (ring-fill, bar-grow, press-dim) cannot be judged from stills.
+  - Exercise thumbnails below the first screen are blank in bai-tap t05/t09: lazy images that had not
+    loaded at capture time. The blank slot itself is real (no placeholder colour), the missing photo is not.
+  - Seed data is odd in places (owner: body fat 9,9 % and BMI 18,6 but waist 100 cm, waist/height 0,58).
+    Treated as data, not design, but it makes "Mỡ bụng cần theo dõi" sit next to "Mỡ trong khoảng khỏe mạnh".
+
+Checks the brief asked for
+  - "0tuần" / "55,4kg": NOT real on screen. Rendered "0 tuần" and "55,4 kg" with a visual gap
+    (tiles owner-dark-home-t01). The gap is a margin, not a space character, so the text dump, copy/paste
+    and VoiceOver get "0tuần". Low severity, listed in item 15.
+  - "Hôm nay" twice: NOT visible at rest. The second one is the transparent navbar title. What IS real:
+    the words "hôm nay" are visible 9 times on the Hôm nay screen, 10 in the text layer (item 11).
+  - Streak "đủ 4 buổi/tuần" vs ring "0 / 5 buổi": REAL, same card row (owner-dark-home-t01). The rule that
+    explains it ("Tập đủ 4 trong 5 buổi là giữ được chuỗi tuần") is a footnote on another screen (item 10).
+  - Small targets: home select looks like plain orange text, 23 pt tall, too small. Chips "Cổ"/"Đùi" look
+    fine (44 tall pills, just narrow). "Xoá" looks small and is a permanently exposed red action. So-do
+    rows look like 52 pt rows, so people will tap the row; if only the 128 x 22 input reacts it will feel broken.
+  - Contrast measured from pixels:
+      text-2 (all secondary text)   dark #98989f on #1c1c1e 5,94:1 | light #6c6c70 on #fff 5,23:1, on #f2f2f7 4,69:1  PASS
+      text-3 (placeholder, future calendar days)  dark #5b5b5f on #1c1c1e 2,52:1 | light #c4c4c6 on #fff 1,74:1  FAIL
+      search placeholder, light     #b0b0b7 on #e3e3e9 1,69:1  FAIL
+      blue "65 phút" on light bg    #1e6ef4 on #f2f2f7 4,10:1  just under AA for 17 px semibold
+      orange text                   dark #ff9230 on #1c1c1e 7,62:1 | light #c2410c on #fff 5,18:1  PASS
+      empty ring track vs card      dark 1,24-1,48:1 | light 1,18-1,32:1 (decorative, but it is the hero when all is 0)
+      BMI band fills vs card        dark 1,30 / 1,33:1 | light 1,10 / 1,08:1
+
+==========================================================================================
+1. PER ROUTE
+==========================================================================================
+
+home (Hôm nay)                tiles owner-dark-home-first-t00, owner-dark-home-t00..t02, owner-light-home-t01
+  2-second read: the eye lands on a checklist of five empty circles, then an empty three-ring donut with
+  three coloured zeros. Neither is the thing to do next.
+  Works: large title + date, checklist rows with metric glyphs, ring legend with unit and remaining amount,
+  two half-width tiles with rounded numerals and smaller units.
+  Does not: the one primary action (start "Thân trên", orange play button) starts at y=1830 of a 1912
+  viewport, under the tab bar. The session card spends its top 75 pt on a dumbbell glyph and shows four
+  72 x 48 pt stock photos. "Bữa hôm nay" is a flat grey pill with no action. "Giữ nhịp tập" has two orange
+  lines 50 pt apart, one with a chevron and one without.
+  Same in light. Same skeleton for minh, lan, hung (all at 0 in the capture).
+
+tuan-nay (Tuần này)           tiles owner-dark-tuan-nay-t00..t03, crops tuan-dark-setbars, tuan-light-setbars
+  2-second read: five large 3:2 photos. This is the warmest screen in the app and the eye goes to the right place.
+  Works: photo size, "2.580 kcal mỗi ngày" as a single green hero number with its unit.
+  Does not: all five rows say "Sắp tới", none is marked next or done, no weekday. The bold blue is spent on
+  the duration. The list is the only content not in a card. Footer lines sit on two different left edges
+  (40 px and 73 px). The 3-way choice has no selected state and reads as disabled. "Nhận xét tuần" empty
+  state tells the user to tap a link that lives in the card above. 16 identical blue bars follow, with the
+  legend printed after them. Four "Tìm hiểu thêm về ..." rows plus "Cách Forge đếm số hiệp" plus "Kho bài tập".
+
+tien-do (Tiến độ)             tiles owner-dark-tien-do-t00..t04, crops tiendo-*-calendar, tiendo-*-bmi,
+                              tiendo-minh-dark-weightchart, montages m-minh-dark-b, m-lan-dark-b, m-hung-dark-b
+  2-second read (owner): "Cần thêm vài tuần cân để Forge đánh giá." then two orange link cards. The first
+  number (55,4 kg) is 60 % down the first viewport. For minh the same slot says "Đang lên cơ đúng hướng."
+  with +0,9 kg, which is a good hero.
+  Works: plain verdict sentence, calendar with mini rings, zone gauges with a dot marker, projection cone on
+  minh's weight chart.
+  Does not: owner's weight chart is 2 points on an 8-column grid that ends 04/11 (today is 10/11); the grid
+  outweighs the data. "Tuần qua" uses five label colours plus a yellow dot plus teal plus orange, and four of
+  five rows say "not enough data". BMI chart has square corners and muddy bands in dark. "Số đo" is 11 rows of
+  which 9 say "Chưa đo". Six standalone orange help cards on one screen; the real action "Nhập số đo" looks
+  identical to them.
+
+phan-tich (Phân tích cơ thể)  tiles owner-dark-phan-tich-t00..t04, crops phantich-minh-dark-ceiling, m-minh-dark-c
+  2-second read: a bold verdict ("Chưa có phần ăn dư để xây cơ; lượng cơ dưới trung bình.") - correct.
+  Works: verdict first, confidence label under each finding, the FFMI slider, minh's bars with 90/95 % ticks,
+  the change table (Chỉ số / Thay đổi).
+  Does not: 1.065 words for owner, 1.549 for minh, in grey 15 pt paragraphs up to 13 lines. One small visual
+  per three viewports. minh's five "còn nhiều chỗ để lớn" blocks repeat one sentence template five times.
+  "Cần đo, ghi thêm" is eight paragraph-length rows set entirely in orange. Condition chips ("✕ Cân tăng
+  đúng nhịp", "? Đạm đủ") are grey on grey and look tappable.
+
+inbody (InBody)               tiles owner-dark-inbody-t00..t04, crops inbody-dark-segmented-chips,
+                              inbody-dark-latest-grid, inbody-dark-history-delete, m-lan-dark-c
+  2-second read: the 3D muscle figure. It sits well: it fills the first viewport as a real hero and the
+  side labels line up with the limbs. (No deeper review, as asked.)
+  Works: "Từng vùng" table (right-aligned tabular numbers, status under each), measured-at line.
+  Does not: selected segment is a #cccccc slab with ~6 px corners in dark, the brightest object on screen.
+  Ten chips wrap into three ragged centred rows. Model credit and "CC BY 4.0" are in orange. "Lần đo mới
+  nhất" has seven equal teal numbers then six teal row values: no hierarchy. "Đánh giá" is another text wall.
+  History is three 2-point charts. "Xoá" in red sits on every history row.
+  Empty (lan, hung): one sentence, one button, then about 75 % of the screen black.
+
+so-do (Nhập số đo)            tiles owner-dark-so-do-t00..t02, crop sodo-dark-inputs, m-minh-dark-d, m-lan-dark-d
+  2-second read: a paragraph, then a long form. 22 inputs, about 2,9 viewports.
+  Works: "Lần trước 92 cm · 02/11" under each group, clear how-to text per girth.
+  Does not: the group name ("Vòng 1 – ngực") is grey while the repeated "Lần 1 (cm)" is white: inverted.
+  The dim "92 / 82,5 / 95 / 110 ..." are placeholders and identical for owner, minh (last 87,8) and lan
+  (female, 158 cm), so they read as wrong prefilled values. No picture of where the tape goes. The only
+  save control is a grey check at top right.
+
+bai-tap (Kho bài tập)         tiles owner-dark-bai-tap-t00, t05, t09, montage m-owner-light-baitap59-thuvien
+  2-second read: search field, filter chips, a photo list. Correct.
+  Works: familiar iOS list, count "172 bài", muscle group as subtitle, chips scroll with a cut-off hint.
+  Does not: thumbnails are 64 x 43 pt, the photos are busy at that size. Rows whose image has not loaded
+  show an empty hole, rows with no image show a blue dumbbell tile, so the left edge flickers between three
+  states. Search placeholder is 2,52:1 dark / 1,69:1 light. 172 rows with no section headers or index.
+
+thu-vien (Thư viện kiến thức) tile owner-dark-thu-vien-t00
+  2-second read: "Bài đọc hôm nay" card. Correct and calm.
+  Works: one featured card + five topic rows with metric glyphs and counts. Good rhythm.
+  Does not: featured card text is cut with "..." after two lines; half the screen is empty below; the
+  featured card is the same grey as every other card, nothing says "today's pick".
+
+thu-nghiem (Đồng hồ nghỉ)     tile owner-dark-thu-nghiem-t00
+  2-second read: the orange ring and 1:30. Correct. The cleanest single-purpose screen.
+  Does not: the button is 8 px wider than the card on each side (32 vs 40 px margins). The ring is a
+  full flat #c2410c stroke before starting, so idle and running look alike. No way to change 1:30 is visible.
+
+cai-dat (Cài đặt)             tile owner-dark-cai-dat-t00, montage m-owner-light-thunghiem-caidat
+  2-second read: a native iOS settings list. This is the most finished screen.
+  Works: coloured 29 px icon tiles, value on the right, grouped lists, destructive "Đăng xuất" alone.
+  Does not: no hairline between "Tiếng Việt" and "English" (every other list has one). "Khác" tiles are
+  all grey, which is right, but the header "Ngôn ngữ · Language" mixes two languages in a heading.
+
+==========================================================================================
+2. WHY IT FEELS DRY, AND WHAT MAKES IT PREMIUM WITHOUT A REDESIGN
+==========================================================================================
+  Dry because:
+  a) One surface. Every block is the same #1c1c1e card, same 24 px radius, same 16 px padding. A help link,
+     an empty state, a hero number and a form all look alike, so no screen has a focal point.
+  b) Words over pictures. Outside Tuần này and the 3D figure there is no imagery; the data screens answer
+     with paragraphs where a bar, a pair of numbers or a sparkline would do.
+  c) Colour without hierarchy. Orange is on help links, credits and paragraph rows, so it no longer means
+     "do this". Teal is on every body number, so no number is the important one.
+  d) The captured state is all zeros and "chưa đủ để biết". Empty states are a grey sentence, never an invitation.
+  e) Card count. Help links as their own cards add 4-6 extra cards per screen with identical rhythm.
+  Premium, inside the existing rules (no gradients, no shadows on cards, no new dependencies):
+  - one hero per screen: a 3:2 ExerciseCover on Hôm nay, one t-metric-xl number on Tiến độ;
+  - fewer, denser cards: help rows folded into their parent card;
+  - colour only on the glyph and the hero figure, white for the rest;
+  - charts with less grid and a labelled end point;
+  - empty states that carry a glyph and one action;
+  - a week strip (T2..CN, done/next dots) under the Hôm nay title: cheap, familiar from Fitness, and it fixes
+    the streak confusion at the same time.
+
+==========================================================================================
+3. THE 15 MOST VALUABLE CHANGES (ranked)
+==========================================================================================
+
+1. Make the next session the hero of Hôm nay                                   HIGH   SEEN
+   Where: home. tiles owner-dark-home-first-t00.png, crops/home-dark-nextsession.png, home-light-nextsession.png
+   Wrong: the only primary action starts at y=1830 of 1912 in the first viewport, behind the tab bar. Inside
+   the card, the top 75 pt is a dumbbell glyph, and the photos are four 72 x 48 pt thumbs.
+   Why: the owner opens the app to train; the screen opens on two empty widgets instead.
+   Fix: move the "Buổi tiếp theo" section directly under the date, above "Việc hôm nay". In the card, replace
+   the dumbbell glyph and the thumb strip with one ExerciseCover 3:2 at full card width (rounded-2xl, the
+   radius DESIGN.md gives a hero image), title t-title1 under it, one meta line ("8 bài · khoảng 65 phút"),
+   muscle list cut to one line. Keep the 60 pt orange play button, right-aligned on the title row. Keep
+   "25 phút" / "Lý do" as the two grey tiles.
+
+2. Stop spending orange on help links; fold them into their cards              HIGH   SEEN
+   Where: tuan-nay (6 rows), tien-do (6 + "Nhập số đo"), phan-tich (5 + 8 paragraph rows).
+   tiles owner-dark-tien-do-t00/t01/t03, owner-dark-tuan-nay-t01/t02, owner-dark-phan-tich-t03/t04
+   Wrong: "Tìm hiểu thêm về ..." and "Cách Forge ..." are standalone orange cards after almost every section.
+   The real actions ("Nhập số đo", "Chọn nhóm ưu tiên") are the same orange row. In "Cần đo, ghi thêm" whole
+   paragraphs are orange.
+   Why: tint is the only "tap me" signal the system has; diluted, nothing reads as primary. It also adds
+   4-6 cards per screen, which is most of the monotone rhythm.
+   Fix: help link becomes the last row inside its parent card, text-text-2 t-sub with an info glyph and
+   chevron, or the Section `action` slot as a 44 pt info button. Orange stays on rows that change data.
+   "Cần đo, ghi thêm": row title in text-text (short verb phrase: "Đo cổ tay"), reason in text-2 t-sub below.
+
+3. Cut the text walls on Phân tích cơ thể and InBody "Đánh giá"                HIGH   SEEN
+   Where: phan-tich, inbody. tiles owner-dark-phan-tich-t01/t02/t03, owner-dark-inbody-t02,
+   crops/phantich-minh-dark-ceiling.png
+   Wrong: 1.065 words (owner) and 1.549 (minh) in grey 15 pt paragraphs of 8-13 lines; minh's frame-ceiling
+   block repeats one template five times.
+   Why: nobody reads this on a phone; it is the strongest "dry" signal in the app and hides good analysis.
+   Fix: each finding = title (t-head) + one verdict sentence in text-text + one small visual, with the long
+   explanation behind "Xem cách tính" (ModalSheet). Frame ceiling becomes one table: part | now cm | bar
+   with 90/95 % ticks | %. The change table already on screen is the model to copy.
+
+4. Give zero and empty states a job                                             HIGH   SEEN
+   Where: home rings and meals, tien-do "Tuần qua" and "Số đo", inbody empty (lan, hung).
+   tiles owner-dark-home-t00/t01, owner-dark-tien-do-t01/t03, crops/m-lan-dark-c.png
+   Wrong: rings at 0 are three dim tracks (1,24-1,48:1 against the card) and three coloured "0"; "Chưa ghi
+   món nào hôm nay." is a dead pill; four of five "Tuần qua" rows say there is not enough data; "Số đo"
+   lists nine "Chưa đo" rows; InBody empty is one card and a black screen.
+   Why: a new or lapsed user sees mostly absence; that is exactly when the app must pull.
+   Fix: rings: raise the track to about 28 % of the metric colour and put the next step in the legend
+   ("Ghi bữa đầu tiên") instead of "Còn 2.580 kcal". Meals: ActionRow "Ghi bữa đầu tiên" with the nutrition
+   glyph. Tuần qua: show only rows with a verdict, one line "Chưa đủ dữ liệu: calo, đạm, ngủ, bước chân".
+   Số đo: show measured rows, collapse the rest into "9 vòng chưa đo · Nhập số đo". InBody empty: the 3D
+   figure dimmed with three lines of what a result unlocks, then the button.
+
+5. One accent per screen: colour the glyph and the hero figure only            HIGH   SEEN
+   Where: tien-do "Tuần qua", inbody "Lần đo mới nhất", minh tien-do summary.
+   tiles owner-dark-tien-do-t01, owner-dark-inbody-t01, crops/inbody-dark-latest-grid.png, m-minh-dark-b.png
+   Wrong: Tuần qua has green, magenta, blue, indigo and blue labels, a yellow dot, teal numbers and orange
+   links within two viewports. InBody has seven equal teal figures plus six teal row values. On minh's
+   summary, exercise names are bold blue and look like links.
+   Why: when everything is coloured nothing is emphasised; it reads as a spreadsheet, not a product.
+   Fix: labels in text-text with a coloured glyph (IconDisc), never coloured label text. InBody: Cân nặng,
+   Cơ xương, Tỉ lệ mỡ stay t-metric in body colour; Calo lúc nghỉ, Mức mỡ nội tạng, Điểm InBody move into
+   the list below; list values in text-text with .num. Exercise names in text-text semibold.
+
+6. Rebuild chart chrome: less grid, labelled end point, no chart under 3 points  HIGH   SEEN
+   Where: tien-do, inbody. tiles owner-dark-tien-do-t00, owner-dark-inbody-t03/t04,
+   crops/tiendo-dark-bmi.png, tiendo-light-bmi.png, tiendo-minh-dark-weightchart.png
+   Wrong: owner's weight chart is two points on six dashed lines and eight solid verticals, x axis ends
+   04/11. minh's raw dots are as heavy as the average line. BMI band chart has square corners in a 24 px
+   card, olive/brown fills at 1,3:1 in dark, haloed labels. InBody history is three 2-point line charts.
+   Why: charts are where a fitness app earns "premium"; these read as debug plots.
+   Fix: three horizontal lines at low opacity, no verticals (ticks only), at most four x labels, right edge
+   = today. Dots r 2 at ~45 % opacity, line 2,5 px, value label on the last point. Band chart clipped to
+   rounded-lg, zone names in t-cap2 at the left inside each band, no halo. Under 3 points show
+   "57,0 -> 56,1 kg (-0,9)" as two numbers, not a chart.
+
+7. Make "Số hiệp mỗi nhóm cơ" scannable                                        MED    SEEN
+   Where: tuan-nay. crops/tuan-dark-setbars.png, tuan-light-setbars.png, tile owner-dark-tuan-nay-t02
+   Wrong: 16 identical rows; three blues too close to tell done / planned / advised range; legend comes
+   after the list; "10 hiệp (đã tập 0) · nên 10–16" on every row.
+   Why: the most information-dense block of the week is the hardest to read.
+   Fix: legend above the list. Done = solid training colour, planned = training at 35 %, advised range =
+   two tick marks on the track. Right side "0/10" in .num plus "nên 10–16" in t-cap text-2. Show the six
+   main groups, the rest under "Xem cả 16 nhóm".
+
+8. Segmented controls: iOS shape, visible default, dark parity                 MED    SEEN
+   Where: inbody (Cơ/Mỡ, Đứng/Gồng tay/Mở xô), tuan-nay (Ít hơn/Gần đúng/Nhiều hơn).
+   tiles owner-dark-inbody-t00, owner-dark-tuan-nay-t01, crops/inbody-dark-segmented-chips.png
+   Wrong: in dark the selected segment is #cccccc with black text and ~6 px corners (10,6:1 against the
+   card, brighter than the content). In light it is fine. The calorie question has no selected segment,
+   while the caption says unanswered counts as "gần đúng".
+   Why: a non-native control on the hero card of InBody; and a control that looks disabled gets no answers.
+   Fix: track bg-fill rounded-xl, thumb bg-fill-3 with text-text t-sub semibold, thumb radius = track
+   radius minus padding. Show "Gần đúng" as the assumed state (thumb in fill-2 until the user confirms).
+
+9. Tab bar: keep content from reading through it                               MED    SEEN in capture (blur may be missing)
+   Where: home first viewport. crops/tabbar-dark-overlap.png, tabbar-light-overlap.png
+   Wrong: the 22 pt bold header "Buổi tiếp theo" is legible behind the tab labels in both schemes.
+   Why: it is the first thing on the first screen and looks like a rendering fault.
+   Fix: fade the scroller out before the bar with mask-image on the last ~80 px of .k-page (works on the
+   iPhone X floor), or raise the glass from ~86 % to ~94 % opacity. Check on the device, not the capture.
+
+10. Streak tile contradicts the ring                                            MED    SEEN
+   Where: home. tile owner-dark-home-t01 (also minh: "đủ 3 buổi/tuần" vs "0 / 4 buổi", m-minh-dark-a.png)
+   Wrong: "Chuỗi tuần 0 tuần · đủ 4 buổi/tuần" next to "0 / 5 buổi"; a check glyph beside a zero streak.
+   Why: two widgets appear to disagree about the plan; trust in the numbers drops.
+   Fix: sub-line "cần 4 trong 5 buổi mỗi tuần"; at 0 show "Tập 4 buổi tuần này để bắt đầu chuỗi"; swap the
+   check for a streak glyph and show the check only when this week's quota is met.
+
+11. Copy pass: repetition and machine phrasing                                  MED    SEEN
+   Where: home, tuan-nay, tien-do. tiles owner-dark-home-t00/t01, owner-dark-tuan-nay-t01, owner-dark-tien-do-t01
+   Wrong: "hôm nay" 9 times visible on one screen, including section "Bữa hôm nay" with a picker that also says
+   "Hôm nay". "Đã tập 0 buổi, kế hoạch 5 buổi: thiếu." "Mới ghi món 1/7 ngày, cần ít nhất 4 ngày để biết."
+   "Chưa có nhận xét cho tuần này. Bấm “Tìm hiểu thêm về calo tuần này” để xem ..." "Core:" and
+   "Plyometrics" in English. "Vòng 1 – ngực".
+   Why: the voice is the product for a single-owner coach app; these lines sound like log output.
+   Fix: sections "Việc cần làm", "Chỉ tiêu", "Bữa ăn" (picker shows the date). "Chưa tập buổi nào, kế hoạch
+   5 buổi." "Ghi thêm 3 ngày nữa là Forge nhận xét được." Empty weekly note: "Thứ Hai Forge sẽ nhận xét
+   tuần này." "Bụng:" and "Bật nhảy:" for the English labels. "Ngực", "Eo", "Mông".
+
+12. Nhập số đo: fix hierarchy, placeholders and the tap area                    MED    SEEN (tap area INFERRED from the DOM measurement)
+   Where: so-do. crops/sodo-dark-inputs.png, tiles owner-dark-so-do-t00, montages m-minh-dark-d, m-lan-dark-d
+   Wrong: group name in grey, repeated "Lần 1 (cm)" in white. Placeholder numbers are the same generic set
+   for every user and sit at 2,52:1 (dark) / 1,74:1 (light), so they look like faint wrong values. Input is
+   128 x 22 pt inside a 52 pt row.
+   Why: this is a weekly 5-minute task with 22 fields; any doubt about what is filled in costs the habit.
+   Fix: group header t-head in text-text. Row label "Lần 1" in text-2, unit "cm" as a suffix after the
+   value. Placeholder = the last value for that girth, or a dash. Wrap each row in a label so the whole
+   row focuses the input. Add a small tape-position picture per group (the 3D figure already has the
+   girth rings). Put the save action in a bottom bar as well as the top-right check.
+
+13. Tuần này session list: show state and order                                 MED    SEEN
+   Where: tuan-nay. tiles owner-dark-tuan-nay-t00, owner-light-tuan-nay-t00
+   Wrong: five rows all "Sắp tới"; emphasis colour on minutes; no card; footers at 40 px and 73 px.
+   Why: the screen is named "this week" but does not say where in the week the user is.
+   Fix: first undone row gets a "Tiếp theo" pill and the play button; done rows get CheckCircleFill and a
+   dimmed photo; replace "Sắp tới" with "Buổi 1", "Buổi 2". Duration in text-2 regular. Align both footer
+   lines to the 73 px text edge.
+
+14. Raise tertiary text and light-mode blue to readable levels                  LOW    SEEN (measured)
+   Where: so-do placeholders, bai-tap search, tuan-nay minutes. crops/sodo-dark-inputs.png, tile owner-light-tuan-nay-t00
+   Wrong: text-3 at 2,52:1 dark and 1,74:1 light is used for input placeholders people must read; search
+   placeholder 1,69:1 in light; training blue #1e6ef4 on #f2f2f7 is 4,10:1.
+   Why: light mode outdoors is where this fails first.
+   Fix: placeholder colour dark #7c7c82 (4,1:1), light #76767b (4,5:1); keep text-3 for chevrons and
+   disabled days only. training-text in light #1a62d9 (4,96:1 on #f2f2f7).
+
+15. Small targets and consistency nits (one pass)                               LOW    SEEN, sizes from the DOM measurement
+   Where: home, inbody, cai-dat, thu-nghiem, bai-tap. crops/home-dark-meals-select.png,
+   inbody-dark-history-delete.png, caidat-dark-language.png, tile owner-dark-thu-nghiem-t00
+   - home date picker 101 x 23 pt: add min-h-11 and horizontal padding with a negative margin.
+   - inbody "Xoá" 34 x 44 pt, always visible in red on every row: move into the row's detail or a trailing
+     menu; at least min-w-11.
+   - inbody chips "Cổ" 40 pt and "Đùi" 43 pt wide: min-w-11.
+   - cai-dat: add the hairline between "Tiếng Việt" and "English".
+   - thu-nghiem: button margins 32 px vs card 40 px; use the card margin.
+   - percent spacing: "98,4%" on the figure and "98,4 %" in the table on the same screen; pick one.
+     "Tỉ lệ mỡ ... +2,7 %" in history should be "+2,7 điểm" as on Phan tich.
+   - inbody model credit in orange: text-2.
+   - bai-tap thumbnails: give the slot bg-card-2 so an unloaded image is not a hole.
+   - units separated by margin only ("0tuần", "55,4kg" in the text layer): add a real space or an aria-label.
+
+==========================================================================================
+4. FIVE THINGS THAT ALREADY WORK AND MUST NOT BE BROKEN
+==========================================================================================
+1. The type system. Large left-aligned titles, SF Rounded numerals with a smaller same-colour unit
+   ("55,4 kg", "2.580 kcal mỗi ngày"), Vietnamese number format everywhere. It is consistent on all ten routes.
+2. Light/dark parity. Every screen holds in both schemes with the same layout; all secondary text passes AA
+   (5,94:1 dark, 5,23:1 light). The only parity fault found is the dark segmented thumb (item 8).
+3. Cài đặt. Coloured icon tiles, value-on-the-right rows, grouped lists: it is indistinguishable from a
+   native iOS settings screen. Use it as the quality bar for the other lists.
+4. One colour per metric, reused everywhere: home rings, calendar mini-rings, checklist glyphs, tile figures.
+   The calendar of mini rings on Tiến độ is the best original motif in the app. (The fix in item 5 is about
+   how much surface gets the colour, not about the mapping.)
+5. The honest, specific voice in the data cards: a verdict sentence first, numbers with their date and
+   source ("InBody 03/11 lúc 20:19: 56,1 kg, máy và giờ đo khác nên không tính vào trung bình"), confidence
+   labels, and the "Từng vùng" table. Shorten it (item 3), do not replace it with scores or cheerleading.
+   Also keep: the big 3:2 photos on Tuần này, the floating tab bar with the centre chat button, 44 pt rows.
