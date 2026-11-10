@@ -903,6 +903,27 @@ describe("next session", () => {
       expect(main.reasons.map((r) => r.ruleId)).not.toContain("progression.decrease");
     });
 
+    // Finding 9: the session was cut short after one set of 10 @RIR2. The next plan was 65 kg.
+    it("earns no step from one set of a planned three, and does from two", async () => {
+      for (const [done, next] of [
+        [1, 62.5],
+        [2, 65],
+      ] as const) {
+        const r = await ready();
+        const { db, clock, u, programId } = r;
+        await seed(
+          db,
+          u.userId,
+          programId,
+          ago(clock, 6),
+          planned(),
+          sets(bench, 62.5, 10, 2, done),
+        );
+        await seed(db, u.userId, programId, ago(clock, 1), plan("lower_b"));
+        expect(benchOf((await r.next()).plan).sets[0]?.loadKg, `${done} set(s)`).toBe(next);
+      }
+    });
+
     it("lets the lower load stand once it happens two sessions running", async () => {
       const { db, clock, u, programId, next } = await ready();
       await seed(db, u.userId, programId, ago(clock, 6), planned(), badDay);

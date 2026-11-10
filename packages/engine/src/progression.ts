@@ -17,7 +17,17 @@ export interface LastPerformance {
   afterBreak: boolean;
   /** The load before an eased session (a sick day, "Tập nhẹ hơn", a break's ramp); null when not eased. */
   easedFrom?: number | null;
+  /** The sets the plan asked for (enoughSets); absent when unknown: any number then counts. */
+  plannedSets?: number;
 }
+
+/**
+ * Whether enough of the planned sets were done to earn a step (a load step, a reps-first one, a
+ * carry's): the plan's sets less one at most, and two at least, so a session cut short after one
+ * good set earns nothing (audit 2026-11-11, finding 9). A plan of one set needs that one.
+ */
+const enoughSets = (done: number, planned: number | undefined): boolean =>
+  planned === undefined || done >= Math.min(planned, Math.max(2, planned - 1));
 
 export interface Prescription {
   loadKg: number | null;
@@ -107,7 +117,10 @@ function seconds(last: LastPerformance | null, ex: Exercise, returning?: Joint):
   // Every set, as the reps branch reads pain: a pain report is logged as a warm-up.
   const sore = returning !== undefined || !!last?.sets.some((s) => (s.pain ?? 0) >= PAIN_HOLD);
   const top =
-    last !== null && working.length > 0 && working.every((s) => s.reps >= last.repRange[1]);
+    last !== null &&
+    working.length > 0 &&
+    enoughSets(working.length, last.plannedSets) &&
+    working.every((s) => s.reps >= last.repRange[1]);
   if (loadKg === null || sore || !top) return { loadKg, repRange: ex.repRange, reason: null };
   const to = round2(loadKg + ex.incrementKg);
   return {
@@ -212,9 +225,9 @@ function prescribe(
   const working = last.sets.filter((s) => !s.isWarmup);
   if (working.length === 0) return hold();
 
-  const topHit = working.every(
-    (s) => s.reps >= repRange[1] && s.rir !== null && s.rir >= last.targetRir,
-  );
+  const topHit =
+    enoughSets(working.length, last.plannedSets) &&
+    working.every((s) => s.reps >= repRange[1] && s.rir !== null && s.rir >= last.targetRir);
   if (topHit) {
     const repsCap = ex.repRange[1] + REPS_FIRST_EXTRA;
     const atCap = repRange[1] >= repsCap;

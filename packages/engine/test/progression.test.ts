@@ -85,6 +85,31 @@ describe("nextPrescription", () => {
     expect(nextPrescription(last(80, [10, 9, 8], 2), bench, null).reason).toBeNull();
   });
 
+  // Audit 2026-11-11, finding 9: bench planned 3x6-10 at 62.5 kg, the session cut short after one
+  // set of 10 @RIR2. The next plan was 65 kg.
+  it("needs the planned sets, less one at most and two at least, to earn a step", () => {
+    const stepped = (repsPerSet: number[], plannedSets: number | undefined, load = 62.5) =>
+      nextPrescription(last(load, repsPerSet, 2, [6, 10], null, { plannedSets }), bench, null);
+    expect(stepped([10], 3)).toMatchObject({ loadKg: 62.5, repRange: [6, 10], reason: null });
+    expect(stepped([10, 10], 3)).toMatchObject({
+      loadKg: 65,
+      reason: { ruleId: "progression.double" },
+    });
+    expect(stepped([10, 10], 4).loadKg).toBe(62.5);
+    expect(stepped([10, 10, 10], 4).loadKg).toBe(65);
+    // A plan of two sets needs both; a plan of one set (a time-boxed accessory) needs that one.
+    expect(stepped([10], 2).loadKg).toBe(62.5);
+    expect(stepped([10, 10], 2).loadKg).toBe(65);
+    expect(stepped([10], 1).loadKg).toBe(65);
+    // A session stored without its planned sets is read as before.
+    expect(stepped([10], undefined).loadKg).toBe(65);
+    // The reps-first step is a step too: one set of a planned three does not raise the range.
+    const raise = (reps: number[], plannedSets: number) =>
+      nextPrescription(last(8, reps, 1, [12, 25], null, { plannedSets }), lateralRaise, null);
+    expect(raise([25], 3)).toMatchObject({ loadKg: 8, repRange: [12, 25], reason: null });
+    expect(raise([25, 25], 3).reason?.ruleId).toBe("progression.reps_first");
+  });
+
   it("does not progress when the top of the range was reached below the target RIR", () => {
     expect(nextPrescription(last(80, [10, 10, 10], 1), bench, null)).toMatchObject({
       loadKg: 80,

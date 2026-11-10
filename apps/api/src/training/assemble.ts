@@ -118,15 +118,16 @@ const isDeloadReason = (r: Reason): r is Reason & { ruleId: DeloadReason } =>
 function plannedFor(s: Session, ex: Exercise) {
   const logs = s.logs.filter((l) => l.exerciseId === ex.id);
   const swappedIn = logs.some((l) => l.swappedFrom !== null);
-  const first = swappedIn
-    ? undefined
-    : s.plan.exercises.find((e) => e.exerciseId === ex.id)?.sets[0];
+  const planned = swappedIn ? undefined : s.plan.exercises.find((e) => e.exerciseId === ex.id);
+  const first = planned?.sets[0];
   return {
     logs,
     working: logs.filter((l) => !l.isWarmup),
     repRange: first?.targetReps ?? ex.repRange,
     targetRir: first?.targetRir ?? DEFAULT_TARGET_RIR,
     loadKg: first?.loadKg ?? null,
+    /** The sets the plan asked for; undefined for a lift the plan did not hold. */
+    sets: planned?.sets.length,
     calibration: first === undefined || first.loadKg === null,
   };
 }
@@ -615,6 +616,8 @@ export async function loadEngineInputs(
       sets: [...p.logs, ...laterPain],
       calibration: p.calibration,
       missStreak,
+      // A step needs the planned sets, less one at most (progression's enoughSets).
+      ...(p.sets !== undefined && { plannedSets: p.sets }),
       afterBreak,
       // A sick day or "Tập nhẹ hơn" eases one session. A break eases its whole ramp, so its load
       // comes back on the first session after the ramp, the one whose latest lift is still a ramp
