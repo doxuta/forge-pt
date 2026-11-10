@@ -904,29 +904,37 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "break.return": {
     titleVi: "Quay lại sau thời gian nghỉ",
     bodyVi:
-      "Bạn quay lại sau một thời gian nghỉ, nên các buổi đầu nhẹ hơn để cơ thể bắt nhịp lại. " +
-      "Bạn đã nghỉ {days} ngày kể từ buổi tập trước. " +
+      "Sau một thời gian không tập, Forge chưa tăng tạ ngay và có thể cho nhẹ hơn để cơ thể bắt nhịp lại. " +
+      "Đã {days} ngày kể từ lần tập gần nhất. " +
+      "Forge tính riêng từng bài, theo số ngày kể từ lần gần nhất bạn tập bài đó. " +
+      "Sau một tuần không tập buổi nào: lần đầu tập lại, mỗi bài giữ mức tạ lần trước, chưa tăng. " +
+      "Bài này giữ ở {held} kg. " +
       "Nghỉ càng lâu thì sức càng giảm. " +
       "Nghỉ từ 14 ngày: giảm tạ 10% và dừng mỗi hiệp sớm hơn 1 lần trong 1 tuần. " +
       "Nghỉ từ 28 ngày: giảm tạ 20%, bớt 30% số hiệp, dừng sớm hơn 1 lần và chỉ bật nhảy các bài dễ nhất trong 2 tuần. " +
       "Nghỉ từ 90 ngày: bắt đầu lại như người mới, với hiệp thử tạ, và các bài bật nhảy khó nhất chỉ mở lại sau 12 buổi có bật nhảy kể từ khi quay lại. " +
-      "Các bài còn mức tạ cũ được tập ở khoảng {loadFactor} mức đó. " +
-      "Hết thời gian này, Forge quay lại mức tạ cũ nếu bạn tập đủ số lần.",
+      "Bài chỉ vắng khỏi giáo án trong lúc bạn vẫn tập đều thì chỉ giảm tạ và dừng sớm hơn, không bớt hiệp và không thử tạ lại. " +
+      "Mức tạ tính từ mức bạn đã tập lần gần nhất, ở khoảng {loadFactor} mức đó. " +
+      "Hết thời gian này, Forge quay lại mức tạ cũ bạn đã tập trước kỳ nghỉ nếu bạn tập đủ số lần.",
     titleEn: "Coming back after a break",
     bodyEn:
-      "You're back after time off, so the first workouts are lighter to help your body get back into it. " +
-      "It's been {days} days since your last workout. " +
+      "After time away, Forge doesn't add weight right away and may go lighter to help your body get back into it. " +
+      "It's been {days} days since the last time. " +
+      "Forge counts each lift separately, from the last time you trained that lift. " +
+      "After a week with no workout at all: the first time back, each lift keeps its last weight, with no increase yet. " +
+      "This lift stays at {held} kg. " +
       "The longer the break, the more strength drops. " +
       "Off 14 days or more: weight down 10%, and stop each set 1 rep earlier for 1 week. " +
       "Off 28 days or more: weight down 20%, 30% fewer sets, stop 1 rep earlier, and only the easiest jumps for 2 weeks. " +
       "Off 90 days or more: start over like a beginner, with test sets, and the hardest jumps open again only after 12 jump workouts since you came back. " +
-      "Lifts with a previous weight start at about {loadFactor} of it. " +
-      "After that, Forge goes back to your usual weight if you hit your reps.",
+      "A lift that was only out of your plan while you kept training just gets the lighter weight and the earlier stop, with no sets cut and no new test set. " +
+      "The weight is counted from the one you last lifted, at about {loadFactor} of it. " +
+      "After that, Forge goes back to the weight you lifted before the break if you hit your reps.",
     sources: [
       BOSQUET,
       forge(
-        "mốc 14, 28, 90 ngày và mức giảm tạ, giảm hiệp; bật nhảy dễ nhất khi nghỉ từ 28 ngày, mở lại bài khó sau 12 buổi khi nghỉ từ 90 ngày",
-        "the 14, 28 and 90-day marks, and the weight and set cuts; easiest jumps after 28 days off, the hardest again after 12 jump workouts after 90",
+        "mốc 7, 14, 28, 90 ngày, tính riêng từng bài, và mức giảm tạ, giảm hiệp; bật nhảy dễ nhất khi nghỉ từ 28 ngày, mở lại bài khó sau 12 buổi khi nghỉ từ 90 ngày",
+        "the 7, 14, 28 and 90-day marks, counted per lift, and the weight and set cuts; easiest jumps after 28 days off, the hardest again after 12 jump workouts after 90",
       ),
     ],
   },
