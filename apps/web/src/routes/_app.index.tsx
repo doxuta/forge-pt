@@ -10,6 +10,7 @@ import { LogMenu, type LogSheet } from "../components/LogMenu.tsx";
 import { MeasureDue } from "../components/MeasureDue.tsx";
 import { NextSessionCard } from "../components/NextSessionCard.tsx";
 import { SummaryCard } from "../components/SummaryCard.tsx";
+import { SyncWaiting } from "../components/SyncWaiting.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { TargetCard } from "../components/TargetCard.tsx";
 import { TodayChecklist } from "../components/TodayChecklist.tsx";
@@ -77,6 +78,7 @@ function Home() {
         </>
       }
     >
+      <SyncWaiting />
       {/* The session first, right under the date: it is what the day is opened for, and its start
           button is on the first screen. Where the checklist's session row scrolls back to; empty,
           so the cards keep their spacing. */}

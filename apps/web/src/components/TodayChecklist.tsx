@@ -2,6 +2,7 @@ import { localDate, PROTEIN_OK, SHORT_SLEEP_MINUTES, SLEEP_OK_MINUTES } from "@f
 import { useQuery } from "@tanstack/react-query";
 import { foodTodayQueryOptions } from "../data/food.ts";
 import { savedStats, statsQueryOptions } from "../data/stats.ts";
+import { localWeighInsQueryOptions } from "../data/weighIn.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
@@ -138,8 +139,12 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
   const food = useQuery(foodTodayQueryOptions).data;
   const sessions = useQuery(todaySessionsQueryOptions).data ?? [];
   const easyOffered = !!useQuery({ ...nextSessionQueryOptions, enabled: false }).data?.readiness;
+  const kept = useQuery(localWeighInsQueryOptions).data?.waiting;
   if (!targets || targets.day !== localDate(new Date())) return null;
 
+  // Weighed this morning with no connection: done, though the number still waits on this phone
+  // (it is also the newer one when the server already holds a weight for today).
+  const weighed = (kept?.day === targets.day ? kept : null) ?? targets.weighIn;
   const sick = targets.dayFlag === "sick";
   // Kidney disease: protein is a ceiling (as on Chỉ tiêu hôm nay), so no row or line asks for more.
   const kidney = targets.macros.proteinGPerKg === KIDNEY_PROTEIN_G_PER_KG;
@@ -167,9 +172,9 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
     {
       kind: "weigh",
       label: t("Cân buổi sáng"),
-      detail: targets.weighIn && !hidden ? `${numberVi(targets.weighIn.kg)} kg` : undefined,
+      detail: weighed && !hidden ? `${numberVi(weighed.kg)} kg` : undefined,
       // A marked day's weigh-in is left out, and no reminder asks for it: a number is still welcome.
-      ...(targets.weighIn
+      ...(weighed
         ? { state: "done" as const }
         : targets.dayFlag
           ? { state: "rest" as const, detail: t("hôm nay không cần") }

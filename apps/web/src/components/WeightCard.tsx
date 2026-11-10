@@ -1,12 +1,13 @@
 import { freshRestart, type WeighIn } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
+import { useLocalWeighIns } from "../data/weighIn.ts";
 import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { dayShort } from "../lib/today.ts";
 import { ScaleIcon } from "./icons.tsx";
-import { savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
+import { type SavedWeights, savedWeights, targetsQueryOptions } from "./TargetCard.tsx";
 import { CardHeader, ChevronCircle, TILE, TONE_FIGURE } from "./ui.tsx";
 import { WeighInSheet, weighTitle } from "./WeighInSheet.tsx";
 
@@ -45,14 +46,17 @@ export function averageNote(weighIns: WeighIn[], today: string, hidden: boolean)
  * "Cân nặng", a half-width tile in Hôm nay's grid, as Health's: the number last typed, its unit
  * and one footnote; the whole tile opens the weigh-in sheet (a chevron says so). The average, its
  * rate and why it moves slowly are on Tiến độ and in the sheet's "Vì sao" row. A weigh-in left out
- * of the average says so, and a tap opens its question. It never asks for the targets itself
+ * of the average says so, and a tap opens its question. A weigh-in typed with no connection shows
+ * here as waiting until the server has it, and one the server refused is named. With no answer
+ * today, the last saved copy still gives the last weight. It never asks for the targets itself
  * (TargetCard does, after the profile check).
  */
 export function WeightCard() {
   const titleId = useId();
   const [hidden] = useHiddenNumbers();
   const { data } = useQuery({ ...targetsQueryOptions, enabled: false });
-  const targets = data ?? savedTargets();
+  const targets: SavedWeights | null = data ?? savedWeights();
+  const { waiting: kept, refused } = useLocalWeighIns();
   const [open, setOpen] = useState<"weigh" | "confirm" | null>(null);
   if (!targets) return null;
   // The server's today: the day these targets (and their weigh-in) belong to.
@@ -61,16 +65,23 @@ export function WeightCard() {
   const last: WeighIn | null = targets.lastWeighIn ?? null;
   const { weighIn, trendKg } = targets;
   const kg = (x: number) => shown(kgText(x), hidden);
-  const waiting = last?.status === "excluded";
+  // Typed with no connection and still on this phone: the newest number there is.
+  const unsent = kept && (!last || kept.day >= last.day) ? kept : null;
+  const figure = unsent ?? last;
+  const waiting = !unsent && last?.status === "excluded";
   // The average starts at the 3rd counted weigh-in (engine weightTrend), so with none yet: 3 more.
   // ponytail: counts the last 30 days only (recentWeighIns); an older counted one makes this 1 too
   // high. Upgrade path: the server sends the count left.
   const more = Math.min(3, Math.max(1, 3 - (targets.recentWeighIns?.length ?? 0)));
-  const note = waiting
-    ? t("Chưa tính vào trung bình")
-    : trendKg !== null
-      ? t("Trung bình {kg} kg", { kg: kg(trendKg) })
-      : t("Cân thêm {n} lần để có số trung bình", { n: more });
+  const note = unsent
+    ? t("Chờ kết nối để gửi")
+    : refused
+      ? t("Có lần cân chưa lưu được")
+      : waiting
+        ? t("Chưa tính vào trung bình")
+        : trendKg !== null
+          ? t("Trung bình {kg} kg", { kg: kg(trendKg) })
+          : t("Cân thêm {n} lần để có số trung bình", { n: more });
 
   return (
     <>
@@ -90,16 +101,16 @@ export function WeightCard() {
           onClick={() => setOpen(waiting && last?.day === today ? "confirm" : "weigh")}
         >
           <span id={`${titleId}-value`} className="block">
-            {last ? (
+            {figure ? (
               <span className="block">
-                <span className={`t-metric ${TONE_FIGURE.weight}`}>{kg(last.kg)}</span>
+                <span className={`t-metric ${TONE_FIGURE.weight}`}>{kg(figure.kg)}</span>
                 <span className={`t-sub font-semibold ${TONE_FIGURE.weight}`}> kg</span>
               </span>
             ) : (
               <span className="block t-sub text-text-2">{t("Chưa có lần cân nào")}</span>
             )}
             <span className="block t-foot text-text-2">
-              {last && last.day !== today ? `${dayShort(last.day)} · ${note}` : note}
+              {figure && figure.day !== today ? `${dayShort(figure.day)} · ${note}` : note}
             </span>
           </span>
         </button>

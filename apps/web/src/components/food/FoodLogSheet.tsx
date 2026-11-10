@@ -45,6 +45,7 @@ import {
   EatenAt,
   perServing,
   proteinAsk,
+  proteinNotGiven,
   readGrams,
   readKcal,
   round1,
@@ -431,10 +432,12 @@ function GuessRow({
                   : t("AI ước tính")}
             </span>
             <span className="block t-sub text-text-2">
-              {t("{kcal} kcal · {protein} g đạm", {
-                kcal: shown(numberVi(kcal), hidden),
-                protein: shown(numberVi(Math.round(protein)), hidden),
-              })}
+              {proteinNotGiven({ estimate: g.estimate, proteinG: protein })
+                ? t("{kcal} kcal · chưa nhập đạm", { kcal: shown(numberVi(kcal), hidden) })
+                : t("{kcal} kcal · {protein} g đạm", {
+                    kcal: shown(numberVi(kcal), hidden),
+                    protein: shown(numberVi(Math.round(protein)), hidden),
+                  })}
             </span>
             {/* The parts' grams stay under Ẩn số, as the portion's do: they say how much, not
                 how many calories. */}

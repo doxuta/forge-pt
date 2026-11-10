@@ -1,5 +1,4 @@
 import {
-  type Db,
   type DbOrTx,
   dayFlags,
   energyTargets,
@@ -107,10 +106,11 @@ export async function saveWaist(db: DbOrTx, userId: string, day: string, cm: num
 /**
  * Today's weigh-in, as POST /weigh-ins saves it: judged against the average (left out when far
  * off unless confirmed), a confirmed jump restarting the targets. Null without a profile. Also
- * used when an InBody scan of today brings the first weight of the day.
+ * used when an InBody scan of today brings the first weight of the day, and by POST /api/sync for
+ * a weigh-in typed offline: `at` is then when it was typed, so it lands on that day.
  */
 export async function recordWeighIn(
-  db: Db,
+  db: DbOrTx,
   userId: string,
   at: Date,
   input: { kg: number; confirm?: boolean; restart?: boolean },
@@ -148,10 +148,15 @@ export async function recordWeighIn(
   // One transaction: a confirmed jump (or an edit of one) restarts the target from the new
   // weight like a body edit, and a weigh-in saved without it would never be noticed again.
   const weighIn = await db.transaction(async (tx) => {
+    // created_at is when the stored number was typed, rewritten with it: a weigh-in queued before
+    // that never takes its place (routes/sync.ts).
     const [row] = await tx
       .insert(weighIns)
-      .values({ userId, day, kg, status })
-      .onConflictDoUpdate({ target: [weighIns.userId, weighIns.day], set: { kg, status } })
+      .values({ userId, day, kg, status, createdAt: at })
+      .onConflictDoUpdate({
+        target: [weighIns.userId, weighIns.day],
+        set: { kg, status, createdAt: at },
+      })
       .returning({ day: weighIns.day, kg: weighIns.kg, status: weighIns.status });
     if (status === "confirmed" || wasConfirmed) await rebaseTargets(tx, userId, at);
     return row as WeighIn;

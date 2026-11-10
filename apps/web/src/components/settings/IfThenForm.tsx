@@ -33,8 +33,10 @@ export function IfThenForm({ titled = true }: { titled?: boolean }) {
   const { data, isError } = useQuery(plansQueryOptions);
   // The ✓ of the page's bar belongs to the form below it, which hands it up.
   const [save, setSave] = useState<ReactNode>(null);
+  // And its unsaved edits, for the bar's back button to ask about.
+  const [unsaved, setUnsaved] = useState(false);
   const body = data ? (
-    <PlanFields saved={data} onSave={titled ? undefined : setSave} />
+    <PlanFields saved={data} onSave={titled ? undefined : setSave} onDirty={setUnsaved} />
   ) : isError ? (
     <Block>{t("Không tải được kế hoạch. Cần có mạng mới đổi được.")}</Block>
   ) : (
@@ -42,7 +44,7 @@ export function IfThenForm({ titled = true }: { titled?: boolean }) {
   );
   if (!titled)
     return (
-      <TabPage title={t(TITLE)} back save={save ?? undefined}>
+      <TabPage title={t(TITLE)} back unsaved={unsaved} save={save ?? undefined}>
         <section id="ke-hoach" aria-label={t(TITLE)}>
           {body}
         </section>
@@ -58,8 +60,11 @@ export function IfThenForm({ titled = true }: { titled?: boolean }) {
 function PlanFields({
   saved,
   onSave,
+  onDirty,
 }: {
   saved: IfThenPlans;
+  /** Hears whether the fields hold edits not saved yet. */
+  onDirty?: (dirty: boolean) => void;
   /** Receives the page's ✓ button; absent when the form has no bar of its own. */
   onSave?: (button: ReactNode) => void;
 }) {
@@ -76,6 +81,7 @@ function PlanFields({
     setAction(toPair(saved.action));
     setCoping(toPair(saved.coping));
   }, [saved, dirty]);
+  useEffect(() => onDirty?.(dirty), [onDirty, dirty]);
 
   /** An edit makes the last message stale ("Đã lưu kế hoạch." no longer covers the fields). */
   const edit = (set: (p: Pair) => void) => (p: Pair) => {

@@ -1762,6 +1762,29 @@ it("finds his own dishes on the device as Món của bạn, and asks no AI for o
   expect(bodiesOf(fetchMock, "POST", "/api/food/parse")).toEqual([]);
 });
 
+it("names the gap for a dish typed in without protein, and keeps an AI estimate's real 0 g", async () => {
+  const tea: RecentFood = { ...own("Trà tắc nhà", 90, 0), estimate: true };
+  openToday({ "/api/food/mine": [200, { items: [own("Xôi nhà", 400, 0), tea] }] });
+  const sheet = await openSheet();
+  typeMeal(sheet, "xoi nha");
+  const sticky = await candidate(sheet, "Xôi nhà");
+  // Protein left empty is stored as 0 g: not a figure of the dish, so it is not shown as one.
+  expect(within(sticky).getByText("400 kcal · chưa nhập đạm")).toBeInTheDocument();
+  expect(sticky.textContent).not.toContain("0 g đạm");
+  // Ticked, a protein typed for it shows as grams again.
+  fireEvent.click(within(sticky).getByRole("checkbox"));
+  fireEvent.change(within(await candidate(sheet, "Xôi nhà")).getByLabelText(/Đạm mỗi phần/), {
+    target: { value: "8" },
+  });
+  expect(
+    within(await candidate(sheet, "Xôi nhà")).getByText("400 kcal · 8 g đạm"),
+  ).toBeInTheDocument();
+  typeMeal(sheet, "tra tac nha");
+  expect(
+    within(await candidate(sheet, "Trà tắc nhà")).getByText("90 kcal · 0 g đạm"),
+  ).toBeInTheDocument();
+});
+
 it("offers the groups and the store's size on an empty field, a group's dishes on a tap", async () => {
   openToday({ "/api/food/recent": [200, { items: [dish("pho-bo")] }] });
   const sheet = await openSheet();

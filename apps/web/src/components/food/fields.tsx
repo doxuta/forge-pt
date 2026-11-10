@@ -34,6 +34,14 @@ export function readGrams(text: string): number | null {
   return /^\d{1,3}(?:[.,]\d)?$/.test(t) ? Number(t.replace(",", ".")) : null;
 }
 
+/**
+ * A dish typed in by hand with the protein left empty is stored with 0 g (readGrams): not a
+ * figure of the dish, so its line names the gap instead of "0 g đạm". An AI estimate of 0 g is a
+ * real 0.
+ */
+export const proteinNotGiven = (x: { estimate: boolean; proteinG: number }): boolean =>
+  !x.estimate && x.proteinG === 0;
+
 /** A Vietnamese key: shown through t(). */
 export const PROTEIN_ASK = "Đạm {protein} g đã là {kcal} kcal. Kiểm tra lại calo rồi bấm lần nữa.";
 

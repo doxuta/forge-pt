@@ -1,5 +1,5 @@
 import type { TodayTargets, WeighIn } from "@forge/engine";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
 import { HIDE_NUMBERS_KEY } from "../src/lib/hideNumbers.ts";
@@ -284,4 +284,78 @@ it("hides the listed weights under Ẩn số and says when a delete fails", asyn
   expect(
     await within(sheet).findByText("Không xoá được lần cân. Máy chủ đang lỗi, thử lại sau."),
   ).toBeInTheDocument();
+});
+
+it("opens on the last counted weight, steps 0,1 kg and saves without typing", async () => {
+  // Yesterday's left-out 70,5 is not a weight to start from; the counted 80,1 before it is.
+  const { fetchMock, sheet, closed } = await openSheet(
+    {
+      ...TARGETS,
+      lastWeighIn: { day: "2026-11-01", kg: 70.5, status: "excluded" },
+      recentWeighIns: [ok("2026-10-30", 80.3), ok("2026-10-31", 80.1)],
+    },
+    { "/api/weigh-ins": saved(80.2, "ok") },
+  );
+  const field = within(sheet).getByLabelText("Cân nặng (kg)");
+  expect(field).toHaveValue("80,1");
+  // Prefilled, so the keyboard stays down: focus is on the sheet, not in the field.
+  expect(field).not.toHaveFocus();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Giảm 0,1 kg" }));
+  expect(field).toHaveValue("80");
+  fireEvent.click(within(sheet).getByRole("button", { name: "Tăng 0,1 kg" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Tăng 0,1 kg" }));
+  expect(field).toHaveValue("80,2");
+  fireEvent.click(within(sheet).getByRole("button", { name: "Lưu cân nặng" }));
+  await closed();
+  expect(bodiesOf(fetchMock, "POST", "/api/weigh-ins")).toEqual([{ kg: 80.2 }]);
+});
+
+it("keeps the steps inside 30 to 250 kg and steps from a typed number too", async () => {
+  const { sheet } = await openSheet({ ...TARGETS, recentWeighIns: [ok("2026-11-01", 249.9)] });
+  const field = within(sheet).getByLabelText("Cân nặng (kg)");
+  const more = within(sheet).getByRole("button", { name: "Tăng 0,1 kg" });
+  const less = within(sheet).getByRole("button", { name: "Giảm 0,1 kg" });
+  fireEvent.click(more);
+  expect(field).toHaveValue("250");
+  expect(more).toBeDisabled();
+  fireEvent.change(field, { target: { value: "30" } });
+  expect(less).toBeDisabled();
+  // Both decimals of a typed weight survive a step.
+  fireEvent.change(field, { target: { value: "60,45" } });
+  fireEvent.click(more);
+  expect(field).toHaveValue("60,55");
+});
+
+it("starts empty with no earlier weight, and under Ẩn số", async () => {
+  const first = await openSheet(TARGETS);
+  const field = within(first.sheet).getByLabelText("Cân nặng (kg)");
+  expect(field).toHaveValue("");
+  expect(field).toHaveAttribute("placeholder", "62,5");
+  expect(field).toHaveFocus();
+  // Nothing to step from until a weight is typed.
+  expect(within(first.sheet).getByRole("button", { name: "Tăng 0,1 kg" })).toBeDisabled();
+  fireEvent.change(field, { target: { value: "62" } });
+  expect(within(first.sheet).getByRole("button", { name: "Tăng 0,1 kg" })).toBeEnabled();
+  cleanup();
+
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  const hidden = await openSheet({ ...TARGETS, recentWeighIns: [ok("2026-11-01", 80.1)] });
+  expect(within(hidden.sheet).getByLabelText("Cân nặng (kg)")).toHaveValue("");
+});
+
+it("says the range as soon as the typed number is too big, a small one only after blur", async () => {
+  const { sheet } = await openSheet(TARGETS);
+  const field = within(sheet).getByLabelText("Cân nặng (kg)");
+  const note = "Nhập cân nặng từ 30 đến 250 kg, ví dụ 62,5.";
+  // "7" may be on its way to "72,5": quiet while typing.
+  fireEvent.change(field, { target: { value: "7" } });
+  expect(within(sheet).queryByText(note)).toBeNull();
+  // "561" cannot become a weight by typing on.
+  fireEvent.change(field, { target: { value: "561" } });
+  expect(within(sheet).getByRole("alert")).toHaveTextContent(note);
+  fireEvent.change(field, { target: { value: "56" } });
+  expect(within(sheet).queryByText(note)).toBeNull();
+  fireEvent.change(field, { target: { value: "7" } });
+  fireEvent.blur(field);
+  expect(within(sheet).getByRole("alert")).toHaveTextContent(note);
 });

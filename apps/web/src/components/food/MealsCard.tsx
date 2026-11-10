@@ -39,6 +39,7 @@ import {
   EatenAt,
   perServing,
   proteinAsk,
+  proteinNotGiven,
   round1,
   type Serving,
   ServingFields,
@@ -77,7 +78,12 @@ export const MEALS_LIST_ID = "bua-hom-nay";
 export function lineDetail(item: FoodLogItem, hidden: boolean): string {
   const parts = item.size ? [`${item.size} × ${numberVi(item.quantity)}`] : [];
   parts.push(`${shown(numberVi(item.kcal), hidden)} kcal`);
-  parts.push(t("{protein} g đạm", { protein: shown(numberVi(Math.round(item.proteinG)), hidden) }));
+  parts.push(
+    // A dish typed in with its protein left empty has none on record: not "0 g đạm".
+    item.foodId === null && proteinNotGiven(item)
+      ? t("chưa nhập đạm")
+      : t("{protein} g đạm", { protein: shown(numberVi(Math.round(item.proteinG)), hidden) }),
+  );
   return parts.join(" · ");
 }
 

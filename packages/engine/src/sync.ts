@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WEIGHT } from "./constants.ts";
 import {
   JOINTS,
   PAIN_SITES,
@@ -314,6 +315,16 @@ const foodDelete = z.object({
   at: z.iso.datetime(),
 });
 
+// A weigh-in typed while the server could not be reached. `at` is when it was typed: the server
+// files it on that Vietnam day and judges it as POST /api/weigh-ins does. It carries no "confirm":
+// the far-off question comes from the server, so its answer is never queued.
+const weighInLog = z.object({
+  op: z.literal("weighin.log"),
+  id: z.uuid(),
+  kg: z.number().min(WEIGHT.minKg).max(WEIGHT.maxKg),
+  at: z.iso.datetime(),
+});
+
 export const syncOpSchema = z.discriminatedUnion("op", [
   sessionStart,
   setLogShape,
@@ -328,6 +339,7 @@ export const syncOpSchema = z.discriminatedUnion("op", [
   sessionReopen,
   sessionResume,
   painClear,
+  weighInLog,
 ]);
 
 export type SyncOp = z.infer<typeof syncOpSchema>;

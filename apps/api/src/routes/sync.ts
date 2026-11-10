@@ -1,5 +1,13 @@
 import { foodById } from "@forge/content/foods";
-import { type DbOrTx, foodLogItems, programs, sessions, setLogs, sportSessions } from "@forge/db";
+import {
+  type DbOrTx,
+  foodLogItems,
+  programs,
+  sessions,
+  setLogs,
+  sportSessions,
+  weighIns,
+} from "@forge/db";
 import {
   editableOn,
   finishTime,
@@ -20,6 +28,7 @@ import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { readBody } from "../http/body.ts";
 import { sqlState } from "../http/sql-state.ts";
+import { flagDayOk, recordWeighIn } from "./nutrition.ts";
 
 type Rejection = SyncResult["rejected"][number]["error"];
 type Outcome = "applied" | "duplicate" | Rejection;
@@ -477,6 +486,21 @@ async function apply(tx: DbOrTx, userId: string, op: SyncOp, now: Date): Promise
         .where(and(eq(foodLogItems.id, op.id), isNull(foodLogItems.deletedAt)))
         .returning({ id: foodLogItems.id });
       return deleted.length ? "applied" : "duplicate";
+    }
+    case "weighin.log": {
+      // Typed when the server could not be reached. A fast phone's "now" is the server's, as for
+      // a meal; its day must be one whose weigh-in the sheet can still delete.
+      const at = notAhead(new Date(op.at), now);
+      if (!at || !flagDayOk(localDate(at), localDate(now))) return "invalid";
+      // One weigh-in a day, the number typed last: the day's stored one was typed at this time (a
+      // retry of this op) or after it (saved since, or its far-off question answered), so it stays.
+      const [held] = await tx
+        .select({ typedAt: weighIns.createdAt })
+        .from(weighIns)
+        .where(and(eq(weighIns.userId, userId), eq(weighIns.day, localDate(at))));
+      if (held && held.typedAt >= at) return "duplicate";
+      // The online save itself judges and stores it; without a profile it has nothing to judge by.
+      return (await recordWeighIn(tx, userId, at, { kg: op.kg })) ? "applied" : "invalid";
     }
   }
 }

@@ -2,14 +2,23 @@ import {
   addDays,
   isOutlier,
   isPlausibleWeight,
+  localDate,
   outlierRef,
   parseKg,
   type TodayTargets,
+  WEIGHT,
   type WeighIn,
 } from "@forge/engine";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Block, Button, List } from "konsta/react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  dropRefused,
+  type LocalWeighIn,
+  localWeighInsQueryOptions,
+  queueWeighIn,
+  supersedeWaiting,
+} from "../data/weighIn.ts";
 import { ApiError, api, failureText, postJson } from "../lib/api.ts";
 import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { locale, t } from "../lib/i18n.ts";
@@ -17,7 +26,7 @@ import { numberVi } from "../lib/numbers.ts";
 import { dayShort } from "./DayFlagSheet.tsx";
 import { CheckIcon } from "./icons.tsx";
 import { ModalSheet, SHEET_LIST, SheetTitle } from "./ModalSheet.tsx";
-import { savedTargets, targetsQueryOptions } from "./TargetCard.tsx";
+import { type SavedWeights, savedWeights, targetsQueryOptions } from "./TargetCard.tsx";
 import { FieldRow, GlassButton, LinkRow, Section } from "./ui.tsx";
 import { WhySheet } from "./WhySheet.tsx";
 
@@ -39,6 +48,9 @@ export async function saveWeighIn(
   body: { kg: number; confirm?: true },
 ): Promise<Saved> {
   const saved = await postJson<Saved>("/api/weigh-ins", body);
+  // A number of that day still waiting on this phone is older than this one. Tidying it away may
+  // fail (storage); the weigh-in is saved all the same.
+  await supersedeWaiting(queryClient, saved.weighIn.day).catch(() => {});
   void queryClient.invalidateQueries({ queryKey: ["targets"] });
   void queryClient.invalidateQueries({ queryKey: ["progress"] });
   void queryClient.invalidateQueries({ queryKey: ["analysis"] });
@@ -67,7 +79,7 @@ async function deleteWeighIn(queryClient: QueryClient, day: string): Promise<voi
  * ponytail: read from the 30 days of weigh-ins Hôm nay carries, not the whole history, so near
  * the line it can answer differently; deleting stays a question the user answers either way.
  */
-function typoJump(targets: TodayTargets | null, w: WeighIn): Suspect | undefined {
+function typoJump(targets: SavedWeights | null, w: WeighIn): Suspect | undefined {
   const counted = targets?.recentWeighIns ?? [];
   const jump = counted.filter((x) => x.day < w.day).at(-1);
   // Without a counted weigh-in before it here, the jump is its own reference: nothing is asked.
@@ -99,6 +111,30 @@ export function farOffQuestion(kg: number, refKg: number | null, hidden: boolean
   };
 }
 
+const STEP_KG = 0.1;
+/** `kg` one step up or down, inside the range. Two decimals: a typed "60,45" keeps both. */
+const stepped = (kg: number, dir: 1 | -1) =>
+  Math.min(WEIGHT.maxKg, Math.max(WEIGHT.minKg, Math.round((kg + dir * STEP_KG) * 100) / 100));
+const STEP_BUTTON =
+  "press-dim min-h-11 rounded-xl bg-sheet-card t-body font-semibold text-ink disabled:text-text-3";
+
+/** A note over the field: a weigh-in left out, kept on this phone, or refused. */
+const NOTE = "mx-4 mt-3 rounded-xl bg-sheet-card px-3 py-2 t-sub";
+
+/** "Đã giữ 62,4 kg trên máy này. …": a weigh-in that waits on this phone for the server. */
+function keptText(kept: LocalWeighIn, today: string, hidden: boolean): string {
+  const vars = { kg: kgText(kept.kg), day: dayShort(kept.day) };
+  const what =
+    kept.day === today
+      ? hidden
+        ? t("Đã giữ số cân hôm nay trên máy này.")
+        : t("Đã giữ {kg} kg trên máy này.", vars)
+      : hidden
+        ? t("Đã giữ số cân ngày {day} trên máy này.", vars)
+        : t("Đã giữ {kg} kg của ngày {day} trên máy này.", vars);
+  return `${what} ${t("Khi kết nối lại được, Forge sẽ tự gửi.")}`;
+}
+
 /** The title of the sheet, and of the button that opens it: it says what the sheet does. */
 export const weighTitle = (today: WeighIn | null) =>
   today ? t("Sửa cân nặng hôm nay") : t("Nhập cân nặng hôm nay");
@@ -107,8 +143,10 @@ export const weighTitle = (today: WeighIn | null) =>
  * Logs (or replaces) today's morning weight. `pending` is today's weigh-in the server left out of
  * the average: the sheet opens on its question (first on a jump it may show was a typo, as after
  * a save). `stale` is an older one left out: it can no longer be confirmed, so the sheet says to
- * weigh again. `averageKg` is shown in the question. Under the field, the counted weigh-ins of the
- * last 7 days, each to delete (a typo, asked first). Render only while open.
+ * weigh again. `averageKg` is shown in the question. The field opens on the last counted weight
+ * with a step down and a step up under it, so a usual morning is open, nudge, save. Under them,
+ * the counted weigh-ins of the last 7 days, each to delete (a typo, asked first). Render only
+ * while open.
  */
 export function WeighInSheet({
   today,
@@ -128,14 +166,37 @@ export function WeighInSheet({
   // Fixed when the sheet opens: saving refetches today's weigh-in, and the title must not flip from
   // "Nhập…" to "Sửa…" under the question about the number just typed.
   const [title] = useState(() => weighTitle(today));
-  // "Sửa cân nặng hôm nay" starts from the weight already logged, unless "Ẩn số" is on.
-  const [text, setText] = useState(today && !hidden ? kgField(today.kg) : "");
+  const targets: SavedWeights | null =
+    useQuery({ ...targetsQueryOptions, enabled: false }).data ?? savedWeights();
+  const day = targets?.day ?? localDate(new Date());
+  // The weigh-ins on this phone only: one waiting for the server, one it refused.
+  const local = useQuery(localWeighInsQueryOptions).data;
+  // The weight the field opens on, to nudge rather than type: today's when it is being changed
+  // (the one still waiting here first), else the last one that counted (a far-off number still
+  // waiting for its answer is not one). None under "Ẩn số" (the field would show it), nor before
+  // the first weigh-in.
+  const [start] = useState(() =>
+    hidden
+      ? null
+      : ((local?.waiting?.day === day ? local.waiting : null) ??
+        today ??
+        [targets?.lastWeighIn, targets?.recentWeighIns?.at(-1)].find(
+          (w) => w && w.status !== "excluded",
+        ) ??
+        null),
+  );
+  // Kept on this phone from this sheet: it stays open to say so, and closes by itself if the
+  // server takes the number meanwhile (the connection came back).
+  const [queued, setQueued] = useState(false);
+  useEffect(() => {
+    if (queued && local && !local.waiting && !local.refused) onClose();
+  }, [queued, local, onClose]);
+  const [text, setText] = useState(start ? kgField(start.kg) : "");
   // The range error waits for blur or a submit, so typing "7" on the way to "72,5" stays quiet.
   const [touched, setTouched] = useState(false);
   const [why, setWhy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const targets = useQuery({ ...targetsQueryOptions, enabled: false }).data ?? savedTargets();
   // Set when the server kept the weight out of the average: it waits for "Đúng, lưu … kg", or
   // first for the question about a jump that may have been a typo.
   const [farOff, setFarOff] = useState<{
@@ -161,7 +222,15 @@ export function WeighInSheet({
 
   const parsed = parseKg(text);
   const kg = parsed !== null && isPlausibleWeight(parsed) ? parsed : null;
-  const showInvalid = touched && text.trim() !== "" && kg === null;
+  // A number already past the top cannot become a weight by typing on: said at once.
+  const tooBig = Number.parseFloat(text.replace(",", ".")) > WEIGHT.maxKg;
+  const showInvalid = (touched || tooBig) && text.trim() !== "" && kg === null;
+  const step = (dir: 1 | -1) => {
+    if (kg === null) return;
+    setText(kgField(stepped(kg, dir)));
+    setFarOff(null);
+  };
+  const stepText = numberVi(STEP_KG);
 
   async function send(body: { kg: number; confirm?: true }) {
     setBusy(true);
@@ -171,7 +240,18 @@ export function WeighInSheet({
     try {
       saved = await saveWeighIn(queryClient, body);
     } catch (err) {
-      setError(failureText(err, t("Không lưu được cân nặng.")));
+      // The server was not reached (no signal, a dropped connection, no answer in time): the
+      // number stays on this phone and goes out with the outbox. An answer from the server (4xx,
+      // 5xx) is final, and a yes to its far-off question is never queued: both say they failed.
+      const kept =
+        !(err instanceof ApiError) &&
+        !body.confirm &&
+        (await queueWeighIn(queryClient, body.kg).then(
+          () => true,
+          () => false,
+        ));
+      if (kept) setQueued(true);
+      else setError(failureText(err, t("Không lưu được cân nặng.")));
       setBusy(false);
       return;
     }
@@ -218,7 +298,8 @@ export function WeighInSheet({
   const suspect = farOff?.suspect;
 
   return (
-    <ModalSheet label={title} onClose={onClose} focusId="weigh-in-kg">
+    // A field opened on a weight is not focused: the keyboard stays down, the steps in reach.
+    <ModalSheet label={title} onClose={onClose} focusId={start ? undefined : "weigh-in-kg"}>
       <form
         className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto"
         onSubmit={onSubmit}
@@ -244,8 +325,37 @@ export function WeighInSheet({
         <p className="px-4 pt-2 t-sub text-text-2">
           {t("Cân buổi sáng, sau khi đi vệ sinh và trước khi ăn. Nên cân ít nhất 4 ngày mỗi tuần.")}
         </p>
+        {local?.waiting && (
+          <p role="status" className={NOTE}>
+            {keptText(local.waiting, day, hidden)}
+          </p>
+        )}
+        {local?.refused && (
+          <div className={NOTE}>
+            <p role="alert">
+              {hidden
+                ? t("Máy chủ không nhận lần cân ngày {day} nên số đó chưa được tính.", {
+                    day: dayShort(local.refused.day),
+                  })
+                : t("Máy chủ không nhận {kg} kg của ngày {day} nên số đó chưa được tính.", {
+                    kg: kgText(local.refused.kg),
+                    day: dayShort(local.refused.day),
+                  })}{" "}
+              {t(
+                "Hãy nhập lại số cân sáng nay. Nếu vẫn không được, xem lại ngày giờ trên điện thoại.",
+              )}
+            </p>
+            <button
+              type="button"
+              className="press-dim min-h-11 font-semibold text-ink"
+              onClick={() => void dropRefused(queryClient).catch(() => {})}
+            >
+              {t("Bỏ số đó")}
+            </button>
+          </div>
+        )}
         {stale && (
-          <p className="mx-4 mt-3 rounded-xl bg-card-2 px-3 py-2 t-sub">
+          <p className={NOTE}>
             {hidden
               ? t(
                   "Lần cân ngày {day} chưa được tính vào trung bình. Hãy cân lại sáng nay rồi nhập số mới.",
@@ -266,6 +376,8 @@ export function WeighInSheet({
             inputMode="decimal"
             autoComplete="off"
             value={text}
+            // A tap on the weight it opened on selects it, so typing replaces it.
+            onFocus={(e) => e.target.select()}
             onBlur={() => setTouched(true)}
             onChange={(e) => {
               setText(e.target.value);
@@ -273,14 +385,34 @@ export function WeighInSheet({
             }}
           />
         </List>
-        <LinkRow sheet className="mt-4" onClick={() => setWhy(true)}>
-          {t("Tìm hiểu thêm về số trung bình")}
-        </LinkRow>
+        <div className="-mt-4 mx-[var(--margin)] grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            className={STEP_BUTTON}
+            aria-label={t("Giảm {step} kg", { step: stepText })}
+            disabled={kg === null || kg <= WEIGHT.minKg}
+            onClick={() => step(-1)}
+          >
+            {`− ${stepText} kg`}
+          </button>
+          <button
+            type="button"
+            className={STEP_BUTTON}
+            aria-label={t("Tăng {step} kg", { step: stepText })}
+            disabled={kg === null || kg >= WEIGHT.maxKg}
+            onClick={() => step(1)}
+          >
+            {`+ ${stepText} kg`}
+          </button>
+        </div>
         {showInvalid && (
-          <p role="alert" className="px-4 t-sub">
+          <p role="alert" className="px-4 pt-3 t-sub">
             {t("Nhập cân nặng từ 30 đến 250 kg, ví dụ {example}.", { example: numberVi(62.5) })}
           </p>
         )}
+        <LinkRow sheet className="mt-4" onClick={() => setWhy(true)}>
+          {t("Tìm hiểu thêm về số trung bình")}
+        </LinkRow>
         <Block className="space-y-3">
           {farOff && suspect ? (
             <>
@@ -400,7 +532,7 @@ export function WeighInSheet({
                   <div key={w.day}>
                     <div className="row">
                       <span className="min-w-0 flex-1">
-                        {w.day === targets?.day ? t("Hôm nay") : dayShort(w.day)}
+                        {w.day === day ? t("Hôm nay") : dayShort(w.day)}
                       </span>
                       <span className="num text-text-2">{`${shown(kgText(w.kg), hidden)} kg`}</span>
                       <button

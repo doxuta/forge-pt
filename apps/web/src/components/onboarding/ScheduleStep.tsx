@@ -11,13 +11,19 @@ const DAYS = [
 ] as const;
 const MINUTES = [45, 60, 75, 90] as const;
 
-/** Days per week, minutes per session and usual training time. Shared by onboarding and Cài đặt. */
+/**
+ * Days per week, minutes per session and usual training time. Shared by onboarding and Cài đặt,
+ * which passes `daysNote`: there the days are a change, and it switches the programme.
+ */
 export function ScheduleStep({
   value,
   onChange,
+  daysNote,
 }: {
   value: ScheduleValue;
   onChange: (value: ScheduleValue) => void;
+  /** One line under the days. */
+  daysNote?: string;
 }) {
   return (
     <>
@@ -28,6 +34,9 @@ export function ScheduleStep({
         value={value.daysPerWeek}
         onChange={(daysPerWeek) => onChange({ ...value, daysPerWeek })}
       />
+      {daysNote && (
+        <p className="px-[calc(var(--margin)+16px)] pt-2 t-foot text-text-2">{daysNote}</p>
+      )}
       <Choice
         legend="Thời lượng mỗi buổi"
         name="minutes"
