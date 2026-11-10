@@ -157,7 +157,13 @@ it("says what this week's plan does for the muscles of the sites under their sta
   });
   expect(client).toBeDefined();
   expect(screen.getByText("Giáo án tuần này cho các vòng dưới chuẩn:")).toBeInTheDocument();
-  const line = (name: string) => screen.getByText(name).closest(".row")?.textContent;
+  // The chest tape is "Ngực" as its muscle is (it was "Vòng 1 – ngực"): the plan's row is the
+  // one in a .row.
+  const line = (name: string) =>
+    screen
+      .getAllByText(name)
+      .map((el) => el.closest(".row"))
+      .find(Boolean)?.textContent;
   // Chest and shoulders are under: the chest tape's muscles and the side delts, never the arm's.
   expect(line("Ngực")).toBe("NgựcForge đang ưu tiên nhóm này12 hiệp (đã tập 4)");
   expect(line("Xô")).toBe("Xô12 hiệp (đã tập 3)");
