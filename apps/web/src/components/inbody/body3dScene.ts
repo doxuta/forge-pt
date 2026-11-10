@@ -319,6 +319,13 @@ export function loadBodyAssets(): Promise<BodyAssets> {
     const muscle = [...sculpt, ...skeleton];
     const skin = meshesOf(skinGltf.scene);
     for (const m of muscle) m.material = muscleMaterial(m.material as MeshStandardMaterial);
+    SHARED.uFibreRange.value = manifest.detail?.fibreRange ?? 1;
+    // The maps stay sharp on surfaces seen at a slant (the flanks, a turned arm).
+    for (const m of muscle) {
+      const { map, normalMap } = m.material as MeshStandardMaterial;
+      if (map) map.anisotropy = 8;
+      if (normalMap) normalMap.anisotropy = 8;
+    }
     markKinds(manifest, sculpt, skeleton);
     for (const m of skin) m.material = SKIN_MATERIAL;
     // The fit deforms vertices beyond any bounds the loader computed; culling buys nothing on one
@@ -487,6 +494,13 @@ const SHARED = {
   /** The film's colour, and its opacity face on and at the silhouette. */
   uGhost: { value: new Color(0xd98880) },
   uGhostAlpha: { value: new Vector2(0.05, 0.5) },
+  /**
+   * The sculpt's baked detail: 1 draws it (fine fibres along each muscle's own, the creases'
+   * occlusion, the relief's furrows and crests), 0 the maps alone. And the span its fibre
+   * coordinates are stored over, metres.
+   */
+  uDetail: { value: 1 },
+  uFibreRange: { value: 1 },
   /** Each eyeball on the fitted body: its centre and radius (0: none), and its part id. */
   uEye: { value: [new Vector4(), new Vector4()] },
   uEyePart: { value: new Vector2(-1, -1) },
@@ -558,6 +572,46 @@ uniform vec3 uSkin;`,
 }
 
 /**
+ * Fine muscle fibres, drawn from the baked fibre coordinates (x across the fibres, y along them,
+ * metres): four sizes of strand, from 5 mm bundles down to 0.26 mm threads, each a cell of value
+ * noise fifty times as long as it is wide, each fading out before its cells shrink to a pixel (so nothing shimmers far away
+ * and more appears the closer the view). Returns the summed height; weight is how much of it is in.
+ */
+const FIBRE_FRAGMENT = `
+varying vec2 vFibre;
+varying vec4 vShade;
+uniform float uDetail;
+float fibreHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+float fibreNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(fibreHash(i), fibreHash(i + vec2(1.0, 0.0)), f.x),
+    mix(fibreHash(i + vec2(0.0, 1.0)), fibreHash(i + vec2(1.0, 1.0)), f.x),
+    f.y);
+}
+float fibreStrands(vec2 c, out float weight) {
+  float across = fwidth(c.x);
+  float height = 0.0;
+  float frequency = 190.0;
+  float gain = 0.8;
+  weight = 0.0;
+  for (int octave = 0; octave < 4; octave++) {
+    float a = gain * (1.0 - smoothstep(0.3, 0.75, across * frequency));
+    if (a > 0.002) {
+      height += a * fibreNoise(vec2(c.x * frequency, c.y * frequency * 0.02 + 13.7 * float(octave)));
+      weight += a;
+    }
+    frequency *= 2.7;
+    gain *= octave == 0 ? 1.25 : 0.55;
+  }
+  return height;
+}`;
+
+/**
  * The sculpt's own material, its colour and normal maps untouched. While a part is tapped, it
  * leans to a colour far from the sculpt's reds, its light and dark (its fibres) kept, and the rest
  * of the body goes a little greyer, so the pick reads at a glance in light and dark.
@@ -594,12 +648,87 @@ function muscleMaterial(material: MeshStandardMaterial): MeshStandardMaterial {
     withPose(shader);
     // The skeleton view keeps bone alone: muscle goes to the film, a stand-in to the bone it stood for.
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vRest;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position;");
+      .replace(
+        "#include <common>",
+        `#include <common>
+varying vec3 vRest;
+attribute vec2 _fibre;
+attribute vec4 _shade;
+uniform float uFibreRange;
+varying vec2 vFibre;
+varying vec4 vShade;`,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+vRest = position;
+// Metres across and along the muscle's fibres; a mesh without the attribute (the bones) gets a
+// zero mask in _shade, so its value here is never read.
+vFibre = (_fibre - 0.5) * uFibreRange;
+vShade = _shade;`,
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vRest;\nuniform vec4 uEye[2];\nuniform vec2 uEyePart;",
+        `#include <common>
+varying vec3 vRest;
+uniform vec4 uEye[2];
+uniform vec2 uEyePart;
+${FIBRE_FRAGMENT}`,
+      )
+      // The fibres and the relief, on the colour: strands a little lighter than the gaps between
+      // them, furrows darker and a deeper red, crests lifted. Tendon and bone (not red) keep theirs.
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+float tissue = smoothstep(0.08, 0.3, diffuseColor.r - diffuseColor.g);
+// Tendon has fibres too, finer to the eye: the ivory ends of a muscle take the strands at a third.
+float fibreMask = vShade.a * mix(0.35, 1.0, tissue) * uDetail;
+float fibreWeight = 0.0;
+float fibreHeight = fibreMask > 0.004 ? fibreStrands(vFibre, fibreWeight) : 0.0;
+float fibreStrand = fibreWeight > 0.0 ? fibreHeight / fibreWeight : 0.5;
+float groove = vShade.g * uDetail;
+float ridge = vShade.b * uDetail;
+diffuseColor.rgb *= 1.0 + fibreMask * min(fibreWeight, 1.0) * (fibreStrand - 0.5) * 0.42;
+diffuseColor.rgb *= mix(vec3(1.0), vec3(0.74, 0.62, 0.62), groove * (0.45 + 0.55 * tissue));
+diffuseColor.rgb *= 1.0 + 0.1 * ridge;`,
+      )
+      // A strand catches the light, a gap does not; a furrow is duller still.
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+roughnessFactor = clamp(
+  roughnessFactor + fibreMask * min(fibreWeight, 1.0) * (0.5 - fibreStrand) * 0.3 + 0.2 * groove,
+  0.05, 1.0);`,
+      )
+      // The strands as relief (a quarter of a millimetre high), on top of the sculpt's normal map:
+      // the height's slope across the screen, turned into the surface (Mikkelsen's bump mapping, on
+      // true lengths, so the relief keeps its depth at any zoom).
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+if (fibreMask > 0.004 && fibreWeight > 0.0) {
+  float lift = fibreHeight * fibreMask * 0.00026;
+  vec3 dpx = dFdx(-vViewPosition);
+  vec3 dpy = dFdy(-vViewPosition);
+  vec3 r1 = cross(dpy, normal);
+  vec3 r2 = cross(normal, dpx);
+  float det = dot(dpx, r1);
+  vec3 slope = sign(det) * (dFdx(lift) * r1 + dFdy(lift) * r2);
+  normal = normalize(abs(det) * normal - slope);
+}`,
+      )
+      // The creases between the muscles: less of the room's light, and a little less of the lamps'.
+      .replace(
+        "#include <aomap_fragment>",
+        `#include <aomap_fragment>
+{
+  float open = 1.0 - 0.9 * vShade.r * uDetail;
+  reflectedLight.indirectDiffuse *= open;
+  reflectedLight.indirectSpecular *= open * open;
+  reflectedLight.directDiffuse *= mix(1.0, open, 0.4);
+  reflectedLight.directSpecular *= mix(1.0, open, 0.6);
+}`,
       )
       .replace(
         "void main() {",
@@ -803,7 +932,8 @@ export function mountBody({
     antialias: true,
     alpha: true,
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  // Every pixel of a phone's screen: the fibres are finer than two a point.
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
   renderer.setClearColor(0x000000, 0); // the card shows through
   renderer.toneMapping = NeutralToneMapping;
 

@@ -47,6 +47,18 @@ close-ups and both poses (`tools/body3d/studio/shoot-app.mjs`).
 - **Bone ends still proud of the skin are tucked under it** (at most 8 mm, at the medial epicondyle),
   the move spread over the bone so nothing dents.
 
+## Added the same night, at the owner's word
+
+- "vòng vai đâu": the shoulder girth is drawn as an eleventh ring with its own chip. The model reads
+  103.5 cm against his 97.3: the sculpt's girdle comes in only so far, and the callout says so.
+- "không cần làm thêm mục cơ sâu ... chỉ cần mục cơ nó đủ real đủ chi tiết từng sợi cơ": a deep-muscle
+  view was built (73 atlas muscles) and taken out again at this word (commit 619332b has it). The
+  effort went into the muscle view instead: fibre coordinates, occlusion and relief baked per vertex
+  (`tools/body3d/README.txt`, "The detail") and a shader that draws strands along every muscle's own
+  fibres, finer the closer the view, at the phone's full pixel density.
+- A tapped muscle now says what its group trained this week and links to its lifts; the views change
+  with a grain-by-grain peel; a raised arm's deltoid takes a flexed shape.
+
 ## Left for later
 
 - The shoulder in a pose. The honest fix is skinning each muscle from its origin's bone to its

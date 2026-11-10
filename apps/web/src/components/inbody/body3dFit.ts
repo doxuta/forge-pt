@@ -139,6 +139,11 @@ export interface Body3DManifest {
    * while the skeleton shows, and the joints read from them.
    */
   skeleton?: { credit: string; replaces: number[]; joints: SkeletonJoints };
+  /**
+   * The sculpt's per-vertex detail (tools/body3d/build_detail.py), when the meshes carry it: the
+   * span in metres that the _fibre attribute's two coordinates are stored over.
+   */
+  detail?: { fibreRange: number };
   /** The build's content version, and each file's bytes (the model's cache and its progress). */
   bundle?: { version: string; sizes: Record<string, number> };
 }

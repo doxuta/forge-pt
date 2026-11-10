@@ -7,6 +7,9 @@
 #   _PART  VEC2 uint16  [part id (65535 on the skin), segment code: 0 trunk 1 leftArm 2 rightArm 3 leftLeg
 #                        4 rightLeg 5 head and neck]
 #   _LIMB  VEC4 uint8 normalized  fit weights of the leftArm, rightArm, leftLeg, rightLeg fields (the rest is trunk)
+#   _FIBRE VEC2 uint16 normalized  on the sculpt: the across-fibre and along-fibre coordinates of build_detail.py,
+#                        (value - 0.5) x detail.fibreRange metres
+#   _SHADE VEC4 uint8 normalized  on the sculpt: occlusion, groove, ridge, fibre mask (build_detail.py); 0 = none
 import json
 import os
 import struct
@@ -84,6 +87,10 @@ def main():
     rig = json.load(open(f"{BUILD}/rig.json"))
     mus = lab["muscles"]
     seg_code = np.array([SEGMENTS.index(p["segment"]) for p in parts], np.uint16)
+    detail = np.load(f"{BUILD}/detail.npz")
+    fibre_range = float(detail["fibre_range"])
+    fibre = np.round(np.clip(detail["fibre"] / fibre_range + 0.5, 0, 1) * 65535).astype(np.uint16)
+    shade = detail["shade"]
     os.makedirs(f"{PUBLIC}/tex", exist_ok=True)
 
     # ---------------------------------------------------------------- the sculpt
@@ -111,6 +118,8 @@ def main():
             attrs["TANGENT"] = g.add(s["T"].astype(np.float32), F32, "VEC4")
         attrs["_PART"] = g.add(np.c_[pid, seg_code[pid]].astype(np.uint16), U16, "VEC2")
         attrs["_LIMB"] = g.add(np.round(W[sl] * 255).astype(np.uint8), U8, "VEC4", normalized=True)
+        attrs["_FIBRE"] = g.add(fibre[sl], U16, "VEC2", normalized=True)
+        attrs["_SHADE"] = g.add(shade[sl], U8, "VEC4", normalized=True)
         meshes.append(dict(name=s["name"], prim=dict(attributes=attrs, indices=g.add(
             s["I"].astype(np.uint32).ravel(), U32, "SCALAR", target=34963), material=mat_index[mat], mode=4)))
     g.write(f"{BUILD}/ecorche.raw.glb", meshes, materials, dict(license="CC-BY-4.0"))
@@ -171,8 +180,12 @@ def main():
         attributes=dict(
             _part="VEC2 uint16: [part id (65535 on the skin), segment code: 0 trunk, 1 leftArm, 2 rightArm, "
                   "3 leftLeg, 4 rightLeg, 5 head and neck]",
-            _limb="VEC4 uint8 normalized: fit weights of the leftArm, rightArm, leftLeg, rightLeg fields"),
-        textures=textures, groups=lab["groups"], parts=out_parts, rig=rig)
+            _limb="VEC4 uint8 normalized: fit weights of the leftArm, rightArm, leftLeg, rightLeg fields",
+            _fibre="VEC2 uint16 normalized, the sculpt only: across-fibre and along-fibre coordinates, "
+                   "(value - 0.5) x detail.fibreRange metres",
+            _shade="VEC4 uint8 normalized, the sculpt only: occlusion, groove, ridge, fibre mask"),
+        textures=textures, groups=lab["groups"], parts=out_parts, rig=rig,
+        detail=dict(fibreRange=fibre_range))
     json.dump(doc, open(f"{PUBLIC}/body3d.json", "w"), ensure_ascii=False, separators=(",", ":"))
     print("parts", len(out_parts), "skin area cm2", area)
     for k, v in rig["sites"].items():

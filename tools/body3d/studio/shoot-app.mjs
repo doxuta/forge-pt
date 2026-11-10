@@ -3,9 +3,9 @@
 // by pinch, so the views are driven with the same pointer events a finger sends.
 //
 //   node tools/body3d/studio/shoot-app.mjs [set] [scheme,scheme]
-//     set: views (default) | close | poses | poseclose | fat | bones | wired | all
+//     set: views (default) | close | poses | poseclose | fat | bones | wired | macro | all
 //   env: FORGE_BASE (https://localhost:3105), FORGE_TOKEN_FILE (~/.cache/forge-e2e/token),
-//        FORGE3D_CACHE (~/.cache/forge-3d), OUT (<cache>/studio/app), ONLY (shot names, comma separated)
+//        FORGE3D_CACHE (~/.cache/forge-3d), OUT (<cache>/studio/app), ONLY (shot names, comma separated), DPR (2; 3 for an iPhone's own)
 // Then: python tools/body3d/studio/sheet.py <out.png> <cell px> <in.png>...
 import { mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -94,7 +94,16 @@ const WIRED = [
   { name: "tap-lat", yaw: 180, tap: [0.4, 0.33], whole: true },
   { name: "chip-shoulder", yaw: 0, chip: "Vòng vai", whole: true },
 ];
+// As close as the card goes: what a strand looks like.
+const MACRO = [
+  { name: "macro-pec", yaw: 0, at: [0.42, 0.27], zoom: 6 },
+  { name: "macro-biceps", yaw: 0, at: [0.3, 0.33], zoom: 6 },
+  { name: "macro-quad", yaw: 0, at: [0.43, 0.6], zoom: 6 },
+  { name: "macro-lat", yaw: 180, at: [0.4, 0.33], zoom: 6 },
+  { name: "macro-delt", yaw: 60, at: [0.5, 0.24], zoom: 6 },
+];
 const SETS = {
+  macro: MACRO,
   wired: WIRED,
   bones: BONES,
   views: VIEWS,
@@ -171,7 +180,7 @@ for (const scheme of schemes) {
     // A page per shot: every view starts from the same front, whole-body framing.
     const ctx = await browser.newContext({
       viewport: { width: 440, height: 956 },
-      deviceScaleFactor: 2,
+      deviceScaleFactor: Number(process.env.DPR ?? 2),
       isMobile: true,
       hasTouch: true,
       colorScheme: scheme,

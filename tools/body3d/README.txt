@@ -5,10 +5,11 @@ What it makes
 -------------
 From ~/Downloads/male_full_body_ecorche.zip (diegoluga "Male Full Body Ecorche", CC BY 4.0, see CREDITS.txt)
 and Z-Anatomy's atlas (CC BY-SA 4.0, fetched by build.sh, for the bones the sculpt lacks)
-to what the InBody screen loads, in apps/web/public/body3d/ (6.8 MB in all, none of it precached):
+to what the InBody screen loads, in apps/web/public/body3d/ (8.1 MB in all, none of it precached):
 
-  ecorche.glb    4.0 MB  the whole sculpt at full resolution: 640,470 triangles, 348,656 vertices, 16 meshes
-                         (one per sculpt subtool), its own UVs, normals and tangents; meshopt-compressed
+  ecorche.glb    5.6 MB  the whole sculpt at full resolution: 640,470 triangles, 348,656 vertices, 16 meshes
+                         (one per sculpt subtool), its own UVs, normals and tangents, and the baked detail
+                         (_FIBRE, _SHADE: see The detail); meshopt-compressed
                          (EXT_meshopt_compression + KHR_mesh_quantization: three's GLTFLoader reads it with
                          the MeshoptDecoder from three/examples/jsm/libs, no extra wasm file). Its materials
                          link the sculpt's own maps (tex/*.webp, EXT_texture_webp) by relative URI, so
@@ -26,11 +27,14 @@ to what the InBody screen loads, in apps/web/public/body3d/ (6.8 MB in all, none
                          the files in Cache Storage under that version: one download, works offline).
                          Types: Body3DManifest in body3dFit.ts.
 
-Two attributes beside the standard ones (GLTFLoader names them _part and _limb):
+Four attributes beside the standard ones (GLTFLoader names them _part, _limb, _fibre, _shade):
   _PART  VEC2 uint16    [part id: index into body3d.json parts (65535 on the skin),
                          segment code: 0 trunk, 1 leftArm, 2 rightArm, 3 leftLeg, 4 rightLeg, 5 head and neck]
   _LIMB  VEC4 uint8 n.  the fit's weights of the leftArm, rightArm, leftLeg, rightLeg fields (the trunk's is
                          what they leave)
+  _FIBRE VEC2 uint16 n. the sculpt only: across-fibre and along-fibre coordinates, (value - 0.5) x
+                         body3d.json detail.fibreRange metres
+  _SHADE VEC4 uint8 n.  the sculpt only: occlusion, groove, ridge, fibre mask
 The frame: metres, y up, soles at y = 0, the figure faces +z, its left at +x (Body3D.tsx's convention).
 The rest model stands 1.7517 m; the fit scales it to the profile height.
 
@@ -46,6 +50,7 @@ Stages (intermediates in ~/.cache/forge-3d/build)
 -------------------------------------------------
   source.py          reads scene.gltf (numpy), in the sculpt's Z-up frame the labels were keyed in
   shells.py          welded shells: 283 sculpted pieces, numbered exactly as v2 numbered them
+  build_detail.py    per vertex, what the 1024 px maps cannot hold (see The detail); 30 s
   labels.py          parts from labels.json (+ bone names, the v2b splits: deltoid heads by angle round the
                      shoulder joint, cranium cap into frontalis / galea / occipitalis, the thoracolumbar fascia
                      out of the lat), each part's InBody segment
@@ -65,6 +70,31 @@ Stages (intermediates in ~/.cache/forge-3d/build)
   simplify_skeleton.mjs  each part thinned to a triangle budget for its kind, never past 0.5 mm
   build_skeleton_assets.py  skeleton.raw.glb; the parts, "skeleton.replaces" and "skeleton.joints" in body3d.json
   pack.mjs           meshopt compression, then links the maps into the sculpt's materials
+
+The detail (build_detail.py)
+----------------------------
+The source's maps are 1024 px: enough at arm's length, soft close up. What makes the muscles read as muscle
+at any zoom is worked out from the sculpt itself, once, per vertex, and drawn by the app's shader:
+  fibre direction   the sculptor painted and cut strokes along every muscle's fibres. Their direction is the
+                    structure tensor of each colour and normal map, carried from texture space onto the surface
+                    (per triangle, by the surface's derivatives in u and v), summed as tensors (a direction has
+                    no sign) and spread 3 cm over each shell. 99 % of muscle vertices get one.
+  fibre coordinates two scalars in metres whose gradients are the across-fibre and the along-fibre directions
+                    (a least-squares Poisson solve per shell, directions oriented alike along a spanning tree
+                    of the surest steps). Along the fibres the scalar exists on the whole shell. Across them it
+                    cannot: round a closed muscle the across direction circles back on itself, so it is solved
+                    on the shell's open face only (edges weighted by how open to the outside their ends are;
+                    the buried side is the cut). A stripe at a constant "across" then runs along the fibres:
+                    render $CACHE/build/layer_detail_fibre.npz to see them.
+  occlusion         96 cosine-weighted rays a vertex (Embree), closed within 3 cm: the creases between muscles
+  groove, ridge     the uniform Laplacian's normal part at two scales, each against its own neighbourhood's
+                    level: the furrows the sculptor cut, and the valleys between muscles
+The app (body3dScene.ts, FIBRE_FRAGMENT): strands of four sizes (5 mm bundles to 0.26 mm threads) as a height
+along the fibre coordinates, each size fading out before it shrinks to a pixel; that height bumps the normal
+(a quarter of a millimetre, true lengths), lightens the strand and dulls the gap; furrows darken toward a
+deeper red, crests lift, and the occlusion takes the room's light out of the creases. Tendon (ivory in the
+colour map) takes the strands at a third; bone takes none. Checked by apps/web/test/body3dDetail.test.ts
+(a unit gradient across and along, the two square to each other) and by eye (studio/shoot-app.mjs macro).
 
 The skeleton (build_skeleton.py)
 --------------------------------
@@ -95,12 +125,14 @@ The sculpt's eyeballs are blank spheres: the scene paints an iris and a pupil on
 The studio (look at it, measure it)
 -----------------------------------
   blender/inspect_blend.py   what is in a .blend: collections, object counts, names matching a word
-  blender/render_layers.py   any arrays as flat-coloured layers from named views (Workbench, orthographic):
+  blender/render_layers.py   any arrays as flat-coloured or per-vertex-coloured layers from named views
+                             (Workbench, orthographic):
                              $CACHE/venv/bin/python writes a spec.json, then
                              blender -b --factory-startup --python blender/render_layers.py -- spec.json
   studio/shoot-app.mjs       the 3D card as the app draws it, any side, zoom, pose, mode, light and dark
-                             (Playwright WebKit against a running Forge; sets: views close poses poseclose fat
-                             bones all; ONLY=name,name for a few)
+                             (Playwright WebKit against a running Forge; sets: views close macro poses
+                             poseclose fat bones wired all; ONLY=name,name for a few; DPR=3 for an iPhone's
+                             pixels)
   studio/probe-app.mjs       the InBody screen's console errors and how long the body takes to show
   studio/grid.py             pictures as one labelled contact sheet;  studio/sheet.py  tall page captures as tiles
 Pictures go to $CACHE/studio. The sim stack these shoot against: docs/ops/sim.md.

@@ -18,9 +18,9 @@ PY="$FORGE3D_CACHE/venv/bin/python"
 if [ ! -x "$PY" ]; then
   python3 -m venv "$FORGE3D_CACHE/venv"
 fi
-"$PY" -c "import numpy, scipy, PIL, skimage, igl" 2>/dev/null ||
+"$PY" -c "import numpy, scipy, PIL, skimage, igl, trimesh, embreex" 2>/dev/null ||
   "$FORGE3D_CACHE/venv/bin/pip" install -q numpy==2.4.6 scipy==1.17.1 pillow==13.0.0 scikit-image==0.26.0 \
-    libigl==2.6.3
+    libigl==2.6.3 trimesh==5.2.0 embreex
 if [ ! -d "$FORGE3D_NODE/node_modules/@gltf-transform/functions" ]; then
   mkdir -p "$FORGE3D_NODE"
   (cd "$FORGE3D_NODE" && npm install --no-audit --no-fund --save-exact \
@@ -35,6 +35,7 @@ unzip -q -o "$ZIP" -d "$FORGE3D_CACHE/src"
 
 # 2. Stages (each reads the previous one's output in $BUILD).
 "$PY" -I -B "$HERE/build_model.py"            # parts, segments, chains, the 10 sites, limb weights
+"$PY" -I -B "$HERE/build_detail.py"           # per vertex: fibre coordinates, occlusion, relief
 "$PY" -I -B "$HERE/build_skin.py"             # skin envelope (voxel closing + marching cubes)
 node "$HERE/simplify_skin.mjs" "$BUILD"     # ... simplified to 70k triangles
 "$PY" -I -B "$HERE/build_assets.py"           # raw GLBs, WebP maps, body3d.json
