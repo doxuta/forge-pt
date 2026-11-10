@@ -20,4 +20,8 @@ export default {
     "Enter this morning's weight again. If it still fails, check the date and time on your phone.",
   "Bỏ số đó": "Drop that number",
   "Có lần cân chưa lưu được": "A weigh-in wasn't saved",
+
+  // Hôm nay (SyncWaiting): what the outbox still holds
+  "{n} lần ghi đang chờ kết nối để gửi.":
+    "{n} entry is waiting for a connection.|{n} entries are waiting for a connection.",
 } satisfies Record<string, string>;

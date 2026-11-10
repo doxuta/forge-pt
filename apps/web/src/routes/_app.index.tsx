@@ -10,6 +10,7 @@ import { LogMenu, type LogSheet } from "../components/LogMenu.tsx";
 import { MeasureDue } from "../components/MeasureDue.tsx";
 import { NextSessionCard } from "../components/NextSessionCard.tsx";
 import { SummaryCard } from "../components/SummaryCard.tsx";
+import { SyncWaiting } from "../components/SyncWaiting.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { TargetCard } from "../components/TargetCard.tsx";
 import { TodayChecklist } from "../components/TodayChecklist.tsx";
@@ -77,6 +78,7 @@ function Home() {
         </>
       }
     >
+      <SyncWaiting />
       <TodayChecklist
         onOpen={(kind) => {
           if (kind === "weigh" || kind === "sleep") setSheet(kind);
