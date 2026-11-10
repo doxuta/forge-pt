@@ -1,3 +1,4 @@
+import { imagesFor } from "@forge/content";
 import {
   type FoodLogItem,
   localDate,
@@ -462,15 +463,16 @@ it("labels the weigh-in item like the card's button once today's weight is in", 
   expect(within(sheet).getByLabelText("Cân nặng (kg)")).toHaveValue("60,4");
 });
 
-it("keeps the exercise list off Hôm nay: four photos and how many more", async () => {
+it("keeps the exercise list off Hôm nay: one cover photo, of the first main lift", async () => {
   signIn();
+  // A core move opens the session: the cover is the first main lift after it.
   const ids = [
+    "plank",
     "barbell-bench-press",
     "barbell-row",
     "lat-pulldown",
     "barbell-curl",
     "push-up",
-    "plank",
   ];
   mockFetch({
     "/api/me": [200, { user: OWNER }],
@@ -480,8 +482,26 @@ it("keeps the exercise list off Hôm nay: four photos and how many more", async 
   const hero = await screen.findByRole("region", { name: "Buổi tiếp theo: Thân trên A" });
   expect(screen.queryByRole("region", { name: "Các bài trong buổi" })).toBeNull();
   expect(screen.queryByRole("button", { name: /^Hướng dẫn/ })).toBeNull();
-  expect(hero.querySelectorAll("img").length).toBeLessThanOrEqual(4);
-  expect(within(hero).getByText("+2")).toBeInTheDocument();
+  const covers = hero.querySelectorAll("img");
+  expect(covers).toHaveLength(1);
+  expect(covers[0]).toHaveAttribute("src", imagesFor("barbell-bench-press")[0]);
+  // Decorative: the session's name is beside it.
+  expect(covers[0]).toHaveAttribute("alt", "");
+});
+
+it("puts the next session first on Hôm nay, above the day's list", async () => {
+  signIn();
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/profile": [200, { profile: { sex: "male" } }],
+    "/api/targets/today": [200, { ...TARGETS, day: localDate(new Date()) }],
+    "/api/sessions/next": [200, { slotKey: "upper_a", plan: planOf(["barbell-bench-press"]) }],
+  });
+  renderAt("/");
+  const hero = await screen.findByRole("region", { name: "Buổi tiếp theo: Thân trên A" });
+  const list = await screen.findByRole("region", { name: "Việc hôm nay" });
+  expect(hero.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(hero).getByRole("button", { name: "Bắt đầu" })).toBeInTheDocument();
 });
 
 it("marks today ill from the + menu and says so under the targets", async () => {

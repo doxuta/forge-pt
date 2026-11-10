@@ -39,8 +39,8 @@ function SessionSlot() {
 }
 
 /**
- * The dashboard: today's targets, the next session, the weight and streak tiles, a row on a
- * measuring day, today's meals, the habit card, the targets in detail. Logging goes through the "+"
+ * The dashboard: the next session, today's things to do and targets, the weight and streak tiles, a
+ * row on a measuring day, today's meals, the habit card, the targets in detail. Logging goes through the "+"
  * in the top bar and the checklist's rows still to do, which open the same sheets. One meal sheet
  * and one undo note serve the whole screen.
  */
@@ -77,6 +77,11 @@ function Home() {
         </>
       }
     >
+      {/* The session first, right under the date: it is what the day is opened for, and its start
+          button is on the first screen. Where the checklist's session row scrolls back to; empty,
+          so the cards keep their spacing. */}
+      <div ref={slot} />
+      <SessionSlot />
       <TodayChecklist
         onOpen={(kind) => {
           if (kind === "weigh" || kind === "sleep") setSheet(kind);
@@ -85,9 +90,6 @@ function Home() {
         }}
       />
       <SummaryCard onDetails={() => setDetail(true)} />
-      {/* Where the checklist's session row scrolls to; empty, so the cards keep their spacing. */}
-      <div ref={slot} />
-      <SessionSlot />
       <Highlights />
       <MeasureDue />
       <MealsCard onNote={setNote} />

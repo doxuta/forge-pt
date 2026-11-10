@@ -23,13 +23,8 @@ import { exName, locale, t } from "../lib/i18n.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
 import { dayShort } from "../lib/today.ts";
-import {
-  DumbbellFillIcon,
-  PlayFillIcon,
-  QuestionIcon,
-  TimerIcon,
-  TrendDownIcon,
-} from "./icons.tsx";
+import { ExerciseCover } from "./ExerciseImages.tsx";
+import { PlayFillIcon, QuestionIcon, TimerIcon, TrendDownIcon } from "./icons.tsx";
 import { ModalSheet, SheetTitle } from "./ModalSheet.tsx";
 import { hoursVi } from "./SleepSheet.tsx";
 import { Panel, type Tone } from "./ui.tsx";
@@ -176,18 +171,16 @@ export function ActiveReadError({ onRetry }: { onRetry: () => void }) {
 const PLAIN = "mt-2 min-h-11";
 
 /**
- * The day's main action as a plain card under an outside section header ("Buổi tiếp theo"), the
- * session's name as the card's title: read as one heading ("Buổi tiếp theo: X").
- */
-/**
- * The session's card, in Fitness's proportions: a solid dumbbell and a round play button of the
- * same size, both in the tint (the play button is named for what it does), the session's name
- * large under them, the details, then the options as a row of tiles. The same grey card as every
- * other on the screen.
+ * The day's main action, the hero of Hôm nay, under an outside section header ("Buổi tiếp theo"):
+ * read as one heading ("Buổi tiếp theo: X"). One 3:2 photo of the session's first main lift fills
+ * the card's top edge to edge (the card clips it, so the corners stay concentric), then the
+ * session's name large beside the round play button in the tint (named for what it does), the
+ * details, and the options as a row of tiles. A session with no exercise starts at the name.
  */
 function HeroCard({
   overline,
   title,
+  coverId,
   play,
   options,
   footer,
@@ -196,6 +189,8 @@ function HeroCard({
   overline: string;
   title: string;
   tone?: Tone;
+  /** The exercise whose photo is the cover; absent when the session has no exercise. */
+  coverId?: string;
   /** Absent when there is nothing to start. */
   play?: { label: string; onClick: () => void; disabled?: boolean };
   /** OptionTiles, side by side under the details. */
@@ -205,33 +200,35 @@ function HeroCard({
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="mt-8">
+    <section aria-labelledby={id} className="mt-6">
       {/* One heading for both lines ("Buổi tiếp theo: X"); the card shows the name visually. */}
       <h2 id={id} className="mb-2 px-[calc(var(--margin)+16px)] t-title2">
         {overline}
         <span className="sr-only">{`: ${title}`}</span>
       </h2>
-      <div className="mx-[var(--margin)] rounded-3xl bg-card p-4">
-        <div className="flex items-center justify-between">
-          <DumbbellFillIcon className="size-[60px] text-tint" />
-          {play && (
-            <button
-              type="button"
-              aria-label={play.label}
-              disabled={play.disabled}
-              onClick={play.onClick}
-              className="press-sink flex size-[60px] shrink-0 items-center justify-center rounded-full bg-tint text-white disabled:opacity-40"
-            >
-              <PlayFillIcon className="size-7 translate-x-px" />
-            </button>
-          )}
+      <div className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
+        {coverId && <ExerciseCover exerciseId={coverId} className="w-full" />}
+        <div className="p-4">
+          <div className="flex items-center justify-between gap-3">
+            <p aria-hidden="true" className="min-w-0 t-title1">
+              {title}
+            </p>
+            {play && (
+              <button
+                type="button"
+                aria-label={play.label}
+                disabled={play.disabled}
+                onClick={play.onClick}
+                className="press-sink flex size-[60px] shrink-0 items-center justify-center rounded-full bg-tint text-white disabled:opacity-40"
+              >
+                <PlayFillIcon className="size-7 translate-x-px" />
+              </button>
+            )}
+          </div>
+          {children}
+          {options && <div className="mt-4 grid auto-cols-fr grid-flow-col gap-2">{options}</div>}
+          {footer}
         </div>
-        <p aria-hidden="true" className="mt-3 t-title1">
-          {title}
-        </p>
-        {children}
-        {options && <div className="mt-4 grid auto-cols-fr grid-flow-col gap-2">{options}</div>}
-        {footer}
       </div>
     </section>
   );
@@ -263,40 +260,15 @@ function OptionTile({
 }
 
 /**
- * The start position of the first four exercises that have a photo, then "+N" for the rest, on white tiles (the photos
- * have white backgrounds); a dumbbell when none has one or every photo failed to load.
+ * The exercise whose photo covers the session's card: its first main lift with a photo (a jump or a
+ * core move opens many sessions and says little of the day), else the first with one, else the
+ * first exercise, which shows ExerciseCover's dumbbell. Undefined for a session with no exercise.
  */
-function HeroPhotos({ plan }: { plan: PlannedSession }) {
-  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
-  const photos = plan.exercises
-    .flatMap((e) => {
-      const src = imagesFor(e.exerciseId)[0];
-      return src ? [{ id: e.exerciseId, src }] : [];
-    })
-    .slice(0, 4)
-    .filter((p) => !failed.has(p.src));
-  if (photos.length === 0) return null;
-  const more = plan.exercises.length - 4;
-  return (
-    <ul aria-hidden="true" className="mt-3 flex items-center gap-2">
-      {photos.map((p) => (
-        <li key={p.src}>
-          <img
-            src={p.src}
-            alt=""
-            loading="lazy"
-            // CORS, like ExerciseImages: the service worker caches a readable 200.
-            crossOrigin="anonymous"
-            width={72}
-            height={48}
-            className="h-12 w-[72px] rounded-lg object-cover"
-            onError={() => setFailed((prev) => new Set(prev).add(p.src))}
-          />
-        </li>
-      ))}
-      {more > 0 && <li className="t-sub text-text-2 num">{`+${more}`}</li>}
-    </ul>
-  );
+export function coverOf(plan: PlannedSession): string | undefined {
+  const ids = plan.exercises.map((e) => e.exerciseId);
+  const { plyo, core } = blockIds(ids, exerciseById);
+  const withPhoto = ids.filter((id) => imagesFor(id).length > 0);
+  return withPhoto.find((id) => !plyo.includes(id) && !core.includes(id)) ?? withPhoto[0] ?? ids[0];
 }
 
 const capitalized = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -374,6 +346,7 @@ export function NextSessionCard() {
       <HeroCard
         overline={t("Buổi đang tập")}
         title={t(active.plan.nameVi)}
+        coverId={coverOf(active.plan)}
         play={{
           label: t("Tiếp tục buổi đang tập"),
           onClick: () => {
@@ -606,6 +579,7 @@ function PlanCard({
       <HeroCard
         overline={t("Buổi tiếp theo")}
         title={t(plan.nameVi)}
+        coverId={coverOf(plan)}
         {...(!empty && {
           play: { label: t("Bắt đầu"), onClick: () => void onStart(), disabled: status === "busy" },
         })}
@@ -660,7 +634,7 @@ function PlanCard({
           </p>
         )}
         {muscles.length > 0 && (
-          <p className="t-sub text-text-2">
+          <p className="truncate t-sub text-text-2">
             <span className="sr-only">{t("Nhóm cơ chính: ")}</span>
             {muscles.join(", ")}
           </p>
@@ -671,7 +645,6 @@ function PlanCard({
             exerciseById,
           )}
         />
-        <HeroPhotos plan={plan} />
         {readiness && <p className="mt-3 t-body">{readinessText(readiness)}</p>}
         {typeof status === "object" && (
           <p role="alert" className="mt-3 text-center t-sub">
