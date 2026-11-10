@@ -31,4 +31,7 @@ export default {
     "The muscles that lag, so Forge adds sets where they count.",
   "Từ lần đo thứ hai: bạn đang lên cơ hay lên mỡ.":
     "From the second scan on: whether you are gaining muscle or fat.",
+
+  // Charts: two plain numbers under three points.
+  "không đổi": "no change",
 } as const;

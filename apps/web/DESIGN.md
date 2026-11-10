@@ -83,6 +83,7 @@ Mỗi chỉ số có đúng một màu, giống nhau trên mọi màn, cho glyph
 | `IconTile` 29px · menu + | 7px · 26px |
 | Tab bar, nút kính, chip, pill | `rounded-full` |
 
+- Biểu đồ chỉ có một kiểu, `LineChart`: dữ liệu là thứ đậm nhất. Lưới ngang đứt nét mảnh, không có lưới dọc (mỗi ngày một vạch ngắn dưới khung), tối đa bốn nhãn ngày, chấm rời nhạt hơn đường (r 2, 45%), điểm cuối có nhãn giá trị (`endLabel`), dải nền (`behind`) cắt theo bo 8px. Dưới ba điểm thì không vẽ biểu đồ: dùng `TwoPoints`, hai con số và mức thay đổi ("57 → 56,1 kg", "-0,9 kg") (2026-11-11).
 - `corner-shape: squircle` chưa có trên Safari nào, kể cả iOS 27. Dùng `border-radius` thường, không polyfill.
 - Bóng chỉ dành cho lớp nổi (kính, menu). Ở chế độ tối, chiều sâu đến từ nền sáng dần: `bg` (đen), rồi `card`, rồi `card-2`/`sheet-card`.
 

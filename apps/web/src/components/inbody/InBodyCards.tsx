@@ -20,7 +20,7 @@ import { inLang, lang, locale, t } from "../../lib/i18n.ts";
 import { formatSigned } from "../../lib/numbers.ts";
 import { dayShort } from "../../lib/today.ts";
 import { ChevronRightIcon } from "../icons.tsx";
-import { dayTicks, LineChart } from "../LineChart.tsx";
+import { dayTicks, LineChart, TwoPoints } from "../LineChart.tsx";
 import { Reading, type ReadingDetail, ReadingSheet } from "../Reading.tsx";
 import { Section } from "../ui.tsx";
 
@@ -277,10 +277,12 @@ export function PartsCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean 
   );
 }
 
+// `by`: the unit a change is said in. Percent fat moves by points, as Phân tích says it ("+2,7
+// điểm"), not by percent.
 const TRENDS = [
-  { key: "weightKg", label: "Cân nặng", unit: "kg" },
-  { key: "smmKg", label: "Cơ xương", unit: "kg" },
-  { key: "pbf", label: "Tỉ lệ mỡ", unit: "%" },
+  { key: "weightKg", label: "Cân nặng", unit: "kg", by: "kg" },
+  { key: "smmKg", label: "Cơ xương", unit: "kg", by: "kg" },
+  { key: "pbf", label: "Tỉ lệ mỡ", unit: "%", by: "điểm" },
 ] as const;
 
 /** Weight, skeletal muscle and percent fat across the scans (oldest first), one small chart each. */
@@ -291,21 +293,47 @@ function Trends({ scans }: { scans: InBodyScan[] }) {
   const days = scans.map((s) => localDate(new Date(s.measuredAt)));
   const origin = days[0] ?? "";
   const xTicks = dayTicks(days, origin, localDate(new Date()));
+  // Two scans: each figure as two plain numbers and the change. Three 2-point line charts were
+  // three empty grids around one segment each (critique 2026-11-11).
+  if (scans.length < 3)
+    return (
+      <div className={`${CARD} mb-3 divide-y divide-separator`}>
+        {TRENDS.map(({ key, label, unit, by }) => (
+          <div key={key} className="py-3 first:pt-0 last:pb-0">
+            <p className="mb-1 t-sub font-semibold">{t(label)}</p>
+            <TwoPoints
+              label={t("{name}: từ {from} tới {to} {unit}", {
+                name: t(label),
+                from: fine(first[key]),
+                to: fine(last[key]),
+                unit,
+              })}
+              from={{ when: dayShort(days[0] ?? origin), value: first[key] }}
+              to={{ when: dayShort(days.at(-1) ?? origin), value: last[key] }}
+              unit={unit}
+              changeUnit={t(by)}
+              format={fine}
+            />
+          </div>
+        ))}
+      </div>
+    );
   return (
     <div className={`${CARD} mb-3 space-y-3`}>
-      {TRENDS.map(({ key, label, unit }) => {
+      {TRENDS.map(({ key, label, unit, by }) => {
         const change = Math.round((last[key] - first[key]) * 10) / 10;
         const points = scans.map((s, i) => ({
           x: daysBetween(origin, days[i] ?? origin),
           y: s[key],
         }));
+        // No end label on these small multiples: the line above each already is one.
         return (
           <div key={key}>
             <p className="flex items-baseline justify-between gap-3 t-sub">
               <span className="font-semibold">{t(label)}</span>
               <span className="num">
                 <span className="font-semibold text-text">{`${fine(last[key])} ${unit}`}</span>
-                <span className="text-text-2">{` · ${formatSigned(change)} ${unit}`}</span>
+                <span className="text-text-2">{` · ${formatSigned(change)} ${t(by)}`}</span>
               </span>
             </p>
             <LineChart

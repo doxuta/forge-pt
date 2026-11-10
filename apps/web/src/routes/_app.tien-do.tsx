@@ -46,7 +46,7 @@ import {
   ScaleIcon,
   ShoeIcon,
 } from "../components/icons.tsx";
-import { axisTicks, dayTicks, LineChart, PLOT_WIDTH } from "../components/LineChart.tsx";
+import { axisTicks, dayTicks, LineChart, PLOT_WIDTH, TwoPoints } from "../components/LineChart.tsx";
 import { ModalSheet, SheetTitle } from "../components/ModalSheet.tsx";
 import { savedLine } from "../components/NextSessionCard.tsx";
 import { hoursVi } from "../components/SleepSheet.tsx";
@@ -429,24 +429,50 @@ function WeightBody({ data }: { data: ProgressView }) {
     y: w.kg,
     text: `${dayShort(w.day)} · ${kg(w.kg)} kg${w.status === "excluded" ? ` · ${t("chưa tính")}` : ""}`,
   }));
+  // Under three weigh-ins a chart is an empty grid around a dot or two: the first and the last
+  // as two plain numbers instead (one weigh-in is the figure above, alone).
+  const firstWeighIn = weighIns[0];
+  const few = weighIns.length < 3;
+  const pair = few && weighIns.length === 2 && firstWeighIn && (
+    <div className="mt-3">
+      <TwoPoints
+        label={t("{name}: từ {from} tới {to} {unit}", {
+          name: t("Cân nặng"),
+          from: kg(firstWeighIn.kg),
+          to: kg(lastWeighIn.kg),
+          unit: "kg",
+        })}
+        from={{ when: dayShort(firstWeighIn.day), value: firstWeighIn.kg }}
+        to={{ when: dayShort(lastWeighIn.day), value: lastWeighIn.kg }}
+        unit="kg"
+        format={kg}
+      />
+    </div>
+  );
   if (!last)
     return (
       <>
         {head}
         <p className="mt-2 t-sub">{t("Cần 3 lần cân để có cân nặng trung bình.")}</p>
-        <div className="mt-3">
-          <LineChart
-            label={t("Biểu đồ cân nặng 12 tuần")}
-            tone="weight"
-            line={[]}
-            dots={dots}
-            xDomain={[0, x(end)]}
-            yAxis={{ minSpan: 2, format: (v) => kg(v) }}
-            xTicks={xTicks}
-            readouts={readouts}
-          />
-        </div>
-        <p className="mt-1 t-foot text-text-2">{t("Chấm: từng lần cân")}</p>
+        {few ? (
+          pair
+        ) : (
+          <>
+            <div className="mt-3">
+              <LineChart
+                label={t("Biểu đồ cân nặng 12 tuần")}
+                tone="weight"
+                line={[]}
+                dots={dots}
+                xDomain={[0, x(end)]}
+                yAxis={{ minSpan: 2, format: (v) => kg(v) }}
+                xTicks={xTicks}
+                readouts={readouts}
+              />
+            </div>
+            <p className="mt-1 t-foot text-text-2">{t("Chấm: từng lần cân")}</p>
+          </>
+        )}
       </>
     );
   // The band opens at the last point of the average so it continues the line instead of floating
@@ -479,27 +505,34 @@ function WeightBody({ data }: { data: ProgressView }) {
         )}
       </p>
       <p className="mt-1 t-foot text-text-2">{averageNote(weighIns, today, false)}</p>
-      <div className="mt-3">
-        <LineChart
-          label={t("Biểu đồ cân nặng 12 tuần")}
-          tone="weight"
-          line={trend.map((t) => ({ x: x(t.day), y: t.kg, restart: t.restart, gap: t.gap }))}
-          restartLabel={restart && t("Tính lại từ {kg} kg", { kg: kg(restart.kg) })}
-          dots={dots}
-          band={band}
-          xDomain={[0, Math.max(x(end), band.at(-1)?.x ?? 0)]}
-          yAxis={{ minSpan: 2, format: (v) => kg(v) }}
-          xTicks={xTicks}
-          readouts={readouts}
-        />
-      </div>
-      <p className="mt-1 t-foot text-text-2">
-        {band.length > 0
-          ? t(
-              "Chấm: từng lần cân · Đường: cân nặng trung bình · Vùng mờ: khoảng có thể tới sau 8 tuần",
-            )
-          : t("Chấm: từng lần cân · Đường: cân nặng trung bình")}
-      </p>
+      {few ? (
+        pair
+      ) : (
+        <>
+          <div className="mt-3">
+            <LineChart
+              label={t("Biểu đồ cân nặng 12 tuần")}
+              tone="weight"
+              line={trend.map((t) => ({ x: x(t.day), y: t.kg, restart: t.restart, gap: t.gap }))}
+              restartLabel={restart && t("Tính lại từ {kg} kg", { kg: kg(restart.kg) })}
+              endLabel={`${kg(last.kg)} kg`}
+              dots={dots}
+              band={band}
+              xDomain={[0, Math.max(x(end), band.at(-1)?.x ?? 0)]}
+              yAxis={{ minSpan: 2, format: (v) => kg(v) }}
+              xTicks={xTicks}
+              readouts={readouts}
+            />
+          </div>
+          <p className="mt-1 t-foot text-text-2">
+            {band.length > 0
+              ? t(
+                  "Chấm: từng lần cân · Đường: cân nặng trung bình · Vùng mờ: khoảng có thể tới sau 8 tuần",
+                )
+              : t("Chấm: từng lần cân · Đường: cân nặng trung bình")}
+          </p>
+        </>
+      )}
       <p className="mt-2 t-sub">
         {eight
           ? t("Bám chỉ tiêu thì sau 8 tuần, cân nặng trung bình có thể ở khoảng {low}–{high} kg.", {
@@ -668,62 +701,98 @@ function BmiChart({ data }: { data: ProgressView }) {
       <p className="t-head text-text">{`${reading} · ${level}`}</p>
       <p className="t-sub text-text-2">{change}</p>
       <div className="mt-3">
-        <LineChart
-          label={`${reading}, ${level}. ${change}.`}
-          tone="weight"
-          line={points}
-          dots={points.slice(-1).map((p) => ({ ...p, solid: true }))}
-          xDomain={[0, plotDays]}
-          yAxis={{
-            minSpan: 0,
-            format: numberVi,
-            lines: BMI_CUTS.filter((c) => c > lo && c < hi),
-            range: [lo, hi],
-          }}
-          xTicks={axisTicks({ origin, end, today, plotDays })}
-          readouts={stretch.map((p, i) => ({
-            ...(points[i] as { x: number; y: number }),
-            // The last point is the reading the gauge shows.
-            text: `${dayShort(p.day)} · BMI ${numberVi(p === last ? body.bmi : p.bmi)}`,
-          }))}
-          behind={({ y, left, right }) =>
-            BMI_ZONES.map((z, i) => {
-              const top = y(Math.min(z.top, hi));
-              const height = y(Math.max(BMI_ZONES[i - 1]?.top ?? lo, lo)) - top;
-              if (height <= 0) return null;
-              return (
-                <g key={z.band}>
-                  {/* Fainter in the dark, where the zone colours at 18% turn muddy on the grey card. */}
-                  <rect
-                    x={left}
-                    y={top}
-                    width={right - left}
-                    height={height}
-                    className={`${z.fill} opacity-18 dark:opacity-12`}
-                  />
-                  {/* A zone cut thinner than its name keeps only its colour. */}
-                  {height >= 13 && (
-                    // A halo in the card colour keeps the name readable on the stripe in light mode.
-                    <text
-                      x={right - 4}
-                      y={top + height / 2 + 4}
-                      fontSize={11}
-                      textAnchor="end"
-                      strokeWidth={3}
-                      strokeLinejoin="round"
-                      paintOrder="stroke"
-                      className="fill-text-2 stroke-card"
-                    >
-                      {t(BMI_BAND_VI[z.band])}
-                    </text>
-                  )}
-                </g>
-              );
-            })
-          }
-        />
+        {stretch.length < 3 ? (
+          // Two days of the average: two numbers, not a band chart around one segment.
+          <TwoPoints
+            label={`${reading}, ${level}. ${change}.`}
+            from={{ when: dayShort(first.day), value: first.bmi }}
+            to={{ when: dayShort(last.day), value: body.bmi }}
+            unit=""
+            format={numberVi}
+          />
+        ) : (
+          <BmiLine
+            label={`${reading}, ${level}. ${change}.`}
+            stretch={stretch}
+            points={points}
+            body={body}
+            axis={{ origin, end, today, plotDays, lo, hi }}
+          />
+        )}
       </div>
     </div>
+  );
+}
+
+/** The BMI line of three points or more, over the zones' stripes (see BmiChart). */
+function BmiLine({
+  label,
+  stretch,
+  points,
+  body,
+  axis: { origin, end, today, plotDays, lo, hi },
+}: {
+  label: string;
+  stretch: Array<{ day: string; bmi: number }>;
+  points: Array<{ x: number; y: number; gap?: boolean | undefined }>;
+  body: ProgressView["body"];
+  axis: { origin: string; end: string; today: string; plotDays: number; lo: number; hi: number };
+}) {
+  const last = stretch.at(-1);
+  return (
+    <LineChart
+      label={label}
+      tone="weight"
+      line={points}
+      endLabel={numberVi(body.bmi)}
+      dots={points.slice(-1).map((p) => ({ ...p, solid: true }))}
+      xDomain={[0, plotDays]}
+      yAxis={{
+        minSpan: 0,
+        format: numberVi,
+        lines: BMI_CUTS.filter((c) => c > lo && c < hi),
+        range: [lo, hi],
+      }}
+      xTicks={axisTicks({ origin, end, today, plotDays })}
+      readouts={stretch.map((p, i) => ({
+        ...(points[i] as { x: number; y: number }),
+        // The last point is the reading the gauge shows.
+        text: `${dayShort(p.day)} · BMI ${numberVi(p === last ? body.bmi : p.bmi)}`,
+      }))}
+      behind={({ y, left, right }) =>
+        BMI_ZONES.map((z, i) => {
+          const top = y(Math.min(z.top, hi));
+          const height = y(Math.max(BMI_ZONES[i - 1]?.top ?? lo, lo)) - top;
+          if (height <= 0) return null;
+          return (
+            <g key={z.band}>
+              {/* Fainter in the dark, where the zone colours at 18% turn muddy on the grey card. */}
+              <rect
+                x={left}
+                y={top}
+                width={right - left}
+                height={height}
+                className={`${z.fill} opacity-18 dark:opacity-12`}
+              />
+              {/* A zone cut thinner than its name keeps only its colour. */}
+              {height >= 13 && (
+                // No halo: on a stripe this faint the secondary colour reads by itself, and
+                // the halo drew a card-coloured blot on the band.
+                <text
+                  x={right - 6}
+                  y={top + height / 2 + 4}
+                  fontSize={11}
+                  textAnchor="end"
+                  className="fill-text-2"
+                >
+                  {t(BMI_BAND_VI[z.band])}
+                </text>
+              )}
+            </g>
+          );
+        })
+      }
+    />
   );
 }
 
@@ -876,12 +945,30 @@ function GirthSheet({
       <div className="max-h-[min(85vh,calc(var(--vvh,100vh)-1rem))] overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
         <SheetTitle onClose={onClose}>{name}</SheetTitle>
         <p className="px-4 pt-4 t-body">{girthDetail(reading, hidden, SAY)}</p>
-        {!hidden && first && lastLog && logs.length >= 2 && (
+        {!hidden && first && lastLog && logs.length === 2 && (
+          // Two sessions: two numbers, not a chart around one segment.
+          <div className="mx-4 mt-4 rounded-3xl bg-sheet-card p-4">
+            <TwoPoints
+              label={t("{name}: từ {from} tới {to} {unit}", {
+                name,
+                from: numberVi(first.cm),
+                to: numberVi(lastLog.cm),
+                unit: "cm",
+              })}
+              from={{ when: dayShort(first.day), value: first.cm }}
+              to={{ when: dayShort(lastLog.day), value: lastLog.cm }}
+              unit="cm"
+              format={numberVi}
+            />
+          </div>
+        )}
+        {!hidden && first && lastLog && logs.length >= 3 && (
           <div className="mx-4 mt-4 rounded-3xl bg-sheet-card p-4">
             <LineChart
               label={t("Biểu đồ {name}", { name })}
               tone="weight"
               line={points}
+              endLabel={`${numberVi(lastLog.cm)} cm`}
               dots={points.map((p) => ({ ...p, solid: true }))}
               yAxis={{ minSpan: 2, format: numberVi }}
               xTicks={dayTicks(
@@ -904,8 +991,11 @@ function GirthSheet({
   );
 }
 
-/** Sessions of a lift before its chart is drawn: one point is a dot, two make a line. */
-const CHART_SESSIONS = 2;
+/**
+ * Sessions of a lift before its chart is drawn: one is a dot and how many more it needs, two are
+ * two plain numbers, three make a line worth a chart.
+ */
+const CHART_SESSIONS = 3;
 
 function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
   const first = lift.points[0];
@@ -948,10 +1038,21 @@ function Lift({ lift, onWhy }: { lift: ProgressLift; onWhy: () => void }) {
             <span className="ml-1 t-sub font-semibold text-training-text">kg</span>
           </p>
           <p className="t-foot text-text-2">{t("Sức nâng tối đa (ước tính)")}</p>
-          {lift.points.length >= 2 ? (
+          {lift.points.length === 2 ? (
+            <div className="mt-2">
+              <TwoPoints
+                label={t("Sức nâng tối đa (ước tính) của {name}", { name })}
+                from={{ when: dayShort(first.day), value: first.e1rm }}
+                to={{ when: dayShort(last.day), value: last.e1rm }}
+                unit="kg"
+                format={kg}
+              />
+            </div>
+          ) : lift.points.length >= CHART_SESSIONS ? (
             <LineChart
               label={t("Sức nâng tối đa (ước tính) của {name}", { name })}
               tone="workout"
+              endLabel={`${kg(last.e1rm)} kg`}
               line={lift.points.map((p) => ({ x: daysBetween(first.day, p.day), y: p.e1rm }))}
               dots={lift.points.map((p) => ({
                 x: daysBetween(first.day, p.day),

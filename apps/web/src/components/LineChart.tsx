@@ -1,5 +1,7 @@
 import { addDays, daysBetween } from "@forge/engine";
-import { type PointerEvent, type ReactElement, type ReactNode, useState } from "react";
+import { type PointerEvent, type ReactElement, type ReactNode, useId, useState } from "react";
+import { t } from "../lib/i18n.ts";
+import { formatSigned } from "../lib/numbers.ts";
 import { dayShort } from "../lib/today.ts";
 import { TONE_TEXT, type Tone } from "./ui.tsx";
 
@@ -136,9 +138,11 @@ function segments<T extends ChartPoint & { restart?: boolean; gap?: boolean }>(l
  * alike: `line` as polylines (a new one at each `restart`, whose first point is a ringed marker,
  * the last one labelled `restartLabel`, and at each `gap`, unmarked: nothing was measured between
  * the two; a lone point is a dot), `band` as one shaded polygon, `dots` as circles (`muted` = a
- * weigh-in left out, `solid` = a point of the line itself, not a scatter around it), over dashed
- * gridlines with their numbers on the right and a vertical line over each date of `xTicks`. Null
- * when there is nothing to draw.
+ * weigh-in left out, `solid` = a point of the line itself, not a scatter around it), over faint
+ * dashed gridlines with their numbers on the right, a short tick and a date under the plot for at
+ * most four of `xTicks`, and `endLabel` written at the last point. The data is the heaviest thing
+ * on the chart: no vertical gridlines, and a scatter is lighter than its line (critique
+ * 2026-11-11). Null when there is nothing to draw. Under three points use TwoPoints instead.
  */
 export function LineChart({
   label,
@@ -153,6 +157,7 @@ export function LineChart({
   readouts = [],
   compact = false,
   behind,
+  endLabel,
 }: {
   label: string;
   line: Array<ChartPoint & { restart?: boolean; gap?: boolean }>;
@@ -180,10 +185,16 @@ export function LineChart({
   readouts?: Array<ChartPoint & { text: string }>;
   /** A shorter plot, for small multiples. */
   compact?: boolean;
-  /** Drawn under the grid and the data, on the chart's own y scale and plot edges. */
+  /**
+   * Drawn under the grid and the data, on the chart's own y scale and plot edges, clipped to the
+   * plot with 8px corners (a card's inner radius).
+   */
   behind?: (plot: { y: (v: number) => number; left: number; right: number }) => ReactNode;
+  /** The latest value in words ("55,1 kg"), written at the line's last point. */
+  endLabel?: string | false | undefined;
 }): ReactElement | null {
   const [picked, setPicked] = useState<number | null>(null);
+  const clipId = useId();
   const xs = [...line, ...dots, ...band].map((p) => p.x);
   if (xs.length === 0) return null;
   const ys = [...line, ...dots].map((p) => p.y).concat(band.flatMap((b) => [b.low, b.high]));
@@ -227,6 +238,14 @@ export function LineChart({
     )
       dates.unshift(tick);
   }
+  // At most four dates, the newest always kept: more read as a ruler, not as a time axis.
+  while (dates.length > 4) {
+    const n = dates.length;
+    dates.splice(0, n, ...dates.filter((_, i) => (n - 1 - i) % 2 === 0));
+  }
+  // The point the end label names: the line's last, or the last dot of a chart with no line.
+  const end = line.at(-1) ?? dots.at(-1);
+  const beforeEnd = line.length > 1 ? line.at(-2) : undefined;
   const restarts = line.filter((p) => p.restart);
   const lastRestart = restarts.at(-1);
   // Highs left to right, then lows back, so the polygon closes on itself.
@@ -244,7 +263,22 @@ export function LineChart({
       onPointerMove={readouts.length ? (e) => e.buttons && pick(e) : undefined}
       onPointerLeave={readouts.length ? () => setPicked(null) : undefined}
     >
-      {behind?.({ y: (v) => xy({ x: domain.x[0], y: v })[1], left, right })}
+      {behind && (
+        <>
+          <clipPath id={clipId}>
+            <rect
+              x={left}
+              y={box.pad}
+              width={right - left}
+              height={box.height - 2 * box.pad}
+              rx={8}
+            />
+          </clipPath>
+          <g clipPath={`url(#${clipId})`}>
+            {behind({ y: (v) => xy({ x: domain.x[0], y: v })[1], left, right })}
+          </g>
+        </>
+      )}
       {grid.map((v) => {
         const [, gy] = xy({ x: domain.x[0], y: v });
         return (
@@ -255,6 +289,7 @@ export function LineChart({
               y1={gy}
               y2={gy}
               strokeDasharray="2 3"
+              strokeWidth={0.75}
               className="stroke-separator"
             />
             <text
@@ -276,9 +311,10 @@ export function LineChart({
             key={`vgrid:${t.x}`}
             x1={tx}
             x2={tx}
-            y1={box.pad}
-            y2={box.height - box.pad}
-            className="stroke-separator"
+            // A tick under the plot, not a line through it.
+            y1={box.height - box.pad}
+            y2={box.height - box.pad + 4}
+            className="stroke-text-3"
           />
         );
       })}
@@ -311,9 +347,10 @@ export function LineChart({
             key={`${d.x}:${d.y}`}
             cx={cx}
             cy={cy}
-            r={d.solid ? 3 : line.length === 0 ? 4 : 2.5}
+            // A scatter around its line is lighter than the line: smaller and fainter.
+            r={d.solid ? 3 : line.length === 0 ? 4 : 2}
             fill="currentColor"
-            fillOpacity={d.solid ? 1 : d.muted ? 0.25 : line.length === 0 ? 0.9 : 0.55}
+            fillOpacity={d.solid ? 1 : d.muted ? 0.25 : line.length === 0 ? 0.9 : 0.45}
           />
         );
       })}
@@ -348,6 +385,31 @@ export function LineChart({
               className="fill-text"
             >
               {restartLabel}
+            </text>
+          );
+        })()}
+      {end &&
+        endLabel &&
+        // A restart that is also the last point already carries its own label.
+        !(restartLabel && end === lastRestart) &&
+        (() => {
+          const [cx, cy] = xy(end);
+          // Beside the point on the side with more room; above it, or under it when the line comes
+          // down into it (so the words never sit on the line) or the point is at the top.
+          const toLeft = cx > box.width / 2;
+          const falling = beforeEnd !== undefined && xy(beforeEnd)[1] < cy - 2;
+          const under = cy < 22 || (falling && cy < box.height - box.pad - 18);
+          return (
+            <text
+              data-end-label
+              x={toLeft ? cx - 6 : cx + 6}
+              y={under ? cy + 16 : cy - 8}
+              fontSize={12}
+              fontWeight={600}
+              textAnchor={toLeft ? "end" : "start"}
+              className="fill-text"
+            >
+              {endLabel}
             </text>
           );
         })()}
@@ -408,5 +470,49 @@ export function LineChart({
         })()}
       {shown && <desc aria-live="polite">{shown.text}</desc>}
     </svg>
+  );
+}
+
+/**
+ * Two readings as two plain numbers and the change between them ("22/04 57 → 03/11 56,1 kg",
+ * "-0,9 kg"). Under three points a chart is an empty grid around one segment: the numbers say all
+ * of it (critique 2026-11-11). `label` is the pair in words, as the chart's own name was.
+ */
+export function TwoPoints({
+  label,
+  from,
+  to,
+  unit,
+  changeUnit = unit,
+  format,
+}: {
+  label: string;
+  from: { when: string; value: number };
+  to: { when: string; value: number };
+  unit: string;
+  /** The change's own unit where it differs: a percentage changes by points ("điểm"). */
+  changeUnit?: string;
+  format: (v: number) => string;
+}) {
+  const delta = Math.round((to.value - from.value) * 100) / 100;
+  const figure = "t-title3 num font-rounded";
+  return (
+    <p role="img" aria-label={label} data-two-points className="flex items-end gap-3">
+      <span>
+        <span className="block t-cap text-text-2">{from.when}</span>
+        <span className={`${figure} text-text-2`}>{format(from.value)}</span>
+      </span>
+      <span aria-hidden="true" className={`${figure} text-text-3`}>
+        →
+      </span>
+      <span>
+        <span className="block t-cap text-text-2">{to.when}</span>
+        <span className={`${figure} text-text`}>{format(to.value)}</span>
+        {unit && <span className="ml-1 t-sub font-semibold text-text">{unit}</span>}
+      </span>
+      <span className="num ml-auto pb-0.5 t-sub text-text-2">
+        {delta === 0 ? t("không đổi") : `${formatSigned(delta)} ${changeUnit}`.trim()}
+      </span>
+    </p>
   );
 }

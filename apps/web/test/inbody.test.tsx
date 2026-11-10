@@ -599,21 +599,48 @@ it("shows the latest scan, the reading with its training focus, and each part", 
   expect(within(history).getByRole("img", { name: "Tỉ lệ mỡ: từ 7,2 tới 9,9 %" })).toBeVisible();
 });
 
-it("draws each history row as the real chart: gridlines, the scans' dates, touch", async () => {
+it("shows two scans as two plain numbers a figure, never a chart of one segment", async () => {
   open({ view: FULL });
   const history = await screen.findByRole("region", { name: "Lịch sử" });
   const rows = [
-    ["Cân nặng: từ 57 tới 56,1 kg", "22/04 · 57 kg", "03/11 · 56,1 kg"],
-    ["Cơ xương: từ 29,9 tới 28,5 kg", "22/04 · 29,9 kg", "03/11 · 28,5 kg"],
-    ["Tỉ lệ mỡ: từ 7,2 tới 9,9 %", "22/04 · 7,2 %", "03/11 · 9,9 %"],
+    ["Cân nặng: từ 57 tới 56,1 kg", "22/0457→03/1156,1kg-0,9 kg"],
+    ["Cơ xương: từ 29,9 tới 28,5 kg", "22/0429,9→03/1128,5kg-1,4 kg"],
+    ["Tỉ lệ mỡ: từ 7,2 tới 9,9 %", "22/047,2→03/119,9%+2,7 điểm"],
+  ] as const;
+  for (const [name, text] of rows) {
+    const pair = within(history).getByRole("img", { name });
+    expect(pair).toHaveAttribute("data-two-points");
+    expect(pair.textContent).toBe(text);
+  }
+  expect(history.querySelector("svg[role=img]")).toBeNull();
+});
+
+it("draws each history row as the real chart from three scans on: gridlines, dates, touch", async () => {
+  // A third, older scan: the fewest a line is drawn for.
+  const first: InBodyScan = {
+    ...OLD,
+    id: "s0",
+    measuredAt: "2026-01-10T09:00:00+07:00",
+    weightKg: 57.5,
+    smmKg: 30.2,
+    pbf: 7,
+  };
+  open({ view: { scans: [SCAN, OLD, first], advice: ADVICE } });
+  const history = await screen.findByRole("region", { name: "Lịch sử" });
+  const rows = [
+    ["Cân nặng: từ 57,5 tới 56,1 kg", "10/01 · 57,5 kg", "03/11 · 56,1 kg"],
+    ["Cơ xương: từ 30,2 tới 28,5 kg", "10/01 · 30,2 kg", "03/11 · 28,5 kg"],
+    ["Tỉ lệ mỡ: từ 7 tới 9,9 %", "10/01 · 7 %", "03/11 · 9,9 %"],
   ] as const;
   // The header line stays above each chart.
-  expect(within(history).getByText("-0,9 kg", { exact: false })).toBeVisible();
+  expect(within(history).getByText("-1,4 kg", { exact: false })).toBeVisible();
+  expect(history.querySelector("[data-two-points]")).toBeNull();
   for (const [name, oldest, newest] of rows) {
     const chart = within(history).getByRole("img", { name });
     expect(chart.querySelectorAll("line[stroke-dasharray]").length).toBeGreaterThanOrEqual(3);
-    expect(chart.querySelectorAll("line:not([stroke-dasharray])")).toHaveLength(2);
-    expect(within(chart).getByText("22/04")).toBeInTheDocument();
+    // A tick under the plot for each scan's date.
+    expect(chart.querySelectorAll("line:not([stroke-dasharray])")).toHaveLength(3);
+    expect(within(chart).getByText("10/01")).toBeInTheDocument();
     expect(within(chart).getByText("03/11")).toBeInTheDocument();
     expect(chart.querySelector("linearGradient, polygon")).toBeNull();
     chart.getBoundingClientRect = () =>
@@ -633,9 +660,10 @@ it("dates the history charts in English when the app is", async () => {
   try {
     open({ view: FULL });
     const history = await screen.findByRole("region", { name: "History" });
-    const [chart] = within(history).getAllByRole("img");
-    expect(chart && within(chart).getByText("Apr 22")).toBeInTheDocument();
-    expect(chart && within(chart).getByText("Nov 3")).toBeInTheDocument();
+    // Two scans: the two numbers, each under its date.
+    const [pair] = within(history).getAllByRole("img");
+    expect(pair && within(pair).getByText("Apr 22")).toBeInTheDocument();
+    expect(pair && within(pair).getByText("Nov 3")).toBeInTheDocument();
   } finally {
     setLangForTest("vi");
   }

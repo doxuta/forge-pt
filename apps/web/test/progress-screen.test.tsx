@@ -353,31 +353,54 @@ it("cuts the weight line at a gap in weigh-ins, with no restart marker", () => {
   expect(lone.querySelector("[data-restart]")).toBeNull();
 });
 
-it("draws a lone restart point as a marker, with dates under the chart", async () => {
+it("draws the stretch after a restart from its marker, with dates under the chart", async () => {
   const trend = [
     { day: "2026-10-03", kg: 70 },
     { day: "2026-10-04", kg: 69.9 },
     { day: "2026-10-07", kg: 56, restart: true as const },
+    { day: "2026-10-08", kg: 56 },
+    { day: "2026-10-09", kg: 56 },
   ];
+  const after = ["07", "08", "09"].map(
+    (d): WeighIn => ({ day: `2026-10-${d}`, kg: 56, status: "ok" }),
+  );
   openProgress({
     ...FULL,
     trend,
+    weighIns: [...weighIns(4).map((w) => ({ ...w, kg: 70 })), ...after],
+    projection: null,
+  });
+  const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
+  expect(chart.querySelectorAll("polyline")).toHaveLength(1);
+  expect(chart.querySelector("[data-restart]")).not.toBeNull();
+  // A flat 56 kg still gets a readable axis: round kg gridlines around it, not a 0-wide one.
+  expect(chart.querySelectorAll("line[stroke-dasharray]").length).toBeGreaterThanOrEqual(3);
+  expect(within(chart).getByText("55")).toBeInTheDocument();
+  expect(within(chart).getByText("57")).toBeInTheDocument();
+  // A real time axis: four dates, never more (more read as a ruler), not one date under one dot.
+  const texts = [...chart.querySelectorAll("text")].map((t) => t.textContent);
+  expect(texts.filter((t) => /^\d\d\/\d\d$/.test(t ?? ""))).toHaveLength(4);
+  // The line's last point says its value.
+  expect(chart.querySelector("[data-end-label]")?.textContent).toBe("56 kg");
+});
+
+it("draws no chart for one weigh-in after a restart: the figure and the note say it", async () => {
+  openProgress({
+    ...FULL,
+    trend: [
+      { day: "2026-10-03", kg: 70 },
+      { day: "2026-10-07", kg: 56, restart: true as const },
+    ],
     weighIns: [
       ...weighIns(4).map((w) => ({ ...w, kg: 70 })),
       { day: "2026-10-07", kg: 56, status: "ok" },
     ],
     projection: null,
   });
-  const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
-  expect(chart.querySelectorAll("polyline")).toHaveLength(1);
-  expect(chart.querySelector("[data-restart]")).not.toBeNull();
-  // A lone 56 kg still gets a readable axis: round kg gridlines around it, not a 0-wide one.
-  expect(chart.querySelectorAll("line[stroke-dasharray]").length).toBeGreaterThanOrEqual(3);
-  expect(within(chart).getByText("55")).toBeInTheDocument();
-  expect(within(chart).getByText("57")).toBeInTheDocument();
-  // A real time axis: at least four weekly dates, not one date under one dot.
-  const texts = [...chart.querySelectorAll("text")].map((t) => t.textContent);
-  expect(texts.filter((t) => /^\d\d\/\d\d$/.test(t ?? "")).length).toBeGreaterThanOrEqual(4);
+  const weight = await screen.findByRole("region", { name: "Cân nặng" });
+  expect(await within(weight).findByText(averageLine("Cân nặng trung bình 56 kg"))).toBeVisible();
+  expect(within(weight).queryByRole("img")).toBeNull();
+  expect(weight.querySelector("svg[role=img]")).toBeNull();
 });
 
 it("shows the average without a rate while the 14-day rate is unknown", async () => {
@@ -387,7 +410,8 @@ it("shows the average without a rate while the 14-day rate is unknown", async ()
 });
 
 it("reads a weigh-in where a finger lands on the weight chart, as in Health", async () => {
-  openProgress({ ...EMPTY, weighIns: weighIns(2) });
+  // Three weigh-ins: the fewest a chart is drawn for.
+  openProgress({ ...EMPTY, weighIns: weighIns(3) });
   const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
   // jsdom lays nothing out: the chart is 320 units drawn 320 px wide.
   chart.getBoundingClientRect = () =>
@@ -396,7 +420,7 @@ it("reads a weigh-in where a finger lands on the weight chart, as in Health", as
   const readout = () => chart.querySelector("[data-readout] text")?.textContent;
   expect(readout()).toBe("01/10 · 80 kg");
   fireEvent.pointerMove(chart, { clientX: 320, buttons: 1 });
-  expect(readout()).toBe("02/10 · 79,9 kg");
+  expect(readout()).toBe("03/10 · 79,8 kg");
   fireEvent.pointerLeave(chart);
   expect(chart.querySelector("[data-readout]")).toBeNull();
 });
@@ -443,6 +467,7 @@ it("leaves the room right of today bare on a short weight axis", async () => {
   openProgress({
     ...EMPTY,
     weighIns: [
+      { day: addDays(today, -2), kg: 56.4, status: "ok" },
       { day: addDays(today, -1), kg: 56.3, status: "ok" },
       { day: today, kg: 56.2, status: "ok" },
     ],
@@ -452,9 +477,11 @@ it("leaves the room right of today bare on a short weight axis", async () => {
     .map((t) => t.textContent ?? "")
     .filter((t) => /^\d\d\/\d\d$/.test(t));
   expect(dates.at(-1)).toBe(ddmm(today));
-  expect(dates).toContain(ddmm(addDays(today, -1)));
+  // A week of days is thinned to four dates at most, counted back from today.
+  expect(dates.length).toBeLessThanOrEqual(4);
+  expect(dates).toContain(ddmm(addDays(today, -2)));
   for (const later of [1, 2, 3]) expect(dates).not.toContain(ddmm(addDays(today, later)));
-  // Each date has its line, today's the last, with the plot running on past it.
+  // Each date has its tick, today's the last, with the plot running on past it.
   expect(verticals(chart).map(Number)).toEqual(dateXs(chart));
   expect(Math.max(...dateXs(chart))).toBeLessThan(278 - 80);
 });
@@ -490,31 +517,47 @@ it("centres each date on its line, nudging only one that would clip, and never o
   expect(Number(left?.getAttribute("x"))).toBeGreaterThan(Number(verticals(wide)[0]));
   expect(right?.getAttribute("x")).toBe(verticals(wide)[1]);
   cleanup();
-  // Every day of a month: thinned from the newest back, each line with its date, none touching.
+  // Every day of a month: thinned from the newest back to four dates at most (more read as a
+  // ruler), each tick with its date, none touching.
   const dense = chart(Array.from({ length: 31 }, (_, x) => ({ x, label: `${x + 10}/10` })));
   const xs = dateXs(dense);
   expect(xs.at(-1)).toBe(278);
-  expect(xs.length).toBeGreaterThanOrEqual(5);
+  expect(xs.length).toBeGreaterThanOrEqual(3);
+  expect(xs.length).toBeLessThanOrEqual(4);
+  // A tick under the plot for each date, never a line through the plot.
+  for (const tick of dense.querySelectorAll("line:not([stroke-dasharray])"))
+    expect(Number(tick.getAttribute("y2")) - Number(tick.getAttribute("y1"))).toBe(4);
   for (const [i, x] of xs.entries()) if (i > 0) expect(x - (xs[i - 1] ?? 0)).toBeGreaterThan(33);
   expect(verticals(dense).map(Number)).toEqual(xs);
 });
 
-it("asks for three weigh-ins before showing a trend", async () => {
+it("shows two weigh-ins as two plain numbers, and a chart only from the third", async () => {
   openProgress({ ...EMPTY, weighIns: weighIns(2) });
   expect(await screen.findByText("Cần 3 lần cân để có cân nặng trung bình.")).toBeInTheDocument();
   // The number typed still leads.
-  expect(screen.getByText("79,9")).toBeInTheDocument();
-  // The weigh-ins already show as dots; the average's line waits for the third.
-  const chart = screen.getByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
+  const weight = region("Cân nặng");
+  expect(weight.querySelector(".t-metric-xl")).toHaveTextContent("79,9");
+  // No chart: two dots on an empty grid said less than the two numbers and their change.
+  expect(within(weight).queryByRole("img", { name: "Biểu đồ cân nặng 12 tuần" })).toBeNull();
+  expect(weight.querySelector("svg[role=img]")).toBeNull();
+  const pair = within(weight).getByRole("img", { name: "Cân nặng: từ 80 tới 79,9 kg" });
+  expect(pair).toHaveAttribute("data-two-points");
+  expect(pair.textContent).toBe("01/1080→02/1079,9kg-0,1 kg");
+  expect(screen.queryByText("Chấm: từng lần cân")).toBeNull();
+  cleanup();
+
+  // The third weigh-in brings the chart: the dots, on their own short axis mid-chart.
+  openProgress({ ...EMPTY, weighIns: weighIns(3) });
+  const chart = await screen.findByRole("img", { name: "Biểu đồ cân nặng 12 tuần" });
   expect(chart.querySelectorAll("polyline")).toHaveLength(0);
-  expect(chart.querySelectorAll("circle")).toHaveLength(2);
-  // Two days of data sit mid-chart on their own short axis, not pinned to an edge or to today.
+  expect(chart.querySelectorAll("circle")).toHaveLength(3);
   for (const c of chart.querySelectorAll("circle")) {
     const cx = Number(c.getAttribute("cx"));
     expect(cx).toBeGreaterThan(70);
     expect(cx).toBeLessThan(230);
   }
   expect(screen.getByText("Chấm: từng lần cân")).toBeInTheDocument();
+  expect(document.querySelector("[data-two-points]")).toBeNull();
 });
 
 it("renders an empty progress without crashing", async () => {
@@ -564,13 +607,18 @@ it("shows BMI with the Vietnamese band and WHtR", async () => {
     name: "BMI 25,7, mức béo phì. Giảm 0,4 trong 2 tuần.",
   });
   // 79,9 → 78,7 kg is BMI 26,1 → 25,7: the 25 cut-off and the two zones it parts, named.
-  expect(chartWords(chart)).toEqual(["25", "béo phì", "thừa cân"]);
+  // The line's last point says the reading, as the gauge prints it.
+  expect(chartWords(chart)).toEqual(["25", "25,7", "béo phì", "thừa cân"]);
+  expect(chart.querySelector("[data-end-label]")?.textContent).toBe("25,7");
   expect(chart.querySelector(".fill-zone-watch")).not.toBeNull();
   expect(chart.querySelector(".fill-zone-high")).not.toBeNull();
-  // The zone names sit on a halo in the card colour, readable on any stripe.
+  // The zone names sit on their stripes with no halo (it drew a card-coloured blot on the band),
+  // and the stripes are clipped to the plot's rounded corners.
   const name = within(chart).getByText("béo phì");
-  expect(name).toHaveAttribute("paint-order", "stroke");
-  expect(name).toHaveClass("stroke-card");
+  expect(name).not.toHaveAttribute("paint-order");
+  expect(name).toHaveClass("fill-text-2");
+  expect(chart.querySelector("clipPath rect")).toHaveAttribute("rx", "8");
+  expect(name.closest("g[clip-path]")).not.toBeNull();
   fireEvent.click(within(body).getByRole("button", { name: "Tìm hiểu thêm về BMI và vòng eo" }));
   expect(await sheetTitles()).toEqual([
     explain({ ruleId: "body.measures" }).titleVi,
@@ -636,8 +684,8 @@ it("draws BMI only since a confirmed jump, over the zones it touches, named in w
   );
   // No band over the plot: the 18,5 cut-off alone on the side, the two zones it parts named. The
   // old 70 kg (BMI 22,9) stretches nothing.
-  expect(chartWords(chart)).toEqual(["18,5", "thiếu cân", "thấp"]);
-  expect(chart.querySelectorAll("rect")).toHaveLength(2);
+  expect(chartWords(chart)).toEqual(["18,5", "18,6", "thiếu cân", "thấp"]);
+  expect(chart.querySelectorAll("g[clip-path] rect")).toHaveLength(2);
   expect(chart.querySelector("polygon")).toBeNull();
   // The reading itself is "thấp": "thiếu cân" names only the stripe under 18,5.
   expect(body.textContent?.replace(chart.textContent ?? "", "")).not.toMatch(/thiếu cân/u);
@@ -663,9 +711,9 @@ it("widens the BMI chart to the nearest cut-off and says a rise in words", async
   const chart = within(body).getByRole("img", {
     name: "BMI 21,6, mức bình thường. Tăng 0,4 trong 4 tuần.",
   });
-  expect(chartWords(chart)).toEqual(["20", "bình thường", "thấp"]);
-  // Four weeks: a date every week, today last.
-  expect(dateXs(chart)).toHaveLength(5);
+  expect(chartWords(chart)).toEqual(["20", "21,6", "bình thường", "thấp"]);
+  // Four weeks: five weekly dates would crowd the axis, so every other one, today last.
+  expect(dateXs(chart)).toHaveLength(3);
   expect([...chart.querySelectorAll("text")].at(-1)?.textContent).toBe(ddmm(today));
 });
 
@@ -736,7 +784,7 @@ it("lists a lift's strength in plain words, next target and the expected range",
   openProgress();
   const strength = await screen.findByRole("region", { name: "Sức mạnh" });
   expect(within(strength).getByRole("heading", { name: "Đẩy ngực ngang" })).toBeInTheDocument();
-  expect(within(strength).getByText("80", { ignore: "svg text" })).toBeInTheDocument();
+  expect(strength.querySelector(".t-metric")).toHaveTextContent("80");
   expect(within(strength).getByText("Sức nâng tối đa (ước tính)")).toBeInTheDocument();
   expect(within(strength).getByText("Buổi tới: 62,5 kg × 6–10 lần")).toBeInTheDocument();
   // One short line; the long explanation moved to the library.
@@ -744,16 +792,12 @@ it("lists a lift's strength in plain words, next target and the expected range",
     within(strength).getByText("Đang giảm cân: giữ được mức tạ cũ đã là tốt."),
   ).toBeInTheDocument();
   expect(strength.textContent).not.toMatch(/Mỗi người một khác|không cần thử tạ nặng/);
-  const chart = within(strength).getByRole("img");
-  expect(chart).toHaveAccessibleName("Sức nâng tối đa (ước tính) của Đẩy ngực ngang");
-  expect(chart.innerHTML).not.toContain("NaN");
-  // UX-2: the scale is labelled, in round numbers; UX-1: the points are drawn as dots too.
-  expect(chart.textContent).toBe("7678808213/1020/10");
-  expect(chart.querySelectorAll("line[stroke-dasharray]")).toHaveLength(4);
-  expect(chart.querySelectorAll("circle")).toHaveLength(2);
-  expect(verticals(chart)).toHaveLength(2);
-  expect(touch(chart, 320)).toBe("20/10 · 80 kg");
-  fireEvent.pointerLeave(chart);
+  // Two sessions: the two estimates as plain numbers and their change, not a chart.
+  const pair = within(strength).getByRole("img");
+  expect(pair).toHaveAccessibleName("Sức nâng tối đa (ước tính) của Đẩy ngực ngang");
+  expect(pair).toHaveAttribute("data-two-points");
+  expect(pair.textContent).toBe("13/1078,7→20/1080kg+1,3 kg");
+  expect(strength.querySelector("svg[role=img]")).toBeNull();
   fireEvent.click(
     within(strength).getByRole("button", { name: "Cách Forge tính tạ bài Đẩy ngực ngang" }),
   );
@@ -761,6 +805,36 @@ it("lists a lift's strength in plain words, next target and the expected range",
     explain({ ruleId: "progression.double" }).titleVi,
     explain({ ruleId: "progress.e1rm_trend" }).titleVi,
   ]);
+});
+
+it("draws a lift's chart from three sessions on, its last point labelled", async () => {
+  openProgress({
+    ...FULL,
+    lifts: [
+      {
+        ...FULL.lifts[0]!,
+        points: [
+          { day: "2026-10-06", e1rm: 77 },
+          { day: "2026-10-13", e1rm: 78.7 },
+          { day: "2026-10-20", e1rm: 80 },
+        ],
+      },
+    ],
+  });
+  const strength = await screen.findByRole("region", { name: "Sức mạnh" });
+  const chart = within(strength).getByRole("img");
+  expect(chart).toHaveAccessibleName("Sức nâng tối đa (ước tính) của Đẩy ngực ngang");
+  expect(chart.innerHTML).not.toContain("NaN");
+  // UX-2: the scale is labelled, in round numbers; UX-1: the points are drawn as dots too.
+  expect(chartWords(chart)).toEqual(["76", "78", "80", "80 kg", "82"]);
+  expect(chart.querySelector("[data-end-label]")?.textContent).toBe("80 kg");
+  expect(chart.querySelectorAll("line[stroke-dasharray]")).toHaveLength(4);
+  expect(chart.querySelectorAll("circle")).toHaveLength(3);
+  // A short tick and a date for each session, no line through the plot.
+  expect(verticals(chart)).toHaveLength(3);
+  expect(verticals(chart).map(Number)).toEqual(dateXs(chart));
+  expect(touch(chart, 320)).toBe("20/10 · 80 kg");
+  expect(document.querySelector("[data-two-points]")).toBeNull();
 });
 
 it("does not draw an empty chart for a lift with one session (UX-1)", async () => {
@@ -773,9 +847,9 @@ it("does not draw an empty chart for a lift with one session (UX-1)", async () =
   // No chart yet: the session so far as a dot, and how many more it needs.
   expect(within(strength).queryByRole("img", { name: /^Sức nâng tối đa/ })).toBeNull();
   expect(
-    within(strength).getByRole("img", { name: "Đã có 1 buổi, cần 2 buổi để vẽ biểu đồ" }),
+    within(strength).getByRole("img", { name: "Đã có 1 buổi, cần 3 buổi để vẽ biểu đồ" }),
   ).toBeInTheDocument();
-  expect(within(strength).getByText("Cần thêm 1 buổi để vẽ biểu đồ")).toBeInTheDocument();
+  expect(within(strength).getByText("Cần thêm 2 buổi để vẽ biểu đồ")).toBeInTheDocument();
 });
 
 it("explains the strength range and says when the next load is still to find", async () => {
