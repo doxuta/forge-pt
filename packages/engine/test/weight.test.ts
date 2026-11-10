@@ -8,6 +8,7 @@ import {
   isPlausibleWeight,
   latestWaist,
   outlierRef,
+  syncOpSchema,
   type TrendPoint,
   trendRate,
   type WaistLog,
@@ -244,6 +245,22 @@ describe("a gap of more than a week between weigh-ins", () => {
     // 10-28 after 10-20: on 11-03, 14 days back is 10-20, the last day before the gap.
     expect(rateNow(weightTrend([...before, ...daily("2026-10-28", 7)]))).toBeNull();
     expect(rateNow(weightTrend([...before, ...daily("2026-10-28", 15)]))).not.toBeNull();
+  });
+});
+
+describe("weighin.log op", () => {
+  it("carries a weight in the 30–250 kg range and when it was typed, nothing else", () => {
+    const op = {
+      op: "weighin.log",
+      id: "6f1c1d1e-8f7a-4c1b-9d55-0c7f0e9d2a11",
+      kg: 62.4,
+      at: "2026-11-09T00:30:00.000Z",
+    };
+    expect(syncOpSchema.parse(op)).toEqual(op);
+    // A yes to the far-off question is never queued: the key is stripped.
+    expect(syncOpSchema.parse({ ...op, confirm: true })).toEqual(op);
+    for (const bad of [{ kg: 29.9 }, { kg: 250.1 }, { kg: "62,4" }, { at: "2026-11-09" }])
+      expect(syncOpSchema.safeParse({ ...op, ...bad }).success, JSON.stringify(bad)).toBe(false);
   });
 });
 

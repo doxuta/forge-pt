@@ -3,4 +3,21 @@ export default {
   // Cân nặng (WeighInSheet): the steps under the field
   "Giảm {step} kg": "{step} kg less",
   "Tăng {step} kg": "{step} kg more",
+
+  // A weigh-in typed with no connection (WeighInSheet, WeightCard)
+  "Đã giữ {kg} kg trên máy này.": "{kg} kg is kept on this phone.",
+  "Đã giữ số cân hôm nay trên máy này.": "Today's weight is kept on this phone.",
+  "Đã giữ {kg} kg của ngày {day} trên máy này.": "{kg} kg from {day} is kept on this phone.",
+  "Đã giữ số cân ngày {day} trên máy này.": "The weight from {day} is kept on this phone.",
+  "Khi kết nối lại được, Forge sẽ tự gửi.": "Forge sends it once the connection is back.",
+  "Chờ kết nối để gửi": "Waiting for a connection",
+  // One the server refused
+  "Máy chủ không nhận {kg} kg của ngày {day} nên số đó chưa được tính.":
+    "The server didn't take {kg} kg from {day}, so it isn't counted.",
+  "Máy chủ không nhận lần cân ngày {day} nên số đó chưa được tính.":
+    "The server didn't take the weigh-in from {day}, so it isn't counted.",
+  "Hãy nhập lại số cân sáng nay. Nếu vẫn không được, xem lại ngày giờ trên điện thoại.":
+    "Enter this morning's weight again. If it still fails, check the date and time on your phone.",
+  "Bỏ số đó": "Drop that number",
+  "Có lần cân chưa lưu được": "A weigh-in wasn't saved",
 } satisfies Record<string, string>;

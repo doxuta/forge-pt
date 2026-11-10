@@ -41,6 +41,30 @@ export function savedTargets(): TodayTargets | null {
   return saved?.day === localDate(new Date()) ? saved : null;
 }
 
+/** What the weight tile and the weigh-in sheet read of the targets. */
+export type SavedWeights = Pick<
+  TodayTargets,
+  "day" | "weighIn" | "lastWeighIn" | "recentWeighIns" | "trendKg"
+>;
+
+/**
+ * The weigh-ins of the copy last saved on this device, whatever its day: on a morning with no
+ * connection the weight tile and the weigh-in sheet still have the last weight to start from. An
+ * older copy's "today" is over, so its weigh-in of that day is only the last one.
+ */
+export function savedWeights(): SavedWeights | null {
+  const saved = readCopy<TodayTargets>(SAVED_TARGETS);
+  const day = localDate(new Date());
+  if (!saved || saved.day === day) return saved;
+  return {
+    day,
+    weighIn: null,
+    lastWeighIn: saved.lastWeighIn ?? null,
+    recentWeighIns: saved.recentWeighIns ?? [],
+    trendKg: saved.trendKg,
+  };
+}
+
 /**
  * Pregnant or breastfeeding (status paused_screening): energy needs rise above maintenance, so no
  * kcal figure is shown as a target. NASEM 2023 DRI for Energy, tables 5-13 and 5-14: tissue
