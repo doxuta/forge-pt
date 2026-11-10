@@ -6,6 +6,7 @@ import {
   imagesFor,
   type Say,
   SITE_HOW_VI,
+  SITE_SHORT_VI,
   SITE_VI,
 } from "@forge/content";
 import {
@@ -34,9 +35,13 @@ import { useState } from "react";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  DumbbellIcon,
   EyeIcon,
   EyeOffIcon,
   InfoIcon,
+  MealIcon,
+  RulerIcon,
+  ScaleIcon,
 } from "../components/icons.tsx";
 import { axisTicks, dayTicks, LineChart, PLOT_WIDTH } from "../components/LineChart.tsx";
 import { ModalSheet, SheetTitle } from "../components/ModalSheet.tsx";
@@ -44,7 +49,15 @@ import { savedLine } from "../components/NextSessionCard.tsx";
 import { hoursVi } from "../components/SleepSheet.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { NO_KCAL_TARGET_SHORT } from "../components/TargetCard.tsx";
-import { ActionRow, GlassButton, LinkRow, MoreRow, Panel, Section } from "../components/ui.tsx";
+import {
+  ActionRow,
+  EmptyState,
+  GlassButton,
+  LinkRow,
+  MoreRow,
+  Panel,
+  Section,
+} from "../components/ui.tsx";
 import { WeekSummary } from "../components/WeekSummary.tsx";
 import { averageNote, rateWords } from "../components/WeightCard.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
@@ -147,6 +160,7 @@ type Why = { reasons: Reason[]; topics?: string[] };
 function Progress() {
   const { data, isError, error } = useQuery(progressQueryOptions);
   const [hidden, toggleHidden] = useHiddenNumbers();
+  const navigate = useNavigate();
   const [why, setWhy] = useState<Why | null>(null);
   // A copy saved on an earlier day ends on a day that was still being logged. FoodCalendar judges
   // every day but today, so that day is left out of it.
@@ -248,9 +262,16 @@ function Progress() {
           <Section id="tien-do-suc-manh" title={t("Sức mạnh")}>
             <div className={CARD}>
               {data.lifts.length === 0 && (
-                <p className="t-sub">
+                <EmptyState
+                  Icon={DumbbellIcon}
+                  tone="workout"
+                  action={{
+                    label: t("Xem buổi tiếp theo"),
+                    onClick: () => void navigate({ to: "/" }),
+                  }}
+                >
                   {t("Tập vài buổi có bài chính để thấy sức mạnh tăng thế nào.")}
-                </p>
+                </EmptyState>
               )}
               <div className="divide-y divide-separator">
                 {data.lifts.map((lift) => (
@@ -340,6 +361,7 @@ function InBodyWeight({ last }: { last: { day: string; kg: number } }) {
 const LINE = "InBody {day} lúc {time}: {kg} kg, máy và giờ đo khác nên không tính vào trung bình.";
 
 function WeightBody({ data }: { data: ProgressView }) {
+  const navigate = useNavigate();
   const { rateKgPerWeek, projection, projectionHeld } = data;
   // A confirmed jump restarts the average; what came before it (an old scale, a typo) is another
   // regime, and plotting it would stretch the axis from 56 to 70 kg. The chart starts there.
@@ -366,7 +388,19 @@ function WeightBody({ data }: { data: ProgressView }) {
       <InBodyWeight last={lastWeighIn} />
     </div>
   );
-  if (!lastWeighIn) return <p className="t-sub">{t("Cần 3 lần cân để có cân nặng trung bình.")}</p>;
+  if (!lastWeighIn)
+    return (
+      <EmptyState
+        Icon={ScaleIcon}
+        tone="weight"
+        action={{
+          label: t("Ghi cân nặng"),
+          onClick: () => void navigate({ to: "/", search: { ghi: "can-nang" } }),
+        }}
+      >
+        {t("Cần 3 lần cân để có cân nặng trung bình.")}
+      </EmptyState>
+    );
   // x = days since the first point on the chart (weigh-ins start before the average does).
   const days = [...trend.slice(0, 1).map((t) => t.day), ...weighIns.map((w) => w.day)].sort();
   // At least the last week up to today, as Health's W view, growing with the data (the owner found
@@ -743,8 +777,9 @@ function WaistBody({ data }: { data: ProgressView }) {
 }
 
 /**
- * "Số đo": each site's latest value and its change over 4 weeks in words; a tap opens its history.
- * Sites never measured stay listed, so the list says what is left to measure.
+ * "Số đo": each measured site's latest value and its change over 4 weeks in words; a tap opens its
+ * history. The sites never measured are named in one last row, so the list still says what is left
+ * to measure; with none measured the card is one sentence and the way to the measuring page.
  */
 function Girths() {
   const online = useOnline();
@@ -752,16 +787,29 @@ function Girths() {
   const [hidden] = useHiddenNumbers();
   const navigate = useNavigate();
   const [open, setOpen] = useState<GirthReading | null>(null);
+  const measured = data?.readings.filter((r) => r.last) ?? [];
+  const unmeasured = data?.readings.filter((r) => !r.last) ?? [];
   return (
     <Section id="tien-do-so-do" title={t("Số đo")}>
       {data?.due && (
         <p className="mb-2 px-[calc(var(--margin)+16px)] t-sub">{dueText(data.cadenceDays, SAY)}</p>
       )}
-      {data ? (
+      {data && measured.length === 0 ? (
+        // Nothing measured yet: not eleven "Chưa đo" rows, one card that says why and where.
+        <div className={CARD}>
+          <EmptyState
+            Icon={RulerIcon}
+            tone="weight"
+            action={{ label: t("Nhập số đo"), onClick: () => void navigate({ to: "/so-do" }) }}
+          >
+            {t("Chưa có số đo nào. Thước dây cho thấy lên cơ hay lên mỡ rõ hơn cái cân.")}
+          </EmptyState>
+        </div>
+      ) : data ? (
         <div className="rows">
-          {data.readings.map((r) => {
-            const inner = (
-              <>
+          {measured.map((r) => (
+            <div key={r.site}>
+              <button type="button" className="row" onClick={() => setOpen(r)}>
                 <span className="min-w-0 flex-1">
                   <span className="block">{t(SITE_VI[r.site])}</span>
                   <span className="block t-foot text-text-2">{girthChange(r, hidden, SAY)}</span>
@@ -769,21 +817,20 @@ function Girths() {
                 {r.last && (
                   <span className="shrink-0 font-semibold text-body-text">{`${shown(numberVi(r.last.cm), hidden)} cm`}</span>
                 )}
-              </>
-            );
-            return (
-              <div key={r.site}>
-                {r.last ? (
-                  <button type="button" className="row" onClick={() => setOpen(r)}>
-                    {inner}
-                    <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
-                  </button>
-                ) : (
-                  <div className="row">{inner}</div>
-                )}
-              </div>
-            );
-          })}
+                <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
+              </button>
+            </div>
+          ))}
+          {/* The sites never measured, named in one row: what is left to measure, not a row each. */}
+          {unmeasured.length > 0 && (
+            <div>
+              <p className="px-4 py-3 t-sub text-text-2">
+                {t("Chưa đo: {sites}.", {
+                  sites: unmeasured.map((r) => t(SITE_SHORT_VI[r.site]).toLowerCase()).join(", "),
+                })}
+              </p>
+            </div>
+          )}
         </div>
       ) : (
         <p className="px-[calc(var(--margin)+16px)] t-sub text-text-2" role="status">
@@ -791,9 +838,11 @@ function Girths() {
           {isError || !online ? t("Không tải được số đo.") : t("Đang tải…")}
         </p>
       )}
-      <ActionRow className="mt-3" onClick={() => void navigate({ to: "/so-do" })}>
-        {t("Nhập số đo")}
-      </ActionRow>
+      {(!data || measured.length > 0) && (
+        <ActionRow className="mt-3" onClick={() => void navigate({ to: "/so-do" })}>
+          {t("Nhập số đo")}
+        </ActionRow>
+      )}
       {open && data && (
         <GirthSheet reading={open} body={data} hidden={hidden} onClose={() => setOpen(null)} />
       )}
@@ -1062,7 +1111,8 @@ function DayRings({ d, hidden, noKcal }: { d: FoodDay; hidden: boolean; noKcal: 
               r={r}
               fill="none"
               stroke="currentColor"
-              strokeOpacity={0.2}
+              // As Hôm nay's rings: an empty track must still read as a ring.
+              strokeOpacity={0.28}
               strokeWidth={W}
             />
             {share > 0 && (
@@ -1132,6 +1182,7 @@ function dayWords(d: FoodDay, today: string, hidden: boolean, { noKcal, ceiling 
  */
 export function FoodCalendar({ fallback, limits }: { fallback: FoodDay[]; limits: Limits }) {
   const [hidden] = useHiddenNumbers();
+  const navigate = useNavigate();
   const { noKcal, ceiling } = limits;
   const today = localDate(new Date());
   const thisMonth = today.slice(0, 7);
@@ -1268,7 +1319,18 @@ export function FoodCalendar({ fallback, limits }: { fallback: FoodDay[]; limits
         </div>
       )}
       {days.every((d) => d.kcal === null) && month === thisMonth ? (
-        <p className="mt-3 t-sub">{t("Ghi món ăn ở Hôm nay để thấy mỗi ngày bạn ăn bao nhiêu.")}</p>
+        <div className="mt-3">
+          <EmptyState
+            Icon={MealIcon}
+            tone="kcal"
+            action={{
+              label: t("Ghi bữa ăn"),
+              onClick: () => void navigate({ to: "/", search: { ghi: "an" } }),
+            }}
+          >
+            {t("Ghi món ăn ở Hôm nay để thấy mỗi ngày bạn ăn bao nhiêu.")}
+          </EmptyState>
+        </div>
       ) : (
         logged.length > 0 && (
           <p className="mt-3 t-sub">
@@ -1310,16 +1372,20 @@ const CHECK_NAME = {
 } as const;
 
 function CheckRow({
+  show = true,
   label,
   tone,
   mark,
   text,
 }: {
+  /** False while there is too little logged to read this row: it is named in one line instead. */
+  show?: boolean;
   label: string;
   tone: keyof typeof CHECK_NAME;
   mark: CheckMark;
   text: string;
 }) {
+  if (!show) return null;
   return (
     <li className="flex min-h-11 items-start gap-3 py-2">
       <span aria-hidden className={`mt-1.5 size-2.5 shrink-0 rounded-full ${CHECK_DOT[mark]}`} />
@@ -1361,11 +1427,31 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
   ];
   const stepsVars = { steps: numberVi(steps.avg ?? 0), prev: numberVi(steps.prevAvg ?? 0) };
   const stepsKcal = numberVi(Math.abs(steps.diffKcal ?? 0));
+  // What last week cannot be read on yet. Four rows each saying "not enough to know" were most of
+  // this card for a new or lapsed user: they are one line now, with what would fill them.
+  const waiting = {
+    kcal:
+      (kcal.avg === null || kcal.target === null) &&
+      !(kcal.avg !== null && check.checkinStatus === "paused_screening"),
+    protein: protein.avg === null || protein.target === null,
+    sleep: sleep.avgMinutes === null,
+    steps: steps.avg === null,
+  };
+  const missing = list([
+    waiting.kcal && t("calo"),
+    waiting.protein && t("đạm"),
+    waiting.sleep && t("giấc ngủ"),
+    waiting.steps && t("bước chân"),
+  ]);
+  const foodNeed = INTAKE_MIN_DAYS - check.foodDaysLogged;
+  const sleepNeed = SLEEP_MIN_NIGHTS - sleep.nights;
   return (
     <>
       <p className="t-foot text-text-2">{t("7 ngày qua, không tính hôm nay.")}</p>
       <ul className="mt-1 divide-y divide-separator">
+        {/* A row only for what last week can be read on; the rest is one line under the list. */}
         <CheckRow
+          show={!waiting.kcal}
           label={t("Calo")}
           tone="kcal"
           mark={kcal.mark}
@@ -1389,6 +1475,7 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
           }
         />
         <CheckRow
+          show={!waiting.protein}
           label={t("Đạm")}
           tone="protein"
           mark={protein.mark}
@@ -1458,6 +1545,7 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
           }
         />
         <CheckRow
+          show={!waiting.sleep}
           label={t("Giấc ngủ")}
           tone="sleep"
           mark={sleep.mark}
@@ -1475,6 +1563,7 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
           }
         />
         <CheckRow
+          show={!waiting.steps}
           label={t("Bước chân")}
           tone="training"
           mark={steps.avg === null ? "unknown" : stepsDrop ? "low" : "ok"}
@@ -1499,6 +1588,19 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
           }
         />
       </ul>
+      {missing && (
+        <p className="mt-2 t-sub text-text-2">
+          {[
+            t("Chưa đủ dữ liệu để chấm: {items}.", { items: missing }),
+            (waiting.kcal || waiting.protein) &&
+              foodNeed > 0 &&
+              t("Ghi món thêm {n} ngày nữa là Forge chấm được.", { n: foodNeed }),
+            waiting.sleep && sleepNeed > 0 && t("Ghi giấc ngủ thêm {n} đêm nữa.", { n: sleepNeed }),
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        </p>
+      )}
       {check.flaggedDays > 0 && (
         <p className="mt-2 t-sub text-text-2">
           {t("Có {n} ngày khác thường: Forge không dùng số cân những ngày đó để chỉnh calo.", {

@@ -33,6 +33,59 @@ export const TONE_FIGURE: Record<Tone, string> = {
   streak: "text-training-text",
 };
 
+/** A tone's hue at 15 %, the disc behind an empty state's glyph (as ExerciseCover's own). */
+const TONE_SOFT: Record<Tone, string> = {
+  kcal: "bg-nutrition/15",
+  protein: "bg-protein/15",
+  workout: "bg-training/15",
+  weight: "bg-body/15",
+  streak: "bg-training/15",
+};
+
+/**
+ * An empty area with a job: its metric's glyph on a soft disc, one sentence in the label colour,
+ * and the one action that fills it, in the tint. Where nothing was logged or measured yet the app
+ * must pull, not show a grey sentence (critique 2026-11-11). Goes inside a card; without `action`
+ * it only says what is missing.
+ */
+export function EmptyState({
+  Icon,
+  tone,
+  action,
+  children,
+}: {
+  Icon: Icon;
+  tone: Tone;
+  action?: { label: string; onClick: () => void };
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <span
+        aria-hidden="true"
+        className={`flex size-10 shrink-0 items-center justify-center rounded-full ${TONE_SOFT[tone]} ${TONE_TEXT[tone]}`}
+      >
+        <Icon className="size-[22px]" />
+      </span>
+      <div className="min-w-0 flex-1">
+        {/* min-h-10: one line sits level with the disc. */}
+        <div className="flex min-h-10 items-center">
+          <p className="t-sub text-text">{children}</p>
+        </div>
+        {action && (
+          <button
+            type="button"
+            className="press-dim -mb-2 min-h-11 text-left t-body font-semibold text-ink"
+            onClick={action.onClick}
+          >
+            {action.label}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** A card: the card colour, 24px corners (concentric with Konsta's inset lists), 16px padding. */
 export function Panel({ className = "", children, ...rest }: ComponentProps<"section">) {
   return (

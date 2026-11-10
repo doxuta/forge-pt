@@ -25,7 +25,7 @@ import { t } from "../../lib/i18n.ts";
 import { numberVi } from "../../lib/numbers.ts";
 import { BowlIcon, ChevronRightIcon, CupIcon, MealIcon, RiceIcon } from "../icons.tsx";
 import { ModalSheet, SheetTitle } from "../ModalSheet.tsx";
-import { Section } from "../ui.tsx";
+import { EmptyState, Section } from "../ui.tsx";
 import {
   DayChoice,
   EatenAt,
@@ -243,10 +243,17 @@ function FoodLineSheet({
  * "Bữa hôm nay": today's dishes as an inset list grouped by meal and in the order eaten, each with
  * its time and each meal's calories in its header row; a tap on a dish opens it, to change or
  * delete it. The day switch in the header lists one of the 7 days before instead, to fix what was
- * logged there (online only: a past day has no copy on the device). No log button: the + in the
- * top bar is the one way in.
+ * logged there (online only: a past day has no copy on the device). With dishes there is no log
+ * button (the + in the top bar is the way in); an empty today offers the first meal through `onLog`.
  */
-export function MealsCard({ onNote }: { onNote: (note: UndoNote) => void }) {
+export function MealsCard({
+  onNote,
+  onLog,
+}: {
+  onNote: (note: UndoNote) => void;
+  /** Opens the meal sheet; absent, an empty day only says so. */
+  onLog?: () => void;
+}) {
   const titleId = useId();
   const today = localDate(new Date());
   // null: today, whichever day that is (Hôm nay left open overnight moves on with it); so is a
@@ -271,7 +278,8 @@ export function MealsCard({ onNote }: { onNote: (note: UndoNote) => void }) {
         action={
           <DayChoice
             value={day}
-            className="press-dim -my-3 min-h-11 t-body text-ink"
+            // h-11, not min-h: WebKit keeps a native select at its own 23pt under a min-height.
+            className="press-dim -my-3 h-11 t-body text-ink"
             onChange={(d) => setPicked(d === today ? null : d)}
           />
         }
@@ -284,9 +292,17 @@ export function MealsCard({ onNote }: { onNote: (note: UndoNote) => void }) {
               </p>
             )
           ) : data.items.length === 0 ? (
-            <p className="px-4 py-3 t-sub text-text-2">
-              {past ? t("Chưa ghi món nào ngày này.") : t("Chưa ghi món nào hôm nay.")}
-            </p>
+            // An empty day with a job: the meal glyph and, for today, the one action that fills it.
+            <div className="p-4">
+              <EmptyState
+                Icon={MealIcon}
+                tone="kcal"
+                {...(!past &&
+                  onLog && { action: { label: t("Ghi bữa đầu tiên"), onClick: onLog } })}
+              >
+                {past ? t("Chưa ghi món nào ngày này.") : t("Chưa ghi món nào hôm nay.")}
+              </EmptyState>
+            </div>
           ) : (
             MEALS.map(([meal, label]) => {
               const items = data.items.filter((item) => mealOf(item.loggedAt) === meal);

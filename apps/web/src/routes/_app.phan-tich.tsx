@@ -23,12 +23,21 @@ import {
   EyeIcon,
   EyeOffIcon,
   QuestionIcon,
+  RulerIcon,
   XIcon,
 } from "../components/icons.tsx";
 import { HowButton, Reading, type ReadingDetail, ReadingSheet } from "../components/Reading.tsx";
 import { SleepSheet } from "../components/SleepSheet.tsx";
 import { TabPage } from "../components/TabPage.tsx";
-import { ActionRow, GlassButton, LinkRow, MoreRow, Panel, Section } from "../components/ui.tsx";
+import {
+  ActionRow,
+  EmptyState,
+  GlassButton,
+  LinkRow,
+  MoreRow,
+  Panel,
+  Section,
+} from "../components/ui.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
 import { analysisQueryOptions, type BodyAnalysisView, saveFocus } from "../data/analysis.ts";
 import { ApiError, failureText } from "../lib/api.ts";
@@ -199,6 +208,11 @@ function Summary({ a, focus }: { a: BodyAnalysis; focus: FocusView }) {
   const waiting = focus.pending
     .filter((p) => p.needs.includes("ankle") && !applied.includes(p.muscle))
     .map((p) => p.muscle);
+  const [run, sheet] = useBodyAction();
+  const first = a.missing[0];
+  // The whole line as the sentence (its reason speaks of "it"), its first part as the action.
+  const line = first ? inLang(first.text.vi, first.text.en) : "";
+  const [what] = whatAndWhy(line);
   return (
     <Section id="phan-tich-tom-tat" title={t("Tóm tắt")}>
       <div className={CARD}>
@@ -226,9 +240,45 @@ function Summary({ a, focus }: { a: BodyAnalysis; focus: FocusView }) {
             {t("Chờ đo cổ chân: {muscles}.", { muscles: list(waiting) })}
           </p>
         )}
+        {/* Too little to read anything (no frame, no scan): the first thing to measure, as the
+            card's one action, instead of a headline that only says what is missing. */}
+        {first && !a.frame && !a.mass && (
+          <div className="mt-4 border-t border-separator pt-4">
+            <EmptyState
+              Icon={RulerIcon}
+              tone="weight"
+              action={{ label: what, onClick: () => run(first.action) }}
+            >
+              {line}
+            </EmptyState>
+          </div>
+        )}
       </div>
+      {sheet}
     </Section>
   );
+}
+
+/**
+ * Runs a to-do's action, the way straight to what it asks for; the sleep sheet opens in place
+ * (render `sheet` outside the card).
+ */
+function useBodyAction(): [run: (action: BodyAction) => void, sheet: ReactNode] {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [sleeping, setSleeping] = useState(false);
+  const run = (action: BodyAction) => {
+    if (action.kind === "measure")
+      void navigate({ to: "/so-do", search: { vong: action.sites[0] } });
+    else if (action.kind === "rescan") void navigate({ to: "/inbody", search: { them: 1 } });
+    else if (action.kind === "weighIn") void navigate({ to: "/", search: { ghi: "can-nang" } });
+    else if (action.kind === "logSleep") setSleeping(true);
+    // The meal sheet belongs to Hôm nay.
+    else void navigate({ to: "/", search: { ghi: "an" } });
+  };
+  // The last logged night from Tiến độ's cached data, as LogMenu starts its picker.
+  const last = queryClient.getQueryData<ProgressView>(["progress"])?.sleep[0] ?? null;
+  return [run, sleeping && <SleepSheet last={last} onClose={() => setSleeping(false)} />];
 }
 
 const SOURCE_WORD: Record<LagSignal["source"], string> = { tape: "Thước dây", inbody: "InBody" };
@@ -927,21 +977,8 @@ export function whatAndWhy(line: string): [what: string, why: string] {
  * label colour, why under it in the secondary one (whole orange paragraphs read as nothing to do).
  */
 function Missing({ items }: { items: BodyAnalysis["missing"] }) {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [sleeping, setSleeping] = useState(false);
+  const [run, sheet] = useBodyAction();
   if (items.length === 0) return null;
-  const run = (action: BodyAction) => {
-    if (action.kind === "measure")
-      void navigate({ to: "/so-do", search: { vong: action.sites[0] } });
-    else if (action.kind === "rescan") void navigate({ to: "/inbody", search: { them: 1 } });
-    else if (action.kind === "weighIn") void navigate({ to: "/", search: { ghi: "can-nang" } });
-    else if (action.kind === "logSleep") setSleeping(true);
-    // The meal sheet belongs to Hôm nay.
-    else void navigate({ to: "/", search: { ghi: "an" } });
-  };
-  // The last logged night from Tiến độ's cached data, as LogMenu starts its picker.
-  const last = queryClient.getQueryData<ProgressView>(["progress"])?.sleep[0] ?? null;
   return (
     <Section id="phan-tich-can-do" title={t("Cần đo, ghi thêm")}>
       {/* Not body numbers: what to do and when, so Ẩn số leaves these whole. */}
@@ -961,7 +998,7 @@ function Missing({ items }: { items: BodyAnalysis["missing"] }) {
           );
         })}
       </div>
-      {sleeping && <SleepSheet last={last} onClose={() => setSleeping(false)} />}
+      {sheet}
     </Section>
   );
 }

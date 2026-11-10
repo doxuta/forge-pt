@@ -118,7 +118,9 @@ function Rings({ arcs }: { arcs: Array<{ tone: RingTone; bar: Bar }> }) {
                 r={r}
                 fill="none"
                 stroke="currentColor"
-                strokeOpacity={0.2}
+                // 0.28: at 0.2 an empty track was 1.2:1 on the card, and at zero the track is
+                // all there is to see (critique 2026-11-11).
+                strokeOpacity={0.28}
                 strokeWidth={STROKE}
               />
               {share > 0 && (
@@ -174,6 +176,7 @@ function Metric({
   value,
   of,
   left,
+  action,
 }: {
   tone: RingTone;
   label: string;
@@ -181,6 +184,8 @@ function Metric({
   /** "/ 2.100 kcal": the target, beside the figure. */
   of: string;
   left: string | null;
+  /** In place of `left`: the next step while there is nothing to count yet ("Ghi b\u1eefa \u0111\u1ea7u ti\u00ean"). */
+  action?: { label: string; onClick: () => void } | undefined;
 }) {
   return (
     <div>
@@ -190,10 +195,22 @@ function Metric({
           <span className="t-ring">{value}</span>
           <span className="t-foot font-semibold num">{of}</span>
         </span>
-        {/* Always there: the card keeps its height while the numbers load. */}
-        <span data-testid="ring-left" className="block min-h-5 t-foot text-text-2">
-          {left ?? "\u00a0"}
-        </span>
+        {action ? (
+          // -my-3: a 44pt target on the line's own 20px, so the card keeps its height.
+          <button
+            type="button"
+            data-testid="ring-left"
+            className="press-dim -my-3 block min-h-11 text-left t-foot font-semibold text-ink"
+            onClick={action.onClick}
+          >
+            {action.label}
+          </button>
+        ) : (
+          // Always there: the card keeps its height while the numbers load.
+          <span data-testid="ring-left" className="block min-h-5 t-foot text-text-2">
+            {left ?? "\u00a0"}
+          </span>
+        )}
       </dd>
     </div>
   );
@@ -205,7 +222,14 @@ function Metric({
  * after the profile check) and stays up offline: today's saved copies, or a dash until the
  * network is back. Logging goes through the "+" in the top bar.
  */
-export function SummaryCard({ onDetails }: { onDetails: () => void }) {
+export function SummaryCard({
+  onDetails,
+  onLog,
+}: {
+  onDetails: () => void;
+  /** Opens the meal sheet: the calorie line's next step while nothing is logged today. */
+  onLog?: () => void;
+}) {
   const titleId = useId();
   const online = useOnline();
   const [hidden] = useHiddenNumbers();
@@ -256,6 +280,10 @@ export function SummaryCard({ onDetails }: { onDetails: () => void }) {
   };
   const left = (kind: Kind, n: number | null, target: number | null, secret = hidden) =>
     n === null || target === null ? null : leftLine(kind, n, target, secret);
+  // Nothing logged today says nothing of what was eaten (as Việc hôm nay reads it): "Còn 2.580
+  // kcal" would say "ate nothing". The calorie line offers the first meal, the protein line says
+  // why it has no figure. A ceiling (kidney disease) keeps its line: it asks for nothing.
+  const unlogged = food.data !== undefined && food.data.items.length === 0;
   return (
     <>
       <Section
@@ -349,14 +377,21 @@ export function SummaryCard({ onDetails }: { onDetails: () => void }) {
               label={t("Calo")}
               value={figure(kcal)}
               of={of(kcalTarget, "kcal")}
-              left={left("kcal", kcal, kcalTarget)}
+              left={unlogged ? t("Chưa ghi món nào") : left("kcal", kcal, kcalTarget)}
+              action={
+                unlogged && onLog ? { label: t("Ghi bữa đầu tiên"), onClick: onLog } : undefined
+              }
             />
             <Metric
               tone={kidney ? "ceiling" : "protein"}
               label={kidney ? t("Đạm (tối đa)") : t("Đạm")}
               value={figure(protein)}
               of={of(proteinTarget, "g")}
-              left={left(kidney ? "ceiling" : "protein", protein, proteinTarget)}
+              left={
+                unlogged && !kidney
+                  ? t("Chưa ghi món nào")
+                  : left(kidney ? "ceiling" : "protein", protein, proteinTarget)
+              }
             />
             <Metric
               tone="workout"

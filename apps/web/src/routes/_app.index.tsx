@@ -89,10 +89,10 @@ function Home() {
           else openLog();
         }}
       />
-      <SummaryCard onDetails={() => setDetail(true)} />
+      <SummaryCard onDetails={() => setDetail(true)} onLog={openLog} />
       <Highlights />
       <MeasureDue />
-      <MealsCard onNote={setNote} />
+      <MealsCard onNote={setNote} onLog={openLog} />
       <IfThenCard />
       <TargetCard open={detail} onClose={() => setDetail(false)} />
       {logging && <FoodLogSheet onClose={closeLog} onNote={setNote} />}

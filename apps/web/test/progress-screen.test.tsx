@@ -1083,9 +1083,15 @@ it("names last week's likely reasons from the logs, and asks for logs it lacks",
   cleanup();
   openProgress(EMPTY);
   const empty = await screen.findByRole("region", { name: "Tuần qua" });
+  // What cannot be read yet has no row of its own ("not enough to know", four times over): one
+  // line names it and says what would fill it. Only the sessions row, which has a verdict, shows.
   expect(
-    within(empty).getByText("Mới ghi món 0/7 ngày, cần ít nhất 4 ngày để biết."),
+    within(empty).getByText(
+      "Chưa đủ dữ liệu để chấm: calo, đạm, giấc ngủ và bước chân. Ghi món thêm 4 ngày nữa là Forge chấm được. Ghi giấc ngủ thêm 3 đêm nữa.",
+    ),
   ).toBeInTheDocument();
+  expect(within(empty).getAllByRole("listitem")).toHaveLength(1);
+  expect(within(empty).queryByText(/cần ít nhất/)).toBeNull();
   expect(within(empty).getByText(/có thể do: tập ít buổi hơn kế hoạch\./)).toBeInTheDocument();
 });
 

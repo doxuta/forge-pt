@@ -122,6 +122,10 @@ function openToday(routes: Record<string, Reply> = {}, user: Owner = OWNER) {
 
 const ringsCard = () => screen.findByRole("region", { name: "Chỉ tiêu hôm nay" });
 const mealsCard = () => screen.findByRole("region", { name: "Bữa hôm nay" });
+// With nothing logged today the calorie line is no "Còn 2.360 kcal" (that reads "ate nothing"):
+// it is the next step, a button that opens the meal sheet; the protein line says nothing is logged.
+const FIRST_MEAL = "Ghi bữa đầu tiên";
+const NOT_LOGGED = "Chưa ghi món nào";
 const queued = async (): Promise<SyncOp[]> =>
   (await openUserDb("u1").outbox.toArray()).map((row) => row.op);
 // The share of the target a bar fills; null when nothing is drawn.
@@ -173,9 +177,16 @@ it("rings today's calories and protein against the targets and says what is left
 it("draws no bar before the first bite and no for typed-in numbers", async () => {
   openToday();
   const card = await ringsCard();
-  expect(await within(card).findByText("Còn 2.360 kcal")).toBeInTheDocument();
-  expect(within(card).getByText("Còn 160 g đạm")).toBeInTheDocument();
+  expect(await within(card).findByRole("button", { name: FIRST_MEAL })).toBeInTheDocument();
+  expect(within(card).getByText(NOT_LOGGED)).toBeInTheDocument();
+  expect(card.textContent).not.toMatch(/Còn/);
   expect(card.querySelector("[data-fill]")).toBeNull();
+  // The empty tracks are the whole picture at zero: drawn strong enough to read as rings.
+  for (const track of card.querySelectorAll("circle[stroke-opacity]"))
+    expect(Number(track.getAttribute("stroke-opacity"))).toBeGreaterThanOrEqual(0.28);
+  // The next step opens the meal sheet.
+  fireEvent.click(within(card).getByRole("button", { name: FIRST_MEAL }));
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
   expect(card.textContent).not.toContain("≈");
 });
 
@@ -237,14 +248,16 @@ it("hides every food number under Ẩn số, the rings' arcs too, but keeps the 
 it("keeps the card offline with today's saved targets, and a dash without them", async () => {
   // Online once: the targets of today are saved on this device.
   const first = openToday();
-  expect(await within(await ringsCard()).findByText("Còn 2.360 kcal")).toBeInTheDocument();
+  expect(
+    await within(await ringsCard()).findByRole("button", { name: FIRST_MEAL }),
+  ).toBeInTheDocument();
   first.unmount();
 
   onlineManager.setOnline(false);
   mockFetch({}); // every request fails
   const second = renderAt("/");
   let card = await ringsCard();
-  expect(await within(card).findByText("Còn 2.360 kcal")).toBeInTheDocument();
+  expect(await within(card).findByRole("button", { name: FIRST_MEAL })).toBeInTheDocument();
   expect(within(card).queryByText("Chỉ tiêu sẽ hiện khi có mạng.")).toBeNull();
   second.unmount();
 
@@ -252,7 +265,9 @@ it("keeps the card offline with today's saved targets, and a dash without them",
   localStorage.clear();
   onlineManager.setOnline(true);
   const third = openToday({ "/api/targets/today": [200, { ...TARGETS, day: YESTERDAY }] });
-  expect(await within(await ringsCard()).findByText("Còn 2.360 kcal")).toBeInTheDocument();
+  expect(
+    await within(await ringsCard()).findByRole("button", { name: FIRST_MEAL }),
+  ).toBeInTheDocument();
   third.unmount();
   onlineManager.setOnline(false);
   mockFetch({});
@@ -294,7 +309,7 @@ it("logs a Món quen dish in two taps and takes it back with Hoàn tác", async 
   expect(await within(await mealsCard()).findByText("Phở bò")).toBeInTheDocument();
 
   fireEvent.click(within(note).getByRole("button", { name: "Hoàn tác" }));
-  expect(await within(card).findByText("Còn 2.360 kcal")).toBeInTheDocument();
+  expect(await within(card).findByRole("button", { name: FIRST_MEAL })).toBeInTheDocument();
   expect((await queued()).at(-1)).toMatchObject({ op: "food.delete", id: log.id });
   expect(screen.queryByRole("status")).toBeNull();
   expect(
@@ -753,8 +768,12 @@ it("keeps the rings card's height while today's numbers load", async () => {
   expect(slots.map((s) => s.textContent)).toEqual(["\u00a0", "\u00a0", "\u00a0"]);
   for (const slot of slots) expect(slot).toHaveClass("min-h-5");
   release();
-  expect(await within(card).findByText("Còn 2.360 kcal")).toBe(slots[0]);
-  expect(within(card).getByText("Còn 160 g đạm")).toBe(slots[1]);
+  // Nothing logged: the calorie slot turns into the next step, a 44pt target on the same line
+  // height (-my-3), and the protein slot stays the same element.
+  const first = await within(card).findByRole("button", { name: FIRST_MEAL });
+  expect(first).toHaveAttribute("data-testid", "ring-left");
+  expect(first).toHaveClass("min-h-11", "-my-3");
+  expect(within(card).getByText(NOT_LOGGED)).toBe(slots[1]);
 });
 
 it("lists today's dishes by meal and deletes one with Hoàn tác", async () => {
@@ -823,11 +842,16 @@ it("groups today's dishes by meal with each meal's calories, no colour per meal"
   expect(dishIcon("Bánh mì thịt")).toBe(MealIcon);
 });
 
-it("says nothing is logged yet, with no log button of its own", async () => {
+it("says nothing is logged yet and offers the first meal, the one action of an empty day", async () => {
   openToday();
   const meals = await mealsCard();
   expect(await within(meals).findByText("Chưa ghi món nào hôm nay.")).toBeInTheDocument();
-  expect(within(meals).queryByRole("button")).toBeNull();
+  // The day switch is a select; the empty state's own action is the only button.
+  const buttons = within(meals).getAllByRole("button");
+  expect(buttons.map((b) => b.textContent)).toEqual([FIRST_MEAL]);
+  expect(buttons[0]).toHaveClass("min-h-11", "text-ink");
+  fireEvent.click(buttons[0] as HTMLElement);
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
 });
 
 it("counts dishes still waiting to be sent, but none the server refused", async () => {
@@ -1233,7 +1257,7 @@ it("logs a meal on yesterday at the time picked, and today's numbers never count
       return plain(input, init);
     });
     const card = await ringsCard();
-    expect(await within(card).findByText("Còn 2.360 kcal")).toBeInTheDocument();
+    expect(await within(card).findByRole("button", { name: FIRST_MEAL })).toBeInTheDocument();
 
     const sheet = await openSheet();
     const day = within(sheet).getByLabelText("Ngày");
@@ -1260,7 +1284,7 @@ it("logs a meal on yesterday at the time picked, and today's numbers never count
       }),
     ]);
     // Today's rings and list are as they were, not even for a moment.
-    expect(within(card).getByText("Còn 2.360 kcal")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: FIRST_MEAL })).toBeInTheDocument();
     expect(within(await mealsCard()).getByText("Chưa ghi món nào hôm nay.")).toBeInTheDocument();
     release();
   }));
@@ -1325,7 +1349,7 @@ it("lists yesterday's dishes from the day switch, to change or delete them there
     expect((await queued()).at(-1)).toMatchObject({ op: "food.delete", id: edit?.id });
     expect(await within(meals).findByText("Chưa ghi món nào ngày này.")).toBeInTheDocument();
     expect(within(meals).queryByText("Bún chả")).toBeNull();
-    expect(within(await ringsCard()).getByText("Còn 2.360 kcal")).toBeInTheDocument();
+    expect(within(await ringsCard()).getByRole("button", { name: FIRST_MEAL })).toBeInTheDocument();
 
     // Back on Hôm nay.
     fireEvent.change(day, { target: { value: TODAY } });

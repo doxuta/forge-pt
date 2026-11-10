@@ -200,6 +200,10 @@ it("says what InBody is in one line and opens the add sheet from the empty scree
       "InBody là máy đo lượng cơ, mỡ và nước trong cơ thể, cho từng tay, chân và thân.",
     ),
   ).toBeInTheDocument();
+  // The empty screen has a job: what a first result opens here, three lines, and one action.
+  expect(screen.getByText("Chưa có kết quả InBody")).toBeInTheDocument();
+  const unlocks = screen.getByRole("list", { name: "Một kết quả cho bạn thấy" });
+  expect(within(unlocks).getAllByRole("listitem")).toHaveLength(3);
   const sheet = await openSheet();
   expect(within(sheet).getByRole("button", { name: "Chụp hoặc chọn ảnh" })).toBeEnabled();
   expect(within(sheet).getByRole("button", { name: "Nhập tay" })).toBeEnabled();

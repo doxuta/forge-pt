@@ -843,6 +843,25 @@ it("reads a shoulder signal as the delts against the chest, and says nothing wit
   ).toBeInTheDocument();
 });
 
+it("offers the first thing to measure in the summary while there is too little to read", async () => {
+  // No scan and no tape: no frame, no muscle and fat. The headline alone only said what is missing.
+  const bare = { ...INPUT, scans: [], girths: {} };
+  const { router } = open("/phan-tich", { analysis: analyzeBody(bare), focus: focusView(bare) });
+  const summary = await section("Tóm tắt");
+  const actions = summary.getAllByRole("button");
+  expect(actions.map(text)).toEqual(["Đo cổ tay"]);
+  expect(
+    summary.getByText("Đo cổ tay: Forge cần nó để biết khung xương và mức tối đa của từng vòng."),
+  ).toBeInTheDocument();
+  fireEvent.click(actions[0] as HTMLElement);
+  await waitFor(() => expect(router.state.location.href).toBe("/so-do?vong=wrist"));
+});
+
+it("keeps the summary free of actions once the body can be read", async () => {
+  open();
+  expect((await section("Tóm tắt")).queryByRole("button")).toBeNull();
+});
+
 it("never preselects or mentions the delts for an owner with no shoulder reading", async () => {
   open();
   await screen.findByRole("heading", { level: 1, name: "Phân tích cơ thể" });

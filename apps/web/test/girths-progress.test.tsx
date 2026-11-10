@@ -1,4 +1,4 @@
-import { SITE_HOW_VI, SITE_VI } from "@forge/content";
+import { SITE_HOW_VI, SITE_SHORT_VI, SITE_VI } from "@forge/content";
 import { addDays, type ProgressView, readGirths, SITES, type Site } from "@forge/engine";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -94,7 +94,7 @@ function open(view = body()) {
 const girths = async () =>
   within((await screen.findByRole("region", { name: "Số đo" })) as HTMLElement);
 
-it("lists every site with its latest value and its change over 4 weeks in words", async () => {
+it("lists every measured site with its latest value and its change over 4 weeks in words", async () => {
   open();
   const s = await girths();
   const row = async (name: string) => (await s.findByText(name)).closest(".row") as HTMLElement;
@@ -106,8 +106,29 @@ it("lists every site with its latest value and its change over 4 weeks in words"
     "Gần như giữ nguyên so với 4 tuần trước",
   );
   expect((await row("Bắp chân")).textContent).toContain("Mới đo, cần thêm vài tuần để so");
-  expect((await row("Cổ chân")).textContent).toBe("Cổ chânChưa đo");
+  // The seven sites never measured are one row that names them, not seven "Chưa đo" rows.
+  expect(
+    s.getByText("Chưa đo: ngực, vai, cẳng tay, cổ tay, cổ, đùi, cổ chân."),
+  ).toBeInTheDocument();
+  expect(s.queryByText("Chưa đo")).toBeNull();
   expect(s.getByText("Đến lịch đo số đo (mỗi tuần). Mất khoảng 5 phút.")).toBeInTheDocument();
+});
+
+it("is one sentence and the way to the measuring page while nothing is measured", async () => {
+  const none = Object.fromEntries(SITES.map((site) => [site, []])) as unknown as BodyView["series"];
+  const { router } = open(
+    body({ series: none, readings: readGirths(none, "2026-12-10"), due: false, lastDay: null }),
+  );
+  const s = await girths();
+  expect(
+    await s.findByText("Chưa có số đo nào. Thước dây cho thấy lên cơ hay lên mỡ rõ hơn cái cân."),
+  ).toBeInTheDocument();
+  // No list of empty rows, and one action only.
+  expect(s.queryByText(/Chưa đo/)).toBeNull();
+  const actions = s.getAllByRole("button");
+  expect(actions.map((b) => b.textContent)).toEqual(["Nhập số đo"]);
+  fireEvent.click(actions[0] as HTMLElement);
+  await waitFor(() => expect(router.state.location.pathname).toBe("/so-do"));
 });
 
 it("opens a site's history with the change in full", async () => {
@@ -192,11 +213,12 @@ it("speaks English on the measurements card and its sheet", async () => {
     const waist = tr(SITE_VI.waist);
     const row = (await s.findByText(waist)).closest(".row") as HTMLElement;
     expect(row.textContent).toBe(`${waist}Down 2,6 cm from 4 weeks ago85,6 cm`);
-    const ankle = tr(SITE_VI.ankle);
-    expect((await s.findByText(ankle)).closest(".row")?.textContent).toBe(`${ankle}Not measured`);
-    expect((await s.findByText("Shoulders")).closest(".row")?.textContent).toBe(
-      "ShouldersNot measured",
-    );
+    // The sites never measured, named in one row.
+    const left = (["chest", "shoulder", "forearm", "wrist", "neck", "thigh", "ankle"] as const)
+      .map((site) => tr(SITE_SHORT_VI[site]).toLowerCase())
+      .join(", ");
+    expect(left).toContain("shoulders");
+    expect(await s.findByText(`Not measured: ${left}.`)).toBeInTheDocument();
     expect(ownWords(region.textContent)).not.toMatch(VI_MARKS);
     // The site's name comes from the content catalog; the sheet's own words are English.
     fireEvent.click(await s.findByRole("button", { name: /85,6 cm$/ }));
