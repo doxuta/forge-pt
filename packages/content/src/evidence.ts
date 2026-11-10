@@ -833,18 +833,22 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     titleVi: "Tuần tập nhẹ theo lịch",
     bodyVi:
       "Tuần này tập nhẹ hơn để bớt mệt mỏi dồn lại sau nhiều tuần tập nặng. " +
-      "Đây là tuần tập nhẹ (deload) theo lịch Forge chọn: người mới sau mỗi 8 tuần, người đã tập đều sau mỗi 6 tuần, người tập lâu năm sau mỗi 5 tuần. " +
+      "Đây là tuần tập nhẹ (deload) theo lịch Forge chọn: người mới sau mỗi 8 tuần có tập, người đã tập đều sau mỗi 6 tuần, người tập lâu năm sau mỗi 5 tuần. " +
+      "Forge chỉ đếm tuần bạn tập ít nhất nửa số buổi theo lịch (từ 2 buổi); nghỉ từ 7 ngày liền thì coi như đã có tuần nhẹ, và Forge đếm lại từ đầu. " +
       "Tuần này giữ nguyên bài, không tăng tạ, bớt khoảng 40% số hiệp, và dừng mỗi hiệp sớm hơn 2 lần (còn dư ít nhất 3 lần). " +
       "Huấn luyện viên hay dùng tuần tập nhẹ để kiểm soát mệt mỏi, nhưng nghiên cứu chưa cho thấy nó làm kết quả tốt hơn; nghỉ hẳn một tuần còn làm giảm một phần sức mạnh thân dưới, nên tuần nhẹ của Forge vẫn tập.",
     titleEn: "Scheduled lighter week",
     bodyEn:
       "This week is lighter to ease the fatigue built up over weeks of hard training. " +
-      "It's a lighter week (deload) on Forge's schedule: every 8 weeks for beginners, every 6 for regular lifters, every 5 for long-time lifters. " +
+      "It's a lighter week (deload) on Forge's schedule: every 8 trained weeks for beginners, every 6 for regular lifters, every 5 for long-time lifters. " +
+      "Forge only counts a week in which you did at least half your planned workouts (2 or more); 7 days off in a row count as the lighter week, and Forge starts counting again. " +
       "This week keeps the same lifts, adds no weight, cuts about 40% of sets, and ends each set 2 reps earlier (at least 3 reps left). " +
       "Coaches use lighter weeks to manage fatigue, but studies have not yet shown they improve results; stopping completely for a week cost some lower-body strength, so Forge's lighter week keeps training.",
     // Rogerson 2024 (practice survey: a lighter week every 5.6 +/- 2.3 weeks, training kept) and
     // Coleman 2024 (the one trial: a week off kept growth, cost lower-body strength). Bell 2023 (a
     // Delphi definition) only named what a deload is meant to do.
+    // What counts as a trained week, and 7 days off as the lighter week, are Forge's own choices
+    // (the card keeps its two sources: the 1-2 rule).
     sources: [ROGERSON_2024, COLEMAN_2024],
   },
   "deload.reactive": {

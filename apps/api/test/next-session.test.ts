@@ -144,6 +144,30 @@ async function seed(
     );
 }
 
+/**
+ * `weeks` trained weeks from the Monday `week0`: a session on Tuesday and one on Friday, half of
+ * the 4-day plan, which is what the deload clock counts as a week trained.
+ */
+async function trainedWeeks(
+  db: Db,
+  userId: string,
+  programId: string,
+  week0: number,
+  weeks: number,
+  from = 0,
+) {
+  const cycle = ["upper_a", "lower_a", "upper_b", "lower_b"];
+  for (let w = from; w < from + weeks; w++)
+    for (const [i, d] of [1, 4].entries())
+      await seed(
+        db,
+        userId,
+        programId,
+        new Date(week0 + (w * 7 + d) * DAY + 12 * HOUR),
+        plan(cycle[(w * 2 + i) % 4] as string),
+      );
+}
+
 const sets = (exerciseId: string, loadKg: number, reps: number, rir: number, n = 3): Log[] =>
   Array.from({ length: n }, () => ({ exerciseId, loadKg, reps, rir }));
 
@@ -407,9 +431,8 @@ describe("next session", () => {
       .update(programs)
       .set({ startedAt: new Date(week0) })
       .where(eq(programs.id, programId));
-    const cycle = ["upper_a", "lower_a", "upper_b", "lower_b"];
-    for (let w = 0; w < 6; w++)
-      await seed(db, u.userId, programId, new Date(week0 + (w * 7 + 1) * DAY), plan(cycle[w % 4]!));
+    // Six trained weeks: Tuesday and Friday, half of the 4-day plan.
+    await trainedWeeks(db, u.userId, programId, week0, 6);
 
     // Week 6: every session of the week is a deload, also after the first deload session is done.
     for (let i = 0; i < 4; i++) {
@@ -424,6 +447,63 @@ describe("next session", () => {
     const after = await next();
     expect(after.plan.deload).toBe(false);
     expect(after.plan.reasons.map((r) => r.ruleId)).not.toContain("deload.scheduled");
+  });
+
+  // Audit 2026-11-11, finding 4: the deload clock counts weeks trained, not the calendar.
+  describe("the deload clock", () => {
+    /** A user whose program started six local weeks before this one (now: Wednesday of week 6). */
+    const sixWeeksIn = async () => {
+      const r = await ready();
+      const week0 = new Date(`${weekStartLocal(r.clock.now)}T00:00:00+07:00`).getTime() - 42 * DAY;
+      await r.db
+        .update(programs)
+        .set({ startedAt: new Date(week0) })
+        .where(eq(programs.id, r.programId));
+      return { ...r, week0 };
+    };
+    const scheduled = async (r: { next: () => Promise<{ plan: PlannedSession }> }) => {
+      const { plan: p } = await r.next();
+      return p.deload || p.reasons.some((x) => x.ruleId === "deload.scheduled");
+    };
+
+    it("does not count a week with one session: six of them earn no deload (D1)", async () => {
+      const r = await sixWeeksIn();
+      const cycle = ["upper_a", "lower_a", "upper_b", "lower_b"];
+      for (let w = 0; w < 6; w++)
+        await seed(
+          r.db,
+          r.u.userId,
+          r.programId,
+          new Date(r.week0 + (w * 7 + 2) * DAY + 12 * HOUR),
+          plan(cycle[w % 4] as string),
+        );
+      expect(await scheduled(r)).toBe(false);
+    });
+
+    it("never makes a first-ever session a deload, however old the program (D6)", async () => {
+      const r = await sixWeeksIn();
+      expect(await scheduled(r)).toBe(false);
+    });
+
+    it("takes 7 days off as the deload: back after 10 days, the week is a normal one (D2)", async () => {
+      const r = await sixWeeksIn();
+      await trainedWeeks(r.db, r.u.userId, r.programId, r.week0, 6);
+      // Due on Wednesday of week 6 ...
+      expect(await scheduled(r)).toBe(true);
+      // ... but he trains nothing until the Monday after next: 10 days since Friday of week 5.
+      r.clock.now = new Date(r.week0 + (7 * 7 + 0) * DAY + 13 * HOUR);
+      expect(await scheduled(r)).toBe(false);
+    });
+
+    it("does not keep a skipped deload week waiting (D4)", async () => {
+      const r = await sixWeeksIn();
+      await trainedWeeks(r.db, r.u.userId, r.programId, r.week0, 6);
+      // The whole of week 6 is skipped; he is back on Tuesday of week 7 and trains on.
+      const tuesday = r.week0 + (7 * 7 + 1) * DAY + 12 * HOUR;
+      await seed(r.db, r.u.userId, r.programId, new Date(tuesday), plan("upper_a"));
+      r.clock.now = new Date(tuesday + 2 * DAY);
+      expect(await scheduled(r)).toBe(false);
+    });
   });
 
   it("keeps the return-from-break adjustment for the second session back", async () => {
@@ -1478,22 +1558,21 @@ describe("audit regressions (training wiring)", () => {
       .update(programs)
       .set({ startedAt: new Date(week0) })
       .where(eq(programs.id, programId));
-    const cycle = ["upper_a", "lower_a", "upper_b", "lower_b"];
-    // Weeks 0-5 hard, week 6 deload (the engine asks for it), weeks 7-11 hard.
-    for (let w = 0; w < 12; w++) {
-      const at = new Date(week0 + (w * 7 + 1) * DAY);
-      if (w === 6) {
-        clock.now = at;
-        const d = await next();
-        expect(d.plan.deload).toBe(true); // first cycle: 6 hard weeks, then deload
-        await seed(db, u.userId, programId, at, d.plan, [], true);
-      } else await seed(db, u.userId, programId, at, plan(cycle[w % 4]!));
+    // Weeks 0-5 hard (two sessions each), week 6 deload (the engine asks for it), weeks 7-11 hard.
+    await trainedWeeks(db, u.userId, programId, week0, 6);
+    for (const d of [1, 4]) {
+      clock.now = new Date(week0 + (6 * 7 + d) * DAY + 12 * HOUR);
+      const light = await next();
+      expect(light.plan.deload).toBe(true); // first cycle: 6 hard weeks, then deload
+      await seed(db, u.userId, programId, clock.now, light.plan, [], true);
     }
+    await trainedWeeks(db, u.userId, programId, week0, 5, 7);
     clock.now = new Date(thisMonday + 2 * DAY);
     const w12 = await next();
     // Only 5 hard weeks (7-11) since the deload week: the cadence should match the first cycle.
     expect(w12.plan.reasons.map((r) => r.ruleId)).not.toContain("deload.scheduled");
     await seed(db, u.userId, programId, clock.now, w12.plan);
+    await seed(db, u.userId, programId, new Date(thisMonday + 4 * DAY), plan("lower_a"));
     clock.now = new Date(thisMonday + 9 * DAY); // week 13: 6 hard weeks (7-12) since the deload
     expect((await next()).plan.reasons.map((r) => r.ruleId)).toContain("deload.scheduled");
   });

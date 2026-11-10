@@ -62,6 +62,8 @@ import {
   stallAction,
   TEMPLATES,
   type TemplateKey,
+  trainedWeekSessions,
+  trainedWeeks,
   upperPlyoRoles,
   weekStartLocal,
   withoutTypos,
@@ -816,14 +818,23 @@ export async function loadEngineInputs(
     const since = latest([
       deloadOver,
       firstProgram?.startedAt ?? program.startedAt,
-      gap?.returnAt, // a long break counts as a deload
+      // 7 days or more with no session count as the deload (the days up to now too): the clock
+      // starts again at the return, and a skipped deload week is not kept waiting.
+      weekOff?.returnAt,
     ]);
     const weekAgo = now.getTime() - WEEK_MS;
     const lastThree = newestFirst.slice(0, 3);
     deloadReason = deloadDue({
-      weeksSinceDeload: Math.round(
-        (weekStartAt(now).getTime() - weekStartAt(since).getTime()) / WEEK_MS,
-      ),
+      // Weeks trained, not weeks gone by (audit 2026-11-11, finding 4): see trainedWeekSessions.
+      // With no session done yet there are none, so a first-ever session is never a deload.
+      weeksSinceDeload: trainedWeeks({
+        sessionDays: done
+          .filter((s) => s.startedAt >= since && !isDeload(s))
+          .map((s) => localDate(s.startedAt)),
+        from: localDate(since),
+        thisWeek,
+        minSessions: trainedWeekSessions(slots.length),
+      }),
       level: profile.level,
       stalledMainLifts: stalls.size,
       jointPain: done.some((s) => s.startedAt.getTime() >= weekAgo && s.jointPain === true),
