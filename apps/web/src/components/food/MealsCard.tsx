@@ -32,6 +32,7 @@ import { BowlIcon, ChevronRightIcon, CupIcon, MealIcon, RiceIcon } from "../icon
 import { ModalSheet, SheetTitle } from "../ModalSheet.tsx";
 import { EmptyState, Section } from "../ui.tsx";
 import { useStore } from "./FoodLogSheet.tsx";
+import { FoodSuggest } from "./FoodSuggest.tsx";
 import {
   DayChoice,
   dayInSentence,
@@ -440,6 +441,8 @@ export function MealsCard({
               );
             })
           )}
+          {/* Today only, from the evening on: his usual dishes that fit what is left. */}
+          {!past && <FoodSuggest onNote={onNote} />}
         </div>
       </Section>
       {open && (

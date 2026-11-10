@@ -53,36 +53,39 @@ export function FoodSuggest({ onNote }: { onNote: (note: UndoNote) => void }) {
 
   const n = (x: number) => shown(numberVi(x), hidden);
   return (
-    <section aria-labelledby={titleId} className="px-4 pt-3 pb-1">
-      <h3 id={titleId} className="t-foot font-semibold text-text-2">
-        {t("Món quen vừa với phần còn lại hôm nay")}
-      </h3>
-      <ul
-        aria-labelledby={titleId}
-        className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-2 pb-1 [scrollbar-width:none]"
-      >
-        {picks.map((chip) => (
-          <li key={`${chip.foodId ?? chip.name}|${chip.size}|${chip.quantity}|${chip.kcal}`}>
-            <button
-              type="button"
-              disabled={busy}
-              aria-label={t("Ghi {name}", { name: chip.name })}
-              className="flex min-h-11 flex-col items-start rounded-2xl bg-fill-3 px-3.5 py-2 text-left whitespace-nowrap active:scale-95 motion-safe:transition-transform"
-              onClick={() => void log(chip)}
-            >
-              <span className="t-sub font-semibold">{chip.name}</span>
-              <span className="num t-foot text-text-2">
-                {ceiling
-                  ? t("{kcal} kcal", { kcal: n(chip.kcal) })
-                  : t("{kcal} kcal · {protein} g đạm", {
-                      kcal: n(chip.kcal),
-                      protein: n(Math.round(chip.proteinG)),
-                    })}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+    <section aria-labelledby={titleId}>
+      {/* One child: the meals list draws its hairline on it (styles.css .rows). */}
+      <div className="px-4 pt-3 pb-2">
+        <h3 id={titleId} className="t-foot font-semibold text-text-2">
+          {t("Món quen vừa với phần còn lại hôm nay")}
+        </h3>
+        <ul
+          aria-labelledby={titleId}
+          className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-2 pb-1 [scrollbar-width:none]"
+        >
+          {picks.map((chip) => (
+            <li key={`${chip.foodId ?? chip.name}|${chip.size}|${chip.quantity}|${chip.kcal}`}>
+              <button
+                type="button"
+                disabled={busy}
+                aria-label={t("Ghi {name}", { name: chip.name })}
+                className="flex min-h-11 flex-col items-start rounded-2xl bg-fill-3 px-3.5 py-2 text-left whitespace-nowrap active:scale-95 motion-safe:transition-transform"
+                onClick={() => void log(chip)}
+              >
+                <span className="t-sub font-semibold">{chip.name}</span>
+                <span className="num t-foot text-text-2">
+                  {ceiling
+                    ? t("{kcal} kcal", { kcal: n(chip.kcal) })
+                    : t("{kcal} kcal · {protein} g đạm", {
+                        kcal: n(chip.kcal),
+                        protein: n(Math.round(chip.proteinG)),
+                      })}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
