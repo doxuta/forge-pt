@@ -84,6 +84,69 @@ describe("GET /api/food/day", () => {
   });
 });
 
+describe("a night owl's dinner, written down after midnight", () => {
+  const pho = foodById("pho-bo")!;
+  const phoLine = (day: string, hhmm: string, size: "M" | "L") => ({
+    ...meal(day, hhmm, pho.nameVi, 0),
+    foodId: pho.id,
+    size,
+    ...nutrientsFor(pho, size, 1),
+  });
+
+  it("takes yesterday evening's time at 00:30: a time is judged on its own day", async () => {
+    // 00:30 on 11 Nov: 21:00 is 20 hours away on today's clock, and long gone on yesterday's.
+    const env = await setupApp(at("2026-11-11", "00:30"));
+    const u = await authed(env.app, env.db, env.clock);
+    const dinner = phoLine("2026-11-10", "21:00", "M");
+    await sync(u, [dinner]);
+    const yesterday = await json<FoodToday>(u, "/api/food/day?day=2026-11-10");
+    expect(yesterday.items).toMatchObject([{ id: dinner.id, loggedAt: dinner.loggedAt }]);
+    expect((await json<FoodToday>(u, "/api/food/today")).items).toEqual([]);
+
+    // The same hour on today has not come: still refused, as before.
+    const res = await u.post("/api/sync", { ops: [phoLine("2026-11-11", "21:00", "M")] });
+    expect(((await res.json()) as SyncResult).rejected).toMatchObject([{ error: "invalid" }]);
+  });
+
+  it("moves a dish filed at 00:40 back to last night as an L, counted once everywhere", async () => {
+    const env = await setupApp(at("2026-11-08", "08:00"));
+    const u = await authed(env.app, env.db, env.clock);
+    expect((await u.put("/api/profile", USER_A)).status).toBe(200);
+    await json<TodayTargets>(u, "/api/targets/today");
+
+    env.clock.now = at("2026-11-11", "00:40");
+    const wrong = phoLine("2026-11-11", "00:40", "M");
+    await sync(u, [wrong]);
+    env.clock.now = at("2026-11-11", "00:45");
+    // The edit as the dish's sheet queues it: a new line on the other day in the old one's place.
+    const moved = { ...phoLine("2026-11-10", "21:00", "L"), replaces: wrong.id };
+    await sync(u, [moved]);
+    // Sent twice (a flush retried): a duplicate, not a second dinner.
+    const again = (await (await u.post("/api/sync", { ops: [moved] })).json()) as SyncResult;
+    expect(again).toEqual({ applied: 0, duplicates: 1, rejected: [] });
+
+    const large = nutrientsFor(pho, "L", 1);
+    expect((await json<FoodToday>(u, "/api/food/today")).items).toEqual([]);
+    const yesterday = await json<FoodToday>(u, "/api/food/day?day=2026-11-10");
+    expect(yesterday.items).toMatchObject([{ id: moved.id, size: "L", kcal: large.kcal }]);
+    expect(yesterday.totals.kcal).toBe(large.kcal);
+    // Món quen offers the dish as it now is, once.
+    const recent = await json<{ items: { foodId: string; size: string }[] }>(u, "/api/food/recent");
+    expect(recent.items).toMatchObject([{ foodId: "pho-bo", size: "L", quantity: 1 }]);
+    expect(recent.items).toHaveLength(1);
+    // Tiến độ: the calories sit on the 10th, and the 11th is a day with nothing logged.
+    const { days } = await json<{ days: FoodDay[] }>(u, "/api/progress/food-month?month=2026-11");
+    expect(days.filter((d) => d.day >= "2026-11-10").map((d) => [d.day, d.kcal])).toEqual([
+      ["2026-11-10", large.kcal],
+      ["2026-11-11", null],
+    ]);
+    const progress = await json<{ foodDays: FoodDay[] }>(u, "/api/progress");
+    expect(progress.foodDays.filter((d) => d.kcal !== null).map((d) => [d.day, d.kcal])).toEqual([
+      ["2026-11-10", large.kcal],
+    ]);
+  });
+});
+
 describe("a meal logged the next morning for the day it was eaten", () => {
   it("counts on that day in Ăn uống từng ngày, never on the morning it was typed", async () => {
     // The profile three days before, so yesterday has a target and a row of its own.

@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  FOOD_LATE,
   type FoodPick,
+  foodDayAt,
+  foodLate,
+  foodTime,
+  foodTimeMoved,
+  foodTimeOn,
   foodTotals,
+  mealOf,
   mergePicks,
   normalizeVi,
   nutrientsFor,
@@ -244,5 +251,60 @@ describe("mergePicks", () => {
     expect(mergePicks([{ ...p("a", "M", 10), asked: 40 }, p("a", "M", 2)])).toEqual([
       { ...p("a", "M", 10), asked: 42 },
     ]);
+  });
+});
+
+/** An instant at hh:mm on a Vietnam day (+07). */
+const vn = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`);
+
+describe("which day and meal a time belongs to", () => {
+  it("names the meal of a time in Vietnam: before 10:30, 14:30, 17:30, then evening", () => {
+    expect(
+      ["00:00", "10:29", "10:30", "14:29", "14:30", "17:29", "17:30", "23:59"].map((t) =>
+        mealOf(vn("2026-11-11", t).toISOString()),
+      ),
+    ).toEqual(["sang", "sang", "trua", "trua", "chieu", "chieu", "toi", "toi"]);
+    expect(foodTime(new Date("2026-11-10T17:30:00Z"))).toBe("00:30");
+  });
+
+  it("counts 00:00 to 03:59 in Vietnam as still last night, and 04:00 as the new day", () => {
+    const late = (t: string) => foodLate(vn("2026-11-11", t));
+    expect(["00:00", "00:30", "03:59"].map(late)).toEqual([true, true, true]);
+    expect(["04:00", "12:00", "23:59"].map(late)).toEqual([false, false, false]);
+    expect(foodDayAt(vn("2026-11-11", "00:30"))).toBe("2026-11-10");
+    expect(foodDayAt(vn("2026-11-11", "03:59"))).toBe("2026-11-10");
+    expect(foodDayAt(vn("2026-11-11", "04:00"))).toBe("2026-11-11");
+    // New Year's night: yesterday is the day before, whatever the month.
+    expect(foodDayAt(vn("2027-01-01", "01:00"))).toBe("2026-12-31");
+  });
+
+  it("files a meal with no time picked at now on today, in the evening on a day gone by at night", () => {
+    const night = vn("2026-11-11", "00:30");
+    const noon = vn("2026-11-11", "12:10");
+    expect(foodTimeOn("2026-11-11", night, true)).toBe("00:30");
+    expect(foodTimeOn("2026-11-10", night, true)).toBe(FOOD_LATE.time);
+    expect(foodTimeOn("2026-11-08", night, true)).toBe(FOOD_LATE.time);
+    // By day a past day takes the clock's time, as before.
+    expect(foodTimeOn("2026-11-10", noon, false)).toBe("12:10");
+    expect(foodTimeOn("2026-11-11", noon, false)).toBe("12:10");
+    // The late time is a dinner.
+    expect(mealOf(vn("2026-11-10", FOOD_LATE.time).toISOString())).toBe("toi");
+  });
+
+  it("gives a logged dish moved to another day a time that fits it", () => {
+    const now = vn("2026-11-11", "00:45");
+    // Logged at 00:40 as breakfast of the new day: moved back it is last night's dinner.
+    expect(foodTimeMoved("00:40", "2026-11-11", "2026-11-10", now)).toBe(FOOD_LATE.time);
+    expect(foodTimeMoved("03:59", "2026-11-11", "2026-11-09", now)).toBe(FOOD_LATE.time);
+    // Any other time keeps its clock time on the new day.
+    expect(foodTimeMoved("12:30", "2026-11-10", "2026-11-09", now)).toBe("12:30");
+    expect(foodTimeMoved("04:00", "2026-11-11", "2026-11-10", vn("2026-11-11", "05:00"))).toBe(
+      "04:00",
+    );
+    // Moved to today, a time still to come there is now.
+    expect(foodTimeMoved("21:00", "2026-11-10", "2026-11-11", now)).toBe("00:45");
+    expect(foodTimeMoved("00:10", "2026-11-10", "2026-11-11", now)).toBe("00:10");
+    // Not moved: as it is.
+    expect(foodTimeMoved("00:40", "2026-11-11", "2026-11-11", now)).toBe("00:40");
   });
 });

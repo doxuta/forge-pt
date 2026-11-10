@@ -65,10 +65,23 @@ export function onSent(fn: (ops: SyncOp[]) => void): () => void {
   return () => sentListeners.delete(fn);
 }
 
+const refusedListeners = new Set<(ops: SyncOp[]) => void>();
+
+/**
+ * Calls `fn` with the ops the server refused for good, once they are in the dead letter table: a
+ * screen that said "saved" for one of them can then say it was not.
+ */
+export function onRefused(fn: (ops: SyncOp[]) => void): () => void {
+  refusedListeners.add(fn);
+  return () => refusedListeners.delete(fn);
+}
+
 // Moves the batch out of the outbox in one transaction: rejected (id, op) pairs go to the
 // dead letter table, everything else was applied or a duplicate.
 async function settle(db: UserDb, rows: OutboxRow[], rejected: SyncResult["rejected"]) {
   const at = Date.now();
+  const isRefused = (row: OutboxRow) =>
+    rejected.some((x) => x.id === row.op.id && x.op === row.op.op);
   await db.transaction("rw", db.outbox, db.deadLetter, async () => {
     for (const row of rows) {
       const r = rejected.find((x) => x.id === row.op.id && x.op === row.op.op);
@@ -76,10 +89,10 @@ async function settle(db: UserDb, rows: OutboxRow[], rejected: SyncResult["rejec
     }
     await db.outbox.bulkDelete(rows.map((row) => row.seq));
   });
-  const taken = rows
-    .filter((row) => !rejected.some((x) => x.id === row.op.id && x.op === row.op.op))
-    .map((row) => row.op);
+  const taken = rows.filter((row) => !isRefused(row)).map((row) => row.op);
   for (const fn of sentListeners) fn(taken);
+  const refused = rows.filter(isRefused).map((row) => row.op);
+  if (refused.length > 0) for (const fn of refusedListeners) fn(refused);
 }
 
 /** Sends `rows`; returns how many the server answered for, or null to stop this pass. */
@@ -98,6 +111,7 @@ async function deliver(db: UserDb, rows: OutboxRow[]): Promise<number | null> {
         await db.deadLetter.add({ op: row.op, error: "too_large", at: Date.now() });
         await db.outbox.delete(row.seq);
       });
+      for (const fn of refusedListeners) fn([row.op]);
       return 0;
     }
     const mid = Math.ceil(rows.length / 2);
