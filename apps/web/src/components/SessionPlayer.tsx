@@ -36,15 +36,18 @@ import { unlockAudio } from "../lib/beep.ts";
 import { exName, locale, t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import {
+  activeAt,
   doneCount,
   finishOf,
   firstOpen,
   type ItemView,
   inSeconds,
   isFarOff,
+  isIdle,
   itemDone,
   itemSkipped,
   kgText,
+  lastSetAt,
   loadsAny,
   logOf,
   type PainAvoid,
@@ -59,6 +62,7 @@ import {
   unloggedCount,
   viewOf,
 } from "../lib/sessionView.ts";
+import { dayShort } from "../lib/today.ts";
 import { requestWakeLock } from "../lib/wakeLock.ts";
 import { AssistantButton, type AssistantSetAction, type SetQuestion } from "./AssistantSheet.tsx";
 import { BackLink } from "./BackLink.tsx";
@@ -888,11 +892,36 @@ export function SessionPlayer({
   const sum = totals(a);
   const shownRecords = records ?? a.newRecords ?? [];
   const now = useNow(live);
+  // Left open: nothing done on it for as long as the late-finish clip waits. Its clock stops
+  // where the work did (never "360 phút"), and with a set logged the player asks: end it there
+  // ("Kết thúc và lưu") or go on ("Tập tiếp", the stop then counts as a pause).
+  const workedAt = activeAt(a);
+  const idle = live && isIdle(a, now);
+  const lastSet = lastSetAt(a);
   // Minutes of the session: so far while it runs, start to finish once it ended.
   const minutes = sessionMinutes(
     { startedAt: new Date(a.startedAt), pausedMs: a.pausedMs },
-    new Date(a.finishedAt ?? now),
+    new Date(a.finishedAt ?? (idle ? workedAt : now)),
   );
+
+  function onKeepGoing() {
+    const at = Date.now();
+    let op: SyncOp | undefined;
+    void update(
+      (cur) => {
+        if (!isIdle(cur, at)) return null; // answered already (a double tap)
+        const pausedMs = (cur.pausedMs ?? 0) + (at - activeAt(cur));
+        op = {
+          op: "session.resume",
+          id: cur.sessionId,
+          at: new Date(at).toISOString(),
+          pausedMs,
+        };
+        return { ...cur, pausedMs, resumedAt: at };
+      },
+      (next) => (op ? queued(op)(next) : Promise.resolve()),
+    );
+  }
   const cancellable = live && canCancel(a);
   // A stray "Bắt đầu" is noticed at once: for its first minutes the bar's button undoes it. Later
   // an untouched session may be one trained without logging, so the bar ends it as usual (the end
@@ -974,6 +1003,30 @@ export function SessionPlayer({
           </ActionsGroup>
           <ActionsGroup>
             <ActionsButton onClick={() => setConfirmEnd(false)}>{t("Tập tiếp")}</ActionsButton>
+          </ActionsGroup>
+        </Actions>
+      )}
+      {idle && lastSet !== null && sheet === null && !confirmEnd && (
+        // No way past it but an answer: a session left open is settled before anything else.
+        <Actions opened role="dialog" aria-modal="true" aria-label={t("Buổi tập còn dở")}>
+          <ActionsGroup>
+            <ActionsLabel>
+              {t(
+                "Buổi này mở từ {time} ngày {day}, hiệp cuối ghi lúc {last}. Lưu thì buổi tính đến hiệp cuối: {min} phút.",
+                {
+                  time: HH_MM.format(Date.parse(a.startedAt)),
+                  day: dayShort(localDate(new Date(a.startedAt))),
+                  last: HH_MM.format(lastSet),
+                  min: finishOf(a, new Date(now)).minutes,
+                },
+              )}
+            </ActionsLabel>
+            <ActionsButton bold onClick={() => setSheet("finish")}>
+              {t("Kết thúc và lưu")}
+            </ActionsButton>
+          </ActionsGroup>
+          <ActionsGroup>
+            <ActionsButton onClick={onKeepGoing}>{t("Tập tiếp")}</ActionsButton>
           </ActionsGroup>
         </Actions>
       )}
@@ -1157,11 +1210,17 @@ export function SessionPlayer({
           <div className="px-[calc(var(--margin)+4px)] pt-3 t-sub text-text-2">
             <h1 className="t-large text-text">{t(a.plan.nameVi)}</h1>
             <p className="mt-1">
-              {t("{done}/{total} bài xong · {min} phút", {
-                done: doneCount(a),
-                total: a.plan.exercises.length,
-                min: minutes,
-              })}
+              {idle && lastSet === null
+                ? // Open for hours with nothing logged: there are no minutes to speak of.
+                  t("{done}/{total} bài xong", {
+                    done: doneCount(a),
+                    total: a.plan.exercises.length,
+                  })
+                : t("{done}/{total} bài xong · {min} phút", {
+                    done: doneCount(a),
+                    total: a.plan.exercises.length,
+                    min: minutes,
+                  })}
             </p>
             {a.finishedAt && (
               <p>
@@ -1258,13 +1317,21 @@ export function SessionPlayer({
   );
 }
 
-/** The current time, repainted every 30 s while `on`. */
+/**
+ * The current time, repainted every 30 s while `on`, and at once when the app comes back to the
+ * front (a suspended page's interval may be minutes late; the left-open question must not be).
+ */
 function useNow(on: boolean) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!on) return;
-    const id = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(id);
+    const tick = () => setNow(Date.now());
+    const id = setInterval(tick, 30_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, [on]);
   return now;
 }

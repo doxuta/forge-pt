@@ -9,6 +9,7 @@ import {
   type PlannedSession,
   type Readiness,
   type Reason,
+  type SessionDetail,
 } from "@forge/engine";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
@@ -22,6 +23,7 @@ import { unlockAudio } from "../lib/beep.ts";
 import { exName, locale, t } from "../lib/i18n.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
+import { fromDetail, isIdle, lastSetAt } from "../lib/sessionView.ts";
 import { dayShort } from "../lib/today.ts";
 import {
   DumbbellFillIcon,
@@ -48,12 +50,17 @@ export type NextSession = {
   short?: PlannedSession;
   /** For Sức khỏe; never from the cache, where it stays unknown. */
   moderateLifted?: boolean;
+  /** A session the server has in progress; never from the cache. */
+  open?: OpenSession;
 };
+/** The newest session in progress on the server, as GET /api/sessions/next names it. */
+type OpenSession = { id: string; nameVi: string; startedAt: string };
 type NextResponse = {
   slotKey: string;
   plan: PlannedSession;
   readiness?: Readiness | null;
   moderateLifted?: boolean;
+  open?: OpenSession;
 };
 
 /** The 25-minute plan saved with `c`, only when it is for the same slot. */
@@ -106,6 +113,7 @@ async function fetchNextSession(): Promise<NextSession> {
     savedAt: null,
     short: shortOf(saved),
     ...(fresh.moderateLifted !== undefined && { moderateLifted: fresh.moderateLifted }),
+    ...(fresh.open && { open: fresh.open }),
   };
 }
 
@@ -370,6 +378,7 @@ export function NextSessionCard() {
   if (active === undefined) return null;
   // Local state wins over the server: a session in progress is resumable offline.
   if (active) {
+    const lastSet = lastSetAt(active);
     return (
       <HeroCard
         overline={t("Buổi đang tập")}
@@ -383,7 +392,19 @@ export function NextSessionCard() {
           },
         }}
       >
-        <p className="mt-1 t-sub text-text-2">{t("Bạn đang tập dở. Bấm nút phát để tập tiếp.")}</p>
+        <p className="mt-1 t-sub text-text-2">
+          {lastSet !== null && isIdle(active, Date.now())
+            ? // Left open for hours: say since when; the player then asks which it is.
+              t(
+                "Buổi này mở từ {time} ngày {day}, hiệp cuối ghi lúc {last}. Bấm nút phát để kết thúc và lưu, hoặc tập tiếp.",
+                {
+                  time: hhmm(Date.parse(active.startedAt)),
+                  day: dayShort(localDate(new Date(active.startedAt))),
+                  last: hhmm(lastSet),
+                },
+              )
+            : t("Bạn đang tập dở. Bấm nút phát để tập tiếp.")}
+        </p>
         {/* A stray "Bắt đầu" is undone here too: nothing logged yet, so nothing is lost. */}
         {canCancel(active) && (
           <button
@@ -407,6 +428,9 @@ export function NextSessionCard() {
       </HeroCard>
     );
   }
+  // The server has a session in progress that this phone holds no copy of (site data cleared, a
+  // reinstall, another device): it is resumed, never joined by a second one.
+  if (next.data?.open) return <OpenElsewhereCard open={next.data.open} />;
   // Today's offer comes with the normal plan only; offline (a cached plan) there is none.
   const readiness = online ? (next.data?.readiness ?? null) : null;
   // Once on, the way back stays even if the offer goes away (offline, say).
@@ -460,6 +484,59 @@ export function NextSessionCard() {
   }
   if (next.error) return <LoadError error={next.error} />;
   return <Panel>{t("Đang tải buổi tiếp theo…")}</Panel>;
+}
+
+/**
+ * "Buổi đang tập" for a session only the server holds: the play button loads it onto this phone
+ * as the session in progress and opens it (the player asks about one left open for hours).
+ */
+function OpenElsewhereCard({ open }: { open: OpenSession }) {
+  const navigate = useNavigate();
+  const [status, setStatus] = useState<"idle" | "busy" | "error">("idle");
+
+  async function onResume() {
+    // Inside the tap: iOS only lets audio start from a gesture.
+    void unlockAudio();
+    setStatus("busy");
+    try {
+      const detail = await api<SessionDetail>(`/api/sessions/${open.id}`);
+      const db = currentDb();
+      // A session this phone does hold is never overwritten.
+      const mine = await db.activeSession.get("current");
+      if (!mine && detail.status === "in_progress")
+        await db.activeSession.put(fromDetail(detail), "current");
+      await navigate({
+        to: "/tap/$sessionId",
+        params: { sessionId: mine?.sessionId ?? detail.id },
+      });
+    } catch {
+      setStatus("error");
+    }
+  }
+
+  return (
+    <HeroCard
+      overline={t("Buổi đang tập")}
+      title={t(open.nameVi)}
+      play={{
+        label: t("Tiếp tục buổi đang tập"),
+        onClick: () => void onResume(),
+        disabled: status === "busy",
+      }}
+    >
+      <p className="mt-1 t-sub text-text-2">
+        {t("Buổi này đang mở từ {time} ngày {day}. Bấm nút phát để tập tiếp hoặc kết thúc.", {
+          time: hhmm(Date.parse(open.startedAt)),
+          day: dayShort(localDate(new Date(open.startedAt))),
+        })}
+      </p>
+      {status === "error" && (
+        <p role="alert" className="mt-3 t-sub">
+          {t("Không tải được buổi đang tập. Thử lại.")}
+        </p>
+      )}
+    </HeroCard>
+  );
 }
 
 /** The joints this plan spares, each with a way out: pain gone early, or a mistaken tap. */

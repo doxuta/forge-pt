@@ -24,7 +24,7 @@ type Next = {
   slotKey: string;
   offered: string;
   plan: PlannedSession;
-  open?: { id: string; startedAt: string };
+  open?: { id: string; nameVi: string; startedAt: string };
 };
 
 /** A Tuesday evening, a 4-day lifter with a full gym and a programme. */
@@ -183,7 +183,7 @@ describe("a session open on the server", () => {
     const id = crypto.randomUUID();
     const t = at("2026-11-03", "18:00");
     await s.sync(await s.start(id, t), setOp(id, t));
-    expect((await s.next()).open).toEqual({ id, startedAt: iso(t) });
+    expect((await s.next()).open).toEqual({ id, nameVi: "Thân trên A", startedAt: iso(t) });
     await s.sync(finishOp(id, new Date(t.getTime() + HOUR)));
     expect((await s.next()).open).toBeUndefined();
   });

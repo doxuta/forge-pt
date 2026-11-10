@@ -3,7 +3,9 @@ import {
   type Exercise,
   finishTime,
   formatNumberVi,
+  IDLE_FINISH_MS,
   type Joint,
+  lastActiveAt,
   type Muscle,
   PAIN_SITE_MIN,
   type PainSite,
@@ -187,6 +189,25 @@ export function finishOf(a: ActiveSession, at: Date) {
   const end = finishTime(s, Number.isFinite(last) ? new Date(last) : null, at);
   return { end, minutes: sessionMinutes(s, end) };
 }
+
+/** When a session in progress was last worked on (ms): its last set, its start, or "Tập tiếp". */
+export function activeAt(a: ActiveSession): number {
+  const last = lastSetAt(a);
+  return lastActiveAt(
+    new Date(a.startedAt),
+    last === null ? null : new Date(last),
+    a.resumedAt ?? null,
+  );
+}
+
+/** When its newest set was logged (ms); null with none (or none with a readable time). */
+export function lastSetAt(a: ActiveSession): number | null {
+  const last = Math.max(...a.logs.map((l) => Date.parse(l.completedAt)));
+  return Number.isFinite(last) ? last : null;
+}
+
+/** Left open: nothing done on it for as long as the late-finish clip waits (IDLE_FINISH_MS). */
+export const isIdle = (a: ActiveSession, now: number) => now - activeAt(a) > IDLE_FINISH_MS;
 
 /**
  * A stored session as the screen's session shape. The server keeps no itemKey: each log goes to

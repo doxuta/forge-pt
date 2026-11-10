@@ -116,7 +116,13 @@ export function sessionRoutes(deps: AppDeps) {
           plan: { ...plan, reasons: [...reasons, ...plan.reasons] },
           readiness,
           moderateLifted,
-          ...(open && { open: { id: open.id, startedAt: open.startedAt.toISOString() } }),
+          ...(open && {
+            open: {
+              id: open.id,
+              nameVi: open.plan.nameVi,
+              startedAt: open.startedAt.toISOString(),
+            },
+          }),
         });
       })
       // Today's finished sessions, for "Hôm nay đã tập" on a phone that has no local copy: started

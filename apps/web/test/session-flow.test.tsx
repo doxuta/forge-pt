@@ -1,5 +1,11 @@
 import { exerciseById } from "@forge/content";
-import type { PlannedExercise, PlannedSession, PlannedSet, SyncOp } from "@forge/engine";
+import type {
+  PlannedExercise,
+  PlannedSession,
+  PlannedSet,
+  SessionDetail,
+  SyncOp,
+} from "@forge/engine";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
@@ -17,6 +23,7 @@ const MACHINE = "chest-press-machine";
 const PUSH_UP = "push-up"; // bodyweight
 const BOX_JUMP = "box-jump"; // plyometric
 const MIN = 60_000;
+const HOUR = 60 * MIN;
 
 const nameOf = (id: string) => exerciseById(id)?.nameVi ?? id;
 
@@ -324,4 +331,174 @@ it("starts no rest after the session's last set", async () => {
 it("survives a browser with no vibration (iOS)", async () => {
   Object.defineProperty(navigator, "vibrate", { value: undefined, configurable: true });
   expect(buzz()).toBe(false);
+});
+
+// A workout left open (tour finding 2): started 7 hours ago, its one set 6 h 30 ago.
+const leftOpen = (id: string) => ({ logs: [logged(id, Date.now() - 6.5 * HOUR)] });
+const twoSets = () => planOf([item(BENCH, sets(2, 2, 80))]);
+const idleDialog = () => screen.queryByRole("dialog", { name: "Buổi tập còn dở" });
+
+it("asks about a session whose last set is hours old, and ends it at that set", async () => {
+  const { db, sessionId, router } = await open(twoSets(), null, 7 * HOUR, leftOpen);
+  const ask = idleDialog() as HTMLElement;
+  expect(ask).toBeInTheDocument();
+  expect(ask).toHaveAttribute("aria-modal", "true");
+  expect(within(ask).getByText(/^Buổi này mở từ \d\d:\d\d ngày \d+\/\d+, hiệp cuối ghi lúc/)).toBe(
+    within(ask).getByText(/35 phút\.$/),
+  );
+  // 30 minutes of training and 5 to wrap up, never the 6-hour cap.
+  expect(screen.getByText("0/1 bài xong · 35 phút")).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/360 phút|420 phút/);
+
+  fireEvent.click(within(ask).getByRole("button", { name: "Kết thúc và lưu" }));
+  const summary = await screen.findByRole("region", { name: "Tóm tắt buổi tập" });
+  expect(within(summary).getByText("35 phút")).toBeInTheDocument();
+  expect(idleDialog()).not.toBeInTheDocument();
+  const sheet = screen.getByRole("dialog", { name: "Kết thúc buổi" });
+  fireEvent.click(
+    within(within(sheet).getByRole("group", { name: "Buổi tập nặng cỡ nào? (1–10)" })).getByRole(
+      "button",
+      { name: "7" },
+    ),
+  );
+  fireEvent.click(within(sheet).getByRole("button", { name: "Lưu buổi tập" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  const last = Date.parse((await db.activeSession.get("last"))?.logs[0]?.completedAt as string);
+  expect(await opsOf(db, "session.finish")).toMatchObject([
+    { id: sessionId, finishedAt: new Date(last + 5 * MIN).toISOString(), srpe: 7 },
+  ]);
+});
+
+it("asks again when the finish sheet is closed without saving", async () => {
+  await open(twoSets(), null, 7 * HOUR, leftOpen);
+  fireEvent.click(
+    within(idleDialog() as HTMLElement).getByRole("button", { name: "Kết thúc và lưu" }),
+  );
+  const sheet = await screen.findByRole("dialog", { name: "Kết thúc buổi" });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Đóng" }));
+  await waitFor(() => expect(idleDialog()).toBeInTheDocument());
+});
+
+it("Tập tiếp counts the stop as a pause, so the minutes go on from where they were", async () => {
+  const { db, sessionId } = await open(twoSets(), "upper_a:0", 7 * HOUR, leftOpen);
+  fireEvent.click(within(idleDialog() as HTMLElement).getByRole("button", { name: "Tập tiếp" }));
+  await waitFor(() => expect(idleDialog()).not.toBeInTheDocument());
+  const cur = (await db.activeSession.get("current")) as ActiveSession;
+  // Everything since the last set and its 5 minutes: 6 h 25.
+  const stop = 6.5 * HOUR - 5 * MIN;
+  expect(Math.abs((cur.pausedMs ?? 0) - stop)).toBeLessThan(MIN);
+  expect(cur.resumedAt).toBeGreaterThan(Date.now() - MIN);
+  expect(await opsOf(db, "session.resume")).toEqual([
+    { op: "session.resume", id: sessionId, at: expect.any(String), pausedMs: cur.pausedMs },
+  ]);
+  // Not asked again on the way back to the list, and the session reads 35 minutes, not 420.
+  fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
+  expect(await screen.findByText("0/1 bài xong · 35 phút")).toBeInTheDocument();
+  expect(idleDialog()).not.toBeInTheDocument();
+});
+
+it("asks nothing of a session trained on a moment ago, nor of one with no set at all", async () => {
+  const first = await open(twoSets(), null, 3 * HOUR, (id) => ({
+    logs: [logged(id, Date.now() - 10 * MIN)],
+  }));
+  expect(screen.getByText("0/1 bài xong · 180 phút")).toBeInTheDocument();
+  expect(idleDialog()).not.toBeInTheDocument();
+  first.unmount();
+  // Nothing logged in 3 hours: no minutes to speak of, and the usual way out (Huỷ buổi).
+  await open(twoSets(), null, 3 * HOUR);
+  expect(screen.getByText("0/1 bài xong")).toBeInTheDocument();
+  expect(idleDialog()).not.toBeInTheDocument();
+});
+
+it("says on Hôm nay since when the session has been open", async () => {
+  localStorage.setItem("forge.hasProfile.u1", "1");
+  await seed(twoSets(), 7 * HOUR, leftOpen);
+  renderAt("/");
+  expect(
+    await screen.findByText(
+      /^Buổi này mở từ \d\d:\d\d ngày \d+\/\d+, hiệp cuối ghi lúc \d\d:\d\d\. Bấm nút phát để kết thúc và lưu, hoặc tập tiếp\.$/,
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("Bạn đang tập dở. Bấm nút phát để tập tiếp.")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Tiếp tục buổi đang tập" }));
+  // The player asks the question itself.
+  await waitFor(() => expect(idleDialog()).toBeInTheDocument());
+});
+
+// A session open on the server with no copy on this phone (tour finding 6).
+it("resumes the session the server has open instead of starting a second one", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  localStorage.setItem("forge.hasProfile.u1", "1");
+  const db = openUserDb("u1");
+  const id = crypto.randomUUID();
+  const plan = twoSets();
+  const startedAt = new Date(Date.now() - 20 * MIN).toISOString();
+  const { itemKey: _, ...sent } = logged(id, Date.now() - 10 * MIN);
+  const detail: SessionDetail = {
+    id,
+    slotKey: plan.slotKey,
+    templateKey: plan.templateKey,
+    status: "in_progress",
+    startedAt,
+    finishedAt: null,
+    pausedMs: 0,
+    plan,
+    logs: [sent],
+    records: [],
+    editable: true,
+    setsEditable: true,
+  };
+  const next = {
+    slotKey: "lower_a",
+    offered: "lower_a",
+    plan: { ...plan, slotKey: "lower_a", nameVi: "Thân dưới A" },
+    readiness: null,
+    open: { id, nameVi: "Thân trên A", startedAt },
+  };
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/sessions/next": [200, next],
+    [`/api/sessions/${id}`]: [200, detail],
+  });
+  const { router } = renderAt("/");
+  const resume = await screen.findByRole("button", { name: "Tiếp tục buổi đang tập" });
+  expect(screen.getByRole("heading", { name: "Buổi đang tập: Thân trên A" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Bắt đầu" })).not.toBeInTheDocument();
+  fireEvent.click(resume);
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/tap/${id}`));
+  expect(await screen.findByText("0/1 bài xong · 20 phút")).toBeInTheDocument();
+  const cur = (await db.activeSession.get("current")) as ActiveSession;
+  expect(cur).toMatchObject({
+    sessionId: id,
+    startedAt,
+    logs: [{ itemKey: "upper_a:0", reps: 8 }],
+  });
+  expect(await opsOf(db, "session.start")).toEqual([]);
+});
+
+it("says so when the open session cannot be loaded, and still starts none", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  localStorage.setItem("forge.hasProfile.u1", "1");
+  const db = openUserDb("u1");
+  const id = crypto.randomUUID();
+  const plan = twoSets();
+  mockFetch({
+    "/api/me": [200, { user: OWNER }],
+    "/api/sessions/next": [
+      200,
+      {
+        slotKey: "upper_a",
+        offered: "upper_a",
+        plan,
+        readiness: null,
+        open: { id, nameVi: "Thân trên A", startedAt: new Date().toISOString() },
+      },
+    ],
+  });
+  renderAt("/");
+  fireEvent.click(await screen.findByRole("button", { name: "Tiếp tục buổi đang tập" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Không tải được buổi đang tập. Thử lại.",
+  );
+  expect(await db.activeSession.get("current")).toBeUndefined();
 });

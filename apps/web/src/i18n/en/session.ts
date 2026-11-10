@@ -20,6 +20,15 @@ export default {
   "Kết thúc và lưu": "End and save",
   "Tập tiếp": "Keep going",
   "Xong hết các hiệp rồi.": "All sets done.",
+  // A workout left open (the player's question, and the card on Hôm nay)
+  "Buổi tập còn dở": "Workout left open",
+  "Buổi này mở từ {time} ngày {day}, hiệp cuối ghi lúc {last}. Lưu thì buổi tính đến hiệp cuối: {min} phút.":
+    "Open since {time} on {day}, last set logged at {last}. Saving counts it up to that set: {min} min.",
+  "Buổi này mở từ {time} ngày {day}, hiệp cuối ghi lúc {last}. Bấm nút phát để kết thúc và lưu, hoặc tập tiếp.":
+    "Open since {time} on {day}, last set logged at {last}. Tap play to end and save it, or keep going.",
+  "Buổi này đang mở từ {time} ngày {day}. Bấm nút phát để tập tiếp hoặc kết thúc.":
+    "Open since {time} on {day}. Tap play to keep going or end it.",
+  "Không tải được buổi đang tập. Thử lại.": "Couldn't load the open workout. Try again.",
   "Đổi bài": "Swap exercise",
   "Báo đau": "Report pain",
   "Kết thúc buổi": "End workout",

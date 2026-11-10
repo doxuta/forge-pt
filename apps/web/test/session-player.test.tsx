@@ -958,11 +958,13 @@ it("keeps pain picked just before a fast Xong hiệp", async () => {
 });
 
 it("lists the exercises with what is done, and an exercise page marks a done set", async () => {
+  // Started a quarter of an hour ago: one open for hours with nothing logged shows no minutes.
   await open(
     planOf([item(BENCH, sets(2, 2, 80)), item(DB_BENCH, sets(1, 2, 30), { itemKey: "upper_a:1" })]),
     null,
+    new Date(Date.now() - 15 * 60_000).toISOString(),
   );
-  expect(screen.getByText(/^0\/2 bài xong · \d+ phút$/)).toBeInTheDocument();
+  expect(screen.getByText("0/2 bài xong · 15 phút")).toBeInTheDocument();
   // A large title under a transparent bar whose background is the page colour, so scrolled rows
   // fade under the scroll edge instead of showing under the clock (review RR-5).
   expect(screen.getByRole("heading", { level: 1 })).toHaveClass("t-large");
@@ -1561,7 +1563,10 @@ it("speaks English on the overview and the end of a workout", async () => {
   setLangForTest("en");
   try {
     const benchEn = exerciseById(BENCH)?.nameEn ?? BENCH;
-    const { sessionId } = await seed(planOf([item(BENCH, sets(2, 2, 60))]));
+    const { sessionId } = await seed(
+      planOf([item(BENCH, sets(2, 2, 60))]),
+      new Date(Date.now() - 15 * 60_000).toISOString(),
+    );
     renderAt(`/tap/${sessionId}`);
     // The plan's name is the content agent's line: whatever t() makes of it.
     await screen.findByRole("heading", { name: t("Thân trên A") });
