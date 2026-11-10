@@ -620,7 +620,7 @@ function Ceiling({ p, hidden }: { p: Potential; hidden: boolean }) {
             <span className="num text-text-2">{` · ${shown(numberVi(p.nowCm), hidden)} cm`}</span>
           )}
         </span>
-        <span className="num shrink-0 font-semibold text-body-text">{shown(text, hidden)}</span>
+        <span className="num shrink-0 font-semibold text-text">{shown(text, hidden)}</span>
       </p>
       {/* biome-ignore lint/a11y/useSemanticElements: a native <meter> cannot draw the 90 and 95 % marks or the faded range inside it. */}
       <div
@@ -763,7 +763,7 @@ function ChangeTable({
                   {t(label)}
                 </th>
                 <td className="num py-2 text-right align-top">
-                  <span className="block t-sub font-semibold text-body-text">
+                  <span className="block t-sub font-semibold text-text">
                     {`${shown(formatSigned(m.delta), hidden)} ${t(unit)}`}
                   </span>
                   {m.key !== "weight" && (

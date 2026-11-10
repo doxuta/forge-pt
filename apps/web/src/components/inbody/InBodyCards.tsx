@@ -52,8 +52,10 @@ export const scanDay = (iso: string): string => DAY.format(new Date(iso));
 export const scanWhen = (iso: string): string => `${scanDay(iso)} · ${CLOCK.format(new Date(iso))}`;
 
 /**
- * A scan's single numbers, named as on the sheet (Vietnamese labels are t() keys): the first seven
- * are the big figures of the latest scan, the rest its smaller rows.
+ * A scan's single numbers, named as on the sheet (Vietnamese labels are t() keys): the first three
+ * (weight, skeletal muscle, percent fat: the three every scan has) are the big figures of the
+ * latest scan in the body colour, the rest its rows in the label colour. Seven equal teal figures
+ * over six teal row values had no hierarchy (critique 2026-11-11).
  */
 export const FIGURES = [
   { key: "weightKg", label: "Cân nặng", unit: "kg" },
@@ -71,7 +73,7 @@ export const FIGURES = [
   { key: "smi", label: "Chỉ số cơ tay chân", unit: "kg/m²" },
 ] as const satisfies ReadonlyArray<{ key: keyof InBodyDraft; label: string; unit: string }>;
 export type FigureKey = (typeof FIGURES)[number]["key"];
-const BIG = 7;
+const BIG = 3;
 
 /** The five parts as the sheet lays them out: arms, trunk, legs. Left is the person's own left. */
 export const PARTS = [
@@ -115,15 +117,14 @@ export function LatestCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean
             ? `${scanWhen(scan.measuredAt)} · ${scan.device}`
             : scanWhen(scan.measuredAt)}
         </p>
-        <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-3">
+        <dl className="mt-2 grid grid-cols-3 gap-x-2">
           {big.map((f) => (
             <div key={f.key} className="min-w-0">
               <dt className="t-foot text-text-2">{t(f.label)}</dt>
-              <dd>
+              {/* The unit drops under a long figure ("102,5") on a narrow phone, never clipped. */}
+              <dd className="flex flex-wrap items-baseline gap-x-1">
                 <span className="t-metric text-body-text">{f.text}</span>
-                {f.unit && (
-                  <span className="ml-1 t-sub font-semibold text-body-text">{f.unit}</span>
-                )}
+                {f.unit && <span className="t-sub font-semibold text-body-text">{f.unit}</span>}
               </dd>
             </div>
           ))}
@@ -133,7 +134,7 @@ export function LatestCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean
             {rest.map((f) => (
               <div key={f.key} className="flex min-h-11 items-center justify-between gap-3">
                 <dt className="t-sub">{t(f.label)}</dt>
-                <dd className="num shrink-0 t-sub font-semibold text-body-text">
+                <dd className="num shrink-0 t-sub font-semibold text-text">
                   {f.unit ? `${f.text} ${f.unit}` : f.text}
                 </dd>
               </div>
@@ -257,13 +258,13 @@ export function PartsCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean 
                 </th>
                 {lean && (
                   <td className="num py-2 text-right align-top">
-                    <span className="block t-sub font-semibold text-body-text">{`${n(lean[part].kg)} kg`}</span>
+                    <span className="block t-sub font-semibold text-text">{`${n(lean[part].kg)} kg`}</span>
                     <span className="block t-foot text-text-2">{`${n(lean[part].pct)} % · ${leanWord(part, lean[part].pct)}`}</span>
                   </td>
                 )}
                 {fat && (
                   <td className="num py-2 text-right align-top">
-                    <span className="block t-sub font-semibold text-body-text">{`${n(fat[part].kg)} kg`}</span>
+                    <span className="block t-sub font-semibold text-text">{`${n(fat[part].kg)} kg`}</span>
                     <span className="block t-foot text-text-2">{`${n(fat[part].pct)} %`}</span>
                   </td>
                 )}
@@ -303,7 +304,7 @@ function Trends({ scans }: { scans: InBodyScan[] }) {
             <p className="flex items-baseline justify-between gap-3 t-sub">
               <span className="font-semibold">{t(label)}</span>
               <span className="num">
-                <span className="font-semibold text-body-text">{`${fine(last[key])} ${unit}`}</span>
+                <span className="font-semibold text-text">{`${fine(last[key])} ${unit}`}</span>
                 <span className="text-text-2">{` · ${formatSigned(change)} ${unit}`}</span>
               </span>
             </p>

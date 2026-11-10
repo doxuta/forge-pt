@@ -38,10 +38,13 @@ import {
   DumbbellIcon,
   EyeIcon,
   EyeOffIcon,
+  FlameIcon,
   InfoIcon,
   MealIcon,
+  MoonIcon,
   RulerIcon,
   ScaleIcon,
+  ShoeIcon,
 } from "../components/icons.tsx";
 import { axisTicks, dayTicks, LineChart, PLOT_WIDTH } from "../components/LineChart.tsx";
 import { ModalSheet, SheetTitle } from "../components/ModalSheet.tsx";
@@ -461,9 +464,10 @@ function WeightBody({ data }: { data: ProgressView }) {
     <>
       {head}
       <p className="mt-2 t-sub">
+        {/* In the label colour: the card's one coloured figure is the last weigh-in above. */}
         <span className="font-semibold">
           {`${t("Cân nặng trung bình")} `}
-          <span className="text-body-text">{`${kg(last.kg)} kg`}</span>
+          <span className="num">{`${kg(last.kg)} kg`}</span>
         </span>
         {rate && (
           <>
@@ -660,10 +664,8 @@ function BmiChart({ data }: { data: ProgressView }) {
   const points = stretch.map((p) => ({ x: daysBetween(origin, p.day), y: p.bmi, gap: p.gap }));
   return (
     <div className="mt-4 border-t border-separator pt-4">
-      <p className="t-head text-text">
-        <span className="text-body-text">{reading}</span>
-        {` · ${level}`}
-      </p>
+      {/* In the label colour: the gauge above already carries the BMI in the body hue. */}
+      <p className="t-head text-text">{`${reading} · ${level}`}</p>
       <p className="t-sub text-text-2">{change}</p>
       <div className="mt-3">
         <LineChart
@@ -815,7 +817,8 @@ function Girths() {
                   <span className="block t-foot text-text-2">{girthChange(r, hidden, SAY)}</span>
                 </span>
                 {r.last && (
-                  <span className="shrink-0 font-semibold text-body-text">{`${shown(numberVi(r.last.cm), hidden)} cm`}</span>
+                  // A list of values, none the main one: the label colour, in a column.
+                  <span className="num shrink-0 font-semibold text-text">{`${shown(numberVi(r.last.cm), hidden)} cm`}</span>
                 )}
                 <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
               </button>
@@ -1362,13 +1365,16 @@ const CHECK_DOT: Record<CheckMark, string> = {
   unknown: "bg-separator",
 };
 
-// Literal class names, so Tailwind finds them: each row's name in its metric's colour (the colour
-// standard in styles.css); steps go with training.
-const CHECK_NAME = {
-  kcal: "text-nutrition-text",
-  protein: "text-protein-text",
-  training: "text-training-text",
-  sleep: "text-sleep",
+// Literal class names, so Tailwind finds them: each row led by its metric's glyph in its colour,
+// the same glyphs as Hôm nay's list (the colour standard in styles.css); steps go with training.
+// The row's name is in the label colour: five coloured names and a zone dot each read as a
+// spreadsheet, and coloured words read as links.
+const CHECK_GLYPH = {
+  kcal: [FlameIcon, "text-nutrition"],
+  protein: [MealIcon, "text-protein"],
+  training: [DumbbellIcon, "text-training"],
+  sleep: [MoonIcon, "text-sleep"],
+  steps: [ShoeIcon, "text-training"],
 } as const;
 
 function CheckRow({
@@ -1381,16 +1387,21 @@ function CheckRow({
   /** False while there is too little logged to read this row: it is named in one line instead. */
   show?: boolean;
   label: string;
-  tone: keyof typeof CHECK_NAME;
+  tone: keyof typeof CHECK_GLYPH;
   mark: CheckMark;
   text: string;
 }) {
   if (!show) return null;
+  const [Glyph, colour] = CHECK_GLYPH[tone];
   return (
     <li className="flex min-h-11 items-start gap-3 py-2">
-      <span aria-hidden className={`mt-1.5 size-2.5 shrink-0 rounded-full ${CHECK_DOT[mark]}`} />
-      <span className="t-sub">
-        <span className={`font-semibold ${CHECK_NAME[tone]}`}>{label}</span>
+      <Glyph className={`mt-px size-[17px] shrink-0 ${colour}`} />
+      <span className="min-w-0 flex-1 t-sub">
+        <span className="flex items-center gap-2">
+          <span className="font-semibold text-text">{label}</span>
+          {/* The mark's dot beside the name; the sentence under it says the mark in words. */}
+          <span aria-hidden className={`size-2 shrink-0 rounded-full ${CHECK_DOT[mark]}`} />
+        </span>
         <span className="block text-text-2">{text}</span>
       </span>
     </li>
@@ -1565,7 +1576,7 @@ export function WeekCheckBody({ check }: { check: WeekCheck }) {
         <CheckRow
           show={!waiting.steps}
           label={t("Bước chân")}
-          tone="training"
+          tone="steps"
           mark={steps.avg === null ? "unknown" : stepsDrop ? "low" : "ok"}
           text={
             steps.avg === null

@@ -1175,13 +1175,15 @@ it("puts the week's direction, what it rests on and one thing to do at the top",
   // The verdict leads the card.
   const headline = within(week).getByText("Đang lên cân nhưng phần lớn là mỡ.");
   expect(week.querySelector("p")).toBe(headline);
-  // One row each, its glyph and figure in the body's teal.
+  // One row each, its glyph in the body's teal. One coloured figure a card: the weight's change;
+  // the waist's is in the label colour.
   const weight = within(week).getByText(
     whole("LI", "Cân nặng so với 4 tuần trước +1,2 kg (mục tiêu khoảng +1,1 kg)"),
   );
   const waist = within(week).getByText(whole("LI", "Vòng eo +3 cm"));
   expect(within(weight).getByText("+1,2 kg")).toHaveClass("text-body-text");
-  expect(within(waist).getByText("+3 cm")).toHaveClass("text-body-text");
+  expect(within(waist).getByText("+3 cm")).toHaveClass("text-text");
+  expect(week.querySelectorAll(".text-body-text")).toHaveLength(1);
   for (const row of [weight, waist])
     expect(row.querySelector("span[aria-hidden]")).toHaveClass("text-body");
   const action = within(week).getByText(
@@ -1215,15 +1217,17 @@ it("leads each row of the week with its metric's glyph and colour", async () => 
   expect(
     within(week).getByText(whole("LI", "Cân nặng so với 4 tuần trước +0,5 kg")),
   ).toBeInTheDocument();
-  // Strength in training blue, up or down: never red.
+  // Strength under the training glyph in its blue, up or down: never red. The lifts' names are in
+  // the label colour: bold blue names read as links.
   for (const [row, names] of [
     ["Sức nâng tăng Squat", "Squat"],
     ["Sức nâng giảm Đẩy ngực ngang", "Đẩy ngực ngang"],
   ]) {
     const li = within(week).getByText(whole("LI", row));
-    expect(within(li).getByText(names)).toHaveClass("text-training-text");
+    expect(within(li).getByText(names)).toHaveClass("text-text", "font-semibold");
     expect(li.querySelector("span[aria-hidden]")).toHaveClass("text-training");
   }
+  expect(week.querySelector(".text-training-text")).toBeNull();
   expect(week.innerHTML).not.toMatch(/destructive|zone-high/);
   // The one thing to do is sleep: its glyph in sleep's indigo, the words unchanged.
   const action = within(week).getByText(

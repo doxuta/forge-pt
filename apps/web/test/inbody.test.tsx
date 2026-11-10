@@ -550,8 +550,15 @@ it("shows the latest scan, the reading with its training focus, and each part", 
   open({ view: FULL });
   const latest = await screen.findByRole("region", { name: "Lần đo mới nhất" });
   expect(within(latest).getByText("03/11/2026 · 20:19 · InBody270")).toBeInTheDocument();
-  for (const figure of ["56,1", "28,5", "9,9", "5,6", "1.462", "71"])
-    expect(within(latest).getByText(figure)).toHaveClass("text-body-text");
+  // Three big figures in the body colour (the three every scan has); the sheet's other numbers
+  // are rows in the label colour, so the card has a hierarchy.
+  for (const figure of ["56,1", "28,5", "9,9"])
+    expect(within(latest).getByText(figure)).toHaveClass("text-body-text", "t-metric");
+  for (const row of ["5,6 kg", "1.462 kcal", "71"]) {
+    expect(within(latest).getByText(row)).toHaveClass("text-text");
+    expect(within(latest).getByText(row)).not.toHaveClass("text-body-text");
+  }
+  expect(latest.querySelectorAll(".t-metric")).toHaveLength(3);
 
   const advice = screen.getByRole("region", { name: "Đánh giá" });
   expect(within(advice).getByText(ADVICE.headlineVi)).toBeInTheDocument();
@@ -710,7 +717,8 @@ it("hides every body figure under Ẩn số", async () => {
   localStorage.setItem(HIDE_NUMBERS_KEY, "1");
   open({ view: FULL });
   const latest = await screen.findByRole("region", { name: "Lần đo mới nhất" });
-  expect(within(latest).getAllByText("•••").length).toBeGreaterThanOrEqual(7);
+  // The three big figures and every row under them ("••• kg", "•••").
+  expect(within(latest).getAllByText(/^•••/).length).toBeGreaterThanOrEqual(7);
   for (const figure of ["56,1", "28,5", "9,9", "2,71", "101,5", "29,9", "7,2"])
     expect(document.body).not.toHaveTextContent(figure);
   // The reading keeps its words, not the sentences quoting the owner's numbers.

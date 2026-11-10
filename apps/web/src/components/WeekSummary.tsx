@@ -64,11 +64,13 @@ const GLYPH: Record<Metric, [Icon: typeof ScaleIcon, colour: string]> = {
   sleep: [MoonIcon, "text-sleep"],
   keep: [CheckIcon, "text-text-2"],
 };
-// A row's figure: its metric's AA shade.
+// A row's figure. One coloured figure a card: the weight's change, the card's main number, in the
+// body hue's AA shade. The waist and the lifts' names are in the label colour (bold blue names read
+// as links); every row keeps its metric's glyph in its hue.
 const FIGURE = {
   weight: "text-body-text",
-  waist: "text-body-text",
-  training: "text-training-text",
+  waist: "text-text",
+  training: "text-text",
 } as const;
 
 function Glyph({ metric }: { metric: Metric }) {

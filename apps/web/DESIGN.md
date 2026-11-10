@@ -37,6 +37,7 @@ Mỗi chỉ số có đúng một màu, giống nhau trên mọi màn, cho glyph
 | Ngủ | `sleep` (chàm) | chưa có `-text`; dùng `text-sleep` | (không có) |
 
 - Dùng `TONE_TEXT[tone]` cho glyph và vạch, `TONE_FIGURE[tone]` cho số. `IconDisc` và `CardHeader` đã làm sẵn việc này.
+- Mỗi card chỉ tô màu một con số chính (số lớn `t-metric*`) cùng glyph, vòng, thanh và đường biểu đồ của nó. Số nằm trong hàng, bảng hay câu dùng `text-text` kèm `.num`; nhãn và tên (tên chỉ số, tên bài tập) luôn là `text-text`, màu chỉ số nằm ở glyph đứng trước. Khi mọi con số đều có màu thì không số nào nổi lên, và chữ có màu trông như link (2026-11-11).
 - Bản `-text` chỉ khác ở chế độ sáng: nó đậm hơn để đạt AA trên card trắng. Ở chế độ tối nó trùng với màu gốc (trừ khi bật Increase Contrast, xem dưới).
 - Cam có hai vai. `#c2410c` là nền dưới chữ trắng (5,18:1 ở cả hai chế độ). Chữ và glyph cam dùng `text-ink`, ở chế độ tối là `#ff9230`, vì `#c2410c` chỉ đạt 3:1 trên card tối. `.dark .text-primary` kéo chữ cam của Konsta theo `ink`.
 - Khi bật Increase Contrast (`prefers-contrast: more`), `text-2` đậm lên ở cả hai chế độ; `separator` chỉ đậm ở chế độ sáng; ở chế độ tối thêm `ink`, `training-text`, `protein-text` và `body-text` (`nutrition-text` giữ nguyên). Kính thành nền đặc. Màu chữ mới phải có giá trị cho nhánh này.
