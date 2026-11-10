@@ -4,7 +4,6 @@ import {
   rangeText,
   repeatText,
   type Say,
-  SITE_EXAMPLE,
   SITE_HOW_VI,
   SITE_VI,
 } from "@forge/content";
@@ -223,7 +222,9 @@ function MeasurePage() {
           const titleId = `${site}-title`;
           return (
             <section key={site} aria-labelledby={titleId}>
-              <h2 id={titleId} className="px-[calc(var(--margin)+16px)] pt-8 t-head text-text-2">
+              {/* The site's name leads in the label colour; "Lần 1", "Lần 2" under it are quiet.
+                  (It was the other way round: a grey name over bright repeated labels.) */}
+              <h2 id={titleId} className="px-[calc(var(--margin)+16px)] pt-8 t-head text-text">
                 {t(SITE_VI[site])}
               </h2>
               <p className="mt-1 px-[calc(var(--margin)+16px)] t-foot text-text-2">
@@ -238,8 +239,13 @@ function MeasurePage() {
                       <FieldRow
                         key={i}
                         id={`${site}-${i}`}
-                        label={t("Lần {n} (cm)", { n: i + 1 })}
-                        placeholder={numberVi(SITE_EXAMPLE[site])}
+                        label={t("Lần {n}", { n: i + 1 })}
+                        unit="cm"
+                        quiet
+                        // The user's own last reading, or a dash: never a made-up figure. The
+                        // example set ("92", "82,5", "95") was the same for everyone and read as
+                        // wrong values already filled in. Ẩn số keeps the last reading out.
+                        placeholder={last && !hidden ? numberVi(last.cm) : "—"}
                         type="text"
                         inputMode="decimal"
                         autoComplete="off"

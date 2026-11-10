@@ -269,25 +269,54 @@ export function GlassGroup({ children }: { children: ReactNode }) {
 
 /**
  * A form row as Health's Add Data: the label on the left, the value typed on the right. The whole
- * row is the label of the input, so a tap anywhere on it focuses the field. Put it in a List.
+ * row is the label of the input (Konsta renders it as a <label>), so a tap anywhere on it focuses
+ * the field, and the field itself is 44pt tall. Put it in a List.
+ *
+ * `unit` is written after the value ("cm") and read as part of the field's name ("Lần 1 (cm)").
+ * `quiet` sets the label in the secondary colour, for a row repeated under a heading that already
+ * names it ("Lần 1", "Lần 2" under "Ngực"): the typed value is then the one bright thing in the
+ * row. The placeholder is in the secondary colour too: text-3 was 2.5:1 on a dark card and 1.7:1
+ * on a white one, for numbers people must read.
  */
 export function FieldRow({
   id,
   label,
+  unit,
+  quiet = false,
   className = "",
   ...input
-}: Omit<ComponentProps<"input">, "id"> & { id: string; label: string }) {
+}: Omit<ComponentProps<"input">, "id"> & {
+  id: string;
+  label: string;
+  unit?: string;
+  quiet?: boolean;
+}) {
   return (
     <ListItem
       label
-      title={<span id={`${id}-label`}>{label}</span>}
+      title={
+        <span id={`${id}-label`} className={quiet ? "text-text-2" : ""}>
+          {label}
+        </span>
+      }
       after={
-        <input
-          id={id}
-          aria-labelledby={`${id}-label`}
-          className={`w-32 bg-transparent text-right t-body text-text outline-none placeholder:text-text-3 ${className}`}
-          {...input}
-        />
+        <>
+          <input
+            id={id}
+            // With a unit the name says it once ("Lần 1 (cm)"); the suffix itself is decorative.
+            {...(unit
+              ? { "aria-label": `${label} (${unit})` }
+              : { "aria-labelledby": `${id}-label` })}
+            // -my-3: 44pt to the finger and to the audit without making the row taller.
+            className={`-my-3 h-11 w-32 bg-transparent text-right t-body text-text outline-none placeholder:text-text-2 ${className}`}
+            {...input}
+          />
+          {unit && (
+            <span aria-hidden="true" className="ml-1.5 t-body text-text-2">
+              {unit}
+            </span>
+          )}
+        </>
       }
     />
   );

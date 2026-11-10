@@ -75,6 +75,47 @@ it("lists all eleven sites, each with how to measure and a decimal keypad", asyn
   ).toBeInTheDocument();
 });
 
+it("hints each field with the user's own last reading, never a made-up figure", async () => {
+  open();
+  const arm = await site("Bắp tay (gồng)");
+  await arm.findByText("Lần trước 33 cm · 20/11");
+  // The site measured before: its last value in both fields. Never measured: a dash, not the
+  // example set that was the same for every user and read as wrong values already filled in.
+  for (const name of ["Lần 1 (cm)", "Lần 2 (cm)"])
+    expect(arm.getByRole("textbox", { name })).toHaveAttribute("placeholder", "33");
+  const chest = (await site("Ngực")).getByRole("textbox", { name: "Lần 1 (cm)" });
+  expect(chest).toHaveAttribute("placeholder", "—");
+  // Readable: the secondary colour (AA on a card in both schemes), not the tertiary one.
+  expect(chest).toHaveClass("placeholder:text-text-2");
+  expect(chest.className).not.toMatch(/text-text-3/);
+});
+
+it("keeps the last reading out of the hints under Ẩn số", async () => {
+  localStorage.setItem(HIDE_NUMBERS_KEY, "1");
+  open();
+  const arm = await site("Bắp tay (gồng)");
+  await arm.findByText("Lần trước 20/11");
+  expect(arm.getByRole("textbox", { name: "Lần 1 (cm)" })).toHaveAttribute("placeholder", "—");
+});
+
+it("makes the whole row the field's label, the site's name leading over quiet rows", async () => {
+  open();
+  const arm = await site("Bắp tay (gồng)");
+  const field = arm.getByRole("textbox", { name: "Lần 1 (cm)" });
+  // A tap anywhere on the row lands in the field: the row is a <label> around it, and the field
+  // itself is 44pt tall.
+  expect(field.closest("label")).not.toBeNull();
+  expect(field).toHaveClass("h-11");
+  // "Lần 1" is quiet and the unit a suffix beside the value (said once in the field's name).
+  const label = within(field.closest("label") as HTMLElement);
+  expect(label.getByText("Lần 1", { exact: false, selector: "span[id]" })).toHaveClass(
+    "text-text-2",
+  );
+  expect(label.getByText("cm", { selector: "[aria-hidden]" })).toBeInTheDocument();
+  // The site's name is the bright thing over them.
+  expect(arm.getByRole("heading", { level: 2, name: "Bắp tay (gồng)" })).toHaveClass("text-text");
+});
+
 it("saves the sites typed, skips the rest, and goes to Tiến độ", async () => {
   const { fetchMock, router } = open();
   const chest = await site("Ngực");

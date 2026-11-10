@@ -50,4 +50,7 @@ export default {
   "cần {n} trong {planned} buổi mỗi tuần": "{n} of {planned} workouts a week keep it",
   "cần {n} buổi mỗi tuần": "{n} workout a week keeps it|{n} workouts a week keep it",
   "Chưa tập buổi nào, kế hoạch {planned} buổi.": "No workout yet, {planned} planned.",
+
+  // Nhập số đo: the row's quiet label; its unit is a suffix.
+  "Lần {n}": "Reading {n}",
 } as const;
