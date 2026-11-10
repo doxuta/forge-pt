@@ -3,7 +3,9 @@ import {
   type Exercise,
   finishTime,
   formatNumberVi,
+  IDLE_FINISH_MS,
   type Joint,
+  lastActiveAt,
   type Muscle,
   PAIN_SITE_MIN,
   type PainSite,
@@ -141,8 +143,13 @@ export const logOf = (a: ActiveSession, itemKey: string, i: number) =>
 export const itemDone = (a: ActiveSession, item: PlannedExercise): boolean =>
   a.ticks?.[item.itemKey] ?? item.sets.every((_, i) => logOf(a, item.itemKey, i));
 
+/** Ticked "Xong bài" with not one set logged: put aside, not done. */
+export const itemSkipped = (a: ActiveSession, item: PlannedExercise): boolean =>
+  itemDone(a, item) && !a.logs.some((l) => l.itemKey === item.itemKey);
+
+/** "n/m bài xong": the exercises done with at least one set logged (a bare tick is a skip). */
 export const doneCount = (a: ActiveSession) =>
-  a.plan.exercises.filter((e) => itemDone(a, e)).length;
+  a.plan.exercises.filter((e) => itemDone(a, e) && !itemSkipped(a, e)).length;
 
 /** Planned sets with no log yet, whatever the ticks say: a ticked exercise can still lack numbers. */
 export const unloggedCount = (a: ActiveSession) =>
@@ -182,6 +189,25 @@ export function finishOf(a: ActiveSession, at: Date) {
   const end = finishTime(s, Number.isFinite(last) ? new Date(last) : null, at);
   return { end, minutes: sessionMinutes(s, end) };
 }
+
+/** When a session in progress was last worked on (ms): its last set, its start, or "Tập tiếp". */
+export function activeAt(a: ActiveSession): number {
+  const last = lastSetAt(a);
+  return lastActiveAt(
+    new Date(a.startedAt),
+    last === null ? null : new Date(last),
+    a.resumedAt ?? null,
+  );
+}
+
+/** When its newest set was logged (ms); null with none (or none with a readable time). */
+export function lastSetAt(a: ActiveSession): number | null {
+  const last = Math.max(...a.logs.map((l) => Date.parse(l.completedAt)));
+  return Number.isFinite(last) ? last : null;
+}
+
+/** Left open: nothing done on it for as long as the late-finish clip waits (IDLE_FINISH_MS). */
+export const isIdle = (a: ActiveSession, now: number) => now - activeAt(a) > IDLE_FINISH_MS;
 
 /**
  * A stored session as the screen's session shape. The server keeps no itemKey: each log goes to

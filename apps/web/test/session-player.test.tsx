@@ -958,11 +958,13 @@ it("keeps pain picked just before a fast Xong hiệp", async () => {
 });
 
 it("lists the exercises with what is done, and an exercise page marks a done set", async () => {
+  // Started a quarter of an hour ago: one open for hours with nothing logged shows no minutes.
   await open(
     planOf([item(BENCH, sets(2, 2, 80)), item(DB_BENCH, sets(1, 2, 30), { itemKey: "upper_a:1" })]),
     null,
+    new Date(Date.now() - 15 * 60_000).toISOString(),
   );
-  expect(screen.getByText(/^0\/2 bài xong · \d+ phút$/)).toBeInTheDocument();
+  expect(screen.getByText("0/2 bài xong · 15 phút")).toBeInTheDocument();
   // A large title under a transparent bar whose background is the page colour, so scrolled rows
   // fade under the scroll edge instead of showing under the clock (review RR-5).
   expect(screen.getByRole("heading", { level: 1 })).toHaveClass("t-large");
@@ -992,7 +994,8 @@ it("ticks an exercise done from the overview, and takes the tick back", async ()
   expect(tick).toHaveAttribute("aria-pressed", "false");
   fireEvent.click(tick);
   await waitFor(() => expect(tick).toHaveAttribute("aria-pressed", "true"));
-  expect(screen.getByText(/^1\/1 bài xong/)).toBeInTheDocument();
+  // Ticked with no set logged: put aside, not done (tour finding 13).
+  expect(screen.getByText(/^0\/1 bài xong/)).toBeInTheDocument();
   await waitFor(async () =>
     expect((await db.activeSession.get("current"))?.ticks).toEqual({ "upper_a:0": true }),
   );
@@ -1315,7 +1318,8 @@ it("checks a set with no planned load against the last one logged, never against
 
 it("starts the next set with the reps just logged, RIR still to tap", async () => {
   const { db } = await open(planOf([item(BENCH, sets(3, 2, 80))]));
-  expect(repsInput()).toHaveValue("");
+  // The first set starts at the bottom of the 6–10 range.
+  expect(repsInput()).toHaveValue("6");
   await logSet({ reps: "8", rir: "2" });
   await waitForSetLogs(db, 1);
   await screen.findByText("Xong: 80 kg × 8 · còn dư 2 lần");
@@ -1559,7 +1563,10 @@ it("speaks English on the overview and the end of a workout", async () => {
   setLangForTest("en");
   try {
     const benchEn = exerciseById(BENCH)?.nameEn ?? BENCH;
-    const { sessionId } = await seed(planOf([item(BENCH, sets(2, 2, 60))]));
+    const { sessionId } = await seed(
+      planOf([item(BENCH, sets(2, 2, 60))]),
+      new Date(Date.now() - 15 * 60_000).toISOString(),
+    );
     renderAt(`/tap/${sessionId}`);
     // The plan's name is the content agent's line: whatever t() makes of it.
     await screen.findByRole("heading", { name: t("Thân trên A") });
@@ -1587,7 +1594,8 @@ it("speaks English on the overview and the end of a workout", async () => {
     expect(within(sheet).getByText("Rate it from 1 to 10 to save the workout.")).toBeVisible();
     // Everything but the summary, whose plan name is the content agent's line.
     const summary = await within(sheet).findByRole("region", { name: "Workout summary" });
-    expect(within(summary).getByText("1/1 exercises done")).toBeInTheDocument();
+    // Ticked with no set logged: not counted as done.
+    expect(within(summary).getByText("0/1 exercises done")).toBeInTheDocument();
     const rest = (sheet.textContent ?? "").replace(summary.textContent ?? "", "");
     expect(rest).not.toMatch(VI_MARK);
     expect(summary.textContent?.replace(t("Thân trên A"), "")).not.toMatch(VI_MARK);

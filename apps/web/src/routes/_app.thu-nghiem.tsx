@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Block, Button } from "konsta/react";
+import { Button } from "konsta/react";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeftIcon } from "../components/icons.tsx";
 import { RestRing } from "../components/RestRing.tsx";
@@ -181,11 +181,12 @@ function GymTest() {
           {run === null ? t("Chưa bắt đầu") : resting ? t("Đang nghỉ") : t("Hết giờ nghỉ")}
         </p>
       </Panel>
-      <Block>
+      {/* The page margin, as the card above: Konsta's Block is 16 px whatever the screen. */}
+      <div className="mx-[var(--margin)]">
         <Button large rounded onClick={startRest}>
           {run === null ? t("Bắt đầu") : t("Xong hiệp")}
         </Button>
-      </Block>
+      </div>
       {/* Only with ?chan-doan=1, and closed even then: only the gym test reads these. */}
       {diagnostics && (
         <details className="group mx-safe-4 rounded-[20px] bg-card px-4">

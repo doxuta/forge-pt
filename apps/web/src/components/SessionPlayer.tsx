@@ -36,13 +36,18 @@ import { unlockAudio } from "../lib/beep.ts";
 import { exName, locale, t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import {
+  activeAt,
   doneCount,
   finishOf,
   firstOpen,
   type ItemView,
+  inSeconds,
   isFarOff,
+  isIdle,
   itemDone,
+  itemSkipped,
   kgText,
+  lastSetAt,
   loadsAny,
   logOf,
   type PainAvoid,
@@ -57,6 +62,7 @@ import {
   unloggedCount,
   viewOf,
 } from "../lib/sessionView.ts";
+import { dayShort } from "../lib/today.ts";
 import { requestWakeLock } from "../lib/wakeLock.ts";
 import { AssistantButton, type AssistantSetAction, type SetQuestion } from "./AssistantSheet.tsx";
 import { BackLink } from "./BackLink.tsx";
@@ -349,9 +355,13 @@ export function SessionPlayer({
       : [];
 
   // Inputs of the open set; they start over when the set, its exercise or its log changes. A set to
-  // do starts with the reps of the last one logged; RIR is still tapped on every set.
+  // do starts with the reps of the last one logged; the first one with last time's reps on it at
+  // this load (PlannedSet.lastReps), else the bottom of the range: the least that counts, and the
+  // right number after a step up in load. RIR is still tapped on every set.
   const formKey = open && openView ? `${key}:${openView.exerciseId}:${openLog?.id ?? "new"}` : null;
-  const lastReps = earlier.at(-1)?.reps;
+  const plannedOpen = open && openView ? openView.setAt(open.index) : null;
+  const startReps =
+    earlier.at(-1)?.reps ?? plannedOpen?.lastReps ?? plannedOpen?.targetReps[0] ?? null;
   const fresh = openLog
     ? {
         key: formKey,
@@ -362,7 +372,7 @@ export function SessionPlayer({
     : {
         key: formKey,
         kg: suggested === null ? "" : kgText(suggested),
-        reps: lastReps === undefined ? "" : String(lastReps),
+        reps: startReps === null ? "" : String(startReps),
         rir: null,
       };
   const [form, setForm] = useState<SetForm & { key: string | null }>(fresh);
@@ -882,11 +892,36 @@ export function SessionPlayer({
   const sum = totals(a);
   const shownRecords = records ?? a.newRecords ?? [];
   const now = useNow(live);
+  // Left open: nothing done on it for as long as the late-finish clip waits. Its clock stops
+  // where the work did (never "360 phút"), and with a set logged the player asks: end it there
+  // ("Kết thúc và lưu") or go on ("Tập tiếp", the stop then counts as a pause).
+  const workedAt = activeAt(a);
+  const idle = live && isIdle(a, now);
+  const lastSet = lastSetAt(a);
   // Minutes of the session: so far while it runs, start to finish once it ended.
   const minutes = sessionMinutes(
     { startedAt: new Date(a.startedAt), pausedMs: a.pausedMs },
-    new Date(a.finishedAt ?? now),
+    new Date(a.finishedAt ?? (idle ? workedAt : now)),
   );
+
+  function onKeepGoing() {
+    const at = Date.now();
+    let op: SyncOp | undefined;
+    void update(
+      (cur) => {
+        if (!isIdle(cur, at)) return null; // answered already (a double tap)
+        const pausedMs = (cur.pausedMs ?? 0) + (at - activeAt(cur));
+        op = {
+          op: "session.resume",
+          id: cur.sessionId,
+          at: new Date(at).toISOString(),
+          pausedMs,
+        };
+        return { ...cur, pausedMs, resumedAt: at };
+      },
+      (next) => (op ? queued(op)(next) : Promise.resolve()),
+    );
+  }
   const cancellable = live && canCancel(a);
   // A stray "Bắt đầu" is noticed at once: for its first minutes the bar's button undoes it. Later
   // an untouched session may be one trained without logging, so the bar ends it as usual (the end
@@ -971,6 +1006,30 @@ export function SessionPlayer({
           </ActionsGroup>
         </Actions>
       )}
+      {idle && lastSet !== null && sheet === null && !confirmEnd && (
+        // No way past it but an answer: a session left open is settled before anything else.
+        <Actions opened role="dialog" aria-modal="true" aria-label={t("Buổi tập còn dở")}>
+          <ActionsGroup>
+            <ActionsLabel>
+              {t(
+                "Buổi này mở từ {time} ngày {day}, hiệp cuối ghi lúc {last}. Lưu thì buổi tính đến hiệp cuối: {min} phút.",
+                {
+                  time: HH_MM.format(Date.parse(a.startedAt)),
+                  day: dayShort(localDate(new Date(a.startedAt))),
+                  last: HH_MM.format(lastSet),
+                  min: finishOf(a, new Date(now)).minutes,
+                },
+              )}
+            </ActionsLabel>
+            <ActionsButton bold onClick={() => setSheet("finish")}>
+              {t("Kết thúc và lưu")}
+            </ActionsButton>
+          </ActionsGroup>
+          <ActionsGroup>
+            <ActionsButton onClick={onKeepGoing}>{t("Tập tiếp")}</ActionsButton>
+          </ActionsGroup>
+        </Actions>
+      )}
       {askKg && (
         <Actions
           opened
@@ -1012,10 +1071,31 @@ export function SessionPlayer({
     </>
   );
 
-  const go = (itemKey: string | undefined) => {
+  const go = (itemKey: string | undefined, replace = false) => {
     setPicked(undefined);
-    onBai(itemKey);
+    onBai(itemKey, replace);
   };
+  // After this exercise's last set: the next one still to do, in plan order from here and then
+  // from the top, so one tap moves on. With none left the same place ends the session.
+  const at = viewItem ? a.plan.exercises.indexOf(viewItem) : -1;
+  const upNext =
+    live && viewItem && firstOfItem === null
+      ? [...a.plan.exercises.slice(at + 1), ...a.plan.exercises.slice(0, at)].find(
+          (e) => !itemDone(a, e),
+        )
+      : undefined;
+  const moveOn =
+    live && viewItem && firstOfItem === null
+      ? upNext
+        ? {
+            label: t("Bài tiếp: {name}", {
+              name: exName(viewOf(a, upNext).ex, viewOf(a, upNext).exerciseId),
+            }),
+            // In place of this page: "Quay lại" on the next exercise leads to the list.
+            onClick: () => go(upNext.itemKey, true),
+          }
+        : { label: t("Kết thúc buổi tập"), onClick: () => setSheet("finish") }
+      : undefined;
   const feedback = (
     <Block className="space-y-3">
       {error && (
@@ -1035,8 +1115,12 @@ export function SessionPlayer({
         <Page key={viewItem.itemKey}>
           <Navbar
             transparent
+            // In the row, not centred over it: a long name cuts off before the buttons on the
+            // right instead of running under them.
+            centerTitle={false}
+            titleClassName="min-w-0 flex-1 pe-2"
             title={
-              <span aria-hidden="true" className="block max-w-[46vw] truncate">
+              <span aria-hidden="true" className="block truncate">
                 {exName(viewView.ex, viewView.exerciseId)}
               </span>
             }
@@ -1068,6 +1152,7 @@ export function SessionPlayer({
             onForm={onForm}
             onSave={onSave}
             onDelete={onDelete}
+            moveOn={moveOn}
             onPick={(ref) => {
               setPicked(ref);
               if (ref)
@@ -1125,11 +1210,17 @@ export function SessionPlayer({
           <div className="px-[calc(var(--margin)+4px)] pt-3 t-sub text-text-2">
             <h1 className="t-large text-text">{t(a.plan.nameVi)}</h1>
             <p className="mt-1">
-              {t("{done}/{total} bài xong · {min} phút", {
-                done: doneCount(a),
-                total: a.plan.exercises.length,
-                min: minutes,
-              })}
+              {idle && lastSet === null
+                ? // Open for hours with nothing logged: there are no minutes to speak of.
+                  t("{done}/{total} bài xong", {
+                    done: doneCount(a),
+                    total: a.plan.exercises.length,
+                  })
+                : t("{done}/{total} bài xong · {min} phút", {
+                    done: doneCount(a),
+                    total: a.plan.exercises.length,
+                    min: minutes,
+                  })}
             </p>
             {a.finishedAt && (
               <p>
@@ -1207,7 +1298,8 @@ export function SessionPlayer({
         // countdown and the emergency stop. Below the sheets (z-40), so an open sheet covers it.
         <div className="glass fixed inset-x-[var(--margin)] bottom-[max(8px,env(safe-area-inset-bottom))] z-30 flex h-14 items-center gap-2 rounded-full pl-5 pr-2">
           <div className="min-w-0 flex-1">
-            {a.restStartedAt !== null && restSec !== undefined && (
+            {/* With every set logged there is nothing left to rest for. */}
+            {a.restStartedAt !== null && restSec !== undefined && left > 0 && (
               <RestTimer
                 key={a.restStartedAt}
                 startedAt={a.restStartedAt}
@@ -1225,13 +1317,21 @@ export function SessionPlayer({
   );
 }
 
-/** The current time, repainted every 30 s while `on`. */
+/**
+ * The current time, repainted every 30 s while `on`, and at once when the app comes back to the
+ * front (a suspended page's interval may be minutes late; the left-open question must not be).
+ */
 function useNow(on: boolean) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!on) return;
-    const id = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(id);
+    const tick = () => setNow(Date.now());
+    const id = setInterval(tick, 30_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, [on]);
   return now;
 }
@@ -1305,6 +1405,9 @@ function ExerciseRow({
         <span className="min-w-0 flex-1">
           <span className="block t-head">{name}</span>
           <span className="mt-0.5 block t-sub text-text-2 num">{plannedLine(a, view)}</span>
+          {itemSkipped(a, item) && (
+            <span className="mt-0.5 block t-sub text-text-2">{t("Bỏ qua, chưa ghi hiệp nào")}</span>
+          )}
           {!done && loadsAny(view.ex, avoid) && (
             <span className="mt-0.5 block t-sub text-text-2">
               {t("Đụng chỗ đang đau, nên bỏ qua")}
@@ -1365,6 +1468,7 @@ function ExercisePage({
   onForm,
   onSave,
   onDelete,
+  moveOn,
   onPick,
   onWhy,
 }: {
@@ -1379,6 +1483,8 @@ function ExercisePage({
   onForm: (next: SetForm) => void;
   onSave: () => void;
   onDelete: () => void;
+  /** Live, once every set here is logged: the one tap onwards (the next exercise, or the end). */
+  moveOn?: { label: string; onClick: () => void };
   onPick: (ref: SetRef | null) => void;
   onWhy: (reasons: Reason[]) => void;
 }) {
@@ -1391,6 +1497,12 @@ function ExercisePage({
         <TextRows lines={lines} numbered={numbered} />
       </Section>
     );
+  // The sets come right under the photos, so the open set and its "Xong hiệp" fit a phone screen
+  // without a scroll; the video and the how-to follow. On a short screen the editor is brought
+  // above the fixed bar once (its scroll margin), never left under "Dừng khẩn cấp".
+  useEffect(() => {
+    document.querySelector("[data-editor]")?.scrollIntoView?.({ block: "nearest" });
+  }, []);
   return (
     <>
       <header className="px-[calc(var(--margin)+4px)] pt-3">
@@ -1405,10 +1517,6 @@ function ExercisePage({
           />
         </div>
       )}
-      <div className="px-[calc(var(--margin)+16px)] pt-2">
-        <ExerciseVideo exerciseId={view.exerciseId} />
-      </div>
-      {section("cach-lam-title", "Cách làm", view.ex?.cuesVi ?? [], true)}
       <Section id="hiep-title" title={t("Hiệp")} list>
         <ul className="mx-[var(--margin)] overflow-hidden rounded-3xl bg-card">
           {item.sets.map((_, i) => {
@@ -1417,6 +1525,9 @@ function ExercisePage({
             const planned = view.setAt(i);
             const next = a.nextLoads[k];
             const formOpen = k === key;
+            // Logged before a swap, on the exercise this one replaced: named for what it was, and
+            // read only here (this exercise's editor may have no kg field to keep its load).
+            const other = log && log.exerciseId !== view.exerciseId ? log.exerciseId : null;
             return (
               <SetRow
                 key={k}
@@ -1428,8 +1539,16 @@ function ExercisePage({
                 adjustedFrom={next?.from ?? null}
                 adjustReason={next?.reason}
                 done={log}
+                doneOn={
+                  other
+                    ? {
+                        name: exName(exerciseById(other), other),
+                        seconds: inSeconds(exerciseById(other)),
+                      }
+                    : undefined
+                }
                 onOpen={
-                  (log ? setsEditable : editable)
+                  !other && (log ? setsEditable : editable)
                     ? () => onPick(formOpen ? null : { itemKey: item.itemKey, index: i })
                     : undefined
                 }
@@ -1449,7 +1568,18 @@ function ExercisePage({
             );
           })}
         </ul>
+        {moveOn && (
+          <div className="mx-[var(--margin)] mt-4">
+            <Button large rounded onClick={moveOn.onClick}>
+              {moveOn.label}
+            </Button>
+          </div>
+        )}
       </Section>
+      <div className="px-[calc(var(--margin)+16px)] pt-4">
+        <ExerciseVideo exerciseId={view.exerciseId} />
+      </div>
+      {section("cach-lam-title", "Cách làm", view.ex?.cuesVi ?? [], true)}
       <LinkRow
         className="mt-6"
         aria-label={t("Cách Forge xếp bài {name}", { name })}

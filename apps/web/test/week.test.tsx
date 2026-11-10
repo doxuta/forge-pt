@@ -100,7 +100,8 @@ it("lists done and planned sessions with minutes", async () => {
   expect(rows).toEqual([
     "Thân trên AĐã tập thứ Hai · 58 phút",
     "Thân dưới AĐã dừng Chủ nhật",
-    "Thân dưới ASắp tới · khoảng 62 phút",
+    // The first planned session wears the "Tiếp theo" mark.
+    "Tiếp theoThân dưới ASắp tới · khoảng 62 phút",
   ]);
   expect(screen.getByRole("link", { name: "Hôm nay" })).toHaveAttribute("href", "/");
 });
@@ -135,7 +136,7 @@ it("names each session's plyo and core lifts and the week's jumps (spec §4.1)",
   expect(rows).toEqual([
     "Thân trên AĐã tập thứ Hai · 58 phút",
     "Thân dưới AĐã dừng Chủ nhật",
-    `Thân dưới ASắp tới · khoảng 62 phút${[
+    `Tiếp theoThân dưới ASắp tới · khoảng 62 phút${[
       `Plyometrics: ${nameOf("box-jump")}, medicine-ball-slam`,
       `Core: ${nameOf("cable-crunch")}`,
     ].join("")}`,
@@ -197,7 +198,7 @@ it("leads each session with its first lift's photo, the tick on a done one", asy
   // The pictures add no words: the rows read as before.
   expect([done, planned, bare].map((li) => li.textContent)).toEqual([
     "Thân trên AĐã tập thứ Hai · 58 phút",
-    "Thân dưới ASắp tới · khoảng 62 phút",
+    "Tiếp theoThân dưới ASắp tới · khoảng 62 phút",
     "Thân dưới ASắp tới · khoảng 62 phút",
   ]);
   for (const li of [done, planned]) {

@@ -34,10 +34,13 @@ export const setsEditableOn = (s: SessionTimes, at: Date): boolean =>
 
 /** Six hours: the longest one sitting, and how long one past midnight stays on Hôm nay after. */
 const LATE_FINISH_MS = 6 * 3_600_000;
-/** "Kết thúc" tapped this long after the last set: the session was left open, not trained on. */
-const IDLE_FINISH_MS = 2 * 3_600_000;
+/**
+ * "Kết thúc" tapped this long after the last set: the session was left open, not trained on. The
+ * player asks about a session this idle ("Kết thúc và lưu" or "Tập tiếp").
+ */
+export const IDLE_FINISH_MS = 2 * 3_600_000;
 /** Taken as the end of a session left open: its last set, plus a few minutes to wrap up. */
-const AFTER_LAST_SET_MS = 5 * 60_000;
+export const AFTER_LAST_SET_MS = 5 * 60_000;
 
 type Timed = { startedAt: Date; pausedMs?: number | null };
 
@@ -46,17 +49,36 @@ type Timed = { startedAt: Date; pausedMs?: number | null };
  * the last set (left open overnight, finished next morning), 5 minutes after that set; with nothing
  * logged, at most LATE_FINISH_MS after the start. The web and the server both decide it, so the
  * phone's copy and the stored session agree.
- * ponytail: a reopened session (pausedMs > 0) keeps `at` (its last set may predate the reopen).
+ * One with paused time (reopened, or picked up again after a long stop) is clipped the same way
+ * once a set was logged after the pause; with none since, its last set predates the pause and the
+ * tap stands.
  */
 export function finishTime(s: Timed, lastSetAt: Date | null, at: Date): Date {
   let end = at.getTime();
-  if (!s.pausedMs) {
-    if (lastSetAt && end - lastSetAt.getTime() > IDLE_FINISH_MS)
-      end = lastSetAt.getTime() + AFTER_LAST_SET_MS;
-    else if (!lastSetAt) end = Math.min(end, s.startedAt.getTime() + LATE_FINISH_MS);
-  }
-  return new Date(Math.max(end, s.startedAt.getTime()));
+  const start = s.startedAt.getTime();
+  const paused = s.pausedMs ?? 0;
+  if (lastSetAt && end - lastSetAt.getTime() > IDLE_FINISH_MS) {
+    const clipped = lastSetAt.getTime() + AFTER_LAST_SET_MS;
+    // The pause lies before any set logged after it: a clipped end that leaves no time once the
+    // pause comes off is an end before the pause, so the tap stands.
+    if (clipped - start - paused > 0) end = clipped;
+  } else if (!lastSetAt && !paused) end = Math.min(end, start + LATE_FINISH_MS);
+  return new Date(Math.max(end, start));
 }
+
+/**
+ * When a session in progress was last worked on, in ms, for "is it still going?": its newest set
+ * plus the wrap-up minutes, else its start, and never before the last "Tập tiếp" (`resumedAt`).
+ */
+export const lastActiveAt = (
+  startedAt: Date,
+  lastSetAt: Date | null,
+  resumedAt: number | null = null,
+): number =>
+  Math.max(
+    lastSetAt ? lastSetAt.getTime() + AFTER_LAST_SET_MS : startedAt.getTime(),
+    resumedAt ?? 0,
+  );
 
 /**
  * Minutes a session took, start to `end`, less the time it sat finished before a reopen (a
@@ -120,6 +142,7 @@ export const plannedSessionShape = z.object({
           targetRir: z.int().min(0).nullable(),
           // min(0), not gt(0): a rounded-down cut can plan 0 kg, and that must not block a start.
           loadKg: z.number().min(0).nullable(),
+          lastReps: z.int().min(0).max(100).optional(),
         }),
       ),
       restSec: z.number().min(0),
@@ -275,6 +298,15 @@ const sessionReopen = z.object({
   at: z.iso.datetime(),
 });
 
+// "Tập tiếp" on a session left open for hours: the stop is paused time, not session time.
+// `pausedMs` is the session's whole paused time after it (not a step), so a retry changes nothing.
+const sessionResume = z.object({
+  op: z.literal("session.resume"),
+  id: z.uuid(),
+  at: z.iso.datetime(),
+  pausedMs: z.int().min(0),
+});
+
 // Soft delete: a replayed food.log must not bring a deleted line back.
 const foodDelete = z.object({
   op: z.literal("food.delete"),
@@ -294,6 +326,7 @@ export const syncOpSchema = z.discriminatedUnion("op", [
   setEdit,
   setDelete,
   sessionReopen,
+  sessionResume,
   painClear,
 ]);
 

@@ -26,6 +26,17 @@ export default {
   "Plyometrics cả tuần: {count} lần bật nhảy":
     "Plyometrics this week: {count} jump|Plyometrics this week: {count} jumps",
   "Sắp tới · khoảng {minutes}": "Up next · about {minutes}",
+  // Choosing a session: the rows of Tuần này, their sheet, the skip (also on Hôm nay's card)
+  "Tiếp theo": "Next",
+  "Bắt đầu buổi này": "Start this workout",
+  "Bỏ qua buổi này": "Skip this workout",
+  "Đã bỏ qua {names}.": "Skipped {names}.",
+  "Hoàn tác bỏ qua": "Undo the skip",
+  "Tập buổi này trước thì Forge xếp tiếp từ đây, {names} quay lại ở vòng sau.":
+    "Do this one first and Forge carries on from here; {names} comes back next round.",
+  "Bạn đang tập dở buổi {name}. Kết thúc buổi đó ở Hôm nay rồi mới bắt đầu buổi này.":
+    "{name} is still in progress. End it on Today before starting this one.",
+  "Không mở được buổi này.": "Couldn't open this workout.",
   "Tuần tập nhẹ": "Deload week",
   "Bớt tạ, bớt hiệp để cơ thể hồi lại.": "Lighter weights and fewer sets so your body can recover.",
   "Tìm hiểu thêm về tuần tập nhẹ": "Learn more about deload weeks",

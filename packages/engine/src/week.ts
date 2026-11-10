@@ -175,4 +175,11 @@ export interface WeekOverview {
   templateSlots: number;
   /** The week's jumps, done plus planned (plyoContacts); absent in a copy saved before E1. */
   plyoContacts?: [number, number];
+  /** The programme's template, to name and order its slots; absent in an older saved copy. */
+  templateKey?: TemplateKey;
+  /**
+   * The slot the queue itself offers next. The planned rows start there unless the request named
+   * a skip that still stands (?slot=&from=); absent in an older saved copy.
+   */
+  offered?: string;
 }

@@ -20,6 +20,7 @@ import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { loadEngineInputs } from "../training/assemble.ts";
+import { chosenSlot } from "../training/choice.ts";
 
 /** `firstExerciseId` of a session's plan, or nothing for an empty one. */
 const first = (exercises: ReadonlyArray<{ exerciseId: string }>) =>
@@ -48,10 +49,19 @@ export function weekRoutes(deps: AppDeps) {
       );
       const done = thisWeek.filter((s) => s.status === "done").length;
       const slots = TEMPLATES[input.templateKey].slots;
+      // ?slot=&from=: the week as it runs from the session skipped to (see chosenSlot).
+      const slotKey = chosenSlot(
+        input.templateKey,
+        next.slotKey,
+        c.req.query("slot"),
+        c.req.query("from"),
+      );
+      if (slotKey === null)
+        return c.json({ error: "invalid", message: "Giáo án không có buổi này" }, 422);
       const keys = projectSlots({
         templateKey: input.templateKey,
         cycleSlotKey,
-        next,
+        next: slotKey === next.slotKey ? next : { slotKey, reasons: [] },
         count: slotsLeft({ slots: slots.length, done, now: at }),
         now: at,
       });
@@ -61,6 +71,8 @@ export function weekRoutes(deps: AppDeps) {
 
       const overview: WeekOverview = {
         weekStart,
+        templateKey: input.templateKey,
+        offered: next.slotKey,
         sessions: [
           ...thisWeek.map(
             (s): WeekSession => ({
