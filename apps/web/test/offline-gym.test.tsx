@@ -157,7 +157,10 @@ it("opens Tuần này offline on this week's saved copy, never last week's", asy
     within(sessions)
       .getAllByRole("listitem")
       .map((li) => li.textContent),
-  ).toEqual(["Thân trên AĐã tập thứ Hai · 58 phút", "Thân dưới ASắp tới · khoảng 62 phút"]);
+  ).toEqual([
+    "Thân trên AĐã tập thứ Hai · 58 phút",
+    "Tiếp theoThân dưới ASắp tới · khoảng 62 phút",
+  ]);
   expect(screen.getByRole("region", { name: "Số hiệp mỗi nhóm cơ" })).toBeInTheDocument();
   expect(screen.queryByText("Cần có mạng để xem kế hoạch tuần.")).toBeNull();
   second.unmount();

@@ -71,6 +71,8 @@ export function weekRoutes(deps: AppDeps) {
 
       const overview: WeekOverview = {
         weekStart,
+        templateKey: input.templateKey,
+        offered: next.slotKey,
         sessions: [
           ...thisWeek.map(
             (s): WeekSession => ({

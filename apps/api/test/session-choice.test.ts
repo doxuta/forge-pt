@@ -159,12 +159,10 @@ describe("GET /api/week?slot=", () => {
       "upper_b",
       "lower_b",
     ]);
-    expect(planned(await s.json<WeekOverview>("/api/week?slot=lower_a&from=upper_a"))).toEqual([
-      "lower_a",
-      "upper_b",
-      "lower_b",
-      "upper_a",
-    ]);
+    const skipped = await s.json<WeekOverview>("/api/week?slot=lower_a&from=upper_a");
+    expect(planned(skipped)).toEqual(["lower_a", "upper_b", "lower_b", "upper_a"]);
+    // What the page needs to name the skipped session and to tell a skip that no longer stands.
+    expect(skipped).toMatchObject({ templateKey: "ul4", offered: "upper_a" });
     // A skip the queue has left behind changes nothing; an unknown slot is refused.
     expect(planned(await s.json<WeekOverview>("/api/week?slot=lower_a&from=lower_b"))).toEqual([
       "upper_a",

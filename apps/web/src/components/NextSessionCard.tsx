@@ -10,8 +10,9 @@ import {
   type Readiness,
   type Reason,
   type SessionDetail,
+  type TemplateKey,
 } from "@forge/engine";
-import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Block, Button } from "konsta/react";
 import { type ComponentType, type ReactNode, useId, useState } from "react";
@@ -23,12 +24,22 @@ import { unlockAudio } from "../lib/beep.ts";
 import { exName, locale, t } from "../lib/i18n.ts";
 import { profileQueryOptions, readProfileFlag } from "../lib/onboarding.ts";
 import { useOnline } from "../lib/online.ts";
+import {
+  readSkip,
+  type Skip,
+  skipFurther,
+  skipQuery,
+  slotName,
+  slotsBetween,
+  writeSkip,
+} from "../lib/sessionSkip.ts";
 import { fromDetail, isIdle, lastSetAt } from "../lib/sessionView.ts";
 import { dayShort } from "../lib/today.ts";
 import {
   DumbbellFillIcon,
   PlayFillIcon,
   QuestionIcon,
+  SkipIcon,
   TimerIcon,
   TrendDownIcon,
 } from "./icons.tsx";
@@ -52,16 +63,39 @@ export type NextSession = {
   moderateLifted?: boolean;
   /** A session the server has in progress; never from the cache. */
   open?: OpenSession;
+  /** The slot the queue itself offers: `slotKey`, unless a skip stands. */
+  offered: string;
+  /** "Bỏ qua buổi này" still standing (lib/sessionSkip.ts); null from the cache. */
+  skip: Skip | null;
 };
 /** The newest session in progress on the server, as GET /api/sessions/next names it. */
 type OpenSession = { id: string; nameVi: string; startedAt: string };
-type NextResponse = {
+export type NextResponse = {
   slotKey: string;
+  /** Absent from a server older than the skip. */
+  offered?: string;
   plan: PlannedSession;
   readiness?: Readiness | null;
   moderateLifted?: boolean;
   open?: OpenSession;
 };
+
+/** GET /api/sessions/next with the standing skip and `more` ("minutes=25", "easy=1"). */
+const nextUrl = (skip: Skip | null, more: Record<string, string> = {}) => {
+  const query = [skipQuery(skip), new URLSearchParams(more).toString()].filter(Boolean).join("&");
+  return `/api/sessions/next${query && `?${query}`}`;
+};
+
+/**
+ * What became of the skip a plan was asked with: it stands while the answer is the session
+ * skipped to; once the queue has moved on without it (a session done, here or on another phone)
+ * it is forgotten.
+ */
+function settleSkip(skip: Skip | null, fresh: NextResponse) {
+  const standing = skip && fresh.offered === skip.from && fresh.slotKey === skip.to ? skip : null;
+  if (skip && !standing) writeSkip(null);
+  return { offered: fresh.offered ?? fresh.slotKey, skip: standing };
+}
 
 /** The 25-minute plan saved with `c`, only when it is for the same slot. */
 const shortOf = (c: CachedPlan) => (c.short?.slotKey === c.slotKey ? c.short.plan : undefined);
@@ -75,11 +109,12 @@ async function fetchNextSession(): Promise<NextSession> {
   // Push the queued finish/sport ops first, so the server plans from what was just logged.
   await flushOutbox().catch(() => {});
   const db = currentDb();
-  const normal = api<NextResponse>("/api/sessions/next");
+  const skip = readSkip();
+  const normal = api<NextResponse>(nextUrl(skip));
   // The 25-minute plan too, asked right after (side by side) and saved in the same record, so
   // whatever drops the plan drops it; it backs the "25 phút" tile, which then needs no signal.
   // Missing it, the tile asks the server when tapped.
-  const short = api<NextResponse>("/api/sessions/next?minutes=25").catch(() => null);
+  const short = api<NextResponse>(nextUrl(skip, { minutes: "25" })).catch(() => null);
   let fresh: NextResponse;
   try {
     fresh = await normal;
@@ -93,6 +128,8 @@ async function fetchNextSession(): Promise<NextSession> {
         readiness: null,
         savedAt: cached.fetchedAt,
         short: shortOf(cached),
+        offered: cached.slotKey,
+        skip: null,
       };
     throw err;
   }
@@ -114,6 +151,7 @@ async function fetchNextSession(): Promise<NextSession> {
     short: shortOf(saved),
     ...(fresh.moderateLifted !== undefined && { moderateLifted: fresh.moderateLifted }),
     ...(fresh.open && { open: fresh.open }),
+    ...settleSkip(skip, fresh),
   };
 }
 
@@ -136,12 +174,20 @@ export const variantSessionQueryOptions = (v: { short: boolean; easy: boolean })
     queryKey: ["sessions", "next", v],
     queryFn: async (): Promise<NextSession> => {
       await flushOutbox().catch(() => {});
-      const query = new URLSearchParams({
-        ...(v.short ? { minutes: "25" } : {}),
-        ...(v.easy ? { easy: "1" } : {}),
-      });
-      const fresh = await api<NextResponse>(`/api/sessions/next?${query}`);
-      return { slotKey: fresh.slotKey, plan: fresh.plan, readiness: null, savedAt: null };
+      const skip = readSkip();
+      const fresh = await api<NextResponse>(
+        nextUrl(skip, {
+          ...(v.short ? { minutes: "25" } : {}),
+          ...(v.easy ? { easy: "1" } : {}),
+        }),
+      );
+      return {
+        slotKey: fresh.slotKey,
+        plan: fresh.plan,
+        readiness: null,
+        savedAt: null,
+        ...settleSkip(skip, fresh),
+      };
     },
     // "always": a request that loses the network fails (and says so) instead of pausing forever.
     networkMode: "always",
@@ -345,6 +391,88 @@ class ActiveSessionExists extends Error {
     super("active_exists");
     this.sessionId = sessionId;
   }
+}
+
+/**
+ * Starts `plan` as the session in progress on this phone and queues its session.start. Resolves
+ * with the id of the session to open: the new one, or the unfinished one already here (never
+ * overwritten). Call it inside the tap (iOS only lets audio start from a gesture). Throws when it
+ * could not be saved.
+ */
+export async function startSession(slotKey: string, plan: PlannedSession): Promise<string> {
+  void unlockAudio();
+  const sessionId = crypto.randomUUID();
+  // One ISO string for both the op and activeSession, so they never disagree.
+  const startedAt = new Date().toISOString();
+  const { templateKey } = plan;
+  try {
+    await enqueue(
+      { op: "session.start", id: sessionId, slotKey, templateKey, plan, startedAt },
+      async (db) => {
+        // In the same transaction as the put: an unfinished session is never overwritten, even
+        // if this screen could not see it. The throw also drops the queued session.start.
+        const existing = await db.activeSession.get("current");
+        if (existing) throw new ActiveSessionExists(existing.sessionId);
+        await db.activeSession.put(
+          {
+            sessionId,
+            slotKey,
+            templateKey,
+            plan,
+            startedAt,
+            logs: [],
+            swaps: {},
+            nextLoads: {},
+            pendingPain: null,
+            restStartedAt: null,
+          },
+          "current",
+        );
+      },
+    );
+  } catch (err) {
+    if (err instanceof ActiveSessionExists) return err.sessionId;
+    throw err;
+  }
+  // A skip ends with the session it led to: once done, the queue goes on from that session.
+  writeSkip(null);
+  return sessionId;
+}
+
+/** After a skip is made or taken back: the next session and the week are planned again. */
+export function refreshQueue(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: nextSessionQueryOptions.queryKey });
+  void queryClient.invalidateQueries({ queryKey: ["week"] });
+}
+
+/** "Đã bỏ qua Thân dưới A." with its way back, under the session offered in its place. */
+export function SkippedLine({
+  templateKey,
+  skip,
+  onUndo,
+  className = "",
+}: {
+  templateKey: TemplateKey;
+  skip: Skip;
+  onUndo: () => void;
+  className?: string;
+}) {
+  const names = slotsBetween(templateKey, skip.from, skip.to)
+    .map((key) => t(slotName(templateKey, key)))
+    .join(", ");
+  return (
+    <p className={`flex items-center justify-between gap-3 t-sub text-text-2 ${className}`}>
+      <span>{t("Đã bỏ qua {names}.", { names })}</span>
+      <button
+        type="button"
+        aria-label={t("Hoàn tác bỏ qua")}
+        className="press-dim min-h-11 shrink-0 px-1 t-body text-ink"
+        onClick={onUndo}
+      >
+        {t("Hoàn tác")}
+      </button>
+    </p>
+  );
 }
 
 export function NextSessionCard() {
@@ -626,53 +754,30 @@ function PlanCard({
   onEasy?: () => void;
 }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const online = useOnline();
   const [status, setStatus] = useState<"idle" | "busy" | { error: string }>("idle");
   const [whyOpen, setWhyOpen] = useState(false);
   const { slotKey, plan, savedAt } = next;
 
   async function onStart() {
-    // First, while still inside the tap: iOS only lets audio start from a gesture.
-    void unlockAudio();
     setStatus("busy");
-    const sessionId = crypto.randomUUID();
-    // One ISO string for both the op and activeSession, so they never disagree.
-    const startedAt = new Date().toISOString();
-    const { templateKey } = plan;
     try {
-      await enqueue(
-        { op: "session.start", id: sessionId, slotKey, templateKey, plan, startedAt },
-        async (db) => {
-          // In the same transaction as the put: an unfinished session is never overwritten, even
-          // if this screen could not see it. The throw also drops the queued session.start.
-          const existing = await db.activeSession.get("current");
-          if (existing) throw new ActiveSessionExists(existing.sessionId);
-          await db.activeSession.put(
-            {
-              sessionId,
-              slotKey,
-              templateKey,
-              plan,
-              startedAt,
-              logs: [],
-              swaps: {},
-              nextLoads: {},
-              pendingPain: null,
-              restStartedAt: null,
-            },
-            "current",
-          );
-        },
-      );
-    } catch (err) {
-      if (err instanceof ActiveSessionExists) {
-        await navigate({ to: "/tap/$sessionId", params: { sessionId: err.sessionId } });
-        return;
-      }
+      const sessionId = await startSession(slotKey, plan);
+      await navigate({ to: "/tap/$sessionId", params: { sessionId } });
+    } catch {
       setStatus({ error: t("Không bắt đầu được buổi tập. Thử lại nhé.") });
-      return;
     }
-    await navigate({ to: "/tap/$sessionId", params: { sessionId } });
   }
+
+  // "Bỏ qua buổi này": the session after this one is offered instead (needs the server to plan
+  // it), until a session is started or the skip is taken back.
+  const further =
+    online && savedAt === null ? skipFurther(plan.templateKey, next.offered, slotKey) : null;
+  const setSkip = (skip: Skip | null) => {
+    writeSkip(skip);
+    refreshQueue(queryClient);
+  };
 
   const muscles = musclesOf(plan);
   // Nothing left in any slot (the server tried each in turn): pain's rest day, or missing equipment.
@@ -702,6 +807,14 @@ function PlanCard({
                 word={short ? t("Bình thường") : t("25 phút")}
                 label={short ? t("Buổi bình thường") : t("Bận? Buổi ngắn 25 phút")}
                 onClick={onToggle}
+              />
+            )}
+            {further && !empty && (
+              <OptionTile
+                Icon={SkipIcon}
+                word={t("Bỏ qua")}
+                label={t("Bỏ qua buổi này")}
+                onClick={() => setSkip(further)}
               />
             )}
             <OptionTile
@@ -749,6 +862,14 @@ function PlanCard({
           )}
         />
         <HeroPhotos plan={plan} />
+        {next.skip && (
+          <SkippedLine
+            templateKey={plan.templateKey}
+            skip={next.skip}
+            onUndo={() => setSkip(null)}
+            className="mt-2"
+          />
+        )}
         {readiness && <p className="mt-3 t-body">{readinessText(readiness)}</p>}
         {typeof status === "object" && (
           <p role="alert" className="mt-3 text-center t-sub">

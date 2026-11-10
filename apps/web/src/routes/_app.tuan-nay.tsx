@@ -7,7 +7,7 @@ import {
   type WeekSession,
   weekStartLocal,
 } from "@forge/engine";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { CheckinBlock } from "../components/CheckinBlock.tsx";
@@ -18,7 +18,8 @@ import {
   EyeIcon,
   EyeOffIcon,
 } from "../components/icons.tsx";
-import { BlockRows, savedLine } from "../components/NextSessionCard.tsx";
+import { BlockRows, refreshQueue, SkippedLine, savedLine } from "../components/NextSessionCard.tsx";
+import { SessionPickSheet } from "../components/SessionPickSheet.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { GlassButton, LinkRow, Panel, Section } from "../components/ui.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
@@ -30,9 +31,13 @@ import { exName, t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { profileQueryOptions } from "../lib/onboarding.ts";
 import { readCopy, saveCopy } from "../lib/savedCopy.ts";
+import { readSkip, type Skip, skipFurther, skipQuery, writeSkip } from "../lib/sessionSkip.ts";
 
-/** Tuần này as shown: `savedAt` (ms) is set on the copy saved on this device, never on a fresh one. */
-type SavedWeek = WeekOverview & { savedAt?: number };
+/**
+ * Tuần này as shown: `savedAt` (ms) is set on the copy saved on this device, never on a fresh one;
+ * `skip` is the standing "Bỏ qua buổi này", only on a fresh one.
+ */
+type SavedWeek = WeekOverview & { savedAt?: number; skip?: Skip | null };
 const SAVED = "week";
 
 /**
@@ -45,9 +50,15 @@ export const weekQueryOptions = queryOptions({
     // Push a just-finished session first, so it counts as done instead of planned.
     await flushOutbox().catch(() => {});
     try {
-      const week = await api<WeekOverview>("/api/week");
+      // "Bỏ qua buổi này" (lib/sessionSkip.ts): the week as it runs from the session skipped to.
+      const skip = readSkip();
+      const query = skipQuery(skip);
+      const week = await api<WeekOverview>(`/api/week${query && `?${query}`}`);
       saveCopy(SAVED, { ...week, savedAt: Date.now() });
-      return week;
+      // It stands while the queue still offers the session it skipped; else it is forgotten.
+      const standing = skip && week.offered === skip.from ? skip : null;
+      if (skip && !standing) writeSkip(null);
+      return { ...week, skip: standing };
     } catch (err) {
       const saved = err instanceof ApiError && err.status < 500 ? null : readCopy<SavedWeek>(SAVED);
       // This week's copy only: last week's sessions are not this week's.
@@ -121,9 +132,22 @@ function withNode(line: string, key: string, node: ReactNode) {
  * One session as Fitness+ lists its sessions: a big photo of its first lift on the left (the
  * dumbbell tile when there is none), its name and when and how long beside it, and a chevron when
  * it opens what was done in it. No card: the rows sit on the page. A done session wears the
- * training tick on the photo's corner; a planned one stays plain.
+ * training tick on the photo's corner. A planned one is a button that opens that session, to
+ * start it (or, for the next one, to skip it); the next one wears "Tiếp theo".
  */
-function SessionRow({ s, weekStart }: { s: WeekSession; weekStart: string }) {
+function SessionRow({
+  s,
+  weekStart,
+  next = false,
+  onOpen,
+}: {
+  s: WeekSession;
+  weekStart: string;
+  /** The first planned session: the one Hôm nay offers. */
+  next?: boolean;
+  /** Opens a planned session's sheet. */
+  onOpen?: () => void;
+}) {
   const weekday = s.day ? WEEKDAY_VI[daysBetween(weekStart, s.day)] : undefined;
   const day = weekday ? t(weekday) : "";
   // The minutes in the training hue, as every training figure (the colour standard in styles.css).
@@ -148,21 +172,35 @@ function SessionRow({ s, weekStart }: { s: WeekSession; weekStart: string }) {
         )}
       </span>
       <span className="min-w-0 flex-1">
+        {next && (
+          <span className="mb-1 inline-block rounded-full bg-fill-3 px-2 py-0.5 t-cap font-semibold">
+            {t("Tiếp theo")}
+          </span>
+        )}
         <span className="line-clamp-2 t-head">{t(s.nameVi)}</span>
         <span className="mt-1 block t-sub text-text-2">{status}</span>
         <BlockRows plyo={s.plyoIds} core={s.coreIds} />
       </span>
-      {s.id && <ChevronRightIcon className="size-4 shrink-0 text-text-3" />}
+      {(s.id || onOpen) && <ChevronRightIcon className="size-4 shrink-0 text-text-3" />}
     </>
   );
   const row = "flex items-center gap-3 py-2 text-left";
   return (
     <li>
-      {/* A done or stopped session opens what was done in it. */}
+      {/* A done or stopped session opens what was done in it, a planned one its plan. */}
       {s.id ? (
         <Link to="/buoi/$sessionId" params={{ sessionId: s.id }} className={`press-dim ${row}`}>
           {body}
         </Link>
+      ) : onOpen ? (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          className={`press-dim min-h-11 w-full ${row}`}
+          onClick={onOpen}
+        >
+          {body}
+        </button>
       ) : (
         <div className={row}>{body}</div>
       )}
@@ -246,6 +284,21 @@ function Week() {
   const [why, setWhy] = useState<{ reasons: Reason[]; topics?: string[] } | null>(null);
   const [hidden, toggleHidden] = useHiddenNumbers();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  // The planned session whose sheet is open, by its slot (the rows are replaced on each refetch).
+  const [pickedSlot, setPickedSlot] = useState<string | null>(null);
+  const planned = data?.sessions.filter((s) => s.status === "planned") ?? [];
+  const picked = planned.find((s) => s.slotKey === pickedSlot);
+  // Skipping the next session needs the server to plan the week again, so not on a saved copy.
+  const further =
+    data?.templateKey && data.offered && planned[0] && data.savedAt === undefined
+      ? skipFurther(data.templateKey, data.offered, planned[0].slotKey)
+      : null;
+  const setSkip = (skip: Skip | null) => {
+    writeSkip(skip);
+    setPickedSlot(null);
+    refreshQueue(queryClient);
+  };
   const scale = data
     ? Math.max(...data.volume.map((v) => Math.max(v.done + v.planned, v.max ?? 0)), 1)
     : 1;
@@ -291,10 +344,33 @@ function Week() {
             )}
             <ul aria-label={t("Buổi tập")} className="mx-[var(--margin)] space-y-2">
               {data.sessions.map((s, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: a slot may repeat; the list never reorders.
-                <SessionRow key={i} s={s} weekStart={data.weekStart} />
+                <SessionRow
+                  // biome-ignore lint/suspicious/noArrayIndexKey: a slot may repeat; the list never reorders.
+                  key={i}
+                  s={s}
+                  weekStart={data.weekStart}
+                  next={s === planned[0]}
+                  onOpen={s.status === "planned" ? () => setPickedSlot(s.slotKey) : undefined}
+                />
               ))}
             </ul>
+            {data.skip && data.templateKey && (
+              <SkippedLine
+                templateKey={data.templateKey}
+                skip={data.skip}
+                onUndo={() => setSkip(null)}
+                className="mx-[calc(var(--margin)+16px)] mt-2"
+              />
+            )}
+            {picked && (
+              <SessionPickSheet
+                slotKey={picked.slotKey}
+                name={t(picked.nameVi)}
+                passedOver={planned.slice(0, planned.indexOf(picked)).map((s) => t(s.nameVi))}
+                onSkip={picked === planned[0] && further ? () => setSkip(further) : undefined}
+                onClose={() => setPickedSlot(null)}
+              />
+            )}
             {data.plyoContacts && data.plyoContacts[1] > 0 && (
               <p className="mx-[var(--margin)] mt-3 t-sub text-text-2">
                 {t("Plyometrics cả tuần: {count} lần bật nhảy", {
