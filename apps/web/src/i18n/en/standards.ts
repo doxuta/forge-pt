@@ -1,11 +1,7 @@
 /** English lines for the measurement standards (StandardsCard, the 3D body's rings), keyed by the Vietnamese they replace (see lib/i18n.ts). */
 export default {
   "Chuẩn số đo": "Measurement standards",
-  "Dưới chuẩn": "Below standard",
-  Vừa: "In range",
-  Tốt: "Good",
   "Trong chuẩn": "In range",
-  "Trên chuẩn": "Above standard",
   "Vượt ngưỡng": "Over the limit",
   "Chuẩn {range}": "Standard {range}",
   "Chuẩn dưới {cm}": "Standard under {cm}",

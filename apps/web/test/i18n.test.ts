@@ -67,3 +67,22 @@ it("has an English line for every dish serving in the store (spec §5.8)", () =>
   expect(missing).toEqual([]);
   expect(EN["1 trái"]).not.toBe("1 cob");
 });
+
+it("never gives one Vietnamese line two English ones across the catalog's files", () => {
+  // The catalog is keyed by the Vietnamese text, and index.ts spreads the files in order: a key
+  // written again in a later file silently replaces the earlier line ("Vừa" on the finish sheet).
+  const files = import.meta.glob<{ default: Record<string, string> }>("../src/i18n/en/*.ts", {
+    eager: true,
+  });
+  const seen = new Map<string, { file: string; en: string }>();
+  const clashes: string[] = [];
+  for (const [file, mod] of Object.entries(files)) {
+    if (file.endsWith("/index.ts")) continue;
+    for (const [vi, en] of Object.entries(mod.default)) {
+      const first = seen.get(vi);
+      if (first && first.en !== en) clashes.push(`${vi}: ${first.file} / ${file}`);
+      else seen.set(vi, { file, en });
+    }
+  }
+  expect(clashes).toEqual([]);
+});
