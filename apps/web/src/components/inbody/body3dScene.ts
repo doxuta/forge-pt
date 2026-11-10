@@ -45,7 +45,6 @@ import {
   type RingSite,
   type ShoulderTarget,
   type SiteTarget,
-  TAPE_SITES,
   type Vec3,
 } from "./body3dFit.ts";
 import {

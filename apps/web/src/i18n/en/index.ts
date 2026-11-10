@@ -17,6 +17,7 @@ import sessionEdit from "./session-edit.ts";
 import settings from "./settings.ts";
 import sheets from "./sheets.ts";
 import shell from "./shell.ts";
+import smart from "./smart.ts";
 import standards from "./standards.ts";
 import today from "./today.ts";
 import todayOffline from "./today-offline.ts";
@@ -50,4 +51,5 @@ export const EN: Readonly<Record<string, string>> = {
   ...healthRecheck,
   ...polish,
   ...standards,
+  ...smart,
 };

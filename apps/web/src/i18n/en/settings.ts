@@ -51,7 +51,6 @@ export default {
   "Cân nặng hiện tại (kg)": "Current weight (kg)",
   "Công việc hằng ngày": "Daily activity",
   "Ngồi nhiều": "Mostly sitting",
-  "Đi lại nhẹ": "Light walking",
   "Vận động vừa": "Moderately active",
   "Lao động nặng": "Heavy physical work",
   "Nhập năm sinh từ {min} đến {max}": "Enter a birth year from {min} to {max}",

@@ -1,11 +1,7 @@
 /** English lines for the measurement standards (StandardsCard, the 3D body's rings), keyed by the Vietnamese they replace (see lib/i18n.ts). */
 export default {
   "Chuẩn số đo": "Measurement standards",
-  "Dưới chuẩn": "Below standard",
-  Vừa: "In range",
-  Tốt: "Good",
   "Trong chuẩn": "In range",
-  "Trên chuẩn": "Above standard",
   "Vượt ngưỡng": "Over the limit",
   "Chuẩn {range}": "Standard {range}",
   "Chuẩn dưới {cm}": "Standard under {cm}",
@@ -18,4 +14,6 @@ export default {
   "Đo cổ chân để có chuẩn cho mông và bắp chân":
     "Measure your ankle to get standards for hips and calf",
   "Chuẩn này từ đâu?": "Where do these standards come from?",
+  "Giáo án tuần này cho các vòng dưới chuẩn:": "This week's plan for the sites below standard:",
+  "Forge đang ưu tiên nhóm này": "Forge is prioritising this group",
 } as const;

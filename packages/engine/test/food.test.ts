@@ -4,6 +4,7 @@ import {
   type FoodPick,
   foodDayAt,
   foodLate,
+  foodSuggestTime,
   foodTime,
   foodTimeMoved,
   foodTimeOn,
@@ -13,7 +14,9 @@ import {
   normalizeVi,
   nutrientsFor,
   overCap,
+  type RecentFood,
   splitQuantity,
+  suggestFoods,
   toQuantity,
 } from "../src/index.ts";
 
@@ -306,5 +309,87 @@ describe("which day and meal a time belongs to", () => {
     expect(foodTimeMoved("00:10", "2026-11-10", "2026-11-11", now)).toBe("00:10");
     // Not moved: as it is.
     expect(foodTimeMoved("00:40", "2026-11-11", "2026-11-11", now)).toBe("00:40");
+  });
+});
+
+describe("the usual dishes that close what is left today", () => {
+  const dish = (name: string, kcal: number, proteinG: number, size: "S" | "M" | "L" | null = "M") =>
+    ({
+      foodId: size ? name : null,
+      name,
+      size,
+      quantity: 1,
+      kcal,
+      proteinG,
+      fatG: 0,
+      carbG: 0,
+      estimate: false,
+    }) as RecentFood;
+  // Most often eaten first, as GET /api/food/recent sends them.
+  const recent = [
+    dish("Cà phê sữa", 120, 2),
+    dish("Cơm tấm sườn", 695, 33),
+    dish("Phở bò", 485, 30),
+    dish("Sữa tươi 2 hộp", 390, 20, null),
+    dish("Lẩu nướng", 1400, 80),
+  ];
+
+  it("ranks by the calories and the protein a dish leaves open, and never far past the calories", () => {
+    // The owner's evening on the sim: 815 kcal and 84 g of protein to go.
+    const got = suggestFoods({ recent, leftKcal: 815, leftProteinG: 84 });
+    // Cơm tấm closes most of both; the hot pot is far over; a coffee is under a quarter of it.
+    expect(got.map((f) => f.name)).toEqual(["Cơm tấm sườn", "Phở bò", "Sữa tươi 2 hộp"]);
+  });
+
+  it("leaves out a dish that closes under a quarter of the calories left", () => {
+    const names = (leftKcal: number) =>
+      suggestFoods({ recent, leftKcal, leftProteinG: 20 }).map((f) => f.name);
+    expect(names(480)).toContain("Cà phê sữa"); // 120 is a quarter of 480
+    expect(names(481)).not.toContain("Cà phê sữa");
+  });
+
+  it("lets a dish pass the calories left by a tenth, no more", () => {
+    const names = (leftKcal: number) =>
+      suggestFoods({ recent, leftKcal, leftProteinG: 20 }).map((f) => f.name);
+    expect(names(632)).toContain("Cơm tấm sườn"); // 695 is within 632 + 10 %
+    expect(names(631)).not.toContain("Cơm tấm sườn");
+  });
+
+  it("suggests nothing when little is left, and nothing when no usual dish fits", () => {
+    expect(suggestFoods({ recent, leftKcal: 199, leftProteinG: 40 })).toEqual([]);
+    expect(suggestFoods({ recent, leftKcal: -50, leftProteinG: 40 })).toEqual([]);
+    expect(
+      suggestFoods({ recent: [dish("Lẩu nướng", 1400, 80)], leftKcal: 400, leftProteinG: 40 }),
+    ).toEqual([]);
+    expect(suggestFoods({ recent: [], leftKcal: 800, leftProteinG: 40 })).toEqual([]);
+  });
+
+  it("counts calories only when protein is a ceiling or already met: never a nudge to more protein", () => {
+    const lean = [dish("Ức gà", 300, 60), dish("Xôi", 580, 12)];
+    // Protein short: the chicken leaves less open in all.
+    expect(suggestFoods({ recent: lean, leftKcal: 600, leftProteinG: 60 })[0]?.name).toBe("Ức gà");
+    // A ceiling (null) or met (0 or under): the dish nearest the calories.
+    for (const leftProteinG of [null, 0, -10])
+      expect(suggestFoods({ recent: lean, leftKcal: 600, leftProteinG })[0]?.name).toBe("Xôi");
+  });
+
+  it("offers a dish once, in the size that fits best, and at most three dishes", () => {
+    const sizes = [
+      dish("Phở bò", 380, 22, "S"),
+      dish("Phở bò", 485, 30, "M"),
+      dish("Phở bò", 620, 38, "L"),
+    ];
+    const got = suggestFoods({ recent: sizes, leftKcal: 600, leftProteinG: 40 });
+    expect(got).toHaveLength(1);
+    expect(got[0]?.size).toBe("L");
+    const many = Array.from({ length: 6 }, (_, i) => dish(`Món ${i}`, 500 + i, 25));
+    expect(suggestFoods({ recent: many, leftKcal: 520, leftProteinG: 30 })).toHaveLength(3);
+  });
+
+  it("starts in the evening, Vietnam time, and is quiet in the small hours", () => {
+    expect(foodSuggestTime(new Date("2026-11-11T16:59:00+07:00"))).toBe(false);
+    expect(foodSuggestTime(new Date("2026-11-11T17:00:00+07:00"))).toBe(true);
+    expect(foodSuggestTime(new Date("2026-11-11T23:30:00+07:00"))).toBe(true);
+    expect(foodSuggestTime(new Date("2026-11-12T00:30:00+07:00"))).toBe(false);
   });
 });

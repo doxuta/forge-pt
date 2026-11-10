@@ -1,4 +1,4 @@
-import { SITE_SHORT_VI, SITE_VI } from "@forge/content";
+import { MUSCLE_VI, SITE_SHORT_VI, SITE_VI } from "@forge/content";
 import { GIRTH_STANDARD, type Grade, type Site, weightStandard } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -8,11 +8,12 @@ import { shown } from "../../lib/hideNumbers.ts";
 import { locale, t } from "../../lib/i18n.ts";
 import { numberVi } from "../../lib/numbers.ts";
 import { profileQueryOptions } from "../../lib/onboarding.ts";
+import { weekQueryOptions } from "../../routes/_app.tuan-nay.tsx";
 import { savedTargets, targetsQueryOptions } from "../TargetCard.tsx";
 import { LinkRow, MoreRow, Section } from "../ui.tsx";
 import { WhySheet } from "../WhySheet.tsx";
 import { latestGirths } from "./body3dFit.ts";
-import { fatHighOf, type GradeKind, gradeLook, siteGrades } from "./standards.ts";
+import { fatHighOf, type GradeKind, gradeLook, SITE_MUSCLES, siteGrades } from "./standards.ts";
 
 /**
  * "Chuẩn số đo": the body weight and each tape site against its standard (engine standards.ts),
@@ -107,6 +108,8 @@ const listed = (sites: Site[]) =>
     sites.map((s) => t(SITE_SHORT_VI[s]).toLocaleLowerCase(locale())),
   );
 
+const capitalised = (s: string) => s.charAt(0).toLocaleUpperCase(locale()) + s.slice(1);
+
 export function StandardsCard({ hidden }: { hidden: boolean }) {
   const titleId = useId();
   const navigate = useNavigate();
@@ -120,6 +123,9 @@ export function StandardsCard({ hidden }: { hidden: boolean }) {
     () => (profile && series ? siteGrades(profile, latestGirths(series)) : null),
     [profile, series],
   );
+  // What the plan does this week for the muscles of a site under its standard (Tuần này's own
+  // numbers). No programme yet, or offline with no copy: the list is left out.
+  const volume = useQuery({ ...weekQueryOptions, enabled: !!profile }).data?.volume;
   if (!profile || !grades) return null;
 
   // Never the profile's weight while the targets are unread: it is the one typed at onboarding,
@@ -164,6 +170,10 @@ export function StandardsCard({ hidden }: { hidden: boolean }) {
   ];
   const below = grades.filter((g) => g.grade === "below").map((g) => g.site);
   const graded = grades.filter((g) => g.grade !== null).length;
+  const lagging = [...new Set(below.flatMap((site) => SITE_MUSCLES[site] ?? []))].flatMap(
+    (muscle) => volume?.find((v) => v.muscle === muscle) ?? [],
+  );
+  const sets = (x: number) => t("{n} hiệp", { n: numberVi(Math.round(x)) });
   // A man's size sites whose frame bone is not measured yet: one line says what to measure.
   const bones = (["wrist", "ankle"] as const).filter(
     (bone) =>
@@ -190,6 +200,38 @@ export function StandardsCard({ hidden }: { hidden: boolean }) {
         {/* The help row closes the list, quiet, as on every other card (DESIGN.md §4). */}
         <MoreRow onClick={() => setWhy(true)}>{t("Chuẩn này từ đâu?")}</MoreRow>
       </div>
+      {lagging.length > 0 && (
+        <>
+          <p className="mt-4 mb-2 px-[calc(var(--margin)+16px)] t-sub text-text-2">
+            {t("Giáo án tuần này cho các vòng dưới chuẩn:")}
+          </p>
+          <div className="rows">
+            {lagging.map((row) => (
+              <div key={row.muscle}>
+                <div className="row">
+                  <span className="min-w-0 flex-1">
+                    <span className="block">{capitalised(t(MUSCLE_VI[row.muscle]))}</span>
+                    {row.focus && (
+                      <span className="block t-foot text-text-2">
+                        {t("Forge đang ưu tiên nhóm này")}
+                      </span>
+                    )}
+                  </span>
+                  <span className="num shrink-0 t-sub text-text-2">
+                    {t("{sets} (đã tập {done})", {
+                      sets: sets(row.done + row.planned),
+                      done: numberVi(Math.round(row.done)),
+                    })}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <LinkRow className="mt-3" onClick={() => void navigate({ to: "/phan-tich" })}>
+            {t("Chọn nhóm ưu tiên")}
+          </LinkRow>
+        </>
+      )}
       {bones.map((bone) => (
         <LinkRow
           key={bone}
