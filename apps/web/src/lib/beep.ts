@@ -78,6 +78,18 @@ export async function beep(): Promise<BeepResult> {
 }
 
 /**
+ * Two short buzzes with the beep, where the browser can (Android; Safari on iOS has no
+ * navigator.vibrate, and a page that was never tapped is refused). False when nothing buzzed.
+ */
+export function buzz(): boolean {
+  try {
+    return navigator.vibrate?.([200, 100, 200]) ?? false;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * After a lock/unlock the context is suspended or interrupted: any touch re-arms it. On touch
  * screens only pointerup/touchend count as user activation (pointerdown does for mouse only);
  * resume() is idempotent, so listening to both is safe.

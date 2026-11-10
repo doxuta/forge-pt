@@ -1239,7 +1239,8 @@ export function SessionPlayer({
         // countdown and the emergency stop. Below the sheets (z-40), so an open sheet covers it.
         <div className="glass fixed inset-x-[var(--margin)] bottom-[max(8px,env(safe-area-inset-bottom))] z-30 flex h-14 items-center gap-2 rounded-full pl-5 pr-2">
           <div className="min-w-0 flex-1">
-            {a.restStartedAt !== null && restSec !== undefined && (
+            {/* With every set logged there is nothing left to rest for. */}
+            {a.restStartedAt !== null && restSec !== undefined && left > 0 && (
               <RestTimer
                 key={a.restStartedAt}
                 startedAt={a.restStartedAt}

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { beep } from "../lib/beep.ts";
+import { beep, buzz } from "../lib/beep.ts";
 import { t } from "../lib/i18n.ts";
 import { mmss, remainingSec } from "../lib/restTimer.ts";
 
 /**
- * "Nghỉ 1:30" (as the standalone timer shows it) from timestamps only; the interval just repaints. Beeps once when the rest reaches 0
- * during this mount (a rest that ran out while the app was closed stays quiet), then hides.
- * Mount it with key={startedAt} so each rest starts fresh.
+ * "Nghỉ 1:30" (as the standalone timer shows it) from timestamps only; the interval just repaints.
+ * At 0 it says "Hết giờ nghỉ" and stays so until the next set starts a new rest: the phone may be
+ * on the floor or silent, and iOS may refuse the sound, so the bar itself is the signal. The beep
+ * and the buzz come once, only when the rest reaches 0 during this mount (a rest that ran out
+ * while the app was closed stays quiet). Mount it with key={startedAt} so each rest starts fresh.
  */
 export function RestTimer({
   startedAt,
@@ -39,10 +41,20 @@ export function RestTimer({
     if (over && !beepedRef.current) {
       beepedRef.current = true;
       void beep();
+      buzz();
     }
   }, [over]);
 
-  if (over) return null;
+  if (over)
+    return (
+      // A filled pill in the text colour: read at a glance, and not by colour alone.
+      <p
+        role="status"
+        className="inline-flex h-9 items-center rounded-full bg-text px-4 t-head text-bg"
+      >
+        {t("Hết giờ nghỉ")}
+      </p>
+    );
   return (
     <div ref={boxRef} tabIndex={-1} className="flex min-w-0 items-center gap-3 outline-none">
       <p role="timer" className="t-head num">

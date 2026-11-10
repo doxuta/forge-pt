@@ -1,10 +1,11 @@
 import { exerciseById } from "@forge/content";
 import type { PlannedExercise, PlannedSession, PlannedSet, SyncOp } from "@forge/engine";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type ActiveSession, openUserDb } from "../src/data/db.ts";
 import { ME_STORAGE_KEY } from "../src/lib/auth.ts";
-import { mockFetch, renderAt, resetFakeAudio } from "./utils.tsx";
+import { buzz } from "../src/lib/beep.ts";
+import { FakeAudioContext, fakeAudio, mockFetch, renderAt, resetFakeAudio } from "./utils.tsx";
 
 // The workout flow as the 2026-11-11 tour walked it (flows-walked.txt findings 2, 7, 8, 9, 11, 13):
 // a set logged in two taps, one tap to the next exercise, a session left open is asked about.
@@ -45,6 +46,23 @@ const planOf = (exercises: PlannedExercise[]): PlannedSession => ({
   estimatedMinutes: 55,
   deload: false,
   reasons: [],
+});
+
+type Log = ActiveSession["logs"][number];
+const logged = (sessionId: string, at: number, over: Partial<Log> = {}): Log => ({
+  id: crypto.randomUUID(),
+  sessionId,
+  itemKey: "upper_a:0",
+  exerciseId: BENCH,
+  setIndex: 0,
+  loadKg: 80,
+  reps: 8,
+  rir: 2,
+  pain: null,
+  isWarmup: false,
+  swappedFrom: null,
+  completedAt: new Date(at).toISOString(),
+  ...over,
 });
 
 /** A session in progress on this device, started `ago` ms back, with the logs `make` gives. */
@@ -231,4 +249,79 @@ it("does not count an exercise ticked with no set logged as done, and says it wa
   await waitFor(() => expect(tick).toHaveAttribute("aria-pressed", "true"));
   expect(screen.getByText(/^0\/2 bài xong · \d+ phút$/)).toBeInTheDocument();
   expect(screen.getByText("Bỏ qua, chưa ghi hiệp nào")).toBeInTheDocument();
+});
+
+/** Lets the countdown's repaint interval start (a passive effect) before the clock is advanced. */
+async function intervalStarted() {
+  for (let i = 0; i < 500 && vi.getTimerCount() === 0; i++)
+    await new Promise((r) => setTimeout(r, 10));
+  expect(vi.getTimerCount()).toBeGreaterThan(0);
+}
+
+function stubVibrate() {
+  const vibrate = vi.fn(() => true);
+  Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
+  return vibrate;
+}
+
+it("keeps Hết giờ nghỉ on the bar once the rest ends, with one beep and one buzz, until the next set", async () => {
+  vi.stubGlobal("AudioContext", FakeAudioContext);
+  const vibrate = stubVibrate();
+  await open(planOf([item(BENCH, sets(3, 2, 80))]));
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  pickRir("2");
+  fireEvent.click(doneButton());
+  expect(await screen.findByText("Nghỉ 2:00", {}, { timeout: 5000 })).toBeInTheDocument();
+  await intervalStarted();
+  await act(async () => {
+    vi.advanceTimersByTime(120_000);
+  });
+  const over = screen.getByText("Hết giờ nghỉ");
+  expect(over).toHaveAttribute("role", "status");
+  // Not a colour alone: a filled pill in the bar, beside Dừng khẩn cấp.
+  expect(over).toHaveClass("bg-text", "text-bg", "rounded-full");
+  expect(over.closest(".fixed")).toBe(
+    screen.getByRole("button", { name: "Dừng khẩn cấp" }).closest(".fixed"),
+  );
+  expect(screen.queryByRole("button", { name: "Bỏ qua nghỉ" })).not.toBeInTheDocument();
+  expect(fakeAudio.oscillators).toHaveLength(1);
+  expect(vibrate).toHaveBeenCalledTimes(1);
+  // Minutes later it still says so, and makes no more noise.
+  await act(async () => {
+    vi.advanceTimersByTime(5 * 60_000);
+  });
+  expect(screen.getByText("Hết giờ nghỉ")).toBeInTheDocument();
+  expect(vibrate).toHaveBeenCalledTimes(1);
+  // The next set starts a new rest.
+  pickRir("2");
+  fireEvent.click(doneButton());
+  expect(await screen.findByText("Nghỉ 2:00", {}, { timeout: 5000 })).toBeInTheDocument();
+  expect(screen.queryByText("Hết giờ nghỉ")).not.toBeInTheDocument();
+});
+
+it("says Hết giờ nghỉ without a sound for a rest that ran out while the app was closed", async () => {
+  vi.stubGlobal("AudioContext", FakeAudioContext);
+  const vibrate = stubVibrate();
+  await open(planOf([item(BENCH, sets(3, 2, 80))]), undefined, undefined, (id) => ({
+    logs: [logged(id, Date.now() - 10 * MIN)],
+    restStartedAt: Date.now() - 10 * MIN,
+  }));
+  expect(screen.getByText("Hết giờ nghỉ")).toBeInTheDocument();
+  expect(vibrate).not.toHaveBeenCalled();
+  expect(fakeAudio.oscillators).toHaveLength(0);
+});
+
+it("starts no rest after the session's last set", async () => {
+  const { db } = await open(planOf([item(BENCH, sets(1, 2, 80))]));
+  pickRir("2");
+  fireEvent.click(doneButton());
+  await waitForSetLogs(db, 1);
+  await screen.findByText("Xong hết các hiệp rồi.");
+  expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+  expect(screen.queryByText("Hết giờ nghỉ")).not.toBeInTheDocument();
+});
+
+it("survives a browser with no vibration (iOS)", async () => {
+  Object.defineProperty(navigator, "vibrate", { value: undefined, configurable: true });
+  expect(buzz()).toBe(false);
 });
