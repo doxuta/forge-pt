@@ -625,6 +625,23 @@ it("shows the skeleton without the scan's numbers: no labels, no legend, no tape
   expect(screen.getByRole("group", { name: "Vòng đo" })).toBeInTheDocument();
 });
 
+it("shows the deep muscles like the skeleton, and says a muscle can be tapped there too", async () => {
+  withWebGl();
+  const live = fakeScene();
+  scene.mount.mockReturnValue(live);
+  render(<Body3D lean={LEAN} fat={FAT} mode="lean" layer="deep" hidden={false} />);
+  await screen.findByRole("group", { name: "Tư thế" });
+  expect(live.update).toHaveBeenLastCalledWith(
+    expect.objectContaining({ layer: "deep", colours: expect.objectContaining({ levels: null }) }),
+  );
+  expect(screen.getByRole("img")).toHaveAccessibleName(
+    "Lớp cơ sâu của mô hình: cơ nông mờ đi, cơ sâu và xương hiện rõ.",
+  );
+  expect(label("trunk")).toBeNull();
+  expect(screen.queryByRole("group", { name: "Vòng đo" })).toBeNull();
+  expect(screen.getByText(/Chạm vào một cơ hay một xương để xem tên/)).toBeInTheDocument();
+});
+
 it("says the fat layer also waits for standing, in the fat view only", async () => {
   withWebGl();
   scene.mount.mockReturnValue(fakeScene());

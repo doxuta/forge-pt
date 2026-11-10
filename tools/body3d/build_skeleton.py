@@ -255,7 +255,10 @@ def depth(p):
     return skin(p)[0]
 
 
-def tuck(v, t):
+DEEP_UNDER = 0.005  # a deep muscle lies at least this far under the skin
+
+
+def tuck(v, t, under=UNDER):
     """Points that stand proud of the skin go under it, along the skin's normal, the move spread over the
     mesh round them (a slope, not a dent): for a bone end a few millimetres too wide for this sculpt."""
     n = len(v)
@@ -265,7 +268,7 @@ def tuck(v, t):
     moved = 0.0
     for _ in range(5):
         d, normal = skin(v)
-        push = np.maximum(d + UNDER, 0)
+        push = np.maximum(d + under, 0)
         if push.max() < 1e-4:
             break
         moved = max(moved, float(push.max()))
@@ -283,13 +286,100 @@ sv = np.concatenate([out[n]["V"] for n in STERNUM])
 proud = np.maximum(depth(sv) + UNDER, 0)
 ys = np.linspace(sv[:, 1].min(), sv[:, 1].max(), 12)
 back = np.array([proud[np.abs(sv[:, 1] - y) < 0.012].max(initial=0) for y in ys])
-for name in CAGE:
-    p = out[name]["V"]
+
+
+def set_back(p):
     zf = np.polyval(front, np.clip(p[:, 1], st[:, 1].min(), st[:, 1].max()))
     zb = np.interp(p[:, 1], tips[:, 1], tips[:, 2])
     w = np.clip((p[:, 2] - zb) / np.maximum(zf - zb, 1e-3), 0, 1)
-    p[:, 2] -= np.interp(p[:, 1], ys, back, left=back[0], right=back[-1]) * w
+    q = p.copy()
+    q[:, 2] -= np.interp(p[:, 1], ys, back, left=back[0], right=back[-1]) * w
+    return q
+
+
+for name in CAGE:
+    out[name]["V"] = set_back(out[name]["V"])
 log("sternum set back, mm, top to bottom", (back[::-1] * 1000).round(1).tolist())
+
+# ------------------------------------------------------------------------------------------------ deep muscles
+# The sculpt is the superficial layer only. The muscles under it (the erectors, the hip flexors, the rotator
+# cuff's hidden half, the intercostals, the abdominal wall's inner two sheets, the deep hip, calf and forearm)
+# come from the atlas too. A muscle spans bones that were each placed their own way, so each of its points goes
+# where the bones near it go: every placed bone is a frame, a point takes each frame by how much farther that
+# bone is than the nearest one (a Gaussian of the excess, 2.5 cm), and the frames' answers are blended.
+import deep_labels  # noqa: E402
+
+frames = []  # (the bone's atlas points, where it sends a point)
+
+
+def frame(points, send):
+    frames.append((cKDTree(points[:: max(1, len(points) // 4000)]), send))
+
+
+def by(Mx):
+    return lambda p: apply(Mx, p)
+
+
+for name, part in out.items():
+    if name not in CAGE and not name.startswith("Intervertebral") and not name.startswith("Patella"):
+        frame(atlas.mesh(part["src"])[0], by(part["M"]))
+frame(atlas.merged(CAGE)[0], lambda p: set_back(cage(apply(M["Thorax"], p))))
+frame(atlas.merged(["Hip bone.l", "Hip bone.r"])[0], by(M["Pelvis"]))
+frame(atlas.merged(CRANIUM + ["Mandible"])[0], by(M["Skull"]))
+FOOT_GROUPS = ("Tarsal bones.g", "Metatarsal bones.g", "Phalanges of foot.g")
+for side, sfx, _ in SIDES:
+    for code in ("Scapula", "Clavicle", "Ulna", "Radius"):
+        frame(atlas.mesh(code + sfx)[0], by(M[code + side]))
+    foot = [n for n, g in zip(atlas.names, atlas.groups) if g in FOOT_GROUPS and n.endswith(sfx)]
+    frame(atlas.merged(["Tibia" + sfx, "Fibula" + sfx] + foot)[0], by(M["Tibia" + side]))
+
+SPREAD = 0.025
+WRIST_Y = 0.85  # atlas height of the wrist: the finger flexors' tendons past it follow a hand posed otherwise
+ANKLE_Y = 0.065  # and of the ankle: the toe flexors' tendons run on under a sole that is the sculpt's
+mus = np.load(f"{sk.BUILD}/zanatomy_muscles.npz")
+mus_v = sk.to_app(mus["verts"])
+for i, src in enumerate(str(n) for n in mus["names"]):
+    v = mus_v[mus["v_off"][i] : mus["v_off"][i + 1]]
+    t = mus["tris"][mus["t_off"][i] : mus["t_off"][i + 1]]
+    tendon_t = mus["tendon"][mus["t_off"][i] : mus["t_off"][i + 1]]
+    base = src[:-2] if src.endswith((".l", ".r")) else src
+    side = "L" if src.endswith(".l") else "R" if src.endswith(".r") else "mid"
+    clip = {"wrist": WRIST_Y, "ankle": ANKLE_Y}.get(deep_labels.DEEP[base].get("clip"))
+    if clip:
+        keep = (v[t][:, :, 1] > clip).all(1)
+        t, tendon_t = t[keep], tendon_t[keep]
+    used = np.unique(t)
+    remap = np.full(len(v), -1)
+    remap[used] = np.arange(len(used))
+    v, t = v[used], remap[t]
+    d = np.stack([tree.query(v)[0] for tree, _ in frames], 1)
+    w = np.exp(-(((d - d.min(1, keepdims=True)) / SPREAD) ** 2))
+    w /= w.sum(1, keepdims=True)
+    placed = np.zeros_like(v)
+    for k, (_, send) in enumerate(frames):
+        on = w[:, k] > 1e-4
+        if on.any():
+            placed[on] += w[on, k : k + 1] * send(v[on])
+    tendon_v = np.zeros(len(v))
+    count = np.zeros(len(v))
+    for c in range(3):
+        np.add.at(tendon_v, t[:, c], tendon_t)
+        np.add.at(count, t[:, c], 1)
+    name = base + (side if side != "mid" else "")
+    out[name] = {"V": placed, "T": t, "src": src, "side": side, "M": None, "deep": True,
+                 "tendon": tendon_v / np.maximum(count, 1) > 0.5}
+log("deep muscles placed", sum(1 for p in out.values() if p.get("deep")))
+
+# The subscapularis lies on the scapula's front face. The sculpt's blade is not the atlas's, so patches of the
+# muscle came through to the back: each of its points is kept at least 2 mm in front of the blade point nearest it.
+for side, sfx, sg in SIDES:
+    blade = sculpt.points(sculpt.ids("Scapula", side))
+    _, _, Vt = np.linalg.svd(blade - blade.mean(0), full_matrices=False)
+    front_of = Vt[2] if Vt[2][2] > 0 else -Vt[2]  # the blade's normal, toward the chest
+    part = out["Subscapularis muscle" + side]
+    gap = ((part["V"] - blade[cKDTree(blade).query(part["V"])[1]]) @ front_of) - 0.002
+    part["V"] -= np.minimum(gap, 0)[:, None] * front_of
+    log(f"subscapularis {side} brought in front of the blade, mm at most", round(float(-gap.min()) * 1000, 1))
 
 # ------------------------------------------------------------------------------------------------ menisci
 for side, sfx, sg in SIDES:
@@ -307,6 +397,9 @@ def label(name, src):
     side = out[name]["side"]
     arm, leg = ("leftArm", "leftLeg") if side == "L" else ("rightArm", "rightLeg")
     base = src[:-2] if src.endswith((".l", ".r")) else src
+    if out[name].get("deep"):
+        d = deep_labels.DEEP[base]
+        return d["code"], d["vi"], d["en"], d["la"], "muscle", {"arm": arm, "leg": leg, "trunk": "trunk"}[d["at"]]
     if base == "Humerus":
         return "Humerus", "Xương cánh tay", "Humerus", "Humerus", "bone", arm
     if base == "Femur":
@@ -351,11 +444,12 @@ def label(name, src):
 # ------------------------------------------------------------------------------------------------ under the skin
 tucked = {}
 for name in sorted(out):
-    if depth(out[name]["V"]).max() > -UNDER:
-        moved = tuck(out[name]["V"], out[name]["T"])
+    under = DEEP_UNDER if out[name].get("deep") else UNDER
+    if depth(out[name]["V"]).max() > -under:
+        moved = tuck(out[name]["V"], out[name]["T"], under)
         if moved > 2e-4:
             tucked[name] = round(moved * 1000, 1)
-log("bone ends tucked under the skin, mm at most", tucked)
+log("parts tucked under the skin, mm at most", tucked)
 worst = {}
 for name in sorted(out):
     d = depth(out[name]["V"])
@@ -389,12 +483,22 @@ if __name__ == "__main__":
     offs = np.cumsum([0] + [len(out[n]["V"]) for n in names])
     toffs = np.cumsum([0] + [len(out[n]["T"]) for n in names])
     T = np.concatenate([out[n]["T"] + offs[i] for i, n in enumerate(names)])
-    np.savez(f"{sk.BUILD}/layer_skeleton_new.npz", P=V, T=T)
+    # For render_layers.py: the bones and the deep muscles as two layers.
+    is_deep = np.concatenate([np.full(len(out[n]["T"]), bool(out[n].get("deep"))) for n in names])
+    np.savez(f"{sk.BUILD}/layer_skeleton_new.npz", P=V, T=T[~is_deep])
+    np.savez(f"{sk.BUILD}/layer_deep.npz", P=V, T=T[is_deep])
     meta = []
     for i, n in enumerate(names):
         code, vi, en, la, kind, segment = label(n, out[n]["src"])
-        meta.append(dict(name=n, src=out[n]["src"], code=code, vi=vi, en=en, la=la, kind=kind, segment=segment,
-                         side=out[n]["side"], v=[int(offs[i]), int(offs[i + 1])], t=[int(toffs[i]), int(toffs[i + 1])]))
+        row = dict(name=n, src=out[n]["src"], code=code, vi=vi, en=en, la=la, kind=kind, segment=segment,
+                   side=out[n]["side"], v=[int(offs[i]), int(offs[i + 1])], t=[int(toffs[i]), int(toffs[i + 1])])
+        if out[n].get("deep"):
+            base = out[n]["src"][:-2] if out[n]["src"].endswith((".l", ".r")) else out[n]["src"]
+            row.update(deep=True, group=deep_labels.DEEP[base]["group"],
+                       budget=int(np.clip(len(out[n]["T"]) // 5, 300, 3200)))
+        meta.append(row)
+    tendon = np.concatenate([out[n].get("tendon", np.zeros(len(out[n]["V"]), bool)) for n in names])
+    tendon.astype("u1").tofile(f"{sk.BUILD}/skeleton_raw.tendon.bin")
     V.astype("<f4").tofile(f"{sk.BUILD}/skeleton_raw.pos.bin")
     T.astype("<u4").tofile(f"{sk.BUILD}/skeleton_raw.idx.bin")
     json.dump(dict(parts=meta, joints=joints), open(f"{sk.BUILD}/skeleton_raw.json", "w"), ensure_ascii=False)

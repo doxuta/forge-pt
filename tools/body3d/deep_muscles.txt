@@ -1,0 +1,39 @@
+# The atlas muscles added under the sculpt's superficial ones (zanatomy_export.py --names): one name a line,
+# as the atlas spells it, both sides taken. What a lifter trains or hears about, and what fills the trunk.
+Iliocostalis lumborum muscle
+Iliocostalis thoracis muscle
+Longissimus thoracis muscle
+Spinalis thoracis muscle
+Multifidus lumborum muscle
+Multifidus thoracis muscle
+Semispinalis thoracis muscle
+Quadratus lumborum muscle
+Serratus posterior superior muscle
+Serratus posterior inferior muscle
+External intercostal muscles
+Diaphragm
+Internal abdominal oblique muscle
+Transversus abdominis muscle
+Pectoralis minor muscle
+Subclavius muscle
+Psoas major
+Iliacus muscle
+Subscapularis muscle
+Supraspinatus muscle
+Coracobrachialis muscle
+Gluteus minimus muscle
+Piriformis muscle
+Obturator internus
+Superior gemellus muscle
+Inferior gemellus muscle
+Quadratus femoris muscle
+Obturator externus
+Adductor brevis
+Popliteus muscle
+Tibialis posterior muscle
+Flexor digitorum longus
+Flexor hallucis longus
+Flexor digitorum profundus
+Flexor pollicis longus
+Supinator
+Pronator quadratus

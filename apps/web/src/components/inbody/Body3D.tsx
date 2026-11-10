@@ -44,7 +44,7 @@ export type SegmentReadings = Record<InBodySegment, { kg: number; pct: number }>
 export type Band = "under" | "normal" | "over";
 type Mode = "lean" | "fat";
 /** What the 3D body shows: its muscles (with the scan's view on them), or its skeleton. */
-export type Layer = "muscle" | "skeleton";
+export type Layer = "muscle" | "deep" | "skeleton";
 type Stage = "loading" | "3d" | "flat";
 
 /** The sheet's normal band: lean mass 90–110 % of the device's standard, fat 80–160 % of normal. */
@@ -466,7 +466,12 @@ function pickLines(pick: Pick, hidden: boolean): [title: string, ...lines: strin
     ? t("Nhóm {group}", { group: t(MUSCLE_VI[part.group]) })
     : KIND_WORD[part.kind] && t(KIND_WORD[part.kind] ?? "");
   // Some parts are named the same in English and Latin ("Trachea"): once is enough.
-  return [title, ...(second !== title ? [second] : []), ...(group ? [capitalised(group)] : [])];
+  return [
+    title,
+    ...(second !== title ? [second] : []),
+    ...(group ? [capitalised(group)] : []),
+    ...(part.deep ? [t("Cơ sâu")] : []),
+  ];
 }
 
 const CALLOUT_PX = 120; // w-30: beside the head or the shins there is room for this, not 140
@@ -688,7 +693,8 @@ export function Body3D({
   hidden: boolean;
 }) {
   // The scan's numbers are about muscle and fat: the skeleton shows without them.
-  const bones = layer === "skeleton";
+  const bones = layer !== "muscle"; // under the sculpt: the deep muscles and bones, or bones alone
+  const deep = layer === "deep";
   const readings = bones ? null : mode === "lean" ? lean : fat;
   const shades = readings && shadesOf(mode, readings);
   const [stage, setStage] = useState<Stage>(() =>
@@ -793,9 +799,11 @@ export function Body3D({
         ref={box}
         role="img"
         aria-label={
-          bones
-            ? t("Bộ xương của mô hình: cơ mờ đi, xương và sụn hiện rõ.")
-            : describe(mode, readings, hidden)
+          deep
+            ? t("Lớp cơ sâu của mô hình: cơ nông mờ đi, cơ sâu và xương hiện rõ.")
+            : bones
+              ? t("Bộ xương của mô hình: cơ mờ đi, xương và sụn hiện rõ.")
+              : describe(mode, readings, hidden)
         }
         className={`relative h-112 touch-pan-y select-none overflow-hidden ${stage === "3d" ? "cursor-grab active:cursor-grabbing" : ""}`}
       >
@@ -871,17 +879,21 @@ export function Body3D({
             </Segmented>
           </fieldset>
           <p className="mt-2 text-center t-cap2 text-text-2">
-            {bones
-              ? t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một xương để xem tên.")
-              : pose === "stand"
-                ? t(
-                    "Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ hay một vòng đo để xem.",
-                  )
-                : `${t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ để xem.")} ${
-                    mode === "fat"
-                      ? t("Vòng đo và lớp mỡ chỉ hiện khi đứng.")
-                      : t("Vòng đo chỉ hiện khi đứng.")
-                  }`}
+            {deep
+              ? t(
+                  "Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ hay một xương để xem tên.",
+                )
+              : bones
+                ? t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một xương để xem tên.")
+                : pose === "stand"
+                  ? t(
+                      "Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ hay một vòng đo để xem.",
+                    )
+                  : `${t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ để xem.")} ${
+                      mode === "fat"
+                        ? t("Vòng đo và lớp mỡ chỉ hiện khi đứng.")
+                        : t("Vòng đo chỉ hiện khi đứng.")
+                    }`}
           </p>
           {/* The 10 tapes as buttons: a ring is a thin target, and VoiceOver or a keyboard
               cannot reach one. Each opens the same callout as a tap on its ring. */}
@@ -928,7 +940,7 @@ export function Body3D({
               target="_blank"
               rel="noreferrer"
             >
-              {t("Xương sườn, cột sống, xương cánh tay và xương đùi từ Z-Anatomy, đã chỉnh sửa")}
+              {t("Xương và cơ sâu bổ sung từ Z-Anatomy, đã chỉnh sửa")}
             </a>
             <a
               className="press-dim flex min-h-11 items-center px-1 text-ink"

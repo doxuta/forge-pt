@@ -3,7 +3,7 @@
 // by pinch, so the views are driven with the same pointer events a finger sends.
 //
 //   node tools/body3d/studio/shoot-app.mjs [set] [scheme,scheme]
-//     set: views (default) | close | poses | poseclose | fat | bones | all
+//     set: views (default) | close | poses | poseclose | fat | bones | deep | all
 //   env: FORGE_BASE (https://localhost:3105), FORGE_TOKEN_FILE (~/.cache/forge-e2e/token),
 //        FORGE3D_CACHE (~/.cache/forge-3d), OUT (<cache>/studio/app), ONLY (shot names, comma separated)
 // Then: python tools/body3d/studio/sheet.py <out.png> <cell px> <in.png>...
@@ -86,14 +86,26 @@ const BONES = [
   { name: "bones-lats-0", yaw: 0, pose: "Mở xô", mode: X },
   { name: "bones-lats-trunk", yaw: 0, pose: "Mở xô", at: [0.5, 0.3], zoom: 2.4, mode: X },
 ];
+const D = "Cơ sâu";
+const DEEP = [
+  ...[0, 90, 180].map((yaw) => ({ name: `deep-${yaw}`, yaw, mode: D })),
+  { name: "deep-chest-front", yaw: 0, at: [0.5, 0.27], zoom: 2.6, mode: D },
+  { name: "deep-chest-back", yaw: 180, at: [0.5, 0.27], zoom: 2.6, mode: D },
+  { name: "deep-hips-front", yaw: 0, at: [0.5, 0.5], zoom: 3, mode: D },
+  { name: "deep-hips-back", yaw: 180, at: [0.5, 0.5], zoom: 3, mode: D },
+  { name: "deep-legs-back", yaw: 180, at: [0.5, 0.82], zoom: 3, mode: D },
+  { name: "deep-biceps-0", yaw: 0, pose: "Gồng tay", mode: D },
+  { name: "deep-lats-180", yaw: 180, pose: "Mở xô", mode: D },
+];
 const SETS = {
   bones: BONES,
+  deep: DEEP,
   views: VIEWS,
   close: [...CLOSE, ...SIDE_CLOSE],
   poses: POSES,
   poseclose: POSE_CLOSE,
   fat: FAT,
-  all: [...VIEWS, ...CLOSE, ...SIDE_CLOSE, ...POSES, ...POSE_CLOSE, ...FAT, ...BONES],
+  all: [...VIEWS, ...CLOSE, ...SIDE_CLOSE, ...POSES, ...POSE_CLOSE, ...FAT, ...BONES, ...DEEP],
 };
 const only = process.env.ONLY?.split(",");
 const shots = SETS[set]?.filter((s) => !only || only.includes(s.name));

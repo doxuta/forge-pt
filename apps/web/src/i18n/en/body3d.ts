@@ -58,6 +58,12 @@ export default {
     "The model's skeleton: the muscles fade, bones and cartilage show.",
   "Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một xương để xem tên.":
     "Drag to turn, pinch to zoom. Tap a bone to see its name.",
-  "Xương sườn, cột sống, xương cánh tay và xương đùi từ Z-Anatomy, đã chỉnh sửa":
-    "Ribs, spine, humerus and femur from Z-Anatomy, modified",
+  "Xương và cơ sâu bổ sung từ Z-Anatomy, đã chỉnh sửa":
+    "Added bones and deep muscles from Z-Anatomy, modified",
+  // The deep view: the muscles under the sculpt's, with the bones.
+  "Cơ sâu": "Deep muscles",
+  "Lớp cơ sâu của mô hình: cơ nông mờ đi, cơ sâu và xương hiện rõ.":
+    "The model's deep muscles: the surface ones fade, deep muscles and bones show.",
+  "Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ hay một xương để xem tên.":
+    "Drag to turn, pinch to zoom. Tap a muscle or a bone to see its name.",
 } satisfies Record<string, string>;

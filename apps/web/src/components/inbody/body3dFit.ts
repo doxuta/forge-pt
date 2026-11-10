@@ -106,8 +106,10 @@ export interface Body3DPart {
   /** The InBody segment it tints with (null: head and neck, drawn neutral). */
   segment: InBodySegment | null;
   side: "L" | "R" | "mid";
-  /** The sculpt shell it comes from ("Object_23:4"), or the atlas bone ("z:Femur.l"). */
+  /** The sculpt shell it comes from ("Object_23:4"), or the atlas part ("z:Femur.l"). */
   shell: string;
+  /** A muscle of the layer under the sculpt's (the skeleton file's): drawn in the deep view only. */
+  deep?: boolean;
 }
 /** A long bone's joints as placed in the rest model: its head's centre, its far hinge and that hinge's axis. */
 export interface BoneJoint {

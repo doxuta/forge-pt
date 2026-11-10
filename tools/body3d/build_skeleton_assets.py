@@ -1,7 +1,8 @@
-# Stage 5c: the placed, thinned atlas bones as the app loads them: $CACHE/build/skeleton.raw.glb (pack.mjs
+# Stage 5c: the placed, thinned atlas bones and deep muscles as the app loads them: $CACHE/build/skeleton.raw.glb (pack.mjs
 # compresses it to <public>/skeleton.glb), and their entries in <public>/body3d.json: parts (ids after the
 # sculpt's), files.skeleton, and "skeleton": the credit, the sculpt parts these bones stand in for (its spine
 # rod, sternum, first ribs and knee blocks, hidden while the skeleton shows) and the joints read from the bones.
+# Three meshes: Bones, Cartilage, Deep (the deep muscles, coloured per vertex: belly red, tendon ivory).
 # Same attributes as the sculpt's meshes (_PART, _LIMB), so the fit and the pose move both alike.
 # The atlas is CC BY-SA 4.0: skeleton.glb is a work adapted from it, under the same licence (CREDITS.txt).
 import json
@@ -30,13 +31,18 @@ MATERIALS = [
         baseColorFactor=[0.84, 0.80, 0.70, 1], metallicFactor=0.0, roughnessFactor=0.62)),
     dict(name="cartilage", doubleSided=False, pbrMetallicRoughness=dict(
         baseColorFactor=[0.70, 0.78, 0.82, 1], metallicFactor=0.0, roughnessFactor=0.5)),
+    # the deep muscles: their colour is per vertex (belly red, tendon ivory)
+    dict(name="deep", doubleSided=True, pbrMetallicRoughness=dict(
+        baseColorFactor=[1, 1, 1, 1], metallicFactor=0.0, roughnessFactor=0.55)),
 ]
+BELLY, TENDON = (150, 42, 36), (222, 211, 190)
 
 
 def main():
     doc = json.load(open(f"{BUILD}/skeleton.json"))
     P = np.fromfile(f"{BUILD}/skeleton.pos.bin", "<f4").reshape(-1, 3).astype(np.float64)
     T = np.fromfile(f"{BUILD}/skeleton.idx.bin", "<u4").reshape(-1, 3).astype(np.int64)
+    tendon = np.fromfile(f"{BUILD}/skeleton.tendon.bin", "u1").astype(bool)
     manifest = json.load(open(f"{PUBLIC}/body3d.json"))
     sculpt = [p for p in manifest["parts"] if not p["shell"].startswith("z:")]
     rig = manifest["rig"]
@@ -51,16 +57,20 @@ def main():
         sl = slice(*p["v"])
         part_v[sl] = first + i
         seg_v[sl] = ba.SEGMENTS.index(p["segment"])
-        kind_v[sl] = 0 if p["kind"] == "bone" else 1
-        parts.append(dict(id=first + i, code=p["code"], vi=p["vi"], en=p["en"], la=p["la"], abbr="", group=None,
-                          kind=p["kind"], segment=p["segment"], side=p["side"], shell="z:" + p["src"]))
+        kind_v[sl] = 2 if p.get("deep") else 0 if p["kind"] == "bone" else 1
+        row = dict(id=first + i, code=p["code"], vi=p["vi"], en=p["en"], la=p["la"], abbr="", group=p.get("group"),
+                   kind=p["kind"], segment=p["segment"], side=p["side"], shell="z:" + p["src"])
+        if p.get("deep"):
+            row["deep"] = True
+        parts.append(row)
     cls_v = np.where(seg_v == 5, 0, seg_v).astype(np.int8)
     W = bm.LimbWeights(m["P"], m["cls"], rig["joints"])(P, cls_v)
     N = ba.vertex_normals(P, T)
 
     g, meshes = ba.Glb(), []
     tri_kind = kind_v[T[:, 0]]
-    for k, name in enumerate(("Bones", "Cartilage")):
+    colour = np.where(tendon[:, None], TENDON, BELLY).astype(np.uint8)
+    for k, name in enumerate(("Bones", "Cartilage", "Deep")):
         t = T[tri_kind == k]
         used = np.unique(t)
         remap = np.full(len(P), -1)
@@ -70,6 +80,9 @@ def main():
             NORMAL=g.add(N[used].astype(np.float32), ba.F32, "VEC3"),
             _PART=g.add(np.c_[part_v[used], seg_v[used]].astype(np.uint16), ba.U16, "VEC2"),
             _LIMB=g.add(np.round(W[used] * 255).astype(np.uint8), ba.U8, "VEC4", normalized=True))
+        if name == "Deep":
+            attrs["COLOR_0"] = g.add(np.c_[colour[used], np.full(len(used), 255, np.uint8)], ba.U8, "VEC4",
+                                     normalized=True)
         meshes.append(dict(name=name, prim=dict(attributes=attrs, indices=g.add(
             remap[t].astype(np.uint32).ravel(), ba.U32, "SCALAR", target=34963), material=k, mode=4)))
         print(name, len(used), "vertices", len(t), "triangles")
@@ -81,7 +94,8 @@ def main():
     manifest["files"]["skeleton"] = "skeleton.glb"
     manifest["skeleton"] = dict(credit=CREDIT, replaces=sorted(by_shell[s] for s in REPLACED), joints=doc["joints"])
     json.dump(manifest, open(f"{PUBLIC}/body3d.json", "w"), ensure_ascii=False, separators=(",", ":"))
-    print("parts", len(sculpt), "+", len(parts), "replaces", manifest["skeleton"]["replaces"])
+    print("parts", len(sculpt), "+", len(parts), "of them deep muscles", sum(1 for p in parts if p.get("deep")),
+          "replaces", manifest["skeleton"]["replaces"])
 
 
 if __name__ == "__main__":

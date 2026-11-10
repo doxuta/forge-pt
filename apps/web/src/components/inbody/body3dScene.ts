@@ -88,8 +88,11 @@ export interface SceneLook {
   mode: "lean" | "fat";
   colours: SceneColours;
   dark: boolean;
-  /** What shows: the muscles (the default), or the skeleton under a faint film of them. */
-  layer?: "muscle" | "skeleton";
+  /**
+   * What shows: the sculpt's muscles (the default); the deep muscles and the bones under a faint
+   * film of those; or the bones alone under it.
+   */
+  layer?: "muscle" | "deep" | "skeleton";
 }
 
 /**
@@ -340,6 +343,7 @@ export function loadBodyAssets(): Promise<BodyAssets> {
 const SOFT = 0; // muscle, tendon and the rest: a faint film while the skeleton shows
 const BONE = 1; // bone and cartilage: what the skeleton view draws
 const STAND_IN = 2; // a sculpt bone the skeleton file replaces: muscle view only
+const DEEP = 3; // a muscle of the layer under the sculpt's: the deep view only
 
 /**
  * Each vertex's kind (the _kind attribute), for the skeleton view: the shaders keep or drop a
@@ -359,7 +363,10 @@ function markKinds(manifest: Body3DManifest, sculpt: Mesh[], skeleton: Mesh[]) {
   }
   for (const m of skeleton) {
     const n = m.geometry.getAttribute("position").count;
-    m.geometry.setAttribute("_kind", new BufferAttribute(new Uint8Array(n).fill(BONE), 1));
+    // The file's meshes are Bones, Cartilage and Deep (the deep muscles).
+    m.userData.deep = m.name === "Deep";
+    const kind = new Uint8Array(n).fill(m.userData.deep ? DEEP : BONE);
+    m.geometry.setAttribute("_kind", new BufferAttribute(kind, 1));
     m.userData.skeleton = true;
     m.visible = false;
   }
@@ -476,7 +483,10 @@ const SHARED = {
   uShell: { value: Array.from({ length: 6 }, () => new Vector2()) },
   /** The fat shell's own colour, neutral whatever the band: the band shows on its edge. */
   uSkin: { value: new Color(0xeadbc8) },
-  /** 1 while the skeleton shows: only bone is drawn solid, the rest as a film (GHOST_MATERIAL). */
+  /**
+   * 0: the sculpt as it is. 1: the skeleton, bone alone drawn solid. 2: the deep view, bone and
+   * the deep muscles solid. In 1 and 2 the sculpt's soft parts are a film (GHOST_MATERIAL).
+   */
   uView: { value: 0 },
   /** The film's colour, and its opacity face on and at the silhouette. */
   uGhost: { value: new Color(0xd98880) },
@@ -597,7 +607,7 @@ function muscleMaterial(material: MeshStandardMaterial): MeshStandardMaterial {
       )
       .replace(
         "void main() {",
-        "void main() {\n  if (uView > 0.5 && abs(vKind - 1.0) > 0.5) discard;",
+        "void main() {\n  if (uView > 0.5 && abs(vKind - 1.0) > 0.5 && !(uView > 1.5 && vKind > 2.5)) discard;",
       );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
@@ -825,7 +835,8 @@ export function mountBody({
   let lineOn = false; // readings to show: each segment outlined in its band's colour
   let contourOn = true; // standing: a pose hides the outlines
   let standing = true; // no pose drawn or on the way
-  let skeletonOn = false; // the skeleton shows (look.layer)
+  let skeletonOn = false; // under the sculpt: the skeleton or the deep view shows (look.layer)
+  let deepOn = false; // the deep view: the deep muscles too
   let look: SceneLook | null = null;
   let angle = 0; // radians about the vertical; 0 faces the viewer
   let velocity = 0; // radians per ms, while a flick glides
@@ -1024,7 +1035,7 @@ export function mountBody({
     shell.visible = plain && look?.mode === "fat";
     contourOn = plain;
     ghost.visible = skeletonOn;
-    for (const m of model?.skeleton ?? []) m.visible = skeletonOn;
+    for (const m of model?.skeleton ?? []) m.visible = m.userData.deep ? deepOn : skeletonOn;
     for (const m of model?.muscle ?? []) {
       const material = m.material as MeshStandardMaterial;
       material.stencilWrite = skeletonOn;
@@ -1032,7 +1043,7 @@ export function mountBody({
       material.stencilFunc = AlwaysStencilFunc;
       material.stencilZPass = ReplaceStencilOp;
     }
-    SHARED.uView.value = skeletonOn ? 1 : 0;
+    SHARED.uView.value = deepOn ? 2 : skeletonOn ? 1 : 0;
   }
 
   /** The chosen pose, from the one drawn now: a brief turn, or at once with Reduce Motion. */
@@ -1106,6 +1117,7 @@ export function mountBody({
     g.setIndex(m.geometry.index);
     const copy = new Mesh(g, m.material);
     copy.userData.skeleton = m.userData.skeleton;
+    copy.userData.deep = m.userData.deep;
     copy.matrixAutoUpdate = false;
     posedCopies[i] = copy;
     return copy;
@@ -1299,7 +1311,8 @@ export function mountBody({
     const hit = ray.intersectObjects(copies ?? model.muscle, false).find((h) => {
       if (!h.face || !(h.object instanceof Mesh)) return false;
       if (!skeletonOn) return !h.object.userData.skeleton;
-      return h.object.geometry.getAttribute("_kind")?.getX(h.face.a) === BONE;
+      const kind = h.object.geometry.getAttribute("_kind")?.getX(h.face.a);
+      return kind === BONE || (deepOn && kind === DEEP);
     });
     let part =
       hit?.face && hit.object instanceof Mesh
@@ -1486,8 +1499,10 @@ export function mountBody({
     // Muscle mode: the sculpt as it is, each segment outlined in its band's colour. Fat mode: the
     // shell over it as the envelope, as dense as each segment's fat band, and the same outline.
     lineOn = colours.levels !== null;
-    if (skeletonOn !== (look.layer === "skeleton")) {
-      skeletonOn = look.layer === "skeleton";
+    const under = look.layer === "skeleton" || look.layer === "deep";
+    if (skeletonOn !== under || deepOn !== (look.layer === "deep")) {
+      skeletonOn = under;
+      deepOn = look.layer === "deep";
       unpick();
     }
     layers();

@@ -105,26 +105,33 @@ function InBodyPage() {
  * scan, so a new latest scan starts afresh.
  */
 function BodyCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean }) {
-  // Muscle and fat are the scan's two views; the skeleton is the model's own, with no numbers on it.
-  const [view, setView] = useState<"lean" | "fat" | "bones">(scan.lean ? "lean" : "fat");
+  // Muscle and fat are the scan's two views; the deep muscles and the skeleton are the model's own,
+  // with no numbers on them.
+  const [view, setView] = useState<"lean" | "fat" | "deep" | "bones">(scan.lean ? "lean" : "fat");
   const [mode, setMode] = useState<"lean" | "fat">(scan.lean ? "lean" : "fat");
   return (
     <Panel aria-label={t("Cơ thể 3D")}>
       <Segmented strong>
-        {(["lean", "fat", "bones"] as const).map((v) => (
+        {(["lean", "fat", "deep", "bones"] as const).map((v) => (
           <SegmentedButton
             key={v}
             type="button"
             className="min-h-11"
             active={view === v}
             aria-pressed={view === v}
-            disabled={v !== "bones" && !scan[v]}
+            disabled={(v === "lean" || v === "fat") && !scan[v]}
             onClick={() => {
               setView(v);
-              if (v !== "bones") setMode(v);
+              if (v === "lean" || v === "fat") setMode(v);
             }}
           >
-            {v === "lean" ? t("Cơ") : v === "fat" ? t("Mỡ") : t("Xương")}
+            {v === "lean"
+              ? t("Cơ")
+              : v === "fat"
+                ? t("Mỡ")
+                : v === "deep"
+                  ? t("Cơ sâu")
+                  : t("Xương")}
           </SegmentedButton>
         ))}
       </Segmented>
@@ -133,7 +140,7 @@ function BodyCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean }) {
           lean={scan.lean}
           fat={scan.fat}
           mode={mode}
-          layer={view === "bones" ? "skeleton" : "muscle"}
+          layer={view === "bones" ? "skeleton" : view === "deep" ? "deep" : "muscle"}
           hidden={hidden}
         />
       </div>
