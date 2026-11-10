@@ -227,21 +227,23 @@ function LanguageSection() {
   };
   return (
     <Section id="ngon-ngu-title" title="Ngôn ngữ · Language" list>
-      <List strong inset className="my-0!">
+      {/* .rows, not a Konsta List: it draws the hairline between the two rows, as every other
+          list on this screen has one. */}
+      <div className="rows">
         {(
           [
             ["vi", "Tiếng Việt"],
             ["en", "English"],
           ] as const
         ).map(([id, name]) => (
-          <li key={id}>
+          <div key={id}>
             <button type="button" aria-pressed={now === id} className="row" onClick={pick(id)}>
               <span className="min-w-0 flex-1">{name}</span>
               {now === id && <CheckIcon className="size-5 shrink-0 text-ink" />}
             </button>
-          </li>
+          </div>
         ))}
-      </List>
+      </div>
     </Section>
   );
 }

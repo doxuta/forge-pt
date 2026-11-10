@@ -19,7 +19,7 @@ import { shown, withoutNumbers } from "../../lib/hideNumbers.ts";
 import { inLang, lang, locale, t } from "../../lib/i18n.ts";
 import { formatSigned } from "../../lib/numbers.ts";
 import { dayShort } from "../../lib/today.ts";
-import { ChevronRightIcon } from "../icons.tsx";
+import { ChevronRightIcon, MoreIcon } from "../icons.tsx";
 import { dayTicks, LineChart, TwoPoints } from "../LineChart.tsx";
 import { Reading, type ReadingDetail, ReadingSheet } from "../Reading.tsx";
 import { Section } from "../ui.tsx";
@@ -259,13 +259,13 @@ export function PartsCard({ scan, hidden }: { scan: InBodyScan; hidden: boolean 
                 {lean && (
                   <td className="num py-2 text-right align-top">
                     <span className="block t-sub font-semibold text-text">{`${n(lean[part].kg)} kg`}</span>
-                    <span className="block t-foot text-text-2">{`${n(lean[part].pct)} % · ${leanWord(part, lean[part].pct)}`}</span>
+                    <span className="block t-foot text-text-2">{`${n(lean[part].pct)}% · ${leanWord(part, lean[part].pct)}`}</span>
                   </td>
                 )}
                 {fat && (
                   <td className="num py-2 text-right align-top">
                     <span className="block t-sub font-semibold text-text">{`${n(fat[part].kg)} kg`}</span>
-                    <span className="block t-foot text-text-2">{`${n(fat[part].pct)} %`}</span>
+                    <span className="block t-foot text-text-2">{`${n(fat[part].pct)}%`}</span>
                   </td>
                 )}
               </tr>
@@ -406,14 +406,16 @@ export function HistoryCard({ scans, hidden }: { scans: InBodyScan[]; hidden: bo
                   </span>
                   <span className="num block t-foot text-text-2">{threeNumbers(s, hidden)}</span>
                 </span>
+                {/* A quiet "more" at the row's end, 44pt square: the red word sat on every row,
+                    34pt wide. It opens the sheet that asks before deleting, where the red is. */}
                 <button
                   type="button"
-                  className="press-dim min-h-11 shrink-0 px-1 t-sub text-destructive disabled:text-text-3"
+                  className="press-dim -mr-2.5 flex size-11 shrink-0 items-center justify-center text-text-2 disabled:text-text-3"
                   aria-label={t("Xoá lần đo {when}", { when })}
                   disabled={busy}
                   onClick={() => setAsking(s)}
                 >
-                  {t("Xoá")}
+                  <MoreIcon className="size-5" />
                 </button>
               </div>
             </div>

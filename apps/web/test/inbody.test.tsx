@@ -588,9 +588,9 @@ it("shows the latest scan, the reading with its training focus, and each part", 
 
   const parts = screen.getByRole("region", { name: "Từng vùng" });
   const part = (name: string) => within(parts).getByRole("rowheader", { name }).closest("tr");
-  expect(part("Tay trái")).toHaveTextContent("Tay trái2,71 kg101,5 % · chuẩn0,2 kg35,7 %");
-  expect(part("Tay phải")).toHaveTextContent("Tay phải2,63 kg98,4 % · chuẩn0,2 kg41,9 %");
-  expect(part("Chân phải")).toHaveTextContent("8,32 kg112,1 % · trên chuẩn1,1 kg67 %");
+  expect(part("Tay trái")).toHaveTextContent("Tay trái2,71 kg101,5% · chuẩn0,2 kg35,7%");
+  expect(part("Tay phải")).toHaveTextContent("Tay phải2,63 kg98,4% · chuẩn0,2 kg41,9%");
+  expect(part("Chân phải")).toHaveTextContent("8,32 kg112,1% · trên chuẩn1,1 kg67%");
 
   // The 3D body's own checks are in the next tests.
 
@@ -734,11 +734,11 @@ it("reads a part's muscle by its own band: arms 85 to 115 %, trunk and legs 90 t
   const parts = await screen.findByRole("region", { name: "Từng vùng" });
   const word = (name: string) =>
     within(parts).getByRole("rowheader", { name }).closest("tr")?.textContent ?? "";
-  expect(word("Tay trái")).toContain("85 % · chuẩn");
-  expect(word("Tay phải")).toContain("84,9 % · dưới chuẩn");
-  expect(word("Thân")).toContain("110 % · chuẩn");
-  expect(word("Chân trái")).toContain("110,1 % · trên chuẩn");
-  expect(word("Chân phải")).toContain("89,9 % · dưới chuẩn");
+  expect(word("Tay trái")).toContain("85% · chuẩn");
+  expect(word("Tay phải")).toContain("84,9% · dưới chuẩn");
+  expect(word("Thân")).toContain("110% · chuẩn");
+  expect(word("Chân trái")).toContain("110,1% · trên chuẩn");
+  expect(word("Chân phải")).toContain("89,9% · dưới chuẩn");
 });
 
 it("hides every body figure under Ẩn số", async () => {
@@ -758,7 +758,7 @@ it("hides every body figure under Ẩn số", async () => {
   // No lines of the change across scans, and the list keeps only dates.
   const history = screen.getByRole("region", { name: "Lịch sử" });
   expect(within(history).queryByRole("img")).toBeNull();
-  expect(history.querySelector("svg, [data-readout]")).toBeNull();
+  expect(history.querySelector("svg[role=img], [data-readout], [data-two-points]")).toBeNull();
   expect(within(history).getAllByText("••• kg · cơ ••• kg · mỡ ••• %")).toHaveLength(2);
   fireEvent.click(screen.getByRole("button", { name: "Hiện số" }));
   expect(within(latest).getByText("56,1")).toBeInTheDocument();
@@ -767,7 +767,13 @@ it("hides every body figure under Ẩn số", async () => {
 it("deletes a scan only after asking", async () => {
   const { fetchMock } = open({ view: FULL });
   const history = await screen.findByRole("region", { name: "Lịch sử" });
-  fireEvent.click(within(history).getByRole("button", { name: "Xoá lần đo 22/04/2026 · 16:14" }));
+  // A quiet 44pt "more" at each row's end, not a red word 34pt wide on every row: the red is on
+  // the sheet that asks.
+  const more = within(history).getByRole("button", { name: "Xoá lần đo 22/04/2026 · 16:14" });
+  expect(more).toHaveClass("size-11", "text-text-2");
+  expect(more).not.toHaveClass("text-destructive");
+  expect(more).toHaveTextContent("");
+  fireEvent.click(more);
   const ask = await screen.findByRole("dialog", { name: "Xoá lần đo" });
   expect(ask).toHaveTextContent("Xoá lần đo 22/04/2026 · 16:14? Không lấy lại được.");
   const deletes = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "DELETE");

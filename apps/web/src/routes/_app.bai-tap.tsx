@@ -162,7 +162,8 @@ function ExerciseList({
             {shown.map((e) => (
               <li key={e.id}>
                 <Link to="/bai-tap" search={{ bai: e.id }} className="row min-h-11">
-                  <ExerciseCover exerciseId={e.id} className="w-16 shrink-0 rounded-lg" />
+                  {/* bg-card-2: a photo still loading is a quiet slot, not a hole in the row. */}
+                  <ExerciseCover exerciseId={e.id} className="w-16 shrink-0 rounded-lg bg-card-2" />
                   <span className="min-w-0 flex-1">
                     <span className="block">{exName(e, e.id)}</span>
                     <span className="block t-sub text-text-2">{capital(muscles(e.primary))}</span>

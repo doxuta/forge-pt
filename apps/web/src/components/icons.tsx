@@ -261,6 +261,15 @@ function Solid({ className = "size-6", children }: IconProps & { children: React
   );
 }
 
+/** Three dots (SF Symbols' ellipsis): a row's trailing "more", which opens what it can do. */
+export const MoreIcon = (p: IconProps) => (
+  <Solid {...p}>
+    <circle cx="5" cy="12" r="1.75" />
+    <circle cx="12" cy="12" r="1.75" />
+    <circle cx="19" cy="12" r="1.75" />
+  </Solid>
+);
+
 export const HomeFillIcon = (p: IconProps) => (
   <Solid {...p}>
     <path d="M11.3 2.6a1.1 1.1 0 0 1 1.4 0l8.6 7.2c.4.4.2 1.1-.4 1.1H19.5v9.4c0 .6-.5 1.1-1.1 1.1H14.5v-6h-5v6H5.6c-.6 0-1.1-.5-1.1-1.1v-9.4H3.1c-.6 0-.8-.7-.4-1.1Z" />
