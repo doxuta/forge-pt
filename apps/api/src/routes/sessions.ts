@@ -21,6 +21,7 @@ import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
 import { requireNotBlocked } from "../auth/screening-guard.ts";
 import { loadEngineInputs } from "../training/assemble.ts";
+import { chosenSlot, withLastReps } from "../training/choice.ts";
 
 // `undefined` (no ?minutes=) falls back to profile.minutesPerSession.
 const minutesQuery = z.coerce.number().int().min(15).max(240).optional();
@@ -84,18 +85,38 @@ export function sessionRoutes(deps: AppDeps) {
           return c.json({ error: "invalid", message: "Số phút phải từ 15 đến 240" }, 422);
         const easy = easyQuery.safeParse(c.req.query("easy"));
         if (!easy.success) return c.json({ error: "invalid", message: "easy chỉ nhận 1" }, 422);
-        const { next, input, readiness, moderateLifted } = await loadEngineInputs(
-          db,
-          c.var.user.id,
-          now(),
-          minutes.data,
-        );
-        const plan = buildSession({ ...input, easy: easy.data === "1" });
-        return c.json({
-          slotKey: next.slotKey,
-          plan: { ...plan, reasons: [...next.reasons, ...plan.reasons] },
+        const {
+          next,
+          input,
           readiness,
           moderateLifted,
+          sessions: all,
+        } = await loadEngineInputs(db, c.var.user.id, now(), minutes.data);
+        // ?slot=: the session picked on Tuần này, or the one after a skipped session (?from=).
+        const slotKey = chosenSlot(
+          input.templateKey,
+          next.slotKey,
+          c.req.query("slot"),
+          c.req.query("from"),
+        );
+        if (slotKey === null)
+          return c.json({ error: "invalid", message: "Giáo án không có buổi này" }, 422);
+        const plan = withLastReps(
+          buildSession({ ...input, slotKey, easy: easy.data === "1" }),
+          input.lastPerformance,
+        );
+        // The queue's own reasons (a lower day moved after sport) explain the offered slot only.
+        const reasons = slotKey === next.slotKey ? next.reasons : [];
+        // Left open, here or on a phone whose copy is gone: the card resumes it instead of
+        // starting a second one.
+        const open = all.findLast((s) => s.status === "in_progress");
+        return c.json({
+          slotKey,
+          offered: next.slotKey,
+          plan: { ...plan, reasons: [...reasons, ...plan.reasons] },
+          readiness,
+          moderateLifted,
+          ...(open && { open: { id: open.id, startedAt: open.startedAt.toISOString() } }),
         });
       })
       // Today's finished sessions, for "Hôm nay đã tập" on a phone that has no local copy: started

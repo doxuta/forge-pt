@@ -71,6 +71,7 @@ export default {
   // Workouts and progress
   "Số phút phải từ 15 đến 240": "Minutes must be 15–240",
   "easy chỉ nhận 1": "easy can only be 1",
+  "Giáo án không có buổi này": "Your programme has no such session",
   "Tháng phải có dạng YYYY-MM": "Month must look like YYYY-MM",
   // Food and Hỏi Forge
   "Gõ món đã ăn, tối đa 200 ký tự": "Type what you ate, up to 200 characters",

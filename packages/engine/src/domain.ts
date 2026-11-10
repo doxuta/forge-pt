@@ -248,6 +248,11 @@ export interface PlannedSet {
   targetReps: [number, number];
   targetRir: number | null;
   loadKg: number | null;
+  /**
+   * Reps done on this set last time, when it is planned at that same load (kept inside targetReps):
+   * what the reps field starts with. Absent when the load changed or nothing was logged.
+   */
+  lastReps?: number;
 }
 
 export interface PlannedExercise {

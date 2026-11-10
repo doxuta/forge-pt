@@ -1380,7 +1380,8 @@ describe("bodyweight lifts", () => {
     expect(ua.slotKey).toBe("upper_a");
     const main = find(ua.plan, "upper_a:0");
     expect(main.exerciseId).toBe("push-up");
-    expect(main.sets[0]).toEqual({ targetReps: [7, 20], targetRir: 2, loadKg: null });
+    // lastReps: the 5 done last time, kept inside the new range.
+    expect(main.sets[0]).toEqual({ targetReps: [7, 20], targetRir: 2, loadKg: null, lastReps: 7 });
     expect(main.reasons).toContainEqual({ ruleId: "progression.decrease", params: { bottom: 7 } });
     expect(main.reasons.map((r) => r.ruleId)).not.toContain("calibration.first_set");
   });
