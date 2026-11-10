@@ -124,8 +124,24 @@ function plannedFor(s: Session, ex: Exercise) {
     working: logs.filter((l) => !l.isWarmup),
     repRange: first?.targetReps ?? ex.repRange,
     targetRir: first?.targetRir ?? DEFAULT_TARGET_RIR,
+    loadKg: first?.loadKg ?? null,
     calibration: first === undefined || first.loadKg === null,
   };
+}
+
+/**
+ * A bad day (audit 2026-11-11, finding 3): the planned load was lifted for at least one working
+ * set, then most sets were done lighter (the session player lowers the next set after a hard one).
+ */
+function droppedUnderPlan(p: ReturnType<typeof plannedFor>): boolean {
+  const working = withoutTypos(p.working);
+  const done = workingLoad(working);
+  return (
+    p.loadKg !== null &&
+    done !== null &&
+    done < p.loadKg &&
+    working.some((l) => l.loadKg === p.loadKg)
+  );
 }
 
 /**
@@ -551,7 +567,12 @@ export async function loadEngineInputs(
     const laterPain = list
       .slice(0, at)
       .flatMap((s) => plannedFor(s, ex).logs.filter((l) => l.pain !== null));
-    const loaded = workingLoad(withoutTypos(p.working));
+    // One bad day holds the planned load, as one session short of the range does: the lighter
+    // load most sets were done at stands only when the lift's session before went the same way.
+    // A load the lifter raised, or lowered from the first set, carries on as before.
+    const before = list.slice(at + 1).find((s) => !isDeload(s));
+    const oneBadDay = droppedUnderPlan(p) && !(before && droppedUnderPlan(plannedFor(before, ex)));
+    const loaded = oneBadDay ? p.loadKg : workingLoad(withoutTypos(p.working));
     let missStreak = 0;
     for (const s of list.slice(at).filter((x) => !isDeload(x))) {
       const q = plannedFor(s, ex);

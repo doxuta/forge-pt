@@ -802,6 +802,48 @@ describe("next session", () => {
     expect(body.plan.reasons.map((r) => r.ruleId)).not.toContain("sport.no_heavy_lower");
   });
 
+  // Audit 2026-11-11, finding 3: bench planned 3x6-10 at 62.5 kg; set 1 came hard (6 reps, RIR 0),
+  // so the session player prefilled 60 kg for sets 2 and 3.
+  describe("one bad day", () => {
+    const bench = "barbell-bench-press";
+    const planned = () => plan("upper_a", [ex("upper_a:0", bench, 62.5, [6, 10], 2, "main")]);
+    const badDay: Log[] = [
+      { exerciseId: bench, loadKg: 62.5, reps: 6, rir: 0 },
+      ...sets(bench, 60, 8, 2, 2),
+    ];
+    const benchOf = (p: PlannedSession) =>
+      p.exercises.find((e) => e.exerciseId === bench) as PlannedExercise;
+
+    it("holds the planned load: a lowered second and third set are not next week's load", async () => {
+      const { db, clock, u, programId, next } = await ready();
+      await seed(db, u.userId, programId, ago(clock, 6), planned(), badDay);
+      await seed(db, u.userId, programId, ago(clock, 1), plan("lower_b"));
+      const main = benchOf((await next()).plan);
+      expect(main.sets[0]?.loadKg).toBe(62.5);
+      expect(main.reasons.map((r) => r.ruleId)).not.toContain("progression.decrease");
+    });
+
+    it("lets the lower load stand once it happens two sessions running", async () => {
+      const { db, clock, u, programId, next } = await ready();
+      await seed(db, u.userId, programId, ago(clock, 6), planned(), badDay);
+      await seed(db, u.userId, programId, ago(clock, 3), planned(), badDay);
+      await seed(db, u.userId, programId, ago(clock, 1), plan("lower_b"));
+      expect(benchOf((await next()).plan).sets[0]?.loadKg).toBe(60);
+    });
+
+    it("still follows a load the lifter raised for most sets, or lowered from the first set", async () => {
+      for (const [logs, held] of [
+        [[{ exerciseId: bench, loadKg: 62.5, reps: 8, rir: 3 }, ...sets(bench, 65, 8, 2, 2)], 65],
+        [sets(bench, 60, 8, 2), 60],
+      ] as const) {
+        const { db, clock, u, programId, next } = await ready();
+        await seed(db, u.userId, programId, ago(clock, 6), planned(), [...logs]);
+        await seed(db, u.userId, programId, ago(clock, 1), plan("lower_b"));
+        expect(benchOf((await next()).plan).sets[0]?.loadKg, String(held)).toBe(held);
+      }
+    });
+  });
+
   it("carries the reps-first range across sessions", async () => {
     const { db, clock, u, programId, next } = await ready();
     const lateral = "dumbbell-lateral-raise";
