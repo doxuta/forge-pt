@@ -4,19 +4,23 @@ import {
   profiles,
   pushLog,
   pushSubscriptions,
+  sleepLogs,
   users,
   weighIns,
 } from "@forge/db";
 import {
+  addDays,
+  type CheckinStatus,
   DATA_HOLDS,
   dueReminders,
   type HabitStatus,
   inWindow,
   localDate,
-  REMINDERS,
+  morningStart,
+  weeklyWindow,
   weekStartLocal,
 } from "@forge/engine";
-import { and, eq, exists, or, sql } from "drizzle-orm";
+import { and, eq, exists, gte, or, sql } from "drizzle-orm";
 import { generateNote } from "../ai/weekly-note.ts";
 import type { AppDeps } from "../app.ts";
 import { latestScreeningBlocked } from "../auth/screening-guard.ts";
@@ -26,7 +30,17 @@ import { sendToUser } from "../push/send.ts";
 import { loadHabit } from "../training/habit.ts";
 
 type TickDeps = Pick<AppDeps, "db" | "ai" | "now" | "env" | "push">;
-type Candidate = { id: string; aiEnabled: boolean; preferredTime: string | null; hasPush: boolean };
+type Candidate = {
+  id: string;
+  aiEnabled: boolean;
+  preferredTime: string | null;
+  reminderTime: string | null;
+  hasPush: boolean;
+};
+// The nights the usual wake time is read from, when no morning hour is set.
+const WAKE_LOG_DAYS = 14;
+// Held for weigh-ins that weighing more can bring: the Monday push says so.
+const NEEDS_WEIGH_INS: readonly CheckinStatus[] = ["few_weighins", "too_little_data"];
 
 const NO_HABIT: HabitStatus = {
   expectedToday: false,
@@ -57,6 +71,7 @@ export async function runTick(deps: TickDeps): Promise<void> {
       id: users.id,
       aiEnabled: users.aiEnabled,
       preferredTime: profiles.preferredTime,
+      reminderTime: profiles.reminderTime,
       hasPush: sql<boolean>`${subscribed}`,
     })
     .from(users)
@@ -109,15 +124,33 @@ async function hasWeeklyRow({ db }: TickDeps, userId: string, m: string): Promis
 async function remind(deps: TickDeps, u: Candidate, now: Date, today: string, m: string) {
   const { db, push, env } = deps;
 
-  // Monday 07:00–11:00: compute this week's check-in row, like opening the app (Decision 5).
-  // Runs without push too, so the weekly note has its row.
+  // His morning: the hour set in Cài đặt, else 07:00 or the usual wake time his sleep logs show
+  // when that is later (morningStart). The weigh-in and Monday windows start there.
+  const wakeTimes =
+    u.reminderTime === null
+      ? await db
+          .select({ wakeTime: sleepLogs.wakeTime })
+          .from(sleepLogs)
+          .where(
+            and(eq(sleepLogs.userId, u.id), gte(sleepLogs.day, addDays(today, -WAKE_LOG_DAYS))),
+          )
+      : [];
+  const morning = morningStart({
+    reminderTime: u.reminderTime,
+    wakeTimes: wakeTimes.map((r) => r.wakeTime),
+  });
+
+  // Monday, in the check-in window (07:00–11:00 by default): compute this week's check-in row,
+  // like opening the app (Decision 5). Runs without push too, so the weekly note has its row.
   let weeklyReady = false;
   let weeklyHeld = false;
-  if (m === today && inWindow(now, REMINDERS.weekly)) {
+  let weeklyNeedsWeighIns = false;
+  if (m === today && inWindow(now, weeklyWindow(morning))) {
     try {
       const view = await loadTargets(db, u.id, now);
       weeklyReady = view.intake !== null && view.intake.answer === null;
       weeklyHeld = DATA_HOLDS.includes(view.status);
+      weeklyNeedsWeighIns = NEEDS_WEIGH_INS.includes(view.status);
     } catch (e) {
       // The weigh-in reminder still goes out.
       console.error("forge tick", e);
@@ -146,11 +179,13 @@ async function remind(deps: TickDeps, u: Candidate, now: Date, today: string, m:
   const due = dueReminders({
     now,
     preferredTime: u.preferredTime,
+    morningStart: morning,
     weighedToday: weighed.length > 0,
     excusedToday: flagged.length > 0,
     habit: habit ?? NO_HABIT,
     weeklyReady,
     weeklyHeld,
+    weeklyNeedsWeighIns,
     sentToday: sent.map((s) => s.kind),
   });
   for (const r of due) {

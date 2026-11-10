@@ -412,11 +412,90 @@ it("gives up on a push service that never answers instead of hanging", async () 
   }
 });
 
+it("lets the user pick the hour the morning reminders start at", async () => {
+  signIn();
+  let stored: string | null = null;
+  const fetchMock = mockSettings({
+    "/api/push/reminder-time": (init) => {
+      if (init?.method === "PUT") stored = JSON.parse(String(init.body)).reminderTime;
+      return [200, { reminderTime: stored }];
+    },
+  });
+  fakePush("granted", makeSub(KEY_BYTES));
+  renderAt("/cai-dat");
+  const section = await reminders();
+  const hour = (await section.findByLabelText("Giờ nhắc buổi sáng")) as HTMLSelectElement;
+  // Nothing chosen yet: Forge's own hour, which the line under it spells out.
+  expect(hour.value).toBe("");
+  expect(within(hour).getByRole("option", { name: "Tự động" })).toBeInTheDocument();
+  expect(
+    section.getByText(
+      "Nhắc cân và nhắc xem calo thứ Hai bắt đầu từ giờ này. Tự động là 07:00, hoặc muộn hơn nếu giấc ngủ bạn ghi cho thấy bạn thường dậy muộn hơn.",
+    ),
+  ).toBeInTheDocument();
+
+  fireEvent.change(hour, { target: { value: "10:00" } });
+  await waitFor(() =>
+    expect(bodiesOf(fetchMock, "PUT", "/api/push/reminder-time")).toEqual([
+      { reminderTime: "10:00" },
+    ]),
+  );
+  await waitFor(() => expect(hour.value).toBe("10:00"));
+  // Back to Forge's own hour.
+  fireEvent.change(hour, { target: { value: "" } });
+  await waitFor(() =>
+    expect(bodiesOf(fetchMock, "PUT", "/api/push/reminder-time").at(-1)).toEqual({
+      reminderTime: null,
+    }),
+  );
+});
+
+it("keeps an hour set outside the list, and hides the choice when it cannot be read", async () => {
+  signIn();
+  mockSettings({ "/api/push/reminder-time": [200, { reminderTime: "06:30" }] });
+  fakePush("granted", makeSub(KEY_BYTES));
+  const first = renderAt("/cai-dat");
+  const hour = (await (
+    await reminders()
+  ).findByLabelText("Giờ nhắc buổi sáng")) as HTMLSelectElement;
+  expect(hour.value).toBe("06:30");
+  first.unmount();
+  cleanup();
+
+  // The route is missing (an older server): the section works as before, without the choice.
+  mockSettings({});
+  fakePush("granted", makeSub(KEY_BYTES));
+  renderAt("/cai-dat");
+  const section = await reminders();
+  expect(await section.findByText(ON_TEXT)).toBeInTheDocument();
+  expect(section.queryByLabelText("Giờ nhắc buổi sáng")).toBeNull();
+});
+
+it("says that a rejected hour was not saved", async () => {
+  signIn();
+  mockSettings({
+    "/api/push/reminder-time": (init) =>
+      init?.method === "PUT"
+        ? [422, { error: "invalid", message: "Chọn giờ nhắc từ 04:00 tới 14:00" }]
+        : [200, { reminderTime: null }],
+  });
+  fakePush("granted", makeSub(KEY_BYTES));
+  renderAt("/cai-dat");
+  const section = await reminders();
+  const hour = (await section.findByLabelText("Giờ nhắc buổi sáng")) as HTMLSelectElement;
+  fireEvent.change(hour, { target: { value: "09:00" } });
+  expect(await section.findByRole("status")).toHaveTextContent("Không lưu được giờ nhắc.");
+  expect(hour.value).toBe("");
+});
+
 it("speaks English in Nhắc nhở once English is picked", async () => {
   setLangForTest("en");
   try {
     signIn();
-    mockSettings({ "/api/push/test": [200, { sent: 0 }] });
+    mockSettings({
+      "/api/push/test": [200, { sent: 0 }],
+      "/api/push/reminder-time": [200, { reminderTime: null }],
+    });
     fakePush("granted", makeSub(KEY_BYTES));
     renderAt("/cai-dat");
     const region = (await screen.findByRole("region", { name: "Reminders" })) as HTMLElement;
@@ -432,6 +511,8 @@ it("speaks English in Nhắc nhở once English is picked", async () => {
     ).toBeInTheDocument();
     expect(section.getByRole("button", { name: "Turn off reminders" })).toBeInTheDocument();
     expect(section.getByRole("button", { name: "Learn more about reminders" })).toBeInTheDocument();
+    const hour = await section.findByLabelText("Morning reminder time");
+    expect(within(hour).getByRole("option", { name: "Automatic" })).toBeInTheDocument();
     expect(region.textContent).not.toMatch(VI_MARKS);
   } finally {
     setLangForTest("vi");
