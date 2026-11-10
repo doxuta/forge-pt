@@ -54,7 +54,8 @@
   --color-protein: #cb30e0;
   --color-protein-text: #b02ac7;
   --color-training: #0088ff;
-  --color-training-text: #1e6ef4;
+  /* #1a62d9: 4.96:1 on the page colour too (#1e6ef4 was 4.10:1 there, under AA for body text). */
+  --color-training-text: #1a62d9;
   --color-body: #0098a8;
   --color-body-text: #007c86;
   --color-sleep: #5856d6;

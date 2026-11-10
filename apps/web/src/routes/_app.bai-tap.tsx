@@ -137,7 +137,7 @@ function ExerciseList({
           placeholder={t("Tìm: plyo, core, bụng…")}
           value={text}
           onChange={(e) => set({ text: e.target.value })}
-          className="min-h-11 w-full rounded-full bg-fill-3 px-4 t-body outline-none placeholder:text-text-3"
+          className="min-h-11 w-full rounded-full bg-card px-4 t-body outline-none placeholder:text-text-2"
         />
       </div>
       <h2 id={chipsId} className="sr-only">

@@ -174,7 +174,7 @@ function readFailure(err: unknown): string {
 }
 
 const INPUT_CLASS =
-  "bg-transparent text-right t-body text-text outline-none placeholder:text-text-3";
+  "bg-transparent text-right t-body text-text outline-none placeholder:text-text-2";
 
 /**
  * A thin row: no fat mass, BMR or parts, as a quick entry of the three numbers gives. (The API

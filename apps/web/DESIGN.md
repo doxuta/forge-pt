@@ -19,7 +19,7 @@ Token nằm trong `@theme` của `styles.css`. Lớp `.dark` đổi giá trị, 
 | `bg-bg` | nền trang |
 | `bg-card` · `bg-card-2` | mọi card, chỉ một màu xám · ô phụ đặt trong card |
 | `bg-sheet` · `bg-sheet-card` | nền sheet · card và list trong sheet (`SHEET_LIST`, `useInSheet()`, prop `sheet` của `LinkRow`/`ActionRow`) |
-| `text-text` · `text-text-2` · `text-text-3` | tiêu đề và nhãn · mọi chữ phụ · placeholder, chevron |
+| `text-text` · `text-text-2` · `text-text-3` | tiêu đề và nhãn · mọi chữ phụ, kể cả placeholder · chỉ chevron, vòng tròn trống, ngày chưa tới (không đạt AA: 2,5:1 tối, 1,7:1 sáng, nên không dùng cho chữ phải đọc) |
 | `border-separator`, `bg-fill`…`bg-fill-4` | hairline · nút xám, pill của tab đang chọn (`fill-3`), `:active` của `.row` (`fill-4`) |
 | `bg-tint` · `text-ink` (cam) | chỉ cho hành động: nút, hàng ghi hay đổi dữ liệu (`ActionRow`), action ở header `Section`, tab đang chọn. Hàng dẫn sang màn khác và hàng mở phần giải thích không dùng cam (mục 4) |
 | `text-destructive` | chỉ cho hành động phá dữ liệu |
@@ -38,7 +38,7 @@ Mỗi chỉ số có đúng một màu, giống nhau trên mọi màn, cho glyph
 
 - Dùng `TONE_TEXT[tone]` cho glyph và vạch, `TONE_FIGURE[tone]` cho số. `IconDisc` và `CardHeader` đã làm sẵn việc này.
 - Mỗi card chỉ tô màu một con số chính (số lớn `t-metric*`) cùng glyph, vòng, thanh và đường biểu đồ của nó. Số nằm trong hàng, bảng hay câu dùng `text-text` kèm `.num`; nhãn và tên (tên chỉ số, tên bài tập) luôn là `text-text`, màu chỉ số nằm ở glyph đứng trước. Khi mọi con số đều có màu thì không số nào nổi lên, và chữ có màu trông như link (2026-11-11).
-- Bản `-text` chỉ khác ở chế độ sáng: nó đậm hơn để đạt AA trên card trắng. Ở chế độ tối nó trùng với màu gốc (trừ khi bật Increase Contrast, xem dưới).
+- Bản `-text` chỉ khác ở chế độ sáng: nó đậm hơn để đạt AA trên card trắng. `training-text` còn phải đạt AA trên nền trang `#f2f2f7` (số phút ở Tuần này nằm ngoài card): `#1a62d9`, 4,96:1. `test/contrast.test.ts` tính lại các tỉ lệ này từ `styles.css`. Ở chế độ tối nó trùng với màu gốc (trừ khi bật Increase Contrast, xem dưới).
 - Cam có hai vai. `#c2410c` là nền dưới chữ trắng (5,18:1 ở cả hai chế độ). Chữ và glyph cam dùng `text-ink`, ở chế độ tối là `#ff9230`, vì `#c2410c` chỉ đạt 3:1 trên card tối. `.dark .text-primary` kéo chữ cam của Konsta theo `ink`.
 - Khi bật Increase Contrast (`prefers-contrast: more`), `text-2` đậm lên ở cả hai chế độ; `separator` chỉ đậm ở chế độ sáng; ở chế độ tối thêm `ink`, `training-text`, `protein-text` và `body-text` (`nutrition-text` giữ nguyên). Kính thành nền đặc. Màu chữ mới phải có giá trị cho nhánh này.
 - Không báo trạng thái chỉ bằng màu: tab đang chọn có thêm pill `bg-fill-3`, mũi tên tăng/giảm luôn đi kèm chữ.

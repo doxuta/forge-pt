@@ -88,7 +88,7 @@ export function SetRow({
       )}
       <span className="min-w-0 flex-1">
         <span className="block t-body">{t("Hiệp {n}", { n: index + 1 })}</span>
-        <span className={`block t-sub num ${done ? "text-text-2" : "text-text-3"}`}>
+        <span className="block t-sub num text-text-2">
           {done ? t("Xong: {summary}", { summary }) : summary}
         </span>
       </span>
