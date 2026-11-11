@@ -21,8 +21,16 @@ export function UpdatePrompt({
   offlineReady?: boolean;
   onDismissOfflineReady?: () => void;
 }) {
-  // "Để sau" hides the note for this visit; it shows again on a later load while the update waits.
+  // "Để sau" hides the note until the app is next brought to the front. Not until the next load:
+  // an installed app is rarely reloaded, and the owner stayed on an old version for hours.
   const [later, setLater] = useState(false);
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState === "visible") setLater(false);
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, []);
 
   // A ref, so a new callback on each parent render does not restart the countdown.
   const dismiss = useRef(onDismissOfflineReady);

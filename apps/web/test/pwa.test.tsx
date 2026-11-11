@@ -65,10 +65,23 @@ it("calls updateServiceWorker(true) when the user taps Cập nhật", () => {
   expect(onUpdate).toHaveBeenCalledOnce();
 });
 
-it("puts the update note away with Để sau", () => {
+it("puts the update note away with Để sau, until the app is next brought to the front", () => {
   render(<UpdatePrompt needRefresh onUpdate={() => {}} />);
   fireEvent.click(screen.getByRole("button", { name: "Để sau" }));
   expect(screen.queryByText("Có bản mới")).toBeNull();
+  // An installed app is rarely reloaded: without this the owner stayed on an old version for
+  // hours, looking for a feature that had shipped.
+  const visibility = vi.spyOn(document, "visibilityState", "get");
+  try {
+    visibility.mockReturnValue("hidden");
+    fireEvent(document, new Event("visibilitychange"));
+    expect(screen.queryByText("Có bản mới")).toBeNull();
+    visibility.mockReturnValue("visible");
+    fireEvent(document, new Event("visibilitychange"));
+    expect(screen.getByText("Có bản mới")).toBeInTheDocument();
+  } finally {
+    visibility.mockRestore();
+  }
 });
 
 it("dismisses the offline-ready note on its own", () => {
