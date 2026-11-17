@@ -20,6 +20,11 @@ export default {
   "Bạn đã đánh dấu ngày này ăn đủ chỉ tiêu. Không có món nào được ghi.":
     "You marked this day as eaten to your targets. No dishes were logged.",
   "{from} – {to}: {what}": "{from} – {to}: {what}",
+  "{day}: đã đánh dấu ăn đủ": "{day}: marked as eaten enough",
+  "Vòng đầy có dấu tích là ngày bạn đánh dấu ăn đủ, không tính vào trung bình.":
+    "A full ring with a tick is a day you marked as eaten enough; it isn't in the average.",
+  "Bạn đã đánh dấu ăn đủ chỉ tiêu. Không có món nào được ghi.":
+    "You marked this day as eaten to your targets. No dishes were logged.",
   "Chỉ đánh dấu là đã xong, không ghi món hay giờ ngủ.":
     "Only marks them done; logs no dishes or sleep times.",
   // Server messages (routes/nutrition.ts, ai/assistant.ts)

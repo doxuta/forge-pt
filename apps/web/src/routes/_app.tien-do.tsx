@@ -1186,21 +1186,29 @@ const shiftMonth = (month: string, by: number) => {
 
 /**
  * A day's two small rings against that day's targets: calories outside, protein inside, full at
- * the target and never past it; empty tracks on a day with nothing logged, and under Ẩn số.
+ * the target and never past it; empty tracks on a day with nothing logged, and under Ẩn số. A day
+ * he marked "ăn đủ" is drawn full, with a tick in the middle so it never passes for a logged one;
+ * no ring is filled where there is no target (no kcal target, protein as a ceiling).
  */
-function DayRings({ d, hidden, noKcal }: { d: FoodDay; hidden: boolean; noKcal: boolean }) {
+function DayRings({ d, hidden, limits }: { d: FoodDay; hidden: boolean; limits: Limits }) {
   const S = 30;
   const W = 3.5;
   const c = S / 2;
+  const marked = d.marked === true && d.kcal === null;
   const arcs = [
     {
       r: c - W / 2,
-      share: d.kcal === null || hidden || noKcal ? 0 : d.kcal / d.targetKcal,
+      share: limits.noKcal ? 0 : marked ? 1 : d.kcal === null || hidden ? 0 : d.kcal / d.targetKcal,
       tone: "text-nutrition",
     },
     {
       r: c - W / 2 - W - 1,
-      share: d.proteinG === null || hidden ? 0 : d.proteinG / d.targetProteinG,
+      share:
+        marked && !limits.ceiling
+          ? 1
+          : d.proteinG === null || hidden
+            ? 0
+            : d.proteinG / d.targetProteinG,
       tone: "text-protein",
     },
   ];
@@ -1236,6 +1244,17 @@ function DayRings({ d, hidden, noKcal }: { d: FoodDay; hidden: boolean; noKcal: 
           </g>
         ))}
       </g>
+      {marked && (
+        <path
+          d={`M${c - 2.6} ${c + 0.2} l1.8 1.8 l3.4 -3.6`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.4}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="text-text-2"
+        />
+      )}
     </svg>
   );
 }
@@ -1249,6 +1268,7 @@ type Limits = { noKcal: boolean; ceiling: boolean };
 /** A day in words for the calendar's button: what was eaten against the targets, and the marks. */
 function dayWords(d: FoodDay, today: string, hidden: boolean, { noKcal, ceiling }: Limits): string {
   const day = dayLabel(d.day, today);
+  if (d.marked && d.kcal === null) return t("{day}: đã đánh dấu ăn đủ", { day });
   if (d.kcal === null || d.proteinG === null) return t("{day}: chưa ghi", { day });
   const vars = {
     day,
@@ -1371,7 +1391,7 @@ export function FoodCalendar({ fallback, limits }: { fallback: FoodDay[]; limits
               >
                 {number}
               </span>
-              <DayRings d={d} hidden={hidden} noKcal={noKcal} />
+              <DayRings d={d} hidden={hidden} limits={limits} />
             </button>
           ) : (
             // A day with no target (before Forge, or still to come).
@@ -1390,7 +1410,11 @@ export function FoodCalendar({ fallback, limits }: { fallback: FoodDay[]; limits
       {shownDay && (
         <div className="mt-3 rounded-2xl bg-fill-4 px-3 py-2.5">
           <p className="t-sub font-semibold">{dayLabel(shownDay.day, today)}</p>
-          {shownDay.kcal === null || shownDay.proteinG === null ? (
+          {shownDay.marked && shownDay.kcal === null ? (
+            <p className="t-sub text-text-2">
+              {t("Bạn đã đánh dấu ăn đủ chỉ tiêu. Không có món nào được ghi.")}
+            </p>
+          ) : shownDay.kcal === null || shownDay.proteinG === null ? (
             <p className="t-sub text-text-2">{t("Chưa ghi")}</p>
           ) : (
             <div className="mt-1 flex justify-between gap-3">
@@ -1454,6 +1478,9 @@ export function FoodCalendar({ fallback, limits }: { fallback: FoodDay[]; limits
         {days.some((d) => d.approx)
           ? t("Vòng ngoài là calo, vòng trong là đạm. Có món chỉ là số ước lượng.")
           : t("Vòng ngoài là calo, vòng trong là đạm.")}
+        {/* A full ring with a tick is his word, not a logged day: the average leaves it out. */}
+        {days.some((d) => d.marked && d.kcal === null) &&
+          ` ${t("Vòng đầy có dấu tích là ngày bạn đánh dấu ăn đủ, không tính vào trung bình.")}`}
       </p>
     </>
   );

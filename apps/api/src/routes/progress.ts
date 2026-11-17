@@ -1,6 +1,7 @@
 import { exerciseById } from "@forge/content";
 import {
   dayFlags,
+  dayMarks,
   energyTargets,
   foodLogItems,
   profiles,
@@ -89,7 +90,7 @@ export async function foodDaysFor(
   const sorted = [...days].sort();
   const oldest = sorted[0] as string;
   const newest = sorted.at(-1) as string;
-  const [rows, targets] = await Promise.all([
+  const [rows, targets, marks] = await Promise.all([
     db
       .select({
         day: foodLogItems.day,
@@ -109,7 +110,19 @@ export async function foodDaysFor(
         ),
       ),
     targetsOn(db, userId, at, days),
+    db
+      .select({ day: dayMarks.day })
+      .from(dayMarks)
+      .where(
+        and(
+          eq(dayMarks.userId, userId),
+          eq(dayMarks.food, true),
+          gte(dayMarks.day, oldest),
+          lte(dayMarks.day, newest),
+        ),
+      ),
   ]);
+  const marked = new Set(marks.map((m) => m.day));
   targets.set(today.day, { kcal: today.kcal, proteinG: today.proteinG });
   // Meals logged for a day before the first target (Bữa ăn takes the week before onboarding) are
   // judged against the first target Forge set, so Tiến độ counts the days Bữa ăn lists.
@@ -127,6 +140,7 @@ export async function foodDaysFor(
         approx: totals?.approx ?? false,
         targetKcal: target.kcal,
         targetProteinG: target.proteinG,
+        ...(items.length === 0 && marked.has(day) && { marked: true as const }),
       },
     ];
   });

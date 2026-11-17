@@ -91,6 +91,12 @@ export interface FoodDay {
   approx: boolean;
   targetKcal: number;
   targetProteinG: number;
+  /**
+   * Nothing logged, but he marked the day "ăn đủ" (day_marks): Tiến độ's calendar draws its rings
+   * full, as his word. kcal and proteinG stay null, so every reader of eating (averages, the
+   * check-in, the analysis gates) still sees an unlogged day. Absent when false.
+   */
+  marked?: true;
 }
 
 export interface ProgressView {

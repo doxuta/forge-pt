@@ -1,4 +1,4 @@
-import type { FoodToday, TodayTargets } from "@forge/engine";
+import type { FoodDay, FoodToday, TodayTargets } from "@forge/engine";
 import { describe, expect, it } from "vitest";
 import { USER_A } from "./part2-fixtures.ts";
 import { authed, setupApp } from "./utils.ts";
@@ -94,6 +94,23 @@ describe("PUT /api/day-marks", () => {
     expect((await targets(u)).intake?.fromLogs ?? null).toBeNull();
     // Today's sleep is still unlogged: no 8 hours made up for readiness.
     expect((await targets(u)).sleepMinutes).toBeNull();
+  });
+
+  it("tells Tiến độ's calendar which unlogged days are marked, numbers left empty", async () => {
+    const { env, u } = await owner();
+    env.clock.now = at("2026-11-17");
+    const days = ["2026-11-16", "2026-11-15", "2026-11-14"];
+    expect((await u.put("/api/day-marks", { days, food: true, sleep: true })).status).toBe(200);
+    // A sleep-only mark draws no ring.
+    expect((await u.put("/api/day-marks", { days: ["2026-11-13"], sleep: true })).status).toBe(200);
+    const { days: month } = (await (
+      await u.get("/api/progress/food-month?month=2026-11")
+    ).json()) as { days: FoodDay[] };
+    const of = (day: string) => month.find((d) => d.day === day);
+    for (const day of days)
+      expect(of(day)).toMatchObject({ day, kcal: null, proteinG: null, marked: true });
+    expect(of("2026-11-13")).not.toHaveProperty("marked");
+    expect(of("2026-11-12")).not.toHaveProperty("marked");
   });
 
   it("goes on today or the 6 days before only, and needs food or sleep", async () => {

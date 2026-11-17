@@ -914,6 +914,54 @@ it("asks for the network when the request cannot reach the server", async () => 
   expect(await screen.findByText("Cần mạng để xem tiến độ.")).toBeInTheDocument();
 });
 
+it('draws a day marked "ăn đủ" full with a tick, says so, and leaves it out of the average', async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-20T05:00:00Z") });
+  try {
+    const t = { targetKcal: 2580, targetProteinG: 88 };
+    openProgress({
+      ...EMPTY,
+      foodDays: [
+        { day: "2026-11-20", kcal: null, proteinG: null, approx: false, ...t },
+        { day: "2026-11-19", kcal: null, proteinG: null, approx: false, marked: true, ...t },
+        { day: "2026-11-18", kcal: null, proteinG: null, approx: false, ...t },
+        { day: "2026-11-17", kcal: 2000, proteinG: 90, approx: false, ...t },
+      ],
+    });
+    const food = await screen.findByRole("region", { name: "Ăn uống từng ngày" });
+    const day = (name: string) => within(food).getByRole("button", { name });
+    const rings = (button: HTMLElement) =>
+      [...button.querySelectorAll("circle[pathLength]")].map((c) =>
+        c.getAttribute("stroke-dashoffset"),
+      );
+    // The marked day: both rings full, and a tick no logged day has.
+    const marked = day("T5 19/11: đã đánh dấu ăn đủ");
+    expect(rings(marked)).toEqual(["0", "0"]);
+    expect(marked.querySelector("path")).not.toBeNull();
+    // An unlogged day keeps its empty tracks; a logged one has no tick.
+    expect(rings(day("T4 18/11: chưa ghi"))).toEqual([]);
+    expect(
+      day("T3 17/11: 2.000 / 2.580 kcal thiếu, 90 / 88 g đạm đủ").querySelector("path"),
+    ).toBeNull();
+    fireEvent.click(marked);
+    expect(
+      within(food).getByText("Bạn đã đánh dấu ăn đủ chỉ tiêu. Không có món nào được ghi."),
+    ).toBeInTheDocument();
+    // His word is not a logged day: the average is the one logged day.
+    expect(
+      within(food).getByText(
+        "Trung bình 1 ngày đã ghi (trừ hôm nay): 2.000 kcal và 90 g đạm mỗi ngày.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(food).getByText(
+        "Vòng ngoài là calo, vòng trong là đạm. Vòng đầy có dấu tích là ngày bạn đánh dấu ăn đủ, không tính vào trung bình.",
+      ),
+    ).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("shows a month of food as a calendar: rings per day, the picked day's numbers, today never judged", async () => {
   // Mid-month, so every day below is in the month on screen.
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-20T05:00:00Z") });
