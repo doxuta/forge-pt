@@ -2,6 +2,7 @@ import {
   type Db,
   type DbOrTx,
   dayFlags,
+  dayMarks,
   energyTargets,
   foodLogItems,
   intakeReports,
@@ -107,6 +108,50 @@ function viewOn(records: readonly TargetRecord[], ctx: EnergyContext, day: strin
   if (!row) return null;
   const { goal, ratePctPerWeek } = row;
   return targetsView({ records: upTo, ctx: { ...ctx, goal, ratePctPerWeek }, today: day });
+}
+
+/**
+ * Today's and the 6 days before's "ăn đủ, ngủ đủ" marks, and the days before today with food or
+ * sleep neither logged nor marked (TodayTargets.dayMarks, unlogged), newest first, from `since`.
+ */
+async function logGaps(db: DbOrTx, userId: string, today: string, since: string) {
+  const from = addDays(today, -6);
+  const [marks, foods, nights] = await Promise.all([
+    db
+      .select({ day: dayMarks.day, food: dayMarks.food, sleep: dayMarks.sleep })
+      .from(dayMarks)
+      .where(and(eq(dayMarks.userId, userId), gte(dayMarks.day, from))),
+    db
+      .selectDistinct({ day: foodLogItems.day })
+      .from(foodLogItems)
+      .where(
+        and(
+          eq(foodLogItems.userId, userId),
+          isNull(foodLogItems.deletedAt),
+          gte(foodLogItems.day, from),
+        ),
+      ),
+    db
+      .select({ day: sleepLogs.day })
+      .from(sleepLogs)
+      .where(and(eq(sleepLogs.userId, userId), gte(sleepLogs.day, from))),
+  ]);
+  const ate = new Set(foods.map((f) => f.day));
+  const slept = new Set(nights.map((n) => n.day));
+  const marked = new Map(marks.map((m) => [m.day, m]));
+  const days = Array.from({ length: 6 }, (_, i) => addDays(today, -(i + 1))).filter(
+    (day) => day >= since,
+  );
+  return {
+    dayMarks: marks
+      .filter((m) => m.day <= today && (m.food || m.sleep))
+      .sort((a, b) => b.day.localeCompare(a.day)),
+    unlogged: days.flatMap((day) => {
+      const food = !ate.has(day) && !marked.get(day)?.food;
+      const sleep = !slept.has(day) && !marked.get(day)?.sleep;
+      return food || sleep ? [{ day, food, sleep }] : [];
+    }),
+  };
 }
 
 /** Everything the targets rules read for one user at `now`; 409 without a profile. */
@@ -385,8 +430,14 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
       },
     });
   const monthAgo = addDays(s.today, -(RECENT_DAYS - 1));
+  // From his first targets: before them the app was not his to log in.
+  const first = rows
+    .map(toRecord)
+    .reduce((d, r) => (r.effectiveFrom < d ? r.effectiveFrom : d), s.today);
+  const gaps = await logGaps(db, userId, s.today, first);
   return {
     ...view,
+    ...gaps,
     day: s.today,
     sportKcal: s.sportByDay.get(s.today) ?? 0,
     dayFlag: s.todayFlag,

@@ -204,6 +204,24 @@ export const stepLogs = pgTable(
 export type DayFlagKind = "sick" | "travel" | "other";
 
 /** A day the user marked as off the usual: ill, away, or another break. */
+/**
+ * "Ăn đủ, ngủ đủ": the owner's own word that on `day` he ate to his targets (`food`) or slept enough
+ * the night that ended that morning (`sleep`), for a day he did not log. A statement, not a log:
+ * nothing that reads food or sleep logs (the check-in's intake, the analysis gates, Món quen)
+ * counts it. Only the screens that ask him to log show it as done.
+ */
+export const dayMarks = pgTable(
+  "day_marks",
+  {
+    userId: userId(),
+    day: date("day", { mode: "string" }).notNull(),
+    food: boolean("food").notNull().default(false),
+    sleep: boolean("sleep").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);
+
 export const dayFlags = pgTable(
   "day_flags",
   {

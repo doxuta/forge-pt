@@ -1,6 +1,7 @@
 import {
   type DbOrTx,
   dayFlags,
+  dayMarks,
   energyTargets,
   profiles,
   sleepLogs,
@@ -24,7 +25,7 @@ import {
   type WeighIn,
   waistToConfirm,
 } from "@forge/engine";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -81,6 +82,19 @@ export const flagBody = z.object({
   day: dayString.optional(),
 });
 export const FLAG_DAY_MESSAGE = "Chỉ đánh dấu được hôm nay hoặc tối đa 6 ngày trước";
+/**
+ * "Ăn đủ, ngủ đủ" on days he did not log (table day_marks): each field given is set, true or
+ * false; one left out is kept. Up to the 7 days a mark can go on.
+ */
+export const marksBody = z
+  .object({
+    days: z.array(dayString).min(1).max(7),
+    food: z.boolean().optional(),
+    sleep: z.boolean().optional(),
+  })
+  .refine((b) => b.food !== undefined || b.sleep !== undefined, {
+    message: "Chọn ăn đủ hoặc ngủ đủ",
+  });
 /** A day mark goes on today or one of the 6 days before; so does deleting a weigh-in. */
 export const flagDayOk = (day: string, today: string) => day <= today && day >= addDays(today, -6);
 const DELETE_DAY_MESSAGE = "Chỉ xoá được lần cân hôm nay hoặc tối đa 6 ngày trước";
@@ -300,6 +314,41 @@ export function nutritionRoutes(deps: AppDeps) {
           .values({ userId: c.var.user.id, day, steps })
           .onConflictDoUpdate({ target: [stepLogs.userId, stepLogs.day], set: { steps } });
         return c.json({ day, steps });
+      })
+      // "Ăn đủ, ngủ đủ" on today or the 6 days before; false takes a mark back.
+      .put("/day-marks", requireUser(deps), requireNotBlocked(deps), async (c) => {
+        const body = await readBody(c, marksBody);
+        if (!body.ok) return body.response;
+        const userId = c.var.user.id;
+        const today = localDate(now());
+        const { days, food, sleep } = body.data;
+        if (!days.every((day) => flagDayOk(day, today)))
+          return c.json({ error: "invalid", message: FLAG_DAY_MESSAGE }, 422);
+        const set = { ...(food !== undefined && { food }), ...(sleep !== undefined && { sleep }) };
+        await db.transaction(async (tx) => {
+          await tx
+            .insert(dayMarks)
+            .values([...new Set(days)].map((day) => ({ userId, day, ...set })))
+            .onConflictDoUpdate({
+              target: [dayMarks.userId, dayMarks.day],
+              set: {
+                ...(food !== undefined && { food: sql`excluded.food` }),
+                ...(sleep !== undefined && { sleep: sql`excluded.sleep` }),
+              },
+            });
+          // A day with neither mark left has no row.
+          await tx
+            .delete(dayMarks)
+            .where(
+              and(
+                eq(dayMarks.userId, userId),
+                inArray(dayMarks.day, days),
+                eq(dayMarks.food, false),
+                eq(dayMarks.sleep, false),
+              ),
+            );
+        });
+        return c.json(await loadTargets(db, userId, now()));
       })
       // Marks today ill, away or another break; null clears the mark.
       .put("/day-flag", requireUser(deps), requireNotBlocked(deps), async (c) => {

@@ -68,6 +68,9 @@ export interface TargetsView {
 }
 export type DayFlagKind = "sick" | "travel" | "other";
 
+/** A day's food and sleep: marked (TodayTargets.dayMarks) or still missing (unlogged). */
+export type DayMark = { day: string; food: boolean; sleep: boolean };
+
 export interface TodayTargets extends TargetsView {
   day: string;
   /** Today's logged sports, in kcal beyond resting: Hôm nay's target is targetKcal + this. */
@@ -78,6 +81,17 @@ export interface TodayTargets extends TargetsView {
   sleepMinutes: number | null;
   /** Marks of today and the 6 days before, newest first: they can still be set or cleared. */
   recentDayFlags: Array<{ day: string; kind: DayFlagKind }>;
+  /**
+   * "Ăn đủ, ngủ đủ" of today and the 6 days before, newest first: his word for a day he did not
+   * log (day_marks). Shown as done where the app asks him to log; never counted as a log. Optional:
+   * an older saved copy lacks it.
+   */
+  dayMarks?: DayMark[];
+  /**
+   * The 6 days before today, newest first, with something neither logged nor marked: `food` no
+   * dish at all, `sleep` no night ending that morning. Days before his profile are left out.
+   */
+  unlogged?: DayMark[];
   weighIn: WeighIn | null;
   /** The newest weigh-in whatever its status (an excluded one too): the number the user last typed. */
   lastWeighIn: WeighIn | null;
