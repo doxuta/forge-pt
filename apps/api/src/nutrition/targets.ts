@@ -23,6 +23,7 @@ import {
   type EnergyContext,
   effectiveRate,
   evaluateWeek,
+  foodDayAt,
   freshRestart,
   goalChangeRecord,
   type IntakeAnswer,
@@ -114,7 +115,8 @@ function viewOn(records: readonly TargetRecord[], ctx: EnergyContext, day: strin
  * Today's and the 6 days before's "ăn đủ, ngủ đủ" marks, and the days before today with food or
  * sleep neither logged nor marked (TodayTargets.dayMarks, unlogged), newest first, from `since`.
  */
-async function logGaps(db: DbOrTx, userId: string, today: string, since: string) {
+async function logGaps(db: DbOrTx, userId: string, now: Date, since: string) {
+  const today = localDate(now);
   const from = addDays(today, -6);
   const [marks, foods, nights] = await Promise.all([
     db
@@ -139,8 +141,11 @@ async function logGaps(db: DbOrTx, userId: string, today: string, since: string)
   const ate = new Set(foods.map((f) => f.day));
   const slept = new Set(nights.map((n) => n.day));
   const marked = new Map(marks.map((m) => [m.day, m]));
+  // Days that are over: before 04:00 the evening before is still being lived (foodDayAt), and its
+  // late dinner may be logged yet.
+  const living = foodDayAt(now);
   const days = Array.from({ length: 6 }, (_, i) => addDays(today, -(i + 1))).filter(
-    (day) => day >= since,
+    (day) => day >= since && day < living,
   );
   return {
     dayMarks: marks
@@ -434,7 +439,7 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
   const first = rows
     .map(toRecord)
     .reduce((d, r) => (r.effectiveFrom < d ? r.effectiveFrom : d), s.today);
-  const gaps = await logGaps(db, userId, s.today, first);
+  const gaps = await logGaps(db, userId, now, first);
   return {
     ...view,
     ...gaps,

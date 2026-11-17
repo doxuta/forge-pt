@@ -99,7 +99,8 @@ describe("POST /api/assistant", () => {
     const { fake, ask } = await setup();
     fake(
       answer([
-        // From a week and more ago: cut to the 6 days before today; to null is today.
+        // From a week and more ago: cut to the 6 days before today; to null is up to yesterday,
+        // as today is not over.
         { type: "day_mark", from: "2026-10-15", to: null, food: true, sleep: true },
         { type: "day_mark", from: "2026-10-26", to: "2026-10-27", food: false, sleep: true },
         { type: "day_mark", from: "2026-10-27", to: null, food: false, sleep: false },
@@ -110,15 +111,7 @@ describe("POST /api/assistant", () => {
     expect(body.actions).toEqual([
       {
         type: "day_mark",
-        days: [
-          "2026-10-28",
-          "2026-10-27",
-          "2026-10-26",
-          "2026-10-25",
-          "2026-10-24",
-          "2026-10-23",
-          "2026-10-22",
-        ],
+        days: ["2026-10-27", "2026-10-26", "2026-10-25", "2026-10-24", "2026-10-23", "2026-10-22"],
         food: true,
         sleep: true,
       },
@@ -126,6 +119,35 @@ describe("POST /api/assistant", () => {
     ]);
     expect(body.reply).toContain("Chưa rõ là ăn đủ hay ngủ đủ.");
     expect(body.reply).toContain("Chỉ đánh dấu được hôm nay hoặc tối đa 6 ngày trước");
+  });
+
+  it("marks no day still being lived when told at 03:53, nor tonight's sleep, unless today is named", async () => {
+    const { env, fake, ask } = await setup();
+    // His own message, sent at 03:53: the 28th has only begun, the 27th is still his evening.
+    env.clock.now = new Date("2026-10-28T03:53:00+07:00");
+    fake(
+      answer([
+        { type: "day_mark", from: "2026-10-25", to: null, food: true, sleep: true },
+        // Today named outright: still cut to the day being lived.
+        { type: "day_mark", from: "2026-10-28", to: "2026-10-28", food: true, sleep: false },
+      ]),
+    );
+    const { body } = await ask("Từ ngày 25 đến giờ tôi ăn đủ ngủ đủ, tự fill cho tôi đi");
+    expect(body.actions).toEqual([
+      { type: "day_mark", days: ["2026-10-26", "2026-10-25"], food: true, sleep: true },
+    ]);
+    expect(body.reply).toContain("Ngày đó chưa hết nên chưa đánh dấu được.");
+    // In the afternoon, "hôm nay ăn đủ rồi" marks today.
+    env.clock.now = new Date("2026-10-28T15:00:00+07:00");
+    fake(
+      answer([
+        { type: "day_mark", from: "2026-10-28", to: "2026-10-28", food: true, sleep: false },
+      ]),
+    );
+    const later = await ask("hôm nay ăn đủ rồi");
+    expect(later.body.actions).toEqual([
+      { type: "day_mark", days: ["2026-10-28"], food: true, sleep: false },
+    ]);
   });
 
   it("keeps the measured sites in range and names the rest", async () => {

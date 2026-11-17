@@ -15,6 +15,7 @@ import {
   ddmm,
   FOOD_QTY,
   type FoodParse,
+  foodDayAt,
   formatNumberVi,
   GIRTH,
   gradeSite,
@@ -135,6 +136,7 @@ const EN: Record<string, string> = {
   "Ngày không hợp lệ": "That date isn't valid",
   [FLAG_DAY_MESSAGE]: "You can mark today or up to 6 days back",
   "Chưa rõ là ăn đủ hay ngủ đủ.": "It isn't clear whether that's eating or sleeping enough.",
+  "Ngày đó chưa hết nên chưa đánh dấu được.": "That day isn't over yet, so it can't be marked.",
 };
 
 /** One of Forge's own lines in the chat's language, {placeholders} filled. */
@@ -589,7 +591,7 @@ const RULES = [
   "- steps: số bước trung bình mỗi ngày của tuần qua, số nguyên. Chỉ nói số bước của một ngày (“hôm nay đi 8000 bước”) thì hỏi lại trung bình 7 ngày qua và không tạo action.",
   `- measure: số đo vòng bằng thước dây, entries là danh sách {site, cm}; site là một trong: ${SITE_LIST}.`,
   "- sport: buổi thể thao. kind là football (đá bóng, đá banh), badminton (cầu lông), run (chạy bộ) hoặc other; durationMin là số phút; effort là mức nặng 1–10 nếu người dùng nói, không nói thì null; day như ở food; endedAt là giờ kết thúc của ngày đó dạng HH:MM nếu người dùng nói; chỉ nói buổi thì sáng 07:00, trưa 12:00, chiều 16:00, tối 19:00; còn lại null.",
-  "- day_mark: người dùng nói mình đã ăn đủ hoặc ngủ đủ trong những ngày không ghi (“từ ngày 11 tôi ăn đủ ngủ đủ”, “hôm qua ngủ đủ”), hoặc nhờ tự điền những ngày đó. from và to là ngày đầu và ngày cuối dạng YYYY-MM-DD (to null là hôm nay); food true khi nói ăn đủ, sleep true khi nói ngủ đủ. Forge không bịa món hay giờ ngủ: nó đánh dấu những ngày đó là đã xong theo lời người dùng, không tính như số đã ghi. Chỉ đánh dấu được hôm nay và tối đa 6 ngày trước; ngày cũ hơn thì nói rõ là không đánh dấu được. Không tạo day_mark khi người dùng chỉ hỏi.",
+  "- day_mark: người dùng nói mình đã ăn đủ hoặc ngủ đủ trong những ngày không ghi (“từ ngày 11 tôi ăn đủ ngủ đủ”, “hôm qua ngủ đủ”), hoặc nhờ tự điền những ngày đó. from và to là ngày đầu và ngày cuối dạng YYYY-MM-DD; to null là đến hôm qua, vì hôm nay chưa hết; chỉ khi người dùng nói rõ hôm nay (“hôm nay ăn đủ rồi”) thì to là ngày hôm nay; food true khi nói ăn đủ, sleep true khi nói ngủ đủ. Forge không bịa món hay giờ ngủ: nó đánh dấu những ngày đó là đã xong theo lời người dùng, không tính như số đã ghi. Chỉ đánh dấu được hôm nay và tối đa 6 ngày trước; ngày cũ hơn thì nói rõ là không đánh dấu được. Không tạo day_mark khi người dùng chỉ hỏi.",
   "- day_flag: đánh dấu ngày. kind là sick (ốm), travel (đi xa), other (nghỉ vì việc khác) hoặc null để bỏ đánh dấu; day dạng YYYY-MM-DD, hôm nay hoặc tối đa 6 ngày trước.",
   "- set: một hiệp của buổi đang tập. Chỉ khi có Buổi đang tập; exerciseId lấy đúng id trong danh sách đó. loadKg là số ký của tạ (null nếu bài không mang tạ), reps là số lần, repsLeft là số lần còn làm thêm được nếu người dùng nói (“còn 2”), không nói thì null. Bài mà hiệp tới ghi “giây” (plank, farmer carry…) thì reps là số giây giữ được và repsLeft luôn null.",
   "- start_session: khi người dùng muốn ghi hiệp mà không có buổi đang tập; reply bảo họ mở buổi tập. Không có trường nào khác.",
@@ -843,13 +845,18 @@ function checkAction(
       return { ok: { type: "sport", ...r.data, srpe: effort, day: endDay, endedAt } };
     }
     case "day_mark": {
+      // The day he is still living (before 04:00, the evening before: foodDayAt) is not over, nor
+      // is the night that ends tomorrow morning: "đến giờ" (to null) means up to the day before it.
+      // A day still going is marked only when named ("hôm nay ăn đủ rồi").
+      const living = foodDayAt(now);
       const r = dayString.safeParse(a.from);
-      const end = dayString.safeParse(a.to ?? today);
+      const end = dayString.safeParse(a.to ?? addDays(living, -1));
       if (!r.success || !end.success) return issue(r.success ? end : r);
       if (!a.food && !a.sleep) return drop("Chưa rõ là ăn đủ hay ngủ đủ.");
-      const last = end.data > today ? today : end.data;
+      const last = end.data > living ? living : end.data;
       // The days a mark can go on (flagDayOk): an earlier start is cut to the first of them.
       const first = r.data < addDays(today, -6) ? addDays(today, -6) : r.data;
+      if (r.data > living) return drop("Ngày đó chưa hết nên chưa đánh dấu được.");
       if (first > last) return { drop: `${say(lang, FLAG_DAY_MESSAGE)}.` };
       const days: string[] = [];
       for (let d = last; d >= first; d = addDays(d, -1)) days.push(d);

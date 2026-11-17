@@ -110,6 +110,22 @@ describe("PUT /api/day-marks", () => {
     expect(today.dayMarks).toEqual([{ day: "2026-11-17", food: true, sleep: false }]);
   });
 
+  it("asks nothing about the evening he is still living in the small hours", async () => {
+    const { env, u } = await owner();
+    // 18/11 at 01:00: 17/11's late dinner may be logged yet.
+    env.clock.now = at("2026-11-18", "01:00");
+    expect((await targets(u)).unlogged?.map((d) => d.day)).toEqual([
+      "2026-11-16",
+      "2026-11-15",
+      "2026-11-14",
+      "2026-11-13",
+      "2026-11-12",
+    ]);
+    // From 04:00 it is over, and asked about.
+    env.clock.now = at("2026-11-18", "04:00");
+    expect((await targets(u)).unlogged?.[0]?.day).toBe("2026-11-17");
+  });
+
   it("asks nothing about the days before his first targets", async () => {
     const { env, u } = await owner("2026-11-15");
     env.clock.now = at("2026-11-17");

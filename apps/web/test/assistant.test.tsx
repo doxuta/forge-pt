@@ -124,13 +124,14 @@ const MARKED: TodayTargets = {
 };
 
 it("marks the days he did not log as eaten and slept enough on one Áp dụng, logging nothing", async () => {
-  const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(TODAY, -i));
+  // As the server sends "từ ngày 11 đến giờ": up to yesterday, today not being over.
+  const days = [1, 2, 3, 4, 5, 6].map((i) => addDays(TODAY, -i));
   const { fetchMock } = openToday({
     "/api/assistant": [
       200,
       reply(
         [{ type: "day_mark", days, food: true, sleep: true }],
-        "Mình đánh dấu 7 ngày ăn đủ, ngủ đủ. Bấm Áp dụng để lưu.",
+        "Mình đánh dấu 6 ngày ăn đủ, ngủ đủ. Bấm Áp dụng để lưu.",
       ),
     ],
     "/api/day-marks": [200, MARKED],
@@ -138,7 +139,7 @@ it("marks the days he did not log as eaten and slept enough on one Áp dụng, l
   const sheet = await openChat();
   ask(sheet, "từ ngày 11 tôi ăn đủ ngủ đủ, tự fill cho tôi đi");
   const start = await within(sheet).findByText(/: Ăn đủ, ngủ đủ$/);
-  expect(start.textContent).toMatch(/^.+ – Hôm nay: Ăn đủ, ngủ đủ$/);
+  expect(start.textContent).toMatch(/^.+ – Hôm qua: Ăn đủ, ngủ đủ$/);
   expect(
     within(sheet).getByText("Chỉ đánh dấu là đã xong, không ghi món hay giờ ngủ."),
   ).toBeInTheDocument();
