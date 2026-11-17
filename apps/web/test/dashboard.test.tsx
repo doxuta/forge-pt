@@ -660,6 +660,21 @@ it("lists the day's few things at the top, ticked from what was logged", async (
   expect(after.textContent).not.toContain("chưa ghi");
 });
 
+it('ticks today off from an "ăn đủ, ngủ đủ" mark, saying it is his word', async () => {
+  const today = localDate(new Date());
+  openToday({ dayMarks: [{ day: today, food: true, sleep: true }] });
+  const list = await screen.findByRole("region", { name: "Việc cần làm" });
+  await within(list).findByText("Tập hôm nay");
+  const rows = within(list).getAllByRole("listitem");
+  expect(rows.map((r) => r.textContent)).toEqual([
+    "Chưa: Cân buổi sáng",
+    "Xong: Ghi giấc ngủ đêm quađã đánh dấu ngủ đủ",
+    "Chưa: Tập hôm nayđể giữ nhịp tuần này",
+    "Xong: Ăn đủ đạmđã đánh dấu ăn đủ",
+    "Xong: Ăn đủ calođã đánh dấu ăn đủ",
+  ]);
+});
+
 it("speaks of the protein left over the list only once a meal is logged, on a rest day", async () => {
   const first = openToday({ sleepMinutes: 450 }, [], "/", habitOf(false, false));
   const list = await screen.findByRole("region", { name: "Việc cần làm" });

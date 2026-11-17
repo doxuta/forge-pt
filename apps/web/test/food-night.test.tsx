@@ -219,6 +219,26 @@ it("opens the meal sheet on the day the meals card shows", async () => {
   expect(within(sheet).getByLabelText("Ngày")).toHaveDisplayValue("Hôm nay");
 });
 
+it('shows a day marked "ăn đủ" as his word, with no dish made up, and takes the mark back', async () => {
+  const marked = { ...TARGETS, dayMarks: [{ day: YDAY, food: true, sleep: false }] };
+  const { fetchMock } = openAt("12:00", {
+    "/api/targets/today": [200, marked],
+    "/api/day-marks": [200, { ...TARGETS, dayMarks: [] }],
+  });
+  const meals = await mealsCard();
+  fireEvent.change(within(meals).getByLabelText("Ngày"), { target: { value: YDAY } });
+  expect(
+    await within(meals).findByText(
+      "Bạn đã đánh dấu ngày này ăn đủ chỉ tiêu. Không có món nào được ghi.",
+    ),
+  ).toBeInTheDocument();
+  fireEvent.click(within(meals).getByRole("button", { name: "Bỏ đánh dấu" }));
+  await waitFor(() =>
+    expect(bodiesOf(fetchMock, "PUT", "/api/day-marks")).toEqual([{ days: [YDAY], food: false }]),
+  );
+  expect(await within(meals).findByText("Chưa ghi món nào ngày này.")).toBeInTheDocument();
+});
+
 it("moves a logged dish to yesterday as an L in three taps, and syncs it once", async () => {
   const pho = eaten(dish("pho-bo"), "00:40");
   const { fetchMock } = openAt("00:45", { "/api/food/today": [200, dayOf(DAY, [pho])] });

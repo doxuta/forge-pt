@@ -95,6 +95,39 @@ describe("POST /api/assistant", () => {
     expect(body.reply).toContain("Chỉ đánh dấu được hôm nay hoặc tối đa 6 ngày trước");
   });
 
+  it('turns "ăn đủ ngủ đủ từ ngày X" into one mark over the days a mark can go on', async () => {
+    const { fake, ask } = await setup();
+    fake(
+      answer([
+        // From a week and more ago: cut to the 6 days before today; to null is today.
+        { type: "day_mark", from: "2026-10-15", to: null, food: true, sleep: true },
+        { type: "day_mark", from: "2026-10-26", to: "2026-10-27", food: false, sleep: true },
+        { type: "day_mark", from: "2026-10-27", to: null, food: false, sleep: false },
+        { type: "day_mark", from: "2026-10-01", to: "2026-10-10", food: true, sleep: false },
+      ]),
+    );
+    const { body } = await ask("từ ngày 15 tôi ăn đủ ngủ đủ, tự điền giúp");
+    expect(body.actions).toEqual([
+      {
+        type: "day_mark",
+        days: [
+          "2026-10-28",
+          "2026-10-27",
+          "2026-10-26",
+          "2026-10-25",
+          "2026-10-24",
+          "2026-10-23",
+          "2026-10-22",
+        ],
+        food: true,
+        sleep: true,
+      },
+      { type: "day_mark", days: ["2026-10-27", "2026-10-26"], food: false, sleep: true },
+    ]);
+    expect(body.reply).toContain("Chưa rõ là ăn đủ hay ngủ đủ.");
+    expect(body.reply).toContain("Chỉ đánh dấu được hôm nay hoặc tối đa 6 ngày trước");
+  });
+
   it("keeps the measured sites in range and names the rest", async () => {
     const { fake, ask } = await setup();
     fake(

@@ -34,6 +34,11 @@ export type AssistantAction =
       endedAt: string | null;
     }
   | { type: "day_flag"; kind: DayFlagKind | null; day: string }
+  /**
+   * "Ăn đủ, ngủ đủ" on days he did not log (PUT /api/day-marks), newest first: his word, not a log.
+   * Each of food and sleep is set when true; false leaves that side as it is.
+   */
+  | { type: "day_mark"; days: string[]; food: boolean; sleep: boolean }
   /** One set of an exercise of the session in progress; rir null: the card asks when it needs one. */
   | { type: "set"; exerciseId: string; loadKg: number | null; reps: number; rir: number | null }
   /** No session in progress: a link to start (or resume) it. */

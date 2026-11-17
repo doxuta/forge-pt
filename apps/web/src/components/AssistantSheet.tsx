@@ -15,6 +15,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getActiveSession } from "../data/activeSession.ts";
 import { saveMeasurements } from "../data/body.ts";
+import { saveDayMarks } from "../data/dayMarks.ts";
 import { atTime, useFoodLog } from "../data/food.ts";
 import { ApiError, api, failureText } from "../lib/api.ts";
 import { shown, useHiddenNumbers, withoutNumbers } from "../lib/hideNumbers.ts";
@@ -199,6 +200,17 @@ function linesOf(a: AssistantAction, session: AssistantSession | null, hidden: b
           .filter(Boolean)
           .join(" · "),
       ];
+    case "day_mark": {
+      const what = a.food && a.sleep ? t("Ăn đủ, ngủ đủ") : a.food ? t("Ăn đủ") : t("Ngủ đủ");
+      const first = a.days.at(-1) ?? "";
+      const last = a.days[0] ?? "";
+      return [
+        first === last
+          ? `${dayWord(last)}: ${what}`
+          : t("{from} – {to}: {what}", { from: dayWord(first), to: dayWord(last), what }),
+        t("Chỉ đánh dấu là đã xong, không ghi món hay giờ ngủ."),
+      ];
+    }
     case "day_flag":
       return [
         a.kind === null
@@ -314,6 +326,12 @@ function useApply(session: ChatSession | undefined) {
           });
           return saved;
         }
+        case "day_mark":
+          await saveDayMarks(queryClient, a.days, {
+            ...(a.food && { food: true }),
+            ...(a.sleep && { sleep: true }),
+          });
+          return saved;
         case "day_flag":
           await saveDayFlag(queryClient, a.kind, a.day);
           return saved;

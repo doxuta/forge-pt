@@ -44,6 +44,7 @@ import { loadTargets } from "../nutrition/targets.ts";
 import { measureEntry, seriesOf } from "../routes/body.ts";
 import { parseBody as foodParseBody, foodToday } from "../routes/food.ts";
 import {
+  dayString,
   FLAG_DAY_MESSAGE,
   flagBody,
   flagDayOk,
@@ -133,6 +134,7 @@ const EN: Record<string, string> = {
   "Chọn ốm, đi xa hoặc nghỉ vì việc khác": "Choose Sick, Away or Off for another reason",
   "Ngày không hợp lệ": "That date isn't valid",
   [FLAG_DAY_MESSAGE]: "You can mark today or up to 6 days back",
+  "Chưa rõ là ăn đủ hay ngủ đủ.": "It isn't clear whether that's eating or sleeping enough.",
 };
 
 /** One of Forge's own lines in the chat's language, {placeholders} filled. */
@@ -373,6 +375,25 @@ export async function contextOf(
     out.push(
       `Hồ sơ: ${SEX_VI[profile.sex] ?? profile.sex}, ${Number(day.slice(0, 4)) - profile.birthYear} tuổi, cao ${n1(profile.heightCm)} cm; mục tiêu ${GOAL_VI[profile.goal] ?? profile.goal}${profile.goal === "recomp" ? "" : held ? ", không đặt chỉ tiêu calo theo câu trả lời sức khỏe" : rateNote(targets ? ratePctInForce(targets.reasons) : profile.ratePctPerWeek)}; ${LEVEL_VI[profile.level] ?? profile.level}; kế hoạch ${profile.daysPerWeek} buổi mỗi tuần, mỗi buổi ${profile.minutesPerSession} phút.`,
     );
+  // The days he left unlogged and those he marked "ăn đủ, ngủ đủ" (day_mark), for "tự điền giúp".
+  if (targets?.unlogged?.length)
+    out.push(
+      `Ngày chưa ghi (6 ngày trước hôm nay): ${targets.unlogged
+        .map(
+          (d) =>
+            `${ddmm(d.day)} ${[d.food && "chưa ghi món", d.sleep && "chưa ghi giấc ngủ"].filter(Boolean).join(", ")}`,
+        )
+        .join("; ")}.`,
+    );
+  if (targets?.dayMarks?.length)
+    out.push(
+      `Ngày người dùng đã đánh dấu (lời họ, không phải số đã ghi): ${targets.dayMarks
+        .map(
+          (d) =>
+            `${ddmm(d.day)} ${[d.food && "ăn đủ", d.sleep && "ngủ đủ"].filter(Boolean).join(", ")}`,
+        )
+        .join("; ")}.`,
+    );
   if (targets) {
     const m = targets.macros;
     const kcal = targets.targetKcal + targets.sportKcal;
@@ -551,7 +572,7 @@ const RULES = [
   "Người dùng gõ hoặc đọc một câu để ghi lại món ăn, cân nặng, giấc ngủ, bước chân, số đo, buổi thể thao, ngày ốm hoặc đi xa, hiệp đang tập; hoặc hỏi về ngày của họ.",
   "Bạn không lưu gì cả. Bạn trả về reply (câu trả lời) và actions (các việc đề xuất); người dùng bấm Áp dụng thì app mới lưu.",
   "Quy tắc:",
-  "- Chỉ dùng con số người dùng đã nói. Không tự đặt ra số. Thiếu số cần thiết hoặc câu không rõ (ví dụ “40 ký” mà không nói là cân nặng hay tạ của bài nào) thì hỏi lại một câu ngắn trong reply và không tạo action đó.",
+  "- Chỉ dùng con số người dùng đã nói. Không tự đặt ra số (riêng day_mark không có số nào: nó chỉ ghi lời người dùng là đã ăn đủ, ngủ đủ). Thiếu số cần thiết hoặc câu không rõ (ví dụ “40 ký” mà không nói là cân nặng hay tạ của bài nào) thì hỏi lại một câu ngắn trong reply và không tạo action đó.",
   "- Câu hỏi: trả lời thẳng vào điều được hỏi ngay câu đầu, rồi một lý do ngắn. Số về người dùng (hồ sơ, cân nặng, BMI, chỉ tiêu, đã ăn, buổi tập, sức nâng) chỉ lấy từ phần Dữ liệu bên dưới, đọc đúng số. Kiến thức chung về tập, ăn, ngủ, cân nặng thì nói theo khuyến nghị phổ biến (Bộ Y tế, WHO, các hiệp hội dinh dưỡng thể thao) và áp vào số của chính người dùng, theo mục tiêu trong Hồ sơ. Không bịa số. Câu hỏi thì actions rỗng.",
   "- Dữ liệu ghi “đạm tối đa” hoặc “không đặt chỉ tiêu calo” là giới hạn theo câu trả lời sức khỏe của người dùng: đạm tối đa là mức không nên vượt, không phải chỉ tiêu cần ăn đủ, nên không khuyên ăn thêm đạm; không đặt chỉ tiêu calo thì không nêu số calo nên ăn và không khuyên ăn ít đi.",
   "- Hỏi cân nặng bao nhiêu là đẹp hay hợp lý: nêu khoảng cân nặng bình thường theo chiều cao có trong Dữ liệu, nói người dùng đang ở đâu so với khoảng đó, rồi gợi ý hướng đi theo mục tiêu (ví dụ tăng chậm và tập đủ để phần lên chủ yếu là cơ). Mỗi chỉ số so với khoảng khỏe của chính nó: số còn trong khoảng thì không gọi là vấn đề, kể cả khi nó tăng.",
@@ -568,6 +589,7 @@ const RULES = [
   "- steps: số bước trung bình mỗi ngày của tuần qua, số nguyên. Chỉ nói số bước của một ngày (“hôm nay đi 8000 bước”) thì hỏi lại trung bình 7 ngày qua và không tạo action.",
   `- measure: số đo vòng bằng thước dây, entries là danh sách {site, cm}; site là một trong: ${SITE_LIST}.`,
   "- sport: buổi thể thao. kind là football (đá bóng, đá banh), badminton (cầu lông), run (chạy bộ) hoặc other; durationMin là số phút; effort là mức nặng 1–10 nếu người dùng nói, không nói thì null; day như ở food; endedAt là giờ kết thúc của ngày đó dạng HH:MM nếu người dùng nói; chỉ nói buổi thì sáng 07:00, trưa 12:00, chiều 16:00, tối 19:00; còn lại null.",
+  "- day_mark: người dùng nói mình đã ăn đủ hoặc ngủ đủ trong những ngày không ghi (“từ ngày 11 tôi ăn đủ ngủ đủ”, “hôm qua ngủ đủ”), hoặc nhờ tự điền những ngày đó. from và to là ngày đầu và ngày cuối dạng YYYY-MM-DD (to null là hôm nay); food true khi nói ăn đủ, sleep true khi nói ngủ đủ. Forge không bịa món hay giờ ngủ: nó đánh dấu những ngày đó là đã xong theo lời người dùng, không tính như số đã ghi. Chỉ đánh dấu được hôm nay và tối đa 6 ngày trước; ngày cũ hơn thì nói rõ là không đánh dấu được. Không tạo day_mark khi người dùng chỉ hỏi.",
   "- day_flag: đánh dấu ngày. kind là sick (ốm), travel (đi xa), other (nghỉ vì việc khác) hoặc null để bỏ đánh dấu; day dạng YYYY-MM-DD, hôm nay hoặc tối đa 6 ngày trước.",
   "- set: một hiệp của buổi đang tập. Chỉ khi có Buổi đang tập; exerciseId lấy đúng id trong danh sách đó. loadKg là số ký của tạ (null nếu bài không mang tạ), reps là số lần, repsLeft là số lần còn làm thêm được nếu người dùng nói (“còn 2”), không nói thì null. Bài mà hiệp tới ghi “giây” (plank, farmer carry…) thì reps là số giây giữ được và repsLeft luôn null.",
   "- start_session: khi người dùng muốn ghi hiệp mà không có buổi đang tập; reply bảo họ mở buổi tập. Không có trường nào khác.",
@@ -629,6 +651,12 @@ const JSON_SCHEMA = {
             day: nullable("string"),
             endedAt: nullable("string"),
           }),
+          variant("day_mark", {
+            from: str,
+            to: nullable("string"),
+            food: { type: "boolean" },
+            sleep: { type: "boolean" },
+          }),
           variant("day_flag", {
             kind: { type: ["string", "null"], enum: ["sick", "travel", "other", null] },
             day: str,
@@ -675,6 +703,13 @@ const raw = z.discriminatedUnion("type", [
     effort: z.number().nullish(),
     day: z.string().nullish(),
     endedAt: z.string().nullish(),
+  }),
+  z.object({
+    type: z.literal("day_mark"),
+    from: z.string(),
+    to: z.string().nullish(),
+    food: z.boolean(),
+    sleep: z.boolean(),
   }),
   z.object({
     type: z.literal("day_flag"),
@@ -806,6 +841,19 @@ function checkAction(
             : day;
       if (future(endDay, endedAt)) return late();
       return { ok: { type: "sport", ...r.data, srpe: effort, day: endDay, endedAt } };
+    }
+    case "day_mark": {
+      const r = dayString.safeParse(a.from);
+      const end = dayString.safeParse(a.to ?? today);
+      if (!r.success || !end.success) return issue(r.success ? end : r);
+      if (!a.food && !a.sleep) return drop("Chưa rõ là ăn đủ hay ngủ đủ.");
+      const last = end.data > today ? today : end.data;
+      // The days a mark can go on (flagDayOk): an earlier start is cut to the first of them.
+      const first = r.data < addDays(today, -6) ? addDays(today, -6) : r.data;
+      if (first > last) return { drop: `${say(lang, FLAG_DAY_MESSAGE)}.` };
+      const days: string[] = [];
+      for (let d = last; d >= first; d = addDays(d, -1)) days.push(d);
+      return { ok: { type: "day_mark", days, food: a.food, sleep: a.sleep } };
     }
     case "day_flag": {
       const r = flagBody.safeParse({ kind: a.kind, day: a.day ?? today });

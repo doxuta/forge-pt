@@ -9,6 +9,7 @@ import {
   type PlannedSession,
   type RecentFood,
   type SyncOp,
+  type TodayTargets,
 } from "@forge/engine";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -88,6 +89,66 @@ it("opens from Hôm nay, shows the card and saves a weigh-in only on Áp dụng"
   expect(await within(sheet).findByText("Đã lưu")).toBeInTheDocument();
   expect(bodiesOf(fetchMock, "POST", "/api/weigh-ins")).toEqual([{ kg: 55.2 }]);
   expect(within(sheet).queryByRole("button", { name: "Áp dụng" })).toBeNull();
+});
+
+// What PUT /api/day-marks answers: today's targets, the marks in them.
+const MARKED: TodayTargets = {
+  day: TODAY,
+  sportKcal: 0,
+  dayFlag: null,
+  recentDayFlags: [],
+  sleepMinutes: null,
+  targetKcal: 2360,
+  maintenanceKcal: 2200,
+  status: "on_track",
+  macros: {
+    proteinG: 160,
+    proteinGPerKg: 1.6,
+    proteinPerMealG: 32,
+    fatG: 71,
+    carbG: 270,
+    fiberG: 33,
+    fiberMinG: 21,
+  },
+  weekChange: null,
+  undoable: false,
+  hasEstimate: true,
+  warnings: [],
+  weighIn: null,
+  lastWeighIn: null,
+  recentWeighIns: [],
+  trendKg: null,
+  rateKgPerWeek: null,
+  intake: null,
+  reasons: [],
+};
+
+it("marks the days he did not log as eaten and slept enough on one Áp dụng, logging nothing", async () => {
+  const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(TODAY, -i));
+  const { fetchMock } = openToday({
+    "/api/assistant": [
+      200,
+      reply(
+        [{ type: "day_mark", days, food: true, sleep: true }],
+        "Mình đánh dấu 7 ngày ăn đủ, ngủ đủ. Bấm Áp dụng để lưu.",
+      ),
+    ],
+    "/api/day-marks": [200, MARKED],
+  });
+  const sheet = await openChat();
+  ask(sheet, "từ ngày 11 tôi ăn đủ ngủ đủ, tự fill cho tôi đi");
+  const start = await within(sheet).findByText(/: Ăn đủ, ngủ đủ$/);
+  expect(start.textContent).toMatch(/^.+ – Hôm nay: Ăn đủ, ngủ đủ$/);
+  expect(
+    within(sheet).getByText("Chỉ đánh dấu là đã xong, không ghi món hay giờ ngủ."),
+  ).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "PUT", "/api/day-marks")).toEqual([]);
+  fireEvent.click(within(sheet).getByRole("button", { name: "Áp dụng" }));
+  expect(await within(sheet).findByText("Đã lưu")).toBeInTheDocument();
+  expect(bodiesOf(fetchMock, "PUT", "/api/day-marks")).toEqual([{ days, food: true, sleep: true }]);
+  // No dish and no night: nothing goes through the outbox or the sleep endpoint.
+  expect(bodiesOf(fetchMock, "POST", "/api/sleep")).toEqual([]);
+  expect(bodiesOf(fetchMock, "POST", "/api/sync")).toEqual([]);
 });
 
 it("asks the far-off question before a weigh-in counts as saved", async () => {

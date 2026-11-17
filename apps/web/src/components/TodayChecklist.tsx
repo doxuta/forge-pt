@@ -161,6 +161,9 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
   // No food line today is "not logged", never "ate nothing" (as FoodDay on Tiến độ): the two food
   // rows give no figure and the line over the list speaks of training and sleep only.
   const foodLogged = (food?.items.length ?? 0) > 0;
+  // "Ăn đủ, ngủ đủ" marked for today (Hỏi Forge): done, in his word, with no figure.
+  const marked = targets.dayMarks?.find((m) => m.day === targets.day);
+  const ateMarked = !!marked?.food && !foodLogged;
   const left = (n: number, unit: "g" | "kcal") =>
     hidden
       ? undefined
@@ -186,8 +189,10 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
       detail:
         targets.sleepMinutes != null
           ? t("ngủ {hours}", { hours: hoursVi(targets.sleepMinutes) })
-          : undefined,
-      state: targets.sleepMinutes != null ? "done" : "todo",
+          : marked?.sleep
+            ? t("đã đánh dấu ngủ đủ")
+            : undefined,
+      state: targets.sleepMinutes != null || marked?.sleep ? "done" : "todo",
     },
     // A session finished before the day was marked stays done: the sick day asks for nothing more.
     trained
@@ -215,12 +220,14 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
           {
             kind: "protein",
             label: t("Ăn đủ đạm"),
-            detail: !foodLogged
-              ? t("chưa ghi")
-              : protein >= proteinTarget * ENOUGH
-                ? undefined
-                : left(proteinTarget - protein, "g"),
-            state: foodLogged && protein >= proteinTarget * ENOUGH ? "done" : "todo",
+            detail: ateMarked
+              ? t("đã đánh dấu ăn đủ")
+              : !foodLogged
+                ? t("chưa ghi")
+                : protein >= proteinTarget * ENOUGH
+                  ? undefined
+                  : left(proteinTarget - protein, "g"),
+            state: ateMarked || (foodLogged && protein >= proteinTarget * ENOUGH) ? "done" : "todo",
           } satisfies Item,
         ]),
     ...(noKcal
@@ -229,12 +236,14 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
           {
             kind: "kcal",
             label: t("Ăn đủ calo"),
-            detail: !foodLogged
-              ? t("chưa ghi")
-              : kcal >= kcalTarget * ENOUGH
-                ? undefined
-                : left(kcalTarget - kcal, "kcal"),
-            state: foodLogged && kcal >= kcalTarget * ENOUGH ? "done" : "todo",
+            detail: ateMarked
+              ? t("đã đánh dấu ăn đủ")
+              : !foodLogged
+                ? t("chưa ghi")
+                : kcal >= kcalTarget * ENOUGH
+                  ? undefined
+                  : left(kcalTarget - kcal, "kcal"),
+            state: ateMarked || (foodLogged && kcal >= kcalTarget * ENOUGH) ? "done" : "todo",
           } satisfies Item,
         ]),
   ];

@@ -8,6 +8,7 @@ import { IfThenCard } from "../components/IfThenCard.tsx";
 import { EyeIcon, EyeOffIcon } from "../components/icons.tsx";
 import { LogMenu, type LogSheet } from "../components/LogMenu.tsx";
 import { MeasureDue } from "../components/MeasureDue.tsx";
+import { MissedDays } from "../components/MissedDays.tsx";
 import { NextSessionCard } from "../components/NextSessionCard.tsx";
 import { SummaryCard } from "../components/SummaryCard.tsx";
 import { SyncWaiting } from "../components/SyncWaiting.tsx";
@@ -91,6 +92,7 @@ function Home() {
           else openLog();
         }}
       />
+      <MissedDays onNote={setNote} />
       <SummaryCard onDetails={() => setDetail(true)} onLog={openLog} />
       <Highlights />
       <MeasureDue />

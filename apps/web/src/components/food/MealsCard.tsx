@@ -8,9 +8,10 @@ import {
   nutrientsFor,
   type RecentFood,
 } from "@forge/engine";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Block, Button } from "konsta/react";
 import { useEffect, useId, useState } from "react";
+import { saveDayMarks } from "../../data/dayMarks.ts";
 import {
   asNew,
   atTime,
@@ -30,6 +31,7 @@ import { numberVi } from "../../lib/numbers.ts";
 import { dayWord } from "../DayFlagSheet.tsx";
 import { BowlIcon, ChevronRightIcon, CupIcon, MealIcon, RiceIcon } from "../icons.tsx";
 import { ModalSheet, SheetTitle } from "../ModalSheet.tsx";
+import { savedTargets, targetsQueryOptions } from "../TargetCard.tsx";
 import { EmptyState, Section } from "../ui.tsx";
 import { useStore } from "./FoodLogSheet.tsx";
 import { FoodSuggest } from "./FoodSuggest.tsx";
@@ -310,6 +312,10 @@ export function MealsCard({
 }) {
   const titleId = useId();
   const today = localDate(new Date());
+  const queryClient = useQueryClient();
+  // "Ăn đủ" marks (TodayTargets.dayMarks), read from the copy Hôm nay already asked for.
+  const marks = (useQuery({ ...targetsQueryOptions, enabled: false }).data ?? savedTargets())
+    ?.dayMarks;
   // null: today, whichever day that is (Hôm nay left open overnight moves on with it); so is a
   // picked day that midnight has pushed out of the week the switch lists.
   const [picked, setPicked] = useState<string | null>(null);
@@ -399,6 +405,22 @@ export function MealsCard({
                 {t("Cần mạng để xem các món của ngày này.")}
               </p>
             )
+          ) : data.items.length === 0 && marks?.some((m) => m.day === day && m.food) ? (
+            // His word that he ate to his targets that day: shown as such, with no dish made up.
+            <div className="flex min-h-11 items-center gap-3 px-4 py-3">
+              <span className="min-w-0 flex-1 t-sub text-text">
+                {t("Bạn đã đánh dấu ngày này ăn đủ chỉ tiêu. Không có món nào được ghi.")}
+              </span>
+              <button
+                type="button"
+                className="press-dim min-h-11 shrink-0 px-2 t-sub font-semibold text-ink"
+                onClick={() =>
+                  void saveDayMarks(queryClient, [day], { food: false }).catch(() => {})
+                }
+              >
+                {t("Bỏ đánh dấu")}
+              </button>
+            </div>
           ) : data.items.length === 0 ? (
             // An empty day with a job: the meal glyph and, for today, the one action that fills it.
             <div className="p-4">
