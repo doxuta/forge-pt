@@ -22,4 +22,6 @@ export default {
   "{done}/{goal} buổi": "{done}/{goal} sessions",
   "Bạn đang ở chế độ Chỉ cần cân: Forge không hỏi món ăn. Đổi lại trong Cài đặt.":
     "You're on weigh-ins only: Forge doesn't ask about food. Change it in Settings.",
+  "Những đêm đó bạn ngủ đủ giấc? Forge chỉ đánh dấu là đã xong, không bịa số liệu và không tính như đã ghi.":
+    "Did you sleep enough on those nights? Forge only marks them done: it makes up no numbers and doesn't count them as logged.",
 } as const;

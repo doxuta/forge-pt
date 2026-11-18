@@ -93,9 +93,14 @@ export function MissedDays({ onNote }: { onNote: (note: UndoNote) => void }) {
             <div className="min-w-0 flex-1">
               <p className="t-sub text-text">{what}</p>
               <p className="mt-1 t-foot text-text-2">
-                {t(
-                  "Những ngày đó bạn ăn đủ chỉ tiêu, ngủ đủ giấc? Forge chỉ đánh dấu là đã xong, không bịa số liệu và không tính như đã ghi.",
-                )}
+                {food.length === 0
+                  ? // Only nights are missing (always so in "Chỉ cần cân"): no word about eating.
+                    t(
+                      "Những đêm đó bạn ngủ đủ giấc? Forge chỉ đánh dấu là đã xong, không bịa số liệu và không tính như đã ghi.",
+                    )
+                  : t(
+                      "Những ngày đó bạn ăn đủ chỉ tiêu, ngủ đủ giấc? Forge chỉ đánh dấu là đã xong, không bịa số liệu và không tính như đã ghi.",
+                    )}
               </p>
             </div>
           </div>
