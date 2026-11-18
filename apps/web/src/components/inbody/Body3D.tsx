@@ -1,5 +1,5 @@
 import { MUSCLE_VI, SITE_VI } from "@forge/content";
-import { INBODY_SEGMENTS, type InBodySegment } from "@forge/engine";
+import { INBODY_SEGMENTS, type InBodySegment, type Muscle } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { Segmented, SegmentedButton } from "konsta/react";
 import {
@@ -17,6 +17,7 @@ import { shown } from "../../lib/hideNumbers.ts";
 import { lang, locale, t } from "../../lib/i18n.ts";
 import { numberVi } from "../../lib/numbers.ts";
 import { profileQueryOptions } from "../../lib/onboarding.ts";
+import { weekQueryOptions } from "../../routes/_app.tuan-nay.tsx";
 // The fit's helpers are plain TypeScript; the scene is types only: a value import would pull
 // three.js into the InBody screen's bundle.
 import {
@@ -30,12 +31,15 @@ import {
 import { POSES, type PoseName } from "./body3dPose.ts";
 import type { Body3DScene, Pick, SceneColours } from "./body3dScene.ts";
 import { fatHighOf, gradeLook, siteGrades } from "./standards.ts";
+import { edgeScales, weekShares } from "./week3d.ts";
 
 /**
  * A scan's segments on the owner's own body: the anatomical model (body3dScene.ts) sized to his
  * profile height, his latest tape girths and the scan's segments, turned with a finger, pinched
  * closer, each arm, leg and the trunk coloured by the sheet's own band, its kg, % and band word
- * beside it. A tap names the muscle under it, or the girth of the tape ring beside it. three.js
+ * beside it. A tap names the muscle under it, or the girth of the tape ring beside it. A tape under
+ * its standard has a faint ring round it where the standard begins, and "Tuần này" shows the same
+ * muscles by the week's training instead (week3d.ts): both display only, no advice. three.js
  * and the model load only here, after the first paint; without WebGL 2, or when either fails, a
  * plain figure is drawn flat. Front on, as when facing someone: the person's left is on the
  * screen's right (the InBody sheet prints its figure the other way round, so every label names its
@@ -109,6 +113,7 @@ const TOKEN_DEFAULT: Readonly<Record<string, string>> = {
   "--color-zone-watch": "#ff8d28",
   "--color-tile-gray": "#8e8e93",
   "--color-body": "#0098a8",
+  "--color-training": "#0088ff",
 };
 
 /**
@@ -440,6 +445,52 @@ function Legend({ mode }: { mode: Mode }) {
   );
 }
 
+/** A week's volume rows, as Tuần này reads them. */
+type WeekVolume = ReadonlyArray<{ muscle: Muscle; done: number; planned: number }>;
+
+/** The week layer in words, for the role="img" name: each group's sets done of its week's. */
+function describeWeek(volume: WeekVolume): string {
+  const sets = (x: number) => numberVi(Math.round(x));
+  const lines = volume
+    .filter((v) => v.done + v.planned > 0)
+    .map(
+      (v) =>
+        `${capitalised(t(MUSCLE_VI[v.muscle]))}: ${t("đã tập {done} trên {total} hiệp", {
+          done: sets(v.done),
+          total: sets(v.done + v.planned),
+        })}`,
+    );
+  return [t("Cơ tô màu theo các buổi tập của tuần này"), ...lines].join(". ").concat(".");
+}
+
+/** What the week layer's colours mean. It says what was trained, and nothing about what to do. */
+function WeekLegend() {
+  // The middle dot as the body shows it: the training colour over the grey of an untrained muscle.
+  const dots = [
+    ["bg-tile-gray", "Chưa tập"],
+    ["bg-[color-mix(in_srgb,var(--color-training)_45%,#c7c7cc)]", "Đã tập một phần"],
+    ["bg-training", "Đã tập đủ"],
+  ] as const;
+  return (
+    <div className="mt-3 text-center">
+      <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 t-cap text-text-2">
+        {dots.map(([dot, word]) => (
+          <li key={word} className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className={`size-2 rounded-full ring-1 ring-text-2/40 ${dot}`}
+            />
+            {t(word)}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 t-cap2 text-text-2">
+        {t("Màu theo số hiệp đã tập trên số hiệp của cả tuần. Gân và xương để xám.")}
+      </p>
+    </div>
+  );
+}
+
 /** three.js's context: none on a software renderer, where the flat figure is kinder to the battery. */
 const GL_OPTIONS: WebGLContextAttributes = {
   alpha: true,
@@ -756,13 +807,20 @@ export function Body3D({
   /** What the card says about it, shown right under the figure. */
   detail?: ReactNode;
 }) {
-  // The scan's numbers are about muscle and fat: the skeleton shows without them.
   const bones = layer === "skeleton";
-  const readings = bones ? null : mode === "lean" ? lean : fat;
-  const shades = readings && shadesOf(mode, readings);
   const [stage, setStage] = useState<Stage>(() =>
     typeof WebGL2RenderingContext === "undefined" ? "flat" : "loading",
   );
+  // "Tuần này": the muscles by this week's training, in place of the scan's view. Tuần này's own
+  // numbers, and only on the 3D body. Chosen on one of the caller's views, it goes when that changes.
+  const volume = useQuery({ ...weekQueryOptions, enabled: stage === "3d" }).data?.volume;
+  const shares = useMemo(() => (volume?.length ? weekShares(volume) : null), [volume]);
+  const view = `${mode}:${layer}`;
+  const [weekFor, setWeekFor] = useState<string | null>(null);
+  const weekOn = stage === "3d" && !bones && shares !== null && weekFor === view;
+  // The scan's numbers are about muscle and fat: the skeleton and the week show without them.
+  const readings = bones || weekOn ? null : mode === "lean" ? lean : fat;
+  const shades = readings && shadesOf(mode, readings);
   const [live, setLive] = useState<Body3DScene | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
   const [loaded, setLoaded] = useState(0); // the model's download so far, 0 to 1
@@ -770,15 +828,16 @@ export function Body3D({
   const box = useRef<HTMLDivElement>(null);
   const labels = useRef<Partial<Record<InBodySegment, HTMLSpanElement | null>>>({});
   const numbers = useBodyNumbers(lean, fat, stage !== "flat");
-  // Each tape against its standard: a graded ring and chip take the grade's colour.
-  const standings = useMemo(() => {
+  // Each tape against its standard: a graded ring and chip take the grade's colour, and a site
+  // under its standard shows where the standard's lower edge lies.
+  const { standings, edges } = useMemo(() => {
     const out: Partial<Record<RingSite, SiteStanding>> = {};
-    if (!numbers) return out;
+    if (!numbers) return { standings: out, edges: {} };
     const grades = siteGrades(numbers, numbers.girths);
     const fatHigh = fatHighOf(grades);
     for (const g of grades)
       if (g.std && g.grade) out[g.site] = { ...g.std, ...gradeLook(g.std.kind, g.grade, fatHigh) };
-    return out;
+    return { standings: out, edges: edgeScales(grades) };
   }, [numbers]);
 
   // Once: a WebGL 2 context on a canvas of our own, then three.js and the model, fetched now and
@@ -859,16 +918,18 @@ export function Body3D({
         mode,
         colours: solidColours(mode, readings),
         dark: document.documentElement.classList.contains("dark"),
-        layer,
+        layer: weekOn ? "week" : layer,
         rings: Object.fromEntries(
           Object.entries(standings).map(([site, s]) => [site, tokenHex(s.token)]),
         ),
+        edges,
+        week: shares ? { shares, colour: tokenHex("--color-training") } : undefined,
       });
     paint();
     const theme = new MutationObserver(paint);
     theme.observe(document.documentElement, { attributeFilter: ["class"] });
     return () => theme.disconnect();
-  }, [live, mode, readings, stage, layer, standings]);
+  }, [live, mode, readings, stage, layer, standings, edges, weekOn, shares]);
 
   const flat = stage === "flat";
   const pickedStanding = pick?.kind === "site" ? (standings[pick.site] ?? null) : null;
@@ -878,6 +939,9 @@ export function Body3D({
   // The shoulder ring is drawn when it is pinned: by its own tape, or estimated from the chest's.
   const shoulderRing =
     numbers?.girths.shoulder !== undefined || numbers?.girths.chest !== undefined;
+  // The faint rings are drawn with the tapes: standing, on the scan's view.
+  const edgeShown =
+    stage === "3d" && pose === "stand" && !bones && !weekOn && Object.keys(edges).length > 0;
   return (
     <div>
       <div
@@ -886,7 +950,9 @@ export function Body3D({
         aria-label={
           bones
             ? t("Bộ xương của mô hình: cơ mờ đi, xương và sụn hiện rõ.")
-            : describe(mode, readings, hidden)
+            : weekOn && volume
+              ? describeWeek(volume)
+              : describe(mode, readings, hidden)
         }
         className={`relative h-112 touch-pan-y select-none overflow-hidden ${stage === "3d" ? "cursor-grab active:cursor-grabbing" : ""}`}
       >
@@ -935,15 +1001,40 @@ export function Body3D({
         {stage === "3d" && said}
       </p>
       {detail}
-      {bones ? null : readings ? (
+      {bones ? null : weekOn ? (
+        <WeekLegend />
+      ) : readings ? (
         <Legend mode={mode} />
       ) : (
         <p className="mt-2 text-center t-foot text-text-2">
           {t("Lần đo này không có số từng vùng.")}
         </p>
       )}
+      {edgeShown && (
+        <p className="mt-1 text-center t-cap2 text-text-2">{t("Vòng mờ: mép dưới của chuẩn.")}</p>
+      )}
       {stage === "3d" && (
         <>
+          {/* What the muscles' colours tell: the scan, or this week's training (when there is a
+              programme to read it from). */}
+          {!bones && shares && (
+            <fieldset aria-label={t("Màu trên cơ")} className="mt-3 min-w-0 border-0 p-0">
+              <Segmented strong>
+                {([false, true] as const).map((on) => (
+                  <SegmentedButton
+                    key={String(on)}
+                    type="button"
+                    className="min-h-11"
+                    active={weekOn === on}
+                    aria-pressed={weekOn === on}
+                    onClick={() => setWeekFor(on ? view : null)}
+                  >
+                    {on ? t("Tuần này") : t("Lần đo")}
+                  </SegmentedButton>
+                ))}
+              </Segmented>
+            </fieldset>
+          )}
           <fieldset aria-label={t("Tư thế")} className="mt-3 min-w-0 border-0 p-0">
             <Segmented strong>
               {POSES.map((name) => (
@@ -966,19 +1057,21 @@ export function Body3D({
           <p className="mt-2 text-center t-cap2 text-text-2">
             {bones
               ? t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một xương để xem tên.")
-              : pose === "stand"
-                ? t(
-                    "Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ hay một vòng đo để xem.",
-                  )
-                : `${t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ để xem.")} ${
-                    mode === "fat"
-                      ? t("Vòng đo và lớp mỡ chỉ hiện khi đứng.")
-                      : t("Vòng đo chỉ hiện khi đứng.")
-                  }`}
+              : weekOn
+                ? t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ để xem.")
+                : pose === "stand"
+                  ? t(
+                      "Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ hay một vòng đo để xem.",
+                    )
+                  : `${t("Kéo để xoay, chụm hai ngón để phóng to. Chạm vào một cơ để xem.")} ${
+                      mode === "fat"
+                        ? t("Vòng đo và lớp mỡ chỉ hiện khi đứng.")
+                        : t("Vòng đo chỉ hiện khi đứng.")
+                    }`}
           </p>
           {/* The 10 tapes as buttons: a ring is a thin target, and VoiceOver or a keyboard
               cannot reach one. Each opens the same callout as a tap on its ring. */}
-          {pose === "stand" && !bones && (
+          {pose === "stand" && !bones && !weekOn && (
             <fieldset
               aria-label={t("Vòng đo")}
               className="mt-2 flex min-w-0 flex-wrap justify-center gap-1.5 border-0 p-0"

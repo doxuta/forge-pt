@@ -30,6 +30,7 @@ import standards from "./standards.ts";
 import today from "./today.ts";
 import todayOffline from "./today-offline.ts";
 import week from "./week.ts";
+import week3d from "./week3d.ts";
 import weighIns from "./weigh-ins.ts";
 import weighOnly from "./weigh-only.ts";
 import year from "./year.ts";
@@ -72,4 +73,5 @@ export const EN: Readonly<Record<string, string>> = {
   ...nextStep,
   ...weighOnly,
   ...programme,
+  ...week3d,
 };
