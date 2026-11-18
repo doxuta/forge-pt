@@ -35,7 +35,7 @@ const FAT: SegmentReadings = {
  */
 function render(
   ui: ReactElement,
-  data: { profile?: unknown; body?: unknown } = {
+  data: { profile?: unknown; body?: unknown; week?: unknown } = {
     profile: { profile: { heightCm: 172, sex: "male" } },
     body: {
       series: {
@@ -57,6 +57,7 @@ function render(
   });
   if (data.profile) client.setQueryData(["profile"], data.profile);
   if (data.body) client.setQueryData(["body"], data.body);
+  if (data.week) client.setQueryData(["week"], data.week);
   const wrap = (node: ReactElement) => (
     <QueryClientProvider client={client}>{node}</QueryClientProvider>
   );
@@ -78,6 +79,8 @@ const gpu = vi.hoisted(() => ({
   angles: [] as number[],
   distances: [] as number[],
   cameraZ: [] as number[],
+  /** The scene last drawn: what is in it, and what shows. */
+  drawn: null as import("three").Scene | null,
 }));
 vi.mock("three", async (importOriginal) => {
   const three = await importOriginal<typeof import("three")>();
@@ -90,6 +93,7 @@ vi.mock("three", async (importOriginal) => {
       // How close the view looks; the camera itself stays put (cameraZ), the lens zooms.
       gpu.distances.push(camera.position.z / (camera as import("three").PerspectiveCamera).zoom);
       gpu.cameraZ.push(camera.position.z);
+      gpu.drawn = drawn;
     }
     dispose() {}
     forceContextLoss() {}
@@ -311,6 +315,8 @@ it("with WebGL 2, loads the scene, hands it the canvas, colours and labels, and 
     // The waist's tape is inside its standard: its ring in the green. The chest and arm have no
     // standard without a wrist to size it by, so their rings stay plain.
     rings: { waist: "#34c759" },
+    // No site under its standard, and no week read yet.
+    edges: {},
   });
   // Still loading until the scene says it is ready.
   expect(screen.getByText("Đang tải mô hình…")).toBeInTheDocument();
@@ -747,6 +753,116 @@ it("grades each tape against its standard: the ring's colour, the chip's dot and
   expect(document.querySelector("[aria-live]")?.textContent).toContain(
     "Chuẩn 87,7–93,9 cm: Dưới chuẩn",
   );
+});
+
+it("marks the lower edge of the standard for a site under it, and says what the dashed ring is", async () => {
+  withWebGl();
+  const live = fakeScene();
+  scene.mount.mockReturnValue(live);
+  const tape = (cm: number) => [{ day: "2026-11-08", cm }];
+  const { rerender } = render(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden={false} />, {
+    profile: { profile: { heightCm: 172, sex: "male" } },
+    // Chest under its standard (87,7 to 93,9 cm for his wrist), waist and arm inside theirs.
+    body: { series: { chest: tape(82), waist: tape(73), arm: tape(31), wrist: tape(15) } },
+  });
+  await screen.findByRole("group", { name: "Vòng đo" });
+  // The chest's ring, 87,7 / 82 as wide: where the tape would lie at the standard's low end.
+  await waitFor(() =>
+    expect(live.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ edges: { chest: expect.closeTo(87.7 / 82, 3) } }),
+    ),
+  );
+  expect(screen.getByText("Vòng mờ: mép dưới của chuẩn.")).toBeInTheDocument();
+  // The rings go in a pose and on the skeleton, and the line with them.
+  const poses = screen.getByRole("group", { name: "Tư thế" });
+  act(() => within(poses).getByRole("button", { name: "Gồng tay" }).click());
+  expect(screen.queryByText("Vòng mờ: mép dưới của chuẩn.")).toBeNull();
+  act(() => within(poses).getByRole("button", { name: "Đứng" }).click());
+  expect(screen.getByText("Vòng mờ: mép dưới của chuẩn.")).toBeInTheDocument();
+  rerender(<Body3D lean={LEAN} fat={FAT} mode="lean" layer="skeleton" hidden={false} />);
+  expect(screen.queryByText("Vòng mờ: mép dưới của chuẩn.")).toBeNull();
+});
+
+it("says nothing of a dashed ring when no site is under its standard", async () => {
+  withWebGl();
+  scene.mount.mockReturnValue(fakeScene());
+  render(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden={false} />);
+  await screen.findByRole("group", { name: "Vòng đo" });
+  expect(screen.queryByText(/Vòng mờ/)).toBeNull();
+});
+
+const WEEK = {
+  volume: [
+    { muscle: "chest", done: 6, planned: 6, min: 10, max: 20 },
+    { muscle: "quads", done: 12, planned: 0, min: 10, max: 20 },
+    { muscle: "lats", done: 0, planned: 10, min: 10, max: 20 },
+  ],
+};
+
+it("tints the muscles by the week's training on Tuần này, in place of the scan's view", async () => {
+  withWebGl();
+  const live = fakeScene();
+  scene.mount.mockReturnValue(live);
+  const { rerender } = render(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden={false} />, {
+    profile: { profile: { heightCm: 172, sex: "male" } },
+    body: { series: { waist: [{ day: "2026-11-02", cm: 73 }] } },
+    week: WEEK,
+  });
+  const colours = await screen.findByRole("group", { name: "Màu trên cơ" });
+  const choice = (name: string) => within(colours).getByRole("button", { name });
+  // It opens on the scan, with the week's shares already in the scene's hands.
+  expect(choice("Lần đo")).toHaveAttribute("aria-pressed", "true");
+  expect(choice("Tuần này")).toHaveAttribute("aria-pressed", "false");
+  expect(live.update).toHaveBeenLastCalledWith(expect.objectContaining({ layer: "muscle" }));
+
+  act(() => choice("Tuần này").click());
+  expect(choice("Tuần này")).toHaveAttribute("aria-pressed", "true");
+  // Each group's share of its week done, in training's blue; a group with no set is left out
+  // (grey). The scan's bands go: no band colour on the outline, no labels, no tape chips.
+  expect(live.update).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      layer: "week",
+      week: { shares: { chest: 0.5, quads: 1 }, colour: "#0088ff" },
+      colours: expect.objectContaining({ levels: null }),
+    }),
+  );
+  expect(label("trunk")).toBeNull();
+  expect(screen.queryByRole("group", { name: "Vòng đo" })).toBeNull();
+  expect(screen.queryByText(/Chuẩn là/)).toBeNull();
+  expect(screen.queryByText("Lần đo này không có số từng vùng.")).toBeNull();
+  // The colours in words: under the figure, and in its name for VoiceOver. Facts only.
+  for (const word of ["Chưa tập", "Đã tập một phần", "Đã tập đủ"])
+    expect(screen.getByText(word)).toBeInTheDocument();
+  expect(screen.getByRole("img")).toHaveAccessibleName(
+    "Cơ tô màu theo các buổi tập của tuần này. Ngực: đã tập 6 trên 12 hiệp. Đùi trước: đã tập 12 trên 12 hiệp. Xô: đã tập 0 trên 10 hiệp.",
+  );
+  expect(screen.getByText(/Chạm vào một cơ để xem\.$/)).toBeInTheDocument();
+  // The poses stay.
+  expect(screen.getByRole("group", { name: "Tư thế" })).toBeInTheDocument();
+
+  // Another of the card's views (fat) is a new choice: the scan's view again.
+  rerender(<Body3D lean={LEAN} fat={FAT} mode="fat" hidden={false} />);
+  expect(live.update).toHaveBeenLastCalledWith(
+    expect.objectContaining({ layer: "muscle", mode: "fat" }),
+  );
+  expect(choice("Lần đo")).toHaveAttribute("aria-pressed", "true");
+  expect(label("trunk")).not.toBeNull();
+  // And back by its own button.
+  act(() => choice("Tuần này").click());
+  act(() => choice("Lần đo").click());
+  expect(live.update).toHaveBeenLastCalledWith(expect.objectContaining({ layer: "muscle" }));
+  expect(screen.getByRole("group", { name: "Vòng đo" })).toBeInTheDocument();
+  // The skeleton has no muscles to tint.
+  rerender(<Body3D lean={LEAN} fat={FAT} mode="fat" layer="skeleton" hidden={false} />);
+  expect(screen.queryByRole("group", { name: "Màu trên cơ" })).toBeNull();
+});
+
+it("offers no week layer without a week to read (no programme yet, or offline)", async () => {
+  withWebGl();
+  scene.mount.mockReturnValue(fakeScene());
+  render(<Body3D lean={LEAN} fat={FAT} mode="lean" hidden={false} />);
+  await screen.findByRole("group", { name: "Tư thế" });
+  expect(screen.queryByRole("group", { name: "Màu trên cơ" })).toBeNull();
 });
 
 it("says the fat layer also waits for standing, in the fat view only", async () => {
@@ -1435,6 +1551,121 @@ it("fits the shipped model to the owner, shows it only then, and names its rings
     // Letting a site go clears the callout.
     page.live.selectSite(null);
     expect(picks.at(-1)).toBeNull();
+  } finally {
+    page.live.dispose();
+  }
+}, 120_000);
+
+it("draws a standard's lower edge as a faint band no tap picks, and no tape on the week layer", async () => {
+  const picks: Array<Pick | null> = [];
+  const page = await openScene({
+    motion: false,
+    assets: shippedAssets(),
+    onPick: (p) => picks.push(p),
+  });
+  try {
+    page.show(true);
+    page.live.fit(OWNER);
+    await page.live.ready;
+    const marks = () => {
+      const all: import("three").Mesh[] = [];
+      gpu.drawn?.traverse((o) => {
+        if ((o as import("three").Mesh).isMesh && o.userData.site)
+          all.push(o as import("three").Mesh);
+      });
+      return all;
+    };
+    page.run(32);
+    // No site under its standard: the tapes alone.
+    expect(marks().filter((m) => m.userData.edge)).toEqual([]);
+    const tapes = marks().length;
+
+    // The calf's standard three times its tape (far more than any real one, to tell them apart
+    // on a 320 px figure): one more ring, on the calf.
+    const look = {
+      mode: "lean",
+      colours: COLOURS,
+      dark: false,
+      rings: { calf: "#ffcc00" },
+    } as const;
+    page.live.update({ ...look, edges: { calf: 3 } });
+    page.run(32);
+    const edges = marks().filter((m) => m.userData.edge);
+    expect(edges.map((m) => m.userData.site)).toEqual(["calf"]);
+    expect(marks()).toHaveLength(tapes + 1);
+    const [edge] = edges;
+    const tape = marks().find((m) => m.userData.site === "calf" && !m.userData.edge);
+    if (!edge || !tape) throw new Error("no calf rings");
+    // A faint film, plain whatever the tape's grade, seen from inside and out, and never hiding
+    // what is behind it.
+    const material = edge.material as import("three").MeshBasicMaterial;
+    expect(material.transparent).toBe(true);
+    expect(material.opacity).toBeLessThan(0.5);
+    expect(material.depthWrite).toBe(false);
+    expect(material.color.getHexString()).toBe("6c6c70");
+    expect(material).not.toBe(tape.material);
+    // Three times as wide as the tape (whose tube adds its own thickness), round it.
+    edge.geometry.computeBoundingBox();
+    tape.geometry.computeBoundingBox();
+    const [wide, own] = [edge.geometry.boundingBox, tape.geometry.boundingBox];
+    if (!wide || !own) throw new Error("no bounds");
+    expect((wide.max.x - wide.min.x) / (own.max.x - own.min.x)).toBeCloseTo(3, 0);
+    // A band about a centimetre tall across the tape's plane (the calf's tape is nearly level).
+    const tall = wide.max.y - wide.min.y - 3 * (own.max.y - own.min.y);
+    expect(tall).toBeGreaterThan(0);
+    expect(tall).toBeLessThan(0.02);
+    for (const axis of ["x", "z"] as const) {
+      expect(wide.min[axis]).toBeLessThan(own.min[axis]);
+      expect(wide.max[axis]).toBeGreaterThan(own.max[axis]);
+    }
+
+    // A tap on the tape picks the calf; one on the faint ring, out in the air beside it, nothing.
+    page.live.selectSite("calf");
+    const calf = picks.at(-1);
+    if (calf?.kind !== "site" || !calf.ends) throw new Error("no calf pick");
+    const { left, right } = calf.ends;
+    const outer = (left[0] + right[0]) / 2 + 3 * (left[0] - (left[0] + right[0]) / 2);
+    expect(left[0] - outer).toBeGreaterThan(10);
+    page.finger("pointerdown", left[0], 1000, { y: left[1] });
+    page.finger("pointerup", left[0], 1080, { y: left[1] });
+    expect(picks.at(-1)).toMatchObject({ kind: "site", site: "calf" });
+    page.finger("pointerdown", outer, 2000, { y: left[1] });
+    page.finger("pointerup", outer, 2080, { y: left[1] });
+    expect(picks.at(-1)).toBeNull();
+    // The picked tape takes the ink; its standard's edge stays as it was.
+    page.live.selectSite("calf");
+    expect(edge.material).toBe(material);
+    expect(tape.material).not.toBe(material);
+
+    // The edge gone from the look: the ring goes too.
+    page.live.update(look);
+    expect(marks().filter((m) => m.userData.edge)).toEqual([]);
+
+    // The week layer is training alone: the tapes hide, a tap where one was names the muscle
+    // under it, and a site's button opens nothing.
+    page.live.update({
+      ...look,
+      layer: "week",
+      edges: { calf: 3 },
+      week: { shares: { calves: 0.5 }, colour: "#0088ff" },
+    });
+    page.run(32);
+    const shown = (o: import("three").Object3D | null): boolean =>
+      !o || (o.visible && shown(o.parent));
+    expect(marks().length).toBeGreaterThan(0);
+    for (const m of marks()) expect(shown(m)).toBe(false);
+    // The change of layer let the picked tape go.
+    expect(picks.at(-1)).toBeNull();
+    const before = picks.length;
+    page.live.selectSite("calf");
+    expect(picks).toHaveLength(before);
+    page.finger("pointerdown", (left[0] + right[0]) / 2, 3000, { y: left[1] });
+    page.finger("pointerup", (left[0] + right[0]) / 2, 3080, { y: left[1] });
+    expect(picks.at(-1)).toMatchObject({ kind: "part" });
+    // Back on the scan's view they show again.
+    page.live.update({ ...look, edges: { calf: 3 } });
+    page.run(32);
+    for (const m of marks()) expect(shown(m)).toBe(true);
   } finally {
     page.live.dispose();
   }

@@ -6,7 +6,9 @@ import {
   BufferGeometry,
   CatmullRomCurve3,
   Color,
+  DataTexture,
   DirectionalLight,
+  DoubleSide,
   Group,
   LoadingManager,
   MathUtils,
@@ -18,6 +20,7 @@ import {
   PerspectiveCamera,
   PMREMGenerator,
   Raycaster,
+  RedFormat,
   ReplaceStencilOp,
   Scene,
   type Texture,
@@ -62,6 +65,7 @@ import {
   poseTarget,
   turnPose,
 } from "./body3dPose.ts";
+import { partTints, ringNormal, scaledRing, type WeekShares } from "./week3d.ts";
 
 /**
  * Body3D's anatomical body, loaded only when it shows, so three.js and the 6 MB model stay out of
@@ -89,10 +93,20 @@ export interface SceneLook {
   mode: "lean" | "fat";
   colours: SceneColours;
   dark: boolean;
-  /** What shows: the muscles (the default), or the skeleton under a faint film of them. */
-  layer?: "muscle" | "skeleton";
+  /**
+   * What shows: the muscles (the default), the skeleton under a faint film of them, or the muscles
+   * as the week's training map (grey, each trained group in the `week` colour).
+   */
+  layer?: "muscle" | "skeleton" | "week";
   /** A tape ring's own colour, "#rrggbb": its grade against the site's standard. Others are plain. */
   rings?: Partial<Record<RingSite, string>>;
+  /**
+   * A site under its standard: how far out the standard's lower edge lies (lowCm / cm), drawn as a
+   * faint see-through band round the site's own ring. A mark only: a tap never picks it.
+   */
+  edges?: Partial<Record<RingSite, number>>;
+  /** The week layer: each group's share of its sets done, and the colour a trained muscle takes. */
+  week?: { shares: WeekShares; colour: string };
 }
 
 /**
@@ -189,6 +203,11 @@ const MAX_SPIN = 0.0125; // radians per ms: two turns a second
 const SLOP_PX = 8; // travel before a touch turns or pans: less is a tap or a scroll
 const TAP_MS = 400; // a longer press is not a tap
 const RING_PX = 8; // a tap this close to a tape ring picks its girth (about 3 cm at full view)
+const RING_M = 0.0014; // a tape ring's half thickness
+const EDGE_M = 0.012; // a standard's lower edge: how tall its band stands, across the tape's plane
+const EDGE_OPACITY = 0.32;
+const EDGE_ORDER = 3; // drawn over the fat shell it stands outside of (the film is 2)
+const TAPE_ORDER = 4; // and the tapes over it
 const FIT_MS = 60_000; // a fit (the first waits on the worker building its fitters) that takes longer has failed
 /** The fat shell's opacity face on and at the silhouette, by fat band (under, normal, over). */
 const SHELL = [
@@ -511,7 +530,21 @@ const SHARED = {
   uBones: { value: new Float32Array(8 * BONE_COUNT) },
   /** How far the flexed shapes go, metres at the attribute's full scale: biceps, lats. */
   uFlex: { value: new Vector2() },
+  /**
+   * The week layer: 1 while it shows, the colour of a trained muscle, and one texel per part id
+   * (week3d.ts partTints: 0 grey, else the colour's strength).
+   */
+  uWeek: { value: 0 },
+  uWeekColour: { value: new Color() },
+  uWeekMap: { value: weekMap(new Uint8Array(1)) },
 };
+
+/** A row of bytes as a texture read by part id (texelFetch: no filtering, no flip). */
+function weekMap(bytes: Uint8Array): DataTexture {
+  const map = new DataTexture(bytes, bytes.length, 1, RedFormat);
+  map.needsUpdate = true;
+  return map;
+}
 
 /** The pose's skinning, the sum poseLayer does on the CPU. _bone* are absent until a first pose. */
 const POSE_VERTEX = `
@@ -675,6 +708,9 @@ vShade = _shade;`,
 varying vec3 vRest;
 uniform vec4 uEye[2];
 uniform vec2 uEyePart;
+uniform float uWeek;
+uniform vec3 uWeekColour;
+uniform sampler2D uWeekMap;
 ${FIBRE_FRAGMENT}`,
       )
       // The fibres and the relief, on the colour: strands a little lighter than the gaps between
@@ -744,6 +780,19 @@ if (fibreMask > 0.004 && fibreWeight > 0.0) {
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
       `#include <emissivemap_fragment>
+// The week layer: every part loses its own colour and keeps its light and dark (its fibres), and a
+// muscle trained this week takes the training colour, the more of its week done the fuller.
+if (uWeek > 0.5) {
+  float done = texelFetch(uWeekMap, ivec2(int(vPart.x + 0.5), 0), 0).r;
+  float grey = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  // The grey lifts the dark reds to a mid grey and holds the ivory of tendon and bone under white,
+  // so neither is lost on a white card.
+  vec3 plain = vec3(0.7 * pow(grey, 0.6));
+  vec3 trained = uWeekColour * min(0.25 + 2.6 * grey, 1.3);
+  // One set already reads as trained (a fifth of the colour); the rest comes slowly at first, so a
+  // quarter, a half and the whole of a week can be told apart.
+  diffuseColor.rgb = done > 0.0 ? mix(plain, trained, mix(0.22, 1.0, pow(done, 1.3))) : plain;
+}
 // The sculpt's eyeballs are blank spheres: an iris and a pupil looking straight ahead, drawn where
 // the sphere faces front (an iris of 13 mm and a pupil of 4.5 mm on this sculpt's 2 cm eyeball).
 for (int eye = 0; eye < 2; eye++) {
@@ -761,7 +810,8 @@ if (uSel >= 0.0) {
     float rim = pow(1.0 - abs(dot(normalize(nonPerturbedNormal), normalize(vViewPosition))), 2.2);
     diffuseColor.rgb = mix(diffuseColor.rgb, uSelColour, 0.5);
     totalEmissiveRadiance += uSelColour * (0.05 + 0.4 * rim);
-  } else {
+  } else if (uWeek < 0.5) {
+    // Not on the week layer: its grey and blue are what it says, and stay as they are.
     float grey = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(grey), 0.35);
   }
@@ -895,17 +945,53 @@ const OUTLINE_MATERIAL = (() => {
   return m;
 })();
 
+// Every tape is drawn with the see-through things and last of them (TAPE_ORDER), solid or not: a
+// standard's edge stands in front of its tape, and its film must not dull the tape's colour.
 const RING_MATERIAL = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 });
-const RING_PICKED = new MeshBasicMaterial({ color: 0xffffff });
+const RING_PICKED = new MeshBasicMaterial({ color: 0xffffff, transparent: true });
 /** A graded ring's material, one per colour (a handful: the grades' tokens in light and dark). */
 const RING_GRADED = new Map<string, MeshBasicMaterial>();
 function gradedRing(colour: string): MeshBasicMaterial {
   let m = RING_GRADED.get(colour);
   if (!m) {
-    m = new MeshBasicMaterial({ color: colour });
+    m = new MeshBasicMaterial({ color: colour, transparent: true });
     RING_GRADED.set(colour, m);
   }
   return m;
+}
+
+/**
+ * A standard's lower edge: a faint film, plain whatever the site's grade (the grade is the tape's
+ * colour; this is only where the standard begins). Outside the body's outline its far wall shows
+ * through the near one, so it reads strongest just where it stands clear of the body.
+ */
+const EDGE_MATERIAL = new MeshBasicMaterial({
+  color: 0xffffff,
+  transparent: true,
+  opacity: EDGE_OPACITY,
+  side: DoubleSide,
+  depthWrite: false,
+});
+
+/**
+ * A band standing on a closed path, half its height to either side along the path's own normal: its
+ * outline from any side is the path's, which a tube's (wider by its radius) is not.
+ */
+function band(path: Vector3[], normal: Vec3, height: number): BufferGeometry {
+  const n = path.length;
+  const position = new Float32Array(6 * n);
+  const index: number[] = [];
+  const half = new Vector3(...normal).multiplyScalar(height / 2);
+  path.forEach((p, i) => {
+    position.set([p.x + half.x, p.y + half.y, p.z + half.z], 6 * i);
+    position.set([p.x - half.x, p.y - half.y, p.z - half.z], 6 * i + 3);
+    const [a, b] = [2 * i, 2 * ((i + 1) % n)];
+    index.push(a, a + 1, b, b, a + 1, b + 1);
+  });
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(position, 3));
+  g.setIndex(index);
+  return g;
 }
 
 /** A closed ring's corners cut twice (Chaikin): a tape's smooth path, not the hull's polygon. */
@@ -979,6 +1065,8 @@ export function mountBody({
   let contourOn = true; // standing: a pose hides the outlines
   let standing = true; // no pose drawn or on the way
   let skeletonOn = false; // the skeleton shows (look.layer)
+  let layerNow: SceneLook["layer"] = "muscle"; // the layer last painted
+  let edgesNow = ""; // the edges the rings were built with
   /** The peel under way from one view to the other (uPeel), and how far along it is. */
   let peeling: { from: number; to: number; t: number } | null = null;
   let look: SceneLook | null = null;
@@ -1190,7 +1278,8 @@ export function mountBody({
 
   /** What shows beside the sculpt: all of it belongs to the standing muscle view. */
   function layers() {
-    const plain = standing && !skeletonOn;
+    // The tapes and the scan's outlines are the scan's view: the week layer shows training alone.
+    const plain = standing && !skeletonOn && look?.layer !== "week";
     rings.visible = plain;
     shell.visible = plain && look?.mode === "fat";
     contourOn = plain;
@@ -1605,8 +1694,10 @@ export function mountBody({
     return site === picked.site ? RING_PICKED : grade ? gradedRing(grade) : RING_MATERIAL;
   };
   function paintRings() {
+    // A standard's edge is not the tape: picked or graded, it stays as it is.
     for (const r of rings.children)
-      if (r instanceof Mesh) r.material = ringMaterial(r.userData.site as RingSite);
+      if (r instanceof Mesh && !r.userData.edge)
+        r.material = ringMaterial(r.userData.site as RingSite);
   }
 
   const pointer = [
@@ -1679,9 +1770,18 @@ export function mountBody({
     // Muscle mode: the sculpt as it is, each segment outlined in its band's colour. Fat mode: the
     // shell over it as the envelope, as dense as each segment's fat band, and the same outline.
     lineOn = colours.levels !== null;
-    if (skeletonOn !== (look.layer === "skeleton")) {
-      skeletonOn = look.layer === "skeleton";
+    // Another layer: what was picked on the last one (a ring, a bone) may not be there now.
+    if (layerNow !== (look.layer ?? "muscle")) {
+      layerNow = look.layer ?? "muscle";
+      skeletonOn = layerNow === "skeleton";
       unpick();
+    }
+    SHARED.uWeek.value = layerNow === "week" ? 1 : 0;
+    if (look.week && model) {
+      SHARED.uWeekColour.value.set(look.week.colour);
+      const map = SHARED.uWeekMap.value;
+      (map.image.data as Uint8Array).set(partTints(model.parts.values(), look.week.shares));
+      map.needsUpdate = true;
     }
     peelTo(skeletonOn ? 1 : 0, reduced || !painted);
     layers();
@@ -1701,11 +1801,13 @@ export function mountBody({
     rim.intensity = dark ? 2.6 : 1.6;
     // The tapes: mid grey on the white card, light on the dark one; the picked one in the ink.
     RING_MATERIAL.color.set(dark ? 0xebebf5 : 0x6c6c70);
+    EDGE_MATERIAL.color.set(dark ? 0xebebf5 : 0x6c6c70);
     RING_PICKED.color.set(dark ? 0xff9230 : 0xc2410c);
     // The dark scheme's ink in both: the light one's is too near the sculpt's reds to read on them.
     SHARED.uSelColour.value.set(0xff9230);
     const shown = mode === "fat" ? (result?.skin ?? result?.muscle) : result?.muscle;
-    if (shown && shown !== ringSet) buildRings(shown);
+    if (shown && (shown !== ringSet || edgesNow !== JSON.stringify(look.edges ?? {})))
+      buildRings(shown);
     else paintRings();
   }
 
@@ -1729,17 +1831,28 @@ export function mountBody({
   /** Thin tubes round the shown layer at each of the 10 sites, along the tape's smoothed path. */
   function buildRings(layer: FitResult) {
     ringSet = layer;
+    edgesNow = JSON.stringify(look?.edges ?? {});
     for (const old of rings.children) if (old instanceof Mesh) old.geometry.dispose();
     rings.clear();
     for (const site of RING_SITES) {
-      const points = smoothRing(ringOf(site) ?? new Float32Array());
+      const ring = ringOf(site) ?? new Float32Array();
+      const points = smoothRing(ring);
       if (points.length < 3) continue;
       const tube = new Mesh(
-        new TubeGeometry(new CatmullRomCurve3(points, true), 128, 0.0014, 6, true),
+        new TubeGeometry(new CatmullRomCurve3(points, true), 128, RING_M, 6, true),
         ringMaterial(site),
       );
       tube.userData.site = site;
+      tube.renderOrder = TAPE_ORDER;
       rings.add(tube);
+      // Under its standard: the standard's lower edge, the same ring that much wider, as a film.
+      const k = look?.edges?.[site];
+      if (!k || !(k > 1)) continue;
+      const path = new CatmullRomCurve3(smoothRing(scaledRing(ring, k)), true).getSpacedPoints(128);
+      const edge = new Mesh(band(path.slice(0, -1), ringNormal(ring), EDGE_M), EDGE_MATERIAL);
+      edge.userData = { site, edge: true };
+      edge.renderOrder = EDGE_ORDER;
+      rings.add(edge);
     }
   }
 
@@ -1864,6 +1977,8 @@ export function mountBody({
     (loaded) => {
       if (disposed) return;
       model = loaded;
+      SHARED.uWeekMap.value.dispose();
+      SHARED.uWeekMap.value = weekMap(partTints(loaded.parts.values(), {}));
       lightRoom();
       paint();
       for (const m of loaded.muscle) body.add(m);
@@ -1936,6 +2051,8 @@ export function mountBody({
       SHARED.uSel.value = -1;
       SHARED.uPosed.value = 0;
       SHARED.uPeel.value = 0;
+      SHARED.uWeek.value = 0;
+      SHARED.uWeekMap.value.dispose();
       environment?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

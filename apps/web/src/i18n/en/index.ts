@@ -24,6 +24,7 @@ import standards from "./standards.ts";
 import today from "./today.ts";
 import todayOffline from "./today-offline.ts";
 import week from "./week.ts";
+import week3d from "./week3d.ts";
 import weighIns from "./weigh-ins.ts";
 
 /** Every English line, keyed by the Vietnamese it replaces. One file per area, so areas never clash. */
@@ -56,4 +57,5 @@ export const EN: Readonly<Record<string, string>> = {
   ...smart,
   ...handy,
   ...marks,
+  ...week3d,
 };
