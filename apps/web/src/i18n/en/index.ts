@@ -30,6 +30,7 @@ import today from "./today.ts";
 import todayOffline from "./today-offline.ts";
 import week from "./week.ts";
 import weighIns from "./weigh-ins.ts";
+import weighOnly from "./weigh-only.ts";
 import year from "./year.ts";
 
 /** Every English line, keyed by the Vietnamese it replaces. One file per area, so areas never clash. */
@@ -68,4 +69,5 @@ export const EN: Readonly<Record<string, string>> = {
   ...healthLink,
   ...foodPhoto,
   ...nextStep,
+  ...weighOnly,
 };

@@ -294,6 +294,7 @@ async function readState(db: DbOrTx, userId: string, now: Date) {
   // home): the weekly check-in leaves them out. The average on screen still shows them.
   const flagged = new Set(flags.map((f) => f.day));
   return {
+    logFood: profile.logFood,
     checkinWeighIns: weighInList.filter((w) => !flagged.has(w.day)),
     todayFlag: flags.find((f) => f.day === today)?.kind ?? null,
     sleepMinutes: sleep?.minutes ?? null,
@@ -439,7 +440,14 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
   const first = rows
     .map(toRecord)
     .reduce((d, r) => (r.effectiveFrom < d ? r.effectiveFrom : d), s.today);
-  const gaps = await logGaps(db, userId, now, first);
+  const found = await logGaps(db, userId, now, first);
+  // "Chỉ cần cân": a day without dishes is not missing anything, only a night without its sleep.
+  const gaps = s.logFood
+    ? found
+    : {
+        ...found,
+        unlogged: found.unlogged.flatMap((d) => (d.sleep ? [{ ...d, food: false }] : [])),
+      };
   // Before 04:00 the evening before is still being lived (foodDayAt): its own targets, as targetsOn
   // reads a past day, for Hôm nay's food. No extra read: the rows, the body and the sports of that
   // day are already here. This week's row, written above on a Monday, takes effect today and is
@@ -456,6 +464,7 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
         proteinG: lived.macros.proteinG,
       },
     }),
+    ...(!s.logFood && { logFood: false as const }),
     day: s.today,
     sportKcal: s.sportByDay.get(s.today) ?? 0,
     dayFlag: s.todayFlag,

@@ -83,6 +83,11 @@ export interface TodayTargets extends TargetsView {
    * on `day`. Absent at any other hour, and when that day had no targets yet.
    */
   living?: { day: string; targetKcal: number; proteinG: number };
+  /**
+   * "Chỉ cần cân" (profiles.log_food off): Hôm nay asks for no food. Here, not only on the
+   * profile, so the saved copy of the day carries it offline. Absent while food is asked for.
+   */
+  logFood?: false;
   /** Today marked ill, away or another break; null on a usual day. */
   dayFlag: DayFlagKind | null;
   /** Last night's sleep in minutes, from this morning's log; null when not logged. */

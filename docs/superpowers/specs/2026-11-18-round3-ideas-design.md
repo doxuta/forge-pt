@@ -61,6 +61,11 @@ is not a log (see memory `forge-day-marks`); production DB is read-only outside 
   missed-days food ask, no kcal/protein rings); the summary shows the week's weigh-ins against the
   4 the check-in needs, the trend in words, and, when Monday's check-in moved the target, what that
   is in his own usual dishes. The check-in's rules do not change.
+- Built: `profiles.log_food` (migration 0023), `PUT /api/profile/log-food` (one column, so a
+  switch never rides on a whole-profile save), `TodayTargets.logFood: false` so the saved copy of
+  the day carries it offline. In the mode the server leaves food out of the missed days and tells
+  the chat not to ask for it; Hôm nay shows `WeighOnlyCard` in place of the rings, the checklist
+  has no food rows, and the meals card shows only when he logged something. Cài đặt › Ghi món ăn.
 
 ## 5. Hỏi Forge remembers what he tells it (api + web, small)
 

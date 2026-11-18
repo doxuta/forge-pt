@@ -23,6 +23,7 @@ import { GoalStep } from "../components/onboarding/GoalStep.tsx";
 import { GymStep } from "../components/onboarding/GymStep.tsx";
 import { ScheduleStep } from "../components/onboarding/ScheduleStep.tsx";
 import { AssistantNotes } from "../components/settings/AssistantNotes.tsx";
+import { FoodLogMode } from "../components/settings/FoodLogMode.tsx";
 import { HealthForm } from "../components/settings/HealthForm.tsx";
 import {
   HEALTH_LINK_TITLE,
@@ -140,6 +141,7 @@ function Settings() {
       <UnsyncedNotice />
       <MainRows />
       <ReminderSettings />
+      <FoodLogMode />
       <AssistantNotes />
       <OtherScreens />
       <LanguageSection />

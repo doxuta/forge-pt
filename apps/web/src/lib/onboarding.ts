@@ -20,6 +20,8 @@ export type Profile = {
   gymHasAc: boolean | null;
   /** How often Forge asks for the tape measurements; missing from a copy saved before it existed. */
   measureCadenceDays?: 3 | 7;
+  /** False: "Chỉ cần cân", Hôm nay asks for no food. Missing from an older copy: asked for. */
+  logFood?: boolean;
 };
 
 export type GoalValue = Pick<Profile, "goal" | "ratePctPerWeek">;

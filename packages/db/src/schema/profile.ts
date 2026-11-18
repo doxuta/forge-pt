@@ -73,6 +73,11 @@ export const profiles = pgTable(
     gymHasAc: boolean("gym_has_ac"),
     /** How often the app asks for the tape measurements: every 7 or every 3 days. */
     measureCadenceDays: smallint("measure_cadence_days").$type<3 | 7>().notNull().default(7),
+    /**
+     * False: "Chỉ cần cân". Hôm nay stops asking for food (no food rows, no rings, no missed-days
+     * ask); the check-in's rules are the same, fed by the weigh-ins as before.
+     */
+    logFood: boolean("log_food").notNull().default(true),
     /** Priority muscles: null = Forge picks them, [] = none, else the owner's (at most 3). */
     focusMuscles: text("focus_muscles").array().$type<FocusMuscle[]>(),
     /** The day the owner's set last changed; null unless the owner picked. */

@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { FoodLogSheet } from "../components/food/FoodLogSheet.tsx";
@@ -13,11 +14,13 @@ import { NextSessionCard } from "../components/NextSessionCard.tsx";
 import { SummaryCard } from "../components/SummaryCard.tsx";
 import { SyncWaiting } from "../components/SyncWaiting.tsx";
 import { TabPage } from "../components/TabPage.tsx";
-import { TargetCard } from "../components/TargetCard.tsx";
+import { savedTargets, TargetCard, targetsQueryOptions } from "../components/TargetCard.tsx";
 import { TodayChecklist } from "../components/TodayChecklist.tsx";
 import { TodayDone, useTodayDone } from "../components/TodayDone.tsx";
 import { GlassButton } from "../components/ui.tsx";
+import { WeighOnlyCard } from "../components/WeighOnlyCard.tsx";
 import { useActiveSession } from "../data/activeSession.ts";
+import { useFoodNow } from "../data/food.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { t } from "../lib/i18n.ts";
 import { dayLabel } from "../lib/today.ts";
@@ -56,6 +59,10 @@ function Home() {
   const [note, setNote] = useState<UndoNote | null>(null);
   const [hidden, toggleHidden] = useHiddenNumbers();
   const slot = useRef<HTMLDivElement>(null);
+  // Read, never asked for here: TargetCard does that (after the profile check).
+  const targets = useQuery({ ...targetsQueryOptions, enabled: false }).data ?? savedTargets();
+  const weighOnly = targets?.logFood === false;
+  const ateToday = (useFoodNow(targets).data?.items.length ?? 0) > 0;
   const openLog = () => setLogging(true);
   const openSheet = (next: LogSheet | null) => {
     setSheet(next);
@@ -93,10 +100,15 @@ function Home() {
         }}
       />
       <MissedDays onNote={setNote} />
-      <SummaryCard onDetails={() => setDetail(true)} onLog={openLog} />
+      {weighOnly ? (
+        <WeighOnlyCard />
+      ) : (
+        <SummaryCard onDetails={() => setDetail(true)} onLog={openLog} />
+      )}
       <Highlights />
       <MeasureDue />
-      <MealsCard onNote={setNote} onLog={openLog} />
+      {/* "Chỉ cần cân": no empty card asking for a first meal; what he does log still shows. */}
+      {(!weighOnly || ateToday) && <MealsCard onNote={setNote} onLog={openLog} />}
       <IfThenCard />
       <TargetCard open={detail} onClose={() => setDetail(false)} />
       {logging && <FoodLogSheet onClose={closeLog} onNote={setNote} />}

@@ -1,0 +1,1 @@
+ALTER TABLE "profiles" ADD COLUMN "log_food" boolean DEFAULT true NOT NULL;

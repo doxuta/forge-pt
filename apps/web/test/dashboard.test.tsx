@@ -1011,3 +1011,67 @@ it("says when a wake time still to come goes under the night before", async () =
     vi.useRealTimers();
   }
 });
+
+it("in Chỉ cần cân asks for no food: the week's weigh-ins, the trend and the change in a usual dish", async () => {
+  const today = localDate(new Date());
+  openToday(
+    {
+      logFood: false,
+      recentWeighIns: [{ day: today, kg: 56.8, status: "ok" }],
+      trendKg: 56.74,
+      rateKgPerWeek: 0.2,
+      weekChange: { fromKcal: 2360, toKcal: 2480, undone: false },
+    },
+    [],
+    "/",
+    {
+      "/api/food/recent": [
+        200,
+        {
+          items: [
+            {
+              foodId: null,
+              name: "Bún bò Huế",
+              size: null,
+              quantity: 1,
+              kcal: 550,
+              proteinG: 27,
+              fatG: 16,
+              carbG: 70,
+              estimate: true,
+            },
+            {
+              foodId: null,
+              name: "Bánh mì đen",
+              size: null,
+              quantity: 1,
+              kcal: 119,
+              proteinG: 4,
+              fatG: 1,
+              carbG: 23,
+              estimate: true,
+            },
+          ],
+        },
+      ],
+    },
+  );
+  const week = await screen.findByRole("region", { name: "Tuần này" });
+  expect(within(week).getByText("1/4 lần")).toBeInTheDocument();
+  expect(
+    within(week).getByText("Thêm 3 lần nữa thì thứ Hai Forge chỉnh được calo."),
+  ).toBeInTheDocument();
+  expect(within(week).getByText("56,7 kg")).toBeInTheDocument();
+  expect(within(week).getByText("đang tăng 0,2 kg mỗi tuần")).toBeInTheDocument();
+  expect(
+    await within(week).findByText("Thứ Hai Forge tăng 120 kcal: khoảng thêm Bánh mì đen mỗi ngày."),
+  ).toBeInTheDocument();
+  // No rings, no food rows, no empty meals card asking for a first meal.
+  expect(screen.queryByRole("region", { name: "Chỉ tiêu" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Bữa ăn" })).toBeNull();
+  const list = await screen.findByRole("region", { name: "Việc cần làm" });
+  expect(within(list).queryByText("Ăn đủ đạm")).toBeNull();
+  expect(within(list).queryByText("Ăn đủ calo")).toBeNull();
+  expect(within(list).getByText("0/3 xong")).toBeInTheDocument();
+  expect(screen.queryByText(/Ghi bữa đầu tiên/)).toBeNull();
+});

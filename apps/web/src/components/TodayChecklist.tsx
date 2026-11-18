@@ -202,6 +202,7 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
   const foodLogged = (food?.items.length ?? 0) > 0;
   // "Ăn đủ, ngủ đủ" marked (Hỏi Forge): done, in his word, with no figure. Sleep is today's; the
   // food mark is the food day's, which before 04:00 is the day being lived.
+  const weighOnly = targets.logFood === false;
   const marked = targets.dayMarks?.find((m) => m.day === targets.day);
   const ateMarked = !!targets.dayMarks?.find((m) => m.day === foodNow.day)?.food && !foodLogged;
   const left = (n: number, unit: "g" | "kcal") =>
@@ -254,7 +255,8 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
                 detail: t("hôm nay nghỉ cũng được"),
                 state: "rest",
               },
-    ...(kidney
+    // "Chỉ cần cân": no food row asks for anything.
+    ...(kidney || weighOnly
       ? []
       : [
           {
@@ -270,7 +272,7 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
             state: ateMarked || (foodLogged && protein >= proteinTarget * ENOUGH) ? "done" : "todo",
           } satisfies Item,
         ]),
-    ...(noKcal
+    ...(noKcal || weighOnly
       ? []
       : [
           {
@@ -297,10 +299,14 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
     sleepMinutes: targets.sleepMinutes,
     easyOffered,
     proteinCeiling: kidney,
-    foodLogged,
+    // "Chỉ cần cân": the line speaks of training and sleep only, as with nothing logged.
+    foodLogged: foodLogged && !weighOnly,
     proteinLeft:
-      !foodLogged || kidney || protein >= proteinTarget * ENOUGH ? null : proteinTarget - protein,
-    kcalLeft: !foodLogged || noKcal || kcal >= kcalTarget * ENOUGH ? null : kcalTarget - kcal,
+      !foodLogged || weighOnly || kidney || protein >= proteinTarget * ENOUGH
+        ? null
+        : proteinTarget - protein,
+    kcalLeft:
+      !foodLogged || weighOnly || noKcal || kcal >= kcalTarget * ENOUGH ? null : kcalTarget - kcal,
     todo: total - count,
     hidden,
   });

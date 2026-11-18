@@ -393,6 +393,11 @@ export async function contextOf(
         .map((n) => `“${n.text}”`)
         .join("; ")}.`,
     );
+  // "Chỉ cần cân": he chose not to log food, so the chat does not ask him to.
+  if (targets?.logFood === false)
+    out.push(
+      "Người dùng đang ở chế độ Chỉ cần cân: họ không ghi món ăn. Không nhắc ghi món, không trách thiếu số liệu ăn uống; chỉ nói về calo hay đạm khi họ hỏi. Forge vẫn chỉnh calo mỗi thứ Hai từ số cân.",
+    );
   // The days he left unlogged and those he marked "ăn đủ, ngủ đủ" (day_mark), for "tự điền giúp".
   if (targets?.unlogged?.length)
     out.push(
