@@ -440,9 +440,22 @@ export async function loadTargets(db: Db, userId: string, now: Date): Promise<To
     .map(toRecord)
     .reduce((d, r) => (r.effectiveFrom < d ? r.effectiveFrom : d), s.today);
   const gaps = await logGaps(db, userId, now, first);
+  // Before 04:00 the evening before is still being lived (foodDayAt): its own targets, as targetsOn
+  // reads a past day, for Hôm nay's food. No extra read: the rows, the body and the sports of that
+  // day are already here. This week's row, written above on a Monday, takes effect today and is
+  // left out by viewOn.
+  const livingDay = foodDayAt(now);
+  const lived = livingDay === s.today ? null : viewOn(records, s.ctxOn(livingDay), livingDay);
   return {
     ...view,
     ...gaps,
+    ...(lived && {
+      living: {
+        day: livingDay,
+        targetKcal: lived.targetKcal + (s.sportByDay.get(livingDay) ?? 0),
+        proteinG: lived.macros.proteinG,
+      },
+    }),
     day: s.today,
     sportKcal: s.sportByDay.get(s.today) ?? 0,
     dayFlag: s.todayFlag,
