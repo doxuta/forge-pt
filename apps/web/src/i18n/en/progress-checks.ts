@@ -2,8 +2,8 @@
 export default {
   "Forge cần ít nhất {n} lần cân dùng được mỗi tuần để chỉnh calo (không tính ngày khác thường hay số khác xa chưa xác nhận).":
     "Forge needs at least {n} usable weigh-ins a week to adjust your calories (off days and unconfirmed far-off numbers don't count).",
-  "Cứ ăn đúng chỉ tiêu và cân đều mỗi sáng.":
-    "Keep eating to your targets and weighing in every morning.",
+  "Cứ ăn đúng chỉ tiêu và cân đều sau khi dậy.":
+    "Keep eating to your targets and weighing in after you wake up.",
   "Đang lên cân, chưa thấy sức nâng hay số đo cơ tăng.":
     "Gaining weight; no sign yet of stronger lifts or bigger muscles.",
   "Cơ đang lên: đúng hướng.": "Building muscle: on track.",

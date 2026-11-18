@@ -3052,8 +3052,8 @@ export function analyzeBody(x: BodyAnalysisInput): BodyAnalysis {
       "missing.weigh",
       { kind: "weighIn" },
       lit(
-        "Cân ít nhất 4 buổi sáng mỗi tuần; sau 4 tuần Forge mới nói được cân có tăng đúng nhịp không.",
-        "Weigh in at least 4 mornings a week; after 4 weeks Forge can tell whether your weight is on pace.",
+        "Cân ít nhất 4 ngày mỗi tuần; sau 4 tuần Forge mới nói được cân có tăng đúng nhịp không.",
+        "Weigh in at least 4 days a week; after 4 weeks Forge can tell whether your weight is on pace.",
       ),
       lit("biết cân có đúng nhịp không", "whether your weight is on pace"),
     );

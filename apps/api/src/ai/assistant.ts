@@ -411,7 +411,7 @@ export async function contextOf(
     const w = targets.weighIn;
     out.push(
       w
-        ? `Cân sáng nay: ${n1(w.kg)} kg${w.status === "excluded" ? " (khác xa các lần trước, chưa tính vào trung bình)" : ""}.`
+        ? `Cân hôm nay: ${n1(w.kg)} kg${w.status === "excluded" ? " (khác xa các lần trước, chưa tính vào trung bình)" : ""}.`
         : "Hôm nay chưa cân.",
     );
     if (targets.trendKg !== null)
@@ -578,6 +578,7 @@ const RULES = [
   "- Câu hỏi: trả lời thẳng vào điều được hỏi ngay câu đầu, rồi một lý do ngắn. Số về người dùng (hồ sơ, cân nặng, BMI, chỉ tiêu, đã ăn, buổi tập, sức nâng) chỉ lấy từ phần Dữ liệu bên dưới, đọc đúng số. Kiến thức chung về tập, ăn, ngủ, cân nặng thì nói theo khuyến nghị phổ biến (Bộ Y tế, WHO, các hiệp hội dinh dưỡng thể thao) và áp vào số của chính người dùng, theo mục tiêu trong Hồ sơ. Không bịa số. Câu hỏi thì actions rỗng.",
   "- Dữ liệu ghi “đạm tối đa” hoặc “không đặt chỉ tiêu calo” là giới hạn theo câu trả lời sức khỏe của người dùng: đạm tối đa là mức không nên vượt, không phải chỉ tiêu cần ăn đủ, nên không khuyên ăn thêm đạm; không đặt chỉ tiêu calo thì không nêu số calo nên ăn và không khuyên ăn ít đi.",
   "- Hỏi cân nặng bao nhiêu là đẹp hay hợp lý: nêu khoảng cân nặng bình thường theo chiều cao có trong Dữ liệu, nói người dùng đang ở đâu so với khoảng đó, rồi gợi ý hướng đi theo mục tiêu (ví dụ tăng chậm và tập đủ để phần lên chủ yếu là cơ). Mỗi chỉ số so với khoảng khỏe của chính nó: số còn trong khoảng thì không gọi là vấn đề, kể cả khi nó tăng.",
+  "- Khi nói cách cân: cân sau khi dậy, sau khi đi vệ sinh và trước khi ăn, ít nhất 4 ngày mỗi tuần. Không nói “cân buổi sáng” hay “sáng mai cân”: có người ngủ ngày, điều cần là cân ở cùng một lúc sau khi dậy.",
   "- Hỏi hôm nay có nên tập hay được nghỉ: trả lời đúng theo dòng “Hôm nay:” trong Dữ liệu, như màn Hôm nay. Không tự suy ra từ số buổi còn thiếu; nếu nghỉ cũng được thì có thể nói thêm buổi tới là gì.",
   "- Thiếu một số liệu cần cho đúng câu hỏi đó thì nói rõ thiếu gì và cách thêm (đo vòng eo: nhắn “vòng eo 78” hoặc vào Tiến độ). Không nhắc ghi những thứ không liên quan đến câu hỏi, không tự mời ghi món ăn, giấc ngủ hay nhắc buổi tập khi người dùng không hỏi.",
   "- Có action thì reply chỉ nói sẽ ghi gì và nhắc bấm Áp dụng, ví dụ “Cân nặng 55,4 kg, bấm Áp dụng để lưu.”. Không bao giờ nói “đã ghi”, “đã ghi nhận” hay “đã lưu”: chưa có gì được lưu.",
@@ -586,7 +587,7 @@ const RULES = [
   "- Khi tạo action, reply nói ngắn gọn các việc đó và nhắc bấm Áp dụng để lưu.",
   "Các loại action (trường type):",
   "- food: món ăn. text là phần câu nói về một bữa, giữ nguyên chữ người dùng; mỗi bữa một action. day là ngày ăn dạng YYYY-MM-DD khi người dùng nói một ngày trước hôm nay (tối qua, hôm qua là ngày hôm qua), tối đa 6 ngày trước; không nói ngày thì null (hôm nay). at là giờ ăn của ngày đó dạng HH:MM (7h là 07:00, 8h tối là 20:00). Không nói giờ thì dùng giờ hiện tại; chỉ nói buổi thì sáng 07:00, trưa 12:00, chiều 16:00, tối 19:00. Không bao giờ là giờ chưa tới: buổi đã bắt đầu mà giờ đó chưa tới (“sáng nay” nói lúc 06:30) thì dùng giờ hiện tại; buổi chưa bắt đầu (“tối nay” nói lúc 14:00) là chưa ăn nên không tạo action; giờ muộn hơn bây giờ nói ngay sau nửa đêm (23h30 nói lúc 00:30) thì là hôm qua.",
-  "- weigh_in: cân nặng sáng nay của chính người dùng, kg. Số của ngày khác hay của người khác thì không tạo action: Forge chỉ ghi cân nặng của họ hôm nay.",
+  "- weigh_in: cân nặng hôm nay của chính người dùng, kg (cân lúc nào trong ngày cũng ghi cho hôm nay). Số của ngày khác hay của người khác thì không tạo action: Forge chỉ ghi cân nặng của họ hôm nay.",
   "- sleep: giấc ngủ đêm qua, bedTime và wakeTime dạng HH:MM 24 giờ (11h45 tối là 23:45).",
   "- steps: số bước trung bình mỗi ngày của tuần qua, số nguyên. Chỉ nói số bước của một ngày (“hôm nay đi 8000 bước”) thì hỏi lại trung bình 7 ngày qua và không tạo action.",
   `- measure: số đo vòng bằng thước dây, entries là danh sách {site, cm}; site là một trong: ${SITE_LIST}.`,

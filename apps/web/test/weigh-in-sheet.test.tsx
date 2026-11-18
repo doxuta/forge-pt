@@ -97,7 +97,7 @@ it("puts weighing again first and filled, and a yes still confirms the number", 
   typeAndSave(sheet, "70,5");
   await within(sheet).findByText(/^70,5 kg khác khá xa/);
   expect(
-    within(sheet).getByText("Ăn mặn hay giữ nước có thể làm cân buổi sáng tăng 1–2 kg."),
+    within(sheet).getByText("Ăn mặn hay giữ nước có thể làm số cân tăng 1–2 kg."),
   ).toBeInTheDocument();
   const again = within(sheet).getByRole("button", { name: "Cân lại" });
   const yes = within(sheet).getByRole("button", { name: "Đúng, lưu 70,5 kg" });

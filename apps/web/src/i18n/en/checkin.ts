@@ -7,8 +7,8 @@ export default {
     "You said you ate off target in the week from Monday, {off}, so Forge leaves it out. Forge will adjust calories from Monday, {day} at the earliest, if you eat close to target in the weeks until then.",
   "Tuần qua Forge dùng được {n} lần cân của bạn (không tính ngày khác thường hay số khác xa chưa xác nhận).":
     "Forge could use {n} of your weigh-ins from last week (sick days, days away and unconfirmed far-off numbers don't count).",
-  "Cân ít nhất {min} buổi sáng mỗi tuần thì Forge mới chỉnh calo.":
-    "Weigh in at least {min} mornings a week so Forge can adjust calories.",
+  "Cân ít nhất {min} ngày mỗi tuần thì Forge mới chỉnh calo.":
+    "Weigh in at least {min} days a week so Forge can adjust calories.",
   "Forge chưa đủ số cân để chỉnh calo.":
     "Forge doesn't have enough weigh-ins to adjust calories yet.",
   "Còn thiếu {n} lần cân.": "{n} more weigh-in needed.|{n} more weigh-ins needed.",

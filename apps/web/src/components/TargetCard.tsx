@@ -79,7 +79,7 @@ export const NO_KCAL_TARGET_SHORT = "Mang thai hoặc cho con bú: Forge không 
 export const noKcalTarget = (x: { status: CheckinStatus } | null | undefined): boolean =>
   x?.status === "paused_screening";
 
-const LEARNING = "Forge đang làm quen với cơ thể bạn: cân thêm vài sáng nữa để chỉ tiêu sát hơn.";
+const LEARNING = "Forge đang làm quen với cơ thể bạn: cân thêm vài ngày nữa để chỉ tiêu sát hơn.";
 const STATUS_TEXT: Partial<Record<CheckinStatus, string>> = {
   calibrating: LEARNING,
   few_weighins: LEARNING,
@@ -116,7 +116,7 @@ export function holdLine(status: CheckinStatus, p: Reason["params"] = {}): strin
           n: p.last7,
         },
       ),
-      t("Cân ít nhất {min} buổi sáng mỗi tuần thì Forge mới chỉnh calo.", {
+      t("Cân ít nhất {min} ngày mỗi tuần thì Forge mới chỉnh calo.", {
         min: CHECKIN.minLast7,
       }),
     ].join(" ");

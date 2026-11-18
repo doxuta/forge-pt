@@ -89,7 +89,7 @@ it("shows today's calories, protein and the weigh-in button", async () => {
   expect(within(card()).getByText("Chất xơ 21–33 g")).toBeInTheDocument();
   expect(
     screen.getByText(
-      "Forge đang làm quen với cơ thể bạn: cân thêm vài sáng nữa để chỉ tiêu sát hơn.",
+      "Forge đang làm quen với cơ thể bạn: cân thêm vài ngày nữa để chỉ tiêu sát hơn.",
     ),
   ).toBeInTheDocument();
   const weigh = await weighButton();
@@ -195,7 +195,7 @@ it("names the Monday a calendar-held target waits for, never asking to weigh mor
       "Forge đang làm quen với cơ thể bạn và sẽ chỉnh calo sớm nhất từ thứ Hai 30/11.",
     ),
   ).toBeInTheDocument();
-  expect(screen.queryByText(/cân thêm vài sáng/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/cân thêm vài ngày/)).not.toBeInTheDocument();
 });
 
 it("asks to recheck at the band edge", async () => {
@@ -311,7 +311,7 @@ it("logs a weigh-in typed with a decimal comma", async () => {
   const sheet = screen.getByRole("dialog", { name: "Nhập cân nặng hôm nay" });
   expect(
     within(sheet).getByText(
-      "Cân buổi sáng, sau khi đi vệ sinh và trước khi ăn. Nên cân ít nhất 4 ngày mỗi tuần.",
+      "Cân sau khi dậy, sau khi đi vệ sinh và trước khi ăn. Nên cân ít nhất 4 ngày mỗi tuần.",
     ),
   ).toBeInTheDocument();
   const input = within(sheet).getByLabelText("Cân nặng (kg)");

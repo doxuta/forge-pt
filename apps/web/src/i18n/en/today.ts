@@ -45,7 +45,7 @@ export default {
   "{count}/{total} xong": "{count}/{total} done",
   "Xong: ": "Done: ",
   "Chưa: ": "To do: ",
-  "Cân buổi sáng": "Morning weigh-in",
+  "Cân sau khi dậy": "Weigh in after waking",
   "Ghi giấc ngủ đêm qua": "Log last night's sleep",
   "ngủ {hours}": "slept {hours}",
   "Nghỉ ngơi vì ốm": "Rest while sick",
@@ -192,8 +192,8 @@ export default {
   "Đặt kế hoạch “nếu… thì…”": "Set an if-then plan",
 
   // Chi tiết chỉ tiêu (TargetCard)
-  "Forge đang làm quen với cơ thể bạn: cân thêm vài sáng nữa để chỉ tiêu sát hơn.":
-    "Forge is still getting to know your body: weigh in a few more mornings to sharpen your targets.",
+  "Forge đang làm quen với cơ thể bạn: cân thêm vài ngày nữa để chỉ tiêu sát hơn.":
+    "Forge is still getting to know your body: weigh in a few more days to sharpen your targets.",
   "Khi bạn mang thai hoặc cho con bú, Forge không đặt chỉ tiêu calo: nhu cầu cao hơn mức giữ cân vài trăm kcal mỗi ngày (từ quý 2 của thai kỳ, và khoảng 350–460 kcal mỗi ngày khi cho con bú hoàn toàn) và đổi theo từng tuần. Hãy ăn theo cảm giác đói no và theo lời dặn của bác sĩ hoặc nữ hộ sinh.":
     "While you're pregnant or breastfeeding, Forge sets no calorie target: you need a few hundred kcal a day more than maintenance (from the second trimester, and about 350–460 kcal a day when breastfeeding exclusively), and it changes week by week. Eat to your hunger and follow your doctor's or midwife's advice.",
   "Mang thai hoặc cho con bú: Forge không đặt chỉ tiêu calo.":

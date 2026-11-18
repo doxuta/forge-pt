@@ -230,7 +230,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Một nghiên cứu khác với 1.754 người thấy cơ thể bù lại trung bình 28% năng lượng tiêu cho vận động, và mức bù khác nhau nhiều giữa người với người, nên không công thức nào đoán trước được cho từng người. " +
       "Mỗi tuần chỉ tiêu đổi tối đa 150 kcal mỗi ngày, và số tính từ cân được giữ tới 115% ước tính theo công thức. " +
       "Tuần nào bạn trả lời “Gần đúng” về lượng ăn, Forge tin cân của bạn và cho lượng calo giữ cân vượt giới hạn 115% đó. " +
-      "Nếu cân vẫn đứng yên, hãy kiểm tra lại: bạn có ăn gần đúng chỉ tiêu và cân ít nhất 4 buổi sáng mỗi tuần không?",
+      "Nếu cân vẫn đứng yên, hãy kiểm tra lại: bạn có ăn gần đúng chỉ tiêu và cân ít nhất 4 ngày mỗi tuần không?",
     titleEn: "Eating a lot but not gaining",
     bodyEn:
       "Some people eat a lot and still struggle to gain, because the body burns more when overfed; Forge handles this by working out maintenance from your own weight. " +
@@ -240,7 +240,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Another study of 1,754 people found the body offsets on average 28% of the energy spent on exercise, and the offset varies a lot between people, so no formula can predict it for each person. " +
       "Each week the target moves at most 150 kcal a day, and the number from weigh-ins is held to 115% of the formula estimate. " +
       "In any week you answer “About right” on your eating, Forge trusts your weigh-ins and lets maintenance go past that 115% limit. " +
-      "If your weight still won't budge, check: are you eating close to your target and weighing in at least 4 mornings a week?",
+      "If your weight still won't budge, check: are you eating close to your target and weighing in at least 4 days a week?",
     sources: [LEVINE_1999, CAREAU_2021],
     readFrom: ["checkin.recheck"],
   },
@@ -508,7 +508,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
     topicId: "edu.weigh.daily_ok",
     titleVi: "Cân mỗi ngày để làm gì",
     bodyVi:
-      "Cân mỗi sáng giúp Forge lọc nhiễu: một lần cân riêng lẻ nói được rất ít, vì cân lên xuống theo nước và thức ăn trong người. " +
+      "Cân mỗi ngày sau khi dậy giúp Forge lọc nhiễu: một lần cân riêng lẻ nói được rất ít, vì cân lên xuống theo nước và thức ăn trong người. " +
       "Càng nhiều lần cân, cân nặng trung bình càng sát thực tế; Forge cần ít nhất 4 lần cân trong 7 ngày trước thứ Hai để chỉnh calo của tuần. " +
       "Bằng chứng về cân đều đặn đến từ người giảm cân. " +
       "Tổng hợp 17 nghiên cứu ở người lớn đang điều trị giảm cân: cân đều đi kèm giảm được nhiều cân hơn, và không đi kèm trầm cảm hay lo âu. " +
@@ -517,7 +517,7 @@ export const NUTRITION_TOPICS: TopicCard[] = [
       "Với bạn, cân đều là để Forge thấy cân nặng đang đi về đâu và chỉnh calo đúng hướng; quên vài ngày cũng không sao.",
     titleEn: "Why weigh in every day",
     bodyEn:
-      "Weighing in each morning helps Forge filter out noise: a single weigh-in says very little, because weight moves with the water and food in your body. " +
+      "Weighing in each day after you wake up helps Forge filter out noise: a single weigh-in says very little, because weight moves with the water and food in your body. " +
       "The more weigh-ins, the closer your average weight is to reality; Forge needs at least 4 weigh-ins in the 7 days before Monday to adjust the week's calories. " +
       "The evidence on regular weighing comes from people losing weight. " +
       "A review of 17 studies in adults in weight-loss treatment: regular weighing went with more weight lost, and not with depression or anxiety. " +

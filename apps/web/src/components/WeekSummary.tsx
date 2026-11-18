@@ -208,7 +208,7 @@ export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
   if (v.kind === "unclear")
     return {
       text: t(
-        "Cân mỗi sáng trước khi ăn. Cân đều vài tuần là Forge biết bạn đang lên cơ hay lên mỡ.",
+        "Cân mỗi ngày sau khi dậy, trước khi ăn. Cân đều vài tuần là Forge biết bạn đang lên cơ hay lên mỡ.",
       ),
       metric: "weight",
     };
@@ -224,7 +224,7 @@ export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
   )
     return {
       text: t(
-        "Forge vừa chỉnh calo về {kcal} kcal theo các lần cân gần đây, để giữ đúng tốc độ đã chọn. Cứ ăn đúng chỉ tiêu mới và cân đều mỗi sáng.",
+        "Forge vừa chỉnh calo về {kcal} kcal theo các lần cân gần đây, để giữ đúng tốc độ đã chọn. Cứ ăn đúng chỉ tiêu mới và cân đều sau khi dậy.",
         { kcal: numberVi(moved.toKcal) },
       ),
       metric: "kcal",
@@ -238,8 +238,8 @@ export function nextAction(v: BodyVerdict, c: WeekCheck, rate: number): Action {
         c.checkinStatus === "adjusted" ||
         c.checkinStatus === "on_track" ||
         (c.checkinStatus === "recheck" && v.kind === "not_gaining")
-          ? t("Cứ ăn đúng chỉ tiêu và cân đều mỗi sáng, thứ Hai tới Forge sẽ xem lại calo.")
-          : t("Cứ ăn đúng chỉ tiêu và cân đều mỗi sáng."),
+          ? t("Cứ ăn đúng chỉ tiêu và cân đều sau khi dậy, thứ Hai tới Forge sẽ xem lại calo.")
+          : t("Cứ ăn đúng chỉ tiêu và cân đều sau khi dậy."),
       metric: "weight",
     };
   return { text: t("Giữ nguyên như tuần này."), metric: "keep" };

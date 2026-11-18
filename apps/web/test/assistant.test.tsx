@@ -712,16 +712,16 @@ it("opens an empty chat on a guide to what Forge does: a question goes out, a li
   let guide = within(sheet).getByRole("region", { name: "Cách dùng Hỏi Forge" });
   expect(within(guide).getByText("Ghi bữa ăn, Forge tự tra calo")).toBeInTheDocument();
   expect(within(guide).queryByText("Ghi hiệp đang tập")).toBeNull();
-  fireEvent.click(within(guide).getByRole("button", { name: "Sáng nay cân …" }));
-  expect(field).toHaveValue("Sáng nay cân ");
+  fireEvent.click(within(guide).getByRole("button", { name: "Hôm nay cân …" }));
+  expect(field).toHaveValue("Hôm nay cân ");
   fireEvent.change(field, { target: { value: "" } });
   fireEvent.click(within(guide).getByRole("button", { name: "Hôm nay còn thiếu bao nhiêu đạm?" }));
   expect(await within(sheet).findByText("Còn 88 g đạm.")).toBeInTheDocument();
   // Under way: the guide steps aside, quick lines sit over the field, and "Cách dùng" brings it back.
   expect(within(sheet).queryByRole("region", { name: "Cách dùng Hỏi Forge" })).toBeNull();
   const quick = within(sheet).getByRole("list", { name: "Gợi ý nhanh" });
-  fireEvent.click(within(quick).getByRole("button", { name: "Sáng nay cân …" }));
-  expect(field).toHaveValue("Sáng nay cân ");
+  fireEvent.click(within(quick).getByRole("button", { name: "Hôm nay cân …" }));
+  expect(field).toHaveValue("Hôm nay cân ");
   expect(within(sheet).queryByRole("list", { name: "Gợi ý nhanh" })).toBeNull();
   fireEvent.click(within(sheet).getByRole("button", { name: "Cách dùng" }));
   guide = within(sheet).getByRole("region", { name: "Cách dùng Hỏi Forge" });
@@ -771,8 +771,8 @@ it("speaks English when the app is in English, and asks the server to answer in 
 
     // A started line waits in the field with its trailing space; a question goes out at once.
     const field = within(sheet).getByLabelText("Ask, or have Forge log something");
-    fireEvent.click(within(guide).getByRole("button", { name: "This morning I weighed …" }));
-    expect(field).toHaveValue("This morning I weighed ");
+    fireEvent.click(within(guide).getByRole("button", { name: "Today I weighed …" }));
+    expect(field).toHaveValue("Today I weighed ");
     fireEvent.change(field, { target: { value: "" } });
     fireEvent.click(
       within(guide).getByRole("button", { name: "How much protein do I still need today?" }),

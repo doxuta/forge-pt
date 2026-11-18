@@ -127,8 +127,8 @@ export function todayHeadline(d: DayState): string {
 const ROW = "flex min-h-11 items-center gap-3 px-4 py-2";
 
 /**
- * "Việc hôm nay": the day's few things in one list, each ticked as it is done — the morning
- * weigh-in, last night's sleep, the session (or rest, or a sick day), protein and calories against
+ * "Việc hôm nay": the day's few things in one list, each ticked as it is done — the weigh-in
+ * after waking, last night's sleep, the session (or rest, or a sick day), protein and calories against
  * today's targets. A thing still to do is a button that opens what it asks for (`onOpen`); done and
  * rest rows stay plain. It reads the queries Hôm nay already holds and never fetches the targets.
  */
@@ -174,7 +174,7 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
   const items: Item[] = [
     {
       kind: "weigh",
-      label: t("Cân buổi sáng"),
+      label: t("Cân sau khi dậy"),
       detail: weighed && !hidden ? `${numberVi(weighed.kg)} kg` : undefined,
       // A marked day's weigh-in is left out, and no reminder asks for it: a number is still welcome.
       ...(weighed

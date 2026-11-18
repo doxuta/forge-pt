@@ -1419,7 +1419,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "weight.trend": {
     titleVi: "Cân nặng trung bình",
     bodyVi:
-      "Cân nặng trung bình gộp nhiều lần cân lại, nên nó cho biết bạn đang thật sự lên hay xuống cân và thường không nhảy theo từng buổi sáng. " +
+      "Cân nặng trung bình gộp nhiều lần cân lại, nên nó cho biết bạn đang thật sự lên hay xuống cân và thường không nhảy theo từng lần cân. " +
       "Cân nặng trung bình của bạn hiện là {trendKg} kg. " +
       "Forge tính lại trung bình từ {restartKg} kg vì bạn đã xác nhận số này ngày {restartDay}; từ giờ trung bình sẽ đi chậm theo các lần cân mới. " +
       "Lần cân gần nhất là {lastKg} kg, khác số trung bình vì số trên cân lên xuống theo nước, muối và bữa ăn mỗi ngày. " +
@@ -1429,10 +1429,10 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Khi bạn nhập một số khác xa trung bình, Forge hỏi lại; nếu bạn xác nhận số đó là thật, Forge tính trung bình lại từ chính số đó. " +
       "Cân nặng lên xuống khoảng 0,35% trong tuần: thường tăng cuối tuần và giảm vào ngày thường. " +
       "Vì vậy Forge nhìn trung bình và tốc độ của 14 ngày gần nhất, không nhìn từng lần cân. " +
-      "Cách cân: buổi sáng, sau khi đi vệ sinh, trước khi ăn, ít nhất 4 ngày mỗi tuần.",
+      "Cách cân: sau khi dậy, sau khi đi vệ sinh, trước khi ăn, ít nhất 4 ngày mỗi tuần.",
     titleEn: "Average weight",
     bodyEn:
-      "Your average weight blends many weigh-ins, so it shows whether you're really gaining or losing and usually doesn't jump around with each morning. " +
+      "Your average weight blends many weigh-ins, so it shows whether you're really gaining or losing and usually doesn't jump around with each weigh-in. " +
       "Your average weight is now {trendKg} kg. " +
       "Forge restarted the average from {restartKg} kg because you confirmed that number on {restartDay}; from here the average follows new weigh-ins slowly. " +
       "Your latest weigh-in was {lastKg} kg, different from the average because the scale moves with water, salt and meals every day. " +
@@ -1442,7 +1442,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "When you enter a number far from your average, Forge asks again; if you confirm it's real, Forge restarts the average from that number. " +
       "Weight moves about 0.35% within a week: usually up at the weekend and down on weekdays. " +
       "That's why Forge looks at the average and the rate over the last 14 days, not at single weigh-ins. " +
-      "How to weigh: in the morning, after the toilet, before eating, at least 4 days a week.",
+      "How to weigh: after you wake up, after the toilet, before eating, at least 4 days a week.",
     sources: [
       TURICCHI,
       forge(
@@ -1560,7 +1560,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Số Forge tính từ cân của bạn khác xa công thức, nên Forge dừng ở một giới hạn và nhờ bạn xem lại cách ăn, cách cân. " +
       "Theo công thức, lượng calo giữ cân của bạn khoảng {prior} kcal, và Forge chỉ dùng số tính từ cân trong khoảng {low}–{high} kcal. " +
       "Số của bạn đang chạm giới hạn {edge} của khoảng này, nên Forge dừng ở đó và không hạ chỉ tiêu thêm. " +
-      "Hãy xem lại: bạn có ăn gần đúng chỉ tiêu không, và có cân buổi sáng ít nhất 4 ngày mỗi tuần không?",
+      "Hãy xem lại: bạn có ăn gần đúng chỉ tiêu không, và có cân sau khi dậy ít nhất 4 ngày mỗi tuần không?",
     detailVi:
       "Khoảng Forge cho phép là 85–115% ước tính theo công thức; giới hạn trên được nâng tới số bạn đã xác nhận bằng “Gần đúng” nếu số đó cao hơn. " +
       "Giới hạn dưới luôn giữ, để bạn không ăn quá ít. " +
@@ -1572,7 +1572,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "The number Forge gets from your weigh-ins is far from the formula, so Forge stops at a limit and asks you to check how you eat and weigh. " +
       "By the formula, your maintenance is about {prior} kcal, and Forge only uses numbers from your weigh-ins within {low}–{high} kcal. " +
       "Your number has hit the {edge} limit of this range, so Forge stops there and won't lower your target further. " +
-      "Please check: are you eating close to your target, and weighing in the morning at least 4 days a week?",
+      "Please check: are you eating close to your target, and weighing in after you wake up at least 4 days a week?",
     detailEn:
       "The allowed range is 85–115% of the formula estimate; the upper limit rises to a number you've confirmed with “About right” if that's higher. " +
       "The lower limit always holds, so you never eat too little. " +

@@ -79,8 +79,8 @@ export default {
   "Không còn thay đổi nào để hoàn tác.": "Nothing left to undo.",
   "Chỉ tiêu tính lại gần như không đổi, nên Forge giữ {kcal}.":
     "Your recalculated target barely changed, so Forge keeps {kcal}.",
-  "Forge đang làm quen với cơ thể bạn. Cân thêm vài buổi sáng nữa rồi Forge mới chỉnh calo.":
-    "Forge is still getting to know your body. Weigh in a few more mornings before it adjusts calories.",
+  "Forge đang làm quen với cơ thể bạn. Cân thêm vài ngày nữa rồi Forge mới chỉnh calo.":
+    "Forge is still getting to know your body. Weigh in a few more days before it adjusts calories.",
   "Cảm ơn bạn đã cho biết.": "Thanks for letting Forge know.",
   "Forge giữ chỉ tiêu {kcal} tuần này.": "Forge keeps your target at {kcal} this week.",
   "Ăn đủ chỉ tiêu giúp tăng cơ và sức tập.":
@@ -90,8 +90,8 @@ export default {
   "Tuần nào bạn ăn gần đúng chỉ tiêu, Forge sẽ chỉnh tiếp.":
     "Forge resumes adjusting once you eat close to target for a week.",
   "Xem lại cách ăn và cách cân": "Check your eating and weigh-ins",
-  "Mức calo giữ cân Forge ước từ số cân của bạn đã chạm giới hạn, nên chỉ tiêu dừng ở {kcal}. Tuần qua bạn có ăn gần đúng chỉ tiêu và cân buổi sáng đều không?":
-    "Your maintenance estimate from your weigh-ins hit Forge's limit, so the target stays at {kcal}. Last week, did you eat close to target and weigh in most mornings?",
+  "Mức calo giữ cân Forge ước từ số cân của bạn đã chạm giới hạn, nên chỉ tiêu dừng ở {kcal}. Tuần qua bạn có ăn gần đúng chỉ tiêu và cân đều sau khi dậy không?":
+    "Your maintenance estimate from your weigh-ins hit Forge's limit, so the target stays at {kcal}. Last week, did you eat close to target and weigh in most days after waking up?",
   'Có thể bạn cần nhiều calo hơn. Nếu tuần qua bạn ăn gần đúng chỉ tiêu, hãy chọn "Gần đúng": chỉ khi đó Forge mới tăng chỉ tiêu quá giới hạn.':
     'You may need more calories. If you ate close to target last week, pick "About right": only then can Forge raise the target past its limit.',
   "Tuần qua bạn ăn thế nào so với chỉ tiêu?":

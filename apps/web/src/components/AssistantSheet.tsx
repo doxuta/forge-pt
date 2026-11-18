@@ -463,7 +463,7 @@ function ActionCard({
  */
 const GUIDE: Array<{ title: string; lines: string[] }> = [
   { title: "Ghi bữa ăn, Forge tự tra calo", lines: ["Trưa nay ăn cơm tấm sườn, trà đá"] },
-  { title: "Ghi cân nặng và số đo", lines: ["Sáng nay cân ", "Vòng eo 78, vòng ngực 92"] },
+  { title: "Ghi cân nặng và số đo", lines: ["Hôm nay cân ", "Vòng eo 78, vòng ngực 92"] },
   {
     title: "Ghi giấc ngủ và bước chân",
     lines: ["Đêm qua ngủ từ 23h đến 6h30", "Tuần qua trung bình 8000 bước mỗi ngày"],
@@ -497,7 +497,7 @@ function quickLines(now: Date): string[] {
   const h = now.getHours();
   const meal =
     h < 10 ? "Sáng nay ăn " : h < 15 ? "Trưa nay ăn " : h < 17 ? "Chiều nay ăn " : "Tối nay ăn ";
-  return [meal, PROTEIN_LEFT, "Sáng nay cân ", "Đêm qua ngủ từ "].map((line) => t(asked(line)));
+  return [meal, PROTEIN_LEFT, "Hôm nay cân ", "Đêm qua ngủ từ "].map((line) => t(asked(line)));
 }
 
 const lineText = (line: string) => (line.endsWith(" ") ? `${line}…` : line);

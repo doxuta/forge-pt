@@ -18,7 +18,7 @@ import { WhySheet } from "./WhySheet.tsx";
 // Each line below goes through t() where it is shown. LEARNING is the fallback for a hold whose
 // numbers did not come (see holdLine).
 const LEARNING =
-  "Forge đang làm quen với cơ thể bạn. Cân thêm vài buổi sáng nữa rồi Forge mới chỉnh calo.";
+  "Forge đang làm quen với cơ thể bạn. Cân thêm vài ngày nữa rồi Forge mới chỉnh calo.";
 const HELD_TEXT: Partial<Record<CheckinStatus, string>> = {
   calibrating: LEARNING,
   few_weighins: LEARNING,
@@ -223,7 +223,7 @@ export function CheckinBlock() {
                 <p className="font-semibold">{t("Xem lại cách ăn và cách cân")}</p>
                 <p>
                   {t(
-                    "Mức calo giữ cân Forge ước từ số cân của bạn đã chạm giới hạn, nên chỉ tiêu dừng ở {kcal}. Tuần qua bạn có ăn gần đúng chỉ tiêu và cân buổi sáng đều không?",
+                    "Mức calo giữ cân Forge ước từ số cân của bạn đã chạm giới hạn, nên chỉ tiêu dừng ở {kcal}. Tuần qua bạn có ăn gần đúng chỉ tiêu và cân đều sau khi dậy không?",
                     { kcal: kcal(targetKcal) },
                   )}
                   {/* Ruling P4: only "Gần đúng" lifts the upper edge; nothing opens the lower one. */}

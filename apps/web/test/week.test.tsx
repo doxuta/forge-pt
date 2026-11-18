@@ -580,7 +580,7 @@ it("asks to look again at eating and weighing at the band edge, with no question
   expect(await screen.findByText("Xem lại cách ăn và cách cân")).toBeInTheDocument();
   expect(
     screen.getByText(
-      "Mức calo giữ cân Forge ước từ số cân của bạn đã chạm giới hạn, nên chỉ tiêu dừng ở 2.110 kcal. Tuần qua bạn có ăn gần đúng chỉ tiêu và cân buổi sáng đều không?",
+      "Mức calo giữ cân Forge ước từ số cân của bạn đã chạm giới hạn, nên chỉ tiêu dừng ở 2.110 kcal. Tuần qua bạn có ăn gần đúng chỉ tiêu và cân đều sau khi dậy không?",
     ),
   ).toBeInTheDocument();
   expect(screen.queryByRole("group", { name: QUESTION })).not.toBeInTheDocument();
@@ -645,7 +645,7 @@ it("says when Forge is still learning the body or held by the health questions",
   });
   expect(
     await screen.findByText(
-      "Forge đang làm quen với cơ thể bạn. Cân thêm vài buổi sáng nữa rồi Forge mới chỉnh calo.",
+      "Forge đang làm quen với cơ thể bạn. Cân thêm vài ngày nữa rồi Forge mới chỉnh calo.",
     ),
   ).toBeInTheDocument();
   cleanup();

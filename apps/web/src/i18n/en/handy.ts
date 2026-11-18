@@ -16,8 +16,8 @@ export default {
     "The server didn't take {kg} kg from {day}, so it isn't counted.",
   "Máy chủ không nhận lần cân ngày {day} nên số đó chưa được tính.":
     "The server didn't take the weigh-in from {day}, so it isn't counted.",
-  "Hãy nhập lại số cân sáng nay. Nếu vẫn không được, xem lại ngày giờ trên điện thoại.":
-    "Enter this morning's weight again. If it still fails, check the date and time on your phone.",
+  "Hãy nhập lại số cân hôm nay. Nếu vẫn không được, xem lại ngày giờ trên điện thoại.":
+    "Enter today's weight again. If it still fails, check the date and time on your phone.",
   "Bỏ số đó": "Drop that number",
   "Có lần cân chưa lưu được": "A weigh-in wasn't saved",
 
