@@ -1312,3 +1312,39 @@ it("speaks English on the week screen when English is on", async () => {
     setLangForTest("vi");
   }
 });
+
+it("keeps the check-in mounted when the week arrives with a programme offer above it", async () => {
+  const fetchMock = openWeek();
+  // The week is held back: the check-in renders beside "Đang tải…" first.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const reply = fetchMock.getMockImplementation();
+  fetchMock.mockImplementation(async (input, init) => {
+    if (pathOf(input) !== "/api/week") return reply!(input, init);
+    await held;
+    const programme = {
+      days: 2,
+      planned: 4,
+      weeks: [
+        { weekStart: "2026-10-12", done: 3 },
+        { weekStart: "2026-10-19", done: 0 },
+      ],
+    };
+    return new Response(JSON.stringify({ ...WEEK, programme }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  });
+  const before = await screen.findByRole("region", { name: "Calo tuần này" });
+  expect(screen.queryByRole("region", { name: "Buổi tập" })).not.toBeInTheDocument();
+  release();
+  expect(
+    await screen.findByRole("region", { name: "Giáo án 2 buổi mỗi tuần" }),
+  ).toBeInTheDocument();
+  // The same block, not a new one in its place: a remount would ask the server again and drop
+  // an answer being given.
+  expect(before).toBeInTheDocument();
+  expect(checkin()).toBe(before);
+});

@@ -56,6 +56,7 @@ const TOPICS: Array<{
       "autoreg",
       "rir",
       "volume",
+      "programme",
       "focus",
       "time",
       "plyo",

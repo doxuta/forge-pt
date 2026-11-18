@@ -169,6 +169,13 @@
       "when": 1794989148468,
       "tag": "0023_log_food",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794989386220,
+      "tag": "0024_days_per_week_2_to_5",
+      "breakpoints": true
     }
   ]
 }

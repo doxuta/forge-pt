@@ -1,13 +1,17 @@
 import { exerciseById } from "@forge/content";
+import { dayFlags, programs } from "@forge/db";
 import {
+  addDays,
   blockIds,
   localDate,
+  PROGRAMME_SUGGEST,
   plyoContacts,
   projectSlots,
   projectWeek,
   type Reason,
   sessionMinutes,
   slotsLeft,
+  suggestProgramme,
   TEMPLATES,
   type WeekOverview,
   type WeekSession,
@@ -15,6 +19,7 @@ import {
   weekStartLocal,
   weekVolume,
 } from "@forge/engine";
+import { and, desc, eq, gte } from "drizzle-orm";
 import { Hono } from "hono";
 import type { AppDeps } from "../app.ts";
 import { type AuthVars, requireUser } from "../auth/middleware.ts";
@@ -67,6 +72,38 @@ export function weekRoutes(deps: AppDeps) {
       });
       // A plan pain left empty is no session to plan ("0 bài · 5 phút"); Hôm nay says rest.
       const plans = projectWeek(input, keys).filter((p) => p.exercises.length > 0);
+      // A programme of fewer days, offered after two thin weeks (suggestProgramme): only an offer,
+      // Tuần này saves it through the profile when the lifter taps it.
+      const userId = c.var.user.id;
+      const [[program], flags] = await Promise.all([
+        db
+          .select({ startedAt: programs.startedAt })
+          .from(programs)
+          .where(and(eq(programs.userId, userId), eq(programs.active, true)))
+          .orderBy(desc(programs.startedAt))
+          .limit(1),
+        db
+          .select({ day: dayFlags.day })
+          .from(dayFlags)
+          .where(
+            and(
+              eq(dayFlags.userId, userId),
+              gte(dayFlags.day, addDays(weekStart, -7 * PROGRAMME_SUGGEST.weeks)),
+            ),
+          ),
+      ]);
+      const programme =
+        program &&
+        suggestProgramme({
+          today: localDate(at),
+          // A program has no days column: its template has one slot per training day.
+          daysPerWeek: slots.length,
+          programStart: localDate(program.startedAt),
+          sessionDays: sessions
+            .filter((s) => s.status === "done")
+            .map((s) => localDate(s.startedAt)),
+          flaggedDays: flags.map((f) => f.day),
+        });
       const slotName = (key: string) => slots.find((s) => s.key === key)?.nameVi ?? key;
 
       const overview: WeekOverview = {
@@ -126,6 +163,7 @@ export function weekRoutes(deps: AppDeps) {
         // Same target as /api/stats: one rest slot of slack per week.
         weekTarget: Math.max(1, slots.length - 1),
         templateSlots: slots.length,
+        ...(programme && { programme }),
       };
       return c.json(overview);
     },

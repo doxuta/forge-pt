@@ -1,5 +1,5 @@
 import { type DbOrTx, profiles, programs } from "@forge/db";
-import { type TemplateKey, templateForDays } from "@forge/engine";
+import { type DaysPerWeek, type TemplateKey, templateForDays } from "@forge/engine";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -38,8 +38,8 @@ export function programRoutes(deps: AppDeps) {
         .from(profiles)
         .where(eq(profiles.userId, userId));
       if (!profile) throw new HTTPException(409, { message: "Cần điền hồ sơ trước" });
-      // The profiles CHECK keeps daysPerWeek at 4 or 5.
-      const templateKey = templateForDays(profile.daysPerWeek as 4 | 5);
+      // The profiles CHECK keeps daysPerWeek at 2 to 5.
+      const templateKey = templateForDays(profile.daysPerWeek as DaysPerWeek);
       const programId = await db.transaction((tx) =>
         replaceProgram(tx, userId, templateKey, now()),
       );

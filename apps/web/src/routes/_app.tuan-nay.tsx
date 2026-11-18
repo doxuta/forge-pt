@@ -19,6 +19,7 @@ import {
   EyeOffIcon,
 } from "../components/icons.tsx";
 import { BlockRows, refreshQueue, SkippedLine, savedLine } from "../components/NextSessionCard.tsx";
+import { ProgrammeOffer } from "../components/ProgrammeOffer.tsx";
 import { SessionPickSheet } from "../components/SessionPickSheet.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { GlassButton, LinkRow, MoreRow, Panel, Section } from "../components/ui.tsx";
@@ -358,14 +359,22 @@ function Week() {
         </GlassButton>
       }
     >
-      {/* Unreachable with no copy of this week saved: weekError asks for the network. */}
+      {/* The check-in is one block in all three branches: its key keeps it mounted when the week
+          loads, wherever it sits among the branch's siblings (the offer moved it down one, and it
+          was mounted again, asking the server twice).
+          Unreachable with no copy of this week saved: weekError asks for the network. */}
       {isError ? (
         <>
           <Panel>{weekError(error)}</Panel>
-          <CheckinBlock />
+          <CheckinBlock key="checkin" />
         </>
       ) : data ? (
         <>
+          {/* First, as it is about the whole week below. Saving it needs the server, so not on a
+              saved copy. */}
+          {data.programme && data.savedAt === undefined && (
+            <ProgrammeOffer offer={data.programme} />
+          )}
           <Section
             id="tuan-buoi-tap"
             title={t("Buổi tập")}
@@ -425,7 +434,7 @@ function Week() {
               </p>
             )}
           </Section>
-          <CheckinBlock />
+          <CheckinBlock key="checkin" />
           {/* A flat lift on a cut is no stall (spec §14), so "keep" has its own heading. */}
           {[
             {
@@ -501,6 +510,16 @@ function Week() {
                 {t("Cách Forge đếm số hiệp")}
               </MoreRow>
             </div>
+            {/* A 2- or 3-day programme sits under "nên 10–16" on purpose (templates.ts): said
+                once here, so the bars never read as sets he failed to do. */}
+            {data.templateSlots < 4 && (
+              <p className="mx-[calc(var(--margin)+16px)] mt-3 t-foot text-text-2">
+                {t(
+                  "Giáo án {slots} buổi tập ít hiệp hơn khoảng nên tập ở mỗi nhóm cơ. Đó là do số buổi của giáo án, không phải bạn tập thiếu.",
+                  { slots: data.templateSlots },
+                )}
+              </p>
+            )}
             {data.volume.some((v) => v.focus) && (
               <LinkRow className="mt-3" onClick={() => void navigate({ to: "/phan-tich" })}>
                 {t("Xem phân tích đầy đủ")}
@@ -512,7 +531,7 @@ function Week() {
       ) : (
         <>
           <Panel role="status">{t("Đang tải…")}</Panel>
-          <CheckinBlock />
+          <CheckinBlock key="checkin" />
         </>
       )}
       {/* Outside the week's branches: the catalog ships with the app, offline or with no program. */}

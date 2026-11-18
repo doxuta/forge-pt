@@ -137,7 +137,7 @@ const SCHOENFELD_2019_VOLUME: Source = {
 };
 
 // Every figure below is read from the abstract of the card's own source, except Forge's own settings,
-// which match the engine: the week target max(1, days − 1) of weekStreak for 4- or 5-day templates,
+// which match the engine: the week target max(1, days − 1) of weekStreak for every template,
 // the 25-minute short session, REST_SEC (120 s / 90 s), TARGET_RIR (2 / 1), REP_RANGE (6–10 / 10–20),
 // AUTOREG (a 1-rep miss is ignored, 2+ adjusts the next set), the advanced VOLUME_BAND (12–20) and
 // DELOAD (60% of the sets, +2 RIR).
@@ -168,13 +168,13 @@ export const TRAINING_TOPICS: TopicCard[] = [
     bodyVi:
       "Tập ít vẫn hơn không tập, nên Forge tính tuần đạt khi bạn thiếu tối đa một buổi. " +
       "Hướng dẫn năm 2020 của Tổ chức Y tế Thế giới khuyên mọi người lớn tập tăng sức cơ đều đặn, và nhắc rằng vận động một ít vẫn hơn không vận động. " +
-      "Forge tính một tuần là đạt khi bạn tập đủ số buổi của giáo án trừ một: 3 trên 4 buổi, hoặc 4 trên 5 buổi. " +
+      "Forge tính một tuần là đạt khi bạn tập đủ số buổi của giáo án trừ một: 3 trên 4 buổi, hoặc 4 trên 5 buổi; giáo án 2 buổi thì 1 buổi, giáo án 3 buổi thì 2 buổi. " +
       "Hôm bận, một buổi ngắn 25 phút vẫn được tính, nên giữ nhịp đều quan trọng hơn tập đủ mọi buổi.",
     titleEn: "Minimum workouts per week",
     bodyEn:
       "A little training still beats none, so Forge counts a week as done when you're at most one workout short. " +
       "The World Health Organization's 2020 guidelines advise every adult to do regular muscle-strengthening, and note that some activity is better than none. " +
-      "Forge counts a week as done when you complete your plan's workouts minus one: 3 of 4, or 4 of 5. " +
+      "Forge counts a week as done when you complete your plan's workouts minus one: 3 of 4, or 4 of 5; 1 on the 2-day program, 2 on the 3-day one. " +
       "On busy days a short 25-minute workout still counts, so keeping a steady rhythm matters more than doing every workout.",
     sources: [BULL_2020],
     readFrom: ["habit.minimum_session"],

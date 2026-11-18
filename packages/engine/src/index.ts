@@ -18,6 +18,7 @@ export * from "./girth.ts";
 export * from "./habit.ts";
 export * from "./inbody.ts";
 export * from "./note.ts";
+export * from "./programme.ts";
 export * from "./progress.ts";
 export * from "./progression.ts";
 export * from "./queue.ts";

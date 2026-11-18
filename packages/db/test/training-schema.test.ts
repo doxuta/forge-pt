@@ -76,7 +76,7 @@ describe("training schema", () => {
     expect(await db.select().from(setLogs)).toHaveLength(1);
   });
 
-  it("rejects an sRPE outside 1..10 and only allows 4 or 5 days", async () => {
+  it("rejects an sRPE outside 1..10 and only allows 2 to 5 days", async () => {
     const { db, userId, programId } = await seed();
     const session = (srpe: number) =>
       db.insert(sessions).values({
@@ -108,13 +108,14 @@ describe("training schema", () => {
     await expect(sport(11)).rejects.toThrow();
     await sport(1);
 
-    await expect(
-      db.insert(profiles).values({ ...profileRow(userId), daysPerWeek: 3 }),
-    ).rejects.toThrow();
-    await expect(
-      db.insert(profiles).values({ ...profileRow(userId), daysPerWeek: 6 }),
-    ).rejects.toThrow();
+    // Migration 0022: one programme each for 2, 3, 4 and 5 days, nothing outside them.
+    for (const daysPerWeek of [1, 6])
+      await expect(
+        db.insert(profiles).values({ ...profileRow(userId), daysPerWeek }),
+      ).rejects.toThrow();
     await db.insert(profiles).values({ ...profileRow(userId), daysPerWeek: 5 });
+    for (const daysPerWeek of [2, 3, 4])
+      await db.update(profiles).set({ daysPerWeek }).where(eq(profiles.userId, userId));
   });
 
   it("rejects a profile with a bad minutes, level, sex or goal", async () => {

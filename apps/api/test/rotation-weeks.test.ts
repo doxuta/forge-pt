@@ -59,7 +59,9 @@ const realJump = (id: string) => isRealJump(exerciseById(id));
 const lowerPlyo = (e: { exerciseId: string }) => isLowerPlyo(exerciseById(e.exerciseId));
 const upperPlyo = (e: { role: string; exerciseId: string }) => e.role === "plyo" && !lowerPlyo(e);
 
-type Template = "ulppl5" | "ul4";
+type Template = "ulppl5" | "ul4" | "fb2" | "fb3";
+/** The 2- and 3-day programmes: every session trains the whole body. */
+const fullBody = (t: Template) => t === "fb2" || t === "fb3";
 type Config = {
   template: Template;
   level: Level;
@@ -105,7 +107,7 @@ async function run(c: Config): Promise<Week[]> {
     goal: "gain",
     ratePctPerWeek: 0.25,
     level: c.level,
-    daysPerWeek: c.template === "ul4" ? 4 : 5,
+    daysPerWeek: TEMPLATES[c.template].slots.length,
     minutesPerSession: c.minutes,
     preferredTime: "18:30",
     gymHasAc: true,
@@ -215,7 +217,26 @@ function checkWeeks(c: Config, weeks: Week[]) {
     // Plyo on the lower-body days only.
     expectJumps(plans, label);
     const days = plyoDays(plans).map((p) => p.slotKey);
-    if (c.template === "ul4" && c.minutes === 60 && c.focus && c.level !== "advanced") {
+    const fb = fullBody(c.template);
+    // A full-body week: jumps open its first two sessions (2 a week), and each session keeps its
+    // leg lift, press and pull at the template's sets, whatever the level.
+    if (fb) {
+      for (const p of plans) {
+        const lifts = p.exercises.filter((e) => e.role !== "plyo");
+        const patterns = lifts.map((e) => exerciseById(e.exerciseId)?.pattern);
+        expect(lifts[0]?.role, `${label} ${p.slotKey} first lift`).toBe("main");
+        expect(["squat", "hinge", "lunge"], `${label} ${p.slotKey}`).toContain(patterns[0]);
+        expect(patterns, `${label} ${p.slotKey}`).toContain("horizontal_push");
+        expect(
+          patterns.some((x) => x === "horizontal_pull" || x === "vertical_pull"),
+          `${label} ${p.slotKey} pull`,
+        ).toBe(true);
+      }
+      // With a focus at 60 min the placements take the jump block's minutes (§4.4's order), in
+      // every session they go in: no jump session need stay.
+      if (c.focus) for (const d of days) expect(lowerDays(c.template).slice(0, 2)).toContain(d);
+      else expect(days, `${label} plyo sessions`).toEqual(lowerDays(c.template).slice(0, 2));
+    } else if (c.template === "ul4" && c.minutes === 60 && c.focus && c.level !== "advanced") {
       // Spec §4.5 asks for both lower days. §4.4 puts the focus before the lower plyo block, and at
       // 60 min ul4's lower_a has no minutes left for it: one jump session must stay (§4.5).
       expect(days.length, label).toBeGreaterThanOrEqual(1);
@@ -227,7 +248,11 @@ function checkWeeks(c: Config, weeks: Week[]) {
       const drills = p.exercises.filter(upperPlyo);
       if (drills.length === 0) continue;
       const day =
-        c.template === "ulppl5" ? ["push", "pull"] : c.minutes >= 75 ? ["upper_a", "upper_b"] : [];
+        c.template === "ulppl5"
+          ? ["push", "pull"]
+          : c.template === "ul4" && c.minutes >= 75
+            ? ["upper_a", "upper_b"]
+            : [];
       expect(day, `${label} ${p.slotKey} upper drill`).toContain(p.slotKey);
       expect(p.exercises.indexOf(drills[0] as PlannedSession["exercises"][number]), label).toBe(0);
       expect(
@@ -235,15 +260,22 @@ function checkWeeks(c: Config, weeks: Week[]) {
         label,
       ).toEqual([deload ? 2 : 3]);
     }
-    expect(new Set(plyo).size, `${label} plyo lifts`).toBeGreaterThanOrEqual(2);
+    if (!(fb && c.focus))
+      expect(new Set(plyo).size, `${label} plyo lifts`).toBeGreaterThanOrEqual(2);
     // Skill 1 has one real jump (squat-jump): two different jumps from intermediate up.
-    if (c.level !== "novice")
+    if (c.level !== "novice" && !(fb && c.focus))
       expect(new Set(plyo.filter(realJump)).size, `${label} jumps`).toBeGreaterThanOrEqual(2);
 
     // Core: ulppl5 on lower, push (fill), pull (fill), legs. ul4 has a fill only from 75 min
     // (spec §4.4), and an advanced ul4 upper day (24 sets) is past the 22-set cap without one.
     const coreDays = plans.filter((p) => p.exercises.some((e) => isCore(e.exerciseId)));
-    if (c.template === "ulppl5" || (c.minutes >= 75 && c.level !== "advanced"))
+    // A full-body session has its own core item, and no fill: every session, one lift each.
+    if (fb)
+      expect(
+        plans.map((p) => p.exercises.filter((e) => isCore(e.exerciseId)).length),
+        `${label} core lifts`,
+      ).toEqual(plans.map(() => 1));
+    else if (c.template === "ulppl5" || (c.minutes >= 75 && c.level !== "advanced"))
       expect(coreDays.length, `${label} core sessions`).toBeGreaterThanOrEqual(4);
     else
       expect(
@@ -261,14 +293,14 @@ function checkWeeks(c: Config, weeks: Week[]) {
       expect(abs, `${label} abs`).toBeGreaterThanOrEqual(c.level === "advanced" ? 8 : 10);
       expect(abs, `${label} abs`).toBeLessThanOrEqual(12);
     }
-    if (c.template === "ulppl5" && c.level === "intermediate" && !deload) {
+    if (((c.template === "ulppl5" && c.level === "intermediate") || fb) && !deload) {
       for (const p of plans) {
-        const slot = TEMPLATES.ulppl5.slots.find((s) => s.key === p.slotKey);
+        const slot = TEMPLATES[c.template].slots.find((s) => s.key === p.slotKey);
         for (const [i, item] of slot?.items.entries() ?? [])
           expect(
             p.exercises.find((e) => e.itemKey === `${p.slotKey}:${i}`)?.sets.length,
             `${label} ${p.slotKey}:${i} sets`,
-          ).toBe(item.sets.intermediate);
+          ).toBe(item.sets[c.level]);
       }
     }
   }
@@ -279,6 +311,8 @@ function checkWeeks(c: Config, weeks: Week[]) {
       for (const w of [b + 1, b + 2, b + 3])
         expect(lifts[w], `${name} ${kind} week ${w + 1}`).toEqual(lifts[b]);
     if (kind === "plyo" && c.level === "novice") continue;
+    // No jumps to rotate where the focus took the block's minutes.
+    if (kind === "plyo" && Object.keys(lifts[0] ?? {}).length === 0) continue;
     expect(lifts[4], `${name} ${kind} week 5`).not.toEqual(lifts[0]);
     expect(lifts[8], `${name} ${kind} week 9`).not.toEqual(lifts[4]);
   }
@@ -296,6 +330,25 @@ describe("twelve weeks of plyo and core (spec §4.5)", () => {
               checkWeeks(c, await simulate(c));
             }
         }, 120_000);
+
+  // The 2- and 3-day programmes through the same twelve weeks: sessions inside 60 minutes, the
+  // jump block on the week's first two, one core lift a session, 4-week rotation blocks.
+  for (const template of ["fb2", "fb3"] as const)
+    for (const level of LEVELS)
+      it(`whole catalog: ${template} ${level}, focus off and on`, async () => {
+        for (const focus of [false, true]) {
+          const c = { template, level, minutes: 60, focus };
+          const weeks = await simulate(c);
+          checkWeeks(c, weeks);
+          // The focus really places: a priority muscle gets a lift of its own each week.
+          if (focus)
+            for (const [w, wk] of weeks.entries())
+              expect(
+                wk.plans.some((p) => p.exercises.some((e) => e.itemKey.includes(":focus:"))),
+                `${template} ${level} week ${w + 1} focus lift`,
+              ).toBe(true);
+        }
+      }, 240_000);
 
   // A leg focus at 60 min wins the minutes (§4.4's order), so §4.5 asks only that one jump session
   // a week stays: on ulppl5 legs then has no block and lower keeps one jump.

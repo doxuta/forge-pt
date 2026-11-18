@@ -315,6 +315,7 @@ export const ANALYSIS = {
   logCheck: { days: 28, fullDays: 23, kcal: 350 }, // logs against weight, as a watch line
   proteinLowGPerKg: 1.3, // Tagawa 2021; "enough" is PROTEIN_OK × the target
   sessionsShare: 0.8, // of max(1, d − 1) a week, over the complete weeks
+  planLowMinDays: 4, // under it the programme is a full-body one, under the set floor by design
   programDays: 14, // training is read from two weeks into a program (§3)
   effort: { rir: 4, share: 0.3 },
   lifts: { min: 2, programDays: 42 },
@@ -2633,9 +2634,12 @@ export function gainOf(
         ),
       });
     // A major muscle the template gives no set at all is the worst case; no program, no reading.
+    // Nor on a 2- or 3-day programme: every major muscle sits under the floor there by design
+    // (templates.ts), longer sessions would not change it, and the days are his choice, never a
+    // fault to report.
     const planned = x.training.basePlanned;
     const short =
-      Object.keys(planned).length === 0
+      Object.keys(planned).length === 0 || p.daysPerWeek < ANALYSIS.planLowMinDays
         ? []
         : MAJOR_MUSCLES.filter((m) => (planned[m] ?? 0) < VOLUME_BAND[p.level][0]);
     if (short.length > 0)

@@ -1152,6 +1152,19 @@ describe("why muscle is not coming yet (§5.7, §10.3, §14.2)", () => {
       find(met({ training: training({ basePlanned: noLats }) }), "gain.plan_low")?.body.vi,
     ).toContain("dưới 10 hiệp mỗi tuần ở: xô.");
     expect(ids(met({ training: training({ basePlanned: {} }) }))).toEqual([]);
+    // A 2- or 3-day programme sits under the floor at every major muscle by design: its days are
+    // the lifter's choice, and longer sessions would not change it, so nothing is reported.
+    const fullBody = Object.fromEntries(Object.keys(BASE).map((m) => [m, 5]));
+    for (const daysPerWeek of [2, 3])
+      expect(
+        ids(
+          met({
+            profile: { ...input().profile, daysPerWeek },
+            training: training({ basePlanned: fullBody }),
+          }),
+        ),
+      ).toEqual([]);
+    expect(ids(met({ training: training({ basePlanned: fullBody }) }))).toEqual(["gain.plan_low"]);
   });
 
   it("checks the logs against the weight, says when all is in place, and leaves other goals be", () => {

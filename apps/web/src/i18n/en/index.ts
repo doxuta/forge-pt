@@ -17,6 +17,7 @@ import nextStep from "./next-step.ts";
 import notes from "./notes.ts";
 import onboarding from "./onboarding.ts";
 import polish from "./polish.ts";
+import programme from "./programme.ts";
 import progress from "./progress.ts";
 import progressChecks from "./progress-checks.ts";
 import session from "./session.ts";
@@ -70,4 +71,5 @@ export const EN: Readonly<Record<string, string>> = {
   ...foodPhoto,
   ...nextStep,
   ...weighOnly,
+  ...programme,
 };
