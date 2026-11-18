@@ -17,7 +17,9 @@
     <key>PATH</key>
     <string>/opt/homebrew/bin:/usr/local/bin:/Users/xuantai/.docker/bin:/usr/bin:/bin</string>
     <key>FORGE_BACKUP_DEST</key>
-    <string>/Users/xuantai/Library/Mobile Documents/com~apple~CloudDocs/ForgeBackups/nightly</string>
+    <string>/Users/xuantai/.config/forge/backups</string>
+    <key>FORGE_BACKUP_GIT</key>
+    <string>/Users/xuantai/.config/forge/backup-repo</string>
   </dict>
   <!-- 03:00 daily; if the Mac sleeps at that time launchd runs the job on wake. -->
   <key>StartCalendarInterval</key>

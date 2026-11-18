@@ -1,14 +1,16 @@
 #!/bin/bash
-# Encrypted Postgres backup: pg_dump -Fc | age -> a folder in iCloud Drive.
+# Encrypted Postgres backup: pg_dump -Fc | age -> a local folder, then a private git repo.
 # Run nightly by launchd (deploy/launchd/com.forge.backup.plist).
 #
 # The plaintext dump only exists in pipes: container stdout -> age -> .tmp file.
 #
-# FORGE_BACKUP_DEST (absolute path, required) is the destination folder. The plist sets it
-# to .../ForgeBackups/nightly/, a folder the launchd job creates itself. macOS only lets the
-# job list/prune/replace files it created (com.apple.macl), so manual runs must NOT write
-# there; use another folder, e.g.
-#   FORGE_BACKUP_DEST="$HOME/.config/forge/backups" ./scripts/backup.sh
+# FORGE_BACKUP_DEST (absolute path, required) is the local folder: ~/.config/forge/backups.
+# Not iCloud Drive: macOS (TCC) let the job write there but not list or prune it, so every run
+# ended in an error, and with iCloud full nothing left the Mac anyway.
+#
+# FORGE_BACKUP_GIT (optional) is a clone of the private backup repo. The new dump is copied in,
+# committed and pushed: the copy that survives this Mac. The dump is encrypted to backup.pub, so
+# the repo holds nothing readable without backup.key, which must be kept somewhere else too.
 set -euo pipefail
 
 # Compose files and relative paths live at the repo root.
@@ -17,6 +19,7 @@ cd "$(dirname "$0")/.."
 COMPOSE=(docker compose --env-file "$HOME/.config/forge/forge.env" -p forge)
 RECIPIENTS="$HOME/.config/forge/backup.pub"
 DEST_DIR="${FORGE_BACKUP_DEST:-}"
+GIT_REPO="${FORGE_BACKUP_GIT:-}"
 KEEP_DAYS=30
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') backup: $*"; }
@@ -75,3 +78,16 @@ find "$DEST_DIR" -mindepth 1 -maxdepth 1 -type f -name 'forge-*.dump.age' -mtime
   while read -r old; do log "pruned $old"; done
 
 log "ok $OUT $(wc -c < "$OUT" | tr -d ' ')"
+
+# Off-site. After the local file is safe: a push that fails ends the run with an error (the log
+# and the notification say so) and leaves that file where it is. The repo's tree keeps KEEP_DAYS
+# of dumps like the local folder; its history keeps every one.
+if [ -n "$GIT_REPO" ]; then
+  cp "$OUT" "$GIT_REPO/"
+  find "$GIT_REPO" -mindepth 1 -maxdepth 1 -type f -name 'forge-*.dump.age' -mtime +"$KEEP_DAYS" -delete
+  git -C "$GIT_REPO" add -A
+  git -C "$GIT_REPO" -c user.name="Forge backup" -c user.email="backup@forge.invalid" \
+    commit -q -m "backup $(basename "$OUT")"
+  git -C "$GIT_REPO" push -q origin HEAD
+  log "pushed $(basename "$OUT")"
+fi
