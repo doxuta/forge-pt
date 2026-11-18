@@ -108,7 +108,7 @@ it("keeps a weigh-in on the phone when the server cannot be reached, and sends i
   expect(within(tile).getByText("80,2")).toBeInTheDocument();
   expect(within(tile).getByText("Chờ kết nối để gửi")).toBeInTheDocument();
   const list = screen.getByRole("region", { name: "Việc cần làm" });
-  expect(within(list).getByText("Cân buổi sáng").closest("button")).toBeNull();
+  expect(within(list).getByText("Cân sau khi dậy").closest("button")).toBeNull();
   // Opened again it says so again, on the number that waits.
   const again = await openSheet();
   expect(within(again).getByRole("status")).toHaveTextContent(KEPT);
@@ -188,7 +188,7 @@ it("says so in the tile and the sheet when the server refuses a kept weigh-in", 
   const sheet = await openSheet();
   save(sheet);
   // Queued, sent by the flush that follows, refused: it does not vanish.
-  const refused = `Máy chủ không nhận 80,1 kg của ngày ${dayShort(today)} nên số đó chưa được tính. Hãy nhập lại số cân sáng nay. Nếu vẫn không được, xem lại ngày giờ trên điện thoại.`;
+  const refused = `Máy chủ không nhận 80,1 kg của ngày ${dayShort(today)} nên số đó chưa được tính. Hãy nhập lại số cân hôm nay. Nếu vẫn không được, xem lại ngày giờ trên điện thoại.`;
   expect(await within(sheet).findByText(refused)).toBeInTheDocument();
   expect(within(sheet).queryByRole("status")).toBeNull();
   const tile = await card();

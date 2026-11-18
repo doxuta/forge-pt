@@ -340,7 +340,7 @@ it("shows an older weigh-in with its date, and one left out as waiting for a yes
   const sheet = await screen.findByRole("dialog", { name: "Nhập cân nặng hôm nay" });
   expect(
     within(sheet).getByText(
-      "Lần cân ngày 27/10 (56 kg) chưa được tính vào trung bình. Hãy cân lại sáng nay rồi nhập số mới.",
+      "Lần cân ngày 27/10 (56 kg) chưa được tính vào trung bình. Hãy cân lại hôm nay rồi nhập số mới.",
     ),
   ).toBeInTheDocument();
   // The field opens on the last weight that counted, never on the one left out.
@@ -637,7 +637,7 @@ it("lists the day's few things at the top, ticked from what was logged", async (
   const rows = within(list).getAllByRole("listitem");
   // Nothing logged yet is not "nothing eaten": the food rows say so, with no figure.
   expect(rows.map((r) => r.textContent)).toEqual([
-    "Xong: Cân buổi sáng60,4 kg",
+    "Xong: Cân sau khi dậy60,4 kg",
     "Xong: Ghi giấc ngủ đêm quangủ 5 giờ 30",
     "Chưa: Tập hôm nayđể giữ nhịp tuần này",
     "Chưa: Ăn đủ đạmchưa ghi",
@@ -667,7 +667,7 @@ it('ticks today off from an "ăn đủ, ngủ đủ" mark, saying it is his word
   await within(list).findByText("Tập hôm nay");
   const rows = within(list).getAllByRole("listitem");
   expect(rows.map((r) => r.textContent)).toEqual([
-    "Chưa: Cân buổi sáng",
+    "Chưa: Cân sau khi dậy",
     "Xong: Ghi giấc ngủ đêm quađã đánh dấu ngủ đủ",
     "Chưa: Tập hôm nayđể giữ nhịp tuần này",
     "Xong: Ăn đủ đạmđã đánh dấu ăn đủ",
@@ -730,7 +730,7 @@ it("opens what a row still to do asks for, and leaves done rows plain", async ()
     expect(within(list).getByText("Ghi giấc ngủ đêm qua").closest("button")).toBeNull();
     expect(within(list).getAllByRole("button")).toHaveLength(4);
 
-    fireEvent.click(within(list).getByRole("button", { name: /Cân buổi sáng/ }));
+    fireEvent.click(within(list).getByRole("button", { name: /Cân sau khi dậy/ }));
     let sheet = await screen.findByRole("dialog", { name: "Nhập cân nặng hôm nay" });
     // Opened on the last weight, to nudge: the sheet has the focus, so no keyboard comes up.
     expect(within(sheet).getByLabelText("Cân nặng (kg)")).toHaveValue("60,4");
@@ -897,7 +897,7 @@ it("speaks English on Hôm nay when English is on", async () => {
         "Workout day. Log last night's sleep so Forge knows if you're up for it.",
       ),
     ).toBeInTheDocument();
-    expect(within(list).getByText("Morning weigh-in")).toBeInTheDocument();
+    expect(within(list).getByText("Weigh in after waking")).toBeInTheDocument();
     expect(within(list).getByText("1/5 done")).toBeInTheDocument();
 
     const rings = screen.getByRole("region", { name: "Targets" });
@@ -954,7 +954,7 @@ describe("Việc cần làm on a marked day", () => {
     const list = await screen.findByRole("region", { name: "Việc cần làm" });
     expect(await within(list).findByText("3/3 xong")).toBeInTheDocument();
     expect(within(list).getByText("hôm nay không cần")).toBeInTheDocument();
-    expect(within(list).queryByRole("button", { name: /Cân buổi sáng/ })).toBeNull();
+    expect(within(list).queryByRole("button", { name: /Cân sau khi dậy/ })).toBeNull();
     expect(
       within(list).getByText("Xong hết việc hôm nay. Ngủ đủ 7 tiếng để mai cơ thể hồi phục."),
     ).toBeInTheDocument();

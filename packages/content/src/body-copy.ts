@@ -71,7 +71,7 @@ export const SITE_EXAMPLE: Record<Site, number> = {
 
 /** The line at the top of the measuring page. */
 export const MEASURE_LEAD =
-  "Đo buổi sáng, sau khi đi vệ sinh, trước khi ăn và trước khi tập. Đứng trước gương, đo trên da, dùng thước dây không giãn. Mỗi vòng đo 2 lần; vòng nào chưa đo thì để trống.";
+  "Đo sau khi dậy, sau khi đi vệ sinh, trước khi ăn và trước khi tập. Đứng trước gương, đo trên da, dùng thước dây không giãn. Mỗi vòng đo 2 lần; vòng nào chưa đo thì để trống.";
 
 /**
  * How the app speaks, passed in by a screen that can show English: its `t()` (apps/web/src/lib/

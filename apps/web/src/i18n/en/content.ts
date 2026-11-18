@@ -158,7 +158,7 @@ export default {
 
   // Tape measurements (body-copy.ts); the composed lines pass t() in through their `say` argument.
   [MEASURE_LEAD]:
-    "Measure in the morning, after the toilet, before eating and before training. Stand in front of a mirror, measure on bare skin, and use a non-stretch tape. Measure each site twice; leave any site you skip blank.",
+    "Measure after you wake up, after the toilet, before eating and before training. Stand in front of a mirror, measure on bare skin, and use a non-stretch tape. Measure each site twice; leave any site you skip blank.",
   "Tăng rõ so với 4 tuần trước": "Clearly up from 4 weeks ago",
   "Tăng {cm} cm so với 4 tuần trước": "Up {cm} cm from 4 weeks ago",
   "Giảm rõ so với 4 tuần trước": "Clearly down from 4 weeks ago",

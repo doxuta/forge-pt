@@ -97,13 +97,13 @@ export const HABIT_TOPICS: TopicCard[] = [
       "Forge nhắc ít, vì lời nhắc dày đặc sẽ nhanh mất tác dụng. " +
       "Tác dụng của lời gợi ý vận động lớn nhất lúc đầu rồi giảm dần theo thời gian. " +
       "Tin nhắn có tần suất giảm dần hoặc theo từng người hiệu quả hơn tần suất cố định. " +
-      "Vì vậy Forge chỉ có 3 loại nhắc, tối đa 2 lần mỗi ngày, và không nhắc từ 22:00 tới 06:00, trừ khi bạn tự đặt giờ nhắc buổi sáng sớm hơn.",
+      "Vì vậy Forge chỉ có 3 loại nhắc, tối đa 2 lần mỗi ngày, và không nhắc từ 22:00 tới 06:00, trừ khi bạn tự đặt giờ nhắc sau khi dậy sớm hơn 06:00.",
     titleEn: "Forge only reminds you when needed",
     bodyEn:
       "Forge reminds you sparingly, because frequent reminders quickly stop working. " +
       "Activity prompts work best at first and fade over time. " +
       "Messages that taper off or adapt to the person work better than a fixed schedule. " +
-      "So Forge has only 3 kinds of reminder, at most 2 a day, and none from 22:00 to 06:00, unless you set an earlier morning time yourself.",
+      "So Forge has only 3 kinds of reminder, at most 2 a day, and none from 22:00 to 06:00, unless you set a wake-up reminder time earlier than 06:00 yourself.",
     sources: [KLASNJA_2019, HEAD_2013],
   },
   {
@@ -186,16 +186,18 @@ export const HABIT_TOPICS: TopicCard[] = [
   },
   {
     topicId: "edu.reminder.weigh_in",
-    titleVi: "Nhắc cân buổi sáng",
+    titleVi: "Nhắc cân sau khi dậy",
     bodyVi:
-      "Forge chỉ nhắc cân trong 3 giờ kể từ giờ nhắc buổi sáng (07:00 nếu bạn chưa đặt, đổi được ở Cài đặt › Nhắc nhở), và chỉ khi hôm đó bạn chưa cân. " +
+      "Forge chỉ nhắc cân trong 3 giờ kể từ giờ nhắc sau khi dậy (07:00 nếu bạn chưa đặt, đổi được ở Cài đặt › Nhắc nhở), và chỉ khi hôm đó bạn chưa cân. " +
+      "Giờ nhắc đặt được từ 04:00 tới 20:00; Forge không nhắc sau 22:00, nên đặt sau 19:00 thì khoảng nhắc ngắn hơn 3 giờ. " +
       "Ở người đang giảm cân, ai cân đều thường giảm được nhiều hơn, và việc cân đều không gắn với trầm cảm hay lo âu. " +
       "Ai ngừng cân từ 30 ngày trở lên thì cân nặng thường tăng. " +
       "Các nghiên cứu này đều làm ở người đang giảm cân. " +
       "Khi bạn tăng cân, Forge nhắc cân để cân nặng trung bình có đủ số liệu.",
-    titleEn: "Morning weigh-in reminder",
+    titleEn: "Weigh-in reminder after waking",
     bodyEn:
-      "Forge only reminds you to weigh in during the 3 hours from your morning reminder time (07:00 unless you set one, in Settings › Reminders), and only if you haven't weighed in that day. " +
+      "Forge only reminds you to weigh in during the 3 hours from your wake-up reminder time (07:00 unless you set one, in Settings › Reminders), and only if you haven't weighed in that day. " +
+      "You can set it from 04:00 to 20:00; Forge sends nothing after 22:00, so a time later than 19:00 leaves less than 3 hours. " +
       "In people losing weight, those who weigh in regularly tend to lose more, and regular weighing isn't linked to depression or anxiety. " +
       "When people stop weighing for 30 days or more, their weight usually goes up. " +
       "These studies were all in people losing weight. " +
@@ -232,21 +234,21 @@ export const HABIT_TOPICS: TopicCard[] = [
     topicId: "edu.reminder.weekly_checkin",
     titleVi: "Nhắc xem calo tuần mới",
     bodyVi:
-      "Mỗi thứ Hai, Forge nhắc bạn xem calo tuần mới một lần, trong 4 giờ kể từ giờ nhắc buổi sáng, nếu bạn chưa trả lời câu hỏi ăn so với chỉ tiêu. " +
-      "Hôm đó lời nhắc này thay cho nhắc cân, để bạn không nhận hai thông báo. " +
+      "Mỗi thứ Hai, Forge nhắc bạn xem calo tuần mới một lần, trong 4 giờ kể từ giờ nhắc sau khi dậy, nếu bạn chưa trả lời câu hỏi ăn so với chỉ tiêu. " +
+      "Hôm đó lời nhắc này thay cho nhắc cân, để bạn không nhận hai thông báo; như mọi lời nhắc, nó không tới sau 22:00. " +
       "Thông báo làm khả năng tự ghi trong 24 giờ tăng khoảng 4%, một mức tăng nhỏ. " +
       "Số này đo ở app cài từ kho ứng dụng; chưa có nghiên cứu về thông báo của web app trên iOS.",
     titleEn: "Weekly calorie check reminder",
     bodyEn:
-      "Every Monday, Forge reminds you once to check the new week's calories, during the 4 hours from your morning reminder time, if you haven't answered the eating question yet. " +
-      "That day it replaces the weigh-in reminder, so you don't get two notifications. " +
+      "Every Monday, Forge reminds you once to check the new week's calories, during the 4 hours from your wake-up reminder time, if you haven't answered the eating question yet. " +
+      "That day it replaces the weigh-in reminder, so you don't get two notifications; like every reminder, it never comes after 22:00. " +
       "Notifications raise the chance of logging within 24 hours by about 4%, a small increase. " +
       "That figure comes from apps installed from an app store; there's no research yet on web app notifications on iOS.",
     sources: [
       BIDARGADDI_2018,
       forge(
-        "thứ Hai, 4 giờ từ giờ nhắc buổi sáng (mặc định 07:00) khi câu hỏi ăn so với chỉ tiêu chưa trả lời; thay nhắc cân của hôm đó",
-        "Monday, the 4 hours from the morning reminder time (07:00 by default) while the eating-vs-target question is unanswered; replaces that day's weigh-in reminder",
+        "thứ Hai, 4 giờ từ giờ nhắc sau khi dậy (mặc định 07:00), không sau 22:00, khi câu hỏi ăn so với chỉ tiêu chưa trả lời; thay nhắc cân của hôm đó",
+        "Monday, the 4 hours from the wake-up reminder time (07:00 by default), never after 22:00, while the eating-vs-target question is unanswered; replaces that day's weigh-in reminder",
       ),
     ],
     readFrom: ["checkin.intake"],

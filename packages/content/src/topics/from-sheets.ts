@@ -66,7 +66,7 @@ export const FROM_SHEETS_TOPICS: TopicCard[] = [
     titleVi: "Hỏi Forge ghi giúp bạn thế nào",
     bodyVi:
       "Hỏi Forge ghi giúp bạn từ một câu nhắn, và chỉ lưu khi bạn bấm Áp dụng. " +
-      "Bạn gõ, hoặc bấm mic trên bàn phím để nói: bữa vừa ăn, cân nặng sáng nay, giấc ngủ đêm qua, số bước, buổi đá bóng hay ngày ốm. " +
+      "Bạn gõ, hoặc bấm mic trên bàn phím để nói: bữa vừa ăn, cân nặng hôm nay, giấc ngủ đêm qua, số bước, buổi đá bóng hay ngày ốm. " +
       "AI đọc câu rồi gửi lại từng thẻ với các số nó hiểu được; bạn xem lại rồi bấm Áp dụng, hoặc Áp dụng tất cả. " +
       "Áp dụng làm đúng việc của nút + tương ứng, nên số liệu được kiểm tra như khi bạn tự ghi. " +
       "Bạn cũng có thể hỏi về hôm nay và tuần này, ví dụ hôm nay còn thiếu bao nhiêu đạm. " +
@@ -74,7 +74,7 @@ export const FROM_SHEETS_TOPICS: TopicCard[] = [
     titleEn: "How Ask Forge logs for you",
     bodyEn:
       "Ask Forge logs things from a single message, and saves only when you tap Apply. " +
-      "Type, or tap the mic on the keyboard to speak: a meal you just had, this morning's weight, last night's sleep, your steps, a football match or a sick day. " +
+      "Type, or tap the mic on the keyboard to speak: a meal you just had, today's weight, last night's sleep, your steps, a football match or a sick day. " +
       "The AI reads the message and sends back a card for each thing with the numbers it understood; check them, then tap Apply, or Apply all. " +
       "Apply does exactly what the matching + button does, so the numbers are checked the same way as when you log them yourself. " +
       "You can also ask about today and this week, for example how much protein you still need today. " +

@@ -1,8 +1,8 @@
 /** English lines for removing a wrong weigh-in and the far-off check, keyed by the Vietnamese they replace (see lib/i18n.ts). */
 export default {
   // The far-off question (WeighInSheet)
-  "Ăn mặn hay giữ nước có thể làm cân buổi sáng tăng 1–2 kg.":
-    "A salty meal or water weight can add 1–2 kg to a morning weigh-in.",
+  "Ăn mặn hay giữ nước có thể làm số cân tăng 1–2 kg.":
+    "A salty meal or water weight can add 1–2 kg to a weigh-in.",
   "Không tính lần này": "Leave this one out",
   "{kg} kg ngày {day} khác xa các lần cân trước và sau nó. Có phải bạn nhập nhầm?":
     "{kg} kg on {day} is far from the weigh-ins before and after it. Was it a typo?",

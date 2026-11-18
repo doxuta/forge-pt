@@ -248,7 +248,7 @@ it("renders the Part 2 params in Vietnamese", () => {
     "Forge tính lại trung bình từ 56 kg vì bạn đã xác nhận số này ngày 30/10",
   );
   // A confirmed jump does move the average at once: the lead must not say it never jumps.
-  expect(restarted).toContain("thường không nhảy theo từng buổi sáng");
+  expect(restarted).toContain("thường không nhảy theo từng lần cân");
   expect(restarted).not.toMatch(/(?<!thường )không nhảy/u);
   expect(explain({ ruleId: "checkin.intake", params: { intake: "nhiều hơn" } }).bodyVi).toContain(
     "đã ăn nhiều hơn chỉ tiêu",

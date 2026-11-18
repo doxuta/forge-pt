@@ -22,6 +22,7 @@ import {
   setFoodShownDay,
   timeOf,
   useFoodLog,
+  useFoodNow,
   useUnsavedFood,
 } from "../../data/food.ts";
 import { ApiError } from "../../lib/api.ts";
@@ -301,6 +302,8 @@ function FoodLineSheet({
  * delete it. The day switch in the header lists one of the 7 days before instead, to fix what was
  * logged there (online only: a past day has no copy on the device). With dishes there is no log
  * button (the + in the top bar is the way in); an empty today offers the first meal through `onLog`.
+ * In the small hours the card opens on the day still being lived (useFoodNow), which its switch
+ * names "Hôm qua": the dinner logged at 02:00 shows where he looks; today is one pick away.
  */
 export function MealsCard({
   onNote,
@@ -314,12 +317,15 @@ export function MealsCard({
   const today = localDate(new Date());
   const queryClient = useQueryClient();
   // "Ăn đủ" marks (TodayTargets.dayMarks), read from the copy Hôm nay already asked for.
-  const marks = (useQuery({ ...targetsQueryOptions, enabled: false }).data ?? savedTargets())
-    ?.dayMarks;
-  // null: today, whichever day that is (Hôm nay left open overnight moves on with it); so is a
+  const targets = useQuery({ ...targetsQueryOptions, enabled: false }).data ?? savedTargets();
+  const marks = targets?.dayMarks;
+  // The card's own day: today, or before 04:00 the day being lived (today again if it cannot be
+  // read).
+  const own = useFoodNow(targets).day;
+  // null: its own day, whichever that is (Hôm nay left open overnight moves on with it); so is a
   // picked day that midnight has pushed out of the week the switch lists.
   const [picked, setPicked] = useState<string | null>(null);
-  const day = picked && foodDayOk(picked, today) ? picked : today;
+  const day = picked && foodDayOk(picked, today) ? picked : own;
   const past = day !== today;
   const todays = useQuery(foodTodayQueryOptions);
   const pastDay = useQuery({ ...foodDayQueryOptions(day), enabled: past });
@@ -336,11 +342,12 @@ export function MealsCard({
           : t("Chưa lưu được {n} món. Các món này chưa được tính.", { n: items.length }),
     }),
   );
-  // The meal sheet opens on the day shown here.
+  // The meal sheet opens on the day picked here; with none it picks as this card does (today, or
+  // the day being lived).
   useEffect(() => {
-    setFoodShownDay(past ? day : null);
+    setFoodShownDay(day === own ? null : day);
     return () => setFoodShownDay(null);
-  }, [day, past]);
+  }, [day, own]);
   if (todays.error instanceof ApiError && todays.error.status < 500) return null;
   if (!todays.data) return null;
   const data = past ? pastDay.data : todays.data;
@@ -356,7 +363,7 @@ export function MealsCard({
             value={day}
             // h-11, not min-h: WebKit keeps a native select at its own 23pt under a min-height.
             className="press-dim -my-3 h-11 t-body text-ink"
-            onChange={(d) => setPicked(d === today ? null : d)}
+            onChange={(d) => setPicked(d === own ? null : d)}
           />
         }
       >
@@ -427,7 +434,7 @@ export function MealsCard({
               <EmptyState
                 Icon={MealIcon}
                 tone="kcal"
-                {...(!past &&
+                {...(day === own &&
                   onLog && { action: { label: t("Ghi bữa đầu tiên"), onClick: onLog } })}
               >
                 {past ? t("Chưa ghi món nào ngày này.") : t("Chưa ghi món nào hôm nay.")}
@@ -469,8 +476,8 @@ export function MealsCard({
               );
             })
           )}
-          {/* Today only, from the evening on: his usual dishes that fit what is left. */}
-          {!past && <FoodSuggest onNote={onNote} />}
+          {/* The card's own day only: his usual dishes that fit what is left of it. */}
+          {day === own && <FoodSuggest onNote={onNote} />}
         </div>
       </Section>
       {open && (

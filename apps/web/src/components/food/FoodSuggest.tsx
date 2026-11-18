@@ -1,7 +1,13 @@
-import { foodSuggestTime, type RecentFood, suggestFoods } from "@forge/engine";
+import {
+  FOOD_LATE,
+  foodSuggestTime,
+  localDate,
+  type RecentFood,
+  suggestFoods,
+} from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { foodRecentQueryOptions, foodTodayQueryOptions, useFoodLog } from "../../data/food.ts";
+import { atTime, foodRecentQueryOptions, useFoodLog, useFoodNow } from "../../data/food.ts";
 import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
 import { t } from "../../lib/i18n.ts";
 import { numberVi } from "../../lib/numbers.ts";
@@ -11,6 +17,7 @@ import {
   savedTargets,
   targetsQueryOptions,
 } from "../TargetCard.tsx";
+import { dayInSentence } from "./fields.tsx";
 import { addedText, type UndoNote } from "./UndoToast.tsx";
 
 /**
@@ -19,31 +26,47 @@ import { addedText, type UndoNote } from "./UndoToast.tsx";
  * one tap with Hoàn tác, as a Món quen chip in the meal sheet. Nothing without a calorie target
  * (pregnant or breastfeeding), with little left, or when no usual dish fits; protein is not
  * counted while it is a ceiling (kidney disease), so nothing here ever asks for more of it.
+ * In the small hours the day still being lived is the one to close (useFoodNow): the dishes are
+ * offered against what is left of it and logged on it at the dinner hour, as the meal sheet does.
  */
 export function FoodSuggest({ onNote }: { onNote: (note: UndoNote) => void }) {
   const titleId = useId();
   const [hidden] = useHiddenNumbers();
-  const totals = useQuery(foodTodayQueryOptions).data?.totals;
   // Read, never asked for here: Hôm nay's TargetCard does that (after the profile check).
   const targets = useQuery({ ...targetsQueryOptions, enabled: false }).data ?? savedTargets();
+  const food = useFoodNow(targets);
+  const totals = food.data?.totals;
   const recent = useQuery(foodRecentQueryOptions).data?.items;
   const { add, remove } = useFoodLog();
   const [busy, setBusy] = useState(false);
-  if (!totals || !targets || !recent || noKcalTarget(targets) || !foodSuggestTime(new Date()))
+  if (
+    !totals ||
+    !targets ||
+    !recent ||
+    noKcalTarget(targets) ||
+    !(food.lived || foodSuggestTime(new Date()))
+  )
     return null;
 
-  const leftKcal = targets.targetKcal + (targets.sportKcal ?? 0) - totals.kcal;
+  const leftKcal =
+    (food.targets?.targetKcal ?? targets.targetKcal + (targets.sportKcal ?? 0)) - totals.kcal;
   const ceiling = targets.macros.proteinGPerKg === KIDNEY_PROTEIN_G_PER_KG;
   // As the summary shows protein: whole grams.
-  const leftProteinG = ceiling ? null : targets.macros.proteinG - Math.round(totals.proteinG);
+  const leftProteinG = ceiling
+    ? null
+    : (food.targets?.proteinG ?? targets.macros.proteinG) - Math.round(totals.proteinG);
   const picks = suggestFoods({ recent, leftKcal, leftProteinG });
   if (picks.length === 0) return null;
 
   async function log(chip: RecentFood) {
     setBusy(true);
     try {
-      const items = await add([chip]);
-      onNote({ text: addedText(items, hidden), undo: () => remove(items) });
+      // On the lived day at the dinner hour: now (02:00) would file it on today's date.
+      const items = food.lived
+        ? await add([chip], atTime(food.day, FOOD_LATE.time))
+        : await add([chip]);
+      const where = food.lived ? dayInSentence(food.day, localDate(new Date())) : undefined;
+      onNote({ text: addedText(items, hidden, where), undo: () => remove(items) });
     } catch {
       // The outbox could not take it (storage full or blocked): the chip stays, nothing was added.
     } finally {
@@ -57,7 +80,9 @@ export function FoodSuggest({ onNote }: { onNote: (note: UndoNote) => void }) {
       {/* One child: the meals list draws its hairline on it (styles.css .rows). */}
       <div className="px-4 pt-3 pb-2">
         <h3 id={titleId} className="t-foot font-semibold text-text-2">
-          {t("Món quen vừa với phần còn lại hôm nay")}
+          {food.lived
+            ? t("Món quen vừa với phần còn lại")
+            : t("Món quen vừa với phần còn lại hôm nay")}
         </h3>
         <ul
           aria-labelledby={titleId}

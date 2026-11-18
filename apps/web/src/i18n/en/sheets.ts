@@ -150,12 +150,12 @@ export default {
   "Nhập cân nặng hôm nay": "Log today's weight",
   "Sửa cân nặng hôm nay": "Edit today's weight",
   "Lưu cân nặng": "Save weight",
-  "Cân buổi sáng, sau khi đi vệ sinh và trước khi ăn. Nên cân ít nhất 4 ngày mỗi tuần.":
-    "Weigh in the morning, after the bathroom and before eating. Aim for at least 4 days a week.",
-  "Lần cân ngày {day} chưa được tính vào trung bình. Hãy cân lại sáng nay rồi nhập số mới.":
-    "Your weigh-in on {day} isn't in the average yet. Weigh again this morning and enter the new number.",
-  "Lần cân ngày {day} ({kg} kg) chưa được tính vào trung bình. Hãy cân lại sáng nay rồi nhập số mới.":
-    "Your weigh-in on {day} ({kg} kg) isn't in the average yet. Weigh again this morning and enter the new number.",
+  "Cân sau khi dậy, sau khi đi vệ sinh và trước khi ăn. Nên cân ít nhất 4 ngày mỗi tuần.":
+    "Weigh in after you wake up, after the bathroom and before eating. Aim for at least 4 days a week.",
+  "Lần cân ngày {day} chưa được tính vào trung bình. Hãy cân lại hôm nay rồi nhập số mới.":
+    "Your weigh-in on {day} isn't in the average yet. Weigh again today and enter the new number.",
+  "Lần cân ngày {day} ({kg} kg) chưa được tính vào trung bình. Hãy cân lại hôm nay rồi nhập số mới.":
+    "Your weigh-in on {day} ({kg} kg) isn't in the average yet. Weigh again today and enter the new number.",
   "Cân nặng (kg)": "Weight (kg)",
   "Tìm hiểu thêm về số trung bình": "Learn more about your average weight",
   "Nhập cân nặng từ 30 đến 250 kg, ví dụ {example}.":
@@ -265,7 +265,7 @@ export default {
   "Ghi bữa ăn, Forge tự tra calo": "Log a meal, Forge looks up the calories",
   "Trưa nay ăn cơm tấm sườn, trà đá": "Had broken rice with pork chop and iced tea for lunch",
   "Ghi cân nặng và số đo": "Log weight and measurements",
-  "Sáng nay cân ": "This morning I weighed ",
+  "Hôm nay cân ": "Today I weighed ",
   "Vòng eo 78, vòng ngực 92": "Waist 78, chest 92",
   "Ghi giấc ngủ và bước chân": "Log sleep and steps",
   "Đêm qua ngủ từ 23h đến 6h30": "Slept from 11 pm to 6:30 am last night",

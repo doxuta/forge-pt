@@ -323,7 +323,9 @@ export function WeighInSheet({
           {title}
         </SheetTitle>
         <p className="px-4 pt-2 t-sub text-text-2">
-          {t("Cân buổi sáng, sau khi đi vệ sinh và trước khi ăn. Nên cân ít nhất 4 ngày mỗi tuần.")}
+          {t(
+            "Cân sau khi dậy, sau khi đi vệ sinh và trước khi ăn. Nên cân ít nhất 4 ngày mỗi tuần.",
+          )}
         </p>
         {local?.waiting && (
           <p role="status" className={NOTE}>
@@ -342,7 +344,7 @@ export function WeighInSheet({
                     day: dayShort(local.refused.day),
                   })}{" "}
               {t(
-                "Hãy nhập lại số cân sáng nay. Nếu vẫn không được, xem lại ngày giờ trên điện thoại.",
+                "Hãy nhập lại số cân hôm nay. Nếu vẫn không được, xem lại ngày giờ trên điện thoại.",
               )}
             </p>
             <button
@@ -358,11 +360,11 @@ export function WeighInSheet({
           <p className={NOTE}>
             {hidden
               ? t(
-                  "Lần cân ngày {day} chưa được tính vào trung bình. Hãy cân lại sáng nay rồi nhập số mới.",
+                  "Lần cân ngày {day} chưa được tính vào trung bình. Hãy cân lại hôm nay rồi nhập số mới.",
                   { day: dayShort(stale.day) },
                 )
               : t(
-                  "Lần cân ngày {day} ({kg} kg) chưa được tính vào trung bình. Hãy cân lại sáng nay rồi nhập số mới.",
+                  "Lần cân ngày {day} ({kg} kg) chưa được tính vào trung bình. Hãy cân lại hôm nay rồi nhập số mới.",
                   { day: dayShort(stale.day), kg: kgText(stale.kg) },
                 )}
           </p>
@@ -452,7 +454,7 @@ export function WeighInSheet({
             <>
               <p>{`${question.head} ${question.rest}`}</p>
               <p className="t-foot text-text-2">
-                {t("Ăn mặn hay giữ nước có thể làm cân buổi sáng tăng 1–2 kg.")}
+                {t("Ăn mặn hay giữ nước có thể làm số cân tăng 1–2 kg.")}
               </p>
               <Button
                 large

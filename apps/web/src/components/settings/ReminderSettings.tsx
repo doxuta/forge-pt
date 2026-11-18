@@ -1,3 +1,4 @@
+import { REMINDERS } from "@forge/engine";
 import { Block, Button } from "konsta/react";
 import { useEffect, useState } from "react";
 import { ApiError, api, failureText, putJson } from "../../lib/api.ts";
@@ -56,11 +57,17 @@ async function load(): Promise<Exclude<Load, "loading">> {
   }
 }
 
-// The hours offered; an hour stored outside them (set another way) is listed too.
-const HOURS = Array.from({ length: 9 }, (_, i) => `${String(i + 5).padStart(2, "0")}:00`);
+// The hours offered, 05:00 up to the latest the server takes (20:00: a day-sleeper's day starts in
+// the afternoon); an hour stored outside them (set another way) is listed too.
+const LAST_HOUR = Number(REMINDERS.morning.latest.slice(0, 2));
+const HOURS = Array.from(
+  { length: LAST_HOUR - 4 },
+  (_, i) => `${String(i + 5).padStart(2, "0")}:00`,
+);
 
 /**
- * The hour the morning reminders start at (the weigh-in, Monday's check-in). "Tự động" is
+ * The hour the morning reminders start at (the weigh-in, Monday's check-in): where his day
+ * starts, which for a day-sleeper is the afternoon, so the label says "after waking". "Tự động" is
  * Forge's own: 07:00, or later when the sleep logs show a later usual wake time. Hidden when the
  * hour cannot be read: the reminders work without it.
  */
@@ -92,7 +99,7 @@ function MorningHour({ onMessage }: { onMessage: (text: string) => void }) {
   return (
     <>
       <label className="mt-4 flex min-h-11 items-center justify-between gap-3 t-body">
-        <span>{t("Giờ nhắc buổi sáng")}</span>
+        <span>{t("Giờ nhắc sau khi dậy")}</span>
         <select
           className="rounded-xl bg-card px-3 py-2 t-body text-text"
           value={hour ?? ""}
@@ -108,7 +115,7 @@ function MorningHour({ onMessage }: { onMessage: (text: string) => void }) {
       </label>
       <p className="mt-1 t-sub text-text-2">
         {t(
-          "Nhắc cân và nhắc xem calo thứ Hai bắt đầu từ giờ này. Tự động là 07:00, hoặc muộn hơn nếu giấc ngủ bạn ghi cho thấy bạn thường dậy muộn hơn.",
+          "Nhắc cân và nhắc xem calo thứ Hai bắt đầu từ giờ này. Tự động là 07:00, hoặc muộn hơn nếu giấc ngủ bạn ghi cho thấy bạn thường dậy muộn hơn. Forge không nhắc sau 22:00.",
         )}
       </p>
     </>
@@ -212,7 +219,7 @@ export function ReminderSettings() {
           <>
             <p>
               {t(
-                "Đang bật: nhắc cân buổi sáng, nhắc ngày tập và nhắc xem calo tuần mới vào thứ Hai.",
+                "Đang bật: nhắc cân sau khi dậy, nhắc ngày tập và nhắc xem calo tuần mới vào thứ Hai.",
               )}
             </p>
             <MorningHour onMessage={setMessage} />

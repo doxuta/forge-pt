@@ -1468,7 +1468,7 @@ it("asks for steady weigh-ins before it can say where the body is going", async 
   });
   const week = await screen.findByRole("region", { name: "Tuần của bạn" });
   expect(within(week).getByText("Cần thêm vài tuần cân để Forge đánh giá.")).toBeInTheDocument();
-  expect(within(week).getByText(/^Cân mỗi sáng trước khi ăn\./)).toBeInTheDocument();
+  expect(within(week).getByText(/^Cân mỗi ngày sau khi dậy, trước khi ăn\./)).toBeInTheDocument();
 });
 
 // The one thing to do, by its metric: the wording may change, what it is about may not.

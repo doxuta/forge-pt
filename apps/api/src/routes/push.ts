@@ -55,7 +55,9 @@ const unsubscribeBody = z.object({ endpoint: z.string(bad) }, bad);
 // The morning hour of Cài đặt › Nhắc nhở: "HH:MM" inside REMINDERS.morning, or null for Forge's
 // own (07:00, or the usual wake time the sleep logs show when later). "HH:MM" strings of one
 // length compare as times.
-const badHour = { error: "Chọn giờ nhắc từ 04:00 tới 14:00" };
+const badHour = {
+  error: `Chọn giờ nhắc từ ${REMINDERS.morning.earliest} tới ${REMINDERS.morning.latest}`,
+};
 const reminderTimeBody = z.object(
   {
     reminderTime: z

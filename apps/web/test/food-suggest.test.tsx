@@ -57,7 +57,14 @@ const targets = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function show(eaten = { kcal: 1685, proteinG: 33 }, t: Record<string, unknown> | null = targets()) {
+const YDAY = "2026-11-10";
+
+/** `lived`: what was eaten on the day before, as the small hours read it (TodayTargets.living). */
+function show(
+  eaten = { kcal: 1685, proteinG: 33 },
+  t: Record<string, unknown> | null = targets(),
+  lived?: { kcal: number; proteinG: number },
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
@@ -66,6 +73,12 @@ function show(eaten = { kcal: 1685, proteinG: 33 }, t: Record<string, unknown> |
     items: [],
     totals: { ...eaten, approx: false },
   });
+  if (lived)
+    client.setQueryData(["food", "day", YDAY], {
+      day: YDAY,
+      items: [],
+      totals: { ...lived, approx: false },
+    });
   client.setQueryData(["food", "recent"], { items: RECENT });
   if (t) client.setQueryData(["targets", "today"], t);
   const onNote = vi.fn();
@@ -114,6 +127,56 @@ it("stays out of the way earlier in the day, in the small hours, and when little
   vi.setSystemTime(at("19:30"));
   show({ kcal: 2400, proteinG: 110 });
   expect(offered()).toEqual([]);
+});
+
+it("in the small hours closes the day being lived, and logs on it at the dinner hour", async () => {
+  // 01:00: today has nothing and all of its 2.500 to go; yesterday has 815 kcal and 84 g left.
+  const night = targets({ living: { day: YDAY, targetKcal: 2500, proteinG: 117 } });
+  const eatenYesterday = { kcal: 1685, proteinG: 33 };
+  for (const hhmm of ["01:00", "03:59"]) {
+    vi.setSystemTime(at(hhmm));
+    show({ kcal: 0, proteinG: 0 }, night, eatenYesterday);
+    // No "hôm nay": the card above it says Hôm qua.
+    expect(
+      screen.getByRole("heading", { name: "Món quen vừa với phần còn lại" }),
+      hhmm,
+    ).toBeInTheDocument();
+    expect(offered(), hhmm).toEqual([
+      "Cơm tấm sườn695 kcal · 33 g đạm",
+      "Phở bò485 kcal · 30 g đạm",
+    ]);
+    cleanup();
+  }
+
+  vi.setSystemTime(at("01:00"));
+  const onNote = show({ kcal: 0, proteinG: 0 }, night, eatenYesterday);
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Ghi Cơm tấm sườn" }));
+  });
+  // FOOD_LATE.time on that day, as the meal sheet files a dinner written down past midnight.
+  expect(log.add).toHaveBeenCalledWith([RECENT[1]], new Date(`${YDAY}T21:00:00+07:00`));
+  expect(onNote).toHaveBeenCalledWith(
+    expect.objectContaining({ text: "Đã thêm Cơm tấm sườn cho hôm qua." }),
+  );
+  cleanup();
+
+  // 04:00: that day is over, and today's list waits for the evening as before.
+  vi.setSystemTime(at("04:00"));
+  show({ kcal: 1685, proteinG: 33 }, night, eatenYesterday);
+  expect(offered()).toEqual([]);
+  cleanup();
+  // A kidney user's lived day: calories only, as on today.
+  vi.setSystemTime(at("01:00"));
+  show(
+    { kcal: 0, proteinG: 0 },
+    targets({
+      macros: { proteinG: 47, proteinGPerKg: 0.8 },
+      living: { day: YDAY, targetKcal: 2500, proteinG: 47 },
+    }),
+    eatenYesterday,
+  );
+  expect(offered()[0]).toBe("Cơm tấm sườn695 kcal");
+  expect(document.body.textContent).not.toContain("đạm");
 });
 
 it("offers nothing without a calorie target, and counts calories only under a protein ceiling", () => {

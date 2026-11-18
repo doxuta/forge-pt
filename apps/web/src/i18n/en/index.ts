@@ -3,6 +3,7 @@ import api from "./api.ts";
 import body3d from "./body3d.ts";
 import checkin from "./checkin.ts";
 import content from "./content.ts";
+import cycle from "./cycle.ts";
 import exercises from "./exercises.ts";
 import foodDays from "./food-days.ts";
 import handy from "./handy.ts";
@@ -59,6 +60,7 @@ export const EN: Readonly<Record<string, string>> = {
   ...smart,
   ...handy,
   ...marks,
+  ...cycle,
   ...year,
   ...notes,
   ...healthLink,

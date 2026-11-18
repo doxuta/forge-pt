@@ -92,8 +92,8 @@ export default {
   "Bật nhắc nhở": "Turn on reminders",
   "Tắt nhắc nhở": "Turn off reminders",
   "Gửi thử": "Send test",
-  "Đang bật: nhắc cân buổi sáng, nhắc ngày tập và nhắc xem calo tuần mới vào thứ Hai.":
-    "On: morning weigh-in, training day, and Monday calorie check-in reminders.",
+  "Đang bật: nhắc cân sau khi dậy, nhắc ngày tập và nhắc xem calo tuần mới vào thứ Hai.":
+    "On: weigh-in after waking, training day, and Monday calorie check-in reminders.",
   "Không bật được.": "Couldn't turn on reminders.",
   "Không tắt được.": "Couldn't turn off reminders.",
   "Không bật được. Máy chưa cho nhận thông báo, thử lại sau.":
@@ -101,10 +101,10 @@ export default {
   "Đã gửi thông báo thử.": "Test notification sent.",
   "Chưa gửi được. Tắt rồi bật lại nhắc nhở.": "Couldn't send. Turn reminders off and on again.",
   "Không gửi được.": "Couldn't send.",
-  "Giờ nhắc buổi sáng": "Morning reminder time",
+  "Giờ nhắc sau khi dậy": "Wake-up reminder time",
   "Tự động": "Automatic",
-  "Nhắc cân và nhắc xem calo thứ Hai bắt đầu từ giờ này. Tự động là 07:00, hoặc muộn hơn nếu giấc ngủ bạn ghi cho thấy bạn thường dậy muộn hơn.":
-    "Weigh-in and Monday calorie reminders start at this time. Automatic is 07:00, or later if the sleep you log shows you usually wake later.",
+  "Nhắc cân và nhắc xem calo thứ Hai bắt đầu từ giờ này. Tự động là 07:00, hoặc muộn hơn nếu giấc ngủ bạn ghi cho thấy bạn thường dậy muộn hơn. Forge không nhắc sau 22:00.":
+    "Weigh-in and Monday calorie reminders start at this time. Automatic is 07:00, or later if the sleep you log shows you usually wake later. Forge sends nothing after 22:00.",
   "Không lưu được giờ nhắc.": "Couldn't save the reminder time.",
   "Tìm hiểu thêm về cách Forge nhắc": "Learn more about reminders",
 } satisfies Record<string, string>;

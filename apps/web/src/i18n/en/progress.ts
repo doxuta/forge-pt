@@ -228,8 +228,8 @@ export default {
   "Cân chưa giảm.": "Your weight isn't coming down yet.",
   "Cân mới lên một chút.": "Your weight is only creeping up so far.",
   "Cân mới giảm một chút.": "Your weight is only edging down so far.",
-  "Forge vừa chỉnh calo về {kcal} kcal theo các lần cân gần đây, để giữ đúng tốc độ đã chọn. Cứ ăn đúng chỉ tiêu mới và cân đều mỗi sáng.":
-    "Forge just set your calories to {kcal} kcal from your recent weigh-ins, to keep the pace you chose. Eat to the new target and weigh in every morning.",
+  "Forge vừa chỉnh calo về {kcal} kcal theo các lần cân gần đây, để giữ đúng tốc độ đã chọn. Cứ ăn đúng chỉ tiêu mới và cân đều sau khi dậy.":
+    "Forge just set your calories to {kcal} kcal from your recent weigh-ins, to keep the pace you chose. Eat to the new target and keep weighing in after you wake up.",
   "Cơ đang lên, eo không to ra: đúng hướng.": "Muscle up, waist steady: on track.",
   "Vòng eo đang tăng.": "Your waist is growing.",
   "Chưa thấy thay đổi rõ.": "No clear change yet.",
@@ -257,9 +257,9 @@ export default {
     "Sleep 7 hours: last week averaged {hours} a night. Short sleep slows muscle gain.",
   "Đo vòng eo và bắp tay mỗi tuần để Forge biết bạn lên cơ hay lên mỡ.":
     "Measure your waist and arms every week so Forge can tell muscle from fat.",
-  "Cân mỗi sáng trước khi ăn. Cân đều vài tuần là Forge biết bạn đang lên cơ hay lên mỡ.":
-    "Weigh in every morning before eating. After a few weeks of steady weigh-ins, Forge can tell muscle from fat.",
-  "Cứ ăn đúng chỉ tiêu và cân đều mỗi sáng, thứ Hai tới Forge sẽ xem lại calo.":
-    "Keep eating to your targets and weighing in every morning; Forge reviews your calories next Monday.",
+  "Cân mỗi ngày sau khi dậy, trước khi ăn. Cân đều vài tuần là Forge biết bạn đang lên cơ hay lên mỡ.":
+    "Weigh in every day after you wake up, before eating. After a few weeks of steady weigh-ins, Forge can tell muscle from fat.",
+  "Cứ ăn đúng chỉ tiêu và cân đều sau khi dậy, thứ Hai tới Forge sẽ xem lại calo.":
+    "Keep eating to your targets and weighing in after you wake up; Forge reviews your calories next Monday.",
   "Giữ nguyên như tuần này.": "Keep doing what you did this week.",
 } satisfies Record<string, string>;

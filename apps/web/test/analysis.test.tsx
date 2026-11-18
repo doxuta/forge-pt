@@ -338,7 +338,7 @@ it("lists what to measure next in §15.9's order, each a way straight to it", as
   expect(rows[1]).toMatch(/^Đo cổ và bắp chân/);
   expect(rows[2]).toMatch(/^Đo đùi/);
   expect(rows[3]).toMatch(/^Đo lại InBody buổi sáng trước 10 giờ/);
-  expect(rows[4]).toMatch(/^Cân ít nhất 4 buổi sáng/);
+  expect(rows[4]).toMatch(/^Cân ít nhất 4 ngày mỗi tuần/);
   expect(rows[5]).toMatch(/^Ghi ăn ít nhất 4 ngày/);
   expect(rows[6]).toMatch(/^Ghi giờ ngủ/);
   // Each row is what to do, then why under it: the line is cut at its first colon, semicolon or stop.
@@ -349,8 +349,8 @@ it("lists what to measure next in §15.9's order, each a way straight to it", as
     "Đo cổ tay",
     "Forge cần nó để biết khung xương.",
   ]);
-  expect(whatAndWhy("Cân ít nhất 4 buổi sáng mỗi tuần; sau 4 tuần Forge mới nói được.")).toEqual([
-    "Cân ít nhất 4 buổi sáng mỗi tuần",
+  expect(whatAndWhy("Cân ít nhất 4 ngày mỗi tuần; sau 4 tuần Forge mới nói được.")).toEqual([
+    "Cân ít nhất 4 ngày mỗi tuần",
     "Sau 4 tuần Forge mới nói được.",
   ]);
   // No break: the whole line is the thing to do, and a decimal comma never cuts it.

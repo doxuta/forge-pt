@@ -10,16 +10,23 @@ type MessageKey =
   | "weekly/hold_weigh"
   | `training/${MissState}`;
 
-// weigh_in has one text; the others depend on the variant dueReminders picked.
+// weigh_in has one text; the others depend on the variant dueReminders picked. The weigh-in is
+// asked for "after waking", never "this morning": the reminder follows his wake time, up to 20:00.
 const MESSAGES: Record<MessageKey, Message> = {
   // Hôm nay opens Nhập cân nặng on ?ghi=can-nang.
-  weigh_in: { body: "Cân sáng nay nhé: sau khi đi vệ sinh, trước khi ăn.", path: "/?ghi=can-nang" },
+  weigh_in: {
+    body: "Cân sau khi dậy nhé: sau khi đi vệ sinh, trước khi ăn.",
+    path: "/?ghi=can-nang",
+  },
   "weekly/plain": {
     body: "Đã có calo tuần mới. Mở tab Tuần để xem và trả lời một câu hỏi.",
     path: "/tuan-nay",
   },
   // Monday's weigh-in ask: it opens Nhập cân nặng too.
-  "weekly/weigh_first": { body: "Cân sáng nay rồi xem calo tuần mới nhé.", path: "/?ghi=can-nang" },
+  "weekly/weigh_first": {
+    body: "Cân sau khi dậy rồi xem calo tuần mới nhé.",
+    path: "/?ghi=can-nang",
+  },
   // A week held for weigh-ins has no new calories to announce; the question still waits (§7.9).
   // No "weigh more": a calibrating week waits for a date no weigh-in brings forward. Tuần names
   // that date, or the weigh-ins still missing.

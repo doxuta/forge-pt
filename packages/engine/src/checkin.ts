@@ -75,6 +75,14 @@ export interface TodayTargets extends TargetsView {
   day: string;
   /** Today's logged sports, in kcal beyond resting: Hôm nay's target is targetKcal + this. */
   sportKcal: number;
+  /**
+   * Only in the small hours (before FOOD_LATE.before, while foodDayAt is the day before `day`):
+   * the day still being lived and its own targets as Hôm nay showed them then, `targetKcal` with
+   * that day's sports. Hôm nay's food (rings, checklist rows, meals, suggestions) reads these
+   * until 04:00, so a dinner logged at 02:00 moves what he sees; weigh-in, sleep and session stay
+   * on `day`. Absent at any other hour, and when that day had no targets yet.
+   */
+  living?: { day: string; targetKcal: number; proteinG: number };
   /** Today marked ill, away or another break; null on a usual day. */
   dayFlag: DayFlagKind | null;
   /** Last night's sleep in minutes, from this morning's log; null when not logged. */

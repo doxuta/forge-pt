@@ -212,7 +212,7 @@ describe("push routes", () => {
     });
   });
 
-  it("keeps the morning reminder hour the user sets, inside 04:00–14:00", async () => {
+  it("keeps the morning reminder hour the user sets, inside 04:00–20:00", async () => {
     const { app, db, clock } = await pushApp();
     const u = await authed(app, db, clock);
     const read = async () => (await u.get("/api/push/reminder-time")).json();
@@ -230,15 +230,21 @@ describe("push routes", () => {
     expect((await u.put("/api/profile", { ...USER_A, preferredTime: "20:00" })).status).toBe(200);
     expect(await read()).toEqual({ reminderTime: "10:00" });
 
-    for (const bad of ["03:55", "14:05", "25:00", "10h", "", 10]) {
+    for (const bad of ["03:55", "20:05", "25:00", "10h", "", 10]) {
       const res = await u.put("/api/push/reminder-time", { reminderTime: bad });
       expect(res.status, String(bad)).toBe(422);
       expect(await res.json()).toEqual({
         error: "invalid",
-        message: "Chọn giờ nhắc từ 04:00 tới 14:00",
+        message: "Chọn giờ nhắc từ 04:00 tới 20:00",
       });
     }
     expect(await read()).toEqual({ reminderTime: "10:00" });
+    // A day-sleeper's hour: after the old 14:00 cap, up to 20:00.
+    for (const late of ["14:05", "17:30", "20:00"]) {
+      const res = await u.put("/api/push/reminder-time", { reminderTime: late });
+      expect(await res.json(), late).toEqual({ reminderTime: late });
+    }
+    expect((await u.put("/api/push/reminder-time", { reminderTime: "10:00" })).status).toBe(200);
     // null goes back to Forge's own hour.
     expect((await u.put("/api/push/reminder-time", { reminderTime: null })).status).toBe(200);
     expect(await read()).toEqual({ reminderTime: null });
@@ -333,7 +339,7 @@ describe("push messages", () => {
       [
         "weigh_in",
         "plain",
-        "Cân sáng nay nhé: sau khi đi vệ sinh, trước khi ăn.",
+        "Cân sau khi dậy nhé: sau khi đi vệ sinh, trước khi ăn.",
         "/?ghi=can-nang",
       ],
       [
@@ -342,7 +348,7 @@ describe("push messages", () => {
         "Đã có calo tuần mới. Mở tab Tuần để xem và trả lời một câu hỏi.",
         "/tuan-nay",
       ],
-      ["weekly", "weigh_first", "Cân sáng nay rồi xem calo tuần mới nhé.", "/?ghi=can-nang"],
+      ["weekly", "weigh_first", "Cân sau khi dậy rồi xem calo tuần mới nhé.", "/?ghi=can-nang"],
       [
         "weekly",
         "hold",

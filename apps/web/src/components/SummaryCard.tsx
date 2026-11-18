@@ -1,13 +1,14 @@
-import { PROTEIN_OK } from "@forge/engine";
+import { FOOD_LATE, PROTEIN_OK } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { foodTodayQueryOptions } from "../data/food.ts";
+import { useFoodNow } from "../data/food.ts";
 import { savedStats, statsQueryOptions } from "../data/stats.ts";
 import { ApiError } from "../lib/api.ts";
 import { shown, useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
 import { useOnline } from "../lib/online.ts";
+import { dayShort } from "../lib/today.ts";
 import { FLAG_WORD } from "./DayFlagSheet.tsx";
 import { ChevronRightIcon, InfoIcon } from "./icons.tsx";
 import {
@@ -28,8 +29,15 @@ type Kind = "kcal" | "protein" | "ceiling" | "sessions";
 /**
  * What is left of a target in words; at or past it, a line that never says "over". Under Ẩn số a
  * food line says only that the numbers are hidden: "Đủ chỉ tiêu" would still tell how much was eaten.
+ * `lived`: the food is the day before's (the small hours), so a line never says "hôm nay".
  */
-function leftLine(kind: Kind, done: number, target: number, hidden: boolean): string {
+function leftLine(
+  kind: Kind,
+  done: number,
+  target: number,
+  hidden: boolean,
+  lived = false,
+): string {
   const left = target - done;
   if (kind === "sessions")
     return left > 0 ? t("Còn {n} buổi theo kế hoạch", { n: left }) : t("Đủ buổi tuần này");
@@ -37,8 +45,12 @@ function leftLine(kind: Kind, done: number, target: number, hidden: boolean): st
   const n = numberVi(left);
   // Kidney disease: protein is a ceiling, so reaching it is no goal met and nothing asks for more.
   if (kind === "ceiling")
-    return left > 0 ? t("Còn tối đa {n} g", { n }) : t("Đã tới mức tối đa hôm nay");
-  if (left <= 0) return t("Đủ chỉ tiêu hôm nay");
+    return left > 0
+      ? t("Còn tối đa {n} g", { n })
+      : lived
+        ? t("Đã tới mức tối đa")
+        : t("Đã tới mức tối đa hôm nay");
+  if (left <= 0) return lived ? t("Đủ chỉ tiêu") : t("Đủ chỉ tiêu hôm nay");
   // From 90 %, as Việc hôm nay ticks it and Tiến độ counts it: enough, with the rest as a figure.
   if (done >= target * PROTEIN_OK)
     return kind === "kcal"
@@ -220,7 +232,9 @@ function Metric({
  * "Chỉ tiêu hôm nay": today's calories and protein and this week's sessions as metric rows with
  * a thin bar each, against the targets. It never asks for the targets itself (TargetCard does,
  * after the profile check) and stays up offline: today's saved copies, or a dash until the
- * network is back. Logging goes through the "+" in the top bar.
+ * network is back. Logging goes through the "+" in the top bar. In the small hours the calories
+ * and protein are the day being lived's, against that day's targets (useFoodNow), and one line
+ * under the rings says so; the sessions ring stays this week's.
  */
 export function SummaryCard({
   onDetails,
@@ -233,9 +247,9 @@ export function SummaryCard({
   const titleId = useId();
   const online = useOnline();
   const [hidden] = useHiddenNumbers();
-  const food = useQuery(foodTodayQueryOptions);
   const targetsQuery = useQuery({ ...targetsQueryOptions, enabled: false });
   const targets = targetsQuery.data ?? savedTargets();
+  const food = useFoodNow(targets);
   const statsQuery = useQuery(statsQueryOptions);
   const stats = statsQuery.data ?? savedStats();
   const [flagWhy, setFlagWhy] = useState(false);
@@ -251,8 +265,10 @@ export function SummaryCard({
   const sport = targets?.sportKcal ?? 0;
   // Pregnant or breastfeeding: what was eaten, with no kcal target to close (NO_KCAL_TARGET).
   const noKcal = noKcalTarget(targets);
-  const kcalTarget = targets && !noKcal ? targets.targetKcal + sport : null;
-  const proteinTarget = targets?.macros.proteinG ?? null;
+  // The lived day's own targets (its sports are already in its calories), else today's.
+  const kcalTarget =
+    !targets || noKcal ? null : (food.targets?.targetKcal ?? targets.targetKcal + sport);
+  const proteinTarget = food.targets?.proteinG ?? targets?.macros.proteinG ?? null;
   const kidney = targets?.macros.proteinGPerKg === KIDNEY_PROTEIN_G_PER_KG;
   const done = stats?.thisWeekDone ?? null;
   // The bar is the plan (4 sessions); the streak line (3) is a tick on it. A copy saved before
@@ -279,7 +295,7 @@ export function SummaryCard({
       : t("{n} trên {target} {unit}", full);
   };
   const left = (kind: Kind, n: number | null, target: number | null, secret = hidden) =>
-    n === null || target === null ? null : leftLine(kind, n, target, secret);
+    n === null || target === null ? null : leftLine(kind, n, target, secret, food.lived);
   // Nothing logged today says nothing of what was eaten (as Việc hôm nay reads it): "Còn 2.580
   // kcal" would say "ate nothing". The calorie line offers the first meal, the protein line says
   // why it has no figure. A ceiling (kidney disease) keeps its line: it asks for nothing.
@@ -321,6 +337,9 @@ export function SummaryCard({
             </>
           ) : noKcal ? (
             t(NO_KCAL_TARGET_SHORT)
+          ) : food.lived ? (
+            // Today's sport is not in these calories: they are the day before's.
+            t("Số calo là ước lượng.")
           ) : sport > 0 ? (
             t("Số calo là ước lượng, đã cộng {kcal} kcal cho buổi thể thao bạn ghi.", {
               kcal: shown(numberVi(sport), hidden),
@@ -404,6 +423,15 @@ export function SummaryCard({
             />
           </dl>
         </div>
+        {food.lived && (
+          // Which day the food figures are for, and until when: the date in the top bar is today's.
+          <p className="mt-2 px-[calc(var(--margin)+16px)] t-foot text-text-2">
+            {t("Calo và đạm đang tính cho hôm qua ({day}), tới {time}.", {
+              day: dayShort(food.day),
+              time: FOOD_LATE.before,
+            })}
+          </p>
+        )}
       </Section>
       {flagWhy && (
         <WhySheet reasons={[]} topics={[FLAGGED_DAY_TOPIC]} onClose={() => setFlagWhy(false)} />
