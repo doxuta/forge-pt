@@ -60,8 +60,6 @@ export default {
   "Chọn tối đa 3 nhóm ưu tiên": "Choose at most 3 priority muscles",
   "Mỗi nhóm chỉ chọn một lần": "Choose each muscle only once",
   // Profile, equipment, starting weights
-  "Forge hiện chỉ có giáo án 4 hoặc 5 buổi mỗi tuần":
-    "Forge only has programs for 4 or 5 days a week for now",
   "Có dụng cụ không nằm trong danh sách": "Some equipment isn't on the list",
   "Bài tập không có trong danh sách": "That exercise isn't on the list",
   "Mức tạ phải lớn hơn 0 kg": "Weight must be more than 0 kg",

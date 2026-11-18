@@ -87,7 +87,7 @@ export const profiles = pgTable(
     ),
     check("profiles_goal_check", sql`${t.goal} in ('gain', 'lose', 'recomp')`),
     check("profiles_level_check", sql`${t.level} in ('novice', 'intermediate', 'advanced')`),
-    check("profiles_days_per_week_check", sql`${t.daysPerWeek} in (4, 5)`),
+    check("profiles_days_per_week_check", sql`${t.daysPerWeek} in (2, 3, 4, 5)`),
     check("profiles_minutes_per_session_check", sql`${t.minutesPerSession} in (45, 60, 75, 90)`),
     check("profiles_measure_cadence_days_check", sql`${t.measureCadenceDays} in (3, 7)`),
     check(

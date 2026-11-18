@@ -1,4 +1,11 @@
-import { GIRTH, type Goal, type Level, parseKg, type ScreeningAnswers } from "@forge/engine";
+import {
+  type DaysPerWeek,
+  GIRTH,
+  type Goal,
+  type Level,
+  parseKg,
+  type ScreeningAnswers,
+} from "@forge/engine";
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "./api.ts";
 
@@ -14,7 +21,7 @@ export type Profile = {
   goal: Goal;
   ratePctPerWeek: number;
   level: Level;
-  daysPerWeek: 4 | 5;
+  daysPerWeek: DaysPerWeek;
   minutesPerSession: 45 | 60 | 75 | 90;
   preferredTime: string | null;
   gymHasAc: boolean | null;

@@ -49,7 +49,7 @@ const asked = () => screen.queryByRole("dialog", { name: "Thay đổi chưa lưu
 
 it("says under Số buổi mỗi tuần that changing it switches the programme, in Cài đặt only", async () => {
   open("/cai-dat#lich-tap");
-  const days = (await screen.findByRole("radio", { name: "5" })).closest("fieldset");
+  const days = (await screen.findByRole("radio", { name: /^5 buổi/ })).closest("fieldset");
   expect(days?.nextElementSibling).toHaveTextContent(PROGRAMME_NOTE);
   // Onboarding picks the days for the first time: nothing is switched there.
   const first = render(
@@ -63,14 +63,14 @@ it("says under Số buổi mỗi tuần that changing it switches the programme,
 
 it("asks once before the back button drops unsaved edits, and not when there are none", async () => {
   const { router } = open("/cai-dat#lich-tap");
-  fireEvent.click(await screen.findByRole("radio", { name: "5" }));
+  fireEvent.click(await screen.findByRole("radio", { name: /^5 buổi/ }));
   back();
   const dialog = asked();
   expect(dialog).toHaveTextContent("Các thay đổi ở trang này chưa được lưu. Rời trang thì sẽ mất.");
   // Staying keeps the page and the edit.
   fireEvent.click(within(dialog as HTMLElement).getByRole("button", { name: "Ở lại" }));
   expect(asked()).toBeNull();
-  expect(screen.getByRole("radio", { name: "5" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: /^5 buổi/ })).toBeChecked();
   expect(router.state.location.hash).toBe("lich-tap");
 
   // Saved, there is nothing to lose: back leaves at once.

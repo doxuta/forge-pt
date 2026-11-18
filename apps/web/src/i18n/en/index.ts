@@ -12,6 +12,7 @@ import library from "./library.ts";
 import marks from "./marks.ts";
 import onboarding from "./onboarding.ts";
 import polish from "./polish.ts";
+import programme from "./programme.ts";
 import progress from "./progress.ts";
 import progressChecks from "./progress-checks.ts";
 import session from "./session.ts";
@@ -56,4 +57,5 @@ export const EN: Readonly<Record<string, string>> = {
   ...smart,
   ...handy,
   ...marks,
+  ...programme,
 };

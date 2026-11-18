@@ -4,10 +4,12 @@ import type { ScheduleValue } from "../../lib/onboarding.ts";
 import { FieldRow } from "../ui.tsx";
 import { Choice } from "./Choice.tsx";
 
-// Part 1 only has the ul4 and ulppl5 templates.
+// One programme per number of days (templateForDays), each with what a week of it is.
 const DAYS = [
-  [4, "4"],
-  [5, "5"],
+  [2, "2 buổi: toàn thân mỗi buổi"],
+  [3, "3 buổi: toàn thân mỗi buổi"],
+  [4, "4 buổi: thân trên và thân dưới xen kẽ"],
+  [5, "5 buổi: thân trên, thân dưới, đẩy, kéo, chân"],
 ] as const;
 const MINUTES = [45, 60, 75, 90] as const;
 

@@ -150,7 +150,7 @@ it("asks about kidney disease separately from known disease", async () => {
   });
 });
 
-it("offers only 4 or 5 training days", async () => {
+it("offers 2 to 5 training days, each with what a week of it is", async () => {
   cacheOwner();
   mockFetch({ "/api/me": [200, { user: OWNER }] });
   renderAt("/bat-dau/lich");
@@ -158,7 +158,12 @@ it("offers only 4 or 5 training days", async () => {
   const labels = within(days)
     .getAllByRole("radio")
     .map((radio) => radio.closest("label")?.textContent);
-  expect(labels).toEqual(["4", "5"]);
+  expect(labels).toEqual([
+    "2 buổi: toàn thân mỗi buổi",
+    "3 buổi: toàn thân mỗi buổi",
+    "4 buổi: thân trên và thân dưới xen kẽ",
+    "5 buổi: thân trên, thân dưới, đẩy, kéo, chân",
+  ]);
 });
 
 it("warns, without blocking, that 45-minute sessions cannot reach every weekly set target", async () => {
@@ -440,7 +445,7 @@ it("saves Cài đặt; the server switches the program with the days, so the cli
 
   fireEvent.click(
     within(screen.getByRole("group", { name: "Số buổi mỗi tuần" })).getByRole("radio", {
-      name: "5",
+      name: /^5 buổi/,
     }),
   );
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));

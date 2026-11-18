@@ -61,14 +61,21 @@ describe("profile", () => {
     });
   });
 
-  it("rejects 3 training days with the Vietnamese message", async () => {
+  it("takes 2 to 5 training days and rejects any other with the Vietnamese message", async () => {
     const { app, db, clock } = await setupApp();
     const u = await authed(app, db, clock);
-    const res = await u.put("/api/profile", { ...profile, daysPerWeek: 3 });
-    expect(res.status).toBe(422);
-    expect(await res.json()).toMatchObject({
-      message: "Forge hiện chỉ có giáo án 4 hoặc 5 buổi mỗi tuần",
-    });
+    for (const daysPerWeek of [2, 3, 4, 5]) {
+      const res = await u.put("/api/profile", { ...profile, daysPerWeek });
+      expect(res.status, String(daysPerWeek)).toBe(200);
+      expect(await res.json()).toMatchObject({ profile: { daysPerWeek } });
+    }
+    for (const daysPerWeek of [1, 6, 2.5]) {
+      const res = await u.put("/api/profile", { ...profile, daysPerWeek });
+      expect(res.status, String(daysPerWeek)).toBe(422);
+      expect(await res.json()).toMatchObject({
+        message: "Forge có giáo án 2, 3, 4 hoặc 5 buổi mỗi tuần",
+      });
+    }
   });
 
   it("rejects values the database would refuse", async () => {

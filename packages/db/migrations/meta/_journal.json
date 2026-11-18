@@ -155,6 +155,13 @@
       "when": 1794905994517,
       "tag": "0021_day_marks",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1794986747165,
+      "tag": "0022_days_per_week_2_to_5",
+      "breakpoints": true
     }
   ]
 }

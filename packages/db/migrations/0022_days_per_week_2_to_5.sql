@@ -1,0 +1,2 @@
+ALTER TABLE "profiles" DROP CONSTRAINT "profiles_days_per_week_check";--> statement-breakpoint
+ALTER TABLE "profiles" ADD CONSTRAINT "profiles_days_per_week_check" CHECK ("profiles"."days_per_week" in (2, 3, 4, 5));
