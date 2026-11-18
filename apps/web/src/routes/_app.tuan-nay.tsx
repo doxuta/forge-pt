@@ -359,11 +359,14 @@ function Week() {
         </GlassButton>
       }
     >
-      {/* Unreachable with no copy of this week saved: weekError asks for the network. */}
+      {/* The check-in is one block in all three branches: its key keeps it mounted when the week
+          loads, wherever it sits among the branch's siblings (the offer moved it down one, and it
+          was mounted again, asking the server twice).
+          Unreachable with no copy of this week saved: weekError asks for the network. */}
       {isError ? (
         <>
           <Panel>{weekError(error)}</Panel>
-          <CheckinBlock />
+          <CheckinBlock key="checkin" />
         </>
       ) : data ? (
         <>
@@ -431,7 +434,7 @@ function Week() {
               </p>
             )}
           </Section>
-          <CheckinBlock />
+          <CheckinBlock key="checkin" />
           {/* A flat lift on a cut is no stall (spec §14), so "keep" has its own heading. */}
           {[
             {
@@ -528,7 +531,7 @@ function Week() {
       ) : (
         <>
           <Panel role="status">{t("Đang tải…")}</Panel>
-          <CheckinBlock />
+          <CheckinBlock key="checkin" />
         </>
       )}
       {/* Outside the week's branches: the catalog ships with the app, offline or with no program. */}
