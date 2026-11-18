@@ -127,6 +127,12 @@ is not a log (see memory `forge-day-marks`); production DB is read-only outside 
 - Tiến độ: a 53-week grid, one cell a day, darker the more of weigh, eat, sleep, train was done.
 - Hôm nay: the checklist's first open item, chosen by where he is in his day, becomes its primary
   button; no new card.
+- Built (3D): a "Lần đo | Tuần này" switch under the figure. The week layer greys every muscle
+  and tints a trained group in the training blue by done / (done + planned), read per part from a
+  small lookup texture (`week3d.ts`, `body3dScene.ts`); labels, rings and site buttons hide while
+  it shows. A site under its standard gets a faint neutral band where the standard's lower edge
+  lies (the site's ring scaled by lowCm / cm): a band, because a thin concentric ring was hidden
+  by the tape ring itself. Seen with real data only all grey (no set this week on the sim).
 - Built: `GET /api/progress/year` + `YearGrid` (the grid starts at his first week, 21 weeks at
   least and 53 at most, shades of the label colour since the four things are counted together, a
   tap names the day; marks count as on the calendar's rings). `nextThing` in `TodayChecklist`
