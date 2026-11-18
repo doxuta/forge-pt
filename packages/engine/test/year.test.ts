@@ -3,11 +3,11 @@ import { DONE, doneCount, yearView } from "../src/year.ts";
 
 const none = { weigh: [], eat: [], sleep: [], train: [] };
 
-it("starts 18 weeks back for a new user and ends today", () => {
-  // Wednesday 2026-11-18: this week's Monday is 11-16, 17 weeks earlier is 2026-07-20.
+it("starts 21 weeks back for a new user and ends today", () => {
+  // Wednesday 2026-11-18: this week's Monday is 11-16, 20 weeks earlier is 2026-06-29.
   const v = yearView("2026-11-18", none);
-  expect(v.start).toBe("2026-07-20");
-  expect(v.days).toHaveLength(17 * 7 + 3);
+  expect(v.start).toBe("2026-06-29");
+  expect(v.days).toHaveLength(20 * 7 + 3);
   expect(v.days.every((d) => d === 0)).toBe(true);
 });
 
@@ -18,7 +18,7 @@ it("puts each thing on its day and counts them", () => {
     sleep: ["2026-11-17"],
     train: ["2026-11-18", "2026-11-19"],
   });
-  expect(v.start).toBe("2026-07-20");
+  expect(v.start).toBe("2026-06-29");
   expect(v.days.at(-1)).toBe(DONE.weigh | DONE.eat | DONE.train);
   expect(doneCount(v.days.at(-1) as number)).toBe(3);
   expect(v.days.at(-2)).toBe(DONE.sleep);

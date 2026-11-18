@@ -26,7 +26,7 @@ it("answers the year grid from logs and marks, each user their own", async () =>
   const res = await u.get("/api/progress/year");
   expect(res.status).toBe(200);
   const view = (await res.json()) as YearView;
-  expect(view.start).toBe("2026-07-20");
+  expect(view.start).toBe("2026-06-29");
   expect(view.days.slice(-3)).toEqual([DONE.eat | DONE.sleep, 0, DONE.weigh | DONE.sleep]);
   expect(view.days.slice(0, -3).every((d) => d === 0)).toBe(true);
 });

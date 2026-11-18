@@ -1,7 +1,8 @@
+import { ddmm, foodTime, localDate } from "@forge/engine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, failureText, postJson } from "../../lib/api.ts";
-import { locale, t } from "../../lib/i18n.ts";
+import { t } from "../../lib/i18n.ts";
 import { TabPage } from "../TabPage.tsx";
 import { ActionRow, Section, TextRows } from "../ui.tsx";
 
@@ -35,13 +36,11 @@ const STEPS = [
   "Sang tab Tự động hoá (Automation): tạo tự động hoá theo giờ trong ngày, chạy ngay không hỏi, chọn phím tắt này.",
 ];
 
-const when = (iso: string) =>
-  new Intl.DateTimeFormat(locale(), {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(iso));
+/** "14:52 ngày 18/11" / "14:52 on 18/11", Vietnam time. */
+const when = (iso: string) => {
+  const at = new Date(iso);
+  return t("{time} ngày {day}", { time: foodTime(at), day: ddmm(localDate(at)) });
+};
 
 /** A line to copy: the words, and a button that copies them (or selects them where it cannot). */
 function CopyLine({ label, value }: { label: string; value: string }) {

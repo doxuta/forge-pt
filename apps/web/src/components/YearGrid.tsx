@@ -2,7 +2,7 @@ import { addDays, DONE, type DoneKind, doneCount, type YearView } from "@forge/e
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../lib/api.ts";
-import { locale, t } from "../lib/i18n.ts";
+import { lang, locale, t } from "../lib/i18n.ts";
 import { dayShort } from "../lib/today.ts";
 import { Section } from "./ui.tsx";
 
@@ -33,6 +33,14 @@ const held = (bits: number) => {
       );
 };
 
+/** "Th11" / "Nov": Intl's short Vietnamese month is the long "Tháng 11", too wide for 4 cells. */
+const monthName = (day: string) =>
+  lang() === "en"
+    ? new Intl.DateTimeFormat(locale(), { month: "short", timeZone: "UTC" }).format(
+        new Date(`${day}T00:00:00Z`),
+      )
+    : `Th${Number(day.slice(5, 7))}`;
+
 export function YearGrid() {
   const titleId = useId();
   const { data } = useQuery(yearQueryOptions);
@@ -50,21 +58,24 @@ export function YearGrid() {
   const at = picked ?? last;
   const weeks = Math.ceil(days.length / 7);
   const kept = days.filter((d) => d !== 0).length;
-  const month = new Intl.DateTimeFormat(locale(), { month: "short", timeZone: "UTC" });
   return (
     <Section id={titleId} title={t("Cả năm")}>
       <div className="mx-[var(--margin)] rounded-3xl bg-card p-4">
         <div ref={scroller} className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]">
-          {/* Month names over the week each month starts in. */}
+          {/* Each month's name over the week it starts in; the first column's own month only
+              when the next one starts far enough along for the two not to touch. */}
           <div aria-hidden="true" className="flex h-5 gap-[3px] t-foot text-text-2">
             {Array.from({ length: weeks }, (_, w) => {
-              const monday = addDays(start, w * 7);
-              const first = w === 0 || addDays(monday, 6).slice(8) <= "07";
-              const named = first ? addDays(monday, w === 0 ? 0 : 6) : null;
+              const sunday = addDays(start, w * 7 + 6);
+              const starts = (week: number) => addDays(start, week * 7 + 6).slice(8) <= "07";
+              const named =
+                w > 0
+                  ? starts(w)
+                  : !starts(0) && ![1, 2, 3].some((ahead) => ahead < weeks && starts(ahead));
               return (
                 // biome-ignore lint/suspicious/noArrayIndexKey: one fixed column per week
                 <span key={w} className="w-3.5 shrink-0 whitespace-nowrap">
-                  {named && month.format(new Date(`${named}T00:00:00Z`))}
+                  {named && monthName(w === 0 ? start : sunday)}
                 </span>
               );
             })}

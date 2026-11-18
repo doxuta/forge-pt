@@ -8,8 +8,8 @@ export type DoneKind = keyof typeof DONE;
 
 /** The grid reaches back this many weeks at most, the current one included. */
 export const YEAR_WEEKS = 53;
-/** And never fewer than what one phone screen shows without scrolling. */
-export const YEAR_MIN_WEEKS = 18;
+/** And never fewer than what a large phone's card shows without scrolling. */
+export const YEAR_MIN_WEEKS = 21;
 
 export interface YearView {
   /** The Monday the grid starts on. */

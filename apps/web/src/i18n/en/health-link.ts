@@ -9,6 +9,7 @@ export default {
   "Mã kết nối": "Link code",
   "Đã nhận số lần cuối lúc {when}.": "Last received a number at {when}.",
   "Đã có mã từ {when}, chưa nhận số nào.": "A code exists since {when}; no number received yet.",
+  "{time} ngày {day}": "{time} on {day}",
   "Địa chỉ (URL)": "Address (URL)",
   "Giá trị của Authorization": "Value of Authorization",
   "Mã chỉ hiện lần này, hãy dán vào phím tắt ngay. Ai có mã này ghi được số bước, giấc ngủ và cân nặng vào tài khoản của bạn, nhưng không đọc được gì.":
