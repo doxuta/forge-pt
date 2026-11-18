@@ -1,6 +1,6 @@
 import { localDate, PROTEIN_OK, SHORT_SLEEP_MINUTES, SLEEP_OK_MINUTES } from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
-import { foodTodayQueryOptions } from "../data/food.ts";
+import { useFoodNow } from "../data/food.ts";
 import { savedStats, statsQueryOptions } from "../data/stats.ts";
 import { localWeighInsQueryOptions } from "../data/weighIn.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
@@ -131,12 +131,15 @@ const ROW = "flex min-h-11 items-center gap-3 px-4 py-2";
  * after waking, last night's sleep, the session (or rest, or a sick day), protein and calories against
  * today's targets. A thing still to do is a button that opens what it asks for (`onOpen`); done and
  * rest rows stay plain. It reads the queries Hôm nay already holds and never fetches the targets.
+ * In the small hours the two food rows are the day being lived's (useFoodNow): its dishes, its
+ * targets, its "ăn đủ" mark. Weigh-in, sleep and session stay on the calendar day they are stored by.
  */
 export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
   const [hidden] = useHiddenNumbers();
   const targets = useQuery({ ...targetsQueryOptions, enabled: false }).data ?? savedTargets();
   const stats = useQuery(statsQueryOptions).data ?? savedStats();
-  const food = useQuery(foodTodayQueryOptions).data;
+  const foodNow = useFoodNow(targets);
+  const food = foodNow.data;
   const sessions = useQuery(todaySessionsQueryOptions).data ?? [];
   const easyOffered = !!useQuery({ ...nextSessionQueryOptions, enabled: false }).data?.readiness;
   const kept = useQuery(localWeighInsQueryOptions).data?.waiting;
@@ -152,18 +155,19 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
   // (one opened by mistake at 00:50 with no set read "đã xong").
   const trained = sessions.some((x) => x.status === "done");
   const training = !trained && stats?.habit?.trainedToday === true;
-  const kcalTarget = targets.targetKcal + (targets.sportKcal ?? 0);
+  const kcalTarget = foodNow.targets?.targetKcal ?? targets.targetKcal + (targets.sportKcal ?? 0);
   // Pregnant or breastfeeding: no kcal target (NO_KCAL_TARGET), so no row or line counts toward one.
   const noKcal = noKcalTarget(targets);
   const kcal = food?.totals.kcal ?? 0;
   const protein = Math.round(food?.totals.proteinG ?? 0);
-  const proteinTarget = targets.macros.proteinG;
+  const proteinTarget = foodNow.targets?.proteinG ?? targets.macros.proteinG;
   // No food line today is "not logged", never "ate nothing" (as FoodDay on Tiến độ): the two food
   // rows give no figure and the line over the list speaks of training and sleep only.
   const foodLogged = (food?.items.length ?? 0) > 0;
-  // "Ăn đủ, ngủ đủ" marked for today (Hỏi Forge): done, in his word, with no figure.
+  // "Ăn đủ, ngủ đủ" marked (Hỏi Forge): done, in his word, with no figure. Sleep is today's; the
+  // food mark is the food day's, which before 04:00 is the day being lived.
   const marked = targets.dayMarks?.find((m) => m.day === targets.day);
-  const ateMarked = !!marked?.food && !foodLogged;
+  const ateMarked = !!targets.dayMarks?.find((m) => m.day === foodNow.day)?.food && !foodLogged;
   const left = (n: number, unit: "g" | "kcal") =>
     hidden
       ? undefined

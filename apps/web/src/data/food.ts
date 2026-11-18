@@ -2,11 +2,13 @@ import {
   type FoodLogItem,
   type FoodRecent,
   type FoodToday,
+  foodDayAt,
   foodTime,
   foodTotals,
   localDate,
   type RecentFood,
   type SyncOp,
+  type TodayTargets,
 } from "@forge/engine";
 import { type Query, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
@@ -33,8 +35,9 @@ export const timeOf = foodTime;
 /** The instant of "07:30" on a Vietnam day. */
 export const atTime = (day: string, hhmm: string): Date => new Date(`${day}T${hhmm}:00+07:00`);
 
-// The past day Bữa ăn's card is showing, null on today: the meal sheet opens on it. Module state,
-// as the card and the sheet only meet in the page; the card clears it when it goes.
+// The day picked on Bữa ăn's card, null while it shows its own (today, or the day being lived in
+// the small hours): the meal sheet opens on it. Module state, as the card and the sheet only meet
+// in the page; the card clears it when it goes.
 let shownDay: string | null = null;
 export const foodShownDay = () => shownDay;
 export const setFoodShownDay = (day: string | null) => {
@@ -139,7 +142,10 @@ export const foodTodayQueryOptions = queryOptions({
   refetchOnReconnect: true,
 });
 
-/** One of the 7 days before today, for Bữa ăn's day switch; offline it fails, it has no copy. */
+/**
+ * One of the 7 days before today, for Bữa ăn's day switch and for the day being lived in the small
+ * hours (useFoodNow); offline it fails, it has no copy.
+ */
 export const foodDayQueryOptions = (day: string) =>
   queryOptions({
     queryKey: ["food", "day", day],
@@ -148,6 +154,37 @@ export const foodDayQueryOptions = (day: string) =>
     retry: false,
     refetchOnReconnect: true,
   });
+
+/**
+ * The food day Hôm nay shows: its date, its dishes and, when it is not today's, its own targets.
+ * Food ends its day at 04:00 (engine foodDayAt): in the small hours the day being lived is the
+ * evening before, and the server sends that day's targets as `targets.living`. Then the rings, the
+ * checklist's food rows, the meals card and the dish suggestions all read that day, so a dinner
+ * logged at 02:00 moves what he sees. Today's as before (`lived` false, `targets` null) at any
+ * other hour, with a copy of the targets that has no `living` (an older one, the first night of
+ * use), and when that day cannot be read: a past day has no copy on the device, so offline it
+ * fails and today's shows, never a wait that does not end.
+ */
+export function useFoodNow(targets: Pick<TodayTargets, "day" | "living"> | null | undefined): {
+  day: string;
+  lived: boolean;
+  data: FoodToday | undefined;
+  error: unknown;
+  targets: { targetKcal: number; proteinG: number } | null;
+} {
+  const now = new Date();
+  const today = localDate(now);
+  // A copy fetched before 04:00 and read after it names a day that is over: the clock decides.
+  const living =
+    targets?.living && targets.day === today && targets.living.day === foodDayAt(now)
+      ? targets.living
+      : null;
+  const todays = useQuery(foodTodayQueryOptions);
+  const past = useQuery({ ...foodDayQueryOptions(living?.day ?? today), enabled: living !== null });
+  if (living && (past.data || !past.isError))
+    return { day: living.day, lived: true, data: past.data, error: null, targets: living };
+  return { day: today, lived: false, data: todays.data, error: todays.error, targets: null };
+}
 
 /** The food.log ops the server refused for good, still on this device (the dead letter table). */
 async function refusedLogs() {
