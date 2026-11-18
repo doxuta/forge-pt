@@ -153,9 +153,47 @@ it("starts the morning at the hour the user set, else 07:00 or a later usual wak
   expect(start(null, ["05:30", "06:00", "06:15"])).toBe("07:00");
   // Two nights say too little.
   expect(start(null, ["11:00", "11:30"])).toBe("07:00");
-  // Never before 04:00 nor after 14:00, whatever is stored or logged.
+  // A day-sleeper's wake times are followed as they are (the owner's logs: 15:30 to 19:30).
+  expect(start(null, ["15:30", "17:00", "19:30"])).toBe("17:00");
+  expect(start("20:00")).toBe("20:00");
+  // Never before 04:00 nor after 20:00, whatever is stored or logged.
   expect(start("02:00")).toBe("04:00");
-  expect(start(null, ["15:00", "16:00", "17:00"])).toBe("14:00");
+  expect(start("21:00")).toBe("20:00");
+  expect(start(null, ["20:30", "21:00", "23:00"])).toBe("20:00");
+});
+
+it("cuts a late morning window at the quiet hours: from 20:00 the weigh-in has 2 hours, not 3", () => {
+  const late = { morningStart: "20:00" };
+  expect(due({ ...late, now: at("2026-11-03T19:55:00") })).toEqual([]);
+  // The push's life ends at 22:00 too: a phone back online at 22:30 shows nothing.
+  expect(due({ ...late, now: at("2026-11-03T20:00:00") })).toEqual([
+    { kind: "weigh_in", variant: "plain", ttlSeconds: 7200 },
+  ]);
+  expect(due({ ...late, now: at("2026-11-03T21:59:30") })).toEqual([
+    { kind: "weigh_in", variant: "plain", ttlSeconds: 30 },
+  ]);
+  for (const now of ["2026-11-03T22:00:00", "2026-11-03T22:30:00", "2026-11-04T00:30:00"])
+    expect(due({ ...late, now: at(now) }), now).toEqual([]);
+  // Monday's check-in (4 hours by default) ends there as well.
+  expect(weeklyWindow("20:00")).toEqual({ from: "20:00", to: "22:00" });
+  expect(weeklyWindow("19:00")).toEqual({ from: "19:00", to: "22:00" });
+  expect(due({ ...late, now: at("2026-11-02T20:05:00"), weeklyReady: true })).toEqual([
+    { kind: "weekly", variant: "weigh_first", ttlSeconds: 6900 },
+  ]);
+  // A window that ends before 22:00 keeps its length.
+  expect(due({ morningStart: "17:00", now: at("2026-11-03T17:00:00") })).toEqual([
+    { kind: "weigh_in", variant: "plain", ttlSeconds: 10800 },
+  ]);
+  // He trains at 20:00: the session reminder (from 19:00) and the weigh-in are the day's two.
+  expect(
+    due({
+      ...late,
+      now: at("2026-11-03T20:00:00"),
+      preferredTime: "20:00",
+      habit: EXPECTED,
+      sentToday: ["training"],
+    }),
+  ).toEqual([{ kind: "weigh_in", variant: "plain", ttlSeconds: 7200 }]);
 });
 
 it("moves the weigh-in and Monday windows to the morning start, same lengths", () => {

@@ -10,7 +10,9 @@ export const REMINDERS = {
   weighIn: { from: "07:00", to: "10:00" }, // [Brief] ~07:00; skipped once weighed in today
   weekly: { from: "07:00", to: "11:00" }, // Mondays; when due it replaces that day's weigh-in reminder [Claude]
   // The hour a user may set, and the bounds a logged wake time is read inside. [Owner 2026-11-11]
-  morning: { earliest: "04:00", latest: "14:00", minWakeLogs: 3 },
+  // To 20:00: the owner sleeps by day and wakes between 15:30 and 19:30 (was 14:00, round 3). Not
+  // later: the quiet hours start at 22:00 and cut the window short (movedTo).
+  morning: { earliest: "04:00", latest: "20:00", minWakeLogs: 3 },
   trainingLeadMinutes: 60, // to = clamp(preferred ?? "18:00", "06:30", "22:00"); from = max(to − 60 min, "06:00") [Claude]
   trainingDefault: "18:00", // when profiles.preferred_time is null [Claude]
   // A preferred time before this is after midnight, a night owl's: its reminder comes at the end
@@ -62,7 +64,7 @@ export function inWindow(now: Date, w: Window): boolean {
  * Where the morning reminders (the weigh-in, Monday's check-in) start. The hour the user set in
  * Cài đặt wins. Unset, it is 07:00 as before, or the usual wake time when the nights he logged say
  * he wakes later (the middle of `wakeTimes`, from 3 of them): never earlier than 07:00 without his
- * choice. Always inside 04:00–14:00.
+ * choice. Always inside 04:00–20:00: "morning" is where his day starts, a day-sleeper's included.
  */
 export function morningStart(x: {
   reminderTime: string | null;
@@ -85,12 +87,20 @@ export function morningStart(x: {
   return toHhmm(Math.min(Math.max(start, toMinutes(earliest)), toMinutes(latest)));
 }
 
-/** A default window moved to start at `start`, its length kept. */
+/**
+ * A default window moved to start at `start`, its length kept up to the quiet hours: a morning
+ * that starts at 20:00 has 2 hours, so no push outlives 22:00 on a phone that was offline.
+ */
 const movedTo = (w: Window, start: string): Window => ({
   from: start,
-  to: toHhmm(toMinutes(start) + toMinutes(w.to) - toMinutes(w.from)),
+  to: toHhmm(
+    Math.min(
+      toMinutes(start) + toMinutes(w.to) - toMinutes(w.from),
+      toMinutes(REMINDERS.quiet.from),
+    ),
+  ),
 });
-/** Monday's check-in window for a morning that starts at `start` (4 hours). */
+/** Monday's check-in window for a morning that starts at `start` (4 hours, or up to 22:00). */
 export const weeklyWindow = (start: string = REMINDERS.weekly.from): Window =>
   movedTo(REMINDERS.weekly, start);
 

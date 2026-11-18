@@ -27,8 +27,8 @@ vi.mock("../src/nutrition/targets.ts", async (orig) => {
 });
 
 const ORIGIN = "http://localhost:5173";
-const WEIGH_IN = "Cân sáng nay nhé: sau khi đi vệ sinh, trước khi ăn.";
-const WEEKLY_WEIGH_FIRST = "Cân sáng nay rồi xem calo tuần mới nhé.";
+const WEIGH_IN = "Cân sau khi dậy nhé: sau khi đi vệ sinh, trước khi ăn.";
+const WEEKLY_WEIGH_FIRST = "Cân sau khi dậy rồi xem calo tuần mới nhé.";
 const WEEKLY_PLAIN = "Đã có calo tuần mới. Mở tab Tuần để xem và trả lời một câu hỏi.";
 const WEEKLY_HOLD = "Calo tuần này giữ như cũ. Mở tab Tuần để xem vì sao và trả lời một câu hỏi.";
 const WEEKLY_HOLD_WEIGH =
@@ -166,6 +166,42 @@ describe("runTick reminders", () => {
     expect(env.fake.calls).toEqual([
       expect.objectContaining({ body: WEIGH_IN, ttl: 10800, topic: "weigh_in" }),
     ]);
+  });
+
+  // Round 3, idea 3: the owner sleeps by day and wakes between 15:30 and 19:30.
+  it("follows a day-sleeper's wake time past 14:00, and ends a 20:00 window at the quiet hours", async () => {
+    const env = await memberEnv();
+    await env.db.insert(sleepLogs).values(
+      ["2026-10-31", "2026-11-01", "2026-11-02"].map((day, i) => ({
+        userId: env.u.userId,
+        day,
+        bedTime: "09:00",
+        wakeTime: ["15:30", "17:00", "19:30"][i] as string,
+        minutes: 390 + 90 * i,
+      })),
+    );
+    for (const asleep of ["2026-11-03T00:00:00Z", "2026-11-03T07:00:00Z", "2026-11-03T09:55:00Z"]) {
+      at(env, asleep); // Tuesday 07:00, 14:00 (the old cap) and 16:55 +07
+      await runTick(env.deps);
+    }
+    // The session reminder (he trains at 18:00) is not this test's business.
+    const weighIns = () => env.fake.calls.filter((c) => c.topic === "weigh_in");
+    expect(weighIns()).toHaveLength(0);
+    at(env, "2026-11-03T10:00:00Z"); // 17:00 +07, the middle of his wake times
+    await runTick(env.deps);
+    expect(weighIns()).toEqual([expect.objectContaining({ body: WEIGH_IN, ttl: 10800 })]);
+
+    // The latest hour he can set: 2 hours are left before 22:00, and the push dies there.
+    await env.db
+      .update(profiles)
+      .set({ reminderTime: "20:00" })
+      .where(eq(profiles.userId, env.u.userId));
+    at(env, "2026-11-04T12:55:00Z"); // Wednesday 19:55 +07
+    await runTick(env.deps);
+    expect(weighIns()).toHaveLength(1);
+    at(env, "2026-11-04T13:00:00Z"); // 20:00 +07
+    await runTick(env.deps);
+    expect(weighIns()[1]).toMatchObject({ body: WEIGH_IN, ttl: 7200 });
   });
 
   it("with no hour set, waits for the usual wake time the sleep logs show, never before 07:00", async () => {

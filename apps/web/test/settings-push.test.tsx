@@ -45,7 +45,7 @@ const TOPICS = [
   "edu.reminder.ios_install",
 ];
 const ON_TEXT =
-  "Đang bật: nhắc cân buổi sáng, nhắc ngày tập và nhắc xem calo tuần mới vào thứ Hai.";
+  "Đang bật: nhắc cân sau khi dậy, nhắc ngày tập và nhắc xem calo tuần mới vào thứ Hai.";
 const INSTALL_TEXT =
   "Để bật nhắc nhở, thêm Forge vào Màn hình chính (iOS 16.4 trở lên) rồi mở Forge từ biểu tượng đó.";
 
@@ -424,15 +424,27 @@ it("lets the user pick the hour the morning reminders start at", async () => {
   fakePush("granted", makeSub(KEY_BYTES));
   renderAt("/cai-dat");
   const section = await reminders();
-  const hour = (await section.findByLabelText("Giờ nhắc buổi sáng")) as HTMLSelectElement;
+  const hour = (await section.findByLabelText("Giờ nhắc sau khi dậy")) as HTMLSelectElement;
   // Nothing chosen yet: Forge's own hour, which the line under it spells out.
   expect(hour.value).toBe("");
   expect(within(hour).getByRole("option", { name: "Tự động" })).toBeInTheDocument();
   expect(
     section.getByText(
-      "Nhắc cân và nhắc xem calo thứ Hai bắt đầu từ giờ này. Tự động là 07:00, hoặc muộn hơn nếu giấc ngủ bạn ghi cho thấy bạn thường dậy muộn hơn.",
+      "Nhắc cân và nhắc xem calo thứ Hai bắt đầu từ giờ này. Tự động là 07:00, hoặc muộn hơn nếu giấc ngủ bạn ghi cho thấy bạn thường dậy muộn hơn. Forge không nhắc sau 22:00.",
     ),
   ).toBeInTheDocument();
+
+  // Every hour from 05:00 to 20:00: a day-sleeper's day starts in the afternoon (was up to 13:00).
+  expect(
+    within(hour)
+      .getAllByRole("option")
+      .map((o) => o.textContent),
+  ).toEqual([
+    "Tự động",
+    ...Array.from({ length: 16 }, (_, i) => `${String(i + 5).padStart(2, "0")}:00`),
+  ]);
+  expect(within(hour).getByRole("option", { name: "20:00" })).toBeInTheDocument();
+  expect(within(hour).queryByRole("option", { name: "21:00" })).toBeNull();
 
   fireEvent.change(hour, { target: { value: "10:00" } });
   await waitFor(() =>
@@ -457,7 +469,7 @@ it("keeps an hour set outside the list, and hides the choice when it cannot be r
   const first = renderAt("/cai-dat");
   const hour = (await (
     await reminders()
-  ).findByLabelText("Giờ nhắc buổi sáng")) as HTMLSelectElement;
+  ).findByLabelText("Giờ nhắc sau khi dậy")) as HTMLSelectElement;
   expect(hour.value).toBe("06:30");
   first.unmount();
   cleanup();
@@ -468,7 +480,7 @@ it("keeps an hour set outside the list, and hides the choice when it cannot be r
   renderAt("/cai-dat");
   const section = await reminders();
   expect(await section.findByText(ON_TEXT)).toBeInTheDocument();
-  expect(section.queryByLabelText("Giờ nhắc buổi sáng")).toBeNull();
+  expect(section.queryByLabelText("Giờ nhắc sau khi dậy")).toBeNull();
 });
 
 it("says that a rejected hour was not saved", async () => {
@@ -476,13 +488,13 @@ it("says that a rejected hour was not saved", async () => {
   mockSettings({
     "/api/push/reminder-time": (init) =>
       init?.method === "PUT"
-        ? [422, { error: "invalid", message: "Chọn giờ nhắc từ 04:00 tới 14:00" }]
+        ? [422, { error: "invalid", message: "Chọn giờ nhắc từ 04:00 tới 20:00" }]
         : [200, { reminderTime: null }],
   });
   fakePush("granted", makeSub(KEY_BYTES));
   renderAt("/cai-dat");
   const section = await reminders();
-  const hour = (await section.findByLabelText("Giờ nhắc buổi sáng")) as HTMLSelectElement;
+  const hour = (await section.findByLabelText("Giờ nhắc sau khi dậy")) as HTMLSelectElement;
   fireEvent.change(hour, { target: { value: "09:00" } });
   expect(await section.findByRole("status")).toHaveTextContent("Không lưu được giờ nhắc.");
   expect(hour.value).toBe("");
@@ -502,7 +514,7 @@ it("speaks English in Nhắc nhở once English is picked", async () => {
     const section = within(region);
     expect(
       await section.findByText(
-        "On: morning weigh-in, training day, and Monday calorie check-in reminders.",
+        "On: weigh-in after waking, training day, and Monday calorie check-in reminders.",
       ),
     ).toBeInTheDocument();
     fireEvent.click(section.getByRole("button", { name: "Send test" }));
@@ -511,7 +523,7 @@ it("speaks English in Nhắc nhở once English is picked", async () => {
     ).toBeInTheDocument();
     expect(section.getByRole("button", { name: "Turn off reminders" })).toBeInTheDocument();
     expect(section.getByRole("button", { name: "Learn more about reminders" })).toBeInTheDocument();
-    const hour = await section.findByLabelText("Morning reminder time");
+    const hour = await section.findByLabelText("Wake-up reminder time");
     expect(within(hour).getByRole("option", { name: "Automatic" })).toBeInTheDocument();
     expect(region.textContent).not.toMatch(VI_MARKS);
   } finally {
