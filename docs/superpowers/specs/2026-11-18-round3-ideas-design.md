@@ -101,6 +101,11 @@ is not a log (see memory `forge-day-marks`); production DB is read-only outside 
 - He set this aside on 2026-10-29. A photo goes through the InBody photo pipeline (EXIF off, about
   1000 px) to the vision model and comes back as estimates in the meal sheet's existing "AI ước
   tính" list, unticked until he confirms.
+- Built in two steps so the photo adds no numbers of its own: `POST /api/food/photo` (route
+  `food_photo`, 1024 px JPEG redrawn on a canvas, 1.5 MB cap, one of the day's AI calls) only names
+  what the photo shows as a sentence he could have typed; the sheet puts it in the text field and
+  reads it through the existing `/api/food/parse` with every line unticked. He can fix the
+  sentence and read again. Not checked with a real photo on the sim: AI stays off there.
 
 ## 9. Rest end by push (api + web, small)
 

@@ -17,17 +17,19 @@ export const inbodyQueryOptions = queryOptions({
 const MAX_SIDE = 1600;
 
 /**
- * A photo of the sheet as a JPEG data URL, its long side at most 1600 px. An <img> rather than
+ * A photo as a JPEG data URL, its long side at most `maxSide` (the InBody sheet's 1600 px unless
+ * given; a meal needs less). Drawn anew on a canvas, so nothing of the file's EXIF (place, time,
+ * device) leaves the phone. An <img> rather than
  * createImageBitmap: Safari applies the camera's EXIF rotation to an image element, so the sheet
  * reaches the reader upright on iOS 16 too.
  */
-export async function downscalePhoto(file: Blob): Promise<string> {
+export async function downscalePhoto(file: Blob, maxSide = MAX_SIDE): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(img.naturalWidth * scale);
     canvas.height = Math.round(img.naturalHeight * scale);

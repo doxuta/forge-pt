@@ -29,6 +29,7 @@ import {
   foodShownDay,
   useFoodLog,
 } from "../../data/food.ts";
+import { downscalePhoto } from "../../data/inbody.ts";
 import { api } from "../../lib/api.ts";
 import { CHOICE } from "../../lib/classes.ts";
 import { shown, useHiddenNumbers } from "../../lib/hideNumbers.ts";
@@ -144,6 +145,21 @@ export function useStore(wanted = true): Store | "failed" | null {
  */
 const PARSE_TIMEOUT_MS = { read: 15_000, dish: 25_000 } as const;
 
+/** A meal needs no more than this on its long side for its dishes to be told apart. */
+const PHOTO_SIDE = 1024;
+// The server gives the AI 15 s to look at the photo.
+const PHOTO_TIMEOUT_MS = 20_000;
+
+/** POST /api/food/photo: the dishes the photo shows, as a sentence he could have typed. */
+const seeMeal = async (file: Blob) =>
+  (
+    await api<{ text: string }>("/api/food/photo", {
+      method: "POST",
+      body: JSON.stringify({ image: await downscalePhoto(file, PHOTO_SIDE) }),
+      signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS),
+    })
+  ).text;
+
 const parseFood = (text: string, mode: "read" | "dish") =>
   api<FoodParse>("/api/food/parse", {
     method: "POST",
@@ -160,6 +176,11 @@ const FALLBACK_NOTE =
 // The request never reached the server (weak signal): the guesses are ticked, so say what they are.
 const NOT_SENT_NOTE =
   "Không gửi được cho AI. Đây là các món tìm theo chữ bạn gõ, xem lại trước khi thêm.";
+// A photo's dishes come unticked: the AI guessed them from a picture, portions and all.
+const PHOTO_NOTE =
+  "AI đoán món từ ảnh nên dễ nhầm món và cỡ phần. Sửa câu ở trên nếu sai, rồi chọn những dòng đúng.";
+const PHOTO_EMPTY_NOTE = "AI không thấy món ăn nào trong ảnh. Chụp lại gần hơn, hoặc gõ tên món.";
+const PHOTO_FAILED_NOTE = "AI chưa xem được ảnh lúc này. Thử lại sau, hoặc gõ tên món.";
 const NOTHING_NOTE = "Không thấy món nào khớp. Thử tên khác, hoặc bấm Tự nhập món.";
 // The error ranges behind it live in the library card edu.nutrition.food_estimates.
 const ESTIMATE_NOTE = "Số calo của món là ước tính.";
@@ -647,7 +668,7 @@ export function FoodLogSheet({
   const [page, setPage] = useState(PAGE);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [guesses, setGuesses] = useState<Guess[]>([]);
-  const [reading, setReading] = useState<"read" | "dish" | null>(null);
+  const [reading, setReading] = useState<"read" | "dish" | "photo" | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [dishNote, setDishNote] = useState<string | null>(null);
   // The text "Tìm bằng AI" last answered: asking again for it would only spend a call.
@@ -715,16 +736,20 @@ export function FoodLogSheet({
     !reading &&
     asked !== typed;
 
-  async function read() {
+  /**
+   * "Đọc món": the sentence read into dishes, ticked. `photo`: the sentence the AI made of a
+   * photo, its dishes left unticked for him to choose.
+   */
+  async function read(sentence = typed, photo = false) {
     if (!ready) return;
     const call = ++ticket.current;
     setReading("read");
     setNote(null);
     let picks: FoodPick[];
     let estimates: FoodEstimate[] = [];
-    let fallback: string | null = null;
+    let fallback: string | null = photo ? PHOTO_NOTE : null;
     try {
-      const answer = await parseFood(typed, "read");
+      const answer = await parseFood(sentence, "read");
       picks = answer.items;
       estimates = answer.estimates ?? [];
       if (answer.source === "search") fallback = FALLBACK_NOTE;
@@ -732,14 +757,14 @@ export function FoodLogSheet({
       // Offline, late or a server error: the same answer the server gives without AI, ticked,
       // so the note always says where they came from. A failed fetch (TypeError) or a phone that
       // went offline means AI was never asked, so that note does not say AI failed.
-      picks = ready.guessFoods(typed);
+      picks = ready.guessFoods(sentence);
       fallback = !isOnline() || err instanceof TypeError ? NOT_SENT_NOTE : FALLBACK_NOTE;
     }
     if (call !== ticket.current) return;
     setReading(null);
     setCandidates((prev) =>
       joined(
-        toCandidates(ready, picks, true),
+        toCandidates(ready, picks, !photo),
         prev.filter((c) => c.checked),
       ),
     );
@@ -754,7 +779,7 @@ export function FoodLogSheet({
       return [
         ...estimates.map((e) => {
           const g = guessOf(e, "read");
-          return chosen.has(nameKey(e.name)) ? { ...g, checked: false } : g;
+          return photo || chosen.has(nameKey(e.name)) ? { ...g, checked: false } : g;
         }),
         ...prev.filter(
           (g) =>
@@ -764,6 +789,34 @@ export function FoodLogSheet({
       ];
     });
     setNote(picks.length === 0 && estimates.length === 0 ? NOTHING_NOTE : fallback);
+  }
+
+  /**
+   * "Chụp ảnh bữa ăn": the AI names what the photo shows, the sentence goes in the text field for
+   * him to correct, and is read like a typed one with nothing ticked.
+   */
+  async function onPhoto(file: File | undefined) {
+    if (!file || !ready) return;
+    const call = ++ticket.current;
+    setReading("photo");
+    setNote(null);
+    let sentence: string;
+    try {
+      sentence = await seeMeal(file);
+    } catch {
+      if (call !== ticket.current) return;
+      setReading(null);
+      setNote(PHOTO_FAILED_NOTE);
+      return;
+    }
+    if (call !== ticket.current) return;
+    if (!sentence) {
+      setReading(null);
+      setNote(PHOTO_EMPTY_NOTE);
+      return;
+    }
+    onType(sentence);
+    await read(sentence, true);
   }
 
   /** "Tìm bằng AI": one dish by its name, the AI's candidates added unticked (spec §5.4). */
@@ -984,6 +1037,29 @@ export function FoodLogSheet({
                 {user.aiEnabled && !online && (
                   <p className="mt-1 t-foot text-text-2">{t("Cần mạng để AI đọc câu")}</p>
                 )}
+                {user.aiEnabled && online && (
+                  // In words, as "Đọc món" is: a camera glyph alone would not say AI reads it.
+                  // No `capture`: iOS then offers the camera and the photo library both.
+                  <label
+                    className={`press-dim mt-2 flex min-h-11 items-center justify-center rounded-full bg-fill-3 px-4 t-sub font-semibold ${
+                      reading || !ready ? "text-text-3" : "text-ink"
+                    }`}
+                  >
+                    {t("Chụp ảnh bữa ăn")}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      disabled={!!reading || !ready}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        // The same photo picked again must fire again.
+                        e.target.value = "";
+                        void onPhoto(file);
+                      }}
+                    />
+                  </label>
+                )}
               </form>
               {ready && typed === "" && groups.length > 0 && (
                 <section className="pt-3">
@@ -1017,6 +1093,7 @@ export function FoodLogSheet({
               )}
               <div className="px-4 pt-2 t-sub">
                 {reading === "read" && <p role="status">{t("Đang đọc món…")}</p>}
+                {reading === "photo" && <p role="status">{t("Đang xem ảnh…")}</p>}
                 {note && <p className="rounded-xl bg-card-2 px-3 py-2">{t(note)}</p>}
                 {store === "failed" && (
                   <p role="alert">{t("Không mở được danh sách món. Bạn vẫn tự nhập được.")}</p>

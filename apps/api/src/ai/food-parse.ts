@@ -352,7 +352,7 @@ const repairMessage = (why: string): ChatMessage => ({
 });
 
 /** Rejects with AiUnavailableError after `ms`, even if the gateway ignores its own timeout. */
-function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
+export function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new AiUnavailableError("food parse: out of time")), ms);
@@ -366,7 +366,7 @@ function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
 const calls = new Map<string, { day: string; n: number }>();
 
 /** Counts one real AI call for the user today; false once the day's FOOD_PARSE.dailyCalls are spent. */
-function spend(userId: string, day: string): boolean {
+export function spend(userId: string, day: string): boolean {
   const used = calls.get(userId);
   const n = used?.day === day ? used.n : 0;
   if (n >= FOOD_PARSE.dailyCalls) return false;

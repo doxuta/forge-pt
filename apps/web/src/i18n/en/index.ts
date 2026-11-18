@@ -6,6 +6,7 @@ import content from "./content.ts";
 import cycle from "./cycle.ts";
 import exercises from "./exercises.ts";
 import foodDays from "./food-days.ts";
+import foodPhoto from "./food-photo.ts";
 import handy from "./handy.ts";
 import healthLink from "./health-link.ts";
 import healthRecheck from "./health-recheck.ts";
@@ -64,4 +65,5 @@ export const EN: Readonly<Record<string, string>> = {
   ...year,
   ...notes,
   ...healthLink,
+  ...foodPhoto,
 };
