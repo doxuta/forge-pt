@@ -73,6 +73,11 @@ is not a log (see memory `forge-day-marks`); production DB is read-only outside 
 - Check first that the League client's local API can be read on this Mac while a game runs. If it
   can: a host watcher asks the API to push once a day, when a session is due and not done. If it
   cannot be verified without him playing, say so and leave it.
+- Built without the client's API (it needs the lockfile's password): launchd watches the game's
+  log folder, `scripts/game-watch.sh` waits for the process `LeagueofLegends` to exit, then
+  `ops-notify.ts --game` pushes when today's session is expected and not done. One nudge a day.
+  Checked from the logs of matches already played; the live path waits for his next match
+  (`docs/ops/watch.md`).
 
 ## 7. iPhone Shortcut pushes Health data (api + web, medium)
 

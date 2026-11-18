@@ -81,4 +81,39 @@ run "no stamp at all: already said today" ""
 well; echo 1 > "$T/info"; touch "$T/home/.config/forge/watch.off"
 run "watch.off: does nothing" ""
 
+# --- game-watch.sh: the nudge when a match ends ---
+# pgrep answers from $T/pgrep: one exit code per call, the last one repeated.
+cat > "$T/bin/pgrep" <<'STUB'
+#!/bin/bash
+code=$(head -1 "$T/pgrep")
+[ "$(wc -l < "$T/pgrep")" -gt 1 ] && sed -i '' 1d "$T/pgrep"
+exit "$code"
+STUB
+cat > "$T/bin/docker" <<'STUB'
+#!/bin/bash
+case "$*" in *"ops-notify.ts --game") echo nudge >> "$T/did"; exit "$(cat "$T/push")" ;; esac
+STUB
+game() {
+  : > "$T/did"
+  T="$T" HOME="$T/home" PATH="$T/bin:/usr/bin:/bin" FORGE_GAME_STEP=0 \
+    bash "$ROOT/scripts/game-watch.sh" > "$T/log" 2>&1
+  local got
+  got=$(tr '\n' '|' < "$T/did")
+  if [ "$got" = "$2" ]; then echo "ok   $1"; else
+    echo "FAIL $1"; echo "  want: $2"; echo "  got:  $got"; sed 's/^/  log: /' "$T/log"; fails=$((fails + 1))
+  fi
+}
+echo 0 > "$T/push"
+echo 1 > "$T/pgrep"
+game "folder changed, no game: nothing" ""
+printf '1\n0\n0\n1\n' > "$T/pgrep"
+echo 1 > "$T/push"
+game "match over, nothing due: asked, may ask again" "nudge|"
+printf '0\n0\n1\n' > "$T/pgrep"; echo 0 > "$T/push"
+game "match over, session due: nudged" "nudge|"
+printf '0\n1\n' > "$T/pgrep"
+game "second match the same day: silent" ""
+printf '0\n1\n' > "$T/pgrep"; touch "$T/home/.config/forge/game-nudge.off"; rm "$T/home/.config/forge/game-nudge.day"
+game "game-nudge.off: does nothing" ""
+
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

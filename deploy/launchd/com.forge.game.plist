@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.forge.game</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/xuantai/forge-pt/scripts/game-watch.sh</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/xuantai/forge-pt</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/Users/xuantai/.docker/bin:/usr/bin:/bin</string>
+  </dict>
+  <!-- A match makes a new folder here when it starts. No polling while nobody plays; launchd
+       runs one instance at a time, so a change during a match starts nothing. -->
+  <key>WatchPaths</key>
+  <array>
+    <string>/Applications/League of Legends.app/Contents/LoL/Logs/GameLogs</string>
+  </array>
+  <key>StandardOutPath</key>
+  <string>/Users/xuantai/Library/Logs/forge-watch.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/xuantai/Library/Logs/forge-watch.log</string>
+</dict>
+</plist>

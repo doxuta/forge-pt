@@ -72,3 +72,18 @@ export function testPayload(origin: string): string {
 export function opsPayload(body: string, origin: string): string {
   return payload({ body, path: "/" }, origin, "ops");
 }
+
+/**
+ * The nudge when a match ends on the owner's Mac (push/ops.ts nudgeAfterGame). It shares the
+ * day's training tag, so it and the evening reminder never sit on the lock screen together.
+ */
+export function gamePayload(origin: string, day: string): string {
+  return payload(
+    {
+      body: "Vừa xong trận. Hôm nay là ngày tập: buổi đã sẵn sàng, bản ngắn 25 phút cũng được tính.",
+      path: "/",
+    },
+    origin,
+    `training-${day}`,
+  );
+}

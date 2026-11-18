@@ -1,6 +1,9 @@
 import { type Db, users } from "@forge/db";
+import { localDate } from "@forge/engine";
 import { eq } from "drizzle-orm";
-import { opsPayload } from "./messages.ts";
+import { latestScreeningBlocked } from "../auth/screening-guard.ts";
+import { loadHabit } from "../training/habit.ts";
+import { gamePayload, opsPayload } from "./messages.ts";
 import { type PushSender, sendToUser } from "./send.ts";
 
 /** Longest line a notification shows whole on a lock screen. */
@@ -24,4 +27,30 @@ export async function notifyOwners(
     owners.map((o) => sendToUser(db, push, o.id, payload, { ttl: 6 * 3600, topic: "ops" })),
   );
   return sent.reduce((n, x) => n + x, 0);
+}
+
+/**
+ * A match just ended on the owner's Mac (scripts/game-watch.sh): invite him to today's session,
+ * only when one is expected and not done (habitStatus: a trained, excused or rest day is silent)
+ * and the health screening does not hold him back. Returns how many devices took it. Once a day
+ * is the caller's job.
+ */
+export async function nudgeAfterGame(
+  db: Db,
+  push: PushSender,
+  origin: string,
+  now: Date,
+): Promise<number> {
+  const owners = await db.select({ id: users.id }).from(users).where(eq(users.role, "owner"));
+  let sent = 0;
+  for (const o of owners) {
+    if (await latestScreeningBlocked(db, o.id)) continue;
+    if (!(await loadHabit(db, o.id, now))?.expectedToday) continue;
+    // An hour: a nudge read much later is about a break that is over.
+    sent += await sendToUser(db, push, o.id, gamePayload(origin, localDate(now)), {
+      ttl: 3600,
+      topic: "training",
+    });
+  }
+  return sent;
 }

@@ -39,3 +39,24 @@ cause (the 9router login expired) needs the owner in the 9router dashboard anywa
     tail ~/Library/Logs/forge-watch.log  # it logs only when something was wrong
     bash scripts/watch.test.sh           # its decisions, against stubs
     cat ~/.config/forge/watch.state      # counters and what was said today
+
+# The nudge when a match ends
+
+`scripts/game-watch.sh`, started by launchd when League's log folder changes
+(`deploy/launchd/com.forge.game.plist`: a match makes a new folder in
+`/Applications/League of Legends.app/Contents/LoL/Logs/GameLogs` when it starts). It waits for the
+process `LeagueofLegends` to appear and then to exit, and runs
+`ops-notify.ts --game` in the api container, which pushes the invitation only when today's session
+is expected and not done (the same rule as the evening reminder; a trained, excused or rest day is
+silent). At most one nudge a day (`~/.config/forge/game-nudge.day`).
+
+It reads nothing of the game: no client API, no lockfile password, no log content.
+
+What was checked without a match being played (2026-11-18): the folder gets one entry per match
+(six on 2026-11-17, named by start time, the log's last write is the match's end) and the game
+binary is `LeagueofLegends`. Not checked live: that launchd fires on the new folder and that
+`pgrep -x LeagueofLegends` sees the running game. The first match after the install shows it:
+`grep game: ~/Library/Logs/forge-watch.log`.
+
+    touch ~/.config/forge/game-nudge.off   # off
+    rm ~/.config/forge/game-nudge.off      # on
