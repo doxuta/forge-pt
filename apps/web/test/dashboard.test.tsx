@@ -1072,6 +1072,8 @@ it("in Chỉ cần cân asks for no food: the week's weigh-ins, the trend and th
   const list = await screen.findByRole("region", { name: "Việc cần làm" });
   expect(within(list).queryByText("Ăn đủ đạm")).toBeNull();
   expect(within(list).queryByText("Ăn đủ calo")).toBeNull();
-  expect(within(list).getByText("0/3 xong")).toBeInTheDocument();
+  // Once the week's stats are in, the session is the third thing; no food row is counted.
+  expect(await within(list).findByText("0/3 xong")).toBeInTheDocument();
+  expect(within(list).queryByText("Ăn đủ đạm")).toBeNull();
   expect(screen.queryByText(/Ghi bữa đầu tiên/)).toBeNull();
 });

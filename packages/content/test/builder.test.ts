@@ -876,9 +876,10 @@ it.each([
   expect(week.some((s) => s.reasons.some((r) => r.ruleId === "volume.band"))).toBe(true);
 });
 
-// 7,000 builds: over the 5 s default on a busy machine.
+// Thousands of builds (more since the 2- and 3-day programmes): over the 5 s default, and over
+// 60 s on a machine that is also running agents and a game.
 it("only builds plans the sync contract accepts, so a session can always start", {
-  timeout: 60_000,
+  timeout: 240_000,
 }, () => {
   const declaredLoads = new Map(EXERCISES.map((e) => [e.id, { loadKg: 2, reps: 9 }]));
   const histories = [

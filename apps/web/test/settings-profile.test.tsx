@@ -268,10 +268,13 @@ it("lists Cài đặt as iOS rows with their values, then reminders, other scree
   expect(row(/^Lịch tập, 4 buổi · 60 phút$/)).toHaveAttribute("href", "/cai-dat#lich-tap");
   expect(row(/^Phòng tập, 1\/\d+ dụng cụ$/)).toHaveAttribute("href", "/cai-dat#phong-tap");
   expect(row(/^Kế hoạch “nếu… thì…”/)).toHaveAttribute("href", "/cai-dat#ke-hoach");
+  expect(row(/^Số bước từ iPhone/)).toHaveAttribute("href", "/cai-dat#iphone");
   // No form on the top page: every Lưu belongs to its own page.
   expect(screen.queryByRole("button", { name: "Lưu" })).toBeNull();
   expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
     "Nhắc nhở",
+    // Whether Hôm nay asks for food ("Forge đang nhớ" shows only once a note is kept).
+    "Ghi món ăn",
     "Khác",
     "Ngôn ngữ · Language",
     "Tài khoản",

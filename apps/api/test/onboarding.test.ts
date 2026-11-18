@@ -45,6 +45,7 @@ describe("profile", () => {
     const saved = {
       ...profile,
       measureCadenceDays: 7, // not asked at onboarding: weekly
+      logFood: true, // not asked at onboarding: Hôm nay asks for food
       reminderTime: null, // the morning reminders keep Forge's own hour until one is set
       focusMuscles: null, // Forge picks the priority muscles
       focusSince: null,

@@ -34,7 +34,7 @@ it("sends only messages the app has an English line for", async () => {
     u.put("/api/body/focus", { muscles: ["chest", "lats", "abs", "calves"] }),
     u.put("/api/body/focus", { muscles: ["chest", "chest"] }),
     u.put("/api/body/focus", { muscles: ["forearms"] }),
-    u.put("/api/profile", { ...USER_A, daysPerWeek: 3 }),
+    u.put("/api/profile", { ...USER_A, daysPerWeek: 6 }),
     u.put("/api/equipment", { equipmentIds: ["rocket"] }),
     u.put("/api/declared-loads", { items: [{ exerciseId: "nope", loadKg: 40, reps: 8 }] }),
     u.put("/api/declared-loads", {

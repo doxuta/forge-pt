@@ -21,7 +21,4 @@ export default {
   // Tuần này: under the sets per muscle
   "Giáo án {slots} buổi tập ít hiệp hơn khoảng nên tập ở mỗi nhóm cơ. Đó là do số buổi của giáo án, không phải bạn tập thiếu.":
     "The {slots}-day program gives each muscle fewer sets than the range to aim for. That comes from the program's days, not from you falling short.",
-  // Server message (routes/profile.ts)
-  "Forge có giáo án 2, 3, 4 hoặc 5 buổi mỗi tuần":
-    "Forge has programs for 2, 3, 4 or 5 days a week",
 } as const;

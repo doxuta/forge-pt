@@ -94,4 +94,6 @@ export default {
   "Ngày đo phải từ năm 2000 trở đi": "The scan date must be in 2000 or later",
   "Các số của lần đo không khớp nhau, kiểm tra lại":
     "The scan's numbers don't add up; check them again",
+  "Forge có giáo án 2, 3, 4 hoặc 5 buổi mỗi tuần":
+    "Forge has programs for 2, 3, 4 or 5 days a week",
 } satisfies Record<string, string>;
