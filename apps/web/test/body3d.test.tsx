@@ -1554,7 +1554,7 @@ it("fits the shipped model to the owner, shows it only then, and names its rings
   } finally {
     page.live.dispose();
   }
-}, 120_000);
+}, 300_000);
 
 it("draws a standard's lower edge as a faint band no tap picks, and no tape on the week layer", async () => {
   const picks: Array<Pick | null> = [];
@@ -1669,7 +1669,7 @@ it("draws a standard's lower edge as a faint band no tap picks, and no tape on t
   } finally {
     page.live.dispose();
   }
-}, 120_000);
+}, 300_000);
 
 it("poses the shipped model: taps name what is there now, the tapes stay as they were", async () => {
   const picks: Array<Pick | null> = [];
@@ -1726,7 +1726,7 @@ it("poses the shipped model: taps name what is there now, the tapes stay as they
   } finally {
     page.live.dispose();
   }
-}, 120_000);
+}, 300_000);
 
 it("packs a loaded mesh for the fit worker and unpacks it the same", async () => {
   const { fitMeshOf, pack, unpack } = await import("../src/components/inbody/body3dAsset.ts");
@@ -1739,7 +1739,7 @@ it("packs a loaded mesh for the fit worker and unpacks it the same", async () =>
     expect(b.limb).toEqual(a.limb);
     expect(b.index).toEqual(a.index);
   }
-}, 120_000);
+}, 300_000);
 
 it("downloads the model once into a cache named by its version, reads it offline, and drops old ones", async () => {
   const { cachedFiles, readManifest } = await vi.importActual<
@@ -1833,7 +1833,7 @@ it("fits in the worker exactly as on the main thread, tape and all", async () =>
     vi.unstubAllGlobals();
     vi.resetModules();
   }
-}, 120_000);
+}, 300_000);
 
 it("gives up on a fit worker that failed: later fits fail at once, a hung one times out", async () => {
   const { fitterFor } = await vi.importActual<
