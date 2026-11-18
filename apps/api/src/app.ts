@@ -18,6 +18,7 @@ import { foodRoutes } from "./routes/food.ts";
 import { habitRoutes } from "./routes/habits.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { inbodyRoutes } from "./routes/inbody.ts";
+import { ingestRoutes } from "./routes/ingest.ts";
 import { inviteRoutes } from "./routes/invites.ts";
 import { nutritionRoutes } from "./routes/nutrition.ts";
 import { profileRoutes } from "./routes/profile.ts";
@@ -82,6 +83,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route("/api", checkinRoutes(deps));
   app.route("/api", pushRoutes(deps));
   app.route("/api", restPushRoutes(deps));
+  app.route("/api", ingestRoutes(deps));
   app.route("/api", assistantRoutes(deps));
   if (deps.env.WEB_DIST) serveWeb(app, deps.env.WEB_DIST);
 

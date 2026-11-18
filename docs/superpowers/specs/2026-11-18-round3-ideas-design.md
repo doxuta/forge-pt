@@ -67,6 +67,9 @@ is not a log (see memory `forge-day-marks`); production DB is read-only outside 
 - Table `assistant_notes`; an assistant action proposes a note ("tôi ngủ ngày"), saved on Áp dụng;
   the notes go into the assistant's context; Cài đặt lists them with delete. At most 20, 200
   characters each.
+- Built: action `note` (one line of his words, cut at 200), `GET/POST/DELETE /api/assistant/notes`,
+  the context line "Điều người dùng dặn nhớ" marked as facts about him and not instructions, and
+  "Forge đang nhớ" in Cài đặt (shown only when something is kept).
 
 ## 6. A nudge when a game ends (ops, speculative)
 
@@ -84,6 +87,14 @@ is not a log (see memory `forge-day-marks`); production DB is read-only outside 
 - A personal token (hashed, revocable, shown once) and `POST /api/ingest/health` taking steps (7-day
   total), last night's sleep and a weight; each lands through the same code as the manual path.
   Cài đặt explains the Shortcut step by step with copy buttons. No native code.
+- Built: table `ingest_tokens` (one per user, SHA-256 only, a new one replaces the old),
+  `GET/POST/DELETE /api/ingest/token` behind the session, `POST /api/ingest/health` behind
+  `Authorization: Bearer fg_…`. Fields: `stepsWeek` (kept as the daily average), `bedTime` +
+  `wakeTime`, `weightKg` + `weightDay` (taken only when that day is today, so a Shortcut that
+  resends the newest sample never turns an old weight into today's). The answer names what was
+  kept, never the numbers. A leaked token can write those three for its one user and read nothing.
+- The page (Cài đặt › Số bước từ iPhone) walks through steps only: the one thing he never logs.
+  Not checked on a real iPhone: the Shortcut itself is his to build; the endpoint is tested.
 
 ## 8. Meal photo (api + web, medium)
 

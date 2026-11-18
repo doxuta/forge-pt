@@ -12,6 +12,7 @@ import {
   ChevronRightIcon,
   DumbbellIcon,
   FirstAidIcon,
+  ShoeIcon,
   SignpostIcon,
   TargetIcon,
   TimerIcon,
@@ -23,6 +24,11 @@ import { GymStep } from "../components/onboarding/GymStep.tsx";
 import { ScheduleStep } from "../components/onboarding/ScheduleStep.tsx";
 import { AssistantNotes } from "../components/settings/AssistantNotes.tsx";
 import { HealthForm } from "../components/settings/HealthForm.tsx";
+import {
+  HEALTH_LINK_TITLE,
+  HealthLink,
+  ingestTokenQueryOptions,
+} from "../components/settings/HealthLink.tsx";
 import { IfThenForm } from "../components/settings/IfThenForm.tsx";
 import { MeasureRow } from "../components/settings/MeasureRow.tsx";
 import {
@@ -69,9 +75,10 @@ const PAGES = {
   "phong-tap": { title: "Phòng tập", Icon: DumbbellIcon, tile: "indigo" },
   "ke-hoach": { title: "Kế hoạch “nếu… thì…”", Icon: SignpostIcon, tile: "teal" },
   "suc-khoe": { title: "Sức khỏe", Icon: FirstAidIcon, tile: "red" },
+  iphone: { title: HEALTH_LINK_TITLE, Icon: ShoeIcon, tile: "green" },
 } as const satisfies Record<string, { title: string; Icon: Icon; tile: TileColour }>;
 type PageId = keyof typeof PAGES;
-export type FormPart = Exclude<PageId, "ke-hoach" | "suc-khoe">;
+export type FormPart = Exclude<PageId, "ke-hoach" | "suc-khoe" | "iphone">;
 
 /** How often Hôm nay and Tiến độ ask for the tape measurements; labels are t() keys. */
 const CADENCE_OPTIONS = [
@@ -126,6 +133,7 @@ function Settings() {
   const page = Object.hasOwn(PAGES, hash) ? (hash as PageId) : null;
   if (page === "ke-hoach") return <IfThenForm titled={false} />;
   if (page === "suc-khoe") return <HealthForm />;
+  if (page === "iphone") return <HealthLink />;
   if (page) return <FormPage part={page} />;
   return (
     <TabPage title={t("Cài đặt")} back>
@@ -144,6 +152,8 @@ function MainRows() {
   const profile = useQuery(profileQueryOptions).data?.profile;
   const equipmentIds = useQuery(equipmentQueryOptions).data?.equipmentIds;
   const plans = useQuery(plansQueryOptions).data;
+  const ingest = useQuery(ingestTokenQueryOptions).data;
+  const link = ingest === undefined ? undefined : ingest.token !== null;
   const values: Record<PageId, string | undefined> = {
     "ho-so": profile
       ? `${t(profile.sex === "female" ? "Nữ" : "Nam")} · ${numberVi(profile.heightCm)} cm`
@@ -160,6 +170,7 @@ function MainRows() {
       : undefined,
     "ke-hoach": plans ? t(plans.action || plans.coping ? "Đã đặt" : "Chưa đặt") : undefined,
     "suc-khoe": undefined,
+    iphone: link === undefined ? undefined : t(link ? "Đã nối" : "Chưa nối"),
   };
   return (
     <section aria-label={t("Cài đặt chính")}>
