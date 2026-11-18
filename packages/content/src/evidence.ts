@@ -1710,7 +1710,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyVi:
       "Vòng eo cho biết mỡ bụng thay đổi thế nào, nên mỗi lần cần đo cùng cách và cùng chỗ. " +
       "Vòng eo gần nhất của bạn là {cm} cm. " +
-      "Cách đo: ở giữa xương sườn dưới cùng và mào chậu (xương hông), buổi sáng, sau khi thở ra bình thường; đo 2 lần rồi lấy trung bình. " +
+      "Cách đo: ở giữa xương sườn dưới cùng và mào chậu (xương hông), sau khi dậy, sau khi thở ra bình thường; đo 2 lần rồi lấy trung bình. " +
       "Luôn đo ở cùng một chỗ, vì đổi chỗ đo làm số đo lệch. " +
       "Vòng eo đổi chậm, nên Forge nhắc đo theo lịch bạn chọn và chỉ so sánh qua nhiều tuần. " +
       "Số đo lệch nhiều so với lần đo gần đây thì Forge hỏi lại trước khi lưu. " +
@@ -1719,7 +1719,7 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     bodyEn:
       "Your waist shows how belly fat is changing, so measure the same way and in the same spot each time. " +
       "Your latest waist measurement is {cm} cm. " +
-      "How: midway between your lowest rib and the top of your hip bone, in the morning, after a normal breath out; measure twice and take the average. " +
+      "How: midway between your lowest rib and the top of your hip bone, after you wake up, after a normal breath out; measure twice and take the average. " +
       "Always measure in the same spot, because moving it skews the number. " +
       "Your waist changes slowly, so Forge reminds you on the schedule you pick and only compares over several weeks. " +
       "If a measurement is far off your recent ones, Forge asks again before saving. " +

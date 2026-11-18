@@ -177,7 +177,8 @@ export default {
 
   // Đến lịch đo (MeasureDue)
   "Đến lịch đo số đo": "Time to take your measurements",
-  "Mất khoảng 5 phút, đo buổi sáng trước khi ăn": "About 5 minutes, in the morning before eating",
+  "Mất khoảng 5 phút, đo sau khi dậy, trước khi ăn":
+    "About 5 minutes, after you wake up and before eating",
 
   // Giữ nhịp tập (IfThenCard)
   "Giữ nhịp tập": "Stay on track",

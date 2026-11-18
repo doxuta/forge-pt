@@ -18,7 +18,7 @@ export function MeasureDue() {
           <span className="min-w-0 flex-1">
             <span className="block">{t("Đến lịch đo số đo")}</span>
             <span className="block t-foot text-text-2">
-              {t("Mất khoảng 5 phút, đo buổi sáng trước khi ăn")}
+              {t("Mất khoảng 5 phút, đo sau khi dậy, trước khi ăn")}
             </span>
           </span>
           <ChevronRightIcon className="size-4 shrink-0 text-text-3" />
