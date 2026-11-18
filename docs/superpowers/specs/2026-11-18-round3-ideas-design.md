@@ -122,6 +122,11 @@ is not a log (see memory `forge-day-marks`); production DB is read-only outside 
 - Tiến độ: a 53-week grid, one cell a day, darker the more of weigh, eat, sleep, train was done.
 - Hôm nay: the checklist's first open item, chosen by where he is in his day, becomes its primary
   button; no new card.
+- Built: `GET /api/progress/year` + `YearGrid` (the grid starts at his first week, 21 weeks at
+  least and 53 at most, shades of the label colour since the four things are counted together, a
+  tap names the day; marks count as on the calendar's rings). `nextThing` in `TodayChecklist`
+  picks the button: a session left open, the weigh-in while nothing is eaten, last night's sleep,
+  the session from an hour before his usual time, the food, then what is left.
 
 ## 11. The server stands up and says when it is down (ops)
 
