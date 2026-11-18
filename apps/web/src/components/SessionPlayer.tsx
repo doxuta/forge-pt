@@ -1302,6 +1302,7 @@ export function SessionPlayer({
             {a.restStartedAt !== null && restSec !== undefined && left > 0 && (
               <RestTimer
                 key={a.restStartedAt}
+                sessionId={a.sessionId}
                 startedAt={a.restStartedAt}
                 restSec={restSec}
                 onSkip={() => void update((cur) => ({ ...cur, restStartedAt: null }), keep)}

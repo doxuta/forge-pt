@@ -95,6 +95,9 @@ is not a log (see memory `forge-day-marks`); production DB is read-only outside 
 
 - When a rest starts the client asks the server to push "Hết giờ nghỉ" at its end; the client cancels
   it if the page is visible then. In-memory timer, lost on restart.
+- Built: `PUT`/`DELETE /api/push/rest` (one timer per user, at most 15 minutes ahead) and
+  `lib/restPush.ts`; the ask is taken back when the rest is skipped, the next set starts, or the
+  screen is still watched three seconds before the end. Only where notifications are on.
 
 ## 10. Interface: training map on the 3D body, a year grid, one next thing
 

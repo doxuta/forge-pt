@@ -87,3 +87,12 @@ export function gamePayload(origin: string, day: string): string {
     `training-${day}`,
   );
 }
+
+/** The rest between two sets is over (routes/rest-push.ts); it opens the session being trained. */
+export function restPayload(origin: string, sessionId: string): string {
+  return payload(
+    { body: "Hết giờ nghỉ. Vào hiệp tiếp theo thôi.", path: `/tap/${sessionId}` },
+    origin,
+    "rest",
+  );
+}

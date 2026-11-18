@@ -24,6 +24,7 @@ import { profileRoutes } from "./routes/profile.ts";
 import { programRoutes } from "./routes/program.ts";
 import { progressRoutes } from "./routes/progress.ts";
 import { pushRoutes } from "./routes/push.ts";
+import { restPushRoutes } from "./routes/rest-push.ts";
 import { screeningRoutes } from "./routes/screening.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
 import { syncRoutes } from "./routes/sync.ts";
@@ -78,6 +79,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route("/api", habitRoutes(deps));
   app.route("/api", checkinRoutes(deps));
   app.route("/api", pushRoutes(deps));
+  app.route("/api", restPushRoutes(deps));
   app.route("/api", assistantRoutes(deps));
   if (deps.env.WEB_DIST) serveWeb(app, deps.env.WEB_DIST);
 

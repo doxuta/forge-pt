@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { beep, buzz } from "../lib/beep.ts";
 import { t } from "../lib/i18n.ts";
+import { armRestPush } from "../lib/restPush.ts";
 import { mmss, remainingSec } from "../lib/restTimer.ts";
 
 /**
@@ -9,12 +10,16 @@ import { mmss, remainingSec } from "../lib/restTimer.ts";
  * on the floor or silent, and iOS may refuse the sound, so the bar itself is the signal. The beep
  * and the buzz come once, only when the rest reaches 0 during this mount (a rest that ran out
  * while the app was closed stays quiet). Mount it with key={startedAt} so each rest starts fresh.
+ * A locked phone gets the end as a push instead (lib/restPush.ts), taken back when this unmounts:
+ * the rest was skipped, or the next set began.
  */
 export function RestTimer({
+  sessionId,
   startedAt,
   restSec,
   onSkip,
 }: {
+  sessionId: string;
   startedAt: number;
   restSec: number;
   onSkip: () => void;
@@ -30,6 +35,11 @@ export function RestTimer({
   useEffect(() => {
     if (!beepedRef.current) boxRef.current?.focus({ preventScroll: true });
   }, []);
+
+  useEffect(
+    () => armRestPush(sessionId, startedAt + restSec * 1000),
+    [sessionId, startedAt, restSec],
+  );
 
   useEffect(() => {
     if (over) return;
